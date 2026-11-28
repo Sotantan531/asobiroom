@@ -589,7 +589,7 @@ window.ZERO_DIVE_EXTRA_TRIVIA = [
   {
     "id": 547,
     "category": "暮らし",
-    "q": "2016年にAppleが発表したApp Storeの年間開発者収益は何ドル規模？",
+    "q": "Appleが2017年1月に発表した、2016年のApp Store開発者収益は何ドル規模？",
     "base": "2",
     "zeros": 10,
     "unit": "ドル",
