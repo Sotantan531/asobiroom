@@ -5,7 +5,7 @@
 .clock{position:relative;display:flex;align-items:center;width:min(65%,390px);height:42px;border:3px ridge #aaa49c;border-radius:8px;background:#211d1e;box-shadow:0 2px 3px #765d57}.clock i{position:absolute;z-index:2;left:-6px;border-radius:100%;border:2px solid #50484a;background:linear-gradient(#fff,#a89f9a);width:42px;height:42px;text-align:center;font:1000 30px/39px sans-serif;color:#ae1127}.meter{position:absolute;inset:3px 3px 3px 32px;background:repeating-linear-gradient(90deg,transparent 0 6px,#513d4680 6px 8px),linear-gradient(0deg,#0003,transparent 45%,#fff9 54%,transparent 80%),linear-gradient(90deg,#da452a,#ffc143 51%,#82c53c 78%,#3192d6);overflow:hidden}.meter div{background:#201a23db;position:absolute;right:0;inset-block:0;width:0}.clock span{margin-left:auto;position:relative;padding:0 7px;color:white;text-shadow:1px 1px 3px #161118,-1px -1px 2px #201b20}.clock b{font:900 28px monospace}
 .timerbox .clock{width:100%;max-width:390px}.timerbox .clock i{box-shadow:none;aspect-ratio:auto}.timerbox .clock span{font-size:inherit;font-weight:400}.urgent .clock{outline:none}.answer.pending{outline:4px solid #ea203b;outline-offset:-4px;opacity:1;filter:brightness(1.15)}.option.pending{outline:4px solid #ea203b;outline-offset:-4px}.answer.good,.answer.bad{opacity:1}.answerbox[data-format="same"] .answer,.answerbox[data-format="meaning"] .answer{font-size:clamp(13px,3.5vw,39px)}.answerbox[data-format="tf"] .answer{font-size:clamp(36px,8vw,85px)}.options[data-format="tf"]{display:flex;align-items:center;justify-content:center}.options[data-format="tf"] .option{width:100%;padding:12px}.options[data-format="tf"] .option strong{font-size:clamp(19px,4.1vw,44px);line-height:1.35}.options[data-format="tf"] #ob,.options:not([data-format="ab"]) .letter{display:none}.options[data-format="same"] .option strong,.options[data-format="meaning"] .option strong{font-size:clamp(20px,4.5vw,51px)}.tile.flash{animation:pop .32s ease-out;background:#fff;filter:none}.tile.flash .clear-label{color:#e00015}.tile:disabled{opacity:1}.dialog select{width:min(100%,320px)}@media(max-height:540px) and (orientation:landscape){.timerbox .clock,.timerbox .clock i{height:30px}.timerbox .clock i{width:30px;line-height:26px;font-size:24px}.timerbox .clock b{font-size:21px}}@media(max-width:480px) and (orientation:portrait){.timerbox .clock,.timerbox .clock i{height:30px}.timerbox .clock i{width:30px;line-height:26px;font-size:24px}.timerbox .clock b{font-size:21px}.timerbox .clock span{font-size:10px}.timerbox .clock .meter{left:23px}}
 
-body{color:#281f22;background:#f6f2ea url('pattern.svg') repeat;background-size:auto;font-family:system-ui,sans-serif}
+body{color:#281f22;background:#f6f2ea url('pattern.svg?v=20261129original') repeat;background-size:auto;font-family:system-ui,sans-serif}
 header{border-bottom:1px solid #ccbdb4;padding:5px 3px;color:#78495a}header b,header small,.foot{color:#78495a}header b{display:flex;align-items:center;gap:6px}header b img{width:27px;height:27px}header button{border:1px solid #a76880;border-radius:8px;padding:7px 8px;background:#fff4df;color:#74354e;font:800 12px/1.1 system-ui,sans-serif;white-space:nowrap}header button[aria-pressed="false"]{color:#86767a;background:#e5dbd2}
 .board{background:#fff8e7;border:2px solid #894758;border-radius:9px;box-shadow:0 5px #c0a79e;padding:7px}
 .theme{background:#894758;color:#fff8e7;border:1px solid #713648;border-radius:6px}
@@ -21,7 +21,7 @@ header{border-bottom:1px solid #ccbdb4;padding:5px 3px;color:#78495a}header b,he
 .minor{background:#fff7db;border:1px solid #966e66;color:#482937;border-radius:7px}
 .dialog{background:#fff8e7;border:2px solid #894758;box-shadow:0 5px #c0a79e}.dialog h1{color:#af1935}.dialog .action{background:#ffda3a;border:2px solid #7a3546;color:#251f1d;box-shadow:0 3px #b89c77}.dialog select{background:#fff7db;border:1px solid #966e66}.status{color:#803e35}.status.ok,.status.no{color:#b80018}
 
-/* Television-style quiz board; retain the shared Dobon wallpaper and timer. */
+/* Responsive quiz board layout. */
 .board{background:transparent;border:0;border-radius:0;box-shadow:none;padding:0;color:#111}
 .stage{grid-template-columns:minmax(0,2.05fr) minmax(0,1fr);gap:4px;align-items:stretch}
 .left,.right{gap:3px}
@@ -169,4 +169,64 @@ header{flex:none;margin:0;padding:2px 3px;gap:5px}header b{min-width:0;line-heig
 #explainText{grid-column:2;grid-row:1;min-width:0;line-height:1.15;text-align:center;overflow-wrap:anywhere}
 #answerRate{grid-column:1/-1;grid-row:2;font-size:clamp(9px,1.6vw,14px);font-weight:800;line-height:1.1;color:#735343;text-align:center;white-space:nowrap}
 @media(max-height:540px){#answerRate{font-size:9px}.explanation{padding:1px 4px}}
-.controls a.minor{text-decoration:none;display:inline-flex;align-items:center;justify-content:center}.controls{flex-wrap:wrap}a:focus-visible{outline:3px solid #1749d6;outline-offset:2px}</style><link rel="stylesheet" href="/asobi-brand.css?v=20261129logo"></head><body><main><header><a class="brand" href="/" aria-label="asobiroom ホームへ戻る"><img src="/icon-192.png" alt="" width="28" height="28"><span>asobiroom</span></a><a href="/choice-ten/" class="minor" style="color:inherit" target="_blank" rel="noopener">遊び方 ↗</a><button id="sound" aria-pressed="true">♫ ON</button></header><div class="screen"><section class="board" aria-label="クイズ"><div class="stage"><div class="left"><div class="theme" id="theme">テーマ</div><div class="question"><span id="num" class="number">1</span><h2 id="question">問題</h2></div><div class="options" id="options" data-format="ab"><div class="option" id="oa"><span class="letter">A</span><span id="readA" class="reading-note" hidden></span><strong id="a">—</strong></div><div class="option" id="ob"><span class="letter">B</span><span id="readB" class="reading-note" hidden></span><strong id="b">—</strong></div></div><div id="explanation" class="explanation" role="status" hidden><span id="explainText"></span><span id="answerRate"></span></div></div><aside class="right"><div class="timerbox" id="timer"><div class="clock" role="timer" aria-label="残り時間"><i>Q</i><div class="meter"><div id="shade"></div></div><span>残り <b id="time">120</b> 秒</span></div></div><div class="remaining">残り <b id="remaining">10</b> 問</div><div class="answerbox" id="answerbox" data-format="ab"><button class="answer" id="answerA" aria-label="Aを選ぶ">A</button><button class="answer" id="answerB" aria-label="Bを選ぶ">B</button></div></aside></div><div class="difficulty"><span>◀ 易しい</span><span>難しい ▶</span></div><nav id="nav" class="nav" aria-label="問題選択"></nav></section><div class="overlay" id="overlay"><div class="dialog" id="dialog"><h1>2択ラッシュ</h1><p>120秒で10問クリア！<br>下の番号を選んで、右側のボタンから回答。<br>難しい問題は後回しでもOK。<br>1問でも間違えるとゲームオーバー。<br><b id="bankCount"></b></p><select id="themeSelect" aria-label="テーマ"><option value="-1">おまかせ</option><option value="-2">ミックス（全ジャンル）</option></select><br><button class="action" id="start">スタート</button></div></div></div><p class="status" id="status" aria-live="polite">問題番号は自由に切り替えられます。</p><div class="controls"><button class="minor" id="menu">タイトルへ</button><button class="minor" id="retry">もう一度</button><a class="minor" href="/choice-ten/">遊び方・戻る</a><a class="minor" href="/">ホーム</a></div><div class="foot">匿名の問題別正誤を集計</div></main><script src="/asobi-config.js"></script><script src="/asobi-player.js?v=20261129choicefeed"></script><script src="/asobi-activity.js?v=20261129choicefeed"></script><script src="/asobi-bgm.js?v=20261127guides"></script><script src="recorded-bgm.js?v=20261129"></script><script src="questions.js?v=20261129explanations"></script><script src="game.js?v=20261129choicefeed"></script><script defer src="/asobi-brand.js?v=20261129logo"></script></body></html>
+.controls a.minor{text-decoration:none;display:inline-flex;align-items:center;justify-content:center}.controls{flex-wrap:wrap}a:focus-visible{outline:3px solid #1749d6;outline-offset:2px}
+/* asobiroom original timer: solid remaining-time gauge, no letter badge. */
+.clock,.timerbox .clock{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px;padding:3px 6px;min-width:0;border:1px solid #496381;border-radius:8px;background:#101e35;box-shadow:none}
+.clock .meter,.timerbox .clock .meter{position:relative;inset:auto;width:100%;height:9px;min-width:0;border-radius:5px;overflow:hidden;background:#ffda45}
+.clock .meter div{background:#3a4c65;border-left:1px solid #101e35}
+.clock span,.timerbox .clock span{position:relative;margin:0;padding:0;color:#fff;font-size:clamp(10px,1.6vw,15px);font-weight:750;text-shadow:none;white-space:nowrap;line-height:1.1}
+.clock b,.timerbox .clock b{color:#fff;font-variant-numeric:tabular-nums}
+@media(max-height:540px),(max-width:480px){.clock,.timerbox .clock{gap:3px;padding:2px 4px}.clock .meter,.timerbox .clock .meter{height:7px}.clock span,.timerbox .clock span{font-size:10px}.clock b,.timerbox .clock b{font-size:clamp(15px,3.5dvh,23px)}}
+
+/* Original CHOICE RUSH design — two distinct lanes and numbered checkpoints. */
+body{color:#eaf1ff;background:#13223d url(pattern.svg?v=20261129original) repeat;background-size:160px 128px}
+header{color:#e7efff;border-color:#405776}
+header button,.minor{background:#233d60;color:#fff;border:1px solid #7388a4;border-radius:7px}
+header button[aria-pressed="false"]{background:#37475f;color:#d5deea}
+.board{color:#1c2e49;background:#e7edf5;border:1px solid #59708e;border-radius:12px;box-shadow:0 3px 0 #0b1528;padding:4px}
+.theme{background:#203c61;border:0;border-radius:7px;color:#fff}
+.question{background:#fff;border:1px solid #9cb1ca;border-left:4px solid #e0ac25;border-radius:8px}
+.number,.circle{border:0;border-radius:5px;box-shadow:none;background:#e1eaf6;color:#233d60;font-weight:850}
+.options{background:transparent;border:0;border-radius:8px;gap:4px}
+.option,.option+.option{border:1px solid #aebdd0;border-radius:8px}
+#oa{background:#fff1c6;border-top:4px solid #e4b72a}
+#ob{background:#dcecff;border-top:4px solid #548dc5}
+.options[data-format="tf"] #oa{background:#fff;border-top:4px solid #5c87b4}
+.letter{background:#e5b52e;color:#182b47;border-radius:3px 0 7px 0}
+#ob .letter{background:#275589;color:#fff}
+#oa.good,#ob.good,.options[data-format="tf"] #oa.good{background:#c6ebdc;border-color:#27836b}
+#oa.bad,#ob.bad,.options[data-format="tf"] #oa.bad{background:#ffd1ce;border-color:#be4453}
+.option.pending,.answer.pending{outline:3px solid #d48b20;outline-offset:-3px}
+.reading-note{color:#9a2740}
+.timerbox{background:#d1deee;border:1px solid #a0b4cd;border-radius:7px;padding:2px 3px}
+.remaining{background:#25456c;border:1px solid #335c89;border-radius:7px;color:#fff;text-shadow:none}
+.answerbox{background:#c4d2e3;border:0;border-radius:8px;gap:4px;padding:3px}
+#answerA{background:#ffda55;color:#22324b;border:1px solid #ae861e}
+#answerB{background:#325e97;color:#fff;border:1px solid #1a447b}
+#answerA,#answerB{border-radius:7px;box-shadow:none;text-shadow:none}
+#answerA:enabled:hover{background:#ffe67c}#answerB:enabled:hover{background:#4275af}
+#answerA.good,#answerB.good{background:#23826a;color:#fff;border-color:#175e4c}
+#answerA.bad,#answerB.bad{background:#b72c42;color:#fff;border-color:#8a1a2e}
+.difficulty{background:#dce6f2;border:0;border-radius:6px;color:#365778;text-shadow:none}
+.difficulty span:last-child{color:#90432a}
+.nav{background:#ccd9e8;border:0;border-radius:8px;padding:3px;gap:3px}
+.tile{background:#fff;border:1px solid #8fa5bf;border-radius:6px}
+.tile.selected{background:#ffdc58;border:2px solid #a77a12}
+.tile.selected .circle{background:transparent;color:#22344d}
+.tile:enabled:hover:not(.clear):not(.selected){background:#dcecff}
+.tile.clear,.tile.clear:disabled:not(.flash){background:#235e54;border-color:#235e54;filter:none}
+.clear-label,.tile.flash .clear-label{color:#fff;text-shadow:none;writing-mode:horizontal-tb;font-size:clamp(8px,min(2.4vw,2.7dvh),18px)}
+.tile.flash{background:#318d77;filter:none}
+.explanation{background:#fff;border:1px solid #a8b9d0;border-radius:7px;color:#223e60}
+.explanation::before{background:#25476e;border-radius:3px}#answerRate{color:#516783}
+.status,.foot{color:#dbe7f8}.status.ok{color:#9be7c9}.status.no{color:#ffb8be}
+.dialog{background:#f1f5fb;border:1px solid #718ba9;border-radius:14px;color:#203653;box-shadow:0 6px 0 #101f36}
+.dialog h1{color:#1d3a60}.dialog .result-title{color:#1d3a60}
+.dialog select{background:white;border:1px solid #9aafc8;color:#243c5b}
+.dialog .action{background:#ffda45;border:1px solid #a47e1e;border-radius:8px;color:#192d49;box-shadow:none}
+body.urgent-mode{background-color:#562237}
+body.urgent-mode .timerbox .clock{outline:2px solid #ff777a;box-shadow:none}
+body.urgent-mode .clock .meter{background:#ff777a}
+@media(max-width:480px),(max-height:540px){.board{padding:3px;border-radius:8px}.nav{gap:2px;padding:2px}.options,.answerbox{gap:3px}.option,.option+.option{border-radius:5px}}
+
+</style><link rel="stylesheet" href="/asobi-brand.css?v=20261129logo"></head><body><main><header><a class="brand" href="/" aria-label="asobiroom ホームへ戻る"><img src="/icon-192.png" alt="" width="28" height="28"><span>asobiroom</span></a><a href="/choice-ten/" class="minor" style="color:inherit" target="_blank" rel="noopener">遊び方 ↗</a><button id="sound" aria-pressed="true">♫ ON</button></header><div class="screen"><section class="board" aria-label="クイズ"><div class="stage"><div class="left"><div class="theme" id="theme">テーマ</div><div class="question"><span id="num" class="number">1</span><h2 id="question">問題</h2></div><div class="options" id="options" data-format="ab"><div class="option" id="oa"><span class="letter">A</span><span id="readA" class="reading-note" hidden></span><strong id="a">—</strong></div><div class="option" id="ob"><span class="letter">B</span><span id="readB" class="reading-note" hidden></span><strong id="b">—</strong></div></div><div id="explanation" class="explanation" role="status" hidden><span id="explainText"></span><span id="answerRate"></span></div></div><aside class="right"><div class="timerbox" id="timer"><div class="clock" role="timer" aria-label="残り時間"><div class="meter"><div id="shade"></div></div><span>残り <b id="time">120</b> 秒</span></div></div><div class="remaining">残り <b id="remaining">10</b> 問</div><div class="answerbox" id="answerbox" data-format="ab"><button class="answer" id="answerA" aria-label="Aを選ぶ">A</button><button class="answer" id="answerB" aria-label="Bを選ぶ">B</button></div></aside></div><div class="difficulty"><span>◀ 易しい</span><span>難しい ▶</span></div><nav id="nav" class="nav" aria-label="問題選択"></nav></section><div class="overlay" id="overlay"><div class="dialog" id="dialog"><h1>2択ラッシュ</h1><p>120秒で10問クリア！<br>下の番号を選んで、右側のボタンから回答。<br>難しい問題は後回しでもOK。<br>1問でも間違えるとゲームオーバー。<br><b id="bankCount"></b></p><select id="themeSelect" aria-label="テーマ"><option value="-1">おまかせ</option><option value="-2">ミックス（全ジャンル）</option></select><br><button class="action" id="start">スタート</button></div></div></div><p class="status" id="status" aria-live="polite">問題番号は自由に切り替えられます。</p><div class="controls"><button class="minor" id="menu">タイトルへ</button><button class="minor" id="retry">もう一度</button><a class="minor" href="/choice-ten/">遊び方・戻る</a><a class="minor" href="/">ホーム</a></div><div class="foot">匿名の問題別正誤を集計</div></main><script src="/asobi-config.js"></script><script src="/asobi-player.js?v=20261129choicefeed"></script><script src="/asobi-activity.js?v=20261129choicefeed"></script><script src="/asobi-bgm.js?v=20261127guides"></script><script src="recorded-bgm.js?v=20261129"></script><script src="questions.js?v=20261129explanations"></script><script src="game.js?v=20261129choicefeed"></script><script defer src="/asobi-brand.js?v=20261129logo"></script></body></html>
