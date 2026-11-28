@@ -1,4 +1,4 @@
-// New original trivia, stable IDs.
+// Numerical trivia, stable IDs; reference links where verified.
 window.ZERO_DIVE_EXTRA_TRIVIA = [
   {
     "id": 484,
@@ -43,7 +43,8 @@ window.ZERO_DIVE_EXTRA_TRIVIA = [
     "base": "5",
     "zeros": 1,
     "unit": "本",
-    "note": "元の数値は46本。10の位に丸めて答える。23対の染色体がある。"
+    "note": "元の数値は46本。10の位に丸めて答える。23対の染色体がある。",
+    "source": "https://www.genome.gov/about-genomics/fact-sheets/Chromosomes-Fact-Sheet"
   },
   {
     "id": 489,
@@ -52,7 +53,8 @@ window.ZERO_DIVE_EXTRA_TRIVIA = [
     "base": "8",
     "zeros": 1,
     "unit": "本",
-    "note": "元の数値は78本。10の位に丸めて答える。39対の染色体を持つ。"
+    "note": "元の数値は78本。10の位に丸めて答える。39対の染色体を持つ。",
+    "source": "https://www.genome.gov/About-Genomics/Introduction-to-Genomics"
   },
   {
     "id": 490,
@@ -210,11 +212,12 @@ window.ZERO_DIVE_EXTRA_TRIVIA = [
   {
     "id": 506,
     "category": "暮らし",
-    "q": "日本の普通郵便はがきの標準サイズの長辺は10の位に丸めて約何mm？",
+    "q": "日本郵便の通常はがき（標準100×148mm）の長辺を10mm単位で丸めると約何mm？",
     "base": "15",
     "zeros": 1,
     "unit": "mm",
-    "note": "元の数値は148mm。10の位に丸めて答える。標準サイズは100×148mm。"
+    "note": "元の数値は148mm。10の位に丸めて答える。標準サイズは100×148mm。",
+    "source": "https://www.post.japanpost.jp/service/create/guideline/01.html"
   },
   {
     "id": 507,
@@ -241,7 +244,8 @@ window.ZERO_DIVE_EXTRA_TRIVIA = [
     "base": "48",
     "zeros": 1,
     "unit": "Mbps",
-    "note": "実際の転送速度はこれより低くなる。"
+    "note": "実際の転送速度はこれより低くなる。",
+    "source": "https://www.usb.org/node/214"
   },
   {
     "id": 510,
@@ -250,7 +254,8 @@ window.ZERO_DIVE_EXTRA_TRIVIA = [
     "base": "254",
     "zeros": 2,
     "unit": "μm",
-    "note": "1インチは25.4mmと定義されている。"
+    "note": "1インチは25.4mmと定義されている。",
+    "source": "https://www.nist.gov/pml/owm/si-units-length"
   },
   {
     "id": 511,
@@ -354,7 +359,7 @@ window.ZERO_DIVE_EXTRA_TRIVIA = [
   {
     "id": 522,
     "category": "遊びと記録",
-    "q": "野球の1塁から2塁までの塁間は約何cm？",
+    "q": "野球の塁間90フィートを10cm単位で丸めると約何cm？",
     "base": "274",
     "zeros": 1,
     "unit": "cm",
@@ -363,16 +368,17 @@ window.ZERO_DIVE_EXTRA_TRIVIA = [
   {
     "id": 523,
     "category": "遊びと記録",
-    "q": "サッカーのペナルティーマークからゴールラインまでの規定距離は何cm？",
+    "q": "サッカーのペナルティーマークからゴールポスト間の中点までの規定距離は何cm？",
     "base": "11",
     "zeros": 2,
     "unit": "cm",
-    "note": "11m（12ヤードに相当）。"
+    "note": "11m。IFAB競技規則では12ヤードと併記されています。",
+    "source": "https://theifab.com/laws/latest/the-field-of-play/"
   },
   {
     "id": 524,
     "category": "宇宙と海",
-    "q": "木星が自転で1周する時間は約何分？",
+    "q": "木星の自転周期を100分単位で丸めると約何分？",
     "base": "6",
     "zeros": 2,
     "unit": "分",
@@ -402,7 +408,7 @@ window.ZERO_DIVE_EXTRA_TRIVIA = [
   {
     "id": 527,
     "category": "宇宙と海",
-    "q": "火星の自転周期は約何分？",
+    "q": "火星の自転周期を100分単位で丸めると約何分？",
     "base": "15",
     "zeros": 2,
     "unit": "分",
@@ -432,7 +438,7 @@ window.ZERO_DIVE_EXTRA_TRIVIA = [
   {
     "id": 530,
     "category": "宇宙と海",
-    "q": "木星の質量は地球の約何倍？",
+    "q": "木星の質量は地球の何倍程度？（十の位まで）",
     "base": "32",
     "zeros": 1,
     "unit": "倍",
@@ -476,7 +482,8 @@ window.ZERO_DIVE_EXTRA_TRIVIA = [
     "base": "9",
     "zeros": 1,
     "unit": "個",
-    "note": "元の数値は88個。10の位に丸めて答える。空を88の領域に分けている。"
+    "note": "元の数値は88個。10の位に丸めて答える。空を88の領域に分けている。",
+    "source": "https://www.iau.org/IAU/Astronomy-FAQs/Constellations.aspx"
   },
   {
     "id": 535,
@@ -503,7 +510,8 @@ window.ZERO_DIVE_EXTRA_TRIVIA = [
     "base": "35",
     "zeros": 3,
     "unit": "mg",
-    "note": "約35g/kg。"
+    "note": "約35g/kg。",
+    "source": "https://oceanservice.noaa.gov/education/dyw-pass-salt.html"
   },
   {
     "id": 538,
@@ -512,7 +520,8 @@ window.ZERO_DIVE_EXTRA_TRIVIA = [
     "base": "1",
     "zeros": 1,
     "unit": "m",
-    "note": "海水ではおおむね10mにつき1気圧分増える。"
+    "note": "海水ではおおむね10mにつき1気圧分増える。",
+    "source": "https://oceanservice.noaa.gov/facts/pressure.html"
   },
   {
     "id": 539,
@@ -575,7 +584,8 @@ window.ZERO_DIVE_EXTRA_TRIVIA = [
     "base": "3",
     "zeros": 9,
     "unit": "塩基対",
-    "note": "約30億塩基対。父母それぞれから1組ずつ受け継ぐ。"
+    "note": "約30億塩基対。父母それぞれから1組ずつ受け継ぐ。",
+    "source": "https://www.genome.gov/genetics-glossary/Base-Pair"
   },
   {
     "id": 546,
@@ -584,7 +594,8 @@ window.ZERO_DIVE_EXTRA_TRIVIA = [
     "base": "2",
     "zeros": 2,
     "unit": "cm",
-    "note": "約2mのDNAが小さな核に収納されている。"
+    "note": "約2mのDNAが小さな核に収納されている。",
+    "source": "https://www.genome.gov/about-genomics/fact-sheets/Chromosomes-Fact-Sheet"
   },
   {
     "id": 547,
@@ -593,17 +604,17 @@ window.ZERO_DIVE_EXTRA_TRIVIA = [
     "base": "2",
     "zeros": 10,
     "unit": "ドル",
-    "note": "2016年の開発者収益は200億ドル。",
+    "note": "Appleの2017年1月の発表では2016年の開発者収益は200億ドル超。",
     "source": "https://www.apple.com/jp/newsroom/2017/01/app-store-shatters-records-on-new-years-day/"
   },
   {
     "id": 548,
     "category": "暮らし",
-    "q": "2016年のApp Storeでアプリのサブスクリプション売上は約何ドル？",
+    "q": "2016年のApp Storeのサブスクリプション請求額は約何ドル？",
     "base": "27",
     "zeros": 8,
     "unit": "ドル",
-    "note": "Appleの発表では27億ドル。",
+    "note": "Appleの2017年1月の発表では27億ドル。",
     "source": "https://www.apple.com/jp/newsroom/2017/01/app-store-shatters-records-on-new-years-day/"
   },
   {
@@ -705,7 +716,8 @@ window.ZERO_DIVE_EXTRA_TRIVIA = [
     "base": "2998",
     "zeros": 1,
     "unit": "円",
-    "note": "2017年3月の発売時価格。"
+    "note": "2017年3月の発売時価格。",
+    "source": "https://www.nintendo.co.jp/corporate/release/2017/170113.html"
   },
   {
     "id": 560,
@@ -732,16 +744,18 @@ window.ZERO_DIVE_EXTRA_TRIVIA = [
     "base": "18",
     "zeros": 2,
     "unit": "cm",
-    "note": "18m。ネットで9mずつに区切られる。"
+    "note": "18m。ネットで9mずつに区切られる。",
+    "source": "https://www.fivb.com/volleyball/the-game/official-volleyball-rules/"
   },
   {
     "id": 563,
     "category": "遊びと記録",
-    "q": "テニスのコートの長さは約何cm？",
+    "q": "テニスのコートの長さを10cm単位で丸めると約何cm？",
     "base": "238",
     "zeros": 1,
     "unit": "cm",
-    "note": "正式には23.77m。"
+    "note": "正式には23.77m。",
+    "source": "https://www.itftennis.com/en/about-us/organisation/tennis-glossary/"
   },
   {
     "id": 564,
@@ -759,7 +773,8 @@ window.ZERO_DIVE_EXTRA_TRIVIA = [
     "base": "7",
     "zeros": 3,
     "unit": "cm",
-    "note": "70m。"
+    "note": "70m。",
+    "source": "https://www.worldarchery.sport/sport/equipment/recurve"
   },
   {
     "id": 566,
@@ -824,7 +839,7 @@ window.ZERO_DIVE_EXTRA_TRIVIA = [
   {
     "id": 572,
     "category": "宇宙と海",
-    "q": "天王星の自転周期は約何分？",
+    "q": "天王星の自転周期を100分単位で丸めると約何分？",
     "base": "1",
     "zeros": 3,
     "unit": "分",
