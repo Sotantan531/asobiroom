@@ -201,11 +201,11 @@ window.ZERO_DIVE_EXTRA_TRIVIA = [
   {
     "id": 505,
     "category": "暮らし",
-    "q": "片面1層の標準的なBlu-rayの公称容量は10の位に丸めて約何GB？",
-    "base": "3",
-    "zeros": 1,
-    "unit": "GB",
-    "note": "元の数値は25GB。10の位に丸めて答える。2層なら一般に50GB。"
+    "q": "片面1層の標準的なBlu-rayの公称容量は何MB（十進表記）？",
+    "base": "25",
+    "zeros": 3,
+    "unit": "MB",
+    "note": "公称25GB。2層なら一般に50GB。"
   },
   {
     "id": 506,
@@ -327,11 +327,11 @@ window.ZERO_DIVE_EXTRA_TRIVIA = [
   {
     "id": 519,
     "category": "遊びと記録",
-    "q": "弓道の近的競技で射位から的までの標準距離は10の位に丸めて約何m？",
-    "base": "3",
-    "zeros": 1,
-    "unit": "m",
-    "note": "元の数値は28m。10の位に丸めて答える。遠的では通常60m。"
+    "q": "弓道の近的競技で射位から的までの標準距離は何cm？",
+    "base": "28",
+    "zeros": 2,
+    "unit": "cm",
+    "note": "28m。遠的では通常60m。"
   },
   {
     "id": 520,
@@ -345,11 +345,11 @@ window.ZERO_DIVE_EXTRA_TRIVIA = [
   {
     "id": 521,
     "category": "遊びと記録",
-    "q": "男子バスケットボールのリングの標準高さは10の位に丸めて約何cm？",
-    "base": "31",
+    "q": "バスケットボールのリングの標準高さは何mm？",
+    "base": "305",
     "zeros": 1,
-    "unit": "cm",
-    "note": "元の数値は305cm。10の位に丸めて答える。3.05m。リングの上端の高さ。"
+    "unit": "mm",
+    "note": "3.05m。リングの上端の高さ。"
   },
   {
     "id": 522,
@@ -363,11 +363,11 @@ window.ZERO_DIVE_EXTRA_TRIVIA = [
   {
     "id": 523,
     "category": "遊びと記録",
-    "q": "サッカーのペナルティーマークからゴールラインまでの規定距離は10の位に丸めて約何m？",
-    "base": "1",
-    "zeros": 1,
-    "unit": "m",
-    "note": "元の数値は11m。10の位に丸めて答える。12ヤードに相当する規定距離。"
+    "q": "サッカーのペナルティーマークからゴールラインまでの規定距離は何cm？",
+    "base": "11",
+    "zeros": 2,
+    "unit": "cm",
+    "note": "11m（12ヤードに相当）。"
   },
   {
     "id": 524,
@@ -392,11 +392,11 @@ window.ZERO_DIVE_EXTRA_TRIVIA = [
   {
     "id": 526,
     "category": "宇宙と海",
-    "q": "水星の自転周期は地球の10の位に丸めて約何日？",
+    "q": "水星の自転周期は地球の日数で約何日？（十の位まで）",
     "base": "6",
     "zeros": 1,
     "unit": "日",
-    "note": "元の数値は59日。10の位に丸めて答える。約58.8日。太陽の周りを回る周期とは違う。",
+    "note": "約58.8日。公転周期とは異なる。",
     "source": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/index.html"
   },
   {
@@ -412,21 +412,21 @@ window.ZERO_DIVE_EXTRA_TRIVIA = [
   {
     "id": 528,
     "category": "宇宙と海",
-    "q": "火星の表面重力は地球の10の位に丸めて約何％？",
+    "q": "火星の表面重力は地球の何％程度？（十の位まで）",
     "base": "4",
     "zeros": 1,
     "unit": "％",
-    "note": "元の数値は38％。10の位に丸めて答える。地球の約0.377倍。",
+    "note": "約37.7％。",
     "source": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/planet_table_ratio.html"
   },
   {
     "id": 529,
     "category": "宇宙と海",
-    "q": "月の表面重力は地球の10の位に丸めて約何％？",
+    "q": "月の表面重力は地球の何％程度？（十の位まで）",
     "base": "2",
     "zeros": 1,
     "unit": "％",
-    "note": "元の数値は17％。10の位に丸めて答える。地球の約0.166倍。",
+    "note": "約16.6％。",
     "source": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/planet_table_ratio.html"
   },
   {
@@ -442,31 +442,31 @@ window.ZERO_DIVE_EXTRA_TRIVIA = [
   {
     "id": 531,
     "category": "宇宙と海",
-    "q": "土星の質量は地球の10の位に丸めて約何倍？",
+    "q": "土星の質量は地球の約何倍？（十の位まで）",
     "base": "1",
     "zeros": 2,
     "unit": "倍",
-    "note": "元の数値は95倍。10の位に丸めて答える。約95.2倍。",
+    "note": "約95.2倍。",
     "source": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/planet_table_ratio.html"
   },
   {
     "id": 532,
     "category": "宇宙と海",
-    "q": "天王星の質量は地球の10の位に丸めて約何倍？",
-    "base": "2",
+    "q": "天王星の質量は地球の約何％？",
+    "base": "145",
     "zeros": 1,
-    "unit": "倍",
-    "note": "元の数値は15倍。10の位に丸めて答える。約14.5倍。",
+    "unit": "％",
+    "note": "地球の約14.5倍。",
     "source": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/planet_table_ratio.html"
   },
   {
     "id": 533,
     "category": "宇宙と海",
-    "q": "海王星の質量は地球の10の位に丸めて約何倍？",
-    "base": "2",
+    "q": "海王星の質量は地球の約何％？",
+    "base": "171",
     "zeros": 1,
-    "unit": "倍",
-    "note": "元の数値は17倍。10の位に丸めて答える。約17.1倍。",
+    "unit": "％",
+    "note": "地球の約17.1倍。",
     "source": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/planet_table_ratio.html"
   },
   {
@@ -499,11 +499,11 @@ window.ZERO_DIVE_EXTRA_TRIVIA = [
   {
     "id": 537,
     "category": "宇宙と海",
-    "q": "通常の海水1kgに溶けている塩類は平均10の位に丸めて約何g？",
-    "base": "4",
-    "zeros": 1,
-    "unit": "g",
-    "note": "元の数値は35g。10の位に丸めて答える。外洋の代表的な塩分は約35g/kg。"
+    "q": "一般的な外洋の海水1kgに溶けている塩類は約何mg？",
+    "base": "35",
+    "zeros": 3,
+    "unit": "mg",
+    "note": "約35g/kg。"
   },
   {
     "id": 538,
@@ -517,10 +517,328 @@ window.ZERO_DIVE_EXTRA_TRIVIA = [
   {
     "id": 539,
     "category": "宇宙と海",
-    "q": "地球の大気中で窒素の体積割合は乾燥空気で10の位に丸めて約何％？",
-    "base": "8",
+    "q": "乾燥した地球の空気の窒素の体積割合は、千分率で約いくつ？",
+    "base": "78",
     "zeros": 1,
-    "unit": "％",
-    "note": "元の数値は78％。10の位に丸めて答える。酸素は約21％。"
+    "unit": "‰",
+    "note": "約78％。"
+  },
+  {
+    "id": 540,
+    "category": "生き物",
+    "q": "オーストリッチ（ダチョウ）の卵1個はおよそ何g？",
+    "base": "15",
+    "zeros": 2,
+    "unit": "g",
+    "note": "一般に1.5kg前後。鳥類で最大の卵。"
+  },
+  {
+    "id": 541,
+    "category": "生き物",
+    "q": "一般的なアフリカゾウの妊娠期間は約何日？",
+    "base": "66",
+    "zeros": 1,
+    "unit": "日",
+    "note": "約22か月。陸上哺乳類の中でも長い。"
+  },
+  {
+    "id": 542,
+    "category": "生き物",
+    "q": "アホウドリの仲間でワタリアホウドリの翼開長は最大級で約何cm？",
+    "base": "35",
+    "zeros": 1,
+    "unit": "cm",
+    "note": "翼を広げると3mを超える。"
+  },
+  {
+    "id": 543,
+    "category": "生き物",
+    "q": "成体のミツバチの女王が最盛期に1日に産む卵は最大でおよそ何個？",
+    "base": "2",
+    "zeros": 3,
+    "unit": "個",
+    "note": "条件が良い時期には1日に数千個に達することがある。"
+  },
+  {
+    "id": 544,
+    "category": "生き物",
+    "q": "人間の目にある桿体細胞は片眼でおよそ何個？",
+    "base": "12",
+    "zeros": 7,
+    "unit": "個",
+    "note": "明暗を感知する視細胞。個人差がある。"
+  },
+  {
+    "id": 545,
+    "category": "生き物",
+    "q": "ヒトの半数体ゲノムのDNAは約何塩基対？",
+    "base": "3",
+    "zeros": 9,
+    "unit": "塩基対",
+    "note": "約30億塩基対。父母それぞれから1組ずつ受け継ぐ。"
+  },
+  {
+    "id": 546,
+    "category": "生き物",
+    "q": "ヒトの1個の細胞にあるDNAを伸ばすと典型的な有核二倍体細胞では約何cm？",
+    "base": "2",
+    "zeros": 2,
+    "unit": "cm",
+    "note": "約2mのDNAが小さな核に収納されている。"
+  },
+  {
+    "id": 547,
+    "category": "暮らし",
+    "q": "2016年にAppleが発表したApp Storeの年間開発者収益は何ドル規模？",
+    "base": "2",
+    "zeros": 10,
+    "unit": "ドル",
+    "note": "2016年の開発者収益は200億ドル。",
+    "source": "https://www.apple.com/jp/newsroom/2017/01/app-store-shatters-records-on-new-years-day/"
+  },
+  {
+    "id": 548,
+    "category": "暮らし",
+    "q": "2016年のApp Storeでアプリのサブスクリプション売上は約何ドル？",
+    "base": "27",
+    "zeros": 8,
+    "unit": "ドル",
+    "note": "Appleの発表では27億ドル。",
+    "source": "https://www.apple.com/jp/newsroom/2017/01/app-store-shatters-records-on-new-years-day/"
+  },
+  {
+    "id": 549,
+    "category": "暮らし",
+    "q": "2016年1月1日にApp Storeで記録された利用額は約何ドル？",
+    "base": "14",
+    "zeros": 7,
+    "unit": "ドル",
+    "note": "Appleの発表では1億4400万ドル超。",
+    "source": "https://www.apple.com/newsroom/2016/01/06Record-Breaking-Holiday-Season-for-the-App-Store/"
+  },
+  {
+    "id": 550,
+    "category": "暮らし",
+    "q": "2015年1月の最初の1週間にApp Storeで記録した利用額は約何ドル？",
+    "base": "5",
+    "zeros": 8,
+    "unit": "ドル",
+    "note": "Apple発表では約5億ドル。",
+    "source": "https://www.apple.com/newsroom/2015/01/08App-Store-Rings-in-2015-with-New-Records/"
+  },
+  {
+    "id": 551,
+    "category": "暮らし",
+    "q": "一般的な光ファイバーのクラッドの直径は何nm？",
+    "base": "125",
+    "zeros": 3,
+    "unit": "nm",
+    "note": "125μmがよく使われる規格。"
+  },
+  {
+    "id": 552,
+    "category": "暮らし",
+    "q": "一般的な音楽CDの標準サンプリング周波数は何Hz？",
+    "base": "441",
+    "zeros": 2,
+    "unit": "Hz",
+    "note": "1秒に44,100回標本化する。"
+  },
+  {
+    "id": 553,
+    "category": "暮らし",
+    "q": "一般的な4K UHD映像の横方向の画素数は何画素？",
+    "base": "384",
+    "zeros": 1,
+    "unit": "画素",
+    "note": "3840×2160。映画用DCI 4Kとは異なる。"
+  },
+  {
+    "id": 554,
+    "category": "暮らし",
+    "q": "標準的な8K UHD映像の横方向の画素数は何画素？",
+    "base": "768",
+    "zeros": 1,
+    "unit": "画素",
+    "note": "7680×4320。"
+  },
+  {
+    "id": 555,
+    "category": "遊びと記録",
+    "q": "ファミコンの発売時の本体希望小売価格は何円？",
+    "base": "148",
+    "zeros": 2,
+    "unit": "円",
+    "note": "1983年の発売時価格。"
+  },
+  {
+    "id": 556,
+    "category": "遊びと記録",
+    "q": "ゲームボーイの日本発売時の価格は何円？",
+    "base": "125",
+    "zeros": 2,
+    "unit": "円",
+    "note": "1989年の発売時価格。"
+  },
+  {
+    "id": 557,
+    "category": "遊びと記録",
+    "q": "Nintendo DSの日本発売時の税込価格は何円？",
+    "base": "15",
+    "zeros": 3,
+    "unit": "円",
+    "note": "2004年発売。"
+  },
+  {
+    "id": 558,
+    "category": "遊びと記録",
+    "q": "Wiiの日本発売時の税込価格は何円？",
+    "base": "25",
+    "zeros": 3,
+    "unit": "円",
+    "note": "2006年発売。"
+  },
+  {
+    "id": 559,
+    "category": "遊びと記録",
+    "q": "Nintendo Switchの日本発売時の税別希望小売価格は何円？",
+    "base": "2998",
+    "zeros": 1,
+    "unit": "円",
+    "note": "2017年3月の発売時価格。"
+  },
+  {
+    "id": 560,
+    "category": "遊びと記録",
+    "q": "バドミントンのダブルスコートの幅は何cm？",
+    "base": "61",
+    "zeros": 1,
+    "unit": "cm",
+    "note": "正式には6.10m。"
+  },
+  {
+    "id": 561,
+    "category": "遊びと記録",
+    "q": "バドミントンコートの全長は何cm？",
+    "base": "134",
+    "zeros": 1,
+    "unit": "cm",
+    "note": "13.40m。"
+  },
+  {
+    "id": 562,
+    "category": "遊びと記録",
+    "q": "バレーボール（6人制）のコートの全長は何cm？",
+    "base": "18",
+    "zeros": 2,
+    "unit": "cm",
+    "note": "18m。ネットで9mずつに区切られる。"
+  },
+  {
+    "id": 563,
+    "category": "遊びと記録",
+    "q": "テニスのコートの長さは約何cm？",
+    "base": "238",
+    "zeros": 1,
+    "unit": "cm",
+    "note": "正式には23.77m。"
+  },
+  {
+    "id": 564,
+    "category": "遊びと記録",
+    "q": "競泳の長水路プールで1コースの長さは何cm？",
+    "base": "5",
+    "zeros": 3,
+    "unit": "cm",
+    "note": "50m。"
+  },
+  {
+    "id": 565,
+    "category": "遊びと記録",
+    "q": "アーチェリーの五輪リカーブ個人種目の射距離は何cm？",
+    "base": "7",
+    "zeros": 3,
+    "unit": "cm",
+    "note": "70m。"
+  },
+  {
+    "id": 566,
+    "category": "宇宙と海",
+    "q": "海水中を音が1秒間に進む距離は約何m？",
+    "base": "15",
+    "zeros": 2,
+    "unit": "m",
+    "note": "水温などで変わるが、代表値は約1500m/s。",
+    "source": "https://oceanservice.noaa.gov/facts/sound.html"
+  },
+  {
+    "id": 567,
+    "category": "宇宙と海",
+    "q": "ボイジャー1号が1979年に木星に最接近した距離は約何km？",
+    "base": "28",
+    "zeros": 4,
+    "unit": "km",
+    "note": "NASAの資料では約28万km。",
+    "source": "https://science.nasa.gov/mission/voyager/voyager-1/"
+  },
+  {
+    "id": 568,
+    "category": "宇宙と海",
+    "q": "ボイジャー1号と2号の計画費（海王星接近まで）は約何ドル？",
+    "base": "87",
+    "zeros": 7,
+    "unit": "ドル",
+    "note": "NASAによれば8億6500万ドル。",
+    "source": "https://science.nasa.gov/mission/voyager/fact-sheet/"
+  },
+  {
+    "id": 569,
+    "category": "宇宙と海",
+    "q": "2024年11月21日のボイジャー1号の太陽に対する速度は約何m/秒？",
+    "base": "17",
+    "zeros": 3,
+    "unit": "m/秒",
+    "note": "NASAの資料では17.0km/s。",
+    "source": "https://science.nasa.gov/mission/voyager/voyager-1/"
+  },
+  {
+    "id": 570,
+    "category": "宇宙と海",
+    "q": "月の表面重力は約何cm/秒²？",
+    "base": "16",
+    "zeros": 1,
+    "unit": "cm/秒²",
+    "note": "約1.62m/秒²。",
+    "source": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/index.html"
+  },
+  {
+    "id": 571,
+    "category": "宇宙と海",
+    "q": "火星の表面重力は約何cm/秒²？",
+    "base": "37",
+    "zeros": 1,
+    "unit": "cm/秒²",
+    "note": "約3.7m/秒²。",
+    "source": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/index.html"
+  },
+  {
+    "id": 572,
+    "category": "宇宙と海",
+    "q": "天王星の自転周期は約何分？",
+    "base": "1",
+    "zeros": 3,
+    "unit": "分",
+    "note": "約17.2時間、約1032分。",
+    "source": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/index.html"
+  },
+  {
+    "id": 573,
+    "category": "宇宙と海",
+    "q": "海王星の自転周期は約何分？",
+    "base": "97",
+    "zeros": 1,
+    "unit": "分",
+    "note": "約16.1時間、約966分。",
+    "source": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/index.html"
   }
 ];
