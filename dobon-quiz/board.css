@@ -69,3 +69,15 @@ dialog.finale .finale-badge{width:min(420px,100%);box-sizing:border-box;padding:
 .finale-badge .room-brand{margin-bottom:6px;font-size:13px}
 .finale-badge .room-brand img{width:22px;height:22px}
 @media(max-height:540px) and (orientation:landscape){#stage header{display:flex;padding:0 3px 2px}header .room-brand{font-size:12px}header .room-brand img{width:18px;height:18px}.brandcell .room-brand{flex-direction:row}.brandcell .room-brand img{width:16px}}
+
+/* Urgent background: a smooth red vignette, never a full-screen strobe. */
+body.dobon-urgent{background-color:#b5434b;background-image:radial-gradient(ellipse at center,#f7d4c6 8%,#d87e73 58%,#8b243e 100%),url(pattern.svg);background-blend-mode:multiply,normal}
+body.dobon-urgent #viewport{box-shadow:inset 0 0 clamp(32px,10vw,110px) #9e153c99;animation:dobon-pressure 1.8s ease-in-out infinite alternate}
+body.dobon-urgent .panel{border-color:#a22243;box-shadow:0 5px #84263e,0 0 22px #ac254c55}
+body.dobon-urgent .top{background:#ffdfd1;border-color:#b72c48}
+body.dobon-urgent .clock{outline:2px solid #b82645;outline-offset:2px}
+body.dobon-urgent .clock b{color:#ffd4c9}
+body.dobon-critical #viewport{animation-duration:.95s}
+body.dobon-critical .clock{outline-color:#dc2447;outline-width:3px}
+@keyframes dobon-pressure{from{box-shadow:inset 0 0 clamp(30px,8vw,85px) #a52b4b55}to{box-shadow:inset 0 0 clamp(45px,13vw,145px) #8a123bba}}
+@media(prefers-reduced-motion:reduce){body.dobon-urgent #viewport{animation:none}}
