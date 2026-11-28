@@ -934,6 +934,7 @@ function setupArchive(questions, scenes, getStats, showArea) {
 
 </script>
 <script src="../asobi-bgm.js?v=20261127guides"></script>
+<script src="trivia-expansion.js?v=20261129"></script>
 <script>
 (() => {
   const $ = s => document.querySelector(s);
@@ -1350,12 +1351,16 @@ function setupArchive(questions, scenes, getStats, showArea) {
     {"id":482,"category":"自治体","q":"2013年の日本にあった「市」は、東京23区や町村を含めず約いくつ？","base":"79","zeros":1,"unit":"市","note":"2013年の資料では789市。東京23区は別に数えています。","source":"https://www.yotsuyaotsuka.com/kyozai/pdf/6th_grade/02_04.pdf","broadcast":"https://goodiesyep.livedoor.blog/archives/222119.html"},
     {"id":483,"category":"食べ物","q":"2012年のテレビ取材によると、カルビーのポテトチップスは1年に約何袋売れていた？","base":"56","zeros":7,"unit":"袋","note":"テレビ東京の2012年の放送では年間5億6,000万袋。バブルリーグでも年間の出荷量が題材になりました。","source":"https://www.tv-tokyo.co.jp/cambria/backnumber/2012/0830/","broadcast":"https://goodiesyep.livedoor.blog/archives/222119.html"}
   ];
+  triviaPool.push(...(window.ZERO_DIVE_EXTRA_TRIVIA || []));
   const triviaGroups = [...new Set(triviaPool.map(q => q.category))]
     .map(category => triviaPool.filter(q => q.category === category));
   // The original bank's final block contains unit conversions and word problems.
   const isPracticeQuestion = q => q.id >= 371 || /面積|km²|平方キロ/.test(q.q);
   const practicePool = questionPool.filter(isPracticeQuestion);
   const generalPool = questionPool.filter(q => !isPracticeQuestion(q));
+  // Include every playable question in the archive and online statistics; existing IDs remain unchanged.
+  const existingQuestionIds = new Set(questionPool.map(q => q.id));
+  for (const q of [...triviaPool, ...broadcastPool]) if (!existingQuestionIds.has(q.id)) { questionPool.push(q); existingQuestionIds.add(q.id); }
 
   function buildQuestionSet(){
     const previous = getUsedIds();
@@ -1385,7 +1390,9 @@ function setupArchive(questions, scenes, getStats, showArea) {
       return picked;
     }
     const trivia = triviaGroups.flatMap(group => draw(group, 1));
-    const broadcast = draw(broadcastPool, 3, true);
+    const firstTriviaIds = new Set(trivia.map(q => q.id));
+    trivia.push(...draw(triviaPool.filter(q => !firstTriviaIds.has(q.id)), 2, true));
+    const broadcast = draw(broadcastPool, 2, true);
     const practice = draw(practicePool, 1);
     const general = draw(generalPool, TOTAL_ROUNDS - trivia.length - broadcast.length - practice.length, true);
     const [first, ...rest] = shuffle(broadcast);
