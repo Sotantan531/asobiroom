@@ -61,13 +61,18 @@ function tone(ok){
  for(const [freq,delay,duration] of tones){const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+delay;o.type=ok?'sine':'sawtooth';o.frequency.value=freq;g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(.12,t+.012);g.gain.exponentialRampToValueAtTime(.001,t+duration);o.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+duration)}
 }
 function progress(){el('score').textContent='正解 '+count+' / 10';el('track').innerHTML=Array.from({length:10},(_,i)=>i<count?'<i class="on"></i>':'<i></i>').join('')}
-function clock(){el('time').textContent=Math.ceil(remaining/1000);el('shade').style.width=(100*(1-remaining/ROUND_MS))+'%'}
+function updateUrgency(){
+ const active=['play','judging','final'].includes(phase)&&remaining>0;
+ document.body.classList.toggle('dobon-urgent',active&&remaining<=30000);
+ document.body.classList.toggle('dobon-critical',active&&remaining<=10000);
+}
+function clock(){el('time').textContent=Math.ceil(remaining/1000);el('shade').style.width=(100*(1-remaining/ROUND_MS))+'%';updateUrgency()}
 function tick(){if(!['play','judging','final'].includes(phase))return;remaining=Math.max(0,deadline-performance.now());clock();bgm.setUrgent(remaining<=30000);if(!remaining&&phase!=='final')end('時間切れ！',false,'timeout')}
 function end(message,won,kind){
  if(phase==='end')return;
  bgm.stop();
  if(won)window.asobiPlayer?.record('dobon-quiz','clear');
- phase='end';el('choices').querySelector('.pending')?.classList.remove('pending');clearInterval(interval);el('choices').querySelectorAll('button').forEach(b=>b.disabled=true);
+ phase='end';updateUrgency();el('choices').querySelector('.pending')?.classList.remove('pending');clearInterval(interval);el('choices').querySelectorAll('button').forEach(b=>b.disabled=true);
  const h=document.createElement('h2'),p=document.createElement('p');h.textContent=message;p.textContent='ドボンは「'+bank[index][3]+'」。'+bank[index][4];el('result').replaceChildren(h,p);el('start').hidden=el('home').hidden=false;
  showFinale(kind,audio);
  try{localStorage.setItem(prefix+round,JSON.stringify({id:round,question:index,cleared:Number(won)}));sync()}catch{el('status').textContent='このブラウザで記録を保存できませんでした。'}
