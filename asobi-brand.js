@@ -1,7 +1,7 @@
 /* asobiroom common game brand. Include in every future game's HTML. */
 (() => {
   'use strict';
-  const titles={'zero-dive':'深海ゼロダイブ','darts':'FLIGHTLINE DARTS','dobon-quiz':'ドボンクイズ','sector-01':'隔離区画 01 · 石像の庭園','billiards':'BILLIARDS CLUB','bowling':'ポケット・ボウリング','crystal-pop':'クリスタル・ポップ'};
+  const titles={'zero-dive':'深海ゼロダイブ','darts':'FLIGHTLINE DARTS','dobon-quiz':'ドボンクイズ','sector-01':'隔離区画 01 · 石像の庭園','billiards':'BILLIARDS CLUB','bowling':'ポケット・ボウリング','crystal-pop':'クリスタル・ポップ','sector-02':'隔離区画02','choice-ten':'2択ラッシュ','kyudo.html':'弓道 — 一射の間','gunman.html':'早撃ちガンマン','homerun-impact.html':'ホームラン・インパクト'};
   const gameTitle=titles[location.pathname.split('/')[1]]||'PLAY SOMETHING GOOD.';
   const artwork = '/icon-192.png';
   const markup = `<img src="${artwork}" alt="" width="34" height="34" decoding="async"><span class="asobi-brand-copy"><strong class="asobi-brand-name">asobiroom</strong><small class="asobi-brand-tagline">${gameTitle}</small></span>`;
@@ -11,6 +11,7 @@
     let brand = node;
     if (!preserveLongPress && node.tagName.toLowerCase() !== 'a') {
       brand = document.createElement('a');
+      brand.className = node.className;
       node.replaceWith(brand);
     }
     brand.classList.add('asobi-unified-brand');
@@ -64,8 +65,8 @@
     const path = location.pathname;
     if (path.startsWith('/zero-dive/')) {
       install(document.querySelector('.logoPanel .gameMark'), true);
-    } else if (path.startsWith('/sector-01/')) {
-      document.querySelectorAll('header .room-brand, #hud .room-brand').forEach(node => install(node));
+    } else if (/^\/sector-0[12]\//.test(path)) {
+      document.querySelectorAll('header .room-brand, #hud .room-brand, .hud .room-brand').forEach(node => install(node));
     } else if (path.startsWith('/dobon-quiz/')) {
       install(document.querySelector('#stage header .room-brand'));
     } else {

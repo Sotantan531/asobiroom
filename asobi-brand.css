@@ -14,3 +14,10 @@
 .asobi-unified-brand .asobi-brand-tagline{font-size:10px!important;letter-spacing:.025em!important;max-width:240px;overflow:hidden;text-overflow:ellipsis}
 .asobi-brand-light .asobi-brand-name{color:#243130!important}.asobi-brand-light .asobi-brand-tagline{color:#586563!important}
 @media(max-width:460px){.asobi-unified-brand .asobi-brand-name{font-size:17px!important}.asobi-unified-brand .asobi-brand-tagline{font-size:8px!important;max-width:175px}}
+
+/* Consistent, high-contrast brand independent of game palette. */
+.asobi-unified-brand{background:#13213b!important;color:#fff!important;border:1px solid #ffffff40!important;border-radius:8px!important;gap:6px!important;padding:3px 7px!important;min-height:34px!important;max-width:100%!important}
+.asobi-unified-brand .asobi-brand-name{color:#fff!important;font-size:17px!important;font-weight:850!important}
+.asobi-unified-brand .asobi-brand-tagline{color:#d4e1f5!important;font-size:9px!important;max-width:135px!important}
+.asobi-unified-brand img{width:28px!important;height:28px!important}
+@media(max-width:460px),(max-height:540px){.asobi-unified-brand{min-height:28px!important;padding:2px 4px!important;gap:4px!important}.asobi-unified-brand img{width:23px!important;height:23px!important}.asobi-unified-brand .asobi-brand-name{font-size:14px!important}.asobi-unified-brand .asobi-brand-tagline{display:none!important}}

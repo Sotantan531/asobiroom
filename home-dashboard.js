@@ -31,6 +31,7 @@
       <a class="asobi-menu-main-link" href="/#shelf"><span>▦</span> すべてのゲーム <b aria-hidden="true">›</b></a>
       <a class="asobi-menu-main-link" href="/games.html"><span>📖</span> ゲームの遊び方 <b aria-hidden="true">›</b></a>
       <div class="asobi-menu-games" aria-label="各ゲーム">
+        <a href="/choice-ten/play.html">🔤 2択ラッシュ</a>
         <a href="/zero-dive/">🌊 深海ゼロダイブ</a>
         <a href="/darts/">🎯 FLIGHTLINE DARTS</a>
         <a href="/dobon-quiz/">💣 ドボンクイズ</a>
@@ -52,7 +53,7 @@
       <div class="asobi-menu-stats-body">
         <div class="asobi-dashboard-total"><span>🏠 サイト訪問回数</span><strong data-count="visits">—</strong></div>
         <div class="asobi-dashboard-heading"><span>ゲーム別プレイ回数</span><button type="button" class="asobi-dashboard-refresh" id="asobiStatsRefresh">↻ 更新</button></div>
-        <ul class="asobi-dashboard-list"><li><a href="/kyudo.html"><span class="game-name">🏹 弓道 — 一射の間</span><span data-count="kyudo">—</span></a></li>
+        <ul class="asobi-dashboard-list"><li><a href="/choice-ten/play.html"><span class="game-name">🔤 2択ラッシュ</span><span data-count="choice-ten">—</span></a></li><li><a href="/kyudo.html"><span class="game-name">🏹 弓道 — 一射の間</span><span data-count="kyudo">—</span></a></li>
           <li><a href="/zero-dive/"><span class="game-name">🌊 深海ゼロダイブ</span><span data-count="zero-dive">—</span></a></li>
           <li><a href="/darts/"><span class="game-name">🎯 FLIGHTLINE DARTS</span><span data-count="darts">—</span></a></li>
           <li><a href="/dobon-quiz/"><span class="game-name">💣 ドボンクイズ</span><span data-count="dobon-quiz">—</span></a></li>
@@ -97,7 +98,7 @@
       const data = await activity.summary();
       drawer.querySelector('[data-count="visits"]').textContent = number(data.visits);
       
-      for (const key of ['kyudo', 'zero-dive', 'darts', 'dobon-quiz', 'sector-09', 'sector-02', 'billiards', 'bowling', 'crystal-pop', 'homerun-impact', 'gunman'])
+      for (const key of ['choice-ten', 'kyudo', 'zero-dive', 'darts', 'dobon-quiz', 'sector-09', 'sector-02', 'billiards', 'bowling', 'crystal-pop', 'homerun-impact', 'gunman'])
         drawer.querySelector(`[data-count="${key}"]`).textContent = number(data.games?.[key]);
       lastLoaded = Date.now();
       status.textContent = '集計更新：' + new Date(lastLoaded).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
@@ -143,7 +144,7 @@
     const games = player ? Object.values(player.GAMES) : [
       { href: '/zero-dive/' }, { href: '/darts/' }, { href: '/dobon-quiz/' }, { href: '/sector-01/' }, { href: '/billiards/' }, { href: '/bowling/' }
     ];
-    for (const href of ['/kyudo.html', '/crystal-pop/', '/homerun-impact.html', '/gunman.html', '/sector-02/']) if (!games.some(g => g.href === href)) games.push({ href });
+    for (const href of ['/choice-ten/play.html', '/kyudo.html', '/crystal-pop/', '/homerun-impact.html', '/gunman.html', '/sector-02/']) if (!games.some(g => g.href === href)) games.push({ href });
     location.href = games[Math.floor(Math.random() * games.length)].href;
   });
   addEventListener('asobi:player-updated', syncProfile);
