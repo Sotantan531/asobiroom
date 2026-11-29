@@ -29,7 +29,7 @@
           cache: 'no-store',
           keepalive: true
         });
-        if (!response.ok) break;
+        if (!response.ok) { if ([400,422].includes(response.status)) { pending.shift(); persist(); continue; } break; }
         pending.shift();
         persist();
       }
@@ -55,8 +55,9 @@
     record('visit');
   }
 
-  async function summary() {
-    const response = await fetch(ENDPOINT, { cache: 'no-store', credentials: 'omit' });
+  async function summary(period = 'all') {
+    const url = new URL(ENDPOINT, location.origin); url.searchParams.set('period',period);
+    const response = await fetch(url, { cache: 'no-store', credentials: 'omit' });
     if (!response.ok) throw new Error('集計データを取得できません');
     const result = await response.json();
     if (!result || typeof result.visits !== 'number' || !result.games) throw new Error('集計データの形式が異なります');
@@ -65,6 +66,8 @@
 
   window.asobiActivity = { play: record, visit, summary, flush };
   addEventListener('online', flush);
+  addEventListener('focus', flush);
+  setInterval(() => { if (!document.hidden && pending.length) void flush(); }, 30000);
   if (pending.length) void flush();
 })();
 

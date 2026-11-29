@@ -96,9 +96,13 @@ async function activity(request, env) {
     return json({ saved: true });
   }
   if (request.method !== 'GET') return json({ error: 'method' }, 405);
-  const { results } = await env.DB.prepare("SELECT j.key AS metric,SUM(CAST(j.value AS INTEGER)) AS total FROM zero_events e,json_each(e.delta_json) j WHERE j.key IN ('kyudo_play','plays','site_visit','darts_play','dobon_play','sector_play','sector02_play','billiards_play','bowling_play','crystal_pop_play','homerun_impact_play','gunman_play','choice_ten_play') GROUP BY j.key").all();
+  const period = new URL(request.url).searchParams.get('period') || 'all';
+  if (!['day','week','month','all'].includes(period)) return json({error:'period'},400);
+  const now = Date.now(), jst = new Date(now + 9 * 3600000), today = jstDayStart(now);
+  const since = period === 'day' ? today : period === 'week' ? today - ((jst.getUTCDay()+6)%7)*DAY_MS : period === 'month' ? Date.UTC(jst.getUTCFullYear(),jst.getUTCMonth(),1)-9*3600000 : 0;
+  const { results } = await env.DB.prepare("SELECT j.key AS metric,SUM(CAST(j.value AS INTEGER)) AS total FROM zero_events e,json_each(e.delta_json) j WHERE e.created>=? AND j.key IN ('kyudo_play','plays','site_visit','darts_play','dobon_play','sector_play','sector02_play','billiards_play','bowling_play','crystal_pop_play','homerun_impact_play','gunman_play','choice_ten_play') GROUP BY j.key").bind(since).all();
   const totals = Object.fromEntries(results.map(row => [row.metric, row.total]));
-  return json({ visits: totals.site_visit || 0, games: { 'choice-ten': totals.choice_ten_play || 0, kyudo: totals.kyudo_play || 0, 'zero-dive': totals.plays || 0, darts: totals.darts_play || 0, 'dobon-quiz': totals.dobon_play || 0, 'sector-09': totals.sector_play || 0, 'sector-02': totals.sector02_play || 0, billiards: totals.billiards_play || 0, bowling: totals.bowling_play || 0, 'crystal-pop': totals.crystal_pop_play || 0, 'homerun-impact': totals.homerun_impact_play || 0, gunman: totals.gunman_play || 0 } });
+  return json({ period, visits: totals.site_visit || 0, games: { 'choice-ten': totals.choice_ten_play || 0, kyudo: totals.kyudo_play || 0, 'zero-dive': totals.plays || 0, darts: totals.darts_play || 0, 'dobon-quiz': totals.dobon_play || 0, 'sector-09': totals.sector_play || 0, 'sector-02': totals.sector02_play || 0, billiards: totals.billiards_play || 0, bowling: totals.bowling_play || 0, 'crystal-pop': totals.crystal_pop_play || 0, 'homerun-impact': totals.homerun_impact_play || 0, gunman: totals.gunman_play || 0 } });
 }
 
 async function community(request, env, url) {
