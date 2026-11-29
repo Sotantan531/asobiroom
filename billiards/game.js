@@ -743,7 +743,7 @@ function finishMatch(result){
   ui.end.hidden=false;
   const player=activePlayerName(result.winner);
   $('endTitle').textContent=(result.winner===0?'YOU WIN!':selection.opponent==='cpu'?'CPU WINS':'PLAYER 2 WINS');
-  $('endDetail').textContent=player+'の勝ち！ '+result.reason;
+  $('endDetail').textContent=player+'の勝ち！ '+result.reason;window.asobiShare?.mount($('endDetail'),'billiards',[player+'の勝ち！',result.reason]);
   audio.win();
   refreshUI();
 }

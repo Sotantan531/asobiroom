@@ -73,7 +73,7 @@ function end(message,won,kind){
  bgm.stop();
  if(won)window.asobiPlayer?.record('dobon-quiz','clear');
  phase='end';updateUrgency();el('choices').querySelector('.pending')?.classList.remove('pending');clearInterval(interval);el('choices').querySelectorAll('button').forEach(b=>b.disabled=true);
- const h=document.createElement('h2'),p=document.createElement('p');h.textContent=message;p.textContent='ドボンは「'+bank[index][3]+'」。'+bank[index][4];el('result').replaceChildren(h,p);el('start').hidden=el('home').hidden=false;
+ const h=document.createElement('h2'),p=document.createElement('p');h.textContent=message;p.textContent='ドボンは「'+bank[index][3]+'」。'+bank[index][4];el('result').replaceChildren(h,p);window.asobiShare?.mount(p,'dobon-quiz',[message,count+'/10個正解','残り '+Math.ceil(remaining/1000)+' 秒']);el('start').hidden=el('home').hidden=false;
  showFinale(kind,audio);
  try{localStorage.setItem(prefix+round,JSON.stringify({id:round,question:index,cleared:Number(won)}));sync()}catch{el('status').textContent='このブラウザで記録を保存できませんでした。'}
 }

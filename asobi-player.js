@@ -149,6 +149,7 @@
     state.recent = state.recent.filter(x => time - x.time < 8 * 86400000).slice(-800);
     if (action === 'start') {
       state.starts++;
+      try { const key='asobiroom.catalog.recent.v1', rec=JSON.parse(localStorage.getItem(key)||'{}')||{};rec[game==='sector-09'?'sector-01':game]=time;localStorage.setItem(key,JSON.stringify(rec)); } catch {}
       state.games[game] = (state.games[game] || 0) + 1;
       state.xp += 10;
     } else { state.clears++; state.xp += 25; }

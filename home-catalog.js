@@ -6,7 +6,7 @@
   'use strict';
   const GENRES = ['すべて', 'パズル・脳トレ', 'アクション・反射神経', 'スポーツ・体感', 'シミュレーション・その他'];
   const WEIGHTS = ['⚡ 超軽量', '⚙️ 標準', '🔥 3D・リッチ'];
-  const SORTS = { recommended: 'おすすめ順', newest: '新着順', light: '動作が軽い順', rich: 'リッチ・3D順', quick: 'サクッと遊べる順' };
+  const SORTS = { popular: '人気順', favorites: 'お気に入り優先', recent: '最近遊んだ順', recommended: 'おすすめ順', newest: '新着順', light: '動作が軽い順', rich: 'リッチ・3D順', quick: 'サクッと遊べる順' };
   const games = [
     { id: 'choice-ten', title: '2択ラッシュ', href: '/choice-ten/play.html', genre: 'パズル・脳トレ', description: '120秒で10問連続正解。23テーマ、難問は後回しでもOK。', weight: 0, oneHand: true, minutes: 2, timeLabel: '約120秒', publishedAt: '2026-11-29T00:00:00+09:00' },
     { id: 'kyudo', title: '弓道 — 一射の間', href: '/kyudo.html', genre: 'スポーツ・体感', description: '矢摺籐で狙い、弓返りを見届ける。学校・神苑は2射場、アリーナは4射場。四射の矢所を比べる3D弓道。', weight: 2, oneHand: true, minutes: 3, timeLabel: '2射〜100射', publishedAt: '2026-11-18T23:00:00+09:00' },
@@ -40,6 +40,9 @@
     return filtered.sort((a, b) => {
       let order = 0;
       switch (state.sort) {
+        case 'popular': order = (state.counts?.[b.id] ?? 0) - (state.counts?.[a.id] ?? 0); break;
+        case 'favorites': order = Number(state.favorites?.has(b.id)) - Number(state.favorites?.has(a.id)); break;
+        case 'recent': order = (state.recent?.[b.id] ?? 0) - (state.recent?.[a.id] ?? 0); break;
         case 'newest': order = publishedTime(b) - publishedTime(a); break;
         case 'light': order = a.weight - b.weight; break;
         case 'rich': order = b.weight - a.weight; break;
@@ -53,7 +56,13 @@
   if (!root.document) return;
   const document = root.document, shelf = document.querySelector('#shelf');
   if (!shelf) return;
-  const state = { genre: 'すべて', sort: 'recommended', tags: new Set() };
+  const FAV_KEY='asobiroom.catalog.favorites.v1', REC_KEY='asobiroom.catalog.recent.v1';
+  function read(key,fallback){try{return JSON.parse(root.localStorage.getItem(key))??fallback}catch{return fallback}}
+  function write(key,value){try{root.localStorage.setItem(key,JSON.stringify(value))}catch{}}
+  const savedFav=read(FAV_KEY,[]), savedRecent=read(REC_KEY,{});
+  const state={genre:'すべて',sort:'popular',period:'week',tags:new Set(),counts:{},favorites:new Set(Array.isArray(savedFav)?savedFav:[]),recent:savedRecent&&typeof savedRecent==='object'?savedRecent:{}};
+  for(const e of root.asobiPlayer?.get?.().recent||[]){const id=e.game==='sector-09'?'sector-01':e.game;if(e.action==='start')state.recent[id]=Math.max(state.recent[id]||0,e.time||0)}
+  write(REC_KEY,state.recent);
   const cards = new Map();
   for (const card of shelf.querySelectorAll(':scope > .card')) {
     const link = card.querySelector('.play');
@@ -84,6 +93,10 @@
     time.textContent = '◷ ' + game.timeLabel;
     meta.append(weight, time);
     link.before(meta);
+    const fav=document.createElement('button');fav.type='button';fav.className='catalog-favorite';
+    function label(){const on=state.favorites.has(game.id);fav.textContent=on?'♥':'♡';fav.setAttribute('aria-pressed',String(on));fav.setAttribute('aria-label',game.title+(on?'をお気に入りから外す':'をお気に入りに追加'))}
+    label();fav.onclick=()=>{state.favorites.has(game.id)?state.favorites.delete(game.id):state.favorites.add(game.id);write(FAV_KEY,[...state.favorites]);label();render()};card.append(fav);
+    const metric=document.createElement('span');metric.className='catalog-popularity';metric.hidden=true;meta.append(metric);
     const badge = document.createElement('span');
     badge.className = 'catalog-new';
     badge.textContent = 'NEW!';
@@ -105,13 +118,14 @@
         <button type="button" data-quick="rich" aria-pressed="false">🔥 3D・リッチ</button>
       </div>
       <label class="catalog-sort-label">並び替え <select id="catalogSort" aria-label="ゲームの並び替え"></select></label>
-    </div>
+      <label class="catalog-sort-label" id="catalogPeriodLabel">集計期間 <select id="catalogPeriod"><option value="day">今日</option><option value="week" selected>週間（7日）</option><option value="month">月間（30日）</option><option value="all">全期間</option></select></label>
+    </div><div id="catalogPersonal" class="catalog-personal" aria-label="お気に入り・最近遊んだゲーム"></div>
     <div class="catalog-bottom">
       <p class="catalog-count" id="catalogCount" role="status" aria-live="polite" aria-atomic="true"></p>
       <button type="button" id="catalogReset" hidden>条件をリセット</button>
       <button type="button" id="catalogRandom">🎲 この中からおまかせ</button>
     </div>
-    <p class="catalog-note">重さ・プレイ時間は目安です。端末やモードで変わります。</p>`;
+    <p class="catalog-note" id="catalogPopularityStatus" role="status"></p><p class="catalog-note">重さ・プレイ時間は目安です。お気に入りは端末に保存します。</p>`;
   if (oldFilters) oldFilters.replaceWith(controls); else shelf.before(controls);
   for (const name of GENRES) {
     const button = document.createElement('button');
@@ -129,7 +143,21 @@
     option.textContent = label;
     sort.append(option);
   }
-  sort.addEventListener('change', () => { state.sort = sort.value; render(); });
+  sort.value=state.sort;
+  const period=controls.querySelector('#catalogPeriod');
+  let requestId=0,countStatus='人気データを取得中…',loadedPeriod='';
+  async function refreshPopularity(){
+    const id=++requestId,requested=state.period;countStatus='人気データを取得中…';state.counts={};loadedPeriod='';render();
+    try{const res=await fetch(root.asobiApi('/api/popularity'),{cache:'no-store',credentials:'omit'});if(!res.ok)throw Error('popularity');const data=await res.json();if(id!==requestId)return;
+      const games=data.periods?.[requested==='day'?'today':requested]?.games;if(!games||typeof games!=='object')throw Error('format');
+      state.counts={...games,'sector-01':games['sector-09']??games['sector-01']??0};loadedPeriod=requested;countStatus='プレイ開始回数順（今日：日本時間、週間：直近7日、月間：直近30日）';
+    }catch{if(id!==requestId)return;countStatus='人気データを取得できないため、おすすめ順で表示しています。'}render();
+  }
+  sort.addEventListener('change',()=>{state.sort=sort.value;render();if(state.sort==='popular'&&loadedPeriod!==state.period)void refreshPopularity()});
+  period.addEventListener('change',()=>{state.period=period.value;void refreshPopularity()});
+  function personalLinks(){const target=controls.querySelector('#catalogPersonal');target.replaceChildren();
+    for(const [label,items] of [['お気に入り',games.filter(g=>state.favorites.has(g.id))],['最近遊んだゲーム',games.filter(g=>state.recent[g.id]).sort((a,b)=>state.recent[b.id]-state.recent[a.id]).slice(0,5)]]){if(!items.length)continue;const row=document.createElement('div'),title=document.createElement('strong');title.textContent=label;row.append(title);for(const game of items){const a=document.createElement('a');a.href=game.href;a.textContent=game.title;row.append(a)}target.append(row)}
+  }
   for (const button of controls.querySelectorAll('[data-quick]')) {
     button.setAttribute('aria-controls', 'shelf');
     button.addEventListener('click', () => {
@@ -146,9 +174,11 @@
   function render() {
     visible = selectGames(games.filter(game => cards.has(game.id)), state);
     const ids = new Set(visible.map(game => game.id));
+    controls.querySelector('#catalogPeriodLabel').hidden=state.sort!=='popular';controls.querySelector('#catalogPopularityStatus').textContent=state.sort==='popular'?countStatus:'';personalLinks();
     for (const [id, card] of cards) {
       card.hidden = !ids.has(id);
       card.classList.remove('catalog-picked');
+      const metric=card.querySelector('.catalog-popularity');if(metric){metric.hidden=state.sort!=='popular'||!loadedPeriod;metric.textContent=(state.counts[id]||0).toLocaleString('ja-JP')+' 回';}
       card.querySelector('.catalog-new').hidden = !isNew(games.find(game => game.id === id));
     }
     for (const game of visible) shelf.append(cards.get(game.id));
@@ -159,12 +189,12 @@
     for (const button of controls.querySelectorAll('.catalog-genres button')) button.setAttribute('aria-pressed', String(button.textContent === state.genre));
     for (const button of controls.querySelectorAll('[data-quick]')) button.setAttribute('aria-pressed', String(state.tags.has(button.dataset.quick)));
     controls.querySelector('#catalogCount').textContent = visible.length + ' / ' + cards.size + '作品を表示';
-    controls.querySelector('#catalogReset').hidden = state.genre === 'すべて' && !state.tags.size && state.sort === 'recommended';
+    controls.querySelector('#catalogReset').hidden = state.genre === 'すべて' && !state.tags.size && state.sort === 'popular' && state.period === 'week';
     controls.querySelector('#catalogRandom').disabled = !visible.length;
     empty.hidden = !!visible.length;
   }
   controls.querySelector('#catalogReset').addEventListener('click', () => {
-    state.genre = 'すべて'; state.sort = 'recommended'; state.tags.clear(); sort.value = state.sort; render();
+    state.genre = 'すべて'; state.sort='popular';state.period='week';period.value='week';state.tags.clear();sort.value=state.sort;void refreshPopularity();
   });
   function pick() {
     if (!visible.length) {
@@ -185,6 +215,8 @@
   const headingCount = document.querySelector('.asobi-games-heading small');
   if (headingCount) headingCount.textContent = cards.size + '本のゲームから、お気に入りを見つけよう。';
   render();
+  void refreshPopularity();
+  root.addEventListener('pageshow',e=>{if(!e.persisted)return;const latest=read(REC_KEY,{});if(latest&&typeof latest==='object')Object.assign(state.recent,latest);render();if(state.sort==='popular')void refreshPopularity();});
 })(typeof window === 'undefined' ? globalThis : window);
 
 

@@ -38,6 +38,7 @@ function end(w){
  const title=partyMode()?partyTitle(w):solo()?'練習終了':w<0?'引き分け':labelFor(w)+(more?' がレッグ獲得':'の勝利！');
  const result=partyMode()?partyResult():solo()?scores[0]+' 点':labelFor(0)+' '+scores[0]+'　対　'+labelFor(1)+' '+scores[1];
  show('<h2>'+title+'</h2><small id="rankStatus"></small><p>'+names[mode]+' ／ '+round+' ラウンド<br>'+result+(matchPlay()?'<br>獲得レッグ　'+legs.join(' − '):'')+'</p><div class="buttons"><button onclick="setup()">設定変更</button><button class="primary" id="nextGame">'+(more?(w<0?'同じレッグを再戦':'次のレッグへ'):'もう一度遊ぶ')+'</button></div>');
+ window.asobiShare?.mount($('rankStatus'),'darts',[title,names[mode],String(result).replace(/<[^>]*>/g,'')]);
  updateRankStatus();
  $('nextGame').onclick=()=>{closeModal();if(!more){reset();return}if(w>=0)leg++;first=1-first;beginLeg()};
 }
