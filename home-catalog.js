@@ -118,7 +118,7 @@
         <button type="button" data-quick="rich" aria-pressed="false">🔥 3D・リッチ</button>
       </div>
       <label class="catalog-sort-label">並び替え <select id="catalogSort" aria-label="ゲームの並び替え"></select></label>
-      <label class="catalog-sort-label" id="catalogPeriodLabel">集計期間 <select id="catalogPeriod"><option value="day">今日</option><option value="week" selected>週間</option><option value="month">月間</option><option value="all">全期間</option></select></label>
+      <label class="catalog-sort-label" id="catalogPeriodLabel">集計期間 <select id="catalogPeriod"><option value="day">今日</option><option value="week" selected>週間（7日）</option><option value="month">月間（30日）</option><option value="all">全期間</option></select></label>
     </div><div id="catalogPersonal" class="catalog-personal" aria-label="お気に入り・最近遊んだゲーム"></div>
     <div class="catalog-bottom">
       <p class="catalog-count" id="catalogCount" role="status" aria-live="polite" aria-atomic="true"></p>
@@ -148,9 +148,9 @@
   let requestId=0,countStatus='人気データを取得中…',loadedPeriod='';
   async function refreshPopularity(){
     const id=++requestId,requested=state.period;countStatus='人気データを取得中…';state.counts={};loadedPeriod='';render();
-    try{const data=await root.asobiActivity.summary(requested);if(id!==requestId)return;
-      if(data.period!==requested&&requested!=='all'){countStatus='期間別集計は未接続です。全期間を選ぶか、おすすめ順をご利用ください。';render();return}
-      state.counts={...data.games,'sector-01':data.games['sector-09']??data.games['sector-01']??0};loadedPeriod=requested;countStatus='プレイ開始回数順（日本時間）';
+    try{const res=await fetch(root.asobiApi('/api/popularity'),{cache:'no-store',credentials:'omit'});if(!res.ok)throw Error('popularity');const data=await res.json();if(id!==requestId)return;
+      const games=data.periods?.[requested==='day'?'today':requested]?.games;if(!games||typeof games!=='object')throw Error('format');
+      state.counts={...games,'sector-01':games['sector-09']??games['sector-01']??0};loadedPeriod=requested;countStatus='プレイ開始回数順（今日：日本時間、週間：直近7日、月間：直近30日）';
     }catch{if(id!==requestId)return;countStatus='人気データを取得できないため、おすすめ順で表示しています。'}render();
   }
   sort.addEventListener('change',()=>{state.sort=sort.value;render();if(state.sort==='popular'&&loadedPeriod!==state.period)void refreshPopularity()});

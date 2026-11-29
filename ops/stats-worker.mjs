@@ -105,6 +105,23 @@ async function activity(request, env) {
   return json({ period, visits: totals.site_visit || 0, games: { 'choice-ten': totals.choice_ten_play || 0, kyudo: totals.kyudo_play || 0, 'zero-dive': totals.plays || 0, darts: totals.darts_play || 0, 'dobon-quiz': totals.dobon_play || 0, 'sector-09': totals.sector_play || 0, 'sector-02': totals.sector02_play || 0, billiards: totals.billiards_play || 0, bowling: totals.bowling_play || 0, 'crystal-pop': totals.crystal_pop_play || 0, 'homerun-impact': totals.homerun_impact_play || 0, gunman: totals.gunman_play || 0 } });
 }
 
+// Catalog popularity: existing public API, synced with deployed Worker.
+export async function popularity(request,env,now=Date.now()){
+ if(request.method!=='GET')return json({error:'method'},405);
+ const since={today:jstDayStart(now),week:now-7*DAY_MS,month:now-30*DAY_MS,all:0};
+ const {results}=await env.DB.prepare(`SELECT j.key metric,
+ SUM(CASE WHEN e.created>=? THEN CAST(j.value AS INTEGER) ELSE 0 END) today,
+ SUM(CASE WHEN e.created>=? THEN CAST(j.value AS INTEGER) ELSE 0 END) week,
+ SUM(CASE WHEN e.created>=? THEN CAST(j.value AS INTEGER) ELSE 0 END) month,
+ SUM(CAST(j.value AS INTEGER)) all_time
+ FROM zero_events e,json_each(e.delta_json) j
+ WHERE j.key IN ('kyudo_play','plays','darts_play','dobon_play','sector_play','sector02_play','billiards_play','bowling_play','crystal_pop_play','homerun_impact_play','gunman_play','choice_ten_play') GROUP BY j.key`).bind(since.today,since.week,since.month).all();
+ const keys={'zero-dive':'plays',...Object.fromEntries(Object.entries(ACTIVITY_KEYS).filter(([key])=>key!=='visit').map(([key,value])=>[key==='sector-09'?'sector-01':key,value]))};
+ const byMetric=new Map(results.map(row=>[row.metric,row]));
+ const periods=Object.fromEntries(Object.entries(since).map(([period,start])=>[period,{since:start,games:Object.fromEntries(Object.entries(keys).map(([id,metric])=>[id,Math.max(0,Number(byMetric.get(metric)?.[period==='all'?'all_time':period])||0)]))}]));
+ return json({generatedAt:now,timezone:'Asia/Tokyo',periods});
+}
+
 async function community(request, env, url) {
   if (request.method === 'POST') {
     const data = await payload(request);
@@ -166,6 +183,7 @@ export default {
         : url.pathname === '/api/records' ? await zeroRecords(request, env)
         : url.pathname === '/api/zero-ranking' ? await zeroRanking(request, env)
         : url.pathname === '/api/activity' ? await activity(request, env)
+        : url.pathname === '/api/popularity' ? await popularity(request, env)
         : url.pathname === '/api/community' ? await community(request, env, url)
         : json({ error: 'not_found' }, 404);
       const headers = new Headers(response.headers);
