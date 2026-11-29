@@ -507,7 +507,7 @@ body:has(#startModal:not(.hidden)) .gameMark{visibility:hidden}
 .archiveList small{display:block;margin-top:4px}
 .archiveList strong{white-space:nowrap;color:#9beee4}
 </style>
-<link rel="stylesheet" href="/asobi-brand.css?v=20261129logo"></head>
+<link rel="stylesheet" href="/asobi-brand.css?v=20261129logo"><script src="/asobi-share.js?v=20261129share"></script></head>
 <body>
 <style>
 #launchCurtain,#answerCard{position:fixed;z-index:1000;color:#fff}
@@ -724,7 +724,7 @@ body:has(#startModal:not(.hidden)) .gameMark{visibility:hidden}
 </dialog>
 <a class="asobi-home-link" href="/" aria-label="asobiroom ホームへ戻る">⌂ ホームへ</a>
 <script src="../asobi-config.js"></script>
-<script src="../asobi-player.js?v=20261119identity"></script>
+<script src="../asobi-player.js?v=20261129quality2"></script>
 <script>
 // A single IndexedDB transaction imports pre-online history once per browser.
 // New events receive independent IDs so concurrent tabs and retries are additive.
@@ -1725,7 +1725,7 @@ function setupArchive(questions, scenes, getStats, showArea) {
     $('#finalTitle').textContent = correct === 10 ? '完全制覇！' : '潜水終了！';
     $('#finalSub').textContent = correct === 10 ? '竜宮城に到着！' : `${scene.place} まで到達！`;
     $('#finalText').innerHTML = `全10問中 <strong>${correct}問正解</strong><br>到達深度：<strong>${scene.depth}m</strong><br>到達地点：<strong>${scene.place}</strong><br>スコア：<strong>${score}</strong><br><br>${correct === 10 ? '全問正解！ 伝説の竜宮城にたどり着きました！' : 'もう一度挑戦して、さらに深く潜ってみよう！'}`;
-    $('#resultModal').classList.remove('hidden');
+    $('#resultModal').classList.remove('hidden');window.asobiShare?.mount($('#finalText'),'zero-dive',[correct+'/10問正解',scene.depth+'m 到達',score+' pt']);
     void submitDiveRecord();
     sound('end');
   }

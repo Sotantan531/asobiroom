@@ -18,7 +18,7 @@ body,#stage,#hud,header,button,canvas,dialog,section,aside{-webkit-user-select:n
 @media(max-width:700px){.impact-history{right:10px;top:173px;width:96px;padding:5px}.impact-history summary{font-size:8px}.impact-history p{font-size:7px}}@media(max-height:560px){.impact-history{top:112px;width:92px}}
 
 #spectatorPanel{position:absolute;z-index:5;right:16px;top:18px;width:min(370px,calc(100% - 24px));padding:14px;background:#f5f1e6ed;border:1px solid var(--line);border-radius:8px;max-height:calc(100% - 48px);overflow:auto;font-size:14px;pointer-events:auto}.spectator-top,.spectator-cameras,.cheer-controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}#spectatorPanel button{font-size:13px;padding:8px}.spectator-top strong{margin-right:auto}.spectator-cameras button[aria-pressed=true]{background:var(--ink);color:white}#battleBoard{font-size:13px;line-height:1.8;max-height:180px;overflow:auto;white-space:pre-line}#supportTarget{color:var(--green);font-weight:bold;margin:8px 0}#supportMarker{position:absolute;z-index:4;pointer-events:none;transform:translate(-50%,-130%);background:#2c5848e8;color:white;padding:6px 8px;border-radius:4px;font-size:13px}.spectating .match-strip,.spectating .bottom-hud,.spectating #breathRing,.spectating #chargePanel,.spectating #gestureHint,.spectating #steps,.spectating #popup,.spectating .shot-records,.spectating .impact-history,.spectating .wind{display:none!important}#orderRows label{display:block;margin:12px 0;font-size:14px}#orderRows select{width:100%;padding:9px}#orderError{color:var(--red)}#coachTotals{font-size:14px;line-height:1.9}#coachResult{padding:12px;border:1px solid var(--line)}#supportResult{color:var(--green);font-weight:bold}#allyMean,#opponentMean{width:100%}@media(max-width:600px){#spectatorPanel{top:auto;bottom:20px;right:10px;width:calc(100% - 20px);max-height:46%}#battleBoard{max-height:100px}#spectatorPanel button{min-height:36px}#orderDialog{max-height:85dvh;overflow:auto}}
-</style><link rel="stylesheet" href="/asobi-brand.css?v=20261129logo"></head><body><header><a class="brand" href="/" aria-label="asobiroom ホームへ戻る"><img src="/icon-192.png" alt="" width="28" height="28"><span>asobiroom</span></a><nav><button id="sound" aria-pressed="true">音 ON</button><button id="guideOpen">遊び方</button><button id="boardButton" hidden aria-pressed="false">看的板</button><button id="pauseButton" hidden>一時停止</button></nav><a class="asobi-guide-link" href="/guides/kyudo/" target="_blank" rel="noopener" aria-label="詳しい遊び方（別タブ）">遊び方 ↗</a></header>
+</style><link rel="stylesheet" href="/asobi-brand.css?v=20261129logo"><script src="/asobi-share.js?v=20261129share"></script></head><body><header><a class="brand" href="/" aria-label="asobiroom ホームへ戻る"><img src="/icon-192.png" alt="" width="28" height="28"><span>asobiroom</span></a><nav><button id="sound" aria-pressed="true">音 ON</button><button id="guideOpen">遊び方</button><button id="boardButton" hidden aria-pressed="false">看的板</button><button id="pauseButton" hidden>一時停止</button></nav><a class="asobi-guide-link" href="/guides/kyudo/" target="_blank" rel="noopener" aria-label="詳しい遊び方（別タブ）">遊び方 ↗</a></header>
 <main id="stage"><canvas id="world" aria-label="立体の弓道場。長押しして引き、ドラッグで狙い、離して射る" tabindex="0"></canvas><div id="vignette"></div><div class="grain"></div>
 <section id="menu" class="overlay"><div class="menu-card"><div class="eyebrow">ASOBIROOM / KYUDO EXPERIENCE</div><div class="title-kicker">呼吸を整え、的と向き合う。</div><h1 class="title">弓道<span>一射の間</span><i class="seal">一<br>心</i></h1><p class="intro">弓を選び、会を保ち、静かに離す。<br>風を読みながら、二十八メートル先の一的へ。</p><div class="modes" aria-label="道場とモード"><button class="mode" data-mode="school" aria-pressed="true"><i>一</i><span><b>学校の弓道場</b><small>練習 / 穏やかな風</small></span><em>↗</em></button><button class="mode" data-mode="shrine" aria-pressed="false"><i>二</i><span><b>神苑の大弓道場</b><small>試合 / 屋外の風</small></span><em>↗</em></button><button class="mode" data-mode="arena" aria-pressed="false"><i>三</i><span><b>大学選手権アリーナ</b><small>試合 / 屋内の緊張</small></span><em>↗</em></button></div><button id="rulesOpen" class="rules-button"><span>競技設定</span><small id="rulesSummary"></small><b>↗</b></button><button id="firstFourOpen" type="button" style="margin:6px 0">初めての四射</button><div class="menu-actions"><button id="start" class="primary" disabled>道場を準備中…</button><button id="customOpen">弓具室　↗</button></div><button id="coachStart" style="width:100%;margin-top:8px">監督モード / 団体戦を指揮</button><p id="loadMessage" class="small-note">道場を準備しています…</p><div class="menu-stats"><div><b>28<span style="font:12px sans-serif"> m</span></b><small>射距離</small></div><div><b>六人立ち</b><small>2〜100射 / 競技設定から選択</small></div><div><b id="bestText">—</b><small>この道場の自己ベスト</small></div></div></div><div class="poster-type">放つまでの時間も、弓道。<small>THE QUIET BEFORE RELEASE</small></div></section>
 <section id="hud" hidden><div class="hudtop"><div id="stageName" class="stage-name">学校の弓道場 / 練習</div><div id="shotRecords" class="shot-records"><small>四ツ矢</small></div></div><div class="match-strip"><b id="matchInfo"></b><span id="liveScore"></span><span id="mentalInfo"></span><small id="rivalInfo"></small><select id="boardSide" aria-label="看的板の射場" hidden></select></div><div id="steps" aria-label="射法八節"></div><div class="wind"><small>矢道の横風</small><span id="windArrow" class="wind-arrow">→</span> <b id="windSpeed">0.0</b> <span>m/s</span><div id="gearTag" class="gear-tag"></div></div><details class="impact-history" id="impactHistoryPanel" open><summary id="impactHistoryLabel">今の立の矢所</summary><canvas id="impactMap" width="128" height="128" aria-label="今の立の矢所。未射"></canvas><p id="impactHistoryText">射後に矢所を表示</p></details><div class="bottom-hud"><div class="instruction"><div id="breathRing" class="breath" hidden><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="fixed" cx="50" cy="50" r="31"/><circle id="movingRing" class="moving" cx="50" cy="50" r="48"/><circle class="dot" cx="50" cy="50" r="2"/></svg></div><h2 class="phase-name"><span id="phaseName">足踏み</span><small id="phaseEnglish">ASHIBUMI</small></h2><p id="instruction"></p><div id="chargePanel" hidden><div class="charge-row"><span>伸び合い・充実 <b id="chargeValue">0</b><span>%</span></span><span id="kaiTime">0.0秒</span></div><div class="charge-track"><i id="chargeBar"></i></div><div id="clockNote">3.0〜9.0秒 ＋ 充実MAXで会心の離れ</div></div><button id="nextArrow" class="floating-next" hidden>次の一射へ　↗</button></div><button id="hold" class="hold-control" disabled><b id="holdLabel">準備中</b><small id="holdNote">呼吸を整える</small></button></div></section>
@@ -45,6 +45,7 @@ window.ASOBIROOM_RECORDS_API = window.ASOBIROOM_API_BASE
   const QUEUE = 'asobiroom-community-pending-v1';
   const API = window.asobiApi ? window.asobiApi('/api/community') : '/api/community';
   const GAMES = Object.freeze({
+    'choice-ten': { name: '2択ラッシュ', icon: '🔤', href: '/choice-ten/play.html' },
     kyudo: { name: '弓道 — 一射の間', icon: '🏹', href: '/kyudo.html' },
     'sector-02': { name: '隔離区画02｜呪われた屋敷', icon: '🕯️', href: '/sector-02/' },
     gunman: { name: '早撃ちガンマン', icon: '🤠', href: '/gunman.html' },
@@ -188,6 +189,7 @@ window.ASOBIROOM_RECORDS_API = window.ASOBIROOM_API_BASE
     state.recent = state.recent.filter(x => time - x.time < 8 * 86400000).slice(-800);
     if (action === 'start') {
       state.starts++;
+      try { const key='asobiroom.catalog.recent.v1', rec=JSON.parse(localStorage.getItem(key)||'{}')||{};rec[game==='sector-09'?'sector-01':game]=time;localStorage.setItem(key,JSON.stringify(rec)); } catch {}
       state.games[game] = (state.games[game] || 0) + 1;
       state.xp += 10;
     } else { state.clears++; state.xp += 25; }
@@ -219,18 +221,12 @@ window.ASOBIROOM_RECORDS_API = window.ASOBIROOM_API_BASE
   save();void syncIdentity().then(()=>flush()).catch(()=>{});
   if(pending.length)void flush();
 })();
-
-
-
-
-
-
 /* asobiroom 共通のプレイ・訪問回数送信。匿名イベントを安全に再送する。 */
 (() => {
   'use strict';
   const ENDPOINT = (window.asobiApi ? window.asobiApi('/api/activity') : '/api/activity');
   const QUEUE_KEY = 'asobiroom-activity-pending-v1';
-  const ALLOWED = new Set(['kyudo', 'visit', 'darts', 'dobon-quiz', 'sector-09', 'sector-02', 'billiards', 'bowling', 'crystal-pop', 'homerun-impact', 'gunman']);
+  const ALLOWED = new Set(['choice-ten', 'kyudo', 'visit', 'darts', 'dobon-quiz', 'sector-09', 'sector-02', 'billiards', 'bowling', 'crystal-pop', 'homerun-impact', 'gunman']);
   let pending = [];
   let sending = false;
   try {
@@ -256,7 +252,7 @@ window.ASOBIROOM_RECORDS_API = window.ASOBIROOM_API_BASE
           cache: 'no-store',
           keepalive: true
         });
-        if (!response.ok) break;
+        if (!response.ok) { if ([400,422].includes(response.status)) { pending.shift(); persist(); continue; } break; }
         pending.shift();
         persist();
       }
@@ -282,8 +278,9 @@ window.ASOBIROOM_RECORDS_API = window.ASOBIROOM_API_BASE
     record('visit');
   }
 
-  async function summary() {
-    const response = await fetch(ENDPOINT, { cache: 'no-store', credentials: 'omit' });
+  async function summary(period = 'all') {
+    const url = new URL(ENDPOINT, location.origin); url.searchParams.set('period',period);
+    const response = await fetch(url, { cache: 'no-store', credentials: 'omit' });
     if (!response.ok) throw new Error('集計データを取得できません');
     const result = await response.json();
     if (!result || typeof result.visits !== 'number' || !result.games) throw new Error('集計データの形式が異なります');
@@ -292,11 +289,10 @@ window.ASOBIROOM_RECORDS_API = window.ASOBIROOM_API_BASE
 
   window.asobiActivity = { play: record, visit, summary, flush };
   addEventListener('online', flush);
+  addEventListener('focus', flush);
+  setInterval(() => { if (!document.hidden && pending.length) void flush(); }, 30000);
   if (pending.length) void flush();
 })();
-
-
-
 
 }
 </script>
@@ -597,7 +593,7 @@ function distanceGroups(results){const sorted=[...results].sort((a,b)=>Number(b.
 function resolveEnkin(){if(match.roundResults.size!==match.roundRoster.length)throw Error('線的の一本が未完了');const groups=distanceGroups([...match.roundResults.values()]);session.enkinGroups.splice(match.groupIndex,1,...groups);proceedPlacements();}
 function finishIndividualRanks(){const places=[{...session.champion,rank:1},...(session.enkinGroups||[]).flat().map((r,i)=>({...r,rank:i+2}))];session.individualRanks=places.slice(0,8);session.standings=session.individualRanks.map(r=>({...r,score:r.score||0}));const self=places.find(r=>r.id===0);session.outcome='個人戦 '+(self?.rank===1?'優勝':self?.rank<=8?self.rank+'位':'8位圏外');(session.bracketLog??=[]).push('最終順位 '+session.individualRanks.map(r=>r.rank+'位 '+r.name+(r.rank>1?' 第'+r.eliminatedAt+'射'+(r.distance!==undefined?' / '+(r.distance*100).toFixed(1)+'cm':''):'')).join(' / '));finishRound();}
 function renderFinalStandings(){const rows=session.individualRanks||[];$('finalStandings').hidden=!rows.length;const host=$('finalRankRows');host.replaceChildren();for(const r of rows){const tr=document.createElement('tr'),detail=r.rank===1?'射詰め優勝':'第'+r.eliminatedAt+'射で脱落'+(r.distance!==undefined?' / 線的 '+(r.hit?'的中 ':'失中 ')+(r.distance*100).toFixed(1)+'cm':' / 単独順位');for(const text of [r.rank+'位',r.name,detail]){const td=document.createElement('td');td.textContent=text;tr.append(td);}host.append(tr);}}
-function finishRound(){if(session.finished)return;session.finished=true;state='result';stateAge=0;$('roundDialog').close();$('hud').hidden=true;$('result').hidden=false;$('pauseButton').hidden=true;$('boardButton').hidden=true;const hits=records.filter(r=>r.hit).length,points=records.reduce((n,r)=>n+r.points,0),perfect=records.filter(r=>r.perfect).length;$('resultTitle').textContent=session.outcome;renderFinalStandings();$('resultStage').textContent=STAGES[cfg.mode].name+(session.initialPlacement?' / 出場'+session.initialPlacement.number+'番・第'+(session.initialPlacement.block+1)+'立 '+fieldLabel(session.initialPlacement.field)+(session.initialPlacement.lane+1)+'番的':'')+' / '+(cfg.battle==='team'?'6人団体':'個人')+' / '+(cfg.control==='all'&&cfg.battle==='team'?'全員操作':'自分のみ')+' / '+cfg.weight+'kg '+BOWS[cfg.bow].name+' / '+ARROWS[cfg.arrow].name;$('resultHits').textContent=hits+' / '+records.length;$('resultPoints').textContent=points;$('resultQuality').textContent=perfect+'射';const host=$('resultRows');host.replaceChildren();for(const r of records){const tr=document.createElement('tr');for(const val of [(r.personName||playerIdentity().name)+' / '+(r.phase==='enkin'?'遠近':r.phase==='izume'?'詰'+r.izume+'本目':r.tachi+'立'+(r.row+1)+'射')+' / '+(r.lane+1)+'番 '+(r.hit?'○':'×'),r.kai.toFixed(1)+'秒',Math.round(r.charge)+'%',r.target==='fan'?'扇':(r.error*100).toFixed(1)+'cm',r.points+'pt']){const td=document.createElement('td');td.textContent=val;tr.append(td);}tr.firstElementChild.style.color=r.hit?'#32694d':'#b74934';host.append(tr);}$('competitionLog').textContent=(session.league?leagueStandings().map(r=>r.name+' '+r.score+'点（'+r.wins+'勝'+r.draws+'分'+r.losses+'敗 / '+r.hits+'中）').join(' ／ ')+' — 対戦結果：':'')+(session.bracketLog||[]).join(' ／ ');try{const key=bestKey(),old=JSON.parse(localStorage.getItem(key)||'null');if(!old||hits>old.hits||hits===old.hits&&points>old.points)localStorage.setItem(key,JSON.stringify({hits,total:records.length,points,date:new Date().toISOString()}));}catch{}window.asobiPlayer?.record?.('kyudo','clear');audio.win();updateBest();}
+function finishRound(){if(session.finished)return;session.finished=true;state='result';stateAge=0;$('roundDialog').close();$('hud').hidden=true;$('result').hidden=false;$('pauseButton').hidden=true;$('boardButton').hidden=true;const hits=records.filter(r=>r.hit).length,points=records.reduce((n,r)=>n+r.points,0),perfect=records.filter(r=>r.perfect).length;$('resultTitle').textContent=session.outcome;renderFinalStandings();$('resultStage').textContent=STAGES[cfg.mode].name+(session.initialPlacement?' / 出場'+session.initialPlacement.number+'番・第'+(session.initialPlacement.block+1)+'立 '+fieldLabel(session.initialPlacement.field)+(session.initialPlacement.lane+1)+'番的':'')+' / '+(cfg.battle==='team'?'6人団体':'個人')+' / '+(cfg.control==='all'&&cfg.battle==='team'?'全員操作':'自分のみ')+' / '+cfg.weight+'kg '+BOWS[cfg.bow].name+' / '+ARROWS[cfg.arrow].name;$('resultHits').textContent=hits+' / '+records.length;$('resultPoints').textContent=points;$('resultQuality').textContent=perfect+'射';window.asobiShare?.mount($('resultStage'),'kyudo',[session.outcome,hits+'/'+records.length+'中',points+' pt']);const host=$('resultRows');host.replaceChildren();for(const r of records){const tr=document.createElement('tr');for(const val of [(r.personName||playerIdentity().name)+' / '+(r.phase==='enkin'?'遠近':r.phase==='izume'?'詰'+r.izume+'本目':r.tachi+'立'+(r.row+1)+'射')+' / '+(r.lane+1)+'番 '+(r.hit?'○':'×'),r.kai.toFixed(1)+'秒',Math.round(r.charge)+'%',r.target==='fan'?'扇':(r.error*100).toFixed(1)+'cm',r.points+'pt']){const td=document.createElement('td');td.textContent=val;tr.append(td);}tr.firstElementChild.style.color=r.hit?'#32694d':'#b74934';host.append(tr);}$('competitionLog').textContent=(session.league?leagueStandings().map(r=>r.name+' '+r.score+'点（'+r.wins+'勝'+r.draws+'分'+r.losses+'敗 / '+r.hits+'中）').join(' ／ ')+' — 対戦結果：':'')+(session.bracketLog||[]).join(' ／ ');try{const key=bestKey(),old=JSON.parse(localStorage.getItem(key)||'null');if(!old||hits>old.hits||hits===old.hits&&points>old.points)localStorage.setItem(key,JSON.stringify({hits,total:records.length,points,date:new Date().toISOString()}));}catch{}window.asobiPlayer?.record?.('kyudo','clear');audio.win();updateBest();}
 function bestKey(){return 'asobiroom-kyudo-best-v7-'+[cfg.mode,cfg.battle,cfg.control,cfg.format,cfg.arrows,cfg.target,cfg.strength,cfg.tsunomi,cfg.field,cfg.izumeSmallAt].join('-');}
 function home(){resetImpactHistory();impactReview=null;gameSerial++;npcQueue=[];npcFlights=[];for(const a of npcPool)a.visible=false;state='menu';stateAge=0;paused=false;held=null;flight=null;records=[];session=null;match=null;shotIndex=0;firstBlend=0;mustRehold=false;boardView=false;for(const a of arrowPool)a.visible=false;clearBoard();setLane(playerLane());refreshTargets();$('pauseDialog').close();$('roundDialog').close();$('menu').hidden=false;$('hud').hidden=true;$('result').hidden=true;$('pauseButton').hidden=true;$('boardButton').hidden=true;$('popup').classList.remove('show');$('custom').hidden=true;custom=false;updateBest();}
 function updateBest(){let best;try{best=JSON.parse(localStorage.getItem(bestKey())||'null');}catch{}$('bestText').textContent=best?best.hits+' / '+best.total:'—';}
