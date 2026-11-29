@@ -216,6 +216,7 @@
   if (headingCount) headingCount.textContent = cards.size + '本のゲームから、お気に入りを見つけよう。';
   render();
   void refreshPopularity();
+  root.addEventListener('pageshow',e=>{if(!e.persisted)return;const latest=read(REC_KEY,{});if(latest&&typeof latest==='object')Object.assign(state.recent,latest);render();if(state.sort==='popular')void refreshPopularity();});
 })(typeof window === 'undefined' ? globalThis : window);
 
 
