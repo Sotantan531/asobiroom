@@ -51,7 +51,13 @@
       return (Number.isNaN(order) ? 0 : order) || a.recommended - b.recommended;
     });
   }
-  const api = { games, GENRES, SORTS, WEIGHTS, isNew, selectGames };
+  // Rotate once per Japan calendar day; independent of filters and local timezone.
+  function dailyPick(items, now = Date.now()) {
+    if (!items.length || !Number.isFinite(now)) return null;
+    const day = Math.floor((now + 9 * 3600000) / 86400000);
+    return items[((day % items.length) + items.length) % items.length];
+  }
+  const api = { games, GENRES, SORTS, WEIGHTS, isNew, selectGames, dailyPick };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (!root.document) return;
   const document = root.document, shelf = document.querySelector('#shelf');
@@ -110,6 +116,7 @@
   controls.className = 'catalog-controls';
   controls.setAttribute('aria-label', 'ゲームの絞り込みと並び替え');
   controls.innerHTML = `
+    <div class="catalog-personal" id="catalogDaily" aria-label="今日のおすすめゲーム"></div>
     <div class="filters catalog-genres" role="group" aria-label="ジャンル"></div>
     <div class="catalog-toolbar">
       <div class="catalog-quick" role="group" aria-label="クイックタグ">
@@ -155,6 +162,16 @@
   }
   sort.addEventListener('change',()=>{state.sort=sort.value;render();if(state.sort==='popular'&&loadedPeriod!==state.period)void refreshPopularity()});
   period.addEventListener('change',()=>{state.period=period.value;void refreshPopularity()});
+  function renderDaily(){
+    const target=controls.querySelector('#catalogDaily');
+    const game=dailyPick(games.filter(g=>cards.has(g.id)));
+    target.replaceChildren();
+    if(!game)return;
+    const row=document.createElement('div'), title=document.createElement('strong'), link=document.createElement('a');
+    title.textContent='今日のおすすめ1本';
+    link.href=game.href;link.textContent=game.title+' を遊ぶ';
+    row.append(title,link);target.append(row);
+  }
   function personalLinks(){const target=controls.querySelector('#catalogPersonal');target.replaceChildren();
     for(const [label,items] of [['お気に入り',games.filter(g=>state.favorites.has(g.id))],['最近遊んだゲーム',games.filter(g=>state.recent[g.id]).sort((a,b)=>state.recent[b.id]-state.recent[a.id]).slice(0,5)]]){if(!items.length)continue;const row=document.createElement('div'),title=document.createElement('strong');title.textContent=label;row.append(title);for(const game of items){const a=document.createElement('a');a.href=game.href;a.textContent=game.title;row.append(a)}target.append(row)}
   }
@@ -174,7 +191,7 @@
   function render() {
     visible = selectGames(games.filter(game => cards.has(game.id)), state);
     const ids = new Set(visible.map(game => game.id));
-    controls.querySelector('#catalogPeriodLabel').hidden=state.sort!=='popular';controls.querySelector('#catalogPopularityStatus').textContent=state.sort==='popular'?countStatus:'';personalLinks();
+    controls.querySelector('#catalogPeriodLabel').hidden=state.sort!=='popular';controls.querySelector('#catalogPopularityStatus').textContent=state.sort==='popular'?countStatus:'';personalLinks();renderDaily();
     for (const [id, card] of cards) {
       card.hidden = !ids.has(id);
       card.classList.remove('catalog-picked');
