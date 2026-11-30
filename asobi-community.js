@@ -43,7 +43,7 @@
 
   function render() {
     const me=player.get();$('#arcadeSessionStatus').textContent=me.loggedOut?'ほかの端末へ引き継がれたためログアウトしました。キーで復元するか、新しいゲストで始めてください。':'この端末で接続中 · プロフィールは自動保存';$('#arcadeBackupCreate').disabled=!!me.loggedOut;$('#arcadeStartGuest').hidden=!me.loggedOut;$('#arcadeProfileForm button').disabled=!!me.loggedOut;
-    $('#arcadeCommunityPublish').checked=player.publishCommunity();$('#arcadeCommunityPublish').disabled=!!me.loggedOut;
+    $('#arcadeCommunityPublish').checked=player.publishCommunity?.()??true;$('#arcadeCommunityPublish').disabled=!!me.loggedOut;
     $('#arcadeAvatar').textContent = me.avatar;
     $('#arcadeAvatar').dataset.frame = me.frame;
     $('#arcadeDisplayName').textContent = me.name; if(me.role==='admin')$('#arcadeDisplayName').append(adminBadge());
@@ -148,7 +148,7 @@
   $('#arcadeBackupCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('#arcadeBackupKey').value);$('#arcadeBackupStatus').textContent='コピーしました。安全な場所へ保管してください。';}catch{$('#arcadeBackupKey').focus();$('#arcadeBackupKey').select();$('#arcadeBackupStatus').textContent='キーを選択しました。コピーするかテキストで保存してください。';}};
   $('#arcadeRestoreForm').addEventListener('submit',async event=>{event.preventDefault();const button=event.submitter||$('#arcadeRestoreForm button');button.disabled=true;$('#arcadeBackupStatus').textContent='プロフィールを復元中…';try{await player.restoreBackup($('#arcadeRestoreKey').value);$('#arcadeRestoreKey').value='';$('#arcadeBackupKey').value='';$('#arcadeBackupResult').hidden=true;$('#arcadeBackupStatus').textContent='引き継ぎました。前の端末はログアウトし、このキーは使用済みになりました。新しいキーを発行してください。';render();void refresh();}catch(error){$('#arcadeBackupStatus').textContent=error.message;}finally{button.disabled=false;}});
   $('#arcadeStartGuest').onclick=()=>{player.startGuest();$('#arcadeBackupKey').value='';$('#arcadeBackupResult').hidden=true;render();};
-  $('#arcadeCommunityPublish').addEventListener('change',event=>{player.setCommunityPublish(event.target.checked);render();void refresh();});
+  $('#arcadeCommunityPublish').addEventListener('change',event=>{player.setCommunityPublish?.(event.target.checked);render();void refresh();});
   $('#arcadeProfileForm').addEventListener('submit',async event=>{
     event.preventDefault();const button=event.submitter||$('#arcadeProfileForm button');button.disabled=true;$('#arcadeNameStatus').textContent='名前の重複を確認中…';
     try{await player.updateName($('#arcadeName').value);$('#arcadeNameStatus').textContent='ニックネームを保存しました。';$('#arcadeName').blur();render();void refresh();}catch(error){$('#arcadeNameStatus').textContent=error.message;}finally{button.disabled=false;}
