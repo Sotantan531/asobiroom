@@ -52,6 +52,13 @@
     if (Array.isArray(saved)) pending = saved.filter(x => x && typeof x.id === 'string').slice(-120);
   } catch { /* storage unavailable */ }
   let flushing = false;
+  const PUBLICATION_KEY='asobiroom-community-publish-v1';
+  function communityPublishEnabled(){try{return localStorage.getItem(PUBLICATION_KEY)!=='off'}catch{return true}}
+  let publicationOverride=null;
+  function publishCommunity(){return publicationOverride??communityPublishEnabled()}
+  function setCommunityPublish(enabled){publicationOverride=!!enabled;try{localStorage.setItem(PUBLICATION_KEY,enabled?'on':'off')}catch{}if(!enabled){pending=[];save()}else{save();void flush()}return publishCommunity()}
+  addEventListener('storage',event=>{if(event.key===PUBLICATION_KEY){publicationOverride=null;if(!publishCommunity()){pending=[];save()}else{dispatchEvent(new CustomEvent('asobi:player-updated'));void flush()}}});
+  if(!publishCommunity())pending=[];
 
   const day = (timestamp = Date.now()) => new Date(timestamp + 9 * 3600000).toISOString().slice(0, 10);
   const level = () => Math.floor(Math.sqrt(Math.max(0, Number(state.xp) || 0) / 50)) + 1;
@@ -88,8 +95,7 @@
     if (!task || task.claimed || task.current < task.target) return false;
     state.claimed[day() + ':' + id] = true;
     state.xp += task.bonus;
-    setInterval(()=>{if(!document.hidden&&!state.loggedOut)void syncIdentity().catch(()=>{});},30000);
-  save();void syncIdentity().catch(()=>{});
+    save();void syncIdentity().catch(()=>{});
     return true;
   }
   function achievements() {
@@ -129,14 +135,14 @@
   const canAvatar=emoji=>AVATARS.includes(emoji)&&(ADMIN_AVATARS.has(emoji)?state.role==='admin':level()>=LEVELS[AVATARS.indexOf(emoji)]);
   const canFrame=id=>{const f=FRAMES.find(f=>f.id===id);return !!f&&(f.admin?state.role==='admin':level()>=(f.level||1));};
   async function flush(){
-    if(flushing||!pending.length||navigator.onLine===false||state.loggedOut)return;flushing=true;
+    if(flushing||!pending.length||navigator.onLine===false||state.loggedOut||!publishCommunity())return;flushing=true;
     try{
       await syncIdentity();
-      while(pending.length){
+      while(pending.length&&publishCommunity()){
         const event={...pending[0],...credentials(),name:state.name,avatar:state.avatar+'|'+state.frame};
         const response=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(event),credentials:'omit',cache:'no-store',keepalive:true});
-        if(response.status===401){revokeSession();break;}if(!response.ok){if(response.status===400){pending.shift();save();continue;}break;}
-        pending.shift();save();
+        if(response.status===401){revokeSession();break;}if(!response.ok){if([400,409,422].includes(response.status)){pending=pending.filter(x=>x.id!==event.id);save();continue;}break;}
+        pending=pending.filter(x=>x.id!==event.id);save();
       }
     }catch{/* Retry on the next connection or play. */}finally{flushing=false;}
   }
@@ -153,7 +159,7 @@
       state.games[game] = (state.games[game] || 0) + 1;
       state.xp += 10;
     } else { state.clears++; state.xp += 25; }
-    if (!localOnly) {
+    if (!localOnly && publishCommunity()) {
       // Store avatar and frame in one validated string for the existing D1 schema.
       pending.push({ id: crypto.randomUUID(), playerId: state.id, name: publicName(state.name), avatar: state.avatar + '|' + state.frame, game, action });
       pending = pending.slice(-120);
@@ -175,7 +181,7 @@
     if (!response.ok) throw Error('community API failed');
     return response.json();
   }
-  window.asobiPlayer = { GAMES, AVATARS, LEVELS, FRAMES, get: snapshot, level, missions, claim, achievements, record, update, community, flush, day, isPublicNameAllowed, publicName, updateName, ready:syncIdentity, canAvatar, canFrame, ADMIN_AVATARS, credentials, createBackup, restoreBackup, startGuest };
+  window.asobiPlayer = { GAMES, AVATARS, LEVELS, FRAMES, get: snapshot, level, missions, claim, achievements, record, update, community, flush, day, isPublicNameAllowed, publicName, updateName, ready:syncIdentity, canAvatar, canFrame, ADMIN_AVATARS, credentials, createBackup, restoreBackup, startGuest, publishCommunity, setCommunityPublish };
   addEventListener('online',flush);addEventListener('focus',()=>{if(!state.loggedOut)void syncIdentity().catch(()=>{});});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!state.loggedOut)void syncIdentity().catch(()=>{});});addEventListener('storage',event=>{if(![KEY,SESSION].includes(event.key))return;try{const saved=JSON.parse(localStorage.getItem(KEY)||'null'),token=localStorage.getItem(SESSION);if(saved?.id!==state.id||token!==sessionToken){location.reload();return;}if(saved){state={...saved,role:state.role};dispatchEvent(new CustomEvent('asobi:player-updated'));}}catch{}});
   setInterval(()=>{if(!document.hidden&&!state.loggedOut)void syncIdentity().catch(()=>{});},30000);
   save();void syncIdentity().then(()=>flush()).catch(()=>{});

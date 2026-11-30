@@ -578,15 +578,15 @@ body:has(#startModal:not(.hidden)) .gameMark{visibility:hidden}
           <div class="sideTitle panel">航海ログ</div>
           <div class="depthBox panel">
             <div class="depthCell"><div class="label">現在地</div><div class="small" id="placeNow">海面付近</div></div>
-            <div class="depthCell"><div class="label">到達深度</div><div class="value" id="deepestDepth">0m</div></div><div class="arrivalRate"><span>現在地の到達率</span><b id="currentArrivalRate">100%</b></div><div class="arrivalExplanation" id="arrivalRateNote">全プレイヤーの過去14回の完走中、14回到達</div>
+            <div class="depthCell"><div class="label">到達深度</div><div class="value" id="deepestDepth">0m</div></div><div class="arrivalRate"><span>現在地の到達率</span><b id="currentArrivalRate">—</b></div><div class="arrivalExplanation" id="arrivalRateNote">統計を取得中…</div>
           </div>
           <div class="statsBox panel">
-              <div class="statsTitle">航海データ <span style="font-size:11px;color:#9bd4e4"><span id="statsSource">全プレイヤーの記録</span></span></div>
-              <div class="statsLine"><span>プレイ回数</span><b id="playTotal">42</b></div>
-              <div class="statsLine"><span>累計正解率</span><b id="overallAccuracy">61%</b></div>
-              <div class="statsLine"><span>最高到達ステージ</span><b id="bestStage">10 / 10</b></div>
-              <div class="statsLine"><span>竜宮城到達率</span><b id="castleRate">7%</b></div>
-              <div class="stageTrack" id="stageTrack"><span class="done" title="ステージ1到達率: 100%"></span><span class="done" title="ステージ2到達率: 100%"></span><span class="done" title="ステージ3到達率: 100%"></span><span class="done" title="ステージ4到達率: 93%"></span><span class="done" title="ステージ5到達率: 71%"></span><span class="done" title="ステージ6到達率: 64%"></span><span class="done" title="ステージ7到達率: 43%"></span><span class="done" title="ステージ8到達率: 36%"></span><span class="done" title="ステージ9到達率: 14%"></span><span class="done" title="ステージ10到達率: 7%"></span></div>
+              <div class="statsTitle">航海データ <span style="font-size:11px;color:#9bd4e4"><span id="statsSource">取得中</span></span></div>
+              <div class="statsLine"><span>プレイ回数</span><b id="playTotal">—</b></div>
+              <div class="statsLine"><span>累計正解率</span><b id="overallAccuracy">—</b></div>
+              <div class="statsLine"><span>最高到達ステージ</span><b id="bestStage">—</b></div>
+              <div class="statsLine"><span>竜宮城到達率</span><b id="castleRate">—</b></div>
+              <div class="stageTrack" id="stageTrack"><span title="未集計"></span><span title="未集計"></span><span title="未集計"></span><span title="未集計"></span><span title="未集計"></span><span title="未集計"></span><span title="未集計"></span><span title="未集計"></span><span title="未集計"></span><span title="未集計"></span></div>
             </div>
             <div class="history" id="history"><div class="historyItem">
         <div class="hNo"><span class="hNoText">01</span></div>
@@ -724,7 +724,7 @@ body:has(#startModal:not(.hidden)) .gameMark{visibility:hidden}
 </dialog>
 <a class="asobi-home-link" href="/" aria-label="asobiroom ホームへ戻る">⌂ ホームへ</a>
 <script src="../asobi-config.js"></script>
-<script src="../asobi-player.js?v=20261129quality2"></script>
+<script src="../asobi-player.js?v=20261130quality"></script>
 <script>
 // A single IndexedDB transaction imports pre-online history once per browser.
 // New events receive independent IDs so concurrent tabs and retries are additive.

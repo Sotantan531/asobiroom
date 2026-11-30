@@ -8,7 +8,7 @@ const MIN_SAMPLE=20,prior=[.96,.92,.88,.83,.77,.70,.63,.55,.47,.38];
 let questionStats=Object.create(null),roundId='',statAvailable=false;
 function score(q){const s=questionStats[q.uid],p=prior[q.difficulty-1];return s&&s.attempts>=MIN_SAMPLE?(s.correct+8*p)/(s.attempts+8):p}
 // Number questions by actual observed accuracy; use the initial estimate only until a question has answers.
-function numberScore(q){const s=questionStats[q.uid];return s&&Number.isFinite(s.attempts)&&s.attempts>0&&Number.isFinite(s.correct)?Math.max(0,Math.min(1,s.correct/s.attempts)):prior[q.difficulty-1]}
+function numberScore(q){return score(q)}
 function effectiveRank(q){const s=questionStats[q.uid];if(!s||s.attempts<MIN_SAMPLE)return q.difficulty;const v=score(q);return 1+prior.reduce((best,p,i)=>Math.abs(p-v)<Math.abs(prior[best]-v)?i:best,0)}
 function rateText(q){const s=questionStats[q.uid];return s&&s.attempts?'みんなの正答率 '+Math.round(s.correct/s.attempts*100)+'%（'+s.attempts+'件'+(s.attempts<MIN_SAMPLE?'・参考値':'')+'）':statAvailable?'みんなの正答率：まだ回答なし':'みんなの正答率：集計未取得'}
 async function refreshStats(){try{const r=await fetch('https://asobiroom-choice-rush-stats.aza106302.workers.dev/api/question-stats',{cache:'no-store'});if(!r.ok)throw Error();const data=await r.json();for(const [id,v] of Object.entries(data.stats||{})){if(!questionStats[id]||v.attempts>=questionStats[id].attempts)questionStats[id]=v}statAvailable=true}catch{}}
