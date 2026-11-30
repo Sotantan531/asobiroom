@@ -1,6 +1,16 @@
 // Numerical trivia, stable IDs; reference links where verified.
 window.ZERO_DIVE_EXTRA_TRIVIA = [
   {
+    "id": 574,
+    "category": "宇宙と海",
+    "q": "真空中で、光は1秒間に約何m進む？",
+    "base": "3",
+    "zeros": 8,
+    "unit": "m",
+    "note": "真空中での光の速さは正確に299,792,458 m/s。1秒で進む距離を上から1桁に丸めると約3億m（約30万km）です。",
+    "source": "https://www.bipm.org/en/si-base-units/metre"
+  },
+  {
     "id": 484,
     "category": "生き物",
     "q": "ヒトの正常な永久歯は親知らずをすべて含めて10の位に丸めて約何本？",
