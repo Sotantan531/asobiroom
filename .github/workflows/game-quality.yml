@@ -1,0 +1,38 @@
+name: Game quality
+on:
+  push:
+    branches: ['codex/game-quality-foundation']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: game-quality-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  isolated-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node crystal-pop/test-engine.cjs
+      - run: node ops/test-community.mjs
+        if: always()
+      - run: npm --prefix tests install --no-audit --no-fund
+        if: always()
+      - run: npm --prefix tests exec -- playwright install --with-deps chromium webkit
+        if: always()
+      - run: npm --prefix tests test
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: game-quality-results
+          path: |
+            tests/test-results/
+            tests/playwright-report/
+          retention-days: 1
