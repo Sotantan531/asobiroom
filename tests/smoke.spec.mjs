@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { games } = require('../home-catalog.js');
 const local = 'http://127.0.0.1:8765';
+const startupControls = { kyudo: '#start', 'sector-01': '#start', 'sector-02': '#start', 'dobon-quiz': '#start' };
 test.beforeEach(async ({ context }) => {
   await context.routeWebSocket('**/*', ws => ws.close());
   await context.route('**/*', route => {
@@ -28,7 +29,14 @@ for (const game of games) {
     });
     const response = await page.goto(game.href, { waitUntil: 'load' });
     expect(response?.ok()).toBeTruthy();
-    await expect(page.locator('body')).toBeVisible();
+    // Fixed-position screens can have a zero-height body even when fully rendered.
+    const startup = startupControls[game.id];
+    if (startup) {
+      await expect(page.locator(startup)).toBeVisible({ timeout: 15000 });
+      await expect(page.locator(startup)).toBeEnabled();
+    } else {
+      await expect(page.locator('body')).toBeVisible();
+    }
     await expect(page).toHaveTitle(/\S/);
     await page.screenshot({ path: info.outputPath('startup.png') });
     expect(missing).toEqual([]);
