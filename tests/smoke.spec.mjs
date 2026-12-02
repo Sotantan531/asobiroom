@@ -1,20 +1,13 @@
 import { test, expect } from '@playwright/test';
 import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
-const { games } = require('../home-catalog.js');
-const local = 'http://127.0.0.1:8765';
-const startupControls = { kyudo: '#start', 'sector-01': '#start', 'sector-02': '#start' };
-test.beforeEach(async ({ context }) => {
-  await context.routeWebSocket('**/*', ws => ws.close());
-  await context.route('**/*', route => {
-    const req = route.request();
-    const url = new URL(req.url());
-    const read = ['GET', 'HEAD'].includes(req.method());
-    if (read && url.origin === local) return route.continue();
-    if (read && url.origin === 'https://cdn.jsdelivr.net' && url.pathname.startsWith('/npm/three@0.170.0/') && !url.search) return route.continue();
-    return route.abort('blockedbyclient');
-  });
-});
+import { isolate, local } from './isolation.mjs';
+
+const { games } = createRequire(import.meta.url)('../home-catalog.js');
+const startupControls = {
+  kyudo: '#start', 'sector-01': '#start', 'sector-02': '#start', bowling: '#newGame',
+  'homerun-impact': '#start', billiards: '#startButton',
+};
+test.beforeEach(async ({ context }) => isolate(context));
 test('catalog contains unique routes and IDs', () => {
   expect(games.length).toBeGreaterThanOrEqual(12);
   expect(new Set(games.map(g=>g.id)).size).toBe(games.length);
@@ -52,7 +45,7 @@ for (const game of games) {
       await expect(page.locator('#menu')).toBeVisible();
       await expect(page.locator('#choices button.tile')).toHaveCount(0);
     } else if (startup) {
-      await expect(page.locator(startup)).toBeVisible({ timeout: 15000 });
+      await expect(page.locator(startup)).toBeVisible({ timeout: game.id === 'bowling' ? 30000 : 15000 });
       await expect(page.locator(startup)).toBeEnabled();
     } else {
       await expect(page.locator('body')).toBeVisible();

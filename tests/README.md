@@ -7,4 +7,53 @@ npm --prefix tests install --no-audit --no-fund
 npm --prefix tests exec -- playwright install chromium webkit
 npm --prefix tests test
 ```
-テストはカタログの全作品をデスクトップChromium、モバイル相当WebKitで起動し、HTTP、可視の開始ボタン（固定配置4作品）またはbody、ページ例外、ローカル資産の404をチェック。外部通信はGET/HEADの必要な固定CDN資産以外遮断し、WebSocketとService Workerも禁止。本番の統計などを送信しない。外部フォント等の遮断による見た目の差は別途報告。オンライン対戦、音声、全ゲームの完走、FPS、実機iPhoneは未検証。起動テストはそれらを保証しない。必要な操作テストをゲーム別に追加する。失敗を無視しない。CIは開発基盤専用ブランチへのpushと手動実行のみ。標準Linuxランナー、15分上限、成果物1日保持。公開・デプロイなし。ほかのブランチでの自動実行は追加承認が必要。テスト出力は公開配信に含めない。
+テストはカタログの全作品をデスクトップChromium、モバイル相当WebKitで起動し、HTTP、可視の開始ボタン（3D依存のある作品を含む）またはbody、ページ例外、ローカル資産の404をチェック。外部通信はGET/HEADの必要な固定CDN資産以外遮断し、WebSocketとService Workerも禁止。本番の統計などを送信しない。外部フォント等の遮断による見た目の差は別途報告。オンライン対戦、音声、全ゲームの完走、FPS、実機iPhoneは未検証。起動テストはそれらを保証しない。必要な操作テストをゲーム別に追加する。失敗を無視しない。CIは開発基盤専用ブランチへのpushと手動実行のみ。標準Linuxランナー、15分上限、成果物1日保持。公開・デプロイなし。ほかのブランチでの自動実行は追加承認が必要。テスト出力は公開配信に含めない。
+
+## プレイ監査
+
+起動テストと同じ localhost・リクエスト隔離を使い、作品別に操作、
+画面と約2.5秒のフレーム間隔を記録する。標準プロジェクトは PC Chromium と
+iPhone 13 相当 WebKit（390×844）。WebKit が利用できない実行環境の比較用として
+`ASOBI_AUDIT_MOBILE_CHROMIUM=1` で同じ縦画面サイズの Chromium を選択できる。
+モバイルプロジェクトのボタンはタップで操作する。ドラッグは Chromium の
+モバイルプロジェクトでタッチ、WebKit ではマウスとして記録する。
+横画面はタイトルの表示を保存する。
+
+```sh
+npm --prefix tests run audit
+```
+
+出力先は `tests/audit-results/`。リビジョンごとに
+`ASOBI_AUDIT_OUTPUT_DIR` で別ディレクトリを指定し、同条件の前後比較に使う。
+`observation.json` は操作、レンダリング環境に依存する rAF の頻度と p95 間隔、
+Navigation Timing の loadEventEnd、利用可能な場合は Chromium の概算JSヒープ、
+水平オーバーフロー、ページ例外とローカル HTTP エラーを記録する。
+rAF はGPUのフレーム完了時間を表さず、JSヒープはGPU・プロセス全体のメモリを含まない。
+試行の到達点と未確認項目は監査記録を参照。
+
+ネットワークから依存を取得できない場合は、固定バージョンの上流資産を
+以下の相対パスで事前取得し、親ディレクトリを `ASOBI_TEST_CDN_DIR` に指定する。
+対象は Three.js 0.170.0 の `build/three.module.js`、
+`examples/jsm/utils/BufferGeometryUtils.js`、`examples/jsm/environments/RoomEnvironment.js` と、
+cannon-es 0.20.0 の `dist/cannon-es.js`。
+隔離ルートは許可した固定URLにだけローカルファイルを返す。
+
+PC Chromium ではクイズ3作品のBGMを開始し、オーディオ出力先の直前でサンプルの
+RMSを採って、消音ボタンで信号が下がることも確認する。
+`npm --prefix tests run audit -- --project=desktop --grep='BGM signal'` で単独実行できる。
+この測定の対象はブラウザ内の信号。音質・定位・スピーカー出力は試聴で確認する。
+
+## 同じコミットで一括実行
+
+依存と両ブラウザをインストールした後、リポジトリのルートで実行する。
+
+```sh
+git rev-parse HEAD
+npm --prefix tests run verify
+```
+
+クリスタル・ポップ、コミュニティ、隔離区画02のルール、26件のブラウザ起動、
+全作品の操作監査、PC ChromiumのBGMを順番に実行する。
+途中で失敗しても後続のスイートを実行し、最後に失敗を返す。
+隔離区画02の操作監査は「やさしい」を使い、表示の切替と敗北後の復帰を検証する。
+難易度別の無入力時の接近時間とフラッシュ条件は独立したルールテストで検証する。
