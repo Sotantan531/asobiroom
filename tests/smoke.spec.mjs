@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { games } = require('../home-catalog.js');
 const local = 'http://127.0.0.1:8765';
-const startupControls = { kyudo: '#start', 'sector-01': '#start', 'sector-02': '#start', 'dobon-quiz': '#start' };
+const startupControls = { kyudo: '#start', 'sector-01': '#start', 'sector-02': '#start' };
 test.beforeEach(async ({ context }) => {
   await context.routeWebSocket('**/*', ws => ws.close());
   await context.route('**/*', route => {
@@ -31,7 +31,27 @@ for (const game of games) {
     expect(response?.ok()).toBeTruthy();
     // Fixed-position screens can have a zero-height body even when fully rendered.
     const startup = startupControls[game.id];
-    if (startup) {
+    if (game.id === 'dobon-quiz') {
+      // The initial menu offers difficulty selection; #start is the in-game retry control.
+      await expect(page.locator('#menu')).toBeVisible();
+      const levels = page.locator('#levels > button');
+      await expect(levels).toHaveCount(3);
+      await expect(levels.first()).toBeVisible();
+      const playable = page.locator('#levels > button:enabled').first();
+      await expect(playable).toBeVisible();
+      await page.screenshot({ path: info.outputPath('difficulty-menu.png') });
+      await playable.click();
+      await expect(page.locator('#menu')).toBeHidden();
+      await expect(page.locator('#prompt')).toContainText('不正解は1つ');
+      await expect(page.locator('#choices button.tile')).toHaveCount(11);
+      await expect(page.locator('#choices button.tile').first()).toBeVisible();
+      await expect(page.locator('#time')).toHaveText(/^(?:[1-7]?\d|80)$/);
+      await expect(page.locator('#home')).toBeVisible();
+      await page.screenshot({ path: info.outputPath('active-round.png') });
+      await page.locator('#home').click();
+      await expect(page.locator('#menu')).toBeVisible();
+      await expect(page.locator('#choices button.tile')).toHaveCount(0);
+    } else if (startup) {
       await expect(page.locator(startup)).toBeVisible({ timeout: 15000 });
       await expect(page.locator(startup)).toBeEnabled();
     } else {
