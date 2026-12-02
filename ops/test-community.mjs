@@ -5,9 +5,7 @@ import { resolve } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { randomUUID, webcrypto } from 'node:crypto';
 
-const path = resolve(import.meta.dirname, 'stats-worker.js');
-const source = await readFile(path, 'utf8');
-const worker = (await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'))).default;
+import worker from './stats-worker.mjs';
 const origin = 'https://asobiroom.net';
 const playerId = randomUUID();
 const rows = [];
