@@ -1942,6 +1942,8 @@ function setupArchive(questions, scenes, getStats, showArea) {
     if(stage>=1&&stage<=4){const rays=ctx.createLinearGradient(0,0,W*.25,H*.8);rays.addColorStop(0,'rgba(183,255,238,.09)');rays.addColorStop(1,'rgba(183,255,238,0)');for(let i=0;i<5;i++){ctx.fillStyle=rays;ctx.beginPath();ctx.moveTo(W*i*.23,0);ctx.lineTo(W*(i*.23+.045),0);ctx.lineTo(W*(i*.23+.24),H*.68);ctx.lineTo(W*(i*.23+.17),H*.68);ctx.closePath();ctx.fill();}}
     if(stage>=5){const glow=ctx.createRadialGradient(W*.49,H*.48,0,W*.49,H*.48,Math.max(W,H)*.59);glow.addColorStop(0,stage>=8?'rgba(74,99,180,.12)':'rgba(40,161,190,.10)');glow.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=glow;ctx.fillRect(0,0,W,H);}
     if(stage === 0){ ctx.fillStyle='rgba(220,255,255,.45)'; ctx.beginPath(); ctx.moveTo(0,H*.07); for(let x=0;x<=W+20;x+=16) ctx.lineTo(x,H*.07+Math.sin(x*.018+t)*8); ctx.lineTo(W,0); ctx.lineTo(0,0); ctx.closePath(); ctx.fill(); for(let i=0;i<8;i++) poly([[W*.08*i,0],[W*.08*i+100,H*.55],[W*.08*i+160,H*.55]], 'rgba(188,255,242,.06)'); }
+    // Suspended marine snow supplies depth cues without changing quiz state.
+    if(stage>=4){for(let i=0;i<32;i++){const u=((i*97.17+t*(2+i%4))%1000)/1000,v=((i*137.31+t*(3+i%3))%1000)/1000;ellipse(u*W,v*H,.7+(i%3)*.45,.7+(i%3)*.45,stage>=8?'#a1b9fa':'#b4e2de',.06+(i%4)*.025);}}
     bubbles.forEach(b=>{ b.y -= oceanReduced.matches?0:(b.sp*(.6+ratio*1.5)+diveMotion*.026)*elapsed*60; b.x += oceanReduced.matches?0:Math.sin(t+b.ph)*.0006*elapsed*60; if(b.y < -.02){b.y=1.05;b.x=Math.random();} ellipse(b.x*W,b.y*H,b.r*(1+deep*.8),b.r*(1+deep*.8),ratio>.6?'#c5cbff':'#b3fff8',.18+b.r*.03); });
     drawLandmark(stage);
     if(stage <= 4)drawShallows(stage);
