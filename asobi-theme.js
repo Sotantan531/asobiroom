@@ -15,7 +15,7 @@
     document.documentElement.dataset.asobiTheme = theme;
     document.documentElement.style.colorScheme = theme;
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.content = theme === 'dark' ? '#0b1829' : '#f6f6f1';
+    if (meta) meta.content = theme === 'dark' ? '#09111e' : '#eef2f8';
     const icon = document.querySelector('.asobi-theme-symbol');
     if (icon) icon.textContent = theme === 'dark' ? '☾' : '☀';
   }
