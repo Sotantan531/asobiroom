@@ -30,3 +30,15 @@
 @media(prefers-reduced-motion:reduce){.catalog-card{scroll-behavior:auto}}
 
 .catalog-favorite{position:absolute;top:8px;left:8px;z-index:2;width:44px;height:44px;border:1px solid var(--as-line);border-radius:50%;background:var(--as-surface,#fff);color:var(--as-text,#18304a);font-size:22px;cursor:pointer}.catalog-favorite[aria-pressed=true]{color:#cc375c}.catalog-favorite:focus-visible{outline:3px solid #4389db}.catalog-personal:empty{display:none}.catalog-personal{display:grid;gap:8px;margin:12px 0}.catalog-personal>div{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.catalog-personal a{border:1px solid var(--as-line);border-radius:12px;padding:8px 12px;color:var(--as-text);background:var(--as-surface);font-size:12px}.catalog-popularity{font-weight:700}.catalog-sort-label[hidden]{display:none!important}
+
+/* Search is part of the catalog, so category/sort/random use the same result set. */
+.catalog-search{display:flex;align-items:center;gap:12px;margin:0 0 12px;min-width:0}
+.catalog-search>label{font-size:12px;font-weight:800;color:var(--as-muted);white-space:nowrap}
+.catalog-search-field{display:flex;align-items:center;gap:9px;min-width:0;width:min(100%,480px);min-height:46px;padding:0 10px;border:1px solid var(--as-line);border-radius:11px;background:var(--as-surface);color:var(--as-muted)}
+.catalog-search-field:focus-within{border-color:#b88b16;box-shadow:0 0 0 2px #d6b32044}
+#catalogSearch{min-width:0;flex:1;min-height:44px;padding:0;background:transparent;border:0;color:var(--as-text);font:inherit;font-size:16px;outline:none}
+#catalogSearch::placeholder{color:var(--as-muted);font-size:13px}
+#catalogSearch::-webkit-search-cancel-button{-webkit-appearance:none}
+#catalogSearchClear{flex:none;width:44px;min-height:44px;border:0;background:transparent;color:var(--as-text);font-size:24px;cursor:pointer}
+#catalogSearchClear[hidden]{display:none}
+@media(max-width:760px){.catalog-search{gap:6px;display:block}.catalog-search>label{display:block;margin:0 0 5px}.catalog-search-field{width:100%;box-sizing:border-box}}

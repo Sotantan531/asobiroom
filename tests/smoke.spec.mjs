@@ -13,6 +13,29 @@ test('catalog contains unique routes and IDs', () => {
   expect(new Set(games.map(g=>g.id)).size).toBe(games.length);
   expect(new Set(games.map(g=>g.href)).size).toBe(games.length);
 });
+test('catalog search composes with filters and random', async ({page},info) => {
+  const response = await page.goto('/', {waitUntil:'load'});
+  expect(response?.ok()).toBeTruthy();
+  const search = page.getByRole('searchbox', {name:'ゲーム検索'});
+  await expect(search).toBeVisible();
+  const cards = page.locator('#shelf > [data-game]:not([hidden])');
+  await expect(cards).toHaveCount(12);
+  await search.fill('びりやーど');
+  await expect(cards).toHaveCount(1);
+  await expect(cards.first()).toHaveAttribute('data-game','billiards');
+  await page.locator('#catalogRandom').click();
+  await expect(page.locator('#shelf .catalog-picked')).toHaveAttribute('data-game','billiards');
+  await search.fill('不存在のテスト文字列');
+  await expect(cards).toHaveCount(0);
+  await expect(page.locator('#catalogRandom')).toBeDisabled();
+  await page.locator('#catalogReset').click();
+  await expect(search).toHaveValue('');
+  await expect(cards).toHaveCount(12);
+  const columns = await page.locator('#shelf').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(/\s+/).length);
+  expect(columns).toBe(info.project.name.startsWith('mobile') ? 2 : 4);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+  await page.screenshot({path:info.outputPath('home-search.png'),fullPage:true});
+});
 for (const game of games) {
   test(game.id + ' boot smoke', async ({ page }, info) => {
     const errors = [], missing = [];

@@ -29,9 +29,27 @@
     const age = now - publishedTime(game);
     return age >= 0 && age < 14 * 86400000;
   }
+  const SEARCH_ALIASES = Object.freeze({
+    'choice-ten':'2択 二択 クイズ 知識', kyudo:'弓道 和弓 的 射法',
+    'sector-01':'隔離区画 01 ホラー 石像 脱出 庭園',
+    'sector-02':'隔離区画 02 ホラー 洋館 脱出',
+    gunman:'早撃ち ガンマン 反射神経', 'homerun-impact':'ホームラン 野球 打撃 バッティング',
+    'zero-dive':'深海 潜水 雑学 クイズ', darts:'ダーツ 501 クリケット',
+    'dobon-quiz':'ドボン 雑学 クイズ', billiards:'ビリヤード 8ボール 9ボール',
+    bowling:'ボウリング ストライク スペア', 'crystal-pop':'クリスタル 宝石 マッチ3 パズル'
+  });
+  function normalizeSearch(value) {
+    return String(value ?? '').normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60)).trim();
+  }
+  function matchesSearch(game, query) {
+    const words = normalizeSearch(query).split(/\s+/).filter(Boolean);
+    const haystack = normalizeSearch([game.title,game.id,game.genre,game.description,SEARCH_ALIASES[game.id]].filter(Boolean).join(' '));
+    return words.every(word=>haystack.includes(word));
+  }
   function selectGames(items, state) {
     const tags = state.tags instanceof Set ? state.tags : new Set(state.tags || []);
     const filtered = items.filter(game =>
+      matchesSearch(game, state.query) &&
       (!state.genre || state.genre === 'すべて' || state.genre === game.genre) &&
       (!tags.has('light') || game.weight === 0) &&
       (!tags.has('oneHand') || game.oneHand) &&
@@ -51,7 +69,7 @@
       return (Number.isNaN(order) ? 0 : order) || a.recommended - b.recommended;
     });
   }
-  const api = { games, GENRES, SORTS, WEIGHTS, isNew, selectGames };
+  const api = { games, GENRES, SORTS, WEIGHTS, isNew, selectGames, matchesSearch };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (!root.document) return;
   const document = root.document, shelf = document.querySelector('#shelf');
@@ -60,7 +78,7 @@
   function read(key,fallback){try{return JSON.parse(root.localStorage.getItem(key))??fallback}catch{return fallback}}
   function write(key,value){try{root.localStorage.setItem(key,JSON.stringify(value))}catch{}}
   const savedFav=read(FAV_KEY,[]), savedRecent=read(REC_KEY,{});
-  const state={genre:'すべて',sort:'popular',period:'week',tags:new Set(),counts:{},favorites:new Set(Array.isArray(savedFav)?savedFav:[]),recent:savedRecent&&typeof savedRecent==='object'?savedRecent:{}};
+  const state={query:'',genre:'すべて',sort:'popular',period:'week',tags:new Set(),counts:{},favorites:new Set(Array.isArray(savedFav)?savedFav:[]),recent:savedRecent&&typeof savedRecent==='object'?savedRecent:{}};
   for(const e of root.asobiPlayer?.get?.().recent||[]){const id=e.game==='sector-09'?'sector-01':e.game;if(e.action==='start')state.recent[id]=Math.max(state.recent[id]||0,e.time||0)}
   write(REC_KEY,state.recent);
   const cards = new Map();
@@ -110,6 +128,10 @@
   controls.className = 'catalog-controls';
   controls.setAttribute('aria-label', 'ゲームの絞り込みと並び替え');
   controls.innerHTML = `
+    <div class="catalog-search" role="search">
+      <label for="catalogSearch">ゲーム検索</label>
+      <div class="catalog-search-field"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4" stroke-linecap="round"/></svg><input type="search" id="catalogSearch" placeholder="ゲーム名・ジャンルで検索" autocomplete="off" spellcheck="false" aria-controls="shelf"><button type="button" id="catalogSearchClear" aria-label="検索をクリア" hidden>×</button></div>
+    </div>
     <div class="filters catalog-genres" role="group" aria-label="ジャンル"></div>
     <div class="catalog-toolbar">
       <div class="catalog-quick" role="group" aria-label="クイックタグ">
@@ -136,6 +158,14 @@
     button.addEventListener('click', () => { state.genre = name; render(); });
     controls.querySelector('.catalog-genres').append(button);
   }
+  const search = controls.querySelector('#catalogSearch');
+  const searchClear = controls.querySelector('#catalogSearchClear');
+  const syncSearch = () => { state.query = search.value; render(); };
+  search.addEventListener('input', syncSearch);
+  searchClear.addEventListener('click', () => { search.value = ''; syncSearch(); search.focus(); });
+  search.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && search.value) { event.preventDefault(); search.value = ''; syncSearch(); }
+  });
   const sort = controls.querySelector('#catalogSort');
   for (const [value, label] of Object.entries(SORTS)) {
     const option = document.createElement('option');
@@ -168,7 +198,7 @@
   }
   const empty = document.querySelector('#empty') || document.createElement('p');
   empty.id = 'empty';
-  empty.textContent = '条件に合うゲームがありません。タグを外すか「条件をリセット」を押してね。';
+  empty.textContent = '条件に合うゲームがありません。検索語やジャンルを変更するか、条件をリセットしてください。';
   if (!empty.isConnected) shelf.after(empty);
   let visible = [];
   function render() {
@@ -183,18 +213,19 @@
     }
     for (const game of visible) shelf.append(cards.get(game.id));
     for (const card of legacy) {
-      card.hidden = state.genre !== 'すべて' || state.tags.size > 0;
+      card.hidden = state.genre !== 'すべて' || state.tags.size > 0 || !!state.query.trim();
       shelf.append(card);
     }
     for (const button of controls.querySelectorAll('.catalog-genres button')) button.setAttribute('aria-pressed', String(button.textContent === state.genre));
     for (const button of controls.querySelectorAll('[data-quick]')) button.setAttribute('aria-pressed', String(state.tags.has(button.dataset.quick)));
     controls.querySelector('#catalogCount').textContent = visible.length + ' / ' + cards.size + '作品を表示';
-    controls.querySelector('#catalogReset').hidden = state.genre === 'すべて' && !state.tags.size && state.sort === 'popular' && state.period === 'week';
+    searchClear.hidden = !state.query;
+    controls.querySelector('#catalogReset').hidden = !state.query.trim() && state.genre === 'すべて' && !state.tags.size && state.sort === 'popular' && state.period === 'week';
     controls.querySelector('#catalogRandom').disabled = !visible.length;
     empty.hidden = !!visible.length;
   }
   controls.querySelector('#catalogReset').addEventListener('click', () => {
-    state.genre = 'すべて'; state.sort='popular';state.period='week';period.value='week';state.tags.clear();sort.value=state.sort;void refreshPopularity();
+    state.query='';search.value='';state.genre = 'すべて'; state.sort='popular';state.period='week';period.value='week';state.tags.clear();sort.value=state.sort;void refreshPopularity();
   });
   function pick() {
     if (!visible.length) {
