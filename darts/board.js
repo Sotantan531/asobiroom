@@ -26,7 +26,12 @@ function drawBoard(){
   });
   for(const [key,r,color] of [['SB',boardSize.bull,BOARD_THEMES[boardTheme].green],['DB',boardSize.innerBull,BOARD_THEMES[boardTheme].red]])
     svg+='<circle class="led" id="led-'+key+'" data-n="25" data-score="50" r="'+r+'" fill="'+color+'" stroke="#152028"/>';
-  $('board').innerHTML=svg+circle(170,'url(#holes)')+circle(170,'url(#boardLight)')+'<g id="pins"></g><g id="moving"></g>';
+  // Raised wire dividers and a satin outer rim: decoration only, not hit targets.
+  let wire='<g id="boardWire" aria-hidden="true" pointer-events="none" fill="none" stroke="#dce6e5" stroke-opacity=".43" stroke-width=".65">';
+  for(const r of [boardSize.innerBull,boardSize.bull,boardSize.tripleIn,boardSize.tripleOut,boardSize.doubleIn,boardSize.edge])wire+='<circle r="'+r+'"/>';
+  for(let i=0;i<20;i++){const a=(i+.5)*rad,[x1,y1]=polar(boardSize.bull,a),[x2,y2]=polar(boardSize.edge,a);wire+='<path d="M '+x1+' '+y1+' L '+x2+' '+y2+'"/>';}
+  wire+='</g><g aria-hidden="true" pointer-events="none" fill="none"><circle r="203" stroke="#d0e4e8" stroke-opacity=".28" stroke-width="1.3"/><circle r="175" stroke="#060c12" stroke-opacity=".65" stroke-width="2"/></g>';
+  $('board').innerHTML=svg+circle(170,'url(#holes)')+circle(170,'url(#boardLight)')+wire+'<g id="pins"></g><g id="moving"></g>';
 }
 function hit(x,y){
   if(!Number.isFinite(x)||!Number.isFinite(y))return {n:0,m:0,v:0,label:'MISS',key:''};
