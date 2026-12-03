@@ -1,0 +1,33 @@
+name: Game quality
+on:
+  push:
+    branches: ['codex/game-quality-foundation', 'chatgpt/renewal-phase2']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: game-quality-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  isolated-verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm --prefix tests install --no-audit --no-fund
+      - run: npm --prefix tests exec -- playwright install --with-deps chromium webkit
+      - run: npm --prefix tests run verify
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: game-quality-results
+          path: |
+            tests/test-results/
+            tests/playwright-report/
+            tests/audit-results/
+          retention-days: 1

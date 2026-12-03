@@ -1,0 +1,13 @@
+{
+  "name": "asobiroom-quality-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "playwright test --config=playwright.config.mjs",
+    "audit": "playwright test --config=playwright.audit.config.mjs",
+    "verify": "sh verify.sh"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.56.1"
+  }
+}

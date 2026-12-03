@@ -1,0 +1,15 @@
+#!/bin/sh
+set -u
+
+status=0
+run() {
+  printf '\n> %s\n' "$*"
+  "$@" || status=1
+}
+
+run node ../crystal-pop/test-engine.cjs
+run node ../ops/test-community.mjs
+run node --test sector-02-rules.test.mjs
+run npm test
+run npm run audit
+exit "$status"
