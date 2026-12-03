@@ -9,7 +9,7 @@ run() {
 
 run node ../crystal-pop/test-engine.cjs
 run node ../ops/test-community.mjs
-run node --test sector-02-rules.test.mjs sports-rules.test.mjs catalog.test.cjs
+run node --test sector-02-rules.test.mjs sports-rules.test.mjs catalog.test.cjs zero-dive-selection.test.mjs
 run npm test
 run npm run audit
 exit "$status"
