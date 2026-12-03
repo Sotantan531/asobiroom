@@ -218,6 +218,7 @@ for (const game of games) {
             await tap('#world');
           }
           await visible('#result');
+          await expect(page.locator('#times .reaction-sample')).toHaveCount(5);
           await capture('result');
           await tap('#next');
           await tap('#home');
@@ -242,6 +243,8 @@ for (const game of games) {
             await expect(page.locator('#choices .pending')).toHaveCount(0, { timeout: 8000 });
           }
           await visible('#result h2');
+          await expect(page.locator('#dobonReview li')).toHaveCount(11);
+          await expect(page.locator('#dobonReview .review-wrong')).toHaveCount(1);
           await capture('result');
           await tap('dialog.finale[open] button.action');
           await tap('#start');
@@ -251,6 +254,7 @@ for (const game of games) {
           break;
         case 'choice-ten':
           if (await page.locator('#again').isVisible()) {
+            await visible('#roundReview summary');
             await capture('result');
             await tap('#again');
           }
