@@ -108,6 +108,10 @@ for(let i=0;i<sections;i++){const a=-Math.PI/4+(i+.5)/sections*Math.PI/2,R=fence
   for(let n=0;n<4;n++){const aa=a+(n-1.5)*arc/5;dummy.position.set(Math.sin(aa)*r,h+.34,-Math.cos(aa)*r);dummy.scale.set(1,1,1);dummy.updateMatrix();const index=k*4+n;crowd.setMatrixAt(index,dummy.matrix);crowd.setColorAt(index,crowdColor.setHex([0xdfc9a2,0xb74940,0x245987,0xe1deda,0x3b495b,0xc99c4d][(index*7+row)%6]));}
  }
 }
+// A continuous gold safety rail follows the outfield arc in one instanced draw.
+const rail=new T.InstancedMesh(unitBox,gold,sections);
+for(let i=0;i<sections;i++){const a=-Math.PI/4+(i+.5)/sections*Math.PI/2,r=fenceDistance(a);dummy.rotation.set(0,-a,0);dummy.position.set(Math.sin(a)*r,3.52,-Math.cos(a)*r);dummy.scale.set(r*Math.PI/2/sections*1.06,.08,.52);dummy.updateMatrix();rail.setMatrixAt(i,dummy.matrix);}
+rail.instanceMatrix.needsUpdate=true;rail.computeBoundingSphere();scene.add(rail);
 // Dugouts and baseline seating frame the field without expensive individual seats.
 for(const side of [-1,1]){const dugout=box(12,2.6,4,side*25,1.2,-10,navy);dugout.rotation.y=side*Math.PI/4;const roof=box(13,.20,4.8,side*25,2.65,-10,blue);roof.rotation.y=side*Math.PI/4;for(let row=0;row<5;row++){const stand=box(58,1+row*.85,3,side*(31+row*2.3),(1+row*.85)/2,-27+row*2.3,blue);stand.rotation.y=side*Math.PI/4;}}
 function stadiumSign(text,w,h,x,y,z){const c=document.createElement('canvas');c.width=768;c.height=192;const ctx=c.getContext('2d');ctx.fillStyle='#102b37';ctx.fillRect(0,0,768,192);ctx.strokeStyle='#e9c46b';ctx.lineWidth=7;ctx.strokeRect(9,9,750,174);ctx.fillStyle='#fff0cc';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 58px sans-serif';ctx.fillText(text,384,99,710);const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;return mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex}),x,y,z);}
