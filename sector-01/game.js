@@ -4,7 +4,24 @@ let p,hunters=[],state='menu',switches=[],clock=0,angle=0,pitch=0,last=0,foot=0,
 const world=renderer(canvas),cover=renderer($('#cover'));
 function titleArt(){cover?.([15.32,1.56,4.98],.10,-.06,[{x:15.65,z:6.24,heading:.12}],[],true)}
 requestAnimationFrame(titleArt);window.addEventListener('resize',()=>{if(state==='menu')titleArt()});
-function tone(freq,len,vol,type='sine'){if(!sound||!ac)return;let o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(freq,ac.currentTime);o.frequency.exponentialRampToValueAtTime(Math.max(20,freq*.52),ac.currentTime+len);g.gain.setValueAtTime(vol,ac.currentTime);g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+len);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+len)}
+function tone(freq,len,vol,type='sine',pan=0){
+  if(!sound||!ac)return;
+  const oscillator=ac.createOscillator(),gain=ac.createGain(),now=ac.currentTime;
+  oscillator.type=type;
+  oscillator.frequency.setValueAtTime(freq,now);
+  oscillator.frequency.exponentialRampToValueAtTime(Math.max(20,freq*.52),now+len);
+  gain.gain.setValueAtTime(vol,now);
+  gain.gain.exponentialRampToValueAtTime(.0001,now+len);
+  oscillator.connect(gain);
+  const spatial=pan!==0&&ac.createStereoPanner?.();
+  if(spatial){
+    spatial.pan.value=pan;
+    gain.connect(spatial).connect(ac.destination);
+    oscillator.onended=()=>{gain.disconnect();spatial.disconnect()};
+  }else gain.connect(ac.destination);
+  oscillator.start();
+  oscillator.stop(now+len);
+}
 $('.audio').onclick=()=>{sound=!sound;$('.audio').textContent='▥　 SOUND '+(sound?'ON':'OFF')};
 function openModal(title,copy,button,fn,back=true){window.asobiShare?.remove($('#copy'));dialog.querySelector('h2').textContent=title;$('#copy').innerHTML=copy;$('#confirm').textContent=button;$('#confirm').onclick=()=>{dialog.close();fn()};$('#back').hidden=!back;dialog.showModal()}
 function home(){state='menu';$('#hud').hidden=true;$('#menu').hidden=false;document.exitPointerLock?.();titleArt()}
@@ -196,7 +213,13 @@ if(crowded)return;
 monster.x=nextX;monster.z=nextZ;
 if(l<=step&&target===monster.route[0])monster.route.shift();
 monster.heading=Math.atan2(monster.x-p.x,monster.z-p.z);
-let dist=Math.hypot(monster.x-p.x,monster.z-p.z);if(dist<7&&(monster.heard-=dt)<0){tone(78,.24,.105*(1-dist/8),'triangle');monster.heard=.48}if(dist<.52&&clearLine(monster,p))caught()}
+const offsetX=monster.x-p.x,offsetZ=monster.z-p.z,dist=Math.hypot(offsetX,offsetZ);
+if(dist<7&&(monster.heard-=dt)<0){
+  const side=offsetX*Math.cos(angle)-offsetZ*Math.sin(angle);
+  tone(78,.24,.105*(1-dist/8),'triangle',.85*side/Math.max(.52,dist));
+  monster.heard=.48;
+}
+if(dist<.52&&clearLine(monster,p))caught()}
 let stepWeight=0,nextLaugh=0;
 function distantLaugh(){
  if(!sound||!ac)return;
