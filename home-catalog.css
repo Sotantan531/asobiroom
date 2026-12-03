@@ -42,3 +42,9 @@
 #catalogSearchClear{flex:none;width:44px;min-height:44px;border:0;background:transparent;color:var(--as-text);font-size:24px;cursor:pointer}
 #catalogSearchClear[hidden]{display:none}
 @media(max-width:760px){.catalog-search{gap:6px;display:block}.catalog-search>label{display:block;margin:0 0 5px}.catalog-search-field{width:100%;box-sizing:border-box}}
+
+/* Keep the reset hit target in a stable position while the result set changes. */
+#catalogReset{min-height:44px;min-width:112px;padding:8px 10px;border:1px solid var(--as-line);font-size:12px;line-height:1.3;touch-action:manipulation;cursor:pointer;text-align:center}
+#catalogReset:disabled{opacity:.45;cursor:default}
+#catalogReset:focus-visible{outline:2px solid #4389db;outline-offset:2px}
+@media(max-width:700px){.catalog-bottom{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center}.catalog-bottom #catalogCount{grid-column:1/-1}.catalog-bottom #catalogReset,.catalog-bottom #catalogRandom{min-width:0;width:100%;box-sizing:border-box;min-height:44px}}
