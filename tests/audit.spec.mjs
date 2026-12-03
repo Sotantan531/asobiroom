@@ -147,6 +147,11 @@ for (const game of games) {
         expect(backing.height).toBeGreaterThan(0);
         expect(backing.width).toBeLessThanOrEqual(1200);
         expect(backing.height).toBeLessThanOrEqual(850);
+        const launch=await page.locator('#launchSea').evaluate(c=>({width:c.width,height:c.height}));
+        expect(launch.width).toBeGreaterThan(0);
+        expect(launch.height).toBeGreaterThan(0);
+        expect(launch.width).toBeLessThanOrEqual(960);
+        expect(launch.height).toBeLessThanOrEqual(720);
       }
       switch (game.id) {
         case 'sector-01':
