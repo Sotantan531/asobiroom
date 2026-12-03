@@ -1352,6 +1352,9 @@ function setupArchive(questions, scenes, getStats, showArea) {
     {"id":483,"category":"食べ物","q":"2012年のテレビ取材によると、カルビーのポテトチップスは1年に約何袋売れていた？","base":"56","zeros":7,"unit":"袋","note":"テレビ東京の2012年の放送では年間5億6,000万袋。バブルリーグでも年間の出荷量が題材になりました。","source":"https://www.tv-tokyo.co.jp/cambria/backnumber/2012/0830/","broadcast":"https://goodiesyep.livedoor.blog/archives/222119.html"}
   ];
   triviaPool.push(...(window.ZERO_DIVE_EXTRA_TRIVIA || []));
+  // Verified references and precision clarifications; existing ID/base/zeros remain intact.
+  const verifiedEdits={"22":{"q":"真空中で光が1秒間に進む距離は約何km？","note":"光速は299,792,458 m/s。kmに換算すると299,792.458 kmなので、上から1桁に丸めて30万km。","source":"https://www.bipm.org/en/measurement-units/"},"339":{"note":"公転周期は約88日。","source":"https://nssdc.gsfc.nasa.gov/planetary/factsheet/"},"340":{"q":"金星が太陽を1周するのに地球の日数で約何日かかる？（上から2桁に丸める）","note":"公転周期は224.7日。上から2桁に丸めると220日。","source":"https://nssdc.gsfc.nasa.gov/planetary/factsheet/"},"341":{"note":"公転周期は約365.2日。整数に丸めて365日。","source":"https://nssdc.gsfc.nasa.gov/planetary/factsheet/"},"342":{"note":"公転周期は約687日。上から2桁に丸めて690日。","source":"https://nssdc.gsfc.nasa.gov/planetary/factsheet/"},"343":{"note":"公転周期は約4,331日。上から2桁に丸めて4,300日。","source":"https://nssdc.gsfc.nasa.gov/planetary/factsheet/"},"344":{"note":"公転周期は約10,747日。上から2桁に丸めて11,000日。","source":"https://nssdc.gsfc.nasa.gov/planetary/factsheet/"},"345":{"note":"公転周期は約30,589日。上から2桁に丸めて31,000日。","source":"https://nssdc.gsfc.nasa.gov/planetary/factsheet/"},"346":{"note":"公転周期は約59,800日。上から1桁に丸めて60,000日。","source":"https://nssdc.gsfc.nasa.gov/planetary/factsheet/"}};
+  for(const q of [...questionPool,...triviaPool,...broadcastPool])if(verifiedEdits[q.id])Object.assign(q,verifiedEdits[q.id]);
   const triviaGroups = [...new Set(triviaPool.map(q => q.category))]
     .map(category => triviaPool.filter(q => q.category === category));
   // The original bank's final block contains unit conversions and word problems.
@@ -1392,12 +1395,14 @@ function setupArchive(questions, scenes, getStats, showArea) {
       for(const q of picked){used.add(q.id);roundUsed.add(q.id)}
       return picked;
     }
-    const trivia = triviaGroups.flatMap(group => draw(group, 1));
-    const firstTriviaIds = new Set(trivia.map(q => q.id));
-    trivia.push(...draw(triviaPool.filter(q => !firstTriviaIds.has(q.id)), 2, true));
-    const broadcast = draw(broadcastPool, 2, true);
-    const practice = draw(practicePool, 1);
-    const general = draw(generalPool, TOTAL_ROUNDS - trivia.length - broadcast.length - practice.length, true);
+    // A ten-question budget: six trivia, one historical topic, two general, one practice.
+    // Reserve the slots before drawing, and never mark an unpresented question as seen.
+    const trivia=[];
+    for(const group of shuffle(triviaGroups).slice(0,6))trivia.push(...draw(group,1));
+    trivia.push(...draw(triviaPool,6-trivia.length,true));
+    const broadcast=draw(broadcastPool,1,true);
+    const practice=draw(practicePool,1);
+    const general=draw(generalPool,Math.max(0,TOTAL_ROUNDS-trivia.length-broadcast.length-practice.length),true);
     const fillers=draw(questionPool,Math.max(0,TOTAL_ROUNDS-roundUsed.size));
     const [first, ...rest] = shuffle(broadcast);
     const remaining=shuffle([...rest,...trivia,...general,...practice,...fillers]);

@@ -22,7 +22,9 @@ function groups(){
  const pools=[[],[],[]];
  bank.forEach((q,i)=>{
   const row=stats.find(s=>s.question===i&&s.total>0);
-  const rate=row?row.wins/row.total:priors[i];
+  const p=priors[i];
+  const valid=row&&Number.isInteger(row.total)&&Number.isInteger(row.wins)&&row.total>0&&row.wins>=0&&row.wins<=row.total;
+  const rate=valid&&row.total>=20?(row.wins+8*p)/(row.total+8):p;
   pools[rate>=.70?0:rate>=.45?1:2].push(i);
  });
  return pools;
@@ -34,7 +36,7 @@ function updateLevels(){
   button.textContent=tiers[i]+'（'+pools[i].length+'問）';
  });
 }
-function summary(i){const s=stats.find(x=>x.question===i);return s?Math.round(100*s.wins/s.total)+'%（'+s.wins+' / '+s.total+'回）':'未プレイ（推定難易度）'}
+function summary(i){const s=stats.find(x=>x.question===i);return s&&s.total>0?Math.round(100*s.wins/s.total)+'%（'+s.wins+' / '+s.total+'回'+(s.total<20?'・参考値':'')+'）':'未プレイ（推定難易度）'}
 let loaded=false;
 try{
  const cached=JSON.parse(localStorage.getItem('dobon.rates.v1'));
@@ -76,7 +78,7 @@ function end(message,won,kind){
  phase='end';updateUrgency();el('choices').querySelector('.pending')?.classList.remove('pending');clearInterval(interval);el('choices').querySelectorAll('button').forEach(b=>b.disabled=true);
  const h=document.createElement('h2'),p=document.createElement('p');h.textContent=message;p.textContent='ドボンは「'+bank[index][3]+'」。'+bank[index][4];el('result').replaceChildren(h,p);
  const q=bank[index],review=document.createElement('details'),summary=document.createElement('summary'),rows=document.createElement('ol');review.id='dobonReview';summary.textContent='全11択の答えと解説を見る';review.append(summary);
- q[2].split(' ').forEach((word,j)=>{const li=document.createElement('li'),badge=document.createElement('b'),name=document.createElement('span'),note=document.createElement('small');const wrong=word===q[3];badge.textContent=wrong?'ドボン':'○';badge.className=wrong?'review-wrong':'review-correct';name.textContent=word;note.textContent=notes[index]?.[j]||'';li.append(badge,name,note);rows.append(li);});review.append(rows);el('result').append(review);
+ q[2].split(' ').forEach((word,j)=>{const li=document.createElement('li'),badge=document.createElement('b'),name=document.createElement('span'),note=document.createElement('small');const wrong=word===q[3];badge.textContent=wrong?'ドボン':'○';badge.className=wrong?'review-wrong':'review-correct';name.textContent=word;note.textContent=notes[index]?.[j]||'';li.append(badge,name,note);rows.append(li);});review.append(rows);if(typeof dobonSources!=='undefined'&&dobonSources[index]){const a=document.createElement('a');a.textContent='参照資料を開く';a.href=dobonSources[index];a.target='_blank';a.rel='noopener noreferrer';review.append(a);}el('result').append(review);
  window.asobiShare?.mount(p,'dobon-quiz',[message,count+'/10個正解','残り '+Math.ceil(remaining/1000)+' 秒']);el('start').hidden=el('home').hidden=false;
  showFinale(kind,audio);
  try{localStorage.setItem(prefix+round,JSON.stringify({id:round,question:index,cleared:Number(won)}));sync()}catch{el('status').textContent='このブラウザで記録を保存できませんでした。'}
