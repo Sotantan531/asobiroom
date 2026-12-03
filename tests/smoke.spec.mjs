@@ -105,6 +105,39 @@ test('phase 6: guide and public information routes are reachable', async ({page,
   }
 });
 
+
+test('phase 6: Crystal Pop sound preference survives reload', async ({page})=>{
+  await page.goto('/crystal-pop/');
+  const sound=page.locator('#sound');
+  await expect(sound).toHaveAttribute('aria-pressed','true');
+  await sound.click();
+  await expect(sound).toHaveAttribute('aria-pressed','false');
+  await page.reload();
+  await expect(sound).toHaveAttribute('aria-pressed','false');
+  await sound.click();
+  await page.reload();
+  await expect(sound).toHaveAttribute('aria-pressed','true');
+});
+test('phase 6: community period and offline status remain consistent', async ({page})=>{
+  let fail=false;
+  await page.route('**/api/community?period=*',async route=>{
+    const period=new URL(route.request().url()).searchParams.get('period');
+    if(fail){await route.fulfill({status:503,body:'unavailable'});return;}
+    await route.fulfill({json:{leaderboard:[{name:period==='month'?'月間テスト':'週間テスト',xp:10,avatar:'🐣|classic'}],feed:[]}});
+  });
+  await page.goto('/');
+  await expect(page.locator('#arcadeLeaderboard')).toContainText('週間テスト');
+  await page.locator('#asobiCommunity [data-period="month"]').click();
+  await expect(page.locator('#arcadeLeaderboard')).toContainText('月間テスト');
+  fail=true;
+  await page.locator('#arcadeReload').click();
+  await expect(page.locator('#arcadeNetworkStatus')).toContainText('前回取得した');
+  await expect(page.locator('#arcadeLeaderboard')).toContainText('月間テスト');
+  await page.locator('#asobiCommunity [data-period="all"]').click();
+  await expect(page.locator('#arcadeLeaderboard')).toContainText('取得できませんでした');
+  await expect(page.locator('#arcadeLeaderboard')).not.toContainText('月間テスト');
+});
+
 for (const game of games) {
   test(game.id + ' boot smoke', async ({ page }, info) => {
     const errors = [], missing = [];
