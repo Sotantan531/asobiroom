@@ -209,6 +209,8 @@ for (const game of games) {
         case 'sector-01': await tap('#pause'); await visible('dialog[open]'); await tap('#back'); await visible('#start'); break;
         case 'sector-02':
           await expect(page.locator('#terminal h2')).toHaveText('屋敷に捕まった', { timeout: 35000 });
+          await expect(page.locator('#manorAttemptReview')).toContainText('最高解錠率');
+          await expect(page.locator('#manorAttemptReview')).toContainText('解錠成功');
           await capture('result');
           await tap('#confirm');
           await tap('#pause');
@@ -275,6 +277,8 @@ for (const game of games) {
           await visible('#result h2');
           await expect(page.locator('#dobonReview li')).toHaveCount(11);
           await expect(page.locator('#dobonReview .review-wrong')).toHaveCount(1);
+          await expect(page.locator('#dobonReview .review-selection')).toHaveCount(11);
+          await expect(page.locator('#dobonReview .review-selection').filter({hasText:'選択済み'})).not.toHaveCount(0);
           await capture('result');
           await tap('dialog.finale[open] button.action');
           await tap('#start');
@@ -285,8 +289,9 @@ for (const game of games) {
         case 'choice-ten':
           if (await page.locator('#again').isVisible()) {
             await visible('#roundReview summary');
+            await visible('#sameTheme');
             await capture('result');
-            await tap('#again');
+            await tap('#sameTheme');
           }
           await tap('#menu');
           await visible('#start');
@@ -300,6 +305,8 @@ for (const game of games) {
       await page.screenshot({ path: info.outputPath('last-state.png'), timeout: 7000 }).catch(() => {});
       throw error;
     } finally {
+      // Preserve a compact evidence row in CI logs as well as the ZIP.
+      console.log('ASOBI_QUALITY '+JSON.stringify({game:game.id,project:report.project,metrics:report.metrics??null,steps:report.steps,errors:report.errors,localErrors:report.localErrors,failure:report.failure??null}));
       await writeFile(info.outputPath('observation.json'), JSON.stringify(report, null, 2) + '\n');
     }
   });
