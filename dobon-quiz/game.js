@@ -83,11 +83,15 @@ async function select(b,j){
  const token=round;phase=count===9?'final':'judging';b.classList.add('pending');await wait(960);
  if(token!==round)return;tick();if(phase==='end'||phase==='menu')return;
  const q=bank[index],ok=b.dataset.word!==q[3];b.firstChild.textContent=notes[index][j];tone(ok);b.disabled=true;
+ b.setAttribute('aria-label',b.dataset.word+'。'+(ok?'該当する':'ドボン')+'。'+notes[index][j]);
  if(!ok){phase='final';const mark=document.createElement('strong');mark.className='cross';mark.textContent='×';b.append(mark)}
  else{count++;progress()}
  await wait(1400);if(token!==round)return;tick();if(phase==='end'||phase==='menu')return;b.classList.remove('pending');b.classList.add('dim');
  if(!ok||count===10)return end(ok?'10個正解！ クリア！':'ドボン！ ゲームオーバー',ok,ok?'clear':'bomb');
  phase='play';
+ if(document.activeElement===document.body||document.activeElement===b){
+  el('choices').querySelector('button.tile:not(:disabled)')?.focus({preventScroll:true});
+ }
 }
 function start(){
  clearFinale();
