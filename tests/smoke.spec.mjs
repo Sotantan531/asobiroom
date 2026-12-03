@@ -28,13 +28,46 @@ test('catalog search composes with filters and random', async ({page},info) => {
   await search.fill('不存在のテスト文字列');
   await expect(cards).toHaveCount(0);
   await expect(page.locator('#catalogRandom')).toBeDisabled();
-  await page.locator('#catalogReset').click();
+  const reset = page.locator('#catalogReset');
+  await expect(reset).toBeEnabled();
+  await reset.click();
   await expect(search).toHaveValue('');
   await expect(cards).toHaveCount(12);
+  await expect(reset).toBeDisabled();
   const columns = await page.locator('#shelf').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(/\s+/).length);
   expect(columns).toBe(info.project.name.startsWith('mobile') ? 2 : 4);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
   await page.screenshot({path:info.outputPath('home-search.png'),fullPage:true});
+});
+test('catalog reset restores query, genre, tags, sort and period using native activation', async ({page},info) => {
+  await page.goto('/');
+  const search = page.getByRole('searchbox',{name:'ゲーム検索'});
+  const reset = page.locator('#catalogReset');
+  const cards = page.locator('#shelf > [data-game]:not([hidden])');
+  await expect(reset).toBeDisabled();
+  await search.fill('野球');
+  await page.locator('.catalog-genres button').filter({hasText:'スポーツ・体感'}).click();
+  const detail=page.locator('.theater-filter-options');
+  if (!(await detail.evaluate(el=>el.open))) await detail.locator('summary').click();
+  await page.locator('[data-quick="rich"]').click();
+  await page.locator('#catalogPeriod').selectOption('month');
+  await page.locator('#catalogSort').selectOption('light');
+  await expect(cards).toHaveCount(1);
+  await expect(reset).toBeEnabled();
+  if(info.project.name.startsWith('mobile')) await reset.tap(); else {await reset.focus();await page.keyboard.press('Enter');}
+  await expect(search).toHaveValue('');
+  await expect(page.locator('#catalogSort')).toHaveValue('popular');
+  await expect(page.locator('#catalogPeriod')).toHaveValue('week');
+  await expect(page.locator('.catalog-genres button[aria-pressed="true"]')).toHaveText('すべて');
+  await expect(page.locator('[data-quick][aria-pressed="true"]')).toHaveCount(0);
+  await expect(cards).toHaveCount(12);
+  await expect(reset).toBeDisabled();
+  await search.fill('不存在のテスト文字列');
+  await expect(cards).toHaveCount(0);
+  await page.locator('#catalogSearchClear').click();
+  await expect(search).toHaveValue('');
+  await expect(cards).toHaveCount(12);
+  await expect(reset).toBeDisabled();
 });
 test('crystal practice is isolated and repeatable', async ({page},info) => {
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
