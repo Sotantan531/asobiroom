@@ -165,6 +165,11 @@ for (const game of games) {
           await drag('#powerTrack', [.5, .2], [.5, .85]); break;
         }
         case 'darts': {
+          // Decorative wire must preserve all playable sectors and stay out of input hit testing.
+          await expect(page.locator('#boardWire > circle')).toHaveCount(6);
+          await expect(page.locator('#boardWire > path')).toHaveCount(20);
+          await expect(page.locator('#boardWire')).toHaveAttribute('pointer-events','none');
+          await expect(page.locator('#board [id^="led-"]')).toHaveCount(82);
           const shots = page.locator('#history .record');
           for (let attempt = 0; attempt < 3 && !(await shots.count()); attempt++) {
             await drag('#stage', [.5, .83], [.5, .38]);
