@@ -76,7 +76,19 @@ const pocketRim=new THREE.MeshStandardMaterial({color:0xaab7bb,metalness:.72,rou
 const woodTex=makeWoodTexture();
 const railMaterial=new THREE.MeshStandardMaterial({map:woodTex,color:0x79513a,metalness:.06,roughness:.38});
 const cushionMaterial=new THREE.MeshStandardMaterial({color:0x095c76,metalness:.05,roughness:.9});
-const baizeMaterial=new THREE.MeshStandardMaterial({color:0x1484b2,metalness:0,roughness:.97});
+function makeClothTexture(){
+  // Small, tileable grayscale weave, generated once with a fixed seed.
+  const side=128,data=new Uint8Array(side*side*4);let seed=90210;
+  for(let y=0;y<side;y++)for(let x=0;x<side;x++){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    const weave=((x+y)%4===0?9:0)+(x%2===0?4:0),v=225+weave+(seed>>>29);
+    const k=(y*side+x)*4;data[k]=data[k+1]=data[k+2]=v;data[k+3]=255;
+  }
+  const texture=new THREE.DataTexture(data,side,side);
+  texture.colorSpace=THREE.SRGBColorSpace;texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+  texture.repeat.set(10,10);texture.generateMipmaps=true;texture.minFilter=THREE.LinearMipmapLinearFilter;texture.magFilter=THREE.LinearFilter;texture.anisotropy=2;texture.needsUpdate=true;return texture;
+}
+const baizeMaterial=new THREE.MeshStandardMaterial({color:0x198cb9,map:makeClothTexture(),metalness:0,roughness:.96});
 const floorMaterial=new THREE.MeshStandardMaterial({map:woodTex,color:0x2e2824,roughness:.77});
 const sphereGeometry=new THREE.SphereGeometry(R,32,24);
 const shadowGeometry=new THREE.CircleGeometry(R*1.1,24);

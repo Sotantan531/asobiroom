@@ -1,8 +1,9 @@
 /* True 3D triangle meshes, shared by the GPU and depth-buffered CPU renderer. */
 export function createManorRenderer(canvas){
 const PI=Math.PI;let gl=null;try{gl=canvas.getContext('webgl',{alpha:false,antialias:false,powerPreference:'high-performance'});}catch{}
-const VS=`attribute vec3 aP;attribute vec3 aN;attribute vec3 aC;attribute float aE;uniform mat4 uPV;uniform mat4 uModel;varying vec3 vP;varying vec3 vN;varying vec3 vC;varying float vE;void main(){vec4 world=uModel*vec4(aP,1.);vP=world.xyz;vN=normalize(mat3(uModel)*aN);vC=aC;vE=aE;gl_Position=uPV*world;}`;
-const FS=`precision mediump float;varying vec3 vP,vN,vC;varying float vE;uniform vec3 uEye;uniform vec3 uForward;uniform float uFlash,uTime,uGhost;void main(){vec3 n=normalize(vN);vec3 toEye=uEye-vP;float dst=length(toEye);float warm=.0;float lampX=(floor(abs(vP.x)/5.0+.5))*5.0;float lx=abs(abs(vP.x)-lampX);float ly=abs(vP.y-2.55);float lz=min(abs(vP.z-1.58),abs(vP.z-3.42));float ld=sqrt(lx*lx+ly*ly+lz*lz);warm=1.05/(1.0+ld*ld*.37)*(1.0+.12*sin(uTime*4.0+lampX));float central=0.38/(1.0+length(vP-vec3(0.,3.1,-6.7))*0.38);float ambient=.072+warm*.25+central*.12;vec3 base=vC*(ambient+max(dot(n,normalize(vec3(.4,.82,.27))),0.)*(warm*.55+central*.7));vec3 towards=normalize(vP-uEye);float cone=pow(max(dot(towards,normalize(uForward)),0.),10.);float flashAtt=1.0/(1.0+dst*dst*.008);float lit=uFlash*2.8*cone*flashAtt*max(dot(n,normalize(toEye)),0.22);vec3 col=base+vC*lit+vec3(.93,.65,.32)*vC*(warm*.06)+vC*vE;float fogStrength=.038+(1.0-uFlash)*.034;float fog=exp(-dst*dst*fogStrength*fogStrength);vec3 fogColor=vec3(.008,.009,.012);col=mix(fogColor,col,clamp(fog,.0,1.));if(uGhost>0.5){col=mix(fogColor,col,clamp(fog+.20,0.,1.));}col*=.94+.06*sin(dot(vP,vec3(283.1,321.7,199.3)));col=col/(col+vec3(.72));col=pow(clamp(col,0.,1.),vec3(.90));gl_FragColor=vec4(col,1.);}`;
+const VS=`attribute vec3 aP;attribute vec3 aN;attribute vec3 aC;attribute float aE;uniform mat4 uPV;uniform mat4 uModel;varying vec3 vP;varying vec3 vLocal;varying vec3 vN;varying vec3 vC;varying float vE;void main(){vec4 world=uModel*vec4(aP,1.);vP=world.xyz;vLocal=aP;vN=normalize(mat3(uModel)*aN);vC=aC;vE=aE;gl_Position=uPV*world;}`;
+const FS=`precision mediump float;varying vec3 vP,vN,vC,vLocal;varying float vE;uniform vec3 uEye;uniform vec3 uForward;uniform float uFlash,uTime,uGhost;void main(){vec3 n=normalize(vN);vec3 toEye=uEye-vP;float dst=length(toEye);float warm=.0;float lampX=(floor(abs(vP.x)/5.0+.5))*5.0;float lx=abs(abs(vP.x)-lampX);float ly=abs(vP.y-2.55);float lz=min(abs(vP.z-1.58),abs(vP.z-3.42));float ld=sqrt(lx*lx+ly*ly+lz*lz);warm=1.05/(1.0+ld*ld*.37)*(1.0+.12*sin(uTime*4.0+lampX));float central=0.38/(1.0+length(vP-vec3(0.,3.1,-6.7))*0.38);float ambient=.072+warm*.25+central*.12;vec3 base=vC*(ambient+max(dot(n,normalize(vec3(.4,.82,.27))),0.)*(warm*.55+central*.7));vec3 towards=normalize(vP-uEye);float cone=pow(max(dot(towards,normalize(uForward)),0.),10.);float flashAtt=1.0/(1.0+dst*dst*.008);float lit=uFlash*2.8*cone*flashAtt*max(dot(n,normalize(toEye)),0.22);vec3 col=base+vC*lit+vec3(.93,.65,.32)*vC*(warm*.06)+vC*vE;float fogStrength=.038+(1.0-uFlash)*.034;float fog=exp(-dst*dst*fogStrength*fogStrength);vec3 fogColor=vec3(.008,.009,.012);col=mix(fogColor,col,clamp(fog,.0,1.));if(uGhost>0.5){col=mix(fogColor,col,clamp(fog+.20,0.,1.));}// Stable local grain for moving meshes; horizontal wood and upright wallpaper have different patterns.
+vec3 grainP=uGhost>.5?vLocal:vP;float grain=.94+.06*sin(dot(grainP,vec3(283.1,321.7,199.3)));float upright=1.-smoothstep(.15,.65,abs(n.y));float wallPattern=.94+.06*cos(grainP.y*18.)*cos((abs(n.x)>.5?grainP.z:grainP.x)*18.);float timber=.94+.06*sin(grainP.z*98.+sin(grainP.x*4.)*2.);float textile=mix(timber,wallPattern,upright);col*=grain*(uGhost>.5?1.:textile);col=col/(col+vec3(.72));col=pow(clamp(col,0.,1.),vec3(.90));gl_FragColor=vec4(col,1.);}`;
 function shader(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));return s}
 let program;const loc={};if(gl){try{program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,VS));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,FS));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(program))}catch(e){console.error(e);throw e;}
 gl.useProgram(program);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);
@@ -20,7 +21,7 @@ for(const side of [-1,1]){
  main.box(side*24.3,1.3,2.5,.25,2.6,2.1,wall);
  for(const z of [1.47,3.53]){const sign=z<2.5?1:-1,start=side<0?-12.8:12.8;
  main.box(start,1.3,z,23.0,2.6,.18,wall);main.box(start,.62,z+sign*.11,23,.12,.10,trim);main.box(start,2.4,z+sign*.10,23,.11,.12,trim);
- for(let d=2;d<24;d+=1.25){main.box(side*d,1.15,z+sign*.10,.075,2.25,.08,trim);}
+ for(let d=2;d<24;d+=1.25){main.box(side*d,1.15,z+sign*.10,.075,2.25,.08,trim);if(d<23){const x=side*(d+.60),face=z+sign*.11;main.box(x,.31,face,1.04,.45,.035,'#29212c');main.box(x,.53,face+sign*.025,1.05,.024,.025,'#6a5558');main.box(x,.09,face+sign*.025,1.05,.022,.025,'#45343b');}}
  for(const d of [4,9,14,21]){main.box(side*d,1.95,z+sign*.15,.15,.33,.14,'#4b3e45');main.box(side*d,1.95,z+sign*.23,.065,.16,.05,'#ad917c',.45);}
  }
  for(let d=1.5;d<24;d+=.48){main.box(side*d,.015,2.5,.455,.025,1.9,'#3c2c32');main.box(side*d,.035,2.5,.012,.01,1.9,'#17141a');}
@@ -35,7 +36,7 @@ for(let z=-1.5;z<1.5;z+=.45){main.box(0,.02,z,2.5,.04,.43,'#392b32');}
 for(const x of [-1.11,1.11])main.box(x,1.3,-1.82,.38,2.6,.20,wall);main.box(0,2.49,-1.82,1.85,.22,.20,wall);
 // Real exterior geometry beyond the doorway.
 main.box(0,-.12,-11,18,.2,20,'#303b35',.18);main.box(0,-.005,-8,1.8,.06,13,'#62616a',.2);for(const x of [-1.16,1.16]){main.box(x,.22,-2.3,.22,.44,1.5,trim);for(let z=-4;z>-17;z-=2.7){main.cylinder(x*3,.9,z,.10,1.8,'#211e2a',8);main.sphere(x*3,2.2,z,.8,1.5,.8,'#202d29');}}main.sphere(-3,8,-22,1.1,1.1,1.1,'#b5bed5',.8);
-for(const x of [-.93,.93])main.box(x,1.16,-1.51,.14,2.35,.22,trim);main.box(0,2.30,-1.51,2.0,.15,.22,trim);
+for(const x of [-.93,.93]){main.box(x,1.16,-1.51,.14,2.35,.22,trim);main.box(x,1.16,-1.36,.035,2.25,.025,'#786364');main.box(x,.18,-1.39,.22,.22,.16,'#3a3039');}main.box(0,2.30,-1.51,2.0,.15,.22,trim);main.box(0,2.39,-1.37,2.12,.055,.08,'#736165');
 // A solid door, with its hinge as the local origin.
 door.box(.82,1.10,0,1.63,2.18,.13,wood);for(const y of [.53,1.57]){door.box(.82,y,.09,1.37,.86,.08,'#55404a');door.box(.82,y,.14,1.17,.65,.035,'#2b2230');}
 door.box(1.42,1.05,.16,.16,.27,.12,'#958993');door.cylinder(1.42,1.20,.18,.055,.11,'#b4a5b4',10);
@@ -55,6 +56,8 @@ for(const side of [-1,1]){
  ghost.sphere(side*.49,.63,.19,.085,.13,.055,'#9b9099');
  for(let finger=0;finger<4;finger++){let x=side*(.438+finger*.035);ghost.sphere(x,.43-finger*.023,.23,.017,.18,.025,'#a49b9e');ghost.sphere(x,.26-finger*.023,.255,.013,.055,.018,'#4d4551');}
  ghost.sphere(side*.15,.72,0,.079,.50,.095,'#24202a');ghost.sphere(side*.17,.19,.03,.065,.26,.067,'#34303d');ghost.sphere(side*.17,.04,.12,.079,.045,.17,'#19171f');
+ // Torn cloth silhouettes, with no change to the enemy's pose or hit rules.
+ const rag='#38313e';for(let j=0;j<4;j++){const x=side*(.13+j*.055);ghost.triangle([x,1.40,.08],[x+side*.065,1.28,.10],[x+side*.024,.94-j*.04,.12],rag);}
 }
 ghost.sphere(0,1.65,-.025,.065,.24,.064,'#78717a');ghost.sphere(0,1.30,-.06,.22,.40,.15,'#201d28');
 for(let rib=0;rib<6;rib++)for(let side of [-1,1])ghost.sphere(side*.11,1.55-rib*.073,.06,.14,.025,.08,'#544c5d');

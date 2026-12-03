@@ -1,6 +1,6 @@
-import {createManorRenderer} from './scene.js?v=20261118play';
+import {createManorRenderer} from './scene.js?v=renewal3';
 import {createGame,LEVELS,LOCK,circleDistance,getLockWindow} from './rules.js?v=20261124release';
-import {createAudio} from './audio.js?v=20261124release';
+import {createAudio} from './audio.js?v=renewal3';
 const $=id=>document.getElementById(id),prefs={level:'normal',bob:1,sensitivity:100,sound:true,captions:false};
 try{const p=JSON.parse(localStorage.getItem('sector02-settings-v1')||'{}');if(LEVELS[p.level])prefs.level=p.level;if([0,.5,1].includes(p.bob))prefs.bob=p.bob;if(Number.isFinite(p.sensitivity))prefs.sensitivity=Math.max(50,Math.min(180,p.sensitivity));if(typeof p.sound==='boolean')prefs.sound=p.sound;if(typeof p.captions==='boolean')prefs.captions=p.captions;}catch{}
 const audio=createAudio();audio.setEnabled(prefs.sound);let renderer,noticeUntil=0,last=0,yaw=-.2,uiClock=0;
