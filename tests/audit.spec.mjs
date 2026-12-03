@@ -93,8 +93,19 @@ for (const game of games) {
         await tap('[data-difficulty="easy"]');
         await expect(page.locator('[data-difficulty="easy"]')).toHaveAttribute('aria-pressed', 'true');
       }
+      if (game.id === 'bowling') {
+        // High quality is the default; verify its backing resolution before the
+        // software-rendered runner uses balanced for the longer physics flow.
+        await expect(page.locator('#qualitySetting')).toHaveValue('high');
+        await expect(page.locator('#scene')).toHaveAttribute('data-quality','high');
+        const hd=await page.locator('#scene').evaluate(c=>({width:c.width,css:c.getBoundingClientRect().width,dpr:Math.min(2,Math.max(1,devicePixelRatio||1)),aa:c.getContext('webgl2')?.getContextAttributes()?.antialias}));
+        expect(hd.width).toBeGreaterThanOrEqual(Math.floor(hd.css*hd.dpr)-1);
+        expect(hd.aa).toBe(true);
+        await page.locator('#qualitySetting').selectOption('balanced');
+      }
       if (starts[game.id]) await tap(starts[game.id]);
       if (game.id === 'bowling') {
+        await expect(page.locator('#scene')).toHaveAttribute('data-quality','balanced');
         await expect(page.locator('#modal')).toBeHidden();
         await tap('#manual summary');
         await tap('#rollButton');
@@ -257,6 +268,12 @@ for (const game of games) {
           await expect(page.locator('#rollButton')).toBeEnabled();
           await tap('#settings');
           await visible('#newGame');
+          await expect(page.locator('#qualitySetting')).toHaveValue('balanced');
+          await page.locator('#qualitySetting').selectOption('high');
+          await tap('#resume');
+          await expect(page.locator('#scene')).toHaveAttribute('data-quality','high');
+          await expect(page.locator('#scoreTotal')).toHaveText(scoreBefore);
+          await expect(page.locator('#pinsCount b')).toHaveText(pinsBefore);
           break;
         }
         case 'kyudo': await visible('#nextArrow'); await tap('#pauseButton'); await tap('#pauseHome'); await visible('#start'); break;
