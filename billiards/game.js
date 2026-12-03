@@ -174,7 +174,7 @@ function initScene(){
   camera.position.set(0,1.25,3.55);camera.lookAt(0,.0,0);
   try{
     renderer=new THREE.WebGLRenderer({canvas:ui.canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.65));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.25));
     renderer.outputColorSpace=THREE.SRGBColorSpace;
     renderer.toneMapping=THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure=1.38;
@@ -215,11 +215,11 @@ function initScene(){
     const rect=ui.world.getBoundingClientRect();
     const w=Math.max(1,rect.width),h=Math.max(1,rect.height);
     if(softwareRenderer){
-      const dpr=Math.max(.5,Math.min(window.devicePixelRatio||1,1.65)*renderScale);
+      const dpr=Math.max(.5,Math.min(window.devicePixelRatio||1,1.25)*renderScale);
       softwareCanvas.width=Math.floor(w*dpr);softwareCanvas.height=Math.floor(h*dpr);
       softwareContext.setTransform(dpr,0,0,dpr,0,0);
     }else renderer.setSize(w,h,false);
-    const dpr=Math.min(window.devicePixelRatio||1,1.65);
+    const dpr=Math.min(window.devicePixelRatio||1,1.25);
     shotMarkersCanvas.width=Math.floor(w*dpr);shotMarkersCanvas.height=Math.floor(h*dpr);
     shotMarkersContext?.setTransform(dpr,0,0,dpr,0,0);
     camera.aspect=w/h;camera.fov=w<540?65:54;camera.updateProjectionMatrix();
@@ -512,11 +512,11 @@ function renderFrame(){
   const dt=clamp(elapsed,0,.06);
   if(elapsed>0&&elapsed<1.5){
     qualitySeconds+=elapsed;qualityFrames++;
-    if(qualitySeconds>=2.5){
+    if(qualitySeconds>=1.2&&qualityFrames>=4){
       const fps=qualityFrames/qualitySeconds, scale=fps<18?.5:fps<30?.72:fps<43?.85:1;
       if(scale<renderScale){
         renderScale=scale;
-        if(!softwareRenderer)renderer.setPixelRatio(Math.max(.5,Math.min(window.devicePixelRatio||1,1.65)*renderScale));
+        if(!softwareRenderer)renderer.setPixelRatio(Math.max(.5,Math.min(window.devicePixelRatio||1,1.25)*renderScale));
         resizeScene();
       }
       qualitySeconds=0;qualityFrames=0;
