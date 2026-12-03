@@ -1,6 +1,6 @@
 # asobiroom — 開発ルール
 ## 担当
-オーナーが方針・SNS・公開を担当。ChatGPT と Codex が企画・実装・検証を担当する。Muse・Gemini は停止中。再開は明示承認のみ。外部AIへのデータ送信、SNS投稿、課金、新規秘密情報、デプロイは許可なしに行わない。
+オーナーが方針・SNS・公開を担当。ChatGPT が企画・実装・検証・品質監査を直接担当する。Muse・Gemini・Codex は利用停止。再開はオーナーの明示承認のみ。OPS は owner/developer の2担当制とし、SNSは owner、開発と品質監査(review)は developer。旧連携・旧作業履歴は保存し、新規依頼や認証を有効にしない。外部AIへのデータ送信、SNS投稿、課金、新規秘密情報、デプロイは許可なしに行わない。
 ## 開始時
 - docs/GAME_QUALITY.md、docs/GAME_CATALOG.md、docs/ROADMAP.md、ops/QUALITY-REVIEW-20261130.md を読む。home-catalog.js が現行公開対象の基準。未公開作品は別扱い。
 - 最初は12作品を実際に起動し、確認済み・未確認を分離して監査する。評価の捏造禁止。ゲームごとに改善前後の証拠を残す。
