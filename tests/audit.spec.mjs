@@ -100,12 +100,17 @@ for (const game of games) {
         await expect(page.locator('#scene')).toHaveAttribute('data-quality','high');
         const hd=await page.locator('#scene').evaluate(c=>({width:c.width,css:c.getBoundingClientRect().width,dpr:Math.min(2,Math.max(1,devicePixelRatio||1)),aa:c.getContext('webgl2')?.getContextAttributes()?.antialias}));
         expect(hd.width).toBeGreaterThanOrEqual(Math.floor(hd.css*hd.dpr)-1);
-        expect(hd.aa).toBe(true);
+        // AA may be denied by software WebGL; record the actual negotiated context.
+        report.steps.push('High quality WebGL antialias: '+String(hd.aa));
+        await expect(page.locator('#scene')).toHaveAttribute('data-venue','classic');
+        await expect(page.locator('#scene')).toHaveAttribute('data-reflections','on');
+        await capture('classic-venue-high');
         await page.locator('#qualitySetting').selectOption('balanced');
       }
       if (starts[game.id]) await tap(starts[game.id]);
       if (game.id === 'bowling') {
         await expect(page.locator('#scene')).toHaveAttribute('data-quality','balanced');
+        await expect(page.locator('#scene')).toHaveAttribute('data-reflections','off');
         await expect(page.locator('#modal')).toBeHidden();
         await tap('#manual summary');
         await tap('#rollButton');
