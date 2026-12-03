@@ -144,7 +144,7 @@
     </div><div id="catalogPersonal" class="catalog-personal" aria-label="お気に入り・最近遊んだゲーム"></div>
     <div class="catalog-bottom">
       <p class="catalog-count" id="catalogCount" role="status" aria-live="polite" aria-atomic="true"></p>
-      <button type="button" id="catalogReset" hidden>条件をリセット</button>
+      <button type="button" id="catalogReset" disabled>条件をリセット</button>
       <button type="button" id="catalogRandom">🎲 この中からおまかせ</button>
     </div>
     <p class="catalog-note" id="catalogPopularityStatus" role="status"></p><p class="catalog-note">重さ・プレイ時間は目安です。お気に入りは端末に保存します。</p>`;
@@ -162,6 +162,8 @@
   const searchClear = controls.querySelector('#catalogSearchClear');
   const syncSearch = () => { state.query = search.value; render(); };
   search.addEventListener('input', syncSearch);
+  // WebKit can emit a separate search event when its native clear action runs.
+  search.addEventListener('search', syncSearch);
   searchClear.addEventListener('click', () => { search.value = ''; syncSearch(); search.focus(); });
   search.addEventListener('keydown', event => {
     if (event.key === 'Escape' && search.value) { event.preventDefault(); search.value = ''; syncSearch(); }
@@ -220,12 +222,20 @@
     for (const button of controls.querySelectorAll('[data-quick]')) button.setAttribute('aria-pressed', String(state.tags.has(button.dataset.quick)));
     controls.querySelector('#catalogCount').textContent = visible.length + ' / ' + cards.size + '作品を表示';
     searchClear.hidden = !state.query;
-    controls.querySelector('#catalogReset').hidden = !state.query.trim() && state.genre === 'すべて' && !state.tags.size && state.sort === 'popular' && state.period === 'week';
+    controls.querySelector('#catalogReset').disabled = !state.query && state.genre === 'すべて' && !state.tags.size && state.sort === 'popular' && state.period === 'week';
     controls.querySelector('#catalogRandom').disabled = !visible.length;
     empty.hidden = !!visible.length;
   }
-  controls.querySelector('#catalogReset').addEventListener('click', () => {
-    state.query='';search.value='';state.genre = 'すべて'; state.sort='popular';state.period='week';period.value='week';state.tags.clear();sort.value=state.sort;void refreshPopularity();
+  const reset = controls.querySelector('#catalogReset');
+  reset.addEventListener('click', () => {
+    // Commit any ongoing search edit before resetting the DOM and model together.
+    search.blur();
+    state.query = ''; search.value = '';
+    state.genre = 'すべて'; state.sort = 'popular'; state.period = 'week';
+    period.value = state.period; state.tags.clear(); sort.value = state.sort;
+    render();
+    // Refresh only after the reset is visible, not as a prerequisite to clearing.
+    void refreshPopularity();
   });
   function pick() {
     if (!visible.length) {
@@ -236,7 +246,9 @@
     for (const card of cards.values()) card.classList.remove('catalog-picked');
     const game = visible[Math.floor(Math.random() * visible.length)], card = cards.get(game.id);
     card.classList.add('catalog-picked');
-    card.scrollIntoView({ behavior: root.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+    // Complete the navigation immediately so a subsequent edit/tap cannot
+    // race a scrolling animation (particularly when the mobile keyboard opens).
+    card.scrollIntoView({ behavior: 'instant', block: 'center' });
     card.querySelector('.play').focus({ preventScroll: true });
     controls.querySelector('#catalogCount').textContent = '🎲 ' + game.title + ' を選びました！';
     return game;
