@@ -3,6 +3,8 @@ const $=id=>document.getElementById(id), nums=[20,1,18,4,13,6,10,15,2,17,3,19,7,
 const levels=[['C',2,42,1.4],['CC',4,52,1.8],['B',6,62,2.2],['BB',8,72,2.6],['A',10,82,3],['AA',14,105,3.85],['SA',18,132,4.85]];
 let mode='501',level=2,round,player,scores,marks,darts,log,points,startScore,over,timer,gesture,busy;
 let countedDartsMatch=false;
+let practiceLandings=[];
+const recordsPracticeLandings=()=>solo()&&(mode==='center'||mode==='eagle');
 let online=null;
 const is01=()=>!isNaN(Number(mode)), cap=()=>mode==='balloon'?20:cricket()?20:is01()?(+mode>=701?20:15):8;
 function polar(r,a){return [r*Math.sin(a),-r*Math.cos(a)]}
@@ -16,6 +18,7 @@ function beginLeg(){
  mode=currentMode();round=1;player=first;pot=50;
  scores=rules.bonus.map(v=>is01()?Math.max(2,+mode-v):mode==='cut'?-v:v);
  marks=[{},{}];darts=[];log=[];points=[];startScore=scores[player];over=false;busy=false;gesture=null;
+ practiceLandings=[];
  partyBegin();drawBoard();$('flash').textContent='';render();if(aiTurn())timer=setTimeout(cpu,550);
 }
 function render(){
@@ -31,13 +34,22 @@ function render(){
  $('history').innerHTML=log.length?log.slice(-4).reverse().map(t=>'<div class="record"><small>'+t[0]+'</small><b>'+t[1]+'</b></div>').join(''):'<div class="empty">最初の1投を投げよう。</div>';
 }
 function mark(p,n){return ['–','／','×','◎'][marks[p][n]||0]}
+function practiceSummary(){
+ if(!practiceLandings.length)return '';
+ const hits=practiceLandings.filter(({x,y})=>Math.hypot(x,y)<=boardSize.edge);
+ const dots=hits.map(({x,y})=>'<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="5"/>').join('');
+ return '<figure class="practice-landings"><svg viewBox="-180 -180 360 360" aria-hidden="true">'+
+   '<circle class="practice-rim" r="170"/><circle class="practice-guide" r="'+boardSize.bull+'"/>'+
+   '<circle class="practice-guide" r="'+boardSize.innerBull+'"/>'+dots+'</svg>'+
+   '<figcaption>着弾分布<small>全'+practiceLandings.length+'投 · 盤外'+(practiceLandings.length-hits.length)+'投</small></figcaption></figure>';
+}
 function end(w){
  window.asobiPlayer?.record('darts','clear');
  over=true;arcadeCue(w<0?"draw":"finish");recordResults(w);if(matchPlay()&&w>=0)legs[w]++;render();
  const more=matchPlay()&&Math.max(...legs)<2;
  const title=partyMode()?partyTitle(w):solo()?'練習終了':w<0?'引き分け':labelFor(w)+(more?' がレッグ獲得':'の勝利！');
  const result=partyMode()?partyResult():solo()?scores[0]+' 点':labelFor(0)+' '+scores[0]+'　対　'+labelFor(1)+' '+scores[1];
- show('<h2>'+title+'</h2><small id="rankStatus"></small><p>'+names[mode]+' ／ '+round+' ラウンド<br>'+result+(matchPlay()?'<br>獲得レッグ　'+legs.join(' − '):'')+'</p><div class="buttons"><button onclick="setup()">設定変更</button><button class="primary" id="nextGame">'+(more?(w<0?'同じレッグを再戦':'次のレッグへ'):'もう一度遊ぶ')+'</button></div>');
+ show('<h2>'+title+'</h2><small id="rankStatus"></small><p>'+names[mode]+' ／ '+round+' ラウンド<br>'+result+(matchPlay()?'<br>獲得レッグ　'+legs.join(' − '):'')+'</p>'+practiceSummary()+'<div class="buttons"><button onclick="setup()">設定変更</button><button class="primary" id="nextGame">'+(more?(w<0?'同じレッグを再戦':'次のレッグへ'):'もう一度遊ぶ')+'</button></div>');
  window.asobiShare?.mount($('rankStatus'),'darts',[title,names[mode],String(result).replace(/<[^>]*>/g,'')]);
  updateRankStatus();
  $('nextGame').onclick=()=>{closeModal();if(!more){reset();return}if(w>=0)leg++;first=1-first;beginLeg()};
@@ -50,7 +62,7 @@ function advance(){
  arcadeCue('turn');if(complete)round++;player=solo()?0:1-player;startScore=scores[player];darts=[];busy=false;
  $('pins').innerHTML='';$('flash').textContent='';render();if(aiTurn())timer=setTimeout(cpu,450);
 }
-function play(x,y){if(online?.active){if(online.canPlay())online.move({x,y});return;}if(over)return;if(!countedDartsMatch){countedDartsMatch=true;window.asobiActivity?.play('darts')}rankedThrows[player]++;let h=hit(x,y),label=h.label,bust=false,win=false;h.available=(marks[player][h.n]||0)<3||(marks[1-player][h.n]||0)<3;darts.push(h);if(partyMode()){partyThrow(h,x,y);return;}if(is01()){scores[player]-=pointsOf(h);if(scores[player]<0||(scores[player]===0&&!finishes(h))||(scores[player]===1&&rules.out!=='open')){scores[player]=startScore;bust=true;label+=' · BUST'}else win=scores[player]===0}
+function play(x,y){if(online?.active){if(online.canPlay())online.move({x,y});return;}if(over)return;if(recordsPracticeLandings())practiceLandings.push({x,y});if(!countedDartsMatch){countedDartsMatch=true;window.asobiActivity?.play('darts')}rankedThrows[player]++;let h=hit(x,y),label=h.label,bust=false,win=false;h.available=(marks[player][h.n]||0)<3||(marks[1-player][h.n]||0)<3;darts.push(h);if(partyMode()){partyThrow(h,x,y);return;}if(is01()){scores[player]-=pointsOf(h);if(scores[player]<0||(scores[player]===0&&!finishes(h))||(scores[player]===1&&rules.out!=='open')){scores[player]=startScore;bust=true;label+=' · BUST'}else win=scores[player]===0}
  else if(cricket()){if(targets.includes(h.n)){let old=marks[player][h.n]||0;marks[player][h.n]=Math.min(3,old+h.m);if((marks[1-player][h.n]||0)<3)scores[mode==='cut'?1-player:player]+=Math.max(0,old+h.m-3)*h.n;win=targets.every(n=>marks[player][n]===3)&&(mode==='cut'?scores[player]<=scores[1-player]:scores[player]>=scores[1-player])}}
  else {const gain=trainingScore(h,x,y);scores[player]+=gain;label+=' +'+gain}
  lightHit(h);impactSound(h);

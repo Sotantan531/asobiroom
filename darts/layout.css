@@ -89,3 +89,10 @@ header nav .asobi-home-link:hover{background:#214e71;color:#fff}
 .boardThemePicker{padding:10px 0;border-top:1px solid #c7cfbf}.boardThemePicker label{margin:0;font-size:12px}.boardThemePicker select{padding:7px;margin-top:4px}#boardColorSample{height:8px;border-radius:5px;margin-top:7px;border:1px solid #748576}
 @media(max-width:600px),(max-height:540px){#partyHUD{padding:5px 9px}.partyHeading{font-size:9px}.partyInfo b{font-size:13px}.partyInfo span,.partyMessage{font-size:10px}.partyMessage{min-height:12px}.boardThemePicker{padding:5px 0}}
 @media(prefers-reduced-motion:reduce){.balloonArt,.balloonMeter i{transition:none}}
+
+.practice-landings{display:flex;align-items:center;gap:16px;margin:12px 0}
+.practice-landings svg{width:clamp(88px,30%,116px);flex:none;fill:#ffab59;stroke:#120d0a;stroke-width:2}
+.practice-landings .practice-rim{fill:#24332e;stroke:#789284;stroke-width:4}
+.practice-landings .practice-guide{fill:none;stroke:#aec4b1;stroke-width:4}
+.practice-landings figcaption{font-weight:bold}
+.practice-landings figcaption small{display:block;margin-top:5px;font-weight:normal}
