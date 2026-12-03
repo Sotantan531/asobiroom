@@ -184,9 +184,16 @@ for (const game of games) {
     expect(missing).toEqual([]);
     expect(errors).toEqual([]);
     // Every public game must provide a working branded return to the catalog.
-    const brand=page.locator('.asobi-unified-brand:visible').first();
+    // A modal blocks the page header by design. Test the real, clickable home
+    // link inside the startup modal when one is present, never force-click it.
+    const startupModal = {'zero-dive':'#startModal','billiards':'#startOverlay','bowling':'#modal'}[game.id];
+    const brand= startupModal
+      ? page.locator(startupModal+' .asobi-modal-home')
+      : page.locator('.asobi-unified-brand:visible').first();
+    if(startupModal) await expect(page.locator(startupModal)).toBeVisible();
     await expect(brand).toBeVisible();
     await expect(brand).toHaveAccessibleName('asobiroom ホームへ戻る');
+    if (startupModal) await expect(brand).toHaveAttribute('href','/');
     await brand.click();
     await expect(page).toHaveURL(local+'/');
     await expect(page.locator('#shelf [data-game]')).toHaveCount(games.length);
