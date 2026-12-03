@@ -130,12 +130,18 @@ function installThrow(){
   };
   stage.onpointermove=e=>{
     if(!gesture||gesture.id!==e.pointerId)return;
-    const p=boardPoint(e);gesture.samples.push(p);hold(p);
+    const coalesced=e.getCoalescedEvents?.()||[];
+    for(const sample of coalesced)gesture.samples.push(boardPoint(sample));
+    const p=boardPoint(e);
+    const previous=gesture.samples.at(-1);
+    if(previous.t!==p.t||previous.x!==p.x||previous.y!==p.y)gesture.samples.push(p);
+    if(gesture.samples.length>180)gesture.samples.splice(1,gesture.samples.length-180);
+    hold(p);
   };
   stage.onpointerup=e=>{
     if(!gesture||gesture.id!==e.pointerId)return;
     const samples=gesture.samples,p=boardPoint(e),first=samples[0];gesture=null;samples.push(p);
-    if(Math.hypot(first.x-p.x,first.y-p.y)<8){$('moving').innerHTML='';return}
+    if(Math.hypot(first.x-p.x,first.y-p.y)<8){$('moving').innerHTML='';$('swipeHint').textContent='投球キャンセル · もう少し長く払ってください';return}
     const [vx,vy]=releaseSpeed(samples);
     // Board units per millisecond, independent of the displayed board size.
     if(Math.hypot(vx,vy)<.45){
