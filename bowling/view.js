@@ -2,7 +2,7 @@ import * as T from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.modul
 import {mergeGeometries} from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/utils/BufferGeometryUtils.js';
 import {RoomEnvironment} from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/environments/RoomEnvironment.js';
 
-import {SPEC,ROW_DEPTH,DECK_END,pinSpots,gutterProfile,PIN_PROFILE,PIN_COM,BALL_R,HALF,PIN_Z,BALLS,OILS} from './physics.js?v=20261119real';
+import {SPEC,ROW_DEPTH,DECK_END,pinSpots,gutterProfile,PIN_PROFILE,PIN_COM,BALL_R,HALF,PIN_Z,BALLS,OILS} from './physics.js?v=renewal5pin';
 // GPU wood grain: no Canvas2D textures or billboard replacements.
 function woodMaterial(){const m=new T.MeshStandardMaterial({color:0xd4a25f,roughness:.25,metalness:.025});m.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 timberPosition;').replace('#include <begin_vertex>','#include <begin_vertex>\ntimberPosition=position;');s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>\nvarying vec3 timberPosition;\nfloat hashWood(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}`).replace('#include <color_fragment>',`#include <color_fragment>\nfloat plank=floor((timberPosition.x+.535)/.02744);float shift=hashWood(vec2(plank,1.));float seam=step(.965,fract((timberPosition.x+.535)/.02744));float grain=sin(timberPosition.x*2200.+sin(timberPosition.z*1.8+plank)*2.2+sin(timberPosition.z*6.)*.6);float endJoint=step(.992,fract(timberPosition.z/1.6+shift));diffuseColor.rgb*=.84+shift*.25+grain*.035-seam*.24-endJoint*.14;`);};return m;}
 export class LaneView{

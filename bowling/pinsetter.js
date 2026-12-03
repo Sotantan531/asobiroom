@@ -1,4 +1,4 @@
-import {PIN_COM,PIN_Z,DECK_END} from './physics.js?v=20261119real';
+import {PIN_COM,PIN_Z,DECK_END} from './physics.js?v=renewal5pin';
 // Deterministic pinsetter choreography. Physics is paused while machinery owns bodies.
 export class Pinsetter {
  constructor(physics,onSound=()=>{}){this.p=physics;this.sound=onSound;this.active=false;this.t=0;this.table=1.65;this.sweepY=1.1;this.sweepZ=PIN_Z+.60;this.returnT=-1;this.label='';}

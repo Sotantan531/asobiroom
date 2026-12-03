@@ -65,3 +65,5 @@ npm --prefix tests run verify
 quiz-bank.test.mjs は実際のクイズ全データを隔離したNode VMで読み込み、ID・選択肢・正解キー・難易度・説明の整合性、深海の10問選択を検査する。正解の事実性は別途出典確認が必要。
 
 第5段階：crystal-practice.test.cjs で5種の練習配置と競技モードの独立性を検査。smokeのcrystal practice is isolated and repeatableで実際の入力・加点・再配置・退出・記録呼出しの不変性を検査する。
+
+ボウリングの実物理エンジンを使う bowling-pin-action.test.mjs：規格値、静止、揺れからの復元、複数の固定投球、COM高さ・ガター・掃除を検査する。vendored cannon-esを使用し外部通信なし。現実との完全な同等性は検査しない。

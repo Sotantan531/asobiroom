@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {readFileSync} from 'node:fs';
+// Same pinned cannon-es implementation, vendored for offline deterministic tests.
+const vendor=new URL('../bowling/cannon-es.js',import.meta.url).href;
+const src=readFileSync(new URL('../bowling/physics.js',import.meta.url),'utf8').replace('https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js',vendor);
+const {LanePhysics,SPEC,PIN_COM,DECK_END}=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'));
+const run=shot=>{const p=new LanePhysics();assert.equal(p.knocked().length,0);assert.equal(p.throw(shot),true);let peak=0,done=false;
+ for(let i=0;i<1261&&!done;i++){done=p.step(1/120);for(const pin of p.pins){assert.ok(Number.isFinite(pin.body.position.x+pin.body.position.y+pin.body.position.z));peak=Math.max(peak,pin.body.position.y);}}
+ assert.ok(done,'shot should complete');return {p,peak,ids:p.knocked().map(p=>p.id)};};
+test('regulation pin mass/COM/inertia and stable rack are retained',()=>{const p=new LanePhysics();assert.ok(Math.abs(SPEC.pinMass-1.5875733)<1e-8);assert.ok(Math.abs(PIN_COM-.14684375)<1e-8);assert.equal(p.pinShapes.length,6);for(const pin of p.pins){assert.equal(pin.body.mass,SPEC.pinMass);assert.ok(Math.abs(pin.body.position.y-PIN_COM)<.004);assert.ok(Math.abs(pin.body.inertia.x-SPEC.pinMass*.008967724)<1e-8);}assert.equal(p.knocked().length,0);});
+test('rocking pins may recover, but pins which leave the deck stay counted down',()=>{const p=new LanePhysics(),pin=p.pins[0];pin.body.quaternion.setFromEuler(.75,0,0);assert.equal(p.knocked().length,0);pin.body.quaternion.setFromEuler(1.15,0,0);assert.equal(p.knocked().length,1);pin.body.quaternion.set(0,0,0,1);assert.equal(p.knocked().length,0);pin.body.position.z=DECK_END-.10;assert.equal(p.knocked().length,1);pin.body.position.z=pin.home.z;assert.equal(p.knocked().length,1);});
+test('center and pocket shots transfer momentum without excessive upward launches',()=>{for(const shot of [{x:0,speed:7,weight:15},{x:.085,speed:7.8,weight:15},{x:-.085,speed:7.8,weight:15},{x:.14,speed:6,weight:10}]){const {p,peak,ids}=run(shot);assert.ok(ids.length>=5&&ids.length<=10,JSON.stringify(shot));assert.ok(peak<.35,'peak COM '+peak);assert.ok(p.elapsed-p.hitTime>=1.25);const down=p.sweep();assert.equal(down,ids.length);assert.equal(p.pins.filter(x=>!x.removed).length,10-down);}});
+test('wide miss and spare shot are not forced to strike',()=>{const miss=run({x:.5,angle:.08,speed:7,weight:13});assert.equal(miss.p.gutter,true);assert.equal(miss.ids.length,0);const side=run({x:.48,speed:7,weight:15});assert.ok(side.ids.length<5);const p=new LanePhysics();p.rack([7,10]);assert.equal(p.pins.filter(x=>!x.removed).length,2);assert.equal(p.knocked().length,0);});
