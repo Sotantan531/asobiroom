@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const names={'choice-ten':'2択ラッシュ','zero-dive':'深海ゼロダイブ','dobon-quiz':'ドボンクイズ','darts':'FLIGHTLINE DARTS','billiards':'BILLIARDS CLUB','bowling':'ポケット・ボウリング','crystal-pop':'クリスタル・ポップ','homerun-impact':'ホームラン・インパクト','gunman':'早撃ちガンマン','kyudo':'弓道 — 一射の間','sector-01':'隔離区画01','sector-02':'隔離区画02'};
-  const urls={'choice-ten':'/choice-ten/','homerun-impact':'/homerun-impact.html','gunman':'/gunman.html','kyudo':'/kyudo.html'};
+  const urls={'choice-ten':'/choice-ten/play.html','homerun-impact':'/homerun-impact.html','gunman':'/gunman.html','kyudo':'/kyudo.html'};
   const clean=v=>String(v??'').replace(/[\u0000-\u001f]/g,' ').trim().slice(0,200);
   function remove(anchor){anchor?.parentElement?.querySelector(':scope > .asobi-share-result')?.remove()}
   function imageFor(title,lines){
@@ -20,7 +20,9 @@
     const wrap=document.createElement('div');wrap.className='asobi-share-result';wrap.style.cssText='display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:12px 0';
     const status=document.createElement('span');status.setAttribute('role','status');status.style.cssText='flex-basis:100%;font:12px system-ui;text-align:center';
     const button=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.style.cssText='min-height:44px;padding:8px 12px;border:1px solid #9aaac0;border-radius:10px;background:#152b46;color:#fff;font:600 13px system-ui;cursor:pointer';b.onclick=async()=>{try{await fn()}catch(e){if(e.name!=='AbortError')status.textContent='共有できませんでした。画像保存または文章コピーをお試しください。'}};wrap.append(b);return b};
-    button('結果を共有',async()=>{if(navigator.share){await navigator.share({title,text,url});status.textContent=''}else if(navigator.clipboard){await navigator.clipboard.writeText(text+'\n'+url);status.textContent='結果をコピーしました'}else{window.prompt('結果をコピー',text+'\n'+url)}});
+    const copyText=async()=>{if(navigator.clipboard?.writeText){try{await navigator.clipboard.writeText(text+'\n'+url);status.textContent='結果をコピーしました';return;}catch{}}window.prompt('結果をコピー',text+'\n'+url);};
+    button('結果を共有',async()=>{if(navigator.share){await navigator.share({title,text,url});status.textContent=''}else await copyText();});
+    button('文章をコピー',copyText);
     button('結果画像を保存',async()=>{const blob=await imageFor(title,lines),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='asobiroom-'+id+'-result.png';a.click();setTimeout(()=>URL.revokeObjectURL(u),30000);status.textContent='画像を作成しました'});
     wrap.append(status);anchor.after(wrap);
   }
