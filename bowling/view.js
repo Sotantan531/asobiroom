@@ -41,6 +41,14 @@ export class LaneView{
  const aisleGlow=new T.MeshBasicMaterial({color:0xe4b570});
  for(const side of [-1,1]){const x=.95+side*(this.laneCount*SPEC.lanePitch/2+.44);this.box(.028,.028,24,x,.53,-9,aisleGlow);this.box(.028,.028,24,x,3.18,-9,aisleGlow);}
  const signCanvas=document.createElement('canvas');signCanvas.width=1024;signCanvas.height=128;const signContext=signCanvas.getContext('2d');signContext.fillStyle='#142330';signContext.fillRect(0,0,1024,128);signContext.fillStyle='#e8c27d';signContext.font='bold 44px sans-serif';signContext.textAlign='center';signContext.fillText('ASOBIROOM  BOWLING  CLUB',512,59);signContext.font='24px monospace';signContext.fillStyle='#9bd7dd';signContext.fillText(this.laneIDs.map((_,i)=>String(i+1).padStart(2,'0')).join('       '),512,105);const signTexture=new T.CanvasTexture(signCanvas);signTexture.colorSpace=T.SRGBColorSpace;this.mesh(new T.PlaneGeometry(Math.min(12,this.laneCount*1.7),1.05),new T.MeshBasicMaterial({map:signTexture}),.95,2.3,PIN_Z+.70);
+ // Individual lane plaques use the real lane positions, not an evenly spaced text string.
+ const plaques=document.createElement('canvas');plaques.width=1024;plaques.height=128;const plaque=plaques.getContext('2d');
+ plaque.fillStyle='#101e29';plaque.fillRect(0,0,1024,128);
+ const cell=1024/this.laneCount;plaque.textAlign='center';
+ this.laneIDs.forEach((_,i)=>{const x=(i+.5)*cell;plaque.fillStyle='#254753';plaque.fillRect(i*cell+5,8,cell-10,112);plaque.fillStyle='#e7be72';plaque.font='bold 58px monospace';plaque.fillText(String(i+1).padStart(2,'0'),x,77);plaque.font='600 18px sans-serif';plaque.fillStyle='#cce0e3';plaque.fillText('LANE',x,108);});
+ const plaqueTexture=new T.CanvasTexture(plaques);plaqueTexture.colorSpace=T.SRGBColorSpace;
+ const centerX=(this.laneIDs[0]+this.laneIDs.at(-1))*SPEC.lanePitch/2;
+ this.mesh(new T.PlaneGeometry(this.laneCount*SPEC.lanePitch,.27),new T.MeshBasicMaterial({map:plaqueTexture}),centerX,1.38,PIN_Z+.71);
  for(const x of [this.laneIDs[0]*1.9-.8,this.laneIDs.at(-1)*1.9+.8]){this.box(.025,.025,25,x,2.8,-8,new T.MeshBasicMaterial({color:0xbda071}));}
  this.oilMesh=this.box(1.06,.001,11.6,0,.006,-5.8,new T.MeshBasicMaterial({color:0x39bcd4,transparent:true,opacity:.13,depthWrite:false}));this.oilMesh.castShadow=false;
  for(const z of [1,-5,-11,-17.6]){for(const x of [-2.8,0,2.8]){this.box(1.15,.06,.26,x,3.48,z,steel);this.box(1.05,.015,.19,x,3.44,z,new T.MeshStandardMaterial({color:0xffeed0,emissive:0xffdf9a,emissiveIntensity:3}));}if(z!==-17.6&&z!==-5)continue;const light=new T.SpotLight(0xffe4bd,z===-17.6?100:85,16,Math.PI*.28,.55,1.5);light.position.set(0,3.4,z);light.target.position.set(0,0,z-1.5);this.scene.add(light,light.target);if(z===-17.6){this.pinLight=light;light.castShadow=true;light.shadow.mapSize.set(1024,1024);light.shadow.bias=-.0004;light.shadow.normalBias=.008;light.shadow.camera.near=.1;light.shadow.camera.far=9;}}
