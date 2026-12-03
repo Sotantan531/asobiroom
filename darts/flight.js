@@ -36,21 +36,24 @@ function dartMesh(spec){
     const shape=outlines[spec.flight].map(([s,r])=>[s+offset+shaftDelta,r]);
     faces.push({verts:shape.map(([s,r])=>[Math.cos(a)*r,Math.sin(a)*r,s]),base:spec.flightColor,shade:[.87,1.12,.57,1][i]});
   }
-  return faces;
+  return faces.map(({verts,base,shade})=>{
+    const rgb=base.slice(1).match(/../g).map(channel=>clamp(Math.round(parseInt(channel,16)*shade),0,255));
+    return {verts,color:'rgb('+rgb.join(',')+')'};
+  });
 }
 let playerMesh=dartMesh(kit);
 const rivalMesh=dartMesh({...kit,barrel:parts[0][2][0],flight:parts[1][2][0],shaft:parts[2][2][0],tip:parts[3][2][0],barrelColor:"#c5d2de",flightColor:"#62bbda",shaftColor:"#476276",tipColor:"#575f65"});
 function dartImage(pos,direction,cpuDart,roll=0){
   const axis=norm(direction),right=norm(cross([0,1,0],axis)),up=cross(axis,right);
+  const cos=Math.cos(roll),sin=Math.sin(roll);
   const visible=(cpuDart?rivalMesh:playerMesh).map(face=>{
     let distance=0;
     const vertices=face.verts.map(([a,b,s])=>{
-      const x=a*Math.cos(roll)-b*Math.sin(roll),y=a*Math.sin(roll)+b*Math.cos(roll);
+      const x=a*cos-b*sin,y=a*sin+b*cos;
       const p=pos.map((v,i)=>v+right[i]*x+up[i]*y-axis[i]*s);
       distance+=p[2];return (p[0]*depth/p[2]).toFixed(2)+','+(p[1]*depth/p[2]).toFixed(2);
     });
-    const rgb=face.base.slice(1).match(/../g).map(c=>clamp(Math.round(parseInt(c,16)*face.shade),0,255));
-    const color='rgb('+rgb.join(',')+')';
+    const color=face.color;
     return {z:distance/vertices.length,svg:'<polygon points="'+vertices.join(' ')+'" fill="'+color+'" stroke="'+color+'" stroke-width=".28"/>'};
   });
   return visible.sort((a,b)=>b.z-a.z).map(f=>f.svg).join('');
@@ -61,12 +64,19 @@ function boardPoint(e){
   return {x:p.x,y:p.y,t:e.timeStamp};
 }
 function atHand(p){return [p.x*handDepth/depth,p.y*handDepth/depth,handDepth]}
-function hold(p){
-  const pos=atHand(p),dir=norm([-.075,-.25,1]);
+const holdDirection=norm([-.075,-.25,1]);
+function heldTip(p){
   // The barrel is gripped about 35 units behind the tip.
-  const tip=pos.map((v,i)=>v+dir[i]*35);
-  $('moving').innerHTML=dartImage(tip,dir,false);
-  return tip;
+  return atHand(p).map((v,i)=>v+holdDirection[i]*35);
+}
+function showHeldDart(p){
+  const current=gesture;
+  current.preview=p;
+  if(current.frame)return;
+  current.frame=requestAnimationFrame(()=>{
+    current.frame=0;
+    if(gesture===current)$('moving').innerHTML=dartImage(heldTip(current.preview),holdDirection,false);
+  });
 }
 function animateFlight(seconds,cpuDart,sample){
   busy=true;
@@ -126,7 +136,7 @@ function installThrow(){
   const stage=$('stage');
   stage.onpointerdown=e=>{
     if((online?.active&&!online.canPlay())||over||busy||aiTurn()||gesture||e.button!==0)return;
-    $('swipeHint').textContent='狙う方向にスワイプして投げる';unlockSound();const p=boardPoint(e);gesture={id:e.pointerId,samples:[p]};stage.setPointerCapture(e.pointerId);hold(p);
+    $('swipeHint').textContent='狙う方向にスワイプして投げる';unlockSound();const p=boardPoint(e);gesture={id:e.pointerId,samples:[p]};stage.setPointerCapture(e.pointerId);showHeldDart(p);
   };
   stage.onpointermove=e=>{
     if(!gesture||gesture.id!==e.pointerId)return;
@@ -136,7 +146,7 @@ function installThrow(){
     const previous=gesture.samples.at(-1);
     if(previous.t!==p.t||previous.x!==p.x||previous.y!==p.y)gesture.samples.push(p);
     if(gesture.samples.length>180)gesture.samples.splice(1,gesture.samples.length-180);
-    hold(p);
+    showHeldDart(p);
   };
   stage.onpointerup=e=>{
     if(!gesture||gesture.id!==e.pointerId)return;
@@ -149,7 +159,7 @@ function installThrow(){
       $('swipeHint').textContent='投球キャンセル · もう少し速く払ってください';
       return;
     }
-    swipeFlight(hold(p),vx,vy);
+    swipeFlight(heldTip(p),vx,vy);
   };
   stage.onlostpointercapture=stage.onpointercancel=e=>{
     if(gesture?.id===e.pointerId){gesture=null;$('moving').innerHTML=''}
