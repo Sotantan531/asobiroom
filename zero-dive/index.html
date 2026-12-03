@@ -513,10 +513,10 @@ body:has(#startModal:not(.hidden)) .gameMark{visibility:hidden}
 #launchCurtain,#answerCard{position:fixed;z-index:1000;color:#fff}
 #launchCurtain{inset:0;background:#225b77}#launchSea{width:100%;height:100%}#launchTitle{position:absolute;bottom:18%;left:0;width:100%;text-align:center;font-size:clamp(24px,5vw,42px);text-shadow:0 2px 8px #103347}
 #answerCard{bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(460px,94vw);padding:14px 18px;background:#092d43;border:2px solid #74ded0;border-radius:18px;box-shadow:0 8px 32px #00192799;text-align:center;box-sizing:border-box}
-#answerCard[data-result="ng"]{border-color:#ffa58d}#answerValue{display:block;font-size:clamp(24px,5vw,34px);line-height:1.3;overflow-wrap:anywhere}#answerNext{margin-top:8px;padding:9px 24px;border-radius:24px;font-size:16px;background:#cbf9ec;color:#113d4c;border:0;font-weight:bold}
+#answerScale{display:block;font-size:12px;color:#c3e5ed}#answerCard[data-result="ng"]{border-color:#ffa58d}#answerValue{display:block;font-size:clamp(24px,5vw,34px);line-height:1.3;overflow-wrap:anywhere}#answerNext{margin-top:8px;padding:9px 24px;border-radius:24px;font-size:16px;background:#cbf9ec;color:#113d4c;border:0;font-weight:bold}
 #launchCurtain[hidden],#answerCard[hidden]{display:none}
 </style><div id="launchCurtain" hidden=""><canvas id="launchSea" width="320" height="601"></canvas><strong id="launchTitle">海面付近に到着</strong></div>
-<section id="answerCard" hidden="" aria-live="polite"><b id="answerVerdict"></b><strong id="answerValue"></strong><span id="roundingNote" hidden></span><div><a id="answerSource" style="color:#a7f9ee" target="_blank" rel="noopener noreferrer" hidden>出典を見る</a> <a id="answerBroadcast" style="color:#a7f9ee" target="_blank" rel="noopener noreferrer" hidden>放送の記録</a></div><button id="answerNext">次へ進む</button></section>
+<section id="answerCard" hidden="" aria-live="polite"><b id="answerVerdict"></b><strong id="answerValue"></strong><span id="answerScale"></span><span id="roundingNote" hidden></span><div><a id="answerSource" style="color:#a7f9ee" target="_blank" rel="noopener noreferrer" hidden>出典を見る</a> <a id="answerBroadcast" style="color:#a7f9ee" target="_blank" rel="noopener noreferrer" hidden>放送の記録</a></div><button id="answerNext">次へ進む</button></section>
 <canvas id="sea" aria-hidden="true" width="412" height="901"></canvas>
 <div class="screenShade"></div>
 <div class="frame">
@@ -1627,6 +1627,8 @@ function setupArchive(questions, scenes, getStats, showArea) {
       $('#answerVerdict').textContent=ok?'○ 正解！':'× 不正解　正しい答え';
       const approximate = /約(?:何|いくつ)/.test(current.q);
       $('#answerValue').textContent=(approximate?'約 ':'')+formatJapaneseNumber(targetString())+(current.unit||'');
+      const digits=String(targetString()).replace(/[^0-9]/g,'').length;
+      $('#answerScale').textContent=digits>0?'答えの数字は '+digits+' 桁':'';
       const note = $('#roundingNote');
       const explanations = {400:'1 MiBは2の20乗で1,048,576バイト。上から3桁に丸めると105万バイトです。',394:'1,920 × 1,080 = 2,073,600画素。上から2桁に丸めると210万画素です。'};
       note.textContent = current.note || explanations[current.id] || '';
