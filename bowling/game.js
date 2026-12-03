@@ -1,7 +1,7 @@
 import {getSportsRankings,submitSports,addPublishControl,publishEnabled,isSportsPending} from '/sports-ranking.js?v=20261119identity';
 import {Pinsetter} from './pinsetter.js?v=20261119real';
 import {LanePhysics,oilGrip,PIN_Z,BALLS,OILS} from './physics.js?v=20261119real';
-import {LaneView} from './view.js?v=theater1';
+import {LaneView} from './view.js?v=theater2';
 import {BowlingAudio} from './audio.js?v=20261119real';
 import {ChallengeRun,CHALLENGES} from './challenges.js?v=20261119real';
 import {Scorecard,totals,swipeShot,isSplit} from './score.js?v=20261119real';
@@ -60,9 +60,15 @@ const point=e=>{const r=wrap.getBoundingClientRect();return {x:e.clientX-r.left,
 try{physics=new LanePhysics(impact);machine=new Pinsetter(physics,machineSound);physics.machine=machine;view=new LaneView($('scene'),wrap,opts);view.onAmbientImpact=v=>{if(opts.adjacent)impact(v,{ambient:true});};renderUI();setup();function frame(now){requestAnimationFrame(frame);const elapsed=Math.max(0,(now-lastFrame)/1000);
  lastFrame=now;
  if(document.hidden) return;
- const dt=Math.min(.25,elapsed);
+ const dt=Math.min(.75,elapsed);
  if(state==='rolling'){
- accumulator+=dt;let n=0;while(accumulator>=1/120&&n++<30){const done=physics.step(1/120);accumulator-=1/120;if(done){accumulator=0;settled();break;}}
+ const step=1/120;
+ accumulator+=dt;
+ for(let steps=0;accumulator>=step&&steps<90;steps++){
+   const done=physics.step(step);
+   accumulator-=step;
+   if(done){accumulator=0;settled();break;}
+ }
  if(physics.ball){const g=oilGrip(physics.ball.position.z,physics.ball.position.x,opts.oil);$('grip').textContent=physics.gutter?'GUTTER':g<.2?'OILED':g<.8?'TRANSITION':'DRY / HOOK';if(physics.gutter&&!physics.gutterHeard){physics.gutterHeard=true;soundBank.gutter();}if(physics.hitTime!==null)stopRoll();else soundBank.updateRoll(physics.ball.velocity.length());}}
  machine.step(dt);$('machineStatus').hidden=true;view.render(physics,position,state,opts,Math.min(.1,dt),elapsed);if(state==='rolling'&&physics.hitTime!==null&&Math.floor(now/200)!==Math.floor((now-dt*1000)/200))renderUI();}
  requestAnimationFrame(frame);

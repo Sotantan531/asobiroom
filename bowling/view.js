@@ -60,7 +60,8 @@ export class LaneView{
  render(physics,x,state,opts,dt,elapsed=dt){const activeLane=opts.activeLane||0,laneOffset=activeLane*SPEC.lanePitch;this.activeOffset=laneOffset;this.updateNeighbors(opts,dt,activeLane);this.ballPattern(+opts.weight);const b=physics.ball,m=physics.machine,pos=this.cameraTarget.set(x*.30,.58,1.35),look=this.lookTarget.set(0,.14,-7);if(state==='rolling'&&b&&opts.camera==='follow'){const z=Math.max(-16.5,b.position.z);pos.set(b.position.x*.45,.85,z+2.8);look.set(b.position.x*.35,.17,Math.max(-19,b.position.z-3.2));}if(state==='settling'||state==='machine'){pos.set(.65,.65,-16.1);look.set(0,.35,-18.7);}if(state==='returning'){pos.set(.25,.8,4.1);look.set(.95,.22,2.1);}if(opts.camera==='wide'&&state==='rolling'){pos.set(1.5,3.1,2);look.set(0,0,-10);}
  if(state!=='returning'){pos.x+=laneOffset;look.x+=laneOffset;}this.pinLight.position.x=laneOffset;this.pinLight.target.position.x=laneOffset;this.table.position.x=laneOffset;this.sweeper.position.x=laneOffset;this.oilMesh.position.x=laneOffset;this.returnGroup.position.x=2.11;
  if(state==='ready'&&this.previousState!=='ready'){this.camera.position.copy(pos);this.look.copy(look);}this.renderer.shadowMap.needsUpdate=['rolling','settling','machine'].includes(state)||this.previousState!==state;this.previousState=state;this.qualityTime+=Math.min(1.5,elapsed);this.qualityFrames++;if(this.qualityTime>=2){
-   const fps=this.qualityFrames/this.qualityTime, ratio=fps<24?.65:fps<46?1:1.5;
+   const fps=this.qualityFrames/this.qualityTime, ratio=fps<14?.5:fps<24?.65:fps<46?1:1.5;
+   if(fps<18)this.renderer.shadowMap.enabled=false;
    if(this.renderer.getPixelRatio()>ratio){this.renderer.setPixelRatio(ratio);this.resize();}
    this.qualityTime=0;this.qualityFrames=0;
  }
