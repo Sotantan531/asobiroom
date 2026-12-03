@@ -146,7 +146,24 @@ for (const game of games) {
             report.steps.push('W movement');
           } else await tap('#run');
           break;
-        case 'billiards': await drag('#powerTrack', [.5, .2], [.5, .85]); break;
+        case 'billiards': {
+          // Interrupt a real drag before release. No shot should start, and
+          // a new drag must work without the old capture blocking it.
+          const track=page.locator('#powerTrack');
+          await track.evaluate(el=>el.scrollIntoView({block:'nearest',behavior:'instant'}));
+          const box=await track.boundingBox();
+          await page.mouse.move(box.x+box.width*.5,box.y+box.height*.65);
+          await page.mouse.down();
+          try {
+            await expect(track).toHaveClass(/dragging/);
+            await page.evaluate(()=>window.dispatchEvent(new Event('blur')));
+            await expect(track).toHaveAttribute('aria-valuenow','0');
+            await expect(track).not.toHaveClass(/dragging/);
+          } finally {await page.mouse.up();}
+          await expect(track).toHaveAttribute('aria-valuenow','0');
+          report.steps.push('interrupted power drag resets without shooting');
+          await drag('#powerTrack', [.5, .2], [.5, .85]); break;
+        }
         case 'darts': {
           const shots = page.locator('#history .record');
           for (let attempt = 0; attempt < 3 && !(await shots.count()); attempt++) {
@@ -158,6 +175,14 @@ for (const game of games) {
         }
         case 'homerun-impact':
           await expect(page.locator('#pitchLabel')).toContainText('投球準備', { timeout: 45000 });
+          // Right click and repeated Space cannot begin an intentional swing.
+          const field=page.locator('#field');
+          const rect=await field.boundingBox();
+          await page.mouse.move(rect.x+rect.width*.5,rect.y+rect.height*.5);
+          await page.mouse.down({button:'right'});
+          try { expect(await field.evaluate(el=>el.hasPointerCapture(1))).toBe(false); }
+          finally { await page.mouse.up({button:'right'}); }
+          await page.evaluate(()=>document.querySelector('#field').dispatchEvent(new KeyboardEvent('keydown',{key:' ',code:'Space',repeat:true,bubbles:true,cancelable:true})));
           await tap('#field');
           await expect(page.locator('#left')).not.toHaveText('10', { timeout: 20000 });
           break;
