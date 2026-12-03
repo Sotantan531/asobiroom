@@ -29,6 +29,7 @@ function drawBoard(){
   $('board').innerHTML=svg+circle(170,'url(#holes)')+circle(170,'url(#boardLight)')+'<g id="pins"></g><g id="moving"></g>';
 }
 function hit(x,y){
+  if(!Number.isFinite(x)||!Number.isFinite(y))return {n:0,m:0,v:0,label:'MISS',key:''};
   const r=Math.hypot(x,y);
   if(r>170)return {n:0,m:0,v:0,label:'MISS',key:''};
   if(r<boardSize.bull){
