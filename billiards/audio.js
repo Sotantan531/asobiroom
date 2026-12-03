@@ -33,7 +33,7 @@ export class PoolAudio {
     if(!this.ctx||this.timer)return;
     const chords=[[196,246.94,293.66,369.99],[174.61,220,261.63,329.63],[164.81,207.65,246.94,311.13],[174.61,220,277.18,349.23]];
     const tick=()=>{
-      if(!this.musicOn||!this.enabled||this.ctx.state!=='running')return;
+      if(!this.musicOn||!this.enabled||document.hidden||this.ctx.state!=='running')return;
       const t=this.ctx.currentTime+.04;
       const chord=chords[this.bar%chords.length];
       const out=this.musicGain;
@@ -57,8 +57,10 @@ export class PoolAudio {
   collide(strength=1){
     if(!this.ctx||!this.enabled||!this.sfxOn||strength<.15)return;
     const t=this.ctx.currentTime,v=Math.min(.065,strength*.017);
-    this.tone(1020,t,.055,v,'sine');
-    this.tone(620,t,.068,v*.8,'triangle');
+    const brightness=Math.min(1.25,.85+strength*.08);
+    this.tone(1020*brightness,t,.055,v,'sine');
+    this.tone(620*brightness,t,.068,v*.8,'triangle');
+    this.noise(t,.026,v*.23,2600);
   }
   rail(strength=1){
     if(!this.ctx||!this.enabled||!this.sfxOn||strength<.25)return;
@@ -69,6 +71,7 @@ export class PoolAudio {
     if(!this.ctx||!this.enabled||!this.sfxOn)return;
     const t=this.ctx.currentTime;
     this.tone(145,t,.17,.10,'sine');this.noise(t,.12,.045,900);
+    this.tone(104,t+.075,.14,.045,'triangle');this.noise(t+.14,.09,.018,550);
     this.tone(510,t+.105,.33,.038,'sine');
     this.tone(760,t+.165,.48,.025,'sine');
   }

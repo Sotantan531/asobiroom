@@ -148,14 +148,15 @@
       gain.gain.linearRampToValueAtTime(volume, at + rise);
       gain.gain.setValueAtTime(volume * 0.68, fall);
       gain.gain.exponentialRampToValueAtTime(0.0001, end);
+      let filter;
       if (cutoff) {
-        const filter = ctx.createBiquadFilter();
+        filter = ctx.createBiquadFilter();
         filter.type = 'lowpass';
         filter.frequency.value = cutoff;
         osc.connect(filter); filter.connect(gain);
       } else osc.connect(gain);
       gain.connect(this.bus);
-      osc.start(at); osc.stop(end + 0.01);
+      osc.start(at); osc.stop(end + 0.01);osc.onended=()=>{osc.disconnect();filter?.disconnect();gain.disconnect();};
     }
 
     percussion(at, duration, volume, cutoff = 3500) {
@@ -173,7 +174,7 @@
       gain.gain.setValueAtTime(volume, at);
       gain.gain.exponentialRampToValueAtTime(0.0001, at + duration);
       src.connect(filter); filter.connect(gain); gain.connect(this.bus);
-      src.start(at); src.stop(at + duration);
+      src.start(at); src.stop(at + duration);src.onended=()=>{src.disconnect();filter.disconnect();gain.disconnect();};
     }
 
     // The Dobon Quiz music is intentionally unchanged.
@@ -225,6 +226,8 @@
         }
         if (depth >= 9) this.note(root + third + 24, at + .14, sustain - .2,
           stage.pad * .34, 'sine', .75, .9);
+        // A restrained countervoice differentiates the deep zones without increasing tempo.
+        if(depth>=5)this.note(root+12+(bar%2?third:7),at+quarter*.5,quarter*2.8,stage.pad*.28,'sine',.55,.8,1400-depth*55);
       }
       if (beat % 2 === 0) {
         const index = beat / 2;

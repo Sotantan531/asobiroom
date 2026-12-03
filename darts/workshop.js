@@ -41,8 +41,13 @@ function note(freq,end,delay,duration,type,level){
   amp.gain.setValueAtTime(.0001,t);amp.gain.exponentialRampToValueAtTime(Math.max(.0002,level*kit.volume),t+.005);amp.gain.exponentialRampToValueAtTime(.0001,t+duration);
   osc.connect(amp);amp.connect(audioContext.destination);osc.start(t);osc.stop(t+duration+.015);osc.onended=()=>{osc.disconnect();amp.disconnect()};
 }
+let boardNoise;
 function impactSound(h){
-  note(h.n?235:130,65,0,.09,'triangle',.43);
+  if(audioContext?.state==='running'&&kit.volume&&!document.hidden){
+    const c=audioContext,t=c.currentTime;if(!boardNoise){boardNoise=c.createBuffer(1,Math.ceil(c.sampleRate*.12),c.sampleRate);const a=boardNoise.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=(Math.random()*2-1)*Math.exp(-i/(c.sampleRate*.012));}
+    const s=c.createBufferSource(),filter=c.createBiquadFilter(),g=c.createGain();s.buffer=boardNoise;filter.type='lowpass';filter.frequency.value=h.n?1800:550;g.gain.value=kit.volume*.19;s.connect(filter).connect(g).connect(c.destination);s.start(t);s.onended=()=>{s.disconnect();filter.disconnect();g.disconnect();};
+  }
+  note(h.n?235:130,65,0,.09,'triangle',.35);
   const tones=h.n===25?(h.m===2?[740,1110,1480]:[660,990,1320]):h.m===3?[523,659,988]:h.m===2?[440,660]:h.n?[360]:[];
   tones.forEach((f,i)=>{
     note(f,f*1.01,.02+i*.055,.18,'triangle',.23);

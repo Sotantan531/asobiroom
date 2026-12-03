@@ -933,7 +933,7 @@ function setupArchive(questions, scenes, getStats, showArea) {
 }
 
 </script>
-<script src="../asobi-bgm.js?v=20261127guides"></script>
+<script src="../asobi-bgm.js?v=renewal5pin"></script>
 <script src="trivia-expansion.js?v=20261130reviewfix"></script>
 <script>
 (() => {
@@ -1538,7 +1538,7 @@ function setupArchive(questions, scenes, getStats, showArea) {
     g.gain.setValueAtTime(.0001,now);
     g.gain.exponentialRampToValueAtTime(vol,now+.012);
     g.gain.exponentialRampToValueAtTime(.0001,now+duration);
-    o.connect(g);g.connect(ctx.destination);o.start(now);o.stop(now+duration+.03);
+    o.connect(g);g.connect(ctx.destination);o.start(now);o.stop(now+duration+.03);o.onended=()=>{o.disconnect();g.disconnect();};
   }
   function noise(ctx,delay,duration,vol=.025){
     const len=Math.ceil(ctx.sampleRate*duration), buffer=ctx.createBuffer(1,len,ctx.sampleRate);
@@ -1547,7 +1547,7 @@ function setupArchive(questions, scenes, getStats, showArea) {
     const src=ctx.createBufferSource(),g=ctx.createGain(),f=ctx.createBiquadFilter();
     src.buffer=buffer;f.type='highpass';f.frequency.value=800;
     g.gain.value=vol;src.connect(f);f.connect(g);g.connect(ctx.destination);
-    src.start(ctx.currentTime+delay);src.stop(ctx.currentTime+delay+duration);
+    src.start(ctx.currentTime+delay);src.stop(ctx.currentTime+delay+duration);src.onended=()=>{src.disconnect();f.disconnect();g.disconnect();};
   }
   function sound(kind){
     const ctx=ensureAudio();if(!ctx)return;
@@ -1586,7 +1586,7 @@ function setupArchive(questions, scenes, getStats, showArea) {
       const now=ctx.currentTime;
       g.gain.setValueAtTime(.0001,now);g.gain.linearRampToValueAtTime(.026,now+.05);
       osc.connect(g);g.connect(ctx.destination);osc.start(now);mod.start(now);
-      this.osc=osc;this.mod=mod;this.gain=g;
+      osc.onended=()=>{osc.disconnect();mod.disconnect();mg.disconnect();g.disconnect();};this.osc=osc;this.mod=mod;this.gain=g;
     },
     stop(){
       if(!this.osc)return;
@@ -1770,7 +1770,7 @@ function setupArchive(questions, scenes, getStats, showArea) {
   }
   $('#closeScenic').addEventListener('click',closeScenery);
   $('#soundBtn').addEventListener('click', () => { audioOn=!audioOn;$('#soundBtn').textContent=audioOn?'🔊 SOUND ON':'🔇 SOUND OFF';if(!audioOn){judgeSiren.stop();oceanBgm.stop()}else if(playing){oceanBgm.start();oceanBgm.setDepth(correct)} });
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)oceanBgm.stop();else if(playing&&audioOn)oceanBgm.start()});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){oceanBgm.stop();judgeSiren.stop();}else if(playing&&audioOn)oceanBgm.start()});
   window.addEventListener('pagehide',()=>oceanBgm.stop());
   window.addEventListener('resize', () => { if(current) renderDigits(); });
   document.addEventListener('keydown', e => {

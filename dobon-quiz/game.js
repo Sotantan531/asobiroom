@@ -60,8 +60,8 @@ async function refresh(){
 addEventListener('online',sync);sync();
 function tone(ok){
  if(!audio)return;
- const tones=ok?[[784,0,.12],[1047,.12,.26]]:[[138,0,.23],[98,.2,.4]];
- for(const [freq,delay,duration] of tones){const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+delay;o.type=ok?'sine':'sawtooth';o.frequency.value=freq;g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(.12,t+.012);g.gain.exponentialRampToValueAtTime(.001,t+duration);o.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+duration);o.onended=()=>{o.disconnect();g.disconnect();}}
+ const tones=ok?[[783.99,0,.11],[1046.5,.075,.20],[1567.98,.15,.20]]:[[155,0,.20],[98,.15,.36]];
+ for(const [freq,delay,duration] of tones){const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+delay;o.type=ok?'sine':'sawtooth';o.frequency.value=freq;g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(ok?.075:.095,t+.012);g.gain.exponentialRampToValueAtTime(.001,t+duration);o.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+duration);o.onended=()=>{o.disconnect();g.disconnect();}}
 }
 function progress(){el('score').textContent='正解 '+count+' / 10';el('track').innerHTML=Array.from({length:10},(_,i)=>i<count?'<i class="on"></i>':'<i></i>').join('')}
 function updateUrgency(){
