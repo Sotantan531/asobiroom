@@ -160,18 +160,24 @@ export class BilliardsPhysics {
   }
   update(frameSeconds){
     if(!this.inShot)return false;
-    this.accumulator+=Math.min(.055,Math.max(0,frameSeconds));
+    // Catch up at 4 FPS without making friction, collisions or the shot clock
+    // depend on frame cadence. Bound a single frame to avoid a runaway stall.
+    if(!Number.isFinite(frameSeconds)||frameSeconds<=0)return false;
+    this.accumulator+=Math.min(.25,frameSeconds);
     const tick=1/180;
     let n=0;
-    while(this.accumulator>=tick && n++<15){this.step(tick);this.accumulator-=tick;}
-    this.clock+=frameSeconds;
-    const movement=this.active.some(b=>Math.hypot(b.vx,b.vz)>.028);
-    this.quiet=movement?0:this.quiet+frameSeconds;
-    if(this.quiet>.26||this.clock>22){
-      for(const b of this.active){b.vx=0;b.vz=0;b.spinX=0;b.spinY=0;b.slipTime=0;}
-      this.inShot=false;this.log.duration=this.clock;
-      this.events.onSettle?.(this.log);
-      return true;
+    while(this.accumulator+1e-10>=tick && n++<45){
+      this.step(tick);
+      this.accumulator=Math.max(0,this.accumulator-tick);
+      this.clock+=tick;
+      const movement=this.active.some(ball=>Math.hypot(ball.vx,ball.vz)>.028);
+      this.quiet=movement?0:this.quiet+tick;
+      if(this.quiet>=.26||this.clock>=22){
+        for(const ball of this.active){ball.vx=0;ball.vz=0;ball.spinX=0;ball.spinY=0;ball.slipTime=0;}
+        this.inShot=false;this.accumulator=0;this.log.duration=this.clock;
+        this.events.onSettle?.(this.log);
+        return true;
+      }
     }
     return false;
   }

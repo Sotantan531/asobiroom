@@ -34,6 +34,7 @@ let renderer,scene,camera,tableGroup,ballsGroup,cueGroup,environmentGroup,overhe
 let cloth,playerShadow,headlamp,raycaster,aimCameraTarget=new THREE.Vector3(),cameraTarget=new THREE.Vector3();
 let softwareRenderer=false,softwareContext=null,softwareCanvas=null;
 let shotMarkersCanvas=null,shotMarkersContext=null;
+let resizeScene=()=>{},qualitySeconds=0,qualityFrames=0,renderScale=1;
 const scratchColor='#cce4d5';
 const animationClock=new THREE.Clock();
 const tmp=new THREE.Vector3();
@@ -202,7 +203,7 @@ function initScene(){
     const rect=ui.world.getBoundingClientRect();
     const w=Math.max(1,rect.width),h=Math.max(1,rect.height);
     if(softwareRenderer){
-      const dpr=Math.min(window.devicePixelRatio||1,1.65);
+      const dpr=Math.max(.5,Math.min(window.devicePixelRatio||1,1.65)*renderScale);
       softwareCanvas.width=Math.floor(w*dpr);softwareCanvas.height=Math.floor(h*dpr);
       softwareContext.setTransform(dpr,0,0,dpr,0,0);
     }else renderer.setSize(w,h,false);
@@ -211,6 +212,7 @@ function initScene(){
     shotMarkersContext?.setTransform(dpr,0,0,dpr,0,0);
     camera.aspect=w/h;camera.fov=w<540?65:54;camera.updateProjectionMatrix();
   };
+  resizeScene=handleResize;
   new ResizeObserver(handleResize).observe(ui.world);
   handleResize();
   sceneReady=true;
@@ -485,8 +487,22 @@ function updateCue(){
 function renderFrame(){
   requestAnimationFrame(renderFrame);
   if(!sceneReady)return;
-  const dt=clamp(animationClock.getDelta(),0,.06);
-  if(physics){physics.update(dt);syncMeshes();}
+  const elapsed=animationClock.getDelta();
+  if(document.hidden)return;
+  const dt=clamp(elapsed,0,.06);
+  if(elapsed>0&&elapsed<1.5){
+    qualitySeconds+=elapsed;qualityFrames++;
+    if(qualitySeconds>=2.5){
+      const fps=qualityFrames/qualitySeconds, scale=fps<18?.5:fps<30?.72:fps<43?.85:1;
+      if(scale<renderScale){
+        renderScale=scale;
+        if(!softwareRenderer)renderer.setPixelRatio(Math.max(.5,Math.min(window.devicePixelRatio||1,1.65)*renderScale));
+        resizeScene();
+      }
+      qualitySeconds=0;qualityFrames=0;
+    }
+  }
+  if(physics){physics.update(elapsed);syncMeshes();}
   if(physics){
     const view=physics.inShot?idealShotCamera():idealAimCamera();
     if(view){
@@ -1140,6 +1156,7 @@ $('soundToggle').addEventListener('click',()=>{
   $('soundToggle').querySelector('.toggle-label').textContent=audio.sfxOn?'SOUND ON':'SOUND OFF';
 });
 document.addEventListener('visibilitychange',()=>{
+  animationClock.getDelta();qualitySeconds=0;qualityFrames=0;
   if(audio.ctx)document.hidden?audio.ctx.suspend():audio.ctx.resume();
 });
 
