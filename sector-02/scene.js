@@ -30,6 +30,8 @@ for(const side of [-1,1]){
  main.box(side*10,.95,1.76,.90,1.9,.46,'#211c29');for(let y=.28;y<1.9;y+=.38){main.box(side*10,y,1.99,.83,.055,.45,trim);for(let n=0;n<6;n++)main.box(side*(9.68+n*.12),y+.14,1.99,.07,.24,.14,n%2?'#56474f':'#3d3e46');}
  main.box(side*5,.45,3.12,.60,.09,.60,wood);main.box(side*5,.95,3.36,.60,1.05,.075,trim);for(const dx of [-.23,.23])for(const dz of [-.23,.23])main.box(side*5+dx,.22,3.12+dz,.06,.44,.06,wood);
  main.box(side*1.70,1.3,3.36,.24,2.6,.31,'#25202d');
+ // Aged gilt frames with faded painted silhouettes; part of the static mesh.
+ for(const d of [3.6,8.2,13.2]){const x=side*d;main.box(x,1.52,3.41,.68,.84,.045,'#655358');main.box(x,1.52,3.379,.55,.71,.018,'#201e2a');main.box(x,1.40,3.365,.25,.28,.012,'#38303b');main.sphere(x,1.65,3.365,.09,.13,.009,'#67545b');}
  for(const d of [6.8,12.8,19.5]){main.box(side*d,1.28,1.57,1.02,2.35,.09,'#16121c');main.box(side*d,1.26,1.64,.84,2.18,.06,wood);main.sphere(side*d+.24,1.15,1.72,.035,.035,.035,'#867471');}
 }
 for(let z=-1.5;z<1.5;z+=.45){main.box(0,.02,z,2.5,.04,.43,'#392b32');}
