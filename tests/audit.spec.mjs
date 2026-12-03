@@ -137,6 +137,17 @@ for (const game of games) {
           horizontalOverflowPx: Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth),
         };
       });
+      // Inspect actual backing surfaces, not just CSS dimensions. No CI FPS threshold:
+      // software rendering and shared runner load differ from physical devices.
+      report.metrics.canvasSurfaces = await page.locator('canvas:visible').evaluateAll(nodes=>nodes.map(c=>({id:c.id,width:c.width,height:c.height,cssWidth:Math.round(c.getBoundingClientRect().width),cssHeight:Math.round(c.getBoundingClientRect().height)})));
+      if(game.id==='zero-dive'){
+        const sea=page.locator('#sea');
+        const backing=await sea.evaluate(c=>({width:c.width,height:c.height}));
+        expect(backing.width).toBeGreaterThan(0);
+        expect(backing.height).toBeGreaterThan(0);
+        expect(backing.width).toBeLessThanOrEqual(1200);
+        expect(backing.height).toBeLessThanOrEqual(850);
+      }
       switch (game.id) {
         case 'sector-01':
           if (info.project.name === 'desktop') {
