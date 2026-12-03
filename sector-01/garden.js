@@ -73,6 +73,8 @@ function gardenDetails(){
  // inside its blocked footprint or flush with the ground. No collision changes.
  for(const r of [2.35,3.15])for(let i=0;i<48;i++){const a=i*Math.PI/24,b=(i+.83)*Math.PI/24;const at=(t,d)=>[21.5+Math.cos(t)*d,.005,21.5+Math.sin(t)*d];quad(at(a,r),at(b,r),at(b,r+.06),at(a,r+.06),11);}
  for(let i=0;i<20;i++){const t=i*Math.PI/10,x=21.5+Math.cos(t)*.96,z=21.5+Math.sin(t)*.96;box(x-.065,1.305,z-.065,.13,.045,.13,i%4===0?8:0);}
+ // Engraved radial stonework, flush with the central courtyard.
+ for(let i=0;i<24;i++){const a=i*Math.PI/12,r=2.75;const point=(d,s)=>[21.5+Math.cos(a)*d-Math.sin(a)*s,.006,21.5+Math.sin(a)*d+Math.cos(a)*s];quad(point(r-.22,0),point(r,-.035),point(r+.22,0),point(r,.035),11);}
  // Weathered caps on blocked stone beds emphasize safe walkable ground.
  for(let z=2;z<gardenSize-2;z++)for(let x=2;x<gardenSize-2;x++)if(grid[z][x]==='S'&&(x+z)%3===0&&free(x+.5,z-1+.5)){box(x+.31,1.22,z+.10,.38,.065,.12,11);}
  for(const [x,z] of [[11,3],[22,4],[8,15],[31,20],[36,12],[14,35],[3,36],[21,30]]){
