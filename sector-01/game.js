@@ -253,7 +253,11 @@ if(trap==='hit'){
 if(trap==='warning'&&!warned)tone(580,.2,.065,'square');
 warned=trap==='warning';
 for(const hunter of hunters){pursue(hunter,dt);if(state!=='play')return}updateDetector();let target=near();$('#hint').textContent=warned?'⚠ 足元に針！　床板から離れろ':target?(target===gate?'［調べる / E］ 鉄門':'［調べる / E］ スイッチを入れる'):''}
-function mini(){let el=$('#mapview'),g=el.getContext('2d');if(el.width!==280)el.width=el.height=280;let k=248/gardenSize,ox=16,oy=264,xx=x=>ox+x*k,yy=z=>oy-z*k;g.clearRect(0,0,280,280);g.fillStyle='#0c1411cf';g.fillRect(0,0,280,280);g.fillStyle='#56645a';for(let z=0;z<gardenSize;z++)for(let x=0;x<gardenSize;x++)if(free(x,z))g.fillRect(xx(x),yy(z+1),k,k);for(let s of switches){g.fillStyle=s.on?'#8ac5a9':'#ffbd61';g.beginPath();g.arc(xx(s.x),yy(s.z),5,0,7);g.fill()}if(detector.status==='ground'){
+// Cache the immutable garden layout; redraw live player/detector/switch markers separately.
+let miniBackground=null;
+function mini(){let el=$('#mapview'),g=el.getContext('2d');if(el.width!==280)el.width=el.height=280;let k=248/gardenSize,ox=16,oy=264,xx=x=>ox+x*k,yy=z=>oy-z*k;
+if(!miniBackground){miniBackground=document.createElement('canvas');miniBackground.width=miniBackground.height=280;const bg=miniBackground.getContext('2d');bg.fillStyle='#0c1411cf';bg.fillRect(0,0,280,280);bg.fillStyle='#56645a';for(let z=0;z<gardenSize;z++)for(let x=0;x<gardenSize;x++)if(free(x,z))bg.fillRect(xx(x),yy(z+1),k,k);}
+g.clearRect(0,0,280,280);g.drawImage(miniBackground,0,0);for(let s of switches){g.fillStyle=s.on?'#8ac5a9':'#ffbd61';g.beginPath();g.arc(xx(s.x),yy(s.z),5,0,7);g.fill()}if(detector.status==='ground'){
   const x=xx(detector.x),y=yy(detector.z);
   g.fillStyle='#65f3f2';g.beginPath();g.moveTo(x,y-7);g.lineTo(x+7,y);g.lineTo(x,y+7);g.lineTo(x-7,y);g.fill();
 }
