@@ -129,3 +129,8 @@ body.dobon-urgent .clock b{color:#fff}
 @media(max-width:460px){.grid:not(:empty){gap:2px;padding:2px}#stage .tile,#stage .brandcell{border-radius:5px}}
 
 #dobonReview{text-align:left;border:1px solid #a76880;border-radius:9px;padding:8px 12px;margin:12px 0;background:#fffaf0;color:#402935}#dobonReview summary{cursor:pointer;font-weight:800;font-size:14px}#dobonReview ol{list-style:none;padding:0;margin:8px 0;display:grid;gap:5px;max-height:36dvh;overflow:auto}#dobonReview li{display:grid;grid-template-columns:58px minmax(0,1fr);gap:3px 8px;align-items:center;padding:7px 5px;border-bottom:1px solid #d9c7b5;font-size:13px}#dobonReview li small{grid-column:2;overflow-wrap:anywhere;line-height:1.55}.review-correct,.review-wrong{font-size:10px;text-align:center;border:1px solid;border-radius:4px;padding:3px;color:#26583b}.review-wrong{color:#9c2340}
+
+/* Shape as well as color communicates feedback. */
+#stage .tile.pending{box-shadow:inset 0 0 0 2px #ffe0a4}
+#stage .tile.dim{border-style:solid;box-shadow:inset 0 2px 3px #20344a30}
+#dobonReview .review-selection{grid-column:2;font-size:11px;font-weight:700;color:#304e70;overflow-wrap:anywhere}
