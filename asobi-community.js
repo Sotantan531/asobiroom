@@ -14,6 +14,8 @@
       <article class="arcade-card arcade-profile" id="arcadeProfile"><div class="arcade-card-top"><h3>🪪 マイプロフィール</h3><span class="arcade-chip">この端末に保存</span></div>
         <div class="arcade-identity"><span class="arcade-avatar" id="arcadeAvatar">🐣</span><div class="arcade-identity-meta"><span class="arcade-level" id="arcadeLevel">LEVEL 1</span><strong id="arcadeDisplayName">ゲスト</strong><span id="arcadeXp">0 XP</span></div></div>
         <div class="arcade-xpbar" role="progressbar" aria-label="次のレベルまでの経験値" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="arcadeXpBar"><span id="arcadeXpFill"></span></div><p class="arcade-small" id="arcadeNextLevel">次のレベルまで 50 XP</p>
+        <div class="arcade-profile-metrics" aria-label="プレイ記録"><div><strong id="arcadePlayedCount">0</strong><small>遊んだ作品</small></div><div><strong id="arcadeClearCount">0</strong><small>クリア回数</small></div><div><strong id="arcadeTotalStarts">0</strong><small>総プレイ回数</small></div></div>
+        <details class="arcade-game-history"><summary>作品別プレイ記録</summary><div id="arcadeGameHistory"></div></details>
         <form id="arcadeProfileForm"><label class="arcade-label" for="arcadeName">ニックネーム</label><div class="arcade-name-row"><input id="arcadeName" maxlength="16" autocomplete="nickname" placeholder="16文字以内"><button type="submit">保存</button></div><p class="arcade-small" id="arcadeNameStatus" role="status" aria-live="polite">名前は全プレイヤー共通で重複できません。個人情報を使わないでね。</p></form>
         <div class="arcade-label">アバター（レベルで解放）</div><div class="arcade-avatars" id="arcadeAvatars"></div>
         <div class="arcade-label">アイコンのフレーム</div><p class="arcade-small arcade-frame-hint">好きな組み合わせを選んで、自分だけのアイコンにしよう。</p><div class="arcade-frames" id="arcadeFrames" role="group" aria-label="アイコンのフレームを選択"></div>
@@ -55,6 +57,12 @@
     $('#arcadeXpFill').style.width = Math.max(0, Math.min(width, 100)) + '%';
     $('#arcadeXpBar').setAttribute('aria-valuenow', String(Math.round(Math.max(0,Math.min(width,100)))));
     $('#arcadeNextLevel').textContent = 'レベル ' + (me.level + 1) + ' まで ' + number(me.nextLevelXp - me.xp) + ' XP';
+    const played=Object.entries(gameIcons).map(([id,game])=>({game,count:Math.max(0,Number(me.games?.[id])||0)})).sort((a,b)=>b.count-a.count);
+    $('#arcadePlayedCount').textContent=played.filter(x=>x.count>0).length+' / '+played.length;
+    $('#arcadeClearCount').textContent=number(me.clears);
+    $('#arcadeTotalStarts').textContent=number(me.starts);
+    const history=$('#arcadeGameHistory'); history.replaceChildren();
+    for(const {game,count} of played){const link=node('a','arcade-history-row');link.href=game.href;link.append(node('span','',game.icon+' '+game.name),node('strong','',number(count)+' 回'));history.append(link);}
     if (document.activeElement !== $('#arcadeName')) $('#arcadeName').value = me.name;
     $('#arcadeAvatars').replaceChildren();
     player.AVATARS.forEach((emoji, index) => {
