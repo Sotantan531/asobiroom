@@ -4,6 +4,12 @@ let p,hunters=[],state='menu',switches=[],clock=0,angle=0,pitch=0,last=0,foot=0,
 const world=renderer(canvas),cover=renderer($('#cover'));
 function titleArt(){cover?.([15.32,1.56,4.98],.10,-.06,[{x:15.65,z:6.24,heading:.12}],[],true)}
 requestAnimationFrame(titleArt);window.addEventListener('resize',()=>{if(state==='menu')titleArt()});
+let gardenWind,gardenWindGain;
+function wind(active){
+ if(!ac)return;
+ if(!gardenWind){const buffer=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate),data=buffer.getChannelData(0);let v=0;for(let i=0;i<data.length;i++){v=(v+(Math.random()*2-1)*.06)/1.025;data[i]=v;}gardenWind=ac.createBufferSource();gardenWind.buffer=buffer;gardenWind.loop=true;const filter=ac.createBiquadFilter();filter.type='lowpass';filter.frequency.value=180;gardenWindGain=ac.createGain();gardenWindGain.gain.value=0;gardenWind.connect(filter).connect(gardenWindGain).connect(ac.destination);gardenWind.start();}
+ gardenWindGain.gain.setTargetAtTime(active&&sound?.075:0,ac.currentTime,.22);
+}
 function tone(freq,len,vol,type='sine',pan=0){
   if(!sound||!ac)return;
   const oscillator=ac.createOscillator(),gain=ac.createGain(),now=ac.currentTime;
@@ -22,9 +28,9 @@ function tone(freq,len,vol,type='sine',pan=0){
   oscillator.start();
   oscillator.stop(now+len);
 }
-$('.audio').onclick=()=>{sound=!sound;$('.audio').textContent='▥　 SOUND '+(sound?'ON':'OFF')};
+$('.audio').onclick=()=>{sound=!sound;wind(state==='play');$('.audio').textContent='▥　 SOUND '+(sound?'ON':'OFF')};
 function openModal(title,copy,button,fn,back=true){window.asobiShare?.remove($('#copy'));dialog.querySelector('h2').textContent=title;$('#copy').innerHTML=copy;$('#confirm').textContent=button;$('#confirm').onclick=()=>{dialog.close();fn()};$('#back').hidden=!back;dialog.showModal()}
-function home(){state='menu';$('#hud').hidden=true;$('#menu').hidden=false;document.exitPointerLock?.();titleArt()}
+function home(){wind(false);state='menu';$('#hud').hidden=true;$('#menu').hidden=false;document.exitPointerLock?.();titleArt()}
 $('#back').onclick=()=>{dialog.close();home()};dialog.oncancel=e=>{e.preventDefault();if(state==='paused'||state==='menu')$('#confirm').click();else $('#back').click()};
 function inputsOff(){keys={};moveX=moveY=0;stickID=lookID=null;$('#stick i').style.transform=''}
 onkeydown=e=>{if(state!=='play')return;if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(e.code))e.preventDefault();keys[e.code]=true;if((e.code==='ShiftLeft'||e.code==='ShiftRight')&&!e.repeat)dash();if(e.code==='KeyR'&&!e.repeat)activateDetector();if(e.code==='KeyE'&&!e.repeat)use();if(e.code==='Escape'||e.code==='KeyP')pause()};onkeyup=e=>{keys[e.code]=false};
@@ -87,13 +93,13 @@ function updateDetector(){
   updateDetectorUI();
 }
 $('#detect').onclick=activateDetector;
-function start(){if(!world){openModal('3D描画を開始できません','WebGLを使用できるブラウザで開いてください。','戻る',home,false);return}if(!ac)try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch{}ac?.resume();inputsOff();p={...spawn};travelHeading={x:0,z:1};hunters=[[6.5,23.5],[31.5,13.5],[23.5,32.5]].map(([x,z],i)=>({x,z,role:['chase','flank','ambush'][i],closeUntil:0,planUntil:0,heading:0,face:0,expression:i,pose:0,frozen:false,route:[],goalCell:-1,heard:0}));switches=sampleSwitches();resetTraps(switches);resetDetector();nextLaugh=18+Math.random()*20;stepWeight=0;warned=false;clock=foot=pitch=phase=angle=0;dashEnds=dashReady=0;updateDashButton();state='play';window.asobiActivity?.play('sector-09');$('#menu').hidden=true;$('#hud').hidden=false;setObjective();say('水色の◆は探知器。近づくと拾えます。');tone(160,.4,.08)}
+function start(){if(!world){openModal('3D描画を開始できません','WebGLを使用できるブラウザで開いてください。','戻る',home,false);return}if(!ac)try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch{}ac?.resume().catch(()=>{});wind(true);inputsOff();p={...spawn};travelHeading={x:0,z:1};hunters=[[6.5,23.5],[31.5,13.5],[23.5,32.5]].map(([x,z],i)=>({x,z,role:['chase','flank','ambush'][i],closeUntil:0,planUntil:0,heading:0,face:0,expression:i,pose:0,frozen:false,route:[],goalCell:-1,heard:0}));switches=sampleSwitches();resetTraps(switches);resetDetector();nextLaugh=18+Math.random()*20;stepWeight=0;warned=false;clock=foot=pitch=phase=angle=0;dashEnds=dashReady=0;updateDashButton();state='play';window.asobiActivity?.play('sector-09');$('#menu').hidden=true;$('#hud').hidden=false;setObjective();say('水色の◆は探知器。近づくと拾えます。');tone(160,.4,.08)}
 function count(){return switches.filter(s=>s.on).length}
 function setObjective(){let n=count();$('#objective').textContent=n===switches.length?'北門から脱出せよ':'庭園のスイッチを灯せ　'+n+' / '+switches.length}
 function say(text){$('#message').textContent=text;notice=3}
-function pause(){if(state!=='play')return;state='paused';inputsOff();document.exitPointerLock?.();openModal('一時停止','点灯済み　'+count()+' / '+switches.length,'探索を再開',()=>{state='play'})}
+function pause(){if(state!=='play')return;state='paused';wind(false);inputsOff();document.exitPointerLock?.();openModal('一時停止','点灯済み　'+count()+' / '+switches.length,'探索を再開',()=>{state='play';wind(true)})}
 window.addEventListener('blur',inputsOff);$('#start').onclick=start;$('#pause').onclick=pause;document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
-function end(win,spiked=false){state='end';if(win)window.asobiPlayer?.record('sector-09','clear');document.body.classList.remove('scare');document.exitPointerLock?.();inputsOff();if(win)tone(520,.8,.09);openModal(win?'脱出成功':spiked?'床の針に倒れた':'石像に捕まった',win?'すべての灯が夜霧に浮かび、鉄門が開いた。<br>脱出時間　'+Math.floor(clock/60)+'分 '+Math.floor(clock%60)+'秒':'点灯済み　'+count()+' / '+switches.length+'<br>'+(spiked?'赤く光った床から離れ、針が沈んでから渡ろう。':'石を擦る音が迫ったら振り返れ。石像は視界の中では動けない。'),'もう一度挑戦',start);window.asobiShare?.mount($('#copy'),'sector-01',[win?'脱出成功':'探索終了','点灯 '+count()+'/'+switches.length,'探索時間 '+Math.floor(clock)+' 秒'])}
+function end(win,spiked=false){wind(false);state='end';if(win)window.asobiPlayer?.record('sector-09','clear');document.body.classList.remove('scare');document.exitPointerLock?.();inputsOff();if(win)tone(520,.8,.09);openModal(win?'脱出成功':spiked?'床の針に倒れた':'石像に捕まった',win?'すべての灯が夜霧に浮かび、鉄門が開いた。<br>脱出時間　'+Math.floor(clock/60)+'分 '+Math.floor(clock%60)+'秒':'点灯済み　'+count()+' / '+switches.length+'<br>'+(spiked?'赤く光った床から離れ、針が沈んでから渡ろう。':'石を擦る音が迫ったら振り返れ。石像は視界の中では動けない。'),'もう一度挑戦',start);window.asobiShare?.mount($('#copy'),'sector-01',[win?'脱出成功':'探索終了','点灯 '+count()+'/'+switches.length,'探索時間 '+Math.floor(clock)+' 秒'])}
 function sting(){if(!sound||!ac)return;let buf=ac.createBuffer(1,ac.sampleRate*.56,ac.sampleRate),v=buf.getChannelData(0);for(let i=0;i<v.length;i++)v[i]=(Math.random()*2-1)*Math.exp(-5*i/v.length);let src=ac.createBufferSource(),filter=ac.createBiquadFilter(),gain=ac.createGain();src.buffer=buf;filter.type='bandpass';filter.frequency.setValueAtTime(2400,ac.currentTime);filter.frequency.exponentialRampToValueAtTime(370,ac.currentTime+.52);gain.gain.value=.36;src.connect(filter).connect(gain).connect(ac.destination);src.start();tone(162,.76,.16,'sawtooth');tone(615,.43,.07,'square')}
 function caught(){state='scare';scareTime=0;inputsOff();document.exitPointerLock?.();document.body.classList.add('scare');sting()}
 function clearLine(a,b){let d=Math.hypot(a.x-b.x,a.z-b.z);for(let j=.05;j<d;j+=.09)if(!free(a.x+(b.x-a.x)*j/d,a.z+(b.z-a.z)*j/d))return false;return true}
@@ -239,7 +245,7 @@ let f=moveY+(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),s=move
 function fits(x,z){return [-.18,.18].every(a=>[-.18,.18].every(b=>free(x+a,z+b)))}
 const oldX=p.x,oldZ=p.z;
 if(fits(p.x+dx,p.z))p.x+=dx;if(fits(p.x,p.z+dz))p.z+=dz;const moved=Math.hypot(p.x-oldX,p.z-oldZ);if(moved>.00001)travelHeading={x:(p.x-oldX)/moved,z:(p.z-oldZ)/moved};
-stepWeight+=(Number(moved>.00001)-stepWeight)*Math.min(1,dt*10);if(moved>.00001){phase+=dt*(fast?12:8);if((foot-=dt)<0){tone(63,.10,.044);foot=fast?.28:.44}}const trap=tickTraps(p,clock);
+stepWeight+=(Number(moved>.00001)-stepWeight)*Math.min(1,dt*10);if(moved>.00001){phase+=dt*(fast?12:8);if((foot-=dt)<0){tone(63,.10,.044);tone(132+Math.random()*32,.055,.016,'triangle');foot=fast?.28:.44}}const trap=tickTraps(p,clock);
 if(trap==='hit'){
   world([p.x,.56,p.z],angle,-.55,hunters,switches,false,clock);
   tone(154,.48,.13,'sawtooth');end(false,true);return;

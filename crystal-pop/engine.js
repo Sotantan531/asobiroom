@@ -2,6 +2,16 @@
 'use strict';
 class CrystalGame {
  constructor(mode='easy',random=Math.random){this.random=random;this.mode=mode;this.n=mode==='easy'?7:8;this.colors=mode==='easy'?5:6;this.moves=mode==='hard'?30:25;this.target={easy:6500,normal:10000,hard:14000}[mode];this.score=0;this.combo=0;this.dead=false;this.events=[];this.board=Array.from({length:this.n*this.n},()=>this.piece());this.settleInitial();this.decorate();this.ensureMoves();}
+ static practice(kind='line',random=Math.random){
+  const g=new CrystalGame('normal',random);
+  // Fixed training layout, no obstacles and no scoring/online state shared with competition.
+  g.board=Array.from({length:64},(_,i)=>({c:(i%8+2*Math.floor(i/8))%6}));
+  g.portals=[];g.moves=99;g.target=Infinity;g.events=[];
+  const pairs={line:['line','line'],big:['big','big'],rainbow:['rainbow',null],mixed:['line','big'],all:['rainbow','rainbow']};
+  if(!Object.hasOwn(pairs,kind))throw new RangeError('Unknown practice');
+  const [a,b]=pairs[kind];g.board[27]={c:1,special:a,axis:'h'};g.board[28]={c:2,...(b?{special:b,axis:'v'}:{})};
+  return g;
+ }
  remainingObjectives(){return this.board.filter(p=>p&&(p.ice||p.chain||p.stone||p.slime||p.treasure||p.timer!==undefined)).length;}
  canClear(){return !this.dead&&this.score>=this.target&&this.remainingObjectives()===0;}
  piece(){return {c:Math.floor(this.random()*this.colors)};}
