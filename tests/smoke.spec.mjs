@@ -122,11 +122,15 @@ test('phase 6: community period and offline status remain consistent', async ({p
   let fail=false;
   await page.route('**/api/community?period=*',async route=>{
     const period=new URL(route.request().url()).searchParams.get('period');
-    if(fail){await route.fulfill({status:503,body:'unavailable'});return;}
-    await route.fulfill({json:{leaderboard:[{name:period==='month'?'月間テスト':'週間テスト',xp:10,avatar:'🐣|classic'}],feed:[]}});
+    if(fail){await route.fulfill({status:503,headers:{'access-control-allow-origin':'*'},body:'unavailable'});return;}
+    await route.fulfill({headers:{'access-control-allow-origin':'*'},json:{leaderboard:[{name:period==='month'?'月間テスト':'週間テスト',xp:10,avatar:'🐣|classic'}],feed:[]}});
   });
   await page.goto('/');
   await expect(page.locator('#arcadeLeaderboard')).toContainText('週間テスト');
+  await expect(page.locator('#arcadePlayedCount')).toHaveText('0 / 12');
+  await expect(page.locator('#arcadeTotalStarts')).toHaveText('0');
+  await page.locator('.arcade-game-history summary').click();
+  await expect(page.locator('#arcadeGameHistory a')).toHaveCount(12);
   await page.locator('#asobiCommunity [data-period="month"]').click();
   await expect(page.locator('#arcadeLeaderboard')).toContainText('月間テスト');
   fail=true;
