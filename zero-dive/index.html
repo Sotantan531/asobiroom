@@ -1788,7 +1788,9 @@ function setupArchive(questions, scenes, getStats, showArea) {
   const canvas = $('#sea'); const ctx = canvas.getContext('2d'); let W=0,H=0,t=0,animDepth=0;
   const bubbles = Array.from({length:85},() => ({x:Math.random(), y:Math.random(), r:Math.random()*4+1, sp:Math.random()*0.003+.001, ph:Math.random()*Math.PI*2}));
   const fishies = Array.from({length:12}, (_,i) => ({x:Math.random(), y:Math.random(), s:Math.random()*22+14, dir:i%2?1:-1, sp:Math.random()*0.0014+.0007, ph:Math.random()*Math.PI*2, color:['#8ce4e5','#fbcf9f','#c0d8ff','#f7b6cc'][i%4]}));
-  function resize(){ canvas.width = innerWidth * devicePixelRatio; canvas.height = innerHeight * devicePixelRatio; canvas.style.width = innerWidth+'px'; canvas.style.height = innerHeight+'px'; ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0); W = innerWidth; H = innerHeight; }
+  // Keep the decorative sea independent of the interactive quiz's resolution.
+  let seaScale=1,seaFrames=0,seaTime=0;
+  function resize(){ W=Math.max(1,innerWidth);H=Math.max(1,innerHeight);const ratio=Math.min(devicePixelRatio||1,1.25,1200/W,850/H)*seaScale;const w=Math.max(1,Math.round(W*ratio)),h=Math.max(1,Math.round(H*ratio));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(w/W,0,0,h/H,0,0); }
   addEventListener('resize', resize); resize();
   function ellipse(x,y,rx,ry,color,a=1){ ctx.globalAlpha = a; ctx.beginPath(); ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2); ctx.fillStyle = color; ctx.fill(); ctx.globalAlpha = 1; }
   function line(x1,y1,x2,y2,w,color,a=1){ ctx.globalAlpha = a; ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.lineWidth = w; ctx.strokeStyle = color; ctx.stroke(); ctx.globalAlpha = 1; }
@@ -1924,8 +1926,12 @@ function setupArchive(questions, scenes, getStats, showArea) {
   const oceanReduced=matchMedia('(prefers-reduced-motion: reduce)');
   let diveMotion=0,previousDraw=0;
   function draw(now=performance.now()){
-    if(document.hidden){previousDraw=0;requestAnimationFrame(draw);return;}
-    const elapsed=previousDraw?Math.max(0,Math.min(.05,(now-previousDraw)/1000)):.016;previousDraw=now;
+    if(document.hidden){previousDraw=0;seaFrames=seaTime=0;requestAnimationFrame(draw);return;}
+    const gap=previousDraw?Math.max(0,(now-previousDraw)/1000):.016;
+    // A 30fps background is sufficient; the quiz controls still update normally.
+    if(previousDraw&&gap<.030){requestAnimationFrame(draw);return;}
+    if(gap>0&&gap<1){seaTime+=gap;seaFrames++;if(seaTime>=1.2){const fps=seaFrames/seaTime,next=fps<15?.5:fps<23?.7:fps<27?.85:1;if(next<seaScale){seaScale=next;resize();}seaTime=seaFrames=0;}}
+    const elapsed=Math.min(.1,gap);previousDraw=now;
     const stage=galleryStage ?? correct;
     t += oceanReduced.matches?0:elapsed;
     const target = sceneData[stage].depth;
