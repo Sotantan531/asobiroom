@@ -56,3 +56,18 @@ export function canCatch(f,defender){return Boolean(!f.hr&&!f.wall&&!f.foul&&!f.
 export function groundResult(f,positions){const d=Math.hypot(f.pos.x,f.pos.z);let pickup=Infinity;positions.forEach((p,i)=>{const chase=arrivalTime(Math.hypot(f.pos.x-p.x,f.pos.z-p.z),fielderProfile(i)),throwTime=Math.hypot(f.pos.x-19.4,f.pos.z+19.4)/28+.45;pickup=Math.min(pickup,chase+throwTime);});if(f.angle<8&&f.speed<175&&f.age+pickup<4.5)return {label:'ゴロアウト',out:true,bases:0};const returnTime=pickup+f.age,bases=d>95&&returnTime>10?3:d>55&&returnTime>7?2:1;return {label:bases===3?'三塁打':bases===2?'二塁打':'単打',out:false,bases};}
 export const SWEET_OFFSET=.65;
 export function swingPose(aim,elapsed,hand=1){if(elapsed<=0){const axis={x:hand*.32,y:.94,z:.12},n=Math.hypot(.32,.94,.12);for(const k of ['x','y','z'])axis[k]/=n;return {axis,grip:{x:-hand*.68,y:1.18,z:.35}};}const tilt=Math.max(-.12,Math.min(.12,(aim.y-1)*.1)),norm=Math.hypot(1,tilt),impact={x:hand/norm,y:tilt/norm,z:0},theta=(elapsed-.07)*22,axis={x:impact.x*Math.cos(theta),y:impact.y,z:Math.sin(theta)/norm};return {axis,grip:{x:aim.x-impact.x*SWEET_OFFSET,y:aim.y-impact.y*SWEET_OFFSET,z:0},contact:{x:aim.x,y:aim.y,z:0}};}
+
+export function recordFlightPoint(f,force=false){
+ const t=f.age,p=f.pos;if(!Number.isFinite(t)||![p.x,p.y,p.z].every(Number.isFinite))return;
+ const trace=f.trace??(f.trace=[]),last=trace.at(-1);if(last&&t<last.t)return;
+ if(!force&&last&&t-last.t<.05-1e-8)return;
+ const point={t,x:p.x,y:p.y,z:p.z};
+ if(last&&Math.abs(t-last.t)<1e-8)trace[trace.length-1]=point;
+ else if(trace.length<400)trace.push(point);else trace[399]=point;
+}
+export function sampleFlightTrace(trace,time){
+ if(!trace.length)return null;const t=clamp(Number.isFinite(time)?time:0,trace[0].t,trace.at(-1).t);
+ let lo=0,hi=trace.length-1;while(hi-lo>1){const mid=(lo+hi)>>1;if(trace[mid].t<t)lo=mid;else hi=mid;}
+ const a=trace[lo],b=trace[hi],u=b.t>a.t?(t-a.t)/(b.t-a.t):0;
+ return {t,x:a.x+(b.x-a.x)*u,y:a.y+(b.y-a.y)*u,z:a.z+(b.z-a.z)*u};
+}
