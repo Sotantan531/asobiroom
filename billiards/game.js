@@ -1058,20 +1058,25 @@ const powerFromEvent=e=>{
   setPower(clamp((e.clientY-rect.top)/Math.max(1,rect.height),0,1));
 };
 ui.powerTrack.addEventListener('pointerdown',e=>{
-  if(!isOwnTurn())return;
+  if(!isOwnTurn()||powerDrag!==false||e.button!==0)return;
   e.preventDefault();
-  powerDrag=true;ui.powerTrack.classList.add('dragging');
+  powerDrag=e.pointerId;ui.powerTrack.classList.add('dragging');
   ui.powerTrack.setPointerCapture(e.pointerId);
   powerFromEvent(e);
 });
-ui.powerTrack.addEventListener('pointermove',e=>{if(powerDrag&&isOwnTurn())powerFromEvent(e);});
+ui.powerTrack.addEventListener('pointermove',e=>{if(powerDrag===e.pointerId&&isOwnTurn())powerFromEvent(e);});
 ui.powerTrack.addEventListener('pointerup',e=>{
-  if(!powerDrag)return;
+  if(powerDrag!==e.pointerId)return;
   powerFromEvent(e);powerDrag=false;ui.powerTrack.classList.remove('dragging');
   const amount=power;
   if(!commitShot(amount))setPower(0);
 });
-ui.powerTrack.addEventListener('pointercancel',()=>{powerDrag=false;setPower(0);ui.powerTrack.classList.remove('dragging');});
+function cancelPowerDrag(e){
+  if(powerDrag!==e.pointerId)return;
+  powerDrag=false;setPower(0);ui.powerTrack.classList.remove('dragging');
+}
+ui.powerTrack.addEventListener('pointercancel',cancelPowerDrag);
+ui.powerTrack.addEventListener('lostpointercapture',cancelPowerDrag);
 ui.powerTrack.addEventListener('keydown',e=>{
   if(!isOwnTurn())return;
   if(e.key==='ArrowDown'||e.key==='ArrowRight'){e.preventDefault();setPower(power+.08);}
