@@ -1,0 +1,245 @@
+:root[data-home-theater] {
+  --paper:#eef2f8; --panel:#fff; --ink:#172234; --muted:#53637a; --line:#d8e0eb;
+  --accent:#ffd84a; --accent-ink:#202538; --hero:#0d182d; --hero-ink:#f6f8fd;
+  --as-bg:var(--paper); --as-surface:var(--panel); --as-text:var(--ink); --as-muted:var(--muted); --as-line:var(--line);
+  --as-soft:color-mix(in srgb,var(--accent) 10%,var(--panel)); --as-chip:var(--as-soft); --as-chip-text:var(--ink);
+  --as-yellow:var(--accent); --as-red:#ed625c; --as-navy:var(--accent-ink); --as-shadow:none;
+  font-family: "Inter", system-ui, "Noto Sans CJK JP", sans-serif;
+}
+:root[data-home-theater][data-asobi-theme="dark"] {
+  --paper:#09111e; --panel:#121e2f; --ink:#f4f7fc; --muted:#aebbd0; --line:#28384e; --hero:#0e192b;
+}
+
+
+
+
+[data-home-theater] body { background:var(--paper); color:var(--ink); font-family:inherit; }
+[data-home-theater] body > header.asobi-site-header {
+  max-width:none; width:100%; border:0; border-bottom:1px solid var(--line); min-height:74px;
+  padding:10px max(26px,calc((100vw - 1272px)/2)); gap:16px; background:var(--paper); box-shadow:none;
+}
+[data-home-theater] body > main { max-width:1324px; width:100%; margin:auto; padding:22px 26px 40px; }
+[data-home-theater] .asobi-brand { color:var(--ink); font-size:25px; gap:9px; }
+[data-home-theater] .asobi-brand .brand-mark { width:39px; height:39px; border-radius:11px; box-shadow:none; }
+[data-home-theater] .asobi-top-links { margin:0 auto 0 30px; gap:21px; }
+[data-home-theater] .asobi-top-links a { display:grid; min-height:44px; align-items:center; color:var(--muted); }
+[data-home-theater] .asobi-top-links a:first-child { color:var(--ink); }
+[data-home-theater] .asobi-theme-control,[data-home-theater] .asobi-menu-trigger { background:var(--panel); color:var(--ink); border:1px solid var(--line); margin:0; box-shadow:none; }
+[data-home-theater] .asobi-theme-control { width:auto; padding-inline:8px; }
+[data-home-theater] .asobi-theme-select { color:var(--ink); }
+.theater-profile { color:var(--ink); text-decoration:none; display:flex; align-items:center; gap:8px; min-height:44px; }
+.theater-avatar,.theater-rail-avatar { width:34px; height:34px; flex:none; border:1px solid var(--line); border-radius:50%; background:var(--as-soft); display:grid; place-items:center; font-size:18px; }
+.theater-profile-text,.theater-rail-player > span:nth-child(2) { display:grid; gap:2px; line-height:1.2; }
+.theater-profile strong,.theater-rail strong { font-size:12px; overflow-wrap:anywhere; }
+.theater-profile small,.theater-rail small { color:var(--muted); font-size:11px; white-space:nowrap; }
+.theater-hero { margin:0 0 28px; }
+.theater-feature { isolation:isolate; overflow:hidden; position:relative; background:var(--hero); color:var(--hero-ink); border-radius:16px; min-height:325px; display:flex; align-items:center; }
+.theater-feature-art { position:absolute; inset:0 0 0 41%; z-index:-1; overflow:hidden; }
+.theater-feature-art img { width:100%; height:100%; display:block; object-fit:cover; }
+.theater-feature-art::after { content:""; position:absolute; inset:0; background:linear-gradient(90deg,var(--hero),transparent 40%); }
+.theater-feature-copy { margin:0; padding:25px 29px 51px; width:48%; min-width:350px; }
+.theater-kicker { display:flex; align-items:center; gap:8px; font-size:12px; font-weight:800; letter-spacing:.07em; margin:0 0 15px; }
+.theater-kicker i { display:inline-block; width:8px; height:8px; background:var(--accent); border-radius:50%; }
+.theater-kicker span { padding:4px 9px; border:1px solid currentColor; border-color:color-mix(in srgb,currentColor 30%,transparent); border-radius:100px; font-size:10px; letter-spacing:0; }
+[data-home-theater] .theater-feature h1 { font-size:clamp(33px,4vw,57px); color:inherit; margin:0; line-height:1.08; letter-spacing:-.055em; font-weight:900; text-shadow:none; white-space:pre-line; }
+.theater-description { font-size:14px; line-height:1.65; margin:15px 0 20px; opacity:.87; }
+.theater-actions { display:flex; gap:14px; align-items:center; flex-wrap:wrap; }
+.theater-actions a { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:46px; padding:0 15px; text-decoration:none; border-radius:9px; font-size:13px; font-weight:850; white-space:nowrap; }
+.theater-actions .theater-play { background:var(--accent); color:var(--accent-ink); }
+.theater-actions .theater-guide { border:1px solid color-mix(in srgb,var(--hero-ink) 30%,transparent); color:var(--hero-ink); }
+.theater-actions a:hover { filter:brightness(1.06); }
+[data-home-theater] .theater-hero { display:grid; grid-template-columns:minmax(0,1fr) 282px; gap:14px; }
+[data-home-theater] .theater-feature-art { left:42%; }
+[data-home-theater] .theater-feature-art img { object-position:center 35%; }
+.theater-rail { display:grid; grid-template-rows:auto auto 1fr; gap:12px; background:var(--panel); border:1px solid var(--line); border-radius:13px; padding:19px; }
+.theater-rail h2 { font-size:19px; line-height:1.2; margin:0; }
+.theater-rail a { display:flex; align-items:center; min-height:44px; gap:9px; text-decoration:none; color:var(--ink); }
+.theater-rail-player { background:var(--as-soft); padding:8px 10px; border:1px solid var(--line); border-radius:9px; }
+.theater-rail b { margin-left:auto; color:var(--muted); }
+.theater-rail nav { display:grid; }
+.theater-rail nav a { font-size:12px; border-bottom:1px solid var(--line); }
+.theater-rail nav a:last-child { border:0; }
+
+[data-home-theater] .asobi-games-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin:0 0 14px; scroll-margin-top:88px; }
+[data-home-theater] .asobi-games-heading > div:first-child { display:flex; align-items:baseline; gap:11px; }
+[data-home-theater] .asobi-games-heading h2 { font-size:30px; line-height:1.25; margin:0; }
+[data-home-theater] .asobi-games-heading small { color:var(--muted); font-size:12px; padding:0; }
+.theater-shortcuts { display:flex; gap:5px; flex-wrap:wrap; }
+[data-home-theater] .theater-shortcuts button { background:none; color:var(--muted); border:0; border-radius:7px; font-size:12px; font-weight:800; min-height:44px; padding:0 12px; }
+[data-home-theater] .theater-shortcuts button[aria-pressed="true"] { color:var(--ink); background:var(--as-soft); box-shadow:inset 0 -2px var(--accent); }
+[data-home-theater] .catalog-controls { margin-bottom:12px; }
+[data-home-theater] .catalog-genres { display:flex; gap:6px; margin:0 0 8px; }
+[data-home-theater] .catalog-genres button { border:1px solid var(--line); background:var(--panel); color:var(--muted); border-radius:8px; padding:0 12px; min-height:44px; font-size:12px; }
+[data-home-theater] .catalog-genres button[aria-pressed="true"] { background:var(--accent); color:var(--accent-ink); border-color:var(--accent); }
+[data-home-theater] .catalog-toolbar { flex-direction:row; justify-content:space-between; gap:8px; padding:5px 0; border-top:0; }
+.theater-filter-options { flex:1; }
+.theater-filter-options > summary { cursor:pointer; font-size:12px; font-weight:750; color:var(--muted); }
+.theater-sort-message { margin:3px 0; color:var(--muted); font-size:11px; }
+.theater-sort-message:empty { display:none; }
+@media(min-width:761px) {
+  .theater-filter-group { display:flex; align-items:center; justify-content:space-between; padding-right:15px; flex-wrap:wrap; gap:6px; }
+  .theater-filter-options[open] > summary { display:none; }
+}
+[data-home-theater] .catalog-quick button { color:var(--muted); min-height:44px; border-radius:8px; padding:0 9px; }
+[data-home-theater] .catalog-sort-label { width:auto; align-self:auto; }
+[data-home-theater] .catalog-sort-label select { min-height:44px; padding:5px 22px 5px 8px; }
+[data-home-theater] .catalog-bottom { min-height:47px; padding-top:4px; }
+[data-home-theater] #catalogRandom { min-height:44px; border-radius:8px; background:var(--panel); color:var(--ink); border:1px solid var(--line); box-shadow:none; padding:0 11px; }
+[data-home-theater] .catalog-note { font-size:11px; margin-top:3px; }
+[data-home-theater] #shelf { grid-template-columns:repeat(4,minmax(0,1fr)); gap:13px; scroll-margin-top:90px; }
+[data-home-theater] #shelf > .card { border-radius:12px; box-shadow:none; align-self:stretch; background:var(--panel); }
+[data-home-theater] #shelf > .card > :first-child { aspect-ratio:1.76!important; }
+[data-home-theater] #shelf > .card img { max-width:100%; height:100%; }
+[data-home-theater] #shelf > .card .theater-card-art img { width:100%; display:block; object-fit:cover; }
+[data-home-theater] #shelf > .card .details { padding:12px; }
+[data-home-theater] #shelf > .card h3 { color:var(--ink); min-height:0; font-size:16px; margin:6px 0; overflow-wrap:anywhere; }
+[data-home-theater] #shelf > .card p { display:block; overflow:visible; color:var(--muted); line-height:1.45; font-size:12px; margin:0 0 8px; }
+[data-home-theater] #shelf > .card .catalog-card-meta { color:var(--muted); margin-bottom:8px; }
+[data-home-theater] #shelf > .card .play { background:var(--as-soft); color:var(--ink); border:1px solid var(--line); min-height:44px; padding:6px 8px; display:grid; place-items:center; }
+[data-home-theater] #shelf > .card .card-guide { color:var(--muted); margin:0; padding:0; min-height:44px; font-size:11px; }
+[data-home-theater] .catalog-favorite { background:var(--panel); color:var(--ink); width:44px; height:44px; }
+[data-home-theater] .catalog-favorite[aria-pressed="true"] { color:#df4c79; }
+[data-home-theater] #shelf > .card { border-radius:9px; }
+[data-home-theater] #asobiCommunity { margin-top:14px; background:transparent; border:none; padding:0; box-shadow:none; scroll-margin-top:92px; }
+[data-home-theater] #asobiCommunity .arcade-card { background:var(--panel); border:1px solid var(--line); border-radius:12px; box-shadow:none; }
+[data-home-theater] #asobiCommunity .arcade-heading { border-top:1px solid var(--line); padding-top:21px; }
+[data-home-theater] #asobiCommunity :is(#arcadeProfile,#arcadeMissions,#arcadeRankings,#arcadeFeed) { scroll-margin-top:95px; }
+[data-home-theater] .catalog-privacy-note { margin:26px 0 10px; color:var(--muted); }
+[data-home-theater] :is(a,button,select,input):focus-visible { outline:3px solid #2680db; outline-offset:3px; }
+
+@media(max-width:1050px) {
+  [data-home-theater] .catalog-toolbar { flex-wrap:wrap; justify-content:flex-start; }
+  [data-home-theater] .theater-hero { grid-template-columns:minmax(0,1fr) 215px; }
+  [data-home-theater] #shelf { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+@media(max-width:760px) {
+  [data-home-theater] body > header.asobi-site-header { min-height:63px; flex-wrap:nowrap; padding:7px 12px; gap:7px; justify-content:space-between; }
+  [data-home-theater] body > main { padding:12px 12px 30px; }
+  [data-home-theater] .asobi-brand { font-size:20px; gap:4px; }
+  [data-home-theater] .asobi-brand .brand-mark { width:31px; height:31px; border-radius:8px; }
+  [data-home-theater] .asobi-top-links { display:none; }
+  [data-home-theater] .asobi-theme-control { padding-inline:4px; }
+  [data-home-theater] .asobi-theme-symbol { display:none; }
+  [data-home-theater] .asobi-theme-select { max-width:62px; font-size:12px; }
+  .theater-profile { margin-left:auto; gap:5px; }
+  .theater-profile strong { max-width:80px; }
+  .theater-profile small { font-size:9px; }
+  .theater-avatar { width:27px; height:27px; font-size:15px; }
+  [data-home-theater] #asobiMenuTrigger { min-width:42px; min-height:44px; }
+  .theater-hero { margin-bottom:19px; }
+  .theater-feature-art { left:32%; }
+  .theater-feature-art img { object-position:58% center; }
+  .theater-feature-art::after { background:linear-gradient(90deg,var(--hero),color-mix(in srgb,var(--hero) 69%,transparent) 35%,transparent 83%); }
+  .theater-kicker { display:flex; flex-wrap:wrap; font-size:10px; gap:4px 6px; margin-bottom:8px; }
+  .theater-kicker span { font-size:9px; padding:2px 5px; }
+  .theater-description { font-size:11px; margin:8px 0 10px; }
+  .theater-actions { gap:6px; }
+  .theater-actions a { min-height:44px; padding-inline:9px; font-size:11px; }
+  [data-home-theater] .theater-hero { grid-template-columns:minmax(0,1fr); gap:8px; }
+  [data-home-theater] .theater-feature h1 { font-size:clamp(25px,8vw,33px); }
+  .theater-rail { display:block; padding:1px 6px; }
+  .theater-rail h2,.theater-rail-player,.theater-rail nav b,.theater-rail nav span { display:none!important; }
+  .theater-rail nav { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .theater-rail nav a { font-size:10px; justify-content:center; border-bottom:0; }
+  [data-home-theater] .asobi-games-heading { display:block; margin-bottom:5px; }
+  [data-home-theater] .asobi-games-heading h2 { font-size:23px; }
+  .theater-shortcuts { margin-top:3px; }
+  [data-home-theater] .theater-shortcuts button { padding:0 7px; }
+  [data-home-theater] .catalog-genres { gap:4px; }
+  [data-home-theater] .catalog-genres button { flex:0 1 auto; padding:0 6px; font-size:10px; }
+  .theater-filter-options { flex:0 1 auto; min-width:0; }
+  .theater-filter-options > summary { display:list-item; min-height:44px; align-content:center; }
+  .theater-filter-options[open] { flex:1 0 100%; }
+  .theater-filter-options[open] .catalog-quick { margin-bottom:5px; }
+  .theater-filter-options[open] .catalog-sort-label { justify-content:flex-start; margin-bottom:4px; }
+  [data-home-theater] .catalog-toolbar { gap:4px; justify-content:space-between; }
+  [data-home-theater] .catalog-quick { gap:4px; }
+  [data-home-theater] .catalog-quick button { font-size:10px; padding:0 4px; }
+  [data-home-theater] .catalog-sort-label { font-size:10px; gap:3px; }
+  [data-home-theater] .catalog-sort-label select { max-width:119px; padding:4px 2px; font-size:11px; }
+  [data-home-theater] #shelf { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  [data-home-theater] #shelf > .card .details { padding:8px; }
+  [data-home-theater] #shelf > .card h3 { font-size:14px; }
+  [data-home-theater] #shelf > .card p { display:block; min-height:0; font-size:11px; }
+}
+@media(max-width:350px) {
+  [data-home-theater] .asobi-brand { font-size:16px; }
+  [data-home-theater] .asobi-brand .brand-mark { width:28px; height:28px; }
+  [data-home-theater] .theater-profile strong { max-width:53px; font-size:10px; }
+  .theater-avatar { display:none; }
+}
+@media(prefers-reduced-motion:reduce) {
+  [data-home-theater] *,[data-home-theater] *::before,[data-home-theater] *::after { animation-duration:.01ms!important; transition-duration:.01ms!important; scroll-behavior:auto!important; }
+}
+
+[data-home-theater] .catalog-note:empty { display:none; }
+[data-home-theater] .catalog-card:hover .theater-card-art img { transform:scale(1.025); }
+.theater-card-art img { transition:transform .2s ease; }
+[data-home-theater] .theater-actions a:active { transform:translateY(1px); }
+
+
+[data-home-theater] #shelf > .card > :first-child > svg { display:block; width:100%; height:100%; }
+
+[data-home-theater] .asobi-theme-control { min-height:44px; }
+[data-home-theater] #asobiCommunity .arcade-mission {
+  border-radius:8px; background:var(--as-soft); border-color:var(--line);
+}
+[data-home-theater] #asobiCommunity .arcade-card-top { border-bottom:1px solid var(--line); padding-bottom:10px; }
+
+.theater-feature-controls {
+  position:absolute; right:12px; bottom:12px; display:flex; align-items:center; gap:4px;
+  border-radius:12px; background:#09111eea; color:#fff; padding:3px;
+}
+.theater-feature-controls button {
+  width:44px; height:44px; padding:0; font-size:24px; line-height:1;
+  color:#fff; background:#182940; border:1px solid #41536d; border-radius:8px;
+}
+.theater-feature-controls button:hover { background:#304867; }
+.theater-feature-controls span { min-width:36px; text-align:center; font:700 11px system-ui; }
+@media(max-width:760px) {
+  [data-home-theater] .theater-feature { min-height:244px; border-radius:12px; }
+  [data-home-theater] .theater-feature-copy { width:77%; min-width:0; padding:13px 14px 54px; }
+  .theater-feature-controls { right:7px; bottom:7px; }
+  [data-home-theater] .asobi-games-heading { scroll-margin-top:72px; }
+}
+
+/* The menu and playroom share the same surfaces and action colors as the shelf. */
+[data-home-theater] .asobi-site-drawer { width:min(440px,100vw); border-inline-start:1px solid var(--line); }
+.theater-drawer-title { display:flex; gap:10px; align-items:center; }
+.theater-drawer-title img { border-radius:9px; }
+[data-home-theater] .theater-drawer-title h2 { margin:0; }
+[data-home-theater] .asobi-menu-close { width:44px; height:44px; border-radius:9px; }
+[data-home-theater] .asobi-menu-profile {
+  background:var(--hero); color:var(--hero-ink); border-color:transparent; border-radius:12px; box-shadow:none;
+}
+[data-home-theater] .asobi-menu-profile :is(small,#asobiMenuLevel,.asobi-menu-arrow) { color:#cad6e9; }
+[data-home-theater] .asobi-menu-profile strong { white-space:normal; overflow-wrap:anywhere; }
+.theater-drawer-quick { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; margin-top:8px; }
+.theater-drawer-quick a {
+  display:flex; align-items:center; justify-content:space-between; min-height:44px; gap:4px; padding:5px 7px;
+  border:1px solid var(--line); border-radius:8px; background:var(--as-soft); color:var(--ink);
+  text-decoration:none; font-size:11px; font-weight:750;
+}
+.theater-drawer-quick a:hover { border-color:var(--accent); }
+[data-home-theater] .asobi-menu-random { border-radius:9px; }
+[data-home-theater] .asobi-menu-games { margin-inline-start:0; }
+[data-home-theater] .asobi-menu-games a { min-height:44px; font-size:11px; border:1px solid var(--line); }
+[data-home-theater] .asobi-menu-footer a { display:flex; align-items:center; min-height:44px; font-size:11px; }
+[data-home-theater] .arcade-identity {
+  background:var(--hero); color:var(--hero-ink); border-radius:11px; padding:13px;
+}
+[data-home-theater] .arcade-identity-meta strong { color:var(--hero-ink); white-space:normal; overflow-wrap:anywhere; }
+[data-home-theater] .arcade-identity-meta > span:last-child { color:#cbd7eb; }
+[data-home-theater] .arcade-level { color:var(--accent); }
+[data-home-theater] .arcade-xpbar { height:8px; }
+[data-home-theater] .arcade-xpbar span { background:var(--accent); }
+[data-home-theater] .arcade-periods { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; }
+[data-home-theater] .arcade-periods button { min-height:44px; padding-inline:6px!important; border-radius:8px!important; }
+[data-home-theater] .arcade-rank,
+[data-home-theater] .arcade-feed-item { padding:9px 7px; }
+[data-home-theater] .arcade-rank:nth-child(odd),
+[data-home-theater] .arcade-feed-item:nth-child(odd) { background:var(--as-soft); border-radius:8px; }
+[data-home-theater] .arcade-rank-xp { font-variant-numeric:tabular-nums; }
+[data-home-theater] .arcade-claim,
+[data-home-theater] .arcade-avatar-option,
+[data-home-theater] .arcade-reload { min-height:44px; }

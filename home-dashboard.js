@@ -18,7 +18,7 @@
   drawer.inert = true;
   drawer.innerHTML = `
     <div class="asobi-menu-head">
-      <div><span class="asobi-menu-kicker">YOUR PLAYROOM</span><h2>あそびのメニュー</h2></div>
+      <div class="theater-drawer-title"><img src="/icon-192.png" alt="" width="34" height="34"><h2>サイトメニュー</h2></div>
       <button type="button" id="asobiMenuClose" class="asobi-menu-close" aria-label="メニューを閉じる">×</button>
     </div>
     <a class="asobi-menu-profile" href="/#arcadeProfile">
@@ -26,8 +26,13 @@
       <span class="asobi-menu-profile-copy"><small>マイプロフィール <span aria-hidden="true">✎</span></small><strong id="asobiMenuName">ゲスト</strong><span id="asobiMenuLevel">LEVEL 1 · 0 XP</span></span>
       <span class="asobi-menu-arrow" aria-hidden="true">›</span>
     </a>
-    <div class="asobi-menu-section-label">PLAY</div>
-    <nav class="asobi-menu-nav" aria-label="ゲームとランキング">
+    <nav class="theater-drawer-quick" aria-label="プレイルーム">      <a href="/#arcadeRankings">ランキング <b aria-hidden="true">↗</b></a>
+      <a href="/#arcadeMissions">ミッション <b aria-hidden="true">↗</b></a>
+      <a href="/#arcadeFeed">プレイ速報 <b aria-hidden="true">↗</b></a>
+    </nav>
+    <div class="asobi-menu-section-label">ゲーム</div>
+    <nav class="asobi-menu-nav" aria-label="ゲーム">
+      <button type="button" class="asobi-menu-main-link asobi-menu-random" id="asobiMenuRandom"><span>🎲</span> おまかせで遊ぶ <b aria-hidden="true">↗</b></button>
       <a class="asobi-menu-main-link" href="/#shelf"><span>▦</span> すべてのゲーム <b aria-hidden="true">›</b></a>
       <a class="asobi-menu-main-link" href="/games.html"><span>📖</span> ゲームの遊び方 <b aria-hidden="true">›</b></a>
       <div class="asobi-menu-games" aria-label="各ゲーム">
@@ -43,11 +48,9 @@
         <a href="/gunman.html">🤠 早撃ちガンマン</a>
         <a href="/kyudo.html">🏹 弓道 — 一射の間</a>
       </div>
-      <a class="asobi-menu-main-link" href="/#arcadeRankings"><span>🏆</span> みんなのランキング <b aria-hidden="true">›</b></a>
-      <a class="asobi-menu-main-link" href="/#arcadeMissions"><span>✨</span> 今日のミッション <b aria-hidden="true">›</b></a>
-      <button type="button" class="asobi-menu-main-link asobi-menu-random" id="asobiMenuRandom"><span>🎲</span> おまかせで遊ぶ <b aria-hidden="true">↗</b></button>
+
     </nav>
-    <div class="asobi-menu-section-label">RECORD</div>
+    <div class="asobi-menu-section-label">記録</div>
     <details class="asobi-menu-stats" id="asobiMenuStats">
       <summary><span>▥</span><span>サイトの記録<small>訪問回数・みんなのプレイ数</small></span><b aria-hidden="true">⌄</b></summary>
       <div class="asobi-menu-stats-body">
