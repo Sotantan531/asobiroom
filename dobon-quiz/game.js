@@ -122,4 +122,3 @@ tiers.forEach((name,i)=>{const b=document.createElement('button');b.textContent=
 updateLevels();
 el('start').onclick=async()=>{if(phase==='end'){const previous=round;await inFlight;if(phase!=='end'||previous!==round)return}start()};el('home').onclick=()=>{clearFinale();bgm.stop();round=null;clearInterval(interval);for(const id of ['result','choices','track','genre','prompt'])el(id).replaceChildren();for(const id of ['menu','intro','hint'])el(id).hidden=false;el('start').hidden=el('home').hidden=true;phase='menu';remaining=ROUND_MS;clock();el('score').textContent='正解 0 / 10';sync()};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)bgm.stop();else if(['play','judging','final'].includes(phase)){tick();if(['play','judging','final'].includes(phase))bgm.start();}});window.addEventListener('pagehide',()=>bgm.stop());
-window.addEventListener('pagehide',()=>bgm.stop());
