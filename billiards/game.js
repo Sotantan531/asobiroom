@@ -262,6 +262,14 @@ function buildRoom(){
   // Back-wall sign with illuminated framing.
   meshBox(3.5,1.0,.10,0,1.9,-8.76,oak,environmentGroup);
   meshBox(3.28,.80,.12,0,1.9,-8.68,black,environmentGroup);
+  // Original club lettering, rendered once on a small texture.
+  const clubSign=document.createElement('canvas');clubSign.width=768;clubSign.height=192;
+  const ink=clubSign.getContext('2d');ink.fillStyle='#142b26';ink.fillRect(0,0,768,192);
+  ink.strokeStyle='#b78f50';ink.lineWidth=3;ink.strokeRect(12,12,744,168);
+  ink.textAlign='center';ink.fillStyle='#e8c98d';ink.font='bold 58px serif';ink.fillText('BILLIARDS CLUB',384,92);
+  ink.font='600 24px sans-serif';ink.fillStyle='#dfd9be';ink.fillText('ASOBIROOM  /  8 & 9 BALL',384,145);
+  const clubTexture=new THREE.CanvasTexture(clubSign);clubTexture.colorSpace=THREE.SRGBColorSpace;
+  const clubFace=new THREE.Mesh(new THREE.PlaneGeometry(3.12,.72),new THREE.MeshBasicMaterial({map:clubTexture}));clubFace.position.set(0,1.9,-8.60);environmentGroup.add(clubFace);
   for(const yy of [1.48,2.32])meshBox(3.5,.035,.13,0,yy,-8.65,brass,environmentGroup);
   for(const xx of [-1.75,1.75])meshBox(.035,.84,.13,xx,1.9,-8.65,brass,environmentGroup);
   for(const x of [-5.5,5.5]){
