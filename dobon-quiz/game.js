@@ -77,8 +77,8 @@ function end(message,won,kind){
  if(won)window.asobiPlayer?.record('dobon-quiz','clear');
  phase='end';updateUrgency();el('choices').querySelector('.pending')?.classList.remove('pending');clearInterval(interval);el('choices').querySelectorAll('button').forEach(b=>b.disabled=true);
  const h=document.createElement('h2'),p=document.createElement('p');h.textContent=message;p.textContent='ドボンは「'+bank[index][3]+'」。'+bank[index][4];el('result').replaceChildren(h,p);
- const q=bank[index],review=document.createElement('details'),summary=document.createElement('summary'),rows=document.createElement('ol');review.id='dobonReview';summary.textContent='全11択の答えと解説を見る';review.append(summary);
- q[2].split(' ').forEach((word,j)=>{const li=document.createElement('li'),badge=document.createElement('b'),name=document.createElement('span'),note=document.createElement('small');const wrong=word===q[3];badge.textContent=wrong?'ドボン':'○';badge.className=wrong?'review-wrong':'review-correct';name.textContent=word;note.textContent=notes[index]?.[j]||'';li.append(badge,name,note);rows.append(li);});review.append(rows);if(typeof dobonSources!=='undefined'&&dobonSources[index]){const a=document.createElement('a');a.textContent='参照資料を開く';a.href=dobonSources[index];a.target='_blank';a.rel='noopener noreferrer';review.append(a);}el('result').append(review);
+ const q=bank[index],selectedWords=new Set([...el('choices').querySelectorAll('button.tile[data-judged="true"]')].map(b=>b.dataset.word)),review=document.createElement('details'),summary=document.createElement('summary'),rows=document.createElement('ol');review.id='dobonReview';summary.textContent='全11択の答えと解説を見る';review.append(summary);
+ q[2].split(' ').forEach((word,j)=>{const li=document.createElement('li'),badge=document.createElement('b'),name=document.createElement('span'),note=document.createElement('small');const wrong=word===q[3];badge.textContent=wrong?'ドボン':'○';badge.className=wrong?'review-wrong':'review-correct';name.textContent=word;note.textContent=notes[index]?.[j]||'';const selection=document.createElement('span');selection.className='review-selection';selection.textContent=selectedWords.has(word)?'選択済み':'未選択';li.append(badge,name,note,selection);rows.append(li);});review.append(rows);if(typeof dobonSources!=='undefined'&&dobonSources[index]){const a=document.createElement('a');a.textContent='参照資料を開く';a.href=dobonSources[index];a.target='_blank';a.rel='noopener noreferrer';review.append(a);}el('result').append(review);
  window.asobiShare?.mount(p,'dobon-quiz',[message,count+'/10個正解','残り '+Math.ceil(remaining/1000)+' 秒']);el('start').hidden=el('home').hidden=false;
  showFinale(kind,audio);
  try{localStorage.setItem(prefix+round,JSON.stringify({id:round,question:index,cleared:Number(won)}));sync()}catch{el('status').textContent='このブラウザで記録を保存できませんでした。'}
@@ -88,7 +88,7 @@ async function select(b,j){
  if(phase!=='play'||b.disabled)return;tick();if(phase!=='play')return;
  const token=round;phase=count===9?'final':'judging';b.classList.add('pending');await wait(960);
  if(token!==round)return;tick();if(phase==='end'||phase==='menu')return;
- const q=bank[index],ok=b.dataset.word!==q[3];b.firstChild.textContent=notes[index][j];tone(ok);b.disabled=true;
+ const q=bank[index],ok=b.dataset.word!==q[3];b.firstChild.textContent=notes[index][j];tone(ok);b.disabled=true;b.dataset.judged='true';
  b.setAttribute('aria-label',b.dataset.word+'。'+(ok?'該当する':'ドボン')+'。'+notes[index][j]);
  if(!ok){phase='final';const mark=document.createElement('strong');mark.className='cross';mark.textContent='×';b.append(mark)}
  else{count++;progress()}
