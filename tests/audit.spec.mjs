@@ -190,12 +190,27 @@ for (const game of games) {
           await tap('#settings');
           await visible('#modal');
           break;
-        case 'bowling':
+        case 'bowling': {
           await expect(page.locator('#rollButton')).toBeEnabled({ timeout: 45000 });
           await capture('settled');
+          const scoreBefore=await page.locator('#scoreTotal').textContent();
+          const pinsBefore=await page.locator('#pinsCount b').textContent();
+          await tap('#lastReplay');
+          await visible('#replayCanvas');
+          await tap('#replaySpeed');
+          await expect(page.locator('#replaySpeed')).toHaveAttribute('aria-pressed','true');
+          await page.locator('#replaySeek').evaluate(input=>{input.value=String(Number(input.max)/2);input.dispatchEvent(new Event('input',{bubbles:true}));});
+          await expect(page.locator('#replayPlay')).toHaveText('再生');
+          await capture('replay');
+          await tap('#replayClose');
+          await expect(page.locator('#modal')).toBeHidden();
+          await expect(page.locator('#scoreTotal')).toHaveText(scoreBefore);
+          await expect(page.locator('#pinsCount b')).toHaveText(pinsBefore);
+          await expect(page.locator('#rollButton')).toBeEnabled();
           await tap('#settings');
           await visible('#newGame');
           break;
+        }
         case 'kyudo': await visible('#nextArrow'); await tap('#pauseButton'); await tap('#pauseHome'); await visible('#start'); break;
         case 'gunman':
           for (let attempt = 1; attempt < 5; attempt++) {
