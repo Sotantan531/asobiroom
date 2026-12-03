@@ -202,3 +202,44 @@
   .theater-feature-controls { right:7px; bottom:7px; }
   [data-home-theater] .asobi-games-heading { scroll-margin-top:72px; }
 }
+
+/* The menu and playroom share the same surfaces and action colors as the shelf. */
+[data-home-theater] .asobi-site-drawer { width:min(440px,100vw); border-inline-start:1px solid var(--line); }
+.theater-drawer-title { display:flex; gap:10px; align-items:center; }
+.theater-drawer-title img { border-radius:9px; }
+[data-home-theater] .theater-drawer-title h2 { margin:0; }
+[data-home-theater] .asobi-menu-close { width:44px; height:44px; border-radius:9px; }
+[data-home-theater] .asobi-menu-profile {
+  background:var(--hero); color:var(--hero-ink); border-color:transparent; border-radius:12px; box-shadow:none;
+}
+[data-home-theater] .asobi-menu-profile :is(small,#asobiMenuLevel,.asobi-menu-arrow) { color:#cad6e9; }
+[data-home-theater] .asobi-menu-profile strong { white-space:normal; overflow-wrap:anywhere; }
+.theater-drawer-quick { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; margin-top:8px; }
+.theater-drawer-quick a {
+  display:flex; align-items:center; justify-content:space-between; min-height:44px; gap:4px; padding:5px 7px;
+  border:1px solid var(--line); border-radius:8px; background:var(--as-soft); color:var(--ink);
+  text-decoration:none; font-size:11px; font-weight:750;
+}
+.theater-drawer-quick a:hover { border-color:var(--accent); }
+[data-home-theater] .asobi-menu-random { border-radius:9px; }
+[data-home-theater] .asobi-menu-games { margin-inline-start:0; }
+[data-home-theater] .asobi-menu-games a { min-height:44px; font-size:11px; border:1px solid var(--line); }
+[data-home-theater] .asobi-menu-footer a { display:flex; align-items:center; min-height:44px; font-size:11px; }
+[data-home-theater] .arcade-identity {
+  background:var(--hero); color:var(--hero-ink); border-radius:11px; padding:13px;
+}
+[data-home-theater] .arcade-identity-meta strong { color:var(--hero-ink); white-space:normal; overflow-wrap:anywhere; }
+[data-home-theater] .arcade-identity-meta > span:last-child { color:#cbd7eb; }
+[data-home-theater] .arcade-level { color:var(--accent); }
+[data-home-theater] .arcade-xpbar { height:8px; }
+[data-home-theater] .arcade-xpbar span { background:var(--accent); }
+[data-home-theater] .arcade-periods { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; }
+[data-home-theater] .arcade-periods button { min-height:44px; padding-inline:6px!important; border-radius:8px!important; }
+[data-home-theater] .arcade-rank,
+[data-home-theater] .arcade-feed-item { padding:9px 7px; }
+[data-home-theater] .arcade-rank:nth-child(odd),
+[data-home-theater] .arcade-feed-item:nth-child(odd) { background:var(--as-soft); border-radius:8px; }
+[data-home-theater] .arcade-rank-xp { font-variant-numeric:tabular-nums; }
+[data-home-theater] .arcade-claim,
+[data-home-theater] .arcade-avatar-option,
+[data-home-theater] .arcade-reload { min-height:44px; }
