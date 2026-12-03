@@ -6,10 +6,10 @@
 
   const asset = id => '/assets/home/' + id + '.webp';
   const features = [
-    { id: 'bowling', guide: '/guides/bowling/' },
-    { id: 'billiards', guide: '/guides/billiards/' },
-    { id: 'kyudo', guide: '/guides/kyudo/' },
-    { id: 'sector-02', guide: '/guides/sector-02/' },
+    { id: 'bowling', headline: 'ポケット・\nボウリング', guide: '/guides/bowling/' },
+    { id: 'billiards', headline: 'BILLIARDS\nCLUB', guide: '/guides/billiards/' },
+    { id: 'kyudo', headline: '弓道\n一射の間', guide: '/guides/kyudo/' },
+    { id: 'sector-02', headline: '隔離区画 02\n呪われた屋敷', guide: '/guides/sector-02/' },
   ].map(item => ({ ...catalog.games.find(game => game.id === item.id), ...item }));
   const hero = document.querySelector('main > .hero');
   hero.className = 'theater-hero';
@@ -35,7 +35,7 @@
     const image = feature.querySelector('img');
     image.fetchPriority = selected === 0 ? 'high' : 'auto';
     image.src = asset(game.id);
-    feature.querySelector('h1').textContent = game.title;
+    feature.querySelector('h1').textContent = game.headline;
     feature.querySelector('.theater-kicker span').textContent = game.genre;
     feature.querySelector('.theater-description').textContent = game.description;
     feature.querySelector('.theater-play').href = game.href;
@@ -69,14 +69,14 @@
     const summary = 'Lv. ' + me.level + ' · ' + me.xp.toLocaleString('ja-JP') + ' XP';
     profile.querySelector('small').textContent = summary;
     profile.setAttribute('aria-label', 'プロフィール ' + me.name + ' ' + summary);
-    const rail = document.querySelector('.theater-rail-player');
+    const rail = document.querySelector('.theater-rail');
     if (rail) {
-      rail.querySelector('strong').textContent = me.name;
-      rail.querySelector('small').textContent = summary;
+      rail.querySelector('.theater-rail-player strong').textContent = me.name;
+      rail.querySelector('.theater-rail-player small').textContent = summary;
       rail.querySelector('.theater-rail-avatar').textContent = me.avatar;
       rail.querySelector('.theater-rail-avatar').dataset.frame = me.frame || 'classic';
       const missions = window.asobiPlayer.missions();
-      document.querySelector('.theater-mission-count').textContent = missions.filter(m => m.current >= m.target).length + ' / ' + missions.length;
+      rail.querySelector('.theater-mission-count').textContent = missions.filter(m => m.current >= m.target).length + ' / ' + missions.length;
     }
   }
   const heading = document.querySelector('.asobi-games-heading');

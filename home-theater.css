@@ -33,15 +33,15 @@
 .theater-profile strong,.theater-rail strong { font-size:12px; overflow-wrap:anywhere; }
 .theater-profile small,.theater-rail small { color:var(--muted); font-size:11px; white-space:nowrap; }
 .theater-hero { margin:0 0 28px; }
-.theater-feature { isolation:isolate; overflow:hidden; position:relative; background:var(--hero); color:var(--hero-ink); border-radius:22px; min-height:354px; display:flex; align-items:center; }
+.theater-feature { isolation:isolate; overflow:hidden; position:relative; background:var(--hero); color:var(--hero-ink); border-radius:16px; min-height:325px; display:flex; align-items:center; }
 .theater-feature-art { position:absolute; inset:0 0 0 41%; z-index:-1; overflow:hidden; }
 .theater-feature-art img { width:100%; height:100%; display:block; object-fit:cover; }
 .theater-feature-art::after { content:""; position:absolute; inset:0; background:linear-gradient(90deg,var(--hero),transparent 40%); }
-.theater-feature-copy { margin:0; padding:30px 48px; width:48%; min-width:350px; }
+.theater-feature-copy { margin:0; padding:25px 29px 51px; width:48%; min-width:350px; }
 .theater-kicker { display:flex; align-items:center; gap:8px; font-size:12px; font-weight:800; letter-spacing:.07em; margin:0 0 15px; }
 .theater-kicker i { display:inline-block; width:8px; height:8px; background:var(--accent); border-radius:50%; }
 .theater-kicker span { padding:4px 9px; border:1px solid currentColor; border-color:color-mix(in srgb,currentColor 30%,transparent); border-radius:100px; font-size:10px; letter-spacing:0; }
-[data-home-theater] .theater-feature h1 { font-size:clamp(33px,4vw,57px); color:inherit; margin:0; line-height:1.08; letter-spacing:-.055em; font-weight:900; text-shadow:none; }
+[data-home-theater] .theater-feature h1 { font-size:clamp(33px,4vw,57px); color:inherit; margin:0; line-height:1.08; letter-spacing:-.055em; font-weight:900; text-shadow:none; white-space:pre-line; }
 .theater-description { font-size:14px; line-height:1.65; margin:15px 0 20px; opacity:.87; }
 .theater-actions { display:flex; gap:14px; align-items:center; flex-wrap:wrap; }
 .theater-actions a { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:46px; padding:0 15px; text-decoration:none; border-radius:9px; font-size:13px; font-weight:850; white-space:nowrap; }
@@ -49,11 +49,8 @@
 .theater-actions .theater-guide { border:1px solid color-mix(in srgb,var(--hero-ink) 30%,transparent); color:var(--hero-ink); }
 .theater-actions a:hover { filter:brightness(1.06); }
 [data-home-theater] .theater-hero { display:grid; grid-template-columns:minmax(0,1fr) 282px; gap:14px; }
-[data-home-theater] .theater-feature { min-height:312px; border-radius:13px; }
 [data-home-theater] .theater-feature-art { left:42%; }
 [data-home-theater] .theater-feature-art img { object-position:center 35%; }
-[data-home-theater] .theater-feature-copy { padding:25px 29px; }
-[data-home-theater] .theater-feature h1 { font-size:clamp(33px,4vw,57px); line-height:1.08; letter-spacing:-.055em; }
 .theater-rail { display:grid; grid-template-rows:auto auto 1fr; gap:12px; background:var(--panel); border:1px solid var(--line); border-radius:13px; padding:19px; }
 .theater-rail h2 { font-size:19px; line-height:1.2; margin:0; }
 .theater-rail a { display:flex; align-items:center; min-height:44px; gap:9px; text-decoration:none; color:var(--ink); }
@@ -130,20 +127,15 @@
   .theater-avatar { width:27px; height:27px; font-size:15px; }
   [data-home-theater] #asobiMenuTrigger { min-width:42px; min-height:44px; }
   .theater-hero { margin-bottom:19px; }
-  .theater-feature { border-radius:12px; min-height:230px; }
-  .theater-feature-copy { width:64%; min-width:0; padding:15px 14px; }
   .theater-feature-art { left:32%; }
   .theater-feature-art img { object-position:58% center; }
   .theater-feature-art::after { background:linear-gradient(90deg,var(--hero),color-mix(in srgb,var(--hero) 69%,transparent) 35%,transparent 83%); }
   .theater-kicker { display:flex; flex-wrap:wrap; font-size:10px; gap:4px 6px; margin-bottom:8px; }
   .theater-kicker span { font-size:9px; padding:2px 5px; }
-  [data-home-theater] .theater-feature h1 { font-size:clamp(24px,8vw,36px); }
   .theater-description { font-size:11px; margin:8px 0 10px; }
   .theater-actions { gap:6px; }
   .theater-actions a { min-height:44px; padding-inline:9px; font-size:11px; }
   [data-home-theater] .theater-hero { grid-template-columns:minmax(0,1fr); gap:8px; }
-  [data-home-theater] .theater-feature { min-height:206px; }
-  [data-home-theater] .theater-feature-copy { padding:13px 14px; }
   [data-home-theater] .theater-feature h1 { font-size:clamp(25px,8vw,33px); }
   .theater-rail { display:block; padding:1px 6px; }
   .theater-rail h2,.theater-rail-player,.theater-rail nav b,.theater-rail nav span { display:none!important; }
@@ -194,8 +186,6 @@
 }
 [data-home-theater] #asobiCommunity .arcade-card-top { border-bottom:1px solid var(--line); padding-bottom:10px; }
 
-[data-home-theater] .theater-feature { min-height:325px; }
-[data-home-theater] .theater-feature-copy { padding-bottom:66px; }
 .theater-feature-controls {
   position:absolute; right:12px; bottom:12px; display:flex; align-items:center; gap:4px;
   border-radius:12px; background:#09111eea; color:#fff; padding:3px;
@@ -207,8 +197,8 @@
 .theater-feature-controls button:hover { background:#304867; }
 .theater-feature-controls span { min-width:36px; text-align:center; font:700 11px system-ui; }
 @media(max-width:760px) {
-  [data-home-theater] .theater-feature { min-height:244px; }
-  [data-home-theater] .theater-feature-copy { width:77%; padding-bottom:54px; }
+  [data-home-theater] .theater-feature { min-height:244px; border-radius:12px; }
+  [data-home-theater] .theater-feature-copy { width:77%; min-width:0; padding:13px 14px 54px; }
   .theater-feature-controls { right:7px; bottom:7px; }
   [data-home-theater] .asobi-games-heading { scroll-margin-top:72px; }
 }
