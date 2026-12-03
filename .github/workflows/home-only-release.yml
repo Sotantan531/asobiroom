@@ -1,0 +1,90 @@
+name: Home-only release verification
+on:
+  push:
+    branches: ['chatgpt/home-only-release-prep']
+    paths: ['.github/workflows/home-only-release.yml']
+permissions:
+  contents: write
+concurrency:
+  group: home-only-release-prep
+  cancel-in-progress: false
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      BASE: d074858ea3107f0e394448624bc9230007b126ac
+      SOURCE: 16af5747a09ef569246b46ecc7446e45db419cfa
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Construct home-only candidate from exact production base
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin main chatgpt/renewal-phase2
+          test "$(git rev-parse origin/main)" = "$BASE"
+          git merge-base --is-ancestor "$BASE" "$SOURCE"
+          git switch --detach "$BASE"
+          files=(index.html home-catalog.js home-catalog.css home-dashboard.js home-theater.js home-theater.css assets/home/billiards.webp assets/home/bowling.webp assets/home/gunman.webp assets/home/homerun-impact.webp assets/home/kyudo.webp assets/home/sector-01.webp assets/home/sector-02.webp assets/home/zero-dive.webp)
+          git restore --source="$SOURCE" -- "${files[@]}"
+          # Keep all shared game modules byte-for-byte at the production revision.
+          git show "$SOURCE:asobi-community.js" > home-community.js
+          git show "$SOURCE:asobi-community.css" > home-community.css
+          git show "$SOURCE:asobi-theme.js" > home-theme.js
+          files+=(home-community.js home-community.css home-theme.js)
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          p=Path('index.html')
+          s=p.read_text()
+          for old,new in [('asobi-community.js','home-community.js'),('asobi-community.css','home-community.css'),('asobi-theme.js','home-theme.js'),('home-catalog.js','home-catalog.js'),('home-catalog.css','home-catalog.css'),('home-dashboard.js','home-dashboard.js'),('home-theater.js','home-theater.js'),('home-theater.css','home-theater.css')]:
+              s,n=re.subn(r'/' + re.escape(old) + r'(?:\?[^"\']*)?(?=["\'])','/'+new+'?v=home20261204',s)
+              assert n==1,(old,n)
+          p.write_text(s)
+          PY
+          git add -- "${files[@]}"
+          git config user.name 'asobiroom home release'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Release home presentation only; retain production games and APIs"
+          python3 - <<'PY'
+          import os,subprocess
+          allowed=set('index.html home-catalog.js home-catalog.css home-dashboard.js home-theater.js home-theater.css home-community.js home-community.css home-theme.js assets/home/billiards.webp assets/home/bowling.webp assets/home/gunman.webp assets/home/homerun-impact.webp assets/home/kyudo.webp assets/home/sector-01.webp assets/home/sector-02.webp assets/home/zero-dive.webp'.split())
+          changed=set(subprocess.check_output(['git','diff','--name-only',os.environ['BASE'],'HEAD'],text=True).splitlines())
+          assert changed <= allowed, sorted(changed-allowed)
+          assert 'index.html' in changed
+          print('HOME_ONLY_FILES',sorted(changed))
+          PY
+          echo "HOME_ONLY_CANDIDATE=$(git rev-parse HEAD)"
+          git archive "$SOURCE" tests | tar -x
+      - name: Install test dependencies
+        run: |
+          npm --prefix tests install --no-audit --no-fund
+          npm --prefix tests exec -- playwright install --with-deps chromium webkit
+      - name: Verify home navigation, search, theme, favorites and community
+        run: |
+          npm --prefix tests test -- --grep 'catalog|favorites and theme|community period|guide and public information'
+      - name: Verify every home-only asset and route
+        shell: bash
+        run: |
+          set -euo pipefail
+          node -e 'const fs=require("fs");const {games}=require("./home-catalog.js");for(const g of games){const p=g.href.slice(1);if(!fs.existsSync(p.endsWith("/")?p+"index.html":p))throw Error("Missing game "+p)}'
+          test "$(git rev-parse origin/main)" = "$BASE"
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$BASE"
+          test "$(git rev-parse HEAD^)" = "$BASE"
+          # No production mutation here: publish only the candidate to its own branch.
+          git push origin HEAD:refs/heads/chatgpt/home-only-candidate
+          echo "VERIFIED_HOME_ONLY_CANDIDATE=$(git rev-parse HEAD)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: home-only-test-results
+          path: |
+            tests/test-results/
+            tests/playwright-report/
+          retention-days: 1
