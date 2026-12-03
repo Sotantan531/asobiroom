@@ -1686,7 +1686,9 @@ function setupArchive(questions, scenes, getStats, showArea) {
   function launchDive(){
     const curtain=$('#launchCurtain'), surface=$('#launchSea'), brush=surface.getContext('2d');
     curtain.hidden=false;lock=true;
-    const w=surface.width=Math.max(320,innerWidth),h=surface.height=innerHeight;
+    // Full-screen curtain uses a bounded backing surface; preserve the aspect ratio.
+    const launchRatio=Math.min(1,960/Math.max(1,innerWidth),720/Math.max(1,innerHeight));
+    const w=surface.width=Math.max(1,Math.round(innerWidth*launchRatio)),h=surface.height=Math.max(1,Math.round(innerHeight*launchRatio));
     const start=performance.now(),duration=matchMedia('(prefers-reduced-motion: reduce)').matches?650:3200;
     function frame(now){
       const p=Math.min(1,(now-start)/duration), descent=p*p*(3-2*p);
@@ -1926,7 +1928,8 @@ function setupArchive(questions, scenes, getStats, showArea) {
   const oceanReduced=matchMedia('(prefers-reduced-motion: reduce)');
   let diveMotion=0,previousDraw=0;
   function draw(now=performance.now()){
-    if(document.hidden){previousDraw=0;seaFrames=seaTime=0;requestAnimationFrame(draw);return;}
+    // The opaque launch curtain covers the sea, so never paint both canvases together.
+    if(document.hidden||!$('#launchCurtain').hidden){previousDraw=0;seaFrames=seaTime=0;requestAnimationFrame(draw);return;}
     const gap=previousDraw?Math.max(0,(now-previousDraw)/1000):.016;
     // A 30fps background is sufficient; the quiz controls still update normally.
     if(previousDraw&&gap<.030){requestAnimationFrame(draw);return;}
