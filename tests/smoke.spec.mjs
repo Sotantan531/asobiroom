@@ -58,6 +58,53 @@ test('crystal practice is isolated and repeatable', async ({page},info) => {
   expect(await page.evaluate(()=>window.__practiceCalls)).toEqual([]);
   expect(errors).toEqual([]);
 });
+
+test('phase 6: favorites and theme survive navigation and reload', async ({page}) => {
+  await page.goto('/', {waitUntil:'load'});
+  const search = page.getByRole('searchbox', {name:'ゲーム検索'});
+  await search.fill('ビリヤード');
+  const favorite = page.locator('#shelf [data-game="billiards"] .catalog-favorite');
+  await expect(favorite).toHaveAttribute('aria-pressed','false');
+  await favorite.click();
+  await expect(favorite).toHaveAttribute('aria-pressed','true');
+  const theme = page.locator('.asobi-theme-select');
+  await theme.selectOption('dark');
+  await expect(page.locator('html')).toHaveAttribute('data-asobi-theme','dark');
+  await page.reload({waitUntil:'load'});
+  await expect(favorite).toHaveAttribute('aria-pressed','true');
+  await expect(theme).toHaveValue('dark');
+  await expect(page.locator('html')).toHaveAttribute('data-asobi-theme','dark');
+  await theme.selectOption('light');
+  await expect(page.locator('html')).toHaveAttribute('data-asobi-theme','light');
+  await favorite.click();
+  await page.reload({waitUntil:'load'});
+  await expect(favorite).toHaveAttribute('aria-pressed','false');
+  await expect(theme).toHaveValue('light');
+});
+test('phase 6: guide and public information routes are reachable', async ({page,request}) => {
+  const routes = new Set(['/games.html','/about.html','/updates.html','/credits.html','/privacy-policy.html','/contact.html']);
+  await page.goto('/games.html',{waitUntil:'load'});
+  for (const href of await page.locator('main a[href]').evaluateAll(nodes=>nodes.map(a=>a.getAttribute('href')))) {
+    const url=new URL(href,local+'/games.html');
+    if(url.origin!==local) continue;
+    if(url.pathname==='/games.html' && url.hash) {
+      const id=decodeURIComponent(url.hash.slice(1));
+      expect(await page.evaluate(id=>!!document.getElementById(id),id),'guide anchor '+id).toBeTruthy();
+    } else routes.add(url.pathname+url.search);
+  }
+  for(const game of games) routes.add(game.href);
+  for(const path of routes) {
+    const response=await request.get(local+path,{maxRedirects:0});
+    // The static server may redirect directory paths to trailing-slash URLs.
+    if(response.status()===301 || response.status()===302 || response.status()===308) {
+      const redirect=new URL(response.headers().location,local+path);
+      expect(redirect.origin).toBe(local);
+      const target=await request.get(redirect.href,{maxRedirects:0});
+      expect(target.ok(),path).toBeTruthy();
+    } else expect(response.ok(),path).toBeTruthy();
+  }
+});
+
 for (const game of games) {
   test(game.id + ' boot smoke', async ({ page }, info) => {
     const errors = [], missing = [];
@@ -99,5 +146,12 @@ for (const game of games) {
     await page.screenshot({ path: info.outputPath('startup.png') });
     expect(missing).toEqual([]);
     expect(errors).toEqual([]);
+    // Every public game must provide a working branded return to the catalog.
+    const brand=page.locator('.asobi-unified-brand:visible').first();
+    await expect(brand).toBeVisible();
+    await expect(brand).toHaveAccessibleName('asobiroom ホームへ戻る');
+    await brand.click();
+    await expect(page).toHaveURL(local+'/');
+    await expect(page.locator('#shelf [data-game]')).toHaveCount(games.length);
   });
 }
