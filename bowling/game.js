@@ -1,9 +1,9 @@
 import {getSportsRankings,submitSports,addPublishControl,publishEnabled,isSportsPending} from '/sports-ranking.js?v=20261119identity';
 import {Pinsetter} from './pinsetter.js?v=20261119real';
 import {LanePhysics,oilGrip,PIN_Z,BALLS,OILS} from './physics.js?v=20261119real';
-import {LaneView} from './view.js?v=renewal3';
+import {LaneView} from './view.js?v=renewal5';
 import {DeliveryReplay,drawDelivery} from './replay.js?v=renewal3';
-import {BowlingAudio} from './audio.js?v=20261119real';
+import {BowlingAudio} from './audio.js?v=renewal5';
 import {ChallengeRun,CHALLENGES} from './challenges.js?v=20261119real';
 import {Scorecard,totals,swipeShot,isSplit} from './score.js?v=20261119real';
 const $=id=>document.getElementById(id),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));

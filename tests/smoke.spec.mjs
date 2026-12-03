@@ -36,6 +36,28 @@ test('catalog search composes with filters and random', async ({page},info) => {
   expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
   await page.screenshot({path:info.outputPath('home-search.png'),fullPage:true});
 });
+test('crystal practice is isolated and repeatable', async ({page},info) => {
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.goto('/crystal-pop/');
+  const before=await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('crystal-pop-best-')).map(k=>[k,localStorage.getItem(k)]));
+  // Intercept record methods only to verify that practice emits no score/activity.
+  await page.evaluate(()=>{window.__practiceCalls=[];for(const [name,method]of [['asobiActivity','play'],['asobiPlayer','record']]){const api=window[name];if(api&&typeof api[method]==='function'){const old=api[method];api[method]=function(...args){window.__practiceCalls.push([name,method,...args]);return old.apply(this,args);};}}});
+  await page.locator('#practiceLesson').selectOption('all');
+  await page.locator('#practiceStart').click();
+  await expect(page.locator('#modeTag')).toContainText('PRACTICE');
+  await expect(page.locator('#practiceControls')).toBeVisible();
+  await expect(page.locator('#score')).toHaveText('0');
+  const box=await page.locator('#board').boundingBox();expect(box).toBeTruthy();
+  const point=i=>({x:box.x+((i%8)+.5)*box.width/8,y:box.y+(Math.floor(i/8)+.5)*box.height/8});
+  for(const i of [27,28]){const p=point(i);if(info.project.name.startsWith('mobile'))await page.touchscreen.tap(p.x,p.y);else await page.mouse.click(p.x,p.y);}
+  await expect.poll(async()=>Number((await page.locator('#score').textContent()).replace(/,/g,'')),{timeout:20000}).toBeGreaterThan(0);
+  await page.screenshot({path:info.outputPath('crystal-practice.png')});
+  await page.locator('#practiceReset').click();await expect(page.locator('#score')).toHaveText('0');
+  await page.locator('#practiceExit').click();await expect(page.locator('#menu')).toBeVisible();
+  expect(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('crystal-pop-best-')).map(k=>[k,localStorage.getItem(k)]))).toEqual(before);
+  expect(await page.evaluate(()=>window.__practiceCalls)).toEqual([]);
+  expect(errors).toEqual([]);
+});
 for (const game of games) {
   test(game.id + ' boot smoke', async ({ page }, info) => {
     const errors = [], missing = [];

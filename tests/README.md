@@ -63,3 +63,5 @@ npm --prefix tests run verify
 第3段階第二弾では操作監査にガンマンの5試行の表示、ドボンの全11択復習（ドボン1つ）、2択終了時の復習入口を追加。これらは表示・操作の検証であり、全問題の事実確認や実機の公平性を保証しない。
 
 quiz-bank.test.mjs は実際のクイズ全データを隔離したNode VMで読み込み、ID・選択肢・正解キー・難易度・説明の整合性、深海の10問選択を検査する。正解の事実性は別途出典確認が必要。
+
+第5段階：crystal-practice.test.cjs で5種の練習配置と競技モードの独立性を検査。smokeのcrystal practice is isolated and repeatableで実際の入力・加点・再配置・退出・記録呼出しの不変性を検査する。
