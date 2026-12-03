@@ -42,8 +42,8 @@ function practiceSummary(){
  const dots=hits.map(({x,y})=>'<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="5"/>').join('');
  return '<figure class="practice-landings"><svg viewBox="-180 -180 360 360" aria-hidden="true">'+
    '<circle class="practice-rim" r="170"/><circle class="practice-guide" r="'+boardSize.bull+'"/>'+
-   '<circle class="practice-guide" r="'+boardSize.innerBull+'"/>'+dots+(hits.length?'<path stroke="#ffdc76" stroke-width="2" d="M '+(mx-9)+' '+my+' h 18 M '+mx+' '+(my-9)+' v 18"/>':'')+'</svg>'+
-   '<figcaption>着弾分布<small>全'+practiceLandings.length+'投 · 盤外'+(practiceLandings.length-hits.length)+'投 · 盤内 '+rate+'%'+(scatter===null?'':' · ばらつき '+scatter+' mm')+'</small></figcaption></figure>';
+   '<circle class="practice-guide" r="'+boardSize.innerBull+'"/>'+[boardSize.tripleIn,boardSize.tripleOut,boardSize.doubleIn].map(r=>'<circle r="'+r+'" fill="none" stroke="#a8b6be" stroke-opacity=".5" stroke-width=".8"/>').join('')+nums.map((n,i)=>{const a=(i-.5)*rad,b=i*rad;return '<line x1="'+(Math.sin(a)*boardSize.bull)+'" y1="'+(-Math.cos(a)*boardSize.bull)+'" x2="'+(Math.sin(a)*170)+'" y2="'+(-Math.cos(a)*170)+'" stroke="#a8b6be" stroke-opacity=".45" stroke-width=".8"/><text x="'+(Math.sin(b)*157)+'" y="'+(-Math.cos(b)*157+3)+'" text-anchor="middle" font-size="9" fill="#d3e1e9">'+n+'</text>'}).join('')+dots+(hits.length?'<path stroke="#ffdc76" stroke-width="2" d="M '+(mx-9)+' '+my+' h 18 M '+mx+' '+(my-9)+' v 18"/>':'')+'</svg>'+
+   '<figcaption>着弾分布<small>全'+practiceLandings.length+'投 · 盤外'+(practiceLandings.length-hits.length)+'投 · 盤内 '+rate+'%'+(scatter===null?'':' · ばらつき '+scatter+' mm')+(hits.length?' · 平均位置のブルからの距離 '+Math.round(Math.hypot(mx,my)/scaleMM)+' mm':'')+'</small></figcaption></figure>';
 }
 function end(w){
  window.asobiPlayer?.record('darts','clear');

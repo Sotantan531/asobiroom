@@ -9,7 +9,7 @@ const bands = [
   ['O',boardSize.tripleOut,boardSize.doubleIn,1], ['D',boardSize.doubleIn,170,2]
 ];
 function drawBoard(){
-  let svg='<defs><radialGradient id="rim"><stop offset=".8" stop-color="#171e24"/><stop offset=".96" stop-color="#2b373f"/><stop offset="1" stop-color="#10151a"/></radialGradient><pattern id="holes" width="4.1" height="3.7" patternUnits="userSpaceOnUse"><circle cx="1.2" cy="1.3" r=".88" fill="#041017" opacity=".5"/></pattern></defs>'+circle(205,'url(#rim)','#5d7380');
+  let svg='<defs><radialGradient id="rim"><stop offset=".8" stop-color="#171e24"/><stop offset=".96" stop-color="#2b373f"/><stop offset="1" stop-color="#10151a"/></radialGradient><pattern id="holes" width="4.1" height="3.7" patternUnits="userSpaceOnUse"><circle cx="1.2" cy="1.3" r=".88" fill="#041017" opacity=".5"/></pattern><radialGradient id="boardLight" cx="34%" cy="22%" r="90%"><stop offset="0" stop-color="#fff" stop-opacity=".13"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#050b10" stop-opacity=".21"/></radialGradient></defs>'+circle(205,'url(#rim)','#5d7380');
   nums.forEach((n,i)=>{
     const paint=BOARD_THEMES[boardTheme],ink=i%2?paint.green:paint.red;
     svg+='<path class="led rim" data-n="'+n+'" style="--delay:'+i*22+'ms" fill="'+ink+'" d="'+wedge(194.8,200.8,i)+'"/>';
@@ -26,7 +26,7 @@ function drawBoard(){
   });
   for(const [key,r,color] of [['SB',boardSize.bull,BOARD_THEMES[boardTheme].green],['DB',boardSize.innerBull,BOARD_THEMES[boardTheme].red]])
     svg+='<circle class="led" id="led-'+key+'" data-n="25" data-score="50" r="'+r+'" fill="'+color+'" stroke="#152028"/>';
-  $('board').innerHTML=svg+circle(170,'url(#holes)')+'<g id="pins"></g><g id="moving"></g>';
+  $('board').innerHTML=svg+circle(170,'url(#holes)')+circle(170,'url(#boardLight)')+'<g id="pins"></g><g id="moving"></g>';
 }
 function hit(x,y){
   const r=Math.hypot(x,y);
