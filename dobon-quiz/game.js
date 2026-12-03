@@ -3,6 +3,7 @@ const ROUND_MS=80000;
 const tiers=['簡単','ふつう','難しい'];
 const priors=[.38,.74,.86,.43,.92,.45,.62,.34,.7,.56,.82,.9,.39,.65,.46,.78,...extraQuestions.map(q=>q[2]),...addedRatings];
 let stats=[],seen=new Set(),level=0,index,round,phase='menu',count,remaining,deadline,interval,audio;
+const SEEN_KEY='asobiroom.dobon.seen.v1';try{const saved=JSON.parse(localStorage.getItem(SEEN_KEY)||'[]');if(Array.isArray(saved))seen=new Set(saved.filter(i=>Number.isInteger(i)&&i>=0&&i<bank.length))}catch{}
 const bgm=new window.DobonRecordedBgm(()=>audio,()=>Math.max(0,deadline-performance.now()));
 let bgmMuted=false;
 try{bgmMuted=localStorage.getItem('asobiroom.dobon.bgm-muted')==='true'}catch{}
@@ -104,7 +105,7 @@ function start(){
  let available=candidates.filter(i=>!seen.has(i));
  if(!available.length){pool.forEach(i=>seen.delete(i));available=candidates}
  clearInterval(interval);
- index=available[Math.floor(Math.random()*available.length)];seen.add(index);round=crypto.randomUUID();
+ index=available[Math.floor(Math.random()*available.length)];seen.add(index);try{localStorage.setItem(SEEN_KEY,JSON.stringify([...seen]))}catch{}round=crypto.randomUUID();
  const q=bank[index];['menu','intro','hint'].forEach(id=>el(id).hidden=true);el('start').hidden=el('home').hidden=false;
  el('result').replaceChildren();el('genre').textContent=tiers[level]+' ｜ '+q[0];el('prompt').textContent=q[1]+'を選べ。(不正解は1つ)';
  const words=q[2].split(' '),buttons=words.map((word,j)=>{const b=document.createElement('button'),note=document.createElement('span');note.className='note';b.className='tile';b.dataset.word=word;b.append(note,word);b.onclick=()=>select(b,j);return b});

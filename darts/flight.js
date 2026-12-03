@@ -162,6 +162,6 @@ function installThrow(){
     swipeFlight(heldTip(p),vx,vy);
   };
   stage.onlostpointercapture=stage.onpointercancel=e=>{
-    if(gesture?.id===e.pointerId){gesture=null;$('moving').innerHTML=''}
+    if(gesture?.id===e.pointerId){gesture=null;$('moving').innerHTML='';$('swipeHint').textContent='投球キャンセル · 操作が中断されました'}
   };
 }

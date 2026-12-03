@@ -1365,7 +1365,10 @@ function setupArchive(questions, scenes, getStats, showArea) {
   function buildQuestionSet(){
     const previous = getUsedIds();
     const used = new Set(Array.isArray(previous) ? previous : []);
+    const roundUsed = new Set();
     function draw(pool, count, avoidCategoryRepeats = false){
+      if(count<=0)return [];
+      pool=[...new Map(pool.filter(q=>!roundUsed.has(q.id)).map(q=>[q.id,q])).values()];
       const available = pool.filter(q => !used.has(q.id));
       const availableCount = avoidCategoryRepeats
         ? new Set(available.map(q => q.category)).size
@@ -1386,7 +1389,7 @@ function setupArchive(questions, scenes, getStats, showArea) {
       if(picked.length < count){
         picked.push(...shuffled.filter(q => !picked.includes(q)).slice(0, count - picked.length));
       }
-      for(const q of picked) used.add(q.id);
+      for(const q of picked){used.add(q.id);roundUsed.add(q.id)}
       return picked;
     }
     const trivia = triviaGroups.flatMap(group => draw(group, 1));
@@ -1395,9 +1398,11 @@ function setupArchive(questions, scenes, getStats, showArea) {
     const broadcast = draw(broadcastPool, 2, true);
     const practice = draw(practicePool, 1);
     const general = draw(generalPool, TOTAL_ROUNDS - trivia.length - broadcast.length - practice.length, true);
+    const fillers=draw(questionPool,Math.max(0,TOTAL_ROUNDS-roundUsed.size));
     const [first, ...rest] = shuffle(broadcast);
+    const remaining=shuffle([...rest,...trivia,...general,...practice,...fillers]);
     setUsedIds([...used]);
-    return [first, ...shuffle([...rest, ...trivia, ...general, ...practice])];
+    return (first?[first,...remaining]:remaining).slice(0,TOTAL_ROUNDS);
   }
   function answerString(q=current, z=zeroCount){
     return q ? q.base + '0'.repeat(z) : '';

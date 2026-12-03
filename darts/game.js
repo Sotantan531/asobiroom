@@ -37,11 +37,13 @@ function mark(p,n){return ['–','／','×','◎'][marks[p][n]||0]}
 function practiceSummary(){
  if(!practiceLandings.length)return '';
  const hits=practiceLandings.filter(({x,y})=>Math.hypot(x,y)<=boardSize.edge);
+ const rate=Math.round(100*hits.length/practiceLandings.length),mx=hits.length?hits.reduce((a,p)=>a+p.x,0)/hits.length:0,my=hits.length?hits.reduce((a,p)=>a+p.y,0)/hits.length:0;
+ const scatter=hits.length>=2?Math.round(Math.sqrt(hits.reduce((a,p)=>a+(p.x-mx)**2+(p.y-my)**2,0)/hits.length)/scaleMM):null;
  const dots=hits.map(({x,y})=>'<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="5"/>').join('');
  return '<figure class="practice-landings"><svg viewBox="-180 -180 360 360" aria-hidden="true">'+
    '<circle class="practice-rim" r="170"/><circle class="practice-guide" r="'+boardSize.bull+'"/>'+
-   '<circle class="practice-guide" r="'+boardSize.innerBull+'"/>'+dots+'</svg>'+
-   '<figcaption>着弾分布<small>全'+practiceLandings.length+'投 · 盤外'+(practiceLandings.length-hits.length)+'投</small></figcaption></figure>';
+   '<circle class="practice-guide" r="'+boardSize.innerBull+'"/>'+dots+(hits.length?'<path stroke="#ffdc76" stroke-width="2" d="M '+(mx-9)+' '+my+' h 18 M '+mx+' '+(my-9)+' v 18"/>':'')+'</svg>'+
+   '<figcaption>着弾分布<small>全'+practiceLandings.length+'投 · 盤外'+(practiceLandings.length-hits.length)+'投 · 盤内 '+rate+'%'+(scatter===null?'':' · ばらつき '+scatter+' mm')+'</small></figcaption></figure>';
 }
 function end(w){
  window.asobiPlayer?.record('darts','clear');
