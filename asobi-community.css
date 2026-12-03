@@ -26,3 +26,13 @@
 [data-frame=admin-eclipse]{--frame-ring:#f6c87f;--frame-glow:#b477ff;border:4px double #f6c87f!important;background:linear-gradient(140deg,#302044,#111326)!important;box-shadow:0 0 14px #bb83ff88!important;border-radius:50%!important}
 .arcade-backup{margin-top:16px;padding:12px;border:1px solid #57778a;border-radius:12px;background:#10293d}.arcade-backup summary{cursor:pointer;font-size:12px;font-weight:800;color:#d8edf0}.arcade-backup textarea{display:block;width:100%;resize:vertical;min-height:65px;margin:7px 0;padding:9px;border:1px solid #64869a;border-radius:8px;background:#092036;color:#e5f4f7;font:12px/1.6 ui-monospace,monospace;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}.arcade-backup button,.arcade-backup a{display:inline-block;margin-top:9px;border:1px solid #73b1b1!important;border-radius:8px!important;background:#234c5d!important;color:#def7f1!important;padding:8px 10px!important;font-size:11px!important;font-weight:700!important;text-decoration:none}.arcade-backup-actions{display:flex;flex-wrap:wrap;gap:8px}.arcade-backup button:disabled{opacity:.5;cursor:wait}#arcadeSessionStatus{color:#f2d79b}
 .arcade-backup .arcade-small{color:#c4d8e3!important}.arcade-backup .arcade-label{color:#e2f0f1!important}.arcade-backup summary{color:#e1f1f3!important}#arcadeSessionStatus{color:var(--as-muted,#6b7985)!important}.arcade-frame-option[aria-pressed=true]{background:#245b65!important;color:#fff!important}.arcade-frame-option small{color:inherit!important}
+
+/* Profile record summary: no additional storage or server data. */
+.arcade-profile-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:14px 0}
+.arcade-profile-metrics>div{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;padding:10px 4px;border:1px solid #526b80;border-radius:10px}
+.arcade-profile-metrics strong{font-size:clamp(14px,2.2vw,20px);font-variant-numeric:tabular-nums;white-space:nowrap}
+.arcade-profile-metrics small{font-size:10px;text-align:center}
+.arcade-game-history summary{cursor:pointer;font-size:13px;font-weight:700;padding:10px 2px}
+.arcade-history-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:42px;padding:8px 2px;border-bottom:1px solid #71859a55;color:inherit;font-size:12px;text-decoration:none}
+.arcade-history-row strong{white-space:nowrap;font-variant-numeric:tabular-nums}
+.arcade-history-row:focus-visible{outline:2px solid currentColor;outline-offset:2px}
