@@ -175,6 +175,43 @@ test('phase 6: community period and offline status remain consistent', async ({p
   await expect(page.locator('#arcadeLeaderboard')).not.toContainText('月間テスト');
 });
 
+
+test('phase 7: result sharing keeps independent controls and valid links for all games',async ({page})=>{
+  await page.goto('/');
+  await page.addScriptTag({url:local+'/asobi-share.js'});
+  await page.evaluate(()=>{
+    Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>{window.__sharedText=value;}}});
+    Object.defineProperty(navigator,'share',{configurable:true,value:async()=>{throw new Error('unavailable');}});
+    const host=document.createElement('section');host.id='shareTestFixture';
+    document.body.append(host);
+    for(const id of ['shareA','shareB']){const el=document.createElement('p');el.id=id;host.append(el);}
+  });
+  for(const game of games){
+    await page.evaluate(id=>window.asobiShare.mount(document.querySelector('#shareA'),id,['TEST RESULT','123点']),game.id);
+    const controls=page.locator('#shareA + .asobi-share-result');
+    await expect(controls.getByRole('button')).toHaveCount(3);
+    await controls.getByRole('button',{name:'結果を共有',exact:true}).click();
+    await expect.poll(()=>page.evaluate(()=>window.__sharedText)).toContain('https://asobiroom.net'+game.href);
+    await expect.poll(()=>page.evaluate(()=>window.__sharedText)).toContain('123点');
+  }
+  await page.evaluate(()=>window.asobiShare.mount(document.querySelector('#shareB'),'bowling',['TEST SECOND']));
+  await expect(page.locator('#shareTestFixture .asobi-share-result')).toHaveCount(2);
+  await page.evaluate(()=>window.asobiShare.remove(document.querySelector('#shareA')));
+  await expect(page.locator('#shareTestFixture .asobi-share-result')).toHaveCount(1);
+  await expect(page.locator('#shareB + .asobi-share-result')).toBeVisible();
+});
+test('phase 7: Gunman sound button state matches its persisted preference',async ({page})=>{
+  await page.goto('/gunman.html');
+  const mute=page.locator('#mute');
+  await expect(mute).toHaveAttribute('aria-pressed','true');
+  await mute.click();
+  await expect(mute).toHaveAttribute('aria-pressed','false');
+  await page.reload();
+  await expect(mute).toHaveAttribute('aria-pressed','false');
+  await mute.click();
+  await expect(mute).toHaveAttribute('aria-pressed','true');
+});
+
 for (const game of games) {
   test(game.id + ' boot smoke', async ({ page }, info) => {
     const errors = [], missing = [];
