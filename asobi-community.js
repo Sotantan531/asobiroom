@@ -23,7 +23,7 @@
       </article>
       <article class="arcade-card"><div class="arcade-card-top"><h3>📅 今日のミッション</h3><span class="arcade-chip" id="arcadeMissionDate"></span></div><p class="arcade-muted">毎日0時（日本時間）に新しいミッション！ 達成したら受け取ろう。</p><div id="arcadeMissions" class="arcade-missions"></div></article>
       <article class="arcade-card"><div class="arcade-card-top"><h3>🏆 実績コレクション</h3><span class="arcade-chip" id="arcadeAchievementCount">0 / 7</span></div><p class="arcade-muted">遊びながらトロフィーを集めよう。未獲得の実績もチェック！</p><div class="arcade-achievements" id="arcadeAchievements"></div></article>
-      <article class="arcade-card" id="arcadeRankings"><div class="arcade-card-top"><h3>🥇 みんなの総合ランキング</h3><button type="button" class="arcade-reload" id="arcadeReload">↻ 更新</button></div><div class="arcade-periods" role="group" aria-label="ランキング期間"><button type="button" data-period="week" aria-pressed="true">今週</button><button type="button" data-period="month" aria-pressed="false">今月</button><button type="button" data-period="all" aria-pressed="false">累計</button></div><div id="arcadeLeaderboard" class="arcade-leaderboard" aria-live="polite">読み込み中…</div><p class="arcade-small">ランキングXPはサーバーで集計したプレイ・クリアの経験値です。ミッション報酬や1日の集計上限により、プロフィールのレベル用XPとは異なる場合があります。プロフィールで新規参加を停止できます。</p><p class="arcade-small"><a href="/contact.html">不適切な名前の通報・削除依頼はこちら</a></p></article>
+      <article class="arcade-card" id="arcadeRankings"><div class="arcade-card-top"><h3>🥇 みんなの総合ランキング</h3><button type="button" class="arcade-reload" id="arcadeReload">↻ 更新</button></div><div class="arcade-periods" role="group" aria-label="ランキング期間"><button type="button" data-period="week" aria-pressed="true">今週</button><button type="button" data-period="month" aria-pressed="false">今月</button><button type="button" data-period="all" aria-pressed="false">累計</button></div><p class="arcade-small" id="arcadeNetworkStatus" role="status">ランキングを取得中…</p><div id="arcadeLeaderboard" class="arcade-leaderboard" aria-live="polite">読み込み中…</div><p class="arcade-small">ランキングXPはサーバーで集計したプレイ・クリアの経験値です。ミッション報酬や1日の集計上限により、プロフィールのレベル用XPとは異なる場合があります。プロフィールで新規参加を停止できます。</p><p class="arcade-small"><a href="/contact.html">不適切な名前の通報・削除依頼はこちら</a></p></article>
       <article class="arcade-card"><div class="arcade-card-top"><h3>📡 みんなのプレイ速報</h3><span class="arcade-live">● LIVE</span></div><div class="arcade-feed" id="arcadeFeed" aria-live="polite">読み込み中…</div><p class="arcade-small">最近のプレイ開始を表示します。クリアの速報は表示しません。</p><p class="arcade-small"><a href="/contact.html">表示内容を通報する</a></p></article>
       <article class="arcade-card arcade-pwa"><div class="arcade-card-top"><h3>📱 ホーム画面から遊ぼう</h3><span class="arcade-chip">APP MODE</span></div><div class="arcade-app-mark">🚪</div><p>asobiroomをホーム画面に追加すると、アプリのようにすぐ開けるよ。</p><button type="button" class="arcade-install" id="arcadeInstall">ホーム画面に追加する方法</button><p class="arcade-small" id="arcadeInstallHelp">iPhoneはSafariの「共有」→「ホーム画面に追加」。Androidはブラウザのメニューから追加できます。</p><p class="arcade-small">ゲームの利用にはインターネット接続が必要な場合があります。</p></article>
     </div><p class="arcade-disclaimer">※ XPと実績はブラウザに保存されます。ランキングは自己申告のプレイイベントによるカジュアルな集計で、厳密な競技記録ではありません。</p>`;
@@ -40,6 +40,8 @@
   };
   const gameIcons = player.GAMES;
   let period = 'week', lastFeed = [], lastRanks = [], loading = false, pendingRefresh = false, lastRefresh = 0;
+  const rankingsByPeriod = new Map();
+  let feedLoaded = false;
 
   function render() {
     const me=player.get();$('#arcadeSessionStatus').textContent=me.loggedOut?'ほかの端末へ引き継がれたためログアウトしました。キーで復元するか、新しいゲストで始めてください。':'この端末で接続中 · プロフィールは自動保存';$('#arcadeBackupCreate').disabled=!!me.loggedOut;$('#arcadeStartGuest').hidden=!me.loggedOut;$('#arcadeProfileForm button').disabled=!!me.loggedOut;
@@ -51,7 +53,7 @@
     $('#arcadeXp').textContent = 'レベル用 '+number(me.xp) + ' XP · ' + number(me.starts) + ' プレイ';
     const width = 100 * (me.xp - me.currentLevelXp) / (me.nextLevelXp - me.currentLevelXp);
     $('#arcadeXpFill').style.width = Math.max(0, Math.min(width, 100)) + '%';
-    $('#arcadeXpBar').setAttribute('aria-valuenow', String(Math.round(width)));
+    $('#arcadeXpBar').setAttribute('aria-valuenow', String(Math.round(Math.max(0,Math.min(width,100)))));
     $('#arcadeNextLevel').textContent = 'レベル ' + (me.level + 1) + ' まで ' + number(me.nextLevelXp - me.xp) + ' XP';
     if (document.activeElement !== $('#arcadeName')) $('#arcadeName').value = me.name;
     $('#arcadeAvatars').replaceChildren();
@@ -112,8 +114,9 @@
   }
   function feedView() {
     const area = $('#arcadeFeed'); area.replaceChildren();
-    if (!lastFeed.length) { area.append(node('p', 'arcade-empty', '公開プレイの速報はまだありません。')); return; }
-    for(const item of lastFeed.filter(item=>item.action==='start')){
+    const visible = lastFeed.filter(item=>item && item.action==='start' && gameIcons[item.game] && Number.isFinite(new Date(item.created).getTime()));
+    if (!visible.length) { area.append(node('p', 'arcade-empty', '公開プレイの速報はまだありません。')); return; }
+    for(const item of visible){
       const game = gameIcons[item.game]; if (!game) continue;
       const row = node('div', 'arcade-feed-item');
       row.append(publicAvatar('arcade-feed-icon', item.avatar));
@@ -128,16 +131,28 @@
     if (loading) { pendingRefresh = true; return; }
     loading = true;
     const requestedPeriod = period;
-    $('#arcadeLeaderboard').textContent = 'ランキングを取得中…';
+    $('#arcadeNetworkStatus').textContent = '更新中…';
+    if (rankingsByPeriod.has(requestedPeriod)) {
+      lastRanks = rankingsByPeriod.get(requestedPeriod); rankView();
+    } else $('#arcadeLeaderboard').textContent = 'ランキングを取得中…';
     try {
       await player.flush();
       const data = await player.community(requestedPeriod);
-      lastRanks = Array.isArray(data.leaderboard) ? data.leaderboard : [];
-      lastFeed = Array.isArray(data.feed) ? data.feed : [];
-      rankView(); feedView(); lastRefresh=Date.now();
+      const ranks = Array.isArray(data.leaderboard) ? data.leaderboard.filter(r=>r && Number.isFinite(Number(r.xp))) : [];
+      rankingsByPeriod.set(requestedPeriod, ranks);
+      if (period === requestedPeriod) {
+        lastRanks = ranks; rankView();
+        lastFeed = Array.isArray(data.feed) ? data.feed : [];
+        feedLoaded = true; feedView(); lastRefresh=Date.now();
+        $('#arcadeNetworkStatus').textContent = '更新：' + new Date(lastRefresh).toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Tokyo'}) + '（日本時間）';
+      }
     } catch {
-      $('#arcadeLeaderboard').textContent = 'いまはランキングに接続できません。後で更新してね。';
-      if (!lastFeed.length) $('#arcadeFeed').textContent = '速報を取得できませんでした。';
+      if (period === requestedPeriod) {
+        const cached = rankingsByPeriod.has(requestedPeriod);
+        $('#arcadeNetworkStatus').textContent = cached ? '接続できません。前回取得したランキングを表示中。' : '接続できません。更新をお試しください。';
+        if (!cached) $('#arcadeLeaderboard').textContent = 'ランキングを取得できませんでした。';
+        if (!feedLoaded) $('#arcadeFeed').textContent = '速報を取得できませんでした。';
+      }
     } finally {
       loading = false;
       if (pendingRefresh || period !== requestedPeriod) { pendingRefresh = false; void refresh(); }
@@ -155,6 +170,9 @@
   });
   hub.querySelectorAll('[data-period]').forEach(button => button.addEventListener('click', () => {
     period = button.dataset.period;
+    if (rankingsByPeriod.has(period)) { lastRanks = rankingsByPeriod.get(period); rankView(); }
+    else $('#arcadeLeaderboard').textContent = 'ランキングを取得中…';
+    $('#arcadeNetworkStatus').textContent = '更新中…';
     hub.querySelectorAll('[data-period]').forEach(other => other.setAttribute('aria-pressed', String(other === button)));
     void refresh();
   }));
