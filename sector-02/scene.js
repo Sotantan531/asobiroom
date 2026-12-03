@@ -93,9 +93,9 @@ function cpuScene(objects,eye,forward,flash,time,scare){
  for(let y=y0;y<=y1;y++){let u=ax*(x0-c[0])+ay*(y-c[1]),v=bx*(x0-c[0])+by*(y-c[1]);for(let x=x0;x<=x1;x++,u+=ax,v+=bx){const w=1-u-v;if(u<0||v<0||w<0)continue;const iz=u*a[2]+v*b[2]+w*c[2],k=y*W+x;if(iz>zbuffer[k]){zbuffer[k]=iz;pixels[k]=packed;}}}}
  }}ctx.putImageData(image,0,0);
 }
-function adaptiveSceneScale(){let last=0,seconds=0,frames=0,scale=1;return()=>{const now=performance.now(),dt=(now-last)/1000;last=now;if(dt<=0||dt>1.5){seconds=frames=0;return scale}seconds+=dt;frames++;if(seconds>=2){const fps=frames/seconds;scale=Math.min(scale,fps<14?.5:fps<25?.7:fps<40?.85:1);seconds=frames=0}return scale}}
+function adaptiveSceneScale(){let last=0,seconds=0,frames=0,scale=1;return()=>{const now=performance.now(),dt=(now-last)/1000;last=now;if(dt<=0||dt>1.5){seconds=frames=0;return scale}seconds+=dt;frames++;if(seconds>=1.2&&frames>=4){const fps=frames/seconds;scale=Math.min(scale,fps<14?.5:fps<25?.7:fps<40?.85:1);seconds=frames=0}return scale}}
 const qualityScale=adaptiveSceneScale();let cpuLast=-1000,cpuKey='';function render(opts){const {time=0,yaw=0,reveal=null,menu=false,scare=0,escape=0,motion=1,progress=0}=opts;
- const rect=canvas.getBoundingClientRect(),ratio=(gl?Math.min(devicePixelRatio||1,1.5):Math.min(1,(menu?800:480)/Math.max(1,rect.width),(menu?550:360)/Math.max(1,rect.height)))*(menu?1:qualityScale());
+ const rect=canvas.getBoundingClientRect(),ratio=(gl?Math.min(devicePixelRatio||1,1.15,1000/Math.max(1,rect.width),780/Math.max(1,rect.height)):Math.min(1,(menu?800:480)/Math.max(1,rect.width),(menu?550:360)/Math.max(1,rect.height)))*(menu?1:qualityScale());
  const w=Math.max(1,Math.round(rect.width*ratio)),h=Math.max(1,Math.round(rect.height*ratio));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
  let eye=[0,1.68,2.5],forward=[Math.sin(yaw),-.018,-Math.cos(yaw)],objects=[{mesh:main,model:identity()},{mesh:door,model:matrixMultiply(translate(-.82,0,-1.49),rotateY(Math.min(1,escape/.30)*1.9))}],flash=reveal?2.6:0;
  if(progress>0&&!menu){const seam=translate(.825,0,.12);seam[5]=.15+.85*Math.min(1,progress/100);objects.push({mesh:doorGlow,model:seam});}
