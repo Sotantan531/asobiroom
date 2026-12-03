@@ -94,7 +94,7 @@ function cpuScene(objects,eye,forward,flash,time,scare){
  }}ctx.putImageData(image,0,0);
 }
 function adaptiveSceneScale(){let last=0,seconds=0,frames=0,scale=1;return()=>{const now=performance.now(),dt=(now-last)/1000;last=now;if(dt<=0||dt>1.5){seconds=frames=0;return scale}seconds+=dt;frames++;if(seconds>=1.2&&frames>=4){const fps=frames/seconds;scale=Math.min(scale,fps<14?.5:fps<25?.7:fps<40?.85:1);seconds=frames=0}return scale}}
-const qualityScale=adaptiveSceneScale();let cpuLast=-1000,cpuKey='';function render(opts){const {time=0,yaw=0,reveal=null,menu=false,scare=0,escape=0,motion=1,progress=0}=opts;
+const qualityScale=adaptiveSceneScale();let cpuLast=-1000,cpuKey='',gpuIdleTime=-Infinity,gpuIdleKey='';function render(opts){const {time=0,yaw=0,reveal=null,menu=false,scare=0,escape=0,motion=1,progress=0}=opts;
  const rect=canvas.getBoundingClientRect(),ratio=(gl?Math.min(devicePixelRatio||1,1.15,1000/Math.max(1,rect.width),780/Math.max(1,rect.height)):Math.min(1,(menu?800:480)/Math.max(1,rect.width),(menu?550:360)/Math.max(1,rect.height)))*(menu?1:qualityScale());
  const w=Math.max(1,Math.round(rect.width*ratio)),h=Math.max(1,Math.round(rect.height*ratio));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
  let eye=[0,1.68,2.5],forward=[Math.sin(yaw),-.018,-Math.cos(yaw)],objects=[{mesh:main,model:identity()},{mesh:door,model:matrixMultiply(translate(-.82,0,-1.49),rotateY(Math.min(1,escape/.30)*1.9))}],flash=reveal?2.6:0;
@@ -104,6 +104,11 @@ const qualityScale=adaptiveSceneScale();let cpuLast=-1000,cpuKey='';function ren
  if(reveal){objects.push({mesh:ghost,model:matrixMultiply(translate(reveal.side*reveal.distance,0,2.5),rotateY((reveal.side===-1?PI/2:-PI/2)+(reveal.turn||0)))});}
  if(scare>0){const age=scare-.0001,rush=.64+.94*Math.exp(-age*10),shake=Math.exp(-age*5)*.03*motion;eye=[Math.sin(age*70)*shake,2.16+Math.cos(age*83)*shake,2.5];forward=[0,-.025,-1];objects=[{mesh:ghost,model:translate(0,0,2.5-rush-.15)}];flash=2.4;}
  if(!gl){const key=[w,h,Math.round(yaw*50),menu,Math.round(scare*12),Math.round(escape*30),Math.floor(progress/20),reveal?reveal.side+':'+Math.round(reveal.distance*10)+':'+Math.round((reveal.turn||0)*10):''].join('|');if(key===cpuKey)return;if(time-cpuLast<1/24&&!scare&&!reveal)return;cpuKey=key;cpuLast=time;cpuScene(objects,eye,forward,flash,time,scare>0);frames++;return;}
+ // When no monster, escape or scare animation is visible, the room is almost static.
+ // Redraw immediately on view/progress/size changes; otherwise update ambient lighting at 12fps.
+ const idleKey=[w,h,Math.round(yaw*250),menu,Math.floor(progress)].join('|');
+ if(!reveal&&!scare&&!escape){if(idleKey===gpuIdleKey&&time>=gpuIdleTime&&time-gpuIdleTime<1/12)return;gpuIdleTime=time;gpuIdleKey=idleKey;}
+ else{gpuIdleKey='';gpuIdleTime=-Infinity;}
  gl.viewport(0,0,w,h);gl.clearColor(.008,.009,.014,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);const pv=matrixMultiply(perspective(73*PI/180,w/h,.08,95),lookAt(eye,eye.map((x,k)=>x+forward[k])));
  gl.uniformMatrix4fv(loc.PV,false,pv);gl.uniform3fv(loc.Eye,eye);gl.uniform3fv(loc.Forward,forward);gl.uniform1f(loc.Flash,flash);gl.uniform1f(loc.Time,time);
  for(const o of objects){gl.uniformMatrix4fv(loc.Model,false,o.model);gl.uniform1f(loc.Ghost,o.mesh===ghost?1:0);o.mesh.draw();}frames++;
