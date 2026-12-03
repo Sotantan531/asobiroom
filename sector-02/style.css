@@ -51,3 +51,7 @@
 #lockPanel{top:auto;bottom:max(174px,calc(env(safe-area-inset-bottom) + 162px));transform:translateX(-50%);left:50%}
 @media(max-height:740px) and (orientation:portrait){#lockPanel{width:210px;padding:6px 9px}.padlock{width:145px;padding-top:26px;margin:4px auto}.lock-shackle{left:28px;width:89px;height:64px;border-width:11px}.lock-body{padding:4px}#track.dial{width:133px;height:133px}.dial-label{bottom:30px}.lock-note{display:none}}
 @media(max-height:560px) and (orientation:landscape){#controls{left:auto;right:12px;transform:none;width:min(340px,46vw);bottom:12px}#lockPanel{left:12px;bottom:12px;transform:none;width:180px}#controls [data-view]{min-height:42px}#controls #action,#controls #charge{min-height:48px}#centralProgress{top:12px;width:min(280px,36vw)}#viewLabel{top:74px}#message{top:94px}}
+
+.direction-cue{position:absolute;top:32%;left:50%;transform:translateX(-50%);margin:0;padding:7px 12px;background:#14101de8;color:#fff3d1;border:1px solid #b7a48b;border-radius:7px;text-align:center;font-size:13px;pointer-events:none}
+
+.practice-meter{position:relative;height:22px;border:1px solid #8a739d;border-radius:5px;background:linear-gradient(90deg,#262031 var(--target-start,45.75%),#ead083 var(--target-start,45.75%) var(--target-end,54.25%),#262031 var(--target-end,54.25%));overflow:hidden}.practice-meter i{display:block;position:absolute;top:0;bottom:0;width:3px;background:#fff;box-shadow:0 0 6px #fff}#practiceResult{min-height:2em}

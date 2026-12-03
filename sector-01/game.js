@@ -4,18 +4,35 @@ let p,hunters=[],state='menu',switches=[],clock=0,angle=0,pitch=0,last=0,foot=0,
 const world=renderer(canvas),cover=renderer($('#cover'));
 function titleArt(){cover?.([15.32,1.56,4.98],.10,-.06,[{x:15.65,z:6.24,heading:.12}],[],true)}
 requestAnimationFrame(titleArt);window.addEventListener('resize',()=>{if(state==='menu')titleArt()});
-function tone(freq,len,vol,type='sine'){if(!sound||!ac)return;let o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(freq,ac.currentTime);o.frequency.exponentialRampToValueAtTime(Math.max(20,freq*.52),ac.currentTime+len);g.gain.setValueAtTime(vol,ac.currentTime);g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+len);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+len)}
+function tone(freq,len,vol,type='sine',pan=0){
+  if(!sound||!ac)return;
+  const oscillator=ac.createOscillator(),gain=ac.createGain(),now=ac.currentTime;
+  oscillator.type=type;
+  oscillator.frequency.setValueAtTime(freq,now);
+  oscillator.frequency.exponentialRampToValueAtTime(Math.max(20,freq*.52),now+len);
+  gain.gain.setValueAtTime(vol,now);
+  gain.gain.exponentialRampToValueAtTime(.0001,now+len);
+  oscillator.connect(gain);
+  const spatial=pan!==0&&ac.createStereoPanner?.();
+  if(spatial){
+    spatial.pan.value=pan;
+    gain.connect(spatial).connect(ac.destination);
+    oscillator.onended=()=>{gain.disconnect();spatial.disconnect()};
+  }else gain.connect(ac.destination);
+  oscillator.start();
+  oscillator.stop(now+len);
+}
 $('.audio').onclick=()=>{sound=!sound;$('.audio').textContent='▥　 SOUND '+(sound?'ON':'OFF')};
 function openModal(title,copy,button,fn,back=true){window.asobiShare?.remove($('#copy'));dialog.querySelector('h2').textContent=title;$('#copy').innerHTML=copy;$('#confirm').textContent=button;$('#confirm').onclick=()=>{dialog.close();fn()};$('#back').hidden=!back;dialog.showModal()}
 function home(){state='menu';$('#hud').hidden=true;$('#menu').hidden=false;document.exitPointerLock?.();titleArt()}
 $('#back').onclick=()=>{dialog.close();home()};dialog.oncancel=e=>{e.preventDefault();if(state==='paused'||state==='menu')$('#confirm').click();else $('#back').click()};
 function inputsOff(){keys={};moveX=moveY=0;stickID=lookID=null;$('#stick i').style.transform=''}
 onkeydown=e=>{if(state!=='play')return;if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(e.code))e.preventDefault();keys[e.code]=true;if((e.code==='ShiftLeft'||e.code==='ShiftRight')&&!e.repeat)dash();if(e.code==='KeyR'&&!e.repeat)activateDetector();if(e.code==='KeyE'&&!e.repeat)use();if(e.code==='Escape'||e.code==='KeyP')pause()};onkeyup=e=>{keys[e.code]=false};
-const hud=$('#hud');hud.onpointerdown=e=>{if(state!=='play'||e.target.closest('button'))return;if(e.target.closest('#stick')){stickID=e.pointerId;hud.setPointerCapture(stickID);stick(e);return}if(e.pointerType==='mouse'&&!document.pointerLockElement){try{hud.requestPointerLock?.()?.catch(()=>{})}catch{}}lookID=e.pointerId;lastX=e.clientX;lastY=e.clientY;hud.setPointerCapture(e.pointerId)};
+const hud=$('#hud');hud.onpointerdown=e=>{if(state!=='play'||e.target.closest('button'))return;if(e.target.closest('#stick')){if(stickID!==null)return;stickID=e.pointerId;hud.setPointerCapture(stickID);stick(e);return}if(e.pointerType==='mouse'&&!document.pointerLockElement){try{hud.requestPointerLock?.()?.catch(()=>{})}catch{}}if(lookID!==null)return;lookID=e.pointerId;lastX=e.clientX;lastY=e.clientY;hud.setPointerCapture(e.pointerId)};
 function stick(e){let r=$('#stick').getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)/32,y=(e.clientY-r.top-r.height/2)/32,l=Math.max(1,Math.hypot(x,y));moveX=x/l;moveY=-y/l;$('#stick i').style.transform='translate('+moveX*29+'px,'+(-moveY*29)+'px)'}
 function look(x,y){const gain=prefs.sensitivity/100;angle+=x*.004*gain;pitch=Math.max(-.3,Math.min(.3,pitch-y*.002*gain*(prefs.invert?-1:1)))}
 hud.onpointermove=e=>{if(state!=='play')return;if(e.pointerId===stickID)stick(e);else if(document.pointerLockElement)look(e.movementX,e.movementY);else if(e.pointerId===lookID){look(e.clientX-lastX,e.clientY-lastY);lastX=e.clientX;lastY=e.clientY}};
-hud.onpointerup=hud.onpointercancel=e=>{if(e.pointerId===stickID){stickID=null;moveX=moveY=0;$('#stick i').style.transform=''}if(e.pointerId===lookID)lookID=null};
+hud.onpointerup=hud.onpointercancel=hud.onlostpointercapture=e=>{if(e.pointerId===stickID){stickID=null;moveX=moveY=0;$('#stick i').style.transform=''}if(e.pointerId===lookID)lookID=null};
 const dashDuration=3, dashCooldown=6;
 let dashEnds=0, dashReady=0;
 function updateDashButton(){
@@ -75,7 +92,7 @@ function count(){return switches.filter(s=>s.on).length}
 function setObjective(){let n=count();$('#objective').textContent=n===switches.length?'北門から脱出せよ':'庭園のスイッチを灯せ　'+n+' / '+switches.length}
 function say(text){$('#message').textContent=text;notice=3}
 function pause(){if(state!=='play')return;state='paused';inputsOff();document.exitPointerLock?.();openModal('一時停止','点灯済み　'+count()+' / '+switches.length,'探索を再開',()=>{state='play'})}
-$('#start').onclick=start;$('#pause').onclick=pause;document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+window.addEventListener('blur',inputsOff);$('#start').onclick=start;$('#pause').onclick=pause;document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 function end(win,spiked=false){state='end';if(win)window.asobiPlayer?.record('sector-09','clear');document.body.classList.remove('scare');document.exitPointerLock?.();inputsOff();if(win)tone(520,.8,.09);openModal(win?'脱出成功':spiked?'床の針に倒れた':'石像に捕まった',win?'すべての灯が夜霧に浮かび、鉄門が開いた。<br>脱出時間　'+Math.floor(clock/60)+'分 '+Math.floor(clock%60)+'秒':'点灯済み　'+count()+' / '+switches.length+'<br>'+(spiked?'赤く光った床から離れ、針が沈んでから渡ろう。':'石を擦る音が迫ったら振り返れ。石像は視界の中では動けない。'),'もう一度挑戦',start);window.asobiShare?.mount($('#copy'),'sector-01',[win?'脱出成功':'探索終了','点灯 '+count()+'/'+switches.length,'探索時間 '+Math.floor(clock)+' 秒'])}
 function sting(){if(!sound||!ac)return;let buf=ac.createBuffer(1,ac.sampleRate*.56,ac.sampleRate),v=buf.getChannelData(0);for(let i=0;i<v.length;i++)v[i]=(Math.random()*2-1)*Math.exp(-5*i/v.length);let src=ac.createBufferSource(),filter=ac.createBiquadFilter(),gain=ac.createGain();src.buffer=buf;filter.type='bandpass';filter.frequency.setValueAtTime(2400,ac.currentTime);filter.frequency.exponentialRampToValueAtTime(370,ac.currentTime+.52);gain.gain.value=.36;src.connect(filter).connect(gain).connect(ac.destination);src.start();tone(162,.76,.16,'sawtooth');tone(615,.43,.07,'square')}
 function caught(){state='scare';scareTime=0;inputsOff();document.exitPointerLock?.();document.body.classList.add('scare');sting()}
@@ -196,7 +213,13 @@ if(crowded)return;
 monster.x=nextX;monster.z=nextZ;
 if(l<=step&&target===monster.route[0])monster.route.shift();
 monster.heading=Math.atan2(monster.x-p.x,monster.z-p.z);
-let dist=Math.hypot(monster.x-p.x,monster.z-p.z);if(dist<7&&(monster.heard-=dt)<0){tone(78,.24,.105*(1-dist/8),'triangle');monster.heard=.48}if(dist<.52&&clearLine(monster,p))caught()}
+const offsetX=monster.x-p.x,offsetZ=monster.z-p.z,dist=Math.hypot(offsetX,offsetZ);
+if(dist<7&&(monster.heard-=dt)<0){
+  const side=offsetX*Math.cos(angle)-offsetZ*Math.sin(angle);
+  tone(78,.24,.105*(1-dist/8),'triangle',.85*side/Math.max(.52,dist));
+  monster.heard=.48;
+}
+if(dist<.52&&clearLine(monster,p))caught()}
 let stepWeight=0,nextLaugh=0;
 function distantLaugh(){
  if(!sound||!ac)return;

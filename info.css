@@ -1,21 +1,21 @@
 /* asobiroom サイト情報・ゲームガイド：ホームと同じロゴの色調 */
 :root {
   color-scheme: light;
-  --info-bg: #f6f6f1;
-  --info-card: #fffefa;
+  --info-bg: #eef2f8;
+  --info-card: #ffffff;
   --info-soft: #fff6df;
-  --info-text: #192f46;
+  --info-text: #172234;
   --info-sub: #526779;
   --info-line: #dbe3e4;
   --info-navy: #102b48;
-  --info-yellow: #ffe049;
+  --info-yellow: #ffd84a;
   --info-red: #ee625b;
 }
 @media(prefers-color-scheme: dark) {
   :root:not([data-asobi-theme="light"]) {
     color-scheme: dark;
-    --info-bg: #0b1829;
-    --info-card: #15283e;
+    --info-bg: #09111e;
+    --info-card: #121e2f;
     --info-soft: #1b354a;
     --info-text: #f3f7fc;
     --info-sub: #b2c4d2;
@@ -24,8 +24,8 @@
 }
 :root[data-asobi-theme="dark"] {
   color-scheme: dark;
-  --info-bg: #0b1829;
-  --info-card: #15283e;
+  --info-bg: #09111e;
+  --info-card: #121e2f;
   --info-soft: #1b354a;
   --info-text: #f3f7fc;
   --info-sub: #b2c4d2;
