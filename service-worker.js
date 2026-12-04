@@ -1,5 +1,5 @@
 /* Network-first PWA cache; never touches localStorage, IndexedDB or remote records. */
-const CACHE = 'asobiroom-shell-v21';
+const CACHE = 'asobiroom-shell-v22';
 const SHELL = ['/', '/asobi-config.js', '/asobi-brand.js', '/asobi-brand.css', '/asobi-player.js', '/asobi-activity.js', '/asobi-share.js', '/asobi-community.js', '/asobi-community.css', '/asobi-theme.css', '/asobi-theme.js', '/home-dashboard.js', '/home-dashboard.css', '/home-catalog.js', '/home-catalog.css', '/home-community.js', '/home-community.css', '/home-theme.js', '/home-theater.js', '/home-theater.css', '/manifest.webmanifest', '/icon-192.png'];
 const MAX_ENTRIES = 128;
 const MAX_ITEM_BYTES = 2 * 1024 * 1024;
