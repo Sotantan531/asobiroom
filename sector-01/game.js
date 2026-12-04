@@ -136,7 +136,7 @@ function updateDetector(){
   updateDetectorUI();
 }
 $('#detect').onclick=activateDetector;
-function start(){if(!world){openModal('3D描画を開始できません','WebGLを使用できるブラウザで開いてください。','戻る',home,false);return}if(!ac)try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch{}ac?.resume().catch(()=>{});wind(true);inputsOff();p={...spawn};tacticalPlayerField=null;tacticalAt=-1;travelHeading={x:0,z:1};hunters=hunterSites.map(([x,z],i)=>({x,z,role:['chase','flank','ambush'][i],closeUntil:0,planUntil:0,heading:0,face:0,expression:i,pose:0,frozen:false,route:[],goalCell:-1,heard:0}));switches=sampleSwitches();resetTraps(switches);resetDetector();nextLaugh=18+Math.random()*20;stepWeight=0;warned=false;clock=foot=pitch=phase=angle=0;dashEnds=dashReady=0;updateDashButton();state='play';window.asobiActivity?.play('sector-01');$('#menu').hidden=true;$('#hud').hidden=false;setObjective();say('水色の◆は探知器。近づくと拾えます。');tone(160,.4,.08)}
+function start(){if(!world){openModal('3D描画を開始できません','WebGLを使用できるブラウザで開いてください。','戻る',home,false);return}if(!ac)try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch{}ac?.resume().catch(()=>{});wind(true);inputsOff();p={...spawn};tacticalPlayerField=null;tacticalAt=-1;roleCheckAt=-1;primaryHunter=null;travelHeading={x:0,z:1};hunters=hunterSites.map(([x,z],i)=>({x,z,role:'chase',nearCommit:false,closeUntil:0,planUntil:0,heading:0,face:0,expression:i,pose:0,frozen:false,route:[],goalCell:-1,heard:0}));switches=sampleSwitches();resetTraps(switches);resetDetector();nextLaugh=18+Math.random()*20;stepWeight=0;warned=false;clock=foot=pitch=phase=angle=0;dashEnds=dashReady=0;updateDashButton();state='play';window.asobiActivity?.play('sector-01');$('#menu').hidden=true;$('#hud').hidden=false;setObjective();say('水色の◆は探知器。近づくと拾えます。');tone(160,.4,.08)}
 function count(){return switches.filter(s=>s.on).length}
 function setObjective(){let n=count();$('#objective').textContent=n===switches.length?'北の鉄門へ向かえ':'封印の欠片を回収　'+n+' / '+switches.length}
 function say(text){$('#message').textContent=text;notice=3}
@@ -185,8 +185,44 @@ function pathTo(a,b){
  const route=[];for(let id=last;id!==first;id=parents[id])route.push(tileCenter(id));route.reverse();if(!clearPassage(a,route[0],.18))route.unshift(tileCenter(first));if(distance(route[route.length-1],b)>.025&&clearPassage(route[route.length-1],b,.18))route.push({x:b.x,z:b.z});return route;
 }
 function navDistances(start,maxSteps=Infinity){const d=new Int32Array(navCount).fill(-1),q=new Int32Array(navCount);if(start<0)return {d,q,n:0};let n=1;d[start]=0;q[0]=start;for(let i=0;i<n;i++){const id=q[i];if(d[id]>=maxSteps)continue;for(const {id:j} of walkLinks[id])if(d[j]<0){d[j]=d[id]+1;q[n++]=j;}}return {d,q,n};}
-let tacticalPlayerField=null,tacticalAt=-1;
+let tacticalPlayerField=null,tacticalAt=-1,roleCheckAt=-1,primaryHunter=null;
 function playerField(){if(!tacticalPlayerField||clock>=tacticalAt){const id=cell(p);if(!tacticalPlayerField||tacticalPlayerField.start!==id){tacticalPlayerField=navDistances(id);tacticalPlayerField.start=id;}tacticalAt=clock+.35;}return tacticalPlayerField;}
+// Reassign tactical jobs by remaining navigable distance, not statue identity.
+const roleNear=4.8,roleRelease=7.2;
+function chooseHunterRoles(rows,previous){
+ const sorted=[...rows].sort((a,b)=>a.path-b.path||a.gap-b.gap||a.index-b.index);
+ const best=sorted[0];if(!best)return {primary:null,assignments:[]};
+ const incumbent=sorted.find(r=>r.h===previous);
+ const primary=incumbent&&incumbent.path<=best.path+.55?incumbent:best;
+ const assignments=sorted.map(r=>{
+  const committed=r.path<=roleNear||(r.gap<=3.2&&r.path<=5.8)||
+   (r.arrived&&r.path<=7.2)||(r.committed&&r.path<roleRelease);
+  return {...r,committed,role:r===primary||committed?'chase':null};
+ });
+ const free=assignments.filter(r=>!r.role);
+ if(free.length===1){free[0].role=free[0].path>=8?'ambush':'flank';}
+ else if(free.length>1){free[0].role='flank';for(let i=1;i<free.length;i++)free[i].role='ambush';}
+ return {primary:primary.h,assignments};
+}
+function updateHunterRoles(force=false){
+ if(!p||!hunters.length||(!force&&clock<roleCheckAt))return;
+ roleCheckAt=clock+.20;
+ const field=playerField();
+ const rows=hunters.map((h,index)=>{
+  const id=cell(h),gap=distance(h,p),reachable=id>=0&&field.d[id]>=0;
+  const path=reachable?Math.max(gap,field.d[id]*navStep):gap+12;
+  return {h,index,gap,path,committed:!!h.nearCommit,arrived:h.role!=='chase'&&!!h.tacticalGoal&&distance(h,h.tacticalGoal)<.70};
+ });
+ const plan=chooseHunterRoles(rows,primaryHunter);primaryHunter=plan.primary;
+ for(const {h,role,committed,path} of plan.assignments){
+  h.nearCommit=committed;h.playerPath=path;
+  if(h.role===role)continue;
+  h.role=role;
+  // Never follow the old long detour after becoming an attacker.
+  h.route=[];h.search=null;h.tacticalGoal=null;h.nextPlan=0;h.minPlan=0;h.smoothAt=0;h.stuckFor=0;
+  if(role==='flank')h.flankSide=0;
+ }
+}
 function beginSearch(count,links,seeds,allowed,edgeAllowed,score){
  const job={parents:new Int32Array(count).fill(-1),depth:new Float32Array(count),q:new Int32Array(count),n:0,cursor:0,best:-1,bestScore:Infinity,links,allowed,edgeAllowed,score};
  for(const id of seeds)if(job.parents[id]===-1){job.parents[id]=-2;job.q[job.n++]=id;}
@@ -220,7 +256,7 @@ function searchRoute(job){const out=[];for(let id=job.best;id>=0;id=job.parents[
   const flanker=hunters.find(o=>o.role==='flank');
   if(flanker&&!flanker.flankSide)flanker.flankSide=((flanker.x-px)*dir.z-(flanker.z-pz)*dir.x>=0?1:-1);
   const side=h.role==='ambush'?-(flanker?.flankSide||1):(h.flankSide||1);
-  const role=h.role,nearGoal=distance(h,p)<1.5;
+  const role=h.role,nearGoal=distance(h,p)<1.5||h.nearCommit;
   const startCell=cell(h),initialDistance=startCell>=0&&field.d[startCell]>=0?field.d[startCell]*navStep:distance(h,p);
   const pursueDirect=role==='chase'||nearGoal;
   const forward=role==='ambush'?4.5:.65,lateral=role==='ambush'?1.8:3.0;
@@ -252,7 +288,7 @@ function searchRoute(job){const out=[];for(let id=job.best;id>=0;id=job.parents[
     const gap=distance(at,o);if(gap<2.1)crowd+=(2.1-gap)*1.2;
     if(o.goal){const goalGap=distance(at,o.goal);if(goalGap<2.6)crowd+=(2.6-goalGap)*1.65;}
    }
-   if(pursueDirect)return playerDist+routeDist*.035+crowd*.32;
+   if(pursueDirect)return playerDist+routeDist*.065+crowd*.08;
    // A tactical destination is not the player's cell. Favor parallel or ahead
    // positions, but also keep a finite walking distance back to the player.
    const desiredDistance=role==='ambush'?6.0:4.1;
@@ -279,6 +315,9 @@ function smoothHiddenRoute(h){
  }
 }
 function nextHiddenWaypoint(h){
+  // A close attacker with an open corridor takes the straight route. The live
+  // movement function still checks the exact visible frustum and collisions.
+  if(h.role==='chase'&&distance(h,p)<=5.5&&clearPassage(h,p,.18)){h.search=null;h.route=[];h.tacticalGoal={x:p.x,z:p.z};return p;}
   while(h.route.length&&distance(h,h.route[0])<.035)h.route.shift();
   const turn=Math.abs(Math.atan2(Math.sin(angle-(h.planAngle??angle)),Math.cos(angle-(h.planAngle??angle))));
   const changed=turn>.25||Math.abs(pitch-(h.planPitch??pitch))>.20||!h.planPlayer||distance(p,h.planPlayer)>.70;
@@ -313,7 +352,7 @@ function hunterStep(h,target,step){
  const candidates=[0,Math.PI/6,-Math.PI/6,Math.PI/3,-Math.PI/3,Math.PI/2,-Math.PI/2,Math.PI];let best=null,bestScore=-Infinity;
  for(const a of candidates){const cs=Math.cos(a),sn=Math.sin(a),v={x:h.x+amount*(ux*cs-uz*sn),z:h.z+amount*(uz*cs+ux*sn)};if(!clearPassage(h,v,.18)||!hiddenPoseAt(h,v)||!hiddenPoseAt(h,{x:(h.x+v.x)/2,z:(h.z+v.z)/2}))continue;
   let cost=0,blocked=false;for(const o of others){const before=distance(h,o),after=distance(v,o);if(after<.29&&after<before-1e-5){blocked=true;break;}if(after<.64&&after<before)cost+=(.64-after)*2.4;}
-  if(blocked)continue;if(a===0&&cost<.001)return v;const score=(l-distance(v,target))/Math.max(.001,amount)-cost;
+  if(blocked)continue;const progress=l-distance(v,target);if(h.role==='chase'&&target===p&&progress<=.00001)continue;if(a===0&&cost<.001)return v;const score=progress/Math.max(.001,amount)-cost;
   if(score>bestScore){bestScore=score;best=v;}
  }
  return best;
@@ -418,7 +457,7 @@ if(trap==='hit'){
 }
 if(trap==='warning'&&!warned)tone(580,.2,.065,'square');
 warned=trap==='warning';
-planBudget=960;for(const hunter of hunters){pursue(hunter,dt);if(state!=='play')return}updateDetector();let target=near();$('#hint').textContent=warned?'⚠ 足元に針！　床板から離れろ':target?'鉄門：残り '+(switches.length-count())+' 個':''}
+updateHunterRoles();planBudget=960;for(const hunter of hunters){pursue(hunter,dt);if(state!=='play')return}updateDetector();let target=near();$('#hint').textContent=warned?'⚠ 足元に針！　床板から離れろ':target?'鉄門：残り '+(switches.length-count())+' 個':''}
 // Cache the immutable garden layout; redraw live player/detector/switch markers separately.
 let miniBackground=null;
 // Heading-up, player-centred local radar. Positive world Z is forward at yaw zero.
