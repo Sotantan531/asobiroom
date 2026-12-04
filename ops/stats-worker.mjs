@@ -182,6 +182,30 @@ async function presenceEvent(request,env){
  return json({saved:true});
 }
 
+
+async function devTelemetry(request,env){
+ if(request.method!=='POST')return json({error:'method'},405);
+ if(Number(request.headers.get('Content-Length')||0)>4096)return json({error:'size'},413);
+ let d;try{const raw=await request.text();if(raw.length>4096)return json({error:'size'},413);d=JSON.parse(raw);}catch{return json({error:'input'},400);}
+ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+ const now=Date.now(),games=g=>typeof g==='string'&&(g===''||GAMES.has(g));
+ if(!d||!uuid.test(d.id||'')||!games(d.game))return json({error:'input'},400);
+ if(d.kind==='feedback'){
+  if(!['bug','idea','other'].includes(d.category)||typeof d.message!=='string'||!d.message.trim()||d.message.length>600)return json({error:'input'},400);
+  const r=await env.DB.prepare("INSERT OR IGNORE INTO dev_feedback(id,game,category,message,status,created) SELECT ?,?,?,?,'new',? WHERE (SELECT COUNT(*) FROM dev_feedback WHERE created>?)<20").bind(d.id,d.game,d.category,d.message.trim(),now,now-60000).run();
+  return r.meta.changes?json({saved:true}):json({error:'limit'},429);
+ }
+ const kinds=['page','duration','start','clear','play_duration','error','experiment'];
+ if(!uuid.test(d.browserId||'')||!uuid.test(d.sessionId||'')||!kinds.includes(d.kind))return json({error:'input'},400);
+ const device=['mobile','desktop','tablet','unknown'].includes(d.device)?d.device:'unknown',source=['direct','internal','search','social','other'].includes(d.source)?d.source:'other';
+ let detail='';
+ if(d.kind==='error'){if(!['script','resource','promise','api','api_http'].includes(d.detail))return json({error:'input'},400);detail=d.detail;}
+ if(d.kind==='experiment'){if(!['A','B'].includes(d.detail))return json({error:'input'},400);detail=d.detail;}
+ const v=['duration','play_duration'].includes(d.kind)?Math.max(0,Math.min(1800,Math.floor(Number(d.value)||0))):0;
+ const r=await env.DB.prepare("INSERT OR IGNORE INTO dev_telemetry(id,browser_id,session_id,kind,game,device,source,value,detail,created) SELECT ?,?,?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM dev_telemetry WHERE created>?)<600").bind(d.id,d.browserId,d.sessionId,d.kind,d.game,device,source,v,detail,now,now-60000).run();
+ return r.meta.changes?json({saved:true}):json({error:'limit'},429);
+}
+
 export default {
   async fetch(request, env) {
     const origin = request.headers.get('Origin');
@@ -198,6 +222,7 @@ export default {
         : url.pathname === '/api/stats' ? await dobon(request, env)
         : url.pathname === '/api/records' ? await zeroRecords(request, env)
         : url.pathname === '/api/zero-ranking' ? await zeroRanking(request, env)
+        : url.pathname === '/api/dev-telemetry' ? await devTelemetry(request,env)
         : url.pathname === '/api/presence' ? await presenceEvent(request,env)
         : url.pathname === '/api/analytics-event' ? await analyticsEvent(request,env)
         : url.pathname === '/api/activity' ? await activity(request, env)
