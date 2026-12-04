@@ -1,8 +1,9 @@
 const walkSpeed=2.4,dashSpeed=4.5;
 // Near the player all difficulties match ordinary player speed. Far away, smooth catch-up.
 function enemySpeed(gap,level=prefs.level){const f=Math.max(0,Math.min(1,(gap-4)/10));return walkSpeed+(levels[level].farSpeed-walkSpeed)*f*f*(3-2*f);}
-const hearingRange=18;
-function enemyFootVolume(gap){const f=Math.max(0,1-gap/hearingRange);return .19*Math.pow(f,1.25);}
+// Enemy stone footsteps: localized, gentler volume and faster distance fade.
+const hearingRange=14;
+function enemyFootVolume(gap){const f=Math.max(0,1-Math.max(0,gap)/hearingRange);return .13*Math.pow(f,1.5);}
 
 const $=s=>document.querySelector(s),canvas=$('#world'),dialog=$('dialog');
 let p,hunters=[],state='menu',switches=[],clock=0,angle=0,pitch=0,last=0,foot=0,notice=0,sound=true,ac,moveX=0,moveY=0,stickID=null,lookID=null,lastX,lastY,phase=0,keys={},scareTime=0;
