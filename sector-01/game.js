@@ -1,6 +1,6 @@
 const walkSpeed=2.4,dashSpeed=4.5;
 // Near the player all difficulties match ordinary player speed. Far away, smooth catch-up.
-function enemySpeed(gap,level=prefs.level){const f=Math.max(0,Math.min(1,(gap-4)/10));return walkSpeed+(levels[level].farSpeed-walkSpeed)*f*f*(3-2*f);}
+function enemySpeed(gap,level=prefs.level){const spec=levels[level],f=Math.max(0,Math.min(1,(gap-spec.accelStart)/(spec.accelFull-spec.accelStart)));return walkSpeed+(spec.farSpeed-walkSpeed)*f*f*(3-2*f);}
 // Enemy stone footsteps: localized, gentler volume and faster distance fade.
 const hearingRange=14;
 function enemyFootVolume(gap){const f=Math.max(0,1-Math.max(0,gap)/hearingRange);return .13*Math.pow(f,1.5);}
@@ -106,8 +106,8 @@ function dash(){
 $('#run').addEventListener('pointerdown',e=>{if(e.button!==0)return;e.preventDefault();e.stopPropagation();dash();});
 $('#run').onclick=e=>{if(e.detail===0)dash();};
 
-$('#guide').onclick=()=>openModal('庭園での生存手順','庭園図は北が上。白い矢印があなた、黄色の◆が封印の欠片。6個すべてに近づいて回収し、北側の鉄門へ進むと脱出できます。水色の◆は探知器。拾ったあと、Rキーか探知ボタンで1回だけ30秒間石像の位置を表示できます。<br><br>近くの石像は通常移動と同じ速さ、遠くの石像は難易度に応じて速く追いつきます。ダッシュで距離を広げましょう。難易度によって霧の濃さも変わります。3体は追跡・回り込み・待ち伏せをします。石像は生垣越しでも画面の視野内にいる限り止まります。画面外では移動します。鎖と南京錠は欠片を全回収すると解除されます。<br><br>床トラップは通路の幅いっぱいに設置されています。赤く光ったら手前で止まり、針が引っ込んでから渡りましょう。ダッシュは3秒間加速し、終了から6秒で再使用できます。<br><br><b>PC</b>　WASDで移動、マウスまたは左右キーで視点操作、Shiftでダッシュ。<br><b>スマホ</b>　スティックで移動、空いている場所をスワイプして視点操作。欠片は触れるだけで回収。','閉じる',()=>{},false);
-function sampleSwitches(){return shardSites.map(([x,z])=>({x,z,on:false}))}
+$('#guide').onclick=()=>openModal('庭園での生存手順','庭園図は自分の向きに合わせて回転します。白い矢印があなた、黄色の◆が封印の欠片。黄色い円弧は最寄りの未回収の欠片を指し、全回収すると水色の円弧が北の鉄門を示します。難易度ごとに4・6・8個の欠片をすべて回収して脱出しましょう。水色の◆は探知器。拾ったあと、Rキーか探知ボタンで1回だけ30秒間石像の位置を表示できます。<br><br>至近距離の石像は通常移動と同じ速さ。難易度が高いほど近い距離から加速し、最高速度も上がります。ダッシュで距離を広げましょう。難易度によって霧の濃さも変わります。3体は追跡・回り込み・待ち伏せをします。石像は生垣越しでも画面の視野内にいる限り止まります。画面外では移動します。鎖と南京錠は欠片を全回収すると解除されます。<br><br>床トラップは通路の幅いっぱいに設置されています。赤く光ったら手前で止まり、針が引っ込んでから渡りましょう。ダッシュは3秒間加速し、終了から6秒で再使用できます。<br><br><b>PC</b>　WASDで移動、マウスまたは左右キーで視点操作、Shiftでダッシュ。<br><b>スマホ</b>　スティックで移動、空いている場所をスワイプして視点操作。欠片は触れるだけで回収。','閉じる',()=>{},false);
+function sampleSwitches(level=prefs.level){const indices=level==='easy'?[0,1,3,5]:Array.from({length:levels[level].count},(_,i)=>i);return indices.map(i=>({x:shardSites[i][0],z:shardSites[i][1],on:false}));}
 let warned=false,travelHeading={x:0,z:1};
 let detector={status:'spent'};
 function resetDetector(){
@@ -142,7 +142,7 @@ function setObjective(){let n=count();$('#objective').textContent=n===switches.l
 function say(text){$('#message').textContent=text;notice=3}
 function pause(){if(state!=='play')return;state='paused';wind(false);inputsOff();document.exitPointerLock?.();openModal('一時停止','回収済み　'+count()+' / '+switches.length,'探索を再開',()=>{state='play';wind(true)})}
 window.addEventListener('blur',inputsOff);$('#start').onclick=start;$('#pause').onclick=pause;document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
-function end(win,spiked=false){wind(false);state='end';if(win)window.asobiPlayer?.record('sector-01','clear');document.body.classList.remove('scare');document.exitPointerLock?.();inputsOff();if(win)tone(520,.8,.09);openModal(win?'脱出成功':spiked?'床の針に倒れた':'石像に捕まった',win?'6個の封印の欠片が揃い、鉄門の封印が解かれた。<br>脱出時間　'+Math.floor(clock/60)+'分 '+Math.floor(clock%60)+'秒':'回収済み　'+count()+' / '+switches.length+'<br>'+(spiked?'赤く光った床から離れ、針が沈んでから渡ろう。':'石を擦る音が迫ったら振り返れ。石像は視界の中では動けない。'),'もう一度挑戦',start);window.asobiShare?.mount($('#copy'),'sector-01',[win?'脱出成功':'探索終了','回収 '+count()+'/'+switches.length,'探索時間 '+Math.floor(clock)+' 秒'])}
+function end(win,spiked=false){wind(false);state='end';if(win)window.asobiPlayer?.record('sector-01','clear');document.body.classList.remove('scare');document.exitPointerLock?.();inputsOff();if(win)tone(520,.8,.09);openModal(win?'脱出成功':spiked?'床の針に倒れた':'石像に捕まった',win?switches.length+'個の封印の欠片が揃い、鉄門の封印が解かれた。<br>脱出時間　'+Math.floor(clock/60)+'分 '+Math.floor(clock%60)+'秒':'回収済み　'+count()+' / '+switches.length+'<br>'+(spiked?'赤く光った床から離れ、針が沈んでから渡ろう。':'石を擦る音が迫ったら振り返れ。石像は視界の中では動けない。'),'もう一度挑戦',start);window.asobiShare?.mount($('#copy'),'sector-01',[win?'脱出成功':'探索終了','回収 '+count()+'/'+switches.length,'探索時間 '+Math.floor(clock)+' 秒'])}
 function sting(){if(!sound||!ac)return;let buf=ac.createBuffer(1,ac.sampleRate*.56,ac.sampleRate),v=buf.getChannelData(0);for(let i=0;i<v.length;i++)v[i]=(Math.random()*2-1)*Math.exp(-5*i/v.length);let src=ac.createBufferSource(),filter=ac.createBiquadFilter(),gain=ac.createGain();src.buffer=buf;filter.type='bandpass';filter.frequency.setValueAtTime(2400,ac.currentTime);filter.frequency.exponentialRampToValueAtTime(370,ac.currentTime+.52);gain.gain.value=.36;src.connect(filter).connect(gain).connect(ac.destination);src.start();tone(162,.76,.16,'sawtooth');tone(615,.43,.07,'square')}
 function caught(){wind(false);state='scare';scareTime=0;inputsOff();document.exitPointerLock?.();document.body.classList.add('scare');sting()}
 function clearLine(a,b){let d=Math.hypot(a.x-b.x,a.z-b.z);for(let j=.05;j<d;j+=.09)if(!free(a.x+(b.x-a.x)*j/d,a.z+(b.z-a.z)*j/d))return false;return true}
@@ -150,7 +150,7 @@ function near(){return distance(gate,p)<.55&&clearLine(p,gate)?gate:null}
 function use(){if(state!=='play'||!near())return;if(count()===switches.length)end(true);else say('鉄門は閉ざされている　残り '+(switches.length-count())+' 個')}
 $('#use').onclick=use;
 function collectShards(){
- for(const s of switches){if(s.on||distance(s,p)>.40||!clearLine(p,s))continue;s.on=true;tone(440,.22,.08,'triangle');setObjective();say(count()===switches.length?'全回収完了。北の鉄門へ向かえ。':'封印の欠片を回収　'+count()+' / '+switches.length);}
+ for(const s of switches){if(s.on||distance(s,p)>.40||!clearLine(p,s))continue;s.on=true;tone(440,.22,.08,'triangle');setObjective();say(count()===switches.length?'全回収完了。水色の円弧を頼りに鉄門へ。':'封印の欠片を回収　'+count()+' / '+switches.length);}
  if(near()&&count()===switches.length){end(true);return true}return false;
 }
 const navStep=.30,navWidth=Math.ceil(gardenSize/navStep),navHeight=Math.ceil(gardenDepth/navStep),navCount=navWidth*navHeight;
@@ -425,7 +425,7 @@ let miniBackground=null;
 const miniSize=280,miniCenter=140,miniRadius=135,miniRange=6.5,miniScale=miniRadius/miniRange;
 function miniPoint(x,z,origin,yaw){const dx=x-origin.x,dz=z-origin.z,{right,front}=relativeSound(dx,dz,yaw);return {x:miniCenter+right*miniScale,y:miniCenter-front*miniScale};}
 function nearestShard(origin,items){let best=null,dist=Infinity;for(const s of items){if(s.on)continue;const d=Math.hypot(s.x-origin.x,s.z-origin.z);if(d<dist){dist=d;best=s;}}return best;}
-function shardArcAngle(origin,yaw,items){const target=nearestShard(origin,items);if(!target)return null;const {right,front}=relativeSound(target.x-origin.x,target.z-origin.z,yaw);return Math.atan2(-front,right);}
+function navigationArc(origin,yaw,items,exit=gate){const shard=nearestShard(origin,items),target=shard||exit;if(!target||!items.length)return null;const {right,front}=relativeSound(target.x-origin.x,target.z-origin.z,yaw);return {angle:Math.atan2(-front,right),exit:!shard};}
 function mini(){
  const el=$('#mapview'),g=el.getContext('2d');if(el.width!==miniSize||el.height!==miniSize)el.width=el.height=miniSize;
  const C=miniCenter,R=miniRadius,k=miniScale;
@@ -456,8 +456,8 @@ function mini(){
  g.strokeStyle='#d3e8d121';g.lineWidth=1;for(const r of [R*.46,R*.76]){g.beginPath();g.arc(C,C,r,0,Math.PI*2);g.stroke();}
  g.fillStyle='#06120fd9';g.beginPath();g.arc(C,C,24,0,Math.PI*2);g.fill();
  g.strokeStyle='#e5f2e756';g.lineWidth=2;g.beginPath();g.arc(C,C,20,0,Math.PI*2);g.stroke();
- const arc=shardArcAngle(p,angle,switches);
- if(arc!==null){g.save();g.strokeStyle='#ffe36a';g.lineWidth=5;g.lineCap='round';g.shadowColor='#ffd440';g.shadowBlur=12;g.beginPath();g.arc(C,C,20,arc-Math.PI/6,arc+Math.PI/6);g.stroke();g.shadowBlur=0;g.strokeStyle='#fff3ab';g.lineWidth=2;g.stroke();g.restore();}
+ const arc=navigationArc(p,angle,switches);
+ if(arc!==null){g.save();g.strokeStyle=arc.exit?'#65e4ff':'#ffe36a';g.lineWidth=5;g.lineCap='round';g.shadowColor=arc.exit?'#45d7ff':'#ffd440';g.shadowBlur=12;g.beginPath();g.arc(C,C,20,arc.angle-Math.PI/6,arc.angle+Math.PI/6);g.stroke();g.shadowBlur=0;g.strokeStyle=arc.exit?'#d4faff':'#fff3ab';g.lineWidth=2;g.stroke();g.restore();}
  g.fillStyle='#eafff3';g.beginPath();g.moveTo(C,C-11);g.lineTo(C+7,C+7);g.lineTo(C,C+3);g.lineTo(C-7,C+7);g.closePath();g.fill();
  g.restore();
  g.beginPath();g.arc(C,C,R,0,Math.PI*2);g.strokeStyle='#a1bdabbd';g.lineWidth=3;g.stroke();
