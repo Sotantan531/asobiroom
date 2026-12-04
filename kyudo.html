@@ -230,7 +230,37 @@ window.ASOBIROOM_RECORDS_API = window.ASOBIROOM_API_BASE
     void beat();
     return {mark};
   })();
+
+  // Anonymous operational measurements. No raw URLs, error messages, or user inputs.
+  const devTelemetry = (() => {
+    const prod=['asobiroom.net','www.asobiroom.net'].includes(location.hostname),endpoint=window.asobiApi?.('/api/dev-telemetry');
+    const enabled=()=>{try{return prod&&!!endpoint&&navigator.doNotTrack!=='1'&&navigator.globalPrivacyControl!==true&&localStorage.getItem('asobiroom-analytics-optout')!=='1';}catch{return false;}};
+    const game=Object.keys(GAMES).find(g=>{const h=GAMES[g].href,p=location.pathname;return h&&(h.endsWith('/')?(p===h.slice(0,-1)||p.startsWith(h)):p===h);})||'';
+    const device=/iPad|Tablet/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)?'tablet':/Mobi|Android/i.test(navigator.userAgent)?'mobile':'desktop';
+    let source='direct';try{if(document.referrer){const host=new URL(document.referrer).hostname;source=['asobiroom.net','www.asobiroom.net'].includes(host)?'internal':/(^|\.)(google\.[a-z.]+|bing\.com|yahoo\.[a-z.]+|duckduckgo\.com)$/.test(host)?'search':/(^|\.)(instagram\.com|facebook\.com|x\.com|twitter\.com|t\.co|youtube\.com|tiktok\.com|line\.me)$/.test(host)?'social':'other';}}catch{source='other';}
+    const originalFetch=window.fetch.bind(window);
+    function emit(kind,g=game,value=0,detail=''){
+      if(!enabled())return;try{let browserId=localStorage.getItem('asobiroom-analytics-browser');if(!/^[0-9a-f-]{36}$/i.test(browserId||'')){browserId=crypto.randomUUID();localStorage.setItem('asobiroom-analytics-browser',browserId);}
+      let sessionId=sessionStorage.getItem('asobiroom-dev-session');const seen=Number(sessionStorage.getItem('asobiroom-dev-session-seen')||0);if(!/^[0-9a-f-]{36}$/i.test(sessionId||'')||Date.now()-seen>1800000){sessionId=crypto.randomUUID();sessionStorage.setItem('asobiroom-dev-session',sessionId);}sessionStorage.setItem('asobiroom-dev-session-seen',String(Date.now()));
+      void originalFetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:crypto.randomUUID(),browserId,sessionId,kind,game:g,device,source,value,detail}),credentials:'omit',keepalive:true,cache:'no-store'}).catch(()=>{});}catch{}
+    }
+    let visible=0,visibleStart=document.hidden?0:performance.now(),play=null,errors=0;
+    function elapsed(){return visible+(visibleStart?performance.now()-visibleStart:0);}
+    function endPlay(){if(play){const value=Math.round((elapsed()-play.at)/1000);if(value>0)emit('play_duration',play.game,value);play=null;}}
+    function mark(g,a){if(a==='start'){endPlay();play={game:g,at:elapsed()};emit('start',g);}else if(a==='clear'){emit('clear',g);if(play?.game===g)endPlay();}}
+    function error(type){if(errors>=8||!enabled())return;errors++;emit('error',game,0,type);}
+    if(prod){
+      emit('page');
+      addEventListener('error',ev=>error(ev.target===window?'script':'resource'),true);
+      addEventListener('unhandledrejection',()=>error('promise'));
+      document.addEventListener('visibilitychange',()=>{if(document.hidden){if(visibleStart){visible+=performance.now()-visibleStart;visibleStart=0;}}else if(!visibleStart)visibleStart=performance.now();});
+      addEventListener('pagehide',()=>{endPlay();const s=Math.round(elapsed()/1000);if(s>0)emit('duration',game,s);visible=0;visibleStart=0;});
+      addEventListener('pageshow',e=>{if(e.persisted){visible=0;visibleStart=document.hidden?0:performance.now();emit('page');}});
+    }
+    return {mark};
+  })();
   function record(game, action = 'start', localOnly = false) {
+    if (!localOnly && GAMES[game]) devTelemetry.mark(game,action);
     if (!localOnly && GAMES[game]) presence.mark(game,action);
     if (!localOnly && action==='start' && GAMES[game]) analytics.play(game);
     if(state.loggedOut)return;
