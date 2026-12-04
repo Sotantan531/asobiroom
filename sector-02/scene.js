@@ -1,9 +1,13 @@
 /* True 3D triangle meshes, shared by the GPU and depth-buffered CPU renderer. */
 export function createManorRenderer(canvas){
-const PI=Math.PI;let gl=null;try{gl=canvas.getContext('webgl',{alpha:false,antialias:false,powerPreference:'high-performance'});}catch{}
+const PI=Math.PI;let gl=null;try{gl=canvas.getContext('webgl',{alpha:false,antialias:true,powerPreference:'high-performance'});}catch{}
 const VS=`attribute vec3 aP;attribute vec3 aN;attribute vec3 aC;attribute float aE;uniform mat4 uPV;uniform mat4 uModel;varying vec3 vP;varying vec3 vLocal;varying vec3 vN;varying vec3 vC;varying float vE;void main(){vec4 world=uModel*vec4(aP,1.);vP=world.xyz;vLocal=aP;vN=normalize(mat3(uModel)*aN);vC=aC;vE=aE;gl_Position=uPV*world;}`;
 const FS=`precision mediump float;varying vec3 vP,vN,vC,vLocal;varying float vE;uniform vec3 uEye;uniform vec3 uForward;uniform float uFlash,uTime,uGhost;void main(){vec3 n=normalize(vN);vec3 toEye=uEye-vP;float dst=length(toEye);float warm=.0;float lampX=(floor(abs(vP.x)/5.0+.5))*5.0;float lx=abs(abs(vP.x)-lampX);float ly=abs(vP.y-2.55);float lz=min(abs(vP.z-1.58),abs(vP.z-3.42));float ld=sqrt(lx*lx+ly*ly+lz*lz);warm=1.05/(1.0+ld*ld*.37)*(1.0+.12*sin(uTime*4.0+lampX));float central=0.38/(1.0+length(vP-vec3(0.,3.1,-6.7))*0.38);float ambient=.072+warm*.25+central*.12;vec3 base=vC*(ambient+max(dot(n,normalize(vec3(.4,.82,.27))),0.)*(warm*.55+central*.7));vec3 towards=normalize(vP-uEye);float cone=pow(max(dot(towards,normalize(uForward)),0.),10.);float flashAtt=1.0/(1.0+dst*dst*.008);float lit=uFlash*2.8*cone*flashAtt*max(dot(n,normalize(toEye)),0.22);vec3 col=base+vC*lit+vec3(.93,.65,.32)*vC*(warm*.06)+vC*vE;float fogStrength=.038+(1.0-uFlash)*.034;float fog=exp(-dst*dst*fogStrength*fogStrength);vec3 fogColor=vec3(.008,.009,.012);col=mix(fogColor,col,clamp(fog,.0,1.));if(uGhost>0.5){col=mix(fogColor,col,clamp(fog+.20,0.,1.));}// Stable local grain for moving meshes; horizontal wood and upright wallpaper have different patterns.
-vec3 grainP=uGhost>.5?vLocal:vP;float grain=.94+.06*sin(dot(grainP,vec3(283.1,321.7,199.3)));float upright=1.-smoothstep(.15,.65,abs(n.y));float wallPattern=.94+.06*cos(grainP.y*18.)*cos((abs(n.x)>.5?grainP.z:grainP.x)*18.);float timber=.94+.06*sin(grainP.z*98.+sin(grainP.x*4.)*2.);float textile=mix(timber,wallPattern,upright);col*=grain*(uGhost>.5?1.:textile);col=col/(col+vec3(.72));col=pow(clamp(col,0.,1.),vec3(.90));gl_FragColor=vec4(col,1.);}`;
+vec3 grainP=uGhost>.5?vLocal:vP;float grain=.94+.06*sin(dot(grainP,vec3(283.1,321.7,199.3)));float upright=1.-smoothstep(.15,.65,abs(n.y));float wallPattern=.94+.06*cos(grainP.y*18.)*cos((abs(n.x)>.5?grainP.z:grainP.x)*18.);float timber=.91+.09*sin(grainP.z*73.+sin(grainP.x*4.)*2.);float textile=mix(timber,wallPattern,upright);col*=grain*(uGhost>.5?1.:textile);
+// Polished but worn floor boards, with warm lamp highlights and subdued wall relief.
+if(uGhost<.5){float floorFace=smoothstep(.75,.98,n.y)*(1.-smoothstep(.04,.16,abs(vP.y)));
+ float gloss=pow(max(0.,dot(n,normalize(normalize(toEye)+normalize(vec3(.18,1.,.12))))),20.);
+ col+=vec3(.26,.17,.085)*floorFace*gloss*(warm*.28+lit*.10)*fog;}col=col/(col+vec3(.72));col=pow(clamp(col,0.,1.),vec3(.90));gl_FragColor=vec4(col,1.);}`;
 function shader(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));return s}
 let program;const loc={};if(gl){try{program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,VS));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,FS));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(program))}catch(e){console.error(e);throw e;}
 gl.useProgram(program);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);
@@ -13,7 +17,7 @@ class Mesh{constructor(){this.v=[];this.buffer=null;this.count=0}triangle(a,b,c,
 const main=new Mesh(),door=new Mesh(),ghost=new Mesh(),doorGlow=new Mesh();
 doorGlow.box(0,1.1,-1.58,.018,2.16,.025,'#efd697',.9);
 // A sealed T-junction: 1.9m side corridors, a low 2.55m ceiling, no open background.
-const wood='#30272e',wall='#34313e',trim='#524654';
+const wood='#392921',wall='#44403c',trim='#665044';
 main.box(0,-.1,2.5,49,.2,1.95,'#242029');main.box(0,2.67,2.5,49,.24,2.13,'#15131b');
 main.box(0,-.1,.35,2.5,.2,4.45,'#28212b');main.box(0,2.67,.35,2.65,.24,4.45,'#15131b');
 for(const side of [-1,1]){
@@ -21,10 +25,11 @@ for(const side of [-1,1]){
  main.box(side*24.3,1.3,2.5,.25,2.6,2.1,wall);
  for(const z of [1.47,3.53]){const sign=z<2.5?1:-1,start=side<0?-12.8:12.8;
  main.box(start,1.3,z,23.0,2.6,.18,wall);main.box(start,.62,z+sign*.11,23,.12,.10,trim);main.box(start,2.4,z+sign*.10,23,.11,.12,trim);
+ main.box(start,.06,z+sign*.115,23,.10,.055,'#382a25');main.box(start,2.48,z+sign*.11,23,.045,.08,'#826d58');
  for(let d=2;d<24;d+=1.25){main.box(side*d,1.15,z+sign*.10,.075,2.25,.08,trim);if(d<23){const x=side*(d+.60),face=z+sign*.11;main.box(x,.31,face,1.04,.45,.035,'#29212c');main.box(x,.53,face+sign*.025,1.05,.024,.025,'#6a5558');main.box(x,.09,face+sign*.025,1.05,.022,.025,'#45343b');}}
- for(const d of [4,9,14,21]){main.box(side*d,1.95,z+sign*.15,.15,.33,.14,'#4b3e45');main.box(side*d,1.95,z+sign*.23,.065,.16,.05,'#ad917c',.45);}
+ for(const d of [4,9,14,21]){main.box(side*d,1.95,z+sign*.15,.15,.33,.14,'#4b3e45');main.box(side*d,1.95,z+sign*.23,.065,.16,.05,'#f1c58e',.68);main.box(side*d,2.13,z+sign*.22,.20,.035,.19,'#806345');main.box(side*d,1.78,z+sign*.22,.20,.035,.19,'#806345');}
  }
- for(let d=1.5;d<24;d+=.48){main.box(side*d,.015,2.5,.455,.025,1.9,'#3c2c32');main.box(side*d,.035,2.5,.012,.01,1.9,'#17141a');}
+ for(let d=1.5;d<24;d+=.48){main.box(side*d,.015,2.5,.455,.025,1.9,'#3c2c32');main.box(side*d,.035,2.5,.012,.01,1.9,'#17141a');for(const zz of [1.64,3.36])main.box(side*d,.035,zz,.43,.006,.035,'#72604b');}
  // Four distance landmarks: covered trunk, crowded bookcase, broken chair, junction pillar.
  main.box(side*16,.42,3.22,1.3,.83,.42,wood);main.box(side*16,.88,3.18,1.42,.08,.52,'#62535c');
  main.box(side*10,.95,1.76,.90,1.9,.46,'#211c29');for(let y=.28;y<1.9;y+=.38){main.box(side*10,y,1.99,.83,.055,.45,trim);for(let n=0;n<6;n++)main.box(side*(9.68+n*.12),y+.14,1.99,.07,.24,.14,n%2?'#56474f':'#3d3e46');}
