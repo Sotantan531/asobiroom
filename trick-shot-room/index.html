@@ -71,17 +71,35 @@ function room(){
  box(-.65,.69,0,1.30,.07,2.25,['#b38a5f','#9d744d','#ad8056','#ae8055','#d6ae7d','#ab8259']);
  for(let i=0;i<7;i++)rect(-.645+i*.185,.7605,.004,.003,2.242,'#b98c5e');
  for(let i=0;i<19;i++){const x=-.63+(i*37%115)/100,z=(i*73%190)/100;rect(x,.761,z,.005,.15+(i%3)*.055,'#cba174')}
- // Red plastic cup, open white interior, white rim.
- cylinder(CUP.x,CUP.z,CUP.bottom,CUP.top,CUP.base,CUP.r,'#d92e36',36,false);
- const N=36;const bottom=[];for(let i=0;i<N;i++){const t=i*2*Math.PI/N,u=(i+1)*2*Math.PI/N,pt=(a,y,r)=>[CUP.x+Math.cos(a)*r,y,CUP.z+Math.sin(a)*r];face([pt(t,CUP.bottom+.005,CUP.base-.003),pt(u,CUP.bottom+.005,CUP.base-.003),pt(u,CUP.top,CUP.r-.002),pt(t,CUP.top,CUP.r-.002)],shade('#fffaf0',.87+.13*Math.cos(t)));face([pt(t,CUP.top,CUP.r-.002),pt(u,CUP.top,CUP.r-.002),pt(u,CUP.top+.001,CUP.r+.002),pt(t,CUP.top+.001,CUP.r+.002)],'#fffdf6');bottom.push(pt(t,CUP.bottom+.005,CUP.base-.003))}
- face(bottom,'#f3eee6');
 }
+// The target is drawn after the room, avoiding the painter-sort problem where
+// the long table's average depth could cover the cup despite being underneath it.
+function drawCup(){
+ const top=project([CUP.x,CUP.top,CUP.z]),base=project([CUP.x,CUP.bottom,CUP.z]);
+ if(!top||!base)return;
+ const ring=[];const foot=[];for(let i=0;i<48;i++){const a=i*Math.PI*2/48;ring.push(project([CUP.x+Math.cos(a)*CUP.r,CUP.top,CUP.z+Math.sin(a)*CUP.r]));foot.push(project([CUP.x+Math.cos(a)*CUP.base,CUP.bottom,CUP.z+Math.sin(a)*CUP.base]))}
+ const bounds=p=>({l:Math.min(...p.map(v=>v[0])),r:Math.max(...p.map(v=>v[0])),t:Math.min(...p.map(v=>v[1])),b:Math.max(...p.map(v=>v[1]))});
+ const t=bounds(ring),b=bounds(foot),rx=(t.r-t.l)/2,ry=(t.b-t.t)/2,br=(b.r-b.l)/2,by=(b.b-b.t)/2;
+ const tx=(t.l+t.r)/2,ty=(t.t+t.b)/2,bx=(b.l+b.r)/2,bt=(b.t+b.b)/2;
+ ctx.save();
+ ctx.fillStyle='#493c292e';ctx.beginPath();ctx.ellipse(bx+rx*.22,bt+by*.35,rx*1.22,Math.max(1.8,by*.95),0,0,Math.PI*2);ctx.fill();
+ const red=ctx.createLinearGradient(tx-rx,0,tx+rx,0);red.addColorStop(0,'#9a1627');red.addColorStop(.24,'#e63742');red.addColorStop(.46,'#fa5a60');red.addColorStop(.72,'#d82435');red.addColorStop(1,'#a81828');
+ ctx.fillStyle=red;ctx.beginPath();ctx.moveTo(tx-rx,ty);ctx.lineTo(bx-br,bt);ctx.ellipse(bx,bt,br,Math.max(.8,by),0,Math.PI,0,true);ctx.lineTo(tx+rx,ty);ctx.ellipse(tx,ty,rx,Math.max(1,ry),0,0,Math.PI,true);ctx.closePath();ctx.fill();
+ const inner=ctx.createLinearGradient(0,ty-ry,0,ty+ry);inner.addColorStop(0,'#a9a39a');inner.addColorStop(.55,'#ddd8cf');inner.addColorStop(1,'#fffdf5');ctx.fillStyle=inner;ctx.beginPath();ctx.ellipse(tx,ty,Math.max(1,rx-.65),Math.max(.8,ry-.45),0,0,Math.PI*2);ctx.fill();
+ ctx.strokeStyle='#fffdf6';ctx.lineWidth=Math.max(1,rx*.14);ctx.beginPath();ctx.ellipse(tx,ty,rx,Math.max(1,ry),0,0,Math.PI*2);ctx.stroke();ctx.restore();
+}
+function drawBall(q){if(!q)return;const [x,y]=q,r=Math.max(2.2,R*focal/q[2]);const g=ctx.createRadialGradient(x-r*.35,y-r*.38,r*.06,x,y,r);g.addColorStop(0,'#fff');g.addColorStop(.72,'#f3f4ec');g.addColorStop(1,'#a9b1a7');ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#7f898055';ctx.lineWidth=.6;ctx.stroke()}
 function render(dt){camera();faces=[];ctx.fillStyle='#e7ded0';ctx.fillRect(0,0,W,H);room();const list=[];for(const f of faces){const p=clip(f.v.map(cvt));if(p.length<3)continue;list.push({...f,p:p.map(a=>[W/2+a[0]*focal/a[2],H*.52-a[1]*focal/a[2]]),depth:p.reduce((s,a)=>s+a[2],0)/p.length})}
- const q=project([ball.x,ball.y,ball.z]);if(q)list.push({sphere:true,p:q,depth:q[2],radius:Math.max(2.2,R*focal/q[2])});
- list.sort((a,b)=>b.depth-a.depth);for(const f of list){if(f.sphere){const [x,y]=f.p,r=f.radius;const g=ctx.createRadialGradient(x-r*.35,y-r*.38,r*.06,x,y,r);g.addColorStop(0,'#fff');g.addColorStop(.72,'#f3f4ec');g.addColorStop(1,'#a9b1a7');ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#7f898055';ctx.lineWidth=.6;ctx.stroke()}else{ctx.beginPath();f.p.forEach((a,i)=>i?ctx.lineTo(...a):ctx.moveTo(...a));ctx.closePath();ctx.fillStyle=f.color;ctx.fill()}}
+ const q=project([ball.x,ball.y,ball.z]);
+ list.sort((a,b)=>b.depth-a.depth);for(const f of list){ctx.beginPath();f.p.forEach((a,i)=>i?ctx.lineTo(...a):ctx.moveTo(...a));ctx.closePath();ctx.fillStyle=f.color;ctx.fill()}
+ const behind=ball.z>CUP.z&&ball.y<CUP.top+R;
+ if(behind&&!ball.entered)drawBall(q);
+ drawCup();
+ if(!behind&&!ball.entered)drawBall(q);
+ if(ball.entered&&ball.y>CUP.top-R*.2)drawBall(q);
  if(state==='ready'&&q){ctx.strokeStyle='#ffffffb8';ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(q[0],q[1],Math.max(12,q[2]?R*focal/q[2]+8:12),0,Math.PI*2);ctx.stroke()}
  // Target marker placed just above cup, no predicted trajectory.
- const c=project([CUP.x,CUP.top+.16,CUP.z]);if(c&&(state==='ready'||state==='flying')){ctx.fillStyle='#fcf6dc';ctx.strokeStyle='#984b3e';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(c[0]-5,c[1]-6);ctx.lineTo(c[0]+5,c[1]-6);ctx.lineTo(c[0],c[1]);ctx.closePath();ctx.fill();ctx.stroke()}
+ const c=project([CUP.x,CUP.top+.16,CUP.z]);if(c&&(state==='ready'||state==='flying')){ctx.fillStyle='#a91f2d';ctx.strokeStyle='#fff8e9';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(c[0]-7,c[1]-8);ctx.lineTo(c[0]+7,c[1]-8);ctx.lineTo(c[0],c[1]);ctx.closePath();ctx.fill();ctx.stroke();ctx.font='800 10px system-ui';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeText('CUP',c[0],c[1]-12);ctx.fillText('CUP',c[0],c[1]-12)}
  if(drag){const dx=drag.x-drag.sx,dy=drag.y-drag.sy;ctx.strokeStyle='#fff7d0dd';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(drag.sx,drag.sy);ctx.lineTo(drag.x,drag.y);ctx.stroke();const a=Math.atan2(dy,dx);ctx.beginPath();ctx.moveTo(drag.x,drag.y);ctx.lineTo(drag.x-12*Math.cos(a-.5),drag.y-12*Math.sin(a-.5));ctx.moveTo(drag.x,drag.y);ctx.lineTo(drag.x-12*Math.cos(a+.5),drag.y-12*Math.sin(a+.5));ctx.stroke()}
  for(const p of confetti){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=500*dt;p.life-=dt;ctx.globalAlpha=Math.min(1,Math.max(0,p.life));ctx.fillStyle=p.c;ctx.fillRect(p.x,p.y,5,8)}ctx.globalAlpha=1;confetti=confetti.filter(p=>p.life>0)
 }
