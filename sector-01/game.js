@@ -9,7 +9,7 @@ let p,hunters=[],state='menu',switches=[],clock=0,angle=0,pitch=0,last=0,foot=0,
 const world=renderer(canvas),cover=renderer($('#cover'));
 function titleArt(){cover?.([15.32,1.45,4.5],.10,-.06,[{x:15.65,z:6.6,heading:.12}],[],true,0,true)}
 requestAnimationFrame(titleArt);window.addEventListener('resize',()=>{if(state==='menu')titleArt()});
-let gardenWind,gardenWindGain,stoneStepBuffer;
+let gardenWind,gardenWindGain;
 function wind(active){
  if(!ac)return;
  if(!gardenWind){const buffer=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate),data=buffer.getChannelData(0);let v=0;for(let i=0;i<data.length;i++){v=(v+(Math.random()*2-1)*.06)/1.025;data[i]=v;}gardenWind=ac.createBufferSource();gardenWind.buffer=buffer;gardenWind.loop=true;const filter=ac.createBiquadFilter();filter.type='lowpass';filter.frequency.value=180;gardenWindGain=ac.createGain();gardenWindGain.gain.value=0;gardenWind.connect(filter).connect(gardenWindGain).connect(ac.destination);gardenWind.start();}
@@ -19,27 +19,36 @@ function wind(active){
 const activeSteps=new Set();
 function relativeSound(dx,dz,yaw){return {right:dx*Math.cos(yaw)-dz*Math.sin(yaw),front:dx*Math.sin(yaw)+dz*Math.cos(yaw)};}
 function positionStep(v){
- if(!p||!ac)return;const dx=v.x-p.x,dz=v.z-p.z,gap=Math.hypot(dx,dz),{right,front}=relativeSound(dx,dz,angle),now=ac.currentTime;
- v.gain.gain.setTargetAtTime(enemyFootVolume(gap),now,.025);
- if(v.hrtf){const x=right,y=-.60,z=-front; // source at the ground, below the listener
+ if(!p||!ac)return;const x=v.follow?.x??v.x,z=v.follow?.z??v.z,dx=x-p.x,dz=z-p.z,gap=Math.hypot(dx,dz),{right,front}=relativeSound(dx,dz,angle),now=ac.currentTime;
+ const loud=v.kind==='laugh'?.19*Math.pow(Math.max(0,1-gap/36),.8):enemyFootVolume(gap);
+ v.gain.gain.setTargetAtTime(sound&&state==='play'?loud:0,now,.025);
+ if(v.hrtf){const x=right,y=v.kind==='laugh'?.35:-.60,z=-front;
   if(v.spatial.positionX){v.spatial.positionX.setTargetAtTime(x,now,.025);v.spatial.positionY.setTargetAtTime(y,now,.025);v.spatial.positionZ.setTargetAtTime(z,now,.025);}else v.spatial.setPosition(x,y,z);
  }else if(v.spatial)v.spatial.pan.setTargetAtTime(Math.max(-.95,Math.min(.95,right/Math.max(.52,gap))),now,.025);
- // Mild rearward muffling also supplies a front/back cue on stereo-only devices.
- v.filter.frequency.setTargetAtTime(v.hrtf?2300:(front<0?950:2300),now,.025);
+ const cutoff=(v.kind==='laugh'?3400:3200)/(1+gap*.023);
+ v.filter.frequency.setTargetAtTime(v.hrtf?cutoff:cutoff*(front<0?.50:1),now,.025);
 }
+function spatialSample(buffer,monster,kind,rate=1){
+ const src=ac.createBufferSource(),gain=ac.createGain(),filter=ac.createBiquadFilter();let spatial=null,hrtf=false;
+ try{spatial=ac.createPanner();spatial.panningModel='HRTF';spatial.distanceModel='inverse';spatial.rolloffFactor=0;spatial.refDistance=1;spatial.maxDistance=36;hrtf=true;}catch{spatial=ac.createStereoPanner?.()||null;}
+ src.buffer=buffer;src.playbackRate.value=rate;filter.type='lowpass';filter.frequency.value=2400;gain.gain.value=0;src.connect(filter);filter.connect(gain);if(spatial){gain.connect(spatial);spatial.connect(ac.destination)}else gain.connect(ac.destination);
+ const v={x:monster.x,z:monster.z,follow:kind==='laugh'?monster:null,kind,spatial,hrtf,filter,gain};activeSteps.add(v);positionStep(v);
+ src.onended=()=>{activeSteps.delete(v);src.disconnect();filter.disconnect();gain.disconnect();spatial?.disconnect()};src.start();
+}
+// Six stone impact variations: heavy thud, broadband grit and a short dragging tail.
+function buildStoneStep(variant){
+ const sr=ac.sampleRate,b=ac.createBuffer(1,Math.ceil(sr*.37),sr),out=b.getChannelData(0);
+ let low=0,mid=0,prev=0,gravel=0;const weight=.86+variant*.045;
+ for(let i=0;i<out.length;i++){const t=i/sr,n=Math.random()*2-1;low+=.045*(n-low);mid+=.24*(n-mid);gravel=.89*gravel+.11*(Math.random()*2-1);const attack=Math.min(1,t/.0025),thump=Math.exp(-t*35),scrape=Math.exp(-Math.max(0,t-.045)*14)*Math.min(1,t/.035),grain=(mid-low)*(.6+.4*Math.sin(2*Math.PI*(29+variant*3)*t));
+ const ticks=(Math.random()<.004?Math.random()*2-1:0)*Math.exp(-t*16),ring=(Math.sin(2*Math.PI*(108+variant*7)*t)*.12+Math.sin(2*Math.PI*(182+variant*13)*t)*.06)*Math.exp(-t*31);
+ out[i]=attack*weight*(.82*low*thump+.42*(mid-prev)*Math.exp(-t*65)+ring+.29*grain*scrape+.10*gravel*scrape+ticks*.28);prev=mid;}
+ let peak=0;for(const x of out)peak=Math.max(peak,Math.abs(x));if(peak>.001)for(let i=0;i<out.length;i++)out[i]*=.78/peak;return b;
+}
+let stoneSamples=null,lastStone=-1;
 function stoneFootstep(monster){
  if(!sound||!ac||!p||Math.hypot(monster.x-p.x,monster.z-p.z)>=hearingRange)return;
- if(!stoneStepBuffer){
-  const length=Math.ceil(ac.sampleRate*.21);stoneStepBuffer=ac.createBuffer(1,length,ac.sampleRate);
-  const data=stoneStepBuffer.getChannelData(0);let smooth=0,previous=0;
-  for(let i=0;i<length;i++){const t=i/ac.sampleRate,n=Math.random()*2-1;smooth=.76*smooth+.24*n;const grit=(smooth-previous)*2.6;previous=smooth;data[i]=(.38*grit+.42*Math.sin(2*Math.PI*(235*t-180*t*t))+.15*Math.sin(2*Math.PI*(450*t-230*t*t)))*Math.min(1,t/.005)*Math.exp(-t*25);}
- }
- const src=ac.createBufferSource(),gain=ac.createGain(),filter=ac.createBiquadFilter();
- let spatial=null,hrtf=false;try{spatial=ac.createPanner();spatial.panningModel='HRTF';spatial.distanceModel='inverse';spatial.rolloffFactor=0;spatial.refDistance=1;spatial.maxDistance=hearingRange;hrtf=true;}catch{spatial=ac.createStereoPanner?.()||null;}
- src.buffer=stoneStepBuffer;src.playbackRate.value=.92+Math.random()*.16;filter.type='lowpass';filter.frequency.value=2300;gain.gain.value=0;
- src.connect(filter);filter.connect(gain);if(spatial){gain.connect(spatial);spatial.connect(ac.destination)}else gain.connect(ac.destination);
- const v={x:monster.x,z:monster.z,spatial,hrtf,filter,gain};activeSteps.add(v);positionStep(v);
- src.onended=()=>{activeSteps.delete(v);src.disconnect();filter.disconnect();gain.disconnect();spatial?.disconnect()};src.start();
+ if(!stoneSamples)stoneSamples=Array.from({length:6},(_,i)=>buildStoneStep(i));
+ lastStone=(lastStone+1+Math.floor(Math.random()*5))%6;spatialSample(stoneSamples[lastStone],monster,'step',.93+Math.random()*.14);
 }
 function tone(freq,len,vol,type='sine',pan=0){
   if(!sound||!ac)return;
@@ -88,7 +97,7 @@ function dash(){
 $('#run').addEventListener('pointerdown',e=>{if(e.button!==0)return;e.preventDefault();e.stopPropagation();dash();});
 $('#run').onclick=e=>{if(e.detail===0)dash();};
 
-$('#guide').onclick=()=>openModal('庭園での生存手順','庭園図は北が上。白い矢印があなた、黄色の◆が封印の欠片。6個すべてに近づいて回収し、北側の鉄門へ進むと脱出できます。水色の◆は探知器。拾ったあと、Rキーか探知ボタンで1回だけ30秒間石像の位置を表示できます。<br><br>近くの石像は通常移動と同じ速さ、遠くの石像は難易度に応じて速く追いつきます。ダッシュで距離を広げましょう。難易度によって霧の濃さも変わります。3体は追跡・回り込み・待ち伏せをします。画面に映っている石像は止まり、生垣の陰や画面外の石像は移動します。鎖と南京錠は欠片を全回収すると解除されます。<br><br>赤く光る床板から針が出るので注意。ダッシュは3秒間加速し、終了から6秒で再使用できます。<br><br><b>PC</b>　WASDで移動、マウスまたは左右キーで視点操作、Shiftでダッシュ。<br><b>スマホ</b>　スティックで移動、空いている場所をスワイプして視点操作。欠片は触れるだけで回収。','閉じる',()=>{},false);
+$('#guide').onclick=()=>openModal('庭園での生存手順','庭園図は北が上。白い矢印があなた、黄色の◆が封印の欠片。6個すべてに近づいて回収し、北側の鉄門へ進むと脱出できます。水色の◆は探知器。拾ったあと、Rキーか探知ボタンで1回だけ30秒間石像の位置を表示できます。<br><br>近くの石像は通常移動と同じ速さ、遠くの石像は難易度に応じて速く追いつきます。ダッシュで距離を広げましょう。難易度によって霧の濃さも変わります。3体は追跡・回り込み・待ち伏せをします。石像は生垣越しでも画面の視野内にいる限り止まります。画面外では移動します。鎖と南京錠は欠片を全回収すると解除されます。<br><br>赤く光る床板から針が出るので注意。ダッシュは3秒間加速し、終了から6秒で再使用できます。<br><br><b>PC</b>　WASDで移動、マウスまたは左右キーで視点操作、Shiftでダッシュ。<br><b>スマホ</b>　スティックで移動、空いている場所をスワイプして視点操作。欠片は触れるだけで回収。','閉じる',()=>{},false);
 function sampleSwitches(){return shardSites.map(([x,z])=>({x,z,on:false}))}
 let warned=false,travelHeading={x:0,z:1};
 let detector={status:'spent'};
@@ -177,7 +186,7 @@ function strategyTarget(h){
  const at=tileCenter(id),dx=at.x-p.x,dz=at.z-p.z,dist=Math.hypot(dx,dz);if(dist<2.7||dist>12)continue;
  const ahead=dx*dir.x+dz*dir.z,lateral=(dx*dir.z-dz*dir.x)*side;
  if(h.role==='flank'&&(lateral<1.2||ahead<-.9))continue;if(h.role==='ambush'&&ahead<2.2)continue;
- const exposed=dx*view.x+dz*view.z>dist*.5&&clearLine(p,at);
+ const camera=playCamera(),exposed=pointOnScreen(projectPoint(at.x,.6,at.z,camera.pos,angle,camera.pitch,Math.max(1,canvas.clientWidth)/Math.max(1,canvas.clientHeight)));
  const separation=Math.min(8,...hunters.filter(o=>o!==h).map(o=>distance(at,o.tacticalPoint||o)));
  const timing=Math.max(0,hd/enemySpeed(gap)-pd/walkSpeed);
  const value=h.role==='flank'?2.1*lateral+.72*ahead-1.5*Math.abs(ahead-2.5):2.45*ahead-.48*Math.abs(lateral);
@@ -205,14 +214,13 @@ const pointOnScreen=v=>clipPlanes.every(fn=>fn(v)>=-1e-7);
 function rayRect(cam,x,z,r){let a=0,b=1;for(const [o,d,lo,hi] of [[cam[0],x-cam[0],r[0],r[2]],[cam[2],z-cam[2],r[1],r[3]]]){if(Math.abs(d)<1e-9){if(o<lo||o>hi)return false;continue}const l=(lo-o)/d,h=(hi-o)/d;a=Math.max(a,Math.min(l,h));b=Math.min(b,Math.max(l,h));if(a>b)return false;}return b>1e-5&&a<.99999;}
 function inFrame(monster){
  const {pos:cam,pitch:tilt}=playCamera(),aspect=Math.max(1,canvas.clientWidth)/Math.max(1,canvas.clientHeight);
- const blockers=collisionWalls.filter(r=>r[2]>=Math.min(cam[0],monster.x-.6)&&r[0]<=Math.max(cam[0],monster.x+.6)&&r[3]>=Math.min(cam[2],monster.z-.6)&&r[1]<=Math.max(cam[2],monster.z+.6));
- const visible=v=>pointOnScreen(v)&&!blockers.some(r=>rayRect(cam,v[3],v[5],r));
+ // Hedge occlusion deliberately does NOT affect freezing.
+ const visible=pointOnScreen;
  for(const [key,rotation] of [['smallpose'+monster.pose,monster.heading],['smallhead'+monster.expression,monster.face]]){
   const {m,pts,lo,hi}=visionMesh(key),sr=Math.sin(rotation),cr=Math.cos(rotation);
   const project=v=>projectPoint(monster.x+v[0]*cr+v[2]*sr,v[1],monster.z-v[0]*sr+v[2]*cr,cam,angle,tilt,aspect);
   const corners=[];for(const x of [lo[0],hi[0]])for(const y of [lo[1],hi[1]])for(const z of [lo[2],hi[2]])corners.push(project([x,y,z]));
   if(clipPlanes.some(fn=>corners.every(v=>fn(v)<0)))continue;
-  if(blockers.some(r=>corners.every(v=>rayRect(cam,v[3],v[5],r))))continue;
   if(pts.some(v=>visible(project(v))))return true;
   if(clipPlanes.some(fn=>corners.some(v=>fn(v)<0)))for(let k=0;k<m.length;k+=21){
    let poly=[project(m.subarray(k,k+3)),project(m.subarray(k+7,k+10)),project(m.subarray(k+14,k+17))];
@@ -248,18 +256,37 @@ if(monster.heard<=0&&travel>0){
 }
 if(dist<.52&&clearLine(monster,p))caught()}
 let stepWeight=0,nextLaugh=0;
+// Five procedural human-like laughter profiles: glottal pulses, formant resonances,
+ // breath noise, variable syllable timing, and a short diffuse echo.
+const laughProfiles=[
+ {pitch:123,formants:[520,1250,2380],beats:[.25,.23,.30,.45],breath:.23,fall:.29},
+ {pitch:205,formants:[780,1580,2800],beats:[.16,.18,.19,.23,.32],breath:.18,fall:.19},
+ {pitch:158,formants:[390,1120,2300],beats:[.39,.28,.43],breath:.58,fall:.34},
+ {pitch:93,formants:[610,1020,2130],beats:[.23,.28,.22,.53],breath:.39,fall:.23},
+ {pitch:248,formants:[590,1810,2920],beats:[.19,.31,.16,.27,.36],breath:.31,fall:.42}
+];
+let laughSamples=[],lastLaugh=-1;
+function buildLaugh(profile){
+ const sr=ac.sampleRate,gaps=profile.beats.map(()=>.045+Math.random()*.065),duration=profile.beats.reduce((a,b,i)=>a+b+gaps[i],.24)+.52,b=ac.createBuffer(1,Math.ceil(duration*sr),sr),out=b.getChannelData(0);
+ let start=.11,phase=0,previous=0,noiseLow=0;const damp=[90,140,230];
+ const filters=profile.formants.map((hz,i)=>{const r=Math.exp(-Math.PI*damp[i]/sr);return {a:2*r*Math.cos(2*Math.PI*hz/sr),b:-r*r,g:1-r,y1:0,y2:0};});
+ for(let j=0;j<profile.beats.length;j++){const len=profile.beats[j],base=profile.pitch*(.94+Math.random()*.13)*(1-j*.026);
+ for(let i=Math.floor(start*sr);i<Math.min(out.length,Math.floor((start+len)*sr));i++){
+ const t=i/sr-start,u=Math.max(0,Math.min(1,t/len)),freq=base*(1+.18*Math.sin(Math.PI*u)-profile.fall*u+.032*Math.sin(2*Math.PI*7*t)+.014*Math.sin(2*Math.PI*19*t));phase=(phase+freq/sr)%1;
+ const pulse=phase<.62?Math.sin(Math.PI*phase/.62)**1.8:0,noise=Math.random()*2-1;noiseLow=.75*noiseLow+.25*noise;
+ const env=Math.min(1,u/.12)*Math.pow(Math.max(0,1-u),.8),exc=(pulse-previous)*3+profile.breath*(noise-noiseLow)*.45;previous=pulse;
+ let sample=0;for(let k=0;k<filters.length;k++){const f=filters[k],y=f.a*f.y1+f.b*f.y2+f.g*exc;f.y2=f.y1;f.y1=y;sample+=y*[1,.58,.26][k];}
+ out[i]=Math.tanh(sample*.95)*env*(.88+.12*Math.sin(2*Math.PI*17*t));}
+ start+=len+gaps[j];}
+ const delay=Math.floor(sr*.19),delay2=Math.floor(sr*.31);for(let i=delay;i<out.length;i++)out[i]+=.19*out[i-delay]+(i>=delay2?.11*out[i-delay2]:0);
+ let peak=0;for(const x of out)peak=Math.max(peak,Math.abs(x));if(peak>.0001)for(let i=0;i<out.length;i++)out[i]*=.8/peak;return b;
+}
 function distantLaugh(){
- if(!sound||!ac)return;
- const now=ac.currentTime, pan=ac.createStereoPanner?.(),filter=ac.createBiquadFilter();
- filter.type='bandpass';filter.frequency.value=680;filter.Q.value=.8;
- if(pan){pan.pan.value=(Math.random()<.5?-1:1)*.68;filter.connect(pan);pan.connect(ac.destination)}else filter.connect(ac.destination);
- for(let i=0;i<4;i++)for(const echo of [0,1]){
-   const t=now+i*.21+echo*.34, voice=ac.createOscillator(),gain=ac.createGain();
-   voice.type='sawtooth';voice.frequency.setValueAtTime(298-i*16,t);voice.frequency.exponentialRampToValueAtTime(173-i*9,t+.15);
-   gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(echo?.004:.016,t+.032);gain.gain.exponentialRampToValueAtTime(.0001,t+.17);
-   voice.connect(gain);gain.connect(filter);voice.start(t);voice.stop(t+.18);
-   voice.onended=()=>{voice.disconnect();gain.disconnect();if(i===3&&echo){filter.disconnect();pan?.disconnect()}};
- }
+ if(!sound||!ac||!hunters.length)return;
+ const nearby=hunters.filter(h=>distance(h,p)<32);if(!nearby.length)return;
+ lastLaugh=(lastLaugh+1+Math.floor(Math.random()*4))%5;
+ if(!laughSamples[lastLaugh])laughSamples[lastLaugh]=buildLaugh(laughProfiles[lastLaugh]);
+ const source=nearby[Math.floor(Math.random()*nearby.length)];spatialSample(laughSamples[lastLaugh],source,'laugh',.96+Math.random()*.08);
 }
 function update(dt){clock+=dt;if(clock>=nextLaugh){nextLaugh=clock+29+Math.random()*28;distantLaugh()}updateDashButton();if((notice-=dt)<=0)$('#message').textContent='';angle+=((keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0))*dt*1.9*prefs.sensitivity/100;
 let f=moveY+(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),s=moveX+(keys.KeyD?1:0)-(keys.KeyA?1:0),fast=clock<dashEnds,v=dt*(fast?dashSpeed:walkSpeed)/Math.max(1,Math.hypot(f,s));let dx=(f*Math.sin(angle)+s*Math.cos(angle))*v,dz=(f*Math.cos(angle)-s*Math.sin(angle))*v;
