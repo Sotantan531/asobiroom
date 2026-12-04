@@ -215,8 +215,16 @@ function searchRoute(job){const out=[];for(let id=job.best;id>=0;id=job.parents[
   const cam=playCamera(),aspect=Math.max(1,canvas.clientWidth)/Math.max(1,canvas.clientHeight);
   const sn=Math.sin(angle),cs=Math.cos(angle),st=Math.sin(cam.pitch),ct=Math.cos(cam.pitch),kx=1.48/aspect;
   const px=p.x,pz=p.z,dir={...travelHeading},hx=h.x,hz=h.z;
-  const field=playerField(),cache=new Uint8Array(navCount),others=hunters.filter(o=>o!==h).map(o=>({x:o.x,z:o.z}));
-  const side=h.flankSide||(h.flankSide=((hx-px)*dir.z-(hz-pz)*dir.x>=0?1:-1));
+  const field=playerField(),cache=new Uint8Array(navCount),others=hunters.filter(o=>o!==h).map(o=>({x:o.x,z:o.z,goal:o.tacticalGoal||null}));
+  // The flanker retains its own side. The ambusher takes the opposite side.
+  const flanker=hunters.find(o=>o.role==='flank');
+  if(flanker&&!flanker.flankSide)flanker.flankSide=((flanker.x-px)*dir.z-(flanker.z-pz)*dir.x>=0?1:-1);
+  const side=h.role==='ambush'?-(flanker?.flankSide||1):(h.flankSide||1);
+  const role=h.role,nearGoal=distance(h,p)<1.5;
+  const startCell=cell(h),initialDistance=startCell>=0&&field.d[startCell]>=0?field.d[startCell]*navStep:distance(h,p);
+  const pursueDirect=role==='chase'||nearGoal;
+  const forward=role==='ambush'?4.5:.65,lateral=role==='ambush'?1.8:3.0;
+  const target={x:px+dir.x*forward+dir.z*side*lateral,z:pz+dir.z*forward-dir.x*side*lateral};
   // Central sample plus a small buffer; exact movement check prevents entry.
   const hidden=(x,z)=>{
    const dx=x-cam.pos[0],dz=z-cam.pos[2],dy=.62-cam.pos[1],front=dx*sn+dz*cs;
@@ -238,9 +246,21 @@ function searchRoute(job){const out=[];for(let id=job.best;id>=0;id=job.parents[
   seeds.sort((a,b)=>distance(h,navCenters[a])-distance(h,navCenters[b]));
   const score=(id,steps)=>{
    if(field.d[id]<0)return Infinity;
-   const at=navCenters[id],dx=at.x-px,dz=at.z-pz,ahead=dx*dir.x+dz*dir.z,lat=(dx*dir.z-dz*dir.x)*side;
-   const role=h.role==='flank'?.24*Math.max(-1,Math.min(1,lat/2)):h.role==='ambush'?.24*Math.max(-1,Math.min(1,ahead/2)):0;
-   return field.d[id]*navStep+steps*navStep*.008-role;
+   const at=navCenters[id],dx=at.x-px,dz=at.z-pz,ahead=dx*dir.x+dz*dir.z,lat=(dx*dir.z-dz*dir.x)*side,routeDist=steps*navStep,playerDist=field.d[id]*navStep;
+   let crowd=0;
+   for(const o of others){
+    const gap=distance(at,o);if(gap<2.1)crowd+=(2.1-gap)*1.2;
+    if(o.goal){const goalGap=distance(at,o.goal);if(goalGap<2.6)crowd+=(2.6-goalGap)*1.65;}
+   }
+   if(pursueDirect)return playerDist+routeDist*.035+crowd*.32;
+   // A tactical destination is not the player's cell. Favor parallel or ahead
+   // positions, but also keep a finite walking distance back to the player.
+   const desiredDistance=role==='ambush'?6.0:4.1;
+   const headingPenalty=role==='ambush'?Math.max(0,1.2-ahead)*1.6:Math.max(0,1.1-lat)*1.7;
+   const targetError=distance(at,target);
+   const mazePenalty=Math.max(0,playerDist-desiredDistance-3)*.85;
+   const progressBonus=Math.max(0,initialDistance-playerDist)*.10;
+   return targetError*1.1+Math.abs(playerDist-desiredDistance)*.36+headingPenalty+mazePenalty+routeDist*.07+crowd-progressBonus;
   };
   return beginSearch(navCount,walkLinks,seeds,allowed,edgeAllowed,score);
  }
@@ -272,7 +292,7 @@ function nextHiddenWaypoint(h){
   if(h.search&&planBudget>0){
    const quota=Math.min(planBudget,320);planBudget-=quota;
    if(advanceSearch(h.search,quota)){
-    const route=searchRoute(h.search).map(id=>navCenters[id]);h.search=null;
+    const route=searchRoute(h.search).map(id=>navCenters[id]);h.search=null;if(route.length)h.tacticalGoal={...route[route.length-1]};
     // The hunter may have moved while the search was running. Attach only
     // to a nearby waypoint with a clear, off-screen connecting segment.
     let attach=-1;for(let k=Math.min(7,route.length-1);k>=0;k--){const at=route[k];if(distance(h,at)<1.05&&clearPassage(h,at,.18)&&hiddenPoseAt(h,at)&&hiddenPoseAt(h,{x:(h.x+at.x)/2,z:(h.z+at.z)/2})){attach=k;break;}}
@@ -282,7 +302,7 @@ function nextHiddenWaypoint(h){
   while(h.route.length&&distance(h,h.route[0])<.035)h.route.shift();
   smoothHiddenRoute(h);
   // When there is no path yet, take a safe direct step toward the player if possible.
-  if(!h.route.length&&distance(h,p)<1.2&&clearPassage(h,p,.18))return p;
+  if(!h.route.length&&distance(h,p)<1.5&&clearPassage(h,p,.18))return p;
   return h.route[0]||null;
  }
 // Collision avoidance is local and soft. Enemies on opposite sides of a hedge
