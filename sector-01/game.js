@@ -243,9 +243,11 @@ function updateHunterRoles(force=false){
  for(const {h,role,committed,path} of plan.assignments){
   h.nearCommit=committed;h.playerPath=path;
   if(h.role===role)continue;
-  h.role=role;
+  // Tactical changes are rate-limited, but genuine close pursuit is immediate.
+  if(role!=='chase'&&clock<(h.roleHoldUntil||0))continue;
+  h.role=role;h.roleHoldUntil=clock+1.15;
   // Never follow the old long detour after becoming an attacker.
-  h.route=[];h.search=null;h.tacticalGoal=null;h.nextPlan=0;h.minPlan=0;h.smoothAt=0;h.stuckFor=0;
+  h.route=role==='chase'?[]:h.route.slice(0,2);h.search=null;h.tacticalGoal=null;h.nextPlan=0;h.minPlan=0;h.smoothAt=0;h.stuckFor=0;
   if(role==='flank')h.flankSide=0;
  }
 }
@@ -306,9 +308,9 @@ function searchRoute(job){const out=[];for(let id=job.best;id>=0;id=job.parents[
    const Z=front*ct+dy*st,X=(dx*cs-dz*sn)*kx,Y=(dy*ct-front*st)*1.48;
    return Z<-.08||Z>40.15||Math.abs(X)>Z+.10||Math.abs(Y)>Z+.10;
   };
-  const allowed=id=>{if(cache[id])return cache[id]===1;const at=navCenters[id];let yes=hidden(at.x,at.z);
-   if(yes)for(const o of others){const dx=at.x-o.x,dz=at.z-o.z;if(dx*dx+dz*dz<.18&&Math.hypot(dx,dz)<Math.hypot(hx-o.x,hz-o.z)-.02&&clearLine(at,o)){yes=false;break;}}
-   cache[id]=yes?1:2;return yes;};
+  // Statues are not obstacles in the navigation graph; even an occupied
+  // bottleneck remains passable. Only the wall and view constraints are hard.
+  const allowed=id=>{if(cache[id])return cache[id]===1;const at=navCenters[id],yes=hidden(at.x,at.z);cache[id]=yes?1:2;return yes;};
   const edgeAllowed=(a,b)=>{const u=navCenters[a],v=navCenters[b];return hidden((u.x+v.x)/2,(u.z+v.z)/2);};
   const x=Math.floor(hx/navStep),z=Math.floor(hz/navStep),seeds=[];
   for(let dz=-2;dz<=2;dz++)for(let dx=-2;dx<=2;dx++){
@@ -332,7 +334,7 @@ function searchRoute(job){const out=[];for(let id=job.best;id>=0;id=job.parents[
      for(let dz=-3;dz<=3;dz++)for(let dx=-3;dx<=3;dx++){
       const x=ix+dx,z=iz+dz,j=z*navWidth+x;if(x<0||x>=navWidth||z<0||z>=navHeight||!navValid[j])continue;
       const gap=Math.hypot(dx,dz)*navStep;if(gap>.92)continue;
-      reserve[j]=Math.max(reserve[j],(o===primaryHunter?2.4:1.5)*(1-gap/1.05));
+      reserve[j]=Math.max(reserve[j],(o===primaryHunter?1.6:1.0)*(1-gap/1.05));
      }
     }
    }
@@ -387,18 +389,19 @@ function nextHiddenWaypoint(h){
   if(h.route.length&&(!clearPassage(h,h.route[0],.18)||!hiddenPoseAt(h,h.route[0]))){h.route=[];h.nextPlan=0;}
   // Keep walking the previous legal route while the next search runs.
   // Do not restart on every camera twitch; reject stale route prefixes instead.
-  if(!h.search&&(clock>=(h.nextPlan||0)||(changed&&clock>=(h.minPlan||0)))){
+  if(!h.search&&(!h.route.length||clock>=(h.nextPlan||0)||(changed&&clock>=(h.minPlan||0)))){
    h.search=startHiddenPlanner(h);h.planAngle=angle;h.planPitch=pitch;h.planPlayer={x:p.x,z:p.z};
    h.nextPlan=clock+.62;h.minPlan=clock+.30;
   }
   if(h.search&&planBudget>0){
    const quota=Math.min(planBudget,320);planBudget-=quota;
-   if(advanceSearch(h.search,quota)){
-    const route=searchRoute(h.search).map(id=>navCenters[id]);h.search=null;if(route.length)h.tacticalGoal={...route[route.length-1]};
+   const complete=advanceSearch(h.search,quota);
+   if(complete||(!h.route.length&&h.search.best>=0)){
+    const route=searchRoute(h.search).map(id=>navCenters[id]);if(complete)h.search=null;if(route.length)h.tacticalGoal={...route[route.length-1]};
     // The hunter may have moved while the search was running. Attach only
     // to a nearby waypoint with a clear, off-screen connecting segment.
     let attach=-1;for(let k=Math.min(7,route.length-1);k>=0;k--){const at=route[k];if(distance(h,at)<1.05&&clearPassage(h,at,.18)&&hiddenPoseAt(h,at)&&hiddenPoseAt(h,{x:(h.x+at.x)/2,z:(h.z+at.z)/2})){attach=k;break;}}
-    if(attach>=0){h.route=route.slice(attach);h.smoothAt=0;}else if(!h.route.length)h.nextPlan=clock+.12;
+    if(attach>=0){const rest=route.slice(attach);if(rest.some(at=>distance(h,at)>.08)){h.route=rest;h.smoothAt=0;}}else if(!h.route.length)h.nextPlan=clock+.12;
    }
   }
   while(h.route.length&&distance(h,h.route[0])<.035)h.route.shift();
@@ -407,26 +410,50 @@ function nextHiddenWaypoint(h){
   if(!h.route.length&&h.role==='chase'&&distance(h,p)<1.5&&clearPassage(h,p,.18))return p;
   return h.route[0]||null;
  }
-// Collision avoidance is local and soft. Enemies on opposite sides of a hedge
-// never block one another. If a route is blocked, choose a legal sideways step.
+// Ghost-through teammates while moving. Prefer a little separation and
+// following at a modestly slower pace, but never reject a valid step for overlap.
 function hunterStep(h,target,step){
  if(!target||step<=0)return null;const dx=target.x-h.x,dz=target.z-h.z,l=Math.hypot(dx,dz);if(l<.001)return null;
- const ux=dx/l,uz=dz/l,amount=Math.min(step,l),others=hunters.filter(o=>o!==h&&distance(h,o)<1.2&&clearLine(h,o));
- const candidates=[0,Math.PI/6,-Math.PI/6,Math.PI/3,-Math.PI/3,Math.PI/2,-Math.PI/2,Math.PI];let best=null,bestScore=-Infinity;
- for(const a of candidates){const cs=Math.cos(a),sn=Math.sin(a),v={x:h.x+amount*(ux*cs-uz*sn),z:h.z+amount*(uz*cs+ux*sn)};if(!clearPassage(h,v,.18)||!hiddenPoseAt(h,v)||!hiddenPoseAt(h,{x:(h.x+v.x)/2,z:(h.z+v.z)/2}))continue;
-  let cost=0,blocked=false;for(const o of others){const before=distance(h,o),after=distance(v,o);if(after<.29&&after<before-1e-5){blocked=true;break;}if(after<.64&&after<before)cost+=(.64-after)*2.4;}
-  if(blocked)continue;const progress=l-distance(v,target);if(h.role==='chase'&&target===p&&progress<=.00001)continue;if(a===0&&cost<.001)return v;const score=progress/Math.max(.001,amount)-cost;
+ const ux=dx/l,uz=dz/l,others=hunters.filter(o=>o!==h&&distance(h,o)<1.25&&clearLine(h,o));
+ let pace=1;
+ for(const o of others){const ax=o.x-h.x,az=o.z-h.z,ahead=ax*ux+az*uz,side=Math.abs(ax*uz-az*ux);
+  // A follower slows gently, never queues at a standstill. Use stable order
+  // for exactly coincident hunters so they can separate again.
+  if((ahead>0||Math.hypot(ax,az)<.05&&hunters.indexOf(h)>hunters.indexOf(o))&&ahead<.72&&side<.42)
+   pace=Math.min(pace,.66+.34*Math.min(1,Math.max(0,ahead)/.72));
+ }
+ const amount=Math.min(step*pace,l);
+ const candidates=[0,Math.PI/9,-Math.PI/9,Math.PI/5,-Math.PI/5,Math.PI/3,-Math.PI/3,Math.PI/2,-Math.PI/2];let best=null,bestScore=-Infinity;
+ for(const a of candidates){
+  const cs=Math.cos(a),sn=Math.sin(a),v={x:h.x+amount*(ux*cs-uz*sn),z:h.z+amount*(uz*cs+ux*sn)};
+  if(!clearPassage(h,v,.18)||!hiddenPoseAt(h,v)||!hiddenPoseAt(h,{x:(h.x+v.x)/2,z:(h.z+v.z)/2}))continue;
+  const progress=l-distance(v,target);if(progress<=.000001)continue;
+  let cost=0;
+  for(const o of others){const before=distance(h,o),after=distance(v,o);
+   const weight=o.frozen?.48:.22;
+   // Bounded soft steering; no hard collision even at zero separation.
+   cost+=weight*Math.max(0,.55-after)/.55+Math.max(0,before-after)/Math.max(amount,.001)*.08;
+  }
+  const score=progress/Math.max(.001,amount)-Math.min(.48,cost);
   if(score>bestScore){bestScore=score;best=v;}
  }
  return best;
 }
+// Continue making legal local progress while the full route is being searched.
+// The exact screen freeze and wall tests are still mandatory for every step.
 function recoveryTarget(h){
- const id=cell(h);if(id<0)return null;const {d,q,n}=navDistances(id,5);let best=null,bestScore=-Infinity;
- for(let i=1;i<n;i++){const at=tileCenter(q[i]),gap=distance(h,at);if(gap<.25||!clearPassage(h,at,.18))continue;
- const nearest=Math.min(3,...hunters.filter(o=>o!==h&&clearLine(h,o)).map(o=>distance(at,o)));
- const score=nearest*2.5-gap*.4+Math.min(2,d[q[i]]*.3);
- if(score>bestScore){bestScore=score;best=at;}}
- return best;
+ const id=cell(h);if(id<0)return null;const field=playerField(),base=field.d[id],{q,n}=navDistances(id,5);
+ let best=null,bestScore=-Infinity;
+ for(let i=0;i<n;i++){const j=q[i],at=tileCenter(j),gap=distance(h,at);
+  if(gap<.13||gap>1.1||field.d[j]<0||!clearPassage(h,at,.18)||!hiddenPoseAt(h,at)||!hiddenPoseAt(h,{x:(h.x+at.x)/2,z:(h.z+at.z)/2}))continue;
+  const progress=(base-field.d[j])*navStep;
+  const goal=h.tacticalGoal,goalProgress=goal?distance(h,goal)-distance(at,goal):0;
+  const inertia=h.lastMove?((at.x-h.x)*h.lastMove.x+(at.z-h.z)*h.lastMove.z)/gap:0;
+  const score=progress*1.7+goalProgress*.35+inertia*.20+gap*.15;
+  if(score>bestScore){bestScore=score;best=at;}
+ }
+ // No aimless backwards shuffling while a genuine bottleneck is being searched.
+ return bestScore>-.18?best:null;
 }
 // Exact frustum planes of the renderer; no padded viewing angle.
 function playCamera(){const w=prefs.bob*stepWeight,side=.014*w*Math.sin(phase*.5);return {pos:[p.x+side*Math.cos(angle),.74+Math.sin(phase)*.022*w,p.z-side*Math.sin(angle)],pitch:pitch+.004*w*Math.sin(phase)};}
@@ -463,17 +490,18 @@ function pursue(monster,dt){
  }
  monster.frozen=false;monster.motion='MOVE';
  const step=dt*enemySpeed(distance(monster,p));
- const target=nextHiddenWaypoint(monster),next=hunterStep(monster,target,step);
+ let target=nextHiddenWaypoint(monster),next=hunterStep(monster,target,step);
+ if(!next){const alternate=recoveryTarget(monster);if(alternate){target=alternate;next=hunterStep(monster,target,step);}}
  const moved=next?distance(monster,next):0;
  const progress=next&&target?distance(monster,target)-distance(next,target):0;
- monster.stuckFor=progress>step*.12?0:(monster.stuckFor||0)+dt;
+ monster.stuckFor=moved>.0001?0:(monster.stuckFor||0)+dt;
  if(monster.stuckFor>.45){
-  monster.nextPlan=0;monster.stuckFor=0;monster.motion='REPLAN';
-  // Do not keep stepping into the same blocked waypoint.
+  monster.nextPlan=0;monster.stuckFor=0;
+  // Retain an in-flight search rather than repeatedly starting over.
   if(monster.route.length)monster.route=[];
  }
  if(!next||moved<.0001){monster.motion='REPLAN';return;}
- monster.x=next.x;monster.z=next.z;
+ monster.lastMove={x:(next.x-monster.x)/moved,z:(next.z-monster.z)/moved};monster.x=next.x;monster.z=next.z;
  if(monster.route.length&&distance(monster,monster.route[0])<.025)monster.route.shift();
  monster.heading=monster.face=Math.atan2(monster.x-p.x,monster.z-p.z);
  monster.heard-=moved;if(monster.heard<=0){stoneFootstep(monster);monster.heard=.90;}
