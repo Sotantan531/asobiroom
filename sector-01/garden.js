@@ -296,17 +296,117 @@ function paintTraps(camera,time,draw){
   }
 }
 const vert=`attribute vec3 pos,norm;attribute float material;uniform vec3 cam,origin;uniform vec2 dir,rot;uniform float aspect,tilt;varying vec3 world,normal,local;varying float m,depth;void main(){local=pos;world=vec3(pos.x*rot.y+pos.z*rot.x,pos.y,-pos.x*rot.x+pos.z*rot.y)+origin;normal=vec3(norm.x*rot.y+norm.z*rot.x,norm.y,-norm.x*rot.x+norm.z*rot.y);vec3 d=world-cam;float side=d.x*dir.y-d.z*dir.x;float front=dot(d.xz,dir);float up=d.y*cos(tilt)-front*sin(tilt);float z=front*cos(tilt)+d.y*sin(tilt);gl_Position=vec4(side*1.48/aspect,up*1.48,z*1.0016-.064,z);depth=length(d);m=material;}`;
-const frag=`precision highp float;varying vec3 world,normal,local;varying float m,depth;uniform vec3 cam;uniform vec2 dir;uniform float portrait,fogDistance;float hash(vec3 p){p=fract(p*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}float noise(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+1.),f.x),f.y),f.z);}void main(){if(m>15.5&&m<16.5){gl_FragColor=vec4(.004,.004,.004,1.);return;}if(m>16.5&&m<17.5){gl_FragColor=vec4(.98,.70,.24,1.);return;}vec3 n=normalize(normal);vec3 q=m>6.5?local:world;float broad=noise(q*3.),mid=noise(q*13.),grain=hash(floor(q*240.));vec3 col=vec3(.45,.45,.38);float detail=.67+.34*broad+.28*mid+.19*grain;if(m>18.5){col=vec3(.95,.68,.075);detail=.92+.08*mid;}else if(m>17.5){vec2 uv=abs(n.y)>.6?world.xz:vec2(abs(n.x)>.5?world.z:world.x,world.y);uv*=vec2(2.1,4.2);uv.x+=mod(floor(uv.y),2.)*.5;vec2 cell=floor(uv),seam=min(fract(uv),1.-fract(uv));float mortar=smoothstep(.025,.068,min(seam.x,seam.y));col=mix(vec3(.21,.22,.235),vec3(.48,.49,.51)*(.86+.20*hash(vec3(cell,1.))),mortar);detail=.85+.20*mid+.09*grain;}else if(m<.5){vec2 uv=abs(n.y)>.6?world.xz:vec2(abs(n.x)>.5?world.z:world.x,world.y);uv.y*=4.;uv.x=uv.x*1.8+mod(floor(uv.y),2.)*.5;vec2 seams=min(fract(uv),1.-fract(uv));detail*=.46+.54*smoothstep(.01,.07,min(seams.x,seams.y));col=mix(col,vec3(.19,.25,.13),smoothstep(.50,.74,broad+mid*.15));}else if(m<1.5){vec2 uv=abs(n.y)>.65?q.xz:vec2(abs(n.x)>.5?q.z:q.x,q.y);uv*=vec2(22.,26.);uv.x+=mod(floor(uv.y),2.)*.5;vec2 cell=floor(uv),p=fract(uv)-.5;float r=hash(vec3(cell,7.));float a=(r-.5)*2.6;vec2 v=vec2(cos(a)*p.x-sin(a)*p.y,sin(a)*p.x+cos(a)*p.y);float leaf=1.-smoothstep(.76,1.,abs(v.x)*2.35+v.y*v.y*3.9);float vein=(1.-smoothstep(.015,.055,abs(v.x)))*leaf;float fleck=noise(q*52.);col=mix(vec3(.038,.079,.045),vec3(.22,.36,.17),leaf*(.48+.52*r));col=mix(col,vec3(.40,.49,.31),vein*.26);detail*= (.68+.38*broad+.24*fleck)*(.63+.37*smoothstep(.04,.75,q.y));n=normalize(n+vec3(v.x*.16,leaf*.10,v.y*.12));}else if(m<2.5){vec2 uv=q.xz*vec2(2.1,2.8);uv.x+=mod(floor(uv.y),2.)*.5;uv+=.08*mid;vec2 edge=min(fract(uv),1.-fract(uv));detail*=.39+.61*smoothstep(.01,.12,min(edge.x,edge.y));col=mix(vec3(.39,.40,.36),vec3(.56,.53,.42),broad);detail*=.89+.11*smoothstep(.1,.6,mid);}else if(m<3.5){col=vec3(.25,.21,.16);detail*=.6+.5*noise(q*vec3(35.,2.,35.));}else if(m<5.5)col=vec3(.15,.18,.16);else if(m<6.5)col=vec3(1.,.72,.36);else if(m<7.5||m>13.5&&m<14.5){col=mix(vec3(.28,.29,.285),vec3(.67,.65,.61),broad);float fissure=abs(noise(q*16.+noise(q*47.)*.3)-.5);float erosion=noise(q*vec3(8.,3.,8.));detail*=.50+.50*smoothstep(.003,.052,fissure);detail*=.74+.26*smoothstep(.24,.63,erosion);col=mix(col,vec3(.22,.25,.17),.37*smoothstep(.57,.79,erosion)*(1.-smoothstep(.1,.9,q.y)));if(m>13.5)col*=.70;}else if(m>14.5){col=mix(vec3(.018,.020,.020),vec3(.075,.079,.070),mid);detail=.65+.35*grain;}else if(m<8.5)col=vec3(.065,.06,.054);else if(m<9.5)col=vec3(.67,.82,.65);else if(m>12.5)col=vec3(.99,.16,.04);else if(m>11.5)col=mix(vec3(.055,.061,.065),vec3(.16,.17,.17),broad);else col=vec3(.42,.36,.23);
-vec3 toCam=normalize(cam-world);float beam=smoothstep(.62,.98,dot(normalize(world.xz-cam.xz+.0001),dir));float torch=(.13+.46*beam)/(1.+depth*depth*.075);float fill=.29+.42*max(0.,dot(n,normalize(vec3(-.38,.78,.49))));float key=portrait>.5?.54*max(0.,dot(n,normalize(vec3(-.7,.8,-1.)))):0.;vec3 light=vec3(.71,.85,1.15)*fill+vec3(.84,.93,1.05)*torch*(.43+.57*max(0.,dot(n,toCam)))+key;float lamplight=0.;light+=vec3(.48,.29,.105)*lamplight;
-// Damp stone glints under the torch; restrained specular on masonry, paths and iron only.
-float wetness=m>18.5?.48:m>17.5?.16:m<.5?.22:(m>1.5&&m<2.5?.35:(m>4.5&&m<5.5?.40:0.));
-vec3 halfLight=normalize(toCam+normalize(vec3(-.4,.8,-.35)));
-float sheen=wetness*pow(max(0.,dot(n,halfLight)),18.)*(.4+.6*broad)*(torch+.15*lamplight);
-float fog=exp(-pow(depth/(portrait>.5?12.:fogDistance),1.65)*(portrait>.5?1.:(.82+.26*exp(-max(world.y,0.)*1.3))));if(m>5.5&&m<6.5||m>8.5&&m<9.5)light=vec3(1.25);if(m>12.5&&m<13.5)light=vec3(1.3);gl_FragColor=vec4(mix(portrait>.5?vec3(.021,.033,.033):vec3(.185,.245,.315),col*detail*light+vec3(.68,.76,.86)*sheen,fog),1.);}`;
-function adaptiveSceneScale(){let last=0,seconds=0,frames=0,scale=1;return()=>{const now=performance.now(),dt=(now-last)/1000;last=now;if(dt<=0||dt>1.5){seconds=frames=0;return scale}seconds+=dt;frames++;if(seconds>=1.2&&frames>=4){const fps=frames/seconds;scale=Math.min(scale,fps<14?.5:fps<25?.7:fps<40?.85:1);seconds=frames=0}return scale}}
-function renderer(canvas){const qualityScale=adaptiveSceneScale();let gl=canvas.getContext('webgl',{alpha:false,antialias:true,powerPreference:'high-performance'});if(!gl)return softwareRenderer(canvas);function shader(type,src){let s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}let program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vert));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,frag));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);let uniforms={};for(let key of ['cam','dir','rot','origin','aspect','tilt','portrait','fogDistance'])uniforms[key]=gl.getUniformLocation(program,key);let attr=['pos','norm','material'].map(k=>gl.getAttribLocation(program,k));for(let a of attr)gl.enableVertexAttribArray(a);let buffers={};for(let [key,data] of Object.entries(geom)){let b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);buffers[key]=b}gl.enable(gl.DEPTH_TEST);
-const sky=gl.createProgram();gl.attachShader(sky,shader(gl.VERTEX_SHADER,`attribute vec2 xy;varying vec2 uv;void main(){uv=xy;gl_Position=vec4(xy,0.,1.);}`));gl.attachShader(sky,shader(gl.FRAGMENT_SHADER,`precision mediump float;varying vec2 uv;uniform vec2 heading;uniform float ratio,pitch;void main(){float y=uv.y/1.48;float front=cos(pitch)-y*sin(pitch);vec3 ray=normalize(vec3(heading.x*front+heading.y*uv.x*ratio/1.48,y*cos(pitch)+sin(pitch),heading.y*front-heading.x*uv.x*ratio/1.48));vec3 skyCol=mix(vec3(.185,.245,.315),vec3(.045,.078,.145),smoothstep(.0,.77,ray.y));float moon=dot(ray,normalize(vec3(-.38,.48,.79)));skyCol+=vec3(.19,.23,.30)*pow(max(0.,moon),30.)+vec3(.78,.86,.97)*smoothstep(.9993,.9996,moon);gl_FragColor=vec4(skyCol,1.);}`));gl.linkProgram(sky);if(!gl.getProgramParameter(sky,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(sky));const skyBuffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,skyBuffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);const skyXY=gl.getAttribLocation(sky,'xy'),skyHeading=gl.getUniformLocation(sky,'heading'),skyRatio=gl.getUniformLocation(sky,'ratio'),skyPitch=gl.getUniformLocation(sky,'pitch');
-return function(camera,angle,tilt,statues,switches,portrait=false,time=0,studio=false){let ratio=Math.min(1.15,1000/Math.max(1,canvas.clientWidth),780/Math.max(1,canvas.clientHeight))*(portrait?1:qualityScale()),w=Math.max(1,Math.round(canvas.clientWidth*ratio)),h=Math.max(1,Math.round(canvas.clientHeight*ratio));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}gl.viewport(0,0,w,h);gl.clearColor(...(portrait||studio?[.021,.033,.033,1]:[.185,.245,.315,1]));gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);if(!studio&&!portrait){gl.disable(gl.DEPTH_TEST);for(const a of attr)gl.disableVertexAttribArray(a);gl.useProgram(sky);gl.bindBuffer(gl.ARRAY_BUFFER,skyBuffer);gl.enableVertexAttribArray(skyXY);gl.vertexAttribPointer(skyXY,2,gl.FLOAT,false,0,0);gl.uniform2f(skyHeading,Math.sin(angle),Math.cos(angle));gl.uniform1f(skyRatio,w/h);gl.uniform1f(skyPitch,tilt);gl.drawArrays(gl.TRIANGLES,0,3);gl.disableVertexAttribArray(skyXY);gl.useProgram(program);for(const a of attr)gl.enableVertexAttribArray(a);gl.enable(gl.DEPTH_TEST);}gl.uniform3fv(uniforms.cam,camera);gl.uniform2f(uniforms.dir,Math.sin(angle),Math.cos(angle));gl.uniform1f(uniforms.aspect,w/h);gl.uniform1f(uniforms.tilt,tilt);gl.uniform1f(uniforms.fogDistance,levels[prefs.level].fog);gl.uniform1f(uniforms.portrait,portrait?1:0);function draw(k,x,y,z,a=0){gl.bindBuffer(gl.ARRAY_BUFFER,buffers[k]);attr.forEach((l,i)=>gl.vertexAttribPointer(l,i===2?1:3,gl.FLOAT,false,28,i*12));gl.uniform2f(uniforms.rot,Math.sin(a),Math.cos(a));gl.uniform3f(uniforms.origin,x,y,z);gl.drawArrays(gl.TRIANGLES,0,geom[k].length/7)}if(!studio)draw('ground',0,0,0);if(!portrait){paintTraps(camera,time,draw);paintGate(switches,draw);}for(let s of switches)if(!s.on)draw('off',s.x,0,s.z);if(!portrait)for(const s of nearbyDecoys(camera,angle))draw('decoy',s.x,.09,s.z,s.heading);drawActors(statues,portrait,draw)}}
+
+ // Repeatable, baked material maps. No per-pixel 3D noise in the main shader.
+ let materialPixels=null;
+ function buildMaterialMaps(){
+  if(materialPixels)return materialPixels;
+  const size=256,clamp01=x=>Math.max(0,Math.min(1,x)),mix=(a,b,t)=>a+(b-a)*t;
+  const wrap=(x,n)=>((x%n)+n)%n;
+  const hash=(x,y,s)=>{let v=Math.imul(x+101,374761393)^Math.imul(y+73,668265263)^Math.imul(s+29,1274126177);v=Math.imul(v^(v>>>13),1274126177);return ((v^(v>>>16))>>>0)/4294967296;};
+  const noise=(u,v,n,s)=>{const x=u*n,y=v*n,i=Math.floor(x),j=Math.floor(y),a=x-i,b=y-j,f=a*a*(3-2*a),g=b*b*(3-2*b);
+   return mix(mix(hash(wrap(i,n),wrap(j,n),s),hash(wrap(i+1,n),wrap(j,n),s),f),mix(hash(wrap(i,n),wrap(j+1,n),s),hash(wrap(i+1,n),wrap(j+1,n),s),f),g);};
+  const cells=(u,v,n,s)=>{const x=u*n,y=v*n,i=Math.floor(x),j=Math.floor(y);let d=Infinity,d2=Infinity,r=0;
+   for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const a=i+dx,b=j+dy,aa=wrap(a,n),bb=wrap(b,n),px=x-a-.15-.70*hash(aa,bb,s),py=y-b-.15-.70*hash(aa,bb,s+1),q=px*px+py*py;
+    if(q<d){d2=d;d=q;r=hash(aa,bb,s+2);}else if(q<d2)d2=q;
+   }return [Math.sqrt(d),Math.sqrt(d2)-Math.sqrt(d),r];};
+  const maps=Array.from({length:4},()=>new Uint8Array(size*size*4));
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+   const u=x/size,v=y/size,idx=(y*size+x)*4,g=hash(x,y,11),b=noise(u,v,5,4),f=noise(u,v,23,8);
+   // Dense layered oval leaves with dark crevices and subtle central veins.
+   let value=0,leafRand=0,vein=0;
+   const n=15,X=u*n,Y=v*n,ix=Math.floor(X),iy=Math.floor(Y);
+   for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+    const a=ix+dx,c=iy+dy,aa=wrap(a,n),cc=wrap(c,n),r=hash(aa,cc,20);
+    const px=X-a-.15-.7*hash(aa,cc,21),py=Y-c-.15-.7*hash(aa,cc,22),ang=(r-.5)*3.14,co=Math.cos(ang),si=Math.sin(ang);
+    const U=px*co-py*si,V=px*si+py*co,shape=1-(U*U/((.31+.08*r)**2)+V*V/((.58+.13*r)**2));
+    if(shape>value){value=shape;leafRand=r;vein=Math.max(0,1-Math.abs(U)*32)*Math.min(1,shape*4);}
+   }
+   const leaf=clamp01(value*5),lv=(.58+.42*b)*(.72+.28*f),lit=(.38+.62*clamp01(value*2))*lv;
+   const hedge=[8+leaf*(20+36*leafRand)*lit+vein*8,17+leaf*(54+67*leafRand)*lit+vein*12,9+leaf*(16+25*leafRand)*lit+vein*5];
+   // Irregular gravel stones, each with edge shadows and individual color.
+   const [d,e,r]=cells(u,v,43,31),edge=clamp01(e*12),pebble=(.62+.38*clamp01(1-d))*(.53+.47*edge),gr=(57+78*r+22*b+13*g)*pebble;
+   const gravel=[gr*1.04,gr*1.025,gr*.94];
+   // Staggered masonry courses with chipped mortar and damp moss patches.
+   const row=Math.floor(v*6),bx=u*5+(row%2)*.5,fx=bx-Math.floor(bx),fy=v*6-row;
+   const seam=Math.min(fx,1-fx,fy,1-fy),mortar=clamp01((seam-.025+.022*(f-.5))/.07);
+   const brick=hash(wrap(Math.floor(bx),5),row,42),moss=clamp01((b+.22*f-.68)*3.2),br=(88+57*brick+25*f+9*g)*(.8+.2*b);
+   const masonry=[mix(45,br*(1-.22*moss),mortar),mix(49,br*(1-.03*moss),mortar),mix(48,br*(1-.29*moss),mortar)];
+   // Limestone chips, small pits and broken mineral fissures.
+   const [sd,se,sr]=cells(u+.055*(f-.5),v+.055*(b-.5),7,53);
+   const crack=clamp01((.035-se)*30)*clamp01((sr-.22)*2.8),pit=clamp01((.21-noise(u,v,53,54))*7);
+   const st=(105+68*b+35*f+12*g)*(1-.56*crack)*(1-.28*pit);
+   const stone=[st*1.015,st,st*.94];
+   for(const [k,c] of [hedge,gravel,masonry,stone].entries()){const ar=maps[k];for(let j=0;j<3;j++)ar[idx+j]=Math.max(0,Math.min(255,Math.round(c[j])));ar[idx+3]=255;}
+  }
+  return materialPixels=maps;
+ }
+ // Preserve all geometry; split static scene into bounded chunks for GPU culling.
+ let renderChunks=null;
+ function getRenderChunks(){
+  if(renderChunks)return renderChunks;
+  const bins=new Map(),v=geom.ground,step=7;
+  for(let i=0;i<v.length;i+=21){
+   const minX=Math.min(v[i],v[i+7],v[i+14]),maxX=Math.max(v[i],v[i+7],v[i+14]),minZ=Math.min(v[i+2],v[i+9],v[i+16]),maxZ=Math.max(v[i+2],v[i+9],v[i+16]);
+   const key=maxX-minX>step||maxZ-minZ>step?'global':Math.floor((minX+maxX)/2/step)+':'+Math.floor((minZ+maxZ)/2/step);
+   if(!bins.has(key))bins.set(key,[]);const a=bins.get(key);for(let j=0;j<21;j++)a.push(v[i+j]);
+  }
+  return renderChunks=Array.from(bins,([key,a])=>{const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+   for(let i=0;i<a.length;i+=7)for(let j=0;j<3;j++){lo[j]=Math.min(lo[j],a[i+j]);hi[j]=Math.max(hi[j],a[i+j]);}
+   const c=lo.map((n,j)=>(n+hi[j])/2),r=Math.hypot(...hi.map((n,j)=>(n-lo[j])/2));
+   return {global:key==='global',data:new Float32Array(a),c,r};
+  });
+ }
+ function visibleChunk(chunk,camera,angle,tilt,aspect){
+  if(chunk.global)return true;
+  const [x,y,z]=chunk.c.map((v,i)=>v-camera[i]),s=Math.sin(angle),c=Math.cos(angle),ct=Math.cos(tilt),st=Math.sin(tilt),front=x*s+z*c;
+  const depth=front*ct+y*st,side=(x*c-z*s)*1.48/aspect,up=(y*ct-front*st)*1.48,r=chunk.r;
+  return depth+r>=.032&&depth-r<=40&&Math.abs(side)<=depth+r*Math.hypot(1,1.48/aspect)&&Math.abs(up)<=depth+r*Math.hypot(1,1.48);
+ }
+
+const frag=`precision mediump float;
+varying vec3 world,normal,local;varying float m,depth;
+uniform vec3 cam;uniform vec2 dir;uniform float portrait,fogDistance;
+uniform sampler2D hedgeMap,gravelMap,brickMap,stoneMap;
+void main(){
+ if(m>15.5&&m<16.5){gl_FragColor=vec4(.004,.004,.004,1.);return;}
+ if(m>16.5&&m<17.5){gl_FragColor=vec4(.98,.70,.24,1.);return;}
+ vec3 n=normalize(normal),col=vec3(.45,.45,.38);float wet=0.;
+ vec2 wuv=abs(n.y)>.65?world.xz:vec2(abs(n.x)>.5?world.z:world.x,world.y);
+ vec2 suv=abs(n.y)>.65?local.xz:vec2(abs(n.x)>.5?local.z:local.x,local.y);
+ if(m>18.5){col=vec3(.78,.55,.075);wet=.45;}
+ else if(m>17.5){col=texture2D(brickMap,wuv*vec2(.42,.78)).rgb;wet=.17;}
+ else if(m<.5){col=texture2D(stoneMap,wuv*1.1).rgb*.8;wet=.20;}
+ else if(m<1.5){col=texture2D(hedgeMap,wuv*1.4).rgb*(.65+.35*smoothstep(.03,1.,world.y));}
+ else if(m<2.5){col=texture2D(gravelMap,world.xz*.92).rgb;wet=.25;}
+ else if(m<3.5){col=vec3(.20,.16,.105)*(.72+.28*texture2D(stoneMap,wuv*vec2(1.9,.35)).r);}
+ else if(m<5.5){col=vec3(.14,.17,.15);wet=.34;}
+ else if(m<6.5){col=vec3(1.,.72,.36);}
+ else if(m<7.5||(m>13.5&&m<14.5)){col=texture2D(stoneMap,suv*1.6).rgb;col=mix(col,vec3(.19,.24,.16),.19*(1.-smoothstep(.04,.8,local.y)));if(m>13.5)col*=.70;wet=.10;}
+ else if(m>14.5){col=vec3(.035,.038,.035);}
+ else if(m<8.5){col=vec3(.055,.052,.046);}
+ else if(m<9.5){col=vec3(.67,.82,.65);}
+ else if(m>12.5){col=vec3(.99,.16,.04);}
+ else if(m>11.5){col=vec3(.10,.11,.11);}
+ else{col=vec3(.36,.29,.19);}
+ vec3 toCam=normalize(cam-world);float beam=smoothstep(.65,.97,dot(normalize(world.xz-cam.xz+.0001),dir));
+ float torch=(.12+.48*beam)/(1.+depth*depth*.085);
+ vec3 moon=vec3(-.38,.78,.49);float fill=.30+.49*max(0.,dot(n,moon));
+ float ao=m<1.5?.71+.29*smoothstep(.02,.48,world.y):1.;
+ float key=portrait>.5?.55*max(0.,dot(n,vec3(-.45,.52,-.67))):0.;
+ vec3 light=(vec3(.67,.82,1.18)*fill+vec3(.94,.96,1.)*torch*(.44+.56*max(0.,dot(n,toCam)))+key)*ao;
+ float sheen=wet*pow(max(0.,dot(n,normalize(toCam+moon))),16.)*torch;
+ float f=depth/(portrait>.5?12.:fogDistance);
+ float fog=exp(-f*f*(portrait>.5?1.:.84+.25*exp(-max(world.y,0.)*1.4)));
+ if((m>5.5&&m<6.5)||(m>8.5&&m<9.5)||(m>12.5&&m<13.5))light=vec3(1.25);
+ gl_FragColor=vec4(mix(portrait>.5?vec3(.021,.033,.033):vec3(.115,.155,.217),col*light+vec3(.62,.73,.90)*sheen,fog),1.);
+}`;
+function adaptiveSceneScale(){let last=0,seconds=0,frames=0,scale=1;return()=>{const now=performance.now(),dt=(now-last)/1000;last=now;if(dt<=0||dt>1.5){seconds=frames=0;return scale}seconds+=dt;frames++;if(seconds>=1.2&&frames>=4){const fps=frames/seconds;scale=fps<20?Math.max(.55,scale-.15):fps<32?Math.max(.65,scale-.08):fps>52?Math.min(1,scale+.05):scale;seconds=frames=0}return scale}}
+function renderer(canvas){const qualityScale=adaptiveSceneScale();let gl=canvas.getContext('webgl',{alpha:false,antialias:false,powerPreference:'high-performance'});if(!gl)return softwareRenderer(canvas);function shader(type,src){let s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}let program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vert));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,frag));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);let uniforms={};for(let key of ['cam','dir','rot','origin','aspect','tilt','portrait','fogDistance'])uniforms[key]=gl.getUniformLocation(program,key);let attr=['pos','norm','material'].map(k=>gl.getAttribLocation(program,k));for(let a of attr)gl.enableVertexAttribArray(a);let buffers={};for(let [key,data] of Object.entries(geom)){if(key==='ground')continue;let b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);buffers[key]=b}const chunks=getRenderChunks().map(c=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,c.data,gl.STATIC_DRAW);return {...c,buffer:b};});
+ const textures=buildMaterialMaps().map((data,i)=>{const t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,256,256,0,gl.RGBA,gl.UNSIGNED_BYTE,data);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);gl.generateMipmap(gl.TEXTURE_2D);return t;});
+ ['hedgeMap','gravelMap','brickMap','stoneMap'].forEach((k,i)=>gl.uniform1i(gl.getUniformLocation(program,k),i));gl.enable(gl.DEPTH_TEST);
+const sky=gl.createProgram();gl.attachShader(sky,shader(gl.VERTEX_SHADER,`attribute vec2 xy;varying vec2 uv;void main(){uv=xy;gl_Position=vec4(xy,0.,1.);}`));gl.attachShader(sky,shader(gl.FRAGMENT_SHADER,`precision mediump float;varying vec2 uv;uniform vec2 heading;uniform float ratio,pitch;void main(){float y=uv.y/1.48;float front=cos(pitch)-y*sin(pitch);vec3 ray=normalize(vec3(heading.x*front+heading.y*uv.x*ratio/1.48,y*cos(pitch)+sin(pitch),heading.y*front-heading.x*uv.x*ratio/1.48));vec3 skyCol=mix(vec3(.115,.155,.217),vec3(.012,.023,.055),smoothstep(.0,.72,ray.y));float moon=dot(ray,normalize(vec3(-.38,.48,.79)));float cloud=sin(ray.x*16.+ray.z*9.+sin(ray.z*17.)*1.2)+.48*sin(ray.x*33.-ray.z*24.);float veil=smoothstep(.28,1.1,cloud)*smoothstep(.03,.23,ray.y)*(1.-smoothstep(.52,.85,ray.y));skyCol+=vec3(.048,.056,.074)*veil+vec3(.13,.16,.22)*pow(max(0.,moon),25.)+vec3(.73,.83,.97)*smoothstep(.9993,.9996,moon)*(1.-.45*veil);gl_FragColor=vec4(skyCol,1.);}`));gl.linkProgram(sky);if(!gl.getProgramParameter(sky,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(sky));const skyBuffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,skyBuffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);const skyXY=gl.getAttribLocation(sky,'xy'),skyHeading=gl.getUniformLocation(sky,'heading'),skyRatio=gl.getUniformLocation(sky,'ratio'),skyPitch=gl.getUniformLocation(sky,'pitch');
+return function(camera,angle,tilt,statues,switches,portrait=false,time=0,studio=false){let ratio=Math.min(1.0,1000/Math.max(1,canvas.clientWidth),780/Math.max(1,canvas.clientHeight))*(portrait?1:qualityScale()),w=Math.max(1,Math.round(canvas.clientWidth*ratio)),h=Math.max(1,Math.round(canvas.clientHeight*ratio));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}gl.viewport(0,0,w,h);gl.clearColor(...(portrait||studio?[.021,.033,.033,1]:[.115,.155,.217,1]));gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);if(!studio&&!portrait){gl.disable(gl.DEPTH_TEST);for(const a of attr)gl.disableVertexAttribArray(a);gl.useProgram(sky);gl.bindBuffer(gl.ARRAY_BUFFER,skyBuffer);gl.enableVertexAttribArray(skyXY);gl.vertexAttribPointer(skyXY,2,gl.FLOAT,false,0,0);gl.uniform2f(skyHeading,Math.sin(angle),Math.cos(angle));gl.uniform1f(skyRatio,w/h);gl.uniform1f(skyPitch,tilt);gl.drawArrays(gl.TRIANGLES,0,3);gl.disableVertexAttribArray(skyXY);gl.useProgram(program);for(const a of attr)gl.enableVertexAttribArray(a);gl.enable(gl.DEPTH_TEST);}gl.uniform3fv(uniforms.cam,camera);gl.uniform2f(uniforms.dir,Math.sin(angle),Math.cos(angle));gl.uniform1f(uniforms.aspect,w/h);gl.uniform1f(uniforms.tilt,tilt);gl.uniform1f(uniforms.fogDistance,levels[prefs.level].fog);gl.uniform1f(uniforms.portrait,portrait?1:0);function draw(k,x,y,z,a=0){gl.bindBuffer(gl.ARRAY_BUFFER,buffers[k]);attr.forEach((l,i)=>gl.vertexAttribPointer(l,i===2?1:3,gl.FLOAT,false,28,i*12));gl.uniform2f(uniforms.rot,Math.sin(a),Math.cos(a));gl.uniform3f(uniforms.origin,x,y,z);gl.drawArrays(gl.TRIANGLES,0,geom[k].length/7)}if(!studio){gl.uniform2f(uniforms.rot,0,1);gl.uniform3f(uniforms.origin,0,0,0);for(const chunk of chunks){if(!visibleChunk(chunk,camera,angle,tilt,w/h))continue;gl.bindBuffer(gl.ARRAY_BUFFER,chunk.buffer);attr.forEach((l,i)=>gl.vertexAttribPointer(l,i===2?1:3,gl.FLOAT,false,28,i*12));gl.drawArrays(gl.TRIANGLES,0,chunk.data.length/7);}}if(!portrait){paintTraps(camera,time,draw);paintGate(switches,draw);}for(let s of switches)if(!s.on)draw('off',s.x,0,s.z);if(!portrait)for(const s of nearbyDecoys(camera,angle))draw('decoy',s.x,.09,s.z,s.heading);drawActors(statues,portrait,draw)}}
 // Tile-binned software projection for browsers that disable GPU contexts.
 let groundBatches=null;
 function softwareRenderer(canvas){
