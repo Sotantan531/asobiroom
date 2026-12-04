@@ -365,10 +365,41 @@ const vert=`attribute vec3 pos,norm;attribute float material;uniform vec3 cam,or
   return depth+r>=.032&&depth-r<=40&&Math.abs(side)<=depth+r*Math.hypot(1,1.48/aspect)&&Math.abs(up)<=depth+r*Math.hypot(1,1.48);
  }
 
+
+ // A single baked directional-light visibility texture, three height layers.
+ // Calculated once from wall footprints, not a real-time shadow render pass.
+ let gardenShadowPixels=null;
+ const moonVector=[-.38,.48,.79];
+ function buildGardenShadow(){
+  if(gardenShadowPixels)return gardenShadowPixels;
+  const N=256,bytes=new Uint8Array(N*N*4).fill(255),sx=gardenSize/N,sz=gardenDepth/N;
+  const obstacles=walls.map((r,i)=>({r,h:i<originalHedges.length?hedgeHeight:outerHeight}));
+  gardenProps.forEach((p,i)=>obstacles.push({r:propWalls[i],h:p.kind==='bench'?.435:.71}));
+  function intersects(x,z,dx,dz,r){
+   let a=0,b=1;for(const [o,d,lo,hi] of [[x,dx,r[0],r[2]],[z,dz,r[1],r[3]]]){
+    if(Math.abs(d)<1e-8){if(o<lo||o>hi)return false;continue;}
+    const t=(lo-o)/d,u=(hi-o)/d;a=Math.max(a,Math.min(t,u));b=Math.min(b,Math.max(t,u));if(a>b)return false;
+   }return true;
+  }
+  for(const {r,h} of obstacles)for(let layer=0;layer<3;layer++){
+   const ht=[.02,.72,1.42][layer],height=h-ht;if(height<=0)continue;
+   const dx=moonVector[0]*height/moonVector[1],dz=moonVector[2]*height/moonVector[1];
+   const minX=Math.max(0,Math.floor((r[0]-Math.max(0,dx))/sx)),maxX=Math.min(N-1,Math.ceil((r[2]-Math.min(0,dx))/sx));
+   const minZ=Math.max(0,Math.floor((r[1]-Math.max(0,dz))/sz)),maxZ=Math.min(N-1,Math.ceil((r[3]-Math.min(0,dz))/sz));
+   for(let j=minZ;j<=maxZ;j++)for(let i=minX;i<=maxX;i++){
+    if(intersects((i+.5)*sx,(j+.5)*sz,dx,dz,r))bytes[(j*N+i)*4+layer]=0;
+   }
+  }
+  return gardenShadowPixels=bytes;
+ }
+
 const frag=`precision highp float;
 varying vec3 world,normal,local;varying float m,depth;
 uniform vec3 cam;uniform vec2 dir;uniform float portrait,fogDistance;
-uniform sampler2D hedgeMap,gravelMap,brickMap,stoneMap;
+uniform sampler2D hedgeMap,gravelMap,brickMap,stoneMap,shadowMap;
+uniform vec2 shadowActor0,shadowActor1,shadowActor2;
+uniform vec2 gardenExtent;
+float actorShadow(vec2 p,vec2 a){vec2 d=p-a,v=vec2(.90,-1.86);float t=clamp(dot(d,v)/dot(v,v),0.,1.);float w=mix(.22,.12,t);return (1.-smoothstep(w*.65,w*1.7,length(d-v*t)))*(1.-.20*t);}
 void main(){
  if(m>15.5&&m<16.5){gl_FragColor=vec4(.004,.004,.004,1.);return;}
  if(m>16.5&&m<17.5){gl_FragColor=vec4(.98,.70,.24,1.);return;}
@@ -378,9 +409,10 @@ void main(){
  if(m>18.5){col=vec3(.78,.55,.075);wet=.45;}
  else if(m>17.5){col=texture2D(brickMap,wuv*vec2(.42,.78)).rgb;wet=.17;}
  else if(m<.5){col=texture2D(stoneMap,wuv*1.1).rgb*.8;wet=.20;}
- else if(m<1.5){col=texture2D(hedgeMap,wuv*1.4).rgb*(.65+.35*smoothstep(.03,1.,world.y));}
- else if(m<2.5){col=texture2D(gravelMap,world.xz*.92).rgb;wet=.25;}
+ else if(m<1.5){col=texture2D(hedgeMap,wuv*1.8).rgb*(.82+.18*smoothstep(.03,1.,world.y));col=mix(col,vec3(dot(col,vec3(.25,.60,.15))),.38);}
+ else if(m<2.5){col=texture2D(gravelMap,world.xz*1.2).rgb*1.12;wet=.19;}
  else if(m<3.5){col=vec3(.20,.16,.105)*(.72+.28*texture2D(stoneMap,wuv*vec2(1.9,.35)).r);}
+ else if(m<4.5){col=vec3(.032,.052,.043);}
  else if(m<5.5){col=vec3(.14,.17,.15);wet=.34;}
  else if(m<6.5){col=vec3(1.,.72,.36);}
  else if(m<7.5||(m>13.5&&m<14.5)){col=texture2D(stoneMap,suv*1.6).rgb;col=mix(col,vec3(.19,.24,.16),.19*(1.-smoothstep(.04,.8,local.y)));if(m>13.5)col*=.70;wet=.10;}
@@ -390,32 +422,47 @@ void main(){
  else if(m>12.5){col=vec3(.99,.16,.04);}
  else if(m>11.5){col=vec3(.10,.11,.11);}
  else{col=vec3(.36,.29,.19);}
- vec3 toCam=normalize(cam-world);float beam=smoothstep(.65,.97,dot(normalize(world.xz-cam.xz+.0001),dir));
- float torch=(.12+.48*beam)/(1.+depth*depth*.085);
- vec3 moon=vec3(-.38,.78,.49);float fill=.30+.49*max(0.,dot(n,moon));
- float ao=m<1.5?.71+.29*smoothstep(.02,.48,world.y):1.;
- float key=portrait>.5?.55*max(0.,dot(n,vec3(-.45,.52,-.67))):0.;
- vec3 light=(vec3(.67,.82,1.18)*fill+vec3(.94,.96,1.)*torch*(.44+.56*max(0.,dot(n,toCam)))+key)*ao;
- float sheen=wet*pow(max(0.,dot(n,normalize(toCam+moon))),16.)*torch;
- float f=depth/(portrait>.5?12.:fogDistance);
- float fog=exp(-f*f*(portrait>.5?1.:.84+.25*exp(-max(world.y,0.)*1.4)));
+ vec3 toCam=normalize(cam-world);
+ vec3 moon=normalize(vec3(-.38,.48,.79));float ndl=max(0.,dot(n,moon));
+ vec3 baked=texture2D(shadowMap,clamp(world.xz/gardenExtent,vec2(0.),vec2(1.))).rgb;
+ float moonVis=world.y<.72?mix(baked.r,baked.g,clamp(world.y/.72,0.,1.)):mix(baked.g,baked.b,clamp((world.y-.72)/.70,0.,1.));
+ if(world.y>1.42)moonVis=mix(moonVis,1.,smoothstep(1.42,2.15,world.y));
+ if(m>1.5&&m<2.5&&portrait<.5){
+  float shadow=max(actorShadow(world.xz,shadowActor0),max(actorShadow(world.xz,shadowActor1),actorShadow(world.xz,shadowActor2)));
+  moonVis*=1.-.85*shadow;
+ }
+ float ao=m<1.5?.69+.31*smoothstep(.02,.44,world.y):1.;
+ // Blue moonlit surfaces with deep neutral-blue occluded shadows; no flashlight.
+ vec3 ambient=vec3(.095,.21,.39);
+ vec3 direct=vec3(.22,.61,1.30)*(ndl*.55+.45*max(n.y,0.))*moonVis;
+ vec3 light=(ambient+direct)*ao;
+ float rim=pow(1.-max(0.,dot(n,toCam)),2.)*ndl*moonVis;
+ if(m>6.5&&m<7.5)light+=vec3(.03,.10,.23)*rim;
+ if(portrait>.5)light=vec3(.71,.85,1.15)*(.29+.49*ndl)+.50*max(0.,dot(n,vec3(-.45,.52,-.67)));
+ float sheen=wet*pow(max(0.,dot(n,normalize(toCam+moon))),16.)*moonVis*.42;
+ float f=depth/(portrait>.5?12.:fogDistance*1.06);
+ float fog=exp(-f*f*(portrait>.5?1.:.66+.58*exp(-max(world.y,0.)*1.6)));
  if((m>5.5&&m<6.5)||(m>8.5&&m<9.5)||(m>12.5&&m<13.5))light=vec3(1.25);
- gl_FragColor=vec4(mix(portrait>.5?vec3(.021,.033,.033):vec3(.115,.155,.217),col*light+vec3(.62,.73,.90)*sheen,fog),1.);
+ gl_FragColor=vec4(mix(portrait>.5?vec3(.021,.033,.033):vec3(.025,.068,.145),col*light+vec3(.16,.45,.95)*sheen,fog),1.);
+
 }`;
 function adaptiveSceneScale(){let last=0,seconds=0,frames=0,scale=1;return()=>{const now=performance.now(),dt=(now-last)/1000;last=now;if(dt<=0||dt>1.5){seconds=frames=0;return scale}seconds+=dt;frames++;if(seconds>=1.2&&frames>=4){const fps=frames/seconds;scale=fps<20?Math.max(.55,scale-.15):fps<32?Math.max(.65,scale-.08):fps>52?Math.min(1,scale+.05):scale;seconds=frames=0}return scale}}
-function renderer(canvas){const qualityScale=adaptiveSceneScale();let gl=canvas.getContext('webgl',{alpha:false,antialias:false,powerPreference:'high-performance'});if(!gl)return softwareRenderer(canvas);function shader(type,src){let s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}let program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vert));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,frag));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);let uniforms={};for(let key of ['cam','dir','rot','origin','aspect','tilt','portrait','fogDistance'])uniforms[key]=gl.getUniformLocation(program,key);let attr=['pos','norm','material'].map(k=>gl.getAttribLocation(program,k));for(let a of attr)gl.enableVertexAttribArray(a);let buffers={};for(let [key,data] of Object.entries(geom)){if(key==='ground')continue;let b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);buffers[key]=b}const chunks=getRenderChunks().map(c=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,c.data,gl.STATIC_DRAW);return {...c,buffer:b};});
+function renderer(canvas){const qualityScale=adaptiveSceneScale();let gl=canvas.getContext('webgl',{alpha:false,antialias:false,powerPreference:'high-performance'});if(!gl)return softwareRenderer(canvas);function shader(type,src){let s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}let program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vert));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,frag));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);let uniforms={};for(let key of ['cam','dir','rot','origin','aspect','tilt','portrait','fogDistance','gardenExtent','shadowActor0','shadowActor1','shadowActor2'])uniforms[key]=gl.getUniformLocation(program,key);let attr=['pos','norm','material'].map(k=>gl.getAttribLocation(program,k));for(let a of attr)gl.enableVertexAttribArray(a);let buffers={};for(let [key,data] of Object.entries(geom)){if(key==='ground')continue;let b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);buffers[key]=b}const chunks=getRenderChunks().map(c=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,c.data,gl.STATIC_DRAW);return {...c,buffer:b};});
  const textures=buildMaterialMaps().map((data,i)=>{const t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,256,256,0,gl.RGBA,gl.UNSIGNED_BYTE,data);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);gl.generateMipmap(gl.TEXTURE_2D);return t;});
- ['hedgeMap','gravelMap','brickMap','stoneMap'].forEach((k,i)=>gl.uniform1i(gl.getUniformLocation(program,k),i));gl.enable(gl.DEPTH_TEST);
-const sky=gl.createProgram();gl.attachShader(sky,shader(gl.VERTEX_SHADER,`attribute vec2 xy;varying vec2 uv;void main(){uv=xy;gl_Position=vec4(xy,0.,1.);}`));gl.attachShader(sky,shader(gl.FRAGMENT_SHADER,`precision mediump float;varying vec2 uv;uniform vec2 heading;uniform float ratio,pitch;void main(){float y=uv.y/1.48;float front=cos(pitch)-y*sin(pitch);vec3 ray=normalize(vec3(heading.x*front+heading.y*uv.x*ratio/1.48,y*cos(pitch)+sin(pitch),heading.y*front-heading.x*uv.x*ratio/1.48));vec3 skyCol=mix(vec3(.115,.155,.217),vec3(.012,.023,.055),smoothstep(.0,.72,ray.y));float moon=dot(ray,normalize(vec3(-.38,.48,.79)));float cloud=sin(ray.x*16.+ray.z*9.+sin(ray.z*17.)*1.2)+.48*sin(ray.x*33.-ray.z*24.);float veil=smoothstep(.28,1.1,cloud)*smoothstep(.03,.23,ray.y)*(1.-smoothstep(.52,.85,ray.y));skyCol+=vec3(.048,.056,.074)*veil+vec3(.13,.16,.22)*pow(max(0.,moon),25.)+vec3(.73,.83,.97)*smoothstep(.9993,.9996,moon)*(1.-.45*veil);gl_FragColor=vec4(skyCol,1.);}`));gl.linkProgram(sky);if(!gl.getProgramParameter(sky,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(sky));const skyBuffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,skyBuffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);const skyXY=gl.getAttribLocation(sky,'xy'),skyHeading=gl.getUniformLocation(sky,'heading'),skyRatio=gl.getUniformLocation(sky,'ratio'),skyPitch=gl.getUniformLocation(sky,'pitch');
-return function(camera,angle,tilt,statues,switches,portrait=false,time=0,studio=false){let ratio=Math.min(1.0,1000/Math.max(1,canvas.clientWidth),780/Math.max(1,canvas.clientHeight))*(portrait?1:qualityScale()),w=Math.max(1,Math.round(canvas.clientWidth*ratio)),h=Math.max(1,Math.round(canvas.clientHeight*ratio));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}gl.viewport(0,0,w,h);gl.clearColor(...(portrait||studio?[.021,.033,.033,1]:[.115,.155,.217,1]));gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);if(!studio&&!portrait){gl.disable(gl.DEPTH_TEST);for(const a of attr)gl.disableVertexAttribArray(a);gl.useProgram(sky);gl.bindBuffer(gl.ARRAY_BUFFER,skyBuffer);gl.enableVertexAttribArray(skyXY);gl.vertexAttribPointer(skyXY,2,gl.FLOAT,false,0,0);gl.uniform2f(skyHeading,Math.sin(angle),Math.cos(angle));gl.uniform1f(skyRatio,w/h);gl.uniform1f(skyPitch,tilt);gl.drawArrays(gl.TRIANGLES,0,3);gl.disableVertexAttribArray(skyXY);gl.useProgram(program);for(const a of attr)gl.enableVertexAttribArray(a);gl.enable(gl.DEPTH_TEST);}gl.uniform3fv(uniforms.cam,camera);gl.uniform2f(uniforms.dir,Math.sin(angle),Math.cos(angle));gl.uniform1f(uniforms.aspect,w/h);gl.uniform1f(uniforms.tilt,tilt);gl.uniform1f(uniforms.fogDistance,levels[prefs.level].fog);gl.uniform1f(uniforms.portrait,portrait?1:0);function draw(k,x,y,z,a=0){gl.bindBuffer(gl.ARRAY_BUFFER,buffers[k]);attr.forEach((l,i)=>gl.vertexAttribPointer(l,i===2?1:3,gl.FLOAT,false,28,i*12));gl.uniform2f(uniforms.rot,Math.sin(a),Math.cos(a));gl.uniform3f(uniforms.origin,x,y,z);gl.drawArrays(gl.TRIANGLES,0,geom[k].length/7)}if(!studio){gl.uniform2f(uniforms.rot,0,1);gl.uniform3f(uniforms.origin,0,0,0);for(const chunk of chunks){if(!visibleChunk(chunk,camera,angle,tilt,w/h))continue;gl.bindBuffer(gl.ARRAY_BUFFER,chunk.buffer);attr.forEach((l,i)=>gl.vertexAttribPointer(l,i===2?1:3,gl.FLOAT,false,28,i*12));gl.drawArrays(gl.TRIANGLES,0,chunk.data.length/7);}}if(!portrait){paintTraps(camera,time,draw);paintGate(switches,draw);}for(let s of switches)if(!s.on)draw('off',s.x,0,s.z);if(!portrait)for(const s of nearbyDecoys(camera,angle))draw('decoy',s.x,.09,s.z,s.heading);drawActors(statues,portrait,draw)}}
+ ['hedgeMap','gravelMap','brickMap','stoneMap'].forEach((k,i)=>gl.uniform1i(gl.getUniformLocation(program,k),i));
+ const shadowTexture=gl.createTexture();gl.activeTexture(gl.TEXTURE0+4);gl.bindTexture(gl.TEXTURE_2D,shadowTexture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,256,256,0,gl.RGBA,gl.UNSIGNED_BYTE,buildGardenShadow());
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+ gl.uniform1i(gl.getUniformLocation(program,'shadowMap'),4);gl.uniform2f(uniforms.gardenExtent,gardenSize,gardenDepth);gl.enable(gl.DEPTH_TEST);
+const sky=gl.createProgram();gl.attachShader(sky,shader(gl.VERTEX_SHADER,`attribute vec2 xy;varying vec2 uv;void main(){uv=xy;gl_Position=vec4(xy,0.,1.);}`));gl.attachShader(sky,shader(gl.FRAGMENT_SHADER,`precision mediump float;varying vec2 uv;uniform vec2 heading;uniform float ratio,pitch;void main(){float y=uv.y/1.48;float front=cos(pitch)-y*sin(pitch);vec3 ray=normalize(vec3(heading.x*front+heading.y*uv.x*ratio/1.48,y*cos(pitch)+sin(pitch),heading.y*front-heading.x*uv.x*ratio/1.48));vec3 skyCol=mix(vec3(.025,.068,.145),vec3(.007,.026,.092),smoothstep(.0,.72,ray.y));float moon=dot(ray,normalize(vec3(-.38,.48,.79)));float cloud=sin(ray.x*16.+ray.z*9.+sin(ray.z*17.)*1.2)+.48*sin(ray.x*33.-ray.z*24.);float veil=smoothstep(.28,1.1,cloud)*smoothstep(.03,.23,ray.y)*(1.-smoothstep(.52,.85,ray.y));skyCol+=vec3(.018,.045,.10)*veil+vec3(.035,.17,.34)*pow(max(0.,moon),38.)+vec3(.20,.62,.92)*pow(max(0.,moon),420.)+vec3(.66,.91,1.)*smoothstep(.9986,.9991,moon)*(1.-.32*veil);gl_FragColor=vec4(skyCol,1.);}`));gl.linkProgram(sky);if(!gl.getProgramParameter(sky,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(sky));const skyBuffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,skyBuffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);const skyXY=gl.getAttribLocation(sky,'xy'),skyHeading=gl.getUniformLocation(sky,'heading'),skyRatio=gl.getUniformLocation(sky,'ratio'),skyPitch=gl.getUniformLocation(sky,'pitch');
+return function(camera,angle,tilt,statues,switches,portrait=false,time=0,studio=false){let ratio=Math.min(1.0,1000/Math.max(1,canvas.clientWidth),780/Math.max(1,canvas.clientHeight))*(portrait?1:qualityScale()),w=Math.max(1,Math.round(canvas.clientWidth*ratio)),h=Math.max(1,Math.round(canvas.clientHeight*ratio));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}gl.viewport(0,0,w,h);gl.clearColor(...(portrait||studio?[.021,.033,.033,1]:[.025,.068,.145,1]));gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);if(!studio&&!portrait){gl.disable(gl.DEPTH_TEST);for(const a of attr)gl.disableVertexAttribArray(a);gl.useProgram(sky);gl.bindBuffer(gl.ARRAY_BUFFER,skyBuffer);gl.enableVertexAttribArray(skyXY);gl.vertexAttribPointer(skyXY,2,gl.FLOAT,false,0,0);gl.uniform2f(skyHeading,Math.sin(angle),Math.cos(angle));gl.uniform1f(skyRatio,w/h);gl.uniform1f(skyPitch,tilt);gl.drawArrays(gl.TRIANGLES,0,3);gl.disableVertexAttribArray(skyXY);gl.useProgram(program);for(const a of attr)gl.enableVertexAttribArray(a);gl.enable(gl.DEPTH_TEST);}gl.uniform3fv(uniforms.cam,camera);gl.uniform2f(uniforms.dir,Math.sin(angle),Math.cos(angle));gl.uniform1f(uniforms.aspect,w/h);gl.uniform1f(uniforms.tilt,tilt);gl.uniform1f(uniforms.fogDistance,levels[prefs.level].fog);gl.uniform1f(uniforms.portrait,portrait?1:0);for(let j=0;j<3;j++){const s=!portrait&&statues[j];gl.uniform2f(uniforms['shadowActor'+j],s?s.x:-100,s?s.z:-100);}function draw(k,x,y,z,a=0){gl.bindBuffer(gl.ARRAY_BUFFER,buffers[k]);attr.forEach((l,i)=>gl.vertexAttribPointer(l,i===2?1:3,gl.FLOAT,false,28,i*12));gl.uniform2f(uniforms.rot,Math.sin(a),Math.cos(a));gl.uniform3f(uniforms.origin,x,y,z);gl.drawArrays(gl.TRIANGLES,0,geom[k].length/7)}if(!studio){gl.uniform2f(uniforms.rot,0,1);gl.uniform3f(uniforms.origin,0,0,0);for(const chunk of chunks){if(!visibleChunk(chunk,camera,angle,tilt,w/h))continue;gl.bindBuffer(gl.ARRAY_BUFFER,chunk.buffer);attr.forEach((l,i)=>gl.vertexAttribPointer(l,i===2?1:3,gl.FLOAT,false,28,i*12));gl.drawArrays(gl.TRIANGLES,0,chunk.data.length/7);}}if(!portrait){paintTraps(camera,time,draw);paintGate(switches,draw);}for(let s of switches)if(!s.on)draw('off',s.x,0,s.z);if(!portrait)for(const s of nearbyDecoys(camera,angle))draw('decoy',s.x,.09,s.z,s.heading);drawActors(statues,portrait,draw)}}
 // Tile-binned software projection for browsers that disable GPU contexts.
 let groundBatches=null;
 function softwareRenderer(canvas){
-const ctx=canvas.getContext('2d'),palette=[[110,115,95],[76,113,67],[119,118,100],[69,59,44],[],[45,50,44],[255,190,112],[171,171,150],[21,21,20],[180,209,171],[],[103,86,61],[34,36,37],[244,48,17],[104,104,98],[18,19,18],[1,1,1],[250,178,61],[128,131,136],[235,177,27]];
+const ctx=canvas.getContext('2d'),palette=[[110,115,95],[76,113,67],[119,118,100],[69,59,44],[8,15,20],[45,50,44],[255,190,112],[171,171,150],[21,21,20],[180,209,171],[],[103,86,61],[34,36,37],[244,48,17],[104,104,98],[18,19,18],[1,1,1],[250,178,61],[128,131,136],[235,177,27]];
 if(!groundBatches){let bins=new Map(),v=geom.ground;for(let i=0;i<v.length;i+=21){let key=i<6*7||v[i+6]===18?-1:Math.floor(v[i]/4)+32*Math.floor(v[i+2]/4);if(!bins.has(key))bins.set(key,[]);for(let j=0;j<21;j++)bins.get(key).push(v[i+j])}groundBatches=[...bins].map(([key,v])=>({key,v:new Float32Array(v)}))}
 let frame,depth;const qualityScale=adaptiveSceneScale();return function(cam,yaw,tilt,statues,switches,poster=false,time=0,studio=false){
 let scale=Math.min(1,(poster?860:480)/canvas.clientWidth,(poster?850:400)/canvas.clientHeight)*(poster?1:qualityScale()),W=Math.max(1,Math.round(canvas.clientWidth*scale)),H=Math.max(1,Math.round(canvas.clientHeight*scale));if(!frame||W!==canvas.width||H!==canvas.height){canvas.width=W;canvas.height=H;frame=ctx.createImageData(W,H);depth=new Float32Array(W*H)}
-let pix=new Uint32Array(frame.data.buffer),sn=Math.sin(yaw),cs=Math.cos(yaw),ct=Math.cos(tilt),st=Math.sin(tilt),focus=H*.74;pix.fill(poster?0xff0a0906:0xff503f2f);depth.fill(0);
+let pix=new Uint32Array(frame.data.buffer),sn=Math.sin(yaw),cs=Math.cos(yaw),ct=Math.cos(tilt),st=Math.sin(tilt),focus=H*.74;pix.fill(poster?0xff0a0906:0xff251106);depth.fill(0);
 function mesh(v,ox,oz,rot,oy=0){let sr=Math.sin(rot),cr=Math.cos(rot);for(let i=0;i<v.length;i+=21){let poly=[],m=v[i+6],nx=v[i+3]*cr+v[i+5]*sr,ny=v[i+4],nz=v[i+5]*cr-v[i+3]*sr;
 for(let j=i;j<i+21;j+=7){let X=v[j]*cr+v[j+2]*sr+ox,Y=v[j+1]+oy,Z=v[j+2]*cr-v[j]*sr+oz,dx=X-cam[0],dy=Y-cam[1],dz=Z-cam[2],f=dx*sn+dz*cs;poly.push([dx*cs-dz*sn,dy*ct-f*st,f*ct+dy*st,X,Y,Z])}
 if(poly.every(a=>a[2]<.04)||poly.every(a=>a[2]>24))continue;
@@ -423,7 +470,7 @@ if(poly.some(a=>a[2]<.04)){let cut=[];for(let j=0;j<3;j++){let a=poly[j],b=poly[
 let proj=poly.map(a=>[W/2+focus*a[0]/a[2],H/2-focus*a[1]/a[2],1/a[2],a[3]/a[2],a[4]/a[2],a[5]/a[2]]),base=palette[m],ambient=.40+.25*Math.max(0,ny*.82-nx*.45-nz*.35),front=.48+.52*Math.max(0,-nx*sn-nz*cs),key=poster?.46*Math.max(0,ny*.46-nx*.45-nz*.7):0;
 for(let j=1;j<proj.length-1;j++){let [a,b,c]=[proj[0],proj[j],proj[j+1]],x0=Math.max(0,Math.ceil(Math.min(a[0],b[0],c[0]))),x1=Math.min(W-1,Math.floor(Math.max(a[0],b[0],c[0]))),y0=Math.max(0,Math.ceil(Math.min(a[1],b[1],c[1]))),y1=Math.min(H-1,Math.floor(Math.max(a[1],b[1],c[1])));if(x0>x1||y0>y1)continue;let det=(b[1]-c[1])*(a[0]-c[0])+(c[0]-b[0])*(a[1]-c[1]);if(Math.abs(det)<.001)continue;let ax=(b[1]-c[1])/det,ay=(c[0]-b[0])/det,bx=(c[1]-a[1])/det,by=(a[0]-c[0])/det;
 for(let y=y0;y<=y1;y++){let u=ax*(x0-c[0])+ay*(y-c[1]),v=bx*(x0-c[0])+by*(y-c[1]);for(let x=x0;x<=x1;x++,u+=ax,v+=bx){let w=1-u-v;if(u<0||v<0||w<0)continue;let iz=u*a[2]+v*b[2]+w*c[2],idx=y*W+x;if(iz<=depth[idx])continue;depth[idx]=iz;let z=1/iz,X=(u*a[3]+v*b[3]+w*c[3])*z,Y=(u*a[4]+v*b[4]+w*c[4])*z,Z=(u*a[5]+v*b[5]+w*c[5])*z,grain=(Math.imul(Math.floor(X*132),73856093)^Math.imul(Math.floor(Y*132),19349663)^Math.imul(Math.floor(Z*132),83492791))>>>0;let tex=.8+.32*(grain%101)/100;
-if(m===0||m===2||m===18){let row=Math.floor((m===2?Z:Y)*3.2),tile=(m===2?X:Math.abs(nx)>.5?Z:X)*2+(row&1)*.5;if(tile-Math.floor(tile)<.056||((m===2?Z:Y)*3.2-row)<.09)tex*=.55}
-let fog=Math.exp(-Math.pow(z/(poster?12:levels[prefs.level].fog),2)),light=m===6||m===9||m===13?1.3:ambient+key+front/(1+.13*z*z);let L=m===17?1:light*tex*fog;let r=Math.min(255,(poster?6:47)*(1-fog)+base[0]*L*.88),g=Math.min(255,(poster?9:63)*(1-fog)+base[1]*L),bval=Math.min(255,(poster?10:80)*(1-fog)+base[2]*L*1.13);pix[idx]=0xff000000|((bval|0)<<16)|((g|0)<<8)|(r|0)}}}}
+if(m===0||m===18){let row=Math.floor((m===2?Z:Y)*3.2),tile=(m===2?X:Math.abs(nx)>.5?Z:X)*2+(row&1)*.5;if(tile-Math.floor(tile)<.056||((m===2?Z:Y)*3.2-row)<.09)tex*=.55}
+let fog=Math.exp(-Math.pow(z/(poster?12:levels[prefs.level].fog),2)),light=m===6||m===9||m===13?1.3:ambient+key+front/(1+.13*z*z);let L=m===17?1:light*tex*fog;let r=Math.min(255,(poster?6:6)*(1-fog)+base[0]*L*(poster?.88:.30)),g=Math.min(255,(poster?9:17)*(1-fog)+base[1]*L*(poster?1:.63)),bval=Math.min(255,(poster?10:37)*(1-fog)+base[2]*L*(poster?1.13:1.35));pix[idx]=0xff000000|((bval|0)<<16)|((g|0)<<8)|(r|0)}}}}
 }
 if(!studio)for(let {key,v} of groundBatches){if(key!==-1){let dx=(key%32)*4+2-cam[0],dz=Math.floor(key/32)*4+2-cam[2];if(dx*dx+dz*dz>400||dx*sn+dz*cs< -4)continue}mesh(v,0,0,0)}if(!poster){paintTraps(cam,time,(k,x,y,z)=>mesh(geom[k],x,z,0,y));paintGate(switches,(k,x,y,z,a=0)=>mesh(geom[k],x,z,a,y));}for(let s of switches)if(!s.on)mesh(geom.off,s.x,s.z,0);if(!poster)for(const s of nearbyDecoys(cam,yaw))mesh(geom.decoy,s.x,s.z,s.heading);drawActors(statues,poster,(k,x,y,z,h)=>mesh(geom[k],x,z,h,y));ctx.putImageData(frame,0,0)}}
