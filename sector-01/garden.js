@@ -1,34 +1,39 @@
-// Original fixed garden layout: independent seeded cell graph, with asymmetric courts.
+// Original compact garden maze: irregular rectilinear passages, tight bends and local loops.
 const mapScale=1.2,baseDepth=41.08,gardenSize=46*mapScale,gardenDepth=baseDepth*mapScale;
 const scalePoint=([x,z])=>[x*mapScale,z*mapScale];
-const cols=17,rows=15,left=.68,bottom=.68,dxCell=(45.72-left)/cols,dzCell=(40.72-bottom)/rows;
-const gardenCell=(x,z)=>[left+(x+.5)*dxCell,bottom+(z+.5)*dzCell];
-const gateX=gardenCell(13,14)[0],gateLeftX=gateX-.645,gateRightX=gateX+.645;
-const gate={x:gateX*mapScale,z:40.42*mapScale},spawn={x:gardenCell(2,0)[0]*mapScale,z:gardenCell(2,0)[1]*mapScale};
-const courts=[{x:1,z:0,w:3,h:2,kind:'entry'},{x:2,z:9,w:3,h:3,kind:'ring'},{x:8,z:4,w:3,h:2,kind:'diamond'},{x:12,z:10,w:3,h:2,kind:'cross'},{x:12,z:13,w:3,h:2,kind:'exit'}];
-function makeGardenWalls(){
- const edges=[],parent=Array.from({length:cols*rows},(_,i)=>i);
+const cols=26,rows=24,left=.68,bottom=.68,right=45.72,top=40.72,hedgeHalf=.15;
+function axisCuts(n,a,b,seed){const w=[];for(let i=0;i<n;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;w.push(.83+.34*seed/4294967296);}const sum=w.reduce((s,x)=>s+x,0);const out=[a];for(const x of w)out.push(out[out.length-1]+(b-a)*x/sum);out[n]=b;return out;}
+const xs=axisCuts(cols,left,right,73413),zs=axisCuts(rows,bottom,top,92371);
+const gardenCell=(x,z)=>[(xs[x]+xs[x+1])/2,(zs[z]+zs[z+1])/2];
+const gateCol=16,spawnCol=10,gateX=gardenCell(gateCol,rows-1)[0],gateLeftX=gateX-.645,gateRightX=gateX+.645;
+const gate={x:gateX*mapScale,z:40.42*mapScale},spawn={x:gardenCell(spawnCol,0)[0]*mapScale,z:gardenCell(spawnCol,0)[1]*mapScale};
+function mazeGraph(seed){
+ const n=cols*rows,edges=[],parent=Array.from({length:n},(_,i)=>i),degree=new Uint8Array(n),east=new Uint8Array(n),north=new Uint8Array(n);
  const root=x=>{while(parent[x]!==x){parent[x]=parent[parent[x]];x=parent[x];}return x;};
- let seed=0x3b71c92d;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
- for(let z=0;z<rows;z++)for(let x=0;x<cols;x++){
-  const id=z*cols+x;
-  if(x+1<cols)edges.push({x,z,a:id,b:id+1,vertical:true,open:false,weight:rand()});
-  if(z+1<rows)edges.push({x,z,a:id,b:id+cols,vertical:false,open:false,weight:rand()});
+ const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ for(let z=0;z<rows;z++)for(let x=0;x<cols;x++){const a=z*cols+x;if(x+1<cols)edges.push({x,z,a,b:a+1,vertical:true,open:false,w:rand()});if(z+1<rows)edges.push({x,z,a,b:a+cols,vertical:false,open:false,w:rand()});}
+ const open=e=>{e.open=true;degree[e.a]++;degree[e.b]++;(e.vertical?east:north)[e.a]=1;};
+ // Spanning tree guarantees connected passages. Add controlled cross-links for escapes.
+ for(const e of [...edges].sort((a,b)=>a.w-b.w)){const a=root(e.a),b=root(e.b);if(a!==b){open(e);parent[a]=b;}}
+ function run(e){const ar=e.vertical?east:north,step=e.vertical?1:cols,limit=e.vertical?cols:rows;const axis=e.vertical?e.x:e.z;let len=1;for(let i=axis-1,j=e.a-step;i>=0&&ar[j];i--,j-=step)len++;for(let i=axis+1,j=e.a+step;i<limit-1&&ar[j];i++,j+=step)len++;return len;}
+ function opensSquare(e){const a=e.a,x=e.x,z=e.z;if(e.vertical)return (z>0&&east[a-cols]&&north[a-cols]&&north[a-cols+1])||(z<rows-1&&east[a+cols]&&north[a]&&north[a+1]);return (x>0&&north[a-1]&&east[a-1]&&east[a-1+cols])||(x<cols-1&&north[a+1]&&east[a]&&east[a+cols]);}
+ let loops=0;
+ for(const e of edges.filter(e=>!e.open).sort((a,b)=>(degree[a.a]+degree[a.b])-(degree[b.a]+degree[b.b])||a.w-b.w)){
+  if(loops>=110)break;
+  if(degree[e.a]>=3||degree[e.b]>=3||run(e)>3||opensSquare(e))continue;
+  open(e);loops++;
  }
- const inside=(x,z,c)=>x>=c.x&&x<c.x+c.w&&z>=c.z&&z<c.z+c.h;
- for(const e of edges){const ax=e.x+(e.vertical?1:0),az=e.z+(e.vertical?0:1);if(courts.some(c=>inside(e.x,e.z,c)&&inside(ax,az,c))){e.open=true;parent[root(e.a)]=root(e.b);}}
- for(const e of [...edges].sort((a,b)=>a.weight-b.weight)){const a=root(e.a),b=root(e.b);if(a!==b){e.open=true;parent[a]=b;}}
- // Extra passages create alternate routes and prevent a simple tree maze.
- const closed=edges.filter(e=>!e.open);for(let i=closed.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[closed[i],closed[j]]=[closed[j],closed[i]];}
- for(const e of closed.slice(0,46))e.open=true;
- // Every court has multiple entrances, from different sides if possible.
- for(const c of courts){const boundary=edges.filter(e=>inside(e.x,e.z,c)!==inside(e.x+(e.vertical?1:0),e.z+(e.vertical?0:1),c));let n=boundary.filter(e=>e.open).length;for(const e of boundary.sort((a,b)=>a.weight-b.weight)){if(n>=3)break;if(!e.open){e.open=true;n++;}}}
- // Merge collinear hedge segments, reducing end caps and repeated geometry.
+ let sum=0,longest=0,count=0;
+ for(let z=0;z<rows;z++)for(let x=0;x<cols;x++){const a=z*cols+x;for(const [ar,step,axis,limit] of [[east,1,x,cols],[north,cols,z,rows]]){if(axis>0&&ar[a-step])continue;let len=0;while(axis+len<limit-1&&ar[a+step*len])len++;if(len){sum+=len*len;count++;longest=Math.max(longest,len);}}}
+ return {edges,degree,east,north,loops,score:sum/Math.max(1,count)+longest*.55};
+}
+const maze=Array.from({length:12},(_,i)=>mazeGraph(0x4ae721d+i*7919)).sort((a,b)=>a.score-b.score)[0];
+function makeGardenWalls(){
  const vertical=new Map(),horizontal=new Map();
- for(const e of edges)if(!e.open){const map=e.vertical?vertical:horizontal,key=e.vertical?e.x+1:e.z+1,at=e.vertical?e.z:e.x;if(!map.has(key))map.set(key,[]);map.get(key).push(at);}
- const out=[],r=.15;
- for(const [x,indices] of vertical){indices.sort((a,b)=>a-b);for(let i=0;i<indices.length;){let a=indices[i],b=a+1;i++;while(i<indices.length&&indices[i]===b){b++;i++;}const X=left+x*dxCell;out.push([X-r,bottom+a*dzCell-r,X+r,bottom+b*dzCell+r]);}}
- for(const [z,indices] of horizontal){indices.sort((a,b)=>a-b);for(let i=0;i<indices.length;){let a=indices[i],b=a+1;i++;while(i<indices.length&&indices[i]===b){b++;i++;}const Z=bottom+z*dzCell;out.push([left+a*dxCell-r,Z-r,left+b*dxCell+r,Z+r]);}}
+ for(const e of maze.edges)if(!e.open){const map=e.vertical?vertical:horizontal,key=e.vertical?e.x+1:e.z+1,at=e.vertical?e.z:e.x;if(!map.has(key))map.set(key,[]);map.get(key).push(at);}
+ const out=[],r=hedgeHalf;
+ for(const [x,indices] of vertical){indices.sort((a,b)=>a-b);for(let i=0;i<indices.length;){let a=indices[i],b=a+1;i++;while(i<indices.length&&indices[i]===b){b++;i++;}const X=xs[x];out.push([X-r,zs[a]-r,X+r,zs[b]+r]);}}
+ for(const [z,indices] of horizontal){indices.sort((a,b)=>a-b);for(let i=0;i<indices.length;){let a=indices[i],b=a+1;i++;while(i<indices.length&&indices[i]===b){b++;i++;}const Z=zs[z];out.push([xs[a]-r,Z-r,xs[b]+r,Z+r]);}}
  return out;
 }
 const originalHedges=makeGardenWalls(),baseWalls=[...originalHedges];
@@ -39,10 +44,31 @@ const collisionWalls=[...walls,[gateLeftX,40.72,gateRightX,41.08].map(v=>v*mapSc
 for(const rect of collisionWalls){const [a,b,c,d]=rect;for(let x=Math.floor(a);x<=Math.floor(c);x++)for(let z=Math.floor(b);z<=Math.floor(d);z++){const key=z*64+x;if(!wallBins.has(key))wallBins.set(key,[]);wallBins.get(key).push(rect);}}
 function fitsAt(x,z,r=.19){if(x-r<=.68*mapScale||x+r>=45.72*mapScale||z-r<=.68*mapScale||z+r>=40.72*mapScale)return false;for(let i=Math.floor(x-r);i<=Math.floor(x+r);i++)for(let j=Math.floor(z-r);j<=Math.floor(z+r);j++)for(const [a,b,c,d] of wallBins.get(j*64+i)||[])if(x+r>=a&&x-r<=c&&z+r>=b&&z-r<=d)return false;return true;}
 const free=(x,z)=>fitsAt(x,z,0);
-const shardSites=[[0,6],[3,10],[7,13],[9,4],[13,11],[16,2]].map(([x,z])=>scalePoint(gardenCell(x,z)));
-const hunterSites=[[1,13],[15,7],[8,9]].map(([x,z])=>scalePoint(gardenCell(x,z)));
-const detectorSites=[[1,0]].map(([x,z])=>scalePoint(gardenCell(x,z)));
-const trapSites=[[4,4],[6,9],[10,7],[12,3],[15,12],[5,14]].map(([x,z])=>scalePoint(gardenCell(x,z)));
+const shardCells=[[2,5],[4,18],[11,21],[15,8],[21,19],[24,4]];
+const shardSites=shardCells.map(([x,z])=>scalePoint(gardenCell(x,z)));
+const hunterSites=[[1,22],[24,14],[13,18]].map(([x,z])=>scalePoint(gardenCell(x,z)));
+const detectorSites=[[spawnCol,0]].map(([x,z])=>{const [a,b]=gardenCell(x,z);return scalePoint([a,b+.48]);});
+function corridorTraps(){
+ const candidates=[];
+ for(let z=1;z<rows-1;z++)for(let x=1;x<cols-1;x++){
+  const id=z*cols+x;
+  if(maze.degree[id]!==2||shardCells.some(([a,b])=>a===x&&b===z))continue;
+  const e=!!maze.east[id],w=!!maze.east[id-1],n=!!maze.north[id],s=!!maze.north[id-cols];
+  if(!(e&&w||n&&s))continue;
+  const [cx,cz]=scalePoint(gardenCell(x,z)),ns=n&&s;
+  const width=((ns?xs[x+1]-xs[x]:zs[z+1]-zs[z])-hedgeHalf*2)*mapScale;
+  if(width<1.10)continue;
+  candidates.push({x:cx,z:cz,halfX:ns?width/2:.46,halfZ:ns?.46:width/2,axis:ns?'z':'x',width,cellX:x,cellZ:z});
+ }
+ const targets=[[4,5],[5,17],[11,11],[17,5],[20,17],[23,22]],used=[];
+ for(const [x,z] of targets){
+  const list=candidates.filter(c=>!used.some(o=>Math.hypot(c.x-o.x,c.z-o.z)<5));
+  list.sort((a,b)=>Math.hypot(a.cellX-x,a.cellZ-z)-Math.hypot(b.cellX-x,b.cellZ-z));
+  if(list.length)used.push(list[0]);
+ }
+ return used;
+}
+const trapSites=corridorTraps();
 const decoys=[];function nearbyDecoys(cam,angle){return decoys;}
 const mat={stone:0,hedge:1,path:2,bark:3,leaf:4,iron:5,light:6,statue:7,dark:8,eye:9,moss:10,bronze:11};
 let dest=[],seed=98172;function rnd(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
@@ -111,26 +137,18 @@ function grounds(){
   }
   box(x,0,z,w,.09,d,3);box(x,.08,z,w,h-.17,d,1);
   // Irregular rounded crown, entirely within the original wall width.
-  const n=Math.max(1,Math.ceil(len/.64));
+  const n=Math.max(1,Math.ceil(len/.85));
   for(let j=0;j<n;j++){
    const t=(j+.5)/n,cx=alongX?x+t*w:(x+X)/2,cz=alongX?(z+Z)/2:z+t*d;
    const radiusLong=len/n*.49,radiusShort=thick*.49,top=h-.10+(rnd()-.5)*.055;
    oval(cx,top,cz,alongX?radiusLong:radiusShort,.10+rnd()*.045,alongX?radiusShort:radiusLong,1,6,3);
    // Leaf clusters on both faces: inset centers with tiny relief, no new collision.
-   for(let side of [-1,1])for(let band=0;band<1;band++){
+   for(let side of [-1,1])for(let band=0;band<(j%2===0?1:0);band++){
     const yy=.22+rnd()*(h-.43),offset=side*thick*.37;
     const xx=cx+(alongX?(rnd()-.5)*radiusLong:offset),zz=cz+(alongX?offset:(rnd()-.5)*radiusLong);
     oval(xx,yy,zz,alongX?radiusLong*.60:thick*.125,.10+rnd()*.05,alongX?thick*.125:radiusLong*.60,1,5,2);
    }
   }
- }
- // Flush stone inlays give each asymmetric court a recognizable identity.
- for(const c of courts){const cx=left+(c.x+c.w/2)*dxCell,cz=bottom+(c.z+c.h/2)*dzCell;
-  const at=(a,r)=>[cx+Math.cos(a)*r,.008,cz+Math.sin(a)*r];
-  if(c.kind==='ring'){for(const r of [.85,1.55,2.3])for(let j=0;j<48;j++){const a=j*Math.PI/24,b=(j+1)*Math.PI/24;quad(at(a,r),at(b,r),at(b,r+.095),at(a,r+.095),18);}}
-  else if(c.kind==='diamond'){for(const r of [.8,1.7,2.5])for(let j=0;j<4;j++){const a=j*Math.PI/2,b=(j+1)*Math.PI/2;quad(at(a,r),at(b,r),at(b,r+.12),at(a,r+.12),18);}}
-  else if(c.kind==='cross'){for(let j=-2;j<=2;j++){const u=j*.52;quad([cx+u-.16,.008,cz-.16],[cx+u+.16,.008,cz-.16],[cx+u+.16,.008,cz+.16],[cx+u-.16,.008,cz+.16],18);quad([cx-.16,.009,cz+u-.16],[cx+.16,.009,cz+u-.16],[cx+.16,.009,cz+u+.16],[cx-.16,.009,cz+u+.16],18);}}
-  else for(let j=-2;j<=2;j++){const u=j*.47;quad([cx+u-.10,.008,cz-1.2],[cx+u+.10,.008,cz-1.2],[cx+u+.10,.008,cz+1.2],[cx+u-.10,.008,cz+1.2],18);}
  }
  // Grey masonry gateposts, frame at north boundary.
  for(const x of [gateLeftX-.02,gateRightX+.02]){box(x-.11,0,40.70,.22,2.12,.36,18);box(x-.15,2.12,40.66,.30,.10,.44,18);}
@@ -309,26 +327,26 @@ function drawActors(statues,portrait,draw){
 }
 geom.decoy=new Float32Array(geom.smallpose0.length+geom.smallhead0.length);geom.decoy.set(geom.smallpose0);geom.decoy.set(geom.smallhead0,geom.smallpose0.length);
 for(let i=6;i<geom.decoy.length;i+=7)geom.decoy[i]=geom.decoy[i]===7?12:8;
-function trapPlate(warning){
-  dest=[];
-  box(-.48,.006,-.48,.96,.023,.96,5);
-  for(const x of [-.32,0,.32])for(const z of [-.32,0,.32])
-    box(x-.085,.03,z-.085,.17,.012,.17,8);
-  for(const z of [-.44,.415])box(-.44,.033,z,.88,.013,.025,warning?13:11);
-  for(const x of [-.44,.415])box(x,.033,-.44,.025,.013,.88,warning?13:11);
-  return new Float32Array(dest);
+function trapPlate(spec,warning){
+ dest=[];const a=spec.halfX,b=spec.halfZ;
+ box(-a,.006,-b,a*2,.023,b*2,5);
+ for(let x=-a+.13;x<a-.06;x+=.27)for(let z=-b+.13;z<b-.06;z+=.27)box(x-.065,.03,z-.065,.13,.012,.13,8);
+ for(const z of [-b+.015,b-.035])box(-a,.033,z,a*2,.013,.025,warning?13:11);
+ for(const x of [-a+.015,a-.035])box(x,.033,-b,.025,.013,b*2,warning?13:11);
+ return new Float32Array(dest);
 }
-geom.plate=trapPlate(false);geom.warningPlate=trapPlate(true);dest=[];
-for(const x of [-.32,0,.32])for(const z of [-.32,0,.32])
-  tube([x,.035,z],[x,.82,z],.078,.002,7,7);
-geom.needles=new Float32Array(dest);
+for(let i=0;i<trapSites.length;i++){
+ const s=trapSites[i];geom['plate'+i]=trapPlate(s,false);geom['warningPlate'+i]=trapPlate(s,true);dest=[];
+ for(let x=-s.halfX+.13;x<s.halfX-.06;x+=.27)for(let z=-s.halfZ+.13;z<s.halfZ-.06;z+=.27)tube([x,.035,z],[x,.82,z],.068,.002,7,6);
+ geom['needles'+i]=new Float32Array(dest);
+}
 function paintTraps(camera,time,draw){
-  for(const plate of plates){
-    if(Math.hypot(plate.x-camera[0],plate.z-camera[2])>12)continue;
-    const phase=trapPhase(plate,time);
-    draw(phase.warning||phase.dangerous?'warningPlate':'plate',plate.x,0,plate.z);
-    if(phase.height>0)draw('needles',plate.x,(phase.height-1)*.79,plate.z);
-  }
+ for(const plate of plates){
+  if(Math.hypot(plate.x-camera[0],plate.z-camera[2])>12)continue;
+  const phase=trapPhase(plate,time),i=plate.index;
+  draw((phase.warning||phase.dangerous?'warningPlate':'plate')+i,plate.x,0,plate.z);
+  if(phase.height>0)draw('needles'+i,plate.x,(phase.height-1)*.79,plate.z);
+ }
 }
 const vert=`attribute vec3 pos,norm;attribute float material;uniform vec3 cam,origin;uniform vec2 dir,rot;uniform float aspect,tilt;varying vec3 world,normal,local;varying float m,depth;void main(){local=pos;world=vec3(pos.x*rot.y+pos.z*rot.x,pos.y,-pos.x*rot.x+pos.z*rot.y)+origin;normal=vec3(norm.x*rot.y+norm.z*rot.x,norm.y,-norm.x*rot.x+norm.z*rot.y);vec3 d=world-cam;float side=d.x*dir.y-d.z*dir.x;float front=dot(d.xz,dir);float up=d.y*cos(tilt)-front*sin(tilt);float z=front*cos(tilt)+d.y*sin(tilt);gl_Position=vec4(side*1.48/aspect,up*1.48,z*1.0016-.064,z);depth=length(d);m=material;}`;
 
