@@ -7,7 +7,7 @@ function enemyFootVolume(gap){const f=Math.max(0,1-gap/hearingRange);return .19*
 const $=s=>document.querySelector(s),canvas=$('#world'),dialog=$('dialog');
 let p,hunters=[],state='menu',switches=[],clock=0,angle=0,pitch=0,last=0,foot=0,notice=0,sound=true,ac,moveX=0,moveY=0,stickID=null,lookID=null,lastX,lastY,phase=0,keys={},scareTime=0;
 const world=renderer(canvas),cover=renderer($('#cover'));
-function titleArt(){cover?.([15.32,1.45,4.5],.10,-.06,[{x:15.65,z:6.6,heading:.12}],[],true,0,true)}
+function titleArt(){cover?.([spawn.x-.18,1.45,spawn.z],.10,-.06,[{x:spawn.x+.15,z:spawn.z+2.1,heading:.12}],[],true,0,true)}
 requestAnimationFrame(titleArt);window.addEventListener('resize',()=>{if(state==='menu')titleArt()});
 let gardenWind,gardenWindGain;
 function wind(active){
