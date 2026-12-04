@@ -76,14 +76,14 @@ function grounds(){
   const [x,z,X,Z]=walls[i],w=X-x,d=Z-z,edge=i>=referenceWalls.length,h=edge?1.95:1.65,alongX=w>d,len=alongX?w:d,thick=alongX?d:w;
   box(x,0,z,w,.09,d,3);box(x,.08,z,w,h-.17,d,1);
   // Irregular rounded crown, entirely within the original wall width.
-  const n=Math.max(1,Math.ceil(len/.52));
+  const n=Math.max(1,Math.ceil(len/.64));
   for(let j=0;j<n;j++){
    const t=(j+.5)/n,cx=alongX?x+t*w:(x+X)/2,cz=alongX?(z+Z)/2:z+t*d;
    const radiusLong=len/n*.49,radiusShort=thick*.49,top=h-.09+(rnd()-.5)*.07;
-   oval(cx,top,cz,alongX?radiusLong:radiusShort,.12+rnd()*.07,alongX?radiusShort:radiusLong,1,6,3);
+   oval(cx,top,cz,alongX?radiusLong:radiusShort,.12+rnd()*.07,alongX?radiusShort:radiusLong,1,5,2);
    // Leaf clusters on both faces: inset centers with tiny relief, no new collision.
-   for(let side of [-1,1])for(let band=0;band<2;band++){
-    const yy=.28+band*(h-.45)/2+rnd()*.18,offset=side*thick*.37;
+   for(let side of [-1,1])for(let band=0;band<1;band++){
+    const yy=.32+rnd()*(h-.58),offset=side*thick*.37;
     const xx=cx+(alongX?(rnd()-.5)*radiusLong:offset),zz=cz+(alongX?offset:(rnd()-.5)*radiusLong);
     oval(xx,yy,zz,alongX?radiusLong*.60:thick*.125,.11+rnd()*.055,alongX?thick*.125:radiusLong*.60,1,4,2);
    }
