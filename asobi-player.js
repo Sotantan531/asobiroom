@@ -146,7 +146,27 @@
       }
     }catch{/* Retry on the next connection or play. */}finally{flushing=false;}
   }
+
+  // First-party anonymous analytics, independent from public profile / ranking.
+  // Only production; no names, account identifiers, tokens, or IP collection.
+  const analytics = (() => {
+    const B='asobiroom-analytics-browser',Q='asobiroom-analytics-queue',O='asobiroom-analytics-optout';
+    const production=['asobiroom.net','www.asobiroom.net'].includes(location.hostname);
+    const endpoint=window.asobiApi?window.asobiApi('/api/analytics-event'):'';
+    let busy=false;
+    const enabled=()=>{try{return production&&!!endpoint&&navigator.doNotTrack!=='1'&&navigator.globalPrivacyControl!==true&&localStorage.getItem(O)!=='1';}catch{return false;}};
+    const read=()=>{try{const a=JSON.parse(localStorage.getItem(Q)||'[]');return Array.isArray(a)?a.filter(x=>x&&Number.isSafeInteger(x.created)&&x.created>Date.now()-7*86400000).slice(-150):[];}catch{return [];}};
+    const write=a=>localStorage.setItem(Q,JSON.stringify(a.slice(-150)));
+    async function send(){if(busy||!enabled()||!navigator.onLine)return;busy=true;try{for(let i=0;i<150&&enabled();i++){const e=read()[0];if(!e)break;const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(e),keepalive:true,credentials:'omit',cache:'no-store'});if(!r.ok&&r.status!==400)break;write(read().filter(x=>x.id!==e.id));}}catch{}finally{busy=false;}}
+    function event(kind,game=''){if(!enabled())return false;try{let browserId=localStorage.getItem(B);if(!/^[0-9a-f-]{36}$/i.test(browserId||'')){browserId=crypto.randomUUID();localStorage.setItem(B,browserId);}write([...read(),{id:crypto.randomUUID(),browserId,kind,game,created:Date.now()}]);void send();return true;}catch{return false;}}
+    function visit(){if(!enabled())return;try{const date=new Date(Date.now()+32400000).toISOString().slice(0,10);if(sessionStorage.getItem('asobiroom-analytics-visit')===date)return;if(event('visit'))sessionStorage.setItem('asobiroom-analytics-visit',date);}catch{}}
+    addEventListener('online',send);addEventListener('focus',()=>{visit();void send();});document.addEventListener('visibilitychange',()=>{if(!document.hidden){visit();void send();}});
+    setInterval(()=>{if(!document.hidden){visit();void send();}},30000);
+    return {visit,play:g=>{visit();event('play',g);}};
+  })();
+
   function record(game, action = 'start', localOnly = false) {
+    if (!localOnly && action==='start' && GAMES[game]) analytics.play(game);
     if(state.loggedOut)return;
     if (!GAMES[game] || !['start', 'clear'].includes(action)) return;
     const time = Date.now();
@@ -184,6 +204,7 @@
   window.asobiPlayer = { GAMES, AVATARS, LEVELS, FRAMES, get: snapshot, level, missions, claim, achievements, record, update, community, flush, day, isPublicNameAllowed, publicName, updateName, ready:syncIdentity, canAvatar, canFrame, ADMIN_AVATARS, credentials, createBackup, restoreBackup, startGuest, publishCommunity, setCommunityPublish };
   addEventListener('online',flush);addEventListener('focus',()=>{if(!state.loggedOut)void syncIdentity().catch(()=>{});});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!state.loggedOut)void syncIdentity().catch(()=>{});});addEventListener('storage',event=>{if(![KEY,SESSION].includes(event.key))return;try{const saved=JSON.parse(localStorage.getItem(KEY)||'null'),token=localStorage.getItem(SESSION);if(saved?.id!==state.id||token!==sessionToken){location.reload();return;}if(saved){state={...saved,role:state.role};dispatchEvent(new CustomEvent('asobi:player-updated'));}}catch{}});
   setInterval(()=>{if(!document.hidden&&!state.loggedOut)void syncIdentity().catch(()=>{});},30000);
+  analytics.visit();
   save();void syncIdentity().then(()=>flush()).catch(()=>{});
   if(pending.length)void flush();
 })();
