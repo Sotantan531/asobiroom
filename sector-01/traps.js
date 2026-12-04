@@ -14,8 +14,7 @@ function resetTraps(switches) {
     if (!free(x,z) || plates.some(s=>s.x===x && s.z===z)) return;
     plates.push({x,z,offset:(plates.length*1.87)%trapPeriod});
   }
-  for (const s of switches) place(s.x,s.z);
-  for (const [x,z] of [[15,6],[14,9],[16,13],[15,19],[8,10],[22,10],[6,19],[24,17],[15,25],[18,34],[32,10],[31,22],[7,33]]) place(x+.5,z+.5);
+  for(const [x,z] of trapSites)place(x,z);
 }
 function tickTraps(player,time) {
   let warning = false;

@@ -161,7 +161,13 @@ function installThrow(){
     }
     swipeFlight(heldTip(p),vx,vy);
   };
-  stage.onlostpointercapture=stage.onpointercancel=e=>{
-    if(gesture?.id===e.pointerId){gesture=null;$('moving').innerHTML=''}
+  const cancelGesture=()=>{
+    if(!gesture)return;
+    const id=gesture.id;gesture=null;
+    if(stage.hasPointerCapture(id))stage.releasePointerCapture(id);
+    $('moving').innerHTML='';$('swipeHint').textContent='投球キャンセル · 操作が中断されました';
   };
+  stage.onlostpointercapture=stage.onpointercancel=e=>{if(gesture?.id===e.pointerId)cancelGesture();};
+  window.addEventListener('blur',cancelGesture);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelGesture();});
 }

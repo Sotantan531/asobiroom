@@ -6,3 +6,7 @@ main{width:min(100%,740px);max-width:740px;padding:12px 16px}header{margin-botto
 @media(max-width:650px){main{padding:8px 8px 12px}.game-head{margin-bottom:7px}.game-head h1{font-size:26px;line-height:.95}.spark{font-size:24px}.eyebrow{font-size:8px;margin-bottom:5px}.mode-tag{width:58px;height:58px;font-size:9px}.mode-tag small{font-size:7px}header{margin-bottom:8px}.hud{padding-inline:3px}.hud strong{font-size:22px}.progress{margin-block:8px}.board-wrap{padding:5px}.objective-row{font-size:10px}.overlay{padding:16px}.legend{gap:9px}}
 
 @media(min-width:651px){main{max-width:min(740px,calc(100svh - 230px))}}
+
+#resultAnalysis{font-size:11px!important;line-height:1.45;color:#b7f4dc;max-width:100%;margin:4px 0 8px}#combo{max-width:94%;text-align:center;font-size:clamp(15px,3.7vw,32px);overflow-wrap:anywhere;pointer-events:none}
+
+.practice-entry{display:grid;grid-template-columns:1fr auto;gap:5px;width:min(100%,380px);margin:8px auto 0}.practice-entry label{grid-column:1/-1;font-size:11px;text-align:left}.practice-entry select{min-width:0;color:#eef6ff;background:#26304e;border:1px solid #627190;border-radius:7px;padding:5px;font-size:12px}.practice-entry button,#practiceControls button{font-size:11px;min-height:32px;padding:5px 9px}#practiceControls{display:flex;justify-content:center;gap:6px;margin:3px auto}#practiceControls[hidden]{display:none}@media(max-height:700px){.practice-entry{margin-top:3px;gap:2px}.practice-entry label{font-size:10px}}

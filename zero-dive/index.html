@@ -672,7 +672,7 @@ body:has(#startModal:not(.hidden)) .gameMark{visibility:hidden}
 
 <div class="modalWrap" id="startModal" role="dialog" aria-modal="true" aria-labelledby="startGameTitle">
   <div class="modal">
-    <div class="startBrand">asobiroom のゲーム</div>
+    <div class="startBrand"><a class="asobi-unified-brand asobi-modal-home" href="/" aria-label="asobiroom ホームへ戻る" title="asobiroom ホームへ" style="min-height:44px!important;max-width:100%!important"><img src="/icon-192.png" alt="" width="28" height="28"><span class="asobi-brand-copy"><strong class="asobi-brand-name">asobiroom</strong><small class="asobi-brand-tagline">深海ゼロダイブ</small></span></a></div>
     <h1 class="modalTitle" id="startGameTitle">深海ゼロダイブ</h1>
     <div class="modalSub">0だけを操作して、10問の雑学クイズに挑戦！</div>
     <div class="modalText">
@@ -704,7 +704,7 @@ body:has(#startModal:not(.hidden)) .gameMark{visibility:hidden}
     </section>
     <button class="modalBtn" id="scenicBtn" style="background:linear-gradient(180deg,#dffbff,#77d3f0);color:#06354a;box-shadow:0 6px 0 #277292">🌊 到達したエリアの景色を見る</button>
     <button class="modalBtn" id="restartBtn">もう一度潜る</button>
-    <a class="roomLink" href="https://asobiroom.net/">← asobiroom に戻る</a><a class="asobi-guide-link" href="/guides/zero-dive/" target="_blank" rel="noopener">遊び方 ↗</a>
+    <a class="roomLink" href="/">← asobiroom に戻る</a><a class="asobi-guide-link" href="/guides/zero-dive/" target="_blank" rel="noopener">遊び方 ↗</a>
   </div>
 </div>
 
@@ -933,7 +933,7 @@ function setupArchive(questions, scenes, getStats, showArea) {
 }
 
 </script>
-<script src="../asobi-bgm.js?v=20261127guides"></script>
+<script src="../asobi-bgm.js?v=renewal5pin"></script>
 <script src="trivia-expansion.js?v=20261130reviewfix"></script>
 <script>
 (() => {
@@ -1352,6 +1352,9 @@ function setupArchive(questions, scenes, getStats, showArea) {
     {"id":483,"category":"食べ物","q":"2012年のテレビ取材によると、カルビーのポテトチップスは1年に約何袋売れていた？","base":"56","zeros":7,"unit":"袋","note":"テレビ東京の2012年の放送では年間5億6,000万袋。バブルリーグでも年間の出荷量が題材になりました。","source":"https://www.tv-tokyo.co.jp/cambria/backnumber/2012/0830/","broadcast":"https://goodiesyep.livedoor.blog/archives/222119.html"}
   ];
   triviaPool.push(...(window.ZERO_DIVE_EXTRA_TRIVIA || []));
+  // Verified references and precision clarifications; existing ID/base/zeros remain intact.
+  const verifiedEdits={"22":{"q":"真空中で光が1秒間に進む距離は約何km？","note":"光速は299,792,458 m/s。kmに換算すると299,792.458 kmなので、上から1桁に丸めて30万km。","source":"https://www.bipm.org/en/measurement-units/"},"339":{"note":"公転周期は約88日。","source":"https://nssdc.gsfc.nasa.gov/planetary/factsheet/"},"340":{"q":"金星が太陽を1周するのに地球の日数で約何日かかる？（上から2桁に丸める）","note":"公転周期は224.7日。上から2桁に丸めると220日。","source":"https://nssdc.gsfc.nasa.gov/planetary/factsheet/"},"341":{"note":"公転周期は約365.2日。整数に丸めて365日。","source":"https://nssdc.gsfc.nasa.gov/planetary/factsheet/"},"342":{"note":"公転周期は約687日。上から2桁に丸めて690日。","source":"https://nssdc.gsfc.nasa.gov/planetary/factsheet/"},"343":{"note":"公転周期は約4,331日。上から2桁に丸めて4,300日。","source":"https://nssdc.gsfc.nasa.gov/planetary/factsheet/"},"344":{"note":"公転周期は約10,747日。上から2桁に丸めて11,000日。","source":"https://nssdc.gsfc.nasa.gov/planetary/factsheet/"},"345":{"note":"公転周期は約30,589日。上から2桁に丸めて31,000日。","source":"https://nssdc.gsfc.nasa.gov/planetary/factsheet/"},"346":{"note":"公転周期は約59,800日。上から1桁に丸めて60,000日。","source":"https://nssdc.gsfc.nasa.gov/planetary/factsheet/"}};
+  for(const q of [...questionPool,...triviaPool,...broadcastPool])if(verifiedEdits[q.id])Object.assign(q,verifiedEdits[q.id]);
   const triviaGroups = [...new Set(triviaPool.map(q => q.category))]
     .map(category => triviaPool.filter(q => q.category === category));
   // The original bank's final block contains unit conversions and word problems.
@@ -1365,7 +1368,10 @@ function setupArchive(questions, scenes, getStats, showArea) {
   function buildQuestionSet(){
     const previous = getUsedIds();
     const used = new Set(Array.isArray(previous) ? previous : []);
+    const roundUsed = new Set();
     function draw(pool, count, avoidCategoryRepeats = false){
+      if(count<=0)return [];
+      pool=[...new Map(pool.filter(q=>!roundUsed.has(q.id)).map(q=>[q.id,q])).values()];
       const available = pool.filter(q => !used.has(q.id));
       const availableCount = avoidCategoryRepeats
         ? new Set(available.map(q => q.category)).size
@@ -1386,18 +1392,22 @@ function setupArchive(questions, scenes, getStats, showArea) {
       if(picked.length < count){
         picked.push(...shuffled.filter(q => !picked.includes(q)).slice(0, count - picked.length));
       }
-      for(const q of picked) used.add(q.id);
+      for(const q of picked){used.add(q.id);roundUsed.add(q.id)}
       return picked;
     }
-    const trivia = triviaGroups.flatMap(group => draw(group, 1));
-    const firstTriviaIds = new Set(trivia.map(q => q.id));
-    trivia.push(...draw(triviaPool.filter(q => !firstTriviaIds.has(q.id)), 2, true));
-    const broadcast = draw(broadcastPool, 2, true);
-    const practice = draw(practicePool, 1);
-    const general = draw(generalPool, TOTAL_ROUNDS - trivia.length - broadcast.length - practice.length, true);
+    // A ten-question budget: six trivia, one historical topic, two general, one practice.
+    // Reserve the slots before drawing, and never mark an unpresented question as seen.
+    const trivia=[];
+    for(const group of shuffle(triviaGroups).slice(0,6))trivia.push(...draw(group,1));
+    trivia.push(...draw(triviaPool,6-trivia.length,true));
+    const broadcast=draw(broadcastPool,1,true);
+    const practice=draw(practicePool,1);
+    const general=draw(generalPool,Math.max(0,TOTAL_ROUNDS-trivia.length-broadcast.length-practice.length),true);
+    const fillers=draw(questionPool,Math.max(0,TOTAL_ROUNDS-roundUsed.size));
     const [first, ...rest] = shuffle(broadcast);
+    const remaining=shuffle([...rest,...trivia,...general,...practice,...fillers]);
     setUsedIds([...used]);
-    return [first, ...shuffle([...rest, ...trivia, ...general, ...practice])];
+    return (first?[first,...remaining]:remaining).slice(0,TOTAL_ROUNDS);
   }
   function answerString(q=current, z=zeroCount){
     return q ? q.base + '0'.repeat(z) : '';
@@ -1528,7 +1538,7 @@ function setupArchive(questions, scenes, getStats, showArea) {
     g.gain.setValueAtTime(.0001,now);
     g.gain.exponentialRampToValueAtTime(vol,now+.012);
     g.gain.exponentialRampToValueAtTime(.0001,now+duration);
-    o.connect(g);g.connect(ctx.destination);o.start(now);o.stop(now+duration+.03);
+    o.connect(g);g.connect(ctx.destination);o.start(now);o.stop(now+duration+.03);o.onended=()=>{o.disconnect();g.disconnect();};
   }
   function noise(ctx,delay,duration,vol=.025){
     const len=Math.ceil(ctx.sampleRate*duration), buffer=ctx.createBuffer(1,len,ctx.sampleRate);
@@ -1537,7 +1547,7 @@ function setupArchive(questions, scenes, getStats, showArea) {
     const src=ctx.createBufferSource(),g=ctx.createGain(),f=ctx.createBiquadFilter();
     src.buffer=buffer;f.type='highpass';f.frequency.value=800;
     g.gain.value=vol;src.connect(f);f.connect(g);g.connect(ctx.destination);
-    src.start(ctx.currentTime+delay);src.stop(ctx.currentTime+delay+duration);
+    src.start(ctx.currentTime+delay);src.stop(ctx.currentTime+delay+duration);src.onended=()=>{src.disconnect();f.disconnect();g.disconnect();};
   }
   function sound(kind){
     const ctx=ensureAudio();if(!ctx)return;
@@ -1576,7 +1586,7 @@ function setupArchive(questions, scenes, getStats, showArea) {
       const now=ctx.currentTime;
       g.gain.setValueAtTime(.0001,now);g.gain.linearRampToValueAtTime(.026,now+.05);
       osc.connect(g);g.connect(ctx.destination);osc.start(now);mod.start(now);
-      this.osc=osc;this.mod=mod;this.gain=g;
+      osc.onended=()=>{osc.disconnect();mod.disconnect();mg.disconnect();g.disconnect();};this.osc=osc;this.mod=mod;this.gain=g;
     },
     stop(){
       if(!this.osc)return;
@@ -1676,7 +1686,9 @@ function setupArchive(questions, scenes, getStats, showArea) {
   function launchDive(){
     const curtain=$('#launchCurtain'), surface=$('#launchSea'), brush=surface.getContext('2d');
     curtain.hidden=false;lock=true;
-    const w=surface.width=Math.max(320,innerWidth),h=surface.height=innerHeight;
+    // Full-screen curtain uses a bounded backing surface; preserve the aspect ratio.
+    const launchRatio=Math.min(1,960/Math.max(1,innerWidth),720/Math.max(1,innerHeight));
+    const w=surface.width=Math.max(1,Math.round(innerWidth*launchRatio)),h=surface.height=Math.max(1,Math.round(innerHeight*launchRatio));
     const start=performance.now(),duration=matchMedia('(prefers-reduced-motion: reduce)').matches?650:3200;
     function frame(now){
       const p=Math.min(1,(now-start)/duration), descent=p*p*(3-2*p);
@@ -1760,7 +1772,7 @@ function setupArchive(questions, scenes, getStats, showArea) {
   }
   $('#closeScenic').addEventListener('click',closeScenery);
   $('#soundBtn').addEventListener('click', () => { audioOn=!audioOn;$('#soundBtn').textContent=audioOn?'🔊 SOUND ON':'🔇 SOUND OFF';if(!audioOn){judgeSiren.stop();oceanBgm.stop()}else if(playing){oceanBgm.start();oceanBgm.setDepth(correct)} });
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)oceanBgm.stop();else if(playing&&audioOn)oceanBgm.start()});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){oceanBgm.stop();judgeSiren.stop();}else if(playing&&audioOn)oceanBgm.start()});
   window.addEventListener('pagehide',()=>oceanBgm.stop());
   window.addEventListener('resize', () => { if(current) renderDigits(); });
   document.addEventListener('keydown', e => {
@@ -1778,7 +1790,9 @@ function setupArchive(questions, scenes, getStats, showArea) {
   const canvas = $('#sea'); const ctx = canvas.getContext('2d'); let W=0,H=0,t=0,animDepth=0;
   const bubbles = Array.from({length:85},() => ({x:Math.random(), y:Math.random(), r:Math.random()*4+1, sp:Math.random()*0.003+.001, ph:Math.random()*Math.PI*2}));
   const fishies = Array.from({length:12}, (_,i) => ({x:Math.random(), y:Math.random(), s:Math.random()*22+14, dir:i%2?1:-1, sp:Math.random()*0.0014+.0007, ph:Math.random()*Math.PI*2, color:['#8ce4e5','#fbcf9f','#c0d8ff','#f7b6cc'][i%4]}));
-  function resize(){ canvas.width = innerWidth * devicePixelRatio; canvas.height = innerHeight * devicePixelRatio; canvas.style.width = innerWidth+'px'; canvas.style.height = innerHeight+'px'; ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0); W = innerWidth; H = innerHeight; }
+  // Keep the decorative sea independent of the interactive quiz's resolution.
+  let seaScale=1,seaFrames=0,seaTime=0,waterLightKey='',waterLight=null;
+  function resize(){ W=Math.max(1,innerWidth);H=Math.max(1,innerHeight);const ratio=Math.min(devicePixelRatio||1,1.25,1200/W,850/H)*seaScale;const w=Math.max(1,Math.round(W*ratio)),h=Math.max(1,Math.round(H*ratio));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(w/W,0,0,h/H,0,0); }
   addEventListener('resize', resize); resize();
   function ellipse(x,y,rx,ry,color,a=1){ ctx.globalAlpha = a; ctx.beginPath(); ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2); ctx.fillStyle = color; ctx.fill(); ctx.globalAlpha = 1; }
   function line(x1,y1,x2,y2,w,color,a=1){ ctx.globalAlpha = a; ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.lineWidth = w; ctx.strokeStyle = color; ctx.stroke(); ctx.globalAlpha = 1; }
@@ -1911,22 +1925,42 @@ function setupArchive(questions, scenes, getStats, showArea) {
     }
     ctx.restore();
   }
-  let diveMotion=0;
-  function draw(){
+  const oceanReduced=matchMedia('(prefers-reduced-motion: reduce)');
+  let diveMotion=0,previousDraw=0;
+  function draw(now=performance.now()){
+    // The opaque launch curtain covers the sea, so never paint both canvases together.
+    if(document.hidden||!$('#launchCurtain').hidden){previousDraw=0;seaFrames=seaTime=0;requestAnimationFrame(draw);return;}
+    const gap=previousDraw?Math.max(0,(now-previousDraw)/1000):.016;
+    // A 30fps background is sufficient; the quiz controls still update normally.
+    if(previousDraw&&gap<.030){requestAnimationFrame(draw);return;}
+    if(gap>0&&gap<1){seaTime+=gap;seaFrames++;if(seaTime>=1.2){const fps=seaFrames/seaTime,next=fps<15?.5:fps<23?.7:fps<27?.85:1;if(next<seaScale){seaScale=next;resize();}seaTime=seaFrames=0;}}
+    const elapsed=Math.min(.1,gap);previousDraw=now;
     const stage=galleryStage ?? correct;
-    t += .016;
+    t += oceanReduced.matches?0:elapsed;
     const target = sceneData[stage].depth;
     const moving = Math.abs(target-animDepth)>8;
-    diveMotion=moving?Math.min(1,diveMotion+.06):Math.max(0,diveMotion-.045);
-    animDepth += (target - animDepth) * .032;
+    diveMotion=oceanReduced.matches?0:moving?Math.min(1,diveMotion+elapsed*3.75):Math.max(0,diveMotion-elapsed*2.8);
+    animDepth += (target - animDepth) * (oceanReduced.matches?1:1-Math.exp(-elapsed*2));
     const ratio = Math.min(1, (galleryStage===null?animDepth:target) / 6500);
     const deep = Math.pow(ratio, .55);
     const g = ctx.createLinearGradient(0,0,0,H);
     g.addColorStop(0, shallows[stage]?.[0] ?? `rgb(${Math.round(34-deep*28)},${Math.round(154-deep*130)},${Math.round(188-deep*138)})`);
     g.addColorStop(1, shallows[stage]?.[1] ?? `rgb(3,${Math.round(72-deep*60)},${Math.round(120-deep*98)})`);
     ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+    // Cache a static light-volume overlay per depth/viewport; no per-frame extra geometry.
+    const lightKey=[stage,W,H].join(':');
+    if(lightKey!==waterLightKey){waterLightKey=lightKey;waterLight=document.createElement('canvas');waterLight.width=320;waterLight.height=240;const lc=waterLight.getContext('2d'),lw=320,lh=240;
+      const halo=lc.createRadialGradient(lw*.52,lh*(stage<5?.06:.44),0,lw*.52,lh*(stage<5?.06:.44),lw*.78);
+      halo.addColorStop(0,stage<5?'rgba(155,244,235,.18)':stage<8?'rgba(81,173,190,.09)':'rgba(110,127,224,.10)');halo.addColorStop(1,'rgba(0,0,0,0)');lc.fillStyle=halo;lc.fillRect(0,0,lw,lh);
+      const vignette=lc.createRadialGradient(lw*.5,lh*.43,lh*.18,lw*.5,lh*.43,lw*.57);vignette.addColorStop(0,'rgba(0,0,0,0)');vignette.addColorStop(1,stage<5?'rgba(2,23,43,.20)':'rgba(0,4,15,.45)');lc.fillStyle=vignette;lc.fillRect(0,0,lw,lh);
+    }ctx.drawImage(waterLight,0,0,W,H);
+    // Light scattering fades with depth; the deep zones gain restrained bioluminescence.
+    if(stage>=1&&stage<=4){const rays=ctx.createLinearGradient(0,0,W*.25,H*.8);rays.addColorStop(0,'rgba(183,255,238,.09)');rays.addColorStop(1,'rgba(183,255,238,0)');for(let i=0;i<5;i++){ctx.fillStyle=rays;ctx.beginPath();ctx.moveTo(W*i*.23,0);ctx.lineTo(W*(i*.23+.045),0);ctx.lineTo(W*(i*.23+.24),H*.68);ctx.lineTo(W*(i*.23+.17),H*.68);ctx.closePath();ctx.fill();}}
+    if(stage>=5){const glow=ctx.createRadialGradient(W*.49,H*.48,0,W*.49,H*.48,Math.max(W,H)*.59);glow.addColorStop(0,stage>=8?'rgba(74,99,180,.12)':'rgba(40,161,190,.10)');glow.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=glow;ctx.fillRect(0,0,W,H);}
     if(stage === 0){ ctx.fillStyle='rgba(220,255,255,.45)'; ctx.beginPath(); ctx.moveTo(0,H*.07); for(let x=0;x<=W+20;x+=16) ctx.lineTo(x,H*.07+Math.sin(x*.018+t)*8); ctx.lineTo(W,0); ctx.lineTo(0,0); ctx.closePath(); ctx.fill(); for(let i=0;i<8;i++) poly([[W*.08*i,0],[W*.08*i+100,H*.55],[W*.08*i+160,H*.55]], 'rgba(188,255,242,.06)'); }
-    bubbles.forEach(b=>{ b.y -= b.sp*(.6+ratio*1.5)+diveMotion*.026; b.x += Math.sin(t+b.ph)*.0006; if(b.y < -.02){b.y=1.05;b.x=Math.random();} ellipse(b.x*W,b.y*H,b.r*(1+deep*.8),b.r*(1+deep*.8),ratio>.6?'#c5cbff':'#b3fff8',.18+b.r*.03); });
+    // Suspended marine snow supplies depth cues without changing quiz state.
+    if(stage>=4){for(let i=0;i<32;i++){const u=((i*97.17+t*(2+i%4))%1000)/1000,v=((i*137.31+t*(3+i%3))%1000)/1000;ellipse(u*W,v*H,.7+(i%3)*.45,.7+(i%3)*.45,stage>=8?'#a1b9fa':'#b4e2de',.06+(i%4)*.025);}}
+    bubbles.forEach(b=>{ b.y -= oceanReduced.matches?0:(b.sp*(.6+ratio*1.5)+diveMotion*.026)*elapsed*60; b.x += oceanReduced.matches?0:Math.sin(t+b.ph)*.0006*elapsed*60; if(b.y < -.02){b.y=1.05;b.x=Math.random();} ellipse(b.x*W,b.y*H,b.r*(1+deep*.8),b.r*(1+deep*.8),ratio>.6?'#c5cbff':'#b3fff8',.18+b.r*.03); });
     drawLandmark(stage);
     if(stage <= 4)drawShallows(stage);
     if(stage === 6 || stage === 7){ poly([[0,H*.88],[W*.16,H*.84],[W*.36,H*.89],[W*.58,H*.82],[W*.82,H*.87],[W,H*.83],[W,H],[0,H]], '#071f33'); for(let i=0;i<14;i++) jelly((i+.5)*W/14,H*(.2+(i%5)*.11),12+(i%4)*3,t*1.5+i); }

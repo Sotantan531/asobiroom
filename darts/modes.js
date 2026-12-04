@@ -44,6 +44,11 @@ function finishes(h){
  if(h.m===2)return true;
  return rules.out==='master'&&(h.m===3||h.n===25);
 }
+function resolve01(current,start,h){
+ const remaining=current-pointsOf(h);
+ const bust=remaining<0||(remaining===0&&!finishes(h))||(remaining===1&&rules.out!=='open');
+ return {score:bust?start:remaining,bust,win:!bust&&remaining===0};
+}
 function checkoutRoute(total,count){
  if(total<=0||total>60*count||count<=0)return [];
  const candidates=[{n:25,m:2,v:50,key:'DB'},{n:25,m:1,v:50,key:'SB'}];

@@ -37,11 +37,13 @@ function mark(p,n){return ['–','／','×','◎'][marks[p][n]||0]}
 function practiceSummary(){
  if(!practiceLandings.length)return '';
  const hits=practiceLandings.filter(({x,y})=>Math.hypot(x,y)<=boardSize.edge);
+ const rate=Math.round(100*hits.length/practiceLandings.length),mx=hits.length?hits.reduce((a,p)=>a+p.x,0)/hits.length:0,my=hits.length?hits.reduce((a,p)=>a+p.y,0)/hits.length:0;
+ const scatter=hits.length>=2?Math.round(Math.sqrt(hits.reduce((a,p)=>a+(p.x-mx)**2+(p.y-my)**2,0)/hits.length)/scaleMM):null;
  const dots=hits.map(({x,y})=>'<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="5"/>').join('');
  return '<figure class="practice-landings"><svg viewBox="-180 -180 360 360" aria-hidden="true">'+
    '<circle class="practice-rim" r="170"/><circle class="practice-guide" r="'+boardSize.bull+'"/>'+
-   '<circle class="practice-guide" r="'+boardSize.innerBull+'"/>'+dots+'</svg>'+
-   '<figcaption>着弾分布<small>全'+practiceLandings.length+'投 · 盤外'+(practiceLandings.length-hits.length)+'投</small></figcaption></figure>';
+   '<circle class="practice-guide" r="'+boardSize.innerBull+'"/>'+[boardSize.tripleIn,boardSize.tripleOut,boardSize.doubleIn].map(r=>'<circle r="'+r+'" fill="none" stroke="#a8b6be" stroke-opacity=".5" stroke-width=".8"/>').join('')+nums.map((n,i)=>{const a=(i-.5)*rad,b=i*rad;return '<line x1="'+(Math.sin(a)*boardSize.bull)+'" y1="'+(-Math.cos(a)*boardSize.bull)+'" x2="'+(Math.sin(a)*170)+'" y2="'+(-Math.cos(a)*170)+'" stroke="#a8b6be" stroke-opacity=".45" stroke-width=".8"/><text x="'+(Math.sin(b)*157)+'" y="'+(-Math.cos(b)*157+3)+'" text-anchor="middle" font-size="9" fill="#d3e1e9">'+n+'</text>'}).join('')+dots+(hits.length?'<path stroke="#ffdc76" stroke-width="2" d="M '+(mx-9)+' '+my+' h 18 M '+mx+' '+(my-9)+' v 18"/>':'')+'</svg>'+
+   '<figcaption>着弾分布<small>全'+practiceLandings.length+'投 · 盤外'+(practiceLandings.length-hits.length)+'投 · 盤内 '+rate+'%'+(scatter===null?'':' · ばらつき '+scatter+' mm')+(hits.length?' · 平均位置のブルからの距離 '+Math.round(Math.hypot(mx,my)/scaleMM)+' mm':'')+'</small></figcaption></figure>';
 }
 function end(w){
  window.asobiPlayer?.record('darts','clear');
@@ -62,7 +64,7 @@ function advance(){
  arcadeCue('turn');if(complete)round++;player=solo()?0:1-player;startScore=scores[player];darts=[];busy=false;
  $('pins').innerHTML='';$('flash').textContent='';render();if(aiTurn())timer=setTimeout(cpu,450);
 }
-function play(x,y){if(online?.active){if(online.canPlay())online.move({x,y});return;}if(over)return;if(recordsPracticeLandings())practiceLandings.push({x,y});if(!countedDartsMatch){countedDartsMatch=true;window.asobiActivity?.play('darts')}rankedThrows[player]++;let h=hit(x,y),label=h.label,bust=false,win=false;h.available=(marks[player][h.n]||0)<3||(marks[1-player][h.n]||0)<3;darts.push(h);if(partyMode()){partyThrow(h,x,y);return;}if(is01()){scores[player]-=pointsOf(h);if(scores[player]<0||(scores[player]===0&&!finishes(h))||(scores[player]===1&&rules.out!=='open')){scores[player]=startScore;bust=true;label+=' · BUST'}else win=scores[player]===0}
+function play(x,y){if(online?.active){if(online.canPlay())online.move({x,y});return;}if(over)return;if(recordsPracticeLandings())practiceLandings.push({x,y});if(!countedDartsMatch){countedDartsMatch=true;window.asobiActivity?.play('darts')}rankedThrows[player]++;let h=hit(x,y),label=h.label,bust=false,win=false;h.available=(marks[player][h.n]||0)<3||(marks[1-player][h.n]||0)<3;darts.push(h);if(partyMode()){partyThrow(h,x,y);return;}if(is01()){const resolved=resolve01(scores[player],startScore,h);scores[player]=resolved.score;bust=resolved.bust;win=resolved.win;if(bust)label+=' · BUST'}
  else if(cricket()){if(targets.includes(h.n)){let old=marks[player][h.n]||0;marks[player][h.n]=Math.min(3,old+h.m);if((marks[1-player][h.n]||0)<3)scores[mode==='cut'?1-player:player]+=Math.max(0,old+h.m-3)*h.n;win=targets.every(n=>marks[player][n]===3)&&(mode==='cut'?scores[player]<=scores[1-player]:scores[player]>=scores[1-player])}}
  else {const gain=trainingScore(h,x,y);scores[player]+=gain;label+=' +'+gain}
  lightHit(h);impactSound(h);
