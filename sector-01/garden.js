@@ -47,7 +47,8 @@ const free=(x,z)=>fitsAt(x,z,0);
 const shardCells=[[2,5],[4,18],[11,21],[15,8],[21,19],[24,4]];
 const shardSites=shardCells.map(([x,z])=>scalePoint(gardenCell(x,z)));
 const hunterSites=[[1,22],[24,14],[13,18]].map(([x,z])=>scalePoint(gardenCell(x,z)));
-const detectorSites=[[spawnCol,0]].map(([x,z])=>{const [a,b]=gardenCell(x,z);return scalePoint([a,b+.48]);});
+const detectorCell=maze.north[spawnCol]?[spawnCol,1]:maze.east[spawnCol]?[spawnCol+1,0]:[spawnCol-1,0];
+const detectorSites=[scalePoint(gardenCell(...detectorCell))];
 function corridorTraps(){
  const candidates=[];
  for(let z=1;z<rows-1;z++)for(let x=1;x<cols-1;x++){
