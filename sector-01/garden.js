@@ -100,72 +100,82 @@ function gardenDetails(){
 }
 function grounds(){dest=[];seed=912;quad([0,0,0],[0,0,gardenSize],[gardenSize,0,gardenSize],[gardenSize,0,0],2);for(let z=0;z<gardenSize;z++)for(let x=0;x<gardenSize;x++){let m=grid[z][x];if(m==='D'){box(x+.13,0,z+.13,.74,.09,.74,0);continue}if(m==='.')continue;let border=x===0||z===0||x===gardenSize-1||z===gardenSize-1;if(border){if(z===gardenSize-1&&x===Math.floor(gate.x))continue;box(x,0,z,1,1.85,1,0);box(x-.02,1.84,z-.02,1.04,.09,1.04,0);if((x+z)%3===0)tree(x+.5,z+.5,3.6+rnd()*1.4)}else if(m==='H'||m==='T'){const extra=m==='T'?.8:0;box(x,0,z,1,.26,1,0);box(x+.012,.23,z+.012,.976,1.22+extra,.976,1);for(let i=0;i<4;i++)oval(x+.18+rnd()*.65,1.41+extra,z+.18+rnd()*.65,.28,.12+rnd()*.13,.25,1,6,3);if((x+z)%7===0)tree(x+.5,z+.5,3+rnd())}else{box(x,0,z,1,1.15,1,0);box(x-.03,1.15,z-.03,1.06,.09,1.06,0)}}for(let l of lamps)lamp(...l);for(let q of [[14,7],[19.5,23.5],[23.5,23.5],[19.5,19.5],[23.5,19.5],[7.2,22],[22.5,25.5]])bench(...q);fountain();gardenDetails();
 for(let x of [gate.x-.8,gate.x+.8]){box(x-.16,0,41.5,.32,2.1,.42,0);oval(x,2.22,41.72,.17,.17,.17,0)}for(let i=0;i<13;i++){let x=20.88+i*.105,h=1.65+.18*Math.cos((x-gate.x)*2.8);tube([x,0,41.68],[x,h,41.68],.018,.018,5,5);tube([x,h,41.68],[x,h+.1,41.68],.045,0,5,4)}for(let y of [.25,1.32])box(20.88,y,41.66,1.27,.05,.05,5);return dest}
-function effigy(pose=0,parts=false,expression=0){dest=[];let s=7;
-// Pleated shroud with an uneven, eroded hem.
-let rings=[[.04,.36,.25],[.33,.33,.22],[.87,.21,.16],[1.19,.24,.17],[1.44,.34,.19],[1.53,.17,.15]];
-function fold(i,j){let t=i*Math.PI/30,[y,w,d]=rings[j],k=1+.083*Math.cos(t*13+j*.28);return [w*Math.cos(t)*k,y+.018*Math.sin(t*5+j),d*Math.sin(t)*k]}
-for(let j=0;j<rings.length-1;j++)for(let i=0;i<60;i++)quad(fold(i,j),fold(i+1,j),fold(i+1,j+1),fold(i,j+1),s);
-for(let side of [-1,1]){
-const A=[side*.28,1.42,0];
-let B=[side*.30,1.08,-.12],C=[side*.095,side<0?1.32:1.42,-.23];
-if(pose===1){B=[side*.48,1.55,-.05];C=[side*.19,1.82,-.18]}
-if(pose===2){B=[side*.56,1.26,-.21];C=[side*.44,1.39,-.57]}
-if(pose===3){B=[side*.41,side<0?1.69:1.05,-.11];C=[side*.27,side<0?1.98:.91,-.24]}
-tube(A,B,.142,.115,s,12);tube(B,C,.113,.055,s,12);oval(C[0],C[1]+.04,C[2],.062,.09,.038,s);
-for(let i=0;i<5;i++){let x=C[0]+(i-2)*.024;tube([x,C[1]+.07,C[2]-.01],[x-side*.024,C[1]+.17-Math.abs(i-2)*.019,C[2]-.04],.015,.008,s)}
+function effigy(pose=0,parts=false,expression=0){
+dest=[];const stone=7,hair=14,stain=15,PI=Math.PI;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t;
+const unit=v=>{const l=Math.hypot(...v)||1;return v.map(x=>x/l)};
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const sub=(a,b)=>a.map((x,i)=>x-b[i]);
+// Smooth per-vertex normals; the legacy renderer consumes the same 7-float layout.
+function surface(fn,U,V,m,outward){const points=[],normals=[];for(let j=0;j<=V;j++)for(let i=0;i<=U;i++){
+ const u=i/U,v=j/V,p=fn(u,v),du=sub(fn(u+.0005,v),fn(u-.0005,v)),dv=sub(fn(u,v+.0005),fn(u,v-.0005));let n=unit(cross(du,dv));const o=outward?.(p,u,v);if(o&&n.reduce((a,x,k)=>a+x*o[k],0)<0)n=n.map(x=>-x);points.push(p);normals.push(n);}
+ for(let j=0;j<V;j++)for(let i=0;i<U;i++){let a=j*(U+1)+i,b=a+1,c=a+U+1,d=c+1;for(const k of [a,b,d,a,d,c])dest.push(...points[k],...normals[k],m);}
 }
-// Cross-body mantle: gravity pulls the cloth into layered, sloping folds.
-for(let j=0;j<6;j++){
-  let prev=null;
-  for(let i=0;i<=20;i++){
-    const u=i/20,x=(u-.5)*.53,y=.91+j*.064+.24*u+.09*u*u;
-    const point=[x,y,-.11-.115*Math.sin(Math.PI*u)];
-    if(prev)tube(prev,point,.014+.006*Math.sin(Math.PI*u),.014,s,6);
-    prev=point;
-  }
+function interp(r,t){let v=clamp(t,0,1)*(r.length-1),i=Math.min(r.length-2,Math.floor(v)),u=v-i;return r[i].map((a,k)=>mix(a,r[i+1][k],u))}
+function ell(x,y,z,w,h,d,m=stone,U=24,V=16){surface((u,v)=>{let a=u*2*PI,b=clamp(v,0,1)*PI;return [x+w*Math.sin(b)*Math.cos(a),y+h*Math.cos(b),z+d*Math.sin(b)*Math.sin(a)]},U,V,m,p=>[p[0]-x,p[1]-y,p[2]-z]);}
+function strand(points,radii,m=stone,U=12,V=14,grooves=0){surface((u,v)=>{const c=interp(points,v),t=unit(sub(interp(points,v+.002),interp(points,v-.002))),a=unit(cross(t,Math.abs(t[1])>.96?[1,0,0]:[0,1,0])),b=cross(t,a),r=interp(radii.map(x=>[x]),v)[0],q=u*2*PI,rr=r*(1+grooves*Math.cos(q*6+v*3));return c.map((x,k)=>x+rr*(a[k]*Math.cos(q)+b[k]*Math.sin(q)))},U,V,m,(p,u,v)=>sub(p,interp(points,v)));}
+const robe=[[.018,.355,.245],[.12,.34,.235],[.29,.31,.22],[.52,.27,.196],[.78,.235,.165],[1.02,.205,.148],[1.19,.235,.185],[1.40,.29,.17],[1.52,.13,.115]];
+surface((u,v)=>{let t=u*2*PI,[y,w,d]=interp(robe,v);const fold=1+.10*Math.cos(t*13+y*2.1)+.035*Math.sin(t*24-y*5.3),hem=(1-v)**8*(.018+.012*Math.sin(t*19)+.010*Math.cos(t*31));return [w*Math.cos(t)*fold,y+hem,d*Math.sin(t)*fold-.025*Math.sin(v*PI)]},72,48,stone,p=>[p[0],0,p[2]]);
+// Layered drapery panels: sculpted folds with uneven, eroded edges, never a pedestal.
+for(const side of [-1,1]){
+ surface((u,v)=>{let y=1.46-v*1.40,t=mix(.12,1.23,u)*side,w=.25+.10*v,d=.18+.075*v;let ripple=.021*Math.cos(u*PI*8+v*4);return [Math.sin(t)*(w+ripple),y+.024*Math.sin(u*PI*7)*v,-Math.cos(t)*(d+ripple)-.033*Math.sin(v*PI)]},24,30,stone,()=>[0,0,-1]);
+}
+// Shoulder mantle and diagonal folds, carved into the torso.
+for(let j=0;j<4;j++){const points=[];for(let i=0;i<=16;i++){const t=i/16,x=(t-.5)*.52;points.push([x,1.44-j*.069-.13*Math.sin(t*PI)+.025*(t-.5),-.155-.06*Math.sin(t*PI)])}strand(points,[.019,.026,.021],stone,10,20,.09);}
+ell(0,1.55,0,.10,.145,.095);
+const arms=[
+ [[[-.28,1.42,0],[-.35,1.10,-.08],[-.06,1.02,-.22]],[[.28,1.42,0],[.34,1.15,-.11],[.07,1.12,-.24]]],
+ [[[-.28,1.42,0],[-.36,1.17,-.13],[-.26,1.27,-.46]],[[.28,1.42,0],[.36,1.17,-.13],[.26,1.27,-.46]]],
+ [[[-.28,1.42,0],[-.37,1.08,-.10],[-.36,.74,-.12]],[[.28,1.42,0],[.36,1.21,-.13],[.085,1.43,-.24]]],
+ [[[-.28,1.42,0],[-.36,1.20,-.12],[-.36,1.33,-.48]],[[.28,1.42,0],[.36,1.19,-.12],[.11,1.34,-.23]]]
+ ][pose%4];
+for(let a=0;a<2;a++){const side=a?1:-1,[shoulder,elbow,wrist]=arms[a],mid=elbow.map((v,i)=>mix(v,wrist[i],.46));ell(...shoulder,.125,.13,.12);
+ strand([shoulder,elbow,mid],[.122,.101,.081],stone,24,24,.085);strand([elbow,mid,wrist],[.073,.063,.043],stone,20,20);
+ // Flared, hanging stone sleeve and carved cuff.
+ const sleeveEnd=mid.map((v,i)=>v+(i===1?-.24:0));surface((u,v)=>{const p=interp([shoulder,elbow,mid],v),t=u*2*PI,rr=.128-.037*v+.012*Math.cos(t*9+v*4);return [p[0]+rr*Math.cos(t),p[1]-(.09+.16*v)*Math.max(0,Math.sin(t))*v,p[2]+rr*Math.sin(t)]},32,24,stone,(p,u,v)=>sub(p,interp([shoulder,elbow,mid],v)));
+ strand([mid.map((v,i)=>mix(v,wrist[i],.05)),mid.map((v,i)=>mix(v,wrist[i],.17))],[.085,.083],stone,20,4,.07);
+ // Palm and articulated tapered fingers. The hand follows the forearm.
+ const d=unit(sub(wrist,mid)),across=unit(cross(d,Math.abs(d[1])>.9?[0,0,1]:[0,1,0])),up=unit(cross(across,d));
+ const at=(l,w,h)=>wrist.map((v,i)=>v+d[i]*l+across[i]*w+up[i]*h);
+ strand([wrist,at(.04,0,0),at(.089,0,0)],[.043,.055,.041],stone,20,12);
+ for(let k=0;k<4;k++){let w=(k-1.5)*.023,l=[.077,.094,.089,.069][k],b=at(.078,w,0),kn=at(.11,w*1.07,.008),tip=at(.078+l,w*1.25,-.014-(pose===1?.014:0));strand([b,kn,tip],[.0125,.011,.0075],stone,10,10);ell(...tip,.0075,.0075,.0075,stone,10,6);}
+ strand([at(.026,-side*.036,0),at(.060,-side*.062,.011),at(.095,-side*.057,-.005)],[.016,.012,.008],stone,12,10);
 }
 const bodyEnd=dest.length;
-oval(0,1.56,.006,.092,.146,.088,s);
-// A continuous open-front veil drapes over the crown and down onto the shoulders.
-const veilRows=[[1.27,.34,.22,.07],[1.44,.27,.20,.04],[1.63,.218,.178,.02],
- [1.82,.209,.178,0],[1.94,.178,.152,-.02],[2.00,.113,.106,-.026],[2.025,.02,.035,-.018]];
-function veilPoint(row,i){
- const [y,w,d,z]=veilRows[row],t=(i/44-.5)*(row>3?5.2:4.15);
- const fold=1+.045*Math.cos(t*11+row*.28);
- return [w*Math.sin(t)*fold,y+.013*Math.cos(t*7)*(1-row/7),z+d*Math.cos(t)*fold];
-}
-for(let j=0;j<veilRows.length-1;j++)for(let i=0;i<44;i++){
- quad(veilPoint(j,i),veilPoint(j,i+1),veilPoint(j+1,i+1),veilPoint(j+1,i),s);
-}
-const faceRings=[[1.545,.03,.044,-.075],[1.588,.078,.078,-.069],[1.66,.132,.10,-.059],[1.74,.163,.123,-.045],[1.82,.167,.13,-.042],[1.90,.15,.129,-.037],[1.954,.10,.089,-.025],[1.975,.025,.035,-.025]];
-function skin(j,i){const [y,w,d,z]=faceRings[j],t=i*Math.PI/20;return [w*Math.sin(t),y,z-d*Math.cos(t)]}
-for(let j=0;j<faceRings.length-1;j++)for(let i=0;i<40;i++)quad(skin(j,i),skin(j+1,i),skin(j+1,i+1),skin(j,i+1),s);
-// Carved locks frame the face beneath the veil.
-for(let side of [-1,1])for(let k=0;k<6;k++){
- let prev=null;
- for(let i=0;i<=14;i++){
-   const t=i/14,angle=t*1.9+.04*k;
-   const q=[side*(.028+.13*Math.sin(angle)+.007*Math.sin(t*15+k)),1.948-.20*t*t-k*.009,-.145+.082*t*t-.014*Math.sin(t*8+k*.3)];
-   if(prev)tube(prev,q,.011,.011,s,6);prev=q;
- }
-}
-const eyeOpen=[.013,.010,.027,.020][expression],browSlope=[.008,-.016,.025,-.025][expression];
+// Open-faced sculpture with hair parted over the temples, no hood.
+const face=[[1.585,.023,.040,-.045],[1.62,.079,.068,-.041],[1.67,.114,.098,-.039],[1.73,.146,.120,-.027],[1.79,.151,.126,-.024],[1.85,.146,.126,-.019],[1.92,.127,.109,-.011],[1.973,.086,.077,-.002],[2.0,.008,.012,0]];
+function skin(u,v,offset=0){let [y,w,d,z]=interp(face,v);const t=u*2*PI,front=Math.max(0,Math.cos(t));const angle=Math.atan2(Math.sin(t),Math.cos(t));
+ const gauss=(x,a,b)=>Math.exp(-((x/a)**2+(y-b[0])**2/(b[1]**2)));
+ const socket=.023*(gauss(angle-.49,.22,[1.795,.024])+gauss(angle+.49,.22,[1.795,.024]));
+ const nose=.039*gauss(angle,.16,[1.747,.038])+.013*gauss(angle,.24,[1.721,.014]);
+ const cheek=.012*(gauss(angle-.72,.25,[1.745,.028])+gauss(angle+.72,.25,[1.745,.028]));
+ return [w*Math.sin(t)+offset*Math.sin(t),y,z-d*Math.cos(t)+front*(socket-nose-cheek)-offset*Math.cos(t)];}
+surface((u,v)=>skin(u,v),72,60,stone,p=>[p[0],p[1]-1.79,p[2]+.025]);
+const yV=y=>{let i=face.findIndex(r=>r[0]>=y);if(i<=0)return 0;return (i-1+(y-face[i-1][0])/(face[i][0]-face[i-1][0]))/(face.length-1)};
+const patch=(fn,U,V,m)=>surface(fn,U,V,m,()=>[0,0,-1]);
+// Dark eye sockets with expression-dependent lids; painted mineral streaks conform to the face.
+const eyeOpen=[.009,.020,.030,.013][expression%4],smile=[0,.028,-.023,-.015][expression%4],mouthOpen=[.003,.007,.020,.004][expression%4];
 for(const side of [-1,1]){
- const x=side*.067;
- oval(x,1.782,-.157,.045,eyeOpen,.011,8,14,6);
- tube([side*.024,1.796+browSlope,-.17],[side*.113,1.799,-.141],.014,.009,s,8);
- tube([side*.032,1.769,-.168],[side*.103,1.771,-.146],.007,.006,s,6);
- for(let i=0;i<2;i++)tube([x+i*.008,1.766,-.158],[x+side*.012+i*.006,1.731-i*.014,-.157],.0028,.0016,8,5);
+ patch((u,v)=>{let a=u*2*PI,r=v;return skin((side*.49+.28*r*Math.cos(a))/(2*PI),yV(1.797+eyeOpen*r*Math.sin(a)),.0035)},32,8,stain);
+ const brow=[];for(let i=0;i<=10;i++){const u=i/10;brow.push(skin((side*.49+(u-.5)*.57)/(2*PI),yV(1.823+(expression===2?-.012:expression===3?.012:0)*(u-.5)*side+.006*Math.sin(u*PI)),.008));}strand(brow,[.009,.014,.008],stone,10,14);
+ if(expression===1||expression===3){const q=skin(side*.49/(2*PI),yV(1.798),.009);ell(...q,.017,.010,.007,stone,14,8);}
+ for(let k=0;k<3;k++){const len=[.13,.097,.073][k]+.013*(side===1?1:0),start=side*.49+(k-1)*.115;patch((u,v)=>{let t=clamp(v,0,1),theta=start+side*(.13*t+.034*Math.sin(t*9+k))+(u-.5)*(.16-.13*t)*(1+.18*Math.sin(t*29+k));return skin(theta/(2*PI),yV(1.792-len*t),.0045)},5,25,stain);}
 }
-tube([0,1.807,-.162],[0,1.718,-.197],.013,.022,s,10);
-oval(0,1.718,-.189,.031,.016,.025,s,12,7);
-const smile=[0,.035,-.015,-.013][expression],open=[.003,.008,.032,.011][expression];
-for(let i=0;i<20;i++){
- const lip=(j,upper)=>{let u=j/10-1,taper=1-u*u;
- return [u*.055,1.654+smile*u*u+(upper?open:-open)*taper,-.156+.013*u*u]};
- const a=lip(i,true),b=lip(i+1,true),c=lip(i+1,false),d=lip(i,false);
- quad(a,b,c,d,8);tube(a,b,.004,.004,s,6);tube(d,c,.005,.005,s,6);
+patch((u,v)=>{const x=2*u-1,y=1.665+smile*x*x+(2*v-1)*mouthOpen*(1-x*x);return skin((x*.44)/(2*PI),yV(y),.005)},30,6,stain);
+for(const sign of [-1,1]){let lip=[];for(let i=0;i<=18;i++){let x=i/9-1;lip.push(skin(x*.44/(2*PI),yV(1.665+smile*x*x+sign*(mouthOpen+.006)*(1-x*x)),.007));}strand(lip,[.004,.006,.003],stone,8,20);}
+// Hair cap and long stone tresses. Each ribbon is a curved, grooved 3D surface.
+surface((u,v)=>{let t=u*2*PI,b=clamp(v,0,1)*1.50;let width=.161*(1+.025*Math.cos(t*22)),d=.149*(1+.028*Math.cos(t*22));return [width*Math.sin(b)*Math.sin(t),1.845+.174*Math.cos(b),.004+d*Math.sin(b)*Math.cos(t)]},64,22,hair,p=>[p[0],p[1]-1.84,p[2]]);
+for(let k=0;k<24;k++){const a=-PI*.69+(k/23)*PI*1.38,side=a<0?-1:1;
+ const x=Math.sin(a),z=Math.cos(a),len=.60+.065*Math.sin(k*1.9);
+ const points=[[.10*x,1.965+.015*z,.085*z],[.164*x,1.84,.145*z],[.178*x+side*.017,1.65,.135*z],[.19*x+side*.038,1.965-len,.105*z-.017]];
+ strand(points,[.025,.031,.027,.014],hair,12,24,.13);
 }
+for(const side of [-1,1])for(let k=0;k<7;k++){const t=k/6,points=[[side*(.018+.04*t),1.998-.012*t,-.043-.035*t],[side*(.115+.047*t),1.915-.019*t,-.114+.024*t],[side*(.157+.048*t),1.77,-.104+.026*t],[side*(.171+.062*t),1.56,-.125+.03*t],[side*(.187+.059*t),1.32+.07*Math.sin(k*1.4),-.157+.032*t]];strand(points,[.019,.025,.023,.022,.009],hair,12,30,.15);}
+// Thin surface mineral trails down the chin and neck; no glowing eyes.
+for(let k=0;k<3;k++){let x=(k-1)*.023;strand([[x,1.645,-.123],[x+.009,1.595,-.102],[x+.018,1.53,-.087]],[.007,.004,.0018],stain,8,12);}
+// Bake a head-only tilt; it is stable while observed. The neck is anchored to the body.
+const tilt=[-.23,.31,-.39,.14][expression%4],cs=Math.cos(tilt),sn=Math.sin(tilt),pivot=1.58;
+for(let i=bodyEnd;i<dest.length;i+=7){const x=dest[i],y=dest[i+1]-pivot,nx=dest[i+3],ny=dest[i+4];dest[i]=x*cs-y*sn;dest[i+1]=pivot+x*sn+y*cs;dest[i+3]=nx*cs-ny*sn;dest[i+4]=nx*sn+ny*cs;}
 return parts?{body:new Float32Array(dest.slice(0,bodyEnd)),head:new Float32Array(dest.slice(bodyEnd))}:dest}
 function pillar(on){dest=[];box(-.20,0,-.20,.4,.12,.4,0);box(-.15,.12,-.15,.3,.72,.3,0);box(-.20,.82,-.20,.4,.08,.4,11);tube([0,.91,0],[0,1.06,0],.093,.07,on?9:6,10);return dest}
 const geom={ground:new Float32Array(grounds()),statue:new Float32Array(effigy()),off:new Float32Array(pillar(false)),on:new Float32Array(pillar(true))};
@@ -221,22 +231,22 @@ function paintTraps(camera,time,draw){
   }
 }
 const vert=`attribute vec3 pos,norm;attribute float material;uniform vec3 cam,origin;uniform vec2 dir,rot;uniform float aspect,tilt;varying vec3 world,normal,local;varying float m,depth;void main(){local=pos;world=vec3(pos.x*rot.y+pos.z*rot.x,pos.y,-pos.x*rot.x+pos.z*rot.y)+origin;normal=vec3(norm.x*rot.y+norm.z*rot.x,norm.y,-norm.x*rot.x+norm.z*rot.y);vec3 d=world-cam;float side=d.x*dir.y-d.z*dir.x;float front=dot(d.xz,dir);float up=d.y*cos(tilt)-front*sin(tilt);float z=front*cos(tilt)+d.y*sin(tilt);gl_Position=vec4(side*1.48/aspect,up*1.48,z*1.0016-.064,z);depth=length(d);m=material;}`;
-const frag=`precision highp float;varying vec3 world,normal,local;varying float m,depth;uniform vec3 cam;uniform vec2 dir;uniform float portrait,fogDistance;float hash(vec3 p){p=fract(p*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}float noise(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+1.),f.x),f.y),f.z);}void main(){vec3 n=normalize(normal);vec3 q=m>6.5?local:world;float broad=noise(q*3.),mid=noise(q*13.),grain=hash(floor(q*240.));vec3 col=vec3(.45,.45,.38);float detail=.67+.34*broad+.28*mid+.19*grain;if(m<.5){vec2 uv=abs(n.y)>.6?world.xz:vec2(abs(n.x)>.5?world.z:world.x,world.y);uv.y*=4.;uv.x=uv.x*1.8+mod(floor(uv.y),2.)*.5;vec2 seams=min(fract(uv),1.-fract(uv));detail*=.46+.54*smoothstep(.01,.07,min(seams.x,seams.y));col=mix(col,vec3(.19,.25,.13),smoothstep(.50,.74,broad+mid*.15));}else if(m<1.5){col=mix(vec3(.07,.13,.065),vec3(.30,.38,.17),mid);detail*=.46+.75*noise(q*34.);}else if(m<2.5){vec2 uv=q.xz*vec2(2.1,2.8);uv.x+=mod(floor(uv.y),2.)*.5;uv+=.08*mid;vec2 edge=min(fract(uv),1.-fract(uv));detail*=.39+.61*smoothstep(.01,.12,min(edge.x,edge.y));col=mix(vec3(.39,.40,.36),vec3(.56,.53,.42),broad);detail*=.89+.11*smoothstep(.1,.6,mid);}else if(m<3.5){col=vec3(.25,.21,.16);detail*=.6+.5*noise(q*vec3(35.,2.,35.));}else if(m<5.5)col=vec3(.15,.18,.16);else if(m<6.5)col=vec3(1.,.72,.36);else if(m<7.5){col=mix(vec3(.37,.39,.34),vec3(.77,.75,.64),broad);float fissure=abs(noise(q*16.+noise(q*47.)*.3)-.5);detail*=.64+.36*smoothstep(.002,.045,fissure);}else if(m<8.5)col=vec3(.065,.06,.054);else if(m<9.5)col=vec3(.67,.82,.65);else if(m>12.5)col=vec3(.99,.16,.04);else if(m>11.5)col=mix(vec3(.055,.061,.065),vec3(.16,.17,.17),broad);else col=vec3(.42,.36,.23);
+const frag=`precision highp float;varying vec3 world,normal,local;varying float m,depth;uniform vec3 cam;uniform vec2 dir;uniform float portrait,fogDistance;float hash(vec3 p){p=fract(p*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}float noise(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+1.),f.x),f.y),f.z);}void main(){vec3 n=normalize(normal);vec3 q=m>6.5?local:world;float broad=noise(q*3.),mid=noise(q*13.),grain=hash(floor(q*240.));vec3 col=vec3(.45,.45,.38);float detail=.67+.34*broad+.28*mid+.19*grain;if(m<.5){vec2 uv=abs(n.y)>.6?world.xz:vec2(abs(n.x)>.5?world.z:world.x,world.y);uv.y*=4.;uv.x=uv.x*1.8+mod(floor(uv.y),2.)*.5;vec2 seams=min(fract(uv),1.-fract(uv));detail*=.46+.54*smoothstep(.01,.07,min(seams.x,seams.y));col=mix(col,vec3(.19,.25,.13),smoothstep(.50,.74,broad+mid*.15));}else if(m<1.5){col=mix(vec3(.07,.13,.065),vec3(.30,.38,.17),mid);detail*=.46+.75*noise(q*34.);}else if(m<2.5){vec2 uv=q.xz*vec2(2.1,2.8);uv.x+=mod(floor(uv.y),2.)*.5;uv+=.08*mid;vec2 edge=min(fract(uv),1.-fract(uv));detail*=.39+.61*smoothstep(.01,.12,min(edge.x,edge.y));col=mix(vec3(.39,.40,.36),vec3(.56,.53,.42),broad);detail*=.89+.11*smoothstep(.1,.6,mid);}else if(m<3.5){col=vec3(.25,.21,.16);detail*=.6+.5*noise(q*vec3(35.,2.,35.));}else if(m<5.5)col=vec3(.15,.18,.16);else if(m<6.5)col=vec3(1.,.72,.36);else if(m<7.5||m>13.5&&m<14.5){col=mix(vec3(.28,.29,.285),vec3(.67,.65,.61),broad);float fissure=abs(noise(q*16.+noise(q*47.)*.3)-.5);float erosion=noise(q*vec3(8.,3.,8.));detail*=.50+.50*smoothstep(.003,.052,fissure);detail*=.74+.26*smoothstep(.24,.63,erosion);col=mix(col,vec3(.22,.25,.17),.37*smoothstep(.57,.79,erosion)*(1.-smoothstep(.1,.9,q.y)));if(m>13.5)col*=.70;}else if(m>14.5){col=mix(vec3(.018,.020,.020),vec3(.075,.079,.070),mid);detail=.65+.35*grain;}else if(m<8.5)col=vec3(.065,.06,.054);else if(m<9.5)col=vec3(.67,.82,.65);else if(m>12.5)col=vec3(.99,.16,.04);else if(m>11.5)col=mix(vec3(.055,.061,.065),vec3(.16,.17,.17),broad);else col=vec3(.42,.36,.23);
 vec3 toCam=normalize(cam-world);float beam=smoothstep(.62,.98,dot(normalize(world.xz-cam.xz+.0001),dir));float torch=(.20+.79*beam)/(1.+depth*depth*.10);float fill=.15+.20*max(0.,dot(n,normalize(vec3(-.6,1.,-.45))));float key=portrait>.5?.54*max(0.,dot(n,normalize(vec3(-.7,.8,-1.)))):0.;vec3 light=vec3(.63,.77,.91)*fill+vec3(.99,.88,.69)*torch*(.43+.57*max(0.,dot(n,toCam)))+key;float lamplight=0.;lamplight+=1./(1.+6.*dot(world.xz-vec2(14.4,5.5),world.xz-vec2(14.4,5.5)));lamplight+=1./(1.+6.*dot(world.xz-vec2(16.6,5.5),world.xz-vec2(16.6,5.5)));lamplight+=1./(1.+6.*dot(world.xz-vec2(20.2,40.4),world.xz-vec2(20.2,40.4)));lamplight+=1./(1.+6.*dot(world.xz-vec2(22.8,40.4),world.xz-vec2(22.8,40.4)));lamplight+=1./(1.+6.*dot(world.xz-vec2(32.5,6.5),world.xz-vec2(32.5,6.5)));lamplight+=1./(1.+6.*dot(world.xz-vec2(5.5,33.5),world.xz-vec2(5.5,33.5)));lamplight+=1./(1.+6.*dot(world.xz-vec2(8.5,10.5),world.xz-vec2(8.5,10.5)));lamplight+=1./(1.+6.*dot(world.xz-vec2(22.5,10.5),world.xz-vec2(22.5,10.5)));lamplight+=1./(1.+6.*dot(world.xz-vec2(6.5,18.6),world.xz-vec2(6.5,18.6)));lamplight+=1./(1.+6.*dot(world.xz-vec2(24.5,18.6),world.xz-vec2(24.5,18.6)));lamplight+=1./(1.+6.*dot(world.xz-vec2(17.3,33.7),world.xz-vec2(17.3,33.7)));lamplight+=1./(1.+6.*dot(world.xz-vec2(19.7,33.7),world.xz-vec2(19.7,33.7)));light+=vec3(.48,.29,.105)*lamplight;
 // Damp stone glints under the torch; restrained specular on masonry, paths and iron only.
 float wetness=m<.5?.22:(m>1.5&&m<2.5?.35:(m>4.5&&m<5.5?.40:0.));
 vec3 halfLight=normalize(toCam+normalize(vec3(-.4,.8,-.35)));
 float sheen=wetness*pow(max(0.,dot(n,halfLight)),18.)*(.4+.6*broad)*(torch+.15*lamplight);
-float fog=exp(-pow(depth/(portrait>.5?12.:fogDistance),2.));if(m>5.5&&m<6.5||m>8.5&&m<9.5)light=vec3(1.25);if(m>12.5)light=vec3(1.3);gl_FragColor=vec4(mix(vec3(.021,.033,.033),col*detail*light+vec3(.68,.76,.86)*sheen,fog),1.);}`;
+float fog=exp(-pow(depth/(portrait>.5?12.:fogDistance),2.));if(m>5.5&&m<6.5||m>8.5&&m<9.5)light=vec3(1.25);if(m>12.5&&m<13.5)light=vec3(1.3);gl_FragColor=vec4(mix(vec3(.021,.033,.033),col*detail*light+vec3(.68,.76,.86)*sheen,fog),1.);}`;
 function adaptiveSceneScale(){let last=0,seconds=0,frames=0,scale=1;return()=>{const now=performance.now(),dt=(now-last)/1000;last=now;if(dt<=0||dt>1.5){seconds=frames=0;return scale}seconds+=dt;frames++;if(seconds>=1.2&&frames>=4){const fps=frames/seconds;scale=Math.min(scale,fps<14?.5:fps<25?.7:fps<40?.85:1);seconds=frames=0}return scale}}
 function renderer(canvas){const qualityScale=adaptiveSceneScale();let gl=canvas.getContext('webgl',{alpha:false,antialias:true,powerPreference:'high-performance'});if(!gl)return softwareRenderer(canvas);function shader(type,src){let s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}let program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vert));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,frag));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);let uniforms={};for(let key of ['cam','dir','rot','origin','aspect','tilt','portrait','fogDistance'])uniforms[key]=gl.getUniformLocation(program,key);let attr=['pos','norm','material'].map(k=>gl.getAttribLocation(program,k));for(let a of attr)gl.enableVertexAttribArray(a);let buffers={};for(let [key,data] of Object.entries(geom)){let b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);buffers[key]=b}gl.enable(gl.DEPTH_TEST);
-return function(camera,angle,tilt,statues,switches,portrait=false,time=0){let ratio=Math.min(1.15,1000/Math.max(1,canvas.clientWidth),780/Math.max(1,canvas.clientHeight))*(portrait?1:qualityScale()),w=Math.max(1,Math.round(canvas.clientWidth*ratio)),h=Math.max(1,Math.round(canvas.clientHeight*ratio));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}gl.viewport(0,0,w,h);gl.clearColor(.021,.033,.033,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.uniform3fv(uniforms.cam,camera);gl.uniform2f(uniforms.dir,Math.sin(angle),Math.cos(angle));gl.uniform1f(uniforms.aspect,w/h);gl.uniform1f(uniforms.tilt,tilt);gl.uniform1f(uniforms.fogDistance,levels[prefs.level].fog);gl.uniform1f(uniforms.portrait,portrait?1:0);function draw(k,x,y,z,a=0){gl.bindBuffer(gl.ARRAY_BUFFER,buffers[k]);attr.forEach((l,i)=>gl.vertexAttribPointer(l,i===2?1:3,gl.FLOAT,false,28,i*12));gl.uniform2f(uniforms.rot,Math.sin(a),Math.cos(a));gl.uniform3f(uniforms.origin,x,y,z);gl.drawArrays(gl.TRIANGLES,0,geom[k].length/7)}draw('ground',0,0,0);if(!portrait)paintTraps(camera,time,draw);for(let s of switches)draw(s.on?'on':'off',s.x,0,s.z);if(!portrait)for(const s of nearbyDecoys(camera,angle))draw('decoy',s.x,.09,s.z,s.heading);drawActors(statues,portrait,draw)}}
+return function(camera,angle,tilt,statues,switches,portrait=false,time=0,studio=false){let ratio=Math.min(1.15,1000/Math.max(1,canvas.clientWidth),780/Math.max(1,canvas.clientHeight))*(portrait?1:qualityScale()),w=Math.max(1,Math.round(canvas.clientWidth*ratio)),h=Math.max(1,Math.round(canvas.clientHeight*ratio));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}gl.viewport(0,0,w,h);gl.clearColor(.021,.033,.033,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.uniform3fv(uniforms.cam,camera);gl.uniform2f(uniforms.dir,Math.sin(angle),Math.cos(angle));gl.uniform1f(uniforms.aspect,w/h);gl.uniform1f(uniforms.tilt,tilt);gl.uniform1f(uniforms.fogDistance,levels[prefs.level].fog);gl.uniform1f(uniforms.portrait,portrait?1:0);function draw(k,x,y,z,a=0){gl.bindBuffer(gl.ARRAY_BUFFER,buffers[k]);attr.forEach((l,i)=>gl.vertexAttribPointer(l,i===2?1:3,gl.FLOAT,false,28,i*12));gl.uniform2f(uniforms.rot,Math.sin(a),Math.cos(a));gl.uniform3f(uniforms.origin,x,y,z);gl.drawArrays(gl.TRIANGLES,0,geom[k].length/7)}if(!studio)draw('ground',0,0,0);if(!portrait)paintTraps(camera,time,draw);for(let s of switches)draw(s.on?'on':'off',s.x,0,s.z);if(!portrait)for(const s of nearbyDecoys(camera,angle))draw('decoy',s.x,.09,s.z,s.heading);drawActors(statues,portrait,draw)}}
 // Tile-binned software projection for browsers that disable GPU contexts.
 let groundBatches=null;
 function softwareRenderer(canvas){
-const ctx=canvas.getContext('2d'),palette=[[110,115,95],[45,67,35],[119,118,100],[69,59,44],[],[45,50,44],[255,190,112],[171,171,150],[21,21,20],[180,209,171],[],[103,86,61],[34,36,37],[244,48,17]];
+const ctx=canvas.getContext('2d'),palette=[[110,115,95],[45,67,35],[119,118,100],[69,59,44],[],[45,50,44],[255,190,112],[171,171,150],[21,21,20],[180,209,171],[],[103,86,61],[34,36,37],[244,48,17],[104,104,98],[18,19,18]];
 if(!groundBatches){let bins=new Map(),v=geom.ground;for(let i=0;i<v.length;i+=21){let key=i<6*7?-1:Math.floor(v[i]/4)+16*Math.floor(v[i+2]/4);if(!bins.has(key))bins.set(key,[]);for(let j=0;j<21;j++)bins.get(key).push(v[i+j])}groundBatches=[...bins].map(([key,v])=>({key,v:new Float32Array(v)}))}
-let frame,depth;const qualityScale=adaptiveSceneScale();return function(cam,yaw,tilt,statues,switches,poster=false,time=0){
+let frame,depth;const qualityScale=adaptiveSceneScale();return function(cam,yaw,tilt,statues,switches,poster=false,time=0,studio=false){
 let scale=Math.min(1,(poster?860:480)/canvas.clientWidth,(poster?850:400)/canvas.clientHeight)*(poster?1:qualityScale()),W=Math.max(1,Math.round(canvas.clientWidth*scale)),H=Math.max(1,Math.round(canvas.clientHeight*scale));if(!frame||W!==canvas.width||H!==canvas.height){canvas.width=W;canvas.height=H;frame=ctx.createImageData(W,H);depth=new Float32Array(W*H)}
 let pix=new Uint32Array(frame.data.buffer),sn=Math.sin(yaw),cs=Math.cos(yaw),ct=Math.cos(tilt),st=Math.sin(tilt),focus=H*.74;pix.fill(0xff0a0906);depth.fill(0);
 function mesh(v,ox,oz,rot,oy=0){let sr=Math.sin(rot),cr=Math.cos(rot);for(let i=0;i<v.length;i+=21){let poly=[],m=v[i+6],nx=v[i+3]*cr+v[i+5]*sr,ny=v[i+4],nz=v[i+5]*cr-v[i+3]*sr;
@@ -249,4 +259,4 @@ for(let y=y0;y<=y1;y++){let u=ax*(x0-c[0])+ay*(y-c[1]),v=bx*(x0-c[0])+by*(y-c[1]
 if(m===0||m===2){let row=Math.floor((m===2?Z:Y)*3.2),tile=(m===2?X:Math.abs(nx)>.5?Z:X)*2+(row&1)*.5;if(tile-Math.floor(tile)<.056||((m===2?Z:Y)*3.2-row)<.09)tex*=.55}
 let fog=Math.exp(-Math.pow(z/(poster?12:levels[prefs.level].fog),2)),light=m===6||m===9||m===13?1.3:ambient+key+front/(1+.13*z*z);let L=light*tex*fog;let r=Math.min(255,6*(1-fog)+base[0]*L),g=Math.min(255,9*(1-fog)+base[1]*L),bval=Math.min(255,10*(1-fog)+base[2]*L);pix[idx]=0xff000000|((bval|0)<<16)|((g|0)<<8)|(r|0)}}}}
 }
-for(let {key,v} of groundBatches){if(key!==-1){let dx=(key%16)*4+2-cam[0],dz=Math.floor(key/16)*4+2-cam[2];if(dx*dx+dz*dz>185||dx*sn+dz*cs< -4)continue}mesh(v,0,0,0)}if(!poster)paintTraps(cam,time,(k,x,y,z)=>mesh(geom[k],x,z,0,y));for(let s of switches)mesh(geom[s.on?'on':'off'],s.x,s.z,0);if(!poster)for(const s of nearbyDecoys(cam,yaw))mesh(geom.decoy,s.x,s.z,s.heading);drawActors(statues,poster,(k,x,y,z,h)=>mesh(geom[k],x,z,h,y));ctx.putImageData(frame,0,0)}}
+if(!studio)for(let {key,v} of groundBatches){if(key!==-1){let dx=(key%16)*4+2-cam[0],dz=Math.floor(key/16)*4+2-cam[2];if(dx*dx+dz*dz>185||dx*sn+dz*cs< -4)continue}mesh(v,0,0,0)}if(!poster)paintTraps(cam,time,(k,x,y,z)=>mesh(geom[k],x,z,0,y));for(let s of switches)mesh(geom[s.on?'on':'off'],s.x,s.z,0);if(!poster)for(const s of nearbyDecoys(cam,yaw))mesh(geom.decoy,s.x,s.z,s.heading);drawActors(statues,poster,(k,x,y,z,h)=>mesh(geom[k],x,z,h,y));ctx.putImageData(frame,0,0)}}
