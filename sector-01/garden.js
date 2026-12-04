@@ -1,42 +1,80 @@
-// Original compact garden maze: irregular rectilinear passages, tight bends and local loops.
+// Hand-defined garden districts, each with its own irregular hedge rhythm.
+// No traced coordinates, repeated global grid, or mirrored sectors.
 const mapScale=1.2,baseDepth=41.08,gardenSize=46*mapScale,gardenDepth=baseDepth*mapScale;
 const scalePoint=([x,z])=>[x*mapScale,z*mapScale];
-const cols=26,rows=24,mazeLeft=.68,mazeBottom=.68,mazeRight=45.72,mazeTop=40.72,hedgeHalf=.15;
-function axisCuts(n,a,b,seed){const w=[];for(let i=0;i<n;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;w.push(.83+.34*seed/4294967296);}const sum=w.reduce((s,x)=>s+x,0);const out=[a];for(const x of w)out.push(out[out.length-1]+(b-a)*x/sum);out[n]=b;return out;}
-const xs=axisCuts(cols,mazeLeft,mazeRight,73413),zs=axisCuts(rows,mazeBottom,mazeTop,92371);
-const gardenCell=(x,z)=>[(xs[x]+xs[x+1])/2,(zs[z]+zs[z+1])/2];
-const gateCol=16,spawnCol=10,gateX=gardenCell(gateCol,rows-1)[0],gateLeftX=gateX-.645,gateRightX=gateX+.645;
-const gate={x:gateX*mapScale,z:40.42*mapScale},spawn={x:gardenCell(spawnCol,0)[0]*mapScale,z:gardenCell(spawnCol,0)[1]*mapScale};
-function mazeGraph(seed){
- const n=cols*rows,edges=[],parent=Array.from({length:n},(_,i)=>i),degree=new Uint8Array(n),east=new Uint8Array(n),north=new Uint8Array(n);
- const root=x=>{while(parent[x]!==x){parent[x]=parent[parent[x]];x=parent[x];}return x;};
- const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
- for(let z=0;z<rows;z++)for(let x=0;x<cols;x++){const a=z*cols+x;if(x+1<cols)edges.push({x,z,a,b:a+1,vertical:true,open:false,w:rand()});if(z+1<rows)edges.push({x,z,a,b:a+cols,vertical:false,open:false,w:rand()});}
- const open=e=>{e.open=true;degree[e.a]++;degree[e.b]++;(e.vertical?east:north)[e.a]=1;};
- // Spanning tree guarantees connected passages. Add controlled cross-links for escapes.
- for(const e of [...edges].sort((a,b)=>a.w-b.w)){const a=root(e.a),b=root(e.b);if(a!==b){open(e);parent[a]=b;}}
- function run(e){const ar=e.vertical?east:north,step=e.vertical?1:cols,limit=e.vertical?cols:rows;const axis=e.vertical?e.x:e.z;let len=1;for(let i=axis-1,j=e.a-step;i>=0&&ar[j];i--,j-=step)len++;for(let i=axis+1,j=e.a+step;i<limit-1&&ar[j];i++,j+=step)len++;return len;}
- function opensSquare(e){const a=e.a,x=e.x,z=e.z;if(e.vertical)return (z>0&&east[a-cols]&&north[a-cols]&&north[a-cols+1])||(z<rows-1&&east[a+cols]&&north[a]&&north[a+1]);return (x>0&&north[a-1]&&east[a-1]&&east[a-1+cols])||(x<cols-1&&north[a+1]&&east[a]&&east[a+cols]);}
- let loops=0;
- for(const e of edges.filter(e=>!e.open).sort((a,b)=>(degree[a.a]+degree[a.b])-(degree[b.a]+degree[b.b])||a.w-b.w)){
-  if(loops>=110)break;
-  if(degree[e.a]>=3||degree[e.b]>=3||run(e)>3||opensSquare(e))continue;
-  open(e);loops++;
+const mazeLeft=.68,mazeBottom=.68,mazeRight=45.72,mazeTop=40.72;
+const districts=[
+ // x0,z0,x1,z1, typical passage cell width, typical length, preferred orientation
+ [.68,.68,12.4,15.8,2.0,3.15,0],
+ [.68,15.8,12.4,28.4,1.65,2.35,1],
+ [.68,28.4,12.4,40.72,2.5,2.0,0],
+ [12.4,.68,26.8,10.6,1.65,2.55,1],
+ [12.4,10.6,26.8,24.5,2.35,3.05,0],
+ [12.4,24.5,26.8,40.72,1.9,2.75,1],
+ [26.8,.68,37.5,18.1,2.55,1.85,0],
+ [26.8,18.1,37.5,31.7,1.7,2.6,1],
+ [26.8,31.7,37.5,40.72,2.45,2.05,0],
+ [37.5,.68,45.72,12.2,1.8,2.7,1],
+ [37.5,12.2,45.72,26.9,2.15,2.35,0],
+ [37.5,26.9,45.72,40.72,1.65,2.95,1]
+];
+function gardenLayout(seed){
+ const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ function split(a,b,mean){
+  const len=b-a,n=Math.max(1,Math.round(len/mean)),min=1.17;
+  const weights=Array.from({length:n},()=>.18+random()**1.35*2.2),sum=weights.reduce((s,w)=>s+w,0);
+  const spare=Math.max(0,len-min*n),out=[a];
+  for(const w of weights)out.push(out[out.length-1]+min+spare*w/sum);
+  out[n]=b;return out;
  }
- let sum=0,longest=0,count=0;
- for(let z=0;z<rows;z++)for(let x=0;x<cols;x++){const a=z*cols+x;for(const [ar,step,axis,limit] of [[east,1,x,cols],[north,cols,z,rows]]){if(axis>0&&ar[a-step])continue;let len=0;while(axis+len<limit-1&&ar[a+step*len])len++;if(len){sum+=len*len;count++;longest=Math.max(longest,len);}}}
- return {edges,degree,east,north,loops,score:sum/Math.max(1,count)+longest*.55};
+ const tiles=[];
+ for(const [x0,z0,x1,z1,w,h,dir] of districts){
+  if(dir===0){const bands=split(z0,z1,h);for(let i=0;i<bands.length-1;i++){const cuts=split(x0,x1,w*(.85+.35*random()));for(let j=0;j<cuts.length-1;j++)tiles.push({x0:cuts[j],x1:cuts[j+1],z0:bands[i],z1:bands[i+1]});}}
+  else{const bands=split(x0,x1,w);for(let i=0;i<bands.length-1;i++){const cuts=split(z0,z1,h*(.85+.35*random()));for(let j=0;j<cuts.length-1;j++)tiles.push({x0:bands[i],x1:bands[i+1],z0:cuts[j],z1:cuts[j+1]});}}
+ }
+ const edges=[],eps=1e-6,near=(a,b)=>Math.abs(a-b)<eps;
+ for(let a=0;a<tiles.length;a++)for(let b=a+1;b<tiles.length;b++){
+  const u=tiles[a],v=tiles[b];let vertical=false,k=0,lo=0,hi=0;
+  if(near(u.x1,v.x0)||near(v.x1,u.x0)){vertical=true;k=near(u.x1,v.x0)?u.x1:v.x1;lo=Math.max(u.z0,v.z0);hi=Math.min(u.z1,v.z1);}
+  else if(near(u.z1,v.z0)||near(v.z1,u.z0)){k=near(u.z1,v.z0)?u.z1:v.z1;lo=Math.max(u.x0,v.x0);hi=Math.min(u.x1,v.x1);}
+  if(hi-lo>eps)edges.push({a,b,vertical,k,lo,hi,weight:random(),open:false});
+ }
+ const parent=tiles.map((_,i)=>i),degree=new Uint8Array(tiles.length);
+ const root=a=>{while(parent[a]!==a){parent[a]=parent[parent[a]];a=parent[a];}return a;};
+ const options=edges.filter(e=>e.hi-e.lo>=.83);
+ const connect=e=>{e.open=true;degree[e.a]++;degree[e.b]++;};
+ for(const e of [...options].sort((a,b)=>a.weight-b.weight)){const a=root(e.a),b=root(e.b);if(a!==b){connect(e);parent[a]=b;}}
+ if(tiles.some((_,i)=>root(i)!==root(0)))return null;
+ let loops=0;for(const e of options.filter(e=>!e.open).sort((a,b)=>(degree[a.a]+degree[a.b])-(degree[b.a]+degree[b.b])||a.weight-b.weight)){
+  if(loops>=Math.round(tiles.length*.29))break;if(degree[e.a]>=4||degree[e.b]>=4)continue;connect(e);loops++;
+ }
+ const segments=new Map();
+ function segment(e,a,b){if(b-a<.045)return;const key=(e.vertical?'v':'h')+e.k.toFixed(6);if(!segments.has(key))segments.set(key,{vertical:e.vertical,k:e.k,list:[]});segments.get(key).list.push([a,b]);}
+ for(const e of edges){
+  const len=e.hi-e.lo;
+  if(!e.open){segment(e,e.lo,e.hi);continue;}
+  // A varied opening: some broad junctions, some narrow offset doorways.
+  if(len<1.55||random()<.32)continue;
+  const width=Math.min(len, .99+random()*1.15);
+  if(len-width<.24)continue;
+  const shift=(len-width)*(.08+.84*random());
+  segment(e,e.lo,e.lo+shift);segment(e,e.lo+shift+width,e.hi);
+ }
+ const hedges=[];
+ for(const {vertical,k,list} of segments.values()){
+  list.sort((a,b)=>a[0]-b[0]);const merged=[];
+  for(const [a,b] of list){const prev=merged[merged.length-1];if(prev&&a<=prev[1]+.035)prev[1]=Math.max(prev[1],b);else merged.push([a,b]);}
+  for(const [a,b] of merged){const r=.115+random()*.075;hedges.push(vertical?[k-r,a-r,k+r,b+r]:[a-r,k-r,b+r,k+r]);}
+ }
+ return {tiles,hedges,loops};
 }
-const maze=Array.from({length:12},(_,i)=>mazeGraph(0x4ae721d+i*7919)).sort((a,b)=>a.score-b.score)[0];
-function makeGardenWalls(){
- const vertical=new Map(),horizontal=new Map();
- for(const e of maze.edges)if(!e.open){const map=e.vertical?vertical:horizontal,key=e.vertical?e.x+1:e.z+1,at=e.vertical?e.z:e.x;if(!map.has(key))map.set(key,[]);map.get(key).push(at);}
- const out=[],r=hedgeHalf;
- for(const [x,indices] of vertical){indices.sort((a,b)=>a-b);for(let i=0;i<indices.length;){let a=indices[i],b=a+1;i++;while(i<indices.length&&indices[i]===b){b++;i++;}const X=xs[x];out.push([X-r,zs[a]-r,X+r,zs[b]+r]);}}
- for(const [z,indices] of horizontal){indices.sort((a,b)=>a-b);for(let i=0;i<indices.length;){let a=indices[i],b=a+1;i++;while(i<indices.length&&indices[i]===b){b++;i++;}const Z=zs[z];out.push([xs[a]-r,Z-r,xs[b]+r,Z+r]);}}
- return out;
-}
-const originalHedges=makeGardenWalls(),baseWalls=[...originalHedges];
+const maze=Array.from({length:8},(_,i)=>gardenLayout(0x73c154d+i*9187)).find(Boolean);
+if(!maze)throw Error('Garden layout disconnected');
+const originalHedges=maze.hedges,baseWalls=[...originalHedges];
+const gateX=maze.tiles.filter(t=>t.z1===mazeTop).sort((a,b)=>Math.abs((a.x0+a.x1)/2-30.5)-Math.abs((b.x0+b.x1)/2-30.5))[0];
+const gateCenter=(gateX.x0+gateX.x1)/2,gateLeftX=gateCenter-.645,gateRightX=gateCenter+.645;
+const spawnTile=maze.tiles.filter(t=>t.z0===mazeBottom).sort((a,b)=>Math.abs((a.x0+a.x1)/2-18.5)-Math.abs((b.x0+b.x1)/2-18.5))[0];
+const gate={x:gateCenter*mapScale,z:40.42*mapScale},spawn={x:(spawnTile.x0+spawnTile.x1)/2*mapScale,z:(spawnTile.z0+spawnTile.z1)/2*mapScale};
 baseWalls.push([.32,.32,45.98,.68],[.32,40.72,gateLeftX,41.08],[gateRightX,40.72,45.98,41.08],[.32,.32,.68,41.08],[45.72,.32,46.08,41.08]);
 const walls=baseWalls.map(rect=>rect.map(v=>v*mapScale));
 const hedgeHeight=1.43,outerHeight=1.95;
@@ -44,28 +82,44 @@ const collisionWalls=[...walls,[gateLeftX,40.72,gateRightX,41.08].map(v=>v*mapSc
 for(const rect of collisionWalls){const [a,b,c,d]=rect;for(let x=Math.floor(a);x<=Math.floor(c);x++)for(let z=Math.floor(b);z<=Math.floor(d);z++){const key=z*64+x;if(!wallBins.has(key))wallBins.set(key,[]);wallBins.get(key).push(rect);}}
 function fitsAt(x,z,r=.19){if(x-r<=.68*mapScale||x+r>=45.72*mapScale||z-r<=.68*mapScale||z+r>=40.72*mapScale)return false;for(let i=Math.floor(x-r);i<=Math.floor(x+r);i++)for(let j=Math.floor(z-r);j<=Math.floor(z+r);j++)for(const [a,b,c,d] of wallBins.get(j*64+i)||[])if(x+r>=a&&x-r<=c&&z+r>=b&&z-r<=d)return false;return true;}
 const free=(x,z)=>fitsAt(x,z,0);
-const shardCells=[[2,5],[4,18],[11,21],[15,8],[21,19],[24,4]];
-const shardSites=shardCells.map(([x,z])=>scalePoint(gardenCell(x,z)));
-const hunterSites=[[1,22],[24,14],[13,18]].map(([x,z])=>scalePoint(gardenCell(x,z)));
-const detectorCell=maze.north[spawnCol]?[spawnCol,1]:maze.east[spawnCol]?[spawnCol+1,0]:[spawnCol-1,0];
-const detectorSites=[scalePoint(gardenCell(...detectorCell))];
-function corridorTraps(){
- const candidates=[];
- for(let z=1;z<rows-1;z++)for(let x=1;x<cols-1;x++){
-  const id=z*cols+x;
-  if(maze.degree[id]!==2||shardCells.some(([a,b])=>a===x&&b===z))continue;
-  const e=!!maze.east[id],w=!!maze.east[id-1],n=!!maze.north[id],s=!!maze.north[id-cols];
-  if(!(e&&w||n&&s))continue;
-  const [cx,cz]=scalePoint(gardenCell(x,z)),ns=n&&s;
-  const width=((ns?xs[x+1]-xs[x]:zs[z+1]-zs[z])-hedgeHalf*2)*mapScale;
-  if(width<1.10)continue;
-  candidates.push({x:cx,z:cz,halfX:ns?width/2:.46,halfZ:ns?.46:width/2,axis:ns?'z':'x',width,cellX:x,cellZ:z});
+function gardenSpot(tx,tz,avoid=[]){
+ let best=null,bestScore=Infinity;
+ for(const t of maze.tiles){const x=(t.x0+t.x1)/2*mapScale,z=(t.z0+t.z1)/2*mapScale;
+  if(!fitsAt(x,z,.37)||avoid.some(o=>Math.hypot(x-o[0],z-o[1])<2))continue;
+  const d=Math.hypot(x-tx*mapScale,z-tz*mapScale);if(d<bestScore){bestScore=d;best=[x,z];}
  }
- const targets=[[4,5],[5,17],[11,11],[17,5],[20,17],[23,22]],used=[];
- for(const [x,z] of targets){
-  const list=candidates.filter(c=>!used.some(o=>Math.hypot(c.x-o.x,c.z-o.z)<5));
-  list.sort((a,b)=>Math.hypot(a.cellX-x,a.cellZ-z)-Math.hypot(b.cellX-x,b.cellZ-z));
-  if(list.length)used.push(list[0]);
+ return best;
+}
+const shardSites=[];for(const [x,z] of [[4.4,8.1],[7.4,32.7],[18.7,35.3],[23.7,16.4],[33.8,29.2],[42.4,7.6]])shardSites.push(gardenSpot(x,z,shardSites));
+const hunterSites=[];for(const [x,z] of [[3.3,37.4],[42.0,23.1],[26.1,30.4]])hunterSites.push(gardenSpot(x,z,[...shardSites,...hunterSites]));
+const detectorSites=[gardenSpot(spawn.x/mapScale+2.3,spawn.z/mapScale+1.4,[...shardSites,[spawn.x,spawn.z]])];
+function corridorTraps(){
+ const candidates=[],items=[...shardSites,...hunterSites,...detectorSites,[spawn.x,spawn.z],[gate.x,gate.z]];
+ // Measure exact free cross-section of the actual hedges, not nominal tile width.
+ function bounds(x,z,axis){
+  let lo=axis==='x'?.68*mapScale:.68*mapScale,hi=axis==='x'?45.72*mapScale:40.72*mapScale;
+  for(const [a,b,c,d] of collisionWalls){
+   if(axis==='x'){if(z<b||z>d)continue;if(c<=x)lo=Math.max(lo,c);if(a>=x)hi=Math.min(hi,a);}
+   else{if(x<a||x>c)continue;if(d<=z)lo=Math.max(lo,d);if(b>=z)hi=Math.min(hi,b);}
+  }return [lo,hi];
+ }
+ for(let z=1.6;z<gardenDepth-1.6;z+=.44)for(let x=1.6;x<gardenSize-1.6;x+=.44){
+  if(!fitsAt(x,z,.27)||items.some(p=>Math.hypot(p[0]-x,p[1]-z)<2.1))continue;
+  for(const axis of ['z','x']){
+   const cross=axis==='z'?'x':'z',[lo,hi]=bounds(x,z,cross),width=hi-lo;
+   if(width<.95||width>2.85)continue;
+   const cx=axis==='z'?(lo+hi)/2:x,cz=axis==='z'?z:(lo+hi)/2;
+   if(!fitsAt(cx,cz,.27))continue;
+   const slices=[-.47,0,.47].map(v=>bounds(cx+(axis==='x'?v:0),cz+(axis==='z'?v:0),cross));
+   if(slices.some(([a,b])=>Math.abs(a-lo)>.025||Math.abs(b-hi)>.025))continue;
+   if(!fitsAt(cx+(axis==='x'?-.72:0),cz+(axis==='z'?-.72:0),.19)||!fitsAt(cx+(axis==='x'?.72:0),cz+(axis==='z'?.72:0),.19))continue;
+   candidates.push({x:cx,z:cz,halfX:axis==='z'?width/2:.46,halfZ:axis==='z'?.46:width/2,axis,width});
+  }
+ }
+ const used=[];for(const [tx,tz] of [[7,7],[8,26],[19,18],[28,7],[34,28],[43,35]]){
+  const eligible=candidates.filter(c=>!used.some(o=>Math.hypot(c.x-o.x,c.z-o.z)<5));
+  eligible.sort((a,b)=>Math.hypot(a.x-tx*mapScale,a.z-tz*mapScale)-Math.hypot(b.x-tx*mapScale,b.z-tz*mapScale));
+  if(eligible.length)used.push(eligible[0]);
  }
  return used;
 }
