@@ -100,14 +100,14 @@ function gardenDetails(){
 }
 function grounds(){dest=[];seed=912;quad([0,0,0],[0,0,gardenSize],[gardenSize,0,gardenSize],[gardenSize,0,0],2);for(let z=0;z<gardenSize;z++)for(let x=0;x<gardenSize;x++){let m=grid[z][x];if(m==='D'){box(x+.13,0,z+.13,.74,.09,.74,0);continue}if(m==='.')continue;let border=x===0||z===0||x===gardenSize-1||z===gardenSize-1;if(border){if(z===gardenSize-1&&x===Math.floor(gate.x))continue;box(x,0,z,1,1.85,1,0);box(x-.02,1.84,z-.02,1.04,.09,1.04,0);if((x+z)%3===0)tree(x+.5,z+.5,3.6+rnd()*1.4)}else if(m==='H'||m==='T'){const extra=m==='T'?.8:0;box(x,0,z,1,.26,1,0);box(x+.012,.23,z+.012,.976,1.22+extra,.976,1);for(let i=0;i<4;i++)oval(x+.18+rnd()*.65,1.41+extra,z+.18+rnd()*.65,.28,.12+rnd()*.13,.25,1,6,3);if((x+z)%7===0)tree(x+.5,z+.5,3+rnd())}else{box(x,0,z,1,1.15,1,0);box(x-.03,1.15,z-.03,1.06,.09,1.06,0)}}for(let l of lamps)lamp(...l);for(let q of [[14,7],[19.5,23.5],[23.5,23.5],[19.5,19.5],[23.5,19.5],[7.2,22],[22.5,25.5]])bench(...q);fountain();gardenDetails();
 for(let x of [gate.x-.8,gate.x+.8]){box(x-.16,0,41.5,.32,2.1,.42,0);oval(x,2.22,41.72,.17,.17,.17,0)}for(let i=0;i<13;i++){let x=20.88+i*.105,h=1.65+.18*Math.cos((x-gate.x)*2.8);tube([x,0,41.68],[x,h,41.68],.018,.018,5,5);tube([x,h,41.68],[x,h+.1,41.68],.045,0,5,4)}for(let y of [.25,1.32])box(20.88,y,41.66,1.27,.05,.05,5);return dest}
-function effigy(pose=0,parts=false,expression=0){
+function effigy(pose=0,parts=false,expression=0,lod=.75){
 dest=[];const stone=7,hair=14,stain=15,PI=Math.PI;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t;
 const unit=v=>{const l=Math.hypot(...v)||1;return v.map(x=>x/l)};
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const sub=(a,b)=>a.map((x,i)=>x-b[i]);
 // Smooth per-vertex normals; the legacy renderer consumes the same 7-float layout.
-function surface(fn,U,V,m,outward){const points=[],normals=[];for(let j=0;j<=V;j++)for(let i=0;i<=U;i++){
+function surface(fn,U,V,m,outward){U=Math.max(5,Math.ceil(U*lod));V=Math.max(3,Math.ceil(V*lod));const points=[],normals=[];for(let j=0;j<=V;j++)for(let i=0;i<=U;i++){
  const u=i/U,v=j/V,p=fn(u,v),du=sub(fn(u+.0005,v),fn(u-.0005,v)),dv=sub(fn(u,v+.0005),fn(u,v-.0005));let n=unit(cross(du,dv));const o=outward?.(p,u,v);if(o&&n.reduce((a,x,k)=>a+x*o[k],0)<0)n=n.map(x=>-x);points.push(p);normals.push(n);}
  for(let j=0;j<V;j++)for(let i=0;i<U;i++){let a=j*(U+1)+i,b=a+1,c=a+U+1,d=c+1;for(const k of [a,b,d,a,d,c])dest.push(...points[k],...normals[k],m);}
 }
@@ -178,12 +178,13 @@ const tilt=[-.23,.31,-.39,.14][expression%4],cs=Math.cos(tilt),sn=Math.sin(tilt)
 for(let i=bodyEnd;i<dest.length;i+=7){const x=dest[i],y=dest[i+1]-pivot,nx=dest[i+3],ny=dest[i+4];dest[i]=x*cs-y*sn;dest[i+1]=pivot+x*sn+y*cs;dest[i+3]=nx*cs-ny*sn;dest[i+4]=nx*sn+ny*cs;}
 return parts?{body:new Float32Array(dest.slice(0,bodyEnd)),head:new Float32Array(dest.slice(bodyEnd))}:dest}
 function pillar(on){dest=[];box(-.20,0,-.20,.4,.12,.4,0);box(-.15,.12,-.15,.3,.72,.3,0);box(-.20,.82,-.20,.4,.08,.4,11);tube([0,.91,0],[0,1.06,0],.093,.07,on?9:6,10);return dest}
-const geom={ground:new Float32Array(grounds()),statue:new Float32Array(effigy()),off:new Float32Array(pillar(false)),on:new Float32Array(pillar(true))};
+const geom={ground:new Float32Array(grounds()),off:new Float32Array(pillar(false)),on:new Float32Array(pillar(true))};
 for(let pose=0;pose<4;pose++){
   const model=effigy(pose,true,pose);
   geom['pose'+pose]=model.body;
   geom['head'+pose]=model.head;
 }
+geom.statue=new Float32Array(geom.pose0.length+geom.head0.length);geom.statue.set(geom.pose0);geom.statue.set(geom.head0,geom.pose0.length);
 dest=[];
 box(-.18,.01,-.13,.36,.55,.26,11);
 box(-.13,.32,-.14,.26,.16,.29,9);
@@ -196,9 +197,7 @@ function gardenStatue(mesh){
  for(let i=0;i<scaled.length;i+=7)for(let j=0;j<3;j++)scaled[i+j]*=statueScale;
  return scaled;
 }
-for(let i=0;i<4;i++)for(const part of ['head','pose']){
- const key=part+i;geom['small'+key]=gardenStatue(geom[key]);
-}
+for(let i=0;i<4;i++){const low=effigy(i,true,i,.36);geom['smallpose'+i]=gardenStatue(low.body);geom['smallhead'+i]=gardenStatue(low.head);}
 function drawActors(statues,portrait,draw){
   if(!portrait&&detector.status==='ground')draw('detector',detector.x,0,detector.z,0);
   for(const s of statues){
@@ -207,7 +206,7 @@ function drawActors(statues,portrait,draw){
     draw((portrait?'head':'smallhead')+s.expression,s.x,0,s.z,s.face);
   }
 }
-geom.decoy=gardenStatue(geom.statue);
+geom.decoy=new Float32Array(geom.smallpose0.length+geom.smallhead0.length);geom.decoy.set(geom.smallpose0);geom.decoy.set(geom.smallhead0,geom.smallpose0.length);
 for(let i=6;i<geom.decoy.length;i+=7)geom.decoy[i]=geom.decoy[i]===7?12:8;
 function trapPlate(warning){
   dest=[];
