@@ -71,8 +71,24 @@ function gardenDetails(){
 }
 function grounds(){
  dest=[];seed=912;quad([.32,0,.32],[.32,0,gardenDepth],[45.98,0,gardenDepth],[45.98,0,.32],2);
- for(let i=0;i<walls.length;i++){const [x,z,X,Z]=walls[i],edge=i>=referenceWalls.length,h=edge?1.85:1.24,material=edge?0:(i%5===0?1:0);box(x,0,z,X-x,h,Z-z,material);box(x,h-.04,z,X-x,.08,Z-z,material);
- if(!edge&&i%4===0){const cx=(x+X)/2,cz=(z+Z)/2;for(let j=0;j<4;j++){let dx=(rnd()-.5)*(X-x)*.9,dz=(rnd()-.5)*(Z-z)*.9;oval(cx+dx,h+.025,cz+dz,.06,.04,.06,1,5,3);}}}
+ // Dense clipped hedges use the existing narrow collision footprint.
+ for(let i=0;i<walls.length;i++){
+  const [x,z,X,Z]=walls[i],w=X-x,d=Z-z,edge=i>=referenceWalls.length,h=edge?1.95:1.65,alongX=w>d,len=alongX?w:d,thick=alongX?d:w;
+  box(x,0,z,w,.09,d,3);box(x,.08,z,w,h-.17,d,1);
+  // Irregular rounded crown, entirely within the original wall width.
+  const n=Math.max(1,Math.ceil(len/.29));
+  for(let j=0;j<n;j++){
+   const t=(j+.5)/n,cx=alongX?x+t*w:(x+X)/2,cz=alongX?(z+Z)/2:z+t*d;
+   const radiusLong=len/n*.49,radiusShort=thick*.49,top=h-.09+(rnd()-.5)*.07;
+   oval(cx,top,cz,alongX?radiusLong:radiusShort,.12+rnd()*.07,alongX?radiusShort:radiusLong,1,6,3);
+   // Leaf clusters on both faces: inset centers with tiny relief, no new collision.
+   for(let side of [-1,1])for(let band=0;band<3;band++){
+    const yy=.28+band*(h-.45)/3+rnd()*.18,offset=side*thick*.37;
+    const xx=cx+(alongX?(rnd()-.5)*radiusLong:offset),zz=cz+(alongX?offset:(rnd()-.5)*radiusLong);
+    oval(xx,yy,zz,alongX?radiusLong*.60:thick*.125,.11+rnd()*.055,alongX?thick*.125:radiusLong*.60,1,5,3);
+   }
+  }
+ }
  for(const x of [22.46,23.79]){box(x-.11,0,.35,.22,1.98,.30,0);oval(x,2.04,.5,.13,.13,.13,0);}
  for(let i=0;i<11;i++){let x=22.57+i*.11,h=1.52+.20*Math.cos((x-gate.x)*2.5);tube([x,0,.5],[x,h,.5],.015,.015,5,5);tube([x,h,.5],[x,h+.09,.5],.036,0,5,4);}
  for(let y of [.25,1.22])box(22.57,y,.48,1.10,.04,.04,5);
@@ -172,9 +188,18 @@ if(ex===1||ex===2||ex===3){for(const lower of [false,true]){
 for(const side of [-1,1]){
  // Black recessed sockets only, with a carved eyelid edge and uneven rain streaks.
  const brow=[];for(let i=0;i<=10;i++){const u=i/10;brow.push(skin((side*.49+(u-.5)*.59)/(2*PI),yV(1.797+eyeOpen+.016+(ex===2?-.008:ex===3?.010:0)*(u-.5)*side+.004*Math.sin(u*PI)),.005));}strand(brow,[.004,.006,.004],stone,10,14);
- for(let k=0;k<3;k++){const len=[.124,.098,.073][k]+.010*(side===1?1:0),start=side*.49+(k-1)*.115;
- patch((u,v)=>{let t=clamp(v,0,1),theta=start+side*(.13*t+.034*Math.sin(t*9+k))+(u-.5)*(.16-.13*t)*(1+.18*Math.sin(t*29+k)),floor=mouthY(clamp(theta/mouthHalf,-1,1),false)+.009;
- return skin(theta/(2*PI),yV(Math.max(floor,1.797-eyeOpen-.003-len*t)),.0045)},5,25,stain);}
+ // Each streak starts INSIDE the black socket and follows its curved lower edge.
+ // Extra offset compensates for the triangulated skin approximation at low LOD.
+ for(let k=0;k<3;k++){const len=[.124,.098,.073][k]+.010*(side===1?1:0),start=side*eyeCenter+(k-1)*.115;
+ const streak=(u,v)=>{const t=clamp(v,0,1),w=(.17-.141*t)*(1+.12*Math.sin(t*29+k)),theta=start+side*(.13*t+.024*Math.sin(t*9)*t)+(u-.5)*w;
+ const q=clamp((theta-side*eyeCenter)/eyeHalf,-1,1),lower=1.797-eyeOpen*Math.sqrt(Math.max(0,1-q*q))+.003*side*q;
+ const floor=mouthY(clamp(theta/mouthHalf,-1,1),false)+.009;
+ return skin(theta/(2*PI),yV(Math.max(floor,lower+.012-len*t)),.012);
+ };
+ patch(streak,12,32,stain);
+ // Unlit black root overlaps the socket and the stain: no light-coloured seam.
+ patch((u,v)=>streak(u,v*.23),12,10,eyeBlack);
+ }
  // Broken stone creases next to the smile pull toward the cheeks.
  if(ex===1||ex===3){const pts=[];for(let i=0;i<=8;i++){const t=i/8,theta=side*(mouthHalf+.15*t);pts.push(skin(theta/(2*PI),yV(mouthY(side,false)+.028*t),.003));}strand(pts,[.004,.003,.0015],stain,7,12);}
 }
@@ -249,7 +274,7 @@ function paintTraps(camera,time,draw){
   }
 }
 const vert=`attribute vec3 pos,norm;attribute float material;uniform vec3 cam,origin;uniform vec2 dir,rot;uniform float aspect,tilt;varying vec3 world,normal,local;varying float m,depth;void main(){local=pos;world=vec3(pos.x*rot.y+pos.z*rot.x,pos.y,-pos.x*rot.x+pos.z*rot.y)+origin;normal=vec3(norm.x*rot.y+norm.z*rot.x,norm.y,-norm.x*rot.x+norm.z*rot.y);vec3 d=world-cam;float side=d.x*dir.y-d.z*dir.x;float front=dot(d.xz,dir);float up=d.y*cos(tilt)-front*sin(tilt);float z=front*cos(tilt)+d.y*sin(tilt);gl_Position=vec4(side*1.48/aspect,up*1.48,z*1.0016-.064,z);depth=length(d);m=material;}`;
-const frag=`precision highp float;varying vec3 world,normal,local;varying float m,depth;uniform vec3 cam;uniform vec2 dir;uniform float portrait,fogDistance;float hash(vec3 p){p=fract(p*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}float noise(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+1.),f.x),f.y),f.z);}void main(){if(m>15.5&&m<16.5){gl_FragColor=vec4(.004,.004,.004,1.);return;}if(m>16.5){gl_FragColor=vec4(.98,.70,.24,1.);return;}vec3 n=normalize(normal);vec3 q=m>6.5?local:world;float broad=noise(q*3.),mid=noise(q*13.),grain=hash(floor(q*240.));vec3 col=vec3(.45,.45,.38);float detail=.67+.34*broad+.28*mid+.19*grain;if(m<.5){vec2 uv=abs(n.y)>.6?world.xz:vec2(abs(n.x)>.5?world.z:world.x,world.y);uv.y*=4.;uv.x=uv.x*1.8+mod(floor(uv.y),2.)*.5;vec2 seams=min(fract(uv),1.-fract(uv));detail*=.46+.54*smoothstep(.01,.07,min(seams.x,seams.y));col=mix(col,vec3(.19,.25,.13),smoothstep(.50,.74,broad+mid*.15));}else if(m<1.5){col=mix(vec3(.07,.13,.065),vec3(.30,.38,.17),mid);detail*=.46+.75*noise(q*34.);}else if(m<2.5){vec2 uv=q.xz*vec2(2.1,2.8);uv.x+=mod(floor(uv.y),2.)*.5;uv+=.08*mid;vec2 edge=min(fract(uv),1.-fract(uv));detail*=.39+.61*smoothstep(.01,.12,min(edge.x,edge.y));col=mix(vec3(.39,.40,.36),vec3(.56,.53,.42),broad);detail*=.89+.11*smoothstep(.1,.6,mid);}else if(m<3.5){col=vec3(.25,.21,.16);detail*=.6+.5*noise(q*vec3(35.,2.,35.));}else if(m<5.5)col=vec3(.15,.18,.16);else if(m<6.5)col=vec3(1.,.72,.36);else if(m<7.5||m>13.5&&m<14.5){col=mix(vec3(.28,.29,.285),vec3(.67,.65,.61),broad);float fissure=abs(noise(q*16.+noise(q*47.)*.3)-.5);float erosion=noise(q*vec3(8.,3.,8.));detail*=.50+.50*smoothstep(.003,.052,fissure);detail*=.74+.26*smoothstep(.24,.63,erosion);col=mix(col,vec3(.22,.25,.17),.37*smoothstep(.57,.79,erosion)*(1.-smoothstep(.1,.9,q.y)));if(m>13.5)col*=.70;}else if(m>14.5){col=mix(vec3(.018,.020,.020),vec3(.075,.079,.070),mid);detail=.65+.35*grain;}else if(m<8.5)col=vec3(.065,.06,.054);else if(m<9.5)col=vec3(.67,.82,.65);else if(m>12.5)col=vec3(.99,.16,.04);else if(m>11.5)col=mix(vec3(.055,.061,.065),vec3(.16,.17,.17),broad);else col=vec3(.42,.36,.23);
+const frag=`precision highp float;varying vec3 world,normal,local;varying float m,depth;uniform vec3 cam;uniform vec2 dir;uniform float portrait,fogDistance;float hash(vec3 p){p=fract(p*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}float noise(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+1.),f.x),f.y),f.z);}void main(){if(m>15.5&&m<16.5){gl_FragColor=vec4(.004,.004,.004,1.);return;}if(m>16.5){gl_FragColor=vec4(.98,.70,.24,1.);return;}vec3 n=normalize(normal);vec3 q=m>6.5?local:world;float broad=noise(q*3.),mid=noise(q*13.),grain=hash(floor(q*240.));vec3 col=vec3(.45,.45,.38);float detail=.67+.34*broad+.28*mid+.19*grain;if(m<.5){vec2 uv=abs(n.y)>.6?world.xz:vec2(abs(n.x)>.5?world.z:world.x,world.y);uv.y*=4.;uv.x=uv.x*1.8+mod(floor(uv.y),2.)*.5;vec2 seams=min(fract(uv),1.-fract(uv));detail*=.46+.54*smoothstep(.01,.07,min(seams.x,seams.y));col=mix(col,vec3(.19,.25,.13),smoothstep(.50,.74,broad+mid*.15));}else if(m<1.5){float leaf=noise(q*vec3(29.,43.,29.));float veins=noise(q*vec3(68.,92.,68.));col=mix(vec3(.035,.095,.036),vec3(.22,.36,.11),smoothstep(.18,.82,leaf*.65+mid*.35));detail*=.66+.65*leaf+.24*veins;}else if(m<2.5){vec2 uv=q.xz*vec2(2.1,2.8);uv.x+=mod(floor(uv.y),2.)*.5;uv+=.08*mid;vec2 edge=min(fract(uv),1.-fract(uv));detail*=.39+.61*smoothstep(.01,.12,min(edge.x,edge.y));col=mix(vec3(.39,.40,.36),vec3(.56,.53,.42),broad);detail*=.89+.11*smoothstep(.1,.6,mid);}else if(m<3.5){col=vec3(.25,.21,.16);detail*=.6+.5*noise(q*vec3(35.,2.,35.));}else if(m<5.5)col=vec3(.15,.18,.16);else if(m<6.5)col=vec3(1.,.72,.36);else if(m<7.5||m>13.5&&m<14.5){col=mix(vec3(.28,.29,.285),vec3(.67,.65,.61),broad);float fissure=abs(noise(q*16.+noise(q*47.)*.3)-.5);float erosion=noise(q*vec3(8.,3.,8.));detail*=.50+.50*smoothstep(.003,.052,fissure);detail*=.74+.26*smoothstep(.24,.63,erosion);col=mix(col,vec3(.22,.25,.17),.37*smoothstep(.57,.79,erosion)*(1.-smoothstep(.1,.9,q.y)));if(m>13.5)col*=.70;}else if(m>14.5){col=mix(vec3(.018,.020,.020),vec3(.075,.079,.070),mid);detail=.65+.35*grain;}else if(m<8.5)col=vec3(.065,.06,.054);else if(m<9.5)col=vec3(.67,.82,.65);else if(m>12.5)col=vec3(.99,.16,.04);else if(m>11.5)col=mix(vec3(.055,.061,.065),vec3(.16,.17,.17),broad);else col=vec3(.42,.36,.23);
 vec3 toCam=normalize(cam-world);float beam=smoothstep(.62,.98,dot(normalize(world.xz-cam.xz+.0001),dir));float torch=(.20+.79*beam)/(1.+depth*depth*.10);float fill=.15+.20*max(0.,dot(n,normalize(vec3(-.6,1.,-.45))));float key=portrait>.5?.54*max(0.,dot(n,normalize(vec3(-.7,.8,-1.)))):0.;vec3 light=vec3(.63,.77,.91)*fill+vec3(.99,.88,.69)*torch*(.43+.57*max(0.,dot(n,toCam)))+key;float lamplight=0.;light+=vec3(.48,.29,.105)*lamplight;
 // Damp stone glints under the torch; restrained specular on masonry, paths and iron only.
 float wetness=m<.5?.22:(m>1.5&&m<2.5?.35:(m>4.5&&m<5.5?.40:0.));
