@@ -10,9 +10,9 @@ export function gutterProfile(t){const w=SPEC.gutterWidth,d=SPEC.gutterDepth,r=(
 export function oilGrip(z,x=0,pattern='house'){const oil=OILS[pattern]||OILS.house,t=Math.max(0,Math.min(1,(-z-oil.length)/Math.min(2.4,oil.transition)));return Math.min(1,.035+t*t*(3-2*t)+Math.min(.16,Math.abs(x)*.24)*t);}
 const STATIC=1,BALL=2,PIN=4;
 export class LanePhysics{
- constructor(onImpact=()=>{}){this.world=new C.World({gravity:new C.Vec3(0,-9.81,0),allowSleep:true});this.world.solver.iterations=16;this.world.solver.tolerance=.0001;this.world.broadphase=new C.SAPBroadphase(this.world);this.onImpact=onImpact;this.contactClock=0;this.lastContact=new Map();
+ constructor(onImpact=()=>{}){this.world=new C.World({gravity:new C.Vec3(0,-9.81,0),allowSleep:true});this.world.solver.iterations=20;this.world.solver.tolerance=.0001;this.world.broadphase=new C.SAPBroadphase(this.world);this.onImpact=onImpact;this.contactClock=0;this.lastContact=new Map();
  const floor=new C.Material('wood'),pin=new C.Material('pin'),ball=new C.Material('ball');this.pinMaterial=pin;this.ballMaterial=ball;
- for(const [a,b,friction,restitution]of [[floor,pin,.15,.12],[floor,ball,0,.035],[pin,pin,.16,.56],[ball,pin,.10,.64]])this.world.addContactMaterial(new C.ContactMaterial(a,b,{friction,restitution,contactEquationStiffness:2e7,contactEquationRelaxation:3,frictionEquationStiffness:2e7}));
+ for(const [a,b,friction,restitution]of [[floor,pin,.15,.12],[floor,ball,0,.035],[pin,pin,.045,.56],[ball,pin,.10,.64]])this.world.addContactMaterial(new C.ContactMaterial(a,b,{friction,restitution,contactEquationStiffness:2e7,contactEquationRelaxation:3,frictionEquationStiffness:2e7}));
  const box=(size,pos,angle=0)=>{const b=new C.Body({mass:0,material:floor,shape:new C.Box(new C.Vec3(...size)),collisionFilterGroup:STATIC});b.position.set(...pos);b.quaternion.setFromEuler(0,0,angle);this.world.addBody(b);return b;};
  this.staticBodies=[];const add=(...a)=>{const b=box(...a);this.staticBodies.push(b);return b;};
  const length=-DECK_END;add([HALF,.10,length/2],[0,-.10,-length/2]);
@@ -33,22 +33,22 @@ export class LanePhysics{
  body.addEventListener('collide',e=>{const v=Math.abs(e.contact.getImpactVelocityAlongNormal()),other=e.body,key=[body.id,other.id].sort((a,b)=>a-b).join(':');if(v>.24&&this.contactClock-(this.lastContact.get(key)??-1)>.045){this.lastContact.set(key,this.contactClock);this.onImpact(v,{kind:other===this.ball?'ball':other.collisionFilterGroup===STATIC?'deck':'pin',pin:spot.id});}if(other===this.ball&&v>1.5){if(this.hitTime===null)this.hitTime=this.elapsed;this.impactStrength=Math.max(this.impactStrength||0,v);}});
  const p={id:spot.id,body,home:{x:spot.x,z:spot.z},removed:!!selected&&!selected.has(spot.id),fallen:false};if(!p.removed)this.world.addBody(body);this.pins.push(p);}
  for(let i=0;i<20;i++)this.world.step(1/120);for(const p of this.pins)if(!p.removed)p.body.sleep();this.lastContact.clear();this.impactStrength=0;this.hitTime=null;this.contactClock=0;}
- removeBall(){if(this.ball)this.world.removeBody(this.ball);this.ball=null;this.active=false;this.trail=[];}
- throw({x=0,angle=0,spin=0,speed=7,bumpers=false,weight=15,oil='house'}){if(this.active)return false;this.removeBall();const b=new C.Body({mass:(BALLS[weight]||BALLS[15]).mass,material:this.ballMaterial,shape:new C.Sphere(BALL_R),linearDamping:0,angularDamping:.015,collisionFilterGroup:BALL});b.position.set(x,BALL_R+.003,.10);b.velocity.set(Math.sin(angle)*speed,0,-Math.cos(angle)*speed);b.angularVelocity.set(-speed/BALL_R,0,spin*22);this.world.addBody(b);this.ball=b;this.active=true;this.elapsed=0;this.oil=oil;this.weight=weight;this.spin=spin;this.bumpers=bumpers;this.stillTime=0;this.completionReason=null;this.gutter=false;this.gutterHeard=false;this.hitTime=null;this.impactStrength=0;return true;}
+ removeBall(){for(const p of this.pins)p.body.allowSleep=true;if(this.ball)this.world.removeBody(this.ball);this.ball=null;this.active=false;this.trail=[];}
+ throw({x=0,angle=0,spin=0,speed=7,bumpers=false,weight=15,oil='house'}){if(this.active)return false;this.removeBall();const b=new C.Body({mass:(BALLS[weight]||BALLS[15]).mass,material:this.ballMaterial,shape:new C.Sphere(BALL_R),linearDamping:0,angularDamping:.015,collisionFilterGroup:BALL});b.position.set(x,BALL_R+.003,.10);b.velocity.set(Math.sin(angle)*speed,0,-Math.cos(angle)*speed);b.angularVelocity.set(-speed/BALL_R,0,spin*22);this.world.addBody(b);this.ball=b;this.active=true;for(const p of this.pins){if(p.removed)continue;p.body.allowSleep=false;p.body.wakeUp();}this.elapsed=0;this.oil=oil;this.weight=weight;this.spin=spin;this.bumpers=bumpers;this.stillTime=0;this.completionReason=null;this.gutter=false;this.gutterHeard=false;this.hitTime=null;this.impactStrength=0;return true;}
  step(dt){if(!this.active)return false;this.elapsed+=dt;this.contactClock+=dt;const b=this.ball;
  if(b.position.z>PIN_Z+.55&&!this.gutter){const grip=oilGrip(b.position.z,b.position.x,this.oil);this.force||=new C.Vec3();this.force.set(this.spin*1.70*grip*b.mass,0,Math.min(Math.max(0,-b.velocity.z)/dt,grip*.25)*b.mass);b.applyForce(this.force);this.spin*=Math.exp(-grip*.06*dt);b.angularVelocity.set(b.velocity.z/BALL_R,0,-b.velocity.x/BALL_R+this.spin*10);
  if(this.bumpers&&Math.abs(b.position.x)>HALF-BALL_R){b.position.x=Math.sign(b.position.x)*(HALF-BALL_R-.001);b.velocity.x=-Math.sign(b.position.x)*Math.abs(b.velocity.x)*.55;}
  else if(!this.bumpers&&Math.abs(b.position.x)>HALF+.022){this.gutter=true;this.gutterSide=Math.sign(b.position.x);b.position.x=this.gutterSide*(HALF+SPEC.gutterWidth/2);b.velocity.x=0;b.angularVelocity.z=0;b.collisionFilterMask=STATIC;b.aabbNeedsUpdate=true;}}
  this.world.step(dt);if(this.gutter&&b.position.z>DECK_END){const center=this.gutterSide*(HALF+SPEC.gutterWidth/2),limit=(SPEC.gutterWidth/2-BALL_R)*.65;if(Math.abs(b.position.x-center)>limit){b.position.x=Math.max(center-limit,Math.min(center+limit,b.position.x));b.velocity.x=0;}if(b.position.y<BALL_R-SPEC.gutterDepth){b.position.y=BALL_R-SPEC.gutterDepth;b.velocity.y=Math.max(0,b.velocity.y);}b.aabbNeedsUpdate=true;}this.knocked();if(this.hitTime===null&&b.position.z<PIN_Z-.15)this.hitTime=this.elapsed;if(this.trail.length<900)this.trail.push({x:b.position.x,z:b.position.z});
  const after=this.hitTime===null?0:this.elapsed-this.hitTime;
- if(this.gutter&&b.position.z<DECK_END-.15){b.sleep();this.active=false;this.completionReason='gutter';return true;}
+ if(this.gutter&&b.position.z<DECK_END-.15){b.sleep();this.active=false;for(const p of this.pins)p.body.allowSleep=true;this.completionReason='gutter';return true;}
  // Give rocking/sliding pins time to transfer momentum before scoring.
  // Even a rack with all pins provisionally down must complete its pin action.
- const stable=this.pins.every(p=>p.removed||(p.body.velocity.lengthSquared()<.0121&&p.body.angularVelocity.lengthSquared()<.49));
+ const stable=this.pins.every(p=>p.removed||(p.body.velocity.lengthSquared()<.0036&&p.body.angularVelocity.lengthSquared()<.0625));
  const ballClear=b.position.z<DECK_END-.06||b.velocity.lengthSquared()<.04;
  this.stillTime=after>1.25&&stable&&ballClear?this.stillTime+dt:0;
- const reason=this.stillTime>=.35?'settled':after>=4.2?'pin-timeout':this.elapsed>=10.5?'shot-timeout':null;
- if(reason){this.active=false;this.completionReason=reason;return true;}return false;}
+ const reason=this.stillTime>=.55?'settled':after>=5.0?'pin-timeout':this.elapsed>=10.5?'shot-timeout':null;
+ if(reason){this.active=false;this.completionReason=reason;for(const p of this.pins)p.body.allowSleep=true;return true;}return false;}
  knocked(){const up=this.upVector||(this.upVector=new C.Vec3(0,1,0)),axis=this.axisVector||(this.axisVector=new C.Vec3());return this.pins.filter(p=>{if(p.removed)return false;p.body.quaternion.vmult(up,axis);// A temporary lean is not an irreversible fall. Only pins which have
  // actually left the deck/pit are latched; standing pins can recover.
  if(p.body.position.z<DECK_END-.04||Math.abs(p.body.position.x)>HALF+SPEC.gutterWidth||p.body.position.y<-.10)p.fallen=true;
