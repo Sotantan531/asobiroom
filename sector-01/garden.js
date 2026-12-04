@@ -1,21 +1,48 @@
-// Inner maze traced from the reference photograph; outer walks removed.
+// Original fixed garden layout: independent seeded cell graph, with asymmetric courts.
 const mapScale=1.2,baseDepth=41.08,gardenSize=46*mapScale,gardenDepth=baseDepth*mapScale;
 const scalePoint=([x,z])=>[x*mapScale,z*mapScale];
-const gate={x:23.125*mapScale,z:40.42*mapScale},spawn={x:23.125*mapScale,z:1.625*mapScale};
-const referenceWalls=[[103,78,146,78],[376,81,457,81],[198,89,242,89],[250,89,268,89],[298,88,315,88],[325,88,341,88],[479,92,494,92],[93,92,122,92],[133,92,161,92],[275,95,291,95],[70,96,86,96],[354,98,411,98],[245,104,273,104],[293,104,321,104],[69,113,84,113],[96,113,114,113],[128,112,146,112],[156,113,189,113],[213,113,231,113],[379,114,420,114],[468,114,499,114],[69,127,99,127],[312,129,341,129],[453,134,485,134],[96,137,114,137],[200,136,231,136],[403,136,435,136],[326,145,344,145],[477,150,494,150],[67,158,95,158],[107,158,161,158],[172,158,214,158],[275,167,291,167],[326,169,344,169],[425,176,441,176],[107,179,162,179],[173,179,204,179],[217,189,246,189],[332,190,363,190],[132,198,201,198],[242,204,273,204],[292,204,323,204],[255,220,271,220],[294,219,310,219],[425,218,485,218],[151,222,167,222],[182,224,226,224],[379,228,407,228],[218,245,247,245],[318,245,347,245],[182,248,200,248],[193,263,210,263],[67,265,97,265],[108,265,136,265],[400,268,415,268],[453,267,469,267],[483,267,499,267],[218,270,247,270],[318,270,347,270],[177,290,232,290],[334,288,430,288],[468,290,499,290],[69,295,100,295],[255,296,270,296],[294,296,310,296],[453,307,482,307],[130,312,187,312],[211,310,227,310],[242,312,273,312],[292,312,323,312],[328,312,385,312],[81,313,112,313],[355,330,423,330],[431,330,459,330],[470,330,485,330],[130,338,187,338],[203,338,232,338],[275,346,291,346],[109,354,140,354],[329,354,385,354],[415,356,433,356],[158,364,187,364],[360,376,404,376],[426,376,441,376],[452,376,497,376],[81,378,125,378],[176,378,207,378],[214,378,232,378],[69,396,84,396],[170,394,186,394],[205,399,249,399],[322,398,364,398],[402,398,433,398],[470,398,502,398],[80,409,98,409],[108,421,140,421],[218,420,273,420],[293,420,334,420],[346,420,388,420],[69,424,98,424],[182,423,197,423],[468,424,496,424],[275,432,291,432],[205,438,221,438],[70,442,86,442],[477,442,492,442],[158,442,191,442],[237,442,268,442],[298,443,313,443],[322,443,390,443],[402,443,433,443],[158,65,158,94],[184,65,184,92],[266,65,266,91],[300,65,300,90],[357,65,357,80],[481,76,481,94],[433,79,433,148],[84,81,84,98],[470,85,470,116],[200,87,200,116],[339,86,339,131],[356,91,356,146],[271,101,271,158],[295,101,295,158],[229,102,229,169],[158,104,158,160],[496,105,496,121],[456,106,456,160],[112,111,112,139],[130,110,130,139],[187,111,187,139],[381,111,381,142],[71,125,71,141],[314,127,314,184],[174,130,174,160],[405,133,405,230],[341,143,341,171],[479,147,479,202],[246,150,246,178],[360,155,360,210],[69,156,69,199],[381,157,381,211],[496,161,496,190],[202,172,202,188],[428,173,428,204],[110,177,110,221],[270,177,270,206],[294,177,294,206],[456,177,456,245],[85,179,85,221],[334,187,334,231],[134,196,134,267],[199,196,199,211],[496,199,496,254],[244,201,244,247],[320,201,320,247],[69,213,69,242],[258,217,258,235],[308,217,308,235],[428,216,428,309],[482,216,482,247],[158,220,158,290],[360,221,360,250],[184,222,184,251],[381,225,381,269],[95,236,95,267],[110,236,110,267],[402,239,402,270],[264,249,264,265],[300,249,300,265],[208,260,208,292],[69,263,69,279],[455,265,455,309],[244,268,244,314],[320,268,320,314],[356,273,356,290],[179,274,179,292],[496,276,496,292],[257,281,257,299],[308,281,308,299],[98,282,98,298],[383,283,383,314],[132,285,132,341],[110,287,110,315],[219,308,219,341],[270,309,270,338],[294,309,294,338],[330,309,330,337],[84,311,84,381],[402,310,402,378],[494,311,494,378],[70,312,70,380],[310,325,310,354],[112,326,112,357],[457,328,457,359],[478,328,478,359],[256,334,256,376],[230,336,230,380],[138,352,138,381],[271,353,271,423],[295,353,295,423],[332,352,332,383],[430,354,430,408],[204,356,204,384],[160,362,160,445],[310,366,310,408],[381,367,381,423],[454,374,454,454],[82,393,82,411],[184,392,184,425],[138,394,138,423],[208,397,208,441],[404,396,404,427],[499,396,499,412],[110,399,110,454],[430,427,430,471],[84,439,84,457],[479,439,479,457],[138,440,138,471],[188,440,188,456],[239,440,239,456],[266,440,266,471],[300,440,300,471],[325,441,325,458],[373,441,373,458],[210,453,210,471],[349,452,349,471]];
-const baseWalls=referenceWalls.map(([x,y,X,Y])=>{const a=(x-56)/10+.5,b=(469-y)/10+.5,c=(X-56)/10+.5,d=(469-Y)/10+.5;return [Math.min(a,c)-.13,Math.min(b,d)-.13,Math.max(a,c)+.13,Math.max(b,d)+.13];});
-// South is closed; the only exit is the central north iron gate.
-baseWalls.push([.32,.32,45.98,.68],[.32,40.72,22.48,41.08],[23.77,40.72,45.98,41.08],[.32,.32,.68,41.08],[45.72,.32,46.08,41.08]);
+const cols=17,rows=15,left=.68,bottom=.68,dxCell=(45.72-left)/cols,dzCell=(40.72-bottom)/rows;
+const gardenCell=(x,z)=>[left+(x+.5)*dxCell,bottom+(z+.5)*dzCell];
+const gateX=gardenCell(13,14)[0],gateLeftX=gateX-.645,gateRightX=gateX+.645;
+const gate={x:gateX*mapScale,z:40.42*mapScale},spawn={x:gardenCell(2,0)[0]*mapScale,z:gardenCell(2,0)[1]*mapScale};
+const courts=[{x:1,z:0,w:3,h:2,kind:'entry'},{x:2,z:9,w:3,h:3,kind:'ring'},{x:8,z:4,w:3,h:2,kind:'diamond'},{x:12,z:10,w:3,h:2,kind:'cross'},{x:12,z:13,w:3,h:2,kind:'exit'}];
+function makeGardenWalls(){
+ const edges=[],parent=Array.from({length:cols*rows},(_,i)=>i);
+ const root=x=>{while(parent[x]!==x){parent[x]=parent[parent[x]];x=parent[x];}return x;};
+ let seed=0x3b71c92d;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ for(let z=0;z<rows;z++)for(let x=0;x<cols;x++){
+  const id=z*cols+x;
+  if(x+1<cols)edges.push({x,z,a:id,b:id+1,vertical:true,open:false,weight:rand()});
+  if(z+1<rows)edges.push({x,z,a:id,b:id+cols,vertical:false,open:false,weight:rand()});
+ }
+ const inside=(x,z,c)=>x>=c.x&&x<c.x+c.w&&z>=c.z&&z<c.z+c.h;
+ for(const e of edges){const ax=e.x+(e.vertical?1:0),az=e.z+(e.vertical?0:1);if(courts.some(c=>inside(e.x,e.z,c)&&inside(ax,az,c))){e.open=true;parent[root(e.a)]=root(e.b);}}
+ for(const e of [...edges].sort((a,b)=>a.weight-b.weight)){const a=root(e.a),b=root(e.b);if(a!==b){e.open=true;parent[a]=b;}}
+ // Extra passages create alternate routes and prevent a simple tree maze.
+ const closed=edges.filter(e=>!e.open);for(let i=closed.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[closed[i],closed[j]]=[closed[j],closed[i]];}
+ for(const e of closed.slice(0,46))e.open=true;
+ // Every court has multiple entrances, from different sides if possible.
+ for(const c of courts){const boundary=edges.filter(e=>inside(e.x,e.z,c)!==inside(e.x+(e.vertical?1:0),e.z+(e.vertical?0:1),c));let n=boundary.filter(e=>e.open).length;for(const e of boundary.sort((a,b)=>a.weight-b.weight)){if(n>=3)break;if(!e.open){e.open=true;n++;}}}
+ // Merge collinear hedge segments, reducing end caps and repeated geometry.
+ const vertical=new Map(),horizontal=new Map();
+ for(const e of edges)if(!e.open){const map=e.vertical?vertical:horizontal,key=e.vertical?e.x+1:e.z+1,at=e.vertical?e.z:e.x;if(!map.has(key))map.set(key,[]);map.get(key).push(at);}
+ const out=[],r=.15;
+ for(const [x,indices] of vertical){indices.sort((a,b)=>a-b);for(let i=0;i<indices.length;){let a=indices[i],b=a+1;i++;while(i<indices.length&&indices[i]===b){b++;i++;}const X=left+x*dxCell;out.push([X-r,bottom+a*dzCell-r,X+r,bottom+b*dzCell+r]);}}
+ for(const [z,indices] of horizontal){indices.sort((a,b)=>a-b);for(let i=0;i<indices.length;){let a=indices[i],b=a+1;i++;while(i<indices.length&&indices[i]===b){b++;i++;}const Z=bottom+z*dzCell;out.push([left+a*dxCell-r,Z-r,left+b*dxCell+r,Z+r]);}}
+ return out;
+}
+const originalHedges=makeGardenWalls(),baseWalls=[...originalHedges];
+baseWalls.push([.32,.32,45.98,.68],[.32,40.72,gateLeftX,41.08],[gateRightX,40.72,45.98,41.08],[.32,.32,.68,41.08],[45.72,.32,46.08,41.08]);
 const walls=baseWalls.map(rect=>rect.map(v=>v*mapScale));
 const hedgeHeight=1.43,outerHeight=1.95;
-const collisionWalls=[...walls,[22.48,40.72,23.77,41.08].map(v=>v*mapScale)],wallBins=new Map();
+const collisionWalls=[...walls,[gateLeftX,40.72,gateRightX,41.08].map(v=>v*mapScale)],wallBins=new Map();
 for(const rect of collisionWalls){const [a,b,c,d]=rect;for(let x=Math.floor(a);x<=Math.floor(c);x++)for(let z=Math.floor(b);z<=Math.floor(d);z++){const key=z*64+x;if(!wallBins.has(key))wallBins.set(key,[]);wallBins.get(key).push(rect);}}
 function fitsAt(x,z,r=.19){if(x-r<=.68*mapScale||x+r>=45.72*mapScale||z-r<=.68*mapScale||z+r>=40.72*mapScale)return false;for(let i=Math.floor(x-r);i<=Math.floor(x+r);i++)for(let j=Math.floor(z-r);j<=Math.floor(z+r);j++)for(const [a,b,c,d] of wallBins.get(j*64+i)||[])if(x+r>=a&&x-r<=c&&z+r>=b&&z-r<=d)return false;return true;}
 const free=(x,z)=>fitsAt(x,z,0);
-const shardSites=[[5.375,36.875],[39.375,34.875],[6.375,8.375],[39.375,8.375],[22.875,20.875],[22.875,3.375]].map(scalePoint);
-const hunterSites=[[2.875,35.375],[42.625,25.125],[22.875,37.375]].map(scalePoint);
-const detectorSites=[[19.875,1.875]].map(scalePoint);
-const trapSites=[[4.875,27.375],[36.875,27.375],[5.375,14.875],[37.875,13.375],[22.875,28.375],[22.875,9.375]].map(scalePoint);
+const shardSites=[[0,6],[3,10],[7,13],[9,4],[13,11],[16,2]].map(([x,z])=>scalePoint(gardenCell(x,z)));
+const hunterSites=[[1,13],[15,7],[8,9]].map(([x,z])=>scalePoint(gardenCell(x,z)));
+const detectorSites=[[1,0]].map(([x,z])=>scalePoint(gardenCell(x,z)));
+const trapSites=[[4,4],[6,9],[10,7],[12,3],[15,12],[5,14]].map(([x,z])=>scalePoint(gardenCell(x,z)));
 const decoys=[];function nearbyDecoys(cam,angle){return decoys;}
 const mat={stone:0,hedge:1,path:2,bark:3,leaf:4,iron:5,light:6,statue:7,dark:8,eye:9,moss:10,bronze:11};
 let dest=[],seed=98172;function rnd(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
@@ -78,7 +105,7 @@ function grounds(){
  dest=[];seed=912;quad([.32,0,.32],[.32,0,baseDepth],[45.98,0,baseDepth],[45.98,0,.32],2);
  // Dense clipped hedges use the existing narrow collision footprint.
  for(let i=0;i<baseWalls.length;i++){
-  const [x,z,X,Z]=baseWalls[i],w=X-x,d=Z-z,edge=i>=referenceWalls.length,h=hedgeHeight,alongX=w>d,len=alongX?w:d,thick=alongX?d:w;
+  const [x,z,X,Z]=baseWalls[i],w=X-x,d=Z-z,edge=i>=originalHedges.length,h=hedgeHeight,alongX=w>d,len=alongX?w:d,thick=alongX?d:w;
   if(edge){ // Short solid masonry sections also render correctly in tile-binned fallback.
    const segments=Math.ceil(len/1.25);for(let j=0;j<segments;j++){const a=j/segments,b=(j+1)/segments,xx=alongX?x+w*a:x,zz=alongX?z:z+d*a,ww=alongX?w*(b-a):w,dd=alongX?d:d*(b-a);box(xx,0,zz,ww,outerHeight,dd,18);box(xx,outerHeight,zz,ww,.075,dd,18);}continue;
   }
@@ -97,8 +124,16 @@ function grounds(){
    }
   }
  }
+ // Flush stone inlays give each asymmetric court a recognizable identity.
+ for(const c of courts){const cx=left+(c.x+c.w/2)*dxCell,cz=bottom+(c.z+c.h/2)*dzCell;
+  const at=(a,r)=>[cx+Math.cos(a)*r,.008,cz+Math.sin(a)*r];
+  if(c.kind==='ring'){for(const r of [.85,1.55,2.3])for(let j=0;j<48;j++){const a=j*Math.PI/24,b=(j+1)*Math.PI/24;quad(at(a,r),at(b,r),at(b,r+.095),at(a,r+.095),18);}}
+  else if(c.kind==='diamond'){for(const r of [.8,1.7,2.5])for(let j=0;j<4;j++){const a=j*Math.PI/2,b=(j+1)*Math.PI/2;quad(at(a,r),at(b,r),at(b,r+.12),at(a,r+.12),18);}}
+  else if(c.kind==='cross'){for(let j=-2;j<=2;j++){const u=j*.52;quad([cx+u-.16,.008,cz-.16],[cx+u+.16,.008,cz-.16],[cx+u+.16,.008,cz+.16],[cx+u-.16,.008,cz+.16],18);quad([cx-.16,.009,cz+u-.16],[cx+.16,.009,cz+u-.16],[cx+.16,.009,cz+u+.16],[cx-.16,.009,cz+u+.16],18);}}
+  else for(let j=-2;j<=2;j++){const u=j*.47;quad([cx+u-.10,.008,cz-1.2],[cx+u+.10,.008,cz-1.2],[cx+u+.10,.008,cz+1.2],[cx+u-.10,.008,cz+1.2],18);}
+ }
  // Grey masonry gateposts, frame at north boundary.
- for(const x of [22.46,23.79]){box(x-.11,0,40.70,.22,2.12,.36,18);box(x-.15,2.12,40.66,.30,.10,.44,18);}
+ for(const x of [gateLeftX-.02,gateRightX+.02]){box(x-.11,0,40.70,.22,2.12,.36,18);box(x-.15,2.12,40.66,.30,.10,.44,18);}
  for(let x=2;x<45;x+=5){tree(x,.20,3.1+rnd());tree(x,41.22,3.1+rnd());}
  for(let z=3;z<40;z+=6){tree(.20,z,3.1+rnd());tree(46.05,z,3.1+rnd());}
  for(let i=0;i<dest.length;i+=7){dest[i]*=mapScale;dest[i+2]*=mapScale;const nx=dest[i+3]/mapScale,ny=dest[i+4],nz=dest[i+5]/mapScale,l=Math.hypot(nx,ny,nz)||1;dest[i+3]=nx/l;dest[i+4]=ny/l;dest[i+5]=nz/l;}
