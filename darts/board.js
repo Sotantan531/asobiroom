@@ -9,7 +9,7 @@ const bands = [
   ['O',boardSize.tripleOut,boardSize.doubleIn,1], ['D',boardSize.doubleIn,170,2]
 ];
 function drawBoard(){
-  let svg='<defs><radialGradient id="rim"><stop offset=".8" stop-color="#171e24"/><stop offset=".96" stop-color="#2b373f"/><stop offset="1" stop-color="#10151a"/></radialGradient><pattern id="holes" width="4.1" height="3.7" patternUnits="userSpaceOnUse"><circle cx="1.2" cy="1.3" r=".88" fill="#041017" opacity=".5"/></pattern><radialGradient id="boardLight" cx="34%" cy="22%" r="90%"><stop offset="0" stop-color="#fff" stop-opacity=".13"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#050b10" stop-opacity=".21"/></radialGradient></defs>'+circle(205,'url(#rim)','#5d7380');
+  let svg='<defs><radialGradient id="rim"><stop offset=".8" stop-color="#171e24"/><stop offset=".96" stop-color="#2b373f"/><stop offset="1" stop-color="#10151a"/></radialGradient><pattern id="holes" width="4.1" height="3.7" patternUnits="userSpaceOnUse"><circle cx="1.2" cy="1.3" r=".88" fill="#041017" opacity=".5"/></pattern><pattern id="boardFiber" width="7" height="6" patternUnits="userSpaceOnUse"><path d="M.4 4.8l1.1-2.5m2.3 3.1L5 1.5m1.3 3.8l.3-1.1" stroke="#ffffff" stroke-opacity=".13" stroke-width=".38" stroke-linecap="round"/><path d="M2 .3l.9 1.7m3.2 0l.4 1.1" stroke="#0b1219" stroke-opacity=".24" stroke-width=".45"/></pattern><linearGradient id="wireMetal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#eff5f6"/><stop offset=".52" stop-color="#8899a3"/><stop offset="1" stop-color="#c6d9df"/></linearGradient><radialGradient id="boardLight" cx="34%" cy="22%" r="90%"><stop offset="0" stop-color="#fff" stop-opacity=".13"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#050b10" stop-opacity=".21"/></radialGradient></defs>'+circle(205,'url(#rim)','#5d7380');
   nums.forEach((n,i)=>{
     const paint=BOARD_THEMES[boardTheme],ink=i%2?paint.green:paint.red;
     svg+='<path class="led rim" data-n="'+n+'" style="--delay:'+i*22+'ms" fill="'+ink+'" d="'+wedge(194.8,200.8,i)+'"/>';
@@ -27,11 +27,11 @@ function drawBoard(){
   for(const [key,r,color] of [['SB',boardSize.bull,BOARD_THEMES[boardTheme].green],['DB',boardSize.innerBull,BOARD_THEMES[boardTheme].red]])
     svg+='<circle class="led" id="led-'+key+'" data-n="25" data-score="50" r="'+r+'" fill="'+color+'" stroke="#152028"/>';
   // Raised wire dividers and a satin outer rim: decoration only, not hit targets.
-  let wire='<g id="boardWire" aria-hidden="true" pointer-events="none" fill="none" stroke="#dce6e5" stroke-opacity=".43" stroke-width=".65">';
+  let wire='<g id="boardWire" aria-hidden="true" pointer-events="none" fill="none" stroke="url(#wireMetal)" stroke-opacity=".68" stroke-width=".85">';
   for(const r of [boardSize.innerBull,boardSize.bull,boardSize.tripleIn,boardSize.tripleOut,boardSize.doubleIn,boardSize.edge])wire+='<circle r="'+r+'"/>';
   for(let i=0;i<20;i++){const a=(i+.5)*rad,[x1,y1]=polar(boardSize.bull,a),[x2,y2]=polar(boardSize.edge,a);wire+='<path d="M '+x1+' '+y1+' L '+x2+' '+y2+'"/>';}
   wire+='</g><g aria-hidden="true" pointer-events="none" fill="none"><circle r="203" stroke="#d0e4e8" stroke-opacity=".28" stroke-width="1.3"/><circle r="175" stroke="#060c12" stroke-opacity=".65" stroke-width="2"/></g>';
-  $('board').innerHTML=svg+circle(170,'url(#holes)')+circle(170,'url(#boardLight)')+wire+'<g id="pins"></g><g id="moving"></g>';
+  $('board').innerHTML=svg+circle(170,'url(#holes)')+'<circle r="170" fill="url(#boardFiber)" pointer-events="none" aria-hidden="true"/>'+circle(170,'url(#boardLight)')+wire+'<g id="pins"></g><g id="moving"></g>';
 }
 function hit(x,y){
   if(!Number.isFinite(x)||!Number.isFinite(y))return {n:0,m:0,v:0,label:'MISS',key:''};
