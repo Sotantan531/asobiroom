@@ -171,18 +171,18 @@ function pathTo(a,b){
  costs[first]=0;push([first,heuristic(first),0]);
  while(heap.length){const [id,_,cost]=pop();if(cost!==costs[id])continue;if(id===last)break;for(const link of walkLinks[id]){const next=cost+link.cost;if(next>=costs[link.id])continue;costs[link.id]=next;parents[link.id]=id;push([link.id,next+heuristic(link.id),next]);}}
  if(parents[last]===-1)return [];
- const route=[];for(let id=last;id!==first;id=parents[id])route.push(tileCenter(id));route.reverse();if(!clearPassage(a,route[0],.18))route.unshift(tileCenter(first));return route;
+ const route=[];for(let id=last;id!==first;id=parents[id])route.push(tileCenter(id));route.reverse();if(!clearPassage(a,route[0],.18))route.unshift(tileCenter(first));if(distance(route[route.length-1],b)>.025&&clearPassage(route[route.length-1],b,.18))route.push({x:b.x,z:b.z});return route;
 }
 function navDistances(start,maxSteps=Infinity){const d=new Int32Array(navCount).fill(-1),q=new Int32Array(navCount);if(start<0)return {d,q,n:0};let n=1;d[start]=0;q[0]=start;for(let i=0;i<n;i++){const id=q[i];if(d[id]>=maxSteps)continue;for(const {id:j} of walkLinks[id])if(d[j]<0){d[j]=d[id]+1;q[n++]=j;}}return {d,q,n};}
 let tacticalPlayerField=null,tacticalAt=-1;
 function playerField(){if(!tacticalPlayerField||clock>=tacticalAt){tacticalPlayerField=navDistances(cell(p),60);tacticalAt=clock+.6;}return tacticalPlayerField;}
 function strategyTarget(h){
- const gap=distance(h,p);if(h.role==='chase'||gap<1.5)return p;
- if(h.tacticalPoint&&clock<(h.tacticalUntil||0)&&distance(p,h.tacticalPoint)<16&&(distance(h,h.tacticalPoint)>.45||h.role==='ambush'))return h.tacticalPoint;
+ const gap=distance(h,p);if(h.role==='chase'||gap<1.5||clock<(h.recoverUntil||0))return p;
+ if(h.tacticalPoint&&clock<(h.tacticalUntil||0)&&distance(p,h.tacticalPoint)<16&&distance(h,h.tacticalPoint)>.65)return h.tacticalPoint;
  const field=playerField(),own=navDistances(cell(h)),dir=travelHeading,view={x:Math.sin(angle),z:Math.cos(angle)};
  const side=h.flankSide||(h.flankSide=((h.x-p.x)*dir.z-(h.z-p.z)*dir.x>=0?1:-1));
  let best=null,bestScore=-Infinity;
- for(let i=0;i<field.n;i+=3){const id=field.q[i],pd=field.d[id]*navStep,hd=own.d[id]*navStep;if(own.d[id]<0||pd<2.8||pd>18)continue;
+ for(let i=0;i<field.n;i+=3){const id=field.q[i],pd=field.d[id]*navStep,hd=own.d[id]*navStep;if(own.d[id]<3||pd<2.8||pd>18)continue;
  const at=tileCenter(id),dx=at.x-p.x,dz=at.z-p.z,dist=Math.hypot(dx,dz);if(dist<2.7||dist>12)continue;
  const ahead=dx*dir.x+dz*dir.z,lateral=(dx*dir.z-dz*dir.x)*side;
  if(h.role==='flank'&&(lateral<1.2||ahead<-.9))continue;if(h.role==='ambush'&&ahead<2.2)continue;
@@ -192,17 +192,40 @@ function strategyTarget(h){
  const value=h.role==='flank'?2.1*lateral+.72*ahead-1.5*Math.abs(ahead-2.5):2.45*ahead-.48*Math.abs(lateral);
  const score=value+separation*.65-(exposed?5:0)-timing*3.6-hd*.10-Math.abs(dist-(h.role==='flank'?5.5:8))*.8;
  if(score>bestScore){bestScore=score;best=at;}}
- if(!best)for(let i=0;i<field.n;i+=4){const id=field.q[i],at=tileCenter(id),dx=at.x-p.x,dz=at.z-p.z,dist=Math.hypot(dx,dz),ahead=dx*dir.x+dz*dir.z,lat=(dx*dir.z-dz*dir.x)*side;if(own.d[id]<0||dist<2.4||dist>11||ahead<-.5)continue;const score=2*ahead+(h.role==='flank'?lat:0)-own.d[id]*navStep*.35;if(score>bestScore){bestScore=score;best=at;}}
+ if(!best)for(let i=0;i<field.n;i+=4){const id=field.q[i],at=tileCenter(id),dx=at.x-p.x,dz=at.z-p.z,dist=Math.hypot(dx,dz),ahead=dx*dir.x+dz*dir.z,lat=(dx*dir.z-dz*dir.x)*side;if(own.d[id]<3||dist<2.4||dist>11||ahead<-.5)continue;const score=2*ahead+(h.role==='flank'?lat:0)-own.d[id]*navStep*.35;if(score>bestScore){bestScore=score;best=at;}}
  h.tacticalPoint=best||p;h.tacticalUntil=clock+(h.role==='ambush'?2.6:1.35);return h.tacticalPoint;
 }
 function nextWaypoint(h,goal){
-  if(clearPassage(h,goal))return goal;
-  const goalId=cell(goal);
-  if(!h.route.length||!clearPassage(h,h.route[0],.18)||(h.goalCell!==goalId&&clock>=(h.nextPlan||0))){
-    h.route=pathTo(h,goal);h.goalCell=goalId;h.nextPlan=clock+.35;
-  }
-  for(let i=Math.min(h.route.length-1,24);i>0;i--)if(clearPassage(h,h.route[i],.18)){h.route.splice(0,i);break}
-  return h.route[0]||h;
+ if(distance(h,goal)>.025&&clearPassage(h,goal,.18))return goal;
+ const goalId=cell(goal);
+ while(h.route.length&&distance(h,h.route[0])<.025)h.route.shift();
+ if(!h.route.length||!clearPassage(h,h.route[0],.18)||(h.goalCell!==goalId&&clock>=(h.nextPlan||0))){
+  h.route=pathTo(h,goal);h.goalCell=goalId;h.nextPlan=clock+.25;
+ }
+ while(h.route.length&&distance(h,h.route[0])<.025)h.route.shift();
+ for(let i=Math.min(h.route.length-1,24);i>0;i--)if(clearPassage(h,h.route[i],.18)){h.route.splice(0,i);break}
+ return h.route[0]||null;
+}
+// Collision avoidance is local and soft. Enemies on opposite sides of a hedge
+// never block one another. If a route is blocked, choose a legal sideways step.
+function hunterStep(h,target,step){
+ if(!target||step<=0)return null;const dx=target.x-h.x,dz=target.z-h.z,l=Math.hypot(dx,dz);if(l<.001)return null;
+ const ux=dx/l,uz=dz/l,amount=Math.min(step,l),others=hunters.filter(o=>o!==h&&distance(h,o)<1.2&&clearLine(h,o));
+ const candidates=[0,Math.PI/6,-Math.PI/6,Math.PI/3,-Math.PI/3,Math.PI/2,-Math.PI/2,Math.PI*.75,-Math.PI*.75,Math.PI];let best=null,bestScore=-Infinity;
+ for(const a of candidates){const cs=Math.cos(a),sn=Math.sin(a),v={x:h.x+amount*(ux*cs-uz*sn),z:h.z+amount*(uz*cs+ux*sn)};if(!clearPassage(h,v,.18))continue;
+  let cost=0,blocked=false;for(const o of others){const before=distance(h,o),after=distance(v,o);if(after<.29&&after<before-1e-5){blocked=true;break;}if(after<.64&&after<before)cost+=(.64-after)*2.4;}
+  if(blocked)continue;const score=(l-distance(v,target))/Math.max(.001,amount)-cost;
+  if(score>bestScore){bestScore=score;best=v;}
+ }
+ return best;
+}
+function recoveryTarget(h){
+ const id=cell(h);if(id<0)return null;const {d,q,n}=navDistances(id,5);let best=null,bestScore=-Infinity;
+ for(let i=1;i<n;i++){const at=tileCenter(q[i]),gap=distance(h,at);if(gap<.25||!clearPassage(h,at,.18))continue;
+ const nearest=Math.min(3,...hunters.filter(o=>o!==h&&clearLine(h,o)).map(o=>distance(at,o)));
+ const score=nearest*2.5-gap*.4+Math.min(2,d[q[i]]*.3);
+ if(score>bestScore){bestScore=score;best=at;}}
+ return best;
 }
 // Exact frustum planes of the renderer; no padded viewing angle.
 function playCamera(){const w=prefs.bob*stepWeight,side=.014*w*Math.sin(phase*.5);return {pos:[p.x+side*Math.cos(angle),.74+Math.sin(phase)*.022*w,p.z-side*Math.sin(angle)],pitch:pitch+.004*w*Math.sin(phase)};}
@@ -229,32 +252,35 @@ function inFrame(monster){
   }
  }return false;
 }
-function pursue(monster,dt){if(Math.hypot(monster.x-p.x,monster.z-p.z)<.40&&clearLine(monster,p)){caught();return}if(!monster.frozen)monster.face=Math.atan2(monster.x-p.x,monster.z-p.z);const visible=inFrame(monster);if(!visible)monster.face=Math.atan2(monster.x-p.x,monster.z-p.z);
-if(visible){
-  if(!monster.frozen){
-    monster.pose=(monster.pose+1+Math.floor(Math.random()*3))%4;
-    monster.expression=(monster.expression+1+Math.floor(Math.random()*3))%4;
-  }
-  monster.frozen=true;return;
+function pursue(monster,dt){
+ if(distance(monster,p)<.40&&clearLine(monster,p)){caught();return;}
+ // Check the pose actually drawn. A pose change at an edge must not leave a
+ // statue frozen outside the rendered frustum.
+ if(inFrame(monster)){
+  if(!monster.frozen){const oldPose=monster.pose,oldExpression=monster.expression;monster.pose=(oldPose+1+Math.floor(Math.random()*3))%4;monster.expression=(oldExpression+1+Math.floor(Math.random()*3))%4;if(!inFrame(monster)){monster.pose=oldPose;monster.expression=oldExpression;}}
+  monster.frozen=true;monster.motion='VIEW';monster.stuckFor=0;return;
+ }
+ monster.frozen=false;monster.motion='MOVE';monster.face=Math.atan2(monster.x-p.x,monster.z-p.z);
+ const speed=enemySpeed(distance(monster,p)),step=dt*speed;
+ let goal=strategyTarget(monster),target=nextWaypoint(monster,goal),next=hunterStep(monster,target,step);
+ // Replan immediately on zero-length/failed routes; never hold an ambush post
+ // indefinitely outside the view. Use a nearby legal retreat as a last resort.
+ if(!next){
+  monster.route=[];monster.tacticalPoint=null;monster.recoverUntil=clock+1.2;
+  target=nextWaypoint(monster,p);next=hunterStep(monster,target,step);
+  if(!next){target=recoveryTarget(monster);next=hunterStep(monster,target,step);}
+ }
+ const moved=next?distance(monster,next):0;
+ const progress=next&&target?distance(monster,target)-distance(next,target):0;
+ monster.stuckFor=progress>step*.12?0:(monster.stuckFor||0)+dt;
+ if(monster.stuckFor>.30){monster.route=[];monster.tacticalPoint=null;monster.recoverUntil=clock+1.4;monster.stuckFor=0;monster.motion='REPLAN';}
+ if(!next||moved<.0001){monster.motion='REPLAN';return;}
+ monster.x=next.x;monster.z=next.z;
+ if(monster.route.length&&distance(monster,monster.route[0])<.025)monster.route.shift();
+ monster.heading=Math.atan2(monster.x-p.x,monster.z-p.z);
+ monster.heard-=moved;if(monster.heard<=0){stoneFootstep(monster);monster.heard=.90;}
+ if(distance(monster,p)<.52&&clearLine(monster,p))caught();
 }
-monster.frozen=false;
-const target=nextWaypoint(monster,strategyTarget(monster));
-const dx=target.x-monster.x,dz=target.z-monster.z,l=Math.hypot(dx,dz),speed=enemySpeed(distance(monster,p)),step=dt*speed;
-const travel=l>0?Math.min(step/l,1):0;
-const nextX=monster.x+dx*travel,nextZ=monster.z+dz*travel;
-const crowded=hunters.some(other=>other!==monster&&Math.hypot(nextX-other.x,nextZ-other.z)<.62&&Math.hypot(nextX-other.x,nextZ-other.z)<Math.hypot(monster.x-other.x,monster.z-other.z));
-if(crowded)return;
-if(!fitsAt(nextX,nextZ,.18)){monster.route=[];return;}monster.x=nextX;monster.z=nextZ;
-if(l<=step&&target===monster.route[0])monster.route.shift();
-monster.heading=Math.atan2(monster.x-p.x,monster.z-p.z);
-const dist=distance(monster,p);
-// Accumulate actual movement distance: no footsteps while frozen or blocked.
-monster.heard-=Math.hypot(dx*travel,dz*travel);
-if(monster.heard<=0&&travel>0){
-  stoneFootstep(monster);
-  monster.heard=.90;
-}
-if(dist<.52&&clearLine(monster,p))caught()}
 let stepWeight=0,nextLaugh=0;
 // Five procedural human-like laughter profiles: glottal pulses, formant resonances,
  // breath noise, variable syllable timing, and a short diffuse echo.
@@ -310,9 +336,9 @@ g.clearRect(0,0,280,280);g.drawImage(miniBackground,0,0);for(let s of switches){
   g.fillStyle='#65f3f2';g.beginPath();g.moveTo(x,y-7);g.lineTo(x+7,y);g.lineTo(x,y+7);g.lineTo(x-7,y);g.fill();
 }
 if(detector.status==='active'||(devPreview&&prefs.devRadar)){
-  for(const h of hunters){g.beginPath();g.arc(xx(h.x),yy(h.z),6,0,2*Math.PI);g.fillStyle='#ff514a';g.fill();g.strokeStyle='#31100e';g.lineWidth=2;g.stroke()}
+  for(const h of hunters){g.beginPath();g.arc(xx(h.x),yy(h.z),6,0,2*Math.PI);g.fillStyle=devPreview&&prefs.devRadar?(h.frozen?'#8cc9ff':h.motion==='REPLAN'?'#ffcc58':'#ff514a'):'#ff514a';g.fill();g.strokeStyle='#31100e';g.lineWidth=2;g.stroke();if(devPreview&&prefs.devRadar){g.font='bold 9px monospace';g.fillStyle='#fff';g.fillText(h.frozen?'V':h.motion==='REPLAN'?'R':'M',xx(h.x)+7,yy(h.z)-5)}}
 }
-g.fillStyle=count()===switches.length?'#abf9c2':'#aaaea3';g.fillRect(xx(gate.x)-6,yy(gate.z)-3,12,6);g.fillStyle='#eee9d9';g.font='bold 13px monospace';g.fillText('N',7,14);if(devPreview&&prefs.devRadar){g.fillStyle='#ffb76a';g.fillText('DEV RADAR',155,14)}g.save();g.translate(xx(p.x),yy(p.z));g.rotate(angle);g.beginPath();g.moveTo(0,-9);g.lineTo(5,5);g.lineTo(0,3);g.lineTo(-5,5);g.closePath();g.fill();g.restore()}
+g.fillStyle=count()===switches.length?'#abf9c2':'#aaaea3';g.fillRect(xx(gate.x)-6,yy(gate.z)-3,12,6);g.fillStyle='#eee9d9';g.font='bold 13px monospace';g.fillText('N',7,14);if(devPreview&&prefs.devRadar){g.fillStyle='#ffb76a';g.fillText('V:視野 M:移動 R:再探索',105,14)}g.save();g.translate(xx(p.x),yy(p.z));g.rotate(angle);g.beginPath();g.moveTo(0,-9);g.lineTo(5,5);g.lineTo(0,3);g.lineTo(-5,5);g.closePath();g.fill();g.restore()}
 function frame(t){let dt=Math.min(.06,(t-last)/1000);last=t;if(state==='play'){update(dt);if(state==='play'){for(const voice of activeSteps)positionStep(voice);const cam=playCamera();world(cam.pos,angle,cam.pitch,hunters,switches,false,clock);mini()}}if(state==='scare'){scareTime+=dt;let rush=.24+.94*Math.exp(-scareTime*10),shake=Math.exp(-scareTime*5)*.03;world([15.5+Math.sin(scareTime*70)*shake,1.76,6-rush-.15],0,-.025,[{x:15.5,z:6,heading:0,pose:2,face:0,expression:2,jumpscare:true}],[],true,0,true);if(scareTime>=1.20)end(false)}requestAnimationFrame(frame)}requestAnimationFrame(frame);
 
 
