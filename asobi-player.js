@@ -165,7 +165,35 @@
     return {visit,play:g=>{visit();event('play',g);}};
   })();
 
+
+  // Live presence is transient, anonymous, and never queued or replayed.
+  const presence = (() => {
+    const production=['asobiroom.net','www.asobiroom.net'].includes(location.hostname);
+    const endpoint=window.asobiApi?window.asobiApi('/api/presence'):'';
+    const B='asobiroom-analytics-browser',O='asobiroom-analytics-optout';
+    const path=location.pathname;
+    const game=Object.keys(GAMES).find(g=>{const h=GAMES[g].href;return h&&(h.endsWith('/')?(path===h.slice(0,-1)||path.startsWith(h)):path===h);})||'';
+    const enabled=()=>{try{return production&&!!endpoint&&navigator.doNotTrack!=='1'&&navigator.globalPrivacyControl!==true&&localStorage.getItem(O)!=='1';}catch{return false;}};
+    let started=false,lastInput=0,busy=false,again=false;
+    const activity=()=>{if(started)lastInput=Date.now();};
+    addEventListener('pointerdown',activity,{passive:true});addEventListener('pointermove',activity,{passive:true});addEventListener('keydown',activity,{passive:true});addEventListener('touchmove',activity,{passive:true});
+    async function beat(){
+      if(!enabled()||document.hidden||!navigator.onLine)return;
+      if(busy){again=true;return;}busy=true;
+      try{
+        let browserId=localStorage.getItem(B);
+        if(!/^[0-9a-f-]{36}$/i.test(browserId||'')){browserId=crypto.randomUUID();localStorage.setItem(B,browserId);}
+        await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({browserId,game,playing:!!game&&started&&Date.now()-lastInput<120000}),credentials:'omit',cache:'no-store',keepalive:true});
+      }catch{}finally{busy=false;if(again){again=false;void beat();}}
+    }
+    function mark(g,action){if(!game||g!==game)return;if(action==='start'){started=true;lastInput=Date.now();}else if(action==='clear')started=false;void beat();}
+    addEventListener('online',beat);addEventListener('focus',beat);document.addEventListener('visibilitychange',()=>{if(!document.hidden)void beat();});
+    setInterval(()=>{if(!document.hidden)void beat();},30000);
+    void beat();
+    return {mark};
+  })();
   function record(game, action = 'start', localOnly = false) {
+    if (!localOnly && GAMES[game]) presence.mark(game,action);
     if (!localOnly && action==='start' && GAMES[game]) analytics.play(game);
     if(state.loggedOut)return;
     if (!GAMES[game] || !['start', 'clear'].includes(action)) return;
