@@ -166,6 +166,14 @@ async function community(request, env, url) {
   return json({period,leaderboard:ranks.results.map(r=>({...r,name:visibleName(r.name),avatar:decorateAvatar(r.avatar,r.role)})),feed:feed.results.map(r=>({...r,name:visibleName(r.name),avatar:decorateAvatar(r.avatar,r.role)}))});
 }
 
+
+async function analyticsEvent(request,env){
+ if(request.method!=='POST')return json({error:'method'},405);
+ const d=await payload(request),now=Date.now(),uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+ if(!d||!uuid.test(d.id||'')||!uuid.test(d.browserId||'')||!['visit','play'].includes(d.kind)||!Number.isSafeInteger(d.created)||d.created<now-7*DAY_MS||d.created>now+60000||Object.keys(d).some(k=>!['id','browserId','kind','game','created'].includes(k))||(d.kind==='play'?!GAMES.has(d.game):d.game!==''))return json({error:'input'},400);
+ await env.DB.prepare('INSERT OR IGNORE INTO dev_usage_events(id,browser_id,kind,game,created,received) VALUES(?,?,?,?,?,?)').bind(d.id,d.browserId,d.kind,d.game,Math.min(d.created,now),now).run();
+ return json({saved:true});
+}
 export default {
   async fetch(request, env) {
     const origin = request.headers.get('Origin');
@@ -182,6 +190,7 @@ export default {
         : url.pathname === '/api/stats' ? await dobon(request, env)
         : url.pathname === '/api/records' ? await zeroRecords(request, env)
         : url.pathname === '/api/zero-ranking' ? await zeroRanking(request, env)
+        : url.pathname === '/api/analytics-event' ? await analyticsEvent(request,env)
         : url.pathname === '/api/activity' ? await activity(request, env)
         : url.pathname === '/api/popularity' ? await popularity(request, env)
         : url.pathname === '/api/community' ? await community(request, env, url)
