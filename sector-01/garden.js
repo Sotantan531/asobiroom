@@ -100,7 +100,7 @@ function gardenDetails(){
 }
 function grounds(){dest=[];seed=912;quad([0,0,0],[0,0,gardenSize],[gardenSize,0,gardenSize],[gardenSize,0,0],2);for(let z=0;z<gardenSize;z++)for(let x=0;x<gardenSize;x++){let m=grid[z][x];if(m==='D'){box(x+.13,0,z+.13,.74,.09,.74,0);continue}if(m==='.')continue;let border=x===0||z===0||x===gardenSize-1||z===gardenSize-1;if(border){if(z===gardenSize-1&&x===Math.floor(gate.x))continue;box(x,0,z,1,1.85,1,0);box(x-.02,1.84,z-.02,1.04,.09,1.04,0);if((x+z)%3===0)tree(x+.5,z+.5,3.6+rnd()*1.4)}else if(m==='H'||m==='T'){const extra=m==='T'?.8:0;box(x,0,z,1,.26,1,0);box(x+.012,.23,z+.012,.976,1.22+extra,.976,1);for(let i=0;i<4;i++)oval(x+.18+rnd()*.65,1.41+extra,z+.18+rnd()*.65,.28,.12+rnd()*.13,.25,1,6,3);if((x+z)%7===0)tree(x+.5,z+.5,3+rnd())}else{box(x,0,z,1,1.15,1,0);box(x-.03,1.15,z-.03,1.06,.09,1.06,0)}}for(let l of lamps)lamp(...l);for(let q of [[14,7],[19.5,23.5],[23.5,23.5],[19.5,19.5],[23.5,19.5],[7.2,22],[22.5,25.5]])bench(...q);fountain();gardenDetails();
 for(let x of [gate.x-.8,gate.x+.8]){box(x-.16,0,41.5,.32,2.1,.42,0);oval(x,2.22,41.72,.17,.17,.17,0)}for(let i=0;i<13;i++){let x=20.88+i*.105,h=1.65+.18*Math.cos((x-gate.x)*2.8);tube([x,0,41.68],[x,h,41.68],.018,.018,5,5);tube([x,h,41.68],[x,h+.1,41.68],.045,0,5,4)}for(let y of [.25,1.32])box(20.88,y,41.66,1.27,.05,.05,5);return dest}
-function effigy(pose=0,parts=false,expression=0,lod=.75){
+function effigy(pose=0,parts=false,expression=0,lod=.75,jumpscare=false){
 dest=[];const stone=7,hair=14,stain=15,PI=Math.PI;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t;
 const unit=v=>{const l=Math.hypot(...v)||1;return v.map(x=>x/l)};
@@ -144,7 +144,7 @@ for(let a=0;a<2;a++){const side=a?1:-1,[shoulder,elbow,wrist]=arms[a],mid=elbow.
 const bodyEnd=dest.length;
 // Open-faced sculpture with hair parted over the temples, no hood.
 // Four completely dark-eyed expressions. The mouth is an actual opening in the facial mesh.
-const ex=expression%4,jawDrop=[0,.012,.104,.026][ex];
+const ex=jumpscare?2:expression%4,jawDrop=[0,.012,.104,.026][ex];
 const face=[[1.585,.023,.040,-.045],[1.62,.079,.068,-.041],[1.67,.114,.098,-.039],[1.73,.146,.120,-.027],[1.79,.151,.126,-.024],[1.85,.146,.126,-.019],[1.92,.127,.109,-.011],[1.973,.086,.077,-.002],[2.0,.008,.012,0]].map(([y,w,d,z])=>{
  const j=clamp((1.735-y)/.15,0,1);return [y-j*jawDrop,w*(1-.10*j*(ex===2?1:0)),d,z-.022*j*(ex===2?1:0)];});
 function skin(u,v,offset=0){let [y,w,d,z]=interp(face,v);const t=u*2*PI,front=Math.max(0,Math.cos(t));const angle=Math.atan2(Math.sin(t),Math.cos(t));
@@ -200,7 +200,7 @@ for(let k=0;k<3;k++){const t=(k-1)*.21,top=mouthY(t,true)-.012,bottom=face[0][0]
  if(top>bottom)patch((u,v)=>{const y=mix(top,bottom,v),theta=t*mouthHalf+.035*Math.sin(v*5+k)+(u-.5)*(.065-.042*v);return skin(theta/(2*PI),yV(y),.004)},5,14,stain);}
 
 // Bake a head-only tilt; it is stable while observed. The neck is anchored to the body.
-const tilt=[-.23,.31,-.39,.14][expression%4],cs=Math.cos(tilt),sn=Math.sin(tilt),pivot=1.58;
+const tilt=jumpscare?0:[-.23,.31,-.39,.14][ex],cs=Math.cos(tilt),sn=Math.sin(tilt),pivot=1.58;
 for(let i=bodyEnd;i<dest.length;i+=7){const x=dest[i],y=dest[i+1]-pivot,nx=dest[i+3],ny=dest[i+4];dest[i]=x*cs-y*sn;dest[i+1]=pivot+x*sn+y*cs;dest[i+3]=nx*cs-ny*sn;dest[i+4]=nx*sn+ny*cs;}
 return parts?{body:new Float32Array(dest.slice(0,bodyEnd)),head:new Float32Array(dest.slice(bodyEnd))}:dest}
 function pillar(on){dest=[];box(-.20,0,-.20,.4,.12,.4,0);box(-.15,.12,-.15,.3,.72,.3,0);box(-.20,.82,-.20,.4,.08,.4,11);tube([0,.91,0],[0,1.06,0],.093,.07,on?9:6,10);return dest}
@@ -210,6 +210,7 @@ for(let pose=0;pose<4;pose++){
   geom['pose'+pose]=model.body;
   geom['head'+pose]=model.head;
 }
+geom.scarehead=effigy(2,true,2,.75,true).head;
 geom.statue=new Float32Array(geom.pose0.length+geom.head0.length);geom.statue.set(geom.pose0);geom.statue.set(geom.head0,geom.pose0.length);
 dest=[];
 box(-.18,.01,-.13,.36,.55,.26,11);
@@ -229,7 +230,7 @@ function drawActors(statues,portrait,draw){
   for(const s of statues){
     if(portrait&&s.expression===undefined){draw('statue',s.x,0,s.z,s.heading);continue}
     draw((portrait?'pose':'smallpose')+s.pose,s.x,0,s.z,s.heading);
-    draw((portrait?'head':'smallhead')+s.expression,s.x,0,s.z,s.face);
+    draw(portrait&&s.jumpscare?'scarehead':(portrait?'head':'smallhead')+s.expression,s.x,0,s.z,s.face);
   }
 }
 geom.decoy=new Float32Array(geom.smallpose0.length+geom.smallhead0.length);geom.decoy.set(geom.smallpose0);geom.decoy.set(geom.smallhead0,geom.smallpose0.length);
