@@ -88,7 +88,7 @@ function dash(){
 $('#run').addEventListener('pointerdown',e=>{if(e.button!==0)return;e.preventDefault();e.stopPropagation();dash();});
 $('#run').onclick=e=>{if(e.detail===0)dash();};
 
-$('#guide').onclick=()=>openModal('庭園での生存手順','庭園図は北が上。白い矢印があなた、黄色の◆が封印の欠片。6個すべてに近づいて回収し、下中央の鉄門に戻ると脱出できます。水色の◆は探知器。拾ったあと、Rキーか探知ボタンで1回だけ30秒間石像の位置を表示できます。<br><br>近くの石像は通常移動と同じ速さ、遠くの石像は難易度に応じて速く追いつきます。ダッシュで距離を広げましょう。難易度によって霧の濃さも変わります。3体は追跡・回り込み・待ち伏せをします。こちらが向いている方の石像は止まります。<br><br>赤く光る床板から針が出るので注意。ダッシュは3秒間加速し、終了から6秒で再使用できます。<br><br><b>PC</b>　WASDで移動、マウスまたは左右キーで視点操作、Shiftでダッシュ。<br><b>スマホ</b>　スティックで移動、空いている場所をスワイプして視点操作。欠片は触れるだけで回収。','閉じる',()=>{},false);
+$('#guide').onclick=()=>openModal('庭園での生存手順','庭園図は北が上。白い矢印があなた、黄色の◆が封印の欠片。6個すべてに近づいて回収し、北側の鉄門へ進むと脱出できます。水色の◆は探知器。拾ったあと、Rキーか探知ボタンで1回だけ30秒間石像の位置を表示できます。<br><br>近くの石像は通常移動と同じ速さ、遠くの石像は難易度に応じて速く追いつきます。ダッシュで距離を広げましょう。難易度によって霧の濃さも変わります。3体は追跡・回り込み・待ち伏せをします。画面に映っている石像は止まり、生垣の陰や画面外の石像は移動します。鎖と南京錠は欠片を全回収すると解除されます。<br><br>赤く光る床板から針が出るので注意。ダッシュは3秒間加速し、終了から6秒で再使用できます。<br><br><b>PC</b>　WASDで移動、マウスまたは左右キーで視点操作、Shiftでダッシュ。<br><b>スマホ</b>　スティックで移動、空いている場所をスワイプして視点操作。欠片は触れるだけで回収。','閉じる',()=>{},false);
 function sampleSwitches(){return shardSites.map(([x,z])=>({x,z,on:false}))}
 let warned=false,travelHeading={x:0,z:1};
 let detector={status:'spent'};
@@ -118,9 +118,9 @@ function updateDetector(){
   updateDetectorUI();
 }
 $('#detect').onclick=activateDetector;
-function start(){if(!world){openModal('3D描画を開始できません','WebGLを使用できるブラウザで開いてください。','戻る',home,false);return}if(!ac)try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch{}ac?.resume().catch(()=>{});wind(true);inputsOff();p={...spawn};travelHeading={x:0,z:1};hunters=hunterSites.map(([x,z],i)=>({x,z,role:['chase','flank','ambush'][i],closeUntil:0,planUntil:0,heading:0,face:0,expression:i,pose:0,frozen:false,route:[],goalCell:-1,heard:0}));switches=sampleSwitches();resetTraps(switches);resetDetector();nextLaugh=18+Math.random()*20;stepWeight=0;warned=false;clock=foot=pitch=phase=angle=0;dashEnds=dashReady=0;updateDashButton();state='play';window.asobiActivity?.play('sector-01');$('#menu').hidden=true;$('#hud').hidden=false;setObjective();say('水色の◆は探知器。近づくと拾えます。');tone(160,.4,.08)}
+function start(){if(!world){openModal('3D描画を開始できません','WebGLを使用できるブラウザで開いてください。','戻る',home,false);return}if(!ac)try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch{}ac?.resume().catch(()=>{});wind(true);inputsOff();p={...spawn};tacticalPlayerField=null;tacticalAt=-1;travelHeading={x:0,z:1};hunters=hunterSites.map(([x,z],i)=>({x,z,role:['chase','flank','ambush'][i],closeUntil:0,planUntil:0,heading:0,face:0,expression:i,pose:0,frozen:false,route:[],goalCell:-1,heard:0}));switches=sampleSwitches();resetTraps(switches);resetDetector();nextLaugh=18+Math.random()*20;stepWeight=0;warned=false;clock=foot=pitch=phase=angle=0;dashEnds=dashReady=0;updateDashButton();state='play';window.asobiActivity?.play('sector-01');$('#menu').hidden=true;$('#hud').hidden=false;setObjective();say('水色の◆は探知器。近づくと拾えます。');tone(160,.4,.08)}
 function count(){return switches.filter(s=>s.on).length}
-function setObjective(){let n=count();$('#objective').textContent=n===switches.length?'入口の鉄門へ戻れ':'封印の欠片を回収　'+n+' / '+switches.length}
+function setObjective(){let n=count();$('#objective').textContent=n===switches.length?'北の鉄門へ向かえ':'封印の欠片を回収　'+n+' / '+switches.length}
 function say(text){$('#message').textContent=text;notice=3}
 function pause(){if(state!=='play')return;state='paused';wind(false);inputsOff();document.exitPointerLock?.();openModal('一時停止','回収済み　'+count()+' / '+switches.length,'探索を再開',()=>{state='play';wind(true)})}
 window.addEventListener('blur',inputsOff);$('#start').onclick=start;$('#pause').onclick=pause;document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
@@ -132,7 +132,7 @@ function near(){return distance(gate,p)<.55&&clearLine(p,gate)?gate:null}
 function use(){if(state!=='play'||!near())return;if(count()===switches.length)end(true);else say('鉄門は閉ざされている　残り '+(switches.length-count())+' 個')}
 $('#use').onclick=use;
 function collectShards(){
- for(const s of switches){if(s.on||distance(s,p)>.40||!clearLine(p,s))continue;s.on=true;tone(440,.22,.08,'triangle');setObjective();say(count()===switches.length?'全回収完了。入口の鉄門へ戻れ。':'封印の欠片を回収　'+count()+' / '+switches.length);}
+ for(const s of switches){if(s.on||distance(s,p)>.40||!clearLine(p,s))continue;s.on=true;tone(440,.22,.08,'triangle');setObjective();say(count()===switches.length?'全回収完了。北の鉄門へ向かえ。':'封印の欠片を回収　'+count()+' / '+switches.length);}
  if(near()&&count()===switches.length){end(true);return true}return false;
 }
 const navStep=.30,navWidth=Math.ceil(gardenSize/navStep),navHeight=Math.ceil(gardenDepth/navStep),navCount=navWidth*navHeight;
@@ -164,43 +164,27 @@ function pathTo(a,b){
  if(parents[last]===-1)return [];
  const route=[];for(let id=last;id!==first;id=parents[id])route.push(tileCenter(id));route.reverse();if(!clearPassage(a,route[0],.18))route.unshift(tileCenter(first));return route;
 }
-// Choose a reachable point several steps from the player in the requested direction.
-function approachPoint(direction){
-  const origin=cell(p);if(origin<0)return p;const queue=[origin],depth=new Map([[origin,0]]);
-  let best=origin,score=-Infinity;
-  for(let i=0;i<queue.length;i++){
-    const id=queue[i],steps=depth.get(id),at=tileCenter(id);
-    const dx=at.x-p.x,dz=at.z-p.z;
-    const value=dx*direction.x+dz*direction.z-.6*Math.abs(dx*direction.z-dz*direction.x)-.055*steps;
-    if(value>score){score=value;best=id}
-    if(steps===24)continue;
-    for(const {id:next} of walkLinks[id])if(!depth.has(next)){depth.set(next,steps+1);queue.push(next)}
-  }
-  return tileCenter(best);
-}
+function navDistances(start,maxSteps=Infinity){const d=new Int32Array(navCount).fill(-1),q=new Int32Array(navCount);if(start<0)return {d,q,n:0};let n=1;d[start]=0;q[0]=start;for(let i=0;i<n;i++){const id=q[i];if(d[id]>=maxSteps)continue;for(const {id:j} of walkLinks[id])if(d[j]<0){d[j]=d[id]+1;q[n++]=j;}}return {d,q,n};}
+let tacticalPlayerField=null,tacticalAt=-1;
+function playerField(){if(!tacticalPlayerField||clock>=tacticalAt){tacticalPlayerField=navDistances(cell(p),60);tacticalAt=clock+.6;}return tacticalPlayerField;}
 function strategyTarget(h){
-  const gap=distance(h,p);
-  if(h.role==='chase'||gap<1.35)return p;
-  if(h.role==='flank'){
-    if(h.flankPoint&&(distance(h,h.flankPoint)<.4||distance(h.flankPoint,p)>11)){
-      h.flankPoint=null;h.closeUntil=clock+3.2;
-    }
-    if(clock<h.closeUntil)return p;
-    if(!h.flankPoint){
-      const lead=hunters[0],dx=p.x-lead.x,dz=p.z-lead.z,l=Math.hypot(dx,dz)||1;
-      const side=(h.x-p.x)*(-dz)+(h.z-p.z)*dx>=0?1:-1;
-      h.flankPoint=approachPoint({x:(.65*dx-side*.76*dz)/l,z:(.65*dz+side*.76*dx)/l});
-    }
-    return h.flankPoint;
-  }
-  const atPost=h.ambushPoint&&distance(h,h.ambushPoint)<.25;
-  if(atPost&&!h.waitUntil)h.waitUntil=clock+2.4;
-  const expired=h.waitUntil?clock>=h.waitUntil:clock>=h.planUntil;
-  if(!h.ambushPoint||expired){
-    h.ambushPoint=approachPoint(travelHeading);
-    h.waitUntil=0;h.planUntil=clock+Math.max(4,distance(h,h.ambushPoint)/dashSpeed+3);
-  }
-  return h.ambushPoint;
+ const gap=distance(h,p);if(h.role==='chase'||gap<1.5)return p;
+ if(h.tacticalPoint&&clock<(h.tacticalUntil||0)&&distance(p,h.tacticalPoint)<16&&(distance(h,h.tacticalPoint)>.45||h.role==='ambush'))return h.tacticalPoint;
+ const field=playerField(),own=navDistances(cell(h)),dir=travelHeading,view={x:Math.sin(angle),z:Math.cos(angle)};
+ const side=h.flankSide||(h.flankSide=((h.x-p.x)*dir.z-(h.z-p.z)*dir.x>=0?1:-1));
+ let best=null,bestScore=-Infinity;
+ for(let i=0;i<field.n;i+=3){const id=field.q[i],pd=field.d[id]*navStep,hd=own.d[id]*navStep;if(own.d[id]<0||pd<2.8||pd>18)continue;
+ const at=tileCenter(id),dx=at.x-p.x,dz=at.z-p.z,dist=Math.hypot(dx,dz);if(dist<2.7||dist>12)continue;
+ const ahead=dx*dir.x+dz*dir.z,lateral=(dx*dir.z-dz*dir.x)*side;
+ if(h.role==='flank'&&(lateral<1.2||ahead<-.9))continue;if(h.role==='ambush'&&ahead<2.2)continue;
+ const exposed=dx*view.x+dz*view.z>dist*.5&&clearLine(p,at);
+ const separation=Math.min(8,...hunters.filter(o=>o!==h).map(o=>distance(at,o.tacticalPoint||o)));
+ const timing=Math.max(0,hd/enemySpeed(gap)-pd/walkSpeed);
+ const value=h.role==='flank'?2.1*lateral+.72*ahead-1.5*Math.abs(ahead-2.5):2.45*ahead-.48*Math.abs(lateral);
+ const score=value+separation*.65-(exposed?5:0)-timing*3.6-hd*.10-Math.abs(dist-(h.role==='flank'?5.5:8))*.8;
+ if(score>bestScore){bestScore=score;best=at;}}
+ if(!best)for(let i=0;i<field.n;i+=4){const id=field.q[i],at=tileCenter(id),dx=at.x-p.x,dz=at.z-p.z,dist=Math.hypot(dx,dz),ahead=dx*dir.x+dz*dir.z,lat=(dx*dir.z-dz*dir.x)*side;if(own.d[id]<0||dist<2.4||dist>11||ahead<-.5)continue;const score=2*ahead+(h.role==='flank'?lat:0)-own.d[id]*navStep*.35;if(score>bestScore){bestScore=score;best=at;}}
+ h.tacticalPoint=best||p;h.tacticalUntil=clock+(h.role==='ambush'?2.6:1.35);return h.tacticalPoint;
 }
 function nextWaypoint(h,goal){
   if(clearPassage(h,goal))return goal;
@@ -211,11 +195,33 @@ function nextWaypoint(h,goal){
   for(let i=Math.min(h.route.length-1,24);i>0;i--)if(clearPassage(h,h.route[i],.18)){h.route.splice(0,i);break}
   return h.route[0]||h;
 }
-// Project the statue bounds into the very same camera frustum used by WebGL. Occluders deliberately do not participate.
-function inFrame(monster){let dx=monster.x-p.x,dz=monster.z-p.z,f=dx*Math.sin(angle)+dz*Math.cos(angle),side=dx*Math.cos(angle)-dz*Math.sin(angle),aspect=canvas.clientWidth/canvas.clientHeight;
-let depths=[-.74,statueHeight-.74].map(y=>f*Math.cos(pitch)+y*Math.sin(pitch)),top=(statueHeight-.74)*Math.cos(pitch)-f*Math.sin(pitch),bottom=-.74*Math.cos(pitch)-f*Math.sin(pitch),far=Math.max(...depths)+.27;
-return far>.032&&Math.abs(side)<=far*aspect/1.48+.48&&bottom<=far/1.48&&top>=-far/1.48}
-function pursue(monster,dt){if(Math.hypot(monster.x-p.x,monster.z-p.z)<.40&&clearLine(monster,p)){caught();return}const visible=inFrame(monster);if(!monster.frozen||!visible)monster.face=Math.atan2(monster.x-p.x,monster.z-p.z);
+// Exact frustum planes of the renderer; no padded viewing angle.
+function playCamera(){const w=prefs.bob*stepWeight,side=.014*w*Math.sin(phase*.5);return {pos:[p.x+side*Math.cos(angle),.74+Math.sin(phase)*.022*w,p.z-side*Math.sin(angle)],pitch:pitch+.004*w*Math.sin(phase)};}
+const visionMeshes=new Map();
+function visionMesh(key){if(visionMeshes.has(key))return visionMeshes.get(key);const m=geom[key],pts=[],seen=new Set(),lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];for(let i=0;i<m.length;i+=7){const v=[m[i],m[i+1],m[i+2]];for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],v[k]);hi[k]=Math.max(hi[k],v[k]);}const id=v.map(x=>Math.round(x*45)).join(',');if(!seen.has(id)){seen.add(id);pts.push(v)}}const data={m,pts,lo,hi};visionMeshes.set(key,data);return data;}
+function projectPoint(x,y,z,cam,yaw,tilt,aspect){const dx=x-cam[0],dy=y-cam[1],dz=z-cam[2],sn=Math.sin(yaw),cs=Math.cos(yaw),f=dx*sn+dz*cs,Z=f*Math.cos(tilt)+dy*Math.sin(tilt),X=(dx*cs-dz*sn)*1.48/aspect,Y=(dy*Math.cos(tilt)-f*Math.sin(tilt))*1.48;return [X,Y,Z,x,y,z];}
+const clipPlanes=[v=>v[2]-.032,v=>40-v[2],v=>v[2]-v[0],v=>v[2]+v[0],v=>v[2]-v[1],v=>v[2]+v[1]];
+const pointOnScreen=v=>clipPlanes.every(fn=>fn(v)>=-1e-7);
+function rayRect(cam,x,z,r){let a=0,b=1;for(const [o,d,lo,hi] of [[cam[0],x-cam[0],r[0],r[2]],[cam[2],z-cam[2],r[1],r[3]]]){if(Math.abs(d)<1e-9){if(o<lo||o>hi)return false;continue}const l=(lo-o)/d,h=(hi-o)/d;a=Math.max(a,Math.min(l,h));b=Math.min(b,Math.max(l,h));if(a>b)return false;}return b>1e-5&&a<.99999;}
+function inFrame(monster){
+ const {pos:cam,pitch:tilt}=playCamera(),aspect=Math.max(1,canvas.clientWidth)/Math.max(1,canvas.clientHeight);
+ const blockers=collisionWalls.filter(r=>r[2]>=Math.min(cam[0],monster.x-.6)&&r[0]<=Math.max(cam[0],monster.x+.6)&&r[3]>=Math.min(cam[2],monster.z-.6)&&r[1]<=Math.max(cam[2],monster.z+.6));
+ const visible=v=>pointOnScreen(v)&&!blockers.some(r=>rayRect(cam,v[3],v[5],r));
+ for(const [key,rotation] of [['smallpose'+monster.pose,monster.heading],['smallhead'+monster.expression,monster.face]]){
+  const {m,pts,lo,hi}=visionMesh(key),sr=Math.sin(rotation),cr=Math.cos(rotation);
+  const project=v=>projectPoint(monster.x+v[0]*cr+v[2]*sr,v[1],monster.z-v[0]*sr+v[2]*cr,cam,angle,tilt,aspect);
+  const corners=[];for(const x of [lo[0],hi[0]])for(const y of [lo[1],hi[1]])for(const z of [lo[2],hi[2]])corners.push(project([x,y,z]));
+  if(clipPlanes.some(fn=>corners.every(v=>fn(v)<0)))continue;
+  if(blockers.some(r=>corners.every(v=>rayRect(cam,v[3],v[5],r))))continue;
+  if(pts.some(v=>visible(project(v))))return true;
+  if(clipPlanes.some(fn=>corners.some(v=>fn(v)<0)))for(let k=0;k<m.length;k+=21){
+   let poly=[project(m.subarray(k,k+3)),project(m.subarray(k+7,k+10)),project(m.subarray(k+14,k+17))];
+   for(const fn of clipPlanes){if(!poly.length)break;const out=[];for(let n=0;n<poly.length;n++){const u=poly[n],v=poly[(n+1)%poly.length],du=fn(u),dv=fn(v);if(du>=0)out.push(u);if((du>=0)!==(dv>=0)){const t=du/(du-dv);out.push(u.map((x,i)=>x+(v[i]-x)*t));}}poly=out;}
+   if(poly.some(visible))return true;
+  }
+ }return false;
+}
+function pursue(monster,dt){if(Math.hypot(monster.x-p.x,monster.z-p.z)<.40&&clearLine(monster,p)){caught();return}if(!monster.frozen)monster.face=Math.atan2(monster.x-p.x,monster.z-p.z);const visible=inFrame(monster);if(!visible)monster.face=Math.atan2(monster.x-p.x,monster.z-p.z);
 if(visible){
   if(!monster.frozen){
     monster.pose=(monster.pose+1+Math.floor(Math.random()*3))%4;
@@ -280,7 +286,7 @@ if(detector.status==='active'||(devPreview&&prefs.devRadar)){
   for(const h of hunters){g.beginPath();g.arc(xx(h.x),yy(h.z),6,0,2*Math.PI);g.fillStyle='#ff514a';g.fill();g.strokeStyle='#31100e';g.lineWidth=2;g.stroke()}
 }
 g.fillStyle=count()===switches.length?'#abf9c2':'#aaaea3';g.fillRect(xx(gate.x)-6,yy(gate.z)-3,12,6);g.fillStyle='#eee9d9';g.font='bold 13px monospace';g.fillText('N',7,14);if(devPreview&&prefs.devRadar){g.fillStyle='#ffb76a';g.fillText('DEV RADAR',155,14)}g.save();g.translate(xx(p.x),yy(p.z));g.rotate(angle);g.beginPath();g.moveTo(0,-9);g.lineTo(5,5);g.lineTo(0,3);g.lineTo(-5,5);g.closePath();g.fill();g.restore()}
-function frame(t){let dt=Math.min(.06,(t-last)/1000);last=t;if(state==='play'){update(dt);if(state==='play'){for(const voice of activeSteps)positionStep(voice);const w=prefs.bob*stepWeight,side=.014*w*Math.sin(phase*.5);world([p.x+side*Math.cos(angle),.74+Math.sin(phase)*.022*w,p.z-side*Math.sin(angle)],angle,pitch+.004*w*Math.sin(phase),hunters,switches,false,clock);mini()}}if(state==='scare'){scareTime+=dt;let rush=.24+.94*Math.exp(-scareTime*10),shake=Math.exp(-scareTime*5)*.03;world([15.5+Math.sin(scareTime*70)*shake,1.76,6-rush-.15],0,-.025,[{x:15.5,z:6,heading:0,pose:2,face:0,expression:2,jumpscare:true}],[],true,0,true);if(scareTime>=1.20)end(false)}requestAnimationFrame(frame)}requestAnimationFrame(frame);
+function frame(t){let dt=Math.min(.06,(t-last)/1000);last=t;if(state==='play'){update(dt);if(state==='play'){for(const voice of activeSteps)positionStep(voice);const cam=playCamera();world(cam.pos,angle,cam.pitch,hunters,switches,false,clock);mini()}}if(state==='scare'){scareTime+=dt;let rush=.24+.94*Math.exp(-scareTime*10),shake=Math.exp(-scareTime*5)*.03;world([15.5+Math.sin(scareTime*70)*shake,1.76,6-rush-.15],0,-.025,[{x:15.5,z:6,heading:0,pose:2,face:0,expression:2,jumpscare:true}],[],true,0,true);if(scareTime>=1.20)end(false)}requestAnimationFrame(frame)}requestAnimationFrame(frame);
 
 
 /* Model inspection uses exactly the portrait meshes and shader of the game, not images. */
