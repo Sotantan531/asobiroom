@@ -421,16 +421,51 @@ warned=trap==='warning';
 planBudget=960;for(const hunter of hunters){pursue(hunter,dt);if(state!=='play')return}updateDetector();let target=near();$('#hint').textContent=warned?'⚠ 足元に針！　床板から離れろ':target?'鉄門：残り '+(switches.length-count())+' 個':''}
 // Cache the immutable garden layout; redraw live player/detector/switch markers separately.
 let miniBackground=null;
-function mini(){let el=$('#mapview'),g=el.getContext('2d');if(el.width!==280)el.width=el.height=280;let k=248/gardenSize,ox=16,oy=264,xx=x=>ox+x*k,yy=z=>oy-z*k;
-if(!miniBackground){miniBackground=document.createElement('canvas');miniBackground.width=miniBackground.height=280;const bg=miniBackground.getContext('2d');bg.fillStyle='#0c1411cf';bg.fillRect(0,0,280,280);bg.fillStyle='#26332c';bg.fillRect(xx(.32*mapScale),yy(gardenDepth),45.66*mapScale*k,(gardenDepth-.32*mapScale)*k);bg.fillStyle='#8fae94';for(const [a,b,c,d] of walls)bg.fillRect(xx(a),yy(d),Math.max(.9,(c-a)*k),Math.max(.9,(d-b)*k));for(const prop of gardenProps){const [a,b,c,d]=prop.rect.map(v=>v*mapScale);bg.fillStyle=prop.kind==='fountain'?'#67b8d6':'#6c8585';bg.fillRect(xx(a),yy(d),(c-a)*k,(d-b)*k);if(prop.kind==='fountain'){bg.strokeStyle='#a4cfdf';bg.lineWidth=1;bg.strokeRect(xx(a),yy(d),(c-a)*k,(d-b)*k);}}}
-g.clearRect(0,0,280,280);g.drawImage(miniBackground,0,0);for(let s of switches){if(s.on)continue;g.fillStyle='#ffbd61';g.beginPath();g.moveTo(xx(s.x),yy(s.z)-4);g.lineTo(xx(s.x)+4,yy(s.z));g.lineTo(xx(s.x),yy(s.z)+4);g.lineTo(xx(s.x)-4,yy(s.z));g.closePath();g.fill()}if(detector.status==='ground'){
-  const x=xx(detector.x),y=yy(detector.z);
-  g.fillStyle='#65f3f2';g.beginPath();g.moveTo(x,y-7);g.lineTo(x+7,y);g.lineTo(x,y+7);g.lineTo(x-7,y);g.fill();
+// Heading-up, player-centred local radar. Positive world Z is forward at yaw zero.
+const miniSize=280,miniCenter=140,miniRadius=135,miniRange=6.5,miniScale=miniRadius/miniRange;
+function miniPoint(x,z,origin,yaw){const dx=x-origin.x,dz=z-origin.z,{right,front}=relativeSound(dx,dz,yaw);return {x:miniCenter+right*miniScale,y:miniCenter-front*miniScale};}
+function nearestShard(origin,items){let best=null,dist=Infinity;for(const s of items){if(s.on)continue;const d=Math.hypot(s.x-origin.x,s.z-origin.z);if(d<dist){dist=d;best=s;}}return best;}
+function shardArcAngle(origin,yaw,items){const target=nearestShard(origin,items);if(!target)return null;const {right,front}=relativeSound(target.x-origin.x,target.z-origin.z,yaw);return Math.atan2(-front,right);}
+function mini(){
+ const el=$('#mapview'),g=el.getContext('2d');if(el.width!==miniSize||el.height!==miniSize)el.width=el.height=miniSize;
+ const C=miniCenter,R=miniRadius,k=miniScale;
+ // Cache the whole layout once at local-map resolution, then rotate and crop it.
+ if(!miniBackground){
+  miniBackground=document.createElement('canvas');miniBackground.width=Math.ceil(gardenSize*k);miniBackground.height=Math.ceil(gardenDepth*k);
+  const bg=miniBackground.getContext('2d'),yy=z=>miniBackground.height-z*k;
+  bg.fillStyle='#29392f';bg.fillRect(.32*mapScale*k,yy(gardenDepth),45.66*mapScale*k,(gardenDepth-.32*mapScale)*k);
+  bg.fillStyle='#9aaf9c';for(const [a,b,c,d] of walls)bg.fillRect(a*k,yy(d),Math.max(1,(c-a)*k),Math.max(1,(d-b)*k));
+  for(const prop of gardenProps){const [a,b,c,d]=prop.rect.map(v=>v*mapScale);bg.fillStyle=prop.kind==='fountain'?'#67b8d6':'#6c8585';bg.fillRect(a*k,yy(d),(c-a)*k,(d-b)*k);}
+ }
+ g.clearRect(0,0,miniSize,miniSize);
+ g.save();g.beginPath();g.arc(C,C,R,0,Math.PI*2);g.clip();
+ g.fillStyle='#071510ed';g.fillRect(0,0,miniSize,miniSize);
+ g.save();g.translate(C,C);g.rotate(-angle);g.drawImage(miniBackground,-p.x*k,-(miniBackground.height-p.z*k));g.restore();
+ const point=(x,z)=>miniPoint(x,z,p,angle);
+ const local=q=>Math.hypot(q.x-C,q.y-C)<R+9;
+ const diamond=(q,r,color)=>{g.fillStyle=color;g.beginPath();g.moveTo(q.x,q.y-r);g.lineTo(q.x+r,q.y);g.lineTo(q.x,q.y+r);g.lineTo(q.x-r,q.y);g.closePath();g.fill();};
+ for(const s of switches){if(s.on)continue;const q=point(s.x,s.z);if(local(q))diamond(q,5,'#ffbd61');}
+ if(detector.status==='ground'){const q=point(detector.x,detector.z);if(local(q))diamond(q,7,'#65f3f2');}
+ if(detector.status==='active'||(devPreview&&prefs.devRadar)){
+  for(const h of hunters){const q=point(h.x,h.z);if(!local(q))continue;g.beginPath();g.arc(q.x,q.y,6,0,Math.PI*2);g.fillStyle=devPreview&&prefs.devRadar?(h.frozen?'#8cc9ff':h.motion==='REPLAN'?'#ffcc58':'#ff514a'):'#ff514a';g.fill();g.strokeStyle='#31100e';g.lineWidth=2;g.stroke();
+   if(devPreview&&prefs.devRadar){g.font='bold 10px monospace';g.fillStyle='#fff';g.fillText(h.frozen?'V':h.motion==='REPLAN'?'R':'M',q.x+8,q.y-5);}
+  }
+ }
+ const exit=point(gate.x,gate.z);if(local(exit)){g.save();g.translate(exit.x,exit.y);g.rotate(-angle);g.fillStyle=count()===switches.length?'#abf9c2':'#aaaea3';g.fillRect(-8,-3,16,6);g.restore();}
+ // Local radar grid rings and fixed heading-up player arrow.
+ g.strokeStyle='#d3e8d121';g.lineWidth=1;for(const r of [R*.46,R*.76]){g.beginPath();g.arc(C,C,r,0,Math.PI*2);g.stroke();}
+ g.fillStyle='#06120fd9';g.beginPath();g.arc(C,C,24,0,Math.PI*2);g.fill();
+ g.strokeStyle='#e5f2e756';g.lineWidth=2;g.beginPath();g.arc(C,C,20,0,Math.PI*2);g.stroke();
+ const arc=shardArcAngle(p,angle,switches);
+ if(arc!==null){g.save();g.strokeStyle='#ffe36a';g.lineWidth=5;g.lineCap='round';g.shadowColor='#ffd440';g.shadowBlur=12;g.beginPath();g.arc(C,C,20,arc-Math.PI/6,arc+Math.PI/6);g.stroke();g.shadowBlur=0;g.strokeStyle='#fff3ab';g.lineWidth=2;g.stroke();g.restore();}
+ g.fillStyle='#eafff3';g.beginPath();g.moveTo(C,C-11);g.lineTo(C+7,C+7);g.lineTo(C,C+3);g.lineTo(C-7,C+7);g.closePath();g.fill();
+ g.restore();
+ g.beginPath();g.arc(C,C,R,0,Math.PI*2);g.strokeStyle='#a1bdabbd';g.lineWidth=3;g.stroke();
+ // Compass N follows world north, while player heading stays up.
+ const nx=C-Math.sin(angle)*(R-13),ny=C-Math.cos(angle)*(R-13);
+ g.fillStyle='#102017e6';g.beginPath();g.arc(nx,ny,10,0,Math.PI*2);g.fill();
+ g.fillStyle='#f0eade';g.font='bold 13px monospace';g.textAlign='center';g.textBaseline='middle';g.fillText('N',nx,ny);g.textAlign='start';g.textBaseline='alphabetic';
 }
-if(detector.status==='active'||(devPreview&&prefs.devRadar)){
-  for(const h of hunters){g.beginPath();g.arc(xx(h.x),yy(h.z),6,0,2*Math.PI);g.fillStyle=devPreview&&prefs.devRadar?(h.frozen?'#8cc9ff':h.motion==='REPLAN'?'#ffcc58':'#ff514a'):'#ff514a';g.fill();g.strokeStyle='#31100e';g.lineWidth=2;g.stroke();if(devPreview&&prefs.devRadar){g.font='bold 9px monospace';g.fillStyle='#fff';g.fillText(h.frozen?'V':h.motion==='REPLAN'?'R':'M',xx(h.x)+7,yy(h.z)-5)}}
-}
-g.fillStyle=count()===switches.length?'#abf9c2':'#aaaea3';g.fillRect(xx(gate.x)-6,yy(gate.z)-3,12,6);g.fillStyle='#eee9d9';g.font='bold 13px monospace';g.fillText('N',7,14);if(devPreview&&prefs.devRadar){g.fillStyle='#ffb76a';g.fillText('V:視野 M:移動 R:再探索',105,14)}g.save();g.translate(xx(p.x),yy(p.z));g.rotate(angle);g.beginPath();g.moveTo(0,-9);g.lineTo(5,5);g.lineTo(0,3);g.lineTo(-5,5);g.closePath();g.fill();g.restore()}
 function frame(t){let dt=Math.min(.06,(t-last)/1000);last=t;if(state==='play'){update(dt);if(state==='play'){for(const voice of activeSteps)positionStep(voice);const cam=playCamera();world(cam.pos,angle,cam.pitch,hunters,switches,false,clock);mini()}}if(state==='scare'){scareTime+=dt;let rush=.24+.94*Math.exp(-scareTime*10),shake=Math.exp(-scareTime*5)*.03;world([15.5+Math.sin(scareTime*70)*shake,1.76,6-rush-.15],0,-.025,[{x:15.5,z:6,heading:0,pose:2,face:0,expression:2,jumpscare:true}],[],true,0,true);if(scareTime>=1.20)end(false)}requestAnimationFrame(frame)}requestAnimationFrame(frame);
 
 
