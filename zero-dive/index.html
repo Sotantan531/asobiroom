@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="ja"><head><style id="asobi-first-paint">html[data-asobi-boot]{background:#071a35;color:#e5effb}html[data-asobi-boot] body{visibility:hidden!important;opacity:0!important;pointer-events:none!important}html[data-asobi-boot]::before{content:"asobiroom · 読み込み中";position:fixed;inset:0;display:grid;place-items:center;font:700 14px system-ui,sans-serif;letter-spacing:.08em;pointer-events:none;z-index:2147483647}</style><script>(()=>{const root=document.documentElement;root.setAttribute('data-asobi-boot','');let ready=false,pending=0,finished=false;
+<html lang="ja"><head><meta charset="utf-8"><style id="asobi-first-paint">html[data-asobi-boot]{background:#071a35;color:#e5effb}html[data-asobi-boot] body{visibility:hidden!important;opacity:0!important;pointer-events:none!important}html[data-asobi-boot]::before{content:"asobiroom · 読み込み中";position:fixed;inset:0;display:grid;place-items:center;font:700 14px system-ui,sans-serif;letter-spacing:.08em;pointer-events:none;z-index:2147483647}</style><script>(()=>{const root=document.documentElement;root.setAttribute('data-asobi-boot','');let ready=false,pending=0,finished=false;
 const release=()=>{if(finished)return;finished=true;root.removeAttribute('data-asobi-boot');clearTimeout(deadline);};
 const check=()=>{if(ready&&!pending)release();};
 const deadline=setTimeout(release,4500);
 window.asobiBootWait=promise=>{if(finished)return promise;pending++;Promise.resolve(promise).then(()=>{pending--;check()},()=>{pending--;check()});return promise;};
 const onReady=()=>{setTimeout(()=>{ready=true;check()},0);};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',onReady,{once:true});else onReady();
-})();</script><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+})();</script>
 
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="stylesheet" href="/game-home.css?v=b215bd3748e2">

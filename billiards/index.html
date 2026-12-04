@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ja">
-<head><style id="asobi-first-paint">html[data-asobi-boot]{background:#071a1a;color:#e5effb}html[data-asobi-boot] body{visibility:hidden!important;opacity:0!important;pointer-events:none!important}html[data-asobi-boot]::before{content:"asobiroom · 読み込み中";position:fixed;inset:0;display:grid;place-items:center;font:700 14px system-ui,sans-serif;letter-spacing:.08em;pointer-events:none;z-index:2147483647}</style><script>(()=>{const root=document.documentElement;root.setAttribute('data-asobi-boot','');let ready=false,pending=0,finished=false;
+<head><meta charset="utf-8"><style id="asobi-first-paint">html[data-asobi-boot]{background:#071a1a;color:#e5effb}html[data-asobi-boot] body{visibility:hidden!important;opacity:0!important;pointer-events:none!important}html[data-asobi-boot]::before{content:"asobiroom · 読み込み中";position:fixed;inset:0;display:grid;place-items:center;font:700 14px system-ui,sans-serif;letter-spacing:.08em;pointer-events:none;z-index:2147483647}</style><script>(()=>{const root=document.documentElement;root.setAttribute('data-asobi-boot','');let ready=false,pending=0,finished=false;
 const release=()=>{if(finished)return;finished=true;root.removeAttribute('data-asobi-boot');clearTimeout(deadline);};
 const check=()=>{if(ready&&!pending)release();};
 const deadline=setTimeout(release,4500);
@@ -8,7 +8,7 @@ window.asobiBootWait=promise=>{if(finished)return promise;pending++;Promise.reso
 const onReady=()=>{setTimeout(()=>{ready=true;check()},0);};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',onReady,{once:true});else onReady();
 })();</script>
-  <meta charset="utf-8">
+  
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#071a1a">
   <meta name="description" content="asobiroom BILLIARDS CLUB — ショット時に見やすい俯瞰視点へ切り替わる3Dビリヤード。8ボール・9ボール、CPU戦・ローカル2人対戦、スピンとキュー操作。">

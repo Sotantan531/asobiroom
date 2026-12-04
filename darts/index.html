@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ja">
-<head><style id="asobi-first-paint">html[data-asobi-boot]{background:#101c27;color:#e5effb}html[data-asobi-boot] body{visibility:hidden!important;opacity:0!important;pointer-events:none!important}html[data-asobi-boot]::before{content:"asobiroom · 読み込み中";position:fixed;inset:0;display:grid;place-items:center;font:700 14px system-ui,sans-serif;letter-spacing:.08em;pointer-events:none;z-index:2147483647}</style><script>(()=>{const root=document.documentElement;root.setAttribute('data-asobi-boot','');let ready=false,pending=0,finished=false;
+<head><meta charset="utf-8"><style id="asobi-first-paint">html[data-asobi-boot]{background:#101c27;color:#e5effb}html[data-asobi-boot] body{visibility:hidden!important;opacity:0!important;pointer-events:none!important}html[data-asobi-boot]::before{content:"asobiroom · 読み込み中";position:fixed;inset:0;display:grid;place-items:center;font:700 14px system-ui,sans-serif;letter-spacing:.08em;pointer-events:none;z-index:2147483647}</style><script>(()=>{const root=document.documentElement;root.setAttribute('data-asobi-boot','');let ready=false,pending=0,finished=false;
 const release=()=>{if(finished)return;finished=true;root.removeAttribute('data-asobi-boot');clearTimeout(deadline);};
 const check=()=>{if(ready&&!pending)release();};
 const deadline=setTimeout(release,4500);
@@ -8,7 +8,7 @@ window.asobiBootWait=promise=>{if(finished)return promise;pending++;Promise.reso
 const onReady=()=>{setTimeout(()=>{ready=true;check()},0);};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',onReady,{once:true});else onReady();
 })();</script>
-  <meta charset="utf-8">
+  
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <link rel="icon" type="image/png" href="/icon-192.png">
   <link rel="canonical" href="https://asobiroom.net/darts/"><meta name="description" content="スワイプで矢を投げ、01やクリケット、カウントアップなど多彩なルールで遊ぶブラウザダーツ。"><style>.asobi-guide-link{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;font:600 11px/1.25 system-ui,sans-serif;padding:3px 6px;border-radius:5px;background:#fff;color:#26334f;text-decoration:underline;text-underline-offset:2px;border:1px solid #b5bdcc;flex-shrink:0}.asobi-guide-link:focus-visible{outline:2px solid #3074db;outline-offset:2px}</style><title>FLIGHTLINE DARTS | asobiroom</title>
