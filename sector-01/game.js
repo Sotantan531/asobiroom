@@ -266,3 +266,21 @@ if(detector.status==='active'){
 }
 g.fillStyle=count()===switches.length?'#abf9c2':'#aaaea3';g.fillRect(xx(gate.x)-6,yy(gate.z)-3,12,6);g.fillStyle='#eee9d9';g.font='bold 13px monospace';g.fillText('N',7,14);g.save();g.translate(xx(p.x),yy(p.z));g.rotate(angle);g.beginPath();g.moveTo(0,-9);g.lineTo(5,5);g.lineTo(0,3);g.lineTo(-5,5);g.closePath();g.fill();g.restore()}
 function frame(t){let dt=Math.min(.06,(t-last)/1000);last=t;if(state==='play'){update(dt);if(state==='play'){const w=prefs.bob*stepWeight,side=.014*w*Math.sin(phase*.5);world([p.x+side*Math.cos(angle),.74+Math.sin(phase)*.022*w,p.z-side*Math.sin(angle)],angle,pitch+.004*w*Math.sin(phase),hunters,switches,false,clock);mini()}}if(state==='scare'){scareTime+=dt;let rush=.24+.94*Math.exp(-scareTime*10),shake=Math.exp(-scareTime*5)*.03;world([15.5+Math.sin(scareTime*70)*shake,1.76,6-rush-.15],0,-.025,[{x:15.5,z:6,heading:0,pose:2,face:0,expression:2}],[],true);if(scareTime>=1.20)end(false)}requestAnimationFrame(frame)}requestAnimationFrame(frame);
+
+
+/* Model inspection uses exactly the portrait meshes and shader of the game, not images. */
+if(new URLSearchParams(location.search).get('model')==='1'){
+ state='model';$('#menu').hidden=true;$('#hud').hidden=true;document.body.classList.add('statue-inspector');
+ const panel=document.createElement('section');panel.id='modelViewer';panel.setAttribute('aria-label','石像3Dモデルの確認');
+ panel.innerHTML='<div class="model-title"><span>SECTOR 01 / MODEL INSPECTION</span><h1>風化した石像</h1><a href="'+location.pathname+'">ゲームへ戻る</a></div><div class="model-controls"><label>ポーズ<select id="modelPose"><option value="0">静かな哀悼</option><option value="1">両手を差し出す</option><option value="2">俯き・胸に手</option><option value="3">片手の誘い</option></select></label><label>表情<select id="modelFace"><option value="0">虚ろな目</option><option value="1">微笑み</option><option value="2">見開いた目</option><option value="3">睨む視線</option></select></label><label>回転<input id="modelOrbit" type="range" min="-180" max="180" value="0" aria-label="回転"></label><label>拡大<input id="modelZoom" type="range" min="0" max="100" value="0" aria-label="拡大"></label><div class="model-actions"><button id="modelRandom">ランダム</button><button id="modelReset">正面に戻す</button></div><p>ドラッグで回転 · 実際のゲーム用メッシュ（高精細表示）</p></div>';
+ document.body.append(panel);const pose=$('#modelPose'),face=$('#modelFace'),orbit=$('#modelOrbit'),zoom=$('#modelZoom');
+ let pending=false;function paintModel(){pending=false;const a=Number(orbit.value)*Math.PI/180,z=Number(zoom.value)/100,r=3.0-1.65*z,y=1.02+.65*z,cx=Math.sin(a)*r,cz=-Math.cos(a)*r;world([cx,y,cz],Math.atan2(-cx,-cz),0,[{x:0,z:0,heading:0,face:0,pose:Number(pose.value),expression:Number(face.value)}],[],true,0,true);}
+ const redraw=()=>{if(!pending){pending=true;requestAnimationFrame(paintModel)}};
+ for(const el of [pose,face,orbit,zoom])el.addEventListener('input',redraw);
+ $('#modelRandom').onclick=()=>{pose.value=(Number(pose.value)+1+Math.floor(Math.random()*3))%4;face.value=(Number(face.value)+1+Math.floor(Math.random()*3))%4;redraw()};
+ $('#modelReset').onclick=()=>{orbit.value=0;zoom.value=0;redraw()};
+ let drag=null;canvas.addEventListener('pointerdown',e=>{drag={id:e.pointerId,x:e.clientX,start:Number(orbit.value)};canvas.setPointerCapture(e.pointerId)});
+ canvas.addEventListener('pointermove',e=>{if(drag?.id!==e.pointerId)return;orbit.value=((drag.start+(e.clientX-drag.x)*.6+540)%360)-180;redraw()});
+ for(const ev of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(ev,()=>{drag=null});
+ window.addEventListener('resize',redraw);redraw();
+}
