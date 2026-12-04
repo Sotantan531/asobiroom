@@ -9,17 +9,12 @@ function trapPhase(plate, time) {
   return {height, warning: t >= warningStart && t < riseStart, dangerous: height > .23};
 }
 function resetTraps(switches) {
-  plates = [];
-  function place(x,z) {
-    if (!free(x,z) || plates.some(s=>s.x===x && s.z===z)) return;
-    plates.push({x,z,offset:(plates.length*1.87)%trapPeriod});
-  }
-  for(const [x,z] of trapSites)place(x,z);
+  plates = trapSites.map((s,index)=>({...s,index,offset:(index*1.87)%trapPeriod}));
 }
 function tickTraps(player,time) {
   let warning = false;
   for (const s of plates) {
-    if (Math.abs(s.x-player.x)>.51 || Math.abs(s.z-player.z)>.51) continue;
+    if (Math.abs(s.x-player.x)>s.halfX || Math.abs(s.z-player.z)>s.halfZ) continue;
     const phase = trapPhase(s,time);
     if (phase.dangerous) return 'hit';
     if (phase.warning || phase.height>0) warning = true;
