@@ -2,7 +2,7 @@ const walkSpeed=1.75, dashSpeed=3.1;
 const $=s=>document.querySelector(s),canvas=$('#world'),dialog=$('dialog');
 let p,hunters=[],state='menu',switches=[],clock=0,angle=0,pitch=0,last=0,foot=0,notice=0,sound=true,ac,moveX=0,moveY=0,stickID=null,lookID=null,lastX,lastY,phase=0,keys={},scareTime=0;
 const world=renderer(canvas),cover=renderer($('#cover'));
-function titleArt(){cover?.([15.32,1.56,4.98],.10,-.06,[{x:15.65,z:6.24,heading:.12}],[],true)}
+function titleArt(){cover?.([15.32,1.45,4.5],.10,-.06,[{x:15.65,z:6.6,heading:.12}],[],true,0,true)}
 requestAnimationFrame(titleArt);window.addEventListener('resize',()=>{if(state==='menu')titleArt()});
 let gardenWind,gardenWindGain;
 function wind(active){
@@ -57,18 +57,12 @@ function dash(){
 $('#run').addEventListener('pointerdown',e=>{if(e.button!==0)return;e.preventDefault();e.stopPropagation();dash();});
 $('#run').onclick=e=>{if(e.detail===0)dash();};
 
-$('#guide').onclick=()=>openModal('庭園での生存手順','庭園図は北が上。白い矢印があなた、琥珀色の点が未点灯のスイッチです。すべてを好きな順に灯して、北の鉄門を開けてください。水色の◆は探知器です。拾ったあと、Rキーか探知ボタンで1回だけ、30秒間石像の位置を表示できます。<br><br>難易度によって石像の速さとスイッチの数、霧の濃さが変わります。1体は最短経路を詰め、1体は側面から回り込み、1体は移動方向の先で待ち伏せます。壁や生垣を挟んでいても、こちらが向いている方の石像は止まります。視界の外にいる石像は、そのまま追ってきます。庭園に立つ黒い石像は動きません。<br><br>床板の縁が赤く光ったら針が出る合図です。針は庭園に設置された床板から周期的に突き出します。スイッチや鉄門は正面に捉えて操作してください。<br><br>ダッシュは3秒間加速し、終了から6秒で再使用できます。<br><br><b>PC</b>　WASDで移動、画面クリック後マウスまたは左右キーで見回す。Shiftでダッシュ、Eで操作。<br><b>スマホ</b>　スティックで移動、空いている場所をスワイプして視点操作。「ダッシュ」をタップ。','閉じる',()=>{},false);
-function sampleSwitches(){let result=[];for(let [a,b,c,d] of [[2,17,2,16],[25,41,3,18],[2,18,25,41],[25,41,25,41]]){let options=[];for(let x=a;x<=b;x++)for(let z=c;z<=d;z++)if(free(x,z)&&Math.hypot(x+.5-spawn.x,z+.5-spawn.z)>2&&[[1,0],[-1,0],[0,1],[0,-1]].some(([i,j])=>free(x+i,z+j)))options.push({x:x+.5,z:z+.5,on:false});result.push(options[Math.floor(Math.random()*options.length)])}const needed=levels[prefs.level].count;
-if(needed===3)result.splice(Math.floor(Math.random()*4),1);
-while(result.length<needed){
- const options=grid.flatMap((row,z)=>row.map((_,x)=>({x:x+.5,z:z+.5,on:false}))).filter(s=>free(s.x,s.z)&&distance(s,spawn)>4&&distance(s,gate)>2&&result.every(o=>distance(s,o)>5));
- result.push(options[Math.floor(Math.random()*options.length)]);
-}
-return result}
+$('#guide').onclick=()=>openModal('庭園での生存手順','庭園図は北が上。白い矢印があなた、黄色の◆が封印の欠片。6個すべてに近づいて回収し、下中央の鉄門に戻ると脱出できます。水色の◆は探知器。拾ったあと、Rキーか探知ボタンで1回だけ30秒間石像の位置を表示できます。<br><br>難易度によって石像の速さと霧の濃さが変わります。3体は追跡・回り込み・待ち伏せをします。こちらが向いている方の石像は止まります。<br><br>赤く光る床板から針が出るので注意。ダッシュは3秒間加速し、終了から6秒で再使用できます。<br><br><b>PC</b>　WASDで移動、マウスまたは左右キーで視点操作、Shiftでダッシュ。<br><b>スマホ</b>　スティックで移動、空いている場所をスワイプして視点操作。欠片は触れるだけで回収。','閉じる',()=>{},false);
+function sampleSwitches(){return shardSites.map(([x,z])=>({x,z,on:false}))}
 let warned=false,travelHeading={x:0,z:1};
 let detector={status:'spent'};
 function resetDetector(){
-  const sites=[[9.5,5.5],[16.5,7.5],[19.5,6.5],[11.5,9.5]];
+  const sites=detectorSites;
   const choices=sites.filter(([x,z])=>free(x,z)&&!switches.some(s=>s.x===x&&s.z===z)&&!plates.some(s=>s.x===x&&s.z===z));
   const [x,z]=choices[Math.floor(Math.random()*choices.length)];
   detector={x,z,status:'ground',expires:0};
@@ -93,73 +87,62 @@ function updateDetector(){
   updateDetectorUI();
 }
 $('#detect').onclick=activateDetector;
-function start(){if(!world){openModal('3D描画を開始できません','WebGLを使用できるブラウザで開いてください。','戻る',home,false);return}if(!ac)try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch{}ac?.resume().catch(()=>{});wind(true);inputsOff();p={...spawn};travelHeading={x:0,z:1};hunters=[[6.5,23.5],[31.5,13.5],[23.5,32.5]].map(([x,z],i)=>({x,z,role:['chase','flank','ambush'][i],closeUntil:0,planUntil:0,heading:0,face:0,expression:i,pose:0,frozen:false,route:[],goalCell:-1,heard:0}));switches=sampleSwitches();resetTraps(switches);resetDetector();nextLaugh=18+Math.random()*20;stepWeight=0;warned=false;clock=foot=pitch=phase=angle=0;dashEnds=dashReady=0;updateDashButton();state='play';window.asobiActivity?.play('sector-09');$('#menu').hidden=true;$('#hud').hidden=false;setObjective();say('水色の◆は探知器。近づくと拾えます。');tone(160,.4,.08)}
+function start(){if(!world){openModal('3D描画を開始できません','WebGLを使用できるブラウザで開いてください。','戻る',home,false);return}if(!ac)try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch{}ac?.resume().catch(()=>{});wind(true);inputsOff();p={...spawn};travelHeading={x:0,z:1};hunters=hunterSites.map(([x,z],i)=>({x,z,role:['chase','flank','ambush'][i],closeUntil:0,planUntil:0,heading:0,face:0,expression:i,pose:0,frozen:false,route:[],goalCell:-1,heard:0}));switches=sampleSwitches();resetTraps(switches);resetDetector();nextLaugh=18+Math.random()*20;stepWeight=0;warned=false;clock=foot=pitch=phase=angle=0;dashEnds=dashReady=0;updateDashButton();state='play';window.asobiActivity?.play('sector-01');$('#menu').hidden=true;$('#hud').hidden=false;setObjective();say('水色の◆は探知器。近づくと拾えます。');tone(160,.4,.08)}
 function count(){return switches.filter(s=>s.on).length}
-function setObjective(){let n=count();$('#objective').textContent=n===switches.length?'北門から脱出せよ':'庭園のスイッチを灯せ　'+n+' / '+switches.length}
+function setObjective(){let n=count();$('#objective').textContent=n===switches.length?'入口の鉄門へ戻れ':'封印の欠片を回収　'+n+' / '+switches.length}
 function say(text){$('#message').textContent=text;notice=3}
-function pause(){if(state!=='play')return;state='paused';wind(false);inputsOff();document.exitPointerLock?.();openModal('一時停止','点灯済み　'+count()+' / '+switches.length,'探索を再開',()=>{state='play';wind(true)})}
+function pause(){if(state!=='play')return;state='paused';wind(false);inputsOff();document.exitPointerLock?.();openModal('一時停止','回収済み　'+count()+' / '+switches.length,'探索を再開',()=>{state='play';wind(true)})}
 window.addEventListener('blur',inputsOff);$('#start').onclick=start;$('#pause').onclick=pause;document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
-function end(win,spiked=false){wind(false);state='end';if(win)window.asobiPlayer?.record('sector-09','clear');document.body.classList.remove('scare');document.exitPointerLock?.();inputsOff();if(win)tone(520,.8,.09);openModal(win?'脱出成功':spiked?'床の針に倒れた':'石像に捕まった',win?'すべての灯が夜霧に浮かび、鉄門が開いた。<br>脱出時間　'+Math.floor(clock/60)+'分 '+Math.floor(clock%60)+'秒':'点灯済み　'+count()+' / '+switches.length+'<br>'+(spiked?'赤く光った床から離れ、針が沈んでから渡ろう。':'石を擦る音が迫ったら振り返れ。石像は視界の中では動けない。'),'もう一度挑戦',start);window.asobiShare?.mount($('#copy'),'sector-01',[win?'脱出成功':'探索終了','点灯 '+count()+'/'+switches.length,'探索時間 '+Math.floor(clock)+' 秒'])}
+function end(win,spiked=false){wind(false);state='end';if(win)window.asobiPlayer?.record('sector-01','clear');document.body.classList.remove('scare');document.exitPointerLock?.();inputsOff();if(win)tone(520,.8,.09);openModal(win?'脱出成功':spiked?'床の針に倒れた':'石像に捕まった',win?'6個の封印の欠片が揃い、鉄門の封印が解かれた。<br>脱出時間　'+Math.floor(clock/60)+'分 '+Math.floor(clock%60)+'秒':'回収済み　'+count()+' / '+switches.length+'<br>'+(spiked?'赤く光った床から離れ、針が沈んでから渡ろう。':'石を擦る音が迫ったら振り返れ。石像は視界の中では動けない。'),'もう一度挑戦',start);window.asobiShare?.mount($('#copy'),'sector-01',[win?'脱出成功':'探索終了','回収 '+count()+'/'+switches.length,'探索時間 '+Math.floor(clock)+' 秒'])}
 function sting(){if(!sound||!ac)return;let buf=ac.createBuffer(1,ac.sampleRate*.56,ac.sampleRate),v=buf.getChannelData(0);for(let i=0;i<v.length;i++)v[i]=(Math.random()*2-1)*Math.exp(-5*i/v.length);let src=ac.createBufferSource(),filter=ac.createBiquadFilter(),gain=ac.createGain();src.buffer=buf;filter.type='bandpass';filter.frequency.setValueAtTime(2400,ac.currentTime);filter.frequency.exponentialRampToValueAtTime(370,ac.currentTime+.52);gain.gain.value=.36;src.connect(filter).connect(gain).connect(ac.destination);src.start();tone(162,.76,.16,'sawtooth');tone(615,.43,.07,'square')}
 function caught(){wind(false);state='scare';scareTime=0;inputsOff();document.exitPointerLock?.();document.body.classList.add('scare');sting()}
 function clearLine(a,b){let d=Math.hypot(a.x-b.x,a.z-b.z);for(let j=.05;j<d;j+=.09)if(!free(a.x+(b.x-a.x)*j/d,a.z+(b.z-a.z)*j/d))return false;return true}
-function near(){return [...switches,gate].find(s=>!s.on&&Math.hypot(s.x-p.x,s.z-p.z)<1.12&&clearLine(p,s)&&((s.x-p.x)*Math.sin(angle)+(s.z-p.z)*Math.cos(angle)>=.55*Math.hypot(s.x-p.x,s.z-p.z)))}
-function use(){if(state!=='play')return;let s=near();if(!s)return;if(s===gate){if(count()===switches.length)end(true);else say('鉄門は閉ざされている　残り '+(switches.length-count())+' 灯');return}s.on=true;tone(370,.35,.09,'triangle');say(count()===switches.length?'すべての灯が揃った。北門へ。':'石灯籠のスイッチを入れた');setObjective()}
+function near(){return distance(gate,p)<.55&&clearLine(p,gate)?gate:null}
+function use(){if(state!=='play'||!near())return;if(count()===switches.length)end(true);else say('鉄門は閉ざされている　残り '+(switches.length-count())+' 個')}
 $('#use').onclick=use;
-function cell(o){return Math.floor(o.z)*gardenSize+Math.floor(o.x)}
-const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
-const tileCenter=id=>({x:id%gardenSize+.5,z:Math.floor(id/gardenSize)+.5});
-const walkLinks=grid.flatMap((row,z)=>row.map((_,x)=>{
-  const links=[];
-  if(free(x,z))for(const dx of [-1,0,1])for(const dz of [-1,0,1]){
-    if(!(dx||dz)||!free(x+dx,z+dz)||!free(x+dx,z)||!free(x,z+dz))continue;
-    links.push({id:(z+dz)*gardenSize+x+dx,cost:Math.hypot(dx,dz)});
-  }
-  return links;
-}));
-function clearPassage(a,b){
-  const steps=Math.max(1,Math.ceil(distance(a,b)/.1));
-  for(let i=0;i<=steps;i++){
-    const t=i/steps,x=a.x+(b.x-a.x)*t,z=a.z+(b.z-a.z)*t;
-    if(!free(x-.13,z-.13)||!free(x+.13,z-.13)||!free(x-.13,z+.13)||!free(x+.13,z+.13))return false;
-  }
-  return true;
+function collectShards(){
+ for(const s of switches){if(s.on||distance(s,p)>.40||!clearLine(p,s))continue;s.on=true;tone(440,.22,.08,'triangle');setObjective();say(count()===switches.length?'全回収完了。入口の鉄門へ戻れ。':'封印の欠片を回収　'+count()+' / '+switches.length);}
+ if(near()&&count()===switches.length){end(true);return true}return false;
 }
+const navStep=.25,navWidth=Math.ceil(gardenSize/navStep),navHeight=Math.ceil(gardenDepth/navStep),navCount=navWidth*navHeight;
+const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+const tileCenter=id=>({x:(id%navWidth+.5)*navStep,z:(Math.floor(id/navWidth)+.5)*navStep});
+const navValid=new Uint8Array(navCount);
+for(let i=0;i<navCount;i++){const p=tileCenter(i);navValid[i]=fitsAt(p.x,p.z,.19);}
+function clearPassage(a,b,r=.19){const steps=Math.max(1,Math.ceil(distance(a,b)/.075));for(let i=0;i<=steps;i++){const t=i/steps;if(!fitsAt(a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t,r))return false;}return true;}
+function cell(o){
+ const x=Math.floor(o.x/navStep),z=Math.floor(o.z/navStep);let best=-1,d=Infinity;
+ for(let dz=-3;dz<=3;dz++)for(let dx=-3;dx<=3;dx++){const i=x+dx,j=z+dz,id=j*navWidth+i;if(i<0||i>=navWidth||j<0||j>=navHeight||!navValid[id])continue;
+ const p=tileCenter(id),gap=distance(o,p);if(gap<d&&clearPassage(o,p,.18)){d=gap;best=id;}}
+ return best;
+}
+const walkLinks=Array.from({length:navCount},(_,id)=>{
+ const links=[];if(!navValid[id])return links;const x=id%navWidth,z=Math.floor(id/navWidth);
+ for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){const i=x+dx,j=z+dz,n=j*navWidth+i;if(i>=0&&i<navWidth&&j>=0&&j<navHeight&&navValid[n]&&clearPassage(tileCenter(id),tileCenter(n)))links.push({id:n,cost:navStep});}
+ return links;
+});
+// Min heap avoids quadratic scans on the reference maze's fine navigation mesh.
 function pathTo(a,b){
-  const first=cell(a),last=cell(b);
-  if(first===last)return [];
-  const costs=new Float64Array(walkLinks.length).fill(Infinity),parents=new Int16Array(walkLinks.length).fill(-1);
-  const open=new Map([[first,0]]);
-  costs[first]=0;
-  while(open.size){
-    let current=first,lowest=Infinity;
-    for(const [id,priority] of open)if(priority<lowest){current=id;lowest=priority}
-    open.delete(current);
-    if(current===last)break;
-    for(const link of walkLinks[current]){
-      const next=costs[current]+link.cost;
-      if(next>=costs[link.id])continue;
-      costs[link.id]=next;parents[link.id]=current;
-      open.set(link.id,next+distance(tileCenter(link.id),tileCenter(last)));
-    }
-  }
-  if(parents[last]===-1)return [];
-  const route=[];
-  for(let id=last;id!==first;id=parents[id])route.push(tileCenter(id));
-  route.reverse();
-  if(!clearPassage(a,route[0]))route.unshift(tileCenter(first));
-  return route;
+ const first=cell(a),last=cell(b);if(first<0||last<0)return [];if(first===last)return clearPassage(a,b,.18)?[b]:[tileCenter(first)];
+ const costs=new Float64Array(navCount).fill(Infinity),parents=new Int32Array(navCount).fill(-1),heap=[];
+ const push=(node)=>{let i=heap.length;heap.push(node);while(i>0){const parent=(i-1)>>1;if(heap[parent][1]<=node[1])break;heap[i]=heap[parent];i=parent;}heap[i]=node;};
+ const pop=()=>{let root=heap[0],end=heap.pop();if(heap.length){let i=0;while(i*2+1<heap.length){let child=i*2+1;if(child+1<heap.length&&heap[child+1][1]<heap[child][1])child++;if(heap[child][1]>=end[1])break;heap[i]=heap[child];i=child;}heap[i]=end;}return root;};
+ const target=tileCenter(last),heuristic=id=>distance(tileCenter(id),target);
+ costs[first]=0;push([first,heuristic(first),0]);
+ while(heap.length){const [id,_,cost]=pop();if(cost!==costs[id])continue;if(id===last)break;for(const link of walkLinks[id]){const next=cost+link.cost;if(next>=costs[link.id])continue;costs[link.id]=next;parents[link.id]=id;push([link.id,next+heuristic(link.id),next]);}}
+ if(parents[last]===-1)return [];
+ const route=[];for(let id=last;id!==first;id=parents[id])route.push(tileCenter(id));route.reverse();if(!clearPassage(a,route[0],.18))route.unshift(tileCenter(first));return route;
 }
 // Choose a reachable point several steps from the player in the requested direction.
 function approachPoint(direction){
-  const origin=cell(p),queue=[origin],depth=new Map([[origin,0]]);
+  const origin=cell(p);if(origin<0)return p;const queue=[origin],depth=new Map([[origin,0]]);
   let best=origin,score=-Infinity;
   for(let i=0;i<queue.length;i++){
     const id=queue[i],steps=depth.get(id),at=tileCenter(id);
     const dx=at.x-p.x,dz=at.z-p.z;
-    const value=dx*direction.x+dz*direction.z-.6*Math.abs(dx*direction.z-dz*direction.x)-.22*steps;
+    const value=dx*direction.x+dz*direction.z-.6*Math.abs(dx*direction.z-dz*direction.x)-.055*steps;
     if(value>score){score=value;best=id}
-    if(steps===6)continue;
+    if(steps===24)continue;
     for(const {id:next} of walkLinks[id])if(!depth.has(next)){depth.set(next,steps+1);queue.push(next)}
   }
   return tileCenter(best);
@@ -191,10 +174,10 @@ function strategyTarget(h){
 function nextWaypoint(h,goal){
   if(clearPassage(h,goal))return goal;
   const goalId=cell(goal);
-  if(h.goalCell!==goalId||!h.route.length||!clearPassage(h,h.route[0])){
-    h.route=pathTo(h,goal);h.goalCell=goalId;
+  if(!h.route.length||!clearPassage(h,h.route[0],.18)||(h.goalCell!==goalId&&clock>=(h.nextPlan||0))){
+    h.route=pathTo(h,goal);h.goalCell=goalId;h.nextPlan=clock+.35;
   }
-  for(let i=h.route.length-1;i>0;i--)if(clearPassage(h,h.route[i])){h.route.splice(0,i);break}
+  for(let i=Math.min(h.route.length-1,24);i>0;i--)if(clearPassage(h,h.route[i],.18)){h.route.splice(0,i);break}
   return h.route[0]||h;
 }
 // Project the statue bounds into the very same camera frustum used by WebGL. Occluders deliberately do not participate.
@@ -216,7 +199,7 @@ const travel=l>0?Math.min(step/l,1):0;
 const nextX=monster.x+dx*travel,nextZ=monster.z+dz*travel;
 const crowded=hunters.some(other=>other!==monster&&Math.hypot(nextX-other.x,nextZ-other.z)<.62&&Math.hypot(nextX-other.x,nextZ-other.z)<Math.hypot(monster.x-other.x,monster.z-other.z));
 if(crowded)return;
-monster.x=nextX;monster.z=nextZ;
+if(!fitsAt(nextX,nextZ,.18)){monster.route=[];return;}monster.x=nextX;monster.z=nextZ;
 if(l<=step&&target===monster.route[0])monster.route.shift();
 monster.heading=Math.atan2(monster.x-p.x,monster.z-p.z);
 const offsetX=monster.x-p.x,offsetZ=monster.z-p.z,dist=Math.hypot(offsetX,offsetZ);
@@ -242,22 +225,22 @@ function distantLaugh(){
 }
 function update(dt){clock+=dt;if(clock>=nextLaugh){nextLaugh=clock+29+Math.random()*28;distantLaugh()}updateDashButton();if((notice-=dt)<=0)$('#message').textContent='';angle+=((keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0))*dt*1.9*prefs.sensitivity/100;
 let f=moveY+(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),s=moveX+(keys.KeyD?1:0)-(keys.KeyA?1:0),fast=clock<dashEnds,v=dt*(fast?dashSpeed:walkSpeed)/Math.max(1,Math.hypot(f,s));let dx=(f*Math.sin(angle)+s*Math.cos(angle))*v,dz=(f*Math.cos(angle)-s*Math.sin(angle))*v;
-function fits(x,z){return [-.18,.18].every(a=>[-.18,.18].every(b=>free(x+a,z+b)))}
+function fits(x,z){return fitsAt(x,z,.18)}
 const oldX=p.x,oldZ=p.z;
 if(fits(p.x+dx,p.z))p.x+=dx;if(fits(p.x,p.z+dz))p.z+=dz;const moved=Math.hypot(p.x-oldX,p.z-oldZ);if(moved>.00001)travelHeading={x:(p.x-oldX)/moved,z:(p.z-oldZ)/moved};
-stepWeight+=(Number(moved>.00001)-stepWeight)*Math.min(1,dt*10);if(moved>.00001){phase+=dt*(fast?12:8);if((foot-=dt)<0){tone(63,.10,.044);tone(132+Math.random()*32,.055,.016,'triangle');foot=fast?.28:.44}}const trap=tickTraps(p,clock);
+stepWeight+=(Number(moved>.00001)-stepWeight)*Math.min(1,dt*10);if(moved>.00001){phase+=dt*(fast?12:8);if((foot-=dt)<0){tone(63,.10,.044);tone(132+Math.random()*32,.055,.016,'triangle');foot=fast?.28:.44}}if(collectShards())return;const trap=tickTraps(p,clock);
 if(trap==='hit'){
   world([p.x,.56,p.z],angle,-.55,hunters,switches,false,clock);
   tone(154,.48,.13,'sawtooth');end(false,true);return;
 }
 if(trap==='warning'&&!warned)tone(580,.2,.065,'square');
 warned=trap==='warning';
-for(const hunter of hunters){pursue(hunter,dt);if(state!=='play')return}updateDetector();let target=near();$('#hint').textContent=warned?'⚠ 足元に針！　床板から離れろ':target?(target===gate?'［調べる / E］ 鉄門':'［調べる / E］ スイッチを入れる'):''}
+for(const hunter of hunters){pursue(hunter,dt);if(state!=='play')return}updateDetector();let target=near();$('#hint').textContent=warned?'⚠ 足元に針！　床板から離れろ':target?'鉄門：残り '+(switches.length-count())+' 個':''}
 // Cache the immutable garden layout; redraw live player/detector/switch markers separately.
 let miniBackground=null;
 function mini(){let el=$('#mapview'),g=el.getContext('2d');if(el.width!==280)el.width=el.height=280;let k=248/gardenSize,ox=16,oy=264,xx=x=>ox+x*k,yy=z=>oy-z*k;
-if(!miniBackground){miniBackground=document.createElement('canvas');miniBackground.width=miniBackground.height=280;const bg=miniBackground.getContext('2d');bg.fillStyle='#0c1411cf';bg.fillRect(0,0,280,280);bg.fillStyle='#56645a';for(let z=0;z<gardenSize;z++)for(let x=0;x<gardenSize;x++)if(free(x,z))bg.fillRect(xx(x),yy(z+1),k,k);}
-g.clearRect(0,0,280,280);g.drawImage(miniBackground,0,0);for(let s of switches){g.fillStyle=s.on?'#8ac5a9':'#ffbd61';g.beginPath();g.arc(xx(s.x),yy(s.z),5,0,7);g.fill()}if(detector.status==='ground'){
+if(!miniBackground){miniBackground=document.createElement('canvas');miniBackground.width=miniBackground.height=280;const bg=miniBackground.getContext('2d');bg.fillStyle='#0c1411cf';bg.fillRect(0,0,280,280);bg.fillStyle='#26332c';bg.fillRect(xx(.32),yy(gardenDepth),45.66*k,(gardenDepth-.32)*k);bg.fillStyle='#a7ada4';for(const [a,b,c,d] of walls)bg.fillRect(xx(a),yy(d),Math.max(.9,(c-a)*k),Math.max(.9,(d-b)*k));}
+g.clearRect(0,0,280,280);g.drawImage(miniBackground,0,0);for(let s of switches){if(s.on)continue;g.fillStyle='#ffbd61';g.beginPath();g.moveTo(xx(s.x),yy(s.z)-4);g.lineTo(xx(s.x)+4,yy(s.z));g.lineTo(xx(s.x),yy(s.z)+4);g.lineTo(xx(s.x)-4,yy(s.z));g.closePath();g.fill()}if(detector.status==='ground'){
   const x=xx(detector.x),y=yy(detector.z);
   g.fillStyle='#65f3f2';g.beginPath();g.moveTo(x,y-7);g.lineTo(x+7,y);g.lineTo(x,y+7);g.lineTo(x-7,y);g.fill();
 }
@@ -265,7 +248,7 @@ if(detector.status==='active'){
   for(const h of hunters){g.beginPath();g.arc(xx(h.x),yy(h.z),6,0,2*Math.PI);g.fillStyle='#ff514a';g.fill();g.strokeStyle='#31100e';g.lineWidth=2;g.stroke()}
 }
 g.fillStyle=count()===switches.length?'#abf9c2':'#aaaea3';g.fillRect(xx(gate.x)-6,yy(gate.z)-3,12,6);g.fillStyle='#eee9d9';g.font='bold 13px monospace';g.fillText('N',7,14);g.save();g.translate(xx(p.x),yy(p.z));g.rotate(angle);g.beginPath();g.moveTo(0,-9);g.lineTo(5,5);g.lineTo(0,3);g.lineTo(-5,5);g.closePath();g.fill();g.restore()}
-function frame(t){let dt=Math.min(.06,(t-last)/1000);last=t;if(state==='play'){update(dt);if(state==='play'){const w=prefs.bob*stepWeight,side=.014*w*Math.sin(phase*.5);world([p.x+side*Math.cos(angle),.74+Math.sin(phase)*.022*w,p.z-side*Math.sin(angle)],angle,pitch+.004*w*Math.sin(phase),hunters,switches,false,clock);mini()}}if(state==='scare'){scareTime+=dt;let rush=.24+.94*Math.exp(-scareTime*10),shake=Math.exp(-scareTime*5)*.03;world([15.5+Math.sin(scareTime*70)*shake,1.76,6-rush-.15],0,-.025,[{x:15.5,z:6,heading:0,pose:2,face:0,expression:2,jumpscare:true}],[],true);if(scareTime>=1.20)end(false)}requestAnimationFrame(frame)}requestAnimationFrame(frame);
+function frame(t){let dt=Math.min(.06,(t-last)/1000);last=t;if(state==='play'){update(dt);if(state==='play'){const w=prefs.bob*stepWeight,side=.014*w*Math.sin(phase*.5);world([p.x+side*Math.cos(angle),.74+Math.sin(phase)*.022*w,p.z-side*Math.sin(angle)],angle,pitch+.004*w*Math.sin(phase),hunters,switches,false,clock);mini()}}if(state==='scare'){scareTime+=dt;let rush=.24+.94*Math.exp(-scareTime*10),shake=Math.exp(-scareTime*5)*.03;world([15.5+Math.sin(scareTime*70)*shake,1.76,6-rush-.15],0,-.025,[{x:15.5,z:6,heading:0,pose:2,face:0,expression:2,jumpscare:true}],[],true,0,true);if(scareTime>=1.20)end(false)}requestAnimationFrame(frame)}requestAnimationFrame(frame);
 
 
 /* Model inspection uses exactly the portrait meshes and shader of the game, not images. */
