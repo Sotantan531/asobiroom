@@ -1,14 +1,34 @@
-const walkSpeed=1.75, dashSpeed=3.1;
+const walkSpeed=2.4,dashSpeed=4.5;
+// Near the player all difficulties match ordinary player speed. Far away, smooth catch-up.
+function enemySpeed(gap,level=prefs.level){const f=Math.max(0,Math.min(1,(gap-4)/10));return walkSpeed+(levels[level].farSpeed-walkSpeed)*f*f*(3-2*f);}
+const hearingRange=18;
+function enemyFootVolume(gap){const f=Math.max(0,1-gap/hearingRange);return .19*Math.pow(f,1.25);}
+
 const $=s=>document.querySelector(s),canvas=$('#world'),dialog=$('dialog');
 let p,hunters=[],state='menu',switches=[],clock=0,angle=0,pitch=0,last=0,foot=0,notice=0,sound=true,ac,moveX=0,moveY=0,stickID=null,lookID=null,lastX,lastY,phase=0,keys={},scareTime=0;
 const world=renderer(canvas),cover=renderer($('#cover'));
 function titleArt(){cover?.([15.32,1.45,4.5],.10,-.06,[{x:15.65,z:6.6,heading:.12}],[],true,0,true)}
 requestAnimationFrame(titleArt);window.addEventListener('resize',()=>{if(state==='menu')titleArt()});
-let gardenWind,gardenWindGain;
+let gardenWind,gardenWindGain,stoneStepBuffer;
 function wind(active){
  if(!ac)return;
  if(!gardenWind){const buffer=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate),data=buffer.getChannelData(0);let v=0;for(let i=0;i<data.length;i++){v=(v+(Math.random()*2-1)*.06)/1.025;data[i]=v;}gardenWind=ac.createBufferSource();gardenWind.buffer=buffer;gardenWind.loop=true;const filter=ac.createBiquadFilter();filter.type='lowpass';filter.frequency.value=180;gardenWindGain=ac.createGain();gardenWindGain.gain.value=0;gardenWind.connect(filter).connect(gardenWindGain).connect(ac.destination);gardenWind.start();}
  gardenWindGain.gain.setTargetAtTime(active&&sound?.075:0,ac.currentTime,.22);
+}
+// Audible stone impact with midrange grit, even on small phone speakers.
+function stoneFootstep(gap,pan){
+ if(!sound||!ac||gap>=hearingRange)return;
+ const volume=enemyFootVolume(gap);
+ if(!stoneStepBuffer){
+  const length=Math.ceil(ac.sampleRate*.19);stoneStepBuffer=ac.createBuffer(1,length,ac.sampleRate);
+  const data=stoneStepBuffer.getChannelData(0);let smooth=0,previous=0;
+  for(let i=0;i<length;i++){const t=i/ac.sampleRate,n=Math.random()*2-1;smooth=.76*smooth+.24*n;const grit=(smooth-previous)*2.6;previous=smooth;data[i]=(.44*grit+.46*Math.sin(2*Math.PI*(235*t-180*t*t)))*Math.min(1,t/.005)*Math.exp(-t*28);}
+ }
+ const src=ac.createBufferSource(),gain=ac.createGain(),filter=ac.createBiquadFilter(),spatial=ac.createStereoPanner?.();
+ src.buffer=stoneStepBuffer;src.playbackRate.value=.92+Math.random()*.16;filter.type='lowpass';filter.frequency.value=1600;gain.gain.value=volume;
+ src.connect(filter);filter.connect(gain);if(spatial){spatial.pan.value=pan;gain.connect(spatial);spatial.connect(ac.destination)}else gain.connect(ac.destination);
+ src.onended=()=>{src.disconnect();filter.disconnect();gain.disconnect();spatial?.disconnect()};src.start();
+ tone(210+Math.random()*25,.10,volume*.65,'triangle',pan);tone(420+Math.random()*40,.052,volume*.30,'triangle',pan);
 }
 function tone(freq,len,vol,type='sine',pan=0){
   if(!sound||!ac)return;
@@ -57,7 +77,7 @@ function dash(){
 $('#run').addEventListener('pointerdown',e=>{if(e.button!==0)return;e.preventDefault();e.stopPropagation();dash();});
 $('#run').onclick=e=>{if(e.detail===0)dash();};
 
-$('#guide').onclick=()=>openModal('庭園での生存手順','庭園図は北が上。白い矢印があなた、黄色の◆が封印の欠片。6個すべてに近づいて回収し、下中央の鉄門に戻ると脱出できます。水色の◆は探知器。拾ったあと、Rキーか探知ボタンで1回だけ30秒間石像の位置を表示できます。<br><br>難易度によって石像の速さと霧の濃さが変わります。3体は追跡・回り込み・待ち伏せをします。こちらが向いている方の石像は止まります。<br><br>赤く光る床板から針が出るので注意。ダッシュは3秒間加速し、終了から6秒で再使用できます。<br><br><b>PC</b>　WASDで移動、マウスまたは左右キーで視点操作、Shiftでダッシュ。<br><b>スマホ</b>　スティックで移動、空いている場所をスワイプして視点操作。欠片は触れるだけで回収。','閉じる',()=>{},false);
+$('#guide').onclick=()=>openModal('庭園での生存手順','庭園図は北が上。白い矢印があなた、黄色の◆が封印の欠片。6個すべてに近づいて回収し、下中央の鉄門に戻ると脱出できます。水色の◆は探知器。拾ったあと、Rキーか探知ボタンで1回だけ30秒間石像の位置を表示できます。<br><br>近くの石像は通常移動と同じ速さ、遠くの石像は難易度に応じて速く追いつきます。ダッシュで距離を広げましょう。難易度によって霧の濃さも変わります。3体は追跡・回り込み・待ち伏せをします。こちらが向いている方の石像は止まります。<br><br>赤く光る床板から針が出るので注意。ダッシュは3秒間加速し、終了から6秒で再使用できます。<br><br><b>PC</b>　WASDで移動、マウスまたは左右キーで視点操作、Shiftでダッシュ。<br><b>スマホ</b>　スティックで移動、空いている場所をスワイプして視点操作。欠片は触れるだけで回収。','閉じる',()=>{},false);
 function sampleSwitches(){return shardSites.map(([x,z])=>({x,z,on:false}))}
 let warned=false,travelHeading={x:0,z:1};
 let detector={status:'spent'};
@@ -194,7 +214,7 @@ if(visible){
 }
 monster.frozen=false;
 const target=nextWaypoint(monster,strategyTarget(monster));
-const dx=target.x-monster.x,dz=target.z-monster.z,l=Math.hypot(dx,dz),step=dt*levels[prefs.level].speed;
+const dx=target.x-monster.x,dz=target.z-monster.z,l=Math.hypot(dx,dz),speed=enemySpeed(distance(monster,p)),step=dt*speed;
 const travel=l>0?Math.min(step/l,1):0;
 const nextX=monster.x+dx*travel,nextZ=monster.z+dz*travel;
 const crowded=hunters.some(other=>other!==monster&&Math.hypot(nextX-other.x,nextZ-other.z)<.62&&Math.hypot(nextX-other.x,nextZ-other.z)<Math.hypot(monster.x-other.x,monster.z-other.z));
@@ -203,10 +223,12 @@ if(!fitsAt(nextX,nextZ,.18)){monster.route=[];return;}monster.x=nextX;monster.z=
 if(l<=step&&target===monster.route[0])monster.route.shift();
 monster.heading=Math.atan2(monster.x-p.x,monster.z-p.z);
 const offsetX=monster.x-p.x,offsetZ=monster.z-p.z,dist=Math.hypot(offsetX,offsetZ);
-if(dist<7&&(monster.heard-=dt)<0){
+// Accumulate actual movement distance: no footsteps while frozen or blocked.
+monster.heard-=Math.hypot(dx*travel,dz*travel);
+if(monster.heard<=0&&travel>0){
   const side=offsetX*Math.cos(angle)-offsetZ*Math.sin(angle);
-  tone(78,.24,.105*(1-dist/8),'triangle',.85*side/Math.max(.52,dist));
-  monster.heard=.48;
+  stoneFootstep(dist,Math.max(-.95,Math.min(.95,.95*side/Math.max(.52,dist))));
+  monster.heard=.90;
 }
 if(dist<.52&&clearLine(monster,p))caught()}
 let stepWeight=0,nextLaugh=0;
@@ -228,7 +250,7 @@ let f=moveY+(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),s=move
 function fits(x,z){return fitsAt(x,z,.18)}
 const oldX=p.x,oldZ=p.z;
 if(fits(p.x+dx,p.z))p.x+=dx;if(fits(p.x,p.z+dz))p.z+=dz;const moved=Math.hypot(p.x-oldX,p.z-oldZ);if(moved>.00001)travelHeading={x:(p.x-oldX)/moved,z:(p.z-oldZ)/moved};
-stepWeight+=(Number(moved>.00001)-stepWeight)*Math.min(1,dt*10);if(moved>.00001){phase+=dt*(fast?12:8);if((foot-=dt)<0){tone(63,.10,.044);tone(132+Math.random()*32,.055,.016,'triangle');foot=fast?.28:.44}}if(collectShards())return;const trap=tickTraps(p,clock);
+stepWeight+=(Number(moved>.00001)-stepWeight)*Math.min(1,dt*10);if(moved>.00001){phase+=dt*(fast?15:10);if((foot-=moved)<0){tone(145,.075,.029,'triangle');tone(300+Math.random()*45,.043,.012,'triangle');foot=.83}}if(collectShards())return;const trap=tickTraps(p,clock);
 if(trap==='hit'){
   world([p.x,.56,p.z],angle,-.55,hunters,switches,false,clock);
   tone(154,.48,.13,'sawtooth');end(false,true);return;
@@ -244,10 +266,10 @@ g.clearRect(0,0,280,280);g.drawImage(miniBackground,0,0);for(let s of switches){
   const x=xx(detector.x),y=yy(detector.z);
   g.fillStyle='#65f3f2';g.beginPath();g.moveTo(x,y-7);g.lineTo(x+7,y);g.lineTo(x,y+7);g.lineTo(x-7,y);g.fill();
 }
-if(detector.status==='active'){
+if(detector.status==='active'||(devPreview&&prefs.devRadar)){
   for(const h of hunters){g.beginPath();g.arc(xx(h.x),yy(h.z),6,0,2*Math.PI);g.fillStyle='#ff514a';g.fill();g.strokeStyle='#31100e';g.lineWidth=2;g.stroke()}
 }
-g.fillStyle=count()===switches.length?'#abf9c2':'#aaaea3';g.fillRect(xx(gate.x)-6,yy(gate.z)-3,12,6);g.fillStyle='#eee9d9';g.font='bold 13px monospace';g.fillText('N',7,14);g.save();g.translate(xx(p.x),yy(p.z));g.rotate(angle);g.beginPath();g.moveTo(0,-9);g.lineTo(5,5);g.lineTo(0,3);g.lineTo(-5,5);g.closePath();g.fill();g.restore()}
+g.fillStyle=count()===switches.length?'#abf9c2':'#aaaea3';g.fillRect(xx(gate.x)-6,yy(gate.z)-3,12,6);g.fillStyle='#eee9d9';g.font='bold 13px monospace';g.fillText('N',7,14);if(devPreview&&prefs.devRadar){g.fillStyle='#ffb76a';g.fillText('DEV RADAR',155,14)}g.save();g.translate(xx(p.x),yy(p.z));g.rotate(angle);g.beginPath();g.moveTo(0,-9);g.lineTo(5,5);g.lineTo(0,3);g.lineTo(-5,5);g.closePath();g.fill();g.restore()}
 function frame(t){let dt=Math.min(.06,(t-last)/1000);last=t;if(state==='play'){update(dt);if(state==='play'){const w=prefs.bob*stepWeight,side=.014*w*Math.sin(phase*.5);world([p.x+side*Math.cos(angle),.74+Math.sin(phase)*.022*w,p.z-side*Math.sin(angle)],angle,pitch+.004*w*Math.sin(phase),hunters,switches,false,clock);mini()}}if(state==='scare'){scareTime+=dt;let rush=.24+.94*Math.exp(-scareTime*10),shake=Math.exp(-scareTime*5)*.03;world([15.5+Math.sin(scareTime*70)*shake,1.76,6-rush-.15],0,-.025,[{x:15.5,z:6,heading:0,pose:2,face:0,expression:2,jumpscare:true}],[],true,0,true);if(scareTime>=1.20)end(false)}requestAnimationFrame(frame)}requestAnimationFrame(frame);
 
 
