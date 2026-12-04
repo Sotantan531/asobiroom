@@ -15,20 +15,31 @@ function wind(active){
  if(!gardenWind){const buffer=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate),data=buffer.getChannelData(0);let v=0;for(let i=0;i<data.length;i++){v=(v+(Math.random()*2-1)*.06)/1.025;data[i]=v;}gardenWind=ac.createBufferSource();gardenWind.buffer=buffer;gardenWind.loop=true;const filter=ac.createBiquadFilter();filter.type='lowpass';filter.frequency.value=180;gardenWindGain=ac.createGain();gardenWindGain.gain.value=0;gardenWind.connect(filter).connect(gardenWindGain).connect(ac.destination);gardenWind.start();}
  gardenWindGain.gain.setTargetAtTime(active&&sound?.075:0,ac.currentTime,.22);
 }
-// Audible stone impact with midrange grit, even on small phone speakers.
-function stoneFootstep(gap,pan){
- if(!sound||!ac||gap>=hearingRange)return;
- const volume=enemyFootVolume(gap);
+// Listener-space HRTF binaural sound: +X right, -Z forward in Web Audio.
+const activeSteps=new Set();
+function relativeSound(dx,dz,yaw){return {right:dx*Math.cos(yaw)-dz*Math.sin(yaw),front:dx*Math.sin(yaw)+dz*Math.cos(yaw)};}
+function positionStep(v){
+ if(!p||!ac)return;const dx=v.x-p.x,dz=v.z-p.z,gap=Math.hypot(dx,dz),{right,front}=relativeSound(dx,dz,angle),now=ac.currentTime;
+ v.gain.gain.setTargetAtTime(enemyFootVolume(gap),now,.025);
+ if(v.hrtf){const x=right,y=-.60,z=-front; // source at the ground, below the listener
+  if(v.spatial.positionX){v.spatial.positionX.setTargetAtTime(x,now,.025);v.spatial.positionY.setTargetAtTime(y,now,.025);v.spatial.positionZ.setTargetAtTime(z,now,.025);}else v.spatial.setPosition(x,y,z);
+ }else if(v.spatial)v.spatial.pan.setTargetAtTime(Math.max(-.95,Math.min(.95,right/Math.max(.52,gap))),now,.025);
+ // Mild rearward muffling also supplies a front/back cue on stereo-only devices.
+ v.filter.frequency.setTargetAtTime(v.hrtf?2300:(front<0?950:2300),now,.025);
+}
+function stoneFootstep(monster){
+ if(!sound||!ac||!p||Math.hypot(monster.x-p.x,monster.z-p.z)>=hearingRange)return;
  if(!stoneStepBuffer){
-  const length=Math.ceil(ac.sampleRate*.19);stoneStepBuffer=ac.createBuffer(1,length,ac.sampleRate);
+  const length=Math.ceil(ac.sampleRate*.21);stoneStepBuffer=ac.createBuffer(1,length,ac.sampleRate);
   const data=stoneStepBuffer.getChannelData(0);let smooth=0,previous=0;
-  for(let i=0;i<length;i++){const t=i/ac.sampleRate,n=Math.random()*2-1;smooth=.76*smooth+.24*n;const grit=(smooth-previous)*2.6;previous=smooth;data[i]=(.44*grit+.46*Math.sin(2*Math.PI*(235*t-180*t*t)))*Math.min(1,t/.005)*Math.exp(-t*28);}
+  for(let i=0;i<length;i++){const t=i/ac.sampleRate,n=Math.random()*2-1;smooth=.76*smooth+.24*n;const grit=(smooth-previous)*2.6;previous=smooth;data[i]=(.38*grit+.42*Math.sin(2*Math.PI*(235*t-180*t*t))+.15*Math.sin(2*Math.PI*(450*t-230*t*t)))*Math.min(1,t/.005)*Math.exp(-t*25);}
  }
- const src=ac.createBufferSource(),gain=ac.createGain(),filter=ac.createBiquadFilter(),spatial=ac.createStereoPanner?.();
- src.buffer=stoneStepBuffer;src.playbackRate.value=.92+Math.random()*.16;filter.type='lowpass';filter.frequency.value=1600;gain.gain.value=volume;
- src.connect(filter);filter.connect(gain);if(spatial){spatial.pan.value=pan;gain.connect(spatial);spatial.connect(ac.destination)}else gain.connect(ac.destination);
- src.onended=()=>{src.disconnect();filter.disconnect();gain.disconnect();spatial?.disconnect()};src.start();
- tone(210+Math.random()*25,.10,volume*.65,'triangle',pan);tone(420+Math.random()*40,.052,volume*.30,'triangle',pan);
+ const src=ac.createBufferSource(),gain=ac.createGain(),filter=ac.createBiquadFilter();
+ let spatial=null,hrtf=false;try{spatial=ac.createPanner();spatial.panningModel='HRTF';spatial.distanceModel='inverse';spatial.rolloffFactor=0;spatial.refDistance=1;spatial.maxDistance=hearingRange;hrtf=true;}catch{spatial=ac.createStereoPanner?.()||null;}
+ src.buffer=stoneStepBuffer;src.playbackRate.value=.92+Math.random()*.16;filter.type='lowpass';filter.frequency.value=2300;gain.gain.value=0;
+ src.connect(filter);filter.connect(gain);if(spatial){gain.connect(spatial);spatial.connect(ac.destination)}else gain.connect(ac.destination);
+ const v={x:monster.x,z:monster.z,spatial,hrtf,filter,gain};activeSteps.add(v);positionStep(v);
+ src.onended=()=>{activeSteps.delete(v);src.disconnect();filter.disconnect();gain.disconnect();spatial?.disconnect()};src.start();
 }
 function tone(freq,len,vol,type='sine',pan=0){
   if(!sound||!ac)return;
@@ -124,7 +135,7 @@ function collectShards(){
  for(const s of switches){if(s.on||distance(s,p)>.40||!clearLine(p,s))continue;s.on=true;tone(440,.22,.08,'triangle');setObjective();say(count()===switches.length?'全回収完了。入口の鉄門へ戻れ。':'封印の欠片を回収　'+count()+' / '+switches.length);}
  if(near()&&count()===switches.length){end(true);return true}return false;
 }
-const navStep=.25,navWidth=Math.ceil(gardenSize/navStep),navHeight=Math.ceil(gardenDepth/navStep),navCount=navWidth*navHeight;
+const navStep=.30,navWidth=Math.ceil(gardenSize/navStep),navHeight=Math.ceil(gardenDepth/navStep),navCount=navWidth*navHeight;
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const tileCenter=id=>({x:(id%navWidth+.5)*navStep,z:(Math.floor(id/navWidth)+.5)*navStep});
 const navValid=new Uint8Array(navCount);
@@ -222,12 +233,11 @@ if(crowded)return;
 if(!fitsAt(nextX,nextZ,.18)){monster.route=[];return;}monster.x=nextX;monster.z=nextZ;
 if(l<=step&&target===monster.route[0])monster.route.shift();
 monster.heading=Math.atan2(monster.x-p.x,monster.z-p.z);
-const offsetX=monster.x-p.x,offsetZ=monster.z-p.z,dist=Math.hypot(offsetX,offsetZ);
+const dist=distance(monster,p);
 // Accumulate actual movement distance: no footsteps while frozen or blocked.
 monster.heard-=Math.hypot(dx*travel,dz*travel);
 if(monster.heard<=0&&travel>0){
-  const side=offsetX*Math.cos(angle)-offsetZ*Math.sin(angle);
-  stoneFootstep(dist,Math.max(-.95,Math.min(.95,.95*side/Math.max(.52,dist))));
+  stoneFootstep(monster);
   monster.heard=.90;
 }
 if(dist<.52&&clearLine(monster,p))caught()}
@@ -261,7 +271,7 @@ for(const hunter of hunters){pursue(hunter,dt);if(state!=='play')return}updateDe
 // Cache the immutable garden layout; redraw live player/detector/switch markers separately.
 let miniBackground=null;
 function mini(){let el=$('#mapview'),g=el.getContext('2d');if(el.width!==280)el.width=el.height=280;let k=248/gardenSize,ox=16,oy=264,xx=x=>ox+x*k,yy=z=>oy-z*k;
-if(!miniBackground){miniBackground=document.createElement('canvas');miniBackground.width=miniBackground.height=280;const bg=miniBackground.getContext('2d');bg.fillStyle='#0c1411cf';bg.fillRect(0,0,280,280);bg.fillStyle='#26332c';bg.fillRect(xx(.32),yy(gardenDepth),45.66*k,(gardenDepth-.32)*k);bg.fillStyle='#a7ada4';for(const [a,b,c,d] of walls)bg.fillRect(xx(a),yy(d),Math.max(.9,(c-a)*k),Math.max(.9,(d-b)*k));}
+if(!miniBackground){miniBackground=document.createElement('canvas');miniBackground.width=miniBackground.height=280;const bg=miniBackground.getContext('2d');bg.fillStyle='#0c1411cf';bg.fillRect(0,0,280,280);bg.fillStyle='#26332c';bg.fillRect(xx(.32*mapScale),yy(gardenDepth),45.66*mapScale*k,(gardenDepth-.32*mapScale)*k);bg.fillStyle='#8fae94';for(const [a,b,c,d] of walls)bg.fillRect(xx(a),yy(d),Math.max(.9,(c-a)*k),Math.max(.9,(d-b)*k));}
 g.clearRect(0,0,280,280);g.drawImage(miniBackground,0,0);for(let s of switches){if(s.on)continue;g.fillStyle='#ffbd61';g.beginPath();g.moveTo(xx(s.x),yy(s.z)-4);g.lineTo(xx(s.x)+4,yy(s.z));g.lineTo(xx(s.x),yy(s.z)+4);g.lineTo(xx(s.x)-4,yy(s.z));g.closePath();g.fill()}if(detector.status==='ground'){
   const x=xx(detector.x),y=yy(detector.z);
   g.fillStyle='#65f3f2';g.beginPath();g.moveTo(x,y-7);g.lineTo(x+7,y);g.lineTo(x,y+7);g.lineTo(x-7,y);g.fill();
@@ -270,7 +280,7 @@ if(detector.status==='active'||(devPreview&&prefs.devRadar)){
   for(const h of hunters){g.beginPath();g.arc(xx(h.x),yy(h.z),6,0,2*Math.PI);g.fillStyle='#ff514a';g.fill();g.strokeStyle='#31100e';g.lineWidth=2;g.stroke()}
 }
 g.fillStyle=count()===switches.length?'#abf9c2':'#aaaea3';g.fillRect(xx(gate.x)-6,yy(gate.z)-3,12,6);g.fillStyle='#eee9d9';g.font='bold 13px monospace';g.fillText('N',7,14);if(devPreview&&prefs.devRadar){g.fillStyle='#ffb76a';g.fillText('DEV RADAR',155,14)}g.save();g.translate(xx(p.x),yy(p.z));g.rotate(angle);g.beginPath();g.moveTo(0,-9);g.lineTo(5,5);g.lineTo(0,3);g.lineTo(-5,5);g.closePath();g.fill();g.restore()}
-function frame(t){let dt=Math.min(.06,(t-last)/1000);last=t;if(state==='play'){update(dt);if(state==='play'){const w=prefs.bob*stepWeight,side=.014*w*Math.sin(phase*.5);world([p.x+side*Math.cos(angle),.74+Math.sin(phase)*.022*w,p.z-side*Math.sin(angle)],angle,pitch+.004*w*Math.sin(phase),hunters,switches,false,clock);mini()}}if(state==='scare'){scareTime+=dt;let rush=.24+.94*Math.exp(-scareTime*10),shake=Math.exp(-scareTime*5)*.03;world([15.5+Math.sin(scareTime*70)*shake,1.76,6-rush-.15],0,-.025,[{x:15.5,z:6,heading:0,pose:2,face:0,expression:2,jumpscare:true}],[],true,0,true);if(scareTime>=1.20)end(false)}requestAnimationFrame(frame)}requestAnimationFrame(frame);
+function frame(t){let dt=Math.min(.06,(t-last)/1000);last=t;if(state==='play'){update(dt);if(state==='play'){for(const voice of activeSteps)positionStep(voice);const w=prefs.bob*stepWeight,side=.014*w*Math.sin(phase*.5);world([p.x+side*Math.cos(angle),.74+Math.sin(phase)*.022*w,p.z-side*Math.sin(angle)],angle,pitch+.004*w*Math.sin(phase),hunters,switches,false,clock);mini()}}if(state==='scare'){scareTime+=dt;let rush=.24+.94*Math.exp(-scareTime*10),shake=Math.exp(-scareTime*5)*.03;world([15.5+Math.sin(scareTime*70)*shake,1.76,6-rush-.15],0,-.025,[{x:15.5,z:6,heading:0,pose:2,face:0,expression:2,jumpscare:true}],[],true,0,true);if(scareTime>=1.20)end(false)}requestAnimationFrame(frame)}requestAnimationFrame(frame);
 
 
 /* Model inspection uses exactly the portrait meshes and shader of the game, not images. */
