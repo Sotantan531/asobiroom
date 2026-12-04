@@ -1,14 +1,21 @@
 <!doctype html>
 <html lang="ja">
-<head>
+<head><style id="asobi-first-paint">html[data-asobi-boot]{background:#101c27;color:#e5effb}html[data-asobi-boot] body{visibility:hidden!important;opacity:0!important;pointer-events:none!important}html[data-asobi-boot]::before{content:"asobiroom · 読み込み中";position:fixed;inset:0;display:grid;place-items:center;font:700 14px system-ui,sans-serif;letter-spacing:.08em;pointer-events:none;z-index:2147483647}</style><script>(()=>{const root=document.documentElement;root.setAttribute('data-asobi-boot','');let ready=false,pending=0,finished=false;
+const release=()=>{if(finished)return;finished=true;root.removeAttribute('data-asobi-boot');clearTimeout(deadline);};
+const check=()=>{if(ready&&!pending)release();};
+const deadline=setTimeout(release,4500);
+window.asobiBootWait=promise=>{if(finished)return promise;pending++;Promise.resolve(promise).then(()=>{pending--;check()},()=>{pending--;check()});return promise;};
+const onReady=()=>{setTimeout(()=>{ready=true;check()},0);};
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',onReady,{once:true});else onReady();
+})();</script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <link rel="icon" type="image/png" href="/icon-192.png">
   <link rel="canonical" href="https://asobiroom.net/darts/"><meta name="description" content="スワイプで矢を投げ、01やクリケット、カウントアップなど多彩なルールで遊ぶブラウザダーツ。"><style>.asobi-guide-link{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;font:600 11px/1.25 system-ui,sans-serif;padding:3px 6px;border-radius:5px;background:#fff;color:#26334f;text-decoration:underline;text-underline-offset:2px;border:1px solid #b5bdcc;flex-shrink:0}.asobi-guide-link:focus-visible{outline:2px solid #3074db;outline-offset:2px}</style><title>FLIGHTLINE DARTS | asobiroom</title>
-  <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="layout.css?v=20261118party">
-  <link rel="stylesheet" href="../game-home.css">
-<link rel="stylesheet" href="/asobi-brand.css?v=20261129logo"><script src="/asobi-share.js?v=20261129share"></script></head>
+  <link rel="stylesheet" href="style.css?v=8dd678b29c7e">
+  <link rel="stylesheet" href="layout.css?v=f76a623dac9a">
+  <link rel="stylesheet" href="../game-home.css?v=b215bd3748e2">
+<link rel="stylesheet" href="/asobi-brand.css?v=45282e8502f0"><script src="/asobi-share.js?v=2a17de9af978"></script></head>
 <body>
   <header>
     <a class="brand" href="/" aria-label="asobiroom ホームへ戻る">
@@ -65,19 +72,19 @@
     <footer>ASOBIROOM <b>／</b> FLIGHTLINE DARTS</footer>
   </main>
   <dialog id="modal"><div id="content"></div></dialog>
-  <script src="../asobi-config.js"></script>
-  <script src="../asobi-player.js?v=20261130quality"></script>
-  <script src="../asobi-activity.js?v=20261129quality2"></script>
-  <script src="party.js?v=20261118party"></script>
-  <script src="board.js?v=20261118party"></script>
-  <script src="workshop.js"></script>
-  <script src="rival.js?v=20261118party"></script>
-  <script src="flight.js?v=20261116online"></script>
-  <script src="modes.js?v=20261118party"></script>
-  <script src="ranking.js?v=20261119identity"></script>
-  <script src="/online.js?v=20261116a"></script>
-  <script src="game.js?v=20261129quality2"></script>
-<script defer src="/asobi-brand.js?v=20261129logo"></script></body>
+  <script src="../asobi-config.js?v=a87cac02b74a"></script>
+  <script src="../asobi-player.js?v=20e99b7bbeb9"></script>
+  <script src="../asobi-activity.js?v=151280ab182d"></script>
+  <script src="party.js?v=2bfda1268620"></script>
+  <script src="board.js?v=0dce8f80e321"></script>
+  <script src="workshop.js?v=5f13fc62b89d"></script>
+  <script src="rival.js?v=1d68607ec553"></script>
+  <script src="flight.js?v=479bfc73d37c"></script>
+  <script src="modes.js?v=55e546f9acac"></script>
+  <script src="ranking.js?v=6d6dea7e344a"></script>
+  <script src="/online.js?v=f94ed4c9f2f6"></script>
+  <script src="game.js?v=09530544b74f"></script>
+<script defer src="/asobi-brand.js?v=d18a04d970ac"></script></body>
 </html>
 
 

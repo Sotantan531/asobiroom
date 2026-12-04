@@ -207,5 +207,5 @@
   setInterval(()=>{if(!document.hidden)void refresh();},20000);
   const refreshOnReturn=()=>{if(!document.hidden&&Date.now()-lastRefresh>3000)void refresh();};
   addEventListener('focus',refreshOnReturn);document.addEventListener('visibilitychange',refreshOnReturn);
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/service-worker.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/service-worker.js',{updateViaCache:'none'}).catch(() => {});
 })();

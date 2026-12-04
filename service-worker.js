@@ -1,7 +1,7 @@
 /* Network-first PWA cache; never touches localStorage, IndexedDB or remote records. */
-const CACHE = 'asobiroom-shell-v20';
+const CACHE = 'asobiroom-shell-v21';
 const SHELL = ['/', '/asobi-config.js', '/asobi-brand.js', '/asobi-brand.css', '/asobi-player.js', '/asobi-activity.js', '/asobi-share.js', '/asobi-community.js', '/asobi-community.css', '/asobi-theme.css', '/asobi-theme.js', '/home-dashboard.js', '/home-dashboard.css', '/home-catalog.js', '/home-catalog.css', '/home-community.js', '/home-community.css', '/home-theme.js', '/home-theater.js', '/home-theater.css', '/manifest.webmanifest', '/icon-192.png'];
-const MAX_ENTRIES = 64;
+const MAX_ENTRIES = 128;
 const MAX_ITEM_BYTES = 2 * 1024 * 1024;
 const excluded = path => /^\/(?:dev|ops|share-test|sector-\d+-preview)(?:\/|$)/.test(path);
 let queue = Promise.resolve();
@@ -23,7 +23,7 @@ function remember(cache, request, response) {
   return queue;
 }
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL.map(path => new Request(path, {cache:'reload'})))).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(CACHE).then(cache => Promise.allSettled(SHELL.map(path => cache.add(new Request(path, {cache:'reload'}))))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', event => {
   event.waitUntil(Promise.all([caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith('asobiroom-shell-') && key !== CACHE).map(key => caches.delete(key)))), self.clients.claim()]));
@@ -36,9 +36,11 @@ self.addEventListener('fetch', event => {
   if (request.headers.has('Authorization') || request.headers.has('Range')) return;
   event.respondWith((async () => {
     try {
-      const response = await fetch(request, {cache: ['document','script','style'].includes(request.destination) ? 'no-cache' : 'default'});
+      // Online navigation and executable assets must revalidate against the network.
+      const response = await fetch(request, {cache: ['document','script','style'].includes(request.destination) ? 'reload' : 'default'});
       if (response.ok && response.status === 200 && response.type === 'basic' && !response.redirected && !/no-store|private/i.test(response.headers.get('Cache-Control') || '')) {
-        try { await remember(await caches.open(CACHE), request, response.clone()); } catch { /* Cache failure must not break online play. */ }
+        // Return the fresh network response immediately; cache writes must not delay the first paint.
+        const copy=response.clone();event.waitUntil(caches.open(CACHE).then(cache=>remember(cache,request,copy)).catch(()=>{}));
       }
       return response;
     } catch {
