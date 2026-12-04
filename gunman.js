@@ -95,8 +95,14 @@ function draw(){ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);ctx.sav
  ctx.strokeStyle='#c48b5e55';ctx.lineWidth=1;for(let i=0;i<9;i++){const x=w*(.044+i*.015);ctx.beginPath();ctx.moveTo(x,h*.535);ctx.lineTo(x,h*.733);ctx.stroke();}for(const x of [.059,.131,.868,.919]){ctx.fillStyle='#251e2a';ctx.fillRect(w*x,h*.598,w*.022,h*.066);ctx.strokeStyle='#d79b6a88';ctx.strokeRect(w*x,h*.598,w*.022,h*.066);ctx.beginPath();ctx.moveTo(w*(x+.011),h*.598);ctx.lineTo(w*(x+.011),h*.664);ctx.moveTo(w*x,h*.631);ctx.lineTo(w*(x+.022),h*.631);ctx.stroke();}ctx.fillStyle='#33252d';ctx.fillRect(w*.027,h*.738,w*.18,h*.018);for(const x of [.035,.19,.85,.95])ctx.fillRect(w*x,h*.55,Math.max(2,w*.004),h*.19);
  ctx.strokeStyle='#372731';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(w*.78,h*.7);ctx.lineTo(w*.795,h*.39);ctx.moveTo(w*.85,h*.7);ctx.lineTo(w*.835,h*.39);ctx.stroke();ctx.fillStyle='#412c38';ctx.fillRect(w*.78,h*.35,w*.07,h*.12);
  ctx.strokeStyle='#342834';ctx.lineWidth=10;ctx.lineCap='round';for(const [x,y,s] of [[.23,.73,.7],[.92,.85,1.1]]){ctx.beginPath();ctx.moveTo(w*x,h*y);ctx.lineTo(w*x,h*y-60*s);ctx.moveTo(w*x,h*y-25*s);ctx.lineTo(w*x-20*s,h*y-30*s);ctx.lineTo(w*x-20*s,h*y-50*s);ctx.moveTo(w*x,h*y-40*s);ctx.lineTo(w*x+18*s,h*y-45*s);ctx.lineTo(w*x+18*s,h*y-65*s);ctx.stroke()}
+ // Timber facade details and perspective ground wear; decoration only.
+ ctx.save();ctx.lineWidth=Math.max(1,w*.0016);ctx.strokeStyle='#d59a704d';for(const [x0,x1,y] of [[.04,.18,.535],[.04,.18,.572],[.85,.95,.56]]){ctx.beginPath();ctx.moveTo(w*x0,h*y);ctx.lineTo(w*x1,h*y);ctx.stroke();}
+ ctx.fillStyle='#241b28';ctx.fillRect(w*.027,h*.565,w*.18,h*.012);ctx.fillStyle='#be86585a';ctx.fillRect(w*.027,h*.577,w*.18,h*.0035);
+ for(let i=0;i<5;i++){const xx=w*(.039+i*.038);ctx.fillStyle='#39252e';ctx.fillRect(xx,h*.575,Math.max(1,w*.004),h*.158);ctx.fillStyle='#d49b6d44';ctx.fillRect(xx,h*.575,Math.max(1,w*.0015),h*.158);}
+ ctx.restore();
  // Soft contact shadows and warm backlit ground add depth without affecting cues.
  const ground=ctx.createLinearGradient(0,h*.76,0,h);ground.addColorStop(0,'#f4a96718');ground.addColorStop(1,'#17142180');ctx.fillStyle=ground;ctx.fillRect(0,h*.76,w,h*.24);
+ ctx.save();ctx.lineCap='round';for(let i=0;i<44;i++){const yy=(i*137%101)/100,xx=(i*71%113)/112;const py=h*(.77+yy*.23),px=w*xx,len=(2+yy*13)*Math.min(1.7,w/500);ctx.strokeStyle=i%3?'#c8906630':'#24182430';ctx.lineWidth=.6+yy*.7;ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(px+len,py+(i%3-1)*.9);ctx.stroke();}ctx.restore();
  ctx.save();ctx.fillStyle='#17142165';for(const x of [.28,.72]){ctx.beginPath();ctx.ellipse(w*x,h*.855,Math.min(w,h)*.047,Math.min(w,h)*.012,0,0,Math.PI*2);ctx.fill();}ctx.restore();
  const scale=Math.min(w/700,h/440)*1.1;cowboy(w*.28,h*.85,scale,1,poses[0],0);cowboy(w*.72,h*.85,scale,-1,poses[1],1);
  // Deterministic dust motes and a rolling tumbleweed.
