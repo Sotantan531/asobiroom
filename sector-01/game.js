@@ -156,9 +156,11 @@ function cell(o){
  const p=tileCenter(id),gap=distance(o,p);if(gap<d&&clearPassage(o,p,.18)){d=gap;best=id;}}
  return best;
 }
+// Eight-neighbour graph; every diagonal is tested against the actual hedge geometry.
+const navDirections=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
 const walkLinks=Array.from({length:navCount},(_,id)=>{
  const links=[];if(!navValid[id])return links;const x=id%navWidth,z=Math.floor(id/navWidth);
- for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){const i=x+dx,j=z+dz,n=j*navWidth+i;if(i>=0&&i<navWidth&&j>=0&&j<navHeight&&navValid[n]&&clearPassage(tileCenter(id),tileCenter(n)))links.push({id:n,cost:navStep});}
+ for(const [dx,dz] of navDirections){const i=x+dx,j=z+dz,n=j*navWidth+i;if(i<0||i>=navWidth||j<0||j>=navHeight||!navValid[n])continue;if(dx&&dz&&(!navValid[z*navWidth+i]||!navValid[j*navWidth+x]))continue;if(clearPassage(tileCenter(id),tileCenter(n)))links.push({id:n,cost:navStep*(dx&&dz?Math.SQRT2:1)});}
  return links;
 });
 // Min heap avoids quadratic scans on the reference maze's fine navigation mesh.
@@ -177,7 +179,7 @@ function navDistances(start,maxSteps=Infinity){const d=new Int32Array(navCount).
 let tacticalPlayerField=null,tacticalAt=-1;
 function playerField(){if(!tacticalPlayerField||clock>=tacticalAt){const id=cell(p);if(!tacticalPlayerField||tacticalPlayerField.start!==id){tacticalPlayerField=navDistances(id);tacticalPlayerField.start=id;}tacticalAt=clock+.35;}return tacticalPlayerField;}
 function beginSearch(count,links,seeds,allowed,edgeAllowed,score){
- const job={parents:new Int32Array(count).fill(-1),depth:new Int32Array(count),q:new Int32Array(count),n:0,cursor:0,best:-1,bestScore:Infinity,links,allowed,edgeAllowed,score};
+ const job={parents:new Int32Array(count).fill(-1),depth:new Float32Array(count),q:new Int32Array(count),n:0,cursor:0,best:-1,bestScore:Infinity,links,allowed,edgeAllowed,score};
  for(const id of seeds)if(job.parents[id]===-1){job.parents[id]=-2;job.q[job.n++]=id;}
  return job;
 }
@@ -186,8 +188,8 @@ function advanceSearch(job,budget){
  while(job.cursor<job.n&&work++<budget){
   const id=job.q[job.cursor++],s=job.score(id,job.depth[id]);
   if(s<job.bestScore){job.bestScore=s;job.best=id;}
-  for(const {id:j} of job.links[id])if(job.parents[j]===-1&&job.allowed(j)&&job.edgeAllowed(id,j)){
-   job.parents[j]=id;job.depth[j]=job.depth[id]+1;job.q[job.n++]=j;
+  for(const {id:j,cost=navStep} of job.links[id])if(job.parents[j]===-1&&job.allowed(j)&&job.edgeAllowed(id,j)){
+   job.parents[j]=id;job.depth[j]=job.depth[id]+cost/navStep;job.q[job.n++]=j;
   }
  }
  return job.cursor>=job.n;
@@ -234,7 +236,20 @@ function searchRoute(job){const out=[];for(let id=job.best;id>=0;id=job.parents[
   return beginSearch(navCount,walkLinks,seeds,allowed,edgeAllowed,score);
  }
  let planBudget=0;
- function nextHiddenWaypoint(h){
+ // Shortcut grid paths into arbitrary-angle straight segments. The live
+// movement check still runs at every step, including the precise frustum test.
+function smoothHiddenRoute(h){
+ if(h.route.length<2||clock<(h.smoothAt||0))return;
+ h.smoothAt=clock+.16;
+ for(let i=Math.min(6,h.route.length-1);i>0;i--){
+  const at=h.route[i],gap=distance(h,at);
+  if(gap>1.65||!clearPassage(h,at,.18))continue;
+  const n=Math.max(2,Math.ceil(gap/.28));let safe=true;
+  for(let j=1;j<=n;j++){const t=j/n;if(!hiddenPoseAt(h,{x:h.x+(at.x-h.x)*t,z:h.z+(at.z-h.z)*t})){safe=false;break;}}
+  if(safe){h.route.splice(0,i);return;}
+ }
+}
+function nextHiddenWaypoint(h){
   while(h.route.length&&distance(h,h.route[0])<.035)h.route.shift();
   const turn=Math.abs(Math.atan2(Math.sin(angle-(h.planAngle??angle)),Math.cos(angle-(h.planAngle??angle))));
   const changed=turn>.25||Math.abs(pitch-(h.planPitch??pitch))>.20||!h.planPlayer||distance(p,h.planPlayer)>.70;
@@ -252,10 +267,11 @@ function searchRoute(job){const out=[];for(let id=job.best;id>=0;id=job.parents[
     // The hunter may have moved while the search was running. Attach only
     // to a nearby waypoint with a clear, off-screen connecting segment.
     let attach=-1;for(let k=Math.min(7,route.length-1);k>=0;k--){const at=route[k];if(distance(h,at)<1.05&&clearPassage(h,at,.18)&&hiddenPoseAt(h,at)&&hiddenPoseAt(h,{x:(h.x+at.x)/2,z:(h.z+at.z)/2})){attach=k;break;}}
-    if(attach>=0)h.route=route.slice(attach);else if(!h.route.length)h.nextPlan=clock+.12;
+    if(attach>=0){h.route=route.slice(attach);h.smoothAt=0;}else if(!h.route.length)h.nextPlan=clock+.12;
    }
   }
   while(h.route.length&&distance(h,h.route[0])<.035)h.route.shift();
+  smoothHiddenRoute(h);
   // When there is no path yet, take a safe direct step toward the player if possible.
   if(!h.route.length&&distance(h,p)<1.2&&clearPassage(h,p,.18))return p;
   return h.route[0]||null;
