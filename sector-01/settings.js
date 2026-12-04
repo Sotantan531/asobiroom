@@ -1,7 +1,7 @@
 const levels={
-  easy:{name:'やさしい',farSpeed:2.85,count:6,fog:8.5},
-  normal:{name:'ふつう',farSpeed:3.30,count:6,fog:6.2},
-  hard:{name:'むずかしい',farSpeed:3.75,count:6,fog:4.8}
+  easy:{name:'やさしい',farSpeed:2.85,count:6,fog:15},
+  normal:{name:'ふつう',farSpeed:3.30,count:6,fog:12},
+  hard:{name:'むずかしい',farSpeed:3.75,count:6,fog:9.5}
 };
 const devPreview=location.hostname==='asobiroom-dev.aza106302.workers.dev';
 const prefs={level:'normal',sensitivity:100,bob:1,invert:false,left:false,devRadar:false};
