@@ -104,7 +104,10 @@ for (const game of games) {
         report.steps.push('High quality WebGL antialias: '+String(hd.aa));
         await expect(page.locator('#scene')).toHaveAttribute('data-venue','classic');
         await expect(page.locator('#scene')).toHaveAttribute('data-reflections','on');
+        await expect.poll(async()=>Number(await page.locator('#scene').getAttribute('data-render-count'))).toBeGreaterThan(0);
+        const modalFrames=await page.locator('#scene').getAttribute('data-render-count');
         await capture('classic-venue-high');
+        await expect(page.locator('#scene')).toHaveAttribute('data-render-count',modalFrames);
         await page.locator('#qualitySetting').selectOption('balanced');
       }
       if (starts[game.id]) await tap(starts[game.id]);
@@ -112,6 +115,8 @@ for (const game of games) {
         await expect(page.locator('#scene')).toHaveAttribute('data-quality','balanced');
         await expect(page.locator('#scene')).toHaveAttribute('data-reflections','off');
         await expect(page.locator('#modal')).toBeHidden();
+        const surface=await page.locator('#scene').evaluate(c=>c.width*c.height);
+        expect(surface).toBeLessThanOrEqual(480000);
         await tap('#manual summary');
         await tap('#rollButton');
       }
