@@ -105,9 +105,9 @@ for (const game of games) {
         await expect(page.locator('#scene')).toHaveAttribute('data-venue','classic');
         await expect(page.locator('#scene')).toHaveAttribute('data-reflections','on');
         await expect.poll(async()=>Number(await page.locator('#scene').getAttribute('data-render-count'))).toBeGreaterThan(0);
-        const modalFrames=await page.locator('#scene').getAttribute('data-render-count');
         await capture('classic-venue-high');
-        await expect(page.locator('#scene')).toHaveAttribute('data-render-count',modalFrames);
+        // A real viewport resize may redraw. Require a quiet interval after layout settles.
+        await expect.poll(async()=>page.locator('#scene').evaluate(async canvas=>{const before=canvas.dataset.renderCount;await new Promise(r=>setTimeout(r,900));return canvas.dataset.renderCount===before;}),{timeout:12000}).toBe(true);
         await page.locator('#qualitySetting').selectOption('balanced');
       }
       if (starts[game.id]) await tap(starts[game.id]);
