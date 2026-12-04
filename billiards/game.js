@@ -74,7 +74,7 @@ function ballTexture(id){
 const pocketDark=new THREE.MeshStandardMaterial({color:0x010908,roughness:.87});
 const pocketRim=new THREE.MeshStandardMaterial({color:0xaab7bb,metalness:.72,roughness:.31});
 const woodTex=makeWoodTexture();
-const railMaterial=new THREE.MeshStandardMaterial({map:woodTex,color:0x79513a,metalness:.06,roughness:.38});
+const railMaterial=new THREE.MeshPhysicalMaterial({map:woodTex,color:0x9c6946,metalness:.04,roughness:.31,clearcoat:.65,clearcoatRoughness:.22});
 const cushionMaterial=new THREE.MeshStandardMaterial({color:0x095c76,metalness:.05,roughness:.9});
 function makeClothTexture(){
   // Small, tileable grayscale weave, generated once with a fixed seed.
@@ -86,11 +86,11 @@ function makeClothTexture(){
   }
   const texture=new THREE.DataTexture(data,side,side);
   texture.colorSpace=THREE.SRGBColorSpace;texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
-  texture.repeat.set(10,10);texture.generateMipmaps=true;texture.minFilter=THREE.LinearMipmapLinearFilter;texture.magFilter=THREE.LinearFilter;texture.anisotropy=2;texture.needsUpdate=true;return texture;
+  texture.repeat.set(10,10);texture.generateMipmaps=true;texture.minFilter=THREE.LinearMipmapLinearFilter;texture.magFilter=THREE.LinearFilter;texture.anisotropy=4;texture.needsUpdate=true;return texture;
 }
 const baizeMaterial=new THREE.MeshStandardMaterial({color:0x198cb9,map:makeClothTexture(),metalness:0,roughness:.96});
 const floorMaterial=new THREE.MeshStandardMaterial({map:woodTex,color:0x2e2824,roughness:.77});
-const sphereGeometry=new THREE.SphereGeometry(R,32,24);
+const sphereGeometry=new THREE.SphereGeometry(R,40,28);
 const shadowGeometry=new THREE.CircleGeometry(R*1.1,24);
 const ballMaterialCache=new Map();
 
@@ -295,6 +295,15 @@ function buildRoom(){
 
 function buildTable(){
   const w=TABLE.halfW,l=TABLE.halfL;
+  // Decorative apron and inset brass trim beneath the playing surface, never collision geometry.
+  const apron=new THREE.MeshStandardMaterial({map:woodTex,color:0x69472d,roughness:.55});
+  const brassTrim=new THREE.MeshStandardMaterial({color:0xc29a5b,metalness:.68,roughness:.36});
+  for(const side of [-1,1]){
+    meshBox(.07,.22,l*2+.10,side*(w+.20),-.30,0,apron);
+    meshBox(.018,.018,l*2+.10,side*(w+.24),-.23,0,brassTrim);
+    meshBox(w*2+.28,.22,.07,0,-.30,side*(l+.20),apron);
+    meshBox(w*2+.28,.018,.018,0,-.23,side*(l+.24),brassTrim);
+  }
   const corner=POCKET_SPEC.cornerReach,side=POCKET_SPEC.sideHalf;
   meshBox(w*2+.48,.2,l*2+.48,0,-.16,0,railMaterial);
   meshBox(w*2+.055,.08,l*2+.055,0,-.048,0,baizeMaterial);
@@ -411,7 +420,7 @@ function syncMeshes(){
   for(const b of physics.balls){
     existing.add(b.id);
     if(!ballMeshes.has(b.id)){
-      const material=new THREE.MeshPhysicalMaterial({map:ballTexture(b.id),roughness:.24,metalness:0,clearcoat:.68,clearcoatRoughness:.12});
+      const material=new THREE.MeshPhysicalMaterial({map:ballTexture(b.id),roughness:.17,metalness:0,clearcoat:.85,clearcoatRoughness:.10});
       const mesh=new THREE.Mesh(sphereGeometry,material);
       const shadow=new THREE.Mesh(shadowGeometry,new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.25,depthWrite:false}));
       shadow.rotation.x=-Math.PI/2;shadow.position.y=.006;
