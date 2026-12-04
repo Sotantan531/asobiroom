@@ -164,7 +164,7 @@ surface((u,v)=>skin(mix(mouthHalf,2*PI-mouthHalf,u)/(2*PI),v),68,60,stone,faceNo
 for(const lower of [false,true])surface((u,v)=>{const t=2*u-1,edge=yV(mouthY(t,lower));return skin(t*mouthHalf/(2*PI),lower?mix(0,edge,v):mix(edge,1,v))},44,32,stone,faceNormal);
 // Concave mineral-black mouth interior, not a flat decal. Its rear sits inside the skull.
 patch((u,v)=>{const t=2*u-1,theta=t*mouthHalf/(2*PI),lo=mouthY(t,true),hi=mouthY(t,false),y=mix(lo,hi,v),p=skin(theta,yV(y),.0015);
- p[2]+=(ex===2?.073:.034)*Math.max(0,1-t*t)*Math.sin(PI*clamp(v,0,1));return p;},44,22,stain);
+ const recess=(ex===2?.073:.034)*Math.max(0,1-t*t)*Math.sin(PI*clamp(v,0,1));p[2]+=Math.min(recess,Math.max(0,-.106-p[2]));return p;},44,22,stain);
 for(const lower of [false,true]){
  const lip=[];for(let i=0;i<=24;i++){const t=i/12-1;lip.push(skin(t*mouthHalf/(2*PI),yV(mouthY(t,lower)),.003));}
  strand(lip,lower?[.003,.006,.003]:[.003,.005,.003],stone,10,28);
