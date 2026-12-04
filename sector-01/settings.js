@@ -1,6 +1,6 @@
 const levels={
-  easy:{name:'やさしい',speed:2.25,count:3,fog:8.5},
-  normal:{name:'ふつう',speed:3.1,count:4,fog:6.2},
+  easy:{name:'やさしい',speed:2.25,count:6,fog:8.5},
+  normal:{name:'ふつう',speed:3.1,count:6,fog:6.2},
   hard:{name:'むずかしい',speed:3.55,count:6,fog:4.8}
 };
 const prefs={level:'normal',sensitivity:100,bob:1,invert:false,left:false};
@@ -19,9 +19,9 @@ function refreshSettings(){
  }
  const level=levels[prefs.level];
  panel.querySelector('output').value=prefs.sensitivity+'%';
- panel.querySelector('.level-info').textContent='スイッチ '+level.count+'個　／　石像 '+({easy:'遅め',normal:'標準',hard:'速め'}[prefs.level])+'　／　視界 '+({easy:'明るめ',normal:'標準',hard:'暗め'}[prefs.level]);
+ panel.querySelector('.level-info').textContent='封印の欠片 '+level.count+'個　／　石像 '+({easy:'遅め',normal:'標準',hard:'速め'}[prefs.level])+'　／　視界 '+({easy:'明るめ',normal:'標準',hard:'暗め'}[prefs.level]);
  document.querySelectorAll('[data-difficulty]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.difficulty===prefs.level)));
- document.getElementById('difficultyNote').textContent='スイッチ '+level.count+'個 · 石像 '+({easy:'遅め / 視界は明るめ',normal:'標準 / 視界は標準',hard:'速め / 視界は暗め'}[prefs.level]);
+ document.getElementById('difficultyNote').textContent='封印の欠片 '+level.count+'個 · 石像 '+({easy:'遅め / 視界は明るめ',normal:'標準 / 視界は標準',hard:'速め / 視界は暗め'}[prefs.level]);
  document.body.classList.toggle('left-hand',prefs.left);
 }
 const options=document.getElementById('options');
