@@ -204,6 +204,19 @@ function chooseHunterRoles(rows,previous){
  else if(free.length>1){free[0].role='flank';for(let i=1;i<free.length;i++)free[i].role='ambush';}
  return {primary:primary.h,assignments};
 }
+// Trace a cheap predicted approach using the shared player distance field.
+function predictedApproach(h,field){
+ let id=cell(h);const route=[];if(id<0||field.d[id]<0)return {route,entry:null};
+ for(let i=0;i<180;i++){
+  route.push(navCenters[id]);if(field.d[id]<=0)break;
+  let best=-1,cost=Infinity;
+  for(const e of walkLinks[id])if(field.d[e.id]<field.d[id]&&field.d[e.id]>=0){
+   const v=field.d[e.id]+e.cost/navStep*.18;if(v<cost){best=e.id;cost=v;}
+  }
+  if(best<0)break;id=best;
+ }
+ return {route,entry:route[Math.max(0,route.length-10)]||null};
+}
 function updateHunterRoles(force=false){
  if(!p||!hunters.length||(!force&&clock<roleCheckAt))return;
  roleCheckAt=clock+.20;
@@ -214,6 +227,19 @@ function updateHunterRoles(force=false){
   return {h,index,gap,path,committed:!!h.nearCommit,arrived:h.role!=='chase'&&!!h.tacticalGoal&&distance(h,h.tacticalGoal)<.70};
  });
  const plan=chooseHunterRoles(rows,primaryHunter);primaryHunter=plan.primary;
+ const approaches=new Map(hunters.map(h=>[h,predictedApproach(h,field)]));
+ const primaryEntry=approaches.get(primaryHunter)?.entry;
+ // Do not send a second nearby attacker down the same approach when it is
+ // still separated by hedges. A genuinely close, unobstructed attacker keeps chasing.
+ for(const row of plan.assignments){
+  const h=row.h,entry=approaches.get(h)?.entry;
+  const shared=primaryEntry&&entry&&distance(entry,primaryEntry)<1.45;
+  const canBranch=row.path>3.4&&row.gap>1.6&&!clearPassage(h,p,.18);
+  if(h!==primaryHunter&&row.role==='chase'&&shared&&canBranch){
+   row.role='flank';row.committed=false;row.divert=true;
+  }
+  h.approach=approaches.get(h);h.divert=!!row.divert;
+ }
  for(const {h,role,committed,path} of plan.assignments){
   h.nearCommit=committed;h.playerPath=path;
   if(h.role===role)continue;
@@ -223,21 +249,31 @@ function updateHunterRoles(force=false){
   if(role==='flank')h.flankSide=0;
  }
 }
-function beginSearch(count,links,seeds,allowed,edgeAllowed,score){
- const job={parents:new Int32Array(count).fill(-1),depth:new Float32Array(count),q:new Int32Array(count),n:0,cursor:0,best:-1,bestScore:Infinity,links,allowed,edgeAllowed,score};
- for(const id of seeds)if(job.parents[id]===-1){job.parents[id]=-2;job.q[job.n++]=id;}
+// Incremental weighted graph search. Penalize reserved routes, not just endpoints.
+function beginSearch(count,links,seeds,allowed,edgeAllowed,score,edgeCost=()=>0){
+ const job={parents:new Int32Array(count).fill(-1),depth:new Float32Array(count),costs:new Float64Array(count).fill(Infinity),closed:new Uint8Array(count),heap:[],best:-1,bestScore:Infinity,links,allowed,edgeAllowed,score,edgeCost,n:0,cursor:0};
+ const push=(id,cost)=>{const a=job.heap;let i=a.length;const node=[id,cost];a.push(node);while(i>0){const p=(i-1)>>1;if(a[p][1]<=cost)break;a[i]=a[p];i=p;}a[i]=node;};
+ job.push=push;
+ for(const id of seeds)if(job.parents[id]===-1){job.parents[id]=-2;job.costs[id]=0;push(id,0);job.n++;}
  return job;
 }
 function advanceSearch(job,budget){
+ const a=job.heap;
+ function pop(){const v=a[0],last=a.pop();if(a.length){let i=0;while(i*2+1<a.length){let j=i*2+1;if(j+1<a.length&&a[j+1][1]<a[j][1])j++;if(a[j][1]>=last[1])break;a[i]=a[j];i=j;}a[i]=last;}return v;}
  let work=0;
- while(job.cursor<job.n&&work++<budget){
-  const id=job.q[job.cursor++],s=job.score(id,job.depth[id]);
-  if(s<job.bestScore){job.bestScore=s;job.best=id;}
-  for(const {id:j,cost=navStep} of job.links[id])if(job.parents[j]===-1&&job.allowed(j)&&job.edgeAllowed(id,j)){
-   job.parents[j]=id;job.depth[j]=job.depth[id]+cost/navStep;job.q[job.n++]=j;
+ while(a.length&&work++<budget){
+  const [id,cost]=pop();if(job.closed[id]||cost!==job.costs[id])continue;job.closed[id]=1;job.cursor++;
+  const score=job.score(id,job.depth[id],cost);
+  if(score<job.bestScore){job.bestScore=score;job.best=id;}
+  for(const {id:j,cost:step=navStep} of job.links[id]){
+   if(job.closed[j]||!job.allowed(j)||!job.edgeAllowed(id,j))continue;
+   const next=cost+step+job.edgeCost(id,j,step);
+   if(next>=job.costs[j])continue;
+   if(job.parents[j]===-1)job.n++;
+   job.parents[j]=id;job.depth[j]=job.depth[id]+step/navStep;job.costs[j]=next;job.push(j,next);
   }
  }
- return job.cursor>=job.n;
+ return a.length===0;
 }
 function searchRoute(job){const out=[];for(let id=job.best;id>=0;id=job.parents[id])out.push(id);return out.reverse();}
  // Fast broad-phase bounds for path planning. Exact mesh clipping is used only
@@ -247,6 +283,7 @@ function searchRoute(job){const out=[];for(let id=job.best;id>=0;id=job.parents[
   return !inFrame({...h,x:at.x,z:at.z,heading:facing,face:facing});
  }
  const navCenters=Array.from({length:navCount},(_,id)=>tileCenter(id));
+ function roleSide(at,px,pz,dir){return (at.x-px)*dir.z-(at.z-pz)*dir.x;}
  function startHiddenPlanner(h){
   const cam=playCamera(),aspect=Math.max(1,canvas.clientWidth)/Math.max(1,canvas.clientHeight);
   const sn=Math.sin(angle),cs=Math.cos(angle),st=Math.sin(cam.pitch),ct=Math.cos(cam.pitch),kx=1.48/aspect;
@@ -255,8 +292,10 @@ function searchRoute(job){const out=[];for(let id=job.best;id>=0;id=job.parents[
   // The flanker retains its own side. The ambusher takes the opposite side.
   const flanker=hunters.find(o=>o.role==='flank');
   if(flanker&&!flanker.flankSide)flanker.flankSide=((flanker.x-px)*dir.z-(flanker.z-pz)*dir.x>=0?1:-1);
-  const side=h.role==='ambush'?-(flanker?.flankSide||1):(h.flankSide||1);
-  const role=h.role,nearGoal=distance(h,p)<1.5||h.nearCommit;
+  let side=h.role==='ambush'?-(flanker?.flankSide||1):(h.flankSide||1);
+  const primaryEntry=primaryHunter?.approach?.entry;
+  if(h!==primaryHunter&&primaryEntry&&roleSide(primaryEntry,px,pz,dir)*side>0)side=-side;
+  const role=h.role,nearGoal=distance(h,p)<1.5||(h.nearCommit&&!h.divert);
   const startCell=cell(h),initialDistance=startCell>=0&&field.d[startCell]>=0?field.d[startCell]*navStep:distance(h,p);
   const pursueDirect=role==='chase'||nearGoal;
   const forward=role==='ambush'?4.5:.65,lateral=role==='ambush'?1.8:3.0;
@@ -280,7 +319,25 @@ function searchRoute(job){const out=[];for(let id=job.best;id>=0;id=job.parents[
    seeds.push(id);
   }
   seeds.sort((a,b)=>distance(h,navCenters[a])-distance(h,navCenters[b]));
-  const score=(id,steps)=>{
+  // Mark the primary and teammates' forecast corridors with a soft cost.
+  // Nearby cells are marked as well, so taking the adjacent grid lane is
+  // not mistaken for a different corridor. Shared bottlenecks remain legal.
+  const reserve=new Float32Array(navCount);
+  if(!pursueDirect){
+   for(const o of hunters){
+    if(o===h)continue;
+    const route=o===primaryHunter?(o.approach?.route||[]):(o.route?.length?o.route:o.approach?.route||[]);
+    for(let i=0;i<Math.min(route.length,110);i+=2){
+     const at=route[i],ix=Math.floor(at.x/navStep),iz=Math.floor(at.z/navStep);
+     for(let dz=-3;dz<=3;dz++)for(let dx=-3;dx<=3;dx++){
+      const x=ix+dx,z=iz+dz,j=z*navWidth+x;if(x<0||x>=navWidth||z<0||z>=navHeight||!navValid[j])continue;
+      const gap=Math.hypot(dx,dz)*navStep;if(gap>.92)continue;
+      reserve[j]=Math.max(reserve[j],(o===primaryHunter?2.4:1.5)*(1-gap/1.05));
+     }
+    }
+   }
+  }
+  const score=(id,steps,cost)=>{
    if(field.d[id]<0)return Infinity;
    const at=navCenters[id],dx=at.x-px,dz=at.z-pz,ahead=dx*dir.x+dz*dir.z,lat=(dx*dir.z-dz*dir.x)*side,routeDist=steps*navStep,playerDist=field.d[id]*navStep;
    let crowd=0;
@@ -288,7 +345,7 @@ function searchRoute(job){const out=[];for(let id=job.best;id>=0;id=job.parents[
     const gap=distance(at,o);if(gap<2.1)crowd+=(2.1-gap)*1.2;
     if(o.goal){const goalGap=distance(at,o.goal);if(goalGap<2.6)crowd+=(2.6-goalGap)*1.65;}
    }
-   if(pursueDirect)return playerDist+routeDist*.065+crowd*.08;
+   if(pursueDirect)return playerDist+routeDist*.15+crowd*.08;
    // A tactical destination is not the player's cell. Favor parallel or ahead
    // positions, but also keep a finite walking distance back to the player.
    const desiredDistance=role==='ambush'?6.0:4.1;
@@ -296,9 +353,12 @@ function searchRoute(job){const out=[];for(let id=job.best;id>=0;id=job.parents[
    const targetError=distance(at,target);
    const mazePenalty=Math.max(0,playerDist-desiredDistance-3)*.85;
    const progressBonus=Math.max(0,initialDistance-playerDist)*.10;
-   return targetError*1.1+Math.abs(playerDist-desiredDistance)*.36+headingPenalty+mazePenalty+routeDist*.07+crowd-progressBonus;
+   const sharedEntry=primaryEntry?Math.max(0,2.8-distance(at,primaryEntry))*1.7:0;
+   const sharedCost=Math.max(0,cost-routeDist);
+   const startPenalty=routeDist<.5&&initialDistance>3?3.2:0;
+   return targetError*.85+Math.abs(playerDist-desiredDistance)*.42+headingPenalty+mazePenalty+routeDist*.12+sharedCost*.42+crowd+sharedEntry+startPenalty-progressBonus;
   };
-  return beginSearch(navCount,walkLinks,seeds,allowed,edgeAllowed,score);
+  return beginSearch(navCount,walkLinks,seeds,allowed,edgeAllowed,score,(_a,b,step)=>reserve[b]*step);
  }
  let planBudget=0;
  // Shortcut grid paths into arbitrary-angle straight segments. The live
@@ -317,7 +377,10 @@ function smoothHiddenRoute(h){
 function nextHiddenWaypoint(h){
   // A close attacker with an open corridor takes the straight route. The live
   // movement function still checks the exact visible frustum and collisions.
-  if(h.role==='chase'&&distance(h,p)<=5.5&&clearPassage(h,p,.18)){h.search=null;h.route=[];h.tacticalGoal={x:p.x,z:p.z};return p;}
+  if(h.role==='chase'&&distance(h,p)<=5.5&&clearPassage(h,p,.18)){
+   const gap=distance(h,p),t=Math.min(1,.16/Math.max(.001,gap)),probe={x:h.x+(p.x-h.x)*t,z:h.z+(p.z-h.z)*t};
+   if(hiddenPoseAt(h,probe)){h.search=null;h.route=[];h.tacticalGoal={x:p.x,z:p.z};return p;}
+  }
   while(h.route.length&&distance(h,h.route[0])<.035)h.route.shift();
   const turn=Math.abs(Math.atan2(Math.sin(angle-(h.planAngle??angle)),Math.cos(angle-(h.planAngle??angle))));
   const changed=turn>.25||Math.abs(pitch-(h.planPitch??pitch))>.20||!h.planPlayer||distance(p,h.planPlayer)>.70;
@@ -341,7 +404,7 @@ function nextHiddenWaypoint(h){
   while(h.route.length&&distance(h,h.route[0])<.035)h.route.shift();
   smoothHiddenRoute(h);
   // When there is no path yet, take a safe direct step toward the player if possible.
-  if(!h.route.length&&distance(h,p)<1.5&&clearPassage(h,p,.18))return p;
+  if(!h.route.length&&h.role==='chase'&&distance(h,p)<1.5&&clearPassage(h,p,.18))return p;
   return h.route[0]||null;
  }
 // Collision avoidance is local and soft. Enemies on opposite sides of a hedge
@@ -404,7 +467,11 @@ function pursue(monster,dt){
  const moved=next?distance(monster,next):0;
  const progress=next&&target?distance(monster,target)-distance(next,target):0;
  monster.stuckFor=progress>step*.12?0:(monster.stuckFor||0)+dt;
- if(monster.stuckFor>.30){monster.nextPlan=0;monster.stuckFor=0;monster.motion='REPLAN';}
+ if(monster.stuckFor>.45){
+  monster.nextPlan=0;monster.stuckFor=0;monster.motion='REPLAN';
+  // Do not keep stepping into the same blocked waypoint.
+  if(monster.route.length)monster.route=[];
+ }
  if(!next||moved<.0001){monster.motion='REPLAN';return;}
  monster.x=next.x;monster.z=next.z;
  if(monster.route.length&&distance(monster,monster.route[0])<.025)monster.route.shift();
