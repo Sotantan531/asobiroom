@@ -174,6 +174,14 @@ async function analyticsEvent(request,env){
  await env.DB.prepare('INSERT OR IGNORE INTO dev_usage_events(id,browser_id,kind,game,created,received) VALUES(?,?,?,?,?,?)').bind(d.id,d.browserId,d.kind,d.game,Math.min(d.created,now),now).run();
  return json({saved:true});
 }
+async function presenceEvent(request,env){
+ if(request.method!=='POST')return json({error:'method'},405);
+ const d=await payload(request),now=Date.now(),uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+ if(!d||!uuid.test(d.browserId||'')||typeof d.game!=='string'||(d.game!==''&&!GAMES.has(d.game))||typeof d.playing!=='boolean'||(d.playing&&!d.game)||Object.keys(d).some(k=>!['browserId','game','playing'].includes(k)))return json({error:'input'},400);
+ await env.DB.batch([env.DB.prepare('INSERT INTO dev_presence(browser_id,game,playing,seen) VALUES(?,?,?,?) ON CONFLICT(browser_id) DO UPDATE SET game=excluded.game,playing=excluded.playing,seen=excluded.seen').bind(d.browserId,d.game,d.playing?1:0,now),env.DB.prepare('DELETE FROM dev_presence WHERE seen<?').bind(now-86400000)]);
+ return json({saved:true});
+}
+
 export default {
   async fetch(request, env) {
     const origin = request.headers.get('Origin');
@@ -190,6 +198,7 @@ export default {
         : url.pathname === '/api/stats' ? await dobon(request, env)
         : url.pathname === '/api/records' ? await zeroRecords(request, env)
         : url.pathname === '/api/zero-ranking' ? await zeroRanking(request, env)
+        : url.pathname === '/api/presence' ? await presenceEvent(request,env)
         : url.pathname === '/api/analytics-event' ? await analyticsEvent(request,env)
         : url.pathname === '/api/activity' ? await activity(request, env)
         : url.pathname === '/api/popularity' ? await popularity(request, env)
