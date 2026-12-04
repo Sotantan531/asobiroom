@@ -143,26 +143,49 @@ for(let a=0;a<2;a++){const side=a?1:-1,[shoulder,elbow,wrist]=arms[a],mid=elbow.
 }
 const bodyEnd=dest.length;
 // Open-faced sculpture with hair parted over the temples, no hood.
-const face=[[1.585,.023,.040,-.045],[1.62,.079,.068,-.041],[1.67,.114,.098,-.039],[1.73,.146,.120,-.027],[1.79,.151,.126,-.024],[1.85,.146,.126,-.019],[1.92,.127,.109,-.011],[1.973,.086,.077,-.002],[2.0,.008,.012,0]];
+// Four completely dark-eyed expressions. The mouth is an actual opening in the facial mesh.
+const ex=expression%4,jawDrop=[0,.012,.104,.026][ex];
+const face=[[1.585,.023,.040,-.045],[1.62,.079,.068,-.041],[1.67,.114,.098,-.039],[1.73,.146,.120,-.027],[1.79,.151,.126,-.024],[1.85,.146,.126,-.019],[1.92,.127,.109,-.011],[1.973,.086,.077,-.002],[2.0,.008,.012,0]].map(([y,w,d,z])=>{
+ const j=clamp((1.735-y)/.15,0,1);return [y-j*jawDrop,w*(1-.10*j*(ex===2?1:0)),d,z-.022*j*(ex===2?1:0)];});
 function skin(u,v,offset=0){let [y,w,d,z]=interp(face,v);const t=u*2*PI,front=Math.max(0,Math.cos(t));const angle=Math.atan2(Math.sin(t),Math.cos(t));
  const gauss=(x,a,b)=>Math.exp(-((x/a)**2+(y-b[0])**2/(b[1]**2)));
- const socket=.023*(gauss(angle-.49,.22,[1.795,.024])+gauss(angle+.49,.22,[1.795,.024]));
+ const socket=.035*(gauss(angle-.49,.22,[1.795,.028])+gauss(angle+.49,.22,[1.795,.028]));
  const nose=.039*gauss(angle,.16,[1.747,.038])+.013*gauss(angle,.24,[1.721,.014]);
- const cheek=.012*(gauss(angle-.72,.25,[1.745,.028])+gauss(angle+.72,.25,[1.745,.028]));
+ const cheek=(ex===1||ex===3?.021:.012)*(gauss(angle-.72,.25,[1.745,.028])+gauss(angle+.72,.25,[1.745,.028]));
  return [w*Math.sin(t)+offset*Math.sin(t),y,z-d*Math.cos(t)+front*(socket-nose-cheek)-offset*Math.cos(t)];}
-surface((u,v)=>skin(u,v),72,60,stone,p=>[p[0],p[1]-1.79,p[2]+.025]);
-const yV=y=>{let i=face.findIndex(r=>r[0]>=y);if(i<=0)return 0;return (i-1+(y-face[i-1][0])/(face[i][0]-face[i-1][0]))/(face.length-1)};
+const yV=y=>{let i=face.findIndex(r=>r[0]>=y);if(i<0)return 1;if(i===0)return 0;return (i-1+(y-face[i-1][0])/(face[i][0]-face[i-1][0]))/(face.length-1)};
 const patch=(fn,U,V,m)=>surface(fn,U,V,m,()=>[0,0,-1]);
-// Dark eye sockets with expression-dependent lids; painted mineral streaks conform to the face.
-const eyeOpen=[.009,.020,.030,.013][expression%4],smile=[0,.028,-.023,-.015][expression%4],mouthOpen=[.003,.007,.020,.004][expression%4];
-for(const side of [-1,1]){
- patch((u,v)=>{let a=u*2*PI,r=v;return skin((side*.49+.28*r*Math.cos(a))/(2*PI),yV(1.797+eyeOpen*r*Math.sin(a)),.0035)},32,8,stain);
- const brow=[];for(let i=0;i<=10;i++){const u=i/10;brow.push(skin((side*.49+(u-.5)*.57)/(2*PI),yV(1.823+(expression===2?-.012:expression===3?.012:0)*(u-.5)*side+.006*Math.sin(u*PI)),.008));}strand(brow,[.009,.014,.008],stone,10,14);
- if(expression===1||expression===3){const q=skin(side*.49/(2*PI),yV(1.798),.009);ell(...q,.017,.010,.007,stone,14,8);}
- for(let k=0;k<3;k++){const len=[.13,.097,.073][k]+.013*(side===1?1:0),start=side*.49+(k-1)*.115;patch((u,v)=>{let t=clamp(v,0,1),theta=start+side*(.13*t+.034*Math.sin(t*9+k))+(u-.5)*(.16-.13*t)*(1+.18*Math.sin(t*29+k));return skin(theta/(2*PI),yV(1.792-len*t),.0045)},5,25,stain);}
+const eyeOpen=[.011,.015,.027,.010][ex],mouthHalf=[.43,.94,.73,.83][ex];
+const faceNormal=p=>[p[0],p[1]-1.79,p[2]+.025];
+function mouthY(t,lower){const q=clamp(t,-1,1),w=Math.max(0,1-q*q),corner=[.004,.053,.023,.034][ex]*q*q+(ex===3?.018*q:0);
+ return 1.668+corner+(lower?-[.005,.019,.112,.027][ex]:[.003,.009,.020,.006][ex])*w;}
+// Keep the rear and sides closed, then connect the upper/lower face to the opening.
+surface((u,v)=>skin(mix(mouthHalf,2*PI-mouthHalf,u)/(2*PI),v),68,60,stone,faceNormal);
+for(const lower of [false,true])surface((u,v)=>{const t=2*u-1,edge=yV(mouthY(t,lower));return skin(t*mouthHalf/(2*PI),lower?mix(0,edge,v):mix(edge,1,v))},44,32,stone,faceNormal);
+// Concave mineral-black mouth interior, not a flat decal. Its rear sits inside the skull.
+patch((u,v)=>{const t=2*u-1,theta=t*mouthHalf/(2*PI),lo=mouthY(t,true),hi=mouthY(t,false),y=mix(lo,hi,v),p=skin(theta,yV(y),.0015);
+ p[2]+=(ex===2?.073:.034)*Math.max(0,1-t*t)*Math.sin(PI*clamp(v,0,1));return p;},44,22,stain);
+for(const lower of [false,true]){
+ const lip=[];for(let i=0;i<=24;i++){const t=i/12-1;lip.push(skin(t*mouthHalf/(2*PI),yV(mouthY(t,lower)),.003));}
+ strand(lip,lower?[.003,.006,.003]:[.003,.005,.003],stone,10,28);
 }
-patch((u,v)=>{const x=2*u-1,y=1.665+smile*x*x+(2*v-1)*mouthOpen*(1-x*x);return skin((x*.44)/(2*PI),yV(y),.005)},30,6,stain);
-for(const sign of [-1,1]){let lip=[];for(let i=0;i<=18;i++){let x=i/9-1;lip.push(skin(x*.44/(2*PI),yV(1.665+smile*x*x+sign*(mouthOpen+.006)*(1-x*x)),.007));}strand(lip,[.004,.006,.003],stone,8,20);}
+// Broad asymmetrical smile and wide jaw both have carved, dark stone inner ridges.
+// No bright teeth or eyeballs: leave the cavity predominantly black.
+if(ex===1||ex===2||ex===3){for(const lower of [false,true]){
+ const ridge=[];for(let i=0;i<=16;i++){const t=(i/8-1)*.76,lo=mouthY(t,true),hi=mouthY(t,false);
+ const y=mix(lo,hi,lower?.15:.83),p=skin(t*mouthHalf/(2*PI),yV(y),-.008);p[2]+=.005;ridge.push(p);}
+ strand(ridge,[.003,.005,.003],14,8,18,.18);
+}}
+for(const side of [-1,1]){
+ // Black recessed sockets only, with a carved eyelid edge and uneven rain streaks.
+ patch((u,v)=>{let a=u*2*PI,r=v;return skin((side*.49+.29*r*Math.cos(a))/(2*PI),yV(1.797+eyeOpen*r*Math.sin(a)),.0035)},32,8,stain);
+ const brow=[];for(let i=0;i<=10;i++){const u=i/10;brow.push(skin((side*.49+(u-.5)*.59)/(2*PI),yV(1.823+(ex===2?-.012:ex===3?.018:0)*(u-.5)*side+.006*Math.sin(u*PI)),.008));}strand(brow,[.009,.014,.008],stone,10,14);
+ for(let k=0;k<3;k++){const len=[.124,.098,.073][k]+.010*(side===1?1:0),start=side*.49+(k-1)*.115;
+ patch((u,v)=>{let t=clamp(v,0,1),theta=start+side*(.13*t+.034*Math.sin(t*9+k))+(u-.5)*(.16-.13*t)*(1+.18*Math.sin(t*29+k)),floor=mouthY(clamp(theta/mouthHalf,-1,1),false)+.009;
+ return skin(theta/(2*PI),yV(Math.max(floor,1.792-len*t)),.0045)},5,25,stain);}
+ // Broken stone creases next to the smile pull toward the cheeks.
+ if(ex===1||ex===3){const pts=[];for(let i=0;i<=8;i++){const t=i/8,theta=side*(mouthHalf+.15*t);pts.push(skin(theta/(2*PI),yV(mouthY(side,false)+.028*t),.003));}strand(pts,[.004,.003,.0015],stain,7,12);}
+}
 // Hair cap and long stone tresses. Each ribbon is a curved, grooved 3D surface.
 surface((u,v)=>{let t=u*2*PI,b=clamp(v,0,1)*1.50;let width=.161*(1+.025*Math.cos(t*22)),d=.149*(1+.028*Math.cos(t*22));return [width*Math.sin(b)*Math.sin(t),1.845+.174*Math.cos(b),.004+d*Math.sin(b)*Math.cos(t)]},64,22,hair,p=>[p[0],p[1]-1.84,p[2]]);
 for(let k=0;k<24;k++){const a=-PI*.69+(k/23)*PI*1.38,side=a<0?-1:1;
@@ -172,7 +195,10 @@ for(let k=0;k<24;k++){const a=-PI*.69+(k/23)*PI*1.38,side=a<0?-1:1;
 }
 for(const side of [-1,1])for(let k=0;k<7;k++){const t=k/6,points=[[side*(.018+.04*t),1.998-.012*t,-.043-.035*t],[side*(.115+.047*t),1.915-.019*t,-.114+.024*t],[side*(.157+.048*t),1.77,-.104+.026*t],[side*(.171+.062*t),1.56,-.125+.03*t],[side*(.187+.059*t),1.32+.07*Math.sin(k*1.4),-.157+.032*t]];strand(points,[.019,.025,.023,.022,.009],hair,12,30,.15);}
 // Thin surface mineral trails down the chin and neck; no glowing eyes.
-for(let k=0;k<3;k++){let x=(k-1)*.023;strand([[x,1.645,-.123],[x+.009,1.595,-.102],[x+.018,1.53,-.087]],[.007,.004,.0018],stain,8,12);}
+// Only stain the solid chin below the opening, never span its empty center.
+for(let k=0;k<3;k++){const t=(k-1)*.21,top=mouthY(t,true)-.012,bottom=face[0][0]+.012;
+ if(top>bottom)patch((u,v)=>{const y=mix(top,bottom,v),theta=t*mouthHalf+.035*Math.sin(v*5+k)+(u-.5)*(.065-.042*v);return skin(theta/(2*PI),yV(y),.004)},5,14,stain);}
+
 // Bake a head-only tilt; it is stable while observed. The neck is anchored to the body.
 const tilt=[-.23,.31,-.39,.14][expression%4],cs=Math.cos(tilt),sn=Math.sin(tilt),pivot=1.58;
 for(let i=bodyEnd;i<dest.length;i+=7){const x=dest[i],y=dest[i+1]-pivot,nx=dest[i+3],ny=dest[i+4];dest[i]=x*cs-y*sn;dest[i+1]=pivot+x*sn+y*cs;dest[i+3]=nx*cs-ny*sn;dest[i+4]=nx*sn+ny*cs;}
