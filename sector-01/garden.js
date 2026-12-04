@@ -108,7 +108,7 @@ const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
 const sub=(a,b)=>a.map((x,i)=>x-b[i]);
 // Smooth per-vertex normals; the legacy renderer consumes the same 7-float layout.
 function surface(fn,U,V,m,outward){U=Math.max(5,Math.ceil(U*lod));V=Math.max(3,Math.ceil(V*lod));const points=[],normals=[];for(let j=0;j<=V;j++)for(let i=0;i<=U;i++){
- const u=i/U,v=j/V,p=fn(u,v),du=sub(fn(u+.0005,v),fn(u-.0005,v)),dv=sub(fn(u,v+.0005),fn(u,v-.0005));let n=unit(cross(du,dv));const o=outward?.(p,u,v);if(o&&n.reduce((a,x,k)=>a+x*o[k],0)<0)n=n.map(x=>-x);points.push(p);normals.push(n);}
+ const u=i/U,v=j/V,p=fn(u,v),du=sub(fn(u+.0005,v),fn(u-.0005,v)),dv=sub(fn(u,v+.0005),fn(u,v-.0005));let n=unit(cross(du,dv));const o=outward?.(p,u,v);if(Math.hypot(...n)<.001)n=o&&Math.hypot(...o)>.001?unit(o):[0,1,0];if(o&&n.reduce((a,x,k)=>a+x*o[k],0)<0)n=n.map(x=>-x);points.push(p);normals.push(n);}
  for(let j=0;j<V;j++)for(let i=0;i<U;i++){let a=j*(U+1)+i,b=a+1,c=a+U+1,d=c+1;for(const k of [a,b,d,a,d,c])dest.push(...points[k],...normals[k],m);}
 }
 function interp(r,t){let v=clamp(t,0,1)*(r.length-1),i=Math.min(r.length-2,Math.floor(v)),u=v-i;return r[i].map((a,k)=>mix(a,r[i+1][k],u))}
