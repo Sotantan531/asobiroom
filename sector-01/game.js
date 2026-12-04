@@ -10,7 +10,7 @@ const world=renderer(canvas),cover=renderer($('#cover'));
 function titleArt(){
  if(state!=='menu'||!cover)return;
  const f=gardenProps.find(p=>p.kind==='fountain'),fx=f.x*mapScale,fz=f.z*mapScale;
- const camera=[fx+2.70,1.21,fz-2.70],statue={x:fx+.10,z:fz+2.10,pose:0,expression:0};
+ const camera=[fx+2.70*mapScale/1.1,1.21,fz-2.70*mapScale/1.1],statue={x:fx+.10*mapScale/1.1,z:fz+2.10*mapScale/1.1,pose:0,expression:0};
  statue.heading=statue.face=Math.atan2(statue.x-camera[0],statue.z-camera[2]);
  const el=$('#cover'),wide=el.clientWidth>el.clientHeight*1.2;
  const yaw=-Math.PI/4+(wide?-.13:.12);
