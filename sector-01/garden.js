@@ -1,9 +1,9 @@
 // Original compact garden maze: irregular rectilinear passages, tight bends and local loops.
 const mapScale=1.2,baseDepth=41.08,gardenSize=46*mapScale,gardenDepth=baseDepth*mapScale;
 const scalePoint=([x,z])=>[x*mapScale,z*mapScale];
-const cols=26,rows=24,left=.68,bottom=.68,right=45.72,top=40.72,hedgeHalf=.15;
+const cols=26,rows=24,mazeLeft=.68,mazeBottom=.68,mazeRight=45.72,mazeTop=40.72,hedgeHalf=.15;
 function axisCuts(n,a,b,seed){const w=[];for(let i=0;i<n;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;w.push(.83+.34*seed/4294967296);}const sum=w.reduce((s,x)=>s+x,0);const out=[a];for(const x of w)out.push(out[out.length-1]+(b-a)*x/sum);out[n]=b;return out;}
-const xs=axisCuts(cols,left,right,73413),zs=axisCuts(rows,bottom,top,92371);
+const xs=axisCuts(cols,mazeLeft,mazeRight,73413),zs=axisCuts(rows,mazeBottom,mazeTop,92371);
 const gardenCell=(x,z)=>[(xs[x]+xs[x+1])/2,(zs[z]+zs[z+1])/2];
 const gateCol=16,spawnCol=10,gateX=gardenCell(gateCol,rows-1)[0],gateLeftX=gateX-.645,gateRightX=gateX+.645;
 const gate={x:gateX*mapScale,z:40.42*mapScale},spawn={x:gardenCell(spawnCol,0)[0]*mapScale,z:gardenCell(spawnCol,0)[1]*mapScale};
