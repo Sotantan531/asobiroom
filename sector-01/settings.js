@@ -1,7 +1,7 @@
 const levels={
-  easy:{name:'やさしい',farSpeed:2.85,count:6,fog:15},
-  normal:{name:'ふつう',farSpeed:3.30,count:6,fog:12},
-  hard:{name:'むずかしい',farSpeed:3.75,count:6,fog:9.5}
+  easy:{name:'やさしい',farSpeed:2.90,accelStart:3,accelFull:10,count:4,fog:16},
+  normal:{name:'ふつう',farSpeed:3.50,accelStart:2,accelFull:8,count:6,fog:11},
+  hard:{name:'むずかしい',farSpeed:4.15,accelStart:1.25,accelFull:6.5,count:8,fog:5.3}
 };
 const devPreview=location.hostname==='asobiroom-dev.aza106302.workers.dev';
 const prefs={level:'normal',sensitivity:100,bob:1,invert:false,left:false,devRadar:false};
@@ -23,9 +23,9 @@ function refreshSettings(){
  }
  const level=levels[prefs.level];
  panel.querySelector('output').value=prefs.sensitivity+'%';
- panel.querySelector('.level-info').textContent='封印の欠片 '+level.count+'個　／　遠距離の追跡 '+({easy:'緩やか',normal:'標準',hard:'速め'}[prefs.level])+'　／　視界 '+({easy:'明るめ',normal:'標準',hard:'暗め'}[prefs.level]);
+ panel.querySelector('.level-info').textContent='欠片 '+level.count+'個 ／ '+level.accelStart+'mから加速 ／ 最大 '+level.farSpeed.toFixed(2)+'m/s ／ 霧 '+({easy:'薄い',normal:'標準',hard:'非常に濃い'}[prefs.level]);
  document.querySelectorAll('[data-difficulty]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.difficulty===prefs.level)));
- document.getElementById('difficultyNote').textContent='封印の欠片 '+level.count+'個 · 石像 '+({easy:'遠距離加速 小 / 視界は明るめ',normal:'遠距離加速 中 / 視界は標準',hard:'遠距離加速 大 / 視界は暗め'}[prefs.level]);
+ document.getElementById('difficultyNote').textContent='欠片 '+level.count+'個 · '+level.accelStart+'mから加速 · 霧 '+({easy:'薄い',normal:'標準',hard:'非常に濃い'}[prefs.level]);
  document.body.classList.toggle('left-hand',prefs.left);
 }
 const options=document.getElementById('options');
