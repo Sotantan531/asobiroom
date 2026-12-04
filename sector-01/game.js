@@ -175,71 +175,89 @@ function pathTo(a,b){
 }
 function navDistances(start,maxSteps=Infinity){const d=new Int32Array(navCount).fill(-1),q=new Int32Array(navCount);if(start<0)return {d,q,n:0};let n=1;d[start]=0;q[0]=start;for(let i=0;i<n;i++){const id=q[i];if(d[id]>=maxSteps)continue;for(const {id:j} of walkLinks[id])if(d[j]<0){d[j]=d[id]+1;q[n++]=j;}}return {d,q,n};}
 let tacticalPlayerField=null,tacticalAt=-1;
-function playerField(){if(!tacticalPlayerField||clock>=tacticalAt){tacticalPlayerField=navDistances(cell(p));tacticalAt=clock+.25;}return tacticalPlayerField;}
-function searchHiddenGraph(count,links,seeds,allowed,edgeAllowed,score){
- const parents=new Int32Array(count).fill(-1),depth=new Int32Array(count),q=new Int32Array(count);let n=0,best=-1,bestScore=Infinity;
- for(const id of seeds)if(parents[id]===-1){parents[id]=-2;q[n++]=id;}
- for(let i=0;i<n;i++){
-  const id=q[i],s=score(id,depth[id]);if(s<bestScore){bestScore=s;best=id;}
-  for(const {id:j} of links[id])if(parents[j]===-1&&allowed(j)&&edgeAllowed(id,j)){parents[j]=id;depth[j]=depth[id]+1;q[n++]=j;}
- }
- const route=[];for(let id=best;id>=0;id=parents[id])route.push(id);return route.reverse();
+function playerField(){if(!tacticalPlayerField||clock>=tacticalAt){const id=cell(p);if(!tacticalPlayerField||tacticalPlayerField.start!==id){tacticalPlayerField=navDistances(id);tacticalPlayerField.start=id;}tacticalAt=clock+.35;}return tacticalPlayerField;}
+function beginSearch(count,links,seeds,allowed,edgeAllowed,score){
+ const job={parents:new Int32Array(count).fill(-1),depth:new Int32Array(count),q:new Int32Array(count),n:0,cursor:0,best:-1,bestScore:Infinity,links,allowed,edgeAllowed,score};
+ for(const id of seeds)if(job.parents[id]===-1){job.parents[id]=-2;job.q[job.n++]=id;}
+ return job;
 }
- // Predict the drawn pose, without hedge occlusion.
+function advanceSearch(job,budget){
+ let work=0;
+ while(job.cursor<job.n&&work++<budget){
+  const id=job.q[job.cursor++],s=job.score(id,job.depth[id]);
+  if(s<job.bestScore){job.bestScore=s;job.best=id;}
+  for(const {id:j} of job.links[id])if(job.parents[j]===-1&&job.allowed(j)&&job.edgeAllowed(id,j)){
+   job.parents[j]=id;job.depth[j]=job.depth[id]+1;job.q[job.n++]=j;
+  }
+ }
+ return job.cursor>=job.n;
+}
+function searchRoute(job){const out=[];for(let id=job.best;id>=0;id=job.parents[id])out.push(id);return out.reverse();}
+ // Fast broad-phase bounds for path planning. Exact mesh clipping is used only
+ // for the actual statue and the final movement, never across the entire graph.
  function hiddenPoseAt(h,at){
   const facing=Math.atan2(at.x-p.x,at.z-p.z);
   return !inFrame({...h,x:at.x,z:at.z,heading:facing,face:facing});
  }
- function hiddenPlanner(h){
+ const navCenters=Array.from({length:navCount},(_,id)=>tileCenter(id));
+ function startHiddenPlanner(h){
   const cam=playCamera(),aspect=Math.max(1,canvas.clientWidth)/Math.max(1,canvas.clientHeight);
-  let radius=0,lo=Infinity,hi=-Infinity;
-  for(const key of ['smallpose'+h.pose,'smallhead'+h.expression]){
-   const m=visionMesh(key);lo=Math.min(lo,m.lo[1]);hi=Math.max(hi,m.hi[1]);
-   radius=Math.max(radius,Math.hypot(Math.max(Math.abs(m.lo[0]),Math.abs(m.hi[0])),Math.max(Math.abs(m.lo[2]),Math.abs(m.hi[2]))));
-  }
-  const cy=(lo+hi)/2,halfY=(hi-lo)/2;
-  const project=(x,y,z)=>projectPoint(x,y,z,cam.pos,angle,cam.pitch,aspect);
-  const origin=project(0,cy,0),px=project(1,cy,0),py=project(0,cy+1,0),pz=project(0,cy,1);
-  const planes=clipPlanes.map(fn=>{const c=fn(origin),x=fn(px)-c,y=fn(py)-c,z=fn(pz)-c;return {c,x,z,margin:radius*Math.hypot(x,z)+halfY*Math.abs(y)}});
-  const hidden=at=>{
-   let inside=true;
-   for(const v of planes){const d=v.c+v.x*at.x+v.z*at.z;if(d+v.margin<-1e-7)return true;if(d-v.margin<0)inside=false;}
-   return inside?false:hiddenPoseAt(h,at);
+  const sn=Math.sin(angle),cs=Math.cos(angle),st=Math.sin(cam.pitch),ct=Math.cos(cam.pitch),kx=1.48/aspect;
+  const px=p.x,pz=p.z,dir={...travelHeading},hx=h.x,hz=h.z;
+  const field=playerField(),cache=new Uint8Array(navCount),others=hunters.filter(o=>o!==h).map(o=>({x:o.x,z:o.z}));
+  const side=h.flankSide||(h.flankSide=((hx-px)*dir.z-(hz-pz)*dir.x>=0?1:-1));
+  // Central sample plus a small buffer; exact movement check prevents entry.
+  const hidden=(x,z)=>{
+   const dx=x-cam.pos[0],dz=z-cam.pos[2],dy=.62-cam.pos[1],front=dx*sn+dz*cs;
+   const Z=front*ct+dy*st,X=(dx*cs-dz*sn)*kx,Y=(dy*ct-front*st)*1.48;
+   return Z<-.08||Z>40.15||Math.abs(X)>Z+.10||Math.abs(Y)>Z+.10;
   };
-  const field=playerField(),cache=new Int8Array(navCount),dir=travelHeading;
-  const side=h.flankSide||(h.flankSide=((h.x-p.x)*dir.z-(h.z-p.z)*dir.x>=0?1:-1));
-  const others=hunters.filter(o=>o!==h);
-  const occupied=at=>others.some(o=>distance(at,o)<.46&&distance(at,o)<distance(h,o)-.02&&clearLine(at,o));
-  const allowed=id=>{if(cache[id])return cache[id]===1;const at=tileCenter(id);const yes=hidden(at)&&!occupied(at);cache[id]=yes?1:2;return yes;};
-  const edgeAllowed=(a,b)=>{const u=tileCenter(a),v=tileCenter(b);return hidden({x:(u.x+v.x)/2,z:(u.z+v.z)/2});};
-  const x=Math.floor(h.x/navStep),z=Math.floor(h.z/navStep),seeds=[];
+  const allowed=id=>{if(cache[id])return cache[id]===1;const at=navCenters[id];let yes=hidden(at.x,at.z);
+   if(yes)for(const o of others){const dx=at.x-o.x,dz=at.z-o.z;if(dx*dx+dz*dz<.18&&Math.hypot(dx,dz)<Math.hypot(hx-o.x,hz-o.z)-.02&&clearLine(at,o)){yes=false;break;}}
+   cache[id]=yes?1:2;return yes;};
+  const edgeAllowed=(a,b)=>{const u=navCenters[a],v=navCenters[b];return hidden((u.x+v.x)/2,(u.z+v.z)/2);};
+  const x=Math.floor(hx/navStep),z=Math.floor(hz/navStep),seeds=[];
   for(let dz=-2;dz<=2;dz++)for(let dx=-2;dx<=2;dx++){
    const ix=x+dx,iz=z+dz,id=iz*navWidth+ix;
    if(ix<0||ix>=navWidth||iz<0||iz>=navHeight||!navValid[id])continue;
-   const at=tileCenter(id);
-   if(distance(h,at)>.48||!allowed(id)||!clearPassage(h,at,.18)||!hidden({x:(at.x+h.x)/2,z:(at.z+h.z)/2}))continue;
+   const at=navCenters[id];
+   if(distance(h,at)>.48||!allowed(id)||!clearPassage(h,at,.18)||!hiddenPoseAt(h,at)||!hiddenPoseAt(h,{x:(hx+at.x)/2,z:(hz+at.z)/2}))continue;
    seeds.push(id);
   }
-  seeds.sort((a,b)=>distance(h,tileCenter(a))-distance(h,tileCenter(b)));
-  // Minimize remaining walkable distance; roles only break near ties.
+  seeds.sort((a,b)=>distance(h,navCenters[a])-distance(h,navCenters[b]));
   const score=(id,steps)=>{
    if(field.d[id]<0)return Infinity;
-   const at=tileCenter(id),dx=at.x-p.x,dz=at.z-p.z,ahead=dx*dir.x+dz*dir.z,lat=(dx*dir.z-dz*dir.x)*side;
-   const role=h.role==='flank'?.24*Math.tanh(lat/2):h.role==='ambush'?.24*Math.tanh(ahead/2):0;
-   return field.d[id]*navStep+steps*navStep*.008+distance(h,at)*.002-role;
+   const at=navCenters[id],dx=at.x-px,dz=at.z-pz,ahead=dx*dir.x+dz*dir.z,lat=(dx*dir.z-dz*dir.x)*side;
+   const role=h.role==='flank'?.24*Math.max(-1,Math.min(1,lat/2)):h.role==='ambush'?.24*Math.max(-1,Math.min(1,ahead/2)):0;
+   return field.d[id]*navStep+steps*navStep*.008-role;
   };
-  return searchHiddenGraph(navCount,walkLinks,seeds,allowed,edgeAllowed,score).map(tileCenter);
+  return beginSearch(navCount,walkLinks,seeds,allowed,edgeAllowed,score);
  }
+ let planBudget=0;
  function nextHiddenWaypoint(h){
-  while(h.route.length&&distance(h,h.route[0])<.025)h.route.shift();
+  while(h.route.length&&distance(h,h.route[0])<.035)h.route.shift();
   const turn=Math.abs(Math.atan2(Math.sin(angle-(h.planAngle??angle)),Math.cos(angle-(h.planAngle??angle))));
-  const changed=turn>.12||Math.abs(pitch-(h.planPitch??pitch))>.10||!h.planPlayer||distance(p,h.planPlayer)>.40;
-  const blocked=h.route.length&&(!clearPassage(h,h.route[0],.18)||!hiddenPoseAt(h,h.route[0]));
-  if(clock>=(h.nextPlan||0)||((changed||blocked)&&clock>=(h.minPlan||0))){
-   h.route=hiddenPlanner(h);h.planAngle=angle;h.planPitch=pitch;h.planPlayer={x:p.x,z:p.z};
-   h.nextPlan=clock+.38;h.minPlan=clock+.10;
+  const changed=turn>.25||Math.abs(pitch-(h.planPitch??pitch))>.20||!h.planPlayer||distance(p,h.planPlayer)>.70;
+  if(h.route.length&&(!clearPassage(h,h.route[0],.18)||!hiddenPoseAt(h,h.route[0]))){h.route=[];h.nextPlan=0;}
+  // Keep walking the previous legal route while the next search runs.
+  // Do not restart on every camera twitch; reject stale route prefixes instead.
+  if(!h.search&&(clock>=(h.nextPlan||0)||(changed&&clock>=(h.minPlan||0)))){
+   h.search=startHiddenPlanner(h);h.planAngle=angle;h.planPitch=pitch;h.planPlayer={x:p.x,z:p.z};
+   h.nextPlan=clock+.62;h.minPlan=clock+.30;
   }
-  while(h.route.length&&distance(h,h.route[0])<.025)h.route.shift();
+  if(h.search&&planBudget>0){
+   const quota=Math.min(planBudget,320);planBudget-=quota;
+   if(advanceSearch(h.search,quota)){
+    const route=searchRoute(h.search).map(id=>navCenters[id]);h.search=null;
+    // The hunter may have moved while the search was running. Attach only
+    // to a nearby waypoint with a clear, off-screen connecting segment.
+    let attach=-1;for(let k=Math.min(7,route.length-1);k>=0;k--){const at=route[k];if(distance(h,at)<1.05&&clearPassage(h,at,.18)&&hiddenPoseAt(h,at)&&hiddenPoseAt(h,{x:(h.x+at.x)/2,z:(h.z+at.z)/2})){attach=k;break;}}
+    if(attach>=0)h.route=route.slice(attach);else if(!h.route.length)h.nextPlan=clock+.12;
+   }
+  }
+  while(h.route.length&&distance(h,h.route[0])<.035)h.route.shift();
+  // When there is no path yet, take a safe direct step toward the player if possible.
+  if(!h.route.length&&distance(h,p)<1.2&&clearPassage(h,p,.18))return p;
   return h.route[0]||null;
  }
 // Collision avoidance is local and soft. Enemies on opposite sides of a hedge
@@ -247,10 +265,10 @@ function searchHiddenGraph(count,links,seeds,allowed,edgeAllowed,score){
 function hunterStep(h,target,step){
  if(!target||step<=0)return null;const dx=target.x-h.x,dz=target.z-h.z,l=Math.hypot(dx,dz);if(l<.001)return null;
  const ux=dx/l,uz=dz/l,amount=Math.min(step,l),others=hunters.filter(o=>o!==h&&distance(h,o)<1.2&&clearLine(h,o));
- const candidates=[0,Math.PI/6,-Math.PI/6,Math.PI/3,-Math.PI/3,Math.PI/2,-Math.PI/2,Math.PI*.75,-Math.PI*.75,Math.PI];let best=null,bestScore=-Infinity;
+ const candidates=[0,Math.PI/6,-Math.PI/6,Math.PI/3,-Math.PI/3,Math.PI/2,-Math.PI/2,Math.PI];let best=null,bestScore=-Infinity;
  for(const a of candidates){const cs=Math.cos(a),sn=Math.sin(a),v={x:h.x+amount*(ux*cs-uz*sn),z:h.z+amount*(uz*cs+ux*sn)};if(!clearPassage(h,v,.18)||!hiddenPoseAt(h,v)||!hiddenPoseAt(h,{x:(h.x+v.x)/2,z:(h.z+v.z)/2}))continue;
   let cost=0,blocked=false;for(const o of others){const before=distance(h,o),after=distance(v,o);if(after<.29&&after<before-1e-5){blocked=true;break;}if(after<.64&&after<before)cost+=(.64-after)*2.4;}
-  if(blocked)continue;const score=(l-distance(v,target))/Math.max(.001,amount)-cost;
+  if(blocked)continue;if(a===0&&cost<.001)return v;const score=(l-distance(v,target))/Math.max(.001,amount)-cost;
   if(score>bestScore){bestScore=score;best=v;}
  }
  return best;
@@ -294,7 +312,7 @@ function pursue(monster,dt){
  // statue frozen outside the rendered frustum.
  if(inFrame(monster)){
   if(!monster.frozen){const oldPose=monster.pose,oldExpression=monster.expression;monster.pose=(oldPose+1+Math.floor(Math.random()*3))%4;monster.expression=(oldExpression+1+Math.floor(Math.random()*3))%4;if(!inFrame(monster)){monster.pose=oldPose;monster.expression=oldExpression;}}
-  monster.frozen=true;monster.motion='VIEW';monster.stuckFor=0;return;
+  monster.frozen=true;monster.motion='VIEW';monster.stuckFor=0;monster.search=null;monster.nextPlan=0;return;
  }
  monster.frozen=false;monster.motion='MOVE';
  const step=dt*enemySpeed(distance(monster,p));
@@ -355,7 +373,7 @@ if(trap==='hit'){
 }
 if(trap==='warning'&&!warned)tone(580,.2,.065,'square');
 warned=trap==='warning';
-for(const hunter of hunters){pursue(hunter,dt);if(state!=='play')return}updateDetector();let target=near();$('#hint').textContent=warned?'⚠ 足元に針！　床板から離れろ':target?'鉄門：残り '+(switches.length-count())+' 個':''}
+planBudget=960;for(const hunter of hunters){pursue(hunter,dt);if(state!=='play')return}updateDetector();let target=near();$('#hint').textContent=warned?'⚠ 足元に針！　床板から離れろ':target?'鉄門：残り '+(switches.length-count())+' 個':''}
 // Cache the immutable garden layout; redraw live player/detector/switch markers separately.
 let miniBackground=null;
 function mini(){let el=$('#mapview'),g=el.getContext('2d');if(el.width!==280)el.width=el.height=280;let k=248/gardenSize,ox=16,oy=264,xx=x=>ox+x*k,yy=z=>oy-z*k;
