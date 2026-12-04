@@ -1,4 +1,4 @@
-import {createManorRenderer} from './scene.js?v=renewal3';
+import {createManorRenderer} from './scene.js?v=renewal8atmosphere';
 import {createGame,LEVELS,LOCK,circleDistance,getLockWindow} from './rules.js?v=20261124release';
 import {createAudio} from './audio.js?v=renewal5';
 const $=id=>document.getElementById(id),prefs={level:'normal',bob:1,sensitivity:100,sound:true,captions:false};
