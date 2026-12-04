@@ -364,7 +364,7 @@ const vert=`attribute vec3 pos,norm;attribute float material;uniform vec3 cam,or
   return depth+r>=.032&&depth-r<=40&&Math.abs(side)<=depth+r*Math.hypot(1,1.48/aspect)&&Math.abs(up)<=depth+r*Math.hypot(1,1.48);
  }
 
-const frag=`precision mediump float;
+const frag=`precision highp float;
 varying vec3 world,normal,local;varying float m,depth;
 uniform vec3 cam;uniform vec2 dir;uniform float portrait,fogDistance;
 uniform sampler2D hedgeMap,gravelMap,brickMap,stoneMap;
