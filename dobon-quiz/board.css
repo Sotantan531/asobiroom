@@ -134,3 +134,9 @@ body.dobon-urgent .clock b{color:#fff}
 #stage .tile.pending{box-shadow:inset 0 0 0 2px #ffe0a4}
 #stage .tile.dim{border-style:solid;box-shadow:inset 0 2px 3px #20344a30}
 #dobonReview .review-selection{grid-column:2;font-size:11px;font-weight:700;color:#304e70;overflow-wrap:anywhere}
+
+/* Crisp quiz-console surfaces, no change to the responsive grid or hit areas. */
+#stage .tile:not(.safe):not(.bad):not(.dim):not(.pending){background:linear-gradient(180deg,#fff 0%,#f1f5fa 100%)}
+#stage .tile:enabled:hover:not(.pending){background:#fff0ad}#stage .tile:focus-visible{outline:3px solid #175799;outline-offset:-3px}
+#stage .tile .note{line-height:1.25;overflow-wrap:anywhere}#score{font-variant-numeric:tabular-nums}#prompt:not(:empty){text-shadow:0 1px 1px #101e35}
+.track i{box-shadow:inset 0 1px 1px #172b4520}.clock .meter{box-shadow:inset 0 1px 2px #20263845}
