@@ -22,7 +22,7 @@ let menuPage='levels';
 function recordsMarkup(record){return '<div class="metricbox"><small>BEST TIME</small><strong>'+fmt(record.best)+'</strong></div><div class="metricbox"><small>MIN THROWS</small><strong>'+(record.bestThrows==null?'--':record.bestThrows+' 回')+'</strong></div>'}
 function renderLevelCards(){const list=$('levelCards');list.replaceChildren();for(const [n,v] of Object.entries(stageLevels())){const rec=readSaved(stage,Number(n));const btn=document.createElement('button');btn.className='levelcard'+(rec.best!=null?' cleared':'');btn.innerHTML='<div class="level-top"><span class="lvnum">LEVEL '+String(n).padStart(2,'0')+'</span><span class="status '+(rec.best!=null?'':'uncleared')+'">'+(rec.best!=null?'✓ CLEAR':'未クリア')+'</span><span class="arrow">›</span></div><b>'+v.title+'</b><small>'+v.desc+'</small><div class="metrics">'+recordsMarkup(rec)+'</div>';btn.onclick=()=>{selectLevel(Number(n));setMenuPage('detail')};list.append(btn)}}
 function setMenuPage(page){menuPage=page;$('levelPage').hidden=page==='detail';$('detailPage').hidden=page!=='detail';if(page!=='detail'){const nums=Object.keys(HLEVEL);$('hangerProgress').textContent=nums.filter(n=>readSaved(stage,+n).best!=null).length+' / '+nums.length+' CLEAR';renderLevelCards()}else $('detailMetrics').innerHTML=recordsMarkup(saved);$('menu').querySelector('.panel').scrollTop=0}
-function selectLevel(n){if(state!=='menu'||!HLEVEL[n])return;level=n;saved=readSaved();resetBall();setRoom(n);rackGroup.visible=true;setRackDistance(n===4?4.48:n===3?1.02:n===2?1.62:.82);for(const b of rackBodies)setBody(b,true);START.y=n===3?3.86:1.12;START.z=n===3?-.96:-1.12;readyHanger.position.set(START.x,START.y,START.z);const v=HLEVEL[n];$('detailStage').textContent='HANGER TOSS / LEVEL '+levelStr();$('ruleTail').textContent='。連続投球OK！ 同時に最大5本まで。';$('countLabel').textContent='HANGERS';$('levelTitle').textContent='LEVEL '+levelStr()+'　'+v.title;$('levelDescription').textContent=v.desc;$('challenge').textContent='LEVEL '+levelStr()+'　'+v.challenge;$('ruleText').textContent='フックが掛かり、振り子の揺れに移ればクリア';$('hitLabel').textContent='HOOK (最新)';$('clearTag').textContent='LEVEL '+levelStr()+' CLEAR';$('clearTitle').textContent=v.title+'!';$('rankLevel').textContent='LEVEL '+levelStr();$('historyTitle').textContent='LEVEL '+levelStr()+' / この端末の自己ベスト・履歴';$('best').textContent=fmt(saved.best);$('bounce').textContent='未成功';$('sound').textContent='音 '+(saved.sound?'ON':'OFF');$('sound').setAttribute('aria-pressed',String(saved.sound));countsShown=-1;showCount();cameraReset()}
+function selectLevel(n){if(state!=='menu'||!HLEVEL[n])return;level=n;saved=readSaved();resetBall();setRoom(n);rackGroup.visible=true;setRackDistance(n===4?4.48:n===3?1.02:n===2?1.62:.82);for(const b of rackBodies)setBody(b,true);START.y=n===3?3.86:1.12;START.z=n===3?-.96:-1.12;readyHanger.position.set(START.x,START.y,START.z);const v=HLEVEL[n];$('detailStage').textContent='HANGER TOSS / LEVEL '+levelStr();$('ruleTail').textContent='。連続投球OK！ 同時に最大5本まで。';$('countLabel').textContent='HANGERS';$('levelTitle').textContent='LEVEL '+levelStr()+'　'+v.title;$('levelDescription').textContent=v.desc;$('challenge').textContent='LEVEL '+levelStr()+'　'+v.challenge;$('ruleText').textContent='フックが掛かったまま2往復揺れるか、安定して停止すればクリア';$('hitLabel').textContent='HOOK (最新)';$('clearTag').textContent='LEVEL '+levelStr()+' CLEAR';$('clearTitle').textContent=v.title+'!';$('rankLevel').textContent='LEVEL '+levelStr();$('historyTitle').textContent='LEVEL '+levelStr()+' / この端末の自己ベスト・履歴';$('best').textContent=fmt(saved.best);$('bounce').textContent='未成功';$('sound').textContent='音 '+(saved.sound?'ON':'OFF');$('sound').setAttribute('aria-pressed',String(saved.sound));countsShown=-1;showCount();cameraReset()}
 
 const fmt=n=>n==null?'--:--.---':String(Math.floor(n/60000)).padStart(2,'0')+':'+String(Math.floor(n/1000)%60).padStart(2,'0')+'.'+String(Math.floor(n)%1000).padStart(3,'0');
 let state='menu',ball={...START},startAt=0,elapsed=0,throws=0,resetAt=0,drag=null,last=0,acc=0,W=1,H=1,ratio=1,faces=[],ac=null,flashUntil=0,finalTime=0,confetti=[];
@@ -203,46 +203,44 @@ function hookHighestY(body){
  return body.position.y+high+HOOK.wire;
 }
 function hookClearlyBelowRod(body){return hookHighestY(body)<ROD.y-ROD.r-HANG_DROP_MARGIN}
-const TURN_VERIFY=.075,REST_VERIFY=.09;
+// Count two full pendulum cycles AFTER the first confirmed turning point.
+// A brief interruption may delay/reset the count, but never marks a miss.
+const REST_VERIFY=.32,SWING_HALVES=4,SWING_GAP=.18;
 function swingPhase(b,g,dt,support){
  const body=b.body,p=body.position,v=body.velocity,av=body.angularVelocity;
  const down=ROD.y-p.y,z=p.z-ROD.z,r2=down*down+z*z;
- const theta=Math.atan2(z,down);
- const rate=r2>.002?(down*v.z+z*v.y)/r2:0;
- const dir=rate>.38?1:rate<-.38?-1:0;
- const t=b.swing||(b.swing={dir:0,turn:null,rest:0,seenMotion:false});
- if(Math.abs(rate)>1.3||Math.abs(theta)>.35)t.seenMotion=true;
- if(dir&&t.dir&&dir!==t.dir){
-  // A true angular reversal, not the discontinuity of atan2 at +/-pi.
-  t.turn={theta,age:b.age,dir,verified:0};
- }
- if(dir)t.dir=dir;
- // A hook supported on the rod moves little relative to that pivot,
- // even when the wooden body of the hanger is swinging rapidly.
- const hc=body.pointToWorldFrame(new CANNON.Vec3(HOOK.x,HOOK.y,0));
- const rx=hc.x-p.x,ry=hc.y-p.y,rz=hc.z-p.z;
- const hookVy=v.y+av.z*rx-av.x*rz,hookVz=v.z+av.x*ry-av.y*rx;
- const hookSpeed=Math.hypot(hookVy,hookVz);
- const outward=Math.sign(g.rodX||0)*v.x;
- const nearEnd=ROD.half-Math.abs(g.rodX)<.035;
- const endOK=!nearEnd||outward<.16;
- const deep=support&&g.deep&&g.depth>.012&&down>.045&&endOK&&!b.hitFloor;
- // A low, deeply seated hanger that is already almost at rest needs no
- // artificial swing. This path also covers a gentle direct catch.
- const rest=deep&&Math.abs(theta)<.34&&Math.abs(rate)<.65&&hookSpeed<.19&&Math.hypot(av.y,av.z)<1.6&&Math.abs(av.x)<1.6&&Math.abs(v.x)<.25;
+ const theta=Math.atan2(z,down),rate=r2>.002?(down*v.z+z*v.y)/r2:0;
+ const t=b.swing||(b.swing={dir:0,peak:null,anchor:null,halves:0,bad:0,rest:0});
+ const supported=support&&g.dist<=HANG_RETAIN&&!b.hitFloor;
+ const seated=supported&&(g.deep||(g.depth>0&&g.dist<=HANG_ENTRY+.02));
+ // Actual hook support plus low translational/rotational speed is enough
+ // even when stopped at an angle or resting against a rack end.
+ const rest=supported&&Math.hypot(v.x,v.y,v.z)<.075&&Math.hypot(av.x,av.y,av.z)<.45;
  t.rest=rest?t.rest+dt:0;
  if(t.rest>=REST_VERIFY)return true;
- if(!t.turn)return false;
- const turn=t.turn;
- // If it starts climbing again, or rotates through the top, the first
- // reversal was not a reliable pendulum transition.
- if(b.age-turn.age>.65||Math.abs(theta)>Math.PI*.86||dir&&dir!==turn.dir){t.turn=null;return false}
- const returning=Math.abs(theta)<Math.abs(turn.theta)-.018&&theta*rate<0;
- // Retain the actual hook through the first return, after the slip-prone
- // turning point. Briefly check real support and motion away from the mouth.
- const stableReturn=deep&&returning&&Math.abs(theta)<1.28&&hookSpeed<.42&&Math.hypot(av.y,av.z)<3.6;
- turn.verified=stableReturn?turn.verified+dt:0;
- return turn.verified>=TURN_VERIFY;
+ function resetSwing(){t.dir=0;t.peak=null;t.anchor=null;t.halves=0;}
+ // A full revolution across the upper half is not pendulum motion.
+ if(Math.abs(theta)>1.65||r2<.002){resetSwing();t.bad=0;return false}
+ t.bad=seated?0:t.bad+dt;
+ if(t.bad>SWING_GAP){resetSwing();return false}
+ if(!t.dir){
+  if(seated&&Math.abs(rate)>.30){t.dir=Math.sign(rate);t.peak={theta,age:b.age};}
+  return false;
+ }
+ if(t.dir*(theta-t.peak.theta)>0)t.peak={theta,age:b.age};
+ // Hysteresis: a reversal must actually move away from the extremum,
+ // not just momentarily change angular velocity at a collision.
+ const reversed=t.dir*rate<-.20&&t.dir*(t.peak.theta-theta)>.025;
+ if(reversed&&seated){
+  const turn={...t.peak,dir:t.dir};
+  if(t.anchor){
+   const duration=turn.age-t.anchor.age,amplitude=Math.abs(turn.theta-t.anchor.theta);
+   if(turn.dir!==t.anchor.dir&&duration>=.09&&duration<=2&&amplitude>=.055)t.halves++;
+   else t.halves=0;
+  }
+  t.anchor=turn;t.dir=-t.dir;t.peak={theta,age:b.age};
+ }
+ return seated&&t.halves>=SWING_HALVES;
 }
 function updateHangers(now,dt){
  const hooks=new Set(),supports=new Set();
@@ -276,7 +274,7 @@ function updateHangers(now,dt){
     if(b.id===latestBallId){$('bounce').textContent='外れた';feedback('SHOT '+b.shot+' · 外れた！ MISS',600)}
    }else{
     b.failed=false;b.failedAt=0;
-    if(b.id===latestBallId)$('bounce').textContent=retained?'掛かった！':'フックの動きを確認';
+    if(b.id===latestBallId){const halves=b.swing?.halves||0;$('bounce').textContent=!retained?'フックの動きを確認':b.swing?.rest>.08?'静止確認中':halves?'振り子 '+Math.floor(halves/2)+' / 2 往復':'掛かった！';}
     if(retained&&verified){complete(now,b);return}
    }
   }
