@@ -119,18 +119,23 @@ for(const s of hangerSegments){const a=new THREE.Vector3(...s.a),b=new THREE.Vec
  hangerParts.push({s,mid,q,len});
 }
 const readyHanger=hangerPrototype.clone(true);readyHanger.rotation.y=-Math.PI/2;readyHanger.position.set(0,1.12,-1.12);readyHanger.visible=false;scene.add(readyHanger);
+function oneTurnSpin(forwardSpeed){
+ // Integrate exponential Cannon-es damping over the predicted flight to the rod.
+ const distance=ROD.z-START.z;
+ const linearDecay=-Math.log(1-.045),angularDecay=-Math.log(1-.18);
+ const fraction=linearDecay*distance/Math.max(.25,forwardSpeed);
+ const travel=Math.min(1.8,Math.max(.38,-Math.log(1-Math.min(.95,fraction))/linearDecay));
+ return 2*Math.PI*angularDecay/(1-Math.exp(-angularDecay*travel));
+}
 function makeHanger(heading,p){
  const body=new CANNON.Body({mass:.085,material:hangerMat,linearDamping:.045,angularDamping:.18,collisionFilterGroup:2,collisionFilterMask:1});const hookShapes=new Set();
  for(const part of hangerParts){const {s,mid,q,len}=part;const shape=new CANNON.Cylinder(s.r,s.r,len,8);body.addShape(shape,new CANNON.Vec3(mid.x,mid.y,mid.z),new CANNON.Quaternion(q.x,q.y,q.z,q.w));const joint=new CANNON.Sphere(s.r);body.addShape(joint,new CANNON.Vec3(...s.b));if(s.hook){hookShapes.add(shape);hookShapes.add(joint)}}
  const yaw=Math.atan2(-heading[1],heading[0]);body.quaternion.setFromAxisAngle(new CANNON.Vec3(0,1,0),yaw);body.position.set(START.x,START.y,START.z);const speed=1.15+p*.0105;body.velocity.set(heading[0]*speed,1.5+p*.018,heading[1]*speed);
- // A visible forward tumble about the normal of the hanger plane.
- // The initial wrist angle is chosen at release; no in-flight steering.
- const spin=1.65+p*.0038;
- const travel=Math.min(1.25,Math.max(.45,(ROD.z-START.z)/Math.max(.6,heading[1]*speed)));
- const tilt=new CANNON.Quaternion();tilt.setFromAxisAngle(new CANNON.Vec3(0,0,1),-Math.min(1.85,spin*travel*.88));
- const base=new CANNON.Quaternion();base.setFromAxisAngle(new CANNON.Vec3(0,1,0),yaw);
- const release=base.mult(tilt);body.quaternion.copy(release);
- body.angularVelocity.set(Math.sin(yaw)*spin,.32,Math.cos(yaw)*spin);body.updateMassProperties();world.addBody(body);
+ // One counterclockwise revolution about the hanger's own face normal.
+ // The normal points toward the default camera; release upright, finish upright.
+ const spin=oneTurnSpin(heading[1]*speed);
+ body.angularVelocity.set(Math.sin(yaw)*spin,0,Math.cos(yaw)*spin);
+ body.updateMassProperties();world.addBody(body);
  const mesh=hangerPrototype.clone(true);mesh.position.copy(body.position);mesh.quaternion.copy(body.quaternion);scene.add(mesh);return {body,mesh,hookShapes};
 }
 function hookGeometry(body){
