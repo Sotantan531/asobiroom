@@ -131,7 +131,7 @@ function oneTurnSpin(forwardSpeed,turns=1){
 }
 function makeHanger(heading,p){
  const body=new CANNON.Body({mass:.085,material:hangerMat,linearDamping:.045,angularDamping:.18,collisionFilterGroup:2,collisionFilterMask:1});const hookShapes=new Set();
- for(const part of hangerParts){const {s,mid,q,len}=part;const shape=new CANNON.Cylinder(s.r,s.r,len,8);body.addShape(shape,new CANNON.Vec3(mid.x,mid.y,mid.z),new CANNON.Quaternion(q.x,q.y,q.z,q.w));const joint=new CANNON.Sphere(s.r);body.addShape(joint,new CANNON.Vec3(...s.b));if(s.hook){hookShapes.add(shape);hookShapes.add(joint)}}
+ for(const part of hangerParts){const {s,mid,q,len}=part;const shape=new CANNON.Cylinder(s.r,s.r,len,8);body.addShape(shape,new CANNON.Vec3(mid.x,mid.y,mid.z),new CANNON.Quaternion(q.x,q.y,q.z,q.w));const joint=new CANNON.Sphere(s.r);body.addShape(joint,new CANNON.Vec3(...s.b));if(s.hook&&s!==hangerSegments[3]){hookShapes.add(shape);hookShapes.add(joint)}}
  const yaw=Math.atan2(-heading[1],heading[0]);body.quaternion.setFromAxisAngle(new CANNON.Vec3(0,1,0),yaw);body.position.set(START.x,START.y,START.z);const speed=1.15+p*.0105;body.velocity.set(heading[0]*speed,1.5+p*.018,heading[1]*speed);
  // One counterclockwise revolution about the hanger's own face normal.
  // The normal points toward the default camera; release upright, finish upright.
@@ -140,39 +140,42 @@ function makeHanger(heading,p){
  body.updateMassProperties();world.addBody(body);
  const mesh=hangerPrototype.clone(true);mesh.position.copy(body.position);mesh.quaternion.copy(body.quaternion);scene.add(mesh);return {body,mesh,hookShapes};
 }
-function hookGeometry(body){
- const local=body.pointToLocalFrame(new CANNON.Vec3(0,ROD.y,ROD.z)),dir=body.vectorToLocalFrame(new CANNON.Vec3(1,0,0));
- if(Math.abs(dir.z)<.18)return false;
- const x=-local.z/dir.z;if(Math.abs(x)>ROD.half-.018)return false;
- const hx=local.x+dir.x*x-HOOK.x,hy=local.y+dir.y*x-HOOK.y;
- const up=body.quaternion.vmult(new CANNON.Vec3(0,1,0));
- return Math.hypot(hx,hy)<HOOK.r-HOOK.wire-ROD.r+.016&&up.y>.08&&body.position.y<ROD.y-.045;
+// Measure the finite rod segment relative to the hook center in world coordinates.
+ // Unlike a plane intersection, this remains valid even when the hanger twists
+ // sideways, swings through horizontal, or the rod is nearly parallel to its face.
+function hookDistance(body){
+ const center=body.pointToWorldFrame(new CANNON.Vec3(HOOK.x,HOOK.y,0));
+ const x=Math.max(-ROD.half,Math.min(ROD.half,center.x));
+ return Math.hypot(center.x-x,center.y-ROD.y,center.z-ROD.z);
 }
-const HANG_HOLD=.45,HANG_CONTACT_GRACE=.30,HANG_LOSS_GRACE=.12;
+const HANG_HOLD=.45,HANG_ENTRY=HOOK.r-HOOK.wire-ROD.r+.012,HANG_RETAIN=HOOK.r+ROD.r+.018,HANG_CONTACT_GRACE=.38,HANG_LOSS_GRACE=.20;
 function updateHangers(now,dt){
  const hooks=new Set();for(const c of world.contacts){if(c.bi===rodBody||c.bj===rodBody){const body=c.bi===rodBody?c.bj:c.bi,shape=c.bi===rodBody?c.sj:c.si;const b=activeBalls.find(a=>a.body===body);if(b&&b.hookShapes.has(shape))hooks.add(body.id)}}
  for(const b of [...activeBalls]){
-  b.age+=dt;const p=b.body.position;
+  b.age+=dt;const p=b.body.position,dist=hookDistance(b.body);
   if(hooks.has(b.body.id))b.lastHook=b.age;
-  const inside=hookGeometry(b.body),contactRecent=b.age-b.lastHook<=HANG_CONTACT_GRACE;
-  const supported=inside&&contactRecent&&!b.hitFloor;
-  if(supported){
-   // Allow a genuine catch to recover from the ordinary airborne age limit.
-   b.failed=false;b.failedAt=0;b.loss=0;
-   if(b.hold===0){beep(880,'triangle',.09);feedback('SHOT '+b.shot+' · HOOKED!',500)}
-   b.hold+=dt;
-   if(b.id===latestBallId)$('bounce').textContent='HOOK '+Math.min(100,Math.round(b.hold/HANG_HOLD*100))+'%';
-   // Swinging is normal. No translational or angular velocity gate.
-   if(b.hold>=HANG_HOLD){complete(now,b);return}
-  }else{
-   b.loss=(b.loss||0)+dt;
-   if(b.loss>HANG_LOSS_GRACE||b.hitFloor){b.hold=0;if(b.id===latestBallId&&!b.failed)$('bounce').textContent='未成功'}
+  const contactRecent=b.age-b.lastHook<=HANG_CONTACT_GRACE;
+  const core=dist<=HANG_ENTRY;
+  // Arm only when the rod genuinely enters the hook opening and touches its arc.
+  if(!b.caught&&!b.hitFloor&&core&&contactRecent){
+   b.caught=true;b.hold=0;b.loss=0;b.failed=false;b.failedAt=0;
+   beep(880,'triangle',.09);feedback('SHOT '+b.shot+' · HOOKED!',500);
   }
-  // Do not mark or recycle a hanging candidate, even during short contact gaps.
-  const protectedCatch=!b.hitFloor&&(supported||(b.hold>0&&b.loss<=HANG_LOSS_GRACE));
+  if(b.caught){
+   const retained=!b.hitFloor&&dist<=HANG_RETAIN&&(contactRecent||core);
+   if(retained){b.loss=0;b.hold+=dt;}
+   else b.loss+=dt;
+   if(b.hitFloor||b.loss>HANG_LOSS_GRACE){b.caught=false;b.hold=0;b.loss=0;}
+   else{
+    b.failed=false;b.failedAt=0;
+    if(b.id===latestBallId)$('bounce').textContent='HOOK '+Math.min(100,Math.round(b.hold/HANG_HOLD*100))+'%';
+    if(retained&&b.hold>=HANG_HOLD){complete(now,b);return}
+   }
+  }
+  if(!b.caught&&b.id===latestBallId&&!b.failed)$('bounce').textContent='未成功';
   const out=p.y<-.4||Math.abs(p.x)>3.6||p.z>5||p.z<-3.2;
   if(out){removeBall(b);continue}
-  if(!protectedCatch){
+  if(!b.caught){
    if(b.hitFloor||p.y<.16||b.age>5){if(!b.failed){b.failed=true;b.failedAt=b.age;if(b.id===latestBallId)feedback('SHOT '+b.shot+' · MISS',300)}}
    if(b.age>6||(b.failed&&b.age-b.failedAt>.7))removeBall(b);
   }
@@ -192,7 +195,7 @@ function launch(dx,dy,heading,now){
  if(!canThrow(now))return null;
  if(activeBalls.length>=maxObjects()){const old=activeBalls.find(b=>b.failed);if(!old)return null;removeBall(old)}
  const p=Math.max(18,Math.min(230,Math.hypot(dx,dy))),speed=1.2+p*.0135;
- if(isHanger()){const h=makeHanger(heading,p);const b={...h,id:++nextBallId,shot:throws+1,age:0,hold:0,loss:0,lastHook:-Infinity,failed:false,failedAt:0,hitFloor:false};b.body.addEventListener('collide',e=>{if(e.body===floorBody)b.hitFloor=true});activeBalls.push(b);latestBallId=b.id;lastThrowAt=now;showCount();$('bounce').textContent='未成功';return b}
+ if(isHanger()){const h=makeHanger(heading,p);const b={...h,id:++nextBallId,shot:throws+1,age:0,hold:0,loss:0,caught:false,lastHook:-Infinity,failed:false,failedAt:0,hitFloor:false};b.body.addEventListener('collide',e=>{if(e.body===floorBody)b.hitFloor=true});activeBalls.push(b);latestBallId=b.id;lastThrowAt=now;showCount();$('bounce').textContent='未成功';return b}
  // Each ball collides with scenery, not other balls; rapid-fire shots are independent.
  const body=new CANNON.Body({mass:.0027,material:ballMat,shape:new CANNON.Sphere(R),linearDamping:.065,angularDamping:.045,collisionFilterGroup:2,collisionFilterMask:1});body.position.set(START.x,START.y,START.z);body.velocity.set(heading[0]*speed,.9+p*.012,heading[1]*speed);world.addBody(body);
  const mesh=new THREE.Mesh(ballGeo,ballVisualMat);mesh.position.copy(body.position);mesh.castShadow=true;scene.add(mesh);
