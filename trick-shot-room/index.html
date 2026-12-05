@@ -1,7 +1,7 @@
 <!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><title>HANGER TOSS | asobiroom DEV</title><style>
 *{box-sizing:border-box}html,body{margin:0;background:#23312f;color:#fff;font:15px system-ui,sans-serif;overflow:hidden;overscroll-behavior:none}button,a{-webkit-tap-highlight-color:transparent}button{font:inherit;color:inherit;cursor:pointer}a{color:inherit;text-decoration:none}#app{height:100dvh;position:relative;isolation:isolate;overflow:hidden}canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}header{position:absolute;top:max(12px,env(safe-area-inset-top));left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;z-index:3;gap:8px;pointer-events:none}header>*{pointer-events:auto}.brand{font-size:19px;font-weight:900;letter-spacing:-.04em;display:flex;align-items:center;gap:6px;text-shadow:0 1px 5px #0006}.logo{background:#f9c976;color:#23312f;border-radius:8px;width:28px;height:28px;display:grid;place-items:center}.dev{font-size:10px;letter-spacing:.1em}.tool{background:#1a2b2ed9;border:1px solid #fff4;border-radius:12px;min-height:44px;padding:8px 12px}.hud{position:absolute;top:max(65px,calc(env(safe-area-inset-top) + 54px));left:12px;right:12px;display:flex;align-items:flex-start;justify-content:space-between;gap:8px;pointer-events:none;text-shadow:0 2px 5px #0007}.hud .tile{background:#203332e0;border:1px solid #fff4;border-radius:15px;padding:10px 13px;min-width:94px}.small{font-size:10px;letter-spacing:.13em;color:#d0ded7;font-weight:750}.time{font-size:clamp(23px,6vw,38px);font-variant-numeric:tabular-nums;font-weight:900;line-height:1.2;letter-spacing:-.04em}.hud b{font-variant-numeric:tabular-nums}.challenge{position:absolute;top:max(146px,calc(env(safe-area-inset-top) + 133px));left:50%;transform:translateX(-50%);padding:7px 13px;background:#f7eee1ec;color:#38483b;border-radius:30px;font-size:12px;font-weight:850;white-space:nowrap;pointer-events:none;box-shadow:0 3px 12px #0001}#feedback{position:absolute;top:33%;left:8px;right:8px;text-align:center;color:#fff4ca;font-size:clamp(19px,5vw,30px);font-weight:950;text-shadow:0 2px 9px #243630;pointer-events:none}#controls{position:absolute;bottom:max(16px,env(safe-area-inset-bottom));left:12px;right:12px;text-align:center;pointer-events:none;color:white;text-shadow:0 1px 5px #0008}.pill{display:inline-block;background:#263a36db;border:1px solid #fff4;padding:10px 16px;border-radius:40px;font-size:12px;font-weight:750}#powerBar{width:160px;height:5px;border-radius:8px;background:#1b2c35a8;margin:8px auto;overflow:hidden}#powerFill{width:0%;height:100%;background:#ffd075}.screen{position:absolute;inset:0;z-index:5;display:grid;place-items:center;padding:max(65px,env(safe-area-inset-top)) 15px max(14px,env(safe-area-inset-bottom));background:#142521a0;backdrop-filter:blur(5px)}.screen[hidden]{display:none}.panel{width:min(100%,410px);max-height:100%;overflow:auto;background:#1b302deF;border:1px solid #ffffff45;border-radius:24px;padding:22px;box-shadow:0 18px 70px #14242166;text-align:center}.tag{background:#f3cb83;color:#26332f;padding:5px 10px;border-radius:20px;font-size:10px;letter-spacing:.15em;font-weight:850;display:inline-block}h1{font-size:clamp(32px,9vw,50px);line-height:.92;margin:15px 0;letter-spacing:-.055em;font-weight:950}h2{font-size:25px;margin:8px 0}.sub{font-size:13px;color:#c9d7ce;line-height:1.7;margin:10px 0}.primary,.secondary{width:100%;min-height:48px;border-radius:13px;padding:10px 8px;font-weight:800;border:0;display:block}.primary{background:#f8d387;color:#21352c;box-shadow:0 3px #ba9253}.secondary{background:#ffffff0d;border:1px solid #ffffff35;margin-top:10px}.stage{display:flex;gap:11px;align-items:center;text-align:left;background:#ffffff0a;border-radius:14px;padding:13px;margin:14px 0}.stage .emoji{font-size:32px}.stage span{font-size:12px;color:#c6d5cd}.stage b{display:block;margin:3px 0}.result{font-size:clamp(36px,10vw,64px);font-weight:950;font-variant-numeric:tabular-nums;letter-spacing:-.07em;margin:10px 0}.record{display:flex;justify-content:space-between;font-size:12px;border-bottom:1px solid #ffffff18;padding:10px 0}.rules{text-align:left;font-size:12px;line-height:1.8;color:#d9e5dc}.rules strong{color:#f5d38a}.hidden{display:none}@media(max-height:490px){.panel{padding:12px}.screen{padding-top:48px}.hud{top:55px}.challenge{top:112px}h1{font-size:29px;margin:7px 0}.stage{margin:5px 0;padding:8px}.sub{margin:5px 0}}
 @media(max-width:370px){header{left:8px;right:8px}.brand{font-size:15px}.dev{display:none}.tool{padding:8px 7px;font-size:12px}}.camera-tools{position:absolute;right:12px;bottom:max(90px,calc(env(safe-area-inset-bottom) + 80px));z-index:4;display:flex;flex-direction:column;gap:6px;align-items:flex-end}.camera-tools button{min-width:46px;min-height:42px}.camera-tools button[aria-pressed=true]{background:#f8d387;color:#21352c;border-color:#f8d387}.camera-tools .cam-extra{display:flex;gap:4px}.camera-tools .cam-extra[hidden]{display:none}.camera-tools .cam-extra button{font-size:13px}#cameraTip{background:#203332dd;color:#fff;padding:6px 8px;border-radius:8px;font-size:11px;max-width:165px;text-align:right}#cameraTip[hidden]{display:none}#rankName{width:100%;border:1px solid #ffffff40;background:#101f20;color:#fff;border-radius:10px;padding:11px;font:inherit;box-sizing:border-box;margin-top:3px}.ranktabs{display:flex;gap:6px;justify-content:center}.ranktabs button[aria-pressed=true]{background:#f8d387;color:#21352c}.rankrow{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:8px;align-items:center;text-align:left;padding:10px 0;border-bottom:1px solid #ffffff18;font-size:13px}.rankrow b{overflow-wrap:anywhere}.rankrow .metric{text-align:right;font-variant-numeric:tabular-nums}.rankrow small{display:block;color:#b9c9c0}.rankrow.mine{color:#f8d387}#winningBall{color:#f8d387;font-weight:800}.leveltabs{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:0 0 13px}.leveltabs button{padding:8px;text-align:left}.leveltabs b{display:block;font-size:22px}.leveltabs span{font-size:10px;letter-spacing:.04em}.leveltabs button[aria-pressed=true]{background:#f8d387;color:#21352c;border-color:#f8d387}.leveltabs button[hidden]{display:none}.leveltabs:has(#lv2[hidden]){grid-template-columns:1fr}#stagePing,#stageHanger{font-size:13px}#stageHanger{white-space:nowrap}#menu .panel{width:min(100%,520px);text-align:left}#menu .sub{line-height:1.45}.menu-kicker{font-size:10px;letter-spacing:.15em;font-weight:850;color:#e8c582}.stagecards,.levelcards{display:grid;gap:9px;margin:12px 0}.stagecard,.levelcard{width:100%;text-align:left;background:#ffffff08;border:1px solid #ffffff26;border-radius:16px;padding:14px;display:grid;gap:7px}.stagecard:hover,.levelcard:hover{background:#ffffff17}.stage-top,.level-top{display:flex;align-items:center;gap:10px}.stage-icon{font-size:29px;width:45px;text-align:center}.stagecard b,.levelcard b{font-size:17px}.stagecard small,.levelcard small{color:#b4c7bb;line-height:1.4}.arrow{margin-left:auto;color:#f8d387}.lvnum{font-size:11px;letter-spacing:.1em;color:#e8c582;font-weight:800}.metrics,.detailmetrics{display:grid;grid-template-columns:1.45fr 1fr;gap:8px}.metricbox{background:#0b201d66;border-radius:10px;padding:7px 9px;min-width:0}.metricbox small{font-size:9px;letter-spacing:.08em;display:block;color:#b4c7bb}.metricbox strong{font-size:clamp(14px,4vw,19px);font-variant-numeric:tabular-nums;color:#f6e4b9;white-space:nowrap}.levelcard.cleared{border-color:#b6ce9f75}.status{font-size:10px;color:#b8d9a9;margin-left:auto}.status.uncleared{color:#9caea3}.menu-back{min-height:38px;background:none;border:0;padding:5px 0;color:#f8d387;font-weight:800}.menu-heading{margin:6px 0 2px;font-size:25px;letter-spacing:-.03em}.namebox{margin:13px 0 0}.namebox label{font-size:11px;color:#b4c7bb}.detailmetrics{margin:12px 0}#menu [hidden]{display:none!important}#menu .primary{margin-top:10px}@media(max-height:490px){.stagecard,.levelcard{padding:9px;gap:5px}.stagecards,.levelcards{gap:6px;margin:7px 0}.menu-heading{font-size:21px}.metricbox{padding:4px 7px}}
-</style></head><body><main id="app"><canvas id="view" aria-label="ハンガー投げの3Dチャレンジ"></canvas><header><a class="brand" href="https://asobiroom.net/"><span class="logo">▣</span>asobiroom <span class="dev">DEV</span></a><div><button id="sound" class="tool" aria-pressed="true">音 ON</button> <button id="menuBtn" class="tool">メニュー</button></div></header><div class="hud"><div class="tile"><div class="small">TIME ATTACK</div><div class="time" id="time">00:00.000</div><div class="small">BEST <b id="best">--:--.---</b></div></div><div class="tile"><div class="small">THROWS</div><b id="throws">0</b><div class="small" id="hitLabel" style="margin-top:5px">HOOK (最新)</div><b id="bounce">未成功</b><div class="small" id="countLabel" style="margin-top:5px">HANGERS</div><b id="ballCount">0 / 5</b></div></div><div class="challenge" id="challenge">LEVEL 01　ハンガーをラックに掛けろ！</div><div id="feedback"></div><div class="camera-tools"><button id="viewMode" class="tool" aria-pressed="false" aria-label="投げる人の目線に切り替え">一人称視点</button><button id="camMode" class="tool" aria-pressed="false" aria-label="カメラ操作モード">◉ カメラ</button><div class="cam-extra" id="camExtra" hidden><button id="camMinus" class="tool" aria-label="ズームアウト">−</button><button id="camPlus" class="tool" aria-label="ズームイン">＋</button><button id="camReset" class="tool">視点リセット</button></div><span id="cameraTip" hidden>ドラッグで視点を操作<br>ピンチ・＋−でズーム</span></div><div id="controls"><div id="powerBar"><div id="powerFill"></div></div><span class="pill" id="hint">飛ばしたい方向へスワイプ</span></div>
+</style></head><body><main id="app"><canvas id="view" aria-label="ハンガー投げの3Dチャレンジ"></canvas><header><a class="brand" href="https://asobiroom.net/"><span class="logo">▣</span>asobiroom <span class="dev">DEV</span></a><div><button id="sound" class="tool" aria-pressed="true">音 ON</button> <button id="menuBtn" class="tool">メニュー</button></div></header><div class="hud"><div class="tile"><div class="small">TIME ATTACK</div><div class="time" id="time">00:00.000</div><div class="small">BEST <b id="best">--:--.---</b></div></div><div class="tile"><div class="small">THROWS</div><b id="throws">0</b><div class="small" id="hitLabel" style="margin-top:5px">HOOK (判定中)</div><b id="bounce">未成功</b><div class="small" id="countLabel" style="margin-top:5px">HANGERS</div><b id="ballCount">0 / 5</b></div></div><div class="challenge" id="challenge">LEVEL 01　ハンガーをラックに掛けろ！</div><div id="feedback"></div><div class="camera-tools"><button id="viewMode" class="tool" aria-pressed="false" aria-label="投げる人の目線に切り替え">一人称視点</button><button id="camMode" class="tool" aria-pressed="false" aria-label="カメラ操作モード">◉ カメラ</button><div class="cam-extra" id="camExtra" hidden><button id="camMinus" class="tool" aria-label="ズームアウト">−</button><button id="camPlus" class="tool" aria-label="ズームイン">＋</button><button id="camReset" class="tool">視点リセット</button></div><span id="cameraTip" hidden>ドラッグで視点を操作<br>ピンチ・＋−でズーム</span></div><div id="controls"><div id="powerBar"><div id="powerFill"></div></div><span class="pill" id="hint">飛ばしたい方向へスワイプ</span></div>
 <section class="screen" id="menu"><div class="panel">
 <div id="levelPage"><span class="tag">3D HANGER CHALLENGE / DEV</span><h1>HANGER<br>TOSS</h1><p class="sub">回転するハンガーをラックに掛けろ！</p><div class="menu-kicker" id="hangerProgress">0 / 4 CLEAR</div><div id="levelCards" class="levelcards"></div></div>
 <div id="detailPage" hidden><button class="menu-back" id="toLevels">‹ レベル選択</button><div class="menu-kicker" id="detailStage"></div><h2 id="levelTitle" class="menu-heading"></h2><p id="levelDescription" class="sub"></p><div class="detailmetrics" id="detailMetrics"></div><button class="primary" id="start">タイムアタック開始</button><button class="secondary" id="leaderboard">オンラインランキング</button><button class="secondary" id="history">自分の記録</button><p class="rules">画面を飛ばしたい方向へスワイプ。長さで強さを変えられます。カメラで自由に視点を変更できます。<strong id="ruleText"></strong><span id="ruleTail"></span></p></div>
@@ -22,7 +22,7 @@ let menuPage='levels';
 function recordsMarkup(record){return '<div class="metricbox"><small>BEST TIME</small><strong>'+fmt(record.best)+'</strong></div><div class="metricbox"><small>MIN THROWS</small><strong>'+(record.bestThrows==null?'--':record.bestThrows+' 回')+'</strong></div>'}
 function renderLevelCards(){const list=$('levelCards');list.replaceChildren();for(const [n,v] of Object.entries(stageLevels())){const rec=readSaved(stage,Number(n));const btn=document.createElement('button');btn.className='levelcard'+(rec.best!=null?' cleared':'');btn.innerHTML='<div class="level-top"><span class="lvnum">LEVEL '+String(n).padStart(2,'0')+'</span><span class="status '+(rec.best!=null?'':'uncleared')+'">'+(rec.best!=null?'✓ CLEAR':'未クリア')+'</span><span class="arrow">›</span></div><b>'+v.title+'</b><small>'+v.desc+'</small><div class="metrics">'+recordsMarkup(rec)+'</div>';btn.onclick=()=>{selectLevel(Number(n));setMenuPage('detail')};list.append(btn)}}
 function setMenuPage(page){menuPage=page;$('levelPage').hidden=page==='detail';$('detailPage').hidden=page!=='detail';if(page!=='detail'){const nums=Object.keys(HLEVEL);$('hangerProgress').textContent=nums.filter(n=>readSaved(stage,+n).best!=null).length+' / '+nums.length+' CLEAR';renderLevelCards()}else $('detailMetrics').innerHTML=recordsMarkup(saved);$('menu').querySelector('.panel').scrollTop=0}
-function selectLevel(n){if(state!=='menu'||!HLEVEL[n])return;level=n;saved=readSaved();resetBall();setRoom(n);rackGroup.visible=true;setRackDistance(n===4?4.48:n===3?1.02:n===2?1.62:.82);for(const b of rackBodies)setBody(b,true);START.y=n===3?3.86:1.12;START.z=n===3?-.96:-1.12;readyHanger.position.set(START.x,START.y,START.z);const v=HLEVEL[n];$('detailStage').textContent='HANGER TOSS / LEVEL '+levelStr();$('ruleTail').textContent='。連続投球OK！ 同時に最大5本まで。';$('countLabel').textContent='HANGERS';$('levelTitle').textContent='LEVEL '+levelStr()+'　'+v.title;$('levelDescription').textContent=v.desc;$('challenge').textContent='LEVEL '+levelStr()+'　'+v.challenge;$('ruleText').textContent='フックが掛かったまま2往復揺れるか、安定して停止すればクリア';$('hitLabel').textContent='HOOK (最新)';$('clearTag').textContent='LEVEL '+levelStr()+' CLEAR';$('clearTitle').textContent=v.title+'!';$('rankLevel').textContent='LEVEL '+levelStr();$('historyTitle').textContent='LEVEL '+levelStr()+' / この端末の自己ベスト・履歴';$('best').textContent=fmt(saved.best);$('bounce').textContent='未成功';$('sound').textContent='音 '+(saved.sound?'ON':'OFF');$('sound').setAttribute('aria-pressed',String(saved.sound));countsShown=-1;showCount();cameraReset()}
+function selectLevel(n){if(state!=='menu'||!HLEVEL[n])return;level=n;saved=readSaved();resetBall();setRoom(n);rackGroup.visible=true;setRackDistance(n===4?4.48:n===3?1.02:n===2?1.62:.82);for(const b of rackBodies)setBody(b,true);START.y=n===3?3.86:1.12;START.z=n===3?-.96:-1.12;readyHanger.position.set(START.x,START.y,START.z);const v=HLEVEL[n];$('detailStage').textContent='HANGER TOSS / LEVEL '+levelStr();$('ruleTail').textContent='。連続投球OK！ 同時に最大5本まで。';$('countLabel').textContent='HANGERS';$('levelTitle').textContent='LEVEL '+levelStr()+'　'+v.title;$('levelDescription').textContent=v.desc;$('challenge').textContent='LEVEL '+levelStr()+'　'+v.challenge;$('ruleText').textContent='フックが掛かったまま2往復揺れるか、安定して停止すればクリア';$('hitLabel').textContent='HOOK (判定中)';$('clearTag').textContent='LEVEL '+levelStr()+' CLEAR';$('clearTitle').textContent=v.title+'!';$('rankLevel').textContent='LEVEL '+levelStr();$('historyTitle').textContent='LEVEL '+levelStr()+' / この端末の自己ベスト・履歴';$('best').textContent=fmt(saved.best);$('bounce').textContent='未成功';$('sound').textContent='音 '+(saved.sound?'ON':'OFF');$('sound').setAttribute('aria-pressed',String(saved.sound));countsShown=-1;showCount();cameraReset()}
 
 const fmt=n=>n==null?'--:--.---':String(Math.floor(n/60000)).padStart(2,'0')+':'+String(Math.floor(n/1000)%60).padStart(2,'0')+'.'+String(Math.floor(n)%1000).padStart(3,'0');
 let state='menu',ball={...START},startAt=0,elapsed=0,throws=0,resetAt=0,drag=null,last=0,acc=0,W=1,H=1,ratio=1,faces=[],ac=null,flashUntil=0,finalTime=0,confetti=[];
@@ -203,39 +203,56 @@ function hookHighestY(body){
  return body.position.y+high+HOOK.wire;
 }
 function hookClearlyBelowRod(body){return hookHighestY(body)<ROD.y-ROD.r-HANG_DROP_MARGIN}
-// Count two full pendulum cycles AFTER the first confirmed turning point.
-// A brief interruption may delay/reset the count, but never marks a miss.
-const REST_VERIFY=.32,SWING_HALVES=4,SWING_GAP=.18;
-function swingPhase(b,g,dt,support){
- const body=b.body,p=body.position,v=body.velocity,av=body.angularVelocity;
- const down=ROD.y-p.y,z=p.z-ROD.z,r2=down*down+z*z;
- const theta=Math.atan2(z,down),rate=r2>.002?(down*v.z+z*v.y)/r2:0;
- const t=b.swing||(b.swing={dir:0,peak:null,anchor:null,halves:0,bad:0,rest:0});
- const supported=support&&g.dist<=HANG_RETAIN&&!b.hitFloor;
- const seated=supported&&(g.deep||(g.depth>0&&g.dist<=HANG_ENTRY+.02));
- // Actual hook support plus low translational/rotational speed is enough
- // even when stopped at an angle or resting against a rack end.
- const rest=supported&&Math.hypot(v.x,v.y,v.z)<.075&&Math.hypot(av.x,av.y,av.z)<.45;
- t.rest=rest?t.rest+dt:0;
- if(t.rest>=REST_VERIFY)return true;
- function resetSwing(){t.dir=0;t.peak=null;t.anchor=null;t.halves=0;}
- // A full revolution across the upper half is not pendulum motion.
- if(Math.abs(theta)>1.65||r2<.002){resetSwing();t.bad=0;return false}
+// Physical hook geometry supplements transient solver contacts.
+function hookGeometry(body,g){
+ let barGap=Infinity,postGap=Infinity;
+ for(const local of hookPoints){
+  const p=body.pointToWorldFrame(new CANNON.Vec3(...local));
+  const x=Math.max(-ROD.half,Math.min(ROD.half,p.x));
+  barGap=Math.min(barGap,Math.hypot(p.x-x,p.y-ROD.y,p.z-ROD.z));
+  for(const end of [-ROD.half,ROD.half]){
+   const y=Math.max(ROD.y-.30,Math.min(ROD.y,p.y));
+   postGap=Math.min(postGap,Math.hypot(p.x-end,p.y-y,p.z-ROD.z));
+  }
+ }
+ const nearBar=barGap<=ROD.r+HOOK.wire+.014,nearPost=postGap<=.019+HOOK.wire+.014;
+ const below=body.position.y<ROD.y-.045,enclosed=g.dist<=HOOK.r+.023&&g.depth>-.012;
+ return {nearBar,nearPost,below,enclosed,geometric:below&&((nearBar&&enclosed)||(nearPost&&g.dist<.12))};
+}
+const REST_VERIFY=.48,SWING_HALVES=4,SWING_GAP=.24,REST_POS=.023,REST_ANGLE=.17;
+function swingPhase(b,g,dt,evidence){
+ const body=b.body,p=body.position,v=body.velocity,av=body.angularVelocity,q=body.quaternion;
+ const down=ROD.y-p.y,z=p.z-ROD.z,r2=down*down+z*z,theta=Math.atan2(z,down),rate=r2>.002?(down*v.z+z*v.y)/r2:0;
+ const t=b.swing||(b.swing={dir:0,peak:null,anchor:null,halves:0,bad:0,rest:0,restAnchor:null,restGap:0});
+ const seated=evidence.seated&&!b.hitFloor,holding=evidence.holding&&!b.hitFloor;
+ const speed=Math.hypot(v.x,v.y,v.z),spin=Math.hypot(av.x,av.y,av.z);
+ const plausibleRest=holding&&speed<.35&&spin<2.8;
+ if(plausibleRest){
+  t.restGap=0;
+  if(!t.restAnchor)t.restAnchor={x:p.x,y:p.y,z:p.z,qx:q.x,qy:q.y,qz:q.z,qw:q.w};
+  const r=t.restAnchor,travel=Math.hypot(p.x-r.x,p.y-r.y,p.z-r.z),dot=Math.abs(q.x*r.qx+q.y*r.qy+q.z*r.qz+q.w*r.qw),angle=2*Math.acos(Math.min(1,dot));
+  if(travel>REST_POS||angle>REST_ANGLE){t.rest=0;t.restAnchor=null}
+  else t.rest+=dt;
+ }else{
+  t.restGap+=dt;
+  if(speed>=.35||spin>=2.8||t.restGap>.10){t.rest=0;t.restAnchor=null}
+ }
+ if(holding&&t.rest>=REST_VERIFY)return true;
+ function resetSwing(){t.dir=0;t.peak=null;t.anchor=null;t.halves=0}
+ if(Math.abs(theta)>1.75||r2<.002){resetSwing();t.bad=0;return false}
  t.bad=seated?0:t.bad+dt;
  if(t.bad>SWING_GAP){resetSwing();return false}
  if(!t.dir){
-  if(seated&&Math.abs(rate)>.30){t.dir=Math.sign(rate);t.peak={theta,age:b.age};}
+  if(seated&&Math.abs(rate)>.16){t.dir=Math.sign(rate);t.peak={theta,age:b.age};}
   return false;
  }
  if(t.dir*(theta-t.peak.theta)>0)t.peak={theta,age:b.age};
- // Hysteresis: a reversal must actually move away from the extremum,
- // not just momentarily change angular velocity at a collision.
- const reversed=t.dir*rate<-.20&&t.dir*(t.peak.theta-theta)>.025;
+ const reversed=t.dir*rate<-.12&&t.dir*(t.peak.theta-theta)>.012;
  if(reversed&&seated){
   const turn={...t.peak,dir:t.dir};
   if(t.anchor){
    const duration=turn.age-t.anchor.age,amplitude=Math.abs(turn.theta-t.anchor.theta);
-   if(turn.dir!==t.anchor.dir&&duration>=.09&&duration<=2&&amplitude>=.055)t.halves++;
+   if(turn.dir!==t.anchor.dir&&duration>=.09&&duration<=2.5&&amplitude>=.028)t.halves++;
    else t.halves=0;
   }
   t.anchor=turn;t.dir=-t.dir;t.peak={theta,age:b.age};
@@ -243,39 +260,42 @@ function swingPhase(b,g,dt,support){
  return seated&&t.halves>=SWING_HALVES;
 }
 function updateHangers(now,dt){
- const hooks=new Set(),supports=new Set();
+ const rackTouches=new Set(),rackSupports=new Set(),hookTouches=new Set();
  for(const c of world.contacts){
   const firstUpper=c.bi===rodBody||(rackBodies.includes(c.bi)&&c.bi.position.y>.5),secondUpper=c.bj===rodBody||(rackBodies.includes(c.bj)&&c.bj.position.y>.5);
   if(!firstUpper&&!secondUpper)continue;
   const body=firstUpper?c.bj:c.bi,shape=firstUpper?c.sj:c.si;
-  const b=activeBalls.find(a=>a.body===body);
-  if(!b||!b.hookShapes.has(shape))continue;
-  hooks.add(body.id);
-  if(c.ni&&(firstUpper?c.ni.y:-c.ni.y)>.12)supports.add(body.id);
+  const b=activeBalls.find(a=>a.body===body);if(!b)continue;
+  rackTouches.add(body.id);
+  if(b.hookShapes.has(shape))hookTouches.add(body.id);
+  if(c.ni&&(firstUpper?c.ni.y:-c.ni.y)>.08)rackSupports.add(body.id);
  }
+ let tracked=null;
  for(const b of [...activeBalls]){
   b.age+=dt;const p=b.body.position,g=hookState(b.body),dist=g.dist;
-  if(hooks.has(b.body.id))b.lastHook=b.age;
-  if(supports.has(b.body.id))b.lastSupport=b.age;
-  const contactRecent=b.age-b.lastHook<=HANG_CONTACT_GRACE,core=dist<=HANG_ENTRY||(g.deep&&dist<=HANG_ENTRY+.009);
-  if(!b.caught&&!b.detached&&!b.hitFloor&&core&&contactRecent){
+  if(hookTouches.has(b.body.id))b.lastHook=b.age;
+  if(rackTouches.has(b.body.id))b.lastRack=b.age;
+  if(rackSupports.has(b.body.id))b.lastSupport=b.age;
+  const close=dist<.19&&!b.hitFloor,geo=close?hookGeometry(b.body,g):{geometric:false,nearBar:false,nearPost:false,below:false,enclosed:false};
+  const rackRecent=b.age-(b.lastRack??-Infinity)<.18,supportRecent=b.age-b.lastSupport<.20,hookRecent=b.age-b.lastHook<=HANG_CONTACT_GRACE;
+  const core=dist<=HANG_ENTRY||(g.deep&&dist<=HANG_ENTRY+.009);
+  const touchingHook=close&&(geo.nearBar||geo.nearPost)&&(hookRecent||rackRecent);
+  const seated=close&&(geo.geometric||(geo.below&&(core||g.deep)&&rackRecent));
+  const holding=close&&(geo.geometric||(rackRecent&&supportRecent&&(geo.nearBar||geo.nearPost||dist<.13)));
+  if(!b.caught&&!b.detached&&!b.hitFloor&&(seated||touchingHook||(close&&core&&rackRecent)||holding)){
    b.caught=true;b.hold=0;b.swing=null;b.failed=false;b.failedAt=0;
    beep(880,'triangle',.09);feedback('SHOT '+b.shot+' · HOOKED!',500);
   }
   if(b.caught){
-   const retained=!b.hitFloor&&dist<=HANG_RETAIN&&(contactRecent||core);
-   let verified=false;
-   if(retained)b.hold+=dt;
-   // Keep observing phase even while the hook is temporarily airborne.
-   // Clearance still requires a real, seated hook and recent support.
-   verified=swingPhase(b,g,dt,retained&&b.age-b.lastSupport<=.065);
    if(b.hitFloor||hookClearlyBelowRod(b.body)){
     b.caught=false;b.hold=0;b.swing=null;b.failed=true;b.failedAt=b.age;b.detached=true;
     if(b.id===latestBallId){$('bounce').textContent='外れた';feedback('SHOT '+b.shot+' · 外れた！ MISS',600)}
    }else{
     b.failed=false;b.failedAt=0;
-    if(b.id===latestBallId){const halves=b.swing?.halves||0;$('bounce').textContent=!retained?'フックの動きを確認':b.swing?.rest>.08?'静止確認中':halves?'振り子 '+Math.floor(halves/2)+' / 2 往復':'掛かった！';}
-    if(retained&&verified){complete(now,b);return}
+    if(holding||seated)b.hold+=dt;
+    const verified=swingPhase(b,g,dt,{holding,seated});
+    if(verified){complete(now,b);return}
+    if(!tracked||((b.swing?.halves||0)*2+(b.swing?.rest||0))>((tracked.swing?.halves||0)*2+(tracked.swing?.rest||0)))tracked=b;
    }
   }
   if(!b.caught&&b.id===latestBallId&&!b.failed)$('bounce').textContent='未成功';
@@ -286,6 +306,7 @@ function updateHangers(now,dt){
    if(b.age>6||(b.failed&&b.age-b.failedAt>.7))removeBall(b);
   }
  }
+ if(tracked){const t=tracked.swing;$('bounce').textContent='#'+tracked.shot+' '+(t?.rest>.08?'静止確認中':t?.halves?'振り子 '+Math.floor(t.halves/2)+' / 2':'掛かった！')}
  showCount();
 }
 
@@ -299,7 +320,7 @@ function launch(dx,dy,heading,now){
  if(!canThrow(now))return null;
  if(activeBalls.length>=maxObjects()){const old=activeBalls.find(b=>b.failed);if(!old)return null;removeBall(old)}
  const p=Math.max(18,Math.min(230,Math.hypot(dx,dy))),h=makeHanger(heading,p);
- const b={...h,id:++nextBallId,shot:throws+1,age:0,hold:0,caught:false,detached:false,lastHook:-Infinity,lastSupport:-Infinity,failed:false,failedAt:0,hitFloor:false};
+ const b={...h,id:++nextBallId,shot:throws+1,age:0,hold:0,caught:false,detached:false,lastHook:-Infinity,lastRack:-Infinity,lastSupport:-Infinity,failed:false,failedAt:0,hitFloor:false};
  b.body.addEventListener('collide',e=>{if(e.body===floorBody||e.body===hallFloorBody)b.hitFloor=true});
  activeBalls.push(b);latestBallId=b.id;lastThrowAt=now;showCount();$('bounce').textContent='未成功';return b
 }
