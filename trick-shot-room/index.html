@@ -143,20 +143,40 @@ function makeHanger(heading,p){
 // Measure the finite rod segment relative to the hook center in world coordinates.
  // Unlike a plane intersection, this remains valid even when the hanger twists
  // sideways, swings through horizontal, or the rod is nearly parallel to its face.
-function hookDistance(body){
+function hookState(body){
  const center=body.pointToWorldFrame(new CANNON.Vec3(HOOK.x,HOOK.y,0));
- const x=Math.max(-ROD.half,Math.min(ROD.half,center.x));
- return Math.hypot(center.x-x,center.y-ROD.y,center.z-ROD.z);
+ const closestX=Math.max(-ROD.half,Math.min(ROD.half,center.x));
+ const dist=Math.hypot(center.x-closestX,center.y-ROD.y,center.z-ROD.z);
+ // Locate where the actual finite rod crosses the hook plane. A parallel rod
+ // can still be retained while swinging; it is not automatically a miss.
+ const base=body.pointToLocalFrame(new CANNON.Vec3(closestX,ROD.y,ROD.z));
+ const axis=body.vectorToLocalFrame(new CANNON.Vec3(1,0,0));
+ const offset=Math.abs(axis.z)>.18?Math.max(-ROD.half-closestX,Math.min(ROD.half-closestX,-base.z/axis.z)):0;
+ const x=base.x+axis.x*offset-HOOK.x,y=base.y+axis.y*offset-HOOK.y,z=base.z+axis.z*offset;
+ const radial=Math.hypot(x,y),angle=(Math.atan2(y,x)*180/Math.PI+360)%360;
+ // Arc spans 10..270 degrees; the missing sector is the actual hook mouth.
+ const deep=angle>=35&&angle<=245&&radial<=HOOK.r-HOOK.wire-ROD.r+.012&&Math.abs(z)<.036;
+ const mouth=(angle<25||angle>255)&&radial>HOOK.r-HOOK.wire-ROD.r+.004;
+ return {dist,deep,mouth};
 }
-const HANG_HOLD=1.2,HANG_SETTLE=.25,HANG_MAX_SPIN=4.5,HANG_ENTRY=HOOK.r-HOOK.wire-ROD.r+.012,HANG_RETAIN=HOOK.r+ROD.r+.018,HANG_CONTACT_GRACE=.38,HANG_LOSS_GRACE=.20;
+const HANG_HOLD=1.6,HANG_SETTLE=.65,HANG_MAX_SPIN=2.2,HANG_ENTRY=HOOK.r-HOOK.wire-ROD.r+.012,HANG_RETAIN=HOOK.r+ROD.r+.018,HANG_CONTACT_GRACE=.38,HANG_LOSS_GRACE=.20;
 function updateHangers(now,dt){
- const hooks=new Set();for(const c of world.contacts){if(c.bi===rodBody||c.bj===rodBody){const body=c.bi===rodBody?c.bj:c.bi,shape=c.bi===rodBody?c.sj:c.si;const b=activeBalls.find(a=>a.body===body);if(b&&b.hookShapes.has(shape))hooks.add(body.id)}}
+ const hooks=new Set(),supports=new Set();
+ for(const c of world.contacts){
+  if(c.bi!==rodBody&&c.bj!==rodBody)continue;
+  const rodFirst=c.bi===rodBody,body=rodFirst?c.bj:c.bi,shape=rodFirst?c.sj:c.si;
+  const b=activeBalls.find(a=>a.body===body);
+  if(!b||!b.hookShapes.has(shape))continue;
+  hooks.add(body.id);
+  // Cannon contact normal is from bi towards bj; require upward support
+  // on the hanger, not a touch against the outside or tip of the hook.
+  if(c.ni&&(rodFirst?c.ni.y:-c.ni.y)>.25)supports.add(body.id);
+ }
  for(const b of [...activeBalls]){
-  b.age+=dt;const p=b.body.position,dist=hookDistance(b.body);
+  b.age+=dt;const p=b.body.position,g=hookState(b.body),dist=g.dist;
   if(hooks.has(b.body.id))b.lastHook=b.age;
-  const contactRecent=b.age-b.lastHook<=HANG_CONTACT_GRACE;
-  const core=dist<=HANG_ENTRY;
-  // Arm only when the rod genuinely enters the hook opening and touches its arc.
+  if(supports.has(b.body.id))b.lastSupport=b.age;
+  const contactRecent=b.age-b.lastHook<=HANG_CONTACT_GRACE,core=dist<=HANG_ENTRY;
   if(!b.caught&&!b.detached&&!b.hitFloor&&core&&contactRecent){
    b.caught=true;b.hold=0;b.settled=0;b.loss=0;b.failed=false;b.failedAt=0;
    beep(880,'triangle',.09);feedback('SHOT '+b.shot+' · HOOKED!',500);
@@ -165,11 +185,13 @@ function updateHangers(now,dt){
    const retained=!b.hitFloor&&dist<=HANG_RETAIN&&(contactRecent||core);
    if(retained){
     b.loss=0;b.hold+=dt;
-    const av=b.body.angularVelocity;
+    const av=b.body.angularVelocity,v=b.body.velocity;
     const spin=Math.hypot(av.x,av.y,av.z);
-    // Fast rotations are observed, not rejected. The hold is preserved.
-    // Require a short calmer interval only at the end of the observation period.
-    if(spin<=HANG_MAX_SPIN&&dist<=HOOK.r+ROD.r&&contactRecent)b.settled+=dt;else b.settled=0;
+    const upwardSupport=b.age-b.lastSupport<=.10;
+    // Clearance requires a safe seat away from the mouth, load-bearing
+    // contact, and sustained controlled motion. Swinging is not a miss.
+    const secure=g.deep&&!g.mouth&&upwardSupport&&p.y<ROD.y-.055&&spin<=HANG_MAX_SPIN&&Math.hypot(v.y,v.z)<=.24;
+    if(secure)b.settled+=dt;else b.settled=0;
    }else{b.loss+=dt;b.settled=0;}
    if(b.hitFloor||b.loss>HANG_LOSS_GRACE){
     b.caught=false;b.hold=0;b.settled=0;b.loss=0;
@@ -205,7 +227,7 @@ function launch(dx,dy,heading,now){
  if(!canThrow(now))return null;
  if(activeBalls.length>=maxObjects()){const old=activeBalls.find(b=>b.failed);if(!old)return null;removeBall(old)}
  const p=Math.max(18,Math.min(230,Math.hypot(dx,dy))),speed=1.2+p*.0135;
- if(isHanger()){const h=makeHanger(heading,p);const b={...h,id:++nextBallId,shot:throws+1,age:0,hold:0,settled:0,loss:0,caught:false,detached:false,lastHook:-Infinity,failed:false,failedAt:0,hitFloor:false};b.body.addEventListener('collide',e=>{if(e.body===floorBody)b.hitFloor=true});activeBalls.push(b);latestBallId=b.id;lastThrowAt=now;showCount();$('bounce').textContent='未成功';return b}
+ if(isHanger()){const h=makeHanger(heading,p);const b={...h,id:++nextBallId,shot:throws+1,age:0,hold:0,settled:0,loss:0,caught:false,detached:false,lastHook:-Infinity,lastSupport:-Infinity,failed:false,failedAt:0,hitFloor:false};b.body.addEventListener('collide',e=>{if(e.body===floorBody)b.hitFloor=true});activeBalls.push(b);latestBallId=b.id;lastThrowAt=now;showCount();$('bounce').textContent='未成功';return b}
  // Each ball collides with scenery, not other balls; rapid-fire shots are independent.
  const body=new CANNON.Body({mass:.0027,material:ballMat,shape:new CANNON.Sphere(R),linearDamping:.065,angularDamping:.045,collisionFilterGroup:2,collisionFilterMask:1});body.position.set(START.x,START.y,START.z);body.velocity.set(heading[0]*speed,.9+p*.012,heading[1]*speed);world.addBody(body);
  const mesh=new THREE.Mesh(ballGeo,ballVisualMat);mesh.position.copy(body.position);mesh.castShadow=true;scene.add(mesh);
