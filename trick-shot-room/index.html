@@ -165,7 +165,17 @@ function hookState(body){
 }
 // Detect the actual change from continuous rotation to a pendulum return.
 // No forecast world, no full-swing wait, no blanket exclusion at the rod ends.
-const HANG_ENTRY=HOOK.r-HOOK.wire-ROD.r+.012,HANG_RETAIN=HOOK.r+ROD.r+.018,HANG_CONTACT_GRACE=.20,HANG_LOSS_GRACE=.12;
+const HANG_ENTRY=HOOK.r-HOOK.wire-ROD.r+.012,HANG_RETAIN=HOOK.r+ROD.r+.018,HANG_CONTACT_GRACE=.20;
+// A detached hook is a miss only when its entire metal hook has fallen
+// clearly below the bottom of the bar, not merely when contact is lost.
+const HANG_DROP_MARGIN=.025;
+function hookHighestY(body){
+ const up=body.vectorToLocalFrame(new CANNON.Vec3(0,1,0));
+ let high=.085*up.y; // base of the metal neck
+ for(const p of hookPoints)high=Math.max(high,up.x*p[0]+up.y*p[1]+up.z*p[2]);
+ return body.position.y+high+HOOK.wire;
+}
+function hookClearlyBelowRod(body){return hookHighestY(body)<ROD.y-ROD.r-HANG_DROP_MARGIN}
 const TURN_VERIFY=.075,REST_VERIFY=.09;
 function swingPhase(b,g,dt,support){
  const body=b.body,p=body.position,v=body.velocity,av=body.angularVelocity;
@@ -224,24 +234,22 @@ function updateHangers(now,dt){
   if(supports.has(b.body.id))b.lastSupport=b.age;
   const contactRecent=b.age-b.lastHook<=HANG_CONTACT_GRACE,core=dist<=HANG_ENTRY||(g.deep&&dist<=HANG_ENTRY+.009);
   if(!b.caught&&!b.detached&&!b.hitFloor&&core&&contactRecent){
-   b.caught=true;b.hold=0;b.loss=0;b.swing=null;b.failed=false;b.failedAt=0;
+   b.caught=true;b.hold=0;b.swing=null;b.failed=false;b.failedAt=0;
    beep(880,'triangle',.09);feedback('SHOT '+b.shot+' · HOOKED!',500);
   }
   if(b.caught){
    const retained=!b.hitFloor&&dist<=HANG_RETAIN&&(contactRecent||core);
    let verified=false;
-   if(retained){
-    b.loss=0;b.hold+=dt;
-    // The latest contact can be missing for a few physics steps at the
-    // turning point. Do not reset the angular phase on such a gap.
-    verified=swingPhase(b,g,dt,b.age-b.lastSupport<=.065);
-   }else{b.loss+=dt;if(b.swing){b.swing.rest=0;if(b.swing.turn)b.swing.turn.verified=0;}}
-   if(b.hitFloor||b.loss>HANG_LOSS_GRACE){
-    b.caught=false;b.hold=0;b.loss=0;b.swing=null;b.failed=true;b.failedAt=b.age;b.detached=true;
+   if(retained)b.hold+=dt;
+   // Keep observing phase even while the hook is temporarily airborne.
+   // Clearance still requires a real, seated hook and recent support.
+   verified=swingPhase(b,g,dt,retained&&b.age-b.lastSupport<=.065);
+   if(b.hitFloor||hookClearlyBelowRod(b.body)){
+    b.caught=false;b.hold=0;b.swing=null;b.failed=true;b.failedAt=b.age;b.detached=true;
     if(b.id===latestBallId){$('bounce').textContent='外れた';feedback('SHOT '+b.shot+' · 外れた！ MISS',600)}
    }else{
     b.failed=false;b.failedAt=0;
-    if(b.id===latestBallId)$('bounce').textContent='掛かった！';
+    if(b.id===latestBallId)$('bounce').textContent=retained?'掛かった！':'フックの動きを確認';
     if(retained&&verified){complete(now,b);return}
    }
   }
@@ -268,7 +276,7 @@ function launch(dx,dy,heading,now){
  if(!canThrow(now))return null;
  if(activeBalls.length>=maxObjects()){const old=activeBalls.find(b=>b.failed);if(!old)return null;removeBall(old)}
  const p=Math.max(18,Math.min(230,Math.hypot(dx,dy))),speed=1.2+p*.0135;
- if(isHanger()){const h=makeHanger(heading,p);const b={...h,id:++nextBallId,shot:throws+1,age:0,hold:0,settled:0,loss:0,caught:false,detached:false,lastHook:-Infinity,lastSupport:-Infinity,failed:false,failedAt:0,hitFloor:false};b.body.addEventListener('collide',e=>{if(e.body===floorBody)b.hitFloor=true});activeBalls.push(b);latestBallId=b.id;lastThrowAt=now;showCount();$('bounce').textContent='未成功';return b}
+ if(isHanger()){const h=makeHanger(heading,p);const b={...h,id:++nextBallId,shot:throws+1,age:0,hold:0,caught:false,detached:false,lastHook:-Infinity,lastSupport:-Infinity,failed:false,failedAt:0,hitFloor:false};b.body.addEventListener('collide',e=>{if(e.body===floorBody)b.hitFloor=true});activeBalls.push(b);latestBallId=b.id;lastThrowAt=now;showCount();$('bounce').textContent='未成功';return b}
  // Each ball collides with scenery, not other balls; rapid-fire shots are independent.
  const body=new CANNON.Body({mass:.0027,material:ballMat,shape:new CANNON.Sphere(R),linearDamping:.065,angularDamping:.045,collisionFilterGroup:2,collisionFilterMask:1});body.position.set(START.x,START.y,START.z);body.velocity.set(heading[0]*speed,.9+p*.012,heading[1]*speed);world.addBody(body);
  const mesh=new THREE.Mesh(ballGeo,ballVisualMat);mesh.position.copy(body.position);mesh.castShadow=true;scene.add(mesh);
