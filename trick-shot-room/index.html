@@ -160,8 +160,8 @@ function hookState(body){
  const x=base.x+axis.x*offset,y=base.y+axis.y*offset,z=base.z+axis.z*offset;
  const depth=(gapX*(y-mouthA[1])-gapY*(x-mouthA[0]))/gapLength;
  const radial=Math.hypot(x-HOOK.x,y-HOOK.y);
- const deep=depth>.014&&radial<=HOOK.r-HOOK.wire-ROD.r+.012&&Math.abs(z)<.028;
- return {dist,deep,depth,axisZ:Math.abs(axis.z),rodX:closestX+offset};
+ const deep=depth>.010&&radial<=HOOK.r-HOOK.wire-ROD.r+.016&&Math.abs(z)<.035;
+ return {dist,deep,depth,radial,axisZ:Math.abs(axis.z),rodX:closestX+offset};
 }
 function cannotEscape(body,g){
  if(!g.deep||g.axisZ<.35||body.position.y>=ROD.y)return false;
@@ -177,12 +177,79 @@ function cannotEscape(body,g){
  const axialStop=v.x*v.x/(2*G*.15);
  return Number.isFinite(energyY)&&energyY<escapeY&&endMargin>.055+axialStop;
 }
-const HANG_VERIFY=.12,HANG_ENTRY=HOOK.r-HOOK.wire-ROD.r+.012,HANG_RETAIN=HOOK.r+ROD.r+.018,HANG_CONTACT_GRACE=.38,HANG_LOSS_GRACE=.20;
+const HANG_VERIFY=.045,HANG_ENTRY=HOOK.r-HOOK.wire-ROD.r+.012,HANG_RETAIN=HOOK.r+ROD.r+.018,HANG_CONTACT_GRACE=.38,HANG_LOSS_GRACE=.20;
+// A separate, invisible physics world predicts the outcome without making the
+// player wait through the whole swing. It never alters the real body.
+let hangerForecast=null;
+const FORECAST_DT=1/480,FORECAST_DURATION=1.30,FORECAST_STEPS=Math.ceil(FORECAST_DURATION/FORECAST_DT);
+function copyHangerShape(s){
+ if(s instanceof CANNON.Cylinder)return new CANNON.Cylinder(s.radiusTop,s.radiusBottom,s.height,s.numSegments);
+ if(s instanceof CANNON.Sphere)return new CANNON.Sphere(s.radius);
+ if(s instanceof CANNON.Box)return new CANNON.Box(new CANNON.Vec3(s.halfExtents.x,s.halfExtents.y,s.halfExtents.z));
+ throw Error('Unsupported forecast shape');
+}
+function forecastBody(source,hookSet){
+ const copy=new CANNON.Body({mass:source.mass,material:source.material,linearDamping:source.linearDamping,angularDamping:source.angularDamping,collisionFilterGroup:source.collisionFilterGroup,collisionFilterMask:source.collisionFilterMask});
+ const hooks=new Set();
+ for(let i=0;i<source.shapes.length;i++){const shape=copyHangerShape(source.shapes[i]);const o=source.shapeOffsets[i],q=source.shapeOrientations[i];copy.addShape(shape,new CANNON.Vec3(o.x,o.y,o.z),new CANNON.Quaternion(q.x,q.y,q.z,q.w));if(hookSet?.has(source.shapes[i]))hooks.add(shape)}
+ copy.position.copy(source.position);copy.quaternion.copy(source.quaternion);copy.velocity.copy(source.velocity);copy.angularVelocity.copy(source.angularVelocity);
+ copy.inertia.copy(source.inertia);copy.invInertia.copy(source.invInertia);copy.updateInertiaWorld(true);copy.aabbNeedsUpdate=true;
+ return {body:copy,hooks};
+}
+function startHangerForecast(b){
+ if(hangerForecast||b.age<(b.nextForecastAt||0))return;
+ try{
+  const sim=new CANNON.World({gravity:new CANNON.Vec3(0,-G,0),allowSleep:false});sim.solver.iterations=world.solver.iterations;sim.solver.tolerance=world.solver.tolerance;
+  sim.defaultContactMaterial.friction=world.defaultContactMaterial.friction;sim.defaultContactMaterial.restitution=world.defaultContactMaterial.restitution;
+  for(const c of world.contactmaterials)sim.addContactMaterial(c);
+  const cloned=forecastBody(b.body,b.hookShapes);sim.addBody(cloned.body);
+  const upper=new Set();
+  for(const rack of rackBodies){const c=forecastBody(rack).body;sim.addBody(c);if(rack===rodBody||rack.position.y>.5)upper.add(c.id)}
+  sim.addBody(forecastBody(floorBody).body);
+  hangerForecast={shot:b,sim,body:cloned.body,hooks:cloned.hooks,upper,steps:0,unsafe:0,unsupported:0,deepCount:0,supportCount:0,tailSafe:0,peakY:-Infinity,startAge:b.age};
+ }catch(e){b.nextForecastAt=b.age+.5;console.warn('hanger forecast unavailable',e)}
+}
+function forecastContact(f){
+ for(const c of f.sim.contacts){
+  const first=c.bi===f.body,second=c.bj===f.body;if(!first&&!second)continue;
+  const other=first?c.bj:c.bi,shape=first?c.si:c.sj;
+  if(f.upper.has(other.id)&&f.hooks.has(shape)&&c.ni&&(first?-c.ni.y:c.ni.y)>.12)return true;
+ }
+ return false;
+}
+function forecastStep(f){
+ f.sim.step(FORECAST_DT);f.steps++;
+ const g=hookState(f.body),p=f.body.position,support=forecastContact(f);
+ if(g.deep)f.deepCount++;
+ if(support){f.supportCount++;f.unsupported=0}else f.unsupported++;
+ f.peakY=Math.max(f.peakY,p.y);
+ // Reject departure from the finite bar, a mouth crossing, or loss of support
+ // long enough to be a genuine fall. Short contact gaps are normal.
+ if(g.dist>HOOK.r+ROD.r+.018||g.depth<-.006||p.y<ROD.y-.45)f.unsafe++;else f.unsafe=0;
+ if(g.deep&&support&&p.y<ROD.y-.07)f.tailSafe++;else f.tailSafe=0;
+ if(f.unsafe>=12||f.unsupported>=Math.ceil(.25/FORECAST_DT))return 'miss';
+ if(f.steps<FORECAST_STEPS)return 'pending';
+ // A whole simulated swing has stayed within the hook, with continuing
+ // support and a safe seat at its end. End posts are physically simulated.
+ return f.deepCount/f.steps>.72&&f.supportCount/f.steps>.45&&f.tailSafe>=12&&f.peakY<ROD.y-.055?'safe':'uncertain';
+}
+function runHangerForecast(now){
+ const f=hangerForecast;if(!f)return;
+ if(!activeBalls.includes(f.shot)||!f.shot.caught||f.shot.detached||f.shot.hitFloor||!['ready','flying'].includes(state)){hangerForecast=null;return}
+ const deadline=performance.now()+5;
+ let verdict='pending';
+ for(let i=0;i<96&&verdict==='pending';i++){verdict=forecastStep(f);if(i>=7&&performance.now()>deadline)break}
+ if(verdict==='pending')return;
+ hangerForecast=null;const b=f.shot,g=hookState(b.body);
+ if(verdict==='safe'&&g.deep&&b.age-b.lastSupport<.15&&g.dist<=HANG_RETAIN&&!b.hitFloor){complete(now,b);return}
+ b.nextForecastAt=b.age+.12;
+}
 function updateHangers(now,dt){
  const hooks=new Set(),supports=new Set();
  for(const c of world.contacts){
-  if(c.bi!==rodBody&&c.bj!==rodBody)continue;
-  const rodFirst=c.bi===rodBody,body=rodFirst?c.bj:c.bi,shape=rodFirst?c.sj:c.si;
+  const firstUpper=c.bi===rodBody||(rackBodies.includes(c.bi)&&c.bi.position.y>.5),secondUpper=c.bj===rodBody||(rackBodies.includes(c.bj)&&c.bj.position.y>.5);
+  if(!firstUpper&&!secondUpper)continue;
+  const rodFirst=firstUpper,body=rodFirst?c.bj:c.bi,shape=rodFirst?c.sj:c.si;
   const b=activeBalls.find(a=>a.body===body);
   if(!b||!b.hookShapes.has(shape))continue;
   hooks.add(body.id);
@@ -192,7 +259,7 @@ function updateHangers(now,dt){
   b.age+=dt;const p=b.body.position,g=hookState(b.body),dist=g.dist;
   if(hooks.has(b.body.id))b.lastHook=b.age;
   if(supports.has(b.body.id))b.lastSupport=b.age;
-  const contactRecent=b.age-b.lastHook<=HANG_CONTACT_GRACE,core=dist<=HANG_ENTRY;
+  const contactRecent=b.age-b.lastHook<=HANG_CONTACT_GRACE,core=dist<=HANG_ENTRY||(g.deep&&dist<=HANG_ENTRY+.009);
   if(!b.caught&&!b.detached&&!b.hitFloor&&core&&contactRecent){
    b.caught=true;b.hold=0;b.settled=0;b.loss=0;b.failed=false;b.failedAt=0;
    beep(880,'triangle',.09);feedback('SHOT '+b.shot+' · HOOKED!',500);
@@ -204,6 +271,7 @@ function updateHangers(now,dt){
     // No fixed waiting time or angular speed gate. Confirm a short continuous
     // interval of true support and energy below the geometric exit barrier.
     if(b.age-b.lastSupport<=.12&&cannotEscape(b.body,g))b.settled+=dt;else b.settled=0;
+    if(g.deep&&b.age-b.lastSupport<=.10&&b.hold>=.045&&!b.settled)startHangerForecast(b);
    }else{b.loss+=dt;b.settled=0;}
    if(b.hitFloor||b.loss>HANG_LOSS_GRACE){
     b.caught=false;b.hold=0;b.settled=0;b.loss=0;
@@ -211,7 +279,7 @@ function updateHangers(now,dt){
     if(b.id===latestBallId){$('bounce').textContent='外れた';feedback('SHOT '+b.shot+' · 外れた！ MISS',600)}
    }else{
     b.failed=false;b.failedAt=0;
-    if(b.id===latestBallId)$('bounce').textContent=b.settled>0?'安定 '+Math.min(99,Math.floor(b.settled/HANG_VERIFY*100))+'%':'掛かった・揺れを確認';
+    if(b.id===latestBallId)$('bounce').textContent=b.settled>0?'安定 '+Math.min(99,Math.floor(b.settled/HANG_VERIFY*100))+'%':'掛かった！';
     if(retained&&b.settled>=HANG_VERIFY){complete(now,b);return}
    }
   }
@@ -232,7 +300,7 @@ const readyMesh=new THREE.Mesh(ballGeo,ballVisualMat);readyMesh.castShadow=true;
 let nextBallId=0,latestBallId=0,lastThrowAt=-Infinity,countsShown=-1;
 function removeBall(b){world.removeBody(b.body);scene.remove(b.mesh);const i=activeBalls.indexOf(b);if(i>=0)activeBalls.splice(i,1)}
 function showCount(){if(countsShown!==activeBalls.length){countsShown=activeBalls.length;$('ballCount').textContent=countsShown+' / '+maxObjects()}}
-function resetBall(){for(const b of [...activeBalls])removeBall(b);latestBallId=0;lastThrowAt=-Infinity;countsShown=-1;showCount();readyMesh.visible=true}
+function resetBall(){hangerForecast=null;for(const b of [...activeBalls])removeBall(b);latestBallId=0;lastThrowAt=-Infinity;countsShown=-1;showCount();readyMesh.visible=true}
 function canThrow(now){return now-lastThrowAt>=throwInterval()&&(activeBalls.length<maxObjects()||activeBalls.some(b=>b.failed))}
 function launch(dx,dy,heading,now){
  if(!canThrow(now))return null;
@@ -294,6 +362,7 @@ function frame(now){const dt=last?Math.min(.12,(now-last)/1000):0;last=now;
  if(state==='ready'||state==='flying'){
   $('time').textContent=fmt(Math.floor(now-startAt));
   if(activeBalls.length){acc+=dt;while(acc>=1/480&&(state==='ready'||state==='flying')){physicsStep(now);acc-=1/480;if(!activeBalls.length){acc=0;break}}}else acc=0;
+  if(isHanger()&&state!=='clear')runHangerForecast(now);
   if(!cameraMode&&!drag&&state!=='clear')$('hint').textContent=canThrow(now)?'連続投球OK！ 飛ばしたい方向へスワイプ':activeBalls.length>=maxObjects()?maxObjects()+(isHanger()?'本':'球')+'に到達 — 空きができると投球可能':'次の球を準備中';
  }
  if(state==='clear'&&now>=resetAt){state='result';show('end')}if(now>flashUntil)$('feedback').textContent='';render(dt);requestAnimationFrame(frame)}
