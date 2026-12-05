@@ -327,16 +327,59 @@ function camera(){
  const hall=isHallway(),showLeft=hall&&viewCamera.position.x>-1.31,showRight=hall&&viewCamera.position.x<1.31;hallLeftMesh.visible=showLeft;hallRightMesh.visible=showRight;for(const m of hallLeftDecor)m.visible=showLeft;for(const m of hallRightDecor)m.visible=showRight;hallEndMesh.visible=hall&&viewCamera.position.z<7.2;hallCeilingMesh.visible=hall&&viewCamera.position.y<3.29;for(const m of hallLights)m.visible=hall&&viewCamera.position.y<3.29;
 }
 function project(v){const p=new THREE.Vector3(...v).project(viewCamera);return [(p.x*.5+.5)*W,(.5-p.y*.5)*H,p.z]}
-// Camera-relative horizontal control. Screen-right and screen-up are
-// orthonormal directions in the floor plane, independent of target height.
-// The diagonal external views retain right-swipe forward at their default yaw;
-// at the thrower's eye default yaw=0 an up swipe is exactly world +Z.
-function cameraRelativeHeading(dx,dy,yaw){
- const co=Math.cos(yaw),si=Math.sin(yaw),x=-co*dx-si*dy,z=-si*dx+co*dy,n=Math.hypot(x,z);
- return n>1e-6?[x/n,z/n]:[0,1];
-}
 function defaultOrbitYaw(){return isAtrium()?-Math.PI/3:isHallway()?-Math.PI/4:-.62}
-function screenHeading(dx,dy){if(firstPerson)return cameraRelativeHeading(dx,dy,orbit.yaw);if(isSideStage())return cameraRelativeHeading(dx,dy,orbit.yaw-defaultOrbitYaw()-Math.PI/2);const p=project([START.x,START.y,START.z]),px=project([START.x+.002,START.y,START.z]),pz=project([START.x,START.y,START.z+.002]);const ax=px[0]-p[0],az=pz[0]-p[0],bx=p[1]-px[1],bz=p[1]-pz[1],det=ax*bz-az*bx;const x=(dx*bz-dy*az)/det,z=(ax*dy-bx*dx)/det,n=Math.hypot(x,z);return n>0&&Number.isFinite(n)?[x/n,z/n]:[0,1]}
+// Match the swipe to the projected direction of the free-flight landing.
+// Gravity/strength stay unchanged; no steering toward the rack.
+function flightAimRange(strength){
+ const v=hangerLaunchVelocity([0,1],strength),dt=1/480,damp=Math.pow(.955,dt);
+ let y=START.y,vy=v.y,z=0,vz=v.z,landingY=ROD.y-HOOK.y-.043,peak=y;
+ for(let i=0;i<1440;i++){
+  const oldY=y,oldZ=z;vy=vy*damp-G*dt;vz*=damp;y+=vy*dt;z+=vz*dt;peak=Math.max(peak,y);
+  if(vy<0&&oldY>=landingY&&y<=landingY){const t=(oldY-landingY)/Math.max(1e-9,oldY-y);return {range:Math.max(.05,oldZ+(z-oldZ)*t),y:landingY}}
+  if(y<.12)return {range:Math.max(.05,z),y:Math.max(.12,y)};
+ }
+ return {range:Math.max(.05,z),y:landingY};
+}
+function projectedHeading(dx,dy,origin,pointAt,fallback){
+ const n=Math.hypot(dx,dy);if(n<1e-6)return fallback;
+ const ux=dx/n,uy=dy/n;
+ function sample(angle){
+  const h=[Math.cos(angle),Math.sin(angle)],p=pointAt(h);
+  if(!p||!Number.isFinite(p[0])||!Number.isFinite(p[1])||(p.length>2&&p[2]>1))return {angle,h,score:-Infinity,length:0};
+  const x=p[0]-origin[0],y=origin[1]-p[1],len=Math.hypot(x,y);
+  if(len<.01)return {angle,h,score:-Infinity,length:0};
+  const align=(x*ux+y*uy)/len;
+  return {angle,h,score:align,length:len};
+ }
+ // The projected reachable circle can have two solutions. Prefer the
+ // direction whose endpoint is farther along the visible swipe ray.
+ function better(a,b){return a.score>b.score+1e-6||(Math.abs(a.score-b.score)<=1e-6&&a.length>b.length)}
+ let best={score:-Infinity,length:0,h:fallback,angle:Math.atan2(fallback[1],fallback[0])};
+ const step=Math.PI*2/120,grid=Array.from({length:120},(_,i)=>sample(i*step));
+ for(let i=0;i<grid.length;i++){
+  const mid=grid[i];
+  if(mid.score<grid[(i+119)%120].score||mid.score<grid[(i+1)%120].score||!Number.isFinite(mid.score))continue;
+  let lo=mid.angle-step,hi=mid.angle+step;
+  for(let j=0;j<25;j++){const l=sample(lo+(hi-lo)/3),r=sample(hi-(hi-lo)/3);if(l.score<r.score)lo=l.angle;else hi=r.angle;}
+  const candidate=sample((lo+hi)/2);if(better(candidate,best))best=candidate;
+ }
+ return Number.isFinite(best.score)?best.h:fallback;
+}
+function screenHeading(dx,dy){
+ const yaw=orbit.yaw,co=Math.cos(yaw),si=Math.sin(yaw),n=Math.hypot(dx,dy);
+ const fallback=n>1e-6?[(-co*dx-si*dy)/n,(-si*dx+co*dy)/n]:[0,1];
+ const strength=Math.max(18,Math.min(230,n)),flight=flightAimRange(strength);
+ // In the thrower's view a horizontal floor direction is more natural
+ // than trying to invert the nearly edge-on plane of a distant landing.
+ const origin=project([START.x,START.y,START.z]);
+ if(firstPerson){
+  const px=project([START.x+.002,START.y,START.z]),pz=project([START.x,START.y,START.z+.002]);
+  const ax=px[0]-origin[0],az=pz[0]-origin[0],bx=origin[1]-px[1],bz=origin[1]-pz[1],det=ax*bz-az*bx;
+  if(Math.abs(det)>1e-8){const x=(dx*bz-dy*az)/det,z=(ax*dy-bx*dx)/det,m=Math.hypot(x,z);if(m>0&&Number.isFinite(m))return[x/m,z/m]}
+  return fallback;
+ }
+ return projectedHeading(dx,dy,origin,h=>project([START.x+h[0]*flight.range,flight.y,START.z+h[1]*flight.range]),fallback);
+}
 function cameraZoom(k){orbit.zoom=Math.max(.65,Math.min(1.55,orbit.zoom*k));camera()}
 function cameraReset(){
  if(firstPerson){
@@ -355,7 +398,7 @@ function toggleView(){
  firstPerson=!firstPerson;drag=null;camDrag=null;pointers.clear();pinch=null;
  $('powerFill').style.width='0%';$('viewMode').setAttribute('aria-pressed',String(firstPerson));$('viewMode').textContent=firstPerson?'俯瞰視点':'一人称視点';
  $('viewMode').setAttribute('aria-label',firstPerson?'外から見る視点に切り替え':'投げる人の目線に切り替え');
- cameraReset();$('hint').textContent=cameraMode?'ドラッグで視点操作':firstPerson?'上方向へスワイプで前へ投球':isSideStage()?'初期視点では右スワイプで直進':'飛ばしたい方向へスワイプ';
+ cameraReset();$('hint').textContent=cameraMode?'ドラッグで視点操作':'飛ばしたい方向へスワイプ';
 }
 function toggleCamera(on=!cameraMode){cameraMode=on;drag=null;camDrag=null;pointers.clear();pinch=null;$('camMode').setAttribute('aria-pressed',String(on));$('camMode').textContent=on?'✓ カメラ':'◉ カメラ';$('camExtra').hidden=!on;$('cameraTip').hidden=!on;$('powerFill').style.width='0%';$('hint').textContent=on?'ドラッグで視点を回転・もう一度押して投球':'飛ばしたい方向へスワイプ'}
 
