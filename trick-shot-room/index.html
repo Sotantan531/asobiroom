@@ -7,7 +7,7 @@
 const THREE=await import('https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js');
 const CANNON=await import('https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js');
 const G=9.81,R=.020,TY=.76,CUP={x:0,z:1.48,bottom:.765,top:.885,r:.049,base:.032},START={x:0,y:1.23,z:-1.12};
-const $=id=>document.getElementById(id),cv=$('view');let stage='pingpong',level=1;const isHanger=()=>stage==='hanger';const stageNo=()=>isHanger()?'02':'01',stageTitle=()=>isHanger()?'HANGER TOSS':'PING PONG';const HLEVEL={1:{title:'HOOK SHOT',desc:'1.94m先のラックへ、反時計回り1回転。',challenge:'ハンガーをラックに掛けろ！',rule:'フックが横棒に0.45秒掛かる（揺れてもOK）',hit:'HOOK (最新)'},2:{title:'DOUBLE SPIN',desc:'2.74m先のラックへ、反時計回り2回転。',challenge:'遠くのラックへダブルスピン！',rule:'フックが横棒に0.45秒掛かる（揺れてもOK）',hit:'HOOK (最新)'}};
+const $=id=>document.getElementById(id),cv=$('view');let stage='pingpong',level=1;const isHanger=()=>stage==='hanger';const stageNo=()=>isHanger()?'02':'01',stageTitle=()=>isHanger()?'HANGER TOSS':'PING PONG';const HLEVEL={1:{title:'HOOK SHOT',desc:'1.94m先のラックへ、反時計回り1回転。',challenge:'ハンガーをラックに掛けろ！',rule:'フックが外れずに掛かり続ける（揺れてもOK）',hit:'HOOK (最新)'},2:{title:'DOUBLE SPIN',desc:'2.74m先のラックへ、反時計回り2回転。',challenge:'遠くのラックへダブルスピン！',rule:'フックが外れずに掛かり続ける（揺れてもOK）',hit:'HOOK (最新)'}};
 const LEVELS={1:{title:'ONE BOUNCE',desc:'机で1回跳ねて赤いカップへ。',challenge:'1バウンドでカップイン',rule:'机でちょうど1回バウンド',hit:'BOUNCE (最新)'},2:{title:'BOOK REFLECT',desc:'机の右側に置いた斜め上向きの本で跳ね上げる。',challenge:'本で跳ね上げてカップイン',rule:'机に触れず、本にちょうど1回反射',hit:'REFLECT (最新)'}};
 const levelStr=()=>String(level).padStart(2,'0'),key=()=>isHanger()?'trick-shot-room-hanger-0'+level+'-v1':level===1?'trick-shot-room-pingpong-01-rapid-v3':'trick-shot-room-pingpong-02-book-ramp-v3';
 function readSaved(){let v={best:null,history:[],sound:true};try{const a=JSON.parse(localStorage.getItem(key()));if(a&&Array.isArray(a.history))v={...v,...a};const audio=localStorage.getItem('trick-shot-sound');if(audio!==null)v.sound=audio==='true'}catch{}return v}
@@ -148,7 +148,7 @@ function hookDistance(body){
  const x=Math.max(-ROD.half,Math.min(ROD.half,center.x));
  return Math.hypot(center.x-x,center.y-ROD.y,center.z-ROD.z);
 }
-const HANG_HOLD=.45,HANG_ENTRY=HOOK.r-HOOK.wire-ROD.r+.012,HANG_RETAIN=HOOK.r+ROD.r+.018,HANG_CONTACT_GRACE=.38,HANG_LOSS_GRACE=.20;
+const HANG_HOLD=1.2,HANG_SETTLE=.25,HANG_MAX_SPIN=4.5,HANG_ENTRY=HOOK.r-HOOK.wire-ROD.r+.012,HANG_RETAIN=HOOK.r+ROD.r+.018,HANG_CONTACT_GRACE=.38,HANG_LOSS_GRACE=.20;
 function updateHangers(now,dt){
  const hooks=new Set();for(const c of world.contacts){if(c.bi===rodBody||c.bj===rodBody){const body=c.bi===rodBody?c.bj:c.bi,shape=c.bi===rodBody?c.sj:c.si;const b=activeBalls.find(a=>a.body===body);if(b&&b.hookShapes.has(shape))hooks.add(body.id)}}
  for(const b of [...activeBalls]){
@@ -157,19 +157,29 @@ function updateHangers(now,dt){
   const contactRecent=b.age-b.lastHook<=HANG_CONTACT_GRACE;
   const core=dist<=HANG_ENTRY;
   // Arm only when the rod genuinely enters the hook opening and touches its arc.
-  if(!b.caught&&!b.hitFloor&&core&&contactRecent){
-   b.caught=true;b.hold=0;b.loss=0;b.failed=false;b.failedAt=0;
+  if(!b.caught&&!b.detached&&!b.hitFloor&&core&&contactRecent){
+   b.caught=true;b.hold=0;b.settled=0;b.loss=0;b.failed=false;b.failedAt=0;
    beep(880,'triangle',.09);feedback('SHOT '+b.shot+' · HOOKED!',500);
   }
   if(b.caught){
    const retained=!b.hitFloor&&dist<=HANG_RETAIN&&(contactRecent||core);
-   if(retained){b.loss=0;b.hold+=dt;}
-   else b.loss+=dt;
-   if(b.hitFloor||b.loss>HANG_LOSS_GRACE){b.caught=false;b.hold=0;b.loss=0;}
-   else{
+   if(retained){
+    b.loss=0;b.hold+=dt;
+    const av=b.body.angularVelocity;
+    const spin=Math.hypot(av.x,av.y,av.z);
+    // Fast rotations are observed, not rejected. The hold is preserved.
+    // Require a short calmer interval only at the end of the observation period.
+    if(spin<=HANG_MAX_SPIN&&dist<=HOOK.r+ROD.r&&contactRecent)b.settled+=dt;else b.settled=0;
+   }else{b.loss+=dt;b.settled=0;}
+   if(b.hitFloor||b.loss>HANG_LOSS_GRACE){
+    b.caught=false;b.hold=0;b.settled=0;b.loss=0;
+    b.failed=true;b.failedAt=b.age;b.detached=true;
+    if(b.id===latestBallId){$('bounce').textContent='外れた';feedback('SHOT '+b.shot+' · 外れた！ MISS',600)}
+   }else{
     b.failed=false;b.failedAt=0;
-    if(b.id===latestBallId)$('bounce').textContent='HOOK '+Math.min(100,Math.round(b.hold/HANG_HOLD*100))+'%';
-    if(retained&&b.hold>=HANG_HOLD){complete(now,b);return}
+    const verified=retained&&b.hold>=HANG_HOLD&&b.settled>=HANG_SETTLE;
+    if(b.id===latestBallId)$('bounce').textContent=b.hold>=HANG_HOLD&&!verified?'保持確認中…':'HOOK '+Math.min(99,Math.floor(b.hold/HANG_HOLD*100))+'%';
+    if(verified){complete(now,b);return}
    }
   }
   if(!b.caught&&b.id===latestBallId&&!b.failed)$('bounce').textContent='未成功';
@@ -195,7 +205,7 @@ function launch(dx,dy,heading,now){
  if(!canThrow(now))return null;
  if(activeBalls.length>=maxObjects()){const old=activeBalls.find(b=>b.failed);if(!old)return null;removeBall(old)}
  const p=Math.max(18,Math.min(230,Math.hypot(dx,dy))),speed=1.2+p*.0135;
- if(isHanger()){const h=makeHanger(heading,p);const b={...h,id:++nextBallId,shot:throws+1,age:0,hold:0,loss:0,caught:false,lastHook:-Infinity,failed:false,failedAt:0,hitFloor:false};b.body.addEventListener('collide',e=>{if(e.body===floorBody)b.hitFloor=true});activeBalls.push(b);latestBallId=b.id;lastThrowAt=now;showCount();$('bounce').textContent='未成功';return b}
+ if(isHanger()){const h=makeHanger(heading,p);const b={...h,id:++nextBallId,shot:throws+1,age:0,hold:0,settled:0,loss:0,caught:false,detached:false,lastHook:-Infinity,failed:false,failedAt:0,hitFloor:false};b.body.addEventListener('collide',e=>{if(e.body===floorBody)b.hitFloor=true});activeBalls.push(b);latestBallId=b.id;lastThrowAt=now;showCount();$('bounce').textContent='未成功';return b}
  // Each ball collides with scenery, not other balls; rapid-fire shots are independent.
  const body=new CANNON.Body({mass:.0027,material:ballMat,shape:new CANNON.Sphere(R),linearDamping:.065,angularDamping:.045,collisionFilterGroup:2,collisionFilterMask:1});body.position.set(START.x,START.y,START.z);body.velocity.set(heading[0]*speed,.9+p*.012,heading[1]*speed);world.addBody(body);
  const mesh=new THREE.Mesh(ballGeo,ballVisualMat);mesh.position.copy(body.position);mesh.castShadow=true;scene.add(mesh);
