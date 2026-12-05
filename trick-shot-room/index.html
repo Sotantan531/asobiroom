@@ -1,43 +1,38 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><title>TRICK SHOT ROOM | asobiroom DEV</title><style>
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><title>HANGER TOSS | asobiroom DEV</title><style>
 *{box-sizing:border-box}html,body{margin:0;background:#23312f;color:#fff;font:15px system-ui,sans-serif;overflow:hidden;overscroll-behavior:none}button,a{-webkit-tap-highlight-color:transparent}button{font:inherit;color:inherit;cursor:pointer}a{color:inherit;text-decoration:none}#app{height:100dvh;position:relative;isolation:isolate;overflow:hidden}canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}header{position:absolute;top:max(12px,env(safe-area-inset-top));left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;z-index:3;gap:8px;pointer-events:none}header>*{pointer-events:auto}.brand{font-size:19px;font-weight:900;letter-spacing:-.04em;display:flex;align-items:center;gap:6px;text-shadow:0 1px 5px #0006}.logo{background:#f9c976;color:#23312f;border-radius:8px;width:28px;height:28px;display:grid;place-items:center}.dev{font-size:10px;letter-spacing:.1em}.tool{background:#1a2b2ed9;border:1px solid #fff4;border-radius:12px;min-height:44px;padding:8px 12px}.hud{position:absolute;top:max(65px,calc(env(safe-area-inset-top) + 54px));left:12px;right:12px;display:flex;align-items:flex-start;justify-content:space-between;gap:8px;pointer-events:none;text-shadow:0 2px 5px #0007}.hud .tile{background:#203332e0;border:1px solid #fff4;border-radius:15px;padding:10px 13px;min-width:94px}.small{font-size:10px;letter-spacing:.13em;color:#d0ded7;font-weight:750}.time{font-size:clamp(23px,6vw,38px);font-variant-numeric:tabular-nums;font-weight:900;line-height:1.2;letter-spacing:-.04em}.hud b{font-variant-numeric:tabular-nums}.challenge{position:absolute;top:max(146px,calc(env(safe-area-inset-top) + 133px));left:50%;transform:translateX(-50%);padding:7px 13px;background:#f7eee1ec;color:#38483b;border-radius:30px;font-size:12px;font-weight:850;white-space:nowrap;pointer-events:none;box-shadow:0 3px 12px #0001}#feedback{position:absolute;top:33%;left:8px;right:8px;text-align:center;color:#fff4ca;font-size:clamp(19px,5vw,30px);font-weight:950;text-shadow:0 2px 9px #243630;pointer-events:none}#controls{position:absolute;bottom:max(16px,env(safe-area-inset-bottom));left:12px;right:12px;text-align:center;pointer-events:none;color:white;text-shadow:0 1px 5px #0008}.pill{display:inline-block;background:#263a36db;border:1px solid #fff4;padding:10px 16px;border-radius:40px;font-size:12px;font-weight:750}#powerBar{width:160px;height:5px;border-radius:8px;background:#1b2c35a8;margin:8px auto;overflow:hidden}#powerFill{width:0%;height:100%;background:#ffd075}.screen{position:absolute;inset:0;z-index:5;display:grid;place-items:center;padding:max(65px,env(safe-area-inset-top)) 15px max(14px,env(safe-area-inset-bottom));background:#142521a0;backdrop-filter:blur(5px)}.screen[hidden]{display:none}.panel{width:min(100%,410px);max-height:100%;overflow:auto;background:#1b302deF;border:1px solid #ffffff45;border-radius:24px;padding:22px;box-shadow:0 18px 70px #14242166;text-align:center}.tag{background:#f3cb83;color:#26332f;padding:5px 10px;border-radius:20px;font-size:10px;letter-spacing:.15em;font-weight:850;display:inline-block}h1{font-size:clamp(32px,9vw,50px);line-height:.92;margin:15px 0;letter-spacing:-.055em;font-weight:950}h2{font-size:25px;margin:8px 0}.sub{font-size:13px;color:#c9d7ce;line-height:1.7;margin:10px 0}.primary,.secondary{width:100%;min-height:48px;border-radius:13px;padding:10px 8px;font-weight:800;border:0;display:block}.primary{background:#f8d387;color:#21352c;box-shadow:0 3px #ba9253}.secondary{background:#ffffff0d;border:1px solid #ffffff35;margin-top:10px}.stage{display:flex;gap:11px;align-items:center;text-align:left;background:#ffffff0a;border-radius:14px;padding:13px;margin:14px 0}.stage .emoji{font-size:32px}.stage span{font-size:12px;color:#c6d5cd}.stage b{display:block;margin:3px 0}.result{font-size:clamp(36px,10vw,64px);font-weight:950;font-variant-numeric:tabular-nums;letter-spacing:-.07em;margin:10px 0}.record{display:flex;justify-content:space-between;font-size:12px;border-bottom:1px solid #ffffff18;padding:10px 0}.rules{text-align:left;font-size:12px;line-height:1.8;color:#d9e5dc}.rules strong{color:#f5d38a}.hidden{display:none}@media(max-height:490px){.panel{padding:12px}.screen{padding-top:48px}.hud{top:55px}.challenge{top:112px}h1{font-size:29px;margin:7px 0}.stage{margin:5px 0;padding:8px}.sub{margin:5px 0}}
 @media(max-width:370px){header{left:8px;right:8px}.brand{font-size:15px}.dev{display:none}.tool{padding:8px 7px;font-size:12px}}.camera-tools{position:absolute;right:12px;bottom:max(90px,calc(env(safe-area-inset-bottom) + 80px));z-index:4;display:flex;flex-direction:column;gap:6px;align-items:flex-end}.camera-tools button{min-width:46px;min-height:42px}.camera-tools button[aria-pressed=true]{background:#f8d387;color:#21352c;border-color:#f8d387}.camera-tools .cam-extra{display:flex;gap:4px}.camera-tools .cam-extra[hidden]{display:none}.camera-tools .cam-extra button{font-size:13px}#cameraTip{background:#203332dd;color:#fff;padding:6px 8px;border-radius:8px;font-size:11px;max-width:165px;text-align:right}#cameraTip[hidden]{display:none}#rankName{width:100%;border:1px solid #ffffff40;background:#101f20;color:#fff;border-radius:10px;padding:11px;font:inherit;box-sizing:border-box;margin-top:3px}.ranktabs{display:flex;gap:6px;justify-content:center}.ranktabs button[aria-pressed=true]{background:#f8d387;color:#21352c}.rankrow{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:8px;align-items:center;text-align:left;padding:10px 0;border-bottom:1px solid #ffffff18;font-size:13px}.rankrow b{overflow-wrap:anywhere}.rankrow .metric{text-align:right;font-variant-numeric:tabular-nums}.rankrow small{display:block;color:#b9c9c0}.rankrow.mine{color:#f8d387}#winningBall{color:#f8d387;font-weight:800}.leveltabs{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:0 0 13px}.leveltabs button{padding:8px;text-align:left}.leveltabs b{display:block;font-size:22px}.leveltabs span{font-size:10px;letter-spacing:.04em}.leveltabs button[aria-pressed=true]{background:#f8d387;color:#21352c;border-color:#f8d387}.leveltabs button[hidden]{display:none}.leveltabs:has(#lv2[hidden]){grid-template-columns:1fr}#stagePing,#stageHanger{font-size:13px}#stageHanger{white-space:nowrap}#menu .panel{width:min(100%,520px);text-align:left}#menu .sub{line-height:1.45}.menu-kicker{font-size:10px;letter-spacing:.15em;font-weight:850;color:#e8c582}.stagecards,.levelcards{display:grid;gap:9px;margin:12px 0}.stagecard,.levelcard{width:100%;text-align:left;background:#ffffff08;border:1px solid #ffffff26;border-radius:16px;padding:14px;display:grid;gap:7px}.stagecard:hover,.levelcard:hover{background:#ffffff17}.stage-top,.level-top{display:flex;align-items:center;gap:10px}.stage-icon{font-size:29px;width:45px;text-align:center}.stagecard b,.levelcard b{font-size:17px}.stagecard small,.levelcard small{color:#b4c7bb;line-height:1.4}.arrow{margin-left:auto;color:#f8d387}.lvnum{font-size:11px;letter-spacing:.1em;color:#e8c582;font-weight:800}.metrics,.detailmetrics{display:grid;grid-template-columns:1.45fr 1fr;gap:8px}.metricbox{background:#0b201d66;border-radius:10px;padding:7px 9px;min-width:0}.metricbox small{font-size:9px;letter-spacing:.08em;display:block;color:#b4c7bb}.metricbox strong{font-size:clamp(14px,4vw,19px);font-variant-numeric:tabular-nums;color:#f6e4b9;white-space:nowrap}.levelcard.cleared{border-color:#b6ce9f75}.status{font-size:10px;color:#b8d9a9;margin-left:auto}.status.uncleared{color:#9caea3}.menu-back{min-height:38px;background:none;border:0;padding:5px 0;color:#f8d387;font-weight:800}.menu-heading{margin:6px 0 2px;font-size:25px;letter-spacing:-.03em}.namebox{margin:13px 0 0}.namebox label{font-size:11px;color:#b4c7bb}.detailmetrics{margin:12px 0}#menu [hidden]{display:none!important}#menu .primary{margin-top:10px}@media(max-height:490px){.stagecard,.levelcard{padding:9px;gap:5px}.stagecards,.levelcards{gap:6px;margin:7px 0}.menu-heading{font-size:21px}.metricbox{padding:4px 7px}}
-</style></head><body><main id="app"><canvas id="view" aria-label="リビングの3Dトリックショット"></canvas><header><a class="brand" href="https://asobiroom.net/"><span class="logo">▣</span>asobiroom <span class="dev">DEV</span></a><div><button id="sound" class="tool" aria-pressed="true">音 ON</button> <button id="menuBtn" class="tool">メニュー</button></div></header><div class="hud"><div class="tile"><div class="small">TIME ATTACK</div><div class="time" id="time">00:00.000</div><div class="small">BEST <b id="best">--:--.---</b></div></div><div class="tile"><div class="small">THROWS</div><b id="throws">0</b><div class="small" id="hitLabel" style="margin-top:5px">BOUNCE (最新)</div><b id="bounce">0 / 1</b><div class="small" id="countLabel" style="margin-top:5px">BALLS</div><b id="ballCount">0 / 12</b></div></div><div class="challenge" id="challenge">LEVEL 01　1バウンドでカップイン</div><div id="feedback"></div><div class="camera-tools"><button id="viewMode" class="tool" aria-pressed="false" aria-label="投げる人の目線に切り替え">一人称視点</button><button id="camMode" class="tool" aria-pressed="false" aria-label="カメラ操作モード">◉ カメラ</button><div class="cam-extra" id="camExtra" hidden><button id="camMinus" class="tool" aria-label="ズームアウト">−</button><button id="camPlus" class="tool" aria-label="ズームイン">＋</button><button id="camReset" class="tool">視点リセット</button></div><span id="cameraTip" hidden>ドラッグで視点を操作<br>ピンチ・＋−でズーム</span></div><div id="controls"><div id="powerBar"><div id="powerFill"></div></div><span class="pill" id="hint">飛ばしたい方向へスワイプ</span></div>
+</style></head><body><main id="app"><canvas id="view" aria-label="ハンガー投げの3Dチャレンジ"></canvas><header><a class="brand" href="https://asobiroom.net/"><span class="logo">▣</span>asobiroom <span class="dev">DEV</span></a><div><button id="sound" class="tool" aria-pressed="true">音 ON</button> <button id="menuBtn" class="tool">メニュー</button></div></header><div class="hud"><div class="tile"><div class="small">TIME ATTACK</div><div class="time" id="time">00:00.000</div><div class="small">BEST <b id="best">--:--.---</b></div></div><div class="tile"><div class="small">THROWS</div><b id="throws">0</b><div class="small" id="hitLabel" style="margin-top:5px">HOOK (最新)</div><b id="bounce">未成功</b><div class="small" id="countLabel" style="margin-top:5px">HANGERS</div><b id="ballCount">0 / 5</b></div></div><div class="challenge" id="challenge">LEVEL 01　ハンガーをラックに掛けろ！</div><div id="feedback"></div><div class="camera-tools"><button id="viewMode" class="tool" aria-pressed="false" aria-label="投げる人の目線に切り替え">一人称視点</button><button id="camMode" class="tool" aria-pressed="false" aria-label="カメラ操作モード">◉ カメラ</button><div class="cam-extra" id="camExtra" hidden><button id="camMinus" class="tool" aria-label="ズームアウト">−</button><button id="camPlus" class="tool" aria-label="ズームイン">＋</button><button id="camReset" class="tool">視点リセット</button></div><span id="cameraTip" hidden>ドラッグで視点を操作<br>ピンチ・＋−でズーム</span></div><div id="controls"><div id="powerBar"><div id="powerFill"></div></div><span class="pill" id="hint">飛ばしたい方向へスワイプ</span></div>
 <section class="screen" id="menu"><div class="panel">
-<div id="stagePage"><span class="tag">3D TRICK SHOT / DEV</span><h1>TRICK SHOT<br>ROOM</h1><p class="sub">日常にある道具で、神業に挑戦。</p><div class="menu-kicker">SELECT STAGE</div><div class="stagecards">
-<button class="stagecard" id="stagePing"><div class="stage-top"><span class="stage-icon">🏓</span><div><span class="menu-kicker">STAGE 01</span><br><b>PING PONG</b></div><span class="arrow">›</span></div><small>ピンポン球をカップに入れるトリックショット</small><small id="pingProgress">0 / 2 CLEAR</small></button>
-<button class="stagecard" id="stageHanger"><div class="stage-top"><span class="stage-icon">👕</span><div><span class="menu-kicker">STAGE 02</span><br><b>HANGER TOSS</b></div><span class="arrow">›</span></div><small>回転するハンガーをラックに掛ける</small><small id="hangerProgress">0 / 3 CLEAR</small></button>
-</div></div>
-<div id="levelPage" hidden><button class="menu-back" id="toStages">‹ ステージ選択</button><div class="menu-kicker" id="stageName"></div><h2 class="menu-heading" id="levelPageTitle"></h2><p class="sub">挑戦するレベルを選んでください。</p><div id="levelCards" class="levelcards"></div></div>
+<div id="levelPage"><span class="tag">3D HANGER CHALLENGE / DEV</span><h1>HANGER<br>TOSS</h1><p class="sub">回転するハンガーをラックに掛けろ！</p><div class="menu-kicker" id="hangerProgress">0 / 4 CLEAR</div><div id="levelCards" class="levelcards"></div></div>
 <div id="detailPage" hidden><button class="menu-back" id="toLevels">‹ レベル選択</button><div class="menu-kicker" id="detailStage"></div><h2 id="levelTitle" class="menu-heading"></h2><p id="levelDescription" class="sub"></p><div class="detailmetrics" id="detailMetrics"></div><button class="primary" id="start">タイムアタック開始</button><button class="secondary" id="leaderboard">オンラインランキング</button><button class="secondary" id="history">自分の記録</button><p class="rules">画面を飛ばしたい方向へスワイプ。長さで強さを変えられます。カメラで自由に視点を変更できます。<strong id="ruleText"></strong><span id="ruleTail"></span></p></div>
 <div class="namebox"><label for="rankName">ランキング名（クリア時に自動登録）</label><input id="rankName" maxlength="20" autocomplete="nickname" placeholder="ニックネーム"></div>
 </div></section>
-<section class="screen" id="end" hidden><div class="panel"><span class="tag" id="clearTag">LEVEL 01 CLEAR</span><h2 id="clearTitle">ONE BOUNCE!</h2><div class="result" id="result"></div><div id="pb" class="sub"></div><p id="attempts" class="sub"></p><p id="winningBall" class="sub"></p><div id="rankSubmit"><p id="rankStatus" class="sub" role="status"></p><button class="secondary" id="submitRank" hidden>登録を再試行</button></div><button class="secondary" id="resultRank">ランキングを見る</button><button class="primary" id="retry">もう一度挑戦</button><button class="secondary" id="share">記録をシェア</button><button class="secondary" id="back">ステージ選択へ</button></div></section>
-<section class="screen" id="records" hidden><div class="panel"><h2>YOUR RECORDS</h2><p class="sub" id="historyTitle">LEVEL 01 / この端末の自己ベスト・履歴</p><div id="list"></div><button id="close" class="primary" style="margin-top:16px">戻る</button></div></section><section class="screen" id="ranks" hidden><div class="panel"><span class="tag" id="rankLevel">STAGE 01 / LEVEL 01</span><h2>RANKING</h2><div class="ranktabs"><button id="timeRank" class="tool" aria-pressed="true">最速タイム</button><button id="throwRank" class="tool" aria-pressed="false">最少投球数</button></div><p class="sub" id="rankRule">タイムが短い順</p><div id="rankList" aria-live="polite"></div><p class="sub">DEV版ランキング・クリア時に自動登録</p><button id="closeRanks" class="primary">戻る</button></div></section></main><script>window.addEventListener('error',e=>{if(e.error){const h=document.getElementById('feedback');if(h)h.textContent='3Dエンジンの読み込みに失敗しました。再読み込みしてください。'}});</script><script type="module">try{
+<section class="screen" id="end" hidden><div class="panel"><span class="tag" id="clearTag">LEVEL 01 CLEAR</span><h2 id="clearTitle">HOOK SHOT!</h2><div class="result" id="result"></div><div id="pb" class="sub"></div><p id="attempts" class="sub"></p><p id="winningBall" class="sub"></p><div id="rankSubmit"><p id="rankStatus" class="sub" role="status"></p><button class="secondary" id="submitRank" hidden>登録を再試行</button></div><button class="secondary" id="resultRank">ランキングを見る</button><button class="primary" id="retry">もう一度挑戦</button><button class="secondary" id="share">記録をシェア</button><button class="secondary" id="back">レベル選択へ</button></div></section>
+<section class="screen" id="records" hidden><div class="panel"><h2>YOUR RECORDS</h2><p class="sub" id="historyTitle">LEVEL 01 / この端末の自己ベスト・履歴</p><div id="list"></div><button id="close" class="primary" style="margin-top:16px">戻る</button></div></section><section class="screen" id="ranks" hidden><div class="panel"><span class="tag" id="rankLevel">LEVEL 01</span><h2>RANKING</h2><div class="ranktabs"><button id="timeRank" class="tool" aria-pressed="true">最速タイム</button><button id="throwRank" class="tool" aria-pressed="false">最少投球数</button></div><p class="sub" id="rankRule">タイムが短い順</p><div id="rankList" aria-live="polite"></div><p class="sub">DEV版ランキング・クリア時に自動登録</p><button id="closeRanks" class="primary">戻る</button></div></section></main><script>window.addEventListener('error',e=>{if(e.error){const h=document.getElementById('feedback');if(h)h.textContent='3Dエンジンの読み込みに失敗しました。再読み込みしてください。'}});</script><script type="module">try{
 const THREE=await import('https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js');
 const CANNON=await import('https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js');
-const G=9.81,R=.020,TY=.76,CUP={x:0,z:1.48,bottom:.765,top:.885,r:.049,base:.032},START={x:0,y:1.23,z:-1.12};
-const $=id=>document.getElementById(id),cv=$('view');let stage='pingpong',level=1;const isHanger=()=>stage==='hanger';const stageNo=()=>isHanger()?'02':'01',stageTitle=()=>isHanger()?'HANGER TOSS':'PING PONG';const isAtrium=()=>isHanger()&&level===3;const HLEVEL={1:{title:'HOOK SHOT',desc:'1.94m先のラックへ、反時計回り1回転。',challenge:'ハンガーをラックに掛けろ！',rule:'フックが掛かり、振り子の揺れに移ればクリア',hit:'HOOK (最新)'},2:{title:'DOUBLE SPIN',desc:'2.74m先のラックへ、反時計回り2回転。',challenge:'遠くのラックへダブルスピン！',rule:'フックが掛かり、振り子の揺れに移ればクリア',hit:'HOOK (最新)'},3:{title:'ATRIUM DROP',desc:'吹き抜けの玄関。2階の廊下から1階のラックへ、落下しながら2回転。',challenge:'2階から1階のラックへ！',rule:'2階から投げ、1階の横棒にフックを掛ける',hit:'HOOK (最新)'}};
-const LEVELS={1:{title:'ONE BOUNCE',desc:'机で1回跳ねて赤いカップへ。',challenge:'1バウンドでカップイン',rule:'机でちょうど1回バウンド',hit:'BOUNCE (最新)'},2:{title:'BOOK REFLECT',desc:'机の右側に置いた斜め上向きの本で跳ね上げる。',challenge:'本で跳ね上げてカップイン',rule:'机に触れず、本にちょうど1回反射',hit:'REFLECT (最新)'}};
-const levelStr=()=>String(level).padStart(2,'0'),key=(s=stage,n=level)=>s==='hanger'?'trick-shot-room-hanger-0'+n+'-v1':n===1?'trick-shot-room-pingpong-01-rapid-v3':'trick-shot-room-pingpong-02-book-ramp-v3';
-const stageLevels=(s=stage)=>s==='hanger'?HLEVEL:LEVELS;
+const G=9.81,START={x:0,y:1.12,z:-1.12};
+const $=id=>document.getElementById(id),cv=$('view');const stage='hanger';let level=1;const stageTitle=()=>'HANGER TOSS',isAtrium=()=>level===3,isHallway=()=>level===4,isSideStage=()=>level>=3;
+const HLEVEL={1:{title:'HOOK SHOT',desc:'1.94m先のラックへ、反時計回り1回転。',challenge:'ハンガーをラックに掛けろ！'},2:{title:'DOUBLE SPIN',desc:'2.74m先のラックへ、反時計回り2回転。',challenge:'遠くのラックへダブルスピン！'},3:{title:'ATRIUM DROP',desc:'吹き抜けの玄関。2階から1階へ落下しながら2回転。',challenge:'2階から1階のラックへ！'},4:{title:'LONG HALLWAY',desc:'長い廊下の5.60m先へ。反時計回り3回転のロングショット。',challenge:'5.60m先のラックに掛けろ！'}};
+const levelStr=()=>String(level).padStart(2,'0'),key=(s=stage,n=level)=>'trick-shot-room-hanger-0'+n+'-v1';
+const stageLevels=()=>HLEVEL;
 function readSaved(s=stage,n=level){let v={best:null,bestThrows:null,history:[],sound:true};try{const a=JSON.parse(localStorage.getItem(key(s,n)));if(a&&Array.isArray(a.history))v={...v,...a};const audio=localStorage.getItem('trick-shot-sound');if(audio!==null)v.sound=audio==='true'}catch{}const tries=v.history.map(x=>x.throws).filter(x=>Number.isInteger(x)&&x>0);if(Number.isInteger(v.bestThrows)&&v.bestThrows>0)tries.push(v.bestThrows);v.bestThrows=tries.length?Math.min(...tries):null;return v}
 let saved=readSaved();function save(){try{localStorage.setItem(key(),JSON.stringify(saved));localStorage.setItem('trick-shot-sound',String(saved.sound))}catch{}}
-let menuPage='stages';
+let menuPage='levels';
 function recordsMarkup(record){return '<div class="metricbox"><small>BEST TIME</small><strong>'+fmt(record.best)+'</strong></div><div class="metricbox"><small>MIN THROWS</small><strong>'+(record.bestThrows==null?'--':record.bestThrows+' 回')+'</strong></div>'}
 function renderLevelCards(){const list=$('levelCards');list.replaceChildren();for(const [n,v] of Object.entries(stageLevels())){const rec=readSaved(stage,Number(n));const btn=document.createElement('button');btn.className='levelcard'+(rec.best!=null?' cleared':'');btn.innerHTML='<div class="level-top"><span class="lvnum">LEVEL '+String(n).padStart(2,'0')+'</span><span class="status '+(rec.best!=null?'':'uncleared')+'">'+(rec.best!=null?'✓ CLEAR':'未クリア')+'</span><span class="arrow">›</span></div><b>'+v.title+'</b><small>'+v.desc+'</small><div class="metrics">'+recordsMarkup(rec)+'</div>';btn.onclick=()=>{selectLevel(Number(n));setMenuPage('detail')};list.append(btn)}}
-function setMenuPage(page){menuPage=page;$('stagePage').hidden=page!=='stages';$('levelPage').hidden=page!=='levels';$('detailPage').hidden=page!=='detail';if(page==='stages'){for(const s of ['pingpong','hanger']){const nums=Object.keys(stageLevels(s));const count=nums.filter(n=>readSaved(s,+n).best!=null).length;$(s==='hanger'?'hangerProgress':'pingProgress').textContent=count+' / '+nums.length+' CLEAR'}}if(page==='levels'){$('stageName').textContent='STAGE '+stageNo();$('levelPageTitle').textContent=stageTitle();renderLevelCards()}if(page==='detail')$('detailMetrics').innerHTML=recordsMarkup(saved);$('menu').querySelector('.panel').scrollTop=0}
-function selectLevel(n){if(state!=='menu'||!stageLevels()[n])return;level=n;saved=readSaved();resetBall();const hang=isHanger(),atrium=isAtrium();setAtrium(atrium);for(const m of tableMeshes)m.visible=!hang;for(const b of tableBodies)setBody(b,!hang);cupGroup.visible=!hang;setBody(cupBody,!hang);rackGroup.visible=hang;setRackDistance(atrium?1.02:hang&&n===2?1.62:.82);for(const b of rackBodies)setBody(b,hang);START.y=atrium?3.86:hang?1.12:1.23;START.z=atrium?-.96:-1.12;readyHanger.position.set(START.x,START.y,START.z);readyMesh.position.set(START.x,START.y,START.z);CUP.x=n===2?-.09:0;CUP.z=n===2?1.82:1.48;cupGroup.position.set(CUP.x,CUP.bottom,CUP.z);cupBody.position.set(CUP.x,CUP.bottom,CUP.z);cupBody.aabbNeedsUpdate=true;boardMesh.visible=bookStand.visible=n===2&&!hang;setBody(boardBody,n===2&&!hang);setBody(standBody,n===2&&!hang);const v=stageLevels()[n];$('detailStage').textContent='STAGE '+stageNo()+' / '+stageTitle();$('ruleTail').textContent=hang?'。連続投球OK！ 同時に最大5本まで。':'してカップに入ればクリア。連続投球OK！ 同時に最大12球まで。';$('countLabel').textContent=hang?'HANGERS':'BALLS';$('levelTitle').textContent='LEVEL '+levelStr()+'　'+v.title;$('levelDescription').textContent=v.desc;$('challenge').textContent='LEVEL '+levelStr()+'　'+v.challenge;$('ruleText').textContent=v.rule;$('hitLabel').textContent=v.hit;$('clearTag').textContent='LEVEL '+levelStr()+' CLEAR';$('clearTitle').textContent=v.title+'!';$('rankLevel').textContent='STAGE '+stageNo()+' / LEVEL '+levelStr();$('historyTitle').textContent='LEVEL '+levelStr()+' / この端末の自己ベスト・履歴';$('best').textContent=fmt(saved.best);$('bounce').textContent=hang?'未成功':'0 / 1';$('sound').textContent='音 '+(saved.sound?'ON':'OFF');$('sound').setAttribute('aria-pressed',String(saved.sound));countsShown=-1;showCount();cameraReset()}
-function selectStage(s){if(state!=='menu'||!['pingpong','hanger'].includes(s))return;stage=s;selectLevel(1);setMenuPage('levels')}
+function setMenuPage(page){menuPage=page;$('levelPage').hidden=page==='detail';$('detailPage').hidden=page!=='detail';if(page!=='detail'){const nums=Object.keys(HLEVEL);$('hangerProgress').textContent=nums.filter(n=>readSaved(stage,+n).best!=null).length+' / '+nums.length+' CLEAR';renderLevelCards()}else $('detailMetrics').innerHTML=recordsMarkup(saved);$('menu').querySelector('.panel').scrollTop=0}
+function selectLevel(n){if(state!=='menu'||!HLEVEL[n])return;level=n;saved=readSaved();resetBall();setRoom(n);rackGroup.visible=true;setRackDistance(n===4?4.48:n===3?1.02:n===2?1.62:.82);for(const b of rackBodies)setBody(b,true);START.y=n===3?3.86:1.12;START.z=n===3?-.96:-1.12;readyHanger.position.set(START.x,START.y,START.z);const v=HLEVEL[n];$('detailStage').textContent='HANGER TOSS / LEVEL '+levelStr();$('ruleTail').textContent='。連続投球OK！ 同時に最大5本まで。';$('countLabel').textContent='HANGERS';$('levelTitle').textContent='LEVEL '+levelStr()+'　'+v.title;$('levelDescription').textContent=v.desc;$('challenge').textContent='LEVEL '+levelStr()+'　'+v.challenge;$('ruleText').textContent='フックが掛かり、振り子の揺れに移ればクリア';$('hitLabel').textContent='HOOK (最新)';$('clearTag').textContent='LEVEL '+levelStr()+' CLEAR';$('clearTitle').textContent=v.title+'!';$('rankLevel').textContent='LEVEL '+levelStr();$('historyTitle').textContent='LEVEL '+levelStr()+' / この端末の自己ベスト・履歴';$('best').textContent=fmt(saved.best);$('bounce').textContent='未成功';$('sound').textContent='音 '+(saved.sound?'ON':'OFF');$('sound').setAttribute('aria-pressed',String(saved.sound));countsShown=-1;showCount();cameraReset()}
 
 const fmt=n=>n==null?'--:--.---':String(Math.floor(n/60000)).padStart(2,'0')+':'+String(Math.floor(n/1000)%60).padStart(2,'0')+'.'+String(Math.floor(n)%1000).padStart(3,'0');
 let state='menu',ball={...START},startAt=0,elapsed=0,throws=0,resetAt=0,drag=null,last=0,acc=0,W=1,H=1,ratio=1,faces=[],ac=null,flashUntil=0,finalTime=0,confetti=[];
 function beep(f,type='sine',dur=.13,delay=0){if(!saved.sound)return;try{ac??=new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume().catch(()=>{});const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+delay;o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*.72,t+dur);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.12,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+dur+.01)}catch{}}
 function show(id){for(const k of ['menu','end','records','ranks'])$(k).hidden=k!==id}
 function feedback(t,ms=700){$('feedback').textContent=t;flashUntil=performance.now()+ms}
-function ready(){resetBall();ball={...START};drag=null;state='ready';$('bounce').textContent=isHanger()?'未成功':'0 / 1';$('hint').textContent=cameraMode?'ドラッグで視点を回転・もう一度押して投球':'飛ばしたい方向へスワイプ';$('powerFill').style.width='0%'}
+function ready(){resetBall();ball={...START};drag=null;state='ready';$('bounce').textContent='未成功';$('hint').textContent=cameraMode?'ドラッグで視点を回転・もう一度押して投球':'飛ばしたい方向へスワイプ';$('powerFill').style.width='0%'}
 function start(){persistRankName();completedRecord=null;toggleCamera(false);throws=0;elapsed=0;acc=0;startAt=performance.now();$('throws').textContent='0';$('time').textContent=fmt(0);$('feedback').textContent='';show('');ready();beep(490)}
-function menu(){toggleCamera(false);state='menu';drag=null;resetBall();ball={...START};$('feedback').textContent='';$('time').textContent=fmt(0);$('throws').textContent='0';$('bounce').textContent='0 / 1';$('powerFill').style.width='0%';show('menu');setMenuPage('levels')}
-let completedRecord=null;function complete(now,winner){drag=null;camDrag=null;pointers.clear();$('powerFill').style.width='0%';finalTime=Math.round(now-startAt);state='clear';const pb=saved.best==null||finalTime<saved.best;if(pb)saved.best=finalTime;saved.bestThrows=saved.bestThrows==null?throws:Math.min(saved.bestThrows,throws);saved.history.unshift({time:finalTime,throws,date:Date.now()});saved.history=saved.history.slice(0,50);save();$('best').textContent=fmt(saved.best);$('time').textContent=fmt(finalTime);$('result').textContent=fmt(finalTime);$('pb').textContent=pb?'NEW PERSONAL BEST!':'BEST '+fmt(saved.best);$('attempts').textContent='総試行回数 '+throws+' 回';$('winningBall').textContent=winner.shot+' 投目'+(isHanger()?'のハンガーが掛かった！':'の球がカップイン！');completedRecord={time_ms:finalTime,throws,stage,level};$('submitRank').hidden=true;$('rankStatus').textContent='ランキングに自動登録中…';queueRank(completedRecord);feedback('SHOT '+winner.shot+' — CLEAR! ✦',1100);[523,659,784,1047].forEach((f,i)=>beep(f,'sine',.3,i*.07));resetAt=now+950;confetti=Array.from({length:75},()=>({x:W*.5,y:H*.38,vx:(Math.random()-.5)*400,vy:-Math.random()*280-20,c:['#ffd77f','#df5a57','#fff','#7dd9c5'][Math.floor(Math.random()*4)],life:1.5+Math.random()}))}
+function menu(){toggleCamera(false);state='menu';drag=null;resetBall();ball={...START};$('feedback').textContent='';$('time').textContent=fmt(0);$('throws').textContent='0';$('bounce').textContent='未成功';$('powerFill').style.width='0%';show('menu');setMenuPage('levels')}
+let completedRecord=null;function complete(now,winner){drag=null;camDrag=null;pointers.clear();$('powerFill').style.width='0%';finalTime=Math.round(now-startAt);state='clear';const pb=saved.best==null||finalTime<saved.best;if(pb)saved.best=finalTime;saved.bestThrows=saved.bestThrows==null?throws:Math.min(saved.bestThrows,throws);saved.history.unshift({time:finalTime,throws,date:Date.now()});saved.history=saved.history.slice(0,50);save();$('best').textContent=fmt(saved.best);$('time').textContent=fmt(finalTime);$('result').textContent=fmt(finalTime);$('pb').textContent=pb?'NEW PERSONAL BEST!':'BEST '+fmt(saved.best);$('attempts').textContent='総試行回数 '+throws+' 回';$('winningBall').textContent=winner.shot+' 投目'+'のハンガーが掛かった！';completedRecord={time_ms:finalTime,throws,stage,level};$('submitRank').hidden=true;$('rankStatus').textContent='ランキングに自動登録中…';queueRank(completedRecord);feedback('SHOT '+winner.shot+' — CLEAR! ✦',1100);[523,659,784,1047].forEach((f,i)=>beep(f,'sine',.3,i*.07));resetAt=now+950;confetti=Array.from({length:75},()=>({x:W*.5,y:H*.38,vx:(Math.random()-.5)*400,vy:-Math.random()*280-20,c:['#ffd77f','#df5a57','#fff','#7dd9c5'][Math.floor(Math.random()*4)],life:1.5+Math.random()}))}
 function miss(now,reason){state='miss';resetAt=now+450;feedback(reason==='wrong'?'1バウンド必須！':'もう一度！',450);$('hint').textContent='次のボールを準備中';beep(160,'triangle',.12)}
 
 const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:false,powerPreference:'high-performance'});
@@ -46,8 +41,7 @@ const scene=new THREE.Scene();scene.background=new THREE.Color('#e5e0d5');const 
 const skyLight=new THREE.HemisphereLight(0xfff7df,0x776d5f,2.05);scene.add(skyLight);
 const sunlight=new THREE.DirectionalLight(0xfff1df,2.35);sunlight.position.set(-2.8,4.4,1.5);sunlight.castShadow=true;sunlight.shadow.mapSize.set(1024,1024);Object.assign(sunlight.shadow.camera,{left:-4,right:4,top:4,bottom:-4,near:.1,far:10});sunlight.shadow.normalBias=.015;scene.add(sunlight);scene.add(sunlight.target);
 const world=new CANNON.World({gravity:new CANNON.Vec3(0,-G,0),allowSleep:false});world.solver.iterations=20;world.solver.tolerance=.0001;world.defaultContactMaterial.friction=.2;world.defaultContactMaterial.restitution=.15;
-const ballMat=new CANNON.Material('ping pong'),tableMat=new CANNON.Material('wood'),cupMat=new CANNON.Material('plastic'),floorMat=new CANNON.Material('floor');
-for(const [m,restitution,friction] of [[tableMat,.81,.10],[cupMat,.30,.22],[floorMat,.35,.3]])world.addContactMaterial(new CANNON.ContactMaterial(ballMat,m,{restitution,friction,contactEquationStiffness:1e8,contactEquationRelaxation:3}));
+const floorMat=new CANNON.Material('floor');
 function mat(c,rough=.75){return new THREE.MeshStandardMaterial({color:c,roughness:rough})}
 const wood=mat('#b58b64'),lightWood=mat('#d7ae7d'),floorWood=mat('#bd9674'),wall=mat('#e4ded0'),sofa=mat('#859a8a'),cush=mat('#9eafa1'),dark=mat('#263333'),white=mat('#faf8ee',.38);
 function cube(x,y,z,w,h,d,m,cast=true){const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);mesh.position.set(x+w/2,y+h/2,z+d/2);mesh.castShadow=cast;mesh.receiveShadow=true;scene.add(mesh);return mesh}
@@ -89,48 +83,37 @@ cube(-1.08,.009,3.39,2.12,.013,.75,mat('#777e72'),false);
 cube(-3.03,1.0,1.88,.05,3.6,1.6,oak,false);cube(-2.97,1.08,1.96,.03,3.44,1.44,glassBlue,false);cube(-2.93,2.75,1.96,.04,.045,1.44,oak,false);
 cube(-.015,4.80,1.85,.03,.83,.03,iron);const pendant=new THREE.Mesh(new THREE.CylinderGeometry(.14,.34,.28,24),mat('#ded2ae',.45));pendant.position.set(0,4.69,1.86);scene.add(pendant);
 const atriumMeshes=scene.children.slice(atriumMeshStart),atriumBodies=world.bodies.slice(atriumBodyStart);
-function setAtrium(on){for(const m of livingMeshes)m.visible=!on;for(const b of livingBodies)setBody(b,!on);for(const m of atriumMeshes)m.visible=on;for(const b of atriumBodies)setBody(b,on);sunlight.position.set(-2.8,on?7.3:4.4,1.5);sunlight.shadow.camera.far=on?14:10;sunlight.shadow.camera.updateProjectionMatrix()}
 for(const m of atriumMeshes)m.visible=false;for(const b of atriumBodies)world.removeBody(b);
-const tableMeshStart=scene.children.length,tableBodyStart=world.bodies.length;
-for(const x of [-.57,.49])for(const z of [.10,2.03])obstacle(x,.02,z,.09,.68,.09,wood);
-cube(-.65,.69,0,1.3,.07,2.25,lightWood);const tableBody=staticBox(-.65,.69,0,1.30,.07,2.25,tableMat);
-const grain=mat('#ba8e60');for(let i=0;i<7;i++)cube(-.645+i*.185,.7603,.004,.0018,.0004,2.242,grain,false);
-const tableMeshes=scene.children.slice(tableMeshStart),tableBodies=world.bodies.slice(tableBodyStart);
+// A 10.2 m residential corridor, 2.6 m wide, with a long unobstructed flight path.
+const hallMeshStart=scene.children.length,hallBodyStart=world.bodies.length;
+const hallFloorMat=mat('#b18d69'),hallWallMat=mat('#e8e3d9'),hallTrim=mat('#856b52'),hallDoorMat=mat('#ac947a'),hallCeilingMat=mat('#faf7f0');
+const hallFloorBody=obstacle(-1.30,-.10,-3,2.60,.10,10.2,hallFloorMat);
+const hallLeft=obstacle(-1.39,0,-3,.09,3.30,10.2,hallWallMat),hallLeftMesh=scene.children[scene.children.length-1];
+const hallRight=obstacle(1.30,0,-3,.09,3.30,10.2,hallWallMat),hallRightMesh=scene.children[scene.children.length-1];
+obstacle(-1.30,0,7.2,2.60,3.30,.09,hallWallMat);const hallEndMesh=scene.children[scene.children.length-1];
+obstacle(-1.30,3.30,-3,2.60,.10,10.2,hallCeilingMat);const hallCeilingMesh=scene.children[scene.children.length-1];
+const hallLeftDecor=[],hallRightDecor=[];
+function hallDeco(side,...args){const mesh=cube(...args);(side<0?hallLeftDecor:hallRightDecor).push(mesh);return mesh}
+for(const side of [-1,1]){
+ const x=side<0?-1.30:1.27;
+ hallDeco(side,x,0,-3,.03,.09,10.2,hallTrim,false);
+ for(const z of [-2.2,.85,3.85,6.1]){
+  const dx=side<0?-1.29:1.25;
+  hallDeco(side,dx,0,z,.04,2.17,.95,hallTrim,false);
+  hallDeco(side,side<0?-1.245:1.22,.025,z+.05,.025,2.08,.85,hallDoorMat,false);
+  hallDeco(side,side<0?-1.215:1.19,.99,z+.74,.04,.055,.12,iron,false);
+ }
+ for(const z of [-.7,2.2,5.4]){hallDeco(side,side<0?-1.285:1.24,1.69,z,.045,.39,.48,hallTrim,false);hallDeco(side,side<0?-1.235:1.23,1.73,z+.04,.01,.31,.40,mat('#a9b5a7'),false)}
+}
+for(let x=-1.29;x<1.30;x+=.18)cube(x,.001,-3,.002,.001,10.2,mat('#947251'),false);
+for(let z=-2.99;z<7.20;z+=1.35)cube(-1.30,.002,z,2.60,.001,.002,hallTrim,false);
+cube(-.46,.005,6.32,.92,.008,.66,mat('#78877a'),false);
+cube(-.71,0,7.09,1.42,2.24,.07,hallTrim,false);cube(-.63,.02,7.00,1.26,2.13,.08,hallDoorMat,false);cube(.49,1.01,6.96,.055,.06,.045,iron,false);
+const hallLights=[];for(let z=-1.8;z<7.0;z+=2.2){const light=cube(-.20,3.20,z,.40,.075,.42,new THREE.MeshStandardMaterial({color:'#ffecd2',emissive:'#d9b47d',emissiveIntensity:.6}),false);hallLights.push(light)}
+const hallMeshes=scene.children.slice(hallMeshStart),hallBodies=world.bodies.slice(hallBodyStart);
+for(const m of hallMeshes)m.visible=false;for(const b of hallBodies)world.removeBody(b);
 function setBody(b,on){if(on&&!world.bodies.includes(b))world.addBody(b);else if(!on&&world.bodies.includes(b))world.removeBody(b)}
-const cupGroup=new THREE.Group();cupGroup.position.set(CUP.x,CUP.bottom,CUP.z);scene.add(cupGroup);
-const hh=CUP.top-CUP.bottom,th=.002;
-function lathe(points,m){const mesh=new THREE.Mesh(new THREE.LatheGeometry(points.map(p=>new THREE.Vector2(...p)),48),m);mesh.castShadow=true;mesh.receiveShadow=true;cupGroup.add(mesh);return mesh}
-const red=new THREE.MeshStandardMaterial({color:'#d62637',roughness:.28,side:THREE.DoubleSide});const inner=new THREE.MeshStandardMaterial({color:'#fffdf5',roughness:.38,side:THREE.DoubleSide});
-lathe([[CUP.base,0],[CUP.base+.003,.012],[CUP.r,hh]],red);
-lathe([[0,.003],[CUP.base-th,.003],[CUP.r-th,hh]],inner);
-const rim=new THREE.Mesh(new THREE.TorusGeometry(CUP.r-.0005,.0017,8,48),white);rim.rotation.x=Math.PI/2;rim.position.y=hh;cupGroup.add(rim);
-const cupBody=new CANNON.Body({mass:0,material:cupMat});cupBody.position.set(CUP.x,CUP.bottom,CUP.z);
-cupBody.addShape(new CANNON.Cylinder(CUP.base,CUP.base,.004,32),new CANNON.Vec3(0,.002,0));
-const N=40,mid=(CUP.r+CUP.base)/2-th/2,slope=Math.atan2(CUP.r-CUP.base,hh);
-for(let i=0;i<N;i++){const a=2*Math.PI*i/N;const qy=new CANNON.Quaternion();qy.setFromAxisAngle(new CANNON.Vec3(0,1,0),a);const qx=new CANNON.Quaternion();qx.setFromAxisAngle(new CANNON.Vec3(1,0,0),slope);const q=qy.mult(qx);
-cupBody.addShape(new CANNON.Box(new CANNON.Vec3((CUP.r+.002)*Math.tan(Math.PI/N)*1.07,Math.hypot(hh,CUP.r-CUP.base)/2,th/2)),new CANNON.Vec3(Math.sin(a)*mid,hh/2,Math.cos(a)*mid),q)}
-world.addBody(cupBody);
-// LEVEL 02: landscape hardcover at right edge, face tilted up and inward.
-const BOARD={x:.48,z:.65,w:.42,h:.25,d:.055,angle:.35};
-BOARD.y=TY+BOARD.h/2*Math.sin(BOARD.angle)+BOARD.d/2*Math.cos(BOARD.angle);
-const bookNormal=new THREE.Vector3(-Math.sin(BOARD.angle),Math.cos(BOARD.angle),0);
-const boardMat=new CANNON.Material('hardcover book');world.addContactMaterial(new CANNON.ContactMaterial(ballMat,boardMat,{restitution:.82,friction:.035,contactEquationStiffness:1e8,contactEquationRelaxation:3}));
-const boardMesh=new THREE.Group();boardMesh.position.set(BOARD.x,BOARD.y,BOARD.z);boardMesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0,0,-1),new THREE.Vector3(Math.cos(BOARD.angle),Math.sin(BOARD.angle),0),bookNormal.clone().negate()));boardMesh.visible=false;scene.add(boardMesh);
-const coverMat=mat('#284e70',.62),spineMat=mat('#1e3c55',.70),paperMat=mat('#f1e9d6',.88),edgeMat=mat('#d4c9ae',.85),goldMat=mat('#c7a76c',.55);
-function bookPart(w,h,d,x,y,z,m){const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);mesh.position.set(x,y,z);mesh.castShadow=true;mesh.receiveShadow=true;boardMesh.add(mesh);return mesh}
-const coverT=.004;
-bookPart(BOARD.w,BOARD.h,coverT,0,0,-BOARD.d/2+coverT/2,coverMat);
-bookPart(BOARD.w,BOARD.h,coverT,0,0,BOARD.d/2-coverT/2,coverMat);
-bookPart(BOARD.w-.014,BOARD.h-.012,BOARD.d-2*coverT,.002,0,0,paperMat);
-bookPart(.007,BOARD.h,BOARD.d,-BOARD.w/2+.0035,0,0,spineMat);
-for(let i=0;i<12;i++){const zz=-.022+i*.004;bookPart(.0006,BOARD.h-.018,.0005,BOARD.w/2-.004,0,zz,edgeMat);bookPart(BOARD.w-.019,.0005,.0005,.002,BOARD.h/2-.0058,zz,edgeMat)}
-const coverCanvas=document.createElement('canvas');coverCanvas.width=768;coverCanvas.height=608;const cc=coverCanvas.getContext('2d');cc.fillStyle='#284e70';cc.fillRect(0,0,768,608);cc.strokeStyle='#c7a76c';cc.lineWidth=3;cc.strokeRect(28,28,712,552);cc.strokeRect(39,39,690,530);cc.fillStyle='#e3cf9d';cc.textAlign='center';cc.font='bold 32px Georgia,serif';cc.fillText('THE ART OF',384,210);cc.font='bold 68px Georgia,serif';cc.fillText('EVERYDAY',384,288);cc.fillText('LIVING',384,366);cc.font='22px Georgia,serif';cc.fillText('ASOBIROOM COLLECTION',384,488);const coverTex=new THREE.CanvasTexture(coverCanvas);coverTex.colorSpace=THREE.SRGBColorSpace;const coverLabel=new THREE.Mesh(new THREE.PlaneGeometry(BOARD.w-.018,BOARD.h-.018),new THREE.MeshStandardMaterial({map:coverTex,roughness:.75}));coverLabel.rotation.y=Math.PI;coverLabel.position.z=-BOARD.d/2-.0001;boardMesh.add(coverLabel);
-const boardBody=new CANNON.Body({mass:0,material:boardMat});boardBody.addShape(new CANNON.Box(new CANNON.Vec3(BOARD.w/2,BOARD.h/2,BOARD.d/2)));boardBody.position.copy(boardMesh.position);boardBody.quaternion.set(boardMesh.quaternion.x,boardMesh.quaternion.y,boardMesh.quaternion.z,boardMesh.quaternion.w);
-// Low wooden wedge supporting the raised outer edge, completely below the book face.
-const standH=.062,standW=.045,standL=.30;const standX=.574;
-const bookStand=new THREE.Mesh(new THREE.BoxGeometry(standW,standH,standL),wood);bookStand.position.set(standX,TY+standH/2,BOARD.z);bookStand.castShadow=true;bookStand.receiveShadow=true;bookStand.visible=false;scene.add(bookStand);
-const standBody=new CANNON.Body({mass:0,material:boardMat});standBody.addShape(new CANNON.Box(new CANNON.Vec3(standW/2,standH/2,standL/2)));standBody.position.copy(bookStand.position);
-
+function setRoom(n){const atrium=n===3,hall=n===4;for(const m of livingMeshes)m.visible=!atrium&&!hall;for(const b of livingBodies)setBody(b,!atrium&&!hall);for(const m of atriumMeshes)m.visible=atrium;for(const b of atriumBodies)setBody(b,atrium);for(const m of hallMeshes)m.visible=hall;for(const b of hallBodies)setBody(b,hall);setBody(floorBody,!hall);sunlight.position.set(-2.8,atrium?7.3:hall?6.0:4.4,hall?2.6:1.5);sunlight.target.position.set(0,0,hall?2.0:0);Object.assign(sunlight.shadow.camera,{left:hall?-6:-4,right:hall?6:4,top:hall?6:4,bottom:hall?-6:-4,far:atrium||hall?16:10});sunlight.shadow.camera.updateProjectionMatrix()}
 /* HANGER TOSS: physical compound hanger with an open hook, not a solid triangle. */
 const ROD={y:1.52,z:.82,half:.59,r:.013},HOOK={x:0,y:.19,r:.063,wire:.007};
 const rackGroup=new THREE.Group();rackGroup.visible=false;scene.add(rackGroup);
@@ -170,8 +153,8 @@ function oneTurnSpin(forwardSpeed,turns=1){
  return turns*2*Math.PI*angularDecay/(1-Math.exp(-angularDecay*travel));
 }
 function hangerLaunchVelocity(heading,p){
- const speed=isAtrium()?.70+p*.0105:1.15+p*.0105;
- return {speed,x:heading[0]*speed,y:isAtrium()?.20+p*.003:1.5+p*.018,z:heading[1]*speed};
+ const speed=isHallway()?1.6+p*.024:isAtrium()?.70+p*.0105:1.15+p*.0105;
+ return {speed,x:heading[0]*speed,y:isHallway()?1.5+p*.020:isAtrium()?.20+p*.003:1.5+p*.018,z:heading[1]*speed};
 }
 function makeHanger(heading,p){
  const body=new CANNON.Body({mass:.085,material:hangerMat,linearDamping:.045,angularDamping:.18,collisionFilterGroup:2,collisionFilterMask:1});const hookShapes=new Set();
@@ -179,7 +162,7 @@ function makeHanger(heading,p){
  const yaw=Math.atan2(-heading[1],heading[0]);body.quaternion.setFromAxisAngle(new CANNON.Vec3(0,1,0),yaw);body.position.set(START.x,START.y,START.z);const velocity=hangerLaunchVelocity(heading,p);const speed=velocity.speed;body.velocity.set(velocity.x,velocity.y,velocity.z);
  // One counterclockwise revolution about the hanger's own face normal.
  // The normal points toward the default camera; release upright, finish upright.
- const spin=oneTurnSpin(heading[1]*speed,level>=2?2:1);
+ const spin=oneTurnSpin(heading[1]*speed,level===4?3:level>=2?2:1);
  body.angularVelocity.set(Math.sin(yaw)*spin,0,Math.cos(yaw)*spin);
  body.updateMassProperties();world.addBody(body);
  const mesh=hangerPrototype.clone(true);mesh.position.copy(body.position);mesh.quaternion.copy(body.quaternion);scene.add(mesh);return {body,mesh,hookShapes};
@@ -298,7 +281,7 @@ function updateHangers(now,dt){
    }
   }
   if(!b.caught&&b.id===latestBallId&&!b.failed)$('bounce').textContent='未成功';
-  const out=p.y<-.4||Math.abs(p.x)>3.6||p.z>5||p.z<-3.2;
+  const out=p.y<-.4||Math.abs(p.x)>3.6||p.z>(isHallway()?7.8:5)||p.z<-3.2;
   if(out){removeBall(b);continue}
   if(!b.caught){
    if(b.hitFloor||p.y<.16||b.age>5){if(!b.failed){b.failed=true;b.failedAt=b.age;if(b.id===latestBallId)feedback('SHOT '+b.shot+' · MISS',300)}}
@@ -308,30 +291,23 @@ function updateHangers(now,dt){
  showCount();
 }
 
-const MAX_BALLS=12,MIN_THROW_MS=140,MAX_AGE=6;const maxObjects=()=>isHanger()?5:MAX_BALLS,throwInterval=()=>isHanger()?260:MIN_THROW_MS;
-const ballGeo=new THREE.SphereGeometry(R,24,16),ballVisualMat=mat('#fffef7',.48),activeBalls=[];
-const readyMesh=new THREE.Mesh(ballGeo,ballVisualMat);readyMesh.castShadow=true;readyMesh.position.set(START.x,START.y,START.z);scene.add(readyMesh);
+const maxObjects=()=>5,throwInterval=()=>260,activeBalls=[];
 let nextBallId=0,latestBallId=0,lastThrowAt=-Infinity,countsShown=-1;
 function removeBall(b){world.removeBody(b.body);scene.remove(b.mesh);const i=activeBalls.indexOf(b);if(i>=0)activeBalls.splice(i,1)}
 function showCount(){if(countsShown!==activeBalls.length){countsShown=activeBalls.length;$('ballCount').textContent=countsShown+' / '+maxObjects()}}
-function resetBall(){for(const b of [...activeBalls])removeBall(b);latestBallId=0;lastThrowAt=-Infinity;countsShown=-1;showCount();readyMesh.visible=true}
+function resetBall(){for(const b of [...activeBalls])removeBall(b);latestBallId=0;lastThrowAt=-Infinity;countsShown=-1;showCount();readyHanger.visible=true}
 function canThrow(now){return now-lastThrowAt>=throwInterval()&&(activeBalls.length<maxObjects()||activeBalls.some(b=>b.failed))}
 function launch(dx,dy,heading,now){
  if(!canThrow(now))return null;
  if(activeBalls.length>=maxObjects()){const old=activeBalls.find(b=>b.failed);if(!old)return null;removeBall(old)}
- const p=Math.max(18,Math.min(230,Math.hypot(dx,dy))),speed=1.2+p*.0135;
- if(isHanger()){const h=makeHanger(heading,p);const b={...h,id:++nextBallId,shot:throws+1,age:0,hold:0,caught:false,detached:false,lastHook:-Infinity,lastSupport:-Infinity,failed:false,failedAt:0,hitFloor:false};b.body.addEventListener('collide',e=>{if(e.body===floorBody)b.hitFloor=true});activeBalls.push(b);latestBallId=b.id;lastThrowAt=now;showCount();$('bounce').textContent='未成功';return b}
- // Each ball collides with scenery, not other balls; rapid-fire shots are independent.
- const body=new CANNON.Body({mass:.0027,material:ballMat,shape:new CANNON.Sphere(R),linearDamping:.065,angularDamping:.045,collisionFilterGroup:2,collisionFilterMask:1});body.position.set(START.x,START.y,START.z);body.velocity.set(heading[0]*speed,.9+p*.012,heading[1]*speed);world.addBody(body);
- const mesh=new THREE.Mesh(ballGeo,ballVisualMat);mesh.position.copy(body.position);mesh.castShadow=true;scene.add(mesh);
- const b={id:++nextBallId,shot:throws+1,body,mesh,bounces:0,reflections:0,age:0,inside:0,wasTable:false,wasBoard:false,entered:false,failed:false,failedAt:0,tableContact:false,hitFloor:false};
- body.addEventListener('collide',ev=>{if(ev.body===tableBody)b.tableContact=true;if(ev.body===floorBody)b.hitFloor=true;if(ev.body===boardBody)b.boardContact=true});
- activeBalls.push(b);latestBallId=b.id;lastThrowAt=now;showCount();$('bounce').textContent='0 / 1';return b;
+ const p=Math.max(18,Math.min(230,Math.hypot(dx,dy))),h=makeHanger(heading,p);
+ const b={...h,id:++nextBallId,shot:throws+1,age:0,hold:0,caught:false,detached:false,lastHook:-Infinity,lastSupport:-Infinity,failed:false,failedAt:0,hitFloor:false};
+ b.body.addEventListener('collide',e=>{if(e.body===floorBody||e.body===hallFloorBody)b.hitFloor=true});
+ activeBalls.push(b);latestBallId=b.id;lastThrowAt=now;showCount();$('bounce').textContent='未成功';return b
 }
-function failBall(b,now,reason){if(b.failed)return;b.failed=true;b.failedAt=b.age;if(b.id===latestBallId){feedback('SHOT '+b.shot+' · '+(reason==='wrong'?(level===1?'1バウンド必須！':'本の反射が1回必要！'):reason==='double'?'2 BOUNCES — MISS':reason==='table'?'机に接触 — MISS':reason==='boarddouble'?'2 REFLECTIONS — MISS':'MISS'),400);if(!cameraMode&&!drag)$('hint').textContent='次の球をスワイプして投げよう'}if(reason==='double'||reason==='wrong')beep(160,'triangle',.09)}
 const orbit={yaw:0,pitch:30*Math.PI/180,zoom:1};let cameraMode=false,firstPerson=false,camDrag=null;const pointers=new Map();let pinch=null;
 function camera(){
- const r=isAtrium()?5.65:isHanger()?(level===2?4.0:3.45):3.10,pivot=isAtrium()?new THREE.Vector3(0,2.54,(START.z+ROD.z)/2):isHanger()?new THREE.Vector3(0,1.17,(START.z+ROD.z)/2):new THREE.Vector3(0,.90,.26),cp=Math.cos(orbit.pitch);
+ const r=isHallway()?7.5:isAtrium()?5.65:level===2?4.0:3.45,pivot=new THREE.Vector3(0,isAtrium()?2.54:isHallway()?1.52:1.17,(START.z+ROD.z)/2),cp=Math.cos(orbit.pitch);
  if(firstPerson){
   // Eye position behind the release point, looking over the balcony rail.
   const eye=new THREE.Vector3(START.x,START.y+(isAtrium()?.54:.43),START.z-(isAtrium()?.86:.74));
@@ -342,12 +318,13 @@ function camera(){
  }
  viewCamera.aspect=W/Math.max(1,H);viewCamera.zoom=1;viewCamera.fov=firstPerson?58:44;viewCamera.updateProjectionMatrix();viewCamera.updateMatrixWorld(true);
  let fit=1;
- if(!firstPerson){for(const p of [new THREE.Vector3(START.x,START.y,START.z),(isHanger()?new THREE.Vector3(0,ROD.y,ROD.z):new THREE.Vector3(CUP.x,CUP.top,CUP.z))]){p.project(viewCamera);fit=Math.min(fit,.76/Math.max(.001,Math.abs(p.x)),.65/Math.max(.001,Math.abs(p.y)))}}else{
+ if(!firstPerson){for(const p of [new THREE.Vector3(START.x,START.y,START.z),new THREE.Vector3(0,ROD.y,ROD.z)]){p.project(viewCamera);fit=Math.min(fit,.76/Math.max(.001,Math.abs(p.x)),.65/Math.max(.001,Math.abs(p.y)))}}else{
   // Keep a stable lens while the player looks around, rather than auto-zooming.
   fit=1;
  }
  viewCamera.zoom=Math.max(.3,fit*orbit.zoom);viewCamera.updateProjectionMatrix();
- leftWall.visible=!isAtrium()&&viewCamera.position.x>-3.05;rightWall.visible=!isAtrium()&&viewCamera.position.x<3.05;backWall.visible=!isAtrium()&&viewCamera.position.z<4.65;atriumLeftMesh.visible=isAtrium()&&viewCamera.position.x>-3.05;atriumRightMesh.visible=isAtrium()&&viewCamera.position.x<3.05;atriumBackMesh.visible=isAtrium()&&viewCamera.position.z<4.65;
+ leftWall.visible=!isSideStage()&&viewCamera.position.x>-3.05;rightWall.visible=!isSideStage()&&viewCamera.position.x<3.05;backWall.visible=!isSideStage()&&viewCamera.position.z<4.65;atriumLeftMesh.visible=isAtrium()&&viewCamera.position.x>-3.05;atriumRightMesh.visible=isAtrium()&&viewCamera.position.x<3.05;atriumBackMesh.visible=isAtrium()&&viewCamera.position.z<4.65;
+ const hall=isHallway(),showLeft=hall&&viewCamera.position.x>-1.31,showRight=hall&&viewCamera.position.x<1.31;hallLeftMesh.visible=showLeft;hallRightMesh.visible=showRight;for(const m of hallLeftDecor)m.visible=showLeft;for(const m of hallRightDecor)m.visible=showRight;hallEndMesh.visible=hall&&viewCamera.position.z<7.2;hallCeilingMesh.visible=hall&&viewCamera.position.y<3.29;for(const m of hallLights)m.visible=hall&&viewCamera.position.y<3.29;
 }
 function project(v){const p=new THREE.Vector3(...v).project(viewCamera);return [(p.x*.5+.5)*W,(.5-p.y*.5)*H,p.z]}
 // Camera-relative horizontal control. Screen-right and screen-up are
@@ -358,18 +335,18 @@ function cameraRelativeHeading(dx,dy,yaw){
  const co=Math.cos(yaw),si=Math.sin(yaw),x=-co*dx-si*dy,z=-si*dx+co*dy,n=Math.hypot(x,z);
  return n>1e-6?[x/n,z/n]:[0,1];
 }
-function screenHeading(dx,dy){if(isAtrium()||firstPerson)return cameraRelativeHeading(dx,dy,orbit.yaw);const p=project([START.x,START.y,START.z]),px=project([START.x+.002,START.y,START.z]),pz=project([START.x,START.y,START.z+.002]);const ax=px[0]-p[0],az=pz[0]-p[0],bx=p[1]-px[1],bz=p[1]-pz[1],det=ax*bz-az*bx;const x=(dx*bz-dy*az)/det,z=(ax*dy-bx*dx)/det,n=Math.hypot(x,z);return n>0&&Number.isFinite(n)?[x/n,z/n]:[0,1]}
+function screenHeading(dx,dy){if(isSideStage()||firstPerson)return cameraRelativeHeading(dx,dy,orbit.yaw);const p=project([START.x,START.y,START.z]),px=project([START.x+.002,START.y,START.z]),pz=project([START.x,START.y,START.z+.002]);const ax=px[0]-p[0],az=pz[0]-p[0],bx=p[1]-px[1],bz=p[1]-pz[1],det=ax*bz-az*bx;const x=(dx*bz-dy*az)/det,z=(ax*dy-bx*dx)/det,n=Math.hypot(x,z);return n>0&&Number.isFinite(n)?[x/n,z/n]:[0,1]}
 function cameraZoom(k){orbit.zoom=Math.max(.65,Math.min(1.55,orbit.zoom*k));camera()}
 function cameraReset(){
  if(firstPerson){
   orbit.yaw=0;
   const offset=isAtrium()?.54:.43,behind=isAtrium()?.86:.74;
-  const targetY=isHanger()?ROD.y:CUP.top,targetZ=isHanger()?ROD.z:CUP.z;
+  const targetY=ROD.y,targetZ=ROD.z;
   const releasePitch=Math.atan2(offset,behind),targetPitch=Math.atan2(START.y+offset-targetY,targetZ-START.z+behind);
   orbit.pitch=(releasePitch+targetPitch)/2;
  }else{
-  orbit.yaw=isAtrium()?-Math.PI/2:isHanger()?-.62:0;
-  orbit.pitch=(isAtrium()?28:isHanger()?27:30)*Math.PI/180;
+  orbit.yaw=isSideStage()?-Math.PI/2:-.62;
+  orbit.pitch=(isHallway()?23:isAtrium()?28:27)*Math.PI/180;
  }
  orbit.zoom=1;camera();
 }
@@ -377,46 +354,21 @@ function toggleView(){
  firstPerson=!firstPerson;drag=null;camDrag=null;pointers.clear();pinch=null;
  $('powerFill').style.width='0%';$('viewMode').setAttribute('aria-pressed',String(firstPerson));$('viewMode').textContent=firstPerson?'俯瞰視点':'一人称視点';
  $('viewMode').setAttribute('aria-label',firstPerson?'外から見る視点に切り替え':'投げる人の目線に切り替え');
- cameraReset();$('hint').textContent=cameraMode?'ドラッグで視点操作':firstPerson?'上方向へスワイプで前へ投球':isAtrium()?'右方向へスワイプでラックへ':'飛ばしたい方向へスワイプ';
+ cameraReset();$('hint').textContent=cameraMode?'ドラッグで視点操作':firstPerson?'上方向へスワイプで前へ投球':isSideStage()?'右方向へスワイプでラックへ':'飛ばしたい方向へスワイプ';
 }
 function toggleCamera(on=!cameraMode){cameraMode=on;drag=null;camDrag=null;pointers.clear();pinch=null;$('camMode').setAttribute('aria-pressed',String(on));$('camMode').textContent=on?'✓ カメラ':'◉ カメラ';$('camExtra').hidden=!on;$('cameraTip').hidden=!on;$('powerFill').style.width='0%';$('hint').textContent=on?'ドラッグで視点を回転・もう一度押して投球':'飛ばしたい方向へスワイプ'}
 
 const overlay=document.createElement('canvas');overlay.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none';cv.after(overlay);const ox=overlay.getContext('2d');
 function resize(){W=Math.max(1,cv.clientWidth);H=Math.max(1,cv.clientHeight);renderer.setSize(W,H,false);ratio=Math.min(devicePixelRatio||1,1.7);overlay.width=Math.round(W*ratio);overlay.height=Math.round(H*ratio);ox.setTransform(ratio,0,0,ratio,0,0);camera()}new ResizeObserver(resize).observe(cv);resize();
-function render(dt){camera();const waiting=(state==='ready'||state==='flying'||state==='menu')&&activeBalls.length<maxObjects();readyMesh.visible=!isHanger()&&waiting;readyHanger.visible=isHanger()&&waiting;for(const b of activeBalls){b.mesh.position.copy(b.body.position);b.mesh.quaternion.copy(b.body.quaternion)}renderer.render(scene,viewCamera);ox.clearRect(0,0,W,H);const p=project(isHanger()?[0,ROD.y+.10,ROD.z]:[CUP.x,CUP.top+.105,CUP.z]);if(['ready','flying'].includes(state)&&p[2]<1){ox.fillStyle='#a91f2d';ox.strokeStyle='#fff8e9';ox.lineWidth=1.4;ox.beginPath();ox.moveTo(p[0]-6,p[1]-7);ox.lineTo(p[0]+6,p[1]-7);ox.lineTo(p[0],p[1]);ox.closePath();ox.fill();ox.stroke()}
+function render(dt){camera();const waiting=(state==='ready'||state==='flying'||state==='menu')&&activeBalls.length<maxObjects();readyHanger.visible=waiting;for(const b of activeBalls){b.mesh.position.copy(b.body.position);b.mesh.quaternion.copy(b.body.quaternion)}renderer.render(scene,viewCamera);ox.clearRect(0,0,W,H);const p=project([0,ROD.y+.10,ROD.z]);if(['ready','flying'].includes(state)&&p[2]<1){ox.fillStyle='#a91f2d';ox.strokeStyle='#fff8e9';ox.lineWidth=1.4;ox.beginPath();ox.moveTo(p[0]-6,p[1]-7);ox.lineTo(p[0]+6,p[1]-7);ox.lineTo(p[0],p[1]);ox.closePath();ox.fill();ox.stroke()}
  for(const p of confetti){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=500*dt;p.life-=dt;ox.globalAlpha=Math.min(1,Math.max(0,p.life));ox.fillStyle=p.c;ox.fillRect(p.x,p.y,5,8)}ox.globalAlpha=1;confetti=confetti.filter(p=>p.life>0)
 }
-function physicsStep(now){
- const dt=1/480;if(isHanger()){world.step(dt);updateHangers(now,dt);return}
- for(const b of activeBalls){b.prevY=b.body.position.y;b.prevX=b.body.position.x;b.prevZ=b.body.position.z;b.prevVy=b.body.velocity.y;b.prevVx=b.body.velocity.x;b.prevVz=b.body.velocity.z;b.tableContact=b.hitFloor=b.boardContact=false}
- world.step(dt);
- const touchingIds=new Set(),boardIds=new Set();for(const c of world.contacts){if(c.bi===tableBody)touchingIds.add(c.bj.id);else if(c.bj===tableBody)touchingIds.add(c.bi.id);if(c.bi===boardBody)boardIds.add(c.bj.id);else if(c.bj===boardBody)boardIds.add(c.bi.id)}
- for(const b of [...activeBalls]){
-  b.age+=dt;const p=b.body.position,v=b.body.velocity;
-  const touching=b.tableContact||touchingIds.has(b.body.id);
-  if(touching&&!b.wasTable&&b.prevVy<-.12&&b.prevY>TY+R-.012&&Math.abs(p.x)<.65+R&&p.z>=-R&&p.z<=2.25+R){
-   b.bounces++;if(!b.failed){if(level===2){failBall(b,now,'table')}else{if(b.id===latestBallId)$('bounce').textContent=b.bounces+' / 1';beep(720,'triangle',.055);if(b.bounces===1)feedback('SHOT '+b.shot+' · 1 BOUNCE',400);if(b.bounces>1)failBall(b,now,'double')}}
-  }
-  b.wasTable=touching;
-  if(level===2){const onBoard=b.boardContact||boardIds.has(b.body.id);if(onBoard&&!b.wasBoard&&!b.failed){const approach=b.prevVx*bookNormal.x+b.prevVy*bookNormal.y+b.prevVz*bookNormal.z;if(approach<-.15){b.reflections++;if(b.id===latestBallId)$('bounce').textContent=b.reflections+' / 1';beep(520,'triangle',.09);feedback('SHOT '+b.shot+' · REFLECT!',500);if(b.reflections>1)failBall(b,now,'boarddouble')}}b.wasBoard=onBoard;if(touching&&!b.entered&&!b.failed)failBall(b,now,'table')}
-  const d=Math.hypot(p.x-CUP.x,p.z-CUP.z);
-  if(!b.failed){
-   if(!b.entered&&b.prevY>=CUP.top&&p.y<CUP.top){const t=(b.prevY-CUP.top)/Math.max(1e-8,b.prevY-p.y);const cross=Math.hypot(b.prevX+(p.x-b.prevX)*t-CUP.x,b.prevZ+(p.z-b.prevZ)*t-CUP.z);if(cross<CUP.r-R+.002){b.entered=true;beep(860,'triangle',.08)}}
-   if(b.entered&&p.y>CUP.top+R){b.entered=false;b.inside=0}if(!b.entered&&p.y<CUP.top-R&&p.y>CUP.bottom+R-.007&&d<CUP.r-R+.001){b.entered=true;}
-   if(b.entered&&d<CUP.r-R+.003&&p.y<CUP.top-R&&p.y>CUP.bottom-R&&Math.hypot(v.x,v.y,v.z)<.55){
-    b.inside+=dt;if(b.inside>.13){if((level===1&&b.bounces===1)||(level===2&&b.reflections===1&&b.bounces===0)){complete(now,b);return}else{failBall(b,now,'wrong');removeBall(b);continue}}
-   }else b.inside=0;
-   if(b.hitFloor||p.y<R*.9||b.age>5)failBall(b,now,'miss');
-  }
-  if(Math.abs(p.x)>3.5||p.z>5||p.z<-3.2||p.y<-.3||b.age>MAX_AGE||(b.failed&&(b.age-b.failedAt>1.2||(p.y<R+.007&&Math.hypot(v.x,v.y,v.z)<.12))))removeBall(b);
- }
- showCount();
-}
+function physicsStep(now){const dt=1/480;world.step(dt);updateHangers(now,dt)}
 function frame(now){const dt=last?Math.min(.12,(now-last)/1000):0;last=now;
  if(state==='ready'||state==='flying'){
   $('time').textContent=fmt(Math.floor(now-startAt));
   if(activeBalls.length){acc+=dt;while(acc>=1/480&&(state==='ready'||state==='flying')){physicsStep(now);acc-=1/480;if(!activeBalls.length){acc=0;break}}}else acc=0;
-  if(!cameraMode&&!drag&&state!=='clear')$('hint').textContent=canThrow(now)?'連続投球OK！ 飛ばしたい方向へスワイプ':activeBalls.length>=maxObjects()?maxObjects()+(isHanger()?'本':'球')+'に到達 — 空きができると投球可能':'次の球を準備中';
+  if(!cameraMode&&!drag&&state!=='clear')$('hint').textContent=canThrow(now)?'連続投球OK！ 飛ばしたい方向へスワイプ':activeBalls.length>=maxObjects()?maxObjects()+'本'+'に到達 — 空きができると投球可能':'次の球を準備中';
  }
  if(state==='clear'&&now>=resetAt){state='result';show('end')}if(now>flashUntil)$('feedback').textContent='';render(dt);requestAnimationFrame(frame)}
 resetBall();
@@ -438,10 +390,10 @@ cv.addEventListener('pointerup',e=>{pointers.delete(e.pointerId);if(pinch){if(po
 cv.addEventListener('pointercancel',e=>{pointers.delete(e.pointerId);pinch=null;camDrag=null;drag=null;$('powerFill').style.width='0%'});
 cv.addEventListener('wheel',e=>{e.preventDefault();cameraZoom(Math.exp(-e.deltaY*.001))},{passive:false});
 $('viewMode').onclick=toggleView;$('camMode').onclick=()=>toggleCamera();$('camReset').onclick=cameraReset;$('camPlus').onclick=()=>cameraZoom(1.15);$('camMinus').onclick=()=>cameraZoom(1/1.15);
-$('start').onclick=$('retry').onclick=start;$('back').onclick=menu;$('menuBtn').onclick=()=>{menu();setMenuPage('stages')};
+$('start').onclick=$('retry').onclick=start;$('back').onclick=menu;$('menuBtn').onclick=menu;
 $('sound').onclick=()=>{saved.sound=!saved.sound;save();$('sound').textContent='音 '+(saved.sound?'ON':'OFF');$('sound').setAttribute('aria-pressed',String(saved.sound));if(saved.sound)beep(500)};
 $('history').onclick=()=>{state='records';const list=$('list');list.replaceChildren();if(!saved.history.length)list.textContent='まだクリア記録はありません。';for(const v of saved.history.slice(0,12)){const row=document.createElement('div');row.className='record';const a=document.createElement('span'),b=document.createElement('b');a.textContent=new Date(v.date).toLocaleDateString('ja-JP')+' / '+v.throws+'投';b.textContent=fmt(v.time);row.append(a,b);list.append(row)}show('records')};$('close').onclick=()=>{state='menu';show('menu');setMenuPage('detail')};
-$('share').onclick=async()=>{const text='TRICK SHOT ROOM / '+stageTitle()+' LV.'+levelStr()+' '+fmt(finalTime)+' でクリア！ '+throws+'投';try{if(navigator.share)await navigator.share({title:'TRICK SHOT ROOM',text,url:location.href});else{await navigator.clipboard.writeText(text+' '+location.href);$('share').textContent='コピーしました'}}catch{}};
+$('share').onclick=async()=>{const text='HANGER TOSS / '+stageTitle()+' LV.'+levelStr()+' '+fmt(finalTime)+' でクリア！ '+throws+'投';try{if(navigator.share)await navigator.share({title:'HANGER TOSS',text,url:location.href});else{await navigator.clipboard.writeText(text+' '+location.href);$('share').textContent='コピーしました'}}catch{}};
 
 let rankIdentity={token:crypto.randomUUID()+crypto.randomUUID(),name:'ゲスト'+Math.random().toString(36).slice(2,6)};
 try{const i=JSON.parse(localStorage.getItem('trick-shot-rank-id-v1'));if(i&&typeof i.token==='string'&&typeof i.name==='string')rankIdentity=i;localStorage.setItem('trick-shot-rank-id-v1',JSON.stringify(rankIdentity))}catch{}
@@ -458,5 +410,5 @@ async function flushRanks(){if(rankFlushing)return;rankFlushing=true;try{while(r
 $('rankName').value=rankIdentity.name;$('rankName').addEventListener('change',persistRankName);$('submitRank').onclick=()=>void flushRanks();window.addEventListener('online',()=>void flushRanks());window.addEventListener('focus',()=>void flushRanks());void flushRanks();
 
 
-$('stagePing').onclick=()=>selectStage('pingpong');$('stageHanger').onclick=()=>selectStage('hanger');$('toStages').onclick=()=>setMenuPage('stages');$('toLevels').onclick=()=>setMenuPage('levels');const params=new URLSearchParams(location.search);stage=params.get('stage')==='hanger'?'hanger':'pingpong';selectLevel(1);if(params.has('level')&&stageLevels()[Number(params.get('level'))]){selectLevel(Number(params.get('level')));setMenuPage('detail')}else setMenuPage('stages');requestAnimationFrame(frame);
+$('toLevels').onclick=()=>setMenuPage('levels');const params=new URLSearchParams(location.search);selectLevel(1);if(params.has('level')&&HLEVEL[Number(params.get('level'))]){selectLevel(Number(params.get('level')));setMenuPage('detail')}else setMenuPage('levels');requestAnimationFrame(frame);
 }catch(e){console.error(e);const p=document.querySelector('#menu .panel');p.textContent='3Dエンジンを読み込めませんでした。ネット接続やWebGLの設定を確認し、再読み込みしてください。';document.getElementById('menu').hidden=false;}</script></body></html>
