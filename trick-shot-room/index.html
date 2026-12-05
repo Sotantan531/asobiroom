@@ -169,10 +169,14 @@ function oneTurnSpin(forwardSpeed,turns=1){
  const travel=Math.min(1.8,Math.max(.38,-Math.log(1-Math.min(.95,fraction))/linearDecay));
  return turns*2*Math.PI*angularDecay/(1-Math.exp(-angularDecay*travel));
 }
+function hangerLaunchVelocity(heading,p){
+ const speed=isAtrium()?.70+p*.0105:1.15+p*.0105;
+ return {speed,x:heading[0]*speed,y:isAtrium()?.20+p*.003:1.5+p*.018,z:heading[1]*speed};
+}
 function makeHanger(heading,p){
  const body=new CANNON.Body({mass:.085,material:hangerMat,linearDamping:.045,angularDamping:.18,collisionFilterGroup:2,collisionFilterMask:1});const hookShapes=new Set();
  for(const part of hangerParts){const {s,mid,q,len}=part;const shape=new CANNON.Cylinder(s.r,s.r,len,8);body.addShape(shape,new CANNON.Vec3(mid.x,mid.y,mid.z),new CANNON.Quaternion(q.x,q.y,q.z,q.w));const joint=new CANNON.Sphere(s.r);body.addShape(joint,new CANNON.Vec3(...s.b));if(s.hook&&s!==hangerSegments[3]){hookShapes.add(shape);hookShapes.add(joint)}}
- const yaw=Math.atan2(-heading[1],heading[0]);body.quaternion.setFromAxisAngle(new CANNON.Vec3(0,1,0),yaw);body.position.set(START.x,START.y,START.z);const speed=isAtrium()?.70+p*.0105:1.15+p*.0105;body.velocity.set(heading[0]*speed,isAtrium()?.20+p*.003:1.5+p*.018,heading[1]*speed);
+ const yaw=Math.atan2(-heading[1],heading[0]);body.quaternion.setFromAxisAngle(new CANNON.Vec3(0,1,0),yaw);body.position.set(START.x,START.y,START.z);const velocity=hangerLaunchVelocity(heading,p);const speed=velocity.speed;body.velocity.set(velocity.x,velocity.y,velocity.z);
  // One counterclockwise revolution about the hanger's own face normal.
  // The normal points toward the default camera; release upright, finish upright.
  const spin=oneTurnSpin(heading[1]*speed,level>=2?2:1);
@@ -331,15 +335,44 @@ function camera(){const r=isAtrium()?5.65:isHanger()?(level===2?4.0:3.45):3.10,p
  leftWall.visible=!isAtrium()&&viewCamera.position.x>-3.05;rightWall.visible=!isAtrium()&&viewCamera.position.x<3.05;backWall.visible=!isAtrium()&&viewCamera.position.z<4.65;atriumLeftMesh.visible=isAtrium()&&viewCamera.position.x>-3.05;atriumRightMesh.visible=isAtrium()&&viewCamera.position.x<3.05;atriumBackMesh.visible=isAtrium()&&viewCamera.position.z<4.65;
 }
 function project(v){const p=new THREE.Vector3(...v).project(viewCamera);return [(p.x*.5+.5)*W,(.5-p.y*.5)*H,p.z]}
-function screenHeading(dx,dy){if(isAtrium()){const p=project([START.x,START.y,START.z]),target=project([0,ROD.y,ROD.z]),right=project([.20,ROD.y,ROD.z]);const ax=(right[0]-target[0])*5,ay=(target[1]-right[1])*5,bx=(target[0]-p[0])/(ROD.z-START.z),by=(p[1]-target[1])/(ROD.z-START.z),det=ax*by-ay*bx;if(Math.abs(det)>1e-5){const x=(dx*by-dy*bx)/det,z=(ax*dy-ay*dx)/det,n=Math.hypot(x,z);if(n>0&&Number.isFinite(n))return[x/n,z/n]}}const p=project([START.x,START.y,START.z]),px=project([START.x+.002,START.y,START.z]),pz=project([START.x,START.y,START.z+.002]);const ax=px[0]-p[0],az=pz[0]-p[0],bx=p[1]-px[1],bz=p[1]-pz[1],det=ax*bz-az*bx;const x=(dx*bz-dy*az)/det,z=(ax*dy-bx*dx)/det,n=Math.hypot(x,z);return n>0&&Number.isFinite(n)?[x/n,z/n]:[0,1]}
+// Convert the swipe bearing to a point on the target-height plane using the
+// actual perspective camera. Both the reference and the ray use the same plane.
+function atriumHeading(dx,dy){
+ const y=ROD.y+.10,origin=project([START.x,START.y+HOOK.y,START.z]),target=project([0,y,ROD.z]);
+ const n=Math.hypot(dx,dy);if(n<1e-6)return [0,1];
+ const span=Math.max(12,Math.hypot(target[0]-origin[0],target[1]-origin[1]));
+ const sx=origin[0]+dx/n*span,sy=origin[1]-dy/n*span;
+ const ray=new THREE.Raycaster();
+ ray.setFromCamera(new THREE.Vector2(2*sx/W-1,1-2*sy/H),viewCamera);
+ const t=(y-ray.ray.origin.y)/ray.ray.direction.y;
+ if(t>0&&Number.isFinite(t)&&t<60){
+  const x=ray.ray.origin.x+t*ray.ray.direction.x-START.x,z=ray.ray.origin.z+t*ray.ray.direction.z-START.z;
+  const len=Math.hypot(x,z);if(len>.001)return [x/len,z/len];
+ }
+ // A swipe beyond the horizon cannot meet the lower plane. Use camera
+ // horizontal axes rather than reversing a ray behind the camera.
+ const x=Math.cos(orbit.yaw)*dx-Math.sin(orbit.yaw)*dy,z=Math.sin(orbit.yaw)*dx+Math.cos(orbit.yaw)*dy;
+ const len=Math.hypot(x,z);return len>0?[x/len,z/len]:[0,1];
+}
+function screenHeading(dx,dy){if(isAtrium())return atriumHeading(dx,dy);const p=project([START.x,START.y,START.z]),px=project([START.x+.002,START.y,START.z]),pz=project([START.x,START.y,START.z+.002]);const ax=px[0]-p[0],az=pz[0]-p[0],bx=p[1]-px[1],bz=p[1]-pz[1],det=ax*bz-az*bx;const x=(dx*bz-dy*az)/det,z=(ax*dy-bx*dx)/det,n=Math.hypot(x,z);return n>0&&Number.isFinite(n)?[x/n,z/n]:[0,1]}
 function cameraZoom(k){orbit.zoom=Math.max(.65,Math.min(1.55,orbit.zoom*k));camera()}
-function cameraReset(){orbit.yaw=isAtrium()?-1.05:isHanger()?-.62:0;orbit.pitch=(isAtrium()?36:isHanger()?27:30)*Math.PI/180;orbit.zoom=1;camera()}
+function cameraReset(){orbit.yaw=isAtrium()?-.72:isHanger()?-.62:0;orbit.pitch=(isAtrium()?48:isHanger()?27:30)*Math.PI/180;orbit.zoom=1;camera()}
 function toggleCamera(on=!cameraMode){cameraMode=on;drag=null;camDrag=null;pointers.clear();pinch=null;$('camMode').setAttribute('aria-pressed',String(on));$('camMode').textContent=on?'✓ カメラ':'◉ カメラ';$('camExtra').hidden=!on;$('cameraTip').hidden=!on;$('powerFill').style.width='0%';$('hint').textContent=on?'ドラッグで視点を回転・もう一度押して投球':'飛ばしたい方向へスワイプ'}
 
 const overlay=document.createElement('canvas');overlay.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none';cv.after(overlay);const ox=overlay.getContext('2d');
 function resize(){W=Math.max(1,cv.clientWidth);H=Math.max(1,cv.clientHeight);renderer.setSize(W,H,false);ratio=Math.min(devicePixelRatio||1,1.7);overlay.width=Math.round(W*ratio);overlay.height=Math.round(H*ratio);ox.setTransform(ratio,0,0,ratio,0,0);camera()}new ResizeObserver(resize).observe(cv);resize();
 function render(dt){camera();const waiting=(state==='ready'||state==='flying'||state==='menu')&&activeBalls.length<maxObjects();readyMesh.visible=!isHanger()&&waiting;readyHanger.visible=isHanger()&&waiting;for(const b of activeBalls){b.mesh.position.copy(b.body.position);b.mesh.quaternion.copy(b.body.quaternion)}renderer.render(scene,viewCamera);ox.clearRect(0,0,W,H);const p=project(isHanger()?[0,ROD.y+.10,ROD.z]:[CUP.x,CUP.top+.105,CUP.z]);if(['ready','flying'].includes(state)&&p[2]<1){ox.fillStyle='#a91f2d';ox.strokeStyle='#fff8e9';ox.lineWidth=1.4;ox.beginPath();ox.moveTo(p[0]-6,p[1]-7);ox.lineTo(p[0]+6,p[1]-7);ox.lineTo(p[0],p[1]);ox.closePath();ox.fill();ox.stroke()}
- if(drag){ox.strokeStyle='#fff7d0ee';ox.lineWidth=3;ox.beginPath();ox.moveTo(drag.sx,drag.sy);ox.lineTo(drag.x,drag.y);ox.stroke()}
+ if(drag){ox.strokeStyle='#fff7d0ee';ox.lineWidth=3;ox.beginPath();ox.moveTo(drag.sx,drag.sy);ox.lineTo(drag.x,drag.y);ox.stroke();
+ if(isAtrium()){
+  const dx=(drag.x-drag.sx)*inputScale(),dy=(drag.sy-drag.y)*inputScale(),mag=Math.hypot(dx,dy);
+  if(mag>=12){
+   const strength=Math.max(18,Math.min(230,mag)),v=hangerLaunchVelocity(screenHeading(dx,dy),strength),p={...START},dt=1/480,damp=Math.pow(.955,dt),landingY=ROD.y-HOOK.y-.043;
+   const path=[project([p.x,p.y,p.z])];
+   for(let i=0;i<720;i++){v.x*=damp;v.y=v.y*damp-G*dt;v.z*=damp;p.x+=v.x*dt;p.y+=v.y*dt;p.z+=v.z*dt;if(i%18===0||p.y<=landingY)path.push(project([p.x,p.y,p.z]));if(p.y<=landingY)break}
+   ox.save();ox.setLineDash([5,5]);ox.strokeStyle='#ffda8b';ox.lineWidth=2.3;ox.beginPath();for(let i=0;i<path.length;i++){const q=path[i];if(i===0)ox.moveTo(q[0],q[1]);else ox.lineTo(q[0],q[1])}ox.stroke();ox.setLineDash([]);const last=path[path.length-1];ox.beginPath();ox.arc(last[0],last[1],5,0,Math.PI*2);ox.stroke();ox.restore();
+  }
+ }
+}
  for(const p of confetti){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=500*dt;p.life-=dt;ox.globalAlpha=Math.min(1,Math.max(0,p.life));ox.fillStyle=p.c;ox.fillRect(p.x,p.y,5,8)}ox.globalAlpha=1;confetti=confetti.filter(p=>p.life>0)
 }
 function physicsStep(now){
