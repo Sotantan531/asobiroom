@@ -329,13 +329,14 @@ function camera(){
 function project(v){const p=new THREE.Vector3(...v).project(viewCamera);return [(p.x*.5+.5)*W,(.5-p.y*.5)*H,p.z]}
 // Camera-relative horizontal control. Screen-right and screen-up are
 // orthonormal directions in the floor plane, independent of target height.
-// At the side-view default yaw=-pi/2 a right swipe is exactly world +Z;
+// The diagonal external views retain right-swipe forward at their default yaw;
 // at the thrower's eye default yaw=0 an up swipe is exactly world +Z.
 function cameraRelativeHeading(dx,dy,yaw){
  const co=Math.cos(yaw),si=Math.sin(yaw),x=-co*dx-si*dy,z=-si*dx+co*dy,n=Math.hypot(x,z);
  return n>1e-6?[x/n,z/n]:[0,1];
 }
-function screenHeading(dx,dy){if(isSideStage()||firstPerson)return cameraRelativeHeading(dx,dy,orbit.yaw);const p=project([START.x,START.y,START.z]),px=project([START.x+.002,START.y,START.z]),pz=project([START.x,START.y,START.z+.002]);const ax=px[0]-p[0],az=pz[0]-p[0],bx=p[1]-px[1],bz=p[1]-pz[1],det=ax*bz-az*bx;const x=(dx*bz-dy*az)/det,z=(ax*dy-bx*dx)/det,n=Math.hypot(x,z);return n>0&&Number.isFinite(n)?[x/n,z/n]:[0,1]}
+function defaultOrbitYaw(){return isAtrium()?-Math.PI/3:isHallway()?-Math.PI/4:-.62}
+function screenHeading(dx,dy){if(firstPerson)return cameraRelativeHeading(dx,dy,orbit.yaw);if(isSideStage())return cameraRelativeHeading(dx,dy,orbit.yaw-defaultOrbitYaw()-Math.PI/2);const p=project([START.x,START.y,START.z]),px=project([START.x+.002,START.y,START.z]),pz=project([START.x,START.y,START.z+.002]);const ax=px[0]-p[0],az=pz[0]-p[0],bx=p[1]-px[1],bz=p[1]-pz[1],det=ax*bz-az*bx;const x=(dx*bz-dy*az)/det,z=(ax*dy-bx*dx)/det,n=Math.hypot(x,z);return n>0&&Number.isFinite(n)?[x/n,z/n]:[0,1]}
 function cameraZoom(k){orbit.zoom=Math.max(.65,Math.min(1.55,orbit.zoom*k));camera()}
 function cameraReset(){
  if(firstPerson){
@@ -345,8 +346,8 @@ function cameraReset(){
   const releasePitch=Math.atan2(offset,behind),targetPitch=Math.atan2(START.y+offset-targetY,targetZ-START.z+behind);
   orbit.pitch=(releasePitch+targetPitch)/2;
  }else{
-  orbit.yaw=isSideStage()?-Math.PI/2:-.62;
-  orbit.pitch=(isHallway()?23:isAtrium()?28:27)*Math.PI/180;
+  orbit.yaw=defaultOrbitYaw();
+  orbit.pitch=(isHallway()?26:isAtrium()?40:27)*Math.PI/180;
  }
  orbit.zoom=1;camera();
 }
@@ -354,7 +355,7 @@ function toggleView(){
  firstPerson=!firstPerson;drag=null;camDrag=null;pointers.clear();pinch=null;
  $('powerFill').style.width='0%';$('viewMode').setAttribute('aria-pressed',String(firstPerson));$('viewMode').textContent=firstPerson?'俯瞰視点':'一人称視点';
  $('viewMode').setAttribute('aria-label',firstPerson?'外から見る視点に切り替え':'投げる人の目線に切り替え');
- cameraReset();$('hint').textContent=cameraMode?'ドラッグで視点操作':firstPerson?'上方向へスワイプで前へ投球':isSideStage()?'右方向へスワイプでラックへ':'飛ばしたい方向へスワイプ';
+ cameraReset();$('hint').textContent=cameraMode?'ドラッグで視点操作':firstPerson?'上方向へスワイプで前へ投球':isSideStage()?'初期視点では右スワイプで直進':'飛ばしたい方向へスワイプ';
 }
 function toggleCamera(on=!cameraMode){cameraMode=on;drag=null;camDrag=null;pointers.clear();pinch=null;$('camMode').setAttribute('aria-pressed',String(on));$('camMode').textContent=on?'✓ カメラ':'◉ カメラ';$('camExtra').hidden=!on;$('cameraTip').hidden=!on;$('powerFill').style.width='0%';$('hint').textContent=on?'ドラッグで視点を回転・もう一度押して投球':'飛ばしたい方向へスワイプ'}
 
