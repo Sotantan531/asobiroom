@@ -362,17 +362,6 @@ function toggleCamera(on=!cameraMode){cameraMode=on;drag=null;camDrag=null;point
 const overlay=document.createElement('canvas');overlay.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none';cv.after(overlay);const ox=overlay.getContext('2d');
 function resize(){W=Math.max(1,cv.clientWidth);H=Math.max(1,cv.clientHeight);renderer.setSize(W,H,false);ratio=Math.min(devicePixelRatio||1,1.7);overlay.width=Math.round(W*ratio);overlay.height=Math.round(H*ratio);ox.setTransform(ratio,0,0,ratio,0,0);camera()}new ResizeObserver(resize).observe(cv);resize();
 function render(dt){camera();const waiting=(state==='ready'||state==='flying'||state==='menu')&&activeBalls.length<maxObjects();readyMesh.visible=!isHanger()&&waiting;readyHanger.visible=isHanger()&&waiting;for(const b of activeBalls){b.mesh.position.copy(b.body.position);b.mesh.quaternion.copy(b.body.quaternion)}renderer.render(scene,viewCamera);ox.clearRect(0,0,W,H);const p=project(isHanger()?[0,ROD.y+.10,ROD.z]:[CUP.x,CUP.top+.105,CUP.z]);if(['ready','flying'].includes(state)&&p[2]<1){ox.fillStyle='#a91f2d';ox.strokeStyle='#fff8e9';ox.lineWidth=1.4;ox.beginPath();ox.moveTo(p[0]-6,p[1]-7);ox.lineTo(p[0]+6,p[1]-7);ox.lineTo(p[0],p[1]);ox.closePath();ox.fill();ox.stroke()}
- if(drag){ox.strokeStyle='#fff7d0ee';ox.lineWidth=3;ox.beginPath();ox.moveTo(drag.sx,drag.sy);ox.lineTo(drag.x,drag.y);ox.stroke();
- if(isAtrium()){
-  const dx=(drag.x-drag.sx)*inputScale(),dy=(drag.sy-drag.y)*inputScale(),mag=Math.hypot(dx,dy);
-  if(mag>=12){
-   const strength=Math.max(18,Math.min(230,mag)),v=hangerLaunchVelocity(screenHeading(dx,dy),strength),p={...START},dt=1/480,damp=Math.pow(.955,dt),landingY=ROD.y-HOOK.y-.043;
-   const path=[project([p.x,p.y,p.z])];
-   for(let i=0;i<720;i++){v.x*=damp;v.y=v.y*damp-G*dt;v.z*=damp;p.x+=v.x*dt;p.y+=v.y*dt;p.z+=v.z*dt;if(i%18===0||p.y<=landingY)path.push(project([p.x,p.y,p.z]));if(p.y<=landingY)break}
-   ox.save();ox.setLineDash([5,5]);ox.strokeStyle='#ffda8b';ox.lineWidth=2.3;ox.beginPath();for(let i=0;i<path.length;i++){const q=path[i];if(i===0)ox.moveTo(q[0],q[1]);else ox.lineTo(q[0],q[1])}ox.stroke();ox.setLineDash([]);const last=path[path.length-1];ox.beginPath();ox.arc(last[0],last[1],5,0,Math.PI*2);ox.stroke();ox.restore();
-  }
- }
-}
  for(const p of confetti){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=500*dt;p.life-=dt;ox.globalAlpha=Math.min(1,Math.max(0,p.life));ox.fillStyle=p.c;ox.fillRect(p.x,p.y,5,8)}ox.globalAlpha=1;confetti=confetti.filter(p=>p.life>0)
 }
 function physicsStep(now){
