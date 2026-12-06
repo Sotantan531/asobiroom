@@ -6,7 +6,7 @@ async function api(req,env,u){
   const stage=u.searchParams.get('stage'),level=Number(u.searchParams.get('level')),kind=u.searchParams.get('kind');
   if(!(stage==='hanger'&&Number.isInteger(level)&&level>=0&&level<=10)||!['time','throws'].includes(kind))return json({error:'invalid parameters'},400);
   const table=kind==='throws'?'attempt_records':'records',order=kind==='throws'?'throws ASC,time_ms ASC':'time_ms ASC,throws ASC';
-  const q=level===0?await env.RANKS.prepare('SELECT MAX(name) AS name,SUM(time_ms) AS time_ms,SUM(throws) AS throws,MAX(created_at) AS created_at FROM '+table+' WHERE stage=? AND level BETWEEN 1 AND 10 GROUP BY player HAVING COUNT(DISTINCT level)=10 ORDER BY '+order+',created_at ASC LIMIT 50').bind(stage).all():await env.RANKS.prepare('SELECT name,time_ms,throws,created_at FROM '+table+' WHERE stage=? AND level=? ORDER BY '+order+',created_at ASC LIMIT 50').bind(stage,level).all();
+  const q=level===0?await env.RANKS.prepare('SELECT MAX(r.name) AS name,SUM(r.time_ms) AS time_ms,SUM(a.throws) AS throws,MAX(MAX(r.created_at,a.created_at)) AS created_at FROM records r JOIN attempt_records a ON a.player=r.player AND a.stage=r.stage AND a.level=r.level WHERE r.stage=? AND r.level BETWEEN 1 AND 10 GROUP BY r.player HAVING COUNT(DISTINCT r.level)=10 ORDER BY '+order+',created_at ASC LIMIT 50').bind(stage).all():await env.RANKS.prepare('SELECT name,time_ms,throws,created_at FROM '+table+' WHERE stage=? AND level=? ORDER BY '+order+',created_at ASC LIMIT 50').bind(stage,level).all();
   return json({records:q.results||[]});
  }
  if(req.method!=='POST')return json({error:'method not allowed'},405);
