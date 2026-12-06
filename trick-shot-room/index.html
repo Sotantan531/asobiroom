@@ -117,7 +117,7 @@ function setBody(b,on){if(on&&!world.bodies.includes(b))world.addBody(b);else if
 const extraRooms=new Map(),extraFloorBodies=new Set();
 const roomMetal=mat('#8e9a9b',.38);const warmPlaster=mat('#e9e3d8'),linen=mat('#f5f0e7'),walnut=mat('#967354'),ash=mat('#c8ae8d'),brass=mat('#b49c65',.35),blueTile=mat('#c5d4d3'),blueTrim=mat('#637c7c'),slate=mat('#889593'),fabric=mat('#d9d8c7'),plantGreen=mat('#648766'),plantLight=mat('#92ab78');
 function makeRoom(id,width,z0,z1,height,style,build){
- const m0=scene.children.length,b0=world.bodies.length,edges=[];
+ const m0=scene.children.length,b0=world.bodies.length,edges=[],cutaway=[];
  const floorMaterial=style==='tile'?blueTile:style==='stone'?stone:ash;
  const floor=obstacle(-width/2,-.10,z0,width,.10,z1-z0,floorMaterial);extraFloorBodies.add(floor);
  const gridMat=style==='wood'?walnut:groutMat;
@@ -132,10 +132,10 @@ function makeRoom(id,width,z0,z1,height,style,build){
  function potAt(x,z,y=0){const pot=new THREE.Mesh(new THREE.CylinderGeometry(.19,.14,.29,16),mat('#b77e65'));pot.position.set(x,y+.145,z);pot.castShadow=true;scene.add(pot);for(let j=0;j<7;j++){const a=j*2.4,leaf=new THREE.Mesh(new THREE.SphereGeometry(.13,9,7),j%2?plantGreen:plantLight);leaf.scale.set(.72,1.6,.42);leaf.position.set(x+Math.cos(a)*.15,y+.36+(j%3)*.10,z+Math.sin(a)*.15);leaf.rotation.z=Math.cos(a)*.7;leaf.castShadow=true;scene.add(leaf)}}
  function cabinet(x,y,z,w,h,d,m=ash){obstacle(x,y,z,w,h,d,m);for(let i=0;i<3;i++){cube(x+.035,y+.03+i*(h-.06)/3,z-.018,w-.07,(h-.06)/3-.018,.025,linen);cube(x+w*.5-.065,y+.10+i*(h-.06)/3,z-.035,.13,.023,.04,brass)}}
  function light(x,y,z){const lamp=cube(x-.20,y-.065,z-.20,.40,.065,.40,new THREE.MeshStandardMaterial({color:'#fff1d7',emissive:'#f2cf9b',emissiveIntensity:.6}),false);edges.push({side:0,limit:y,meshes:[lamp]});return lamp}
- build({floor,left,right,back,edges,door,wallWindow,potAt,cabinet,light,width,z0,z1,height});
+ build({floor,left,right,back,edges,cutaway,door,wallWindow,potAt,cabinet,light,width,z0,z1,height});
  const meshes=scene.children.slice(m0),bodies=world.bodies.slice(b0);
  for(const m of meshes)m.visible=false;for(const b of bodies)world.removeBody(b);
- extraRooms.set(id,{meshes,bodies,edges,back,z1,floor});
+ extraRooms.set(id,{meshes,bodies,edges,cutaway,back,z1,floor});
 }
 makeRoom(5,5.6,-3.2,4.3,4.1,'wood',({wallWindow,potAt,cabinet,light,edges})=>{
  // Wide staircase with a real .9m landing and two side balustrades.
@@ -149,20 +149,20 @@ makeRoom(5,5.6,-3.2,4.3,4.1,'wood',({wallWindow,potAt,cabinet,light,edges})=>{
  }
  wallWindow(-.95,2.40,4.17,1.9,1.2);cabinet(1.65,0,2.90,.88,.78,.52);potAt(-2.13,3.45);light(0,4.0,1.1);
 });
-makeRoom(6,6.0,-3.3,4.8,3.1,'wood',({wallWindow,cabinet,potAt,light,door,edges})=>{
+makeRoom(6,6.0,-3.3,4.8,3.1,'wood',({wallWindow,cabinet,potAt,light,door,edges,cutaway})=>{
  // The partition has an actual collision-free 1.48m doorway.
  const z=.32,opening=1.48,h=2.72;
  const parts=[];
  for(const [x,w] of [[-3,(6-opening)/2],[opening/2,(6-opening)/2]]){obstacle(x,0,z,w,3.1,.13,linen);parts.push(scene.children[scene.children.length-1])}
- obstacle(-opening/2,h,z,opening,3.1-h,.13,linen);parts.push(scene.children[scene.children.length-1]);
+ obstacle(-opening/2,h,z,opening,3.1-h,.13,linen);parts.push(scene.children[scene.children.length-1]);for(const mesh of parts){mesh.material=mesh.material.clone();cutaway.push({mesh,mode:'partition'})}
  cube(-opening/2-.045,0,z-.04,.045,h+.06,.21,walnut);cube(opening/2,0,z-.04,.045,h+.06,.21,walnut);cube(-opening/2-.045,h,z-.04,opening+.09,.055,.21,walnut);
  // Door swung open alongside the partition, outside the projectile opening.
  obstacle(.79,.035,z+.14,1.12,2.53,.065,ash);cube(1.73,1.05,z+.09,.045,.11,.06,brass);
  cabinet(-2.7,0,-2.3,1.30,.8,.44);potAt(2.27,-1.8);wallWindow(-1.08,1.25,4.65,2.16,1.18);cabinet(-2.68,0,3.65,1.15,.92,.53);potAt(2.32,3.8);light(0,3.02,-1.55);light(0,3.02,2.6);
 });
-makeRoom(7,4.7,-3.0,3.8,2.08,'wood',({wallWindow,cabinet,potAt,light,edges,width})=>{
- obstacle(-width/2,1.98,-2.35,width,.14,5.6,linen);const ceiling=scene.children[scene.children.length-1];edges.push({side:0,limit:1.98,meshes:[ceiling]});
- for(const z of [-1.9,-.05,1.75,3.1]){obstacle(-width/2,1.91,z,width,.10,.15,walnut);edges.push({side:0,limit:1.91,meshes:[scene.children[scene.children.length-1]]})}
+makeRoom(7,4.7,-3.0,3.8,2.08,'wood',({wallWindow,cabinet,potAt,light,edges,cutaway,width})=>{
+ obstacle(-width/2,1.98,-2.35,width,.14,5.6,linen);const ceiling=scene.children[scene.children.length-1];ceiling.material=ceiling.material.clone();cutaway.push({mesh:ceiling,mode:'ceiling'});
+ for(const z of [-1.9,-.05,1.75,3.1]){obstacle(-width/2,1.91,z,width,.10,.15,walnut);const beam=scene.children[scene.children.length-1];beam.material=beam.material.clone();cutaway.push({mesh:beam,mode:'beam'})}
  wallWindow(-1.00,.80,3.67,2,1.0);cabinet(-2.08,0,2.5,.98,.70,.55);potAt(1.84,2.73);light(0,1.97,-1.0);light(0,1.97,2.5);
 });
 makeRoom(8,6.2,-3.0,4.3,3.1,'tile',({wallWindow,cabinet,potAt,light,door})=>{
@@ -469,14 +469,14 @@ function camera(){
  }
  viewCamera.aspect=W/Math.max(1,H);viewCamera.zoom=1;viewCamera.fov=firstPerson?58:44;viewCamera.updateProjectionMatrix();viewCamera.updateMatrixWorld(true);
  let fit=1;
- if(!firstPerson){for(const p of [new THREE.Vector3(START.x,START.y,START.z),...spec.targets.map(t=>new THREE.Vector3(t[0],1.52+t[1],t[2]))]){p.project(viewCamera);fit=Math.min(fit,.76/Math.max(.001,Math.abs(p.x)),.65/Math.max(.001,Math.abs(p.y)))}}else{
+ if(!firstPerson){for(const p of [new THREE.Vector3(START.x,START.y,START.z),...spec.targets.map(t=>new THREE.Vector3(t[0],1.52+t[1],t[2])),...(level===8?[-.76,.76].map(x=>new THREE.Vector3(x,ROD.y,ROD.z)):[])]){p.project(viewCamera);fit=Math.min(fit,.76/Math.max(.001,Math.abs(p.x)),.65/Math.max(.001,Math.abs(p.y)))}}else{
   // Keep a stable lens while the player looks around, rather than auto-zooming.
   fit=1;
  }
  viewCamera.zoom=Math.max(.3,fit*orbit.zoom);viewCamera.updateProjectionMatrix();
  leftWall.visible=!isSideStage()&&viewCamera.position.x>-3.05;rightWall.visible=!isSideStage()&&viewCamera.position.x<3.05;backWall.visible=!isSideStage()&&viewCamera.position.z<4.65;atriumLeftMesh.visible=isAtrium()&&viewCamera.position.x>-3.05;atriumRightMesh.visible=isAtrium()&&viewCamera.position.x<3.05;atriumBackMesh.visible=isAtrium()&&viewCamera.position.z<4.65;
  const hall=isHallway(),showLeft=hall&&viewCamera.position.x>-1.31,showRight=hall&&viewCamera.position.x<1.31;hallLeftMesh.visible=showLeft;hallRightMesh.visible=showRight;for(const m of hallLeftDecor)m.visible=showLeft;for(const m of hallRightDecor)m.visible=showRight;hallEndMesh.visible=hall&&viewCamera.position.z<7.2;hallCeilingMesh.visible=hall&&viewCamera.position.y<3.29;for(const m of hallLights)m.visible=hall&&viewCamera.position.y<3.29;
- const room=extraRooms.get(level);if(room){const pos=viewCamera.position;for(const e of room.edges){const visible=e.side<0?pos.x>e.limit:e.side>0?pos.x<e.limit:pos.y<e.limit;for(const m of e.meshes)m.visible=visible}room.back.visible=pos.z<room.z1}
+ const room=extraRooms.get(level);if(room){const pos=viewCamera.position;for(const e of room.edges){const visible=e.side<0?pos.x>e.limit:e.side>0?pos.x<e.limit:pos.y<e.limit;for(const m of e.meshes)m.visible=visible}room.back.visible=pos.z<room.z1;for(const c of room.cutaway){const ghost=c.mode==='partition'?!firstPerson&&pos.z<.32:pos.y>1.91;const opacity=ghost?(c.mode==='ceiling'?.12:c.mode==='beam'?.32:.22):1;if(c.mesh.material.opacity!==opacity){c.mesh.material.opacity=opacity;c.mesh.material.transparent=ghost;c.mesh.material.depthWrite=!ghost;c.mesh.material.needsUpdate=true;c.mesh.castShadow=!ghost}}}
 }
 function project(v){const p=new THREE.Vector3(...v).project(viewCamera);return [(p.x*.5+.5)*W,(.5-p.y*.5)*H,p.z]}
 function defaultOrbitYaw(){return STAGE_SPEC[level].yaw}
