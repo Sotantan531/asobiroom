@@ -3,7 +3,7 @@
 @media(max-width:370px){header{left:8px;right:8px}.brand{font-size:15px}.dev{display:none}.tool{padding:8px 7px;font-size:12px}}.camera-tools{position:absolute;right:12px;bottom:max(90px,calc(env(safe-area-inset-bottom) + 80px));z-index:4;display:flex;flex-direction:column;gap:6px;align-items:flex-end}.camera-tools button{min-width:46px;min-height:42px}.camera-tools button[aria-pressed=true]{background:#f8d387;color:#21352c;border-color:#f8d387}.camera-tools .cam-extra{display:flex;gap:4px}.camera-tools .cam-extra[hidden]{display:none}.camera-tools .cam-extra button{font-size:13px}#cameraTip{background:#203332dd;color:#fff;padding:6px 8px;border-radius:8px;font-size:11px;max-width:165px;text-align:right}#cameraTip[hidden]{display:none}#rankName{width:100%;border:1px solid #ffffff40;background:#101f20;color:#fff;border-radius:10px;padding:11px;font:inherit;box-sizing:border-box;margin-top:3px}.ranktabs{display:flex;gap:6px;justify-content:center}.ranktabs button[aria-pressed=true]{background:#f8d387;color:#21352c}.rankrow{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:8px;align-items:center;text-align:left;padding:10px 0;border-bottom:1px solid #ffffff18;font-size:13px}.rankrow b{overflow-wrap:anywhere}.rankrow .metric{text-align:right;font-variant-numeric:tabular-nums}.rankrow small{display:block;color:#b9c9c0}.rankrow.mine{color:#f8d387}#winningBall{color:#f8d387;font-weight:800}.leveltabs{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:0 0 13px}.leveltabs button{padding:8px;text-align:left}.leveltabs b{display:block;font-size:22px}.leveltabs span{font-size:10px;letter-spacing:.04em}.leveltabs button[aria-pressed=true]{background:#f8d387;color:#21352c;border-color:#f8d387}.leveltabs button[hidden]{display:none}.leveltabs:has(#lv2[hidden]){grid-template-columns:1fr}#stagePing,#stageHanger{font-size:13px}#stageHanger{white-space:nowrap}#menu .panel{width:min(100%,520px);text-align:left}#menu .sub{line-height:1.45}.menu-kicker{font-size:10px;letter-spacing:.15em;font-weight:850;color:#e8c582}.stagecards,.levelcards{display:grid;gap:9px;margin:12px 0}.stagecard,.levelcard{width:100%;text-align:left;background:#ffffff08;border:1px solid #ffffff26;border-radius:16px;padding:14px;display:grid;gap:7px}.stagecard:hover,.levelcard:hover{background:#ffffff17}.stage-top,.level-top{display:flex;align-items:center;gap:10px}.stage-icon{font-size:29px;width:45px;text-align:center}.stagecard b,.levelcard b{font-size:17px}.stagecard small,.levelcard small{color:#b4c7bb;line-height:1.4}.arrow{margin-left:auto;color:#f8d387}.lvnum{font-size:11px;letter-spacing:.1em;color:#e8c582;font-weight:800}.metrics,.detailmetrics{display:grid;grid-template-columns:1.45fr 1fr;gap:8px}.metricbox{background:#0b201d66;border-radius:10px;padding:7px 9px;min-width:0}.metricbox small{font-size:9px;letter-spacing:.08em;display:block;color:#b4c7bb}.metricbox strong{font-size:clamp(14px,4vw,19px);font-variant-numeric:tabular-nums;color:#f6e4b9;white-space:nowrap}.levelcard.cleared{border-color:#b6ce9f75}.status{font-size:10px;color:#b8d9a9;margin-left:auto}.status.uncleared{color:#9caea3}.menu-back{min-height:38px;background:none;border:0;padding:5px 0;color:#f8d387;font-weight:800}.menu-heading{margin:6px 0 2px;font-size:25px;letter-spacing:-.03em}.namebox{margin:13px 0 0}.namebox label{font-size:11px;color:#b4c7bb}.detailmetrics{margin:12px 0}#menu [hidden]{display:none!important}#menu .primary{margin-top:10px}@media(max-height:490px){.stagecard,.levelcard{padding:9px;gap:5px}.stagecards,.levelcards{gap:6px;margin:7px 0}.menu-heading{font-size:21px}.metricbox{padding:4px 7px}}
 </style></head><body><main id="app"><canvas id="view" aria-label="ハンガー投げの3Dチャレンジ"></canvas><header><a class="brand" href="https://asobiroom.net/"><span class="logo">▣</span>asobiroom <span class="dev">DEV</span></a><div><button id="sound" class="tool" aria-pressed="true">音 ON</button> <button id="menuBtn" class="tool">メニュー</button></div></header><div class="hud"><div class="tile"><div class="small">TIME ATTACK</div><div class="time" id="time">00:00.000</div><div class="small">BEST <b id="best">--:--.---</b></div></div><div class="tile"><div class="small">THROWS</div><b id="throws">0</b><div class="small" id="hitLabel" style="margin-top:5px">HOOK (判定中)</div><b id="bounce">未成功</b><div class="small" id="countLabel" style="margin-top:5px">HANGERS</div><b id="ballCount">0 / 5</b></div></div><div class="challenge" id="challenge">LEVEL 01　ハンガーをラックに掛けろ！</div><div id="feedback"></div><div class="camera-tools"><button id="viewMode" class="tool" aria-pressed="false" aria-label="投げる人の目線に切り替え">一人称視点</button><button id="camMode" class="tool" aria-pressed="false" aria-label="カメラ操作モード">◉ カメラ</button><div class="cam-extra" id="camExtra" hidden><button id="camMinus" class="tool" aria-label="ズームアウト">−</button><button id="camPlus" class="tool" aria-label="ズームイン">＋</button><button id="camReset" class="tool">視点リセット</button></div><span id="cameraTip" hidden>ドラッグで視点を操作<br>ピンチ・＋−でズーム</span></div><div id="controls"><div id="powerBar"><div id="powerFill"></div></div><span class="pill" id="hint">飛ばしたい方向へスワイプ</span></div>
 <section class="screen" id="menu"><div class="panel">
-<div id="levelPage"><span class="tag">3D HANGER CHALLENGE / DEV</span><h1>HANGER<br>TOSS</h1><p class="sub">回転するハンガーをラックに掛けろ！</p><div class="menu-kicker" id="hangerProgress">0 / 4 CLEAR</div><div id="levelCards" class="levelcards"></div></div>
+<div id="levelPage"><span class="tag">3D HANGER CHALLENGE / DEV</span><h1>HANGER<br>TOSS</h1><p class="sub">回転するハンガーをラックに掛けろ！</p><div class="menu-kicker" id="hangerProgress">0 / 10 CLEAR</div><div id="totalSummary" class="detailmetrics"></div><button id="totalRank" class="secondary">全10レベル 総合ランキング</button><div id="levelCards" class="levelcards"></div></div>
 <div id="detailPage" hidden><button class="menu-back" id="toLevels">‹ レベル選択</button><div class="menu-kicker" id="detailStage"></div><h2 id="levelTitle" class="menu-heading"></h2><p id="levelDescription" class="sub"></p><div class="detailmetrics" id="detailMetrics"></div><button class="primary" id="start">タイムアタック開始</button><button class="secondary" id="leaderboard">オンラインランキング</button><button class="secondary" id="history">自分の記録</button><p class="rules">画面を飛ばしたい方向へスワイプ。長さで強さを変えられます。カメラで自由に視点を変更できます。<strong id="ruleText"></strong><span id="ruleTail"></span></p></div>
 <div class="namebox"><label for="rankName">ランキング名（クリア時に自動登録）</label><input id="rankName" maxlength="20" autocomplete="nickname" placeholder="ニックネーム"></div>
 </div></section>
@@ -13,7 +13,8 @@ const THREE=await import('https://cdn.jsdelivr.net/npm/three@0.170.0/build/three
 const CANNON=await import('https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js');
 const G=9.81,START={x:0,y:1.12,z:-1.12};
 const $=id=>document.getElementById(id),cv=$('view');const stage='hanger';let level=1;const stageTitle=()=>'HANGER TOSS',isAtrium=()=>level===3,isHallway=()=>level===4,isSideStage=()=>level>=3;
-const HLEVEL={1:{title:'HOOK SHOT',desc:'1.94m先のラックへ、反時計回り1回転。',challenge:'ハンガーをラックに掛けろ！'},2:{title:'DOUBLE SPIN',desc:'2.74m先のラックへ、反時計回り2回転。',challenge:'遠くのラックへダブルスピン！'},3:{title:'ATRIUM DROP',desc:'吹き抜けの玄関。2階から1階へ落下しながら2回転。',challenge:'2階から1階のラックへ！'},4:{title:'LONG HALLWAY',desc:'長い廊下の5.60m先へ。反時計回り3回転のロングショット。',challenge:'5.60m先のラックに掛けろ！'}};
+const HLEVEL={1:{title:'HOOK SHOT',desc:'1.94m先のラックへ、反時計回り1回転。',challenge:'ハンガーをラックに掛けろ！'},2:{title:'DOUBLE SPIN',desc:'2.74m先のラックへ、反時計回り2回転。',challenge:'遠くのラックへダブルスピン！'},3:{title:'ATRIUM DROP',desc:'吹き抜けの玄関。2階から1階へ落下しながら2回転。',challenge:'2階から1階のラックへ！'},4:{title:'LONG HALLWAY',desc:'長い廊下の5.60m先へ。反時計回り3回転のロングショット。',challenge:'5.60m先のラックに掛けろ！'},5:{title:'UPSTAIRS',desc:'階段下から上の踊り場へ。高いラックを狙う上向きショット。',challenge:'階段上のラックへ！'},6:{title:'THROUGH THE DOOR',desc:'開いたドアを抜け、隣の部屋のラックへ。',challenge:'ドアの向こうへ！'},7:{title:'LOW CEILING',desc:'低い梁と天井の下を通す低軌道ショット。',challenge:'低い軌道でラックへ！'},8:{title:'MOVING TARGET',desc:'ランドリールームで左右に移動するラックを狙う。',challenge:'動くラックに掛けろ！'},9:{title:'TRIPLE HOOK',desc:'高さと距離の違う3台に順番に掛ける。',challenge:'3台すべてに掛けろ！'},10:{title:'EXTREME SHOT',desc:'大型吹き抜けの2階から5.6m先の1階へ。',challenge:'高所からロングショット！'}};
+const STAGE_SPEC={1:{start:[0,1.12,-1.12],targets:[[0,0,.82]],spin:1,r:3.45,pivot:1.17,yaw:-.62,pitch:27},2:{start:[0,1.12,-1.12],targets:[[0,0,1.62]],spin:2,r:4,pivot:1.17,yaw:-.62,pitch:27},3:{start:[0,3.86,-.96],targets:[[0,0,1.02]],spin:2,r:5.65,pivot:2.54,yaw:-Math.PI/3,pitch:40},4:{start:[0,1.12,-1.12],targets:[[0,0,4.48]],spin:3,r:7.5,pivot:1.52,yaw:-Math.PI/4,pitch:26},5:{start:[0,1.12,-1.6],targets:[[0,.90,2.0]],spin:2,r:6.4,pivot:1.95,yaw:-.88,pitch:32},6:{start:[0,1.12,-1.65],targets:[[0,0,2.35]],spin:2,r:6.4,pivot:1.40,yaw:-.92,pitch:36},7:{start:[0,1.12,-1.4],targets:[[0,0,1.25]],spin:1,r:4.9,pivot:1.10,yaw:-.87,pitch:31},8:{start:[0,1.12,-1.4],targets:[[0,0,1.90]],spin:2,r:5.7,pivot:1.35,yaw:-.65,pitch:30},9:{start:[0,1.12,-1.7],targets:[[-1.45,0,.65],[0,.22,1.65],[1.45,.44,2.65]],spin:2,r:7.1,pivot:1.45,yaw:-.72,pitch:36},10:{start:[0,4.15,-1.25],targets:[[0,0,4.35]],spin:3,r:8.4,pivot:2.7,yaw:-.90,pitch:38}};
 const levelStr=()=>String(level).padStart(2,'0'),key=(s=stage,n=level)=>'trick-shot-room-hanger-0'+n+'-v1';
 const stageLevels=()=>HLEVEL;
 function readSaved(s=stage,n=level){let v={best:null,bestThrows:null,history:[],sound:true};try{const a=JSON.parse(localStorage.getItem(key(s,n)));if(a&&Array.isArray(a.history))v={...v,...a};const audio=localStorage.getItem('trick-shot-sound');if(audio!==null)v.sound=audio==='true'}catch{}const tries=v.history.map(x=>x.throws).filter(x=>Number.isInteger(x)&&x>0);if(Number.isInteger(v.bestThrows)&&v.bestThrows>0)tries.push(v.bestThrows);v.bestThrows=tries.length?Math.min(...tries):null;return v}
@@ -21,18 +22,18 @@ let saved=readSaved();function save(){try{localStorage.setItem(key(),JSON.string
 let menuPage='levels';
 function recordsMarkup(record){return '<div class="metricbox"><small>BEST TIME</small><strong>'+fmt(record.best)+'</strong></div><div class="metricbox"><small>MIN THROWS</small><strong>'+(record.bestThrows==null?'--':record.bestThrows+' 回')+'</strong></div>'}
 function renderLevelCards(){const list=$('levelCards');list.replaceChildren();for(const [n,v] of Object.entries(stageLevels())){const rec=readSaved(stage,Number(n));const btn=document.createElement('button');btn.className='levelcard'+(rec.best!=null?' cleared':'');btn.innerHTML='<div class="level-top"><span class="lvnum">LEVEL '+String(n).padStart(2,'0')+'</span><span class="status '+(rec.best!=null?'':'uncleared')+'">'+(rec.best!=null?'✓ CLEAR':'未クリア')+'</span><span class="arrow">›</span></div><b>'+v.title+'</b><small>'+v.desc+'</small><div class="metrics">'+recordsMarkup(rec)+'</div>';btn.onclick=()=>{selectLevel(Number(n));setMenuPage('detail')};list.append(btn)}}
-function setMenuPage(page){menuPage=page;$('levelPage').hidden=page==='detail';$('detailPage').hidden=page!=='detail';if(page!=='detail'){const nums=Object.keys(HLEVEL);$('hangerProgress').textContent=nums.filter(n=>readSaved(stage,+n).best!=null).length+' / '+nums.length+' CLEAR';renderLevelCards()}else $('detailMetrics').innerHTML=recordsMarkup(saved);$('menu').querySelector('.panel').scrollTop=0}
-function selectLevel(n){if(state!=='menu'||!HLEVEL[n])return;level=n;saved=readSaved();resetBall();setRoom(n);rackGroup.visible=true;setRackDistance(n===4?4.48:n===3?1.02:n===2?1.62:.82);for(const b of rackBodies)setBody(b,true);START.y=n===3?3.86:1.12;START.z=n===3?-.96:-1.12;readyHanger.position.set(START.x,START.y,START.z);const v=HLEVEL[n];$('detailStage').textContent='HANGER TOSS / LEVEL '+levelStr();$('ruleTail').textContent='。連続投球OK！ 同時に最大5本まで。';$('countLabel').textContent='HANGERS';$('levelTitle').textContent='LEVEL '+levelStr()+'　'+v.title;$('levelDescription').textContent=v.desc;$('challenge').textContent='LEVEL '+levelStr()+'　'+v.challenge;$('ruleText').textContent='フックが掛かったまま2往復揺れるか、安定して停止すればクリア';$('hitLabel').textContent='HOOK (判定中)';$('clearTag').textContent='LEVEL '+levelStr()+' CLEAR';$('clearTitle').textContent=v.title+'!';$('rankLevel').textContent='LEVEL '+levelStr();$('historyTitle').textContent='LEVEL '+levelStr()+' / この端末の自己ベスト・履歴';$('best').textContent=fmt(saved.best);$('bounce').textContent='未成功';$('sound').textContent='音 '+(saved.sound?'ON':'OFF');$('sound').setAttribute('aria-pressed',String(saved.sound));countsShown=-1;showCount();cameraReset()}
+function setMenuPage(page){menuPage=page;$('levelPage').hidden=page==='detail';$('detailPage').hidden=page!=='detail';if(page!=='detail'){const nums=Object.keys(HLEVEL);$('hangerProgress').textContent=nums.filter(n=>readSaved(stage,+n).best!=null).length+' / '+nums.length+' CLEAR';renderLevelCards();const rs=nums.map(n=>readSaved(stage,+n)),all=rs.every(r=>r.best!=null&&r.bestThrows!=null);$('totalSummary').innerHTML=recordsMarkup({best:all?rs.reduce((s,r)=>s+r.best,0):null,bestThrows:all?rs.reduce((s,r)=>s+r.bestThrows,0):null})}else $('detailMetrics').innerHTML=recordsMarkup(saved);$('menu').querySelector('.panel').scrollTop=0}
+function selectLevel(n){if(state!=='menu'||!HLEVEL[n])return;level=n;saved=readSaved();resetBall();setRoom(n);const spec=STAGE_SPEC[n];[START.x,START.y,START.z]=spec.start;resetTargets();readyHanger.position.set(START.x,START.y,START.z);const v=HLEVEL[n];$('detailStage').textContent='HANGER TOSS / LEVEL '+levelStr();$('ruleTail').textContent='。連続投球OK！ 同時に最大5本まで。';$('countLabel').textContent='HANGERS';$('levelTitle').textContent='LEVEL '+levelStr()+'　'+v.title;$('levelDescription').textContent=v.desc;$('challenge').textContent='LEVEL '+levelStr()+'　'+v.challenge;$('ruleText').textContent=(n===9?'3台を左から順に攻略。':'')+'フックが掛かったまま2往復揺れるか、安定して停止すればクリア';$('hitLabel').textContent='HOOK (判定中)';$('clearTag').textContent='LEVEL '+levelStr()+' CLEAR';$('clearTitle').textContent=v.title+'!';$('rankLevel').textContent='LEVEL '+levelStr();$('historyTitle').textContent='LEVEL '+levelStr()+' / この端末の自己ベスト・履歴';$('best').textContent=fmt(saved.best);$('bounce').textContent='未成功';$('sound').textContent='音 '+(saved.sound?'ON':'OFF');$('sound').setAttribute('aria-pressed',String(saved.sound));countsShown=-1;showCount();cameraReset()}
 
 const fmt=n=>n==null?'--:--.---':String(Math.floor(n/60000)).padStart(2,'0')+':'+String(Math.floor(n/1000)%60).padStart(2,'0')+'.'+String(Math.floor(n)%1000).padStart(3,'0');
 let state='menu',ball={...START},startAt=0,elapsed=0,throws=0,resetAt=0,drag=null,last=0,acc=0,W=1,H=1,ratio=1,faces=[],ac=null,flashUntil=0,finalTime=0,confetti=[];
 function beep(f,type='sine',dur=.13,delay=0){if(!saved.sound)return;try{ac??=new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume().catch(()=>{});const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+delay;o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*.72,t+dur);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.12,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+dur+.01)}catch{}}
 function show(id){for(const k of ['menu','end','records','ranks'])$(k).hidden=k!==id}
 function feedback(t,ms=700){$('feedback').textContent=t;flashUntil=performance.now()+ms}
-function ready(){resetBall();ball={...START};drag=null;state='ready';$('bounce').textContent='未成功';$('hint').textContent=cameraMode?'ドラッグで視点を回転・もう一度押して投球':'飛ばしたい方向へスワイプ';$('powerFill').style.width='0%'}
+function ready(){resetBall();resetTargets();ball={...START};drag=null;state='ready';$('bounce').textContent='未成功';$('hint').textContent=cameraMode?'ドラッグで視点を回転・もう一度押して投球':'飛ばしたい方向へスワイプ';$('powerFill').style.width='0%'}
 function start(){persistRankName();completedRecord=null;toggleCamera(false);throws=0;elapsed=0;acc=0;startAt=performance.now();$('throws').textContent='0';$('time').textContent=fmt(0);$('feedback').textContent='';show('');ready();beep(490)}
-function menu(){toggleCamera(false);state='menu';drag=null;resetBall();ball={...START};$('feedback').textContent='';$('time').textContent=fmt(0);$('throws').textContent='0';$('bounce').textContent='未成功';$('powerFill').style.width='0%';show('menu');setMenuPage('levels')}
-let completedRecord=null;function complete(now,winner){drag=null;camDrag=null;pointers.clear();$('powerFill').style.width='0%';finalTime=Math.round(now-startAt);state='clear';const pb=saved.best==null||finalTime<saved.best;if(pb)saved.best=finalTime;saved.bestThrows=saved.bestThrows==null?throws:Math.min(saved.bestThrows,throws);saved.history.unshift({time:finalTime,throws,date:Date.now()});saved.history=saved.history.slice(0,50);save();$('best').textContent=fmt(saved.best);$('time').textContent=fmt(finalTime);$('result').textContent=fmt(finalTime);$('pb').textContent=pb?'NEW PERSONAL BEST!':'BEST '+fmt(saved.best);$('attempts').textContent='総試行回数 '+throws+' 回';$('winningBall').textContent=winner.shot+' 投目'+'のハンガーが掛かった！';completedRecord={time_ms:finalTime,throws,stage,level};$('submitRank').hidden=true;$('rankStatus').textContent='ランキングに自動登録中…';queueRank(completedRecord);feedback('SHOT '+winner.shot+' — CLEAR! ✦',1100);[523,659,784,1047].forEach((f,i)=>beep(f,'sine',.3,i*.07));resetAt=now+950;confetti=Array.from({length:75},()=>({x:W*.5,y:H*.38,vx:(Math.random()-.5)*400,vy:-Math.random()*280-20,c:['#ffd77f','#df5a57','#fff','#7dd9c5'][Math.floor(Math.random()*4)],life:1.5+Math.random()}))}
+function menu(){toggleCamera(false);state='menu';drag=null;resetBall();resetTargets();ball={...START};$('feedback').textContent='';$('time').textContent=fmt(0);$('throws').textContent='0';$('bounce').textContent='未成功';$('powerFill').style.width='0%';show('menu');setMenuPage('levels')}
+let completedRecord=null;function complete(now,winner){drag=null;camDrag=null;pointers.clear();$('powerFill').style.width='0%';finalTime=Math.round(now-startAt);state='clear';const pb=saved.best==null||finalTime<saved.best;if(pb)saved.best=finalTime;saved.bestThrows=saved.bestThrows==null?throws:Math.min(saved.bestThrows,throws);saved.history.unshift({time:finalTime,throws,date:Date.now()});saved.history=saved.history.slice(0,50);save();$('best').textContent=fmt(saved.best);$('time').textContent=fmt(finalTime);$('result').textContent=fmt(finalTime);$('pb').textContent=pb?'NEW PERSONAL BEST!':'BEST '+fmt(saved.best);$('attempts').textContent='総試行回数 '+throws+' 回';$('winningBall').textContent=level===9?'3台すべて成功！':winner.shot+' 投目のハンガーが掛かった！';completedRecord={time_ms:finalTime,throws,stage,level};$('submitRank').hidden=true;$('rankStatus').textContent='ランキングに自動登録中…';queueRank(completedRecord);feedback('SHOT '+winner.shot+' — CLEAR! ✦',1100);[523,659,784,1047].forEach((f,i)=>beep(f,'sine',.3,i*.07));resetAt=now+950;confetti=Array.from({length:75},()=>({x:W*.5,y:H*.38,vx:(Math.random()-.5)*400,vy:-Math.random()*280-20,c:['#ffd77f','#df5a57','#fff','#7dd9c5'][Math.floor(Math.random()*4)],life:1.5+Math.random()}))}
 function miss(now,reason){state='miss';resetAt=now+450;feedback(reason==='wrong'?'1バウンド必須！':'もう一度！',450);$('hint').textContent='次のボールを準備中';beep(160,'triangle',.12)}
 
 const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:false,powerPreference:'high-performance'});
@@ -113,24 +114,146 @@ const hallLights=[];for(let z=-1.8;z<7.0;z+=2.2){const light=cube(-.20,3.20,z,.4
 const hallMeshes=scene.children.slice(hallMeshStart),hallBodies=world.bodies.slice(hallBodyStart);
 for(const m of hallMeshes)m.visible=false;for(const b of hallBodies)world.removeBody(b);
 function setBody(b,on){if(on&&!world.bodies.includes(b))world.addBody(b);else if(!on&&world.bodies.includes(b))world.removeBody(b)}
-function setRoom(n){const atrium=n===3,hall=n===4;for(const m of livingMeshes)m.visible=!atrium&&!hall;for(const b of livingBodies)setBody(b,!atrium&&!hall);for(const m of atriumMeshes)m.visible=atrium;for(const b of atriumBodies)setBody(b,atrium);for(const m of hallMeshes)m.visible=hall;for(const b of hallBodies)setBody(b,hall);setBody(floorBody,!hall);sunlight.position.set(-2.8,atrium?7.3:hall?6.0:4.4,hall?2.6:1.5);sunlight.target.position.set(0,0,hall?2.0:0);Object.assign(sunlight.shadow.camera,{left:hall?-6:-4,right:hall?6:4,top:hall?6:4,bottom:hall?-6:-4,far:atrium||hall?16:10});sunlight.shadow.camera.updateProjectionMatrix()}
+const extraRooms=new Map(),extraFloorBodies=new Set();
+const roomMetal=mat('#8e9a9b',.38);const warmPlaster=mat('#e9e3d8'),linen=mat('#f5f0e7'),walnut=mat('#967354'),ash=mat('#c8ae8d'),brass=mat('#b49c65',.35),blueTile=mat('#c5d4d3'),blueTrim=mat('#637c7c'),slate=mat('#889593'),fabric=mat('#d9d8c7'),plantGreen=mat('#648766'),plantLight=mat('#92ab78');
+function makeRoom(id,width,z0,z1,height,style,build){
+ const m0=scene.children.length,b0=world.bodies.length,edges=[];
+ const floorMaterial=style==='tile'?blueTile:style==='stone'?stone:ash;
+ const floor=obstacle(-width/2,-.10,z0,width,.10,z1-z0,floorMaterial);extraFloorBodies.add(floor);
+ const gridMat=style==='wood'?walnut:groutMat;
+ for(let x=-width/2+.32;x<width/2;x+=style==='wood'?.32:.60)cube(x,.001,z0,.003,.001,z1-z0,gridMat,false);
+ for(let z=z0+.65;z<z1;z+=style==='wood'?1.3:.60)cube(-width/2,.002,z,width,.001,.003,gridMat,false);
+ function side(x,side){obstacle(x,0,z0,.10,height,z1-z0,warmPlaster);const meshes=[scene.children[scene.children.length-1]];const inner=side<0?x+.10:x-.025;meshes.push(cube(inner,0,z0,.025,.10,z1-z0,walnut,false));edges.push({side,limit:side<0?x+.11:x-.01,meshes});return meshes}
+ const left=side(-width/2-.10,-1),right=side(width/2,1);
+ obstacle(-width/2,0,z1,width,height,.10,warmPlaster);const back=scene.children[scene.children.length-1];
+ const backDecor=[];
+ function wallWindow(x,y,z,w,h){cube(x-.06,y-.06,z,w+.12,h+.12,.08,ash,false);cube(x,y,z-.03,w,h,.05,glassBlue,false);cube(x+w*.5-.025,y,z-.055,.05,h,.045,linen,false);cube(x,y+h*.5-.02,z-.055,w,.04,.045,linen,false)}
+ function door(x,y,z,w=1,h=2.15){cube(x-.055,y,z,w+.11,h+.07,.08,walnut,false);cube(x,y+.025,z-.035,w,h,.06,ash,false);cube(x+w-.13,y+.94,z-.08,.06,.12,.065,brass,false)}
+ function potAt(x,z,y=0){const pot=new THREE.Mesh(new THREE.CylinderGeometry(.19,.14,.29,16),mat('#b77e65'));pot.position.set(x,y+.145,z);pot.castShadow=true;scene.add(pot);for(let j=0;j<7;j++){const a=j*2.4,leaf=new THREE.Mesh(new THREE.SphereGeometry(.13,9,7),j%2?plantGreen:plantLight);leaf.scale.set(.72,1.6,.42);leaf.position.set(x+Math.cos(a)*.15,y+.36+(j%3)*.10,z+Math.sin(a)*.15);leaf.rotation.z=Math.cos(a)*.7;leaf.castShadow=true;scene.add(leaf)}}
+ function cabinet(x,y,z,w,h,d,m=ash){obstacle(x,y,z,w,h,d,m);for(let i=0;i<3;i++){cube(x+.035,y+.03+i*(h-.06)/3,z-.018,w-.07,(h-.06)/3-.018,.025,linen);cube(x+w*.5-.065,y+.10+i*(h-.06)/3,z-.035,.13,.023,.04,brass)}}
+ function light(x,y,z){const lamp=cube(x-.20,y-.065,z-.20,.40,.065,.40,new THREE.MeshStandardMaterial({color:'#fff1d7',emissive:'#f2cf9b',emissiveIntensity:.6}),false);edges.push({side:0,limit:y,meshes:[lamp]});return lamp}
+ build({floor,left,right,back,edges,door,wallWindow,potAt,cabinet,light,width,z0,z1,height});
+ const meshes=scene.children.slice(m0),bodies=world.bodies.slice(b0);
+ for(const m of meshes)m.visible=false;for(const b of bodies)world.removeBody(b);
+ extraRooms.set(id,{meshes,bodies,edges,back,z1,floor});
+}
+makeRoom(5,5.6,-3.2,4.3,4.1,'wood',({wallWindow,potAt,cabinet,light,edges})=>{
+ // Wide staircase with a real .9m landing and two side balustrades.
+ for(let i=0;i<6;i++){const z=-.25+i*.36,y=(i+1)*.15;obstacle(-1.17,y-.15,z,2.34,.15,.38,ash);cube(-1.20,y-.035,z-.025,2.4,.035,.40,walnut)}
+ obstacle(-1.18,.72,1.89,2.36,.18,1.95,oak);
+ for(const x of [-1.16,1.12]){
+  for(let i=0;i<6;i++)cube(x,(i+1)*.15,-.18+i*.36,.045,.85,.045,iron);
+  const rail=cube(x,.8,-.20,.065,.065,2.35,oak);rail.position.y=1.30;rail.rotation.x=-Math.atan2(.90,2.1);
+  for(const z of [2.0,2.7,3.4])cube(x,.90,z,.045,.85,.045,iron);
+  cube(x,1.73,1.95,.065,.07,1.9,oak);
+ }
+ wallWindow(-.95,2.40,4.17,1.9,1.2);cabinet(1.65,0,2.90,.88,.78,.52);potAt(-2.13,3.45);light(0,4.0,1.1);
+});
+makeRoom(6,6.0,-3.3,4.8,3.1,'wood',({wallWindow,cabinet,potAt,light,door,edges})=>{
+ // The partition has an actual collision-free 1.48m doorway.
+ const z=.32,opening=1.48,h=2.72;
+ const parts=[];
+ for(const [x,w] of [[-3,(6-opening)/2],[opening/2,(6-opening)/2]]){obstacle(x,0,z,w,3.1,.13,linen);parts.push(scene.children[scene.children.length-1])}
+ obstacle(-opening/2,h,z,opening,3.1-h,.13,linen);parts.push(scene.children[scene.children.length-1]);
+ cube(-opening/2-.045,0,z-.04,.045,h+.06,.21,walnut);cube(opening/2,0,z-.04,.045,h+.06,.21,walnut);cube(-opening/2-.045,h,z-.04,opening+.09,.055,.21,walnut);
+ // Door swung open alongside the partition, outside the projectile opening.
+ obstacle(.79,.035,z+.14,1.12,2.53,.065,ash);cube(1.73,1.05,z+.09,.045,.11,.06,brass);
+ cabinet(-2.7,0,-2.3,1.30,.8,.44);potAt(2.27,-1.8);wallWindow(-1.08,1.25,4.65,2.16,1.18);cabinet(-2.68,0,3.65,1.15,.92,.53);potAt(2.32,3.8);light(0,3.02,-1.55);light(0,3.02,2.6);
+});
+makeRoom(7,4.7,-3.0,3.8,2.08,'wood',({wallWindow,cabinet,potAt,light,edges,width})=>{
+ obstacle(-width/2,1.98,-2.35,width,.14,5.6,linen);const ceiling=scene.children[scene.children.length-1];edges.push({side:0,limit:1.98,meshes:[ceiling]});
+ for(const z of [-1.9,-.05,1.75,3.1]){obstacle(-width/2,1.91,z,width,.10,.15,walnut);edges.push({side:0,limit:1.91,meshes:[scene.children[scene.children.length-1]]})}
+ wallWindow(-1.00,.80,3.67,2,1.0);cabinet(-2.08,0,2.5,.98,.70,.55);potAt(1.84,2.73);light(0,1.97,-1.0);light(0,1.97,2.5);
+});
+makeRoom(8,6.2,-3.0,4.3,3.1,'tile',({wallWindow,cabinet,potAt,light,door})=>{
+ // Laundry cabinets, washers and baskets.
+ cabinet(-2.93,0,2.90,1.25,.88,.65,blueTrim);cabinet(1.70,0,2.96,1.20,.94,.66,linen);
+ for(const x of [-2.88,-2.20]){obstacle(x,.04,3.63,.62,.84,.58,linen);const ring=new THREE.Mesh(new THREE.TorusGeometry(.206,.026,10,32),roomMetal);ring.position.set(x+.31,.46,3.621);scene.add(ring);const pane=new THREE.Mesh(new THREE.CircleGeometry(.18,24),mat('#70858b',.38));pane.position.set(x+.31,.46,3.615);pane.rotation.y=Math.PI;scene.add(pane);cube(x+.06,.75,3.611,.22,.065,.025,blueTrim,false)}
+ for(let i=0;i<4;i++)cube(1.88,.98+i*.045,3.25,.56,.04,.32,i%2?fabric:blueTile);
+ wallWindow(-.97,1.57,4.16,1.94,1.04);potAt(2.59,.45);light(0,3.02,1.4);cube(-1.45,.007,.95,2.9,.012,1.8,mat('#d6dfd9'),false);
+ // Inlaid metal track provides a readable motion reference.
+ for(const z of [1.58,2.22])cube(-1.66,.018,z,3.32,.015,.035,roomMetal,false);
+});
+makeRoom(9,7.3,-3.2,4.8,3.4,'stone',({wallWindow,cabinet,potAt,light})=>{
+ // Distinct raised platforms under the middle and far racks.
+ obstacle(-.79,0,1.08,1.58,.22,1.13,ash);obstacle(.66,0,2.05,1.58,.44,1.26,walnut);
+ cube(-.78,.223,1.09,1.56,.006,1.11,linen,false);cube(.67,.443,2.06,1.56,.006,1.24,linen,false);
+ wallWindow(-2.75,1.54,4.66,2.05,1.28);wallWindow(.70,1.54,4.66,2.05,1.28);
+ cabinet(-3.35,0,3.58,1.02,.84,.57);cabinet(2.24,0,3.58,1.08,.84,.57);potAt(-2.96,.45);potAt(2.97,1.08);
+ for(let i=0;i<3;i++)light(-2+i*2,3.33,1.55);
+});
+makeRoom(10,7.5,-3.4,7.0,6.2,'stone',({wallWindow,cabinet,potAt,light,door,edges})=>{
+ // Double-height foyer, upper gallery and a long open landing zone.
+ obstacle(-3.75,2.85,-3.4,7.5,.20,1.68,oak);
+ obstacle(-3.75,3.05,-1.77,7.5,.045,.07,walnut);
+ for(let i=0;i<=18;i++)obstacle(-3.65+i*.40,3.05,-1.79,.035,.93,.035,iron);
+ obstacle(-3.75,3.98,-1.81,7.5,.07,.105,oak);
+ for(let i=0;i<17;i++){const z=3.4-i*.29,y=(i+1)*3.05/17;obstacle(2.72,y-.18,z,.88,.18,.31,ash);if(i%3===0)cube(2.74,y,z+.06,.04,.80,.04,iron)}
+ const rail=cube(2.74,.9,-1.24,.065,.07,5.4,oak);rail.position.set(2.77,2.44,1.10);rail.rotation.x=Math.atan2(3.05,4.64);
+ door(-.97,0,6.86,1.94,2.64);wallWindow(-1.63,3.45,6.86,3.26,2.00);cabinet(-3.45,0,5.55,1.30,.91,.58);potAt(3.05,5.88);potAt(-2.98,1.90);
+ for(const x of [-1.2,1.2]){cube(x-.014,5.25,2.6,.028,.90,.028,iron);const lamp=new THREE.Mesh(new THREE.CylinderGeometry(.12,.28,.23,24),mat('#d6c4a1',.4));lamp.position.set(x,5.20,2.6);scene.add(lamp)}
+ cube(-1.6,.006,5.68,3.2,.012,.74,mat('#a6b2ac'),false);
+});
+function setRoom(n){
+ const atrium=n===3,hall=n===4,extra=n>=5;
+ for(const m of livingMeshes)m.visible=!atrium&&!hall&&!extra;for(const b of livingBodies)setBody(b,!atrium&&!hall&&!extra);
+ for(const m of atriumMeshes)m.visible=atrium;for(const b of atriumBodies)setBody(b,atrium);
+ for(const m of hallMeshes)m.visible=hall;for(const b of hallBodies)setBody(b,hall);
+ for(const [id,room] of extraRooms){for(const m of room.meshes)m.visible=id===n;for(const b of room.bodies)setBody(b,id===n)}
+ setBody(floorBody,!hall&&!extra);
+ sunlight.position.set(-3,atrium||n===10?8.5:hall||extra?6.0:4.4,hall||extra?2.6:1.5);sunlight.target.position.set(0,0,hall||extra?1.8:0);const k=hall||extra?7:4;Object.assign(sunlight.shadow.camera,{left:-k,right:k,top:k,bottom:-k,far:atrium||hall||extra?20:10});sunlight.shadow.camera.updateProjectionMatrix();
+}
 /* HANGER TOSS: physical compound hanger with an open hook, not a solid triangle. */
-const ROD={y:1.52,z:.82,half:.59,r:.013},HOOK={x:0,y:.19,r:.063,wire:.007};
-const rackGroup=new THREE.Group();rackGroup.visible=false;scene.add(rackGroup);
-const rackBodies=[],rackMat=new CANNON.Material('hanger rack'),hangerMat=new CANNON.Material('hanger');
+const ROD={x:0,y:1.52,z:.82,half:.59,r:.013,vx:0},HOOK={x:0,y:.19,r:.063,wire:.007};
+let rackGroup=null,rackBodies=[],rodBody=null;const rackMat=new CANNON.Material('hanger rack'),hangerMat=new CANNON.Material('hanger');
 world.addContactMaterial(new CANNON.ContactMaterial(hangerMat,rackMat,{restitution:.12,friction:.42,contactEquationStiffness:1e8,contactEquationRelaxation:4}));
 world.addContactMaterial(new CANNON.ContactMaterial(hangerMat,floorMat,{restitution:.16,friction:.4}));
 const steel=new THREE.MeshStandardMaterial({color:'#9ba7a9',metalness:.65,roughness:.3}),hangerWood=mat('#b57943',.48),hookSilver=new THREE.MeshStandardMaterial({color:'#c8cfd0',metalness:.62,roughness:.3});
-function rackTube(a,b,r,material=steel){
- const av=new THREE.Vector3(...a),bv=new THREE.Vector3(...b),d=bv.clone().sub(av),mid=av.clone().add(bv).multiplyScalar(.5),q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),d.clone().normalize());
- const mesh=new THREE.Mesh(new THREE.CylinderGeometry(r,r,d.length(),16),material);mesh.position.copy(mid);mesh.quaternion.copy(q);mesh.castShadow=true;mesh.receiveShadow=true;rackGroup.add(mesh);
- const body=new CANNON.Body({mass:0,material:rackMat,shape:new CANNON.Cylinder(r,r,d.length(),16)});body.position.copy(mid);body.quaternion.set(q.x,q.y,q.z,q.w);rackBodies.push(body);return body;
+const rackPool=[],placedHangers=[];let targetIndex=0,motionTime=0;
+function buildRack(){
+ const group=new THREE.Group(),bodies=[];group.visible=false;scene.add(group);
+ function tube(a,b,r,material=steel){
+  const av=new THREE.Vector3(...a),bv=new THREE.Vector3(...b),d=bv.clone().sub(av),mid=av.clone().add(bv).multiplyScalar(.5),q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),d.clone().normalize());
+  const mesh=new THREE.Mesh(new THREE.CylinderGeometry(r,r,d.length(),16),material);mesh.position.copy(mid);mesh.quaternion.copy(q);mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);
+  const body=new CANNON.Body({mass:0,material:rackMat,shape:new CANNON.Cylinder(r,r,d.length(),16)});body.position.copy(mid);body.quaternion.set(q.x,q.y,q.z,q.w);bodies.push(body);return body;
+ }
+ const rod=tube([-.59,1.52,0],[.59,1.52,0],.013);
+ for(const x of [-.59,.59]){tube([x,.06,0],[x,1.52,0],.019);tube([x,.055,-.32],[x,.055,.32],.019);for(const z of [-.32,.32])tube([x,.025,z],[x,.08,z],.032,dark)}
+ tube([-.59,.11,0],[.59,.11,0],.014);
+ return {group,bodies,rod,base:bodies.map(b=>b.position.clone()),x:0,y:0,z:0};
 }
-const rodBody=rackTube([-ROD.half,ROD.y,ROD.z],[ROD.half,ROD.y,ROD.z],ROD.r);
-for(const x of [-ROD.half,ROD.half]){rackTube([x,.06,ROD.z],[x,ROD.y,ROD.z],.019);rackTube([x,.055,ROD.z-.32],[x,.055,ROD.z+.32],.019);for(const z of [ROD.z-.32,ROD.z+.32])rackTube([x,.025,z],[x,.08,z],.032,dark)}
-rackTube([-ROD.half,.11,ROD.z],[ROD.half,.11,ROD.z],.014);
-const rackBaseZ=.82;const rackBasePositions=rackBodies.map(b=>b.position.z);
-function setRackDistance(z){ROD.z=z;rackGroup.position.z=z-rackBaseZ;for(let i=0;i<rackBodies.length;i++){rackBodies[i].position.z=rackBasePositions[i]+z-rackBaseZ;rackBodies[i].aabbNeedsUpdate=true}world.broadphase.dirty=true}
+for(let i=0;i<3;i++)rackPool.push(buildRack());
+function placeRack(r,x,y,z,on,moving=false){
+ r.x=x;r.y=y;r.z=z;r.group.position.set(x,y,z);r.group.visible=on;
+ for(let i=0;i<r.bodies.length;i++){const body=r.bodies[i],p=r.base[i];body.type=moving?CANNON.Body.KINEMATIC:CANNON.Body.STATIC;body.position.set(p.x+x,p.y+y,p.z+z);body.velocity.set(0,0,0);body.angularVelocity.set(0,0,0);body.aabbNeedsUpdate=true;body.updateMassProperties();setBody(body,on)}
+ world.broadphase.dirty=true;
+}
+function activateRack(i){targetIndex=i;const r=rackPool[i];rackGroup=r.group;rackBodies=r.bodies;rodBody=r.rod;ROD.x=r.x;ROD.y=1.52+r.y;ROD.z=r.z;ROD.vx=0;}
+function resetTargets(){
+ for(const m of placedHangers.splice(0))scene.remove(m);
+ motionTime=0;const specs=STAGE_SPEC[level].targets;
+ for(let i=0;i<rackPool.length;i++){const t=specs[i]||[0,0,0];placeRack(rackPool[i],...t,i<specs.length,level===8&&i===0)}
+ activateRack(0);
+ if(level===9)$('challenge').textContent='LEVEL 09　ラック 1 / 3';
+ else $('challenge').textContent='LEVEL '+levelStr()+'　'+HLEVEL[level].challenge;
+}
+function advanceRack(now,b){
+ if(level!==9||targetIndex>=2){complete(now,b);return}
+ const model=b.mesh.clone(true);model.position.copy(b.body.position);model.quaternion.copy(b.body.quaternion);scene.add(model);placedHangers.push(model);
+ // Completed target is locked; next target is highlighted. Clear in-flight
+ // attempts so they cannot count against the newly activated target.
+ for(const shot of [...activeBalls])removeBall(shot);
+ activateRack(targetIndex+1);countsShown=-1;showCount();$('challenge').textContent='LEVEL 09　ラック '+(targetIndex+1)+' / 3';$('bounce').textContent=targetIndex+' / 3 成功';feedback(targetIndex+' / 3 HOOK!',800);beep(780,'triangle',.15);
+}
+function moveRack(dt){
+ if(level!==8)return;
+ const r=rackPool[0],next=.76*Math.sin((motionTime+dt)*Math.PI*2/5.8),vx=(next-r.x)/dt;
+ for(const body of r.bodies)body.velocity.set(vx,0,0);
+ ROD.vx=vx;motionTime+=dt;
+}
+function syncMovingRack(){
+ if(level!==8)return;const r=rackPool[0];r.x=r.rod.position.x;r.group.position.x=r.x;ROD.x=r.x;
+}
 const hangerSegments=[];
 function seg(a,b,r,hook=false){hangerSegments.push({a,b,r,hook})}
 seg([-.19,-.09,0],[0,.085,0],.012);seg([0,.085,0],[.19,-.09,0],.012);seg([-.19,-.09,0],[.19,-.09,0],.009);
@@ -153,8 +276,17 @@ function oneTurnSpin(forwardSpeed,turns=1){
  return turns*2*Math.PI*angularDecay/(1-Math.exp(-angularDecay*travel));
 }
 function hangerLaunchVelocity(heading,p){
- const speed=isHallway()?1.6+p*.024:isAtrium()?.70+p*.0105:1.15+p*.0105;
- return {speed,x:heading[0]*speed,y:isHallway()?1.5+p*.020:isAtrium()?.20+p*.003:1.5+p*.018,z:heading[1]*speed};
+ let speed,vy;
+ switch(level){
+  case 5:speed=1.5+p*.015;vy=2.6+p*.016;break;
+  case 6:speed=1.5+p*.019;vy=1.5+p*.017;break;
+  case 7:speed=1.2+p*.026;vy=1.30+p*.0055;break;
+  case 8:speed=1.2+p*.015;vy=1.5+p*.018;break;
+  case 9:speed=1.4+p*.019;vy=1.5+p*.018;break;
+  case 10:speed=1.2+p*.027;vy=.20+p*.003;break;
+  default:speed=isHallway()?1.6+p*.024:isAtrium()?.70+p*.0105:1.15+p*.0105;vy=isHallway()?1.5+p*.020:isAtrium()?.20+p*.003:1.5+p*.018;
+ }
+ return {speed,x:heading[0]*speed,y:vy,z:heading[1]*speed};
 }
 function makeHanger(heading,p){
  const body=new CANNON.Body({mass:.085,material:hangerMat,linearDamping:.045,angularDamping:.18,collisionFilterGroup:2,collisionFilterMask:1});const hookShapes=new Set();
@@ -162,7 +294,7 @@ function makeHanger(heading,p){
  const yaw=Math.atan2(-heading[1],heading[0]);body.quaternion.setFromAxisAngle(new CANNON.Vec3(0,1,0),yaw);body.position.set(START.x,START.y,START.z);const velocity=hangerLaunchVelocity(heading,p);const speed=velocity.speed;body.velocity.set(velocity.x,velocity.y,velocity.z);
  // One counterclockwise revolution about the hanger's own face normal.
  // The normal points toward the default camera; release upright, finish upright.
- const spin=oneTurnSpin(heading[1]*speed,level===4?3:level>=2?2:1);
+ const spin=oneTurnSpin(heading[1]*speed,STAGE_SPEC[level].spin);
  body.angularVelocity.set(Math.sin(yaw)*spin,0,Math.cos(yaw)*spin);
  body.updateMassProperties();world.addBody(body);
  const mesh=hangerPrototype.clone(true);mesh.position.copy(body.position);mesh.quaternion.copy(body.quaternion);scene.add(mesh);return {body,mesh,hookShapes};
@@ -179,11 +311,11 @@ const tipClear=Math.max(0,HOOK.wire+ROD.r-.003),gapMargin=Math.min(.49,tipClear/
 const escapeReach=Math.max(...[gapMargin,1-gapMargin].map(t=>Math.hypot(mouthA[0]+gapX*t,mouthA[1]+gapY*t)))+.003;
 function hookState(body){
  const center=body.pointToWorldFrame(new CANNON.Vec3(HOOK.x,HOOK.y,0));
- const closestX=Math.max(-ROD.half,Math.min(ROD.half,center.x));
+ const closestX=Math.max(ROD.x-ROD.half,Math.min(ROD.x+ROD.half,center.x));
  const dist=Math.hypot(center.x-closestX,center.y-ROD.y,center.z-ROD.z);
  const base=body.pointToLocalFrame(new CANNON.Vec3(closestX,ROD.y,ROD.z));
  const axis=body.vectorToLocalFrame(new CANNON.Vec3(1,0,0));
- const offset=Math.abs(axis.z)>.18?Math.max(-ROD.half-closestX,Math.min(ROD.half-closestX,-base.z/axis.z)):0;
+ const offset=Math.abs(axis.z)>.18?Math.max(ROD.x-ROD.half-closestX,Math.min(ROD.x+ROD.half-closestX,-base.z/axis.z)):0;
  const x=base.x+axis.x*offset,y=base.y+axis.y*offset,z=base.z+axis.z*offset;
  const depth=(gapX*(y-mouthA[1])-gapY*(x-mouthA[0]))/gapLength;
  const radial=Math.hypot(x-HOOK.x,y-HOOK.y);
@@ -208,9 +340,9 @@ function hookGeometry(body,g){
  let barGap=Infinity,postGap=Infinity;
  for(const local of hookPoints){
   const p=body.pointToWorldFrame(new CANNON.Vec3(...local));
-  const x=Math.max(-ROD.half,Math.min(ROD.half,p.x));
+  const x=Math.max(ROD.x-ROD.half,Math.min(ROD.x+ROD.half,p.x));
   barGap=Math.min(barGap,Math.hypot(p.x-x,p.y-ROD.y,p.z-ROD.z));
-  for(const end of [-ROD.half,ROD.half]){
+  for(const end of [ROD.x-ROD.half,ROD.x+ROD.half]){
    const y=Math.max(ROD.y-.30,Math.min(ROD.y,p.y));
    postGap=Math.min(postGap,Math.hypot(p.x-end,p.y-y,p.z-ROD.z));
   }
@@ -225,12 +357,12 @@ function swingPhase(b,g,dt,evidence){
  const down=ROD.y-p.y,z=p.z-ROD.z,r2=down*down+z*z,theta=Math.atan2(z,down),rate=r2>.002?(down*v.z+z*v.y)/r2:0;
  const t=b.swing||(b.swing={dir:0,peak:null,anchor:null,halves:0,bad:0,rest:0,restAnchor:null,restGap:0});
  const seated=evidence.seated&&!b.hitFloor,holding=evidence.holding&&!b.hitFloor;
- const speed=Math.hypot(v.x,v.y,v.z),spin=Math.hypot(av.x,av.y,av.z);
+ const speed=Math.hypot(v.x-ROD.vx,v.y,v.z),spin=Math.hypot(av.x,av.y,av.z);
  const plausibleRest=holding&&speed<.35&&spin<2.8;
  if(plausibleRest){
   t.restGap=0;
-  if(!t.restAnchor)t.restAnchor={x:p.x,y:p.y,z:p.z,qx:q.x,qy:q.y,qz:q.z,qw:q.w};
-  const r=t.restAnchor,travel=Math.hypot(p.x-r.x,p.y-r.y,p.z-r.z),dot=Math.abs(q.x*r.qx+q.y*r.qy+q.z*r.qz+q.w*r.qw),angle=2*Math.acos(Math.min(1,dot));
+  if(!t.restAnchor)t.restAnchor={x:p.x-ROD.x,y:p.y,z:p.z,qx:q.x,qy:q.y,qz:q.z,qw:q.w};
+  const r=t.restAnchor,travel=Math.hypot(p.x-ROD.x-r.x,p.y-r.y,p.z-r.z),dot=Math.abs(q.x*r.qx+q.y*r.qy+q.z*r.qz+q.w*r.qw),angle=2*Math.acos(Math.min(1,dot));
   if(travel>REST_POS||angle>REST_ANGLE){t.rest=0;t.restAnchor=null}
   else t.rest+=dt;
  }else{
@@ -294,12 +426,12 @@ function updateHangers(now,dt){
     b.failed=false;b.failedAt=0;
     if(holding||seated)b.hold+=dt;
     const verified=swingPhase(b,g,dt,{holding,seated});
-    if(verified){complete(now,b);return}
+    if(verified){advanceRack(now,b);return}
     if(!tracked||((b.swing?.halves||0)*2+(b.swing?.rest||0))>((tracked.swing?.halves||0)*2+(tracked.swing?.rest||0)))tracked=b;
    }
   }
   if(!b.caught&&b.id===latestBallId&&!b.failed)$('bounce').textContent='未成功';
-  const out=p.y<-.4||Math.abs(p.x)>3.6||p.z>(isHallway()?7.8:5)||p.z<-3.2;
+  const out=p.y<-.4||Math.abs(p.x)>4.2||p.z>(level===4||level===10?7.8:5.4)||p.z<-3.2;
   if(out){removeBall(b);continue}
   if(!b.caught){
    if(b.hitFloor||p.y<.16||b.age>5){if(!b.failed){b.failed=true;b.failedAt=b.age;if(b.id===latestBallId)feedback('SHOT '+b.shot+' · MISS',300)}}
@@ -321,15 +453,15 @@ function launch(dx,dy,heading,now){
  if(activeBalls.length>=maxObjects()){const old=activeBalls.find(b=>b.failed);if(!old)return null;removeBall(old)}
  const p=Math.max(18,Math.min(230,Math.hypot(dx,dy))),h=makeHanger(heading,p);
  const b={...h,id:++nextBallId,shot:throws+1,age:0,hold:0,caught:false,detached:false,lastHook:-Infinity,lastRack:-Infinity,lastSupport:-Infinity,failed:false,failedAt:0,hitFloor:false};
- b.body.addEventListener('collide',e=>{if(e.body===floorBody||e.body===hallFloorBody)b.hitFloor=true});
+ b.body.addEventListener('collide',e=>{if(e.body===floorBody||e.body===hallFloorBody||extraFloorBodies.has(e.body))b.hitFloor=true});
  activeBalls.push(b);latestBallId=b.id;lastThrowAt=now;showCount();$('bounce').textContent='未成功';return b
 }
 const orbit={yaw:0,pitch:30*Math.PI/180,zoom:1};let cameraMode=false,firstPerson=false,camDrag=null;const pointers=new Map();let pinch=null;
 function camera(){
- const r=isHallway()?7.5:isAtrium()?5.65:level===2?4.0:3.45,pivot=new THREE.Vector3(0,isAtrium()?2.54:isHallway()?1.52:1.17,(START.z+ROD.z)/2),cp=Math.cos(orbit.pitch);
+ const spec=STAGE_SPEC[level],lastTarget=spec.targets[spec.targets.length-1],r=spec.r,pivot=new THREE.Vector3(0,spec.pivot,(START.z+lastTarget[2])/2),cp=Math.cos(orbit.pitch);
  if(firstPerson){
   // Eye position behind the release point, looking over the balcony rail.
-  const eye=new THREE.Vector3(START.x,START.y+(isAtrium()?.54:.43),START.z-(isAtrium()?.86:.74));
+  const eye=new THREE.Vector3(START.x,START.y+((level===3||level===10)?.54:.43),START.z-((level===3||level===10)?.86:.74));
   const direction=new THREE.Vector3(-Math.sin(orbit.yaw)*cp,-Math.sin(orbit.pitch),Math.cos(orbit.yaw)*cp);
   viewCamera.position.copy(eye);viewCamera.lookAt(eye.clone().add(direction));
  }else{
@@ -337,16 +469,17 @@ function camera(){
  }
  viewCamera.aspect=W/Math.max(1,H);viewCamera.zoom=1;viewCamera.fov=firstPerson?58:44;viewCamera.updateProjectionMatrix();viewCamera.updateMatrixWorld(true);
  let fit=1;
- if(!firstPerson){for(const p of [new THREE.Vector3(START.x,START.y,START.z),new THREE.Vector3(0,ROD.y,ROD.z)]){p.project(viewCamera);fit=Math.min(fit,.76/Math.max(.001,Math.abs(p.x)),.65/Math.max(.001,Math.abs(p.y)))}}else{
+ if(!firstPerson){for(const p of [new THREE.Vector3(START.x,START.y,START.z),...spec.targets.map(t=>new THREE.Vector3(t[0],1.52+t[1],t[2]))]){p.project(viewCamera);fit=Math.min(fit,.76/Math.max(.001,Math.abs(p.x)),.65/Math.max(.001,Math.abs(p.y)))}}else{
   // Keep a stable lens while the player looks around, rather than auto-zooming.
   fit=1;
  }
  viewCamera.zoom=Math.max(.3,fit*orbit.zoom);viewCamera.updateProjectionMatrix();
  leftWall.visible=!isSideStage()&&viewCamera.position.x>-3.05;rightWall.visible=!isSideStage()&&viewCamera.position.x<3.05;backWall.visible=!isSideStage()&&viewCamera.position.z<4.65;atriumLeftMesh.visible=isAtrium()&&viewCamera.position.x>-3.05;atriumRightMesh.visible=isAtrium()&&viewCamera.position.x<3.05;atriumBackMesh.visible=isAtrium()&&viewCamera.position.z<4.65;
  const hall=isHallway(),showLeft=hall&&viewCamera.position.x>-1.31,showRight=hall&&viewCamera.position.x<1.31;hallLeftMesh.visible=showLeft;hallRightMesh.visible=showRight;for(const m of hallLeftDecor)m.visible=showLeft;for(const m of hallRightDecor)m.visible=showRight;hallEndMesh.visible=hall&&viewCamera.position.z<7.2;hallCeilingMesh.visible=hall&&viewCamera.position.y<3.29;for(const m of hallLights)m.visible=hall&&viewCamera.position.y<3.29;
+ const room=extraRooms.get(level);if(room){const pos=viewCamera.position;for(const e of room.edges){const visible=e.side<0?pos.x>e.limit:e.side>0?pos.x<e.limit:pos.y<e.limit;for(const m of e.meshes)m.visible=visible}room.back.visible=pos.z<room.z1}
 }
 function project(v){const p=new THREE.Vector3(...v).project(viewCamera);return [(p.x*.5+.5)*W,(.5-p.y*.5)*H,p.z]}
-function defaultOrbitYaw(){return isAtrium()?-Math.PI/3:isHallway()?-Math.PI/4:-.62}
+function defaultOrbitYaw(){return STAGE_SPEC[level].yaw}
 // Match the swipe to the projected direction of the free-flight landing.
 // Gravity/strength stay unchanged; no steering toward the rack.
 function flightAimRange(strength){
@@ -403,13 +536,13 @@ function cameraZoom(k){orbit.zoom=Math.max(.65,Math.min(1.55,orbit.zoom*k));came
 function cameraReset(){
  if(firstPerson){
   orbit.yaw=0;
-  const offset=isAtrium()?.54:.43,behind=isAtrium()?.86:.74;
+  const offset=(level===3||level===10)?.54:.43,behind=(level===3||level===10)?.86:.74;
   const targetY=ROD.y,targetZ=ROD.z;
   const releasePitch=Math.atan2(offset,behind),targetPitch=Math.atan2(START.y+offset-targetY,targetZ-START.z+behind);
   orbit.pitch=(releasePitch+targetPitch)/2;
  }else{
   orbit.yaw=defaultOrbitYaw();
-  orbit.pitch=(isHallway()?26:isAtrium()?40:27)*Math.PI/180;
+  orbit.pitch=STAGE_SPEC[level].pitch*Math.PI/180;
  }
  orbit.zoom=1;camera();
 }
@@ -423,14 +556,14 @@ function toggleCamera(on=!cameraMode){cameraMode=on;drag=null;camDrag=null;point
 
 const overlay=document.createElement('canvas');overlay.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none';cv.after(overlay);const ox=overlay.getContext('2d');
 function resize(){W=Math.max(1,cv.clientWidth);H=Math.max(1,cv.clientHeight);renderer.setSize(W,H,false);ratio=Math.min(devicePixelRatio||1,1.7);overlay.width=Math.round(W*ratio);overlay.height=Math.round(H*ratio);ox.setTransform(ratio,0,0,ratio,0,0);camera()}new ResizeObserver(resize).observe(cv);resize();
-function render(dt){camera();const waiting=(state==='ready'||state==='flying'||state==='menu')&&activeBalls.length<maxObjects();readyHanger.visible=waiting;for(const b of activeBalls){b.mesh.position.copy(b.body.position);b.mesh.quaternion.copy(b.body.quaternion)}renderer.render(scene,viewCamera);ox.clearRect(0,0,W,H);const p=project([0,ROD.y+.10,ROD.z]);if(['ready','flying'].includes(state)&&p[2]<1){ox.fillStyle='#a91f2d';ox.strokeStyle='#fff8e9';ox.lineWidth=1.4;ox.beginPath();ox.moveTo(p[0]-6,p[1]-7);ox.lineTo(p[0]+6,p[1]-7);ox.lineTo(p[0],p[1]);ox.closePath();ox.fill();ox.stroke()}
+function render(dt){camera();const waiting=(state==='ready'||state==='flying'||state==='menu')&&activeBalls.length<maxObjects();readyHanger.visible=waiting;for(const b of activeBalls){b.mesh.position.copy(b.body.position);b.mesh.quaternion.copy(b.body.quaternion)}renderer.render(scene,viewCamera);ox.clearRect(0,0,W,H);const p=project([ROD.x,ROD.y+.10,ROD.z]);if(['ready','flying'].includes(state)&&p[2]<1){ox.fillStyle='#a91f2d';ox.strokeStyle='#fff8e9';ox.lineWidth=1.4;ox.beginPath();ox.moveTo(p[0]-6,p[1]-7);ox.lineTo(p[0]+6,p[1]-7);ox.lineTo(p[0],p[1]);ox.closePath();ox.fill();ox.stroke()}
  for(const p of confetti){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=500*dt;p.life-=dt;ox.globalAlpha=Math.min(1,Math.max(0,p.life));ox.fillStyle=p.c;ox.fillRect(p.x,p.y,5,8)}ox.globalAlpha=1;confetti=confetti.filter(p=>p.life>0)
 }
-function physicsStep(now){const dt=1/480;world.step(dt);updateHangers(now,dt)}
+function physicsStep(now){const dt=1/480;moveRack(dt);world.step(dt);syncMovingRack();updateHangers(now,dt)}
 function frame(now){const dt=last?Math.min(.12,(now-last)/1000):0;last=now;
  if(state==='ready'||state==='flying'){
   $('time').textContent=fmt(Math.floor(now-startAt));
-  if(activeBalls.length){acc+=dt;while(acc>=1/480&&(state==='ready'||state==='flying')){physicsStep(now);acc-=1/480;if(!activeBalls.length){acc=0;break}}}else acc=0;
+  if(activeBalls.length||level===8){acc+=dt;while(acc>=1/480&&(state==='ready'||state==='flying')){physicsStep(now);acc-=1/480;if(!activeBalls.length&&level!==8){acc=0;break}}}else acc=0;
   if(!cameraMode&&!drag&&state!=='clear')$('hint').textContent=canThrow(now)?'連続投球OK！ 飛ばしたい方向へスワイプ':activeBalls.length>=maxObjects()?maxObjects()+'本'+'に到達 — 空きができると投球可能':'次の球を準備中';
  }
  if(state==='clear'&&now>=resetAt){state='result';show('end')}if(now>flashUntil)$('feedback').textContent='';render(dt);requestAnimationFrame(frame)}
@@ -460,10 +593,10 @@ $('share').onclick=async()=>{const text='HANGER TOSS / '+stageTitle()+' LV.'+lev
 
 let rankIdentity={token:crypto.randomUUID()+crypto.randomUUID(),name:'ゲスト'+Math.random().toString(36).slice(2,6)};
 try{const i=JSON.parse(localStorage.getItem('trick-shot-rank-id-v1'));if(i&&typeof i.token==='string'&&typeof i.name==='string')rankIdentity=i;localStorage.setItem('trick-shot-rank-id-v1',JSON.stringify(rankIdentity))}catch{}
-let rankKind='time',rankReturn='menu',rankRequest=0;
-async function ranks(kind=rankKind){rankKind=kind;const seq=++rankRequest;$('timeRank').setAttribute('aria-pressed',String(kind==='time'));$('throwRank').setAttribute('aria-pressed',String(kind==='throws'));$('rankRule').textContent=kind==='time'?'タイムが短い順（同タイムなら少ない投球数）':'総投球数が少ない順（同数なら短いタイム）';const list=$('rankList');list.textContent='読み込み中…';try{const res=await fetch('/api/rankings?kind='+kind+'&stage='+stage+'&level='+level,{cache:'no-store'});if(!res.ok)throw Error('network');const data=await res.json();if(seq!==rankRequest)return;list.replaceChildren();if(!data.records.length){list.textContent='まだ記録がありません。最初の記録を登録しよう！';return}for(const [idx,v] of data.records.entries()){const row=document.createElement('div');row.className='rankrow';const rank=document.createElement('span'),name=document.createElement('b'),value=document.createElement('div'),sub=document.createElement('small');rank.textContent=String(idx+1);name.textContent=v.name;value.className='metric';value.textContent=kind==='time'?fmt(v.time_ms):v.throws+' 回';sub.textContent=kind==='time'?v.throws+' 回':fmt(v.time_ms);value.append(sub);row.append(rank,name,value);list.append(row)}}catch{if(seq===rankRequest)list.textContent='ランキングの取得に失敗しました。もう一度開いてください。'}}
-function openRanks(from){rankReturn=from;show('ranks');ranks('time')}
-$('leaderboard').onclick=()=>openRanks('menu');$('resultRank').onclick=()=>openRanks('end');$('timeRank').onclick=()=>ranks('time');$('throwRank').onclick=()=>ranks('throws');$('closeRanks').onclick=()=>{rankRequest++;show(rankReturn)};
+let rankKind='time',rankReturn='menu',rankRequest=0,rankLevelNumber=1;
+async function ranks(kind=rankKind){rankKind=kind;const seq=++rankRequest;$('timeRank').setAttribute('aria-pressed',String(kind==='time'));$('throwRank').setAttribute('aria-pressed',String(kind==='throws'));$('rankRule').textContent=kind==='time'?'タイムが短い順（同タイムなら少ない投球数）':'総投球数が少ない順（同数なら短いタイム）';const list=$('rankList');list.textContent='読み込み中…';try{const res=await fetch('/api/rankings?kind='+kind+'&stage='+stage+'&level='+rankLevelNumber,{cache:'no-store'});if(!res.ok)throw Error('network');const data=await res.json();if(seq!==rankRequest)return;list.replaceChildren();if(!data.records.length){list.textContent=rankLevelNumber===0?'全10レベルをクリアすると総合ランキングに載ります。':'まだ記録がありません。最初の記録を登録しよう！';return}for(const [idx,v] of data.records.entries()){const row=document.createElement('div');row.className='rankrow';const rank=document.createElement('span'),name=document.createElement('b'),value=document.createElement('div'),sub=document.createElement('small');rank.textContent=String(idx+1);name.textContent=v.name;value.className='metric';value.textContent=kind==='time'?fmt(v.time_ms):v.throws+' 回';sub.textContent=kind==='time'?v.throws+' 回':fmt(v.time_ms);value.append(sub);row.append(rank,name,value);list.append(row)}}catch{if(seq===rankRequest)list.textContent='ランキングの取得に失敗しました。もう一度開いてください。'}}
+function openRanks(from,total=false){rankReturn=from;rankLevelNumber=total?0:level;$('rankLevel').textContent=total?'ALL 10 LEVELS / 総合':'LEVEL '+levelStr();show('ranks');ranks('time')}
+$('totalRank').onclick=()=>openRanks('menu',true);$('leaderboard').onclick=()=>openRanks('menu');$('resultRank').onclick=()=>openRanks('end');$('timeRank').onclick=()=>ranks('time');$('throwRank').onclick=()=>ranks('throws');$('closeRanks').onclick=()=>{rankRequest++;show(rankReturn)};
 const RANK_QUEUE='trick-shot-rank-pending-v1';let rankPending=[],rankFlushing=false;
 try{const q=JSON.parse(localStorage.getItem(RANK_QUEUE)||'[]');if(Array.isArray(q))rankPending=q.filter(x=>x&&typeof x.id==='string'&&x.record&&x.token===rankIdentity.token).slice(-200)}catch{}
 function persistRankName(){const name=$('rankName').value.trim().slice(0,20);if(name&&!/[\p{Cc}\p{Cf}<>]/u.test(name)&&!/(?:https?:\/\/|www\.|[^\s@]+@[^\s@]+\.[^\s@]+|(?:\d[\s()-]?){9,})/iu.test(name))rankIdentity.name=name;$('rankName').value=rankIdentity.name;try{localStorage.setItem('trick-shot-rank-id-v1',JSON.stringify(rankIdentity))}catch{}}
