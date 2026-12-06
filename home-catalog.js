@@ -225,6 +225,7 @@
     controls.querySelector('#catalogReset').disabled = !state.query && state.genre === 'すべて' && !state.tags.size && state.sort === 'popular' && state.period === 'week';
     controls.querySelector('#catalogRandom').disabled = !visible.length;
     empty.hidden = !!visible.length;
+    root.dispatchEvent(new CustomEvent('asobi:catalog-updated'));
   }
   const reset = controls.querySelector('#catalogReset');
   reset.addEventListener('click', () => {
@@ -254,7 +255,7 @@
     return game;
   }
   controls.querySelector('#catalogRandom').addEventListener('click', pick);
-  root.asobiCatalog = { ...api, pick, getVisible: () => [...visible] };
+  root.asobiCatalog = { ...api, pick, getVisible: () => [...visible], snapshot:()=>({favorites:[...state.favorites],recent:{...state.recent},counts:{...state.counts},period:state.period,loaded:!!loadedPeriod,status:countStatus}),toggleFavorite:id=>cards.get(id)?.querySelector('.catalog-favorite')?.click(),setPeriod:p=>{if(!['day','week','month','all'].includes(p)||p===state.period)return;state.period=p;period.value=p;void refreshPopularity()} };
   const headingCount = document.querySelector('.asobi-games-heading small');
   if (headingCount) headingCount.textContent = cards.size + '本のゲームから、お気に入りを見つけよう。';
   render();
