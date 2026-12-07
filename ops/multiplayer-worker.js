@@ -1,11 +1,16 @@
 import {DurableObject} from 'cloudflare:workers';
 import {BilliardsPhysics,TABLE} from './physics.js';
 import {MatchRules} from './rules.js';
-const origins=['https://asobiroom.net','https://www.asobiroom.net'];
+const origins=['https://asobiroom.net','https://www.asobiroom.net','https://asobiroom-dev.aza106302.workers.dev'];
 const json=(data,status=200)=>Response.json(data,{status});
 const clone=v=>JSON.parse(JSON.stringify(v));
-const validOptions=(g,o={})=>g==='billiards'?{mode:o.mode==='8'?'8':'9'}:{mode:['301','501','701','cr','cu'].includes(o.mode)?o.mode:'501',out:['open','double','master'].includes(o.out)?o.out:'open',bull:o.bull==='split'?'split':'fat'};
+const validOptions=(g,o={})=>g==='reversi'?{}:g==='billiards'?{mode:o.mode==='8'?'8':'9'}:{mode:['301','501','701','cr','cu'].includes(o.mode)?o.mode:'501',out:['open','double','master'].includes(o.out)?o.out:'open',bull:o.bull==='split'?'split':'fat'};
 const key=(g,o)=>g+':'+JSON.stringify(o);
+function reversiFlips(b,i,s){if(!Number.isInteger(i)||i<0||i>=64||b[i]!==0)return[];const a=[];for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){if(!dr&&!dc)continue;let r=(i>>3)+dr,c=i%8+dc,line=[];while(r>=0&&r<8&&c>=0&&c<8&&b[r*8+c]===-s){line.push(r*8+c);r+=dr;c+=dc}if(line.length&&r>=0&&r<8&&c>=0&&c<8&&b[r*8+c]===s)a.push(...line)}return a}
+function reversiLegal(b,s){return b.some((_,i)=>reversiFlips(b,i,s).length>0)}
+function reversiStart(r){r.board=Array(64).fill(0);r.board[27]=-1;r.board[28]=1;r.board[35]=1;r.board[36]=-1;r.turn=0;r.last=null;r.message='黒の番';r.winner=null}
+function reversiMove(r,m){const i=m?.i,s=r.turn===0?1:-1,f=reversiFlips(r.board,i,s);if(!f.length)throw Error('そのマスには置けません');r.board[i]=s;for(const j of f)r.board[j]=s;r.last={i,side:s,flips:f};if(reversiLegal(r.board,-s)){r.turn=1-r.turn;r.message=''}else if(reversiLegal(r.board,s)){r.message='相手はパス'}else{const n=r.board.reduce((a,x)=>a+x,0);r.phase='ended';r.winner=n===0?-1:n>0?0:1;r.message='対局終了'}}
+
 export default {async fetch(req,env){
  const origin=req.headers.get('Origin');
  if(origin&&!origins.includes(origin))return json({error:'アクセスできません'},403);
@@ -19,7 +24,7 @@ export default {async fetch(req,env){
   const b=JSON.parse(text),path=new URL(req.url).pathname;
   let result;
   if(path==='/match'){
-   if(!['darts','billiards'].includes(b.game))throw Error('ゲームが不正です');
+   if(!['darts','billiards','reversi'].includes(b.game))throw Error('ゲームが不正です');
    b.options=validOptions(b.game,b.options);
    result=await env.MATCHMAKER.getByName(key(b.game,b.options)).match(b);
   }else if(path==='/room'){
@@ -53,28 +58,30 @@ export class GameRoom extends DurableObject{
  async action(b,token){const previous=this.lock||Promise.resolve();let release;this.lock=new Promise(r=>release=r);await previous;try{return await this.doAction(b,token);}finally{release();}}
  async doAction(b,token){
   const r=await this.ctx.storage.get('room');if(!r)return {error:'部屋が見つかりません'};
+  if(r.game==='reversi'&&(typeof token!=='string'||!/^[a-f0-9-]{36}$/.test(token)))throw Error('参加情報が無効です');
   let seat=r.players.findIndex(p=>p.token===token);
   if(b.type==='join'){
    if(r.game!==b.game)return {error:'別のゲームの部屋です'};
-   if(seat<0){if(r.players.length>=2||r.phase!=='waiting'||Date.now()-r.created>180000)return {error:'満員、または終了した部屋です'};seat=1;r.players.push({token,name:String(b.name||'プレイヤー').slice(0,20),seen:Date.now()});this.start(r);}
+   if(seat<0){if(r.players.length>=2||r.phase!=='waiting'||Date.now()-r.created>180000||(r.game==='reversi'&&Date.now()-r.players[0].seen>45000))return {error:'満員、または終了した部屋です'};seat=1;r.players.push({token,name:String(b.name||'プレイヤー').slice(0,20),seen:Date.now()});this.start(r);}
   }
   if(seat<0)throw Error('参加情報が無効です');
   r.players[seat].seen=Date.now();
   if(r.phase==='playing'&&r.players.some(p=>Date.now()-p.seen>45000)){r.phase='ended';r.message='相手との接続が切れました。';delete r.pending;r.winner=seat;r.seq++;}
   if(r.pending&&Date.now()>=r.pending.readyAt){Object.assign(r,r.pending.final);delete r.pending;r.seq++;}
-  if(b.type==='leave'){r.phase='ended';r.message='相手が対戦を退出しました。';delete r.pending;r.winner=1-seat;r.seq++;}
+  if(b.type==='leave'&&r.phase!=='ended'){r.phase='ended';r.message='相手が対戦を退出しました。';delete r.pending;r.winner=1-seat;r.seq++;}
   if(b.type==='move'){
    if(r.phase!=='playing'||r.pending||r.turn!==seat)throw Error('今はあなたの手番ではありません');
    if(b.seq!==r.seq)throw Error('状態を更新しています。もう一度お試しください');
-   if(r.game==='billiards')this.poolMove(r,b.move);else this.dartMove(r,b.move);
+   if(r.game==='reversi')reversiMove(r,b.move);else if(r.game==='billiards')this.poolMove(r,b.move);else this.dartMove(r,b.move);
    r.seq++;
   }
   await this.ctx.storage.put('room',r);await this.ctx.storage.setAlarm(Date.now()+600000);
-  return {code:r.code,seat,game:r.game,options:r.options,players:r.players.map(p=>p.name),phase:r.phase,seq:r.seq,turn:r.turn,balls:r.balls,rules:r.rules,darts:r.darts,pending:r.pending?{id:r.seq,move:r.pending.move,balls:r.pending.balls,readyAt:r.pending.readyAt}:null,winner:r.winner,message:r.message,last:r.last};
+  return {code:r.code,seat,game:r.game,options:r.options,players:r.players.map(p=>p.name),phase:r.phase,seq:r.seq,turn:r.turn,balls:r.balls,rules:r.rules,darts:r.darts,pending:r.pending?{id:r.seq,move:r.pending.move,balls:r.pending.balls,readyAt:r.pending.readyAt}:null,winner:r.winner,message:r.message,last:r.last,board:r.board};
  }
  start(r){
   r.phase='playing';r.turn=crypto.getRandomValues(new Uint8Array(1))[0]%2;r.seq++;
-  if(r.game==='billiards'){r.balls=new BilliardsPhysics(r.options.mode).balls;r.rules=clone(new MatchRules(r.options.mode,r.turn));}
+  if(r.game==='reversi'){reversiStart(r);}
+  else if(r.game==='billiards'){r.balls=new BilliardsPhysics(r.options.mode).balls;r.rules=clone(new MatchRules(r.options.mode,r.turn));}
   else r.darts={scores:[0,0].map(()=>isNaN(+r.options.mode)?0:+r.options.mode),marks:[{},{}],hits:[],round:1,count:0,first:r.turn,start:isNaN(+r.options.mode)?0:+r.options.mode};
  }
  poolMove(r,m){
