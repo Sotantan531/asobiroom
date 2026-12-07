@@ -1,5 +1,5 @@
 /* Network-first PWA cache; never touches localStorage, IndexedDB or remote records. */
-const CACHE = 'asobiroom-shell-v23';
+const CACHE = 'asobiroom-shell-v24';
 const SHELL = ['/', '/asobi-config.js', '/asobi-brand.js', '/asobi-brand.css', '/asobi-player.js', '/asobi-activity.js', '/asobi-share.js', '/asobi-community.js', '/asobi-community.css', '/asobi-theme.css', '/asobi-theme.js', '/home-dashboard.js', '/home-dashboard.css', '/home-catalog.js', '/home-catalog.css', '/home-community.js', '/home-community.css', '/home-theme.js', '/home-theater.js', '/home-theater.css', '/home-library.js', '/home-library.css', '/manifest.webmanifest', '/icon-192.png'];
 const MAX_ENTRIES = 128;
 const MAX_ITEM_BYTES = 2 * 1024 * 1024;
@@ -36,8 +36,8 @@ self.addEventListener('fetch', event => {
   if (request.headers.has('Authorization') || request.headers.has('Range')) return;
   event.respondWith((async () => {
     try {
-      // Online navigation and executable assets must revalidate against the network.
-      const response = await fetch(request, {cache: ['document','script','style'].includes(request.destination) ? 'reload' : 'default'});
+      // HTML stays network-first. Scripts and styles conditionally revalidate; never serve stale code online.
+      const response = await fetch(request, {cache: request.destination === 'document' ? 'reload' : ['script','style'].includes(request.destination) ? 'no-cache' : 'default'});
       if (response.ok && response.status === 200 && response.type === 'basic' && !response.redirected && !/no-store|private/i.test(response.headers.get('Cache-Control') || '')) {
         // Return the fresh network response immediately; cache writes must not delay the first paint.
         const copy=response.clone();event.waitUntil(caches.open(CACHE).then(cache=>remember(cache,request,copy)).catch(()=>{}));
