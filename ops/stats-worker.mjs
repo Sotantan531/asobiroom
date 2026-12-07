@@ -8,8 +8,8 @@ const NUMERIC = '(?:301|501|701|901|1101|1501)';
 const BOARD = new RegExp('^(?:' + NUMERIC + '-(?:open|double|master)-(?:fat|split)|(?:cu|multi|jack|ladder)-(?:fat|split)|eagle|center|cr|cut|cc)$');
 const DELTA_KEY = /^(?:plays|finished|wins|answered|correct|best|s[0-9]|q(?:[1-9]|[1-9][0-9]{1,2})\.(?:tries|right))$/;
 const QUESTION_COUNT = 246;
-const ACTIVITY_KEYS = Object.freeze({ 'choice-ten': 'choice_ten_play', kyudo: 'kyudo_play', visit: 'site_visit', darts: 'darts_play', 'dobon-quiz': 'dobon_play', 'sector-09': 'sector_play', 'sector-02': 'sector02_play', billiards: 'billiards_play', bowling: 'bowling_play', 'crystal-pop': 'crystal_pop_play', 'homerun-impact': 'homerun_impact_play', gunman: 'gunman_play' });
-const GAMES = new Set(['choice-ten', 'kyudo', 'zero-dive', 'darts', 'dobon-quiz', 'sector-09', 'sector-02', 'billiards', 'bowling', 'crystal-pop', 'homerun-impact', 'gunman']);
+const ACTIVITY_KEYS = Object.freeze({ 'hanger-toss': 'hanger_toss_play', 'choice-ten': 'choice_ten_play', kyudo: 'kyudo_play', visit: 'site_visit', darts: 'darts_play', 'dobon-quiz': 'dobon_play', 'sector-09': 'sector_play', 'sector-02': 'sector02_play', billiards: 'billiards_play', bowling: 'bowling_play', 'crystal-pop': 'crystal_pop_play', 'homerun-impact': 'homerun_impact_play', gunman: 'gunman_play' });
+const GAMES = new Set(['hanger-toss', 'choice-ten', 'kyudo', 'zero-dive', 'darts', 'dobon-quiz', 'sector-09', 'sector-02', 'billiards', 'bowling', 'crystal-pop', 'homerun-impact', 'gunman']);
 const AVATARS = new Set(['🐣', '🐈', '🐳', '🎯', '💣', '🦊', '🤖', '👑', '🐶', '🐰', '🐼', '🐸', '🦋', '🦄', '🐙', '🦈', '🐧', '🦖', '🚀', '🌙', '⭐', '🎮', '👾', '🐲',...SECRET_AVATARS.keys()]);
 const FRAMES = new Set(['classic', 'sunshine', 'ocean', 'cherry', 'mint', 'cosmic', 'neon', 'royal', 'rainbow', 'pixel',...SECRET_FRAMES.keys()]);
 const avatarOK = value => {
@@ -102,7 +102,7 @@ async function activity(request, env) {
   const since = period === 'day' ? today : period === 'week' ? today - ((jst.getUTCDay()+6)%7)*DAY_MS : period === 'month' ? Date.UTC(jst.getUTCFullYear(),jst.getUTCMonth(),1)-9*3600000 : 0;
   const { results } = await env.DB.prepare("SELECT j.key AS metric,SUM(CAST(j.value AS INTEGER)) AS total FROM zero_events e,json_each(e.delta_json) j WHERE e.created>=? AND j.key IN ('kyudo_play','plays','site_visit','darts_play','dobon_play','sector_play','sector02_play','billiards_play','bowling_play','crystal_pop_play','homerun_impact_play','gunman_play','choice_ten_play') GROUP BY j.key").bind(since).all();
   const totals = Object.fromEntries(results.map(row => [row.metric, row.total]));
-  return json({ period, visits: totals.site_visit || 0, games: { 'choice-ten': totals.choice_ten_play || 0, kyudo: totals.kyudo_play || 0, 'zero-dive': totals.plays || 0, darts: totals.darts_play || 0, 'dobon-quiz': totals.dobon_play || 0, 'sector-09': totals.sector_play || 0, 'sector-02': totals.sector02_play || 0, billiards: totals.billiards_play || 0, bowling: totals.bowling_play || 0, 'crystal-pop': totals.crystal_pop_play || 0, 'homerun-impact': totals.homerun_impact_play || 0, gunman: totals.gunman_play || 0 } });
+  return json({ period, visits: totals.site_visit || 0, games: { 'hanger-toss': totals.hanger_toss_play || 0, 'choice-ten': totals.choice_ten_play || 0, kyudo: totals.kyudo_play || 0, 'zero-dive': totals.plays || 0, darts: totals.darts_play || 0, 'dobon-quiz': totals.dobon_play || 0, 'sector-09': totals.sector_play || 0, 'sector-02': totals.sector02_play || 0, billiards: totals.billiards_play || 0, bowling: totals.bowling_play || 0, 'crystal-pop': totals.crystal_pop_play || 0, 'homerun-impact': totals.homerun_impact_play || 0, gunman: totals.gunman_play || 0 } });
 }
 
 // Catalog popularity: existing public API, synced with deployed Worker.

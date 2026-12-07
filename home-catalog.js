@@ -8,6 +8,7 @@
   const WEIGHTS = ['⚡ 超軽量', '⚙️ 標準', '🔥 3D・リッチ'];
   const SORTS = { popular: '人気順', favorites: 'お気に入り優先', recent: '最近遊んだ順', recommended: 'おすすめ順', newest: '新着順', light: '動作が軽い順', rich: 'リッチ・3D順', quick: 'サクッと遊べる順' };
   const games = [
+    { id: 'hanger-toss', title: 'HANGER TOSS', href: '/hanger-toss/', genre: 'スポーツ・体感', description: 'ハンガーをラックに掛ける全10レベルの3Dトリックショット。', weight: 2, oneHand: true, minutes: 2, timeLabel: '約1〜5分', publishedAt: '2026-12-07T09:29:00+09:00' },
     { id: 'choice-ten', title: '2択ラッシュ', href: '/choice-ten/play.html', genre: 'パズル・脳トレ', description: '120秒で10問連続正解。23テーマ、難問は後回しでもOK。', weight: 0, oneHand: true, minutes: 2, timeLabel: '約120秒', publishedAt: '2026-11-29T00:00:00+09:00' },
     { id: 'kyudo', title: '弓道 — 一射の間', href: '/kyudo.html', genre: 'スポーツ・体感', description: '矢摺籐で狙い、弓返りを見届ける。学校・神苑は2射場、アリーナは4射場。四射の矢所を比べる3D弓道。', weight: 2, oneHand: true, minutes: 3, timeLabel: '2射〜100射', publishedAt: '2026-11-18T23:00:00+09:00' },
     { id: 'sector-02', title: '隔離区画 02｜呪われた屋敷', href: '/sector-02/', genre: 'アクション・反射神経', description: '狭い通路を一体の化け物が接近。自然に戻る解錠ゲージを満たして脱出せよ。', weight: 2, oneHand: true, minutes: 3, timeLabel: '約2〜5分', publishedAt: '2026-11-18T04:15:00+09:00' },
@@ -30,6 +31,7 @@
     return age >= 0 && age < 14 * 86400000;
   }
   const SEARCH_ALIASES = Object.freeze({
+    'hanger-toss':'ハンガー 投げ トリックショット ラック',
     'choice-ten':'2択 二択 クイズ 知識', kyudo:'弓道 和弓 的 射法',
     'sector-01':'隔離区画 01 ホラー 石像 脱出 庭園',
     'sector-02':'隔離区画 02 ホラー 洋館 脱出',
