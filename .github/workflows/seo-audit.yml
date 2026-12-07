@@ -1,0 +1,26 @@
+name: SEO and performance audit
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify sitemap and SEO metadata
+        run: python3 scripts/seo_audit.py
+      - name: Generate audit report
+        if: always()
+        run: python3 scripts/seo_audit.py --json > seo-audit.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: seo-audit
+          path: seo-audit.json
