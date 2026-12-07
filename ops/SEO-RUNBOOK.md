@@ -22,3 +22,6 @@ Search Console API の読み取り専用権限（webmasters.readonly）を利用
 公式資料:
 - https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap?hl=ja
 - https://developers.google.com/webmaster-tools/v1/searchanalytics/query?hl=ja
+
+## コンテンツ方針
+Asobiroomは無料Webゲーム専門サイトとする。SEO目的で独立した問題集、学習コンテンツ、便利ツールを追加しない。ゲーム本体・遊び方・攻略・ジャンル別一覧を充実させる。
