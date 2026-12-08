@@ -941,7 +941,7 @@ function setupArchive(questions, scenes, getStats, showArea) {
 
 </script>
 <script src="../asobi-bgm.js?v=bff3a6900061"></script>
-<script src="trivia-expansion.js?v=49485822abd3"></script>
+<script src="trivia-expansion.js?v=quality20261208"></script>
 <script>
 (() => {
   const $ = s => document.querySelector(s);
@@ -1399,12 +1399,12 @@ function setupArchive(questions, scenes, getStats, showArea) {
     const trivia = triviaGroups.flatMap(group => draw(group, 1));
     const firstTriviaIds = new Set(trivia.map(q => q.id));
     trivia.push(...draw(triviaPool.filter(q => !firstTriviaIds.has(q.id)), 2, true));
-    const broadcast = draw(broadcastPool, 2, true);
+    // Historical broadcast-derived questions remain in the archive only; no forced broadcast quota.
     const practice = draw(practicePool, 1);
-    const general = draw(generalPool, TOTAL_ROUNDS - trivia.length - broadcast.length - practice.length, true);
-    const [first, ...rest] = shuffle(broadcast);
+    const general = draw(generalPool, TOTAL_ROUNDS - trivia.length - practice.length, true);
+    const selected = shuffle([...trivia, ...general, ...practice]);
     setUsedIds([...used]);
-    return [first, ...shuffle([...rest, ...trivia, ...general, ...practice])];
+    return selected;
   }
   function answerString(q=current, z=zeroCount){
     return q ? q.base + '0'.repeat(z) : '';
