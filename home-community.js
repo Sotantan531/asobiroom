@@ -206,6 +206,7 @@
   setInterval(()=>{render();},60000);
   setInterval(()=>{if(!document.hidden)void refresh();},20000);
   const refreshOnReturn=()=>{if(!document.hidden&&Date.now()-lastRefresh>3000)void refresh();};
-  addEventListener('focus',refreshOnReturn);document.addEventListener('visibilitychange',refreshOnReturn);
+  addEventListener('focus',refreshOnReturn);document.addEventListener('visibilitychange',refreshOnReturn);addEventListener('pageshow',refreshOnReturn);
+  let sentTimer;addEventListener('asobi:community-sent',()=>{clearTimeout(sentTimer);sentTimer=setTimeout(()=>{if(!document.hidden)void refresh();},500);});
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/service-worker.js',{updateViaCache:'none'}).catch(() => {});
 })();
