@@ -5,6 +5,9 @@
   const QUEUE = 'asobiroom-community-pending-v1';
   const API = window.asobiApi ? window.asobiApi('/api/community') : '/api/community';
   const GAMES = Object.freeze({
+    'gravity-crash': { name: 'GRAVITY CRASH', icon: '🧱', href: '/gravity-crash/' },
+    shogi: { name: '3D将棋', icon: '♟️', href: '/shogi/' },
+    reversi: { name: '3Dリバーシ', icon: '⚫', href: '/reversi/' },
     'hanger-toss': { name: 'HANGER TOSS', icon: '👕', href: '/hanger-toss/' },
     'choice-ten': { name: '2択ラッシュ', icon: '🔤', href: '/choice-ten/play.html' },
     kyudo: { name: '弓道 — 一射の間', icon: '🏹', href: '/kyudo.html' },
@@ -53,13 +56,18 @@
     if (Array.isArray(saved)) pending = saved.filter(x => x && typeof x.id === 'string').slice(-120);
   } catch { /* storage unavailable */ }
   let flushing = false;
+  // Refresh the persisted queue before every mutation; a stale tab must not overwrite another tab’s pending events.
+  function readPending(){try{const q=JSON.parse(localStorage.getItem(QUEUE)||'[]');if(Array.isArray(q))return q.filter(e=>e&&typeof e.id==='string'&&e.playerId===state.id).slice(-120);}catch{}return pending.filter(e=>e.playerId===state.id);}
+  function changePending(fn){pending=fn(readPending()).slice(-120);try{localStorage.setItem(QUEUE,JSON.stringify(pending));}catch{}return pending;}
+  function clearPending(){pending=[];try{localStorage.setItem(QUEUE,'[]');}catch{}}
+  function removePending(id){changePending(q=>q.filter(e=>e.id!==id));}
   const PUBLICATION_KEY='asobiroom-community-publish-v1';
   function communityPublishEnabled(){try{return localStorage.getItem(PUBLICATION_KEY)!=='off'}catch{return true}}
   let publicationOverride=null;
   function publishCommunity(){return publicationOverride??communityPublishEnabled()}
-  function setCommunityPublish(enabled){publicationOverride=!!enabled;try{localStorage.setItem(PUBLICATION_KEY,enabled?'on':'off')}catch{}if(!enabled){pending=[];save()}else{save();void flush()}return publishCommunity()}
-  addEventListener('storage',event=>{if(event.key===PUBLICATION_KEY){publicationOverride=null;if(!publishCommunity()){pending=[];save()}else{dispatchEvent(new CustomEvent('asobi:player-updated'));void flush()}}});
-  if(!publishCommunity())pending=[];
+  function setCommunityPublish(enabled){publicationOverride=!!enabled;try{localStorage.setItem(PUBLICATION_KEY,enabled?'on':'off')}catch{}if(!enabled){clearPending();save()}else{save();void flush()}return publishCommunity()}
+  addEventListener('storage',event=>{if(event.key===PUBLICATION_KEY){publicationOverride=null;if(!publishCommunity()){clearPending();save()}else{dispatchEvent(new CustomEvent('asobi:player-updated'));void flush()}}});
+  if(!publishCommunity())clearPending();
 
   const day = (timestamp = Date.now()) => new Date(timestamp + 9 * 3600000).toISOString().slice(0, 10);
   const level = () => Math.floor(Math.sqrt(Math.max(0, Number(state.xp) || 0) / 50)) + 1;
@@ -75,7 +83,7 @@
   const publicName = value => isPublicNameAllowed(value) ? normalizeName(value) : '非公開ユーザー';
   state.name = publicName(state.name);
   function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(state)); localStorage.setItem(QUEUE, JSON.stringify(pending)); } catch { /* memory-only */ }
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* memory-only */ }
     dispatchEvent(new CustomEvent('asobi:player-updated'));
   }
   const snapshot = () => ({ ...state, games: { ...state.games }, recent: [...state.recent], claimed: { ...state.claimed }, level: level(), nextLevelXp: threshold(level() + 1), currentLevelXp: threshold(level()) });
@@ -116,7 +124,7 @@
   const identityAPI=window.asobiApi?window.asobiApi('/api/player'):'/api/player';
   const credentials=()=>({playerId:state.id,sessionToken});
   const progress=()=>({xp:state.xp,starts:state.starts,clears:state.clears,games:state.games,claimed:state.claimed,recent:state.recent});
-  function revokeSession(){identityVersion++;state.loggedOut=true;state.public=false;state.role='player';pending=[];save();dispatchEvent(new CustomEvent('asobi:session-revoked'));}
+  function revokeSession(){identityVersion++;state.loggedOut=true;state.public=false;state.role='player';clearPending();save();dispatchEvent(new CustomEvent('asobi:session-revoked'));}
   async function syncIdentity(){
     if(state.loggedOut)throw Error('ほかの端末へ引き継がれたためログアウトしました。キーで復元するか、ゲストで始めてください。');
     if(identityFlight)return identityFlight;
@@ -136,14 +144,14 @@
   const canAvatar=emoji=>AVATARS.includes(emoji)&&(ADMIN_AVATARS.has(emoji)?state.role==='admin':level()>=LEVELS[AVATARS.indexOf(emoji)]);
   const canFrame=id=>{const f=FRAMES.find(f=>f.id===id);return !!f&&(f.admin?state.role==='admin':level()>=(f.level||1));};
   async function flush(){
-    if(flushing||!pending.length||navigator.onLine===false||state.loggedOut||!publishCommunity())return;flushing=true;
+    if(flushing||navigator.onLine===false||state.loggedOut||!publishCommunity())return;pending=readPending();if(!pending.length)return;flushing=true;const version=identityVersion;
     try{
       await syncIdentity();
-      while(pending.length&&publishCommunity()){
+      while(version===identityVersion&&publishCommunity()&&(pending=readPending()).length){
         const event={...pending[0],...credentials(),name:state.name,avatar:state.avatar+'|'+state.frame};
         const response=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(event),credentials:'omit',cache:'no-store',keepalive:true});
-        if(response.status===401){revokeSession();break;}if(!response.ok){if([400,409,422].includes(response.status)){pending=pending.filter(x=>x.id!==event.id);save();continue;}break;}
-        pending=pending.filter(x=>x.id!==event.id);save();
+        if(version!==identityVersion)break;if(response.status===401){revokeSession();break;}if(!response.ok){if([400,409,422].includes(response.status)){removePending(event.id);continue;}break;}
+        removePending(event.id);dispatchEvent(new CustomEvent('asobi:community-sent'));
       }
     }catch{/* Retry on the next connection or play. */}finally{flushing=false;}
   }
@@ -240,8 +248,7 @@
     } else { state.clears++; state.xp += 25; }
     if (!localOnly && publishCommunity()) {
       // Store avatar and frame in one validated string for the existing D1 schema.
-      pending.push({ id: crypto.randomUUID(), playerId: state.id, name: publicName(state.name), avatar: state.avatar + '|' + state.frame, game, action });
-      pending = pending.slice(-120);
+      changePending(q=>[...q,{ id: crypto.randomUUID(), playerId: state.id, name: publicName(state.name), avatar: state.avatar + '|' + state.frame, game, action }]);
     }
     save();
     void flush();
@@ -252,8 +259,8 @@
     apply();void(async()=>{try{if(identityFlight)await identityFlight;apply();await syncIdentity();}catch{}})();return true;
   }
   async function createBackup(){await syncIdentity();const response=await fetch(identityAPI,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...credentials(),action:'backup',progress:progress()})});if(response.status===401){revokeSession();throw Error('ログアウトしています。');}if(!response.ok)throw Error('キーを発行できませんでした。');return response.json();}
-  async function restoreBackup(key){const token=freshToken(),response=await fetch(identityAPI,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'restore',key:String(key).trim().toUpperCase(),sessionToken:token})});if(!response.ok)throw Error('キーが正しくないか、使用済みです。');const row=await response.json();identityVersion++;identityFlight=null;state={...blank(),...row.progress,id:row.id,name:row.name,avatar:row.avatar,frame:row.frame,role:row.role,public:true,loggedOut:false};sessionToken=token;pending=[];try{localStorage.setItem(SESSION,token);}catch{}save();dispatchEvent(new CustomEvent('asobi:session-restored'));return snapshot();}
-  function startGuest(){identityVersion++;identityFlight=null;state=blank();sessionToken=freshToken();pending=[];try{localStorage.setItem(SESSION,sessionToken);}catch{}save();dispatchEvent(new CustomEvent('asobi:session-restored'));void syncIdentity().catch(()=>{});return snapshot();}
+  async function restoreBackup(key){const token=freshToken(),response=await fetch(identityAPI,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'restore',key:String(key).trim().toUpperCase(),sessionToken:token})});if(!response.ok)throw Error('キーが正しくないか、使用済みです。');const row=await response.json();identityVersion++;identityFlight=null;state={...blank(),...row.progress,id:row.id,name:row.name,avatar:row.avatar,frame:row.frame,role:row.role,public:true,loggedOut:false};sessionToken=token;clearPending();try{localStorage.setItem(SESSION,token);}catch{}save();dispatchEvent(new CustomEvent('asobi:session-restored'));return snapshot();}
+  function startGuest(){identityVersion++;identityFlight=null;state=blank();sessionToken=freshToken();clearPending();try{localStorage.setItem(SESSION,sessionToken);}catch{}save();dispatchEvent(new CustomEvent('asobi:session-restored'));void syncIdentity().catch(()=>{});return snapshot();}
   async function community(period = 'week') {
     const url = API + '?period=' + encodeURIComponent(period);
     const response = await fetch(url, { credentials: 'omit', cache: 'no-store' });
@@ -261,8 +268,8 @@
     return response.json();
   }
   window.asobiPlayer = { GAMES, AVATARS, LEVELS, FRAMES, get: snapshot, level, missions, claim, achievements, record, update, community, flush, day, isPublicNameAllowed, publicName, updateName, ready:syncIdentity, canAvatar, canFrame, ADMIN_AVATARS, credentials, createBackup, restoreBackup, startGuest, publishCommunity, setCommunityPublish };
-  addEventListener('online',flush);addEventListener('focus',()=>{if(!state.loggedOut)void syncIdentity().catch(()=>{});});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!state.loggedOut)void syncIdentity().catch(()=>{});});addEventListener('storage',event=>{if(![KEY,SESSION].includes(event.key))return;try{const saved=JSON.parse(localStorage.getItem(KEY)||'null'),token=localStorage.getItem(SESSION);if(saved?.id!==state.id||token!==sessionToken){location.reload();return;}if(saved){state={...saved,role:state.role};dispatchEvent(new CustomEvent('asobi:player-updated'));}}catch{}});
-  setInterval(()=>{if(!document.hidden&&!state.loggedOut)void syncIdentity().catch(()=>{});},30000);
+  addEventListener('online',flush);addEventListener('focus',()=>{if(!state.loggedOut)void syncIdentity().then(flush).catch(()=>{});});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!state.loggedOut)void syncIdentity().then(flush).catch(()=>{});});addEventListener('pageshow',()=>{void flush();});addEventListener('storage',e=>{if(e.key===QUEUE&&publishCommunity())void flush();});addEventListener('storage',event=>{if(![KEY,SESSION].includes(event.key))return;try{const saved=JSON.parse(localStorage.getItem(KEY)||'null'),token=localStorage.getItem(SESSION);if(saved?.id!==state.id||token!==sessionToken){location.reload();return;}if(saved){state={...saved,role:state.role};dispatchEvent(new CustomEvent('asobi:player-updated'));}}catch{}});
+  setInterval(()=>{if(!document.hidden&&!state.loggedOut)void syncIdentity().then(flush).catch(()=>{});},30000);
   analytics.visit();
   save();void syncIdentity().then(()=>flush()).catch(()=>{});
   if(pending.length)void flush();
