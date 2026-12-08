@@ -8,6 +8,7 @@
   const WEIGHTS = ['⚡ 超軽量', '⚙️ 標準', '🔥 3D・リッチ'];
   const SORTS = { popular: '人気順', favorites: 'お気に入り優先', recent: '最近遊んだ順', recommended: 'おすすめ順', newest: '新着順', light: '動作が軽い順', rich: 'リッチ・3D順', quick: 'サクッと遊べる順' };
   const games = [
+    { id: 'gravity-crash', title: 'GRAVITY CRASH', href: '/gravity-crash/', genre: 'スポーツ・体感', description: 'クラッシュくんを支えるブロックをDOWN。全40ステージ・1人称視点・オンライン対戦。', weight: 2, oneHand: false, minutes: 5, timeLabel: '約3〜10分', publishedAt: '2026-12-08T15:50:00+09:00' },
     { id: 'shogi', title: '3D将棋', href: '/shogi/', genre: 'パズル・脳トレ', description: 'CPU20段階・同じ端末での2人対戦。木製3D盤で将棋を楽しもう。', weight: 2, oneHand: true, minutes: 20, timeLabel: '約10〜30分', publishedAt: '2026-12-08T01:04:00+09:00' },
     { id: 'reversi', title: '3Dリバーシ', href: '/reversi/', genre: 'パズル・脳トレ', description: 'CPU20段階・2人対戦・オンラインマッチ。木製の3D盤で白黒の駆け引き。', weight: 2, oneHand: true, minutes: 8, timeLabel: '約5〜15分', publishedAt: '2026-12-08T00:00:00+09:00' },
     { id: 'hanger-toss', title: 'HANGER TOSS', href: '/hanger-toss/', genre: 'スポーツ・体感', description: 'ハンガーをラックに掛ける全10レベルの3Dトリックショット。', weight: 2, oneHand: true, minutes: 2, timeLabel: '約1〜5分', publishedAt: '2026-12-07T09:29:00+09:00' },
@@ -33,6 +34,7 @@
     return age >= 0 && age < 14 * 86400000;
   }
   const SEARCH_ALIASES = Object.freeze({
+    'gravity-crash':'グラビティ クラッシュ クラッシュくん バランス 物理 支柱 ブロック 対戦',
     shogi:'将棋 しょうぎ ボードゲーム CPU 対局',
     reversi:'リバーシ オセロ ボードゲーム オンライン 対戦',
     'hanger-toss':'ハンガー 投げ トリックショット ラック',
