@@ -1,5 +1,5 @@
 /* Network-first PWA cache; never touches localStorage, IndexedDB or remote records. */
-const CACHE = 'asobiroom-shell-v26';
+const CACHE = 'asobiroom-shell-v27';
 const SHELL = ['/', '/asobi-config.js', '/asobi-brand.js', '/asobi-brand.css', '/asobi-player.js', '/asobi-activity.js', '/asobi-share.js', '/asobi-community.js', '/asobi-community.css', '/asobi-theme.css', '/asobi-theme.js', '/home-dashboard.js', '/home-dashboard.css', '/home-catalog.js', '/home-catalog.css', '/home-community.js', '/home-community.css', '/home-theme.js', '/home-theater.js', '/home-theater.css', '/home-library.js', '/home-library.css', '/manifest.webmanifest', '/icon-192.png'];
 const MAX_ENTRIES = 128;
 const MAX_ITEM_BYTES = 2 * 1024 * 1024;
@@ -7,7 +7,8 @@ const excluded = path => /^\/(?:dev|ops|share-test|sector-\d+-preview)(?:\/|$)/.
 let queue = Promise.resolve();
 function remember(cache, request, response) {
   const job = queue.then(async () => {
-    if ((await response.clone().blob()).size > MAX_ITEM_BYTES) return;
+    const declared=Number(response.headers.get('Content-Length')||0);
+    if(declared>MAX_ITEM_BYTES || (await response.clone().blob()).size > MAX_ITEM_BYTES) return;
     await cache.put(request, response);
     const keys = await cache.keys();
     const url = new URL(request.url);
