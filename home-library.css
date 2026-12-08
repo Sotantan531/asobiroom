@@ -35,3 +35,8 @@ html[data-library-ready] #arcadeAvatars .arcade-avatar-option,html[data-library-
 @media(max-width:640px){html[data-library-ready] body>main{padding:15px 12px 24px}.lib-head a{font-size:11px}.lib-head h2{font-size:17px}.lib-rail{gap:9px}.lib-grid{gap:13px 9px;grid-template-columns:repeat(auto-fill,minmax(min(100%,100px),1fr))}.lib-nav a{font-size:10px}.lib-head select{max-width:82px}.lib-section{margin-bottom:20px}}
 @media(max-height:480px) and (orientation:landscape) and (max-width:899px){html[data-library-ready]{--lib-rail:110px}html[data-library-ready] body{padding-left:72px;padding-bottom:0}.lib-nav{inset:0 auto 0 0;width:72px;display:flex;flex-direction:column;justify-content:center;gap:1px;padding:2px;border-top:0;border-right:1px solid var(--line)}.lib-nav a{min-height:47px}.lib-intro h1{font-size:22px}.lib-intro p{display:none}}
 @media(prefers-reduced-motion:reduce){.lib-rail{scroll-behavior:auto}}
+
+/* Narrow phones and keyboard-open viewports. */
+@media(max-width:360px){.lib-head{flex-wrap:wrap}.lib-head h2{min-width:105px}.lib-nav{padding-inline:2px}.lib-nav a{font-size:9px}.lib-fav{width:40px;height:40px}}
+#libGameDialog{max-height:min(86dvh,calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 20px));overscroll-behavior:contain}
+.lib-nav a:focus-visible,.lib-poster:focus-visible,.lib-fav:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
