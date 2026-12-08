@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#111b2e"><title>MEDAL PUSHER | asobiroom DEV</title><link rel="icon" href="/icon-192.png">
+<style>
+*{box-sizing:border-box}html,body{margin:0;overflow:hidden;background:#101827;color:#edf3ff;font:14px system-ui,sans-serif;overscroll-behavior:none}button,input,a{-webkit-tap-highlight-color:transparent}button{font:inherit;color:inherit;cursor:pointer;border:1px solid #75829a66;background:#25354c;border-radius:12px;min-height:42px;padding:8px 12px;font-weight:750}button:disabled{opacity:.4;cursor:default}a{color:inherit;text-decoration:none}#app{height:100dvh;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;position:relative;background:radial-gradient(ellipse at top,#293951,#111827 65%);padding: max(8px,env(safe-area-inset-top)) 12px max(8px,env(safe-area-inset-bottom));gap:8px}header{display:flex;align-items:center;justify-content:space-between;gap:5px}.brand{display:flex;align-items:center;gap:6px;font-size:18px;font-weight:900;letter-spacing:-.04em}.logo{width:28px;height:28px;display:grid;place-items:center;background:#f2d08c;color:#182333;border-radius:8px}.dev{font-size:9px;letter-spacing:.12em;color:#a9b7cc}.tools{display:flex;gap:5px}.tools button{font-size:12px;min-height:38px;padding:5px 9px}.hud{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;max-width:740px;width:100%;margin:auto}.tile{padding:8px 10px;border:1px solid #95b3d332;border-radius:12px;background:#101c2b88;min-width:0}.tile span{display:block;font-size:10px;color:#a9bfd5;font-weight:800;letter-spacing:.09em}.tile b{display:block;font-size:clamp(22px,5vw,34px);line-height:1.15;font-variant-numeric:tabular-nums}.tile:first-child b{color:#f7d995}#stage{position:relative;overflow:hidden;min-height:0;border-radius:16px;border:1px solid #7188a044;background:#111e30}canvas{width:100%;height:100%;display:block;touch-action:none}#toast{position:absolute;top:12px;left:50%;transform:translateX(-50%);text-align:center;color:#ffe4a5;font-weight:900;letter-spacing:.08em;white-space:nowrap;text-shadow:0 2px 7px #000;pointer-events:none;font-size:clamp(14px,4vw,22px)}#status{position:absolute;bottom:8px;left:8px;right:8px;text-align:center;font-size:11px;color:#e7eaf2;pointer-events:none;text-shadow:0 1px 5px #000}#controls{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;max-width:740px;width:100%;margin:auto}.aim{min-width:0}.aim label{display:flex;justify-content:space-between;color:#b4c6db;font-size:11px;font-weight:800}input[type=range]{width:100%;height:28px;margin:0;accent-color:#efc675;touch-action:pan-x}#drop,.primary{background:linear-gradient(#f9df9e,#dbab58);color:#192635;border:1px solid #ffe8b4;box-shadow:0 3px #9d733e;font-weight:900}#drop{min-height:52px;min-width:112px;font-size:16px}.screen{position:absolute;inset:0;z-index:4;background:#101827c9;display:grid;place-items:center;padding:16px;backdrop-filter:blur(5px)}[hidden]{display:none!important}.panel{width:min(100%,420px);max-height:100%;overflow:auto;background:linear-gradient(145deg,#25364d,#141e30);border:1px solid #a2b4cf55;box-shadow:0 16px 60px #0008;padding:23px;border-radius:23px;text-align:center}.tag{font-size:10px;font-weight:850;letter-spacing:.16em;color:#f3d292}h1{font-size:clamp(35px,9vw,53px);line-height:.92;margin:13px 0;letter-spacing:-.06em}h2{font-size:29px;margin:8px 0}.sub{font-size:13px;line-height:1.65;color:#c1cee0}.rules{text-align:left;background:#101b2a88;padding:13px;border-radius:12px;font-size:12px;line-height:1.8;margin:14px 0}.panel button{width:100%;margin-top:9px;min-height:46px}.big{font-size:62px;color:#f6d894;font-weight:950;line-height:1.15}.error{padding:20px;text-align:center;color:#ffceaa}@media(max-height:460px){#app{gap:4px;padding:4px 8px}.tile{padding:4px 8px}.tile b{font-size:20px}.tools button{min-height:32px}.panel{padding:14px}.rules{margin:7px 0;padding:8px}#drop{min-height:42px}}
+</style></head><body><main id="app">
+<header><a class="brand" href="https://asobiroom.net/"><span class="logo">▣</span>asobiroom <span class="dev">DEV</span></a><div class="tools"><button id="view">視点</button><button id="sound" aria-pressed="true">音 ON</button><button id="pause">Ⅱ</button></div></header>
+<div class="hud"><div class="tile"><span>獲得 / SCORE</span><b id="score">0</b></div><div class="tile"><span>残り / MEDALS</span><b id="left">30</b></div><div class="tile"><span>自己ベスト / BEST</span><b id="best">0</b></div></div>
+<section id="stage"><canvas id="canvas" aria-label="3Dメダルプッシャー"></canvas><div id="toast"></div><div id="status">投入位置を選んでメダルを落とそう</div></section>
+<div id="controls"><div class="aim"><label for="aim"><span>LEFT</span><span>投入位置</span><span>RIGHT</span></label><input id="aim" type="range" min="-100" max="100" value="0" aria-label="メダル投入位置"></div><button id="drop" disabled>投入 ＋1</button></div>
+<section id="menu" class="screen"><div class="panel"><span class="tag">ASOBIROOM / PHYSICS ARCADE</span><h1>MEDAL<br>PUSHER</h1><p class="sub">重なるメダル、迫るプッシャー。<br>狙って落として、手前のメダルを押し出そう。</p><div class="rules">30枚のメダルを好きな位置・タイミングで投入。<br>手前の回収口に落ちたメダルは1点、金色は5点。<br>左右に落ちたメダルは得点になりません。<br>投入後は最後の落下まで判定します。<br>現金・景品・購入・換金なしの無料スコアゲームです。</div><button id="start" class="primary" disabled>読み込み中…</button><p id="loadMessage" class="sub" role="status">3Dエンジンを準備しています</p></div></section>
+<section id="paused" class="screen" hidden><div class="panel"><h2>PAUSE</h2><button id="resume" class="primary">再開</button><button id="quit">タイトルへ</button></div></section>
+<section id="result" class="screen" hidden><div class="panel"><span class="tag">RESULT</span><div class="big" id="final">0</div><p id="details" class="sub"></p><button id="retry" class="primary">もう一度遊ぶ</button><button id="home">タイトルへ</button></div></section>
+</main>
+<script type="module">
+const $=id=>document.getElementById(id);
+let THREE,CANNON;
+try{[THREE,CANNON]=await Promise.all([import('https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js'),import('https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js')]);init()}catch(err){console.error(err);$('loadMessage').textContent='3Dエンジンを起動できません。通信環境またはWebGLを確認し、再読み込みしてください。';$('start').textContent='起動できませんでした'}
+function init(){
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x132034);scene.fog=new THREE.Fog(0x132034,20,45);
+const renderer=new THREE.WebGLRenderer({canvas:$('canvas'),antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.25;
+const camera=new THREE.PerspectiveCamera(43,1,.1,80);const target=new THREE.Vector3(0,.2,-.35);
+scene.add(new THREE.HemisphereLight(0xe6f1ff,0x52617c,2.4));const sun=new THREE.DirectionalLight(0xffe2af,3.4);sun.position.set(-4,8,5);scene.add(sun);const fill=new THREE.DirectionalLight(0x9bcfff,1.7);fill.position.set(6,5,-6);scene.add(fill);
+const world=new CANNON.World({gravity:new CANNON.Vec3(0,-9.81,0),allowSleep:true});world.broadphase=new CANNON.SAPBroadphase(world);world.solver.iterations=10;world.solver.tolerance=.002;
+const coinMat=new CANNON.Material('coin'), tableMat=new CANNON.Material('table'), pushMat=new CANNON.Material('push');
+world.addContactMaterial(new CANNON.ContactMaterial(coinMat,coinMat,{friction:.28,restitution:.025,contactEquationStiffness:5e6,contactEquationRelaxation:4}));
+world.addContactMaterial(new CANNON.ContactMaterial(coinMat,tableMat,{friction:.34,restitution:.035,contactEquationStiffness:5e6}));
+world.addContactMaterial(new CANNON.ContactMaterial(coinMat,pushMat,{friction:.38,restitution:0}));
+const mat=(color,metalness=.15,roughness=.4)=>new THREE.MeshStandardMaterial({color,metalness,roughness});
+const deck=mat(0x8599aa,.55,.35),rim=mat(0x2c4666,.45,.32),goldTrim=mat(0xc2a16a,.55,.3),dark=mat(0x172437),felt=mat(0x163d4c,.08,.65),cyan=new THREE.MeshStandardMaterial({color:0x60d8e4,emissive:0x168b9d,emissiveIntensity:1.1});
+function box(x,y,z,w,h,d,material,physics=false,kinematic=false){const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);mesh.position.set(x,y,z);scene.add(mesh);let body=null;if(physics){body=new CANNON.Body({mass:0,type:kinematic?CANNON.Body.KINEMATIC:CANNON.Body.STATIC,material:kinematic?pushMat:tableMat,position:new CANNON.Vec3(x,y,z)});body.addShape(new CANNON.Box(new CANNON.Vec3(w/2,h/2,d/2)));world.addBody(body)}return {mesh,body}}
+box(0,-1.06,-.4,6.7,.48,8.05,rim);box(0,-.78,-.45,6.55,.12,7.8,dark);
+box(0,-.12,1.0,4.92,.24,3.35,deck,true); // lower deck: front edge z=2.675, top y=0
+box(0,.53,-2.13,5.25,.24,3.45,deck,true); // upper deck: front edge z=-.405, top y=.65
+box(0,.93,-4.0,5.7,.65,.25,rim,true);
+for(const side of [-1,1]){
+box(side*2.75,.94,-2.17,.18,.58,3.78,rim,true);
+box(side*2.85,.28,.83,.14,.68,3.9,rim,true);
+box(side*3.18,.05,-.45,.18,1.1,7.8,rim);
+box(side*3.18,.64,-.45,.07,.055,7.65,cyan);
+box(side*2.75,-.38,1.05,.55,.12,3.45,dark); // visual side loss gutter, not physical
+}
+box(0,-.52,3.14,5.0,.16,.84,felt);box(0,-.4,3.6,5.35,.32,.2,goldTrim);
+box(0,-.63,2.87,4.95,.08,.12,cyan);
+box(0,.58,-4.0,5.6,.075,.08,goldTrim);
+const pusher=box(0,.91,-3.38,5.18,.52,1.03,rim,true,true);
+const stripe=box(0,1.177,-3.38,5.10,.025,.93,goldTrim).mesh;
+const face=box(0,.9,-2.85,5.05,.11,.025,cyan).mesh;
+const chute=new THREE.Group();const tube=new THREE.Mesh(new THREE.CylinderGeometry(.25,.25,.42,24,1,true),goldTrim);chute.add(tube);const hoop=new THREE.Mesh(new THREE.TorusGeometry(.26,.035,8,24),cyan);hoop.rotation.x=Math.PI/2;hoop.position.y=-.23;chute.add(hoop);chute.position.set(0,2.25,-1.55);scene.add(chute);
+const aimMarker=new THREE.Mesh(new THREE.TorusGeometry(.24,.018,6,24),cyan);aimMarker.rotation.x=Math.PI/2;aimMarker.position.set(0,.68,-1.55);scene.add(aimMarker);
+const R=.215,T=.075,MAX=170;const geo=new THREE.CylinderGeometry(R,R,T,24,1);const silver=mat(0xc8d4df,.78,.26),gold=mat(0xe5b44d,.75,.26);
+const meshes=[silver,gold].map(m=>{const im=new THREE.InstancedMesh(geo,m,MAX);im.count=0;im.frustumCulled=false;im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);scene.add(im);return im});
+const ringGeo=new THREE.TorusGeometry(R*.76,.009,5,18);ringGeo.rotateX(Math.PI/2);ringGeo.translate(0,T/2+.001,0);
+const rings=[mat(0x81909d,.55,.36),mat(0x9c6b26,.5,.4)].map(m=>{const im=new THREE.InstancedMesh(ringGeo,m,MAX);im.count=0;im.frustumCulled=false;im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);scene.add(im);return im});
+const shape=new CANNON.Cylinder(R,R,T,16);const dummy=new THREE.Object3D();let coins=[],phase=0,score=0,left=30,normal=0,special=0,lost=0,state='menu',cooldown=0,settle=0,toastTime=0,view=0,sound=true,ac=null,best=0;
+try{best=Number(localStorage.getItem('asobi-medal-pusher-best-v1'))||0}catch{}
+$('best').textContent=best;
+function coin(x,y,z,kind=0,tilt=false){if(coins.length>=MAX)return false;const b=new CANNON.Body({mass:.065,material:coinMat,shape,position:new CANNON.Vec3(x,y,z),linearDamping:.09,angularDamping:.13,sleepSpeedLimit:.06,sleepTimeLimit:.7});if(tilt)b.quaternion.setFromEuler(.25,Math.random()*Math.PI,.12);else b.quaternion.setFromEuler(0,Math.random()*Math.PI,0);world.addBody(b);coins.push({b,kind});return true}
+function clearCoins(){for(const c of coins)world.removeBody(c.b);coins=[]}
+function reset(){clearCoins();phase=0;score=normal=special=lost=0;left=30;cooldown=settle=toastTime=0;pusher.body.position.set(0,.91,-3.38);pusher.body.velocity.setZero();
+for(let row=0;row<7;row++)for(let col=0;col<10;col++){const x=(col-4.5)*.456+(row%2?.025:-.025);const z=-.46+row*.466;coin(x,.045,z,(row===5&&col===4)||(row===6&&col===7)?1:0)}
+for(let row=0;row<3;row++)for(let col=0;col<10;col++){coin((col-4.5)*.456,.695,-1.69+row*.458,row===2&&col===2?1:0)}
+for(let i=0;i<8;i++){const x=(i-3.5)*.53;coin(x,.128,1.8+(i%2)*.21,i===3?1:0)}
+for(let i=0;i<24;i++)world.step(1/120);
+$('aim').value=0;updateAim();$('toast').textContent='';$('status').textContent='投入位置を選んでメダルを落とそう';updateHud();sync()}
+function updateAim(){const x=Number($('aim').value)/100*2.22;chute.position.x=x;aimMarker.position.x=x}
+function updateHud(){$('score').textContent=score;$('left').textContent=left;$('best').textContent=best;$('drop').disabled=state!=='play'||left===0||cooldown>0||coins.length>=MAX;$('drop').textContent=left===0?'判定中…':'投入 ＋1'}
+function show(s){state=s;$('menu').hidden=s!=='menu';$('paused').hidden=s!=='paused';$('result').hidden=s!=='result';updateHud()}
+function beep(freq=900,vol=.06,decay=.17){if(!sound)return;try{ac??=new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume().catch(()=>{});const t=ac.currentTime;const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.setValueAtTime(freq,t);o.frequency.exponentialRampToValueAtTime(freq*.7,t+decay);g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(vol,t+.005);g.gain.exponentialRampToValueAtTime(.001,t+decay);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+decay+.02)}catch{}}
+function start(){reset();show('play');beep(500,.025)}
+function drop(){if(state!=='play'||left<=0||cooldown>0)return;const x=chute.position.x;if(!coin(x,1.99,-1.55,0,true))return;left--;cooldown=.36;beep(700,.025,.12);if(!left){settle=9;$('status').textContent='最後のメダルを回収中…'}updateHud()}
+function finish(){best=Math.max(best,score);try{localStorage.setItem('asobi-medal-pusher-best-v1',String(best))}catch{}$('final').textContent=score;$('details').textContent='通常 '+normal+'枚 ／ 金 '+special+'枚 ／ 横落ち '+lost+'枚　・　自己ベスト '+best;show('result');beep(1100,.055,.35)}
+function update(dt){phase+=dt;const z=-3.38+1.12*(.5-.5*Math.cos(phase*2*Math.PI/2.65));pusher.body.velocity.set(0,0,(z-pusher.body.position.z)/dt);world.step(dt);cooldown=Math.max(0,cooldown-dt);let points=0;
+for(let i=coins.length-1;i>=0;i--){const c=coins[i],p=c.b.position;if(p.y<-.82||p.z>4.1||Math.abs(p.x)>3.6){if(p.z>2.48&&Math.abs(p.x)<2.56){const v=c.kind?5:1;score+=v;points+=v;c.kind?special++:normal++}else lost++;world.removeBody(c.b);coins.splice(i,1)}}
+if(points){toastTime=1.1;$('toast').textContent='+'+points+'  MEDAL';beep(points>=5?1300:980,.045,.19)}
+if(toastTime>0){toastTime-=dt;if(toastTime<=0)$('toast').textContent=''}
+if(left===0){settle-=dt;$('status').textContent='回収判定中 '+Math.max(0,Math.ceil(settle))+' 秒';if(settle<=0)finish()}updateHud()}
+function sync(){pusher.mesh.position.copy(pusher.body.position);stripe.position.z=pusher.body.position.z;face.position.z=pusher.body.position.z+.53;const n=[0,0];for(const c of coins){dummy.position.copy(c.b.position);dummy.quaternion.copy(c.b.quaternion);dummy.updateMatrix();const i=n[c.kind]++;meshes[c.kind].setMatrixAt(i,dummy.matrix);rings[c.kind].setMatrixAt(i,dummy.matrix)}for(let i=0;i<2;i++){meshes[i].count=rings[i].count=n[i];meshes[i].instanceMatrix.needsUpdate=rings[i].instanceMatrix.needsUpdate=true}}
+function resize(){const w=$('stage').clientWidth,h=$('stage').clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;const portrait=Math.max(1,1/camera.aspect);const distance=Math.max(1,portrait*.86);const pos=[[0,8.7,10.8],[7.5,7.8,10],[0,14.5,4.8]][view];camera.position.set(pos[0]*distance,pos[1]*distance,pos[2]*distance);camera.lookAt(target);camera.updateProjectionMatrix()}
+new ResizeObserver(resize).observe($('stage'));$('view').onclick=()=>{view=(view+1)%3;resize()};$('aim').oninput=updateAim;$('drop').onclick=drop;$('start').onclick=$('retry').onclick=start;$('pause').onclick=()=>{if(state==='play')show('paused');else if(state==='paused')show('play')};$('resume').onclick=()=>show('play');$('quit').onclick=$('home').onclick=()=>{reset();show('menu')};$('sound').onclick=()=>{sound=!sound;$('sound').textContent=sound?'音 ON':'音 OFF';$('sound').setAttribute('aria-pressed',String(sound));if(sound)beep(700,.03)};
+document.addEventListener('keydown',e=>{if(state!=='play'||e.target instanceof HTMLButtonElement||e.target instanceof HTMLInputElement)return;if(e.code==='Space'&&!e.repeat){e.preventDefault();drop()}else if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();$('aim').value=Number($('aim').value)+(e.key==='ArrowLeft'?-8:8);updateAim()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='play')show('paused')});
+reset();resize();$('start').disabled=false;$('start').textContent='ゲームスタート';$('loadMessage').textContent='30枚チャレンジ / 自己ベスト '+best;
+let last=performance.now(),acc=0;const step=1/120;function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;if(state==='play'){acc=Math.min(.05,acc+dt);while(acc>=step&&state==='play'){update(step);acc-=step}}else acc=0;sync();renderer.render(scene,camera)}requestAnimationFrame(loop);
+}
+</script></body></html>
