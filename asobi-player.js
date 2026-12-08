@@ -4,6 +4,8 @@
   const KEY = 'asobiroom-player-v1';
   const QUEUE = 'asobiroom-community-pending-v1';
   const API = window.asobiApi ? window.asobiApi('/api/community') : '/api/community';
+  // A stalled connection must not permanently lock identity or community delivery.
+  async function boundedFetch(url,options={},ms=8000){const ctl=new AbortController();const timer=setTimeout(()=>ctl.abort(),ms);try{return await fetch(url,{...options,signal:ctl.signal});}finally{clearTimeout(timer);}}
   const GAMES = Object.freeze({
     'gravity-crash': { name: 'GRAVITY CRASH', icon: '🧱', href: '/gravity-crash/' },
     shogi: { name: '3D将棋', icon: '♟️', href: '/shogi/' },
@@ -129,7 +131,7 @@
     if(state.loggedOut)throw Error('ほかの端末へ引き継がれたためログアウトしました。キーで復元するか、ゲストで始めてください。');
     if(identityFlight)return identityFlight;
     const version=identityVersion;identityFlight=(async()=>{
-      const response=await fetch(identityAPI,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...credentials(),action:'sync',name:state.name,avatar:state.avatar,frame:state.frame,progress:progress()}),credentials:'omit',cache:'no-store'});
+      const response=await boundedFetch(identityAPI,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...credentials(),action:'sync',name:state.name,avatar:state.avatar,frame:state.frame,progress:progress()}),credentials:'omit',cache:'no-store'});
       if(version!==identityVersion)return snapshot();if(response.status===401){revokeSession();throw Error('ほかの端末へ引き継がれたためログアウトしました。');}if(!response.ok)throw Error('プロフィールに接続できません。接続後に再試行します。');
       const row=await response.json();if(row.progress){for(const k of ['xp','starts','clears'])state[k]=Math.max(state[k]||0,row.progress[k]||0);for(const [k,v]of Object.entries(row.progress.games||{}))state.games[k]=Math.max(state.games[k]||0,v);state.claimed={...row.progress.claimed,...state.claimed};}state.name=publicName(row.name);state.role=row.role==='admin'?'admin':'player';state.avatar=AVATARS.includes(row.avatar)?row.avatar:'🐣';state.frame=FRAMES.some(f=>f.id===row.frame)?row.frame:'classic';state.public=true;state.loggedOut=false;save();return snapshot();
     })().finally(()=>identityFlight=null);return identityFlight;
@@ -137,7 +139,7 @@
   async function updateName(name){
     if(!isPublicNameAllowed(name))throw Error('16文字以内で、URL・連絡先・不適切な言葉を含まない名前にしてね。');
     await syncIdentity();
-    const response=await fetch(identityAPI,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...credentials(),action:'rename',name:normalizeName(name)}),credentials:'omit',cache:'no-store'});
+    const response=await boundedFetch(identityAPI,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...credentials(),action:'rename',name:normalizeName(name)}),credentials:'omit',cache:'no-store'});
     if(response.status===401){revokeSession();throw Error('ほかの端末へ引き継がれたためログアウトしました。');}if(response.status===409)throw Error('その名前は使われています。別の名前にしてね。');if(!response.ok)throw Error('名前を保存できませんでした。接続を確認してね。');
     const row=await response.json();state.name=publicName(row.name);state.role=row.role==='admin'?'admin':'player';save();return true;
   }
@@ -149,7 +151,7 @@
       await syncIdentity();
       while(version===identityVersion&&publishCommunity()&&(pending=readPending()).length){
         const event={...pending[0],...credentials(),name:state.name,avatar:state.avatar+'|'+state.frame};
-        const response=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(event),credentials:'omit',cache:'no-store',keepalive:true});
+        const response=await boundedFetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(event),credentials:'omit',cache:'no-store',keepalive:true});
         if(version!==identityVersion)break;if(response.status===401){revokeSession();break;}if(!response.ok){if([400,409,422].includes(response.status)){removePending(event.id);continue;}break;}
         removePending(event.id);dispatchEvent(new CustomEvent('asobi:community-sent'));
       }
@@ -258,12 +260,12 @@
     const apply=()=>{if('avatar'in values&&canAvatar(values.avatar))state.avatar=values.avatar;if('frame'in values&&canFrame(values.frame))state.frame=values.frame;state.public=true;save();};
     apply();void(async()=>{try{if(identityFlight)await identityFlight;apply();await syncIdentity();}catch{}})();return true;
   }
-  async function createBackup(){await syncIdentity();const response=await fetch(identityAPI,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...credentials(),action:'backup',progress:progress()})});if(response.status===401){revokeSession();throw Error('ログアウトしています。');}if(!response.ok)throw Error('キーを発行できませんでした。');return response.json();}
-  async function restoreBackup(key){const token=freshToken(),response=await fetch(identityAPI,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'restore',key:String(key).trim().toUpperCase(),sessionToken:token})});if(!response.ok)throw Error('キーが正しくないか、使用済みです。');const row=await response.json();identityVersion++;identityFlight=null;state={...blank(),...row.progress,id:row.id,name:row.name,avatar:row.avatar,frame:row.frame,role:row.role,public:true,loggedOut:false};sessionToken=token;clearPending();try{localStorage.setItem(SESSION,token);}catch{}save();dispatchEvent(new CustomEvent('asobi:session-restored'));return snapshot();}
+  async function createBackup(){await syncIdentity();const response=await boundedFetch(identityAPI,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...credentials(),action:'backup',progress:progress()})});if(response.status===401){revokeSession();throw Error('ログアウトしています。');}if(!response.ok)throw Error('キーを発行できませんでした。');return response.json();}
+  async function restoreBackup(key){const token=freshToken(),response=await boundedFetch(identityAPI,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'restore',key:String(key).trim().toUpperCase(),sessionToken:token})});if(!response.ok)throw Error('キーが正しくないか、使用済みです。');const row=await response.json();identityVersion++;identityFlight=null;state={...blank(),...row.progress,id:row.id,name:row.name,avatar:row.avatar,frame:row.frame,role:row.role,public:true,loggedOut:false};sessionToken=token;clearPending();try{localStorage.setItem(SESSION,token);}catch{}save();dispatchEvent(new CustomEvent('asobi:session-restored'));return snapshot();}
   function startGuest(){identityVersion++;identityFlight=null;state=blank();sessionToken=freshToken();clearPending();try{localStorage.setItem(SESSION,sessionToken);}catch{}save();dispatchEvent(new CustomEvent('asobi:session-restored'));void syncIdentity().catch(()=>{});return snapshot();}
   async function community(period = 'week') {
     const url = API + '?period=' + encodeURIComponent(period);
-    const response = await fetch(url, { credentials: 'omit', cache: 'no-store' });
+    const response = await boundedFetch(url, { credentials: 'omit', cache: 'no-store' });
     if (!response.ok) throw Error('community API failed');
     return response.json();
   }
