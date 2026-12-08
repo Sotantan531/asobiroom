@@ -144,7 +144,8 @@
       lastRanks = rankingsByPeriod.get(requestedPeriod); rankView();
     } else $('#arcadeLeaderboard').textContent = 'ランキングを取得中…';
     try {
-      await player.flush();
+      // Pending outgoing events must not block the read-only feed.
+      void player.flush().catch(()=>{});
       const data = await player.community(requestedPeriod);
       const ranks = Array.isArray(data.leaderboard) ? data.leaderboard.filter(r=>r && Number.isFinite(Number(r.xp))) : [];
       rankingsByPeriod.set(requestedPeriod, ranks);
