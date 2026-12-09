@@ -40,3 +40,11 @@ html[data-library-ready] #arcadeAvatars .arcade-avatar-option,html[data-library-
 @media(max-width:360px){.lib-head{flex-wrap:wrap}.lib-head h2{min-width:105px}.lib-nav{padding-inline:2px}.lib-nav a{font-size:9px}.lib-fav{width:40px;height:40px}}
 #libGameDialog{max-height:min(86dvh,calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 20px));overscroll-behavior:contain}
 .lib-nav a:focus-visible,.lib-poster:focus-visible,.lib-fav:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* User-supplied thumbnail artwork has its own typography and native proportions. */
+.lib-poster:has(.lib-custom-art){aspect-ratio:3/4}
+.lib-recent .lib-poster:has(.lib-custom-art){aspect-ratio:16/9}
+.lib-custom-art img{object-fit:contain}
+.lib-poster:has(.lib-custom-art):after{background:none}
+.lib-custom-art+strong{visibility:hidden}
+.lib-dialog-art:has(.lib-custom-art){height:auto;aspect-ratio:16/9}
