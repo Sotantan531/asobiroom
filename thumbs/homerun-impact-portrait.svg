@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" width="600" height="800">
+          <defs>
+            <clipPath id="homerun-impact-portrait-clip"><rect width="600" height="800"/></clipPath>
+            <filter id="homerun-impact-portrait-gl" x="-30%" y="-30%" width="160%" height="160%">
+              <feGaussianBlur stdDeviation="8" result="b"/>
+              <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+            <filter id="homerun-impact-portrait-sh" x="-20%" y="-20%" width="140%" height="140%">
+              <feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#000" flood-opacity=".75"/>
+            </filter>
+            
+            <linearGradient id="homerun-impact-portrait-bg" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#17143b"/><stop offset=".5" stop-color="#7c2d12"/><stop offset="1" stop-color="#080612"/>
+            </linearGradient>
+            <radialGradient id="homerun-impact-portrait-flash" cx=".5" cy=".36" r=".48">
+              <stop offset="0" stop-color="#fef08a" stop-opacity=".95"/><stop offset=".38" stop-color="#f97316" stop-opacity=".45"/><stop offset="1" stop-color="#000" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="homerun-impact-portrait-bat" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#fef3c7"/><stop offset=".45" stop-color="#d97706"/><stop offset="1" stop-color="#78350f"/>
+            </linearGradient>
+            <linearGradient id="homerun-impact-portrait-fade" x1="0" y1="0" x2="0" y2="1">
+               <stop offset="0" stop-color="#080612" stop-opacity="0"/>
+               <stop offset=".48" stop-color="#080612" stop-opacity=".82"/>
+               <stop offset="1" stop-color="#080612" stop-opacity=".98"/>
+             </linearGradient>
+          </defs>
+          <g clip-path="url(#homerun-impact-portrait-clip)">
+            <rect width="600" height="800" fill="url(#homerun-impact-portrait-bg)"/>
+            
+            <g fill="#fef9c3" opacity=".18" filter="url(#homerun-impact-portrait-gl)">
+              <circle cx="100.5" cy="99" r="36"/><circle cx="499.5" cy="108.5" r="42"/>
+            </g>
+            <circle cx="300" cy="270" r="300" fill="url(#homerun-impact-portrait-flash)"/>
+            <g transform="translate(300 270) scale(0.95)" filter="url(#homerun-impact-portrait-gl)">
+              <circle r="175" fill="none" stroke="#fed7aa" stroke-width="5" opacity=".6"/>
+              <circle r="122" fill="none" stroke="#fef08a" stroke-width="10" opacity=".88"/>
+              <line x1="-220" y1="140" x2="210" y2="-130" stroke="#fef08a" stroke-width="3" opacity=".5"/>
+            </g>
+            <g transform="translate(300 270) scale(0.95)" filter="url(#homerun-impact-portrait-sh)">
+              <g transform="rotate(-32)">
+                <rect x="-260" y="-23" width="340" height="46" rx="23" fill="url(#homerun-impact-portrait-bat)" stroke="#fffbeb" stroke-width="3"/>
+                <rect x="-260" y="-12" width="94" height="24" rx="8" fill="#0f172a"/>
+                <line x1="-150" y1="-12" x2="55" y2="-12" stroke="#fff" stroke-width="4" opacity=".4" stroke-linecap="round"/>
+              </g>
+              <g transform="translate(56 -36)">
+                <circle r="86" fill="#fff" stroke="#e2e8f0" stroke-width="3"/>
+                <path d="M-52,-65 Q-10,0 -52,65" fill="none" stroke="#dc2626" stroke-width="7" stroke-dasharray="10 8" stroke-linecap="round"/>
+                <path d="M52,-65 Q10,0 52,65" fill="none" stroke="#dc2626" stroke-width="7" stroke-dasharray="10 8" stroke-linecap="round"/>
+              </g>
+              <polygon points="-25,-25 38,-68 6,-10 58,26 -10,10 -48,58 -20,0" fill="#fef08a" filter="url(#homerun-impact-portrait-gl)"/>
+            </g>
+            <rect x="0" y="450" width="600" height="350" fill="url(#homerun-impact-portrait-fade)"/>
+            <g text-anchor="middle" font-family="'Inter','Noto Sans JP','Hiragino Sans',sans-serif" filter="url(#homerun-impact-portrait-sh)">
+               <text x="300" y="655" font-size="72" font-weight="900" fill="#ffffff" letter-spacing="4">ホームラン・</text>
+               <rect x="240" y="680" width="120" height="6" rx="3" fill="#fb923c"/>
+               <text x="300" y="746" font-size="42" font-weight="800" fill="#f1f5f9" letter-spacing="6">インパクト</text>
+             </g>
+          </g>
+        </svg>

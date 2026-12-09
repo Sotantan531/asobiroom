@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+          <defs>
+            <clipPath id="zero-dive-landscape-clip"><rect width="1280" height="720"/></clipPath>
+            <filter id="zero-dive-landscape-gl" x="-30%" y="-30%" width="160%" height="160%">
+              <feGaussianBlur stdDeviation="10" result="b"/>
+              <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+            <filter id="zero-dive-landscape-sh" x="-20%" y="-20%" width="140%" height="140%">
+              <feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#000" flood-opacity=".75"/>
+            </filter>
+            
+            <linearGradient id="zero-dive-landscape-bg" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#084c75"/><stop offset=".5" stop-color="#062447"/><stop offset="1" stop-color="#010612"/>
+            </linearGradient>
+            <radialGradient id="zero-dive-landscape-glow" cx=".72" cy=".48" r=".45">
+              <stop offset="0" stop-color="#22d3ee" stop-opacity=".65"/><stop offset="1" stop-color="#000" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="zero-dive-landscape-fade" x1="0" y1="0" x2="1" y2="0">
+               <stop offset="0" stop-color="#010612" stop-opacity=".97"/>
+               <stop offset=".48" stop-color="#010612" stop-opacity=".78"/>
+               <stop offset="1" stop-color="#010612" stop-opacity="0"/>
+             </linearGradient>
+          </defs>
+          <g clip-path="url(#zero-dive-landscape-clip)">
+            <rect width="1280" height="720" fill="url(#zero-dive-landscape-bg)"/>
+            
+            <g fill="#bae6fd" opacity=".1">
+              <polygon points="660,0 750,0 850,720 730,720"/>
+              <polygon points="860,0 970,0 1030,720 900,720"/>
+              <polygon points="1070,0 1160,0 1190,720 1080,720"/>
+            </g>
+            <circle cx="920" cy="350" r="360" fill="url(#zero-dive-landscape-glow)"/>
+            <g fill="none" stroke="#a5f3fc" stroke-width="2.5" opacity=".7">
+              <circle cx="724.5" cy="223.5" r="14"/><circle cx="764.75" cy="171.75" r="7"/>
+              <circle cx="1132.75" cy="246.5" r="18"/><circle cx="1098.25" cy="493.75" r="10"/>
+            </g>
+            <g transform="translate(920 350) scale(1.15)">
+              <rect x="-215" y="-105" width="430" height="210" rx="28" fill="#021326" fill-opacity=".78" stroke="#22d3ee" stroke-width="4" filter="url(#zero-dive-landscape-sh)"/>
+              <text x="0" y="-52" text-anchor="middle" font-size="24" font-weight="900" fill="#67e8f9" letter-spacing="8">DEPTH METER</text>
+              <text x="0" y="55" text-anchor="middle" font-size="136" font-weight="900" fill="#67e8f9" letter-spacing="6" filter="url(#zero-dive-landscape-gl)">0000</text>
+              <text x="0" y="55" text-anchor="middle" font-size="136" font-weight="900" fill="#ecfeff" letter-spacing="6">0000</text>
+              <text x="165" y="84" text-anchor="end" font-size="22" font-weight="800" fill="#38bdf8">m</text>
+            </g>
+            <rect x="0" y="0" width="760" height="720" fill="url(#zero-dive-landscape-fade)"/>
+            <g font-family="'Inter','Noto Sans JP','Hiragino Sans',sans-serif" filter="url(#zero-dive-landscape-sh)">
+               <text x="82" y="348" font-size="88" font-weight="900" fill="#ffffff" letter-spacing="4">深海ゼロダイブ</text>
+               <rect x="86" y="382" width="120" height="7" rx="3.5" fill="#22d3ee"/>
+               <text x="84" y="468" font-size="54" font-weight="800" fill="#f1f5f9" letter-spacing="6">ZERO DIVE</text>
+             </g>
+          </g>
+        </svg>

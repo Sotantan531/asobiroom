@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" width="600" height="800">
+          <defs>
+            <clipPath id="reversi-portrait-clip"><rect width="600" height="800"/></clipPath>
+            <filter id="reversi-portrait-gl" x="-30%" y="-30%" width="160%" height="160%">
+              <feGaussianBlur stdDeviation="8" result="b"/>
+              <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+            <filter id="reversi-portrait-sh" x="-20%" y="-20%" width="140%" height="140%">
+              <feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#000" flood-opacity=".75"/>
+            </filter>
+            
+            <linearGradient id="reversi-portrait-bg" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#031f15"/><stop offset=".55" stop-color="#064e3b"/><stop offset="1" stop-color="#02110b"/>
+            </linearGradient>
+            <radialGradient id="reversi-portrait-spot" cx=".5" cy=".38" r=".48">
+              <stop offset="0" stop-color="#10b981" stop-opacity=".55"/><stop offset="1" stop-color="#000" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="reversi-portrait-felt" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#065f46"/><stop offset="1" stop-color="#047857"/>
+            </linearGradient>
+            <radialGradient id="reversi-portrait-blkTop" cx=".35" cy=".3" r=".75">
+              <stop offset="0" stop-color="#475569"/><stop offset=".45" stop-color="#1e293b"/><stop offset="1" stop-color="#020617"/>
+            </radialGradient>
+            <radialGradient id="reversi-portrait-whtTop" cx=".35" cy=".3" r=".75">
+              <stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#f1f5f9"/><stop offset="1" stop-color="#cbd5e1"/>
+            </radialGradient>
+            <linearGradient id="reversi-portrait-goldArc" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#fef08a" stop-opacity="0"/><stop offset=".5" stop-color="#fde047" stop-opacity=".95"/><stop offset="1" stop-color="#f59e0b" stop-opacity="0"/>
+            </linearGradient>
+            <linearGradient id="reversi-portrait-fade" x1="0" y1="0" x2="0" y2="1">
+               <stop offset="0" stop-color="#02110b" stop-opacity="0"/>
+               <stop offset=".48" stop-color="#02110b" stop-opacity=".82"/>
+               <stop offset="1" stop-color="#02110b" stop-opacity=".98"/>
+             </linearGradient>
+          </defs>
+          <g clip-path="url(#reversi-portrait-clip)">
+            <rect width="600" height="800" fill="url(#reversi-portrait-bg)"/>
+            
+            <circle cx="300" cy="277.4" r="300" fill="url(#reversi-portrait-spot)"/>
+            <g transform="translate(300 305) scale(0.92)" filter="url(#reversi-portrait-sh)">
+              <polygon points="-225,-120 225,-120 295,145 -295,145" fill="#451a03" stroke="#78350f" stroke-width="4"/>
+              <polygon points="-295,145 295,145 295,164 -295,164" fill="#290f02"/>
+              <polygon points="-208,-108 208,-108 272,132 -272,132" fill="url(#reversi-portrait-felt)" stroke="#10b981" stroke-width="1.5" stroke-opacity=".35"/>
+              <g stroke="#022c22" stroke-width="2" opacity=".75">
+                <line x1="-224" y1="-48" x2="224" y2="-48"/>
+                <line x1="-240" y1="12" x2="240" y2="12"/>
+                <line x1="-256" y1="72" x2="256" y2="72"/>
+                <line x1="-104" y1="-108" x2="-136" y2="132"/>
+                <line x1="0" y1="-108" x2="0" y2="132"/>
+                <line x1="104" y1="-108" x2="136" y2="132"/>
+              </g>
+              
+              <g>
+                <ellipse cx="-120" cy="-61" rx="38.52" ry="18.36" fill="#000" opacity=".48"/>
+                <path d="M -156,-70.28 L -156,-65 A 36,17 0 0,0 -84,-65 L -84,-70.28 Z" fill="#cbd5e1"/>
+                <path d="M -156,-76 L -156,-70.28 A 36,17 0 0,0 -84,-70.28 L -84,-76 Z" fill="#0f172a"/>
+                <ellipse cx="-120" cy="-76" rx="36" ry="17" fill="url(#reversi-portrait-blkTop)" stroke="#64748b" stroke-width="1.4" stroke-opacity=".6"/>
+                <ellipse cx="-130.08" cy="-80.76" rx="11.52" ry="3.74" fill="#fff" opacity=".22"/>
+              </g>
+              
+              <g>
+                <ellipse cx="54" cy="-61" rx="38.52" ry="18.36" fill="#000" opacity=".48"/>
+                <path d="M 18,-70.28 L 18,-65 A 36,17 0 0,0 90,-65 L 90,-70.28 Z" fill="#1e293b"/>
+                <path d="M 18,-76 L 18,-70.28 A 36,17 0 0,0 90,-70.28 L 90,-76 Z" fill="#e2e8f0"/>
+                <ellipse cx="54" cy="-76" rx="36" ry="17" fill="url(#reversi-portrait-whtTop)" stroke="#ffffff" stroke-width="1.4" stroke-opacity=".6"/>
+                <ellipse cx="43.92" cy="-80.76" rx="11.52" ry="3.74" fill="#fff" opacity=".75"/>
+              </g>
+              
+              <g>
+                <ellipse cx="-132" cy="0" rx="42.800000000000004" ry="20.520000000000003" fill="#000" opacity=".48"/>
+                <path d="M -172,-9.76 L -172,-4 A 40,19 0 0,0 -92,-4 L -92,-9.76 Z" fill="#1e293b"/>
+                <path d="M -172,-16 L -172,-9.76 A 40,19 0 0,0 -92,-9.76 L -92,-16 Z" fill="#e2e8f0"/>
+                <ellipse cx="-132" cy="-16" rx="40" ry="19" fill="url(#reversi-portrait-whtTop)" stroke="#ffffff" stroke-width="1.4" stroke-opacity=".6"/>
+                <ellipse cx="-143.2" cy="-21.32" rx="12.8" ry="4.18" fill="#fff" opacity=".75"/>
+              </g>
+              
+              <g>
+                <ellipse cx="132" cy="0" rx="42.800000000000004" ry="20.520000000000003" fill="#000" opacity=".48"/>
+                <path d="M 92,-9.76 L 92,-4 A 40,19 0 0,0 172,-4 L 172,-9.76 Z" fill="#cbd5e1"/>
+                <path d="M 92,-16 L 92,-9.76 A 40,19 0 0,0 172,-9.76 L 172,-16 Z" fill="#0f172a"/>
+                <ellipse cx="132" cy="-16" rx="40" ry="19" fill="url(#reversi-portrait-blkTop)" stroke="#64748b" stroke-width="1.4" stroke-opacity=".6"/>
+                <ellipse cx="120.8" cy="-21.32" rx="12.8" ry="4.18" fill="#fff" opacity=".22"/>
+              </g>
+              
+              <g>
+                <ellipse cx="-148" cy="63" rx="47.080000000000005" ry="22.68" fill="#000" opacity=".48"/>
+                <path d="M -192,52.76 L -192,59 A 44,21 0 0,0 -104,59 L -104,52.76 Z" fill="#cbd5e1"/>
+                <path d="M -192,46 L -192,52.76 A 44,21 0 0,0 -104,52.76 L -104,46 Z" fill="#0f172a"/>
+                <ellipse cx="-148" cy="46" rx="44" ry="21" fill="url(#reversi-portrait-blkTop)" stroke="#64748b" stroke-width="1.4" stroke-opacity=".6"/>
+                <ellipse cx="-160.32" cy="40.12" rx="14.08" ry="4.62" fill="#fff" opacity=".22"/>
+              </g>
+              
+              <g>
+                <ellipse cx="148" cy="63" rx="47.080000000000005" ry="22.68" fill="#000" opacity=".48"/>
+                <path d="M 104,52.76 L 104,59 A 44,21 0 0,0 192,59 L 192,52.76 Z" fill="#1e293b"/>
+                <path d="M 104,46 L 104,52.76 A 44,21 0 0,0 192,52.76 L 192,46 Z" fill="#e2e8f0"/>
+                <ellipse cx="148" cy="46" rx="44" ry="21" fill="url(#reversi-portrait-whtTop)" stroke="#ffffff" stroke-width="1.4" stroke-opacity=".6"/>
+                <ellipse cx="135.68" cy="40.12" rx="14.08" ry="4.62" fill="#fff" opacity=".75"/>
+              </g>
+              
+              <g>
+                <ellipse cx="-62" cy="116" rx="51.36" ry="24.840000000000003" fill="#000" opacity=".48"/>
+                <path d="M -110,105.28 L -110,112 A 48,23 0 0,0 -14,112 L -14,105.28 Z" fill="#1e293b"/>
+                <path d="M -110,98 L -110,105.28 A 48,23 0 0,0 -14,105.28 L -14,98 Z" fill="#e2e8f0"/>
+                <ellipse cx="-62" cy="98" rx="48" ry="23" fill="url(#reversi-portrait-whtTop)" stroke="#ffffff" stroke-width="1.4" stroke-opacity=".6"/>
+                <ellipse cx="-75.44" cy="91.56" rx="15.36" ry="5.06" fill="#fff" opacity=".75"/>
+              </g>
+              
+              <g>
+                <ellipse cx="66" cy="116" rx="51.36" ry="24.840000000000003" fill="#000" opacity=".48"/>
+                <path d="M 18,105.28 L 18,112 A 48,23 0 0,0 114,112 L 114,105.28 Z" fill="#cbd5e1"/>
+                <path d="M 18,98 L 18,105.28 A 48,23 0 0,0 114,105.28 L 114,98 Z" fill="#0f172a"/>
+                <ellipse cx="66" cy="98" rx="48" ry="23" fill="url(#reversi-portrait-blkTop)" stroke="#64748b" stroke-width="1.4" stroke-opacity=".6"/>
+                <ellipse cx="52.56" cy="91.56" rx="15.36" ry="5.06" fill="#fff" opacity=".22"/>
+              </g>
+              <ellipse cx="0" cy="24" rx="68" ry="24" fill="#000" opacity=".45" filter="url(#reversi-portrait-gl)"/>
+              <path d="M -98,-32 A 104,58 -18 0,1 102,-58" fill="none" stroke="url(#reversi-portrait-goldArc)" stroke-width="6" stroke-linecap="round" filter="url(#reversi-portrait-gl)"/>
+              <path d="M 96,-12 A 104,58 -18 0,1 -94,20" fill="none" stroke="url(#reversi-portrait-goldArc)" stroke-width="4" stroke-linecap="round" opacity=".8"/>
+              <g transform="translate(0 -48) rotate(-26)">
+                <ellipse cx="14" cy="12" rx="74" ry="48" fill="#e2e8f0" stroke="#fff" stroke-width="2"/>
+                <ellipse cx="7" cy="6" rx="74" ry="48" fill="#94a3b8"/>
+                <ellipse cx="0" cy="0" rx="74" ry="48" fill="url(#reversi-portrait-blkTop)" stroke="#6ee7b7" stroke-width="2.5"/>
+                <ellipse cx="-24" cy="-16" rx="28" ry="12" fill="#fff" opacity=".28" transform="rotate(-12 -24 -16)"/>
+              </g>
+              <path d="M 52,-104 L 58,-86 L 76,-80 L 58,-74 L 52,-56 L 46,-74 L 28,-80 L 46,-86 Z" fill="#fef08a" filter="url(#reversi-portrait-gl)"/>
+            </g>
+            <rect x="0" y="450" width="600" height="350" fill="url(#reversi-portrait-fade)"/>
+            <g text-anchor="middle" font-family="'Inter','Noto Sans JP','Hiragino Sans',sans-serif" filter="url(#reversi-portrait-sh)">
+               <text x="300" y="655" font-size="72" font-weight="900" fill="#ffffff" letter-spacing="4">3Dリバーシ</text>
+               <rect x="240" y="680" width="120" height="6" rx="3" fill="#34d399"/>
+               <text x="300" y="746" font-size="42" font-weight="800" fill="#f1f5f9" letter-spacing="6">REVERSI</text>
+             </g>
+          </g>
+        </svg>

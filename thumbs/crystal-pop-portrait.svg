@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" width="600" height="800">
+          <defs>
+            <clipPath id="crystal-pop-portrait-clip"><rect width="600" height="800"/></clipPath>
+            <filter id="crystal-pop-portrait-gl" x="-30%" y="-30%" width="160%" height="160%">
+              <feGaussianBlur stdDeviation="8" result="b"/>
+              <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+            <filter id="crystal-pop-portrait-sh" x="-20%" y="-20%" width="140%" height="140%">
+              <feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#000" flood-opacity=".75"/>
+            </filter>
+            
+            <linearGradient id="crystal-pop-portrait-bg" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#2e1065"/><stop offset=".5" stop-color="#581c87"/><stop offset="1" stop-color="#120529"/>
+            </linearGradient>
+            <radialGradient id="crystal-pop-portrait-glow" cx=".5" cy=".36" r=".48">
+              <stop offset="0" stop-color="#f0abfc" stop-opacity=".68"/><stop offset=".5" stop-color="#38bdf8" stop-opacity=".25"/><stop offset="1" stop-color="#000" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="crystal-pop-portrait-fade" x1="0" y1="0" x2="0" y2="1">
+               <stop offset="0" stop-color="#120529" stop-opacity="0"/>
+               <stop offset=".48" stop-color="#120529" stop-opacity=".82"/>
+               <stop offset="1" stop-color="#120529" stop-opacity=".98"/>
+             </linearGradient>
+          </defs>
+          <g clip-path="url(#crystal-pop-portrait-clip)">
+            <rect width="600" height="800" fill="url(#crystal-pop-portrait-bg)"/>
+            
+            <circle cx="300" cy="275" r="290" fill="url(#crystal-pop-portrait-glow)"/>
+            <g transform="translate(300 275) scale(0.95)" filter="url(#crystal-pop-portrait-sh)">
+              <g transform="translate(-122 30) rotate(-18)">
+                <polygon points="0,-90 72,0 0,90 -72,0" fill="#facc15" stroke="#fef9c3" stroke-width="3"/>
+                <polygon points="0,-90 72,0 0,0" fill="#fff" opacity=".45"/><polygon points="0,90 -72,0 0,0" fill="#a16207" opacity=".45"/>
+              </g>
+              <g transform="translate(125 -20) rotate(16)">
+                <polygon points="0,-88 70,0 0,88 -70,0" fill="#e879f9" stroke="#fae8ff" stroke-width="3"/>
+                <polygon points="0,-88 70,0 0,0" fill="#fff" opacity=".45"/><polygon points="0,88 -70,0 0,0" fill="#86198f" opacity=".45"/>
+              </g>
+              <g transform="translate(0 -10)">
+                <polygon points="0,-135 108,0 0,135 -108,0" fill="#22d3ee" stroke="#ecfeff" stroke-width="4"/>
+                <polygon points="0,-135 108,0 0,0" fill="#fff" opacity=".5"/><polygon points="0,-135 -108,0 0,0" fill="#67e8f9" opacity=".6"/>
+                <polygon points="0,135 -108,0 0,0" fill="#0369a1" opacity=".45"/><polygon points="0,-68 54,0 0,68 -54,0" fill="#fff" opacity=".28"/>
+              </g>
+              <g fill="#fff" filter="url(#crystal-pop-portrait-gl)">
+                <path d="M-95,-115 L-88,-95 L-68,-88 L-88,-81 L-95,-61 L-102,-81 L-122,-88 L-102,-95 Z"/>
+                <path d="M110,75 L116,92 L133,98 L116,104 L110,121 L104,104 L87,98 L104,92 Z"/>
+              </g>
+            </g>
+            <rect x="0" y="450" width="600" height="350" fill="url(#crystal-pop-portrait-fade)"/>
+            <g text-anchor="middle" font-family="'Inter','Noto Sans JP','Hiragino Sans',sans-serif" filter="url(#crystal-pop-portrait-sh)">
+               <text x="300" y="655" font-size="72" font-weight="900" fill="#ffffff" letter-spacing="4">クリスタル・</text>
+               <rect x="240" y="680" width="120" height="6" rx="3" fill="#e879f9"/>
+               <text x="300" y="746" font-size="42" font-weight="800" fill="#f1f5f9" letter-spacing="6">ポップ</text>
+             </g>
+          </g>
+        </svg>

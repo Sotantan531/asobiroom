@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+          <defs>
+            <clipPath id="choice-ten-landscape-clip"><rect width="1280" height="720"/></clipPath>
+            <filter id="choice-ten-landscape-gl" x="-30%" y="-30%" width="160%" height="160%">
+              <feGaussianBlur stdDeviation="10" result="b"/>
+              <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+            <filter id="choice-ten-landscape-sh" x="-20%" y="-20%" width="140%" height="140%">
+              <feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#000" flood-opacity=".75"/>
+            </filter>
+            
+            <linearGradient id="choice-ten-landscape-bg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#1d4ed8"/><stop offset="1" stop-color="#c2410c"/>
+            </linearGradient>
+            <linearGradient id="choice-ten-landscape-blue" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#3b82f6"/><stop offset="1" stop-color="#1e3a8a"/>
+            </linearGradient>
+            <linearGradient id="choice-ten-landscape-orange" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#fb923c"/><stop offset="1" stop-color="#c2410c"/>
+            </linearGradient>
+            <linearGradient id="choice-ten-landscape-fade" x1="0" y1="0" x2="1" y2="0">
+               <stop offset="0" stop-color="#090d1f" stop-opacity=".97"/>
+               <stop offset=".48" stop-color="#090d1f" stop-opacity=".78"/>
+               <stop offset="1" stop-color="#090d1f" stop-opacity="0"/>
+             </linearGradient>
+          </defs>
+          <g clip-path="url(#choice-ten-landscape-clip)">
+            <rect width="1280" height="720" fill="url(#choice-ten-landscape-bg)"/>
+            
+            <polygon points="0,0 910,0 790,720 0,720" fill="url(#choice-ten-landscape-blue)"/>
+            <polygon points="910,0 1280,0 1280,720 790,720" fill="url(#choice-ten-landscape-orange)"/>
+            <polyline points="920,-10 865,240 905,280 820,510 855,540 780,730" fill="none" stroke="#fff" stroke-width="10" filter="url(#choice-ten-landscape-gl)"/>
+            <polyline points="920,-10 865,240 905,280 820,510 855,540 780,730" fill="none" stroke="#fef08a" stroke-width="4"/>
+            <text x="690" y="455" text-anchor="middle" font-size="310" font-weight="900" fill="#fff" filter="url(#choice-ten-landscape-sh)">A</text>
+            <text x="1065" y="455" text-anchor="middle" font-size="310" font-weight="900" fill="#fff" filter="url(#choice-ten-landscape-sh)">B</text>
+            <g transform="translate(875 350)" filter="url(#choice-ten-landscape-sh)">
+              <circle r="68" fill="#0f172a" stroke="#fde047" stroke-width="6"/>
+              <text x="0" y="20" text-anchor="middle" font-size="56" font-weight="900" fill="#fde047" font-style="italic">VS</text>
+            </g>
+            <rect x="0" y="0" width="760" height="720" fill="url(#choice-ten-landscape-fade)"/>
+            <g font-family="'Inter','Noto Sans JP','Hiragino Sans',sans-serif" filter="url(#choice-ten-landscape-sh)">
+               <text x="82" y="348" font-size="88" font-weight="900" fill="#ffffff" letter-spacing="4">2択ラッシュ</text>
+               <rect x="86" y="382" width="120" height="7" rx="3.5" fill="#ffe14a"/>
+               <text x="84" y="468" font-size="54" font-weight="800" fill="#f1f5f9" letter-spacing="6">A or B ?</text>
+             </g>
+          </g>
+        </svg>
