@@ -1,0 +1,75 @@
+{
+  "game": "otoshidama-gacha",
+  "date": "2026-12-10",
+  "status": "BLOCKED",
+  "productionPublished": false,
+  "environment": "release candidate branch only; no production API writes",
+  "testedGameBlob": "3d18d6770c1640a6b91f140defba32d889a90f92",
+  "tests": [
+    {
+      "id": "game-data",
+      "status": "PASS",
+      "evidence": "100 rewards and total weight 20000; unchanged items.js; previous dev actual WebGL generation of all 100 models"
+    },
+    {
+      "id": "game-flow",
+      "status": "PASS",
+      "evidence": "DEV browser tests of single, 10 and 100 pulls, unlock 50/75, skip, duplicate accounting, comments; candidate inline browser at 390x844 and 1366x768 verified single, 100 skip, results and keyboard on desktop"
+    },
+    {
+      "id": "responsive-input",
+      "status": "PASS",
+      "evidence": "Candidate browser viewports 390x844 and 1366x768; layout and button/keyboard checks. Not real iPhone."
+    },
+    {
+      "id": "cover-assets",
+      "status": "PASS",
+      "evidence": "Original game rendered using WebGL; inspected both actual images 600x800 and 1280x720; committed thumbs/otoshidama-gacha-{portrait,landscape}.svg. Catalog URL delivery not yet verified."
+    },
+    {
+      "id": "catalog-source-seo",
+      "status": "PASS",
+      "evidence": "Candidate registration in index.html, games.html, home-catalog.js, home-library.js, sitemap.xml and metadata. Published date intentionally null until real publication."
+    },
+    {
+      "id": "profile-frontend",
+      "status": "PASS",
+      "evidence": "Candidate calls shared activity once per page session, records clear on first completion of all 100; browser checked using stub events only. Registry source patched."
+    },
+    {
+      "id": "favorites-theme",
+      "status": "NOT VERIFIED",
+      "evidence": "UI operations pass in actual browser but inline HTML has no origin localStorage (desktop storage=false); test used storage shim, persistence and cross-page behavior unverified."
+    },
+    {
+      "id": "stats-backend",
+      "status": "FAIL",
+      "evidence": "Current production worker lacks game in ACTIVITY_KEYS, GAMES and aggregate SQL; guarded patch dry-run passed against current deployed source, not deployed to production or verified in isolated D1."
+    },
+    {
+      "id": "analytics-live-feed-admin",
+      "status": "NOT VERIFIED",
+      "evidence": "Need isolated end-to-end API, persistence, daily/week/month/all aggregate and actual admin display tests. No production test data injected."
+    },
+    {
+      "id": "ranking",
+      "status": "N/A",
+      "reason": "Unlimited luck-only collection game; competitive ranking would measure repetition/randomness rather than skill. Collection progress is local."
+    },
+    {
+      "id": "asset-rights",
+      "status": "NOT VERIFIED",
+      "evidence": "Original envelope, model, audio and rendered artwork; remaining third-party product names must be reviewed before release. No definitive legal conclusion."
+    },
+    {
+      "id": "deployment-gate",
+      "status": "NOT VERIFIED",
+      "evidence": "Main AGENTS requires fail-closed release checks; actual publication workflow/gate not confirmed. Release is blocked."
+    },
+    {
+      "id": "production-postchecks",
+      "status": "NOT VERIFIED",
+      "evidence": "Not published. Need actual URL, home/library, cover URLs, shared data and regression tests after passing gate."
+    }
+  ]
+}
