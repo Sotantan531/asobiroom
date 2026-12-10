@@ -1,20 +1,22 @@
 import {PIN_COM,PIN_Z,DECK_END} from './physics.js?v=20261119real';
-// Deterministic pinsetter choreography. Physics is paused while machinery owns bodies.
-export class Pinsetter {
- constructor(physics,onSound=()=>{}){this.p=physics;this.sound=onSound;this.active=false;this.t=0;this.table=1.65;this.sweepY=1.1;this.sweepZ=PIN_Z+.60;this.returnT=-1;this.label='';}
- start(fresh,onDone){this.fresh=fresh;this.onDone=onDone;this.t=0;this.active=true;this.loaded=false;this.returnT=-1;this.down=this.p.knocked();this.up=this.p.pins.filter(p=>!p.removed&&!this.down.includes(p));this.starts=new Map(this.p.pins.map(p=>[p.id,{x:p.body.position.x,y:p.body.position.y,z:p.body.position.z}]));this.p.removeBall();this.lastStage=-1;}
- finishNow(){if(this.active)this.step(2);}
- step(dt){if(this.returnT>=0)this.returnT+=dt;if(!this.active)return;this.t+=dt;const t=this.t*5,lerp=(a,b,v)=>a+(b-a)*Math.max(0,Math.min(1,v)),stage=t<.65?0:t<1.45?1:t<2.25?2:t<3.45?3:t<4.1?4:t<5?5:6;
- if(stage!==this.lastStage){this.lastStage=stage;this.sound(stage===3?'sweep':stage===5?'clack':'motor');}
- this.label='';
- this.sweepY=t<.65?lerp(1.1,.14,t/.65):t<5?.14:lerp(.14,1.1,(t-5)/.7);
- this.sweepZ=t<2.25?-17.65:t<3.45?lerp(-17.65,-20.2,(t-2.25)/1.2):t<4.1?lerp(-20.2,-17.65,(t-3.45)/.65):-17.65;
- this.table=t<.65?1.65:t<1.45?lerp(1.65,.45,(t-.65)/.8):t<2.25?lerp(.45,1.65,(t-1.45)/.8):t<4.1?1.65:t<5?lerp(1.65,.45,(t-4.1)/.9):lerp(.45,1.65,(t-5)/.7);
- if(this.fresh&&t<4.1)this.table=1.65;
- if(t>=2.25&&t<3.45)for(const p of (this.fresh?this.p.pins.filter(p=>!p.removed):this.down)){const a=this.starts.get(p.id);p.body.position.z=Math.min(a.z,this.sweepZ-.2);p.body.position.y=a.y-(Math.max(0,DECK_END-p.body.position.z)*1.3);}
- if(!this.fresh&&t>=1.45){for(const p of this.up){const a=this.starts.get(p.id);p.body.quaternion.set(0,0,0,1);p.body.position.set(a.x,(PIN_COM+.004)+(t<5?Math.max(0,this.table-.45):0),a.z);p.body.velocity.setZero();p.body.angularVelocity.setZero();}}
- if(t>=3.45&&!this.loaded){if(this.fresh)this.p.rack();else for(const p of this.down){this.p.world.removeBody(p.body);p.removed=true;}this.loaded=true;}
- if(this.fresh&&this.loaded){for(const p of this.p.pins){p.body.position.y=(PIN_COM+.004)+(t<5?Math.max(0,this.table-.45):0);p.body.sleep();}}
- if(t>=5.7){this.active=false;this.returnT=0;this.table=1.65;this.sweepY=1.1;for(const p of this.p.pins.filter(p=>!p.removed)){p.body.sleep();}this.onDone();}}
+const HOME=1.37,LOW=.290,FRONT=PIN_Z+.57,BACK=DECK_END-.52,clamp=x=>Math.max(0,Math.min(1,x)),ease=x=>{x=clamp(x);return x*x*(3-2*x)},lerp=(a,b,t)=>a+(b-a)*ease(t);
+// Compressed automatic spotting cycle; the stopped bodies are owned by the machinery.
+export class Pinsetter{
+ constructor(physics,onSound=()=>{}){this.p=physics;this.sound=onSound;this.reset()}
+ reset(){this.active=false;this.t=0;this.table=HOME;this.sweepY=.99;this.sweepZ=FRONT;this.grip=0;this.belt=0;this.label='';this.returnT=-1;this.heldIds=new Set();this.offsets=new Map()}
+ start(fresh,onDone){this.reset();this.fresh=fresh;this.onDone=onDone;this.active=true;this.loaded=false;this.down=this.p.knocked();this.up=this.p.pins.filter(p=>!p.removed&&!this.down.includes(p));this.clearPins=fresh?this.p.pins.filter(p=>!p.removed):this.down;this.starts=new Map(this.p.pins.map(p=>{const b=p.body,q=b.quaternion,a=q.vmult({x:0,y:1,z:0},b.position.clone());return [p.id,{x:b.position.x,y:b.position.y,z:b.position.z,q:q.clone(),extent:.061+.16*Math.abs(a.z)}]}));this.p.removeBall();this.lastStage=-1;for(const p of this.up){const a=this.starts.get(p.id);this.offsets.set(p.id,{x:a.x-p.home.x,z:a.z-p.home.z})}this.heldIds=new Set(fresh?[]:this.up.map(p=>p.id))}
+ finishNow(){if(this.active)this.step(99)}
+ step(dt){if(this.returnT>=0)this.returnT+=dt;if(!this.active)return;const t=this.t=Math.min(5.15,this.t+Math.max(0,dt)),fresh=this.fresh,stage=t<.55?0:t<1.35?1:t<1.65?2:t<2.35?3:t<3.22?4:t<3.62?5:t<4.35?6:t<4.60?7:8;
+ if(stage!==this.lastStage){this.lastStage=stage;this.sound(stage===2||stage===7?'clack':stage===4?'sweep':'motor')}
+ this.label=['ガード下降','ピン検出','グリッパー閉鎖','残ピンを持ち上げる','デッドウッド回収','スイーパー復帰','ピン再配置','グリッパー開放','装置復帰'][stage];
+ this.sweepY=t<.55?lerp(.99,.095,t/.55):t<4.60?.095:lerp(.095,.99,(t-4.60)/.55);
+ this.sweepZ=t<2.35?FRONT:t<3.22?lerp(FRONT,BACK,(t-2.35)/.87):t<3.62?lerp(BACK,FRONT,(t-3.22)/.40):FRONT;
+ this.belt=t>=2.35&&t<4.6?Math.min(1,(t-2.35)*3):0;
+ this.table=fresh?(t<3.62?HOME:t<4.35?lerp(HOME,LOW,(t-3.62)/.73):t<4.60?LOW:lerp(LOW,HOME,(t-4.60)/.55)):(t<.55?HOME:t<1.35?lerp(HOME,LOW,(t-.55)/.80):t<1.65?LOW:t<2.35?lerp(LOW,HOME,(t-1.65)/.70):t<3.62?HOME:t<4.35?lerp(HOME,LOW,(t-3.62)/.73):t<4.60?LOW:lerp(LOW,HOME,(t-4.60)/.55));
+ this.grip=fresh?(t<3.22?0:t<4.35?1:t<4.60?1-ease((t-4.35)/.25):0):(t<1.35?0:t<1.65?ease((t-1.35)/.30):t<4.35?1:t<4.60?1-ease((t-4.35)/.25):0);
+ if(!fresh&&t>=1.35){for(const p of this.up){const a=this.starts.get(p.id),b=p.body,lift=t<4.60?Math.max(0,this.table-LOW):0,k=ease((t-1.35)/.30);b.position.set(a.x,lerp(a.y,PIN_COM+.002,k)+lift,a.z);b.quaternion.set(a.q.x*(1-k),a.q.y*(1-k),a.q.z*(1-k),a.q.w*(1-k)+k);b.quaternion.normalize();b.velocity.setZero();b.angularVelocity.setZero();b.aabbNeedsUpdate=true}}
+ if(t>=2.35&&!this.loaded){for(const p of this.clearPins){const a=this.starts.get(p.id),b=p.body,z=Math.min(a.z,this.sweepZ-a.extent);b.position.z=z;b.position.y=a.y-Math.min(.75,Math.max(0,DECK_END-z)*.85);b.position.x=a.x;b.aabbNeedsUpdate=true}}
+ if(t>=3.22&&!this.loaded){if(fresh){this.p.rack();this.heldIds=new Set(this.p.pins.filter(p=>!p.removed).map(p=>p.id));this.offsets.clear()}else for(const p of this.down){this.p.world.removeBody(p.body);p.removed=true}this.loaded=true}
+ if(fresh&&this.loaded){for(const p of this.p.pins){if(p.removed)continue;p.body.position.y=PIN_COM+.002+(t<4.60?Math.max(0,this.table-LOW):0);p.body.velocity.setZero();p.body.angularVelocity.setZero();p.body.aabbNeedsUpdate=true;p.body.sleep()}}
+ if(t>=5.15){this.active=false;this.returnT=0;this.table=HOME;this.sweepY=.99;this.sweepZ=FRONT;this.grip=0;this.belt=0;this.label='';this.heldIds.clear();this.offsets.clear();for(const p of this.p.pins)if(!p.removed){p.body.aabbNeedsUpdate=true;p.body.sleep()}const done=this.onDone;this.onDone=null;done?.()}}
 }
-
