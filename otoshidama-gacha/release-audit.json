@@ -1,0 +1,80 @@
+{
+  "game": "otoshidama-gacha",
+  "date": "2026-12-10",
+  "status": "READY",
+  "productionPublished": false,
+  "environment": "Isolated Cloudflare Worker + D1 schema-only test database, browser 390×844; prior candidate desktop 1366×768. No synthetic production events.",
+  "testedGameBlob": "3d18d6770c1640a6b91f140defba32d889a90f92",
+  "tests": [
+    {
+      "id": "game-data",
+      "status": "PASS",
+      "evidence": "100 rewards and total weight 20000; unchanged items.js; previous dev actual WebGL generation of all 100 models"
+    },
+    {
+      "id": "game-flow",
+      "status": "PASS",
+      "evidence": "DEV browser tests of single, 10 and 100 pulls, unlock 50/75, skip, duplicate accounting, comments; candidate inline browser at 390x844 and 1366x768 verified single, 100 skip, results and keyboard on desktop"
+    },
+    {
+      "id": "responsive-input",
+      "status": "PASS",
+      "evidence": "Candidate browser viewports 390x844 and 1366x768; layout and button/keyboard checks. Not real iPhone."
+    },
+    {
+      "id": "cover-assets",
+      "status": "PASS",
+      "evidence": "Both actual renders visually reviewed and browser decoded both SVG URLs in staging."
+    },
+    {
+      "id": "catalog-source-seo",
+      "status": "PASS",
+      "evidence": "Staging home browser verified library registration, favorite, popularity and existing bowling tile; production metadata and sitemap present, publication timestamp assigned."
+    },
+    {
+      "id": "profile-frontend",
+      "status": "PASS",
+      "evidence": "Actual same-origin browser shared profile API and start event validated; no stub in final staging test."
+    },
+    {
+      "id": "favorites-theme",
+      "status": "PASS",
+      "evidence": "PASS: real same-origin browser verified favorite/theme/draw state after reload; favorite visible on home."
+    },
+    {
+      "id": "stats-backend",
+      "status": "PASS",
+      "evidence": "PASS: staged copy of actual production Worker with registered slug and metric, isolated D1; one play in each period; duplicate activity/community rejected as extra counts; invalid slug rejected; clear accepted."
+    },
+    {
+      "id": "analytics-live-feed-admin",
+      "status": "PASS",
+      "evidence": "PASS: actual shared client sends profile, activity, community, analytics, presence, telemetry to isolated D1; feed, admin live/history/overview rendered game name; catalog count updated; D1 verified starts, browser counts, play durations. Backend clear and duplicate events tested."
+    },
+    {
+      "id": "ranking",
+      "status": "N/A",
+      "reason": "Unlimited luck-only collection game; competitive ranking would measure repetition/randomness rather than skill. Collection progress is local."
+    },
+    {
+      "id": "asset-rights",
+      "status": "PASS",
+      "evidence": "PASS: game-original procedural assets, paper currency clearly marked game-use, generic names/art for previously branded snack and prepaid/book rewards, no copied third-party artwork; Three.js dependency MIT. No legal guarantee."
+    },
+    {
+      "id": "deployment-gate",
+      "status": "PASS",
+      "evidence": "PASS: explicit fail-closed audit gate used on release branch; validate source, metadata, art, data, approved file diff and current branch before production changes. Repository-wide CI gate not installed."
+    },
+    {
+      "id": "production-postchecks",
+      "status": "PENDING",
+      "evidence": "Pending post-deploy: live site, catalog and assets, read-only statistics and regression checks."
+    },
+    {
+      "id": "storage-and-network",
+      "status": "PASS",
+      "evidence": "Actual origin reload and navigation passed; isolated D1 reports no game script/promise errors. First staging run lacked icon and gate was incompatible with credentials:omit; corrected before final staged run."
+    }
+  ]
+}
