@@ -52,14 +52,99 @@ function solidMesh(shape,m,g){const xyz=[];for(const f of shape.faces)for(let j=
 function oval(w,h,d,p,m,g){let o=sphere(1,p,m,g);o.scale.set(w/2,h/2,d/2);return o}
 function splitFoot(b,g,w,h,d){const padH=h*.39,upperH=h*.65,upperY=h*.175,padY=-h*.5+padH*.5;const upper=soleShape(w,upperH,d);b.shapes=[];b.shapeOffsets=[];b.shapeOrientations=[];b.addShape(upper,V(0,upperY,0));for(const s of [-1,1]){const pw=w*(s<0?.83:.95),pd=d*.38,z=s*d*.29,shape=soleShape(pw,padH,pd);b.addShape(shape,V(0,padY,z));const o=solidMesh(shape,dark,g);o.position.set(0,padY,z);rounded(pw*.77,padH*.20,pd*.80,.035,tv(0,padY+padH*.36,z),silver,g)}b.updateMassProperties();b.updateBoundingRadius();b.aabbNeedsUpdate=true;const shell=solidMesh(upper,blue,g);shell.position.y=upperY;oval(w*.95,h*.92,d*.89,tv(0,h*.31,-d*.035),blue,g);rounded(w*.82,h*.23,d*.19,.055,tv(0,h*.03,d*.42),silver,g);for(const x of [-1,1])oval(.095,h*.37,d*.17,tv(x*w*.46,h*.13,-d*.22),amber,g)}
 
+
+// Purpose-built armor lofts. Ring profiles are normalized to each physical part's
+// dimensions; the render mesh does not change the established Cannon rigid body.
+function armorLoftData(w,h,d,rings,segments){
+ const pos=[],uv=[],idx=[],stride=segments+1;
+ const sp=(v,p)=>Math.sign(v)*Math.pow(Math.abs(v),p);
+ for(let j=0;j<rings.length;j++){
+  const [y,rx,rz,cz=0,p=.72]=rings[j];
+  for(let i=0;i<=segments;i++){
+   const t=2*Math.PI*(i%segments)/segments;
+   pos.push(w*rx*sp(Math.cos(t),p),h*y,d*(cz+rz*sp(Math.sin(t),p)));
+   uv.push(i/segments,(y+.5));
+  }
+ }
+ for(let j=0;j<rings.length-1;j++)for(let i=0;i<segments;i++){
+  const a=j*stride+i,b=a+stride;
+  idx.push(a,b,b+1,a,b+1,a+1);
+ }
+ const end=(j,top)=>{
+  const [y,,,cz=0]=rings[j],center=pos.length/3;
+  pos.push(0,h*y,d*cz);uv.push(.5,y+.5);
+  for(let i=0;i<segments;i++){
+   const a=j*stride+i;
+   if(top)idx.push(center,a+1,a);else idx.push(center,a,a+1);
+  }
+ };
+ end(0,false);end(rings.length-1,true);
+ return {pos,uv,idx,stride};
+}
+function armorLoft(w,h,d,rings,p,m,g){
+ const segments=mobileRender?16:32,{pos,uv,idx,stride}=armorLoftData(w,h,d,rings,segments);
+ const geo=new T.BufferGeometry();
+ geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+ geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+ geo.setIndex(idx);geo.computeVertexNormals();
+ const n=geo.attributes.normal;
+ for(let j=0;j<rings.length;j++){
+  const a=j*stride,b=a+segments;
+  const v=tv(n.getX(a)+n.getX(b),n.getY(a)+n.getY(b),n.getZ(a)+n.getZ(b)).normalize();
+  n.setXYZ(a,v.x,v.y,v.z);n.setXYZ(b,v.x,v.y,v.z);
+ }
+ n.needsUpdate=true;return mesh(geo,m,p,g);
+}
+const gcArmorProfiles={
+ head:[[-.48,.23,.24,-.02],[-.44,.34,.34,-.015],[-.34,.44,.43],[-.12,.49,.46],[.16,.49,.46],[.32,.43,.42,-.015],[.43,.33,.32,-.02],[.49,.19,.20,-.02]],
+ chest:[[-.48,.25,.26,-.02],[-.42,.32,.33],[-.25,.42,.43],[.04,.49,.48],[.22,.49,.47],[.36,.43,.40,-.025],[.46,.32,.29,-.03],[.49,.22,.20,-.03]],
+ pelvis:[[-.46,.25,.29],[-.37,.39,.43],[-.10,.48,.47],[.18,.46,.45],[.39,.35,.35],[.46,.25,.27]],
+ limb:[[-.47,.29,.29],[-.40,.39,.37],[-.24,.47,.43],[.10,.48,.46],[.28,.43,.40],[.40,.33,.33],[.47,.27,.27]],
+ plate:[[-.48,.32,.27,0,.55],[-.40,.46,.42,0,.55],[-.25,.49,.49,0,.55],[.25,.49,.49,0,.55],[.40,.46,.42,0,.55],[.48,.32,.27,0,.55]]
+};
+
 function part(name,p,size,mass,q=new T.Quaternion(),style='armor'){const [w,h,d]=size,g=new T.Group();scene.add(g);g.position.copy(p);g.quaternion.copy(q);const sole=style==='foot'||style==='hand'||style==='shoe',shape=sole?soleShape(w,h,d,style==='hand'):new C.Box(V(w/2,h/2,d/2));const b=body(shape,p,mass,robotMaterial,2,1);b.quaternion.copy(q);b.linearDamping=.15;b.angularDamping=.28;b.allowSleep=false;
 if(style==='foot'){splitFoot(b,g,w,h,d)}else if(sole){solidMesh(shape,dark,g);rounded(w*.87,h*.69,d*.85,.14,tv(0,h*.10,0),style==='shoe'?amber:blue,g);if(style==='foot'){for(const x of [-.23,.23])rounded(w*.34,h*.12,d*.23,.025,tv(x*w,-h*.34,d*.22),silver,g);rounded(w*.58,h*.13,d*.15,.03,tv(0,-h*.28,-d*.34),silver,g)}else if(style==='hand'){for(let i=-1;i<=1;i++)rounded(w*.21,h*.35,d*.14,.035,tv(i*w*.26,-h*.08,d*.40),silver,g)}}
-else if(style==='head'){oval(w,h,d,tv(0,0,0),blue,g);oval(w*.84,h*.71,d*.36,tv(0,.01,d*.36),metal,g);for(const x of [-.19,.19])oval(.115,.22,.075,tv(x,.08,d*.535),dark,g);oval(.20,.12,.06,tv(0,-h*.20,d*.54),dark,g);for(const x of [-1,1])oval(.18,.36,.36,tv(x*w*.49,0,0),blue,g);cyl(.045,.27,tv(.23,h*.56,0),silver,g);sphere(.10,tv(.23,h*.74,0),amber,g)}
-else if(style==='chest'){oval(w*1.16,h*1.08,d*1.13,tv(0,0,0),blue,g);oval(w*.61,h*.51,d*.19,tv(0,.03,d*.47),metal,g);oval(.38,.38,.13,tv(0,.03,d*.56),amber,g);for(const x of [-.43,.43])oval(.15,.15,.08,tv(x,-.25,d*.54),amber,g)}
+else if(style==='head'){
+ armorLoft(w,h,d,gcArmorProfiles.head,tv(0,0,0),blue,g);
+ armorLoft(w*.83,h*.62,d*.22,gcArmorProfiles.plate,tv(0,-h*.035,d*.36),metal,g);
+ armorLoft(w*.69,h*.36,d*.09,gcArmorProfiles.plate,tv(0,h*.025,d*.464),dark,g);
+ for(const x of [-1,1]){
+  rounded(w*.16,h*.13,d*.035,.024,tv(x*w*.18,h*.035,d*.514),glow,g);
+  const ear=armorLoft(d*.37,d*.37,w*.17,gcArmorProfiles.plate,tv(x*w*.45,0,0),silver,g);ear.rotation.z=Math.PI/2;
+ }
+ for(let i=-1;i<=1;i++)rounded(w*.064,h*.035,d*.038,.009,tv(i*w*.086,-h*.21,d*.471),dark,g);
+ cyl(.035,.21,tv(w*.23,h*.55,0),silver,g);sphere(.068,tv(w*.23,h*.70,0),amber,g);
+}
+else if(style==='chest'){
+ armorLoft(w,h,d,gcArmorProfiles.chest,tv(0,0,0),blue,g);
+ armorLoft(w*.70,h*.59,d*.20,gcArmorProfiles.plate,tv(0,h*.055,d*.39),metal,g);
+ armorLoft(w*.52,h*.35,d*.085,gcArmorProfiles.plate,tv(0,h*.055,d*.482),dark,g);
+ const ring=mesh(new T.TorusGeometry(h*.115,h*.023,mobileRender?8:12,mobileRender?20:36),silver,tv(0,h*.055,d*.535),g);
+ const core=cyl(h*.087,d*.055,tv(0,h*.055,d*.535),amber,g);core.rotation.x=Math.PI/2;
+ for(const s of [-1,1]){
+  for(let i=0;i<3;i++)rounded(w*.115,h*.033,d*.035,.012,tv(s*w*.19,h*(.14-i*.070),d*.534),silver,g);
+  rounded(w*.075,h*.09,d*.045,.016,tv(s*w*.30,-h*.24,d*.404),amber,g);
+ }
+}
 else if(style==='board'){rounded(w,h,d,.065,tv(0,0,0),metal,g);for(const x of [-1,1])rounded(.07,h*.65,d*.94,.025,tv(x*w*.48,0,0),amber,g)}
 else if(style==='strut'){rounded(w,h,d,.09,tv(0,0,0),silver,g);for(const y of [-h*.25,h*.25])rounded(w*1.03,h*.12,d*1.03,.04,tv(0,y,0),amber,g)}
 else if(style==='prop'){rounded(w,h,d,.12,tv(0,0,0),metal,g)}
-else{oval(w*.76,h*1.09,d*.76,tv(0,0,0),silver,g);oval(w*1.13,h*.85,d*1.16,tv(0,0,0),blue,g);if(style==='pelvis')rounded(w*.32,h*.55,d*.18,.08,tv(0,0,d*.50),amber,g)}
+else{
+ const pelvis=style==='pelvis';
+ armorLoft(w,h,d,pelvis?gcArmorProfiles.pelvis:gcArmorProfiles.limb,tv(0,0,0),blue,g);
+ if(pelvis){
+  armorLoft(w*.44,h*.58,d*.14,gcArmorProfiles.plate,tv(0,0,d*.43),metal,g);
+  rounded(w*.20,h*.20,d*.04,.025,tv(0,0,d*.51),amber,g);
+ }else{
+  for(const s of [-1,1]){
+   const collar=cyl(Math.min(w,d)*.31,h*.065,tv(0,s*h*.45,0),silver,g);
+   collar.scale.z=d/w;
+  }
+  armorLoft(w*.47,h*.58,d*.12,gcArmorProfiles.plate,tv(0,0,d*.40),metal,g);
+  rounded(w*.18,h*.24,d*.045,.016,tv(0,0,d*.478),dark,g);
+ }
+}
 const r={name,b,g,initialY:p.y,initialQ:q.clone(),size};robot.push(r);return r}
 let stageVariant=0;
 let gcCpuStyle='strategic';
