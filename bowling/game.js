@@ -37,7 +37,7 @@ function settled(){if(state!=='rolling')return;if(challenge){settledChallenge();
  pendingAdvance=()=>{pendingAdvance=null;clearTimeout(finishTimer);const wasFrame=card.frame;let fresh=false,complete=false;
  if(opts.mode==='practice'){practiceRolls++;fresh=!alive.length;}else{card.add(down);complete=card.done&&cards.every(c=>c.done);if(card.done||card.frame!==wasFrame){if(cards.length===2&&!cards[1-turn].done)turn=1-turn;fresh=true;}else fresh=card.needsFreshRack;}
  const nextLane=opts.laneMethod==='american'?(cards[turn].frame+(opts.mode==='local'?turn:0))%2:0;
- state='machine';renderUI();machine.start(fresh,()=>{opts.activeLane=nextLane;if(complete){endGame();return;}state='returning';renderUI();setStatus('ペアレーン中央のボールリターンから球が戻ります。');pendingReady=()=>{pendingReady=null;clearTimeout(frameTimer);state='ready';renderUI();$('swipeHint').textContent='上にスワイプ。途中で曲げると、その方向へカーブ。';setStatus(opts.mode==='local'?'プレイヤー'+(turn+1)+'の投球です。':'ボールが戻りました。次の投球をどうぞ。');};frameTimer=setTimeout(()=>pendingReady?.(),1750);});
+ state='machine';renderUI();machine.start(fresh,()=>{opts.activeLane=nextLane;if(complete){endGame();return;}state='returning';renderUI();setStatus('ペアレーン中央のボールリターンから球が戻ります。');pendingReady=()=>{pendingReady=null;clearTimeout(frameTimer);state='ready';renderUI();$('swipeHint').textContent='上にスワイプ。途中で曲げると、その方向へカーブ。';setStatus(opts.mode==='local'?'プレイヤー'+(turn+1)+'の投球です。':'ボールが戻りました。次の投球をどうぞ。');};frameTimer=setTimeout(()=>pendingReady?.(),1900);});
  };finishTimer=setTimeout(()=>pendingAdvance?.(),550);
 }
 
