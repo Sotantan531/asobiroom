@@ -1,8 +1,8 @@
 {
   "game": "otoshidama-gacha",
   "date": "2026-12-10",
-  "status": "READY",
-  "productionPublished": false,
+  "status": "PUBLISHED",
+  "productionPublished": true,
   "environment": "Isolated Cloudflare Worker + D1 schema-only test database, browser 390×844; prior candidate desktop 1366×768. No synthetic production events.",
   "testedGameBlob": "3d18d6770c1640a6b91f140defba32d889a90f92",
   "tests": [
@@ -68,13 +68,20 @@
     },
     {
       "id": "production-postchecks",
-      "status": "PENDING",
-      "evidence": "Pending post-deploy: live site, catalog and assets, read-only statistics and regression checks."
+      "status": "PASS",
+      "evidence": "Read-only production browser: game canvas loaded, one local pull reached result, both portrait and landscape SVG decoded, homepage library and favorites entry rendered, existing bowling tile present. All four periods in live popularity API include game and bowling. Statistics and presence writes blocked in production smoke; full event persistence/actual admin output tested in isolated D1, public test Worker access disabled. Real iPhone and actual public-user play events not independently tested."
     },
     {
       "id": "storage-and-network",
       "status": "PASS",
       "evidence": "Actual origin reload and navigation passed; isolated D1 reports no game script/promise errors. First staging run lacked icon and gate was incompatible with credentials:omit; corrected before final staged run."
     }
-  ]
+  ],
+  "release": {
+    "commit": "0e06fc291805bb687f3ea474193996db77ddf409",
+    "pullRequest": 14,
+    "statsDeployment": "b8ed4ee129ca4173aac6af421ab61ebf",
+    "devDeployment": "d44342145a3a4155a1d7ab64f3410eae",
+    "url": "https://asobiroom.net/otoshidama-gacha/"
+  }
 }
