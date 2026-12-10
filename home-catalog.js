@@ -8,6 +8,7 @@
   const WEIGHTS = ['⚡ 超軽量', '⚙️ 標準', '🔥 3D・リッチ'];
   const SORTS = { popular: '人気順', favorites: 'お気に入り優先', recent: '最近遊んだ順', recommended: 'おすすめ順', newest: '新着順', light: '動作が軽い順', rich: 'リッチ・3D順', quick: 'サクッと遊べる順' };
   const games = [
+    { id: 'otoshidama-gacha', title: 'お年玉ガチャ', href: '/otoshidama-gacha/', genre: 'シミュレーション・その他', description: '正月の和室でポチ袋を開封。100種類の図鑑を集め、10連・100連を解放。無料・回数無制限。', weight: 2, oneHand: true, minutes: 1, timeLabel: '1回から自由に', publishedAt: null },
     { id: 'new-year-jump', title: '年越しジャンプ 2027', href: '/new-year-jump/', genre: 'アクション・反射神経', description: '時計が消えたら体内時計でジャンプ。10会場・称号図鑑・自己ベストに挑戦。', weight: 2, oneHand: true, minutes: 0.25, timeLabel: '約10〜17秒', publishedAt: '2026-12-10T16:00:00+09:00' },
     { id: 'gravity-crash', title: 'GRAVITY CRASH', href: '/gravity-crash/', genre: 'スポーツ・体感', description: 'クラッシュくんを支えるブロックをDOWN。全40ステージ・1人称視点・オンライン対戦。', weight: 2, oneHand: false, minutes: 5, timeLabel: '約3〜10分', publishedAt: '2026-12-08T15:50:00+09:00' },
     { id: 'shogi', title: '3D将棋', href: '/shogi/', genre: 'パズル・脳トレ', description: 'CPU20段階・同じ端末での2人対戦。木製3D盤で将棋を楽しもう。', weight: 2, oneHand: true, minutes: 20, timeLabel: '約10〜30分', publishedAt: '2026-12-08T01:04:00+09:00' },
@@ -35,6 +36,7 @@
     return age >= 0 && age < 14 * 86400000;
   }
   const SEARCH_ALIASES = Object.freeze({
+    'otoshidama-gacha':'正月 お正月 お年玉 ガチャ ポチ袋 図鑑 コレクション',
     'new-year-jump':'年越し 大晦日 正月 カウントダウン ジャンプ 体内時計 2027',
     'gravity-crash':'グラビティ クラッシュ クラッシュくん バランス 物理 支柱 ブロック 対戦',
     shogi:'将棋 しょうぎ ボードゲーム CPU 対局',
