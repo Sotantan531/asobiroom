@@ -71,14 +71,74 @@ function gcLegShell(w,h,d,kind){
  const {vertices,faces}=gcLegShellData(w,h,d,kind);
  return new C.ConvexPolyhedron({vertices:vertices.map(a=>V(...a)),faces});
 }
-function sculptFoot(shape,g,w,h,d){
- solidMesh(shape,blue,g);
- // Side-mounted round axle caps echo the reference's ankle articulation.
+// A shallow transverse arch is cut into the existing sculpted shell.
+// Five convex pieces exactly tile the concave solid; internal partition faces
+// are excluded from the render mesh. Heel and toe remain at the original floor.
+function gcClipSolid(polys,n,k){
+ const eps=1e-9,dot=(a,b)=>a.reduce((v,x,i)=>v+x*b[i],0),dist=p=>dot(n,p)-k;
+ const eq=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]))<eps*8;
+ const uniq=a=>a.filter((p,i)=>a.findIndex(q=>eq(p,q))===i);
+ const out=[],cut=[];
+ for(const poly of polys){
+  const q=[];
+  for(let i=0;i<poly.length;i++){
+   const a=poly[i],b=poly[(i+1)%poly.length],da=dist(a),db=dist(b);
+   if(da<=eps)q.push(a);
+   if((da>eps&&db< -eps)||(da< -eps&&db>eps)){
+    const t=da/(da-db);q.push(a.map((v,j)=>v+(b[j]-v)*t));
+   }
+  }
+  const face=uniq(q);
+  if(face.length>=3){out.push(face);for(const p of face)if(Math.abs(dist(p))<eps*8)cut.push(p)}
+ }
+ const cap=uniq(cut);
+ if(cap.length>=3&&!out.some(p=>p.length===cap.length&&p.every(a=>cap.some(b=>eq(a,b))))){
+  const c=[0,1,2].map(j=>cap.reduce((v,p)=>v+p[j],0)/cap.length);
+  const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+  const u=cap[0].map((x,i)=>x-c[i]),v=cross(n,u);
+  const lu=Math.hypot(...u),lv=Math.hypot(...v);
+  cap.sort((a,b)=>{
+   const angle=p=>{const q=p.map((x,i)=>x-c[i]);return Math.atan2(dot(q,v)/lv,dot(q,u)/lu)};
+   return angle(a)-angle(b);
+  });out.push(cap);
+ }
+ return out;
+}
+function gcArchedFootData(w,h,d){
+ const base=gcLegShellData(w,h,d,'foot');
+ const original=base.faces.map(f=>f.map(i=>base.vertices[i]));
+ const z=[-.18*d,-.11*d,.12*d,.19*d],depth=.20*h,bottom=-h*.5;
+ const cuts=[[-Infinity,z[0],0,0],[z[0],z[1],depth/(z[1]-z[0]),-depth*z[0]/(z[1]-z[0])],[z[1],z[2],0,depth],[z[2],z[3],-depth/(z[3]-z[2]),depth*z[3]/(z[3]-z[2])],[z[3],Infinity,0,0]];
+ return cuts.map(([lo,hi,m,b])=>{
+  let polys=original;
+  if(Number.isFinite(lo))polys=gcClipSolid(polys,[0,0,-1],-lo);
+  if(Number.isFinite(hi))polys=gcClipSolid(polys,[0,0,1],hi);
+  if(m||b)polys=gcClipSolid(polys,[0,-1,m],-bottom-b);
+  const vertices=[],faces=polys.map(poly=>poly.map(p=>{
+   let i=vertices.findIndex(q=>Math.hypot(...p.map((v,j)=>v-q[j]))<1e-8);
+   if(i<0){i=vertices.length;vertices.push(p)}return i;
+  }));
+  const outer=polys.filter(poly=>!([lo,hi].some(z=>Number.isFinite(z)&&poly.every(p=>Math.abs(p[2]-z)<1e-8))));
+  const center=[0,1,2].map(j=>vertices.reduce((v,p)=>v+p[j],0)/vertices.length);
+  return {vertices,faces,outer,center};
+ });
+}
+function sculptFoot(b,g,w,h,d){
+ const pieces=gcArchedFootData(w,h,d),xyz=[];
+ for(const shape of [...b.shapes])b.removeShape(shape);
+ for(const {vertices,faces,outer,center} of pieces){
+  const shape=new C.ConvexPolyhedron({vertices:vertices.map(p=>V(...p.map((v,i)=>v-center[i]))),faces});
+  b.addShape(shape,V(...center));
+  for(const f of outer)for(let j=1;j<f.length-1;j++)xyz.push(...f[0],...f[j],...f[j+1]);
+ }
+ b.updateMassProperties();b.updateBoundingRadius();b.aabbNeedsUpdate=true;
+ const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3));geo.computeVertexNormals();mesh(geo,blue,tv(0,0,0),g);
  for(const x of [-1,1]){
   const cap=cyl(h*.25,w*.064,tv(x*w*.37,h*.28,-d*.12),blue,g);cap.rotation.z=Math.PI/2;
   const pin=cyl(h*.10,w*.068,tv(x*w*.40,h*.28,-d*.12),silver,g);pin.rotation.z=Math.PI/2;
  }
 }
+
 // Purpose-built armor lofts. Ring profiles are normalized to each physical part's
 // dimensions; the render mesh does not change the established Cannon rigid body.
 // Eight-sided chamfered armor sections: flat main panels and narrow bevels.
@@ -136,7 +196,7 @@ const gcArmorProfiles={
 };
 
 function part(name,p,size,mass,q=new T.Quaternion(),style='armor'){const [w,h,d]=size,g=new T.Group();scene.add(g);g.position.copy(p);g.quaternion.copy(q);const sole=style==='foot'||style==='hand'||style==='shoe',shape=style==='foot'||style==='shin'?gcLegShell(w,h,d,style):sole?soleShape(w,h,d,style==='hand'):new C.Box(V(w/2,h/2,d/2));const b=body(shape,p,mass,robotMaterial,2,1);b.quaternion.copy(q);b.linearDamping=.15;b.angularDamping=.28;b.allowSleep=false;
-if(style==='foot'){sculptFoot(shape,g,w,h,d)}else if(style==='shin'){solidMesh(shape,blue,g)}else if(sole){solidMesh(shape,dark,g);armorLoft(w*.87,h*.69,d*.85,gcArmorProfiles.glove,tv(0,h*.10,0),style==='shoe'?amber:blue,g);if(style==='foot'){for(const x of [-.23,.23])rounded(w*.34,h*.12,d*.23,.025,tv(x*w,-h*.34,d*.22),silver,g);rounded(w*.58,h*.13,d*.15,.03,tv(0,-h*.28,-d*.34),silver,g)}else if(style==='hand'){for(let i=-1;i<=1;i++)rounded(w*.21,h*.35,d*.14,.035,tv(i*w*.26,-h*.08,d*.40),silver,g)}}
+if(style==='foot'){sculptFoot(b,g,w,h,d)}else if(style==='shin'){solidMesh(shape,blue,g)}else if(sole){solidMesh(shape,dark,g);armorLoft(w*.87,h*.69,d*.85,gcArmorProfiles.glove,tv(0,h*.10,0),style==='shoe'?amber:blue,g);if(style==='foot'){for(const x of [-.23,.23])rounded(w*.34,h*.12,d*.23,.025,tv(x*w,-h*.34,d*.22),silver,g);rounded(w*.58,h*.13,d*.15,.03,tv(0,-h*.28,-d*.34),silver,g)}else if(style==='hand'){for(let i=-1;i<=1;i++)rounded(w*.21,h*.35,d*.14,.035,tv(i*w*.26,-h*.08,d*.40),silver,g)}}
 else if(style==='head'){
  armorLoft(w,h,d,gcArmorProfiles.head,tv(0,0,0),blue,g);
  armorLoft(w*.83,h*.62,d*.22,gcArmorProfiles.plate,tv(0,-h*.035,d*.36),metal,g);
