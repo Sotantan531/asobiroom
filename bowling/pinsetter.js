@@ -5,9 +5,9 @@ export class Pinsetter{
  constructor(physics,onSound=()=>{}){this.p=physics;this.sound=onSound;this.reset()}
  reset(){this.active=false;this.t=0;this.table=HOME;this.sweepY=.99;this.sweepZ=FRONT;this.grip=0;this.belt=0;this.label='';this.returnT=-1;this.heldIds=new Set();this.offsets=new Map()}
  start(fresh,onDone){this.reset();this.fresh=fresh;this.onDone=onDone;this.active=true;this.loaded=false;this.down=this.p.knocked();this.up=this.p.pins.filter(p=>!p.removed&&!this.down.includes(p));this.clearPins=fresh?this.p.pins.filter(p=>!p.removed):this.down;this.starts=new Map(this.p.pins.map(p=>{const b=p.body,q=b.quaternion,a=q.vmult({x:0,y:1,z:0},b.position.clone());return [p.id,{x:b.position.x,y:b.position.y,z:b.position.z,q:q.clone(),extent:.061+.16*Math.abs(a.z)}]}));this.p.removeBall();this.lastStage=-1;for(const p of this.up){const a=this.starts.get(p.id);this.offsets.set(p.id,{x:a.x-p.home.x,z:a.z-p.home.z})}this.heldIds=new Set(fresh?[]:this.up.map(p=>p.id))}
- finishNow(){if(this.active)this.step(99)}
+ finishNow(){if(!this.active)return;this.skipping=true;try{this.step(99)}finally{this.skipping=false}}
  step(dt){if(this.returnT>=0)this.returnT+=dt;if(!this.active)return;const t=this.t=Math.min(5.15,this.t+Math.max(0,dt)),fresh=this.fresh,stage=t<.55?0:t<1.35?1:t<1.65?2:t<2.35?3:t<3.22?4:t<3.62?5:t<4.35?6:t<4.60?7:8;
- if(stage!==this.lastStage){this.lastStage=stage;this.sound(stage===2||stage===7?'clack':stage===4?'sweep':'motor')}
+ if(stage!==this.lastStage){this.lastStage=stage;if(!this.skipping)this.sound(stage===2||stage===7?'clack':stage===4?'sweep':'motor')}
  this.label=['ガード下降','ピン検出','グリッパー閉鎖','残ピンを持ち上げる','デッドウッド回収','スイーパー復帰','ピン再配置','グリッパー開放','装置復帰'][stage];
  this.sweepY=t<.55?lerp(.99,.095,t/.55):t<4.60?.095:lerp(.095,.99,(t-4.60)/.55);
  this.sweepZ=t<2.35?FRONT:t<3.22?lerp(FRONT,BACK,(t-2.35)/.87):t<3.62?lerp(BACK,FRONT,(t-3.22)/.40):FRONT;
