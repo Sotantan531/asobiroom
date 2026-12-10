@@ -3,7 +3,7 @@
   'use strict';
   const ENDPOINT = (window.asobiApi ? window.asobiApi('/api/activity') : '/api/activity');
   const QUEUE_KEY = 'asobiroom-activity-pending-v1';
-  const ALLOWED = new Set(['gravity-crash', 'shogi', 'reversi', 'hanger-toss', 'choice-ten', 'kyudo', 'visit', 'darts', 'dobon-quiz', 'sector-09', 'sector-02', 'billiards', 'bowling', 'crystal-pop', 'homerun-impact', 'gunman']);
+  const ALLOWED = new Set(['new-year-jump', 'gravity-crash', 'shogi', 'reversi', 'hanger-toss', 'choice-ten', 'kyudo', 'visit', 'darts', 'dobon-quiz', 'sector-09', 'sector-02', 'billiards', 'bowling', 'crystal-pop', 'homerun-impact', 'gunman']);
   let pending = [];
   let sending = false;
   try {
