@@ -115,7 +115,7 @@ export async function popularity(request,env,now=Date.now()){
  SUM(CASE WHEN e.created>=? THEN CAST(j.value AS INTEGER) ELSE 0 END) month,
  SUM(CAST(j.value AS INTEGER)) all_time
  FROM zero_events e,json_each(e.delta_json) j
- WHERE j.key IN ('kyudo_play','plays','darts_play','dobon_play','sector_play','sector02_play','billiards_play','bowling_play','crystal_pop_play','homerun_impact_play','gunman_play','choice_ten_play') GROUP BY j.key`).bind(since.today,since.week,since.month).all();
+ WHERE j.key IN ('new_year_jump_play','kyudo_play','plays','darts_play','dobon_play','sector_play','sector02_play','billiards_play','bowling_play','crystal_pop_play','homerun_impact_play','gunman_play','choice_ten_play') GROUP BY j.key`).bind(since.today,since.week,since.month).all();
  const keys={'zero-dive':'plays',...Object.fromEntries(Object.entries(ACTIVITY_KEYS).filter(([key])=>key!=='visit').map(([key,value])=>[key==='sector-09'?'sector-01':key,value]))};
  const byMetric=new Map(results.map(row=>[row.metric,row]));
  const periods=Object.fromEntries(Object.entries(since).map(([period,start])=>[period,{since:start,games:Object.fromEntries(Object.entries(keys).map(([id,metric])=>[id,Math.max(0,Number(byMetric.get(metric)?.[period==='all'?'all_time':period])||0)]))}]));
