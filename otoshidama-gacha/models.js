@@ -123,4 +123,40 @@ export function model(item){const g=new T.Group(),n=item.name,k=item.model;const
  }
  const bounds=new T.Box3().setFromObject(g),size=bounds.getSize(new T.Vector3()),center=bounds.getCenter(new T.Vector3());g.position.sub(center);const wrap=new T.Group();wrap.add(g);g.scale.setScalar((k==='cash'?3.25:2.65)/Math.max(size.x,size.y,size.z,1));g.position.copy(center).multiplyScalar(-g.scale.x);wrap.userData.noteCount=g.userData.noteCount;wrap.userData.fanParts=g.children.filter(x=>x.userData.fan);if(['cash','coin','coins'].includes(k)){wrap.traverse(o=>{if(o.isMesh){o.frustumCulled=false;o.castShadow=false;o.receiveShadow=false}})}return wrap;
 }
+
+// Original Japanese New Year interior, rendered to a static backdrop separately from rewards.
+export function newYearRoom(){
+ const sc=new T.Scene();sc.background=new T.Color('#c8bba3');const cam=new T.PerspectiveCamera(48,1,.1,60);cam.position.set(0,2.2,7.8);cam.lookAt(0,1.55,-2.8);
+ const tex=(kind)=>texture(512,512,(a,w,h)=>{const rr=rng(kind==='tatami'?87:19);a.fillStyle=kind==='tatami'?'#b2a477':kind==='wood'?'#855c3e':'#e8ddc6';a.fillRect(0,0,w,h);if(kind==='tatami'){for(let y=0;y<h;y+=3){a.strokeStyle=y%9?'#d0c29a88':'#635f4270';a.beginPath();a.moveTo(0,y);a.lineTo(w,y+.3);a.stroke()}for(let x=0;x<w;x+=6){a.strokeStyle='#6e744233';a.beginPath();a.moveTo(x,0);a.lineTo(x,h);a.stroke()}}else if(kind==='wood'){for(let i=0;i<160;i++){let y=rr()*h;a.strokeStyle=i%2?'#b89a7144':'#422b2440';a.beginPath();a.moveTo(0,y);for(let x=0;x<=w;x+=16)a.lineTo(x,y+Math.sin(x*.021+i)*(.9+rr()*3));a.stroke()}}else{for(let i=0;i<400;i++){a.fillStyle='#a2947920';a.fillRect(rr()*w,rr()*h,1+rr()*2,1+rr()*5)}}},'room-'+kind);
+ const wood=tex('wood'),tatami=tex('tatami'),paper=tex('paper'),woodM=new T.MeshStandardMaterial({map:wood,roughness:.68,bumpMap:wood,bumpScale:.015}),tatamiM=new T.MeshStandardMaterial({map:tatami,bumpMap:tatami,bumpScale:.012,roughness:1}),plaster=new T.MeshStandardMaterial({map:paper,roughness:.95});
+ const b=(w,h,d,x,y,z,m=woodM)=>mesh(sc,new T.BoxGeometry(w,h,d),m,x,y,z);
+ const dark=mat('#493126'),edge=mat('#4f6149'),cream=mat('#d2c7af'),lacquer=mat('#5b2421',.18,.26);
+ b(12,.20,12,0,-.17,-2,dark);
+ for(let x=-5;x<6;x+=2)for(let z=-6;z<5;z+=3){b(1.97,.035,2.96,x,-.045,z,tatamiM);for(let zz of [-1.48,1.48])b(1.97,.04,.055,x,-.019,z+zz,edge);for(let xx of [-.98,.98])b(.05,.04,2.96,x+xx,-.018,z,edge)}
+ b(12,4.4,.20,0,2.2,-6.2,plaster);b(.18,4.4,12,-6,2.2,-.2,plaster);b(.18,4.4,12,6,2.2,-.2,plaster);b(12,.15,12,0,4.4,-.2,woodM);
+ for(let x of [-5.8,-2.1,2.1,5.8])b(.15,4.4,.22,x,2.2,-5.98,dark);for(let y of [.12,3.48,4.28])b(12,.16,.22,0,y,-5.98,woodM);
+ // Shoji, light through washi. Recessed panels and real timber lattice.
+ const shoji=new T.MeshBasicMaterial({map:paper,color:'#e5d7b4'});for(let panel=0;panel<4;panel++){let x=-5.4+panel*1.15;b(1.10,3.12,.055,x,.12+1.56,-5.91,shoji);for(let j=0;j<=4;j++)b(.026,3.12,.065,x-.55+j*.275,1.68,-5.85,woodM);for(let j=0;j<=8;j++)b(1.10,.034,.07,x,.12+j*.39,-5.84,woodM);for(let xx of [-.55,.55])b(.065,3.16,.08,x+xx,1.68,-5.80,woodM)}
+ // Tokonoma with recessed shelf and ink-painted scroll.
+ b(3.4,.21,1.5,3.7,.10,-5.22,woodM);b(3.4,3.28,.04,3.7,1.87,-6.06,mat('#a69980'));b(.13,3.28,1.15,2.0,1.87,-5.45,dark);
+ const scroll=texture(400,950,(a,w,h)=>{a.fillStyle='#b5a383';a.fillRect(0,0,w,h);a.fillStyle='#f4ebd5';a.fillRect(32,96,336,754);a.strokeStyle='#a28f6d';a.lineWidth=2;a.strokeRect(45,110,310,725);a.fillStyle='#2d3129';a.textAlign='center';a.font='bold 96px serif';a.fillText('謹',200,305);a.fillText('賀',200,438);a.fillText('新',200,571);a.fillText('年',200,704);a.fillStyle='#a84733';a.fillRect(269,733,42,40);grain(a,w,h,55)},'room-scroll');
+ faceBox(sc,.82,2.1,.022,scroll,null,'#a89a7a',3.85,2.38,-5.96);for(let y of [1.31,3.45]){let rod=cyl(sc,.04,.04,1.01,'#503a28',3.85,y,-5.92);rod.rotation.z=Math.PI/2}
+ // Kagami mochi, lacquer stand, paper shide and orange.
+ const mochi=new T.Group();sc.add(mochi);mochi.position.set(3.35,.25,-5.10);
+ rounded(mochi,.80,.13,.71,.045,'#54322b',0,.065,0);rounded(mochi,.94,.09,.82,.035,'#7b3c2b',0,.17,0);
+ const sheet=mesh(mochi,new T.PlaneGeometry(.70,.64),new T.MeshStandardMaterial({color:'#f6eddb',side:T.DoubleSide,roughness:.95}),0,.225,0);sheet.rotation.x=-Math.PI/2;
+ let lower=sculpt(mochi,.365,.135,.33,'#f3ead9',(x,y,z)=>1+.012*Math.sin(x*18+z*12));lower.position.y=.35;let upper=sculpt(mochi,.26,.12,.24,'#f6eee0',(x,y,z)=>1+.014*Math.sin(z*14+y*10));upper.position.y=.54;let fruit=sculpt(mochi,.14,.12,.135,'#da842d',(x,y,z)=>1+.035*Math.sin(31*x)*Math.cos(24*z));fruit.position.y=.77;const leaf=form(mochi,[[0,0],[.22,.05],[.32,.12],[.15,.12],[.02,.025]],.004,'#51623a',.003);leaf.position.set(0,.88,0);leaf.rotation.x=-.4;
+ // Seasonal pine and red nandina in a ceramic vase.
+ const vase=new T.Group();sc.add(vase);vase.position.set(4.72,.22,-5.15);const profile=[[0,0],[.16,.01],[.27,.12],[.29,.36],[.22,.52],[.10,.62],[.11,.72],[.14,.73],[.13,.76]].map(([x,y])=>new T.Vector2(x,y));mesh(vase,new T.LatheGeometry(profile,40),new T.MeshPhysicalMaterial({color:'#3d5352',roughness:.28,clearcoat:.65}));
+ const rr=rng(189);for(let i=0;i<6;i++){const x=(rr()-.5)*.8,z=(rr()-.5)*.35,h=.85+rr()*.62;tube(vase,[[0,.64,0],[x*.6,h*.8,z],[x,h,z]],.018,'#65523a');for(let j=0;j<7;j++){let t=.65+j*.055,xx=x*t,yy=.64+(h-.64)*t,zz=z*t;for(let k=0;k<4;k++){let ang=rr()*Math.PI*2;tube(vase,[[xx,yy,zz],[xx+Math.cos(ang)*.12,yy+.10+rr()*.10,zz+Math.sin(ang)*.12]],.008,'#46603f')}if(i%2===0)ball(vase,.031,'#ab3f2c',xx+.02,yy+.05,zz,[1,1,1])}}
+ // Low table and kotatsu blanket with a woven indigo pattern.
+ const quilt=texture(512,512,(a,w,h)=>{a.fillStyle='#59646a';a.fillRect(0,0,w,h);a.strokeStyle='#a4a6a0';a.lineWidth=1;for(let i=-512;i<1024;i+=42){a.beginPath();a.moveTo(i,0);a.lineTo(i+512,512);a.stroke();a.beginPath();a.moveTo(i,0);a.lineTo(i-512,512);a.stroke()}grain(a,w,h,88)},'room-quilt');
+ const clothGeo=new T.PlaneGeometry(4.9,2.2,48,20),pp=clothGeo.attributes.position;for(let i=0;i<pp.count;i++){const x=pp.getX(i),y=pp.getY(i);pp.setZ(i,.12*Math.cos(x*15)*(1-y*y*.35)+.08*Math.sin(x*8+y*3))}clothGeo.computeVertexNormals();const quiltMat=new T.MeshStandardMaterial({map:quilt,roughness:1,side:T.DoubleSide});mesh(sc,clothGeo,quiltMat,0,.75,-2.0);
+ b(4.70,.17,2.5,0,1.09,-3.1,woodM);
+ // Lacquer osechi boxes, mandarins and tea to either side.
+ for(let i=0;i<2;i++)b(.88,.23,.75,-1.6,1.30+i*.24,-3.12,lacquer);b(.92,.06,.79,-1.6,1.70,-3.12,woodM);
+ const bowl=new T.Group();sc.add(bowl);bowl.position.set(1.62,1.20,-3.0);const bp=[[0,.01],[.16,.01],[.26,.05],[.36,.17],[.41,.25],[.39,.26],[.35,.20],[.25,.09],[.06,.06]].map(([x,y])=>new T.Vector2(x,y));mesh(bowl,new T.LatheGeometry(bp,48),lacquer);for(let i=0;i<4;i++){let a=i*Math.PI*.67;const m=sculpt(bowl,.15,.13,.14,'#dc8b30',(x,y,z)=>1+.025*Math.sin(20*x+12*z));m.position.set(Math.cos(a)*.17,.27+(i===3?.12:0),Math.sin(a)*.14)}
+ sc.add(new T.HemisphereLight('#f6ead2','#7b755c',1.30));const sun=new T.DirectionalLight('#ffebc5',2.1);sun.position.set(-5,5,1);sc.add(sun);const fill=new T.DirectionalLight('#d9d7cc',.65);fill.position.set(4,3,5);sc.add(fill);return {scene:sc,camera:cam};
+}
+
 export function dispose(g){const materials=new Set(),textures=new Set(),geometries=new Set();g.traverse(o=>{if(o.isMesh||o.isPoints){geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])materials.add(m)}});for(const m of materials){if(m.map)textures.add(m.map);if(m.bumpMap)textures.add(m.bumpMap);m.dispose()}for(const t of textures)t.dispose();for(const geo of geometries)geo.dispose()}
