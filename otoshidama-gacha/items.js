@@ -253,7 +253,7 @@ export const ITEMS = [
   },
   {
     "id": 29,
-    "name": "うまい棒",
+    "name": "コーンスナック",
     "rarity": "R",
     "weight": 100,
     "quote": "現物支給。",
@@ -307,7 +307,7 @@ export const ITEMS = [
   },
   {
     "id": 35,
-    "name": "使用済みQUOカード",
+    "name": "使用済みプリペイドカード",
     "rarity": "R",
     "weight": 100,
     "quote": "残高0円。",
@@ -415,7 +415,7 @@ export const ITEMS = [
   },
   {
     "id": 47,
-    "name": "図書カード",
+    "name": "図書購入券",
     "rarity": "SR",
     "weight": 80,
     "quote": "勉強しろという無言の圧力。",
