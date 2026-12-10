@@ -24,7 +24,7 @@ export function swipeShot(samples,width,height){
  const recent=samples.filter(p=>last.t-p.t<=120),a=recent[0]||first;
  const speed=Math.hypot(last.x-a.x,last.y-a.y)/Math.max(32,last.t-a.t)/height;
  if(speed<.00032)return null;
- return {angle:Math.max(-.11,Math.min(.11,initial*.13)),spin:Math.max(-1,Math.min(1,bend*5)),speed:Math.max(5.2,Math.min(9.6,5+speed*1500))};
+ return {angle:Math.max(-.11,Math.min(.11,initial*.13)),spin:Math.max(-1,Math.min(1,bend*7.5)),speed:Math.max(5.2,Math.min(9.6,5+speed*1500))};
 }
 
 export function isSplit(ids){const up=new Set(ids);if(up.has(1)||up.size<2)return false;const rows=[[1],[2,3],[4,5,6],[7,8,9,10]];for(const row of rows){const occupied=row.map((id,i)=>up.has(id)?i:-1).filter(i=>i>=0);if(occupied.length>1&&occupied.at(-1)-occupied[0]+1>occupied.length)return true;}for(let r=0;r<3;r++)for(let c=0;c<=r;c++)if(!up.has(rows[r][c])&&up.has(rows[r+1][c])&&up.has(rows[r+1][c+1]))return true;return false;}
