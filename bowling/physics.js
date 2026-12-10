@@ -15,21 +15,31 @@ const pinColliders=()=>[pinSection([[.028575,0],[.060325,.1143],[.051,.1778],[.0
 
 export class LanePhysics{
  constructor(onImpact=()=>{}){this.world=new C.World({gravity:new C.Vec3(0,-9.81,0),allowSleep:true});this.world.solver.iterations=16;this.world.solver.tolerance=.0001;this.world.broadphase=new C.SAPBroadphase(this.world);this.onImpact=onImpact;this.contactClock=0;this.lastContact=new Map();
- const floor=new C.Material('wood'),pin=new C.Material('pin'),ball=new C.Material('ball');this.pinMaterial=pin;this.ballMaterial=ball;
- for(const [a,b,friction,restitution]of [[floor,pin,.09,.19],[floor,ball,0,.005],[pin,pin,.13,.55],[ball,pin,.045,.30]])this.world.addContactMaterial(new C.ContactMaterial(a,b,{friction,restitution,contactEquationStiffness:2e7,contactEquationRelaxation:3,frictionEquationStiffness:2e7}));
- const box=(size,pos,angle=0)=>{const b=new C.Body({mass:0,material:floor,shape:new C.Box(new C.Vec3(...size)),collisionFilterGroup:STATIC});b.position.set(...pos);b.quaternion.setFromEuler(0,0,angle);this.world.addBody(b);return b;};
+ const floor=new C.Material('wood'),pin=new C.Material('pin'),ball=new C.Material('ball'),kickback=new C.Material('kickback');this.pinMaterial=pin;this.ballMaterial=ball;
+ for(const [a,b,friction,restitution]of [[floor,pin,.09,.16],[floor,ball,0,.005],[pin,pin,.085,.62],[ball,pin,.045,.36],[kickback,pin,.075,.55],[kickback,ball,.025,.18]])this.world.addContactMaterial(new C.ContactMaterial(a,b,{friction,restitution,contactEquationStiffness:2e7,contactEquationRelaxation:3,frictionEquationStiffness:2e7}));
+ const box=(size,pos,angle=0,material=floor)=>{const b=new C.Body({mass:0,material,shape:new C.Box(new C.Vec3(...size)),collisionFilterGroup:STATIC});b.position.set(...pos);b.quaternion.setFromEuler(0,0,angle);this.world.addBody(b);return b;};
  this.staticBodies=[];const add=(...a)=>{const b=box(...a);this.staticBodies.push(b);return b;};
  // Extend the supporting surface behind the foul line: the release starts at z=+.10 m.
- const startZ=.50,length=startZ-DECK_END;add([HALF,.10,length/2],[0,-.10,(startZ+DECK_END)/2]);
+ const startZ=.50,length=startZ-DECK_END;this.deckBody=add([HALF,.10,length/2],[0,-.10,(startZ+DECK_END)/2]);
  const roundEnd=PIN_Z+.381,roundLength=-roundEnd;
  for(const side of [-1,1]){const cx=side*(HALF+SPEC.gutterWidth/2);for(let i=0;i<8;i++){const p=gutterProfile(-1+(i+.5)/4),a=gutterProfile(-1+i/4),b=gutterProfile(-1+(i+1)/4),half=Math.hypot(b.x-a.x,b.y-a.y)/2+.0006;add([half,.005,roundLength/2],[cx+p.x+Math.sin(p.angle)*.005,p.y-Math.cos(p.angle)*.005,-roundLength/2],p.angle);}
  // At the pin deck the channels are flat-bottomed, with full-depth kickbacks.
  add([SPEC.gutterWidth/2,.007,(roundEnd-DECK_END)/2],[cx,-SPEC.gutterDepth-.007,(roundEnd+DECK_END)/2]);
- add([.025,.25,(-DECK_END+.7)/2],[side*(HALF+SPEC.gutterWidth+.025),.15,(DECK_END-.7)/2]);}
+ add([.025,.25,(-DECK_END+.7)/2],[side*(HALF+SPEC.gutterWidth+.025),.15,(DECK_END-.7)/2],0,kickback);}
  add([.82,.06,.7],[0,-.45,DECK_END-.7]);add([.82,.55,.08],[0,.05,DECK_END-1.4]);
- this.pinShapes=pinColliders();this.pins=[];this.ball=null;this.active=false;this.elapsed=0;this.hitTime=null;this.trail=[];this.rack();}
+ this.installDeckFriction();this.pinShapes=pinColliders();this.pins=[];this.ball=null;this.active=false;this.elapsed=0;this.hitTime=null;this.trail=[];this.rack();}
+ // Cannon normally gives each contact point the full mu*m*g friction budget.
+ // A multi-point pin hull can therefore stick to the deck. Share the budget
+ // across the manifold; classify the contact in pin-local coordinates.
+ installDeckFriction(){const narrow=this.world.narrowphase,original=narrow.getContacts,deck=this.deckBody,axis=new C.Vec3(),up=new C.Vec3(0,1,0),counts=new Map(),axes=new Map();
+ narrow.getContacts=function(p1,p2,world,contacts,old,friction,pool){original.call(this,p1,p2,world,contacts,old,friction,pool);counts.clear();axes.clear();
+ const bodyOf=e=>e.bi===deck&&e.bj.collisionFilterGroup===PIN?e.bj:e.bj===deck&&e.bi.collisionFilterGroup===PIN?e.bi:null;
+ for(const e of friction){const b=bodyOf(e);if(b)counts.set(b,(counts.get(b)||0)+1)}
+ for(const e of friction){const b=bodyOf(e);if(!b)continue;let u=axes.get(b);if(!u){u=b.quaternion.vmult(up,new C.Vec3());axes.set(b,u)}const r=e.bi===b?e.ri:e.rj,localY=r.dot(u),base=Math.max(0,Math.min(1,(-localY-PIN_COM+.027)/.022)),upright=Math.max(0,Math.min(1,(u.y-.42)/.48)),blend=base*upright;
+ const mu=.045+(.28-.045)*blend,limit=mu*b.mass*9.81*2/counts.get(b);e.maxForce=limit;e.minForce=-limit;}
+ };}
  rack(ids=null){for(const p of this.pins)this.world.removeBody(p.body);this.pins=[];this.removeBall();const selected=ids?new Set(ids):null;
- for(const spot of pinSpots()){const body=new C.Body({mass:SPEC.pinMass,material:this.pinMaterial,linearDamping:.025,angularDamping:.025,sleepSpeedLimit:.025,sleepTimeLimit:.85,collisionFilterGroup:PIN});for(const {shape,offset} of this.pinShapes)body.addShape(shape,offset);
+ for(const spot of pinSpots()){const body=new C.Body({mass:SPEC.pinMass,material:this.pinMaterial,linearDamping:.012,angularDamping:.012,sleepSpeedLimit:.025,sleepTimeLimit:.85,collisionFilterGroup:PIN});for(const {shape,offset} of this.pinShapes)body.addShape(shape,offset);
  // Transverse radius of gyration: 13.9 square inches. Low CG and correct inertia,
  // rather than impulses or forced tipping, preserve natural secondary collisions.
  body.inertia.set(SPEC.pinMass*.008967724,SPEC.pinMass*.0011,SPEC.pinMass*.008967724);body.invInertia.set(1/body.inertia.x,1/body.inertia.y,1/body.inertia.z);body.updateInertiaWorld(true);body.position.set(spot.x,PIN_COM+.001,spot.z);
@@ -53,7 +63,7 @@ export class LanePhysics{
  const fastImpact=b.position.z<PIN_Z+.55&&b.position.z>DECK_END-.30&&(this.hitTime===null||this.elapsed-this.hitTime<.35)&&!this.gutter;if(fastImpact){this.stepContact(dt/2);this.stepContact(dt/2)}else this.stepContact(dt);if(this.gutter&&b.position.z>DECK_END){const center=this.gutterSide*(HALF+SPEC.gutterWidth/2),limit=(SPEC.gutterWidth/2-BALL_R)*.65;if(Math.abs(b.position.x-center)>limit){b.position.x=Math.max(center-limit,Math.min(center+limit,b.position.x));b.velocity.x=0;}if(b.position.y<BALL_R-SPEC.gutterDepth){b.position.y=BALL_R-SPEC.gutterDepth;b.velocity.y=Math.max(0,b.velocity.y);}b.aabbNeedsUpdate=true;}const down=this.knocked();if(this.hitTime===null&&b.position.z<PIN_Z-.15)this.hitTime=this.elapsed;if(this.trail.length<900)this.trail.push({x:b.position.x,z:b.position.z});
  const alive=this.pins.filter(p=>!p.removed).length,after=this.hitTime===null?0:this.elapsed-this.hitTime;
  if(this.gutter&&b.position.z<DECK_END-.15){b.sleep();this.active=false;return true;}
- const moving=this.pins.some(p=>!p.removed&&p.body.position.z>DECK_END-.12&&(p.body.velocity.length()>.10||p.body.angularVelocity.length()>.35));this.quietTime=after>0&&!moving?this.quietTime+dt:0;if(this.elapsed>=10||after>=4.2||(after>1.05&&this.quietTime>.45)||(after>1.25&&down.length===alive&&!moving)){this.active=false;return true;}return false;}
+ const moving=this.pins.some(p=>!p.removed&&p.body.position.z>DECK_END-.12&&(p.body.velocity.length()>.10||p.body.angularVelocity.length()>.35));this.quietTime=after>0&&!moving?this.quietTime+dt:0;if(this.elapsed>=10||after>=4.8||(after>1.05&&this.quietTime>.45)||(after>1.25&&down.length===alive&&!moving)){this.active=false;return true;}return false;}
  // A rolling ball hitting a toppled pin may ride over it, but the rigid convex
  // approximation can inject an exaggerated upward impulse. Dissipate only excess
  // upward collision energy on the deck; keep gravity, planar momentum and free fall.
