@@ -1,0 +1,75 @@
+{
+  "game": "homerun-impact",
+  "policy_revision": "303e2e33af089d984d4d639a79ceca4dad88c4e4",
+  "release": "APPROVED_SCOPED_UPDATE",
+  "tested_dev_version": "7485e944-572a-4cfb-8419-c7d0b748be68",
+  "tested_files": {
+    "homerun-impact.html": "00711b55923494cdbe5ec0b851c4af968bd3cdc1",
+    "homerun-fielding.js": "8dbd63bf2bf462a5b5bcac469067f310b1210ede"
+  },
+  "previous_main": "2756b5b7775683825de9adc03f5b9d75c650401a",
+  "checks": {
+    "syntax": {
+      "status": "PASS"
+    },
+    "desktop_instrumented": {
+      "status": "PASS",
+      "evidence": "1280x720 browser, three stadiums far/near LOD, normal and hard each 10 shots via keyboard event and deterministic pitch/flight stepping, retry, replay skip; no reported JS errors"
+    },
+    "mobile_browser": {
+      "status": "PASS",
+      "evidence": "390x844 latest dev startup and renderer; previous version tested 10 misses, retry and stadium selection"
+    },
+    "ranking_validation": {
+      "status": "PASS",
+      "evidence": "actual generated 11036 normal and 1430 hard entries accepted by production-source validateSports; previous test rejected tampered score; no test submission to production"
+    },
+    "physics": {
+      "status": "PASS",
+      "evidence": "previous analytic tread/seat/wall collisions and browser HR replay, unchanged physics module in latest dev"
+    },
+    "ranking_compatibility": {
+      "status": "PASS",
+      "evidence": "ranked ballistic distance preserved, unchanged boards and scoring modules"
+    },
+    "unchanged_shared_code": {
+      "status": "PASS",
+      "evidence": "sports-ranking.js, asobi-player.js, asobi-activity.js, homerun-records.js, homerun-fx.js, index.html match main; no shared file changes"
+    },
+    "real_device": {
+      "status": "PARTIAL",
+      "release_relevance": "non-blocking",
+      "evidence": "user reports actual gameplay not low FPS; no measured device FPS or latest-version device result available"
+    },
+    "cloud_fps": {
+      "status": "NOT VERIFIED",
+      "release_relevance": "non-blocking",
+      "evidence": "virtual renderer results not a real-device benchmark"
+    },
+    "visual_inspection": {
+      "status": "NOT VERIFIED",
+      "release_relevance": "non-blocking",
+      "evidence": "browser rendered and user provided qualitative performance report; no screenshot visual review performed"
+    },
+    "ranking_persistence_and_telemetry": {
+      "status": "NOT VERIFIED",
+      "release_relevance": "non-blocking for scoped update",
+      "evidence": "shared integrations unchanged; no synthetic production records; server validator tested offline"
+    },
+    "actual_touch_input": {
+      "status": "NOT VERIFIED",
+      "release_relevance": "non-blocking",
+      "evidence": "existing touch handler unchanged; mobile emulation and user gameplay report; no physical touch test by agent"
+    },
+    "catalog_assets": {
+      "status": "PASS",
+      "evidence": "existing cover/landscape/portrait assets and SEO retained; current production landscape and metadata previously inspected"
+    },
+    "production_post_release": {
+      "status": "NOT VERIFIED",
+      "release_relevance": "pending deployment verification"
+    }
+  },
+  "rollback": "restore only the two game blobs from previous_main via new commit if material regression; do not reset unrelated files",
+  "decision": "Prior explicit publication authorization; risk-based existing-game update, no identified material blocker; retain existing data and integrations."
+}
