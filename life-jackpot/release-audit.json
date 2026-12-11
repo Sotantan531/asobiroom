@@ -3,12 +3,12 @@
   "state": "prototype",
   "releaseAllowed": false,
   "reviewed": "2026-12-11",
-  "implementationRevision": "5a0deaec9fa5387be64b033083824f8cae2c2da5",
+  "implementationRevision": "c158bebe39d3f4359964dd296fd1ff55de7a1c93",
   "checks": [
     {
-      "item": "Variable revival steps and hidden pre-stop rarity frame",
+      "item": "Exact reel aperture, randomized life branches and multiple challenge events",
       "status": "PASS",
-      "evidence": "Chromium 390×844: all 1000 revival step selection inputs, 1–4 step trajectories and intermediate holds, identical pre-stop frame classification for all 20 results and correct final gold/rainbow classification; 20 rounds/120 forced draws with skip, battle, exact landing and totals, reset. Real-time visual inspection and device audio not verified for this revision. Cosmetic-only change; draw tables unchanged."
+      "evidence": "Chromium 390×844, forced RNG: initial revision 20 rounds/120 draws, six three-option forks, three battles, glyph measurement for all values 1–20, exact aperture geometry, career/income/assets card, viewport fit and reset. Screenshot visually inspected with +3/+6/+9/+10/+15/+20. Final overlapping-reward revision: 20 rounds, six forks, three challenge wins, independent reward expiry and reset. Natural RNG balance, all branch combinations, device audio and desktop/landscape not reverified. Base draw tables unchanged; selected route and challenge bonuses alter conditional probabilities."
     },
     {
       "item": "Visual quality, real device audio, desktop, keyboard, dialogs, clipboard, theme and performance",
@@ -46,7 +46,7 @@
     }
   ],
   "devDeployment": {
-    "id": "785d1611dec94641bffc847f6109fbd2",
+    "id": "4852e3faec4f41c2be03db2aeec1164c",
     "url": "https://asobiroom-life-jackpot-dev.aza106302.workers.dev/"
   }
 }
