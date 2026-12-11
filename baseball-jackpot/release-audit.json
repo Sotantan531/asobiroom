@@ -1,0 +1,44 @@
+{
+  "implementationRevision": "1f6d1af5619b21dd315a622390ba5c883ff35484",
+  "devDeployment": {
+    "id": "3793a26a0adf4da19a2564e6e28e48f6",
+    "url": "https://asobiroom-baseball-jackpot-dev.aza106302.workers.dev/"
+  },
+  "checks": [
+    {
+      "item": "Core career gameplay",
+      "status": "PASS",
+      "evidence": "Chromium 390×844 forced RNG +12 rolls and SKIP; 16 rounds, 96 exact stat additions, 16 unique choice sets, 9 match events, overseas route, valid career totals and reset; no app or horizontal overflow. Initial script syntax issue fixed and redeployed before passing."
+    },
+    {
+      "item": "Realistic baseball statistics and gameplay balance",
+      "status": "NOT VERIFIED",
+      "reason": "Fictional simplified statistics; unforced play and losing routes not tested."
+    },
+    {
+      "item": "Visual quality, real-time cut-ins, sound, desktop and landscape",
+      "status": "NOT VERIFIED",
+      "reason": "Procedural 2D field and reused reel renderer; no screenshot or device inspection on this version."
+    },
+    {
+      "item": "Shared catalog, favorites, profile, analytics, play feed",
+      "status": "FAIL",
+      "reason": "Isolated preview, integrations pending."
+    },
+    {
+      "item": "Ranking",
+      "status": "NOT VERIFIED",
+      "reason": "Ranking design and integration not decided."
+    },
+    {
+      "item": "Cover art and production SEO",
+      "status": "FAIL",
+      "reason": "No production assets; noindex preview."
+    },
+    {
+      "item": "Production deployment",
+      "status": "NOT VERIFIED",
+      "reason": "Not authorized; dev only."
+    }
+  ]
+}
