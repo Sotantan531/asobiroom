@@ -3,12 +3,12 @@
   "state": "prototype",
   "releaseAllowed": false,
   "reviewed": "2026-12-11",
-  "implementationRevision": "bbf2cf8481b3a7994a80b21930ddbc996a7d4e40",
+  "implementationRevision": "2b23f8c792b33d1518f2bd601e126e558ec5dc37",
   "checks": [
     {
-      "item": "Core browser flow, FEVER and individual spotlight",
+      "item": "Core browser flow, life crossroads and boosted probability tables",
       "status": "PASS",
-      "evidence": "Chromium 390×844; forced RNG and 1,2,3,4,10,15 each round; first round real time, remaining accelerated. Observed both spotlights, FEVER entry/continuation/exit, exact landing, all 20 rounds/120 reels, totals, retry reset, both weight sums."
+      "evidence": "Chromium 390×844, accelerated animation and forced RNG 999. 20 rounds/120 draws, 3 choices at ages 12/18/35, selected boost scope, path indicator, both table sums, ending and reset verified. Prior FEVER/spotlight smoke test passed on preceding revision; not rerun at real timing."
     },
     {
       "item": "Visual quality, real device audio, desktop, keyboard, dialogs, clipboard, theme and performance",
@@ -46,7 +46,7 @@
     }
   ],
   "devDeployment": {
-    "id": "333d556cc92f435183eab29723831f17",
+    "id": "660804879b424b849419845ab87e0aff",
     "url": "https://asobiroom-life-jackpot-dev.aza106302.workers.dev/"
   }
 }
