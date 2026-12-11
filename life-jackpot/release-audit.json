@@ -1,0 +1,47 @@
+{
+  "game": "life-jackpot",
+  "state": "prototype",
+  "releaseAllowed": false,
+  "reviewed": "2026-12-11",
+  "implementationRevision": "677ab47124c4e77ae4904880b7fce6f4e76ae7fe",
+  "checks": [
+    {
+      "item": "Draw band coverage 000–999 and stat bounds",
+      "status": "PASS",
+      "evidence": "In-memory JS validation on 20 stages × 3 stat values (0,50,100), all 1000 outcomes per combination; 300 tier/stat update cases."
+    },
+    {
+      "item": "Browser startup, complete runs, retry, dialogs, copy, sound, mobile/desktop and theme",
+      "status": "NOT VERIFIED"
+    },
+    {
+      "item": "Game catalog registration, favorites, profile, play feed, stats",
+      "status": "FAIL",
+      "reason": "Not integrated yet; avoid test traffic to production."
+    },
+    {
+      "item": "Ranking",
+      "status": "N/A",
+      "reason": "Random fictional life outcomes are not a competitive skill score."
+    },
+    {
+      "item": "Portrait and landscape actual-game assets, SEO metadata, sitemap",
+      "status": "FAIL",
+      "reason": "Noindex prototype; catalog artwork and production metadata not created."
+    },
+    {
+      "item": "BGM, sound balancing, visual polish, permanent history",
+      "status": "NOT VERIFIED",
+      "reason": "Only synthesized sound effects and current-run history implemented."
+    },
+    {
+      "item": "Dev preview deployment and actual browser smoke test",
+      "status": "NOT VERIFIED"
+    },
+    {
+      "item": "Shared system regressions and production publication",
+      "status": "NOT VERIFIED",
+      "reason": "No production authorization; isolated branch."
+    }
+  ]
+}
