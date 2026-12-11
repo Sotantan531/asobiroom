@@ -1,0 +1,66 @@
+{
+  "game": "homerun-impact",
+  "tested_revision": "ee282dfb92aa070850dfab7e1d3bc3a68257d065",
+  "dev_version": "0771d1986787455cbfe2dbf7da6c25ef",
+  "release": "BLOCKED",
+  "production_changed": false,
+  "checks": {
+    "syntax": {
+      "status": "PASS",
+      "evidence": "inline module parsed"
+    },
+    "browser_390x844": {
+      "status": "PASS",
+      "evidence": "Cloudflare browser with injected test hooks, all stadiums, 10 misses, results, retry, menu, no reported JS errors"
+    },
+    "browser_1280x720": {
+      "status": "PASS",
+      "evidence": "scripted impact to HR replay and skip in practice and normal; practice first collision 140.422m, normal ballistic 146.324m"
+    },
+    "score_validation": {
+      "status": "PASS",
+      "evidence": "offline server validation accepted both normal/hard sample 3868pt and rejected score+1"
+    },
+    "stadium_colliders": {
+      "status": "PASS",
+      "evidence": "prior analytic tread/seat/wall tests on 3 venues"
+    },
+    "static_geometry_batch": {
+      "status": "PASS",
+      "evidence": "root child counts 41,26,39 vs 324,141,225"
+    },
+    "mobile_performance": {
+      "status": "NOT VERIFIED",
+      "evidence": "Cloudflare browser measurement 6 FPS, physical device not available"
+    },
+    "visual_quality": {
+      "status": "NOT VERIFIED",
+      "evidence": "actual rendered output not visually reviewed"
+    },
+    "touch_mouse_e2e": {
+      "status": "NOT VERIFIED",
+      "evidence": "test hooks called game functions directly; actual gestures not exercised"
+    },
+    "ranking_persistence": {
+      "status": "NOT VERIFIED",
+      "evidence": "dev network submission intentionally disabled; server validation tested offline but no isolated D1 integration test"
+    },
+    "profile_favorites_telemetry": {
+      "status": "NOT VERIFIED",
+      "evidence": "production integration untouched but live feed and persistence not exercised"
+    },
+    "assets_seo": {
+      "status": "NOT VERIFIED",
+      "evidence": "existing portrait/landscape and metadata present in repository, new visuals and live URLs not inspected"
+    },
+    "regressions": {
+      "status": "NOT VERIFIED",
+      "evidence": "other game modules preserved, no full browser regressions"
+    },
+    "multiplayer": {
+      "status": "N/A",
+      "reason": "single player game"
+    }
+  },
+  "rollback": "dev Worker previous version 8891bb58-794f-4d15-982a-e4559f0e3f3c; production unchanged"
+}
