@@ -2,7 +2,10 @@
 export const POSITIONS=[[-18,-25],[18,-25],[-10,-39],[11,-39],[-48,-77],[0,-94],[48,-77]];
 export const FENCE_HEIGHT=3.5, BALL_RADIUS=.037;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
-export function fenceDistance(angle){return 122-22*Math.pow(Math.min(1,Math.abs(angle)/(Math.PI/4)),1.4);}
+let fieldConfig={center:122,left:100,right:100,height:3.5};
+export function setFieldConfig(config={}){fieldConfig={center:122,left:100,right:100,height:3.5,...config};}
+export function fenceDistance(angle){const pole=angle<0?fieldConfig.left:fieldConfig.right;return fieldConfig.center-(fieldConfig.center-pole)*Math.pow(Math.min(1,Math.abs(angle)/(Math.PI/4)),1.4);}
+export function fenceHeight(){return fieldConfig.height;}
 export function insideField(p,margin=0){return Math.hypot(p.x,p.z)<=fenceDistance(Math.atan2(p.x,-p.z))-margin;}
 export function fieldDestination(p,margin=1.15){const angle=clamp(Math.atan2(p.x,-p.z),-Math.PI/4,Math.PI/4),r=Math.min(Math.hypot(p.x,p.z),fenceDistance(angle)-margin);return {x:Math.sin(angle)*r,y:p.y||0,z:-Math.cos(angle)*r};}
 export function fenceCrossing(a,b){
@@ -10,7 +13,7 @@ export function fenceCrossing(a,b){
  if(signed(a)>=0||signed(b)<0)return null;
  let lo=0,hi=1;const q={x:0,y:0,z:0};for(let i=0;i<14;i++){const t=(lo+hi)/2;q.x=a.x+(b.x-a.x)*t;q.z=a.z+(b.z-a.z)*t;if(signed(q)<0)lo=t;else hi=t;}
  const t=(lo+hi)/2;q.x=a.x+(b.x-a.x)*t;q.y=a.y+(b.y-a.y)*t;q.z=a.z+(b.z-a.z)*t;const angle=Math.atan2(q.x,-q.z);
- return {point:q,fraction:t,fair:Math.abs(angle)<=Math.PI/4+1e-8,over:q.y-BALL_RADIUS>FENCE_HEIGHT};
+ return {point:q,fraction:t,fair:Math.abs(angle)<=Math.PI/4+1e-8,over:q.y-BALL_RADIUS>fenceHeight()};
 }
 export function reboundAtFence(p,v,cross){const r=Math.hypot(cross.point.x,cross.point.z),nx=cross.point.x/r,nz=cross.point.z/r,dot=v.x*nx+v.z*nz;p.x=cross.point.x-nx*.12;p.z=cross.point.z-nz*.12;p.y=cross.point.y;v.x-=1.38*dot*nx;v.z-=1.38*dot*nz;v.y*=.8;}
 export function contactBall({pitchSpeed,head,dx,dy,radius,sweet,timing,hand=1,height=1,pitchVy=0}){
