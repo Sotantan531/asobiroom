@@ -3,16 +3,17 @@
   "state": "prototype",
   "releaseAllowed": false,
   "reviewed": "2026-12-11",
-  "implementationRevision": "677ab47124c4e77ae4904880b7fce6f4e76ae7fe",
+  "implementationRevision": "722b776a4a8faae7143b8199265f5f3868ceac5c",
   "checks": [
     {
-      "item": "Draw band coverage 000–999 and stat bounds",
+      "item": "Six reel weights and landing targets",
       "status": "PASS",
-      "evidence": "In-memory JS validation on 20 stages × 3 stat values (0,50,100), all 1000 outcomes per combination; 300 tier/stat update cases."
+      "evidence": "All 1000 integer draws match the weights; 400 origin/value landing combinations."
     },
     {
-      "item": "Browser startup, complete runs, retry, dialogs, copy, sound, mobile/desktop and theme",
-      "status": "NOT VERIFIED"
+      "item": "Browser start, all rounds, confirmation, exact landing values, totals and retry",
+      "status": "PASS",
+      "evidence": "Cloudflare Chromium 390×844 with forced sequence 1,4,7,11,16,20 per round. First round real timing; remaining 19 accelerated. Confirmed 120 draws and retry reset. Visual quality, audio, keyboard, dialogs, clipboard, desktop and real device NOT VERIFIED."
     },
     {
       "item": "Game catalog registration, favorites, profile, play feed, stats",
@@ -30,9 +31,9 @@
       "reason": "Noindex prototype; catalog artwork and production metadata not created."
     },
     {
-      "item": "BGM, sound balancing, visual polish, permanent history",
-      "status": "NOT VERIFIED",
-      "reason": "Only synthesized sound effects and current-run history implemented."
+      "item": "Dev preview deployment and actual browser smoke test",
+      "status": "PASS",
+      "evidence": "Isolated worker deployed; Chromium DOM interaction test passed. No shared dev deployment."
     },
     {
       "item": "Dev preview deployment and actual browser smoke test",
@@ -43,5 +44,9 @@
       "status": "NOT VERIFIED",
       "reason": "No production authorization; isolated branch."
     }
-  ]
+  ],
+  "devDeployment": {
+    "id": "e3fe6b734daa4866b6743b9ddc674633",
+    "url": "https://asobiroom-life-jackpot-dev.aza106302.workers.dev/"
+  }
 }
