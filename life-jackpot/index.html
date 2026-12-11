@@ -177,10 +177,14 @@ let quickPace=false;
 $('pace').onclick=()=>{if(phase==='spin')return;quickPace=!quickPace;$('pace').textContent=quickPace?'短縮':'じっくり';$('pace').setAttribute('aria-pressed',String(quickPace))};
 function easeOut(t){return 1-(1-t)**2.2}
 function easeInOut(t){return t*t*(3-2*t)}
-function reelOffset(origin,target,elapsed,duration,style,fast){const p=Math.max(0,Math.min(1,elapsed/duration)),delta=target-origin;if(p===1)return target;if(fast||style==='normal'||style==='reverse'||style==='global')return origin+delta*easeOut(p);
-const tail=style==='cutin'?2000:2700,cut=Math.max(.12,1-tail/duration),edge=target-4;if(p<=cut)return origin+(edge-origin)*p/cut;const u=(p-cut)/(1-cut);
-if(style==='revival'){if(u<.38)return edge+3*easeOut(u/.38);if(u<.67)return target-1;return target-(1-easeInOut((u-.67)/.33))}
+// The apparent stop and subsequent downward steps are presentation only.
+function revivalSteps(n){return n<450?1:n<750?2:n<920?3:4}
+function reelOffset(origin,target,elapsed,duration,style,fast,steps=1){const p=Math.max(0,Math.min(1,elapsed/duration)),delta=target-origin;if(p===1)return target;if(fast||style==='normal'||style==='reverse'||style==='global')return origin+delta*easeOut(p);
+const tail=style==='cutin'?2000:2700+Math.max(0,steps-1)*280,cut=Math.max(.12,1-tail/duration),edge=target-(style==='revival'?steps+4:4);if(p<=cut)return origin+(edge-origin)*p/cut;const u=(p-cut)/(1-cut);
+if(style==='revival'){const first=target-steps;if(u<.30)return edge+4*easeOut(u/.30);if(u<.53)return first;const t=(u-.53)/.47*steps,j=Math.min(steps-1,Math.floor(t)),f=Math.min(1,t-j);return first+j+easeInOut(Math.min(1,f/.76))}
 return target-4*(1-easeOut(u))}
+// Spotlight is deliberately identical for all unrevealed outcomes.
+function reelFrameKind(focus,locked,value){return locked&&value>=15?'rainbow':locked&&value>=10?'gold':focus?'neutral':'normal'}
 function colorFor(v){return v>=15?'#a849c7':v>=10?'#a86b04':v>=7?'#235fb5':v>=4?'#197c46':'#62656c'}
 for(let i=0;i<24;i++){const el=document.createElement('i');el.style.setProperty('--i',i);$('leds').append(el)}
 function resize(){const r=canvas.getBoundingClientRect();if(!r.width||!r.height)return;const d=Math.min(devicePixelRatio||1,2),w=Math.round(r.width*d),h=Math.round(r.height*d);if(w!==canvas.width||h!==canvas.height||!size[0]){canvas.width=w;canvas.height=h;size=[w,h]}draw();for(let i=0;i<5;i++)paintFever(i)}
@@ -231,9 +235,9 @@ if(hit&&burst>0&&!reduced){const glow=ctx.createRadialGradient(cx,cy,0,cx,cy,w*.
 for(let j=0;j<24;j++){const a=j*Math.PI/12+.17,travel=(1-burst)*w*.46+w*.09;ctx.strokeStyle=rainbow?['#ffb1cf','#ffe0a0','#8ed7bc','#a0bdf4'][j%4]:'#ffe1a0';ctx.globalAlpha=burst*.80;ctx.lineWidth=bevel*.4;ctx.beginPath();ctx.moveTo(cx+Math.cos(a)*travel,cy+Math.sin(a)*travel);ctx.lineTo(cx+Math.cos(a)*(travel+w*.10),cy+Math.sin(a)*(travel+w*.10));ctx.stroke()}ctx.globalAlpha=1}
 ctx.restore();
 // Machined bezel, screw heads and glass highlights are drawn in the same geometry.
-rr(innerX,cy0,innerW,rh,r*.32);ctx.strokeStyle=focus||hit?(pending?.[i]>=15?rainbowGradient(x,y,w,cell):'#f6ce80'):'#dbbc87';ctx.lineWidth=focus?bevel*.85:bevel*.42;ctx.stroke();
+rr(innerX,cy0,innerW,rh,r*.32);const frameKind=reelFrameKind(focus,locked[i],pending?.[i]);const frameColor=frameKind==='rainbow'?rainbowGradient(x,y,w,cell):frameKind==='gold'?'#f6ce80':frameKind==='neutral'?'#e0e4ee':'#dbbc87';ctx.strokeStyle=frameColor;ctx.lineWidth=focus?bevel*.85:bevel*.42;ctx.stroke();
 for(const xx of [innerX+bevel*.65,innerX+innerW-bevel*.65])for(const yy of [cy0+bevel*.68,cy0+rh-bevel*.68]){ctx.fillStyle='#171017';ctx.beginPath();ctx.arc(xx,yy,bevel*.35,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#d4b680';ctx.lineWidth=bevel*.16;ctx.stroke()}
-if(focus){rr(x+bevel*.6,y+bevel*.6,w-bevel*1.2,cell-bevel*1.2,r*.8);ctx.strokeStyle=pending?.[i]>=15?rainbowGradient(x,y,w,cell):'#ffe2a1';ctx.lineWidth=bevel*.8;ctx.stroke()}
+if(focus){rr(x+bevel*.6,y+bevel*.6,w-bevel*1.2,cell-bevel*1.2,r*.8);ctx.strokeStyle=frameColor;ctx.lineWidth=bevel*.8;ctx.stroke()}
 const gy=cy0+rh+bevel*.65,gh=Math.max(1,y+cell-gy-bevel),v=stats?.[i]||0,rank=rankFor(v),rankColor=rankColors[rank],ranked=rankUps[i]&&phase==='spin';
 rr(innerX,gy,innerW,gh,r*.35);ctx.fillStyle=grad(x,gy,gh,[[0,'#3e2830'],[.5,'#211620'],[1,'#100c15']]);ctx.fill();ctx.strokeStyle=ranked?'#f3ce83':'#96764b';ctx.lineWidth=Math.max(1,bevel*.28);ctx.stroke();
 const fs=Math.min(gh*.51,innerW*.22),tx=innerX+innerW*.09,ty=gy+gh*.35;ctx.font='900 '+fs+'px system-ui';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillStyle='#fff0d8';ctx.fillText(String(v),tx,ty);
@@ -280,11 +284,11 @@ const carried=feverMode;feverHits=carried?letters.slice():letters.map(l=>random1
 globalFreeze=random1000()<FREEZE_RATE;pending=Array.from({length:6},(_,i)=>globalFreeze?restrictedPick(random1000(),feverActive,i):pick(random1000(),feverActive,i));locked.fill(false);
 roundCue=globalFreeze?cueLevels[4]:(random1000()<350?cueFor(pending):null);
 const cuePlan=globalFreeze?{first:4,top:4,lead:0,duration:CUE_TIMES[4]}:roundCue?makeCuePlan(pending,random1000(),random1000()):null;
-const styles=pending.map(v=>globalFreeze?'global':fxPlan(v,v>=10?random1000():0)),origin=positions.slice(),fast=reduced||quickPace,reach=feverHits.slice(0,4).every(Boolean),fTimes=fast?[80,130,180,230,280]:[430,660,890,1120,reach?2300:1350],feverEnd=fTimes[4],mainStart=feverEnd+(feverActive&&!carried&&!fast?1550:160),normal=pending.map((v,i)=>i).filter(i=>pending[i]<10),special=pending.map((v,i)=>i).filter(i=>pending[i]>=10),order=[...normal,...special],times=Array(6).fill(0);let next=mainStart+(fast?140:cuePlan?(globalFreeze?600:0)+cuePlan.duration+350:1150);
-for(const i of order){times[i]=next+(pending[i]>=10&&!fast&&!globalFreeze?(styles[i]==='cutin'?2100:2850):0);next=times[i]+(fast?90:globalFreeze?420:pending[i]>=10?(pending[i]>=15?1650:1200):210)}
+const styles=pending.map(v=>globalFreeze?'global':fxPlan(v,v>=10?random1000():0)),revivalCounts=styles.map(s=>s==='revival'?revivalSteps(random1000()):1),origin=positions.slice(),fast=reduced||quickPace,reach=feverHits.slice(0,4).every(Boolean),fTimes=fast?[80,130,180,230,280]:[430,660,890,1120,reach?2300:1350],feverEnd=fTimes[4],mainStart=feverEnd+(feverActive&&!carried&&!fast?1550:160),normal=pending.map((v,i)=>i).filter(i=>pending[i]<10),special=pending.map((v,i)=>i).filter(i=>pending[i]>=10),order=[...normal,...special],times=Array(6).fill(0);let next=mainStart+(fast?140:cuePlan?(globalFreeze?600:0)+cuePlan.duration+350:1150);
+for(const i of order){times[i]=next+(pending[i]>=10&&!fast&&!globalFreeze?(styles[i]==='cutin'?2100:2850+(styles[i]==='revival'?(revivalCounts[i]-1)*280:0)):0);next=times[i]+(fast?90:globalFreeze?420:pending[i]>=10?(pending[i]>=15?1650:1200):210)}
 const holdAt=mainStart+600,holdMs=globalFreeze&&!fast?2400:0,end=next+(fast?100:globalFreeze?1550:350);
 const targets=pending.map((v,i)=>{const turns=2+Math.floor((times[i]-mainStart)/1000);return styles[i]==='reverse'?Math.floor(origin[i]/20)*20-20*turns+v-1:Math.ceil(origin[i]/20)*20+20*turns+v-1});
-const fstops=Array(5).fill(false),fOrigin=feverDrums.slice(),fTargets=feverHits.map((v,i)=>Math.ceil(fOrigin[i]/2)*2+12+2*i+(v?1:0));let announced=false,lastTick=-1,lastSpot=-1,freezeStarted=false,freezeEnded=false,cueSound=-1;const start=performance.now();
+const fstops=Array(5).fill(false),fOrigin=feverDrums.slice(),fTargets=feverHits.map((v,i)=>Math.ceil(fOrigin[i]/2)*2+12+2*i+(v?1:0));const lastStep=Array(6).fill(null);let announced=false,lastTick=-1,lastSpot=-1,freezeStarted=false,freezeEnded=false,cueSound=-1;const start=performance.now();
 letters.forEach((l,i)=>setFeverSlot(i,l,true));tone(115,.19,.035,0,'triangle',230);
 function animate(now){const skipping=skipRequested,real=skipping?end+holdMs+1:now-start,holding=holdMs>0&&real>=holdAt&&real<holdAt+holdMs,elapsed=real-Math.max(0,Math.min(holdMs,real-holdAt));
 for(let i=0;i<5;i++){const t=fTimes[i];if(elapsed>=t&&!fstops[i]){fstops[i]=true;setFeverSlot(i,feverHits[i]);tone(190+i*45,.09,.027,0,'triangle',100)}else if(!fstops[i]){const u=Math.max(0,Math.min(1,elapsed/t));feverDrums[i]=fOrigin[i]+(fTargets[i]-fOrigin[i])*(1-(1-u)**1.7);paintFever(i)}}
@@ -296,11 +300,11 @@ machine.dataset.globalfreeze=String(holding);
 if(elapsed>=mainStart){
 const cue=!fast&&!skipping&&(!globalFreeze||freezeEnded)?cueFrame(cuePlan,elapsed-(globalFreeze?holdAt:mainStart)):null;
 if(holding)showFX('globalFreeze','freeze',.5);else if(cue){const c=cueLevels[cue.level];showFX('roundCue'+cue.level,c.name,cue.p,cue.upgraded);machine.dataset.cue=c.name;machine.style.setProperty('--signal',c.color);if(cueSound!==cue.level){cueSound=cue.level;cueAudio(cue.level,cue.upgraded)}}else{showFX(null);delete machine.dataset.cue;machine.style.removeProperty('--signal')}
-const active=fast||globalFreeze?-1:special.find(i=>elapsed>=times[i]-(styles[i]==='cutin'?2000:2700)&&elapsed<times[i]+(pending[i]>=15?1500:1050))??-1;
+const active=fast||globalFreeze?-1:special.find(i=>elapsed>=times[i]-(styles[i]==='cutin'?2000:2700+(styles[i]==='revival'?(revivalCounts[i]-1)*280:0))&&elapsed<times[i]+(pending[i]>=15?1500:1050))??-1;
 spot=active;spotNow=elapsed;machine.dataset.spot=String(spot>=0);
 if(active!==lastSpot){lastSpot=active;if(active>=0){spotAt=times[active];tone(92,.65,.033,0,'sine',50);[196,247,294].forEach((f,j)=>tone(f,.42,.019,.14+j*.18,'triangle'))}}
 const impact=active>=0&&elapsed>=times[active]&&elapsed<times[active]+1100||globalFreeze&&locked.some(Boolean)&&!holding;machine.dataset.impact=String(!!impact);
-for(let i=0;i<6;i++){if(locked[i])continue;const duration=times[i]-mainStart,p=Math.min(1,(elapsed-mainStart)/duration);positions[i]=reelOffset(origin[i],targets[i],elapsed-mainStart,duration,styles[i],fast);if(p===1){positions[i]=targets[i];locked[i]=true;const oldRank=rankFor(stats[i]);stats[i]+=pending[i];rankUps[i]=oldRank!==rankFor(stats[i]);if(rankUps[i]&&!skipping){tone(659,.16,.018,.07,'triangle');tone(988,.24,.020,.19,'triangle')}paintStats($('stats'));$('under').children[i].classList.add('on');tone(150,.14,.04,0,'triangle',58);if(pending[i]>=10){tone(76,.24,.05,0,'sine',43);(pending[i]>=15?[392,523,659,784,1047,1319]:[392,523,659,784]).forEach((f,j)=>tone(f,.42,.022,j*.09,'triangle'))}}}
+for(let i=0;i<6;i++){if(locked[i])continue;const duration=times[i]-mainStart,p=Math.min(1,(elapsed-mainStart)/duration);positions[i]=reelOffset(origin[i],targets[i],elapsed-mainStart,duration,styles[i],fast,revivalCounts[i]);if(!skipping&&!fast&&styles[i]==='revival'&&p<1&&positions[i]>=targets[i]-revivalCounts[i]-.00001){const n=Math.floor(positions[i]+.00001);if(lastStep[i]!==null&&n>lastStep[i])tone(145,.12,.026,0,'triangle',80);lastStep[i]=n}if(p===1){positions[i]=targets[i];locked[i]=true;const oldRank=rankFor(stats[i]);stats[i]+=pending[i];rankUps[i]=oldRank!==rankFor(stats[i]);if(rankUps[i]&&!skipping){tone(659,.16,.018,.07,'triangle');tone(988,.24,.020,.19,'triangle')}paintStats($('stats'));$('under').children[i].classList.add('on');tone(150,.14,.04,0,'triangle',58);if(pending[i]>=10){tone(76,.24,.05,0,'sine',43);(pending[i]>=15?[392,523,659,784,1047,1319]:[392,523,659,784]).forEach((f,j)=>tone(f,.42,.022,j*.09,'triangle'))}}}
 const bucket=Math.floor(elapsed/120);if(!holding&&bucket!==lastTick&&locked.some(x=>!x)){lastTick=bucket;tone(90,.04,.006,0,'triangle',55)}draw()}
 if(elapsed<end)frame=requestAnimationFrame(animate);else{if(skipping)silence();setReach(false);clearSpot();draw();reveal()}}
 frame=requestAnimationFrame(animate)}
