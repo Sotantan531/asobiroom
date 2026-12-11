@@ -40,13 +40,39 @@ function miss(now,reason){state='miss';resetAt=now+450;feedback(reason==='wrong'
 const lowPower=matchMedia('(pointer:coarse)').matches||innerWidth<600;const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:!lowPower,alpha:false,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio||1,lowPower?1.2:1.7));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 const scene=new THREE.Scene();scene.background=new THREE.Color('#e5e0d5');const viewCamera=new THREE.PerspectiveCamera(45,1,.035,25);
+// Procedural environment reflections, separate from the room background.
+const envCanvas=document.createElement('canvas');envCanvas.width=512;envCanvas.height=256;
+const envCtx=envCanvas.getContext('2d'),envGradient=envCtx.createLinearGradient(0,0,0,256);
+envGradient.addColorStop(0,'#a9b9c7');envGradient.addColorStop(.45,'#b8b3a7');envGradient.addColorStop(.6,'#71675d');envGradient.addColorStop(1,'#423b32');envCtx.fillStyle=envGradient;envCtx.fillRect(0,0,512,256);
+for(const [x,y,w,h,c] of [[25,53,90,91,'#f8f3e7'],[180,34,55,36,'#fff9ed'],[353,63,105,79,'#e0ebf1'],[280,92,24,56,'#d8c8ae']]){envCtx.fillStyle=c;envCtx.fillRect(x,y,w,h)}
+const envTex=new THREE.CanvasTexture(envCanvas);envTex.colorSpace=THREE.SRGBColorSpace;envTex.mapping=THREE.EquirectangularReflectionMapping;scene.environment=envTex;scene.environmentIntensity=.65;
 const skyLight=new THREE.HemisphereLight(0xfff7df,0x776d5f,2.05);scene.add(skyLight);
 const sunlight=new THREE.DirectionalLight(0xfff1df,2.35);sunlight.position.set(-2.8,4.4,1.5);sunlight.castShadow=true;sunlight.shadow.mapSize.set(lowPower?512:1024,lowPower?512:1024);Object.assign(sunlight.shadow.camera,{left:-4,right:4,top:4,bottom:-4,near:.1,far:10});sunlight.shadow.normalBias=.015;scene.add(sunlight);scene.add(sunlight.target);
 const world=new CANNON.World({gravity:new CANNON.Vec3(0,-G,0),allowSleep:false});world.solver.iterations=20;world.solver.tolerance=.0001;world.defaultContactMaterial.friction=.2;world.defaultContactMaterial.restitution=.15;
 const floorMat=new CANNON.Material('floor');
 function mat(c,rough=.75){return new THREE.MeshStandardMaterial({color:c,roughness:rough})}
-const wood=mat('#b58b64'),lightWood=mat('#d7ae7d'),floorWood=mat('#bd9674'),wall=mat('#e4ded0'),sofa=mat('#859a8a'),cush=mat('#9eafa1'),dark=mat('#263333'),white=mat('#faf8ee',.38);
-function cube(x,y,z,w,h,d,m,cast=true){const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);mesh.position.set(x+w/2,y+h/2,z+d/2);mesh.castShadow=cast;mesh.receiveShadow=true;scene.add(mesh);return mesh}
+function surfaceMap(kind){
+ const c=document.createElement('canvas');c.width=512;c.height=256;const ctx=c.getContext('2d');let seed=713;
+ const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
+ ctx.fillStyle='#efede9';ctx.fillRect(0,0,512,256);
+ if(kind==='wood'){
+  for(let i=0;i<440;i++){const y=rand()*256,amp=.2+rand()*3,phase=rand()*6.283,scale=.004+rand()*.02;ctx.beginPath();ctx.moveTo(0,y);for(let x=4;x<=512;x+=4)ctx.lineTo(x,y+Math.sin(x*scale+phase)*amp+Math.sin(x*.003+phase)*amp*2);ctx.strokeStyle=rand()>.35?'rgba(90,75,57,.13)':'rgba(255,255,255,.18)';ctx.lineWidth=.3+rand()*.9;ctx.stroke()}
+ }else{
+  for(let y=0;y<256;y+=4){ctx.fillStyle='rgba(68,60,53,.10)';ctx.fillRect(0,y,512,1)}
+  for(let x=0;x<512;x+=4){ctx.fillStyle='rgba(255,255,255,.13)';ctx.fillRect(x,0,1,256)}
+ }
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());return t;
+}
+const woodMap=surfaceMap('wood'),clothMap=surfaceMap('cloth');
+function textured(material,texture){material.map=texture;return material}
+function roundedBox(w,h,d,r){
+ const geo=new THREE.BoxGeometry(w,h,d,8,8,8),p=geo.attributes.position,n=geo.attributes.normal;
+ r=Math.min(r,w*.24,h*.24,d*.24);const inner=new THREE.Vector3(w/2-r,h/2-r,d/2-r),v=new THREE.Vector3(),q=new THREE.Vector3(),normal=new THREE.Vector3();
+ for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);q.set(Math.max(-inner.x,Math.min(inner.x,v.x)),Math.max(-inner.y,Math.min(inner.y,v.y)),Math.max(-inner.z,Math.min(inner.z,v.z)));normal.copy(v).sub(q).normalize();v.copy(q).addScaledVector(normal,r);p.setXYZ(i,v.x,v.y,v.z);n.setXYZ(i,normal.x,normal.y,normal.z)}
+ geo.computeBoundingBox();geo.computeBoundingSphere();return geo;
+}
+const wood=textured(mat('#b58b64',0.72),woodMap),lightWood=textured(mat('#d7ae7d',0.65),woodMap),floorWood=textured(mat('#bd9674',0.52),woodMap),wall=mat('#e4ded0'),sofa=textured(mat('#859a8a',0.92),clothMap),cush=textured(mat('#9eafa1',0.92),clothMap),dark=mat('#263333'),white=mat('#faf8ee',.38);
+function cube(x,y,z,w,h,d,m,cast=true){const mesh=new THREE.Mesh((m===sofa||m===cush)?roundedBox(w,h,d,.055):new THREE.BoxGeometry(w,h,d),m);mesh.position.set(x+w/2,y+h/2,z+d/2);mesh.castShadow=cast;mesh.receiveShadow=true;scene.add(mesh);return mesh}
 function staticBox(x,y,z,w,h,d,m){const b=new CANNON.Body({mass:0,material:m});b.addShape(new CANNON.Box(new CANNON.Vec3(w/2,h/2,d/2)));b.position.set(x+w/2,y+h/2,z+d/2);world.addBody(b);return b}
 function obstacle(x,y,z,w,h,d,m,pm=floorMat){cube(x,y,z,w,h,d,m);return staticBox(x,y,z,w,h,d,pm)}
 cube(-3.1,-.10,-3,6.2,.10,7.8,floorWood,false);const floorBody=staticBox(-3.1,-.10,-3,6.2,.1,7.8,floorMat);
@@ -63,7 +89,7 @@ for(let i=0;i<9;i++){const a=i*2.399;const leaf=new THREE.Mesh(new THREE.SphereG
 cube(-1.65,.004,-.25,3.3,.009,3.14,mat('#d9d4ba'),false);cube(-1.54,.014,-.15,3.08,.002,2.94,mat('#c8cbb2'),false);
 const livingMeshes=scene.children.filter(o=>o.isMesh),livingBodies=world.bodies.filter(b=>b!==floorBody);
 const atriumMeshStart=scene.children.length,atriumBodyStart=world.bodies.length;
-const tileMat=mat('#c7c8c1'),groutMat=mat('#a8aaa4'),plaster=mat('#f1ece3'),oak=mat('#c29a6c'),iron=mat('#424a4d'),doorMat=mat('#80624c'),stone=mat('#dcd7ce'),glassBlue=mat('#bad5df',.35);
+const tileMat=mat('#c7c8c1'),groutMat=mat('#a8aaa4'),plaster=mat('#f1ece3'),oak=textured(mat('#c29a6c',0.62),woodMap),iron=mat('#424a4d'),doorMat=mat('#80624c'),stone=mat('#dcd7ce'),glassBlue=mat('#bad5df',.35);
 cube(-3.1,-.075,-3,6.2,.075,7.7,tileMat,false);
 for(let x=-3.08;x<3.1;x+=.58)cube(x,.001,-3,.007,.001,7.7,groutMat,false);
 for(let z=-2.99;z<4.7;z+=.58)cube(-3.1,.002,z,6.2,.001,.007,groutMat,false);
@@ -88,7 +114,7 @@ const atriumMeshes=scene.children.slice(atriumMeshStart),atriumBodies=world.bodi
 for(const m of atriumMeshes)m.visible=false;for(const b of atriumBodies)world.removeBody(b);
 // A 10.2 m residential corridor, 2.6 m wide, with a long unobstructed flight path.
 const hallMeshStart=scene.children.length,hallBodyStart=world.bodies.length;
-const hallFloorMat=mat('#b18d69'),hallWallMat=mat('#e8e3d9'),hallTrim=mat('#856b52'),hallDoorMat=mat('#ac947a'),hallCeilingMat=mat('#faf7f0');
+const hallFloorMat=textured(mat('#b18d69',0.54),woodMap),hallWallMat=mat('#e8e3d9'),hallTrim=textured(mat('#856b52',0.65),woodMap),hallDoorMat=textured(mat('#ac947a',0.65),woodMap),hallCeilingMat=mat('#faf7f0');
 const hallFloorBody=obstacle(-1.30,-.10,-3,2.60,.10,10.2,hallFloorMat);
 const hallLeft=obstacle(-1.39,0,-3,.09,3.30,10.2,hallWallMat),hallLeftMesh=scene.children[scene.children.length-1];
 const hallRight=obstacle(1.30,0,-3,.09,3.30,10.2,hallWallMat),hallRightMesh=scene.children[scene.children.length-1];
@@ -116,7 +142,7 @@ const hallMeshes=scene.children.slice(hallMeshStart),hallBodies=world.bodies.sli
 for(const m of hallMeshes)m.visible=false;for(const b of hallBodies)world.removeBody(b);
 function setBody(b,on){if(on&&!world.bodies.includes(b))world.addBody(b);else if(!on&&world.bodies.includes(b))world.removeBody(b)}
 const extraRooms=new Map(),extraFloorBodies=new Set();
-const roomMetal=mat('#8e9a9b',.38);const warmPlaster=mat('#e9e3d8'),linen=mat('#f5f0e7'),walnut=mat('#967354'),ash=mat('#c8ae8d'),brass=mat('#b49c65',.35),blueTile=mat('#c5d4d3'),blueTrim=mat('#637c7c'),slate=mat('#889593'),fabric=mat('#d9d8c7'),plantGreen=mat('#648766'),plantLight=mat('#92ab78');
+const roomMetal=mat('#8e9a9b',.38);const warmPlaster=mat('#e9e3d8'),linen=mat('#f5f0e7'),walnut=textured(mat('#967354',0.62),woodMap),ash=textured(mat('#c8ae8d',0.55),woodMap),brass=mat('#b49c65',.35),blueTile=mat('#c5d4d3'),blueTrim=mat('#637c7c'),slate=mat('#889593'),fabric=textured(mat('#d9d8c7',0.9),clothMap),plantGreen=mat('#648766'),plantLight=mat('#92ab78');
 function makeRoom(id,width,z0,z1,height,style,build){
  const m0=scene.children.length,b0=world.bodies.length,edges=[],cutaway=[];
  const floorMaterial=style==='tile'?blueTile:style==='stone'?stone:ash;
@@ -209,18 +235,23 @@ const ROD={x:0,y:1.52,z:.82,half:.59,r:.013,vx:0},HOOK={x:0,y:.19,r:.063,wire:.0
 let rackGroup=null,rackBodies=[],rodBody=null;const rackMat=new CANNON.Material('hanger rack'),hangerMat=new CANNON.Material('hanger');
 world.addContactMaterial(new CANNON.ContactMaterial(hangerMat,rackMat,{restitution:.12,friction:.42,contactEquationStiffness:1e8,contactEquationRelaxation:4}));
 world.addContactMaterial(new CANNON.ContactMaterial(hangerMat,floorMat,{restitution:.16,friction:.4}));
-const steel=new THREE.MeshStandardMaterial({color:'#9ba7a9',metalness:.65,roughness:.3}),hangerWood=mat('#b57943',.48),hookSilver=new THREE.MeshStandardMaterial({color:'#c8cfd0',metalness:.62,roughness:.3});
+const steel=new THREE.MeshStandardMaterial({color:'#b9c1c4',metalness:.87,roughness:.24}),hangerWood=textured(mat('#c28c55',.39),woodMap),hookSilver=new THREE.MeshStandardMaterial({color:'#d3d8db',metalness:.93,roughness:.19});
+const rackJointMat=new THREE.MeshStandardMaterial({color:'#777f82',metalness:.65,roughness:.4}),rackRubber=mat('#292c2c',.9);
 const rackPool=[],placedHangers=[];let targetIndex=0,motionTime=0;
 function buildRack(){
  const group=new THREE.Group(),bodies=[];group.visible=false;scene.add(group);
  function tube(a,b,r,material=steel){
   const av=new THREE.Vector3(...a),bv=new THREE.Vector3(...b),d=bv.clone().sub(av),mid=av.clone().add(bv).multiplyScalar(.5),q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),d.clone().normalize());
-  const mesh=new THREE.Mesh(new THREE.CylinderGeometry(r,r,d.length(),16),material);mesh.position.copy(mid);mesh.quaternion.copy(q);mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);
+  const mesh=new THREE.Mesh(new THREE.CylinderGeometry(r,r,d.length(),lowPower?16:24),material);mesh.position.copy(mid);mesh.quaternion.copy(q);mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);
   const body=new CANNON.Body({mass:0,material:rackMat,shape:new CANNON.Cylinder(r,r,d.length(),16)});body.position.copy(mid);body.quaternion.set(q.x,q.y,q.z,q.w);bodies.push(body);return body;
  }
  const rod=tube([-.59,1.52,0],[.59,1.52,0],.013);
  for(const x of [-.59,.59]){tube([x,.06,0],[x,1.52,0],.019);tube([x,.055,-.32],[x,.055,.32],.019);for(const z of [-.32,.32])tube([x,.025,z],[x,.08,z],.032,dark)}
  tube([-.59,.11,0],[.59,.11,0],.014);
+ // Cosmetic sleeves and caps stay close to the original support envelopes.
+ function sleeve(x,y,z,r,h,m){const mesh=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,16),m);mesh.position.set(x,y,z);mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh)}
+ for(const x of [-.59,.59]){sleeve(x,.79,0,.0195,.065,rackJointMat);sleeve(x,.12,0,.0195,.045,rackJointMat);sleeve(x,1.505,0,.0195,.028,rackJointMat);for(const z of [-.32,.32])sleeve(x,.0255,z,.032,.007,rackRubber)}
+
  return {group,bodies,rod,base:bodies.map(b=>b.position.clone()),x:0,y:0,z:0};
 }
 for(let i=0;i<3;i++)rackPool.push(buildRack());
@@ -262,11 +293,30 @@ seg([0,.085,0],[0,HOOK.y-HOOK.r,0],HOOK.wire,true);
 const hookPoints=[];for(let i=0;i<=20;i++){const a=(-90-i*13)*Math.PI/180;hookPoints.push([HOOK.x+HOOK.r*Math.cos(a),HOOK.y+HOOK.r*Math.sin(a),0])}
 for(let i=1;i<hookPoints.length;i++)seg(hookPoints[i-1],hookPoints[i],HOOK.wire,true);
 const hangerPrototype=new THREE.Group(),hangerParts=[];
-for(const s of hangerSegments){const a=new THREE.Vector3(...s.a),b=new THREE.Vector3(...s.b),delta=b.clone().sub(a),mid=a.clone().add(b).multiplyScalar(.5),q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),delta.clone().normalize()),len=delta.length();
- const mesh=new THREE.Mesh(new THREE.CylinderGeometry(s.r,s.r,len,8),s.hook?hookSilver:hangerWood);mesh.position.copy(mid);mesh.quaternion.copy(q);mesh.castShadow=true;hangerPrototype.add(mesh);
- const end=new THREE.Mesh(new THREE.SphereGeometry(s.r,8,6),s.hook?hookSilver:hangerWood);end.position.copy(b);end.castShadow=true;hangerPrototype.add(end);
- hangerParts.push({s,mid,q,len});
+// Keep the original physics shapes; generate separate continuous render surfaces.
+for(const s of hangerSegments){const a=new THREE.Vector3(...s.a),b=new THREE.Vector3(...s.b),delta=b.clone().sub(a),mid=a.clone().add(b).multiplyScalar(.5),q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),delta.clone().normalize()),len=delta.length();hangerParts.push({s,mid,q,len})}
+const HV=(x,y,z=0)=>new THREE.Vector3(x,y,z);
+function addHangerMesh(geometry,material){const mesh=new THREE.Mesh(geometry,material);mesh.castShadow=true;mesh.receiveShadow=true;hangerPrototype.add(mesh);return mesh}
+function woodSweep(path,steps,ry,rz){
+ const sides=lowPower?12:18,positions=[],normals=[],uv=[],indices=[];
+ for(let i=0;i<=steps;i++){const t=i/steps,p=path.getPointAt(t),tangent=path.getTangentAt(t).normalize(),nx=-tangent.y,ny=tangent.x;
+  for(let j=0;j<=sides;j++){const a=j/sides*2*Math.PI,c=Math.cos(a),sn=Math.sin(a);positions.push(p.x+nx*ry*c,p.y+ny*ry*c,p.z+rz*sn);const norm=HV(nx*c/ry,ny*c/ry,sn/rz).normalize();normals.push(norm.x,norm.y,norm.z);uv.push(t,j/sides)}
+  if(i<steps)for(let j=0;j<sides;j++){const a=i*(sides+1)+j,b=a+sides+1;indices.push(a,a+1,b,a+1,b+1,b)}
+ }
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(indices);g.computeBoundingSphere();return g;
 }
+const shoulder=new THREE.CurvePath();
+shoulder.add(new THREE.LineCurve3(HV(-.19,-.09),HV(-.012,.0739473684)));
+shoulder.add(new THREE.QuadraticBezierCurve3(HV(-.012,.0739473684),HV(0,.085),HV(.012,.0739473684)));
+shoulder.add(new THREE.LineCurve3(HV(.012,.0739473684),HV(.19,-.09)));
+addHangerMesh(woodSweep(shoulder,lowPower?32:64,.012,.0105),hangerWood);
+addHangerMesh(woodSweep(new THREE.LineCurve3(HV(-.19,-.09),HV(.19,-.09)),4,.009,.0085),hangerWood);
+for(const x of [-.19,.19]){const tip=addHangerMesh(new THREE.SphereGeometry(.012,16,12),hangerWood);tip.position.set(x,-.09,0);tip.scale.z=.91}
+class HookArc extends THREE.Curve{getPoint(t,target=new THREE.Vector3()){const a=(-90-260*t)*Math.PI/180;return target.set(HOOK.x+HOOK.r*Math.cos(a),HOOK.y+HOOK.r*Math.sin(a),0)}}
+const hookArc=new HookArc(),hookStart=hookArc.getPoint(0),hookEnd=hookArc.getPoint(1);
+addHangerMesh(new THREE.TubeGeometry(hookArc,lowPower?40:64,HOOK.wire,lowPower?10:16,false),hookSilver);
+addHangerMesh(new THREE.TubeGeometry(new THREE.LineCurve3(HV(0,.085),hookStart),6,HOOK.wire,12,false),hookSilver);
+for(const p of [hookStart,hookEnd]){const cap=addHangerMesh(new THREE.SphereGeometry(HOOK.wire,12,8),hookSilver);cap.position.copy(p)}
 const readyHanger=hangerPrototype.clone(true);readyHanger.rotation.y=-Math.PI/2;readyHanger.position.set(0,1.12,-1.12);readyHanger.visible=false;scene.add(readyHanger);
 function oneTurnSpin(forwardSpeed,turns=1){
  // Integrate exponential Cannon-es damping over the predicted flight to the rod.
@@ -592,7 +642,7 @@ $('sound').onclick=()=>{saved.sound=!saved.sound;save();$('sound').textContent='
 $('history').onclick=()=>{state='records';const list=$('list');list.replaceChildren();if(!saved.history.length)list.textContent='まだクリア記録はありません。';for(const v of saved.history.slice(0,12)){const row=document.createElement('div');row.className='record';const a=document.createElement('span'),b=document.createElement('b');a.textContent=new Date(v.date).toLocaleDateString('ja-JP')+' / '+v.throws+'投';b.textContent=fmt(v.time);row.append(a,b);list.append(row)}show('records')};$('close').onclick=()=>{state='menu';show('menu');setMenuPage('detail')};
 $('share').onclick=async()=>{const text='HANGER TOSS / '+stageTitle()+' LV.'+levelStr()+' '+fmt(finalTime)+' でクリア！ '+throws+'投';try{if(navigator.share)await navigator.share({title:'HANGER TOSS',text,url:location.href});else{await navigator.clipboard.writeText(text+' '+location.href);$('share').textContent='コピーしました'}}catch{}};
 
-const profile=()=>window.asobiPlayer?.get?.();const rankAllowed=()=>!profile()?.loggedOut&&window.asobiPlayer?.publishCommunity?.()!==false;let rankIdentity={token:crypto.randomUUID()+crypto.randomUUID(),name:'ゲスト'+Math.random().toString(36).slice(2,6)};
+const profile=()=>window.asobiPlayer?.get?.();const productionRankingHost=location.hostname==='asobiroom.net'||location.hostname==='www.asobiroom.net';const rankAllowed=()=>productionRankingHost&&!profile()?.loggedOut&&window.asobiPlayer?.publishCommunity?.()!==false;let rankIdentity={token:crypto.randomUUID()+crypto.randomUUID(),name:'ゲスト'+Math.random().toString(36).slice(2,6)};
 try{const i=JSON.parse(localStorage.getItem(('hanger-toss-rank-id-v1:'+ (profile()?.id||'guest'))));if(i&&typeof i.token==='string'&&typeof i.name==='string')rankIdentity=i;localStorage.setItem(('hanger-toss-rank-id-v1:'+ (profile()?.id||'guest')),JSON.stringify(rankIdentity))}catch{}
 let rankKind='time',rankReturn='menu',rankRequest=0,rankLevelNumber=1;
 async function ranks(kind=rankKind){rankKind=kind;const seq=++rankRequest;$('timeRank').setAttribute('aria-pressed',String(kind==='time'));$('throwRank').setAttribute('aria-pressed',String(kind==='throws'));$('rankRule').textContent=kind==='time'?'タイムが短い順（同タイムなら少ない投球数）':'総投球数が少ない順（同数なら短いタイム）';const list=$('rankList');list.textContent='読み込み中…';try{const res=await fetch('https://asobiroom-hanger-toss.aza106302.workers.dev/api/rankings?kind='+kind+'&stage='+stage+'&level='+rankLevelNumber,{cache:'no-store'});if(!res.ok)throw Error('network');const data=await res.json();if(seq!==rankRequest)return;list.replaceChildren();if(!data.records.length){list.textContent=rankLevelNumber===0?'全10レベルをクリアすると総合ランキングに載ります。':'まだ記録がありません。最初の記録を登録しよう！';return}for(const [idx,v] of data.records.entries()){const row=document.createElement('div');row.className='rankrow';const rank=document.createElement('span'),name=document.createElement('b'),value=document.createElement('div'),sub=document.createElement('small');rank.textContent=String(idx+1);name.textContent=v.name;value.className='metric';value.textContent=kind==='time'?fmt(v.time_ms):v.throws+' 回';sub.textContent=kind==='time'?v.throws+' 回':fmt(v.time_ms);value.append(sub);row.append(rank,name,value);list.append(row)}}catch{if(seq===rankRequest)list.textContent='ランキングの取得に失敗しました。もう一度開いてください。'}}
@@ -602,7 +652,7 @@ const RANK_QUEUE='hanger-toss-rank-pending-v1:'+(profile()?.id||'guest');let ran
 try{const q=JSON.parse(localStorage.getItem(RANK_QUEUE)||'[]');if(Array.isArray(q))rankPending=q.filter(x=>x&&typeof x.id==='string'&&x.record&&x.token===rankIdentity.token).slice(-200)}catch{}
 function persistRankName(){const p=profile(),name=window.asobiPlayer?.publicName?.(p?.name);if(name&&name!=='非公開ユーザー')rankIdentity.name=String(name).slice(0,20);$('rankName').value=rankIdentity.name;try{localStorage.setItem('hanger-toss-rank-id-v1:'+(p?.id||'guest'),JSON.stringify(rankIdentity))}catch{}}
 function saveRankQueue(){try{localStorage.setItem(RANK_QUEUE,JSON.stringify(rankPending))}catch{}}
-function queueRank(record){if(!rankAllowed()){$('rankStatus').textContent='公開設定によりランキング登録なし';return}persistRankName();const item={id:crypto.randomUUID(),record:{...record},token:rankIdentity.token,name:rankIdentity.name};record.queueId=item.id;rankPending.push(item);saveRankQueue();void flushRanks()}
+function queueRank(record){if(!rankAllowed()){$('rankStatus').textContent=productionRankingHost?'公開設定によりランキング登録なし':'開発環境：本番ランキングには登録されません';return}persistRankName();const item={id:crypto.randomUUID(),record:{...record},token:rankIdentity.token,name:rankIdentity.name};record.queueId=item.id;rankPending.push(item);saveRankQueue();void flushRanks()}
 async function flushRanks(){if(!rankAllowed()){rankPending=[];saveRankQueue();return}if(rankFlushing)return;rankFlushing=true;try{while(rankPending.length){const item=rankPending[0],current=()=>completedRecord?.queueId===item.id;try{const res=await fetch('https://asobiroom-hanger-toss.aza106302.workers.dev/api/rankings',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...item.record,token:item.token,name:item.name}),keepalive:true});if(!res.ok){if(res.status===400){rankPending.shift();saveRankQueue();if(current()){$('rankStatus').textContent='記録が登録条件を満たしませんでした。';$('submitRank').hidden=true}continue}throw Error('network')}const result=await res.json();rankPending.shift();saveRankQueue();if(current()){$('rankStatus').textContent=result.timeUpdated&&result.throwsUpdated?'ランキング登録完了・両方の自己ベスト更新！':result.timeUpdated?'ランキング登録完了・最速タイム更新！':result.throwsUpdated?'ランキング登録完了・最少試行回数更新！':'ランキング登録完了・既存の自己ベストを維持';$('submitRank').hidden=true}}catch{if(completedRecord&&rankPending.some(x=>x.id===completedRecord.queueId)){$('rankStatus').textContent='通信待ち：接続後に自動で再登録します';$('submitRank').hidden=false}break}}}finally{rankFlushing=false}}
 persistRankName();window.addEventListener('asobi:player-updated',persistRankName);$('submitRank').onclick=()=>void flushRanks();window.addEventListener('online',()=>void flushRanks());window.addEventListener('focus',()=>void flushRanks());void flushRanks();
 
