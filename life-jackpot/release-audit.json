@@ -3,12 +3,12 @@
   "state": "prototype",
   "releaseAllowed": false,
   "reviewed": "2026-12-11",
-  "implementationRevision": "9a945025af19931ced3173812da9e8da735a7c37",
+  "implementationRevision": "92b7f4cb37780e9d330e95964cd1378a9513fb6b",
   "checks": [
     {
-      "item": "Core browser flow, FEVER drums, rank boundaries and viewport fit",
+      "item": "Initial reverse motion, global freeze and six-color visual cues",
       "status": "PASS",
-      "evidence": "Chromium 390×844: 20 rounds/120 forced draws, FEVER continuous positions and landing, three branches, cumulative totals, rank boundary values, ending history and reset. Accelerated main reel animations. 320×568: initial gameplay layout dimensions fit viewport. Desktop/landscape checks rate limited, visual inspection and real-device audio not verified."
+      "evidence": "Chromium 390×844, accelerated clock and forced RNG. Tested six cue thresholds; 1000 restricted draw inputs; all six positions stationary during global freeze; all results >=10; gold cue after freeze, initial backward movement and rainbow cue on separate round, normalized landing indices (including negative positions), 20 rounds/120 reels, cumulative totals and reset. No image subtitle overlay. Real device audio, visual appearance, desktop and landscape not verified. Short/reduced motion mode skips lengthy cut-ins and freeze hold; result guarantees preserved."
     },
     {
       "item": "Visual quality, real device audio, desktop, keyboard, dialogs, clipboard, theme and performance",
@@ -46,7 +46,7 @@
     }
   ],
   "devDeployment": {
-    "id": "a3a3367199e54cbcb074cd06e8a22bc3",
+    "id": "28928f7204834beaad8b4d5be9b6a716",
     "url": "https://asobiroom-life-jackpot-dev.aza106302.workers.dev/"
   }
 }
