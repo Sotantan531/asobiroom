@@ -3,12 +3,12 @@
   "state": "prototype",
   "releaseAllowed": false,
   "reviewed": "2026-12-11",
-  "implementationRevision": "c158bebe39d3f4359964dd296fd1ff55de7a1c93",
+  "implementationRevision": "8699bdd48ab1dc7e639f243874ec49491f2ef865",
   "checks": [
     {
-      "item": "Exact reel aperture, randomized life branches and multiple challenge events",
+      "item": "Career collection and final employment draw",
       "status": "PASS",
-      "evidence": "Chromium 390×844, forced RNG: initial revision 20 rounds/120 draws, six three-option forks, three battles, glyph measurement for all values 1–20, exact aperture geometry, career/income/assets card, viewport fit and reset. Screenshot visually inspected with +3/+6/+9/+10/+15/+20. Final overlapping-reward revision: 20 rounds, six forks, three challenge wins, independent reward expiry and reset. Natural RNG balance, all branch combinations, device audio and desktop/landscape not reverified. Base draw tables unchanged; selected route and challenge bonuses alter conditional probabilities."
+      "evidence": "Chromium 390×844: 12 rounds, 72 exact stat additions, 2 challenge events, final spin and SKIP, all 100 unique outcomes present and reachable in weighted selection interval tests across 8 education categories at maximum stats, book UI 100 rows, localStorage readback, retry preserves collection and resets player state; no app/horizontal overflow. Forced RNG only; natural probability balance, actual-device audio, final visual screenshot, all education route walkthroughs and desktop/landscape not reverified. Local-only collection; no profile sync."
     },
     {
       "item": "Visual quality, real device audio, desktop, keyboard, dialogs, clipboard, theme and performance",
@@ -46,7 +46,7 @@
     }
   ],
   "devDeployment": {
-    "id": "4852e3faec4f41c2be03db2aeec1164c",
+    "id": "58871dde763d4585b190cf33d5e682d6",
     "url": "https://asobiroom-life-jackpot-dev.aza106302.workers.dev/"
   }
 }
