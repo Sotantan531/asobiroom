@@ -59,3 +59,59 @@ export function canCatch(f,defender){return Boolean(!f.hr&&!f.wall&&!f.foul&&!f.
 export function groundResult(f,positions){const d=Math.hypot(f.pos.x,f.pos.z);let pickup=Infinity;positions.forEach((p,i)=>{const chase=arrivalTime(Math.hypot(f.pos.x-p.x,f.pos.z-p.z),fielderProfile(i)),throwTime=Math.hypot(f.pos.x-19.4,f.pos.z+19.4)/28+.45;pickup=Math.min(pickup,chase+throwTime);});if(f.angle<8&&f.speed<175&&f.age+pickup<4.5)return {label:'ゴロアウト',out:true,bases:0};const returnTime=pickup+f.age,bases=d>95&&returnTime>10?3:d>55&&returnTime>7?2:1;return {label:bases===3?'三塁打':bases===2?'二塁打':'単打',out:false,bases};}
 export const SWEET_OFFSET=.65;
 export function swingPose(aim,elapsed,hand=1){if(elapsed<=0){const axis={x:hand*.32,y:.94,z:.12},n=Math.hypot(.32,.94,.12);for(const k of ['x','y','z'])axis[k]/=n;return {axis,grip:{x:-hand*.68,y:1.18,z:.35}};}const tilt=Math.max(-.12,Math.min(.12,(aim.y-1)*.1)),norm=Math.hypot(1,tilt),impact={x:hand/norm,y:tilt/norm,z:0},theta=(elapsed-.07)*22,axis={x:impact.x*Math.cos(theta),y:impact.y,z:Math.sin(theta)/norm};return {axis,grip:{x:aim.x-impact.x*SWEET_OFFSET,y:aim.y-impact.y*SWEET_OFFSET,z:0},contact:{x:aim.x,y:aim.y,z:0}};}
+
+// Grandstand collision proxies use the same radial profile and seat positions as the renderer.
+// Sample swept sphere against the stepped concrete and oriented seat panels.
+export function makeStadiumCollision({rows,sections,span=Math.PI/2/sections}){
+ const A=Math.PI/4,rad=(a,d)=>fenceDistance(a)+d;
+ const boxes=[];
+ function addBox(x,y,z,w,h,d,yaw=0,material='concrete'){boxes.push({x,y,z,w,h,d,yaw,material});}
+ function surface(p){
+  const a=Math.atan2(p.x,-p.z),r=Math.hypot(p.x,p.z),d=r-fenceDistance(a);
+  if(Math.abs(a)>A+.0005||d<5||d>6+rows*1.5)return null;
+  const j=Math.min(rows,Math.floor((d-5)/1.5)),h=1.8+j*.8;
+  return {d,h,a,j};
+ }
+ function boxHit(p,b,r){
+  const c=Math.cos(b.yaw),s=Math.sin(b.yaw),x=p.x-b.x,z=p.z-b.z,qx=x*c-z*s,qz=x*s+z*c,qy=p.y-b.y;
+  const dx=qx-clamp(qx,-b.w/2,b.w/2),dy=qy-clamp(qy,-b.h/2,b.h/2),dz=qz-clamp(qz,-b.d/2,b.d/2),len=Math.hypot(dx,dy,dz);
+  if(len>r)return null;
+  let nx,ny,nz;if(len>1e-7){nx=dx/len;ny=dy/len;nz=dz/len;}else{const depths=[b.w/2-Math.abs(qx),b.h/2-Math.abs(qy),b.d/2-Math.abs(qz)],i=depths.indexOf(Math.min(...depths));nx=i===0?(Math.sign(qx)||1):0;ny=i===1?(Math.sign(qy)||1):0;nz=i===2?(Math.sign(qz)||1):0;}
+  return {nx:nx*c+nz*s,ny,nz:-nx*s+nz*c,material:b.material};
+ }
+ function overlap(p,r,previous){
+  const a=Math.atan2(p.x,-p.z),d=Math.hypot(p.x,p.z)-fenceDistance(a);
+  // Each concrete row is solid underneath its tread. A rising riser is a radial face.
+  const f=surface(p);
+  if(f&&p.y-r<=f.h){
+   const old=surface(previous||p);
+   if(old&&old.j!==f.j&&p.y-r>old.h){const sign=Math.sign(old.j-f.j);return {nx:Math.sin(a)*sign,ny:0,nz:-Math.cos(a)*sign,material:'concrete'};}
+   if(!old&&p.y<f.h-r){const sign=d<7?-1:1;return {nx:Math.sin(a)*sign,ny:0,nz:-Math.cos(a)*sign,material:'concrete'};}
+   return {nx:0,ny:1,nz:0,material:'concrete'};
+  }
+  // Seat pans and backs, using exactly the same instanced centers and rotations.
+  if(Math.abs(a)<A+.01&&d>=4.8&&d<=6+rows*1.5){
+   const j0=Math.floor((d-5)/1.5),i0=Math.floor((a+A)/span);
+   for(let j=Math.max(0,j0-1);j<Math.min(rows,j0+2);j++){const h=1.8+j*.8,offset=5+j*1.5;if(p.y<h-.1||p.y>h+.9)continue;
+    for(let i=Math.max(0,i0-1);i<Math.min(sections,i0+2);i++)for(let n=0;n<5;n++){const aa=-A+(i+.5)*span+(n-2)*span/6;
+     for(const [dr,dy,w,bh,bd] of [[.55,.2,.48,.09,.40],[.76,.43,.48,.44,.09]]){const rr=rad(aa,offset+dr),hit=boxHit(p,{x:Math.sin(aa)*rr,y:h+dy,z:-Math.cos(aa)*rr,w,h:bh,d:bd,yaw:-aa,material:'seat'},r);if(hit)return hit;}
+    }
+   }
+  }
+  for(const b of boxes){if(Math.abs(p.x-b.x)>Math.hypot(b.w,b.d)/2+r||Math.abs(p.z-b.z)>Math.hypot(b.w,b.d)/2+r||Math.abs(p.y-b.y)>b.h/2+r)continue;const h=boxHit(p,b,r);if(h)return h;}
+  return null;
+ }
+ function sweep(a,b,r=.075){
+  const length=Math.hypot(b.x-a.x,b.y-a.y,b.z-a.z),steps=Math.max(1,Math.min(64,Math.ceil(length/.035)));
+  const q={x:0,y:0,z:0},at=t=>{q.x=a.x+(b.x-a.x)*t;q.y=a.y+(b.y-a.y)*t;q.z=a.z+(b.z-a.z)*t;return q;};
+  let previous={...a};
+  for(let i=1;i<=steps;i++){const t=i/steps;at(t);const hit=overlap(q,r,previous);if(hit){let lo=(i-1)/steps,hi=t;for(let n=0;n<7;n++){const m=(lo+hi)/2;at(m);if(overlap(q,r,previous))hi=m;else lo=m;}at(lo);const normal=hit;return {...normal,fraction:lo,point:{...q}};}previous={...q};}
+  return null;
+ }
+ return {addBox,sweep,rows,sections};
+}
+export function reboundAtStadium(p,v,hit){const {nx,ny,nz}=hit,dot=v.x*nx+v.y*ny+v.z*nz,restitution=hit.material==='seat'?.34:hit.material==='grass'?.21:.49,tangent=hit.material==='seat'?.64:.82;
+ p.x=hit.point.x+nx*.012;p.y=hit.point.y+ny*.012;p.z=hit.point.z+nz*.012;
+ if(dot>=0)return false;
+ v.x=(v.x-dot*nx)*tangent-dot*nx*restitution;v.y=(v.y-dot*ny)*tangent-dot*ny*restitution;v.z=(v.z-dot*nz)*tangent-dot*nz*restitution;return true;
+}
