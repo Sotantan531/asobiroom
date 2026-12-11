@@ -1,0 +1,53 @@
+{
+  "implementationRevision": "d8289ae33a676b629e48883bd906ce98c0f34191",
+  "devDeployment": {
+    "id": "a58a509f260e4fcaaee1df4c502aa294",
+    "url": "https://asobiroom-dungeon-jackpot-dev.aza106302.workers.dev/"
+  },
+  "checks": [
+    {
+      "item": "Core gameplay clear and retry",
+      "status": "PASS",
+      "evidence": "Chromium 390x844, forced +12 rolls, skip; 12 floors, 72 draws, 3 bosses, clear, reset, no horizontal or app overflow."
+    },
+    {
+      "item": "Combat loss and healing",
+      "status": "PASS",
+      "evidence": "Chromium 390x844, forced low HP scenario; potion consumption, recovery, defeat, loss screen, retry."
+    },
+    {
+      "item": "Artwork and actual visual review",
+      "status": "NOT VERIFIED",
+      "evidence": "Procedural SVG monster artwork and Canvas cut-ins. Screenshot API returned HTTP 429; no visual review of RPG version."
+    },
+    {
+      "item": "Random route distribution, all event branches and unforced balance",
+      "status": "NOT VERIFIED",
+      "reason": "Core tests used forced RNG; full balance and individual event/action coverage incomplete."
+    },
+    {
+      "item": "Desktop/landscape and real-device performance/audio",
+      "status": "NOT VERIFIED"
+    },
+    {
+      "item": "Catalog, profile, favorites, shared analytics and live play feed",
+      "status": "FAIL",
+      "reason": "Independent preview, not integrated into shared production systems."
+    },
+    {
+      "item": "Ranking policy and integration",
+      "status": "NOT VERIFIED",
+      "reason": "Needs design and shared system audit before release."
+    },
+    {
+      "item": "Portrait/landscape cover assets and production SEO",
+      "status": "FAIL",
+      "reason": "Preview noindex; production assets and metadata not prepared."
+    },
+    {
+      "item": "Production release",
+      "status": "NOT VERIFIED",
+      "reason": "No production authorization; independent preview only."
+    }
+  ]
+}
