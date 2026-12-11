@@ -3,12 +3,12 @@
   "state": "prototype",
   "releaseAllowed": false,
   "reviewed": "2026-12-11",
-  "implementationRevision": "a8221fd8adeb37ea53e8e81632f6cd77cb645524",
+  "implementationRevision": "5a0deaec9fa5387be64b033083824f8cae2c2da5",
   "checks": [
     {
-      "item": "Cinematic cut-ins, truthful cue upgrades and core game flow",
+      "item": "Variable revival steps and hidden pre-stop rarity frame",
       "status": "PASS",
-      "evidence": "Chromium 390×844: 720 cue-plan boundary cases, red-to-rainbow upgrade at real timing, SKIP, 120 draws, battle and reset on initial cinematic revision. Rainbow screenshot visually inspected. Final gemstone/blue/green refinement: all six colors, freeze and FEVER canvas render paths differentiated via sampled pixel hashes; all 20 rounds/120 draws, SKIP, battle, reset passed. Final refined appearance, actual device sound/performance, desktop and landscape not visually checked. No payout probability changes; cosmetic cue selection only."
+      "evidence": "Chromium 390×844: all 1000 revival step selection inputs, 1–4 step trajectories and intermediate holds, identical pre-stop frame classification for all 20 results and correct final gold/rainbow classification; 20 rounds/120 forced draws with skip, battle, exact landing and totals, reset. Real-time visual inspection and device audio not verified for this revision. Cosmetic-only change; draw tables unchanged."
     },
     {
       "item": "Visual quality, real device audio, desktop, keyboard, dialogs, clipboard, theme and performance",
@@ -46,7 +46,7 @@
     }
   ],
   "devDeployment": {
-    "id": "aa8bc3d3d4a742139ad11edaf62f2089",
+    "id": "785d1611dec94641bffc847f6109fbd2",
     "url": "https://asobiroom-life-jackpot-dev.aza106302.workers.dev/"
   }
 }
