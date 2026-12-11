@@ -3,12 +3,12 @@
   "state": "prototype",
   "releaseAllowed": false,
   "reviewed": "2026-12-11",
-  "implementationRevision": "b2c194abfb570a9fa5a8068c029f4074cfa2a4f3",
+  "implementationRevision": "7042ca04b33012078bdad17d26d3f8deadd5571f",
   "checks": [
     {
-      "item": "Staggered FEVER reach, skip and route challenge",
+      "item": "Large numerals, unified reel renderer and existing gameplay",
       "status": "PASS",
-      "evidence": "Chromium 390×844, forced RNG and +8 draws; real-time four-letter reach, last reel still rolling, skip result within 500 ms, repeated clicks during spin did not double-count. 20 rounds/120 reels, university battle win and history record, extra probability multiplier for next 3 rounds, expiry and reset. Other battle routes/loss, real-device appearance/audio and desktop/landscape not verified on this revision."
+      "evidence": "Chromium 390×844: +20 font size 1.49× relative to previous sizing formula at same geometry, width fit verified, 120 forced draws, rank-up feedback, FEVER entry, battle, skip, no viewport overflow, reset. Screenshot at same viewport visually inspected with +3/+6/+9/+10/+15/+20; all six numbers and individual gauges visible and controls in frame. Real device audio, desktop/landscape and real-time special animations not reverified this revision."
     },
     {
       "item": "Visual quality, real device audio, desktop, keyboard, dialogs, clipboard, theme and performance",
@@ -46,7 +46,7 @@
     }
   ],
   "devDeployment": {
-    "id": "0256d872451e49ad8e0d78b1f1c86693",
+    "id": "2b6c8362182843cfb272bf936b5d8286",
     "url": "https://asobiroom-life-jackpot-dev.aza106302.workers.dev/"
   }
 }
