@@ -3,12 +3,12 @@
   "state": "prototype",
   "releaseAllowed": false,
   "reviewed": "2026-12-11",
-  "implementationRevision": "8699bdd48ab1dc7e639f243874ec49491f2ef865",
+  "implementationRevision": "abccf79412c552fd3734005b94a446e839a90b4f",
   "checks": [
     {
-      "item": "Career collection and final employment draw",
+      "item": "Entrance exam reels and consequential school admission",
       "status": "PASS",
-      "evidence": "Chromium 390×844: 12 rounds, 72 exact stat additions, 2 challenge events, final spin and SKIP, all 100 unique outcomes present and reachable in weighted selection interval tests across 8 education categories at maximum stats, book UI 100 rows, localStorage readback, retry preserves collection and resets player state; no app/horizontal overflow. Forced RNG only; natural probability balance, actual-device audio, final visual screenshot, all education route walkthroughs and desktop/landscape not reverified. Local-only collection; no profile sync."
+      "evidence": "Chromium 390×844: 12 rounds, exact cumulative stats, high school and university five-subject exams, school difficulty selection, individual stops, sum and pass, education transition, one challenge, final job, bounded/monotonic score checks and reset. Chromium 320×568 isolated scenarios: failed high school and university admissions, passed vocational three-subject and qualification five-subject exams. Forced RNG, skip-driven tests; final screenshot request rate-limited (429), real-time animation appearance/audio, natural score distribution and desktop/landscape not reverified. Existing local-only collection remains; production untouched."
     },
     {
       "item": "Visual quality, real device audio, desktop, keyboard, dialogs, clipboard, theme and performance",
@@ -46,7 +46,7 @@
     }
   ],
   "devDeployment": {
-    "id": "58871dde763d4585b190cf33d5e682d6",
+    "id": "2fd60c6dfa464e8f97b8e0885d974b68",
     "url": "https://asobiroom-life-jackpot-dev.aza106302.workers.dev/"
   }
 }
