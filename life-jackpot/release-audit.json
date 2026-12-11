@@ -3,12 +3,12 @@
   "state": "prototype",
   "releaseAllowed": false,
   "reviewed": "2026-12-11",
-  "implementationRevision": "2caf19f8ed36372d60f10699820f0769fe19ae68",
+  "implementationRevision": "4e271859a707c54ce64ec3e7fe10fef24f5f0dc7",
   "checks": [
     {
-      "item": "Core browser flow with generated art and crossroads",
+      "item": "Core browser flow, asset loading, special reel effects",
       "status": "PASS",
-      "evidence": "Chromium 390×844: all 42 embedded WebP images decoded, art classes applied, no horizontal overflow, forced mixed gold/rainbow first spin at actual timing, remaining rounds accelerated, 20 rounds, 3 forks, totals and reset. Screenshot retrieval failed; visual inspection, real-device audio and desktop not verified."
+      "evidence": "Chromium 390×844, forced values 10,15,16,11,1,2 and forced reverse/freeze/revival/cut-in. Real-time first round: observed all four announcements and both hit banners, reverse position decrease and stationary freeze; all 40 embedded assets loaded. Remaining rounds accelerated: 20 rounds/120 reels, exact landing, totals, branches and reset. FEVER entry not rerun in this revision."
     },
     {
       "item": "Visual quality, real device audio, desktop, keyboard, dialogs, clipboard, theme and performance",
@@ -46,7 +46,7 @@
     }
   ],
   "devDeployment": {
-    "id": "0935052a2a3c4fbb94619e1eaba08b09",
+    "id": "0cdf7d0ac9194e49af81bd4bb53930ca",
     "url": "https://asobiroom-life-jackpot-dev.aza106302.workers.dev/"
   }
 }
