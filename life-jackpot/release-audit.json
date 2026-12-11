@@ -3,12 +3,12 @@
   "state": "prototype",
   "releaseAllowed": false,
   "reviewed": "2026-12-11",
-  "implementationRevision": "4e271859a707c54ce64ec3e7fe10fef24f5f0dc7",
+  "implementationRevision": "a0b5a018bba50a14eee20a3fe8e14e40dca07a31",
   "checks": [
     {
-      "item": "Core browser flow, asset loading, special reel effects",
+      "item": "Core browser flow and cinematic timing",
       "status": "PASS",
-      "evidence": "Chromium 390×844, forced values 10,15,16,11,1,2 and forced reverse/freeze/revival/cut-in. Real-time first round: observed all four announcements and both hit banners, reverse position decrease and stationary freeze; all 40 embedded assets loaded. Remaining rounds accelerated: 20 rounds/120 reels, exact landing, totals, branches and reset. FEVER entry not rerun in this revision."
+      "evidence": "Chromium 390×844 with forced values and effect plans; first round at 2.5× simulated time observed reverse, freeze, revival and both hit cut-ins; simulated round duration 19.6 s. Remaining rounds accelerated; 120 draws, exact landing, totals, branches, short mode and reset. Horizontal overflow checked. Full screenshot visual inspection unavailable; real device sound and performance not verified."
     },
     {
       "item": "Visual quality, real device audio, desktop, keyboard, dialogs, clipboard, theme and performance",
@@ -46,7 +46,7 @@
     }
   ],
   "devDeployment": {
-    "id": "0cdf7d0ac9194e49af81bd4bb53930ca",
+    "id": "bda5a57a6b9b4ca5aae04425ca33cb48",
     "url": "https://asobiroom-life-jackpot-dev.aza106302.workers.dev/"
   }
 }
