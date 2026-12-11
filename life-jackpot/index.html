@@ -146,7 +146,7 @@ const reelPalette=[
  ['#251234','#7654a0','#ce9bd8','#fff4ff','#e6c0ff']
 ];
 function paletteFor(v){return reelPalette[v>=15?4:v>=10?3:v>=7?2:v>=4?1:0]}
-function fitReelFont(g,value,w,h){let fs=Math.min(w*.79,h*.90);g.font='italic 900 '+fs+'px Georgia,serif';const m=g.measureText(value);const actual=m.actualBoundingBoxLeft+m.actualBoundingBoxRight||m.width;fs*=Math.min(1,w*.87/Math.max(actual,m.width,1));g.font='italic 900 '+fs+'px Georgia,serif';return fs}
+function fitReelFont(g,value,w,h){const fs=Math.min(w*.64,h*.88);g.font='italic 900 '+fs+'px Georgia,serif';const m=g.measureText(value),actual=(m.actualBoundingBoxLeft||0)+(m.actualBoundingBoxRight||0);return {fs,sx:Math.min(1,w*.87/Math.max(actual,m.width,1))}}
 function draw(){if(!ctx||!size[0])return;const [W,H]=size,gap=W*.017,rg=H*.027,w=(W-2*gap)/3,cell=(H-rg)/2,labelH=cell*.155,gaugeH=cell*.215,bevel=Math.max(2,W*.0052),r=w*.06;
 ctx.clearRect(0,0,W,H);
 for(let i=0;i<6;i++){
@@ -168,7 +168,7 @@ ctx.fillStyle=grad(x,top,sh,[[0,'#120d16'],[.045,edge],[.105,dark],[.31,mid],[.4
 const sheen=ctx.createLinearGradient(innerX,0,innerX+innerW,0);sheen.addColorStop(0,'#0008');sheen.addColorStop(.12,'#ffffff00');sheen.addColorStop(.42,'#ffffff09');sheen.addColorStop(.77,'#ffffff00');sheen.addColorStop(1,'#0008');ctx.fillStyle=sheen;ctx.fillRect(innerX,top,innerW,sh);
 if(v>=15){ctx.globalAlpha=.34;ctx.fillStyle=rainbowGradient(innerX,top,innerW,sh);ctx.fillRect(innerX,top,innerW,sh);ctx.globalAlpha=1}
 rr(innerX+pad,top+pad,innerW-2*pad,Math.max(1,sh-2*pad),Math.min(r*.4,sh*.1));ctx.strokeStyle=v>=15?rainbowGradient(innerX,top,innerW,sh):edge;ctx.lineWidth=Math.max(1,bevel*.42);ctx.stroke();
-if(Math.abs(a)<Math.PI/2){const sc=Math.max(.05,Math.cos(a)),yc=cy+R*Math.sin(a),value='+'+v;ctx.translate(cx,yc);ctx.scale(1,sc);const fs=fitReelFont(ctx,value,innerW,rh),textY=fs*.015;ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';ctx.shadowColor='#09050c';ctx.shadowBlur=fs*.07;ctx.shadowOffsetY=fs*.035;ctx.lineWidth=fs*.105;ctx.strokeStyle='#17101a';ctx.strokeText(value,0,textY);ctx.shadowBlur=0;ctx.shadowOffsetY=0;ctx.lineWidth=fs*.034;ctx.strokeStyle=white;ctx.strokeText(value,0,textY);
+if(Math.abs(a)<Math.PI/2){const sc=Math.max(.05,Math.cos(a)),yc=cy+R*Math.sin(a),value='+'+v;ctx.translate(cx,yc);ctx.scale(1,sc);const fitted=fitReelFont(ctx,value,innerW,rh),fs=fitted.fs,textY=fs*.015;ctx.scale(fitted.sx,1);ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';ctx.shadowColor='#09050c';ctx.shadowBlur=fs*.07;ctx.shadowOffsetY=fs*.035;ctx.lineWidth=fs*.105;ctx.strokeStyle='#17101a';ctx.strokeText(value,0,textY);ctx.shadowBlur=0;ctx.shadowOffsetY=0;ctx.lineWidth=fs*.034;ctx.strokeStyle=white;ctx.strokeText(value,0,textY);
 ctx.fillStyle=v>=15?rainbowGradient(-fs*.8,-fs*.5,fs*1.6,fs):grad(0,-fs*.5,fs,[[0,white],[.30,'#ffffff'],[.53,white],[.79,edge],[1,white]]);ctx.fillText(value,0,textY)}
 ctx.restore()}
 const glass=grad(x,cy0,rh,[[0,'#08060dcc'],[.105,'#08060d55'],[.25,'#09071100'],[.43,'#ffffff0e'],[.47,'#ffffff00'],[.78,'#ffffff00'],[1,'#08060dcc']]);ctx.fillStyle=glass;ctx.fillRect(innerX,cy0,innerW,rh);
