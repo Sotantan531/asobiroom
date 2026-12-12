@@ -3,12 +3,12 @@
   "state": "prototype",
   "releaseAllowed": false,
   "reviewed": "2026-12-11",
-  "implementationRevision": "6b12d4c02c5164849cc831a729ceaa6403fce98b",
+  "implementationRevision": "dc70ee0bf20b6933d8bcf1d0d2ea3921be250b21",
   "checks": [
     {
-      "item": "Polished exam reels and pre-spin confidence boost",
+      "item": "Final job reel cinematics and exam impact polish",
       "status": "PASS",
-      "evidence": "Chromium 390×844: all 1000 base probability inputs, 15% cap, blue/gold/rainbow/normal forced paths, score bounds, neutral unrevealed frame, boost layer before motion, exact landing, SKIP, history and reset. Real-time rainbow lead and all five independent stops, no early grade, pass and viewport fit verified. Final result screenshot visually inspected with gold and rainbow grades, readable 100s and controls in frame. Boost probability 8% + 0.35 percentage points per average luck, capped 15%; conditional tiers 75/22/3; +4/8/12 before score clamp with spread multipliers .85/.65/.45. Actual device audio, other viewport sizes, natural score balance and boost cut-in screenshot not reverified; no production deployment."
+      "evidence": "Chromium 390×844: six forced rarity outcomes, exact final drum position, collection persistence, SKIP and reset. Real-time UR teaser, false stop, revival, reveal and collection with 253 samples and viewport fit. UR result screenshot visually inspected. Existing scoring and draw weights unchanged; actual-device audio, other viewport sizes, exam polish regression and authenticated DEV navigation not reverified."
     },
     {
       "item": "Visual quality, real device audio, desktop, keyboard, dialogs, clipboard, theme and performance",
@@ -46,7 +46,13 @@
     }
   ],
   "devDeployment": {
-    "id": "5ddca7112af4425ba923de17509b11ed",
+    "id": "9b8772962aae48838237306d36b54d2e",
     "url": "https://asobiroom-life-jackpot-dev.aza106302.workers.dev/"
+  },
+  "devCatalog": {
+    "deploymentId": "3c3927b9d2044c1f98f8a83a813eb71a",
+    "route": "/dev/life-jackpot/",
+    "method": "Authenticated DEV entry redirects to existing isolated preview origin, preserving existing localStorage collection",
+    "verification": "Post-deployment script readback: two dashboard cards, library entry, route after auth gate, all 32 modules and four original bindings preserved. Browser navigation request returned HTTP 429; authenticated click-through not tested."
   }
 }
