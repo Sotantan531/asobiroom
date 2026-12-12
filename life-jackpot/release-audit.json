@@ -3,12 +3,12 @@
   "state": "prototype",
   "releaseAllowed": false,
   "reviewed": "2026-12-11",
-  "implementationRevision": "204a94c49b44c18ab7de24c73218e689a877603e",
+  "implementationRevision": "c7ff5ba0fa2f89e6c0ee181ba286f0c7e10bed3b",
   "checks": [
     {
-      "item": "Expanded contest events, venue renderers and cinematic ornament",
+      "item": "DEV effects viewer with 200 deterministic scenarios",
       "status": "PASS",
-      "evidence": "Chromium 390×844: forced full 12-round run, 3 contest wins, 2 admissions, final job and reset; all 14 contest configurations exercised with seven wins/seven losses across six canvas venue types, exact landing and history. Real-time contest intro, roll, hold and verdict verified over 141 samples; screenshot of school festival result visually inspected. Base draw weights and exam formulas unchanged; extra contest rewards can influence conditional draws and job weights. Venue artwork is original stylized 2D, not photorealistic; all six revised cut-ins, audio, device performance and natural balance not individually reverified. DEV only; production unchanged."
+      "evidence": "Chromium 390×844: all 200 scenarios (25 growth, 80 exams, 70 contests, 25 jobs) executed with SKIP and asserted outcomes, landing, boosts, wins/losses and unchanged collection storage. Real-time red-to-rainbow upgrade at 2x, UI selection, category autoplay next and queue cancellation passed. Normal mode entry, standard growth draw and job collection persistence separately verified. Viewer hostname and query gate; standalone preview URL is not login-protected. Speed scales visual time, not SE pitch/timing. Preset scores rather than arbitrary input, no clean recording mode. All scenarios not viewed in real time; screenshot rate-limited (429), desktop and actual device audio not verified. Production unchanged."
     },
     {
       "item": "Visual quality, real device audio, desktop, keyboard, dialogs, clipboard, theme and performance",
@@ -46,7 +46,7 @@
     }
   ],
   "devDeployment": {
-    "id": "2ff0297b304c49ffbade37b83c7046b0",
+    "id": "bb466a37aa364726966fedc484d340be",
     "url": "https://asobiroom-life-jackpot-dev.aza106302.workers.dev/"
   },
   "devCatalog": {
