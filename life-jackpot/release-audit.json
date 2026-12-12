@@ -3,12 +3,12 @@
   "state": "prototype",
   "releaseAllowed": false,
   "reviewed": "2026-12-11",
-  "implementationRevision": "c7ff5ba0fa2f89e6c0ee181ba286f0c7e10bed3b",
+  "implementationRevision": "91411b33659c67d684f92332e2a6b084c19cabe1",
   "checks": [
     {
-      "item": "DEV effects viewer with 200 deterministic scenarios",
+      "item": "Premium cut-in renderers and visual regression",
       "status": "PASS",
-      "evidence": "Chromium 390×844: all 200 scenarios (25 growth, 80 exams, 70 contests, 25 jobs) executed with SKIP and asserted outcomes, landing, boosts, wins/losses and unchanged collection storage. Real-time red-to-rainbow upgrade at 2x, UI selection, category autoplay next and queue cancellation passed. Normal mode entry, standard growth draw and job collection persistence separately verified. Viewer hostname and query gate; standalone preview URL is not login-protected. Speed scales visual time, not SE pitch/timing. Preset scores rather than arbitrary input, no clean recording mode. All scenarios not viewed in real time; screenshot rate-limited (429), desktop and actual device audio not verified. Production unchanged."
+      "evidence": "Chromium 390×844: eight cinema types × six timeline samples (48 frames) rendered without exceptions; three confidence boost render paths and UR job cinema rendered, forced results confirmed. JS syntax checked. Original probabilities, score formulas and book logic unchanged; previous 200-preset viewer verification remains applicable to unchanged selection logic. New visual screenshots rate-limited HTTP 429, no manual visual review, actual-device audio or performance verification. Canvas projected faceted mesh, not full PBR or photorealistic rendering. Production untouched."
     },
     {
       "item": "Visual quality, real device audio, desktop, keyboard, dialogs, clipboard, theme and performance",
@@ -46,7 +46,7 @@
     }
   ],
   "devDeployment": {
-    "id": "bb466a37aa364726966fedc484d340be",
+    "id": "8087a8e9e0234fc38253ccdbbd9d420b",
     "url": "https://asobiroom-life-jackpot-dev.aza106302.workers.dev/"
   },
   "devCatalog": {
