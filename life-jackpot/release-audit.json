@@ -3,12 +3,12 @@
   "state": "prototype",
   "releaseAllowed": false,
   "reviewed": "2026-12-11",
-  "implementationRevision": "91411b33659c67d684f92332e2a6b084c19cabe1",
+  "implementationRevision": "c59934c1f9e09598430f16fb842f5be0f429b830",
   "checks": [
     {
-      "item": "Premium cut-in renderers and visual regression",
+      "item": "Forged cabinet and rotating 3D award mesh",
       "status": "PASS",
-      "evidence": "Chromium 390×844: eight cinema types × six timeline samples (48 frames) rendered without exceptions; three confidence boost render paths and UR job cinema rendered, forced results confirmed. JS syntax checked. Original probabilities, score formulas and book logic unchanged; previous 200-preset viewer verification remains applicable to unchanged selection logic. New visual screenshots rate-limited HTTP 429, no manual visual review, actual-device audio or performance verification. Canvas projected faceted mesh, not full PBR or photorealistic rendering. Production untouched."
+      "evidence": "Chromium 390×844: five representative paths (rainbow growth, FEVER, perfect exam with rainbow boost, contest victory, SECRET career) with exact outcomes, no overflow and unchanged viewer collection storage. Actual game screenshot visually inspected: six reels, emblem and controls fit. Real-time contest at 2x verified 54 trophy rendering calls. Procedural trophy has 1800 vertices / 1712 faces, Canvas perspective and lighting rather than full WebGL PBR. Trophy screenshot, all 200 presets at real speed, desktop and physical-device performance/audio not verified. Existing production unchanged; catalog/profile/ranking/telemetry release gates remain separate."
     },
     {
       "item": "Visual quality, real device audio, desktop, keyboard, dialogs, clipboard, theme and performance",
@@ -46,7 +46,7 @@
     }
   ],
   "devDeployment": {
-    "id": "8087a8e9e0234fc38253ccdbbd9d420b",
+    "id": "835015c8ed05435e8462de66c3744bc1",
     "url": "https://asobiroom-life-jackpot-dev.aza106302.workers.dev/"
   },
   "devCatalog": {
