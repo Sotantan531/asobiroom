@@ -1,7 +1,7 @@
 
 const sets=window.choiceTenSets,$=id=>document.getElementById(id);
 const total=120000, WAIT=960, SHOW=1400, labels={ab:['A','B'],tf:['○','×'],same:['同じ','違う'],meaning:['意味が近い','反対の意味']};
-let current=0,questions=[],solved=[],phase='menu',deadline=0,interval=0,epoch=0,muted=false,audio,bgm,previous=-1,themeIndex=0,remainingMs=total,flash=-1;const seen=new Map();
+let current=0,questions=[],solved=[],phase='menu',deadline=0,interval=0,epoch=0,muted=false,audio,bgm,previous=-1,themeIndex=0,remainingMs=total,flash=-1;
 try{muted=localStorage.getItem('asobiroom.choice-ten.bgm-muted')==='true'}catch{}if(window.DobonRecordedBgm){bgm=new window.DobonRecordedBgm(()=>audio,()=>Math.max(0,deadline-performance.now()),total/1000);bgm.setEnabled(!muted)}else if(window.AsobiBgm){bgm=new window.AsobiBgm('dobon',()=>audio);bgm.setEnabled(!muted)}
 
 const MIN_SAMPLE=20,prior=[.96,.92,.88,.83,.77,.70,.63,.55,.47,.38];
@@ -12,14 +12,14 @@ function numberScore(q){return score(q)}
 function effectiveRank(q){const s=questionStats[q.uid];if(!s||s.attempts<MIN_SAMPLE)return q.difficulty;const v=score(q);return 1+prior.reduce((best,p,i)=>Math.abs(p-v)<Math.abs(prior[best]-v)?i:best,0)}
 function rateText(q){const s=questionStats[q.uid];return s&&s.attempts?'みんなの正答率 '+Math.round(s.correct/s.attempts*100)+'%（'+s.attempts+'件'+(s.attempts<MIN_SAMPLE?'・参考値':'')+'）':statAvailable?'みんなの正答率：まだ回答なし':'みんなの正答率：集計未取得'}
 async function refreshStats(){try{const r=await fetch('https://asobiroom-choice-rush-stats.aza106302.workers.dev/api/question-stats',{cache:'no-store'});if(!r.ok)throw Error();const data=await r.json();for(const [id,v] of Object.entries(data.stats||{})){if(!questionStats[id]||v.attempts>=questionStats[id].attempts)questionStats[id]=v}statAvailable=true}catch{}}
-function showRate(q){$('answerRate').textContent=rateText(q)}
+function showRate(q){$('answerRate').textContent=rateText(q);queueFit()}
 async function recordAnswer(q,value,round){try{const r=await fetch('https://asobiroom-choice-rush-stats.aza106302.workers.dev/api/question-answer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:q.uid,round,answer:q.format==='ab'?[q.a,q.b][value]:String(value)}),keepalive:true});if(!r.ok)throw Error();const v=await r.json();if(!questionStats[q.uid]||v.attempts>=questionStats[q.uid].attempts)questionStats[q.uid]=v;statAvailable=true;if(round===roundId&&questions[current]?.uid===q.uid){if(!$('explanation').hidden)showRate(q);const el=$('resultRate');if(el)el.textContent=rateText(q)}}catch{}}
-refreshStats();
+const feedback = createRushFeedback(() => audio, () => !muted);
+document.documentElement.style.setProperty('--judge-time', WAIT + 'ms');
 function active(){return phase==='play'||phase==='judging'||phase==='feedback'}
 function soundLabel(){$('sound').textContent=muted?'♫ OFF':'♫ ON';$('sound').setAttribute('aria-pressed',String(!muted))}
-soundLabel();$('sound').onclick=()=>{muted=!muted;try{localStorage.setItem('asobiroom.choice-ten.bgm-muted',String(muted))}catch{}soundLabel();bgm?.setEnabled(!muted);if(!muted&&active()){initAudio();bgm?.start();bgm?.setUrgent(remainingMs<=30000)}};
+soundLabel();$('sound').onclick=()=>{muted=!muted;try{localStorage.setItem('asobiroom.choice-ten.bgm-muted',String(muted))}catch{}soundLabel();if(muted)feedback.resetSound();bgm?.setEnabled(!muted);if(!muted&&active()){initAudio();bgm?.start();bgm?.setUrgent(remainingMs<=30000)}};
 function initAudio(){try{audio??=new(window.AudioContext||window.webkitAudioContext)();audio.resume().catch(()=>{})}catch{}}
-function se(ok){if(muted||!audio)return;const tones=ok?[[784,0,.12],[1047,.12,.26]]:[[138,0,.23],[98,.2,.4]];for(const [freq,delay,duration] of tones){const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+delay;o.type=ok?'sine':'sawtooth';o.frequency.value=freq;g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(.12,t+.012);g.gain.exponentialRampToValueAtTime(.001,t+duration);o.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+duration)}}
 function setStatus(s,cls=''){$('status').textContent=s;$('status').className='status '+cls}
 
 // Keep recently presented IDs across reloads, and avoid repeated topics and words in a round.
@@ -97,28 +97,343 @@ function loadSet(i,preview=false){
 }
 function revealNote(q){const same=q.format==='same',english=q.lang==='en-US';$('readA').hidden=!same||!q.readA;$('readB').hidden=!same||!q.readB;$('readA').textContent=same?(english?'/'+q.readA+'/':q.readA||''):'';$('readB').textContent=same?(english?'/'+q.readB+'/':q.readB||''):'';$('explainText').textContent=same?(english?(q.key===0?'米語では同じ発音です。':'米語では異なる発音です。')+([q.a,q.b].includes('hate')&&[q.a,q.b].includes('height')?' ヘイト／ハイト。':''):[q.a,q.b].some(w=>w.startsWith('祝詞'))&&[q.a,q.b].includes('糊塗')?'糊は「のり」とも読みますが、糊塗は「こと」。':q.key===0?'どちらも「'+q.readA+'」と読みます。':'異なる読み方です。'):q.note||'';showRate(q);$('explanation').hidden=false}
 function hideNote(){for(const id of ['readA','readB']){$(id).hidden=true;$(id).textContent=''}$('explanation').hidden=true;$('explainText').textContent='';$('answerRate').textContent=''}
-function render(){hideNote();const q=questions[current],fmt=q.format,ls=labels[fmt];$('theme').textContent=themeIndex===-2?'ミックス ｜ '+q.theme:q.theme;$('num').textContent=current+1;$('question').textContent=fmt==='tf'?'正しい？ 間違い？':q.q;$('a').textContent=fmt==='tf'?q.q:q.a;$('b').textContent=q.b;$('options').dataset.format=fmt;$('answerbox').dataset.format=fmt;$('remaining').textContent=solved.filter(x=>!x).length;for(const [id,value] of [['oa',$('a').textContent],['ob',$('b').textContent]]){$(id).className='option';$(id).classList.toggle('long',value.length>=9)}for(const [j,id] of ['answerA','answerB'].entries()){const b=$(id);b.textContent=ls[j];b.setAttribute('aria-label',ls[j]+'を選ぶ');b.className='answer';b.disabled=phase!=='play'||solved[current]}if(solved[current]){revealNote(q);$(q.key===0?'answerA':'answerB').classList.add('good');if(fmt==='ab')$(q.key===0?'oa':'ob').classList.add('good')}renderNav()}
-function renderNav(){ $('nav').replaceChildren(...solved.map((done,i)=>{const b=document.createElement('button');b.className='tile'+(done?' clear':i===current?' selected':'')+(i===flash?' flash':'');b.setAttribute('aria-label','第'+(i+1)+'問'+(done?' クリア済み':''));b.setAttribute('aria-current',i===current&&!done?'true':'false');b.innerHTML=done?'<span class="clear-label">クリア</span>':'<span class="circle">'+(i+1)+'</span>';b.disabled=phase!=='play'||done;b.onclick=()=>{if(phase!=='play'||done)return;current=i;render();setStatus('右側のボタンで回答！')};return b}))}
-function clock(){remainingMs=Math.max(0,deadline-performance.now());$('time').textContent=Math.ceil(remainingMs/1000);$('shade').style.width=(100*(1-remainingMs/total))+'%';document.body.classList.toggle('urgent-mode',active()&&remainingMs<=30000);bgm?.setUrgent(remainingMs<=30000)}
-function tick(){if(!active())return;clock();if(remainingMs<=0)finish(false)}
-async function start(i){const token=++epoch;clearInterval(interval);bgm?.stop();phase='loading';initAudio();setStatus('正答率を読み込み中…');renderNav();await Promise.race([refreshStats(),new Promise(resolve=>setTimeout(resolve,900))]);if(token!==epoch||phase!=='loading')return;roundId=crypto.randomUUID();if(i===-1){const opts=sets.map((_,j)=>j).filter(j=>j!==previous);i=opts[Math.floor(Math.random()*opts.length)]}previous=i;phase='play';loadSet(i);window.asobiActivity?.play('choice-ten');$('overlay').hidden=true;remainingMs=total;deadline=performance.now()+total;initAudio();bgm?.setUrgent(false);bgm?.start();clock();interval=setInterval(tick,80);setStatus('問題番号は自由に切り替えられます。')}
-const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-async function answer(value){if(phase!=='play'||solved[current])return;tick();if(phase!=='play')return;const i=current,token=epoch,q=questions[i],ok=value===q.key;phase='judging';for(const id of ['answerA','answerB'])$(id).disabled=true;renderNav();const btn=value===0?'answerA':'answerB',opt=q.format==='tf'?'oa':q.format==='ab'?(value===0?'oa':'ob'):null;$(btn).classList.add('pending');if(opt)$(opt).classList.add('pending');setStatus('判定中…');await wait(WAIT);if(epoch!==token||phase!=='judging')return;tick();if(phase!=='judging')return;phase='feedback';$(btn).classList.remove('pending');$(btn).classList.add(ok?'good':'bad');if(opt){$(opt).classList.remove('pending');$(opt).classList.add(ok?'good':'bad')}se(ok);recordAnswer(q,value,roundId);if(ok){solved[i]=true;revealNote(q);flash=i;$('remaining').textContent=solved.filter(x=>!x).length;renderNav();setStatus('クリア！','ok');if(solved.every(Boolean)){window.asobiPlayer?.record('choice-ten','clear');phase='won';document.body.classList.remove('urgent-mode');clearInterval(interval);bgm?.stop()}}else{setStatus('不正解！ ゲームオーバー','no');finish(false,'wrong');return}await wait(SHOW);if(epoch!==token||!['feedback','won'].includes(phase))return;flash=-1;if(phase==='won'){finish(true);return}tick();if(phase!=='feedback')return;phase='play';render();setStatus('次に挑戦する問題番号を選んでください！','ok')}
-function finish(ok,kind=ok?'clear':'timeout'){document.body.classList.remove('urgent-mode');phase='end';epoch++;flash=-1;clearInterval(interval);bgm?.stop();render();const n=solved.filter(Boolean).length;$('dialog').innerHTML='<h1 class="result-title">'+(ok?'ALL CLEAR!':kind==='wrong'?'GAME OVER!':'TIME UP!')+'</h1><p><b>'+n+' / 10 問クリア</b><br>残り '+Math.ceil(remainingMs/1000)+' 秒</p><p id="resultReason"></p><p id="resultRate"></p><button class="action" id="again">別のテーマで挑戦</button> <button class="minor" id="back">タイトルへ</button>';if(kind==='wrong'){const q=questions[current];$('resultReason').textContent='第'+(current+1)+'問で不正解。正解：'+(q.format==='ab'?[q.a,q.b][q.key]:labels[q.format][q.key])+'　'+(q.note||'');$('resultRate').textContent=rateText(q)}$('overlay').hidden=false;$('again').onclick=()=>start(-1);$('back').onclick=menu;window.asobiShare?.mount($('resultRate'),'choice-ten',[n+'/10問クリア','残り '+Math.ceil(remainingMs/1000)+' 秒']);if(kind==='wrong'){const q=questions[current],link=document.createElement('a');link.className='minor';link.textContent='この問題の誤りを報告';link.href='mailto:asobiroom531@gmail.com?subject='+encodeURIComponent('2択ラッシュ 問題の報告')+'&body='+encodeURIComponent('問題ID：'+q.uid+'\nテーマ：'+q.theme+'\n問題：'+q.q+'\n選択肢：'+q.a+'／'+q.b+'\n報告内容：');$('dialog').append(link);if(q.sourceUrl){const source=document.createElement('a');source.className='minor';source.textContent='参照資料を開く';source.href=q.sourceUrl;source.target='_blank';source.rel='noopener noreferrer';$('dialog').append(source)}}}
-const menuHtml=$('dialog').innerHTML;function menu(){refreshStats();document.body.classList.remove('urgent-mode');epoch++;phase='menu';clearInterval(interval);bgm?.stop();$('time').textContent=120;$('shade').style.width='0%';loadSet(0,true);$('dialog').innerHTML=menuHtml;for(const [i,s] of sets.entries()){const o=document.createElement('option');o.value=i;o.textContent=s.theme+'（'+s.qs.length+'問）';$('themeSelect').append(o)}$('bankCount').textContent=sets.length+'テーマ・全'+sets.reduce((n,s)=>n+s.qs.length,0)+'問';$('overlay').hidden=false;$('start').onclick=()=>start(Number($('themeSelect').value));setStatus('問題番号は自由に切り替えられます。')}
-$('answerA').onclick=()=>answer(0);$('answerB').onclick=()=>answer(1);$('menu').onclick=menu;$('retry').onclick=()=>start(themeIndex);document.addEventListener('keydown',e=>{if(phase!=='play'||e.repeat)return;if(e.key.toLowerCase()==='a')answer(0);else if(e.key.toLowerCase()==='b')answer(1);else if(/^[0-9]$/.test(e.key)){const i=e.key==='0'?9:Number(e.key)-1;$('nav').children[i].click()}});document.addEventListener('visibilitychange',()=>{if(document.hidden)bgm?.stop();else if(active()){tick();if(active()&&!muted)bgm?.start()}});window.addEventListener('pagehide',()=>bgm?.stop());menu();
+const board = document.querySelector('.board');
+const options = [$('oa'),$('ob')];
+const answers = [$('answerA'),$('answerB')];
+const menuHtml = $('dialog').innerHTML;
+let fitPending = false;
+let shownSecond = -1;
+let delayTimer, releaseDelay;
 
-function fitText(el,maxWidth,maxHeight,min=9){if(!el||el.hidden||!el.textContent)return;el.style.fontSize='';let size=parseFloat(getComputedStyle(el).fontSize);if(!Number.isFinite(size))return;while(size>min&&(el.scrollWidth>maxWidth+1||el.scrollHeight>maxHeight+1)){size-=1;el.style.fontSize=size+'px'}}
-function fitBoard(){
- const q=$('question');q.style.fontSize='';fitText(q,q.clientWidth,Math.max(12,q.parentElement.clientHeight-8));
- for(const [id,rid] of [['a','readA'],['b','readB']]){const t=$(id),rd=$(rid),parent=t.parentElement;if(parent.offsetHeight===0)continue;t.style.fontSize='';rd.style.fontSize='';const st=getComputedStyle(parent);const maxH=parent.clientHeight-parseFloat(st.paddingTop)-parseFloat(st.paddingBottom);const maxW=parent.clientWidth-parseFloat(st.paddingLeft)-parseFloat(st.paddingRight);if(!rd.hidden)fitText(rd,maxW,Math.max(14,maxH*.28));fitText(t,maxW,Math.max(10,maxH-(rd.hidden?0:rd.offsetHeight+4)))}
- const e=$('explanation'),et=$('explainText');if(!e.hidden){fitText(et,et.clientWidth,Math.max(10,e.clientHeight-$('answerRate').offsetHeight-5),9)}
- for(const id of ['answerA','answerB']){const el=$(id);fitText(el,el.clientWidth,el.clientHeight,10)}
- const d=$('dialog');d.style.transform='';if(!$('overlay').hidden){const area=$('overlay');const scale=Math.min(1,(area.clientHeight-12)/Math.max(1,d.offsetHeight),(area.clientWidth-12)/Math.max(1,d.offsetWidth));d.style.transform='scale('+Math.max(.1,scale)+')'}
+function render() {
+  hideNote();
+  const q=questions[current], fmt=q.format;
+  $('theme').textContent=themeIndex===-2?'ミックス ｜ '+q.theme:q.theme;
+  $('num').textContent=current+1;
+  $('question').textContent=fmt==='tf'?'正しい？ 間違い？':q.q;
+  $('a').textContent=fmt==='tf'?q.q:q.a;
+  $('b').textContent=q.b;
+  $('options').dataset.format=$('answerbox').dataset.format=fmt;
+  answers.forEach((b,j)=>{
+    b.textContent=labels[fmt][j];
+    b.setAttribute('aria-label',labels[fmt][j]+'を選ぶ');
+    b.className='answer';
+    options[j].className='option';
+  });
+  if (solved[current]) {
+    revealNote(q);
+    answers[q.key].classList.add('good');
+    if (fmt==='ab') options[q.key].classList.add('good');
+  }
+  renderNav();
+  queueFit();
 }
-function syncViewport(){const v=window.visualViewport;document.documentElement.style.setProperty('--view-height',Math.floor(v?.height||window.innerHeight)+'px');requestAnimationFrame(fitBoard)}
-let fitPending=false;function queueFit(){if(fitPending)return;fitPending=true;requestAnimationFrame(()=>{fitPending=false;fitBoard()})}
-window.addEventListener('resize',syncViewport);window.visualViewport?.addEventListener('resize',syncViewport);
-new MutationObserver(queueFit).observe(document.querySelector('main'),{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['hidden','data-format']});
-syncViewport();
+function selectQuestion(i) {
+  if (phase!=='play' || solved[i] || questions[i]===undefined) return;
+  current=i;
+  render();
+  feedback.choose($('question'),i);
+  setStatus(questions[i].format==='ab'?'答えのカードか A・B をタップ':'答えを選んでください');
+}
+function renderNav() {
+  const count=solved.filter(Boolean).length, nav=$('nav');
+  $('remaining').textContent=questions.length-count;
+  $('progress').textContent=count+' / '+questions.length+' 問クリア';
+  const ready=phase==='play' && !solved[current];
+  answers.forEach(b=>b.disabled=!ready);
+  // Only A/B cards denote answers. Reading and meaning pairs are prompts.
+  for (const el of options) {
+    if (ready && questions[current].format==='ab') {
+      el.setAttribute('role','button');
+      el.tabIndex=0;
+    } else {
+      el.removeAttribute('role');
+      el.removeAttribute('tabindex');
+    }
+  }
+  if (nav.children.length!==solved.length) {
+    nav.replaceChildren(...solved.map((_,i)=>{
+      const b=document.createElement('button');
+      b.onclick=()=>selectQuestion(i);
+      return b;
+    }));
+  }
+  solved.forEach((done,i)=>{
+    const b=nav.children[i];
+    b.className='tile'+(done?' clear':i===current?' selected':'')+(i===flash?' flash':'');
+    b.setAttribute('aria-label','第'+(i+1)+'問'+(done?' クリア済み':''));
+    b.setAttribute('aria-current',String(i===current && !done));
+    if (b.dataset.done!==String(done)) {
+      b.dataset.done=String(done);
+      const text=document.createElement('span');
+      text.className=done?'clear-label':'circle';
+      text.textContent=i+1;
+      b.replaceChildren(text);
+    }
+    b.disabled=phase!=='play' || done;
+  });
+}
+function clock() {
+  remainingMs=Math.max(0,deadline-performance.now());
+  const sec=Math.ceil(remainingMs/1000);
+  if (sec!==shownSecond) {
+    shownSecond=sec;
+    $('time').textContent=sec;
+    document.body.classList.toggle('urgent-mode',active() && remainingMs<=30000);
+    bgm?.setUrgent(remainingMs<=30000);
+  }
+  $('shade').style.transform='scaleX('+(1-remainingMs/total)+')';
+}
+function tick() {
+  if (!active()) return;
+  clock();
+  if (remainingMs<=0) finish(false);
+}
+function showView(view) {
+  document.body.dataset.view=view;
+  $('overlay').hidden=view==='game';
+  board.inert=view!=='game';
+  if (board.inert) $('overlay').scrollTop=0;
+}
+function wait(ms) {
+  return new Promise(resolve=>{
+    releaseDelay=resolve;
+    delayTimer=setTimeout(()=>{releaseDelay=null;resolve()},ms);
+  });
+}
+function stopRound() {
+  epoch++;
+  clearInterval(interval);
+  clearTimeout(delayTimer);
+  releaseDelay?.();
+  releaseDelay=null;
+  document.body.classList.remove('urgent-mode');
+  bgm?.stop();
+  feedback.reset();
+}
+async function start(i) {
+  if (phase==='loading') return;
+  stopRound();
+  const token=epoch;
+  phase='loading';
+  initAudio();
+  const startButton=$('start') || $('sameTheme');
+  if (startButton) {
+    startButton.textContent='読み込み中…';
+    startButton.disabled=true;
+  }
+  setStatus('正答率を読み込み中…');
+  renderNav();
+  await Promise.race([refreshStats(),wait(900)]);
+  if (token!==epoch || phase!=='loading') return;
+  clearTimeout(delayTimer);
+  releaseDelay=null;
+  roundId=crypto.randomUUID();
+  if (i===-1) {
+    const opts=sets.map((_,j)=>j).filter(j=>j!==previous);
+    i=opts[Math.floor(Math.random()*opts.length)];
+  }
+  previous=i;
+  phase='play';
+  loadSet(i);
+  window.asobiActivity?.play('choice-ten');
+  showView('game');
+  shownSecond=-1;
+  remainingMs=total;
+  deadline=performance.now()+total;
+  initAudio();
+  bgm?.setUrgent(false);
+  bgm?.start();
+  clock();
+  interval=setInterval(tick,80);
+  feedback.choose($('question'),0);
+  setStatus('難問は後回しに。番号を選ぶと問題が切り替わります。');
+}
+async function answer(value) {
+  if (phase!=='play' || solved[current]) return;
+  tick();
+  if (phase!=='play') return;
+  const i=current, token=epoch, q=questions[i], ok=value===q.key;
+  const btn=answers[value], opt=q.format==='tf'?options[0]:q.format==='ab'?options[value]:null;
+  phase='judging';
+  renderNav();
+  btn.classList.add('pending');
+  opt?.classList.add('pending');
+  feedback.lock(btn,WAIT);
+  setStatus('判定中…');
+  await wait(WAIT);
+  if (epoch!==token || phase!=='judging') return;
+  tick();
+  if (phase!=='judging') return;
+  phase='feedback';
+  btn.classList.replace('pending',ok?'good':'bad');
+  opt?.classList.replace('pending',ok?'good':'bad');
+  recordAnswer(q,value,roundId);
+  if (!ok) { finish(false,'wrong'); return; }
+  solved[i]=true;
+  revealNote(q);
+  flash=i;
+  renderNav();
+  const won=solved.every(Boolean);
+  feedback.score(btn,$('nav').children[i],solved.filter(Boolean).length,won,remainingMs<=30000);
+  setStatus(won?'全問クリア！':'正解！','ok');
+  if (won) {
+    window.asobiPlayer?.record('choice-ten','clear');
+    phase='won';
+    document.body.classList.remove('urgent-mode');
+    clearInterval(interval);
+    bgm?.stop();
+  }
+  await wait(SHOW);
+  if (epoch!==token || !['feedback','won'].includes(phase)) return;
+  flash=-1;
+  if (phase==='won') { finish(true); return; }
+  tick();
+  if (phase!=='feedback') return;
+  phase='play';
+  renderNav();
+  setStatus('次の問題番号を選んでください','ok');
+  queueFit();
+}
+function finish(ok,kind=ok?'clear':'timeout') {
+  stopRound();
+  phase='end';
+  flash=-1;
+  renderNav();
+  const n=solved.filter(Boolean).length;
+  const dialog=$('dialog');
+  dialog.className='dialog result';
+  dialog.dataset.kind=kind;
+  dialog.innerHTML='<h1 id="heading"></h1><p class="result-count"></p>'+
+    '<p id="resultPrompt"></p><p id="resultReason"></p><p id="resultRate"></p>'+
+    '<div class="result-buttons"><button class="action" id="sameTheme">同じテーマでもう一度</button>'+
+    '<button class="minor" id="again">別のテーマで挑戦</button><button class="minor" id="back">タイトルへ</button></div>'+
+    '<div class="result-links"></div>';
+  $('heading').textContent=ok?'ALL CLEAR!':kind==='wrong'?'GAME OVER':'TIME UP';
+  const lines=[n+' / 10 問クリア','残り '+Math.ceil(remainingMs/1000)+' 秒'];
+  dialog.querySelector('.result-count').textContent=lines.join('　');
+  $('sameTheme').onclick=()=>start(themeIndex);
+  $('again').onclick=()=>start(-1);
+  $('back').onclick=menu;
+  if (!ok) feedback.miss();
+  window.asobiShare?.mount($('resultRate'),'choice-ten',lines);
+  if (kind==='wrong') {
+    const q=questions[current], links=dialog.querySelector('.result-links');
+    const correct=q.format==='ab'?[q.a,q.b][q.key]:labels[q.format][q.key];
+    const pair=q.format==='same'||q.format==='meaning' ? q.a+' ／ '+q.b : q.q;
+    $('resultPrompt').textContent='第'+(current+1)+'問　'+pair;
+    $('resultReason').textContent='正解は「'+correct+'」。'+(q.note||'');
+    $('resultRate').textContent=rateText(q);
+    const link=document.createElement('a');
+    link.textContent='この問題の誤りを報告';
+    link.href='mailto:asobiroom531@gmail.com?subject='+encodeURIComponent('2択ラッシュ 問題の報告')+'&body='+encodeURIComponent('問題ID：'+q.uid+'\nテーマ：'+q.theme+'\n問題：'+q.q+'\n選択肢：'+q.a+'／'+q.b+'\n報告内容：');
+    links.append(link);
+    if (q.sourceUrl) {
+      const source=document.createElement('a');
+      source.textContent='参照資料を開く';
+      source.href=q.sourceUrl;
+      source.target='_blank';
+      source.rel='noopener noreferrer';
+      links.append(source);
+    }
+  }
+  showView('result');
+  $('sameTheme').focus({preventScroll:true});
+}
+function menu() {
+  stopRound();
+  phase='menu';
+  refreshStats();
+  $('time').textContent=120;
+  $('shade').style.transform='scaleX(0)';
+  $('dialog').className='dialog';
+  delete $('dialog').dataset.kind;
+  $('dialog').innerHTML=menuHtml;
+  for (const [i,s] of sets.entries()) {
+    const o=document.createElement('option');
+    o.value=i;
+    o.textContent=s.theme+'（'+s.qs.length+'問）';
+    $('themeSelect').append(o);
+  }
+  $('bankCount').textContent=sets.length+'テーマ・全'+sets.reduce((n,s)=>n+s.qs.length,0)+'問';
+  showView('menu');
+  $('start').onclick=()=>start(Number($('themeSelect').value));
+}
 
+answers.forEach((btn,i)=>{
+  btn.onclick=()=>answer(i);
+  const option=options[i];
+  option.onclick=()=>{if (option.hasAttribute('role')) answer(i)};
+  option.onkeydown=e=>{
+    if (!option.hasAttribute('role') || e.repeat || !['Enter',' '].includes(e.key)) return;
+    e.preventDefault();
+    answer(i);
+  };
+});
+$('menu').onclick=menu;
+$('retry').onclick=()=>start(themeIndex);
+document.addEventListener('keydown',e=>{
+  if (phase!=='play' || e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (e.key.toLowerCase()==='a') answer(0);
+  else if (e.key.toLowerCase()==='b') answer(1);
+  else if (/^[0-9]$/.test(e.key)) selectQuestion(e.key==='0'?9:Number(e.key)-1);
+});
+function quiet() { bgm?.stop(); feedback.reset(); }
+document.addEventListener('visibilitychange',()=>{
+  if (document.hidden) quiet();
+  else if (active()) {
+    tick();
+    if (active() && !muted) bgm?.start();
+  }
+});
+window.addEventListener('pagehide',quiet);
+
+// Only re-measure changed content and viewport sizes, never on clock ticks.
+function fitText(el,w,h,min=11) {
+  if (el.hidden || !el.textContent || !el.offsetWidth) return;
+  el.style.fontSize='';
+  let high=Math.floor(parseFloat(getComputedStyle(el).fontSize));
+  if (el.scrollWidth<=w+1 && el.scrollHeight<=h+1) return;
+  let low=min;
+  while (low<high) {
+    const mid=Math.ceil((high+low)/2);
+    el.style.fontSize=mid+'px';
+    if (el.scrollWidth>w+1 || el.scrollHeight>h+1) high=mid-1;
+    else low=mid;
+  }
+  el.style.fontSize=low+'px';
+}
+function fitBoard() {
+  if (board.inert) return;
+  const q=$('question');
+  fitText(q,q.clientWidth,q.parentElement.clientHeight-10);
+  for (const [id,rid] of [['a','readA'],['b','readB']]) {
+    const t=$(id),rd=$(rid),parent=t.parentElement;
+    if (!parent.offsetHeight) continue;
+    const st=getComputedStyle(parent);
+    const h=parent.clientHeight-parseFloat(st.paddingTop)-parseFloat(st.paddingBottom);
+    const w=parent.clientWidth-parseFloat(st.paddingLeft)-parseFloat(st.paddingRight);
+    if (!rd.hidden) fitText(rd,w,Math.max(14,h*.28),10);
+    fitText(t,w,Math.max(12,h-(rd.hidden?0:rd.offsetHeight+5)));
+  }
+  if (!$('explanation').hidden) {
+    const judge=$('explanation').parentElement, note=$('explainText');
+    const h=judge.clientHeight-$('status').offsetHeight-$('answerRate').offsetHeight-7;
+    fitText(note,judge.clientWidth,Math.max(h,12),10);
+  }
+  for (const btn of answers) fitText(btn,btn.clientWidth,btn.clientHeight,12);
+}
+function queueFit() {
+  if (fitPending) return;
+  fitPending=true;
+  requestAnimationFrame(()=>{fitPending=false;fitBoard()});
+}
+function syncViewport() {
+  const height=window.visualViewport?.height || innerHeight;
+  document.documentElement.style.setProperty('--view-height',Math.floor(height)+'px');
+  queueFit();
+}
+window.addEventListener('resize',syncViewport);
+window.visualViewport?.addEventListener('resize',syncViewport);
+menu();
+syncViewport();
