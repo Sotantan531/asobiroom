@@ -5,13 +5,94 @@ const deadline=setTimeout(release,4500);
 window.asobiBootWait=promise=>{if(finished)return promise;pending++;Promise.resolve(promise).then(()=>{pending--;check()},()=>{pending--;check()});return promise;};
 const onReady=()=>{setTimeout(()=>{ready=true;check()},0);};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',onReady,{once:true});else onReady();
-})();</script><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0c2026"><meta name="description" content="スワイプでカーブや力加減を操る3Dボウリング。10フレーム戦や練習でストライクを狙おう。 ブラウザで無料プレイ。"><link rel="canonical" href="https://asobiroom.net/bowling/"><style>.asobi-guide-link{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;font:600 11px/1.25 system-ui,sans-serif;padding:3px 6px;border-radius:5px;background:#fff;color:#26334f;text-decoration:underline;text-underline-offset:2px;border:1px solid #b5bdcc;flex-shrink:0}.asobi-guide-link:focus-visible{outline:2px solid #3074db;outline-offset:2px}</style><title>ポケット・ボウリング｜無料3Dボウリングゲーム - asobiroom</title><link rel="icon" href="/icon-192.png"><link rel="stylesheet" href="style.css?v=99d6d479c6a4"><link rel="stylesheet" href="/asobi-brand.css?v=45282e8502f0"><script src="/asobi-share.js?v=2a17de9af978"></script><meta property="og:type" content="website"><meta property="og:site_name" content="asobiroom"><meta property="og:title" content="ポケット・ボウリング｜無料3Dボウリングゲーム - asobiroom"><meta property="og:description" content="スワイプでカーブや力加減を操る3Dボウリング。10フレーム戦や練習でストライクを狙おう。 ブラウザで無料プレイ。"><meta property="og:url" content="https://asobiroom.net/bowling/"><script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"ポケット・ボウリング","url":"https://asobiroom.net/bowling/","description":"スワイプでカーブや力加減を操る3Dボウリング。10フレーム戦や練習でストライクを狙おう。 ブラウザで無料プレイ。","gamePlatform":"Web browser","inLanguage":"ja"}</script><meta property="og:image" content="https://asobiroom.net/assets/home/bowling.webp"><meta property="og:image:alt" content="ポケット・ボウリングのカバー"><meta name="twitter:card" content="summary_large_image"></head><body>
-<header><a class="brand" href="/" aria-label="asobiroom ホームへ戻る"><img src="/icon-192.png" alt="" width="28" height="28"><span>asobiroom</span></a><div class="header-actions"><button id="sound" aria-pressed="true">♫ SOUND</button><button id="help">操作ガイド</button><button id="onlineRanking">ランキング</button><button id="settings">☷ 設定</button></div><a class="asobi-guide-link" href="/guides/bowling/" target="_blank" rel="noopener" aria-label="詳しい遊び方（別タブ）">遊び方 ↗</a></header>
-<main><section class="lane-panel"><div class="lane-heading"><div><span class="eyebrow">ASOBIROOM BOWLING CLUB</span><h1>ポケット<span>・</span><em>ボウリング</em></h1></div><span class="lane-number">LANE <b>01</b></span></div><div id="viewport" aria-label="ボウリングのレーン。上にスワイプして投球"><canvas id="scene"></canvas><svg id="gesture" aria-hidden="true"><polyline id="gestureLine" fill="none" stroke="#f6d986" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="world-label"><span class="live-dot"></span><span id="phaseLabel">READY TO ROLL</span><button id="oil" aria-pressed="false">OIL MAP</button></div><div id="pinMini" aria-label="残っているピン"></div><div id="award" aria-live="polite"><small></small><strong></strong><span></span></div><div id="shotMetrics"><span>SPEED <b id="speed">—</b></span><span>CURVE <b id="curve">—</b></span><span>LANE <b id="grip">OILED</b></span></div><button id="skipWait" hidden type="button">タップして次へ</button><div id="swipeHint">上にスワイプ。途中で曲げると、その方向へカーブ。</div><div id="machineStatus" role="status" hidden></div></div><div class="lane-footer"><span id="status" role="status">立ち位置を決めて、上へスワイプして投球。</span><span class="proto">POCKET BOWLING</span></div></section>
-<aside><section class="score-card"><div class="section-head"><span>MATCH SCORE</span><button id="scoreDetails">スコア表 ↗</button></div><div class="score-current"><div><small id="playerName">PLAYER 01</small><strong id="scoreTotal">0</strong><span id="frameLabel">FRAME 01 / 10 · 1投目</span></div><div id="pinsCount"><b>10</b><small>PINS UP</small></div></div><div id="scoreStrip" class="score-strip"></div><div id="player2" hidden></div></section>
-<section class="controls"><label class="ball-label">ボール<select id="ballWeight"><option value="10">10 lb · 軽い / ミント</option><option value="13">13 lb · 標準 / ブルー</option><option value="15" selected>15 lb · 重い / プラム</option></select></label><div class="section-head"><span>YOUR DELIVERY</span><span>CURVE SWIPE</span></div><label class="range-title" for="position">01 <b>立ち位置</b><output id="positionValue">中央</output></label><input type="range" id="position" min="-35" max="35" value="0" aria-label="投球の立ち位置"><div class="range-ends"><span>LEFT</span><span>RIGHT</span></div><div class="gesture-tip"><svg viewBox="0 0 90 70" aria-hidden="true"><path d="M28 61 C28 35 30 31 58 12"/><path d="m43 13 16-3-3 17"/></svg><p><b>曲げた分だけ、曲がる。</b><span>手前はオイルで滑り、<br>奥のドライゾーンで回転が効く。</span></p></div><details id="manual"><summary>ボタン投球・キーボード操作</summary><label>方向 <input id="manualAim" type="range" min="-6" max="6" value="0" step=".25"></label><label>回転 <input id="manualSpin" type="range" min="-1" max="1" value="0" step=".05"></label><label>球速 <input id="manualSpeed" type="range" min="5.2" max="9.6" value="7.4" step=".1"></label><button id="rollButton">この設定で投球 ↗</button><small>スペース：投球 ／ ← →：立ち位置</small></details><div class="personal"><span>PERSONAL BEST</span><strong id="best">—</strong></div></section></aside></main>
-<dialog id="modal"><div id="modalContent"></div></dialog>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script><script src="/asobi-config.js?v=a87cac02b74a"></script><script src="/asobi-player.js?v=perf20261208"></script><script src="/asobi-activity.js?v=perf20261208"></script><script type="module">window.asobiBootWait(import("./game.js?v=6f323f98dd7d")).catch(error=>{console.error(error);document.getElementById("status").textContent="3Dエンジンを読み込めませんでした。通信状態を確認して再読み込みしてください。";});</script>
+})();</script><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0c2026"><meta name="description" content="スワイプでカーブや力加減を操る3Dボウリング。10フレーム戦や練習でストライクを狙おう。 ブラウザで無料プレイ。"><link rel="canonical" href="https://asobiroom.net/bowling/"><style>.asobi-guide-link{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;font:600 11px/1.25 system-ui,sans-serif;padding:3px 6px;border-radius:5px;background:#fff;color:#26334f;text-decoration:underline;text-underline-offset:2px;border:1px solid #b5bdcc;flex-shrink:0}.asobi-guide-link:focus-visible{outline:2px solid #3074db;outline-offset:2px}</style><title>ポケット・ボウリング｜無料3Dボウリングゲーム - asobiroom</title><link rel="icon" href="/icon-192.png"><link rel="stylesheet" href="style.css?v=20261220"><link rel="stylesheet" href="/asobi-brand.css?v=45282e8502f0"><script src="/asobi-share.js?v=2a17de9af978"></script><meta property="og:type" content="website"><meta property="og:site_name" content="asobiroom"><meta property="og:title" content="ポケット・ボウリング｜無料3Dボウリングゲーム - asobiroom"><meta property="og:description" content="スワイプでカーブや力加減を操る3Dボウリング。10フレーム戦や練習でストライクを狙おう。 ブラウザで無料プレイ。"><meta property="og:url" content="https://asobiroom.net/bowling/"><script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"ポケット・ボウリング","url":"https://asobiroom.net/bowling/","description":"スワイプでカーブや力加減を操る3Dボウリング。10フレーム戦や練習でストライクを狙おう。 ブラウザで無料プレイ。","gamePlatform":"Web browser","inLanguage":"ja"}</script><meta property="og:image" content="https://asobiroom.net/assets/home/bowling.webp"><meta property="og:image:alt" content="ポケット・ボウリングのカバー"><meta name="twitter:card" content="summary_large_image"></head><body>
+<header>
+  <a class="brand" href="/" aria-label="asobiroom ホームへ戻る"><img src="/icon-192.png" alt="" width="28" height="28"><span>asobiroom</span></a>
+  <nav aria-label="ゲームの設定">
+    <button id="favorite" aria-label="お気に入り" aria-pressed="false">♡</button>
+    <button id="sound" aria-label="サウンド" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14"/><path d="M2 2l20 20" class="slash"/></svg></button>
+    <button id="help" aria-label="操作ガイド"><b>?</b><span>操作ガイド</span></button>
+    <button id="settings" aria-label="設定"><svg viewBox="0 0 24 24"><path d="M4 5h4m4 0h8M4 12h9m4 0h3M4 19h3m4 0h9"/><circle cx="10" cy="5" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="19" r="2"/></svg><span>設定</span></button>
+  </nav>
+</header>
+<main data-screen="menu">
+  <section id="viewport" aria-label="ボウリングレーン。上にスワイプして投球">
+    <canvas id="scene" aria-hidden="true"></canvas>
+    <canvas id="ink" aria-hidden="true"></canvas>
+    <div id="cover">
+      <h1 aria-label="ポケット・ボウリング"><em>Pocket</em> BOWLING</h1>
+      <p>ポケット・ボウリング</p>
+    </div>
+    <div class="hud" hidden>
+      <div id="phase"><span id="laneNumber">03</span><span id="phaseLabel"></span></div>
+      <div id="pinBox"><div id="pinMini" role="img" aria-label="ピン配置"></div><span id="pinsCount"></span> 本</div>
+      <div id="award" aria-live="polite"><small></small><strong></strong><span></span></div>
+      <div class="hud-bottom">
+        <button id="oil" aria-pressed="false" aria-label="オイル範囲">OIL MAP</button>
+        <div id="shotMetrics"><b id="speed">—</b><b id="curve">—</b><b id="grip">OILED</b></div>
+        <button id="replay" hidden>↺ リプレイ</button>
+        <button id="skipWait" hidden>次へ ≫</button>
+      </div>
+    </div>
+    <div id="reviewBar" hidden><b>REPLAY <span>×0.4</span></b><button id="stopReplay">再生終了</button></div>
+    <span id="engine" hidden>2D</span>
+  </section>
+  <aside id="setup">
+    <div class="section-head"><span class="kicker">GAME SETUP</span><span>自己ベスト <b id="best">—</b></span></div>
+    <label class="mode">モード<select id="modeSetting">
+      <option value="solo">ひとり · 10フレーム</option><option value="local">ふたり · 10フレーム</option><option value="ranked">ランキング戦 · 統一条件</option>
+      <option value="practice">自由練習 · 何度でも</option><option value="challenge">チャレンジ</option>
+    </select></label>
+    <label id="challengeLabel" hidden>お題<select id="challengeSetting">
+      <option value="ladder">8段階スペア攻略 · 各3投</option><option value="random">ランダム5問 · 各1投</option><option value="streak">連続ストライク</option>
+    </select></label>
+    <fieldset class="weights"><legend>ボールの重さ</legend>
+      <label><input type="radio" name="weight" value="10"><i></i><b>10 <small>lb</small></b><span>軽量</span></label>
+      <label><input type="radio" name="weight" value="13"><i></i><b>13 <small>lb</small></b><span>標準</span></label>
+      <label><input type="radio" name="weight" value="15" checked><i></i><b>15 <small>lb</small></b><span>重量</span></label>
+    </fieldset>
+    <label>オイル<select id="oilSetting"><option value="house">ハウス · 38 ft</option><option value="short">ショート · 32 ft</option><option value="long">ロング · 44 ft</option></select></label>
+    <p id="preview">上にスワイプ。後半を横に曲げると、レーンの奥でカーブします。</p>
+    <div id="rankNote" hidden><span>13 lb・ハウス固定・補助なし</span><label><input type="checkbox" id="bowlingPublish">名前と成績を公開</label></div>
+    <button class="primary" id="newGame" disabled>ゲーム開始 <span>➜</span></button>
+    <div class="duo"><button id="setupRanking">ランキング</button><button id="venueSettings">レーン設定</button></div>
+  </aside>
+  <aside id="controls" hidden>
+    <div class="match">
+      <div class="counter"><strong id="scoreTotal">0</strong><div><b id="playerName"></b><span id="frameLabel"></span></div><button id="scoreDetails">スコア表</button></div>
+      <div id="scoreStrip" class="frames"></div>
+    </div>
+    <div id="status" role="status">立ち位置を決めて、上にスワイプ。</div>
+    <div class="position-row"><label for="position">立ち位置 <output id="positionValue">中央</output></label>
+      <select id="ballWeight" aria-label="ボールの重さ"><option value="10">10 lb</option><option value="13">13 lb</option><option value="15">15 lb</option></select>
+    </div>
+    <input type="range" id="position" min="-35" max="35" value="0" aria-label="投球の立ち位置">
+    <div class="manual" id="manual">
+      <div class="kicker">BUTTON SHOT</div>
+      <label>方向<input id="manualAim" type="range" min="-6" max="6" value="0" step=".25"><output id="aimValue">0°</output></label>
+      <label>回転<input id="manualSpin" type="range" min="-1" max="1" value="0" step=".05"><output id="spinValue">0%</output></label>
+      <label>球速<input id="manualSpeed" type="range" min="5.2" max="9.6" value="7.4" step=".1"><output id="powerValue">7.4 m/s</output></label>
+    </div>
+    <div class="duo"><button id="tune" aria-expanded="false" aria-controls="manual">球筋調整</button><button id="straight">初期値</button><button id="rollButton" class="primary">ボタン投球 <kbd>Space</kbd></button></div>
+  </aside>
+</main>
+<dialog id="modal" aria-labelledby="heading"><div id="modalContent"></div></dialog>
+<template id="config">
+  <div class="section-head"><h2 id="heading">レーン設定</h2><button id="onlineRanking">ランキング</button></div>
+  <div class="config-grid">
+    <label>会場<select id="laneCountSetting"><option value="2">2 レーン</option><option value="4">4 レーン</option><option value="6">6 レーン</option><option value="8">8 レーン</option></select></label>
+    <label>方式<select id="laneMethodSetting"><option value="fixed">1レーン固定</option><option value="american">2レーン交互</option></select></label>
+    <label>カメラ<select id="cameraSetting"><option value="follow">ボール追走</option><option value="fixed">レーン際に固定</option><option value="wide">投球後に俯瞰</option></select></label>
+    <label>音量<input id="volumeSetting" type="range" min="0" max="1" step=".05"></label>
+    <label><input id="adjacentSetting" type="checkbox">隣の投球と音</label>
+    <label><input id="musicSetting" type="checkbox">BGM</label>
+    <label><input id="assistSetting" type="checkbox">長めの方向ガイド</label>
+    <label><input id="bumperSetting" type="checkbox">バンパー</label>
+  </div>
+  <p id="conditions"></p>
+  <div class="actions"><button id="backToTitle">タイトルへ</button><button id="resume" class="primary">決定</button></div>
+</template>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script><script src="/asobi-config.js?v=a87cac02b74a"></script><script src="/asobi-player.js?v=perf20261208"></script><script src="/asobi-activity.js?v=perf20261208"></script><script type="module">window.asobiBootWait(import("./game.js?v=20261220")).catch(error=>{console.error(error);document.getElementById("status").textContent="ゲームを読み込めませんでした。通信状態を確認して再読み込みしてください。";});</script>
 <script defer src="/asobi-brand.js?v=d18a04d970ac"></script></body></html>
 
 
