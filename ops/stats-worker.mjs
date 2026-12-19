@@ -8,8 +8,14 @@ const NUMERIC = '(?:301|501|701|901|1101|1501)';
 const BOARD = new RegExp('^(?:' + NUMERIC + '-(?:open|double|master)-(?:fat|split)|(?:cu|multi|jack|ladder)-(?:fat|split)|eagle|center|cr|cut|cc)$');
 const DELTA_KEY = /^(?:plays|finished|wins|answered|correct|best|s[0-9]|q(?:[1-9]|[1-9][0-9]{1,2})\.(?:tries|right))$/;
 const QUESTION_COUNT = 246;
-const ACTIVITY_KEYS = Object.freeze({ 'new-year-jump': 'new_year_jump_play', 'gravity-crash': 'gravity_crash_play', shogi: 'shogi_play', reversi: 'reversi_play', 'hanger-toss': 'hanger_toss_play', 'choice-ten': 'choice_ten_play', kyudo: 'kyudo_play', visit: 'site_visit', darts: 'darts_play', 'dobon-quiz': 'dobon_play', 'sector-09': 'sector_play', 'sector-02': 'sector02_play', billiards: 'billiards_play', bowling: 'bowling_play', 'crystal-pop': 'crystal_pop_play', 'homerun-impact': 'homerun_impact_play', gunman: 'gunman_play' });
-const GAMES = new Set(['new-year-jump', 'gravity-crash', 'shogi', 'reversi', 'hanger-toss', 'choice-ten', 'kyudo', 'zero-dive', 'darts', 'dobon-quiz', 'sector-09', 'sector-02', 'billiards', 'bowling', 'crystal-pop', 'homerun-impact', 'gunman']);
+const ACTIVITY_KEYS = Object.freeze({ 'otoshidama-gacha': 'otoshidama_gacha_play', 'new-year-jump': 'new_year_jump_play', 'gravity-crash': 'gravity_crash_play', shogi: 'shogi_play', reversi: 'reversi_play', 'hanger-toss': 'hanger_toss_play', 'choice-ten': 'choice_ten_play', kyudo: 'kyudo_play', visit: 'site_visit', darts: 'darts_play', 'dobon-quiz': 'dobon_play', 'sector-09': 'sector_play', 'sector-02': 'sector02_play', billiards: 'billiards_play', bowling: 'bowling_play', 'crystal-pop': 'crystal_pop_play', 'homerun-impact': 'homerun_impact_play', gunman: 'gunman_play' });
+// Shared game keys for validation and both rollups. Zero Dive submits its
+// play count through /records. Sector 01 retains the legacy sector-09 wire ID.
+const { visit: VISIT_METRIC, ...playKeys } = ACTIVITY_KEYS;
+const GAME_METRICS = Object.freeze({ ...playKeys, 'zero-dive': 'plays' });
+const GAMES = new Set(Object.keys(GAME_METRICS));
+const PLAY_METRICS = Object.values(GAME_METRICS);
+const METRIC_PARAMS = PLAY_METRICS.map(() => '?').join(',');
 const AVATARS = new Set(['🐣', '🐈', '🐳', '🎯', '💣', '🦊', '🤖', '👑', '🐶', '🐰', '🐼', '🐸', '🦋', '🦄', '🐙', '🦈', '🐧', '🦖', '🚀', '🌙', '⭐', '🎮', '👾', '🐲',...SECRET_AVATARS.keys()]);
 const FRAMES = new Set(['classic', 'sunshine', 'ocean', 'cherry', 'mint', 'cosmic', 'neon', 'royal', 'rainbow', 'pixel',...SECRET_FRAMES.keys()]);
 const avatarOK = value => {
@@ -100,9 +106,13 @@ async function activity(request, env) {
   if (!['day','week','month','all'].includes(period)) return json({error:'period'},400);
   const now = Date.now(), jst = new Date(now + 9 * 3600000), today = jstDayStart(now);
   const since = period === 'day' ? today : period === 'week' ? today - ((jst.getUTCDay()+6)%7)*DAY_MS : period === 'month' ? Date.UTC(jst.getUTCFullYear(),jst.getUTCMonth(),1)-9*3600000 : 0;
-  const { results } = await env.DB.prepare("SELECT j.key AS metric,SUM(CAST(j.value AS INTEGER)) AS total FROM zero_events e,json_each(e.delta_json) j WHERE e.created>=? AND j.key IN ('kyudo_play','plays','site_visit','darts_play','dobon_play','sector_play','sector02_play','billiards_play','bowling_play','crystal_pop_play','homerun_impact_play','gunman_play','choice_ten_play') GROUP BY j.key").bind(since).all();
+  const { results } = await env.DB.prepare(`SELECT j.key AS metric,SUM(CAST(j.value AS INTEGER)) AS total
+    FROM zero_events e,json_each(e.delta_json) j
+    WHERE e.created>=? AND j.key IN (${METRIC_PARAMS},?) GROUP BY j.key`)
+    .bind(since, ...PLAY_METRICS, VISIT_METRIC).all();
   const totals = Object.fromEntries(results.map(row => [row.metric, row.total]));
-  return json({ period, visits: totals.site_visit || 0, games: { 'new-year-jump': totals.new_year_jump_play || 0, 'hanger-toss': totals.hanger_toss_play || 0, 'choice-ten': totals.choice_ten_play || 0, kyudo: totals.kyudo_play || 0, 'zero-dive': totals.plays || 0, darts: totals.darts_play || 0, 'dobon-quiz': totals.dobon_play || 0, 'sector-09': totals.sector_play || 0, 'sector-02': totals.sector02_play || 0, billiards: totals.billiards_play || 0, bowling: totals.bowling_play || 0, 'crystal-pop': totals.crystal_pop_play || 0, 'homerun-impact': totals.homerun_impact_play || 0, gunman: totals.gunman_play || 0 } });
+  const games = Object.fromEntries(Object.entries(GAME_METRICS).map(([id, key]) => [id, totals[key] || 0]));
+  return json({ period, visits: totals[VISIT_METRIC] || 0, games });
 }
 
 // Catalog popularity: existing public API, synced with deployed Worker.
@@ -115,8 +125,8 @@ export async function popularity(request,env,now=Date.now()){
  SUM(CASE WHEN e.created>=? THEN CAST(j.value AS INTEGER) ELSE 0 END) month,
  SUM(CAST(j.value AS INTEGER)) all_time
  FROM zero_events e,json_each(e.delta_json) j
- WHERE j.key IN ('new_year_jump_play','kyudo_play','plays','darts_play','dobon_play','sector_play','sector02_play','billiards_play','bowling_play','crystal_pop_play','homerun_impact_play','gunman_play','choice_ten_play') GROUP BY j.key`).bind(since.today,since.week,since.month).all();
- const keys={'zero-dive':'plays',...Object.fromEntries(Object.entries(ACTIVITY_KEYS).filter(([key])=>key!=='visit').map(([key,value])=>[key==='sector-09'?'sector-01':key,value]))};
+ WHERE j.key IN (${METRIC_PARAMS}) GROUP BY j.key`).bind(since.today,since.week,since.month,...PLAY_METRICS).all();
+ const keys=Object.fromEntries(Object.entries(GAME_METRICS).map(([id,key])=>[id==='sector-09'?'sector-01':id,key]));
  const byMetric=new Map(results.map(row=>[row.metric,row]));
  const periods=Object.fromEntries(Object.entries(since).map(([period,start])=>[period,{since:start,games:Object.fromEntries(Object.entries(keys).map(([id,metric])=>[id,Math.max(0,Number(byMetric.get(metric)?.[period==='all'?'all_time':period])||0)]))}]));
  return json({generatedAt:now,timezone:'Asia/Tokyo',periods});
