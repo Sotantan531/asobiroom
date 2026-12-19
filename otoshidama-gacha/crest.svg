@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 440 440" fill="none">
+ <defs>
+  <linearGradient id="g" x2=".35" y2=".9"><stop stop-color="#ffeda7"/><stop stop-color="#f39638" offset=".52"/><stop stop-color="#ffe7a0" offset="1"/></linearGradient>
+  <g id="a" fill="#fff4be"><path d="M0-15Q2-2 11 0Q2 2 0 15Q-2 2-11 0Q-2-2 0-15"/></g>
+  <path id="cloud" d="M0 0H40a7 7 0 0 0 0-14H27a5 5 0 0 1 0-10h78a6 6 0 0 1 0 12H80a3 3 0 0 0 0 6h66a6 6 0 0 1 0 12H0a3 3 0 0 1 0-6Z" fill="url(#g)" opacity=".92"/>
+ </defs>
+ <circle cx="220" cy="220" r="175" stroke="url(#g)" stroke-width="2.5" stroke-dasharray="132 22 1 6 13 15"/>
+ <circle cx="220" cy="220" r="165" stroke="url(#g)" stroke-width="1.5"/>
+ <circle cx="220" cy="220" r="159" stroke="#ffd97e" stroke-width="6" stroke-dasharray="1.5 9.6"/>
+ <use xlink:href="#cloud" transform="translate(12 167) scale(.96)"/><use xlink:href="#cloud" transform="translate(431 290) scale(-1.13 1.13)"/>
+ <use xlink:href="#cloud" transform="translate(12 304) scale(.63)"/><use xlink:href="#cloud" transform="translate(391 110) scale(-.7 .7)"/>
+ <use xlink:href="#a" x="79" y="114"/><use xlink:href="#a" x="48" y="238"/><use xlink:href="#a" x="365" y="338"/>
+ <use xlink:href="#a" transform="translate(365 163) scale(.7)"/><use xlink:href="#a" x="109" y="355"/><use xlink:href="#a" transform="translate(413 185) scale(.6)"/>
+ <g fill="#ffdc78"><circle cx="26" cy="216" r="4"/><circle cx="107" cy="127" r="3.5"/><circle cx="390" cy="201" r="5"/><circle cx="85" cy="262" r="4"/><circle cx="123" cy="382" r="5"/><circle cx="345" cy="369" r="4"/></g>
+</svg>
