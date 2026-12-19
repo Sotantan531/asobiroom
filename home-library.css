@@ -90,3 +90,11 @@ html[data-library-ready] body>main{max-width:1200px;padding:20px 16px 36px;min-h
 .lib-profile-dropdown{position:absolute;right:0;top:calc(100% + 7px);z-index:50;display:grid;width:184px;border:1px solid var(--line);border-radius:12px;padding:5px;background:var(--panel);box-shadow:0 8px 24px #0004}
 .lib-profile-dropdown a,.lib-profile-dropdown button{display:block;text-align:left;padding:11px 12px;font-size:13px;line-height:1.3;text-decoration:none;color:var(--ink);border:0;background:transparent;border-radius:7px;font-weight:650}.lib-profile-dropdown a:hover,.lib-profile-dropdown button:hover{background:var(--as-soft)}
 @media(max-width:640px){html[data-library-ready] body>main{padding:14px 12px 28px}html[data-library-ready] body>header.asobi-site-header{min-height:54px;padding:8px 12px;gap:6px}.lib-nav{padding:0 12px!important;gap:15px!important}.lib-nav a{min-height:37px}.lib-menu-name{display:none}}
+
+/* Clear, useful game introductions; links are real crawlable anchors. */
+.lib-description{margin:6px 0 8px;color:var(--ink);font-size:12px;line-height:1.65;overflow-wrap:anywhere;min-height:3.3em}
+.lib-card-links{display:flex;gap:9px;align-items:center;flex-wrap:wrap;font-size:12px;font-weight:700}
+.lib-card-links a{color:var(--ink);text-decoration:underline;text-underline-offset:3px;min-height:32px;display:inline-flex;align-items:center}
+.lib-card-links a:first-child{background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:0 10px;text-decoration:none}
+.lib-card-links a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+@media(min-width:650px){.lib-description{font-size:13px}.lib-card-links{font-size:13px}}
