@@ -1,61 +1,536 @@
 'use strict';
-const $=s=>document.querySelector(s),canvas=$('#board'),ctx=canvas.getContext('2d');
-const palette=['#ff6c9b','#73d7ff','#b8f17a','#ffc966','#b99aff','#61edcd'];
-let game=new CrystalGame(),playing=false,paused=false,helpPaused=false,selected=-1,cursor=0,down=null,lastAction=performance.now(),remaining=90,lastFrame=performance.now(),particles=[],beams=[],rings=[],shake=0,muted=false,audio,displayBoard=null,swapAnim=null,fallAnim=null,deadline=false;
-const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-function tone(f,d=.1,type='sine',v=.08,slide){if(muted)return;try{audio??=new (window.AudioContext||window.webkitAudioContext)();audio.resume();const o=audio.createOscillator(),g=audio.createGain();o.type=type;o.frequency.setValueAtTime(f,audio.currentTime);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(20,slide),audio.currentTime+d);g.gain.setValueAtTime(v,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+d);o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+d);}catch{}}
-function noise(d=.2,v=.08){if(muted)return;try{audio??=new (window.AudioContext||window.webkitAudioContext)();const b=audio.createBuffer(1,audio.sampleRate*d,audio.sampleRate),a=b.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=(Math.random()*2-1)*(1-i/a.length);let s=audio.createBufferSource(),g=audio.createGain();s.buffer=b;g.gain.value=v;s.connect(g).connect(audio.destination);s.start();}catch{}}
-function fanfare(win){(win?[523,659,784,1047]:[392,330,262]).forEach((f,i)=>setTimeout(()=>tone(f,.3,'triangle',.1),i*115));}
-function toast(t){$('#toast').textContent=t;$('#toast').classList.add('show');clearTimeout(toast.id);toast.id=setTimeout(()=>$('#toast').classList.remove('show'),2000);}
-function hud(){for(let [id,v]of Object.entries({score:game.score.toLocaleString(),target:game.target.toLocaleString(),moves:game.moves,time:game.mode==='hard'?Math.ceil(remaining)+'s':'—'}))$('#'+id).textContent=v;$('#obstacles').textContent=game.remainingObjectives();$('#objectiveStatus').textContent=game.remainingObjectives()?'目標スコア ＋ 残りの障害物・宝箱をすべて解消':'障害物クリア！ あとは目標スコアへ';$('#progress').style.width=Math.min(100,game.score/game.target*100)+'%';$('#time').style.color=remaining<20?'#ff9bb9':'';}
-function center(i){return [(i%game.n+.5)*720/game.n,(Math.floor(i/game.n)+.5)*720/game.n];}
-function burst(i,color,count=18){let [x,y]=center(i);for(let k=0;k<(reduced?3:count);k++){let a=Math.random()*Math.PI*2,s=1+Math.random()*6;particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-1,life:1,color,size:2+Math.random()*5});}}
-function effects(){let events=game.events.splice(0);for(let e of events){if(['pop','ice','chain','slime','stone','create','grow'].includes(e.type)){burst(e.at,e.type==='ice'?'#b9f5ff':e.type==='slime'||e.type==='grow'?'#a1f680':e.type==='chain'?'#d5deec':palette[e.color]||'#fce5ae',e.type==='pop'?13:21);if(e.type==='ice')noise(.13,.035);if(e.type==='chain')tone(1100,.1,'triangle');}if(['line','big','mix','all','rainbow','warp','treasure'].includes(e.type)){let [x,y]=center(e.at);rings.push({x,y,life:1,color:e.type==='warp'?'#b98aff':'#fff0aa',max:e.type==='all'?650:e.type==='big'?160:300});burst(e.at,'#fff7dd',35);if(['line','mix','all'].includes(e.type)){beams.push({x,y,axis:e.type==='line'?e.axis:'both',life:1,wide:e.type==='mix'?720/game.n*2.7:16});tone(1300,.35,'sawtooth',.035,80);}else if(e.type==='big'){noise(.35,.14);tone(80,.3,'sine',.2,25);}else tone(800,.25,'triangle',.08,1600);shake=reduced?0:e.type==='all'?18:9;}if(e.type==='treasure')toast('TREASURE! ＋700点 / ＋2手');if(e.type==='shuffle')toast('手詰まり！ シャッフルしました');}}
-function path(points){ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();}
-function jewel(p,x,y,s,t){ctx.save();ctx.translate(x,y);if(p.stone){ctx.shadowColor='#0009';ctx.shadowBlur=5;path([[-.35,-.23],[-.12,-.4],[.27,-.32],[.4,.03],[.22,.35],[-.28,.36],[-.4,.06]].map(([a,b])=>[a*s,b*s]));let g=ctx.createLinearGradient(-s/2,-s/2,s/2,s/2);g.addColorStop(0,'#9aacc0');g.addColorStop(1,'#3b4a62');ctx.fillStyle=g;ctx.fill();ctx.strokeStyle='#c5d2de';ctx.lineWidth=2;ctx.stroke();if(p.stone===1){ctx.beginPath();ctx.moveTo(-s*.1,-s*.3);ctx.lineTo(s*.08,-s*.02);ctx.lineTo(-s*.12,s*.12);ctx.lineTo(s*.08,s*.35);ctx.strokeStyle='#1d2536';ctx.lineWidth=4;ctx.stroke();}ctx.restore();return;}
- if(p.slime){ctx.fillStyle='#88db5e';ctx.shadowColor='#98ff60';ctx.shadowBlur=9;ctx.beginPath();ctx.ellipse(0,s*.08,s*.38,s*(.28+Math.sin(t*.003+x)*.025),0,0,7);ctx.fill();ctx.fillStyle='#d0ff95';ctx.beginPath();ctx.ellipse(-s*.13,-s*.03,s*.12,s*.06,-.3,0,7);ctx.fill();ctx.fillStyle='#294443';for(let xx of [-.12,.12]){ctx.beginPath();ctx.arc(s*xx,s*.07,s*.04,0,7);ctx.fill();}ctx.restore();return;}
- if(p.treasure){ctx.fillStyle='#9a531e';ctx.strokeStyle='#ffdb80';ctx.lineWidth=s*.045;ctx.beginPath();ctx.roundRect(-s*.32,-s*.24,s*.64,s*.52,s*.09);ctx.fill();ctx.stroke();ctx.fillStyle='#f5ba52';ctx.fillRect(-s*.32,-s*.04,s*.64,s*.08);ctx.fillRect(-s*.05,-s*.09,s*.1,s*.22);ctx.fillStyle='#fff3ae';ctx.fillRect(-s*.02,-s*.04,s*.04,s*.07);ctx.restore();return;}
- if(p.special==='rainbow'){ctx.rotate(t*.00035);let g=ctx.createConicGradient(0,0,0);['#ff789d','#ffc97e','#bfff8f','#7ae8ee','#a7a0ff','#ff789d'].forEach((c,i)=>g.addColorStop(i/5,c));ctx.shadowBlur=18;ctx.shadowColor='#c6adff';ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,s*.32,0,7);ctx.fill();ctx.shadowBlur=0;ctx.fillStyle='#ffffffbb';ctx.beginPath();ctx.ellipse(-s*.09,-s*.15,s*.14,s*.055,-.5,0,7);ctx.fill();ctx.restore();return;}
- const c=palette[p.c],r=s*.35;let sides=[4,6,5,8,4,6][p.c],angle=p.c===0||p.c===4?-Math.PI/2:Math.PI/6,pts=Array.from({length:sides},(_,k)=>[Math.cos(angle+k*2*Math.PI/sides)*r,Math.sin(angle+k*2*Math.PI/sides)*r]);ctx.shadowColor=c+'88';ctx.shadowBlur=10;let g=ctx.createLinearGradient(-r,-r,r,r);g.addColorStop(0,'#ffffff');g.addColorStop(.25,c);g.addColorStop(.7,c);g.addColorStop(1,'#292142');path(pts);ctx.fillStyle=g;ctx.fill();ctx.shadowBlur=0;for(let k=0;k<sides;k++){path([[0,0],pts[k],pts[(k+1)%sides]]);ctx.fillStyle=k%2?'#ffffff1f':'#00000015';ctx.fill();}path(pts.map(([a,b])=>[a*.62,b*.62]));ctx.fillStyle=c;ctx.fill();ctx.strokeStyle='#ffffff50';ctx.lineWidth=1.5;ctx.stroke();ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);ctx.lineTo(pts[1][0],pts[1][1]);ctx.lineTo(pts[2][0],pts[2][1]);ctx.strokeStyle='#ffffffa0';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#ffffffbf';ctx.beginPath();ctx.ellipse(-r*.25,-r*.35,r*.23,r*.07,-.5,0,7);ctx.fill();
- if(p.special){ctx.shadowColor='#151b36';ctx.shadowBlur=4;ctx.fillStyle='white';ctx.font=`900 ${s*.4}px sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(p.special==='big'?'✹':p.axis==='h'?'↔':'↕',0,1);ctx.shadowBlur=0;}
- if(p.ice){ctx.fillStyle='#a3e6ff44';ctx.strokeStyle='#d6f9ffcc';ctx.lineWidth=p.ice===2?3:1.5;ctx.beginPath();ctx.roundRect(-s*.43,-s*.43,s*.86,s*.86,s*.09);ctx.fill();ctx.stroke();ctx.beginPath();ctx.moveTo(-s*.3,-s*.25);ctx.lineTo(s*.2,-s*.35);ctx.moveTo(-s*.32,s*.32);ctx.lineTo(s*.31,-s*.25);ctx.strokeStyle='#e8fcff99';ctx.stroke();if(p.ice===2){ctx.font=`bold ${s*.18}px sans-serif`;ctx.textAlign='right';ctx.fillStyle='#fff';ctx.fillText('Ⅱ',s*.34,s*.32);}}
- if(p.chain){ctx.rotate(-.65);for(let k=-2;k<=2;k++){ctx.beginPath();ctx.ellipse(k*s*.16,0,s*.12,s*.06,0,0,7);ctx.strokeStyle='#17203a';ctx.lineWidth=s*.065;ctx.stroke();ctx.strokeStyle='#dde5ef';ctx.lineWidth=s*.03;ctx.stroke();}ctx.rotate(1.3);for(let k=-2;k<=2;k++){ctx.beginPath();ctx.ellipse(k*s*.16,0,s*.12,s*.06,0,0,7);ctx.strokeStyle='#9eafc6';ctx.lineWidth=s*.04;ctx.stroke();}}
- if(p.timer!==undefined){ctx.setTransform(ctx.getTransform());if(p.chain)ctx.rotate(-.65);ctx.beginPath();ctx.arc(s*.23,-s*.23,s*.17,0,7);ctx.fillStyle=p.timer<=3?'#f24f79':'#17203c';ctx.fill();ctx.strokeStyle='#fff4';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='white';ctx.font=`800 ${s*.23}px sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(p.timer,s*.23,-s*.23);}
- ctx.restore();}
-function draw(t,dt){ctx.clearRect(0,0,720,720);ctx.save();if(shake>0){ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);shake*=.88;}let s=720/game.n;for(let i=0;i<game.board.length;i++){let [x,y]=center(i);ctx.fillStyle=(i%game.n+Math.floor(i/game.n))%2?'#1d233b':'#202740';ctx.beginPath();ctx.roundRect(x-s*.47,y-s*.47,s*.94,s*.94,s*.1);ctx.fill();}
- for(let portal of game.portals||[]){for(let [i,c]of [[portal.from,'#bd80ff'],[portal.to,'#72e6ff']]){let [x,y]=center(i);ctx.strokeStyle=c;ctx.lineWidth=5;ctx.shadowColor=c;ctx.shadowBlur=14;ctx.beginPath();ctx.ellipse(x,y+s*.35,s*.39,s*.1,0,0,7);ctx.stroke();ctx.shadowBlur=0;ctx.fillStyle=c;ctx.font=`bold ${s*.16}px sans-serif`;ctx.textAlign='left';ctx.fillText(i===portal.from?'IN':'OUT',x-s*.4,y+s*.45);}}
- let board=displayBoard||game.board;for(let i=0;i<board.length;i++){let p=board[i];if(!p)continue;let [x,y]=center(i);if(swapAnim&&(i===swapAnim.a||i===swapAnim.b)){let j=i===swapAnim.a?swapAnim.b:swapAnim.a,[xx,yy]=center(j),f=Math.min(1,(t-swapAnim.start)/150);x+=(xx-x)*f;y+=(yy-y)*f;}if(fallAnim){const m=fallAnim.items[i];if(m){const f=Math.min(1,Math.max(0,(t-fallAnim.start-m.delay)/m.duration));const k=f*f;x+=(m.x-x)*(1-k);y+=(m.y-y)*(1-k);}}jewel(p,x,y,s,t);}
- let hint=playing&&!paused&&!game.busy&&t-lastAction>5000?game.possible():null;for(let i of [selected,...(hint||[])])if(i>=0){let [x,y]=center(i);ctx.strokeStyle=i===selected?'#fff':'#c5ffcf';ctx.globalAlpha=i===selected?1:.55+.4*Math.sin(t*.006);ctx.lineWidth=3;ctx.beginPath();ctx.roundRect(x-s*.46,y-s*.46,s*.92,s*.92,s*.12);ctx.stroke();ctx.globalAlpha=1;}
- for(let p of particles){p.x+=p.vx*dt/16;p.y+=p.vy*dt/16;p.vy+=.13*dt/16;p.life-=dt/650;ctx.globalAlpha=Math.max(0,p.life);ctx.fillStyle=p.color;ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.life*5);ctx.fillRect(-p.size/2,-p.size/2,p.size,p.size*1.6);ctx.restore();}particles=particles.filter(p=>p.life>0);ctx.globalAlpha=1;
- for(let b of beams){b.life-=dt/400;ctx.globalAlpha=Math.max(0,b.life);ctx.shadowColor='#bda2ff';ctx.shadowBlur=25;ctx.fillStyle='#a48aff';if(b.axis==='h'||b.axis==='both')ctx.fillRect(0,b.y-b.wide/2,720,b.wide);if(b.axis==='v'||b.axis==='both')ctx.fillRect(b.x-b.wide/2,0,b.wide,720);ctx.fillStyle='#fff';if(b.axis==='h'||b.axis==='both')ctx.fillRect(0,b.y-3,720,6);if(b.axis==='v'||b.axis==='both')ctx.fillRect(b.x-3,0,6,720);}beams=beams.filter(b=>b.life>0);ctx.globalAlpha=1;ctx.shadowBlur=0;
- for(let r of rings){r.life-=dt/600;ctx.globalAlpha=Math.max(0,r.life);ctx.strokeStyle=r.color;ctx.lineWidth=7*r.life;ctx.beginPath();ctx.arc(r.x,r.y,(1-r.life)*r.max+6,0,7);ctx.stroke();}rings=rings.filter(r=>r.life>0);ctx.globalAlpha=1;ctx.restore();}
-const wait=ms=>new Promise(r=>setTimeout(r,reduced?20:ms));
-async function exchange(a,b){if(!playing||paused||game.busy||game.dead)return;lastAction=performance.now();selected=-1;if(!game.legal(a,b)){tone(170,.12,'sine',.04);toast(!game.movable(a)||!game.movable(b)?'氷・鎖・障害物は動かせません':'3つそろう場所に入れ替えてね');return;}
- displayBoard=game.board.map(p=>p&&({...p}));swapAnim={a,b,start:performance.now()};tone(420,.08,'sine',.04,650);
- const activeGame=game;await activeGame.play(a,b,async phase=>{if(game!==activeGame)return;if(phase==='swap'){await wait(150);displayBoard=null;swapAnim=null;}if(phase==='clear'){effects();tone(440*Math.pow(1.17,Math.min(game.combo,12)),.18,'triangle',.075);if(game.combo>=2){$('#combo').textContent=game.combo>=5?'EXCELLENT!!':game.combo+' COMBO!';$('#combo').classList.remove('bounce');void $('#combo').offsetWidth;$('#combo').classList.add('bounce');}hud();await wait(240);}if(phase==='fall'){
- const size=720/game.n,origins=game.fallOrigins||new Map(),groups=new Map();
- const segment=i=>{const col=i%game.n;let row=Math.floor(i/game.n);while(row>0){const p=game.board[(row-1)*game.n+col];if(p&&(p.stone||p.slime||p.chain||p.ice))break;row--;}return {key:col+':'+row,row};};
- game.board.forEach((p,i)=>{if(!origins.has(p)){const key=segment(i).key;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(i);}});
- const items=game.board.map((p,i)=>{const from=origins.get(p);if(from===i)return null;const [x,y]=center(i);let sx=x,sy=y-size;
- if(from!==undefined){[sx,sy]=center(from);}else{const seg=segment(i),list=groups.get(seg.key);sy=(seg.row-list.length+list.indexOf(i)+.5)*size;}
- return {x:sx,y:sy,delay:(i%game.n)*8,duration:Math.min(540,160+Math.sqrt(Math.abs(y-sy)/size)*100)};});
- fallAnim={start:performance.now(),items};effects();await wait(Math.max(0,...items.filter(Boolean).map(m=>m.duration+m.delay))+20);if(game===activeGame)fallAnim=null;
- }if(phase==='done'){effects();hud();}});
- if(game!==activeGame)return;
- if(deadline&&!game.won){game.dead=true;game.reason='時間切れ！';}if(game.dead)finish();}
-function start(mode){game=new CrystalGame(mode);window.asobiActivity?.play('crystal-pop');playing=true;paused=false;deadline=false;remaining=90;selected=-1;displayBoard=null;swapAnim=null;fallAnim=null;particles=[];beams=[];rings=[];lastAction=performance.now();$('#menu').hidden=true;$('#result').hidden=true;$('#paused').hidden=true;$('#modeTag').innerHTML=mode.toUpperCase()+'<br><small>クリスタル・ポップ</small>';$('#status').textContent='目標スコアと全障害物クリアを目指そう · ボム同士でミックスコンボ';hud();tone(660,.13,'triangle');}
-function finish(){if(!playing)return;playing=false;if(game.won)window.asobiPlayer?.record('crystal-pop','clear');$('#result').hidden=false;$('#resultKicker').textContent=game.won?'BRILLIANT!':'ONE MORE SPARK';$('#resultTitle').textContent=game.won?'ステージクリア！':'もう一度、挑戦！';$('#resultText').textContent=game.won?'きらめく連鎖、お見事！':game.reason||'チャレンジ終了';$('#finalScore').textContent=game.score.toLocaleString();let best=game.score;try{best=Math.max(best,Number(localStorage.getItem('crystal-pop-best-'+game.mode))||0);localStorage.setItem('crystal-pop-best-'+game.mode,best);}catch{}$('#best').textContent=game.mode.toUpperCase()+' BEST  '+best.toLocaleString();window.asobiShare?.mount($('#resultText'),'crystal-pop',[game.won?'ステージクリア！':'チャレンジ終了',game.score.toLocaleString()+' pt']);fanfare(game.won);}
-function setPause(v){if(!playing)return;paused=v;$('#paused').hidden=!v;lastFrame=performance.now();}
-function toMenu(){playing=false;paused=false;$('#paused').hidden=true;$('#result').hidden=true;$('#menu').hidden=false;selected=-1;}
-function point(e){let r=canvas.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)/r.width*game.n),y=Math.floor((e.clientY-r.top)/r.height*game.n);return x>=0&&y>=0&&x<game.n&&y<game.n?y*game.n+x:-1;}
-canvas.addEventListener('pointerdown',e=>{if(!playing||paused||game.busy)return;canvas.setPointerCapture(e.pointerId);down={i:point(e),x:e.clientX,y:e.clientY};lastAction=performance.now();});
-canvas.addEventListener('pointerup',e=>{if(!down)return;let d=down;down=null;if(!playing||paused||game.busy||d.i<0)return;let dx=e.clientX-d.x,dy=e.clientY-d.y;let threshold=canvas.getBoundingClientRect().width/game.n*.22;if(Math.max(Math.abs(dx),Math.abs(dy))>threshold){let [x,y]=game.xy(d.i);if(Math.abs(dx)>Math.abs(dy))x+=Math.sign(dx);else y+=Math.sign(dy);if(x>=0&&y>=0&&x<game.n&&y<game.n)void exchange(d.i,y*game.n+x);return;}tap(d.i);});
-canvas.addEventListener('pointercancel',()=>down=null);
-function tap(i){lastAction=performance.now();if(selected===i){selected=-1;return;}if(selected>=0&&game.near(selected).includes(i)){void exchange(selected,i);return;}selected=i;cursor=i;tone(520,.04,'sine',.025);}
-canvas.addEventListener('keydown',e=>{if(!playing||paused||game.busy)return;let [x,y]=game.xy(cursor);let handled=true;if(e.key==='ArrowLeft')x--;else if(e.key==='ArrowRight')x++;else if(e.key==='ArrowUp')y--;else if(e.key==='ArrowDown')y++;else if(e.key===' '||e.key==='Enter')tap(cursor);else handled=false;if(handled){e.preventDefault();cursor=Math.max(0,Math.min(game.n-1,y))*game.n+Math.max(0,Math.min(game.n-1,x));if(e.key.startsWith('Arrow')){if(e.shiftKey&&selected>=0&&game.near(selected).includes(cursor))void exchange(selected,cursor);else if(selected<0)selected=cursor;}lastAction=performance.now();}});
-for(let b of document.querySelectorAll('[data-mode]'))b.onclick=()=>start(b.dataset.mode);
-$('#sound').onclick=()=>{muted=!muted;$('#sound').textContent=muted?'♪ OFF':'♪ ON';$('#sound').setAttribute('aria-pressed',String(!muted));tone(660,.1);};$('#pause').onclick=()=>setPause(!paused);$('#resume').onclick=()=>setPause(false);$('#backMenu').onclick=toMenu;$('#retry').onclick=()=>start(game.mode);$('#choose').onclick=toMenu;
-$('#help').onclick=()=>{helpPaused=playing&&!paused;if(helpPaused)setPause(true);$('#guide').showModal();};function closeGuide(){$('#guide').close();}$('#closeHelp').onclick=closeGuide;$('#closeHelpBottom').onclick=closeGuide;$('#guide').addEventListener('close',()=>{if(helpPaused){setPause(false);helpPaused=false;}});document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing)setPause(true);});
-function frame(t){let elapsed=t-lastFrame,dt=Math.min(50,elapsed);lastFrame=t;if(playing&&!paused&&game.mode==='hard'){remaining=Math.max(0,remaining-elapsed/1000);hud();if(remaining<=0){deadline=true;if(!game.busy){game.dead=true;game.reason='時間切れ！';finish();}}}if(!paused)draw(t,dt);requestAnimationFrame(frame);}hud();requestAnimationFrame(frame);
+const $ = selector => document.querySelector(selector);
+const canvas = $('#board'), ctx = canvas.getContext('2d');
+const { palette, jewel } = crystalArt;
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const unit = f => Math.min(1, Math.max(0, f));
+const center = i => [(i % game.n + .5) * 720 / game.n, (Math.floor(i / game.n) + .5) * 720 / game.n];
+let game = new CrystalGame(), playing = false, paused = false, helpPaused = false;
+let selected = -1, cursor = 0, keyboard = false, down = null, hint = null;
+let displayBoard, swapAnim, fallAnim, comboAnim, recoil;
+let particles = [], beams = [], rings = [], labels = [], maxCombo = 0, scored = 0;
+let lastAction = 0, clockStart = 0, frozen = 0, waitState;
+let raf = 0, wakeTimer, deadlineTimer, toastTimer;
 
-
+// Every animation and engine phase uses the same pause-aware game clock.
+const time = () => paused ? frozen : performance.now() - clockStart;
+function scheduleWait() {
+  if (!waitState || paused) return;
+  waitState.timer = setTimeout(() => {
+    const { resolve } = waitState;
+    waitState = null;
+    resolve();
+  }, Math.max(0, waitState.until - time()));
+}
+function wait(ms) {
+  return new Promise(resolve => {
+    waitState = { until: time() + ms, resolve };
+    scheduleWait();
+  });
+}
+function resetEffects() {
+  clearTimeout(wakeTimer);
+  clearTimeout(deadlineTimer);
+  clearTimeout(toastTimer);
+  cancelAnimationFrame(raf);
+  raf = 0;
+  if (waitState) {
+    clearTimeout(waitState.timer);
+    waitState.resolve();
+    waitState = null;
+  }
+  comboAnim?.cancel();
+  $('#combo').textContent = '';
+  $('#toast').classList.remove('show');
+  particles = []; rings = []; beams = []; labels = [];
+  displayBoard = swapAnim = fallAnim = recoil = down = hint = null;
+  maxCombo = scored = lastAction = cursor = 0;
+  selected = -1;
+  keyboard = false;
+  crystalAudio.stop();
+}
+function toast(text) {
+  $('#toast').textContent = text;
+  $('#toast').classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $('#toast').classList.remove('show'), 1550);
+}
+function updateTime() {
+  clearTimeout(deadlineTimer);
+  const hard = game.mode === 'hard';
+  const ms = Math.max(0, 90000 - time()), sec = Math.ceil(ms / 1000);
+  $('#time').textContent = hard ? sec + 's' : '—';
+  $('#timeBox').classList.toggle('urgent', hard && sec <= 15);
+  if (!hard || paused || !playing) return;
+  if (!sec) {
+    if (!game.busy) { game.dead = true; game.reason = '時間切れ！'; finish(); }
+    return;
+  }
+  deadlineTimer = setTimeout(updateTime, ms - (sec - 1) * 1000 + 1);
+}
+function hud() {
+  const left = game.remainingObjectives();
+  $('#score').textContent = game.score.toLocaleString();
+  $('#target').textContent = game.target.toLocaleString();
+  $('#moves').textContent = game.moves;
+  $('#obstacles').textContent = left;
+  const goal = game.mode === 'easy' ? '宝箱を最下段へ' : '障害物をすべて消そう';
+  $('#objectiveStatus').textContent = left ? (game.score < game.target ? '目標スコア ＋ ' : '') + goal : game.score >= game.target ? '目標達成！' : '障害物クリア！ あとは目標スコアへ';
+  $('#progress').style.width = Math.min(100, game.score / game.target * 100) + '%';
+}
+function pulse(node) {
+  if (!reduced) node.animate([{ transform: 'scale(1.17)', color: '#fff8b3' }, { transform: 'none' }], { duration: 270, easing: 'ease-out' });
+}
+function cascade(title) {
+  const node = $('#combo');
+  node.textContent = title;
+  comboAnim?.cancel();
+  comboAnim = node.animate(reduced ? [{opacity:1},{opacity:1}] : [
+    { opacity: 0, transform: 'scale(.65)' },
+    { opacity: 1, transform: 'rotate(-5deg) scale(1.1)', offset: .18 },
+    { opacity: 1, transform: 'rotate(-5deg)', offset: .65 },
+    { opacity: 0, transform: 'translateY(-24px)' }
+  ], { duration: 620, easing: 'ease-out' });
+}
+function burst(i, color, count) {
+  const [x,y] = center(i);
+  for (let j = 0; j < count && particles.length < (reduced ? 14 : 185); j++) {
+    const a = Math.random()*2*Math.PI, v = reduced ? .025 : .1+Math.random()*.39;
+    particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-.075,angle:a,
+      start:time(),duration:300+Math.random()*240,color,size:3+Math.random()*6});
+  }
+}
+function effects(phase, mix) {
+  const events = game.events.splice(0);
+  let power = false, all = false, shell, points = [];
+  const start = time();
+  for (const e of events) {
+    if (['pop','ice','chain','slime','stone','create','grow'].includes(e.type)) {
+      const color = {ice:'#b9f5ff',slime:'#a1f680',grow:'#a1f680',chain:'#d5deec'}[e.type];
+      burst(e.at, color || palette[e.color] || '#fce5ae', e.type==='pop' ? 10 : 14);
+      points.push(center(e.at));
+      if (e.type==='ice' || e.type==='chain') shell = e.type;
+    }
+    if (['line','big','mix','all','rainbow','warp','treasure'].includes(e.type)) {
+      const [x,y] = center(e.at);
+      if (rings.length < 12) rings.push({x,y,start,color:e.type==='warp'?'#b98aff':'#fff0aa',max:e.type==='all'?650:e.type==='big'?160:275});
+      burst(e.at,'#fff7dd',26);
+      if (!['warp','treasure'].includes(e.type)) power = true;
+      if (e.type === 'all') {
+        all = true;
+        for (let i=0; i<game.n**2; i++) burst(i, palette[i%palette.length], 2);
+      }
+      if (e.type==='line' || (e.type==='mix' && mix!=='square')) {
+        if (beams.length < 12) beams.push({x,y,start,axis:e.axis || 'both',wide:mix==='wide'?720/game.n*2.7:16});
+      }
+      if (e.type==='treasure') {
+        toast('宝箱ゲット！ ＋700点 / ＋2手');
+        crystalAudio.treasure();
+        pulse($('#moves'));
+      }
+    }
+    if (e.type==='shuffle') toast('手詰まり！ シャッフルしました');
+  }
+  if (phase === 'clear') {
+    const n = game.combo;
+    maxCombo = Math.max(maxCombo,n);
+    crystalAudio.chime(n,power,shell);
+    if (all || n > 1 || power) cascade(all ? 'ALL CLEAR!' : n>1 ? n+' COMBO!' : 'BURST!');
+    if (!reduced && (power || n>1)) recoil = {start, force:power?8:Math.min(7, n+1)};
+    if (game.score > scored) {
+      const x = points.reduce((a,p)=>a+p[0],0) / (points.length || 1);
+      const y = points.reduce((a,p)=>a+p[1],0) / (points.length || 1);
+      labels.push({x:Math.max(90,Math.min(630,x)),y:Math.max(90,Math.min(680,y)),value:game.score-scored,start});
+      pulse($('#score'));
+    }
+  }
+  scored = game.score;
+}
+function drawEffects(t) {
+  particles = particles.filter(p => t-p.start < p.duration);
+  for (const p of particles) {
+    const age = t-p.start, f = age/p.duration;
+    ctx.save();
+    ctx.translate(p.x+p.vx*age,p.y+p.vy*age+(reduced?0:.00044)*age*age);
+    ctx.rotate(p.angle + f*4); ctx.globalAlpha = 1-f*f;
+    ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.moveTo(-p.size,0); ctx.lineTo(0,-p.size*1.6);
+    ctx.lineTo(p.size,0); ctx.lineTo(0,p.size); ctx.closePath(); ctx.fill();
+    ctx.fillStyle='#ffffffb0'; ctx.fillRect(-1,-p.size,2,p.size); ctx.restore();
+  }
+  beams = beams.filter(b=>t-b.start<340);
+  for (const b of beams) {
+    const life = 1-unit((t-b.start)/340);
+    ctx.globalAlpha = life*(reduced ? .24 : .75);
+    for (const wide of [b.wide*life,5*life]) {
+      ctx.fillStyle = wide>5 ? '#b590ff' : '#fff';
+      if (b.axis!=='v') ctx.fillRect(0,b.y-wide/2,720,wide);
+      if (b.axis!=='h') ctx.fillRect(b.x-wide/2,0,wide,720);
+    }
+  }
+  rings = rings.filter(r=>t-r.start<480);
+  for (const r of rings) {
+    const life = 1-unit((t-r.start)/480);
+    ctx.globalAlpha = life; ctx.strokeStyle = r.color; ctx.lineWidth = 7*life;
+    ctx.beginPath(); ctx.arc(r.x,r.y,(1-life*life)*(reduced?32:r.max)+6,0,7); ctx.stroke();
+  }
+  labels = labels.filter(l=>t-l.start<600);
+  for (const l of labels) {
+    const f = unit((t-l.start)/600), y = l.y - (reduced ? 0 : 50*Math.sqrt(f));
+    ctx.globalAlpha = 1-f**3;
+    ctx.font = '900 34px system-ui'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.lineWidth = 7; ctx.strokeStyle = '#261b57'; ctx.fillStyle = '#fff7be';
+    ctx.strokeText('+'+l.value,l.x,y); ctx.fillText('+'+l.value,l.x,y);
+  }
+  ctx.globalAlpha = 1;
+}
+function outline(i, color, width, s) {
+  const [x,y] = center(i);
+  ctx.strokeStyle = color; ctx.lineWidth = width;
+  ctx.beginPath(); ctx.roundRect(x-s*.455,y-s*.455,s*.91,s*.91,s*.12); ctx.stroke();
+}
+function draw(t) {
+  ctx.clearRect(0,0,720,720);
+  ctx.save();
+  if (recoil) {
+    const f = unit((t-recoil.start)/260);
+    const kick = Math.sin(5*Math.PI*f)*(1-f)**2*recoil.force;
+    ctx.translate(kick*.5,kick);
+    if (f===1) recoil = null;
+  }
+  const s = 720/game.n;
+  for (let i=0; i<game.board.length; i++) {
+    const [x,y] = center(i);
+    ctx.fillStyle = (i%game.n+Math.floor(i/game.n))%2 ? '#1c2340' : '#242c4c';
+    ctx.beginPath(); ctx.roundRect(x-s*.47,y-s*.47,s*.94,s*.94,s*.1); ctx.fill();
+  }
+  for (const portal of game.portals || []) {
+    for (const [i,c] of [[portal.from,'#bd80ff'],[portal.to,'#72e6ff']]) {
+      const [x,y] = center(i);
+      ctx.strokeStyle=c; ctx.lineWidth=5; ctx.beginPath(); ctx.ellipse(x,y+s*.35,s*.39,s*.1,0,0,7); ctx.stroke();
+      ctx.fillStyle=c; ctx.font='bold '+s*.16+'px sans-serif'; ctx.textAlign='left';
+      ctx.fillText(i===portal.from?'IN':'OUT',x-s*.4,y+s*.45);
+    }
+  }
+  const board = displayBoard || game.board;
+  for (let i=0; i<board.length; i++) {
+    const p = board[i];
+    if (!p) continue;
+    let [x,y] = center(i), scale = down?.i === i && !reduced ? .9 : 1;
+    if (!reduced && swapAnim && (i===swapAnim.a || i===swapAnim.b)) {
+      const [xx,yy] = center(i===swapAnim.a?swapAnim.b:swapAnim.a);
+      const f = unit((t-swapAnim.start)/150), ease = f*f*(3-2*f);
+      x += (xx-x)*ease;
+      y += (yy-y)*ease;
+      scale *= 1 + .12*Math.sin(Math.PI*f)*(i===swapAnim.a?1:-1);
+    }
+    const move = fallAnim?.items[i];
+    if (!reduced && move) {
+      const f = unit((t-fallAnim.start-move.delay)/move.duration);
+      const k = f<.82 ? (f/.82)**2 : 1+.037*Math.sin((f-.82)*Math.PI/.18);
+      if (move.warp) {
+        // A portal has two ends. Don't drag a piece diagonally across intervening cells.
+        const [entryX,entryY] = center(move.warp.from), [,exitY] = center(move.warp.to);
+        if (f<.5) { x = entryX; y = move.y+(entryY-move.y)*f*2; }
+        else y = exitY+(y-exitY)*(f-.5)*2;
+        scale *= Math.abs(2*f-1);
+      } else {
+        x += (move.x-x)*(1-k); y += (move.y-y)*(1-k);
+        if (move.clipY !== undefined && y < move.clipY + s*.5) {
+          ctx.save(); ctx.beginPath(); ctx.rect(x-s*.5,move.clipY,s,720); ctx.clip();
+          jewel(ctx,p,x,y,s*scale,t); ctx.restore(); continue;
+        }
+      }
+    }
+    jewel(ctx,p,x,y,s*scale,reduced ? 0 : t);
+  }
+  if (selected>=0) outline(selected,'#ffffff',5,s);
+  if (keyboard && !game.busy) outline(cursor,'#9adfff',3,s);
+  if (playing && !game.busy && t-lastAction>=5000) {
+    hint ??= game.possible();
+    ctx.globalAlpha = reduced ? 1 : .65+.33*Math.sin(t*.006);
+    for (const i of hint || []) outline(i,'#a9ffdd',4,s);
+    ctx.globalAlpha = 1;
+  }
+  drawEffects(t);
+  ctx.restore();
+}
+function requestDraw() {
+  clearTimeout(wakeTimer);
+  if (!raf && playing && !paused) raf = requestAnimationFrame(frame);
+}
+function frame() {
+  raf = 0;
+  if (!playing || paused) return;
+  const t = time();
+  draw(t);
+  if (swapAnim || fallAnim || particles.length || beams.length || rings.length || recoil || labels.length) requestDraw();
+  else if (!reduced && (hint || game.board.some(p => p?.slime || p?.special==='rainbow'))) {
+    wakeTimer = setTimeout(requestDraw, 44);
+  } else if (!hint && !game.busy) wakeTimer = setTimeout(requestDraw, Math.max(1,5001-(t-lastAction)));
+}
+function drawLesson() {
+  const c = $('#sample').getContext('2d');
+  c.clearRect(0,0,520,204);
+  const row = [1,0,3,0,4,4,2,0,1,3];
+  row.forEach((color,i) => {
+    const x = 52 + (i%5)*104, y = i<5 ? 50 : 154;
+    c.fillStyle = i===2 || i===7 ? '#62559f' : '#2c3155';
+    c.beginPath(); c.roundRect(x-47,y-47,94,94,13); c.fill();
+    jewel(c,{c:color},x,y,94,0);
+  });
+  c.beginPath();
+  c.moveTo(260,74); c.lineTo(260,130); c.moveTo(244,89); c.lineTo(260,74); c.lineTo(276,89);
+  c.lineCap='round'; c.lineJoin='round'; c.lineWidth=15; c.strokeStyle='#18172d'; c.stroke();
+  c.lineWidth=8; c.strokeStyle='white'; c.stroke();
+}
+function planFall() {
+  const size=720/game.n, origins=game.fallOrigins, groups=new Map();
+  function segment(i) {
+    const col=i%game.n;
+    let row=Math.floor(i/game.n);
+    while(row>0) {
+      const p=game.board[(row-1)*game.n+col];
+      if(p && (p.stone || p.slime || p.chain || p.ice)) break;
+      row--;
+    }
+    return {key:col+'-'+row,row};
+  }
+  game.board.forEach((p,i) => {
+    if (origins.has(p)) return;
+    const key = segment(i).key;
+    if (!groups.has(key)) groups.set(key,[]);
+    groups.get(key).push(i);
+  });
+  const items = game.board.map((p,i) => {
+    const from = origins.get(p);
+    if (from===i) return null;
+    const [x,y] = center(i);
+    let sx=x, sy, clipY, warp;
+    if (from!==undefined) {
+      [sx,sy]=center(from);
+      if (sx!==x) warp=game.portals?.find(v=>v.to%game.n===i%game.n && v.from%game.n===from%game.n);
+    } else {
+      const seg=segment(i), list=groups.get(seg.key);
+      sy=(seg.row-list.length+list.indexOf(i)+.5)*size;
+      clipY=seg.row*size;
+    }
+    return {x:sx,y:sy,clipY,warp,delay:(i%game.n)*8,duration:Math.min(540,160+Math.sqrt(Math.abs(y-sy)/size)*100)};
+  });
+  return {start:time(),items};
+}
+function activity() { lastAction = time(); hint = null; requestDraw(); }
+function canPlay() {
+  return playing && !paused && !game.busy && !game.dead && !(game.mode==='hard' && time()>=90000);
+}
+async function exchange(a,b) {
+  if (!canPlay()) return;
+  activity();
+  selected=-1;
+  if (!game.legal(a,b)) {
+    crystalAudio.reject();
+    toast(!game.movable(a) || !game.movable(b) ? '氷・鎖・障害物は動かせません' : '3つそろう場所に入れ替えてね');
+    return;
+  }
+  const types = [game.board[a].special,game.board[b].special];
+  const mix = types.every(t=>t==='big')?'square':types.includes('big') && types.includes('line')?'wide':'cross';
+  displayBoard = game.board.slice();
+  swapAnim = {a,b,start:time()};
+  crystalAudio.swap();
+  const active = game;
+  await active.play(a,b,async phase => {
+    if (game!==active || !playing) return;
+    if (phase==='swap') {
+      hud();
+      await wait(150);
+      if (game!==active || !playing) return;
+      displayBoard=swapAnim=null;
+    } else if (phase==='clear') {
+      effects(phase,mix);
+      hud();
+      requestDraw();
+      await wait(240);
+    } else if (phase==='fall') {
+      fallAnim = planFall();
+      effects(phase);
+      hud();
+      requestDraw();
+      await wait(Math.max(0,...fallAnim.items.filter(Boolean).map(m=>m.duration+m.delay))+20);
+      if (game===active) fallAnim=null;
+    } else if (phase==='done') {
+      effects(phase);
+      hud();
+      activity();
+    }
+  });
+  if (game!==active || !playing) return;
+  if (game.mode==='hard' && time()>=90000 && !game.won) { game.dead=true; game.reason='時間切れ！'; }
+  if (game.dead) finish();
+}
+function showPanel(id) {
+  for (const name of ['menu','result','paused']) {
+    const panel = $('#'+name);
+    panel.hidden = id !== name;
+    if (!panel.hidden) panel.scrollTop = 0;
+  }
+  $('main').classList.toggle('choosing',id==='menu');
+  canvas.inert = !!id;
+  $('#pause').disabled = !playing;
+  $('#pause').textContent = paused ? '▶' : 'Ⅱ';
+  $('#pause').setAttribute('aria-label',paused ? 'ゲームを再開' : '一時停止');
+}
+function start(mode) {
+  resetEffects();
+  game = new CrystalGame(mode);
+  window.asobiActivity?.play('crystal-pop');
+  playing=true; paused=false; clockStart=performance.now();
+  showPanel('');
+  $('#modeTag').textContent=mode.toUpperCase();
+  $('#status').textContent='隣の宝石へスワイプ、または2つを順にタップ。5秒待つとヒントが光るよ。';
+  canvas.focus({preventScroll:true});
+  hud(); updateTime(); requestDraw();
+  crystalAudio.start();
+  crystalAudio.select();
+}
+function finish() {
+  if (!playing) return;
+  playing=false;
+  clearTimeout(deadlineTimer);
+  clearTimeout(wakeTimer);
+  draw(time());
+  if (game.won) window.asobiPlayer?.record('crystal-pop','clear');
+  showPanel('result');
+  $('#resultKicker').textContent=game.won?'BRILLIANT!':'ONE MORE SPARK';
+  $('#resultTitle').textContent=game.won?'ステージクリア！':game.reason || 'チャレンジ終了';
+  const left = game.remainingObjectives();
+  const detail = game.won ? '残り '+game.moves+' 手' :
+    left ? (game.mode==='easy' ? '残りの宝箱 ' : '残りの障害物 ')+left+' 個' :
+    '目標まで '+Math.max(0,game.target-game.score).toLocaleString()+' 点';
+  $('#resultText').textContent='最大 '+maxCombo+' 連鎖  ·  '+detail;
+  $('#finalScore').textContent=game.score.toLocaleString();
+  let best=game.score;
+  try {
+    best=Math.max(best,Number(localStorage.getItem('crystal-pop-best-'+game.mode)) || 0);
+    localStorage.setItem('crystal-pop-best-'+game.mode,best);
+  } catch {}
+  $('#best').textContent=game.mode.toUpperCase()+' BEST  '+best.toLocaleString();
+  window.asobiShare?.mount($('#resultText'),'crystal-pop',[game.won?'ステージクリア！':'チャレンジ終了',game.score.toLocaleString()+' pt']);
+  crystalAudio.fanfare(game.won);
+  $('#retry').focus({preventScroll:true});
+}
+function setPause(value) {
+  if (!playing || paused===value) return;
+  down=null;
+  if (value) {
+    frozen=time();
+    if (waitState) clearTimeout(waitState.timer);
+    comboAnim?.pause();
+    crystalAudio.stop();
+    clearTimeout(wakeTimer);
+    clearTimeout(deadlineTimer);
+  } else clockStart=performance.now()-frozen;
+  paused=value;
+  showPanel(paused?'paused':'');
+  if (paused) $('#resume').focus({preventScroll:true});
+  else {
+    canvas.focus({preventScroll:true});
+    crystalAudio.start();
+    if (comboAnim?.playState==='paused') comboAnim.play();
+    scheduleWait();
+    requestDraw();
+    updateTime();
+  }
+}
+function toMenu() {
+  playing=paused=false;
+  resetEffects();
+  showPanel('menu');
+  $('#modeTag').textContent='MATCH 3';
+  $('#status').textContent='4つ以上でボムが誕生。ボム同士を交換すると、強力なミックスコンボ！';
+  drawLesson();
+  draw(0);
+}
+function point(e) {
+  const r=canvas.getBoundingClientRect();
+  const x=Math.floor((e.clientX-r.left)/r.width*game.n), y=Math.floor((e.clientY-r.top)/r.height*game.n);
+  return x>=0 && y>=0 && x<game.n && y<game.n ? y*game.n+x : -1;
+}
+function tap(i) {
+  activity();
+  if (selected===i) { selected=-1; return; }
+  if (selected>=0 && game.near(selected).includes(i)) { void exchange(selected,i); return; }
+  selected=cursor=i;
+  crystalAudio.select();
+}
+canvas.addEventListener('pointerdown', e => {
+  if (!canPlay() || down || e.button!==0 || !e.isPrimary) return;
+  const i=point(e);
+  if (i<0) return;
+  canvas.setPointerCapture(e.pointerId);
+  down={id:e.pointerId,i,x:e.clientX,y:e.clientY,step:canvas.getBoundingClientRect().width/game.n};
+  keyboard=false;
+  activity();
+});
+function swipe(e, release) {
+  if (down?.id!==e.pointerId) return;
+  const d=down, dx=e.clientX-d.x, dy=e.clientY-d.y;
+  if (!release && Math.max(Math.abs(dx),Math.abs(dy))<d.step*.4) return;
+  down=null;
+  requestDraw();
+  if (!canPlay()) return;
+  if (Math.max(Math.abs(dx),Math.abs(dy))<=d.step*.22) { tap(d.i); return; }
+  let [x,y]=game.xy(d.i);
+  if (Math.abs(dx)>Math.abs(dy)) x+=Math.sign(dx);
+  else y+=Math.sign(dy);
+  if (x>=0 && y>=0 && x<game.n && y<game.n) void exchange(d.i,y*game.n+x);
+}
+canvas.addEventListener('pointermove',e=>swipe(e,false));
+canvas.addEventListener('pointerup',e=>swipe(e,true));
+for (const type of ['pointercancel','lostpointercapture']) canvas.addEventListener(type,e=>{
+  if (down?.id===e.pointerId) { down=null; requestDraw(); }
+});
+canvas.addEventListener('keydown', e => {
+  if (!canPlay() || down) return;
+  let [x,y]=game.xy(cursor);
+  const from=cursor;
+  if (e.key==='ArrowLeft') x--;
+  else if (e.key==='ArrowRight') x++;
+  else if (e.key==='ArrowUp') y--;
+  else if (e.key==='ArrowDown') y++;
+  else if (e.key===' ' || e.key==='Enter') { if (!e.repeat) tap(cursor); }
+  else if (e.key==='Escape') selected=-1;
+  else return;
+  e.preventDefault();
+  keyboard=true;
+  cursor=Math.max(0,Math.min(game.n-1,y))*game.n+Math.max(0,Math.min(game.n-1,x));
+  if (e.shiftKey && cursor!==from && !e.repeat) void exchange(from,cursor);
+  activity();
+});
+for (const b of document.querySelectorAll('[data-mode]')) b.onclick=()=>start(b.dataset.mode);
+$('#sound').onclick=()=>{
+  const enabled=crystalAudio.toggle(playing && !paused);
+  $('#sound').textContent=enabled?'♪ ON':'♪ OFF';
+  $('#sound').setAttribute('aria-pressed',String(enabled));
+};
+$('#pause').onclick=()=>setPause(!paused);
+$('#resume').onclick=()=>setPause(false);
+$('#backMenu').onclick=toMenu;
+$('#retry').onclick=()=>start(game.mode);
+$('#choose').onclick=toMenu;
+$('#help').onclick=()=>{
+  helpPaused=playing && !paused;
+  if (helpPaused) setPause(true);
+  $('#guide').showModal();
+};
+$('#closeHelp').onclick=$('#closeHelpBottom').onclick=()=>$('#guide').close();
+$('#guide').addEventListener('close',()=>{
+  if (helpPaused && !document.hidden) setPause(false);
+  helpPaused=false;
+});
+document.addEventListener('visibilitychange',()=>{
+  if (document.hidden) {
+    if (playing) setPause(true);
+    else crystalAudio.stop();
+  }
+});
+toMenu();
