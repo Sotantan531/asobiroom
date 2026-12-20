@@ -1,4 +1,4 @@
-// Loopback test fixture, never a deployment script. Serve only the listed game
+// Loopback test fixture, never a deployment script. Serve only the listed games
 // and its shared game controls. No account, score, telemetry or service worker.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -6,6 +6,11 @@ import { extname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 const root = '/dev/refresh/';
 export const life = root + 'labs/life-jackpot/';
+export const choices = {
+  'life-jackpot': '人生スロット',
+  'baseball-jackpot': 'BASEBALL JACKPOT',
+};
+const modules = new Set([...Object.keys(choices), 'jackpot']);
 const shell = new Set([
   'asobi-runtime.js',
   'asobi-stage.css',
@@ -35,13 +40,16 @@ export async function preview(port = 0) {
     if (!['GET', 'HEAD'].includes(req.method)) return end(405);
     try {
       const path = new URL(req.url, 'http://127.0.0.1/').pathname;
-      if (path === '/' || path === life.slice(0, -1)) return end(302, '', { Location: life });
+      if (path === '/') return end(302, '', { Location: life });
       if (path === '/dev/home-library/') {
+        const nav = Object.entries(choices)
+          .map(([id, title]) => '<p><a href="' + root + 'labs/' + id + '/">' + title + '</a></p>')
+          .join('');
         return end(
           200,
-          '<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ローカル試遊</title><body><h1>ローカル試遊</h1><a href="' +
-            life +
-            '">人生スロット</a>　<a href="' +
+          '<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DEV</title><body>' +
+            nav +
+            '<a href="' +
             life +
             '?effects=1">演出一覧</a></body></html>',
           { 'Content-Type': types['.html'] },
@@ -50,9 +58,14 @@ export async function preview(port = 0) {
       const key = path.slice(root.length);
       let file;
       if (path.startsWith(root) && shell.has(key)) file = '../../' + key;
-      if (path.startsWith(life)) {
-        const name = path.slice(life.length) || 'index.html';
-        if (/^[a-z][a-z0-9-]*\.(?:js|css|html)$/.test(name)) file = 'life-jackpot/' + name;
+      if (path.startsWith(root + 'labs/')) {
+        const [, id, name, extra] = key.split('/');
+        if (modules.has(id) && extra === undefined) {
+          const entry = Object.hasOwn(choices, id);
+          if (name === undefined && entry) return end(302, '', { Location: path + '/' });
+          if (name === '' && entry) file = id + '/index.html';
+          else if (name && /^[a-z][a-z0-9-]*\.(?:js|css|html)$/.test(name)) file = id + '/' + name;
+        }
       }
       if (!file) return end(404);
       const bytes = await readFile(new URL(file, import.meta.url));

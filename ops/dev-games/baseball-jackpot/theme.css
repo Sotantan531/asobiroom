@@ -1,0 +1,46 @@
+:root {
+  --tile: linear-gradient(159deg, #193c6afa, #081b3afa 74%);
+}
+#intro .playpanel {
+  background: repeating-linear-gradient(90deg, #fff0 0 19px, #d7e7ff08 19px 21px), var(--tile);
+  border-top: 4px solid #ff4a52;
+}
+#machine {
+  background: linear-gradient(165deg, #e0524a 0%, #831b2d 9%, #173960 9.5%, #07152c 69%);
+}
+.option > .badge {
+  background: radial-gradient(ellipse at 38% 20%, #ee5a52, #9f172d);
+  color: #fff2cc;
+  border-color: #ffde8081;
+}
+#battle {
+  border-color: #f5d79e;
+}
+#counter {
+  transform: skew(-5deg);
+  background: #a01630;
+  color: #fff3d5;
+}
+#call[data-tier='2'] {
+  background: linear-gradient(145deg, #8a1d32, #4f0e25);
+}
+#meter > div:first-child b {
+  font-size: clamp(13px, 3.8vw, 20px);
+}
+#body .score {
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+}
+.score b {
+  color: var(--gold);
+}
+.score em {
+  font-style: normal;
+  color: #ace7ff;
+}
+@media (max-height: 360px) {
+  #meter > div:first-child b {
+    font-size: 12px;
+  }
+}

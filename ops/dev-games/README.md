@@ -39,3 +39,12 @@ CHROMIUM=/usr/bin/chromium node ops/dev-games/test-story.mjs
 ### 記録の扱い
 
 旧版の `/dev/life-jackpot/` は別の配信元で動きます。図鑑のキー `asobiroom.life-jackpot.jobs.v1` は共通ですが、ブラウザは配信元ごとに保存内容を分離します。旧版の記録の転送や削除は行いません。共有 DEV で始めた途中の人生は、同じ端末・同じブラウザから再開できます。
+
+## BASEBALL JACKPOT
+
+公開試作 `dev/baseball-jackpot` の `fe22315` をもとに、共有DEVの `/dev/refresh/labs/baseball-jackpot/` で動かす構成にしました。旧版の保存先や専用Workerは変更していません。
+
+- `league.js` は練習、16シーズン、勝負の9打席、ドラフトと海外挑戦を扱います。 `preview.js` は練習別の予想勝率を、通常・FEVER・フリーズ・相手の目標・最後の一打の分布から求めます。予想は実際の抽選や結果に影響しません。
+- `batter.js` と `stadium.js` は球場、スイング、打球、捕球、選手カードの描画を担当します。 `organ.js` で球場のオルガン、打音、歓声を組み立てます。
+- 共通の `jackpot/` で進行、音量、入力、保存を管理し、 `life-jackpot/` のリールと抽選を利用します。画面を閉じる前に出目と成績が決まり、スロー再生は抽選も再集計もしません。
+- 予想値や勝敗の検査は `node ops/dev-games/test-baseball.mjs`、PCと縦横のプレイは `CHROMIUM=/usr/bin/chromium node ops/dev-games/test-cabinets.mjs baseball-jackpot` で再現できます。
