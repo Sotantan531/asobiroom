@@ -83,7 +83,8 @@ h1 > span { color: var(--lilac) }
   box-shadow: 0 22px 55px #0005, inset 0 1px #ffffff36;
 }
 canvas { display: block; width: 100% }
-#board { height: 100%; border-radius: 14px; touch-action: none; background: #101227 }
+/* Size from the square canvas, independent of the grid item’s frame padding in WebKit. */
+#board { height: auto; border-radius: 14px; touch-action: none; background: #101227 }
 #combo, #toast { position: absolute; pointer-events: none; text-align: center; opacity: 0 }
 #combo {
   inset: 36% 0 auto; font-size: 10cqi; font-weight: 900; line-height: 1.1;
