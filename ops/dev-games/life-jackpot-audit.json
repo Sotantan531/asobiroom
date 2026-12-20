@@ -6,10 +6,10 @@
   "source": "dev/life-jackpot@6265847",
   "verifiedPreview": {
     "path": "/dev/refresh/labs/life-jackpot/",
-    "gameTree": "a24491357eeafb18867d7df4ec56ff9574d2a9f8",
-    "bundle": "993c6fb9d6cee1aba0bdd38fb734b6dd13509af1e169feede19c97c5f13f9d5f",
-    "version": 166,
-    "revision": "80fa08d9119a7b5516a7220af3baaf017bc45639"
+    "gameTree": "cdcb24a4f6d1954344768721956501c8a56d9d9d",
+    "bundle": "78abdf7b03906e624a3c15b08387732e6836ef920594c3d31b553b0786656bb6",
+    "version": 167,
+    "revision": "b4b74542c3cb430c80e4e8720547fc4de9992456"
   },
   "checks": [
     {
@@ -29,6 +29,18 @@
       "status": "PASS",
       "relevance": "blocking",
       "evidence": "test-life-motion.mjs で480回の自動・手動・一括停止。ゲームのポーズ中は時計と音声の経過が停止。"
+    },
+    {
+      "item": "なぞり停止・音の重なり",
+      "status": "PASS",
+      "relevance": "blocking",
+      "evidence": "test-life-sweep.mjs で全順列720通り、4,320回転。test-life-touch.mjs で6画面条件のタッチ・ドラッグ・数字キー入力と中断復帰。6リール同時昇格での連続発音を調整し、発音上限による欠落が0。共有の野球とダンジョンも test-cabinets.mjs で各3条件を再確認。"
+    },
+    {
+      "item": "回転中のレイアウト",
+      "status": "PASS",
+      "relevance": "blocking",
+      "evidence": "Chromiumで356寸法・13場面・2条件を指定して測定。別に test-life-layout.mjs で実際のプレイ中に21寸法で13場面を検査。5pxのボタン押下表現を分けて測り、リールの位置、入試5科目の表示領域、再挑戦を確認。"
     },
     {
       "item": "演出一覧",
