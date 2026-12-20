@@ -130,7 +130,11 @@
         display: none !important;
       }
     </style>
-  </head>
+  <link rel="stylesheet" href="/asobi-stage.css?v=room1">
+<script src="/asobi-runtime.js?v=room1" data-game="homerun-impact"></script>
+<script defer src="/asobi-guides.js?v=room1"></script>
+<script defer src="/asobi-controls.js?v=room1"></script>
+</head>
   <body>
     <header>
       <a class="brand" href="/" aria-label="asobiroom ホームへ戻る"
@@ -443,7 +447,7 @@
     <script src="/asobi-player.js?v=perf20261208"></script>
     <script src="/asobi-activity.js?v=perf20261208"></script>
     <script type="module">
-      import('/homerun/game.js?v=20261220c').catch(() => {
+      import('/homerun/game.js?v=20261220room').catch(() => {
         const message = document.getElementById('error');
         message.hidden = false;
         message.textContent = '読み込みが完了しませんでした。接続を確認して、ページを再読み込みしてください。';

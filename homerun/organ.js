@@ -1,3 +1,4 @@
+const playClock = globalThis.AsobiRoom?.clock ?? globalThis;
 // Bat, ball, organ and stands. All short voices share one audio clock;
 // only the active game schedules music. A pause cancels queued notes too.
 export function ballparkAudio(options) {
@@ -23,8 +24,8 @@ export function ballparkAudio(options) {
         limiter.threshold.value = -13;
         limiter.knee.value = 10;
         limiter.ratio.value = 5;
-        main.connect(limiter).connect(ctx.destination);
-        organ.connect(main);
+        main.connect(limiter).connect((globalThis.AsobiRoom?.output(ctx, 'master') ?? ctx.destination));
+        organ.connect(globalThis.AsobiRoom?.output(ctx, 'music', main) ?? main);
         keys = ctx.createPeriodicWave(
           new Float32Array(9),
           Float32Array.from([0, 0.85, 0.41, 0.23, 0.38, 0.12, 0.08, 0.03, 0.1]),
@@ -63,11 +64,11 @@ export function ballparkAudio(options) {
     if (running && options.music && options.volume && !options.muted) {
       if (!timer) {
         next = context.currentTime + 0.035;
-        timer = setInterval(schedule, 64);
+        timer = playClock.setInterval(schedule, 64);
         schedule();
       }
     } else if (timer) {
-      clearInterval(timer);
+      playClock.clearInterval(timer);
       timer = null;
       stop('music');
     }
@@ -83,7 +84,7 @@ export function ballparkAudio(options) {
     gain.setValueAtTime(0.00001, time);
     gain.linearRampToValueAtTime(level, time + attack);
     gain.exponentialRampToValueAtTime(0.00001, time + duration);
-    const target = music ? organ : main;
+    const target = music ? organ : (globalThis.AsobiRoom?.output(context, 'effects', main) ?? main);
     out.connect(env);
     if (pan && context.createStereoPanner) {
       const p = context.createStereoPanner();

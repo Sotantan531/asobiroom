@@ -1,3 +1,4 @@
+const playClock = globalThis.AsobiRoom?.clock ?? globalThis;
 import { createImpactFX } from '../homerun-fx.js?v=20261220c';
 import { BALL_TYPES, createBallDeck, scoreShot } from '../homerun-records.js?v=20261118sports';
 import {
@@ -26,7 +27,7 @@ import { openPark, VENUES, dimensions } from './park.js?v=20261220c';
 import { createClub } from './club.js?v=20261220';
 import { display } from './display.js?v=20261220c';
 import { director } from './lens.js?v=20261220';
-import { ballparkAudio } from './organ.js?v=20261220';
+import { ballparkAudio } from './organ.js?v=20261220room';
 import { highlights } from './highlights.js?v=20261220';
 import { scorebook, drawShotReview, contactFeedback } from './scorebook.js?v=20261220';
 // Prefer the game's original Three build. The site's vendored Three copy
@@ -162,7 +163,7 @@ function phase(next) {
   state = stage.dataset.phase = next;
 }
 function schedule() {
-  if (!raf && !document.hidden && !paused) raf = requestAnimationFrame(frame);
+  if (!raf && !document.hidden && !paused) raf = playClock.requestAnimationFrame(frame);
 }
 function releaseDrag() {
   if (drag && input.hasPointerCapture?.(drag.id)) input.releasePointerCapture(drag.id);
@@ -171,7 +172,7 @@ function releaseDrag() {
 function pause() {
   paused = true;
   if (raf) {
-    cancelAnimationFrame(raf);
+    playClock.cancelAnimationFrame(raf);
     raf = 0;
   }
   releaseDrag();
@@ -229,7 +230,7 @@ $('leave').onclick = () => {
   title();
 };
 function interrupt() {
-  if (live() && !document.querySelector('dialog[open]')) openOptions();
+  if (live() && !playClock.paused && !document.querySelector('dialog[open]')) openOptions();
   else pause();
 }
 document.addEventListener('visibilitychange', () => (document.hidden ? interrupt() : resume()));
@@ -575,7 +576,7 @@ input.addEventListener('pointerup', (e) => {
   if (e.pointerId !== drag?.id) return;
   move(e);
   drag = null;
-  swing(e.timeStamp);
+  swing(playClock.stamp?.(e.timeStamp) ?? e.timeStamp);
 });
 for (const name of ['pointercancel', 'lostpointercapture'])
   input.addEventListener(name, (e) => {
@@ -604,7 +605,7 @@ document.addEventListener('keydown', (e) => {
   if (!ready()) return;
   if (e.code === 'Space') {
     e.preventDefault();
-    if (!e.repeat) swing(e.timeStamp);
+    if (!e.repeat) swing(playClock.stamp?.(e.timeStamp) ?? e.timeStamp);
     return;
   }
   if (e.key.startsWith('Arrow')) {
@@ -1194,3 +1195,6 @@ resetDefense();
 resize();
 $('start').disabled = false;
 write('start', '打席に立つ');
+
+globalThis.AsobiRoom?.connect({ active: live });
+document.addEventListener('asobi:pause', releaseDrag);
