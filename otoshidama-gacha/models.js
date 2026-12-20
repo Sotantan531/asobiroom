@@ -1,5 +1,9 @@
-import * as T from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 import { denominations } from './money.js?v=20261220';
+import { brilliant } from './brilliant.js?v=20261220';
+// Keep the established version and use the site's local copy if the CDN fails.
+const T = await import('https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js').catch(
+  () => import('../billiards/vendor/three.module.min.js'),
+);
 export { denominations };
 export { T };
 const mat = (color, metalness = 0, roughness = 0.58) =>
@@ -26,7 +30,7 @@ function print(g, w, h, d, bg, title, sub = '', kind = 'paper', x = 0, y = 0, z 
   const c = document.createElement('canvas');
   c.width = 768;
   c.height = 480;
-  const a = c.getContext('2d');
+  const a = c.getContext('2d', { willReadFrequently: true });
   a.fillStyle = bg;
   a.fillRect(0, 0, 768, 480);
   a.strokeStyle = '#9f8157';
@@ -90,7 +94,7 @@ function texture(w, h, paint, key = null) {
     const ratio = Math.min(1, 1024 / Math.max(w, h));
     c.width = Math.round(w * ratio);
     c.height = Math.round(h * ratio);
-    const a = c.getContext('2d');
+    const a = c.getContext('2d', { willReadFrequently: true });
     if (!a) throw Error('Canvas 2D unavailable');
     a.scale(c.width / w, c.height / h);
     paint(a, w, h);
@@ -337,26 +341,6 @@ function sheetGeo(w, h, curve = 0.045, nx = 12, ny = 16) {
 function surface(g, w, h, tx, color, z, curve = 0.04, side = T.FrontSide) {
   let m = new T.MeshStandardMaterial({ map: tx || null, color: tx ? '#ffffff' : color, side, roughness: 0.84 });
   return mesh(g, sheetGeo(w, h, curve), m, 0, 0, z);
-}
-function paperFold(g, pts, width, c) {
-  const geom = new T.BufferGeometry(),
-    v = [],
-    uv = [],
-    idx = [];
-  for (let i = 0; i < pts.length; i++) {
-    const [x, y, z] = pts[i];
-    v.push(x - width / 2, y, z, x + width / 2, y, z);
-    uv.push(0, i / (pts.length - 1), 1, i / (pts.length - 1));
-    if (i) {
-      let b = (i - 1) * 2;
-      idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
-    }
-  }
-  geom.setAttribute('position', new T.Float32BufferAttribute(v, 3));
-  geom.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
-  geom.setIndex(idx);
-  geom.computeVertexNormals();
-  return mesh(g, geom, new T.MeshStandardMaterial({ color: c, side: T.DoubleSide, roughness: 0.89 }));
 }
 function faceBox(g, w, h, d, front, back, color, x = 0, y = 0, z = 0) {
   const geo = new T.BoxGeometry(w, h, d);
@@ -719,7 +703,7 @@ function cashModel(g, item) {
       p.add(layers);
       note(p, 10000);
       p.children.at(-1).position.z += depth / 2 + 0.01;
-      const band = box(p, 0.36, 1.2, depth + 0.025, '#e5dbc3', -0.27, 0, 0);
+      box(p, 0.36, 1.2, depth + 0.025, '#e5dbc3', -0.27, 0, 0);
       labelFace(p, 0.32, 0.35, String(stackNotes), '遊戯用', '#eee5d0', -0.27, 0, depth / 2 + 0.025);
       p.userData.fan = { pos: p.position.clone(), rot: 0 };
     }
@@ -1232,7 +1216,7 @@ function personModel(g, item, cat = false) {
       [0.15, 0.13, 0.105, 0.085],
       c,
     );
-    let shoe = rounded(g, 0.21, 0.14, 0.38, 0.06, bronze ? c : '#312f2b', side * 0.15, -1.07, 0.08, metal);
+    rounded(g, 0.21, 0.14, 0.38, 0.06, bronze ? c : '#312f2b', side * 0.15, -1.07, 0.08, metal);
   }
   form(
     g,
@@ -1336,27 +1320,41 @@ function goldBar(g) {
     for (let k = 0; k < 4; k++) {
       let a = j * 4 + k,
         b = j * 4 + ((k + 1) % 4);
-      ix.push(a, b, b + 4, a, b + 4, a + 4);
+      ix.push(a, b + 4, b, a, a + 4, b + 4);
     }
-  ix.push(0, 2, 1, 0, 3, 2, 12, 13, 14, 12, 14, 15);
+  ix.push(0, 1, 2, 0, 2, 3, 12, 14, 13, 12, 15, 14);
   const ge = new T.BufferGeometry();
   ge.setAttribute('position', new T.Float32BufferAttribute(v, 3));
   ge.setIndex(ix);
   const flat = ge.toNonIndexed();
   flat.computeVertexNormals();
   ge.dispose();
-  mesh(
-    g,
-    flat,
-    new T.MeshStandardMaterial({ color: '#dcb34b', metalness: 0.87, roughness: 0.28, side: T.DoubleSide }),
-  );
+  mesh(g, flat, new T.MeshStandardMaterial({ color: '#dcb34b', metalness: 0.87, roughness: 0.28 }));
   const tx = texture(
     800,
     360,
     (a, w, h) => {
-      a.fillStyle = '#dcb34b';
+      const sheen = a.createLinearGradient(52, -80, 733, 438);
+      for (const [t, shade] of [
+        [0, '#b17a27'],
+        [0.15, '#f1c459'],
+        [0.32, '#fff1a5'],
+        [0.5, '#eec560'],
+        [0.76, '#cf9738'],
+        [1, '#ffe090'],
+      ])
+        sheen.addColorStop(t, shade);
+      a.fillStyle = sheen;
       a.fillRect(0, 0, w, h);
-      a.fillStyle = '#80611f';
+      grain(a, w, h, 8619);
+      a.strokeStyle = '#865818ad';
+      a.lineWidth = 3;
+      a.beginPath();
+      a.roundRect(30, 26, 740, 308, 14);
+      a.stroke();
+      a.shadowColor = '#ffe7a4';
+      a.shadowOffsetY = 2;
+      a.fillStyle = '#704413';
       a.textAlign = 'center';
       a.font = 'bold 49px serif';
       a.fillText('ASOBIROOM', 400, 100);
@@ -1392,12 +1390,12 @@ function acornModel(g) {
     [0.15, 0.42],
     [0, 0.43],
   ].map(([x, y]) => new T.Vector2(x, y));
-  const o = mesh(
+  mesh(
     g,
     new T.LatheGeometry(p, 48),
     new T.MeshPhysicalMaterial({ color: '#92532b', roughness: 0.42, clearcoat: 0.24 }),
   );
-  const cap = loft(
+  loft(
     g,
     [
       [0.1, 0.43, 0.43],
@@ -1408,8 +1406,7 @@ function acornModel(g) {
     ],
     '#ad9576',
   );
-  const rr = rng(92),
-    geo = new T.SphereGeometry(0.055, 10, 7),
+  const geo = new T.SphereGeometry(0.055, 10, 7),
     ma = mat('#a68b6b'),
     inst = new T.InstancedMesh(geo, ma, 96),
     obj = new T.Object3D();
@@ -1454,7 +1451,7 @@ function spinyLobster(g) {
   for (let i = 0; i < 6; i++) {
     let y = -0.3 - i * 0.18,
       r = 0.31 - i * 0.021;
-    const seg = loft(
+    loft(
       g,
       [
         [y - 0.14, r * 0.78, r * 0.6],
@@ -1695,8 +1692,7 @@ function detailedReceipt(g, item) {
 }
 function modernCar(g) {
   const red = '#a82932',
-    glass = '#27363d',
-    black = '#262a29';
+    glass = '#27363d';
   const sections = [
     [-1.28, 0.18, 0.1, -0.12],
     [-1.12, 0.47, 0.16, -0.12],
@@ -1739,7 +1735,7 @@ function modernCar(g) {
   roof.position.set(-0.23, 0.45, 0);
   for (let x of [-0.83, 0.81])
     for (let z of [-0.53, 0.53]) {
-      let wheel = mesh(g, new T.TorusGeometry(0.235, 0.08, 16, 48), mat('#202325', 0, 0.88), x, -0.2, z);
+      mesh(g, new T.TorusGeometry(0.235, 0.08, 16, 48), mat('#202325', 0, 0.88), x, -0.2, z);
       let hub = cyl(g, 0.173, 0.173, 0.105, '#879197', x, -0.2, z, 0.75);
       hub.rotation.x = Math.PI / 2;
       for (let i = 0; i < 5; i++) {
@@ -1858,7 +1854,7 @@ function jetModel(g) {
       o.position.set(-0.9 + j * 0.15, 0.04, sign * 0.244);
     }
   }
-  let tail = form(
+  form(
     g,
     [
       [-1.34, 0.13],
@@ -1884,7 +1880,7 @@ function fossilModel(g) {
     let x = -1.1 + i * 0.13,
       y = 0.17 + 0.24 * Math.sin(i * 0.19);
     pts.push([x, y, 0]);
-    const vertebra = ball(g, 0.075, bone, x, y, 0, [1.1, 0.8, 0.9]);
+    ball(g, 0.075, bone, x, y, 0, [1.1, 0.8, 0.9]);
     if (i > 3 && i < 12)
       for (let side of [-1, 1])
         tube(
@@ -2562,7 +2558,6 @@ export function model(item) {
   const paper = (bg = '#fff0d0', sub = 'ASOBIROOM') => print(g, 2, 1.3, 0.055, bg, n, sub);
   const gold = '#d9ad45',
     white = '#fff5e5',
-    red = '#b93636',
     black = '#222b36';
   switch (k) {
     case 'empty':
@@ -2841,7 +2836,7 @@ export function model(item) {
         [0.04, 0.29, 0.36, 0.32, 0.28, 0.27, 0.28],
         '#718398',
       );
-      let cuff = loft(
+      loft(
         g,
         [
           [0.73, 0.27, 0.14, -0.23],
@@ -2961,39 +2956,9 @@ export function model(item) {
     case 'beef':
       marbledSteak(g);
       break;
-    case 'diamond': {
-      const vs = [],
-        faces = [],
-        n = 12;
-      for (let i = 0; i < n; i++) {
-        let a = (i * Math.PI * 2) / n;
-        vs.push(0.72 * Math.cos(a), 0, 0.72 * Math.sin(a));
-        vs.push(0.43 * Math.cos(a + 0.13), 0.39, 0.43 * Math.sin(a + 0.13));
-      }
-      vs.push(0, -0.92, 0, 0, 0.39, 0);
-      for (let i = 0; i < n; i++) {
-        let a = 2 * i,
-          b = 2 * ((i + 1) % n);
-        faces.push(a, b, 2 * n, a, a + 1, b, a + 1, b + 1, b, a + 1, 2 * n + 1, b + 1);
-      }
-      const ge = new T.BufferGeometry();
-      ge.setAttribute('position', new T.Float32BufferAttribute(vs, 3));
-      ge.setIndex(faces);
-      ge.computeVertexNormals();
-      mesh(
-        g,
-        ge,
-        new T.MeshPhysicalMaterial({
-          color: '#c2effb',
-          metalness: 0.18,
-          roughness: 0.1,
-          clearcoat: 1,
-          flatShading: true,
-          side: T.DoubleSide,
-        }),
-      );
+    case 'diamond':
+      g.add(brilliant(T));
       break;
-    }
     case 'cat':
     case 'person':
       personModel(g, item, k === 'cat');
@@ -3033,7 +2998,7 @@ export function model(item) {
       break;
     }
     case 'machine': {
-      const base = rounded(g, 1.65, 0.28, 1.12, 0.13, '#33434c', 0, -0.76, 0, 0.5);
+      rounded(g, 1.65, 0.28, 1.12, 0.13, '#33434c', 0, -0.76, 0, 0.5);
       for (let i = 0; i < 3; i++) {
         let a = tor(g, 0.73 - i * 0.1, 0.065, '#a4c8d2', 0, 0.12, 0, 0.72);
         a.rotation.y = i * 0.45;
@@ -3083,7 +3048,7 @@ export function model(item) {
       }
       const arm = box(g, 1.63, 0.14, 0.3, '#62605b', 0.04, 0.49, 0, 0.55);
       arm.rotation.z = 0.16;
-      let head = form(
+      form(
         g,
         [
           [0.61, 0.53],
@@ -3126,7 +3091,7 @@ export function model(item) {
         [0.26, 0.86],
         [0.18, 0.88],
       ].map(([x, y]) => new T.Vector2(x, y));
-      const o = mesh(
+      mesh(
         g,
         new T.LatheGeometry(p, 64),
         new T.MeshPhysicalMaterial({
@@ -3260,7 +3225,6 @@ export function newYearRoom() {
   const b = (w, h, d, x, y, z, m = woodM) => mesh(sc, new T.BoxGeometry(w, h, d), m, x, y, z);
   const dark = mat('#493126'),
     edge = mat('#4f6149'),
-    cream = mat('#d2c7af'),
     lacquer = mat('#5b2421', 0.18, 0.26);
   b(12, 0.2, 12, 0, -0.17, -2, dark);
   for (let x = -5; x < 6; x += 2)

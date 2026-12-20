@@ -778,7 +778,7 @@ const loadHint = setTimeout(() => {
   };
 }, 5000);
 try {
-  const scene = await import('./showcase.js?v=20261220');
+  const scene = await import('./showcase.js?v=20261220b');
   moneyArtwork = scene.moneyArtwork;
   if (phase === 'loading') display = scene.createShowcase(host, $('room-view'), lost, fallback, wake);
 } catch (e) {

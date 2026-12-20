@@ -1,4 +1,5 @@
-import { T, envelope, model, dispose, moneyArtwork, newYearRoom } from './models.js?v=20261220';
+import { PaperStage } from './paper-stage.js?v=20261220';
+import { T, envelope, model, dispose, moneyArtwork, newYearRoom } from './models.js?v=20261220b';
 
 export { moneyArtwork };
 const clamp = (t) => Math.min(1, Math.max(0, t));
@@ -42,8 +43,7 @@ function fitRoom(room) {
   }
 }
 
-export function createShowcase(host, backdrop, failed, empty, refresh) {
-  const canvas = document.createElement('canvas');
+function hardware(canvas) {
   const context = canvas.getContext('webgl2', { alpha: true, antialias: true });
   if (!context) throw Error('WebGL2 unavailable');
   const renderer = new T.WebGLRenderer({ canvas, context, alpha: true, antialias: true });
@@ -52,8 +52,16 @@ export function createShowcase(host, backdrop, failed, empty, refresh) {
   renderer.outputColorSpace = T.SRGBColorSpace;
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
-  host.append(canvas);
-  const scene = new T.Scene();
+  let envMap;
+  try {
+    envMap = lighting(renderer);
+  } catch (error) {
+    renderer.dispose();
+    throw error;
+  }
+  return { renderer, envMap };
+}
+function lighting(renderer) {
   const pmrem = new T.PMREMGenerator(renderer),
     room = new T.Scene();
   room.background = new T.Color('#8d8790');
@@ -74,16 +82,33 @@ export function createShowcase(host, backdrop, failed, empty, refresh) {
   // the intended 128px per face, then convolve this explicit cubemap.
   const cube = new T.WebGLCubeRenderTarget(128, { type: T.HalfFloatType });
   const probe = new T.CubeCamera(0.1, 100, cube);
-  probe.update(renderer, room);
-  const envMap = pmrem.fromCubemap(cube.texture);
-  cube.dispose();
-  scene.environment = envMap.texture;
-  scene.environmentIntensity = 1.05;
-  for (const o of room.children) {
-    o.geometry.dispose();
-    o.material.dispose();
+  try {
+    probe.update(renderer, room);
+    return pmrem.fromCubemap(cube.texture);
+  } finally {
+    cube.dispose();
+    dispose(room);
+    pmrem.dispose();
   }
-  pmrem.dispose();
+}
+function software() {
+  return { renderer: new PaperStage(T, document.createElement('canvas')), envMap: null };
+}
+
+export function createShowcase(host, backdrop, failed, empty, refresh) {
+  let driver;
+  try {
+    driver = hardware(document.createElement('canvas'));
+  } catch {
+    driver = software();
+  }
+  let { renderer, envMap } = driver;
+  let canvas = renderer.domElement,
+    recovery = null;
+  host.append(canvas);
+  const scene = new T.Scene();
+  scene.environment = envMap?.texture || null;
+  scene.environmentIntensity = 1.05;
   const camera = new T.PerspectiveCamera(37, 1, 0.1, 50);
   camera.position.z = 6.65;
   scene.add(new T.HemisphereLight('#ffecca', '#826b7d', 1.39));
@@ -278,6 +303,14 @@ export function createShowcase(host, backdrop, failed, empty, refresh) {
   // of contrast on the room background. Recheck after context restoration.
   function checkCurrency(id) {
     if (lost || !reward || !lookingAtMoney || verified.has(id)) return;
+    if (!renderer.isWebGLRenderer) {
+      if (renderer.visible()) verified.add(id);
+      else {
+        clearPrize();
+        empty();
+      }
+      return;
+    }
     const previous = renderer.getRenderTarget();
     const target = new T.WebGLRenderTarget(96, 96, { depthBuffer: true });
     try {
@@ -300,9 +333,65 @@ export function createShowcase(host, backdrop, failed, empty, refresh) {
     }
   }
   const observer = new ResizeObserver(resize);
+  // Keep the current draw, rotations and the exact flap pose across
+  // context changes. Rebuilding the environment must never reroll a prize.
+  function switchDriver(next) {
+    const old = renderer,
+      previous = envMap,
+      surface = canvas;
+    surface.removeEventListener('webglcontextlost', onLost);
+    ({ renderer, envMap } = next);
+    canvas = renderer.domElement;
+    scene.environment = envMap?.texture || null;
+    if (renderer.isWebGLRenderer) canvas.addEventListener('webglcontextlost', onLost);
+    surface.replaceWith(canvas);
+    // Wait until Three has finished dispatching the context-loss event.
+    queueMicrotask(() => {
+      if (old.isWebGLRenderer) {
+        // Release Three's listeners on the shared geometries *before*
+        // another context can own them. dispose() only releases GPU
+        // allocations. It preserves the arrays and the print canvases.
+        dispose(scene);
+        dispose(interior.scene);
+      }
+      previous?.dispose();
+      old.dispose();
+    });
+    verified.clear();
+    width = height = 0;
+    resize();
+    paint();
+    refresh();
+  }
+  function restore() {
+    if (lost || !recovery) return;
+    const target = recovery;
+    recovery = null;
+    let next;
+    try {
+      next = hardware(target);
+    } catch {
+      // Keep CPU rendering if the browser cannot recreate all GL resources.
+      return;
+    }
+    switchDriver(next);
+  }
   function onLost(e) {
     e?.preventDefault();
     if (lost) return;
+    if (renderer.isWebGLRenderer) {
+      try {
+        const next = software();
+        if (e) {
+          recovery = canvas;
+          recovery.addEventListener('webglcontextrestored', restore, { once: true });
+        }
+        switchDriver(next);
+        return;
+      } catch {
+        // Canvas creation can also be disabled by a browser policy.
+      }
+    }
     lost = true;
     clearTimeout(roomTimer);
     observer.disconnect();
@@ -310,20 +399,27 @@ export function createShowcase(host, backdrop, failed, empty, refresh) {
     failed();
   }
   function disposeAll() {
+    lost = true;
     observer.disconnect();
     clearTimeout(roomTimer);
+    recovery?.removeEventListener('webglcontextrestored', restore);
+    recovery = null;
     canvas.removeEventListener('webglcontextlost', onLost);
     dispose(scene);
     dispose(interior.scene);
-    envMap.dispose();
+    envMap?.dispose();
     renderer.dispose();
     canvas.remove();
     roomImage.remove();
   }
-  canvas.addEventListener('webglcontextlost', onLost);
+  if (renderer.isWebGLRenderer) canvas.addEventListener('webglcontextlost', onLost);
   observer.observe(host);
   observer.observe(backdrop);
   resize();
+  if (lost) {
+    disposeAll();
+    throw Error('Canvas unavailable');
+  }
   function angles() {
     return { spin: reward?.rotation.y || 0, tip: reward?.rotation.x || 0 };
   }
