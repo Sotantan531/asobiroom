@@ -1,6 +1,6 @@
 import { initial, legal, flips, move, counts, levelLabel, choose } from './rules.js?v=20261220';
 import { coord, sideName, sequence } from './motion.js?v=20261220';
-import { createViewer } from './viewer.js?v=20261220';
+import { createViewer } from './viewer.js?v=20261220b';
 import { createSound } from './sound.js?v=20261220';
 import { online } from './online.js?v=20261220';
 

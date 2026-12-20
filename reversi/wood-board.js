@@ -1,4 +1,6 @@
-import * as T from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
+const T = await import('https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js').catch(
+  () => import('../billiards/vendor/three.module.min.js'),
+);
 import { surface, makeShadow } from './surface.js?v=20261220';
 import { spot, half, pose } from './motion.js?v=20261220';
 
@@ -157,11 +159,11 @@ function lacquer() {
   });
 }
 
-export function createTable(canvas, art, failed) {
+export function createTable(canvas, art) {
   const gl =
     canvas.getContext('webgl2', { antialias: true, alpha: true }) ||
-    canvas.getContext('webgl', { antialias: true, alpha: true });
-  if (!gl) throw Error('WebGL unavailable');
+    (Number(T.REVISION) < 163 && canvas.getContext('webgl', { antialias: true, alpha: true }));
+  if (!gl) return null;
   const renderer = new T.WebGLRenderer({ canvas, context: gl, alpha: true, antialias: true });
   renderer.setClearColor(0, 0);
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75));
@@ -248,10 +250,8 @@ export function createTable(canvas, art, failed) {
     discs.instanceMatrix.needsUpdate = shades.instanceMatrix.needsUpdate = true;
     renderer.render(scene, camera);
   }
-  canvas.addEventListener('webglcontextlost', failed);
   function dispose() {
     disposed = true;
-    canvas.removeEventListener('webglcontextlost', failed);
     for (const mesh of table.children) {
       mesh.geometry.dispose();
       mesh.material.map?.dispose();

@@ -92,3 +92,52 @@ replay(
   1,
 );
 console.log('Reversi: 20 levels, 8200 depth-6 positions, eight rays, disc clearance, 1152 picks and 2 matches OK');
+
+// An arbitrary point on the circular rim of the 3D piece has to project
+// onto the corresponding two-dimensional ellipse at every tilt.
+import { discAxis, section } from './lens.js';
+let checked = 0;
+for (const [pitch, yaw] of [
+  [1.224, 0],
+  [Math.PI / 2, 0],
+  [0.836, -0.217],
+]) {
+  const view = projection(390, 455, pitch, yaw);
+  for (const i of [0, 7, 27, 56, 63]) {
+    const [x, z] = spot(i);
+    for (let ray = 0; ray < 8; ray++) {
+      const dx = Math.cos((ray * Math.PI) / 4),
+        dz = Math.sin((ray * Math.PI) / 4);
+      for (const tilt of [0, 0.24, Math.PI / 2, 2.12, Math.PI]) {
+        const y = 0.19 + 0.54 * Math.sin(tilt);
+        const axis = discAxis(view, x, z, y, dx, dz, tilt);
+        if (tilt === 0 || tilt === Math.PI) assert.equal(axis.front, tilt === 0 ? 1 : -1);
+        for (const h of [0, 0.077, -0.077]) {
+          const r = h === 0 ? 0.41 : 0.396;
+          const rim = section(view, axis, h, r);
+          const a = Math.cos(rim.angle),
+            b = Math.sin(rim.angle);
+          assert(Number.isFinite(rim.major) && rim.minor >= 0 && rim.major >= rim.minor);
+          for (let j = 0; j < 20; j++) {
+            const theta = (j * Math.PI) / 10;
+            const normal = h * Math.sin(tilt) + r * Math.cos(theta) * Math.cos(tilt);
+            const cross = r * Math.sin(theta);
+            const [px, py] = view.xy(
+              x + normal * dx - cross * dz,
+              z + normal * dz + cross * dx,
+              y + h * Math.cos(tilt) - r * Math.cos(theta) * Math.sin(tilt),
+            );
+            const u = px - rim.x,
+              v = py - rim.y;
+            const along = a * u + b * v,
+              across = -b * u + a * v;
+            if (rim.minor < 0.00001) assert(Math.abs(across) < 0.00001 && Math.abs(along) <= rim.major + 0.00001);
+            else assert(Math.abs((along / rim.major) ** 2 + (across / rim.minor) ** 2 - 1) < 1e-6);
+            checked++;
+          }
+        }
+      }
+    }
+  }
+}
+console.log('PASS ' + checked + ' lacquer rim positions, 8 axes and 3 camera views');

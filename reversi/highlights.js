@@ -1,3 +1,4 @@
+import { discAxis, section } from './lens.js?v=1';
 import { spot, smooth, half } from './motion.js?v=20261220';
 const tau = Math.PI * 2;
 function star(a, x, y, r, tilt = 0) {
@@ -29,10 +30,9 @@ export function highlights(canvas) {
     a.clearRect(0, 0, w, h);
     function ring(i, r, stroke, color, y = 0, fill) {
       const [x, z] = spot(i);
-      const [px, py] = xy(x, z, y),
-        size = xy(x + r, z, y)[0] - px;
+      const disc = section(view, discAxis(view, x, z, y), 0, r);
       a.beginPath();
-      a.ellipse(px, py, Math.abs(size), Math.abs(size) * s, 0, 0, tau);
+      a.ellipse(disc.x, disc.y, disc.major, disc.minor, disc.angle, 0, tau);
       if (fill) {
         a.fillStyle = fill;
         a.fill();

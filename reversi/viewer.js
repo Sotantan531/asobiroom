@@ -1,7 +1,8 @@
+import { boardContext } from '../asobi-board.js?v=1';
 import { projection, smooth } from './motion.js?v=20261220';
 import { surface, makeFrame, makeFelt } from './surface.js?v=20261220';
-import { relief } from './relief.js?v=20261220';
-import { highlights } from './highlights.js?v=20261220';
+import { relief } from './relief.js?v=20261220b';
+import { highlights } from './highlights.js?v=20261220b';
 
 const $ = (id) => document.getElementById(id);
 const reduced = matchMedia('(prefers-reduced-motion:reduce)');
@@ -55,18 +56,19 @@ export function createViewer(board) {
     const kick = impact > 0 && impact < 1 ? Math.sin(impact * Math.PI) * (1 - impact) : 0;
     if (seq) dirty = true;
     if (dirty || !camera || w !== camera.w || h !== camera.h) {
-      camera = projection(w, h, pitch, three ? yaw : 0, kick);
+      camera = projection(w, h, pitch, yaw, kick);
       dirty = false;
       try {
         const layer = three || backup;
         layer.draw(camera, board, finishing ? null : seq, t);
         flat.hidden = !!three;
         canvas.hidden = !three;
+        if (three && flat.width > 1) backup.release();
         $('loading').hidden = true;
       } catch (e) {
         if (!three) throw e;
         console.warn('3D view unavailable', e.message);
-        fallback();
+        gpu.fallback();
         return;
       }
     }
@@ -80,12 +82,6 @@ export function createViewer(board) {
     if (wave >= 1 || reduced.matches) end = 0;
     overlay(camera, ui, seq, t, end ? wave : 0);
     if (seq || angle || end) request();
-  }
-  function fallback() {
-    const old = three;
-    three = null;
-    if (old) queueMicrotask(() => old.dispose());
-    invalidate();
   }
   function view(style, immediate = false) {
     const target = style === 'title' ? 0.836 : style === 'top' ? Math.PI / 2 : 1.224;
@@ -156,21 +152,24 @@ export function createViewer(board) {
     observer.disconnect();
     document.removeEventListener('visibilitychange', visibility);
     cancelAnimationFrame(raf);
-    three?.dispose();
+    gpu.dispose();
+    backup.release();
   }
   const observer = new ResizeObserver(invalidate);
   observer.observe(host);
   document.addEventListener('visibilitychange', visibility);
   request();
-  import('./wood-board.js?v=20261220')
-    .then(({ createTable }) => {
-      if (destroyed) return;
-      three = createTable(canvas, art, fallback);
-      if (!angle && yaw !== 0) {
-        yaw = 0;
-        view('title');
-      } else invalidate();
-    })
-    .catch((e) => console.warn('平面描画に切り替えました', e.message));
+  const gpu = boardContext(
+    canvas,
+    import('./wood-board.js?v=20261220b').then(
+      ({ createTable }) =>
+        () =>
+          createTable(canvas, art),
+    ),
+    (next) => {
+      three = next;
+      invalidate();
+    },
+  );
   return { view, hit, marks, reset, play, finale, dispose };
 }
