@@ -280,6 +280,11 @@ function present() {
       examResult: '次の運命へ',
     };
     if (phase !== 'result') $('spin').textContent = names[phase] ?? '一括停止';
+    if (phase === 'ready' && !VIEWER) {
+      const arrow = make('span', 'launchArrow');
+      arrow.setAttribute('aria-hidden', 'true');
+      $('spin').append(arrow);
+    }
     if (VIEWER && phase.endsWith('Result')) $('spin').textContent = 'もう一度再生';
     $('chapter').textContent =
       VIEWER && demoCase
@@ -471,7 +476,7 @@ function stageView() {
     'SPIN ' + String(index + 1).padStart(2, '0'),
     stagePrompt[index],
     index === 0
-      ? '回したら、6つのリールをなぞってみよう'
+      ? '「回す」からリールへ指を滑らせよう'
       : routeName
         ? '選んだ道　' + routeName
         : '6つの能力が +1〜+20 成長',
@@ -604,7 +609,6 @@ function spin() {
         i,
         level: tier,
         color,
-        note: rankUps[i] ? rankFor(stats[i]) + ' に昇格！' : v >= 15 ? 'RAINBOW' : v >= 10 ? 'GOLD' : '',
       });
       let cue = num === 6 ? '6つの能力が成長！' : 'なぞって次のリールをストップ';
       if (v >= 10) cue = v >= 15 ? '虹の大当たり！' : '金のリールが止まった！';
@@ -1592,12 +1596,41 @@ const canPick = () => phase === 'spin' && !clock.paused && !menu && !$('dialog')
 function selectReel(i) {
   if (canPick() && projection?.brake(i)) trail.press(i);
 }
-const releaseSweep = sweep($('reels'), canPick, selectReel);
-function release() {
+let ratchet = 0;
+function loadSpring(pull) {
+  const button = $('spin');
+  reels.wind(pull);
+  if (!pull) {
+    button.style.removeProperty('--charge');
+    ratchet = 0;
+    return;
+  }
+  button.style.setProperty('--charge', String(pull));
+  const tooth = Math.floor(pull * 3);
+  if (tooth > ratchet && tooth < 3) {
+    soundUnlock();
+    audio.tone(148 + 112 * tooth, 0.067, 0.037, 0, 'triangle', 134);
+    ratchet = tooth;
+  }
+}
+const releaseSweep = sweep($('reels'), canPick, selectReel, {
+  button: $('spin'),
+  ready: () => !VIEWER && phase === 'ready' && !held && !menu && !clock.paused && !$('dialog').open,
+  wind: loadSpring,
+  launch() {
+    ratchet = 0;
+    $('spin').style.removeProperty('--charge');
+    spin();
+  },
+  ink: trail.ink,
+});
+function release(commit = false) {
   releaseSweep();
+  trail.rest();
   const old = held;
   held = null;
   if (!old) return;
+  if (old.el === lever && commit !== true && phase === 'ready') reels.wind(0);
   if (old.el.hasPointerCapture(old.id)) old.el.releasePointerCapture(old.id);
   old.el.style.removeProperty('--draw');
   old.el.classList.remove('pulling');
@@ -1614,6 +1647,7 @@ for (const el of [lever, $('showcase')]) {
     if (!held || held.id !== e.pointerId) return;
     const q = Math.min(1, Math.max(0, (e.clientY - held.y) / 48));
     el.style.setProperty('--draw', q);
+    if (el === lever && phase === 'ready') reels.wind(q);
     if (Math.floor(q * 4) > held.last) {
       held.last = Math.floor(q * 4);
       audio.tone(165 + q * 150, 0.09, 0.041, 0, 'triangle', 115);
@@ -1623,8 +1657,9 @@ for (const el of [lever, $('showcase')]) {
     if (!held || held.id !== e.pointerId) return;
     const y = e.clientY - held.y,
       x = Math.abs(e.clientX - held.x);
-    release();
-    if ((y > 14 && x < 69) || (Math.abs(y) < 11 && x < 15)) engage();
+    const valid = (y > 14 && x < 69) || (Math.abs(y) < 11 && x < 15);
+    release(valid);
+    if (valid) engage();
   };
   el.onlostpointercapture = el.onpointercancel = release;
   el.onclick = (e) => {

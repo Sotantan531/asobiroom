@@ -332,7 +332,7 @@ export function playRoll({
     } else {
       // Reduced motion keeps the symbols still. Once the last spring settles there
       // is nothing to repaint until the outcome is revealed.
-      const animate = !reduced && (landed < 6 || now - lastStop <= 245);
+      const animate = !reduced && (landed < 6 || now - lastStop <= 480);
       if (!freeze && (landed !== before || (animate && (manual || elapsedSpin >= mainStart)))) reels.draw();
       frame = clock.requestAnimationFrame(tick);
     }

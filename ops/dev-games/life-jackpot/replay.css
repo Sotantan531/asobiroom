@@ -12,14 +12,14 @@
 #ticket .watchTag {
   position: absolute;
   right: 6%;
-  bottom: 4.1%;
+  bottom: 3.45%;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 0.34em;
   border-radius: 99px;
   background: linear-gradient(#445092, #1f2c68);
-  height: 7.3%;
+  height: 6.22%;
   width: 47%;
   border: 1px solid #ffe08a;
   color: #fff8d3;

@@ -1,4 +1,4 @@
-import { fit, glint, orb, TAU, dice, fitText } from './paint.js';
+import { fit, glint, orb, TAU, dice } from './paint.js';
 import { token } from './marquee.js';
 const highlights = ['#7df6ec', '#ffb5f9', '#fff9ba', '#ffc354', '#ff8385', '#fdfbfc'];
 const rainbow = ['#ff746c', '#ffa63f', '#ffdf84', '#6bffdd', '#68baff', '#ef96ff'];
@@ -90,16 +90,6 @@ export function effects(canvas, clock, reduced) {
         c.fillStyle = b.col;
         c.fillRect(-b.r / 2, -b.r / 3, b.r, b.r * 0.7 * Math.cos(t * 10 + b.a));
         c.restore();
-      } else if (b.kind === 4) {
-        c.save();
-        c.translate(x, y);
-        c.scale(1 + Math.sin(6 * u) * 0.075, 1 + Math.sin(6 * u) * 0.075);
-        c.textAlign = 'center';
-        c.textBaseline = 'middle';
-        c.font = '1000 ' + b.r + 'px Arial,sans-serif';
-        c.lineJoin = 'round';
-        fitText(c, b.copy, 0, 0, b.r * 7, b.col, '#27113c', b.r * 0.18);
-        c.restore();
       } else {
         glint(c, x, y, b.r * (1 - u * 0.5), b.col);
       }
@@ -123,7 +113,7 @@ export function effects(canvas, clock, reduced) {
       { duration: 154 + power * 30, easing: 'ease-out' },
     );
   }
-  function burst(el, { i = -1, level = 1, note = '', color = '#ffde6e', all = false } = {}) {
+  function burst(el, { i = -1, level = 1, color = '#ffde6e', all = false } = {}) {
     if (reduced || !el || !el.offsetWidth) return;
     const { x, y } =
       i >= 0 ? origin(el, ((i % 3) + 0.5) / 3, (Math.floor(i / 3) + 0.5) / 2) : origin(el, 0.5, all ? 0.43 : 0.5);
@@ -165,20 +155,6 @@ export function effects(canvas, clock, reduced) {
       kind: 2,
       col: color,
     });
-    if (note)
-      emit({
-        t: t + 38,
-        x,
-        y: y - 16 * k,
-        r: (all ? 28 : 19) * k,
-        life: 806,
-        g: 19,
-        vx: 0,
-        vy: -46 * k,
-        kind: 4,
-        col: color,
-        copy: note,
-      });
     if (big || all) shake(el.closest('.arena') || el, all ? 2.4 : 1.6);
   }
   function notify(text, ms = 1900) {

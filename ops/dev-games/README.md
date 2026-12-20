@@ -16,6 +16,13 @@
 
 ### なぞってストップ
 
+作業ブランチでは、赤い「回す」から指を離さずにリールへ滑らせると、そのまま星をつなげます。縦持ちなら下段左から右へ、続いて右上から左へ折り返してみてください。横持ちでは右下から左へ向かうのが近道です。レバーを引く途中と同じように絵柄が少し沈んでから回転します。ボタンの上でのわずかな指ぶれはタップとして扱います。回り始めた時点で抽選と保存を行い、指の軌跡は保存しません。
+
+ランクが上がると、リールの下に「F ↗ E」のように変化を表示します。細いバーは次のランクまでの成長を示し、昇格時には一度満タンになって余った分を次のバーに引き継ぎます。Sに届くと満タンのままです。累計と抽選結果は停止した瞬間に表示します。
+
+- `test-life-launch.mjs` は指を置いたまま結果を待つ場合、回転前のキャンセル、ポーズ、途中で縦横を切り替える場合も検査します。
+- `test-life-meter.mjs` は数値の境界、ゲージの満了と繰り越し、回転方向と残像の範囲を検査します。
+
 レバーを引いて、上段を左から右へ、右端から下へ、そのまま下段を左へ。タップ、ドラッグ、PCの数字キー1〜6（上段1・2・3、下段4・5・6）でも自由な順で止められます。6つを自分でつなぐと短い和音が鳴り、いちばん伸びた能力の色でその年のランプが点灯します。回した時点で出目は決まります。自動停止、「止める」、Sキーでの一括停止も従来通りです。
 
 - `sweep.js` が通ったマスを線分から検出し、`perform.js` が停止順を管理します。1回の移動で中央のリールを飛び越しても拾い、重複は無視します。途中で指を離すと残りは自動で止まります。
@@ -71,6 +78,8 @@ node ops/dev-games/serve.mjs
 node ops/dev-games/test-lifeodds.mjs
 node ops/dev-games/test-life-motion.mjs
 node ops/dev-games/test-life-sweep.mjs
+node ops/dev-games/test-life-meter.mjs
+CHROMIUM=/usr/bin/chromium node ops/dev-games/test-life-launch.mjs
 node ops/dev-games/test-life-song.mjs
 node ops/dev-games/test-life-journal.mjs
 node ops/dev-games/test-life-alternate.mjs

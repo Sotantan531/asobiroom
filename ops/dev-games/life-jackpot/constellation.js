@@ -40,6 +40,9 @@ function spark(g, [x, y], ink, k, spin) {
 }
 
 export function constellation({ canvas, fx, audio, clock, reduced }) {
+  // Sampled only along the player's motion. Bounded, ephemeral input
+  // history, completely discarded on pause, resize and the next phase.
+  const tail = [];
   let nodes = [],
     flight = null,
     rect,
@@ -60,7 +63,59 @@ export function constellation({ canvas, fx, audio, clock, reduced }) {
   ];
   const source = (i) => local(i, grid.badgeX, grid.badgeY);
   const center = (i) => local(i, w * 0.5, h * 0.5);
+  function ink(x, y, fresh = false) {
+    if (reduced || flight) return;
+    const at = nowOf(clock);
+    if (fresh) tail.length = 0;
+    const a = tail.at(-1);
+    if (a && Math.hypot(x - a.x, y - a.y) < 1.8) return;
+    if (!a && !nodes.length) measure();
+    if (tail.length === 24) tail.shift();
+    tail.push({ x, y, at, col: colors[nodes.at(-1)?.i] || '#ffcd50' });
+    fx.layer(paint);
+  }
+  function ribbon(g, now) {
+    while (tail.length && now - tail[0].at > 211) tail.shift();
+    const end = tail.at(-1);
+    if (!end) return false;
+    const age = unit((now - end.at) / 210);
+    g.save();
+    g.lineCap = 'round';
+    for (let i = 1; i < tail.length; i++) {
+      const a = tail[i - 1],
+        b = tail[i],
+        p = (1 - unit((now - a.at) / 211)) * Math.sqrt(i / tail.length);
+      const l = Math.hypot(b.x - a.x, b.y - a.y);
+      if (!l || p <= 0) continue;
+      g.beginPath();
+      g.moveTo(a.x, a.y);
+      g.lineTo(b.x, b.y);
+      g.strokeStyle = b.col;
+      g.globalAlpha = 0.47 * p;
+      g.lineWidth = k * (1 + 8 * p);
+      g.stroke();
+      g.strokeStyle = '#fffbe2';
+      g.globalAlpha = 0.86 * p;
+      g.lineWidth = k * (0.7 + 2 * p);
+      g.stroke();
+      if (i % 3 === 0 || l > 30) {
+        const j = ((i % 2 ? 1 : -1) * k * (6 + (now - b.at) * 0.039)) / l;
+        glint(
+          g,
+          (a.x + b.x) * 0.5 + (b.y - a.y) * j,
+          (a.y + b.y) * 0.5 - (b.x - a.x) * j,
+          k * (2.5 + 3 * p),
+          b.col,
+        );
+      }
+    }
+    g.globalAlpha = 1 - age;
+    spark(g, [end.x, end.y], end.col, (0.83 - 0.46 * age) * k, age * 2.3);
+    g.restore();
+    return true;
+  }
   function clear() {
+    tail.length = 0;
     nodes = [];
     flight = null;
     fx.layer(null);
@@ -102,7 +157,7 @@ export function constellation({ canvas, fx, audio, clock, reduced }) {
   function paint(g, time) {
     // Always draw behind the stop numbers, coins and promotion text.
     g.save();
-    let moving = false;
+    let moving = ribbon(g, time);
     const delta = flight ? time - flight.at : -1;
     const shine = flight ? 1 - unit(delta / 252) : 1;
     if (shine)
@@ -201,11 +256,16 @@ export function constellation({ canvas, fx, audio, clock, reduced }) {
     return p < 1;
   }
   window.addEventListener('resize', () => {
+    tail.length = 0;
     if (flight) clear();
     else if (nodes.length) measure();
   });
   return {
     press,
+    ink,
+    rest() {
+      tail.length = 0;
+    },
     landed,
     finish,
     clear,

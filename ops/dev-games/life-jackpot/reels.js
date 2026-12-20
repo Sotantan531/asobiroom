@@ -109,25 +109,65 @@ function symbolSheet(w, h, d, { symbols, colors }) {
     sheets.set(v, canvas);
     return canvas;
   }
+  // The shutter texture is a small vertical convolution of each painted
+  // face. At most 26 * 192 * 24 pixels in the cache, reused across drums.
+  // Filtering the strip itself avoids discrete copies of a fast number.
+  const soft = new Map();
+  face.spun = (v) => {
+    if (soft.has(v)) return soft.get(v);
+    const src = face(v),
+      image = document.createElement('canvas');
+    const width = (image.width = Math.min(192, src.width)),
+      height = (image.height = 24);
+    const g = image.getContext('2d');
+    g.drawImage(src, 0, 0, width, height);
+    let sum = 12;
+    for (let j = 1; j <= 4; j++) {
+      const intensity = [0, 11, 8, 5, 2][j];
+      for (let shift = -j; shift <= j; shift += 2 * j) {
+        sum += intensity;
+        g.globalAlpha = intensity / sum;
+        g.drawImage(src, 0, shift, width, height);
+      }
+    }
+    soft.set(v, image);
+    return image;
+  };
   return face;
 }
-function strip(c, texture, x, y, w, h, pos, emblem, i) {
+// Integrate a short exposure over the real path since the previous
+// paint. Never sample future faces. A stopped drum has a crisp single
+// image, independent of display refresh or the preceding direction.
+export function shutter(distance, ms) {
+  if (ms < 2 || ms > 90 || !Number.isFinite(distance)) return 0;
+  const travel = Math.abs(distance);
+  const strip = Math.min(travel, 0.27, Math.max(0, travel / ms - 0.004) * 10.4);
+  return strip < 0.032 ? 0 : strip * Math.sign(distance);
+}
+function strip(c, texture, x, y, w, h, pos, emblem, i, blur = 0) {
   c.save();
   const step = Math.PI / 3.37,
     R = h / (2 * Math.sin(step / 2));
   box(c, x, y, w, h, Math.min(6, h * 0.11), ink);
   c.clip();
-  const base = Math.floor(pos);
-  for (let n = base - 2; n <= base + 2; n++) {
-    const a = (pos - n) * step;
+  const at = pos - blur * 0.22,
+    base = Math.floor(at);
+  const shutterMix = Math.min(0.93, Math.abs(blur) * 4.25);
+  for (let n = base; n <= base + 1; n++) {
+    const a = (at - n) * step;
     if (Math.abs(a) >= step) continue;
     const t = y + h / 2 + R * Math.sin(a - step / 2),
       b = y + h / 2 + R * Math.sin(a + step / 2);
     if (t >= y + h || b <= y) continue;
-    // The icon in the ready state is the very first physical face to roll away.
     const symbol = n === emblem ? -i - 1 : (((n % 20) + 20) % 20) + 1;
     c.drawImage(texture(symbol), x, t, w, b - t + 1);
+    if (shutterMix) {
+      c.globalAlpha = shutterMix;
+      c.drawImage(texture.spun(symbol), x, t, w, b - t + 1);
+      c.globalAlpha = 1 - shutterMix;
+    }
     line(c, x, b, x + w, b, '#1710368c', 1.3);
+    c.globalAlpha = 1;
   }
   c.fillStyle = vertical(
     c,
@@ -158,10 +198,35 @@ function lamps(c, x, y, w, h, i, boosted, { labels, symbols, colors }) {
   c.fillStyle = boosted ? '#ffe36f' : '#fff7eb';
   c.fillText(text, cx, mid + 0.2, width + 0.8);
 }
-function gauge(c, x, y, w, h, v, i, ranked, { colors }) {
+// The long bar on the dashboard is cumulative. On the machine, crossing
+// a grade first fills the old bar, then lights just the surplus. The actual
+// awarded total and final grade stay visible for this entire transition.
+const boundaries = [0, 20, 40, 60, 80, 110, 150];
+export function rankFill(score) {
+  if (score >= 150) return 1;
+  for (let j = 1; j < boundaries.length; j++) {
+    const to = boundaries[j],
+      from = boundaries[j - 1];
+    if (score < to) return clamp01((score - from) / (to - from));
+  }
+  return 0;
+}
+export function meterFrame(value, delta, elapsed) {
+  const start = Math.max(0, value - delta);
+  const a = rankFill(start),
+    b = rankFill(value);
+  if (elapsed >= 410 || delta <= 0) return b;
+  const ease = (p) => 1 - (1 - clamp01(p)) ** 3;
+  if (rankFor(start) === rankFor(value)) return a + (b - a) * ease(elapsed / 255);
+  if (value >= 150 || elapsed < 194) return a + (1 - a) * ease(elapsed / 162);
+  return b * ease((elapsed - 194) / 216);
+}
+function gauge(c, x, y, w, h, v, i, ranked, { colors }, delta, elapsed) {
   const rank = rankFor(v),
+    before = rankFor(Math.max(0, v - delta)),
     hue = rankColors[rank],
     mid = y + h * 0.36;
+  const upgraded = ranked && delta > 0 && before !== rank;
   const fs = Math.min(20, w * 0.165, h * 0.57);
   const left = x + w * 0.058,
     right = x + w * 0.932;
@@ -169,33 +234,66 @@ function gauge(c, x, y, w, h, v, i, ranked, { colors }) {
   c.textAlign = 'left';
   c.textBaseline = 'middle';
   c.fillStyle = ranked ? '#ffdf77' : '#fff8ee';
-  c.fillText(String(v), left, mid);
-  const bw = fs * 1.57;
+  const text = String(v);
+  c.fillText(text, left, mid);
+  const earned = left + c.measureText(text).width;
+  const width = fs * (upgraded ? 2.63 : 1.57);
+  const x0 = right - width;
+  const pulse = upgraded ? Math.sin(Math.PI * clamp01(elapsed / 448)) : 0;
   box(
     c,
-    right - bw,
-    mid - fs * 0.465,
-    bw,
-    fs * 0.93,
+    x0,
+    mid - fs * 0.47,
+    width,
+    fs * 0.94,
     fs * 0.27,
-    ranked ? '#ffe487' : '#090f36',
-    hue,
-    ranked ? 1.5 : 0.8,
+    ranked ? vertical(c, y, fs, '#fff9bb', '#ffda68', '#ffbd46') : '#090f36',
+    ranked ? '#fff1b2' : hue,
+    ranked ? 1.45 : 0.83,
   );
-  c.fillStyle = ranked ? ink : hue;
-  c.font = '900 ' + fs * 0.81 + 'px Arial';
   c.textAlign = 'center';
-  c.fillText(rank, right - bw / 2, mid + 0.6);
+  if (upgraded) {
+    c.fillStyle = '#693837';
+    c.font = '800 ' + fs * 0.68 + 'px Arial';
+    c.fillText(before, x0 + fs * 0.47, mid + 0.4);
+    const x1 = x0 + fs * 1.15,
+      dy = fs * 0.06;
+    line(c, x1 - 1 * dy, mid + 3 * dy, x1 + 3 * dy, mid - 2 * dy, '#813520', Math.max(1, fs * 0.084));
+    line(c, x1 - 1 * dy, mid - 2 * dy, x1 + 3 * dy, mid - 2 * dy, '#813520', Math.max(1, fs * 0.084));
+    line(c, x1 + 3 * dy, mid - 2 * dy, x1 + 3 * dy, mid + 2 * dy, '#813520', Math.max(1, fs * 0.084));
+    glint(c, right, mid - fs * 0.28, pulse * fs * 0.85);
+  }
+  c.fillStyle = ranked ? ink : hue;
+  c.font = '900 ' + fs * (0.81 + pulse * 0.095) + 'px Arial';
+  c.fillText(rank, right - (upgraded ? fs * 0.56 : width / 2), mid + 0.5);
+  if (!upgraded && delta >= 10) {
+    const gap = x0 - earned - 4;
+    if (gap >= 19) {
+      const rainbow = delta >= 15;
+      const latinSize = Math.min(14, gap / (rainbow ? 5.2 : 3.1), fs * 0.72);
+      const brief = latinSize < 10;
+      c.font = '900 ' + (brief ? Math.min(13, fs * 0.83) : latinSize) + 'px ' + typeface;
+      c.fillStyle = rainbow
+        ? linear(c, earned, mid, x0, mid, '#ffacde', '#ffd8a3', '#93f7ff', '#ffc5fb')
+        : '#ffe47b';
+      c.fillText(brief ? (rainbow ? '虹' : '金') : rainbow ? 'RAINBOW' : 'GOLD', (earned + x0) / 2, mid + 0.5, gap);
+    }
+  }
   const y2 = y + h * 0.733,
     weight = Math.max(2, h * 0.13),
     full = right - left;
   box(c, left, y2, full, weight, weight * 0.5, '#090e34');
-  if (v > 0) {
-    const v0 = Math.max(...[0, 20, 40, 60, 80, 110, 150].filter((n) => v >= n)),
-      goal = [20, 40, 60, 80, 110, 150].find((n) => n > v);
-    const fill = goal ? Math.min(1, (v - v0) / (goal - v0)) : 1;
-    const span = Math.max(Math.min(full, fs * 0.28), full * fill);
-    box(c, left, y2, span, weight, weight * 0.5, linear(c, left, y2, right, y2, colors[i], cream));
+  if (v <= 0) return;
+  const span = full * meterFrame(v, delta, elapsed);
+  if (span > 0.01) {
+    box(c, left, y2, span, weight, Math.min(span, weight) * 0.5, linear(c, left, y2, right, y2, colors[i], cream));
+    if (elapsed < 425)
+      glint(c, left + span, y2 + weight * 0.5, (1 - elapsed / 425) * Math.min(fs * 0.58, weight * 2.4));
+  }
+  if (pulse > 0) {
+    c.globalAlpha = pulse * 0.42;
+    box(c, left, y2, full, weight, weight * 0.5, cream);
+    c.globalAlpha = 1;
   }
 }
 function paintLetter(c, i, p, w, h, hit, rolling, { letters }) {
@@ -263,10 +361,29 @@ export function createReels({ canvas, rail, clock, state, reduced, hints = false
     pulse = 0,
     lastView = '',
     settle = 0;
+  const frames = Array(6).fill(null);
+  const previous = new Float64Array(6);
+  let lastPaint = -Infinity;
   const hits = Array(6).fill(-1e5);
   let emblems = null;
+  // A small amount of slack in the spring before the clutch engages.
+  // Keep it visual so it can never alter the integer target or draw.
+  let load = 0,
+    released = 0,
+    winding = 0;
+  function wind(fraction) {
+    if (reduced || load === fraction) return;
+    load = fraction;
+    released = 0;
+    if (!winding)
+      winding = clock.requestAnimationFrame(() => {
+        winding = 0;
+        if (state().phase === 'ready') draw();
+      });
+  }
   function engage(origins) {
     emblems = origins.map((n) => Math.round(n));
+    if (load) released = clock.performance.now();
   }
   const positions = Array(5).fill(0),
     slots = letters.map((letter) => {
@@ -298,13 +415,16 @@ export function createReels({ canvas, rail, clock, state, reduced, hints = false
     view = fit(canvas);
     if (!view) return;
     view.geometry = reelGeometry(view.w, view.h);
-    const key = [canvas.width, canvas.height, view.d].join('/');
+    const key = [canvas.width, canvas.height, view.d, view.w, view.h].join('/');
     if (lastView !== key) {
       lastView = key;
+      frames.fill(null);
       atlas = null;
     }
     for (const s of slots) s.view = fit(s.canvas);
     draw();
+    if (!pulse && state().phase === 'result' && clock.performance.now() < settle)
+      pulse = clock.requestAnimationFrame(redraw);
     for (let i = 0; i < 5; i++) paintFever(i);
   }
   function draw() {
@@ -317,25 +437,13 @@ export function createReels({ canvas, rail, clock, state, reduced, hints = false
     atlas ||= symbolSheet(slotW, slotH, d, skin);
     const { stats, pending, locked, positions, spot, boosted, rankUps, phase } = state(),
       now = clock.performance.now();
+    const tension =
+      load && phase === 'spin' ? load * clamp01(1 - (now - released) / 142) ** 2 : phase === 'ready' ? load : 0;
+    const ms = now - lastPaint;
+    lastPaint = phase === 'spin' ? now : -Infinity;
     c.clearRect(0, 0, W, H);
-    const rim = vertical(c, 0, h, '#ffedaa', '#e9a738', '#703821', '#da9248', '#ffdc73');
-    for (let i = 0; i < 6; i++) {
-      const x = (i % 3) * (w + gap),
-        y = Math.floor(i / 3) * (h + split);
-      const focus = i === spot,
-        hit = locked[i],
-        n = hit ? pending?.[i] || 0 : 0,
-        tier = grade(n);
-      const flash = !reduced && hit ? clamp01(1 - (now - hits[i]) / 218) : 0;
-      c.save();
-      c.translate(x, y);
-      // Short spring after the detent. The strip always settles exactly on its integer.
-      const bump = Math.sin((1 - flash) * Math.PI * 2) * flash * (tier >= 3 ? 0.035 : 0.02);
-      if (bump) {
-        c.translate(w / 2, h / 2);
-        c.scale(1 - bump, 1 + bump);
-        c.translate(-w / 2, -h / 2);
-      }
+    function surround(c, i, tier, focus, n, age) {
+      const rim = vertical(c, 0, h, '#ffedaa', '#e9a738', '#703821', '#da9248', '#ffdc73');
       const border =
         tier === 4 ? linear(c, 0, 0, w, h, ...spectrum) : tier === 3 ? '#ffdc56' : focus ? '#fffef3' : rim;
       box(
@@ -350,17 +458,69 @@ export function createReels({ canvas, rail, clock, state, reduced, hints = false
         tier >= 3 ? 3 : 1.7,
       );
       lamps(c, 0, 1, w, labelH, i, boosted[i], skin);
-      if (phase === 'ready' || (phase === 'spin' && reduced && !hit)) {
+      gauge(c, 0, h - gaugeH - 1, w, gaugeH, stats[i], i, rankUps[i], skin, n, age);
+    }
+    for (let i = 0; i < 6; i++) {
+      const x = (i % 3) * (w + gap),
+        y = Math.floor(i / 3) * (h + split);
+      const focus = i === spot,
+        hit = locked[i],
+        n = hit ? pending?.[i] || 0 : 0,
+        tier = grade(n);
+      const age = !reduced && hit ? Math.max(0, now - hits[i]) : Infinity;
+      const flash = clamp01(1 - age / 218);
+      c.save();
+      c.translate(x, y);
+      // Short spring after the detent. The strip always settles exactly on its integer.
+      const bump = Math.sin((1 - flash) * Math.PI * 2) * flash * (tier >= 3 ? 0.035 : 0.02);
+      if (bump) {
+        c.translate(w / 2, h / 2);
+        c.scale(1 - bump, 1 + bump);
+        c.translate(-w / 2, -h / 2);
+      }
+      if (!hit && phase === 'spin' && !focus) {
+        // While a drum is running its label, rim and growth meter never
+        // change. Discard the cache as soon as the committed total lands.
+        let body = frames[i];
+        if (!body) {
+          body = frames[i] = document.createElement('canvas');
+          body.width = Math.ceil(w * d);
+          body.height = Math.ceil(h * d);
+          const plate = body.getContext('2d');
+          plate.scale(body.width / w, body.height / h);
+          surround(plate, i, tier, focus, n, age);
+        }
+        c.drawImage(body, 0, 0, w, h);
+      } else {
+        frames[i] = null;
+        surround(c, i, tier, focus, n, age);
+      }
+      const travel = tension * (0.163 - 0.006 * i);
+      if (phase === 'ready' && travel) {
+        strip(c, () => atlas(-i - 1), edge, labelH + 1, slotW, slotH, -travel, 0, i);
+      } else if (phase === 'ready' || (phase === 'spin' && reduced && !hit)) {
         c.save();
         box(c, edge, labelH + 1, slotW, slotH, 6, ink);
         c.clip();
         c.drawImage(atlas(-i - 1), edge, labelH + 1, slotW, slotH);
         c.restore();
-      } else strip(c, atlas, edge, labelH + 1, slotW, slotH, positions[i], hit ? null : emblems?.[i], i);
+      } else
+        strip(
+          c,
+          atlas,
+          edge,
+          labelH + 1,
+          slotW,
+          slotH,
+          positions[i] - (hit ? 0 : travel),
+          hit ? null : emblems?.[i],
+          i,
+          hit || reduced ? 0 : shutter(positions[i] - previous[i], ms),
+        );
+      previous[i] = positions[i];
       const s = labelH + slotH / 2;
       path(c, 'M0 ' + (s - 5) + 'l7 5-7 5Z', cream, '#84411b', 1);
       path(c, 'M' + w + ' ' + (s - 5) + 'l-7 5 7 5Z', cream, '#84411b', 1);
-      gauge(c, 0, h - gaugeH - 1, w, gaugeH, stats[i], i, rankUps[i], skin);
       if (hints && phase === 'spin' && !hit && badgeR >= 6.2) {
         c.save();
         box(
@@ -393,8 +553,7 @@ export function createReels({ canvas, rail, clock, state, reduced, hints = false
   function stop(i) {
     hits[i] = clock.performance.now();
     if (reduced) return;
-    settle = hits[i] + 230;
-    if (!pulse) pulse = clock.requestAnimationFrame(redraw);
+    settle = hits[i] + 460;
   }
   function redraw(now) {
     pulse = 0;
@@ -404,12 +563,16 @@ export function createReels({ canvas, rail, clock, state, reduced, hints = false
   }
   function reset() {
     emblems = null;
+    lastPaint = -Infinity;
+    clock.cancelAnimationFrame(winding);
+    winding = load = released = settle = 0;
     hits.fill(-1e5);
+    frames.fill(null);
     clock.cancelAnimationFrame(pulse);
     pulse = 0;
   }
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
   observer.observe(rail);
-  return { draw, resize, stop, reset, engage, paintFever, setFeverSlot, feverDrums: positions };
+  return { draw, resize, stop, reset, engage, wind, paintFever, setFeverSlot, feverDrums: positions };
 }
