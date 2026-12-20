@@ -1,9 +1,10 @@
+const playClock = globalThis.AsobiRoom?.clock ?? globalThis;
 import { LanePhysics, oilGrip, BALLS, OILS } from './physics.js?v=20261220';
 import { Pinsetter } from './pinsetter.js?v=20261220';
 import { swipeShot } from './score.js?v=20261220';
 import { Match, rankedRules } from './match.js?v=20261220';
 import { Delivery } from './delivery.js?v=20261220';
-import { BowlingAudio } from './audio.js?v=20261220';
+import { BowlingAudio } from './audio.js?v=20261220room';
 import { CameraRig } from './camera.js?v=20261220';
 import { LaneDiagram } from './fallback.js?v=20261220';
 import { Ink } from './ink.js?v=20261220';
@@ -72,9 +73,9 @@ const ambient = (speed) => audio.hit(speed, { ambient: true });
 
 function wake() {
   if (!raf && !paused()) {
-    clearTimeout(timer);
+    playClock.clearTimeout(timer);
     timer = 0;
-    raf = requestAnimationFrame(frame);
+    raf = playClock.requestAnimationFrame(frame);
   }
 }
 function queueResize() {
@@ -149,7 +150,7 @@ function frame(now) {
   if (paused()) return;
   if (replay || waiting() || state === 'rolling' || moving || ink.notes.length || flash || kick || until === 0)
     wake();
-  else if (Number.isFinite(until)) timer = setTimeout(wake, Math.max(20, until * 1000));
+  else if (Number.isFinite(until)) timer = playClock.setTimeout(wake, Math.max(20, until * 1000));
 }
 function switchRenderer(renderer) {
   view = renderer;
@@ -199,9 +200,9 @@ function sound() {
 }
 function suspend() {
   gesture = null;
-  cancelAnimationFrame(raf);
+  playClock.cancelAnimationFrame(raf);
   raf = 0;
-  clearTimeout(timer);
+  playClock.clearTimeout(timer);
   timer = 0;
   previous = 0;
   sound();
@@ -360,7 +361,7 @@ function bowl(shot) {
   film.reset();
   film.align(physics);
   distance = down = 0;
-  previous = performance.now();
+  previous = playClock.performance.now();
   transition('rolling');
   $('speed').textContent = (speed * 3.6).toFixed(1) + ' km/h';
   $('curve').textContent =
@@ -703,8 +704,8 @@ wrap.onpointercancel = wrap.onlostpointercapture = (e) => {
   }
 };
 addEventListener('pagehide', () => {
-  clearTimeout(timer);
-  cancelAnimationFrame(raf);
+  playClock.clearTimeout(timer);
+  playClock.cancelAnimationFrame(raf);
   timer = raf = 0;
   previous = 0;
   audio.reset();
@@ -723,3 +724,12 @@ sound();
 ui();
 $('newGame').disabled = false;
 window.asobiBootWait?.(init3D());
+
+globalThis.AsobiRoom?.connect({ active: () => !['menu', 'ended'].includes(state) || !!replay });
+document.addEventListener('asobi:pause', () => {
+  if (!gesture) return;
+  const { id } = gesture;
+  gesture = null;
+  if (wrap.hasPointerCapture(id)) wrap.releasePointerCapture(id);
+  wake();
+});

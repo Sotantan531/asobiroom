@@ -1,3 +1,4 @@
+const playClock = globalThis.AsobiRoom?.clock ?? globalThis;
 // Procedural sound only. One reusable rolling bed; short voices disconnect on completion.
 export class BowlingAudio {
   constructor() {
@@ -45,7 +46,7 @@ export class BowlingAudio {
       this.compressor.knee.value = 14;
       this.compressor.ratio.value = 4;
       this.master.connect(this.compressor);
-      this.compressor.connect(this.context.destination);
+      this.compressor.connect((globalThis.AsobiRoom?.output(this.context, 'master') ?? this.context.destination));
       this.noise = this.context.createBuffer(1, this.context.sampleRate, this.context.sampleRate);
       this.rollNoise = this.context.createBuffer(1, this.context.sampleRate, this.context.sampleRate);
       const d = this.noise.getChannelData(0),
@@ -63,7 +64,7 @@ export class BowlingAudio {
   // Schedule a swung bass and quiet electric keys against audio time.
   // This clock never advances the physics or the challenge sequence.
   schedule() {
-    clearInterval(this.musicTimer);
+    playClock.clearInterval(this.musicTimer);
     this.musicTimer = 0;
     if (!this.context || !this.playing || !this.audible || !this.music) return;
     const beat = () => {
@@ -77,27 +78,27 @@ export class BowlingAudio {
         const offset = Math.max(0, this.nextBeat - now);
         if ([0, 3, 5].includes(i)) {
           const f = root * (i === 5 ? 1.4983 : i === 3 ? 2 : 1);
-          this.tone(f, offset, i === 0 ? 0.48 : 0.29, 0.045, 'triangle', f * 0.997);
+          this.tone(f, offset, i === 0 ? 0.48 : 0.29, 0.045, 'triangle', f * 0.997, 'music');
         }
         if (i === 1 || i === 6) {
           const chord = bar % 2 ? [1, 1.18921, 1.4983, 1.7818] : [1, 1.25992, 1.4983, 1.88775];
-          chord.forEach((m, n) => this.tone(root * 4 * m, offset + n * 0.009, 0.38, 0.015, 'sine'));
+          chord.forEach((m, n) => this.tone(root * 4 * m, offset + n * 0.009, 0.38, 0.015, 'sine', null, 'music'));
         }
-        if (i % 2 === 0) this.noiseBurst(i === 2 || i === 6 ? 1850 : 6700, 0.069, 0.021, offset);
+        if (i % 2 === 0) this.noiseBurst(i === 2 || i === 6 ? 1850 : 6700, 0.069, 0.021, offset, 1, 'music');
         this.beat++;
         this.nextBeat += eighth * (i % 2 ? 0.88 : 1.12);
       }
     };
     beat();
-    this.musicTimer = setInterval(beat, 95);
+    this.musicTimer = playClock.setInterval(beat, 95);
   }
   get audible() {
     return !!(this.context && this.volume && this.enabled && !this.paused);
   }
   reset() {
-    clearTimeout(this.timer);
+    playClock.clearTimeout(this.timer);
     this.timer = this.pending = null;
-    clearInterval(this.musicTimer);
+    playClock.clearInterval(this.musicTimer);
     this.musicTimer = 0;
     this.stopRoll();
     for (const voice of this.voices) voice.stop();
@@ -124,12 +125,15 @@ export class BowlingAudio {
       this.tone(108, 0, 0.26, 0.032, 'triangle', 133);
     } else this.tone(84, 0, 0.146, 0.031, 'triangle', 75);
   }
+  channel(role) {
+    return globalThis.AsobiRoom?.output(this.context, role, this.master) ?? this.master;
+  }
   send() {
     this.tone(124, 0, 0.136, 0.145, 'triangle', 49);
     this.noiseBurst(415, 0.19, 0.21);
     this.startRoll();
   }
-  tone(freq, offset = 0, duration = 0.18, volume = 0.06, type = 'triangle', endFreq = null) {
+  tone(freq, offset = 0, duration = 0.18, volume = 0.06, type = 'triangle', endFreq = null, role = 'effects') {
     if (!this.audible) return;
     const c = this.context,
       t = c.currentTime + offset,
@@ -142,7 +146,7 @@ export class BowlingAudio {
     g.gain.exponentialRampToValueAtTime(Math.max(0.0002, volume), t + 0.003);
     g.gain.exponentialRampToValueAtTime(0.0001, t + duration);
     o.connect(g);
-    g.connect(this.master);
+    g.connect(this.channel(role));
     o.start(t);
     o.stop(t + duration + 0.01);
     this.voices.add(o);
@@ -152,7 +156,7 @@ export class BowlingAudio {
       g.disconnect();
     };
   }
-  noiseBurst(frequency, duration, volume, offset = 0, rate = 1) {
+  noiseBurst(frequency, duration, volume, offset = 0, rate = 1, role = 'effects') {
     if (!this.audible) return;
     const c = this.context,
       t = c.currentTime + offset,
@@ -169,7 +173,7 @@ export class BowlingAudio {
     g.gain.exponentialRampToValueAtTime(0.0001, t + duration);
     s.connect(f);
     f.connect(g);
-    g.connect(this.master);
+    g.connect(this.channel(role));
     s.start(t, this.random() * 0.5, duration / rate);
     this.voices.add(s);
     s.onended = () => {
@@ -191,7 +195,7 @@ export class BowlingAudio {
     this.pending.count++;
     this.pending.ball ||= info.kind === 'ball';
     if (!this.timer)
-      this.timer = setTimeout(() => {
+      this.timer = playClock.setTimeout(() => {
         this.timer = null;
         const p = this.pending;
         this.pending = null;
@@ -230,9 +234,9 @@ export class BowlingAudio {
     og.gain.value = 0.025;
     s.connect(f);
     f.connect(g);
-    g.connect(this.master);
+    g.connect(this.channel('effects'));
     o.connect(og);
-    og.connect(this.master);
+    og.connect(this.channel('effects'));
     s.start();
     o.start();
     this.rolling = { s, f, g, o, og };
