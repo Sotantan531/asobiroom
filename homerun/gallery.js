@@ -3,11 +3,13 @@
 function sequence(seed) {
   return () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
 }
-function canvas(w, h = w) {
+// These canvases are copied to Three textures only when their content changes.
+// CPU-backed sources avoid WebKit stalling on the first canvas-to-WebGL copy.
+export function textureCanvas(w, h = w) {
   const el = document.createElement('canvas');
   el.width = w;
   el.height = h;
-  return el.getContext('2d');
+  return el.getContext('2d', { willReadFrequently: true });
 }
 function map(T, ctx, repeat = false) {
   const texture = new T.CanvasTexture(ctx.canvas);
@@ -18,8 +20,8 @@ function map(T, ctx, repeat = false) {
 
 export function fieldSurfaces(T, renderer, turf, stripe, soil) {
   const rand = sequence(121),
-    grass = canvas(256),
-    sand = canvas(512);
+    grass = textureCanvas(256),
+    sand = textureCanvas(512);
   grass.fillStyle = '#d4e2cc';
   grass.fillRect(0, 0, 256, 256);
   sand.fillStyle = '#efede7';
@@ -115,7 +117,7 @@ export function createGallery(T, Batch, G, { v, id, rows, sections, span, rad, A
       [1.08, 0, 0.25 * side],
     );
   }
-  const audience = canvas(48, 96);
+  const audience = textureCanvas(48, 96);
   audience.fillStyle = '#fff';
   audience.beginPath();
   audience.roundRect(5, 24, 38, 49, 11);
@@ -270,7 +272,7 @@ function atmosphere(T, G, bay) {
 }
 
 function addScoreboard(T, G, z, name) {
-  const c = canvas(768, 320),
+  const c = textureCanvas(768, 320),
     texture = map(T, c);
   const panel = new T.Mesh(
     new T.PlaneGeometry(23.25, 9.28),
@@ -320,7 +322,7 @@ function addScoreboard(T, G, z, name) {
 function decals(T, G, id, rad, H) {
   // Seat section and club pennants on the padding. Map follows the exact
   // radius of the padded wall without straight boards clipping at the corners.
-  const c = canvas(2048, 128),
+  const c = textureCanvas(2048, 128),
     labels = ['ASOBIROOM', '★  DIAMOND  ★', 'HOME RUN', 'IMPACT  18'];
   c.fillStyle = id === 'dome' ? '#234886' : '#064d48';
   c.fillRect(0, 0, 2048, 128);
@@ -356,7 +358,7 @@ function decals(T, G, id, rad, H) {
   g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
   g.setIndex(ix);
   G.add(new T.Mesh(g, new T.MeshBasicMaterial({ map: wallMap, side: T.DoubleSide, toneMapped: false })));
-  const paint = canvas(512),
+  const paint = textureCanvas(512),
     r = sequence(1942);
   for (const cx of [92, 420]) {
     for (let i = 0; i < 105; i++) {

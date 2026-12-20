@@ -97,10 +97,12 @@ button.primary {
   min-height: calc(var(--line) + 5px);
 }
 button.primary:not(:disabled)::after {
-  content: '▶';
+  content: '';
   display: inline-block;
   margin-left: 12px;
-  font-size: 0.77em;
+  vertical-align: 0.02em;
+  border-block: 0.36em solid transparent;
+  border-left: 0.6em solid currentColor;
 }
 button.primary:active {
   box-shadow: none;

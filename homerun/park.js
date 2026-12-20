@@ -5,7 +5,7 @@ import {
   fenceDistance,
   makeStadiumCollision,
 } from '../homerun-fielding.js?v=stands20261211';
-import { createGallery, addBallparkDetails, fieldSurfaces } from './gallery.js?v=20261220';
+import { createGallery, addBallparkDetails, fieldSurfaces, textureCanvas } from './gallery.js?v=20261220b';
 // Each venue uses the same analytical fence curve for meshes and ball simulation.
 export const VENUES = {
   classic: {
@@ -118,7 +118,6 @@ export function openPark(T, scene, renderer, skyLight, sun, id, practice) {
     stripe = makeMat(v.stripe),
     soil = makeMat(v.soil),
     padding = makeMat(v.wall, 0.78),
-    seat = makeMat(v.seat, 0.65),
     concrete = makeMat(0x879099),
     trim = makeMat(v.trim, 0.55),
     chalk = makeMat(0xf3efda),
@@ -368,10 +367,7 @@ export function openPark(T, scene, renderer, skyLight, sun, id, practice) {
   }
   function sign(text, w, h, x, y, z, rot = 0) {
     if (renderer.software) return;
-    const c = document.createElement('canvas');
-    c.width = 768;
-    c.height = 192;
-    const ctx = c.getContext('2d');
+    const ctx = textureCanvas(768, 192);
     ctx.fillStyle = '#14242d';
     ctx.fillRect(0, 0, 768, 192);
     ctx.strokeStyle = '#96b4bd';
@@ -382,7 +378,7 @@ export function openPark(T, scene, renderer, skyLight, sun, id, practice) {
     ctx.textBaseline = 'middle';
     ctx.font = 'bold 62px sans-serif';
     ctx.fillText(text, 384, 96, 720);
-    const map = new T.CanvasTexture(c);
+    const map = new T.CanvasTexture(ctx.canvas);
     map.colorSpace = T.SRGBColorSpace;
     const o = add(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map }), x, y, z);
     o.rotation.y = rot;
