@@ -1,3 +1,4 @@
+const playClock = globalThis.AsobiRoom?.clock ?? globalThis;
 import { T, clamp, lerp, smooth, vec } from './engine.js?v=20261220';
 import {
   DEFAULTS,
@@ -31,7 +32,7 @@ import { createRange, printTarget } from './range.js?v=20261220';
 import { CompatibilityRenderer } from './software.js?v=20261220b';
 import { cameraRig, aimAngle, intoDraw } from './lens.js?v=20261220b';
 import { shootingForm, carryForm } from './form.js?v=20261220b';
-import { soundscape } from './sound.js?v=20261220';
+import { soundscape } from './sound.js?v=20261220room';
 import { makeInk } from './ink.js?v=20261220';
 import { stationFrame, namePlate } from './signs.js?v=20261220';
 import { disposeModel } from '../asobi-mesh.js?v=20261220';
@@ -464,7 +465,7 @@ function initScene() {
       // If the driver never returns the context, continue the *same* match
       // and its elapsed time on a fresh 2D surface. The old canvas is bound
       // to WebGL for life. Pointer handlers belong to the replacement.
-      recovery = setTimeout(() => {
+      recovery = playClock.setTimeout(() => {
         if (!contextLost || software) return;
         const fresh = old.cloneNode();
         const fallback = new CompatibilityRenderer(fresh);
@@ -534,7 +535,7 @@ function measure() {
   viewport.poster = clamp(h - $('menuControls').offsetHeight, Math.min(h, 0.27 * h), 0.68 * h);
 }
 function restoreDisplay(message) {
-  clearTimeout(recovery);
+  playClock.clearTimeout(recovery);
   contextLost = false;
   $('resume').disabled = false;
   if (paused) put('pauseCopy', message + (mustRehold ? '。再開後にもう一度押し続けてください。' : '。'));
@@ -3268,7 +3269,7 @@ function closeCustom() {
 }
 const arrows = new Map();
 function atInput(e) {
-  if (!paused && !mustRehold && !contextLost && session && !session.finished) syncTime(e.timeStamp);
+  if (!paused && !mustRehold && !contextLost && session && !session.finished) syncTime(playClock.stamp?.(e.timeStamp) ?? e.timeStamp);
 }
 function letGo() {
   const pointer = held?.id;
@@ -3441,7 +3442,7 @@ function installInput() {
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
-      setPaused('hidden');
+      if (!playClock.paused) setPaused('hidden');
       audio.pause(true);
     } else {
       restartClock();
@@ -3461,13 +3462,13 @@ function installInput() {
     }
   });
   window.addEventListener('pagehide', (event) => {
-    if (paintRequest) cancelAnimationFrame(paintRequest);
+    if (paintRequest) playClock.cancelAnimationFrame(paintRequest);
     paintRequest = 0;
     if (event.persisted) {
       audio.pause(true);
       return;
     }
-    clearTimeout(recovery);
+    playClock.clearTimeout(recovery);
     sizing.disconnect();
     audio.close();
     disposeModel(scene);
@@ -3549,7 +3550,7 @@ let paintRequest = 0,
   forcePaint = true;
 function redraw() {
   forcePaint = true;
-  if (!paintRequest && !document.hidden && !contextLost) paintRequest = requestAnimationFrame(frame);
+  if (!paintRequest && !document.hidden && !contextLost) paintRequest = playClock.requestAnimationFrame(frame);
 }
 const pacing = timeline((dt) => {
   if (
@@ -3564,14 +3565,14 @@ const pacing = timeline((dt) => {
   runUpdate(dt);
 });
 function syncTime(now) {
-  if (!Number.isFinite(now) || now < 0 || now > 1e11) now = performance.now();
+  if (!Number.isFinite(now) || now < 0 || now > 1e11) now = playClock.performance.now();
   if (paused || mustRehold || contextLost || document.hidden) {
     pacing.restart(now);
     return;
   }
   pacing.advance(now, spectator.active ? spectator.speed : 1, spectator.skipping && state !== 'result');
 }
-function restartClock(now = performance.now()) {
+function restartClock(now = playClock.performance.now()) {
   last = now;
   fpsStart = 0;
   frameCount = 0;
@@ -3612,7 +3613,7 @@ function frame(now) {
   paintRequest = 0;
   if (contextLost || document.hidden || !renderer) return;
   const still = staticLayer();
-  if (!still) paintRequest = requestAnimationFrame(frame);
+  if (!still) paintRequest = playClock.requestAnimationFrame(frame);
   const idle = (state === 'menu' && !custom) || (state === 'review' && !spectator.active && stateAge > 0.55);
   if (!forcePaint && (still || (idle && now - last < 1000 / 24))) return;
   const elapsed = last ? Math.max(0, (now - last) / 1000) : 0;
@@ -4650,3 +4651,18 @@ $('roundDialog').addEventListener('cancel', (e) => e.preventDefault());
 $('roundAbort').onclick = home;
 
 $('boardSide').onchange = () => setBoardSide($('boardSide').value);
+
+globalThis.AsobiRoom?.connect({ active: () => !!session && !session.finished });
+// A live press can end inside the common dialog. Never interpret that release
+// as a shot. Continue from exactly the same draw when the archer holds again.
+document.addEventListener('asobi:pause', () => {
+  if (!held) return;
+  if (!held.preview && ['uchi', 'hiki', 'kai'].includes(state)) mustRehold = true;
+  letGo();
+  renderHUD();
+});
+document.addEventListener('asobi:resume', () => {
+  restartClock();
+  if (mustRehold) renderHUD();
+  redraw();
+});

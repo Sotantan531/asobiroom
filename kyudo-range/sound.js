@@ -38,7 +38,7 @@ export function soundscape(cfg) {
         compressor.threshold.value = -16;
         compressor.knee.value = 18;
         compressor.ratio.value = 4;
-        master.connect(compressor).connect(ctx.destination);
+        master.connect(compressor).connect((globalThis.AsobiRoom?.output(ctx, 'master') ?? ctx.destination));
         noiseBuffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
         const data = noiseBuffer.getChannelData(0);
         for (let i = 0; i < data.length; i++) data[i] = random() * 2 - 1;
@@ -50,7 +50,7 @@ export function soundscape(cfg) {
         filter.frequency.value = 220;
         windGain = ctx.createGain();
         windGain.gain.value = 0;
-        wind.connect(filter).connect(windGain).connect(master);
+        wind.connect(filter).connect(windGain).connect(channel('music'));
         wind.start();
         room = ctx.createDelay(0.4);
         echo = ctx.createBiquadFilter();
@@ -71,12 +71,15 @@ export function soundscape(cfg) {
     room.delayTime.setTargetAtTime(venue === 'arena' ? 0.105 : 0.068, ctx.currentTime, 0.02);
     feedback.gain.value = venue === 'arena' ? 0.26 : 0.2;
   }
-  function connectTail(node, amount = 0.22) {
-    node.connect(master);
+  function channel(role, target = master) {
+    return globalThis.AsobiRoom?.output(ctx, role, target) ?? target;
+  }
+  function connectTail(node, amount = 0.22, role = 'effects') {
+    node.connect(channel(role));
     const send = ctx.createGain();
     send.gain.value = amount;
     node.connect(send);
-    send.connect(room);
+    send.connect(channel(role, room));
     return send;
   }
   function mix() {
@@ -86,12 +89,12 @@ export function soundscape(cfg) {
     master.gain.cancelScheduledValues(t);
     master.gain.setTargetAtTime(on ? 0.38 : 0, t, 0.014);
   }
-  function pluck(f, v = 0.08, delay = 0, d = 1.6) {
-    note(f, d, v, 'sine', delay, true);
-    note(f * 2.006, d * 0.53, v * 0.45, 'triangle', delay + 0.002, true);
-    note(f * 3.018, d * 0.28, v * 0.26, 'sine', delay + 0.001);
+  function pluck(f, v = 0.08, delay = 0, d = 1.6, role = 'effects') {
+    note(f, d, v, 'sine', delay, true, role);
+    note(f * 2.006, d * 0.53, v * 0.45, 'triangle', delay + 0.002, true, role);
+    note(f * 3.018, d * 0.28, v * 0.26, 'sine', delay + 0.001, false, role);
   }
-  function note(f, d, v = 0.06, type = 'sine', delay = 0, tail = false) {
+  function note(f, d, v = 0.06, type = 'sine', delay = 0, tail = false, role = 'effects') {
     if (!master || !enabled || away) return;
     const o = ctx.createOscillator(),
       g = ctx.createGain(),
@@ -103,8 +106,8 @@ export function soundscape(cfg) {
     g.gain.exponentialRampToValueAtTime(v, t + 0.003);
     g.gain.exponentialRampToValueAtTime(0.0001, t + d);
     o.connect(g);
-    const output = tail ? connectTail(g) : null;
-    if (!tail) g.connect(master);
+    const output = tail ? connectTail(g, 0.22, role) : null;
+    if (!tail) g.connect(channel(role));
     o.start(t);
     o.stop(t + d + 0.03);
     o.onended = () => {
@@ -125,7 +128,7 @@ export function soundscape(cfg) {
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(v, t + 0.002);
     g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-    b.connect(f).connect(g).connect(master);
+    b.connect(f).connect(g).connect(channel('effects'));
     b.start(t, random() * 0.5);
     b.stop(t + d + 0.02);
     b.onended = () => {
@@ -264,14 +267,14 @@ export function soundscape(cfg) {
     paper(clean, streak) {
       noise(0.034, 0.144, 5200);
       const f = 329.627 * 2 ** ([0, 3, 5, 7, 10, 12][Math.min(streak, 5)] / 12);
-      for (const [i, k] of [1, 1.5, 2].entries()) pluck(f * k, 0.066 / (1 + i), i * 0.042, 0.86 + i * 0.23);
+      for (const [i, k] of [1, 1.5, 2].entries()) pluck(f * k, 0.066 / (1 + i), i * 0.042, 0.86 + i * 0.23, 'music');
       if (clean) {
-        pluck(1318.5, 0.056, 0.14, 1.6);
-        pluck(1975.53, 0.023, 0.22, 1.9);
+        pluck(1318.5, 0.056, 0.14, 1.6, 'music');
+        pluck(1975.53, 0.023, 0.22, 1.9, 'music');
       }
     },
     celebrate() {
-      [659, 880, 1047, 1318].forEach((f, i) => note(f, 0.65, 0.07, 'sine', i * 0.075, true));
+      [659, 880, 1047, 1318].forEach((f, i) => note(f, 0.65, 0.07, 'sine', i * 0.075, true, 'music'));
     },
     heartbeat() {
       note(72, 0.1, 0.05);
@@ -294,7 +297,7 @@ export function soundscape(cfg) {
       note(900, 0.12, 0.035);
     },
     win() {
-      [523, 659, 784, 1047].forEach((f, i) => note(f, 0.4, 0.05, 'sine', i * 0.12, true));
+      [523, 659, 784, 1047].forEach((f, i) => note(f, 0.4, 0.05, 'sine', i * 0.12, true, 'music'));
     },
   };
 }
