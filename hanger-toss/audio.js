@@ -42,10 +42,10 @@ export function soundtrack(initial) {
         compressor.threshold.value = -15;
         compressor.knee.value = 11;
         compressor.ratio.value = 4;
-        notes.connect(master);
-        score.connect(master);
+        notes.connect(globalThis.AsobiRoom?.output(ctx, 'effects', master) ?? master);
+        score.connect(globalThis.AsobiRoom?.output(ctx, 'music', master) ?? master);
         master.connect(compressor);
-        compressor.connect(ctx.destination);
+        compressor.connect((globalThis.AsobiRoom?.output(ctx, 'master') ?? ctx.destination));
         noise = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.35), ctx.sampleRate);
         const channel = noise.getChannelData(0);
         for (let i = 0; i < channel.length; i++) channel[i] = Math.random() * 2 - 1;

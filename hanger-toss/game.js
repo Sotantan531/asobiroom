@@ -1,9 +1,10 @@
+const playClock = globalThis.AsobiRoom?.clock ?? globalThis;
 import { createSimulation } from './simulation.js?v=20261220';
 import { STEP } from './flight.js?v=20261220';
 import { layout } from './layout.js?v=20261220';
 import { studio } from './studio.js?v=20261220b';
 import { effects } from './sparks.js?v=20261220';
-import { soundtrack } from './audio.js?v=20261220';
+import { soundtrack } from './audio.js?v=20261220room';
 import { gestures } from './gestures.js?v=20261220b';
 import { read, fmt, saveClear, ranking } from './records.js?v=20261220';
 import { $, text, press, panels } from './panels.js?v=20261220';
@@ -50,11 +51,16 @@ export function game(T, C) {
     disposed = false,
     wasMoving = false,
     feedbackMotion = null;
+  globalThis.AsobiRoom?.connect({ active: () => page === 'play' || page === 'cinema' });
+  document.addEventListener('asobi:pause', () => controls.cancel(false));
+  document.addEventListener('asobi:resume', () => {
+    if (!disposed) paint(true);
+  });
   function enabled() {
     return page === 'play' && !options.open && !document.hidden;
   }
   function later() {
-    if (!frame && !disposed && !document.hidden) frame = requestAnimationFrame(update);
+    if (!frame && !disposed && !document.hidden) frame = playClock.requestAnimationFrame(update);
   }
   // Use the actual controls (including safe areas and local font metrics).
   // Read layout only on lens or HUD changes, never on each physics tick.
@@ -155,12 +161,12 @@ export function game(T, C) {
     sound.play('begin');
     wasMoving = false;
     acc = 0;
-    clock = startAt = performance.now();
+    clock = startAt = playClock.performance.now();
     hud(clock);
   }
   function announce(message, ms = 950) {
     text('feedback', message);
-    flashUntil = performance.now() + ms;
+    flashUntil = playClock.performance.now() + ms;
     if (reduce.matches) return;
     $('feedback').animate(
       [
@@ -238,7 +244,7 @@ export function game(T, C) {
   function replay(repeat) {
     if (!highlight || !sim.winner) return;
     skipIntro = repeat;
-    highlight.began = performance.now();
+    highlight.began = playClock.performance.now();
     highlight.hit = false;
     show('cinema');
     if (!repeat) {
@@ -275,7 +281,7 @@ export function game(T, C) {
     if (sim.winner) complete(now - acc * 1000);
   }
   function fire({ power, heading }) {
-    const now = performance.now();
+    const now = playClock.performance.now();
     advance(now);
     if (!enabled()) return false;
     sound.connect();
@@ -304,7 +310,7 @@ export function game(T, C) {
   function update() {
     frame = 0;
     if (disposed || document.hidden || options.open) return;
-    const now = performance.now();
+    const now = playClock.performance.now();
     let replayPose = null;
     if (enabled()) {
       advance(now);
@@ -338,7 +344,7 @@ export function game(T, C) {
   }
   function pause() {
     if (options.open) return;
-    if (enabled()) advance(performance.now());
+    if (enabled()) advance(playClock.performance.now());
     controls.cancel(false);
     sound.running(false);
     const playing = page === 'play';
@@ -354,7 +360,7 @@ export function game(T, C) {
     menu();
   };
   options.addEventListener('close', () => {
-    clock = performance.now();
+    clock = playClock.performance.now();
     sound.connect();
     sound.running(enabled());
     paint(true);
@@ -401,12 +407,12 @@ export function game(T, C) {
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
-      if (page === 'play' && !options.open) pause();
+      if (page === 'play' && !options.open && !playClock.paused) pause();
       sound.suspend();
-      cancelAnimationFrame(frame);
+      playClock.cancelAnimationFrame(frame);
       frame = 0;
     } else {
-      clock = performance.now();
+      clock = playClock.performance.now();
       if (!options.open) sound.connect();
       paint(true);
     }
@@ -414,7 +420,7 @@ export function game(T, C) {
   const observer = new ResizeObserver(resize);
   addEventListener('pagehide', (event) => {
     sound.suspend();
-    cancelAnimationFrame(frame);
+    playClock.cancelAnimationFrame(frame);
     frame = 0;
     if (event.persisted) return;
     disposed = true;
@@ -425,7 +431,7 @@ export function game(T, C) {
   });
   addEventListener('pageshow', (event) => {
     if (event.persisted) {
-      clock = performance.now();
+      clock = playClock.performance.now();
       resize();
     }
   });
