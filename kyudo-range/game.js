@@ -28,7 +28,7 @@ import {
 import { buildGear, FORWARD, LENGTH } from './gear.js?v=20261220';
 import { buildArchers, dress, poseHuman, poseOther } from './archers.js?v=20261220';
 import { createRange, printTarget } from './range.js?v=20261220';
-import { CompatibilityRenderer } from './software.js?v=20261220';
+import { CompatibilityRenderer } from './software.js?v=20261220b';
 import { cameraRig, aimAngle, intoDraw } from './lens.js?v=20261220';
 import { shootingForm } from './form.js?v=20261220';
 import { soundscape } from './sound.js?v=20261220';
