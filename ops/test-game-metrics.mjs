@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import catalog from '../home-catalog.js';
 import worker from './stats-worker.mjs';
+import { acquisition, localReport } from './dev-acquisition.mjs';
 
 const sql = new DatabaseSync(':memory:');
 sql.exec('CREATE TABLE zero_events(id TEXT PRIMARY KEY, delta_json TEXT, created INTEGER);');
@@ -24,7 +25,7 @@ const DB = {
       first() {
         return query.get(...args) ?? null;
       },
-      all() {
+      async all() {
         return { results: query.all(...args) };
       },
       run() {
@@ -51,6 +52,32 @@ const games = catalog.games.map(({ id }) => id);
 const browserId = randomUUID(),
   playerId = randomUUID();
 const now = Date.parse('2026-12-17T10:00:00+09:00');
+async function checkAcquisition() {
+  // The report uses a half-open time range. Include the plays recorded at now.
+  const end = now + 1;
+  Date.now = () => end;
+  for (const days of [7, 28, 90]) {
+    const report = await localReport(DB, days);
+    assert.equal(report.lo, Date.parse('2026-12-17T00:00:00+09:00') - (days - 1) * 86400000);
+    assert.equal(report.sources.length, 1);
+    assert.equal(report.sources[0].sessions, games.length);
+    assert.equal(report.sources[0].played, games.length);
+    assert.equal(report.trend[0].day, '2026-12-17');
+    for (const rows of [report.landings, report.played]) {
+      assert.deepEqual(rows.map((row) => row.game).sort(), games.map(toWorker).sort());
+      assert.ok(rows.every((row) => row.sessions === 1));
+    }
+    const page = await acquisition(new Request('https://dev.example/?days=' + days), { DB });
+    assert.ok(page.includes('100.00%'));
+    for (const { id, title } of catalog.games) {
+      const key = toWorker(id);
+      assert.ok(!page.includes('<td>' + key + '</td>'), 'untranslated game ID ' + key);
+      if (['otoshidama-gacha', 'new-year-jump', 'gravity-crash', 'reversi', 'shogi'].includes(id)) {
+        assert.equal(page.split('<td>' + title + '</td>').length - 1, 2, 'landing and play labels for ' + id);
+      }
+    }
+  }
+}
 const clock = Date.now;
 Date.now = () => now;
 try {
@@ -66,7 +93,11 @@ try {
     assert.equal((await request('community', { ...start, id: randomUUID(), action: 'clear' })).xp, 25);
     await request('analytics-event', { id: randomUUID(), kind: 'play', game, created: now, browserId });
     await request('presence', { browserId, playing: true, game });
-    await request('dev-telemetry', { id: randomUUID(), kind: 'start', sessionId: randomUUID(), browserId, game });
+    const session = { sessionId: randomUUID(), browserId, game, source: 'search' };
+    // Two plays on a single page are one conversion, not two search sessions.
+    for (const kind of ['page', 'start', 'start', 'clear', 'play_duration']) {
+      await request('dev-telemetry', { ...session, id: randomUUID(), kind, value: 38 });
+    }
     for (let i = 0; i < counts[game]; i++) {
       const data =
         game === 'zero-dive' ? [{ id: randomUUID(), delta: { plays: 1 } }] : { id: randomUUID(), kind: game };
@@ -129,10 +160,11 @@ try {
     { id: randomUUID(), playerId, name: 'テスト', avatar: '🐣', game: 'visit', action: 'start' },
     400,
   );
+  await checkAcquisition();
   console.log(
     'PASS',
     games.length,
-    'games, 4 periods, duplicate requests, prior rows, visits, XP and invalid input',
+    'games, 4 periods, duplicate requests, prior rows, visits, XP, invalid input and 7/28/90-day acquisition',
   );
 } finally {
   Date.now = clock;

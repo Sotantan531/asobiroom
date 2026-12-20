@@ -3,7 +3,12 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const fmt=v=>v==null?'—':Number(v).toLocaleString('ja-JP');
 const pct=(n,d)=>d>0?(100*n/d).toFixed(2)+'%':'—';
 const DAY=86400000;
-const games={'':'ホーム',kyudo:'弓道','zero-dive':'深海ゼロダイブ',darts:'ダーツ','dobon-quiz':'ドボンクイズ','sector-09':'隔離区画01','sector-01':'隔離区画01','sector-02':'隔離区画02',billiards:'ビリヤード',bowling:'ボウリング','crystal-pop':'クリスタル・ポップ','homerun-impact':'ホームラン',gunman:'早撃ちガンマン','choice-ten':'2択ラッシュ','hanger-toss':'HANGER TOSS'};
+const games={
+  '':'ホーム','otoshidama-gacha':'お年玉ガチャ','new-year-jump':'年越しジャンプ 2027',
+  'gravity-crash':'GRAVITY CRASH',shogi:'3D将棋',reversi:'3Dリバーシ',
+  kyudo:'弓道','zero-dive':'深海ゼロダイブ',darts:'ダーツ','dobon-quiz':'ドボンクイズ','sector-09':'隔離区画01','sector-01':'隔離区画01','sector-02':'隔離区画02',
+  billiards:'ビリヤード',bowling:'ボウリング','crystal-pop':'クリスタル・ポップ','homerun-impact':'ホームラン',gunman:'早撃ちガンマン','choice-ten':'2択ラッシュ','hanger-toss':'HANGER TOSS'
+};
 const label=g=>games[g]||g;
 const src={search:'検索エンジン（推定）',direct:'直接・参照元なし',social:'SNS',other:'その他',internal:'内部・初回不明'};
 const panel=(t,b)=>'<section class="panel"><h2>'+esc(t)+'</h2>'+b+'</section>';
