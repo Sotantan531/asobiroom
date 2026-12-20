@@ -5,7 +5,7 @@ import {
   fenceDistance,
   makeStadiumCollision,
 } from '../homerun-fielding.js?v=stands20261211';
-import { createGallery, addBallparkDetails, fieldSurfaces, textureCanvas } from './gallery.js?v=20261220b';
+import { createGallery, addBallparkDetails, fieldSurfaces, textureCanvas } from './gallery.js?v=20261220c';
 // Each venue uses the same analytical fence curve for meshes and ball simulation.
 export const VENUES = {
   classic: {
@@ -128,7 +128,7 @@ export function openPark(T, scene, renderer, skyLight, sun, id, practice) {
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   // Keep the original exterior layout, including the BAY FIELD buildings.
 
-  if (!renderer.software) fieldSurfaces(T, renderer, turf, stripe, soil);
+  fieldSurfaces(T, renderer, turf, stripe, soil);
   function mesh(g, m, x = 0, y = 0, z = 0, parent = G) {
     const obj = new T.Mesh(g, m);
     obj.position.set(x, y, z);
@@ -312,9 +312,7 @@ export function openPark(T, scene, renderer, skyLight, sun, id, practice) {
     dummy = new T.Object3D(),
     crowdDensity = matchMedia('(max-width: 760px)').matches ? 1 : 2;
   stadiumCollision = makeStadiumCollision({ rows, sections, span });
-  const gallery = renderer.software
-    ? null
-    : createGallery(T, Batch, G, { v, id, rows, sections, span, rad, A, crowdDensity });
+  const gallery = createGallery(T, Batch, G, { v, id, rows, sections, span, rad, A, crowdDensity });
   function instance(o, i, a, r, y, sx = 1, sy = 1, sz = 1) {
     dummy.position.set(...point(a, r, y));
     dummy.rotation.set(0, -a, 0);
@@ -366,7 +364,6 @@ export function openPark(T, scene, renderer, skyLight, sun, id, practice) {
     }
   }
   function sign(text, w, h, x, y, z, rot = 0) {
-    if (renderer.software) return;
     const ctx = textureCanvas(768, 192);
     ctx.fillStyle = '#14242d';
     ctx.fillRect(0, 0, 768, 192);
@@ -592,23 +589,21 @@ export function openPark(T, scene, renderer, skyLight, sun, id, practice) {
     }
   }
 
-  let decor;
-  if (!renderer.software) {
-    batchStadium(T, Batch, G);
-    decor = addBallparkDetails(T, Batch, G, { id, v, dim, rad, A, boardZ, rows, H });
-  }
+  batchStadium(T, Batch, G);
+  const decor = addBallparkDetails(T, Batch, G, { id, v, dim, rad, A, boardZ, rows, H });
   return {
     group: G,
+    scorePanel: decor.scorePanel,
+    crowdAge: gallery.age,
     collision: stadiumCollision,
     id,
     dim,
-    simplified: renderer.software,
     update(camera, age) {
-      decor?.update(camera, age);
-      gallery?.update(camera, age);
+      decor.update(camera, age);
+      gallery.update(camera, age);
     },
     board(info) {
-      decor?.board(info);
+      decor.board(info);
     },
     close() {
       scene.remove(G);

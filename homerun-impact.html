@@ -164,7 +164,7 @@
       ></canvas>
       <canvas id="projection" hidden aria-hidden="true"></canvas>
       <canvas id="show" aria-hidden="true"></canvas>
-      <div id="engine" hidden>2D</div>
+      <div id="engine" hidden aria-label="WebGLを使わない3D描画">互換</div>
       <div id="play" hidden>
         <div class="tracker">
           <div class="scorebug">
@@ -443,7 +443,7 @@
     <script src="/asobi-player.js?v=perf20261208"></script>
     <script src="/asobi-activity.js?v=perf20261208"></script>
     <script type="module">
-      import('/homerun/game.js?v=20261220b').catch(() => {
+      import('/homerun/game.js?v=20261220c').catch(() => {
         const message = document.getElementById('error');
         message.hidden = false;
         message.textContent = '読み込みが完了しませんでした。接続を確認して、ページを再読み込みしてください。';

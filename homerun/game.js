@@ -1,4 +1,4 @@
-import { createImpactFX } from '../homerun-fx.js?v=20261220';
+import { createImpactFX } from '../homerun-fx.js?v=20261220c';
 import { BALL_TYPES, createBallDeck, scoreShot } from '../homerun-records.js?v=20261118sports';
 import {
   planDefense,
@@ -22,9 +22,9 @@ import {
   playbackRate,
   advice,
 } from './atbat.js?v=20261220';
-import { openPark, VENUES, dimensions } from './park.js?v=20261220b';
+import { openPark, VENUES, dimensions } from './park.js?v=20261220c';
 import { createClub } from './club.js?v=20261220';
-import { display } from './display.js?v=20261220';
+import { display } from './display.js?v=20261220c';
 import { director } from './lens.js?v=20261220';
 import { ballparkAudio } from './organ.js?v=20261220';
 import { highlights } from './highlights.js?v=20261220';
@@ -300,14 +300,11 @@ const renderer = display(
   camera,
   () => {
     interrupt();
+    // Populate the software buffers while the pitch clock is stopped.
+    if (park && live()) renderer.render(park, club, fx.layers);
     if (!live() && !document.hidden) resume();
   },
   () => {
-    if (park?.simplified && !renderer.software) {
-      parkKey = '';
-      applyStadium();
-      park.board({ shots, score, hrs, hr: Boolean(flight?.hr) });
-    }
     resize();
     if (!live()) resume();
   },
@@ -1151,7 +1148,7 @@ function render(dt, visual) {
     }
   }
   park.update(camera, celebration);
-  renderer.render(park, club, state, pitch?.rarity);
+  renderer.render(park, club, fx.layers);
 }
 let fpsTime = 0,
   frameCount = 0,

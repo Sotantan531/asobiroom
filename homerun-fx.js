@@ -180,6 +180,7 @@ export function createImpactFX(T, scene, camera, options) {
   }
   reset();
   return {
+    layers: { points, shock, halo, ribbon },
     reset,
     swing(strong) {
       slashLife = 0.18;

@@ -56,7 +56,7 @@ export function fieldSurfaces(T, renderer, turf, stripe, soil) {
   }
   turf.map = stripe.map = map(T, grass, true);
   soil.map = map(T, sand, true);
-  turf.map.anisotropy = soil.map.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  turf.map.anisotropy = soil.map.anisotropy = Math.min(4, renderer.capabilities?.getMaxAnisotropy() ?? 1);
 }
 
 // Two ranges share the actual seat anchors used by makeStadiumCollision. In
@@ -184,6 +184,7 @@ export function createGallery(T, Batch, G, { v, id, rows, sections, span, rad, A
     }
     const chairs = make(seats, [seatMat, seatMat]),
       people = make(figures, materials);
+    for (const section of people) section.userData.surge = age;
     let chairIndex = 0,
       personIndex = 0;
     for (let j = 0; j < rows; j++)
@@ -213,6 +214,7 @@ export function createGallery(T, Batch, G, { v, id, rows, sections, span, rad, A
     locations.push({ x: Math.sin(a) * center, z: -Math.cos(a) * center, chairs, people });
   }
   return {
+    age,
     update(camera, celebration) {
       age.value = celebration;
       for (const { x, z, chairs, people } of locations) {
@@ -317,7 +319,7 @@ function addScoreboard(T, G, z, name) {
     texture.needsUpdate = true;
   }
   paint();
-  return paint;
+  return { paint, panel };
 }
 function decals(T, G, id, rad, H) {
   // Seat section and club pennants on the padding. Map follows the exact
@@ -534,7 +536,8 @@ export function addBallparkDetails(T, Batch, G, { id, v, rad, A, boardZ, rows, H
   const sky = id !== 'dome' && atmosphere(T, G, id === 'bay');
   const board = addScoreboard(T, G, boardZ, v.name);
   return {
-    board,
+    board: board.paint,
+    scorePanel: board.panel,
     update(camera) {
       if (sky) sky.position.copy(camera.position);
       // The side grandstands sit wholly outside a narrow home-plate camera.
