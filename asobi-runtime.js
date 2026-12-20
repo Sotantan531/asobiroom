@@ -195,6 +195,9 @@
     connect(hooks) {
       Object.assign(bridge, hooks);
     },
+    get notice() {
+      return bridge.notice?.() || '';
+    },
     get active() {
       return bridge.active?.() ?? true;
     },

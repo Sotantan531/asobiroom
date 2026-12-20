@@ -48,7 +48,7 @@
     </nav></div>
     <dialog aria-labelledby="panel-title" aria-describedby="game-name">
     <div class="sheet"><header><div class="mark"></div><div class="heading"><small id="game-name">${safe(title)}</small><h2 id="panel-title"></h2></div><button class="icon" data-action="close" aria-label="閉じる" autofocus>${icon('close')}</button></header>
-    <div class="scroll" tabindex="-1"><p class="notice" hidden>${icon('live')}通信対戦中は相手の手番や制限時間が進みます。</p><div class="content"></div></div>
+    <div class="scroll" tabindex="-1"><p class="notice" hidden></p><div class="content"></div></div>
     <footer></footer></div></dialog>`;
   const dialog = find('dialog'),
     content = find('.content'),
@@ -185,7 +185,9 @@
     }[kind];
     find('h2').textContent = name;
     find('.mark').innerHTML = icon(kind === 'pause' && live ? 'live' : kind);
-    find('.notice').hidden = !live;
+    const notice = live ? '通信対戦中は相手の手番や制限時間が進みます。' : room.notice;
+    find('.notice').hidden = !notice;
+    find('.notice').textContent = notice;
     for (const link of ui.querySelectorAll('[data-panel][aria-expanded]'))
       link.setAttribute('aria-expanded', String(link.dataset.panel === kind));
     let html = '',

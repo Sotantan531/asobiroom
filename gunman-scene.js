@@ -1,3 +1,4 @@
+const playClock = globalThis.AsobiRoom?.clock ?? globalThis;
 // Frontier town and articulated cut-outs, in local stage units.
 // The backdrop is a single cached layer. Only the cast, dust and shots move.
 const TAU = Math.PI * 2;
@@ -584,7 +585,7 @@ export function frontier(canvas, motion) {
     resize,
     paint,
     fire(side, point, quick) {
-      fire[side] = { at: performance.now(), point, quick };
+      fire[side] = { at: playClock.performance.now(), point, quick };
     },
     reset() {
       fire.fill(null);

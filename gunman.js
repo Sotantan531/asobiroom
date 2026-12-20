@@ -1,4 +1,5 @@
-import { frontier } from './gunman-scene.js?v=draw2';
+const playClock = globalThis.AsobiRoom?.clock ?? globalThis;
+import { frontier } from './gunman-scene.js?v=drawroom';
 const $ = (id) => document.getElementById(id),
   API = 'https://asobiroom-gunman.aza106302.workers.dev',
   WSS = API.replace('https:', 'wss:');
@@ -90,6 +91,7 @@ const names = {
   online: 'オンライン決闘',
 };
 let audio, master, windGain, strings;
+const track = (role) => globalThis.AsobiRoom?.output(audio, role, master) ?? master;
 const noiseCache = {};
 function initAudio() {
   if (audio) {
@@ -100,7 +102,7 @@ function initAudio() {
     audio = new (window.AudioContext || window.webkitAudioContext)();
     master = audio.createGain();
     master.gain.value = muted ? 0 : 0.65;
-    master.connect(audio.destination);
+    master.connect((globalThis.AsobiRoom?.output(audio, 'master') ?? audio.destination));
     const buf = audio.createBuffer(1, audio.sampleRate * 2, audio.sampleRate),
       data = buf.getChannelData(0);
     let brown = 0;
@@ -116,7 +118,7 @@ function initAudio() {
     filter.frequency.value = 550;
     windGain = audio.createGain();
     windGain.gain.value = 0.1;
-    src.connect(filter).connect(windGain).connect(master);
+    src.connect(filter).connect(windGain).connect(track('music'));
     src.start();
   } catch {}
 }
@@ -129,7 +131,7 @@ function tone(f, t, d, g, type = 'sine') {
   o.frequency.exponentialRampToValueAtTime(Math.max(20, f * 0.7), t + d);
   a.gain.setValueAtTime(g, t);
   a.gain.exponentialRampToValueAtTime(0.001, t + d);
-  o.connect(a).connect(master);
+  o.connect(a).connect(track('effects'));
   o.start(t);
   o.stop(t + d + 0.02);
 }
@@ -157,7 +159,7 @@ function sound(type) {
     f.type = 'lowpass';
     f.frequency.value = 2300;
     g.gain.value = 0.65;
-    s.connect(f).connect(g).connect(master);
+    s.connect(f).connect(g).connect(track('effects'));
     s.start(t);
     tone(85, t, 0.22, 0.4, 'triangle');
     // The second, distant report is the canyon reflection.
@@ -165,7 +167,7 @@ function sound(type) {
       damp = audio.createGain();
     echo.buffer = buf;
     damp.gain.value = 0.078;
-    echo.connect(damp).connect(master);
+    echo.connect(damp).connect(track('effects'));
     echo.start(t + 0.115);
   }
 }
@@ -175,14 +177,14 @@ function stopPhrase() {
   const bus = strings;
   strings = null;
   bus.gain.setTargetAtTime(0, audio.currentTime, 0.028);
-  setTimeout(() => bus.disconnect(), 175);
+  playClock.setTimeout(() => bus.disconnect(), 175);
 }
 function phrase(ending = false) {
   stopPhrase();
   if (!audio || muted || document.hidden) return;
   const bus = (strings = audio.createGain());
   bus.gain.value = 0.073;
-  bus.connect(master);
+  bus.connect(track('music'));
   const notes = ending
     ? [
         [0, 146.83],
@@ -294,7 +296,7 @@ function closeNetwork() {
 function menu() {
   roundSerial++;
   closeNetwork();
-  clearTimeout(resultTimer);
+  playClock.clearTimeout(resultTimer);
   mode = phase = 'menu';
   activeFeint = null;
   fired.clear();
@@ -380,7 +382,7 @@ function newRound(plan = null) {
     window.asobiActivity?.play('gunman');
     onlineCounted = true;
   }
-  clearTimeout(resultTimer);
+  playClock.clearTimeout(resultTimer);
   afterResult = null;
   $('signal').hidden = false;
   $('impactTime').textContent = '';
@@ -405,7 +407,7 @@ function newRound(plan = null) {
   cueAt = 0;
   flash = 0;
   const delay = plan?.delay ?? 2200 + Math.random() * 2800;
-  goAt = performance.now() + delay;
+  goAt = playClock.performance.now() + delay;
   let hard = mode === 'cpu' ? level : mode === 'survival' ? Math.min(6, streak / 2) : mode === 'online' ? 2 : 0;
   feints =
     plan?.feints ||
@@ -454,11 +456,11 @@ function newRound(plan = null) {
   );
 }
 function fire(side = 0, event = null) {
-  if ($('leaderboard').open || !['wait', 'go', 'fake'].includes(phase)) return;
+  if (playClock.paused || $('leaderboard').open || !['wait', 'go', 'fake'].includes(phase)) return;
   if (mode === 'local' && shots[side]) return;
   // Sample before resuming audio or reading layout. The visual slowdown
   // never affects the monotonic clock used for reaction times.
-  const at = performance.now();
+  const at = playClock.performance.now();
   const early = phase !== 'go',
     ms = early ? null : Math.round((at - cueAt) * 10) / 10;
   initAudio();
@@ -523,7 +525,7 @@ function shotEffect(side, point = null) {
   scene.fire(side, point, quick);
   flash = motion.matches || mode === 'local' ? 0 : quick ? 0.27 : 0.17;
   slow = quick ? 0.17 : 0.11;
-  hotUntil = performance.now() + 590;
+  hotUntil = playClock.performance.now() + 590;
   if (side === 0 && mode !== 'local' && ms != null) {
     $('impactTime').textContent = (quick ? '★ ' : '') + ms.toFixed(1) + ' ms';
     $('impactTime').classList.toggle('quick', quick);
@@ -551,7 +553,7 @@ function compare(s) {
 function showResult(title, value, text, nextLabel, next) {
   phase = 'result';
   activeFeint = null;
-  clearTimeout(resultTimer);
+  playClock.clearTimeout(resultTimer);
   arena.dataset.phase = phase;
   $('rankOpen').disabled = false;
   $('resultEyebrow').textContent =
@@ -562,7 +564,7 @@ function showResult(title, value, text, nextLabel, next) {
   $('resultText').textContent = text;
   window.asobiShare?.mount($('resultText'), 'gunman', [title, value, text]);
   const serial = roundSerial;
-  resultTimer = setTimeout(() => {
+  resultTimer = playClock.setTimeout(() => {
     if (phase !== 'result' || serial !== roundSerial) return;
     $('impactTime').textContent = '';
     $('result').hidden = false;
@@ -799,7 +801,7 @@ document.addEventListener('visibilitychange', () => {
   ambience();
   if (document.hidden) {
     stopPhrase();
-    if (['wait', 'go', 'fake'].includes(phase)) {
+    if (!playClock.paused && ['wait', 'go', 'fake'].includes(phase)) {
       if (mode === 'online' && !bot) {
         if (ws?.readyState === WebSocket.OPEN)
           ws.send(JSON.stringify({ type: 'shot', id: netRound, ms: null, falseStart: true }));
@@ -819,7 +821,7 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('pagehide', () => {
   if (ws || phase === 'matching') menu();
-  cancelAnimationFrame(frameId);
+  playClock.cancelAnimationFrame(frameId);
   frameId = 0;
   audio?.suspend().catch(() => {});
 });
@@ -941,7 +943,7 @@ function onMessage(b) {
     if (winner >= 0) {
       shotEffect(winner);
       poses[1 - winner] = 'hit';
-      hotUntil = performance.now() + 560;
+      hotUntil = playClock.performance.now() + 560;
       if (winner === 0) phrase(true);
     }
     showResult(
@@ -1028,7 +1030,7 @@ function update(now, dt) {
       activeFeint = null;
       phase = 'go';
       stopPhrase();
-      cueAt = performance.now();
+      cueAt = playClock.performance.now();
       signal('FIRE!', 'DRAW NOW', mode === 'aim' ? '的を狙え！' : '今だ！');
       sound('bell');
       if (mode === 'aim') {
@@ -1085,7 +1087,7 @@ function resize() {
 }
 function refresh() {
   lastPaint = -Infinity;
-  if (!frameId && !document.hidden) frameId = requestAnimationFrame(frame);
+  if (!frameId && !document.hidden) frameId = playClock.requestAnimationFrame(frame);
 }
 function frame(t) {
   const dt = Math.min(0.06, (t - (last || t)) / 1000);
@@ -1106,9 +1108,26 @@ function frame(t) {
     lastPaint = t;
   }
   frameId = 0;
-  if (!document.hidden && (live || settling || ambient)) frameId = requestAnimationFrame(frame);
+  if (!document.hidden && (live || settling || ambient)) frameId = playClock.requestAnimationFrame(frame);
 }
 const sizes = new ResizeObserver(resize);
 for (const part of [arena, ...$('menu').children]) sizes.observe(part);
 motion.addEventListener('change', refresh);
 menu();
+
+// A cue the player saw before pausing cannot measure reaction time.
+// Re-arm only that cue, retaining the run, opponent, stage, attempts and
+// scores. Never replay another player's accepted shot.
+const needsCue = () => phase === 'go' && !shots.some(Boolean);
+globalThis.AsobiRoom?.connect({
+  active: () => mode !== 'menu' && (phase !== 'result' || level > 0 || count < 5),
+  online: () => mode === 'online' && !bot && (phase === 'matching' || !!ws || !!pendingMatch),
+  notice: () => needsCue() ? '反応時間を正しく測るため、再開後はもう一度「構えろ」から始まります。' : '',
+});
+document.addEventListener('asobi:resume', () => {
+  if (!needsCue()) return;
+  const previousOpponent = enemyMs;
+  $('aimTarget').hidden = true;
+  newRound();
+  enemyMs = previousOpponent;
+});
