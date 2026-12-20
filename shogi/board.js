@@ -1,4 +1,6 @@
-import * as T from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
+const T = await import('https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js').catch(
+  () => import('../billiards/vendor/three.module.min.js'),
+);
 import { row, radius, outline, thickness, taper, uvIndex, front, surface, half } from './craft.js?v=20261220';
 import { pieceAt } from './movement.js?v=20261220';
 import { types } from './rules.js?v=20261220';
@@ -108,11 +110,11 @@ function shadow(a, w, h) {
     a.fill();
   }
 }
-export function createBoard(canvas, art, fallback) {
+export function createBoard(canvas, art) {
   const gl =
     canvas.getContext('webgl2', { antialias: true, alpha: true }) ||
-    canvas.getContext('webgl', { antialias: true, alpha: true });
-  if (!gl) throw Error('WebGL unavailable');
+    (Number(T.REVISION) < 163 && canvas.getContext('webgl', { antialias: true, alpha: true }));
+  if (!gl) return null;
   const renderer = new T.WebGLRenderer({ canvas, context: gl, alpha: true, antialias: true });
   renderer.setClearColor(0, 0);
   renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
@@ -206,10 +208,8 @@ export function createBoard(canvas, art, fallback) {
     }
     renderer.render(scene, camera);
   }
-  canvas.addEventListener('webglcontextlost', fallback);
   function dispose() {
     disposed = true;
-    canvas.removeEventListener('webglcontextlost', fallback);
     for (const t of textures) t.dispose();
     for (const o of table.children) {
       o.geometry.dispose();

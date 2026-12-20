@@ -1,6 +1,8 @@
+import { boardContext } from '../asobi-board.js?v=1';
 import { point, atlas, makeBoard, surface } from './craft.js?v=20261220';
 import { camera, smooth } from './movement.js?v=20261220';
-import { makePrint, makeInk } from './ink.js?v=20261220';
+import { makePrint } from './table.js?v=1';
+import { makeInk } from './ink.js?v=20261220b';
 const reduced = matchMedia('(prefers-reduced-motion:reduce)');
 const $ = (id) => document.getElementById(id);
 
@@ -41,16 +43,17 @@ export function createViewer(board, single) {
     const w = host.clientWidth,
       h = host.clientHeight;
     if (w < 10 || h < 10) return false;
-    projection = camera(w, h, pitch, yaw, impulse, !stage);
+    projection = camera(w, h, pitch, yaw, impulse);
     try {
       const draw = stage?.draw || print;
       draw(projection, ui.b, anim, anim ? Math.max(0, now - began) : 0, selected, lift);
       flat.hidden = !!stage;
       canvas.hidden = !stage;
+      if (stage && flat.width > 1) print.release();
       $('loading').hidden = true;
     } catch (e) {
       if (!stage) throw e;
-      fallback();
+      gpu.fallback();
       return false;
     }
     return true;
@@ -97,12 +100,6 @@ export function createViewer(board, single) {
     finished?.();
     ink(projection, ui, anim, t);
     if (anim || pan || raised) wake();
-  }
-  function fallback() {
-    const prev = stage;
-    stage = null;
-    if (prev) queueMicrotask(() => prev.dispose());
-    refresh();
   }
   function view(near, style, now = false) {
     const p1 = style === 'title' ? 1.048 : style === 'top' ? Math.PI / 2 : 1.296;
@@ -175,16 +172,22 @@ export function createViewer(board, single) {
     disposed = true;
     observer.disconnect();
     cancelAnimationFrame(frame);
-    stage?.dispose();
+    gpu.dispose();
+    print.release();
     document.removeEventListener('visibilitychange', pause);
   }
   view(1, 'title', true);
-  import('./board.js?v=20261220')
-    .then(({ createBoard }) => {
-      if (disposed) return;
-      stage = createBoard(canvas, art, fallback);
+  const gpu = boardContext(
+    canvas,
+    import('./board.js?v=20261220b').then(
+      ({ createBoard }) =>
+        () =>
+          createBoard(canvas, art),
+    ),
+    (next) => {
+      stage = next;
       refresh();
-    })
-    .catch((e) => console.warn('平面描画に切り替えました', e.message));
+    },
+  );
   return { update, reset, play, pointer, center, view, lettering, dispose };
 }

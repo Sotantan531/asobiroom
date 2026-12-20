@@ -1,5 +1,5 @@
-import { point, radius, row, outline, front, uvIndex } from './craft.js?v=20261220';
-import { pieceAt, clamp } from './movement.js?v=20261220';
+import { point, row } from './craft.js?v=20261220';
+import { clamp } from './movement.js?v=20261220';
 import { file, rank } from './notation.js?v=20261220';
 const tau = Math.PI * 2;
 export function layer(canvas) {
@@ -22,63 +22,6 @@ function polygon(a, shape) {
   a.beginPath();
   for (const [x, y] of shape) a.lineTo(x, y);
   a.closePath();
-}
-export function makePrint(canvas, art) {
-  const clear = layer(canvas);
-  return function draw(view, b, anim, t, selected, lift) {
-    const { w, h, scale, c, s, cx, cy, yaw } = view,
-      a = clear(w, h);
-    a.save();
-    a.translate(cx, cy);
-    a.scale(scale, scale * s);
-    a.translate(0, c * 0.5);
-    a.rotate(-yaw);
-    const frontEdge = radius * row;
-    a.fillStyle = '#855028';
-    a.fillRect(-radius, -frontEdge, 2 * radius, 2 * frontEdge);
-    a.rotate(yaw);
-    a.translate(0, -c * 0.5);
-    a.rotate(-yaw);
-    a.imageSmoothingQuality = 'high';
-    a.drawImage(art.board, -radius, -frontEdge, 2 * radius, 2 * frontEdge);
-    for (let i = 0; i < 81; i++) {
-      const item = b[i];
-      if (!item) continue;
-      const isSelected = selected === i;
-      const p = pieceAt(item, i, anim, t, isSelected ? lift : 0);
-      const direction = item.s === 1 ? 0 : Math.PI;
-      const flip = Math.cos(p.roll),
-        face = flip < 0 ? item.t : front(item);
-      const glyph = uvIndex(face);
-      a.save();
-      a.translate(p.x, p.z);
-      a.rotate(yaw);
-      a.save();
-      a.translate(0.04, 0.072);
-      a.rotate(direction - yaw);
-      a.scale(p.size, p.size);
-      polygon(a, outline);
-      a.fillStyle = '#50270078';
-      a.fill();
-      a.restore();
-      a.translate(0, (-(p.y + 0.075) * c) / s);
-      a.rotate(direction - yaw);
-      a.scale(p.size * Math.max(0.1, Math.abs(flip)), p.size);
-      polygon(a, outline);
-      a.fillStyle = '#744528';
-      a.fill();
-      a.strokeStyle = '#753e1b';
-      a.lineWidth = 0.041;
-      a.stroke();
-      a.clip();
-      a.drawImage(art.chips, (glyph % 4) * 256, Math.floor(glyph / 4) * 288, 256, 288, -0.5, -0.54, 1, 1.08);
-      a.strokeStyle = '#fff0b5';
-      a.lineWidth = 0.043;
-      a.stroke();
-      a.restore();
-    }
-    a.restore();
-  };
 }
 function cell(a, view, i, color, line, fill) {
   const [x, z] = point(i);

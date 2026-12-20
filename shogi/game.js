@@ -1,4 +1,4 @@
-import { createViewer } from './viewer.js?v=20261220';
+import { createViewer } from './viewer.js?v=20261220b';
 import {
   initial,
   legal,

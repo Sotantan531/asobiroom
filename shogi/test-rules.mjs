@@ -220,3 +220,41 @@ for (const [w, h] of [
   }
 }
 console.log('7-ply mate, clearances, repeated opening and ' + points + ' projected positions OK');
+
+// Compare the backup view with the actual YXZ transform of a moving piece.
+// A horizontal mirror would show a backwards 馬 on promotion.
+import { wedge } from './table.js';
+import { Object3D, Vector3 } from '../billiards/vendor/three.module.min.js';
+let checks = 0;
+const mesh = new Object3D(),
+  v3 = new Vector3();
+for (const s of [-1, 1]) {
+  const m = { from: 64, to: 16, promote: true };
+  const flight = plan({ turn: s, b: initial().b }, m, false, false);
+  for (const pitch of [1.048, 1.296, Math.PI / 2]) {
+    const view = camera(390, 425, pitch, s === 1 ? -0.091 : Math.PI);
+    for (let t = 0; t <= 100; t++) {
+      const p = pieceAt({ t: '+B', s }, 16, flight, (t / 100) * flight.contact);
+      const shape = wedge(view, p);
+      mesh.position.set(p.x, p.y, p.z);
+      mesh.rotation.set(p.tilt, s === 1 ? 0 : Math.PI, p.roll, 'YXZ');
+      mesh.scale.setScalar(p.size);
+      mesh.updateMatrix();
+      for (const sign of [-1, 1])
+        for (let i = 0; i < 5; i++) {
+          const [x, z] = outline[i];
+          v3.set(x, sign * (thickness + taper * z), z).applyMatrix4(mesh.matrix);
+          const [u, v] = view.xy(v3.x, v3.z, v3.y);
+          const [px, py] = (sign === 1 ? shape.up : shape.down)[i];
+          assert(Math.hypot(u - px, v - py) < 1e-8);
+          checks++;
+        }
+      if (t === 0 || t === 100) {
+        const [xx, xy, yx, yy] = shape.transform;
+        assert(xx * yy - xy * yx > 0);
+        assert.equal(shape.flip, t === 100);
+      }
+    }
+  }
+}
+console.log('PASS ' + checks + ' projected wedge corners during promotion, upright face/back');
