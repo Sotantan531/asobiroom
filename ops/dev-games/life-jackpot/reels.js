@@ -23,7 +23,7 @@ const rankColors = {
   A: '#f6b0ff',
   S: '#ffe37d',
 };
-function symbolSheet(w, h, d) {
+function symbolSheet(w, h, d, { symbols, colors }) {
   const sheets = new Map();
   // Each face is rasterized once at device resolution. A resize retires the whole atlas.
   function face(v) {
@@ -145,7 +145,7 @@ function strip(c, texture, x, y, w, h, pos, emblem, i) {
   c.fillRect(x, y, w, h);
   c.restore();
 }
-function lamps(c, x, y, w, h, i, boosted) {
+function lamps(c, x, y, w, h, i, boosted, { labels, symbols, colors }) {
   const fs = Math.min(w / (labels[i].length + (boosted ? 3.5 : 1.69)), Math.max(10, Math.min(18, h * 0.688)));
   const mid = y + h * 0.5;
   c.font = '850 ' + fs + 'px ' + typeface;
@@ -158,7 +158,7 @@ function lamps(c, x, y, w, h, i, boosted) {
   c.fillStyle = boosted ? '#ffe36f' : '#fff7eb';
   c.fillText(text, cx, mid + 0.2, width + 0.8);
 }
-function gauge(c, x, y, w, h, v, i, ranked) {
+function gauge(c, x, y, w, h, v, i, ranked, { colors }) {
   const rank = rankFor(v),
     hue = rankColors[rank],
     mid = y + h * 0.36;
@@ -198,7 +198,7 @@ function gauge(c, x, y, w, h, v, i, ranked) {
     box(c, left, y2, span, weight, weight * 0.5, linear(c, left, y2, right, y2, colors[i], cream));
   }
 }
-function paintLetter(c, i, p, w, h, hit, rolling) {
+function paintLetter(c, i, p, w, h, hit, rolling, { letters }) {
   const f = Math.min(h * 0.84, w * 0.69);
   c.clearRect(0, 0, w, h);
   c.fillStyle = hit
@@ -229,7 +229,9 @@ function paintLetter(c, i, p, w, h, hit, rolling) {
   c.fillStyle = vertical(c, 0, h, '#08052262', '#19234100', '#fff6b20b', '#fff4b800', '#1015385c');
   c.fillRect(0, 0, w, h);
 }
-export function createReels({ canvas, rail, clock, state, reduced }) {
+const lifeSkin = { symbols, colors, labels, letters };
+export function createReels({ canvas, rail, clock, state, reduced, skin = lifeSkin }) {
+  const { letters } = skin;
   let view = null,
     atlas = null,
     pulse = 0,
@@ -254,7 +256,7 @@ export function createReels({ canvas, rail, clock, state, reduced }) {
     const s = slots[i];
     if (!s.view) return;
     const { w, h, c } = s.view;
-    paintLetter(c, i, positions[i], w, h, s.hit, s.rolling);
+    paintLetter(c, i, positions[i], w, h, s.hit, s.rolling, skin);
   }
   function setFeverSlot(i, value, rolling = false) {
     const { t } = slots[i];
@@ -292,7 +294,7 @@ export function createReels({ canvas, rail, clock, state, reduced }) {
     const slotH = h - gaugeH - labelH - edge,
       slotW = w - 2 * edge;
     if (slotH < 4 || slotW < 12) return;
-    atlas ||= symbolSheet(slotW, slotH, d);
+    atlas ||= symbolSheet(slotW, slotH, d, skin);
     const { stats, pending, locked, positions, spot, boosted, rankUps, phase } = state(),
       now = clock.performance.now();
     c.clearRect(0, 0, W, H);
@@ -327,7 +329,7 @@ export function createReels({ canvas, rail, clock, state, reduced }) {
         border,
         tier >= 3 ? 3 : 1.7,
       );
-      lamps(c, 0, 1, w, labelH, i, boosted[i]);
+      lamps(c, 0, 1, w, labelH, i, boosted[i], skin);
       if (phase === 'ready' || (phase === 'spin' && reduced && !hit)) {
         c.save();
         box(c, edge, labelH + 1, slotW, slotH, 6, ink);
@@ -338,7 +340,7 @@ export function createReels({ canvas, rail, clock, state, reduced }) {
       const s = labelH + slotH / 2;
       path(c, 'M0 ' + (s - 5) + 'l7 5-7 5Z', cream, '#84411b', 1);
       path(c, 'M' + w + ' ' + (s - 5) + 'l-7 5 7 5Z', cream, '#84411b', 1);
-      gauge(c, 0, h - gaugeH - 1, w, gaugeH, stats[i], i, rankUps[i]);
+      gauge(c, 0, h - gaugeH - 1, w, gaugeH, stats[i], i, rankUps[i], skin);
       if (spot >= 0 && !focus) box(c, 0, 0, w, h, bevel, '#0a08295e');
       if (flash) {
         c.globalAlpha = flash * 0.42;

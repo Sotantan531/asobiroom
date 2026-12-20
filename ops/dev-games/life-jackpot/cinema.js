@@ -580,7 +580,7 @@ function cineDepth(g, w, h, cx, cy, p, level, color, env) {
 function cineTitle(g, w, h, p, level, kind, upgraded, env) {
   const words =
     kind === 'fever'
-      ? ['FEVER', 'BONUS MODE']
+      ? [$('machine')?.dataset.bonus || 'FEVER', 'BONUS MODE']
       : upgraded
         ? ['RANK UP', 'CHANCE UPGRADE']
         : [
