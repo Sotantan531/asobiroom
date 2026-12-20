@@ -17,14 +17,13 @@ function metal(g, extent, tints, angle = -0.61) {
   tints.forEach((color, i) => d.addColorStop(i / (tints.length - 1), color));
   return d;
 }
-const gilt = ['#443025', '#ecc98b', '#7a4c25', '#ffffbc', '#a87944', '#57311b', '#ca9456'];
-const gold = ['#604128', '#ffdea2', '#fee2ac', '#945e31', '#3f2720', '#be8951'];
-const iron = ['#1c1420', '#80685a', '#271f28', '#7b6b63', '#2f1c24'];
+const steel = ['#242132', '#aaa3ac', '#4a4655', '#e3dfe4', '#9b95a7', '#272333', '#9893a8'];
+const chrome = ['#373441', '#b8b3bc', '#ece6e4', '#756d84', '#221d31', '#9993a6'];
 function grain(g, random, r, n) {
   for (let i = 0; i < n; i++) {
     const a = random() * TAU,
       d = r * Math.sqrt(random());
-    g.fillStyle = random() < 0.7 ? '#1c0c0822' : '#ffe8bd29';
+    g.fillStyle = random() < 0.7 ? '#0b08112e' : '#e0dcf02d';
     g.fillRect(Math.cos(a) * d, Math.sin(a) * d, 0.26 + random() * 2, 0.16 + random() * 0.92);
   }
 }
@@ -35,11 +34,11 @@ function stud(g, r, slot) {
     g.arc(0, 0, radius, 0, TAU);
     g.fill();
   }
-  dot(r + 0.83, '#220e0b');
-  dot(r, metal(g, r, gilt, 1.2));
-  dot(r * 0.76, metal(g, r, gold, 2.1));
+  dot(r + 0.83, '#0e0b14');
+  dot(r, metal(g, r, steel, 1.2));
+  dot(r * 0.76, metal(g, r, chrome, 2.1));
   if (slot) {
-    g.fillStyle = '#281521';
+    g.fillStyle = '#17121d';
     g.fillRect(-r * 0.61, -0.69, r * 1.22, 1.38);
   }
 }
@@ -56,22 +55,22 @@ function hook(canvas) {
     g.strokeStyle = color;
     g.stroke();
   }
-  stroke(0, 32, '#1b0e0d');
-  stroke(0, 29, metal(g, 79, gold, 1.21));
+  stroke(0, 32, '#100e17');
+  stroke(0, 29, metal(g, 79, chrome, 1.21));
   for (let i = -13; i <= 13; i++) {
     const a = Math.min(1, Math.max(0.1, 0.43 + 0.31 * Math.cos((i - 4) / 3.3) + 0.17 * Math.sin(i * 0.59)));
-    stroke(i, 1.33, 'rgba(21,10,15,' + a + ')');
+    stroke(i, 1.33, 'rgba(11,9,16,' + a + ')');
   }
-  stroke(10, 1.1, '#fee5a5');
-  stroke(7, 1.2, '#935629');
-  stroke(-10, 1.4, '#301915');
+  stroke(10, 1.1, '#f0edf5');
+  stroke(7, 1.2, '#888392');
+  stroke(-10, 1.4, '#1c1a23');
   for (const s of [-1, 1])
     for (let j = 0; j < 3; j++) {
       const x = s * 66,
         y = j * 11 + 18;
-      g.fillStyle = '#231515';
+      g.fillStyle = '#1a1721';
       g.fillRect(x - 15, y, 30, 5);
-      g.fillStyle = '#86664b';
+      g.fillStyle = '#817a84';
       g.fillRect(x - 15, y + 0.12, 30, 1);
     }
 }
@@ -79,8 +78,20 @@ function hook(canvas) {
 function dial(canvas) {
   const g = surface(canvas, 300, 300),
     random = rng(6592);
-  const brass = metal(g, 134, gilt),
-    bronze = metal(g, 121, gold, 1.297);
+  const rim = metal(g, 154, steel);
+  function plate(width, height, radius, tint) {
+    const x = width / 2,
+      y = height / 2;
+    g.fillStyle = tint;
+    g.beginPath();
+    g.moveTo(radius - x, -y);
+    g.arcTo(x, -y, x, y, radius);
+    g.arcTo(x, y, -x, y, radius);
+    g.arcTo(-x, y, -x, -y, radius);
+    g.arcTo(-x, -y, x, -y, radius);
+    g.closePath();
+    g.fill();
+  }
   function disc(r, fill) {
     g.fillStyle = fill;
     g.beginPath();
@@ -102,119 +113,70 @@ function dial(canvas) {
       g.restore();
     }
   }
-  disc(148, '#170f18');
-  disc(146.6, brass);
-  disc(144, '#38231e');
-  repeat(128, (j) => {
-    g.fillStyle = j % 4 ? '#8c6038' : '#bf8951';
-    g.fillRect(-1.44, -143.9, 2.88, 6);
-    g.fillStyle = '#ffda89';
-    g.fillRect(-1.44, -143.9, 0.48, 6);
-  });
-  disc(139.47, bronze);
-  disc(137, '#25151a');
-  disc(135.5, metal(g, 127, iron, 0.88));
-  disc(134, metal(g, 131, ['#4c2c1e', '#94714f', '#57392e', '#795639', '#331c1a']));
-  circle(124, '#271720', 1.9);
-  circle(122.5, brass, 2);
-  repeat(12, (j) => {
-    if (j % 3 === 0) {
-      g.translate(0, -129.5);
-      g.rotate(0.47 + j * 0.97);
-      stud(g, 4.35, true);
-      return;
-    }
-    g.strokeStyle = '#d9aa62';
-    g.lineWidth = 0.83;
-    for (let s of [-1, 1]) {
-      g.beginPath();
-      g.moveTo(0, -129);
-      g.bezierCurveTo(5 * s, -124, 13 * s, -135, 20 * s, -129);
-      g.bezierCurveTo(14 * s, -132, 13 * s, -126, 16 * s, -127.4);
-      g.stroke();
-    }
-    g.fillStyle = brass;
-    g.beginPath();
-    g.moveTo(-3.6, -129);
-    g.lineTo(0, -132.5);
-    g.lineTo(3.6, -129);
-    g.lineTo(0, -125.5);
-    g.fill();
-  });
-  const enamel = g.createRadialGradient(-10, -45, 2, 0, 0, 120);
-  enamel.addColorStop(0, '#302232');
-  enamel.addColorStop(0.629, '#211f2c');
-  enamel.addColorStop(0.869, '#10121f');
-  enamel.addColorStop(1, '#030810');
-  disc(121.6, enamel);
-  repeat(120, (j) => {
-    const major = j % 5 === 0,
-      mid = j % 2 === 0;
-    g.fillStyle = major ? '#ffdf99' : mid ? '#ac926f' : '#726153';
-    const n = major ? 1.7 : 0.68;
-    g.fillRect(-n / 2, -119, n, major ? 10 : mid ? 6 : 4);
-  });
-  circle(107.2, '#997049', 0.83);
-  circle(86.5, '#bf9257', 1.2);
-  circle(85.3, '#1c1218', 1.1);
-  circle(84.6, brass, 0.77);
-  repeat(12, (j) => {
-    g.fillStyle = j % 3 ? '#947452' : '#eed7a4';
-    g.beginPath();
-    g.moveTo(0, -80.2);
-    g.lineTo(-2.7, -74.7);
-    g.lineTo(0, -71.3);
-    g.lineTo(2.7, -74.7);
-    g.fill();
-    g.strokeStyle = '#8e7450';
-    g.lineWidth = 0.93;
-    g.beginPath();
-    g.arc(0, 0, 75.7, Math.PI * 1.5 + 0.088, Math.PI * 1.5 + 0.429);
-    g.stroke();
-  });
-  const damask = g.createRadialGradient(0, -3, 3, 0, 0, 72);
-  damask.addColorStop(0, '#714939');
-  damask.addColorStop(0.6, '#583832');
-  damask.addColorStop(1, '#2b1820');
-  disc(68.7, damask);
-  circle(68.9, brass, 1.65);
-  circle(66.2, '#866340');
-  repeat(16, () => {
-    for (const s of [-1, 1]) {
-      g.beginPath();
-      g.moveTo(0, -61);
-      g.bezierCurveTo(s * 24, -43, s * 2, -24, 0, -23);
-      g.bezierCurveTo(s * 23, -36, s * 2, -49, 0, -61);
-      g.lineWidth = 0.92;
-      g.strokeStyle = '#b38d5b';
-      g.stroke();
-    }
-    g.fillStyle = '#f1cc84';
-    g.fillRect(-0.69, -64, 1.38, 1.9);
-  });
-  disc(36, '#19131b');
-  disc(34, metal(g, 31, gilt, 1.07));
-  disc(31.5, '#1f1319');
-  disc(29.9, metal(g, 30, ['#65432c', '#bd8750', '#f3cb84', '#956334', '#724226'], 1.07));
-  for (const s of [-1, 1]) {
-    g.save();
-    g.translate(s * 21, 0);
-    g.rotate(s * 0.48);
-    stud(g, 2.87, true);
-    g.restore();
+  // A square, blued steel padlock. The keyway and track have the
+  // same centre as the needle. The metal shackle opens independently.
+  g.save();
+  g.translate(0, 6);
+  plate(296, 287, 30, '#0b0911');
+  plate(294, 284, 29, metal(g, 133, ['#231e29', '#514957', '#302d36', '#14111e']));
+  g.restore();
+  plate(296, 281, 28, rim);
+  plate(293, 278, 26, '#25202c');
+  plate(291, 276, 24, metal(g, 147, ['#302936', '#504654', '#332f3e', '#191722', '#3c3446']));
+  g.fillStyle = '#0d0a1454';
+  for (let i = 0; i < 1380; i++) {
+    const x = random() * 259 - 131,
+      y = random() * 266 - 133;
+    g.fillStyle = random() < 0.73 ? '#0e0b1329' : '#e6ddff19';
+    g.fillRect(x, y, random() * Math.min(53, 133 - x), 0.13 + random() * 0.5);
   }
-  grain(g, random, 145, 11300);
-  const hole = new Path2D('M-4 -1 A9.1 9.1 0 1 1 4 -1 L8 15 Q0 18 -8 15Z');
+  for (const side of [-1, 1])
+    for (const top of [-1, 1]) {
+      g.save();
+      g.translate(side * 124, top * 116);
+      g.rotate(0.14 + random() * 2);
+      stud(g, 6.2, true);
+      g.restore();
+    }
+  disc(131, '#15111d');
+  disc(128, rim);
+  disc(124, '#13101d');
+  disc(122, metal(g, 120, ['#4f445b', '#18131f', '#464051', '#2a2134', '#1a1824']));
+  disc(108, '#0a0911');
+  circle(108.4, '#9a8cae', 1.25);
+  repeat(96, (j) => {
+    const big = j % 8 === 0,
+      medium = j % 4 === 0;
+    const n = big ? 2.4 : 1;
+    g.fillStyle = big ? '#d8cbeb' : medium ? '#a59aaf' : '#71697f';
+    g.fillRect(-n / 2, -119.5, n, big ? 10 : medium ? 7 : 4);
+  });
+  circle(85.4, '#8d7ba7', 1.5);
+  circle(82.8, '#302838', 2);
+  const face = g.createRadialGradient(-19, -31, 0, 0, 0, 82);
+  face.addColorStop(0, '#413947');
+  face.addColorStop(0.74, '#27222f');
+  face.addColorStop(1, '#15111e');
+  disc(81, face);
+  circle(70.9, '#51475e', 1.14);
+  circle(68.5, '#181320');
+  circle(52, '#201929', 1.4);
+  disc(47, '#181220');
+  disc(45, metal(g, 51, steel, 1.09));
+  disc(43.2, '#201b26');
+  disc(41.8, metal(g, 34, ['#332c40', '#5f5668', '#454050', '#282231']));
+  grain(g, random, 144, 12600);
+  const hole = new Path2D('M-6 -3 A14 14 0 1 1 6 -3 L12 24 Q0 28 -12 24Z');
   g.save();
   g.translate(0, 2);
-  g.strokeStyle = '#fed78c';
-  g.lineWidth = 2.3;
+  g.strokeStyle = '#b5a7bc';
+  g.lineWidth = 2.65;
   g.stroke(hole);
   g.restore();
-  g.strokeStyle = '#402022';
-  g.lineWidth = 1.8;
+  g.strokeStyle = '#120e18';
+  g.lineWidth = 2;
   g.stroke(hole);
-  g.fillStyle = '#0e0b13';
+  g.fillStyle = '#08070f';
   g.fill(hole);
 }
 export function engrave() {

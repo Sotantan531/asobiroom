@@ -9,7 +9,7 @@ export function atmosphere(prefs) {
     flash = $('light-flash'),
     view = $('view');
   const random = rng(616948),
-    dust = Array.from({ length: 78 }, () => ({
+    dust = Array.from({ length: 52 }, () => ({
       x: random(),
       y: random(),
       r: random() ** 3 * 1.46 + 0.44,
@@ -46,7 +46,7 @@ export function atmosphere(prefs) {
   function update(s, lit, t) {
     const shake = prefs.reduce ? 0 : prefs.bob;
     const factor = s.phase === 'play' ? s.flashTime : 0;
-    const intensity = factor ** 3 * (prefs.reduce ? 0.48 : 2.69);
+    const intensity = factor ** 3 * (prefs.reduce ? 0.24 : 1.23);
     if (flare !== intensity) {
       flare = intensity;
       flash.style.opacity = String(flare);
@@ -95,8 +95,8 @@ export function atmosphere(prefs) {
         const span = lit.cover ? 0.31 : 0.32 / lit.face.z;
         if (Math.hypot(((lit.face.x - x) * W) / H, lit.face.y - y) < span) continue;
       }
-      glow(x * W, y * H, size, '#ff973f', 0.265 * flicker);
-      glow(x * W, y * H, size * 0.39, '#ffb953', 0.37 * flicker);
+      glow(x * W, y * H, size, lit.night ? '#b8a4df' : '#ff973f', (lit.night ? 0.073 : 0.265) * flicker);
+      glow(x * W, y * H, size * 0.39, lit.night ? '#eee6ff' : '#ffb953', (lit.night ? 0.109 : 0.37) * flicker);
       j++;
     }
     if (lit.moon) glow(lit.moon.x * W, lit.moon.y * H, H * 0.322, '#bad7ff', 0.41);
@@ -108,15 +108,15 @@ export function atmosphere(prefs) {
       const x = (low.x + k * (high.x - low.x)) * W,
         y = (low.y + k * (high.y - low.y)) * H;
       g.lineWidth = Math.max(1, H * 0.0025);
-      g.strokeStyle = '#ffdc83';
+      g.strokeStyle = '#e1caff';
       g.globalAlpha = 0.81;
       g.beginPath();
       g.moveTo(low.x * W, low.y * H);
       g.lineTo(x, y);
       g.stroke();
-      glow(x, y, H * 0.066, '#ff933e', 0.42);
+      glow(x, y, H * 0.066, '#b9a1eb', 0.42);
     }
-    if (lit.key) glow(lit.key.x * W, lit.key.y * H, H * 0.073, '#ff933e', 0.32);
+    if (lit.key) glow(lit.key.x * W, lit.key.y * H, H * 0.073, '#b9a1eb', 0.32);
     if (factor && lit.face && lit.face.z >= 4.25) {
       const x = lit.face.x * W,
         y = lit.face.y * H;
@@ -127,7 +127,7 @@ export function atmosphere(prefs) {
       glow(W * 0.5, H * 0.42, H * (0.224 + 0.57 * k), '#c5dffc', 0.143 * Math.sin(s.escape * 0.56));
     }
     if (!prefs.reduce) {
-      const a = s.phase === 'menu' ? 0.72 : 0.51;
+      const a = s.phase === 'menu' ? 0.31 : 0.195;
       for (const p of dust) {
         const life = t * p.rate;
         const y = H * (1 - ((p.y + 0.022 * life) % 1));
@@ -139,7 +139,7 @@ export function atmosphere(prefs) {
               0.27 * Math.cos(p.phase + life * 1.684) +
               factor * 0.51),
         );
-        g.fillStyle = p.rate > 0.45 ? '#ffda9a' : '#c3e9ff';
+        g.fillStyle = p.rate > 0.45 ? '#c6b8de' : '#c3e9ff';
         g.beginPath();
         g.arc(x, y, p.r, 0, Math.PI * 2);
         g.fill();

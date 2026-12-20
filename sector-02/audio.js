@@ -1,8 +1,8 @@
 import { makeFoley } from './foley.js?v=20261220';
 import { LEVELS } from './rules.js?v=20261220';
 
-// The clockwork plays D minor. On the fifth pin the third rises, resolving
-// to a major chord. Only the game emits footsteps, never the music scheduler.
+// A low D and its slowly beating fifth. Reserve stereo motion and hard
+// attacks for the actual footsteps, then let the escape resolve to D major.
 export function createAudio(prefs) {
   let ac,
     master,
@@ -116,15 +116,20 @@ export function createAudio(prefs) {
   }
   function score(progress) {
     if (!prefs.music || ac.currentTime < next) return;
-    const bass = [73.416, 73.416, 65.4, 61.74][Math.floor(beat / 4)];
     const duration = progress >= 80 ? 0.583 : progress >= 50 ? 0.777 : 0.94;
-    if (beat % 2 === 0) {
-      note(bass, 3.1, 0.042, 0, 0, bass * 0.991, 'sine', 0.336, 'music');
-      note(bass * 1.504, 2.44, 0.022, 0.068, 0, bass * 1.49, 'sine', 0.424, 'music');
+    // Leave space between swells. Both the drift and the breath stay centered
+    // so even quiet footsteps from the far end of the hall remain directional.
+    if (beat % 4 === 0) {
+      const bass = beat === 8 ? 69.296 : 73.416;
+      note(bass, 5.6, 0.029, 0, 0, bass * 0.987, 'sine', 0.96, 'music');
+      note(bass * 1.509, 4.75, 0.016, 0.08, 0, bass * 1.481, 'sine', 1.105, 'music');
+      air(4.6, 119, 241, 0.036, 0, 0, 1.45, 'music');
     }
-    const pin = [0, 293.66, 0, 440, 0, 0, 349.23, 0, 0, 261.63, 0, 329.63, 0, 0, 277.18, 0][beat];
-    if (pin) bell(pin, 0.09, 0.014, 0, 'music');
-    air(2.3, 108, 270, 0.063, 0, 0, 0.58, 'music');
+    if (beat === 3 || beat === 12) {
+      const pitch = beat === 3 ? 293.66 : 277.18;
+      note(pitch, 2.84, 0.006, 0.091, 0, pitch * 0.974, 'sine', 0.356, 'music');
+      note(pitch * 2.017, 1.71, 0.002, 0.043, 0, pitch * 2.009, 'sine', 0.162, 'music');
+    }
     beat = (beat + 1) % 16;
     next = ac.currentTime + duration;
   }
@@ -169,6 +174,7 @@ export function createAudio(prefs) {
         note(146.83, 0.62, 0.132, 0.02, 0, 73.42);
       }
     } else if (event === 'step') {
+      next = Math.max(next, ac.currentTime + 0.51);
       // Preserve the original panning, even if an unlock chord is ringing.
       const i = data.stage - 1,
         pan = data.side * 0.85;

@@ -188,7 +188,8 @@ export function software(canvas, map) {
   function light(f, c) {
     const { front, right, up, eye } = c;
     const { feet, night = 1, flash = 0, attack = 0, skylight = 0, portrait = false } = f;
-    const d0 = (0.079 - 0.035 * clamp(flash)) ** 2;
+    const d0 = (0.118 - 0.075 * clamp(flash)) ** 2;
+    const wash = mix(0.61, 1.02, smooth(flash / 0.94));
     const clear = f.clear || [0.028, 0.028, 0.059],
       blank = rgb(clear[0] * 255, clear[1] * 255, clear[2] * 255);
     for (let j = 0, k = 0; j < h; j++) {
@@ -306,7 +307,7 @@ export function software(canvas, map) {
           const sy = (outside ? 2.68 : mix(1.875, 2.145, hall)) - y,
             sz = (outside ? -9.06 : mix(-0.948, z < 2.5 ? 1.84 : 3.16, hall)) - z;
           const dist2 = sx * sx + sy * sy + sz * sz,
-            rate = outside ? 1 / (0.4 + 0.6 * dist2) : night / (0.35 + dist2 * 1.34);
+            rate = outside ? 1 / (0.4 + 0.6 * dist2) : (0.25 * night) / (0.35 + dist2 * 1.34);
           const inv = 1 / Math.sqrt(0.00001 + dist2);
           const nDotL = (nx * sx + ny * sy + nz * sz) * inv;
           const light = rate * ((outside ? 0.67 : 0.172) + (outside ? 2 : 1.67) * Math.max(0, nDotL));
@@ -384,7 +385,20 @@ export function software(canvas, map) {
           mist = 1 - Math.exp(-((dist * mix(0.079, 0.052, smooth((y - 0.31) / 3.69))) ** 2));
         }
         if (kind === M.glow) mist *= 0.45;
-        pixels[k] = rgb(convert(R, mist, hazeR), convert(G, mist, hazeG), convert(B, mist, hazeB));
+        // Same night exposure and colour response as the fragment shader.
+        const aR = convert(R, mist, hazeR),
+          aG = convert(G, mist, hazeG),
+          aB = convert(B, mist, hazeB);
+        const silver = 0.268 * aR + 0.613 * aG + 0.119 * aB;
+        const lift = actor ? (portrait ? 0.87 : 1.015) : kind === M.glow ? 0.57 : wash;
+        const chroma = actor ? 0.22 : 0.162;
+        const threshold = 255 * (actor ? 0.028 : 0.022);
+        const outside = Math.max(smooth((-z - 1.73) / 1.47), skylight * 0.61);
+        pixels[k] = rgb(
+          mix(Math.max(0, mix(0.96 * silver, aR, chroma) * lift - threshold) * 1.055 + 4.59, aR, outside),
+          mix(Math.max(0, mix(0.908 * silver, aG, chroma) * lift - threshold) * 1.055 + 4.08, aG, outside),
+          mix(Math.max(0, mix(1.105 * silver, aB, chroma) * lift - threshold) * 1.055 + 7.905, aB, outside),
+        );
       }
     }
   }

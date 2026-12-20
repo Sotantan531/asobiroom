@@ -1,4 +1,4 @@
-import { engrave } from './brass.js?v=20261220';
+import { engrave } from './brass.js?v=20261220b';
 import { TAU, clamp, rng, smooth } from './forms.js?v=20261220';
 import { getLockWindow, circleDistance, LOCK } from './rules.js?v=20261220';
 
@@ -39,8 +39,8 @@ function particles(needle, kind, win) {
           ? '#ffcf56'
           : '#ffffca'
         : i % 2
-          ? '#a4ffdd'
-          : '#eafff0';
+          ? '#c8afff'
+          : '#f2eeff';
     return {
       x,
       y,
@@ -131,7 +131,7 @@ export function lockFace(prefs) {
     g.clearRect(-300, -300, 600, 600);
     g.save();
     g.globalCompositeOperation = 'lighter';
-    const burst = miss ? '#ff6448' : gilt ? '#ffca59' : '#83ffd1';
+    const burst = miss ? '#ff6448' : gilt ? '#ffca59' : '#be9cef';
     const [x, y] = polar(needle, 99);
     if (t < 0.39) {
       g.globalAlpha = clamp(1 - t / 0.39);

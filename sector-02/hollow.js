@@ -16,7 +16,7 @@ import {
   rng,
 } from './forms.js?v=20261220';
 
-const skin = 0xbdb1ae,
+const skin = 0xd0cacb,
   lip = 0x43323e,
   shadow = 0x171320,
   pit = 0x06040c,
@@ -250,9 +250,9 @@ function eyes(m, hi) {
     m.ellipsoid([cx, cy, z - 0.014], [0.063, 0.049, 0.037], M.glass, 0x060410, hi ? 28 : 13, hi ? 16 : 9);
     const x = cx - 0.006 * side,
       y = cy + 0.004;
-    m.ellipsoid([x, y, z + 0.023], [0.011, 0.013, 0.006], M.glass, 0x373236, hi ? 14 : 9, 8);
+    m.ellipsoid([x, y, z + 0.023], [0.011, 0.013, 0.006], M.glass, 0x1c1624, hi ? 14 : 9, 8);
     m.ellipsoid([x, y, z + 0.029], [0.004, 0.007, 0.002], M.ink, 0x020309, 10, 6);
-    m.ellipsoid([x - 0.006, y + 0.008, z + 0.031], [0.0026, 0.0031, 0.002], M.glow, 0xe5e1d0, 9, 6);
+    m.ellipsoid([x - 0.006, y + 0.008, z + 0.031], [0.0045, 0.0049, 0.0025], M.glow, 0xe5e1d0, 9, 6);
     if (hi) m.ellipsoid([x + 0.004, y - 0.001, z + 0.031], [0.0012, 0.0013, 0.001], M.glow, 0x97acbd, 7, 4);
     // Pale ridges broken by thin streaks of ink from the lower eyelid.
     for (let k = 0; k < (hi ? 11 : 6); k++) {

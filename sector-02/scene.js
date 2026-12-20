@@ -1,6 +1,6 @@
-import { stage, assets, snapshot } from './stage.js?v=20261220';
-import { gpu } from './webgl.js?v=20261220';
-import { software } from './software.js?v=20261220';
+import { stage, assets, snapshot } from './stage.js?v=20261220b';
+import { gpu } from './webgl.js?v=20261220b';
+import { software } from './software.js?v=20261220b';
 import { makeSurface } from './pigment.js?v=20261220';
 import { STAGE_DISTANCES } from './rules.js?v=20261220';
 import { smooth, mix } from './forms.js?v=20261220';
@@ -181,7 +181,7 @@ export function createManorRenderer(element, events = {}) {
     ) {
       try {
         output = canvas.getContext('2d', { alpha: false });
-        worker = new Worker(new URL('./paint.js?v=20261220', import.meta.url), { type: 'module' });
+        worker = new Worker(new URL('./paint.js?v=20261220b', import.meta.url), { type: 'module' });
         worker.onmessage = receive;
         worker.onerror = (e) => {
           e.preventDefault();

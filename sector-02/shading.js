@@ -129,7 +129,7 @@ void main(){
    vec3 lamp=mix(vec3(point.x>0.?1.014:-1.014,1.875,-.948),
       vec3(point.x<0.?-location:location,2.145,z<2.5?1.84:3.16),corridor);
    vec3 delta=lamp-point;
-   float power=night/(.35+dot(delta,delta)*1.34);
+   float power=.25*night/(.35+dot(delta,delta)*1.34);
    vec3 direction=normalize(delta);
    float diffuse=lambert(normal,direction);
    light=vec3(.043,.039,.084)+violet*(.023+.049*max(0.,normal.y));
@@ -194,7 +194,7 @@ void main(){
  vec3 energy=(base*base*light+spec)*max(.035,ao);
  if(kind==10.)energy=base*base*(4.+2.*tex.r);
  vec3 col=energy/(vec3(.92)+energy);
- float density=mix(.079,.044,clamp(flash,0.,1.))*(actor>.5?.78:1.);
+ float density=mix(.118,.043,clamp(flash,0.,1.))*(actor>.5?.78:1.);
  float mist=1.-exp(-sq(dist*density));
  if(point.z<-2.){
    float level=smoothstep(.15,4.8,point.y);
@@ -204,5 +204,18 @@ void main(){
  }
  if(kind==10.)mist*=.45;
  col=mix(col,haze,mist);
- gl_FragColor=vec4(sqrt(max(vec3(.0004),col)),1.);
+ // Muted, violet night stock. The windowless passage falls into
+ // black between sconces. The short flash restores local contrast
+ // on the intruder. Daylight comes back beyond the threshold.
+ vec3 surface=sqrt(max(vec3(0.),col));
+ float silver=dot(surface,vec3(.268,.613,.119));
+ vec3 mono=vec3(.96,.908,1.105)*silver;
+ float exposed=smoothstep(0.,.94,flash);
+ float lift=actor>.5 ? mix(1.015,.87,portrait) : mix(.61,1.02,exposed);
+ if(actor<.5&&kind==10.) lift=.57;
+ vec3 printColor=mix(mono,surface,actor>.5?.22:.162)*lift;
+ float threshold=actor>.5?.028:.022;
+ printColor=max(printColor-threshold,vec3(0.))*1.055+vec3(.018,.016,.031);
+ float outLight=max(smoothstep(1.73,3.2,-point.z),skylight*.61);
+ gl_FragColor=vec4(mix(printColor,surface,outLight),1.);
 }`;

@@ -1,4 +1,4 @@
-import { lockFace } from './sweep.js?v=20261220';
+import { lockFace } from './sweep.js?v=20261220b';
 import { LEVELS, LOCK } from './rules.js?v=20261220';
 import { clamp } from './forms.js?v=20261220';
 
@@ -139,7 +139,7 @@ export function hud(prefs) {
       : empty
         ? '長押しで充電'
         : front
-          ? '緑で解錠、金色で大成功'
+          ? '薄紫で解錠、金色で大成功'
           : '近づく音を聞いて光を焚く';
     const show = note && note.side === s.look && s.time < note.until && !s.charging;
     put($('message'), show ? note.text : explain);

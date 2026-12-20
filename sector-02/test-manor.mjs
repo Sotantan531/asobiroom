@@ -98,6 +98,19 @@ for (const [start, travel] of [
   }
 console.log('PASS both passages, planted feet, joint lengths and furniture clearances');
 
+// Reserve the left side for the archive title on desktop and the lower
+// half for controls on phones. Enter the same foyer that appears in play.
+for (const aspect of [320 / 568, 390 / 844, 3 / 4, 0.969, 0.97, 1, 1366 / 768, 844 / 390, 20 / 9]) {
+  const cover = snapshot({ phase: 'menu' }, Math.PI / 2, 1, aspect);
+  assert.equal(cover.yaw, 0);
+  const { projected } = stage(data, cover, aspect);
+  assert.ok(projected.cover && projected.night);
+  const { x, y, z } = projected.face;
+  assert.ok(z > 2 && z < 3 && x > 0.6 && x < 0.78);
+  assert.ok(aspect < 0.97 ? y > 0.2 && y < 0.3 : y > 0.3 && y < 0.42);
+}
+console.log('PASS title framing at nine aspect ratios');
+
 for (const aspect of [320 / 568, 390 / 844, 1, 1366 / 768, 844 / 390]) {
   const game = createGame(
     () => {},

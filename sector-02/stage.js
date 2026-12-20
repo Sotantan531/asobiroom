@@ -4,7 +4,7 @@ import { Forms, frame, point, clamp, smooth, mix, MAT } from './forms.js?v=20261
 import { lens } from './lens.js?v=20261220';
 import { house } from './manor.js?v=20261220';
 import { drive, moon } from './drive.js?v=20261220';
-import { head } from './hollow.js?v=20261220';
+import { head } from './hollow.js?v=20261220b';
 import { wardrobe } from './wardrobe.js?v=20261220';
 import { actor } from './motion.js?v=20261220';
 import { FLASH_TIME } from './rules.js?v=20261220';
@@ -14,13 +14,19 @@ export function snapshot(s, yaw, motion, aspect) {
   if (s.phase === 'menu') {
     const tall = aspect < 0.97;
     f.portrait = true;
-    f.yaw = Math.PI / 2;
-    f.pitch = 0.015;
-    f.eye[1] = tall ? 2.02 : 1.874;
-    f.shift = tall ? 0.016 : 0.234;
-    f.rise = tall ? -0.257 : -0.023;
-    f.fov = tall ? 66 : 57;
-    f.model = { distance: tall ? 1.79 : 1.376, side: 1, poster: true, reach: 1 };
+    f.yaw = 0;
+    f.pitch = tall ? 0.006 : -0.098;
+    f.eye[1] = tall ? 1.925 : 1.79;
+    f.shift = tall ? 0.075 : 0.134;
+    f.rise = tall ? -0.197 : 0.047;
+    f.fov = tall ? 62 : 58;
+    f.model = {
+      distance: tall ? 2.6 : 2.54,
+      side: 1,
+      poster: true,
+      reach: 0.18,
+      offset: tall ? 0.18 : Math.min(0.59, aspect * 0.267),
+    };
     return f;
   }
   if (s.phase === 'scare') {
@@ -76,7 +82,7 @@ export function snapshot(s, yaw, motion, aspect) {
 
 export function assets() {
   const seam = new Forms();
-  seam.box([0, 0.505, 0], [0.014, 1, 0.033], MAT.glow, 0xffce5a);
+  seam.box([0, 0.505, 0], [0.014, 1, 0.033], MAT.glow, 0xd9c7ff);
   return {
     hall: house(),
     road: drive(),
@@ -93,9 +99,13 @@ export function stage(set, f, aspect) {
   const projected = { lights, night: !f.exit, cover: !!f.portrait };
   if (f.model) {
     const { distance, side, poster, attack } = f.model;
-    const base = attack
-      ? frame([-0.061, 0, 2.5 - distance])
-      : frame([side * distance, 0, 2.5], (-side * Math.PI) / 2 + (poster ? 0.082 : 0));
+    // On the archive plate the figure stands just to one side of the
+    // real locked door. Its hallway position is never used for the title.
+    const base = poster
+      ? frame([f.model.offset ?? 0, 0, 2.5 - distance], -0.073)
+      : attack
+        ? frame([-0.061, 0, 2.5 - distance])
+        : frame([side * distance, 0, 2.5], (-side * Math.PI) / 2);
     const rig = actor(objects, set.body, base, { ...f.model, direction: attack ? 1 : -side }, poster || !!attack);
     projected.face = c.project(point(base, rig.head.slice(9)));
     if (!poster && !attack) f.feet = rig.feet.map((a) => point(base, a.p));

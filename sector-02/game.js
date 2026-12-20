@@ -1,9 +1,9 @@
 import { createGame } from './rules.js?v=20261220';
 import { timeline } from './timeline.js?v=20261220';
-import { camera, createManorRenderer } from './scene.js?v=20261220';
-import { atmosphere } from './atmosphere.js?v=20261220';
-import { hud } from './hud.js?v=20261220';
-import { createAudio } from './audio.js?v=20261220';
+import { camera, createManorRenderer } from './scene.js?v=20261220b';
+import { atmosphere } from './atmosphere.js?v=20261220b';
+import { hud } from './hud.js?v=20261220b';
+import { createAudio } from './audio.js?v=20261220b';
 import { installSettings, refreshSettings, prefs, record } from './settings.js?v=20261220';
 import { controls } from './controls.js?v=20261220';
 

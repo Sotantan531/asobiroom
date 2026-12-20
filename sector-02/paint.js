@@ -1,7 +1,7 @@
 // Optional worker for the software renderer. There is never more than
 // one frame in flight. No game clocks, randomness or input live here.
-import { stage, assets } from './stage.js?v=20261220';
-import { software } from './software.js?v=20261220';
+import { stage, assets } from './stage.js?v=20261220b';
+import { software } from './software.js?v=20261220b';
 import { makeSurface } from './pigment.js?v=20261220';
 
 const canvas = new OffscreenCanvas(1, 1);

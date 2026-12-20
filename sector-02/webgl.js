@@ -1,4 +1,4 @@
-import { fragment, vertex } from './shading.js?v=20261220';
+import { fragment, vertex } from './shading.js?v=20261220b';
 import { NEAR, FAR } from './lens.js?v=20261220';
 import { STRIDE, identity } from './forms.js?v=20261220';
 import { TILE } from './pigment.js?v=20261220';
