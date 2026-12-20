@@ -79,3 +79,37 @@ draw(true);
 assert.equal(reads, 2);
 assert(render.depth.every(Number.isFinite));
 console.log('PASS. CanvasTexture refresh, camera cutaway, cache invalidation and depth occlusion.');
+
+// A white texture exercises the regular perspective-correct path with the
+// same colour as a flat face. Compare both paths at grazing angles, through
+// the near plane and with either winding. Inverse depth is stored as Float32.
+light = [255, 255, 255, 255];
+map.needsUpdate = true;
+panel.material.color.set(0x6491c5);
+panel.material.side = T.DoubleSide;
+panel.material.clippingPlanes = null;
+const plain = new MeshRaster(T, canvas);
+plain.resizeSurface(65, 49, 1);
+let spans = 0;
+const scan = plain.flatSpan;
+plain.flatSpan = function (...args) {
+  spans++;
+  return scan.apply(this, args);
+};
+for (let step = 0; step < 90; step++) {
+  panel.rotation.set(0.03 * step, 0.103 * step, 0.27 * step);
+  panel.position.set(Math.cos(step * 0.37) * 0.6, Math.sin(step * 0.15) * 0.7, (step % 14) * 0.25);
+  for (const target of [plain, render]) {
+    target.backgroundKey = '';
+    target.project(scene, camera);
+    target.background(scene);
+    panel.material.map = target === plain ? null : map;
+    target.object(panel);
+  }
+  assert.deepEqual(plain.pixels, render.pixels, 'pixel coverage, step ' + step);
+  for (let i = 0; i < render.depth.length; i++) {
+    assert(Math.abs(plain.depth[i] - render.depth[i]) <= render.depth[i] * 1.2e-7);
+  }
+}
+assert(spans > 90);
+console.log('PASS. Flat surface coverage and perspective depth at 90 camera-relative angles.');

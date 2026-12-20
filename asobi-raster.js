@@ -68,6 +68,7 @@ export class MeshRaster {
     this.height = this.canvas.height = Math.max(1, Math.round(h * k));
     this.image = this.ctx.createImageData(this.width, this.height);
     this.pixels = this.image.data;
+    this.rgb32 = new Uint32Array(this.pixels.buffer);
     this.depth = new Float32Array(this.width * this.height);
     this.staticPixels = new Uint8ClampedArray(this.pixels.length);
     this.staticDepth = new Float32Array(this.depth.length);
@@ -244,6 +245,28 @@ export class MeshRaster {
       depth = this.depth,
       out = this.pixels,
       opacity = this.alpha;
+
+    if (
+      (x1 - x0) * (y1 - y0) > 192 &&
+      !tex &&
+      opacity === 1 &&
+      this.zWrite &&
+      v[a + 5] === v[b + 5] &&
+      v[a + 5] === v[c + 5] &&
+      v[a + 6] === v[b + 6] &&
+      v[a + 6] === v[c + 6] &&
+      v[a + 7] === v[b + 7] &&
+      v[a + 7] === v[c + 7]
+    ) {
+      const color =
+        (0xff000000 |
+          Math.round(255 * v[a + 5]) |
+          (Math.round(255 * v[a + 6]) << 8) |
+          (Math.round(255 * v[a + 7]) << 16)) >>>
+        0;
+      this.flatSpan(x0, x1, y0, y1, ax, ay, dxB, dxC, dyB, dyC, wa, wb, wc, color);
+      return;
+    }
     for (let y = y0; y <= y1; y++) {
       let u = dxB * (x0 + 0.5 - ax) + dyB * (y + 0.5 - ay);
       let w = dxC * (x0 + 0.5 - ax) + dyC * (y + 0.5 - ay);
@@ -275,6 +298,49 @@ export class MeshRaster {
         out[i + 1] = opacity * g * (t * v[a + 6] + u * v[b + 6] + w * v[c + 6]) + (1 - opacity) * out[i + 1];
         out[i + 2] = opacity * blue * (t * v[a + 7] + u * v[b + 7] + w * v[c + 7]) + (1 - opacity) * out[i + 2];
         if (this.zWrite) depth[index] = d;
+      }
+    }
+  }
+
+  // Walls and floors have large areas of a single colour. Shade them once.
+  // Intersect three half-planes with the current pixel row so long, skinny
+  // triangles only visit the pixels inside. Keep depth per pixel for props.
+  flatSpan(x0, x1, y0, y1, ax, ay, dxB, dxC, dyB, dyC, wa, wb, wc, color) {
+    const packed = this.rgb32,
+      depth = this.depth;
+    const dxA = -dxB - dxC,
+      step = dxA * wa + dxB * wb + dxC * wc;
+    const invA = -1 / dxA,
+      invB = -1 / dxB,
+      invC = -1 / dxC;
+    for (let y = y0; y <= y1; y++) {
+      const u = dxB * (x0 + 0.5 - ax) + dyB * (y + 0.5 - ay);
+      const w = dxC * (x0 + 0.5 - ax) + dyC * (y + 0.5 - ay);
+      const t = 1 - u - w;
+      let lo = 0,
+        hi = x1 - x0;
+      const ka = (t + 0.000001) * invA,
+        kb = (u + 0.000001) * invB,
+        kc = (w + 0.000001) * invC;
+      if (dxA > 0) lo = Math.max(lo, ka);
+      else if (dxA < 0) hi = Math.min(hi, ka);
+      else if (t < -0.000001) continue;
+      if (dxB > 0) lo = Math.max(lo, kb);
+      else if (dxB < 0) hi = Math.min(hi, kb);
+      else if (u < -0.000001) continue;
+      if (dxC > 0) lo = Math.max(lo, kc);
+      else if (dxC < 0) hi = Math.min(hi, kc);
+      else if (w < -0.000001) continue;
+      lo = Math.ceil(lo);
+      if (hi < lo) continue;
+      let d = t * wa + u * wb + w * wc + step * lo;
+      const base = y * this.width + x0,
+        end = base + Math.floor(hi);
+      for (let i = base + lo; i <= end; i++, d += step) {
+        if (d > depth[i]) {
+          packed[i] = color;
+          depth[i] = d;
+        }
       }
     }
   }
