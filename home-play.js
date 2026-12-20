@@ -24,6 +24,9 @@
     dice: '<g transform="rotate(-15 12 12)"><rect x="3" y="3" width="18" height="18" rx="4.3"/><path stroke-width="3" d="M7.8 7.8h.02M16.2 7.8h.02M12 12h.02m-4.2 4.2h.02m8.4 0h.02"/></g>',
     star: '<path fill="currentColor" d="m12 2 3 6.4 7 1-5.1 5 1.2 7-6.1-3.3-6.1 3.3 1.2-7L2 9.4l7-1Z"/>',
     grid: '<g fill="currentColor" stroke="none"><rect x="2" y="2" width="8.8" height="8.8" rx="2.4"/><rect x="13.2" y="2" width="8.8" height="8.8" rx="2.4"/><rect x="2" y="13.2" width="8.8" height="8.8" rx="2.4"/><rect x="13.2" y="13.2" width="8.8" height="8.8" rx="2.4"/></g>',
+    board:
+      '<rect x="3" y="3" width="18" height="18" rx="3" fill="#db9b52" stroke="#995621"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18" stroke="#784314"/><circle cx="9" cy="9" r="3" fill="#293345" stroke="none"/><circle cx="15" cy="15" r="3" fill="#fff" stroke="none"/>',
+    reel: '<rect x="2" y="5" width="20" height="15" rx="4" fill="#ff776a" stroke="#bc3c45"/><path d="M5 10h3l-2 5m5-5h3l-2 5m4-5h3l-2 5" stroke="#fff"/>',
     sport:
       '<circle cx="12" cy="12" r="10" fill="#ff9137" stroke="#ce570e"/><g stroke="#863912" stroke-width="1.5" transform="rotate(27 12 12)"><path d="M12 2v20M2 12h20M5 5a10.2 10.2 0 0 1 0 14M19 5a10.2 10.2 0 0 0 0 14"/></g>',
     puzzle:
@@ -110,8 +113,7 @@
       .map((k) => registered.get(k))
       .filter(Boolean)
       .concat(games.filter((g) => !order.includes(g.id)));
-    const released = entries.filter((g) => !g.dev);
-    const dev = entries.filter((g) => g.dev);
+    const filters = [...genres.slice(0, -1), ...(host.genres || []), genres.at(-1)];
     const picks = features.filter(([id]) => registered.has(id) && !registered.get(id).dev);
     const sorts = { recommended: 'おすすめ順', ...host.sorts };
     const deck = document.createElement('section');
@@ -176,7 +178,7 @@
       <div class="ap-heading" hidden><h1></h1><span></span></div>
       <div class="ap-tools">
         <div class="ap-filters" role="group" aria-label="ゲームの種類">
-          ${genres.map(([label, icon]) => `<button type="button" data-lib-genre="${label}" aria-pressed="false">${svg(icon)}${label}</button>`).join('')}
+          ${filters.map(([label, icon]) => `<button type="button" data-lib-genre="${label}" aria-pressed="false">${svg(icon)}${label}</button>`).join('')}
           <button type="button" class="ap-history" data-lib-genre="最近遊んだ" aria-pressed="false" title="最近遊んだ" aria-label="最近遊んだ" hidden>${svg('clock')}<span>最近遊んだ</span></button>
         </div>
         <div class="ap-arrange">
@@ -193,14 +195,19 @@
       </select></div>
       <div class="ap-reader ap-status" role="status" aria-atomic="true"></div>
       <div class="ap-grid" id="apGames"></div>
-      <div class="ap-empty" hidden></div>
-      <section class="ap-dev" hidden><h2>開発中のゲーム</h2><div class="ap-grid"></div></section>`;
+      <div class="ap-empty" hidden></div>`;
     const feature = $('.ap-feature'),
       banner = $('.ap-banner'),
       grid = $('#apGames');
     const chips = [...deck.querySelectorAll('[data-lib-genre]')];
     const historyChip = $('.ap-history');
     chips[0].after(historyChip);
+    if (host.screenshot) {
+      const total = document.createElement('span');
+      total.className = 'ap-total';
+      total.textContent = games.length;
+      chips[0].append(total);
+    }
     const cards = new Map();
     const src = (key) => (host.art ? host.art(key) : '/assets/home/play/' + key + '.webp');
     const gameGenre = (g) => host.genre(g);
@@ -208,7 +215,8 @@
     const labelFor = (g, on) => g.title + (on ? 'をお気に入りから外す' : 'をお気に入りに追加');
 
     function picture(g, priority = false) {
-      const [key, quadrant] = covers.get(g.id) || host.cover?.(g) || [];
+      const screenshot = host.screenshot?.(g);
+      const [key, quadrant] = host.screenshot ? [] : covers.get(g.id) || host.cover?.(g) || [];
       const wrap = document.createElement('span');
       wrap.className = 'ap-picture';
       wrap.setAttribute('aria-hidden', 'true');
@@ -230,7 +238,8 @@
         }
       };
       wrap.append(img);
-      if (key) img.src = src(key);
+      if (screenshot) img.src = screenshot;
+      else if (key) img.src = src(key);
       else img.onerror();
       return wrap;
     }
@@ -280,14 +289,18 @@
       const el = document.createElement('article');
       el.className = 'ap-card';
       el.dataset.gameId = g.id;
+      const title = esc(g.shortTitle || g.title.split('｜')[0]);
+      const label = gameGenre(g);
+      const stage = g.dev ? `<span class="ap-stage">${esc(g.stage || '開発中')}</span>` : '';
       el.innerHTML = `<div class="ap-image">
         <a class="ap-cover" href="${esc(g.href)}" data-play="${g.id}" aria-label="${esc(g.title)}を遊ぶ">
+          ${host.screenshot ? `<strong class="ap-shot-title" aria-hidden="true">${title}</strong>` : ''}
           <span class="ap-hover" aria-hidden="true">${svg('play')}</span>
         </a>${favorite(g)}
       </div>
       <button type="button" class="ap-caption" data-lib-open="${g.id}" aria-label="${esc(g.title)}の詳細と遊び方">
-        <strong>${esc(g.shortTitle || g.title.split('｜')[0])}</strong>
-        <span class="ap-card-meta"><span>${esc(g.dev ? '開発中' : gameGenre(g))}</span><span class="ap-count"></span></span>
+        ${host.screenshot ? '' : `<strong>${title}</strong>`}
+        <span class="ap-card-meta"><span>${esc(label)}</span>${stage}<span class="ap-count"></span></span>
         ${svg('info')}
       </button>`;
       el.querySelector('a').prepend(picture(g));
@@ -341,7 +354,6 @@
     function refresh() {
       const q = search.value.trim();
       const favsOnly = tab === 'favorites';
-      const inLibrary = tab === 'library';
       const hasRecent = games.some((g) => state.recent[g.id]);
       const home = tab === 'home' && !q;
       historyChip.hidden = !hasRecent;
@@ -352,14 +364,15 @@
       feature.hidden = !home || !picks.length;
       const list = entries.filter((g) => {
         if (favsOnly && !isFavorite(g.id)) return false;
-        if (g.dev && !(inLibrary || favsOnly || q || genre !== 'すべて')) return false;
         if (genre === '最近遊んだ' && !state.recent[g.id]) return false;
         if (genre !== 'すべて' && genre !== '最近遊んだ' && gameGenre(g) !== genre) return false;
         return !q || host.matches(g, q);
       });
       const mode = genre === '最近遊んだ' ? 'recent' : sort;
       current =
-        mode === 'recommended' || (mode === 'popular' && !state.loaded) ? list : host.sorted(list, mode, state);
+        mode === 'recommended' || (mode === 'popular' && !state.loaded)
+          ? list
+          : host.sorted(list, mode, state);
       if (favsOnly && mode === 'recommended')
         current.sort((a, b) => state.favorites.indexOf(a.id) - state.favorites.indexOf(b.id));
       const showHeading = !home;
@@ -373,6 +386,7 @@
           ? 'お気に入り'
           : 'ゲーム一覧';
       $('.ap-heading span').textContent = current.length + '作品';
+      if (host.screenshot) $('.ap-arrange strong').textContent = current.length + '件';
       const status = $('.ap-status');
       if (status.textContent !== current.length + '作品') status.textContent = current.length + '作品';
       $('.ap-shuffle').disabled = !current.length;
@@ -394,21 +408,23 @@
           : `${svg('search')}<h2>ゲームが見つかりません</h2><p>別のキーワードやジャンルでお試しください。</p><button type="button" data-reset>絞り込みを解除</button>`;
       }
       reconcile(grid, current, mode === 'popular');
-      const showDev = dev.length && home && genre === 'すべて';
-      $('.ap-dev').hidden = !showDev;
-      if (showDev) reconcile($('.ap-dev .ap-grid'), dev);
       syncHearts(deck);
       host.onFilter?.(!!q || genre !== 'すべて');
     }
 
-    const choices = () => (deck.isConnected && current.length ? current : released);
+    const choices = () => (deck.isConnected && current.length ? current : entries);
     function show(id, shuffle = false) {
       const g = registered.get(id);
       if (!g) return;
       if (!dialog.open) openerEl = document.activeElement;
       const extra = host.details(g);
       const total = countText(g);
-      const meta = [g.dev ? '開発中' : gameGenre(g), g.timeLabel, total && '累計 ' + total].filter(Boolean);
+      const meta = [
+        gameGenre(g),
+        g.dev && (g.stage || '開発中'),
+        g.timeLabel,
+        total && '累計 ' + total,
+      ].filter(Boolean);
       dialog.innerHTML = `
         <div class="ap-detail-art"></div>
         <button type="button" class="ap-dismiss" aria-label="閉じる" data-lib-close>${svg('close')}</button>
