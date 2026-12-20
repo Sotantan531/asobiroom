@@ -270,3 +270,58 @@ for (let i = 0; i < 92; i++) {
 }
 assert(shaded > 100);
 console.log('PASS. Curved rail colours and inverse depth across 92 rotations.');
+
+// A floating printed tile has a different face on each side. Keep the
+// page visible outside the silhouette, even when a texture has no alpha.
+const floating = new MeshRaster(
+  T,
+  {
+    getContext(kind, options) {
+      assert.equal(kind, '2d');
+      assert.equal(options.alpha, true);
+      return canvas.getContext();
+    },
+  },
+  { alpha: true },
+);
+floating.resizeSurface(65, 49, 1);
+const piece = new T.BoxGeometry(1.4, 1.4, 0.1);
+const red = new T.MeshBasicMaterial({ color: 0xff0000 });
+const blue = new T.MeshBasicMaterial({ color: 0x0000ff });
+const green = new T.MeshBasicMaterial({ color: 0x00ff00 });
+const card = new T.Mesh(piece, [green, green, green, green, red, blue]);
+function layer(o, clear = true) {
+  if (clear) {
+    floating.depth.fill(0);
+    floating.rgb32.fill(0);
+  }
+  o.updateMatrixWorld(true);
+  floating.project(scene, camera);
+  floating.object(o);
+  assert.equal(floating.pixels[3], 0);
+  assert.equal(floating.staticPixels, null);
+  // Sample off the diagonal between face triangles.
+  const at = middle + 1;
+  return Array.from(floating.pixels.subarray(4 * at, 4 * at + 4));
+}
+assert.deepEqual(layer(card), [255, 0, 0, 255]);
+card.rotation.y = Math.PI;
+assert.deepEqual(layer(card), [0, 0, 255, 255]);
+card.rotation.y = 0;
+piece.setDrawRange(0, piece.groups[4].start);
+assert.deepEqual(layer(card), [0, 0, 0, 0]);
+piece.setDrawRange(0, Infinity);
+red.transparent = blue.transparent = true;
+red.opacity = blue.opacity = 0.5;
+red.depthWrite = blue.depthWrite = false;
+assert.deepEqual(layer(card), [255, 0, 0, 128]);
+assert.equal(floating.pixels[middle * 4 + 3], 128, 'shared diagonal is blended only once');
+for (let i = 3; i < floating.pixels.length; i += 4) {
+  assert.ok(floating.pixels[i] === 128 || floating.pixels[i] === 0);
+}
+card.rotation.y = Math.PI;
+assert.deepEqual(layer(card, false), [85, 0, 170, 192]);
+assert.equal(floating.depth[middle + 1], 0);
+assert.equal(piece.drawRange.count, Infinity);
+assert.equal(piece.groups.length, 6);
+console.log('PASS. Alpha over the page, front/back materials and partial draw ranges.');

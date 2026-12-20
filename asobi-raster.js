@@ -71,13 +71,14 @@ function tint(tex, r, g, b) {
 }
 
 export class MeshRaster {
-  constructor(T, canvas) {
+  constructor(T, canvas, { alpha = false } = {}) {
     this.repeat = T.RepeatWrapping;
     this.front = T.FrontSide;
     this.back = T.BackSide;
     this.light = { x: -0.41, y: 0.81, z: -0.415, ambient: 0.54, strength: 0.52 };
     this.canvas = canvas;
-    this.ctx = canvas.getContext('2d', { alpha: false });
+    this.layered = alpha;
+    this.ctx = canvas.getContext('2d', { alpha });
     if (!this.ctx) throw Error('Canvas unavailable');
     this.view = new T.Matrix4();
     this.frustum = new T.Frustum();
@@ -103,8 +104,7 @@ export class MeshRaster {
     this.pixels = this.image.data;
     this.rgb32 = new Uint32Array(this.pixels.buffer);
     this.depth = new Float32Array(this.width * this.height);
-    this.staticPixels = new Uint8ClampedArray(this.pixels.length);
-    this.staticDepth = new Float32Array(this.depth.length);
+    this.staticPixels = this.staticDepth = null;
     this.backgroundKey = '';
   }
 
@@ -124,19 +124,33 @@ export class MeshRaster {
       this.depth.set(this.staticDepth);
       return false;
     }
-    this.backgroundKey = key;
-    new Uint32Array(this.pixels.buffer).fill(0xff000000 | ((hex & 255) << 16) | (hex & 65280) | (hex >> 16));
+    // A pass that is never saved must not become a cache hit.
+    this.backgroundKey = '';
+    this.pendingBackground = key;
+    this.rgb32.fill(0xff000000 | ((hex & 255) << 16) | (hex & 65280) | (hex >> 16));
     this.depth.fill(0);
     return true;
   }
   saveBackground() {
+    // Transparent foregrounds and one-shot renders need no second surface.
+    this.staticPixels ??= new Uint8ClampedArray(this.pixels.length);
+    this.staticDepth ??= new Float32Array(this.depth.length);
     this.staticPixels.set(this.pixels);
     this.staticDepth.set(this.depth);
+    this.backgroundKey = this.pendingBackground;
   }
-  object(o) {
+  object(o, m = o.material, group = null) {
     const light = this.light;
-    const geo = o.geometry,
-      m = o.material;
+    const geo = o.geometry;
+    // Printed panels use different inks on the edge, front and back.
+    // Keep the shared geometry immutable, including its active draw range.
+    if (Array.isArray(m)) {
+      for (const part of geo.groups) {
+        const ink = m[part.materialIndex];
+        if (ink && ink.visible !== false) this.object(o, ink, part);
+      }
+      return;
+    }
     if (!geo?.attributes.position || !m?.color || !m.opacity) return;
     if (!geo.boundingSphere) geo.computeBoundingSphere();
     const count = o.isInstancedMesh ? o.count : 1;
@@ -227,8 +241,13 @@ export class MeshRaster {
         v[j + 8] = d >= near ? 1 / d : 0;
       }
       if (m.clippingPlanes?.length === 1) markCutaway(m.clippingPlanes[0], world, position, mask);
-      const { start, count: length } = geo.drawRange;
-      const end = Math.min(start + length, index?.length ?? n);
+      const range = geo.drawRange;
+      const start = group ? Math.max(group.start, range.start) : range.start;
+      const end = Math.min(
+        range.start + range.count,
+        index?.length ?? n,
+        group ? group.start + group.count : Infinity,
+      );
       for (let i = start; i + 2 < end; i += 3) {
         const a = index ? index[i] : i,
           b = index ? index[i + 1] : i + 1,
@@ -295,7 +314,8 @@ export class MeshRaster {
     const size = (x1 - x0) * (y1 - y0);
     if (
       size > 192 &&
-      (((!tex || this.spanTexture) && opacity === 1 && this.zWrite) || (!tex && opacity < 1 && !this.zWrite))
+      (((!tex || this.spanTexture) && opacity === 1 && this.zWrite) ||
+        (!tex && opacity < 1 && !this.zWrite && !this.layered))
     ) {
       const flat =
         v[a + 5] === v[b + 5] &&
@@ -322,6 +342,12 @@ export class MeshRaster {
         }
       }
     }
+    // Shared edges of a transparent sheet belong to just one triangle.
+    // The other triangle must not wind up blending the same pixel again.
+    const edge = this.layered && !this.zWrite;
+    const skipA = edge && (by < cy || (by === cy && bx > cx)) === area > 0;
+    const skipB = edge && (cy < ay || (cy === ay && cx > ax)) === area > 0;
+    const skipC = edge && (ay < by || (ay === by && ax > bx)) === area > 0;
     for (let y = y0; y <= y1; y++) {
       let u = dxB * (x0 + 0.5 - ax) + dyB * (y + 0.5 - ay);
       let w = dxC * (x0 + 0.5 - ax) + dyC * (y + 0.5 - ay);
@@ -329,6 +355,7 @@ export class MeshRaster {
       for (let x = x0; x <= x1; x++, index++, u += dxB, w += dxC) {
         const t = 1 - u - w;
         if (t < -0.000001 || u < -0.000001 || w < -0.000001) continue;
+        if (edge && ((skipA && t <= 1e-6) || (skipB && u <= 1e-6) || (skipC && w <= 1e-6))) continue;
         const d = t * wa + u * wb + w * wc;
         if (d <= depth[index]) continue;
         let alpha = opacity;
@@ -354,6 +381,13 @@ export class MeshRaster {
           blue = tex[pos + 2];
         }
         const i = index * 4;
+        // ImageData stores straight colour. Normalise source-over on
+        // transparent pixels to avoid black fringes on page backgrounds.
+        if (this.layered) {
+          const coverage = alpha + (1 - alpha) * (out[i + 3] / 255);
+          out[i + 3] = coverage * 255;
+          if (coverage > 0) alpha /= coverage;
+        }
         out[i] = alpha * r * (t * v[a + 5] + u * v[b + 5] + w * v[c + 5]) + (1 - alpha) * out[i];
         out[i + 1] = alpha * g * (t * v[a + 6] + u * v[b + 6] + w * v[c + 6]) + (1 - alpha) * out[i + 1];
         out[i + 2] = alpha * blue * (t * v[a + 7] + u * v[b + 7] + w * v[c + 7]) + (1 - alpha) * out[i + 2];
@@ -451,6 +485,7 @@ export class MeshRaster {
             pixels[dest] = tile[src] * r;
             pixels[dest + 1] = tile[src + 1] * g;
             pixels[dest + 2] = tile[src + 2] * blue;
+            pixels[dest + 3] = 255;
             depth[i] = d;
           }
           continue;
@@ -478,6 +513,7 @@ export class MeshRaster {
           pixels[k] = 255 * (s * v[a + 5] + p * v[b + 5] + q * v[c + 5]);
           pixels[k + 1] = 255 * (s * v[a + 6] + p * v[b + 6] + q * v[c + 6]);
           pixels[k + 2] = 255 * (s * v[a + 7] + p * v[b + 7] + q * v[c + 7]);
+          pixels[k + 3] = 255;
           depth[i] = d;
         }
         continue;
