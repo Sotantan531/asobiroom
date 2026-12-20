@@ -1,5 +1,9 @@
 # AGENTS.md — Asobiroom development guidelines
 
+## Full Asobiroom guidelines
+
+Read [Asobiroom 開発・運営における基本方針](./.github/Asobiroom-guidelines.md) in full before starting Asobiroom work. Apply the relevant sections alongside this file, including the self-review before completion. Follow the repository-specific DEV, verification and release procedures below.
+
 ## Scope and workflow
 - Apply these instructions to all Asobiroom game development, including prototypes, existing game improvements and 3D simulations. Follow any more specific user requirements and applicable nested instructions.
 - Preserve the existing game architecture, UI conventions and mobile/desktop support. Use the existing development/preview workflow; do not publish a game or deploy to production without explicit authorization.
