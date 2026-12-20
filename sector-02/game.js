@@ -1,9 +1,10 @@
+const playClock = globalThis.AsobiRoom?.clock ?? globalThis;
 import { createGame } from './rules.js?v=20261220';
 import { timeline } from './timeline.js?v=20261220';
 import { camera, createManorRenderer } from './scene.js?v=20261220b';
 import { atmosphere } from './atmosphere.js?v=20261220b';
 import { hud } from './hud.js?v=20261220b';
-import { createAudio } from './audio.js?v=20261220b';
+import { createAudio } from './audio.js?v=20261220room';
 import { installSettings, refreshSettings, prefs, record } from './settings.js?v=20261220';
 import { controls } from './controls.js?v=20261220';
 
@@ -163,7 +164,7 @@ function start() {
   phase();
   meter.draw(s);
   renderer.canvas.focus({ preventScroll: true });
-  startedAt = performance.now();
+  startedAt = playClock.performance.now();
   clock.start(startedAt);
   request();
 }
@@ -186,13 +187,13 @@ function resume() {
   audio.init();
   game.pause();
   phase();
-  clock.start(performance.now());
+  clock.start(playClock.performance.now());
   renderer.canvas.focus({ preventScroll: true });
   request();
 }
 function settle(e) {
-  const now = performance.now(),
-    at = e?.timeStamp;
+  const now = playClock.performance.now(),
+    at = playClock.stamp?.(e?.timeStamp) ?? e?.timeStamp;
   clock.advance(at >= startedAt && at <= now ? at : now);
 }
 function press(e) {
@@ -228,7 +229,7 @@ function charge(down, e) {
   request();
 }
 function request() {
-  if (!stopped && !raf && !document.hidden) raf = requestAnimationFrame(frame);
+  if (!stopped && !raf && !document.hidden) raf = playClock.requestAnimationFrame(frame);
 }
 function resize() {
   viewWidth = document.body.clientWidth;
@@ -273,21 +274,23 @@ function recovered() {
     copy.lastElementChild.remove();
   confirm.disabled = false;
   ready();
-  clock.start(performance.now());
+  clock.start(playClock.performance.now());
   resize();
 }
 function blur() {
+  if (playClock.paused) return;
   input.reset();
   if (s.phase === 'play') pause();
 }
 function visibility() {
+  if (playClock.paused) return;
   if (document.hidden) {
     blur();
-    cancelAnimationFrame(raf);
+    playClock.cancelAnimationFrame(raf);
     raf = 0;
     audio.stop();
   } else {
-    clock.start(performance.now());
+    clock.start(playClock.performance.now());
     paintNeeded = true;
     request();
   }
@@ -295,7 +298,7 @@ function visibility() {
 function dispose() {
   if (stopped) return;
   stopped = true;
-  cancelAnimationFrame(raf);
+  playClock.cancelAnimationFrame(raf);
   listeners.abort();
   input.reset();
   renderer?.dispose();
@@ -342,7 +345,7 @@ window.addEventListener(
   'pageshow',
   (e) => {
     if (e.persisted) {
-      clock.start(performance.now());
+      clock.start(playClock.performance.now());
       resize();
     }
   },
@@ -356,3 +359,12 @@ try {
   $('loading').hidden = true;
   $('bootError').hidden = false;
 }
+
+globalThis.AsobiRoom?.connect({ active: () => !['menu', 'end'].includes(s.phase) });
+document.addEventListener('asobi:pause', () => {
+  input.reset();
+  if (s.phase === 'play' && s.charging) {
+    game.charge(false);
+    audio.update(s);
+  }
+}, { signal });

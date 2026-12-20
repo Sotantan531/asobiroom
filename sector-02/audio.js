@@ -20,7 +20,7 @@ export function createAudio(prefs) {
       try {
         ac = new (window.AudioContext || window.webkitAudioContext)();
         master = ac.createGain();
-        master.connect(ac.destination);
+        master.connect((globalThis.AsobiRoom?.output(ac, 'master') ?? ac.destination));
         master.gain.value = volume();
         foley = makeFoley(ac);
       } catch {
@@ -55,13 +55,14 @@ export function createAudio(prefs) {
       voices.get(item).release();
     }
     const at = ac.currentTime + when;
+    const output = globalThis.AsobiRoom?.output(ac, bus === 'music' ? 'music' : 'effects', master) ?? master;
     const stereo = pan ? ac.createStereoPanner?.() : null;
     if (filter) src.connect(filter).connect(gain);
     else src.connect(gain);
     if (stereo) {
       stereo.pan.value = pan;
-      gain.connect(stereo).connect(master);
-    } else gain.connect(master);
+      gain.connect(stereo).connect(output);
+    } else gain.connect(output);
     function release() {
       if (!voices.delete(src)) return;
       src.onended = null;
