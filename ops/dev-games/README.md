@@ -10,6 +10,8 @@
 - `catalog.js` が能力、進路、学校、大会、職業の定義です。`rules.js` と `spins.js` が抽選を担当し、`perform.js` と `reels.js` は選ばれた出目を表示します。ブレーキ、停止、演出速度では出目を変えません。
 - `store.js` は職業図鑑、目標、速度、途中の人生と直近24回の記録をこのブラウザに保存します。回転前に抽選結果を保存するため、再読み込みで引き直しはできません。`?effects=1` は本編の保存を行いません。
 - `marquee.js`、`harbor.js`、`stars.js`、`cinema.js`、`effects.js` がゲーム内の描画、`music.js` が Web Audio による伴奏と効果音を担当します。`collection.js` から図鑑や抽選確率を確認し、`card.js` と `replay.js` で同じ記録を画像やリプレイにできます。
+- `postcard.js` は100職を21の舞台に描き分けます。`foil.js` は画面上で触れたときの傾きと光を担当します。保存するPNGには操作用の表示や光の反射は入りません。
+- `song.js` は12回分の成長値を旋律に変換します。カード下部の12色は各回で最大の伸びを見せた能力。入試や大会などは2拍長くなり、回想画面と同じ時間で再生されます。音量やポーズは共通の上部メニューから変更できます。
 
 ### 起動
 
@@ -26,10 +28,11 @@ node ops/dev-games/serve.mjs
 ```sh
 node ops/dev-games/test-lifeodds.mjs
 node ops/dev-games/test-life-motion.mjs
+node ops/dev-games/test-life-song.mjs
 CHROMIUM=/usr/bin/chromium node ops/dev-games/test-story.mjs
 ```
 
-最初の2本は Node.js だけで動作します。3本目は検証用の Playwright と Chromium を使い、一時ポートを開いて終了時に閉じます。Playwright 同梱のブラウザを使う場合は `CHROMIUM` の指定を省けます。ゲームの配信に追加ライブラリは必要ありません。
+最初の3本は Node.js だけで動作します。4本目は検証用の Playwright と Chromium を使い、一時ポートを開いて終了時に閉じます。Playwright 同梱のブラウザを使う場合は `CHROMIUM` の指定を省けます。ゲームの配信に追加ライブラリは必要ありません。
 
 ### 記録の扱い
 

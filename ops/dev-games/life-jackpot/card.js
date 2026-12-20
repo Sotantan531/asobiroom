@@ -1,5 +1,5 @@
 import { path, stamp, symbols, fitText, linear, vertical, orb, box, bloom, glint, line, gemStar } from './paint.js';
-import { paintCity } from './harbor.js';
+import { postcard } from './postcard.js';
 import { JOBS, EDU, RARITIES, RC, labels, colors, rankFor } from './catalog.js';
 import { total, number, maxIndex } from './story.js';
 import { profession } from './stars.js';
@@ -61,13 +61,13 @@ export function card(canvas, row) {
   box(c, 32, 32, W - 64, 530, 25, navy);
   c.clip();
   c.translate(32, 32);
-  paintCity(c, W - 64, 536, -1);
-  c.fillStyle = vertical(c, 0, 538, '#080a3570', '#17174210', '#100c3210', '#1a1142');
+  postcard(c, job.id);
+  c.fillStyle = vertical(c, 0, 538, '#080a3530', '#17174208', '#100c320c', '#1a1142');
   c.fillRect(0, 0, W - 64, 536);
   c.restore();
   const cx = 450,
     cy = 293;
-  bloom(c, cx, cy, 302, trim, 0.61);
+  bloom(c, cx, cy, 264, trim, 0.47);
   c.save();
   c.translate(cx, cy);
   for (let n = 0; n < 36; n++) {
@@ -105,8 +105,15 @@ export function card(canvas, row) {
   }
   line(c, 60, 1020, 840, 1020, '#9093c7', 2);
   for (let i = 0; i < 12; i++) {
-    const shade = log[i].freeze ? '#ffb5ff' : log[i].fever ? '#ff8274' : i === log.length - 1 ? ivory : gold;
-    orb(c, 86 + i * 66.1, 1020, 7, shade);
+    const e = log[i],
+      x = 86 + i * 66.1;
+    const color = e?.v ? colors[maxIndex(e.v)] : gold;
+    orb(c, x, 1020, 15, navy);
+    orb(c, x, 1020, 10, color, ivory, 2);
+    if (e?.freeze || e?.fever) {
+      orb(c, x, 1020, 17, null, e.freeze ? '#ffb5ff' : '#ffa474', 3);
+      glint(c, x + 10, 1007, 10);
+    }
   }
   ink('人生スロット', 66, 1083, 40, 320, gold, 'left');
   ink('LIFE JACKPOT   /   ASOBIROOM', 831, 1084, 25, 432, ivory, 'right');

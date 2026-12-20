@@ -1,3 +1,4 @@
+import { progression, lifeScore, tempo, stepSeconds } from './song.js';
 // "Harbor at midnight" – original 8-bar arrangement. All times are AudioContext seconds.
 // Voice envelopes stop themselves. Unlocking twice never starts a second transport.
 const hz = (n) => 440 * 2 ** ((n - 69) / 12);
@@ -27,16 +28,7 @@ const contest = [
   [45, 57, 60, 64, 67],
   [43, 55, 59, 62, 65],
 ];
-const end = [
-  [36, 55, 59, 62, 64],
-  [47, 55, 59, 62, 67],
-  [45, 55, 60, 64, 69],
-  [43, 58, 60, 64, 67],
-  [41, 57, 60, 64, 69],
-  [40, 55, 59, 62, 67],
-  [38, 57, 60, 64, 65],
-  [43, 55, 59, 62, 65],
-];
+const end = progression.slice(0, 8);
 const arrivals = [72, 76, 79, 81, 84, 88];
 const patterns = {
   start: [60, 64, 67, 74, 76],
@@ -184,11 +176,11 @@ export function score(room, clock) {
   function tone(f, d = 0.08, level = 0.035, delay = 0, type = 'sine', bend = f) {
     if (live()) note(fx, f, d, level, ac.currentTime + delay, type, bend);
   }
-  function silence(all = false) {
+  function silence(all = false, backingOnly = false) {
     if (!ac) return;
     const t = ac.currentTime;
     for (const v of voices) {
-      if (!all && v.bus !== fx) continue;
+      if (backingOnly ? v.bus !== music : !all && v.bus !== fx) continue;
       const param = v.a.gain;
       param.cancelScheduledValues(t);
       param.setTargetAtTime(0.00001, t, 0.006);
@@ -197,13 +189,60 @@ export function score(room, clock) {
       } catch {}
     }
   }
+  let sheet = null,
+    pointer = null,
+    pendingLight = 0,
+    holding = false;
+  function clearLight() {
+    if (pendingLight) clock.clearTimeout(pendingLight);
+    pendingLight = 0;
+  }
+  // Only one queued marker can be inside the 140 ms lookahead.
+  function light(scene, at) {
+    if (!pointer || !ac || scene.bar >= 12 || scene.pos !== 0) return;
+    clearLight();
+    const i = scene.bar;
+    pendingLight = clock.setTimeout(
+      () => {
+        pendingLight = 0;
+        if (live() && !holding && sheet && room?.levels.music !== 0 && !room?.levels.muted) pointer?.(i);
+      },
+      Math.max(0, (at - ac.currentTime) * 1000),
+    );
+  }
+  function seek(bar, offsetMS = 0, pause = false, follow = false) {
+    if (!sheet || sheet.starts[bar] === undefined) return;
+    const wanted = sheet.starts[bar] + Math.floor(Math.max(0, offsetMS) / (stepSeconds * 1000));
+    if (follow && !holding && !pause && tick >= wanted && tick <= wanted + 1 && ac) {
+      const gap = time - ac.currentTime + (wanted - tick) * stepSeconds;
+      if (Math.abs(gap) < 0.085) return;
+    }
+    holding = pause;
+    tick = Math.min(sheet.ticks.length - 1, wanted);
+    clearLight();
+    if (ac) {
+      silence(false, true);
+      time = ac.currentTime + 0.012;
+    }
+    syncTransport();
+  }
+  // Align the next scene with its audible downbeat. A backgrounded, muted
+  // or unavailable context never gets to block the visual playback clock.
+  function untilScene(bar, fallback) {
+    if (!sheet || sheet.starts[bar] === undefined || !live() || !transport || holding || ac.state !== 'running')
+      return fallback;
+    const wait = (sheet.starts[bar] - tick) * stepSeconds + time - ac.currentTime;
+    const audible = 1000 * (wait + Math.min(0.08, ac.outputLatency || ac.baseLatency || 0));
+    return Math.abs(audible - fallback) < 260 ? Math.max(20, audible) : fallback;
+  }
   function transportStep(t, i, beat) {
     if (!live() || quiet || room?.levels.muted || room?.levels.music === 0) return;
-    const bar = Math.floor(i / 16) % 8,
-      u = i % 16,
+    const scene = sheet?.ticks[i];
+    const bar = scene?.bar ?? Math.floor(i / 16) % 8,
+      u = scene ? scene.pos % 16 : i % 16,
       arc = mode.startsWith('battle') || mode.startsWith('exam'),
       last = mode === 'ending' || mode.startsWith('job');
-    const group = arc ? contest : last ? end : changes;
+    const group = scene ? progression : arc ? contest : last ? end : changes;
     const [bass, ...chord] = group[bar % group.length];
     const pads = last || chapter >= 1 || arc || hot,
       drive = chapter >= 3 || arc || hot;
@@ -218,7 +257,26 @@ export function score(room, clock) {
         note(music, f, (u === 0 ? 9 : 6) * beat, 0.026 - i * 0.002, t + i * 0.012, keys, f, reverb, 0.017);
       }
     }
-    if (!arc && !hot) {
+    if (scene) {
+      light(scene, t);
+      if (scene.pitch) {
+        const f = hz(scene.pitch),
+          down = scene.pos === 0;
+        note(music, f, beat * scene.length, down ? 0.062 : 0.039, t + off, pluck, f, reverb, 0.009);
+        note(
+          music,
+          f / 2,
+          beat * (scene.length + 2),
+          down ? 0.029 : 0.016,
+          t + off + 0.008,
+          keys,
+          f / 2,
+          reverb,
+          0.013,
+        );
+        if (scene.bright) note(music, f * 2.002, beat * 2.6, 0.008, t + off, 'sine');
+      }
+    } else if (!arc && !hot) {
       const phrase = tune[bar];
       for (let n = 0; n < phrase.length; n += 2) {
         if (u !== phrase[n] || (!last && chapter < 3 && n > 4)) continue;
@@ -243,7 +301,8 @@ export function score(room, clock) {
   }
   // The idle title, a silent mix and the jackpot freeze need no periodic wake-ups.
   function syncTransport() {
-    if (!ac || !enabled || quiet || room?.levels.muted || room?.levels.music === 0) {
+    if (!ac || !enabled || quiet || holding || room?.levels.muted || room?.levels.music === 0) {
+      clearLight();
       if (transport) clock.clearInterval(transport);
       transport = 0;
       return;
@@ -261,11 +320,19 @@ export function score(room, clock) {
     if (time < t - 0.035) time = t + 0.02;
     const step =
       15 /
-      (hot ? 134 : mode === 'ending' ? 93 : mode.startsWith('battle') ? 124 : mode.startsWith('exam') ? 115 : 105);
+      (hot
+        ? 134
+        : mode === 'ending'
+          ? tempo
+          : mode.startsWith('battle')
+            ? 124
+            : mode.startsWith('exam')
+              ? 115
+              : 105);
     while (time < t + 0.14) {
       transportStep(Math.max(time, t), tick, step);
       time += step;
-      tick = (tick + 1) % 128;
+      tick = (tick + 1) % (sheet?.ticks.length ?? 128);
     }
   }
   function duck(db = 0.42, seconds = 0.5) {
@@ -275,7 +342,18 @@ export function score(room, clock) {
     music.gain.setTargetAtTime(db, now, 0.02);
     if (!quiet) music.gain.setTargetAtTime(0.69, now + seconds, 0.13);
   }
-  function scene(phase, age, fever = false) {
+  function scene(phase, age, fever = false, history = null, marker = null) {
+    if (sheet || history) {
+      clearLight();
+      sheet = phase === 'ending' ? lifeScore(history) : null;
+      pointer = marker;
+      holding = false;
+      tick = 0;
+      if (ac) {
+        silence(false, true);
+        time = ac.currentTime + 0.012;
+      }
+    }
     if (mode !== phase && phase === 'ending') tick = 0;
     if (mode === 'intro' && phase !== 'intro') tick = 0;
     mode = phase;
@@ -339,5 +417,5 @@ export function score(room, clock) {
     }
     return enabled;
   }
-  return { scene, freeze, chord, unlock, detent, tone, toggle, pull, silence };
+  return { scene, seek, untilScene, freeze, chord, unlock, detent, tone, toggle, pull, silence };
 }

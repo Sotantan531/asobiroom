@@ -1,3 +1,4 @@
+import { keepsake } from './foil.js';
 import { memories } from './replay.js';
 import { vignette, workMark } from './stars.js';
 import {
@@ -124,7 +125,12 @@ const reels = createReels({
     boosted: labels.map((l, i) => effectiveBoost(i)),
   }),
 });
-const replay = memories({ clock, city, marquee, fx, audio, reduced, closeDialog, phase: () => phase });
+const souvenir = keepsake($('ticket'), clock, reduced);
+function restoreSong() {
+  souvenir.reveal();
+  audio.scene('ending', 12, false, log, (i) => souvenir.light(i, log));
+}
+const replay = memories({ clock, city, marquee, fx, audio, reduced, closeDialog, phase: () => phase, restoreSong });
 const shelf = collection({
   journal,
   dialog,
@@ -197,7 +203,11 @@ function present() {
   $('game').dataset.last = String(phase === 'result');
   city(playing ? index : phase === 'intro' ? -1 : 12);
   marquee(phase === 'intro');
-  audio.scene(phase, index, feverActive && growing && !spinning);
+  if (phase === 'ending') restoreSong();
+  else {
+    if (phase === 'intro' || phase === 'ready') souvenir.reset();
+    audio.scene(phase, index, feverActive && growing && !spinning);
+  }
   if (playing) {
     $('machine').hidden = !growing;
     $('result').hidden = !growing;

@@ -1,3 +1,4 @@
+import { span, stepSeconds } from './song.js';
 // Read-only playback. Every screen derives from the recorded values, never a new roll.
 import { JOBS, EDU, labels, colors, rankFor } from './catalog.js';
 import { total, maxIndex, number, stageIcons } from './story.js';
@@ -6,7 +7,6 @@ import { vignette, profession } from './stars.js';
 import { iconElement, symbols, glint, bloom } from './paint.js';
 
 const $ = (id) => document.getElementById(id);
-const beat = 60000 / 93;
 const show = (el, text) => {
   el.textContent = text;
   el.hidden = !text;
@@ -24,7 +24,6 @@ function chapters(row) {
       s[j] += v;
       if (before !== rankFor(s[j])) ranks.push(labels[j] + ' ' + rankFor(s[j]));
     });
-    const event = e.exam || e.battle;
     let award = '',
       result = '',
       triumph = false;
@@ -67,7 +66,7 @@ function chapters(row) {
       tag: e.freeze ? '全能力フリーズ' : e.fever ? 'FEVER' : i === best ? 'BEST SPIN' : null,
       type: e.freeze ? 'freeze' : e.fever ? 'hot' : triumph ? 'win' : 'day',
       exam: !!e.exam,
-      duration: beat * (event || e.freeze || e.route ? 6 : 4),
+      duration: 1000 * span(e) * stepSeconds,
     };
   });
   const job = JOBS[row.jobId - 1];
@@ -109,7 +108,7 @@ function paint(canvas, scene) {
   }
   profession(c, scene.job, 390, 227, 452);
 }
-export function memories({ clock, city, marquee, fx, audio, reduced, closeDialog, phase }) {
+export function memories({ clock, city, marquee, fx, audio, reduced, closeDialog, phase, restoreSong }) {
   const panel = $('memories'),
     range = $('memoryAge'),
     toggle = $('memoryPlay'),
@@ -149,6 +148,7 @@ export function memories({ clock, city, marquee, fx, audio, reduced, closeDialog
   function schedule() {
     cancel();
     if (!playing || cursor === 12) return;
+    remaining = audio.untilScene(cursor + 1, remaining);
     due = clock.performance.now() + remaining;
     alarm = clock.setTimeout(() => render(cursor + 1, true), remaining);
   }
@@ -158,6 +158,7 @@ export function memories({ clock, city, marquee, fx, audio, reduced, closeDialog
     const scene = steps[i];
     playing = auto && i < 12;
     remaining = scene.duration;
+    audio.seek(i, 0, !auto, i !== 0 && auto);
     range.value = String(i);
     range.setAttribute('aria-valuetext', scene.stamp + ' ' + scene.title);
     range.style.setProperty('--pct', (i * 100) / 12 + '%');
@@ -224,6 +225,7 @@ export function memories({ clock, city, marquee, fx, audio, reduced, closeDialog
     }
     playing = !playing;
     if (!playing) remaining = Math.max(90, due - clock.performance.now());
+    audio.seek(cursor, steps[cursor].duration - remaining, !playing);
     playUI();
     schedule();
   }
@@ -238,7 +240,7 @@ export function memories({ clock, city, marquee, fx, audio, reduced, closeDialog
     panel.hidden = false;
     marquee(false);
     audio.unlock();
-    audio.scene('ending', 12, false);
+    audio.scene('ending', 12, false, row.log);
     render(0, !reduced);
     toggle.focus({ preventScroll: true });
   }
@@ -253,7 +255,8 @@ export function memories({ clock, city, marquee, fx, audio, reduced, closeDialog
     $(intro ? 'intro' : 'ending').hidden = false;
     city(intro ? -1 : 12);
     marquee(intro);
-    audio.scene(phase(), intro ? -1 : 12);
+    if (intro) audio.scene('intro', -1);
+    else restoreSong();
     const action = returnTo;
     returnTo = null;
     if (action) action();

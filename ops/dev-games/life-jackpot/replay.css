@@ -621,3 +621,98 @@
     animation: none;
   }
 }
+
+/* End-card foil. The canvas and its downloadable PNG stay completely static. */
+#ticket .print,
+#ticket .overprint {
+  display: block;
+  position: relative;
+  pointer-events: none;
+}
+#ticket .print {
+  transform: perspective(1000px) rotateY(var(--ry, 0deg)) rotateX(var(--rx, 0deg));
+  transition: transform 0.42s cubic-bezier(0.23, 0.88, 0.49, 1.37);
+}
+#ticket .print[data-touch] {
+  transition: transform 0.09s ease-out;
+}
+#ticket .print canvas {
+  display: block;
+}
+#ticket .overprint {
+  position: absolute;
+  inset: 0;
+  border-radius: 5.5%/4.2%;
+  overflow: hidden;
+}
+.overprint::after,
+.sheen {
+  position: absolute;
+  inset: 0;
+  display: block;
+  opacity: 0;
+}
+.overprint::after {
+  content: '';
+  background:
+    radial-gradient(ellipse 44% 39% at var(--u, 50%) var(--v, 30%), #fffee888, #fffee811 59%, transparent 80%),
+    linear-gradient(
+      121deg,
+      transparent 35%,
+      #ffc75177 42%,
+      #ff8fb164 48%,
+      #96fbff88 54%,
+      #a881ff66 59%,
+      transparent 66%
+    );
+  background-size:
+    100% 100%,
+    300% 220%;
+  background-position:
+    0 0,
+    var(--u, 50%) var(--v, 30%);
+  transition: opacity 0.3s;
+}
+.print[data-touch] .overprint::after {
+  opacity: 0.72;
+}
+.sheen {
+  background: linear-gradient(
+    90deg,
+    transparent 20%,
+    #fff18548 31%,
+    #6ef7f752 38%,
+    #d881ff4a 44%,
+    #ffffffae 47%,
+    #ffffff72 48%,
+    #f4e3ff69 49%,
+    #ffd25a4a 54%,
+    transparent 70%
+  );
+}
+.noteLight {
+  position: absolute;
+  display: block;
+  width: 6%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  opacity: 0;
+  top: 87.93%;
+  background: radial-gradient(closest-side, #fff 10%, currentColor 34%, transparent);
+  transform: translate(-50%, -50%);
+}
+.noteLight::before,
+.noteLight::after {
+  content: '';
+  position: absolute;
+  inset: 43% -28%;
+  background: linear-gradient(90deg, transparent, #fff, transparent);
+}
+.noteLight::after {
+  transform: rotate(90deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #ticket {
+    touch-action: pan-y pinch-zoom;
+  }
+}
