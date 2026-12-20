@@ -1,21 +1,32 @@
-import * as T from 'three';
+import { T } from './three.js?v=20261220';
 import { SPEC, PIN_COM, BALLS } from './physics.js?v=20261220';
 import { ballPosition } from './camera.js?v=20261220';
-import { buildLane } from './lane.js?v=20261220';
-import { makeBall, pinMaterial, pinGeometry } from './resin.js?v=20261220';
-import { Reflections } from './reflections.js?v=20261220';
-import { Neighbors } from './neighbors.js?v=20261220';
+import { buildLane } from './lane.js?v=20261220b';
+import { makeBall, pinMaterial, pinGeometry } from './resin.js?v=20261220b';
+import { Reflections } from './reflections.js?v=20261220b';
+import { Neighbors } from './neighbors.js?v=20261220b';
 import { disposeModel } from '../asobi-mesh.js?v=20261220';
 
+import { LaneSurface } from './software.js?v=20261220';
+
 export class LaneView {
-  constructor(canvas, gl) {
-    this.renderer = new T.WebGLRenderer({
-      canvas,
-      context: gl,
-      antialias: true,
-      alpha: false,
-      powerPreference: 'high-performance',
-    });
+  constructor(canvas, gl, flatCanvas) {
+    this.flatCanvas = flatCanvas;
+    this.renderer = null;
+    if (gl) {
+      try {
+        this.renderer = new T.WebGLRenderer({
+          canvas,
+          context: gl,
+          antialias: true,
+          alpha: false,
+          powerPreference: 'high-performance',
+        });
+      } catch (error) {
+        if (!flatCanvas) throw error;
+      }
+    }
+    this.useSurface(!this.renderer || gl.isContextLost());
     this.camera = new T.PerspectiveCamera(51, 1, 0.015, 58);
     this.scene = new T.Scene();
     this.scene.background = new T.Color(0x0b1633);
@@ -37,9 +48,17 @@ export class LaneView {
       ['laneCenter', 'flash', 'down', 'oil', 'oilOn', 'ballZ'].map((key) => [key, { value: 0 }]),
     );
   }
+  useSurface(enabled) {
+    if (enabled) this.flat ??= new LaneSurface(T, this.flatCanvas);
+    else if (this.flat) {
+      this.flat.dispose();
+      this.flat = null;
+    }
+  }
   resize(w, h, dpr) {
     this.camera.aspect = w / h;
-    this.renderer.setDrawingBufferSize(w, h, dpr);
+    if (this.flat) this.flat.resize(w, h, dpr);
+    else this.renderer.setDrawingBufferSize(w, h, dpr);
   }
   configure(ids) {
     if (this.lanes === ids.length) return;
@@ -112,7 +131,19 @@ export class LaneView {
     uniforms.oil.value = data.oilLength;
     uniforms.oilOn.value = data.oil && !menu ? 1 : 0;
     uniforms.ballZ.value = state === 'rolling' ? (at?.z ?? 9) : 9;
-    this.renderer.render(this.scene, camera);
+    if (this.flat) this.flat.draw(this, rig, data);
+    else {
+      // A loss is observable one event-loop turn before contextlost.
+      // Continue the shot. The handler exchanges just the drawing surface.
+      const gl = this.renderer.getContext();
+      if (!gl.isContextLost()) {
+        try {
+          this.renderer.render(this.scene, camera);
+        } catch (error) {
+          if (!gl.isContextLost()) throw error;
+        }
+      }
+    }
     return neighborWait;
   }
 }

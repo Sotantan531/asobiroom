@@ -1,6 +1,6 @@
-import * as T from 'three';
+import { T } from './three.js?v=20261220';
 import { SPEC, BALL_R, PIN_COM } from './physics.js?v=20261220';
-import { pinGeometry } from './resin.js?v=20261220';
+import { pinGeometry } from './resin.js?v=20261220b';
 
 import { Ambient } from './ambient.js?v=20261220';
 export class Neighbors extends Ambient {

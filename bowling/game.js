@@ -153,7 +153,8 @@ function frame(now) {
 }
 function switchRenderer(renderer) {
   view = renderer;
-  $('scene').hidden = view === diagram;
+  $('scene').hidden = view === diagram || !!view.flat;
+  $('surface').hidden = !view.flat;
   $('engine').hidden = view !== diagram;
   queueResize();
 }
@@ -161,16 +162,31 @@ async function init3D() {
   const canvas = $('scene');
   try {
     gl = canvas.getContext('webgl2', { alpha: false, antialias: true, powerPreference: 'high-performance' });
-    if (!gl) return switchRenderer(diagram);
-    const { LaneView } = await import('./view.js?v=20261220');
-    three = new LaneView(canvas, gl);
-    canvas.addEventListener('webglcontextlost', (e) => {
-      e.preventDefault();
-      switchRenderer(diagram);
-    });
-    canvas.addEventListener('webglcontextrestored', () => switchRenderer(three));
-    if (!gl.isContextLost()) switchRenderer(three);
   } catch {
+    gl = null;
+  }
+  try {
+    const { LaneView } = await import('./view.js?v=20261220b');
+    three = new LaneView(canvas, gl, $('surface'));
+    if (three.renderer) {
+      canvas.addEventListener('webglcontextlost', (e) => {
+        e.preventDefault();
+        try {
+          three.useSurface(true);
+          switchRenderer(three);
+        } catch {
+          switchRenderer(diagram);
+        }
+      });
+      canvas.addEventListener('webglcontextrestored', () => {
+        three.useSurface(false);
+        switchRenderer(three);
+      });
+    }
+    switchRenderer(three);
+  } catch {
+    // Even when both copies of the scene library are unavailable, the
+    // independent diagram on the HUD can still complete a full match.
     switchRenderer(diagram);
   }
 }

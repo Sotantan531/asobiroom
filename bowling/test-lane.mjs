@@ -219,3 +219,73 @@ for (const dt of [2, 1 / 30, 1 / 144]) {
   assert.deepEqual([p.gutter, p.knocked().map((pin) => pin.id), p.elapsed], expected);
 }
 console.log('Fresh rack, skipped reset, 30 and 144 Hz pinsetter give identical pinfall.');
+
+// Software lighting must track the same metres as the physical shot.
+// A fixed view can reuse the entire hall, including the other lanes.
+import { CameraRig } from './camera.js';
+import { paintMaple, reflectPulse } from './varnish.js';
+for (const [width, height] of [
+  [311, 145],
+  [151, 225],
+]) {
+  for (const camera of ['fixed', 'wide', 'follow']) {
+    for (const lane of [0, 1]) {
+      const rig = new CameraRig();
+      rig.resize(width, height);
+      rig.update(
+        {
+          x: 0.15,
+          state: 'rolling',
+          lane,
+          opts: { camera },
+          distance: 6,
+          pose: [{ x: 0.1, z: -6, visible: true }],
+        },
+        0,
+      );
+      const center = lane * SPEC.lanePitch;
+      const depth = new Float32Array(width * height);
+      const rgb32 = new Uint32Array(depth.length);
+      const target = { width, height, depth, rgb32, pixels: new Uint8ClampedArray(rgb32.buffer) };
+      const uniform = {
+        laneCenter: { value: center },
+        oil: { value: 11.6 },
+        oilOn: { value: lane },
+        flash: { value: 0 },
+        ballZ: { value: 9 },
+      };
+      // A plane across all lanes with a nearer opaque stripe every 19 pixels.
+      const visible = new Set();
+      for (let row = 0; row < height; row++) {
+        const v = ((height - 1) / 2 - row) / rig.zoom;
+        const d = -rig.eye[1] / (rig.fy + v * rig.uy);
+        if (d <= 0 || d > 50) continue;
+        for (let col = 0; col < width; col++) {
+          const i = row * width + col;
+          const u = (col - (width - 1) / 2) / rig.zoom;
+          const x = rig.eye[0] + (rig.fx + rig.ux * v + rig.rx * u) * d;
+          const z = rig.eye[2] + (rig.fz + rig.uz * v + rig.rz * u) * d;
+          depth[i] = (col % 19 ? 1 : 2) / d;
+          if (col % 19 && Math.abs(x - center) < HALF && z < 0) visible.add(i);
+        }
+      }
+      const originalDepth = depth.slice();
+      paintMaple(target, rig, uniform);
+      const backdrop = rgb32.slice();
+      reflectPulse(target, rig, uniform);
+      assert.deepEqual(rgb32, backdrop);
+      uniform.ballZ.value = -6;
+      uniform.flash.value = 0.85;
+      reflectPulse(target, rig, uniform);
+      let count = 0;
+      for (let i = 0; i < depth.length; i++) {
+        if (rgb32[i] === backdrop[i]) continue;
+        assert(visible.has(i), 'pulse outside the visible playing surface');
+        count++;
+      }
+      assert(count > 8, 'missing glow');
+      assert.deepEqual(depth, originalDepth);
+    }
+  }
+}
+console.log('12 CPU views preserve depth, neighbouring lanes and occlusion throughout a light pulse.');

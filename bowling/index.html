@@ -18,6 +18,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <main data-screen="menu">
   <section id="viewport" aria-label="ボウリングレーン。上にスワイプして投球">
     <canvas id="scene" aria-hidden="true"></canvas>
+    <canvas id="surface" hidden aria-hidden="true"></canvas>
     <canvas id="ink" aria-hidden="true"></canvas>
     <div id="cover">
       <h1 aria-label="ポケット・ボウリング"><em>Pocket</em> BOWLING</h1>
@@ -92,7 +93,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   <p id="conditions"></p>
   <div class="actions"><button id="backToTitle">タイトルへ</button><button id="resume" class="primary">決定</button></div>
 </template>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script><script src="/asobi-config.js?v=a87cac02b74a"></script><script src="/asobi-player.js?v=perf20261208"></script><script src="/asobi-activity.js?v=perf20261208"></script><script type="module">window.asobiBootWait(import("./game.js?v=20261220")).catch(error=>{console.error(error);document.getElementById("status").textContent="ゲームを読み込めませんでした。通信状態を確認して再読み込みしてください。";});</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script><script src="/asobi-config.js?v=a87cac02b74a"></script><script src="/asobi-player.js?v=perf20261208"></script><script src="/asobi-activity.js?v=perf20261208"></script><script type="module">window.asobiBootWait(import("./game.js?v=20261220b")).catch(error=>{console.error(error);document.getElementById("status").textContent="ゲームを読み込めませんでした。通信状態を確認して再読み込みしてください。";});</script>
 <script defer src="/asobi-brand.js?v=d18a04d970ac"></script></body></html>
 
 

@@ -1,4 +1,4 @@
-import * as T from 'three';
+import { T } from './three.js?v=20261220';
 import { SPEC, HALF, PIN_Z, DECK_END, gutterProfile } from './physics.js?v=20261220';
 import { meshTools } from '../asobi-mesh.js?v=20261220';
 const Batch = meshTools(T),
@@ -135,7 +135,7 @@ function marquee(scene, ids, uniforms) {
   const canvas = document.createElement('canvas');
   canvas.width = ids.length * 256;
   canvas.height = 128;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   const panels = new Batch();
   ids.forEach((id, i) => {
     ctx.save();
@@ -196,7 +196,7 @@ function marquee(scene, ids, uniforms) {
   });
   const screen = new T.CanvasTexture(canvas);
   screen.colorSpace = T.SRGBColorSpace;
-  panels.mesh(
+  return panels.mesh(
     scene,
     new T.ShaderMaterial({
       uniforms: { ...uniforms, screen: { value: screen } },
@@ -493,12 +493,12 @@ export function buildLane(scene, ids, uniforms) {
     for (let j = -2; j <= 2; j++) metal.box(0x537195, [x + j * 0.368, 1.98, PIN_Z + 0.685], [0.24, 0.024, 0.028]);
   }
   returns(walls, metal, light);
-  wood.mesh(scene, finish(uniforms));
+  const boards = wood.mesh(scene, finish(uniforms));
   walls.mesh(scene, new T.MeshStandardMaterial({ roughness: 0.79, side: T.DoubleSide }));
   metal.mesh(scene, new T.MeshStandardMaterial({ metalness: 0.34, roughness: 0.35, side: T.DoubleSide }));
   channels.mesh(scene, new T.MeshStandardMaterial({ color: 0x47536e, metalness: 0.36, roughness: 0.28 }));
   light.mesh(scene, new T.MeshBasicMaterial({ side: T.DoubleSide }));
-  marquee(scene, ids, uniforms);
+  const displays = marquee(scene, ids, uniforms);
   const bumpers = new Batch();
   for (const s of [-1, 1]) {
     bumpers.lathe(
@@ -516,5 +516,5 @@ export function buildLane(scene, ids, uniforms) {
     bumpers.box(0x83efff, [s * (HALF + 0.03), 0.134, (PIN_Z + 0.55) * 0.5], [0.007, 0.003, -PIN_Z - 0.55]);
   }
   const raised = bumpers.mesh(scene, new T.MeshStandardMaterial({ roughness: 0.38 }));
-  return { ...machine(scene), raised };
+  return { ...machine(scene), raised, boards, displays };
 }

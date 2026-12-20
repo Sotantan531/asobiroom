@@ -1,6 +1,6 @@
-import * as T from 'three';
+import { T } from './three.js?v=20261220';
 import { PIN_COM, BALL_R } from './physics.js?v=20261220';
-import { pinGeometry } from './resin.js?v=20261220';
+import { pinGeometry } from './resin.js?v=20261220b';
 
 // Project a mirrored, low-poly copy of the active rack onto the varnish.
 // This preserves the depth and motion of a toppling pin without a second

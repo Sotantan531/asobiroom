@@ -1,4 +1,4 @@
-import * as T from 'three';
+import { T } from './three.js?v=20261220';
 import { BALL_R, BALLS, PIN_PROFILE, PIN_COM } from './physics.js?v=20261220';
 
 // Subdivide five cube faces onto the ball. The face nearest the player's
