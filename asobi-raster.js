@@ -14,13 +14,28 @@ function srgb(value) {
 const buffers = new WeakMap();
 function texture(map) {
   if (!map?.image) return null;
-  let image = buffers.get(map);
-  if (!image) {
-    const { width, height } = map.image;
-    image = map.image.getContext('2d').getImageData(0, 0, width, height);
-    buffers.set(map, image);
-  }
+  const cached = buffers.get(map);
+  if (cached?.version === map.version && cached?.source === map.image) return cached.image;
+  // Match CanvasTexture.needsUpdate, including displays shared by two meshes.
+  const { width, height } = map.image;
+  const image = map.image.getContext('2d').getImageData(0, 0, width, height);
+  buffers.set(map, { source: map.image, version: map.version, image });
   return image;
+}
+
+// Cull entire triangles on the hidden side of the camera cutaway. Apply the
+// transposed model matrix to the world plane once per batch. Leave triangles
+// that straddle the cut intact, so the distant bays never have open seams.
+function markCutaway(plane, model, position, mask) {
+  const { x, y, z } = plane.normal;
+  const e = model.elements;
+  const a = x * e[0] + y * e[1] + z * e[2],
+    b = x * e[4] + y * e[5] + z * e[6],
+    c = x * e[8] + y * e[9] + z * e[10],
+    d = x * e[12] + y * e[13] + z * e[14] + plane.constant;
+  for (let i = 0; i < position.count; i++) {
+    if (a * position.getX(i) + b * position.getY(i) + c * position.getZ(i) + d < 0) mask[i] |= 32;
+  }
 }
 
 export class MeshRaster {
@@ -165,6 +180,7 @@ export class MeshRaster {
         v[j + 7] = srgb(level * c.b * (color ? color.getZ(i) : 1));
         v[j + 8] = d >= near ? 1 / d : 0;
       }
+      if (m.clippingPlanes?.length === 1) markCutaway(m.clippingPlanes[0], world, position, mask);
       const length = index?.length ?? n;
       for (let i = 0; i < length; i += 3) {
         const a = index ? index[i] : i,
