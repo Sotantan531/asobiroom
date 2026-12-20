@@ -168,7 +168,7 @@ assert.equal(render.depth[middle], 0);
 console.log('PASS. Tiled lighting, negative UVs, partial batches and translucent decals.');
 
 // Floor planks have rectangular images shared across many different shades.
-// Compare a clamp-to-edge surface, then an untextured translucent partition,
+// Compare tinted and unlit clamp-to-edge panels and a translucent partition
 // against individual samples. Cover mixed aspect ratios and clipped corners.
 const rectangular = new Uint8ClampedArray(17 * 29 * 4);
 for (let k = 0; k < 17 * 29; k++) rectangular.set([(k % 17) * 14, (k % 29) * 8, k % 221, 255], 4 * k);
@@ -183,9 +183,10 @@ plain.flatSpan = function (...args) {
   large++;
   return scan.apply(this, args);
 };
-for (const glass of [false, true]) {
+for (const finish of ['tinted', 'clear', 'untinted']) {
+  const glass = finish === 'clear';
   const before = large;
-  panel.material.color.set(0xac774e);
+  panel.material.color.set(finish === 'untinted' ? 0xffffff : 0xac774e);
   panel.material.opacity = glass ? 0.22 : 1;
   panel.material.depthWrite = !glass;
   for (let i = 0; i < 72; i++) {
@@ -204,14 +205,41 @@ for (const glass of [false, true]) {
       panel.material.transparent = glass || target === render;
       target.object(panel);
     }
-    assert.deepEqual(plain.pixels, render.pixels, 'panel coverage ' + i + ' glass=' + glass);
+    assert.deepEqual(plain.pixels, render.pixels, 'panel coverage ' + i + ' material=' + finish);
     for (let j = 0; j < render.depth.length; j++) {
       assert(Math.abs(render.depth[j] - plain.depth[j]) <= render.depth[j] * 1.2e-7);
     }
   }
   assert(large - before > 45);
 }
-console.log('PASS. Rectangular panels and translucent dividers at 144 orientations.');
+// Opaque materials discard source alpha. Check the packed copy path
+// against the same unlit texture rendered from an unaligned byte offset.
+const offset = new Uint8ClampedArray(new ArrayBuffer(rectangular.length + 1), 1);
+for (let k = 0; k < rectangular.length; k += 4) rectangular[k + 3] = (k * 27) % 251;
+offset.set(rectangular);
+const unaligned = new T.CanvasTexture({
+  width: 17,
+  height: 29,
+  getContext: () => ({ getImageData: () => ({ data: offset }) }),
+});
+unaligned.repeat.copy(plank.repeat);
+plank.needsUpdate = true;
+panel.rotation.set(0.052, 0.181, 0.26);
+panel.position.set(0, 0, 0);
+panel.material.transparent = false;
+for (const target of [plain, render]) {
+  target.backgroundKey = '';
+  target.project(scene, camera);
+  target.background(scene);
+  panel.material.map = target === plain ? plank : unaligned;
+  target.object(panel);
+}
+assert.ok(plain.packedTexture && !render.packedTexture);
+assert.deepEqual(render.pixels, plain.pixels);
+assert.deepEqual(render.depth, plain.depth);
+console.log(
+  'PASS. Rectangular panels and translucent dividers at 216 orientations, plus source alpha and alignment.',
+);
 
 // Tube facets and railings have different light at the two edges.
 // Compare against the full bounding-box path across near-plane cuts.

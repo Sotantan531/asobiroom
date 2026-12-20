@@ -18,7 +18,12 @@ function texture(map) {
   if (cached?.version === map.version && cached?.source === map.image) return cached.image;
   // Match CanvasTexture.needsUpdate, including displays shared by two meshes.
   const { width, height } = map.image;
-  const image = map.image.getContext('2d').getImageData(0, 0, width, height);
+  const src = map.image.getContext('2d').getImageData(0, 0, width, height);
+  // Read the original bytes without a second texture allocation. Canvas
+  // returns aligned RGBA, but leave non-aligned subarrays on the byte path.
+  const data = src.data;
+  const packed = data.byteOffset % 4 ? null : new Uint32Array(data.buffer, data.byteOffset, width * height);
+  const image = { data, packed, width, height };
   buffers.set(map, { source: map.image, version: map.version, image });
   return image;
 }
@@ -137,6 +142,7 @@ export class MeshRaster {
     const count = o.isInstancedMesh ? o.count : 1;
     const map = texture(m.map);
     this.tex = map?.data;
+    this.packedTexture = map?.packed;
     this.tw = map?.width || 0;
     this.th = map?.height || 0;
     this.loopU = m.map?.repeat.x || 1;
@@ -370,6 +376,7 @@ export class MeshRaster {
       step = dxA * wa + dxB * wb + dxC * wc;
     const size = this.tw,
       mask = size - 1;
+    const unlit = tile && !this.wrapU && v[a + 5] === 1 && v[a + 6] === 1 && v[a + 7] === 1 && this.packedTexture;
     let ua, ub, uc, va, vb, vc, du, dv;
     // UV / W and 1 / W vary linearly along a span. Divide at the sample,
     // including on steep surfaces where affine coordinates would slide.
@@ -414,6 +421,20 @@ export class MeshRaster {
       if (tile) {
         let k = t * ua + u * ub + w * uc + lo * du;
         let l = t * va + u * vb + w * vc + lo * dv;
+        if (unlit) {
+          // A fully lit, opaque material needs exactly the stored RGB.
+          // Ignore source alpha, like the opaque per-channel shader.
+          const last = this.th - 1;
+          for (let i = base + lo; i <= end; i++, d += step, k += du, l += dv) {
+            if (d <= depth[i]) continue;
+            const s = 1 / d;
+            const col = Math.min(mask, Math.max(0, Math.floor(k * s)));
+            const row = Math.min(last, Math.max(0, Math.floor(l * s)));
+            packed[i] = unlit[row * size + col] | 0xff000000;
+            depth[i] = d;
+          }
+          continue;
+        }
         if (!this.wrapU) {
           const last = this.th - 1,
             pixels = this.pixels;
