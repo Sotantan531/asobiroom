@@ -16,7 +16,7 @@ function createRushFeedback(context, enabled) {
     if (!enabled() || !ctx || ctx.state==='closed' || document.hidden) return;
     if (!bus) {
       bus = ctx.createGain();
-      bus.connect(ctx.destination);
+      bus.connect((globalThis.AsobiRoom?.output(ctx, 'effects') ?? ctx.destination));
     }
     const at = ctx.currentTime + delay;
     const o = ctx.createOscillator(), g = ctx.createGain();

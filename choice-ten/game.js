@@ -1,8 +1,9 @@
+const playClock = globalThis.AsobiRoom?.clock ?? globalThis;
 
 const sets=window.choiceTenSets,$=id=>document.getElementById(id);
 const total=120000, WAIT=960, SHOW=1400, labels={ab:['A','B'],tf:['○','×'],same:['同じ','違う'],meaning:['意味が近い','反対の意味']};
 let current=0,questions=[],solved=[],phase='menu',deadline=0,interval=0,epoch=0,muted=false,audio,bgm,previous=-1,themeIndex=0,remainingMs=total,flash=-1;
-try{muted=localStorage.getItem('asobiroom.choice-ten.bgm-muted')==='true'}catch{}if(window.DobonRecordedBgm){bgm=new window.DobonRecordedBgm(()=>audio,()=>Math.max(0,deadline-performance.now()),total/1000);bgm.setEnabled(!muted)}else if(window.AsobiBgm){bgm=new window.AsobiBgm('dobon',()=>audio);bgm.setEnabled(!muted)}
+try{muted=localStorage.getItem('asobiroom.choice-ten.bgm-muted')==='true'}catch{}if(window.DobonRecordedBgm){bgm=new window.DobonRecordedBgm(()=>audio,()=>Math.max(0,deadline-playClock.performance.now()),total/1000);bgm.setEnabled(!muted)}else if(window.AsobiBgm){bgm=new window.AsobiBgm('dobon',()=>audio);bgm.setEnabled(!muted)}
 
 const MIN_SAMPLE=20,prior=[.96,.92,.88,.83,.77,.70,.63,.55,.47,.38];
 let questionStats=Object.create(null),roundId='',statAvailable=false;
@@ -174,7 +175,7 @@ function renderNav() {
   });
 }
 function clock() {
-  remainingMs=Math.max(0,deadline-performance.now());
+  remainingMs=Math.max(0,deadline-playClock.performance.now());
   const sec=Math.ceil(remainingMs/1000);
   if (sec!==shownSecond) {
     shownSecond=sec;
@@ -198,13 +199,13 @@ function showView(view) {
 function wait(ms) {
   return new Promise(resolve=>{
     releaseDelay=resolve;
-    delayTimer=setTimeout(()=>{releaseDelay=null;resolve()},ms);
+    delayTimer=playClock.setTimeout(()=>{releaseDelay=null;resolve()},ms);
   });
 }
 function stopRound() {
   epoch++;
-  clearInterval(interval);
-  clearTimeout(delayTimer);
+  playClock.clearInterval(interval);
+  playClock.clearTimeout(delayTimer);
   releaseDelay?.();
   releaseDelay=null;
   document.body.classList.remove('urgent-mode');
@@ -226,7 +227,7 @@ async function start(i) {
   renderNav();
   await Promise.race([refreshStats(),wait(900)]);
   if (token!==epoch || phase!=='loading') return;
-  clearTimeout(delayTimer);
+  playClock.clearTimeout(delayTimer);
   releaseDelay=null;
   roundId=crypto.randomUUID();
   if (i===-1) {
@@ -240,12 +241,12 @@ async function start(i) {
   showView('game');
   shownSecond=-1;
   remainingMs=total;
-  deadline=performance.now()+total;
+  deadline=playClock.performance.now()+total;
   initAudio();
   bgm?.setUrgent(false);
   bgm?.start();
   clock();
-  interval=setInterval(tick,80);
+  interval=playClock.setInterval(tick,80);
   feedback.choose($('question'),0);
   setStatus('難問は後回しに。番号を選ぶと問題が切り替わります。');
 }
@@ -281,7 +282,7 @@ async function answer(value) {
     window.asobiPlayer?.record('choice-ten','clear');
     phase='won';
     document.body.classList.remove('urgent-mode');
-    clearInterval(interval);
+    playClock.clearInterval(interval);
     bgm?.stop();
   }
   await wait(SHOW);
@@ -426,7 +427,7 @@ function fitBoard() {
 function queueFit() {
   if (fitPending) return;
   fitPending=true;
-  requestAnimationFrame(()=>{fitPending=false;fitBoard()});
+  playClock.requestAnimationFrame(()=>{fitPending=false;fitBoard()});
 }
 function syncViewport() {
   const height=window.visualViewport?.height || innerHeight;
@@ -437,3 +438,5 @@ window.addEventListener('resize',syncViewport);
 window.visualViewport?.addEventListener('resize',syncViewport);
 menu();
 syncViewport();
+
+globalThis.AsobiRoom?.connect({active: () => !['menu','end'].includes(phase)});
