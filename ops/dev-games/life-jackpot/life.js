@@ -1616,7 +1616,8 @@ $('machine').onclick = () => {
 };
 $('history').onclick = $('endhistory').onclick = () => shelf.history(log);
 $('rules').onclick = shelf.rules;
-$('album').onclick = shelf.album;
+$('album').onclick = () => shelf.album();
+$('endAlbum').onclick = () => shelf.album($('endAlbum').dataset.tab, runId);
 $('odds').onclick = () => (phase.startsWith('job') ? shelf.prospects() : shelf.odds());
 $('offers').onclick = () => {
   if (phase === 'jobReady') shelf.prospects();

@@ -1,8 +1,11 @@
+import { earned, keepLimit, summarize } from './milestones.js';
 import { CONTESTS, JOBS, STAGES } from './catalog.js';
 const root = 'asobiroom.life-jackpot.';
 const keys = {
   book: root + 'jobs.v1',
   album: root + 'album.v1',
+  honors: root + 'honors.v1',
+  keeps: root + 'keeps.v1',
   checkpoint: root + 'continue.v1',
   pace: root + 'pace.v1',
   pin: root + 'goal.v1',
@@ -96,6 +99,18 @@ function readBook() {
     Object.entries(read(keys.book, {})).filter(([k, v]) => validJob(+k) && Number.isSafeInteger(v) && v > 0),
   );
 }
+function keepsakes() {
+  const saved = read(keys.keeps, []);
+  return Array.isArray(saved)
+    ? saved.filter((x) => validCard(x) && typeof x.key === 'string').slice(0, keepLimit)
+    : [];
+}
+function records(album, book, keeps) {
+  const raw = read(keys.honors, {});
+  const before = raw && typeof raw === 'object' ? raw : {};
+  if (!validCard(before.best)) before.best = null;
+  return summarize(before, [...album, ...keeps], book);
+}
 export function journal(viewer) {
   let book = readBook(),
     album = read(keys.album, []),
@@ -104,6 +119,8 @@ export function journal(viewer) {
     dirty = false;
   if (!Array.isArray(album)) album = [];
   album = album.filter(validCard).slice(0, 24);
+  let kept = keepsakes(),
+    honors = records(album, book, kept);
   if (!validSave(checkpoint)) checkpoint = null;
   if (viewer) checkpoint = null;
   function persist(key, data) {
@@ -140,6 +157,23 @@ export function journal(viewer) {
     get book() {
       return book;
     },
+    get kept() {
+      return kept;
+    },
+    get honors() {
+      return honors;
+    },
+    keep(row, yes) {
+      if (viewer || !validCard(row) || typeof row.key !== 'string') return 'invalid';
+      this.sync();
+      if (yes === kept.some((x) => x.key === row.key)) return 'unchanged';
+      if (yes && kept.length >= keepLimit) return 'limit';
+      const next = yes ? [row, ...kept] : kept.filter((x) => x.key !== row.key);
+      // A failed write never drops a precious card from the on-screen collection.
+      if (!write(keys.keeps, next)) return 'failed';
+      kept = next;
+      return yes ? 'saved' : 'removed';
+    },
     get count() {
       return Object.keys(book).length;
     },
@@ -151,6 +185,8 @@ export function journal(viewer) {
       book = readBook();
       const latest = read(keys.album, []);
       if (Array.isArray(latest)) album = latest.filter(validCard).slice(0, 24);
+      kept = keepsakes();
+      honors = records(album, book, kept);
     },
     checkpoint(row) {
       if (viewer) return;
@@ -161,11 +197,18 @@ export function journal(viewer) {
       if (viewer) return false;
       this.sync();
       if (album.some((x) => x.key === row.key)) return album.find((x) => x.key === row.key).fresh;
+      const before = earned(honors);
       const fresh = !book[row.jobId];
       book[row.jobId] = (book[row.jobId] || 0) + 1;
       dirty = !persist(keys.book, book);
-      album = [{ ...row, fresh, time: Date.now() }, ...album.slice(0, 23)];
+      const card = { ...row, fresh, time: Date.now() };
+      const next = summarize(honors, [card], book);
+      card.medals = earned(next).filter((k) => !before.includes(k));
+      card.record = !!(honors.best && next.best === card);
+      honors = next;
+      album = [card, ...album.slice(0, 23)];
       if (!persist(keys.album, album)) dirty = true;
+      if (!persist(keys.honors, honors)) dirty = true;
       return fresh;
     },
   };

@@ -1,3 +1,4 @@
+import { keepLimit, honors, earned } from './milestones.js';
 import { jobChances } from './rules.js';
 import { JOBS, RARITIES, RC, colors, rankFor, weights, feverWeights, labels, EDU } from './catalog.js';
 import { symbols, iconElement } from './paint.js';
@@ -70,6 +71,22 @@ export function paintEnd(row, journal) {
   statsList($('finalstats'), row.stats);
   card($('keepsake'), row);
   $('replayHint').textContent = journal.pin?.id === job.id ? '目標の職業を引いた！ おめでとう！' : bestMoment(row);
+  const saved = journal.album.find((x) => x.key === row.key);
+  const extra = Array.isArray(saved?.medals) ? saved.medals.length : 0;
+  const tab = extra || saved?.record ? 'honors' : 'recent';
+  $('endAlbum').dataset.tab = tab;
+  $('endAlbum').replaceChildren(
+    iconElement(extra ? 'cup' : saved?.record ? 'crown' : 'album'),
+    extra ? 'メダル +' + extra : saved?.record ? '自己ベスト' : 'アルバム',
+  );
+  $('endAlbum').setAttribute(
+    'aria-label',
+    extra
+      ? '新しいメダル' + extra + '枚をアルバムで見る'
+      : saved?.record
+        ? '自己ベストをアルバムで見る'
+        : 'アルバムを見る',
+  );
   $('sharestatus').textContent = journal.problem ? 'この端末に保存できませんでした。画像を保存できます。' : '';
 }
 function selectFilter(options, name, old) {
@@ -376,62 +393,204 @@ export function collection({ journal, dialog, viewer, stats, phase, onChange, ta
       area.select();
     }
   }
-  function album() {
+  function shelfButton(row, back, summary = false) {
+    const tile = make('button', 'albumRow'),
+      job = JOBS[row.jobId - 1],
+      date = new Date(row.time);
+    const mark = make('canvas'),
+      title = make('div');
+    const favorite = journal.kept.some((x) => x.key === row.key),
+      best = journal.honors.best?.key === row.key;
+    const lead = summary ? '自己ベスト' : date.toLocaleDateString('ja-JP');
+    workMark(mark, job);
+    title.append(
+      make('small', '', lead + '　' + job.rarity + (row.fresh && !summary ? ' ・NEW' : '')),
+      make('b', '', job.name),
+      make('small', '', tagline(row)),
+    );
+    tile.dataset.best = String(best);
+    const score = make('strong', '', total(row.stats));
+    if (favorite) score.prepend(iconElement('heart'));
+    if (best && !summary) title.firstChild.prepend(iconElement('crown'));
+    tile.append(mark, title, score, iconElement('next'));
+    tile.onclick = () => {
+      const box = $('dialogbody'),
+        y = box.scrollTop;
+      showCard(row, () => {
+        back();
+        box.scrollTop = y;
+      });
+    };
+    return tile;
+  }
+  function prizes(body, focusKey) {
+    const state = journal.honors;
+    const current = journal.album.find((row) => row.key === focusKey);
+    const gains = Array.isArray(current?.medals) ? current.medals : [];
+    const totalEarned = earned(state).length;
+    const summary = make('section', 'trophyCase');
+    const title = make('h3', '', totalEarned + ' / ' + honors.length + '　メダル');
+    title.prepend(iconElement('cup'));
+    summary.append(
+      title,
+      make(
+        'small',
+        'fine',
+        current?.record
+          ? '総合の自己ベストを更新！'
+          : gains.length
+            ? '今回の人生で ' + gains.length + ' 枚獲得！'
+            : '条件を達成して就職するとメダルを獲得できます。',
+      ),
+    );
+    body.append(summary);
+    if (state.best) body.append(shelfButton(state.best, () => album('honors', focusKey), true));
+    const lines = make('ol', 'ribbonList');
+    const rows = honors.slice().sort(([a], [b]) => Number(gains.includes(b)) - Number(gains.includes(a)));
+    for (const [id, goal, icon, label, text] of rows) {
+      const n = state.marks[id] || 0,
+        done = n >= goal;
+      const item = make('li', 'ribbon');
+      item.dataset.unlocked = String(done);
+      if (done) item.style.setProperty('--prize', colors[honors.findIndex(([k]) => k === id) % 6]);
+      const seal = make('div', 'seal');
+      seal.setAttribute('aria-hidden', 'true');
+      seal.append(iconElement(icon));
+      const info = make('div'),
+        bar = make('div', 'ribbonProgress');
+      const score = make('span', '', done ? (gains.includes(id) ? 'NEW' : '達成') : n + ' / ' + goal);
+      const head = make('div');
+      head.append(make('b', '', label), score);
+      info.append(head, make('small', '', text));
+      const fill = make('i');
+      fill.style.width = Math.min(100, (n * 100) / goal) + '%';
+      bar.append(fill);
+      info.append(bar);
+      item.append(seal, info);
+      lines.append(item);
+    }
+    body.append(lines);
+  }
+  function album(which = 'recent', focusKey = '') {
     journal.sync();
+    const page = ['kept', 'honors'].includes(which) ? which : 'recent';
     const body = dialog('人生アルバム', 'album');
-    body.append(make('p', 'fine', 'このブラウザで遊んだ最近の24回を、カードと記録で振り返れます。'));
-    if (!journal.album.length) {
+    const tabs = make('div', 'albumTabs');
+    tabs.setAttribute('role', 'group');
+    tabs.setAttribute('aria-label', '表示するコレクション');
+    for (const [k, label, symbol] of [
+      ['recent', '最近', 'history'],
+      ['kept', 'お気に入り', 'heart'],
+      ['honors', 'メダル', 'cup'],
+    ]) {
+      const tab = btn('', label, symbol, () => {
+        album(k, focusKey);
+        document.querySelector('.albumTabs button[aria-pressed=true]')?.focus({ preventScroll: true });
+      });
+      tab.dataset.shelf = k;
+      tab.setAttribute('aria-pressed', String(k === page));
+      tabs.append(tab);
+    }
+    body.append(tabs);
+    if (page === 'honors') return prizes(body, focusKey);
+    const kept = page === 'kept',
+      rows = kept ? journal.kept : journal.album;
+    body.append(
+      make(
+        'p',
+        'fine',
+        kept
+          ? '最近の24回を過ぎても、ここに登録した ' + keepLimit + ' 枚までをこのブラウザに残せます。'
+          : 'このブラウザの直近24回です。残したいカードを開いて「お気に入りに残す」を押そう。',
+      ),
+    );
+    if (!rows.length) {
       const empty = make('div', 'empty');
       empty.append(
-        iconElement('album'),
-        make('h3', '', '最初の1枚を作ろう'),
-        make('p', '', '就職スロットを引くと、人生カードがここに届きます。'),
+        iconElement(kept ? 'heart' : 'album'),
+        make('h3', '', kept ? '大切なカードを選ぼう' : '最初の1枚を作ろう'),
+        make(
+          'p',
+          '',
+          kept ? '「最近」からカードを開いて登録できます。' : '就職スロットを引くと、人生カードがここに届きます。',
+        ),
       );
       body.append(empty);
       return;
     }
-    const best = Math.max(...journal.album.map((x) => total(x.stats)));
     numbers(body, [
-      ['収録', journal.album.length + '回'],
-      ['ベスト', best],
+      [kept ? 'お気に入り' : '収録', kept ? rows.length + ' / ' + keepLimit : rows.length + '回'],
+      ['自己ベスト', stateScore(journal.honors.best)],
       ['職業図鑑', journal.count + '/100'],
     ]);
-    for (const row of journal.album) {
-      const job = JOBS[row.jobId - 1],
-        date = new Date(row.time);
-      const tile = make('button', 'albumRow'),
-        mark = make('canvas'),
-        name = make('div');
-      workMark(mark, job);
-      name.append(
-        make('small', '', date.toLocaleDateString('ja-JP') + '　' + job.rarity + (row.fresh ? ' ・NEW' : '')),
-        make('b', '', job.name),
-        make('small', '', tagline(row)),
+    for (const row of rows) {
+      body.append(
+        shelfButton(row, () => {
+          album(page, focusKey);
+          const updated = kept ? journal.kept : journal.album;
+          const i = updated.findIndex((x) => x.key === row.key);
+          if (i >= 0) body.querySelectorAll('.albumRow')[i]?.focus({ preventScroll: true });
+        }),
       );
-      tile.append(mark, name, make('strong', '', total(row.stats)), iconElement('next'));
-      tile.onclick = () => showCard(row);
-      body.append(tile);
     }
   }
-  function showCard(row) {
+  function stateScore(row) {
+    return total(row?.stats || []);
+  }
+  function showCard(row, back = () => album()) {
     const body = dialog('人生カード', 'cardView');
     const canvas = make('canvas'),
       status = make('small'),
       actions = make('div', 'pair');
+    status.setAttribute('role', 'status');
     card(canvas, row);
+    const marked = () => journal.kept.some((x) => x.key === row.key);
+    const save = make('button', 'rememberCard');
+    let confirm = false;
+    function refresh() {
+      save.setAttribute('aria-pressed', String(marked()));
+      save.replaceChildren(
+        iconElement('heart'),
+        !marked() ? 'お気に入りに残す' : confirm ? 'もう一度押して外す' : 'お気に入りに登録済み',
+      );
+    }
+    refresh();
+    save.onclick = () => {
+      const removing = marked();
+      if (removing && !confirm) {
+        confirm = true;
+        refresh();
+        const safe = journal.album.some((x) => x.key === row.key) || journal.honors.best?.key === row.key;
+        status.textContent = safe
+          ? 'お気に入りから外しますか？'
+          : '最近の24回にはありません。外すとこのカードは残りません。';
+        return;
+      }
+      const result = journal.keep(row, !removing);
+      status.textContent = {
+        saved: '登録しました。最近の24回を過ぎてもこのブラウザで見られます。',
+        removed: 'お気に入りから外しました。',
+        failed: '端末への保存に失敗しました。画像を保存してください。',
+        limit: 'お気に入りは' + keepLimit + '枚までです。別のカードを外すと登録できます。',
+        invalid: 'このカードは登録できません。',
+        unchanged: '登録状況を更新しました。',
+      }[result];
+      confirm = false;
+      refresh();
+    };
     actions.append(
-      btn('secondary', '人生の記録', 'history', () => history(row.log, () => showCard(row))),
+      btn('secondary', '人生の記録', 'history', () => history(row.log, () => showCard(row, back))),
       btn('secondary', '画像を保存', 'save', () => download(row, status)),
     );
     body.append(
       canvas,
-      btn('secondary', '人生リプレイ', 'watch', () => watch(row, () => showCard(row))),
-      actions,
+      btn('secondary', '人生リプレイ', 'watch', () => watch(row, () => showCard(row, back))),
+      ...(viewer ? [] : [save]),
       status,
-      btn('quiet', '一覧に戻る', null, album),
+      actions,
+      btn('quiet', '一覧に戻る', null, back),
     );
   }
-
   function prospects() {
     const items = jobChances(pool());
     const countOf = (rows) => rows.reduce((sum, item) => sum + item.count, 0);

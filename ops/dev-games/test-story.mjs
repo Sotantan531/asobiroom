@@ -111,6 +111,14 @@ try {
     await p.waitForFunction(() => +document.getElementById('memoryAge').value === 1);
     await click('#memoryBack');
     await p.locator('#ending').waitFor();
+    await click('#endAlbum');
+    assert.equal(await p.locator('.ribbon').count(), 12);
+    assert((await p.locator('.ribbon[data-unlocked=true]').count()) >= 1);
+    await click('[data-shelf=recent]');
+    await click('.albumRow');
+    await click('.rememberCard');
+    assert.equal((await saved('keeps'))[0].key, album[0].key);
+    await click('#close');
     await click('#endhistory');
     assert.equal(await p.locator('.timelineItem').count(), 12);
     await click('#close');
@@ -119,6 +127,8 @@ try {
     assert.deepEqual((await saved('continue')).stats, [0, 0, 0, 0, 0, 0]);
     assert.deepEqual(await saved('album'), album);
     const before = await saved('continue');
+    const keeps = await saved('keeps');
+    const honors = await saved('honors');
     await p.goto(game + '?effects=1');
     await p.locator('.effects-menu').waitFor();
     await click('.effects-menu .spin');
@@ -127,6 +137,8 @@ try {
     await wait('result');
     assert.deepEqual(await saved('continue'), before);
     assert.deepEqual(await saved('album'), album);
+    assert.deepEqual(await saved('keeps'), keeps);
+    assert.deepEqual(await saved('honors'), honors);
     assert.deepEqual(errors, []);
     await p.close();
     console.log(
