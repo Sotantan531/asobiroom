@@ -1,7 +1,8 @@
+const playClock = globalThis.AsobiRoom?.clock ?? globalThis;
 import { ITEMS, RARITIES, TOTAL_WEIGHT, draw } from './items.js?v=20261210-16';
 import { denominations } from './money.js?v=20261220';
-import { celebration } from './confetti.js?v=20261220';
-import { createFanfare } from './fanfare.js?v=20261220';
+import { celebration } from './confetti.js?v=20261220room';
+import { createFanfare } from './fanfare.js?v=20261220room';
 const $ = (id) => document.getElementById(id);
 const stage = $('stage'),
   host = $('scene');
@@ -192,8 +193,8 @@ function fallback() {
   visualFallback(phase === 'result' ? lastItem : null);
 }
 function cancelMotion() {
-  clearTimeout(watch);
-  cancelAnimationFrame(raf);
+  playClock.clearTimeout(watch);
+  playClock.cancelAnimationFrame(raf);
   raf = 0;
   particles.cancel();
   for (const el of [$('new'), $('copy'), $('progress'), $('money'), $('sun')])
@@ -208,7 +209,7 @@ function screen(next) {
   const opening = phase === 'opening';
   const skip = opening && pending.special;
   const busy = opening || !!batch;
-  $('book').disabled = busy || !!preview;
+  $('shelf').disabled = $('book').disabled = busy || !!preview;
   $('rules').disabled = busy;
   $('open').disabled = busy;
   $('open').hidden = !!batch || skip || !!preview;
@@ -217,6 +218,9 @@ function screen(next) {
   $('hundred').disabled = busy || $('hundred').dataset.locked === 'true';
   $('ten').hidden = $('hundred').hidden = !!batch || !!preview;
   $('return').hidden = !preview;
+  const tour = preview?.group.length > 1;
+  $('previous').hidden = $('next').hidden = !tour;
+  $('return').closest('footer').classList.toggle('gallery', tour);
   $('skip').hidden = !skip;
   $('skip-all').hidden = !batch;
   $('batch-progress').hidden = !batch;
@@ -250,7 +254,7 @@ function ready() {
   $('quote').textContent = 'ポチ袋を開いて、全100種類を集めよう。';
   stage.style.setProperty('--tier', '#ffe08d');
   screen('ready');
-  began = performance.now();
+  began = playClock.performance.now();
   if (!display) fallback();
   wake();
 }
@@ -289,17 +293,17 @@ function beginPull(entry) {
   screen('opening');
   music.windUp(special, !!batch);
   if (!canAnimate) visualFallback(null);
-  began = performance.now();
+  began = playClock.performance.now();
   // Give the first frame to the input feedback before generating geometry.
   if (special && !motion.matches) display?.rest(1);
-  watch = setTimeout(() => {
+  watch = playClock.setTimeout(() => {
     if (!document.hidden) reveal();
   }, 3000);
   wake();
 }
 function wake() {
   if (raf || document.hidden || document.querySelector('dialog[open]')) return;
-  raf = requestAnimationFrame(frame);
+  raf = playClock.requestAnimationFrame(frame);
 }
 function frame(now) {
   raf = 0;
@@ -310,7 +314,7 @@ function frame(now) {
     const entry = pending;
     if (!entry.prepared) {
       prepare(entry);
-      began = performance.now();
+      began = playClock.performance.now();
       if (reduced) {
         reveal();
         return;
@@ -353,7 +357,7 @@ function frame(now) {
 }
 function reveal() {
   if (phase !== 'opening' || !pending) return;
-  clearTimeout(watch);
+  playClock.clearTimeout(watch);
   const entry = pending;
   prepare(entry);
   pending = null;
@@ -363,7 +367,7 @@ function reveal() {
   if (batch) {
     const current = batch;
     const hold = motion.matches ? 40 : entry.special ? 450 : current.entries.length === 100 ? 55 : 90;
-    batchTimer = setTimeout(() => {
+    batchTimer = playClock.setTimeout(() => {
       if (current === batch) advanceBatch();
     }, hold);
   }
@@ -393,7 +397,7 @@ function present(entry, award = '', inspect = false) {
   }
   clearFallback();
   screen('result');
-  began = performance.now();
+  began = playClock.performance.now();
   if (canAnimate) {
     display.show(0, 0, 0);
     display?.checkCurrency(item.id);
@@ -465,7 +469,7 @@ function advanceBatch() {
 }
 function finishTen(skip = false) {
   if (!batch) return;
-  clearTimeout(batchTimer);
+  playClock.clearTimeout(batchTimer);
   const { entries, award } = batch;
   lastBatchSize = entries.length;
   batch = null;
@@ -480,6 +484,14 @@ function finishTen(skip = false) {
   root.replaceChildren();
   let total = 0,
     firstCount = 0;
+  // Highlight one real draw. Ties favour a new entry and keep draw order.
+  const weight = ({ item, first }) => RARITIES.indexOf(item.rarity) * 2 + Number(first);
+  const best = entries.reduce((a, b) => (weight(b) > weight(a) ? b : a));
+  const spotlight = $('spotlight');
+  spotlight.hidden = false;
+  spotlight.style.setProperty('--c', colors[best.item.rarity]);
+  spotlight.querySelector('strong').textContent = best.item.rarity + '　' + best.item.name;
+  spotlight.onclick = () => inspect(best.item, dialog, spotlight);
   entries.forEach(({ item, first }, index) => {
     total += item.amount;
     if (first) firstCount++;
@@ -488,6 +500,8 @@ function finishTen(skip = false) {
       name = document.createElement('strong'),
       quote = document.createElement('p');
     card.style.setProperty('--c', colors[item.rarity]);
+    card.dataset.prize = item.id;
+    card.style.setProperty('--delay', Math.min(index, 11) * 30 + 'ms');
     rarity.textContent = String(index + 1).padStart(2, '0') + ' ' + item.rarity;
     if (first) {
       const badge = document.createElement('em');
@@ -510,7 +524,17 @@ function finishTen(skip = false) {
   $('batch-award').hidden = !award;
   dialog.showModal();
   dialog.querySelector('.entries').scrollTop = 0;
-  music.stamp(firstCount > 0, false, !!award, false);
+  if (!motion.matches) {
+    spotlight.animate(
+      [
+        { opacity: 0, transform: 'scale(.85)' },
+        { opacity: 1, transform: 'scale(1.045)', offset: 0.62 },
+        { transform: 'scale(1)' },
+      ],
+      { duration: 390, easing: 'ease-out' },
+    );
+  }
+  music.stamp(firstCount > 0, RARITIES.indexOf(best.item.rarity) >= 4, !!award, false);
 }
 $('only-new').onclick = () => {
   const filter = $('only-new').getAttribute('aria-pressed') !== 'true';
@@ -522,15 +546,45 @@ $('only-new').onclick = () => {
 // Reuse the same viewer for owned prizes. This path never calls draw or commit.
 function inspect(item, dialog, source) {
   if (!state.found[item.id]?.count || !dialog.open) return;
-  preview = { dialog, source, scroll: dialog.querySelector('.entries').scrollTop };
+  // Cycle through distinct, visible results. Keep the original list's focus,
+  // scroll and filter intact. The highlight can also show a repeat prize.
+  const group = new Set([item]);
+  if (dialog === $('ten-dialog')) {
+    for (const card of $('ten-results').children) {
+      if (!card.hidden) group.add(ITEMS.find((prize) => prize.id === +card.dataset.prize));
+    }
+  }
+  preview = { dialog, source, scroll: dialog.querySelector('.entries').scrollTop, group: [...group], index: 0 };
   dialog.close();
+  viewPrize();
+  host.focus({ preventScroll: true });
+}
+function viewPrize() {
+  const { dialog, group, index } = preview;
+  const item = group[index];
   cancelMotion();
   const entry = { item };
   canAnimate = !!display;
   prepare(entry);
   $('return').textContent = dialog === $('dialog') ? '図鑑に戻る' : '結果一覧に戻る';
   present(entry, '', true);
-  host.focus({ preventScroll: true });
+  if (group.length > 1) $('rarity').textContent = index + 1 + ' / ' + group.length + '　' + item.rarity;
+  music.flip(RARITIES.indexOf(item.rarity));
+  if (!motion.matches) {
+    $('copy').animate(
+      [
+        { transform: 'translateY(7px)', opacity: 0.3 },
+        { transform: 'translateY(0)', opacity: 1 },
+      ],
+      { duration: 210, easing: 'ease-out' },
+    );
+  }
+}
+function flip(step) {
+  if (!preview) return;
+  const n = preview.group.length;
+  preview.index = (preview.index + step + n) % n;
+  viewPrize();
 }
 function returnToList() {
   if (!preview) return;
@@ -542,6 +596,9 @@ function returnToList() {
   dialog.querySelector('.entries').scrollTop = scroll;
 }
 $('return').onclick = returnToList;
+$('next').onclick = () => flip(1);
+$('previous').onclick = () => flip(-1);
+$('shelf').onclick = () => $('book').click();
 const FAV_KEY = 'asobiroom.catalog.favorites.v1';
 let memoryFav = new Set();
 function favorites() {
@@ -730,17 +787,17 @@ addEventListener('keydown', (e) => {
 });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
-    hiddenAt = performance.now();
+    hiddenAt = playClock.performance.now();
     music.stop();
     particles.cancel();
-    cancelAnimationFrame(raf);
+    playClock.cancelAnimationFrame(raf);
     raf = 0;
-    clearTimeout(batchTimer);
-    clearTimeout(watch);
+    playClock.clearTimeout(batchTimer);
+    playClock.clearTimeout(watch);
   } else {
-    if (hiddenAt) began += performance.now() - hiddenAt;
+    if (hiddenAt) began += playClock.performance.now() - hiddenAt;
     hiddenAt = 0;
-    if (batch && phase === 'result') batchTimer = setTimeout(advanceBatch, 300);
+    if (batch && phase === 'result') batchTimer = playClock.setTimeout(advanceBatch, 300);
     wake();
   }
 });
@@ -752,9 +809,9 @@ addEventListener('pagehide', (e) => {
   music.stop();
   particles.cancel();
   if (!e.persisted) {
-    clearTimeout(watch);
-    clearTimeout(batchTimer);
-    cancelAnimationFrame(raf);
+    playClock.clearTimeout(watch);
+    playClock.clearTimeout(batchTimer);
+    playClock.cancelAnimationFrame(raf);
     display?.dispose();
   }
 });
@@ -769,7 +826,7 @@ function lost() {
 stats();
 // Slow networks may leave a dynamic import pending for minutes. Allow an
 // explicit 2D start without changing a draw when the download finally arrives.
-const loadHint = setTimeout(() => {
+const loadHint = playClock.setTimeout(() => {
   $('open').textContent = '簡易表示で始める';
   $('open').disabled = false;
   $('open').onclick = () => {
@@ -784,7 +841,12 @@ try {
 } catch (e) {
   console.warn('3Dを利用できないため簡易表示に切り替えました。', e.message);
 } finally {
-  clearTimeout(loadHint);
+  playClock.clearTimeout(loadHint);
   $('open').onclick = start;
   if (phase === 'loading') ready();
 }
+
+globalThis.AsobiRoom?.connect({ active: () => phase === 'opening' || !!batch });
+document.addEventListener('asobi:pause', () => {
+  drag = null;
+});

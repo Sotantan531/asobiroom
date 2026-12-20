@@ -1,3 +1,4 @@
+const playClock = globalThis.AsobiRoom?.clock ?? globalThis;
 // Use one short-lived surface for the radiating foil, plum petals and stars.
 // All motion is a function of elapsed time. No work remains after the last flake.
 export function celebration(canvas) {
@@ -6,7 +7,7 @@ export function celebration(canvas) {
   let id = 0;
   function cancel() {
     if (!id) return;
-    cancelAnimationFrame(id);
+    playClock.cancelAnimationFrame(id);
     id = 0;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
   }
@@ -21,7 +22,7 @@ export function celebration(canvas) {
     const colors = [tier, '#ffe6aa', '#fff2d4', '#ffc751', '#e84d42'];
     const duration = rare ? 1460 : large ? 1050 : 490;
     const amount = rare ? 84 : large ? 53 : 15;
-    const start = performance.now();
+    const start = playClock.performance.now();
     if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
       canvas.width = w * dpr;
       canvas.height = h * dpr;
@@ -90,9 +91,9 @@ export function celebration(canvas) {
         ctx.restore();
       }
       ctx.restore();
-      id = requestAnimationFrame(frame);
+      id = playClock.requestAnimationFrame(frame);
     }
-    id = requestAnimationFrame(frame);
+    id = playClock.requestAnimationFrame(frame);
   }
   return { start, cancel };
 }

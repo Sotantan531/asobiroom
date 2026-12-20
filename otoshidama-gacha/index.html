@@ -18,9 +18,13 @@
     <script src="/asobi-config.js"></script>
     <script src="/asobi-player.js?v=otoshidama20261210"></script>
     <script src="/asobi-activity.js?v=otoshidama20261210"></script>
-    <link rel="stylesheet" href="./festival.css?v=20261220">
-    <script type="module" src="./gacha.js?v=20261220b"></script>
-  </head>
+    <link rel="stylesheet" href="./festival.css?v=20261220room">
+    <script type="module" src="./gacha.js?v=20261220room"></script>
+  <link rel="stylesheet" href="/asobi-stage.css?v=room1">
+<script src="/asobi-runtime.js?v=room1" data-game="otoshidama-gacha"></script>
+<script defer src="/asobi-guides.js?v=room1"></script>
+<script defer src="/asobi-controls.js?v=room1"></script>
+</head>
   <body>
     <div id="app">
       <header>
@@ -33,7 +37,7 @@
       <div class="stats">
         <div><small>累計お年玉<span>（ゲーム内）</span></small><b id="money">¥0</b></div>
         <div><small>開封数</small><b id="count">0</b></div>
-        <div class="meter"><small>図鑑</small><b id="progress">0 / 100</b><span><i id="fill"></i></span></div>
+        <div class="meter"><button type="button" id="shelf" aria-haspopup="dialog" aria-label="お年玉図鑑を開く" disabled></button><small>図鑑 <span aria-hidden="true">›</span></small><b id="progress">0 / 100</b><span><i id="fill"></i></span></div>
       </div>
       <main id="stage" data-phase="ready">
         <div id="room-view"></div>
@@ -61,7 +65,9 @@
             <button id="skip-all" hidden>全結果へ</button>
             <button id="ten" disabled data-locked="true"><b>10連</b><small id="ten-hint">図鑑50種類で解放</small></button>
             <button id="hundred" disabled data-locked="true"><b>100連</b><small id="hundred-hint">図鑑75種類で解放</small></button>
+            <button id="previous" aria-label="前のお年玉" hidden>‹</button>
             <button id="return" hidden>図鑑に戻る</button>
+            <button id="next" aria-label="次のお年玉" hidden>›</button>
           </footer>
         </div>
       </main>
@@ -79,6 +85,7 @@
     </dialog>
     <dialog id="ten-dialog" aria-labelledby="batch-title">
       <header><h2 id="batch-title">10連ガチャ結果</h2><button id="ten-close">閉じる</button></header>
+      <button id="spotlight" hidden><small>今回の最高レア</small><strong></strong><span>見る ›</span></button>
       <div id="ten-summary">
         <div><small>獲得お年玉（ゲーム内）</small><b id="ten-money">¥0</b></div>
         <div><small>新規図鑑登録</small><b id="ten-new">0種類</b></div>
