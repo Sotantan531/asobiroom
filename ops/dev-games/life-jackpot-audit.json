@@ -6,10 +6,10 @@
   "source": "dev/life-jackpot@6265847",
   "verifiedPreview": {
     "path": "/dev/refresh/labs/life-jackpot/",
-    "gameTree": "ef5494f467501f577632de77e97913a4019aa7df",
-    "bundle": "6b8286462707c1127b30262580909e1103b0c98550d8de49d71708ca321c6372",
-    "version": 159,
-    "revision": "aa6f9a4cd75447cfdcb6279d339dc7d74f256728"
+    "gameTree": "3e918f2ed9f16e90da9ece5bbe4186f8e2c1b051",
+    "bundle": "fb426d78f59b84181fe0dcc7f9c891be292c83b8ab29573c2789f09f02f3e1f2",
+    "version": 162,
+    "revision": "54c8d3276b3ea8fccf8f9347553426a09cbe63df"
   },
   "checks": [
     {
@@ -59,6 +59,18 @@
       "status": "PASS",
       "relevance": "blocking",
       "evidence": "DEVと同じビルドのローカル配信で一覧、起動、お気に入り、履歴、復帰を確認。ホームの画像は筐体を撮影してDOMでタイトル表示。"
+    },
+    {
+      "item": "もしもの人生",
+      "status": "PASS",
+      "relevance": "blocking",
+      "evidence": "41周の記録から1,241通りの選択変更。test-life-alternate.mjs で16,000の抽選区間、8進路、旧形式・不完全なデータを照合。比較の前後で記録不変。"
+    },
+    {
+      "item": "動く絵日記",
+      "status": "PASS",
+      "relevance": "blocking",
+      "evidence": "60場面と100職を描画。49寸法でスピン後245件と回想343件。縦横・PCの5条件でPNG保存。test-story.mjs で途中の回想から復帰、寸法、記録保護を確認。FirefoxとWebKitGTKでも復帰と再生を確認。"
     },
     {
       "item": "DEV反映",
