@@ -396,7 +396,7 @@ body[data-phase='intro'] .shade {
   color: #d8e2ff;
   text-shadow: var(--engraved);
 }
-@media (max-aspect-ratio: 11/10), (max-width: 640px) and (min-height: 510px) {
+@media (max-aspect-ratio: 11/10) {
   #landing {
     width: min(96vw, 68dvh, 660px);
     grid-template-columns: minmax(0, 1fr);
@@ -467,7 +467,7 @@ body[data-phase='intro'] .shade {
     min-height: 40px;
   }
 }
-@media (max-height: 530px) and (min-aspect-ratio: 11/10) {
+@media (max-height: 561px) and (min-aspect-ratio: 11/10) {
   #landing {
     width: min(94vw, 183dvh);
     grid-template-columns: 1.12fr 1fr;
@@ -577,6 +577,7 @@ body[data-phase='intro'] .shade {
     inset 0 1px #ffffff25;
 }
 .ageMark {
+  white-space: nowrap;
   display: grid;
   place-items: center;
   width: clamp(55px, 8.5dvh, 81px);
@@ -649,7 +650,22 @@ body[data-phase='intro'] .shade {
   transition: 0.3s;
 }
 #timeline i.done {
-  background: linear-gradient(#fff391, #ffa031);
+  background: linear-gradient(#fffcdf, var(--note, #ffa031) 56%);
+  box-shadow: 0 0 8px -2px var(--note, #ffbc51);
+}
+#timeline i.leading {
+  position: relative;
+}
+#timeline i.leading::after {
+  content: '';
+  width: 11px;
+  aspect-ratio: 1;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  background: #fffce0;
+  clip-path: polygon(50% 0%, 65% 34%, 100% 50%, 65% 66%, 50% 100%, 35% 66%, 0% 50%, 35% 34%);
 }
 #timeline i.now {
   background: #fff7dc;
@@ -774,6 +790,12 @@ body[data-phase='intro'] .shade {
   min-width: 0;
   min-height: 0;
   position: relative;
+}
+body[data-phase='spin'] #reels {
+  touch-action: none;
+  cursor: crosshair;
+  -webkit-touch-callout: none;
+  user-select: none;
 }
 #reels {
   position: absolute;
@@ -976,7 +998,7 @@ body[data-phase='intro'] .shade {
 #lever {
   position: relative;
   width: 19%;
-  height: clamp(57px, 9.3dvh, 80px);
+  height: clamp(56px, 9.2dvh, 79px);
   align-self: center;
   touch-action: none;
   --draw: 0;
@@ -1054,7 +1076,7 @@ body[data-phase='intro'] .shade {
   transform: translateY(calc(var(--draw, 0) * 8px)) scale(0.98);
 }
 #instant {
-  min-height: 52px;
+  min-height: 0;
   align-self: stretch;
 }
 .actions {
@@ -1249,7 +1271,7 @@ body[data-phase='intro'] .shade {
     font-size: 12px;
   }
   #lever {
-    height: clamp(40px, 12.6dvh, 54px);
+    height: clamp(42px, 12.6dvh, 55px);
     max-width: 56px;
   }
   .actions button {
@@ -1445,6 +1467,7 @@ body[data-phase='intro'] .shade {
   }
   .ageMark {
     width: 42px;
+    font-size: 14px;
   }
   #result {
     padding: 5px 7px;
@@ -1475,7 +1498,7 @@ body[data-phase='intro'] .shade {
     --gap: 6px;
   }
   #game .panel {
-    min-height: 470px;
+    min-height: 0;
   }
   #road {
     display: none;
@@ -1868,6 +1891,11 @@ body[data-viewer='true'] .actions svg {
   #game .dashboard {
     display: flex;
   }
+  /* Keep the reel window still as the diary stamp replaces the prompt. */
+  #game .panel .dashboard #result {
+    flex: none;
+    padding-block: 3px;
+  }
 }
 @media (max-height: 350px) and (min-aspect-ratio: 11/10) {
   #game .ageMark {
@@ -1901,5 +1929,274 @@ body[data-viewer='true'] .actions svg {
     padding: 0;
     border: 0;
     inset: 0 auto auto 0;
+  }
+}
+
+/* A split window can have a tablet's width and a phone's available height.
+   Fit the elements to the cabinet, and keep the footer controls on screen. */
+#lobby {
+  container-type: inline-size;
+}
+@container (max-width: 350px) {
+  #lobby .lead {
+    font-size: clamp(12px, 5.78cqi, 19px);
+  }
+}
+@container (max-width: 170px) {
+  .tiny {
+    gap: 5px;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    font-size: 11.5px;
+  }
+}
+@container (max-width: 120px) {
+  #demoLabel {
+    display: none;
+  }
+  #step {
+    white-space: nowrap;
+  }
+}
+@media (max-aspect-ratio: 11/10) and (max-height: 555px) {
+  #landing {
+    margin: 0 auto;
+  }
+  #landing h1 {
+    width: min(94%, 46dvh);
+  }
+  #intro:has(#targetIntro:not([hidden])) #showcase,
+  #landing:has(.hasContinue) #showcase {
+    width: min(70%, 27dvh);
+  }
+  #lobby.hasContinue .lead {
+    margin: 2px 0 4px;
+  }
+  #game {
+    --gap: 4px;
+    padding-block: 3px;
+  }
+  #game .panel {
+    height: calc(var(--maxH) - 6px);
+  }
+  #game .chapter {
+    gap: 2px 7px;
+    padding: 4px 8px;
+    border-radius: 13px;
+  }
+  #game[data-view] .chapterText #chapter.long,
+  #game .chapterText #chapter {
+    font-size: clamp(13px, 9.7cqi, 16px);
+    line-height: 1.28;
+  }
+  #game .tiny {
+    line-height: 1.12;
+    font-size: 11px;
+  }
+  #game #pace {
+    min-height: 32px;
+    padding: 3px 7px;
+    font-size: 11px;
+  }
+  #game .ageMark {
+    width: 33px;
+  }
+  #game #pinned {
+    min-height: 19px;
+  }
+  #game .dashboard {
+    gap: 2px;
+  }
+  #game #spin,
+  #game #lever,
+  #game #instant {
+    height: 42px;
+    min-height: 42px;
+  }
+  #game .panel #console {
+    padding-bottom: 4px;
+  }
+  #game .panel .dashboard #result {
+    height: 61px;
+    padding-block: 2px;
+  }
+  #game .panel:has(#pinned:not([hidden])) #result {
+    height: clamp(53px, calc(100dvh - 427px), 61px);
+    padding-block: 2px;
+  }
+  #game #rarity {
+    font-size: 11px;
+  }
+  #game #outcome {
+    font-size: 15px;
+    line-height: 1.24;
+    margin: 1px 0;
+  }
+  #game .actions button {
+    min-height: 36px;
+    padding-block: 5px;
+  }
+}
+@media (max-aspect-ratio: 11/10) and (min-height: 621px) and (max-height: 693px) {
+  #game .panel #pinned {
+    min-height: 23px;
+    padding-block: 3px;
+  }
+  #game .chapter {
+    padding-block: 6px;
+    gap: 5px 9px;
+  }
+  #game .chapterText #chapter {
+    line-height: 1.24;
+    font-size: clamp(13px, 10.6cqi, 19px);
+  }
+  #game #spin,
+  #game #lever {
+    height: 50px;
+  }
+  #game .dashboard {
+    gap: 3px;
+  }
+  #game .panel #result {
+    height: 73px;
+    padding-block: 2px;
+  }
+  #game #outcome {
+    line-height: 1.26;
+    margin: 1px 0;
+  }
+  #game #detail {
+    line-height: 1.28;
+  }
+}
+@media (max-aspect-ratio: 11/10) and (min-height: 737px) and (max-height: 871px) {
+  #game .panel #result {
+    padding-block: 4px;
+  }
+  #game #outcome {
+    font-size: clamp(16px, 4.7vw, 21px);
+    line-height: 1.3;
+    margin: 1px 0;
+  }
+  #game #detail {
+    font-size: clamp(11px, 3.1vw, 14px);
+    line-height: 1.35;
+  }
+  #game .chapter {
+    padding-block: 8px;
+    gap: 6px 9px;
+  }
+  #game .ageMark {
+    width: clamp(42px, 12vw, 55px);
+    font-size: clamp(14px, 4vw, 17px);
+  }
+}
+@media (min-aspect-ratio: 11/10) and (min-height: 711px) and (max-height: 760px) {
+  #game .dashboard {
+    gap: 9px;
+  }
+  #game #stats {
+    padding-block: 13px;
+    row-gap: 8px;
+  }
+  #game .panel #result {
+    padding-block: 5px;
+  }
+  #game #outcome {
+    margin: 1px 0;
+    line-height: 1.3;
+  }
+}
+@media (min-aspect-ratio: 11/10) and (max-width: 635px) {
+  #game .chapter {
+    gap: 3px 6px;
+    padding: 5px 7px;
+  }
+  #game .chapterText #chapter {
+    font-size: clamp(11px, 11.9cqi, 17px);
+    line-height: 1.21;
+  }
+  #game[data-view] .chapterText #chapter.long {
+    font-size: min(10.75cqi, 17px);
+  }
+  #game #pace {
+    min-height: 31px;
+    padding: 4px;
+    font-size: 10.5px;
+  }
+  #game #pace::before {
+    display: none;
+  }
+  #game .ageMark {
+    width: 35px;
+    font-size: 12px;
+    border-width: 2px;
+  }
+  #game .dashboard {
+    gap: 4px;
+  }
+  #game:not([data-view='normal']) #stats {
+    gap: 4px 8px;
+    padding: 6px 7px;
+  }
+  #game #result {
+    padding-block: 3px;
+  }
+}
+@media (min-aspect-ratio: 11/10) and (max-width: 540px) {
+  #game {
+    padding-inline: max(5px, env(safe-area-inset-left), env(safe-area-inset-right));
+  }
+  #game .panel {
+    column-gap: 8px;
+  }
+  #game #detail {
+    line-height: 1.2;
+    font-size: 10px;
+  }
+  #game .actions button {
+    font-size: 10.6px;
+  }
+  #game .chapter {
+    gap: 3px 4px;
+    padding-inline: 5px;
+  }
+  #game #pace {
+    font-size: 10px;
+  }
+  #game[data-view] .chapterText #chapter.long {
+    font-size: 10.7cqi;
+  }
+  #game #spin[data-action='spin']::after {
+    display: none;
+  }
+}
+@container arena (max-height:289px) {
+  #machine {
+    padding: 0 6px 6px;
+    grid-template-rows: 16px 26px auto minmax(0, 1fr);
+    gap: 3px;
+  }
+  #machine .marquee {
+    padding: 1px 7px;
+  }
+  #machine .marquee b {
+    font-size: 13px;
+  }
+  #machine #feverstatus {
+    font-size: 11px;
+  }
+}
+@container arena (max-height:231px) {
+  #machine {
+    grid-template-rows: 22px auto minmax(0, 1fr);
+    padding: 3px 5px 4px;
+    gap: 2px;
+  }
+  #machine .marquee {
+    display: none;
+  }
+  #machine #feverstatus {
+    font-size: 10px;
   }
 }

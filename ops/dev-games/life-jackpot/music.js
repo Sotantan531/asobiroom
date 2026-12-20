@@ -1,4 +1,4 @@
-import { progression, lifeScore, tempo, stepSeconds } from './song.js';
+import { progression, lifeScore, keysFor, tempo, stepSeconds } from './song.js';
 // "Harbor at midnight" – original 8-bar arrangement. All times are AudioContext seconds.
 // Voice envelopes stop themselves. Unlocking twice never starts a second transport.
 const hz = (n) => 440 * 2 ** ((n - 69) / 12);
@@ -415,7 +415,8 @@ export function score(room, clock) {
       if (i === 0 && seq.length > 3) note(fx, f * 0.5, 0.56, 0.063, t, low, f * 0.5);
     });
   }
-  function detent(i, v = 0, step = i) {
+  let lastFanfare = -Infinity;
+  function detent(i, v = 0, step = i, keyed = false) {
     if (!live()) return;
     const t = ac.currentTime;
     const pitch = hz(arrivals[Math.min(5, step)]),
@@ -427,9 +428,53 @@ export function score(room, clock) {
       note(fx, 360 + i * 46, 0.075, 0.025, t + 0.01, keys);
       return;
     }
+    // Six quick stops can otherwise overlap six complete arpeggios.
+    // On a swipe the key already rang at touch time. Let the detent
+    // answer it, then leave room for the final downbeat and the music.
+    if (keyed) {
+      const f = hz(keysFor(chapter)[i]);
+      note(fx, f / 2, heavy ? 0.36 : 0.21, heavy ? 0.079 : 0.052, t + 0.002, keys, f / 2, hammer);
+      if (heavy) note(fx, f * (v >= 15 ? 2 : 1), 0.32, 0.033, t + 0.036, pluck, f * (v >= 15 ? 2 : 1), hammer);
+      return;
+    }
     note(fx, pitch, 0.41, 0.063, t + 0.004, keys, pitch, hammer);
     note(fx, pitch * 2.009, 0.18, 0.013, t + 0.004, 'sine');
-    if (heavy) chord(v >= 15 ? 'prism' : 'gold', v >= 15 ? 0.049 : 0.063);
+    if (heavy && t - lastFanfare > 0.32) {
+      lastFanfare = t;
+      chord(v >= 15 ? 'prism' : 'gold', v >= 15 ? 0.049 : 0.063);
+    }
+  }
+  function touch(i, delay) {
+    if (!live()) return;
+    const t = ac.currentTime + delay,
+      f = hz(keysFor(chapter)[i]);
+    note(fx, f, 0.47, 0.067, t, pluck, f, hammer, 0.003);
+    note(fx, f * 2.006, 0.15, 0.013, t, 'sine');
+    dust(fx, t, 3700, 0.038, 0.063, 1.2);
+  }
+  function gather(index) {
+    if (!live()) return;
+    const t = ac.currentTime,
+      [bass, a, b, c, d] = progression[index];
+    note(fx, hz(bass), 0.68, 0.104, t, low);
+    [a, b, c, d, a + 12, c + 12].forEach((n, i) => {
+      const f = hz(n);
+      note(fx, f, 0.4, 0.049, t + i * 0.074, keys, f, hammer);
+    });
+  }
+  function star(index, lead, full) {
+    if (!live()) return;
+    const t = ac.currentTime,
+      f = hz(keysFor(index)[lead]);
+    note(fx, f, full ? 1.26 : 0.68, full ? 0.083 : 0.036, t, pluck, f, hammer);
+    note(fx, f * 2.003, 0.54, full ? 0.021 : 0.01, t, 'sine');
+    if (full) {
+      const root = hz(progression[index][0] + 12);
+      note(fx, root, 0.86, 0.077, t, low);
+      note(fx, f / 2, 0.81, 0.066, t, keys, f / 2, hammer);
+      dust(fx, t, 5600, 0.235, 0.041, 0.6);
+      duck(0.36, 0.36);
+    }
   }
   function pull() {
     if (!live()) return;
@@ -493,6 +538,9 @@ export function score(room, clock) {
     chord,
     unlock,
     detent,
+    touch,
+    gather,
+    star,
     tone,
     toggle,
     pull,

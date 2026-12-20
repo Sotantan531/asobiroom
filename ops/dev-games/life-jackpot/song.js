@@ -21,6 +21,12 @@ export const progression = [
   [36, 55, 60, 64, 69],
   [43, 55, 59, 62, 65],
 ];
+// The six keys on the cabinet and the six possible opening notes of
+// the matching bar on the keepsake are one and the same instrument.
+export function keysFor(index) {
+  const [, a, b, c, d] = progression[index];
+  return [a + 12, b + 12, c + 12, d + 12, a + 24, b + 24];
+}
 const shapes = [
   [0, 4, 7, 10, 14],
   [0, 3, 6, 10, 12],
@@ -40,8 +46,7 @@ export function lifeScore(log) {
     const bar = Array.from({ length }, (_, pos) => ({ bar: barIndex, pos }));
     if (e) {
       const order = [0, 1, 2, 3, 4, 5].sort((a, b) => e.v[b] - e.v[a]);
-      const [, a, b, c, d] = progression[i];
-      const pool = [a + 12, b + 12, c + 12, d + 12, a + 24, b + 24];
+      const pool = keysFor(i);
       const root = order[0],
         reply = order[1];
       const near = (from, to) => from + Math.sign(to - from) * Math.min(Math.abs(to - from), 2);

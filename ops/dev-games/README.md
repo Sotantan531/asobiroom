@@ -14,6 +14,14 @@
 - `song.js` は12回分の成長値を旋律に変換します。カード下部の12色は各回で最大の伸びを見せた能力。入試や大会などは2拍長くなり、回想画面と同じ時間で再生されます。音量やポーズは共通の上部メニューから変更できます。
 - `milestones.js` はゲーム内限定の12個のメダルと自己ベストを集計します。お気に入りの人生カードは8枚まで登録できます。自己ベストとお気に入りは直近24回を過ぎても残ります。初回は既存の図鑑とアルバムに残っている記録から計算します。消えた過去の履歴は復元できません。
 
+### なぞってストップ
+
+レバーを引いて、上段を左から右へ、右端から下へ、そのまま下段を左へ。タップ、ドラッグ、PCの数字キー1〜6（上段1・2・3、下段4・5・6）でも自由な順で止められます。6つを自分でつなぐと短い和音が鳴り、いちばん伸びた能力の色でその年のランプが点灯します。回した時点で出目は決まります。自動停止、「止める」、Sキーでの一括停止も従来通りです。
+
+- `sweep.js` が通ったマスを線分から検出し、`perform.js` が停止順を管理します。1回の移動で中央のリールを飛び越しても拾い、重複は無視します。途中で指を離すと残りは自動で止まります。
+- `constellation.js` がリールと同じ座標を使い、既存の演出用キャンバスに光を重ねます。最も伸びた能力の音は、`song.js` が決めるその年の最初の音と同じです。端末の動きを減らす設定を尊重します。
+- `test-life-sweep.mjs` は6つの順列720通りと自動・手動の組み合わせ、`test-life-touch.mjs` は端末相当のタッチ、ドラッグ、キー、ポーズと中断復帰を検査します。`test-life-layout.mjs` は実際に1周しながら21種類の画面と縦持ちへの復帰を試します。ボタン自体が5px沈む演出と、操作領域の意図しない移動は別々に判定します。
+
 ### 星あかりの港
 
 職業図鑑の「星あかりの港」か、就職後の「港に灯す」（発見済みの職業は「港の灯り」）から開けます。21か所の建物に100職分の灯りがあります。島をタップして仕事を選ぶと、目標の設定や変更ができます。画面をドラッグ、ピンチするか、拡大ボタンと矢印で移動できます。[40職を集めた例](screens/life-harbor-print.webp)のような記念画像を1680×1770のPNGで端末内に保存できます。
@@ -62,9 +70,12 @@ node ops/dev-games/serve.mjs
 ```sh
 node ops/dev-games/test-lifeodds.mjs
 node ops/dev-games/test-life-motion.mjs
+node ops/dev-games/test-life-sweep.mjs
 node ops/dev-games/test-life-song.mjs
 node ops/dev-games/test-life-journal.mjs
 node ops/dev-games/test-life-alternate.mjs
+CHROMIUM=/usr/bin/chromium node ops/dev-games/test-life-touch.mjs
+CHROMIUM=/usr/bin/chromium node ops/dev-games/test-life-layout.mjs
 CHROMIUM=/usr/bin/chromium node ops/dev-games/test-life-harbor.mjs
 CHROMIUM=/usr/bin/chromium node ops/dev-games/test-story.mjs
 CHROMIUM=/usr/bin/chromium node ops/dev-games/test-life-movie.mjs
@@ -72,7 +83,7 @@ CHROMIUM=/usr/bin/chromium node ops/dev-games/test-life-movie.mjs
 CHECK_MOVIE=1 CHROMIUM=/usr/bin/chromium node ops/dev-games/test-life-movie.mjs
 ```
 
-最初の5本は Node.js だけで動作します。6本目以降は検証用の Playwright と Chromium を使い、一時ポートを開いて終了時に閉じます。Playwright 同梱のブラウザを使う場合は `CHROMIUM` の指定を省けます。ゲームの配信に追加ライブラリは必要ありません。
+最初の6本は Node.js だけで動作します。7本目以降は検証用の Playwright と Chromium を使い、一時ポートを開いて終了時に閉じます。Playwright 同梱のブラウザを使う場合は `CHROMIUM` の指定を省けます。ゲームの配信に追加ライブラリは必要ありません。
 
 ### 記録の扱い
 

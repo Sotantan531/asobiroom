@@ -13,6 +13,7 @@ export function effects(canvas, clock, reduced) {
     off = 0,
     trigger = 0,
     activeShake,
+    overlay = null,
     salt = 111;
   // Offscreen rotating coins share a single face. No allocations in the inner loop.
   const coin = document.createElement('canvas');
@@ -26,6 +27,14 @@ export function effects(canvas, clock, reduced) {
   function emit(s) {
     if (pool.length >= 148) pool.shift();
     pool.push(s);
+    wake();
+  }
+  function layer(paint) {
+    if (reduced) return;
+    overlay = paint;
+    if (paint) wake();
+  }
+  function wake() {
     if (!frame) {
       canvas.hidden = false;
       layout();
@@ -36,6 +45,7 @@ export function effects(canvas, clock, reduced) {
     clock.cancelAnimationFrame(frame);
     frame = 0;
     pool.length = 0;
+    overlay = null;
     canvas.hidden = true;
     activeShake?.cancel();
   }
@@ -49,6 +59,7 @@ export function effects(canvas, clock, reduced) {
     c.clearRect(0, 0, w, h);
     c.save();
     c.translate(0, -off);
+    if (overlay && !overlay(c, at)) overlay = null;
     for (let i = pool.length - 1; i >= 0; i--) {
       const b = pool[i],
         u = (at - b.t) / b.life;
@@ -94,7 +105,7 @@ export function effects(canvas, clock, reduced) {
       }
     }
     c.restore();
-    if (pool.length) frame = clock.requestAnimationFrame(update);
+    if (pool.length || overlay) frame = clock.requestAnimationFrame(update);
     else canvas.hidden = true;
   }
   function shake(target, power = 1) {
@@ -182,5 +193,5 @@ export function effects(canvas, clock, reduced) {
   addEventListener('resize', () => {
     if (!canvas.hidden) layout();
   });
-  return { stop, burst, notify, shake };
+  return { stop, burst, notify, shake, layer };
 }

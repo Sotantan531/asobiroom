@@ -1,3 +1,5 @@
+import { sweep } from './sweep.js';
+import { constellation } from './constellation.js';
 import { harbor } from './town.js';
 import { keepsake } from './foil.js';
 import { memories } from './replay.js';
@@ -50,7 +52,18 @@ import { createReels } from './reels.js';
 import { score } from './music.js';
 import { effects } from './effects.js';
 import { journal as createJournal } from './store.js';
-import { stageIcons, stagePrompt, story, ageOf, number, goalHint, total, preview, forkIcon } from './story.js';
+import {
+  stageIcons,
+  stagePrompt,
+  story,
+  ageOf,
+  number,
+  goalHint,
+  total,
+  preview,
+  forkIcon,
+  maxIndex,
+} from './story.js';
 import { iconElement, symbols } from './paint.js';
 import { collection, make, statsList, paintEnd } from './collection.js';
 
@@ -68,6 +81,7 @@ const audio = score(room, clock),
   tone = audio.tone,
   silence = audio.silence;
 const fx = effects($('sparks'), clock, reduced);
+const trail = constellation({ canvas: $('reels'), fx, audio, clock, reduced });
 const city = skyline($('sky'), clock);
 const marquee = attract(clock, reduced);
 const six = (value) => Array(6).fill(value);
@@ -113,6 +127,7 @@ const paceNames = ['標準', '高速', 'じっくり'];
 const reels = createReels({
   canvas: $('reels'),
   rail: $('feverstrip'),
+  hints: matchMedia('(hover:hover) and (pointer:fine)').matches,
   clock,
   reduced,
   state: () => ({
@@ -171,6 +186,8 @@ const shelf = collection({
 const tempo = (n) => Math.max(0, n) * (VIEWER ? demoSpeed : journal.pace === 0 && !reduced ? 1.53 : 1);
 const rate = () => (VIEWER ? demoSpeed : journal.pace === 0 && !reduced ? 1.82 : 1);
 function transition(next) {
+  if (next !== 'spin') releaseSweep();
+  if (next !== 'result') trail.clear();
   if (
     next === 'ready' ||
     next === 'intro' ||
@@ -293,6 +310,12 @@ function present() {
       ...STAGES.map((s, j) => {
         const i = make('i', j < log.length ? 'done' : j === index ? 'now' : '');
         i.title = s[1];
+        if (log[j]?.v) {
+          const first = maxIndex(log[j].v);
+          i.style.setProperty('--note', colors[first]);
+          i.title += ' · ' + labels[first];
+          if (j === log.length - 1) i.classList.add('leading');
+        }
         return i;
       }),
     );
@@ -448,7 +471,7 @@ function stageView() {
     'SPIN ' + String(index + 1).padStart(2, '0'),
     stagePrompt[index],
     index === 0
-      ? 'タップかレバーで、全能力が +1〜+20 成長'
+      ? '回したら、6つのリールをなぞってみよう'
       : routeName
         ? '選んだ道　' + routeName
         : '6つの能力が +1〜+20 成長',
@@ -548,7 +571,7 @@ function spin() {
   locked = six(false);
   feverActive = round.feverActive;
   feverChain = feverActive ? feverChain + 1 : 0;
-  setResult('SPINNING', '上段の5文字に注目', '「止める」で1つずつ。自動停止もできます');
+  setResult('SPINNING', 'なぞった順にストップ', '6つのリールをつなごう。待つと自動停止');
   let sum = 0,
     num = 0;
   projection = playRoll({
@@ -565,15 +588,16 @@ function spin() {
     focus: (i) => {
       spot = i;
     },
-    onLand(i, v, skip) {
+    onLand(i, v, skip, keyed) {
       const before = rankFor(stats[i]);
       stats[i] += v;
       rankUps[i] = before !== rankFor(stats[i]);
       sum += v;
       num++;
       if (skip) return;
+      trail.landed(i);
       showStats();
-      if (rankUps[i]) audio.chord('rank');
+      if (rankUps[i] && !keyed) audio.chord('rank');
       const color = v >= 15 ? '#ffd5ff' : v >= 10 ? '#ffe688' : colors[i];
       const tier = v >= 15 ? 3 : v >= 10 ? 2 : 1;
       fx.burst($('reels'), {
@@ -582,18 +606,11 @@ function spin() {
         color,
         note: rankUps[i] ? rankFor(stats[i]) + ' に昇格！' : v >= 15 ? 'RAINBOW' : v >= 10 ? 'GOLD' : '',
       });
-      setResult(
-        num + ' / 6　＋' + sum,
-        labels[i] + ' ＋' + v,
-        rankUps[i]
-          ? 'ランク ' + before + ' → ' + rankFor(stats[i])
-          : v >= 15
-            ? '虹の大当たり！'
-            : v >= 10
-              ? '金のリールが止まった！'
-              : 'タップで次のリールをストップ',
-        tier,
-      );
+      let cue = num === 6 ? '6つの能力が成長！' : 'なぞって次のリールをストップ';
+      if (v >= 10) cue = v >= 15 ? '虹の大当たり！' : '金のリールが止まった！';
+      if (rankUps[i]) cue = 'ランク ' + before + ' → ' + rankFor(stats[i]);
+      if (trail.count === 6) cue = num === 6 ? '6つの星がつながった！' : '最後の星まで、あと少し！';
+      setResult(num + ' / 6　＋' + sum, labels[i] + ' ＋' + v, cue, tier);
     },
     onFever(on, carried) {
       setFeverStatus(
@@ -601,8 +618,12 @@ function spin() {
       );
       setResult(
         on ? 'FEVER' : 'SPINNING',
-        on ? '高い数字のチャンス！' : '能力リールが回転中',
-        '止めるタイミングで結果は変わりません',
+        on ? '高い数字のチャンス！' : trail.count ? '能力リールが回転中' : '好きな順でストップ',
+        trail.count === 6
+          ? '6つの星がつながった！'
+          : trail.count
+            ? '好きな順で星をつなごう'
+            : 'なぞっても、自動停止でも出目は同じ',
         on ? 2 : 0,
       );
       audio.scene(phase, index, on);
@@ -639,7 +660,9 @@ function reveal(skipped = false) {
   const special = round.globalFreeze || sum >= 75;
   if (skipped) fx.burst($('reels'), { level: max >= 15 ? 3 : max >= 10 ? 2 : 1, all: special });
   else if (special) fx.burst($('reels'), { level: 3, all: true });
-  audio.chord(max >= 15 ? 'prism' : max >= 10 ? 'gold' : 'ready', 0.074);
+  if (!skipped && trail.count === 6) $('rarity').textContent = '6つの星 · 合計 ＋' + sum;
+  if (!trail.finish(v, index, skipped, quickPace))
+    audio.chord(max >= 15 ? 'prism' : max >= 10 ? 'gold' : 'ready', 0.074);
 }
 function showGrowthResult() {
   transition('result');
@@ -1541,8 +1564,8 @@ function askReset() {
   b.onclick = start;
 }
 function paceLabel() {
-  $('pace').textContent = reduced ? '動き少なめ' : paceNames[journal.pace];
-  $('pace').setAttribute('aria-label', '演出の速さ　' + $('pace').textContent);
+  $('pace').textContent = reduced ? '控えめ' : paceNames[journal.pace];
+  $('pace').setAttribute('aria-label', '演出の速さ　' + (reduced ? '動き少なめ' : paceNames[journal.pace]));
 }
 $('pace').onclick = () => {
   if (midRoll()) return;
@@ -1565,7 +1588,13 @@ function engage() {
   if (phase === 'ready' || phase.endsWith('Ready')) spin();
 }
 const lever = $('lever');
+const canPick = () => phase === 'spin' && !clock.paused && !menu && !$('dialog').open;
+function selectReel(i) {
+  if (canPick() && projection?.brake(i)) trail.press(i);
+}
+const releaseSweep = sweep($('reels'), canPick, selectReel);
 function release() {
+  releaseSweep();
   const old = held;
   held = null;
   if (!old) return;
@@ -1667,6 +1696,11 @@ document.addEventListener('keydown', (e) => {
     e.ctrlKey
   )
     return;
+  if (phase === 'spin' && /^(Digit|Numpad)[1-6]$/.test(e.code) && !e.target.closest?.('input,textarea,select')) {
+    e.preventDefault();
+    if (!e.repeat) selectReel(Number(e.code.at(-1)) - 1);
+    return;
+  }
   if (e.code === 'KeyS' && phase === 'spin' && !e.target.closest?.('input,textarea,select')) {
     projection?.skip();
     return;

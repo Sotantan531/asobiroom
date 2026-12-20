@@ -715,7 +715,7 @@
     margin-bottom: 0;
   }
 }
-@media (max-height: 760px) and (max-aspect-ratio: 11/10) {
+@media (max-height: 800px) and (max-aspect-ratio: 11/10) {
   #ticket {
     width: min(89%, 34dvh);
   }
@@ -836,7 +836,7 @@
     width: min(81%, 35dvh);
   }
 }
-@media (max-aspect-ratio: 11/10) and (max-height: 750px) {
+@media (max-aspect-ratio: 11/10) and (max-height: 800px) {
   #ending:has(#sharestatus:not(:empty)) #ticket {
     width: min(81%, 31dvh);
   }
@@ -1215,5 +1215,22 @@
 @media (max-height: 420px) {
   #endAlbum {
     min-height: 30px;
+  }
+}
+
+@media (min-aspect-ratio: 11/10) and (max-height: 350px) and (max-width: 555px) {
+  .finishLayout {
+    grid-template-columns: 0.82fr 1.18fr;
+    gap: 9px;
+  }
+  .recap {
+    padding: 4px 6px;
+    gap: 3px;
+  }
+  #sharestatus:not(:empty) {
+    font-size: 10.5px;
+  }
+  #ending #title {
+    font-size: 16px;
   }
 }

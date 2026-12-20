@@ -229,8 +229,34 @@ function paintLetter(c, i, p, w, h, hit, rolling, { letters }) {
   c.fillStyle = vertical(c, 0, h, '#08052262', '#19234100', '#fff6b20b', '#fff4b800', '#1015385c');
   c.fillRect(0, 0, w, h);
 }
+// A shared reference point for every reel face, keyboard hint and shooting star.
+export function reelGeometry(W, H) {
+  const gap = Math.max(4, Math.min(W * 0.017, 12)),
+    split = Math.max(4, H * 0.022);
+  const w = (W - gap * 2) / 3,
+    h = (H - split) / 2,
+    edge = Math.max(2.3, w * 0.028),
+    bevel = Math.min(14, w * 0.084);
+  const gaugeH = Math.max(17, Math.min(h * 0.224, 42)),
+    labelH = Math.max(15, Math.min(h * 0.188, 35));
+
+  const badgeR = Math.max(5, Math.min(11.6, h * 0.067, w * 0.082));
+  return {
+    gap,
+    split,
+    w,
+    h,
+    edge,
+    bevel,
+    gaugeH,
+    labelH,
+    badgeR,
+    badgeX: w - badgeR * 0.87 - edge,
+    badgeY: labelH + badgeR * 0.26,
+  };
+}
 const lifeSkin = { symbols, colors, labels, letters };
-export function createReels({ canvas, rail, clock, state, reduced, skin = lifeSkin }) {
+export function createReels({ canvas, rail, clock, state, reduced, hints = false, skin = lifeSkin }) {
   const { letters } = skin;
   let view = null,
     atlas = null,
@@ -271,6 +297,7 @@ export function createReels({ canvas, rail, clock, state, reduced, skin = lifeSk
   function resize() {
     view = fit(canvas);
     if (!view) return;
+    view.geometry = reelGeometry(view.w, view.h);
     const key = [canvas.width, canvas.height, view.d].join('/');
     if (lastView !== key) {
       lastView = key;
@@ -283,14 +310,7 @@ export function createReels({ canvas, rail, clock, state, reduced, skin = lifeSk
   function draw() {
     if (!view) return;
     const { c, w: W, h: H, d } = view;
-    const gap = Math.max(4, Math.min(W * 0.017, 12)),
-      split = Math.max(4, H * 0.022);
-    const w = (W - gap * 2) / 3,
-      h = (H - split) / 2,
-      edge = Math.max(2.3, w * 0.028),
-      bevel = Math.min(14, w * 0.084);
-    const gaugeH = Math.max(17, Math.min(h * 0.224, 42)),
-      labelH = Math.max(15, Math.min(h * 0.188, 35));
+    const { gap, split, w, h, edge, bevel, gaugeH, labelH, badgeR, badgeX, badgeY } = view.geometry;
     const slotH = h - gaugeH - labelH - edge,
       slotW = w - 2 * edge;
     if (slotH < 4 || slotW < 12) return;
@@ -341,6 +361,26 @@ export function createReels({ canvas, rail, clock, state, reduced, skin = lifeSk
       path(c, 'M0 ' + (s - 5) + 'l7 5-7 5Z', cream, '#84411b', 1);
       path(c, 'M' + w + ' ' + (s - 5) + 'l-7 5 7 5Z', cream, '#84411b', 1);
       gauge(c, 0, h - gaugeH - 1, w, gaugeH, stats[i], i, rankUps[i], skin);
+      if (hints && phase === 'spin' && !hit && badgeR >= 6.2) {
+        c.save();
+        box(
+          c,
+          badgeX - badgeR,
+          badgeY - badgeR,
+          badgeR * 2,
+          badgeR * 2,
+          badgeR * 0.52,
+          '#181c4a',
+          skin.colors[i],
+          1.1,
+        );
+        c.font = '900 ' + Math.min(15, badgeR * 1.52) + 'px Arial';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillStyle = '#fffad8';
+        c.fillText(String(i + 1), badgeX, badgeY + 0.5);
+        c.restore();
+      }
       if (spot >= 0 && !focus) box(c, 0, 0, w, h, bevel, '#0a08295e');
       if (flash) {
         c.globalAlpha = flash * 0.42;

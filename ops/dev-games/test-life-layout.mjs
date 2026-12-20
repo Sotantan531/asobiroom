@@ -1,0 +1,157 @@
+// Local browser regression. Resize the real game at each scene during one
+// playthrough instead of maintaining an HTML replica of the cabinets.
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { life, preview } from './serve.mjs';
+const { chromium } = createRequire(import.meta.url)('playwright');
+const sizes = [
+  [320, 480],
+  [320, 530],
+  [320, 568],
+  [320, 768],
+  [375, 667],
+  [390, 844],
+  [480, 480],
+  [480, 520],
+  [532, 800],
+  [600, 680],
+  [670, 621],
+  [768, 1024],
+  [480, 320],
+  [568, 320],
+  [600, 355],
+  [605, 540],
+  [844, 390],
+  [915, 412],
+  [1024, 768],
+  [1280, 720],
+  [1440, 900],
+  [390, 844],
+];
+function scan() {
+  const el = (id) => document.getElementById(id);
+  const doc = document.documentElement;
+  const errors = [];
+  if (doc.scrollWidth - innerWidth > 1 || doc.scrollHeight - innerHeight > 2)
+    errors.push(['scroll', doc.scrollWidth, doc.scrollHeight]);
+  const bar = document.querySelector('asobi-controls').getBoundingClientRect().bottom;
+  for (const b of document.querySelectorAll(
+    '#game button, #intro button, #ending button,#result,#chapter,#rarity,#outcome,#detail,.arena>section,.examglass',
+  )) {
+    if (!b.offsetWidth || b.closest('dialog') || getComputedStyle(b).clipPath !== 'none') continue;
+    const r = b.getBoundingClientRect(),
+      x = r.x + r.width / 2,
+      y = r.y + r.height / 2;
+    const name = b.id || b.className;
+    if (
+      b.matches('button:not([disabled])') &&
+      (x < 0 || x > innerWidth || y < bar || y > innerHeight || !b.contains(document.elementFromPoint(x, y)))
+    )
+      errors.push([name, 'blocked']);
+    if (b.scrollWidth - b.clientWidth > 3 || b.scrollHeight - b.clientHeight > 3)
+      errors.push([name, 'overflow', b.scrollWidth - b.clientWidth, b.scrollHeight - b.clientHeight]);
+    if (b.classList.contains('examglass') && r.height < 35) errors.push([name, 'height', r.height]);
+  }
+  if (el('reels').offsetWidth && el('reels').offsetHeight < 148)
+    errors.push(['small reels', el('reels').offsetHeight]);
+  const track = ['spin', 'reels', 'timeline'].flatMap((id) => {
+    const b = el(id);
+    const r = b.getBoundingClientRect();
+    // Real taps on the primary button depress its face by 5 px.
+    // Check the mechanical travel separately from movement of its base.
+    const tr = getComputedStyle(b).transform;
+    if (id === 'spin' && tr !== 'none') {
+      const mat = new DOMMatrixReadOnly(tr);
+      if (mat.m42 < -0.1 || mat.m42 > 5.1 || Math.abs(mat.m41) > 0.1) errors.push(['button travel', tr]);
+      return [r.y - mat.m42, r.height];
+    }
+    return [r.y, r.height];
+  });
+  return { track, errors };
+}
+const { url, server } = await preview();
+let browser;
+try {
+  browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined });
+  const p = await browser.newPage({
+    hasTouch: true,
+    isMobile: true,
+    reducedMotion: 'reduce',
+    viewport: { width: 390, height: 844 },
+  });
+  p.setDefaultTimeout(10000);
+  const errors = [];
+  p.on('pageerror', (e) => errors.push(e.message));
+  p.on('console', (e) => {
+    if (e.type() === 'error') errors.push(e.text());
+  });
+  await p.addInitScript(() => (localStorage['asobiroom.life-jackpot.goal.v1'] = '99'));
+  await p.goto(url + life);
+  await p.locator('#start').waitFor();
+  const phase = () => p.evaluate(() => document.body.dataset.phase);
+  const click = (s) => p.locator(s).first().tap();
+  const seen = new Set(),
+    bounds = new Map();
+  async function measure(scene) {
+    for (const [width, height] of sizes) {
+      await p.setViewportSize({ width, height });
+      await p.waitForFunction(([w, h]) => innerWidth === w && innerHeight === h, [width, height]);
+      await p.evaluate(
+        () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+      );
+      const { errors: issues, track } = await p.evaluate(scan);
+      const size = width + 'x' + height;
+      if (scene === 'ready') bounds.set(size, track);
+      if (scene === 'result' || scene === 'spin') {
+        const movement = Math.max(...track.map((v, i) => Math.abs(v - bounds.get(size)[i])));
+        if (movement > 1.2) issues.push(['drum or control moved', movement]);
+      }
+      if (issues.length) errors.push([scene, size, issues]);
+    }
+    seen.add(scene);
+  }
+  for (let q = 0; q < 116; q++) {
+    const part = await phase();
+    if (!seen.has(part) && !part.endsWith('Spin')) {
+      if (part === 'spin') await p.evaluate(() => window.AsobiRoom.pause());
+      await measure(part);
+      if (part === 'spin') await p.evaluate(() => window.AsobiRoom.resume());
+    }
+    if (part === 'ending') break;
+    if (part === 'intro') await click('#start');
+    else if (part === 'fork') await click('#forkoptions button');
+    else if (part === 'examSelect') await click('#examChoices button');
+    else if (part === 'spin') await click('#instant');
+    else await click('#spin');
+    if (part === 'spin' || part.endsWith('Spin'))
+      await p.waitForFunction(() => /result$/i.test(document.body.dataset.phase));
+    else await p.waitForFunction((last) => document.body.dataset.phase !== last, part);
+  }
+  for (const key of [
+    'intro',
+    'ready',
+    'spin',
+    'result',
+    'fork',
+    'examReady',
+    'examResult',
+    'battleResult',
+    'jobReady',
+    'jobResult',
+    'ending',
+  ])
+    assert(seen.has(key), key);
+  assert.deepEqual(errors, []);
+  await click('#again');
+  assert.equal(await phase(), 'ready');
+  console.log(
+    'PASS',
+    seen.size,
+    'actual scenes,',
+    sizes.length - 1,
+    'sizes and rotation back, stable controls and usable exam reels',
+  );
+} finally {
+  await browser?.close();
+  server.close();
+}

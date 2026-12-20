@@ -56,7 +56,7 @@ export function playRoll({
   let frame = 0,
     all = false,
     manual = null,
-    brakes = 0,
+    brakes = [],
     lag = 0,
     elapsedSpin = 0,
     lastStop = -Infinity;
@@ -103,21 +103,29 @@ export function playRoll({
     locked[i] = true;
     positions[i] = v - 1;
     lastStop = now;
-    onLand(i, v, all);
+    const keyed = claimed.get(i) === true;
+    onLand(i, v, all, keyed);
     if (!all) {
-      audio.detent(i, v, landed);
+      audio.detent(i, v, landed, keyed);
       reels.stop(i);
       if (v >= 10 && !manual && !fast) lag += v >= 15 ? 76 : 40;
     }
     landed++;
   }
-  function brake() {
-    if (all) return;
+  // The stop button uses the original order. A named stop can move just
+  // that unclaimed drum forward, never change the target or award it twice.
+  const claimed = new Map();
+  function brake(target = -1) {
+    if (all) return false;
     if (landed === 6) {
-      all = true;
-      return;
+      if (target === -1) all = true;
+      return false;
     }
-    brakes = Math.min(6 - landed, brakes + 1);
+    const i = target === -1 ? order.find((j) => !locked[j] && !claimed.has(j)) : target;
+    if (!Number.isInteger(i) || i < 0 || i >= 6 || locked[i] || claimed.has(i)) return false;
+    claimed.set(i, target !== -1);
+    brakes.push({ i, direct: target !== -1 });
+    return true;
   }
   function makeManual(now) {
     const intervals = [...order].filter((i) => !locked[i]);
@@ -134,6 +142,7 @@ export function playRoll({
     showFX(null);
     setFreeze(false);
     delete cabinet.dataset.cue;
+    rail.dataset.reach = 'false';
     letters.forEach((_, i) => {
       if (!lettersDone[i]) {
         setFeverSlot(i, feverHits[i]);
@@ -143,20 +152,49 @@ export function playRoll({
     announce();
   }
   function manualTick(now) {
-    // Queue rapid taps; shortening a stop can never move it behind the one before it.
-    let deadline = now;
-    for (const s of manual.stops) {
-      if (locked[s.i]) continue;
-      if (!s.cut && brakes > 0) {
+    const { stops } = manual;
+    if (brakes.length) {
+      // Keep a committed prefix even if six fingers' worth of input arrives
+      // between frames. The rest continue from their actual visible angle.
+      let next = stops.findIndex((s) => !s.cut && !locked[s.i]);
+      let deadline = now,
+        directed = false;
+      for (let j = 0; j < next; j++) deadline = Math.max(deadline, stops[j].start + stops[j].duration);
+      for (const { i, direct } of brakes) {
+        const at = stops.findIndex((s) => s.i === i);
+        if (at < next || next < 0) continue;
+        const s = stops[at];
+        if (at !== next) {
+          stops.splice(at, 1);
+          stops.splice(next, 0, s);
+        }
+        next++;
+        directed ||= direct;
+        deadline = Math.max(deadline + 82, Math.min(s.start + s.duration, now + (direct ? 134 : 158)));
         s.cut = true;
-        brakes--;
-        const stop = Math.max(deadline + 82, Math.min(s.start + s.duration, now + 158));
-        s.from = positions[s.i];
+        s.from = positions[i];
         s.start = now;
-        s.duration = stop - now;
-        s.to = crossed(s.from, pending[s.i], dir[s.i], 3);
+        s.duration = deadline - now;
+        s.to = crossed(s.from, pending[i], dir[i], 3);
       }
-      deadline = s.start + s.duration;
+      brakes.length = 0;
+      // Leave a short window to pick the next lane. A partial sweep
+      // completes on its own even after losing pointer capture.
+      if (directed)
+        for (let j = next; j < stops.length; j++) {
+          const s = stops[j],
+            i = s.i;
+          if (locked[i]) continue;
+          const due = deadline + 640 + 248 * (j - next);
+          if (s.start + s.duration >= due) continue;
+          s.from = positions[i];
+          s.start = now;
+          s.duration = due - now;
+          s.to = crossed(s.from, pending[i], dir[i], Math.max(8, s.duration * 0.016));
+        }
+    }
+    for (const s of stops) {
+      if (locked[s.i]) continue;
       const p = clamp01((now - s.start) / s.duration);
       if (!reduced) positions[s.i] = s.from + (s.to - s.from) * (p * (2 - p));
       if (p >= 1) land(s.i, now);
@@ -281,7 +319,7 @@ export function playRoll({
       for (const i of order) land(i, now);
       end = true;
     } else {
-      if (!manual && brakes > 0) makeManual(now);
+      if (!manual && brakes.length) makeManual(now);
       if (manual) {
         manualTick(now);
         end = landed === 6 && now - lastStop > 145;
