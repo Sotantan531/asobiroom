@@ -132,3 +132,21 @@ CHECK_MOVIE=1 CHROMIUM=/usr/bin/chromium node ops/dev-games/test-life-movie.mjs
 ASOBI_CDN=/path/to/cache node ops/dev-games/test-medal.mjs
 ASOBI_CDN=/path/to/cache CHROMIUM=/usr/bin/chromium node ops/dev-games/test-arcade.mjs medal-pusher
 ```
+
+## HANGER TOSS 練習スタジオ
+
+[練習する部屋を選ぶ](https://asobiroom-dev.aza106302.workers.dev/dev/refresh/labs/trick-shot-room/)
+
+[旧試作](https://github.com/Sotantan531/asobiroom/tree/2650a46) と同じ10面です。各部屋で練習とタイムアタックを選べます。飛ばす向きや強さ、1/480秒刻みの物理処理、バーに掛ける条件はサイトの HANGER TOSS と共通です。練習は記録を登録しません。DEVでのタイムアタックの結果はそのブラウザの同じ配信元に保存します。別の配信元の旧試作で保存した履歴とランキングは独立しています。
+
+- 投げ終わったら左上の「軌道を見る」。指で回転し、時間を前後に動かせます。「真横」でフックの開きとバーの位置を確認できます。最短距離はフックの中心から有限長のバーの中心線までの距離です。成功には掛かり方と静止または2往復が必要です。
+- 「前と比較」は同じラックの前の投球をピンクの破線で重ねます。「調整して投げる」で選んだ投球を復元した後、強さや角度を変えて再挑戦できます。PCでは矢印で調整、スペースで投げます。
+- 記録は直近6投を画面内だけに保持します。各投とも最初の6秒間を毎秒120回記録し、最接近時と最後の姿勢は物理ステップから直接読み出します。タイムアタックはクリア後に確認できます。
+
+```sh
+node hanger-toss/test-course.mjs
+node ops/dev-games/test-throw.mjs
+ASOBI_CDN=/path/to/cache CHROMIUM=/usr/bin/chromium node ops/dev-games/test-arcade.mjs trick-shot-room
+```
+
+上のメダルゲームと同じ2ファイルをキャッシュに置きます。ブラウザ試験には練習での失敗、成功、軌道比較、調整、ポーズ、タイムアタックでの記録保存、再挑戦が含まれます。

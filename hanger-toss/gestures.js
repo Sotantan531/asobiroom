@@ -261,6 +261,11 @@ export function gestures(sim, ui, { enabled, paint, fire, interact }) {
   return {
     cancel,
     restart,
+    recall({ power, heading }) {
+      if (!enabled() || drag || pointers.size) return;
+      last = { power, heading: heading.slice() };
+      $('lastShot').click();
+    },
     hint,
     get aim() {
       return aim;

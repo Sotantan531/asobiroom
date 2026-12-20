@@ -10,7 +10,11 @@ import { read, fmt, saveClear, ranking } from './records.js?v=20261220';
 import { $, text, press, panels } from './panels.js?v=20261220';
 
 const pages = ['boot', 'menu', 'detail', 'hud', 'cinema', 'end', 'records', 'ranks'];
-export function game(T, C) {
+// Optional training desk is provided only by the DEV prototype. The same
+// simulation and real-time controls drive both pages.
+export function game(T, C, training = null) {
+  const screens = training ? [...pages, 'study'] : pages;
+  let practice = false;
   const app = $('app'),
     options = $('options'),
     surface = $('surface');
@@ -51,7 +55,23 @@ export function game(T, C) {
     disposed = false,
     wasMoving = false,
     feedbackMotion = null;
-  globalThis.AsobiRoom?.connect({ active: () => page === 'play' || page === 'cinema' });
+  const desk = training?.({
+    sim,
+    sound,
+    controls,
+    reduce,
+    start,
+    menu,
+    show,
+    resume() {
+      if (sim.winner) start(true);
+      else {
+        clock = playClock.performance.now();
+        show('play');
+      }
+    },
+  });
+  globalThis.AsobiRoom?.connect({ active: () => page === 'play' || page === 'cinema' || page === 'study' });
   document.addEventListener('asobi:pause', () => controls.cancel(false));
   document.addEventListener('asobi:resume', () => {
     if (!disposed) paint(true);
@@ -111,6 +131,8 @@ export function game(T, C) {
     loaded = n;
   }
   function show(next) {
+    if (page === 'study') desk.close();
+    if (practice && next === 'end') next = 'study';
     if (page === 'ranks') panelsUI.cancelRank();
     controls.cancel(false);
     fx.clear();
@@ -118,7 +140,8 @@ export function game(T, C) {
     page = next;
     app.dataset.page = page;
     const current = page === 'play' ? 'hud' : page;
-    for (const key of pages) $(key).hidden = key !== current;
+    for (const key of screens) $(key).hidden = key !== current;
+    if (page === 'study') desk.open();
     const pane = $(current).querySelector('.panel, .paper');
     if (pane) pane.scrollTop = 0;
     if (old !== page && document.activeElement instanceof HTMLElement) document.activeElement.blur();
@@ -146,7 +169,9 @@ export function game(T, C) {
     board.refresh();
     show('detail');
   }
-  function start(retry = false) {
+  function start(retry = false, rehearse = retry && practice) {
+    practice = !!desk && rehearse;
+    desk?.begin(practice, retry);
     if (options.open) options.close();
     sound.connect();
     sim.reset();
@@ -157,7 +182,7 @@ export function game(T, C) {
     text('time', fmt(0));
     text('best', fmt(read(level).best));
     show('play');
-    board.start();
+    if (!practice) board.start();
     sound.play('begin');
     wasMoving = false;
     acc = 0;
@@ -197,6 +222,7 @@ export function game(T, C) {
     return 'バーの手前 · 少し強く';
   }
   function onEvent(type, b, speed) {
+    desk?.event(type, b);
     sound.play(type, type === 'launch' ? b.power : type === 'swing' ? b.swing.halves : speed);
     const p = b.body.position;
     const rod = sim.ROD;
@@ -230,9 +256,11 @@ export function game(T, C) {
   function complete(now) {
     controls.cancel(false);
     const ms = Math.round(now - startAt);
-    const saved = saveClear(level, ms, sim.throws);
-    panelsUI.result(ms, sim.throws, sim.winner.shot, saved);
-    board.finish(level, ms, sim.throws);
+    if (!practice) {
+      const saved = saveClear(level, ms, sim.throws);
+      panelsUI.result(ms, sim.throws, sim.winner.shot, saved);
+      board.finish(level, ms, sim.throws);
+    }
     text('time', fmt(ms));
     const clip = sim.winner.clip;
     const { position, quaternion, rodX } = clip.sample(clip.contactTime);
@@ -272,6 +300,7 @@ export function game(T, C) {
     acc += seconds;
     while (acc >= STEP && !sim.winner) {
       sim.step();
+      desk?.sample();
       acc -= STEP;
       if (!sim.active.length && level !== 8) {
         acc = 0;
@@ -309,7 +338,7 @@ export function game(T, C) {
   }
   function update() {
     frame = 0;
-    if (disposed || document.hidden || options.open) return;
+    if (disposed || document.hidden || options.open || page === 'study') return;
     const now = playClock.performance.now();
     let replayPose = null;
     if (enabled()) {
@@ -395,6 +424,7 @@ export function game(T, C) {
     if (options.open || event.repeat) return;
     if (event.key === 'Escape') {
       if (page === 'play') pause();
+      else if (page === 'study') desk.back();
       else if (page === 'cinema') show('end');
       else if (page === 'ranks') $('closeRanks').click();
       else if (page === 'records') show('detail');
@@ -426,6 +456,7 @@ export function game(T, C) {
     disposed = true;
     observer.disconnect();
     panelsUI.cancelRank();
+    desk?.close();
     ui.dispose();
     sound.dispose();
   });

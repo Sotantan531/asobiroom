@@ -12,10 +12,13 @@ export const choices = {
   'dungeon-jackpot': 'ダンジョン・ジャックポット',
   'sky-stack': 'SKY STACK',
   'medal-pusher': 'MEDAL PUSHER',
+  'trick-shot-room': 'HANGER TOSS 練習スタジオ',
 };
 const modules = new Set([...Object.keys(choices), 'jackpot', 'arcade']);
 const shell = new Set([
   'asobi-runtime.js',
+  'asobi-mesh.js',
+  'asobi-raster.js',
   'asobi-stage.css',
   'asobi-controls.js',
   'asobi-controls.css',
@@ -38,7 +41,7 @@ const headers = {
 // The Worker is same-origin and receives its own copy of the policy.
 const jsdelivr = 'https://cdn.jsdelivr.net/npm/';
 export const enginePaths = ['three@0.170.0/build/three.module.js', 'cannon-es@0.20.0/dist/cannon-es.js'];
-export const spatial = new Set(['medal-pusher']);
+export const spatial = new Set(['medal-pusher', 'trick-shot-room']);
 const allow3D = {
   'Content-Security-Policy': headers['Content-Security-Policy']
     .replace("worker-src 'none'", "worker-src 'self'")
@@ -71,6 +74,13 @@ export async function preview(port = 0) {
       const key = path.slice(root.length);
       let file;
       if (path.startsWith(root) && shell.has(key)) file = '../../' + key;
+      if (
+        path.startsWith(root) &&
+        (/^hanger-toss\/[a-z-]+\.(js|css)$/.test(key) ||
+          key === 'bowling/cannon-es.js' ||
+          key === 'billiards/vendor/three.module.min.js')
+      )
+        file = '../../' + key;
       if (path.startsWith(root + 'labs/')) {
         const [, id, name, extra] = key.split('/');
         if (modules.has(id) && extra === undefined) {

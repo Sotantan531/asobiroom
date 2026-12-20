@@ -7,6 +7,43 @@ import { preview, enginePaths, spatial } from './serve.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const tests = {
+  async 'trick-shot-room'({ p, press, pause }) {
+    const key = 'trick-shot-room-hanger-01-v1';
+    const read = () => p.evaluate((k) => JSON.parse(localStorage.getItem(k)), key);
+    async function aim(strength) {
+      if (!(await p.isVisible('#force'))) await press('#fineMode');
+      await p.fill('#force', String(strength));
+      await press('#cast');
+    }
+    await press('[data-level="1"]');
+    await press('#trial');
+    await aim(85);
+    await press('#inspect:enabled');
+    await press('#runFilm');
+    await pause();
+    await press('#freeze');
+    await press('#side');
+    await press('#dialIn');
+    assert.equal(await p.inputValue('#force'), '85');
+    await aim(139);
+    await p.locator('#study.caught').waitFor();
+    assert.equal(await p.textContent('#flightStatus'), '成功');
+    assert.equal(await read(), null);
+    await press('#compare:enabled');
+    assert.equal(await p.getAttribute('#scope', 'aria-pressed'), 'false');
+    await press('#past');
+    assert.equal(await p.textContent('#flightStatus'), 'ミス');
+    await press('#newer');
+    await press('#leaveFilm');
+    await press('[data-level="1"]');
+    await press('#start');
+    await aim(139);
+    await press('#finishStudy');
+    await press('#leaveFilm');
+    await press('#retry');
+    assert.equal((await read()).history.length, 1);
+    assert.equal(await p.textContent('#throws'), '0');
+  },
   async 'medal-pusher'({ p, press, pause }) {
     await p.locator('#start:enabled').waitFor();
     assert.equal(p.workers().length, 1);
