@@ -1,3 +1,4 @@
+const flightClock = globalThis.AsobiRoom?.clock ?? globalThis;
 // All distances are in board drawing units. Positive Z points away from the thrower.
 const depth = 2400,
   handDepth = 720,
@@ -254,7 +255,7 @@ function atTime(shot, t) {
 }
 function launch(start, velocity, seconds, cpuDart) {
   busy = true;
-  flight = { start, velocity, seconds, cpuDart, began: performance.now(), mesh: cpuDart ? rivalMesh : playerMesh };
+  flight = { start, velocity, seconds, cpuDart, began: flightClock.performance.now(), mesh: cpuDart ? rivalMesh : playerMesh };
   flight.last = atTime(flight, seconds);
   const landed = hit(flight.last.pos[0], flight.last.pos[1]);
   // Stretch only the final 18% of a premium throw. Every frame still
@@ -496,7 +497,7 @@ function installThrow() {
       $('swipeHint').textContent = '位置を調整 · Spaceを押して離す';
     } else if (!charging && !e.repeat) {
       beginThrow();
-      charging = { at: performance.now() };
+      charging = { at: flightClock.performance.now() };
       $('swipeHint').textContent = '離すと上向きに投球';
     }
     requestDraw();
@@ -508,7 +509,7 @@ function installThrow() {
       cancelInput();
       return;
     }
-    const speed = keySpeed(performance.now() - charging.at);
+    const speed = keySpeed(flightClock.performance.now() - charging.at);
     attempt(keyboard, 0, -speed, 90 * speed);
   };
   stage.onblur = () => {

@@ -1,4 +1,5 @@
 'use strict';
+const gameClock = globalThis.AsobiRoom?.clock ?? globalThis;
 const $ = (id) => document.getElementById(id),
   nums = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5],
   targets = [20, 19, 18, 17, 16, 15, 25];
@@ -80,15 +81,15 @@ let waiting = null,
   onlineLast = -1;
 const paused = () => suspended || document.hidden || $('modal').open || !!online?.panel?.open;
 function clearWait() {
-  clearTimeout(timer);
+  gameClock.clearTimeout(timer);
   timer = 0;
   waiting = null;
 }
 function resumeWait() {
   if (!waiting || paused() || timer) return;
   const job = waiting;
-  job.at = performance.now();
-  timer = setTimeout(() => {
+  job.at = gameClock.performance.now();
+  timer = gameClock.setTimeout(() => {
     if (waiting !== job) return;
     timer = 0;
     if (paused()) {
@@ -121,9 +122,9 @@ function pauseGame() {
   if (suspended) return;
   suspended = true;
   if (waiting && timer) {
-    clearTimeout(timer);
+    gameClock.clearTimeout(timer);
     timer = 0;
-    waiting.ms = Math.max(0, waiting.ms - (performance.now() - waiting.at));
+    waiting.ms = Math.max(0, waiting.ms - (gameClock.performance.now() - waiting.at));
   }
   cancelInput();
   freezeField(true);
@@ -793,3 +794,15 @@ if (window.AsobiOnline) {
   $('onlineButton').disabled = true;
   $('onlineButton').textContent = '対戦サーバー未接続';
 }
+
+globalThis.AsobiRoom?.connect({
+  active: () => countedDartsMatch && !over,
+  online: () => !!online?.active && online.started && !over,
+});
+document.addEventListener('asobi:menuopen', () => {
+  if (gesture || charging) {
+    cancelInput();
+    document.body.classList.remove('aiming');
+    hint();
+  }
+});

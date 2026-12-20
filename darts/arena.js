@@ -1,3 +1,4 @@
+const arenaClock = globalThis.AsobiRoom?.clock ?? globalThis;
 // Draw the actual dart parts on two transparent planes. The board itself
 // stays in SVG. The resting pins are only repainted after a hit or resize.
 const motionQuery = matchMedia('(prefers-reduced-motion:reduce)');
@@ -61,7 +62,7 @@ function syncPins(hits, other) {
     .map((h, i) => {
       const same = stuck[i];
       if (same?.mesh === mesh && Math.hypot(h.x - same.x, h.y - same.y) < 0.01) return same;
-      return { x: h.x, y: h.y, dir: [105, 525, 5250], roll: 0.15, mesh, moving: true, began: performance.now() };
+      return { x: h.x, y: h.y, dir: [105, 525, 5250], roll: 0.15, mesh, moving: true, began: arenaClock.performance.now() };
     });
   if (stuck.some((p) => p.moving)) requestDraw();
   paintPins();
@@ -95,18 +96,18 @@ function drawEmbedded(a, pin, alpha) {
   a.restore();
 }
 function requestDraw() {
-  if (!paintJob && stoppedAt === null && !document.hidden) paintJob = requestAnimationFrame(paintField);
+  if (!paintJob && stoppedAt === null && !document.hidden) paintJob = arenaClock.requestAnimationFrame(paintField);
 }
 function freezeField(pause) {
   if (pause) {
     if (stoppedAt !== null) return;
-    stoppedAt = performance.now();
-    cancelAnimationFrame(paintJob);
+    stoppedAt = arenaClock.performance.now();
+    arenaClock.cancelAnimationFrame(paintJob);
     paintJob = 0;
     impactMotion?.pause();
     awardAnimation?.pause();
   } else if (stoppedAt !== null) {
-    const now = performance.now();
+    const now = arenaClock.performance.now();
     const resume = (anim) => {
       if (anim) anim.began += now - Math.max(stoppedAt, anim.began);
     };
@@ -120,7 +121,7 @@ function freezeField(pause) {
   }
 }
 function cancelField() {
-  cancelAnimationFrame(paintJob);
+  arenaClock.cancelAnimationFrame(paintJob);
   paintJob = 0;
   flight = effect = charging = null;
   cancelInput();
@@ -149,7 +150,7 @@ function presentHit(x, y, h, bust = false, win = false) {
             : h.m === 2
               ? '#ff966b'
               : '#effbff';
-  const now = performance.now();
+  const now = arenaClock.performance.now();
   const pos = [x, y];
   if (Math.hypot(x, y) > 186) {
     const f = 186 / Math.hypot(x, y);

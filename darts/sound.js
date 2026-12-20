@@ -25,7 +25,7 @@ function unlockSound() {
       const ac = (audioContext = new Context());
       master = ac.createGain();
       master.gain.value = kit.volume;
-      master.connect(ac.destination);
+      master.connect((globalThis.AsobiRoom?.output(ac, 'master') ?? ac.destination));
       air = ac.createBuffer(1, Math.round(0.3 * ac.sampleRate), ac.sampleRate);
       const a = air.getChannelData(0);
       for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1;
@@ -52,7 +52,7 @@ function voice(node, delay, duration, level, filter = null, attack = 0.004) {
     node.connect(filter);
     filter.connect(gain);
   } else node.connect(gain);
-  gain.connect(master);
+  gain.connect(globalThis.AsobiRoom?.output(audioContext, 'effects', master) ?? master);
   voices.add(node);
   node.onended = () => {
     voices.delete(node);
@@ -184,7 +184,7 @@ function startMusic() {
   loop.buffer = backing;
   gain.gain.value = 0.49;
   loop.connect(gain);
-  gain.connect(master);
+  gain.connect(globalThis.AsobiRoom?.output(audioContext, 'music', master) ?? master);
   voices.add(loop);
   loop.onended = () => {
     voices.delete(loop);
