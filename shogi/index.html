@@ -14,7 +14,7 @@
     <meta property="og:image" content="https://asobiroom.net/shogi/cover.svg" />
     <meta property="og:url" content="https://asobiroom.net/shogi/" />
     <link rel="icon" href="/icon-192.png" />
-    <link rel="stylesheet" href="./salon.css?v=20261220" />
+    <link rel="stylesheet" href="./salon.css?v=20261220room" />
     <script src="/asobi-config.js?v=a87cac02b74a"></script>
     <script src="/asobi-player.js?v=perf20261208"></script>
     <script src="/asobi-activity.js?v=perf20261208"></script>
@@ -31,8 +31,12 @@
       }
       window.addEventListener('error', loadFailed);
     </script>
-    <script onerror="loadFailed()" type="module" src="./game.js?v=20261220b"></script>
-  </head>
+    <script onerror="loadFailed()" type="module" src="./game.js?v=20261220room"></script>
+  <link rel="stylesheet" href="/asobi-stage.css?v=room1">
+<script src="/asobi-runtime.js?v=room1" data-game="shogi"></script>
+<script defer src="/asobi-guides.js?v=room1"></script>
+<script defer src="/asobi-controls.js?v=room1"></script>
+</head>
   <body>
     <header>
       <a class="brand" href="/" aria-label="asobiroom ホーム"

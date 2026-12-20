@@ -1011,6 +1011,9 @@ dialog h2 {
   main {
     display: contents;
   }
+  [data-asobi-room='shogi'] #scene {
+    grid-row: 2;
+  }
   #scene {
     grid-column: 1;
     grid-row: 1/3;

@@ -1,4 +1,5 @@
-import { createViewer } from './viewer.js?v=20261220b';
+const playClock = globalThis.AsobiRoom?.clock ?? globalThis;
+import { createViewer } from './viewer.js?v=20261220room';
 import {
   initial,
   legal,
@@ -15,7 +16,7 @@ import {
 import { name, square, player, mark, describe } from './notation.js?v=20261220';
 import { plan } from './movement.js?v=20261220';
 import { dimensions } from './craft.js?v=20261220';
-import { createSound } from './sound.js?v=20261220';
+import { createSound } from './sound.js?v=20261220room';
 
 const $ = (id) => document.getElementById(id);
 const host = $('scene'),
@@ -197,16 +198,16 @@ function advance() {
 }
 function cancelThink() {
   ++epoch;
-  clearTimeout(timer);
+  playClock.clearTimeout(timer);
   worker?.terminate();
   worker = null;
 }
 function think() {
   if (!active() || !opponent()) return;
-  clearTimeout(timer);
+  playClock.clearTimeout(timer);
   const id = ++epoch;
   const valid = () => id === epoch && active() && opponent();
-  timer = setTimeout(() => {
+  timer = playClock.setTimeout(() => {
     if (!valid()) return;
     function fallback() {
       if (!valid()) return;
@@ -217,7 +218,11 @@ function think() {
     }
     try {
       worker ??= new Worker(new URL('./thinker.js?v=20261220', import.meta.url), { type: 'module' });
-      worker.onmessage = ({ data }) => {
+      worker.onmessage = function receive({ data }) {
+        if (playClock.paused) {
+          timer = playClock.setTimeout(() => receive({ data }), 0);
+          return;
+        }
         if (data.id !== id || !valid()) return;
         const m = data.move;
         const choice =
@@ -226,8 +231,12 @@ function think() {
         if (choice) play(choice);
         else fallback();
       };
-      worker.onerror = (e) => {
+      worker.onerror = function unavailable(e) {
         e.preventDefault();
+        if (playClock.paused) {
+          timer = playClock.setTimeout(() => unavailable(e), 0);
+          return;
+        }
         fallback();
       };
       worker.postMessage({ id, position: st, level });
@@ -747,3 +756,6 @@ addEventListener('resize', () => {
 preferences();
 refreshMode();
 $('start').disabled = false;
+
+globalThis.AsobiRoom?.connect({ active: () => playing });
+document.addEventListener('asobi:pause', release);

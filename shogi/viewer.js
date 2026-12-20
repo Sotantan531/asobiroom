@@ -1,3 +1,4 @@
+const playClock = globalThis.AsobiRoom?.clock ?? globalThis;
 import { boardContext } from '../asobi-board.js?v=1';
 import { point, atlas, makeBoard, surface } from './craft.js?v=20261220';
 import { camera, smooth } from './movement.js?v=20261220';
@@ -33,7 +34,7 @@ export function createViewer(board, single) {
     impulse = 0;
   const ui = { b: board, selected: -1, target: -1, moves: [], check: -1, last: null, near: 1 };
   function wake() {
-    if (!frame && !disposed && !document.hidden) frame = requestAnimationFrame(paint);
+    if (!frame && !disposed && !document.hidden) frame = playClock.requestAnimationFrame(paint);
   }
   function refresh() {
     dirty = true;
@@ -108,7 +109,7 @@ export function createViewer(board, single) {
     const y1 = base + (style === 'title' ? -0.091 : 0);
     ui.near = near;
     if (!now && !reduced.matches && (pitch !== p1 || yaw !== y1))
-      pan = { p0: pitch, p1, y0: yaw, y1, at: performance.now() };
+      pan = { p0: pitch, p1, y0: yaw, y1, at: playClock.performance.now() };
     else {
       pan = null;
       pitch = p1;
@@ -120,7 +121,7 @@ export function createViewer(board, single) {
     Object.assign(ui, data);
     if ('selected' in data && selected !== ui.selected) {
       selected = ui.selected;
-      raised = selected < 0 ? 0 : performance.now();
+      raised = selected < 0 ? 0 : playClock.performance.now();
       lift = 0;
       dirty = true;
     }
@@ -137,7 +138,7 @@ export function createViewer(board, single) {
     anim = animation;
     onStep = step;
     onDone = done;
-    began = performance.now();
+    began = playClock.performance.now();
   }
   function pointer(e) {
     const r = host.getBoundingClientRect();
@@ -156,11 +157,11 @@ export function createViewer(board, single) {
   }
   function pause() {
     if (document.hidden) {
-      hidden = performance.now();
-      cancelAnimationFrame(frame);
+      hidden = playClock.performance.now();
+      playClock.cancelAnimationFrame(frame);
       frame = 0;
     } else {
-      if (hidden && anim) began += performance.now() - hidden;
+      if (hidden && anim) began += playClock.performance.now() - hidden;
       hidden = 0;
       refresh();
     }
@@ -171,7 +172,7 @@ export function createViewer(board, single) {
   function dispose() {
     disposed = true;
     observer.disconnect();
-    cancelAnimationFrame(frame);
+    playClock.cancelAnimationFrame(frame);
     gpu.dispose();
     print.release();
     document.removeEventListener('visibilitychange', pause);

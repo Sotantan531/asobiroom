@@ -21,7 +21,7 @@ export function createSound(button) {
         ac = new (window.AudioContext || window.webkitAudioContext)();
         master = ac.createGain();
         master.gain.value = 0.64;
-        master.connect(ac.destination);
+        master.connect((globalThis.AsobiRoom?.output(ac, 'master') ?? ac.destination));
         impact = ac.createBuffer(1, Math.round(ac.sampleRate * 0.14), ac.sampleRate);
         const samples = impact.getChannelData(0);
         let last = 0;
@@ -43,7 +43,7 @@ export function createSound(button) {
     }
     voices.clear();
   }
-  function tone(hz, duration, amplitude, delay = 0, fall = 1, attack = 0.003) {
+  function tone(hz, duration, amplitude, delay = 0, fall = 1, attack = 0.003, role = 'effects') {
     if (!ac || !master || muted || document.hidden || voices.size >= 36) return;
     const node = hz ? ac.createOscillator() : ac.createBufferSource(),
       gain = ac.createGain(),
@@ -56,7 +56,7 @@ export function createSound(button) {
     gain.gain.linearRampToValueAtTime(amplitude, t + attack);
     gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
     node.connect(gain);
-    gain.connect(master);
+    gain.connect(globalThis.AsobiRoom?.output(ac, role, master) ?? master);
     voices.add(node);
     node.onended = () => {
       voices.delete(node);
@@ -67,9 +67,9 @@ export function createSound(button) {
     node.stop(t + duration + 0.01);
   }
   function string(hz, at = 0, amp = 0.081, length = 0.81) {
-    tone(hz, length, amp, at, 0.995);
-    tone(hz * 2.003, length * 0.64, amp * 0.39, at, 0.998);
-    tone(hz * 3.027, length * 0.32, amp * 0.24, at);
+    tone(hz, length, amp, at, 0.995, 0.003, 'music');
+    tone(hz * 2.003, length * 0.64, amp * 0.39, at, 0.998, 0.003, 'music');
+    tone(hz * 3.027, length * 0.32, amp * 0.24, at, 1, 0.003, 'music');
   }
   function tap(size, amp = 1) {
     const f = 650 / size;
@@ -79,7 +79,17 @@ export function createSound(button) {
     tone(f * 2.32, 0.084, 0.108 * amp, 0, 0.97, 0.001);
     tone(f * 4.38, 0.048, 0.082 * amp, 0.001, 1, 0.001);
   }
+  // A sparse call and response. Let thinking time be quiet, and give
+  // promotions and check their own space above the sound of the board.
+  const ground = [146.83, 220, 261.63, 196, 146.83, 174.61, 196, 220];
+  const reply = [293.66, 440, 523.25, 587.33, 440, 349.23, 293.66, 220];
+  let phraseStep = 0;
   function strike(anim, size) {
+    const bar = phraseStep++ % ground.length;
+    if (!anim.check && !anim.m.promote) {
+      string(ground[bar], 0.095, 0.043, 1.74);
+      if (anim.gone || bar % 2) string(reply[bar], 0.238, 0.031, 1.18);
+    }
     tap(size);
     if (anim.gone) tone(164, 0.29, 0.107);
     if (anim.m.promote) {
@@ -93,6 +103,7 @@ export function createSound(button) {
     }
   }
   function phrase(key) {
+    if (key === 'start') phraseStep = 0;
     if (key === 'select') {
       tap(0.695, 0.31);
       return;
