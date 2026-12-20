@@ -212,3 +212,33 @@ for (const glass of [false, true]) {
   assert(large - before > 45);
 }
 console.log('PASS. Rectangular panels and translucent dividers at 144 orientations.');
+
+// Tube facets and railings have different light at the two edges.
+// Compare against the full bounding-box path across near-plane cuts.
+const channel = new T.Mesh(
+  new T.CylinderGeometry(0.11, 0.11, 6, 18, 1, true),
+  new T.MeshStandardMaterial({ side: T.DoubleSide }),
+);
+let shaded = 0;
+plain.flatSpan = function (...args) {
+  if (args[13] === null) shaded++;
+  return scan.apply(this, args);
+};
+for (let i = 0; i < 92; i++) {
+  channel.rotation.set(0.12 * i, 0.055 * i, 0.509 * i);
+  channel.position.set(0.19 * Math.cos(i * 0.24), -0.16, (i % 18) * 0.19);
+  for (const target of [plain, render]) {
+    target.backgroundKey = '';
+    target.project(scene, camera);
+    target.background(scene);
+    channel.updateMatrixWorld(true);
+    channel.material.map = target === plain ? null : map;
+    target.object(channel);
+  }
+  assert.deepEqual(plain.pixels, render.pixels, 'rail shading ' + i);
+  for (let j = 0; j < render.depth.length; j++) {
+    assert(Math.abs(render.depth[j] - plain.depth[j]) <= render.depth[j] * 1.2e-7);
+  }
+}
+assert(shaded > 100);
+console.log('PASS. Curved rail colours and inverse depth across 92 rotations.');

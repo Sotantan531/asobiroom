@@ -286,26 +286,34 @@ export class MeshRaster {
       out = this.pixels,
       opacity = this.alpha;
 
+    const size = (x1 - x0) * (y1 - y0);
     if (
-      (x1 - x0) * (y1 - y0) > 192 &&
-      (((!tex || this.spanTexture) && opacity === 1 && this.zWrite) || (!tex && opacity < 1 && !this.zWrite)) &&
-      v[a + 5] === v[b + 5] &&
-      v[a + 5] === v[c + 5] &&
-      v[a + 6] === v[b + 6] &&
-      v[a + 6] === v[c + 6] &&
-      v[a + 7] === v[b + 7] &&
-      v[a + 7] === v[c + 7]
+      size > 192 &&
+      (((!tex || this.spanTexture) && opacity === 1 && this.zWrite) || (!tex && opacity < 1 && !this.zWrite))
     ) {
-      const color =
-        (0xff000000 |
-          Math.round(255 * v[a + 5]) |
-          (Math.round(255 * v[a + 6]) << 8) |
-          (Math.round(255 * v[a + 7]) << 16)) >>>
-        0;
-      const tile = tex && (this.wrapU ? tint(tex, v[a + 5], v[a + 6], v[a + 7]) : tex);
-      if (!tex || tile) {
-        this.flatSpan(x0, x1, y0, y1, ax, ay, dxB, dxC, dyB, dyC, a, b, c, color, tile);
+      const flat =
+        v[a + 5] === v[b + 5] &&
+        v[a + 5] === v[c + 5] &&
+        v[a + 6] === v[b + 6] &&
+        v[a + 6] === v[c + 6] &&
+        v[a + 7] === v[b + 7] &&
+        v[a + 7] === v[c + 7];
+      if (!flat && !tex && opacity === 1 && size > 512) {
+        this.flatSpan(x0, x1, y0, y1, ax, ay, dxB, dxC, dyB, dyC, a, b, c, null, null);
         return;
+      }
+      if (flat) {
+        const color =
+          (0xff000000 |
+            Math.round(255 * v[a + 5]) |
+            (Math.round(255 * v[a + 6]) << 8) |
+            (Math.round(255 * v[a + 7]) << 16)) >>>
+          0;
+        const tile = tex && (this.wrapU ? tint(tex, v[a + 5], v[a + 6], v[a + 7]) : tex);
+        if (!tex || tile) {
+          this.flatSpan(x0, x1, y0, y1, ax, ay, dxB, dxC, dyB, dyC, a, b, c, color, tile);
+          return;
+        }
       }
     }
     for (let y = y0; y <= y1; y++) {
@@ -432,6 +440,23 @@ export class MeshRaster {
           const col = Math.floor(k * s) & mask;
           const row = Math.floor(l * s) & mask;
           packed[i] = tile[row * size + col];
+          depth[i] = d;
+        }
+        continue;
+      }
+      if (color === null) {
+        // A long curved rail can project to a diagonal a pixel wide.
+        // Interpolate its three vertex colours over the covered span only.
+        const pixels = this.pixels;
+        let p = u + lo * dxB,
+          q = w + lo * dxC;
+        for (let i = base + lo; i <= end; i++, d += step, p += dxB, q += dxC) {
+          if (d <= depth[i]) continue;
+          const s = 1 - p - q;
+          const k = i * 4;
+          pixels[k] = 255 * (s * v[a + 5] + p * v[b + 5] + q * v[c + 5]);
+          pixels[k + 1] = 255 * (s * v[a + 6] + p * v[b + 6] + q * v[c + 6]);
+          pixels[k + 2] = 255 * (s * v[a + 7] + p * v[b + 7] + q * v[c + 7]);
           depth[i] = d;
         }
         continue;
