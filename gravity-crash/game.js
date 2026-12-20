@@ -1,5 +1,5 @@
 import { assemble, NORMAL_BASE, NORMAL_NAMES, DECK_COUNT, POST_H, TOP, PITCH } from './assembly.js?v=20261220';
-import { balance } from './balance.js?v=20261220';
+import { balance, calibration } from './balance.js?v=20261220b';
 import { colors as CSS, buildVenue } from './arena.js?v=20261220';
 import { software } from './software.js?v=20261220';
 import { sparks } from './sparks.js?v=20261220';
@@ -53,7 +53,6 @@ export function game(T, C) {
     pointers = new Map(),
     drag = null,
     ui = 0,
-    steps = 0,
     fallenAt = -1,
     deadline = 0,
     intro = [],
@@ -65,8 +64,17 @@ export function game(T, C) {
     { audio, startDownSound, stopDownSound, tone, effect, clang } = sound;
   const surface = document.createElement('canvas');
   const options = { antialias: true, powerPreference: 'high-performance', alpha: false };
-  const gl = surface.getContext('webgl2', options) || surface.getContext('webgl', options);
-  const renderer = gl ? new T.WebGLRenderer({ ...options, canvas: surface, context: gl }) : software(T);
+  let gl, renderer;
+  try {
+    gl = surface.getContext('webgl2', options);
+    // Three r163 and newer require WebGL2. The locally packaged build is
+    // newer than the primary r160, which still supports a WebGL1 surface.
+    if (!gl && Number(T.REVISION) < 163) gl = surface.getContext('webgl', options);
+    if (gl) renderer = new T.WebGLRenderer({ ...options, canvas: surface, context: gl });
+  } catch {
+    gl = null;
+  }
+  if (!gl) renderer = software(T);
   if (gl) {
     renderer.outputColorSpace = T.SRGBColorSpace;
     renderer.toneMapping = T.ACESFilmicToneMapping;
@@ -104,8 +112,11 @@ export function game(T, C) {
     contestTorsos = [],
     deckShape = 0,
     installed = false;
-  let introPlan = null,
+  let warm = null,
+    warmAfter = 0,
+    introPlan = null,
     initialPlanReport = null,
+    progressAt = 0,
     planFrames = 0;
   let gcImpact = null,
     remotePosts = null,
@@ -139,6 +150,7 @@ export function game(T, C) {
   }
   function show(page) {
     document.body.dataset.page = page;
+    if (page === 'setup' || page === 'result') warmAfter = performance.now() + 550;
     scheduleWatchdog();
     $('#loader').hidden = page !== 'prepare';
     $('#cancel').hidden = page !== 'prepare' || !!gcNet;
@@ -466,6 +478,7 @@ export function game(T, C) {
     random: '対戦開始時に3つの性格からランダムに選択。',
   };
   function gcCpuSync() {
+    if ($('#mode').value === 'online' || Number($('#pose').value) >= 8) warm = null;
     $('#rule').textContent =
       $('#mode').value === 'lab' ? 'ランダム出題 ・ 制限時間なし' : 'ランダム出題 ・ 1ターン60秒 ・ 最大3本';
     $('#gcCpuField').hidden = $('#mode').value !== 'cpu';
@@ -567,7 +580,7 @@ export function game(T, C) {
 
   const stageBags = [[], []],
     lastStage = [-1, -1];
-  function pickStage(type) {
+  function pickStage(type, peek = false) {
     const k = type >= 8 ? 1 : 0;
     let bag = stageBags[k];
     if (!bag.length) {
@@ -581,7 +594,23 @@ export function game(T, C) {
       }
       stageBags[k] = bag;
     }
-    return (lastStage[k] = bag.pop());
+    return peek ? bag.at(-1) : (lastStage[k] = bag.pop());
+  }
+  // Prepare one normal pose in short slices while the menu is idle. Peeking
+  // leaves the shuffle bag intact. No GPU allocation, play event or turn
+  // clock on this path. Deck stages still generate their rods at match start.
+  function warmStandard(t) {
+    if (warm && (warm.plan.frames >= 640 || warm.plan.ready)) return;
+    if (t < warmAfter || settings.open || contextLost || gcNet || viewDirty) return;
+    if (!['setup', 'result'].includes(document.body.dataset.page)) return;
+    if ($('#mode').value === 'online' || Number($('#pose').value) >= 8) return;
+    if (!warm) {
+      const variant = pickStage(0, true);
+      const seed = crypto.getRandomValues(new Uint32Array(1))[0];
+      const stage = assemble(T, C, NORMAL_BASE[variant], variant, seed);
+      const checks = balance(C, stage);
+      warm = { variant, seed, stage, checks, plan: calibration(checks, variant) };
+    } else warm.plan.advance(t + 5.5, 640);
   }
   function stageLabel(n) {
     return (
@@ -655,7 +684,7 @@ export function game(T, C) {
         return;
       }
       deckAttempt = ++job.attempt;
-      $('#loading').textContent = '安定した支柱配置を生成中…（' + job.attempt + '回目）';
+      $('#loading').textContent = '安定した支柱配置を生成中…（' + deckAttempt + '回目）';
       stageVariant = pickStage(8);
       rebuild(job.n);
       phase = 'generating';
@@ -750,17 +779,17 @@ export function game(T, C) {
     setBounds();
     resize();
   }
-  function rebuild(n) {
+  function rebuild(n, prepared) {
     fpClear();
     stopDownSound(0.04);
     resetStill();
     releaseStage();
     pose = n;
-    gcStageSeed = gcGuestSeed ?? crypto.getRandomValues(new Uint32Array(1))[0];
-    stage = assemble(T, C, n, stageVariant, gcStageSeed);
+    gcStageSeed = prepared?.seed ?? gcGuestSeed ?? crypto.getRandomValues(new Uint32Array(1))[0];
+    stage = prepared?.stage ?? assemble(T, C, n, stageVariant, gcStageSeed);
     ({ world, scene, robot, posts, torso, links, baseQ, contestTorsos, deckRods, deckBoard, deckPose, deckShape } =
       stage);
-    checks = balance(C, stage);
+    checks = prepared?.checks ?? balance(C, stage);
     installed = false;
     physicsRest = false;
     autoDownRemaining = 0;
@@ -938,36 +967,38 @@ export function game(T, C) {
       .join('');
   }
 
-  function prepareIntro() {
+  function prepareIntro(prepared) {
     if (pose >= 8) {
       const keep = new Set(deckRods.map((r) => r.deckPost));
       finishIntroPlan({ keep, base: keep.size, removed: [] });
       return;
     }
-    introPlan = checks.plan(stageVariant);
-    planFrames = 0;
+    introPlan = prepared ?? calibration(checks, stageVariant);
+    progressAt = 0;
+    planFrames = introPlan.frames;
+    $('#progress').value = planFrames;
     phase = 'planning';
     refresh();
   }
   function advanceIntroPlan() {
     if (!introPlan) return;
-    // Yield on a wall-time budget, never change the number or size of steps.
-    let step;
     const start = performance.now();
-    do {
-      step = introPlan.next();
-      planFrames++;
-    } while (!step.done && performance.now() - start < 11);
-    if (planFrames > 640) $('#progress').removeAttribute('value');
-    else $('#progress').value = planFrames;
-    if (!step.done) return;
+    const result = introPlan.advance(start + 11);
+    planFrames = introPlan.frames;
+    if (start >= progressAt && !result) {
+      progressAt = start + 72;
+      if (planFrames > 640) $('#progress').removeAttribute('value');
+      else $('#progress').value = planFrames;
+      tell('#loading', planFrames <= 220 ? '姿勢が安定するまで計測中…' : '支柱を減らして安定性を確認中…');
+    }
+    if (!result) return;
     baseQ = torso.b.quaternion.clone();
     for (const r of robot) {
       r.initialY = r.b.position.y;
       r.initialQ = r.b.quaternion.clone();
       sync(r.g, r.b);
     }
-    finishIntroPlan(step.value);
+    finishIntroPlan(result);
   }
   function finishIntroPlan(plan) {
     show('play');
@@ -1099,7 +1130,9 @@ export function game(T, C) {
     const message = {
       planning: '最初に残す支柱をテスト中…',
       generating: '支柱を組み立てています…',
-      intro: '支えていない支柱が沈みます',
+      intro: initialPlanReport
+        ? '支柱を' + initialPlanReport.remaining + '本に絞ります'
+        : '支えていない支柱が沈みます',
       sink: autoDownRemaining ? 'ランダムで3本 DOWN' : '支柱が沈んでいます…',
       settle: 'バランスを確認中…',
       safe: 'セーフ！',
@@ -1385,6 +1418,8 @@ export function game(T, C) {
     used = 0;
     time = 60;
 
+    const prepared = pose < 8 && !gcNet && gcGuestSeed === null && warm?.variant === stageVariant ? warm : null;
+    warm = null;
     show('prepare');
     $('#generationNote').textContent = '';
     $('#loading').hidden = false;
@@ -1401,8 +1436,8 @@ export function game(T, C) {
       $('#generationNote').textContent = '';
       return;
     }
-    rebuild(pose);
-    prepareIntro();
+    rebuild(pose, prepared);
+    prepareIntro(prepared?.plan);
   }
   function tilt() {
     return Math.max(
@@ -1517,7 +1552,6 @@ export function game(T, C) {
   }
   function sim(dt) {
     if (phase === 'setup' || phase === 'ended' || phase === 'generating') return;
-    steps++;
     if (phase === 'planning') return;
     if (phase === 'intro') {
       world.step(dt);
@@ -1693,17 +1727,33 @@ export function game(T, C) {
       scheduleWatchdog();
     }, 47);
   }
+  // During calibration the full scene is stationary. Run small batches as
+  // separate tasks so a slow compositor does not gate 640 fixed physics steps.
+  // Returning to the event loop between batches also leaves room for Cancel.
+  const work = new MessageChannel();
+  let pending = false;
+  function continuePreparation() {
+    if (pending || closed) return;
+    pending = true;
+    work.port2.postMessage(0);
+  }
+  work.port1.onmessage = () => {
+    pending = false;
+    if (closed || pauseAt !== null || (document.hidden && gcNet?.seat !== 0)) return;
+    if (deckGeneration || introPlan) advance(performance.now());
+  };
   function advance(t) {
+    if (pending && (deckGeneration || introPlan)) return;
     const dt = last ? clamp((t - last) / 1000, 0, 0.37) : 0;
     last = t;
     if (phase === 'setup' || phase === 'ended') return;
     if (deckGeneration) {
       generateDeckStep();
-      if (deckGeneration) return;
+      if (deckGeneration) return continuePreparation();
     }
     if (phase === 'planning' && introPlan) {
       advanceIntroPlan();
-      if (introPlan) return;
+      if (introPlan) return continuePreparation();
     }
     if (!installed || phase === 'planning') return;
     if (!document.hidden) fpMove(Math.min(dt, 0.092));
@@ -1750,11 +1800,16 @@ export function game(T, C) {
     const t = performance.now(),
       dt = lastPaint ? clamp((t - lastPaint) / 1000, 0, 0.165) : 0;
     lastPaint = t;
+    if (phase === 'setup' || phase === 'ended') warmStandard(t);
     advance(t);
     if (!installed || phase === 'planning' || phase === 'generating') return;
     const moving = !physicsRest && phase !== 'setup' && phase !== 'ended';
     const animate = moving;
-    if (!contextLost && (viewDirty || (animate && t - lastDraw >= 1000 / (moving ? 65 : 30)))) {
+    if (
+      !contextLost &&
+      !gl?.isContextLost() &&
+      (viewDirty || (animate && t - lastDraw >= 1000 / (moving ? 65 : 30)))
+    ) {
       lastDraw = t;
       viewDirty = false;
       for (const r of robot) sync(r.g, r.b);
@@ -2444,6 +2499,9 @@ export function game(T, C) {
       return;
     }
     closed = true;
+    warm = null;
+    work.port1.close();
+    work.port2.close();
     clearTimeout(watchdog);
     cancelAnimationFrame(raf);
     observer.disconnect();

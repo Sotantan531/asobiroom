@@ -550,6 +550,7 @@ body[data-page='prepare'] #poseLabel {
   background: linear-gradient(#58dfdf, #1685bd);
   border: 1px solid #7debff;
   border-radius: 4px;
+  transform-origin: bottom;
   animation: lift 1.21s ease-in-out infinite alternate;
 }
 .machine i:nth-child(2) {
@@ -562,7 +563,7 @@ body[data-page='prepare'] #poseLabel {
 }
 @keyframes lift {
   50% {
-    height: 14px;
+    transform: scaleY(.37);
   }
 }
 progress {

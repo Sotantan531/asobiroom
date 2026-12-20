@@ -117,6 +117,28 @@ const hints = [
     removed: [52, 51, 25, 9, 38, 14, 10, 24, 53, 22, 50, 30, 33, 60, 44, 59, 43, 17, 1, 15, 34, 39],
   },
 ];
+// Each yield of the existing planner is one full 1/120 s world step.
+// Keep the original iterator so starting midway resumes the exact trial,
+// including Cannon's constraint state and the order of contact equations.
+export function calibration(checks, variant) {
+  const iterator = checks.plan(variant);
+  let current;
+  return {
+    frames: 0,
+    get ready() {
+      return !!current?.done;
+    },
+    advance(until, limit = Infinity) {
+      while (!this.ready && this.frames < limit) {
+        current = iterator.next();
+        this.frames++;
+        if (performance.now() >= until) break;
+      }
+      return this.ready ? current.value : null;
+    },
+  };
+}
+
 export function balance(C, { world, robot, posts, torso, contestTorsos }) {
   const V = (x, y, z) => new C.Vec3(x, y, z);
   // Cross-section of the actual collision solid, at the plane of the support tops.

@@ -6,7 +6,7 @@ import * as T from '../billiards/vendor/three.module.min.js';
 import * as C from '../bowling/cannon-es.js';
 import { meshTools, disposeModel } from '../asobi-mesh.js';
 import { assemble, POST_H, TOP, PITCH, NORMAL_BASE, NORMAL_NAMES, DECK_COUNT } from './assembly.js';
-import { balance } from './balance.js';
+import { balance, calibration } from './balance.js';
 import { buildPilot } from './pilot.js';
 
 const Batch = meshTools(T);
@@ -80,6 +80,33 @@ for (let v = 0; v < 20; v++)
       assert.equal(keep.size, 16);
       assert.equal(keep.size + removed.length, base);
       assert(removed.every((i) => !keep.has(i)));
+      // Hand off once with all posts present and once in the reduced-support
+      // trial. Compare the physical state to the uninterrupted reference.
+      const copy = assemble(T, C, n, v, seed);
+      const job = calibration(balance(C, copy), v);
+      for (const stop of [11, 219, 220, 221, 430, 639, 640]) {
+        assert.equal(job.advance(Infinity, stop), null);
+        assert.equal(job.frames, stop);
+        assert.equal(copy.world.stepnumber, stop);
+      }
+      const result = job.advance(Infinity);
+      assert(job.ready);
+      assert.equal(job.frames, frames);
+      assert.equal(job.advance(Infinity), result);
+      assert.equal(copy.world.stepnumber, world.stepnumber);
+      assert.deepEqual(result.keep, keep);
+      assert.deepEqual(result.removed, removed);
+      assert.equal(result.base, base);
+      const state = ({ world }) =>
+        world.bodies.map((b) => [
+          b.position.toArray(),
+          b.quaternion.toArray(),
+          b.velocity.toArray(),
+          b.angularVelocity.toArray(),
+          b.collisionFilterMask,
+        ]);
+      assert.deepEqual(state(copy), state(stage));
+      disposeModel(copy.scene);
       if (!v) assert.deepEqual([...keep], [9, 21, 23, 25, 26, 29, 31, 32, 34, 37, 39, 40, 42, 47, 53, 54]);
     }
     disposeModel(scene);
