@@ -78,6 +78,74 @@ async function checkAcquisition() {
     }
   }
 }
+
+// New catalog entries pass through the same publication checks and XP
+// limits as the older games. Exercise those rules against actual SQLite
+// rows, including a legacy display name which would no longer be accepted.
+async function checkPublication() {
+  const event = {
+    id: randomUUID(),
+    playerId: randomUUID(),
+    name: '開封テスト',
+    avatar: '🐣',
+    game: 'otoshidama-gacha',
+    action: 'start',
+  };
+  const origin = 'https://asobiroom.net';
+  const post = (payload, headers) =>
+    worker.fetch(
+      new Request('https://stats.example/api/community', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(payload),
+      }),
+      { DB },
+    );
+  for (const headers of [{ Origin: 'https://not-allowed.example' }, {}]) {
+    assert.equal((await post(event, headers)).status, 403);
+  }
+  const accepted = await post(event, { Origin: origin });
+  assert.equal(accepted.status, 200);
+  assert.equal(accepted.headers.get('Access-Control-Allow-Origin'), origin);
+  assert.equal((await accepted.json()).xp, 10);
+  await request('community', { ...event, playerId: randomUUID() }, 409);
+  for (const name of [
+    '<script>',
+    'https://example.com',
+    'name@example.com',
+    '死ね',
+    '09012345678',
+    '\u200bhidden',
+  ]) {
+    await request('community', { ...event, id: randomUUID(), name }, 400);
+  }
+  assert.equal(sql.prepare('SELECT COUNT(*) n FROM community_events WHERE player_id=?').get(event.playerId).n, 1);
+  Date.now = () => now + 2;
+  const privateName = 'https://unwanted.example';
+  sql
+    .prepare(
+      'INSERT INTO community_events(id,player_id,name,avatar,game,action,xp,created) VALUES(?,?,?,?,?,?,?,?)',
+    )
+    .run(randomUUID(), randomUUID(), privateName, event.avatar, event.game, 'start', 10, Date.now());
+  const legacy = await request('community?period=all');
+  assert.equal(legacy.feed[0].name, '非公開ユーザー');
+  assert(!JSON.stringify(legacy).includes(privateName));
+  await request('community?period=bad', undefined, 400);
+  for (let i = 1; i < 120; i++) {
+    const r = await request('community', { ...event, id: randomUUID() });
+    assert.equal(r.xp, i < 60 ? 10 : 0);
+  }
+  const totals = sql
+    .prepare('SELECT COUNT(*) AS events, SUM(xp) AS xp FROM community_events WHERE player_id=?')
+    .get(event.playerId);
+  assert.equal(totals.events, 120);
+  assert.equal(totals.xp, 600);
+  const limited = await post({ ...event, id: randomUUID() }, { Origin: origin });
+  assert.equal(limited.status, 429);
+  assert.equal(limited.headers.get('Retry-After'), '60');
+  console.log('PASS publication controls: origin, nickname, legacy moderation, conflicts, XP cap, rate limit');
+}
+
 const clock = Date.now;
 Date.now = () => now;
 try {
@@ -161,6 +229,7 @@ try {
     400,
   );
   await checkAcquisition();
+  await checkPublication();
   console.log(
     'PASS',
     games.length,
