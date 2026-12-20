@@ -1,4 +1,4 @@
-import { frontier } from './gunman-scene.js?v=draw1';
+import { frontier } from './gunman-scene.js?v=draw2';
 const $ = (id) => document.getElementById(id),
   API = 'https://asobiroom-gunman.aza106302.workers.dev',
   WSS = API.replace('https:', 'wss:');
@@ -304,7 +304,6 @@ function menu() {
   afterResult = null;
   stopPhrase();
   ambience();
-  refresh();
   runToken = null;
   submission = null;
   poses = ['idle', 'idle'];
@@ -323,6 +322,7 @@ function menu() {
   $('modeLabel').textContent = 'ASOBIROOM ORIGINAL / No.09';
   $('roundLabel').textContent = 'SUNSET DUEL';
   signal('', '', '');
+  resize();
 }
 $('home').onclick = menu;
 $('resultHome').onclick = menu;
@@ -1069,7 +1069,18 @@ function resize() {
   const bounds = arena.getBoundingClientRect();
   w = bounds.width;
   h = bounds.height;
-  scene.resize(w, h, Math.min(devicePixelRatio, 2, Math.sqrt(3500000 / (w * h))));
+  let title = null;
+  if (!$('menu').hidden) {
+    const panel = $('menu').querySelector('.modePanel');
+    const heading = $('menu').querySelector('.intro');
+    const stacked = panel.offsetLeft < w * 0.25;
+    title = {
+      width: stacked ? w : panel.offsetLeft,
+      height: stacked ? panel.offsetTop : h,
+      text: heading.offsetTop + heading.offsetHeight,
+    };
+  }
+  scene.resize(w, h, Math.min(devicePixelRatio, 2, Math.sqrt(3500000 / (w * h))), title);
   refresh();
 }
 function refresh() {
@@ -1097,7 +1108,7 @@ function frame(t) {
   frameId = 0;
   if (!document.hidden && (live || settling || ambient)) frameId = requestAnimationFrame(frame);
 }
-new ResizeObserver(resize).observe(arena);
+const sizes = new ResizeObserver(resize);
+for (const part of [arena, ...$('menu').children]) sizes.observe(part);
 motion.addEventListener('change', refresh);
-resize();
 menu();

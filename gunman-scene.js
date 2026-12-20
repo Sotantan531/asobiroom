@@ -132,12 +132,12 @@ function cactus(c, x, y, s, dir) {
   stroke(c, '#87503c', 1.4, 6, -99, 6, -13);
   c.restore();
 }
-function paintTown(c, w, h) {
+function paintTown(c, w, h, span = w) {
   // Seeded once for each size. Cosmetic grain never consumes the game RNG.
   let seed = 815;
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   const floor = h * 0.705,
-    s = Math.min(w / 900, h / 460) * 1.16;
+    s = Math.min(span / 900, h / 460) * 1.16;
   const sky = vertical(c, 0, h, [
     [0, '#342238'],
     [0.24, '#a74f4a'],
@@ -147,9 +147,9 @@ function paintTown(c, w, h) {
     [1, '#35202e'],
   ]);
   box(c, sky, 0, 0, w, h);
-  const sun = Math.min(w * 0.228, h * 0.23);
-  glow(c, w * 0.5, h * 0.505, sun * 2.75, '#ffe691bd');
-  oval(c, '#fff3b5', w * 0.5, h * 0.505, sun);
+  const sun = Math.min(span * 0.228, h * 0.23);
+  glow(c, span * 0.5, h * 0.505, sun * 2.75, '#ffe691bd');
+  oval(c, '#fff3b5', span * 0.5, h * 0.505, sun);
   for (let i = 0; i < 28; i++) {
     const x = random() * w,
       y = (random() * 0.45 + 0.06) * h;
@@ -164,10 +164,12 @@ function paintTown(c, w, h) {
   }
   for (let i = 0; i < 7; i++) {
     const y = h * 0.52 + i * h * 0.023;
-    box(c, '#ffa8618a', w * 0.5 - sun - 1, y, sun * 2 + 2, 1 + i * 0.42);
+    box(c, '#ffa8618a', span * 0.5 - sun - 1, y, sun * 2 + 2, 1 + i * 0.42);
   }
   c.save();
-  c.scale(w / 1000, h / 600);
+  // Keep the notch between the mesas directly behind the sun.
+  c.translate(span - w, 0);
+  c.scale((2 * w - span) / 1000, h / 600);
   shape(
     c,
     '#bd6051',
@@ -204,7 +206,7 @@ function paintTown(c, w, h) {
     let last;
     for (let i = 0; i < 6; i++) {
       const k = 1 / (1 + i * 0.68),
-        x = w * 0.5 + d * w * (0.08 + k * 0.31);
+        x = span * 0.5 + d * span * (0.08 + k * 0.31);
       const y = floor - h * 0.26 * k;
       stroke(c, '#51283a', Math.max(0.9, 5 * s * k), x, y, x, floor);
       stroke(c, '#51283a', Math.max(0.7, 4 * s * k), x - 15 * s * k, y + 8 * s * k, x + 15 * s * k, y + 8 * s * k);
@@ -220,24 +222,24 @@ function paintTown(c, w, h) {
     }
   }
   tower(c, w * 0.8, floor, s * 1.05);
-  saloon(c, w * 0.09, floor + h * 0.015, s * 0.96, false);
+  saloon(c, span * 0.09, floor + h * 0.015, s * 0.96, false);
   saloon(c, w * 0.94, floor + h * 0.024, s * 0.83, true);
-  cactus(c, w * 0.22, floor, s * 0.58, 1);
+  cactus(c, span * 0.22, floor, s * 0.58, 1);
   cactus(c, w * 0.965, h * 0.84, s * 1.06, -1);
   for (let i = 0; i < 28; i++) {
     const x = random() * w,
       y = h * (0.71 + random() * 0.27);
-    if (x > w * 0.28 && x < w * 0.72) continue;
+    if (x > span * 0.28 && x < span * 0.72) continue;
     for (let j = 0; j < 11; j++) {
       const a = random() * Math.PI;
       stroke(c, '#311f2aa1', 1.1 * s, x, y, x + Math.cos(a) * 16 * s, y - Math.sin(a) * random() * 18 * s);
     }
   }
   const vignette = c.createRadialGradient(
-    w * 0.5,
+    span * 0.5,
     h * 0.5,
     Math.min(w, h) * 0.24,
-    w * 0.5,
+    span * 0.5,
     h * 0.5,
     Math.hypot(w, h) * 0.52,
   );
@@ -489,22 +491,56 @@ export function frontier(canvas, motion) {
     dpr = 1;
   const fire = [null, null],
     hit = [null, null];
-  function resize(width, height, scale) {
+  let poster = null,
+    painted;
+  function resize(width, height, scale, title) {
+    // Fit the duel in the exposed strip between the title and the controls.
+    // Measure on layout changes only; live rounds always use the full arena.
+    if (title) {
+      const y = Math.min(title.text * 0.57, title.height * 0.56);
+      const bottom = title.height < height ? Math.min(height, title.height + 8) : height;
+      const room = bottom - y;
+      const foot = y + room * 0.848;
+      const size = Math.min(title.width / 455, room / 343, (foot - title.text - 5) / 202);
+      poster = { y, width: title.width, height: room, foot, size: Math.max(0, size) };
+    }
     if (w === width && h === height && dpr === scale) return;
+    painted = undefined;
     w = width;
     h = height;
     dpr = scale;
     backdrop.width = canvas.width = Math.max(1, Math.round(w * dpr));
     backdrop.height = canvas.height = Math.max(1, Math.round(h * dpr));
     background.setTransform(dpr, 0, 0, dpr, 0, 0);
-    paintTown(background, w, h);
+  }
+  function compose(view) {
+    if (painted === view) return;
+    painted = view;
+    if (!view) return paintTown(background, w, h);
+    const { y, width, height } = view;
+    const dark = '#271929';
+    box(background, dark, 0, 0, w, h);
+    background.save();
+    background.translate(0, y);
+    paintTown(background, w, height, width);
+    const edges = vertical(background, 0, height, [
+      [0, dark],
+      [0.39, '#27192900'],
+      [0.89, '#27192900'],
+      [1, dark],
+    ]);
+    box(background, edges, 0, 0, w, height);
+    background.restore();
   }
   function paint(now, time, mode, poses, rival, feint) {
     if (!w || !h) return;
     const quiet = motion.matches;
-    const s = Math.min(w / 485, h / 421) * 1.08;
-    const ground = h * (w > h * 1.4 ? 0.854 : 0.803);
-    const feet = [w * 0.24, w * 0.76];
+    const view = mode === 'menu' ? poster : null;
+    compose(view);
+    const s = view ? view.size : Math.min(w / 485, h / 421) * 1.08;
+    const ground = view ? view.foot : h * (w > h * 1.4 ? 0.854 : 0.803);
+    const width = view?.width ?? w;
+    const feet = [width * 0.24, width * 0.76];
     const ages = fire.map((f) => (f ? Math.max(0, now - f.at) / 1000 : Infinity));
     const latest = Math.min(...ages);
     const kick = quiet ? 0 : clamp(1 - latest / 0.32) ** 2;
@@ -518,7 +554,12 @@ export function frontier(canvas, motion) {
       c.translate(-w * 0.5, -h * 0.55);
     }
     c.drawImage(backdrop, 0, 0, w, h);
-    if (!quiet) wind(c, w, h, s, time);
+    if (!quiet) {
+      c.save();
+      if (view) c.translate(0, view.y);
+      wind(c, width, view?.height ?? h, s, time);
+      c.restore();
+    }
     if (mode !== 'local') {
       for (let i = 0; i < 2; i++) {
         if (poses[i] === 'hit' && hit[i] === null) hit[i] = now;
