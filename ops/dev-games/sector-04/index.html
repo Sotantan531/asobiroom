@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#061315" />
+    <meta name="robots" content="noindex,nofollow,noarchive" />
+    <title>隔離区画 04　消灯区画 | Asobiroom DEV</title>
+    <meta name="description" content="照明の落ちた廊下を逃げ、10か所の安全室を経て最奥の非常出口へ。" />
+    <link rel="icon" href="/dev/refresh/icon-192.png" />
+    <link rel="stylesheet" href="/dev/refresh/asobi-stage.css?v=room1" />
+    <script
+      src="/dev/refresh/asobi-runtime.js?v=room1"
+      data-game="sector-04"
+      data-home="/dev/home-library/"
+      data-theme-key="asobiroom.library.dev.theme.v1"
+      data-favorite-key="asobiroom.library.dev.favorites.v1"
+      data-experimental
+    ></script>
+    <script>
+      window.AsobiGuides = {
+        'sector-04': [
+          '隔離区画 04　消灯区画',
+          [
+            '奥の緑の出口を目指そう。最初は「廊下へ」の矢印をタップ。スティックで移動、画面をドラッグすると視点が動く。',
+            '廊下の照明が点滅したら、水色の線を越えて安全室へ。暗い間は廊下で敵に追われる。一瞬だけ明かりが戻っても「消灯中」の間は危険。',
+            '次の部屋は左右交互。丸い矢印を押すと視点だけが進行方向へ戻る。移動しながらでも使える。',
+            'PCはWASDで移動、左右キーで振り向く。Qで矢印の方向を向く。消灯に備えて音量を小さめに。',
+          ],
+          [
+            ['settings', '視点・揺れ・点滅の設定'],
+            ['pauseSettings', '操作の設定'],
+            ['leave', 'タイトルへ戻る'],
+            ['retry', '再挑戦'],
+            ['back', 'タイトルへ戻る'],
+          ],
+          '',
+        ],
+      };
+    </script>
+    <script defer src="/dev/refresh/asobi-controls.js?v=room1"></script>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header><a href="/dev/home-library/">Asobiroom</a></header>
+
+    <main id="ward" data-mode="title">
+      <div id="background">
+        <canvas id="world" role="img" aria-label="一人称の通路と安全室"></canvas>
+        <canvas id="soft" role="img" aria-label="一人称の通路と安全室" hidden></canvas>
+      </div>
+      <div class="scrim" aria-hidden="true"></div>
+      <div class="grain" aria-hidden="true"></div>
+      <div id="flare" aria-hidden="true"></div>
+      <button id="sound" hidden>音 ON</button>
+      <section id="title">
+        <div class="identity">
+          <div class="micro"><i></i> CONTAINMENT <span> ／ </span> SECTOR 04</div>
+          <h1>隔離区画<em>04</em></h1>
+          <h2><b>消灯区画</b><span>BLACKOUT</span></h2>
+        </div>
+        <div class="rec" aria-hidden="true"><i></i> CAM <b>04</b></div>
+        <div class="dispatch">
+          <p class="brief">照明が消える前に、安全室へ。</p>
+          <div class="modes" role="group" aria-label="難易度">
+            <button data-difficulty="easy">やさしい</button>
+            <button data-difficulty="normal">ふつう</button>
+            <button data-difficulty="hard">むずかしい</button>
+          </div>
+          <p id="difficultyNote" aria-live="polite">準備中</p>
+          <button id="start" class="primary" disabled><span>脱出を開始</span><b aria-hidden="true">→</b></button>
+          <div class="endline">
+            <button id="settings">操作・演出設定</button>
+            <button id="guide">遊び方</button>
+          </div>
+          <p id="caution">点滅・驚かせる演出があります</p>
+          <button id="reload" hidden>読み込み直す</button>
+        </div>
+      </section>
+      <section id="hud" aria-label="脱出中" hidden>
+        <div id="meters">
+          <div class="goal">
+            <div>出口まで <b id="remaining"></b></div>
+            <div id="checkpoints" aria-hidden="true"></div>
+          </div>
+          <div class="light"><b id="alert"></b><span id="here"></span></div>
+        </div>
+        <div id="dot"></div>
+        <div id="radio" role="status"></div>
+        <div id="ring"><div></div></div>
+        <div id="near" role="status"><small>NEAR MISS</small>間一髪</div>
+        <div id="breath">
+          <div><span id="energy"></span></div>
+          <span id="pace"></span>
+        </div>
+        <div id="stick" aria-label="移動"><i></i></div>
+        <div id="nav">
+          <button id="align" aria-label="矢印の方向へ視点を向ける">
+            <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 8 52 53 32 43 12 53Z" /></svg>
+          </button>
+          <span id="route"></span>
+        </div>
+        <div class="keys">WASD 移動　← → 視点　Q 方向を合わせる</div>
+        <button id="pauseSettings" class="shortcut" tabindex="-1">操作の設定</button
+        ><button id="leave" class="shortcut" tabindex="-1">タイトル</button>
+      </section>
+      <div id="impact" aria-hidden="true" hidden></div>
+      <section id="result" hidden>
+        <div class="terminal">
+          <div class="micro"><i></i> SECTOR 04 <span> ／ </span> <b id="outLevel"></b></div>
+          <h2 id="verdict"></h2>
+          <p id="why"></p>
+          <div class="facts">
+            <span>経過時間<b id="elapsed"></b></span>
+            <span>消灯<b id="count"></b></span>
+            <span>間一髪<b id="saves"></b></span>
+          </div>
+          <div id="line"></div>
+          <p id="pb"></p>
+          <div class="choices">
+            <button id="back">タイトル</button><button class="primary" id="retry">もう一度 <b>→</b></button>
+          </div>
+        </div>
+      </section>
+    </main>
+    <dialog id="options" aria-labelledby="tweaks">
+      <form method="dialog">
+        <div class="micro"><i></i> SECTOR 04 <span>／</span> SETTINGS</div>
+        <h2 id="tweaks">操作・演出設定</h2>
+        <label id="tier"
+          >難易度<select name="level">
+            <option value="easy">やさしい</option>
+            <option value="normal">ふつう</option>
+            <option value="hard">むずかしい</option>
+          </select></label
+        >
+        <label class="slide"
+          >視点感度 <output></output><input type="range" min="30" max="300" step="5" name="sensitivity"
+        /></label>
+        <label
+          >歩行時の揺れ<select name="bob">
+            <option value="0">オフ</option>
+            <option value="0.5">弱</option>
+            <option value="1">標準</option>
+          </select></label
+        >
+        <label>上下の視点を反転<input type="checkbox" name="invert" /></label>
+        <label>右手でスティックを操作<input type="checkbox" name="left" /></label>
+        <label>点滅・驚かせる演出を弱める<input type="checkbox" name="soft" /></label>
+        <button type="submit" class="primary">決定</button>
+      </form>
+    </dialog>
+    <script type="module" src="./blackout.js"></script>
+  </body>
+</html>

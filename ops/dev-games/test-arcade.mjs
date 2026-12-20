@@ -7,6 +7,46 @@ import { preview, enginePaths, spatial } from './serve.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const tests = {
+  async 'sector-04'({ p, touch, press, pause }) {
+    // Fixed light cycle and near spawn, with normal input, rendering,
+    // collision and capture logic. The DEV fixture has no network records.
+    p.setDefaultTimeout(49000);
+    await p.locator('#start:enabled').waitFor();
+    await press('[data-difficulty=hard]');
+    await press('#settings');
+    await p.locator('input[name=sensitivity]').fill('135');
+    await press('#options .primary');
+    await p.waitForFunction(() => !document.getElementById('options').open);
+    await p.evaluate(() => {
+      Math.random = () => 0.001;
+    });
+    await press('#start');
+    const stick = await p.locator('#stick').boundingBox();
+    const x = stick.x + stick.width * 0.14;
+    const y = stick.y + stick.height / 2;
+    if (touch) {
+      const cdp = await p.context().newCDPSession(p);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+      await p.waitForFunction(() => document.getElementById('here').innerText.includes('廊下'));
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await cdp.detach();
+    } else {
+      await p.keyboard.down('a');
+      await p.waitForFunction(() => document.getElementById('here').innerText.includes('廊下'));
+      await p.keyboard.up('a');
+    }
+    await p.locator('#result').waitFor();
+    assert.equal(await p.locator('#verdict').textContent(), '捕食された');
+    assert.equal(
+      await p.evaluate(() => JSON.parse(localStorage.getItem('asobiroom.sector04.escapes.v1')).hard.attempts),
+      1,
+    );
+    await press('#retry');
+    await pause();
+    await press('#align');
+    assert.match(await p.locator('#here').textContent(), /01.*安全室/);
+    assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('sector04-blackout')).sensitivity), 135);
+  },
   async 'trick-shot-room'({ p, press, pause }) {
     const key = 'trick-shot-room-hanger-01-v1';
     const read = () => p.evaluate((k) => JSON.parse(localStorage.getItem(k)), key);

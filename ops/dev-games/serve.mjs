@@ -13,6 +13,7 @@ export const choices = {
   'sky-stack': 'SKY STACK',
   'medal-pusher': 'MEDAL PUSHER',
   'trick-shot-room': 'HANGER TOSS 練習スタジオ',
+  'sector-04': '隔離区画 04　消灯区画',
 };
 const modules = new Set([...Object.keys(choices), 'jackpot', 'arcade']);
 const shell = new Set([
@@ -78,7 +79,8 @@ export async function preview(port = 0) {
         path.startsWith(root) &&
         (/^hanger-toss\/[a-z-]+\.(js|css)$/.test(key) ||
           key === 'bowling/cannon-es.js' ||
-          key === 'billiards/vendor/three.module.min.js')
+          key === 'billiards/vendor/three.module.min.js' ||
+          key === 'billiards/vendor/three.core.min.js')
       )
         file = '../../' + key;
       if (path.startsWith(root + 'labs/')) {
