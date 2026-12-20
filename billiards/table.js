@@ -227,8 +227,9 @@ export function buildTable(scene) {
     band.box(0x5587ab, -w - 0.162, 0.137, z, 0.053, 0.009, 0.053, angle);
   }
   base.finish(scene, new T.MeshStandardMaterial({ roughness: 0.65 }));
-  wood.finish(scene, new T.MeshStandardMaterial({ map: makeWood(), roughness: 0.32 }));
+  const rails = wood.finish(scene, new T.MeshStandardMaterial({ map: makeWood(), roughness: 0.32 }));
   band.finish(scene, new T.MeshStandardMaterial({ roughness: 0.96, side: T.DoubleSide }));
   metal.finish(scene, new T.MeshStandardMaterial({ metalness: 0.39, roughness: 0.31 }));
   leather.finish(scene, new T.MeshStandardMaterial({ roughness: 0.86, side: T.DoubleSide }));
+  return { baize, rails };
 }

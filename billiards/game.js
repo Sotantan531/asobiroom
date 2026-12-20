@@ -4,7 +4,7 @@ import { PoolAudio } from './audio.js?v=20261220';
 import { cpuPlan, choosePocketForBall, targetCueAngle } from './planner.js?v=20261220';
 import { ShotFilm } from './motion.js?v=20261220';
 import { controls } from './controls.js?v=20261220';
-import { PoolView } from './view.js?v=20261220';
+import { PoolView } from './view.js?v=20261220b';
 import {
   $,
   cameras,

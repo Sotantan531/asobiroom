@@ -1,8 +1,8 @@
-// Project the same metre-scale table, poses and cue if WebGL2 isn't
-// available, or while the browser restores a lost GPU context.
+// Last-resort projection for browsers that disable both WebGL2 and
+// pixel access to the locally painted atlases.
 import { TABLE, POCKETS, COLORS, POCKET_SPEC } from './physics.js?v=20261220';
 import { clothOutline, pocketOutline, pocketMetalLip } from './plan.js?v=20261220';
-import { lineOfCue } from './club.js?v=20261220';
+import { lineOfCue } from './club.js?v=20261220b';
 
 export function software(ctx, lens, data) {
   const w = TABLE.halfW,

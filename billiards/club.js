@@ -1,7 +1,7 @@
 import * as T from './vendor/three.module.min.js';
-import { buildTable } from './table.js?v=20261220';
+import { buildTable } from './table.js?v=20261220b';
 import { buildLounge } from './lounge.js?v=20261220';
-import { makeSet, makeCue } from './equipment.js?v=20261220';
+import { makeSet, makeCue } from './equipment.js?v=20261220b';
 import { TABLE, R } from './physics.js?v=20261220';
 
 const stem = new T.Vector3(0, 1, 0),
@@ -33,34 +33,50 @@ export function lineOfCue(data) {
     direction: dir,
   };
 }
-export class Club {
-  constructor(canvas, gl) {
-    this.scene = new T.Scene();
-    this.scene.background = new T.Color(0x101718);
-    this.renderer = new T.WebGLRenderer({
+// A privacy setting may reject getContext with an exception instead
+// of returning null. Build the room independently of that decision.
+function createRenderer(canvas) {
+  try {
+    const gl = canvas.getContext('webgl2', { alpha: false, antialias: true, powerPreference: 'high-performance' });
+    if (!gl) return null;
+    const renderer = new T.WebGLRenderer({
       canvas,
       context: gl,
       antialias: true,
       alpha: false,
       powerPreference: 'high-performance',
     });
-    this.renderer.outputColorSpace = T.SRGBColorSpace;
+    renderer.outputColorSpace = T.SRGBColorSpace;
+    return renderer;
+  } catch {
+    return null;
+  }
+}
+
+export class Club {
+  constructor(canvas) {
+    this.scene = new T.Scene();
+    this.scene.background = new T.Color(0x101718);
+    this.renderer = createRenderer(canvas);
     const sky = new T.HemisphereLight(0xfff7e5, 0x6c9390, 1.48);
     const key = new T.DirectionalLight(0xffe7c3, 1.34);
     key.position.set(-3, 7.4, 3.1);
     const rim = new T.DirectionalLight(0xb6dfff, 1.05);
     rim.position.set(4, 3, -5);
     this.scene.add(sky, key, rim);
-    this.fixtures = buildLounge(this.scene);
-    buildTable(this.scene);
-    this.apply = makeSet(this.scene);
+    this.room = new T.Group();
+    this.scene.add(this.room);
+    // Occlude the floor and far wall before shading their texels.
+    this.table = buildTable(this.room);
+    this.fixtures = buildLounge(this.room);
+    this.set = makeSet(this.scene);
     this.cue = makeCue(this.scene);
   }
   resize(w, h, dpr) {
-    this.renderer.setDrawingBufferSize(w, h, dpr);
+    this.renderer?.setDrawingBufferSize(w, h, dpr);
   }
-  render(data, camera) {
-    this.apply(data.pose);
+  pose(data, camera) {
+    this.set.update(data.pose);
     const stick = lineOfCue(data);
     this.cue.visible = !!stick;
     if (stick) {
@@ -68,6 +84,5 @@ export class Club {
       this.cue.quaternion.setFromUnitVectors(stem, stick.direction);
     }
     this.fixtures.visible = camera.position.y < 2.41;
-    this.renderer.render(this.scene, camera);
   }
 }

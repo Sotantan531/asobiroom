@@ -93,9 +93,10 @@ export function makeSet(scene) {
     'number',
     new T.InstancedBufferAttribute(new Float32Array(Array.from({ length: 16 }, (_, i) => i)), 1),
   );
+  const sheet = paintSet();
   const balls = new T.InstancedMesh(
     g,
-    new T.ShaderMaterial({ ...veneer, uniforms: { sheet: { value: paintSet() } } }),
+    new T.ShaderMaterial({ ...veneer, uniforms: { sheet: { value: sheet } } }),
     16,
   );
   const gradient = map(96, 96, (a) => {
@@ -124,7 +125,7 @@ export function makeSet(scene) {
   }
   const model = new T.Matrix4(),
     off = new T.Matrix4().makeTranslation(0, -7, 0);
-  return (pose) => {
+  function update(pose) {
     for (const b of pose) {
       if (!b.visible) {
         balls.setMatrixAt(b.id, off);
@@ -137,7 +138,8 @@ export function makeSet(scene) {
     }
     balls.instanceMatrix.needsUpdate = true;
     shadow.instanceMatrix.needsUpdate = true;
-  };
+  }
+  return { update, sheet, shadow };
 }
 
 export function makeCue(scene) {
