@@ -57,3 +57,11 @@ CHROMIUM=/usr/bin/chromium node ops/dev-games/test-story.mjs
 - `vault.js`、`sprites.js`、`combat.js` で迷宮、騎士、敵、攻撃、冒険結果のカードを描画。`minstrel.js` は探索曲・戦闘曲と行動ごとの効果音です。共通の `jackpot/` と `life-jackpot/` の部品を利用します。
 - 行動と反撃は最初にまとめて判定します。途中でページを閉じても出目や戦利品は再抽選されません。装備、各手の効果と敵の反撃は「冒険の記録」で確認できます。
 - 進行テストは `node ops/dev-games/test-adventure.mjs` と `CHROMIUM=/usr/bin/chromium node ops/dev-games/test-cabinets.mjs dungeon-jackpot` です。
+
+## SKY STACK
+
+公開試作 `dev/sky-stack` の `6838cd9` をもとにした縦積みゲーム。入口は `/dev/refresh/labs/sky-stack/` です。記録は元のキー `sky-stack-v1` と同じ形式で直近50件を保持します。ブラウザの保存先は配信元ごとに別です。
+
+- `floors.js` は前のブロックの中心と移動時刻から位置・誤差・切断片の大きさを計算します。角速度やカメラの移動は判定と独立。最後の一手では画面下のスライダーで押した時刻と成功の中心を見比べられます。
+- `horizon.js` と `tower.js` は空、建物、気球、塔、発光と切断片の描画を担当します。`stratus.js` の楽曲と効果音を、共通の `arcade/hall.js`、`jackpot/band.js` から再生します。
+- `node ops/dev-games/test-sky.mjs` で判定と速度、`CHROMIUM=/usr/bin/chromium node ops/dev-games/test-arcade.mjs sky-stack` で旧記録、一時停止、プレイ、リザルト、巻き戻しと再挑戦を検証できます。

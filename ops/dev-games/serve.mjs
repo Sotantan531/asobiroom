@@ -10,8 +10,9 @@ export const choices = {
   'life-jackpot': '人生スロット',
   'baseball-jackpot': 'BASEBALL JACKPOT',
   'dungeon-jackpot': 'ダンジョン・ジャックポット',
+  'sky-stack': 'SKY STACK',
 };
-const modules = new Set([...Object.keys(choices), 'jackpot']);
+const modules = new Set([...Object.keys(choices), 'jackpot', 'arcade']);
 const shell = new Set([
   'asobi-runtime.js',
   'asobi-stage.css',
