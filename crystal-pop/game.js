@@ -1,4 +1,5 @@
 'use strict';
+const playClock = globalThis.AsobiRoom?.clock ?? globalThis;
 const $ = selector => document.querySelector(selector);
 const canvas = $('#board'), ctx = canvas.getContext('2d');
 const { palette, jewel } = crystalArt;
@@ -13,10 +14,10 @@ let lastAction = 0, clockStart = 0, frozen = 0, waitState;
 let raf = 0, wakeTimer, deadlineTimer, toastTimer;
 
 // Every animation and engine phase uses the same pause-aware game clock.
-const time = () => paused ? frozen : performance.now() - clockStart;
+const time = () => paused ? frozen : playClock.performance.now() - clockStart;
 function scheduleWait() {
   if (!waitState || paused) return;
-  waitState.timer = setTimeout(() => {
+  waitState.timer = playClock.setTimeout(() => {
     const { resolve } = waitState;
     waitState = null;
     resolve();
@@ -29,13 +30,13 @@ function wait(ms) {
   });
 }
 function resetEffects() {
-  clearTimeout(wakeTimer);
-  clearTimeout(deadlineTimer);
-  clearTimeout(toastTimer);
-  cancelAnimationFrame(raf);
+  playClock.clearTimeout(wakeTimer);
+  playClock.clearTimeout(deadlineTimer);
+  playClock.clearTimeout(toastTimer);
+  playClock.cancelAnimationFrame(raf);
   raf = 0;
   if (waitState) {
-    clearTimeout(waitState.timer);
+    playClock.clearTimeout(waitState.timer);
     waitState.resolve();
     waitState = null;
   }
@@ -52,11 +53,11 @@ function resetEffects() {
 function toast(text) {
   $('#toast').textContent = text;
   $('#toast').classList.add('show');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => $('#toast').classList.remove('show'), 1550);
+  playClock.clearTimeout(toastTimer);
+  toastTimer = playClock.setTimeout(() => $('#toast').classList.remove('show'), 1550);
 }
 function updateTime() {
-  clearTimeout(deadlineTimer);
+  playClock.clearTimeout(deadlineTimer);
   const hard = game.mode === 'hard';
   const ms = Math.max(0, 90000 - time()), sec = Math.ceil(ms / 1000);
   $('#time').textContent = hard ? sec + 's' : '—';
@@ -66,7 +67,7 @@ function updateTime() {
     if (!game.busy) { game.dead = true; game.reason = '時間切れ！'; finish(); }
     return;
   }
-  deadlineTimer = setTimeout(updateTime, ms - (sec - 1) * 1000 + 1);
+  deadlineTimer = playClock.setTimeout(updateTime, ms - (sec - 1) * 1000 + 1);
 }
 function hud() {
   const left = game.remainingObjectives();
@@ -256,8 +257,8 @@ function draw(t) {
   ctx.restore();
 }
 function requestDraw() {
-  clearTimeout(wakeTimer);
-  if (!raf && playing && !paused) raf = requestAnimationFrame(frame);
+  playClock.clearTimeout(wakeTimer);
+  if (!raf && playing && !paused) raf = playClock.requestAnimationFrame(frame);
 }
 function frame() {
   raf = 0;
@@ -266,8 +267,8 @@ function frame() {
   draw(t);
   if (swapAnim || fallAnim || particles.length || beams.length || rings.length || recoil || labels.length) requestDraw();
   else if (!reduced && (hint || game.board.some(p => p?.slime || p?.special==='rainbow'))) {
-    wakeTimer = setTimeout(requestDraw, 44);
-  } else if (!hint && !game.busy) wakeTimer = setTimeout(requestDraw, Math.max(1,5001-(t-lastAction)));
+    wakeTimer = playClock.setTimeout(requestDraw, 44);
+  } else if (!hint && !game.busy) wakeTimer = playClock.setTimeout(requestDraw, Math.max(1,5001-(t-lastAction)));
 }
 function drawLesson() {
   const c = $('#sample').getContext('2d');
@@ -383,7 +384,7 @@ function start(mode) {
   resetEffects();
   game = new CrystalGame(mode);
   window.asobiActivity?.play('crystal-pop');
-  playing=true; paused=false; clockStart=performance.now();
+  playing=true; paused=false; clockStart=playClock.performance.now();
   showPanel('');
   $('#modeTag').textContent=mode.toUpperCase();
   $('#status').textContent='隣の宝石へスワイプ、または2つを順にタップ。5秒待つとヒントが光るよ。';
@@ -395,8 +396,8 @@ function start(mode) {
 function finish() {
   if (!playing) return;
   playing=false;
-  clearTimeout(deadlineTimer);
-  clearTimeout(wakeTimer);
+  playClock.clearTimeout(deadlineTimer);
+  playClock.clearTimeout(wakeTimer);
   draw(time());
   if (game.won) window.asobiPlayer?.record('crystal-pop','clear');
   showPanel('result');
@@ -423,12 +424,12 @@ function setPause(value) {
   down=null;
   if (value) {
     frozen=time();
-    if (waitState) clearTimeout(waitState.timer);
+    if (waitState) playClock.clearTimeout(waitState.timer);
     comboAnim?.pause();
     crystalAudio.stop();
-    clearTimeout(wakeTimer);
-    clearTimeout(deadlineTimer);
-  } else clockStart=performance.now()-frozen;
+    playClock.clearTimeout(wakeTimer);
+    playClock.clearTimeout(deadlineTimer);
+  } else clockStart=playClock.performance.now()-frozen;
   paused=value;
   showPanel(paused?'paused':'');
   if (paused) $('#resume').focus({preventScroll:true});
@@ -534,3 +535,5 @@ document.addEventListener('visibilitychange',()=>{
   }
 });
 toMenu();
+
+globalThis.AsobiRoom?.connect({ active: () => playing });

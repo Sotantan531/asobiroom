@@ -1,7 +1,8 @@
 /* One clock for the glass marimba, cascade harmonies and short impacts.
    A round owns its mix bus, so even a scheduled fanfare can be muted instantly. */
 const crystalAudio = (() => {
-  let ctx, bus, enabled = true, music = false, beat = 0, next = 0, timer;
+const musicClock = globalThis.AsobiRoom?.clock ?? globalThis;
+  let ctx, bus, melody, enabled = true, music = false, beat = 0, next = 0, timer;
   const scale = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
   const pitch = n => 261.626 * 2 ** (n / 12);
   function connect() {
@@ -12,12 +13,15 @@ const crystalAudio = (() => {
       if (!bus) {
         bus = ctx.createGain();
         bus.gain.value = .82;
-        bus.connect(ctx.destination);
+        bus.connect(globalThis.AsobiRoom?.output(ctx, 'effects') ?? ctx.destination);
+        melody = ctx.createGain();
+        melody.gain.value = .82;
+        melody.connect(globalThis.AsobiRoom?.output(ctx, 'music') ?? ctx.destination);
       }
       return true;
     } catch { return false; }
   }
-  function play(hz, duration, volume, delay = 0, shape = 'sine', glide = 1) {
+  function play(hz, duration, volume, delay = 0, shape = 'sine', glide = 1, destination = bus) {
     if (!bus) return;
     const t = ctx.currentTime + delay;
     const node = ctx.createOscillator(), env = ctx.createGain();
@@ -27,7 +31,7 @@ const crystalAudio = (() => {
     env.gain.setValueAtTime(.0001, t);
     env.gain.linearRampToValueAtTime(volume, t + .006);
     env.gain.exponentialRampToValueAtTime(.0001, t + duration);
-    node.connect(env).connect(bus);
+    node.connect(env).connect(destination);
     node.start(t);
     node.stop(t + duration + .01);
   }
@@ -37,21 +41,23 @@ const crystalAudio = (() => {
     next = Math.max(now, next);
     while (next < now + .14) {
       const root = [0, -3, -7, -5][Math.floor(beat / 8) % 4];
-      if (beat % 4 === 0) play(pitch(root - 12), .9, .041, next - now);
+      if (beat % 4 === 0) play(pitch(root - 12), .9, .041, next - now, 'sine', 1, melody);
       const note = [7, null, 14, 12, null, 19, null, 14][beat % 8];
-      if (note !== null) play(pitch(root + note), .46, .014, next - now);
+      if (note !== null) play(pitch(root + note), .46, .014, next - now, 'sine', 1, melody);
       next += .3;
       beat++;
     }
   }
   function stop() {
-    clearInterval(timer);
+    musicClock.clearInterval(timer);
     music = false;
     if (!bus) return;
-    const previous = bus;
+    const previous = bus, phrase = melody;
+    melody = null;
+    phrase.gain.setTargetAtTime(0, ctx.currentTime, .009);
     bus = null;
     previous.gain.setTargetAtTime(0, ctx.currentTime, .009);
-    setTimeout(() => previous.disconnect(), 85);
+    setTimeout(() => { previous.disconnect(); phrase.disconnect(); }, 85);
   }
   function start() {
     stop();
@@ -60,7 +66,7 @@ const crystalAudio = (() => {
     music = true;
     next = ctx.currentTime + .08;
     schedule();
-    timer = setInterval(schedule, 90);
+    timer = musicClock.setInterval(schedule, 90);
   }
   function chime(combo, power, kind) {
     if (!bus) return;
