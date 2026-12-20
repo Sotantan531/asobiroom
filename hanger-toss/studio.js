@@ -2,8 +2,8 @@ import { meshTools, disposeModel } from '../asobi-mesh.js?v=20261220';
 import { textures } from './textiles.js?v=20261220';
 import { furnish } from './rooms.js?v=20261220';
 import { coatHanger, coatRack } from './props.js?v=20261220';
-import { drawing } from './drawing.js?v=20261220';
-import { lens } from './lens.js?v=20261220';
+import { RoomView } from './drawing.js?v=20261220b';
+import { lens } from './lens.js?v=20261220b';
 import { LIMIT } from './simulation.js?v=20261220';
 
 export function studio(T, sim, { glCanvas, flatCanvas, onChange }) {
@@ -12,58 +12,55 @@ export function studio(T, sim, { glCanvas, flatCanvas, onChange }) {
   const touch = matchMedia('(pointer:coarse)').matches;
   const scene = new T.Scene(),
     stage = new T.Group();
-  const flat = drawing(T, flatCanvas, focus);
+  let flat = null;
   const keep = new Set();
   const Batch = meshTools(T);
   let gl = null,
     gpu = false,
-    tex = null,
-    sun,
     room,
     cutaway;
   let mode = 'play',
     port,
-    extra = 0,
     heading = null,
     dpr = 1;
-  const context = glCanvas.getContext('webgl2', {
-    alpha: false,
-    antialias: true,
-    powerPreference: 'high-performance',
-  });
-  if (context) {
-    try {
+  try {
+    const context = glCanvas.getContext('webgl2', {
+      alpha: false,
+      antialias: true,
+      powerPreference: 'high-performance',
+    });
+    if (context) {
       gl = new T.WebGLRenderer({ canvas: glCanvas, context, antialias: true, alpha: false });
       gl.outputColorSpace = T.SRGBColorSpace;
       gl.shadowMap.enabled = true;
       gl.shadowMap.type = T.PCFSoftShadowMap;
-      scene.background = new T.Color('#f1dfc6');
-      tex = textures(T);
-      for (const map of Object.values(tex)) keep.add(map);
-      scene.environment = tex.reflection;
-      scene.environmentIntensity = 0.61;
-      sun = new T.DirectionalLight('#fff0d4', 2.23);
-      sun.castShadow = true;
-      const size = touch ? 768 : 1280;
-      sun.shadow.mapSize.set(size, size);
-      sun.shadow.normalBias = 0.006;
-      sun.shadow.bias = -0.00014;
-      const fill = new T.DirectionalLight('#c5eaff', 0.59);
-      fill.position.set(1, 2, -3);
-      scene.add(new T.HemisphereLight('#fffdf8', '#b38a68', 1.54), sun, sun.target, fill, stage);
       gpu = true;
-    } catch {
-      gl?.dispose();
-      gl = null;
     }
+  } catch {
+    gl?.dispose();
+    gl = null;
   }
-  const prototype = gpu ? coatHanger(T, Batch, tex.wood) : new T.Group();
+  scene.background = new T.Color('#f1dfc6');
+  const tex = textures(T);
+  for (const map of Object.values(tex)) keep.add(map);
+  scene.environment = tex.reflection;
+  scene.environmentIntensity = 0.61;
+  const sun = new T.DirectionalLight('#fff0d4', 2.23);
+  sun.castShadow = true;
+  const size = touch ? 768 : 1280;
+  sun.shadow.mapSize.set(size, size);
+  sun.shadow.normalBias = 0.006;
+  sun.shadow.bias = -0.00014;
+  const fill = new T.DirectionalLight('#c5eaff', 0.59);
+  fill.position.set(1, 2, -3);
+  scene.add(new T.HemisphereLight('#fffdf8', '#b38a68', 1.54), sun, sun.target, fill, stage);
+  const prototype = coatHanger(T, Batch, tex.wood);
   const hangers = Array.from({ length: LIMIT + 3 }, () => prototype.clone());
   const ready = hangers.at(-1);
-  const rack = gpu ? coatRack(T, Batch) : new T.Group();
+  const rack = coatRack(T, Batch);
   const racks = sim.racks.map((_, i) => {
     const r = i ? rack.clone() : rack;
-    if (i && gpu) {
+    if (i) {
       const paint = r.getObjectByName('lacquer');
       paint.material = paint.material.clone();
     }
@@ -76,7 +73,13 @@ export function studio(T, sim, { glCanvas, flatCanvas, onChange }) {
     gpu = enabled;
     glCanvas.hidden = !gpu;
     flatCanvas.hidden = gpu;
-    if (!gpu) flat.resize(focus.width, focus.height, dpr);
+    if (!gpu) {
+      flat ??= new RoomView(T, flatCanvas);
+      flat.resize(focus.width, focus.height, dpr);
+    } else if (flat) {
+      flat.dispose();
+      flat = null;
+    }
   }
   activate(gpu);
   function lost(e) {
@@ -103,8 +106,7 @@ export function studio(T, sim, { glCanvas, flatCanvas, onChange }) {
   glCanvas.addEventListener('webglcontextrestored', restored);
   function load(data) {
     room = data;
-    flat.invalidate();
-    if (!gl) return;
+    flat?.invalidate();
     disposeModel(stage, keep);
     cutaway = furnish(T, Batch, stage, data, tex, touch);
     const k = Math.max(4, (room.end + 3) * 0.57);
@@ -127,13 +129,11 @@ export function studio(T, sim, { glCanvas, flatCanvas, onChange }) {
     }
     if (!gpu) flat.resize(w, h, dpr);
   }
-  function view(kind, box, roomBelow = 0) {
+  function view(kind, box, margins) {
     mode = kind;
     port = box;
-    extra = roomBelow;
     if (mode === 'menu') focus.menu();
-    else focus.play(extra);
-    flat.invalidate();
+    else focus.play(margins);
   }
   function hero() {
     const distance =
@@ -154,7 +154,6 @@ export function studio(T, sim, { glCanvas, flatCanvas, onChange }) {
     const frame = replay?.pose;
     if (frame) {
       focus.highlight(frame, replay.point, replay.phase);
-      flat.invalidate();
     }
     for (const [i, obj] of racks.entries()) {
       const r = sim.racks[i];
@@ -166,7 +165,7 @@ export function studio(T, sim, { glCanvas, flatCanvas, onChange }) {
       const accent = i === sim.target ? '#ec6337' : i < sim.target ? '#359b7e' : '#60898f';
       if (accent !== obj.userData.accent) {
         obj.userData.accent = accent;
-        if (gl) obj.getObjectByName('lacquer').material.color.set(accent);
+        obj.getObjectByName('lacquer').material.color.set(accent);
       }
     }
     for (let i = 0; i < LIMIT; i++) {
@@ -198,10 +197,22 @@ export function studio(T, sim, { glCanvas, flatCanvas, onChange }) {
       ready.position.copy(sim.START);
       ready.rotation.set(0, heading ? Math.atan2(-heading[1], heading[0]) : -Math.PI / 2, 0);
     }
+    const first = focus.firstPerson && !frame;
+    cutaway(camera.position, first);
     if (gpu) {
-      cutaway(camera.position, focus.firstPerson && !frame);
-      gl.render(scene, camera);
-    } else flat.draw(room, racks, hangers);
+      // A render can overlap the loss of the context before its event fires.
+      const context = gl.getContext();
+      if (!context.isContextLost()) {
+        try {
+          gl.render(scene, camera);
+          return;
+        } catch (error) {
+          if (!context.isContextLost()) throw error;
+        }
+      }
+      activate(false);
+    }
+    flat.draw(scene, camera, stage, hangers, racks, sun, first, menu);
   }
   function dispose() {
     glCanvas.removeEventListener('webglcontextlost', lost);
@@ -209,6 +220,7 @@ export function studio(T, sim, { glCanvas, flatCanvas, onChange }) {
     disposeModel(scene, keep);
     for (const t of keep) t.dispose();
     keep.clear();
+    flat?.dispose();
     gl?.dispose();
   }
   return {

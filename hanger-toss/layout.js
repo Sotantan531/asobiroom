@@ -248,8 +248,10 @@ export function layout(level) {
       hallLights.push(light);
     }
 
-    sideGroup(-1, -1.31, hallLeftMesh, ...hallLeftDecor);
-    sideGroup(1, 1.31, hallRightMesh, ...hallRightDecor);
+    // Cut the wall before the lens reaches the projecting door handles.
+    // The collision boxes above still sit at the full corridor width.
+    sideGroup(-1, -1.12, hallLeftMesh, ...hallLeftDecor);
+    sideGroup(1, 1.12, hallRightMesh, ...hallRightDecor);
     sideGroup(2, 7.2, hallEndMesh);
     sideGroup(0, 3.29, hallCeilingMesh, ...hallLights);
   }

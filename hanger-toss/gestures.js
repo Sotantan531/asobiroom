@@ -11,18 +11,23 @@ export function gestures(sim, ui, { enabled, paint, fire, interact }) {
     drag = null,
     cameraDrag = null,
     aim = null,
-    last = null;
+    last = null,
+    recalled = false;
   let angle = 0,
     force = 140;
   function indicate() {
     const p = aim?.power || 0;
     $('powerFill').style.transform = 'scaleX(' + p / 230 + ')';
     text('strength', p ? '強さ ' + p.toFixed(1) : 'POWER');
-    text('lastShot', last ? '前回 ' + last.power.toFixed(1) : '');
+    text('lastShot', last ? (recalled ? '復元済 ' : '↶ 前回 ') + last.power.toFixed(1) : '');
+    $('lastShot').classList.toggle('loaded', recalled);
     $('lastPower').hidden = !last;
     if (last) $('lastPower').style.left = (last.power * 100) / 230 + '%';
   }
+  // A real swipe has more precision than the two one-decimal dials. Restore
+  // the original vector only on request, never quantize or snap a live shot.
   function manual() {
+    if (recalled && last) return last;
     return { heading: [-Math.sin(deg * angle), Math.cos(deg * angle)], power: force };
   }
   function refresh(lensChanged = false) {
@@ -32,6 +37,7 @@ export function gestures(sim, ui, { enabled, paint, fire, interact }) {
     paint(lensChanged);
   }
   function setDial(a, p) {
+    recalled = false;
     angle = clamp(Math.round(a * 10) * 0.1, -180, 180);
     force = clamp(Math.round(p * 10) * 0.1, 18, 230);
     $('angle').value = String(+angle.toFixed(1));
@@ -54,6 +60,7 @@ export function gestures(sim, ui, { enabled, paint, fire, interact }) {
     refresh(true);
   }
   function restart(resetView) {
+    recalled = false;
     last = null;
     if (resetView) {
       lens.restart(false);
@@ -84,8 +91,10 @@ export function gestures(sim, ui, { enabled, paint, fire, interact }) {
   }
   function send(shot) {
     if (enabled() && shot && fire(shot)) {
-      last = shot;
+      const same = shot === last;
+      last = { power: shot.power, heading: shot.heading.slice() };
       setDial(Math.atan2(-shot.heading[0], shot.heading[1]) / deg, shot.power);
+      recalled = same;
     }
     refresh();
   }
@@ -184,6 +193,13 @@ export function gestures(sim, ui, { enabled, paint, fire, interact }) {
     if (mode !== 'fine') change('fine');
     else refresh();
   }
+  $('lastShot').onclick = () => {
+    if (!last || !enabled() || drag || pointers.size) return;
+    interact();
+    setDial(Math.atan2(-last.heading[0], last.heading[1]) / deg, last.power);
+    recalled = true;
+    change('fine');
+  };
   $('left').onclick = () => adjust(-0.5, 0);
   $('right').onclick = () => adjust(0.5, 0);
   $('softer').onclick = () => adjust(0, -0.1);
@@ -192,11 +208,13 @@ export function gestures(sim, ui, { enabled, paint, fire, interact }) {
     const input = $(id);
     input.oninput = () => {
       if (!Number.isFinite(input.valueAsNumber)) return;
+      recalled = false;
       if (id === 'angle') angle = clamp(input.valueAsNumber, -180, 180);
       else force = clamp(input.valueAsNumber, 18, 230);
       refresh();
     };
     input.onchange = input.onblur = () => {
+      if (recalled) return;
       setDial(angle, force);
       refresh();
     };
@@ -206,6 +224,7 @@ export function gestures(sim, ui, { enabled, paint, fire, interact }) {
   };
   addEventListener('keydown', (e) => {
     if (!enabled() || drag || e.target.matches('input') || e.altKey || e.metaKey || e.ctrlKey) return;
+    if (e.code === 'Space' && e.target === $('lastShot')) return;
     const step = e.shiftKey ? 10 : 1;
     const controls = { ArrowUp: [0, 0.1], ArrowDown: [0, -0.1], ArrowLeft: [-0.5, 0], ArrowRight: [0.5, 0] };
     const delta = controls[e.code];
@@ -233,7 +252,9 @@ export function gestures(sim, ui, { enabled, paint, fire, interact }) {
           : drag
             ? '長さで強さを調整 · 離して投げる'
             : mode === 'fine'
-              ? '角度 0° は正面 · 左が −、右が ＋'
+              ? recalled
+                ? '前回の角度と強さ · ±で微調整'
+                : '角度 0° は正面 · 左が −、右が ＋'
               : '飛ばしたい方向にスワイプ · 長いほど強く',
     );
   }

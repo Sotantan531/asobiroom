@@ -58,4 +58,19 @@ export class Clip {
       rodX: mix(d[i + 7], d[j + 7], u),
     };
   }
+  playback(ms, offset, rod) {
+    if (ms >= 1990) return null;
+    // Use the actual 120 Hz recording, including rotation and rack travel.
+    // Briefly hold the frame at first contact, then let the swing play out.
+    const approach = 1 - Math.min(1, ms / 780);
+    const elapsed =
+      ms < 780
+        ? -0.226 * (0.44 * approach + 0.56 * approach * approach)
+        : ms < 895
+          ? 0
+          : 0.475 * Math.pow((ms - 895) / 1095, 1.35);
+    const pose = this.sample(this.contactTime + elapsed);
+    const point = { x: pose.rodX + offset, y: rod.y, z: rod.z };
+    return { pose, point, phase: Math.min(1, ms / 1990), hit: ms >= 780 };
+  }
 }

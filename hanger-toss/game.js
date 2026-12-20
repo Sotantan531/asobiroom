@@ -1,10 +1,10 @@
 import { createSimulation } from './simulation.js?v=20261220';
 import { STEP } from './flight.js?v=20261220';
 import { layout } from './layout.js?v=20261220';
-import { studio } from './studio.js?v=20261220';
+import { studio } from './studio.js?v=20261220b';
 import { effects } from './sparks.js?v=20261220';
 import { soundtrack } from './audio.js?v=20261220';
-import { gestures } from './gestures.js?v=20261220';
+import { gestures } from './gestures.js?v=20261220b';
 import { read, fmt, saveClear, ranking } from './records.js?v=20261220';
 import { $, text, press, panels } from './panels.js?v=20261220';
 
@@ -56,11 +56,30 @@ export function game(T, C) {
   function later() {
     if (!frame && !disposed && !document.hidden) frame = requestAnimationFrame(update);
   }
+  // Use the actual controls (including safe areas and local font metrics).
+  // Read layout only on lens or HUD changes, never on each physics tick.
+  const timer = app.querySelector('.timebox');
+  const power = app.querySelector('.power');
+  function playMargins() {
+    const height = app.clientHeight;
+    const narrow = height <= 610 && app.clientWidth >= 520;
+    const challenge = $('challenge').getBoundingClientRect();
+    const timerBox = timer.getBoundingClientRect();
+    const top = Math.max(challenge.bottom + 21, narrow ? timerBox.top + 15 : timerBox.bottom + 6);
+    let edge = power;
+    if (!$('finePanel').hidden) edge = $('finePanel');
+    else if (!$('camExtra').hidden) edge = $('camExtra');
+    const edgeBox = edge.getBoundingClientRect();
+    // The landscape meter gains a second row after the first throw. Keep
+    // that space clear from the beginning, so the next aim stays aligned.
+    const controlTop = narrow && edge === power ? Math.min(edgeBox.top, edgeBox.bottom - 62) : edgeBox.top;
+    return { top, bottom: height - controlTop + 8 };
+  }
   function paint(lensChanged = false) {
     if (lensChanged && page !== 'boot' && page !== 'cinema') {
       const kind = page === 'menu' ? 'menu' : 'play';
-      const extra = page === 'play' && controls.fine ? (app.offsetHeight > 500 ? 72 : 48) : 0;
-      ui.view(kind, $('heroPort').getBoundingClientRect(), extra);
+      const margins = page === 'play' ? playMargins() : undefined;
+      ui.view(kind, kind === 'menu' ? $('heroPort').getBoundingClientRect() : null, margins);
     }
     changed = true;
     later();
@@ -232,22 +251,9 @@ export function game(T, C) {
     const { clip, offset, began } = highlight;
     const ms = now - began - (skipIntro ? 0 : 480);
     if (ms < 0) return null;
-    if (ms >= 1990) {
-      show('end');
-      return null;
-    }
-    // Use the actual 120 Hz recording, including rotation and rack travel.
-    // Briefly hold the frame at first contact, then let the swing play out.
-    const approach = 1 - Math.min(1, ms / 780);
-    const elapsed =
-      ms < 780
-        ? -0.226 * (0.44 * approach + 0.56 * approach * approach)
-        : ms < 895
-          ? 0
-          : 0.475 * Math.pow((ms - 895) / 1095, 1.35);
-    const pose = clip.sample(clip.contactTime + elapsed);
-    const point = { x: pose.rodX + offset, y: sim.ROD.y, z: sim.ROD.z };
-    return { pose, point, phase: Math.min(1, ms / 1990), hit: ms >= 780 };
+    const frame = clip.playback(ms, offset, sim.ROD);
+    if (!frame) show('end');
+    return frame;
   }
   function advance(now) {
     shotTime = now;

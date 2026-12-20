@@ -744,6 +744,19 @@ input[type='range'] {
   font: 850 12px var(--display);
   white-space: nowrap;
 }
+#lastShot {
+  background: #ffffff17;
+  border: 1px solid #82b6ab;
+  color: #fff8dd;
+  border-radius: 11px;
+  padding: 0 10px;
+  margin: -9px -12px -9px 0;
+  min-height: 32px;
+}
+#lastShot.loaded {
+  background: #ffdc80;
+  color: #123d37;
+}
 #lastShot:empty {
   display: none;
 }
@@ -1159,10 +1172,10 @@ input[type='range'] {
     min-height: 44px;
   }
   #challenge {
-    top: 69px;
+    top: 79px;
   }
   .live {
-    top: calc(var(--bar) + 108px);
+    top: calc(var(--bar) + 117px);
   }
   .controls {
     gap: 5px;
@@ -1370,6 +1383,9 @@ input[type='range'] {
     min-height: 34px;
     padding: 6px 10px;
   }
+}
+/* The shot still needs room when the numeric controls are open. */
+@media (max-height: 610px) and (min-width: 520px) {
   .stats {
     inset: var(--bar) var(--safe-x) auto;
   }
@@ -1446,11 +1462,18 @@ input[type='range'] {
     flex-wrap: wrap;
     gap: 4px 7px;
   }
+  #hud:has(#finePanel:not([hidden])) .power {
+    width: clamp(82px, calc(50% - var(--safe-x) - 212px), 26vw);
+    padding-inline: 5px;
+  }
   #strength,
   #lastShot {
     font-size: 10px;
   }
   #lastShot {
+    padding: 0 1px;
+    margin: 0;
+    min-height: 30px;
     flex: 1 0 100%;
     text-align: center;
   }
@@ -1474,7 +1497,34 @@ input[type='range'] {
     margin-top: 0;
   }
 }
-@media (max-height: 500px) and (max-width: 755px) {
+@media (max-height: 610px) and (min-width: 520px) and (max-width: 630px) {
+  #hud:has(#finePanel:not([hidden])) .power .meter {
+    flex: 1 0 100%;
+  }
+  #hud .sight {
+    padding-inline: 6px;
+    gap: 5px;
+  }
+  #hud .dial div {
+    gap: 2px;
+  }
+  #hud .dial input {
+    width: 48px;
+    padding-inline: 1px;
+    font-size: 13px;
+  }
+  #hud .dial button {
+    min-width: 31px;
+    width: 31px;
+    padding: 0;
+  }
+  #hud #cast {
+    min-width: 56px;
+    padding-inline: 5px;
+    font-size: 13px;
+  }
+}
+@media (max-height: 610px) and (max-width: 755px) and (min-width: 520px) {
   #app #favorite {
     display: none;
   }
@@ -1627,15 +1677,19 @@ input[type='range'] {
   .paper .levelcard {
     padding: 3px 6px;
   }
-  #fallbackNote {
-    bottom: calc(var(--safe-b) + 58px);
-  }
   .panel .rules b {
     display: block;
   }
   #detail .rules b {
     display: block;
     font-size: 12px;
+  }
+}
+@media (max-height: 610px) and (min-width: 520px) {
+  #fallbackNote {
+    left: var(--safe-x);
+    top: calc(var(--bar) + 74px);
+    bottom: auto;
   }
 }
 @media (max-height: 345px) {

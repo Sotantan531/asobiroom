@@ -31,7 +31,7 @@
     </script>
     <meta name="theme-color" content="#123f3a" />
     <link rel="stylesheet" href="/asobi-brand.css?v=45282e8502f0" />
-    <link rel="stylesheet" href="./style.css?v=20261220" />
+    <link rel="stylesheet" href="./style.css?v=20261220b" />
     <script>
       try {
         document.documentElement.dataset.theme = localStorage.getItem('asobiroom-theme') || '';
@@ -154,7 +154,7 @@
                   type="number"
                   min="-180"
                   max="180"
-                  step=".5"
+                  step=".1"
                   inputmode="decimal"
                   value="0"
                 /><button id="right" aria-label="右へ0.5度">＋</button>
@@ -183,7 +183,7 @@
               <div id="powerFill"></div>
               <i id="lastPower" hidden></i>
             </div>
-            <span id="lastShot"></span>
+            <button id="lastShot" title="前回の角度と強さを読み込む" aria-label="前回の角度と強さを読み込む"></button>
           </div>
           <div class="foot">
             <button id="viewMode" aria-pressed="false">一人称</button
@@ -253,6 +253,8 @@
           <div class="rules">
             <b>スワイプ・ドラッグ</b>
             <p>飛ばしたい方向に引いて離します。長いほど強くなります。短いタップは無効です。</p>
+            <b>前回の投球</b>
+            <p>「↶ 前回」で直前の角度と強さを読み込めます。「投げる」で再投、±で調整できます。</p>
             <b>微調整・キーボード</b>
             <p>
               正面は0°。左がマイナス、右がプラスです。左右キーで角度、上下キーで強さを調整。Shiftで大きく変え、Spaceで投げます。
@@ -267,7 +269,7 @@
           </div>
         </div>
       </dialog>
-      <span id="fallbackNote" hidden>簡易描画</span>
+      <span id="fallbackNote" hidden>互換描画</span>
     </main>
     <script src="/asobi-config.js?v=a87cac02b74a"></script>
     <script src="/asobi-player.js?v=perf20261208"></script>
@@ -283,9 +285,13 @@
       const slow = setTimeout(failed, 25000);
       try {
         const [{ game }, T, C] = await Promise.all([
-          import('./game.js?v=20261220'),
-          import('https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js'),
-          import('https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js'),
+          import('./game.js?v=20261220b'),
+          import('https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js').catch(
+            () => import('../billiards/vendor/three.module.min.js'),
+          ),
+          import('https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js').catch(
+            () => import('../bowling/cannon-es.js'),
+          ),
         ]);
         game(T, C);
       } catch (error) {
