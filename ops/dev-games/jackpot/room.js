@@ -546,6 +546,8 @@ export function startRoom(game) {
       audio.tone(494, 0.14, 0.038);
     } else return;
     change();
+    if (phase === 'duel' && s.duel.turn === 0) audio.effect('enter');
+    if (phase === 'ending' && game.finalChord) return game.finalChord(s, { audio, fx, card: $('card') });
     if (phase === 'ending') {
       audio.chord('fever', 0.095);
       fx.burst($('card'), { all: true, level: 3 });

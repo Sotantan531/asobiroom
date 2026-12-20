@@ -9,6 +9,7 @@ export const life = root + 'labs/life-jackpot/';
 export const choices = {
   'life-jackpot': '人生スロット',
   'baseball-jackpot': 'BASEBALL JACKPOT',
+  'dungeon-jackpot': 'ダンジョン・ジャックポット',
 };
 const modules = new Set([...Object.keys(choices), 'jackpot']);
 const shell = new Set([

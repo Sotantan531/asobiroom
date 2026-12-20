@@ -48,3 +48,12 @@ CHROMIUM=/usr/bin/chromium node ops/dev-games/test-story.mjs
 - `batter.js` と `stadium.js` は球場、スイング、打球、捕球、選手カードの描画を担当します。 `organ.js` で球場のオルガン、打音、歓声を組み立てます。
 - 共通の `jackpot/` で進行、音量、入力、保存を管理し、 `life-jackpot/` のリールと抽選を利用します。画面を閉じる前に出目と成績が決まり、スロー再生は抽選も再集計もしません。
 - 予想値や勝敗の検査は `node ops/dev-games/test-baseball.mjs`、PCと縦横のプレイは `CHROMIUM=/usr/bin/chromium node ops/dev-games/test-cabinets.mjs baseball-jackpot` で再現できます。
+
+## ダンジョン・ジャックポット
+
+公開試作 `dev/dungeon-jackpot` の `a34babb` が基です。共有DEV用の入口は `/dev/refresh/labs/dungeon-jackpot/` です。
+
+- `adventure.js` で12階の分岐、装備、回復、戦闘を決定します。HPを上げたときの回復、守護者討伐後の35%回復、防御後の攻撃強化などは以前と同じです。
+- `vault.js`、`sprites.js`、`combat.js` で迷宮、騎士、敵、攻撃、冒険結果のカードを描画。`minstrel.js` は探索曲・戦闘曲と行動ごとの効果音です。共通の `jackpot/` と `life-jackpot/` の部品を利用します。
+- 行動と反撃は最初にまとめて判定します。途中でページを閉じても出目や戦利品は再抽選されません。装備、各手の効果と敵の反撃は「冒険の記録」で確認できます。
+- 進行テストは `node ops/dev-games/test-adventure.mjs` と `CHROMIUM=/usr/bin/chromium node ops/dev-games/test-cabinets.mjs dungeon-jackpot` です。

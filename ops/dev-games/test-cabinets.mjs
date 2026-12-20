@@ -7,7 +7,9 @@ const { url, server } = await preview();
 let browser;
 try {
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined });
-  for (const game of process.argv.slice(2).length ? process.argv.slice(2) : ['baseball-jackpot']) {
+  for (const game of process.argv.slice(2).length
+    ? process.argv.slice(2)
+    : ['baseball-jackpot', 'dungeon-jackpot']) {
     assert.ok(Object.hasOwn(choices, game));
     for (const [width, height] of [
       [390, 844],
