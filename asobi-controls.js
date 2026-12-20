@@ -53,6 +53,24 @@
   const dialog = find('dialog'),
     content = find('.content'),
     footer = find('footer');
+  // A finger held on the board can lift over a newly opened dialog. Some
+  // mobile browsers dispatch that tap to the button now under the finger.
+  // Each panel accepts fresh presses and keyboard/assistive activation.
+  const presses = new Set();
+  dialog.addEventListener('pointerdown', (e) => presses.add(e.pointerId), true);
+  dialog.addEventListener('pointercancel', (e) => presses.delete(e.pointerId), true);
+  dialog.addEventListener(
+    'click',
+    (e) => {
+      if (!e.detail || !window.PointerEvent) return;
+      const matched = e.pointerId > 0 ? presses.delete(e.pointerId) : presses.size > 0;
+      if (!(e.pointerId > 0)) presses.clear();
+      if (matched) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    },
+    true,
+  );
   const visible = (id) => {
     const el = $(id);
     return el && !el.disabled && !el.closest('[hidden],.hidden') && el.style.display !== 'none';
@@ -224,6 +242,7 @@
         .join('')}</div>
         <div class="pairs">${button('mute', 'muted', 'すべて消音', 'soft')}${button('test', 'play', '試しに聴く', 'soft')}</div><button class="native local-sound" data-action="unmute" hidden></button><small class="hint">この端末の全ゲームに適用されます。</small>`;
     }
+    presses.clear();
     content.innerHTML = html;
     footer.innerHTML =
       foot ||
