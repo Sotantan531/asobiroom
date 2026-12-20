@@ -23,7 +23,11 @@
         document.documentElement.dataset.theme = localStorage.getItem('asobiroom-theme') || '';
       } catch {}
     </script>
-  </head>
+  <link rel="stylesheet" href="/asobi-stage.css?v=room1">
+<script src="/asobi-runtime.js?v=room1" data-game="gravity-crash"></script>
+<script defer src="/asobi-guides.js?v=room1"></script>
+<script defer src="/asobi-controls.js?v=room1"></script>
+</head>
   <body data-page="setup">
     <header>
       <a class="brand" href="/" aria-label="asobiroom ホームへ戻る"
@@ -200,7 +204,7 @@
       }, 16000);
       try {
         const [app, T, C] = await Promise.all([
-          import('./game.js?v=20261220c'),
+          import('./game.js?v=20261220room'),
           import('https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js').catch(
             () => import('../billiards/vendor/three.module.min.js'),
           ),

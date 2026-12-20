@@ -1,9 +1,10 @@
+const playClock = globalThis.AsobiRoom?.clock ?? globalThis;
 import { assemble, NORMAL_BASE, NORMAL_NAMES, DECK_COUNT, POST_H, TOP, PITCH } from './assembly.js?v=20261220';
 import { balance, calibration } from './balance.js?v=20261220b';
 import { colors as CSS, buildVenue } from './arena.js?v=20261220b';
 import { software } from './software.js?v=20261220b';
 import { sparks } from './sparks.js?v=20261220';
-import { mixer, SINK_SECONDS } from './sound.js?v=20261220';
+import { mixer, SINK_SECONDS } from './sound.js?v=20261220room';
 import { disposeModel } from '../asobi-mesh.js?v=20261220';
 
 export function game(T, C) {
@@ -150,7 +151,7 @@ export function game(T, C) {
   }
   function show(page) {
     document.body.dataset.page = page;
-    if (page === 'setup' || page === 'result') warmAfter = performance.now() + 550;
+    if (page === 'setup' || page === 'result') warmAfter = playClock.performance.now() + 550;
     scheduleWatchdog();
     $('#loader').hidden = page !== 'prepare';
     $('#cancel').hidden = page !== 'prepare' || !!gcNet;
@@ -627,7 +628,7 @@ export function game(T, C) {
       const stage = assemble(T, C, NORMAL_BASE[variant], variant, seed);
       const checks = balance(C, stage);
       warm = { variant, seed, stage, checks, plan: calibration(checks, variant) };
-    } else warm.plan.advance(t + 5.5, 640);
+    } else warm.plan.advance(performance.now() + 5.5, 640);
   }
   function stageLabel(n) {
     return (
@@ -711,7 +712,7 @@ export function game(T, C) {
       job.ref = torso.b.quaternion.clone();
       return;
     }
-    for (let k = 0, t0 = performance.now(); k < 24 && (k === 0 || performance.now() - t0 < 9); k++) {
+    for (let k = 0, t0 = playClock.performance.now(); k < 24 && (k === 0 || playClock.performance.now() - t0 < 9); k++) {
       world.step(1 / 120);
       job.frames++;
       if (job.frames % 12 === 0) {
@@ -1074,7 +1075,7 @@ export function game(T, C) {
       phase = 'turn';
       freezePhysics();
       resetStill();
-      deadline = performance.now() + 60000;
+      deadline = playClock.performance.now() + 60000;
       time = 60;
       trackStart();
       if (gcNet?.seat === 0 && !gcNetBusy) gcSchedule(0);
@@ -1086,7 +1087,7 @@ export function game(T, C) {
     if (pauseAt !== null || gcNet?.seat === 1) return;
     if (mode === 'lab' || !['turn', 'sink', 'settle', 'safe'].includes(phase)) return;
     const old = Math.ceil(time);
-    time = Math.max(0, (deadline - performance.now()) / 1000);
+    time = Math.max(0, (deadline - playClock.performance.now()) / 1000);
     if (Math.ceil(time) !== old && time < 10 && time > 0) tone(410, 0.06);
     if (time === 0 && phase === 'turn') {
       requestChange();
@@ -1270,7 +1271,7 @@ export function game(T, C) {
     slide = null;
     pip.hidden = true;
     e.preventDefault();
-    suppressTap = performance.now() + 450;
+    suppressTap = playClock.performance.now() + 450;
     if (over) selectPost(over.i);
   });
   function endSlide() {
@@ -1367,7 +1368,7 @@ export function game(T, C) {
   let autoDownRemaining = 0;
   function startSink(i, automatic = false) {
     if (phase !== 'turn' || !posts[i] || posts[i].gone) return;
-    if (!automatic && mode !== 'lab' && performance.now() >= deadline) {
+    if (!automatic && mode !== 'lab' && playClock.performance.now() >= deadline) {
       time = 0;
       requestChange();
       return;
@@ -1725,7 +1726,7 @@ export function game(T, C) {
         side = 1 - side;
         used = 0;
         time = 60;
-        deadline = performance.now() + 60000;
+        deadline = playClock.performance.now() + 60000;
         phase = 'turn';
         cpuDelay = mode === 'cpu' && !isHuman() ? gcCpuProfiles[gcCpuStyle].delay : 0.9;
         refresh();
@@ -1739,11 +1740,11 @@ export function game(T, C) {
   let watchdog = 0,
     lastPaint = 0;
   function scheduleWatchdog() {
-    clearTimeout(watchdog);
+    playClock.clearTimeout(watchdog);
     if (closed || !['play', 'prepare'].includes(document.body.dataset.page) || pauseAt !== null) return;
-    watchdog = setTimeout(() => {
+    watchdog = playClock.setTimeout(() => {
       if (closed || pauseAt !== null) return;
-      const now = performance.now();
+      const now = playClock.performance.now();
       if ((!document.hidden || gcNet?.seat === 0) && now - last >= 40) advance(now);
       scheduleWatchdog();
     }, 47);
@@ -1760,8 +1761,8 @@ export function game(T, C) {
   }
   work.port1.onmessage = () => {
     pending = false;
-    if (closed || pauseAt !== null || (document.hidden && gcNet?.seat !== 0)) return;
-    if (deckGeneration || introPlan) advance(performance.now());
+    if (closed || playClock.paused || pauseAt !== null || (document.hidden && gcNet?.seat !== 0)) return;
+    if (deckGeneration || introPlan) advance(playClock.performance.now());
   };
   function advance(t) {
     if (pending && (deckGeneration || introPlan)) return;
@@ -1816,9 +1817,9 @@ export function game(T, C) {
   }
   function render() {
     if (closed) return;
-    raf = requestAnimationFrame(render);
+    raf = playClock.requestAnimationFrame(render);
     if (document.hidden || pauseAt !== null) return;
-    const t = performance.now(),
+    const t = playClock.performance.now(),
       dt = lastPaint ? clamp((t - lastPaint) / 1000, 0, 0.165) : 0;
     lastPaint = t;
     if (phase === 'setup' || phase === 'ended') warmStandard(t);
@@ -1948,7 +1949,7 @@ export function game(T, C) {
     { passive: false },
   );
   $('#blocks').onclick = (e) => {
-    if (e.detail && performance.now() < suppressTap) return;
+    if (e.detail && playClock.performance.now() < suppressTap) return;
     const b = e.target.closest('[data-i]');
     if (b && !b.disabled) selectPost(Number(b.dataset.i));
   };
@@ -1981,9 +1982,22 @@ export function game(T, C) {
     show('setup');
     gcSetupPreview();
   }
+  globalThis.AsobiRoom?.connect({
+    active: () => ['play', 'prepare'].includes(document.body.dataset.page),
+    online: () => (!!gcNet && !gcNet.finished) || document.body.dataset.page === 'lobby',
+  });
+  document.addEventListener('asobi:menuopen', () => {
+    fpUnlock();
+    fpClear();
+    endSlide();
+  });
+  document.addEventListener('asobi:resume', () => {
+    if (deckGeneration || introPlan) continuePreparation();
+    viewDirty = true;
+  });
   function pause() {
     if (gcNet?.started || pauseAt !== null) return;
-    pauseAt = performance.now();
+    pauseAt = playClock.performance.now();
     sound.hold();
   }
   function openSettings() {
@@ -2002,7 +2016,7 @@ export function game(T, C) {
     if (contextLost) return;
     if (settings.open) settings.close();
     if (pauseAt !== null) {
-      if (deadline) deadline += performance.now() - pauseAt;
+      if (deadline) deadline += playClock.performance.now() - pauseAt;
       pauseAt = null;
       last = 0;
       scheduleWatchdog();
@@ -2064,7 +2078,7 @@ export function game(T, C) {
       fpUnlock();
       fpClear();
       sound.hold();
-      if (!gcNet && ['play', 'prepare'].includes(document.body.dataset.page)) openSettings();
+      if (!gcNet && !playClock.paused && ['play', 'prepare'].includes(document.body.dataset.page)) openSettings();
     } else {
       last = 0;
       viewDirty = true;
@@ -2360,7 +2374,7 @@ export function game(T, C) {
     side = s.side;
     used = s.used;
     time = s.time;
-    deadline = performance.now() + s.time * 1000;
+    deadline = playClock.performance.now() + s.time * 1000;
     physicsRest = ['turn', 'safe', 'change', 'ended'].includes(phase);
     if (side !== prevSide || phase !== 'turn') selected = -1;
     for (let i = 0; i < robot.length; i++) {
@@ -2522,8 +2536,8 @@ export function game(T, C) {
     warm = null;
     work.port1.close();
     work.port2.close();
-    clearTimeout(watchdog);
-    cancelAnimationFrame(raf);
+    playClock.clearTimeout(watchdog);
+    playClock.cancelAnimationFrame(raf);
     observer.disconnect();
     releaseStage();
     venue.destroy();
@@ -2536,5 +2550,5 @@ export function game(T, C) {
   $('#tools').hidden = false;
   $('#start').disabled = false;
   observer.observe($('#stage'));
-  raf = requestAnimationFrame(render);
+  raf = playClock.requestAnimationFrame(render);
 }

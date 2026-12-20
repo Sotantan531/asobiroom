@@ -40,8 +40,8 @@ export function mixer() {
         bed = ac.createGain();
         master.gain.value = volume;
         bed.gain.value = music ? 0.52 : 0;
-        bed.connect(master);
-        master.connect(ac.destination);
+        bed.connect(globalThis.AsobiRoom?.output(ac, 'music', master) ?? master);
+        master.connect((globalThis.AsobiRoom?.output(ac, 'master') ?? ac.destination));
         noise = ac.createBuffer(1, Math.floor(ac.sampleRate * 0.63), ac.sampleRate);
         const samples = noise.getChannelData(0);
         for (let i = 0; i < samples.length; i++) samples[i] = 2 * Math.random() - 1;
@@ -64,7 +64,7 @@ export function mixer() {
     g.gain.exponentialRampToValueAtTime(0.0001, t + d);
     src.connect(filter);
     filter.connect(g);
-    g.connect(master);
+    g.connect(globalThis.AsobiRoom?.output(ac, 'effects', master) ?? master);
     src.onended = () => {
       src.disconnect();
       g.disconnect();
@@ -101,7 +101,7 @@ export function mixer() {
         wg = ac.createGain();
       g.gain.setValueAtTime(0.0001, t);
       g.gain.exponentialRampToValueAtTime(many ? 0.24 : 0.2, t + 0.045);
-      g.connect(master);
+      g.connect(globalThis.AsobiRoom?.output(ac, 'effects', master) ?? master);
       lp.type = 'lowpass';
       lp.frequency.setValueAtTime(1150, t);
       lp.frequency.exponentialRampToValueAtTime(290, t + d);
@@ -153,7 +153,7 @@ export function mixer() {
       g.gain.exponentialRampToValueAtTime(vol, t + 0.006);
       g.gain.exponentialRampToValueAtTime(0.001, t + d);
       o.connect(g);
-      g.connect(out);
+      g.connect(out === master ? (globalThis.AsobiRoom?.output(ac, 'effects', master) ?? master) : out);
       o.onended = () => {
         o.disconnect();
         g.disconnect();
