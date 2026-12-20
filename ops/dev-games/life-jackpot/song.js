@@ -28,14 +28,16 @@ const shapes = [
   [0, 4, 6, 8, 13],
 ];
 export function lifeScore(log) {
-  if (!Array.isArray(log) || log.length !== 12) return null;
+  if (!Array.isArray(log) || !log.length || log.length > 12) return null;
   const ticks = [],
     starts = [];
-  for (let i = 0; i < 14; i++) {
+  // An in-progress screening uses the exact same first bars as the full print.
+  for (let i = 0; i < log.length + 2; i++) {
     const e = log[i],
+      barIndex = e ? i : 12 + i - log.length,
       length = e ? span(e) : 16;
     starts.push(ticks.length);
-    const bar = Array.from({ length }, (_, pos) => ({ bar: i, pos }));
+    const bar = Array.from({ length }, (_, pos) => ({ bar: barIndex, pos }));
     if (e) {
       const order = [0, 1, 2, 3, 4, 5].sort((a, b) => e.v[b] - e.v[a]);
       const [, a, b, c, d] = progression[i];
@@ -67,7 +69,7 @@ export function lifeScore(log) {
         }
       }
     } else {
-      const phrase = i === 12 ? [84, 79, 76, 72] : [74, 71, 67, 71];
+      const phrase = barIndex === 12 ? [84, 79, 76, 72] : [74, 71, 67, 71];
       phrase.forEach((pitch, j) => Object.assign(bar[4 * j], { pitch, length: 8, bright: i === 12 }));
     }
     ticks.push(...bar);

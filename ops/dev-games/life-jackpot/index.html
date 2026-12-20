@@ -28,6 +28,7 @@
             '「回す」を押すか、赤いレバーを下へ引こう。6つの能力が毎回 +1〜+20 成長する。',
             '自動で止まるのを待っても、「止める」で早めても結果は同じ。上段で FEVER が揃うと高い数字が出やすい。',
             '進路を選ぶと、表示された能力の抽選が強化される。入試や大会に挑み、全12回の成長を経て最後に職業を引こう。',
+            'スピン後の絵をタップすると、ここまでの人生を再生できる。就職後は人生カードから絵日記を保存しよう。',
             '結果の「もしもの人生」で選び直すと、同じ運で別の未来を試せる。金色の印は違いが生まれた年齢。図鑑や記録には影響しない。',
           ],
           [
@@ -180,6 +181,10 @@
             <div id="stats" aria-label="能力の合計"></div>
             <button id="pinned" class="aim" hidden></button>
             <div id="result" aria-live="polite">
+              <button id="peek" type="button" hidden aria-label="ここまでの人生を見返す">
+                <canvas id="stamp" width="248" height="159" aria-hidden="true"></canvas>
+                <span data-icon="watch" aria-hidden="true"></span>
+              </button>
               <div class="resultText">
                 <small id="rarity"></small>
                 <h2 id="outcome"></h2>
@@ -305,13 +310,12 @@
           <div class="filmHead">
             <button class="secondary" id="memoryBack" data-icon="prior">戻る</button>
             <h1>人生リプレイ</h1>
-            <span id="memoryCount"></span>
+            <button id="saveDiary" class="secondary" type="button" data-icon="save">絵日記を保存</button>
           </div>
           <div class="filmMain">
             <div class="still">
-              <div class="lightRing"></div>
               <canvas id="memoryStar" aria-hidden="true"></canvas>
-              <div class="filmBadges"><b id="memoryFlash"></b><b id="memoryScore"></b></div>
+              <div class="filmBadges"><b id="memoryCount"></b><b id="memoryFlash"></b><b id="memoryScore"></b></div>
               <div id="memoryStage"></div>
             </div>
             <div class="filmCaption">
@@ -335,7 +339,7 @@
                 min="0"
                 max="12"
                 step="1"
-              /><span>就職</span></label
+              /><span id="memoryLast">就職</span></label
             >
             <div class="filmBtns">
               <button class="secondary" id="earlier" aria-label="前の場面" data-icon="prior">前へ</button>

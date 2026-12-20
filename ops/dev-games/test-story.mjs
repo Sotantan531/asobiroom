@@ -1,5 +1,6 @@
 // Real browser test. Local HTTP only. No test hooks in the shipped game.
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { canCompare, follow, differences } from './life-jackpot/alternate.js';
 import { JOBS } from './life-jackpot/catalog.js';
@@ -78,6 +79,15 @@ try {
     await click('#instant');
     await wait('result');
     assert.deepEqual((await saved('continue')).stats, pending);
+    const stamp = await saved('continue');
+    await click('#peek');
+    await p.locator('#memories').waitFor();
+    assert.equal(await p.inputValue('#memoryAge'), '0');
+    assert.equal(await p.locator('#memoryAge').isDisabled(), true);
+    assert.equal(await p.locator('#saveDiary').isVisible(), false);
+    await click('#memoryBack');
+    await p.locator('#game').waitFor();
+    assert.deepEqual(await saved('continue'), stamp);
     const visited = new Set();
     for (let n = 0; n < 114; n++) {
       const phase = await current();
@@ -133,6 +143,15 @@ try {
     await p.locator('#memories').waitFor();
     await click('#later');
     await p.waitForFunction(() => +document.getElementById('memoryAge').value === 1);
+    const pendingPrint = p.waitForEvent('download');
+    await click('#saveDiary');
+    const print = await pendingPrint;
+    const bytes = await readFile(await print.path());
+    assert.equal(print.suggestedFilename(), 'life-diary-' + String(album[0].jobId).padStart(3, '0') + '.png');
+    assert.equal(bytes.subarray(1, 4).toString(), 'PNG');
+    assert.deepEqual([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], [1440, 2200]);
+    await print.delete();
+    assert.deepEqual(await saved('album'), album);
     await click('#memoryBack');
     await p.locator('#ending').waitFor();
     await click('#endAlbum');
@@ -170,7 +189,7 @@ try {
     await p.close();
     console.log(
       mobile ? 'phone' : 'desktop',
-      'PASS · pause, same draw, tests, contest, career, alternate routes, replay, retry, viewer',
+      'PASS · pause, same draw, tests, contest, career, alternate routes, partial & full replay, PNG print, retry, viewer',
     );
   }
 } finally {

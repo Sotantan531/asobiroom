@@ -199,6 +199,7 @@ function present() {
   $('intro').hidden = phase !== 'intro';
   $('game').hidden = !playing;
   $('ending').hidden = phase !== 'ending';
+  if (!playing) replay.stamp(null);
   $('game').dataset.view = growing ? 'normal' : job ? 'job' : exam ? 'exam' : battle ? 'battle' : 'fork';
   $('game').dataset.choice = String(choosing);
   $('game').dataset.playing = String(spinning);
@@ -213,6 +214,7 @@ function present() {
   if (playing) {
     $('machine').hidden = !growing;
     $('result').hidden = !growing;
+    replay.stamp(phase === 'result' && !VIEWER ? log : null);
     $('battle').hidden = !battle;
     $('examPanel').hidden = !exam;
     $('jobPanel').hidden = !job;
@@ -1579,6 +1581,15 @@ $('start').onclick = askReset;
 $('again').onclick = start;
 $('otherLife').onclick = () => {
   if (phase === 'ending') other.open(cardData());
+};
+$('peek').onclick = () => {
+  if (phase !== 'result' || VIEWER || clock.paused) return;
+  replay.open({ log }, () => {
+    city(index);
+    audio.scene('result', index, feverActive);
+    clock.requestAnimationFrame(reels.resize);
+    $('peek').focus({ preventScroll: true });
+  });
 };
 $('ticket').onclick = () => {
   if (phase === 'ending') replay.open(cardData());

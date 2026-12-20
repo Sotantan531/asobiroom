@@ -750,13 +750,13 @@ const worlds = {
   space,
   island,
 };
-export function postcard(c, id) {
+export function postcard(c, id, setting = locations[id - 1]) {
   const e = { id, rng: dice(913 * id + 77), dusk: id % 2 === 1 };
   c.save();
   c.beginPath();
   c.rect(0, 0, W, H);
   c.clip();
-  worlds[locations[id - 1]](c, e);
+  worlds[setting](c, e);
   // A soft vignette keeps the white-gold job number legible against any palette.
   const shade = c.createRadialGradient(mid, 216, 118, mid, 216, 520);
   shade.addColorStop(0, '#25286100');

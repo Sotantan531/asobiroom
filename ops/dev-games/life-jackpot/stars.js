@@ -233,7 +233,7 @@ function headwear(c, key, color) {
   c.restore();
 }
 
-export function mascot(c, x, y, size, key = 'cap', prop = 'star', id = 1, pose = 0) {
+export function mascot(c, x, y, size, key = 'cap', prop = 'star', id = 1, pose = 0, acting = null) {
   const coatColor = coat[(id * 7 + Math.floor(id / 7)) % coat.length],
     tint = id % 3 ? '#ffca24' : '#ffbf1a';
   c.save();
@@ -245,10 +245,13 @@ export function mascot(c, x, y, size, key = 'cap', prop = 'star', id = 1, pose =
   c.beginPath();
   c.ellipse(0, 84, 58, 9, 0, 0, TAU);
   c.fill();
-  c.translate(0, -4 * Math.sin(pose));
+  // Active scenes can animate the joints. Career cards keep their original pose.
+  const { gait = 0, wave = 0, look = 0, blink = false, cheer = false, pensive = false, hop = 0 } = acting || {};
+  c.translate(0, -4 * Math.sin(pose) - hop);
   for (const side of [-1, 1]) {
     c.save();
-    c.translate(24 * side, 69);
+    c.translate(24 * side + gait * side * 8, 69 - Math.max(0, gait * side) * 9);
+    c.rotate(side * gait * 0.27);
     c.scale(side, 1);
     path(
       c,
@@ -260,7 +263,9 @@ export function mascot(c, x, y, size, key = 'cap', prop = 'star', id = 1, pose =
     line(c, -7, 9, 20, 9, '#ffd686', 3);
     c.restore();
   }
-  const arm = 'M41 44Q54 54 66 27';
+  const px = 64 + wave * 9,
+    py = 26 - wave * 14;
+  const arm = `M41 44Q54 ${54 - wave * 14} ${px + 2} ${py + 1}`;
   path(c, arm, null, ink, 20);
   path(c, arm, null, '#ffb02e', 13);
   box(c, -38, 22, 76, 47, 17, vertical(c, 23, 48, coatColor, coatColor, ink), ink, 4);
@@ -274,17 +279,20 @@ export function mascot(c, x, y, size, key = 'cap', prop = 'star', id = 1, pose =
   }
   c.save();
   c.translate(0, -2);
-  c.rotate(Math.sin(pose) * 0.049);
+  c.rotate(Math.sin(pose) * 0.049 + look * 0.089);
   // A rounded five-pointed face, lit from the upper left.
   const outline =
     'M-10 -58Q0 -75 11 -58L27 -31L58 -26Q82 -22 64 -5L43 14L47 41Q52 64 31 54L0 39L-31 54Q-52 64 -47 41L-43 14L-64 -5Q-82 -22 -58 -26L-27 -31Z';
   path(c, outline, vertical(c, -50, 106, '#fff398', '#ffdc29', tint, '#ff8b12'), ink, 5);
   path(c, 'M-60 -18L-25 -23L-11 -45', null, '#fffcca', 5);
   path(c, 'M-38 45L0 29L37 46', null, '#ffb731', 5);
+  c.save();
+  c.translate(look * 6, 0);
   for (const side of [-1, 1]) {
     c.save();
     c.translate(side * 16, -1);
-    if (side === 1 && id % 6 === 2) path(c, 'M-6 3Q0 -8 6 3', null, ink, 4.8);
+    if (blink) line(c, -6, 1, 6, 1, ink, 4);
+    else if (cheer || (!pensive && side === 1 && id % 6 === 2)) path(c, 'M-6 3Q0 -8 6 3', null, ink, 4.8);
     else {
       box(c, -4.8, -8, 9.6, 16, 5, ink);
       orb(c, -1.45, -4, 1.8, white);
@@ -293,7 +301,8 @@ export function mascot(c, x, y, size, key = 'cap', prop = 'star', id = 1, pose =
     orb(c, side * 11, 19, 8, '#fa7951');
     c.restore();
   }
-  if (id % 3 === 0) path(c, 'M-8 12Q0 18 8 12Q5 29 0 27Q-5 28 -8 12Z', '#cf334a', ink, 2.7);
+  if (pensive) path(c, 'M-6 18 Q0 14 6 18', null, ink, 3);
+  else if (cheer || id % 3 === 0) path(c, 'M-8 12Q0 18 8 12Q5 29 0 27Q-5 28 -8 12Z', '#cf334a', ink, 2.7);
   else path(c, 'M-7 12Q0 21 7 12', null, ink, 3.5);
   if (key === 'specs' || key === 'goggle' || key === 'suite') {
     for (let s of [-1, 1]) {
@@ -302,11 +311,12 @@ export function mascot(c, x, y, size, key = 'cap', prop = 'star', id = 1, pose =
     }
     line(c, -4, -5, 4, -5, ink, 3);
   }
+  c.restore();
   headwear(c, key, coatColor);
   c.restore();
   c.save();
   c.translate(-48, 37);
-  c.rotate(-0.235);
+  c.rotate(-0.235 + gait * 0.097);
   const pale = id % 2 ? '#f7f0cd' : '#fff9ed';
   orb(c, 0, 0, 29, linear(c, -12, -24, 12, 29, '#fff7a0', '#e57210', '#ffe269'), ink, 4);
   orb(c, 0, 0, 24, pale, '#ba691f', 1.7);
@@ -314,8 +324,8 @@ export function mascot(c, x, y, size, key = 'cap', prop = 'star', id = 1, pose =
   glint(c, 17, -19, 10);
   c.restore();
   orb(c, -27, 55, 10, '#ffdf62', ink, 3);
-  orb(c, 64, 26, 11, '#ffdc48', ink, 3);
-  glint(c, 62, 4, 9);
+  orb(c, px, py, 11, '#ffdc48', ink, 3);
+  glint(c, px - 2, py - 22, 9);
   c.restore();
 }
 export function profession(c, job, x, y, size, pose = 0) {

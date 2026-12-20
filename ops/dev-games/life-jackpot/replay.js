@@ -1,17 +1,19 @@
 import { span, stepSeconds } from './song.js';
 // Read-only playback. Every screen derives from the recorded values, never a new roll.
 import { JOBS, EDU, labels, colors, rankFor } from './catalog.js';
-import { total, maxIndex, number, stageIcons } from './story.js';
+import { total, maxIndex, number } from './story.js';
 import { tagline } from './card.js';
-import { vignette, profession } from './stars.js';
-import { iconElement, symbols, glint, bloom } from './paint.js';
+import { picture } from './picture.js';
+import { projector } from './projector.js';
+import { savePrint } from './diary.js';
+import { iconElement, symbols } from './paint.js';
 
 const $ = (id) => document.getElementById(id);
 const show = (el, text) => {
   el.textContent = text;
   el.hidden = !text;
 };
-function chapters(row) {
+export function chapters(row) {
   const s = [0, 0, 0, 0, 0, 0];
   const best = maxIndex(row.log.map((v) => total(v.v)));
   const scenes = row.log.map((e, i) => {
@@ -51,6 +53,7 @@ function chapters(row) {
     }
     return {
       step: i,
+      art: picture(i, e),
       stamp: e.age + '歳',
       title: e.stage,
       value: e.value,
@@ -69,9 +72,11 @@ function chapters(row) {
       duration: 1000 * span(e) * stepSeconds,
     };
   });
+  if (!row.jobId) return scenes;
   const job = JOBS[row.jobId - 1];
   scenes.push({
     step: 12,
+    art: picture(12, null, job),
     stamp: row.log.at(-1).age + '歳',
     title: '就職',
     job,
@@ -95,20 +100,9 @@ function chapters(row) {
   });
   return scenes;
 }
-function paint(canvas, scene) {
-  canvas.width = 780;
-  canvas.height = 452;
-  const c = canvas.getContext('2d');
-  if (!scene.job)
-    return vignette(canvas, scene.step, scene.triumph && !scene.exam ? 'cup' : stageIcons[scene.step], scene.exam);
-  bloom(c, 390, 228, 278, '#ffdfa2', 0.9);
-  for (let i = 1; i < 14; i++) {
-    const t = (i * Math.PI) / 7;
-    glint(c, 390 + Math.sin(t) * 274, 226 + Math.cos(t) * 169, i % 2 ? 18 : 9, i % 2 ? '#fff6c8' : '#ffde57');
-  }
-  profession(c, scene.job, 390, 227, 452);
-}
 export function memories({ clock, city, marquee, fx, audio, reduced, closeDialog, phase, restoreSong }) {
+  const lens = projector(clock, reduced);
+  const save = $('saveDiary');
   const panel = $('memories'),
     range = $('memoryAge'),
     toggle = $('memoryPlay'),
@@ -120,6 +114,8 @@ export function memories({ clock, city, marquee, fx, audio, reduced, closeDialog
     alarm = 0,
     playing = false,
     returnTo = null,
+    partial = false,
+    finished = false,
     focus = null;
   const bars = labels.map((name, i) => {
     const row = document.createElement('div');
@@ -134,12 +130,14 @@ export function memories({ clock, city, marquee, fx, audio, reduced, closeDialog
     return { row, sum, add, meter };
   });
   function playUI() {
-    const end = cursor === 12;
+    const end = finished;
     panel.dataset.autoplay = String(playing);
     toggle.textContent = end ? '最初から' : playing ? '一時停止' : '再生';
-    toggle.prepend(iconElement(end ? 'replay' : playing ? 'hold' : 'watch'));
+    const icon = iconElement(end ? 'replay' : playing ? 'hold' : 'watch');
+    if (!end) icon.classList.add('area');
+    toggle.prepend(icon);
     $('earlier').disabled = cursor === 0;
-    $('later').disabled = end;
+    $('later').disabled = cursor === steps.length - 1;
   }
   function cancel() {
     clock.clearTimeout(alarm);
@@ -147,22 +145,33 @@ export function memories({ clock, city, marquee, fx, audio, reduced, closeDialog
   }
   function schedule() {
     cancel();
-    if (!playing || cursor === 12) return;
+    if (!playing) return;
     remaining = audio.untilScene(cursor + 1, remaining);
     due = clock.performance.now() + remaining;
-    alarm = clock.setTimeout(() => render(cursor + 1, true), remaining);
+    alarm = clock.setTimeout(() => {
+      if (cursor + 1 < steps.length) return render(cursor + 1, true);
+      // Last chapter of an unfinished life. Do not invent a career or loop the music.
+      playing = false;
+      finished = true;
+      alarm = 0;
+      lens.freeze();
+      audio.seek(0, 0, true);
+      playUI();
+    }, remaining);
   }
   function render(i, auto = false) {
     if (panel.hidden || !steps[i]) return;
     cursor = i;
     const scene = steps[i];
-    playing = auto && i < 12;
+    playing = auto && !scene.job;
+    finished = !playing && i === steps.length - 1;
     remaining = scene.duration;
     audio.seek(i, 0, !auto, i !== 0 && auto);
     range.value = String(i);
     range.setAttribute('aria-valuetext', scene.stamp + ' ' + scene.title);
-    range.style.setProperty('--pct', (i * 100) / 12 + '%');
-    $('memoryCount').textContent = i === 12 ? 'FINALE' : String(i + 1).padStart(2, '0') + ' / 12';
+    range.style.setProperty('--pct', (i * 100) / Math.max(1, steps.length - 1) + '%');
+    $('memoryCount').textContent =
+      i === 12 ? 'FINALE' : String(i + 1).padStart(2, '0') + (partial ? ' / ' + steps.length : ' / 12');
     $('memoryStage').textContent = scene.stamp + '　' + scene.title;
     $('memoryTitle').textContent = scene.value;
     $('memoryLine').textContent = scene.story || scene.title;
@@ -181,18 +190,7 @@ export function memories({ clock, city, marquee, fx, audio, reduced, closeDialog
     });
     city(scene.step);
     const canvas = $('memoryStar');
-    paint(canvas, scene);
-    canvas.getAnimations?.().forEach((a) => a.cancel());
-    if (!reduced && auto) {
-      canvas.animate?.(
-        [
-          { opacity: 0.2, transform: 'translateY(7%) scale(.8) rotate(-7deg)' },
-          { opacity: 1, transform: 'translateY(-2%) scale(1.04) rotate(2deg)', offset: 0.7 },
-          { transform: 'none' },
-        ],
-        { duration: 480, easing: 'ease-out' },
-      );
-    }
+    lens.show(scene, auto);
     cancel();
     fx.stop();
     if (auto) {
@@ -219,29 +217,40 @@ export function memories({ clock, city, marquee, fx, audio, reduced, closeDialog
   }
   function resume() {
     if (clock.paused || panel.hidden) return;
-    if (cursor === 12) {
+    if (finished) {
       render(0, true);
       return;
     }
     playing = !playing;
     if (!playing) remaining = Math.max(90, due - clock.performance.now());
+    if (playing) lens.resume(steps[cursor].duration - remaining, steps[cursor].duration);
+    else lens.freeze();
     audio.seek(cursor, steps[cursor].duration - remaining, !playing);
     playUI();
     schedule();
   }
   function open(row, callback = null) {
-    if (!panel.hidden || row.log.length !== 12) return;
+    if (!panel.hidden || !row.log?.length || row.log.length > 12) return;
+    partial = !row.jobId;
+    if ((partial && phase() !== 'result') || (!partial && row.log.length !== 12)) return;
     focus = document.activeElement;
     const list = chapters(row);
     closeDialog();
     steps = list;
     returnTo = callback;
-    for (const id of ['ending', 'intro']) $(id).hidden = true;
+    for (const id of ['ending', 'intro', 'game']) $(id).hidden = true;
+    save.hidden = partial;
+    const head = panel.querySelector('h1');
+    head.textContent = partial ? 'ここまでの人生' : '人生リプレイ';
+    panel.dataset.partial = String(partial);
+    range.max = steps.length - 1;
+    range.disabled = steps.length === 1;
+    $('memoryLast').textContent = partial ? steps.at(-1).stamp : '就職';
     panel.hidden = false;
     marquee(false);
     audio.unlock();
     audio.scene('ending', 12, false, row.log);
-    render(0, !reduced);
+    render(partial ? steps.length - 1 : 0, !reduced);
     toggle.focus({ preventScroll: true });
   }
   function close() {
@@ -250,19 +259,37 @@ export function memories({ clock, city, marquee, fx, audio, reduced, closeDialog
     playing = false;
     panel.hidden = true;
     steps = [];
+    lens.stop();
     fx.stop();
     const intro = phase() === 'intro';
-    $(intro ? 'intro' : 'ending').hidden = false;
-    city(intro ? -1 : 12);
-    marquee(intro);
-    if (intro) audio.scene('intro', -1);
-    else restoreSong();
+    if (partial) $('game').hidden = false;
+    else {
+      $(intro ? 'intro' : 'ending').hidden = false;
+      city(intro ? -1 : 12);
+      marquee(intro);
+      if (intro) audio.scene('intro', -1);
+      else restoreSong();
+    }
     const action = returnTo;
     returnTo = null;
     if (action) action();
     else if (focus?.isConnected) focus.focus({ preventScroll: true });
     focus = null;
   }
+  save.onclick = async () => {
+    if (clock.paused || partial || panel.hidden || save.disabled) return;
+    const current = steps;
+    if (playing) resume();
+    save.disabled = true;
+    try {
+      await savePrint(current);
+      if (steps === current) fx.notify('12枚の絵日記のダウンロードを開始しました');
+    } catch {
+      if (steps === current) fx.notify('絵日記を保存できませんでした。もう一度お試しください。');
+    } finally {
+      save.disabled = false;
+    }
+  };
   range.oninput = () => {
     if (!clock.paused && cursor !== Number(range.value)) render(Number(range.value));
   };
@@ -282,13 +309,19 @@ export function memories({ clock, city, marquee, fx, audio, reduced, closeDialog
     if (e.code === 'ArrowRight' || e.code === 'ArrowLeft') {
       e.preventDefault();
       move(e.code === 'ArrowRight' ? 1 : -1);
-    } else if (e.code === 'Space') {
+    } else if (e.code === 'Space' && (e.target === toggle || !e.target.closest('button'))) {
       e.preventDefault();
       if (!e.repeat) resume();
     }
   });
   return {
     open,
+    stamp(log) {
+      const b = $('peek');
+      b.hidden = !log?.length;
+      if (b.hidden) lens.stop();
+      else lens.thumbnail(log.at(-1), log.length - 1);
+    },
     get active() {
       return !panel.hidden;
     },

@@ -1,13 +1,35 @@
 import assert from 'node:assert/strict';
 import { lifeScore, span, stepSeconds } from './life-jackpot/song.js';
 import { locations } from './life-jackpot/postcard.js';
-import { JOBS } from './life-jackpot/catalog.js';
+import { frames, picture } from './life-jackpot/picture.js';
+import { icons } from './life-jackpot/paint.js';
+import { STAGES, JOBS } from './life-jackpot/catalog.js';
 import { wardrobes } from './life-jackpot/stars.js';
 
 assert.equal(wardrobes.length, JOBS.length);
 assert.equal(locations.length, JOBS.length);
 assert.equal(new Set(locations).size, 21);
 assert.equal(lifeScore([]), null);
+assert.equal(frames.length, STAGES.length);
+for (const [i, stage] of STAGES.entries()) {
+  assert.equal(frames[i].length, stage[3].length);
+  for (const [t, value] of stage[3].entries()) {
+    const entry = { value };
+    const art = picture(i, entry);
+    assert.equal(art.tier, t);
+    assert(locations.includes(art.world));
+    assert(icons[art.prop], art.prop);
+    assert.deepEqual(art, picture(i, { ...entry }));
+    assert.equal(picture(i, { value, exam: { pass: true } }).prop, 'cup');
+    assert.equal(picture(i, { value, battle: { win: false } }).bright, false);
+    assert.deepEqual(entry, { value });
+  }
+}
+for (const job of JOBS) {
+  const last = picture(12, null, job);
+  assert.equal(last.world, locations[job.id - 1]);
+  assert(icons[last.prop]);
+}
 let checks = 0;
 for (let i = 0; i < 96; i++) {
   const log = Array.from({ length: 12 }, (_, j) => ({
@@ -28,6 +50,12 @@ for (let i = 0; i < 96; i++) {
     assert.equal(music.ticks[n].pos, 0);
     assert.equal(music.starts[j + 1] - n, span(log[j]));
     assert(music.ticks[n].pitch >= 60);
+    // Playing a stamp during a run must have the same music as those ages in the completed one.
+    const excerpt = lifeScore(log.slice(0, j + 1));
+    const end = music.starts[j + 1];
+    assert.deepEqual(excerpt.ticks.slice(n, end), music.ticks.slice(n, end));
+    assert.equal(excerpt.ticks[end].bar, 12);
+    assert.equal(excerpt.ticks.at(-1).bar, 13);
     checks++;
   }
   assert(music.ticks.length * stepSeconds > 35);
@@ -43,4 +71,8 @@ for (let i = 0; i < 6; i++) {
   motifs.add(lifeScore(rows).ticks[0].pitch);
 }
 assert.equal(motifs.size, 6);
-console.log('PASS', checks, 'synchronized chapters, six different lead tones, 100 costumes, 21 settings');
+console.log(
+  'PASS',
+  checks,
+  'synchronized chapters, six different lead tones, 100 costumes, 21 settings, 60 story frames',
+);
