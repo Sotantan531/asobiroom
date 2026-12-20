@@ -138,19 +138,19 @@ function makeBow(scene, soft) {
   const string = new T.Line(cordPoints, new T.LineBasicMaterial({ color: 0xffefc5, transparent: true }));
   bow.add(string);
   let last = -1;
-  function draw(d, snap = 0) {
+  function draw(d, snap = 0, nocked = 1) {
     if (Math.abs(last - d) > 0.0001) {
       for (const p of parts) bend(p.geometry, d);
       last = d;
     }
     const points = cordPoints.attributes.position;
     points.setXYZ(0, 0, 1.48, bowZ(1.48, d));
-    points.setXYZ(1, 0.025 * d + snap, 0.06, 0.18 + 0.65 * d + snap * 0.54);
+    points.setXYZ(1, 0.025 * nocked + snap, 0.06, 0.18 + 0.65 * d + snap * 0.54);
     points.setXYZ(2, 0, -0.72, bowZ(-0.72, d));
     points.needsUpdate = true;
     cordPoints.computeBoundingSphere();
   }
-  draw(0);
+  draw(0, 0, 0);
   let fading = false;
   function fade(amount) {
     const next = amount > 0;
@@ -208,22 +208,23 @@ function feathers(key) {
 }
 function vane() {
   const g = new T.BufferGeometry();
+  // A 15 cm fletching leaves the mouth visible around the anchor.
   const rows = [
-    [0.049, 0.006],
-    [0.087, 0.029],
-    [0.107, 0.034],
-    [0.189, 0.031],
-    [0.257, 0.025],
-    [0.289, 0.016],
-    [0.295, 0.006],
+    [0.047, 0.005],
+    [0.056, 0.012],
+    [0.071, 0.017],
+    [0.106, 0.018],
+    [0.141, 0.017],
+    [0.177, 0.013],
+    [0.197, 0.005],
   ];
   const p = [],
     uv = [],
     idx = [];
   rows.forEach(([z, h], i) => {
     p.push(0, 0.004, -z, 0.003, h, -z);
-    const u = (z - 0.049) / 0.246;
-    uv.push(u, 0, u, h / 0.034);
+    const u = (z - 0.047) / 0.15;
+    uv.push(u, 0, u, h / 0.018);
     if (i) {
       const j = 2 * i;
       idx.push(j - 2, j - 1, j, j, j - 1, j + 1);
@@ -271,7 +272,7 @@ export function buildGear(scene, soft) {
     [-Math.PI / 2, 0, 0],
   );
   thread.add(new T.CylinderGeometry(0.006, 0.006, 0.025, 8), 0xffffff, [0, 0, -0.035], [Math.PI / 2, 0, 0]);
-  thread.add(new T.CylinderGeometry(0.006, 0.006, 0.024, 8), 0xffffff, [0, 0, -0.303], [Math.PI / 2, 0, 0]);
+  thread.add(new T.CylinderGeometry(0.006, 0.006, 0.016, 8), 0xffffff, [0, 0, -0.204], [Math.PI / 2, 0, 0]);
   for (const s of [-1, 1])
     steel.tube(
       0xfffde2,

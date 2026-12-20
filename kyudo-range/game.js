@@ -25,12 +25,12 @@ import {
   chargeStep,
   shotVerdict,
 } from './flight.js?v=20261220';
-import { buildGear, FORWARD, LENGTH } from './gear.js?v=20261220';
-import { buildArchers, dress, poseHuman, poseOther } from './archers.js?v=20261220';
+import { buildGear, FORWARD, LENGTH } from './gear.js?v=20261220b';
+import { buildArchers, dress, poseHuman, poseOther } from './archers.js?v=20261220b';
 import { createRange, printTarget } from './range.js?v=20261220';
 import { CompatibilityRenderer } from './software.js?v=20261220b';
-import { cameraRig, aimAngle, intoDraw } from './lens.js?v=20261220';
-import { shootingForm } from './form.js?v=20261220';
+import { cameraRig, aimAngle, intoDraw } from './lens.js?v=20261220b';
+import { shootingForm, carryForm } from './form.js?v=20261220b';
 import { soundscape } from './sound.js?v=20261220';
 import { makeInk } from './ink.js?v=20261220';
 import { stationFrame, namePlate } from './signs.js?v=20261220';
@@ -589,7 +589,7 @@ function drawPose(human, x, height) {
     ? flight.form
     : atHome
       ? shootingForm(cfg, 'kai', 0, x, height, { x: 0, y: 0 }, { x: 0, y: 0 }, 0, 100)
-      : liveForm().form;
+      : carryForm(liveForm().form, state, stateAge, x, height);
   const { grip, nock, rotation, dir } = pose;
   let stretch = pose.stretch,
     snap = 0;
@@ -599,17 +599,17 @@ function drawPose(human, x, height) {
   if (after) {
     const t = Math.max(0, clock - flight.releasedAt);
     const move = smooth(t / 0.167);
-    palm.x += 0.068 * move;
-    palm.z += 0.299 * move;
+    palm.x -= 0.068 * move * pose.stretch;
+    palm.z += 0.299 * move * pose.stretch;
     palm.lerp(vec(x + 0.032, 0.954 + height, 0.274), lower);
-    bow.position.lerp(vec(x - 0.133, 0.762 + height, -0.365), lower);
+    bow.position.lerp(vec(x + 0.073, 0.948 + height, -0.365), lower);
     const turn = smooth(Math.max(0, t - 0.022) / flight.snap) * flight.turn * (1 - lower);
     bow.rotateY(turn);
     bow.rotateX(lower * 0.18);
     stretch *= 1 - smooth(t / 0.026);
     if (!reduced) snap = Math.sin(t * 169) * Math.exp(-t * 12) * 0.03;
   }
-  gear.draw(stretch, snap);
+  gear.draw(stretch, snap, after ? 1 - smooth((clock - flight.releasedAt) / 0.026) : 1);
   gear.fade(smooth((firstBlend - 0.36) / 0.49));
   archer.position.set(x, height, 0);
   if (archer.visible) {
@@ -621,7 +621,7 @@ function drawPose(human, x, height) {
       rotation,
       palm,
       clock,
-      after ? 1 - lower : stretch,
+      after ? pose.stretch * (1 - lower) : stretch,
       lower,
       turn,
       step,
@@ -731,7 +731,7 @@ function pose(dt) {
         const u = clock - depart.started;
         o.g.position.z = u * 1.8;
         o.g.position.y += Math.sin(u * 18) * 0.025;
-        o.g.rotation.y = u * 0.8;
+        o.g.rotation.y = -u * 0.8;
       }
       if (!o.g.visible) continue;
     }
@@ -1200,7 +1200,19 @@ function updateFlight(dt) {
     v = new T.Vector3(p.vx, p.vy, p.vz).normalize(),
     a = flight.arrow;
   // Position is always the arrow tip; its tail stays one arrow-length behind.
-  a.position.set(p.x - v.x * LENGTH, p.y - v.y * LENGTH, p.z - v.z * LENGTH);
+  // Only an early release starts in the raised carry pose. Match its
+  // initial shaft and tip continuously, without moving the simulated
+  // trajectory, flight time or adjudicated point of impact.
+  a.position.set(p.x, p.y, p.z);
+  if (flight.early && t < 0.136) {
+    const blend = 1 - smooth(t / 0.136);
+    const start = flight.form;
+    a.position.x += (start.origin.x - s.origin.x) * blend;
+    a.position.y += (start.origin.y - s.origin.y) * blend;
+    a.position.z += (start.origin.z - s.origin.z) * blend;
+    v.lerp(start.dir, blend).normalize();
+  }
+  a.position.addScaledVector(v, -LENGTH);
   a.quaternion.setFromUnitVectors(FORWARD, v);
   const ground = p.y <= -0.065,
     arrived = t >= s.time - 1e-7;
@@ -1640,8 +1652,9 @@ function release() {
     s = releasedShot(form, sway),
     a = arrowPool[shotIndex % arrowPool.length];
   a.visible = true;
+  const heldForm = carryForm(form, state, stateAge, renderPlayerX(), floorHeight());
   flight = {
-    form,
+    form: heldForm,
     clean: !early && kai >= 3 && kai <= 9 && charge >= 99.5,
     shot: s,
     age: 0,
@@ -3157,7 +3170,7 @@ function renderHUD() {
 for (const b of document.querySelectorAll('[data-inspect]'))
   b.onclick = () => {
     inspector = b.dataset.inspect;
-    customYaw = inspector === 'uniform' ? 0.7 : 0;
+    customYaw = inspector === 'uniform' ? 0.58 : 0;
     for (const tab of document.querySelectorAll('[data-inspect]'))
       tab.setAttribute('aria-pressed', String(b === tab));
     redraw();
@@ -3233,7 +3246,7 @@ function fillSwatches() {
 function openCustom() {
   if (state !== 'menu') return;
   custom = true;
-  customYaw = inspector === 'uniform' ? 0.7 : 0;
+  customYaw = inspector === 'uniform' ? 0.58 : 0;
   $('custom').hidden = false;
   $('inspector').hidden = false;
   measure();

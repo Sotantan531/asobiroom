@@ -124,9 +124,9 @@ export function tailor(detail) {
     knit(
       [
         [1.356, 0.082, 0.093],
-        [1.46, 0.058, 0.055, 0, 0.047],
-        [1.54, 0.055, 0.049, 0, 0.056],
-        [1.6, 0.049, 0.049, 0, 0.061],
+        [1.46, 0.061, 0.059, 0.023, 0.002],
+        [1.54, 0.055, 0.051, 0.036, 0.004],
+        [1.6, 0.049, 0.049, 0.039, 0.002],
       ],
       mid,
     ),
@@ -236,7 +236,7 @@ export function tailor(detail) {
     patchRim = new Batch();
   patch.plate(
     0xffffff,
-    [-0.07, 0.644, 0.245],
+    [0.07, 0.644, 0.245],
     [
       [-0.041, -0.033],
       [0.041, -0.033],
@@ -245,11 +245,11 @@ export function tailor(detail) {
     ],
     0.006,
     0,
-    [-0.15, -0.46, 0],
+    [-0.15, 0.46, 0],
   );
   patchRim.plate(
     0xfff7e8,
-    [-0.068, 0.643, 0.241],
+    [0.068, 0.643, 0.241],
     [
       [-0.046, -0.038],
       [0.046, -0.038],
@@ -258,11 +258,11 @@ export function tailor(detail) {
     ],
     0.006,
     0,
-    [-0.15, -0.46, 0],
+    [-0.15, 0.46, 0],
   );
   // The N college's left shoulder is uncovered.
   const exposure = new Batch();
-  ball(exposure, skin, [-0.061, 1.331, -0.134], [0.078, 0.11, 0.104]);
+  ball(exposure, skin, [0.061, 1.331, -0.134], [0.078, 0.11, 0.104]);
   const face = new Batch(),
     hair = new Batch(),
     band = new Batch(),
@@ -315,8 +315,8 @@ export function tailor(detail) {
         7,
       );
       ball(face, 0xf7f2eb, [s * 0.041, 0.001, -0.095], [0.018, 0.007, 0.004], [0, -s * 0.53, s * 0.12]);
-      ball(face, 0x2f212a, [s * 0.038, 0.001, -0.099], [0.0065, 0.0075, 0.004]);
-      ball(face, 0xeeeeee, [s * 0.04, 0.003, -0.102], [0.0015, 0.0015, 0.0015]);
+      ball(face, 0x2f212a, [s * 0.041 - 0.004, 0.001, -0.099 + s * -0.002], [0.0065, 0.0075, 0.004]);
+      ball(face, 0xeeeeee, [s * 0.041 - 0.005, 0.003, -0.102 - s * 0.002], [0.0015, 0.0015, 0.0015]);
       face.tube(
         ink,
         [
@@ -621,10 +621,12 @@ export function tailor(detail) {
   drawHand.add(
     knit(
       [
+        [-0.037, 0.0001, 0.0001],
         [-0.033, 0.037, 0.039],
         [-0.029, 0.043, 0.046],
         [0.03, 0.046, 0.043],
         [0.038, 0.034, 0.036],
+        [0.04, 0.0001, 0.0001],
       ],
       sheet,
     ),
@@ -633,7 +635,12 @@ export function tailor(detail) {
     [Math.PI / 2 - 0.12, 0, 0],
   );
   for (const z of [0.081, 0.104, 0.122])
-    drawHand.add(new T.TorusGeometry(0.044, 0.0035, 5, detail ? 15 : 8), gold, [0.023, -0.044, z], [0, 0, 0]);
+    drawHand.add(
+      new T.TorusGeometry(0.0435, 0.003, 5, detail ? 18 : 8),
+      gold,
+      [0.023, -0.046 + (z - 0.102) * 0.12, z],
+      [-0.12, 0, 0],
+    );
   const meshes = {
     top,
     inner,

@@ -52,7 +52,7 @@ export function cameraRig(camera) {
       const close = inspect === 'grip',
         uniform = inspect === 'uniform';
       const radius = close ? 0.77 : uniform ? 2.59 : 3.35;
-      const yaw = customYaw + (close ? -0.3 : uniform ? 0.31 : 0.42);
+      const yaw = -customYaw + (close ? -0.3 : uniform ? 0.31 : 0.42);
       const left = narrow ? w : w - r.tray;
       const toolbar = narrow ? 54 : 0;
       const space = narrow ? h - r.tray - toolbar : h;
@@ -60,11 +60,11 @@ export function cameraRig(camera) {
       cy = (toolbar + space * 0.5) / h;
       const span = close ? 0.53 : uniform ? 2.22 : 2.92;
       fov = angle(Math.max((span * h) / space, (span * 0.72 * h) / left), radius);
-      const posX = uniform ? 0 : -0.04,
+      const posX = uniform ? -0.12 : -0.04,
         posY = close ? 1.506 : uniform ? 0.914 : 1.857,
         posZ = uniform ? 0 : close ? -0.627 : -0.3;
       look.set(x + posX, posY + height, posZ);
-      destination.set(-radius * Math.cos(yaw), 0.035, radius * Math.sin(yaw)).add(look);
+      destination.set(radius * Math.cos(yaw), 0.035, radius * Math.sin(yaw)).add(look);
       key = 'tool-' + inspect;
     } else if (state === 'menu' || state === 'result') {
       const portrait = narrow;
@@ -72,8 +72,8 @@ export function cameraRig(camera) {
       cx = portrait ? 0.525 : clamp(0.667 + 0.066 * margin, 0.64, 0.747);
       cy = portrait ? (r.poster / h) * 0.53 : 0.511;
       const distance = 1.95;
-      destination.set(x - distance, 1.47 + height, -0.73);
-      look.set(x, 1.236 + height, -0.089);
+      destination.set(x + distance, 1.47 + height, -0.65);
+      look.set(x - 0.09, 1.212 + height, -0.078);
       const span = portrait ? Math.max((1.6 * h) / r.poster, 1.58 / aspect) : Math.max(1.8, 2.51 / aspect);
       fov = angle(span, distance);
       key = state + '-' + mode;
@@ -89,7 +89,7 @@ export function cameraRig(camera) {
         destination.set(0.31, 0.194, 1.76).add(look);
         fov = angle(Math.max(((0.92 + reach * 0.85) * h) / sh, ((1.05 + reach * 0.89) * h) / sw), 1.76);
       } else if (spectator === 'focus') {
-        destination.set(cameraX - 1.21, 2.02 + height, 2.497);
+        destination.set(cameraX + 1.21, 2.02 + height, 2.497);
         look.set(cameraX, 1.36 + height, -0.26);
         fov = angle(Math.max((3.51 * h) / sh, (2.57 * h) / sw), 2.98);
       } else {
@@ -145,7 +145,7 @@ export function cameraRig(camera) {
       key = 'follow';
     } else {
       const k = quiet ? Number(blend > 0.62) : blend;
-      destination.set(viewX - 1.36, height + 1.913, 2.81).lerp(eye, k);
+      destination.set(viewX + 1.36, height + 1.913, 2.81).lerp(eye, k);
       look.set(viewX, height + 1.391, -0.401).lerp(bull, k);
       const span = narrow ? 5.6 : 3.86;
       fov = lerp(angle(Math.max(span, 2.98 / aspect), 3.51), r.aimAngle, k);

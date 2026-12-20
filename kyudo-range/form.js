@@ -2,7 +2,7 @@
 // phases. Drawing the camera, changing detail and dropping a frame must
 // not change the arrow tip passed into the trajectory solver.
 import { T, vec, smooth, clamp, lerp } from './engine.js?v=20261220';
-import { FORWARD, LENGTH } from './gear.js?v=20261220';
+import { FORWARD, LENGTH } from './gear.js?v=20261220b';
 import { TEMPO, ORIGIN, BASE_COMPENSATION, solveShot } from './flight.js?v=20261220';
 
 function formAt(phase, age) {
@@ -74,4 +74,29 @@ export function shootingForm(c, state, stateAge, x, height, aim, sway, wind, cha
     .add(grip);
   const origin = nock.clone().addScaledVector(rawDir, LENGTH);
   return { grip, nock, dir: rawDir, rotation: bowQuat, stretch, origin };
+}
+
+// The scorer uses the original release parameters throughout the draw.
+// This separate path keeps both shoulders seated during uchiokoshi and
+// daisan. Converge on the exact shooting form before entering kai.
+export function carryForm(form, phase, age, x, height) {
+  if (!['prep', 'breathe', 'uchi', 'hiki'].includes(phase)) return form;
+  const lift = phase === 'hiki' ? 1 : phase === 'uchi' ? smooth(age / TEMPO.uchi) : 0;
+  const push = phase === 'hiki' ? smooth(age / TEMPO.daisan) : 0;
+  const open = phase === 'hiki' ? smooth((age - TEMPO.daisan) / (TEMPO.hiki - TEMPO.daisan)) : 0;
+  const grip = vec(
+    x + 0.202 - 0.067 * lift - 0.078 * push,
+    height + 1.028 + 0.68 * lift - 0.03 * push,
+    -0.191 - 0.068 * lift - 0.243 * push,
+  ).lerp(form.grip, open);
+  const rotation = new T.Quaternion().setFromAxisAngle(vec(0, 1, 0), 0.045 * push).slerp(form.rotation, open);
+  // Do not let the initial aiming bias jerk the string sideways or
+  // shorten it on the first tick of hiki.
+  const stretch = 0.26 + 0.12 * lift + 0.338 * push + 0.282 * open;
+  const nock = vec(0.025, 0.06, 0.18 + 0.65 * stretch)
+    .applyQuaternion(rotation)
+    .add(grip);
+  const dir = FORWARD.clone().applyQuaternion(rotation);
+  const origin = nock.clone().addScaledVector(dir, LENGTH);
+  return { grip, nock, dir, rotation, origin, stretch };
 }

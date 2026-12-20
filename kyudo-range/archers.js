@@ -1,6 +1,6 @@
 import { T, clamp, smooth, vec, pigment } from './engine.js?v=20261220';
-import { tailor } from './garb.js?v=20261220';
-import { supportingGear } from './gear.js?v=20261220';
+import { tailor } from './garb.js?v=20261220b';
+import { supportingGear } from './gear.js?v=20261220b';
 
 const up = vec(0, 1, 0),
   to = vec(),
@@ -90,6 +90,10 @@ function actor(bind, human = false) {
     inner = bind('inner', body),
     pants = bind('pants', clothing),
     patch = bind('patch', clothing, 'university-patch-right-side-thigh');
+  // The cloth patterns were sewn facing -X. Turn the lapels and the
+  // hakama knot toward +X. The left lapel (-Z) is now on top. The
+  // school patch and bare left shoulder each keep their anatomical side.
+  top.rotation.y = inner.rotation.y = pants.rotation.y = Math.PI;
   bind('patchRim', clothing);
   bind('neck', body);
   const exposure = bind('exposure', body);
@@ -180,34 +184,51 @@ const lPole = vec(),
 function bodyPose(a, time, turn, step, stretch, lower, hidden) {
   const lift = clamp((a.handL.y - 1.32) * 1.65, 0, 1);
   const breath = 0.004 * (1 - stretch) * Math.sin(2.5 * time);
+  const pitch = tmp.set(0, 0, -1).applyQuaternion(a.left.quaternion).y;
+  const adjustment = clamp((pitch - 0.01) * 0.245, -0.027, 0.027) * smooth((stretch - 0.63) / 0.37);
   const rise = 0.061 * lift + breath;
-  a.clothing.position.set(0.112, 0, 0.018 * stretch);
-  a.body.position.set(0.111 - 0.038 * lift + 0.017 * (1 - step), rise * 0.43, 0.057 * stretch);
-  a.body.rotation.y = 0.105 * (1 - stretch) + 0.035 * (1 - step);
-  a.head.position.set(0.005, 1.61 + breath, 0.015);
-  a.head.rotation.y = 0.026 + (1 - turn) * 1.16;
-  a.head.rotation.x = -0.036 - 0.12 * (1 - turn) - lower * 0.08;
+  // Y is up. The left side points at the mato (-Z), the chest faces
+  // +X, and the arrow runs along the right cheek. The nock and grip
+  // are fixed by the shot. Set the posture around them, never vice versa.
+  const hip = -0.162;
+  const open = 1 - stretch;
+  const lean = clamp((a.handL.x + 0.04) * 0.27, -0.03, 0.03) * stretch;
+  const back = hip - 0.026 * open + lean;
+  a.clothing.position.set(hip, 0, 0.018 * stretch);
+  a.body.position.set(back, 0.076 + rise * 0.43 + adjustment * 0.6, 0.057 * stretch);
+  a.body.scale.y = 0.92;
+  a.body.rotation.y = 0.075 * open + 0.035 * (1 - step);
+  // The upper lip meets the arrow at full draw (kuchiwari). The eyes
+  // turn toward the target first, followed by the drawing motion.
+  a.head.position.set(0.052, (1.457 + breath * 0.6 + adjustment * 0.4) / 0.92, -0.018);
+  a.head.scale.y = 1 / 0.92;
+  a.head.rotation.y = -0.148 - (1 - turn) * 1.31 - a.body.rotation.y;
+  a.head.rotation.x = -0.032 - 0.12 * (1 - turn) - lower * 0.08;
   a.head.visible = !hidden;
   a.tie.rotation.x = -0.08 + Math.sin(time * 3.5) * 0.043;
   a.tie.rotation.z = -0.09 + Math.sin(time * 2) * 0.046;
   a.feet.forEach((o, i) => {
     const s = i ? 1 : -1,
       u = smooth(step * 2 - i);
-    o.position.set(0.114, 0.002 + Math.sin(u * Math.PI) * 0.019, s * (0.106 + 0.153 * u));
-    o.rotation.y = s * (0.28 + 0.36 * u);
+    o.position.set(hip, 0.002 + Math.sin(u * Math.PI) * 0.019, s * (0.106 + 0.148 * u));
+    o.rotation.y = Math.PI - s * (0.28 + 0.41 * u);
   });
-  a.shoulderL.set(0.098 - 0.036 * lift, 1.38 + rise - 0.023 * stretch, -0.185 - 0.024 * lift + 0.075 * stretch);
-  a.shoulderR.set(0.129 - 0.033 * lift, 1.38 + rise, 0.182 - 0.037 * lift + 0.067 * stretch);
+  a.shoulderL.set(
+    back + 0.009 + 0.036 * lift,
+    1.344 + rise - 0.022 * stretch,
+    -0.185 - 0.024 * lift + 0.075 * stretch,
+  );
+  a.shoulderR.set(back + 0.015 + 0.033 * lift, 1.344 + rise, 0.182 - 0.037 * lift + 0.067 * stretch);
   const anchor = a.handL;
   // Derive the wrist centres from the hand meshes. The bow rotates within
   // the palm on yugaeri. The left forearm stays clear of the string.
   tmp.set(-0.027, -0.014, 0.052).applyQuaternion(a.left.quaternion).add(anchor);
-  lPole.set(-0.69, -0.83 + 0.49 * stretch, 0.48 * (1 - stretch));
-  elbow(a.shoulderL, a.elbowL, tmp, lPole, 0.271, 0.244);
+  lPole.set(0.16 - 0.8 * stretch, -0.81 + 0.93 * stretch, -1.2 * (1 - stretch));
+  elbow(a.shoulderL, a.elbowL, tmp, lPole, 0.268, 0.238);
   hinge(a.segments[0], a.shoulderL, a.elbowL);
   hinge(a.segments[1], a.elbowL, tmp);
   tmp.set(0.022, -0.045, 0.108).applyQuaternion(a.right.quaternion).add(a.handR);
-  rPole.set(-0.5, -0.82 + 1.48 * stretch, 0.97);
+  rPole.set(0.28 + 0.29 * stretch, -0.73 + 1.42 * stretch, 0.97);
   elbow(a.shoulderR, a.elbowR, tmp, rPole, 0.295, 0.264);
   hinge(a.segments[2], a.shoulderR, a.elbowR);
   hinge(a.segments[3], a.elbowR, tmp);
@@ -237,7 +258,7 @@ export function poseOther(a, t, anticipate) {
   const draw = (a.draw = after ? target : last + clamp(target - last, -elapsed * 1.5, elapsed * 2.9));
   const lift = after ? 0 : 0.46 * Math.sin(draw * Math.PI);
   const pitch = 0.095 * (1 - draw);
-  a.yumi.position.set(-0.064 + 0.029 * draw, 0.84 + 0.62 * draw + lift, -0.295 - 0.34 * draw);
+  a.yumi.position.set(0.108 - 0.148 * draw, 0.948 + 0.472 * draw + lift, -0.295 - 0.355 * draw);
   a.yumi.rotation.set(pitch, after ? smooth((since - 0.02) / 0.13) * Math.PI * draw : 0, 0);
   a.handL.copy(a.yumi.position);
   a.left.rotation.set(pitch, 0, 0);
@@ -246,7 +267,7 @@ export function poseOther(a, t, anticipate) {
   a.shaft.position.set(0.025 * pull, 0.06, 0.18 + 0.65 * pull);
   a.shaft.visible = !after && anticipate > 0;
   if (after)
-    a.handR.set(-0.01, 1.52, 0.195 + 0.26 * smooth(since / 0.125)).lerp(tmp.set(-0.064, 0.9, -0.109), lower);
+    a.handR.set(-0.015, 1.48, 0.18 + 0.26 * smooth(since / 0.125)).lerp(tmp.set(0.108, 0.991, -0.109), lower);
   else a.handR.copy(a.shaft.position).applyQuaternion(a.left.quaternion).add(a.handL);
   bodyPose(a, t + a.lane * 0.45, 0.4 + 0.6 * draw, 1, draw, lower, false);
 }
@@ -295,11 +316,11 @@ export function buildArchers(scene, soft) {
       sphere.center.set(x, y + 1.5, z);
       a.inFrame = a.g.visible && (a === human || frustum.intersectsSphere(sphere));
       if (!floor || !a.inFrame) continue;
-      floor.setMatrixAt(n++, matrix.makeScale(0.97, 1, 1.26).setPosition(x + 0.15, y + 0.001, z));
+      floor.setMatrixAt(n++, matrix.makeScale(0.97, 1, 1.26).setPosition(x - 0.16, y + 0.001, z));
       for (const f of a.feet)
         floor.setMatrixAt(
           n++,
-          matrix.makeScale(0.44, 1, 0.3).setPosition(x + 0.059, y + 0.0014, z + f.position.z),
+          matrix.makeScale(0.44, 1, 0.3).setPosition(x - 0.116, y + 0.0014, z + f.position.z),
         );
     }
     if (floor) {
