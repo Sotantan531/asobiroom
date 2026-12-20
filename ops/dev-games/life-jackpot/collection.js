@@ -1,4 +1,5 @@
 import { keepLimit, honors, earned } from './milestones.js';
+import { canCompare } from './alternate.js';
 import { jobChances } from './rules.js';
 import { JOBS, RARITIES, RC, colors, rankFor, weights, feverWeights, labels, EDU } from './catalog.js';
 import { symbols, iconElement } from './paint.js';
@@ -109,7 +110,7 @@ function numbers(parent, rows) {
   }
   parent.append(grid);
 }
-export function collection({ journal, dialog, viewer, stats, phase, onChange, table, watch, pool }) {
+export function collection({ journal, dialog, viewer, stats, phase, onChange, table, watch, pool, other }) {
   let search = '',
     rank = '',
     view = '';
@@ -585,6 +586,9 @@ export function collection({ journal, dialog, viewer, stats, phase, onChange, ta
     body.append(
       canvas,
       btn('secondary', '人生リプレイ', 'watch', () => watch(row, () => showCard(row, back))),
+      ...(!viewer && other && canCompare(row)
+        ? [btn('secondary otherLife', 'もしもの人生', 'sign', () => other.open(row, () => showCard(row, back)))]
+        : []),
       ...(viewer ? [] : [save]),
       status,
       actions,
@@ -724,6 +728,14 @@ export function collection({ journal, dialog, viewer, stats, phase, onChange, ta
       [
         '人生カードと曲',
         'カードの12個の光は、その年にいちばん伸びた能力の色。成長の順番でエンディング曲が変わります。カードをタップすると、同じ曲でもう一度人生をたどれます。',
+      ],
+      [
+        'もしもの人生',
+        '就職後に進路や志望校を選び直して、2つの人生を比べられます。本編と同じ抽選値で、成長、合否、勝敗、就職を再計算。未経験の試験や大会の抽選値は、本編の就職先が決まった時に一度だけ用意します。選べる道が同じなら、その後の選択は引き継ぎます。新しい分岐が出たときは選んでください。',
+      ],
+      [
+        '違いを見つける',
+        '金色の印は能力の伸び、進路、試験や大会の結果が変わった年齢です。印を押すと、そこまでの能力を比べられます。比較は何度でもでき、図鑑、自己ベスト、メダルには影響しません。抽選値が残っているカードはアルバムからも体験できます。',
       ],
       [
         '記録と保存',

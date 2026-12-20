@@ -19,6 +19,10 @@ function pick(n, table) {
   return 20;
 }
 
+export function statDraw(n, table, freeze = false) {
+  return freeze ? restrictedPick(n, table) : pick(n, table);
+}
+
 // Draw only on a committed spin. Controls alter the presentation, never this selection.
 export function roll(currentTable, carried, D = null) {
   const feverHits = D
@@ -33,13 +37,12 @@ export function roll(currentTable, carried, D = null) {
   const feverActive = carried || feverHits.every(Boolean);
   const feverNext = feverActive && (D ? D.continue !== false : random1000() < 750);
   const globalFreeze = D ? !!D.freeze : random1000() < FREEZE_RATE;
+  // Store the six percentile tickets, not a seed or a second draw. They
+  // stay aligned with the same stat even when a different route is selected.
+  const digits = D ? undefined : Array.from({ length: 6 }, () => random1000());
   const pending = D
     ? D.values.slice()
-    : Array.from({ length: 6 }, (_, i) =>
-        globalFreeze
-          ? restrictedPick(random1000(), currentTable(feverActive, i))
-          : pick(random1000(), currentTable(feverActive, i)),
-      );
+    : digits.map((n, i) => statDraw(n, currentTable(feverActive, i), globalFreeze));
 
   const roundCue = globalFreeze ? cueLevels[4] : random1000() < 350 ? cueFor(pending) : null;
   const cuePlan =
@@ -68,7 +71,18 @@ export function roll(currentTable, carried, D = null) {
     ),
     revivalCounts = styles.map((s) => (s === 'revival' ? (D ? D.steps || 1 : revivalSteps(random1000())) : 1));
 
-  return { carried, feverHits, feverActive, feverNext, globalFreeze, pending, styles, revivalCounts, cuePlan };
+  return {
+    carried,
+    feverHits,
+    feverActive,
+    feverNext,
+    globalFreeze,
+    pending,
+    styles,
+    revivalCounts,
+    cuePlan,
+    digits,
+  };
 }
 export function schedule(
   { carried, feverHits, feverActive, globalFreeze, pending, styles, revivalCounts, cuePlan },

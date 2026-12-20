@@ -1,6 +1,8 @@
 // Real browser test. Local HTTP only. No test hooks in the shipped game.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { canCompare, follow, differences } from './life-jackpot/alternate.js';
+import { JOBS } from './life-jackpot/catalog.js';
 import { life, preview } from './serve.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const { url, server } = await preview();
@@ -105,6 +107,28 @@ try {
     assert.equal(album.length, 1);
     assert.equal(album[0].log.length, 12);
     assert.equal((await saved('jobs'))[album[0].jobId], 1);
+    assert(canCompare(album[0]), 'Real draws must reproduce the same career.');
+    const twelve = follow(album[0]).nodes.find((n) => n.age === 12);
+    const edited = follow(album[0], { 12: { name: twelve.options[1][0] } });
+    const changed = differences(album[0], edited);
+    assert(changed[4].moved);
+    await click('#otherLife');
+    await click('#ifYears [data-age="12"]');
+    await click('#ifOptions button:enabled');
+    await p.locator('#ifResult').waitFor();
+    assert.equal(await p.textContent('#jobB'), JOBS[edited.jobId - 1].name);
+    assert.equal(await p.locator('#ifStops .different').count(), changed.filter((e) => e.moved).length);
+    assert.deepEqual(
+      await p.locator('.ifDifference b').allTextContents(),
+      album[0].stats.map((n, i) => n + ' → ' + edited.stats[i]),
+    );
+    await click('#ifPrev');
+    assert.equal(await p.inputValue('#ifFrame'), '11');
+    await click('#ifNew');
+    await click('#ifBack');
+    assert.deepEqual(await saved('album'), album);
+    assert.equal(await saved('continue'), null);
+    assert.deepEqual(await saved('jobs'), { [album[0].jobId]: 1 });
     await click('#ticket');
     await p.locator('#memories').waitFor();
     await click('#later');
@@ -116,6 +140,9 @@ try {
     assert((await p.locator('.ribbon[data-unlocked=true]').count()) >= 1);
     await click('[data-shelf=recent]');
     await click('.albumRow');
+    await click('.otherLife');
+    await p.locator('#ifPick').waitFor();
+    await p.keyboard.press('Escape');
     await click('.rememberCard');
     assert.equal((await saved('keeps'))[0].key, album[0].key);
     await click('#close');
@@ -143,7 +170,7 @@ try {
     await p.close();
     console.log(
       mobile ? 'phone' : 'desktop',
-      'PASS · pause, same draw, tests, contest, career, replay, retry, viewer',
+      'PASS · pause, same draw, tests, contest, career, alternate routes, replay, retry, viewer',
     );
   }
 } finally {

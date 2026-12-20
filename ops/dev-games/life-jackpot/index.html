@@ -28,6 +28,7 @@
             '「回す」を押すか、赤いレバーを下へ引こう。6つの能力が毎回 +1〜+20 成長する。',
             '自動で止まるのを待っても、「止める」で早めても結果は同じ。上段で FEVER が揃うと高い数字が出やすい。',
             '進路を選ぶと、表示された能力の抽選が強化される。入試や大会に挑み、全12回の成長を経て最後に職業を引こう。',
+            '結果の「もしもの人生」で選び直すと、同じ運で別の未来を試せる。金色の印は違いが生まれた年齢。図鑑や記録には影響しない。',
           ],
           [
             ['continueGame', 'つづきから'],
@@ -36,6 +37,8 @@
             ['bookEnd', '職業図鑑'],
             ['history', '人生の記録'],
             ['endhistory', '人生の記録'],
+            ['otherLife', 'もしもの人生'],
+            ['ifBack', '比較を終える'],
             ['album', 'アルバム'],
             ['endAlbum', 'アルバム'],
             ['odds', '抽選確率'],
@@ -51,6 +54,7 @@
     <link rel="stylesheet" href="./events.css" />
     <link rel="stylesheet" href="./collection.css" />
     <link rel="stylesheet" href="./replay.css" />
+    <link rel="stylesheet" href="./parallel.css" />
   </head>
   <body data-phase="intro">
     <header>
@@ -221,11 +225,78 @@
               <button class="secondary" id="share" data-icon="album">結果をコピー</button>
               <button class="secondary" id="saveCard" data-icon="save">画像を保存</button>
             </div>
-            <button class="primary" id="again" data-icon="replay">もう一度遊ぶ</button>
+            <div class="tryAgain">
+              <button id="otherLife" class="secondary" data-icon="sign" hidden>もしもの人生</button>
+              <button class="primary" id="again" data-icon="replay">もう一度遊ぶ</button>
+            </div>
             <div class="endLinks">
               <button id="endAlbum">アルバム</button><button id="toTitle" class="quiet">タイトルに戻る</button>
             </div>
             <small id="sharestatus" role="status"></small>
+          </div>
+        </div>
+      </section>
+
+      <section id="parallel" hidden aria-label="もしもの人生">
+        <div class="studio">
+          <div class="ifHead">
+            <button class="secondary" id="ifBack" data-icon="prior">戻る</button>
+            <h1>もしもの人生</h1>
+            <strong>記録なし</strong>
+          </div>
+          <div class="ifStage">
+            <div class="medallions">
+              <div class="tags"><span>本編</span><span>もしも</span></div>
+              <div class="twinsBorder"><canvas id="twins" aria-hidden="true"></canvas></div>
+              <div class="ifJobs">
+                <div><b id="jobA"></b><small id="courseA"></small></div>
+                <div><b id="jobB"></b><small id="courseB"></small></div>
+              </div>
+            </div>
+            <p id="ifLine"></p>
+          </div>
+          <div class="ifDesk">
+            <section id="ifPick">
+              <h2 id="ifIntro">何歳の選択を変えてみる？</h2>
+              <nav id="ifYears" aria-label="人生の分岐点"></nav>
+              <div class="ifDescription" aria-live="polite">
+                <h3 id="ifPrompt"></h3>
+                <p id="ifPrior"></p>
+              </div>
+              <div id="ifOptions"></div>
+              <button id="ifUndo" class="secondary" data-icon="prior">選び直す</button>
+            </section>
+            <section id="ifMovie" hidden>
+              <small>もうひとつの運命</small>
+              <h2 id="ifNext"></h2>
+              <ol id="ifChanges"></ol>
+              <button id="ifSkip" class="secondary" data-icon="bolt2">結果を見る</button>
+            </section>
+            <section id="ifResult" hidden>
+              <div class="ifDescription" aria-live="polite" aria-atomic="true">
+                <h2 id="ifOutcome"></h2>
+                <p id="ifReason"></p>
+              </div>
+              <div id="ifStats"></div>
+              <div class="ifScrub">
+                <button id="ifPrev" aria-label="ひとつ前の年齢" data-icon="prior"></button>
+                <label
+                  ><span id="ifAge"></span
+                  ><span class="ifTrack"
+                    ><span id="ifStops" aria-hidden="true"></span
+                    ><input
+                      id="ifFrame"
+                      type="range"
+                      min="0"
+                      max="12"
+                      step="1"
+                      value="12"
+                      aria-label="本編と比べる年齢" /></span
+                ></label>
+                <button id="ifForward" aria-label="ひとつ先の年齢" data-icon="next"></button>
+              </div>
+              <button id="ifNew" class="primary" data-icon="sign">別の道を試す</button>
+            </section>
           </div>
         </div>
       </section>

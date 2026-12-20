@@ -1,0 +1,981 @@
+/* Two views of the same throw. Amber is the recorded path, ice is the alternative. */
+.tryAgain {
+  display: flex;
+  gap: 9px;
+  align-items: stretch;
+}
+.tryAgain button {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+}
+.tryAgain #otherLife:not([hidden]) ~ #again,
+.tryAgain #otherLife {
+  font-size: clamp(13px, min(4.22vw, 2.65dvh), 20px);
+  letter-spacing: 0;
+  padding-inline: 5px;
+  gap: 0.32em;
+}
+#otherLife,
+.otherLife {
+  background: linear-gradient(#8584df, #5650c9 32%, #39348d 85%, #544dc2);
+  color: #edfbff;
+  border: 1.5px solid #a8eaff;
+  border-radius: 80px;
+  box-shadow:
+    0 4px #252453,
+    0 6px #0e0b31,
+    inset 0 3px 1px #beeeff53;
+  text-shadow: 0 2px #282057;
+}
+#otherLife svg,
+.otherLife svg {
+  color: #aeffff;
+}
+#otherLife:active,
+.otherLife:active {
+  box-shadow: 0 2px #0e0b31;
+}
+@media (max-width: 359px), (orientation: landscape) and (max-width: 755px) {
+  .tryAgain button svg {
+    display: none;
+  }
+  .tryAgain {
+    gap: 6px;
+  }
+  .tryAgain #otherLife:not([hidden]) ~ #again,
+  .tryAgain #otherLife {
+    font-size: 13px;
+  }
+}
+#parallel {
+  --ice: #a4faff;
+  height: var(--maxH);
+  overflow: auto;
+  overscroll-behavior: contain;
+  container: crossing/size;
+  background: radial-gradient(ellipse at 60% 40%, #63428842, #080c2673 88%);
+  display: grid;
+  grid-template: 100%/100%;
+  place-items: center;
+}
+.studio {
+  width: min(100%, 622px);
+  max-height: 1000px;
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(110px, 1fr) auto;
+  gap: clamp(8px, 1.65cqh, 18px);
+  align-items: stretch;
+  text-align: center;
+  padding: clamp(9px, 1.86cqh, 22px) var(--side) clamp(13px, 2.3cqh, 24px);
+}
+.ifHead {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+}
+.ifHead h1 {
+  font-size: clamp(17px, min(5.4cqw, 3.49cqh), 30px);
+  text-shadow: var(--engraved);
+  letter-spacing: 0.055em;
+}
+.ifHead strong {
+  justify-self: end;
+  font-size: clamp(11px, 1.65cqh, 16px);
+  color: var(--ice);
+  background: #10234ddd;
+  border: 1px solid #6fbeed6b;
+  border-radius: 50px;
+  padding: 5px 12px;
+  white-space: nowrap;
+}
+#ifBack {
+  justify-self: start;
+  min-height: 42px;
+  font-size: clamp(13px, 2.1cqh, 17px);
+  padding-inline: 0.89em;
+  white-space: nowrap;
+  gap: 0.16em;
+}
+.ifStage,
+.ifDesk {
+  display: flex;
+  flex-direction: column;
+  gap: min(1.62cqh, 14px);
+  min-width: 0;
+  min-height: 0;
+  align-items: stretch;
+  justify-content: center;
+}
+.medallions {
+  flex: 1;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  max-height: 420px;
+  min-height: 0;
+  border-radius: clamp(16px, 3.5cqh, 30px);
+  background: linear-gradient(#111540, #28417b);
+  border: 1px solid var(--outline);
+  overflow: hidden;
+  box-shadow: 0 10px 32px #0d0f395d;
+}
+.twinsBorder {
+  position: relative;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+#twins {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+.tags,
+.ifJobs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding-inline: 5px;
+  align-items: center;
+  color: var(--honey);
+}
+.tags {
+  font-size: clamp(12px, 2cqh, 17px);
+  padding-top: clamp(6px, 1.16cqh, 14px);
+}
+.tags span {
+  justify-self: center;
+  border-radius: 999px;
+  padding: 0.08em 1.1em;
+  background: #f4bd6b20;
+  letter-spacing: 0.08em;
+}
+.tags span + span {
+  color: var(--ice);
+  background: #4fcfff26;
+}
+.ifJobs {
+  text-shadow: var(--engraved);
+  padding-block: 0.1em clamp(7px, 1.45cqh, 17px);
+}
+.ifJobs div {
+  display: grid;
+  gap: 0.24em;
+  font-weight: 900;
+  min-width: 0;
+}
+.ifJobs div + div {
+  color: var(--ice);
+}
+.ifJobs div b {
+  font-size: clamp(13px, min(4.16cqw, 2.38cqh), 22px);
+  line-height: 1.21;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.ifJobs small {
+  font-size: clamp(11px, min(3cqw, 1.84cqh), 15px);
+  color: #e9efff;
+  line-height: 1.24;
+}
+#ifLine {
+  display: grid;
+  align-content: center;
+  padding: 0.56em 0.67em;
+  background: #111843ed;
+  color: #edf3ff;
+  border: 1px solid #849ee947;
+  border-radius: 15px;
+  line-height: 1.46;
+  font-size: clamp(12px, min(3.53cqw, 1.86cqh), 17px);
+  font-weight: 650;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.ifDesk {
+  border-radius: clamp(16px, 3.4cqh, 28px);
+  background: linear-gradient(145deg, #283774f7, #11173ff5 80%);
+  box-shadow:
+    inset 0 2px #f3faff14,
+    0 12px 34px #070d3575;
+  border: 1px solid #919be37d;
+  padding: clamp(11px, 1.9cqh, 24px) clamp(10px, 3.4cqw, 26px) clamp(15px, 2.3cqh, 24px);
+  overflow: auto;
+}
+.ifDesk section {
+  display: grid;
+  min-height: 0;
+  gap: clamp(8px, 1.55cqh, 17px);
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+}
+.ifDesk h2,
+.ifDesk h3 {
+  font-size: clamp(16px, min(4.48cqw, 2.56cqh), 23px);
+  line-height: 1.25;
+  text-wrap: balance;
+}
+#ifIntro {
+  color: var(--honey);
+}
+#ifPrompt {
+  font-size: clamp(15px, 2.2cqh, 20px);
+  color: white;
+}
+.ifDescription p {
+  margin-top: 0.33em;
+  color: #d4defd;
+  font-weight: 650;
+  font-size: clamp(12px, min(3.51cqw, 1.97cqh), 17px);
+  line-height: 1.35;
+  text-wrap: balance;
+}
+#ifYears {
+  display: flex;
+  align-items: stretch;
+  gap: min(5px, 1.02cqw);
+}
+#ifYears button {
+  background: #101942;
+  color: #deebff;
+  min-height: clamp(39px, 5.8cqh, 54px);
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  font-size: clamp(12px, min(3.56cqw, 1.95cqh), 16px);
+  border: 1px solid #899ce172;
+  border-radius: 11px;
+}
+#ifYears button[aria-pressed='true'] {
+  background: linear-gradient(#eafdff, #70dbfd);
+  color: #151642;
+  border-color: white;
+  box-shadow:
+    0 2px 0 #3283b3,
+    0 1px 14px #58defb57;
+}
+#ifOptions {
+  display: grid;
+  gap: clamp(6px, 1cqh, 10px);
+  grid-template-columns: minmax(0, 1fr);
+}
+.ifChoice {
+  min-height: clamp(50px, 7.8cqh, 69px);
+  background: linear-gradient(155deg, #435099, #283477);
+  border: 1px solid #a3bbff9c;
+  border-radius: 15px;
+  padding: 6px 10px;
+  text-align: left;
+  color: #fff;
+  display: grid;
+  grid-template-columns: 1.5em minmax(0, 1fr) 1em;
+  grid-template-rows: auto auto;
+  gap: 3px 10px;
+  font-size: clamp(14px, min(4.22cqw, 2.24cqh), 19px);
+  line-height: 1.22;
+  box-shadow:
+    inset 0 2px 1px #d2f5ff16,
+    0 3px #0d1540;
+}
+.ifChoice b,
+.ifChoice small {
+  grid-column: 2;
+  justify-self: start;
+  overflow-wrap: anywhere;
+}
+.ifChoice svg {
+  grid-row: 1/-1;
+  align-self: center;
+  width: 100%;
+  height: auto;
+  color: var(--ice);
+}
+.ifChoice svg:last-child {
+  grid-column: 3;
+  color: white;
+}
+.ifChoice small {
+  color: #baf7ff;
+  font-size: clamp(11px, 1.79cqh, 15px);
+}
+.ifChoice:disabled {
+  opacity: 1;
+  background: #10163dd1;
+  border-color: #a0abdb4d;
+  box-shadow: none;
+  color: #d6dcfc;
+}
+.ifChoice:disabled svg,
+.ifChoice:disabled small {
+  color: #ffdf95;
+}
+#ifUndo {
+  justify-self: center;
+  min-height: 41px;
+  padding-inline: 1em;
+  font-size: clamp(13px, 1.9cqh, 17px);
+}
+#ifMovie {
+  padding-block: min(3.2cqh, 20px);
+  align-content: center;
+}
+#ifMovie > small {
+  font-size: clamp(13px, 2cqh, 19px);
+  color: var(--honey);
+}
+#ifChanges {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  padding: 0;
+  margin: 1em auto;
+  gap: min(1.6cqh, 12px);
+  width: min(100%, 410px);
+  font-variant-numeric: tabular-nums;
+}
+#ifChanges li {
+  border: 1px solid #6f7cc4;
+  color: #9aafef;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  background: #111945;
+  border-radius: 50%;
+  font-size: clamp(12px, 2.63cqh, 21px);
+}
+#ifChanges .past {
+  background: var(--honey);
+  border-color: white;
+  color: #471e41;
+}
+#ifChanges .shift {
+  background: linear-gradient(125deg, #c4ffff, #65e6fc);
+  border-color: white;
+  color: #162b56;
+  box-shadow: 0 0 14px #4aefff6b;
+}
+#ifSkip {
+  justify-self: center;
+  padding-inline: 1.5em;
+  min-height: 42px;
+}
+#ifOutcome {
+  color: var(--ice);
+}
+#ifStats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(4px, 1cqh, 9px);
+}
+.ifDifference {
+  min-height: 44px;
+  background: #0a123dd4;
+  border-radius: 11px;
+  padding: clamp(6px, 1.2cqh, 12px) 0.64em;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto 1fr;
+  align-items: center;
+  justify-items: start;
+  font-size: clamp(13px, min(3.92cqw, 2.19cqh), 20px);
+  line-height: 1.26;
+  font-variant-numeric: tabular-nums;
+}
+.ifDifference span {
+  display: flex;
+  align-items: center;
+  gap: 0.28em;
+  font-size: 0.84em;
+  white-space: nowrap;
+}
+.ifDifference small {
+  grid-column: 2;
+  grid-row: 1/-1;
+  justify-self: end;
+  border-radius: 7px;
+  background: #43557861;
+  color: #bec8eb;
+  padding: 0.33em 0.39em;
+  font-size: 0.87em;
+  font-weight: 900;
+}
+.ifDifference[data-diff='up'] small {
+  color: #aafaea;
+  background: #078f7644;
+}
+.ifDifference[data-diff='down'] small {
+  color: #ffb6c0;
+  background: #cb426333;
+}
+.ifDifference b {
+  grid-column: 1;
+  white-space: nowrap;
+}
+.ifScrub {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: min(3cqw, 18px);
+  align-items: center;
+}
+.ifScrub button {
+  width: clamp(39px, 5.83cqh, 51px);
+  aspect-ratio: 1;
+  background: #33407a;
+  border-radius: 50%;
+  border: 1px solid #9eb3fa9e;
+}
+.ifScrub label {
+  display: grid;
+  min-width: 0;
+  font-size: clamp(12px, 1.73cqh, 16px);
+  color: var(--honey);
+}
+#ifFrame {
+  display: block;
+  width: 100%;
+  height: 28px;
+  accent-color: #96f4ff;
+  cursor: pointer;
+  touch-action: none;
+  margin: 0;
+}
+#ifNew {
+  font-size: clamp(16px, 2.7cqh, 21px);
+  min-height: clamp(44px, 6.8cqh, 58px);
+}
+@container crossing ((min-width:745px) and (min-aspect-ratio:1/1)) or (min-aspect-ratio:1.17) {
+  .studio {
+    width: min(100%, 1200px);
+    margin: auto;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: 'head head' 'scene desk';
+    gap: min(2.8cqw, 4cqh, 32px);
+    padding: clamp(8px, 3.5cqh, 33px) max(var(--side), 2.54cqw) max(12px, 3cqh);
+  }
+  .ifHead {
+    grid-area: head;
+  }
+  .ifStage {
+    grid-area: scene;
+    max-height: 530px;
+    align-self: center;
+    height: 100%;
+  }
+  .ifDesk {
+    grid-area: desk;
+    align-self: center;
+    max-height: 100%;
+  }
+  .ifChoice {
+    min-height: clamp(44px, 8.5cqh, 72px);
+  }
+}
+@container crossing (max-height:686px) {
+  .studio {
+    gap: clamp(6px, 1.56cqh, 12px);
+    padding-block: 8px 12px;
+  }
+  .ifDesk {
+    padding: clamp(8px, 1.8cqh, 13px) 10px clamp(11px, 2.27cqh, 16px);
+  }
+  .ifDesk section {
+    gap: clamp(6px, 1.46cqh, 10px);
+  }
+  .ifStage {
+    gap: 6px;
+  }
+  .ifChoice {
+    padding: 4px 8px;
+    min-height: 45px;
+    font-size: 14px;
+  }
+  #ifOptions {
+    gap: 5px;
+  }
+  .ifChoice small {
+    font-size: 11px;
+  }
+  #ifYears button {
+    min-height: 37px;
+  }
+  .ifDifference {
+    min-height: 41px;
+    padding: 5px 0.57em;
+  }
+  #ifBack {
+    min-height: 37px;
+  }
+  .tags {
+    padding-top: 3px;
+  }
+  .ifJobs {
+    padding-bottom: 4px;
+  }
+}
+@container crossing (max-height:650px) and (aspect-ratio < 1.17) {
+  .ifDesk section {
+    gap: 6px;
+  }
+  .ifJobs div {
+    gap: 2px;
+  }
+  #ifLine {
+    font-size: 11px;
+    padding: 4px;
+  }
+  .ifJobs div b {
+    font-size: 12px;
+  }
+  .ifJobs small {
+    font-size: 10px;
+  }
+  .ifDescription p {
+    font-size: 11px;
+  }
+  #ifIntro {
+    font-size: 14px;
+  }
+  #ifPrompt {
+    font-size: 14px;
+  }
+  .ifDesk {
+    padding: 8px 7px 11px;
+  }
+  .studio {
+    padding-inline: max(env(safe-area-inset-left), 9px) max(env(safe-area-inset-right), 9px);
+  }
+  .ifHead strong {
+    padding-inline: 8px;
+  }
+  #ifOptions:has(> :nth-child(4)) {
+    grid-template-columns: 1fr 1fr;
+  }
+  #ifOptions:has(> :nth-child(4)) .ifChoice {
+    grid-template-columns: 1fr;
+    padding: 5px 6px;
+    gap: 4px;
+    font-size: 12px;
+    text-align: center;
+  }
+  #ifOptions:has(> :nth-child(4)) .ifChoice svg {
+    display: none;
+  }
+  #ifOptions:has(> :nth-child(4)) .ifChoice b,
+  #ifOptions:has(> :nth-child(4)) .ifChoice small {
+    grid-column: 1;
+    justify-self: center;
+  }
+  #ifOptions:has(> :nth-child(4)) .ifChoice small {
+    font-size: 10px;
+  }
+  #ifStats {
+    gap: 4px;
+  }
+  .ifDifference {
+    font-size: 12px;
+    min-height: 38px;
+  }
+}
+
+@container crossing (max-height:518px) and (aspect-ratio >= 1.17) {
+  .studio {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    grid-template-rows: auto 1fr;
+    grid-template-areas: 'head desk' 'scene desk';
+    gap: 7px 12px;
+    padding-inline: max(9px, env(safe-area-inset-left)) max(9px, env(safe-area-inset-right));
+  }
+  .ifHead h1 {
+    font-size: clamp(15px, 2.29cqw, 19px);
+    letter-spacing: 0.018em;
+  }
+  .ifHead strong {
+    font-size: 11px;
+    padding: 4px 7px;
+  }
+  #ifBack {
+    padding-inline: 8px;
+    min-height: 34px;
+    font-size: 12px;
+  }
+  .ifStage {
+    gap: 5px;
+  }
+  #ifLine {
+    font-size: 11px;
+    padding: 6px;
+  }
+  .ifJobs div b {
+    font-size: clamp(12px, 1.7cqw, 15px);
+  }
+  .ifJobs small {
+    font-size: 11px;
+  }
+  #ifYears button {
+    min-height: 35px;
+    font-size: 12px;
+  }
+  .ifDesk section {
+    gap: 7px;
+  }
+  .ifDesk h2 {
+    font-size: 16px;
+  }
+  .ifChoice {
+    grid-template-columns: 1.22em 1fr 1em;
+    min-height: 43px;
+    gap: 2px 6px;
+  }
+  .ifDescription p {
+    font-size: 11px;
+    margin-top: 2px;
+  }
+  #ifStats {
+    gap: 4px;
+  }
+  .ifDifference {
+    padding: 4px 7px;
+    min-height: 39px;
+    font-size: 13px;
+  }
+  #ifNew {
+    min-height: 37px;
+  }
+  .ifScrub label {
+    font-size: 11px;
+  }
+  #ifFrame {
+    height: 24px;
+  }
+  #ifChanges {
+    margin: 0 auto;
+    width: min(225px, 96%);
+    gap: 8px;
+  }
+}
+@container crossing (max-height:372px) and (aspect-ratio >= 1.17) {
+  .ifDesk {
+    padding: 7px 8px 10px;
+  }
+  .ifDesk section {
+    gap: 5px;
+  }
+  .ifDesk h2,
+  .ifDesk h3 {
+    font-size: 14px;
+  }
+  #ifYears {
+    gap: 3px;
+  }
+  #ifYears button {
+    min-height: 33px;
+  }
+  #ifOptions:has(> :nth-child(4)) {
+    grid-template-columns: 1fr 1fr;
+  }
+  #ifOptions:has(> :nth-child(4)) .ifChoice {
+    grid-template-columns: 1fr;
+    padding: 5px 6px;
+    gap: 4px;
+    font-size: 12px;
+    text-align: center;
+  }
+  #ifOptions:has(> :nth-child(4)) .ifChoice svg {
+    display: none;
+  }
+  #ifOptions:has(> :nth-child(4)) .ifChoice b,
+  #ifOptions:has(> :nth-child(4)) .ifChoice small {
+    grid-column: 1;
+    justify-self: center;
+  }
+  .ifChoice {
+    font-size: 13px;
+  }
+  .ifChoice small {
+    font-size: 10px;
+  }
+  #ifLine {
+    font-size: 11px;
+    padding: 4px 5px;
+  }
+  #ifUndo {
+    min-height: 32px;
+  }
+}
+@container crossing (max-height:302px) and (aspect-ratio >= 1.17) {
+  .studio {
+    padding-block: 5px 7px;
+    gap: 5px 8px;
+  }
+  .ifDesk {
+    padding: 6px 7px 9px;
+  }
+  .ifDesk section {
+    gap: 4px;
+  }
+  .ifHead strong {
+    font-size: 10px;
+  }
+  #ifBack svg {
+    display: none;
+  }
+  .ifChoice {
+    min-height: 40px;
+  }
+  #ifYears button {
+    min-height: 31px;
+  }
+  .ifDescription p {
+    font-size: 10px;
+  }
+  .ifDesk h2,
+  .ifDesk h3 {
+    font-size: 13px;
+  }
+  .ifDifference {
+    min-height: 32px;
+    font-size: 12px;
+  }
+  #ifNew {
+    font-size: 14px;
+    min-height: 32px;
+  }
+  .ifScrub button {
+    width: 32px;
+  }
+}
+
+.ifTrack {
+  position: relative;
+  display: block;
+}
+#ifFrame {
+  position: relative;
+  background: transparent;
+  appearance: none;
+  margin: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+#ifStops {
+  position: absolute;
+  inset: calc(50% - 6px) 4px auto;
+  padding-inline: 6px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 12px;
+  background: linear-gradient(to right, #7bdafa var(--past), #59619a var(--past)) center / 100% 4px no-repeat;
+  pointer-events: none;
+  border-radius: 9px;
+}
+#ifStops i {
+  width: 0;
+  display: grid;
+  place-content: center;
+}
+#ifStops i:before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 100%;
+  background: #a3b8eb;
+  border: 1px solid #141846;
+}
+#ifStops i.different:before {
+  background: #ffdf71;
+  border-color: #ffefa9;
+  box-shadow: 0 0 8px #ffb445;
+  width: 8px;
+  height: 8px;
+}
+#ifFrame::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #b2ffff;
+  border: 2px solid #fff;
+  box-shadow:
+    0 0 0 1px #12337d,
+    0 0 8px #55d6ff;
+}
+#ifFrame::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #b2ffff;
+  border: 2px solid #fff;
+  box-shadow:
+    0 0 0 1px #12337d,
+    0 0 8px #55d6ff;
+}
+@container crossing (height <= 550px) and (aspect-ratio < 1.17) {
+  .ifDesk section {
+    gap: 5px;
+  }
+  .ifDesk {
+    padding-block: 6px 9px;
+  }
+  .ifDifference {
+    min-height: 36px;
+    padding-block: 3px;
+  }
+  .ifScrub button {
+    width: 34px;
+  }
+  .ifScrub label {
+    font-size: 11px;
+  }
+  #ifNew {
+    min-height: 38px;
+  }
+  .tags {
+    font-size: 11px;
+  }
+  #ifUndo {
+    min-height: 36px;
+  }
+  #ifOptions:has(> :nth-child(3)):not(:has(> :nth-child(4))) .ifChoice {
+    padding-block: 3px;
+    min-height: 42px;
+  }
+}
+@container crossing (height <= 484px) and (aspect-ratio < 1.17) {
+  .studio {
+    gap: 4px;
+    grid-template-rows: auto minmax(117px, 1fr) auto;
+    padding-block: 4px 9px;
+  }
+  .ifHead strong {
+    font-size: 10px;
+  }
+  #ifBack {
+    min-height: 32px;
+    font-size: 12px;
+  }
+  #ifLine {
+    display: none;
+  }
+  .tags {
+    font-size: 10px;
+  }
+  .ifJobs div {
+    gap: 0;
+  }
+  .ifJobs div b {
+    font-size: 11px;
+  }
+  .ifJobs small {
+    font-size: 10px;
+  }
+  .ifDesk {
+    padding-block: 5px 9px;
+  }
+  .ifDesk section {
+    gap: 4px;
+  }
+  .ifDescription p {
+    margin-top: 1px;
+    font-size: 10px;
+  }
+  #ifYears button {
+    min-height: 34px;
+  }
+  #ifIntro {
+    display: none;
+  }
+  .ifChoice {
+    min-height: 40px;
+  }
+  #ifUndo {
+    min-height: 32px;
+  }
+  #ifStats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .ifDifference {
+    min-height: 36px;
+    grid-template-columns: 1fr auto;
+    padding-inline: 3px;
+    font-size: 11px;
+  }
+  .ifDifference small {
+    grid-row: 1;
+    padding: 2px;
+    font-size: 10px;
+  }
+  .ifDifference b {
+    grid-column: 1/-1;
+    justify-self: center;
+  }
+  .ifDifference span svg {
+    display: none;
+  }
+  #ifNew {
+    min-height: 34px;
+    font-size: 14px;
+  }
+  #ifFrame {
+    height: 22px;
+  }
+  #ifChanges {
+    grid-template-columns: repeat(6, 1fr);
+    gap: 4px;
+    width: min(97%, 251px);
+    margin-block: 0.33em;
+  }
+}
+@container crossing (height < 275px) and (aspect-ratio >= 1.17) {
+  .ifDifference {
+    padding-block: 2px;
+    min-height: 31px;
+  }
+}
+
+/* Give the card the remaining height in short portrait windows, including
+   the case where sharing has added a status line below the buttons. */
+@media (max-aspect-ratio: 11/10) and (max-height: 698px) {
+  #ending .finishLayout {
+    height: calc(var(--maxH) - 20px);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  #ending .finishLayout #ticket {
+    display: block;
+    height: 100%;
+    min-height: 0;
+    width: auto;
+    aspect-ratio: 45/58;
+    max-height: 44dvh;
+    max-width: 100%;
+  }
+  #ending .finishLayout #ticket .print {
+    height: 100%;
+  }
+  #ending .finishLayout #ticket canvas {
+    width: auto;
+    max-width: 100%;
+    height: 100%;
+    margin: auto;
+  }
+}
+@media (max-aspect-ratio: 11/10) and (max-height: 525px) {
+  #ending #congrats,
+  #ending #summary {
+    display: none;
+  }
+  #ending .recap {
+    padding-top: 6px;
+  }
+  #ending .endLinks button {
+    min-height: 34px;
+  }
+}

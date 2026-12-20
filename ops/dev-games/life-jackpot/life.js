@@ -1,5 +1,6 @@
 import { keepsake } from './foil.js';
 import { memories } from './replay.js';
+import { theatre } from './theatre.js';
 import { vignette, workMark } from './stars.js';
 import {
   STAGES,
@@ -7,8 +8,6 @@ import {
   colors,
   letters,
   rankFor,
-  weights,
-  feverWeights,
   RARITIES,
   JOBS,
   EDU,
@@ -21,7 +20,6 @@ import {
 import {
   random1000,
   sampleUnique,
-  boostedTable,
   easeOut,
   easeInOut,
   selectExamBoost,
@@ -42,6 +40,8 @@ import {
   jobCinemaArt,
 } from './cinema.js';
 import { roll } from './spins.js';
+import { educationFork, applicationAt, growthTable, contestBase, targetAt, scoreBonus } from './routes.js';
+import { capture, canCompare } from './alternate.js';
 import { playRoll } from './perform.js';
 import { skyline } from './harbor.js';
 import { attract } from './marquee.js';
@@ -131,7 +131,9 @@ function restoreSong() {
   audio.scene('ending', 12, false, log, (i) => souvenir.light(i, log));
 }
 const replay = memories({ clock, city, marquee, fx, audio, reduced, closeDialog, phase: () => phase, restoreSong });
+const other = theatre({ clock, city, marquee, fx, audio, reduced, closeDialog, phase: () => phase, restoreSong });
 const shelf = collection({
+  other,
   journal,
   dialog,
   watch: replay.open,
@@ -457,7 +459,7 @@ function forkView(s) {
       boosts = labels.map((l, i) => ids.includes(i));
       routeName = name;
       if (edu) {
-        if ((age === 15 && edu === 'h') || (age === 18 && ['u', 'v', 'l'].includes(edu))) life.application = edu;
+        if (applicationAt(age, edu)) life.application = edu;
         else {
           life.edu = edu;
           life.application = null;
@@ -600,6 +602,7 @@ function reveal(skipped = false) {
     v,
     fever: feverActive,
     freeze: round.globalFreeze,
+    digits: round.digits,
     route: routeLog.find((e) => e.age === s[0])?.name ?? null,
   });
   feverMode = round.feverNext;
@@ -657,6 +660,7 @@ function cardData() {
     school: life.school,
     log: log.slice(),
     fresh: life.fresh,
+    parallel: life.parallel,
   };
 }
 function finish() {
@@ -665,6 +669,7 @@ function finish() {
   fx.stop();
   $('ending').hidden = false;
   paintEnd(cardData(), journal);
+  $('otherLife').hidden = VIEWER || !canCompare(cardData());
   audio.chord('final', 0.086);
   if (life.fresh) clock.requestAnimationFrame(() => fx.burst($('ticket'), { level: 3, all: true }));
 }
@@ -684,49 +689,8 @@ function setupLife() {
   jobState = null;
   examState = null;
 }
-function educationFork(age) {
-  if (age === 12)
-    return {
-      title: '小学校卒業後の進路',
-      fixed: true,
-      options: [
-        ['中学校へ進む', [1, 3], 'm'],
-        ['架空の学校を離れるルート', [2, 5], 'p'],
-      ],
-    };
-  if (age === 15 && life.edu !== 'p')
-    return {
-      title: '中学卒業後の進路',
-      fixed: true,
-      options: [
-        ['高校へ進学（5教科入試）', [1, 3], 'h'],
-        ['中卒で経験を積む', [2, 4], 'm'],
-      ],
-    };
-  if (age === 18 && life.edu === 'h')
-    return {
-      title: '高校卒業後の進路',
-      fixed: true,
-      options: [
-        ['高卒で就職・活動', [3, 4], 'h'],
-        ['大学へ進学（5教科入試）', [1, 5], 'u'],
-        ['専門学校へ進学（実技・面接）', [1, 2], 'v'],
-        ['長期の資格課程へ（難関入試）', [1, 2], 'l'],
-      ],
-    };
-  if (age === 20 && ['u', 'v', 'l'].includes(life.edu))
-    return {
-      title: 'このまま学び続ける？',
-      fixed: true,
-      options: [
-        ['卒業・修了を目指す', [1, 4], life.edu],
-        ['中退して別の道へ', [3, 5], life.edu === 'v' ? 's' : 'd'],
-      ],
-    };
-  return null;
-}
 function currentFork(age) {
-  return educationFork(age) || runForks[age];
+  return educationFork(age, life.edu) || runForks[age];
 }
 function eduText() {
   return EDU[life.edu] || '進路未定';
@@ -863,18 +827,24 @@ function examSpin() {
   skipRequested = false;
   setSkip(true);
   const s = examState;
+  const demo = VIEWER && demoCase?.type === 'exam';
+  const digits = reserved?.scores
+    ? reserved.digits
+    : demo
+      ? null
+      : Array.from({ length: 2 + s.cfg.subjects.length }, () => random1000());
   s.boost =
     reserved?.boost != null
       ? EXAM_BOOSTS[reserved.boost]
       : VIEWER && demoCase?.type === 'exam'
         ? EXAM_BOOSTS[demoCase.boost]
-        : selectExamBoost(stats, index + 1, random1000(), random1000());
+        : selectExamBoost(stats, index + 1, digits[0], digits[1]);
   s.scores = reserved?.scores
     ? reserved.scores
     : VIEWER && demoCase?.type === 'exam'
       ? demoExamScores(s.cfg.subjects.length, s.line, demoCase.verdict)
-      : s.cfg.subjects.map((subject) => examPoints(subject, stats, index + 1, random1000(), s.boost));
-  reserve({ boost: EXAM_BOOSTS.indexOf(s.boost), scores: s.scores });
+      : s.cfg.subjects.map((subject, i) => examPoints(subject, stats, index + 1, digits[i + 2], s.boost));
+  reserve({ boost: EXAM_BOOSTS.indexOf(s.boost), scores: s.scores, digits });
   const fast = quickPace || reduced,
     start = clock.performance.now(),
     lead = s.boost.duration ? (fast ? 450 : s.boost.duration + 350) : 0,
@@ -975,6 +945,8 @@ function examSpin() {
       pass: s.pass,
       boost: s.boost.kind,
       boostAdd: s.boost.add,
+      level: s.level,
+      digits,
     };
     life.exams.push(result);
     log.at(-1).exam = result;
@@ -1017,8 +989,7 @@ function effectiveBoost(i) {
   return !!boosts[i] || hasBattleBoost(i);
 }
 function currentTable(active, i) {
-  let t = boostedTable(active ? feverWeights : weights, !!boosts[i]);
-  return boostedTable(t, hasBattleBoost(i));
+  return growthTable(active, !!boosts[i], hasBattleBoost(i));
 }
 
 function nextStage() {
@@ -1033,8 +1004,8 @@ function nextStage() {
 function openBattle(existing) {
   setReach(false);
   const config = challengeAt(STAGES[index][0]);
-  const base = Math.round(config.ids.reduce((s, i, j) => s + stats[i] * config.mix[j], 0)),
-    target = existing ?? Math.round((index + 1) * 6.4) + Math.floor((random1000() * 16) / 1000);
+  const base = contestBase(config, stats),
+    target = existing ?? targetAt(index, random1000());
   $('battle').querySelector('.dev').textContent = 'LIFE CONTEST · ' + STAGES[index][0] + '歳';
   battleState = { config, base, target, bonus: null, win: null, p: 0 };
   transition('battleReady');
@@ -1078,8 +1049,7 @@ function battleSpin() {
   setSkip(true);
   const state = battleState;
   state.bonus =
-    reserved?.bonus ??
-    (VIEWER && demoCase?.type === 'contest' ? demoCase.bonus : 1 + Math.floor((random1000() * 20) / 1000));
+    reserved?.bonus ?? (VIEWER && demoCase?.type === 'contest' ? demoCase.bonus : scoreBonus(random1000()));
   reserve({ bonus: state.bonus });
   const target = 60 + state.bonus - 1,
     start = clock.performance.now(),
@@ -1218,11 +1188,12 @@ function jobSpin() {
   transition('jobSpin');
   skipRequested = false;
   setSkip(true);
+  const draw = reserved?.job ? reserved.draw : VIEWER ? null : random1000() * 1000 + random1000();
   const job = reserved?.job
       ? JOBS[reserved.job - 1]
       : VIEWER && demoCase?.type === 'job'
         ? JOBS.find((j) => j.id === demoCase.jobId)
-        : drawJob(life.edu, stats, (random1000() * 1000 + random1000()) / 1000000, log),
+        : drawJob(life.edu, stats, draw / 1000000, log),
     visuals = eligibleJobs(life.edu, stats, log)
       .filter((x) => x.job.rarity !== 'SECRET')
       .map((x) => x.job.name),
@@ -1230,7 +1201,12 @@ function jobSpin() {
     plan = jobVisualPlan(job, visuals, visualRoll),
     state = { job, plan, start: clock.performance.now(), p: 0 };
   jobState = state;
-  reserve({ job: job.id, visualRoll });
+  const parallel = reserved?.job
+    ? reserved.parallel
+    : VIEWER
+      ? null
+      : capture(log, draw, runForks, runChallenges, random1000);
+  reserve({ job: job.id, visualRoll, draw, parallel });
   const fast = quickPace || reduced,
     lead = plan.tease && !fast ? 1200 : 0,
     duration = fast ? 450 : plan.revival ? 4700 : 3200,
@@ -1310,6 +1286,7 @@ function jobSpin() {
     $('jobCinema').hidden = true;
     if (skipRequested) silence();
     life.job = job;
+    life.parallel = parallel;
     life.fresh = VIEWER ? demoCase?.fresh !== false : journal.record(cardData());
     refreshBook();
     transition('jobResult');
@@ -1600,6 +1577,9 @@ for (const el of [lever, $('showcase')]) {
 }
 $('start').onclick = askReset;
 $('again').onclick = start;
+$('otherLife').onclick = () => {
+  if (phase === 'ending') other.open(cardData());
+};
 $('ticket').onclick = () => {
   if (phase === 'ending') replay.open(cardData());
 };
@@ -1635,7 +1615,17 @@ $('sound').onclick = () => {
 };
 for (const b of document.querySelectorAll('[data-icon]')) b.prepend(iconElement(b.dataset.icon));
 document.addEventListener('keydown', (e) => {
-  if (clock.paused || replay.active || $('dialog').open || menu || e.metaKey || e.altKey || e.ctrlKey) return;
+  if (
+    clock.paused ||
+    other.active ||
+    replay.active ||
+    $('dialog').open ||
+    menu ||
+    e.metaKey ||
+    e.altKey ||
+    e.ctrlKey
+  )
+    return;
   if (e.code === 'KeyS' && phase === 'spin' && !e.target.closest?.('input,textarea,select')) {
     projection?.skip();
     return;
@@ -1687,17 +1677,19 @@ window.addEventListener('storage', (e) => {
   }
 });
 room?.connect({
-  active: () => replay.active || !['intro', 'ending'].includes(phase),
+  active: () => other.active || replay.active || !['intro', 'ending'].includes(phase),
   notice: () =>
-    replay.active
-      ? '人生の記録を再生しています。'
-      : VIEWER
-        ? '演出の試遊中です。図鑑やアルバムには記録されません。'
-        : journal.problem
-          ? 'この端末には記録できません。'
-          : phase === 'intro' || phase === 'ending'
-            ? ''
-            : '途中の人生は、このブラウザで再開できます。',
+    other.active
+      ? '本編の記録や図鑑は変わりません。'
+      : replay.active
+        ? '人生の記録を再生しています。'
+        : VIEWER
+          ? '演出の試遊中です。図鑑やアルバムには記録されません。'
+          : journal.problem
+            ? 'この端末には記録できません。'
+            : phase === 'intro' || phase === 'ending'
+              ? ''
+              : '途中の人生は、このブラウザで再開できます。',
 });
 paceLabel();
 transition('intro');
