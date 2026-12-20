@@ -55,6 +55,7 @@
     <link rel="stylesheet" href="./events.css" />
     <link rel="stylesheet" href="./collection.css" />
     <link rel="stylesheet" href="./replay.css" />
+    <link rel="stylesheet" href="./movie.css" />
     <link rel="stylesheet" href="./parallel.css" />
   </head>
   <body data-phase="intro">
@@ -310,7 +311,14 @@
           <div class="filmHead">
             <button class="secondary" id="memoryBack" data-icon="prior">戻る</button>
             <h1>人生リプレイ</h1>
-            <button id="saveDiary" class="secondary" type="button" data-icon="save">絵日記を保存</button>
+            <div class="souvenirs">
+              <button id="saveDiary" class="secondary" type="button" data-icon="save" aria-label="絵日記を保存">
+                絵日記<span>を保存</span>
+              </button>
+              <button id="toMovie" class="secondary" type="button" data-icon="movie" aria-label="24秒の動画を作る">
+                動画
+              </button>
+            </div>
           </div>
           <div class="filmMain">
             <div class="still">
@@ -348,6 +356,39 @@
             </div>
           </div>
         </div>
+        <section id="short" aria-labelledby="shortHeading" hidden>
+          <div class="poster">
+            <canvas id="clipArt" width="540" height="960" aria-label="動画のプレビュー"></canvas>
+          </div>
+          <div class="shortPanel">
+            <div class="shortHeading">
+              <button id="clipBack" type="button" class="secondary" data-icon="prior">戻る</button>
+              <h2 id="shortHeading">24秒の人生</h2>
+            </div>
+            <div class="tape">
+              <button id="previewFilm" class="secondary" type="button" aria-label="再生" disabled></button>
+              <input type="range" id="filmTime" min="0" max="600" step="1" value="0" aria-label="動画の再生位置" />
+              <output id="filmStamp" for="filmTime">0:00</output>
+            </div>
+            <div class="soundtrack">
+              <button id="track" class="secondary" type="button" aria-pressed="true">
+                <i aria-hidden="true"></i>曲を付ける
+              </button>
+              <span id="format"></span>
+            </div>
+            <p id="movieInfo" role="status">準備しています…</p>
+            <div id="making" hidden>
+              <label for="filmProgress">作成中 <span id="percent"></span></label>
+              <progress id="filmProgress" value="0" max="100"></progress>
+              <button type="button" id="cancelFilm" class="secondary">中止</button>
+            </div>
+            <button id="createFilm" class="primary" type="button" data-icon="movie" disabled>動画を作る</button>
+            <div id="outbox" hidden>
+              <button id="downloadFilm" class="primary" type="button" data-icon="save">動画を保存</button>
+              <button id="shareFilm" class="secondary" type="button" data-icon="send" hidden>共有</button>
+            </div>
+          </div>
+        </section>
       </section>
       <canvas id="sparks" aria-hidden="true" hidden></canvas>
       <div id="toast" role="status" hidden></div>

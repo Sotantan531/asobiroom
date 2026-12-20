@@ -22,6 +22,16 @@
 - `projector.js` は小窓と回想で描画処理と1枚分の背景を共用します。年齢を変えた時だけ背景を作り直し、ポーズや視差効果を減らす設定ではコマ送りを止めます。`diary.js` は完成した記録に限り1440×2200のPNGを端末内で作ります。
 - `test-life-song.mjs` は進行中の各年齢までの旋律が回想の冒頭から一致することも照合します。`test-story.mjs` は0歳の小窓からの復帰、最後のリプレイとPNG寸法を検査します。
 
+### 24秒の人生
+
+就職後に人生カードをタップするか、アルバムで1枚を開いて「人生リプレイ」を選びます。上の「動画」で、あなたのスピンと進路に合わせた演奏付きの縦動画を試聴できます。シークバーで好きな場面へ移動し、「曲を付ける」で音の有無を決めてから「動画を作る」を押します。
+
+[![実際の書き出しから抜き出したタイトル、幼少期、入試、最終選考と就職](screens/life-film.jpg)](screens/life-film.jpg)
+
+- `short.js` がタイトル、12の出来事、就職を720×1280で描きます。1小節1.6秒で、最後の就職は2小節です。`overture.js` が同じ記録の旋律を15小節に編曲します。マイクやカメラ、画面収録は使用しません。
+- `movie.js` がプレビューと保存、`encode.js` が端末の機能判定と出力を担当します。WebCodecsでは25fpsの600コマを順に書き出します。H.264とAACが使えればMP4、VP8とOpusならWebMです。無音を選んだ場合は映像だけを出力します。
+- 従来の録画機能を使う端末ではコマ数や長さに多少の差が出ます。作成中は画面を開いたままにしてください。書き出し非対応でも再生や絵日記の保存ができます。共有ボタンはファイルを共有できる環境だけに表示します。外部サーバーへの自動送信や図鑑・履歴の書き換えはありません。
+
 ### もしもの人生
 
 就職後の「もしもの人生」か、アルバムの各カードから開きます。何歳の選択を変えるかを決めると、同じ運で違う道を進んだ場合の職業、6つの能力、合否や大会の勝敗を比較できます。下の金色の印は違いが出た場面です。何度試してもカード、職業図鑑、メダル、自己ベストには書き込みません。
@@ -49,6 +59,9 @@ node ops/dev-games/test-life-song.mjs
 node ops/dev-games/test-life-journal.mjs
 node ops/dev-games/test-life-alternate.mjs
 CHROMIUM=/usr/bin/chromium node ops/dev-games/test-story.mjs
+CHROMIUM=/usr/bin/chromium node ops/dev-games/test-life-movie.mjs
+# ffmpeg と ffprobe がある場合は動画を復号し、15小節の音声も検査
+CHECK_MOVIE=1 CHROMIUM=/usr/bin/chromium node ops/dev-games/test-life-movie.mjs
 ```
 
 最初の5本は Node.js だけで動作します。6本目は検証用の Playwright と Chromium を使い、一時ポートを開いて終了時に閉じます。Playwright 同梱のブラウザを使う場合は `CHROMIUM` の指定を省けます。ゲームの配信に追加ライブラリは必要ありません。

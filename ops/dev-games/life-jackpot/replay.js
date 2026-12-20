@@ -102,7 +102,39 @@ export function chapters(row) {
 }
 export function memories({ clock, city, marquee, fx, audio, reduced, closeDialog, phase, restoreSong }) {
   const lens = projector(clock, reduced);
-  const save = $('saveDiary');
+  const save = $('saveDiary'),
+    launch = $('toMovie');
+  let movie = null,
+    source = null;
+  launch.onclick = async () => {
+    if (clock.paused || panel.hidden || partial || launch.disabled || movie || steps.length !== 13) return;
+    if (playing) resume();
+    audio.unlock();
+    audio.seek(cursor, 0, true);
+    fx.stop();
+    lens.freeze();
+    const current = steps;
+    launch.disabled = true;
+    try {
+      const { studio } = await import('./movie.js');
+      if (steps !== current || panel.hidden || partial) return;
+      movie = studio({
+        steps: current,
+        log: source,
+        clock,
+        audio,
+        reduced,
+        exit() {
+          movie = null;
+          launch.focus({ preventScroll: true });
+        },
+      });
+    } catch {
+      if (current === steps) fx.notify('動画を開けませんでした。通信環境を確認してください。');
+    } finally {
+      launch.disabled = false;
+    }
+  };
   const panel = $('memories'),
     range = $('memoryAge'),
     toggle = $('memoryPlay'),
@@ -237,9 +269,10 @@ export function memories({ clock, city, marquee, fx, audio, reduced, closeDialog
     const list = chapters(row);
     closeDialog();
     steps = list;
+    source = row.log;
     returnTo = callback;
     for (const id of ['ending', 'intro', 'game']) $(id).hidden = true;
-    save.hidden = partial;
+    save.hidden = launch.hidden = partial;
     const head = panel.querySelector('h1');
     head.textContent = partial ? 'ここまでの人生' : '人生リプレイ';
     panel.dataset.partial = String(partial);
@@ -255,10 +288,15 @@ export function memories({ clock, city, marquee, fx, audio, reduced, closeDialog
   }
   function close() {
     if (panel.hidden || clock.paused) return;
+    if (movie) {
+      movie.leave();
+      return;
+    }
     cancel();
     playing = false;
     panel.hidden = true;
     steps = [];
+    source = null;
     lens.stop();
     fx.stop();
     const intro = phase() === 'intro';
@@ -300,6 +338,10 @@ export function memories({ clock, city, marquee, fx, audio, reduced, closeDialog
   document.addEventListener('keydown', (e) => {
     if (panel.hidden || clock.paused || e.defaultPrevented || e.metaKey || e.shiftKey || e.altKey || e.ctrlKey)
       return;
+    if (movie) {
+      movie.key(e);
+      return;
+    }
     if (e.code === 'Escape') {
       e.preventDefault();
       close();

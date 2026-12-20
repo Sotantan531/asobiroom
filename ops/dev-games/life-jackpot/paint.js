@@ -134,6 +134,8 @@ export function stamp(c, x, y, size, icon, ink = '#fff', weight = 1.9) {
 }
 export const symbols = ['jewel', 'scholar', 'bolt', 'chat', 'wallet', 'clover'];
 export const icons = {
+  movie: 'M3 5Q3 3 5 3H19Q21 3 21 5V19Q21 21 19 21H5Q3 21 3 19ZM3 8H21M3 16H21M8 3V8M8 16V21M16 3V8M16 16V21',
+  send: 'M12 15V2L7 7M12 2L17 7M6 10H4V21H20V10H18',
   jewel: 'M2 9L6 4H18L22 9L12 21ZM2 9H22 M12 4L8 9L12 21L16 9L12 4',
   scholar: 'M1 9L12 4L23 9L12 14ZM5 11V17Q12 22 19 17V11 M22 10V16',
   bolt: 'M14 2L4 14H11L10 22L20 9H13Z',

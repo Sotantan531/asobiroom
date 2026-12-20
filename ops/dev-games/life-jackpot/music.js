@@ -408,14 +408,62 @@ export function score(room, clock) {
       note(fx, 132 + j * 65, 0.047, 0.048, t + 0.017 * j, 'sine', 115 + j * 82);
     }
   }
+  // Route a preview through this game's existing music volume, compressor
+  // and pause-aware AudioContext. The movie itself uses only its own PCM.
+  let sample;
+  function stopSample() {
+    if (!sample) return;
+    const active = sample;
+    sample = null;
+    const t = ac.currentTime;
+    active.g.gain.cancelScheduledValues(t);
+    active.g.gain.setTargetAtTime(0.00001, t, 0.004);
+    try {
+      active.src.stop(t + 0.026);
+    } catch {}
+  }
+  function audition(buffer, position) {
+    stopSample();
+    if (!buffer || !live() || position >= buffer.duration) return;
+    const src = ac.createBufferSource(),
+      g = ac.createGain();
+    const start = ac.currentTime;
+    src.buffer = buffer;
+    g.gain.setValueAtTime(0.0001, start);
+    g.gain.linearRampToValueAtTime(0.58, start + 0.011);
+    src.connect(g).connect(music);
+    sample = { src, g };
+    src.onended = () => {
+      src.disconnect();
+      g.disconnect();
+      if (sample?.src === src) sample = null;
+    };
+    src.start(start, position);
+    return () => (sample?.src === src && ac.state === 'running' ? position + ac.currentTime - start : null);
+  }
   function toggle() {
     enabled = !enabled;
     if (enabled) unlock();
     else {
+      stopSample();
       silence(true);
       syncTransport();
     }
     return enabled;
   }
-  return { scene, seek, untilScene, freeze, chord, unlock, detent, tone, toggle, pull, silence };
+  return {
+    audition,
+    stopSample,
+    scene,
+    seek,
+    untilScene,
+    freeze,
+    chord,
+    unlock,
+    detent,
+    tone,
+    toggle,
+    pull,
+    silence,
+  };
 }

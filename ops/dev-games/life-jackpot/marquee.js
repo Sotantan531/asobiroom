@@ -404,3 +404,5 @@ export function attract(clock, reduced) {
     }
   };
 }
+
+export { cabinet as drawCabinet, panel as drawSymbol };
