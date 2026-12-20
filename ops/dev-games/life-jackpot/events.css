@@ -1,0 +1,1173 @@
+/* The four event panels share a cabinet footprint so that the primary action stays in place. */
+.arena > section {
+  --glow: #505aaa;
+  --rim: #9ce3f5;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  min-height: 0;
+  min-width: 0;
+  gap: clamp(8px, 1.8dvh, 18px);
+  border-radius: clamp(18px, 3dvh, 33px);
+  border: 3px solid transparent;
+  overflow: hidden;
+  position: relative;
+  padding: clamp(13px, 3dvh, 30px) clamp(12px, 2vw, 32px);
+  background:
+    radial-gradient(ellipse at top, var(--glow), transparent 60%) padding-box,
+    linear-gradient(#243979, #10153e 89%, #20245a) padding-box,
+    var(--brass) border-box;
+  box-shadow:
+    0 5px 0 #5b2951,
+    0 9px 23px #080c31a1,
+    inset 0 0 0 2px #070c2e,
+    inset 0 0 0 5px #fff2bd2e;
+  text-align: center;
+  animation: cardIn 0.28s cubic-bezier(0.22, 0.74, 0.36, 1);
+}
+.arena > section:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(118deg, #fff1fe18 0, transparent 1px, transparent 15px);
+  mask-image: linear-gradient(black, transparent 47%);
+}
+@keyframes cardIn {
+  from {
+    opacity: 0.18;
+    transform: translateY(7px) scale(0.995);
+  }
+}
+.arena > section h2 {
+  color: #fff8dc;
+  font-weight: 950;
+  font-size: clamp(22px, min(2.55vw, 4dvh), 40px);
+  line-height: 1.25;
+  text-wrap: balance;
+  text-shadow: var(--engraved);
+  position: relative;
+}
+.arena > section > .kicker {
+  color: var(--honey);
+  font-size: clamp(10px, 1.82dvh, 15px);
+  line-height: 1.05;
+  letter-spacing: 0.16em;
+}
+.arena > section p {
+  font-size: clamp(13px, min(1.25vw, 2.09dvh), 18px);
+  line-height: 1.42;
+  text-wrap: balance;
+}
+.arena #fork {
+  --glow: #7b479d;
+}
+.forkoptions {
+  display: grid;
+  gap: clamp(8px, 1.85dvh, 20px);
+  position: relative;
+  margin-block: 1dvh;
+}
+.forkchoice {
+  display: grid;
+  grid-template-columns: auto 1fr 18px;
+  grid-template-rows: auto auto;
+  gap: 5px clamp(8px, 1.25vw, 18px);
+  color: white;
+  text-align: left;
+  padding: clamp(12px, 1.8dvh, 22px) clamp(11px, 1.9vw, 23px);
+  font-size: clamp(16px, min(1.56vw, 2.75dvh), 24px);
+  font-weight: 850;
+  line-height: 1.38;
+  background: linear-gradient(110deg, #3a5297 0%, #293977 30%, #182356);
+  border: 1.5px solid #94b9ffb5;
+  box-shadow:
+    inset 0 2px #ffffff30,
+    0 3px 0 #0d1337,
+    0 5px 15px #10103144;
+  border-radius: 20px;
+}
+.forkchoice:focus-visible,
+.forkchoice:active {
+  border-color: #ffe682;
+  background: linear-gradient(133deg, #b34a5e, #452c78);
+}
+@media (hover: hover) {
+  .forkchoice:hover {
+    border-color: var(--gold);
+    transform: translateY(-2px);
+  }
+}
+.forkchoice > svg {
+  grid-row: 1/3;
+  color: var(--gold);
+}
+.forkchoice > svg:first-child {
+  grid-column: 1;
+  box-sizing: content-box;
+  background: linear-gradient(#121d55, #222d69);
+  border-radius: 50%;
+  color: var(--honey);
+  padding: 0.45em;
+  border: 1px solid #9cc5ff85;
+  box-shadow: 0 1px 2px #0d1c50;
+  width: 1.4em;
+  height: 1.4em;
+}
+.forkchoice > svg:last-child {
+  grid-column: 3;
+  justify-self: center;
+  width: 1em;
+}
+.forkchoice b {
+  grid-area: 1/2;
+  font-weight: 900;
+}
+.forkchoice > span {
+  color: #dfe7ff;
+  grid-area: 2/2;
+  font-size: 0.77em;
+}
+.forkchoice .traits {
+  display: flex;
+  gap: 15px;
+}
+.traits span {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+}
+.traits svg {
+  width: 1.05em;
+  height: 1.05em;
+}
+.forkchoice .match {
+  width: 1em;
+  height: 1em;
+  color: var(--gold);
+  vertical-align: middle;
+}
+#forkdesc,
+.examHint {
+  color: #ebedff;
+  max-width: 31em;
+  align-self: center;
+  text-wrap: balance;
+}
+#battle {
+  --glow: #323a7d;
+  --glow: color-mix(in srgb, var(--event-color) 31%, #121539);
+  gap: clamp(6px, 1.2dvh, 15px);
+}
+#battle .kicker {
+  color: var(--event-color);
+}
+.contestVenue {
+  min-height: 60px;
+  position: relative;
+  flex: 1;
+  border-radius: 17px;
+  background: #0d153b;
+  overflow: hidden;
+  border: 2px solid var(--event-color);
+  isolation: isolate;
+}
+#contestCanvas {
+  position: absolute;
+  inset: 0;
+}
+.contestOverlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 10px 12px;
+  pointer-events: none;
+  background: linear-gradient(#050d388c, transparent 36%);
+}
+.contestOverlay small {
+  font:
+    850 clamp(11px, 1.48dvh, 14px) / 1.4 Arial,
+    sans-serif;
+  letter-spacing: 0.07em;
+  color: var(--event-color);
+}
+.contestOverlay b {
+  color: #fdf7e9;
+  text-shadow: var(--engraved);
+  font:
+    950 clamp(12px, 1.88dvh, 16px) / 1.2 Arial,
+    var(--font);
+  letter-spacing: 0.03em;
+}
+#battleFormula {
+  color: var(--muted);
+  font-size: clamp(12px, 1.95dvh, 17px);
+}
+.battleversus,
+.examsummary {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+}
+.battlepanel,
+.examsummary > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  gap: 7px;
+  border: 1px solid #92aaff73;
+  border-radius: 14px;
+  background: #060f37a3;
+  padding: 10px;
+  box-shadow: inset 0 2px 5px #050a2b88;
+}
+.battlepanel b,
+.examsummary b {
+  font:
+    950 clamp(24px, 4.4dvh, 41px) / 1 Arial,
+    var(--font);
+  color: var(--honey);
+  letter-spacing: -0.012em;
+}
+.battlepanel small,
+.examsummary small {
+  font-size: clamp(11px, 1.8dvh, 15px);
+  line-height: 1.3;
+  color: #e1e9ff;
+}
+.battleversus > span {
+  font: italic 950 clamp(14px, 2.8dvh, 22px) / 1 Arial;
+  color: var(--gold);
+}
+.battlereel {
+  width: 65%;
+  height: min(14dvh, 133px);
+  min-height: 45px;
+  flex-shrink: 0;
+  align-self: center;
+  overflow: hidden;
+  background:
+    linear-gradient(#191a45, #263261) padding-box,
+    var(--brass) border-box;
+  border: 4px solid transparent;
+  border-radius: 18px;
+  box-shadow: 0 4px 14px #0307319c;
+}
+#battleMessage {
+  font-weight: 900;
+  color: #fff4c8;
+  font-size: clamp(14px, min(1.65vw, 2.45dvh), 21px);
+}
+#battleReward {
+  color: #dbe5ff;
+  font-size: clamp(12px, 1.88dvh, 16px);
+}
+#battle[data-win='true'] .battlepanel:first-child {
+  background: linear-gradient(#93466c, #b9473e);
+  border-color: var(--gold);
+  animation: enter 0.32s ease-out;
+}
+#battle[data-win='true'] #battleMessage,
+#battle[data-win='true'] #contestBanner {
+  color: #ffed70;
+}
+#examPanel {
+  --glow: #135c90;
+}
+#examBoard {
+  display: grid;
+  gap: clamp(9px, 2.45dvh, 26px);
+}
+.examsummary {
+  grid-template-columns: 1fr 1.1fr;
+}
+.examsummary > div {
+  flex-direction: column;
+}
+.examsummary b {
+  font-size: clamp(21px, min(2.6vw, 4.53dvh), 36px);
+}
+#scorePath {
+  height: 10px;
+  background: #090f35;
+  border-radius: 10px;
+  position: relative;
+  box-shadow: 0 1px #abbff959;
+}
+#scorePath i {
+  display: block;
+  background: linear-gradient(90deg, #296fe7, #76eff2);
+  height: 100%;
+  border-radius: 10px;
+  transition: width 0.2s cubic-bezier(0.17, 0.74, 0.4, 1);
+}
+#scorePath::after {
+  content: '';
+  position: absolute;
+  background: #ffe889;
+  box-shadow: 0 0 11px #fa8;
+  border-radius: 3px;
+  top: -50%;
+  left: var(--pass);
+  height: 200%;
+  width: 4px;
+}
+#scorePath[data-pass='true'] i {
+  background: linear-gradient(90deg, #ffa82b, #ffed87);
+}
+.examslots {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: clamp(4px, 0.75vw, 9px);
+  min-width: 0;
+}
+.examslot {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 6px;
+  padding: 6px 3px;
+  background: #101847;
+  border: 1px solid var(--subject);
+  border-radius: 13px;
+  color: var(--subject);
+}
+.examslot label {
+  font-size: clamp(13px, 2.4dvh, 21px);
+  font-weight: 850;
+}
+.examglass {
+  height: clamp(71px, 19dvh, 160px);
+  overflow: hidden;
+  border-radius: 6px;
+}
+.examslot small {
+  font:
+    800 clamp(10px, 1.66dvh, 14px) / 1.4 Arial,
+    var(--font);
+}
+.examslot[data-done='true'] {
+  animation: enter 0.22s ease-out;
+}
+.examslot:is([data-grade='3'], [data-grade='4']) {
+  border-color: #ffdc5d;
+  background: #641d2a;
+  color: #ffe582;
+  box-shadow: 0 0 12px #ffca656a;
+}
+#examOutcome {
+  font-size: clamp(22px, 4dvh, 37px);
+  font-weight: 950;
+}
+#examOutcome[data-pass='true'] {
+  color: #ffdf67;
+  text-shadow: 0 0 25px #ffae456b;
+  animation: enter 0.23s ease-out;
+}
+#examDetail {
+  color: #e6efff;
+}
+#jobPanel {
+  --glow: #7f346b;
+  color: var(--job-color);
+}
+#jobPanel .kicker {
+  color: var(--gold);
+}
+#jobEdu {
+  font-size: clamp(15px, 2.45dvh, 20px);
+  font-weight: 850;
+  color: #f1e5ff;
+}
+#offers {
+  color: var(--gold);
+  font-size: clamp(13px, 2.26dvh, 19px);
+}
+.jobwindow {
+  background:
+    linear-gradient(#080b33, #2a2056) padding-box,
+    var(--brass) border-box;
+  border-radius: 24px;
+  border: 5px solid transparent;
+  padding: clamp(9px, 2.35dvh, 23px) 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(10px, 2dvh, 20px);
+  align-items: center;
+}
+.jobdrum {
+  width: 100%;
+  height: clamp(105px, 22dvh, 220px);
+  position: relative;
+  overflow: hidden;
+}
+#jobRarity {
+  font-size: clamp(12px, 2.32dvh, 19px);
+  font-weight: 900;
+  letter-spacing: 0.15em;
+}
+#jobName {
+  font-size: clamp(18px, 3.55dvh, 32px);
+  line-height: 1.4;
+  min-height: 1.37em;
+  padding-inline: 12px;
+  font-weight: 950;
+  color: var(--honey);
+}
+#jobPanel[data-state='hit'] #jobName {
+  color: var(--job-color);
+  animation: enter 0.27s ease-out;
+}
+#jobMessage {
+  color: #fff2d1;
+}
+.joblights {
+  display: flex;
+  gap: 9px;
+  justify-content: center;
+}
+.joblights i {
+  background: var(--job-color);
+  border: 1px solid #fff6d4;
+  box-shadow: 0 0 7px var(--job-color);
+  width: 8px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+#jobPanel[data-state='spin'] .joblights i:nth-child(odd) {
+  animation: pulse 0.74s ease-in-out infinite alternate;
+}
+#jobPanel[data-state='hit'] .jobwindow {
+  box-shadow: 0 0 31px var(--job-color);
+}
+@keyframes pulse {
+  to {
+    opacity: 0.28;
+  }
+}
+#examBoostLayer,
+#jobCinema {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  z-index: 3;
+  isolation: isolate;
+  color: #fff5d5;
+  overflow: hidden;
+  border-radius: inherit;
+  background: #0e103c;
+}
+#examBoostCanvas,
+#jobCinemaCanvas {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+.examBoostCopy,
+.jobCinemaCopy {
+  display: grid;
+  gap: 10px;
+  text-align: center;
+  text-shadow:
+    0 3px 0 #240f42,
+    0 0 14px #150627;
+  padding-inline: 14px;
+}
+.examBoostCopy strong,
+.jobCinemaCopy b {
+  font-size: clamp(24px, min(5vw, 8dvh), 64px);
+  line-height: 1.3;
+}
+.examBoostCopy b {
+  font-size: clamp(17px, 3.6dvh, 28px);
+}
+.examBoostCopy small,
+.jobCinemaCopy small {
+  font-weight: 900;
+  letter-spacing: 0.12em;
+}
+#examBoostLayer[data-kind='gold'] strong {
+  color: #fff179;
+}
+#examBoostLayer[data-kind='blue'] strong {
+  color: #7af3ff;
+}
+
+@media (max-width: 900px), (max-height: 630px) {
+  .arena > section {
+    padding: 15px;
+    gap: 11px;
+  }
+  .arena > section h2 {
+    font-size: clamp(19px, 3vw, 27px);
+  }
+  .arena > section p {
+    font-size: clamp(12px, 2.8vw, 15px);
+  }
+  .forkchoice {
+    font-size: clamp(15px, 3.82vw, 19px);
+    padding: 14px 12px;
+    gap: 4px 11px;
+  }
+  .forkchoice > span {
+    font-size: 0.81em;
+  }
+  .forkoptions {
+    gap: 12px;
+  }
+  .battlepanel small {
+    font-size: 11px;
+  }
+  .battlepanel {
+    flex-direction: column;
+    padding: 6px;
+  }
+  #battle {
+    gap: 8px;
+  }
+  #battle h2,
+  #examPanel h2 {
+    font-size: clamp(18px, 4.6vw, 24px);
+  }
+  .battlereel {
+    height: clamp(60px, 11.9dvh, 94px);
+  }
+  #battleMessage {
+    font-size: clamp(14px, 3.6vw, 17px);
+  }
+  #battleReward,
+  #battleFormula {
+    font-size: clamp(11px, 2.74vw, 14px);
+  }
+  .contestOverlay {
+    padding: 6px 7px;
+  }
+  .contestOverlay small {
+    font-size: 10px;
+  }
+  .contestOverlay b {
+    font-size: 12px;
+  }
+  .examglass {
+    height: clamp(63px, 16.6dvh, 145px);
+  }
+  .examslots {
+    gap: 5px;
+  }
+  .examslot {
+    padding: 6px 2px;
+  }
+  .examslot small {
+    font-size: 10.5px;
+  }
+  #jobName {
+    font-size: clamp(19px, 5.47vw, 28px);
+  }
+  .jobwindow {
+    gap: 12px;
+    padding: 13px 0;
+  }
+  .jobdrum {
+    height: clamp(95px, 18.6dvh, 180px);
+  }
+}
+@media (max-aspect-ratio: 11/10) and (max-height: 740px), (min-aspect-ratio: 11/10) and (max-height: 620px) {
+  .arena > section {
+    padding: 10px 12px;
+    gap: 7px;
+  }
+  .arena > section .kicker {
+    font-size: 11px;
+  }
+  .forkchoice {
+    padding: 8px 12px;
+    gap: 2px 10px;
+    font-size: 15px;
+    border-radius: 14px;
+  }
+  .forkchoice > svg:first-child {
+    width: 1.13em;
+    height: 1.13em;
+  }
+  .forkoptions {
+    gap: 8px;
+    margin: 4px 0;
+  }
+  #battle {
+    gap: 6px;
+  }
+  .battlepanel {
+    flex-direction: row;
+  }
+  .battlepanel b,
+  .examsummary b {
+    font-size: 23px;
+  }
+  #battleFormula {
+    font-size: 11px;
+  }
+  .battlereel {
+    height: 65px;
+  }
+  .arena > section p {
+    font-size: 12px;
+  }
+  .examsummary > div {
+    padding: 6px;
+    gap: 3px;
+  }
+  #examOutcome {
+    font-size: 20px;
+  }
+  #examBoard {
+    gap: 12px;
+  }
+  .examslot label {
+    font-size: 14px;
+  }
+  .examglass {
+    height: clamp(62px, 14.6dvh, 100px);
+  }
+  .jobdrum {
+    height: 106px;
+  }
+  #jobEdu {
+    font-size: 14px;
+  }
+  #jobName {
+    font-size: 19px;
+  }
+  .joblights i {
+    width: 6px;
+  }
+}
+@media (max-aspect-ratio: 11/10) and (max-height: 625px), (min-aspect-ratio: 11/10) and (max-height: 525px) {
+  .arena > section {
+    padding: 10px 8px;
+    gap: 6px;
+  }
+  #battle .kicker,
+  #examPanel .kicker,
+  #jobPanel .kicker {
+    display: none;
+  }
+  .arena > section h2,
+  #battle h2,
+  #examPanel h2 {
+    font-size: clamp(15px, 4.5dvh, 19px);
+  }
+  .forkchoice {
+    font-size: 14px;
+    padding: 6px 10px;
+    gap: 2px 8px;
+  }
+  .forkchoice > span {
+    font-size: 11.5px;
+  }
+  .battleversus {
+    gap: 7px;
+  }
+  #battle {
+    gap: 4px;
+  }
+  .battlepanel {
+    gap: 5px;
+    padding: 4px;
+  }
+  .battlepanel small {
+    font-size: 10px;
+  }
+  .battlepanel b {
+    font-size: 20px;
+  }
+  #battleReward {
+    font-size: 10.5px;
+  }
+  #battleMessage {
+    font-size: 12px;
+  }
+  .battlereel {
+    height: 52px;
+    width: 52%;
+    border-width: 2px;
+    border-radius: 12px;
+  }
+  .contestVenue {
+    min-height: 49px;
+    border-radius: 12px;
+  }
+  .contestOverlay small,
+  .contestOverlay b {
+    font-size: 10px;
+  }
+  #battleFormula {
+    font-size: 10.5px;
+  }
+  #examBoard {
+    gap: 8px;
+  }
+  .examsummary {
+    gap: 7px;
+  }
+  .examsummary > div {
+    padding: 5px;
+    border-radius: 11px;
+  }
+  .examsummary small {
+    font-size: 10px;
+  }
+  .examsummary b {
+    font-size: 18px;
+  }
+  .examglass {
+    height: 59px;
+  }
+  .examslots {
+    gap: 3px;
+  }
+  .examslot {
+    gap: 4px;
+    padding: 4px 1px;
+  }
+  .examslot small {
+    font-size: 9px;
+  }
+  #scorePath {
+    height: 6px;
+  }
+  #examOutcome {
+    font-size: 17px;
+  }
+  #examDetail {
+    font-size: 11px;
+  }
+  #jobEdu,
+  #offers {
+    font-size: 12px;
+  }
+  .jobdrum {
+    height: 78px;
+  }
+  .jobwindow {
+    padding: 6px 0;
+    gap: 6px;
+    border-radius: 16px;
+    border-width: 3px;
+  }
+  #jobName {
+    font-size: 16px;
+  }
+  #jobRarity {
+    font-size: 11px;
+  }
+}
+@media (max-height: 430px) and (min-aspect-ratio: 11/10) {
+  .arena > section > .kicker {
+    display: none;
+  }
+  .forkchoice {
+    padding: 5px 8px;
+    line-height: 1.26;
+    font-size: 13px;
+  }
+  .forkoptions {
+    gap: 7px;
+  }
+  .arena > section p {
+    font-size: 11px;
+  }
+  #battleMessage {
+    font-size: 11.5px;
+  }
+  #battleReward {
+    font-size: 10.5px;
+  }
+  #examBoard {
+    gap: 7px;
+  }
+  .examsummary > div {
+    flex-direction: row;
+  }
+}
+@media (max-height: 362px) and (min-aspect-ratio: 11/10) {
+  #battle {
+    gap: 3px;
+  }
+  .battlepanel {
+    padding: 2px;
+  }
+  #battleMessage {
+    font-size: 10.8px;
+  }
+  #battleReward {
+    font-size: 10px;
+  }
+  .battlereel {
+    height: 39px;
+    min-height: 39px;
+  }
+  .forkchoice {
+    padding: 4px 7px;
+  }
+  .forkoptions {
+    gap: 4px;
+    margin: 0;
+  }
+  #examBoard {
+    gap: 6px;
+  }
+  .examsummary b {
+    font-size: 15px;
+  }
+  .jobdrum {
+    height: 54px;
+  }
+  #jobName {
+    font-size: 14px;
+  }
+}
+
+.moment {
+  flex: 0 1 auto;
+  align-self: center;
+  height: min(18dvh, 182px);
+  min-height: 0;
+  width: 100%;
+  object-fit: contain;
+}
+#earned {
+  max-height: min(13dvh, 120px);
+  width: auto;
+  align-self: center;
+  aspect-ratio: 1;
+  height: auto;
+  animation: enter 0.32s ease-out;
+}
+#jobPanel[data-state='hit'] .jobwindow {
+  gap: 9px;
+}
+#jobPanel[data-state='hit'] .jobdrum {
+  height: clamp(57px, 14dvh, 135px);
+}
+#jobPanel[data-state='hit'] #jobName {
+  font-size: clamp(14px, 2.34dvh, 20px);
+}
+#examBoard {
+  min-height: 0;
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+  gap: clamp(8px, 2dvh, 16px);
+}
+.examslots {
+  min-height: 0;
+}
+.examslot {
+  min-height: 0;
+}
+.examglass {
+  max-height: 100%;
+}
+#examPanel:not(:has(#examBoard[hidden])) {
+  gap: clamp(6px, 1.72dvh, 14px);
+}
+#examBoard:not([hidden]) {
+  height: 100%;
+}
+.examslots .examglass {
+  height: auto;
+  position: relative;
+}
+.examglass canvas {
+  position: absolute;
+  inset: 0;
+}
+#scorePath > i {
+  display: block;
+}
+@media (max-aspect-ratio: 11/10) {
+  #examPanel:not(:has(#examBoard[hidden])) {
+    padding-block: 14px;
+  }
+  #examBoard {
+    gap: clamp(8px, 1.65dvh, 16px);
+  }
+  #examDetail {
+    font-size: clamp(11.5px, 1.72dvh, 16px);
+  }
+  .moment {
+    height: min(18dvh, 34vw);
+  }
+}
+@media (min-aspect-ratio: 11/10) and (max-height: 570px) {
+  .moment,
+  #earned {
+    display: none;
+  }
+  #examBoard {
+    gap: 8px;
+  }
+  #jobPanel[data-state='hit'] .jobdrum {
+    height: 70px;
+  }
+}
+@media (max-aspect-ratio: 11/10) and (max-height: 705px) {
+  .moment {
+    height: min(14dvh, 26vw);
+  }
+  #examPanel:not(:has(#examBoard[hidden])) {
+    padding-block: 9px;
+  }
+  #earned {
+    max-height: 42px;
+  }
+  #jobPanel[data-state='hit'] .jobwindow {
+    padding-block: 7px;
+    gap: 5px;
+  }
+}
+@media (max-aspect-ratio: 11/10) and (max-height: 600px) {
+  .moment,
+  #earned {
+    display: none;
+  }
+  #examBoard {
+    gap: 8px;
+  }
+  #examPanel:not(:has(#examBoard[hidden])) {
+    gap: 7px;
+  }
+  #examBoard:not([hidden]) {
+    max-height: 265px;
+  }
+}
+@media (min-aspect-ratio: 11/10) and (max-height: 356px) {
+  #examBoard {
+    gap: 6px;
+  }
+  #jobPanel[data-state='hit'] .jobdrum {
+    height: 49px;
+  }
+}
+
+#jobPanel {
+  gap: clamp(5px, 1.06dvh, 12px);
+}
+#jobPanel .jobwindow {
+  flex-shrink: 1;
+  min-height: 0;
+}
+#jobPanel .jobdrum {
+  flex-shrink: 1;
+  min-height: 42px;
+}
+#earned {
+  flex-shrink: 1;
+  min-height: 0;
+  object-fit: contain;
+}
+#jobPanel[data-state='hit'] .jobwindow {
+  padding-block: clamp(6px, 1.45dvh, 16px);
+  gap: clamp(4px, 1dvh, 10px);
+}
+@media (max-aspect-ratio: 11/10) {
+  #jobPanel {
+    padding-block: clamp(11px, 1.66dvh, 20px);
+  }
+  #jobEdu {
+    font-size: clamp(13px, 1.97dvh, 19px);
+  }
+  #jobPanel #jobMessage {
+    font-size: clamp(12px, 1.85dvh, 16px);
+  }
+}
+
+.arena {
+  container: arena / size;
+}
+@container arena (max-height: 606px) {
+  .moment {
+    height: min(19cqh, 147px);
+  }
+  .forkoptions {
+    margin-block: 0;
+  }
+  #fork .forkchoice {
+    padding-block: 10px;
+    gap: 4px 10px;
+  }
+  #fork {
+    gap: 10px;
+  }
+}
+@container arena (max-height: 540px) {
+  .moment {
+    height: 15cqh;
+  }
+  #fork {
+    gap: 8px;
+    padding-block: 14px;
+  }
+  #fork .forkchoice {
+    padding-block: 8px;
+  }
+  .forkoptions {
+    gap: 9px;
+  }
+  #examHint {
+    font-size: 13px;
+  }
+  #battle {
+    gap: 6px;
+  }
+  #battle .battlereel {
+    height: 17cqh;
+  }
+  #battle .battlepanel {
+    padding: 5px;
+  }
+}
+@container arena (max-height: 470px) {
+  #fork .moment {
+    max-height: 13cqh;
+  }
+  #fork .forkchoice {
+    font-size: 15px;
+    line-height: 1.26;
+    padding: 8px 10px;
+    gap: 3px 8px;
+  }
+  #forkdesc {
+    font-size: 12px;
+  }
+  #battle .kicker {
+    display: none;
+  }
+  #battle .contestVenue {
+    min-height: 50px;
+  }
+  #battle .battlepanel {
+    flex-direction: row;
+  }
+  #battle .battlereel {
+    height: 15cqh;
+  }
+  #examPanel .examsummary > div {
+    flex-direction: row;
+    padding-inline: 4px;
+  }
+  #examPanel .examsummary b {
+    font-size: 18px;
+  }
+}
+@container arena (max-height: 405px) {
+  #fork .moment {
+    display: none;
+  }
+  #fork .forkchoice {
+    padding-block: 6px;
+  }
+  #fork .forkoptions {
+    gap: 7px;
+  }
+  #fork .forkchoice > svg:first-child {
+    padding: 0.3em;
+  }
+  #fork .kicker {
+    display: none;
+  }
+  #forktitle {
+    font-size: 18px;
+  }
+  #battle {
+    gap: 4px;
+  }
+  #battle #battleReward {
+    font-size: 10.5px;
+  }
+  #examPanel .kicker {
+    display: none;
+  }
+  #examPanel:not(:has(#examBoard[hidden])) {
+    gap: 6px;
+    padding: 9px 9px;
+  }
+  #examPanel #examBoard {
+    gap: 7px;
+  }
+  #examPanel #examDetail {
+    font-size: 11px;
+    line-height: 1.34;
+  }
+  #examPanel .examsummary small {
+    font-size: 10px;
+  }
+  #examPanel .examsummary > div {
+    flex-direction: row;
+  }
+  #examPanel .examsummary b {
+    font-size: 15px;
+  }
+}
+@container arena (max-height: 308px) {
+  #fork {
+    gap: 5px;
+    padding: 7px;
+  }
+  #fork .forkchoice {
+    padding-block: 3px;
+    gap: 1px 5px;
+    font-size: 13px;
+  }
+  #fork .forkoptions {
+    gap: 6px;
+  }
+  #forkdesc {
+    font-size: 11px;
+  }
+  #forktitle {
+    font-size: 16px;
+  }
+}
+
+@media (max-height: 402px) and (min-aspect-ratio: 11/10) {
+  #fork {
+    gap: 5px;
+    padding: 7px;
+  }
+  #fork .forkchoice {
+    padding-block: 4px;
+    gap: 2px 7px;
+    font-size: 13px;
+  }
+  #fork .forkoptions {
+    gap: 5px;
+  }
+  #forkdesc {
+    font-size: 11px;
+  }
+  #fork .forkchoice .traits {
+    font-size: 11px;
+  }
+  #forktitle {
+    font-size: 16px;
+  }
+}
+@media (max-height: 342px) and (min-aspect-ratio: 11/10) {
+  #fork .forkchoice {
+    padding-block: 2px;
+    line-height: 1.16;
+  }
+  #fork .forkchoice > svg:first-child {
+    padding: 0.25em;
+  }
+  #fork .forkoptions {
+    gap: 4px;
+  }
+  #forkdesc {
+    font-size: 10.4px;
+  }
+}

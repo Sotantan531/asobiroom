@@ -1,0 +1,75 @@
+{
+  "game": "life-jackpot",
+  "state": "prototype",
+  "releaseAllowed": false,
+  "reviewed": "2026-12-20",
+  "source": "dev/life-jackpot@6265847",
+  "verifiedPreview": {
+    "path": "/dev/refresh/labs/life-jackpot/",
+    "gameTree": "1be94a517028740ffa0ac7fdb420246f65ef5043",
+    "bundle": "2e6e0b0439184971aed2a037a351545688cf160f8d3b23cf1738a1f670377ad2",
+    "version": 156
+  },
+  "checks": [
+    {
+      "item": "ゲーム進行と復帰",
+      "status": "PASS",
+      "relevance": "blocking",
+      "evidence": "test-story.mjs の端末相当・PC幅とローカルの6画面。途中の出目、進路、入試、大会、就職、図鑑、再生、リトライを確認。"
+    },
+    {
+      "item": "抽選と職業図鑑",
+      "status": "PASS",
+      "relevance": "blocking",
+      "evidence": "test-lifeodds.mjs で全100職業、760通り、76,590境界点。元の試作と能力テーブル、試験得点、職業候補、抽選値を照合。"
+    },
+    {
+      "item": "動きと入力",
+      "status": "PASS",
+      "relevance": "blocking",
+      "evidence": "test-life-motion.mjs で480回の自動・手動・一括停止。ゲームのポーズ中は時計と音声の経過が停止。"
+    },
+    {
+      "item": "演出一覧",
+      "status": "PASS",
+      "relevance": "non-blocking",
+      "evidence": "第1版の演出200本を等速再生し、現版では4画面で各200本を早送り検証。保存領域への変更なし。"
+    },
+    {
+      "item": "表示と音",
+      "status": "PASS",
+      "relevance": "non-blocking",
+      "evidence": "Chromiumで32サイズの本編352場面・リプレイ320場面を検査。BGM、SE、消音を出力測定。WebKitGTKとFirefoxで進行・リプレイ・再挑戦も個別に確認。"
+    },
+    {
+      "item": "DEV内の導線",
+      "status": "PASS",
+      "relevance": "blocking",
+      "evidence": "DEVと同じビルドのローカル配信で一覧、起動、お気に入り、履歴、復帰を確認。ホームの画像は筐体を撮影してDOMでタイトル表示。"
+    },
+    {
+      "item": "DEV反映",
+      "status": "PASS",
+      "relevance": "blocking",
+      "evidence": "Cloudflareの配信比率とモジュールの一致、バインドおよび実行設定の維持、旧版の経路の維持を確認。"
+    },
+    {
+      "item": "実機・ログイン後の実URL",
+      "status": "NOT VERIFIED",
+      "relevance": "non-blocking",
+      "evidence": "クラウド送信プロキシがCONNECTを拒否。スマホ実機でのレバー操作と音の聴き心地、共有DEVへのログインからの遷移は別途確認。"
+    },
+    {
+      "item": "オンライン対戦・ランキング",
+      "status": "N/A",
+      "relevance": "out of scope",
+      "evidence": "単独で架空の人生を集める試作。既存版に対戦やランキング送信はない。"
+    },
+    {
+      "item": "本番の計測・実績・検索登録・公開",
+      "status": "NOT VERIFIED",
+      "relevance": "out of scope",
+      "evidence": "今回はDEV専用。公開に必要な集計と本番向け設定は未監査。本番公開の対象外。"
+    }
+  ]
+}

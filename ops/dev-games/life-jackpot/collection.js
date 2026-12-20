@@ -1,0 +1,578 @@
+import { jobChances } from './rules.js';
+import { JOBS, RARITIES, RC, colors, rankFor, weights, feverWeights, labels, EDU } from './catalog.js';
+import { symbols, iconElement } from './paint.js';
+import { goals, number, total, stageIcons } from './story.js';
+const $ = (id) => document.getElementById(id);
+export function make(tag, cls = '', text = '') {
+  const t = document.createElement(tag);
+  if (cls) t.className = cls;
+  if (text !== null && text !== '') t.textContent = text;
+  return t;
+}
+function btn(cls, text, icon, action) {
+  const b = make('button', cls, text);
+  if (icon) b.prepend(iconElement(icon));
+  b.onclick = action;
+  return b;
+}
+export function statsList(el, stats, flags = [], up = []) {
+  if (el.childElementCount !== 6) {
+    el.replaceChildren(
+      ...labels.map((name, i) => {
+        const cell = make('div', 'stat'),
+          label = make('small', '', name),
+          meter = make('i');
+        cell.style.setProperty('--tint', colors[i]);
+        meter.append(make('u'));
+        label.prepend(iconElement(symbols[i]));
+        cell.append(label, make('b'), make('em'), meter);
+        return cell;
+      }),
+    );
+  }
+  labels.forEach((label, i) => {
+    const cell = el.children[i],
+      n = stats[i],
+      b = cell.children[1],
+      s = cell.children[0];
+    const text = label + (flags[i] ? '↑' : '');
+    if (s.textContent !== text) s.lastChild.textContent = text;
+    if (String(n) !== b.textContent) {
+      b.textContent = n;
+      cell.children[2].textContent = rankFor(n);
+      cell.children[3].firstChild.style.width = Math.min(100, (n * 100) / 150) + '%';
+    }
+    cell.dataset.up = String(!!up[i]);
+    cell.setAttribute('aria-label', text + ' 累計 ' + n + ' ランク ' + rankFor(n));
+  });
+}
+
+import { card, plainText, tagline, imageBlob, bestMoment } from './card.js';
+import { workMark } from './stars.js';
+export function paintEnd(row, journal) {
+  const job = JOBS[row.jobId - 1],
+    tier = RARITIES.indexOf(job.rarity);
+  $('congrats').textContent =
+    'No.' + number(job.id) + '　' + job.rarity + (row.fresh ? '　✦ NEW' : '　×' + journal.book[job.id]);
+  $('title').textContent = job.name;
+  $('title').style.color = RC[tier];
+  $('summary').textContent = job.comment;
+  $('lifecard').replaceChildren();
+  for (const [k, v] of [
+    ['進路', row.school || EDU[row.edu]],
+    ['総合', total(row.stats)],
+    ['職業図鑑', journal.count + ' / 100'],
+  ]) {
+    const item = make('div');
+    item.append(make('small', '', k), make('b', '', v));
+    $('lifecard').append(item);
+  }
+  statsList($('finalstats'), row.stats);
+  card($('keepsake'), row);
+  $('replayHint').textContent = journal.pin?.id === job.id ? '目標の職業を引いた！ おめでとう！' : bestMoment(row);
+  $('sharestatus').textContent = journal.problem ? 'この端末に保存できませんでした。画像を保存できます。' : '';
+}
+function selectFilter(options, name, old) {
+  const select = make('select');
+  select.setAttribute('aria-label', name);
+  for (const [v, t] of options) {
+    const option = make('option', '', t);
+    option.value = v;
+    select.append(option);
+  }
+  select.value = old;
+  return select;
+}
+function numbers(parent, rows) {
+  const grid = make('div', 'numbers');
+  for (const [name, val] of rows) {
+    const box = make('div');
+    box.append(make('small', '', name), make('strong', '', String(val)));
+    grid.append(box);
+  }
+  parent.append(grid);
+}
+export function collection({ journal, dialog, viewer, stats, phase, onChange, table, watch, pool }) {
+  let search = '',
+    rank = '',
+    view = '';
+  function entry(job, goBack, byOffer = false) {
+    const found = journal.book[job.id],
+      tier = RARITIES.indexOf(job.rarity);
+    const s = dialog('No.' + number(job.id) + '　' + job.rarity, 'bio');
+    s.style.setProperty('--rare', RC[tier]);
+    const avatar = make('div', 'avatar');
+    if (found) {
+      const canvas = make('canvas');
+      workMark(canvas, job);
+      avatar.append(canvas);
+    } else avatar.append(iconElement('lock'));
+    const top = make('div', 'fact'),
+      title = make('h3', '', found ? job.name : '未発見の職業');
+    top.append(avatar, title, make('p', '', found ? job.comment : '条件をそろえて、最後のスロットで見つけよう。'));
+    const g = goals(job, stats()),
+      n = journal.pin?.id === job.id,
+      playing = !['intro'].includes(phase());
+    s.append(top);
+    const spec = make('div', 'spec');
+    for (const [tag, value] of [
+      ['対象の進路', g.route],
+      ['得意な能力', g.names],
+      ['最終抽選の条件', g.threshold ? g.names + ' の合計が ' + g.threshold + ' 以上' : '能力の下限なし'],
+      ['発見回数', (found || 0) + ' 回'],
+    ]) {
+      const r = make('div');
+      r.append(make('small', '', tag), make('b', '', value));
+      spec.append(r);
+    }
+    s.append(spec);
+    if (playing && g.threshold) {
+      const meter = make('div', 'goalMeter'),
+        fill = make('i');
+      fill.style.width = Math.min(100, (100 * g.current) / g.threshold) + '%';
+      meter.append(fill);
+      s.append(
+        meter,
+        make('p', '', g.current + ' / ' + g.threshold + '　' + (g.needed ? 'あと ' + g.needed : '能力達成！')),
+      );
+    }
+    s.append(make('p', 'fine', '進路と能力が条件を満たすと候補に入ります。目標の設定で抽選の確率は変わりません。'));
+    if (!viewer) {
+      const pin = btn('primary', n ? '目標から外す' : 'この職業を目標にする', 'target', () => {
+        journal.pin = n ? null : job.id;
+        onChange();
+        if (goBack) goBack();
+        else $('close').click();
+      });
+      s.append(pin);
+    }
+    const back = btn('secondary', byOffer ? '候補一覧へ' : '図鑑一覧へ', 'book', goBack || (() => book()));
+    s.append(back);
+    back.focus({ preventScroll: true });
+  }
+  function book() {
+    journal.sync();
+    onChange();
+    const body = dialog('職業図鑑　' + journal.count + ' / 100', 'jobbook');
+    const desc = make(
+      'p',
+      'fine',
+      journal.problem
+        ? '端末への保存に失敗しました。'
+        : '未発見の名前はお楽しみ。タップして条件を確認したり、目標を決めたりできます。',
+    );
+    const filters = make('div', 'filters'),
+      input = make('input');
+    input.type = 'search';
+    input.placeholder = '職業名・番号・能力で検索';
+    input.setAttribute('aria-label', '職業名・番号・能力で検索');
+    input.value = search;
+    const rarity = selectFilter([['', '全レア度'], ...RARITIES.map((r) => [r, r])], 'レア度', rank);
+    const known = selectFilter(
+      [
+        ['', 'すべて'],
+        ['open', '発見済み'],
+        ['closed', '未発見'],
+        ['goal', '目標'],
+      ],
+      '発見状況',
+      view,
+    );
+    filters.append(input, rarity, known);
+    const list = make('div', 'cards');
+    const counter = make('div', 'counter');
+    counter.setAttribute('role', 'status');
+    body.append(desc, filters, counter, list);
+    function render() {
+      list.replaceChildren();
+      const q = search.trim().normalize('NFKC').toLocaleLowerCase('ja');
+      let count = 0;
+      for (const r of RARITIES) {
+        if (rank && r !== rank) continue;
+        const jobs = JOBS.filter((j) => j.rarity === r),
+          found = jobs.filter((j) => journal.book[j.id]);
+        const filtered = jobs.filter((j) => {
+          if (
+            (view === 'open' && !journal.book[j.id]) ||
+            (view === 'closed' && journal.book[j.id]) ||
+            (view === 'goal' && journal.pin?.id !== j.id)
+          )
+            return false;
+          const source = [number(j.id), j.rarity, goals(j).names, journal.book[j.id] ? j.name : ''].join(' ');
+          return !q || source.toLocaleLowerCase('ja').includes(q);
+        });
+        if (!filtered.length) continue;
+        const tier = RARITIES.indexOf(r),
+          head = make('h3');
+        head.style.color = RC[tier];
+        head.append(r, make('span', '', found.length + ' / ' + jobs.length));
+        list.append(head);
+        count += filtered.length;
+        for (const j of filtered) {
+          const n = journal.book[j.id],
+            pinned = journal.pin?.id === j.id;
+          const b = make('button', 'jobTile' + (n ? ' open' : '') + (pinned ? ' pinned' : ''));
+          b.style.setProperty('--rare', RC[tier]);
+          b.dataset.num = j.id;
+          b.append(make('small', '', 'No.' + number(j.id)));
+          if (n) {
+            const canvas = make('canvas');
+            workMark(canvas, j);
+            b.append(canvas);
+          } else b.append(iconElement('lock'));
+          b.append(make('b', '', n ? j.name : '？？？'));
+          if (n) b.append(make('span', '', '×' + n));
+          if (pinned) b.append(make('em', '', '目標'));
+          b.setAttribute(
+            'aria-label',
+            'No.' +
+              number(j.id) +
+              ' ' +
+              (n ? j.name + ' ' + n + ' 回' : '未発見　条件を見る') +
+              (pinned ? ' 目標' : ''),
+          );
+          b.onclick = () => {
+            const y = body.scrollTop;
+            entry(j, () => {
+              book();
+              const old = body.querySelector('[data-num="' + j.id + '"]');
+              if (old) {
+                body.scrollTop = y;
+                old.focus({ preventScroll: true });
+              } else $('close').focus();
+            });
+          };
+          list.append(b);
+        }
+      }
+      counter.textContent = count + '件';
+      if (!count)
+        list.append(
+          make('p', 'empty', view === 'goal' ? '職業を選んで目標に設定できます。' : '当てはまる職業がありません。'),
+        );
+    }
+    input.oninput = () => {
+      search = input.value;
+      render();
+    };
+    rarity.onchange = () => {
+      rank = rarity.value;
+      render();
+    };
+    known.onchange = () => {
+      view = known.value;
+      render();
+    };
+    render();
+  }
+  function history(rows, back = null) {
+    const body = dialog('人生の記録', 'history');
+    if (back) body.append(btn('secondary', 'アルバムに戻る', 'album', back));
+    if (!rows.length) {
+      body.append(make('p', 'empty', '初めてのスピンが終わると、ここに記録されます。'));
+      return;
+    }
+    const tally = Array(6).fill(0);
+    rows.forEach((r) =>
+      r.v.forEach((n, i) => {
+        tally[i] += n;
+      }),
+    );
+    numbers(body, [
+      ['総合', total(tally)],
+      ['FEVER', rows.filter((e) => e.fever).length + '回'],
+      ['大会', rows.filter((e) => e.battle?.win).length + '勝'],
+    ]);
+    const bar = make('div', 'historyStats');
+    statsList(bar, tally);
+    body.append(bar);
+    for (const [i, row] of rows.entries()) {
+      const item = make('section', 'timelineItem');
+      const h = make('h3', '', row.age + '歳　' + row.stage);
+      h.prepend(iconElement(stageIcons[i]));
+      h.append(make('span', '', '+' + total(row.v)));
+      item.append(h);
+      if (row.route) item.append(make('p', 'choiceLog', '選択　' + row.route));
+      item.append(
+        make('strong', '', row.value + (row.fever ? '　FEVER！' : '') + (row.freeze ? '　フリーズ！' : '')),
+      );
+      if (row.story) item.append(make('p', 'fine', row.story));
+      const gains = make('div', 'gains');
+      for (const [j, n] of row.v.entries()) {
+        const node = make('span', '', labels[j] + ' +' + n);
+        node.style.color = colors[j];
+        gains.append(node);
+      }
+      item.append(gains);
+      if (row.exam) {
+        const e = row.exam;
+        item.append(
+          make(
+            'p',
+            'awardText',
+            e.title +
+              '　' +
+              (e.pass ? '合格' : '不合格') +
+              ' ' +
+              e.total +
+              '/' +
+              e.max +
+              ' 点（合格 ' +
+              e.line +
+              ' 点）',
+          ),
+        );
+        item.append(
+          make(
+            'p',
+            'fine',
+            e.scores.map((n, j) => e.subjects[j] + ' ' + n).join('・') +
+              (e.boostAdd ? ' ／ 自信ブースト +' + e.boostAdd + '点/科目' : ''),
+          ),
+        );
+      }
+      if (row.battle) {
+        const b = row.battle;
+        item.append(
+          make(
+            'p',
+            'awardText',
+            b.title + '　' + (b.win ? '突破' : '未突破') + ' ' + b.base + ' + ' + b.bonus + ' / ' + b.target,
+          ),
+        );
+      }
+      body.append(item);
+    }
+  }
+  async function download(row, status) {
+    status.textContent = '';
+    try {
+      const blob = await imageBlob(row),
+        url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.download = 'life-jackpot-' + number(row.jobId) + '.png';
+      link.href = url;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      status.textContent = '人生カードのダウンロードを開始しました。';
+    } catch {
+      status.textContent = '保存できませんでした。画面のスクリーンショットでも記録できます。';
+    }
+  }
+  async function share(row, status) {
+    const text = plainText(row);
+    try {
+      await navigator.clipboard.writeText(text);
+      status.textContent = '結果をコピーしました。';
+    } catch {
+      const d = dialog('結果をコピー', 'copyText'),
+        area = make('textarea');
+      area.readOnly = true;
+      area.value = text;
+      d.append(make('p', '', '本文を選択してコピーしてください。'), area);
+      area.focus();
+      area.select();
+    }
+  }
+  function album() {
+    journal.sync();
+    const body = dialog('人生アルバム', 'album');
+    body.append(make('p', 'fine', 'このブラウザで遊んだ最近の24回を、カードと記録で振り返れます。'));
+    if (!journal.album.length) {
+      const empty = make('div', 'empty');
+      empty.append(
+        iconElement('album'),
+        make('h3', '', '最初の1枚を作ろう'),
+        make('p', '', '就職スロットを引くと、人生カードがここに届きます。'),
+      );
+      body.append(empty);
+      return;
+    }
+    const best = Math.max(...journal.album.map((x) => total(x.stats)));
+    numbers(body, [
+      ['収録', journal.album.length + '回'],
+      ['ベスト', best],
+      ['職業図鑑', journal.count + '/100'],
+    ]);
+    for (const row of journal.album) {
+      const job = JOBS[row.jobId - 1],
+        date = new Date(row.time);
+      const tile = make('button', 'albumRow'),
+        mark = make('canvas'),
+        name = make('div');
+      workMark(mark, job);
+      name.append(
+        make('small', '', date.toLocaleDateString('ja-JP') + '　' + job.rarity + (row.fresh ? ' ・NEW' : '')),
+        make('b', '', job.name),
+        make('small', '', tagline(row)),
+      );
+      tile.append(mark, name, make('strong', '', total(row.stats)), iconElement('next'));
+      tile.onclick = () => showCard(row);
+      body.append(tile);
+    }
+  }
+  function showCard(row) {
+    const body = dialog('人生カード', 'cardView');
+    const canvas = make('canvas'),
+      status = make('small'),
+      actions = make('div', 'pair');
+    card(canvas, row);
+    actions.append(
+      btn('secondary', '人生の記録', 'history', () => history(row.log, () => showCard(row))),
+      btn('secondary', '画像を保存', 'save', () => download(row, status)),
+    );
+    body.append(
+      canvas,
+      btn('secondary', '人生リプレイ', 'watch', () => watch(row, () => showCard(row))),
+      actions,
+      status,
+      btn('quiet', '一覧に戻る', null, album),
+    );
+  }
+
+  function prospects() {
+    const items = jobChances(pool());
+    const countOf = (rows) => rows.reduce((sum, item) => sum + item.count, 0);
+    const pct = (count) => Number((count / 10000).toFixed(4)) + '%';
+    const unknown = items.filter((x) => !journal.book[x.job.id]);
+    const body = dialog('就職スロットの確率', 'prospects');
+    numbers(body, [
+      ['今回の候補', items.length + ' 種類'],
+      ['未発見', unknown.length + ' 種類'],
+      ['未発見を引く確率', pct(countOf(unknown))],
+    ]);
+    body.append(
+      make('p', 'fine', '進路、能力、大会の勝利数を反映した今回の抽選確率です。番号を押すと条件を確認できます。'),
+    );
+    if (viewer) body.append(make('p', 'fine', '演出ビューアでは、選択した演出の結果を優先します。'));
+    const showEntry = (job) => {
+      const y = body.scrollTop;
+      entry(
+        job,
+        () => {
+          prospects();
+          body.scrollTop = y;
+          body.querySelector('[data-job="' + job.id + '"]')?.focus({ preventScroll: true });
+        },
+        true,
+      );
+    };
+    const pin = journal.pin;
+    if (pin) {
+      const chance = items.find(({ job }) => job.id === pin.id);
+      const aim = btn(
+        'goalOffer',
+        '目標　No.' + number(pin.id) + '　' + (chance ? pct(chance.count) : '今回は候補外'),
+        'target',
+        () => showEntry(pin),
+      );
+      aim.dataset.job = pin.id;
+      body.append(aim);
+    }
+    for (const tier of RARITIES) {
+      const order = items.filter((x) => x.job.rarity === tier);
+      if (!order.length) continue;
+      const head = make('h3');
+      head.style.color = RC[RARITIES.indexOf(tier)];
+      head.append(tier, make('small', '', order.length + ' 種類'), make('b', '', pct(countOf(order))));
+      body.append(head);
+      for (const { job, count } of order) {
+        const item = make('button', 'jobOffer');
+        item.dataset.job = job.id;
+        item.append(
+          make('small', '', 'No.' + number(job.id)),
+          make('span', '', journal.book[job.id] ? job.name : '未発見'),
+          make('b', '', pct(count)),
+          iconElement('next'),
+        );
+        item.onclick = () => showEntry(job);
+        body.append(item);
+      }
+    }
+    body.append(btn('secondary', '能力別の抽選確率', 'info', odds));
+  }
+  function odds() {
+    const body = dialog('抽選のしくみ', 'odds');
+    body.append(
+      make(
+        'p',
+        'fine',
+        '各リールの数値を、通常時と FEVER 時で比較できます。フリーズ時はそれぞれの +10 以上から抽選します。',
+      ),
+    );
+    const pick = selectFilter(
+      [['', '強化なし（基本）'], ...labels.map((s, i) => [String(i), s + '（現在）'])],
+      '能力別の確率',
+      '',
+    );
+    const head = make('div', 'probRow heading');
+    head.append(make('b', '', '上昇値'), make('b', '', '通常'), make('b', '', 'FEVER'));
+    const tableEl = make('div', 'probabilities'),
+      sum = make('div', 'totalChance');
+    body.append(pick, sum, head, tableEl);
+    pick.onchange = () => {
+      const choice = pick.value,
+        base = choice === '' ? weights : table(false, +choice),
+        hot = choice === '' ? feverWeights : table(true, +choice);
+      const pct = (n) => (n / 10).toFixed(1) + '%';
+      sum.textContent = '金・虹の合計　通常 ' + pct(total(base.slice(9))) + '　FEVER ' + pct(total(hot.slice(9)));
+      tableEl.replaceChildren(
+        ...base.map((v, i) => {
+          const r = make('div', 'probRow'),
+            b = make('b', '', '+' + (i + 1));
+          b.style.color = i >= 14 ? '#f8bafb' : i >= 9 ? '#ffdf78' : '#fff';
+          r.append(b, make('span', '', pct(v)), make('span', '', pct(hot[i])));
+          return r;
+        }),
+      );
+    };
+    pick.onchange();
+    body.append(btn('secondary', '進路とボーナスについて', 'info', rules));
+  }
+  function rules() {
+    const body = dialog('遊び方と抽選ルール', 'rules');
+    for (const [heading, text] of [
+      [
+        '12回の成長',
+        '「回す」を押すか、赤いレバーを下に引こう。スペースキーでも操作できます。リールの絵柄は能力、中央の数字は今回の上昇値。下の数字は累計で、細いゲージは次のランクまでの進み具合です。',
+      ],
+      [
+        'あなたのテンポで',
+        'リールは自動で止まります。回転中に「止める」かリールを押すと1つずつ、「一括停止」か S キーなら残りをまとめて止められます。開始時に抽選するので、どの止め方でも結果は同じ。「標準」を押すと高速、じっくりの順に切り替わります。',
+      ],
+      [
+        'FEVER とフリーズ',
+        '上段は1文字ずつ45%で点灯。5文字そろうとその回から FEVER へ。継続は毎回75%。全体の0.5%でフリーズが発生し、6つすべてが +10 以上に。金は +10〜14、虹は +15〜20 です。',
+      ],
+      [
+        '進路とイベント',
+        '次の分岐まで、選んだ能力は大きな数が出やすくなります。大会では表示された割合の能力に +1〜20 を抽選。突破ラインに届くと次の3回は対象の能力の抽選が強化されます。進路と大会の強化は重なります。',
+      ],
+      [
+        '試験',
+        '科目ごとに関連する能力と運、当日の出来で100点まで得点。合計が志望校の合格点以上なら進学して、次の3回は知力と運が強化されます。不合格でも別の進路で人生が続きます。',
+      ],
+      [
+        '自信ブースト',
+        '発動率は8%＋ここまでの運の平均値×0.35%（上限15%）。発動時の内訳は青75%、金22%、虹3%。全科目がそれぞれ +4、+8、+12点、ばらつきは0.85、0.65、0.45倍。上限は各100点です。',
+      ],
+      [
+        '最後の就職スロット',
+        '進路と能力から候補が決まります。得意な能力や大会の勝利数が職業ごとの抽選に影響します。100種類すべての条件を図鑑で確認できます。',
+      ],
+      [
+        '記録と保存',
+        '途中の人生、職業図鑑、最近の24回はこのブラウザだけに保存されます。サイトデータを削除すると記録は消えます。',
+      ],
+      [
+        'このゲームについて',
+        '学校名や一部の進路、指標、レア度や確率は架空です。現実の人や職業の価値を評価するものではありません。換金や景品はありません。',
+      ],
+    ])
+      body.append(make('h3', '', heading), make('p', '', text));
+    if (phase() !== 'intro') body.append(btn('secondary', '能力別の抽選確率', 'info', odds));
+  }
+  return { entry, book, album, history, rules, odds, prospects, share, download };
+}

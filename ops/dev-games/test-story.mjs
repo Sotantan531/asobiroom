@@ -1,0 +1,140 @@
+// Real browser test. Local HTTP only. No test hooks in the shipped game.
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { life, preview } from './serve.mjs';
+const { chromium } = createRequire(import.meta.url)('playwright');
+const { url, server } = await preview();
+const game = url + life;
+const phaseNames = ['result', 'battleResult', 'examResult', 'jobResult'];
+let browser;
+try {
+  assert.equal((await fetch(game, { method: 'HEAD' })).headers.get('x-robots-tag'), 'noindex, nofollow');
+  assert.equal((await fetch(game, { method: 'POST' })).status, 405);
+  assert.equal((await fetch(game + 'missing.js')).status, 404);
+  browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined });
+  for (const mobile of [true, false]) {
+    const p = await browser.newPage({
+      viewport: mobile ? { width: 390, height: 844 } : { width: 1366, height: 768 },
+      isMobile: mobile,
+      hasTouch: mobile,
+      locale: 'ja-JP',
+      reducedMotion: mobile ? 'no-preference' : 'reduce',
+      serviceWorkers: 'block',
+    });
+    p.setDefaultTimeout(6500);
+    const errors = [];
+    p.on('pageerror', (e) => errors.push(e.message));
+    p.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text());
+    });
+    p.on('response', (r) => {
+      if (r.status() >= 400) errors.push(r.status() + ' ' + r.url());
+    });
+    await p.route('**/*', (r) => {
+      if (
+        r
+          .request()
+          .url()
+          .startsWith(url + '/')
+      )
+        return r.continue();
+      errors.push('external ' + r.request().url());
+      return r.abort();
+    });
+    const click = async (selector) => {
+      const btn = p.locator(selector).first();
+      if (mobile) await btn.tap();
+      else await btn.click();
+    };
+    const current = () => p.evaluate(() => document.body.dataset.phase);
+    const wait = (...states) => p.waitForFunction((list) => list.includes(document.body.dataset.phase), states);
+    const key = (name) => 'asobiroom.life-jackpot.' + name + '.v1';
+    const saved = (name) => p.evaluate((k) => JSON.parse(localStorage.getItem(k)), key(name));
+    const load = async () => {
+      await p.goto(game);
+      await p.waitForFunction(
+        () => !!document.querySelector('#start').onclick && !!document.documentElement.dataset.asobiRoom,
+      );
+    };
+    await load();
+    assert.equal(await p.locator('asobi-controls [data-panel]').count(), 5);
+    await click('#start');
+    await wait('ready');
+    await click('#spin');
+    await wait('spin');
+    await p.keyboard.press('p');
+    await p.waitForFunction(() => window.AsobiRoom.clock.paused);
+    const paused = await p.evaluate(() => window.AsobiRoom.clock.performance.now());
+    await p.waitForTimeout(150);
+    assert.equal(paused, await p.evaluate(() => window.AsobiRoom.clock.performance.now()));
+    const pending = (await saved('continue')).reserved.round.pending;
+    await load();
+    await click('#continueGame');
+    await wait('ready');
+    await click('#spin');
+    await wait('spin');
+    await click('#instant');
+    await wait('result');
+    assert.deepEqual((await saved('continue')).stats, pending);
+    const visited = new Set();
+    for (let n = 0; n < 114; n++) {
+      const phase = await current();
+      visited.add(phase);
+      if (phase === 'ending') break;
+      if (phase === 'jobReady') {
+        await click('#offers');
+        await p.locator('.jobOffer').first().waitFor();
+        const sum = await p
+          .locator('.jobOffer b')
+          .evaluateAll((nodes) => nodes.reduce((s, n) => s + Math.round(parseFloat(n.textContent) * 10000), 0));
+        assert.equal(sum, 1000000);
+        await click('#close');
+        await p.waitForFunction(() => !window.AsobiRoom.clock.paused);
+      }
+      if (phase === 'fork') await click('#forkoptions button');
+      else if (phase === 'examSelect') await click('#examChoices button');
+      else if (phase === 'spin') await click('#instant');
+      else await click('#spin');
+      if (phase === 'spin' || phase.endsWith('Spin')) await wait(...phaseNames);
+      else await p.waitForFunction((prev) => document.body.dataset.phase !== prev, phase);
+    }
+    for (const step of ['fork', 'battleResult', 'examSelect', 'examResult', 'jobReady', 'jobResult', 'ending'])
+      assert(visited.has(step), step);
+    assert.equal(await saved('continue'), null);
+    const album = await saved('album');
+    assert.equal(album.length, 1);
+    assert.equal(album[0].log.length, 12);
+    assert.equal((await saved('jobs'))[album[0].jobId], 1);
+    await click('#ticket');
+    await p.locator('#memories').waitFor();
+    await click('#later');
+    await p.waitForFunction(() => +document.getElementById('memoryAge').value === 1);
+    await click('#memoryBack');
+    await p.locator('#ending').waitFor();
+    await click('#endhistory');
+    assert.equal(await p.locator('.timelineItem').count(), 12);
+    await click('#close');
+    await click('#again');
+    await wait('ready');
+    assert.deepEqual((await saved('continue')).stats, [0, 0, 0, 0, 0, 0]);
+    assert.deepEqual(await saved('album'), album);
+    const before = await saved('continue');
+    await p.goto(game + '?effects=1');
+    await p.locator('.effects-menu').waitFor();
+    await click('.effects-menu .spin');
+    await wait('spin');
+    await click('#instant');
+    await wait('result');
+    assert.deepEqual(await saved('continue'), before);
+    assert.deepEqual(await saved('album'), album);
+    assert.deepEqual(errors, []);
+    await p.close();
+    console.log(
+      mobile ? 'phone' : 'desktop',
+      'PASS · pause, same draw, tests, contest, career, replay, retry, viewer',
+    );
+  }
+} finally {
+  await browser?.close();
+  server.close();
+}

@@ -1,0 +1,36 @@
+# DEV ゲームの試遊と再検証
+
+## 人生スロット
+
+[認証付きの試遊版](https://asobiroom-dev.aza106302.workers.dev/dev/refresh/labs/life-jackpot/)　[演出一覧](https://asobiroom-dev.aza106302.workers.dev/dev/refresh/labs/life-jackpot/?effects=1)
+
+このディレクトリには、公開 Git ブランチ `dev/life-jackpot` の試作（`6265847`）をもとにしたゲームのソースとローカル検証用のファイルを収録しています。通常版の一覧、サイトマップ、公開用のルーティングには登録していません。DEV の認証や配信を行うコードは含みません。
+
+- `index.html` と `life.js` が画面と状態遷移を管理します。時計と音量はサイトの共通部品を使用します。
+- `catalog.js` が能力、進路、学校、大会、職業の定義です。`rules.js` と `spins.js` が抽選を担当し、`perform.js` と `reels.js` は選ばれた出目を表示します。ブレーキ、停止、演出速度では出目を変えません。
+- `store.js` は職業図鑑、目標、速度、途中の人生と直近24回の記録をこのブラウザに保存します。回転前に抽選結果を保存するため、再読み込みで引き直しはできません。`?effects=1` は本編の保存を行いません。
+- `marquee.js`、`harbor.js`、`stars.js`、`cinema.js`、`effects.js` がゲーム内の描画、`music.js` が Web Audio による伴奏と効果音を担当します。`collection.js` から図鑑や抽選確率を確認し、`card.js` と `replay.js` で同じ記録を画像やリプレイにできます。
+
+### 起動
+
+リポジトリのルートから実行します。Node.js 22 以降で確認できます。
+
+```sh
+node ops/dev-games/serve.mjs
+```
+
+[ローカルの人生スロット](http://127.0.0.1:4177/dev/refresh/labs/life-jackpot/) を開きます。サーバーはループバックだけで待ち受けます。ホームはテスト用の戻り先で、アカウント、集計、ランキング、広告の接続はありません。
+
+### 回帰テスト
+
+```sh
+node ops/dev-games/test-lifeodds.mjs
+node ops/dev-games/test-life-motion.mjs
+CHROMIUM=/usr/bin/chromium node ops/dev-games/test-story.mjs
+```
+
+最初の2本は Node.js だけで動作します。3本目は検証用の Playwright と Chromium を使い、一時ポートを開いて終了時に閉じます。Playwright 同梱のブラウザを使う場合は `CHROMIUM` の指定を省けます。ゲームの配信に追加ライブラリは必要ありません。
+
+### 記録の扱い
+
+旧版の `/dev/life-jackpot/` は別の配信元で動きます。図鑑のキー `asobiroom.life-jackpot.jobs.v1` は共通ですが、ブラウザは配信元ごとに保存内容を分離します。旧版の記録の転送や削除は行いません。共有 DEV で始めた途中の人生は、同じ端末・同じブラウザから再開できます。

@@ -1,0 +1,623 @@
+/* Full-height story playback, from the ending card and from the album. */
+#ticket {
+  display: block;
+  position: relative;
+  align-self: center;
+  border-radius: 6%;
+  container-type: inline-size;
+  line-height: 1;
+  padding: 0;
+  background: none;
+}
+#ticket .watchTag {
+  position: absolute;
+  right: 6%;
+  bottom: 4.1%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.34em;
+  border-radius: 99px;
+  background: linear-gradient(#445092, #1f2c68);
+  height: 7.3%;
+  width: 47%;
+  border: 1px solid #ffe08a;
+  color: #fff8d3;
+  font-size: clamp(8px, 4.1cqw, 22px);
+  box-shadow: 0 3px 8px #130e2940;
+  transition: filter 0.2s;
+}
+.watchTag svg,
+#memoryPlay svg {
+  fill: currentColor;
+}
+#ticket:focus-visible .watchTag,
+#ticket:hover .watchTag {
+  filter: brightness(1.35);
+}
+.cardView > button.secondary {
+  display: flex;
+  margin: 0 auto 11px;
+  width: min(100%, 370px);
+}
+#memories {
+  --accent: #ffdc76;
+  display: grid;
+  height: var(--maxH);
+  padding: clamp(9px, 2.2dvh, 23px) var(--side);
+  place-items: center;
+  background: linear-gradient(#09184666, #090d2200 42%, #090d2288);
+  isolation: isolate;
+}
+#memories[data-kind='hot'] {
+  --accent: #ffb98c;
+}
+#memories[data-kind='freeze'] {
+  --accent: #f1acff;
+}
+#memories[data-kind='win'] {
+  --accent: #ffe980;
+}
+.film {
+  display: grid;
+  gap: clamp(8px, 2.4dvh, 22px);
+  height: 100%;
+  max-height: 800px;
+  min-height: 0;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: min(96vw, 1190px, 156dvh);
+  max-width: 100%;
+  margin: 0 auto;
+}
+.filmHead {
+  display: grid;
+  grid-template-columns: 1fr 2fr 1fr;
+  align-items: center;
+  text-align: center;
+  text-shadow:
+    0 2px 3px #141332,
+    0 1px 10px #32165a;
+}
+.filmHead h1 {
+  font-size: clamp(16px, 3.8dvh, 30px);
+  letter-spacing: 0.065em;
+  line-height: 1.4;
+  font-weight: 900;
+}
+#memoryCount {
+  font-size: clamp(12px, 2.7dvh, 19px);
+  letter-spacing: 0.075em;
+  color: var(--accent);
+  justify-self: end;
+  font-weight: 900;
+  padding: 7px 13px;
+  background: #121942cf;
+  border-radius: 99px;
+  font-variant-numeric: tabular-nums;
+}
+#memoryBack {
+  border-color: #c2cbff75;
+  padding: 0.48em 1.2em;
+  justify-self: start;
+  width: fit-content;
+  min-height: 40px;
+  gap: 0.27em;
+}
+#memoryBack svg {
+  width: 1em;
+}
+.filmMain {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(12px, 2.8vw, 42px);
+  min-height: 0;
+}
+.still {
+  position: relative;
+  display: grid;
+  place-items: center;
+  grid-template-rows: minmax(0, 1fr);
+  overflow: hidden;
+  border-radius: 26px;
+  border: 2px solid var(--accent);
+  background: linear-gradient(#1f28674f, #6558cc0a 43%, #1c1963aa);
+  box-shadow:
+    0 7px 27px #0817392e,
+    inset 0 0 0 4px #1117395c,
+    inset 0 0 32px #0d144a9a;
+}
+#memoryStar {
+  height: 74%;
+  width: 114%;
+  object-fit: contain;
+  align-self: center;
+  filter: drop-shadow(0 8px 12px #22194559);
+}
+.lightRing {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  height: min(60%, 36vw);
+  aspect-ratio: 1;
+  box-shadow:
+    0 0 15px #ffe28d99,
+    inset 0 0 33px #ffdf9977;
+  border-radius: 100%;
+  border: 1px solid #ffdd9eaa;
+  transform: translate(-50%, -50%);
+}
+.lightRing:after {
+  content: '';
+  position: absolute;
+  inset: -13%;
+  border: 2px dashed #ffdd9e8c;
+  border-radius: 100%;
+  animation: circle 84s linear infinite paused;
+}
+@keyframes circle {
+  to {
+    transform: rotate(360deg);
+  }
+}
+[data-autoplay='true'] .lightRing:after {
+  animation-play-state: running;
+}
+#memoryStage {
+  position: absolute;
+  bottom: 4%;
+  text-align: center;
+  line-height: 1.2;
+  font-size: clamp(15px, 3.3dvh, 25px);
+  background: linear-gradient(#2c3369eb, #18133bdd);
+  border: 1px solid var(--accent);
+  color: #fffaf3;
+  font-weight: 900;
+  border-radius: 99px;
+  padding: 0.4em 1.2em;
+}
+.filmBadges {
+  position: absolute;
+  top: 4%;
+  left: 4%;
+  right: 4%;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: clamp(12px, 2.6dvh, 18px);
+}
+.filmBadges b {
+  border-radius: 13px;
+  padding: 0.36em 0.8em;
+  box-shadow: 0 2px 5px #17205059;
+  line-height: 1.2;
+  border: 1px solid var(--accent);
+}
+#memoryFlash {
+  color: #2a1848;
+  background: linear-gradient(#fff4bc, var(--accent));
+}
+#memoryScore {
+  margin-left: auto;
+  background: #141743e6;
+  color: var(--accent);
+}
+.filmCaption,
+.filmControls {
+  background: radial-gradient(ellipse at 20% 0%, #3b468fe8, #131842f7 74%);
+  box-shadow:
+    0 7px 20px #0a0b3533,
+    inset 0 1px #fff1;
+  border: 1px solid #bbc0ff68;
+  border-radius: 25px;
+}
+.filmCaption {
+  display: grid;
+  grid-template-rows: 1fr auto auto;
+  align-content: center;
+  padding: clamp(12px, 2.8dvh, 34px);
+  gap: clamp(10px, 2dvh, 20px);
+  text-align: center;
+  min-height: 0;
+}
+#memoryStory {
+  align-self: center;
+  display: grid;
+  gap: clamp(2px, 1.3dvh, 13px);
+  justify-items: center;
+}
+#memoryChoice {
+  font-size: clamp(12px, 2.1dvh, 16px);
+  line-height: 1.35;
+  color: #d0ddff;
+  background: #151847a6;
+  padding: 4px 13px;
+  border-radius: 9px;
+}
+#memoryTitle {
+  font-size: clamp(18px, min(3.2vw, 4.9dvh), 40px);
+  font-weight: 950;
+  letter-spacing: 0.02em;
+  line-height: 1.48;
+  text-wrap: balance;
+  color: #fff9da;
+  text-shadow: 0 3px #39224e;
+}
+#memoryLine {
+  font-size: clamp(12px, min(1.81vw, 2.6dvh), 21px);
+  color: #e6ecff;
+  line-height: 1.36;
+  text-wrap: balance;
+}
+.filmAwards {
+  background: #0912388f;
+  color: #dfe8ff;
+  padding: clamp(9px, 1.5dvh, 16px) 6px;
+  display: grid;
+  gap: 5px;
+  font-size: clamp(12px, min(1.75vw, 2.4dvh), 17px);
+  line-height: 1.34;
+  border: 1px solid #829cec66;
+  border-radius: 15px;
+}
+.filmAwards:has(#memoryPrize[hidden]) {
+  display: none;
+}
+.filmAwards strong {
+  font-size: 1.16em;
+  font-weight: 900;
+  color: #fff;
+}
+[data-won='true'] .filmAwards {
+  background: linear-gradient(105deg, #67264580, #823a4980);
+  border-color: #ffcd8877;
+}
+[data-won='true'] .filmAwards strong {
+  color: var(--accent);
+}
+#memoryStats {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: clamp(6px, 1.6dvh, 13px) 5%;
+  text-align: left;
+}
+#memoryStats > div {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 4px;
+  color: var(--trait);
+  font-size: clamp(12px, min(1.5vw, 2.35dvh), 18px);
+  line-height: 1.14;
+  font-variant-numeric: tabular-nums;
+}
+#memoryStats span {
+  display: flex;
+  align-items: center;
+  gap: 0.24em;
+}
+#memoryStats b {
+  color: #fff;
+  font-size: 1.14em;
+  line-height: 1.13;
+}
+#memoryStats em {
+  font: inherit;
+  font-weight: 900;
+  font-size: 0.92em;
+  min-width: 2.4em;
+  text-align: right;
+}
+#memoryStats [data-best='true'] em {
+  color: var(--gold);
+}
+#memoryStats svg {
+  width: 1.1em;
+  height: 1.1em;
+}
+#memoryStats i {
+  grid-column: 1/-1;
+  display: block;
+  width: 100%;
+  height: 5px;
+  background: #0a0d31;
+  border-radius: 9px;
+  overflow: hidden;
+}
+#memoryStats i:after {
+  content: '';
+  display: block;
+  background: linear-gradient(90deg, var(--trait), #fffde0);
+  height: 100%;
+  border-radius: 9px;
+  transform-origin: left center;
+  transform: scaleX(var(--growth));
+  transition: transform 0.38s cubic-bezier(0.21, 0.88, 0.36, 1);
+}
+.filmControls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 5%;
+  padding: clamp(10px, 2.5dvh, 20px) clamp(15px, 2.6vw, 28px);
+}
+.filmControls label {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  font-size: clamp(11px, 2.15dvh, 16px);
+  color: #f3ebff;
+  white-space: nowrap;
+}
+.filmControls input {
+  display: block;
+  min-width: 0;
+  flex: 1;
+  cursor: pointer;
+  color: #fff;
+  height: 38px;
+  background: linear-gradient(90deg, #fdac40, var(--accent) var(--pct), #646da8 var(--pct), #5c639a) center/100% 5px
+    no-repeat;
+  touch-action: pan-y;
+}
+#memoryAge::-webkit-slider-thumb {
+  appearance: none;
+  width: 21px;
+  height: 21px;
+  border-radius: 100%;
+  background: linear-gradient(#fff4da, #ffb044);
+  border: 2px solid white;
+  box-shadow: 0 2px 7px #0b102f;
+}
+#memoryAge::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 100%;
+  background: #ffcc5d;
+  border: 2px solid white;
+}
+.filmBtns {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+}
+.filmBtns button {
+  white-space: nowrap;
+  font-size: clamp(14px, 2.35dvh, 18px);
+  padding: 0.4em 0.85em;
+  min-height: clamp(44px, 7.5dvh, 57px);
+  gap: 5px;
+}
+#memoryPlay {
+  min-width: 10em;
+  width: auto;
+}
+#memoryPlay:active {
+  transform: translateY(1px);
+}
+#later svg {
+  order: 1;
+}
+@media (max-aspect-ratio: 11/10) {
+  .film {
+    width: min(97vw, 540px);
+    max-height: 1000px;
+    gap: clamp(6px, 1.3dvh, 14px);
+  }
+  .filmMain {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: clamp(7px, 1.5dvh, 16px);
+  }
+  .filmCaption {
+    padding: clamp(11px, 1.9dvh, 20px);
+    gap: clamp(9px, 1.8dvh, 18px);
+    border-radius: 19px;
+  }
+  .filmHead h1 {
+    font-size: clamp(16px, 4.5vw, 24px);
+  }
+  #memoryBack,
+  #memoryCount {
+    font-size: clamp(11px, 3.4vw, 16px);
+    padding: 7px 10px;
+  }
+  #memoryBack {
+    min-height: 36px;
+  }
+  .filmBadges {
+    font-size: clamp(11px, 3.5vw, 18px);
+  }
+  #memoryStats {
+    gap: clamp(6px, 1.1dvh, 12px) 6%;
+  }
+  #memoryTitle {
+    font-size: clamp(18px, min(5.5vw, 3.3dvh), 32px);
+  }
+  #memoryLine,
+  #memoryStats > div {
+    font-size: clamp(12px, 3.6vw, 17px);
+  }
+  #memoryStory {
+    gap: 5px;
+  }
+  #memoryChoice {
+    font-size: clamp(11px, 3.24vw, 15px);
+  }
+  #memoryStage {
+    font-size: clamp(13px, 4vw, 23px);
+  }
+  .filmAwards {
+    padding: 7px 4px 9px;
+    font-size: clamp(12px, 3.42vw, 18px);
+    gap: 2px;
+  }
+  .filmControls {
+    grid-template-columns: 1fr;
+    gap: 3px;
+    padding: 0 14px 12px;
+    border-radius: 19px;
+  }
+  .filmBtns {
+    display: grid;
+    grid-template-columns: 1fr 1.9fr 1fr;
+  }
+  .filmBtns button {
+    padding: 0.3em;
+    min-height: 46px;
+  }
+  #memoryPlay {
+    min-width: 0;
+  }
+  .lightRing {
+    height: 68%;
+  }
+}
+@media (max-height: 675px) and (max-aspect-ratio: 11/10) {
+  #memories {
+    padding: 5px 9px;
+  }
+  .filmCaption {
+    padding: 10px 12px;
+    gap: 7px;
+  }
+  #memoryStats {
+    gap: 4px 5%;
+  }
+  #memoryStory {
+    gap: 3px;
+  }
+  .filmAwards {
+    padding: 4px;
+  }
+  .filmAwards strong {
+    font-size: 1.04em;
+  }
+  .filmControls input {
+    height: 30px;
+  }
+  .filmBtns button {
+    min-height: 40px;
+    font-size: 13px;
+  }
+  .filmControls {
+    padding: 0 9px 7px;
+    gap: 1px;
+  }
+  #memoryStar {
+    height: 72%;
+  }
+  #memoryStage {
+    font-size: 12px;
+  }
+}
+@media (min-aspect-ratio: 11/10) and (max-height: 595px) {
+  #memories {
+    padding: 5px 11px;
+  }
+  .film {
+    max-width: 100%;
+    width: min(100%, 218dvh);
+    gap: 6px;
+  }
+  .filmHead h1 {
+    font-size: 17px;
+  }
+  #memoryBack,
+  #memoryCount {
+    font-size: 12px;
+    padding: 6px 11px;
+    min-height: 32px;
+  }
+  .filmMain {
+    gap: 10px;
+  }
+  .filmCaption,
+  .filmControls,
+  .still {
+    border-radius: 16px;
+  }
+  .filmCaption {
+    padding: 9px 12px;
+    gap: 7px;
+  }
+  .filmAwards {
+    padding: 4px;
+    gap: 0px;
+    font-size: 11px;
+  }
+  #memoryTitle {
+    font-size: 18px;
+  }
+  #memoryStory {
+    gap: 3px;
+  }
+  #memoryChoice {
+    font-size: 11px;
+    padding: 1px 8px;
+  }
+  #memoryStats > div {
+    font-size: 11px;
+  }
+  #memoryStats {
+    gap: 4px 6%;
+  }
+  #memoryStats i {
+    height: 3px;
+  }
+  .filmControls {
+    padding: 4px 10px;
+    gap: 4%;
+  }
+  .filmBtns button {
+    min-height: 37px;
+    font-size: 12px;
+  }
+  #memoryPlay {
+    min-width: 9em;
+  }
+  .filmBadges {
+    font-size: 11px;
+  }
+  #memoryStage {
+    font-size: 13px;
+  }
+}
+@media (min-aspect-ratio: 11/10) and (max-height: 386px) {
+  .filmCaption {
+    gap: 4px;
+    padding: 7px;
+  }
+  .filmAwards {
+    padding: 2px;
+  }
+  .filmAwards strong {
+    font-size: 1em;
+  }
+  #memoryTitle {
+    font-size: 15px;
+    line-height: 1.32;
+  }
+  #memoryLine {
+    font-size: 11px;
+  }
+  #memoryChoice {
+    font-size: 10px;
+  }
+  #memoryStats > div {
+    gap: 2px;
+  }
+  .filmControls label {
+    gap: 0.5em;
+  }
+  .filmBtns button {
+    padding: 0.3em 0.45em;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #memoryStats i:after {
+    transition: none;
+  }
+  .lightRing:after {
+    animation: none;
+  }
+}

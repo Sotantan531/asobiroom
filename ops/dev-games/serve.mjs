@@ -1,0 +1,74 @@
+// Loopback test fixture, never a deployment script. Serve only the listed game
+// and its shared game controls. No account, score, telemetry or service worker.
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname } from 'node:path';
+import { pathToFileURL } from 'node:url';
+const root = '/dev/refresh/';
+export const life = root + 'labs/life-jackpot/';
+const shell = new Set([
+  'asobi-runtime.js',
+  'asobi-stage.css',
+  'asobi-controls.js',
+  'asobi-controls.css',
+  'icon-192.png',
+]);
+const types = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.png': 'image/png',
+};
+const headers = {
+  'Cache-Control': 'private, no-store',
+  'X-Robots-Tag': 'noindex, nofollow',
+  'X-Content-Type-Options': 'nosniff',
+  'Content-Security-Policy':
+    "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'none'; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'none'",
+};
+export async function preview(port = 0) {
+  const server = createServer(async (req, res) => {
+    function end(status, body, meta = {}) {
+      res.writeHead(status, { ...headers, ...meta });
+      res.end(req.method === 'HEAD' ? undefined : body);
+    }
+    if (!['GET', 'HEAD'].includes(req.method)) return end(405);
+    try {
+      const path = new URL(req.url, 'http://127.0.0.1/').pathname;
+      if (path === '/' || path === life.slice(0, -1)) return end(302, '', { Location: life });
+      if (path === '/dev/home-library/') {
+        return end(
+          200,
+          '<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ローカル試遊</title><body><h1>ローカル試遊</h1><a href="' +
+            life +
+            '">人生スロット</a>　<a href="' +
+            life +
+            '?effects=1">演出一覧</a></body></html>',
+          { 'Content-Type': types['.html'] },
+        );
+      }
+      const key = path.slice(root.length);
+      let file;
+      if (path.startsWith(root) && shell.has(key)) file = '../../' + key;
+      if (path.startsWith(life)) {
+        const name = path.slice(life.length) || 'index.html';
+        if (/^[a-z][a-z0-9-]*\.(?:js|css|html)$/.test(name)) file = 'life-jackpot/' + name;
+      }
+      if (!file) return end(404);
+      const bytes = await readFile(new URL(file, import.meta.url));
+      end(200, bytes, { 'Content-Type': types[extname(file)] });
+    } catch {
+      end(404);
+    }
+  });
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(port, '127.0.0.1', resolve);
+  });
+  return { server, url: 'http://127.0.0.1:' + server.address().port };
+}
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  const { url } = await preview(Number(process.argv[2] ?? 4177));
+  console.log('人生スロット', url + life);
+  console.log('演出一覧', url + life + '?effects=1');
+}

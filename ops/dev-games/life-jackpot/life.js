@@ -1,0 +1,1996 @@
+import { memories } from './replay.js';
+import { vignette, workMark } from './stars.js';
+import {
+  STAGES,
+  labels,
+  colors,
+  letters,
+  rankFor,
+  weights,
+  feverWeights,
+  RARITIES,
+  JOBS,
+  EDU,
+  ACTIVITIES,
+  CONTESTS,
+  EXAM_CONFIG,
+  EXAM_BOOSTS,
+  RC,
+} from './catalog.js';
+import {
+  random1000,
+  sampleUnique,
+  boostedTable,
+  easeOut,
+  easeInOut,
+  selectExamBoost,
+  examPoints,
+  eligibleJobs,
+  jobVisualPlan,
+  chooseContest,
+  eventTier,
+  drawJob,
+} from './rules.js';
+import {
+  drawExamReel,
+  examBoostArt,
+  examFrameGrade,
+  contestScene,
+  battleDraw,
+  drawJobDrum,
+  jobCinemaArt,
+} from './cinema.js';
+import { roll } from './spins.js';
+import { playRoll } from './perform.js';
+import { skyline } from './harbor.js';
+import { attract } from './marquee.js';
+import { createReels } from './reels.js';
+import { score } from './music.js';
+import { effects } from './effects.js';
+import { journal as createJournal } from './store.js';
+import { stageIcons, stagePrompt, story, ageOf, number, goalHint, total, preview, forkIcon } from './story.js';
+import { iconElement, symbols } from './paint.js';
+import { collection, make, statsList, paintEnd } from './collection.js';
+
+const $ = (id) => document.getElementById(id);
+const room = window.AsobiRoom,
+  clock = room?.clock ?? window;
+const DEV_HOST =
+  location.hostname === 'asobiroom-life-jackpot-dev.aza106302.workers.dev' ||
+  (room?.experimental && location.pathname.startsWith('/dev/refresh/labs/life-jackpot/'));
+const VIEWER = DEV_HOST && new URLSearchParams(location.search).get('effects') === '1';
+const reduced = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const journal = createJournal(VIEWER);
+const audio = score(room, clock),
+  soundUnlock = audio.unlock,
+  tone = audio.tone,
+  silence = audio.silence;
+const fx = effects($('sparks'), clock, reduced);
+const city = skyline($('sky'), clock);
+const marquee = attract(clock, reduced);
+const six = (value) => Array(6).fill(value);
+const phases = ['ready', 'spin', 'result'];
+const midRoll = () => ['spin', 'examSpin', 'battleSpin', 'jobSpin'].includes(phase);
+let demoCase = null,
+  demoSpeed = 1,
+  quickPace = journal.pace === 1;
+let phase = 'intro',
+  index = 0,
+  stats = six(0),
+  log = [],
+  routeName = '',
+  routeLog = [],
+  runForks = {},
+  runChallenges = {},
+  battleCompleted = new Set(),
+  chosen = new Set(),
+  life = {},
+  skipRequested = false,
+  boosts = six(false),
+  battleBonus = [],
+  examState = null,
+  battleState = null,
+  jobState = null;
+let feverMode = false,
+  feverChain = 0,
+  feverActive = false,
+  positions = six(0),
+  locked = six(false),
+  pending = null,
+  spot = -1,
+  rankUps = six(false),
+  round = null,
+  projection = null,
+  frame = 0;
+let hit = [],
+  updating = false,
+  runId = '',
+  reserved = null,
+  savingError = false;
+const paceNames = ['標準', '高速', 'じっくり'];
+const reels = createReels({
+  canvas: $('reels'),
+  rail: $('feverstrip'),
+  clock,
+  reduced,
+  state: () => ({
+    stats,
+    positions,
+    locked,
+    pending,
+    spot,
+    rankUps,
+    phase,
+    boosted: labels.map((l, i) => effectiveBoost(i)),
+  }),
+});
+const replay = memories({ clock, city, marquee, fx, audio, reduced, closeDialog, phase: () => phase });
+const shelf = collection({
+  journal,
+  dialog,
+  watch: replay.open,
+  pool: () => eligibleJobs(life.edu, stats, log),
+  viewer: VIEWER,
+  clock,
+  stats: () => stats,
+  phase: () => phase,
+  onChange: refreshBook,
+  table: currentTable,
+});
+const tempo = (n) => Math.max(0, n) * (VIEWER ? demoSpeed : journal.pace === 0 && !reduced ? 1.53 : 1);
+const rate = () => (VIEWER ? demoSpeed : journal.pace === 0 && !reduced ? 1.82 : 1);
+function transition(next) {
+  if (
+    next === 'ready' ||
+    next === 'intro' ||
+    next === 'battleReady' ||
+    next === 'examSelect' ||
+    next === 'jobReady'
+  )
+    fx.stop();
+  if (midRoll() && next !== phase) reserved = null;
+  phase = next;
+  if (updating) return;
+  updating = true;
+  queueMicrotask(() => {
+    updating = false;
+    present();
+  });
+}
+function currentAge() {
+  return ageOf(STAGES[index][0], life.edu);
+}
+function setReach(value) {
+  $('feverstrip').dataset.reach = String(value);
+}
+function setSkip(on) {
+  $('spin').dataset.skip = String(on);
+  $('spin').disabled = false;
+}
+function updateEdu() {
+  $('education').textContent =
+    eduText() +
+    (life.application
+      ? ' → ' + { h: '高校', u: '大学', v: '専門学校', l: '資格課程' }[life.application] + '志望'
+      : '');
+  const list = labels.filter((n, i) => effectiveBoost(i));
+  $('pathbar').hidden = !list.length;
+  $('pathbar').textContent = list.length ? '↑ ' + list.join('・') : '';
+  $('pathbar').dataset.short = '↑ ' + list.length + '能力';
+  $('pathbar').classList.toggle('multiple', list.length > 3);
+}
+function present() {
+  const playing = !['intro', 'ending'].includes(phase);
+  const growing = phases.includes(phase),
+    choosing = phase === 'fork' || phase === 'examSelect';
+  const job = phase.startsWith('job'),
+    exam = phase.startsWith('exam'),
+    battle = phase.startsWith('battle');
+  const spinning = midRoll();
+  document.body.dataset.phase = phase;
+  $('intro').hidden = phase !== 'intro';
+  $('game').hidden = !playing;
+  $('ending').hidden = phase !== 'ending';
+  $('game').dataset.view = growing ? 'normal' : job ? 'job' : exam ? 'exam' : battle ? 'battle' : 'fork';
+  $('game').dataset.choice = String(choosing);
+  $('game').dataset.playing = String(spinning);
+  $('game').dataset.last = String(phase === 'result');
+  city(playing ? index : phase === 'intro' ? -1 : 12);
+  marquee(phase === 'intro');
+  audio.scene(phase, index, feverActive && growing && !spinning);
+  if (playing) {
+    $('machine').hidden = !growing;
+    $('result').hidden = !growing;
+    $('battle').hidden = !battle;
+    $('examPanel').hidden = !exam;
+    $('jobPanel').hidden = !job;
+    $('fork').hidden = phase !== 'fork';
+    $('console').hidden = choosing;
+    $('spin').hidden = choosing;
+    const canSpin = phase === 'ready' || phase.endsWith('Ready');
+    $('lever').hidden = !canSpin;
+    $('instant').hidden = phase !== 'spin';
+    $('spin').disabled = false;
+    $('spin').dataset.skip = String(spinning);
+    $('spin').dataset.action = canSpin ? 'spin' : spinning ? 'stop' : 'next';
+    const names = {
+      ready: '回す',
+      spin: '止める',
+      jobReady: '運命を決める',
+      examReady: '試験に挑む',
+      battleReady: '勝負する',
+      jobResult: '人生カードを見る',
+      battleResult: '次の運命へ',
+      examResult: '次の運命へ',
+    };
+    if (phase !== 'result') $('spin').textContent = names[phase] ?? '一括停止';
+    if (VIEWER && phase.endsWith('Result')) $('spin').textContent = 'もう一度再生';
+    $('chapter').textContent =
+      VIEWER && demoCase
+        ? demoCase.name
+        : job
+          ? '最終就職スロット'
+          : battle
+            ? '特別イベント'
+            : exam
+              ? EXAM_CONFIG[life.application || examState?.edu]?.name || '入学試験'
+              : STAGES[index][1];
+    const headline = $('chapter');
+    headline.dataset.length = String([...headline.textContent].length);
+    headline.classList.toggle('long', headline.textContent.length > 7);
+    $('age').textContent = currentAge() + '歳';
+    $('step').textContent = String(index + 1).padStart(2, '0') + ' / 12';
+    if (!VIEWER)
+      $('demoLabel').textContent = job
+        ? 'FINAL SPIN'
+        : exam
+          ? 'EXAM'
+          : battle
+            ? 'CONTEST'
+            : choosing
+              ? 'CHOOSE'
+              : 'LIFE JACKPOT';
+    $('timeline').replaceChildren(
+      ...STAGES.map((s, j) => {
+        const i = make('i', j < log.length ? 'done' : j === index ? 'now' : '');
+        i.title = s[1];
+        return i;
+      }),
+    );
+    $('pace').disabled = spinning && !VIEWER;
+    $('odds').disabled = false;
+    $('odds').lastChild.textContent = job ? '就職確率' : '確率';
+    updateEdu();
+    showStats();
+    $('moment')?.remove();
+    if (choosing) {
+      const target = $(exam ? 'examPanel' : 'fork'),
+        image = make('canvas', 'moment');
+      image.width = 860;
+      image.height = 265;
+      image.id = 'moment';
+      image.setAttribute('aria-hidden', 'true');
+      target.prepend(image);
+      vignette(image, index, stageIcons[index], exam);
+    }
+    $('earned')?.remove();
+    if (phase === 'jobResult') {
+      const mark = make('canvas');
+      mark.id = 'earned';
+      mark.setAttribute('aria-hidden', 'true');
+      $('jobName').before(mark);
+      workMark(mark, life.job);
+      $('jobName').textContent = life.fresh ? '職業図鑑に新しく登録！' : 'この職業に再び出会った！';
+      if (VIEWER) $('jobName').textContent = life.fresh ? '初回演出プレビュー' : '再会演出プレビュー';
+    }
+    if (growing) clock.requestAnimationFrame(reels.resize);
+  }
+  refreshBook();
+  if (!VIEWER && playing && !spinning) checkpoint();
+  if (!VIEWER && phase === 'ending') journal.checkpoint(null);
+  if (journal.problem && !savingError) {
+    savingError = true;
+    fx.notify('端末に保存できません。ページを閉じると記録が失われる場合があります。', 4800);
+  }
+}
+function showStats() {
+  statsList(
+    $('stats'),
+    stats,
+    labels.map((l, i) => effectiveBoost(i)),
+    rankUps,
+  );
+}
+function refreshBook() {
+  const count = journal.count;
+  $('bookStart').replaceChildren(iconElement('book'), '職業図鑑', make('small', '', count + ' / 100'));
+  for (const id of ['bookGame', 'bookEnd']) $(id).replaceChildren(iconElement('book'), '図鑑 ' + count + '/100');
+  const pin = journal.pin,
+    save = journal.save;
+  const goal = pin ? 'No.' + number(pin.id) + ' ' + (journal.book[pin.id] ? pin.name : pin.rarity) : '';
+  $('targetIntro').hidden = !pin;
+  $('targetIntro').textContent = '目標　' + goal;
+  $('pinned').hidden = !pin;
+  if (pin) {
+    const b = $('pinned');
+    b.replaceChildren(
+      iconElement('target'),
+      make('span', '', goal + '　' + goalHint(pin, stats, life.edu, log.length, phase.startsWith('job'))),
+    );
+    b.dataset.label = '目標 ' + number(pin.id);
+  }
+  if (phase === 'intro') {
+    $('continueGame').hidden = !save;
+    if (save)
+      $('continueGame').replaceChildren(
+        'つづきから',
+        make('small', '', ageOf(STAGES[save.index][0], save.life.edu) + '歳　' + save.log.length + '/12'),
+      );
+    $('lobby').classList.toggle('hasContinue', !!save);
+    $('start').className = save ? 'quiet' : 'primary';
+    $('start').replaceChildren(save ? '新しい人生を始める' : '人生を始める', iconElement('arrow'));
+    $('showcase').setAttribute('aria-label', save ? 'つづきから' : '人生を始める');
+  }
+}
+function showOffers() {
+  const available = eligibleJobs(life.edu, stats, log),
+    known = available.filter(({ job }) => journal.book[job.id]);
+  $('offers').hidden = false;
+  $('offers').textContent =
+    '候補 ' + available.length + ' 種類　／　未発見 ' + (available.length - known.length) + ' 種類';
+  $('offers').append(iconElement('next'));
+}
+function examHint(cfg) {
+  $('examHint')?.remove();
+  const approx = cfg.subjects.reduce((s, title) => s + examPoints(title, stats, index + 1, 500), 0);
+  const p = make('p', 'examHint', '今の実力の目安は ' + approx + ' 点。運と当日の出来で上下します。');
+  p.id = 'examHint';
+  $('examTitle').after(p);
+}
+function paintScore(total) {
+  const maximum = examState.cfg.subjects.length * 100;
+  $('scorePath').style.setProperty('--pass', (examState.line * 100) / maximum + '%');
+  $('scorePath').firstElementChild.style.width = (total * 100) / maximum + '%';
+  $('scorePath').dataset.pass = String(total >= examState.line);
+}
+function begin() {
+  abortSpin();
+  index = 0;
+  stats = six(0);
+  log = [];
+  positions = six(0);
+  runId = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
+  boosts = six(false);
+  chosen = new Set();
+  routeName = '';
+  routeLog = [];
+  feverActive = false;
+  feverMode = false;
+  feverChain = 0;
+  battleBonus = [];
+  battleState = null;
+  reserved = null;
+  $('sharestatus').textContent = '';
+  $('examBoostLayer').hidden = true;
+  $('jobCinema').hidden = true;
+  setupLife();
+  stageView();
+}
+function abortSpin() {
+  clock.cancelAnimationFrame(frame);
+  projection?.reset();
+  projection = null;
+  round = null;
+  reels.reset();
+  skipRequested = false;
+  spot = -1;
+  silence();
+  fx.stop();
+}
+function stageView() {
+  clock.cancelAnimationFrame(frame);
+  skipRequested = false;
+  rankUps = six(false);
+  locked = six(false);
+  pending = null;
+  spot = -1;
+  round = null;
+  projection = null;
+  reels.reset();
+  setReach(false);
+  setSkip(false);
+  $('machine').dataset.state = 'ready';
+  $('machine').dataset.globalfreeze = 'false';
+  feverActive = feverMode;
+  letters.forEach((l, i) => reels.setFeverSlot(i, feverMode ? l : ''));
+  setFeverStatus(feverMode ? 'FEVER 継続中 · ' + feverChain + '連' : '上段に FEVER がそろうと高確率！');
+  updateEdu();
+  setResult(
+    'SPIN ' + String(index + 1).padStart(2, '0'),
+    stagePrompt[index],
+    index === 0
+      ? 'タップかレバーで、全能力が +1〜+20 成長'
+      : routeName
+        ? '選んだ道　' + routeName
+        : '6つの能力が +1〜+20 成長',
+  );
+  transition('ready');
+  const s = STAGES[index][0];
+  if (currentFork(s) && !chosen.has(s)) forkView(currentFork(s));
+}
+function forkView(s) {
+  transition('fork');
+  $('forktitle').textContent = s.title;
+  const pin = journal.pin;
+  $('forkoptions').replaceChildren();
+  if (!s.fixed && !s.dealt) s.dealt = sampleUnique(s.options, 3);
+  for (const [name, ids, edu] of s.fixed ? s.options : s.dealt) {
+    const b = make('button', 'forkchoice');
+    const title = make('b', '', name),
+      detail = make('span', 'traits');
+    if (pin && preview(pin, ids)) {
+      const mark = iconElement('target');
+      mark.setAttribute('class', 'match');
+      title.append(' ', mark);
+    }
+    for (const i of ids) {
+      const n = make('span', '', labels[i] + ' ↑');
+      n.style.color = colors[i];
+      n.prepend(iconElement(symbols[i]));
+      detail.append(n);
+    }
+    b.append(iconElement(forkIcon(name)), title, detail, iconElement('next'));
+    b.onclick = () => {
+      if (phase !== 'fork') return;
+      const age = STAGES[index][0];
+      chosen.add(age);
+      boosts = labels.map((l, i) => ids.includes(i));
+      routeName = name;
+      if (edu) {
+        if ((age === 15 && edu === 'h') || (age === 18 && ['u', 'v', 'l'].includes(edu))) life.application = edu;
+        else {
+          life.edu = edu;
+          life.application = null;
+        }
+      }
+      routeLog.push({ age, name, ids });
+      stageView();
+      audio.chord('fork');
+      if (!reduced) clock.requestAnimationFrame(() => fx.burst($('pathbar'), { level: 1 }));
+    };
+    $('forkoptions').append(b);
+  }
+}
+
+function setFeverStatus(s) {
+  $('feverstatus').textContent = s;
+  const on = feverMode || feverActive;
+  $('machine').dataset.fever = String(on);
+  $('machine').querySelector('.marquee b').textContent = on ? '★ FEVER ★' : 'LIFE JACKPOT';
+}
+function setResult(r, title, copy, tier = 0) {
+  $('rarity').textContent = r;
+  $('outcome').textContent = title;
+  $('detail').textContent = copy;
+  $('result').dataset.tier = String(tier);
+}
+function spin() {
+  if ($('dialog').open || clock.paused) return;
+  if (VIEWER && demoCase && ['result', 'examResult', 'battleResult', 'jobResult'].includes(phase)) {
+    playDemo(demoCase);
+    return;
+  }
+  soundUnlock();
+  if (phase === 'spin') return projection?.brake();
+  if (midRoll()) {
+    skipRequested = true;
+    return;
+  }
+  if (phase === 'examReady') return examSpin();
+  if (phase === 'battleReady') return battleSpin();
+  if (phase === 'jobReady') return jobSpin();
+  if (phase === 'jobResult') return finish();
+  if (phase === 'examResult' || phase === 'battleResult') return nextStage();
+  if (phase === 'result') {
+    if (needsExam()) return openExam();
+    if (needsBattle()) return openBattle();
+    return nextStage();
+  }
+  if (phase !== 'ready') return;
+  round = reserved?.round ?? roll(currentTable, feverMode, VIEWER && demoCase?.type === 'normal' ? demoCase : null);
+  reserve({ round });
+  hit = round.feverHits;
+  transition('spin');
+  skipRequested = false;
+  setSkip(true);
+  const cabinet = $('machine');
+  cabinet.dataset.state = 'spin';
+  pending = round.pending.slice();
+  locked = six(false);
+  feverActive = round.feverActive;
+  feverChain = feverActive ? feverChain + 1 : 0;
+  setResult('SPINNING', '上段の5文字に注目', '「止める」で1つずつ。自動停止もできます');
+  let sum = 0,
+    num = 0;
+  projection = playRoll({
+    clock,
+    reels,
+    draw: round,
+    rate: rate(),
+    fast: quickPace || reduced,
+    reduced,
+    positions,
+    locked,
+    audio,
+    fx,
+    focus: (i) => {
+      spot = i;
+    },
+    onLand(i, v, skip) {
+      const before = rankFor(stats[i]);
+      stats[i] += v;
+      rankUps[i] = before !== rankFor(stats[i]);
+      sum += v;
+      num++;
+      if (skip) return;
+      showStats();
+      if (rankUps[i]) audio.chord('rank');
+      const color = v >= 15 ? '#ffd5ff' : v >= 10 ? '#ffe688' : colors[i];
+      const tier = v >= 15 ? 3 : v >= 10 ? 2 : 1;
+      fx.burst($('reels'), {
+        i,
+        level: tier,
+        color,
+        note: rankUps[i] ? rankFor(stats[i]) + ' に昇格！' : v >= 15 ? 'RAINBOW' : v >= 10 ? 'GOLD' : '',
+      });
+      setResult(
+        num + ' / 6　＋' + sum,
+        labels[i] + ' ＋' + v,
+        rankUps[i]
+          ? 'ランク ' + before + ' → ' + rankFor(stats[i])
+          : v >= 15
+            ? '虹の大当たり！'
+            : v >= 10
+              ? '金のリールが止まった！'
+              : 'タップで次のリールをストップ',
+        tier,
+      );
+    },
+    onFever(on, carried) {
+      setFeverStatus(
+        on ? (carried ? 'FEVER 継続・' + feverChain + '連' : 'FEVER 突入！　高い数字の確率アップ') : '通常モード',
+      );
+      setResult(
+        on ? 'FEVER' : 'SPINNING',
+        on ? '高い数字のチャンス！' : '能力リールが回転中',
+        '止めるタイミングで結果は変わりません',
+        on ? 2 : 0,
+      );
+      audio.scene(phase, index, on);
+    },
+    onCue: cueAudio,
+    report: (title, text) => setResult('FREEZE', title, text, 3),
+    onFinish(skipped) {
+      projection = null;
+      reveal(skipped);
+    },
+  });
+}
+function reveal(skipped = false) {
+  if (phase !== 'spin') return;
+  const s = STAGES[index],
+    v = pending.slice(),
+    t = eventTier(s, stats, index);
+  const outcome = s[3][t];
+  log.push({
+    age: currentAge(),
+    stage: s[1],
+    value: outcome,
+    story: story(index, t),
+    v,
+    fever: feverActive,
+    freeze: round.globalFreeze,
+    route: routeLog.find((e) => e.age === s[0])?.name ?? null,
+  });
+  feverMode = round.feverNext;
+  showGrowthResult();
+  const max = Math.max(...v),
+    sum = total(v);
+  const special = round.globalFreeze || sum >= 75;
+  if (skipped) fx.burst($('reels'), { level: max >= 15 ? 3 : max >= 10 ? 2 : 1, all: special });
+  else if (special) fx.burst($('reels'), { level: 3, all: true });
+  audio.chord(max >= 15 ? 'prism' : max >= 10 ? 'gold' : 'ready', 0.074);
+}
+function showGrowthResult() {
+  transition('result');
+  const e = log.at(-1),
+    v = e.v,
+    max = Math.max(...v);
+  feverActive = e.fever;
+  setFeverStatus(
+    e.freeze
+      ? 'フリーズ！　全能力 +10 以上'
+      : e.fever
+        ? feverMode
+          ? 'FEVER 継続！　次も高確率'
+          : 'FEVER 終了・' + feverChain + '連'
+        : '通常モード',
+  );
+  $('machine').dataset.state = max >= 15 ? 'legend' : max >= 10 ? 'rare' : 'ready';
+  pending = v.slice();
+  locked = six(true);
+  positions = v.map((x) => x - 1);
+  const promoted = labels.filter((_, i) => rankUps[i]);
+  const detail =
+    promoted.length > 2
+      ? promoted.length + ' つの能力がランクアップ！'
+      : promoted.length
+        ? promoted.map((l) => l + ' ' + rankFor(stats[labels.indexOf(l)])).join('・') + ' に昇格'
+        : e.story;
+  setResult('合計 ＋' + total(v), e.value, detail, max >= 15 ? 3 : max >= 10 ? 2 : 1);
+  $('spin').textContent =
+    index === STAGES.length - 1
+      ? '最終就職スロットへ'
+      : needsExam()
+        ? '入学試験へ'
+        : needsBattle()
+          ? '特別イベントへ'
+          : '次の運命へ';
+  $('spin').disabled = false;
+}
+function cardData() {
+  return {
+    key: runId,
+    jobId: life.job.id,
+    stats: stats.slice(),
+    edu: life.edu,
+    school: life.school,
+    log: log.slice(),
+    fresh: life.fresh,
+  };
+}
+function finish() {
+  if (phase !== 'jobResult') return;
+  transition('ending');
+  fx.stop();
+  $('ending').hidden = false;
+  paintEnd(cardData(), journal);
+  audio.chord('final', 0.086);
+  if (life.fresh) clock.requestAnimationFrame(() => fx.burst($('ticket'), { level: 3, all: true }));
+}
+
+function setupLife() {
+  runForks = {};
+  for (const age of sampleUnique([3, 6, 9, 14, 16, 19], 3))
+    runForks[age] = { title: '何に力を入れる？', options: ACTIVITIES };
+  battleCompleted = new Set();
+  runChallenges = {
+    9: chooseContest(9),
+    14: chooseContest(14),
+    19: chooseContest(19),
+    18: chooseContest(18),
+  };
+  life = { edu: '', job: null, application: null, school: '', exams: [] };
+  jobState = null;
+  examState = null;
+}
+function educationFork(age) {
+  if (age === 12)
+    return {
+      title: '小学校卒業後の進路',
+      fixed: true,
+      options: [
+        ['中学校へ進む', [1, 3], 'm'],
+        ['架空の学校を離れるルート', [2, 5], 'p'],
+      ],
+    };
+  if (age === 15 && life.edu !== 'p')
+    return {
+      title: '中学卒業後の進路',
+      fixed: true,
+      options: [
+        ['高校へ進学（5教科入試）', [1, 3], 'h'],
+        ['中卒で経験を積む', [2, 4], 'm'],
+      ],
+    };
+  if (age === 18 && life.edu === 'h')
+    return {
+      title: '高校卒業後の進路',
+      fixed: true,
+      options: [
+        ['高卒で就職・活動', [3, 4], 'h'],
+        ['大学へ進学（5教科入試）', [1, 5], 'u'],
+        ['専門学校へ進学（実技・面接）', [1, 2], 'v'],
+        ['長期の資格課程へ（難関入試）', [1, 2], 'l'],
+      ],
+    };
+  if (age === 20 && ['u', 'v', 'l'].includes(life.edu))
+    return {
+      title: 'このまま学び続ける？',
+      fixed: true,
+      options: [
+        ['卒業・修了を目指す', [1, 4], life.edu],
+        ['中退して別の道へ', [3, 5], life.edu === 'v' ? 's' : 'd'],
+      ],
+    };
+  return null;
+}
+function currentFork(age) {
+  return educationFork(age) || runForks[age];
+}
+function eduText() {
+  return EDU[life.edu] || '進路未定';
+}
+
+function cueAudio(level, upgraded) {
+  const root = [220, 247, 294, 330, 392, 440][level];
+  tone(level >= 3 ? 76 : 130, 0.32 + level * 0.05, 0.022, 0, 'sine', 45);
+  tone(root * 0.62, 0.24, 0.017, 0.07, 'triangle', root);
+  for (let j = 0; j < 2 + Math.floor(level / 2); j++)
+    tone(root * [1, 1.25, 1.5, 2, 2.5][j], 0.34, 0.019, 0.18 + j * 0.095, 'triangle');
+  if (level >= 3) {
+    tone(49, 0.68, 0.025, 0, 'sine', 35);
+    tone(root * 0.5, 0.65, 0.015, 0.12, 'triangle', root * 0.5);
+    if (level >= 4) {
+      [1, 1.5, 2, 3].forEach((k, i) => tone(root * k, 0.7, 0.012, 0.34 + i * 0.075, 'sine'));
+      tone(95, 0.35, 0.018, 0.31, 'triangle', 55);
+    }
+  }
+  if (upgraded) tone(520, 0.38, 0.018, 0, 'sine', 1040);
+}
+
+function needsExam() {
+  return !!life.application && [15, 18].includes(STAGES[index][0]);
+}
+
+function openExam() {
+  transition('examSelect');
+  $('machine').hidden = true;
+  $('result').hidden = true;
+  $('battle').hidden = true;
+  $('fork').hidden = true;
+  $('jobPanel').hidden = true;
+  $('examPanel').hidden = false;
+  $('examBoard').hidden = true;
+  $('examChoices').hidden = false;
+  $('spin').hidden = true;
+  $('examTag').textContent = 'ENTRANCE EXAM';
+  const cfg = EXAM_CONFIG[life.application];
+  $('examTitle').textContent = cfg.name + ' · 志望校選択';
+  $('examChoices').replaceChildren();
+  examHint(cfg);
+  cfg.schools.forEach(([name, line], i) => {
+    const b = document.createElement('button'),
+      title = document.createElement('b'),
+      sub = document.createElement('span');
+    b.className = 'forkchoice';
+    title.textContent = name;
+    sub.textContent = line + ' / ' + cfg.subjects.length * 100 + ' 点以上で合格' + (i === 2 ? ' · 高難度' : '');
+    b.append(iconElement('school'), title, sub, iconElement('next'));
+    b.onclick = () => {
+      if (phase !== 'examSelect') return;
+      audio.chord('exam');
+      prepareExam(cfg, name, line, i);
+    };
+    $('examChoices').append(b);
+  });
+}
+function prepareExam(cfg, name, line, level) {
+  transition('examReady');
+  examState = {
+    cfg,
+    name,
+    line,
+    level,
+    edu: life.application,
+    scores: null,
+    slots: [],
+    boost: null,
+    positions: [],
+  };
+  $('examTitle').textContent = cfg.name + ' · ' + name;
+  $('examChoices').hidden = true;
+  $('examHint')?.remove();
+  $('examBoard').hidden = false;
+  $('examTarget').textContent = line + '点';
+  paintScore(0);
+  $('examTotal').textContent = '— / ' + cfg.subjects.length * 100;
+  $('examOutcome').textContent = '試験開始';
+  $('examOutcome').removeAttribute('data-pass');
+  $('examPanel').removeAttribute('data-boost');
+  $('examPanel').removeAttribute('data-verdict');
+  $('examBoostLayer').hidden = true;
+  $('examDetail').textContent = '各100点。科目に応じた能力＋運＋当日の出来で得点が決まる。';
+  $('examSlots').replaceChildren();
+  cfg.subjects.forEach((subject) => {
+    const box = document.createElement('div'),
+      label = document.createElement('label'),
+      glass = document.createElement('div'),
+      canvas = document.createElement('canvas'),
+      small = document.createElement('small');
+    box.className = 'examslot';
+    box.style.setProperty(
+      '--subject',
+      {
+        国語: '#dd8c91',
+        数学: '#8bbdf2',
+        英語: '#c4a2e5',
+        理科: '#91d5b0',
+        社会: '#e7b278',
+        面接: '#e6c780',
+        実技: '#81cbd1',
+        基礎学力: '#a2b9e7',
+      }[subject],
+    );
+    label.textContent = subject;
+    glass.className = 'examglass';
+    canvas.setAttribute('aria-label', subject + ' 得点リール');
+    small.textContent = '100点満点';
+    glass.append(canvas);
+    box.append(label, glass, small);
+    $('examSlots').append(box);
+    examState.slots.push({ box, canvas, small });
+    examState.positions.push(50);
+  });
+  $('spin').hidden = false;
+  $('spin').dataset.skip = 'false';
+  $('spin').textContent = 'EXAM SPIN';
+  $('spin').disabled = false;
+  clock.requestAnimationFrame(() => redrawExam());
+}
+
+function redrawExam() {
+  if (!examState || $('examPanel').hidden || $('examBoard').hidden) return;
+  examState.slots.forEach((s, i) => drawExamReel(s.canvas, examState.positions[i] ?? 50));
+}
+window.addEventListener('resize', redrawExam);
+
+function examSpin() {
+  if (phase !== 'examReady') return;
+  soundUnlock();
+  audio.pull();
+  transition('examSpin');
+  skipRequested = false;
+  setSkip(true);
+  const s = examState;
+  s.boost =
+    reserved?.boost != null
+      ? EXAM_BOOSTS[reserved.boost]
+      : VIEWER && demoCase?.type === 'exam'
+        ? EXAM_BOOSTS[demoCase.boost]
+        : selectExamBoost(stats, index + 1, random1000(), random1000());
+  s.scores = reserved?.scores
+    ? reserved.scores
+    : VIEWER && demoCase?.type === 'exam'
+      ? demoExamScores(s.cfg.subjects.length, s.line, demoCase.verdict)
+      : s.cfg.subjects.map((subject) => examPoints(subject, stats, index + 1, random1000(), s.boost));
+  reserve({ boost: EXAM_BOOSTS.indexOf(s.boost), scores: s.scores });
+  const fast = quickPace || reduced,
+    start = clock.performance.now(),
+    lead = s.boost.duration ? (fast ? 450 : s.boost.duration + 350) : 0,
+    times = s.scores.map((_, i) => (fast ? 180 + i * 90 : 1350 + i * 510 + (i === s.scores.length - 1 ? 700 : 0))),
+    sum = s.scores.reduce((a, b) => a + b, 0),
+    near = Math.abs(sum - s.line) <= 15,
+    end = times.at(-1) + (fast ? 80 : near ? 1250 : 800),
+    locked = s.scores.map(() => false);
+  let rolling = false;
+  if (lead) {
+    $('examBoostLayer').hidden = false;
+    $('examBoostLayer').dataset.kind = s.boost.kind;
+    $('examBoostName').textContent = s.boost.name;
+    $('examBoostQuote').textContent =
+      s.boost.kind === 'blue'
+        ? '今日はやれる気がする…！'
+        : s.boost.kind === 'gold'
+          ? '今までで一番の出来だ！'
+          : '本気を超えた集中状態！';
+    $('examBoostEffect').textContent = '全科目 +' + s.boost.add + '点 · 得点が安定';
+    $('examPanel').dataset.boost = s.boost.kind;
+    $('examOutcome').textContent = s.boost.name + ' 発動';
+    if (!reduced) cueAudio(s.boost.kind === 'blue' ? 1 : s.boost.kind === 'gold' ? 4 : 5, false);
+  }
+  function tick(now) {
+    if (phase !== 'examSpin' || examState !== s) return;
+    const elapsed = skipRequested ? lead + end + 1 : tempo(now - start);
+    if (elapsed < lead) {
+      examBoostArt(s.boost, Math.min(0.999, elapsed / lead));
+      frame = clock.requestAnimationFrame(tick);
+      return;
+    }
+    if (!rolling) {
+      rolling = true;
+      $('examBoostLayer').hidden = true;
+      $('examOutcome').textContent = '採点中…';
+      $('examDetail').textContent =
+        (s.boost.add ? s.boost.name + '：全科目 +' + s.boost.add + '点 ／ ' : '') + '科目ごとに順番に確定します。';
+    }
+    const t = elapsed - lead;
+    for (let i = 0; i < s.scores.length; i++) {
+      const p = Math.min(1, t / times[i]),
+        target = 202 + s.scores[i],
+        burst = locked[i] && s.scores[i] >= 70 ? Math.max(0, 1 - (t - times[i]) / 750) : 0;
+      if (!locked[i]) {
+        s.positions[i] = 50 + (target - 50) * easeOut(p);
+        drawExamReel(s.slots[i].canvas, s.positions[i]);
+        if (p === 1) {
+          locked[i] = true;
+          s.positions[i] = target;
+          const grade = examFrameGrade(true, s.scores[i]);
+          s.slots[i].box.dataset.done = 'true';
+          s.slots[i].box.dataset.grade = String(grade);
+          s.slots[i].small.textContent = s.scores[i] + ' / 100点';
+          if (!skipRequested) {
+            audio.detent(i, grade + 1, i);
+            if (grade >= 2) fx.burst(s.slots[i].canvas, { level: 1 });
+            if (grade >= 2)
+              [392, 523, grade >= 3 ? 784 : 659, 1047]
+                .slice(0, grade)
+                .forEach((f, j) => tone(f, 0.22, 0.023, j * 0.09, 'triangle'));
+          }
+        }
+      } else if (burst > 0 || t - times[i] < 820) drawExamReel(s.slots[i].canvas, target, burst);
+    }
+    const total = s.scores.reduce((sum, v, i) => sum + (locked[i] ? v : 0), 0);
+    if (total !== s.shown) {
+      s.shown = total;
+      $('examTotal').textContent = total + ' / ' + s.scores.length * 100;
+      paintScore(total);
+    }
+    if (t >= times.at(-1) && t < end) $('examOutcome').textContent = near ? '合否判定中…' : '結果発表…';
+    if (t < end) {
+      frame = clock.requestAnimationFrame(tick);
+      return;
+    }
+    if (skipRequested) silence();
+    s.slots.forEach((slot, i) => drawExamReel(slot.canvas, s.positions[i]));
+    s.total = total;
+    s.pass = total >= s.line;
+    life.application = null;
+    if (s.pass) {
+      life.edu = s.edu;
+      life.school = s.name;
+      battleBonus.push({ ids: [1, 5], until: index + 3 });
+    } else {
+      life.school = '';
+      if (s.edu === 'h') life.edu = 'm';
+      else life.edu = 'h';
+    }
+    const result = {
+      title: s.cfg.name + '・' + s.name,
+      subjects: s.cfg.subjects.slice(),
+      scores: s.scores.slice(),
+      total,
+      max: s.scores.length * 100,
+      line: s.line,
+      pass: s.pass,
+      boost: s.boost.kind,
+      boostAdd: s.boost.add,
+    };
+    life.exams.push(result);
+    log.at(-1).exam = result;
+    updateEdu();
+    transition('examResult');
+    if (s.pass) {
+      fx.burst($('examPanel'), { level: 2, all: true });
+      audio.chord('success');
+    }
+    $('examPanel').dataset.verdict = s.pass ? 'pass' : 'fail';
+    $('examOutcome').dataset.pass = String(s.pass);
+    $('examOutcome').textContent = s.pass ? '合格！' : near ? '惜しい！ 不合格' : '不合格';
+    $('examDetail').textContent =
+      (s.boost.add ? s.boost.name + ' (+ ' + s.boost.add + '点/科目) ／ ' : '') +
+      (s.pass
+        ? s.name + 'へ進学決定！ 次の3回は知力・運の抽選強化。'
+        : '今回は進学せず、' + eduText() + 'ルートへ。別の道から就職を目指そう。');
+    $('spin').dataset.skip = 'false';
+    $('spin').textContent = '次の運命へ';
+    [s.pass ? 392 : 220, s.pass ? 523 : 196, s.pass ? 784 : 165].forEach((f, i) =>
+      tone(f, 0.28, 0.035, i * 0.12, 'triangle'),
+    );
+  }
+  frame = clock.requestAnimationFrame(tick);
+}
+
+function challengeAt(age) {
+  if (age === 18 && life.application) return null;
+  return runChallenges[age] || null;
+}
+function needsBattle() {
+  const age = STAGES[index][0];
+  return !battleCompleted.has(age) && !!challengeAt(age);
+}
+
+function hasBattleBoost(i) {
+  return battleBonus.some((b) => index <= b.until && b.ids.includes(i));
+}
+function effectiveBoost(i) {
+  return !!boosts[i] || hasBattleBoost(i);
+}
+function currentTable(active, i) {
+  let t = boostedTable(active ? feverWeights : weights, !!boosts[i]);
+  return boostedTable(t, hasBattleBoost(i));
+}
+
+function nextStage() {
+  if (index === STAGES.length - 1) {
+    openJob();
+    return;
+  }
+  index++;
+  stageView();
+}
+
+function openBattle(existing) {
+  setReach(false);
+  const config = challengeAt(STAGES[index][0]);
+  const base = Math.round(config.ids.reduce((s, i, j) => s + stats[i] * config.mix[j], 0)),
+    target = existing ?? Math.round((index + 1) * 6.4) + Math.floor((random1000() * 16) / 1000);
+  $('battle').querySelector('.dev').textContent = 'LIFE CONTEST · ' + STAGES[index][0] + '歳';
+  battleState = { config, base, target, bonus: null, win: null, p: 0 };
+  transition('battleReady');
+  $('machine').hidden = true;
+  $('battle').hidden = false;
+  $('battle').removeAttribute('data-win');
+  delete $('battle').dataset.eventPhase;
+  $('battle').dataset.scene = config.scene;
+  $('battle').style.setProperty('--event-color', config.color);
+  $('battleTitle').textContent = config.title;
+  $('contestVenueName').textContent = config.venue;
+  $('contestBanner').textContent = 'CHALLENGE';
+  $('battleFormula').textContent =
+    config.ids.map((i, j) => labels[i] + ' ' + Math.round(config.mix[j] * 100) + '%').join(' ＋ ') + ' ＋ 抽選値';
+  $('battlePlayer').textContent = base;
+  $('battleTarget').textContent = target;
+  $('battleMessage').textContent =
+    target <= base + 1
+      ? '挑戦前から突破圏内！'
+      : target - base > 20
+        ? '全力勝負！ 今回は突破ラインが高い。'
+        : 'あと ' + (target - base) + ' 点で突破。抽選値は +1〜+20！';
+  $('battleReward').textContent =
+    '成功報酬：' + config.reward.map((i) => labels[i]).join('・') + 'の抽選強化（次の3回）';
+  $('result').hidden = true;
+  $('spin').dataset.skip = 'false';
+  $('spin').textContent = 'CONTEST SPIN';
+  $('spin').disabled = false;
+  clock.requestAnimationFrame(() => {
+    if (phase !== 'battleReady') return;
+    battleDraw(0);
+    contestScene(config);
+  });
+}
+function battleSpin() {
+  if (phase !== 'battleReady') return;
+  soundUnlock();
+  audio.pull();
+  transition('battleSpin');
+  skipRequested = false;
+  setSkip(true);
+  const state = battleState;
+  state.bonus =
+    reserved?.bonus ??
+    (VIEWER && demoCase?.type === 'contest' ? demoCase.bonus : 1 + Math.floor((random1000() * 20) / 1000));
+  reserve({ bonus: state.bonus });
+  const target = 60 + state.bonus - 1,
+    start = clock.performance.now(),
+    fast = reduced || quickPace,
+    lead = fast ? 0 : 850,
+    duration = fast ? 250 : 2800,
+    margin = state.base + state.bonus - state.target,
+    hold = fast ? 0 : Math.abs(margin) <= 3 ? 1100 : 600,
+    end = lead + duration + hold;
+  let started = false,
+    landed = false;
+  function tick(now) {
+    if (phase !== 'battleSpin' || battleState !== state) return;
+    const t = skipRequested ? end + 1 : tempo(now - start);
+    if (t < lead) {
+      $('contestBanner').textContent = '勝負の時';
+      $('battle').dataset.eventPhase = 'intro';
+      contestScene(state.config, t / lead);
+      frame = clock.requestAnimationFrame(tick);
+      return;
+    }
+    if (!started) {
+      started = true;
+      $('battle').dataset.eventPhase = 'spin';
+      $('contestBanner').textContent = 'チャレンジ！';
+      if (!skipRequested) cueAudio(1, false);
+    }
+    const p = Math.min(1, (t - lead) / duration);
+    state.p = target * easeOut(p);
+    if (!landed) {
+      battleDraw(state.p);
+      if (p === 1) {
+        landed = true;
+        $('battlePlayer').textContent = state.base + state.bonus;
+        $('contestBanner').textContent = '結果発表';
+        $('battleMessage').textContent = '審査結果を集計中…';
+        if (!skipRequested) tone(280, 0.22, 0.035, 0, 'triangle', 140);
+      }
+    }
+    if (t < end) {
+      if (!reduced && t - (state.sceneTick || 0) >= 50) {
+        state.sceneTick = t;
+        contestScene(state.config, p);
+      }
+      frame = clock.requestAnimationFrame(tick);
+      return;
+    }
+    if (skipRequested) silence();
+    state.win = margin >= 0;
+
+    battleCompleted.add(STAGES[index][0]);
+    transition('battleResult');
+    $('battle').dataset.win = String(state.win);
+    $('battle').dataset.eventPhase = 'result';
+    $('contestBanner').textContent = state.win ? 'WINNER' : margin >= -3 ? 'CLOSE CALL' : 'NEXT CHANCE';
+    $('battleMessage').textContent = state.win
+      ? '成功！ ' + state.config.win
+      : margin >= -3
+        ? 'あと ' + -margin + ' 点！ ' + state.config.lose
+        : state.config.lose;
+    $('battleReward').textContent = state.win
+      ? '次の3回、' + state.config.reward.map((i) => labels[i]).join('・') + 'の金・虹抽選比重を追加強化'
+      : '次の人生イベントへ進めます';
+    if (state.win) battleBonus.push({ ids: state.config.reward.slice(), until: index + 3 });
+    log.at(-1).battle = {
+      title: state.config.title,
+      base: state.base,
+      bonus: state.bonus,
+      target: state.target,
+      win: state.win,
+    };
+    if (state.win) {
+      audio.chord('success');
+      fx.burst($('contestCanvas'), { all: true, level: 2, color: state.config.color });
+    }
+    contestScene(state.config, 1, state.win);
+    if (state.win && !skipRequested && !reduced && !quickPace) {
+      const awardStart = clock.performance.now();
+      function awardFrame(now) {
+        if (phase !== 'battleResult' || battleState !== state) return;
+        const t = Math.min(1, tempo(now - awardStart) / 1750);
+        contestScene(state.config, t, true);
+        if (t < 1) frame = clock.requestAnimationFrame(awardFrame);
+      }
+      frame = clock.requestAnimationFrame(awardFrame);
+    }
+    $('spin').dataset.skip = 'false';
+    $('spin').textContent = '次の運命へ';
+    $('spin').disabled = false;
+    [state.win ? 392 : 220, state.win ? 523 : 196, state.win ? 784 : 165].forEach((f, j) =>
+      tone(f, 0.3, 0.035, j * 0.12, 'triangle'),
+    );
+  }
+  frame = clock.requestAnimationFrame(tick);
+}
+window.addEventListener('resize', () => {
+  if (battleState && !$('battle').hidden) {
+    battleDraw(battleState.p);
+    contestScene(battleState.config, 1, battleState.win);
+  }
+});
+
+function openJob() {
+  jobState = null;
+  $('jobCinema').hidden = true;
+  $('examPanel').hidden = true;
+  delete $('jobPanel').dataset.tier;
+  transition('jobReady');
+  $('machine').hidden = true;
+  $('fork').hidden = true;
+  $('battle').hidden = true;
+  $('result').hidden = true;
+  $('jobPanel').hidden = false;
+  $('spin').hidden = false;
+  $('spin').dataset.skip = 'false';
+  $('spin').textContent = 'FINAL SPIN';
+  $('spin').disabled = false;
+  $('jobPanel').style.setProperty('--job-color', '#d8c8a5');
+  $('jobName').textContent = 'あなたの未来は？';
+  $('jobRarity').textContent = 'FINAL DESTINY';
+  $('jobMessage').textContent = '能力と進路から、100種類の運命のうち1つが決まる。';
+  $('jobEdu').textContent = eduText();
+  showOffers();
+  $('jobPanel').dataset.state = 'ready';
+  $('chapter').textContent = '最終就職スロット';
+  $('odds').disabled = false;
+  clock.requestAnimationFrame(() => {
+    if (phase === 'jobReady') drawJobDrum(['？'], 0);
+  });
+}
+
+function jobSpin() {
+  if (phase !== 'jobReady') return;
+  soundUnlock();
+  audio.pull();
+  transition('jobSpin');
+  skipRequested = false;
+  setSkip(true);
+  const job = reserved?.job
+      ? JOBS[reserved.job - 1]
+      : VIEWER && demoCase?.type === 'job'
+        ? JOBS.find((j) => j.id === demoCase.jobId)
+        : drawJob(life.edu, stats, (random1000() * 1000 + random1000()) / 1000000, log),
+    visuals = eligibleJobs(life.edu, stats, log)
+      .filter((x) => x.job.rarity !== 'SECRET')
+      .map((x) => x.job.name),
+    visualRoll = reserved?.visualRoll ?? (VIEWER && demoCase?.type === 'job' ? demoCase.roll : random1000()),
+    plan = jobVisualPlan(job, visuals, visualRoll),
+    state = { job, plan, start: clock.performance.now(), p: 0 };
+  jobState = state;
+  reserve({ job: job.id, visualRoll });
+  const fast = quickPace || reduced,
+    lead = plan.tease && !fast ? 1200 : 0,
+    duration = fast ? 450 : plan.revival ? 4700 : 3200,
+    revealTime = fast ? 0 : plan.tier >= 3 ? 1700 : plan.tier === 2 ? 750 : 250,
+    stop = 23;
+  let last = -1,
+    hit = false,
+    teaseSound = false,
+    cinemaSound = false;
+  $('jobPanel').dataset.state = 'spin';
+  $('jobRarity').textContent = '抽選中';
+  $('offers').hidden = true;
+  $('jobName').textContent = '';
+  $('jobMessage').textContent = 'あなたの未来は…';
+  function tick(now) {
+    if (phase !== 'jobSpin' || jobState !== state) return;
+    const t = skipRequested ? lead + duration + revealTime + 1 : tempo(now - state.start);
+    if (t < lead) {
+      $('jobCinema').hidden = false;
+      $('jobCinemaTag').textContent = 'DESTINY CHANCE';
+      $('jobCinemaText').textContent = '新たな扉が開く…';
+      jobCinemaArt(t / lead, 0, 'tease');
+      if (!teaseSound) {
+        teaseSound = true;
+        cueAudio(1, false);
+      }
+      frame = clock.requestAnimationFrame(tick);
+      return;
+    }
+    const u = Math.min(1, (t - lead) / duration);
+    if (u < 1) {
+      $('jobCinema').hidden = true;
+      let p = stop * easeOut(u);
+      if (plan.revival && !fast) {
+        const pre = stop - plan.revival;
+        if (u < 0.57) p = pre * easeOut(u / 0.57);
+        else if (u < 0.73) p = pre;
+        else {
+          const a = ((u - 0.73) / 0.27) * plan.revival,
+            j = Math.min(plan.revival - 1, Math.floor(a));
+          p = pre + j + easeInOut(Math.min(1, (a - j) / 0.75));
+        }
+      }
+      state.p = p;
+      drawJobDrum(plan.strip, p);
+      const n = Math.floor(p);
+      if (n !== last) {
+        last = n;
+        tone(120, 0.05, 0.009, 0, 'triangle');
+      }
+      frame = clock.requestAnimationFrame(tick);
+      return;
+    }
+    if (!hit) {
+      hit = true;
+      state.p = stop;
+      drawJobDrum(plan.strip, stop, plan.tier);
+      $('jobPanel').dataset.tier = String(plan.tier);
+      $('jobPanel').dataset.state = 'hit';
+      $('jobPanel').style.setProperty('--job-color', RC[plan.tier]);
+      $('jobRarity').textContent = job.rarity;
+      $('jobName').textContent = job.name;
+      if (!skipRequested) cueAudio(Math.min(5, plan.tier + 1), false);
+    }
+    if (t < lead + duration + revealTime && plan.tier >= 2) {
+      $('jobCinema').hidden = false;
+      $('jobCinemaTag').textContent = job.rarity + ' · DESTINY';
+      $('jobCinemaText').textContent = job.name;
+      jobCinemaArt((t - lead - duration) / revealTime, plan.tier, 'reveal');
+      if (!cinemaSound) {
+        cinemaSound = true;
+        tone(392, 0.5, 0.03, 0, 'triangle', 784);
+      }
+      frame = clock.requestAnimationFrame(tick);
+      return;
+    }
+    $('jobCinema').hidden = true;
+    if (skipRequested) silence();
+    life.job = job;
+    life.fresh = VIEWER ? demoCase?.fresh !== false : journal.record(cardData());
+    refreshBook();
+    transition('jobResult');
+    $('jobRarity').textContent = job.rarity + (life.fresh ? ' · NEW' : '');
+    $('jobMessage').textContent = job.comment;
+    $('spin').dataset.skip = 'false';
+    $('spin').textContent = '結果を見る';
+    audio.chord(life.fresh ? 'new' : 'final');
+    fx.burst($('jobPanel'), { level: plan.tier >= 3 ? 3 : 2, all: true, color: RC[plan.tier] });
+  }
+  frame = clock.requestAnimationFrame(tick);
+}
+window.addEventListener('resize', () => {
+  if ($('jobPanel').hidden) return;
+  if (jobState) drawJobDrum(jobState.plan.strip, jobState.p, phase === 'jobResult' ? jobState.plan.tier : -1);
+  else drawJobDrum(['？'], 0);
+});
+
+// A stable checkpoint has the pre-roll values plus the complete, immutable draw.
+// Resuming an interrupted animation can replay it, but cannot award it twice.
+function reserve(data) {
+  reserved = data;
+  if (!VIEWER && journal.save) journal.checkpoint({ ...journal.save, reserved: data });
+}
+function checkpoint() {
+  journal.checkpoint({
+    key: runId,
+    hit,
+    phase,
+    index,
+    stats,
+    log,
+    life,
+    routeLog,
+    bonuses: battleBonus,
+    reserved,
+    forks: Object.fromEntries(
+      Object.entries(runForks).map(([age, s]) => [
+        age,
+        s.dealt?.map(([name]) => ACTIVITIES.findIndex(([n]) => n === name)) ?? [],
+      ]),
+    ),
+    contests: Object.fromEntries(Object.entries(runChallenges).map(([age, c]) => [age, CONTESTS.indexOf(c)])),
+    exam: examState ? { edu: examState.edu, level: examState.level } : null,
+    battle: battleState ? { target: battleState.target } : null,
+    feverMode,
+    feverChain,
+  });
+}
+function restore() {
+  if (VIEWER) return;
+  const data = journal.save;
+  if (!data) return;
+  soundUnlock();
+  abortSpin();
+  try {
+    const state = JSON.parse(JSON.stringify(data));
+    index = state.index;
+    stats = state.stats;
+    log = state.log;
+    life = state.life;
+    runId = state.key;
+    routeLog = state.routeLog;
+    routeName = routeLog.at(-1)?.name || '';
+    battleBonus = state.bonuses;
+    chosen = new Set(routeLog.map((x) => x.age));
+    boosts = labels.map((l, i) => !!routeLog.at(-1)?.ids.includes(i));
+    battleCompleted = new Set(log.filter((x) => x.battle).map((x) => x.age));
+    runForks = {};
+    runChallenges = {};
+    for (const [age, offers] of Object.entries(state.forks)) {
+      runForks[age] = { title: '何に力を入れる？', options: ACTIVITIES };
+      if (offers.length) runForks[age].dealt = offers.map((i) => ACTIVITIES[i]);
+    }
+    for (const [age, n] of Object.entries(state.contests)) runChallenges[age] = CONTESTS[n];
+    feverMode = state.feverMode;
+    feverChain = state.feverChain;
+    examState = battleState = jobState = null;
+    positions = log.at(-1)?.v.map((n) => n - 1) ?? six(0);
+    reserved = state.reserved;
+    $('game').hidden = false;
+    stageView();
+    const key = state.phase;
+    if (key === 'result') {
+      const last = log.at(-1);
+      rankUps = stats.map((n, i) => rankFor(n) !== rankFor(n - last.v[i]));
+      const finalRoll = (hit = data.hit ?? []);
+      letters.forEach((l, i) => reels.setFeverSlot(i, last.fever || finalRoll[i] ? l : ''));
+      showGrowthResult();
+    } else if (key === 'examSelect') openExam();
+    else if (key === 'examReady' || key === 'examResult') {
+      const { edu, level } = state.exam,
+        cfg = EXAM_CONFIG[edu];
+      life.application = edu;
+      openExam();
+      prepareExam(cfg, ...cfg.schools[level], level);
+      if (key === 'examResult') {
+        const e = log.at(-1).exam;
+        life.application = null;
+        const s = examState;
+        s.positions = e.scores.map((n) => 202 + n);
+        s.scores = e.scores;
+        s.slots.forEach(({ box, small }, i) => {
+          box.dataset.done = 'true';
+          box.dataset.grade = String(examFrameGrade(true, e.scores[i]));
+          small.textContent = e.scores[i] + ' / 100点';
+        });
+        s.pass = e.pass;
+        s.total = e.total;
+        s.boost = EXAM_BOOSTS.find((b) => b.kind === e.boost);
+        $('examTotal').textContent = e.total + ' / ' + e.max;
+        paintScore(e.total);
+        $('examOutcome').textContent = e.pass ? '合格！' : '不合格';
+        $('examOutcome').dataset.pass = String(e.pass);
+        $('examPanel').dataset.verdict = e.pass ? 'pass' : 'fail';
+        $('examDetail').textContent = e.pass
+          ? s.name + 'へ進学決定！ 次の3回は知力・運の抽選強化。'
+          : '今回は進学せず、' + eduText() + 'ルートへ。';
+        transition('examResult');
+      }
+    } else if (key === 'battleReady' || key === 'battleResult') {
+      openBattle(state.battle.target);
+      if (key === 'battleResult') {
+        const e = log.at(-1).battle,
+          s = battleState;
+        s.p = 60 + e.bonus - 1;
+        s.bonus = e.bonus;
+        s.win = e.win;
+        $('battlePlayer').textContent = e.base + e.bonus;
+        $('contestBanner').textContent = e.win ? 'WINNER' : 'NEXT CHANCE';
+        $('battleMessage').textContent = e.win ? s.config.win : s.config.lose;
+        $('battleReward').textContent = e.win
+          ? '次の3回、' + s.config.reward.map((i) => labels[i]).join('・') + 'の抽選強化'
+          : '次の人生イベントへ進めます';
+        $('battle').dataset.win = String(e.win);
+        $('battle').dataset.eventPhase = 'result';
+        transition('battleResult');
+        clock.requestAnimationFrame(() => {
+          if (phase === 'battleResult') {
+            battleDraw(s.p);
+            contestScene(s.config, 1, e.win);
+          }
+        });
+      }
+    } else if (key.startsWith('job')) {
+      openJob();
+      if (key === 'jobResult') {
+        life.job = JOBS[life.job.id - 1];
+        const job = life.job;
+        const plan = jobVisualPlan(job, [], 0);
+        jobState = { plan, p: 23, job };
+        $('offers').hidden = true;
+        $('jobPanel').dataset.state = 'hit';
+        $('jobPanel').dataset.tier = String(plan.tier);
+        $('jobPanel').style.setProperty('--job-color', RC[plan.tier]);
+        $('jobRarity').textContent = job.rarity + (life.fresh ? ' · NEW' : '');
+        $('jobName').textContent = job.name;
+        $('jobMessage').textContent = job.comment;
+        transition('jobResult');
+        clock.requestAnimationFrame(() => {
+          if (phase === 'jobResult') drawJobDrum(plan.strip, 23, plan.tier);
+        });
+      }
+    }
+    audio.chord('ready');
+    if (reserved) fx.notify('前回と同じ抽選結果を、もう一度再生できます。');
+  } catch {
+    transition('intro');
+    fx.notify('中断したデータを読み込めません。新しい人生を始められます。', 4800);
+  }
+}
+
+let menu = false,
+  hidden = false,
+  ownPause = false,
+  held = null;
+function dialog(title, kind = '') {
+  const box = $('dialog');
+  $('dialogtitle').textContent = title;
+  const out = $('dialogbody');
+  out.className = kind;
+  out.replaceChildren();
+  out.scrollTop = 0;
+  if (!box.open) {
+    box.showModal();
+    ownPause = true;
+    room?.pause();
+  }
+  return out;
+}
+function tryResume() {
+  if (!menu && !ownPause && !hidden && !document.hidden) room?.resume();
+}
+function closeDialog() {
+  if ($('dialog').open) $('dialog').close();
+  ownPause = false;
+  tryResume();
+}
+$('dialog').addEventListener('close', () => {
+  if (!$('dialog').open) {
+    ownPause = false;
+    tryResume();
+  }
+});
+$('dialog').onclick = (e) => {
+  if (e.target !== $('dialog')) return;
+  const r = e.target.getBoundingClientRect();
+  if (e.clientX < r.x || e.clientX > r.right || e.clientY < r.y || e.clientY > r.bottom) closeDialog();
+};
+$('close').onclick = closeDialog;
+function start() {
+  if (VIEWER) return openEffects();
+  closeDialog();
+  soundUnlock();
+  begin();
+  audio.chord('start');
+}
+function askReset() {
+  if (!journal.save && phase === 'intro') return start();
+  const d = dialog('新しい人生を始める', 'confirm');
+  const a = make('button', 'secondary', '続ける'),
+    b = make('button', 'primary', '最初から遊ぶ');
+  d.append(make('p', '', '進行中の人生を終了します。集めた職業とアルバムは残ります。'), b, a);
+  a.onclick = closeDialog;
+  b.onclick = start;
+}
+function paceLabel() {
+  $('pace').textContent = reduced ? '動き少なめ' : paceNames[journal.pace];
+  $('pace').setAttribute('aria-label', '演出の速さ　' + $('pace').textContent);
+}
+$('pace').onclick = () => {
+  if (midRoll()) return;
+  if (reduced) {
+    fx.notify('端末の「視差効果を減らす」設定に合わせて、短い演出で再生中です。');
+    return;
+  }
+  journal.pace = (journal.pace + 1) % 3;
+  quickPace = journal.pace === 1;
+  paceLabel();
+  audio.tone(600 + journal.pace * 96, 0.12, 0.05);
+  fx.notify(
+    ['標準のテンポで再生', '抽選を短く、テンポよく再生', 'カットインと逆回転をじっくり楽しむ'][journal.pace],
+    1350,
+  );
+};
+function engage() {
+  if (VIEWER) return openEffects();
+  if (phase === 'intro') return journal.save ? restore() : start();
+  if (phase === 'ready' || phase.endsWith('Ready')) spin();
+}
+const lever = $('lever');
+function release() {
+  const old = held;
+  held = null;
+  if (!old) return;
+  if (old.el.hasPointerCapture(old.id)) old.el.releasePointerCapture(old.id);
+  old.el.style.removeProperty('--draw');
+  old.el.classList.remove('pulling');
+}
+for (const el of [lever, $('showcase')]) {
+  el.onpointerdown = (e) => {
+    if (!e.isPrimary || e.button !== 0 || held || clock.paused) return;
+    soundUnlock();
+    el.setPointerCapture(e.pointerId);
+    held = { el, x: e.clientX, y: e.clientY, id: e.pointerId, last: 0 };
+    el.classList.add('pulling');
+  };
+  el.onpointermove = (e) => {
+    if (!held || held.id !== e.pointerId) return;
+    const q = Math.min(1, Math.max(0, (e.clientY - held.y) / 48));
+    el.style.setProperty('--draw', q);
+    if (Math.floor(q * 4) > held.last) {
+      held.last = Math.floor(q * 4);
+      audio.tone(165 + q * 150, 0.09, 0.041, 0, 'triangle', 115);
+    }
+  };
+  el.onpointerup = (e) => {
+    if (!held || held.id !== e.pointerId) return;
+    const y = e.clientY - held.y,
+      x = Math.abs(e.clientX - held.x);
+    release();
+    if ((y > 14 && x < 69) || (Math.abs(y) < 11 && x < 15)) engage();
+  };
+  el.onlostpointercapture = el.onpointercancel = release;
+  el.onclick = (e) => {
+    if (!e.detail) engage();
+  };
+}
+$('start').onclick = askReset;
+$('again').onclick = start;
+$('ticket').onclick = () => {
+  if (phase === 'ending') replay.open(cardData());
+};
+$('continueGame').onclick = restore;
+$('toTitle').onclick = () => {
+  abortSpin();
+  transition('intro');
+};
+$('reset').onclick = askReset;
+$('spin').onclick = spin;
+$('instant').onclick = () => projection?.skip();
+$('machine').onclick = () => {
+  if (phase === 'spin') projection?.brake();
+};
+$('history').onclick = $('endhistory').onclick = () => shelf.history(log);
+$('rules').onclick = shelf.rules;
+$('album').onclick = shelf.album;
+$('odds').onclick = () => (phase.startsWith('job') ? shelf.prospects() : shelf.odds());
+$('offers').onclick = () => {
+  if (phase === 'jobReady') shelf.prospects();
+};
+$('pinned').onclick = () => {
+  if (journal.pin) shelf.entry(journal.pin);
+};
+for (const id of ['bookStart', 'bookGame', 'bookEnd']) $(id).onclick = () => shelf.book();
+$('saveCard').onclick = () => shelf.download(cardData(), $('sharestatus'));
+$('share').onclick = () => shelf.share(cardData(), $('sharestatus'));
+$('sound').onclick = () => {
+  const on = audio.toggle();
+  $('sound').textContent = on ? '音 ON' : '音 OFF';
+  $('sound').setAttribute('aria-pressed', String(on));
+};
+for (const b of document.querySelectorAll('[data-icon]')) b.prepend(iconElement(b.dataset.icon));
+document.addEventListener('keydown', (e) => {
+  if (clock.paused || replay.active || $('dialog').open || menu || e.metaKey || e.altKey || e.ctrlKey) return;
+  if (e.code === 'KeyS' && phase === 'spin' && !e.target.closest?.('input,textarea,select')) {
+    projection?.skip();
+    return;
+  }
+  if (e.target.closest?.('a,button,select,input,textarea') && e.target !== $('spin')) {
+    if (e.repeat && ['Space', 'Enter'].includes(e.code)) e.preventDefault();
+    return;
+  }
+  if (e.code === 'Space' || e.code === 'Enter') {
+    e.preventDefault();
+    if (e.repeat) return;
+    if (phase === 'intro') engage();
+    else if (phase === 'ending') start();
+    else spin();
+  }
+});
+document.addEventListener('asobi:menuopen', () => {
+  menu = true;
+  release();
+});
+document.addEventListener('asobi:menuclose', () => {
+  menu = false;
+  tryResume();
+});
+document.addEventListener('asobi:pause', release);
+document.addEventListener('asobi:resume', () => {
+  if (hidden || document.hidden) {
+    room.pause();
+    return;
+  }
+  if (phases.includes(phase)) clock.requestAnimationFrame(reels.resize);
+});
+function hide() {
+  hidden = true;
+  release();
+  room?.pause();
+}
+function show() {
+  hidden = false;
+  tryResume();
+}
+document.addEventListener('visibilitychange', () => (document.hidden ? hide() : show()));
+window.addEventListener('pagehide', hide);
+window.addEventListener('pageshow', show);
+window.addEventListener('storage', (e) => {
+  if (e.key?.includes('life-jackpot.jobs')) {
+    journal.sync();
+    refreshBook();
+  }
+});
+room?.connect({
+  active: () => replay.active || !['intro', 'ending'].includes(phase),
+  notice: () =>
+    replay.active
+      ? '人生の記録を再生しています。'
+      : VIEWER
+        ? '演出の試遊中です。図鑑やアルバムには記録されません。'
+        : journal.problem
+          ? 'この端末には記録できません。'
+          : phase === 'intro' || phase === 'ending'
+            ? ''
+            : '途中の人生は、このブラウザで再開できます。',
+});
+paceLabel();
+transition('intro');
+
+const DEMOS = [];
+function addDemo(type, name, options) {
+  DEMOS.push({ type, name, ...options });
+}
+if (VIEWER) {
+  const normal = (name, opts = {}) => addDemo('normal', name, { values: [3, 4, 5, 6, 7, 8], ...opts });
+  const tierNames = ['白', '青', '緑', '赤', '金', '虹'],
+    hits = [3, 5, 7, 9, 12, 18];
+  tierNames.forEach((n, i) => normal(n + 'カットイン', { cue: i, values: [hits[i], 3, 4, 2, 5, 1] }));
+  normal('青 → 赤 昇格', { first: 1, cue: 3, values: [9, 2, 3, 4, 5, 6] });
+  normal('赤 → 虹 昇格', { first: 3, cue: 5, values: [18, 2, 3, 4, 5, 6] });
+  normal('通常停止');
+  normal('金・逆回転', { style: 'reverse', values: [12, 2, 3, 4, 5, 6] });
+  normal('虹・逆回転', { style: 'reverse', values: [18, 2, 3, 4, 5, 6] });
+  for (let n = 1; n <= 4; n++)
+    normal('復活 ' + n + 'コマ', { style: 'revival', steps: n, values: [16, 2, 3, 4, 5, 6] });
+  normal('金・特別停止', { style: 'cutin', values: [13, 2, 3, 4, 5, 6] });
+  normal('虹・特別停止', { style: 'cutin', values: [20, 2, 3, 4, 5, 6] });
+  normal('全リールフリーズ', { freeze: true, values: [10, 12, 14, 16, 18, 20] });
+  normal('FEVER 突入', { fever: true });
+  normal('FEVER 継続', { fever: true, carried: true });
+  normal('FEVER 終了', { fever: true, carried: true, continue: false });
+  normal('FEVER リーチ外れ', { reach: true });
+  normal('ランクアップ', { rank: true });
+  normal('金ヒット', { values: [12, 2, 3, 4, 5, 6] });
+  normal('虹ヒット', { values: [18, 2, 3, 4, 5, 6] });
+  for (const [edu, cfg] of Object.entries(EXAM_CONFIG))
+    for (let boost = 0; boost < 4; boost++)
+      for (const [verdict, name] of [
+        ['pass', '合格'],
+        ['fail', '不合格'],
+        ['edgePass', 'ギリギリ合格'],
+        ['edgeFail', 'ギリギリ不合格'],
+        ['perfect', '全科目満点'],
+      ])
+        addDemo('exam', cfg.name + ' / ' + EXAM_BOOSTS[boost].name + ' / ' + name, { edu, boost, verdict });
+  for (const c of CONTESTS)
+    for (const [margin, name, bonus] of [
+      [8, '勝利', 15],
+      [-9, '敗北', 5],
+      [0, '接戦勝利', 12],
+      [-1, '惜敗', 12],
+      [25, '大勝', 20],
+    ])
+      addDemo('contest', c.title + ' / ' + name, { config: c, margin, bonus });
+  for (const [i, rarity] of RARITIES.entries()) {
+    const job = JOBS.find((j) => j.rarity === rarity);
+    addDemo('job', rarity + ' / 通常確定・NEW', { jobId: job.id, roll: 900, fresh: true });
+    addDemo('job', rarity + ' / 獲得済み', { jobId: job.id, roll: 900, fresh: false });
+    if (i >= 2)
+      addDemo('job', rarity + ' / 前兆カットイン', {
+        jobId: job.id,
+        roll: i === 2 ? 100 : 330,
+        fresh: true,
+      });
+    if (i >= 3)
+      for (let n = 1; n <= 3; n++)
+        addDemo('job', rarity + ' / 復活 ' + n + 'コマ', { jobId: job.id, roll: 90 + n - 1, fresh: true });
+  }
+}
+function demoExamScores(n, line, kind) {
+  if (kind === 'perfect') return Array(n).fill(100);
+  const total = Math.max(
+      0,
+      Math.min(n * 100, line + ({ pass: 75, fail: -75, edgePass: 0, edgeFail: -1 }[kind] ?? 0)),
+    ),
+    out = Array(n).fill(Math.floor(total / n));
+  for (let i = 0; i < total % n; i++) out[i]++;
+  for (let i = 0; i < n - 1; i++) {
+    const move = Math.min(12 + i * 3, 100 - out[i + 1], out[i]);
+    out[i] -= move;
+    out[i + 1] += move;
+  }
+  return out;
+}
+let demoQueue = [],
+  demoLoop = false,
+  demoTimer = 0,
+  demoToken = 0,
+  demoSelected = 0;
+function stopDemo() {
+  demoToken++;
+  clock.clearTimeout(demoTimer);
+  demoQueue = [];
+  demoLoop = false;
+  clock.cancelAnimationFrame(frame);
+  silence();
+  demoCase = null;
+}
+function playDemo(c) {
+  if (!VIEWER || !c) return;
+  soundUnlock();
+  const token = ++demoToken;
+  clock.clearTimeout(demoTimer);
+  clock.cancelAnimationFrame(frame);
+  silence();
+  demoCase = c;
+  demoSelected = DEMOS.indexOf(c);
+  closeDialog();
+  begin();
+  quickPace = false;
+  $('pace').textContent = demoSpeed + '倍';
+  $('demoLabel').textContent = 'DEV TEST · ' + (demoSelected + 1) + ' / ' + DEMOS.length;
+  $('effectsMenu').textContent = '演出一覧';
+  $('reset').textContent = '再生し直す';
+  $('bookGame').hidden = true;
+  if (c.type === 'normal') {
+    stats = Array(6).fill(c.rank ? 19 : 0);
+    feverMode = !!c.carried;
+    feverChain = c.carried ? 2 : 0;
+    stageView();
+    $('chapter').textContent = c.name;
+    spin();
+  } else if (c.type === 'exam') {
+    index = STAGES.findIndex((s) => s[0] === (c.edu === 'h' ? 15 : 18));
+    life.edu = c.edu === 'h' ? 'm' : 'h';
+    life.application = c.edu;
+    stats = Array(6).fill((index + 1) * 8);
+    chosen.add(STAGES[index][0]);
+    stageView();
+    log = [{ age: STAGES[index][0], v: Array(6).fill(8), stage: '演出テスト', value: 'テスト' }];
+    openExam();
+    $('examChoices').children[1].click();
+    examSpin();
+  } else if (c.type === 'contest') {
+    index = STAGES.findIndex((s) => s[0] === c.config.age);
+    life.application = null;
+    runChallenges[c.config.age] = c.config;
+    stats = Array(6).fill(30);
+    chosen.add(c.config.age);
+    stageView();
+    log = [{ age: c.config.age, v: Array(6).fill(8), stage: '演出テスト', value: 'テスト' }];
+    openBattle();
+    battleState.base = battleState.target + c.margin - c.bonus;
+    $('battlePlayer').textContent = battleState.base;
+    battleSpin();
+  } else {
+    index = STAGES.length - 1;
+    const job = JOBS.find((j) => j.id === c.jobId);
+    life.edu = job.edu === '*' ? 'u' : job.edu[0];
+    stats = Array(6).fill(180);
+    stageView();
+    openJob();
+    jobSpin();
+  }
+  function watch() {
+    if (token !== demoToken || !demoCase) return;
+    if (['result', 'examResult', 'battleResult', 'jobResult'].includes(phase)) {
+      $('spin').textContent = 'もう一度再生';
+      if (demoQueue.length || demoLoop)
+        demoTimer = clock.setTimeout(() => {
+          if (token !== demoToken) return;
+          playDemo(demoQueue.length ? demoQueue.shift() : c);
+        }, 900);
+      return;
+    }
+    demoTimer = clock.setTimeout(watch, 80);
+  }
+  watch();
+}
+function openEffects() {
+  if (!VIEWER) return;
+  demoToken++;
+  clock.clearTimeout(demoTimer);
+  demoQueue = [];
+  demoLoop = false;
+  const el = dialog('演出ビューア · DEV');
+  el.className = 'effects-menu';
+  const p = document.createElement('p');
+  p.className = 'effectDesc';
+  p.textContent =
+    '実際のゲーム演出を強制再生。抽選結果・職業図鑑には反映されません。全 ' + DEMOS.length + ' パターン。';
+  el.append(p);
+  const makeSelect = (label, opts) => {
+    const l = document.createElement('label'),
+      s = document.createElement('select');
+    l.textContent = label;
+    opts.forEach(([v, n]) => {
+      const o = document.createElement('option');
+      o.value = v;
+      o.textContent = n;
+      s.append(o);
+    });
+    l.append(s);
+    el.append(l);
+    return s;
+  };
+  const cat = makeSelect('カテゴリ', [
+      ['normal', '通常スロット'],
+      ['exam', '入学試験'],
+      ['contest', 'イベント・コンテスト'],
+      ['job', '最終就職'],
+    ]),
+    choice = makeSelect('演出パターン', []),
+    speed = makeSelect('映像の再生速度', [
+      ['0.5', '0.5倍 スロー'],
+      ['1', '1倍 通常'],
+      ['2', '2倍 高速'],
+    ]);
+  speed.value = String(demoSpeed);
+  cat.value = DEMOS[demoSelected]?.type || 'normal';
+  function fill() {
+    choice.replaceChildren();
+    DEMOS.forEach((c, i) => {
+      if (c.type !== cat.value) return;
+      const o = document.createElement('option');
+      o.value = i;
+      o.textContent = c.name;
+      choice.append(o);
+    });
+    if (DEMOS[demoSelected]?.type === cat.value) choice.value = String(demoSelected);
+  }
+  cat.onchange = fill;
+  fill();
+  const check = document.createElement('label'),
+    loop = document.createElement('input');
+  loop.type = 'checkbox';
+  check.className = 'effectCheck';
+  check.append(loop, '選んだ演出をループ再生');
+  el.append(check);
+  const status = document.createElement('div');
+  status.className = 'effectStatus';
+  el.append(status);
+  function detail() {
+    const c = DEMOS[Number(choice.value)];
+    if (!c) return;
+    status.textContent =
+      c.type === 'normal'
+        ? '結果：' + c.values.map((v) => '+' + v).join(' / ')
+        : c.type === 'exam'
+          ? '自信ブースト：' + EXAM_BOOSTS[c.boost].name + ' ／ ' + c.verdict
+          : c.type === 'contest'
+            ? '勝負加算：+' + c.bonus + ' ／ 合否差：' + c.margin
+            : '職業：' + JOBS.find((j) => j.id === c.jobId).name + ' ／ ' + (c.fresh ? 'NEW' : '獲得済み');
+  }
+  choice.onchange = detail;
+  cat.addEventListener('change', detail);
+  detail();
+  const button = (name, action, cls = 'secondary') => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = cls;
+    b.textContent = name;
+    b.onclick = action;
+    return b;
+  };
+  el.append(
+    button(
+      '再生',
+      () => {
+        demoSpeed = Number(speed.value);
+        demoLoop = loop.checked;
+        demoQueue = [];
+        playDemo(DEMOS[Number(choice.value)]);
+      },
+      'spin',
+    ),
+  );
+  const row = document.createElement('div');
+  row.className = 'effectButtons';
+  row.append(
+    button('前の演出', () => {
+      demoSpeed = Number(speed.value);
+      playDemo(DEMOS[(Number(choice.value) + DEMOS.length - 1) % DEMOS.length]);
+    }),
+    button('次の演出', () => {
+      demoSpeed = Number(speed.value);
+      playDemo(DEMOS[(Number(choice.value) + 1) % DEMOS.length]);
+    }),
+    button('カテゴリ連続再生', () => {
+      demoSpeed = Number(speed.value);
+      demoQueue = DEMOS.filter((c) => c.type === cat.value);
+      playDemo(demoQueue.shift());
+    }),
+    button('全演出連続再生', () => {
+      demoSpeed = Number(speed.value);
+      demoQueue = DEMOS.slice();
+      playDemo(demoQueue.shift());
+    }),
+  );
+  el.append(row);
+  el.append(
+    button('通常プレイに戻る', () => {
+      stopDemo();
+      location.href = location.pathname;
+    }),
+  );
+}
+if (DEV_HOST) {
+  $('effectsStart').hidden = VIEWER;
+  $('effectsStart').onclick = () => {
+    location.href = location.pathname + '?effects=1';
+  };
+}
+if (VIEWER) {
+  document.body.dataset.viewer = 'true';
+  $('effectsMenu').hidden = false;
+  $('effectsMenu').onclick = openEffects;
+  $('reset').onclick = () => (demoCase ? playDemo(demoCase) : openEffects());
+  $('start').onclick = $('showcase').onclick = openEffects;
+  $('pace').onclick = openEffects;
+  openEffects();
+}

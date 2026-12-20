@@ -1,0 +1,343 @@
+// "Harbor at midnight" – original 8-bar arrangement. All times are AudioContext seconds.
+// Voice envelopes stop themselves. Unlocking twice never starts a second transport.
+const hz = (n) => 440 * 2 ** ((n - 69) / 12);
+const changes = [
+  [41, 57, 60, 64, 67],
+  [43, 59, 62, 65, 69],
+  [40, 55, 59, 62, 67],
+  [45, 60, 64, 67, 71],
+  [38, 57, 60, 64, 65],
+  [43, 55, 59, 64, 65],
+  [36, 55, 59, 62, 64],
+  [45, 57, 61, 64, 67],
+];
+const tune = [
+  [0, 76, 4, 72, 7, 69, 10, 72, 14, 79],
+  [2, 77, 6, 74, 10, 71, 12, 69],
+  [0, 67, 3, 71, 6, 74, 9, 76, 13, 74],
+  [0, 72, 7, 71, 11, 69],
+  [0, 65, 4, 69, 7, 72, 12, 76],
+  [2, 74, 6, 69, 10, 71, 14, 79],
+  [0, 76, 4, 74, 6, 72, 12, 67],
+  [0, 69, 3, 72, 6, 73, 10, 76, 12, 79, 14, 81],
+];
+const contest = [
+  [38, 57, 60, 64, 65],
+  [40, 56, 59, 62, 64],
+  [45, 57, 60, 64, 67],
+  [43, 55, 59, 62, 65],
+];
+const end = [
+  [36, 55, 59, 62, 64],
+  [47, 55, 59, 62, 67],
+  [45, 55, 60, 64, 69],
+  [43, 58, 60, 64, 67],
+  [41, 57, 60, 64, 69],
+  [40, 55, 59, 62, 67],
+  [38, 57, 60, 64, 65],
+  [43, 55, 59, 62, 65],
+];
+const arrivals = [72, 76, 79, 81, 84, 88];
+const patterns = {
+  start: [60, 64, 67, 74, 76],
+  fork: [64, 72, 79],
+  exam: [62, 65, 69, 76],
+  success: [72, 76, 79, 84],
+  fever: [60, 67, 72, 76, 79, 84, 88, 91],
+  final: [55, 60, 67, 71, 72, 76, 79, 84],
+  ready: [67, 72],
+  book: [84, 91],
+  retry: [72, 67, 64, 67, 72],
+  minor: [69, 67, 64],
+  gold: [72, 76, 79, 84],
+  prism: [72, 76, 79, 83, 86, 88, 91],
+  rank: [79, 86],
+  freeze: [55, 60, 64, 67, 74, 76, 79],
+  new: [72, 76, 79, 83, 86, 88, 91, 96],
+};
+export function score(room, clock) {
+  let ac,
+    fx,
+    music,
+    hammer,
+    reverb,
+    fluff,
+    keys,
+    pluck,
+    low,
+    transport = 0;
+  let time = 0,
+    tick = 0,
+    mode = 'intro',
+    chapter = 0,
+    hot = false,
+    enabled = true,
+    quiet = true;
+  const voices = new Set();
+  function wave(values) {
+    return ac.createPeriodicWave(new Float32Array(values.length), Float32Array.from(values));
+  }
+  function setup() {
+    ac = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+    const limiter = ac.createDynamicsCompressor();
+    limiter.threshold.value = -11;
+    limiter.knee.value = 12;
+    limiter.ratio.value = 5;
+    limiter.attack.value = 0.003;
+    limiter.release.value = 0.14;
+    // Transparent +7 dB for the quiet arrangement. Only stacked transients reach
+    // the curved shoulder; leave headroom even when all six ranks change at once.
+    const safety = ac.createWaveShaper();
+    safety.curve = Float32Array.from({ length: 4097 }, (_, i) => {
+      const x = (i / 2048 - 1) * 2.24;
+      const a = Math.abs(x);
+      return a <= 0.5 ? x : Math.sign(x) * (0.5 + 0.39 * Math.tanh((a - 0.5) / 0.39));
+    });
+    limiter.connect(safety);
+    safety.connect(room?.output(ac) ?? ac.destination);
+    function channel(name, volume) {
+      const g = ac.createGain();
+      g.gain.value = volume;
+      g.connect(room?.output(ac, name, limiter) ?? limiter);
+      return g;
+    }
+    fx = channel('effects', 0.88);
+    music = channel('music', 0.69);
+    // Short damped room tail, no feedback loop or remote impulse.
+    function wash(dest, amount) {
+      const send = ac.createGain(),
+        delay = ac.createDelay(0.4),
+        filter = ac.createBiquadFilter();
+      send.gain.value = amount;
+      filter.frequency.value = 3400;
+      delay.delayTime.value = 0.144;
+      send.connect(delay).connect(filter).connect(dest);
+      return send;
+    }
+    hammer = wash(fx, 0.13);
+    reverb = wash(music, 0.16);
+    fluff = ac.createBuffer(1, Math.ceil(ac.sampleRate * 0.35), ac.sampleRate);
+    const noise = fluff.getChannelData(0);
+    let q = 317;
+    for (let i = 0; i < noise.length; i++) {
+      q = (Math.imul(q, 1664525) + 1013904223) >>> 0;
+      noise[i] = q / 2147483648 - 1;
+    }
+    keys = wave([0, 1, 0.28, 0.126, 0.015, 0.06, 0.03, 0, 0.011, 0.011]);
+    low = wave([0, 0.95, 0.38, 0.16, 0.08, 0.035, 0.01]);
+    pluck = wave([0, 1, 0.58, 0.041, 0.14, 0.028, 0.044, 0.001, 0.004, 0.012]);
+    ac.addEventListener('statechange', () => {
+      if (ac.state === 'running') pump();
+    });
+  }
+  function unlock() {
+    if (!enabled) return;
+    try {
+      if (!ac) setup();
+      if (ac.state !== 'running' && !clock.paused) ac.resume().catch(() => {});
+      syncTransport();
+    } catch {
+      enabled = false;
+    }
+  }
+  function live() {
+    return !!(enabled && ac && ac.state !== 'closed' && !clock.paused);
+  }
+  function env(source, chain, to, t, d, amount, attack = 0.005, send = null, filter = null) {
+    const a = ac.createGain();
+    a.gain.setValueAtTime(0.00001, t);
+    a.gain.linearRampToValueAtTime(amount, t + Math.min(d * 0.33, attack));
+    a.gain.exponentialRampToValueAtTime(0.00001, t + d);
+    chain.connect(a);
+    a.connect(to);
+    if (send) a.connect(send);
+    const v = { source, bus: to, a };
+    voices.add(v);
+    source.onended = () => {
+      voices.delete(v);
+      source.disconnect();
+      filter?.disconnect();
+      a.disconnect();
+    };
+    source.start(t);
+    source.stop(t + d + 0.012);
+  }
+  function note(to, pitch, d, amount, t, type = 'sine', bend = pitch, send = null, attack = 0.005) {
+    if (voices.size > 112 || !Number.isFinite(pitch) || !pitch) return;
+    const o = ac.createOscillator();
+    if (typeof type === 'string') o.type = type;
+    else o.setPeriodicWave(type);
+    o.frequency.setValueAtTime(pitch, t);
+    if (pitch !== bend) o.frequency.exponentialRampToValueAtTime(bend, t + d * 0.83);
+    env(o, o, to, t, d, amount, attack, send);
+  }
+  function dust(to, t, f, d, vol, q = 0.8) {
+    const s = ac.createBufferSource(),
+      filter = ac.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = f;
+    filter.Q.value = q;
+    s.buffer = fluff;
+    s.connect(filter);
+    env(s, filter, to, t, d, vol, 0.002, null, filter);
+  }
+  function tone(f, d = 0.08, level = 0.035, delay = 0, type = 'sine', bend = f) {
+    if (live()) note(fx, f, d, level, ac.currentTime + delay, type, bend);
+  }
+  function silence(all = false) {
+    if (!ac) return;
+    const t = ac.currentTime;
+    for (const v of voices) {
+      if (!all && v.bus !== fx) continue;
+      const param = v.a.gain;
+      param.cancelScheduledValues(t);
+      param.setTargetAtTime(0.00001, t, 0.006);
+      try {
+        v.source.stop(t + 0.024);
+      } catch {}
+    }
+  }
+  function transportStep(t, i, beat) {
+    if (!live() || quiet || room?.levels.muted || room?.levels.music === 0) return;
+    const bar = Math.floor(i / 16) % 8,
+      u = i % 16,
+      arc = mode.startsWith('battle') || mode.startsWith('exam'),
+      last = mode === 'ending' || mode.startsWith('job');
+    const group = arc ? contest : last ? end : changes;
+    const [bass, ...chord] = group[bar % group.length];
+    const pads = last || chapter >= 1 || arc || hot,
+      drive = chapter >= 3 || arc || hot;
+    const off = (u % 2) * beat * 0.07;
+    if ([0, 6, 10].includes(u) || (hot && u === 14)) {
+      const root = bass + (u === 6 ? 12 : u === 10 ? 7 : 0);
+      note(music, hz(root), beat * (u === 0 ? 6 : 3.8), 0.07, t, low, hz(root), null, 0.014);
+    }
+    if ([0, 10].includes(u) || ((drive || pads) && u === 6)) {
+      for (const [i, n] of chord.entries()) {
+        const f = hz(n + (arc ? 12 : 0));
+        note(music, f, (u === 0 ? 9 : 6) * beat, 0.026 - i * 0.002, t + i * 0.012, keys, f, reverb, 0.017);
+      }
+    }
+    if (!arc && !hot) {
+      const phrase = tune[bar];
+      for (let n = 0; n < phrase.length; n += 2) {
+        if (u !== phrase[n] || (!last && chapter < 3 && n > 4)) continue;
+        const f = hz(phrase[n + 1] + (last && bar % 2 === 0 ? 12 : 0));
+        note(music, f, beat * (last ? 7 : 5), last ? 0.028 : 0.031, t + off, keys, f, reverb, 0.008);
+        if (last || chapter >= 7) note(music, f * 2.002, beat * 1.5, 0.005, t + off, 'sine');
+      }
+    } else if ((hot && u % 2 === 0) || (!hot && [2, 5, 8, 12, 15].includes(u))) {
+      const f = hz(chord[(bar + (u >> 1)) % 4] + 12);
+      note(music, f, beat * 2.85, 0.022, t + off, pluck, f, reverb);
+    }
+    if (u % 8 === 0 || (drive && [6, 14].includes(u)))
+      note(music, 132, 0.165, drive ? 0.079 : 0.049, t, 'sine', 42);
+    if (pads && u % 8 === 4) {
+      dust(music, t, 2300, 0.16, 0.039);
+      note(music, 185, 0.1, 0.018, t + 0.005, 'triangle', 135);
+      if (hot) dust(music, t + 0.018, 3400, 0.11, 0.023);
+    }
+    if (drive && (u % 2 === 0 || hot)) {
+      dust(music, t + off, 6700, u === 14 ? 0.145 : 0.058, u % 4 === 2 ? 0.023 : 0.012, 1.18);
+    }
+  }
+  // The idle title, a silent mix and the jackpot freeze need no periodic wake-ups.
+  function syncTransport() {
+    if (!ac || !enabled || quiet || room?.levels.muted || room?.levels.music === 0) {
+      if (transport) clock.clearInterval(transport);
+      transport = 0;
+      return;
+    }
+    if (!transport) {
+      time = ac.currentTime + 0.012;
+      transport = clock.setInterval(pump, 52);
+    }
+    pump();
+  }
+  document.addEventListener('asobi:mix', syncTransport);
+  function pump() {
+    if (!transport || !live() || ac.state !== 'running') return;
+    const t = ac.currentTime;
+    if (time < t - 0.035) time = t + 0.02;
+    const step =
+      15 /
+      (hot ? 134 : mode === 'ending' ? 93 : mode.startsWith('battle') ? 124 : mode.startsWith('exam') ? 115 : 105);
+    while (time < t + 0.14) {
+      transportStep(Math.max(time, t), tick, step);
+      time += step;
+      tick = (tick + 1) % 128;
+    }
+  }
+  function duck(db = 0.42, seconds = 0.5) {
+    if (!ac) return;
+    const now = ac.currentTime;
+    music.gain.cancelScheduledValues(now);
+    music.gain.setTargetAtTime(db, now, 0.02);
+    if (!quiet) music.gain.setTargetAtTime(0.69, now + seconds, 0.13);
+  }
+  function scene(phase, age, fever = false) {
+    if (mode !== phase && phase === 'ending') tick = 0;
+    if (mode === 'intro' && phase !== 'intro') tick = 0;
+    mode = phase;
+    chapter = age;
+    hot = fever && phase !== 'ending';
+    quiet = phase === 'intro';
+    duck(quiet ? 0 : phase.endsWith('Spin') || phase === 'spin' ? 0.34 : 0.56, 0.4);
+    if (quiet) silence(true);
+    syncTransport();
+  }
+  function freeze(on) {
+    quiet = on;
+    syncTransport();
+    duck(on ? 0 : 0.28, 0.5);
+    if (!on) chord('freeze', 0.067);
+  }
+  function chord(kind, gap = 0.072) {
+    if (!live()) return;
+    const t = ac.currentTime,
+      seq = patterns[kind] || patterns.start;
+    if (seq.length >= 4) duck(0.27, gap * seq.length + 0.12);
+    seq.forEach((n, i) => {
+      const f = hz(n),
+        at = t + i * gap;
+      note(fx, f, i === seq.length - 1 ? 0.88 : 0.44, 0.065, at, pluck, f, hammer);
+      note(fx, f * 2.01, 0.18, 0.009, at, 'sine');
+      if (i === 0 && seq.length > 3) note(fx, f * 0.5, 0.56, 0.063, t, low, f * 0.5);
+    });
+  }
+  function detent(i, v = 0, step = i) {
+    if (!live()) return;
+    const t = ac.currentTime;
+    const pitch = hz(arrivals[Math.min(5, step)]),
+      heavy = v >= 10;
+    dust(fx, t, v ? 2100 : 1170, 0.046, v ? 0.13 : 0.083, 1.16);
+    note(fx, v ? 195 : 245, 0.097, v ? 0.083 : 0.042, t, 'triangle', 52);
+    note(fx, heavy ? 122 : 94, 0.18, heavy ? 0.13 : 0.055, t, 'sine', 49);
+    if (!v) {
+      note(fx, 360 + i * 46, 0.075, 0.025, t + 0.01, keys);
+      return;
+    }
+    note(fx, pitch, 0.41, 0.063, t + 0.004, keys, pitch, hammer);
+    note(fx, pitch * 2.009, 0.18, 0.013, t + 0.004, 'sine');
+    if (heavy) chord(v >= 15 ? 'prism' : 'gold', v >= 15 ? 0.049 : 0.063);
+  }
+  function pull() {
+    if (!live()) return;
+    const t = ac.currentTime;
+    note(fx, 160, 0.22, 0.12, t, 'triangle', 48);
+    for (let j = 0; j < 6; j++) {
+      dust(fx, t + 0.01 * j, 790 + j * 305, 0.081, 0.11 - j * 0.011, 1.2);
+      note(fx, 132 + j * 65, 0.047, 0.048, t + 0.017 * j, 'sine', 115 + j * 82);
+    }
+  }
+  function toggle() {
+    enabled = !enabled;
+    if (enabled) unlock();
+    else {
+      silence(true);
+      syncTransport();
+    }
+    return enabled;
+  }
+  return { scene, freeze, chord, unlock, detent, tone, toggle, pull, silence };
+}
