@@ -74,6 +74,7 @@ function arrayOfPosts(T, Batch, root) {
     root,
     new T.MeshStandardMaterial({ map, roughness: 0.52, metalness: 0.055, envMapIntensity: 0.18 }),
   );
+  mesh.userData.supports = true;
   mesh.receiveShadow = true;
   mesh.castShadow = true;
   const geometry = mesh.geometry,
@@ -281,6 +282,7 @@ export function buildVenue(T, renderer, mobile) {
   const Batch = meshTools(T),
     root = new T.Group();
   const cut = fixture(T, Batch, root);
+  for (const surface of root.children) surface.userData.stageStatic = true;
   const updatePosts = arrayOfPosts(T, Batch, root);
   const horizon = paintCanvas(T, 256, 128, (c) => {
     c.fillStyle = '#394e77';

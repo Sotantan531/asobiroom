@@ -1,7 +1,7 @@
 import { assemble, NORMAL_BASE, NORMAL_NAMES, DECK_COUNT, POST_H, TOP, PITCH } from './assembly.js?v=20261220';
 import { balance, calibration } from './balance.js?v=20261220b';
-import { colors as CSS, buildVenue } from './arena.js?v=20261220';
-import { software } from './software.js?v=20261220';
+import { colors as CSS, buildVenue } from './arena.js?v=20261220b';
+import { software } from './software.js?v=20261220b';
 import { sparks } from './sparks.js?v=20261220';
 import { mixer, SINK_SECONDS } from './sound.js?v=20261220';
 import { disposeModel } from '../asobi-mesh.js?v=20261220';
@@ -80,7 +80,7 @@ export function game(T, C) {
     renderer.toneMapping = T.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.024;
   }
-  const venue = gl ? buildVenue(T, renderer, mobileRender) : null;
+  const venue = buildVenue(T, renderer, mobileRender);
   renderer.domElement.setAttribute('aria-label', 'クラッシュくんの3Dステージ。ドラッグで回転、タップで支柱を選択');
   $('#scene').append(renderer.domElement);
   const camera = new T.PerspectiveCamera(39, 1, 0.1, 100);
@@ -162,7 +162,9 @@ export function game(T, C) {
     $('aside').scrollTop = 0;
     viewDirty = true;
   }
+  const panelZ = 5.75;
   let fpMode = false,
+    fpAtEntrance = true,
     fpOpen = false,
     fpX = 0,
     fpZ = 7.6,
@@ -171,6 +173,7 @@ export function game(T, C) {
     fpKeys = new Set(),
     fpPanels = [],
     fpScreen = null,
+    panelKey = null,
     fpScreenCanvas = null;
   let fpJoyX = 0,
     fpJoyY = 0,
@@ -301,6 +304,7 @@ export function game(T, C) {
 
   function fpBuildConsoles() {
     fpPanels = [];
+    panelKey = null;
     fpScreenCanvas = document.createElement('canvas');
     fpScreenCanvas.width = 512;
     fpScreenCanvas.height = 384;
@@ -312,7 +316,7 @@ export function game(T, C) {
     for (const s of [1, -1]) {
       const g = new T.Group();
       scene.add(g);
-      g.position.set(0, 0, s * 5.75);
+      g.position.set(0, 0, s * panelZ);
       g.rotation.y = s === 1 ? 0 : Math.PI;
       box(1.38, 0.16, 0.84, tv(0, -0.07, 0), bodyMat, g);
       box(0.42, 1.12, 0.42, tv(0, 0.55, 0), bodyMat, g);
@@ -325,13 +329,24 @@ export function game(T, C) {
       const screen = mesh(new T.PlaneGeometry(1.25, 0.83), screenMat, tv(0, 0, 0.11), head);
       screen.castShadow = false;
       screen.receiveShadow = false;
-      fpPanels.push({ g, screen, z: s * 5.75 });
+      fpPanels.push({ g, screen, z: s * panelZ });
     }
     fpRefreshScreen();
   }
   function fpRefreshScreen() {
     if (!fpScreenCanvas || !fpScreen) return;
-    const c = fpScreenCanvas.getContext('2d');
+    const status = canSelect() ? 2 : phase === 'turn' ? 1 : 0;
+    let lo = 0,
+      hi = 0;
+    for (const p of posts)
+      if (p.gone) {
+        if (p.i < 32) lo |= 1 << p.i;
+        else hi |= 1 << (p.i - 32);
+      }
+    const key = [status, mode, selected, lo, hi].join('/');
+    if (key === panelKey) return;
+    panelKey = key;
+    const c = fpScreenCanvas.getContext('2d', { willReadFrequently: true });
     c.fillStyle = '#111e31';
     c.fillRect(0, 0, 512, 384);
     c.fillStyle = '#c7e4ff';
@@ -414,6 +429,7 @@ export function game(T, C) {
     document.body.classList.toggle('first-person', on);
     $('#view').textContent = on ? '全体' : '1人称';
     if (on) {
+      fpAtEntrance = true;
       fpX = 0;
       fpZ = 7.6;
       fpYaw = 0;
@@ -446,6 +462,7 @@ export function game(T, C) {
       fpPitch = clamp(fpPitch + pitch * dt * 1.25, -0.9, 1.15);
     }
     if (f || s) {
+      fpAtEntrance = false;
       const len = Math.hypot(f, s),
         v = (4.9 * dt) / Math.max(1, len),
         dx = (Math.sin(fpYaw) * f + Math.cos(fpYaw) * s) * v,
@@ -764,7 +781,7 @@ export function game(T, C) {
 
   function releaseStage() {
     installed = false;
-    venue?.detach();
+    venue.detach();
     if (scene) disposeModel(scene);
     fpPanels = [];
     fpScreen = null;
@@ -773,7 +790,7 @@ export function game(T, C) {
   }
   function mount() {
     if (installed) return;
-    venue?.install(stage);
+    venue.install(stage);
     fpBuildConsoles();
     installed = true;
     setBounds();
@@ -836,10 +853,7 @@ export function game(T, C) {
     for (const r of robot) {
       if (r.deckPost !== undefined) continue;
       r.g.updateMatrixWorld(true);
-      const p = r.b.position;
-      const box = gl
-        ? new T.Box3().setFromObject(r.g)
-        : new T.Box3().setFromCenterAndSize(tv(p.x, p.y, p.z), tv(...r.size));
+      const box = new T.Box3().setFromObject(r.g);
       for (const x of [box.min.x, box.max.x])
         for (const z of [box.min.z, box.max.z]) for (const y of [box.min.y, box.max.y]) bounds.push(tv(x, y, z));
       top = Math.max(top, box.max.y);
@@ -859,6 +873,13 @@ export function game(T, C) {
     renderer.setSize(w, h, false);
     fx.resize(w, h, ratio);
     camera.aspect = w / h;
+    if (fpMode && fpAtEntrance && !fpOpen) {
+      // Leave room for both edges of the tilted display on a tall phone.
+      // Stay inside the original interaction radius even at the narrowest
+      // aspect. A walk takes ownership of the position, also across resizes.
+      const slope = camera.aspect * Math.tan((camera.fov * Math.PI) / 360);
+      fpZ = panelZ + clamp(0.26 + 0.698 / slope, 1.85, 2.57);
+    }
     camera.updateProjectionMatrix();
     cameraPos();
   }
@@ -1814,10 +1835,9 @@ export function game(T, C) {
       viewDirty = false;
       for (const r of robot) sync(r.g, r.b);
       if (sink) sync(sink.p.g, sink.p.b);
-      if (gl) {
-        venue.update(camera, fpMode, posts, selected, phase, t, reduced.matches, moving);
-        renderer.render(scene, camera);
-      } else renderer.render(scene, camera, { robot, posts, selected, fpPanels, fpScreenCanvas });
+      venue.update(camera, fpMode, posts, selected, phase, t, reduced.matches, moving);
+      if (gl) renderer.render(scene, camera);
+      else renderer.render(scene, camera, robot);
     }
     fx.update(dt);
   }
@@ -2506,7 +2526,7 @@ export function game(T, C) {
     cancelAnimationFrame(raf);
     observer.disconnect();
     releaseStage();
-    venue?.destroy();
+    venue.destroy();
     renderer.dispose();
     sound.destroy();
   });
