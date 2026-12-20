@@ -38,8 +38,36 @@ function markCutaway(plane, model, position, mask) {
   }
 }
 
+// Repeated horizontal surfaces often cover the same viewport pixel with
+// many long triangles. Pre-light a bounded number of tiles once per atlas.
+const tiles = new WeakMap();
+function tint(tex, r, g, b) {
+  const key = (Math.round(r * 1023) << 20) | (Math.round(g * 1023) << 10) | Math.round(b * 1023);
+  let cache = tiles.get(tex);
+  if (!cache) {
+    cache = new Map();
+    tiles.set(tex, cache);
+  }
+  let pixels = cache.get(key);
+  if (!pixels) {
+    if (cache.size >= 6) return null;
+    pixels = new Uint32Array(tex.length / 4);
+    for (let i = 0; i < pixels.length; i++) {
+      const k = 4 * i;
+      pixels[i] =
+        0xff000000 |
+        Math.round(tex[k] * r) |
+        (Math.round(tex[k + 1] * g) << 8) |
+        (Math.round(tex[k + 2] * b) << 16);
+    }
+    cache.set(key, pixels);
+  }
+  return pixels;
+}
+
 export class MeshRaster {
   constructor(T, canvas) {
+    this.repeat = T.RepeatWrapping;
     this.front = T.FrontSide;
     this.back = T.BackSide;
     this.light = { x: -0.41, y: 0.81, z: -0.415, ambient: 0.54, strength: 0.52 };
@@ -112,7 +140,19 @@ export class MeshRaster {
     this.tw = map?.width || 0;
     this.th = map?.height || 0;
     this.loopU = m.map?.repeat.x || 1;
+    this.loopV = m.map?.repeat.y || 1;
+    this.wrapU = m.map?.wrapS === this.repeat;
+    this.wrapV = m.map?.wrapT === this.repeat;
+    this.textureAlpha = m.transparent;
     this.cut = m.alphaTest * 255;
+    this.tile =
+      this.wrapU &&
+      this.wrapV &&
+      !this.textureAlpha &&
+      !this.cut &&
+      this.tw === this.th &&
+      this.tw <= 512 &&
+      !(this.tw & (this.tw - 1));
     this.alpha = m.opacity;
     this.zWrite = m.depthWrite;
     this.side = m.side;
@@ -182,8 +222,9 @@ export class MeshRaster {
         v[j + 8] = d >= near ? 1 / d : 0;
       }
       if (m.clippingPlanes?.length === 1) markCutaway(m.clippingPlanes[0], world, position, mask);
-      const length = index?.length ?? n;
-      for (let i = 0; i < length; i += 3) {
+      const { start, count: length } = geo.drawRange;
+      const end = Math.min(start + length, index?.length ?? n);
+      for (let i = start; i + 2 < end; i += 3) {
         const a = index ? index[i] : i,
           b = index ? index[i + 1] : i + 1,
           c = index ? index[i + 2] : i + 2;
@@ -248,7 +289,7 @@ export class MeshRaster {
 
     if (
       (x1 - x0) * (y1 - y0) > 192 &&
-      !tex &&
+      (!tex || this.tile) &&
       opacity === 1 &&
       this.zWrite &&
       v[a + 5] === v[b + 5] &&
@@ -264,8 +305,11 @@ export class MeshRaster {
           (Math.round(255 * v[a + 6]) << 8) |
           (Math.round(255 * v[a + 7]) << 16)) >>>
         0;
-      this.flatSpan(x0, x1, y0, y1, ax, ay, dxB, dxC, dyB, dyC, wa, wb, wc, color);
-      return;
+      const tile = tex && tint(tex, v[a + 5], v[a + 6], v[a + 7]);
+      if (!tex || tile) {
+        this.flatSpan(x0, x1, y0, y1, ax, ay, dxB, dxC, dyB, dyC, a, b, c, color, tile);
+        return;
+      }
     }
     for (let y = y0; y <= y1; y++) {
       let u = dxB * (x0 + 0.5 - ax) + dyB * (y + 0.5 - ay);
@@ -276,27 +320,32 @@ export class MeshRaster {
         if (t < -0.000001 || u < -0.000001 || w < -0.000001) continue;
         const d = t * wa + u * wb + w * wc;
         if (d <= depth[index]) continue;
+        let alpha = opacity;
         let r = 255,
           g = 255,
           blue = 255;
         if (tex) {
           const k = ((t * wa * v[a + 3] + u * wb * v[b + 3] + w * wc * v[c + 3]) * this.loopU) / d;
-          const l = (t * wa * v[a + 4] + u * wb * v[b + 4] + w * wc * v[c + 4]) / d;
+          const l = ((t * wa * v[a + 4] + u * wb * v[b + 4] + w * wc * v[c + 4]) * this.loopV) / d;
           const col = Math.min(
             this.tw - 1,
-            Math.max(0, Math.floor((this.loopU > 1 ? k - Math.floor(k) : k) * this.tw)),
+            Math.max(0, Math.floor((this.wrapU ? k - Math.floor(k) : k) * this.tw)),
           );
-          const row = Math.min(this.th - 1, Math.max(0, Math.floor(l * this.th)));
+          const row = Math.min(
+            this.th - 1,
+            Math.max(0, Math.floor((this.wrapV ? l - Math.floor(l) : l) * this.th)),
+          );
           const pos = (row * this.tw + col) * 4;
           if (tex[pos + 3] < this.cut) continue;
+          if (this.textureAlpha) alpha *= tex[pos + 3] / 255;
           r = tex[pos];
           g = tex[pos + 1];
           blue = tex[pos + 2];
         }
         const i = index * 4;
-        out[i] = opacity * r * (t * v[a + 5] + u * v[b + 5] + w * v[c + 5]) + (1 - opacity) * out[i];
-        out[i + 1] = opacity * g * (t * v[a + 6] + u * v[b + 6] + w * v[c + 6]) + (1 - opacity) * out[i + 1];
-        out[i + 2] = opacity * blue * (t * v[a + 7] + u * v[b + 7] + w * v[c + 7]) + (1 - opacity) * out[i + 2];
+        out[i] = alpha * r * (t * v[a + 5] + u * v[b + 5] + w * v[c + 5]) + (1 - alpha) * out[i];
+        out[i + 1] = alpha * g * (t * v[a + 6] + u * v[b + 6] + w * v[c + 6]) + (1 - alpha) * out[i + 1];
+        out[i + 2] = alpha * blue * (t * v[a + 7] + u * v[b + 7] + w * v[c + 7]) + (1 - alpha) * out[i + 2];
         if (this.zWrite) depth[index] = d;
       }
     }
@@ -305,11 +354,32 @@ export class MeshRaster {
   // Walls and floors have large areas of a single colour. Shade them once.
   // Intersect three half-planes with the current pixel row so long, skinny
   // triangles only visit the pixels inside. Keep depth per pixel for props.
-  flatSpan(x0, x1, y0, y1, ax, ay, dxB, dxC, dyB, dyC, wa, wb, wc, color) {
+  flatSpan(x0, x1, y0, y1, ax, ay, dxB, dxC, dyB, dyC, a, b, c, color, tile) {
     const packed = this.rgb32,
       depth = this.depth;
+    const v = this.xyzuv,
+      wa = v[a + 8],
+      wb = v[b + 8],
+      wc = v[c + 8];
     const dxA = -dxB - dxC,
       step = dxA * wa + dxB * wb + dxC * wc;
+    const size = this.tw,
+      mask = size - 1;
+    let ua, ub, uc, va, vb, vc, du, dv;
+    // UV / W and 1 / W vary linearly along a span. Divide at the sample,
+    // including on steep surfaces where affine coordinates would slide.
+    if (tile) {
+      const width = size * this.loopU,
+        height = size * this.loopV;
+      ua = v[a + 3] * wa * width;
+      ub = v[b + 3] * wb * width;
+      uc = v[c + 3] * wc * width;
+      va = v[a + 4] * wa * height;
+      vb = v[b + 4] * wb * height;
+      vc = v[c + 4] * wc * height;
+      du = ua * dxA + ub * dxB + uc * dxC;
+      dv = va * dxA + vb * dxB + vc * dxC;
+    }
     const invA = -1 / dxA,
       invB = -1 / dxB,
       invC = -1 / dxC;
@@ -336,6 +406,19 @@ export class MeshRaster {
       let d = t * wa + u * wb + w * wc + step * lo;
       const base = y * this.width + x0,
         end = base + Math.floor(hi);
+      if (tile) {
+        let k = t * ua + u * ub + w * uc + lo * du;
+        let l = t * va + u * vb + w * vc + lo * dv;
+        for (let i = base + lo; i <= end; i++, d += step, k += du, l += dv) {
+          if (d <= depth[i]) continue;
+          const s = 1 / d;
+          const col = Math.floor(k * s) & mask;
+          const row = Math.floor(l * s) & mask;
+          packed[i] = tile[row * size + col];
+          depth[i] = d;
+        }
+        continue;
+      }
       for (let i = base + lo; i <= end; i++, d += step) {
         if (d > depth[i]) {
           packed[i] = color;

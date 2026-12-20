@@ -113,3 +113,56 @@ for (let step = 0; step < 90; step++) {
 }
 assert(spans > 90);
 console.log('PASS. Flat surface coverage and perspective depth at 90 camera-relative angles.');
+
+// Check the cached tile against individual perspective-correct samples.
+// Negative UVs, both wrap directions, changing depth, alpha and partial
+// geometry ranges occur on the infield and in the batter's trail.
+const texels = new Uint8ClampedArray(8 * 8 * 4);
+for (let k = 0; k < 64; k++) texels.set([(k % 8) * 31, (k >> 3) * 31, k + 100, 255], 4 * k);
+const tile = new T.CanvasTexture({
+  width: 8,
+  height: 8,
+  getContext: () => ({ getImageData: () => ({ width: 8, height: 8, data: texels }) }),
+});
+tile.wrapS = tile.wrapT = T.RepeatWrapping;
+tile.repeat.set(3.021, -2.302);
+panel.material.map = tile;
+panel.material.color.set(0x8f7024);
+let tiled = 0;
+plain.flatSpan = function (...args) {
+  if (args.at(-1)) tiled++;
+  return scan.apply(this, args);
+};
+for (let i = 0; i < 60; i++) {
+  panel.rotation.set(i * 0.081, i * 0.073, i * 0.013);
+  panel.position.set(0.12, 0.04, (i % 6) * 0.531);
+  geo.setDrawRange(i % 3 === 0 ? 3 : 0, i % 3 === 2 ? 6 : 3);
+  for (const target of [plain, render]) {
+    target.backgroundKey = '';
+    target.project(scene, camera);
+    target.background(scene);
+    panel.material.transparent = target === render;
+    target.object(panel);
+  }
+  assert.deepEqual(plain.pixels, render.pixels, 'texture repetition, step ' + i);
+}
+assert(tiled > 35);
+geo.setDrawRange(0, 0);
+plain.background(scene);
+plain.object(panel);
+assert(!plain.depth.some(Boolean));
+geo.setDrawRange(0, 6);
+panel.position.set(0, 0, 0);
+panel.rotation.set(0, 0, 0);
+panel.material.map = map;
+panel.material.color.set(0xffffff);
+panel.material.depthWrite = false;
+light = [213, 121, 83, 128];
+map.needsUpdate = true;
+render.backgroundKey = '';
+render.project(scene, camera);
+render.background(scene);
+render.object(panel);
+assert.deepEqual(center(), [112, 71, 62, 255]);
+assert.equal(render.depth[middle], 0);
+console.log('PASS. Tiled lighting, negative UVs, partial batches and translucent decals.');
