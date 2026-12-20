@@ -1,6 +1,6 @@
 import { createBaker } from './geometry.js?v=bell1';
 import { makePeople, pose } from './people.js?v=bell1';
-import { decorate } from './town.js?v=bell1';
+import { decorate } from './town.js?v=bell2';
 
 export function theatre(T, scene, jumpHeight) {
   const bake = createBaker(T),
@@ -148,7 +148,7 @@ export function theatre(T, scene, jumpHeight) {
     );
     for (let i = 0; i < 3; i++) {
       const h = 0.48 + i * 0.13;
-      const b = cyl(0.066, h, colors.green, (i - 1) * 0.12, 0.37 + h / 2, 0, g);
+      cyl(0.066, h, colors.green, (i - 1) * 0.12, 0.37 + h / 2, 0, g);
       const cut = cyl(0.057, 0.015, colors.tatami, (i - 1) * 0.12, 0.37 + h, 0, g);
       cut.rotation.z = 0.25;
     }
@@ -416,7 +416,8 @@ export function theatre(T, scene, jumpHeight) {
   }
 
   let ground = 0,
-    tatami = false;
+    tatami = false,
+    poseKey = '';
   function dispose() {
     const remove = (node) => {
       if (node.userData.joint) return; // costume buffers are shared
@@ -458,10 +459,12 @@ export function theatre(T, scene, jumpHeight) {
     place(0, -1, 0, false);
   }
   function place(h, u, breath, cheer) {
+    poseKey = [h, u, breath, cheer].join('/');
     pose(player, ground, h, u, breath);
     for (let k = 0; k < npcs.length; k++) {
       const guest = npcs[k];
       const floorHeight = guest.root.position.z > -3.5 && tatami ? 0.0265 : ground;
+      guest.floor = floorHeight;
       const s = cheer ? 0.3 + k * 0.035 : 0;
       const y = cheer ? jumpHeight(s) : 0;
       pose(guest, floorHeight, y, cheer ? s / 0.6 : -1, breath * (k % 2 ? -0.66 : 0.57));
@@ -469,6 +472,16 @@ export function theatre(T, scene, jumpHeight) {
   }
   return {
     player,
+    key,
+    get guests() {
+      return npcs;
+    },
+    get poseKey() {
+      return poseKey;
+    },
+    get set() {
+      return stageRoot;
+    },
     build,
     place,
     get ground() {

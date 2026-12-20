@@ -145,5 +145,5 @@ export function celebration(T, scene) {
       fireworks.material.opacity = Math.min(1, Math.max(0, (1.65 - t) * 2.3));
     }
   }
-  return { clear, jump, burst, shadow };
+  return { clear, jump, burst, shadow, spot, group };
 }

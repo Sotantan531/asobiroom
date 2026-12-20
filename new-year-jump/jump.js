@@ -11,12 +11,15 @@ import {
   groupedTitles,
   allTitles,
 } from './rules.js?v=bell1';
-import { theatre } from './stage.js?v=bell1';
+import { theatre } from './stage.js?v=bell2';
 import { createSound } from './sound.js?v=bell1';
-import { celebration } from './celebration.js?v=bell1';
+import { celebration } from './celebration.js?v=bell2';
+import { SoftwareTheatre } from './software.js?v=bell2';
 
 try {
-  const T = await import('https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js');
+  const T = await import('https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js').catch(
+    () => import('../billiards/vendor/three.module.min.js'),
+  );
   const $ = (id) => document.getElementById(id);
   const app = $('app'),
     reduce = matchMedia('(prefers-reduced-motion: reduce)');
@@ -122,21 +125,57 @@ try {
     }
     lastClock = s;
   }
-  const renderer = new T.WebGLRenderer({
-    canvas: $('view'),
-    antialias: !matchMedia('(pointer:coarse)').matches,
-    powerPreference: 'high-performance',
-  });
-  renderer.outputColorSpace = T.SRGBColorSpace;
-  renderer.toneMapping = T.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.22;
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.autoUpdate = false;
-  renderer.shadowMap.type = T.PCFSoftShadowMap;
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(42, 1, 0.05, 180);
   const stage = theatre(T, scene, jumpHeight);
   const effects = celebration(T, scene);
+  let renderer;
+  function useSoftware() {
+    // WebGL and 2D contexts cannot share a canvas. Keep the live scene,
+    // audio, input timestamps and progress when switching surfaces.
+    const old = $('view'),
+      canvas = old.cloneNode(false);
+    const next = new SoftwareTheatre(T, canvas, stage, effects);
+    renderer?.dispose();
+    old.replaceWith(canvas);
+    renderer = next;
+  }
+  function useGPU() {
+    const canvas = $('view');
+    const options = {
+      antialias: !matchMedia('(pointer:coarse)').matches,
+      powerPreference: 'high-performance',
+    };
+    const context = canvas.getContext('webgl2', options);
+    if (!context) return useSoftware();
+    renderer = new T.WebGLRenderer({ canvas, context, ...options });
+    renderer.outputColorSpace = T.SRGBColorSpace;
+    renderer.toneMapping = T.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.22;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.type = T.PCFSoftShadowMap;
+    canvas.addEventListener(
+      'webglcontextlost',
+      (e) => {
+        e.preventDefault();
+        if (canvas === renderer.domElement) recover();
+      },
+      { once: true },
+    );
+  }
+  try {
+    useGPU();
+  } catch {
+    useSoftware();
+  }
+  function recover() {
+    useSoftware();
+    resize();
+  }
+  function relight() {
+    if (renderer.shadowMap) renderer.shadowMap.needsUpdate = true;
+  }
   const width = () => Math.max(1, app.clientWidth);
   const height = () => Math.max(1, app.clientHeight);
   function frameScene() {
@@ -195,14 +234,36 @@ try {
     camera.projectionMatrix.elements[9] = 2 * f.y - 1;
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
   }
+  function paintScene(zoom, orbit, cheer) {
+    if (renderer.isWebGLRenderer) {
+      // A lost context takes effect immediately. The event can arrive after
+      // our next rAF, in particular on first use of the firework shaders.
+      const gl = renderer.getContext();
+      if (!gl.isContextLost()) {
+        aimCamera(zoom, orbit);
+        try {
+          renderer.render(scene, camera);
+          return;
+        } catch (error) {
+          if (!gl.isContextLost()) throw error;
+        }
+      }
+      recover();
+    }
+    aimCamera(0, 0);
+    renderer.focus(framing, zoom, cheer);
+    renderer.render(scene, camera);
+  }
   function resize() {
     const w = width(),
       h = height();
     const scale = Math.min(devicePixelRatio, 1.6, Math.sqrt(3500000 / (w * h)));
-    if (renderer.getPixelRatio() !== scale) renderer.setPixelRatio(scale);
-    const canvas = renderer.domElement;
-    if (canvas.width !== Math.floor(w * scale) || canvas.height !== Math.floor(h * scale))
-      renderer.setSize(w, h, false);
+    if (renderer.isWebGLRenderer) {
+      if (renderer.getPixelRatio() !== scale) renderer.setPixelRatio(scale);
+      const canvas = renderer.domElement;
+      if (canvas.width !== Math.floor(w * scale) || canvas.height !== Math.floor(h * scale))
+        renderer.setSize(w, h, false);
+    } else renderer.setSize(w, h);
     if (snow.width !== w || snow.height !== h) {
       snow.width = w;
       snow.height = h;
@@ -239,7 +300,7 @@ try {
     $('flag').className = '';
     best();
     show('menu');
-    renderer.shadowMap.needsUpdate = true;
+    relight();
     if (wasBook && bookOpener) bookOpener.focus({ preventScroll: true });
   }
   function start() {
@@ -258,13 +319,13 @@ try {
     $('stage').textContent = 'STAGE ' + String(stageId + 1).padStart(2, '0') + ' / ' + STAGES[stageId];
     show('');
     stage.build(stageId);
-    renderer.shadowMap.needsUpdate = true;
+    relight();
     jumped = null;
     result = null;
     landed = false;
   }
   function beginClock() {
-    // Preparatory WebGL upload and material compilation are outside the game clock.
+    // Finish the first draw, shader compilation or CPU scenery cache before starting the clock.
     state = 'running';
     app.dataset.phase = state;
     $('clock').hidden = false;
@@ -326,7 +387,7 @@ try {
     $('flag').textContent = result.ms === 0 ? 'チート使いました？' : 'HAPPY NEW YEAR!';
     endAt = now + 1650;
     audio.midnight(result.ms <= 49);
-    renderer.shadowMap.needsUpdate = true;
+    relight();
   }
   function finish() {
     if (state !== 'celebrate' && state !== 'failed') return;
@@ -370,7 +431,7 @@ try {
     $('resultCard').classList.toggle('success', result.ok);
     show('end');
     $('retry').focus({ preventScroll: true });
-    renderer.shadowMap.needsUpdate = true;
+    relight();
   }
   $('start').onclick = start;
   $('retry').onclick = start;
@@ -525,7 +586,7 @@ try {
         paint ||= progress < 1.45;
         // Always paint one last planted pose even on a slow device.
         if (progress >= 1.45 && previous - zeroAt - jumped < 1.45 * AIR_MS) paint = true;
-        if (paint) renderer.shadowMap.needsUpdate = true;
+        if (paint) relight();
         if (!still) zoom = 0.026 * Math.sin(Math.PI * clamp(progress, 0, 1));
       }
     } else if (state === 'celebrate' || (state === 'end' && result?.ok)) {
@@ -546,8 +607,7 @@ try {
     if (paint) {
       stage.place(h, progress, breath, cheer);
       effects.shadow(stage.ground, h);
-      aimCamera(zoom, orbit);
-      renderer.render(scene, camera);
+      paintScene(zoom, orbit, cheer);
       previous = now;
       dirty = false;
     }
@@ -576,16 +636,6 @@ try {
   reduce.addEventListener('change', () => {
     effects.clear();
     refresh();
-  });
-  $('view').addEventListener('webglcontextlost', (e) => {
-    e.preventDefault();
-    hide();
-    $('error').hidden = false;
-  });
-  $('view').addEventListener('webglcontextrestored', () => {
-    $('error').hidden = true;
-    renderer.shadowMap.needsUpdate = true;
-    resize();
   });
   stage.build(1);
   menu();

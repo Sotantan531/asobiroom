@@ -311,6 +311,7 @@ export function decorate(stage, kit) {
     const globe = mesh(g, surface, -9.86, 4.05, -25);
     globe.userData.packed = true;
     globe.userData.own = true;
+    globe.userData.globe = true;
     globe.castShadow = false;
     for (let i = 0; i < 21; i++) {
       const x = -23 + i * 2.44;
