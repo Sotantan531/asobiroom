@@ -4,16 +4,22 @@ export function createSound(toggle) {
   const key = 'new-year-jump-sound';
   let ctx,
     bus,
+    music,
     enabled = true;
   try {
     enabled = localStorage.getItem(key) !== 'off';
   } catch {}
   function stop() {
     if (!bus) return;
-    const old = bus;
+    const old = bus,
+      song = music;
     bus = null;
     old.gain.setTargetAtTime(0, ctx.currentTime, 0.012);
-    setTimeout(() => old.disconnect(), 100);
+    song.gain.setTargetAtTime(0, ctx.currentTime, 0.012);
+    setTimeout(() => {
+      old.disconnect();
+      song.disconnect();
+    }, 100);
   }
   function open() {
     if (!enabled || document.hidden) return false;
@@ -23,14 +29,17 @@ export function createSound(toggle) {
       if (!bus) {
         bus = ctx.createGain();
         bus.gain.value = 0.66;
-        bus.connect(ctx.destination);
+        music = ctx.createGain();
+        music.gain.value = 0.66;
+        bus.connect(globalThis.AsobiRoom?.output(ctx, 'effects') ?? ctx.destination);
+        music.connect(globalThis.AsobiRoom?.output(ctx, 'music') ?? ctx.destination);
       }
       return true;
     } catch {
       return false;
     }
   }
-  function tone(hz, duration, amount, delay = 0, type = 'sine', end = hz) {
+  function tone(hz, duration, amount, delay = 0, type = 'sine', end = hz, target = bus) {
     const time = ctx.currentTime + delay;
     const node = ctx.createOscillator(),
       gain = ctx.createGain();
@@ -40,14 +49,14 @@ export function createSound(toggle) {
     gain.gain.setValueAtTime(0.0001, time);
     gain.gain.exponentialRampToValueAtTime(amount, time + 0.006);
     gain.gain.exponentialRampToValueAtTime(0.0001, time + duration);
-    node.connect(gain).connect(bus);
+    node.connect(gain).connect(target);
     node.start(time);
     node.stop(time + duration + 0.01);
   }
-  function string(hz, delay, vol = 0.088, len = 0.86) {
-    tone(hz, len, vol, delay, 'triangle', hz * 0.996);
-    tone(hz * 2, len * 0.59, vol * 0.44, delay);
-    tone(hz * 3.009, len * 0.24, vol * 0.26, delay);
+  function string(hz, delay, vol = 0.088, len = 0.86, target = bus) {
+    tone(hz, len, vol, delay, 'triangle', hz * 0.996, target);
+    tone(hz * 2, len * 0.59, vol * 0.44, delay, 'sine', hz * 1.995, target);
+    tone(hz * 3.009, len * 0.24, vol * 0.26, delay, 'sine', hz * 3.009, target);
   }
   function sync() {
     toggle.textContent = enabled ? '♪ 音ON' : '♪ 音OFF';
@@ -82,7 +91,7 @@ export function createSound(toggle) {
         [2.16, 440],
         [2.24, 659.26],
       ])
-        string(n, t, 0.068, 0.72);
+        string(n, t, 0.068, 0.72, music);
     },
     launch() {
       stop();
@@ -103,7 +112,9 @@ export function createSound(toggle) {
         [6.29, 0.041, 0.21],
       ])
         tone(146.83 * r, tail, amp);
-      [293.66, 440, 587.33, 739.99, 880, 1174.66].forEach((n, i) => string(n, 0.079 + i * 0.078, 0.095, 1.14));
+      [293.66, 440, 587.33, 739.99, 880, 1174.66].forEach((n, i) =>
+        string(n, 0.079 + i * 0.078, 0.095, 1.14, music),
+      );
       if (near)
         for (const [t, n] of [
           [0.45, 1318.51],

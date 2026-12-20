@@ -1,3 +1,4 @@
+const playClock = globalThis.AsobiRoom?.clock ?? globalThis;
 import {
   STAGES,
   AIR_MS,
@@ -212,6 +213,11 @@ try {
         distance = menu ? 4.46 : 4.97;
       }
     }
+    if (state === 'review') {
+      x = short ? 0.29 : 0.5;
+      y = portrait ? 0.445 : 0.5;
+      distance = portrait ? 6.9 : short ? 8.8 : 5.8;
+    }
     framing = {
       x,
       y,
@@ -273,8 +279,8 @@ try {
     refresh();
   }
   function show(screen) {
-    for (const id of ['menu', 'end', 'book']) $(id).hidden = id !== screen;
-    $('menuBtn').hidden = ['menu', 'end', 'book'].includes(screen);
+    for (const id of ['menu', 'end', 'book', 'review']) $(id).hidden = id !== screen;
+    $('menuBtn').hidden = ['menu', 'end', 'book', 'review'].includes(screen);
     snow.hidden = stageId !== 5 || !!screen;
     $('jump').hidden = !!screen || state === 'preparing';
     $('clock').hidden = !!screen || state === 'preparing';
@@ -332,7 +338,7 @@ try {
     $('jump').disabled = false;
     $('jump').hidden = false;
     $('jump').focus({ preventScroll: true });
-    startAt = performance.now();
+    startAt = playClock.performance.now();
     nextSnow = 0;
     if (!snow.hidden) snowfall(0);
     zeroAt = startAt + 8000 + Math.floor(Math.random() * 4001);
@@ -342,9 +348,10 @@ try {
   }
   function jump(e) {
     if (state !== 'running' || jumped !== null) return;
-    const now = performance.now();
+    const now = playClock.performance.now();
     // Use the browser's monotonic input timestamp even if a draw delayed dispatch.
-    const t = e?.timeStamp > startAt && e.timeStamp <= now ? e.timeStamp : now;
+    const stamp = e && (playClock.stamp?.(e.timeStamp) ?? e.timeStamp);
+    const t = stamp > startAt && stamp <= now ? stamp : now;
     if (t - zeroAt >= TIMEOUT_MS) {
       noJump(now);
       refresh();
@@ -394,6 +401,7 @@ try {
     state = 'end';
     effects.clear();
     $('flag').textContent = '';
+    $('watch').hidden = jumped === null;
     const before = data.titles.length;
     const pb = result.ok && (data.best === null || result.ms < data.best);
     register(data, result, stageId, jumped);
@@ -433,6 +441,83 @@ try {
     $('retry').focus({ preventScroll: true });
     relight();
   }
+  // Replay is evaluated analytically on the original arc. It cannot call
+  // finish(), draw a new venue, register another attempt or affect scoring.
+  const scrub = $('scrub');
+  let filmAt = 0,
+    filmStart = 0,
+    running = false,
+    flashed = false;
+  function setRunning(value) {
+    running = value;
+    filmStart = playClock.performance.now() - filmAt * 4;
+    $('runFilm').textContent = running ? '一時停止' : filmAt >= +scrub.max ? 'もう一度' : '再生';
+    refresh();
+  }
+  function closeFilm() {
+    if (state !== 'review') return;
+    running = false;
+    state = 'end';
+    effects.clear();
+    show('end');
+    $('watch').focus({ preventScroll: true });
+    relight();
+  }
+  $('watch').onclick = () => {
+    if (jumped === null || state !== 'end') return;
+    state = 'review';
+    show('review');
+    filmAt = reduce.matches ? clamp(-jumped, 0, AIR_MS) : +scrub.min;
+    const between = -jumped >= +scrub.min && -jumped <= +scrub.max;
+    $('newYearMark').hidden = !between;
+    $('goZero').textContent = between ? '年越しの瞬間' : '頂点を見る';
+    $('newYearMark').style.left = clamp((-jumped - +scrub.min) / (+scrub.max - +scrub.min), 0, 1) * 100 + '%';
+    flashed = false;
+    setRunning(!reduce.matches);
+    $('runFilm').focus({ preventScroll: true });
+  };
+  $('closeFilm').onclick = closeFilm;
+  $('runFilm').onclick = () => {
+    if (!running && filmAt >= +scrub.max) {
+      filmAt = +scrub.min;
+      flashed = false;
+    }
+    setRunning(!running);
+  };
+  $('goZero').onclick = () => {
+    filmAt = $('newYearMark').hidden ? AIR_MS / 2 : -jumped;
+    setRunning(false);
+  };
+  scrub.oninput = () => {
+    filmAt = +scrub.value;
+    setRunning(false);
+  };
+  function showFrame(now) {
+    if (running) {
+      filmAt = Math.min(+scrub.max, (now - filmStart) / 4);
+      if (filmAt >= +scrub.max) setRunning(false);
+    }
+    const relative = jumped + filmAt;
+    const lift = jumpHeight(filmAt / 1000);
+    scrub.value = String(Math.round(filmAt));
+    scrub.setAttribute('aria-valuetext', Math.round(filmAt) + 'ミリ秒');
+    $('reviewLift').textContent = '高さ ' + (lift * 100).toFixed(1) + ' cm';
+    $('reviewClock').textContent = timeText(relative);
+    $('reviewMoment').textContent =
+      Math.abs(relative) < 0.5
+        ? '年越しの瞬間'
+        : '年越し' + (relative < 0 ? 'まで ' : 'から ') + (Math.abs(relative) / 1000).toFixed(3) + ' 秒';
+    if (result.ok && relative >= 0 && !reduce.matches) {
+      effects.burst(relative / 430, stage.ground, stageId, result.ms <= 49);
+      if (!flashed && running) {
+        audio.page();
+        flashed = true;
+      }
+    } else effects.clear();
+    relight();
+    return lift;
+  }
+  globalThis.AsobiRoom?.connect({ active: () => !['menu', 'end', 'book'].includes(state) });
   $('start').onclick = start;
   $('retry').onclick = start;
   $('back').onclick = menu;
@@ -448,7 +533,8 @@ try {
   addEventListener('keydown', (e) => {
     if (e.altKey || e.metaKey || e.ctrlKey || e.isComposing) return;
     if (e.code === 'Escape' && state !== 'menu') {
-      menu();
+      if (state === 'review') closeFilm();
+      else menu();
       return;
     }
     if (e.code === 'Space' && ['running', 'airborne', 'failed', 'celebrate'].includes(state)) {
@@ -537,11 +623,11 @@ try {
 
   function refresh() {
     dirty = true;
-    clearTimeout(resumeTimer);
-    if (!frameId && !document.hidden) frameId = requestAnimationFrame(animate);
+    playClock.clearTimeout(resumeTimer);
+    if (!frameId && !document.hidden) frameId = playClock.requestAnimationFrame(animate);
   }
   function animate() {
-    const now = performance.now();
+    const now = playClock.performance.now();
     let paint = dirty,
       h = 0,
       progress = -1,
@@ -573,6 +659,12 @@ try {
       cheer = true;
       if (state === 'menu') effects.burst(0.408, stage.ground, 0, false);
       else effects.clear();
+    } else if (state === 'review') {
+      h = showFrame(now);
+      progress = filmAt / AIR_MS;
+      cheer = result.ok && filmAt >= -jumped;
+      paint = true;
+      if (!still) orbit = 0.26 * (clamp(progress, 0, 1) - 0.5);
     } else if (state === 'airborne' || state === 'failed') {
       if (jumped !== null) {
         progress = (age * 1000) / AIR_MS;
@@ -613,17 +705,18 @@ try {
     }
     if (state === 'preparing') beginClock();
     frameId = 0;
-    if (document.hidden || ['menu', 'end', 'book'].includes(state)) return;
+    if (document.hidden || (state === 'review' && !running) || ['menu', 'end', 'book'].includes(state)) return;
     if (state === 'running' && now - startAt >= 4200 && (still || snow.hidden)) {
       // Only the input event, a resize or the existing timeout needs to wake us.
-      resumeTimer = setTimeout(refresh, Math.max(0, zeroAt + TIMEOUT_MS - performance.now()));
-    } else frameId = requestAnimationFrame(animate);
+      resumeTimer = playClock.setTimeout(refresh, Math.max(0, zeroAt + TIMEOUT_MS - playClock.performance.now()));
+    } else frameId = playClock.requestAnimationFrame(animate);
   }
 
   function hide() {
-    if (['preparing', 'running', 'airborne'].includes(state)) menu();
-    clearTimeout(resumeTimer);
-    cancelAnimationFrame(frameId);
+    if (state === 'review') setRunning(false);
+    if (!playClock.paused && ['preparing', 'running', 'airborne'].includes(state)) menu();
+    playClock.clearTimeout(resumeTimer);
+    playClock.cancelAnimationFrame(frameId);
     frameId = 0;
     audio.suspend();
   }

@@ -21,7 +21,11 @@
     <link rel="stylesheet" href="/asobi-brand.css?v=45282e8502f0" />
     <link rel="stylesheet" href="./jump.css?v=bell1" />
     <script type="module" src="./jump.js?v=bell2"></script>
-  </head>
+  <link rel="stylesheet" href="/asobi-stage.css?v=room1">
+<script src="/asobi-runtime.js?v=room1" data-game="new-year-jump"></script>
+<script defer src="/asobi-guides.js?v=room1"></script>
+<script defer src="/asobi-controls.js?v=room1"></script>
+</head>
   <body>
     <main id="app" data-phase="menu">
       <canvas id="view" aria-label="年越し会場の3D映像"></canvas>
@@ -33,12 +37,12 @@
           <img src="/icon-192.png" width="28" height="28" alt="" />
           <span>asobiroom</span>
         </a>
-        <div id="stage" class="stage"></div>
         <nav>
           <button id="sound" aria-pressed="false">♪ 音ON</button>
           <button id="menuBtn" hidden>メニュー</button>
         </nav>
       </header>
+      <div id="stage" class="stage"></div>
       <div id="clock" class="clock" role="img" aria-label="現在時刻" hidden>
         <svg id="digits" viewBox="0 0 406 62" aria-hidden="true"></svg>
       </div>
@@ -69,7 +73,7 @@
             <div id="verdict" class="tag"></div>
             <h2 id="title"></h2>
             <div class="timing"><small>頂点とのずれ</small><strong id="errorTime"></strong></div>
-            <div class="arc">
+            <button class="arc" id="watch" aria-label="ジャンプをスロー再生する">
               <svg viewBox="0 0 320 68" aria-hidden="true">
                 <path d="M9 58H311" stroke="#62718b" />
                 <path d="M160 5V61" stroke="#ffc96e" stroke-dasharray="2 3" stroke-width="2" />
@@ -90,7 +94,8 @@
                 />
                 <circle id="mark" r="5" fill="currentColor" stroke="#fff" stroke-width="2" />
               </svg>
-            </div>
+              <span>▶ スローで見る</span>
+            </button>
             <p id="direction"></p>
             <div class="metrics">
               <div><small>年越しの高さ</small><b id="height"></b></div>
@@ -106,6 +111,24 @@
               <button id="back">メニュー</button>
             </div>
             <p id="copyText" role="status"></p>
+          </div>
+        </div>
+      </section>
+      <section id="review" aria-label="ジャンプのスロー再生" hidden>
+        <div class="review-head">
+          <span>REPLAY　×0.25</span>
+          <output id="reviewClock"></output>
+        </div>
+        <div class="review-panel">
+          <div class="review-readout"><strong id="reviewMoment"></strong><span id="reviewLift"></span></div>
+          <div class="review-line">
+            <i id="newYearMark" aria-hidden="true"></i>
+            <input type="range" id="scrub" aria-label="離陸からの時間" min="-120" max="760" step="1" value="-120" />
+          </div>
+          <div class="review-actions">
+            <button id="runFilm">一時停止</button>
+            <button id="goZero">年越しの瞬間</button>
+            <button id="closeFilm">結果に戻る</button>
           </div>
         </div>
       </section>
