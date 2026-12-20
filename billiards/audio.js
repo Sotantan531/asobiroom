@@ -1,3 +1,4 @@
+const playClock = globalThis.AsobiRoom?.clock ?? globalThis;
 // Original electric-piano voicings. SFX and the rhythm section share a
 // musical key and one Web Audio clock. No network assets or game RNG.
 const chords = [
@@ -38,8 +39,8 @@ export class PoolAudio {
       const ctx = this.ctx;
       this.bgm = ctx.createGain();
       this.fx = ctx.createGain();
-      this.fx.connect(ctx.destination);
-      this.bgm.connect(ctx.destination);
+      this.fx.connect(globalThis.AsobiRoom?.output(ctx, 'effects') ?? ctx.destination);
+      this.bgm.connect(globalThis.AsobiRoom?.output(ctx, 'music') ?? ctx.destination);
       this.bgm.gain.value = +this.musicOn;
       this.fx.gain.value = +this.sfxOn;
       this.noise = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.16), ctx.sampleRate);
@@ -65,7 +66,7 @@ export class PoolAudio {
   sync() {
     if (!this.ctx) return;
     if (!this.musicOn || document.hidden) {
-      clearTimeout(this.timer);
+      playClock.clearTimeout(this.timer);
       this.timer = 0;
     }
     const t = this.ctx.currentTime;
@@ -75,7 +76,7 @@ export class PoolAudio {
     else this.unlock();
   }
   pause() {
-    clearTimeout(this.timer);
+    playClock.clearTimeout(this.timer);
     this.timer = 0;
     this.ctx?.suspend().catch(() => {});
   }
@@ -100,7 +101,7 @@ export class PoolAudio {
       for (const step of [1, 2.66, 3]) this.brush(t + step * beat, 0.094, 0.012, 4200, this.bgm);
       this.next += 4 * beat;
     }
-    this.timer = setTimeout(
+    this.timer = playClock.setTimeout(
       () => {
         this.timer = 0;
         if (this.musicOn && !document.hidden) this.music();

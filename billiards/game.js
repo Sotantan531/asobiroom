@@ -1,9 +1,10 @@
+const playClock = globalThis.AsobiRoom?.clock ?? globalThis;
 import { BilliardsPhysics, POCKETS, TABLE } from './physics.js?v=20261220';
 import { MatchRules } from './rules.js';
-import { PoolAudio } from './audio.js?v=20261220';
+import { PoolAudio } from './audio.js?v=20261220room';
 import { cpuPlan, choosePocketForBall, targetCueAngle } from './planner.js?v=20261220';
 import { ShotFilm } from './motion.js?v=20261220';
-import { controls } from './controls.js?v=20261220';
+import { controls } from './controls.js?v=20261220room';
 import { PoolView } from './view.js?v=20261220b';
 import {
   $,
@@ -114,12 +115,12 @@ function place(x, y) {
   info('手球を配置しました。左右にドラッグして狙います。');
 }
 function info(text, seconds = 2.55) {
-  clearTimeout(notice);
+  playClock.clearTimeout(notice);
   $('statusMessage').textContent = text;
-  if (seconds) notice = setTimeout(status, seconds * 1000);
+  if (seconds) notice = playClock.setTimeout(status, seconds * 1000);
 }
 function status() {
-  clearTimeout(notice);
+  playClock.clearTimeout(notice);
   if (phase === 'title') return;
   const active = online?.active && online.seat === rules.turn ? 'あなた' : player(rules.turn);
   let heading = active + 'の番';
@@ -203,7 +204,7 @@ function reset() {
   controller.cancel();
   for (const id of ['coinOverlay', 'endOverlay', 'pauseOverlay', 'rulesOverlay']) $(id).close();
   window.asobiShare?.remove($('endDetail'));
-  clearTimeout(notice);
+  playClock.clearTimeout(notice);
   replay = cpu = stroke = coin = call = null;
   onlineShot = -1;
   waiting = false;
@@ -496,10 +497,10 @@ function lobby() {
 // All match clocks stop when a local dialog opens. The authoritative
 // multiplayer clock is independent and reconciles each final state.
 function wake() {
-  if (!frame && !document.hidden && !paused()) frame = requestAnimationFrame(paint);
+  if (!frame && !document.hidden && !paused()) frame = playClock.requestAnimationFrame(paint);
 }
 function sleep() {
-  cancelAnimationFrame(frame);
+  playClock.cancelAnimationFrame(frame);
   frame = previous = 0;
   controller.cancel();
 }
@@ -667,3 +668,9 @@ addEventListener('pageshow', (e) => {
 preferences(audio);
 catalog();
 title();
+
+globalThis.AsobiRoom?.connect({
+  active: () => phase === 'game' || !!coin || !!replay,
+  online: () => !!online?.active && online.started && phase !== 'end',
+});
+document.addEventListener('asobi:menuopen', controller.cancel);

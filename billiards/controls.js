@@ -1,3 +1,4 @@
+const playClock = globalThis.AsobiRoom?.clock ?? globalThis;
 // One captured gesture at a time. A lost finger, interrupted drag or
 // rotation cancels the pull instead of accidentally firing the cue.
 export function controls(game) {
@@ -10,7 +11,7 @@ export function controls(game) {
   function cancel() {
     const g = gesture;
     gesture = null;
-    clearInterval(timer);
+    playClock.clearInterval(timer);
     timer = 0;
     if (!g) return;
     if (g.node === track) {
@@ -67,7 +68,7 @@ export function controls(game) {
     const step = (fine) => game.aim(dir * (fine ? 0.002 : 0.012));
     bind(button, (e) => {
       step(e.shiftKey);
-      timer = setInterval(() => {
+      timer = playClock.setInterval(() => {
         if (game.allowed()) step(e.shiftKey);
         else cancel();
       }, 65);
