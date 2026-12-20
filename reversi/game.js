@@ -1,7 +1,8 @@
+const playClock = globalThis.AsobiRoom?.clock ?? globalThis;
 import { initial, legal, flips, move, counts, levelLabel, choose } from './rules.js?v=20261220';
 import { coord, sideName, sequence } from './motion.js?v=20261220';
-import { createViewer } from './viewer.js?v=20261220b';
-import { createSound } from './sound.js?v=20261220';
+import { createViewer } from './viewer.js?v=20261220room';
+import { createSound } from './sound.js?v=20261220room';
 import { online } from './online.js?v=20261220';
 
 const $ = (id) => document.getElementById(id);
@@ -145,7 +146,7 @@ function update() {
 }
 function cancelThink() {
   epoch++;
-  clearTimeout(timer);
+  playClock.clearTimeout(timer);
   timer = 0;
   if (worker) {
     worker.terminate();
@@ -154,10 +155,10 @@ function cancelThink() {
 }
 function think() {
   if (!active() || busy || mode !== 'cpu' || turn === player || document.hidden) return;
-  clearTimeout(timer);
+  playClock.clearTimeout(timer);
   const id = ++epoch;
   const valid = () => epoch === id && active() && !busy && mode === 'cpu' && turn !== player && !document.hidden;
-  timer = setTimeout(() => {
+  timer = playClock.setTimeout(() => {
     if (!valid()) return;
     const sync = () => {
       if (!valid()) return;
@@ -166,13 +167,21 @@ function think() {
     };
     try {
       worker ??= new Worker(new URL('./opponent.js?v=20261220', import.meta.url), { type: 'module' });
-      worker.onmessage = ({ data }) => {
+      worker.onmessage = function receive({ data }) {
+        if (playClock.paused) {
+          timer = playClock.setTimeout(() => receive({ data }), 0);
+          return;
+        }
         if (!valid() || data.id !== id) return;
         if (Number.isInteger(data.i) && flips(board, data.i, turn).length) place(data.i);
         else sync();
       };
-      worker.onerror = (e) => {
+      worker.onerror = function unavailable(e) {
         e.preventDefault();
+        if (playClock.paused) {
+          timer = playClock.setTimeout(() => unavailable(e), 0);
+          return;
+        }
         if (!valid()) return;
         worker?.terminate();
         worker = null;
@@ -715,3 +724,15 @@ addEventListener('pagehide', (e) => {
 preferences();
 refreshMode();
 $('start').disabled = false;
+
+globalThis.AsobiRoom?.connect({
+  active: () => running || replaying,
+  online: () => (mode === 'online' && running) || document.body.dataset.page === 'netPanel',
+});
+document.addEventListener('asobi:menuopen', () => {
+  if (!pointer) return;
+  const { id } = pointer;
+  pointer = null;
+  if (host.hasPointerCapture(id)) host.releasePointerCapture(id);
+  aim(-1);
+});

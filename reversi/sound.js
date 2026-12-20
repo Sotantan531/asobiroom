@@ -21,7 +21,7 @@ export function createSound(button) {
         ac = new (window.AudioContext || window.webkitAudioContext)();
         master = ac.createGain();
         master.gain.value = 0.64;
-        master.connect(ac.destination);
+        master.connect((globalThis.AsobiRoom?.output(ac, 'master') ?? ac.destination));
         impact = ac.createBuffer(1, Math.round(ac.sampleRate * 0.055), ac.sampleRate);
         const samples = impact.getChannelData(0);
         let last = 0;
@@ -43,7 +43,7 @@ export function createSound(button) {
     }
     voices.clear();
   }
-  function tone(hz, duration, amplitude, delay = 0, fall = 1, attack = 0.003) {
+  function tone(hz, duration, amplitude, delay = 0, fall = 1, attack = 0.003, role = 'effects') {
     if (!ac || !master || muted || document.hidden || voices.size >= 36) return;
     const node = hz ? ac.createOscillator() : ac.createBufferSource(),
       gain = ac.createGain(),
@@ -56,7 +56,7 @@ export function createSound(button) {
     gain.gain.linearRampToValueAtTime(amplitude, t + attack);
     gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
     node.connect(gain);
-    gain.connect(master);
+    gain.connect(globalThis.AsobiRoom?.output(ac, role, master) ?? master);
     voices.add(node);
     node.onended = () => {
       voices.delete(node);
@@ -67,10 +67,17 @@ export function createSound(button) {
     node.stop(t + duration + 0.01);
   }
   function pluck(hz, at = 0, gain = 0.095, duration = 0.64) {
-    tone(hz, duration, gain, at);
-    tone(hz * 2.008, duration * 0.59, gain * 0.32, at);
+    tone(hz, duration, gain, at, 1, 0.003, 'music');
+    tone(hz * 2.008, duration * 0.59, gain * 0.32, at, 1, 0.003, 'music');
   }
+  // Black and white answer one another. The bass arrives first so the
+  // notes of each flipping wave can ring above it.
+  const roots = [110, 164.81, 138.59, 123.47, 164.81, 138.59, 123.47, 110];
+  let step = 0;
   function place(side) {
+    const root = roots[step++ % roots.length];
+    tone(root, 0.93, 0.091, 0, 1, 0.044, 'music');
+    tone(root * (side === 1 ? 1.5 : 2), 0.57, 0.047, 0.096, 1, 0.03, 'music');
     tone(0, 0.046, 0.18);
     tone(side === 1 ? 310 : 392, 0.145, 0.28, 0, 0.78);
     tone(side === 1 ? 848 : 1010, 0.073, 0.096, 0.001, 0.83);
@@ -86,6 +93,7 @@ export function createSound(button) {
     }
   }
   function phrase(kind) {
+    if (kind === 'start') step = 0;
     if (kind === 'invalid') {
       tone(150, 0.13, 0.091, 0, 0.64);
       return;

@@ -1,3 +1,4 @@
+const playClock = globalThis.AsobiRoom?.clock ?? globalThis;
 import { boardContext } from '../asobi-board.js?v=1';
 import { projection, smooth } from './motion.js?v=20261220';
 import { surface, makeFrame, makeFelt } from './surface.js?v=20261220';
@@ -31,7 +32,7 @@ export function createViewer(board) {
     changed = 0,
     rate = 1;
   function request() {
-    if (!raf && !destroyed && !document.hidden) raf = requestAnimationFrame(frame);
+    if (!raf && !destroyed && !document.hidden) raf = playClock.requestAnimationFrame(frame);
   }
   function invalidate() {
     dirty = true;
@@ -88,7 +89,7 @@ export function createViewer(board) {
     const turn = style === 'title' ? -0.217 : 0;
     if (!immediate && !reduced.matches && (pitch !== target || yaw !== turn)) {
       angle = {
-        start: performance.now(),
+        start: playClock.performance.now(),
         from: pitch,
         pitch: target,
         y0: yaw,
@@ -115,7 +116,7 @@ export function createViewer(board) {
     rate = speed;
     board = next;
     seq = anim;
-    started = performance.now();
+    started = playClock.performance.now();
     progress = step;
     complete = done;
     end = 0;
@@ -132,17 +133,17 @@ export function createViewer(board) {
   }
   function finale() {
     if (!reduced.matches) {
-      end = performance.now();
+      end = playClock.performance.now();
       request();
     }
   }
   function visibility() {
     if (document.hidden) {
-      cancelAnimationFrame(raf);
+      playClock.cancelAnimationFrame(raf);
       raf = 0;
-      changed = performance.now();
+      changed = playClock.performance.now();
     } else {
-      if (changed && seq) started += performance.now() - changed;
+      if (changed && seq) started += playClock.performance.now() - changed;
       changed = 0;
       invalidate();
     }
@@ -151,7 +152,7 @@ export function createViewer(board) {
     destroyed = true;
     observer.disconnect();
     document.removeEventListener('visibilitychange', visibility);
-    cancelAnimationFrame(raf);
+    playClock.cancelAnimationFrame(raf);
     gpu.dispose();
     backup.release();
   }
