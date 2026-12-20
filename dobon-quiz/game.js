@@ -1,9 +1,10 @@
+const playClock = globalThis.AsobiRoom?.clock ?? globalThis;
 const el=id=>document.getElementById(id);
 const ROUND_MS=80000;
 const tiers=['簡単','ふつう','難しい'];
 const priors=[.38,.74,.86,.43,.92,.45,.62,.34,.7,.56,.82,.9,.39,.65,.46,.78,...extraQuestions.map(q=>q[2]),...addedRatings];
 let stats=[],seen=new Set(),level=0,index,round,phase='menu',count,remaining,deadline,interval,audio;
-const bgm=new window.DobonRecordedBgm(()=>audio,()=>Math.max(0,deadline-performance.now()));
+const bgm=new window.DobonRecordedBgm(()=>audio,()=>Math.max(0,deadline-playClock.performance.now()));
 let bgmMuted=false;
 try{bgmMuted=localStorage.getItem('asobiroom.dobon.bgm-muted')==='true'}catch{}
 bgm.setEnabled(!bgmMuted);
@@ -75,7 +76,7 @@ function stopEffects() {
   const bus=effectsBus;
   effectsBus=null;
   bus.gain.setTargetAtTime(0,bus.context.currentTime,.008);
-  setTimeout(()=>bus.disconnect(),80);
+  playClock.setTimeout(()=>bus.disconnect(),80);
 }
 function renderEffects() {
   el('sfxToggle').textContent=sfxMuted?'SE OFF':'SE ON';
@@ -93,7 +94,7 @@ function ping(hz,offset,length,gain,ratio=1,wave='sine') {
   if (sfxMuted || !audio || audio.state==='closed' || document.hidden) return;
   if (!effectsBus) {
     effectsBus=audio.createGain();
-    effectsBus.connect(audio.destination);
+    effectsBus.connect((globalThis.AsobiRoom?.output(audio, 'effects') ?? audio.destination));
   }
   const t=audio.currentTime+offset;
   const o=audio.createOscillator(),env=audio.createGain();
@@ -177,7 +178,7 @@ function clock() {
 }
 function tick() {
   if (!['play','judging','final'].includes(phase)) return;
-  remaining=Math.max(0,deadline-performance.now());
+  remaining=Math.max(0,deadline-playClock.performance.now());
   clock();
   bgm.setUrgent(remaining<=30000);
   // Keep the committed last answer valid during both verdict delays.
@@ -187,14 +188,14 @@ let waitId,resolveWait;
 function wait(ms) {
   return new Promise(resolve=>{
     resolveWait=resolve;
-    waitId=setTimeout(()=>{resolveWait=null;resolve()},ms);
+    waitId=playClock.setTimeout(()=>{resolveWait=null;resolve()},ms);
   });
 }
 function stopRound() {
-  clearTimeout(waitId);
+  playClock.clearTimeout(waitId);
   resolveWait?.();
   resolveWait=null;
-  clearInterval(interval);
+  playClock.clearInterval(interval);
   stopEffects();
   bgm.stop();
   clearFinale();
@@ -320,14 +321,14 @@ function start() {
   el('viewport').scrollTop=0;
   count=0;
   remaining=ROUND_MS;
-  deadline=performance.now()+remaining;
+  deadline=playClock.performance.now()+remaining;
   phase='play';
   bgm.setUrgent(false);
   bgm.start();
   displayRate();
   progress();
   clock();
-  interval=setInterval(tick,80);
+  interval=playClock.setInterval(tick,80);
 }
 function home() {
   stopRound();
@@ -355,7 +356,7 @@ el('start').onclick=async()=>{
     const previous=round;
     // Give the latest difficulty stats a chance to arrive. Pending records
     // stay queued and keep syncing even when the connection is slow.
-    await Promise.race([inFlight,new Promise(resolve=>setTimeout(resolve,600))]);
+    await Promise.race([inFlight,new Promise(resolve=>playClock.setTimeout(resolve,600))]);
     if (phase!=='end' || previous!==round) return;
   }
   start();
@@ -386,3 +387,5 @@ document.addEventListener('visibilitychange',()=>{
   }
 });
 window.addEventListener('pagehide',quiet);
+
+globalThis.AsobiRoom?.connect({active: () => !['menu','end'].includes(phase)});

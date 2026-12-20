@@ -49,7 +49,7 @@ function showFinale(kind,context){
  effect.showModal();
  retry.focus({preventScroll:true});
  if(!context||context.state!=='running')return;
- const bus=context.createGain();bus.gain.value=.11;bus.connect(context.destination);finaleBus=bus;
+ const bus=context.createGain();bus.gain.value=.11;bus.connect((globalThis.AsobiRoom?.output(context, 'effects') ?? context.destination));finaleBus=bus;
  for(const [frequency,delay,length] of theme.notes){
   const t=context.currentTime+delay;
   const osc=context.createOscillator(),env=context.createGain();
