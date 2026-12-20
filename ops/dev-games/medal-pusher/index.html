@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#171331" />
+    <meta name="robots" content="noindex,nofollow,noarchive" />
+    <title>MEDAL PUSHER | Asobiroom DEV</title>
+    <meta
+      name="description"
+      content="左右のレールを狙い、金と銀のメダルを手前に落とそう。ボール回収で2段階の抽選へ。"
+    />
+    <link rel="icon" href="/dev/refresh/icon-192.png" />
+    <link rel="stylesheet" href="/dev/refresh/asobi-stage.css?v=room1" />
+    <script
+      src="/dev/refresh/asobi-runtime.js?v=room1"
+      data-game="medal-pusher"
+      data-home="/dev/home-library/"
+      data-theme-key="asobiroom.library.dev.theme.v1"
+      data-favorite-key="asobiroom.library.dev.favorites.v1"
+      data-experimental
+    ></script>
+    <script>
+      window.AsobiGuides = {
+        'medal-pusher': [
+          'MEDAL PUSHER',
+          [
+            '左右のスライダーかレールの先をドラッグして角度を調整。ボタンか A・D キーで投入します。長押しで連続投入。',
+            '手前に落とせば銀は1枚、金は5枚が手持ちに戻ります。赤い穴に入れるとスロットが回り、当たると盤面にメダルが降ります。',
+            'ボールを手前に落とすとサテライト抽選。JPCに入れば最大300枚のジャックポット抽選に進めます。',
+          ],
+          [
+            ['view', '正面・斜め・上から見る'],
+            ['refill', '手持ちを300枚に戻す'],
+            ['finish', '成績を見て続けるか選ぶ'],
+            ['retry', '新しい台で遊ぶ'],
+            ['quit', 'タイトルへ'],
+          ],
+          '時間制限なし。無料で何度でも補充できます。購入・換金・景品はありません。',
+        ],
+      };
+    </script>
+    <script defer src="/dev/refresh/asobi-controls.js?v=room1"></script>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header><a href="/dev/home-library/">Asobiroom</a></header>
+
+    <main id="game" data-mode="menu">
+      <canvas id="room" aria-hidden="true"></canvas>
+      <div id="stage">
+        <canvas
+          id="canvas"
+          aria-label="メダルプッシャーの台。左右のレールの先をドラッグして角度を調整できます。"
+        ></canvas>
+      </div>
+      <button id="sound" hidden>音 ON</button>
+      <section id="menu">
+        <h1>
+          <span class="sr">MEDAL PUSHER</span
+          ><canvas id="logo" width="1000" height="530" aria-hidden="true"></canvas>
+        </h1>
+        <div class="startBox">
+          <p>手前に落として、めざせ大当たり！</p>
+          <button class="go" id="start" disabled>準備中…</button>
+          <p id="loadMessage" role="status">3Dの台を準備しています</p>
+          <div class="record" id="bestRow" hidden>最高回収 <strong id="best">0</strong> 枚</div>
+        </div>
+      </section>
+      <section id="play" hidden>
+        <div class="counter">
+          <div class="field earned">
+            <span><i class="badge" aria-hidden="true"></i>回収</span><strong id="score">0</strong>
+          </div>
+          <div class="field"><span>手持ち</span><strong id="left">300</strong></div>
+          <div class="field"><span>ボール</span><strong id="ballCount">0</strong></div>
+          <button id="refill" title="手持ちを300枚に戻す" aria-label="手持ちを300枚に戻す" disabled>補充</button>
+        </div>
+        <nav class="views" aria-label="台の操作">
+          <button id="view" title="視点を変える">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M2 12Q12-3 22 12Q12 27 2 12Z" />
+              <circle cx="12" cy="12" r="3.6" /></svg
+            ><span id="angle">正面</span>
+          </button>
+          <button id="finish">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 20V12H9V20M9 20V5H15V20M15 20V9H21V20Z M2 20H22" /></svg
+            >成績
+          </button>
+        </nav>
+        <div id="status" role="status"></div>
+        <canvas id="drawView" width="768" height="320" aria-label="ボールの抽選" hidden></canvas>
+        <div class="rail" id="railL">
+          <label for="aimL"><span>左レール</span><output for="aimL" id="angleL">0°</output></label>
+          <input id="aimL" type="range" min="-35" max="35" step="1" value="0" aria-label="左レールの角度" />
+          <button id="dropL" aria-keyshortcuts="A">
+            <span class="charge"></span><i class="badge" aria-hidden="true"></i><b>左から投入</b><kbd>A</kbd>
+          </button>
+        </div>
+        <div class="rail" id="railR">
+          <label for="aimR"><span>右レール</span><output for="aimR" id="angleR">0°</output></label>
+          <input id="aimR" type="range" min="-35" max="35" step="1" value="0" aria-label="右レールの角度" />
+          <button id="dropR" aria-keyshortcuts="D">
+            <span class="charge"></span><i class="badge" aria-hidden="true"></i><b>右から投入</b><kbd>D</kbd>
+          </button>
+        </div>
+      </section>
+      <canvas id="fx" aria-hidden="true"></canvas>
+      <div id="toast" role="status" hidden></div>
+      <section id="results" hidden>
+        <div class="paper">
+          <h2 id="title">プレイ成績</h2>
+          <p class="tally">回収 <b id="tally">0</b> 枚</p>
+          <p id="breakdown"></p>
+          <dl id="details"></dl>
+          <p id="remark"></p>
+          <button id="resume" class="go">この台で続ける</button>
+          <div class="pair"><button id="retry">最初から</button><button id="quit">タイトルへ</button></div>
+          <p id="saveInfo" role="status"></p>
+        </div>
+      </section>
+      <section id="error" hidden>
+        <div class="paper">
+          <h2>台を表示できません</h2>
+          <p id="reason" role="alert"></p>
+          <button id="reload" class="go">再読み込み</button>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="./game.js"></script>
+  </body>
+</html>

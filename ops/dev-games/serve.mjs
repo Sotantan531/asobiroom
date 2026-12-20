@@ -11,6 +11,7 @@ export const choices = {
   'baseball-jackpot': 'BASEBALL JACKPOT',
   'dungeon-jackpot': 'ダンジョン・ジャックポット',
   'sky-stack': 'SKY STACK',
+  'medal-pusher': 'MEDAL PUSHER',
 };
 const modules = new Set([...Object.keys(choices), 'jackpot', 'arcade']);
 const shell = new Set([
@@ -32,6 +33,16 @@ const headers = {
   'X-Content-Type-Options': 'nosniff',
   'Content-Security-Policy':
     "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'none'; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'none'",
+};
+// Permit the exact pre-existing Three/Cannon files for 3D cabinets only.
+// The Worker is same-origin and receives its own copy of the policy.
+const jsdelivr = 'https://cdn.jsdelivr.net/npm/';
+export const enginePaths = ['three@0.170.0/build/three.module.js', 'cannon-es@0.20.0/dist/cannon-es.js'];
+export const spatial = new Set(['medal-pusher']);
+const allow3D = {
+  'Content-Security-Policy': headers['Content-Security-Policy']
+    .replace("worker-src 'none'", "worker-src 'self'")
+    .replace("script-src 'self'", "script-src 'self' " + enginePaths.map((path) => jsdelivr + path).join(' ')),
 };
 export async function preview(port = 0) {
   const server = createServer(async (req, res) => {
@@ -71,7 +82,10 @@ export async function preview(port = 0) {
       }
       if (!file) return end(404);
       const bytes = await readFile(new URL(file, import.meta.url));
-      end(200, bytes, { 'Content-Type': types[extname(file)] });
+      end(200, bytes, {
+        'Content-Type': types[extname(file)],
+        ...(spatial.has(file.split('/')[0]) ? allow3D : {}),
+      });
     } catch {
       end(404);
     }

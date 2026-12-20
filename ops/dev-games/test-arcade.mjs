@@ -2,10 +2,39 @@
 // seed, localStorage access, audio or input instrumentation ships with a game.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { preview } from './serve.mjs';
+import { resolve } from 'node:path';
+import { preview, enginePaths, spatial } from './serve.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const tests = {
+  async 'medal-pusher'({ p, press, pause }) {
+    await p.locator('#start:enabled').waitFor();
+    assert.equal(p.workers().length, 1);
+    await press('#start');
+    await p.locator('#aimL').fill('-22');
+    await p.locator('#aimR').fill('18');
+    assert.equal(await p.textContent('#angleL'), '-22°');
+    assert.equal(await p.textContent('#angleR'), '+18°');
+    await press('#dropL');
+    await press('#dropR');
+    await press('#view');
+    assert.equal(await p.textContent('#angle'), '斜め');
+    await pause();
+    await press('#finish');
+    await p.locator('#results:visible').waitFor();
+    const stat = () => p.locator('#details > div:first-child dd').textContent();
+    assert.equal(await stat(), '2枚');
+    await press('#resume');
+    await press('#finish');
+    assert.equal(await stat(), '2枚');
+    await press('#retry');
+    await p.locator('#play:visible').waitFor();
+    assert.equal(await p.inputValue('#aimL'), '0');
+    await press('#finish');
+    assert.equal(await stat(), '0枚');
+    await press('#quit');
+    await p.locator('#start:enabled').waitFor();
+  },
   async 'sky-stack'({ p, press, pause, touch }) {
     const data = () => p.evaluate(() => JSON.parse(localStorage.getItem('sky-stack-v1')));
     await p.evaluate(() =>
@@ -49,9 +78,15 @@ const tests = {
 const { url, server } = await preview();
 let browser;
 try {
-  browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined });
+  browser = await chromium.launch({
+    args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
+    executablePath: process.env.CHROMIUM || undefined,
+  });
+  const cache = process.env.ASOBI_CDN;
   const ids = process.argv.slice(2);
-  for (const id of ids.length ? ids : Object.keys(tests))
+  if (!cache && !ids.length) console.log('SKIP 3D tests. Set ASOBI_CDN to the local engine cache.');
+  if (!cache && ids.some((id) => spatial.has(id))) throw new Error('Set ASOBI_CDN to the engine cache.');
+  for (const id of ids.length ? ids : Object.keys(tests).filter((id) => cache || !spatial.has(id)))
     for (const [width, height] of [
       [390, 844],
       [1366, 768],
@@ -66,7 +101,7 @@ try {
         reducedMotion: touch ? 'no-preference' : 'reduce',
         serviceWorkers: 'block',
       });
-      p.setDefaultTimeout(6600);
+      p.setDefaultTimeout(spatial.has(id) ? 49000 : 6600);
       const errors = [];
       p.on('pageerror', (e) => errors.push(e.message));
       p.on('console', (m) => {
@@ -75,7 +110,14 @@ try {
       p.on('response', (r) => {
         if (r.status() >= 400) errors.push(r.url());
       });
-      await p.route('**/*', (r) => {
+      await p.context().route('**/*', (r) => {
+        const name = enginePaths.find((file) => r.request().url() === 'https://cdn.jsdelivr.net/npm/' + file);
+        if (name && spatial.has(id))
+          return r.fulfill({
+            path: resolve(cache, name),
+            contentType: 'text/javascript',
+            headers: { 'Access-Control-Allow-Origin': '*' },
+          });
         if (
           r
             .request()

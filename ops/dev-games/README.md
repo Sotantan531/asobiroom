@@ -82,3 +82,21 @@ CHROMIUM=/usr/bin/chromium node ops/dev-games/test-story.mjs
 - `floors.js` は前のブロックの中心と移動時刻から位置・誤差・切断片の大きさを計算します。角速度やカメラの移動は判定と独立。最後の一手では画面下のスライダーで押した時刻と成功の中心を見比べられます。
 - `horizon.js` と `tower.js` は空、建物、気球、塔、発光と切断片の描画を担当します。`stratus.js` の楽曲と効果音を、共通の `arcade/hall.js`、`jackpot/band.js` から再生します。
 - `node ops/dev-games/test-sky.mjs` で判定と速度、`CHROMIUM=/usr/bin/chromium node ops/dev-games/test-arcade.mjs sky-stack` で旧記録、一時停止、プレイ、リザルト、巻き戻しと再挑戦を検証できます。
+
+## MEDAL PUSHER
+
+公開試作 `dev/medal-pusher` の `3e585da` が基です。共有DEVの入口は `/dev/refresh/labs/medal-pusher/`。無料で何度でも手持ちを300枚に戻せます。成績から元の台へ戻ると、抽選・保留・払い出しも続きます。最高回収枚数はこの端末だけに保存します。
+
+- `layout.js` を描画と衝突判定で共有します。`physics.js` は上段と一緒に動く3つの穴を通過した時点を補間し、手前への落下と左右への落下を区別します。金は5枚、銀は1枚。スロットとボール抽選の当選分は盤面に追加し、回収分だけを得点に加えます。
+- `engine.js` と `transport.js` は1/90秒刻みで各物体の位置と姿勢を計算し、バッファを交互に再利用します。Workerの起動に失敗したら同じ物理モデルを描画側で動かします。WebGL 2 非対応のときは再読み込みの案内を出します。
+- `mint.js` は刻印、縁、側面を持つメダルと接地影をまとめて描画。`studio.js` は処理が重いときに描画解像度を調整し、接触判定は同じまま保ちます。`cascade.js` が回収口からの軌跡と連続数、`groove.js` が台の周期に合わせた伴奏と金属音を担当します。
+- 左右の角度はスライダーと台のレール先端で調整できます。投入はボタンか A・D キー、長押しで連射です。視点は正面、斜め、真上の3つです。
+
+### 3Dの検証
+
+`node ops/dev-games/test-medal.mjs` で軌道・穴・抽選を調べられます。詳細試験は従来と同じ固定バージョンの配布ファイルをローカルに用意して実行します。キャッシュには `three@0.170.0/build/three.module.js` と `cannon-es@0.20.0/dist/cannon-es.js` をそのまま置きます。検査中に外部配信は行いません。
+
+```sh
+ASOBI_CDN=/path/to/cache node ops/dev-games/test-medal.mjs
+ASOBI_CDN=/path/to/cache CHROMIUM=/usr/bin/chromium node ops/dev-games/test-arcade.mjs medal-pusher
+```
