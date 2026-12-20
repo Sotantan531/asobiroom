@@ -2,6 +2,7 @@
 // the gallery for a full-screen view, so there is only one running scene.
 function createDiveSea(canvas, ship, scenes, motion) {
   'use strict';
+  const seaClock = globalThis.AsobiRoom?.clock ?? globalThis;
   const ctx=canvas.getContext('2d',{alpha:false});
   const depthGauge=document.getElementById('depthNow');
   let W=0, H=0, t=0, frame=0, last=0, stage=0, previous=0;
@@ -19,7 +20,7 @@ function createDiveSea(canvas, ship, scenes, motion) {
   ];
 
   function schedule() {
-    if (!frame && active && !document.hidden) frame=requestAnimationFrame(draw);
+    if (!frame && active && !document.hidden) frame=seaClock.requestAnimationFrame(draw);
   }
   function resize() {
     W=canvas.clientWidth;
@@ -348,12 +349,12 @@ function createDiveSea(canvas, ship, scenes, motion) {
     },
     hide() {
       active=false;last=0;
-      cancelAnimationFrame(frame);frame=0;
+      seaClock.cancelAnimationFrame(frame);frame=0;
     },
     dive(area) {
       previous=stage;stage=area;
-      diveStart=performance.now();schedule();
+      diveStart=seaClock.performance.now();schedule();
     },
-    ping() {scanStart=performance.now();schedule();}
+    ping() {scanStart=seaClock.performance.now();schedule();}
   };
 }
