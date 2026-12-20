@@ -57,6 +57,7 @@
     <link rel="stylesheet" href="./replay.css" />
     <link rel="stylesheet" href="./movie.css" />
     <link rel="stylesheet" href="./parallel.css" />
+    <link rel="stylesheet" href="./town.css" />
   </head>
   <body data-phase="intro">
     <header>
@@ -236,7 +237,8 @@
               <button class="primary" id="again" data-icon="replay">もう一度遊ぶ</button>
             </div>
             <div class="endLinks">
-              <button id="endAlbum">アルバム</button><button id="toTitle" class="quiet">タイトルに戻る</button>
+              <button id="harborEnd" data-icon="planet">港の灯り</button><button id="endAlbum">アルバム</button
+              ><button id="toTitle" class="quiet">タイトルに戻る</button>
             </div>
             <small id="sharestatus" role="status"></small>
           </div>
@@ -392,6 +394,46 @@
       </section>
       <canvas id="sparks" aria-hidden="true" hidden></canvas>
       <div id="toast" role="status" hidden></div>
+
+      <section id="harbor" hidden aria-label="星あかりの港">
+        <div id="portTop">
+          <button type="button" id="portBack" data-icon="prior">戻る</button>
+          <div>
+            <h2>星あかりの港</h2>
+            <p id="portTotal"></p>
+          </div>
+          <button id="savePort" data-icon="save" aria-label="街の画像を保存">保存</button>
+        </div>
+        <div id="portMap">
+          <canvas id="portBase" aria-hidden="true"></canvas>
+          <div id="portSign">
+            <b id="portSignName"></b>
+            <p id="portIntro"></p>
+          </div>
+          <canvas id="portLight" tabindex="0" aria-label="街の地図"></canvas>
+        </div>
+        <section id="portInfo">
+          <figure id="portView">
+            <canvas id="portScenery" width="836" height="536" aria-hidden="true"></canvas>
+            <figcaption id="portNotes"></figcaption>
+          </figure>
+          <div id="portNav">
+            <button id="portPrev" data-icon="prior" aria-label="前の場所"></button>
+            <label>
+              <strong id="portName"></strong><span id="portCount"></span>
+              <select id="portWhere" aria-label="場所を選ぶ"></select>
+            </label>
+            <button id="portNext" data-icon="next" aria-label="次の場所"></button>
+            <button id="mapMove" type="button" aria-label="場所を拡大" aria-pressed="false">拡大</button>
+          </div>
+          <p id="portHint" role="status"></p>
+          <div id="portList">
+            <div id="portJobs" role="group" aria-label="この場所の職業"></div>
+            <button id="portL" data-icon="prior" aria-label="前の職業を表示"></button>
+            <button id="portR" data-icon="next" aria-label="次の職業を表示"></button>
+          </div>
+        </section>
+      </section>
       <dialog id="dialog" aria-labelledby="dialogtitle">
         <div class="bar">
           <h2 id="dialogtitle"></h2>

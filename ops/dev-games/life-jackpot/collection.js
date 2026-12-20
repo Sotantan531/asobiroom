@@ -110,7 +110,7 @@ function numbers(parent, rows) {
   }
   parent.append(grid);
 }
-export function collection({ journal, dialog, viewer, stats, phase, onChange, table, watch, pool, other }) {
+export function collection({ journal, dialog, viewer, stats, phase, onChange, table, watch, pool, other, town }) {
   let search = '',
     rank = '',
     view = '';
@@ -164,7 +164,12 @@ export function collection({ journal, dialog, viewer, stats, phase, onChange, ta
       });
       s.append(pin);
     }
-    const back = btn('secondary', byOffer ? '候補一覧へ' : '図鑑一覧へ', 'book', goBack || (() => book()));
+    const back = btn(
+      'secondary',
+      byOffer === 'town' ? '港に戻る' : byOffer ? '候補一覧へ' : '図鑑一覧へ',
+      'book',
+      goBack || (() => book()),
+    );
     s.append(back);
     back.focus({ preventScroll: true });
   }
@@ -200,6 +205,15 @@ export function collection({ journal, dialog, viewer, stats, phase, onChange, ta
     const list = make('div', 'cards');
     const counter = make('div', 'counter');
     counter.setAttribute('role', 'status');
+    if (!viewer && !['spin', 'jobSpin', 'examSpin', 'battleSpin'].includes(phase())) {
+      const door = btn('harborDoor', '星あかりの港', 'planet', town);
+      door.id = 'visit';
+      door.append(
+        make('small', '', journal.count ? '集めた職業で街が光る' : '街から職業を探す'),
+        iconElement('next'),
+      );
+      body.append(door);
+    }
     body.append(desc, filters, counter, list);
     function render() {
       list.replaceChildren();

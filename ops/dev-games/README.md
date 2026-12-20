@@ -14,6 +14,13 @@
 - `song.js` は12回分の成長値を旋律に変換します。カード下部の12色は各回で最大の伸びを見せた能力。入試や大会などは2拍長くなり、回想画面と同じ時間で再生されます。音量やポーズは共通の上部メニューから変更できます。
 - `milestones.js` はゲーム内限定の12個のメダルと自己ベストを集計します。お気に入りの人生カードは8枚まで登録できます。自己ベストとお気に入りは直近24回を過ぎても残ります。初回は既存の図鑑とアルバムに残っている記録から計算します。消えた過去の履歴は復元できません。
 
+### 星あかりの港
+
+職業図鑑の「星あかりの港」か、就職後の「港に灯す」（発見済みの職業は「港の灯り」）から開けます。21か所の建物に100職分の灯りがあります。島をタップして仕事を選ぶと、目標の設定や変更ができます。画面をドラッグ、ピンチするか、拡大ボタンと矢印で移動できます。[40職を集めた例](screens/life-harbor-print.webp)のような記念画像を1680×1770のPNGで端末内に保存できます。
+
+- `town.js` が操作と職業一覧、`districts.js` が場所と職業の対応、`seaside.js` と `waterfront.js`、`landmarks.js`、`foundry.js` が夜景と建物を描画します。発見済みの職業は既存の図鑑から読み、港専用のセーブデータは作りません。灯りが増えると専用曲の楽器が加わります。
+- `test-life-harbor.mjs` は0・40・100職の図鑑で、全21か所と100職のタップ、拡大、ポーズ、職業の詳細、画像出力、復帰、元の図鑑が変わらないことを確認します。
+
 ### 動く絵日記
 
 スピン後の小さな絵から、任意の年齢までの記録を見返せます。就職前は実際に遊んだ範囲だけを表示します。就職後の人生カードかアルバムから「人生リプレイ」を開くと、右上から[絵日記](screens/life-diary.png)をPNGで保存できます。
@@ -58,13 +65,14 @@ node ops/dev-games/test-life-motion.mjs
 node ops/dev-games/test-life-song.mjs
 node ops/dev-games/test-life-journal.mjs
 node ops/dev-games/test-life-alternate.mjs
+CHROMIUM=/usr/bin/chromium node ops/dev-games/test-life-harbor.mjs
 CHROMIUM=/usr/bin/chromium node ops/dev-games/test-story.mjs
 CHROMIUM=/usr/bin/chromium node ops/dev-games/test-life-movie.mjs
 # ffmpeg と ffprobe がある場合は動画を復号し、15小節の音声も検査
 CHECK_MOVIE=1 CHROMIUM=/usr/bin/chromium node ops/dev-games/test-life-movie.mjs
 ```
 
-最初の5本は Node.js だけで動作します。6本目は検証用の Playwright と Chromium を使い、一時ポートを開いて終了時に閉じます。Playwright 同梱のブラウザを使う場合は `CHROMIUM` の指定を省けます。ゲームの配信に追加ライブラリは必要ありません。
+最初の5本は Node.js だけで動作します。6本目以降は検証用の Playwright と Chromium を使い、一時ポートを開いて終了時に閉じます。Playwright 同梱のブラウザを使う場合は `CHROMIUM` の指定を省けます。ゲームの配信に追加ライブラリは必要ありません。
 
 ### 記録の扱い
 

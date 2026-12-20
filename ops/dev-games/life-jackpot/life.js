@@ -1,3 +1,4 @@
+import { harbor } from './town.js';
 import { keepsake } from './foil.js';
 import { memories } from './replay.js';
 import { theatre } from './theatre.js';
@@ -132,7 +133,29 @@ function restoreSong() {
 }
 const replay = memories({ clock, city, marquee, fx, audio, reduced, closeDialog, phase: () => phase, restoreSong });
 const other = theatre({ clock, city, marquee, fx, audio, reduced, closeDialog, phase: () => phase, restoreSong });
+const atlas = harbor({
+  journal,
+  clock,
+  fx,
+  phase: () => phase,
+  audio,
+  reduced,
+  marquee,
+  closeDialog,
+  restore() {
+    if (phase === 'intro') marquee(true);
+    if (phase === 'ending') restoreSong();
+    else audio.scene(phase, index, feverActive && phases.includes(phase));
+    if (phases.includes(phase)) clock.requestAnimationFrame(reels.resize);
+  },
+  entry: (job, back) => shelf.entry(job, back, 'town'),
+  fromBook: () => {
+    shelf.book();
+    $('visit')?.focus({ preventScroll: true });
+  },
+});
 const shelf = collection({
+  town: () => atlas.open(phase === 'ending' ? cardData() : null, true),
   other,
   journal,
   dialog,
@@ -206,8 +229,10 @@ function present() {
   $('game').dataset.last = String(phase === 'result');
   city(playing ? index : phase === 'intro' ? -1 : 12);
   marquee(phase === 'intro');
-  if (phase === 'ending') restoreSong();
-  else {
+  if (phase === 'ending') {
+    restoreSong();
+    if (!VIEWER) atlas.indicate(cardData());
+  } else {
     if (phase === 'intro' || phase === 'ready') souvenir.reset();
     audio.scene(phase, index, feverActive && growing && !spinning);
   }
@@ -1579,6 +1604,10 @@ for (const el of [lever, $('showcase')]) {
 }
 $('start').onclick = askReset;
 $('again').onclick = start;
+$('harborEnd').hidden = VIEWER;
+$('harborEnd').onclick = () => {
+  if (phase === 'ending' && !VIEWER) atlas.open(cardData());
+};
 $('otherLife').onclick = () => {
   if (phase === 'ending') other.open(cardData());
 };
@@ -1628,6 +1657,7 @@ for (const b of document.querySelectorAll('[data-icon]')) b.prepend(iconElement(
 document.addEventListener('keydown', (e) => {
   if (
     clock.paused ||
+    atlas.active ||
     other.active ||
     replay.active ||
     $('dialog').open ||
@@ -1685,22 +1715,25 @@ window.addEventListener('storage', (e) => {
   if (e.key?.includes('life-jackpot.jobs')) {
     journal.sync();
     refreshBook();
+    atlas.sync();
   }
 });
 room?.connect({
-  active: () => other.active || replay.active || !['intro', 'ending'].includes(phase),
+  active: () => atlas.active || other.active || replay.active || !['intro', 'ending'].includes(phase),
   notice: () =>
-    other.active
-      ? '本編の記録や図鑑は変わりません。'
-      : replay.active
-        ? '人生の記録を再生しています。'
-        : VIEWER
-          ? '演出の試遊中です。図鑑やアルバムには記録されません。'
-          : journal.problem
-            ? 'この端末には記録できません。'
-            : phase === 'intro' || phase === 'ending'
-              ? ''
-              : '途中の人生は、このブラウザで再開できます。',
+    atlas.active
+      ? '街の明かりは職業図鑑と一緒に残ります。'
+      : other.active
+        ? '本編の記録や図鑑は変わりません。'
+        : replay.active
+          ? '人生の記録を再生しています。'
+          : VIEWER
+            ? '演出の試遊中です。図鑑やアルバムには記録されません。'
+            : journal.problem
+              ? 'この端末には記録できません。'
+              : phase === 'intro' || phase === 'ending'
+                ? ''
+                : '途中の人生は、このブラウザで再開できます。',
 });
 paceLabel();
 transition('intro');

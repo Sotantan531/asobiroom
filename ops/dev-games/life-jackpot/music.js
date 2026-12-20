@@ -238,6 +238,36 @@ export function score(room, clock) {
   function transportStep(t, i, beat) {
     if (!live() || quiet || room?.levels.muted || room?.levels.music === 0) return;
     const scene = sheet?.ticks[i];
+    if (mode === 'harbor') {
+      // "Last ferry". The counter-melody and brush pattern gradually
+      // join the quay bells as the collection fills.
+      const j = i % 16,
+        b = (i >> 4) % 8;
+      const [root, ...pitches] = changes[[0, 2, 3, 5, 0, 5, 6, 6][b]];
+      if (!j || j === 10) {
+        const f = hz(root + (j ? 7 : 0));
+        note(music, f, beat * 6, 0.049, t, low, f, null, 0.016);
+      }
+      if (j === 2 || j === 9) {
+        pitches.forEach((n, k) => note(music, hz(n), beat * 7, 0.019, t + k * 0.026, keys, hz(n), reverb, 0.033));
+      }
+      if (j === 0 || j === 6 || j === 12) {
+        const n = pitches[(j / 6 + b) % 4] + 12;
+        note(music, hz(n), beat * 5, 0.028, t, pluck, hz(n), reverb, 0.022);
+        note(music, hz(n) * 2.005, beat * 2, 0.007, t, 'sine');
+      }
+      if (chapter > 0 && j % 4 === 3) dust(music, t, 4321, 0.13, 0.012);
+      if (chapter >= 5 && [4, 11, 15].includes(j)) {
+        const n = pitches[(b + 1 + (j >> 2)) % 4];
+        note(music, hz(n), beat * 4, 0.025, t, 'sine', hz(n), reverb, 0.025);
+      }
+      if (chapter >= 21 && j === 4) dust(music, t, 1875, 0.24, 0.026);
+      if (chapter === 100 && j % 2 === 0) {
+        const n = pitches[((j >> 1) + 3) % 4] + 24;
+        note(music, hz(n), beat * 3, 0.008, t, 'sine', hz(n), reverb);
+      }
+      return;
+    }
     const bar = scene?.bar ?? Math.floor(i / 16) % 8,
       u = scene ? scene.pos % 16 : i % 16,
       arc = mode.startsWith('battle') || mode.startsWith('exam'),
@@ -320,15 +350,17 @@ export function score(room, clock) {
     if (time < t - 0.035) time = t + 0.02;
     const step =
       15 /
-      (hot
-        ? 134
-        : mode === 'ending'
-          ? tempo
-          : mode.startsWith('battle')
-            ? 124
-            : mode.startsWith('exam')
-              ? 115
-              : 105);
+      (mode === 'harbor'
+        ? 91
+        : hot
+          ? 134
+          : mode === 'ending'
+            ? tempo
+            : mode.startsWith('battle')
+              ? 124
+              : mode.startsWith('exam')
+                ? 115
+                : 105);
     while (time < t + 0.14) {
       transportStep(Math.max(time, t), tick, step);
       time += step;
@@ -343,7 +375,7 @@ export function score(room, clock) {
     if (!quiet) music.gain.setTargetAtTime(0.69, now + seconds, 0.13);
   }
   function scene(phase, age, fever = false, history = null, marker = null) {
-    if (sheet || history) {
+    if (sheet || history || phase === 'harbor' || mode === 'harbor') {
       clearLight();
       sheet = phase === 'ending' ? lifeScore(history) : null;
       pointer = marker;
