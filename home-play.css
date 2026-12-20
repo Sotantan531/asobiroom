@@ -428,6 +428,9 @@ html[data-play-home] body > header.ap-header {
     0 12px 30px -21px #1a3aab77;
   margin: 0 0 30px;
 }
+.ap-feature[data-id='bowling'] .ap-picture img {
+  object-position: 50% 62%;
+}
 .ap-feature[data-id='crystal-pop'] {
   --ap-hue: #8724ca;
   --ap-shade: #440887;
@@ -473,9 +476,9 @@ html[data-play-home] body > header.ap-header {
   position: absolute;
   z-index: -1;
   inset: 0 0 0 auto;
-  width: 68%;
-  mask-image: linear-gradient(to right, transparent, #0005 16%, #000 42%);
-  -webkit-mask-image: linear-gradient(to right, transparent, #0005 16%, #000 42%);
+  width: 50%;
+  mask-image: linear-gradient(to right, transparent, #0006 11%, #000 32%);
+  -webkit-mask-image: linear-gradient(to right, transparent, #0006 11%, #000 32%);
 }
 .ap-banner::after {
   content: '';
@@ -499,34 +502,6 @@ html[data-play-home] body > header.ap-header {
   border: 0;
   pointer-events: none;
   user-select: none;
-}
-/* A little overscan keeps sub-pixel rounding inside one illustration. */
-.ap-picture[data-crop] img {
-  width: 205%;
-  height: 205%;
-  inset: auto;
-  max-width: none;
-  max-height: none;
-}
-.ap-picture[data-crop='0'] img {
-  bottom: -103.75%;
-  right: -103.75%;
-  object-position: 25% 25%;
-}
-.ap-picture[data-crop='1'] img {
-  bottom: -103.75%;
-  left: -103.75%;
-  object-position: 75% 25%;
-}
-.ap-picture[data-crop='2'] img {
-  top: -103.75%;
-  right: -103.75%;
-  object-position: 25% 75%;
-}
-.ap-picture[data-crop='3'] img {
-  top: -103.75%;
-  left: -103.75%;
-  object-position: 75% 75%;
 }
 .ap-picture.ap-missing {
   display: grid;
@@ -836,7 +811,7 @@ html[data-play-home] body > header.ap-header {
 .ap-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 24px 20px;
+  gap: 15px 20px;
   align-items: start;
 }
 .ap-card {
@@ -846,6 +821,7 @@ html[data-play-home] body > header.ap-header {
   position: relative;
   min-width: 0;
   --r: 16px;
+  container-type: inline-size;
 }
 .ap-image {
   position: relative;
@@ -936,56 +912,83 @@ html[data-play-home] body > header.ap-header {
 }
 .ap-card .ap-caption {
   width: 100%;
-  text-align: left;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 18px;
-  column-gap: 6px;
-  row-gap: 4px;
-  align-items: center;
-  border-radius: 8px;
-  color: var(--ap-ink);
-  padding: 10px 2px 0;
-  line-height: 1.45;
-}
-.ap-caption strong {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  min-width: 0;
-  font-size: clamp(14px, 1.18vw, 17px);
-  font-weight: 800;
-  letter-spacing: -0.025em;
-  transition: color 0.16s;
-}
-.ap-caption > .ap-icon {
-  grid-row: 1;
-  grid-column: 2;
-  justify-self: end;
-  color: var(--ap-faint);
-  opacity: 0.82;
-  width: 17px;
-  height: 17px;
-  stroke-width: 1.8;
-}
-.ap-card-meta {
-  grid-column: 1/-1;
   display: flex;
   align-items: center;
-  gap: 11px;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 40px;
+  border-radius: 8px;
   color: var(--ap-faint);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: 13px;
+  line-height: 1.4;
+  padding: 6px 2px 4px;
+  white-space: nowrap;
 }
+.ap-card-meta,
+.ap-about,
 .ap-count {
   display: inline-flex;
   align-items: center;
+}
+.ap-card-meta {
+  min-width: 0;
+  gap: 10px;
+  font-weight: 600;
+}
+.ap-about {
+  flex: none;
   gap: 4px;
+  font-weight: 700;
+  color: var(--ap-brand);
+  transition: color 0.16s;
+}
+.ap-about .ap-icon {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.9;
+}
+.ap-count {
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.01em;
+  font-weight: 500;
+  font-size: 0.93em;
+  gap: 3px;
+}
+.ap-count:empty {
+  display: none;
 }
 .ap-count .ap-icon {
-  width: 12px;
-  height: 12px;
+  width: 11px;
+  height: 11px;
+}
+@container (max-width:215px) {
+  .ap-card .ap-caption {
+    font-size: 12px;
+  }
+  .ap-card-meta {
+    gap: 6px;
+  }
+}
+@container (max-width:196px) {
+  .ap-caption:has(.ap-count:not(:empty)) .ap-about span {
+    display: none;
+  }
+  .ap-about .ap-icon {
+    width: 17px;
+    height: 17px;
+  }
+}
+@container (max-width:169px) {
+  .ap-card .ap-caption {
+    font-size: 11.5px;
+    gap: 4px;
+    padding-inline: 0;
+  }
+  .ap-card-meta {
+    gap: 4px;
+  }
+  .ap-count .ap-icon {
+    display: none;
+  }
 }
 .ap-dev {
   padding-top: 24px;
@@ -1060,12 +1063,15 @@ dialog.ap-detail {
   backdrop-filter: blur(4px);
 }
 .ap-detail-art {
-  aspect-ratio: 2.02;
+  aspect-ratio: 16 / 9;
   width: 100%;
   min-width: 0;
   position: relative;
   background: var(--ap-wash);
   overflow: hidden;
+}
+.ap-detail-art .ap-picture img {
+  object-fit: contain;
 }
 .ap-detail-art .ap-picture {
   position: absolute;
@@ -1178,8 +1184,7 @@ dialog.ap-detail {
 }
 @media (hover: hover) {
   .ap-tabs a:hover,
-  .ap-caption:hover strong,
-  .ap-caption:hover > .ap-icon {
+  .ap-caption:hover {
     color: var(--ap-brand);
   }
   .ap-image:has(a:hover),
@@ -1253,12 +1258,6 @@ dialog.ap-detail {
 }
 .ap-arrange strong {
   display: none;
-}
-.ap-card[data-game-id='billiards'] .ap-picture[data-crop] img {
-  height: 220%;
-  width: 220%;
-  bottom: -119%;
-  left: -110%;
 }
 @media (max-width: 1215px) {
   html[data-play-home] {
@@ -1352,9 +1351,6 @@ dialog.ap-detail {
   .ap-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
-  .ap-caption strong {
-    font-size: 15px;
-  }
   .ap-card {
     --r: 14px;
   }
@@ -1444,9 +1440,6 @@ dialog.ap-detail {
   }
   .ap-grid {
     gap: 18px 15px;
-  }
-  .ap-caption strong {
-    font-size: 14px;
   }
 }
 @media (max-width: 820px) {
@@ -1558,9 +1551,6 @@ dialog.ap-detail {
   .ap-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 19px 14px;
-  }
-  .ap-caption strong {
-    font-size: 15px;
   }
   .ap-heading {
     margin: 3px 0 12px;
@@ -1712,7 +1702,7 @@ dialog.ap-detail {
     margin-bottom: 15px;
   }
   .ap-banner .ap-picture {
-    width: 81%;
+    width: 69%;
     right: -6%;
     mask-image: linear-gradient(to right, transparent, #0004 20%, #000 46%);
     -webkit-mask-image: linear-gradient(to right, transparent, #0004 20%, #000 46%);
@@ -1770,7 +1760,7 @@ dialog.ap-detail {
     background: white;
   }
   .ap-grid {
-    gap: 16px 12px;
+    gap: 8px 12px;
   }
   .ap-filters {
     margin-right: calc(-1 * var(--ap-pad));
@@ -1781,23 +1771,6 @@ dialog.ap-detail {
   }
   .ap-card {
     --r: 13px;
-  }
-  .ap-caption strong {
-    font-size: 13px;
-  }
-  .ap-card .ap-caption {
-    padding: 8px 1px 0;
-    column-gap: 2px;
-    row-gap: 2px;
-    grid-template-columns: minmax(0, 1fr) 16px;
-  }
-  .ap-caption > .ap-icon {
-    width: 15px;
-    height: 15px;
-  }
-  .ap-card-meta {
-    gap: 7px;
-    font-size: 11.5px;
   }
   .ap-image .ap-favorite {
     right: 0;
@@ -1842,15 +1815,12 @@ dialog.ap-detail {
   .ap-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .ap-caption strong {
-    font-size: 14px;
-  }
   .ap-feature {
     aspect-ratio: 1.82;
   }
   .ap-banner .ap-picture {
-    right: -13%;
-    width: 93%;
+    right: -14%;
+    width: 83%;
     mask-image: linear-gradient(to right, transparent, #0006 17%, #000 41%);
     -webkit-mask-image: linear-gradient(to right, transparent, #0006 17%, #000 41%);
   }
@@ -1890,9 +1860,6 @@ dialog.ap-detail {
   .ap-card {
     --r: 14px;
   }
-  .ap-card .ap-caption {
-    min-height: 50px;
-  }
 }
 @media (max-width: 389px) {
   html[data-play-home] {
@@ -1916,9 +1883,6 @@ dialog.ap-detail {
   }
   .ap-arrange .ap-shuffle {
     padding: 0;
-  }
-  .ap-card .ap-caption strong {
-    font-size: 12.8px;
   }
   .ap-copy .ap-play {
     min-width: 122px;
@@ -1958,20 +1922,11 @@ dialog.ap-detail {
   .ap-dots button {
     width: 26px;
   }
-  .ap-card .ap-caption {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .ap-caption > .ap-icon {
-    display: none;
-  }
   .ap-arrange .ap-shuffle span {
     display: none;
   }
   .ap-arrange .ap-shuffle {
     width: 36px;
-  }
-  .ap-card-meta {
-    font-size: 11px;
   }
   .ap-copy .ap-cta {
     gap: 6px;
@@ -2039,14 +1994,16 @@ dialog.ap-detail {
     width: 60%;
   }
   .ap-detail[open] {
-    grid-template-columns: 42% 58%;
+    grid-template-columns: min(42%, calc(75dvh - 12px), 225px) 1fr;
     grid-template-rows: minmax(0, 1fr) auto;
-    width: min(95%, 720px);
+    width: min(95%, 665px);
+    height: min(300px, calc(100dvh - 16px));
     border-radius: 18px;
     max-height: calc(100dvh - 16px);
   }
   .ap-detail .ap-detail-art {
     grid-row: 1 / -1;
+    background: var(--ap-top);
     align-self: stretch;
     aspect-ratio: auto;
     min-height: 0;

@@ -239,7 +239,6 @@
     period: c.setPeriod,
     toggle: c.toggleFavorite,
     navigate: setTab,
-    fallback: (g) => '/thumbs/' + g.id + '-landscape.svg?v=20261220',
     details(g) {
       return {
         guide: actual.get(g.id)?.querySelector('.card-guide')?.getAttribute('href'),

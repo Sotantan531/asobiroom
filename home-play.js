@@ -65,19 +65,6 @@
     ['zero-dive', 'ゼロは何個？ 正解を重ねて深海へ！'],
     ['homerun-impact', '狙いは場外。ここぞの一球をフルスイング！'],
   ];
-  // Each sheet is a 2 × 2 set of text-free illustrations. The accessible names
-  // and the actual play links always come from the registered games.
-  const sheets = {
-    arcade: ['homerun-impact', 'billiards', 'crystal-pop', 'zero-dive'],
-    table: ['darts', 'gunman', 'shogi', 'reversi'],
-    night: ['kyudo', 'hanger-toss', 'sector-01', 'sector-02'],
-    festival: ['choice-ten', 'dobon-quiz', 'otoshidama-gacha', 'new-year-jump'],
-  };
-  const covers = new Map([
-    ['bowling', ['strike']],
-    ['gravity-crash', ['balance']],
-  ]);
-  for (const [key, ids] of Object.entries(sheets)) ids.forEach((id, i) => covers.set(id, [key, i]));
   const order = [
     'homerun-impact',
     'crystal-pop',
@@ -99,6 +86,7 @@
     'new-year-jump',
   ];
   const number = new Intl.NumberFormat('ja-JP');
+  const compact = new Intl.NumberFormat('ja-JP', { notation: 'compact', maximumFractionDigits: 1 });
   const fine = matchMedia('(prefers-reduced-motion: no-preference)');
 
   // Both hosts provide game metadata and callbacks. Only the host reads and
@@ -202,35 +190,46 @@
     const historyChip = $('.ap-history');
     chips[0].after(historyChip);
     const cards = new Map();
-    const src = (key) => (host.art ? host.art(key) : '/assets/home/play/' + key + '.webp');
     const gameGenre = (g) => host.genre(g);
     const isFavorite = (id) => state.favorites.includes(id);
     const labelFor = (g, on) => g.title + (on ? 'をお気に入りから外す' : 'をお気に入りに追加');
 
-    function picture(g, priority = false) {
-      const [key, quadrant] = covers.get(g.id) || host.cover?.(g) || [];
-      const wrap = document.createElement('span');
+    function picture(g, kind = 'tile') {
+      const wrap = document.createElement('picture');
       wrap.className = 'ap-picture';
       wrap.setAttribute('aria-hidden', 'true');
-      if (quadrant != null) wrap.dataset.crop = quadrant;
+      const url = (shape) => {
+        if (host.art) return host.art(g.id, shape);
+        if (shape === 'feature') return '/assets/home/play/' + g.id + '.webp?v=scene1';
+        return '/thumbs/' + g.id + '-' + shape + (shape === 'tile' ? '.webp' : '.svg') + '?v=scene1';
+      };
       const img = new Image();
       img.alt = '';
+      img.width = kind === 'tile' ? 640 : 1280;
+      img.height = kind === 'tile' ? 360 : 720;
       img.decoding = 'async';
-      if (priority) img.fetchPriority = 'high';
+      if (kind !== 'tile') img.fetchPriority = 'high';
       else img.loading = 'lazy';
-      const fallback = host.fallback?.(g);
+      if (kind === 'landscape' && url('portrait')) {
+        const source = document.createElement('source');
+        source.media = '(max-height: 500px) and (orientation: landscape)';
+        source.srcset = url('portrait');
+        wrap.append(source);
+      }
+      const fallback = kind === 'tile' ? url('landscape') : url('tile');
       img.onerror = () => {
-        if (fallback && !img.dataset.retry) {
+        wrap.querySelector('source')?.remove();
+        if (fallback && fallback !== url(kind) && !img.dataset.retry && kind !== 'feature') {
           img.dataset.retry = 'true';
-          delete wrap.dataset.crop;
           img.src = fallback;
         } else {
           wrap.classList.add('ap-missing');
-          wrap.replaceChildren(priority ? '' : g.title);
+          wrap.replaceChildren(kind === 'tile' ? g.title : '');
         }
       };
       wrap.append(img);
-      if (key) img.src = src(key);
+      const asset = url(kind);
+      if (asset) img.src = asset;
       else img.onerror();
       return wrap;
     }
@@ -259,7 +258,7 @@
         <div class="ap-pickup">${svg('star')}PICK UP</div>
         <h2 aria-label="${esc(g.title)}">${wordmark}</h2><p>${line}</p>
         <div class="ap-cta">${play(g)}${favorite(g)}</div></div>`;
-      const art = picture(g, true);
+      const art = picture(g, 'feature');
       banner.prepend(art);
       // Animate the artwork, leaving the play and favorite targets stationary.
       if (animate && fine.matches)
@@ -286,9 +285,8 @@
         </a>${favorite(g)}
       </div>
       <button type="button" class="ap-caption" data-lib-open="${g.id}" aria-label="${esc(g.title)}の詳細と遊び方">
-        <strong>${esc(g.shortTitle || g.title.split('｜')[0])}</strong>
         <span class="ap-card-meta"><span>${esc(g.dev ? '開発中' : gameGenre(g))}</span><span class="ap-count"></span></span>
-        ${svg('info')}
+        <span class="ap-about">${svg('info')}<span>遊び方</span></span>
       </button>`;
       el.querySelector('a').prepend(picture(g));
       cards.set(g.id, el);
@@ -331,7 +329,8 @@
         const note = text ? period + 'のプレイ回数 ' + text : '';
         if (count.title !== note) {
           count.title = note;
-          count.innerHTML = text ? svg('play') + text : '';
+          const label = text && counts[g.id] >= 100000 ? compact.format(counts[g.id]) + ' 回' : text;
+          count.innerHTML = label ? svg('play') + label : '';
           if (text) count.setAttribute('aria-label', note);
           else count.removeAttribute('aria-label');
         }
@@ -427,7 +426,7 @@
           <div class="ap-cta">${play(g)}${favorite(g)}</div>
           ${shuffle && choices().length > 1 ? `<button class="ap-again" type="button" data-pick>${svg('dice')}もう一度選ぶ</button>` : ''}
         </div>`;
-      dialog.querySelector('.ap-detail-art').append(picture(g, true));
+      dialog.querySelector('.ap-detail-art').append(picture(g, 'landscape'));
       if (!dialog.open) dialog.showModal();
       dialog
         .querySelector(shuffle && choices().length > 1 ? '[data-pick]' : '[data-lib-close]')
