@@ -11,6 +11,7 @@ export function soundscape(prefs) {
     crumble,
     pulseAt = 0,
     lastAccent = -1;
+  const track = (role) => globalThis.AsobiRoom?.output(ac, role, master) ?? master;
   const voices = new Map(),
     activeSteps = new Set();
   const enabled = () => ac && prefs.sound && prefs.volume > 0;
@@ -19,7 +20,7 @@ export function soundscape(prefs) {
       try {
         ac = new (window.AudioContext || window.webkitAudioContext)();
         master = ac.createGain();
-        master.connect(ac.destination);
+        master.connect((globalThis.AsobiRoom?.output(ac, 'master') ?? ac.destination));
         master.gain.value = (0.89 * prefs.volume) / 100;
       } catch {
         ac = null;
@@ -60,7 +61,7 @@ export function soundscape(prefs) {
     for (let i = 0; i < d.length; i++) d[i] = fn(i / ac.sampleRate, Math.random() * 2 - 1);
     return b;
   }
-  function note(hz, duration, peak, delay = 0, end = hz, wave = 'sine', pan = 0, rise = 0.009) {
+  function note(hz, duration, peak, delay = 0, end = hz, wave = 'sine', pan = 0, rise = 0.009, role = 'effects') {
     const src = ac.createOscillator(),
       g = ac.createGain(),
       at = ac.currentTime + delay;
@@ -74,8 +75,8 @@ export function soundscape(prefs) {
     src.connect(g);
     if (spatial) {
       spatial.pan.value = pan;
-      g.connect(spatial).connect(master);
-    } else g.connect(master);
+      g.connect(spatial).connect(track(role));
+    } else g.connect(track(role));
     voice(src, [g, spatial]);
     src.start(at);
     src.stop(at + duration + 0.025);
@@ -93,7 +94,7 @@ export function soundscape(prefs) {
     g.gain.setValueAtTime(0.0001, at);
     g.gain.linearRampToValueAtTime(peak, at + 0.013);
     g.gain.exponentialRampToValueAtTime(0.0001, at + len);
-    src.connect(f).connect(g).connect(master);
+    src.connect(f).connect(g).connect(track('effects'));
     voice(src, [f, g]);
     src.start(at);
     src.stop(at + len);
@@ -110,7 +111,7 @@ export function soundscape(prefs) {
     f.frequency.value = 180;
     g.gain.value = 0;
     g.gain.setTargetAtTime(0.075, ac.currentTime, 0.22);
-    src.connect(f).connect(g).connect(master);
+    src.connect(f).connect(g).connect(track('effects'));
     voice(src, [f, g]);
     src.start();
   }
@@ -185,8 +186,8 @@ export function soundscape(prefs) {
     filter.connect(gain);
     if (spatial) {
       gain.connect(spatial);
-      spatial.connect(master);
-    } else gain.connect(master);
+      spatial.connect(track('effects'));
+    } else gain.connect(track('effects'));
     const v = {
       x: monster.x,
       z: monster.z,
@@ -350,9 +351,9 @@ export function soundscape(prefs) {
       // hunter positions: the footsteps remain the only tracking cue.
       const bar = Math.floor(game.clock / 4.8) % 6;
       const bass = [73.42, 73.42, 65.41, 58.27, 55, 65.41][bar];
-      note(bass, 6.48, 0.018, 0, bass * 0.997, 'sine', -0.16, 1.48);
-      note(bass * 1.502, 5.16, 0.008, 0.14, bass * 1.5, 'sine', 0.23, 1.24);
-      note([293.66, 220, 261.63, 329.63, 220, 196][bar], 3.56, 0.0038, 1.23, undefined, 'triangle', 0.32, 0.84);
+      note(bass, 6.48, 0.018, 0, bass * 0.997, 'sine', -0.16, 1.48, 'music');
+      note(bass * 1.502, 5.16, 0.008, 0.14, bass * 1.5, 'sine', 0.23, 1.24, 'music');
+      note([293.66, 220, 261.63, 329.63, 220, 196][bar], 3.56, 0.0038, 1.23, undefined, 'triangle', 0.32, 0.84, 'music');
       pulseAt = game.clock + 4.8;
     }
   }
@@ -437,7 +438,7 @@ export function soundscape(prefs) {
           note(1136, 0.59, 0.042, 0.06, 877);
         } else {
           gust(0.73, 280, 2510, 0.071);
-          [146.83, 220, 293.66, 369.99, 440, 587.33, 880].forEach((f, i) => note(f, 2.3, 0.049, 0.071 * i));
+          [146.83, 220, 293.66, 369.99, 440, 587.33, 880].forEach((f, i) => note(f, 2.3, 0.049, 0.071 * i, f, 'sine', 0, 0.009, 'music'));
         }
         break;
     }

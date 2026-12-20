@@ -1,3 +1,4 @@
+const playClock = globalThis.AsobiRoom?.clock ?? globalThis;
 import { expedition, ticker } from './simulation.js?v=20261220';
 import { prepareVision } from './vision.js?v=20261220';
 import { gate } from './layout.js?v=20261220';
@@ -6,7 +7,7 @@ import { stone } from './stone.js?v=20261220';
 import { webgl } from './webgl.js?v=20261220';
 import { software } from './software.js?v=20261220';
 import { feedback } from './feedback.js?v=20261220';
-import { soundscape } from './audio.js?v=20261220';
+import { soundscape } from './audio.js?v=20261220room';
 import { bindings } from './input.js?v=20261220';
 import { interfaceForGarden, panels } from './hud.js?v=20261220';
 import { controls, prefs, reduced, refreshSettings, saveBest } from './settings.js?v=20261220';
@@ -63,16 +64,16 @@ const timer = ticker(
 );
 
 function stopFrame() {
-  if (raf) cancelAnimationFrame(raf);
+  if (raf) playClock.cancelAnimationFrame(raf);
   raf = 0;
 }
 function request() {
-  if (!raf && !disposed && !document.hidden && !held) raf = requestAnimationFrame(animate);
+  if (!raf && !disposed && !document.hidden && !held) raf = playClock.requestAnimationFrame(animate);
 }
 function render(frame) {
   if (!renderer || held || disposed) return;
   const c = lens(frame, aspect);
-  renderer.render(frame, c, width, height, performance.now());
+  renderer.render(frame, c, width, height, playClock.performance.now());
   return c;
 }
 function drawPlay() {
@@ -86,7 +87,7 @@ function drawPlay() {
   sound.tick();
 }
 function sync() {
-  if (playing() && !held) timer.advance(performance.now());
+  if (playing() && !held) timer.advance(playClock.performance.now());
 }
 function act(kind) {
   sync();
@@ -102,7 +103,7 @@ function event(kind, data, g) {
   sound.play(kind, data, g);
   if (kind === 'finish') {
     mode(data === 'caught' ? 'scare' : data);
-    sequenceAt = performance.now();
+    sequenceAt = playClock.performance.now();
     controlsInGame.unlock();
     hud.clear();
     fx.clear();
@@ -135,7 +136,7 @@ function start() {
   renderer.reset();
   drawPlay();
   window.asobiActivity?.play(activityId);
-  timer.start(performance.now());
+  timer.start(playClock.performance.now());
   request();
 }
 function pause(interrupted = false) {
@@ -156,7 +157,7 @@ function resume() {
   sound.begin(game, true);
   renderer.reset();
   drawPlay();
-  timer.start(performance.now());
+  timer.start(playClock.performance.now());
   request();
 }
 function home() {
@@ -212,7 +213,7 @@ function animate() {
     if (game.tick !== drawnTick || game.angle !== drawnAngle || game.pitch !== drawnPitch) drawPlay();
     request();
   } else if (state === 'scare' || state === 'spikes' || state === 'escape') {
-    if (closing((performance.now() - sequenceAt) / 1000)) {
+    if (closing((playClock.performance.now() - sequenceAt) / 1000)) {
       mode('end');
       modal.show(game.outcome, game, record);
     } else request();
@@ -239,9 +240,10 @@ function repaint() {
   if (state === 'end') render(game.outcome === 'caught' ? scareFrame(1.2, 0) : playFrame(game));
 }
 function resize() {
-  if (!redraw) redraw = requestAnimationFrame(repaint);
+  if (!redraw) redraw = playClock.requestAnimationFrame(repaint);
 }
 function suspend() {
+  if (playClock.paused) return;
   if (playing()) pause(true);
   controlsInGame.unlock();
   sound.stop();
@@ -260,7 +262,7 @@ window.addEventListener('pagehide', (e) => {
   if (e.persisted) return;
   disposed = true;
   clearTimeout(restoreTimer);
-  cancelAnimationFrame(redraw);
+  playClock.cancelAnimationFrame(redraw);
   model?.dispose();
   renderer?.dispose();
   sound.dispose();
@@ -335,7 +337,7 @@ function fail() {
   begin.disabled = true;
   $('#start span').textContent = '読み込みエラー';
 }
-const nextPaint = () => new Promise((resolve) => requestAnimationFrame(resolve));
+const nextPaint = () => new Promise((resolve) => playClock.requestAnimationFrame(resolve));
 async function load() {
   measure();
   scene = scenery();
@@ -370,4 +372,10 @@ begin.onclick = start;
 load().catch((err) => {
   fail();
   console.error(err);
+});
+
+globalThis.AsobiRoom?.connect({ active: () => !['menu', 'boot', 'model', 'end'].includes(state) });
+document.addEventListener('asobi:pause', controlsInGame.unlock);
+document.addEventListener('asobi:resume', () => {
+  if (!disposed && playing()) request();
 });
