@@ -6,9 +6,10 @@
   "source": "dev/life-jackpot@6265847",
   "verifiedPreview": {
     "path": "/dev/refresh/labs/life-jackpot/",
-    "gameTree": "1be94a517028740ffa0ac7fdb420246f65ef5043",
-    "bundle": "2e6e0b0439184971aed2a037a351545688cf160f8d3b23cf1738a1f670377ad2",
-    "version": 156
+    "gameTree": "ef5494f467501f577632de77e97913a4019aa7df",
+    "bundle": "6b8286462707c1127b30262580909e1103b0c98550d8de49d71708ca321c6372",
+    "version": 159,
+    "revision": "aa6f9a4cd75447cfdcb6279d339dc7d74f256728"
   },
   "checks": [
     {
@@ -40,6 +41,18 @@
       "status": "PASS",
       "relevance": "non-blocking",
       "evidence": "Chromiumで32サイズの本編352場面・リプレイ320場面を検査。BGM、SE、消音を出力測定。WebKitGTKとFirefoxで進行・リプレイ・再挑戦も個別に確認。"
+    },
+    {
+      "item": "カードの舞台・光沢・楽曲",
+      "status": "PASS",
+      "relevance": "non-blocking",
+      "evidence": "100職業・21の背景でPNGを書き出した。カードのドラッグ・タップ、再生と再開をPC・スマホ幅で確認。test-life-song.mjs の1,152小節を照合し、ブラウザで通し再生時の音声と場面切替を確認。"
+    },
+    {
+      "item": "お気に入り・自己ベスト・メダル",
+      "status": "PASS",
+      "relevance": "blocking",
+      "evidence": "test-life-journal.mjs で50件、同じ終了の再処理、24件の履歴からの繰り越し、8件上限、12条件、旧データ、容量超過と読み取り専用モードを検査。4画面で保存、再読み込みと解除、39周の繰り返しを確認。"
     },
     {
       "item": "DEV内の導線",
