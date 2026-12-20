@@ -2,14 +2,14 @@
   "game": "life-jackpot",
   "state": "prototype",
   "releaseAllowed": false,
-  "reviewed": "2026-12-20",
+  "reviewed": "2026-12-21",
   "source": "dev/life-jackpot@6265847",
   "verifiedPreview": {
     "path": "/dev/refresh/labs/life-jackpot/",
-    "gameTree": "3e918f2ed9f16e90da9ece5bbe4186f8e2c1b051",
-    "bundle": "fb426d78f59b84181fe0dcc7f9c891be292c83b8ab29573c2789f09f02f3e1f2",
-    "version": 162,
-    "revision": "54c8d3276b3ea8fccf8f9347553426a09cbe63df"
+    "gameTree": "a24491357eeafb18867d7df4ec56ff9574d2a9f8",
+    "bundle": "993c6fb9d6cee1aba0bdd38fb734b6dd13509af1e169feede19c97c5f13f9d5f",
+    "version": 166,
+    "revision": "80fa08d9119a7b5516a7220af3baaf017bc45639"
   },
   "checks": [
     {
@@ -71,6 +71,18 @@
       "status": "PASS",
       "relevance": "blocking",
       "evidence": "60場面と100職を描画。49寸法でスピン後245件と回想343件。縦横・PCの5条件でPNG保存。test-story.mjs で途中の回想から復帰、寸法、記録保護を確認。FirefoxとWebKitGTKでも復帰と再生を確認。"
+    },
+    {
+      "item": "24秒の人生",
+      "status": "PASS",
+      "relevance": "non-blocking",
+      "evidence": "test-life-movie.mjs で24秒、600コマを復号。WebKitGTKではMP4、FirefoxとChromiumではWebMの映像と音を確認。旧端末の録画は未検証。"
+    },
+    {
+      "item": "星あかりの港",
+      "status": "PASS",
+      "relevance": "non-blocking",
+      "evidence": "test-life-harbor.mjs で0・40・100職の既存図鑑、21か所、全100職、拡大、画像寸法、保存内容の不変性と描画領域の解放。別途5寸法×100職で選択位置を確認。"
     },
     {
       "item": "DEV反映",
