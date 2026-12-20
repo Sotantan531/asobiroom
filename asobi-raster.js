@@ -145,14 +145,13 @@ export class MeshRaster {
     this.wrapV = m.map?.wrapT === this.repeat;
     this.textureAlpha = m.transparent;
     this.cut = m.alphaTest * 255;
-    this.tile =
-      this.wrapU &&
-      this.wrapV &&
+    // Repeated tiles use a bounded pre-lit atlas. Clamp-to-edge panels can
+    // have many wood tones on one texture, so shade the sampled pixels only.
+    this.spanTexture =
       !this.textureAlpha &&
       !this.cut &&
-      this.tw === this.th &&
-      this.tw <= 512 &&
-      !(this.tw & (this.tw - 1));
+      ((!this.wrapU && !this.wrapV && this.tw > 1 && this.th > 1) ||
+        (this.wrapU && this.wrapV && this.tw === this.th && this.tw <= 512 && !(this.tw & (this.tw - 1))));
     this.alpha = m.opacity;
     this.zWrite = m.depthWrite;
     this.side = m.side;
@@ -289,9 +288,7 @@ export class MeshRaster {
 
     if (
       (x1 - x0) * (y1 - y0) > 192 &&
-      (!tex || this.tile) &&
-      opacity === 1 &&
-      this.zWrite &&
+      (((!tex || this.spanTexture) && opacity === 1 && this.zWrite) || (!tex && opacity < 1 && !this.zWrite)) &&
       v[a + 5] === v[b + 5] &&
       v[a + 5] === v[c + 5] &&
       v[a + 6] === v[b + 6] &&
@@ -305,7 +302,7 @@ export class MeshRaster {
           (Math.round(255 * v[a + 6]) << 8) |
           (Math.round(255 * v[a + 7]) << 16)) >>>
         0;
-      const tile = tex && tint(tex, v[a + 5], v[a + 6], v[a + 7]);
+      const tile = tex && (this.wrapU ? tint(tex, v[a + 5], v[a + 6], v[a + 7]) : tex);
       if (!tex || tile) {
         this.flatSpan(x0, x1, y0, y1, ax, ay, dxB, dxC, dyB, dyC, a, b, c, color, tile);
         return;
@@ -370,7 +367,7 @@ export class MeshRaster {
     // including on steep surfaces where affine coordinates would slide.
     if (tile) {
       const width = size * this.loopU,
-        height = size * this.loopV;
+        height = this.th * this.loopV;
       ua = v[a + 3] * wa * width;
       ub = v[b + 3] * wb * width;
       uc = v[c + 3] * wc * width;
@@ -409,6 +406,26 @@ export class MeshRaster {
       if (tile) {
         let k = t * ua + u * ub + w * uc + lo * du;
         let l = t * va + u * vb + w * vc + lo * dv;
+        if (!this.wrapU) {
+          const last = this.th - 1,
+            pixels = this.pixels;
+          const r = v[a + 5],
+            g = v[a + 6],
+            blue = v[a + 7];
+          for (let i = base + lo; i <= end; i++, d += step, k += du, l += dv) {
+            if (d <= depth[i]) continue;
+            const s = 1 / d;
+            const col = Math.min(mask, Math.max(0, Math.floor(k * s)));
+            const row = Math.min(last, Math.max(0, Math.floor(l * s)));
+            const src = (row * size + col) * 4,
+              dest = i * 4;
+            pixels[dest] = tile[src] * r;
+            pixels[dest + 1] = tile[src + 1] * g;
+            pixels[dest + 2] = tile[src + 2] * blue;
+            depth[i] = d;
+          }
+          continue;
+        }
         for (let i = base + lo; i <= end; i++, d += step, k += du, l += dv) {
           if (d <= depth[i]) continue;
           const s = 1 / d;
@@ -416,6 +433,22 @@ export class MeshRaster {
           const row = Math.floor(l * s) & mask;
           packed[i] = tile[row * size + col];
           depth[i] = d;
+        }
+        continue;
+      }
+      if (!this.zWrite) {
+        // A cutaway wall or ceiling is always drawn after opaque objects.
+        const pixels = this.pixels,
+          mix = 1 - this.alpha;
+        const red = 255 * this.alpha * v[a + 5],
+          green = 255 * this.alpha * v[a + 6],
+          blue = 255 * this.alpha * v[a + 7];
+        for (let i = base + lo; i <= end; i++, d += step) {
+          if (d <= depth[i]) continue;
+          const dest = i * 4;
+          pixels[dest] = red + mix * pixels[dest];
+          pixels[dest + 1] = green + mix * pixels[dest + 1];
+          pixels[dest + 2] = blue + mix * pixels[dest + 2];
         }
         continue;
       }
