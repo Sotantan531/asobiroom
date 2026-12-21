@@ -185,7 +185,51 @@ function strip(c, texture, x, y, w, h, pos, emblem, i, blur = 0) {
   c.fillRect(x, y, w, h);
   c.restore();
 }
+// A chevron for the chosen path, one for a temporary award. The small
+// lights count down only on growth spins, never on a contest or exam.
+function powered(c, w, h, i, lane) {
+  const fs = Math.min(w / (labels[i].length + 3.55), Math.max(10, Math.min(18, h * 0.66)));
+  c.font = '850 ' + fs + 'px ' + typeface;
+  c.textAlign = 'left';
+  c.textBaseline = 'middle';
+  const title = labels[i],
+    width = Math.min(c.measureText(title).width, w - fs * 3.27);
+  const left = (w - width - fs * 2.75) / 2;
+  const cy = 1 + h / 2;
+  stamp(c, left + fs * 0.51, cy, fs * 1.01, symbols[i], colors[i], 2.25);
+  c.fillStyle = lane.level === 2 ? '#fffaec' : '#ffe885';
+  c.fillText(title, left + fs * 1.2, cy + 0.2, width + 0.8);
+  c.save();
+  c.translate(left + fs * 2.02 + width, cy);
+  c.scale(fs, fs);
+  c.lineJoin = 'round';
+  c.lineCap = 'round';
+  const amber = '#ffd25e',
+    mint = '#88ffea';
+  function arrow(y, ink) {
+    c.beginPath();
+    c.moveTo(-0.34, y + 0.16);
+    c.lineTo(0, y - 0.1);
+    c.lineTo(0.34, y + 0.16);
+    c.strokeStyle = '#442345';
+    c.lineWidth = 0.3;
+    c.stroke();
+    c.strokeStyle = ink;
+    c.lineWidth = 0.19;
+    c.stroke();
+  }
+  if (lane.level === 2) {
+    arrow(0.01, amber);
+    arrow(-0.33, mint);
+  } else arrow(lane.left ? -0.2 : -0.03, lane.left ? mint : amber);
+  if (lane.left)
+    for (let j = -1; j <= 1; j++) {
+      box(c, j * 0.35 - 0.13, 0.34, 0.26, 0.19, 0.08, j + 1 < lane.left ? mint : '#34294a');
+    }
+  c.restore();
+}
 function lamps(c, x, y, w, h, i, boosted, { labels, symbols, colors }) {
+  if (boosted?.level) return powered(c, w, h, i, boosted);
   const fs = Math.min(w / (labels[i].length + (boosted ? 3.5 : 1.69)), Math.max(10, Math.min(18, h * 0.688)));
   const mid = y + h * 0.5;
   c.font = '850 ' + fs + 'px ' + typeface;
@@ -453,7 +497,14 @@ export function createReels({ canvas, rail, clock, state, reduced, hints = false
         w - 3,
         h - 3,
         bevel,
-        vertical(c, 0, h, boosted[i] ? '#72401a' : '#2e3d84', '#101339', rankUps[i] ? '#4a2b57' : '#1f2858'),
+        vertical(
+          c,
+          0,
+          h,
+          boosted[i]?.level === 2 ? '#853751' : boosted[i] ? '#72401a' : '#2e3d84',
+          '#101339',
+          rankUps[i] ? '#4a2b57' : '#1f2858',
+        ),
         border,
         tier >= 3 ? 3 : 1.7,
       );

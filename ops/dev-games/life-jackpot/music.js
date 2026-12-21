@@ -571,6 +571,15 @@ export function score(room, clock) {
       note(fx, f, 0.4, 0.049, t + i * 0.074, keys, f, hammer);
     });
   }
+  // Use the same notes as a future memory, before any number is drawn.
+  function charge(index, i, stacked) {
+    if (!live()) return;
+    const f = hz(keysFor(index)[i]),
+      t = ac.currentTime;
+    note(fx, f, 0.44, 0.038, t, keys, f, hammer);
+    note(fx, 2.003 * f, 0.24, 0.01, t, 'sine');
+    if (stacked) note(fx, f / 2, 0.61, 0.041, t, pluck, f / 2, hammer);
+  }
   function star(index, lead, full) {
     if (!live()) return;
     const t = ac.currentTime,
@@ -803,6 +812,7 @@ export function score(room, clock) {
     detent,
     touch,
     gather,
+    charge,
     star,
     tone,
     toggle,

@@ -54,7 +54,8 @@ export function tension(axis, x, y) {
 }
 
 export function sweep(canvas, active, press, launcher) {
-  const { button, ready, wind, launch, ink } = launcher;
+  const { button, ready, wind, launch, ink, inspect } = launcher;
+  let preview = null;
   let finger = null,
     blockClick = false;
   function release(click = false) {
@@ -94,7 +95,15 @@ export function sweep(canvas, active, press, launcher) {
   function down(e) {
     const owner = e.currentTarget,
       fromButton = owner === button;
+    preview = null;
     if (!e.isPrimary || e.button !== 0 || finger) return;
+    // A stationary tap before the spin opens this ability. Swipes and the
+    // synthetic clicks after a brake must never open a modal over the game.
+    if (!fromButton && inspect && ready()) {
+      const rect = canvas.getBoundingClientRect();
+      preview = { id: e.pointerId, x: e.clientX, y: e.clientY, lane: aim(e, rect), rect };
+      return;
+    }
     if (fromButton) blockClick = false;
     if (fromButton ? !ready() : !active()) return;
     const rect = canvas.getBoundingClientRect();
@@ -110,7 +119,21 @@ export function sweep(canvas, active, press, launcher) {
       ink(e.clientX, e.clientY, true);
     }
   }
+  function aim(e, r) {
+    if (e.clientX < r.left || e.clientX >= r.right || e.clientY < r.top || e.clientY >= r.bottom) return -1;
+    return cellAt([(3 * (e.clientX - r.x)) / r.width, (2 * (e.clientY - r.y)) / r.height]);
+  }
   function move(e) {
+    if (preview && e.pointerId === preview.id) {
+      if (
+        !ready() ||
+        Math.hypot(e.clientX - preview.x, e.clientY - preview.y) > 10 ||
+        aim(e, preview.rect) !== preview.lane
+      )
+        preview = null;
+      else if (e.type === 'pointerup') preview.released = true;
+      return;
+    }
     if (e.pointerId !== finger?.id || finger.owner !== e.currentTarget) return;
     if (e.type === 'pointermove') {
       const samples = e.getCoalescedEvents?.();
@@ -139,6 +162,7 @@ export function sweep(canvas, active, press, launcher) {
     el.addEventListener('pointerup', move);
     for (const type of ['lostpointercapture', 'pointercancel']) {
       el.addEventListener(type, (e) => {
+        if (preview?.id === e.pointerId && (!preview.released || type === 'pointercancel')) preview = null;
         if (e.pointerId === finger?.id && finger.owner === el) release();
       });
     }
@@ -150,12 +174,16 @@ export function sweep(canvas, active, press, launcher) {
         if (e.detail && (el === canvas || blockClick)) {
           e.preventDefault();
           e.stopImmediatePropagation();
+          const tap = preview;
+          preview = null;
+          if (el === canvas && tap?.released && tap.lane >= 0 && ready()) inspect(tap.lane);
         }
       },
       true,
     );
   }
   function cancel() {
+    preview = null;
     // A plain press on Stop doesn't own a sweep. If the drums settle
     // while it's held, the same button now says Next. Ignore the pending
     // browser click, but accept the next pointerdown or keyboard press.

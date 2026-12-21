@@ -1459,3 +1459,425 @@
     font-size: 13px;
   }
 }
+
+/* Match the order on the cabinet. A selected lamp is framed even when
+   the player does not distinguish its color. */
+.powerSheet {
+  display: grid;
+  gap: 11px;
+  color: #fff8ed;
+}
+.powerSheet button {
+  padding: 6px;
+  border: 1px solid #576daa;
+  background: linear-gradient(#293974, #1c2856);
+  color: #f7f7ff;
+  border-radius: 13px;
+  min-height: 44px;
+}
+.powerSheet button[aria-pressed='true'] {
+  border-color: #ffe18c;
+  box-shadow:
+    inset 0 0 0 1px #ffe18c,
+    0 0 12px #ef934b2b;
+  background: linear-gradient(#744532, #46223d);
+  color: #fff9ce;
+}
+.powerHead,
+.powerSummary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.powerHead .powerBase {
+  min-height: 38px;
+  padding: 6px 12px;
+  font-size: 13px;
+}
+.powerChoices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.powerSheet .powerKey {
+  padding: 9px 1px;
+  gap: 3px;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  min-height: 59px;
+  white-space: nowrap;
+  line-height: 1.28;
+}
+.powerKey b {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: clamp(12px, 3.45vw, 17px);
+}
+.powerKey b svg {
+  color: var(--trait);
+  width: 1.08em;
+  height: 1.08em;
+  margin-right: 0.24em;
+}
+.powerKey i,
+#forkoptions .traits .stackable i {
+  display: grid;
+  gap: 1px;
+  margin-left: 0.22em;
+  color: #ffd25e;
+}
+.powerKey i:before,
+.powerKey[data-level='2'] i:after,
+#forkoptions .traits .stackable i:before,
+#forkoptions .traits .stackable i:after {
+  content: '';
+  width: 0.78em;
+  height: 0.41em;
+  background: currentColor;
+  clip-path: polygon(0 62%, 50% 0, 100% 62%, 100% 100%, 50% 43%, 0 100%);
+}
+.powerKey i.awarded:before,
+#forkoptions .traits .stackable i:before {
+  color: #88ffea;
+}
+
+.powerKey span {
+  font-size: clamp(11px, 3.1vw, 14px);
+  color: #c6d2ff;
+}
+.powerKey:not([data-level='0']) span,
+.powerKey[aria-pressed='true'] span {
+  color: #ffe292;
+}
+.powerResult {
+  border-radius: 16px;
+  border: 1px solid #40588b;
+  padding: 14px clamp(10px, 3vw, 18px);
+  background: radial-gradient(ellipse at 0 0, #283974, #10173b 78%);
+}
+.powerSummary {
+  margin-bottom: 5px;
+}
+.powerSummary strong {
+  font-size: clamp(16px, 4vw, 21px);
+}
+.powerSummary b {
+  color: #ffdf85;
+  font-size: 14px;
+}
+.powerSource {
+  font-size: clamp(12px, 3.2vw, 14px);
+  line-height: 1.7;
+  color: #dbeaff;
+  text-wrap: pretty;
+}
+.powerGoal {
+  margin-top: 10px;
+  font-size: 14px;
+  padding-top: 10px;
+  border-top: 1px solid #44518a;
+  color: #fff2c3;
+  font-weight: 850;
+}
+.powerRate {
+  display: grid;
+  grid-template-columns: 3.6em minmax(0, 1fr) auto;
+  gap: 8px;
+  margin-top: 9px;
+  font-size: clamp(13px, 3.3vw, 16px);
+  align-items: center;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.powerRate b {
+  text-align: right;
+  white-space: nowrap;
+  min-width: 4em;
+  color: #ffe28f;
+}
+.powerRate small {
+  color: #c1ccec;
+  font-size: 0.9em;
+  font-weight: 600;
+}
+.powerTrack {
+  position: relative;
+  background: #050f31;
+  border: 1px solid #6f73a1;
+  border-radius: 6px;
+  display: flex;
+  height: 13px;
+  overflow: hidden;
+}
+.powerTrack i {
+  height: 100%;
+  background: linear-gradient(#fff9b5, #ffbf25, #ff9629);
+}
+.powerTrack i + i {
+  background: linear-gradient(100deg, #f48aba, #c498ff, #78caff, #73fcd0);
+}
+.powerTrack em {
+  position: absolute;
+  border-left: 2px solid white;
+  box-shadow: 0 0 2px #1f0a2a;
+  height: 100%;
+}
+@media (max-width: 355px) {
+  .powerKey[data-skill='3']:not([data-level='0']) b svg {
+    display: none;
+  }
+  .powerRate {
+    gap: 5px;
+  }
+}
+
+.powerSource,
+.powerGoal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  column-gap: 5px;
+}
+.powerSource b {
+  white-space: nowrap;
+  color: #9ffff0;
+}
+.powerRate + .powerSource {
+  margin-top: 8px;
+}
+
+@media (max-width: 355px), (max-height: 420px) {
+  .powerResult {
+    padding: 9px;
+  }
+  .powerGoal {
+    margin-top: 6px;
+    padding-top: 6px;
+    font-size: 13px;
+  }
+}
+@media (max-height: 680px) {
+  #dialog:has(.powerSheet) {
+    max-height: calc(100dvh - 12px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    border-radius: 18px;
+  }
+  #dialog:has(.powerSheet) .bar {
+    padding: 6px 12px;
+  }
+  #dialogbody:has(.powerSheet) {
+    padding: 10px;
+    gap: 9px;
+  }
+  .powerResult {
+    padding: 9px 10px;
+  }
+  .powerSheet {
+    gap: 6px;
+  }
+  .powerSheet .powerKey {
+    padding: 5px 1px;
+    min-height: 48px;
+    gap: 2px;
+  }
+  .powerSource {
+    line-height: 1.55;
+    font-size: 12px;
+  }
+  .powerGoal,
+  .powerRate,
+  .powerRate + .powerSource {
+    margin-top: 5px;
+  }
+  .powerGoal {
+    padding-top: 6px;
+  }
+}
+@media (min-width: 480px) and (max-height: 680px) {
+  #dialog:has(.powerSheet) {
+    width: 760px;
+  }
+  .powerSheet {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+    grid-template-rows: auto 1fr;
+    align-items: start;
+    gap: 6px 11px;
+  }
+  .powerResult {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+  .powerSheet .powerKey {
+    min-height: 54px;
+    padding: 6px 0;
+  }
+  .powerSheet .powerKey b {
+    font-size: clamp(12px, 1.9vw, 15px);
+  }
+  .powerKey span,
+  .powerSource {
+    font-size: 12px;
+  }
+  .powerSummary strong {
+    font-size: 16px;
+  }
+  .powerSummary b {
+    font-size: 13px;
+  }
+  .powerRate {
+    font-size: 13px;
+    margin-top: 6px;
+  }
+  .powerHead .powerBase {
+    font-size: 12px;
+    min-height: 35px;
+  }
+}
+@media (min-width: 480px) and (max-width: 621px) and (max-height: 680px) {
+  .powerChoices {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 4px;
+  }
+  .powerSheet .powerKey {
+    min-height: 46px;
+    padding: 4px 0;
+  }
+  .powerHead .powerBase {
+    padding: 5px 7px;
+    min-height: 32px;
+  }
+  .powerResult {
+    padding: 9px;
+  }
+  .powerRate {
+    gap: 4px;
+  }
+}
+
+/* A reversible, read-only preview of the already-dealt paths. */
+.powerSwitch {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: stretch;
+  gap: 7px;
+}
+.powerPicker {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 3px 21px 3px 9px;
+  font-weight: 850;
+  font-size: clamp(13px, 3.7vw, 16px);
+  line-height: 1.3;
+  border: 1px solid #9caff5;
+  border-radius: 13px;
+  background: linear-gradient(#344480, #1b2657);
+  text-align: center;
+  text-wrap: balance;
+}
+.powerPicker span span {
+  display: inline-block;
+}
+.powerPicker::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  right: 9px;
+  width: 6px;
+  height: 6px;
+  border: solid #ffe48d;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.powerPicker:focus-within {
+  outline: 2px solid #a3fff6;
+  outline-offset: 1px;
+}
+#dialogbody .powerPicker select {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  min-width: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.powerSwitch button {
+  border: 1px solid #9caff5;
+  border-radius: 13px;
+  color: #ffe292;
+  background: linear-gradient(#374b90, #1d2b61);
+  min-height: 44px;
+  padding: 6px;
+}
+.powerSwitch svg {
+  width: 21px;
+  height: 21px;
+}
+.powerExplain {
+  color: #f9df92;
+  font-size: 13px;
+  line-height: 1.2;
+  text-align: center;
+  margin-top: -6px;
+}
+@media (max-height: 420px) {
+  .powerSwitch button,
+  #dialogbody .powerSwitch select {
+    min-height: 36px;
+    padding-block: 3px;
+  }
+  #dialogbody:has(.powerSwitch) {
+    gap: 7px;
+  }
+  .powerExplain {
+    margin: 0;
+    font-size: 12px;
+  }
+}
+
+/* Keep both expiry lines above the fold in a short, narrow split view. */
+@media (max-width: 479px) and (max-height: 480px) {
+  #dialogbody:has(.powerSwitch) {
+    gap: 6px;
+    padding-block: 7px;
+  }
+  .powerPreview .powerSheet {
+    gap: 4px;
+  }
+  .powerPreview .powerHead .powerBase {
+    min-height: 34px;
+    padding-block: 4px;
+  }
+  .powerPreview .powerResult {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 0 4px;
+    align-items: center;
+    padding-block: 6px;
+  }
+  .powerPreview .powerSummary {
+    display: contents;
+  }
+  .powerPreview .powerSummary b {
+    grid-area: 1/3;
+    font-size: 13px;
+  }
+  .powerPreview .powerSummary strong {
+    font-size: 15px;
+  }
+  .powerPreview .powerGoal {
+    grid-area: 1/2;
+    justify-content: center;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    font-size: 12px;
+  }
+  .powerPreview :is(.powerRate, .powerSource) {
+    grid-column: 1 / -1;
+  }
+}

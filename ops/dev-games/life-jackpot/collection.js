@@ -1,3 +1,4 @@
+import { powerPanel } from './boost-panel.js';
 import { downloadPNG } from './print.js';
 import { direction, stations, guidance } from './compass.js';
 import { eventOdds } from './event-odds.js';
@@ -151,6 +152,7 @@ export function collection({
   phase,
   onChange,
   table,
+  power,
   watch,
   pool,
   other,
@@ -730,32 +732,18 @@ export function collection({
     }
     body.append(btn('secondary', '能力別の抽選確率', 'info', odds));
   }
-  function odds() {
-    const body = dialog('抽選のしくみ', 'odds');
+  function odds(focus) {
+    const info = power();
+    const body = dialog(info?.choices ? '進路を比べる' : '抽選のしくみ', 'odds');
     if (!viewer) eventOdds(body, make, event(), stats());
-    body.append(
-      make(
-        'p',
-        'fine',
-        '各リールの数値を、通常時と FEVER 時で比較できます。フリーズ時はそれぞれの +10 以上から抽選します。',
-      ),
-    );
-    const pick = selectFilter(
-      [['', '強化なし（基本）'], ...labels.map((s, i) => [String(i), s + '（現在）'])],
-      '能力別の確率',
-      '',
-    );
     const head = make('div', 'probRow heading');
     head.append(make('b', '', '上昇値'), make('b', '', '通常'), make('b', '', 'FEVER'));
     const tableEl = make('div', 'probabilities'),
-      sum = make('div', 'totalChance');
-    body.append(pick, sum, head, tableEl);
-    pick.onchange = () => {
-      const choice = pick.value,
-        base = choice === '' ? weights : table(false, +choice),
-        hot = choice === '' ? feverWeights : table(true, +choice);
+      sum = info ? null : make('div', 'totalChance');
+    function rows(base, hot) {
       const pct = (n) => (n / 10).toFixed(1) + '%';
-      sum.textContent = '金・虹の合計　通常 ' + pct(total(base.slice(9))) + '　FEVER ' + pct(total(hot.slice(9)));
+      if (sum)
+        sum.textContent = '金・虹の合計　通常 ' + pct(total(base.slice(9))) + '　FEVER ' + pct(total(hot.slice(9)));
       tableEl.replaceChildren(
         ...base.map((v, i) => {
           const r = make('div', 'probRow'),
@@ -765,9 +753,38 @@ export function collection({
           return r;
         }),
       );
-    };
-    pick.onchange();
-    body.append(btn('secondary', '進路とボーナスについて', 'info', rules));
+    }
+    if (info) {
+      powerPanel(body, make, info, table, rows, focus, selectFilter);
+      body.append(
+        make(
+          'p',
+          'fine',
+          '金は +10〜14、虹は +15〜20。白線は強化前の割合。フリーズ時は必ず +10 以上。進路は次の分岐まで有効で、報酬の残り回数は今回を含みます。報酬同士が重なっても効果は1段階です。',
+        ),
+      );
+    } else {
+      const pick = selectFilter(
+        [['', '強化なし（基本）'], ...labels.map((s, i) => [String(i), s + '（現在）'])],
+        '能力別の確率',
+        '',
+      );
+      body.append(
+        make(
+          'p',
+          'fine',
+          '各リールの数値を、通常時と FEVER 時で比較できます。フリーズ時はそれぞれの +10 以上から抽選します。',
+        ),
+        pick,
+        sum,
+      );
+      pick.onchange = () => {
+        const choice = pick.value;
+        rows(choice === '' ? weights : table(false, +choice), choice === '' ? feverWeights : table(true, +choice));
+      };
+      pick.onchange();
+    }
+    body.append(head, tableEl, btn('secondary', '進路とボーナスについて', 'info', rules));
   }
   function rules() {
     const body = dialog('遊び方と抽選ルール', 'rules');
@@ -786,7 +803,7 @@ export function collection({
       ],
       [
         '進路とイベント',
-        '次の分岐まで、選んだ能力は大きな数が出やすくなります。大会では表示された割合の能力に +1〜20 を抽選。金色のランプが突破できる出目です。突破すると次の最大3回、対象の能力の抽選が強化されます。進路と大会の強化は重なります。',
+        '次の分岐まで、選んだ能力は大きな数が出やすくなります。大会では表示された割合の能力に +1〜20 を抽選。金色のランプが突破できる出目です。突破すると次の最大3回、対象の能力の抽選が強化されます。進路の強化は大会・合格の報酬と重なります。進路の「比べる」では、抽選の強化を選択前に見比べられます。リールの矢印が2段なら両方が有効。小さな光の数は今回を含む報酬の残り回数です。「確率」か回す前のリールを押すと詳しく確認できます。',
       ],
       [
         '試験',

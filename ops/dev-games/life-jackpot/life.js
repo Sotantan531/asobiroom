@@ -1,3 +1,4 @@
+import { boostsAt, labelFor } from './boosts.js';
 import { sweep } from './sweep.js';
 import { careerDrum } from './career.js';
 import { invitation } from './invitation.js';
@@ -136,6 +137,10 @@ let hit = [],
   savedView = false,
   savingError = false;
 const paceNames = ['標準', '高速', 'じっくり'];
+const reelInstructions = $('reels').getAttribute('aria-label');
+let lanes = boostsAt(index, boosts, battleBonus, log),
+  lamps = six(false),
+  sources = null;
 const reels = createReels({
   canvas: $('reels'),
   rail: $('feverstrip'),
@@ -150,7 +155,7 @@ const reels = createReels({
     spot,
     rankUps,
     phase,
-    boosted: labels.map((l, i) => effectiveBoost(i)),
+    boosted: lamps,
   }),
 });
 const souvenir = keepsake($('ticket'), clock, reduced);
@@ -200,6 +205,28 @@ const shelf = collection({
   phase: () => phase,
   onChange: refreshBook,
   table: currentTable,
+  power() {
+    if (VIEWER) return null;
+    const at = currentAge() + '歳';
+    if (phases.includes(phase)) return { at, lanes, routeName };
+    if (phase !== 'fork') return null;
+    const fork = currentFork(STAGES[index][0]);
+    // Only the already displayed choices. Never deal a second hand here.
+    const shown = fork.fixed ? fork.options : fork.dealt;
+    return {
+      at,
+      choices: shown.map(([name, ids]) => ({
+        at,
+        routeName: name,
+        lanes: boostsAt(
+          index,
+          labels.map((_, i) => ids.includes(i)),
+          battleBonus,
+          log,
+        ),
+      })),
+    };
+  },
   event: () => {
     if (phase.startsWith('battle')) {
       const { base, target, config } = battleState;
@@ -256,13 +283,15 @@ function updateEdu() {
     (life.application
       ? ' → ' + { h: '高校', u: '大学', v: '専門学校', l: '資格課程' }[life.application] + '志望'
       : '');
-  const list = labels.filter((n, i) => effectiveBoost(i));
+  const list = labels.filter((n, i) => (phase === 'fork' ? hasBattleBoost(i) : effectiveBoost(i)));
   $('pathbar').hidden = !list.length;
   $('pathbar').textContent = list.length ? '↑ ' + list.join('・') : '';
   $('pathbar').dataset.short = '↑ ' + list.length + '能力';
   $('pathbar').classList.toggle('multiple', list.length > 3);
 }
 function present() {
+  const selected = sources;
+  sources = null;
   const playing = !['intro', 'ending'].includes(phase);
   const growing = phases.includes(phase),
     choosing = phase === 'fork' || phase === 'examSelect';
@@ -376,7 +405,9 @@ function present() {
         ? '突破率'
         : !VIEWER && exam
           ? '合格率'
-          : '確率';
+          : !VIEWER && phase === 'fork'
+            ? '比べる'
+            : '確率';
     updateEdu();
     showStats();
     if (choosing) {
@@ -410,6 +441,10 @@ function present() {
       ['ready', 'examResult', 'result'].includes(phase) &&
       index > 0;
     if (win || unlocked) beacon.start(badge, win);
+  }
+  if (phase === 'ready' && !VIEWER && !savedView && !quickPace && !reduced) {
+    const entered = lanes.filter((lane) => lane.fresh || selected?.[lane.id]);
+    if (entered.length) trail.charge(index, entered, selected, $('pathbar'));
   }
   savedView = false;
   if (!VIEWER && phase === 'ending' && journal.save?.key === runId) journal.checkpoint(null);
@@ -446,8 +481,9 @@ function markChoices(pin, d) {
       b.dataset.road = state;
       b.lastElementChild.replaceWith(iconElement(goal ? 'target' : 'next'));
     }
-    const skills = Array.from(b.querySelectorAll('.traits span'), (el) =>
-      el.textContent.replace('↑', 'アップ'),
+    const skills = Array.from(
+      b.querySelectorAll('.traits span'),
+      (el) => labels[el.dataset.skill] + (el.classList.contains('stackable') ? ' 2段階アップ' : ' アップ'),
     ).join('・');
     b.setAttribute(
       'aria-label',
@@ -625,7 +661,14 @@ function abortSpin() {
   silence();
   fx.stop();
 }
-function stageView() {
+function stageView(tags = null) {
+  sources = tags;
+  // Frozen at the time of this spin. A later prize belongs to the next one.
+  lanes = boostsAt(index, boosts, battleBonus, log);
+  lamps = lanes.map((l) => (l.level ? l : false));
+  const notes = lanes.filter((l) => l.level).map(labelFor);
+  $('reels').setAttribute('aria-label', [reelInstructions, ...notes].join('。'));
+
   clock.cancelAnimationFrame(frame);
   skipRequested = false;
   rankUps = six(false);
@@ -668,6 +711,10 @@ function forkView(s) {
       detail = make('span', 'traits');
     for (const i of ids) {
       const n = make('span', '', labels[i] + ' ↑');
+      if (lanes[i].left) {
+        n.classList.add('stackable');
+        n.replaceChildren(labels[i], make('i'));
+      }
       n.style.color = colors[i];
       n.dataset.skill = String(i);
       n.prepend(iconElement(symbols[i]));
@@ -689,9 +736,14 @@ function forkView(s) {
         }
       }
       routeLog.push({ age, name, ids });
-      stageView();
+      const tags = {};
+      if (!VIEWER && !reduced && !quickPace)
+        for (const tag of detail.children) {
+          const r = tag.getBoundingClientRect();
+          if (r.width && r.height) tags[tag.dataset.skill] = [r.x + r.width / 2, r.y + r.height / 2];
+        }
+      stageView(tags);
       audio.chord('fork');
-      if (!reduced) clock.requestAnimationFrame(() => fx.burst($('pathbar'), { level: 1 }));
     };
     $('forkoptions').append(b);
   }
@@ -1894,6 +1946,7 @@ const releaseSweep = sweep($('reels'), canPick, selectReel, {
     spin();
   },
   ink: trail.ink,
+  inspect: (i) => shelf.odds(i),
 });
 function release(commit = false) {
   mail.cancel();

@@ -799,6 +799,10 @@ body[data-phase='intro'] .shade {
   min-height: 0;
   position: relative;
 }
+body[data-phase='ready'] #reels {
+  touch-action: manipulation;
+  cursor: help;
+}
 body[data-phase='spin'] #reels {
   touch-action: none;
   cursor: crosshair;

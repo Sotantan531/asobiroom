@@ -43,7 +43,8 @@ export function constellation({ canvas, fx, audio, clock, reduced }) {
   // Sampled only along the player's motion. Bounded, ephemeral input
   // history, completely discarded on pause, resize and the next phase.
   const tail = [];
-  let nodes = [],
+  let charging = false,
+    nodes = [],
     flight = null,
     rect,
     grid,
@@ -115,6 +116,7 @@ export function constellation({ canvas, fx, audio, clock, reduced }) {
     return true;
   }
   function clear() {
+    charging = false;
     tail.length = 0;
     nodes = [];
     flight = null;
@@ -257,10 +259,80 @@ export function constellation({ canvas, fx, audio, clock, reduced }) {
   }
   window.addEventListener('resize', () => {
     tail.length = 0;
-    if (flight) clear();
+    if (flight || charging) clear();
     else if (nodes.length) measure();
   });
+  // The lights leave the chosen ability labels, not the center of the
+  // machine. A newly earned prize meets the route light at its actual reel.
+  function charge(index, lanes, chosen, header) {
+    if (reduced || clock.paused || !lanes.length) return;
+    measure();
+    if (!rect.width || !rect.height) return;
+    charging = true;
+    const top = header.getBoundingClientRect();
+    const start = top.width
+      ? [top.x + top.width * 0.5, top.y + top.height * 0.5]
+      : [rect.x + rect.width * 0.5, rect.y];
+    const targets = lanes.map((lane, order) => {
+      const i = lane.id,
+        tag = chosen?.[i];
+      const to = local(i, w * 0.5, grid.labelH * 0.52);
+      const from = tag ?? start;
+      const arc = (i % 3 === 0 ? -1 : 1) * Math.min(72, w * 0.41);
+      return { i, lane, to, from, arc, twice: tag && lane.fresh, end: 334 + order * 80, hit: false };
+    });
+    const first = nowOf(clock);
+    fx.layer((c, time) => {
+      if (!charging) return false;
+      const t = Math.max(0, time - first);
+      if (t > targets.at(-1).end + 435) {
+        charging = false;
+        return false;
+      }
+      c.save();
+      for (const target of targets) {
+        const { i, lane, to, from, arc, end, twice } = target;
+        const after = t - end;
+        if (after < -323 || after > 435) continue;
+        const ink = colors[i];
+        if (after < 0) {
+          const p = smooth(unit(1 + after / 323));
+          link(c, from, to, ink, k, p, arc, 0.54);
+          spark(c, point(from, to, p, arc), ink, k * (0.7 + 0.44 * p), p * 1.9);
+          if (twice) {
+            link(c, start, to, '#96ffe3', k, p, -arc, 0.49);
+            spark(c, point(start, to, p, -arc), '#89ffcc', k * 0.88, -p * 2);
+          }
+        } else {
+          if (!target.hit) {
+            target.hit = true;
+            // Skip sounds that would bunch together on a slow frame.
+            if (after < 78) audio.charge(index, i, lane.level === 2);
+          }
+          const u = unit(after / 435),
+            fade = (1 - u) ** 2;
+          c.save();
+          c.translate(...to);
+          c.globalAlpha = 0.94 * fade;
+          const width = w * 0.48 * (0.52 + 0.48 * Math.min(1, u * 4)),
+            height = grid.labelH * 0.53;
+          box(c, -width, -height, width * 2, height * 2, height * 0.75, ink + '47', '#fff8c8', 2.4 * k);
+          const sweep = width * Math.sin(Math.PI * 0.5 * Math.min(1, u * 2.5));
+          for (const side of [-1, 1]) {
+            const x = side * sweep;
+            bloom(c, x, 0, 26 * k, ink, 0.6);
+            glint(c, x, 0, 16 * k * (1 - u));
+            if (lane.level === 2) glint(c, x * 0.7, -height * 1.2, 10 * k * (1 - u), '#90fff5');
+          }
+          c.restore();
+        }
+      }
+      c.restore();
+      return true;
+    });
+  }
   return {
+    charge,
     press,
     ink,
     rest() {

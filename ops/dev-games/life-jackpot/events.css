@@ -1864,3 +1864,9 @@
     transition: none;
   }
 }
+
+/* Signal an overlap without widening a long option in portrait. */
+#forkoptions .traits .stackable {
+  text-shadow: 0 0 9px #91ffdb70;
+  letter-spacing: -0.03em;
+}

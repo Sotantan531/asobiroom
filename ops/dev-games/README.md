@@ -2,7 +2,7 @@
 
 ## 人生スロット
 
-[認証付きの試遊版](https://asobiroom-dev.aza106302.workers.dev/dev/refresh/labs/life-jackpot/)　[演出一覧](https://asobiroom-dev.aza106302.workers.dev/dev/refresh/labs/life-jackpot/?effects=1)
+[認証付きの共有 DEV（版167）](https://asobiroom-dev.aza106302.workers.dev/dev/refresh/labs/life-jackpot/)　[演出一覧](https://asobiroom-dev.aza106302.workers.dev/dev/refresh/labs/life-jackpot/?effects=1)
 
 このディレクトリには、公開 Git ブランチ `dev/life-jackpot` の試作（`6265847`）をもとにしたゲームのソースとローカル検証用のファイルを収録しています。通常版の一覧、サイトマップ、公開用のルーティングには登録していません。DEV の認証や配信を行うコードは含みません。
 
@@ -16,7 +16,7 @@
 
 ### 最新の作業版を端末で試す
 
-[人生スロットの試遊用 ZIP](preview/life-jackpot-dev.zip) をダウンロードし、展開した `life-jackpot-dev.html` を新しいブラウザで開きます。上の認証付き DEV と作業ブランチには版の差があります。進路の合格率、大会のランプ、手紙の開封、フリーズ、人生カードの演奏、年齢の鍵盤を含む更新は ZIP で試せます。
+[人生スロットの試遊用 ZIP](preview/life-jackpot-dev.zip) をダウンロードし、展開した `life-jackpot-dev.html` を新しいブラウザで開きます。上の認証付き DEV と作業ブランチには版の差があります。進路の比較と強化の光、合格率、大会のランプ、手紙の開封、フリーズ、人生カードの演奏、年齢の鍵盤を含む更新は ZIP で試せます。
 
 - ホームは試遊版のタイトルに戻ります。「その他」から記録されない演出一覧に移れます。本編の記録と音量は使っているブラウザ内に限られ、共有 DEV と同期しません。ファイルの移動やブラウザの保存設定で続きを開けなくなる場合があります。
 - ファイルを直接開けないときは、展開先の専用フォルダで `python3 -m http.server 4178 --bind 127.0.0.1` を実行し、[端末内の試遊版](http://127.0.0.1:4178/life-jackpot-dev.html) を開けます。同じポートを使い、遊び終えたら Ctrl+C で終了します。
@@ -86,6 +86,19 @@
 - `admission.js` は3教科または5教科で取り得る点数ごとの件数を足し合わせます。同じブーストが全科目にかかるので、ブースト別に合否を数えてから、発生割合で合成します。抽選前に計算し、その後の乱数やセーブ済みの結果には触れません。
 - 0%と100%はその結果が確定する場合のみです。わずかな差は「0.1%未満」「99.9%超」と表示します。実力の目安には通常の出目の中央付近を使用します。
 - `test-life-admission.mjs` は独立した組み合わせ集計で結果を照合します。`test-life-layout.mjs` は確率の表示と選択肢の高さも確認します。
+
+### 進路を比べて、強化されたリールを狙う
+
+| 18歳で大学進学を検討 | 15歳のスピン前 | コミュ力をタップ |
+|---|---|---|
+| ![進路候補と合格特典を重ねて比較](screens/life-compare.webp) | ![2段の矢印がついた知力とコミュ力](screens/life-boost.webp) | ![進路と文化祭の特典、残り3回](screens/life-powers.webp) |
+
+分岐で「比べる」を開くと、左右の矢印や進路名で候補を切り替えられます。閉じると元の選択肢に戻ります。進路を決めたら、その能力まで光が走ります。合格や大会の特典が重なると、矢印は2段になり、音にも低い弦の響きが加わります。
+
+回す前にリールをタップすると、その能力で +10 以上を引く確率と特典の残り回数がわかります。通常時は基本14.0%、進路か特典のどちらかで23.0%、両方で35.5%。FEVER 中はそれぞれ71.0%、82.8%、90.6%です。全リールフリーズは別で、必ず +10 以上になります。停止の順番と速さは抽選に影響しません。
+
+- `boosts.js` は進路と有効な特典を既存のルールで集計します。特典同士は重ねても1段階です。`boost-panel.js` は本編の抽選表に基づいて20段階の内訳を表示します。比較のたびに候補を引き直すことはありません。
+- `test-life-boosts.mjs` で出目と重複・失効を検査します。`test-story.mjs` は画面に表示された全候補を切り替え、選択前の記録が保たれることを確認します。
 
 ### 目標の職業と進路ガイド
 
@@ -195,6 +208,7 @@ node ops/dev-games/test-lifeodds.mjs
 node ops/dev-games/test-life-admission.mjs
 node ops/dev-games/test-life-contest.mjs
 node ops/dev-games/test-life-compass.mjs
+node ops/dev-games/test-life-boosts.mjs
 CHROMIUM=/usr/bin/chromium node ops/dev-games/test-life-guidance.mjs
 node ops/dev-games/test-life-motion.mjs
 node ops/dev-games/test-life-drums.mjs

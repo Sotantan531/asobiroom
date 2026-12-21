@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import { canCompare, follow, differences } from './life-jackpot/alternate.js';
 import { JOBS, EXAM_CONFIG } from './life-jackpot/catalog.js';
 import { admission } from './life-jackpot/admission.js';
+import { tryBoosts, tryPaths } from './verify-boosts.mjs';
 import { tryPrint } from './verify-print.mjs';
 import { tryMelody, tryTimeline } from './verify-melody.mjs';
 import { life, preview } from './serve.mjs';
@@ -92,6 +93,7 @@ try {
     await p.locator('#game').waitFor();
     assert.deepEqual(await saved('continue'), stamp);
     const visited = new Set();
+    let abilitiesChecked = 0;
     let contestReloaded = false;
     const closeOdds = async () => {
       await click('#close');
@@ -116,6 +118,10 @@ try {
       const phase = await current();
       visited.add(phase);
       if (phase === 'ending') break;
+      if (phase === 'ready') {
+        await tryBoosts(p, mobile, click, saved, abilitiesChecked === 0);
+        abilitiesChecked++;
+      }
       if (phase === 'battleReady') {
         const before = await readBoard();
         const need = Number(before[2]) - Number(before[1]);
@@ -214,8 +220,10 @@ try {
         await click('#close');
         await p.waitForFunction(() => !window.AsobiRoom.clock.paused);
       }
-      if (phase === 'fork') await click('#forkoptions button');
-      else if (phase === 'examSelect') {
+      if (phase === 'fork') {
+        await tryPaths(p, click, saved);
+        await click('#forkoptions button');
+      } else if (phase === 'examSelect') {
         const state = await saved('continue');
         const odds = admission(EXAM_CONFIG[state.life.application], state.stats, state.index + 1);
         assert.deepEqual(
@@ -245,6 +253,7 @@ try {
     for (const step of ['fork', 'battleResult', 'examSelect', 'examResult', 'jobReady', 'jobResult', 'ending'])
       assert(visited.has(step), step);
     assert(contestReloaded);
+    assert.equal(abilitiesChecked, 11);
     assert.equal(await saved('continue'), null);
     const album = await saved('album');
     assert.equal(album.length, 1);
@@ -333,7 +342,7 @@ try {
     await p.close();
     console.log(
       mobile ? 'phone' : 'desktop',
-      'PASS · pause, same draw, exam and contest odds, contest recovery, career, alternate routes, 12-note card, playable album, partial & full replay, PNG print, retry, viewer',
+      'PASS · pause, same draw, route preview, stacked boosts, exam and contest odds, contest recovery, career, alternate routes, 12-note card, playable album, partial & full replay, PNG print, retry, viewer',
     );
   }
 } finally {
