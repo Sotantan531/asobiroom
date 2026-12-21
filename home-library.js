@@ -29,7 +29,8 @@
       );
   const actual = new Map([...shelf.querySelectorAll('[data-game]')].map((x) => [x.dataset.game, x]));
   const games = c.games.filter((g) => actual.has(g.id));
-  const allOriginal = [...main.children].filter((x) => x !== hub);
+  const spotlight = document.getElementById('guidePicks');
+  const allOriginal = [...main.children].filter((x) => x !== hub && x !== spotlight);
   const view = document.createElement('section');
   view.id = 'libView';
   main.prepend(view);
@@ -228,6 +229,7 @@
     theme: $('.asobi-theme-select'),
     actions: [$('.theater-profile'), $('#asobiMenuTrigger')],
     root: view,
+    spotlight,
     games,
     genre: genreLabel,
     sorts: { ...c.SORTS, name: '名前順' },
@@ -240,7 +242,10 @@
     toggle: c.toggleFavorite,
     navigate: setTab,
     details(g) {
+      const steps = window.AsobiGuides?.[g.id]?.[1];
       return {
+        help: steps?.slice(0, 2).join(''),
+        tip: steps?.[2],
         guide: actual.get(g.id)?.querySelector('.card-guide')?.getAttribute('href'),
         board: { bowling: 'bowling', 'homerun-impact': 'impact', 'zero-dive': 'zero' }[g.id],
       };

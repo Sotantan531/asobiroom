@@ -2050,3 +2050,61 @@ dialog.ap-detail {
     height: 18px;
   }
 }
+
+/* The same articles work as plain links before the game library mounts. */
+#guidePicks { margin: 32px 0 10px; color: var(--ap-ink, var(--as-text)); }
+#guidePicks .picks-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+#guidePicks h2 { margin: 0; font-size: clamp(17px, 2vw, 22px); letter-spacing: -.03em; }
+#guidePicks .picks-heading a {
+  display: inline-flex;
+  gap: 6px;
+  min-height: 44px;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 750;
+  color: var(--ap-brand, var(--as-blue, currentColor));
+  text-decoration: none;
+}
+#guidePicks .picks-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 18px; }
+#guidePicks .picks-grid a {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  color: inherit;
+  background: var(--ap-top, var(--as-surface, #fff));
+  border: 1px solid var(--ap-edge, var(--as-line, #dee3ef));
+  border-radius: 16px;
+  padding: 18px;
+  text-decoration: none;
+}
+#guidePicks svg { flex: none; width: clamp(54px,5vw,70px); height: auto; }
+#guidePicks .picks-grid span { display: block; font-size: 12px; font-weight: 700; color: var(--ap-brand, inherit); }
+#guidePicks h3 { margin: 5px 0; font-size: 16px; font-weight: 800; line-height: 1.48; }
+#guidePicks p { font-size: 13px; line-height: 1.75; margin: 0; }
+#guidePicks a:is(:hover,:focus-visible) { border-color: var(--ap-brand, currentColor); }
+#guidePicks .picks-heading a:hover, #guidePicks a:hover h3 { text-decoration: underline; text-underline-offset: 3px; }
+@media (min-width: 861px) and (max-width: 1130px) {
+  #guidePicks .picks-grid { gap: 12px; }
+  #guidePicks .picks-grid a { display:block; padding: 14px; }
+  #guidePicks svg { float: right; margin: 0 0 8px 8px; width: 44px; }
+}
+@media (max-width: 860px) {
+  #guidePicks { margin-top: 18px; }
+  #guidePicks .picks-grid { grid-template-columns: 1fr; gap: 9px; }
+  #guidePicks .picks-grid a { padding: 14px; gap: 13px; align-items: center; }
+  #guidePicks h3 { font-size: 15px; margin: 2px 0; }
+  #guidePicks p { line-height: 1.6; }
+}
+@media (max-width: 360px) {
+  #guidePicks .picks-grid a { padding: 12px; gap: 10px; }
+  #guidePicks svg { width: 40px; }
+}
+#shelf .card .details .card-guide { display: inline-flex; align-items: center; min-height: 44px; }
+#shelf .card img { object-fit: cover; }
+main > .fallback-links a { display:inline-flex; align-items:center; min-height:44px; padding:0 10px; color:inherit; }

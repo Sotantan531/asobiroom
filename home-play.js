@@ -190,6 +190,7 @@
     const historyChip = $('.ap-history');
     chips[0].after(historyChip);
     const cards = new Map();
+    if (host.spotlight) deck.append(host.spotlight);
     const gameGenre = (g) => host.genre(g);
     const isFavorite = (id) => state.favorites.includes(id);
     const labelFor = (g, on) => g.title + (on ? 'をお気に入りから外す' : 'をお気に入りに追加');
@@ -349,6 +350,7 @@
       clear.hidden = !search.value;
       if (!banner.firstElementChild && home) changeSlide(slide, false);
       feature.hidden = !home || !picks.length;
+      if (host.spotlight) host.spotlight.hidden = !home || genre !== 'すべて';
       const list = entries.filter((g) => {
         if (favsOnly && !isFavorite(g.id)) return false;
         if (g.dev && !(inLibrary || favsOnly || q || genre !== 'すべて')) return false;
@@ -428,6 +430,7 @@
         </div>`;
       dialog.querySelector('.ap-detail-art').append(picture(g, 'landscape'));
       if (!dialog.open) dialog.showModal();
+      dialog.querySelector('.ap-detail-body').scrollTop = 0;
       dialog
         .querySelector(shuffle && choices().length > 1 ? '[data-pick]' : '[data-lib-close]')
         .focus({ preventScroll: true });
