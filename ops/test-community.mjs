@@ -1,104 +1,389 @@
-/* node ops/test-community.mjs — 既存データを壊さないコミュニティ API の基本動作テスト */
+// node ops/test-community.mjs (Node 22.13+). No network or persistent database.
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { randomBytes, randomUUID, webcrypto } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
-import { randomUUID, webcrypto } from 'node:crypto';
+import worker from './stats-worker.mjs';
 
-const path = resolve(import.meta.dirname, 'stats-worker.js');
-const source = await readFile(path, 'utf8');
-const worker = (await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'))).default;
 const origin = 'https://asobiroom.net';
-const playerId = randomUUID();
-const rows = [];
-const db = {
-  prepare(sql) {
-    let args = [];
-    return {
-      bind(...parameters) { args = parameters; return this; },
-      async first() {
-        assert.match(sql, /count\(\*\)/i);
-        return { total: rows.filter(row => row.player_id === args[0] && row.created >= args[1]).length };
-      },
-      async run() {
-        assert.match(sql, /INSERT OR IGNORE INTO community_events/i);
-        if (!rows.some(row => row.id === args[0])) rows.push(Object.fromEntries(['id', 'player_id', 'name', 'avatar', 'game', 'action', 'xp', 'created'].map((key, i) => [key, args[i]])));
-        return { success: true };
-      },
-      async all() {
-        if (/SUM\(c.xp\)/i.test(sql)) {
-          const since = args[0];
-          const groups = new Map();
-          for (const row of rows.filter(row => row.created >= since)) {
-            const summary = groups.get(row.player_id) || { name: row.name, avatar: row.avatar, xp: 0 };
-            summary.xp += row.xp;
-            groups.set(row.player_id, summary);
-          }
-          return { results: [...groups.values()].sort((a, b) => b.xp - a.xp) };
-        }
-        if (/FROM community_events ORDER BY/i.test(sql)) return { results: rows.slice().reverse().map(({ name, avatar, game, action, created }) => ({ name, avatar, game, action, created })) };
-        if (/FROM zero_events/i.test(sql)) return { results: [] };
-        throw Error('unexpected SQL: ' + sql);
-      }
-    };
-  }
-};
-const endpoint = 'https://asobiroom-stats.example/api/community';
-const post = payload => worker.fetch(new Request(endpoint, { method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }), { DB: db });
-const event = { id: randomUUID(), playerId, name: 'そうた', avatar: '🐳', game: 'darts', action: 'start' };
-let response = await post(event);
-assert.equal(response.status, 200);
-assert.equal(response.headers.get('Access-Control-Allow-Origin'), origin);
-assert.equal(rows.length, 1);
-assert.equal(rows[0].xp, 10);
-await post(event);
-assert.equal(rows.length, 1, 'retransmitted UUID must not duplicate');
-await post({ ...event, id: randomUUID(), action: 'clear' });
-assert.equal(rows[1].xp, 25, 'server calculates fixed XP');
-response = await post({ ...event, id: randomUUID(), name: '<script>' });
-assert.equal(response.status, 400, 'unsafe nickname is rejected');
-for (const name of ['https://example.com', 'name@example.com', '死ね', '09012345678', '\u200bhidden']) {
-  response = await post({ ...event, id: randomUUID(), name });
-  assert.equal(response.status, 400, `public nickname must reject: ${name}`);
-}
-response = await worker.fetch(new Request(endpoint, { method: 'POST', headers: { Origin: 'https://not-allowed.example' }, body: '{}' }), { DB: db });
-assert.equal(response.status, 403, 'untrusted Origin is rejected');
-response = await worker.fetch(new Request(endpoint + '?period=week', { headers: { Origin: origin } }), { DB: db });
-const results = await response.json();
-assert.equal(results.leaderboard[0].xp, 35);
-assert.equal(results.leaderboard[0].name, 'そうた');
-assert.equal(results.feed.length, 2);
-rows.push({ id: randomUUID(), player_id: randomUUID(), name: 'https://unwanted.example', avatar: '🐣', game: 'darts', action: 'start', xp: 10, created: Date.now() });
-response = await worker.fetch(new Request(endpoint + '?period=all', { headers: { Origin: origin } }), { DB: db });
-const moderated = await response.json();
-assert.equal(moderated.feed[0].name, '非公開ユーザー', 'old unsafe display names must be hidden');
-response = await worker.fetch(new Request(endpoint + '?period=bad'), { DB: db });
-assert.equal(response.status, 400);
-response = await worker.fetch(new Request(endpoint.replace('/api/community', '/api/activity')), { DB: db });
-assert.equal(response.status, 200, 'existing activity endpoint stays available');
+const api = 'https://stats.example/api/';
+const now = Date.parse('2026-12-17T10:00:00+09:00');
+const unsafeNames = ['<script>', 'https://example.com', 'name@example.com', '死ね', '09012345678', '\u200bhidden', 'ｗｗｗ．例.jp'];
+const guest = () => ({ playerId: randomUUID(), sessionToken: randomBytes(32).toString('hex') });
+const start = { name: 'そうた', avatar: '🐳|ocean', game: 'darts', action: 'start' };
 
-const store = new Map(), listeners = new Map();
-const localStorage = { getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, String(value)) };
-const sandbox = { crypto: webcrypto, localStorage, navigator: { onLine: false }, CustomEvent: class { constructor(type) { this.type = type; } }, addEventListener: (type, fn) => listeners.set(type, fn), dispatchEvent: () => {}, fetch: async () => { throw Error('offline'); }, Date, Math, JSON, Set, Object, Array, String, Number, Promise };
-sandbox.window = sandbox;
-runInNewContext(await readFile(resolve(import.meta.dirname, '../asobi-player.js'), 'utf8'), sandbox);
-const p = sandbox.asobiPlayer;
-assert.equal(p.get().public, false, 'public sharing is opt-in');
-assert.equal(p.isPublicNameAllowed('そうた'), true);
-assert.equal(p.publicName('contact@example.com'), '非公開ユーザー');
-assert.equal(p.update({ name: 'https://unwanted.example' }), false, 'local profile must reject unsafe names');
-assert.equal(p.get().name, 'ゲスト', 'invalid profile update must not change the name');
-p.record('darts', 'start');
-assert.equal(p.get().xp, 10);
-assert.equal(p.missions()[0].current, 1);
-assert.equal(p.claim('first'), true);
-assert.equal(p.get().xp, 25, 'mission bonus is local');
-assert.equal(p.claim('first'), false, 'cannot claim mission twice');
-assert.equal(p.achievements()[0].earned, true);
-assert.equal(store.get('asobiroom-community-pending-v1'), '[]', 'no online profile event until consent');
-p.update({ name: 'そうた', public: true });
-p.record('zero-dive', 'start');
-assert.equal(JSON.parse(store.get('asobiroom-community-pending-v1')).length, 1);
-p.update({ public: false });
-assert.equal(store.get('asobiroom-community-pending-v1'), '[]', 'turning off sharing discards unsent events');
-console.log('Community Worker and local player tests passed');
+function fixture(t) {
+  t.mock.method(Date, 'now', () => now);
+  const sql = new DatabaseSync(':memory:');
+  t.after(() => sql.close());
+  // The activity table predates the repository's additive D1 schemas.
+  sql.exec('CREATE TABLE zero_events(id TEXT PRIMARY KEY, delta_json TEXT, created INTEGER)');
+  for (const file of ['community-schema.sql', 'identity-schema.sql', 'sports-schema.sql', 'dev-usage-schema.sql']) {
+    sql.exec(readFileSync(new URL(file, import.meta.url), 'utf8'));
+  }
+
+  // Adapt D1's result envelopes only. SQLite executes every Worker statement.
+  const DB = {
+    prepare(text) {
+      const stmt = sql.prepare(text);
+      let args = [];
+      return {
+        bind(...values) { args = values; return this; },
+        first() { return stmt.get(...args) ?? null; },
+        all() { return { results: stmt.all(...args) }; },
+        run() { return { success: true, meta: stmt.run(...args) }; },
+      };
+    },
+    batch(statements) {
+      sql.exec('BEGIN');
+      try {
+        const result = statements.map(stmt => stmt.run());
+        sql.exec('COMMIT');
+        return result;
+      } catch (error) {
+        sql.exec('ROLLBACK');
+        throw error;
+      }
+    },
+  };
+
+  function send(url, options = {}, source = origin) {
+    const headers = new Headers(options.headers);
+    if (source) headers.set('Origin', source);
+    return worker.fetch(new Request(url, { ...options, headers }), { DB });
+  }
+  async function request(route, data, status = 200, source = origin) {
+    const options = data === undefined ? {} : {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
+    };
+    const response = await send(api + route, options, source);
+    assert.equal(response.status, status, route);
+    assert.equal(response.headers.get('Cache-Control'), 'no-store');
+    assert.equal(response.headers.get('Access-Control-Allow-Origin'), status === 403 ? null : source || origin);
+    return response.json();
+  }
+  return { sql, send, request };
+}
+
+test('community validates submissions, counts each event once and publishes starts only', async t => {
+  const { sql, request } = fixture(t);
+  const owner = guest();
+  const event = { ...start, ...owner, id: randomUUID() };
+  for (const source of [null, 'https://not-allowed.example']) {
+    await request('community', event, 403, source);
+  }
+  for (const name of unsafeNames) await request('community', { ...event, name }, 400);
+  for (const fields of [{ xp: 100 }, { role: 'admin' }, { avatar: '🐳|invalid' }, { game: 'visit' }, { action: 'win' }]) {
+    await request('community', { ...event, ...fields }, 400);
+  }
+  assert.equal(sql.prepare('SELECT COUNT(*) n FROM community_events').get().n, 0);
+  await request('player', { ...owner, action: 'sync', name: start.name, avatar: '🐳', frame: 'ocean' });
+  assert.deepEqual(await request('community', event), { saved: true, xp: 10 });
+  assert.deepEqual(await request('community', event), { saved: true, duplicate: true, xp: 10 });
+  assert.deepEqual(await request('community', { ...event, ...guest() }, 409), { error: 'event_conflict' });
+  const clear = { ...event, id: randomUUID(), action: 'clear' };
+  assert.deepEqual(await request('community', clear), { saved: true, xp: 25 });
+  assert.deepEqual(await request('community', clear), { saved: true, duplicate: true, xp: 25 });
+  assert.equal(sql.prepare('SELECT COUNT(*) n FROM community_events').get().n, 2);
+
+  // Exact public shapes prevent accidental exposure of IDs, credentials or saved progress.
+  const profile = { name: start.name, avatar: start.avatar, role: 'player' };
+  assert.deepEqual(await request('community?period=week'), {
+    period: 'week',
+    leaderboard: [{ ...profile, xp: 35 }],
+    feed: [{ ...profile, game: 'darts', action: 'start', created: now }],
+  });
+  await request('community?period=bad', undefined, 400);
+  const activity = { id: randomUUID(), kind: 'darts' };
+  await request('activity', activity);
+  await request('activity', activity);
+  assert.equal((await request('activity', undefined, 200, null)).games.darts, 1);
+});
+
+test('JST periods, linked historical scores and moderation without rewriting existing rows', async t => {
+  const { sql, request } = fixture(t);
+  const owner = guest();
+  const oldId = randomUUID();
+  await request('player', { ...owner, name: '旧名' });
+  sql.prepare('INSERT INTO player_aliases(alias_id,player_id) VALUES(?,?)').run(oldId, owner.playerId);
+  const insert = sql.prepare(
+    'INSERT INTO community_events(id,player_id,name,avatar,game,action,xp,created) VALUES(?,?,?,?,?,?,?,?)',
+  );
+  const month = Date.parse('2026-12-01T00:00:00+09:00');
+  const week = Date.parse('2026-12-14T00:00:00+09:00');
+  for (const created of [month - 1, month, week - 1, week]) {
+    insert.run(randomUUID(), oldId, '旧名', '🐣', 'darts', 'start', 10, created);
+  }
+  const legacy = randomUUID();
+  insert.run(randomUUID(), legacy, 'www.example.jp', '🐣', 'bowling', 'start', 10, now - 1);
+  insert.run(randomUUID(), legacy, 'www.example.jp', '🐣', 'bowling', 'clear', 25, now);
+  const existing = () => sql.prepare('SELECT * FROM community_events WHERE player_id IN (?,?) ORDER BY id').all(oldId, legacy);
+  const before = existing();
+  await request('community', { ...start, ...owner, id: randomUUID() });
+  await request('player', { ...owner, action: 'rename', name: '新しい名前', avatar: '🐈', frame: 'mint' });
+  const hidden = { name: '非公開ユーザー', avatar: '🐣|classic', role: 'player', xp: 35 };
+  for (const [period, xp] of [['week', 20], ['month', 40], ['all', 50]]) {
+    const result = await request('community?period=' + period);
+    const current = { name: '新しい名前', avatar: '🐈|mint', role: 'player', xp };
+    assert.deepEqual(result.leaderboard, xp > 35 ? [current, hidden] : [hidden, current]);
+    // Changing the XP period must not filter the live feed.
+    assert.deepEqual(result.feed.map(row => row.created), [now, now - 1, week, week - 1, month, month - 1]);
+    assert.deepEqual(result.feed.map(row => row.name), [current.name, hidden.name, ...Array(4).fill(current.name)]);
+    assert.ok(result.feed.every(row => row.action === 'start'));
+    assert.ok(!JSON.stringify(result).includes('www.example.jp'));
+  }
+  assert.deepEqual(existing(), before);
+});
+
+const playerSource = readFileSync(new URL('../asobi-player.js', import.meta.url), 'utf8');
+const queueKey = 'asobiroom-community-pending-v1';
+const publishKey = 'asobiroom-community-publish-v1';
+function storage() {
+  const entries = new Map();
+  return {
+    getItem: key => entries.get(key) ?? null,
+    setItem: (key, value) => entries.set(key, String(value)),
+    removeItem: key => entries.delete(key),
+  };
+}
+
+// Each VM runs the shipped player script. Pass the same localStorage to simulate
+// tabs on one device. Browser requests go directly to the in-process Worker.
+function browser({ send }, localStorage = storage(), privacy = { globalPrivacyControl: true }) {
+  const events = new EventTarget();
+  const traffic = [];
+  const connection = { onLine: true, ...privacy };
+  const sandbox = {
+    crypto: webcrypto, location: new URL('/darts/', origin), navigator: connection,
+    localStorage, sessionStorage: storage(), document: new EventTarget(),
+    Date, URL, performance, AbortController, CustomEvent, setTimeout, clearTimeout,
+    setInterval() {}, // No background polling between test cases.
+    addEventListener: events.addEventListener.bind(events),
+    dispatchEvent: events.dispatchEvent.bind(events),
+    asobiApi: path => new URL(path, api).href,
+    async fetch(url, options) {
+      if (!connection.onLine) throw new TypeError('offline');
+      const route = new URL(url).pathname;
+      const call = { route, data: options.body && JSON.parse(options.body) };
+      traffic.push(call);
+      const response = await send(url, options);
+      call.status = response.status;
+      if (connection.loseReply && route === '/api/community' && options.method === 'POST') {
+        connection.loseReply = false;
+        throw new TypeError('connection lost after commit');
+      }
+      return response;
+    },
+  };
+  sandbox.window = sandbox;
+  runInNewContext(playerSource, sandbox, { filename: 'asobi-player.js' });
+  return {
+    player: sandbox.asobiPlayer, connection, traffic, localStorage,
+    pending: () => JSON.parse(localStorage.getItem(queueKey) || '[]'),
+    storageEvent: key => events.dispatchEvent(Object.assign(new Event('storage'), { key })),
+  };
+}
+
+test('publication is on by default, opt-out clears queued events across tabs and survives reload', async t => {
+  const db = fixture(t);
+  const tab = browser(db);
+  const player = tab.player;
+  await player.ready();
+  const initial = player.get();
+  assert.match(initial.name, /^ゲスト[a-z0-9]{4}$/);
+  assert.ok(player.isPublicNameAllowed(start.name));
+  assert.equal(player.update({ name: 'https://unwanted.example' }), false);
+  for (const name of unsafeNames) {
+    assert.equal(player.publicName(name), '非公開ユーザー');
+    await assert.rejects(player.updateName(name), /16文字以内/);
+  }
+  assert.equal(player.get().name, initial.name);
+  await player.updateName(start.name);
+  assert.equal(player.publishCommunity(), true);
+  const other = browser(db, tab.localStorage);
+  await other.player.ready();
+  tab.connection.onLine = false;
+  other.connection.onLine = false;
+  player.record('darts');
+  assert.equal(tab.pending().length, 1);
+  assert.equal(player.get().xp, 10);
+  assert.equal(player.missions()[0].current, 1);
+  assert.equal(player.claim('first'), true);
+  assert.equal(player.claim('first'), false);
+  await assert.rejects(player.ready(), /offline/);
+  assert.equal(player.get().xp, 25);
+  assert.equal(player.achievements()[0].earned, true);
+
+  // Explicitly enable in the first tab to exercise invalidation of its local override.
+  player.setCommunityPublish(true);
+  other.storageEvent('asobiroom-player-v1');
+  assert.equal(other.player.setCommunityPublish(false), false);
+  tab.storageEvent(publishKey);
+  assert.equal(player.publishCommunity(), false);
+  assert.deepEqual(tab.pending(), []);
+  player.record('zero-dive');
+  player.record('zero-dive', 'clear');
+  assert.deepEqual(tab.pending(), []);
+  tab.connection.onLine = true;
+  await player.flush();
+  assert.ok(!tab.traffic.some(call => call.route === '/api/community'));
+
+  const reload = browser(db, tab.localStorage);
+  const saved = await reload.player.ready();
+  assert.equal(saved.id, initial.id);
+  assert.equal(saved.name, start.name);
+  assert.equal(saved.xp, 60);
+  assert.equal(saved.starts, 2);
+  assert.equal(saved.clears, 1);
+  assert.equal(reload.player.claim('first'), false);
+  assert.equal(reload.player.publishCommunity(), false);
+  assert.equal(reload.player.setCommunityPublish(true), true);
+  await reload.player.flush();
+  assert.deepEqual(await reload.player.community(), { period: 'week', leaderboard: [], feed: [] });
+  reload.connection.onLine = false;
+  reload.player.record('darts', 'start', true);
+  assert.deepEqual(reload.pending(), [], 'local-only plays never enter the public queue');
+  reload.player.record('zero-dive');
+  assert.equal(reload.pending().length, 1);
+  // Opting out while identity sync is in flight must stop the subsequent POST.
+  reload.connection.onLine = true;
+  const flushing = reload.player.flush();
+  reload.player.setCommunityPublish(false);
+  await flushing;
+  assert.ok(!reload.traffic.some(call => call.route === '/api/community' && call.data));
+  assert.deepEqual(reload.pending(), []);
+  assert.equal(tab.localStorage.getItem(publishKey), 'off');
+});
+
+test('offline records retain IDs through a lost reply, and private XP stays separate from public XP', async t => {
+  const db = fixture(t);
+  const tab = browser(db);
+  const p = tab.player;
+  await p.ready();
+  await p.updateName(start.name);
+  tab.connection.onLine = false;
+  p.record('darts');
+  p.record('darts', 'clear');
+  assert.ok(p.claim('first'));
+  await assert.rejects(p.ready(), /offline/);
+  const queued = tab.pending();
+  assert.equal(queued.length, 2);
+  assert.ok(queued.every(row => !('sessionToken' in row)));
+  tab.connection.onLine = true;
+  tab.connection.loseReply = true;
+  await p.flush();
+  assert.deepEqual(tab.pending(), queued);
+  assert.equal(db.sql.prepare('SELECT COUNT(*) n FROM community_events').get().n, 1);
+  await p.flush();
+  assert.deepEqual(tab.pending(), []);
+  const posts = tab.traffic.filter(call => call.route === '/api/community');
+  assert.deepEqual(posts.map(call => call.data.id), [queued[0].id, queued[0].id, queued[1].id]);
+  assert.ok(posts.every(call => call.status === 200));
+  p.setCommunityPublish(false);
+  p.record('bowling');
+  await p.ready();
+  assert.equal(p.get().xp, 60);
+  const published = await p.community();
+  assert.deepEqual(published.leaderboard, [{ name: start.name, avatar: '🐣|classic', role: 'player', xp: 35 }]);
+  assert.deepEqual(published.feed.map(row => [row.game, row.action]), [['darts', 'start']]);
+});
+
+test('profile recovery preserves progress, rotates the session and keeps the same game ranking', async t => {
+  const db = fixture(t);
+  const original = browser(db);
+  const p = original.player;
+  await p.ready();
+  await p.updateName('プレイヤーＡ');
+  for (const name of ['プレイヤー a', 'sotantan']) {
+    assert.deepEqual(await db.request('player', { ...guest(), name, action: 'rename' }, 409), { error: 'name_taken' });
+  }
+  p.setCommunityPublish(false);
+  p.record('bowling');
+  assert.ok(p.claim('first'));
+  const old = p.credentials();
+  const first = await p.createBackup();
+  const latest = await p.createBackup();
+  const session = db.sql.prepare('SELECT * FROM player_sessions WHERE player_id=?').get(old.playerId);
+  assert.match(session.session_hash, /^[a-f0-9]{64}$/);
+  assert.notEqual(session.session_hash, old.sessionToken);
+  assert.match(session.recovery_hash, /^[a-f0-9]{64}$/);
+  assert.ok(!JSON.stringify(session).includes(latest.key));
+
+  // Per-game rankings are independent of the device's community opt-out.
+  const board = 'bowling-standard-v1';
+  const result = {
+    id: randomUUID(), ...old, board, publish: true, mode: 'ranked', weight: 13, oil: 'house',
+    assist: false, bumpers: false, name: '別の名前', frames: Array(10).fill([5, 0]), score: 50,
+  };
+  await db.request('sports-ranks', { ...result, publish: false }, 400);
+  await db.request('sports-ranks', { ...result, score: 300 }, 400);
+  assert.deepEqual(await db.request('sports-ranks', result), { saved: true });
+  assert.deepEqual(await db.request('sports-ranks', result), { saved: true, duplicate: true });
+  const ranking = () => db.request('sports-ranks?board=' + board);
+  assert.deepEqual(await ranking(), [{ name: 'プレイヤーA', score: 50, hrs: 0, maxDistance: 0, created: now, role: 'player' }]);
+
+  const next = browser(db).player;
+  await next.ready();
+  await assert.rejects(next.restoreBackup(first.key), /使用済み/);
+  const restored = await next.restoreBackup(latest.key);
+  assert.equal(restored.id, old.playerId);
+  assert.notEqual(next.credentials().sessionToken, old.sessionToken);
+  assert.equal(restored.xp, 25);
+  assert.equal(restored.games.bowling, 1);
+  assert.equal(next.claim('first'), false);
+  assert.equal(next.publishCommunity(), true, 'community setting stays on the original device');
+  await assert.rejects(next.restoreBackup(latest.key), /使用済み/);
+
+  // Assert the expected rejection logs as well as the HTTP and client outcomes.
+  const logs = [];
+  t.mock.method(console, 'error', line => logs.push(JSON.parse(line)));
+  await assert.rejects(p.ready(), /ログアウト/);
+  assert.equal(p.get().loggedOut, true);
+  await db.request('community', { ...start, ...old, id: randomUUID() }, 401);
+  await db.request('sports-ranks', { ...result, id: randomUUID() }, 401);
+  assert.deepEqual(logs, ['/api/player', '/api/community', '/api/sports-ranks'].map(path => ({
+    message: 'asobiroom stats request failed', path, error: 'session_revoked',
+  })));
+  assert.deepEqual(await next.community(), { period: 'week', leaderboard: [], feed: [] });
+  await next.updateName('引継ぎ後');
+  assert.equal((await ranking())[0].name, '引継ぎ後');
+  const perfect = [...Array(9).fill([10]), [10, 10, 10]];
+  await db.request('sports-ranks', { ...result, ...next.credentials(), id: randomUUID(), frames: perfect, score: 300 });
+  await db.request('sports-ranks', { ...result, ...next.credentials(), id: randomUUID() });
+  assert.deepEqual(await ranking(), [{ name: '引継ぎ後', score: 300, hrs: 0, maxDistance: 0, created: now, role: 'player' }]);
+});
+
+test('anonymous measurements exclude profile data and respect browser and site opt-outs', async t => {
+  const db = fixture(t);
+  for (const setting of ['enabled', 'site', 'DNT', 'GPC']) {
+    const local = storage();
+    local.setItem(publishKey, 'off');
+    if (setting === 'site') local.setItem('asobiroom-analytics-optout', '1');
+    const { player, traffic } = browser(db, local, {
+      doNotTrack: setting === 'DNT' ? '1' : '0', globalPrivacyControl: setting === 'GPC',
+    });
+    await player.ready();
+    player.record('darts');
+    await player.ready();
+    const usage = traffic.filter(call => call.route !== '/api/player');
+    if (setting !== 'enabled') {
+      assert.deepEqual(usage, [], setting);
+      assert.equal(local.getItem('asobiroom-analytics-browser'), null);
+      continue;
+    }
+    const browserId = local.getItem('asobiroom-analytics-browser');
+    assert.ok(browserId && browserId !== player.get().id);
+    assert.deepEqual(new Set(usage.map(call => call.route)), new Set(['/api/analytics-event', '/api/presence', '/api/dev-telemetry']));
+    for (const { data, status } of usage) {
+      assert.equal(status, 200);
+      assert.equal(data.browserId, browserId);
+      for (const value of [player.get().id, player.get().name, player.credentials().sessionToken]) {
+        assert.ok(!JSON.stringify(data).includes(value));
+      }
+    }
+  }
+  assert.equal(db.sql.prepare("SELECT COUNT(*) n FROM dev_usage_events WHERE kind='play' AND game='darts'").get().n, 1);
+  assert.equal(db.sql.prepare('SELECT COUNT(*) n FROM community_events').get().n, 0);
+});

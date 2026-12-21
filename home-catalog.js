@@ -16,7 +16,7 @@
     { id: 'hanger-toss', title: 'HANGER TOSS', href: '/hanger-toss/', genre: 'スポーツ・体感', description: 'ハンガーをラックに掛ける全10レベルの3Dトリックショット。', weight: 2, oneHand: true, minutes: 2, timeLabel: '約1〜5分', publishedAt: '2026-12-07T09:29:00+09:00' },
     { id: 'choice-ten', title: '2択ラッシュ', href: '/choice-ten/play.html', genre: 'パズル・脳トレ', description: '120秒で10問連続正解。23テーマ、難問は後回しでもOK。', weight: 0, oneHand: true, minutes: 2, timeLabel: '約120秒', publishedAt: '2026-11-29T00:00:00+09:00' },
     { id: 'kyudo', title: '弓道 — 一射の間', href: '/kyudo.html', genre: 'スポーツ・体感', description: '矢摺籐で狙い、弓返りを見届ける。学校・神苑は2射場、アリーナは4射場。四射の矢所を比べる3D弓道。', weight: 2, oneHand: true, minutes: 3, timeLabel: '2射〜100射', publishedAt: '2026-11-18T23:00:00+09:00' },
-    { id: 'sector-02', title: '隔離区画 02｜呪われた屋敷', href: '/sector-02/', genre: 'アクション・反射神経', description: '狭い通路を一体の化け物が接近。自然に戻る解錠ゲージを満たして脱出せよ。', weight: 2, oneHand: true, minutes: 3, timeLabel: '約2〜5分', publishedAt: '2026-11-18T04:15:00+09:00' },
+    { id: 'sector-02', title: '隔離区画 02｜呪われた屋敷', href: '/sector-02/', genre: 'アクション・反射神経', description: '左右の足音を聞き分け、光で化け物を追い返す。針を合わせて南京錠を開けよう。', weight: 2, oneHand: true, minutes: 3, timeLabel: '約2〜5分', publishedAt: '2026-11-18T04:15:00+09:00' },
     { id: 'gunman', title: '早撃ちガンマン', href: '/gunman.html', genre: 'アクション・反射神経', description: '鐘が鳴るまで撃つな。6つの決闘モードとオンライン対戦で荒野の名手へ。', weight: 0, oneHand: true, minutes: 2, timeLabel: '約1〜3分', publishedAt: '2026-11-17T17:00:00+09:00' },
     { id: 'homerun-impact', title: 'ホームラン・インパクト', href: '/homerun-impact.html', genre: 'スポーツ・体感', description: '狙って、離して、かっ飛ばす。4つの球種に挑む10球のホームラン競争。', weight: 2, oneHand: true, minutes: 3, timeLabel: '約3分', publishedAt: '2026-11-17T15:40:00+09:00' },
     { id: 'zero-dive', title: '深海ゼロダイブ', href: '/zero-dive/', genre: 'パズル・脳トレ', description: '0の数を見極めて潜航。10問のクイズで深海の奥へ。', weight: 1, oneHand: true, minutes: 3, timeLabel: '約3〜5分', publishedAt: null },
@@ -90,7 +90,7 @@
   function read(key,fallback){try{return JSON.parse(root.localStorage.getItem(key))??fallback}catch{return fallback}}
   function write(key,value){try{root.localStorage.setItem(key,JSON.stringify(value))}catch{}}
   const savedFav=read(FAV_KEY,[]), savedRecent=read(REC_KEY,{});
-  const state={query:'',genre:'すべて',sort:'popular',period:'week',tags:new Set(),counts:{},favorites:new Set(Array.isArray(savedFav)?savedFav:[]),recent:savedRecent&&typeof savedRecent==='object'?savedRecent:{}};
+  const state={query:'',genre:'すべて',sort:'popular',period:'week',tags:new Set(),counts:{},totalCounts:{},favorites:new Set(Array.isArray(savedFav)?savedFav:[]),recent:savedRecent&&typeof savedRecent==='object'?savedRecent:{}};
   for(const e of root.asobiPlayer?.get?.().recent||[]){const id=e.game==='sector-09'?'sector-01':e.game;if(e.action==='start')state.recent[id]=Math.max(state.recent[id]||0,e.time||0)}
   write(REC_KEY,state.recent);
   const cards = new Map();
@@ -195,7 +195,9 @@
     const ctl=new AbortController(),timeout=setTimeout(()=>ctl.abort(),8000);
     try{const res=await fetch(root.asobiApi('/api/popularity'),{cache:'no-store',credentials:'omit',signal:ctl.signal});if(!res.ok)throw Error('popularity');const data=await res.json();if(id!==requestId)return;
       const games=data.periods?.[requested==='day'?'today':requested]?.games;if(!games||typeof games!=='object')throw Error('format');
-      state.counts={...games,'sector-01':games['sector-09']??games['sector-01']??0};loadedPeriod=requested;countStatus='プレイ開始回数順（今日：日本時間、週間：直近7日、月間：直近30日）';
+      const all=data.periods?.all?.games;
+      if(all&&typeof all==='object')state.totalCounts={...all,'sector-01':all['sector-01']??all['sector-09']};
+      state.counts={...games,'sector-01':games['sector-01']??games['sector-09']??0};loadedPeriod=requested;countStatus='プレイ開始回数順（今日：日本時間、週間：直近7日、月間：直近30日）';
     }catch{if(id!==requestId)return;countStatus='人気データを取得できないため、おすすめ順で表示しています。'}finally{clearTimeout(timeout)}render();
   }
   sort.addEventListener('change',()=>{state.sort=sort.value;render();if(state.sort==='popular'&&loadedPeriod!==state.period)void refreshPopularity()});
@@ -268,7 +270,7 @@
     return game;
   }
   controls.querySelector('#catalogRandom').addEventListener('click', pick);
-  root.asobiCatalog = { ...api, pick, getVisible: () => [...visible], snapshot:()=>({favorites:[...state.favorites],recent:{...state.recent},counts:{...state.counts},period:state.period,loaded:!!loadedPeriod,status:countStatus}),toggleFavorite:id=>cards.get(id)?.querySelector('.catalog-favorite')?.click(),setPeriod:p=>{if(!['day','week','month','all'].includes(p)||p===state.period)return;state.period=p;period.value=p;void refreshPopularity()} };
+  root.asobiCatalog = { ...api, pick, getVisible: () => [...visible], snapshot:()=>({favorites:[...state.favorites],recent:{...state.recent},counts:{...state.counts},totalCounts:{...state.totalCounts},period:state.period,loaded:!!loadedPeriod,status:countStatus}),toggleFavorite:id=>cards.get(id)?.querySelector('.catalog-favorite')?.click(),setPeriod:p=>{if(!['day','week','month','all'].includes(p)||p===state.period)return;state.period=p;period.value=p;void refreshPopularity()} };
   const headingCount = document.querySelector('.asobi-games-heading small');
   if (headingCount) headingCount.textContent = cards.size + '本のゲームから、お気に入りを見つけよう。';
   render();

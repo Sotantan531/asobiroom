@@ -35,19 +35,7 @@
       <button type="button" class="asobi-menu-main-link asobi-menu-random" id="asobiMenuRandom"><span>🎲</span> おまかせで遊ぶ <b aria-hidden="true">↗</b></button>
       <a class="asobi-menu-main-link" href="/#shelf"><span>▦</span> すべてのゲーム <b aria-hidden="true">›</b></a>
       <a class="asobi-menu-main-link" href="/games.html"><span>📖</span> ゲームの遊び方 <b aria-hidden="true">›</b></a>
-      <div class="asobi-menu-games" aria-label="各ゲーム">
-        <a href="/choice-ten/play.html">🔤 2択ラッシュ</a>
-        <a href="/zero-dive/">🌊 深海ゼロダイブ</a>
-        <a href="/darts/">🎯 FLIGHTLINE DARTS</a>
-        <a href="/dobon-quiz/">💣 ドボンクイズ</a>
-        <a href="/sector-01/">👁️ 隔離区画01</a><a href="/sector-02/">🕯️ 隔離区画02</a>
-        <a href="/billiards/">🎱 BILLIARDS CLUB</a>
-        <a href="/bowling/">🎳 ポケット・ボウリング</a>
-        <a href="/crystal-pop/">💎 クリスタル・ポップ</a>
-        <a href="/homerun-impact.html">⚾ ホームラン・インパクト</a>
-        <a href="/gunman.html">🤠 早撃ちガンマン</a>
-        <a href="/kyudo.html">🏹 弓道 — 一射の間</a>
-      </div>
+      <div class="asobi-menu-games" aria-label="各ゲーム"></div>
 
     </nav>
     <div class="asobi-menu-section-label">記録</div>
@@ -56,24 +44,37 @@
       <div class="asobi-menu-stats-body">
         <div class="asobi-dashboard-total"><span>🏠 サイト訪問回数</span><strong data-count="visits">—</strong></div>
         <div class="asobi-dashboard-heading"><span>ゲーム別プレイ回数</span><button type="button" class="asobi-dashboard-refresh" id="asobiStatsRefresh">↻ 更新</button></div>
-        <ul class="asobi-dashboard-list"><li><a href="/choice-ten/play.html"><span class="game-name">🔤 2択ラッシュ</span><span data-count="choice-ten">—</span></a></li><li><a href="/kyudo.html"><span class="game-name">🏹 弓道 — 一射の間</span><span data-count="kyudo">—</span></a></li>
-          <li><a href="/zero-dive/"><span class="game-name">🌊 深海ゼロダイブ</span><span data-count="zero-dive">—</span></a></li>
-          <li><a href="/darts/"><span class="game-name">🎯 FLIGHTLINE DARTS</span><span data-count="darts">—</span></a></li>
-          <li><a href="/dobon-quiz/"><span class="game-name">💣 ドボンクイズ</span><span data-count="dobon-quiz">—</span></a></li>
-          <li><a href="/sector-02/"><span class="game-name">🕯️ 隔離区画02</span><span data-count="sector-02">—</span></a></li><li><a href="/sector-01/"><span class="game-name">👁️ 隔離区画01</span><span data-count="sector-09">—</span></a></li>
-          <li><a href="/billiards/"><span class="game-name">🎱 BILLIARDS CLUB</span><span data-count="billiards">—</span></a></li>
-          <li><a href="/bowling/"><span class="game-name">🎳 ポケット・ボウリング</span><span data-count="bowling">—</span></a></li>
-          <li><a href="/crystal-pop/"><span class="game-name">💎 クリスタル・ポップ</span><span data-count="crystal-pop">—</span></a></li>
-        <li><a href="/homerun-impact.html"><span class="game-name">⚾ ホームラン・インパクト</span><span data-count="homerun-impact">—</span></a></li>
-<li><a href="/gunman.html"><span class="game-name">🤠 早撃ちガンマン</span><span data-count="gunman">—</span></a></li>
-</ul>
+        <ul class="asobi-dashboard-list"></ul>
         <p class="asobi-dashboard-status" role="status" aria-live="polite">開くと最新の記録を取得します。</p>
-        <p class="asobi-dashboard-note">訪問はタブごとに1回、プレイはゲーム開始時に加算。集計開始前の履歴は含みません。</p>
+        <p class="asobi-dashboard-note">訪問はタブごとに1回、プレイはゲーム開始時に加算。集計開始前の履歴は含みません。取得できない項目は「—」で表示します。</p>
       </div>
     </details>
     <div class="asobi-menu-footer">
       <a href="/about.html">サイトについて</a><a href="/updates.html">更新履歴</a><a href="/credits.html">制作・素材について</a><a href="/privacy-policy.html">プライバシー</a><a href="/contact.html">お問い合わせ</a>
     </div>`;
+  // Use the profile registry for both lists. Its IDs match /api/activity
+  // (the original sector-09 key still represents the first garden).
+  const games = Object.entries(player?.GAMES ?? {});
+  const menuGames = drawer.querySelector('.asobi-menu-games');
+  const playCounts = drawer.querySelector('.asobi-dashboard-list');
+  for (const [id, game] of games) {
+    const shortcut = document.createElement('a');
+    shortcut.href = game.href;
+    shortcut.textContent = game.icon + ' ' + game.name;
+    menuGames.append(shortcut);
+    const item = document.createElement('li');
+    const link = document.createElement('a');
+    link.href = game.href;
+    const name = document.createElement('span');
+    name.className = 'game-name';
+    name.textContent = shortcut.textContent;
+    const count = document.createElement('span');
+    count.dataset.count = id;
+    count.textContent = '—';
+    link.append(name, count);
+    item.append(link);
+    playCounts.append(item);
+  }
   document.body.append(backdrop, drawer);
 
   const trigger = () => document.querySelector('#asobiMenuTrigger');
@@ -101,8 +102,11 @@
       const data = await activity.summary();
       drawer.querySelector('[data-count="visits"]').textContent = number(data.visits);
       
-      for (const key of ['choice-ten', 'kyudo', 'zero-dive', 'darts', 'dobon-quiz', 'sector-09', 'sector-02', 'billiards', 'bowling', 'crystal-pop', 'homerun-impact', 'gunman'])
-        drawer.querySelector(`[data-count="${key}"]`).textContent = number(data.games?.[key]);
+      for (const count of playCounts.querySelectorAll('[data-count]')) {
+        const id = count.dataset.count;
+        const value = data.games?.[id] ?? (id === 'sector-09' ? data.games?.['sector-01'] : undefined);
+        count.textContent = number(value);
+      }
       lastLoaded = Date.now();
       status.textContent = '集計更新：' + new Date(lastLoaded).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
     } catch {
@@ -144,16 +148,11 @@
   drawer.querySelector('#asobiStatsRefresh').addEventListener('click', refresh);
   drawer.querySelector('#asobiMenuRandom').addEventListener('click', () => {
     if (window.asobiCatalog) { close(); window.asobiCatalog.pick(); return; }
-    const games = player ? Object.values(player.GAMES) : [
-      { href: '/zero-dive/' }, { href: '/darts/' }, { href: '/dobon-quiz/' }, { href: '/sector-01/' }, { href: '/billiards/' }, { href: '/bowling/' }
-    ];
-    for (const href of ['/choice-ten/play.html', '/kyudo.html', '/crystal-pop/', '/homerun-impact.html', '/gunman.html', '/sector-02/']) if (!games.some(g => g.href === href)) games.push({ href });
-    location.href = games[Math.floor(Math.random() * games.length)].href;
+    const links = [...document.querySelectorAll('#shelf > .card a.play')];
+    if (links.length) location.href = links[Math.floor(Math.random() * links.length)].href;
+    else location.href = '/games.html';
   });
   addEventListener('asobi:player-updated', syncProfile);
   syncProfile();
   activity.visit();
 })();
-
-
-

@@ -24,10 +24,15 @@ function showFinale(kind,context){
  label.textContent=kind==='bomb'?'ゲームオーバー':theme.label;
  const detail=document.createElement('p');
  detail.textContent=el('result').querySelector('p').textContent;
- const done=document.createElement('button');done.type='button';done.textContent='解答盤に戻る';done.className='action';
+ const score=document.createElement('strong');
+ score.textContent=el('readout').textContent;
+ const retry=document.createElement('button');
+ retry.type='button';retry.className='action';retry.textContent='もう一度';
+ retry.onclick=()=>{retry.disabled=true;retry.textContent='準備中…';el('start').click()};
+ const done=document.createElement('button');done.type='button';done.textContent='解答盤に戻る';
  done.onclick=()=>{clearFinale();el('start').focus({preventScroll:true})};
  const brand=document.querySelector('header .room-brand').cloneNode(true);
- badge.append(brand,icon,label,detail,done);effect.append(badge);
+ badge.append(brand,icon,label,score,detail,retry,done);effect.append(badge);
  if(kind!=='timeout'){
   const pieces=kind==='clear'?36:16;
   for(let i=0;i<pieces;i++){
@@ -42,8 +47,9 @@ function showFinale(kind,context){
  }
  document.body.append(effect);curtain=effect;
  effect.showModal();
+ retry.focus({preventScroll:true});
  if(!context||context.state!=='running')return;
- const bus=context.createGain();bus.gain.value=.11;bus.connect(context.destination);finaleBus=bus;
+ const bus=context.createGain();bus.gain.value=.11;bus.connect((globalThis.AsobiRoom?.output(context, 'effects') ?? context.destination));finaleBus=bus;
  for(const [frequency,delay,length] of theme.notes){
   const t=context.currentTime+delay;
   const osc=context.createOscillator(),env=context.createGain();

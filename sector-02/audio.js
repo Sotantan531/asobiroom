@@ -1,12 +1,267 @@
-export function createAudio(){let ctx,master,buffer,windGain,enabled=true;
- function init(){try{ctx??=new(window.AudioContext||window.webkitAudioContext)();if(!master){master=ctx.createGain();master.gain.value=.32;master.connect(ctx.destination);buffer=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate);const data=buffer.getChannelData(0);for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;const wind=ctx.createBufferSource(),filter=ctx.createBiquadFilter();wind.buffer=buffer;wind.loop=true;filter.type='lowpass';filter.frequency.value=110;windGain=ctx.createGain();windGain.gain.value=0;wind.connect(filter).connect(windGain).connect(master);wind.start();}ctx.resume();}catch{}}
- function tone(freq,duration=.2,type='sine',level=.1,side=0){if(!ctx||!enabled)return;const o=ctx.createOscillator(),g=ctx.createGain(),p=ctx.createStereoPanner?.(),t=ctx.currentTime;o.type=type;o.frequency.setValueAtTime(freq,t);o.frequency.exponentialRampToValueAtTime(Math.max(25,freq*.45),t+duration);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(level,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+duration);o.connect(g);if(p){p.pan.value=side;g.connect(p).connect(master);}else g.connect(master);o.start();o.stop(t+duration+.01);o.onended=()=>{o.disconnect();g.disconnect();p?.disconnect();};}
- function noise(side,volume=.1,duration=.2,frequency=320){if(!ctx||!enabled)return;const src=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain(),p=ctx.createStereoPanner?.(),t=ctx.currentTime;src.buffer=buffer;src.playbackRate.value=.65+Math.random()*.2;f.type='lowpass';f.frequency.value=frequency;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(volume,t+.025);g.gain.exponentialRampToValueAtTime(.0001,t+duration);src.connect(f).connect(g);if(p){p.pan.value=side;g.connect(p).connect(master);}else g.connect(master);src.start();src.stop(t+duration+.02);src.onended=()=>{src.disconnect();f.disconnect();g.disconnect();p?.disconnect();};}
- return {init,setEnabled(v){enabled=v;if(master)master.gain.setTargetAtTime(v?.32:0,ctx.currentTime,.04);},active(v){if(windGain)windGain.gain.setTargetAtTime(v?.025:0,ctx.currentTime,.25);},play(event,data){if(event==='step'){const side=data.side*.85,stage=data.stage||1;
- // Irregular ambience; the timbre, not a countdown, communicates distance.
- if(stage===1){noise(side,.035,.42,170);tone(155,.31,'triangle',.012,side);}
- else if(stage===2){noise(side,.070,.17,340);tone(64,.12,'triangle',.04,side);}
- else if(stage===3){noise(side,.12,.65,650);tone(51,.24,'sine',.035,side);}
- else{noise(side,.17,.78,1200);tone(91,.45,'sawtooth',.032,side);}
-}else if(event==='unlock'){tone(820,.16,'sine',.13);tone(1120,.24,'sine',.055);}else if(event==='miss'){noise(0,.20,.28,3400);tone(1240,.25,'triangle',.12);tone(690,.32,'triangle',.09);}else if(event==='empty'){tone(180,.22,'triangle',.12);}else if(event==='repel'||event==='flash'){noise(0,.15,.12,2200);tone(420,.16,'sawtooth',.06);if(event==='repel')tone(110,.32,'triangle',.10,data*.8);}else if(event==='caught'){noise(0,.26,.8,1500);tone(79,.9,'sawtooth',.15);tone(1130,.55,'triangle',.07);}else if(event==='escape')tone(690,.6,'sine',.10);else if(event==='start')tone(170,.3,'triangle',.04);}};
+import { makeFoley } from './foley.js?v=20261220';
+import { LEVELS } from './rules.js?v=20261220';
+
+// A low D and its slowly beating fifth. Reserve stereo motion and hard
+// attacks for the actual footsteps, then let the escape resolve to D major.
+export function createAudio(prefs) {
+  let ac,
+    master,
+    foley,
+    beat = 0,
+    next = 0,
+    rate = 0,
+    cell = 0,
+    winding = false;
+  const voices = new Map();
+  const volume = () => (prefs.sound ? (0.82 * prefs.volume) / 100 : 0);
+  function init() {
+    if (!prefs.sound) return;
+    if (!ac) {
+      try {
+        ac = new (window.AudioContext || window.webkitAudioContext)();
+        master = ac.createGain();
+        master.connect((globalThis.AsobiRoom?.output(ac, 'master') ?? ac.destination));
+        master.gain.value = volume();
+        foley = makeFoley(ac);
+      } catch {
+        ac?.close?.().catch(() => {});
+        ac = null;
+        return;
+      }
+    }
+    if (ac.state === 'interrupted' || ac.state === 'suspended') ac.resume().catch(() => {});
+  }
+  function sync() {
+    if (!ac) return;
+    master.gain.setTargetAtTime(volume(), ac.currentTime, 0.012);
+    if (!volume()) stop();
+    else if (!prefs.music) stop('music');
+  }
+  function stop(bus) {
+    for (const [source, voice] of voices)
+      if (!bus || bus === voice.bus) {
+        source.onended = null;
+        try {
+          source.stop();
+        } catch {}
+        voice.release();
+      }
+    if (!bus || bus === 'charge') winding = false;
+  }
+  function voice(src, gain, pan, when, duration, bus, filter = null) {
+    if (voices.size >= 48) {
+      const item = voices.keys().next().value;
+      item.stop();
+      voices.get(item).release();
+    }
+    const at = ac.currentTime + when;
+    const output = globalThis.AsobiRoom?.output(ac, bus === 'music' ? 'music' : 'effects', master) ?? master;
+    const stereo = pan ? ac.createStereoPanner?.() : null;
+    if (filter) src.connect(filter).connect(gain);
+    else src.connect(gain);
+    if (stereo) {
+      stereo.pan.value = pan;
+      gain.connect(stereo).connect(output);
+    } else gain.connect(output);
+    function release() {
+      if (!voices.delete(src)) return;
+      src.onended = null;
+      src.disconnect();
+      filter?.disconnect();
+      gain.disconnect();
+      stereo?.disconnect();
+    }
+    src.onended = release;
+    voices.set(src, { bus, release });
+    src.start(at);
+    src.stop(at + duration + 0.008);
+  }
+  function envelope(at, len, peak, rise) {
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.00001, at);
+    g.gain.linearRampToValueAtTime(peak, at + rise);
+    g.gain.exponentialRampToValueAtTime(0.00001, at + len);
+    return g;
+  }
+  function note(hz, len, peak, delay = 0, pan = 0, end = hz, type = 'sine', rise = 0.005, bus = 'fx') {
+    const at = ac.currentTime + delay,
+      src = ac.createOscillator();
+    src.type = type;
+    src.frequency.setValueAtTime(hz, at);
+    if (end !== hz) src.frequency.exponentialRampToValueAtTime(end, at + len);
+    voice(src, envelope(at, len, peak, rise), pan, delay, len, bus);
+  }
+  function sample(buffer, peak = 1, pan = 0, rate = 1, delay = 0, bus = 'fx') {
+    const src = ac.createBufferSource(),
+      gain = ac.createGain();
+    src.buffer = buffer;
+    src.playbackRate.value = rate;
+    gain.gain.value = peak;
+    voice(src, gain, pan, delay, buffer.duration / rate, bus);
+  }
+  function air(len, start, end, peak, delay = 0, pan = 0, rise = 0.013, bus = 'fx') {
+    const src = ac.createBufferSource(),
+      filter = ac.createBiquadFilter(),
+      t = ac.currentTime + delay;
+    src.buffer = foley.dust;
+    src.loop = true;
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(start, t);
+    filter.frequency.exponentialRampToValueAtTime(end, t + len);
+    voice(src, envelope(t, len, peak, rise), pan, delay, len, bus, filter);
+  }
+  function bell(hz, delay, gain, pan = 0, bus = 'fx') {
+    note(hz, 0.86, gain, delay, pan, hz * 0.998, 'sine', 0.003, bus);
+    note(hz * 2.006, 0.54, gain * 0.33, delay, pan, hz * 1.999, 'sine', 0.002, bus);
+    note(hz * 3.107, 0.231, gain * 0.127, delay, pan, hz * 3.09, 'sine', 0.002, bus);
+  }
+  function score(progress) {
+    if (!prefs.music || ac.currentTime < next) return;
+    const duration = progress >= 80 ? 0.583 : progress >= 50 ? 0.777 : 0.94;
+    // Leave space between swells. Both the drift and the breath stay centered
+    // so even quiet footsteps from the far end of the hall remain directional.
+    if (beat % 4 === 0) {
+      const bass = beat === 8 ? 69.296 : 73.416;
+      note(bass, 5.6, 0.029, 0, 0, bass * 0.987, 'sine', 0.96, 'music');
+      note(bass * 1.509, 4.75, 0.016, 0.08, 0, bass * 1.481, 'sine', 1.105, 'music');
+      air(4.6, 119, 241, 0.036, 0, 0, 1.45, 'music');
+    }
+    if (beat === 3 || beat === 12) {
+      const pitch = beat === 3 ? 293.66 : 277.18;
+      note(pitch, 2.84, 0.006, 0.091, 0, pitch * 0.974, 'sine', 0.356, 'music');
+      note(pitch * 2.017, 1.71, 0.002, 0.043, 0, pitch * 2.009, 'sine', 0.162, 'music');
+    }
+    beat = (beat + 1) % 16;
+    next = ac.currentTime + duration;
+  }
+  function crank(s) {
+    const count = Math.floor(s.energy);
+    if (!s.charging && !winding) return;
+    if (!winding) {
+      cell = count;
+      rate = ac.currentTime;
+      winding = true;
+    }
+    if (count > cell) {
+      cell = count;
+      bell(count === LEVELS[s.level].capacity ? 880 : 587.33, 0.009, 0.053);
+    }
+    if (!s.charging) {
+      stop('charge');
+      return;
+    }
+    if (rate <= ac.currentTime) {
+      const t = s.energy / LEVELS[s.level].capacity;
+      sample(foley.click, 0.041, 0, 0.38 + t * 0.54, 0, 'charge');
+      note(99 + t * 129, 0.22, 0.044, 0, 0, 133 + t * 129, 'triangle', 0.036, 'charge');
+      rate = ac.currentTime + 0.194 - t * 0.068;
+    }
+  }
+  function turn(side) {
+    if (ac && volume()) air(0.232, 180, 620, 0.104, 0, side * 0.37, 0.035);
+  }
+  function play(event, data, s) {
+    if (!ac || !volume()) return;
+    if (event === 'paused' || event === 'home') {
+      stop();
+      return;
+    }
+    if (event === 'start' || event === 'resumed') {
+      stop();
+      beat = 0;
+      next = ac.currentTime + 0.11;
+      if (event === 'start') {
+        sample(foley.click, 0.095, 0, 0.55);
+        note(146.83, 0.62, 0.132, 0.02, 0, 73.42);
+      }
+    } else if (event === 'step') {
+      next = Math.max(next, ac.currentTime + 0.51);
+      // Preserve the original panning, even if an unlock chord is ringing.
+      const i = data.stage - 1,
+        pan = data.side * 0.85;
+      sample(foley.steps[i], [0.118, 0.21, 0.204, 0.212][i], pan, 1, 0, 'steps');
+      if (i === 3) note(97, 0.45, 0.067, 0.017, pan, 55, 'triangle', 0.071, 'steps');
+    } else if (event === 'unlock') {
+      const perfect = data === LEVELS[s.level].perfect;
+      const base = [293.66, 349.23, 440, 523.25, 587.33][(s.successes - 1) % 5];
+      sample(foley.click, 0.112);
+      note(192, 0.151, 0.139, 0, 0, 68, 'triangle');
+      bell(base * 2, 0.019, perfect ? 0.129 : 0.077);
+      if (perfect) {
+        bell(base * 3, 0.061, 0.056, -0.21);
+        bell(base * 4, 0.102, 0.038, 0.21);
+        sample(foley.click, 0.046, 0.09, 1.278, 0.083);
+      }
+      if (data > s.progress % 20 && s.progress >= 20) {
+        sample(foley.click, 0.117, 0, 0.616, 0.196);
+        note(222, 0.4, 0.087, 0.195, 0, 117);
+      }
+    } else if (event === 'pressure') {
+      note(97, 0.93, 0.111, 0, 0, 53, 'triangle', 0.24);
+    } else if (event === 'miss') {
+      sample(foley.click, 0.149, 0, 0.69);
+      air(0.319, 2400, 353, 0.276);
+      note(1143, 0.263, 0.077, 0, 0, 797, 'triangle');
+      note(668, 0.37, 0.073, 0.019, 0.04, 310, 'triangle');
+    } else if (event === 'empty' || event === 'dry') {
+      sample(foley.click, 0.067, 0, 0.441);
+      note(143, 0.16, 0.112, 0.03, 0, 108, 'triangle');
+    } else if (event === 'flash' || event === 'repel') {
+      sample(foley.click, 0.09, 0, 1.333);
+      air(0.22, 3640, 201, 0.334);
+      note(147, 0.257, 0.179, 0, 0, 42);
+      note(2790, 0.337, 0.027, 0.017, 0, 1617);
+      if (event === 'repel') {
+        stop('steps');
+        const pan = data * 0.71;
+        air(0.811, 1694, 172, 0.189, 0.059, pan, 0.21, 'retreat');
+        note(241, 0.58, 0.092, 0.112, pan, 62, 'triangle', 0.065, 'retreat');
+        // The figure stares for .45s before turning on the boards.
+        sample(foley.steps[0], 0.091, pan, 0.829, 0.453, 'retreat');
+        air(0.851, 634, 138, 0.115, 0.703, pan, 0.18, 'retreat');
+      }
+    } else if (event === 'caught') {
+      stop();
+      air(0.935, 647, 1853, 0.397);
+      note(132, 0.941, 0.22, 0, 0, 35, 'triangle');
+      note(91, 0.716, 0.093, 0.02, 0, 38, 'sawtooth');
+      note(1231, 0.557, 0.063, 0.022, 0, 638, 'triangle');
+      sample(foley.steps[3], 0.112, 0, 0.76);
+    } else if (event === 'escape') {
+      stop('steps');
+      stop('music');
+      stop('retreat');
+      sample(foley.click, 0.13, 0, 0.47, 0.302);
+      sample(foley.steps[0], 0.079, -0.32, 0.51, 0.521);
+      air(3.8, 167, 681, 0.136, 0.459, 0, 0.94);
+      // Footfalls follow the minima of the camera's 32-radian walk.
+      for (let i = 0; i < 5; i++) {
+        const time = 1.54 + (3.96 * (1.5 + 2 * i) * Math.PI) / 32;
+        sample(foley.steps[1], 0.103 - i * 0.01, i % 2 ? 0.33 : -0.33, 1 + i * 0.038, time);
+      }
+      [293.66, 440, 587.33, 739.99, 880].forEach((f, i) => bell(f, 0.36 + i * 0.097, 0.082, i * 0.12 - 0.24));
+      if (prefs.music) {
+        [146.83, 220, 293.66, 369.994, 440].forEach((f, i) => {
+          note(f, 4.64, 0.052, 0.59 + i * 0.21, 0, f * 1.002, 'sine', 1.38, 'music');
+        });
+        bell(587.33, 3.602, 0.051, 0, 'music');
+        bell(880, 3.919, 0.035, 0, 'music');
+      }
+    } else if (event === 'win') {
+      bell(587.33, 0, 0.088);
+      bell(880, 0.085, 0.061);
+    }
+  }
+  function update(s) {
+    if (!ac || !volume() || s.phase !== 'play') return;
+    score(s.progress);
+    crank(s);
+  }
+  function dispose() {
+    stop();
+    master?.disconnect();
+    ac?.close?.().catch(() => {});
+    ac = master = foley = null;
+  }
+  return { init, sync, play, turn, stop, dispose, update };
 }

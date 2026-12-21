@@ -4,7 +4,6 @@
   const catalog = window.asobiCatalog;
   if (!catalog) return;
 
-  const asset = id => '/assets/home/' + id + '.webp';
   const features = [
     { id: 'bowling', headline: 'ポケット・\nボウリング', guide: '/guides/bowling/' },
     { id: 'billiards', headline: 'BILLIARDS\nCLUB', guide: '/guides/billiards/' },
@@ -34,7 +33,7 @@
     const game = features[selected];
     const image = feature.querySelector('img');
     image.fetchPriority = selected === 0 ? 'high' : 'auto';
-    image.src = asset(game.id);
+    image.src = '/assets/home/play/' + game.id + '.webp?v=scene1';
     feature.querySelector('h1').textContent = game.headline;
     feature.querySelector('.theater-kicker span').textContent = game.genre;
     feature.querySelector('.theater-description').textContent = game.description;
@@ -139,21 +138,6 @@
   );
   addEventListener('asobi:player-updated', syncProfile);
   syncProfile();
-  const images = new Set(['bowling', 'billiards', 'gunman', 'kyudo', 'homerun-impact', 'sector-01', 'sector-02', 'zero-dive']);
-  for (const card of document.querySelectorAll('#shelf > [data-game]')) {
-    if (!images.has(card.dataset.game)) continue;
-    const cover = card.firstElementChild;
-    cover.className = 'theater-card-art';
-    cover.removeAttribute('style');
-    const img = document.createElement('img');
-    img.src = asset(card.dataset.game);
-    img.alt = '';
-    img.loading = 'lazy';
-    img.decoding = 'async';
-    img.width = 640;
-    img.height = 400;
-    cover.replaceChildren(img);
-  }
   for (const card of hub.querySelectorAll('.arcade-card')) {
     const heading = card.querySelector('h3');
     if (heading) heading.textContent = heading.textContent.replace(/^\p{Extended_Pictographic}\s*/u, '');

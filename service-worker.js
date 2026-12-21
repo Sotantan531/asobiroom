@@ -1,9 +1,39 @@
 /* Network-first PWA cache; never touches localStorage, IndexedDB or remote records. */
-const CACHE = 'asobiroom-shell-v29';
-const SHELL = ['/', '/asobi-config.js', '/asobi-brand.js', '/asobi-brand.css', '/asobi-player.js', '/asobi-activity.js', '/asobi-share.js', '/asobi-community.js', '/asobi-community.css', '/asobi-theme.css', '/asobi-theme.js', '/home-dashboard.js', '/home-dashboard.css', '/home-catalog.js', '/home-catalog.css', '/home-community.js', '/home-community.css', '/home-theme.js', '/home-theater.js', '/home-theater.css', '/home-library.js', '/home-library.css', '/manifest.webmanifest', '/icon-192.png'];
+const CACHE = 'asobiroom-shell-v30';
+// Use the same URLs as the HTML. A versioned request must never fall
+// back to an unrelated script from an earlier release.
+const SHELL = [
+  '/',
+  '/games.html',
+  '/info.css?v=20261222',
+  '/game-list.css?v=20261222',
+  '/asobi-theme.js?v=20261117pocket',
+  '/home-dashboard.css?v=ee44029c883f',
+  '/home-community.css?v=perf20261208',
+  '/asobi-theme.css?v=6bd220c0eb90',
+  '/home-catalog.css?v=perf20261208',
+  '/home-theater.css?v=32ca299bf837',
+  '/home-library.css?v=play20261220',
+  '/home-play.css?v=20261222',
+  '/assets/home/play/bowling.webp?v=scene1',
+  '/asobi-config.js?v=a87cac02b74a',
+  '/asobi-player.js?v=otoshidama20261210',
+  '/asobi-activity.js?v=otoshidama20261210',
+  '/home-dashboard.js?v=20261222',
+  '/home-community.js?v=20261222',
+  '/home-theme.js?v=20261222',
+  '/home-catalog.js?v=play20261220',
+  '/home-theater.js?v=scene1',
+  '/asobi-guides.js?v=20261222',
+  '/home-play.js?v=20261222',
+  '/home-library.js?v=20261222',
+  '/manifest.webmanifest',
+  '/icon-192.png',
+];
+const pinned = new Set(SHELL.map(path => new URL(path, self.location.origin).href));
 const MAX_ENTRIES = 128;
 const MAX_ITEM_BYTES = 2 * 1024 * 1024;
-const excluded = path => /^\/(?:dev|ops|share-test|sector-\d+-preview)(?:\/|$)/.test(path);
+const excluded = path => /^\/(?:api|dev|ops|scripts|share-test|sector-\d+-preview)(?:\/|$)/.test(path);
 let queue = Promise.resolve();
 function remember(cache, request, response) {
   const job = queue.then(async () => {
@@ -17,7 +47,7 @@ function remember(cache, request, response) {
       if (old.pathname === url.pathname && old.href !== url.href && (old.searchParams.has('v') || url.searchParams.has('v')) && [...old.searchParams.keys(), ...url.searchParams.keys()].every(k => k === 'v')) await cache.delete(key);
     }
     const remaining = await cache.keys();
-    const removable = remaining.filter(key => !SHELL.includes(new URL(key.url).pathname) || new URL(key.url).search);
+    const removable = remaining.filter(key => !pinned.has(key.url));
     for (let i = 0; i < remaining.length - MAX_ENTRIES && i < removable.length; i++) await cache.delete(removable[i]);
   });
   queue = job.catch(() => {});
@@ -35,6 +65,8 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET' || url.origin !== self.location.origin || excluded(url.pathname)) return;
   if (!['document', 'script', 'style', 'image', 'manifest'].includes(request.destination)) return;
   if (request.headers.has('Authorization') || request.headers.has('Range')) return;
+  // Only static resources and public game options belong in the app cache.
+  if ([...url.searchParams.keys()].some(key => !['v', 'level', 'model'].includes(key))) return;
   event.respondWith((async () => {
     try {
       // Online navigation and executable assets must revalidate against the network.

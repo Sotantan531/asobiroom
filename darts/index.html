@@ -8,84 +8,88 @@ window.asobiBootWait=promise=>{if(finished)return promise;pending++;Promise.reso
 const onReady=()=>{setTimeout(()=>{ready=true;check()},0);};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',onReady,{once:true});else onReady();
 })();</script>
-  
+
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <link rel="icon" type="image/png" href="/icon-192.png">
-  <link rel="canonical" href="https://asobiroom.net/darts/"><meta name="description" content="スワイプでダーツを投げ、01・クリケット・カウントアップなどのルールで得点を競おう。 ブラウザで無料プレイ。"><style>.asobi-guide-link{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;font:600 11px/1.25 system-ui,sans-serif;padding:3px 6px;border-radius:5px;background:#fff;color:#26334f;text-decoration:underline;text-underline-offset:2px;border:1px solid #b5bdcc;flex-shrink:0}.asobi-guide-link:focus-visible{outline:2px solid #3074db;outline-offset:2px}</style><title>FLIGHTLINE DARTS｜無料ダーツゲーム - asobiroom</title>
-  <link rel="stylesheet" href="style.css?v=8dd678b29c7e">
-  <link rel="stylesheet" href="layout.css?v=f76a623dac9a">
-  <link rel="stylesheet" href="../game-home.css?v=b215bd3748e2">
-<link rel="stylesheet" href="/asobi-brand.css?v=45282e8502f0"><script src="/asobi-share.js?v=2a17de9af978"></script><meta property="og:type" content="website"><meta property="og:site_name" content="asobiroom"><meta property="og:title" content="FLIGHTLINE DARTS｜無料ダーツゲーム - asobiroom"><meta property="og:description" content="スワイプでダーツを投げ、01・クリケット・カウントアップなどのルールで得点を競おう。 ブラウザで無料プレイ。"><meta property="og:url" content="https://asobiroom.net/darts/"><script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"FLIGHTLINE DARTS","url":"https://asobiroom.net/darts/","description":"スワイプでダーツを投げ、01・クリケット・カウントアップなどのルールで得点を競おう。 ブラウザで無料プレイ。","gamePlatform":"Web browser","inLanguage":"ja"}</script></head>
+  <link rel="canonical" href="https://asobiroom.net/darts/"><meta name="description" content="スワイプでダーツを投げ、01・クリケット・カウントアップなどのルールで得点を競おう。 ブラウザで無料プレイ。"><title>FLIGHTLINE DARTS｜無料ダーツゲーム - asobiroom</title>
+  <link rel="stylesheet" href="style.css?v=20261220">
+  <link rel="stylesheet" href="layout.css?v=20261220">
+
+<link rel="stylesheet" href="/asobi-brand.css?v=45282e8502f0"><script src="/asobi-share.js?v=2a17de9af978"></script><meta property="og:type" content="website"><meta property="og:site_name" content="asobiroom"><meta property="og:image" content="https://asobiroom.net/thumbs/darts-tile.webp">
+<meta property="og:image:alt" content="FLIGHTLINE DARTSのゲーム画面とタイトル">
+<meta name="twitter:card" content="summary_large_image">
+<meta property="og:title" content="FLIGHTLINE DARTS｜無料ダーツゲーム - asobiroom"><meta property="og:description" content="スワイプでダーツを投げ、01・クリケット・カウントアップなどのルールで得点を競おう。 ブラウザで無料プレイ。"><meta property="og:url" content="https://asobiroom.net/darts/"><script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"FLIGHTLINE DARTS","url":"https://asobiroom.net/darts/","description":"スワイプでダーツを投げ、01・クリケット・カウントアップなどのルールで得点を競おう。 ブラウザで無料プレイ。","gamePlatform":"Web browser","inLanguage":"ja"}</script><link rel="stylesheet" href="/asobi-stage.css?v=room1">
+<script src="/asobi-runtime.js?v=room1" data-game="darts"></script>
+<script defer src="/asobi-guides.js?v=20261222"></script>
+<script defer src="/asobi-controls.js?v=20261222"></script>
+</head>
 <body>
   <header>
-    <a class="brand" href="/" aria-label="asobiroom ホームへ戻る">
-      <img src="/icon-192.png" alt="" width="40" height="40">
-      <div class="brand-type">
-        <span class="publisher">asobiroom<span> のゲーム</span></span>
-        <strong>FLIGHTLINE <i>DARTS</i></strong>
-      </div></a>
+    <a class="brand" href="/" aria-label="asobiroom ホームへ戻る"><img src="/icon-192.png" alt="" width="32" height="32"><span>asobiroom</span></a>
+    <h1 class="wordmark">FLIGHTLINE <i>DARTS</i></h1>
     <nav>
-      <a class="asobi-home-link" href="/" aria-label="asobiroom ホームへ戻る"><span aria-hidden="true">⌂</span><span class="asobi-home-text">ホームへ</span></a>
-      <button id="ranking">ランキング</button>
-      <button id="help">ⓘ　遊び方</button>
+      <button id="ranking" aria-label="ランキング"><span class="long">ランキング</span><span class="short">順位</span></button>
+      <button id="help">遊び方</button>
+      <button id="favorite" aria-pressed="false" aria-label="お気に入り">♡</button>
+      <button id="sound" aria-pressed="true">音 ON</button>
     </nav>
-  <a class="asobi-guide-link" href="/guides/darts/" target="_blank" rel="noopener" aria-label="詳しい遊び方（別タブ）">遊び方 ↗</a></header>
+  </header>
   <main>
-    <div class="title">
-      <div>
-        <small><b></b> DARTS ARENA</small>
-        <h1>FLIGHTLINE <span>DARTS</span></h1>
+    <section class="arena" aria-label="投球エリア">
+      <div id="stage" tabindex="0" role="group" aria-label="ダーツボード" aria-describedby="instructions">
+        <div id="partyBackdrop" hidden aria-hidden="true"></div>
+        <div id="face">
+          <svg id="board" viewBox="-213 -213 426 426" aria-hidden="true"></svg>
+          <canvas id="pins" aria-hidden="true"></canvas>
+          <canvas id="moving" aria-hidden="true"></canvas>
+        </div>
+        <div id="award" role="status"></div>
+        <div id="burst" aria-hidden="true"></div>
+        <div class="sr" id="instructions">狙う方向へスワイプかドラッグ。離す直前の速さと位置で飛び方が決まります。矢印キーで放す位置を調整し、スペースを押して離しても投球できます。</div>
       </div>
-      <button id="settings">☷ 設定</button>
-    </div>
-    <div class="layout">
-      <section class="arena">
-        <div class="rail">
-          <strong><em></em> LIVE BOARD</strong>
-          <button id="logOpen">投球記録</button>
-          <span id="round"></span>
-        </div>
-        <div class="stage" id="stage">
-          <span class="corner tl"></span><span class="corner tr"></span>
-          <svg id="board" viewBox="-222 -221 444 444" aria-label="ダーツボード"></svg>
-          <div id="award" role="status"></div>
-          <div id="out"></div>
-          <div id="flash"></div>
-          <div class="swipe" id="swipeHint" aria-live="polite">狙う方向にスワイプして投げる</div>
-        </div>
-        <div class="foot">
+    </section>
+    <aside>
+      <section class="match">
+        <div class="heading"><h2 id="mode"></h2><span id="round"></span></div>
+        <div id="scores"></div>
+        <div id="marks" hidden></div>
+        <div id="partyHUD" hidden aria-live="polite"></div>
+        <div class="turnrow">
           <strong id="turn"></strong><span id="ammo"></span>
+          <button id="logOpen">投球記録</button>
+        </div>
+        <div id="lane" aria-label="このターンの投球"></div>
+        <div class="guideRail">
+          <div id="out"></div>
+          <div id="flash" role="status"></div>
         </div>
       </section>
-      <aside>
-        <section class="card">
-          <div class="cap">MATCH SCORE <span>◉</span></div>
-          <div class="mode"><small>ゲームモード</small><h2 id="mode"></h2></div>
-          <div id="scores"></div><div id="marks"></div>
-        </section>
-        <section class="card log">
-          <div class="cap">THROW LOG <span>≡</span></div>
-          <div class="logbody"><h3>投球記録</h3><div id="history"></div></div>
-        </section>
-      </aside>
-    </div>
-    <footer>ASOBIROOM <b>／</b> FLIGHTLINE DARTS</footer>
+      <div class="how">
+        <div class="speed"><span id="swipeHint" aria-live="polite"></span><span id="speedText" aria-hidden="true">20 g</span></div>
+        <div class="gauge" aria-hidden="true"><i id="power"></i></div>
+      </div>
+      <section id="recent"><h3>直近の投球</h3><div id="history"></div></section>
+      <div class="gamebuttons">
+        <button id="onlineButton">オンライン対戦</button>
+        <button class="primary" id="settings">ゲーム設定</button>
+      </div>
+      <div id="netAnchor"></div>
+    </aside>
   </main>
-  <dialog id="modal"><div id="content"></div></dialog>
+  <dialog id="modal" aria-labelledby="modalTitle"><div id="content"></div></dialog>
   <script src="../asobi-config.js?v=a87cac02b74a"></script>
   <script src="../asobi-player.js?v=perf20261208"></script>
   <script src="../asobi-activity.js?v=perf20261208"></script>
-  <script src="party.js?v=2bfda1268620"></script>
-  <script src="board.js?v=0dce8f80e321"></script>
-  <script src="workshop.js?v=5f13fc62b89d"></script>
-  <script src="rival.js?v=1d68607ec553"></script>
-  <script src="flight.js?v=479bfc73d37c"></script>
-  <script src="modes.js?v=55e546f9acac"></script>
-  <script src="ranking.js?v=6d6dea7e344a"></script>
-  <script src="/online.js?v=f94ed4c9f2f6"></script>
-  <script src="game.js?v=09530544b74f"></script>
+  <script src="party.js?v=20261220"></script>
+  <script src="board.js?v=20261220"></script>
+  <script src="workshop.js?v=20261220"></script>
+  <script src="rival.js?v=20261220"></script>
+  <script src="flight.js?v=20261220room"></script>
+  <script src="modes.js?v=20261220"></script>
+  <script src="ranking.js?v=20261220"></script>
+  <script src="/online.js?v=20261220"></script>
+  <script src="arena.js?v=20261220room"></script>
+  <script src="sound.js?v=20261220room"></script>
+  <script src="game.js?v=20261220room"></script>
 <script defer src="/asobi-brand.js?v=d18a04d970ac"></script></body>
 </html>
-
-
-

@@ -72,10 +72,13 @@ export function createRack(mode) {
   });
   // In eight-ball the back corners must hold one solid and one stripe.
   if(mode==='8'){
-    const corners=balls.filter(b=>Math.abs(b.z-(-TABLE.halfL/2-4*rowSpacing))<.003 && Math.abs(b.x)>1.8*R);
-    if(corners.length===2 && (corners[0].id<=7)===(corners[1].id<=7)){
-      const candidate=balls.find(b=>b!==corners[0] && b!==corners[1] && b.id!==8 && (b.id<=7)!==(corners[0].id<=7));
-      if(candidate) [candidate.id,corners[1].id]=[corners[1].id,candidate.id];
+    // The five objects in the last row are in left-to-right order.
+    // A radius threshold also caught the inner two, skipping the swap.
+    const left=balls.at(-5),right=balls.at(-1);
+    if((left.id<=7)===(right.id<=7)){
+      const other=balls.filter(b=>b.id!==0 && b.id!==8 && (b.id<=7)!==(left.id<=7));
+      const candidate=other[Math.floor(Math.random()*other.length)];
+      [candidate.id,right.id]=[right.id,candidate.id];
     }
   }
   return balls;
@@ -123,8 +126,11 @@ export class BilliardsPhysics {
     const ball=this.find(id);
     if(!ball)return;
     // The foot spot is near the apex; move towards the foot rail if occupied.
-    for(let i=0;i<70;i++){
-      const x=0,z=-TABLE.halfL/2-i*.028;
+    // If the entire lane is occupied, continue up the long string
+    // towards the head rail. The ball centre must stay inside the noses.
+    for(const direction of [-1,1])for(let i=0;;i++){
+      const x=0,z=-TABLE.halfL/2+direction*i*.028;
+      if(Math.abs(z)>TABLE.halfL-R)break;
       if(this.balls.every(b=>b===ball||b.pocketed||Math.hypot(b.x-x,b.z-z)>2*R+.005)){
         Object.assign(ball,{x,z,vx:0,vz:0,pocketed:false,spinX:0,spinY:0,slipTime:0});
         return;
