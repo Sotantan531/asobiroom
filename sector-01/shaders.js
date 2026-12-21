@@ -1,0 +1,263 @@
+// WebGL 1 / GLSL ES 1.00. Use the same perspective as the visibility test.
+// Fragment distance is essential here — the floor spans the entire maze.
+export const sceneVertex = `
+attribute vec3 pos,norm;
+attribute float material;
+uniform vec3 cam,origin;
+uniform vec2 dir,rot,lens,tilt,clip;
+varying vec3 world,normal,local;
+varying float m;
+void main(){
+ local=pos;
+ world=vec3(pos.x*rot.y+pos.z*rot.x,pos.y,-pos.x*rot.x+pos.z*rot.y)+origin;
+ normal=vec3(norm.x*rot.y+norm.z*rot.x,norm.y,-norm.x*rot.x+norm.z*rot.y);
+ vec3 d=world-cam;
+ float side=d.x*dir.y-d.z*dir.x;
+ float front=dot(d.xz,dir);
+ float up=d.y*tilt.y-front*tilt.x;
+ float z=front*tilt.y+d.y*tilt.x;
+ gl_Position=vec4(side*lens.x,up*lens.y,z*clip.x+clip.y,z);
+ m=material;
+}`;
+
+const atmosphere = `
+const vec3 MOON=vec3(-.38,.62,.79);
+vec3 mistColor(vec3 ray) {
+ float lit=max(0.,dot(ray,normalize(MOON)));
+ return vec3(.073,.14,.19)+vec3(.075,.146,.15)*pow(lit,4.);
+}`;
+export const skyVertex = `
+attribute vec2 xy;
+varying vec2 uv;
+void main(){uv=xy;gl_Position=vec4(xy,1.,1.);}`;
+
+export const skyFragment = `
+precision highp float;
+varying vec2 uv;
+uniform vec2 dir,tilt,lens;
+uniform float clock,studio,exitLight;
+uniform sampler2D mineral;
+${atmosphere}
+void main(){
+ if(studio>.5){
+   vec2 q=uv*vec2(.94,1.);
+   gl_FragColor=vec4(vec3(.032,.052,.061)+vec3(.052,.073,.076)*max(0.,1.-dot(q,q)*.7),1.);
+   return;
+ }
+ vec2 s=uv/lens;
+ float f=tilt.y-s.y*tilt.x;
+ vec3 ray=normalize(vec3(dir.x*f+dir.y*s.x,s.y*tilt.y+tilt.x,dir.y*f-dir.x*s.x));
+ float m=max(0.,dot(ray,normalize(MOON)));
+ vec2 at=ray.xz/(.21+max(ray.y,0.));
+ vec2 p=at*.24+clock*vec2(.002,.0007);
+ float n=texture2D(mineral,p).r*.71+texture2D(mineral,p*2.9).r*.21+texture2D(mineral,p*5.3).r*.08;
+ float vapor=smoothstep(.398,.705,n);
+ vec3 sky=mix(mistColor(ray),vec3(.022,.054,.097),smoothstep(.0,.79,ray.y));
+ sky+=vec3(.10,.245,.308)*pow(m,20.)*(1.-vapor*.6);
+ sky+=vec3(.35,.51,.57)*pow(m,185.);
+ sky+=vec3(.11,.148,.167)*(n-.36)*smoothstep(.0,.28,ray.y);
+ float disk=1.-smoothstep(.038,.043,length(ray-normalize(MOON)));
+ vec3 moon=vec3(1.,.97,.836)*(.94+.14*texture2D(mineral,ray.xz*8.).r);
+ sky=mix(sky,moon,disk*(1.-.36*vapor));
+ vec2 star=at*71.;
+ float spark=fract(sin(dot(floor(star),vec2(12.9898,78.233)))*41737.127);
+ sky+=vec3(.58,.76,.85)*step(.982,spark)*(1.-smoothstep(.0,.092,length(fract(star)-.5)))
+   *(1.-vapor)*smoothstep(.1,.3,ray.y);
+ gl_FragColor=vec4(mix(sky,vec3(1.,.845,.648),exitLight),1.);
+}`;
+
+export const sceneFragment = `
+precision highp float;
+varying vec3 world,normal,local;
+varying float m;
+uniform vec3 cam;
+uniform vec2 extent,shadowActor0,shadowActor1,shadowActor2;
+uniform float fogDistance,portrait,clock,arrest,warning,exitLight;
+uniform sampler2D leaves,slate,mineral,shadow,radiance;
+${atmosphere}
+
+float capsule(vec2 p,vec2 a,vec2 b,float r,float blur){
+ vec2 v=b-a;
+ float t=clamp(dot(p-a,v)/max(dot(v,v),.0001),0.,1.);
+ return 1.-smoothstep(r-blur,r+blur,length(p-a-v*t));
+}
+float actorShadow(vec2 p,vec2 a){
+ vec2 d=p-a,ray=vec2(.38,-.79)/.62;
+ if(dot(d,d)>4.9)return 0.;
+ vec2 side=normalize(vec2(ray.y,-ray.x));
+ float feet=max(capsule(d,side*.105,ray*.44+side*.1,.068,.035),capsule(d,-side*.105,ray*.44-side*.1,.068,.035));
+ float body=capsule(d,ray*.43,ray*.84,.185,.047);
+ float head=1.-smoothstep(.095,.153,length(d-ray*.99));
+ return max(max(feet,body),head);
+}
+float moonLight(vec3 n){
+ vec4 baked=texture2D(shadow,clamp((world.xz+n.xz*.085)/extent,0.,1.));
+ float y=clamp(world.y,0.,2.3);
+ float a=y<.58?mix(baked.r,baked.g,y/.58):y<1.16?mix(baked.g,baked.b,(y-.58)/.58):
+   y<1.74?mix(baked.b,baked.a,(y-1.16)/.58):mix(baked.a,1.,smoothstep(1.74,2.20,y));
+ return smoothstep(.10,.9,a);
+}
+float glint(vec3 n,vec3 a,vec3 b,float e){
+ return pow(max(0.,dot(n,normalize(a+b))),e);
+}
+void main(){
+ vec3 rel=cam-world;
+ float depth=length(rel);
+ vec3 view=rel/max(depth,.0001);
+ vec3 n=normalize(normal),sun=normalize(MOON),col=vec3(.25),em=vec3(0.);
+ bool stone=(m>6.5&&m<7.5)||(m>13.5&&m<16.5);
+ bool portraitStone=stone&&portrait>.5;
+ bool floorTile=m>1.5&&m<2.5;
+ bool wall=m>.5&&m<1.5;
+ vec2 proj=abs(n.y)>.72?world.xz:vec2(abs(n.x)>.62?world.z:world.x,world.y);
+ float gloss=.1,smoothness=21.,ao=1.,crack=0.;
+ vec4 field=texture2D(radiance,clamp(world.xz/extent,0.,1.));
+ vec4 micro=texture2D(mineral,proj*1.11);
+ if(stone){
+    // Local, continuous veins follow the sculpture during head turns.
+    vec2 uv=(local.xy+local.z*vec2(.561,.29))*(portraitStone?1.49:2.34);
+    vec4 f=texture2D(mineral,uv);
+    vec4 grain=texture2D(mineral,uv*3.68);
+    crack=f.b;
+    float mottle=.573+.29*f.r+.148*f.g+.12*grain.g;
+    float pits=1.-.42*f.b-.255*f.a-.17*grain.a;
+    col=vec3(1.,.971,.89)*mottle*pits;
+    float height=local.y*(portraitStone?1.:1.818);
+    float fade=1.-smoothstep(.015,.172,abs(height-1.57));
+    float temples=smoothstep(.065,.21,abs(local.x)*(portraitStone?1.:1.818));
+    float under=1.-.29*fade-.19*temples*smoothstep(1.22,1.65,height);
+    if(height>1.055&&height<1.49){
+      float x=local.x*(portraitStone?1.:1.818);
+      float drape=1.44-.13*cos(x*6.041)+.048*x-height;
+      under*=1.-.30*(1.-smoothstep(.003,.027,abs(mod(drape,.069)-.029)))*
+        smoothstep(-.018,.015,drape)*(1.-smoothstep(.232,.274,drape))*(1.-smoothstep(.224,.276,abs(x)));
+    }
+    col*=under;
+    col*=mix(vec3(.568,.685,.59),vec3(1.),smoothstep(.06,.99,local.y+.22*f.r));
+    n=normalize(n+vec3(f.g-.5,f.a*.5-grain.a*.5,grain.g-.5)*.18);
+    gloss=.16;
+    if(m>13.5){col*=.54;gloss=.24;}
+    if(m>14.5){col=vec3(.048,.052,.045)*pits;gloss=.08;}
+    if(m>15.5){col=vec3(.006,.006,.008);gloss=0.;}
+ }else if(floorTile){
+    vec4 t=texture2D(slate,world.xz*.283);
+    float wet=smoothstep(.44,.71,micro.r*.53+t.g*.47);
+    n=normalize(vec3((t.b-.5)*.68,1.,(t.a-.5)*.68));
+    col=vec3(1.,.994,.934)*t.r*(.84+micro.g*.262-wet*.23);
+    col=mix(col,vec3(.147,.245,.132)*(.5+.95*micro.g),field.g*smoothstep(.27,.59,micro.r));
+    gloss=.244+wet*.482;
+    smoothness=32.;
+    ao=1.-field.g*.66;
+ }else if(wall){
+    vec4 leaf=texture2D(leaves,proj*.95+vec2(.067,-.024)*micro.r);
+    vec4 shadowLeaf=texture2D(mineral,proj*.254);
+    col=leaf.rgb*(.61+.69*shadowLeaf.r+.19*micro.g);
+    gloss=.085+leaf.a*.72;
+    n=normalize(n+vec3(.17*(leaf.r-leaf.g),.74*leaf.g,.32*(micro.r-.5)));
+    ao=.38+.62*smoothstep(.04,.7,world.y);
+ }else if(m<.5||abs(m-18.)<.5){
+    float tile=1.;
+    if(m>17.5){
+      vec2 uv=proj*vec2(2.38,4.94)+.018*(micro.gb-.5);
+      uv.x+=.5*mod(floor(uv.y),2.);
+      vec2 edge=abs(fract(uv)-.5);
+      tile=(.59+.41*(1.-smoothstep(.44,.496,max(edge.x,edge.y))))*
+           (.91+.20*texture2D(mineral,floor(uv)*.34).r);
+    }
+    col=vec3(.659,.638,.564)*(.65+.4*micro.r+.22*micro.g)*tile;
+    col*=1.-micro.b*.42-micro.a*.15;
+    gloss=.28;
+ }else if(m<3.5){
+    col=vec3(.36,.205,.112)*(.75+.45*micro.r+.17*sin(proj.y*187.+micro.r*4.));
+    gloss=.22;
+ }else if(m<4.5){
+    col=vec3(.074,.138,.114)*(.71+.56*micro.g);
+ }else if(m<5.5){
+    col=vec3(.153,.181,.194)*(.6+.71*micro.g);
+    gloss=.672;
+ }else if(m<6.5){
+    em=vec3(1.,.492,.146)*(.84+.136*sin(clock*4.+world.z*2.)+.16*micro.g);
+    col=vec3(.67,.46,.187);
+    em+=vec3(.27,.455,.219)*(.34+.66*micro.r);
+ }else if(m<8.5){
+    col=vec3(.039,.045,.052);
+ }else if(m<9.5){
+    em=vec3(.11,.899,1.)*(.83+.16*cos(clock*5.5));
+    col=vec3(.08,.26,.34);
+ }else if(m<11.5){
+    col=vec3(.732,.422,.141)*(.61+.5*micro.r);
+    gloss=.896;
+    if(m>10.5&&warning>.5){em=vec3(1.,.083,.016)*(.886+.11*sin(clock*15.));col=vec3(.4,.068,.013);}
+ }else if(m<12.5){
+    col=vec3(.213,.419,.239)*(.728+.392*micro.g);
+    n=dot(n,view)<0.?-n:n;
+    gloss=.25;
+    ao=.57+.43*smoothstep(.012,.24,world.y);
+ }else if(m<13.5){
+    em=vec3(1.,.064,.008);
+ }else if(m<17.5){
+    col=vec3(.81,.631,.154);
+    em=vec3(1.,.66,.126)*(.89+.1*sin(4.5*clock+local.y*14.));
+ }else if(m<19.5){
+    col=vec3(.91,.632,.233);
+    em=vec3(.33,.16,.017);
+    gloss=1.;
+ }else if(m<20.5){
+    vec4 wave=texture2D(mineral,world.xz*1.84+world.y*.71+clock*vec2(.117,-.126));
+    n=normalize(n+vec3(wave.r-.5,0.,wave.g-.5)*.55);
+    col=vec3(.157,.4,.495);
+    gloss=1.;
+    em=vec3(.084,.157,.211)*wave.g;
+ }else if(m<21.5){
+    col=vec3(.19,.472,.419)*(.77+.405*micro.g);
+    gloss=.67;
+ }else if(m<22.5){
+    col=vec3(.674,.723,.752);
+    gloss=1.;
+ }else {
+    col=vec3(.68,.392,.132)*(.812+.314*micro.g);
+    n=dot(n,view)<0.?-n:n;
+ }
+
+ float ndl=max(0.,dot(n,sun));
+ float edge=1.-max(0.,dot(n,view));
+ float rim=edge*edge;
+ vec3 light,shine;
+ if(portraitStone){
+    vec3 key=normalize(vec3(-.79,.72,-.43)),kick=normalize(vec3(.49,.32,.89));
+    float bounce=max(0.,dot(n,vec3(.72,-.46,-.40)));
+    light=vec3(.114,.156,.188)+vec3(.577,.749,.814)*max(0.,dot(n,key))+
+          vec3(.39,.234,.126)*bounce+vec3(.20,.389,.53)*max(0.,dot(n,kick));
+    shine=vec3(.35,.643,.8)*rim*smoothstep(-.21,.89,dot(n,kick))+vec3(.44,.513,.574)*glint(n,view,key,36.);
+ }else{
+    float vis=moonLight(n);
+    if(floorTile){
+      float silhouette=max(actorShadow(world.xz,shadowActor0),max(actorShadow(world.xz,shadowActor1),actorShadow(world.xz,shadowActor2)));
+      vis*=1.-.93*silhouette;
+      ao*=1.-.34*silhouette;
+    }
+    vec3 flame=normalize(vec3((field.b-.5)*7.,max(.22,1.91-world.y),(field.a-.5)*7.));
+    float warmth=field.r*(.97+.055*sin(clock*4.1+world.z))*(.26+max(0.,dot(n,flame)));
+    light=(vec3(.159,.274,.376)+vec3(.364,.679,.995)*ndl*vis+
+           vec3(1.,.477,.144)*warmth)*ao;
+    shine=vec3(.212,.441,.639)*glint(n,view,sun,smoothness)*vis+
+          vec3(1.,.539,.23)*glint(n,view,flame,17.)*field.r+
+          vec3(.117,.245,.346)*rim;
+    if(floorTile)shine+=rim*vec3(.24,.38,.47)*(.57+field.r);
+    if(wall)light*=.86+.12*micro.r;
+    if(abs(m-5.)<.5&&warning>.5){
+      em+=vec3(.38,.015,.005)*(.77+.19*sin(15.*clock))*micro.r;
+    }
+    if(stone&&arrest<1.){
+      float band=1.-smoothstep(.008,.11,abs(local.y-1.18+arrest*1.41));
+      em+=vec3(.48,.865,.967)*(band*(.287+.6*crack+.67*rim)+.65*rim*(1.-arrest));
+    }
+ }
+ vec3 lit=col*light+gloss*shine+em;
+ if(m>15.5&&m<16.5)lit=vec3(.005,.006,.009);
+ float f=depth/(fogDistance*1.06);
+ float fog=exp(-f*f*(.66+.58*exp(-max(world.y,0.)*1.6)));
+ vec3 color=portraitStone?lit:mix(mistColor(-view),lit,fog);
+ if(exitLight>.0)color+=vec3(1.,.737,.416)*exitLight*max(.03,view.z*view.z*.43);
+ gl_FragColor=vec4(color,1.);
+}`;

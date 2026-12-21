@@ -1,0 +1,94 @@
+/* Activate only once the shared header is ready. Without JS/CSS each game
+ * keeps its own navigation and controls. No transform on a pointer surface. */
+:root {
+  --asobi-installable: 1;
+}
+html[data-asobi-room] {
+  --asobi-row: 56px;
+  --asobi-bar: calc(var(--asobi-row) + env(safe-area-inset-top, 0px));
+}
+@media (max-width: 730px) {
+  html[data-asobi-room] {
+    --asobi-row: 50px;
+  }
+}
+@media (min-width: 491px) and (max-height: 500px) {
+  html[data-asobi-room] {
+    --asobi-row: 42px;
+  }
+}
+/* Full-height flex and grid games already reserve a top row. */
+[data-asobi-room] :is(body, main, #app, #menu, #stage) > header {
+  min-height: 0 !important;
+  height: var(--asobi-bar) !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  overflow: hidden !important;
+}
+[data-asobi-room] .asobi-home-link {
+  display: none !important;
+}
+:is([data-asobi-room='shogi'], [data-asobi-room='reversi'], [data-asobi-room='bowling'], [data-asobi-room='darts'])
+  body,
+:is([data-asobi-room='otoshidama-gacha'], [data-asobi-room='billiards']) #app {
+  padding-top: 0 !important;
+}
+[data-asobi-room='kyudo'] #stage {
+  top: var(--asobi-bar);
+}
+[data-asobi-room='hanger-toss'] {
+  --bar: calc(var(--asobi-bar) + 6px);
+}
+[data-asobi-room='new-year-jump'] .stage {
+  top: max(calc(var(--asobi-bar) + 2px), var(--top));
+}
+[data-asobi-room='choice-ten'] main {
+  padding-top: var(--asobi-bar);
+}
+[data-asobi-room='choice-ten'] main > header,
+[data-asobi-room='dobon-quiz'] #stage > header,
+[data-asobi-room='crystal-pop'] main > header {
+  display: none !important;
+}
+[data-asobi-room='choice-ten'] main > footer a[href='/'],
+[data-asobi-room='choice-ten'] main a[href='/'],
+[data-asobi-room='choice-ten'] main a[href='/dev/home-library/'] {
+  display: none;
+}
+[data-asobi-room='dobon-quiz'] #viewport {
+  padding-top: calc(var(--asobi-bar) + var(--pad));
+}
+[data-asobi-room='crystal-pop'] {
+  --top: calc(var(--asobi-bar) + 8px);
+}
+[data-asobi-room='zero-dive'] :is(.frame, .modalWrap, #scenicView, #launchCurtain) {
+  padding-top: calc(var(--asobi-bar) + var(--gap));
+}
+[data-asobi-room='zero-dive'] :is(.startBrand, .soundBtn) {
+  display: none !important;
+}
+:is([data-asobi-room='sector-01'], [data-asobi-room='sector-02']) body {
+  margin-top: var(--asobi-bar);
+  height: calc(100dvh - var(--asobi-bar));
+  --y1: 8px;
+}
+:is([data-asobi-room='sector-01'], [data-asobi-room='sector-02']) #menu {
+  padding-top: var(--y1);
+}
+:is([data-asobi-room='sector-01'], [data-asobi-room='sector-02']) #hud .room-brand {
+  visibility: hidden;
+  pointer-events: none;
+}
+:is([data-asobi-room='sector-01'], [data-asobi-room='sector-02']) #hud :is(#pause, .audio) {
+  display: none !important;
+}
+@media (max-height: 500px) {
+  [data-asobi-room='crystal-pop'] {
+    --top: calc(var(--asobi-bar) + 4px);
+  }
+  [data-asobi-room='choice-ten'] main {
+    min-height: 0;
+  }
+}

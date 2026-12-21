@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="324" viewBox="0 0 560 324">
+  <defs>
+    <linearGradient id="shell" x2=".13" y2="1">
+      <stop stop-color="#fffaab"/><stop offset=".25" stop-color="#ffdd45"/>
+      <stop offset=".64" stop-color="#ffaf28"/><stop offset="1" stop-color="#c95527"/>
+    </linearGradient>
+    <linearGradient id="steel" x2=".15" y2="1">
+      <stop stop-color="#a8ecd9"/><stop offset=".35" stop-color="#5893a3"/>
+      <stop offset=".6" stop-color="#2e586d"/><stop offset="1" stop-color="#112c48"/>
+    </linearGradient>
+    <linearGradient id="fin" x2="0" y2="1">
+      <stop stop-color="#ff9b5e"/><stop offset=".55" stop-color="#f65b41"/><stop offset="1" stop-color="#b62e32"/>
+    </linearGradient>
+    <radialGradient id="glass" cx=".73" cy=".26" r=".8">
+      <stop stop-color="#a3fff2"/><stop offset=".36" stop-color="#34ccdd"/>
+      <stop offset=".65" stop-color="#077c9b"/><stop offset=".9" stop-color="#155778"/><stop offset="1" stop-color="#122f48"/>
+    </radialGradient>
+    <g id="port" stroke="#11334a" stroke-width="5">
+      <circle r="34" fill="url(#steel)"/><circle r="25" fill="url(#glass)"/>
+      <path d="M-14-6q5-11 17-10" stroke="white" fill="none"/>
+      <circle r="3" cx="9" cy="-12" fill="white" stroke="none"/>
+    </g>
+  </defs>
+  <g stroke="#102c44" stroke-width="7" stroke-linejoin="round" stroke-linecap="round">
+    <path fill="url(#fin)" d="M158 146Q128 72 68 67L91 160 73 259Q152 240 158 189"/>
+    <path fill="#ffb77a" stroke="none" d="m82 81 13 44-4-36 22 4Z"/>
+    <path fill="url(#steel)" d="M93 151H44v29h49"/>
+    <path fill="url(#steel)" d="M45 166C8 134 11 90 35 96Q51 100 45 166C82 203 65 249 46 233Q31 224 45 166Z"/>
+    <circle cx="45" cy="166" r="14" fill="#ffa331"/>
+    <path fill="none" d="M188 250v42m183-39v39M145 297h262q17 0 23-16"/>
+    <path fill="url(#steel)" d="M250 92V41q0-18 19-18h49v23h-40v46"/>
+    <rect x="307" y="14" width="20" height="40" rx="6" fill="url(#fin)"/>
+    <path d="M204 95V52m-9 8h18" fill="none" stroke-width="5"/>
+    <circle cx="204" cy="43" r="10" fill="#ff7760"/>
+    <path fill="url(#shell)" d="M206 106V85q1-17 20-17h80q23 0 33 34"/>
+    <path fill="url(#shell)" d="M103 134q65-58 242-42c103 8 144 39 144 95 0 72-57 93-168 90-105-4-183-41-222-70-23-19-21-55 4-73Z"/>
+    <path fill="#fffac5" stroke="none" d="M111 144q93-63 270-36-145-7-241 36-39 18-29 0Z"/>
+    <path fill="#183b56" d="M88 177q170 79 379 58-35 51-183 38-106-9-187-71Z"/>
+    <path stroke="#66899a" fill="none" stroke-width="4" d="M148 220q88 39 198 39"/>
+    <path fill="none" stroke="#a95e28" stroke-width="3" opacity=".64" d="M202 99q-66 40-42 101m159-101q-22 73 4 128"/>
+    <g fill="url(#steel)">
+      <rect x="72" y="139" width="42" height="60" rx="13"/>
+      <path d="M334 183c0-55 36-92 91-88 55 4 98 54 98 103s-59 78-120 67c-44-8-69-35-69-82Z"/>
+    </g>
+    <path d="M356 182c0-44 30-76 73-70 51 6 95 52 92 92-4 39-44 54-97 46q-68-10-68-68Z" fill="url(#glass)"/>
+    <path d="M380 175q6-46 56-44" stroke="#fff" fill="none" stroke-width="12"/>
+    <path d="M458 141q8 3 16 11" stroke="#d9ffff" fill="none" stroke-width="8"/>
+    <path d="M380 211q40 29 116 7-33 48-116-7Z" stroke="none" fill="#1d4d68" opacity=".57"/>
+    <path d="M429 239q52 2 72-27" stroke="#51dce7" fill="none" stroke-width="4"/>
+    <use href="#port" x="210" y="166"/>
+    <use href="#port" x="288" y="172"/>
+    <path fill="url(#fin)" d="M213 212l78-5-38 39-124-13Z"/>
+    <path stroke="#ffc186" fill="none" stroke-width="5" d="m181 225 49-8 36-2"/>
+    <g fill="#f7ffdb" stroke-width="5">
+      <rect x="492" y="226" width="44" height="25" rx="12"/>
+      <path d="M525 228v21"/>
+    </g>
+    <path d="M130 162h11m-15 12h10" stroke-width="6" opacity=".66"/>
+  </g>
+</svg>

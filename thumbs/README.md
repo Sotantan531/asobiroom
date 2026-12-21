@@ -1,25 +1,36 @@
-# Asobiroom game thumbnails
+# ゲーム画像の作り方
 
-Upload the original 32 SVG files from asobiroom-thumbnails-32.zip directly into this directory (not into a nested thumbs directory).
+掲載するのは、その作品の実際のゲーム画面とタイトルです。生成AIのイラストは使いません。新作、開発中の試遊版、既存作品の差し替えにも同じ基準を適用します。
 
-- Portrait: 600 × 800, home/library/favorites.
-- Landscape: 1280 × 720, recent games and game details.
-- Existing artwork remains the fallback if a file fails to load.
+- タイトル画面かプレイ中の場面を、ゲーム本体の描画処理で撮影します。メニュー、設定、ランキング、プレイヤー名などは撮影用タブだけで隠します。ボタンや説明はホーム側の操作に任せます。
+- 横長は右上のお気に入りボタンと主人公やタイトルが重ならない構図にします。縦長で主役が切れる場合は、同じ作品の縦向けの構図でも撮影します。
+- ゲーム内の表記と配色を使い、必要に応じてタイトルの縁取りや背景の明暗を調整します。おすすめ帯にはHTMLの見出しがあるため、文字を重ねる前の場面を使います。
+- 非公開の作品は認証付きDEVで管理します。公開カタログとこのフォルダに開発中の素材を混ぜないでください。
 
-Required pairs:
-- `gravity-crash-portrait.svg` and `gravity-crash-landscape.svg`
-- `shogi-portrait.svg` and `shogi-landscape.svg`
-- `reversi-portrait.svg` and `reversi-landscape.svg`
-- `choice-ten-portrait.svg` and `choice-ten-landscape.svg`
-- `kyudo-portrait.svg` and `kyudo-landscape.svg`
-- `sector-02-portrait.svg` and `sector-02-landscape.svg`
-- `zero-dive-portrait.svg` and `zero-dive-landscape.svg`
-- `darts-portrait.svg` and `darts-landscape.svg`
-- `dobon-quiz-portrait.svg` and `dobon-quiz-landscape.svg`
-- `sector-01-portrait.svg` and `sector-01-landscape.svg`
-- `billiards-portrait.svg` and `billiards-landscape.svg`
-- `bowling-portrait.svg` and `bowling-landscape.svg`
-- `crystal-pop-portrait.svg` and `crystal-pop-landscape.svg`
-- `homerun-impact-portrait.svg` and `homerun-impact-landscape.svg`
-- `gunman-portrait.svg` and `gunman-landscape.svg`
-- `hanger-toss-portrait.svg` and `hanger-toss-landscape.svg`
+| 用途 | パス | 寸法 |
+| --- | --- | --- |
+| 一覧、検索、お気に入り | `thumbs/<id>-tile.webp` | 640 × 360 |
+| 詳細、従来のリンク | `thumbs/<id>-landscape.svg` | 1280 × 720 |
+| 横持ち時の詳細など | `thumbs/<id>-portrait.svg` | 600 × 800 |
+| おすすめ帯 | `assets/home/play/<id>.webp` | 1344 × 756 |
+
+SVGはタイトル要素とWebPの埋め込み画像を含み、外部フォントや外部画像を読み込みません。手元の端末のフォントによって改行や文字幅が変わることもありません。既存の共有用 `assets/home/<id>.webp` と各ゲームの `cover.svg` も同じ横長の画像に揃えます。
+
+## 撮影と書き出し
+
+開発環境の Python 3.10 以降、Playwright for Python、Chromium、Noto Sans CJK JP と Noto Serif CJK JP を使用します。サイトに新しい実行時依存はありません。リポジトリのルートから次を別々のターミナルで実行します。
+
+```sh
+python -m http.server 4173 --bind 127.0.0.1
+```
+
+```sh
+python ops/capture-covers.py --browser /usr/bin/chromium bowling
+node ops/test-covers.mjs
+```
+
+- ゲームIDを省くと全作品を更新します。Playwright管理のChromiumを使う場合は `--browser` を省けます。`--port` でポートを変更できます。
+- 再撮影の回数を抑えるには `--scenes /tmp/asobi-scenes --only capture` で元画面を保存し、同じフォルダを指定して `--only export` で書き出します。`--output /tmp/asobi-review` で確認用の出力先を変更できます。生のキャプチャはコミットしません。
+- 既存のCDNのローカルミラーを使う場合は、`three@0.170.0/build/` などがある親ディレクトリを `--cache` で指定します。撮影用タブはAPIへの送信とソケット接続を止めています。
+- 新作では `home-catalog.js`、静的な一覧、`ops/capture-covers.py` の撮影範囲と `ops/cover-titles.js` の構図を更新します。おすすめに加える場合は `FEATURES` と表示側も揃えます。差し替え時は画像のキャッシュ用クエリも更新します。
+- `node ops/test-covers.mjs` は全作品の寸法・名前・参照・重複を検査します。実際の場面かどうかは、撮影元を横に置き、スマホの2列とPCの一覧、詳細、縦横の切り替えで目視確認してください。

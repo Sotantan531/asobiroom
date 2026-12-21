@@ -1,71 +1,735 @@
-import {getSportsRankings,submitSports,addPublishControl,publishEnabled,isSportsPending} from '/sports-ranking.js?v=20261119identity';
-import {Pinsetter} from './pinsetter.js?v=20261119real';
-import {LanePhysics,oilGrip,PIN_Z,BALLS,OILS} from './physics.js?v=20261119real';
-import {LaneView} from './view.js?v=20261119real';
-import {BowlingAudio} from './audio.js?v=20261119real';
-import {ChallengeRun,CHALLENGES} from './challenges.js?v=20261119real';
-import {Scorecard,totals,swipeShot,isSplit} from './score.js?v=20261119real';
-const $=id=>document.getElementById(id),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const soundBank=new BowlingAudio();let audioCtx,master,enabled=true;
-function unlock(){soundBank.unlock();audioCtx=soundBank.context;master=soundBank.master;}
-const tone=(...args)=>soundBank.tone(...args),impact=(...args)=>soundBank.hit(...args),fanfare=kind=>soundBank.fanfare(kind),rollSound=()=>soundBank.startRoll(),stopRoll=()=>soundBank.stopRoll();
-const opts={mode:'solo',camera:'follow',assist:false,bumpers:false,volume:.42,weight:15,oil:'house',laneCount:6,laneMethod:'fixed',adjacent:true,activeLane:0,challengeKind:'ladder'};
-try{const saved=JSON.parse(localStorage.getItem('asobiroom-bowling-options')||'{}');for(const k of ['camera','assist','bumpers','volume','weight','oil','laneCount','laneMethod','adjacent','challengeKind'])if(k in saved)opts[k]=saved[k];if(!['follow','wide','fixed'].includes(opts.camera))opts.camera='follow';opts.volume=clamp(Number.isFinite(Number(opts.volume))?Number(opts.volume):.42,0,1);}catch{}
-if(![2,4,6,8].includes(+opts.laneCount))opts.laneCount=6;if(!['fixed','american'].includes(opts.laneMethod))opts.laneMethod='fixed';if(![10,13,15].includes(+opts.weight))opts.weight=15;if(!['house','short','long'].includes(opts.oil))opts.oil='house';opts.adjacent=opts.adjacent!==false;
-let challenge=null,pendingAdvance=null,pendingReady=null;
-let machine;
-function machineSound(kind){if(kind==='clack'){impact(5);tone(95,0,.2,.12,'square');}else{tone(kind==='sweep'?110:75,0,.55,.045,'sawtooth');tone(150,.06,.6,.025,'triangle');}}
-let physics,view,cards=[new Scorecard()],turn=0,state='menu',position=0,gesture=null,shotStart=0,finishTimer=0,frameTimer=0,accumulator=0,lastFrame=performance.now(),strikes=0,spares=0,consecutive=0,practiceRolls=0,awardTimer;
-let rankedId=null;function enforceRanked(){if(opts.mode==='ranked'){opts.weight=13;opts.oil='house';opts.assist=false;opts.bumpers=false;}}
-let best=0;try{best=Number(localStorage.getItem('asobiroom-bowling-best'))||0;}catch{}$('best').textContent=best||'—';
-function show(html){$('modalContent').innerHTML=html;if(!$('modal').open)$('modal').showModal();}
-function close(){$('modal').close();}
-function setup(){show(`<span class="eyebrow">ASOBIROOM · POCKET BOWLING</span><h2>ポケット・ボウリング</h2><p>曲げてスワイプ。手前は滑り、奥で曲がる。<br>オイルレーンで、狙いと回転を楽しもう。</p><div class="weight-cards">${[10,13,15].map(w=>`<label class="weight-card"><input type="radio" name="weight" value="${w}" ${+opts.weight===w?'checked':''}><b>${w}<small>POUNDS</small></b><small>${w===10?'速い・弾かれやすい':w===13?'バランス型':'重い・強い当たり'}</small></label>`).join('')}</div><label>オイルコンディション<select id="oilSetting"><option value="house">ハウス · 38 ft</option><option value="short">ショート · 32 ft</option><option value="long">ロング · 44 ft</option></select></label><label>ゲームモード<select id="modeSetting"><option value="ranked">ランキング戦 · 統一条件</option><option value="solo">10フレーム · ひとり</option><option value="local">10フレーム · ローカル2人</option><option value="practice">自由練習 · 何度でも</option><option value="challenge">チャレンジ · スプリット・連続記録</option></select></label><p class="modal-note">ランキング戦：ひとり・10フレーム／13ポンド／ハウスオイル／長めのガイド・バンパーOFF。ボタン投球・スワイプの両方が利用できます。</p><label class="modal-note"><input type="checkbox" id="bowlingPublish"> 終了後にオンライン自動登録（名前・成績を公開）</label><button id="setupRanking">オンラインランキング</button><fieldset class="venue-settings"><legend>会場・レーン</legend><label>会場のレーン数<select id="laneCountSetting">${[2,4,6,8].map(n=>`<option value="${n}">${n}レーン</option>`).join('')}</select></label><label>使用するレーン<select id="laneMethodSetting"><option value="fixed">1レーン固定（ヨーロピアン）</option><option value="american">2レーン交互（アメリカン）</option></select></label><label><input id="adjacentSetting" type="checkbox"> 他レーンの投球アニメーション・遠くのピン音</label></fieldset><label>チャレンジ内容<select id="challengeSetting"><option value="ladder">8段階スペア攻略 · 各ステージ3投</option><option value="random">ランダム5問 · 1問1投</option><option value="streak">連続ストライク · ミスで終了</option></select></label><label>カメラ<select id="cameraSetting"><option value="follow">投球を追いかける</option><option value="fixed">レーン際の固定視点</option><option value="wide">投球後は高い全体視点</option></select></label><div class="checks"><label><input id="assistSetting" type="checkbox">長めの方向ガイド</label><label><input id="bumperSetting" type="checkbox">ガター防止（バンパー）</label></div><label>効果音の音量<input id="volumeSetting" type="range" min="0" max="1" step=".05" value="${opts.volume}"></label><p class="modal-note">まっすぐ上へ投げるとストレート。スワイプ後半を左右へ曲げるほどカーブ。ボタン投球・キーボード操作にも対応。</p><div class="actions">${state!=='menu'?'<button id="resume">戻る</button>':''}<button class="primary" id="newGame">${state==='menu'?'ゲーム開始 ↗':'この設定で新しいゲーム'}</button></div>`);$('laneCountSetting').value=String(opts.laneCount);$('laneMethodSetting').value=opts.laneMethod;$('adjacentSetting').checked=opts.adjacent;$('challengeSetting').value=opts.challengeKind;$('oilSetting').value=opts.oil;$('modeSetting').value=opts.mode;$('cameraSetting').value=opts.camera;$('assistSetting').checked=opts.assist;$('bumperSetting').checked=opts.bumpers;
- const saveOptions=()=>{opts.weight=+document.querySelector('input[name=weight]:checked').value;opts.oil=$('oilSetting').value;$('ballWeight').value=opts.weight;opts.mode=$('modeSetting').value;opts.camera=$('cameraSetting').value;opts.assist=$('assistSetting').checked;opts.bumpers=$('bumperSetting').checked;opts.volume=+$('volumeSetting').value;opts.laneCount=+$('laneCountSetting').value;opts.laneMethod=$('laneMethodSetting').value;opts.adjacent=$('adjacentSetting').checked;opts.challengeKind=$('challengeSetting').value;view?.configureVenue(opts);if(master)master.gain.value=enabled?opts.volume:0;try{localStorage.setItem('asobiroom-bowling-options',JSON.stringify(opts));}catch{}};
- addPublishControl($('bowlingPublish'));$('setupRanking').onclick=()=>showBowlingRanking(setup);const rankedControls=()=>{const fixed=$('modeSetting').value==='ranked';for(const radio of document.querySelectorAll('input[name=weight]')){radio.disabled=fixed;if(fixed)radio.checked=radio.value==='13';}for(const id of ['oilSetting','assistSetting','bumperSetting'])$(id).disabled=fixed;if(fixed){$('oilSetting').value='house';$('assistSetting').checked=$('bumperSetting').checked=false;}};$('modeSetting').onchange=()=>{rankedControls();$('challengeSetting').disabled=$('modeSetting').value!=='challenge';};rankedControls();$('challengeSetting').disabled=opts.mode!=='challenge';
- $('newGame').onclick=()=>{saveOptions();unlock();if(master)master.gain.value=enabled?opts.volume:0;enforceRanked();close();newGame();};if($('resume'))$('resume').onclick=()=>{const mode=opts.mode,kind=opts.challengeKind;saveOptions();opts.mode=mode;opts.challengeKind=kind;enforceRanked();renderUI();close();};}
-function newGame(){enforceRanked();rankedId=crypto.randomUUID();clearTimeout(finishTimer);clearTimeout(frameTimer);clearTimeout(awardTimer);stopRoll();$('award').classList.remove('show');cards=Array.from({length:opts.mode==='local'?2:1},()=>new Scorecard());turn=0;strikes=spares=consecutive=practiceRolls=0;challenge=opts.mode==='challenge'?new ChallengeRun(opts.challengeKind):null;pendingAdvance=pendingReady=null;opts.activeLane=0;view.configureVenue(opts);physics.rack(challenge?.current.pins);machine.active=false;machine.returnT=-1;state='ready';setPosition(0);$('ballWeight').value=opts.weight;window.asobiActivity?.play('bowling');renderUI();setStatus(challenge?challenge.current.title+' / '+challenge.current.tip:'立ち位置を決めて、上へスワイプして投球。');}
-function setPosition(v){position=clamp(v,-.35,.35);$('position').value=Math.round(position*100);$('positionValue').textContent=Math.abs(position)<.015?'中央':(position<0?'左 ':'右 ')+Math.abs(Math.round(position*100))+' cm';}
-function setStatus(t){$('status').textContent=t;}
-function rollSymbols(frame,splits={}){return frame.map((n,i)=>{const spare=i>0&&frame[i-1]!==10&&frame[i-1]+n===10&&!(i===2&&frame[0]!==10);const text=spare?'/':n===10?'X':n===0?'–':n;return splits[i]?`<span class="split-mark">${text}</span>`:text;}).join(' ');}
-function scoreHTML(card,all=false){const scores=totals(card.frames);return Array.from({length:10},(_,i)=>{const f=card.frames[i]||[];return `<div class="frame ${i===card.frame&&!card.done?'current':''}"><small>${i+1}</small><div class="rolls">${rollSymbols(f,card.splits[i])||'·'}</div><strong>${scores[i]??'—'}</strong></div>`;}).join('');}
-function renderUI(){if(challenge){renderChallengeUI();return;}updateLaneLabel();const card=cards[turn];$('playerName').textContent=opts.mode==='local'?'PLAYER 0'+(turn+1):opts.mode==='practice'?'PRACTICE':'PLAYER 01';$('scoreTotal').textContent=opts.mode==='practice'?practiceRolls:card.total;$('frameLabel').textContent=opts.mode==='practice'?'FREE PRACTICE · 投球数':`FRAME ${String(card.frame+1).padStart(2,'0')} / 10 · ${card.current.length+1}投目`;$('scoreStrip').innerHTML=scoreHTML(card);$('player2').hidden=opts.mode!=='local';$('player2').textContent='P1 '+cards[0].total+'   /   P2 '+(cards[1]?.total||0);const alive=physics.pins.filter(p=>!p.removed&&!physics.knocked().includes(p));$('pinsCount').querySelector('b').textContent=alive.length;$('position').disabled=state!=='ready';$('rollButton').disabled=state!=='ready';$('ballWeight').disabled=state!=='ready'||opts.mode==='ranked';$('pinMini').innerHTML=pinMapHTML();$('phaseLabel').textContent=state==='rolling'?'BALL IN MOTION':state==='returning'?'BALL RETURN':state==='machine'?'PINSETTER':state==='settling'?'PIN ACTION':state==='ended'?'GAME COMPLETE':'READY TO ROLL';}
-function announce(kind,title,sub=''){const a=$('award');a.querySelector('small').textContent=kind;a.querySelector('strong').textContent=title;a.querySelector('span').textContent=sub;a.classList.add('show');clearTimeout(awardTimer);awardTimer=setTimeout(()=>a.classList.remove('show'),2200);}
-function bowl(shot){if(state!=='ready'||$('modal').open)return;unlock();if(master)master.gain.value=enabled?opts.volume:0;gesture=null;shot={...shot,speed:shot.speed*(BALLS[opts.weight]||BALLS[13]).speed};if(!physics.throw({...shot,x:position,bumpers:opts.bumpers,weight:opts.weight,oil:opts.oil}))return;state='rolling';shotStart=performance.now();$('speed').textContent=(shot.speed*3.6).toFixed(1)+' km/h';$('curve').textContent=Math.abs(shot.spin)<.08?'STRAIGHT':(shot.spin<0?'L ':'R ')+Math.round(Math.abs(shot.spin)*100)+'%';$('swipeHint').textContent='';setStatus('手前はオイルで滑り、奥で回転が効きます。');rollSound();tone(100,0,.12,.09,'triangle');renderUI();}
-function settled(){if(state!=='rolling')return;if(challenge){settledChallenge();return;}state='settling';stopRoll();const down=physics.knocked().length,standing=physics.pins.filter(p=>!p.removed).length,card=cards[turn],first=card.needsFreshRack;let type='pins';if(down===10&&first){type='strike';consecutive++;strikes++;view.burst();announce('ALL TEN DOWN',consecutive>=3?'TURKEY!':consecutive===2?'DOUBLE!':'STRIKE!',consecutive>=2?consecutive+' IN A ROW':'その一投が、流れを変える。');}else if(down===standing&&!first){type='spare';spares++;consecutive=0;announce('CLEAN UP','SPARE!','ナイスカバー。');}else{consecutive=0;announce('PIN COUNT',down+' PINS',physics.gutter?'GUTTER':standing-down+'本、残っています。');}fanfare(type);setStatus(type==='strike'?'ストライク！ 全ピンを倒しました。':type==='spare'?'スペア！ 残りのピンを倒しました。':down+'本倒しました。');renderUI();
- const alive=physics.pins.filter(p=>!p.removed&&!physics.knocked().includes(p));const rollIndex=card.current.length;if(first&&isSplit(alive.map(p=>p.id))){card.splits[card.frame]||={};card.splits[card.frame][rollIndex]=true;setStatus('スプリット。離れたピンを狙おう。');}
- pendingAdvance=()=>{pendingAdvance=null;clearTimeout(finishTimer);const wasFrame=card.frame;let fresh=false,complete=false;
- if(opts.mode==='practice'){practiceRolls++;fresh=!alive.length;}else{card.add(down);complete=card.done&&cards.every(c=>c.done);if(card.done||card.frame!==wasFrame){if(cards.length===2&&!cards[1-turn].done)turn=1-turn;fresh=true;}else fresh=card.needsFreshRack;}
- opts.activeLane=opts.laneMethod==='american'?(cards[turn].frame+(opts.mode==='local'?turn:0))%2:0;
- state='machine';renderUI();machine.start(fresh,()=>{if(complete){endGame();return;}state='returning';renderUI();setStatus('ペアレーン中央のボールリターンから球が戻ります。');pendingReady=()=>{pendingReady=null;clearTimeout(frameTimer);state='ready';renderUI();$('swipeHint').textContent='上にスワイプ。途中で曲げると、その方向へカーブ。';setStatus(opts.mode==='local'?'プレイヤー'+(turn+1)+'の投球です。':'ボールが戻りました。次の投球をどうぞ。');};frameTimer=setTimeout(()=>pendingReady?.(),250);});
- };finishTimer=setTimeout(()=>pendingAdvance?.(),550);
+const playClock = globalThis.AsobiRoom?.clock ?? globalThis;
+import { LanePhysics, oilGrip, BALLS, OILS } from './physics.js?v=20261220';
+import { Pinsetter } from './pinsetter.js?v=20261220';
+import { swipeShot } from './score.js?v=20261220';
+import { Match, rankedRules } from './match.js?v=20261220';
+import { Delivery } from './delivery.js?v=20261220';
+import { BowlingAudio } from './audio.js?v=20261220room';
+import { CameraRig } from './camera.js?v=20261220';
+import { LaneDiagram } from './fallback.js?v=20261220';
+import { Ink } from './ink.js?v=20261220';
+import {
+  $,
+  loadOptions,
+  saveOptions,
+  setup,
+  score,
+  fullScore,
+  challengeLog,
+  pinMap,
+  catalog,
+} from './panel.js?v=20261220';
+import { bestLabel, results, ranks } from './results.js?v=20261220';
+
+const opts = loadOptions();
+const motion = matchMedia('(prefers-reduced-motion:reduce)');
+const wrap = $('viewport'),
+  modal = $('modal'),
+  stage = document.querySelector('main'),
+  hud = document.querySelector('.hud');
+const audio = new BowlingAudio();
+const physics = new LanePhysics((v, info) => audio.hit(v, info));
+const machine = new Pinsetter(physics, (kind) => audio.machine(kind));
+const film = new Delivery(),
+  rig = new CameraRig(),
+  ink = new Ink($('ink'));
+const map = pinMap();
+const diagram = new LaneDiagram();
+let view = diagram,
+  three = null,
+  gl;
+let match = null,
+  rankedId,
+  session;
+let state = 'menu',
+  age = 0,
+  lane = 0,
+  position = 0,
+  gesture = null,
+  oil = false;
+let shotWeight = 15,
+  shotLane = 0,
+  distance = 0,
+  down = 0,
+  flash = 0,
+  kick = 0,
+  hold = 0;
+let ids = [],
+  replay = null,
+  reviewEnd = null;
+let raf = 0,
+  timer = 0,
+  previous = 0,
+  exitDialog = null;
+let sizeChanged = true,
+  dpr;
+const status = (text) => {
+  $('status').textContent = text;
+};
+const paused = () => modal.open || document.hidden;
+const ready = () => state === 'ready' && !replay && !paused();
+const waiting = () => ['settling', 'machine', 'returning'].includes(state);
+const ambient = (speed) => audio.hit(speed, { ambient: true });
+
+function wake() {
+  if (!raf && !paused()) {
+    playClock.clearTimeout(timer);
+    timer = 0;
+    raf = playClock.requestAnimationFrame(frame);
+  }
 }
+function queueResize() {
+  sizeChanged = true;
+  gesture = null;
+  wake();
+}
+function resize() {
+  const w = wrap.clientWidth,
+    h = wrap.clientHeight;
+  if (!w || !h) return false;
+  dpr = Math.min(devicePixelRatio || 1, 2, Math.sqrt(2600000 / (w * h)));
+  rig.resize(w, h);
+  ink.resize(w, h, dpr);
+  if (view === three) view.resize(w, h, dpr);
+  sizeChanged = false;
+  return true;
+}
+function drawing() {
+  if (ids.length !== opts.laneCount)
+    ids = Array.from({ length: opts.laneCount }, (_, i) => i - Math.floor((opts.laneCount - 1) / 2));
+  return {
+    opts,
+    state,
+    machine,
+    ids,
+    distance,
+    ambient,
+    oil,
+    replay,
+    flash,
+    kick,
+    down,
+    returning: age,
+    x: position,
+    pose: replay ? film.sample(replay.time) : film.live,
+    weight: replay ? shotWeight : opts.weight,
+    lane: replay ? shotLane : lane,
+    reduced: motion.matches,
+    oilLength: OILS[opts.oil].length,
+  };
+}
+function frame(now) {
+  raf = 0;
+  if (paused()) return;
+  if (gesture && rig.current && !sizeChanged && view === three) {
+    // A swipe changes only the overlay. Keep the existing framebuffer
+    // and stay off the GPU while the pointer path is being sampled.
+    ink.draw(drawing(), rig, gesture, (+$('manualAim').value * Math.PI) / 180, physics.trail);
+    return;
+  }
+  if (sizeChanged && !resize()) return;
+  const elapsed = previous ? Math.max(0, (now - previous) / 1000) : 0;
+  previous = now;
+  const dt = Math.min(0.14, elapsed);
+  ink.advance(dt);
+  kick = Math.max(0, kick - dt / 0.235);
+  flash = Math.max(0, flash - dt / 0.6);
+  if (replay) tickReview(dt);
+  else tick(dt);
+  const data = drawing();
+  const moving = rig.update(data, dt);
+  const until = view.render(data, rig, elapsed);
+  ink.draw(
+    data,
+    rig,
+    gesture,
+    (+$('manualAim').value * Math.PI) / 180,
+    physics.trail,
+    view === diagram ? diagram : null,
+  );
+  if (paused()) return;
+  if (replay || waiting() || state === 'rolling' || moving || ink.notes.length || flash || kick || until === 0)
+    wake();
+  else if (Number.isFinite(until)) timer = playClock.setTimeout(wake, Math.max(20, until * 1000));
+}
+function switchRenderer(renderer) {
+  view = renderer;
+  $('scene').hidden = view === diagram || !!view.flat;
+  $('surface').hidden = !view.flat;
+  $('engine').hidden = view !== diagram;
+  queueResize();
+}
+async function init3D() {
+  const canvas = $('scene');
+  try {
+    gl = canvas.getContext('webgl2', { alpha: false, antialias: true, powerPreference: 'high-performance' });
+  } catch {
+    gl = null;
+  }
+  try {
+    const { LaneView } = await import('./view.js?v=20261220b');
+    three = new LaneView(canvas, gl, $('surface'));
+    if (three.renderer) {
+      canvas.addEventListener('webglcontextlost', (e) => {
+        e.preventDefault();
+        try {
+          three.useSurface(true);
+          switchRenderer(three);
+        } catch {
+          switchRenderer(diagram);
+        }
+      });
+      canvas.addEventListener('webglcontextrestored', () => {
+        three.useSurface(false);
+        switchRenderer(three);
+      });
+    }
+    switchRenderer(three);
+  } catch {
+    // Even when both copies of the scene library are unavailable, the
+    // independent diagram on the HUD can still complete a full match.
+    switchRenderer(diagram);
+  }
+}
+function sound() {
+  audio.playing = state !== 'menu' && state !== 'ended' && !replay;
+  audio.apply(opts, paused());
+  if (audio.audible && state === 'rolling' && !replay && physics.hitTime === null && !audio.rolling)
+    audio.startRoll();
+  $('sound').setAttribute('aria-pressed', opts.enabled);
+}
+function suspend() {
+  gesture = null;
+  playClock.cancelAnimationFrame(raf);
+  raf = 0;
+  playClock.clearTimeout(timer);
+  timer = 0;
+  previous = 0;
+  sound();
+  wake();
+}
+function show(content, onBack = close) {
+  const host = $('modalContent');
+  if (Array.isArray(content)) host.replaceChildren(...content);
+  else host.innerHTML = content;
+  exitDialog = onBack;
+  if (!modal.open) modal.showModal();
+  const heading = $('heading');
+  if (heading) {
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+  }
+  modal.scrollTop = 0;
+  suspend();
+}
+function close() {
+  modal.close();
+  exitDialog = null;
+  $('modalContent').replaceChildren();
+  suspend();
+}
+function ui() {
+  const menu = state === 'menu',
+    busy = state !== 'ready' || !!replay;
+  stage.dataset.screen = state;
+  $('cover').hidden = $('setup').hidden = !menu;
+  $('controls').hidden = menu;
+  hud.hidden = menu || !!replay;
+  $('reviewBar').hidden = !replay;
+  $('settings').setAttribute('aria-label', menu ? '設定' : '一時停止と設定');
+  $('settings').lastElementChild.textContent = menu ? '設定' : '一時停止';
+  if (!menu) {
+    if (!replay) score(match);
+    for (const id of ['position', 'manualAim', 'manualSpeed', 'manualSpin', 'straight', 'rollButton'])
+      $(id).disabled = busy;
+    $('ballWeight').disabled = busy || opts.mode === 'ranked';
+    $('ballWeight').value = opts.weight;
+    $('scoreDetails').disabled = !!replay;
+    $('phaseLabel').textContent = {
+      ready: 'READY',
+      rolling: 'ON LANE',
+      settling: 'PIN ACTION',
+      machine: 'PINSETTER',
+      returning: 'BALL RETURN',
+      ended: 'RESULT',
+    }[state];
+    $('laneNumber').textContent = String(Math.floor((opts.laneCount - 1) / 2) + 1 + lane).padStart(2, '0');
+    $('skipWait').hidden = !waiting();
+    $('replay').hidden = busy || film.length < 2;
+    $('shotMetrics').hidden = state === 'ready' && !match.last;
+    if (state === 'ready') map(film.live);
+  }
+  wake();
+}
+function transition(next) {
+  state = next;
+  age = 0;
+  ui();
+}
+function move(v) {
+  position = Math.round(Math.min(35, Math.max(-35, v))) / 100;
+  $('position').value = Math.round(position * 100);
+  $('positionValue').textContent =
+    position === 0 ? '中央' : (position < 0 ? '左 ' : '右 ') + Math.abs(Math.round(position * 100)) + ' cm';
+  wake();
+}
+function manual() {
+  const degrees = +$('manualAim').value,
+    spin = +$('manualSpin').value,
+    speed = +$('manualSpeed').value;
+  $('aimValue').textContent = (degrees > 0 ? '+' : '') + degrees + '°';
+  $('spinValue').textContent = (spin > 0 ? '右 ' : spin < 0 ? '左 ' : '') + Math.round(Math.abs(spin) * 100) + '%';
+  $('powerValue').textContent = speed.toFixed(1) + ' m/s';
+  wake();
+  return { angle: (degrees * Math.PI) / 180, spin, speed };
+}
+function reset() {
+  session?.abort();
+  session = new AbortController();
+  gesture = replay = reviewEnd = null;
+  audio.reset();
+  ink.reset();
+  film.reset();
+  distance = down = flash = kick = lane = 0;
+  machine.active = false;
+  machine.returnT = -1;
+  machine.onDone = null;
+  $('award').classList.remove('show');
+  $('grip').textContent = 'OILED';
+  move(0);
+}
+function title() {
+  reset();
+  physics.removeBall();
+  match = null;
+  transition('menu');
+  updateSetup();
+  bestLabel();
+  close();
+}
+function attemptId() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 15) | 64;
+  b[8] = (b[8] & 63) | 128;
+  return Array.from(b, (n, i) => ([4, 6, 8, 10].includes(i) ? '-' : '') + n.toString(16).padStart(2, '0')).join(
+    '',
+  );
+}
+function newGame() {
+  reset();
+  rankedRules(opts);
+  saveOptions(opts);
+  match = new Match(opts);
+  rankedId = opts.mode === 'ranked' ? attemptId() : null;
+  physics.rack(match.challenge?.current.pins);
+  film.align(physics);
+  close();
+  audio.unlock();
+  prepare();
+  sound();
+  audio.tone(392, 0, 0.13, 0.055);
+  audio.tone(587.33, 0.074, 0.19, 0.051);
+  window.asobiActivity?.play('bowling');
+}
+function prepare() {
+  $('award').classList.remove('show');
+  ink.reset();
+  flash = kick = down = 0;
+  lane = match.lane(opts);
+  film.align(physics);
+  transition('ready');
+  const c = match.challenge;
+  if (c) status(c.current.tip);
+  else if (opts.mode === 'local') status('プレイヤー' + (match.turn + 1) + 'の投球です。上にスワイプ。');
+  else if (match.last?.split && !match.last.fresh) status('スプリット。離れたピンをまとめて狙おう。');
+  else if (!match.practice && match.last?.kind === 'strike') status('ストライク！ 次の2投の本数も加算されます。');
+  else if (!match.practice && match.last?.kind === 'spare') status('スペア！ 次の1投の本数も加算されます。');
+  else if (match.practiceRolls) status('練習中。設定から記録を見て終了できます。');
+  else status('立ち位置を決めて、レーンを上にスワイプ。');
+}
+function bowl(shot) {
+  if (!ready()) return;
+  gesture = null;
+  rankedRules(opts);
+  shotWeight = opts.weight;
+  shotLane = lane;
+  const speed = shot.speed * BALLS[shotWeight].speed;
+  if (!physics.throw({ ...shot, x: position, weight: shotWeight, oil: opts.oil, bumpers: opts.bumpers, speed }))
+    return;
+  match.usedBumpers ||= opts.bumpers;
+  film.reset();
+  film.align(physics);
+  distance = down = 0;
+  previous = playClock.performance.now();
+  transition('rolling');
+  $('speed').textContent = (speed * 3.6).toFixed(1) + ' km/h';
+  $('curve').textContent =
+    Math.abs(shot.spin) < 0.08
+      ? '直球'
+      : (shot.spin < 0 ? '左 ' : '右 ') + Math.round(Math.abs(shot.spin) * 100) + '%';
+  $('grip').textContent = 'OILED';
+  status('オイルの先で回転が効きます。');
+  audio.unlock();
+  audio.send();
+}
+function impact(hit) {
+  kick = motion.matches ? 0 : Math.min(1, hit.strength / 6);
+  flash = motion.matches ? 0 : 1;
+  ink.emit(hit, 'impact');
+  $('phaseLabel').textContent = 'IMPACT';
+}
+function fall(id, p) {
+  audio.fall(++down);
+  ink.emit(p, 'pin', id);
+  if (!motion.matches) flash = Math.max(flash, 0.47);
+  $('phaseLabel').textContent = down + (down === 1 ? ' PIN' : ' PINS');
+}
+function tick(dt) {
+  age += dt;
+  if (state === 'rolling') {
+    const old = down;
+    const done = film.advance(physics, dt, motion.matches, impact, fall);
+    const b = physics.ball;
+    distance = Math.max(distance, 0.1 - b.position.z);
+    if (old !== down) map(film.live, true);
+    const g = oilGrip(b.position.z, b.position.x, opts.oil);
+    const label = physics.gutter ? 'GUTTER' : g < 0.2 ? 'OILED' : g < 0.8 ? 'GRIP' : 'HOOK';
+    if ($('grip').textContent !== label) $('grip').textContent = label;
+    if (physics.gutter && !physics.gutterHeard) {
+      physics.gutterHeard = true;
+      audio.gutter();
+      status('ガター。次は方向を少し中央に寄せよう。');
+    }
+    if (physics.hitTime !== null) audio.stopRoll();
+    else audio.updateRoll(b.velocity.length());
+    if (done) settle();
+  } else if (state === 'settling' && age >= hold) exchange();
+  else if (state === 'machine') {
+    machine.step(dt);
+    film.align(physics);
+  } else if (state === 'returning' && age >= 0.66) prepare();
+}
+function settle() {
+  audio.stopRoll();
+  const ids = physics.knocked().map((p) => p.id);
+  const up = physics.pins.filter((p) => !p.removed && !p.fallen).map((p) => p.id);
+  const r = match.count(ids, up);
+  const best = ['strike', 'cover', 'spare'].includes(r.kind);
+  const title = {
+    strike: r.run >= 4 ? r.run + ' IN A ROW' : r.run === 3 ? 'TURKEY!' : r.run === 2 ? 'DOUBLE!' : 'STRIKE!',
+    spare: 'SPARE!',
+    split: 'SPLIT',
+    cover: 'CLEAR!',
+    miss: 'MISS',
+    pins: physics.gutter ? 'GUTTER' : r.pins + ' PINS',
+  }[r.kind];
+  const label =
+    r.title ||
+    (r.kind === 'strike'
+      ? '10本すべて倒しました'
+      : r.kind === 'spare'
+        ? '残りのピンを一掃！'
+        : '残り ' + r.remaining + ' 本');
+  const banner = $('award');
+  banner.querySelector('small').textContent = best ? 'POCKET BOWLING' : 'PIN COUNT';
+  banner.querySelector('strong').textContent = title;
+  banner.querySelector('span').textContent = label;
+  banner.classList.add('show');
+  status(title + '　' + label);
+  hold = best ? 1.19 : 0.74;
+  if (best) {
+    flash = motion.matches ? 0 : 1;
+    ink.emit({ x: 0, z: -18.51 }, 'prize');
+    audio.fanfare(r.kind === 'strike' ? 'strike' : 'spare');
+  }
+  transition('settling');
+}
+function exchange() {
+  $('award').classList.remove('show');
+  if (match.done) return end();
+  ink.reset();
+  machine.start(
+    match.last.fresh,
+    () => {
+      film.align(physics);
+      lane = match.lane(opts);
+      down = 0;
+      if (match.challenge) return prepare();
+      transition('returning');
+      audio.tone(115, 0, 0.36, 0.043, 'triangle', 57);
+      status('返球中。次のレーンは ' + $('laneNumber').textContent + ' 番です。');
+    },
+    match.challenge?.current.pins,
+  );
+  transition('machine');
+}
+function skip() {
+  if (paused() || replay) return;
+  if (state === 'settling') exchange();
+  if (state === 'machine') machine.finishNow();
+  if (state === 'returning') prepare();
+}
+function end() {
+  transition('ended');
+  results(match, opts, {
+    show,
+    title,
+    again: newGame,
+    replay: film.length >= 2 ? review : null,
+    rankedId,
+    signal: session.signal,
+  });
+}
+function review(restore = null) {
+  if (replay || !['ready', 'ended'].includes(state) || film.length < 2) return;
+  reviewEnd = restore;
+  replay = { time: 0, x: film.hit?.x || 0, heard: false };
+  ink.reset();
+  $('award').classList.remove('show');
+  close();
+  audio.unlock();
+  ui();
+}
+function tickReview(dt) {
+  replay.time += dt * 0.4;
+  if (!replay.heard && film.hit && replay.time >= film.hit.sample / 60) {
+    replay.heard = true;
+    ink.emit(film.hit, 'impact');
+    audio.hit(film.hit.strength, { kind: 'ball' });
+  }
+  if (replay.time >= Math.min((film.length - 1) / 60, 1.75)) stopReview();
+}
+function stopReview() {
+  if (!replay) return;
+  replay = null;
+  ink.reset();
+  const restore = reviewEnd;
+  reviewEnd = null;
+  ui();
+  if (restore) restore();
+  sound();
+}
+function settings() {
+  const menu = state === 'menu',
+    locked = opts.mode === 'ranked';
+  show($('config').innerHTML);
+  $('heading').textContent = menu ? 'レーン設定' : '一時停止';
+  for (const key of ['laneCount', 'camera', 'laneMethod', 'volume']) $(key + 'Setting').value = opts[key];
+  for (const key of ['assist', 'bumpers', 'adjacent', 'music'])
+    $(key === 'bumpers' ? 'bumperSetting' : key + 'Setting').checked = opts[key];
+  $('assistSetting').disabled = $('bumperSetting').disabled = locked;
+  $('laneMethodSetting').disabled = !menu;
+  $('conditions').textContent =
+    (locked ? 'ランキング戦は13 lb・ハウス・補助なし。' : 'バンパーを使ったゲームは自己ベスト対象外です。') +
+    (menu ? '' : 'レーン方式・モード・オイルはタイトルで変更できます。');
+  $('backToTitle').hidden = menu;
+  $('resume').textContent = menu ? '決定' : 'プレイ再開';
+  $('resume').onclick = () => {
+    opts.camera = $('cameraSetting').value;
+    opts.laneCount = +$('laneCountSetting').value;
+    if (menu) opts.laneMethod = $('laneMethodSetting').value;
+    opts.assist = $('assistSetting').checked;
+    opts.bumpers = $('bumperSetting').checked;
+    opts.adjacent = $('adjacentSetting').checked;
+    opts.music = $('musicSetting').checked;
+    opts.volume = +$('volumeSetting').value;
+    if (opts.volume > 0 && audio.volume === 0) opts.enabled = true;
+    saveOptions(rankedRules(opts));
+    close();
+    audio.unlock();
+    ui();
+  };
+  $('backToTitle').onclick = () => {
+    if (match.practice && state === 'ready' && !replay) {
+      end();
+      return;
+    }
+    show(
+      '<h2 id="heading">タイトルへ戻りますか？</h2><p>進行中のゲームは終了し、成績は記録されません。</p><div class="actions"><button id="leave">終了する</button><button class="primary" id="keep">続ける</button></div>',
+    );
+    $('leave').onclick = title;
+    $('keep').onclick = close;
+  };
+  if (match?.practice && state === 'ready' && !replay) $('backToTitle').textContent = '練習を終了';
+  $('onlineRanking').onclick = () => ranks(show, settings);
+}
+function help() {
+  show(
+    '<div class="kicker">HOW TO ROLL</div><h2 id="heading">指で球筋を描こう</h2>' +
+      '<ol><li>スライダーで立ち位置を決めます。</li><li>レーンを下から上へスワイプ。前半の向きが狙い、指を離す直前の速さが球速になります。</li><li>後半を左へ曲げると左カーブ、右なら右カーブ。オイルが切れる奥で曲がります。OIL MAP で範囲を確認できます。</li></ol>' +
+      '<p>ドラッグやボタン投球にも対応。方向・回転・球速はボタン投球用です。球速の設定値は13ポンドが基準です。左右キーで立ち位置を変え、スペースで投球。結果表示・ピン交換・返球中はタップかスペースで待ち時間を短縮できます。</p>' +
+      '<details><summary>ルール・オイル・チャレンジ</summary><p>ストライクは次の2投、スペアは次の1投も加点。10フレーム目は条件に応じて追加投球できます。練習では残ったピンを続けて狙えます。アメリカン方式はフレームごとに2レーンを交替し、2人戦は別レーンから始めます。</p>' +
+      '<p>10・13・15ポンドで速度と衝突の質量が変わります。オイルはハウス38 ft、ショート32 ft、ロング44 ftから選べます。</p>' +
+      '<p>スペア攻略は8段階で各3投、ランダムは5問で各1投。配置を毎回立て直し、1投で全ピンを倒せば成功。連続ストライクはミスで終了。チャレンジは通常ランキングの対象外です。</p></details>' +
+      '<details><summary>レーンとピンの寸法</summary><p>レーン幅1.0541 m、ファウルラインから1番ピンまで18.288 m、ピン間隔0.3048 m。15 lb球は約6.80 kg、ピンは約1.59 kg。ガターは幅0.23495 m・深さ0.0889 mで、ピンデッキ横は平底です。<a href="https://bowl.com/getmedia/08ef148d-c0e4-4e00-9e0d-855ba4729ad5/equipment-specs-manual.pdf" target="_blank" rel="noopener">USBC寸法資料</a>を参考にしています。衝突・オイル・機械の動作はゲーム用の近似です。</p></details>' +
+      '<div class="actions"><a class="asobi-guide-link" href="/guides/bowling/" target="_blank" rel="noopener">詳しい遊び方 ↗</a><button id="closeHelp" class="primary">わかった</button></div>',
+  );
+  $('closeHelp').onclick = close;
+}
+$('scoreDetails').onclick = () => {
+  const c = match.challenge;
+  const html = c
+    ? '<p>' + c.progress + '</p>' + challengeLog(c)
+    : match.practice
+      ? '<p>投球 ' +
+        match.practiceRolls +
+        '回 ／ ストライク ' +
+        match.stats[0].strikes +
+        '回 ／ スペア ' +
+        match.stats[0].spares +
+        '回</p>'
+      : fullScore(match) + '<p>— は未確定のフレーム。丸印はスプリットです。</p>';
+  show(
+    '<h2 id="heading">' +
+      $('scoreDetails').textContent +
+      '</h2>' +
+      html +
+      '<div class="actions"><button id="closeScore" class="primary">戻る</button></div>',
+  );
+  $('closeScore').onclick = close;
+};
+$('ballWeight').onchange = (e) => {
+  if (ready() && opts.mode !== 'ranked') {
+    opts.weight = +e.target.value;
+    saveOptions(opts);
+    updateSetup();
+  }
+};
+$('sound').onclick = () => {
+  if (opts.volume === 0) {
+    opts.volume = 0.42;
+    opts.enabled = true;
+  } else opts.enabled = !opts.enabled;
+  saveOptions(opts);
+  sound();
+  audio.unlock();
+  if (audio.enabled) audio.tone(586);
+};
+$('oil').onclick = () => {
+  oil = !oil;
+  $('oil').setAttribute('aria-pressed', oil);
+  wake();
+};
+$('help').onclick = help;
+$('newGame').onclick = newGame;
+$('settings').onclick = $('venueSettings').onclick = settings;
+$('setupRanking').onclick = () => ranks(show, close);
+$('position').oninput = (e) => move(+e.target.value);
+$('tune').onclick = () => {
+  const open = $('controls').classList.toggle('expanded');
+  $('tune').setAttribute('aria-expanded', open);
+  $('tune').textContent = open ? '閉じる' : '球筋調整';
+};
+$('straight').onclick = () => {
+  move(0);
+  for (const k of ['manualAim', 'manualSpin', 'manualSpeed']) $(k).value = $(k).defaultValue;
+  manual();
+};
+for (const k of ['manualAim', 'manualSpin', 'manualSpeed']) $(k).oninput = manual;
+$('rollButton').onclick = () => bowl(manual());
+$('skipWait').onclick = skip;
+$('replay').onclick = () => review();
+$('stopReplay').onclick = stopReview;
+modal.addEventListener('cancel', (e) => {
+  e.preventDefault();
+  exitDialog?.();
+});
+document.addEventListener('keydown', (e) => {
+  if (paused() || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    if (replay) stopReview();
+    else if (state !== 'menu') settings();
+    return;
+  }
+  if (replay || state === 'menu' || e.target.tagName === 'SELECT') return;
+  if (e.code === 'Space' && !e.target.closest('button,a')) {
+    e.preventDefault();
+    if (!e.repeat) {
+      if (waiting()) skip();
+      else if (ready()) bowl(manual());
+    }
+  } else if (ready() && e.target.tagName !== 'INPUT' && ['ArrowLeft', 'ArrowRight'].includes(e.key)) {
+    e.preventDefault();
+    move(position * 100 + (e.key === 'ArrowLeft' ? -2 : 2));
+  }
+});
+function point(e) {
+  const { left, top } = gesture.rect;
+  const samples = gesture.samples;
+  samples.push({ x: e.clientX - left, y: e.clientY - top, t: e.timeStamp });
+  if (samples.length > 240) {
+    // Decimate the older section, retaining its trajectory and the
+    // densely sampled final 120 ms that determine launch speed.
+    gesture.samples = samples.filter((_, i) => i >= 120 || i % 2 === 0);
+  }
+}
+wrap.onpointerdown = (e) => {
+  if (e.target.closest('button') || e.button !== 0 || !e.isPrimary || gesture || replay || paused()) return;
+  if (waiting()) {
+    skip();
+    e.preventDefault();
+    return;
+  }
+  if (!ready()) return;
+  e.preventDefault();
+  document.activeElement?.blur();
+  audio.unlock();
+  gesture = { id: e.pointerId, rect: wrap.getBoundingClientRect(), samples: [] };
+  wrap.setPointerCapture(e.pointerId);
+  point(e);
+  wake();
+};
+wrap.onpointermove = (e) => {
+  if (gesture?.id !== e.pointerId) return;
+  const batch = e.getCoalescedEvents?.();
+  if (batch?.length) batch.forEach(point);
+  else point(e);
+  wake();
+};
+wrap.onpointerup = (e) => {
+  if (gesture?.id !== e.pointerId) return;
+  point(e);
+  const shot = swipeShot(gesture.samples, gesture.rect.width, gesture.rect.height);
+  gesture = null;
+  if (shot) bowl(shot);
+  else status('投球キャンセル。下から上へ、少し速くスワイプ。');
+  wake();
+};
+wrap.onpointercancel = wrap.onlostpointercapture = (e) => {
+  if (gesture?.id === e.pointerId) {
+    gesture = null;
+    wake();
+  }
+};
+addEventListener('pagehide', () => {
+  playClock.clearTimeout(timer);
+  playClock.cancelAnimationFrame(raf);
+  timer = raf = 0;
+  previous = 0;
+  audio.reset();
+  gesture = null;
+});
+addEventListener('pageshow', suspend);
+document.addEventListener('visibilitychange', suspend);
+motion.addEventListener?.('change', wake);
+new ResizeObserver(queueResize).observe(wrap);
+addEventListener('resize', queueResize);
+catalog();
+bestLabel();
+const updateSetup = setup(opts, wake);
+film.align(physics);
+sound();
+ui();
+$('newGame').disabled = false;
+window.asobiBootWait?.(init3D());
 
-function updateLaneLabel(){const lane=document.querySelector('.lane-number b');if(lane)lane.textContent=String(view.laneIDs.indexOf(opts.activeLane||0)+1).padStart(2,'0');$('skipWait').hidden=!['settling','machine','returning'].includes(state);}
-function skipWait(){if($('modal').open)return;if(state==='settling')pendingAdvance?.();else if(state==='machine')machine.finishNow();else if(state==='returning')pendingReady?.();}
-function renderChallengeUI(){updateLaneLabel();$('playerName').textContent=challenge.current.title;$('scoreTotal').textContent=challenge.kind==='streak'?challenge.streak:challenge.cleared;$('frameLabel').textContent=challenge.progress;$('scoreStrip').innerHTML=challenge.kind==='streak'?'<p class="challenge-strip">連続 '+challenge.streak+'回 · 次も10本</p>':Array.from({length:challenge.kind==='random'?5:8},(_,i)=>'<div class="frame '+(i===challenge.index?'current':'')+'"><small>'+(i+1)+'</small><strong>'+(i<challenge.cleared&&challenge.kind==='ladder'?'○':challenge.kind==='random'&&challenge.results[i]?(challenge.results[i].success?'○':'×'):'·')+'</strong></div>').join('');$('player2').hidden=true;const down=physics.knocked(),alive=physics.pins.filter(p=>!p.removed&&!down.includes(p));$('pinsCount').querySelector('b').textContent=alive.length;$('position').disabled=state!=='ready';$('rollButton').disabled=state!=='ready';$('ballWeight').disabled=state!=='ready';$('pinMini').innerHTML=pinMapHTML();$('phaseLabel').textContent=state==='rolling'?'CHALLENGE IN MOTION':state==='ready'?'CHALLENGE READY':'CHALLENGE RESULT';}
-function settledChallenge(){state='settling';stopRoll();const ids=physics.knocked().map(p=>p.id),title=challenge.current.title,result=challenge.resolve(ids);announce(result.success?'CHALLENGE CLEAR':'TRY AGAIN',result.success?'SUCCESS!':'あと一歩',title+' / '+ids.length+'本');if(result.success){fanfare(challenge.kind==='streak'?'strike':'spare');view.burst();}setStatus(result.success?'成功！ '+challenge.progress:'残ったピンがあります。'+(challenge.done?'チャレンジ終了。':challenge.current.tip));pendingAdvance=()=>{pendingAdvance=null;clearTimeout(finishTimer);if(result.done){endChallenge();return;}state='machine';renderUI();machine.start(true,()=>{physics.rack(challenge.current.pins);practiceRolls++;opts.activeLane=opts.laneMethod==='american'?practiceRolls%2:0;state='ready';renderUI();setStatus(challenge.current.title+' / '+challenge.current.tip);$('swipeHint').textContent='上にスワイプして、1投で指定ピンを倒そう。';});};finishTimer=setTimeout(()=>pendingAdvance?.(),550);renderUI();}
-function endChallenge(){state='ended';stopRoll();const key='asobiroom-bowling-challenge-'+challenge.kind,score=challenge.cleared;let previous=0;try{previous=+(localStorage.getItem(key)||0);localStorage.setItem(key,String(Math.max(score,previous)));}catch{}renderUI();if(challenge.kind==='ladder'&&score===8||challenge.kind==='random'&&score===5||challenge.kind==='streak'&&score>=3)window.asobiPlayer?.record('bowling','clear');show('<span class="eyebrow">CHALLENGE RESULT</span><h2>'+({ladder:'スペア攻略',random:'ランダム5問',streak:'連続ストライク'}[challenge.kind])+'</h2><div class="result-number">'+score+(challenge.kind==='streak'?'連続':' / '+(challenge.kind==='random'?5:8))+'</div><p>自己ベスト '+Math.max(score,previous)+(score>previous?' · 記録更新！':'')+'</p><ol>'+challenge.results.map(r=>'<li>'+r.title+' '+(r.success?'○':'×')+'</li>').join('')+'</ol><div class="actions"><button id="challengeSettings">設定</button><button id="challengeAgain" class="primary">もう一度挑戦</button></div>');window.asobiShare?.mount($('challengeSettings').parentElement,'bowling',['チャレンジ '+challenge.kind,'成功 '+score+' 回']);$('challengeSettings').onclick=setup;$('challengeAgain').onclick=()=>{close();newGame();};}
-
-function endGame(){state='ended';if(opts.mode==='solo'&&!opts.bumpers){best=Math.max(best,cards[0].total);try{localStorage.setItem('asobiroom-bowling-best',best);}catch{}$('best').textContent=best;}window.asobiPlayer?.record('bowling','clear');renderUI();const winner=cards.length===2?(cards[0].total===cards[1].total?'引き分け':`プレイヤー${cards[0].total>cards[1].total?1:2}の勝利！`):'NICE GAME.';show(`<span class="eyebrow">POCKET BOWLING · GAME COMPLETE</span><h2>${winner}</h2><div class="result-number">${cards[0].total}${cards.length===2?' : '+cards[1].total:''}</div><p>ストライク ${strikes}回 ／ スペア ${spares}回${opts.bumpers?'<br>バンパー設定ON':''}</p>${cards.map((c,i)=>'<p>PLAYER '+(i+1)+'</p><div class="fullscore">'+scoreHTML(c,true)+'</div>').join('')}<p id="onlineResultStatus" role="status"></p><button id="resultRanking">オンラインランキング</button><div class="actions"><button id="endSettings">設定を変える</button><button id="again" class="primary">もう一度遊ぶ ↗</button></div>`);$('again').onclick=()=>{close();newGame();};window.asobiShare?.mount($('resultRanking'),'bowling',[winner,'スコア '+cards.map(c=>c.total).join(' : '),'ストライク '+strikes+'回 ／ スペア '+spares+'回']);$('endSettings').onclick=setup;$('resultRanking').onclick=()=>{const nodes=Array.from($('modalContent').childNodes);showBowlingRanking(()=>{$('modalContent').replaceChildren(...nodes);});};const p=window.asobiPlayer?.get?.();if(opts.mode==='ranked'&&cards[0].done&&p?.id){const status=$('onlineResultStatus');status.textContent='オンラインへ送信中…';submitSports({id:rankedId,board:'bowling-standard-v1',mode:'ranked',weight:13,oil:'house',assist:false,bumpers:false,frames:cards[0].frames.map(f=>[...f]),score:cards[0].total}).then(r=>{status.textContent=r.queued?'送信待ちです。接続が戻ったら自動送信します。':'オンラインランキングに登録しました。自己ベストが順位に反映されます。';}).catch(e=>{status.textContent=e.message;});}else $('onlineResultStatus').textContent=opts.mode==='ranked'?'成績はプロフィール名で自動登録します。':'このモードはランキング対象外です。ランキング戦で挑戦しよう。';}
-async function showBowlingRanking(back=setup){show('<h2>オンラインランキング TOP20</h2><p>ランキング戦 · 13ポンド / ハウス / 補助なし<br>各プロフィールの自己ベスト</p><div id="bowlingRankRows" role="status">読み込み中…</div><button id="backFromRanks">戻る</button>');$('backFromRanks').onclick=back;const host=$('bowlingRankRows');try{const rows=await getSportsRankings('bowling-standard-v1');if(!host.isConnected)return;host.replaceChildren();if(!rows.length)host.textContent='まだ記録がありません。';rows.forEach((r,i)=>{const line=document.createElement('p');line.textContent=(i+1)+'位 · '+r.name+' · '+r.score+'点';host.append(line);});}catch{if(host.isConnected){host.textContent='通信できませんでした。';const retry=document.createElement('button');retry.textContent='再読み込み';retry.onclick=()=>showBowlingRanking(back);host.append(retry);}}}
-window.addEventListener('sports-rank-status',e=>{const el=$('onlineResultStatus');if(state!=='ended'||!el)return;if(e.detail?.id===rankedId&&e.detail.error)el.textContent='登録できませんでした。プロフィール名をご確認ください。';else if(!isSportsPending(rankedId)&&el.textContent.includes('送信待ち'))el.textContent='オンラインランキングに登録しました。';});
-$('onlineRanking').onclick=()=>{if(['rolling','settling','machine','returning'].includes(state))return;showBowlingRanking(()=>{close();if(state==='menu')setup();});};
-function help(){show('<span class="eyebrow">HOW TO ROLL</span><h2>指で、球筋を描く。</h2><ol><li>立ち位置をスライダーで決めます。</li><li>レーン画面の下から上へスワイプして投球。前半の向きが狙いになります。</li><li>スワイプ後半を左へ曲げると左カーブ、右へ曲げると右カーブ。曲げ幅が大きいほど回転が強くなります。</li><li>離す直前の速さで球速が決まります。ゆっくりすぎるとキャンセルできます。</li></ol><p>手前のオイルゾーンは滑りやすく、奥のドライゾーンで曲がります。OIL MAPでオイルの範囲を表示できます。10・13・15ポンドで速度と衝突の質量が変わります。ハウス／ショート／ロングのオイルを選べます。物理や機械の動きはゲーム用モデルです。</p><p>レーン幅1.0541m、ファウルラインから1番ピンまで18.288m、ピン間隔0.3048m。1単位＝1mの実寸で構成しています。15lb球は約6.80kg、ピンは約1.59kgです。ガターは幅0.23495m・深さ0.0889mの凹面から、ピンデッキ横の平底へ移行します。<a href="https://bowl.com/getmedia/08ef148d-c0e4-4e00-9e0d-855ba4729ad5/equipment-specs-manual.pdf" target="_blank" rel="noopener">USBC寸法資料</a>を参考にしています。衝突やオイルはゲーム用の近似です。</p><p>アメリカン方式はフレーム単位で2レーンを交替します。2人戦は別レーンから開始し、各自のフレームに応じて交替します。結果・交換・返球中は画面タップまたはスペースで待ち時間をスキップできます。</p><p>チャレンジは8段階のスペア攻略（各3投）、ランダム5問（各1投）、連続ストライク（失敗で終了）。指定の配置を毎回新しく立て直し、1投で全て倒せば成功。7–10などは難関です。チャレンジ成績は通常ランキングには混ぜません。</p><p>ストライクは次の2投、スペアは次の1投を加点。10フレーム目は条件に応じて追加投球できます。自由練習では残ったピンを続けて狙えます。</p><p>PCではドラッグでも投球できます。「ボタン投球」では方向・回転・球速を設定して投球。← →キーで立ち位置、スペースでボタン投球の設定を使えます。</p><div class="actions"><button id="closeHelp" class="primary">わかった</button></div>');$('closeHelp').onclick=close;}
-$('ballWeight').onchange=e=>{if(state==='ready'&&opts.mode!=='ranked')opts.weight=+e.target.value;enforceRanked();};$('settings').onclick=()=>{if(state==='ready'||state==='menu'||state==='ended')setup();};$('help').onclick=()=>{if(state!=='machine'&&state!=='rolling'&&state!=='settling')help();};$('position').oninput=e=>setPosition(+e.target.value/100);$('scoreDetails').onclick=()=>{show('<h2>スコア表</h2>'+cards.map((c,i)=>'<p>PLAYER '+(i+1)+'</p><div class="fullscore">'+scoreHTML(c,true)+'</div>').join('')+'<p class="modal-note">— はボーナスなどが未確定のフレームです。</p><div class="actions"><button id="closeScore">戻る</button></div>');$('closeScore').onclick=close;};$('sound').onclick=()=>{unlock();enabled=!enabled;if(master)master.gain.value=enabled?opts.volume:0;soundBank.enabled=enabled;$('sound').textContent=enabled?'♫ SOUND':'♫ MUTE';$('sound').setAttribute('aria-pressed',String(enabled));};$('oil').onclick=()=>{view.oil=!view.oil;$('oil').setAttribute('aria-pressed',String(view.oil));};$('rollButton').onclick=()=>bowl({angle:+$('manualAim').value*Math.PI/180,spin:+$('manualSpin').value,speed:+$('manualSpeed').value});
-document.addEventListener('keydown',e=>{if($('modal').open||['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName))return;if(['settling','machine','returning'].includes(state)&&e.code==='Space'){e.preventDefault();skipWait();return;}if(state!=='ready')return;if(e.key==='ArrowLeft'){e.preventDefault();setPosition(position-.02);}else if(e.key==='ArrowRight'){e.preventDefault();setPosition(position+.02);}else if(e.code==='Space'){e.preventDefault();$('rollButton').click();}});
-$('modal').addEventListener('cancel',e=>{if(state==='menu'){e.preventDefault();}});
-const wrap=$('viewport');function gestureDraw(){const line=$('gestureLine');line.setAttribute('points',gesture?gesture.samples.map(p=>p.x+','+p.y).join(' '):'');$('gesture').setAttribute('viewBox',`0 0 ${wrap.clientWidth} ${wrap.clientHeight}`);}
-const point=e=>{const r=wrap.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top,t:e.timeStamp};};wrap.onpointerdown=e=>{if(!e.target.closest('button')&&['settling','machine','returning'].includes(state)){skipWait();e.preventDefault();return;}if(e.target.closest('button')||e.button!==0||state!=='ready'||$('modal').open)return;unlock();gesture={id:e.pointerId,samples:[point(e)]};wrap.setPointerCapture(e.pointerId);};wrap.onpointermove=e=>{if(gesture?.id!==e.pointerId)return;gesture.samples.push(point(e));if(gesture.samples.length>180)gesture.samples.splice(1,1);gestureDraw();};wrap.onpointerup=e=>{if(gesture?.id!==e.pointerId)return;gesture.samples.push(point(e));const shot=swipeShot(gesture.samples,wrap.clientWidth,wrap.clientHeight);gesture=null;gestureDraw();if(shot)bowl(shot);else setStatus('投球キャンセル。下から上へ、少し速くスワイプしてね。');};wrap.onpointercancel=wrap.onlostpointercapture=e=>{if(gesture?.id===e.pointerId){gesture=null;gestureDraw();}};
-try{physics=new LanePhysics(impact);machine=new Pinsetter(physics,machineSound);physics.machine=machine;view=new LaneView($('scene'),wrap,opts);view.onAmbientImpact=v=>{if(opts.adjacent)impact(v,{ambient:true});};renderUI();setup();function frame(now){requestAnimationFrame(frame);const dt=Math.min(.1,(now-lastFrame)/1000);lastFrame=now;if(state==='rolling'){
- accumulator+=dt;let n=0;while(accumulator>=1/120&&n++<12){const done=physics.step(1/120);accumulator-=1/120;if(done){accumulator=0;settled();break;}}
- if(physics.ball){const g=oilGrip(physics.ball.position.z,physics.ball.position.x,opts.oil);$('grip').textContent=physics.gutter?'GUTTER':g<.2?'OILED':g<.8?'TRANSITION':'DRY / HOOK';if(physics.gutter&&!physics.gutterHeard){physics.gutterHeard=true;soundBank.gutter();}if(physics.hitTime!==null)stopRoll();else soundBank.updateRoll(physics.ball.velocity.length());}}
- machine.step(dt);$('machineStatus').hidden=true;view.render(physics,position,state,opts,dt);if(state==='rolling'&&physics.hitTime!==null&&Math.floor(now/200)!==Math.floor((now-dt*1000)/200))renderUI();}
- requestAnimationFrame(frame);
-}catch(e){console.error(e);setStatus('起動できませんでした。ページを再読み込みしてください。');show('<h2>3D描画を起動できませんでした</h2><p>WebGLが使えるブラウザーで開いてください。ブラウザーのハードウェアアクセラレーションと通信状態も確認してください。</p><div class="actions"><button id="unavailableRanks">ランキングを見る</button><button id="reloadGame">再読み込み</button></div>');$('reloadGame').onclick=()=>location.reload();$('unavailableRanks').onclick=()=>showBowlingRanking(()=>location.reload());}
-
-
-$('skipWait').onclick=skipWait;
-
-function pinMapHTML(){const down=new Set(physics.knocked().map(p=>p.id));return [[7,8,9,10],[4,5,6],[2,3],[1]].map(row=>'<div class="row">'+row.map(id=>{const p=physics.pins.find(p=>p.id===id);return '<i role="img" aria-label="'+id+'番ピン'+(!p||p.removed||down.has(id)?'・なし':'・立ち')+'" class="'+(!p||p.removed||down.has(id)?'down':'')+'"></i>';}).join('')+'</div>').join('');}
-const scoreDetailsHandler=$('scoreDetails').onclick;$('scoreDetails').onclick=()=>{if(!challenge){scoreDetailsHandler();return;}show('<h2>チャレンジの投球記録</h2><p>'+challenge.progress+'</p><ol>'+challenge.results.map(r=>'<li>'+r.title+' '+(r.success?'○':'×')+' / '+r.knocked.length+'本</li>').join('')+'</ol><button id="challengeLogClose">戻る</button>');$('challengeLogClose').onclick=close;};
+globalThis.AsobiRoom?.connect({ active: () => !['menu', 'ended'].includes(state) || !!replay });
+document.addEventListener('asobi:pause', () => {
+  if (!gesture) return;
+  const { id } = gesture;
+  gesture = null;
+  if (wrap.hasPointerCapture(id)) wrap.releasePointerCapture(id);
+  wake();
+});

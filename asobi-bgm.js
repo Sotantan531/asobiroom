@@ -70,7 +70,7 @@
       const bus = ctx.createGain();
       bus.gain.setValueAtTime(0.0001, ctx.currentTime);
       bus.gain.linearRampToValueAtTime(this.mode === 'dobon' ? 0.36 : 0.5, ctx.currentTime + 0.6);
-      bus.connect(ctx.destination);
+      bus.connect(globalThis.AsobiRoom?.output(ctx, 'music') ?? ctx.destination);
       this.bus = bus;
       this.playing = true;
       this.step = 0;

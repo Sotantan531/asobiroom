@@ -95,7 +95,7 @@
         src.buffer = buffer;
         src.playbackRate.value = speed;
         gain.gain.value = 0.36;
-        src.connect(gain); gain.connect(ctx.destination);
+        src.connect(gain); gain.connect((globalThis.AsobiRoom?.output(ctx, 'music') ?? ctx.destination));
         src.onended = () => { try { src.disconnect(); gain.disconnect(); } catch {} if (this.node === src) this.node = null; };
         this.fallback.stop();
         this.node = src;

@@ -5,18 +5,83 @@ const deadline=setTimeout(release,4500);
 window.asobiBootWait=promise=>{if(finished)return promise;pending++;Promise.resolve(promise).then(()=>{pending--;check()},()=>{pending--;check()});return promise;};
 const onReady=()=>{setTimeout(()=>{ready=true;check()},0);};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',onReady,{once:true});else onReady();
-})();</script><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#11152e"><meta name="description" content="宝石を3つ以上そろえるパズル。ボムの組み合わせや障害物を攻略して連鎖を楽しもう。 ブラウザで無料プレイ。"><link rel="canonical" href="https://asobiroom.net/crystal-pop/"><style>.asobi-guide-link{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;font:600 11px/1.25 system-ui,sans-serif;padding:3px 6px;border-radius:5px;background:#fff;color:#26334f;text-decoration:underline;text-underline-offset:2px;border:1px solid #b5bdcc;flex-shrink:0}.asobi-guide-link:focus-visible{outline:2px solid #3074db;outline-offset:2px}</style><title>クリスタル・ポップ｜無料マッチ3パズルゲーム - asobiroom</title><link rel="stylesheet" href="style.css?v=bd36eb95fa04"><link rel="stylesheet" href="/asobi-brand.css?v=45282e8502f0"><script src="/asobi-share.js?v=2a17de9af978"></script><meta property="og:type" content="website"><meta property="og:site_name" content="asobiroom"><meta property="og:title" content="クリスタル・ポップ｜無料マッチ3パズルゲーム - asobiroom"><meta property="og:description" content="宝石を3つ以上そろえるパズル。ボムの組み合わせや障害物を攻略して連鎖を楽しもう。 ブラウザで無料プレイ。"><meta property="og:url" content="https://asobiroom.net/crystal-pop/"><script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"クリスタル・ポップ","url":"https://asobiroom.net/crystal-pop/","description":"宝石を3つ以上そろえるパズル。ボムの組み合わせや障害物を攻略して連鎖を楽しもう。 ブラウザで無料プレイ。","gamePlatform":"Web browser","inLanguage":"ja"}</script></head><body>
-<div class="ambient a"></div><div class="ambient b"></div><main>
-<header><a class="brand" href="/" aria-label="asobiroom ホームへ戻る"><img src="/icon-192.png" alt="" width="28" height="28"><span>asobiroom</span></a><div class="tools"><button id="sound" aria-label="サウンド切替" aria-pressed="true">♪ ON</button><button id="pause" aria-label="一時停止">Ⅱ</button></div><a class="asobi-guide-link" href="/guides/crystal-pop/" target="_blank" rel="noopener" aria-label="詳しい遊び方（別タブ）">遊び方 ↗</a></header>
-<section class="game-head"><div><p class="eyebrow">A LITTLE SPARK. A BIG COMBO.</p><h1>CRYSTAL<span>POP<span class="spark">✦</span></span></h1></div><div class="mode-tag" id="modeTag">MATCH 3<br><small>クリスタル・ポップ</small></div></section>
-<section class="hud" aria-label="ゲーム情報"><div><small>SCORE</small><strong id="score">0</strong></div><div><small>TARGET</small><strong id="target">6,500</strong></div><div><small>MOVES</small><strong id="moves">25</strong></div><div id="timeBox"><small>TIME</small><strong id="time">—</strong></div></section><div class="progress"><i id="progress"></i></div>
-<div class="objective-row"><span id="objectiveStatus">目標スコア ＋ 障害物・宝箱をすべて解消</span><b>残り <span id="obstacles">—</span></b></div><div class="board-wrap" id="boardWrap"><canvas id="board" width="720" height="720" role="application" aria-label="クリスタルの盤面。タップで選び、隣の宝石をタップして入れ替え。矢印キーで選択移動、スペースで選択。" tabindex="0"></canvas><div id="combo" aria-live="polite"></div><div id="toast" role="status"></div>
-<div id="menu" class="overlay"><div class="menu-icon">✦</div><p class="eyebrow">きらめきを、つなごう。</p><h2>クリスタル・ポップ</h2><p class="intro">3つそろえて、連鎖をつくる。<br>ボムをミックスして、盤面ごと弾けよう。</p><div class="difficulties"><button data-mode="easy"><span><b>EASY</b><small>7×7 · 5色 · 25手</small></span><em>宝箱で手数回復 ↗</em></button><button data-mode="normal"><span><b>NORMAL</b><small>8×8 · 6色 · 25手</small></span><em>氷・鎖・ワープ ↗</em></button><button data-mode="hard"><span><b>HARD</b><small>8×8 · 6色 · 30手 · 90秒</small></span><em>岩・スライム・時限爆弾 ↗</em></button></div></div>
-<div id="result" class="overlay" hidden><p class="eyebrow" id="resultKicker">NICE TRY</p><h2 id="resultTitle">もう一度、挑戦！</h2><p id="resultText"></p><strong id="finalScore"></strong><p id="best"></p><button class="primary" id="retry">もう一度あそぶ</button><button id="choose">難易度を選ぶ</button></div>
-<div id="paused" class="overlay" hidden><p class="eyebrow">TAKE A BREATH</p><h2>ひとやすみ</h2><p>時間も止まっています。</p><button class="primary" id="resume">ゲームに戻る</button><button id="backMenu">タイトルに戻る</button></div></div>
-<footer><p id="status">宝石をスワイプ、または2つクリックして交換</p><div class="legend"><span>❄ 氷</span><span>⛓ 鎖</span><span>◎ ワープ</span><span>▣ 宝箱</span><button id="help">図解・あそび方 ↗</button></div></footer>
+})();</script><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#11152e"><meta name="description" content="宝石を3つ以上そろえるパズル。ボムの組み合わせや障害物を攻略して連鎖を楽しもう。 ブラウザで無料プレイ。"><link rel="canonical" href="https://asobiroom.net/crystal-pop/"><style>.asobi-guide-link{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;font:600 11px/1.25 system-ui,sans-serif;padding:3px 6px;border-radius:5px;background:#fff;color:#26334f;text-decoration:underline;text-underline-offset:2px;border:1px solid #b5bdcc;flex-shrink:0}.asobi-guide-link:focus-visible{outline:2px solid #3074db;outline-offset:2px}</style><title>クリスタル・ポップ｜無料マッチ3パズルゲーム - asobiroom</title><link rel="stylesheet" href="style.css?v=prism2"><link rel="stylesheet" href="/asobi-brand.css?v=45282e8502f0"><script src="/asobi-share.js?v=2a17de9af978"></script><meta property="og:type" content="website"><meta property="og:site_name" content="asobiroom"><meta property="og:title" content="クリスタル・ポップ｜無料マッチ3パズルゲーム - asobiroom"><meta property="og:description" content="宝石を3つ以上そろえるパズル。ボムの組み合わせや障害物を攻略して連鎖を楽しもう。 ブラウザで無料プレイ。"><meta property="og:url" content="https://asobiroom.net/crystal-pop/"><script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"クリスタル・ポップ","url":"https://asobiroom.net/crystal-pop/","description":"宝石を3つ以上そろえるパズル。ボムの組み合わせや障害物を攻略して連鎖を楽しもう。 ブラウザで無料プレイ。","gamePlatform":"Web browser","inLanguage":"ja"}</script><link rel="stylesheet" href="/asobi-stage.css?v=room1">
+<script src="/asobi-runtime.js?v=room1" data-game="crystal-pop"></script>
+<script defer src="/asobi-guides.js?v=room1"></script>
+<script defer src="/asobi-controls.js?v=room1"></script>
+</head><body>
+<main class="choosing">
+  <header>
+    <a class="brand" href="/" aria-label="asobiroom ホームへ戻る"><img src="/icon-192.png" alt="" width="28" height="28"><span>asobiroom</span></a>
+    <a class="asobi-guide-link" href="/guides/crystal-pop/" target="_blank" rel="noopener" aria-label="詳しい遊び方（別タブ）">遊び方 ↗</a>
+    <div class="tools">
+      <button id="sound" aria-label="サウンド切替" aria-pressed="true">♪ ON</button>
+      <button id="pause" aria-label="一時停止" disabled>Ⅱ</button>
+    </div>
+  </header>
+  <section class="game-head">
+    <h1>CRYSTAL <span>POP<span class="spark">✦</span></span></h1>
+    <span id="modeTag">MATCH 3</span>
+  </section>
+  <section id="lesson" aria-label="基本操作">
+    <p class="eyebrow">HOW TO PLAY</p>
+    <canvas id="sample" width="520" height="204" aria-hidden="true"></canvas>
+    <h2>隣の宝石と入れ替えよう</h2>
+    <p>スワイプか、隣り合う2つをタップ。<br>同じ色を縦か横に3つ並べると消えるよ。</p>
+  </section>
+  <section id="stats" aria-label="ゲーム情報">
+    <div class="hud">
+      <div><small>SCORE</small><strong id="score">0</strong></div>
+      <div><small>TARGET</small><strong id="target">6,500</strong></div>
+      <div><small>MOVES</small><strong id="moves">25</strong></div>
+      <div id="timeBox"><small>TIME</small><strong id="time">—</strong></div>
+    </div>
+    <div class="progress"><i id="progress"></i></div>
+    <div class="objective-row"><span id="objectiveStatus"></span><b>残り <span id="obstacles">—</span></b></div>
+  </section>
+  <div class="board-wrap">
+    <canvas id="board" width="720" height="720" role="application" aria-label="クリスタルの盤面。隣の宝石へスワイプ、または矢印キーで移動し、スペースで2つ選んで交換。" tabindex="0"></canvas>
+    <div id="combo" aria-live="polite"></div><div id="toast" role="status"></div>
+    <section id="menu" class="overlay">
+      <svg class="prism" viewBox="0 0 286 126" aria-hidden="true">
+        <defs>
+          <linearGradient id="cut" x1="0" x2=".4" y2="1"><stop stop-color="#eaffff"/><stop offset=".4" stop-color="#92efff"/><stop offset="1" stop-color="#7743ed"/></linearGradient>
+          <g id="star"><path d="M0-11Q1-1 9 0Q1 1 0 11Q-1 1-9 0Q-1-1 0-11Z"/></g>
+        </defs>
+        <g fill="none" stroke="#b9a0ff" opacity=".42"><ellipse cx="143" cy="72" rx="105" ry="30" transform="rotate(-9 143 72)"/><circle cx="143" cy="65" r="60" stroke-dasharray="1 6"/></g>
+        <g transform="translate(143 58) rotate(7)" stroke-linejoin="round">
+          <path fill="url(#cut)" stroke="#deffff" stroke-width="2" d="M-56-10 -31-38H31L56-10 0 55Z"/>
+          <path fill="#c7fff6" d="M-31-38 0-31 -24-10Z"/><path fill="#52dbff" d="M31-38 0-31 24-10Z"/>
+          <path fill="#a1fffd" d="M0-31 24-10H-24Z"/><path fill="#5665ff" d="M-56-10H-24L0 55Z"/>
+          <path fill="#9972ff" d="M56-10H24L0 55Z"/><path fill="#c2c2ff" d="M24-10H0V55Z" opacity=".52"/>
+          <path fill="#fff" opacity=".7" d="M-56-10-31-38-24-10Z"/><path fill="#fff" opacity=".55" d="M-24-10H24L0 10Z"/>
+          <path fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.5" d="M-56-10H56M-31-38-24-10 0 55 24-10 31-38M-24-10 0-31 24-10"/>
+        </g>
+        <g fill="#b1ffea"><use href="#star" x="60" y="35"/><use href="#star" x="244" y="80"/></g>
+        <g fill="white"><use href="#star" transform="translate(112 29) scale(1.65)"/><use href="#star" x="188" y="66"/><use href="#star" x="72" y="93"/></g>
+        <g fill="#ffd58a"><use href="#star" x="217" y="28"/><circle r="3" cx="45" cy="74"/><circle r="2" cx="205" cy="94"/></g>
+      </svg>
+      <h2>クリスタル・ポップ</h2>
+      <p class="intro">3つそろえて連鎖。ボム同士でミックス！</p>
+      <div class="difficulties">
+        <button data-mode="easy"><span><b>EASY</b><small>7×7 · 5色 · 25手</small></span><em>宝箱で手数回復</em></button>
+        <button data-mode="normal"><span><b>NORMAL</b><small>8×8 · 6色 · 25手</small></span><em>氷・鎖・ワープ</em></button>
+        <button data-mode="hard"><span><b>HARD</b><small>8×8 · 6色 · 30手 · 90秒</small></span><em>岩・スライム・時限爆弾</em></button>
+      </div>
+    </section>
+    <section id="result" class="overlay" hidden>
+      <p class="eyebrow" id="resultKicker"></p><h2 id="resultTitle"></h2>
+      <strong id="finalScore"></strong><p id="best"></p><p id="resultText"></p>
+      <button class="primary" id="retry">もう一度あそぶ</button><button id="choose">難易度を選ぶ</button>
+    </section>
+    <section id="paused" class="overlay" hidden>
+      <p class="eyebrow">PAUSE</p><h2>ひとやすみ</h2><p>時間も止まっています。</p>
+      <button class="primary" id="resume">ゲームに戻る</button><button id="backMenu">タイトルに戻る</button>
+    </section>
+  </div>
+  <footer><p id="status">4つ以上でボムが誕生。ボム同士を交換すると、強力なミックスコンボ！</p><button id="help">図解・あそび方</button></footer>
 </main>
 <dialog id="guide"><button class="close" id="closeHelp" aria-label="閉じる">×</button><p class="eyebrow">HOW TO PLAY</p><h2>3つそろえて、ポップ！</h2><p>隣の宝石へスワイプ、または2つを順にクリック。縦・横に同色が3つ以上そろう交換だけが有効。5秒迷ったらヒントが光ります。手詰まりは自動シャッフル。</p><h3>特殊ピースをつくろう</h3><div class="guide-grid"><article><b>◆ ◆ ◆ ◆</b><strong>ラインボム ↔ / ↕</strong><p>直線4つで生成。揃えて消すと矢印方向の1列を消去。</p></article><article><b>◆<br>◆ ◆ ◆</b><strong>ビッグボム ✹</strong><p>L字・T字で生成。揃えて消すと周囲3×3を爆発。</p></article><article><b>◆ ◆ ◆ ◆ ◆</b><strong>レインボーボム ◎</strong><p>直線5つで生成。隣の宝石と交換すると同じ色を全消去。</p></article></div><h3>隣り合うボムを交換すると…</h3><table><tr><th>組み合わせ</th><th>ミックスコンボ</th></tr><tr><td>ライン × ライン</td><td>縦＋横の十字消去</td></tr><tr><td>ライン × ビッグ</td><td>縦3列＋横3列の太い十字</td></tr><tr><td>ビッグ × ビッグ</td><td>周囲5×5の大爆発</td></tr><tr><td>虹 × ライン / ビッグ</td><td>ランダム1色をボムに変えて一斉発動</td></tr><tr><td>虹 × 虹</td><td>障害物も含めて全消し！</td></tr></table><h3>ギミック図鑑</h3><div class="guide-grid"><article><b>▣</b><strong>宝箱 · EASY</strong><p>最下段まで落とすと＋700点、＋2手。</p></article><article><b>❄</b><strong>氷 · NORMAL〜</strong><p>中の色を揃えると割れる。厚い氷は2回。氷の間は動かせません。</p></article><article><b>⛓</b><strong>鎖 · NORMAL〜</strong><p>交換も落下も不可。同色を揃えると鎖が外れる。</p></article><article><b>◎ → ◎</b><strong>ワープ · NORMAL〜</strong><p>紫の入口から、青の出口の空きマスへ落下。</p></article><article><b>⬟</b><strong>岩 · HARD</strong><p>隣で消すか爆風で2回ダメージを与える。</p></article><article><b>●</b><strong>スライム · HARD</strong><p>1手ごとに1マス増殖。隣で消すか爆風で倒すとその手は増殖しない。</p></article><article><b>❽</b><strong>時限爆弾 · HARD</strong><p>1手ごとに減少。0になる前に消去。</p></article></div><p>クリアには目標スコアに加え、宝箱の回収、氷・鎖・岩・スライム・時限爆弾の全解消が必要です。ワープは消す対象ではありません。目標：EASY 6,500点 / NORMAL 10,000点 / HARD 14,000点。HARDは手数か90秒のいずれかが尽きると終了。連鎖中も時間は進みます。遊び方を開くと一時停止します。</p><button class="primary" id="closeHelpBottom">わかった！</button></dialog>
-<script src="/asobi-config.js?v=a87cac02b74a"></script><script src="/asobi-player.js?v=perf20261208"></script><script src="/asobi-activity.js?v=perf20261208"></script><script src="engine.js?v=2701afd3a2b0"></script><script src="game.js?v=f4ae18a5522b"></script><script defer src="/asobi-brand.js?v=d18a04d970ac"></script></body></html>
+<script src="/asobi-config.js?v=a87cac02b74a"></script><script src="/asobi-player.js?v=perf20261208"></script><script src="/asobi-activity.js?v=perf20261208"></script><script src="engine.js?v=2701afd3a2b0"></script><script src="art.js?v=prism1"></script><script src="sound.js?v=prism1"></script><script src="game.js?v=prism1"></script><script defer src="/asobi-brand.js?v=d18a04d970ac"></script></body></html>
 
 
