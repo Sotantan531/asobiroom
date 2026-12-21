@@ -222,10 +222,7 @@
     } else if (kind === 'help') {
       html = `<ol>${steps.map((s, i) => `<li><b>${i + 1}</b><span>${safe(s)}</span></li>`).join('')}</ol>`;
       if (detail && visible(detail)) html += nativeButton(detail, 'ゲーム内の詳しい説明');
-      if (
-        room.game === 'choice-ten' ||
-        (!room.experimental && !['new-year-jump', 'otoshidama-gacha'].includes(room.game))
-      ) {
+      if (!room.experimental) {
         const dest = new URL(room.game === 'choice-ten' ? 'choice-ten/' : `guides/${room.game}/`, room.root);
         html += `<a class="guide" href="${safe(dest)}" target="_blank" rel="noopener">詳しい遊び方を別のタブで開く ↗</a>`;
       }

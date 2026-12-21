@@ -16,8 +16,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <link rel="stylesheet" href="cockpit.css?v=sonar1">
 <link rel="stylesheet" href="/asobi-brand.css?v=45282e8502f0"><script src="/asobi-share.js?v=2a17de9af978"></script><meta property="og:type" content="website"><meta property="og:site_name" content="asobiroom"><meta property="og:title" content="深海ゼロダイブ｜数字・雑学クイズゲーム - asobiroom"><meta property="og:description" content="数字に付けるゼロの数を見極める10問のクイズ。答えと解説を読みながら深海の奥へ潜ろう。 ブラウザで無料プレイ。"><meta property="og:url" content="https://asobiroom.net/zero-dive/"><script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"深海ゼロダイブ","url":"https://asobiroom.net/zero-dive/","description":"数字に付けるゼロの数を見極める10問のクイズ。答えと解説を読みながら深海の奥へ潜ろう。 ブラウザで無料プレイ。","gamePlatform":"Web browser","inLanguage":"ja"}</script><meta property="og:image" content="https://asobiroom.net/assets/home/zero-dive.webp"><meta property="og:image:alt" content="深海ゼロダイブの深海クイズのカバー"><meta name="twitter:card" content="summary_large_image"><link rel="stylesheet" href="/asobi-stage.css?v=room1">
 <script src="/asobi-runtime.js?v=room1" data-game="zero-dive"></script>
-<script defer src="/asobi-guides.js?v=room1"></script>
-<script defer src="/asobi-controls.js?v=room1"></script>
+<script defer src="/asobi-guides.js?v=20261222"></script>
+<script defer src="/asobi-controls.js?v=20261222"></script>
 </head>
 <body>
 <div id="launchCurtain" hidden>
@@ -125,7 +125,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       <div class="modalSub">「0」を足して、竜宮城を目指そう。</div>
       <div class="demo" aria-label="例　4の後ろに0を2つ足すと400">4 <small>＋ 0を2つ</small> → <b>4<em>00</em></b></div>
       <p>＋と－で末尾の0を調整して、GOで決定。<br>正解するたびに深く潜るよ。全10問正解で竜宮城に到着！</p>
-      <p class="hint">毎回ランダムに10問出題。最近見た問題は出にくく、不正解でも先へ進めます。</p>
+      <p class="hint">全10問。間違えても次に進めます。終了時に表示名と成績を自動送信し、上位20件を公開します。</p>
       <button class="soundBtn" id="startSound" aria-label="BGMと効果音のオンオフ">音 ON</button>
       <button class="modalBtn" id="startBtn">潜水開始！</button>
     </div>
@@ -146,10 +146,10 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     </div>
     <section id="diveLeaderboard" style="margin:15px auto;padding:14px;max-width:380px;border-radius:16px;background:rgba(3,45,71,.78);color:#effaff;text-align:left">
       <h2 style="font-size:18px;margin:0 0 10px">🏆 みんなのランキング</h2>
-      <p style="font-size:12px;margin:0 0 8px">名前を登録した場合だけ、ニックネームと点数が公開されます。</p>
+      <p style="font-size:12px;margin:0 0 8px">終了時に表示名・点数・正解数を自動送信します。ゲストも含めて上位20件を表示します。</p>
       <p style="font-size:12px;margin:0 0 8px"><a href="/contact.html" style="color:#b9ecff">不適切な名前の通報・削除依頼</a></p>
       <label for="diveRankName" style="font-size:12px">ランキング表示名</label>
-      <input id="diveRankName" maxlength="16" placeholder="ニックネーム（16文字以内）" style="box-sizing:border-box;width:100%;padding:9px;margin:5px 0 8px;border-radius:7px;border:1px solid #9bd8e8">
+      <input id="diveRankName" readonly maxlength="16" placeholder="ゲスト" style="box-sizing:border-box;width:100%;padding:9px;margin:5px 0 8px;border-radius:7px;border:1px solid #9bd8e8">
       <button type="button" id="diveRankSubmit" style="padding:9px;border-radius:8px">今回の記録を登録</button>
       <button type="button" id="diveRankReload" style="padding:9px;border-radius:8px">順位を更新</button>
       <div id="diveRankStatus" role="status" style="font-size:12px;margin-top:8px"></div>
@@ -642,7 +642,6 @@ function setupArchive(questions, scenes, getStats, showArea) {
   let statsScope="このブラウザ";
   let currentResultId=crypto.randomUUID();
   const rankStatus=$('#diveRankStatus'),rankList=$('#diveRankList'),rankName=$('#diveRankName');
-  try{rankName.value=localStorage.getItem('zero_dive_rank_name')||''}catch{}
   let rankingRequest=0;
   async function loadDiveRanking(){
     const request=++rankingRequest;
