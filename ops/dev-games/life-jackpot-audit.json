@@ -97,10 +97,64 @@
       "evidence": "test-life-harbor.mjs で0・40・100職の既存図鑑、21か所、全100職、拡大、画像寸法、保存内容の不変性と描画領域の解放。別途5寸法×100職で選択位置を確認。"
     },
     {
-      "item": "DEV反映",
+      "item": "共有DEVの版167までの反映",
       "status": "PASS",
       "relevance": "blocking",
       "evidence": "Cloudflareの配信比率とモジュールの一致、バインドおよび実行設定の維持、旧版の経路の維持を確認。"
+    },
+    {
+      "item": "作業版の追加反映",
+      "status": "FAIL",
+      "relevance": "blocking",
+      "evidence": "自動承認審査で既存の認証を含むWorkerの全体取得が拒否された。ゲーム以外をそのまま保持して新しい版を作るのに必要な照合が行えず、追加のデプロイは行っていない。"
+    },
+    {
+      "item": "作業版のローカル導線",
+      "status": "PASS",
+      "relevance": "blocking",
+      "evidence": "523ファイルのGET・HEAD、56 HTML、書き込み拒否2,092件。43作の入口と縦・横・PCの実操作でホーム・お気に入り・保存・復帰・就職・再挑戦。"
+    },
+    {
+      "item": "作業版のスピン",
+      "status": "PASS",
+      "relevance": "blocking",
+      "evidence": "test-life-motion.mjs、test-life-drums.mjs、test-life-sweep.mjs で2,880回転・1,651,045ステップ、14万4千軌道、432,000手動停止、720順列を検査。test-life-launch.mjs、test-life-touch.mjs、test-life-winter.mjs で実入力、中断、FEVERとフリーズ。"
+    },
+    {
+      "item": "進路・比較・特典",
+      "status": "PASS",
+      "relevance": "blocking",
+      "evidence": "test-life-boosts.mjs は1,179,648通りと16,000抽選、test-life-compass.mjs は13経路と183,200件の条件。test-story.mjs で全進路を実際に切り替え、選択確定前後のセーブと画面を検査。"
+    },
+    {
+      "item": "入試・大会・就職",
+      "status": "PASS",
+      "relevance": "blocking",
+      "evidence": "test-life-admission.mjs は合格率の独立検算、test-life-contest.mjs は14種と71,960判定、test-life-career.mjs は768予測と手紙の開封、中断、復帰。"
+    },
+    {
+      "item": "試遊版と保存",
+      "status": "PASS",
+      "relevance": "blocking",
+      "evidence": "test-life-preview.mjs でZIPを照合し、端末内HTTPで読み込み後に通信を止めてタッチとマウスで就職・動画・演出・タイトル。test-life-tabs.mjs で2タブ競合。test-story.mjs の CHECK_PRINT=1 で保存中止、遅延、無応答、二重失敗、画像一致。"
+    },
+    {
+      "item": "試遊版のファイル直接起動",
+      "status": "NOT VERIFIED",
+      "relevance": "non-blocking",
+      "evidence": "管理環境の制限で file URL からの直接起動は未検証。ZIP展開後の同一HTMLをループバックで検証した。"
+    },
+    {
+      "item": "演奏と回転音",
+      "status": "PASS",
+      "relevance": "non-blocking",
+      "evidence": "test-life-drive.mjs、test-life-foley.mjs で48kHz左右、60場面、停止と消音。test-story.mjs とブラウザ3種でカードと年齢の鍵盤、再生・停止・リトライ。"
+    },
+    {
+      "item": "図鑑の軽量化",
+      "status": "PASS",
+      "relevance": "blocking",
+      "evidence": "test-life-gallery.mjs で4寸法と回転、100枚の描画比較、リストの位置、フォーカス、閉じた後の領域解放、保存内容の不変性を確認。WebKitGTK、Firefoxでも100職をスクロールして閉じ、再開・スピンまで確認。"
     },
     {
       "item": "実機・ログイン後の実URL",
@@ -120,5 +174,14 @@
       "relevance": "out of scope",
       "evidence": "今回はDEV専用。公開に必要な集計と本番向け設定は未監査。本番公開の対象外。"
     }
-  ]
+  ],
+  "verifiedBranch": {
+    "branch": "dev/game-hub",
+    "revision": "4efce84e82e9677af8c4dd4c68be7a42202bbafb",
+    "gameTree": "863c497228c4d245d27ce68ec4279d00b1a77c2a",
+    "zipSha256": "70785f4e178037b71898982b7c3716d8b9a9dbe5756350b7bb3a0a1d5589d465",
+    "zipBytes": 476981,
+    "environment": "Linux Chromium 156.0.8078.79 headless、WebKitGTK 2.52.6、Firefox ESR 153.5.1。実機は未検証。",
+    "baseline": "verifiedPreview は版167の記録。変更のない範囲は同版の試験を利用。以下の追加分は開発ブランチ上の結果。"
+  }
 }
