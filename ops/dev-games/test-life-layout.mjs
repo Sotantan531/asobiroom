@@ -54,6 +54,21 @@ function scan() {
   }
   if (el('reels').offsetWidth && el('reels').offsetHeight < 148)
     errors.push(['small reels', el('reels').offsetHeight]);
+  if (document.body.dataset.phase === 'jobReady') {
+    const letter = el('envelope');
+    if (letter.clientHeight < 44 || letter.clientWidth < 120)
+      errors.push(['letter touch area', letter.clientWidth, letter.clientHeight]);
+    if (el('offers').scrollWidth > el('offers').clientWidth + 1) errors.push(['offer count']);
+  }
+  if (document.body.dataset.phase === 'jobResult') {
+    for (const [id, min] of [
+      ['earned', 28],
+      ['jobCanvas', 42],
+    ]) {
+      const b = el(id);
+      if (!b || b.clientHeight < min) errors.push([id, 'height', b?.clientHeight]);
+    }
+  }
   const actor = el('traveler');
   if (actor.offsetWidth) {
     const b = (id) => el(id).getBoundingClientRect();

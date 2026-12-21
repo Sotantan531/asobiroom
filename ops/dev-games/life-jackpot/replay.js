@@ -360,6 +360,7 @@ export function memories({ clock, city, marquee, fx, audio, reduced, closeDialog
   });
   return {
     open,
+    career: lens.career,
     stamp(log) {
       const b = $('peek');
       b.hidden = !log?.length;

@@ -161,7 +161,7 @@
 }
 .ifJobs {
   text-shadow: var(--engraved);
-  padding-block: 0.1em clamp(7px, 1.45cqh, 17px);
+  padding-block: 0.1em clamp(5px, 1.07cqh, 13px);
 }
 .ifJobs div {
   display: grid;
@@ -181,7 +181,7 @@
 .ifJobs small {
   font-size: clamp(11px, min(3cqw, 1.84cqh), 15px);
   color: #e9efff;
-  line-height: 1.24;
+  line-height: 1.38;
 }
 #ifLine {
   display: grid;
@@ -846,7 +846,7 @@
     min-height: 42px;
   }
 }
-@container crossing (height <= 484px) and (aspect-ratio < 1.17) {
+@container crossing (height <= 510px) and (aspect-ratio < 1.17) {
   .studio {
     gap: 4px;
     grid-template-rows: auto minmax(117px, 1fr) auto;
@@ -977,5 +977,62 @@
   }
   #ending .endLinks button {
     min-height: 34px;
+  }
+}
+
+/* The two 12-character names must fit the comparison card itself,
+   even when the handset is wider than the card or space is split. */
+@container crossing (aspect-ratio < 1.17) {
+  .ifJobs {
+    container-type: inline-size;
+  }
+  .ifJobs div b {
+    font-size: clamp(11.5px, min(3.98cqw, 2.38cqh), 22px);
+  }
+  .ifJobs small {
+    font-size: clamp(10px, min(3cqw, 1.84cqh), 15px);
+  }
+}
+@container crossing (height <= 650px) and (aspect-ratio < 1.17) {
+  .ifJobs div b {
+    font-size: clamp(11.5px, min(3.98cqw, 2.5cqh), 14px);
+  }
+}
+
+@container crossing (height <= 751px) and (aspect-ratio < 1.17) {
+  .ifStage {
+    gap: 6px;
+  }
+  .tags {
+    padding-top: 3px;
+  }
+  #ifLine {
+    padding-block: 4px;
+  }
+  .ifJobs {
+    padding-bottom: 4px;
+  }
+}
+@container crossing (height <= 315px) and (aspect-ratio >= 1.17) {
+  #ifResult {
+    gap: 3px;
+  }
+  .tags {
+    padding-top: 1px;
+  }
+  .ifJobs {
+    padding-block: 0 3px;
+  }
+  .ifJobs div {
+    gap: 1px;
+  }
+  #ifLine {
+    padding-block: 2px;
+  }
+}
+
+@container crossing (height >= 850px) {
+  .ifDifference span {
+    line-height: 1.42;
   }
 }

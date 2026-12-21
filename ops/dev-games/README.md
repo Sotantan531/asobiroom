@@ -29,6 +29,16 @@
 - `constellation.js` がリールと同じ座標を使い、既存の演出用キャンバスに光を重ねます。最も伸びた能力の音は、`song.js` が決めるその年の最初の音と同じです。端末の動きを減らす設定を尊重します。
 - `test-life-sweep.mjs` は6つの順列720通りと自動・手動の組み合わせ、`test-life-touch.mjs` は端末相当のタッチ、ドラッグ、キー、ポーズと中断復帰を検査します。`test-life-layout.mjs` は実際に1周しながら21種類の画面と縦持ちへの復帰を試します。ボタン自体が5px沈む演出と、操作領域の意図しない移動は別々に判定します。
 
+### 星の成長と、未来からの手紙
+
+年齢の横にいる星は、選んだ活動や試験、大会に合わせて衣装と表情が変わります。`traveler.js` は見出しと速度ボタンの間に入る時だけ描画します。絵日記の小窓は縦横比に応じて構図を調整します。
+
+最後の手紙を横になぞるかタップすると就職先を抽選します。通常の「運命を決める」ボタン、レバー、キーボードも使えます。封を少し動かして元へ戻すか、ポーズ・回転で取り消せます。抽選確定後の再読み込みは最初に決まった就職先を引き継ぎます。
+
+- `invitation.js` が封を開く動きと指の取り消しを扱います。`career.js` は同時に見える3枚を使い回して職業名と紋章を表示します。
+- `prospects.js` と図鑑は同じ抽選区間を使います。開封前には未発見の職業を引く確率を、結果には決まった職業の確率と判定対象の能力を表示します。演出一覧の指定再生には確率を出しません。
+- `test-life-career.mjs` は実際のプレイから再開データを作り、タッチとマウス、キーボード、途中のポーズ、画面回転、再読み込みを検査します。`test-life-traveler.mjs` は衣装の対応と、演出で抽選が進まないことを検査します。
+
 ### 星あかりの港
 
 職業図鑑の「星あかりの港」か、就職後の「港に灯す」（発見済みの職業は「港の灯り」）から開けます。21か所の建物に100職分の灯りがあります。島をタップして仕事を選ぶと、目標の設定や変更ができます。画面をドラッグ、ピンチするか、拡大ボタンと矢印で移動できます。[40職を集めた例](screens/life-harbor-print.webp)のような記念画像を1680×1770のPNGで端末内に保存できます。
@@ -79,6 +89,8 @@ node ops/dev-games/test-lifeodds.mjs
 node ops/dev-games/test-life-motion.mjs
 node ops/dev-games/test-life-sweep.mjs
 node ops/dev-games/test-life-meter.mjs
+node ops/dev-games/test-life-traveler.mjs
+CHROMIUM=/usr/bin/chromium node ops/dev-games/test-life-career.mjs
 CHROMIUM=/usr/bin/chromium node ops/dev-games/test-life-launch.mjs
 node ops/dev-games/test-life-song.mjs
 node ops/dev-games/test-life-journal.mjs

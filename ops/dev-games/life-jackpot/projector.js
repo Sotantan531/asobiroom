@@ -24,7 +24,7 @@ export function projector(clock, reduced) {
     if (!canvas) return;
     const { width: w, height: h } = canvas.getBoundingClientRect();
     if (!w || !h) return;
-    const density = Math.min(2, devicePixelRatio || 1, Math.sqrt((canvas === stamp ? 180000 : 760000) / (w * h)));
+    const density = Math.min(2, devicePixelRatio || 1, Math.sqrt((canvas === screen ? 760000 : 180000) / (w * h)));
     const cw = Math.max(1, Math.round(w * density)),
       ch = Math.max(1, Math.round(h * density));
     if (canvas.width === cw && canvas.height === ch) return;
@@ -43,7 +43,7 @@ export function projector(clock, reduced) {
   }
   function tick(now) {
     if (!image) return;
-    const interval = 1000 / (canvas === stamp ? 30 : 60);
+    const interval = 1000 / (canvas === screen ? 60 : 30);
     const delta = now - start;
     if (delta + 0.6 >= next || delta >= until) {
       elapsed = Math.min(until, Math.max(0, delta));
@@ -57,7 +57,7 @@ export function projector(clock, reduced) {
     elapsed = reduced ? 0.4 * beat : offset;
     until = reduced ? 0 : length;
     start = clock.performance.now() - elapsed;
-    next = elapsed + 1000 / (canvas === stamp ? 30 : 60);
+    next = elapsed + 1000 / (canvas === screen ? 60 : 30);
     paint();
     frame = elapsed < until ? clock.requestAnimationFrame(tick) : 0;
   }
@@ -72,6 +72,10 @@ export function projector(clock, reduced) {
   }
   return {
     stop,
+    career(target, job, settled) {
+      load(target, picture(12, null, job));
+      play(settled ? 0.4 * beat : 0, settled ? 0 : 2.3 * beat);
+    },
     thumbnail(entry, index, settled = false) {
       load(stamp, picture(index, entry));
       play(settled ? 2.38 * beat : 0, 2.38 * beat);

@@ -1,11 +1,14 @@
 import { sweep } from './sweep.js';
+import { careerDrum } from './career.js';
+import { invitation } from './invitation.js';
+import { forecast, percent } from './prospects.js';
 import { companion } from './traveler.js';
 import { constellation } from './constellation.js';
 import { harbor } from './town.js';
 import { keepsake } from './foil.js';
 import { memories } from './replay.js';
 import { theatre } from './theatre.js';
-import { vignette, workMark } from './stars.js';
+import { vignette } from './stars.js';
 import {
   STAGES,
   labels,
@@ -34,15 +37,7 @@ import {
   eventTier,
   drawJob,
 } from './rules.js';
-import {
-  drawExamReel,
-  examBoostArt,
-  examFrameGrade,
-  contestScene,
-  battleDraw,
-  drawJobDrum,
-  jobCinemaArt,
-} from './cinema.js';
+import { drawExamReel, examBoostArt, examFrameGrade, contestScene, battleDraw, jobCinemaArt } from './cinema.js';
 import { roll } from './spins.js';
 import { educationFork, applicationAt, growthTable, contestBase, targetAt, scoreBonus } from './routes.js';
 import { capture, canCompare } from './alternate.js';
@@ -87,6 +82,16 @@ const actor = companion($('traveler'), clock, reduced);
 const city = skyline($('sky'), clock);
 const marquee = attract(clock, reduced);
 const six = (value) => Array(6).fill(value);
+const jobReel = careerDrum($('jobCanvas'));
+const mail = invitation({
+  button: $('envelope'),
+  clock,
+  reduced,
+  unlock: soundUnlock,
+  commit: spin,
+  allowed: () => phase === 'jobReady' && !menu && !$('dialog').open,
+  cue: audio.paper,
+});
 const phases = ['ready', 'spin', 'result'];
 const midRoll = () => ['spin', 'examSpin', 'battleSpin', 'jobSpin'].includes(phase);
 let demoCase = null,
@@ -348,12 +353,14 @@ function present() {
       mark.id = 'earned';
       mark.setAttribute('aria-hidden', 'true');
       $('jobName').before(mark);
-      workMark(mark, life.job);
-      $('jobName').textContent = life.fresh ? '職業図鑑に新しく登録！' : 'この職業に再び出会った！';
-      if (VIEWER) $('jobName').textContent = life.fresh ? '初回演出プレビュー' : '再会演出プレビュー';
+      jobTicket(life.job);
+      replay.career(mark, life.job, quickPace || skipRequested);
     }
     if (growing) clock.requestAnimationFrame(reels.resize);
   }
+  if (!job) jobReel.rest();
+  if (phase === 'jobReady' && !VIEWER) mail.show(maxIndex(stats));
+  else if (phase !== 'jobSpin') mail.hide();
   actor.show(playing && !VIEWER ? index : null, phase, routeName, log[index], life?.job, trail.count === 6);
   refreshBook();
   if (!VIEWER && playing && !spinning) checkpoint();
@@ -402,13 +409,58 @@ function refreshBook() {
     $('showcase').setAttribute('aria-label', save ? 'つづきから' : '人生を始める');
   }
 }
+function skillTags(element, title, ids) {
+  element.replaceChildren(make('small', '', title));
+  for (const i of ids) {
+    const b = make('b', '', labels[i] + ' ' + stats[i]);
+    b.style.color = colors[i];
+    b.prepend(iconElement(symbols[i]));
+    element.append(b);
+  }
+}
 function showOffers() {
-  const available = eligibleJobs(life.edu, stats, log),
-    known = available.filter(({ job }) => journal.book[job.id]);
+  const { items, unseen, slots, wins, strengths } = forecast(life.edu, stats, log, journal.book);
+  $('jobHeadline').textContent = VIEWER ? '最終就職スロット' : '未来からの手紙';
+  $('jobEdu').textContent = eduText() + '　大会 ' + wins + '勝';
   $('offers').hidden = false;
-  $('offers').textContent =
-    '候補 ' + available.length + ' 種類　／　未発見 ' + (available.length - known.length) + ' 種類';
-  $('offers').append(iconElement('next'));
+  $('offers').replaceChildren(
+    make('span', '', '候補 ' + items.length + ' 職'),
+    make('span', '', '未発見 ' + unseen + ' 職'),
+    iconElement('next'),
+  );
+  $('jobRarity').textContent = VIEWER
+    ? '演出プレビュー'
+    : unseen
+      ? '未発見を引く確率　' + percent(slots)
+      : '今回の候補はすべて発見済み';
+  $('jobName').textContent = VIEWER ? 'あなたの未来は？' : '横になぞって開封';
+  skillTags($('jobMessage'), '強み', strengths);
+  $('jobCanvas').setAttribute('aria-label', '最終職業リール');
+}
+function jobTicket(job) {
+  const { items } = forecast(life.edu, stats, log, journal.book);
+  const won = items.find((x) => x.job.id === job.id);
+  $('jobHeadline').textContent = VIEWER
+    ? life.fresh
+      ? '初回演出プレビュー'
+      : '再会演出プレビュー'
+    : life.fresh
+      ? '職業図鑑に新しく登録！'
+      : 'この職業に再び出会った！';
+  $('jobRarity').textContent =
+    job.rarity + (life.fresh ? ' · NEW' : '') + (!VIEWER && won ? '　抽選確率 ' + percent(won.count) : '');
+  $('jobCanvas').setAttribute('aria-label', '就職先　' + job.name);
+  skillTags($('jobName'), '適性', job.ids);
+  $('jobName').setAttribute(
+    'aria-label',
+    job.name + '。適性　' + job.ids.map((i) => labels[i] + ' ' + stats[i]).join('、'),
+  );
+  // Adding the new career mascot changes the drum's size after the hit frame.
+  if (jobState)
+    clock.requestAnimationFrame(() => {
+      if (phase === 'jobResult' && life.job === job && jobState)
+        jobReel.draw(jobState.plan.strip, 23, jobState.plan.tier);
+    });
 }
 function examHint(cfg) {
   $('examHint')?.remove();
@@ -1232,23 +1284,22 @@ function openJob() {
   $('spin').textContent = 'FINAL SPIN';
   $('spin').disabled = false;
   $('jobPanel').style.setProperty('--job-color', '#d8c8a5');
-  $('jobName').textContent = 'あなたの未来は？';
-  $('jobRarity').textContent = 'FINAL DESTINY';
-  $('jobMessage').textContent = '能力と進路から、100種類の運命のうち1つが決まる。';
-  $('jobEdu').textContent = eduText();
+  $('jobName').removeAttribute('aria-label');
   showOffers();
   $('jobPanel').dataset.state = 'ready';
   $('chapter').textContent = '最終就職スロット';
   $('odds').disabled = false;
   clock.requestAnimationFrame(() => {
-    if (phase === 'jobReady') drawJobDrum(['？'], 0);
+    if (phase === 'jobReady') jobReel.draw(['？'], 0);
   });
 }
 
 function jobSpin() {
   if (phase !== 'jobReady') return;
   soundUnlock();
-  audio.pull();
+  if (VIEWER) audio.pull();
+  else audio.paper();
+  mail.open(quickPace || VIEWER);
   transition('jobSpin');
   skipRequested = false;
   setSkip(true);
@@ -1278,16 +1329,26 @@ function jobSpin() {
     stop = 23;
   let last = -1,
     hit = false,
+    suspended = false,
+    reignited = false,
     teaseSound = false,
     cinemaSound = false;
   $('jobPanel').dataset.state = 'spin';
+  $('jobHeadline').textContent = '最終就職スロット';
   $('jobRarity').textContent = '抽選中';
   $('offers').hidden = true;
   $('jobName').textContent = '';
   $('jobMessage').textContent = 'あなたの未来は…';
   function tick(now) {
     if (phase !== 'jobSpin' || jobState !== state) return;
-    const t = skipRequested ? lead + duration + revealTime + 1 : tempo(now - state.start);
+    // A rare prelude covers the whole glass. Let the wax seal clear it first.
+    const t = skipRequested
+      ? lead + duration + revealTime + 1
+      : tempo(now - state.start - (lead && !VIEWER ? 315 : 0));
+    if (!skipRequested && lead && !VIEWER && now - state.start < 315) {
+      frame = clock.requestAnimationFrame(tick);
+      return;
+    }
     if (t < lead) {
       $('jobCinema').hidden = false;
       $('jobCinemaTag').textContent = 'DESTINY CHANCE';
@@ -1305,6 +1366,19 @@ function jobSpin() {
       $('jobCinema').hidden = true;
       let p = stop * easeOut(u);
       if (plan.revival && !fast) {
+        if (u >= 0.57 && u < 0.73 && !suspended) {
+          suspended = true;
+          $('jobPanel').dataset.state = 'hush';
+          $('jobRarity').textContent = '…？';
+          audio.suspense(false);
+        }
+        if (u >= 0.73 && !reignited) {
+          reignited = true;
+          $('jobPanel').dataset.state = 'second';
+          $('jobRarity').textContent = '再始動！';
+          audio.suspense(true);
+          fx.burst($('jobCanvas'), { level: 2 });
+        }
         const pre = stop - plan.revival;
         if (u < 0.57) p = pre * easeOut(u / 0.57);
         else if (u < 0.73) p = pre;
@@ -1315,11 +1389,11 @@ function jobSpin() {
         }
       }
       state.p = p;
-      drawJobDrum(plan.strip, p);
-      const n = Math.floor(p);
+      jobReel.draw(plan.strip, p);
+      const n = Math.round(p);
       if (n !== last) {
         last = n;
-        tone(120, 0.05, 0.009, 0, 'triangle');
+        if (n > 0 && n < stop && (!fast || n % 4 === 0)) audio.travel(n, reignited);
       }
       frame = clock.requestAnimationFrame(tick);
       return;
@@ -1327,13 +1401,16 @@ function jobSpin() {
     if (!hit) {
       hit = true;
       state.p = stop;
-      drawJobDrum(plan.strip, stop, plan.tier);
+      jobReel.draw(plan.strip, stop, plan.tier);
       $('jobPanel').dataset.tier = String(plan.tier);
       $('jobPanel').dataset.state = 'hit';
       $('jobPanel').style.setProperty('--job-color', RC[plan.tier]);
       $('jobRarity').textContent = job.rarity;
       $('jobName').textContent = job.name;
-      if (!skipRequested) cueAudio(Math.min(5, plan.tier + 1), false);
+      if (!skipRequested) {
+        audio.travel(stop, true);
+        cueAudio(Math.min(5, plan.tier + 1), false);
+      }
     }
     if (t < lead + duration + revealTime && plan.tier >= 2) {
       $('jobCinema').hidden = false;
@@ -1363,11 +1440,7 @@ function jobSpin() {
   }
   frame = clock.requestAnimationFrame(tick);
 }
-window.addEventListener('resize', () => {
-  if ($('jobPanel').hidden) return;
-  if (jobState) drawJobDrum(jobState.plan.strip, jobState.p, phase === 'jobResult' ? jobState.plan.tier : -1);
-  else drawJobDrum(['？'], 0);
-});
+window.addEventListener('resize', () => mail.cancel());
 
 // A stable checkpoint has the pre-roll values plus the complete, immutable draw.
 // Resuming an interrupted animation can replay it, but cannot award it twice.
@@ -1510,9 +1583,6 @@ function restore() {
         $('jobName').textContent = job.name;
         $('jobMessage').textContent = job.comment;
         transition('jobResult');
-        clock.requestAnimationFrame(() => {
-          if (phase === 'jobResult') drawJobDrum(plan.strip, 23, plan.tier);
-        });
       }
     }
     audio.chord('ready');
@@ -1635,6 +1705,7 @@ const releaseSweep = sweep($('reels'), canPick, selectReel, {
   ink: trail.ink,
 });
 function release(commit = false) {
+  mail.cancel();
   releaseSweep();
   trail.rest();
   const old = held;

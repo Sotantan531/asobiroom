@@ -853,24 +853,6 @@
 }
 
 /* Exact distribution of the final draw, computed from this playthrough. */
-#offers {
-  align-self: center;
-  width: fit-content;
-  max-width: 100%;
-  min-height: clamp(31px, 5.7dvh, 47px);
-  padding: 4px 11px;
-  background: #17153e8a;
-  border: 1px solid #ffe79c8c;
-  border-radius: 13px;
-}
-#offers svg {
-  width: 1em;
-  height: 1em;
-}
-#offers:focus-visible,
-#offers:hover {
-  background: #41295c;
-}
 .prospects .numbers {
   gap: 6px;
 }
@@ -937,20 +919,6 @@
 .prospects > .secondary {
   margin: 1em auto 0;
   display: flex;
-}
-@media (max-height: 600px) {
-  #offers {
-    font-size: 12px;
-    padding: 3px 7px;
-    min-height: 28px;
-  }
-}
-@media (max-height: 370px) and (min-aspect-ratio: 11/10) {
-  #offers {
-    font-size: 11px;
-    padding: 2px 6px;
-    min-height: 24px;
-  }
 }
 
 /* Results, personal best and keepsakes share one small entry point. */

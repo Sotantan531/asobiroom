@@ -476,6 +476,57 @@ export function score(room, clock) {
       duck(0.36, 0.36);
     }
   }
+  // Paper fibres, the wax snap, and the tiny pawl on the last drum.
+  // Decays are finite, on the same paused effects bus as ordinary spins.
+  function paper(notch = 0) {
+    if (!live()) return;
+    const t = ac.currentTime;
+    if (notch) {
+      const f = 260 + 87 * notch;
+      dust(fx, t, 1610 + notch * 410, 0.08, 0.096, 1.65);
+      note(fx, f, 0.082, 0.037, t, 'triangle', f * 0.42);
+      return;
+    }
+    dust(fx, t, 790, 0.19, 0.15, 0.63);
+    note(fx, 329, 0.088, 0.095, t, 'triangle', 91);
+    note(fx, 141, 0.19, 0.074, t, 'sine', 63);
+    for (let i = 0; i < 7; i++) {
+      const at = t + 0.019 + i * 0.022;
+      dust(fx, at, 1900 + 290 * i, 0.082, 0.065 + i * 0.004, 1.26);
+      dust(fx, at + 0.016, 1270 + i * 78, 0.105, 0.054, 1.9);
+    }
+    const at = t + 0.158;
+    note(fx, 390, 0.116, 0.054, at, 'sine', 199);
+    note(fx, 784, 0.42, 0.046, at + 0.024, keys, 784, hammer);
+    note(fx, 1176, 0.31, 0.022, at + 0.044, 'sine', 1176, hammer);
+  }
+  let lastKnock = -Infinity;
+  function travel(slot, late = false) {
+    if (!live()) return;
+    const t = ac.currentTime;
+    if (t - lastKnock < 0.037) return;
+    const pressure = late ? 1.32 : Math.min(1, (t - lastKnock) * 6 + 0.25);
+    lastKnock = t;
+    const f = 398 + (slot % 3) * 42;
+    note(fx, 159, 0.099, 0.066 * pressure, t, 'sine', 69);
+    note(fx, f, 0.048, 0.03 * pressure, t, 'triangle', f * 0.68);
+    dust(fx, t + 0.006, 2360, 0.057, 0.081 * pressure, 1.45);
+    if (late) note(fx, hz(72 + (slot % 3) * 2), 0.27, 0.039, t + 0.026, keys);
+  }
+  function suspense(restart) {
+    if (!live()) return;
+    const t = ac.currentTime;
+    if (!restart) {
+      duck(0.088, 0.35);
+      note(fx, 114, 0.32, 0.138, t, low, 52);
+      note(fx, 84, 0.18, 0.06, t + 0.104, 'sine', 53);
+      dust(fx, t, 860, 0.14, 0.11, 0.75);
+      return;
+    }
+    note(fx, 165, 0.26, 0.096, t, low, 332);
+    [72, 76, 79].forEach((n, j) => note(fx, hz(n), 0.41, 0.051, t + 0.048 * j, pluck, hz(n), hammer));
+    dust(fx, t + 0.023, 3200, 0.2, 0.079, 0.82);
+  }
   function pull() {
     if (!live()) return;
     const t = ac.currentTime;
@@ -543,6 +594,9 @@ export function score(room, clock) {
     star,
     tone,
     toggle,
+    paper,
+    travel,
+    suspense,
     pull,
     silence,
   };

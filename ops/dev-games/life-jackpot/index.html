@@ -167,12 +167,17 @@
             </section>
             <section class="jobpanel" id="jobPanel" hidden>
               <small class="kicker">FINAL DESTINY</small>
-              <h2>最終就職スロット</h2>
+              <h2 id="jobHeadline">最終就職スロット</h2>
               <div id="jobEdu"></div>
               <button id="offers" aria-haspopup="dialog" title="就職候補とその確率を見る"></button>
               <div class="jobwindow">
                 <span id="jobRarity"></span>
-                <div class="jobdrum"><canvas id="jobCanvas" aria-label="最終職業リール"></canvas></div>
+                <div class="jobdrum">
+                  <canvas id="jobCanvas" role="img" aria-label="最終職業リール"></canvas>
+                  <button id="envelope" type="button" hidden aria-label="未来からの手紙を開いて就職先を抽選する">
+                    <canvas aria-hidden="true"></canvas>
+                  </button>
+                </div>
                 <strong id="jobName" aria-live="polite">？</strong>
               </div>
               <div class="joblights" aria-hidden="true">

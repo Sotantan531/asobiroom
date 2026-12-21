@@ -1,6 +1,7 @@
 import { keepLimit, honors, earned } from './milestones.js';
 import { canCompare } from './alternate.js';
 import { jobChances } from './rules.js';
+import { percent as pct, totals } from './prospects.js';
 import { JOBS, RARITIES, RC, colors, rankFor, weights, feverWeights, labels, EDU } from './catalog.js';
 import { symbols, iconElement } from './paint.js';
 import { goals, number, total, stageIcons } from './story.js';
@@ -612,13 +613,12 @@ export function collection({ journal, dialog, viewer, stats, phase, onChange, ta
   function prospects() {
     const items = jobChances(pool());
     const countOf = (rows) => rows.reduce((sum, item) => sum + item.count, 0);
-    const pct = (count) => Number((count / 10000).toFixed(4)) + '%';
-    const unknown = items.filter((x) => !journal.book[x.job.id]);
+    const { unseen, slots } = totals(items, journal.book);
     const body = dialog('就職スロットの確率', 'prospects');
     numbers(body, [
       ['今回の候補', items.length + ' 種類'],
-      ['未発見', unknown.length + ' 種類'],
-      ['未発見を引く確率', pct(countOf(unknown))],
+      ['未発見', unseen + ' 種類'],
+      ['未発見を引く確率', pct(slots)],
     ]);
     body.append(
       make('p', 'fine', '進路、能力、大会の勝利数を反映した今回の抽選確率です。番号を押すと条件を確認できます。'),
