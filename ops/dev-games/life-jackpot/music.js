@@ -1,4 +1,5 @@
 import { progression, lifeScore, keysFor, tempo, stepSeconds } from './song.js';
+import { soundtrack } from './foley.js';
 // "Harbor at midnight" – original 8-bar arrangement. All times are AudioContext seconds.
 // Voice envelopes stop themselves. Unlocking twice never starts a second transport.
 const hz = (n) => 440 * 2 ** ((n - 69) / 12);
@@ -52,6 +53,7 @@ export function score(room, clock) {
     fx,
     music,
     hammer,
+    wings,
     reverb,
     fluff,
     keys,
@@ -95,6 +97,14 @@ export function score(room, clock) {
     }
     fx = channel('effects', 0.88);
     music = channel('music', 0.69);
+    // A small stage, still centred in mono. The panners are reused for
+    // every vignette and follow the shared effects slider directly.
+    wings = [-0.26, 0, 0.26].map((pan) => {
+      const out = ac.createStereoPanner?.() ?? ac.createGain();
+      if (out.pan) out.pan.value = pan;
+      out.connect(fx);
+      return out;
+    });
     // Short damped room tail, no feedback loop or remote impulse.
     function wash(dest, amount) {
       const send = ac.createGain(),
@@ -163,7 +173,8 @@ export function score(room, clock) {
     if (pitch !== bend) o.frequency.exponentialRampToValueAtTime(bend, t + d * 0.83);
     env(o, o, to, t, d, amount, attack, send);
   }
-  function dust(to, t, f, d, vol, q = 0.8) {
+  function dust(to, t, f, d, vol, q = 0.8, attack = 0.002) {
+    if (voices.size > 112) return;
     const s = ac.createBufferSource(),
       filter = ac.createBiquadFilter();
     filter.type = 'bandpass';
@@ -171,16 +182,17 @@ export function score(room, clock) {
     filter.Q.value = q;
     s.buffer = fluff;
     s.connect(filter);
-    env(s, filter, to, t, d, vol, 0.002, null, filter);
+    env(s, filter, to, t, d, vol, attack, null, filter);
   }
   function tone(f, d = 0.08, level = 0.035, delay = 0, type = 'sine', bend = f) {
     if (live()) note(fx, f, d, level, ac.currentTime + delay, type, bend);
   }
-  function silence(all = false, backingOnly = false) {
+  function silence(all = false, backingOnly = false, pictureOnly = false) {
     if (!ac) return;
     const t = ac.currentTime;
     for (const v of voices) {
-      if (backingOnly ? v.bus !== music : !all && v.bus !== fx) continue;
+      if (pictureOnly && !wings.includes(v.bus)) continue;
+      if (backingOnly ? v.bus !== music : !all && v.bus === music) continue;
       const param = v.a.gain;
       param.cancelScheduledValues(t);
       param.setTargetAtTime(0.00001, t, 0.006);
@@ -188,6 +200,26 @@ export function score(room, clock) {
         v.source.stop(t + 0.024);
       } catch {}
     }
+  }
+  function endStory() {
+    silence(false, false, true);
+  }
+  // Schedule against the same beat as the moving stamp. Keep these dry:
+  // the scene can change while the last sound is still in the future.
+  function memory(step, tier) {
+    if (!live() || room?.levels.muted || room?.levels.effects === 0) return;
+    endStory();
+    const origin = ac.currentTime - Math.min(ac.outputLatency || ac.baseLatency || 0, 0.08);
+    const at = (beat) => origin + beat * stepSeconds * 4;
+    soundtrack(step, tier, {
+      note(beat, f, d, vol, side = 0, bend = f, color = 'sine', attack = 0.004) {
+        const wave = color === 'keys' ? keys : color === 'low' ? low : color === 'pluck' ? pluck : color;
+        note(wings[side + 1], f, d, vol, at(beat), wave, bend, null, attack);
+      },
+      noise(beat, f, d, vol, side = 0, q = 0.8, attack = 0.003) {
+        dust(wings[side + 1], at(beat), f, d, vol, q, attack);
+      },
+    });
   }
   let sheet = null,
     pointer = null,
@@ -375,6 +407,7 @@ export function score(room, clock) {
     if (!quiet) music.gain.setTargetAtTime(0.69, now + seconds, 0.13);
   }
   function scene(phase, age, fever = false, history = null, marker = null) {
+    if (phase !== 'result') endStory();
     if (sheet || history || phase === 'harbor' || mode === 'harbor') {
       clearLight();
       sheet = phase === 'ending' ? lifeScore(history) : null;
@@ -582,6 +615,8 @@ export function score(room, clock) {
   return {
     audition,
     stopSample,
+    endStory,
+    memory,
     scene,
     seek,
     untilScene,

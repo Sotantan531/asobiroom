@@ -714,6 +714,7 @@ function reveal(skipped = false) {
   if (!skipped && trail.count === 6) $('rarity').textContent = '6つの星 · 合計 ＋' + sum;
   if (!trail.finish(v, index, skipped, quickPace))
     audio.chord(max >= 15 ? 'prism' : max >= 10 ? 'gold' : 'ready', 0.074);
+  if (!VIEWER && !skipped && !quickPace) audio.memory(index, t);
 }
 function showGrowthResult() {
   transition('result');
@@ -1840,7 +1841,10 @@ document.addEventListener('asobi:menuclose', () => {
   menu = false;
   tryResume();
 });
-document.addEventListener('asobi:pause', release);
+document.addEventListener('asobi:pause', () => {
+  release();
+  audio.endStory();
+});
 document.addEventListener('asobi:resume', () => {
   if (hidden || document.hidden) {
     room.pause();

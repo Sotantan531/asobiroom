@@ -64,6 +64,11 @@
 - `projector.js` は小窓と回想で描画処理と1枚分の背景を共用します。年齢を変えた時だけ背景を作り直し、ポーズや視差効果を減らす設定ではコマ送りを止めます。`diary.js` は完成した記録に限り1440×2200のPNGを端末内で作ります。
 - `test-life-song.mjs` は進行中の各年齢までの旋律が回想の冒頭から一致することも照合します。`test-story.mjs` は0歳の小窓からの復帰、最後のリプレイとPNG寸法を検査します。
 
+[絵日記の音 8場面の試聴動画](screens/life-sounds.mp4)　MP4・17.6秒。ゲームと同じ描画と効果音を使って再構成した見本です。実際の進行では同じ年齢でひとつの出来事が選ばれます。動画はBGMを除き、効果音だけを6dB上げています。ゲームではこの動画を読み込みません。
+
+- `foley.js` は12章×5通りの出来事に合わせて、硬貨、食器、積み木、鍵盤、汽車などの短い音を合成します。持ち時間は絵日記の拍で指定します。速いモード、全停止のスキップ、再読み込み、演出の試遊では鳴らしません。
+- `test-life-foley.mjs` は同じ音声回路を48kHzのステレオで出力し、音の始まり、余韻、ピーク、消音、画面を離れた場合を確認します。音楽ファイルや24秒の動画には従来どおりその人生の曲が入ります。
+
 ### 24秒の人生
 
 就職後に人生カードをタップするか、アルバムで1枚を開いて「人生リプレイ」を選びます。上の「動画」で、あなたのスピンと進路に合わせた演奏付きの縦動画を試聴できます。シークバーで好きな場面へ移動し、「曲を付ける」で音の有無を決めてから「動画を作る」を押します。
@@ -104,6 +109,7 @@ node ops/dev-games/test-life-traveler.mjs
 CHROMIUM=/usr/bin/chromium node ops/dev-games/test-life-career.mjs
 CHROMIUM=/usr/bin/chromium node ops/dev-games/test-life-launch.mjs
 node ops/dev-games/test-life-song.mjs
+CHROMIUM=/usr/bin/chromium node ops/dev-games/test-life-foley.mjs
 node ops/dev-games/test-life-journal.mjs
 node ops/dev-games/test-life-alternate.mjs
 CHROMIUM=/usr/bin/chromium node ops/dev-games/test-life-touch.mjs
