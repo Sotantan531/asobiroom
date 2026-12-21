@@ -1,6 +1,6 @@
 // All one hundred careers have a fixed costume and a keepsake to carry.
 // Slots in this table correspond to job IDs (not rarity or sorted book order).
-import { orb, path, box, bloom, vertical, linear, TAU, glint, line, stamp, icons, gemStar } from './paint.js';
+import { orb, path, box, vertical, linear, TAU, glint, line, stamp, icons, gemStar } from './paint.js';
 import { crown } from './marquee.js';
 const ink = '#281441',
   red = '#dc2844',
@@ -346,25 +346,6 @@ export const chapterClothes = [
   'suite',
   'suite',
 ];
-export function vignette(canvas, age, prop, contest = false) {
-  const c = canvas.getContext('2d');
-  const w = canvas.width,
-    h = canvas.height;
-  c.clearRect(0, 0, w, h);
-  c.save();
-  c.translate(w * 0.5, h * 0.5);
-  const k = h / 211;
-  c.scale(k, k);
-  bloom(c, 0, 0, 148, contest ? '#63bdfd' : '#fb8ddb', 0.75);
-  for (let j = 0; j < 12; j++) {
-    const a = (TAU * j) / 12;
-    const x = Math.sin(a) * 142,
-      y = Math.cos(a) * 76;
-    if (j % 6 !== 0) glint(c, x, y, j % 2 ? 9 : 5, j % 2 ? white : '#ffdd77');
-  }
-  mascot(c, 0, 2, 212, contest ? 'grad' : chapterClothes[age], prop, age);
-  c.restore();
-}
 export function workMark(canvas, job) {
   canvas.width = 162;
   canvas.height = 162;

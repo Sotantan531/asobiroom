@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { canCompare, follow, differences } from './life-jackpot/alternate.js';
-import { JOBS } from './life-jackpot/catalog.js';
+import { JOBS, EXAM_CONFIG } from './life-jackpot/catalog.js';
+import { admission } from './life-jackpot/admission.js';
 import { life, preview } from './serve.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const { url, server } = await preview();
@@ -104,8 +105,18 @@ try {
         await p.waitForFunction(() => !window.AsobiRoom.clock.paused);
       }
       if (phase === 'fork') await click('#forkoptions button');
-      else if (phase === 'examSelect') await click('#examChoices button');
-      else if (phase === 'spin') await click('#instant');
+      else if (phase === 'examSelect') {
+        const state = await saved('continue');
+        const odds = admission(EXAM_CONFIG[state.life.application], state.stats, state.index + 1);
+        assert.deepEqual(
+          await p.locator('#examChoices .likelihood').allTextContents(),
+          odds.map((x) => '合格率' + x.label),
+        );
+        const id = '#examChoices button';
+        await p.locator(id).nth(2).focus();
+        assert.deepEqual(await saved('continue'), state);
+        await click(id);
+      } else if (phase === 'spin') await click('#instant');
       else await click('#spin');
       if (phase === 'spin' || phase.endsWith('Spin')) await wait(...phaseNames);
       else await p.waitForFunction((prev) => document.body.dataset.phase !== prev, phase);

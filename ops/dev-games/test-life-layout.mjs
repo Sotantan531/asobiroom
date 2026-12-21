@@ -54,6 +54,36 @@ function scan() {
   }
   if (el('reels').offsetWidth && el('reels').offsetHeight < 148)
     errors.push(['small reels', el('reels').offsetHeight]);
+  if (['fork', 'examSelect'].includes(document.body.dataset.phase)) {
+    const sky = el('moment');
+    if (
+      !sky ||
+      sky.width * sky.height > 372000 ||
+      (innerWidth === 390 && innerHeight === 844 && sky.clientHeight < 88)
+    )
+      errors.push(['choice illustration', sky?.width, sky?.height, sky?.clientHeight]);
+    for (const b of document.querySelectorAll('.arena .forkchoice')) {
+      if (b.offsetWidth && b.offsetHeight < 44) errors.push(['short target', b.textContent, b.offsetHeight]);
+    }
+    if (document.body.dataset.phase === 'examSelect') {
+      const options = el('examChoices').querySelectorAll('.likelihood');
+      if (options.length !== 3) errors.push(['missing pass rates']);
+      for (const chip of options) {
+        const b = chip.parentNode,
+          bounds = b.getBoundingClientRect();
+        const label = chip.getBoundingClientRect();
+        if (
+          label.left < b.querySelector('span').getBoundingClientRect().right ||
+          label.bottom > bounds.bottom ||
+          label.right > bounds.right ||
+          label.top < bounds.top ||
+          chip.scrollWidth - chip.clientWidth > 1 ||
+          b.offsetHeight < 44
+        )
+          errors.push(['exam choice', chip.textContent, b.offsetHeight]);
+      }
+    }
+  }
   if (document.body.dataset.phase === 'jobReady') {
     const letter = el('envelope');
     if (letter.clientHeight < 44 || letter.clientWidth < 120)
@@ -165,10 +195,17 @@ try {
     else if (part === 'fork') await click('#forkoptions button');
     else if (part === 'examSelect') await click('#examChoices button');
     else if (part === 'spin') await click('#instant');
-    else await click('#spin');
-    if (part === 'spin' || part.endsWith('Spin'))
-      await p.waitForFunction(() => /result$/i.test(document.body.dataset.phase));
-    else await p.waitForFunction((last) => document.body.dataset.phase !== last, part);
+    // Waiting for an actionable button can cross the end of a 450 ms
+    // reduced-motion animation. A tap then advances past the result.
+    // Let the short events finish naturally, and explicitly test the reel skip.
+    else if (!part.endsWith('Spin')) await click('#spin');
+    try {
+      if (part === 'spin' || part.endsWith('Spin'))
+        await p.waitForFunction(() => /result$/i.test(document.body.dataset.phase));
+      else await p.waitForFunction((last) => document.body.dataset.phase !== last, part);
+    } catch (cause) {
+      throw new Error(`step ${q} from ${part}, now ${await phase()}, issues ${JSON.stringify(errors)}`, { cause });
+    }
   }
   for (const key of [
     'intro',
@@ -176,6 +213,7 @@ try {
     'spin',
     'result',
     'fork',
+    'examSelect',
     'examReady',
     'examResult',
     'battleResult',

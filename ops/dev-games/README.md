@@ -39,6 +39,16 @@
 - `prospects.js` と図鑑は同じ抽選区間を使います。開封前には未発見の職業を引く確率を、結果には決まった職業の確率と判定対象の能力を表示します。演出一覧の指定再生には確率を出しません。
 - `test-life-career.mjs` は実際のプレイから再開データを作り、タッチとマウス、キーボード、途中のポーズ、画面回転、再読み込みを検査します。`test-life-traveler.mjs` は衣装の対応と、演出で抽選が進まないことを検査します。
 
+### 自分で選ぶ進路
+
+[18歳の進路選択](screens/life-fork8.webp)では、各選択肢の色と印が頭上の飾りに対応します。マウスを載せるかキーボードでフォーカスを移すと、主人公がその方向を見て手元の印が変わります。スマホでは1回のタップで決定します。
+
+[志望校選択の実画面](screens/life-examSelect6.webp)では、各校の合格点の横に今の能力での合格率を表示します。高校・大学・専門学校・専門資格課程の4入試が対象です。
+
+- `admission.js` は3教科または5教科で取り得る点数ごとの件数を足し合わせます。同じブーストが全科目にかかるので、ブースト別に合否を数えてから、発生割合で合成します。抽選前に計算し、その後の乱数やセーブ済みの結果には触れません。
+- 0%と100%はその結果が確定する場合のみです。わずかな差は「0.1%未満」「99.9%超」と表示します。実力の目安には通常の出目の中央付近を使用します。
+- `test-life-admission.mjs` は独立した組み合わせ集計で結果を照合します。`test-life-layout.mjs` は確率の表示と選択肢の高さも確認します。
+
 ### 星あかりの港
 
 職業図鑑の「星あかりの港」か、就職後の「港に灯す」（発見済みの職業は「港の灯り」）から開けます。21か所の建物に100職分の灯りがあります。島をタップして仕事を選ぶと、目標の設定や変更ができます。画面をドラッグ、ピンチするか、拡大ボタンと矢印で移動できます。[40職を集めた例](screens/life-harbor-print.webp)のような記念画像を1680×1770のPNGで端末内に保存できます。
@@ -86,6 +96,7 @@ node ops/dev-games/serve.mjs
 
 ```sh
 node ops/dev-games/test-lifeodds.mjs
+node ops/dev-games/test-life-admission.mjs
 node ops/dev-games/test-life-motion.mjs
 node ops/dev-games/test-life-sweep.mjs
 node ops/dev-games/test-life-meter.mjs
@@ -104,7 +115,7 @@ CHROMIUM=/usr/bin/chromium node ops/dev-games/test-life-movie.mjs
 CHECK_MOVIE=1 CHROMIUM=/usr/bin/chromium node ops/dev-games/test-life-movie.mjs
 ```
 
-最初の6本は Node.js だけで動作します。7本目以降は検証用の Playwright と Chromium を使い、一時ポートを開いて終了時に閉じます。Playwright 同梱のブラウザを使う場合は `CHROMIUM` の指定を省けます。ゲームの配信に追加ライブラリは必要ありません。
+`CHROMIUM` のある行は検証用の Playwright と Chromium を使い、一時ポートを開いて終了時に閉じます。他は Node.js だけで動作します。Playwright 同梱のブラウザを使う場合は `CHROMIUM` の指定を省けます。ゲームの配信に追加ライブラリは必要ありません。
 
 ### 記録の扱い
 

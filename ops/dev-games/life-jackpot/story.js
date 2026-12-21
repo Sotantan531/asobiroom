@@ -157,7 +157,9 @@ export function preview(job, ids) {
 export function forkIcon(name) {
   if (name.includes('スポーツ')) return 'ring';
   if (name.includes('交流')) return 'chat';
-  if (name.includes('創作') || name.includes('ものづくり')) return 'pen';
+  if (name.includes('ものづくり')) return 'hammer';
+  if (name.includes('創作')) return 'pen';
+  if (name.includes('専門学校') || name.includes('勉強')) return 'book';
   if (name.includes('挑む')) return 'bolt';
   if (name.includes('中学') || name.includes('進学') || name.includes('卒業')) return 'school';
   if (name.includes('資格')) return 'scholar';

@@ -8,7 +8,8 @@ import { harbor } from './town.js';
 import { keepsake } from './foil.js';
 import { memories } from './replay.js';
 import { theatre } from './theatre.js';
-import { vignette } from './stars.js';
+import { crossroads } from './crossroads.js';
+import { admission } from './admission.js';
 import {
   STAGES,
   labels,
@@ -48,18 +49,7 @@ import { createReels } from './reels.js';
 import { score } from './music.js';
 import { effects } from './effects.js';
 import { journal as createJournal } from './store.js';
-import {
-  stageIcons,
-  stagePrompt,
-  story,
-  ageOf,
-  number,
-  goalHint,
-  total,
-  preview,
-  forkIcon,
-  maxIndex,
-} from './story.js';
+import { stagePrompt, story, ageOf, number, goalHint, total, preview, forkIcon, maxIndex } from './story.js';
 import { iconElement, symbols } from './paint.js';
 import { collection, make, statsList, paintEnd } from './collection.js';
 
@@ -82,6 +72,7 @@ const actor = companion($('traveler'), clock, reduced);
 const city = skyline($('sky'), clock);
 const marquee = attract(clock, reduced);
 const six = (value) => Array(6).fill(value);
+const routes = crossroads(clock, reduced);
 const jobReel = careerDrum($('jobCanvas'));
 const mail = invitation({
   button: $('envelope'),
@@ -246,6 +237,7 @@ function present() {
   $('intro').hidden = phase !== 'intro';
   $('game').hidden = !playing;
   $('ending').hidden = phase !== 'ending';
+  if (!choosing) routes.stop();
   if (!playing) replay.stamp(null);
   $('game').dataset.view = growing ? 'normal' : job ? 'job' : exam ? 'exam' : battle ? 'battle' : 'fork';
   $('game').dataset.choice = String(choosing);
@@ -336,16 +328,8 @@ function present() {
     $('odds').lastChild.textContent = job ? '就職確率' : '確率';
     updateEdu();
     showStats();
-    $('moment')?.remove();
     if (choosing) {
-      const target = $(exam ? 'examPanel' : 'fork'),
-        image = make('canvas', 'moment');
-      image.width = 860;
-      image.height = 265;
-      image.id = 'moment';
-      image.setAttribute('aria-hidden', 'true');
-      target.prepend(image);
-      vignette(image, index, stageIcons[index], exam);
+      routes.offer($(exam ? 'examPanel' : 'fork'), $(exam ? 'examChoices' : 'forkoptions'), index, exam);
     }
     $('earned')?.remove();
     if (phase === 'jobResult') {
@@ -465,7 +449,11 @@ function jobTicket(job) {
 function examHint(cfg) {
   $('examHint')?.remove();
   const approx = cfg.subjects.reduce((s, title) => s + examPoints(title, stats, index + 1, 500), 0);
-  const p = make('p', 'examHint', '今の実力の目安は ' + approx + ' 点。運と当日の出来で上下します。');
+  const p = make(
+    'p',
+    'examHint',
+    VIEWER ? '試験の演出を体験できます。' : '今の実力は約' + approx + '点。合格率は当日の運とブースト込み。',
+  );
   p.id = 'examHint';
   $('examTitle').after(p);
 }
@@ -561,7 +549,8 @@ function forkView(s) {
       n.prepend(iconElement(symbols[i]));
       detail.append(n);
     }
-    b.append(iconElement(forkIcon(name)), title, detail, iconElement('next'));
+    b.dataset.icon = forkIcon(name);
+    b.append(iconElement(b.dataset.icon), title, detail, iconElement('next'));
     b.onclick = () => {
       if (phase !== 'fork') return;
       const age = STAGES[index][0];
@@ -849,6 +838,7 @@ function openExam() {
   $('examTitle').textContent = cfg.name + ' · 志望校選択';
   $('examChoices').replaceChildren();
   examHint(cfg);
+  const rates = VIEWER ? null : admission(cfg, stats, index + 1);
   cfg.schools.forEach(([name, line], i) => {
     const b = document.createElement('button'),
       title = document.createElement('b'),
@@ -856,7 +846,16 @@ function openExam() {
     b.className = 'forkchoice';
     title.textContent = name;
     sub.textContent = line + ' / ' + cfg.subjects.length * 100 + ' 点以上で合格' + (i === 2 ? ' · 高難度' : '');
-    b.append(iconElement('school'), title, sub, iconElement('next'));
+    b.dataset.icon = ['book', 'school', 'scholar'][i];
+    b.append(iconElement(b.dataset.icon), title, sub);
+    if (rates) {
+      const { label, fraction } = rates[i];
+      const chip = make('strong', 'likelihood', label);
+      chip.prepend(make('small', '', '合格率'));
+      b.style.setProperty('--pass-rate', 100 * fraction + '%');
+      b.append(chip);
+    }
+    b.append(iconElement('next'));
     b.onclick = () => {
       if (phase !== 'examSelect') return;
       audio.chord('exam');
