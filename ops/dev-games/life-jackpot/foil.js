@@ -1,4 +1,5 @@
 // Transform only the printed face. The target never shifts underneath a finger.
+import { marker } from './card.js';
 import { colors } from './catalog.js';
 import { maxIndex } from './story.js';
 export function keepsake(element, clock, reduced) {
@@ -29,7 +30,7 @@ export function keepsake(element, clock, reduced) {
   function light(index, log) {
     if (reduced || clock.paused || !element.offsetWidth || !log[index]) return;
     const ink = colors[maxIndex(log[index].v)];
-    indicator.style.left = (86 + 66.1 * index) / 9 + '%';
+    indicator.style.left = marker(index) + '%';
     indicator.style.color = ink;
     lamp?.cancel();
     lamp = indicator.animate?.(

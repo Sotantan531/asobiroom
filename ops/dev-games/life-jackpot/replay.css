@@ -1,5 +1,6 @@
 /* Full-height story playback, from the ending card and from the album. */
 #ticket {
+  width: 100%;
   display: block;
   position: relative;
   align-self: center;
@@ -1111,4 +1112,211 @@
   .filmAwards {
     padding-block: 1px;
   }
+}
+
+/* A live window above the print and a keyboard on the twelve existing
+   jewels. Nothing here is composited into the downloadable card. */
+#sleeve {
+  position: relative;
+  min-width: 0;
+  container-type: inline-size;
+  line-height: 1;
+  --note: #ffe68f;
+  --mark: 9.556%;
+}
+#melodyLine {
+  display: block;
+  position: absolute;
+  bottom: 9.72%;
+  height: max(19px, 7.6%);
+  left: 5.88%;
+  width: 88.15%;
+  padding: 0;
+  border: 0;
+  margin: 0;
+  -webkit-appearance: none;
+  appearance: none;
+  background: none;
+  touch-action: pan-y pinch-zoom;
+  border-radius: 18px;
+  cursor: ew-resize;
+}
+#melodyLine::-webkit-slider-thumb {
+  appearance: none;
+  height: 18px;
+  width: 8.33%;
+  border: none;
+  background: none;
+}
+#melodyLine::-moz-range-thumb {
+  height: 18px;
+  width: 8.33%;
+  background: none;
+  border: none;
+}
+#melodyLine::-moz-range-track {
+  border: none;
+  background: none;
+}
+#melodyLine:focus-visible {
+  outline: none;
+}
+#sleeve:has(#melodyLine:focus-visible)::before {
+  content: '';
+  position: absolute;
+  left: 5%;
+  top: 87.93%;
+  width: 90%;
+  height: 6.2cqw;
+  outline: 1px solid #aefdff;
+  border-radius: 99px;
+  box-shadow: 0 0 4px #aefdff88;
+  transform: translateY(-50%);
+  z-index: 1;
+  pointer-events: none;
+}
+#sleeve[data-note]::after,
+#sleeve:has(#melodyLine:focus-visible)::after {
+  content: '';
+  position: absolute;
+  left: var(--mark);
+  top: 87.93%;
+  width: 5.6%;
+  aspect-ratio: 1;
+  background: radial-gradient(circle, #fff 6%, var(--note) 28%, #182951 55%, transparent 58%);
+  border-radius: 50%;
+  color: var(--note);
+  border: 1px solid currentColor;
+  box-shadow: 0 0 8px currentColor;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+#melodyPlay {
+  position: absolute;
+  left: 5.7%;
+  bottom: 0;
+  height: 9.72%;
+  width: 40%;
+  display: flex;
+  gap: 0.23em;
+  border: 0;
+  align-items: center;
+  justify-content: center;
+  color: #ffedaf;
+  background: none;
+  font-size: clamp(8px, 3.8cqw, 22px);
+  padding: 0 0 3.88cqw;
+  line-height: 1;
+  border-radius: 12cqw;
+  white-space: nowrap;
+  touch-action: pan-y pinch-zoom;
+  isolation: isolate;
+}
+#melodyPlay::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 29%;
+  z-index: -1;
+  border: 1px solid #ffcf67b8;
+  background: linear-gradient(#452365, #231845);
+  border-radius: 99px;
+}
+#melodyPlay span:first-child {
+  font-size: 1.2em;
+  color: #ffcb56;
+}
+#melodyPlay[aria-pressed='true'] span:first-child {
+  width: 0.62em;
+  height: 0.62em;
+  background: currentColor;
+  border-radius: 0.1em;
+}
+#melodyPlay:hover,
+#melodyPlay:focus-visible {
+  filter: brightness(1.23);
+}
+#melodyPlay[aria-pressed='true'] {
+  color: white;
+}
+#melodyPlay[aria-pressed='true']::before {
+  border-color: var(--note);
+  background: linear-gradient(#a8285d, #66205b);
+}
+#ticket .watchTag > span {
+  margin-right: -0.34em;
+}
+@container (max-width:228px) {
+  #ticket .watchTag > span,
+  #melodyPlay span:last-child {
+    display: none;
+  }
+  #ticket .watchTag,
+  #melodyPlay {
+    font-size: clamp(8px, 5.25cqw, 11.7px);
+    gap: 0.13em;
+  }
+  #melodyPlay::after {
+    content: '演奏';
+  }
+  #melodyPlay[aria-pressed='true']::after {
+    content: '停止';
+  }
+}
+#cardMemory {
+  display: block;
+  position: absolute;
+  inset: 2.7% 3.56% auto;
+  height: 48.4%;
+  overflow: hidden;
+  border-radius: 3cqw;
+  background: #100f34;
+  box-shadow: inset 0 0 0 1px var(--note);
+}
+#cardMemory #melodyPicture {
+  position: absolute;
+  display: block;
+  width: 100%;
+  max-width: none;
+  height: 82.4%;
+  margin: 0;
+  inset: 0 0 auto;
+}
+#melodyEvent,
+#cardMemory b {
+  display: flex;
+  position: absolute;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  white-space: nowrap;
+  border: 1px solid var(--note);
+  border-radius: 8cqw;
+  color: #fffce8;
+  text-shadow: 0 0.12em 0.18em #0c0826;
+  letter-spacing: 0;
+  padding: 0 3.2%;
+  font-size: 4.42cqw;
+  height: 17.6%;
+  background: #111332ee;
+}
+#melodyAge {
+  top: 4.5%;
+  left: 3.3%;
+}
+#cardMemory #melodyLead {
+  top: 4.5%;
+  right: 3.3%;
+  color: var(--note);
+}
+#melodyEvent {
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 20.9%;
+  font-size: 5.6cqw;
+  border-radius: 3cqw;
+  background: linear-gradient(#4a4781, #1d2350, #131638);
+}
+#sleeve[data-note] #ticket .print {
+  transform: none;
 }

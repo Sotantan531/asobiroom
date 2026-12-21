@@ -72,12 +72,16 @@ export function projector(clock, reduced) {
   }
   return {
     stop,
+    dispose() {
+      stop();
+      still.width = still.height = 1;
+    },
     career(target, job, settled) {
       load(target, picture(12, null, job));
       play(settled ? 0.4 * beat : 0, settled ? 0 : 2.3 * beat);
     },
-    thumbnail(entry, index, settled = false) {
-      load(stamp, picture(index, entry));
+    thumbnail(entry, index, settled = false, target = stamp) {
+      load(target, picture(index, entry));
       play(settled ? 2.38 * beat : 0, 2.38 * beat);
     },
     show(scene, autoplay) {

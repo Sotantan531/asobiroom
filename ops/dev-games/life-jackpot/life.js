@@ -7,6 +7,7 @@ import { bookmark, tokenFor, chapterLights } from './bookmark.js';
 import { constellation } from './constellation.js';
 import { harbor } from './town.js';
 import { keepsake } from './foil.js';
+import { musicBox } from './musicbox.js';
 import { memories } from './replay.js';
 import { theatre } from './theatre.js';
 import { crossroads } from './crossroads.js';
@@ -153,7 +154,9 @@ const reels = createReels({
   }),
 });
 const souvenir = keepsake($('ticket'), clock, reduced);
+const melody = musicBox(clock, audio, reduced, souvenir);
 function restoreSong() {
+  melody.setup(log);
   souvenir.reveal();
   audio.scene('ending', 12, false, log, (i) => souvenir.light(i, log));
 }
@@ -288,7 +291,10 @@ function present() {
     restoreSong();
     if (!VIEWER) atlas.indicate(cardData());
   } else {
-    if (phase === 'intro' || phase === 'ready') souvenir.reset();
+    if (phase === 'intro' || phase === 'ready') {
+      melody.close();
+      souvenir.reset();
+    }
     audio.scene(phase, index, feverActive && growing && !spinning);
   }
   if (playing) {

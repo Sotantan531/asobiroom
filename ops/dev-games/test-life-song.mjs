@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { marker } from './life-jackpot/card.js';
+import { melodyKey, strum } from './life-jackpot/musicbox.js';
 import { lifeScore, span, stepSeconds } from './life-jackpot/song.js';
 import { locations } from './life-jackpot/postcard.js';
 import { frames, picture } from './life-jackpot/picture.js';
@@ -6,6 +8,18 @@ import { icons } from './life-jackpot/paint.js';
 import { STAGES, JOBS } from './life-jackpot/catalog.js';
 import { wardrobes } from './life-jackpot/stars.js';
 
+const positions = Array.from({ length: 12 }, (_, i) => marker(i) / 100);
+for (const [i, x] of positions.entries()) {
+  assert.equal(melodyKey(x), i);
+  for (const dx of [-0.041, 0, 0.041]) assert.equal(melodyKey(x + dx, i), i);
+  for (const [j, y] of positions.entries()) {
+    const direction = i <= j ? 1 : -1;
+    const trace = Array.from({ length: 1 + Math.abs(i - j) }, (_, n) => i + n * direction);
+    assert.deepEqual([i, ...strum(melodyKey(x), melodyKey(y))], trace);
+  }
+}
+assert.equal(melodyKey(-1), 0);
+assert.equal(melodyKey(2), 11);
 assert.equal(wardrobes.length, JOBS.length);
 assert.equal(locations.length, JOBS.length);
 assert.equal(new Set(locations).size, 21);

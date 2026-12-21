@@ -29,6 +29,7 @@
             '「回す」から指を離さずにリールまで滑らせると、そのまま6つをなぞれる。タップ、PCの数字キー1～6、自動停止でも出目は同じ。',
             '進路を選ぶと、表示された能力の抽選が強化される。入試や大会に挑み、全12回の成長を経て最後に職業を引こう。',
             'スピン後の絵をタップすると、ここまでの人生を再生できる。就職後は人生カードから絵日記を保存しよう。',
+            'カード下の12個の色点をなぞって演奏。伸びた能力で音が変わる。「♪ なぞって演奏」を押すと12音を順に聴ける。',
             '結果の「もしもの人生」で選び直すと、同じ運で別の未来を試せる。金色の印は違いが生まれた年齢。図鑑や記録には影響しない。',
           ],
           [
@@ -226,13 +227,31 @@
       </section>
       <section id="ending" hidden>
         <div class="finishLayout">
-          <button id="ticket" type="button" aria-label="あなたの人生カード。人生リプレイを見る">
-            <span class="print"
-              ><canvas id="keepsake" aria-label="あなたの人生カード"></canvas>
-              <span class="overprint" aria-hidden="true"><i class="sheen"></i><i class="noteLight"></i></span>
-              <span class="watchTag" data-icon="watch">人生リプレイ</span></span
-            >
-          </button>
+          <div id="sleeve">
+            <button id="ticket" type="button" aria-label="あなたの人生カード。人生リプレイを見る">
+              <span class="print"
+                ><canvas id="keepsake" aria-label="あなたの人生カード"></canvas>
+                <span id="cardMemory" aria-hidden="true" hidden>
+                  <canvas id="melodyPicture"></canvas><b id="melodyAge"></b><b id="melodyLead"></b>
+                  <span id="melodyEvent"></span>
+                </span>
+                <span class="overprint" aria-hidden="true"><i class="sheen"></i><i class="noteLight"></i></span>
+                <span class="watchTag" data-icon="watch"><span>人生</span>リプレイ</span></span
+              >
+            </button>
+            <input
+              type="range"
+              id="melodyLine"
+              min="0"
+              max="11"
+              value="0"
+              step="1"
+              aria-label="12音のメロディー。なぞるか左右キーで演奏"
+            />
+            <button type="button" id="melodyPlay" aria-label="12音のメロディーを聴く" aria-pressed="false">
+              <span aria-hidden="true">♪</span><span>なぞって演奏</span>
+            </button>
+          </div>
           <div class="recap">
             <p class="kicker" id="congrats">YOUR LIFE STORY</p>
             <h1 id="title"></h1>

@@ -129,14 +129,48 @@ try {
               b.getChannelData(1).some((x) => Math.abs(x) > 1e-7),
           ]);
         }
-        return { stats, quiet };
+        // End a note midway through its exponential decay. Stopping must
+        // not revive it at attack level. Also cancel an attack still inside
+        // the lookahead, before any sample is rendered.
+        const cuts = [];
+        levels.effects = 100;
+        levels.muted = false;
+        for (const when of [0, 0.32]) {
+          const ac = new OfflineAudioContext(1, sampleRate, sampleRate);
+          window.AudioContext = class {
+            constructor() {
+              return ac;
+            }
+          };
+          const audio = score(room, clock);
+          audio.unlock();
+          audio.scene('result', 0);
+          audio.tone(440, 0.64, 0.12, when ? 0 : 0.012);
+          if (!when) audio.silence();
+          const atCut = when && ac.suspend(when);
+          const rendered = ac.startRendering();
+          if (when) {
+            await atCut;
+            audio.silence();
+            await ac.resume();
+          }
+          const arr = (await rendered).getChannelData(0);
+          const peak = (a, b) =>
+            arr.subarray(a * sampleRate, b * sampleRate).reduce((m, s) => Math.max(m, Math.abs(s)), 0);
+          cuts.push({ before: peak(0.3, 0.32), after: peak(when, 0.42), tail: peak(0.42, 0.92) });
+        }
+        return { stats, quiet, cuts };
       } finally {
         window.AudioContext = source;
       }
     },
     { rows: cues, stepSeconds },
   );
-  const { stats, quiet } = result;
+  const { stats, quiet, cuts } = result;
+  assert.equal(cuts[0].after, 0, JSON.stringify(cuts));
+  assert(cuts[1].before > 0 && cuts[1].after <= cuts[1].before * 1.01, JSON.stringify(cuts));
+  for (const { tail } of cuts) assert(tail < 1e-7);
+  console.log('PASS two stops, 48 kHz', JSON.stringify(cuts));
   if (process.env.AUDIO_DETAIL)
     for (const r of stats)
       console.log(r.id, r.peak.toFixed(2), r.rms.toFixed(2), r.onset.toFixed(3), r.duration.toFixed(2));

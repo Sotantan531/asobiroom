@@ -31,12 +31,15 @@ export function bestMoment(row) {
   const e = row.log.reduce((r, e) => (total(e.v) > total(r.v) ? e : r), row.log[0]);
   return e.age + '歳　' + e.stage + 'で合計 +' + total(e.v);
 }
+export const cardWidth = 900;
+export const jewelX = (index) => 86 + 66.1 * index;
+export const marker = (index) => (100 * jewelX(index)) / cardWidth;
 export function card(canvas, row) {
   const { stats, log } = row;
   const job = JOBS[row.jobId - 1],
     tier = RARITIES.indexOf(job.rarity),
     trim = RC[tier];
-  const W = 900,
+  const W = cardWidth,
     H = 1160;
   if (canvas.width !== W || canvas.height !== H) {
     canvas.width = W;
@@ -106,7 +109,7 @@ export function card(canvas, row) {
   line(c, 60, 1020, 840, 1020, '#9093c7', 2);
   for (let i = 0; i < 12; i++) {
     const e = log[i],
-      x = 86 + i * 66.1;
+      x = jewelX(i);
     const color = e?.v ? colors[maxIndex(e.v)] : gold;
     orb(c, x, 1020, 15, navy);
     orb(c, x, 1020, 10, color, ivory, 2);

@@ -114,6 +114,11 @@ try {
     const album = await saved('album');
     assert.equal(album.length, 1);
     assert.equal(album[0].log.length, 12);
+    await tap('#melodyPlay');
+    await p.locator('#cardMemory').waitFor();
+    await p.waitForFunction(() => document.getElementById('melodyLine').value === '1');
+    await tap('#melodyPlay');
+    assert(await p.isHidden('#cardMemory'));
     await tap('#ticket');
     await tap('#toMovie');
     await p.waitForSelector('#previewFilm:enabled');

@@ -574,7 +574,7 @@
   width: min(1080px, 95vw, 148dvh);
   gap: clamp(16px, 3.7vw, 65px);
 }
-#ticket {
+#sleeve {
   width: min(100%, 66dvh);
   margin: auto;
   transform-origin: 50% 50%;
@@ -591,7 +591,7 @@
     opacity: 1;
   }
 }
-#ticket canvas {
+#ticket #keepsake {
   aspect-ratio: 45/58;
   height: auto;
   width: 100%;
@@ -610,7 +610,8 @@
 #title {
   font-weight: 950;
   font-size: clamp(22px, 4.56dvh, 47px);
-  line-height: 1.3;
+  line-height: 1.45;
+  margin-block: -0.075em;
   text-wrap: balance;
   text-shadow: var(--engraved);
 }
@@ -681,7 +682,7 @@
     gap: 10px;
     min-width: 0;
   }
-  #ticket {
+  #sleeve {
     width: min(88%, 38dvh);
   }
   .recap {
@@ -716,7 +717,7 @@
   }
 }
 @media (max-height: 800px) and (max-aspect-ratio: 11/10) {
-  #ticket {
+  #sleeve {
     width: min(89%, 34dvh);
   }
   .recap {
@@ -744,7 +745,7 @@
   }
 }
 @media (max-height: 590px) and (max-aspect-ratio: 11/10) {
-  #ticket {
+  #sleeve {
     width: min(89%, 30.75dvh);
   }
   .recap {
@@ -785,7 +786,7 @@
   .recap .primary {
     min-height: 45px;
   }
-  #ticket {
+  #sleeve {
     width: min(100%, 60dvh);
   }
   #toTitle {
@@ -820,7 +821,7 @@
   .recap .primary {
     min-height: 40px;
   }
-  #ticket {
+  #sleeve {
     width: min(100%, 56dvh);
   }
   #congrats {
@@ -832,17 +833,17 @@
 }
 
 @media (max-aspect-ratio: 11/10) {
-  #ending:has(#sharestatus:not(:empty)) #ticket {
+  #ending:has(#sharestatus:not(:empty)) #sleeve {
     width: min(81%, 35dvh);
   }
 }
 @media (max-aspect-ratio: 11/10) and (max-height: 800px) {
-  #ending:has(#sharestatus:not(:empty)) #ticket {
+  #ending:has(#sharestatus:not(:empty)) #sleeve {
     width: min(81%, 31dvh);
   }
 }
 @media (max-aspect-ratio: 11/10) and (max-height: 610px) {
-  #ending:has(#sharestatus:not(:empty)) #ticket {
+  #ending:has(#sharestatus:not(:empty)) #sleeve {
     width: min(81%, 27.5dvh);
   }
 }

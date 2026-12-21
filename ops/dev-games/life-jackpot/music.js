@@ -147,13 +147,15 @@ export function score(room, clock) {
   }
   function env(source, chain, to, t, d, amount, attack = 0.005, send = null, filter = null) {
     const a = ac.createGain();
+    // A cancelled future attack must not expose the default unity gain.
+    a.gain.value = 0;
     a.gain.setValueAtTime(0.00001, t);
     a.gain.linearRampToValueAtTime(amount, t + Math.min(d * 0.33, attack));
     a.gain.exponentialRampToValueAtTime(0.00001, t + d);
     chain.connect(a);
     a.connect(to);
     if (send) a.connect(send);
-    const v = { source, bus: to, a };
+    const v = { source, bus: to, a, start: t, cancelled: false };
     voices.add(v);
     source.onended = () => {
       voices.delete(v);
@@ -164,8 +166,12 @@ export function score(room, clock) {
     source.start(t);
     source.stop(t + d + 0.012);
   }
+  function audible(to) {
+    const levels = room?.levels;
+    return !levels?.muted && levels?.master !== 0 && levels?.[to === music ? 'music' : 'effects'] !== 0;
+  }
   function note(to, pitch, d, amount, t, type = 'sine', bend = pitch, send = null, attack = 0.005) {
-    if (voices.size > 112 || !Number.isFinite(pitch) || !pitch) return;
+    if (voices.size > 112 || !Number.isFinite(pitch) || !pitch || !audible(to)) return;
     const o = ac.createOscillator();
     if (typeof type === 'string') o.type = type;
     else o.setPeriodicWave(type);
@@ -174,7 +180,7 @@ export function score(room, clock) {
     env(o, o, to, t, d, amount, attack, send);
   }
   function dust(to, t, f, d, vol, q = 0.8, attack = 0.002) {
-    if (voices.size > 112) return;
+    if (voices.size > 112 || !audible(to)) return;
     const s = ac.createBufferSource(),
       filter = ac.createBiquadFilter();
     filter.type = 'bandpass';
@@ -193,11 +199,26 @@ export function score(room, clock) {
     for (const v of voices) {
       if (pictureOnly && !wings.includes(v.bus)) continue;
       if (backingOnly ? v.bus !== music : !all && v.bus === music) continue;
+      if (v.cancelled) continue;
+      v.cancelled = true;
       const param = v.a.gain;
-      param.cancelScheduledValues(t);
-      param.setTargetAtTime(0.00001, t, 0.006);
+      const future = t <= v.start;
+      if (future) {
+        param.cancelScheduledValues(t);
+        param.setValueAtTime(0, t);
+      } else {
+        // Cancelling an exponential ramp alone brings a decaying note
+        // back to its attack level. Fade from its actual amplitude.
+        if (param.cancelAndHoldAtTime) param.cancelAndHoldAtTime(t);
+        else {
+          const level = param.value;
+          param.cancelScheduledValues(t);
+          param.setValueAtTime(level, t);
+        }
+        param.setTargetAtTime(0, t, 0.004);
+      }
       try {
-        v.source.stop(t + 0.024);
+        v.source.stop(future ? t : t + 0.024);
       } catch {}
     }
   }
@@ -363,7 +384,7 @@ export function score(room, clock) {
   }
   // The idle title, a silent mix and the jackpot freeze need no periodic wake-ups.
   function syncTransport() {
-    if (!ac || !enabled || quiet || holding || room?.levels.muted || room?.levels.music === 0) {
+    if (!ac || !enabled || quiet || holding || !audible(music)) {
       clearLight();
       if (transport) clock.clearInterval(transport);
       transport = 0;
@@ -375,7 +396,13 @@ export function score(room, clock) {
     }
     pump();
   }
-  document.addEventListener('asobi:mix', syncTransport);
+  document.addEventListener('asobi:mix', () => {
+    if (ac) {
+      if (!audible(fx)) silence();
+      if (!audible(music)) silence(false, true);
+    }
+    syncTransport();
+  });
   function pump() {
     if (!transport || !live() || ac.state !== 'running') return;
     const t = ac.currentTime;
@@ -706,6 +733,45 @@ export function score(room, clock) {
     src.start(start, position);
     return () => (sample?.src === src && ac.state === 'running' ? position + ac.currentTime - start : null);
   }
+  // Play the first note from each recorded bar. Pause the band just once.
+  // A replay may take over while a finger is held. Only the original score
+  // can be resumed, so a stale pointer-up never moves the new playhead.
+  function instrument() {
+    const source = sheet;
+    if (!source || mode !== 'ending') return null;
+    unlock();
+    seek(0, 0, true);
+    const sameSong = () => source === sheet && holding;
+    let previous = -Infinity;
+    function pluckKey(i, solo) {
+      if (!sameSong() || !live()) return;
+      if (!audible(solo ? music : fx)) return;
+      const first = source.ticks[source.starts[i]];
+      if (!first?.pitch) return;
+      const t = ac.currentTime;
+      const f = hz(first.pitch);
+      const rapid = t - previous < 0.084;
+      const out = solo ? music : fx;
+      const v = solo ? 0.105 : rapid ? 0.044 : 0.075;
+      const duration = rapid ? 0.23 : solo ? 0.75 : 0.53;
+      if (solo) {
+        const [root, ...bed] = progression[i];
+        note(out, hz(root), 0.59, 0.063, t, low);
+        for (const [n, k] of bed.entries())
+          note(out, hz(k), 0.69, 0.018, t + 0.009 * n, keys, hz(k), reverb, 0.016);
+      }
+      note(out, f, duration, v, t, pluck, f, solo ? reverb : hammer, 0.005);
+      note(out, f * 2.002, 0.19, first.bright ? 0.019 : 0.009, t + 0.004, 'sine');
+      if (!rapid) dust(out, t, 2800, 0.034, 0.011, 1.82);
+      previous = t;
+    }
+    return {
+      pluck: pluckKey,
+      resume(bar) {
+        if (sameSong()) seek(bar);
+      },
+    };
+  }
   function toggle() {
     enabled = !enabled;
     if (enabled) unlock();
@@ -720,6 +786,7 @@ export function score(room, clock) {
     audition,
     stopSample,
     endStory,
+    instrument,
     memory,
     scene,
     seek,
