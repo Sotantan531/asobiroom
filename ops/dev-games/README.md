@@ -100,6 +100,12 @@
 - `boosts.js` は進路と有効な特典を既存のルールで集計します。特典同士は重ねても1段階です。`boost-panel.js` は本編の抽選表に基づいて20段階の内訳を表示します。比較のたびに候補を引き直すことはありません。
 - `test-life-boosts.mjs` で出目と重複・失効を検査します。`test-story.mjs` は画面に表示された全候補を切り替え、選択前の記録が保たれることを確認します。
 
+### 100職の図鑑をスクロール
+
+発見済みの職業を集めても、画面の近くにある肖像だけを元の162×162で描きます。絞り込みではボタンを使い回し、詳細から戻ると同じ位置に戻ります。図鑑やアルバムを閉じると、画像、ボタン、スクロールの監視を片付けます。保存中のPNGは別の描画領域で完成させます。
+
+`test-life-gallery.mjs` は100職の発見済みデータを端末内に用意し、スクロールと回転の前後で全肖像を元の絵と比較します。全角数字での検索、キーボード移動、直後の開き直し、閉じた後の解放と記録の不変性も確認します。
+
 ### 目標の職業と進路ガイド
 
 職業図鑑で気になる職業を選び「この職業を目標にする」を押します。職業名がまだ秘密でも、必要な能力と進路は確認できます。ゲーム中は画面の「目標」をタップして、進路ガイドと残りの必要点を開けます。
@@ -226,6 +232,7 @@ CHROMIUM=/usr/bin/chromium node ops/dev-games/test-life-tabs.mjs
 node ops/dev-games/test-life-alternate.mjs
 CHROMIUM=/usr/bin/chromium node ops/dev-games/test-life-touch.mjs
 CHROMIUM=/usr/bin/chromium node ops/dev-games/test-life-layout.mjs
+CHROMIUM=/usr/bin/chromium node ops/dev-games/test-life-gallery.mjs
 CHROMIUM=/usr/bin/chromium node ops/dev-games/test-life-harbor.mjs
 CHECK_PRINT=1 CHROMIUM=/usr/bin/chromium node ops/dev-games/test-story.mjs
 CHROMIUM=/usr/bin/chromium node ops/dev-games/test-life-preview.mjs

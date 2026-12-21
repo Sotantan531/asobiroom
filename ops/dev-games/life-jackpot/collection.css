@@ -151,6 +151,8 @@
   color: #bfccf1;
 }
 .jobTile {
+  /* Keep the row stable when a portrait enters the drawing window. */
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
   position: relative;
   display: grid;

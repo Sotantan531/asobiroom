@@ -1,3 +1,4 @@
+import { portraits } from './portraits.js';
 import { powerPanel } from './boost-panel.js';
 import { downloadPNG } from './print.js';
 import { direction, stations, guidance } from './compass.js';
@@ -231,7 +232,11 @@ export function collection({
   function book() {
     journal.sync();
     onChange();
-    const body = dialog('職業図鑑　' + journal.count + ' / 100', 'jobbook');
+    const cards = new Map();
+    const body = dialog('職業図鑑　' + journal.count + ' / 100', 'jobbook', () => {
+      faces.close();
+      cards.clear();
+    });
     const desc = make(
       'p',
       'fine',
@@ -262,6 +267,7 @@ export function collection({
     );
     filters.append(input, rarity, known);
     const list = make('div', 'cards');
+    const faces = portraits(body, list);
     const counter = make('div', 'counter');
     counter.setAttribute('role', 'status');
     if (!viewer && !['spin', 'jobSpin', 'examSpin', 'battleSpin'].includes(phase())) {
@@ -304,17 +310,18 @@ export function collection({
         list.append(head);
         count += filtered.length;
         for (const j of filtered) {
+          if (cards.has(j.id)) {
+            list.append(cards.get(j.id));
+            continue;
+          }
           const n = journal.book[j.id],
             pinned = journal.pin?.id === j.id;
           const b = make('button', 'jobTile' + (n ? ' open' : '') + (pinned ? ' pinned' : ''));
           b.style.setProperty('--rare', RC[tier]);
           b.dataset.num = j.id;
           b.append(make('small', '', 'No.' + number(j.id)));
-          if (n) {
-            const canvas = make('canvas');
-            workMark(canvas, j);
-            b.append(canvas);
-          } else b.append(iconElement('lock'));
+          if (n) b.append(faces.add(j));
+          else b.append(iconElement('lock'));
           b.append(make('b', '', n ? j.name : '？？？'));
           if (n) b.append(make('span', '', '×' + n));
           if (pinned) b.append(make('em', '', '目標'));
@@ -337,6 +344,7 @@ export function collection({
               } else $('close').focus();
             });
           };
+          cards.set(j.id, b);
           list.append(b);
         }
       }
@@ -348,6 +356,7 @@ export function collection({
         list.append(
           make('p', 'empty', view === 'goal' ? '職業を選んで目標に設定できます。' : '当てはまる職業がありません。'),
         );
+      faces.update();
     }
     input.oninput = () => {
       search = input.value;

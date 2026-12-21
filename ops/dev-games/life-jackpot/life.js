@@ -1806,12 +1806,27 @@ let menu = false,
   hidden = false,
   ownPause = false,
   held = null;
-function dialog(title, kind = '') {
+let disposeSheet = null;
+function clearSheet() {
+  disposeSheet?.();
+  disposeSheet = null;
+  const body = $('dialogbody');
+  // All exports use a separate print canvas. Release the visible copy,
+  // including any album card, as soon as the view changes.
+  for (const canvas of body.querySelectorAll('canvas')) {
+    if (canvas.width > 1 || canvas.height > 1) canvas.width = canvas.height = 1;
+  }
+  body.replaceChildren();
+  body.className = '';
+  body.style.removeProperty('--rare');
+}
+function dialog(title, kind = '', dispose = null) {
   const box = $('dialog');
   $('dialogtitle').textContent = title;
   const out = $('dialogbody');
+  clearSheet();
+  disposeSheet = dispose;
   out.className = kind;
-  out.replaceChildren();
   out.scrollTop = 0;
   if (!box.open) {
     box.showModal();
@@ -1825,11 +1840,15 @@ function tryResume() {
 }
 function closeDialog() {
   if ($('dialog').open) $('dialog').close();
+  if (!$('dialog').open) clearSheet();
   ownPause = false;
   tryResume();
 }
 $('dialog').addEventListener('close', () => {
+  // Native Escape can close the dialog directly. A later close event
+  // must not dispose a new sheet opened by another action.
   if (!$('dialog').open) {
+    clearSheet();
     ownPause = false;
     tryResume();
   }
