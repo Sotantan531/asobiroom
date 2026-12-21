@@ -2225,8 +2225,9 @@ export function game(T, C) {
       time: Math.min(60, Math.max(0, time)),
       winner: phase === 'ended' ? 1 - fallenAt : -1,
 
-      impact: gcImpact,
-      auto: autoDownRemaining > 0,
+      // Older rooms accept only the original snapshot. New rooms advertise
+      // both counters, and can validate automatic drops and the fall pose.
+      ...(gcNet?.hasCounters ? { impact: gcImpact, auto: autoDownRemaining > 0 } : {}),
       bodies: robot.map(bodyRow),
       posts: posts.map((p) => [p.gone ? (p.g.visible ? 1 : 2) : 0, p.b.position.y]),
     };
@@ -2263,6 +2264,9 @@ export function game(T, C) {
       const s = await gcRequest('/room', b, n.token);
       if (gcNet !== n) return;
       n.fail = 0;
+      // An older room can acknowledge the host without echoing the board.
+      // The guest must still receive a usable snapshot before it can move.
+      if (b.type === 'sync' && s.phase === 'playing') n.synced = true;
       if (n.started) tell('#netLive', (s.players?.[1 - n.seat] || '相手') + ' と対戦中');
       gcReceive(s);
     } catch (e) {
@@ -2285,6 +2289,7 @@ export function game(T, C) {
   function gcReceive(s) {
     const n = gcNet;
     if (!n || !s.phase || n.finished) return;
+    n.hasCounters = Number.isSafeInteger(s.serial) && Number.isSafeInteger(s.round);
     n.serial = s.serial;
     n.round = s.round;
     if (s.snapshot) n.synced = true;
@@ -2452,7 +2457,7 @@ export function game(T, C) {
     const n = gcNet;
     if (!n || n.pending || n.action || phase !== 'turn' || side !== n.seat) return;
     n.pending = true;
-    n.action = { kind, i, serial: n.serial, round: n.round };
+    n.action = n.hasCounters ? { kind, i, serial: n.serial, round: n.round } : { kind, i };
     refresh();
     if (!gcNetBusy) gcSchedule(0);
   }

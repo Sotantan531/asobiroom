@@ -151,6 +151,39 @@ for (const auto of ['deadline', 'change']) {
   assert.equal(done.phase, 'ended');
   assert.equal(done.winner, 0);
 }
+// The host can miss the short change phase when a poll spans the deadline.
+// Never accept an early pass or silently skip an automatic three-post penalty.
+for (const drops of [0, 1, 2]) {
+  const { blue, red } = await create();
+  const snapshot = make();
+  const sync = (ack) => blue('sync', { ack, snapshot });
+  await sync(0);
+  clock += 30000;
+  await red('poll');
+  snapshot.time = 30;
+  await sync(0);
+  for (let i = 0; i < drops; i++) {
+    const { pending } = await blue('move', { move: { kind: 'down', i } });
+    down(snapshot, i);
+    await sync(pending.id);
+    snapshot.posts[i] = [2, -0.02];
+    snapshot.phase = 'turn';
+    await sync(pending.id);
+  }
+  clock += 26000;
+  snapshot.time = 4;
+  await sync(drops);
+  Object.assign(snapshot, { side: 1, time: 60, used: 0 });
+  await assert.rejects(sync(drops));
+  clock += 6000;
+  if (!drops) await assert.rejects(sync(0));
+  else {
+    const state = await sync(drops);
+    assert.equal(state.turn, 1);
+    assert.equal(state.round, 1);
+    assert.equal((await red('move', { move: { kind: 'down', i: 4 } })).pending.seat, 1);
+  }
+}
 console.log(
   'PASS. Gravity rooms, host and guest permissions, automatic drops, deadlines, replays, duplicates, winner, leave and timeout.',
 );

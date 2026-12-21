@@ -1,6 +1,6 @@
 import {DurableObject} from 'cloudflare:workers';
-import {BilliardsPhysics,TABLE} from './physics.js';
-import {MatchRules} from './rules.js';
+import {BilliardsPhysics,TABLE} from '../billiards/physics.js';
+import {MatchRules} from '../billiards/rules.js';
 const origins=['https://asobiroom.net','https://www.asobiroom.net','https://asobiroom-dev.aza106302.workers.dev'];
 const json=(data,status=200)=>Response.json(data,{status});
 const clone=v=>JSON.parse(JSON.stringify(v));
@@ -237,7 +237,9 @@ function gravitySnapshot(r, input, now) {
       checkGravity(state >= old && y <= top + 0.01);
       if (!old && state) changed.push(i);
     });
-    const timeout = now >= g.deadline - 1150 && s.time === 0;
+    const passed = s.side !== r.turn;
+    // If a poll spanned the change phase, the next turn already shows 60s.
+    const timeout = (now >= g.deadline - 1150 && s.time === 0) || (passed && now >= g.deadline);
     if (input.ack !== g.ack) {
       const action = g.pending;
       checkGravity(action && input.ack === action.id && action.seat === r.turn);
@@ -252,7 +254,6 @@ function gravitySnapshot(r, input, now) {
       // an unacknowledged click so it cannot be applied on a later turn.
       if (g.pending) g.pending = null;
     }
-    const passed = s.side !== r.turn;
     const used = prev.used + changed.length;
     checkGravity(used <= 3 && (passed ? s.used === 0 : s.used === used));
     if (changed.length) {
