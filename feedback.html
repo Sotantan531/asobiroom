@@ -1,1 +1,126 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>フィードバック | asobiroom</title><meta name="description" content="asobiroomのゲームの不具合や改善案を運営者に送るフォーム。"><meta name="robots" content="noindex,follow"><link rel="canonical" href="https://asobiroom.net/feedback.html"><style>:root{color-scheme:dark}body{margin:0;background:#0d1522;color:#f3f7ff;font:16px/1.65 system-ui,sans-serif}main{max-width:620px;margin:auto;padding:28px 18px}a{color:#91caff}h1{font-size:27px}form{background:#182638;border:1px solid #3a4b61;border-radius:16px;padding:20px;display:grid;gap:15px}label{display:grid;gap:5px;font-size:14px}select,textarea,button{box-sizing:border-box;width:100%;font:inherit;padding:12px;border-radius:8px;background:#0f1b2b;border:1px solid #4c5e76;color:#f3f7ff}textarea{min-height:130px;resize:vertical}button{background:#f5ce75;color:#182332;font-weight:700;cursor:pointer}button:disabled{opacity:.6}small,p{color:#b6c6d9}</style></head><body><main><a href="/">← asobiroom ホーム</a><h1>フィードバック</h1><p>ゲームの不具合・改善案を運営者に届けられます。返信が必要な場合は<a href="/contact.html">お問い合わせ</a>をご利用ください。</p><form id="f"><label>ゲーム<select name="game"><option value="">サイト全体</option><option value="kyudo">弓道</option><option value="zero-dive">深海ゼロダイブ</option><option value="darts">ダーツ</option><option value="dobon-quiz">ドボンクイズ</option><option value="sector-09">隔離区画01</option><option value="sector-02">隔離区画02</option><option value="billiards">ビリヤード</option><option value="bowling">ボウリング</option><option value="crystal-pop">クリスタルポップ</option><option value="homerun-impact">ホームランインパクト</option><option value="gunman">早撃ちガンマン</option><option value="choice-ten">2択ラッシュ</option><option value="hanger-toss">HANGER TOSS</option><option value="gravity-crash">GRAVITY CRASH</option><option value="shogi">3D将棋</option><option value="reversi">3Dリバーシ</option></select></label><label>種類<select name="category"><option value="bug">不具合</option><option value="idea">改善・新機能の提案</option><option value="other">その他</option></select></label><label>内容<textarea name="message" maxlength="600" required placeholder="何をしているときに起きたかなど"></textarea></label><small>最大600文字。実名・メールアドレス・パスワード・個人情報は入力しないでください。内容は運営者が確認します。<a href="/privacy-policy.html">プライバシーポリシー</a></small><button>送信する</button><p role="status" id="result"></p></form></main><script src="/asobi-config.js"></script><script>(()=>{const f=document.getElementById('f'),b=f.querySelector('button'),s=document.getElementById('result');f.addEventListener('submit',async e=>{e.preventDefault();if(b.disabled)return;const data=new FormData(f);if(!String(data.get('message')).trim())return;b.disabled=true;s.textContent='送信中';try{const r=await fetch(window.asobiApi('/api/dev-telemetry'),{method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',body:JSON.stringify({id:crypto.randomUUID(),kind:'feedback',game:data.get('game'),category:data.get('category'),message:data.get('message')})});if(!r.ok)throw Error('send');f.reset();s.textContent='送信しました。ご協力ありがとうございます。';}catch{s.textContent='送信できませんでした。時間をおいて再試行してください。';}finally{b.disabled=false;}});})();</script></body></html>
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>フィードバック | asobiroom</title>
+  <meta name="description" content="遊んだゲームやサイト全体について、不具合や改善案をasobiroomの運営者に送るフォームです。返信が必要な方はメール窓口をご利用ください。">
+  <meta name="robots" content="noindex,follow">
+  <link rel="canonical" href="https://asobiroom.net/feedback.html">
+  <link rel="icon" href="/icon-192.png">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="asobiroom">
+  <meta property="og:title" content="フィードバック | asobiroom">
+  <meta property="og:description" content="遊んだゲームやサイト全体について、不具合や改善案をasobiroomの運営者に送るフォームです。返信が必要な方はメール窓口をご利用ください。">
+  <meta property="og:url" content="https://asobiroom.net/feedback.html">
+  <meta property="og:image" content="https://asobiroom.net/icon-512.png">
+  <meta property="og:image:alt" content="asobiroom">
+  <link rel="stylesheet" href="/info.css?v=20261222">
+  <script defer src="/asobi-theme.js?v=20261117pocket"></script>
+</head>
+<body class="info-page">
+  <a class="info-skip" href="#main">本文へ移動</a>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="asobi-info-brand" href="/"><img src="/icon-192.png" alt="" width="34" height="34">asobiroom</a>
+      <nav aria-label="サイト案内"><a href="/">ホーム</a><a href="/games.html">全ゲーム・遊び方</a><a href="/about.html">サイトについて</a><a href="/updates.html">更新履歴</a><a href="/credits.html">制作・素材について</a><a href="/privacy-policy.html">プライバシー</a><a href="/contact.html">お問い合わせ</a></nav>
+    </div>
+  </header>
+  <main class="info-main info-document" id="main">
+    <div class="page-lead">
+      <span class="eyebrow" lang="en">FEEDBACK</span>
+      <h1>フィードバック</h1>
+      <p>ゲームの不具合や改善案を、asobiroomの運営者に送れます。このフォームからのご連絡には返信できません。返信をご希望の方は<a href="/contact.html">メール窓口</a>をご利用ください。</p>
+    </div>
+    <form id="f" class="content-card info-feedback" method="post" autocomplete="off">
+      <label>ゲーム
+        <select name="game">
+          <option value="">サイト全体</option>
+          <option value="otoshidama-gacha">お年玉ガチャ</option>
+          <option value="new-year-jump">年越しジャンプ 2027</option>
+          <option value="kyudo">弓道 — 一射の間</option>
+          <option value="zero-dive">深海ゼロダイブ</option>
+          <option value="darts">FLIGHTLINE DARTS（ダーツ）</option>
+          <option value="dobon-quiz">ドボンクイズ</option>
+          <!-- 隔離区画 01 は既存の統計・フィードバックで sector-09 を使用。 -->
+          <option value="sector-09">隔離区画 01｜石像の庭園</option>
+          <option value="sector-02">隔離区画 02｜呪われた屋敷</option>
+          <option value="billiards">BILLIARDS CLUB（ビリヤード）</option>
+          <option value="bowling">ポケット・ボウリング</option>
+          <option value="crystal-pop">クリスタル・ポップ</option>
+          <option value="homerun-impact">ホームラン・インパクト</option>
+          <option value="gunman">早撃ちガンマン</option>
+          <option value="choice-ten">2択ラッシュ</option>
+          <option value="hanger-toss">HANGER TOSS</option>
+          <option value="gravity-crash">GRAVITY CRASH</option>
+          <option value="shogi">3D将棋</option>
+          <option value="reversi">3Dリバーシ</option>
+        </select>
+      </label>
+      <label>種類
+        <select name="category">
+          <option value="bug">不具合</option>
+          <option value="idea">改善・新機能の提案</option>
+          <option value="other">その他</option>
+        </select>
+      </label>
+      <label for="message">内容（必須・最大600文字）</label>
+      <p id="message-help">どの画面で何をしたときに起きたか、どう変わると遊びやすいかなどを教えてください。<strong>実名や連絡先などの個人情報、パスワード、バックアップキー、部屋コードは入力しないでください。</strong></p>
+      <textarea name="message" id="message" maxlength="600" required aria-describedby="message-help"></textarea>
+      <p>送った内容は運営者が改善のために確認・保管します。<a href="/privacy-policy.html#contact">情報の取り扱い</a></p>
+      <noscript>送信にはJavaScriptが必要です。<a href="/contact.html">メールでのご連絡</a>も受け付けています。</noscript>
+      <button type="submit" class="button" disabled>送信する</button>
+      <p role="status" id="result"></p>
+    </form>
+    <p>クイズの訂正、公開記録の削除、不適切な名前の通報や権利に関するご相談は、<a href="/contact.html">お問い合わせ</a>からお願いします。</p>
+    <script src="/asobi-config.js"></script>
+    <script>
+      (() => {
+        const form = document.getElementById('f');
+        const button = form.querySelector('button');
+        const result = document.getElementById('result');
+        const message = document.getElementById('message');
+        form.addEventListener('submit', async event => {
+          event.preventDefault();
+          if (button.disabled) return;
+          const data = new FormData(form);
+          if (!message.value.trim()) {
+            result.textContent = '内容を入力してください。';
+            message.focus();
+            return;
+          }
+          button.disabled = true;
+          result.textContent = '送信中です。';
+          try {
+            const response = await fetch(window.asobiApi('/api/dev-telemetry'), {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'omit',
+              body: JSON.stringify({
+                id: crypto.randomUUID(),
+                kind: 'feedback',
+                game: data.get('game'),
+                category: data.get('category'),
+                message: data.get('message')
+              })
+            });
+            if (!response.ok) throw new Error('send');
+            form.reset();
+            result.textContent = '送信しました。ご協力ありがとうございます。';
+          } catch {
+            result.textContent = '送信できませんでした。時間をおいて再試行するか、メール窓口をご利用ください。';
+          } finally {
+            button.disabled = false;
+          }
+        });
+        button.disabled = false;
+      })();
+    </script>
+    <p class="note">更新日 <time datetime="2026-12-22">2026年12月22日</time></p>
+  </main>
+  <footer class="site-footer">
+    <nav aria-label="サイト情報"><a href="/">ホーム</a><a href="/games.html">全ゲーム・遊び方</a><a href="/about.html">サイトについて</a><a href="/updates.html">更新履歴</a><a href="/credits.html">制作・素材について</a><a href="/privacy-policy.html">プライバシー</a><a href="/contact.html">お問い合わせ</a></nav>
+    <small>© 2026 asobiroom</small>
+  </footer>
+</body>
+</html>

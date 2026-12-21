@@ -9,7 +9,7 @@
   --info-line: #dbe3e4;
   --info-navy: #102b48;
   --info-yellow: #ffe049;
-  --info-red: #ee625b;
+  --info-red: #ad3531;
 }
 @media(prefers-color-scheme: dark) {
   :root:not([data-asobi-theme="light"]) {
@@ -20,6 +20,7 @@
     --info-text: #f3f7fc;
     --info-sub: #b2c4d2;
     --info-line: #31485d;
+    --info-red: #ff9c96;
   }
 }
 :root[data-asobi-theme="dark"] {
@@ -30,6 +31,7 @@
   --info-text: #f3f7fc;
   --info-sub: #b2c4d2;
   --info-line: #31485d;
+  --info-red: #ff9c96;
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
@@ -91,3 +93,89 @@ a:focus-visible { outline: 3px solid var(--info-red); outline-offset: 3px; }
 /* Shared trust pages: scoped layout, native scrolling, readable licence text. */
 .site-header-inner{flex-wrap:wrap}.site-header nav{flex:1 1 100%;line-height:1.5}.info-facts{display:grid;grid-template-columns:minmax(100px,150px) 1fr;gap:10px 18px}.info-facts dt{font-weight:800}.info-facts dd{margin:0;color:var(--info-sub);overflow-wrap:anywhere}.game-summary-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.game-summary-grid article{padding:18px;background:var(--info-card);border:1px solid var(--info-line);border-radius:14px}.game-summary-grid h3{margin-top:0}.game-summary-grid p{margin-bottom:0;font-size:14px}.license-text{font:12px/1.7 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%;background:var(--info-soft);padding:18px;border-radius:12px;color:var(--info-text)}time{font-size:12px;font-weight:800;color:var(--info-sub)}.site-footer nav{display:flex;flex-wrap:wrap;gap:12px}.info-page a{overflow-wrap:anywhere}@media(max-width:620px){.game-summary-grid{grid-template-columns:1fr}.info-facts{grid-template-columns:1fr;gap:4px}.info-facts dd{margin-bottom:12px}.site-header nav{gap:8px 14px}}
 .site-header .asobi-info-brand{font-size:23px;font-weight:900;text-decoration:none;letter-spacing:-.04em}
+
+/* Keep the theme control beside the logo, with the full navigation below it.
+   Catalog pages have their own compact header in game-list.css. */
+.info-page:not(.game-list) > .site-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding-block: 16px 10px;
+  gap: 8px 12px;
+}
+.info-page:not(.game-list) .site-header-inner { display: contents; }
+.info-page:not(.game-list) .site-header .asobi-info-brand { justify-self: start; }
+.info-page:not(.game-list) .asobi-theme-control { grid-area: 1 / 2; }
+.info-page:not(.game-list) .site-header nav { grid-area: 2 / 1 / auto / -1; }
+.info-page:not(.game-list) :is(.site-header, .site-footer) nav { gap: 0 18px; }
+.info-page:not(.game-list) :is(.site-header, .site-footer) nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  font-size: 13px;
+}
+.info-page nav a[aria-current="page"] { box-shadow: inset 0 -3px var(--info-yellow); }
+.info-page :is(.site-header, .site-footer) nav a:hover { text-decoration: underline; }
+.info-page .guide-index a { min-height: 42px; font-size: 13px; }
+.info-page .guide-index a:hover { border-color: currentColor; }
+.info-page :is(h1, h2, h3) { text-wrap: balance; overflow-wrap: anywhere; }
+.info-page :is(ul, ol) { padding-inline-start: 1.5em; }
+.info-page li + li { margin-top: .5em; }
+.info-page :is(p, li, dd) strong { color: var(--info-text); }
+.info-page .note, .info-page time { font-size: 13px; }
+.info-page .content-card > :last-child { margin-bottom: 0; }
+
+/* Site information, policy controls and the existing feedback form. */
+.info-skip {
+  position: absolute;
+  left: 1rem;
+  top: .5rem;
+  padding: 8px 16px;
+  z-index: 1;
+  background: var(--info-card);
+  transform: translateY(-160%);
+}
+.info-skip:focus { transform: none; }
+.info-document { max-width: 840px; line-height: 1.85; overflow-wrap: anywhere; }
+.info-document section { scroll-margin-top: 20px; }
+.info-document :is(h2, h3) { line-height: 1.5; }
+.info-document h3 { margin: 1.5em 0 .5em; }
+.info-document :is(h2, h3) + p { margin-top: .5em; }
+.info-document .content-card { box-shadow: none; }
+.info-choices dt { margin-top: 1.25em; padding-left: 12px; border-left: 4px solid var(--info-yellow); font-weight: 800; }
+.info-choices dd { margin: .4em 0 0; color: var(--info-sub); }
+.info-control { padding: 14px 18px; background: var(--info-soft); border-radius: 12px; }
+.info-control label { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; font-weight: 750; }
+.info-control input { width: 21px; height: 21px; margin: 0; flex: none; }
+.info-control p { margin: 4px 0 0; font-size: 14px; }
+.info-feedback { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.info-feedback label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; font-weight: 800; }
+.info-feedback :is(select, textarea) {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px;
+  border: 1px solid var(--info-sub);
+  border-radius: 9px;
+  font: inherit;
+  font-weight: 400;
+  line-height: 1.6;
+  background: var(--info-bg);
+  color: var(--info-text);
+}
+.info-feedback textarea { min-height: 140px; resize: vertical; }
+.info-feedback p { margin: 0; font-size: 14px; }
+.info-feedback button { border: none; cursor: pointer; font: inherit; font-weight: 800; }
+.info-feedback button:disabled { opacity: .6; cursor: default; }
+.info-feedback [role="status"]:empty { display: none; }
+.info-document :is(button, input, select, textarea):focus-visible {
+  outline: 3px solid var(--info-red);
+  outline-offset: 3px;
+}
+@media (max-width: 620px) {
+  .info-page:not(.game-list) > .site-header { padding-block: 12px 6px; }
+  .info-page:not(.game-list) :is(.site-header, .site-footer) nav { gap: 0 14px; }
+  .info-page:not(.game-list) :is(.site-header, .site-footer) nav a { font-size: 12px; }
+  .info-page > .info-main { padding-top: 18px; }
+  .info-document .page-lead { padding: 18px; }
+  .info-document h1 { font-size: clamp(22px, 6.7vw, 30px); }
+  .info-document .license-text { padding: 12px; }
+}
