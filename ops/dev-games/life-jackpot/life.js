@@ -1,4 +1,5 @@
 import { sweep } from './sweep.js';
+import { companion } from './traveler.js';
 import { constellation } from './constellation.js';
 import { harbor } from './town.js';
 import { keepsake } from './foil.js';
@@ -82,6 +83,7 @@ const audio = score(room, clock),
   silence = audio.silence;
 const fx = effects($('sparks'), clock, reduced);
 const trail = constellation({ canvas: $('reels'), fx, audio, clock, reduced });
+const actor = companion($('traveler'), clock, reduced);
 const city = skyline($('sky'), clock);
 const marquee = attract(clock, reduced);
 const six = (value) => Array(6).fill(value);
@@ -352,6 +354,7 @@ function present() {
     }
     if (growing) clock.requestAnimationFrame(reels.resize);
   }
+  actor.show(playing && !VIEWER ? index : null, phase, routeName, log[index], life?.job, trail.count === 6);
   refreshBook();
   if (!VIEWER && playing && !spinning) checkpoint();
   if (!VIEWER && phase === 'ending') journal.checkpoint(null);
@@ -539,6 +542,8 @@ function setResult(r, title, copy, tier = 0) {
   $('rarity').textContent = r;
   $('outcome').textContent = title;
   $('detail').textContent = copy;
+  $('detail').removeAttribute('aria-label');
+  $('detail').removeAttribute('title');
   $('result').dataset.tier = String(tier);
 }
 function spin() {
@@ -601,6 +606,7 @@ function spin() {
       num++;
       if (skip) return;
       trail.landed(i);
+      actor.land(i, v, rankUps[i]);
       showStats();
       if (rankUps[i] && !keyed) audio.chord('rank');
       const color = v >= 15 ? '#ffd5ff' : v >= 10 ? '#ffe688' : colors[i];
@@ -694,7 +700,11 @@ function showGrowthResult() {
       : promoted.length
         ? promoted.map((l) => l + ' ' + rankFor(stats[labels.indexOf(l)])).join('・') + ' に昇格'
         : e.story;
-  setResult('合計 ＋' + total(v), e.value, detail, max >= 15 ? 3 : max >= 10 ? 2 : 1);
+  setResult('合計 ＋' + total(v), e.value, e.story || detail, max >= 15 ? 3 : max >= 10 ? 2 : 1);
+  if (promoted.length && e.story) {
+    $('detail').setAttribute('aria-label', e.story + '。' + detail);
+    $('detail').title = detail;
+  }
   $('spin').textContent =
     index === STAGES.length - 1
       ? '最終就職スロットへ'

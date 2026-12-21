@@ -54,6 +54,34 @@ function scan() {
   }
   if (el('reels').offsetWidth && el('reels').offsetHeight < 148)
     errors.push(['small reels', el('reels').offsetHeight]);
+  const actor = el('traveler');
+  if (actor.offsetWidth) {
+    const b = (id) => el(id).getBoundingClientRect();
+    const a = b('traveler'),
+      range = document.createRange();
+    range.selectNodeContents(el('chapter'));
+    const right = Math.max(range.getBoundingClientRect().right, b('step').right, b('demoLabel').right);
+    const panel = actor.parentElement.getBoundingClientRect();
+    const floor = Math.min(
+      panel.bottom,
+      ...['timeline', 'road'].filter((id) => b(id).width).map((id) => b(id).top),
+    );
+    if (a.left < right + 1 || a.right > b('pace').left - 1 || a.bottom > floor + 0.9 || a.top < panel.top)
+      errors.push(['traveler overlap', a.left - right, b('pace').left - a.right, floor - a.bottom]);
+    if (a.width < 32 || a.width !== a.height || actor.width !== actor.height)
+      errors.push(['traveler aspect', a.width, a.height]);
+  } else if (innerWidth === 390 && innerHeight === 844 && document.body.dataset.phase === 'ready')
+    errors.push(['missing portrait']);
+  if (el('stamp').offsetWidth) {
+    const c = el('stamp'),
+      a = c.getBoundingClientRect();
+    if (Math.abs(c.width / c.height - a.width / a.height) > 0.065 || c.width * c.height > 181000)
+      errors.push(['stamp shape or pixel budget', c.width, c.height, a.width, a.height]);
+    if (a.height > 150 && a.width < a.height / 2.1) errors.push(['diary too narrow', a.width, a.height]);
+    const b = el('peek');
+    if (!b.contains(document.elementFromPoint(a.left + a.width * 0.5, a.top + a.height * 0.5)))
+      errors.push(['replay blocked']);
+  }
   const track = ['spin', 'reels', 'timeline'].flatMap((id) => {
     const b = el(id);
     const r = b.getBoundingClientRect();

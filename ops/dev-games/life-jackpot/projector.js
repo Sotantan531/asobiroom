@@ -18,18 +18,18 @@ export function projector(clock, reduced) {
     next = 0;
   function paint() {
     if (!canvas) return;
-    paintPicture(ctx, image, elapsed / beat, still, canvas.width, canvas.height);
+    paintPicture(ctx, image, elapsed / beat, still, canvas.width, canvas.height, canvas === stamp);
   }
   function fit(render = true) {
-    if (canvas !== screen) return;
-    const { width: w, height: h } = screen.getBoundingClientRect();
+    if (!canvas) return;
+    const { width: w, height: h } = canvas.getBoundingClientRect();
     if (!w || !h) return;
-    const density = Math.min(2, devicePixelRatio || 1, Math.sqrt(760000 / (w * h)));
+    const density = Math.min(2, devicePixelRatio || 1, Math.sqrt((canvas === stamp ? 180000 : 760000) / (w * h)));
     const cw = Math.max(1, Math.round(w * density)),
       ch = Math.max(1, Math.round(h * density));
-    if (screen.width === cw && screen.height === ch) return;
-    screen.width = cw;
-    screen.height = ch;
+    if (canvas.width === cw && canvas.height === ch) return;
+    canvas.width = cw;
+    canvas.height = ch;
     if (render) paint();
   }
   const observer = new ResizeObserver(() => fit());
@@ -67,16 +67,14 @@ export function projector(clock, reduced) {
     canvas = target;
     ctx = canvas.getContext('2d', { alpha: false });
     scenery(scene, still);
-    if (canvas === screen) {
-      fit(false);
-      observer.observe(screen);
-    }
+    fit(false);
+    observer.observe(canvas);
   }
   return {
     stop,
-    thumbnail(entry, index) {
+    thumbnail(entry, index, settled = false) {
       load(stamp, picture(index, entry));
-      play(0, 2.38 * beat);
+      play(settled ? 2.38 * beat : 0, 2.38 * beat);
     },
     show(scene, autoplay) {
       load(screen, scene.art);

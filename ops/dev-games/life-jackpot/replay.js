@@ -296,18 +296,20 @@ export function memories({ clock, city, marquee, fx, audio, reduced, closeDialog
     playing = false;
     panel.hidden = true;
     steps = [];
-    source = null;
     lens.stop();
     fx.stop();
     const intro = phase() === 'intro';
-    if (partial) $('game').hidden = false;
-    else {
+    if (partial) {
+      $('game').hidden = false;
+      lens.thumbnail(source.at(-1), source.length - 1, true);
+    } else {
       $(intro ? 'intro' : 'ending').hidden = false;
       city(intro ? -1 : 12);
       marquee(intro);
       if (intro) audio.scene('intro', -1);
       else restoreSong();
     }
+    source = null;
     const action = returnTo;
     returnTo = null;
     if (action) action();

@@ -332,7 +332,7 @@ export function profession(c, job, x, y, size, pose = 0) {
   const [key, prop] = wardrobes[job.id - 1].split(' ');
   mascot(c, x, y, size, key, prop, job.id, pose);
 }
-const chapterClothes = [
+export const chapterClothes = [
   'sleep',
   'hood',
   'cap',

@@ -562,7 +562,13 @@ body[data-phase='intro'] .shade {
 #console {
   position: relative;
 }
+#traveler {
+  display: block;
+  pointer-events: none;
+  position: absolute;
+}
 .chapter {
+  position: relative;
   grid-area: chapter;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;

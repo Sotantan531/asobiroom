@@ -499,12 +499,13 @@ export function scenery(s, canvas = document.createElement('canvas')) {
 }
 // Keep the detailed fixed background off the animation path. A beat is a
 // quarter note of the player's own song. Size is set by the caller.
-export function paintPicture(c, s, t, background, width = W, height = H) {
+export function paintPicture(c, s, t, background, width = W, height = H, miniature = false) {
   c.save();
   c.lineJoin = 'round';
   c.lineCap = 'round';
   const scale = Math.max(width / W, height / H);
-  const portrait = Math.min(width / 703, height / 508);
+  // A narrow prize panel can crop the scenery, but keep the entire protagonist in shot.
+  const portrait = Math.min(width / (miniature ? 512 : 703), height / 508);
   const zoom = Math.min(scale, portrait);
   c.translate(width / 2, height / 2);
   c.drawImage(background, (-W * scale) / 2, (-H * scale) / 2, W * scale, H * scale);
