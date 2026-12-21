@@ -1671,3 +1671,111 @@
     line-height: 1.47;
   }
 }
+
+/* Do not let a perfect mark wrap its denominator inside a 40px reel. */
+@container arena (max-width:315px) {
+  #examSlots .outOf {
+    display: none;
+  }
+}
+/* The last unknown mark keeps its ordinary colour until it lands. */
+#examSlots .examslot {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--subject) 21%, #101438), #0f133e 39%, #171b4d);
+}
+#examSlots .examslot:is([data-grade='3'], [data-grade='4']) {
+  background: linear-gradient(#834333, #351837 50%, #713134);
+}
+#examBoard[data-final='true'] #examSlots .examslot:last-child {
+  border-color: #ffef95;
+  box-shadow:
+    0 0 min(2.25cqw, 18px) #ffc05e75,
+    inset 0 0 0 1px #ffbd5c;
+}
+#examBoard[data-final='true'] #examOutcome {
+  color: #ffea85;
+}
+#scorePath > i {
+  box-shadow: inset 0 1px 1px #ffffff87;
+  position: relative;
+}
+#scorePath[data-live][data-fill='true'] > i::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 0;
+  width: 1.55em;
+  height: 1.55em;
+  transform: translate(50%, -50%);
+  background: radial-gradient(#fff 0 12%, #fffdca 15%, #fffef280 38%, transparent 70%);
+}
+#examOutcome {
+  position: relative;
+  line-height: 1.34;
+  font-variant-numeric: tabular-nums;
+  min-height: 1.43em;
+}
+#examDetail span {
+  display: block;
+}
+#examDetail span:first-child {
+  color: #fff8d5;
+  font-weight: 800;
+}
+#examOutcome[data-pass] {
+  background: linear-gradient(90deg, transparent, #1521547d 20%, #10123b8d 80%, transparent);
+}
+#examOutcome[data-pass='true']::before {
+  content: '合';
+  display: inline-grid;
+  place-items: center;
+  vertical-align: middle;
+  position: relative;
+  font-size: 0.74em;
+  color: #fffad3;
+  background: linear-gradient(#ff7353, #ae2033);
+  width: 1.43em;
+  height: 1.43em;
+  line-height: 1;
+  margin: -0.21em 0.53em 0 0;
+  border-radius: 50%;
+  border: 0.12em double #ffde88;
+  outline: 1px solid #cc4938;
+  box-shadow: 0 2px 0 #8e2b30;
+  transform: rotate(-14deg);
+}
+#examOutcome[data-exact='true'] {
+  background: linear-gradient(90deg, transparent, #a64d3557 10%, #c2804259 45%, #a64d3557 90%, transparent);
+  color: #fff3a1;
+}
+#examPanel[data-verdict='pass'] #examTotal {
+  color: #ffe884;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #examBoard[data-final='true'] #scorePath::after {
+    animation: goalSpark 0.5s ease-in-out 3 alternate;
+  }
+  #examOutcome[data-pass='true']::before {
+    animation: admit 0.36s cubic-bezier(0.24, 0.84, 0.36, 1);
+  }
+}
+@keyframes goalSpark {
+  to {
+    box-shadow:
+      0 0 0 5px #ffe88370,
+      0 0 24px #ffbf59;
+    background: #fffde3;
+  }
+}
+@keyframes admit {
+  0% {
+    opacity: 0;
+    transform: scale(2.1) rotate(20deg);
+  }
+  56% {
+    opacity: 1;
+    transform: scale(0.88) rotate(-17deg);
+  }
+  74% {
+    transform: scale(1.09) rotate(-12deg);
+  }
+}

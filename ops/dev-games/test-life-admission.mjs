@@ -1,10 +1,70 @@
 // Node only. The reference calculation splits each exam in two and counts
 // successful pairs with BigInt. Check all boost draws independently from the UI.
 import assert from 'node:assert/strict';
+import { markFrame, examFrameGrade, verdict, standing } from './life-jackpot/marking.js';
+import { studying } from './life-jackpot/story.js';
 import { admission, rateLabel, scoreCounts } from './life-jackpot/admission.js';
 import { EXAM_BOOSTS, EXAM_CONFIG } from './life-jackpot/catalog.js';
 import { examPoints, selectExamBoost, boostChance } from './life-jackpot/rules.js';
 
+let paints = 0;
+for (const due of [180, 270, 540, 1350, 1860, 2370, 2880, 3390, 4090]) {
+  const early = markFrame(0, due, 0, 0);
+  for (let value = 0; value <= 100; value++) {
+    assert.deepEqual(markFrame(0, due, value, 0), early);
+    assert.equal(markFrame(due - 1, due, value, 0, true), null);
+    assert.equal(examFrameGrade(false, value), 0);
+    assert.equal(examFrameGrade(true, value), [50, 70, 85, 95].filter((s) => value >= s).length);
+    for (const interval of [1000 / 30, 1000 / 60, 1000 / 120, 139]) {
+      let previous = -1,
+        blur = 1,
+        impact = 1;
+      for (let t = 0; t <= due + 630; t += interval) {
+        const frame = markFrame(t, due, value, 0);
+        assert(frame.blur <= blur && frame.blur >= 0);
+        blur = frame.blur;
+        if (frame.position !== null) {
+          assert(frame.position >= previous && frame.position <= 202 + value);
+          previous = frame.position;
+        }
+        if (t < due) assert.equal(frame.value, undefined);
+        else {
+          assert.equal(frame.value, value);
+          assert.equal(frame.position, 202 + value);
+          assert(frame.hit <= impact);
+          impact = frame.hit;
+        }
+        paints++;
+      }
+      assert.equal(impact, 0);
+    }
+  }
+}
+let totals = 0;
+for (const config of Object.values(EXAM_CONFIG)) {
+  for (const [, line] of config.schools)
+    for (let sum = 0; sum <= config.subjects.length * 100; sum++) {
+      for (let left = 0; left <= config.subjects.length; left++) {
+        const state = standing(line, sum, left);
+        assert.equal(state.tense, left === 1 && sum < line && line - sum <= 100);
+        if (state.tense) assert(state.text.includes(String(line - sum)));
+        totals++;
+      }
+      assert.equal(verdict(line, sum).includes('不合格'), sum < line);
+      assert.equal(verdict(line, sum).startsWith('ぴったり'), sum === line);
+    }
+}
+for (const [route, age, atSchool, after] of [
+  ['m', 15, '中学生', '中卒'],
+  ['h', 18, '高校生', '高卒'],
+  ['u', 22, '大学生', '大卒'],
+  ['v', 22, '専門学校生', '専門卒'],
+  ['l', 24, '専門資格課程', '専門資格課程修了'],
+]) {
+  assert.equal(studying(age - 1, route), atSchool);
+  assert.equal(studying(age, route), after);
+}
+console.log('PASS', paints, 'exam dial frames,', totals, 'subtotal states, 5 school transitions');
 for (const [won, label] of [
   [0n, '0%'],
   [1n, '0.1%未満'],

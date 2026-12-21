@@ -94,6 +94,34 @@ try {
       const phase = await current();
       visited.add(phase);
       if (phase === 'ending') break;
+      if (phase === 'examResult') {
+        const copy = async () =>
+          p.evaluate(() => ({
+            labels: [...document.querySelectorAll('.examslot canvas')].map((c) => c.getAttribute('aria-label')),
+            grade: [...document.querySelectorAll('.examslot')].map((b) => b.dataset.grade),
+            details: document.getElementById('examDetail').textContent,
+            verdict: document.getElementById('examOutcome').textContent,
+            route: document.getElementById('education').textContent,
+          }));
+        const state = await saved('continue'),
+          e = state.log.at(-1).exam,
+          shown = await copy();
+        assert.deepEqual(
+          shown.labels,
+          e.subjects.map((s, i) => s + '　' + e.scores[i] + '点'),
+        );
+        await load();
+        await click('#continueGame');
+        await wait('examResult');
+        await p.waitForFunction(() =>
+          [...document.querySelectorAll('.examslot canvas')].every(
+            (c) =>
+              c.clientHeight > 0 && c.getContext('2d').getImageData(c.width >> 1, c.height >> 1, 1, 1).data[2] > 0,
+          ),
+        );
+        assert.deepEqual(await copy(), shown);
+        assert.deepEqual((await saved('continue')).log, state.log);
+      }
       if (phase === 'jobReady') {
         await click('#offers');
         await p.locator('.jobOffer').first().waitFor();

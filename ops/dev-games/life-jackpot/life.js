@@ -38,7 +38,8 @@ import {
   eventTier,
   drawJob,
 } from './rules.js';
-import { drawExamReel, examBoostArt, examFrameGrade, contestScene, battleDraw, jobCinemaArt } from './cinema.js';
+import { examBoostArt, contestScene, battleDraw, jobCinemaArt } from './cinema.js';
+import { markingDial, markFrame, standing, verdict, examFrameGrade } from './marking.js';
 import { roll } from './spins.js';
 import { educationFork, applicationAt, growthTable, contestBase, targetAt, scoreBonus } from './routes.js';
 import { capture, canCompare } from './alternate.js';
@@ -49,7 +50,18 @@ import { createReels } from './reels.js';
 import { score } from './music.js';
 import { effects } from './effects.js';
 import { journal as createJournal } from './store.js';
-import { stagePrompt, story, ageOf, number, goalHint, total, preview, forkIcon, maxIndex } from './story.js';
+import {
+  stagePrompt,
+  story,
+  studying,
+  ageOf,
+  number,
+  goalHint,
+  total,
+  preview,
+  forkIcon,
+  maxIndex,
+} from './story.js';
 import { iconElement, symbols } from './paint.js';
 import { collection, make, statsList, paintEnd } from './collection.js';
 
@@ -215,7 +227,7 @@ function setSkip(on) {
 }
 function updateEdu() {
   $('education').textContent =
-    eduText() +
+    studying(currentAge(), life.edu) +
     (life.application
       ? ' → ' + { h: '高校', u: '大学', v: '専門学校', l: '資格課程' }[life.application] + '志望'
       : '');
@@ -238,6 +250,10 @@ function present() {
   $('game').hidden = !playing;
   $('ending').hidden = phase !== 'ending';
   if (!choosing) routes.stop();
+  if (!exam && $('examSlots').childElementCount) {
+    $('examSlots').replaceChildren();
+    if (examState) examState.slots = [];
+  }
   if (!playing) replay.stamp(null);
   $('game').dataset.view = growing ? 'normal' : job ? 'job' : exam ? 'exam' : battle ? 'battle' : 'fork';
   $('game').dataset.choice = String(choosing);
@@ -462,6 +478,7 @@ function paintScore(total) {
   $('scorePath').style.setProperty('--pass', (examState.line * 100) / maximum + '%');
   $('scorePath').firstElementChild.style.width = (total * 100) / maximum + '%';
   $('scorePath').dataset.pass = String(total >= examState.line);
+  $('scorePath').dataset.fill = String(total > 0);
 }
 function begin() {
   abortSpin();
@@ -889,8 +906,11 @@ function prepareExam(cfg, name, line, level) {
   $('examOutcome').removeAttribute('data-pass');
   $('examPanel').removeAttribute('data-boost');
   $('examPanel').removeAttribute('data-verdict');
+  $('examBoard').removeAttribute('data-final');
+  $('examOutcome').removeAttribute('data-exact');
+  $('scorePath').removeAttribute('data-live');
   $('examBoostLayer').hidden = true;
-  $('examDetail').textContent = '各100点。科目に応じた能力＋運＋当日の出来で得点が決まる。';
+  scoreNote('各科目100点満点', '能力と運、当日の出来で得点が決まる');
   $('examSlots').replaceChildren();
   cfg.subjects.forEach((subject) => {
     const box = document.createElement('div'),
@@ -915,12 +935,12 @@ function prepareExam(cfg, name, line, level) {
     label.textContent = subject;
     glass.className = 'examglass';
     canvas.setAttribute('aria-label', subject + ' 得点リール');
-    small.textContent = '100点満点';
+    small.textContent = '未採点';
     glass.append(canvas);
     box.append(label, glass, small);
     $('examSlots').append(box);
-    examState.slots.push({ box, canvas, small });
-    examState.positions.push(50);
+    examState.slots.push({ box, canvas, small, dial: markingDial(canvas), settled: false });
+    examState.positions.push(null);
   });
   $('spin').hidden = false;
   $('spin').dataset.skip = 'false';
@@ -931,9 +951,37 @@ function prepareExam(cfg, name, line, level) {
 
 function redrawExam() {
   if (!examState || $('examPanel').hidden || $('examBoard').hidden) return;
-  examState.slots.forEach((s, i) => drawExamReel(s.canvas, examState.positions[i] ?? 50));
+  examState.slots.forEach((s) => s.dial.resize());
 }
+const examObserver = new ResizeObserver(redrawExam);
+examObserver.observe($('examSlots'));
 window.addEventListener('resize', redrawExam);
+function markCell(s, i) {
+  const v = s.scores[i],
+    { box, small, canvas } = s.slots[i];
+  const grade = examFrameGrade(true, v);
+  box.dataset.done = 'true';
+  box.dataset.grade = String(grade);
+  small.replaceChildren(String(v), make('span', 'outOf', ' / 100'), '点');
+  canvas.setAttribute('aria-label', s.cfg.subjects[i] + '　' + v + '点');
+  return grade;
+}
+function scoreNote(top, bottom) {
+  $('examDetail').replaceChildren(make('span', '', top), make('span', '', bottom));
+}
+function bonusNote(s) {
+  return s.boost?.add ? s.boost.name + ' · 各科目＋' + s.boost.add + '点' : '';
+}
+function markVerdict(s) {
+  $('examBoard').removeAttribute('data-final');
+  $('scorePath').removeAttribute('data-live');
+  $('examPanel').dataset.verdict = s.pass ? 'pass' : 'fail';
+  $('examOutcome').dataset.pass = String(s.pass);
+  $('examOutcome').dataset.exact = String(s.line === s.total);
+  $('examOutcome').textContent = verdict(s.line, s.total);
+  if (s.pass) scoreNote(bonusNote(s) || s.name + 'へ進学決定！', '次の3回は知力と運の抽選を強化');
+  else scoreNote(bonusNote(s) || '今回は進学せず、次の一歩へ', eduText() + 'ルートで就職を目指そう');
+}
 
 function examSpin() {
   if (phase !== 'examReady') return;
@@ -997,24 +1045,23 @@ function examSpin() {
       rolling = true;
       $('examBoostLayer').hidden = true;
       $('examOutcome').textContent = '採点中…';
-      $('examDetail').textContent =
-        (s.boost.add ? s.boost.name + '：全科目 +' + s.boost.add + '点 ／ ' : '') + '科目ごとに順番に確定します。';
+      $('scorePath').dataset.live = 'true';
+      redrawExam();
+      scoreNote(bonusNote(s) || '各科目100点満点', '左の科目から順番に得点が確定');
     }
     const t = elapsed - lead;
     for (let i = 0; i < s.scores.length; i++) {
-      const p = Math.min(1, t / times[i]),
-        target = 202 + s.scores[i],
-        burst = locked[i] && s.scores[i] >= 70 ? Math.max(0, 1 - (t - times[i]) / 750) : 0;
-      if (!locked[i]) {
-        s.positions[i] = 50 + (target - 50) * easeOut(p);
-        drawExamReel(s.slots[i].canvas, s.positions[i]);
-        if (p === 1) {
+      const slot = s.slots[i];
+      if (slot.settled) continue;
+      const mark = markFrame(t, times[i], s.scores[i], i, reduced || skipRequested);
+      if (!mark) continue;
+      slot.dial.draw(mark);
+      s.positions[i] = mark.position;
+      if (mark.kind === 'done') {
+        slot.settled = !mark.hit;
+        if (!locked[i]) {
           locked[i] = true;
-          s.positions[i] = target;
-          const grade = examFrameGrade(true, s.scores[i]);
-          s.slots[i].box.dataset.done = 'true';
-          s.slots[i].box.dataset.grade = String(grade);
-          s.slots[i].small.textContent = s.scores[i] + ' / 100点';
+          const grade = markCell(s, i);
           if (!skipRequested) {
             audio.detent(i, grade + 1, i);
             if (grade >= 2) fx.burst(s.slots[i].canvas, { level: 1 });
@@ -1024,21 +1071,27 @@ function examSpin() {
                 .forEach((f, j) => tone(f, 0.22, 0.023, j * 0.09, 'triangle'));
           }
         }
-      } else if (burst > 0 || t - times[i] < 820) drawExamReel(s.slots[i].canvas, target, burst);
+      }
     }
     const total = s.scores.reduce((sum, v, i) => sum + (locked[i] ? v : 0), 0);
-    if (total !== s.shown) {
-      s.shown = total;
+    const count = locked.filter(Boolean).length;
+    if (count !== s.shown) {
+      s.shown = count;
       $('examTotal').textContent = total + ' / ' + s.scores.length * 100;
       paintScore(total);
+      if (count > 0 && !skipRequested) {
+        const left = locked.length - count;
+        const status = standing(s.line, total, left);
+        $('examOutcome').textContent = left || near ? status.text : '結果発表…';
+        $('examBoard').dataset.final = String(status.tense);
+        if (status.tense && !fast) audio.countdown();
+      }
     }
-    if (t >= times.at(-1) && t < end) $('examOutcome').textContent = near ? '合否判定中…' : '結果発表…';
     if (t < end) {
       frame = clock.requestAnimationFrame(tick);
       return;
     }
     if (skipRequested) silence();
-    s.slots.forEach((slot, i) => drawExamReel(slot.canvas, s.positions[i]));
     s.total = total;
     s.pass = total >= s.line;
     life.application = null;
@@ -1072,14 +1125,8 @@ function examSpin() {
       fx.burst($('examPanel'), { level: 2, all: true });
       audio.chord('success');
     }
-    $('examPanel').dataset.verdict = s.pass ? 'pass' : 'fail';
-    $('examOutcome').dataset.pass = String(s.pass);
-    $('examOutcome').textContent = s.pass ? '合格！' : near ? '惜しい！ 不合格' : '不合格';
-    $('examDetail').textContent =
-      (s.boost.add ? s.boost.name + ' (+ ' + s.boost.add + '点/科目) ／ ' : '') +
-      (s.pass
-        ? s.name + 'へ進学決定！ 次の3回は知力・運の抽選強化。'
-        : '今回は進学せず、' + eduText() + 'ルートへ。別の道から就職を目指そう。');
+    markVerdict(s);
+    if (s.line === s.total && !skipRequested) audio.seal();
     $('spin').dataset.skip = 'false';
     $('spin').textContent = '次の運命へ';
     [s.pass ? 392 : 220, s.pass ? 523 : 196, s.pass ? 784 : 165].forEach((f, i) =>
@@ -1526,22 +1573,16 @@ function restore() {
         const s = examState;
         s.positions = e.scores.map((n) => 202 + n);
         s.scores = e.scores;
-        s.slots.forEach(({ box, small }, i) => {
-          box.dataset.done = 'true';
-          box.dataset.grade = String(examFrameGrade(true, e.scores[i]));
-          small.textContent = e.scores[i] + ' / 100点';
+        s.slots.forEach(({ dial }, i) => {
+          markCell(s, i);
+          dial.draw(markFrame(1, 0, e.scores[i], i, true));
         });
         s.pass = e.pass;
         s.total = e.total;
         s.boost = EXAM_BOOSTS.find((b) => b.kind === e.boost);
         $('examTotal').textContent = e.total + ' / ' + e.max;
         paintScore(e.total);
-        $('examOutcome').textContent = e.pass ? '合格！' : '不合格';
-        $('examOutcome').dataset.pass = String(e.pass);
-        $('examPanel').dataset.verdict = e.pass ? 'pass' : 'fail';
-        $('examDetail').textContent = e.pass
-          ? s.name + 'へ進学決定！ 次の3回は知力・運の抽選強化。'
-          : '今回は進学せず、' + eduText() + 'ルートへ。';
+        markVerdict(s);
         transition('examResult');
       }
     } else if (key === 'battleReady' || key === 'battleResult') {

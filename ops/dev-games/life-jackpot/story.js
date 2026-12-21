@@ -117,6 +117,17 @@ export const stagePrompt = [
 export function story(i, t) {
   return chapters[i][t];
 }
+// While the story is running the qualification stored for the job draw
+// may still be several years away. Only the chapter HUD uses these labels.
+export function studying(age, edu) {
+  if (!edu && age >= 6 && age < 12) return '小学生';
+  if (edu === 'm' && age < 15) return '中学生';
+  if (edu === 'h' && age < 18) return '高校生';
+  if (edu === 'v' && age < 22) return '専門学校生';
+  if (edu === 'u' && age < 22) return '大学生';
+  if (edu === 'l' && age < 24) return '専門資格課程';
+  return EDU[edu] || '進路未定';
+}
 export const ageOf = (age, edu) => (age === 22 && edu === 'l' ? 24 : age);
 export const total = (values) => values.reduce((s, n) => s + n, 0);
 export const maxIndex = (values) => values.indexOf(Math.max(...values));

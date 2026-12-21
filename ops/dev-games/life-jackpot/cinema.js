@@ -2,7 +2,6 @@
 import { cueLevels, RC } from './catalog.js';
 import { easeInOut } from './rules.js';
 const $ = (id) => document.getElementById(id);
-const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let fxKey = '';
 const reelPalette = [
   ['#181b53', '#3b51a0', '#8a94cb', '#ffffff', '#c9c4ff'],
@@ -908,12 +907,6 @@ export function showFX(key, kind = 'gold', p = 0.5, upgraded = false) {
   drawCinema(kind, p, upgraded);
 }
 
-function examGrade(v) {
-  return v >= 95 ? 4 : v >= 85 ? 3 : v >= 70 ? 2 : v >= 50 ? 1 : 0;
-}
-export function examFrameGrade(done, v) {
-  return done ? examGrade(v) : 0;
-}
 function examGradient(g, x, y, w, h, stops) {
   const a = g.createLinearGradient(x, y, x + w, y + h);
   stops.forEach(([p, c]) => a.addColorStop(p, c));
@@ -929,166 +922,6 @@ function examPrism(g, x, y, w, h) {
     [1, '#ffd4eb'],
   ]);
 }
-export function drawExamReel(canvas, p, burst = 0) {
-  const r = canvas.getBoundingClientRect();
-  if (r.width < 1 || r.height < 1) return;
-  const d = Math.min(devicePixelRatio || 1, 2),
-    W = Math.round(r.width * d),
-    H = Math.round(r.height * d);
-  if (canvas.width !== W || canvas.height !== H) {
-    canvas.width = W;
-    canvas.height = H;
-  }
-  const g = canvas.getContext('2d'),
-    bevel = Math.max(2, W * 0.025),
-    w = W - 2 * bevel,
-    h = H - 2 * bevel,
-    cx = W / 2,
-    cy = H / 2,
-    step = Math.PI / 3.55,
-    R = reelRadius(h, step),
-    base = Math.floor(p);
-  if (w <= 0 || h <= 0) return;
-  const vert = (y, len, stops) => examGradient(g, 0, y, 0, len, stops);
-  g.clearRect(0, 0, W, H);
-  g.fillStyle = vert(0, H, [
-    [0, '#fff0bf'],
-    [0.06, '#d7b77b'],
-    [0.17, '#73501f'],
-    [0.49, '#c8a266'],
-    [0.8, '#584020'],
-    [0.96, '#efce87'],
-    [1, '#865527'],
-  ]);
-  g.fillRect(0, 0, W, H);
-  g.save();
-  g.beginPath();
-  g.roundRect(bevel, bevel, w, h, Math.min(5, w * 0.04, h * 0.04));
-  g.clip();
-  g.fillStyle = '#151019';
-  g.fillRect(bevel, bevel, w, h);
-  for (let k = base - 3; k <= base + 3; k++) {
-    const a = (p - k) * step;
-    if (Math.abs(a) > Math.PI / 2 + step / 2) continue;
-    const y = cy + R * Math.sin(Math.max(-Math.PI / 2, a - step / 2)),
-      b = cy + R * Math.sin(Math.min(Math.PI / 2, a + step / 2)),
-      v = ((k % 101) + 101) % 101,
-      sh = b - y;
-    if (b <= bevel || y >= H - bevel || sh <= 0) continue;
-    const tier = examGrade(v),
-      [dark, mid, light, white, edge] = reelPalette[tier];
-    g.save();
-    g.beginPath();
-    g.rect(bevel, y, w, sh + 0.65);
-    g.clip();
-    g.fillStyle = vert(y, sh, [
-      [0, '#120d16'],
-      [0.045, edge],
-      [0.105, dark],
-      [0.31, mid],
-      [0.48, light],
-      [0.54, mid],
-      [0.83, dark],
-      [0.94, edge],
-      [1, '#130e16'],
-    ]);
-    g.fillRect(bevel, y, w, sh + 0.65);
-    g.fillStyle = examGradient(g, bevel, 0, w, 0, [
-      [0, '#0008'],
-      [0.12, '#ffffff00'],
-      [0.42, '#ffffff12'],
-      [0.77, '#ffffff00'],
-      [1, '#0008'],
-    ]);
-    g.fillRect(bevel, y, w, sh);
-    if (tier === 4) {
-      g.globalAlpha = 0.36;
-      g.fillStyle = examPrism(g, bevel, y, w, sh);
-      g.fillRect(bevel, y, w, sh);
-      g.globalAlpha = 1;
-    }
-    if (Math.abs(a) < Math.PI / 2) {
-      g.translate(cx, cy + R * Math.sin(a));
-      g.scale(1, Math.max(0.05, Math.cos(a)));
-      const f = fitReelFont(g, String(v), w, h),
-        fs = f.fs;
-      g.translate(f.x, 0);
-      g.textAlign = 'center';
-      g.textBaseline = 'alphabetic';
-      g.lineJoin = 'round';
-      g.shadowColor = '#09050c';
-      g.shadowBlur = fs * 0.07;
-      g.shadowOffsetY = fs * 0.035;
-      g.lineWidth = fs * 0.105;
-      g.strokeStyle = '#17101a';
-      g.strokeText(String(v), 0, f.y);
-      g.shadowBlur = 0;
-      g.shadowOffsetY = 0;
-      g.lineWidth = fs * 0.034;
-      g.strokeStyle = white;
-      g.strokeText(String(v), 0, f.y);
-      g.fillStyle =
-        tier === 4
-          ? examPrism(g, -fs * 0.8, -fs * 0.5, fs * 1.6, fs)
-          : vert(-fs * 0.5, fs, [
-              [0, white],
-              [0.3, '#fff'],
-              [0.53, white],
-              [0.79, edge],
-              [1, white],
-            ]);
-      g.fillText(String(v), 0, f.y);
-    }
-    g.restore();
-  }
-  g.fillStyle = vert(bevel, h, [
-    [0, '#08060dcc'],
-    [0.105, '#08060d55'],
-    [0.25, '#09071100'],
-    [0.43, '#ffffff0e'],
-    [0.47, '#ffffff00'],
-    [0.78, '#ffffff00'],
-    [1, '#08060dcc'],
-  ]);
-  g.fillRect(bevel, bevel, w, h);
-  g.fillStyle = examGradient(g, bevel, 0, w, 0, [
-    [0, '#05040b88'],
-    [0.07, '#ffffff16'],
-    [0.14, '#ffffff00'],
-    [0.86, '#ffffff00'],
-    [0.94, '#ffffff10'],
-    [1, '#05040b88'],
-  ]);
-  g.fillRect(bevel, bevel, w, h);
-  if (burst > 0 && !reduced) {
-    const tier = examGrade(((Math.round(p) % 101) + 101) % 101),
-      c = tier === 4 ? '#f1d6ff' : tier === 3 ? '#fff0ac' : tier === 2 ? '#b5d9ff' : '#e5f4e7';
-    g.globalAlpha = burst * 0.5;
-    const glow = g.createRadialGradient(cx, cy, 0, cx, cy, Math.max(w, h) * 0.68);
-    glow.addColorStop(0, c + '77');
-    glow.addColorStop(1, c + '00');
-    g.fillStyle = glow;
-    g.fillRect(bevel, bevel, w, h);
-    for (let i = 0; i < 16; i++) {
-      const a = (i * Math.PI) / 8 + 0.2,
-        r = (0.15 + (1 - burst) * 0.58) * Math.min(w, h);
-      g.strokeStyle = tier === 4 ? ['#ffb1cf', '#ffe0a0', '#8ed7bc', '#a0bdf4'][i % 4] : c;
-      g.lineWidth = Math.max(1, w * 0.012);
-      g.beginPath();
-      g.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
-      g.lineTo(cx + Math.cos(a) * (r + w * 0.13), cy + Math.sin(a) * (r + w * 0.13));
-      g.stroke();
-    }
-    g.globalAlpha = 1;
-  }
-  g.restore();
-  g.strokeStyle = '#e1c38b';
-  g.lineWidth = Math.max(1, bevel * 0.3);
-  g.beginPath();
-  g.roundRect(bevel, bevel, w, h, Math.min(5, w * 0.04, h * 0.04));
-  g.stroke();
-}
-
 export function examBoostArt(boost, p) {
   const canvas = $('examBoostCanvas'),
     r = canvas.getBoundingClientRect();

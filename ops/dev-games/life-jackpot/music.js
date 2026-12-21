@@ -546,6 +546,28 @@ export function score(room, clock) {
     dust(fx, t + 0.006, 2360, 0.057, 0.081 * pressure, 1.45);
     if (late) note(fx, hz(72 + (slot % 3) * 2), 0.27, 0.039, t + 0.026, keys);
   }
+  // Only the published subtotal can trigger this cue. Two felt mallets
+  // count down to the last mark while the score bar points to the target.
+  function countdown() {
+    if (!live()) return;
+    const t = ac.currentTime;
+    duck(0.19, 0.574);
+    for (const offset of [0, 0.316]) {
+      const at = t + offset;
+      note(fx, 109, 0.207, 0.083, at, low, 62, null, 0.016);
+      note(fx, 151, 0.137, 0.043, at + 0.092, 'sine', 80);
+      dust(fx, at + 0.009, 510, 0.09, 0.069, 1.26);
+    }
+    note(fx, 392, 0.286, 0.022, t + 0.334, 'triangle', 524, null, 0.057);
+  }
+  function seal() {
+    if (!live()) return;
+    const t = ac.currentTime;
+    note(fx, 186, 0.208, 0.093, t, 'triangle', 66);
+    dust(fx, t, 876, 0.093, 0.081, 1.64);
+    for (const [i, f] of [784, 1046.5, 1318.5, 1568].entries())
+      note(fx, f, 0.634, 0.038, t + 0.094 * i, keys, f, hammer);
+  }
   function suspense(restart) {
     if (!live()) return;
     const t = ac.currentTime;
@@ -631,6 +653,8 @@ export function score(room, clock) {
     toggle,
     paper,
     travel,
+    countdown,
+    seal,
     suspense,
     pull,
     silence,
