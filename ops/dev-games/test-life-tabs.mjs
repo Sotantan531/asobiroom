@@ -50,6 +50,9 @@ try {
     };
     const [a, b] = await Promise.all([load(), load()]);
     const click = async (p, s) => {
+      // Give Chrome the same focused surface as a real tab switch.
+      // A background compositor can defer a tap until a spin is over.
+      await p.bringToFront();
       const button = p.locator(s).first();
       if (mobile) await button.tap();
       else await button.click();
@@ -95,7 +98,9 @@ try {
     assert.deepEqual(JSON.parse(won).stats, pending);
     assert.equal(JSON.parse(won).log.length, 1);
     await pause(a, false);
-    await wait(a, 'intro');
+    // Closing the pause menu must abandon the stale spin straight away,
+    // without waiting for an obsolete animation to award the result again.
+    assert.equal(await phase(a), 'intro', 'changed save must be detected on resume');
     await lead(a, '成長の記録');
     assert.equal(await raw(), won);
     await click(a, '#continueGame');
@@ -150,12 +155,48 @@ try {
     await b.locator('#dialogbody.confirm').waitFor();
     await click(b, '#dialogbody .secondary');
     assert.equal(await raw(), third);
+    // Returning from a partial replay must also give way to a newer life.
+    await click(b, '#toTitle');
+    await click(a, '#spin');
+    await wait(a, 'spin');
+    await click(a, '#instant');
+    await wait(a, 'result');
+    await lead(b, '成長の記録');
+    await click(b, '#continueGame');
+    await wait(b, 'result');
+    await click(b, '#peek');
+    await b.locator('#memories').waitFor();
+    await click(a, '#reset');
+    await click(a, '#dialogbody.confirm .primary');
+    await wait(a, 'ready');
+    const fourth = await raw();
+    assert.notEqual(JSON.parse(fourth).key, JSON.parse(third).key);
+    await click(b, '#memoryBack');
+    assert.equal(await phase(b), 'intro');
+    await lead(b, '次のスピン');
+    assert.equal(await raw(), fourth);
+    // No shortcut from a stale shared menu may open the old history
+    // on top of the new title, even in the same JS task.
+    await click(b, '#continueGame');
+    await wait(b, 'ready');
+    await click(b, 'asobi-controls [data-panel=pause]');
+    await b.locator('asobi-controls [data-click=history]').waitFor();
+    await click(a, '#spin');
+    await wait(a, 'spin');
+    await click(a, '#instant');
+    await wait(a, 'result');
+    const latest = await raw();
+    await click(b, 'asobi-controls [data-click=history]');
+    assert.equal(await phase(b), 'intro');
+    assert.equal(await b.locator('#dialog[open]').count(), 0);
+    await lead(b, '成長の記録');
+    assert.equal(await raw(), latest);
     assert.equal((await saved('album')).length, 1);
     assert.deepEqual(errors, []);
     console.log(
       'PASS',
       mobile ? 'touch' : 'mouse',
-      'two tabs · locked roll, resume, stale reset, 100 sealed/revealed portraits, ending, retry protected',
+      'two tabs · locked roll, resume, stale reset, 100 sealed/revealed portraits, ending, retry, paused shortcuts, partial replay protected',
     );
     await context.close();
   }

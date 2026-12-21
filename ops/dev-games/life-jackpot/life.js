@@ -1790,6 +1790,9 @@ $('close').onclick = closeDialog;
 // A background tab might still show an earlier turn, including a stopped
 // reel. Keep the newer run, relinquish the old controls and explain why.
 function handOver() {
+  // The shared menu checks a shortcut's visibility before the render
+  // microtask. Do not let that click reach controls for the old run.
+  $('game').hidden = true;
   closeDialog();
   release();
   abortSpin();
@@ -1946,6 +1949,7 @@ $('otherLife').onclick = () => {
 $('peek').onclick = () => {
   if (phase !== 'result' || VIEWER || clock.paused) return;
   replay.open({ log }, () => {
+    if (refreshRun()) return;
     city(index);
     audio.scene('result', index, feverActive);
     clock.requestAnimationFrame(reels.resize);
@@ -2037,7 +2041,9 @@ document.addEventListener('asobi:resume', () => {
     room.pause();
     return;
   }
-  if (!menu && !ownPause && !replay.active && !atlas.active && !other.active && refreshRun()) return;
+  // The room resumes the clock before dispatching menuclose. Reconcile
+  // now, before any pending animation can paint an obsolete outcome.
+  if (!ownPause && !replay.active && !atlas.active && !other.active && refreshRun()) return;
   if (phases.includes(phase)) clock.requestAnimationFrame(reels.resize);
 });
 function hide() {
@@ -2054,7 +2060,7 @@ function syncVisibleRun() {
   if (
     phase === 'intro' ||
     phase === 'ending' ||
-    (!hidden && !document.hidden && !clock.paused && !replay.active && !atlas.active && !other.active && !midRoll())
+    (!hidden && !document.hidden && !clock.paused && !replay.active && !atlas.active && !other.active)
   )
     refreshRun();
 }

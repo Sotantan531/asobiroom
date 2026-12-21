@@ -155,6 +155,23 @@ try {
     await phase('result');
     assert.deepEqual((await save()).log[1].v, second.reserved.round.pending);
     assert.equal((await save()).log.length, 2);
+    // A stop press may span the end of an animation. Its release must
+    // never activate the different action now occupying the same area.
+    for (const target of ['#spin', '#instant']) {
+      await p.click('#spin');
+      if (await p.evaluate(() => document.body.dataset.phase === 'fork')) await p.click('#forkoptions button');
+      await phase('ready');
+      await p.click('#spin');
+      await phase('spin');
+      const b = await rect(target);
+      await event('Start', [b.x + b.width / 2, b.y + b.height / 2]);
+      await p.keyboard.press('s');
+      await phase('result');
+      const result = await save();
+      await event('End');
+      assert.equal(await p.getAttribute('body', 'data-phase'), 'result', mode + ' held ' + target);
+      assert.deepEqual(await save(), result);
+    }
     assert.deepEqual(errors, []);
     await ctx.close();
     console.log('PASS', mode, width, height, side ? 'side' : 'up', order.join(''));

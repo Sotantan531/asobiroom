@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { canCompare, follow, differences } from './life-jackpot/alternate.js';
 import { JOBS, EXAM_CONFIG } from './life-jackpot/catalog.js';
 import { admission } from './life-jackpot/admission.js';
-import { tryMelody } from './verify-melody.mjs';
+import { tryMelody, tryTimeline } from './verify-melody.mjs';
 import { life, preview } from './serve.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const { url, server } = await preview();
@@ -294,6 +294,13 @@ try {
     assert((await p.locator('.ribbon[data-unlocked=true]').count()) >= 1);
     await click('[data-shelf=recent]');
     await click('.albumRow');
+    await click('.cardView>button.secondary');
+    await p.locator('#memories').waitFor();
+    await tryTimeline(p, mobile, album[0]);
+    await click('#memoryBack');
+    await p.locator('#dialogbody.cardView').waitFor();
+    assert.deepEqual(await saved('album'), album);
+    assert.deepEqual(await saved('jobs'), { [album[0].jobId]: 1 });
     await click('.otherLife');
     await p.locator('#ifPick').waitFor();
     await p.keyboard.press('Escape');
@@ -324,7 +331,7 @@ try {
     await p.close();
     console.log(
       mobile ? 'phone' : 'desktop',
-      'PASS · pause, same draw, exam and contest odds, contest recovery, career, alternate routes, 12-note card, partial & full replay, PNG print, retry, viewer',
+      'PASS · pause, same draw, exam and contest odds, contest recovery, career, alternate routes, 12-note card, playable album, partial & full replay, PNG print, retry, viewer',
     );
   }
 } finally {

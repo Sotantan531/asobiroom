@@ -120,6 +120,13 @@ try {
     await tap('#melodyPlay');
     assert(await p.isHidden('#cardMemory'));
     await tap('#ticket');
+    const age = p.locator('#memoryAge');
+    assert.equal(await p.locator('#ageKeys i').count(), 13);
+    await age.focus();
+    await p.keyboard.press('End');
+    assert.equal(await age.inputValue(), '12');
+    await p.keyboard.press('Home');
+    assert.equal(await age.inputValue(), '0');
     await tap('#toMovie');
     await p.waitForSelector('#previewFilm:enabled');
     const playLabel = await p.getAttribute('#previewFilm', 'aria-label');

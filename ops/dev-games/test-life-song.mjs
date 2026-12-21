@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { marker } from './life-jackpot/card.js';
-import { melodyKey, strum } from './life-jackpot/musicbox.js';
+import { melodyKey } from './life-jackpot/musicbox.js';
+import { strum, glide } from './life-jackpot/glide.js';
+import { ageKey } from './life-jackpot/agekeys.js';
 import { lifeScore, span, stepSeconds } from './life-jackpot/song.js';
 import { locations } from './life-jackpot/postcard.js';
 import { frames, picture } from './life-jackpot/picture.js';
@@ -18,6 +20,62 @@ for (const [i, x] of positions.entries()) {
     assert.deepEqual([i, ...strum(melodyKey(x), melodyKey(y))], trace);
   }
 }
+// Verify glissandos through every pair on every length of a replay.
+let strokes = 0;
+for (let length = 2; length <= 13; length++) {
+  for (let from = 0; from < length; from++) {
+    const middle = (from + 0.5) / length;
+    assert.equal(ageKey(middle, length), from);
+    assert.equal(ageKey(middle - 0.56 / length, length, from), from);
+    assert.equal(ageKey(middle + 0.56 / length, length, from), from);
+    for (let to = 0; to < length; to++) {
+      let time = 0;
+      const events = new Map(),
+        played = [];
+      const keyboard = glide(
+        {
+          performance: { now: () => time },
+          setTimeout(cb, delay) {
+            assert.equal(events.size, 0);
+            events.set(1, { cb, delay });
+            return 1;
+          },
+          clearTimeout(id) {
+            events.delete(id);
+          },
+        },
+        (key) => played.push([key, time]),
+      );
+      const flush = () => {
+        while (events.size) {
+          const { cb, delay } = events.get(1);
+          events.delete(1);
+          time += delay;
+          cb();
+          assert(played.length < 2 * length);
+        }
+      };
+      keyboard.move(from);
+      keyboard.move(to);
+      keyboard.move(to);
+      flush();
+      assert.deepEqual(
+        played,
+        [from, ...strum(from, to)].map((key, i) => [key, 36 * i]),
+      );
+      keyboard.move(from);
+      keyboard.clear();
+      flush();
+      assert.equal(played.length, Math.abs(from - to) + 1);
+      assert.equal(keyboard.pending, false);
+      assert.equal(keyboard.key, -1);
+      strokes++;
+    }
+  }
+}
+assert.equal(ageKey(-1, 13), 0);
+assert.equal(ageKey(1.5, 13), 12);
+assert.equal(strokes, 818);
 assert.equal(melodyKey(-1), 0);
 assert.equal(melodyKey(2), 11);
 assert.equal(wardrobes.length, JOBS.length);
@@ -88,5 +146,7 @@ assert.equal(motifs.size, 6);
 console.log(
   'PASS',
   checks,
-  'synchronized chapters, six different lead tones, 100 costumes, 21 settings, 60 story frames',
+  'synchronized chapters, six different lead tones, 100 costumes, 21 settings, 60 story frames,',
+  strokes,
+  'replay strokes',
 );

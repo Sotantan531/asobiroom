@@ -45,7 +45,10 @@ export function card(canvas, row) {
     canvas.width = W;
     canvas.height = H;
   }
-  const c = canvas.getContext('2d');
+  // The full-resolution print is drawn once and read back for PNG.
+  // Keep it on a CPU-backed surface where possible. Accelerated WebKit
+  // can lose a static canvas layer when only its CSS dimensions change.
+  const c = canvas.getContext('2d', { willReadFrequently: true });
   c.clearRect(0, 0, W, H);
   c.save();
   c.lineCap = 'round';

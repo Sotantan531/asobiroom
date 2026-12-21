@@ -1,4 +1,5 @@
 import { span, stepSeconds } from './song.js';
+import { ageKeys } from './agekeys.js';
 // Read-only playback. Every screen derives from the recorded values, never a new roll.
 import { JOBS, EDU, labels, colors, rankFor } from './catalog.js';
 import { total, maxIndex, number } from './story.js';
@@ -108,6 +109,7 @@ export function memories({ clock, city, marquee, fx, audio, reduced, closeDialog
     source = null;
   launch.onclick = async () => {
     if (clock.paused || panel.hidden || partial || launch.disabled || movie || steps.length !== 13) return;
+    keyboard.cancel();
     if (playing) resume();
     audio.unlock();
     audio.seek(cursor, 0, true);
@@ -149,6 +151,19 @@ export function memories({ clock, city, marquee, fx, audio, reduced, closeDialog
     partial = false,
     finished = false,
     focus = null;
+  const keyboard = ageKeys({
+    clock,
+    audio,
+    range,
+    reduced,
+    render,
+    available: () => !clock.paused && !panel.hidden && !movie,
+    hold() {
+      if (playing) resume();
+      else lens.freeze();
+      fx.stop();
+    },
+  });
   const bars = labels.map((name, i) => {
     const row = document.createElement('div');
     row.style.setProperty('--trait', colors[i]);
@@ -199,12 +214,9 @@ export function memories({ clock, city, marquee, fx, audio, reduced, closeDialog
     finished = !playing && i === steps.length - 1;
     remaining = scene.duration;
     audio.seek(i, 0, !auto, i !== 0 && auto);
-    range.value = String(i);
-    range.setAttribute('aria-valuetext', scene.stamp + ' ' + scene.title);
-    range.style.setProperty('--pct', (i * 100) / Math.max(1, steps.length - 1) + '%');
+    keyboard.locate(i);
     $('memoryCount').textContent =
       i === 12 ? 'FINALE' : String(i + 1).padStart(2, '0') + (partial ? ' / ' + steps.length : ' / 12');
-    $('memoryStage').textContent = scene.stamp + '　' + scene.title;
     $('memoryTitle').textContent = scene.value;
     $('memoryLine').textContent = scene.story || scene.title;
     $('memoryScore').textContent = (scene.job ? '総合 ' : '合計 +') + scene.score;
@@ -244,11 +256,11 @@ export function memories({ clock, city, marquee, fx, audio, reduced, closeDialog
     if (panel.hidden || clock.paused) return;
     const to = cursor + delta;
     if (!steps[to]) return;
-    render(to);
-    audio.tone(delta > 0 ? 530 : 390, 0.1, 0.044);
+    keyboard.jump(to);
   }
   function resume() {
-    if (clock.paused || panel.hidden) return;
+    if (clock.paused || panel.hidden || movie) return;
+    keyboard.cancel();
     if (finished) {
       render(0, true);
       return;
@@ -276,9 +288,7 @@ export function memories({ clock, city, marquee, fx, audio, reduced, closeDialog
     const head = panel.querySelector('h1');
     head.textContent = partial ? 'ここまでの人生' : '人生リプレイ';
     panel.dataset.partial = String(partial);
-    range.max = steps.length - 1;
-    range.disabled = steps.length === 1;
-    $('memoryLast').textContent = partial ? steps.at(-1).stamp : '就職';
+    keyboard.load(steps);
     panel.hidden = false;
     marquee(false);
     audio.unlock();
@@ -296,6 +306,7 @@ export function memories({ clock, city, marquee, fx, audio, reduced, closeDialog
     playing = false;
     panel.hidden = true;
     steps = [];
+    keyboard.load(steps);
     lens.stop();
     fx.stop();
     const intro = phase() === 'intro';
@@ -319,6 +330,7 @@ export function memories({ clock, city, marquee, fx, audio, reduced, closeDialog
   save.onclick = async () => {
     if (clock.paused || partial || panel.hidden || save.disabled) return;
     const current = steps;
+    keyboard.cancel();
     if (playing) resume();
     save.disabled = true;
     try {
@@ -329,9 +341,6 @@ export function memories({ clock, city, marquee, fx, audio, reduced, closeDialog
     } finally {
       save.disabled = false;
     }
-  };
-  range.oninput = () => {
-    if (!clock.paused && cursor !== Number(range.value)) render(Number(range.value));
   };
   toggle.onclick = resume;
   back.onclick = close;
@@ -349,7 +358,13 @@ export function memories({ clock, city, marquee, fx, audio, reduced, closeDialog
       close();
       return;
     }
-    if (e.target === range) return;
+    if (e.target === range) {
+      if (e.code === 'Space' || e.code === 'Enter') {
+        e.preventDefault();
+        if (!e.repeat) resume();
+      }
+      return;
+    }
     if (e.code === 'ArrowRight' || e.code === 'ArrowLeft') {
       e.preventDefault();
       move(e.code === 'ArrowRight' ? 1 : -1);

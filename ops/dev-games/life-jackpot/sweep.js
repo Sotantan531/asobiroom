@@ -155,7 +155,14 @@ export function sweep(canvas, active, press, launcher) {
       true,
     );
   }
-  window.addEventListener('blur', () => release());
-  window.addEventListener('resize', () => release());
-  return () => release();
+  function cancel() {
+    // A plain press on Stop doesn't own a sweep. If the drums settle
+    // while it's held, the same button now says Next. Ignore the pending
+    // browser click, but accept the next pointerdown or keyboard press.
+    blockClick = true;
+    release();
+  }
+  window.addEventListener('blur', cancel);
+  window.addEventListener('resize', cancel);
+  return cancel;
 }

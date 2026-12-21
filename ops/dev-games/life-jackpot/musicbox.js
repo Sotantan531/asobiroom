@@ -5,10 +5,10 @@ import { colors, labels } from './catalog.js';
 import { maxIndex } from './story.js';
 import { stepSeconds } from './song.js';
 import { projector } from './projector.js';
+import { glide } from './glide.js';
 
 const keyCount = 12;
 const unit = 4000 * stepSeconds;
-const gap = 36;
 const first = jewelX(0),
   spacing = jewelX(1) - first;
 export function melodyKey(ratio, selected = -1) {
@@ -16,11 +16,6 @@ export function melodyKey(ratio, selected = -1) {
   if (selected >= 0 && Math.abs(key - selected) < 0.59) return selected;
   return Math.max(0, Math.min(keyCount - 1, Math.round(key)));
 }
-export function strum(from, to) {
-  const dx = Math.sign(to - from);
-  return Array.from({ length: Math.abs(to - from) }, (_, i) => from + dx * (i + 1));
-}
-
 export function musicBox(clock, audio, reduced, souvenir) {
   const $ = (id) => document.getElementById(id);
   const track = $('melodyLine'),
@@ -40,9 +35,8 @@ export function musicBox(clock, audio, reduced, souvenir) {
     selected = 0,
     targetBeat = 0,
     words = null,
-    last = -Infinity,
-    queue = [],
     suppress = false;
+  const keys = glide(clock, ring);
   const ready = () => log?.length === keyCount && !$('ending').hidden && !clock.paused && !$('dialog').open;
   function state(playing) {
     auto = playing;
@@ -80,7 +74,7 @@ export function musicBox(clock, audio, reduced, souvenir) {
     clock.clearTimeout(painting);
     clock.clearTimeout(done);
     next = painting = done = 0;
-    queue.length = 0;
+    keys.clear();
   }
   function close() {
     free();
@@ -97,7 +91,6 @@ export function musicBox(clock, audio, reduced, souvenir) {
     state(false);
     voice.resume((selected + 1) % keyCount);
     voice = null;
-    last = -Infinity;
   }
   function setup(entries) {
     close();
@@ -128,7 +121,6 @@ export function musicBox(clock, audio, reduced, souvenir) {
     // strobe through twelve contrasting pictures in a fraction of a second.
     if (auto) show();
     else painting = clock.setTimeout(show, 164);
-    last = now();
     if (!stroke && !auto) done = clock.setTimeout(close, 1580);
   }
   function listen() {
@@ -147,30 +139,8 @@ export function musicBox(clock, audio, reduced, souvenir) {
     if (i + 1 < keyCount) next = clock.setTimeout(listen, Math.max(unit * 0.5, targetBeat - now()));
     else done = clock.setTimeout(close, unit * 1.68);
   }
-  function consume() {
-    next = 0;
-    if (!queue.length) return;
-    const delay = last + gap - now();
-    if (delay > 0.9) {
-      next = clock.setTimeout(consume, delay);
-      return;
-    }
-    ring(queue.shift());
-    if (queue.length) next = clock.setTimeout(consume, gap);
-  }
   function move(ratio) {
-    const i = melodyKey(ratio, stroke.key);
-    if (stroke.key === i) return;
-    if (stroke.key === -1) ring(i);
-    else {
-      // Reverse direction without playing a backlog of stale notes.
-      const direction = Math.sign(i - stroke.key);
-      if (stroke.direction && stroke.direction !== direction) queue.length = 0;
-      stroke.direction = direction;
-      queue.push(...strum(stroke.key, i));
-      if (!next) consume();
-    }
-    if (stroke) stroke.key = i;
+    keys.move(melodyKey(ratio, keys.key));
   }
   function point(e) {
     if (!stroke || e.pointerId !== stroke.id) return;
@@ -181,10 +151,8 @@ export function musicBox(clock, audio, reduced, souvenir) {
       if (dx < 9 && dy < 12) return;
       suppress = true;
       if (dx < dy) return free();
-      if (auto) {
-        state(false);
-        clearTimers();
-      }
+      if (auto) state(false);
+      clearTimers();
       move((stroke.x - stroke.bounds.x) / stroke.bounds.width);
     }
     if (stroke) move((e.clientX - stroke.bounds.x) / stroke.bounds.width);
@@ -202,7 +170,7 @@ export function musicBox(clock, audio, reduced, souvenir) {
       }
       suppress = false;
       target.setPointerCapture(e.pointerId);
-      stroke = { id: e.pointerId, target, x: e.clientX, y: e.clientY, bounds, key: -1 };
+      stroke = { id: e.pointerId, target, x: e.clientX, y: e.clientY, bounds };
       if (target === track) point(e);
     });
     target.addEventListener('pointermove', point);
@@ -210,7 +178,7 @@ export function musicBox(clock, audio, reduced, souvenir) {
       if (stroke?.id !== e.pointerId) return;
       point(e);
       free();
-      if (voice && !auto && !queue.length) {
+      if (voice && !auto && !keys.pending) {
         clock.clearTimeout(done);
         done = clock.setTimeout(close, 1580);
       }
