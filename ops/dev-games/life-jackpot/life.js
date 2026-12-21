@@ -38,7 +38,9 @@ import {
   eventTier,
   drawJob,
 } from './rules.js';
-import { examBoostArt, contestScene, battleDraw, jobCinemaArt } from './cinema.js';
+import { examBoostArt, jobCinemaArt } from './cinema.js';
+import { contestBeat, notice } from './contest.js';
+import { stadium } from './stadium.js';
 import { markingDial, markFrame, standing, verdict, examFrameGrade } from './marking.js';
 import { roll } from './spins.js';
 import { educationFork, applicationAt, growthTable, contestBase, targetAt, scoreBonus } from './routes.js';
@@ -85,6 +87,7 @@ const city = skyline($('sky'), clock);
 const marquee = attract(clock, reduced);
 const six = (value) => Array(6).fill(value);
 const routes = crossroads(clock, reduced);
+const court = stadium($('contestCanvas'), $('battleReel'));
 const jobReel = careerDrum($('jobCanvas'));
 const mail = invitation({
   button: $('envelope'),
@@ -192,6 +195,22 @@ const shelf = collection({
   phase: () => phase,
   onChange: refreshBook,
   table: currentTable,
+  event: () => {
+    if (phase.startsWith('battle')) {
+      const { base, target, config } = battleState;
+      return { kind: 'contest', config, base, target, bonus: phase === 'battleResult' ? battleState.bonus : null };
+    }
+    if (phase.startsWith('exam')) {
+      const choosing = phase === 'examSelect';
+      return {
+        kind: 'exam',
+        config: choosing ? EXAM_CONFIG[life.application] : examState.cfg,
+        level: choosing ? null : examState.level,
+        rounds: index + 1,
+      };
+    }
+    return null;
+  },
 });
 const tempo = (n) => Math.max(0, n) * (VIEWER ? demoSpeed : journal.pace === 0 && !reduced ? 1.53 : 1);
 const rate = () => (VIEWER ? demoSpeed : journal.pace === 0 && !reduced ? 1.82 : 1);
@@ -250,6 +269,7 @@ function present() {
   $('game').hidden = !playing;
   $('ending').hidden = phase !== 'ending';
   if (!choosing) routes.stop();
+  if (!battle) court.close();
   if (!exam && $('examSlots').childElementCount) {
     $('examSlots').replaceChildren();
     if (examState) examState.slots = [];
@@ -341,7 +361,13 @@ function present() {
     );
     $('pace').disabled = spinning && !VIEWER;
     $('odds').disabled = false;
-    $('odds').lastChild.textContent = job ? '就職確率' : '確率';
+    $('odds').lastChild.textContent = job
+      ? '就職確率'
+      : !VIEWER && battle
+        ? '突破率'
+        : !VIEWER && exam
+          ? '合格率'
+          : '確率';
     updateEdu();
     showStats();
     if (choosing) {
@@ -1164,13 +1190,13 @@ function nextStage() {
   stageView();
 }
 
-function openBattle(existing) {
+function openBattle(existing, staged = null) {
   setReach(false);
   const config = challengeAt(STAGES[index][0]);
-  const base = contestBase(config, stats),
-    target = existing ?? targetAt(index, random1000());
+  const target = existing ?? targetAt(index, random1000());
+  const base = staged ? target + staged.margin - staged.bonus : contestBase(config, stats);
   $('battle').querySelector('.dev').textContent = 'LIFE CONTEST · ' + STAGES[index][0] + '歳';
-  battleState = { config, base, target, bonus: null, win: null, p: 0 };
+  const state = (battleState = { config, base, target, bonus: null, win: null });
   transition('battleReady');
   $('machine').hidden = true;
   $('battle').hidden = false;
@@ -1180,28 +1206,37 @@ function openBattle(existing) {
   $('battle').style.setProperty('--event-color', config.color);
   $('battleTitle').textContent = config.title;
   $('contestVenueName').textContent = config.venue;
-  $('contestBanner').textContent = 'CHALLENGE';
   $('battleFormula').textContent =
-    config.ids.map((i, j) => labels[i] + ' ' + Math.round(config.mix[j] * 100) + '%').join(' ＋ ') + ' ＋ 抽選値';
-  $('battlePlayer').textContent = base;
+    config.ids.map((i, j) => labels[i] + ' ' + Math.round(config.mix[j] * 100) + '%').join(' ＋ ') + ' ＋ 1〜20点';
   $('battleTarget').textContent = target;
-  $('battleMessage').textContent =
-    target <= base + 1
-      ? '挑戦前から突破圏内！'
-      : target - base > 20
-        ? '全力勝負！ 今回は突破ラインが高い。'
-        : 'あと ' + (target - base) + ' 点で突破。抽選値は +1〜+20！';
-  $('battleReward').textContent =
-    '成功報酬：' + config.reward.map((i) => labels[i]).join('・') + 'の抽選強化（次の3回）';
   $('result').hidden = true;
   $('spin').dataset.skip = 'false';
-  $('spin').textContent = 'CONTEST SPIN';
   $('spin').disabled = false;
+  court.open(state);
+  battleText(state);
   clock.requestAnimationFrame(() => {
-    if (phase !== 'battleReady') return;
-    battleDraw(0);
-    contestScene(config);
+    if (phase !== 'battleReady' || state !== battleState) return;
+    court.draw({ phase: 'ready', action: 0, lead: 0, count: 0, dial: null });
   });
+}
+function battleText(state) {
+  const { banner, message, reward, need } = notice(state, index);
+  const ready = state.win === null;
+  $('contestBanner').textContent = ready && VIEWER ? '演出テスト' : banner;
+  $('battlePlayer').textContent = state.base + (ready ? 0 : state.bonus);
+  $('battleMessage').textContent = message;
+  $('battleReward').textContent = reward;
+  $('battleReel').setAttribute('aria-label', ready ? '抽選前。1から20点' : '加点 ' + state.bonus + '点');
+  $('contestCanvas').setAttribute(
+    'aria-label',
+    state.config.title +
+      '。' +
+      (need > 20 ? '突破には21点以上が必要' : need <= 1 ? 'すべての出目で突破' : need + '点以上のランプが金色'),
+  );
+  if (!ready) {
+    $('battle').dataset.eventPhase = 'result';
+    $('battle').dataset.win = String(state.win);
+  }
 }
 function battleSpin() {
   if (phase !== 'battleReady') return;
@@ -1214,68 +1249,49 @@ function battleSpin() {
   state.bonus =
     reserved?.bonus ?? (VIEWER && demoCase?.type === 'contest' ? demoCase.bonus : scoreBonus(random1000()));
   reserve({ bonus: state.bonus });
-  const target = 60 + state.bonus - 1,
-    start = clock.performance.now(),
-    fast = reduced || quickPace,
-    lead = fast ? 0 : 850,
-    duration = fast ? 250 : 2800,
-    margin = state.base + state.bonus - state.target,
-    hold = fast ? 0 : Math.abs(margin) <= 3 ? 1100 : 600,
-    end = lead + duration + hold;
-  let started = false,
-    landed = false;
+  const start = clock.performance.now();
+  const fast = reduced || quickPace,
+    need = state.target - state.base;
+  const margin = state.bonus - need;
+  let shown = -1,
+    previous = '',
+    lastSound = -Infinity,
+    lastDraw = -Infinity;
   function tick(now) {
     if (phase !== 'battleSpin' || battleState !== state) return;
-    const t = skipRequested ? end + 1 : tempo(now - start);
-    if (t < lead) {
-      $('contestBanner').textContent = '勝負の時';
-      $('battle').dataset.eventPhase = 'intro';
-      contestScene(state.config, t / lead);
+    const skip = skipRequested;
+    const beat = contestBeat(skip ? Infinity : tempo(now - start), state.bonus, need, fast, reduced);
+    if (beat.phase !== 'result') {
+      const change = previous !== beat.phase;
+      const paint = !reduced && (change || beat.count !== shown || now - lastDraw >= 1000 / 40);
+      if (change) {
+        $('battle').dataset.eventPhase = beat.phase;
+        if (beat.phase === 'spin' && !fast) cueAudio(1, false);
+        if (beat.phase === 'count') {
+          $('contestBanner').textContent = '集計中';
+          $('battleMessage').textContent = state.base + '点 ＋ ' + state.bonus + '点';
+          $('battleReel').setAttribute('aria-label', '加点 ' + state.bonus + '点');
+          audio.tally(0, false, true);
+        }
+      }
+      if (beat.count !== shown) {
+        $('battlePlayer').textContent = state.base + beat.count;
+        const crossing = shown < need && beat.count >= need;
+        if (beat.count > 0 && (now - lastSound > 52 || crossing)) {
+          lastSound = now;
+          audio.tally(beat.count, crossing);
+        }
+        shown = beat.count;
+      }
+      if (paint) lastDraw = now;
+      if (!reduced || change) court.draw(beat, 0, paint);
+      previous = beat.phase;
       frame = clock.requestAnimationFrame(tick);
       return;
     }
-    if (!started) {
-      started = true;
-      $('battle').dataset.eventPhase = 'spin';
-      $('contestBanner').textContent = 'チャレンジ！';
-      if (!skipRequested) cueAudio(1, false);
-    }
-    const p = Math.min(1, (t - lead) / duration);
-    state.p = target * easeOut(p);
-    if (!landed) {
-      battleDraw(state.p);
-      if (p === 1) {
-        landed = true;
-        $('battlePlayer').textContent = state.base + state.bonus;
-        $('contestBanner').textContent = '結果発表';
-        $('battleMessage').textContent = '審査結果を集計中…';
-        if (!skipRequested) tone(280, 0.22, 0.035, 0, 'triangle', 140);
-      }
-    }
-    if (t < end) {
-      if (!reduced && t - (state.sceneTick || 0) >= 50) {
-        state.sceneTick = t;
-        contestScene(state.config, p);
-      }
-      frame = clock.requestAnimationFrame(tick);
-      return;
-    }
-    if (skipRequested) silence();
+    if (skip) silence();
     state.win = margin >= 0;
-
     battleCompleted.add(STAGES[index][0]);
-    transition('battleResult');
-    $('battle').dataset.win = String(state.win);
-    $('battle').dataset.eventPhase = 'result';
-    $('contestBanner').textContent = state.win ? 'WINNER' : margin >= -3 ? 'CLOSE CALL' : 'NEXT CHANCE';
-    $('battleMessage').textContent = state.win
-      ? '成功！ ' + state.config.win
-      : margin >= -3
-        ? 'あと ' + -margin + ' 点！ ' + state.config.lose
-        : state.config.lose;
-    $('battleReward').textContent = state.win
-      ? '次の3回、' + state.config.reward.map((i) => labels[i]).join('・') + 'の金・虹抽選比重を追加強化'
-      : '次の人生イベントへ進めます';
     if (state.win) battleBonus.push({ ids: state.config.reward.slice(), until: index + 3 });
     log.at(-1).battle = {
       title: state.config.title,
@@ -1284,37 +1300,31 @@ function battleSpin() {
       target: state.target,
       win: state.win,
     };
-    if (state.win) {
-      audio.chord('success');
-      fx.burst($('contestCanvas'), { all: true, level: 2, color: state.config.color });
-    }
-    contestScene(state.config, 1, state.win);
-    if (state.win && !skipRequested && !reduced && !quickPace) {
-      const awardStart = clock.performance.now();
+    transition('battleResult');
+    battleText(state);
+    audio.fanfare(margin);
+    const celebrate = state.win && !skip && !fast;
+    if (state.win)
+      fx.burst($('contestCanvas'), { all: true, level: margin === 0 ? 3 : 2, color: state.config.color });
+    beat.dial.hit = 0;
+    court.draw(beat, celebrate ? 0 : 1);
+    if (celebrate) {
+      const at = clock.performance.now();
+      lastDraw = at;
       function awardFrame(now) {
         if (phase !== 'battleResult' || battleState !== state) return;
-        const t = Math.min(1, tempo(now - awardStart) / 1750);
-        contestScene(state.config, t, true);
+        const t = Math.min(1, tempo(now - at) / 1750);
+        if (t === 1 || now - lastDraw >= 1000 / 40) {
+          court.draw(beat, t);
+          lastDraw = now;
+        }
         if (t < 1) frame = clock.requestAnimationFrame(awardFrame);
       }
       frame = clock.requestAnimationFrame(awardFrame);
     }
-    $('spin').dataset.skip = 'false';
-    $('spin').textContent = '次の運命へ';
-    $('spin').disabled = false;
-    [state.win ? 392 : 220, state.win ? 523 : 196, state.win ? 784 : 165].forEach((f, j) =>
-      tone(f, 0.3, 0.035, j * 0.12, 'triangle'),
-    );
   }
   frame = clock.requestAnimationFrame(tick);
 }
-window.addEventListener('resize', () => {
-  if (battleState && !$('battle').hidden) {
-    battleDraw(battleState.p);
-    contestScene(battleState.config, 1, battleState.win);
-  }
-});
-
 function openJob() {
   jobState = null;
   $('jobCinema').hidden = true;
@@ -1590,23 +1600,14 @@ function restore() {
       if (key === 'battleResult') {
         const e = log.at(-1).battle,
           s = battleState;
-        s.p = 60 + e.bonus - 1;
+        s.base = e.base;
         s.bonus = e.bonus;
         s.win = e.win;
-        $('battlePlayer').textContent = e.base + e.bonus;
-        $('contestBanner').textContent = e.win ? 'WINNER' : 'NEXT CHANCE';
-        $('battleMessage').textContent = e.win ? s.config.win : s.config.lose;
-        $('battleReward').textContent = e.win
-          ? '次の3回、' + s.config.reward.map((i) => labels[i]).join('・') + 'の抽選強化'
-          : '次の人生イベントへ進めます';
-        $('battle').dataset.win = String(e.win);
-        $('battle').dataset.eventPhase = 'result';
+        battleText(s);
         transition('battleResult');
         clock.requestAnimationFrame(() => {
-          if (phase === 'battleResult') {
-            battleDraw(s.p);
-            contestScene(s.config, 1, e.win);
-          }
+          if (phase === 'battleResult' && battleState === s)
+            court.draw(contestBeat(Infinity, e.bonus, e.target - e.base, true, true), 1);
         });
       }
     } else if (key.startsWith('job')) {
@@ -2064,9 +2065,7 @@ function playDemo(c) {
     chosen.add(c.config.age);
     stageView();
     log = [{ age: c.config.age, v: Array(6).fill(8), stage: '演出テスト', value: 'テスト' }];
-    openBattle();
-    battleState.base = battleState.target + c.margin - c.bonus;
-    $('battlePlayer').textContent = battleState.base;
+    openBattle(undefined, c);
     battleSpin();
   } else {
     index = STAGES.length - 1;

@@ -1779,3 +1779,39 @@
     transform: scale(1.09) rotate(-12deg);
   }
 }
+
+/* Allow for two long reward names and both a 2- and 3-digit score. */
+#battle .battlepanel b {
+  min-width: 3ch;
+  font-variant-numeric: tabular-nums;
+}
+#battle .battlepanel small {
+  text-wrap: balance;
+}
+@container arena (max-width:370px) {
+  #battle #battleReward {
+    font-size: clamp(10px, 3.8cqw, 13px);
+  }
+  #battle #battleTitle {
+    font-size: clamp(14px, min(6cqw, 4.3dvh), 21px);
+  }
+}
+@container arena (max-width:305px) {
+  #battle .battlepanel small {
+    font-size: 10px;
+    line-height: 1.18;
+  }
+  #battle .battlepanel {
+    gap: 2px;
+  }
+  #battle #battleMessage {
+    font-size: clamp(11px, 4.6cqw, 14px);
+  }
+  #battle .contestOverlay {
+    padding: 4px 6px;
+  }
+  #battle .contestOverlay small {
+    font-size: 9px;
+    letter-spacing: 0.03em;
+  }
+}

@@ -560,6 +560,42 @@ export function score(room, clock) {
     }
     note(fx, 392, 0.286, 0.022, t + 0.334, 'triangle', 524, null, 0.057);
   }
+  // The score steps use the on-screen tally. A slow frame can skip a
+  // lamp, never queue a backlog of clicks after the score has stopped.
+  function tally(count, crossed, landing = false) {
+    if (!live()) return;
+    const t = ac.currentTime;
+    if (landing) {
+      duck(0.23, 0.346);
+      note(fx, 153, 0.138, 0.092, t, 'triangle', 52);
+      dust(fx, t, 1620, 0.071, 0.09, 1.3);
+      return;
+    }
+    const scale = [60, 62, 64, 67, 69];
+    const f = hz(scale[Math.floor((count - 1) / 2) % 5] + 12 * Math.floor((count - 1) / 10));
+    note(fx, f, 0.114, 0.034, t, keys);
+    dust(fx, t, 900 + count * 77, 0.037, 0.033, 0.88);
+    if (crossed) {
+      note(fx, 196, 0.3, 0.052, t, low, 392);
+      note(fx, hz(86), 0.37, 0.034, t + 0.014, pluck, hz(86), hammer);
+    }
+  }
+  function fanfare(margin) {
+    if (!live()) return;
+    const t = ac.currentTime;
+    if (margin < 0) {
+      // A warm unresolved cadence. Keep the rhythm for the next spin.
+      for (const [j, n] of [69, 67, 64].entries()) note(fx, hz(n), 0.43, 0.045, t + j * 0.119, keys, hz(n), hammer);
+      return;
+    }
+    const exact = margin === 0;
+    chord(exact ? 'fever' : 'success', exact ? 0.061 : 0.082);
+    note(fx, 196, 0.29, 0.078, t, 'triangle', 98);
+    dust(fx, t + 0.04, 2760, 0.534, 0.071, 0.65, 0.028);
+    for (const [i, n] of [67, 71, 74].entries())
+      note(fx, hz(n), 0.62, 0.028, t + 0.247 + i * 0.046, keys, hz(n), hammer);
+    if (exact) note(fx, 881, 0.64, 0.024, t + 0.44, 'sine', 1762);
+  }
   function seal() {
     if (!live()) return;
     const t = ac.currentTime;
@@ -654,6 +690,8 @@ export function score(room, clock) {
     paper,
     travel,
     countdown,
+    tally,
+    fanfare,
     seal,
     suspense,
     pull,

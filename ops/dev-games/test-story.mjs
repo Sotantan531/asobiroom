@@ -90,10 +90,90 @@ try {
     await p.locator('#game').waitFor();
     assert.deepEqual(await saved('continue'), stamp);
     const visited = new Set();
+    let contestReloaded = false;
+    const closeOdds = async () => {
+      await click('#close');
+      await p.waitForFunction(() => !window.AsobiRoom.clock.paused);
+    };
+    const readBoard = () =>
+      p.evaluate(() =>
+        [
+          'battleTitle',
+          'battlePlayer',
+          'battleTarget',
+          'contestBanner',
+          'battleMessage',
+          'battleReward',
+          'battleReel',
+        ].map((id) => {
+          const el = document.getElementById(id);
+          return el.textContent || el.getAttribute('aria-label');
+        }),
+      );
     for (let n = 0; n < 114; n++) {
       const phase = await current();
       visited.add(phase);
       if (phase === 'ending') break;
+      if (phase === 'battleReady') {
+        const before = await readBoard();
+        const need = Number(before[2]) - Number(before[1]);
+        const wins = Math.max(0, Math.min(20, 21 - need));
+        assert.equal(before[3], '突破率 ' + wins * 5 + '%');
+        assert.equal(before[6], '抽選前。1から20点');
+        await click('#odds');
+        assert.equal(await p.locator('.bonusFaces .pass').count(), wins);
+        assert.equal(await p.locator('.bonusFaces span').count(), 20);
+        assert.equal(await p.locator('.bonusFaces .drawn').count(), 0);
+        await closeOdds();
+        if (!contestReloaded) {
+          await click('#spin');
+          await wait('battleSpin');
+          const picked = await saved('continue');
+          assert(picked.reserved.bonus >= 1 && picked.reserved.bonus <= 20);
+          if (mobile) {
+            await p.waitForFunction(() => document.getElementById('battle').dataset.eventPhase === 'spin');
+            await click('#odds');
+            assert.equal(await p.locator('.bonusFaces .drawn').count(), 0);
+            assert.equal(await p.locator('.chanceLine b').innerText(), before[3]);
+            assert(await p.evaluate(() => window.AsobiRoom.clock.paused));
+          }
+          await load();
+          await click('#continueGame');
+          await wait('battleReady');
+          assert.deepEqual(await readBoard(), before);
+          assert.deepEqual((await saved('continue')).reserved, picked.reserved);
+          await click('#spin');
+          await wait('battleSpin');
+          await wait('battleResult');
+          const recorded = await saved('continue');
+          const last = recorded.log.at(-1).battle;
+          assert.equal(last.bonus, picked.reserved.bonus);
+          assert.equal(last.target, picked.battle.target);
+          assert.equal(last.win, last.bonus >= need);
+          assert.equal(recorded.bonuses.length, picked.bonuses.length + Number(last.win));
+          contestReloaded = true;
+          continue;
+        }
+      }
+      if (phase === 'battleResult') {
+        const board = await readBoard(),
+          recorded = await saved('continue');
+        const match = recorded.log.at(-1).battle;
+        const margin = match.base + match.bonus - match.target;
+        assert.equal(Number(board[1]), match.base + match.bonus);
+        assert.equal(board[3], margin === 0 ? 'ぴったり突破！' : margin > 0 ? '突破！' : 'あと' + -margin + '点');
+        assert.equal(board[6], '加点 ' + match.bonus + '点');
+        if (match.win) assert(board[5].includes('次の' + Math.min(3, 11 - recorded.index) + '回'));
+        await click('#odds');
+        assert.equal(await p.locator('.bonusFaces .drawn').innerText(), '+' + match.bonus);
+        await closeOdds();
+        await load();
+        await click('#continueGame');
+        await wait('battleResult');
+        assert.deepEqual(await readBoard(), board);
+        assert.deepEqual((await saved('continue')).log, recorded.log);
+        assert.deepEqual((await saved('continue')).bonuses, recorded.bonuses);
+      }
       if (phase === 'examResult') {
         const copy = async () =>
           p.evaluate(() => ({
@@ -140,10 +220,21 @@ try {
           await p.locator('#examChoices .likelihood').allTextContents(),
           odds.map((x) => '合格率' + x.label),
         );
+        await click('#odds');
+        assert.deepEqual(
+          await p.locator('.schoolRating b').allTextContents(),
+          odds.map((x) => x.label),
+        );
+        assert.equal(await p.locator('.schoolRating.selected').count(), 0);
+        await closeOdds();
         const id = '#examChoices button';
         await p.locator(id).nth(2).focus();
         assert.deepEqual(await saved('continue'), state);
         await click(id);
+        await wait('examReady');
+        await click('#odds');
+        assert.equal(await p.locator('.schoolRating.selected b').innerText(), odds[0].label);
+        await closeOdds();
       } else if (phase === 'spin') await click('#instant');
       else await click('#spin');
       if (phase === 'spin' || phase.endsWith('Spin')) await wait(...phaseNames);
@@ -151,6 +242,7 @@ try {
     }
     for (const step of ['fork', 'battleResult', 'examSelect', 'examResult', 'jobReady', 'jobResult', 'ending'])
       assert(visited.has(step), step);
+    assert(contestReloaded);
     assert.equal(await saved('continue'), null);
     const album = await saved('album');
     assert.equal(album.length, 1);
@@ -228,7 +320,7 @@ try {
     await p.close();
     console.log(
       mobile ? 'phone' : 'desktop',
-      'PASS · pause, same draw, tests, contest, career, alternate routes, partial & full replay, PNG print, retry, viewer',
+      'PASS · pause, same draw, exam and contest odds, contest recovery, career, alternate routes, partial & full replay, PNG print, retry, viewer',
     );
   }
 } finally {

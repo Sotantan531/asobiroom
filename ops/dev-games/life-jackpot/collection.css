@@ -1202,3 +1202,92 @@
     font-size: 16px;
   }
 }
+
+/* Contest and exam rules for the current decision */
+.eventOdds {
+  display: grid;
+  gap: 12px;
+  padding: clamp(11px, 3vw, 18px);
+  background: linear-gradient(148deg, #2b417a, #1c2a5b);
+  border: 1px solid #9cb8ff78;
+  border-radius: 17px;
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+  line-height: 1.5;
+}
+#dialogbody .eventOdds h3 {
+  color: #fff9ea;
+}
+.chanceLine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.chanceLine b {
+  font-size: clamp(20px, 5.2vw, 25px);
+  color: var(--gold);
+}
+.chanceSum {
+  display: grid;
+  gap: 4px;
+}
+.chanceSum div {
+  font-size: 13px;
+  color: #d7deff;
+}
+.bonusFaces {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 4px;
+}
+.bonusFaces span {
+  color: #dceaff;
+  background: #0e1840;
+  padding: 5px 0;
+  text-align: center;
+  border: 1px solid #859bd166;
+  border-radius: 7px;
+  font:
+    800 13px/1.4 Arial,
+    sans-serif;
+}
+.bonusFaces .pass {
+  color: #462306;
+  background: linear-gradient(#fff4b6, #ffba4c);
+  border-color: #fff7d9;
+}
+.bonusFaces .drawn {
+  outline: 2px solid #5cfff4;
+  outline-offset: 1px;
+}
+.schoolRating {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  border-radius: 10px;
+  padding: 8px;
+  background: #101946;
+}
+.schoolRating b {
+  color: var(--gold);
+}
+.schoolRating small {
+  color: #c6ddff;
+}
+.schoolRating.selected {
+  box-shadow: inset 0 0 0 2px var(--gold);
+}
+@media (max-width: 485px) {
+  .bonusFaces {
+    grid-template-columns: repeat(5, 1fr);
+  }
+  .eventOdds {
+    font-size: 13px;
+  }
+  .schoolRating {
+    gap: 5px;
+  }
+}

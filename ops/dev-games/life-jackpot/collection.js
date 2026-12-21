@@ -1,3 +1,4 @@
+import { eventOdds } from './event-odds.js';
 import { keepLimit, honors, earned } from './milestones.js';
 import { canCompare } from './alternate.js';
 import { jobChances } from './rules.js';
@@ -111,7 +112,20 @@ function numbers(parent, rows) {
   }
   parent.append(grid);
 }
-export function collection({ journal, dialog, viewer, stats, phase, onChange, table, watch, pool, other, town }) {
+export function collection({
+  journal,
+  dialog,
+  viewer,
+  stats,
+  phase,
+  onChange,
+  table,
+  watch,
+  pool,
+  other,
+  town,
+  event,
+}) {
   let search = '',
     rank = '',
     view = '';
@@ -672,6 +686,7 @@ export function collection({ journal, dialog, viewer, stats, phase, onChange, ta
   }
   function odds() {
     const body = dialog('抽選のしくみ', 'odds');
+    if (!viewer) eventOdds(body, make, event(), stats());
     body.append(
       make(
         'p',
@@ -725,7 +740,7 @@ export function collection({ journal, dialog, viewer, stats, phase, onChange, ta
       ],
       [
         '進路とイベント',
-        '次の分岐まで、選んだ能力は大きな数が出やすくなります。大会では表示された割合の能力に +1〜20 を抽選。突破ラインに届くと次の3回は対象の能力の抽選が強化されます。進路と大会の強化は重なります。',
+        '次の分岐まで、選んだ能力は大きな数が出やすくなります。大会では表示された割合の能力に +1〜20 を抽選。金色のランプが突破できる出目です。突破すると次の最大3回、対象の能力の抽選が強化されます。進路と大会の強化は重なります。',
       ],
       [
         '試験',

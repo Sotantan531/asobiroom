@@ -38,11 +38,18 @@ export function verdict(line, sum) {
 
 // Decelerate over the last part of each reel. Everything before the brake is
 // the same for every possible score, including a score of zero or a full mark.
-export function markFrame(now, due, value, column, still = false) {
+export function markFrame(now, due, value, column, still = false, length = 101) {
   const remaining = due - now;
   if (remaining <= 0) {
     const age = -remaining;
-    return { kind: 'done', value, position: 202 + value, blur: 0, rush: 0, hit: still ? 0 : 1 - clamp(age / 475) };
+    return {
+      kind: 'done',
+      value,
+      position: length * 2 + value,
+      blur: 0,
+      rush: 0,
+      hit: still ? 0 : 1 - clamp(age / 475),
+    };
   }
   if (still) return null;
   const brake = min(665, due * 0.76);
@@ -50,7 +57,7 @@ export function markFrame(now, due, value, column, still = false) {
   const blur = smooth(clamp((u - 0.15) / 0.68));
   const distance = 7.7 * u * u + 0.67 * u;
   const rush = now * 0.00382 + column * 0.151;
-  return { kind: 'moving', position: blur >= 1 ? null : 202 + value - distance, blur, rush, hit: 0 };
+  return { kind: 'moving', position: blur >= 1 ? null : length * 2 + value - distance, blur, rush, hit: 0 };
 }
 function bitmap(w, h, paint) {
   const b = document.createElement('canvas');
@@ -129,6 +136,14 @@ function stillFace(c, w, h) {
   number(c, '?', 0, 0, r * 1.2, r * 1.69);
   glint(c, -0.7 * r, -0.66 * r, 0.25 * r);
   glint(c, 0.78 * r, 0.59 * r, 0.19 * r);
+  if (w > h * 1.73)
+    for (const side of [-1, 1]) {
+      for (let i = -1; i <= 1; i++) {
+        const x = side * (w * 0.24 + s * 0.08 * Math.abs(i));
+        if (i) glint(c, x, i * s * 0.21, s * 0.067, brass);
+        else gemStar(c, x, 0, s * 0.118);
+      }
+    }
   if (h > w * 1.58)
     for (const side of [-1, 1]) {
       gemStar(c, 0, side * h * 0.31, s * 0.092, '#fff8e3', '#ffd768', '#ac521c');
@@ -228,7 +243,12 @@ function rim(c, w, h) {
     c.restore();
   }
 }
-function rotate(c, w, h, frame) {
+const schoolDial = {
+  length: 101,
+  face: (n) => n,
+  grade: (n) => examFrameGrade(true, n),
+};
+function rotate(c, w, h, frame, dial) {
   const { kind, position: p, rush, blur, value } = frame;
   const awarded = kind === 'done';
   if (blur === 1) c.fillStyle = '#223868';
@@ -244,20 +264,20 @@ function rotate(c, w, h, frame) {
         end = h * 0.5 + r * sin(a + theta * 0.5),
         height = end - y;
       if (end <= 0.01 || y >= h - 0.01 || height <= 0) continue;
-      const digit = ((i % 101) + 101) % 101;
+      const digit = ((i % dial.length) + dial.length) % dial.length;
       c.save();
       c.beginPath();
       c.rect(0, y, w, height + 0.55);
       c.clip();
       c.save();
       c.translate(0, y);
-      band(c, w, height, examFrameGrade(awarded, value), digit, awarded);
+      band(c, w, height, awarded ? dial.grade(value) : 0, digit, awarded);
       c.restore();
       const cy = h * 0.5 + r * sin(a),
         squish = max(0.1, cos(a));
       c.translate(w * 0.5, cy);
       c.scale(1, squish);
-      number(c, digit, 0, 0, w * 0.95, h * 0.784);
+      number(c, dial.face(digit), 0, 0, w * 0.95, h * 0.784);
       c.restore();
     }
   }
@@ -270,10 +290,10 @@ function rotate(c, w, h, frame) {
     c.globalAlpha = 1;
   }
 }
-function impact(c, w, h, frame) {
+function impact(c, w, h, frame, dial) {
   const t = 1 - frame.hit,
     s = min(w, h);
-  const tier = examFrameGrade(true, frame.value),
+  const tier = dial.grade(frame.value),
     edge = gradeColors[tier][2];
   const y = h * (0.19 + 0.69 * t);
   c.save();
@@ -291,8 +311,8 @@ function impact(c, w, h, frame) {
   c.restore();
 }
 // Each dial owns its bevel only while its exam is on screen. The shared
-// glyph cache contains ten digits and the question mark at a fixed size.
-export function markingDial(canvas) {
+// cache contains ten digits, a plus and a question mark at a fixed size.
+export function markingDial(canvas, dial = schoolDial) {
   const c = canvas.getContext('2d', { alpha: false });
   let coating = null,
     frame = null;
@@ -302,8 +322,8 @@ export function markingDial(canvas) {
     const { width: w, height: h } = coating;
     if (!frame) stillFace(c, w, h);
     else {
-      rotate(c, w, h, frame);
-      if (frame.hit) impact(c, w, h, frame);
+      rotate(c, w, h, frame, dial);
+      if (frame.hit) impact(c, w, h, frame, dial);
     }
     c.drawImage(coating, 0, 0);
   }

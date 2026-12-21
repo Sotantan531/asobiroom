@@ -16,7 +16,7 @@
 
 ### 最新の作業版を端末で試す
 
-[人生スロットの試遊用 ZIP](preview/life-jackpot-dev.zip) をダウンロードし、展開した `life-jackpot-dev.html` を新しいブラウザで開きます。上の認証付き DEV と作業ブランチには版の差があります。進路の合格率、手紙の開封、絵日記の音を含む更新は ZIP で試せます。
+[人生スロットの試遊用 ZIP](preview/life-jackpot-dev.zip) をダウンロードし、展開した `life-jackpot-dev.html` を新しいブラウザで開きます。上の認証付き DEV と作業ブランチには版の差があります。進路の合格率、大会のランプ、手紙の開封、絵日記の音を含む更新は ZIP で試せます。
 
 - ホームは試遊版のタイトルに戻ります。「その他」から記録されない演出一覧に移れます。本編の記録と音量は使っているブラウザ内に限られ、共有 DEV と同期しません。ファイルの移動やブラウザの保存設定で続きを開けなくなる場合があります。
 - ファイルを直接開けないときは、展開先の専用フォルダで `python3 -m http.server 4178 --bind 127.0.0.1` を実行し、[端末内の試遊版](http://127.0.0.1:4178/life-jackpot-dev.html) を開けます。同じポートを使い、遊び終えたら Ctrl+C で終了します。
@@ -57,6 +57,15 @@
 - `admission.js` は3教科または5教科で取り得る点数ごとの件数を足し合わせます。同じブーストが全科目にかかるので、ブースト別に合否を数えてから、発生割合で合成します。抽選前に計算し、その後の乱数やセーブ済みの結果には触れません。
 - 0%と100%はその結果が確定する場合のみです。わずかな差は「0.1%未満」「99.9%超」と表示します。実力の目安には通常の出目の中央付近を使用します。
 - `test-life-admission.mjs` は独立した組み合わせ集計で結果を照合します。`test-life-layout.mjs` は確率の表示と選択肢の高さも確認します。
+
+### 20個のランプと14の大会
+
+[ジュニア科学コンテスト](screens/life-contest.webp)ではロケットが発射し、絵画コンクールでは筆が動きます。リールが止まると、出た点数の分だけランプが左から点灯します。金色まで届けば突破です。[同点で突破したとき](screens/life-contest-edge.webp)は専用のファンファーレが鳴ります。こちらは演出一覧の「接戦勝利」で再現した画面です。
+
+- 左下の[「突破率」を開いた例](screens/life-contest-odds.webp)では、知力と運から基礎点が23点に決まり、突破には41点が必要です。20通りのうち +18〜+20 で届くので突破率は15%です。抽選中に開いても出目は分かりません。入試では同じ場所から、各校の受験前の合格率を見直せます。
+- `contest.js` は既存の加点表から突破率と加点の表示を計算します。成功時の強化は以降最大3回です。19歳の大会後に残るスピンは2回なので、ここだけ「次の2回」と案内します。再開しても出目、突破ライン、点差、報酬は同じです。
+- `showcase.js` に14種の小物と衣装を定義しました。`venue.js` は6つの会場と従来の立体トロフィー、`stadium.js` は得点の反映と演出を担当します。会場は入場時とサイズ変更時だけ描き、トロフィーは形状と法線を使い回します。`marking.js` の数字も入試と共用します。
+- `test-life-contest.mjs` で能力値と大会の組み合わせ、同点、惜敗、スキップ、演出を抑えた時の点数と着地点を検査します。`test-story.mjs` では通常プレイで抽選中と結果を出した後に再読み込みし、強化の二重適用がないことを確かめます。
 
 ### 最後の一科目
 
@@ -118,6 +127,7 @@ node ops/dev-games/serve.mjs
 ```sh
 node ops/dev-games/test-lifeodds.mjs
 node ops/dev-games/test-life-admission.mjs
+node ops/dev-games/test-life-contest.mjs
 node ops/dev-games/test-life-motion.mjs
 node ops/dev-games/test-life-sweep.mjs
 node ops/dev-games/test-life-meter.mjs
@@ -132,6 +142,7 @@ CHROMIUM=/usr/bin/chromium node ops/dev-games/test-life-touch.mjs
 CHROMIUM=/usr/bin/chromium node ops/dev-games/test-life-layout.mjs
 CHROMIUM=/usr/bin/chromium node ops/dev-games/test-life-harbor.mjs
 CHROMIUM=/usr/bin/chromium node ops/dev-games/test-story.mjs
+CHROMIUM=/usr/bin/chromium node ops/dev-games/test-life-preview.mjs
 CHROMIUM=/usr/bin/chromium node ops/dev-games/test-life-movie.mjs
 # ffmpeg と ffprobe がある場合は動画を復号し、15小節の音声も検査
 CHECK_MOVIE=1 CHROMIUM=/usr/bin/chromium node ops/dev-games/test-life-movie.mjs
