@@ -1,4 +1,5 @@
 import { progression, lifeScore, keysFor, tempo, stepSeconds } from './song.js';
+import { mechanism } from './bearings.js';
 import { soundtrack } from './foley.js';
 // "Harbor at midnight" – original 8-bar arrangement. All times are AudioContext seconds.
 // Voice envelopes stop themselves. Unlocking twice never starts a second transport.
@@ -68,6 +69,7 @@ export function score(room, clock) {
     enabled = true,
     quiet = true;
   const voices = new Set();
+  const wheels = mechanism(() => (live() && audible(fx) ? fx : null));
   function wave(values) {
     return ac.createPeriodicWave(new Float32Array(values.length), Float32Array.from(values));
   }
@@ -195,6 +197,7 @@ export function score(room, clock) {
   }
   function silence(all = false, backingOnly = false, pictureOnly = false) {
     if (!ac) return;
+    if (!backingOnly && !pictureOnly) wheels.stop();
     const t = ac.currentTime;
     for (const v of voices) {
       if (pictureOnly && !wings.includes(v.bus)) continue;
@@ -784,6 +787,7 @@ export function score(room, clock) {
   }
   return {
     audition,
+    wheels,
     stopSample,
     endStory,
     instrument,

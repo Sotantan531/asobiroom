@@ -754,6 +754,7 @@ function spin() {
     clock,
     reels,
     draw: round,
+    wheels: audio.wheels,
     frost,
     rate: rate(),
     fast: quickPace || reduced,

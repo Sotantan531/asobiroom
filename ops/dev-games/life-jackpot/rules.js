@@ -56,27 +56,6 @@ export function easeInOut(t) {
 export function revivalSteps(n) {
   return n < 450 ? 1 : n < 750 ? 2 : n < 920 ? 3 : 4;
 }
-export function reelOffset(origin, target, elapsed, duration, style, fast, steps = 1) {
-  const p = Math.max(0, Math.min(1, elapsed / duration)),
-    delta = target - origin;
-  if (p === 1) return target;
-  if (fast || style === 'normal' || style === 'reverse' || style === 'global') return origin + delta * easeOut(p);
-  const tail = style === 'cutin' ? 2000 : 2700 + Math.max(0, steps - 1) * 280,
-    cut = Math.max(0.12, 1 - tail / duration),
-    edge = target - (style === 'revival' ? steps + 4 : 4);
-  if (p <= cut) return origin + ((edge - origin) * p) / cut;
-  const u = (p - cut) / (1 - cut);
-  if (style === 'revival') {
-    const first = target - steps;
-    if (u < 0.3) return edge + 4 * easeOut(u / 0.3);
-    if (u < 0.53) return first;
-    const t = ((u - 0.53) / 0.47) * steps,
-      j = Math.min(steps - 1, Math.floor(t)),
-      f = Math.min(1, t - j);
-    return first + j + easeInOut(Math.min(1, f / 0.76));
-  }
-  return target - 4 * (1 - easeOut(u));
-}
 // Spotlight is deliberately identical for all unrevealed outcomes.
 export function reelFrameKind(focus, locked, value) {
   return locked && value >= 15 ? 'rainbow' : locked && value >= 10 ? 'gold' : focus ? 'neutral' : 'normal';

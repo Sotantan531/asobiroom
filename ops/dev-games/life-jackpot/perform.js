@@ -1,14 +1,10 @@
 import { letters, cueLevels } from './catalog.js';
 import { schedule } from './spins.js';
 
-import { clamp01, cueFrame, reelOffset } from './rules.js';
+import { drumAt, spinPlan, brakePlan, segment } from './drums.js';
+import { clamp01, cueFrame } from './rules.js';
 import { showFX } from './cinema.js';
-const mod = (n, d) => ((n % d) + d) % d;
 const $ = (id) => document.getElementById(id);
-const crossed = (from, v, dir, goal = 0) => {
-  const left = mod((v - 1 - from) * dir, 20);
-  return from + dir * (left + 20 * Math.max(0, Math.round((goal - left) / 20)));
-};
 
 // A manual stop re-plans from the exact currently visible drum position.
 // Each press advances ONE remaining detent. Automatic play remains the default.
@@ -27,6 +23,7 @@ export function playRoll({
   focus,
   onFever,
   frost,
+  wheels,
   onThaw,
   onEncore,
   festival,
@@ -41,9 +38,8 @@ export function playRoll({
     rail = $('feverstrip');
   const origin = positions.slice();
   reels.engage(origin);
-  const dir = styles.map((s) => (s === 'reverse' ? -1 : 1));
-  const targets = pending.map((v, i) =>
-    crossed(origin[i], v, dir[i], Math.max(15, ((times[i] - mainStart) * 0.017) / rate)),
+  const paths = pending.map((v, i) =>
+    spinPlan(i, origin[i], v, styles[i], revivalCounts[i], mainStart, times[i], rate, fast),
   );
   const fStart = feverDrums.slice(),
     fTargets = feverHits.map((v, i) => Math.ceil(fStart[i] / 2) * 2 + (fast ? 2 : 6) + i * 2 + (v ? 1 : 0));
@@ -67,6 +63,7 @@ export function playRoll({
   const birth = clock.performance.now();
   letters.forEach((l, i) => setFeverSlot(i, l, true));
   audio.pull();
+  if (!reduced) wheels?.begin(origin, birth);
   function focusSlot(i) {
     if (spot === i) return;
     spot = i;
@@ -133,16 +130,28 @@ export function playRoll({
     brakes.push({ i, direct: target !== -1 });
     return true;
   }
+  // Inherit the visible speed at the instant a player takes over.
+  // Sample only on a brake, including when retargeting a previous sweep.
+  let visibleAt = 0,
+    lastFrame = birth;
+  function brakePath(i, duration, desired) {
+    const path = paths[i];
+    let speed = 0;
+    const s = manual?.stops.find((s) => s.i === i);
+    if (!freeze && s) {
+      const before = clamp01((lastFrame - s.start - 1) / s.duration);
+      speed = lastFrame <= s.start ? s.slope / s.duration : positions[i] - segment(s.from, s.to, before, s.slope);
+    } else if (!freeze && visibleAt > 0) {
+      speed = positions[i] - drumAt(path, Math.max(0, visibleAt - rate));
+    }
+    return brakePlan(positions[i], pending[i], path.dir, speed, duration, desired);
+  }
   function makeManual(now) {
-    const intervals = [...order].filter((i) => !locked[i]);
-    const stops = intervals.map((i, j) => ({
-      i,
-      from: positions[i],
-      start: now,
-      duration: Math.max(136, 194 + j * 294),
-      to: crossed(positions[i], pending[i], dir[i], j * 5 + 6),
-      cut: false,
-    }));
+    const intervals = order.filter((i) => !locked[i]);
+    const stops = intervals.map((i, j) => {
+      const duration = 194 + j * 294;
+      return { i, start: now, duration, cut: false, ...brakePath(i, duration, j * 5 + 6) };
+    });
     // Keep rare outcomes visible even on a single-finger launch. The
     // short overlay borrows the manual animation's clock, with no hold
     // and no change to requests, deadlines, draw order or total values.
@@ -195,10 +204,8 @@ export function playRoll({
         directed ||= direct;
         deadline = Math.max(deadline + 82, Math.min(s.start + s.duration, now + (direct ? 134 : 158)));
         s.cut = true;
-        s.from = positions[i];
-        s.start = now;
-        s.duration = deadline - now;
-        s.to = crossed(s.from, pending[i], dir[i], 3);
+        const duration = deadline - now;
+        Object.assign(s, brakePath(i, duration, 3), { start: now, duration });
       }
       brakes.length = 0;
       // Leave a short window to pick the next lane. A partial sweep
@@ -210,16 +217,14 @@ export function playRoll({
           if (locked[i]) continue;
           const due = deadline + 640 + 248 * (j - next);
           if (s.start + s.duration >= due) continue;
-          s.from = positions[i];
-          s.start = now;
-          s.duration = due - now;
-          s.to = crossed(s.from, pending[i], dir[i], Math.max(8, s.duration * 0.016));
+          const duration = due - now;
+          Object.assign(s, brakePath(i, duration, Math.max(8, duration * 0.016)), { start: now, duration });
         }
     }
     for (const s of stops) {
       if (locked[s.i]) continue;
       const p = clamp01((now - s.start) / s.duration);
-      if (!reduced) positions[s.i] = s.from + (s.to - s.from) * (p * (2 - p));
+      if (!reduced) positions[s.i] = segment(s.from, s.to, p, s.slope);
       if (p >= 1) land(s.i, now);
     }
   }
@@ -230,12 +235,9 @@ export function playRoll({
     const real = elapsedSpin;
     const holding = holdMs > 0 && real >= holdAt && real < holdAt + holdMs;
     const t = real - Math.max(0, Math.min(holdMs, real - holdAt));
-    // Keep long running reels rolling immediately while FEVER resolves.
+    visibleAt = t;
     if (t < mainStart && !reduced) {
-      for (let i = 0; i < 6; i++) {
-        const run = (mainStart / rate) * 0.011;
-        positions[i] = origin[i] + dir[i] * run * (t / mainStart) ** 1.3;
-      }
+      for (let i = 0; i < 6; i++) positions[i] = drumAt(paths[i], t);
       reels.draw();
     }
     for (let i = 0; i < 5; i++) {
@@ -301,11 +303,9 @@ export function playRoll({
       if (locked[i]) continue;
       const duration = times[i] - mainStart,
         elapsed = t - mainStart;
-      const start = origin[i] + ((dir[i] * mainStart) / rate) * 0.011;
       if (!reduced) {
-        const style = styles[i];
-        const target = dir[i] * (targets[i] - start) < 5 ? targets[i] + 20 * dir[i] : targets[i];
-        positions[i] = reelOffset(start, target, elapsed, duration, style, fast, revivalCounts[i]);
+        const { style, target } = paths[i];
+        positions[i] = drumAt(paths[i], t);
         if (
           !fast &&
           style === 'revival' &&
@@ -320,13 +320,14 @@ export function playRoll({
       if (elapsed >= duration) land(i, now);
     }
     const bucket = Math.floor(real / (98 * rate));
-    if (bucket !== lastTick && landed < 6) {
+    if (!wheels && bucket !== lastTick && landed < 6) {
       audio.tone(166, 0.054, 0.015, 0, 'triangle', 69);
       lastTick = bucket;
     }
     return t >= end;
   }
   function reset() {
+    wheels?.stop();
     clock.cancelAnimationFrame(frame);
     setFreeze(false);
     showFX(null);
@@ -359,6 +360,9 @@ export function playRoll({
       // Reduced motion keeps the symbols still. Once the last spring settles there
       // is nothing to repaint until the outcome is revealed.
       const animate = !reduced && (landed < 6 || now - lastStop <= 480);
+      lastFrame = now;
+      if (!reduced && !freeze && landed < 6) wheels?.track(positions, locked, now);
+      else wheels?.stop();
       if (!freeze && (landed !== before || (animate && (manual || elapsedSpin >= mainStart)))) reels.draw();
       frame = clock.requestAnimationFrame(tick);
     }

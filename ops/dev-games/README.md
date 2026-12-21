@@ -46,6 +46,16 @@
 - `constellation.js` がリールと同じ座標を使い、既存の演出用キャンバスに光を重ねます。最も伸びた能力の音は、`song.js` が決めるその年の最初の音と同じです。端末の動きを減らす設定を尊重します。
 - `test-life-sweep.mjs` は6つの順列720通りと自動・手動の組み合わせ、`test-life-touch.mjs` は端末相当のタッチ、ドラッグ、キー、ポーズと中断復帰を検査します。`test-life-layout.mjs` は実際に1周しながら21種類の画面と縦持ちへの復帰を試します。ボタン自体が5px沈む演出と、操作領域の意図しない移動は別々に判定します。
 
+### 回転を目と耳で追う
+
+[レバーと6つの星を音付きで見る](screens/life-spin.mp4)　17秒。通常プレイで自動停止、3歳の選択、一筆で6連ストップ、絵日記の鍵盤までを収録しました。Chromiumのゲーム時計を60Hzで進め、毎秒30枚の画面と同じ時刻のWeb Audioを記録しています。720×1280、48kHzステレオ。最後に音を短くフェードさせました。
+
+最初はレバーを下に引き、手を離して自動停止まで聴いてみてください。次は赤い「回す」からそのまま6台をなぞります。リールが減るにつれ機械音が小さくなり、左右どちらのリールが最後まで残ったかが耳でもわかります。星が集まる和音の前で回転音は止まります。
+
+- `drums.js` で六つの軸が少しずつ異なる速さで立ち上がります。長い FEVER 演出中に何周しても、目標の数字まで指定方向で進みます。停止操作は画面に見えている位置からやり直し、停止までの曲線を接続します。逆回転、復活時の見せかけの停止とその後の1〜4段、停止順を決める仕組みは維持しました。
+- `bearings.js` は金属の歯が当たる短い音とバネの戻り、低い回転音を合成します。1秒のモノラル音を使い回し、回転中のリールの進んだ距離と本数、左右の偏りで音程、音量と定位を調整します。画面が進まない間は音が自然に消え、復帰後に停止中の音がまとめて鳴ることはありません。動きを減らす設定ではリールは静止し、この回転音も鳴りません。
+- `test-life-drums.mjs` は速度のつながり、復活の段数、20種類の絵柄間の停止を、`test-life-motion.mjs` は速度・操作・FEVER の組み合わせで実際の停止処理を検査します。`test-life-drive.mjs` は48kHzステレオで合成した音と、実際のフリーズ、早止め、ミュート、ポーズの前後で音源の重複や止め忘れを検査します。野球・ダンジョンは停止曲線を共有し、音は各ゲームのままです。
+
 ### FEVER と全リールフリーズ
 
 <img src="screens/life-encore.webp" width="230" alt="FEVERのアーチと王冠の主人公"><img src="screens/life-time-freeze.webp" width="230" alt="6つの星で凍りついた時計">
@@ -185,6 +195,8 @@ node ops/dev-games/test-life-contest.mjs
 node ops/dev-games/test-life-compass.mjs
 CHROMIUM=/usr/bin/chromium node ops/dev-games/test-life-guidance.mjs
 node ops/dev-games/test-life-motion.mjs
+node ops/dev-games/test-life-drums.mjs
+CHROMIUM=/usr/bin/chromium node ops/dev-games/test-life-drive.mjs
 node ops/dev-games/test-life-sweep.mjs
 CHROMIUM=/usr/bin/chromium node ops/dev-games/test-life-winter.mjs
 node ops/dev-games/test-life-meter.mjs

@@ -1,7 +1,7 @@
 // Test the game's actual reel clock independently of the browser's measured frame rate.
 import assert from 'node:assert/strict';
 globalThis.matchMedia = () => ({ matches: false });
-const cabinet = { dataset: {}, getContext: () => ({}) };
+const cabinet = { dataset: {}, getContext: () => ({}), getBoundingClientRect: () => ({ width: 0, height: 0 }) };
 globalThis.document = { getElementById: () => cabinet };
 const { playRoll } = await import('./life-jackpot/perform.js');
 const silent = () => {},
@@ -10,15 +10,16 @@ const repeat = (n, t) => Array(n).fill(t);
 let samples = 0,
   holds = 0,
   spins = 0;
-function check(rate, dt, style, skip, manual, fast) {
+function check(rate, dt, style, skip, manual, fast, bonus) {
   const pending = [3, 15, 12, 11, 18, 14];
-  const positions = [0, 19, 11, 18, 10, 2],
+  // A long FEVER announcement can already take the normal drum past 13 → 3 twice.
+  const positions = [bonus === 'entry' ? 12 : 0, 19, 11, 18, 10, 2],
     locked = repeat(6, false);
   const styles = ['normal', style, 'normal', 'reverse', 'revival', 'cutin'];
   const draw = {
-    carried: false,
-    feverHits: repeat(5, ''),
-    feverActive: false,
+    carried: bonus === 'carried',
+    feverHits: bonus === 'normal' ? repeat(5, '') : ['F', 'E', 'V', 'E', bonus === 'reach' ? '' : 'R'],
+    feverActive: bonus === 'entry' || bonus === 'carried',
     feverNext: false,
     globalFreeze: false,
     pending,
@@ -101,17 +102,18 @@ function check(rate, dt, style, skip, manual, fast) {
   assert.equal(seen.length, 1);
   spins++;
 }
-for (const rate of [1, 1.82, 2, 4])
-  for (const dt of [1000 / 120, 1000 / 60, 1000 / 30, 1000 / 15, 'ragged'])
-    for (const style of ['reverse', 'cutin', 'revival'])
-      for (const fast of [false, true])
-        for (const [skip, manual] of [
-          [false, false],
-          [true, false],
-          [false, true],
-          [true, true],
-        ])
-          check(rate, dt, style, skip, manual, fast);
+for (const bonus of ['normal', 'reach', 'entry', 'carried'])
+  for (const rate of [0.5, 1, 1.46, 1.82, 2, 4])
+    for (const dt of [1000 / 120, 1000 / 60, 1000 / 30, 1000 / 15, 'ragged'])
+      for (const style of ['reverse', 'cutin', 'revival'])
+        for (const fast of [false, true])
+          for (const [skip, manual] of [
+            [false, false],
+            [true, false],
+            [false, true],
+            [true, true],
+          ])
+            check(rate, dt, style, skip, manual, fast, bonus);
 assert(holds > 0);
 console.log(
   'PASS',

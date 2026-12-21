@@ -60,8 +60,10 @@ try {
     const phase = (p) => p.evaluate(() => document.body.dataset.phase);
     const wait = (p, ...phases) =>
       p.waitForFunction((states) => states.includes(document.body.dataset.phase), phases);
-    const raw = (name = 'continue') =>
-      b.evaluate((k) => localStorage.getItem('asobiroom.life-jackpot.' + k + '.v1'), name);
+    // Read the expected value on the writing tab. A different renderer
+    // can still have the previous value until the storage event arrives.
+    const raw = (name = 'continue', page = b) =>
+      page.evaluate((k) => localStorage.getItem('asobiroom.life-jackpot.' + k + '.v1'), name);
     const saved = async (name) => JSON.parse(await raw(name));
     const lead = (p, word) =>
       p.waitForFunction(
@@ -75,7 +77,7 @@ try {
     // B was already showing a blank title before A began.
     await click(a, '#start');
     await wait(a, 'ready');
-    const first = await raw();
+    const first = await raw('continue', a);
     await lead(b, '1/12');
     await click(b, '#start');
     await b.locator('#dialogbody.confirm').waitFor();
@@ -84,7 +86,7 @@ try {
     await click(a, '#spin');
     await wait(a, 'spin');
     await pause(a, true);
-    const locked = await raw();
+    const locked = await raw('continue', a);
     const pending = JSON.parse(locked).reserved.round.pending;
     await lead(b, '回転のつづき');
     await click(b, '#continueGame');
@@ -149,7 +151,7 @@ try {
     // B still shows a previous ticket. Again must not discard A's new run.
     await click(a, '#start');
     await wait(a, 'ready');
-    const third = await raw();
+    const third = await raw('continue', a);
     assert.notEqual(JSON.parse(third).key, JSON.parse(second).key);
     await click(b, '#again');
     await b.locator('#dialogbody.confirm').waitFor();
@@ -169,7 +171,7 @@ try {
     await click(a, '#reset');
     await click(a, '#dialogbody.confirm .primary');
     await wait(a, 'ready');
-    const fourth = await raw();
+    const fourth = await raw('continue', a);
     assert.notEqual(JSON.parse(fourth).key, JSON.parse(third).key);
     await click(b, '#memoryBack');
     assert.equal(await phase(b), 'intro');
@@ -185,7 +187,8 @@ try {
     await wait(a, 'spin');
     await click(a, '#instant');
     await wait(a, 'result');
-    const latest = await raw();
+    const latest = await raw('continue', a);
+    assert.equal(JSON.parse(latest).phase, 'result');
     await click(b, 'asobi-controls [data-click=history]');
     assert.equal(await phase(b), 'intro');
     assert.equal(await b.locator('#dialog[open]').count(), 0);
