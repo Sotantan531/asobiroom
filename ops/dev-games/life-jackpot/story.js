@@ -145,26 +145,6 @@ export function goals(job, stats = []) {
     route: education(job.edu),
   };
 }
-export function goalHint(job, stats, edu, index, final = false) {
-  const g = goals(job, stats),
-    route = job.edu === '*' || (edu && job.edu.includes(edu));
-  const missed = g.needed > (12 - index) * 20 * job.ids.length;
-  if (final)
-    return !route
-      ? '進路の条件が未達'
-      : g.needed
-        ? g.names + ' があと ' + g.needed + ' 必要だった'
-        : '今回の抽選候補に入った！';
-  if (missed) return '必要な能力が届かないため、次の人生で再挑戦';
-  if (!route && job.edu.length === 1)
-    return g.route + 'ルート' + (g.needed ? ' ／ ' + g.names + ' あと' + g.needed : 'を目指そう');
-  if (g.needed) return g.names + ' 合計あと ' + g.needed;
-  return route ? '能力と進路の条件を達成' : '必要な進路を確認しよう';
-}
-export function preview(job, ids) {
-  const goal = job?.ids.filter((n) => ids.includes(n)).length ?? 0;
-  return goal > 0;
-}
 export function forkIcon(name) {
   if (name.includes('スポーツ')) return 'ring';
   if (name.includes('交流')) return 'chat';

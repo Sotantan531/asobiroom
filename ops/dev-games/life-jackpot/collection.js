@@ -1,3 +1,4 @@
+import { direction, stations, guidance } from './compass.js';
 import { eventOdds } from './event-odds.js';
 import { keepLimit, honors, earned } from './milestones.js';
 import { canCompare } from './alternate.js';
@@ -112,7 +113,36 @@ function numbers(parent, rows) {
   }
   parent.append(grid);
 }
+function routeMap(job, ctx, d) {
+  const panel = make('section', 'requirements');
+  panel.dataset.state = d.status;
+  const top = make('header');
+  top.append(
+    iconElement(d.status === 'ready' ? 'check' : 'compass'),
+    make('b', '', '進路ガイド'),
+    make('strong', '', d.title),
+  );
+  panel.append(top);
+  const stops = job.edu === '*' ? [] : stations(ctx, d);
+  if (stops.length) {
+    const line = make('ol', 'studyLine');
+    for (const { age, state, title, note } of stops) {
+      const dot = make('li');
+      dot.dataset.station = state;
+      const coin = make('i');
+      const icon = { passed: 'check', taken: 'check', failed: 'arrow', now: 'target', pending: 'book' }[state];
+      const school = { 12: 'school', 15: 'book', 18: 'star', 20: 'scholar' }[age];
+      coin.append(iconElement(icon || school));
+      dot.append(make('small', '', age + '歳'), coin, make('b', '', title), make('span', '', note));
+      line.append(dot);
+    }
+    panel.append(line);
+  }
+  panel.append(make('p', 'fine', guidance(ctx, d)));
+  return panel;
+}
 export function collection({
+  journey,
   journal,
   dialog,
   viewer,
@@ -143,9 +173,11 @@ export function collection({
     const top = make('div', 'fact'),
       title = make('h3', '', found ? job.name : '未発見の職業');
     top.append(avatar, title, make('p', '', found ? job.comment : '条件をそろえて、最後のスロットで見つけよう。'));
-    const g = goals(job, stats()),
-      n = journal.pin?.id === job.id,
-      playing = !['intro'].includes(phase());
+    const ctx = journey(),
+      d = direction(job, ctx),
+      { g } = d,
+      n = journal.pin?.id === job.id;
+    const playing = phase() !== 'intro' || !!journal.save;
     s.append(top);
     const spec = make('div', 'spec');
     for (const [tag, value] of [
@@ -159,17 +191,22 @@ export function collection({
       spec.append(r);
     }
     s.append(spec);
+    if (!viewer) s.append(routeMap(job, ctx, d));
     if (playing && g.threshold) {
       const meter = make('div', 'goalMeter'),
         fill = make('i');
       fill.style.width = Math.min(100, (100 * g.current) / g.threshold) + '%';
       meter.append(fill);
+      meter.setAttribute('role', 'meter');
+      meter.setAttribute('aria-label', g.names + ' の合計');
+      meter.setAttribute('aria-valuemax', g.threshold);
+      meter.setAttribute('aria-valuenow', Math.min(g.threshold, g.current));
       s.append(
         meter,
         make('p', '', g.current + ' / ' + g.threshold + '　' + (g.needed ? 'あと ' + g.needed : '能力達成！')),
       );
     }
-    s.append(make('p', 'fine', '進路と能力が条件を満たすと候補に入ります。目標の設定で抽選の確率は変わりません。'));
+    s.append(make('p', 'fine', '的の印は進路、下線は得意な能力です。目標の設定で確率は変わりません。'));
     if (!viewer) {
       const pin = btn('primary', n ? '目標から外す' : 'この職業を目標にする', 'target', () => {
         journal.pin = n ? null : job.id;
@@ -206,12 +243,16 @@ export function collection({
     input.setAttribute('aria-label', '職業名・番号・能力で検索');
     input.value = search;
     const rarity = selectFilter([['', '全レア度'], ...RARITIES.map((r) => [r, r])], 'レア度', rank);
+    const ctx = journey();
+    const guide = !viewer && (phase() !== 'intro' || journal.save);
+    if (!guide && view === 'route') view = '';
     const known = selectFilter(
       [
         ['', 'すべて'],
         ['open', '発見済み'],
         ['closed', '未発見'],
         ['goal', '目標'],
+        ...(guide ? [['route', ctx.complete ? '最終抽選の候補' : '進路が合う']] : []),
       ],
       '発見状況',
       view,
@@ -245,6 +286,10 @@ export function collection({
             (view === 'goal' && journal.pin?.id !== j.id)
           )
             return false;
+          if (view === 'route') {
+            const d = direction(j, ctx);
+            if (ctx.complete ? !d.eligible : !d.favorable.length) return false;
+          }
           const source = [number(j.id), j.rarity, goals(j).names, journal.book[j.id] ? j.name : ''].join(' ');
           return !q || source.toLocaleLowerCase('ja').includes(q);
         });
@@ -292,7 +337,10 @@ export function collection({
           list.append(b);
         }
       }
-      counter.textContent = count + '件';
+      counter.textContent =
+        count +
+        '件' +
+        (view === 'route' && !ctx.complete ? '　今後の入試に合格する経路を含む。能力条件は別。' : '');
       if (!count)
         list.append(
           make('p', 'empty', view === 'goal' ? '職業を選んで目標に設定できます。' : '当てはまる職業がありません。'),

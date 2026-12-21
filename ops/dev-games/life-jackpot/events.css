@@ -142,12 +142,6 @@
   width: 1.05em;
   height: 1.05em;
 }
-.forkchoice .match {
-  width: 1em;
-  height: 1em;
-  color: var(--gold);
-  vertical-align: middle;
-}
 #forkdesc,
 .examHint {
   color: #ebedff;
@@ -1813,5 +1807,60 @@
   #battle .contestOverlay small {
     font-size: 9px;
     letter-spacing: 0.03em;
+  }
+}
+
+/* Never suggest a school solely because it raises a useful skill. */
+#forkoptions .traits .useful {
+  text-decoration: underline 2px;
+  text-underline-offset: 0.19em;
+}
+#forkoptions .forkchoice[data-road='target'] {
+  border-color: #ffda61;
+  background: linear-gradient(108deg, #713e56 0%, #492e66 36%, #202358 100%);
+  box-shadow:
+    inset 0 0 0 1px #ffcf64bd,
+    inset 0 5px 16px #ffcf4724,
+    0 3px 0 #20132a,
+    0 0 17px #ffb64825;
+}
+#forkoptions .forkchoice[data-road='target'] > svg:last-child {
+  width: 1.18em;
+  color: #ffe76e;
+  filter: drop-shadow(0 1px 3px #ff8918bd);
+}
+#forkoptions .forkchoice[data-road='boost'] {
+  border-color: var(--path-tint);
+}
+#goalLight {
+  pointer-events: none;
+  position: fixed;
+  z-index: 5;
+}
+#pinned {
+  background:
+    linear-gradient(90deg, #ffb355, var(--lamp, #ffe986)) bottom left / var(--achieved, 0%) 3px no-repeat,
+    linear-gradient(#151c48e8, #0e1643ed);
+  transition: background-size 0.31s ease-out;
+}
+#pinned span {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+#pinned:is([data-path='earned'], [data-path='won']) {
+  --lamp: #91ffe7;
+  background-color: #103c48;
+  color: #98ffe3;
+  border-color: #71f1c8;
+}
+#pinned[data-path='out'],
+#pinned[data-path='conditional'] {
+  color: #ffd0b9;
+  border-color: #ffa978;
+}
+@media (prefers-reduced-motion: reduce) {
+  #pinned {
+    transition: none;
   }
 }

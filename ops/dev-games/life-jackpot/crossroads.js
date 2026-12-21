@@ -96,6 +96,13 @@ function draw(c, background, w, h, index, exam, items, hover, enter, clock) {
     line(c, x, origin, x + swing, py, wine, max(1.7, scale * 0.15));
     line(c, x, origin, x + swing, py, '#ffde8a', max(1, scale * 0.074));
     pendant(c, x + swing, py, r, item.color, item.icon, i === hover);
+    if (item.goal) {
+      const u = x + swing + r * 0.65,
+        v = py - r * 0.7;
+      bloom(c, u, v, r * 0.86, '#ffbf31', 0.85);
+      gemStar(c, u, v, r * 0.47, '#fffbe2', '#ffcd30', wine, move * 0.55);
+      glint(c, u - r * 0.14, v - r * 0.17, r * 0.18, '#fffefa');
+    }
   });
   if (count === 3) gemStar(c, w * 0.747, topY(0.747), scale * 0.66, '#fffde4', '#ffda50', '#c05c21', tilt * 0.24);
   const hero = hover >= 0 ? items[hover] : null;
@@ -205,5 +212,10 @@ export function crossroads(clock, reduced) {
     started = clock.performance.now();
     observer.observe(canvas);
   }
-  return { offer, stop };
+  function mark(tags) {
+    if (!opts.some((o, i) => !!o.goal !== tags[i])) return;
+    opts.forEach((o, i) => (o.goal = tags[i]));
+    paint(clock.performance.now(), true);
+  }
+  return { offer, stop, mark };
 }

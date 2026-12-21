@@ -10,6 +10,8 @@ import { keepsake } from './foil.js';
 import { memories } from './replay.js';
 import { theatre } from './theatre.js';
 import { crossroads } from './crossroads.js';
+import { journey, direction } from './compass.js';
+import { goalLight } from './goal-light.js';
 import { admission } from './admission.js';
 import {
   STAGES,
@@ -53,18 +55,7 @@ import { createReels } from './reels.js';
 import { score } from './music.js';
 import { effects } from './effects.js';
 import { journal as createJournal } from './store.js';
-import {
-  stagePrompt,
-  story,
-  studying,
-  ageOf,
-  number,
-  goalHint,
-  total,
-  preview,
-  forkIcon,
-  maxIndex,
-} from './story.js';
+import { stagePrompt, story, studying, ageOf, number, total, forkIcon, maxIndex } from './story.js';
 import { iconElement, symbols } from './paint.js';
 import { collection, make, statsList, paintEnd } from './collection.js';
 
@@ -82,6 +73,7 @@ const audio = score(room, clock),
   tone = audio.tone,
   silence = audio.silence;
 const fx = effects($('sparks'), clock, reduced);
+const beacon = goalLight(clock, audio);
 const trail = constellation({ canvas: $('reels'), fx, audio, clock, reduced });
 const actor = companion($('traveler'), clock, reduced);
 const city = skyline($('sky'), clock);
@@ -185,7 +177,11 @@ const atlas = harbor({
     $('visit')?.focus({ preventScroll: true });
   },
 });
+function currentJourney() {
+  return phase === 'intro' ? journey(journal.save || {}) : journey({ index, phase, life, routeLog, log });
+}
 const shelf = collection({
+  journey: currentJourney,
   town: () => atlas.open(phase === 'ending' ? cardData() : null, true),
   other,
   journal,
@@ -218,6 +214,7 @@ const shelf = collection({
 const tempo = (n) => Math.max(0, n) * (VIEWER ? demoSpeed : journal.pace === 0 && !reduced ? 1.53 : 1);
 const rate = () => (VIEWER ? demoSpeed : journal.pace === 0 && !reduced ? 1.82 : 1);
 function transition(next) {
+  beacon.stop();
   if (next !== 'spin') releaseSweep();
   if (next !== 'result') trail.clear();
   if (
@@ -391,8 +388,20 @@ function present() {
   if (phase === 'jobReady' && !VIEWER) mail.show(maxIndex(stats));
   else if (phase !== 'jobSpin') mail.hide();
   actor.show(playing && !VIEWER ? index : null, phase, routeName, log[index], life?.job, trail.count === 6);
+  const badge = $('pinned');
+  const previous = badge.dataset.path;
   refreshBook();
   if (!VIEWER && playing && !spinning && !savedView && !checkpoint()) return handOver();
+  if (!VIEWER && !badge.hidden && !savedView && !quickPace && !reduced && !skipRequested) {
+    const status = badge.dataset.path;
+    const win = status === 'won' && phase === 'jobResult';
+    const unlocked =
+      status === 'earned' &&
+      previous !== 'earned' &&
+      ['ready', 'examResult', 'result'].includes(phase) &&
+      index > 0;
+    if (win || unlocked) beacon.start(badge, win);
+  }
   savedView = false;
   if (!VIEWER && phase === 'ending' && journal.save?.key === runId) journal.checkpoint(null);
   if (journal.problem && !savingError) {
@@ -408,6 +417,39 @@ function showStats() {
     rankUps,
   );
 }
+// The crosshair means a compatible educational path. Skill matches
+// get their own underline, even on an incompatible course.
+function markChoices(pin, d) {
+  const fixed = !!educationFork(STAGES[index][0], life.edu);
+  const hint = [];
+  for (const b of $('forkoptions').children) {
+    const name = b.querySelector('b').textContent;
+    const goal = !!d?.target.includes(name);
+    const matches = [];
+    for (const tag of b.querySelectorAll('.traits span')) {
+      const i = Number(tag.dataset.skill);
+      const match = !!pin?.ids.includes(i);
+      tag.classList.toggle('useful', match);
+      if (match) matches.push(labels[i]);
+    }
+    const state = goal ? 'target' : matches.length && !fixed ? 'boost' : '';
+    if (state !== b.dataset.road) {
+      b.dataset.road = state;
+      b.lastElementChild.replaceWith(iconElement(goal ? 'target' : 'next'));
+    }
+    const skills = Array.from(b.querySelectorAll('.traits span'), (el) =>
+      el.textContent.replace('↑', 'アップ'),
+    ).join('・');
+    b.setAttribute(
+      'aria-label',
+      [name, goal ? '目標に合う進路' : '', skills, matches.length ? '得意な能力　' + matches.join('・') : '']
+        .filter(Boolean)
+        .join('。'),
+    );
+    hint.push(goal);
+  }
+  routes.mark(hint);
+}
 function refreshBook() {
   const count = journal.count;
   $('bookStart').replaceChildren(iconElement('book'), '職業図鑑', make('small', '', count + ' / 100'));
@@ -418,14 +460,29 @@ function refreshBook() {
   $('targetIntro').hidden = !pin;
   $('targetIntro').textContent = '目標　' + goal;
   $('pinned').hidden = !pin;
+  const ctx = pin ? currentJourney() : null;
+  const d = pin ? direction(pin, ctx) : null;
   if (pin) {
     const b = $('pinned');
+    const title = '目標 ' + number(pin.id);
+    const chosen = phase === 'jobResult' && life.job?.id === pin.id;
+    const summary = chosen ? '目標の職業に就いた！' : d.hint;
+    const key = chosen ? 'won' : d.limit || d.status === 'out' ? 'out' : d.eligible ? 'earned' : d.status;
     b.replaceChildren(
-      iconElement('target'),
-      make('span', '', goal + '　' + goalHint(pin, stats, life.edu, log.length, phase.startsWith('job'))),
+      iconElement(chosen ? 'star' : d.eligible ? 'check' : 'target'),
+      make('span', '', title + '　' + summary),
     );
-    b.dataset.label = '目標 ' + number(pin.id);
+    b.dataset.label = title;
+    b.dataset.path = key;
+    b.style.setProperty(
+      '--achieved',
+      d.g.threshold ? Math.min(100, (100 * d.g.current) / d.g.threshold) + '%' : '0%',
+    );
+    const full = goal + '　' + d.title + '　' + summary;
+    b.title = full;
+    b.setAttribute('aria-label', full + '。条件を見る');
   }
+  if (phase === 'fork') markChoices(pin, d);
   if (phase === 'intro') {
     $('continueGame').hidden = !save;
     if (save !== lastBookmark) {
@@ -487,9 +544,11 @@ function jobTicket(job) {
     ? life.fresh
       ? '初回演出プレビュー'
       : '再会演出プレビュー'
-    : life.fresh
-      ? '職業図鑑に新しく登録！'
-      : 'この職業に再び出会った！';
+    : journal.pin?.id === job.id
+      ? '目標の職業に就いた！'
+      : life.fresh
+        ? '職業図鑑に新しく登録！'
+        : 'この職業に再び出会った！';
   $('jobRarity').textContent =
     job.rarity + (life.fresh ? ' · NEW' : '') + (!VIEWER && won ? '　抽選確率 ' + percent(won.count) : '');
   $('jobCanvas').setAttribute('aria-label', '就職先　' + job.name);
@@ -591,21 +650,16 @@ function stageView() {
 function forkView(s) {
   transition('fork');
   $('forktitle').textContent = s.title;
-  const pin = journal.pin;
   $('forkoptions').replaceChildren();
   if (!s.fixed && !s.dealt) s.dealt = sampleUnique(s.options, 3);
   for (const [name, ids, edu] of s.fixed ? s.options : s.dealt) {
     const b = make('button', 'forkchoice');
     const title = make('b', '', name),
       detail = make('span', 'traits');
-    if (pin && preview(pin, ids)) {
-      const mark = iconElement('target');
-      mark.setAttribute('class', 'match');
-      title.append(' ', mark);
-    }
     for (const i of ids) {
       const n = make('span', '', labels[i] + ' ↑');
       n.style.color = colors[i];
+      n.dataset.skill = String(i);
       n.prepend(iconElement(symbols[i]));
       detail.append(n);
     }
@@ -749,6 +803,7 @@ function spin() {
 }
 function reveal(skipped = false) {
   if (phase !== 'spin') return;
+  skipRequested = skipped;
   const s = STAGES[index],
     v = pending.slice(),
     t = eventTier(s, stats, index);

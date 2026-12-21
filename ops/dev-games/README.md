@@ -66,6 +66,19 @@
 - 0%と100%はその結果が確定する場合のみです。わずかな差は「0.1%未満」「99.9%超」と表示します。実力の目安には通常の出目の中央付近を使用します。
 - `test-life-admission.mjs` は独立した組み合わせ集計で結果を照合します。`test-life-layout.mjs` は確率の表示と選択肢の高さも確認します。
 
+### 目標の職業と進路ガイド
+
+職業図鑑で気になる職業を選び「この職業を目標にする」を押します。職業名がまだ秘密でも、必要な能力と進路は確認できます。ゲーム中は画面の「目標」をタップして、進路ガイドと残りの必要点を開けます。
+
+| 18歳で進路を選ぶ | 選んだ道と合否を振り返る |
+|---|---|
+| ![大卒が条件のときは大学進学の選択に的](screens/life-guide-fork8.webp) | ![12歳と15歳の結果と、18歳と20歳の選択](screens/life-guide-bio8.webp) |
+
+- 的マークは進路が分かれるときの目印です。今後の入試に合格した場合に目標と両立する選択肢に付きます。下線は伸びる能力のうち目標に関係するものを示します。
+- 図鑑を「進路が合う」で絞ると、今の進路やこれから選べる進路に対応する職業が残ります。能力が足りるかは別に確認します。最後の成長が終わると「最終抽選の候補」で実際の候補だけを表示できます。
+- 進路と能力の条件がそろった瞬間、目標のゲージの両端から星が走り、中央で光って和音が鳴ります。実際にその職業を引くと和音が広がります。初めから条件を満たしている場合や再読み込み、高速再生、動きを減らす設定では演出を省きます。
+- `compass.js` は本編と同じ分岐から13通りの進路を組み立て、選択済みの経路と発表済みの結果を照合します。未発表の抽選結果を参照せず、抽選の重みも変えません。
+
 ### 20個のランプと14の大会
 
 [ジュニア科学コンテスト](screens/life-contest.webp)ではロケットが発射し、絵画コンクールでは筆が動きます。リールが止まると、出た点数の分だけランプが左から点灯します。金色まで届けば突破です。[同点で突破したとき](screens/life-contest-edge.webp)は専用のファンファーレが鳴ります。こちらは演出一覧の「接戦勝利」で再現した画面です。
@@ -136,6 +149,8 @@ node ops/dev-games/serve.mjs
 node ops/dev-games/test-lifeodds.mjs
 node ops/dev-games/test-life-admission.mjs
 node ops/dev-games/test-life-contest.mjs
+node ops/dev-games/test-life-compass.mjs
+CHROMIUM=/usr/bin/chromium node ops/dev-games/test-life-guidance.mjs
 node ops/dev-games/test-life-motion.mjs
 node ops/dev-games/test-life-sweep.mjs
 node ops/dev-games/test-life-meter.mjs

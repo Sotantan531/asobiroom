@@ -1291,3 +1291,170 @@
     gap: 5px;
   }
 }
+
+/* A career entry is a map of the player's actual decisions. */
+#dialogbody.bio {
+  gap: 11px;
+  container-type: inline-size;
+}
+.bio .spec {
+  gap: 7px;
+  padding: 13px 15px;
+}
+.requirements {
+  --station: #ffda6b;
+  border-radius: 16px;
+  background:
+    radial-gradient(ellipse at 84% 18%, #58487c69, transparent 62%), linear-gradient(#262e66, #15214d 66%, #111937);
+  box-shadow: inset 0 1px #ffffff23;
+  padding: 11px 13px;
+  border: 1px solid #8e96d480;
+}
+.requirements[data-state='ready'] {
+  --station: #71e7cc;
+}
+.requirements[data-state='out'],
+.requirements[data-state='conditional'] {
+  --station: #ffb997;
+}
+.requirements header {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 14px;
+  color: #fff9e0;
+}
+.requirements header svg {
+  width: 18px;
+  height: 18px;
+}
+.requirements header strong {
+  margin-left: auto;
+  color: var(--station);
+  font-weight: 900;
+  font-size: 13px;
+}
+#dialogbody .requirements p {
+  margin-top: 8px;
+  line-height: 1.55;
+  color: #d9e4ff;
+}
+.studyLine {
+  margin: 13px 0 5px;
+  padding: 0;
+  display: flex;
+  list-style: none;
+  justify-content: space-evenly;
+}
+.studyLine li {
+  position: relative;
+  flex: 1;
+  max-width: 144px;
+  min-width: 0;
+  color: #c8d8fc;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.3;
+  --light: #8aa1d6;
+  --disc: #192751;
+}
+.studyLine li:not(:first-child)::before {
+  content: '';
+  position: absolute;
+  right: 50%;
+  top: 33px;
+  box-shadow: 0 2px #090a2d;
+  height: 2px;
+  width: 100%;
+  background: linear-gradient(90deg, #889bd7, var(--light));
+}
+.studyLine li:is([data-station='passed'], [data-station='taken']) {
+  --light: #7ff5d8;
+  --disc: #0d524f;
+}
+.studyLine li[data-station='failed'] {
+  --light: #ffbd95;
+  --disc: #6a3342;
+}
+.studyLine li:is([data-station='now'], [data-station='pending']) {
+  --light: #ffdc67;
+  --disc: #773c48;
+}
+.studyLine i {
+  z-index: 1;
+  box-sizing: border-box;
+  margin: 2px auto 5px;
+  border-radius: 50%;
+  width: 32px;
+  height: 32px;
+  background: linear-gradient(#ffffff24, transparent 60%), var(--disc);
+  position: relative;
+  border: 2px solid var(--light);
+  color: var(--light);
+  display: grid;
+  place-items: center;
+  box-shadow:
+    0 2px 2px #040c3f88,
+    inset 0 2px #ffffff22;
+}
+.studyLine li:is([data-station='now'], [data-station='pending']) i {
+  box-shadow:
+    0 2px 2px #040c3f88,
+    0 0 12px #ffd76177;
+}
+.studyLine i svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2.3;
+}
+.studyLine b {
+  color: white;
+  display: block;
+  font-size: clamp(11px, 3.6cqi, 14px);
+  line-height: 1.5;
+  white-space: nowrap;
+  font-weight: 900;
+}
+.studyLine span,
+.studyLine small {
+  display: block;
+  color: var(--light);
+  font-size: 12px;
+}
+.bio .goalMeter + p {
+  text-align: center;
+}
+@container (max-width:370px) {
+  #dialogbody .requirements {
+    padding: 10px 7px;
+  }
+  .requirements header {
+    font-size: 13px;
+    gap: 4px;
+  }
+  .requirements header strong {
+    font-size: 12px;
+  }
+  .requirements header svg {
+    width: 15px;
+    height: 15px;
+  }
+  #dialogbody .requirements p {
+    font-size: 12px;
+  }
+  .studyLine span {
+    font-size: 11px;
+  }
+  .bio .spec {
+    padding: 10px 12px;
+    gap: 6px;
+  }
+  .bio .spec > div {
+    grid-template-columns: 90px 1fr;
+    gap: 7px;
+  }
+  .bio .spec b {
+    font-size: 13px;
+  }
+}
