@@ -1,0 +1,105 @@
+/* Catalog and genre pages share the colors and theme switch from info.css. */
+.game-list > :is(header, main, footer) { max-width: 1100px; }
+.game-list > header { padding-block: 16px; }
+.game-list > main { padding-top: 16px; }
+.game-list .site-header-inner { gap: 12px 24px; }
+.game-list .site-header nav { flex: 1 1 auto; gap: 8px 14px; }
+.game-list .site-header nav a { display: inline-flex; align-items: center; min-height: 28px; }
+.game-list :is(section, article, h3, #genres) { scroll-margin-top: 18px; }
+.game-list a:hover { color: var(--info-text); text-decoration: underline; }
+.game-list .page-lead { padding: clamp(18px, 3vw, 30px); }
+.game-list .page-lead h1 { margin-top: 0; }
+.game-list .page-lead p { max-width: 50em; text-wrap: pretty; }
+.game-list .page-lead p a { white-space: nowrap; }
+.game-list .guide-index { margin: 16px 0 0; }
+.game-list .guide-index a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+#genres .guide-index { display: grid; grid-template-columns: max-content max-content; width: fit-content; }
+#genres .guide-index a { justify-content: space-between; }
+.guide-index a span { color: var(--info-sub); font-size: 12px; white-space: nowrap; }
+.title-index { margin-top: 8px; font-size: 14px; }
+.title-index summary { width: fit-content; padding: 6px 0; cursor: pointer; font-weight: 750; }
+.title-index nav { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr)); gap: 0 15px; }
+.title-index a { padding-block: 7px; }
+
+.group-heading { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; justify-content: space-between; margin: 24px 0 14px; }
+.group-heading h2 { margin: 0; }
+.group-heading a, .to-index { font-size: 14px; font-weight: 750; padding: 6px 0; }
+.group-heading a::after { content: " ›"; }
+.to-index { display: block; width: fit-content; margin: 16px 0 0 auto; }
+.to-index::before { content: "↑ "; }
+.game-list .content-warning { border-inline-start: 4px solid var(--info-red); padding-inline-start: 12px; margin-top: 14px; }
+.game-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 30px 22px; }
+.game-entry { display: grid; grid-template-rows: auto auto 1fr auto; gap: 10px; }
+.game-entry:target .game-cover { outline: 3px solid var(--info-yellow); outline-offset: 3px; }
+.game-cover { display: block; align-self: center; border-radius: 14px; }
+.game-cover img { display: block; width: 100%; height: auto; border-radius: inherit; }
+.game-cover:hover img { filter: brightness(1.08); }
+.game-name { align-self: center; }
+.game-name h3 { margin: 0; line-height: 1.4; font-size: 19px; }
+.game-name > span { display: block; margin-top: 5px; color: var(--info-sub); font-size: 13px; font-weight: 750; line-height: 1.55; }
+.game-entry p { margin: 0; font-size: 15px; line-height: 1.75; text-wrap: pretty; }
+.game-links { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 20px; }
+.game-links a { display: inline-flex; justify-content: center; align-items: center; min-height: 44px; font-size: 14px; font-weight: 750; }
+.game-links .button { padding: 7px 24px; font-weight: 900; }
+.game-links .button::before { content: ""; border: 6px solid transparent; border-left: 9px solid currentColor; }
+.game-links .button:hover { text-decoration: none; color: var(--info-navy); filter: brightness(.95); }
+.game-links .button:active { transform: translateY(1px); }
+
+/* Longer recommendations use the space beside each cover. */
+.genre-list .game-entry { grid-template-columns: 32% minmax(0, 1fr); grid-template-rows: auto; column-gap: 26px; }
+.genre-list .game-entry + .game-entry { margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--info-line); }
+.genre-list .game-cover { grid-row: 1 / span 4; align-self: start; }
+.genre-list .game-name > span { font-size: 15px; color: var(--info-text); }
+.genre-list p { max-width: 40em; }
+
+@media (min-width: 901px) {
+  #genres { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 30px; padding-block: 20px 14px; }
+  #genres .guide-index { grid-area: 1 / 2 / 3; align-self: center; margin: 0; }
+  #genres .title-index { grid-column: 1 / -1; }
+  #horror .game-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .game-grid > :last-child:nth-child(3n+1) { grid-column: 1 / -1; grid-template: auto auto 1fr / 32% minmax(0, 1fr); column-gap: 22px; }
+  .game-grid > :last-child:nth-child(3n+1) .game-cover { grid-row: 1 / span 3; align-self: start; }
+}
+@media (max-width: 900px) {
+  .game-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .game-list > header { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; }
+  .game-list .site-header-inner { display: contents; }
+  .game-list .site-header nav { grid-column: 1 / -1; }
+  .game-list .asobi-theme-control { grid-area: 1 / 2; }
+}
+@media (min-width: 641px) and (max-width: 900px) {
+  #genres .guide-index { grid-template-columns: repeat(4, max-content); }
+  .game-grid > :last-child:nth-child(odd) { grid-column: 1 / -1; grid-template: auto auto 1fr / 32% minmax(0, 1fr); column-gap: 22px; }
+  .game-grid > :last-child:nth-child(odd) .game-cover { grid-row: 1 / span 3; align-self: start; }
+}
+@media (max-width: 640px) {
+  .game-list .site-header nav a { font-size: 12px; }
+  .game-list .site-header nav a:nth-child(n+4) { display: none; }
+  .game-list > main { padding-top: 14px; }
+  .game-list .page-lead p { font-size: 14px; }
+  .game-list .guide-index { margin-top: 12px; }
+  .game-list .guide-index a { padding: 8px 10px; font-size: 13px; gap: 5px; }
+  .game-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .game-grid .game-entry + .game-entry { border-top: 1px solid var(--info-line); margin-top: 20px; padding-top: 20px; }
+  .game-grid .game-entry, .genre-list .game-entry { grid-template-columns: 42% minmax(0, 1fr); grid-template-rows: auto; column-gap: 12px; }
+  .game-entry .game-cover { grid-row: auto; border-radius: 10px; align-self: center; }
+  .game-entry p, .game-links { grid-column: 1 / -1; }
+  .game-name h3 { font-size: 17px; }
+  .game-name > span, .genre-list .game-name > span { font-size: 13px; }
+  .game-links .button { width: 42%; }
+}
+@media (max-width: 470px) {
+  .game-name .series-break { display: block; font-size: 0; }
+}
+@media (max-width: 359px) {
+  .game-list .guide-index a { font-size: 12px; padding-inline: 8px; }
+  .game-list .site-header nav { gap: 8px; }
+  .game-grid .game-entry, .genre-list .game-entry { grid-template-columns: 38% minmax(0, 1fr); }
+}
