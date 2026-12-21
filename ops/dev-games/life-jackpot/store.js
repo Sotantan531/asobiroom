@@ -10,12 +10,28 @@ const keys = {
   pace: root + 'pace.v1',
   pin: root + 'goal.v1',
 };
-function read(key, base) {
+// null means absent. undefined means storage is unavailable, which must not
+// be mistaken for a deliberate deletion in another tab.
+function encoded(key) {
   try {
-    return JSON.parse(localStorage.getItem(key) ?? 'null') ?? base;
+    return localStorage.getItem(key);
+  } catch {
+    return undefined;
+  }
+}
+function decode(raw, base) {
+  try {
+    return JSON.parse(raw ?? 'null') ?? base;
   } catch {
     return base;
   }
+}
+function read(key, base) {
+  return decode(encoded(key), base);
+}
+function loadRun(raw) {
+  const row = decode(raw, null);
+  return validSave(row) ? row : null;
 }
 function write(key, data) {
   try {
@@ -114,15 +130,30 @@ function records(album, book, keeps) {
 export function journal(viewer) {
   let book = readBook(),
     album = read(keys.album, []),
-    checkpoint = read(keys.checkpoint, null);
+    lastSeen = viewer ? null : encoded(keys.checkpoint),
+    checkpoint = loadRun(lastSeen);
   let problem = false,
     dirty = false;
   if (!Array.isArray(album)) album = [];
   album = album.filter(validCard).slice(0, 24);
   let kept = keepsakes(),
     honors = records(album, book, kept);
-  if (!validSave(checkpoint)) checkpoint = null;
-  if (viewer) checkpoint = null;
+  // Compare exact saved content, including the pre-drawn spin. A different
+  // tab may have advanced since this tab was suspended or put in bfcache.
+  function refreshSave() {
+    if (viewer) return false;
+    const fresh = encoded(keys.checkpoint);
+    if (fresh === undefined || fresh === lastSeen) return false;
+    if (lastSeen === undefined && fresh === null) {
+      // A previously unavailable store has appeared, empty. Keep the
+      // current in-memory session until the next write.
+      lastSeen = null;
+      return false;
+    }
+    lastSeen = fresh;
+    checkpoint = loadRun(fresh);
+    return true;
+  }
   function persist(key, data) {
     if (viewer) return true;
     const ok = write(key, data);
@@ -188,10 +219,23 @@ export function journal(viewer) {
       kept = keepsakes();
       honors = records(album, book, kept);
     },
+    refreshSave,
     checkpoint(row) {
-      if (viewer) return;
-      checkpoint = row ? JSON.parse(JSON.stringify({ ...row, version: 1 })) : null;
-      persist(keys.checkpoint, checkpoint);
+      if (viewer) return true;
+      if (refreshSave()) return false;
+      const raw = row ? JSON.stringify({ ...row, version: 1 }) : null;
+      checkpoint = raw ? JSON.parse(raw) : null;
+      if (raw === lastSeen) return true;
+      try {
+        if (raw === null) localStorage.removeItem(keys.checkpoint);
+        else localStorage.setItem(keys.checkpoint, raw);
+        lastSeen = raw;
+      } catch {
+        // Retain the in-memory checkpoint. A retry in this tab should not
+        // report an external conflict because one of our own writes failed.
+        problem = true;
+      }
+      return true;
     },
     record(row) {
       if (viewer) return false;

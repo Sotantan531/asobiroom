@@ -36,7 +36,7 @@ function scan() {
     errors.push(['scroll', doc.scrollWidth, doc.scrollHeight]);
   const bar = document.querySelector('asobi-controls').getBoundingClientRect().bottom;
   for (const b of document.querySelectorAll(
-    '#game button, #intro button, #ending button,#result,#chapter,#rarity,#outcome,#detail,.arena>section,.examglass',
+    '#game button, #intro button, #lobby .lead, #targetIntro, #ending button,#result,#chapter,#rarity,#outcome,#detail,.arena>section,.examglass',
   )) {
     if (!b.offsetWidth || b.closest('dialog') || getComputedStyle(b).clipPath !== 'none') continue;
     const r = b.getBoundingClientRect(),
@@ -51,6 +51,13 @@ function scan() {
     if (b.scrollWidth - b.clientWidth > 3 || b.scrollHeight - b.clientHeight > 3)
       errors.push([name, 'overflow', b.scrollWidth - b.clientWidth, b.scrollHeight - b.clientHeight]);
     if (b.classList.contains('examglass') && r.height < 35) errors.push([name, 'height', r.height]);
+  }
+  if (el('continueGame').offsetWidth) {
+    const lead = document.querySelector('#lobby .lead');
+    const c = el('continueGame').getBoundingClientRect();
+    if (!lead.offsetHeight || lead.getBoundingClientRect().bottom > c.top + 1 || c.height < 44)
+      errors.push(['lost chapter prompt']);
+    if (el('start').offsetHeight < 36 || el('bookStart').offsetHeight < 40) errors.push(['short title controls']);
   }
   if (el('reels').offsetWidth && el('reels').offsetHeight < 148)
     errors.push(['small reels', el('reels').offsetHeight]);
@@ -188,6 +195,17 @@ try {
     if (!seen.has(part) && !part.endsWith('Spin')) {
       if (part === 'spin') await p.evaluate(() => window.AsobiRoom.pause());
       await measure(part);
+      if (part === 'examSelect' && !seen.has('bookmark')) {
+        const exact = () => p.evaluate(() => localStorage.getItem('asobiroom.life-jackpot.continue.v1'));
+        const before = await exact();
+        await p.reload();
+        await p.locator('#continueGame').waitFor();
+        await measure('bookmark');
+        assert.match(await p.locator('#lobby .lead').innerText(), /入試.*志望校/);
+        await click('#continueGame');
+        await p.waitForFunction(() => document.body.dataset.phase === 'examSelect');
+        assert.equal(await exact(), before);
+      }
       if (part === 'spin') await p.evaluate(() => window.AsobiRoom.resume());
     }
     if (part === 'ending') break;
@@ -209,6 +227,7 @@ try {
   }
   for (const key of [
     'intro',
+    'bookmark',
     'ready',
     'spin',
     'result',

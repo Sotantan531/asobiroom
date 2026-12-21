@@ -3,6 +3,7 @@ import { careerDrum } from './career.js';
 import { invitation } from './invitation.js';
 import { forecast, percent } from './prospects.js';
 import { companion } from './traveler.js';
+import { bookmark, tokenFor, chapterLights } from './bookmark.js';
 import { constellation } from './constellation.js';
 import { harbor } from './town.js';
 import { keepsake } from './foil.js';
@@ -84,7 +85,8 @@ const fx = effects($('sparks'), clock, reduced);
 const trail = constellation({ canvas: $('reels'), fx, audio, clock, reduced });
 const actor = companion($('traveler'), clock, reduced);
 const city = skyline($('sky'), clock);
-const marquee = attract(clock, reduced);
+const marquee = attract(clock, reduced, chapterLights);
+let lastBookmark;
 const six = (value) => Array(6).fill(value);
 const routes = crossroads(clock, reduced);
 const court = stadium($('contestCanvas'), $('battleReel'));
@@ -135,6 +137,7 @@ let hit = [],
   updating = false,
   runId = '',
   reserved = null,
+  savedView = false,
   savingError = false;
 const paceNames = ['標準', '高速', 'じっくり'];
 const reels = createReels({
@@ -389,8 +392,9 @@ function present() {
   else if (phase !== 'jobSpin') mail.hide();
   actor.show(playing && !VIEWER ? index : null, phase, routeName, log[index], life?.job, trail.count === 6);
   refreshBook();
-  if (!VIEWER && playing && !spinning) checkpoint();
-  if (!VIEWER && phase === 'ending') journal.checkpoint(null);
+  if (!VIEWER && playing && !spinning && !savedView && !checkpoint()) return handOver();
+  savedView = false;
+  if (!VIEWER && phase === 'ending' && journal.save?.key === runId) journal.checkpoint(null);
   if (journal.problem && !savingError) {
     savingError = true;
     fx.notify('端末に保存できません。ページを閉じると記録が失われる場合があります。', 4800);
@@ -424,11 +428,24 @@ function refreshBook() {
   }
   if (phase === 'intro') {
     $('continueGame').hidden = !save;
-    if (save)
-      $('continueGame').replaceChildren(
-        'つづきから',
-        make('small', '', ageOf(STAGES[save.index][0], save.life.edu) + '歳　' + save.log.length + '/12'),
+    if (save !== lastBookmark) {
+      const info = save ? bookmark(save) : null;
+      lastBookmark = save;
+      const lead = $('lobby').querySelector('.lead');
+      lead.replaceChildren(
+        info ? info.heading + '　' : '12回のスピンで、',
+        make('strong', '', info ? info.label : '何者になる？'),
       );
+      if (info) {
+        const progress = info.age + '歳　' + info.step + '/12';
+        $('continueGame').replaceChildren('つづきから', make('small', '', progress));
+        $('continueGame').setAttribute(
+          'aria-label',
+          'つづきから　' + progress + '　' + info.heading + '　' + info.label,
+        );
+      } else $('continueGame').removeAttribute('aria-label');
+      marquee.resume(info ? tokenFor(info) : null);
+    }
     $('lobby').classList.toggle('hasContinue', !!save);
     $('start').className = save ? 'quiet' : 'primary';
     $('start').replaceChildren(save ? '新しい人生を始める' : '人生を始める', iconElement('arrow'));
@@ -654,7 +671,7 @@ function spin() {
   }
   if (phase !== 'ready') return;
   round = reserved?.round ?? roll(currentTable, feverMode, VIEWER && demoCase?.type === 'normal' ? demoCase : null);
-  reserve({ round });
+  if (!reserve({ round })) return handOver();
   hit = round.feverHits;
   transition('spin');
   skipRequested = false;
@@ -1034,7 +1051,7 @@ function examSpin() {
     : VIEWER && demoCase?.type === 'exam'
       ? demoExamScores(s.cfg.subjects.length, s.line, demoCase.verdict)
       : s.cfg.subjects.map((subject, i) => examPoints(subject, stats, index + 1, digits[i + 2], s.boost));
-  reserve({ boost: EXAM_BOOSTS.indexOf(s.boost), scores: s.scores, digits });
+  if (!reserve({ boost: EXAM_BOOSTS.indexOf(s.boost), scores: s.scores, digits })) return handOver();
   const fast = quickPace || reduced,
     start = clock.performance.now(),
     lead = s.boost.duration ? (fast ? 450 : s.boost.duration + 350) : 0,
@@ -1248,7 +1265,7 @@ function battleSpin() {
   const state = battleState;
   state.bonus =
     reserved?.bonus ?? (VIEWER && demoCase?.type === 'contest' ? demoCase.bonus : scoreBonus(random1000()));
-  reserve({ bonus: state.bonus });
+  if (!reserve({ bonus: state.bonus })) return handOver();
   const start = clock.performance.now();
   const fast = reduced || quickPace,
     need = state.target - state.base;
@@ -1378,7 +1395,7 @@ function jobSpin() {
     : VIEWER
       ? null
       : capture(log, draw, runForks, runChallenges, random1000);
-  reserve({ job: job.id, visualRoll, draw, parallel });
+  if (!reserve({ job: job.id, visualRoll, draw, parallel })) return handOver();
   const fast = quickPace || reduced,
     lead = plan.tease && !fast ? 1200 : 0,
     duration = fast ? 450 : plan.revival ? 4700 : 3200,
@@ -1483,6 +1500,7 @@ function jobSpin() {
     }
     $('jobCinema').hidden = true;
     if (skipRequested) silence();
+    if (journal.refreshSave()) return handOver();
     life.job = job;
     life.parallel = parallel;
     life.fresh = VIEWER ? demoCase?.fresh !== false : journal.record(cardData());
@@ -1503,10 +1521,10 @@ window.addEventListener('resize', () => mail.cancel());
 // Resuming an interrupted animation can replay it, but cannot award it twice.
 function reserve(data) {
   reserved = data;
-  if (!VIEWER && journal.save) journal.checkpoint({ ...journal.save, reserved: data });
+  return VIEWER || !journal.save || journal.checkpoint({ ...journal.save, reserved: data });
 }
 function checkpoint() {
-  journal.checkpoint({
+  return journal.checkpoint({
     key: runId,
     hit,
     phase,
@@ -1532,6 +1550,7 @@ function checkpoint() {
 }
 function restore() {
   if (VIEWER) return;
+  if (journal.refreshSave()) refreshBook();
   const data = journal.save;
   if (!data) return;
   soundUnlock();
@@ -1627,6 +1646,9 @@ function restore() {
         transition('jobResult');
       }
     }
+    // Reading a run never claims or rewrites it. Either tab can take the
+    // next action. The first actual change becomes the new checkpoint.
+    savedView = true;
     audio.chord('ready');
     if (reserved) fx.notify('前回と同じ抽選結果を、もう一度再生できます。');
   } catch {
@@ -1673,17 +1695,48 @@ $('dialog').onclick = (e) => {
   if (e.clientX < r.x || e.clientX > r.right || e.clientY < r.y || e.clientY > r.bottom) closeDialog();
 };
 $('close').onclick = closeDialog;
+// A background tab might still show an earlier turn, including a stopped
+// reel. Keep the newer run, relinquish the old controls and explain why.
+function handOver() {
+  closeDialog();
+  release();
+  abortSpin();
+  savedView = false;
+  reserved = null;
+  $('examBoostLayer').hidden = true;
+  $('jobCinema').hidden = true;
+  transition('intro');
+  fx.notify(
+    journal.save
+      ? '別のタブで進みました。「つづきから」で最新の場面に戻れます。'
+      : '別のタブでこの人生が終わりました。記録はアルバムから確認できます。',
+    4300,
+  );
+}
+function refreshRun() {
+  if (!journal.refreshSave()) return false;
+  if (phase === 'intro' || phase === 'ending') {
+    if ($('dialog').open && $('dialogbody').classList.contains('confirm')) {
+      closeDialog();
+      fx.notify('別のタブで進行が変わりました。最新の記録を表示します。', 3500);
+    }
+    refreshBook();
+  } else handOver();
+  return true;
+}
 function start() {
   if (VIEWER) return openEffects();
+  if (refreshRun()) return;
   closeDialog();
   soundUnlock();
   begin();
   audio.chord('start');
 }
 function askReset() {
-  if (!journal.save && phase === 'intro') return start();
+  if (refreshRun()) return;
+  if (!journal.save && (phase === 'intro' || phase === 'ending')) return start();
   const d = dialog('新しい人生を始める', 'confirm');
-  const a = make('button', 'secondary', '続ける'),
+  const a = make('button', 'secondary', phase === 'intro' || phase === 'ending' ? 'キャンセル' : '続ける'),
     b = make('button', 'primary', '最初から遊ぶ');
   d.append(make('p', '', '進行中の人生を終了します。集めた職業とアルバムは残ります。'), b, a);
   a.onclick = closeDialog;
@@ -1790,7 +1843,7 @@ for (const el of [lever, $('showcase')]) {
   };
 }
 $('start').onclick = askReset;
-$('again').onclick = start;
+$('again').onclick = askReset;
 $('harborEnd').hidden = VIEWER;
 $('harborEnd').onclick = () => {
   if (phase === 'ending' && !VIEWER) atlas.open(cardData());
@@ -1871,7 +1924,7 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     if (e.repeat) return;
     if (phase === 'intro') engage();
-    else if (phase === 'ending') start();
+    else if (phase === 'ending') askReset();
     else spin();
   }
 });
@@ -1892,6 +1945,7 @@ document.addEventListener('asobi:resume', () => {
     room.pause();
     return;
   }
+  if (!menu && !ownPause && !replay.active && !atlas.active && !other.active && refreshRun()) return;
   if (phases.includes(phase)) clock.requestAnimationFrame(reels.resize);
 });
 function hide() {
@@ -1902,11 +1956,21 @@ function hide() {
 function show() {
   hidden = false;
   tryResume();
+  syncVisibleRun();
+}
+function syncVisibleRun() {
+  if (
+    phase === 'intro' ||
+    phase === 'ending' ||
+    (!hidden && !document.hidden && !clock.paused && !replay.active && !atlas.active && !other.active && !midRoll())
+  )
+    refreshRun();
 }
 document.addEventListener('visibilitychange', () => (document.hidden ? hide() : show()));
 window.addEventListener('pagehide', hide);
 window.addEventListener('pageshow', show);
 window.addEventListener('storage', (e) => {
+  if (e.key === null || e.key === 'asobiroom.life-jackpot.continue.v1') syncVisibleRun();
   if (e.key?.includes('life-jackpot.jobs')) {
     journal.sync();
     refreshBook();

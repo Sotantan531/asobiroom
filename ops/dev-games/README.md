@@ -23,6 +23,14 @@
 - ルートから `python3 ops/dev-games/build-life-preview.py` で再生成できます。ZIP に収録するのは HTML 1枚です。認証、広告、統計、外部サーバーへの接続はありません。
 - `CHROMIUM=/usr/bin/chromium node ops/dev-games/test-life-preview.mjs` は収録内容とソースを照合し、端末内 HTTP で HTML を読み込むたびにオフラインに切り替えます。タッチとマウスで就職、記録の復元、動画のプレビュー、やり直し、演出一覧、タイトル復帰を検査します。
 
+### つづきから
+
+途中でホームに戻ると、タイトル中央のリールにその年齢の主人公が登場します。筐体下の12個のランプは、伸びた能力の色で1回ずつ点灯。ボタンに年齢と何回目か、上の案内に「志望校を選ぶ」「開封のつづき」などの場面を表示します。開封前の仕事は伏せてあります。
+
+<img src="screens/life-continue.webp" width="240" alt="18歳。専門学校入試で志望校を選ぶところから再開する画面">
+
+同じブラウザで複数のタブを開くと、セーブの内容を照合してから次の操作を保存します。先に別のタブの進行が保存されたら、古い方はタイトルに戻ります。タブ間の同時操作を完全に排他制御するものではありません。保存が許可されない環境ではページを閉じると失われることがあります。
+
 ### なぞってストップ
 
 作業ブランチでは、赤い「回す」から指を離さずにリールへ滑らせると、そのまま星をつなげます。縦持ちなら下段左から右へ、続いて右上から左へ折り返してみてください。横持ちでは右下から左へ向かうのが近道です。レバーを引く途中と同じように絵柄が少し沈んでから回転します。ボタンの上でのわずかな指ぶれはタップとして扱います。回り始めた時点で抽選と保存を行い、指の軌跡は保存しません。
@@ -137,6 +145,7 @@ CHROMIUM=/usr/bin/chromium node ops/dev-games/test-life-launch.mjs
 node ops/dev-games/test-life-song.mjs
 CHROMIUM=/usr/bin/chromium node ops/dev-games/test-life-foley.mjs
 node ops/dev-games/test-life-journal.mjs
+CHROMIUM=/usr/bin/chromium node ops/dev-games/test-life-tabs.mjs
 node ops/dev-games/test-life-alternate.mjs
 CHROMIUM=/usr/bin/chromium node ops/dev-games/test-life-touch.mjs
 CHROMIUM=/usr/bin/chromium node ops/dev-games/test-life-layout.mjs

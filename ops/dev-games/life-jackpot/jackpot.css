@@ -255,6 +255,7 @@ body[data-phase='intro'] .shade {
   gap: 10px;
 }
 #bookStart small {
+  white-space: nowrap;
   font:
     800 0.84em/1 Arial,
     sans-serif;
@@ -288,7 +289,8 @@ body[data-phase='intro'] .shade {
   justify-items: center;
 }
 #landing h1 {
-  width: 111%;
+  width: min(111%, calc(100% + 4vw));
+  pointer-events: none;
   aspect-ratio: 82/24;
   grid-row: 1;
   grid-column: 1;
@@ -1863,10 +1865,12 @@ body[data-viewer='true'] .actions svg {
     width: min(100%, 65dvh);
   }
   #intro:has(.hasContinue) .lead {
-    display: none;
+    font-size: clamp(12px, 5.6cqi, 13px);
+    line-height: 1.17;
+    margin: 0 0 4px;
   }
   #lobby .secondary {
-    min-height: 34px;
+    min-height: 40px;
   }
   .foot {
     min-height: 34px;
@@ -1946,6 +1950,33 @@ body[data-viewer='true'] .actions svg {
 @container (max-width: 350px) {
   #lobby .lead {
     font-size: clamp(12px, 5.78cqi, 19px);
+  }
+}
+/* Keep the entire progress label on one line, even at 100 / 100. */
+#lobby .secondary {
+  white-space: nowrap;
+}
+@container (max-width: 300px) {
+  #lobby .secondary {
+    gap: 4px;
+    padding-inline: 3px;
+    letter-spacing: 0;
+  }
+}
+@container (max-width: 252px) {
+  #bookStart svg {
+    display: none;
+  }
+  #lobby .secondary {
+    font-size: 12px;
+  }
+}
+#intro:has(.hasContinue) #lobby .quiet {
+  min-height: clamp(36px, 7dvh, 44px);
+}
+@media (min-height: 354px) {
+  #intro #lobby .secondary {
+    min-height: clamp(44px, 6.8dvh, 61px);
   }
 }
 @container (max-width: 170px) {

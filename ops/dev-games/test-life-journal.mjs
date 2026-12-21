@@ -91,6 +91,68 @@ for (const v of [
   assert.equal(clean.album.length, 24);
   assert.equal(clean.honors.marks.strong, 72);
 }
+// Guard the original v1 key. The exact pending draw is part of a save,
+// even when its run ID, age and prior log haven't changed.
+const saveKey = root + 'continue.v1';
+const base = {
+  key: 'test',
+  index: 0,
+  phase: 'ready',
+  stats: Array(6).fill(0),
+  log: [],
+  life: { edu: '', exams: [] },
+  forks: {},
+  routeLog: [],
+  bonuses: [],
+  contests: { 9: 0, 14: 3, 18: 8, 19: 10 },
+};
+const a = journal(false),
+  b = journal(false);
+assert(a.checkpoint(base));
+assert.equal(b.checkpoint({ ...base, key: 'stale' }), false);
+assert.equal(b.save.key, base.key);
+const reserved = { round: { pending: [1, 2, 3, 4, 5, 6] } };
+assert(b.checkpoint({ ...base, reserved }));
+const actual = memory.get(saveKey);
+assert.equal(a.checkpoint(null), false);
+assert.deepEqual(a.save.reserved, reserved);
+assert.equal(viewer.refreshSave(), false);
+assert.equal(viewer.save, null);
+viewer.checkpoint(null);
+assert.equal(memory.get(saveKey), actual);
+full = true;
+assert(a.checkpoint({ ...base, key: 'in memory' }));
+assert(a.problem);
+assert.equal(memory.get(saveKey), actual);
+assert.equal(a.refreshSave(), false);
+assert.equal(a.save.key, 'in memory');
+full = false;
+assert(a.checkpoint({ ...base, key: 'retried' }));
+assert(b.refreshSave());
+assert.equal(b.save.key, 'retried');
+assert.equal(b.refreshSave(), false);
+assert(a.checkpoint(null));
+assert(b.refreshSave());
+assert.equal(b.save, null);
+const normalStore = globalThis.localStorage;
+globalThis.localStorage = {
+  getItem() {
+    throw Error('blocked');
+  },
+  setItem() {
+    throw Error('blocked');
+  },
+};
+const blocked = journal(false);
+assert(blocked.checkpoint(base));
+assert(blocked.problem);
+globalThis.localStorage = normalStore;
+assert.equal(blocked.refreshSave(), false);
+assert.equal(blocked.save.key, base.key);
+assert(blocked.checkpoint(base));
+assert.equal(a.refreshSave(), true);
+assert.equal(a.save.key, base.key);
+console.log('PASS concurrent v1 saves, reservation, stale deletion, viewer, write quota and storage recovery');
 console.log(
   'PASS 50 runs · 24 recent / 8 favorites / personal best · all 12 medals · duplicate, viewer, legacy and quota checks',
 );

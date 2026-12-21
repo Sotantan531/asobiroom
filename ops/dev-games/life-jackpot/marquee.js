@@ -247,7 +247,7 @@ function mark(c, i) {
     glint(c, -17, -13, 14);
   }
 }
-function panel(c, i, t) {
+function panel(c, i, t, savedStar = null, time = 0) {
   const x = 123 + i * 112,
     w = 106,
     y = 214,
@@ -274,7 +274,11 @@ function panel(c, i, t) {
     c.save();
     c.translate(x + w / 2, Y);
     c.scale(1, sc);
-    mark(c, (n + i + 6) % 3);
+    const symbol = (n + i + 6) % 3;
+    if (savedStar && i === 1 && symbol === 1) {
+      c.drawImage(savedStar, -53, -53 - 2.7 * Math.sin(time * 3.14), 106, 106);
+      glint(c, 33, -41, 6 + 3 * Math.cos(time * 2.7), '#ffb42a');
+    } else mark(c, symbol);
     c.restore();
   }
   c.fillStyle = vertical(c, y, h, '#26124cba', '#ab86a300', '#ffe78808', '#ba9fc600', '#523163ab');
@@ -308,7 +312,8 @@ export function token(c, x, y, r, angle = 0, tilt = 1) {
   gemStar(c, 0, 0, 18);
   c.restore();
 }
-export function attract(clock, reduced) {
+export function attract(clock, reduced, paintLights) {
+  let memory = null;
   const fill = document.getElementById('demoMachine'),
     title = document.getElementById('wordmark');
   const stencil = document.createElement('canvas'),
@@ -348,8 +353,9 @@ export function attract(clock, reduced) {
     for (let i = 0; i < 3; i++) {
       const u = Math.min(1, Math.max(0, (((t + 1) % 7) - 5) / (1.05 + 0.28 * i)));
       const revolutions = u >= 1 ? 0 : 3 * (1 - (1 - u) ** 2.09);
-      panel(c, i, revolutions);
+      panel(c, i, revolutions, memory?.tile, t);
     }
+    if (memory) paintLights(c, memory.lights, t);
     const chase = Math.floor((t * 10) % 15) - 7;
     bulb(c, 288 + chase * 28, 199 - 15 * (chase / 7) ** 2, 5.8);
     for (const [i, [x, y, r, a]] of [
@@ -395,14 +401,20 @@ export function attract(clock, reduced) {
   resize.observe(fill);
   resize.observe(title);
   document.fonts.ready.then(refresh);
-  return (show) => {
+  function display(show) {
     active = show;
     if (show) refresh();
     else {
       clock.cancelAnimationFrame(pending);
       pending = 0;
     }
+  }
+  display.resume = (value) => {
+    memory = value;
+    last = -Infinity;
+    if (active && !pending) pending = clock.requestAnimationFrame(draw);
   };
+  return display;
 }
 
 export { cabinet as drawCabinet, panel as drawSymbol };
