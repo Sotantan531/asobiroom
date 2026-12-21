@@ -560,7 +560,9 @@ function cineTitle(g, w, h, p, level, kind, upgraded, env) {
             ['CHANCE', '可能性が動き出す'],
             ['GROWTH', '才能の予感'],
             ['EXCITE', '運命が加速する'],
-            ['GOLD CHANCE', '黄金の可能性'],
+            $('machine')?.dataset.icePrize === 'true'
+              ? ['GOLD RUSH', '全能力 ＋10 以上']
+              : ['GOLD CHANCE', '黄金の可能性'],
             ['RAINBOW', '最高の期待感'],
           ][level];
   const s = Math.min(w, h),
@@ -600,11 +602,11 @@ function cineTitle(g, w, h, p, level, kind, upgraded, env) {
   g.restore();
 }
 
-function drawCinema(kind, p, upgraded = false) {
+function drawCinema(kind, p, upgraded = false, artist = null) {
   const g = cinemaCtx,
     r = cinema.getBoundingClientRect();
   if (!g || !r.width || !r.height) return;
-  const d = Math.min(devicePixelRatio || 1, 1.5),
+  const d = Math.min(devicePixelRatio || 1, 1.5, artist ? Math.sqrt(1080000 / (r.width * r.height)) : Infinity),
     w = Math.round(r.width * d),
     h = Math.round(r.height * d);
   if (cinema.width !== w || cinema.height !== h) {
@@ -612,6 +614,7 @@ function drawCinema(kind, p, upgraded = false) {
     cinema.height = h;
   }
   g.clearRect(0, 0, w, h);
+  if (artist) return artist(g, w, h, p);
   const freeze = kind === 'freeze',
     level =
       kind === 'fever'
@@ -864,7 +867,7 @@ function drawCinema(kind, p, upgraded = false) {
     g.globalAlpha = 1;
   }
 }
-export function showFX(key, kind = 'gold', p = 0.5, upgraded = false) {
+export function showFX(key, kind = 'gold', p = 0.5, upgraded = false, artist = null) {
   const layer = $('fxlayer');
   if (!key) {
     if (!fxKey) return;
@@ -877,7 +880,7 @@ export function showFX(key, kind = 'gold', p = 0.5, upgraded = false) {
     layer.dataset.kind = kind;
     layer.dataset.show = 'true';
   }
-  drawCinema(kind, p, upgraded);
+  drawCinema(kind, p, upgraded, artist);
 }
 
 function examGradient(g, x, y, w, h, stops) {

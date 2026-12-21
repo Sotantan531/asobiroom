@@ -128,10 +128,25 @@ try {
     const run = await saved('continue');
     await tap('asobi-controls [data-panel=more]');
     await boot(() => tap('asobi-controls a[href="?effects=1"]'));
-    await tap('.effects-menu .spin');
-    await wait('spin');
-    await tap('#instant');
-    await wait('result');
+    for (const [name, kind] of [
+      ['全リールフリーズ', 'freeze'],
+      ['FEVER 突入', 'fever'],
+    ]) {
+      if (kind === 'fever') await tap('#effectsMenu');
+      const controls = p.locator('.effects-menu select');
+      await controls.nth(1).selectOption({ label: name });
+      await controls.nth(2).selectOption('2');
+      await tap('.effects-menu .spin');
+      await wait('spin');
+      if (!phone) {
+        await p.waitForSelector('#fxlayer[data-show=true][data-kind=' + kind + ']');
+        await tap('#instant');
+      }
+      await wait('result');
+      if (phone) assert.equal(await p.locator('#fxlayer').getAttribute('data-kind'), null);
+      const actual = (await p.locator('#stats .stat b').allTextContents()).map(Number);
+      assert.deepEqual(actual, kind === 'fever' ? [3, 4, 5, 6, 7, 8] : [10, 12, 14, 16, 18, 20]);
+    }
     assert.deepEqual(await saved('album'), album);
     assert.deepEqual(await saved('continue'), run);
     await tap('asobi-controls nav [data-panel=home]');

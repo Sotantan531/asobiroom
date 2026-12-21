@@ -2,7 +2,7 @@ import { sweep } from './sweep.js';
 import { careerDrum } from './career.js';
 import { invitation } from './invitation.js';
 import { forecast, percent } from './prospects.js';
-import { companion } from './traveler.js';
+import { companion, portraitFor } from './traveler.js';
 import { bookmark, tokenFor, chapterLights } from './bookmark.js';
 import { constellation } from './constellation.js';
 import { harbor } from './town.js';
@@ -49,6 +49,8 @@ import { roll } from './spins.js';
 import { educationFork, applicationAt, growthTable, contestBase, targetAt, scoreBonus } from './routes.js';
 import { capture, canCompare } from './alternate.js';
 import { playRoll } from './perform.js';
+import { frostClock } from './winter.js';
+import { spotlight, lightRail } from './encore.js';
 import { skyline } from './harbor.js';
 import { attract } from './marquee.js';
 import { createReels } from './reels.js';
@@ -74,6 +76,7 @@ const audio = score(room, clock),
   silence = audio.silence;
 const fx = effects($('sparks'), clock, reduced);
 const beacon = goalLight(clock, audio);
+const frost = frostClock(audio);
 const trail = constellation({ canvas: $('reels'), fx, audio, clock, reduced });
 const actor = companion($('traveler'), clock, reduced);
 const city = skyline($('sky'), clock);
@@ -630,6 +633,7 @@ function stageView() {
   setSkip(false);
   $('machine').dataset.state = 'ready';
   $('machine').dataset.globalfreeze = 'false';
+  delete $('machine').dataset.icePrize;
   feverActive = feverMode;
   letters.forEach((l, i) => reels.setFeverSlot(i, feverMode ? l : ''));
   setFeverStatus(feverMode ? 'FEVER 継続中 · ' + feverChain + '連' : '上段に FEVER がそろうと高確率！');
@@ -691,7 +695,8 @@ function setFeverStatus(s) {
   $('feverstatus').textContent = s;
   const on = feverMode || feverActive;
   $('machine').dataset.fever = String(on);
-  $('machine').querySelector('.marquee b').textContent = on ? '★ FEVER ★' : 'LIFE JACKPOT';
+  $('machine').querySelector('.marquee b').textContent =
+    $('machine').dataset.icePrize === 'true' ? 'TIME FREEZE' : on ? '★ FEVER ★' : 'LIFE JACKPOT';
 }
 function setResult(r, title, copy, tier = 0) {
   $('rarity').textContent = r;
@@ -743,6 +748,7 @@ function spin() {
     clock,
     reels,
     draw: round,
+    frost,
     rate: rate(),
     fast: quickPace || reduced,
     reduced,
@@ -778,8 +784,17 @@ function spin() {
       setResult(num + ' / 6　＋' + sum, labels[i] + ' ＋' + v, cue, tier);
     },
     onFever(on, carried) {
+      if (round.globalFreeze) cabinet.dataset.icePrize = 'true';
       setFeverStatus(
-        on ? (carried ? 'FEVER 継続・' + feverChain + '連' : 'FEVER 突入！　高い数字の確率アップ') : '通常モード',
+        round.globalFreeze
+          ? on
+            ? 'FEVER × フリーズ　全能力＋10以上'
+            : 'フリーズ！　全能力 ＋10 以上'
+          : on
+            ? carried
+              ? 'FEVER 継続・' + feverChain + '連'
+              : 'FEVER 突入！　高い数字の確率アップ'
+            : '通常モード',
       );
       setResult(
         on ? 'FEVER' : 'SPINNING',
@@ -794,7 +809,19 @@ function spin() {
       audio.scene(phase, index, on);
     },
     onCue: cueAudio,
-    report: (title, text) => setResult('FREEZE', title, text, 3),
+    report() {
+      $('spin').textContent = '氷を割る';
+      setResult('TIME FREEZE', '時が止まった！', 'なぞって氷を割ろう。待つと自動で再開', 3);
+    },
+    onThaw() {
+      $('spin').textContent = '止める';
+      setResult('GOLD RUSH', '6つすべて、金か虹！', '好きな順でリールを止めよう', 3);
+    },
+    onEncore: lightRail,
+    festival:
+      feverActive && !round.carried && !quickPace && !reduced
+        ? spotlight(portraitFor(index, phase, routeName), index === STAGES.length - 1, audio)
+        : null,
     onFinish(skipped) {
       projection = null;
       reveal(skipped);
@@ -837,13 +864,17 @@ function showGrowthResult() {
     v = e.v,
     max = Math.max(...v);
   feverActive = e.fever;
+  if (e.freeze) $('machine').dataset.icePrize = 'true';
   setFeverStatus(
-    e.freeze
-      ? 'フリーズ！　全能力 +10 以上'
-      : e.fever
-        ? feverMode
-          ? 'FEVER 継続！　次も高確率'
-          : 'FEVER 終了・' + feverChain + '連'
+    e.fever
+      ? (e.freeze ? 'フリーズ × ' : '') +
+          (index === STAGES.length - 1
+            ? 'FEVER ' + feverChain + '連で完走！'
+            : feverMode
+              ? 'FEVER 継続・' + feverChain + '連！'
+              : 'FEVER 終了・' + feverChain + '連')
+      : e.freeze
+        ? 'フリーズ！　全能力 +10 以上'
         : '通常モード',
   );
   $('machine').dataset.state = max >= 15 ? 'legend' : max >= 10 ? 'rare' : 'ready';
@@ -2154,7 +2185,7 @@ function playDemo(c) {
   begin();
   quickPace = false;
   $('pace').textContent = demoSpeed + '倍';
-  $('demoLabel').textContent = 'DEV TEST · ' + (demoSelected + 1) + ' / ' + DEMOS.length;
+  $('demoLabel').textContent = '演出 ' + (demoSelected + 1) + ' / ' + DEMOS.length;
   $('effectsMenu').textContent = '演出一覧';
   $('reset').textContent = '再生し直す';
   $('bookGame').hidden = true;

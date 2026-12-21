@@ -26,6 +26,10 @@ export function playRoll({
   onLand,
   focus,
   onFever,
+  frost,
+  onThaw,
+  onEncore,
+  festival,
   onCue,
   onFinish,
   report,
@@ -77,7 +81,7 @@ export function playRoll({
     announced = true;
     onFever(feverActive, carried);
     if (feverActive && !carried && !all) {
-      audio.chord('fever', 0.047);
+      audio.chord('fever', festival && !manual ? festival.gap((mainStart - feverEnd) / rate) : 0.047);
       fx.burst(rail, { level: 2, color: '#ffe869' });
     }
   }
@@ -89,10 +93,12 @@ export function playRoll({
       audio.silence();
       audio.freeze(true);
       audio.tone(82, 0.84, 0.095, 0, 'sine', 31);
-      showFX('globalFreeze', 'freeze', 0.5);
+      if (!frost) showFX('globalFreeze', 'freeze', 0.5);
       report('フリーズ', '全能力 +10 以上が確定');
     } else {
       thawed = true;
+      frost?.reset();
+      onThaw?.();
       audio.freeze(false);
       if (!all) fx.burst(cabinet, { level: 3, all: true });
     }
@@ -137,7 +143,17 @@ export function playRoll({
       to: crossed(positions[i], pending[i], dir[i], j * 5 + 6),
       cut: false,
     }));
-    manual = { stops };
+    // Keep rare outcomes visible even on a single-finger launch. The
+    // short overlay borrows the manual animation's clock, with no hold
+    // and no change to requests, deadlines, draw order or total values.
+    const flash = fast
+      ? null
+      : globalFreeze && !thawed
+        ? frost?.cut(freeze)
+        : !announced && feverActive && !carried
+          ? onEncore
+          : null;
+    manual = { stops, flash, at: now };
     focusSlot(-1);
     showFX(null);
     setFreeze(false);
@@ -153,6 +169,13 @@ export function playRoll({
   }
   function manualTick(now) {
     const { stops } = manual;
+    if (manual.flash) {
+      const p = clamp01((now - manual.at) / 622);
+      if (p >= 1) {
+        manual.flash = null;
+        showFX(null);
+      } else showFX('manualBonus', globalFreeze ? 'shards' : 'fever', p, false, manual.flash);
+    }
     if (brakes.length) {
       // Keep a committed prefix even if six fingers' worth of input arrives
       // between frames. The rest continue from their actual visible angle.
@@ -239,11 +262,14 @@ export function playRoll({
     if (t >= feverEnd) announce();
     if (t < mainStart) {
       if (!fast && feverActive && !carried && t >= feverEnd)
-        showFX('fever', 'fever', (t - feverEnd) / (mainStart - feverEnd));
+        showFX('fever', 'fever', (t - feverEnd) / (mainStart - feverEnd), false, festival?.paint);
       return false;
     }
     setFreeze(holding);
-    if (holding) return false;
+    if (holding) {
+      if (frost) showFX('globalFreeze', 'freeze', (real - holdAt) / holdMs, false, frost.paint);
+      return false;
+    }
     const cue =
       !fast && (!globalFreeze || thawed) ? cueFrame(cuePlan, t - (globalFreeze ? holdAt : mainStart)) : null;
     if (cue) {

@@ -1593,6 +1593,21 @@ body[data-viewer='true'] #chapter {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+body[data-viewer='true'] #demoLabel {
+  display: inline;
+  white-space: nowrap;
+  letter-spacing: 0.04em;
+}
+@container (max-width: 194px) {
+  body[data-viewer='true'] #step {
+    display: none;
+  }
+}
+body[data-viewer='true'] #game[data-view='normal'] .chapterText #chapter {
+  font-size: clamp(11px, min(11.1cqi, 3.34dvh), 26px);
+  white-space: nowrap;
+  letter-spacing: 0;
+}
 body[data-viewer='true'] .actions {
   grid-template-columns: 0.85fr 0.9fr 1fr 1.2fr;
 }
@@ -2298,4 +2313,27 @@ body[data-viewer='true'] .actions svg {
     translate: 0 -20%;
     color: #ffffff;
   }
+}
+
+#machine[data-ice-prize='true'] {
+  background:
+    linear-gradient(150deg, #72d5fa, #16355e 29%, #10194b 71%, #365d95) padding-box,
+    linear-gradient(135deg, #eaffff, #76ccf7 27%, #fffbd3 52%, #6eefff 81%, #fbffff) border-box;
+}
+#machine[data-ice-prize='true'] .marquee {
+  background:
+    linear-gradient(#2893ca, #254979 48%, #0f1e52) padding-box,
+    linear-gradient(120deg, #e8fdff, #6cbdff, #ffda78, #eefaff) border-box;
+}
+#machine[data-ice-prize='true'] .marquee b {
+  color: #ecffff;
+  text-shadow:
+    0 1px #205072,
+    0 2px #0c1b49,
+    0 0 10px #8ed7fb;
+}
+#machine[data-ice-prize='true'] #feverstatus {
+  color: white;
+  text-shadow: 0 2px 2px #060820;
+  letter-spacing: 0;
 }

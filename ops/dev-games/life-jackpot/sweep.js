@@ -126,6 +126,16 @@ export function sweep(canvas, active, press, launcher) {
   for (const el of [canvas, button]) {
     el.addEventListener('pointerdown', down);
     el.addEventListener('pointermove', move);
+    // A high-speed stroke can arm Chromium's kinetic scroll even with
+    // touch-action:none. It then swallows the next button's click. Claim
+    // only an active reel stroke, leaving taps, reading and zoom alone.
+    el.addEventListener(
+      'touchmove',
+      (e) => {
+        if (finger?.owner === el && finger.live && e.cancelable) e.preventDefault();
+      },
+      { passive: false },
+    );
     el.addEventListener('pointerup', move);
     for (const type of ['lostpointercapture', 'pointercancel']) {
       el.addEventListener(type, (e) => {

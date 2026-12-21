@@ -46,6 +46,17 @@
 - `constellation.js` がリールと同じ座標を使い、既存の演出用キャンバスに光を重ねます。最も伸びた能力の音は、`song.js` が決めるその年の最初の音と同じです。端末の動きを減らす設定を尊重します。
 - `test-life-sweep.mjs` は6つの順列720通りと自動・手動の組み合わせ、`test-life-touch.mjs` は端末相当のタッチ、ドラッグ、キー、ポーズと中断復帰を検査します。`test-life-layout.mjs` は実際に1周しながら21種類の画面と縦持ちへの復帰を試します。ボタン自体が5px沈む演出と、操作領域の意図しない移動は別々に判定します。
 
+### FEVER と全リールフリーズ
+
+<img src="screens/life-encore.webp" width="230" alt="FEVERのアーチと王冠の主人公"><img src="screens/life-time-freeze.webp" width="230" alt="6つの星で凍りついた時計">
+
+[音付きで見る](screens/life-bonus.mp4)　試遊用 ZIP で「その他」から演出一覧を開き、「全リールフリーズ」（18番）か「FEVER 突入」（19番）を選ぶと、記録を変えずに試せます。動画はこの2つを等速で再生したものです。432×768 相当の Chromium でゲームの時計を刻みながら画面を毎秒30枚取得し、同じ時刻の Web Audio 出力を48kHzで収録しました。音の切れ目には短いフェードが入ります。実機のフレームレートの計測には使えません。
+
+- 上段の5文字がそろうと、主人公が王冠をかぶって飛び出します。8音の駆け上がりと着地のベルは演出の速度に追従します。継続率は元の75％です。継続時は突入演出を繰り返さず、最終回は次の成長を予告しません。
+- 0.5％のフリーズでは伴奏と秒針が止まり、時計に6つの星が灯ります。等速の2.4秒が終わるのを待つか、リールをなぞるか、「氷を割る」を押すと氷が砕けます。金と虹から抽選する6つの値は、演出の前に決まっています。
+- 回し始めてすぐ指で止めると、リールが見えるようフリーズは周囲の氷片、FEVER は上段の光に短縮します。一括停止や演出を抑えた設定で待ち時間が増えることはありません。
+- `winter.js` と `encore.js` は既存のカットイン用キャンバスを使います。`test-life-winter.mjs` で実際のブラウザのタッチ、マウス、停止中の回転、早止め直後の1タップ、継続判定、全能力の増分と保存内容を検査します。
+
 ### 星の成長と、未来からの手紙
 
 年齢の横にいる星は、選んだ活動や試験、大会に合わせて衣装と表情が変わります。`traveler.js` は見出しと速度ボタンの間に入る時だけ描画します。絵日記の小窓は縦横比に応じて構図を調整します。
@@ -153,6 +164,7 @@ node ops/dev-games/test-life-compass.mjs
 CHROMIUM=/usr/bin/chromium node ops/dev-games/test-life-guidance.mjs
 node ops/dev-games/test-life-motion.mjs
 node ops/dev-games/test-life-sweep.mjs
+CHROMIUM=/usr/bin/chromium node ops/dev-games/test-life-winter.mjs
 node ops/dev-games/test-life-meter.mjs
 node ops/dev-games/test-life-traveler.mjs
 CHROMIUM=/usr/bin/chromium node ops/dev-games/test-life-career.mjs

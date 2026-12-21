@@ -429,6 +429,52 @@ export function score(room, clock) {
     if (quiet) silence(true);
     syncTransport();
   }
+  // Clock escapement, brittle ice and the final shower of falling glass.
+  // Trigger at the painted frame so pausing or braking cannot leave behind
+  // a delayed sequence of notes after the clock has gone.
+  function chill(cue, i = 0) {
+    if (!live()) return;
+    const t = ac.currentTime;
+    if (cue === 'lock') {
+      dust(fx, t, 3420, 0.066, 0.024, 1.9);
+      note(fx, 494, 0.096, 0.051, t, 'triangle', 165);
+      note(fx, 1568, 0.61, 0.043, t + 0.014, 'sine', 1318, hammer);
+      note(fx, 1976, 0.35, 0.018, t + 0.024, 'sine', 1568);
+    } else if (cue === 'star') {
+      const a = hz([72, 79, 83, 86, 88, 91][i]);
+      note(fx, a, 0.39, 0.023, t, 'sine', a, hammer);
+      note(fx, a * 2.007, 0.093, 0.007, t, 'sine', a * 2.007);
+      dust(fx, t, 3250, 0.052, 0.009, 2.8);
+    } else {
+      dust(fx, t, 1625, 0.191, 0.045, 0.74);
+      dust(fx, t + 0.017, 6980, 0.38, 0.019, 1.2);
+      note(fx, 131, 0.26, 0.061, t, 'sine', 53);
+      for (let j = 0; j < 9; j++) {
+        const h = [2637, 4186, 1976, 3136, 2349, 3951, 1568, 2093, 1318][j];
+        note(
+          fx,
+          h,
+          0.14 + 0.033 * j,
+          0.018 / (1 + j * 0.23),
+          t + j * (0.006 + j * 0.003),
+          'sine',
+          h * (1 - 0.004 * j),
+          hammer,
+        );
+      }
+    }
+  }
+  // Downbeat as the mascot lands after the eight-note climb.
+  function finaleBell() {
+    if (!live()) return;
+    const t = ac.currentTime;
+    dust(fx, t, 5600, 0.32, 0.013, 0.84);
+    note(fx, 131, 0.21, 0.06, t, 'sine', 67);
+    for (const h of [392, 659, 784, 1046]) {
+      note(fx, h, 0.52, 0.021, t, pluck, h, hammer);
+      note(fx, h * 2.012, 0.185, 0.006, t, 'sine');
+    }
+  }
   function freeze(on) {
     quiet = on;
     syncTransport();
@@ -678,6 +724,8 @@ export function score(room, clock) {
     scene,
     seek,
     untilScene,
+    chill,
+    finaleBell,
     freeze,
     chord,
     unlock,
