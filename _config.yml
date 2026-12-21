@@ -1,0 +1,24 @@
+# GitHub Pages serves the static site from the repository root.
+# Keep the Worker sources, audit records and test programs in Git only.
+exclude:
+  - ops
+  - scripts
+  - dev
+  - share-test
+  - .github
+  - AGENTS.md
+  - GAME_ROOM.md
+  - GUNMAN-README.md
+  - REFRESH_REPORT.md
+  - thumbs/README.md
+  - crystal-pop/README.md
+  - gunman.wrangler.json
+  - gunman-schema.sql
+  - gunman-worker.mjs
+  - player-identity.mjs
+  - bowling/package.json
+  - otoshidama-gacha/release-audit.json
+  - otoshidama-gacha/release-stats-patch.mjs
+  - "**/test-*.cjs"
+  - "**/test-*.mjs"
+  - "**/verify-*.mjs"
