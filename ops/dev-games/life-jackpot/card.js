@@ -1,3 +1,4 @@
+import { png } from './print.js';
 import { path, stamp, symbols, fitText, linear, vertical, orb, box, bloom, glint, line, gemStar } from './paint.js';
 import { postcard } from './postcard.js';
 import { JOBS, EDU, RARITIES, RC, labels, colors, rankFor } from './catalog.js';
@@ -147,10 +148,12 @@ export function plainText(row) {
     ),
   ].join('\n');
 }
-export function imageBlob(row) {
-  return new Promise((resolve, reject) => {
-    const c = document.createElement('canvas');
+export async function imageBlob(row) {
+  const c = document.createElement('canvas');
+  try {
     card(c, row);
-    c.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('PNG unavailable'))), 'image/png');
-  });
+    return await png(c);
+  } finally {
+    c.width = c.height = 0;
+  }
 }

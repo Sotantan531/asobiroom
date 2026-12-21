@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import { canCompare, follow, differences } from './life-jackpot/alternate.js';
 import { JOBS, EXAM_CONFIG } from './life-jackpot/catalog.js';
 import { admission } from './life-jackpot/admission.js';
+import { tryPrint } from './verify-print.mjs';
 import { tryMelody, tryTimeline } from './verify-melody.mjs';
 import { life, preview } from './serve.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -286,6 +287,7 @@ try {
     assert.equal(bytes.subarray(1, 4).toString(), 'PNG');
     assert.deepEqual([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], [1440, 2200]);
     await print.delete();
+    if (process.env.CHECK_PRINT === '1') await tryPrint(p, click, bytes);
     assert.deepEqual(await saved('album'), album);
     await click('#memoryBack');
     await p.locator('#ending').waitFor();

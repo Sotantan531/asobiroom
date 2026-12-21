@@ -1,3 +1,4 @@
+import { png, downloadPNG } from './print.js';
 import { address, neighborhood, places } from './districts.js';
 import { picture } from './seaside.js';
 import { panorama } from './waterfront.js';
@@ -16,30 +17,19 @@ function part(tag, text = '', className = '') {
 const set = (id, text) => {
   $(id).textContent = text;
 };
-function souvenir(list, n) {
-  return new Promise((resolve, reject) => {
-    const a = document.createElement('canvas');
+async function souvenir(list, n) {
+  const a = document.createElement('canvas');
+  try {
     a.width = 1680;
     a.height = 1770;
-    const c = a.getContext('2d');
+    const c = a.getContext('2d', { willReadFrequently: true });
     c.scale(1.5, 1.5);
     c.translate(0, 80);
     picture(c, list, true);
-    a.toBlob((data) => {
-      a.width = a.height = 1;
-      if (!data) return reject(new Error('PNG'));
-      const href = URL.createObjectURL(data);
-      const link = part('a');
-      link.href = href;
-      link.download = 'life-harbor-' + n + '.png';
-      link.hidden = true;
-      document.body.append(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(href), 15000);
-      resolve();
-    }, 'image/png');
-  });
+    downloadPNG(await png(a), 'life-harbor-' + n + '.png');
+  } finally {
+    a.width = a.height = 0;
+  }
 }
 function fingers(target, map, choose, toggle, notify, clock) {
   const touches = new Map();

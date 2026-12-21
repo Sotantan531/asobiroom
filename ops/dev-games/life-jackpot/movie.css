@@ -32,6 +32,36 @@
   height: 1.17em;
   margin-right: 0.3em;
 }
+/* Keep the width of the original button, even in compact landscape. */
+#saveDiary[aria-busy='true'] {
+  opacity: 1;
+  position: relative;
+  overflow: hidden;
+  color: transparent;
+}
+#saveDiary[aria-busy='true'] svg {
+  visibility: hidden;
+}
+#saveDiary[aria-busy='true']::before {
+  content: '作成中';
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  color: #ffedaf;
+}
+#saveDiary[aria-busy='true']::after {
+  content: '';
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  bottom: 1px;
+  height: 3px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #ffac69, #fff1ae);
+  transform-origin: left;
+  transform: scaleX(var(--written, 0));
+}
 #toMovie {
   color: #fef8e8;
   background: linear-gradient(145deg, #773f94, #412055);

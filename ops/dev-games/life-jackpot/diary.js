@@ -1,5 +1,6 @@
 // One self-contained souvenir. Art and captions come from the completed
 // run, never from the current session, a server request or a screen capture.
+import { png, downloadPNG } from './print.js';
 import { box, vertical, linear, gemStar, fitText, stamp, symbols, orb, glint, line } from './paint.js';
 import { paintPicture, scenery, W, H } from './picture.js';
 import { colors, labels, rankFor } from './catalog.js';
@@ -7,13 +8,17 @@ const face = '"Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,"Noto Sans CJK JP",
 const gold = '#ffdb79',
   ink = '#211943',
   light = '#fff7d6';
-export function journalPrint(steps) {
-  if (steps.length !== 13 || !steps[12].job) throw new Error('Incomplete life');
-  const sheet = document.createElement('canvas'),
-    bg = document.createElement('canvas');
+// One sheet and one reusable background. Yield between the 13 separate
+// pictures, including in reduced-motion mode. No lower-resolution preview.
+async function journalPrint(steps, sheet, bg, advance) {
+  await advance(0);
   const width = (sheet.width = 1440),
     height = (sheet.height = 2200);
-  const c = sheet.getContext('2d', { alpha: false });
+  const options = { alpha: false, willReadFrequently: true };
+  const c = sheet.getContext('2d', options);
+  bg.width = W;
+  bg.height = H;
+  bg.getContext('2d', options);
   const letter = (text, x, y, l, size, color, align = 'left', weight = 900) => {
     c.textAlign = align;
     c.textBaseline = 'middle';
@@ -44,6 +49,7 @@ export function journalPrint(steps) {
   letter('L I F E   J A C K P O T     /     A S O B I R O O M', 195, 139, 410, 20, light);
   letter('12 回のスピンと、ひとつの未来', 1236, 106, 620, 37, light, 'right');
   box(c, 61, 183, 1318, 404, 33, linear(c, 0, 0, width, 318, '#7b3352', '#28275b', '#172751'), gold, 4);
+  await advance(1);
   picture(end, 76, 198, 582, 374);
   box(c, 76, 198, 582, 374, 18, null, gold, 2);
   letter(end.tag, 706, 238, 271, 32, gold);
@@ -61,6 +67,7 @@ export function journalPrint(steps) {
   });
   // A regular three-column contact sheet, read from left to right.
   for (let i = 0; i < 12; i++) {
+    await advance(i + 2);
     const s = steps[i],
       x = 60 + (i % 3) * 446,
       y = 614 + Math.floor(i / 3) * 374;
@@ -87,23 +94,26 @@ export function journalPrint(steps) {
   }
   for (let k = 0; k < 12; k++) orb(c, 90 + k * 29, 2133, 10, colors[steps[k].who]);
   letter(end.story, 1358, 2134, 801, 28, light, 'right');
-  bg.width = bg.height = 0;
-  return sheet;
 }
-export async function savePrint(steps) {
-  const sheet = journalPrint(steps);
+
+export async function savePrint(steps, clock, signal, progress) {
+  if (steps.length !== 13 || !steps[12].job) throw new Error('Incomplete life');
+  const sheet = document.createElement('canvas'),
+    bg = document.createElement('canvas');
+  const advance = async (i) => {
+    if (signal.aborted) throw signal.reason;
+    progress(i / 15);
+    await new Promise((resolve) => clock.requestAnimationFrame(resolve));
+    if (signal.aborted) throw signal.reason;
+  };
   try {
-    const file = await new Promise((resolve, reject) =>
-      sheet.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('PNG unavailable'))), 'image/png'),
-    );
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(file);
-    a.download = 'life-diary-' + String(steps[12].job.id).padStart(3, '0') + '.png';
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+    await journalPrint(steps, sheet, bg, advance);
+    bg.width = bg.height = 0;
+    await advance(14);
+    const file = await png(sheet, signal);
+    if (clock.paused) await advance(15);
+    if (!signal.aborted) downloadPNG(file, 'life-diary-' + String(steps[12].job.id).padStart(3, '0') + '.png');
   } finally {
-    sheet.width = sheet.height = 0;
+    sheet.width = sheet.height = bg.width = bg.height = 0;
   }
 }

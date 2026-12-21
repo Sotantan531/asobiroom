@@ -1,3 +1,4 @@
+import { downloadPNG } from './print.js';
 import { direction, stations, guidance } from './compass.js';
 import { eventOdds } from './event-odds.js';
 import { keepLimit, honors, earned } from './milestones.js';
@@ -439,21 +440,18 @@ export function collection({
       body.append(item);
     }
   }
+  let saving = false;
   async function download(row, status) {
-    status.textContent = '';
+    if (saving) return;
+    saving = true;
+    status.textContent = '人生カードを作成中…';
     try {
-      const blob = await imageBlob(row),
-        url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.download = 'life-jackpot-' + number(row.jobId) + '.png';
-      link.href = url;
-      document.body.append(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      downloadPNG(await imageBlob(row), 'life-jackpot-' + number(row.jobId) + '.png');
       status.textContent = '人生カードのダウンロードを開始しました。';
     } catch {
       status.textContent = '保存できませんでした。画面のスクリーンショットでも記録できます。';
+    } finally {
+      saving = false;
     }
   }
   async function share(row, status) {

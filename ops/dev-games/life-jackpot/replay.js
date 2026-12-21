@@ -105,7 +105,8 @@ export function memories({ clock, city, marquee, fx, audio, reduced, closeDialog
   const lens = projector(clock, reduced);
   const save = $('saveDiary'),
     launch = $('toMovie');
-  let movie = null,
+  let printing = null,
+    movie = null,
     source = null;
   launch.onclick = async () => {
     if (clock.paused || panel.hidden || partial || launch.disabled || movie || steps.length !== 13) return;
@@ -303,6 +304,10 @@ export function memories({ clock, city, marquee, fx, audio, reduced, closeDialog
       return;
     }
     cancel();
+    if (printing) {
+      printing.abort();
+      printState(null);
+    }
     playing = false;
     panel.hidden = true;
     steps = [];
@@ -327,19 +332,26 @@ export function memories({ clock, city, marquee, fx, audio, reduced, closeDialog
     else if (focus?.isConnected) focus.focus({ preventScroll: true });
     focus = null;
   }
+  function printState(job) {
+    printing = job;
+    save.disabled = launch.disabled = !!job;
+    save.setAttribute('aria-busy', String(!!job));
+    save.setAttribute('aria-label', job ? '絵日記を作成中' : '絵日記を保存');
+    save.style.removeProperty('--written');
+  }
   save.onclick = async () => {
-    if (clock.paused || partial || panel.hidden || save.disabled) return;
-    const current = steps;
+    if (clock.paused || partial || panel.hidden || save.disabled || launch.disabled || movie) return;
+    const job = new AbortController();
     keyboard.cancel();
     if (playing) resume();
-    save.disabled = true;
+    printState(job);
     try {
-      await savePrint(current);
-      if (steps === current) fx.notify('12枚の絵日記のダウンロードを開始しました');
+      await savePrint(steps, clock, job.signal, (done) => save.style.setProperty('--written', String(done)));
+      if (printing === job) fx.notify('12枚の絵日記のダウンロードを開始しました');
     } catch {
-      if (steps === current) fx.notify('絵日記を保存できませんでした。もう一度お試しください。');
+      if (printing === job) fx.notify('絵日記を保存できませんでした。もう一度お試しください。');
     } finally {
-      save.disabled = false;
+      if (printing === job) printState(null);
     }
   };
   toggle.onclick = resume;

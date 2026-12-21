@@ -129,6 +129,8 @@
 
 - `picture.js` は保存済みの年齢、結果、合否から全60場面と100職の最終場面を描画します。旧形式の出来事が5段階の名称に一致しない場合は、その年齢の最初の絵に元の文章を添えます。
 - `projector.js` は小窓と回想で描画処理と1枚分の背景を共用します。年齢を変えた時だけ背景を作り直し、ポーズや視差効果を減らす設定ではコマ送りを止めます。`diary.js` は完成した記録に限り1440×2200のPNGを端末内で作ります。
+- 画像を作っている間は保存ボタンに進み具合が出ます。「ポーズ」で描画を止め、「戻る」で絵日記の保存を中止できます。絵を1枚ずつ描き、背景用のキャンバスを使い回します。カード、港、絵日記は変換結果が届かない場合に限り、端末内で別の方法を試します。
+- `CHECK_PRINT=1` で `test-story.mjs` を実行すると、変換が遅い・空の画像・両方の保存方法が失敗するときの復帰も検査します。PNGを復号し、全画素が通常時と一致することを確認します。
 - `test-life-song.mjs` は進行中の各年齢までの旋律が回想の冒頭から一致することも照合します。`test-story.mjs` は0歳の小窓からの復帰、最後のリプレイとPNG寸法を検査します。
 
 [絵日記の音 8場面の試聴動画](screens/life-sounds.mp4)　MP4・17.6秒。ゲームと同じ描画と効果音を使って再構成した見本です。実際の進行では同じ年齢でひとつの出来事が選ばれます。動画はBGMを除き、効果音だけを6dB上げています。ゲームではこの動画を読み込みません。
@@ -211,7 +213,7 @@ node ops/dev-games/test-life-alternate.mjs
 CHROMIUM=/usr/bin/chromium node ops/dev-games/test-life-touch.mjs
 CHROMIUM=/usr/bin/chromium node ops/dev-games/test-life-layout.mjs
 CHROMIUM=/usr/bin/chromium node ops/dev-games/test-life-harbor.mjs
-CHROMIUM=/usr/bin/chromium node ops/dev-games/test-story.mjs
+CHECK_PRINT=1 CHROMIUM=/usr/bin/chromium node ops/dev-games/test-story.mjs
 CHROMIUM=/usr/bin/chromium node ops/dev-games/test-life-preview.mjs
 CHROMIUM=/usr/bin/chromium node ops/dev-games/test-life-movie.mjs
 # ffmpeg と ffprobe がある場合は動画を復号し、15小節の音声も検査
