@@ -457,10 +457,16 @@ li b {
 }
 .guide {
   color: var(--strong);
-  min-height: 40px;
+  min-height: 44px;
+  padding: 7px 4px;
   width: 100%;
   font-size: 13px;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.5;
 }
+.guide.example { background: var(--tint); border-radius: 12px; padding-inline: 12px; }
+.resources { border-top: 1px solid var(--edge); margin-top: 8px; padding-top: 6px; }
 .mixer {
   padding: 1px 0 15px;
 }

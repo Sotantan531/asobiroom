@@ -2117,7 +2117,7 @@ dialog.ap-detail {
   color: var(--ap-brand, var(--as-blue, currentColor));
   text-decoration: none;
 }
-#guidePicks .picks-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 18px; }
+#guidePicks .picks-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px; }
 #guidePicks .picks-grid a {
   display: flex;
   align-items: flex-start;
@@ -2135,12 +2135,12 @@ dialog.ap-detail {
 #guidePicks p { font-size: 13px; line-height: 1.75; margin: 0; }
 #guidePicks a:is(:hover,:focus-visible) { border-color: var(--ap-brand, currentColor); }
 #guidePicks .picks-heading a:hover, #guidePicks a:hover h3 { text-decoration: underline; text-underline-offset: 3px; }
-@media (min-width: 861px) and (max-width: 1130px) {
+@media (min-width: 661px) and (max-width: 900px) {
   #guidePicks .picks-grid { gap: 12px; }
   #guidePicks .picks-grid a { display:block; padding: 14px; }
   #guidePicks svg { float: right; margin: 0 0 8px 8px; width: 44px; }
 }
-@media (max-width: 860px) {
+@media (max-width: 660px) {
   #guidePicks { margin-top: 18px; }
   #guidePicks .picks-heading { gap: 4px; flex-wrap: wrap; }
   #guidePicks .picks-grid { grid-template-columns: 1fr; gap: 9px; }
@@ -2178,3 +2178,6 @@ main > .fallback-links a { display:inline-flex; align-items:center; min-height:4
   }
   main > .fallback-links a:hover, #shelf .card .details .card-guide:hover { text-decoration: underline; }
 }
+
+.ap-other-modes { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 14px; margin-top: 16px; }
+.ap-other-modes a { display: inline-flex; min-height: 44px; align-items: center; color: var(--ap-brand); font-weight: 700; font-size: 13px; text-underline-offset: 3px; }

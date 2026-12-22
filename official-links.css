@@ -1,0 +1,83 @@
+/* Simple links only. No social pixels, SDKs or externally fetched artwork. */
+body .official-links {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex: 1 1 100%;
+  color: var(--info-text, var(--ap-ink, inherit));
+  width: 100%;
+  line-height: 1.35;
+  font-size: 13px;
+  font-weight: 700;
+}
+body footer .official-links {
+  margin-top: 8px;
+  padding: 18px 0 4px;
+  border-top: 1px solid var(--info-line, var(--ap-edge, #47607b));
+}
+body .official-links strong { margin-inline-end: 7px; font-size: 13px; }
+body .official-links a,
+html[data-library-ready] body .official-links a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 700;
+  color: inherit !important;
+  background: var(--info-card, var(--ap-top, transparent));
+  border-radius: 14px;
+  border: 1px solid var(--info-line, var(--ap-edge, #587694));
+  text-decoration: none;
+  white-space: nowrap;
+}
+body .official-links a::after { content: '↗'; font-size: 12px; }
+body .official-links a:is(:hover, :focus-visible) {
+  border-color: currentColor;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+body .official-links a:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
+.official-x { letter-spacing: .03em; min-width: 57px; }
+.official-instagram::before, .official-youtube::before {
+  content: '';
+  display: block;
+  width: 18px;
+  height: 18px;
+  background-size: contain;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+.official-instagram::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cdefs%3E%3ClinearGradient id='i' x1='.2' y1='1' x2='.8' y2='0'%3E%3Cstop stop-color='%23ff9718'/%3E%3Cstop offset='.5' stop-color='%23e52368'/%3E%3Cstop offset='1' stop-color='%238144e1'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='24' height='24' rx='7' fill='url(%23i)'/%3E%3Cg stroke='white' stroke-width='1.8' fill='none'%3E%3Crect x='4.1' y='4.1' width='15.8' height='15.8' rx='4.6'/%3E%3Ccircle cx='12' cy='12' r='3.8'/%3E%3C/g%3E%3Ccircle fill='white' cx='17.1' cy='6.9' r='1.1'/%3E%3C/svg%3E");
+}
+.official-youtube::before {
+  width: 20px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 18'%3E%3Crect width='24' height='16.8' y='.6' rx='4.5' fill='%23ff0033'/%3E%3Cpath fill='white' d='M10 5.3v7.4L16 9z'/%3E%3C/svg%3E");
+}
+body .asobi-site-drawer .official-links {
+  padding: 18px 0 0;
+  color: var(--as-text);
+  flex: none;
+  gap: 7px;
+}
+body .asobi-site-drawer .official-links strong { width: 100%; text-align: center; margin: 0 0 4px; }
+@media (max-width: 550px) {
+  body .official-links strong { width: 100%; text-align: center; margin: 0 0 4px; }
+}
+@media (max-width: 410px) {
+  body .official-links, body footer.site-footer .official-links, body .asobi-site-drawer .official-links { gap: 6px; }
+  body .official-links a, html[data-library-ready] body .official-links a {
+    gap: 4px;
+    padding: 6px;
+    min-width: 44px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 350px) {
+  body .official-links a::after { display: none; }
+}

@@ -1,0 +1,193 @@
+/* A compact entry fits between the featured game and the collection. */
+#quickPlay {
+  --daily-bg: var(--ap-top, var(--as-surface, white));
+  --daily-ink: var(--ap-ink, var(--as-text, #172038));
+  --daily-soft: var(--ap-wash, var(--as-soft, #eef4fe));
+  --daily-edge: var(--ap-edge, var(--as-line, #d9e3f1));
+  --daily-link: var(--ap-brand, var(--as-blue, #154dcc));
+  --daily-sub: var(--ap-faint, var(--as-muted, #54647b));
+  --link-space: 160px;
+  position: relative;
+  margin: 18px 0;
+  font-size: 14px;
+  color: var(--daily-ink);
+}
+#dailyPlay {
+  --daily-installed: 1;
+  scroll-margin-top: calc(var(--ap-height, 65px) + 10px);
+}
+#dailyPlay summary { cursor: pointer; min-height: 44px; }
+#dailyPlay > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  max-width: calc(100% - var(--link-space));
+  line-height: 1.4;
+  color: var(--daily-ink);
+  font-weight: 700;
+  list-style: none;
+  border-radius: 12px;
+  padding-right: 4px;
+}
+#dailyPlay > summary::-webkit-details-marker { display: none; }
+#dailyPlay svg { flex-shrink: 0; }
+#dailyPlay[open] .daily-arrow { transform: rotate(180deg); }
+#dailyPlay .daily-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #fff0ae;
+  color: #34290c;
+  border-radius: 20px;
+  font-size: 13px;
+  padding: 6px 11px;
+  white-space: nowrap;
+}
+#dailyPlay .daily-teaser {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#quickPlay .quick-public {
+  position: absolute;
+  right: 0;
+  top: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  min-height: 44px;
+  max-width: var(--link-space);
+  color: var(--daily-sub);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 650;
+}
+#quickPlay .quick-public::after { content: '›'; font: 600 20px/1 system-ui; }
+#quickPlay .quick-public:focus-visible,
+#quickPlay .quick-public:hover, #dailyPlay > summary:hover .daily-teaser { text-decoration: underline; text-underline-offset: 3px; }
+#quickPlay :is(a, button, summary, select):focus-visible {
+  outline: 3px solid var(--daily-link);
+  outline-offset: 2px;
+}
+#dailyPlay .daily-board, #dailyPlay .daily-rounds {
+  margin-top: 10px;
+  background: var(--daily-bg);
+  border: 1px solid var(--daily-edge);
+  border-radius: 20px;
+  padding: clamp(14px, 2.1vw, 28px);
+}
+#dailyPlay .daily-case { padding: 10px 0; line-height: 1.75; }
+#dailyPlay .daily-case + .daily-case { border-top: 1px solid var(--daily-edge); }
+#dailyPlay .daily-case summary { padding: 10px 0; font-weight: 700; }
+#dailyPlay .daily-case a { display: inline-flex; align-items: center; min-height: 44px; color: var(--daily-link); }
+#dailyPlay .daily-key p { margin: 0 0 12px; }
+#dailyPlay .daily-board {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 5fr);
+  align-items: start;
+  gap: clamp(18px, 3vw, 40px);
+}
+#dailyPlay .daily-name { display: none; }
+#dailyPlay .daily-art img { display: block; width: 100%; height: auto; aspect-ratio: 16/9; border-radius: 14px; }
+#dailyPlay .daily-art p { color: var(--daily-sub); font-size: 13px; margin: 14px 0 0; line-height: 1.7; }
+#dailyPlay .daily-content { min-width: 0; }
+#dailyPlay .daily-actions {
+  display: grid;
+  grid-template-columns: 44px minmax(0,1fr) 44px;
+  align-items: center;
+  gap: 8px;
+}
+#dailyPlay :is(button, select), #dailyPlay .daily-links a {
+  font: 750 14px/1.48 var(--ap-font, system-ui);
+  color: inherit;
+  border: 1px solid var(--daily-edge);
+  background: var(--daily-bg);
+  border-radius: 13px;
+  min-height: 44px;
+  padding: 8px 12px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#dailyPlay .daily-actions button { height: 44px; padding: 0; font: 600 26px/1 system-ui; }
+#dailyPlay .daily-actions select { width: 100%; text-align: center; font-size: 16px; text-overflow: ellipsis; }
+#dailyPlay #dailyQuestion {
+  font-size: clamp(16px, 1.55vw, 21px);
+  margin: 18px 0;
+  line-height: 1.63;
+  font-weight: 750;
+}
+#dailyPlay .daily-answers { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#dailyPlay .daily-answers button, #dailyPlay .daily-links a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+#dailyPlay .daily-answers button {
+  min-height: 56px;
+  text-align: left;
+  justify-content: flex-start;
+  background: var(--daily-soft);
+  font-size: clamp(14px,1.35vw,17px);
+}
+#dailyPlay .daily-answers span {
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  background: var(--daily-bg);
+  color: var(--daily-link);
+  font-size: 14px;
+}
+#dailyPlay .daily-answers [data-result="right"] { background: #c7f5e0; color: #08442c; border-color: #238163; }
+#dailyPlay .daily-answers [data-result="wrong"][aria-pressed="true"] { background: #ffe6e1; color: #721e18; border-color: #da7862; }
+#dailyPlay .daily-answers button[aria-pressed="true"] { box-shadow: inset 0 0 0 1px currentColor; }
+#dailyPlay .daily-response p { font-size: 15px; line-height: 1.75; margin: 15px 0 0; }
+#dailyPlay .daily-response strong { padding: 4px 9px; margin-right: 6px; border-radius: 9px; background: #ffe6cc; color: #783b13; font-size: 13px; white-space: nowrap; }
+#dailyPlay .daily-response .daily-won { background: #c7f5e0; color: #08442c; }
+#dailyPlay .daily-links { display: flex; gap: 12px; margin-top: 18px; justify-content: end; flex-wrap: wrap; }
+#dailyPlay .daily-links a { text-decoration: none; color: var(--daily-link); }
+#dailyPlay .daily-links a:last-child { background: #ffdf46; color: #142046; border-color: #ffdf46; }
+#dailyPlay .daily-links a:hover, #dailyPlay button:hover { border-color: currentColor; }
+#dailyPlay .daily-links a:active, #dailyPlay button:active { transform: translateY(1px); }
+.ap-detail .ap-detail-body .ap-privacy { font-size: 12px; line-height: 1.6; color: var(--ap-faint); }
+.ap-detail .ap-privacy a { color: var(--ap-brand); text-underline-offset: 3px; }
+@media (min-width: 861px) {
+  [data-play-home] #quickPlay { margin: 12px 0 14px; }
+}
+@media (max-width: 860px) {
+  [data-play-home] #quickPlay { margin: 2px 0 10px; }
+  #dailyPlay .daily-board { gap: 14px; grid-template-columns: minmax(0,1fr); }
+  #dailyPlay .daily-art { display: flex; gap: 12px; align-items: center; }
+  #dailyPlay .daily-art img { width: min(38%, 170px); border-radius: 9px; }
+  #dailyPlay .daily-art p { margin: 0; font-size: 12px; }
+  #dailyPlay .daily-actions select { padding-inline: 5px; }
+  #dailyPlay #dailyQuestion { margin: 12px 0; }
+}
+@media (max-width: 620px) {
+  #quickPlay { --link-space: 128px; }
+  #quickPlay .quick-public { font-size: 12px; }
+  #dailyPlay > summary { gap: 6px; }
+  #dailyPlay .daily-teaser { display: none; }
+  #dailyPlay .daily-name { display: block; font-size: 13px; line-height: 1.45; margin-bottom: 3px; color: var(--daily-ink); }
+  #dailyPlay .daily-answers { gap: 7px; }
+  #dailyPlay .daily-answers button { padding: 8px; gap: 6px; }
+  #dailyPlay .daily-answers span { width: 22px; height: 22px; }
+  #dailyPlay .daily-links { display: grid; grid-template-columns: auto auto; gap: 7px; justify-content: stretch; }
+  #dailyPlay .daily-links a { padding-inline: 6px; font-size: 13px; }
+}
+@media (max-width: 360px) {
+  #quickPlay { --link-space: 115px; }
+  #dailyPlay .daily-badge { font-size: 12px; padding-inline: 8px; gap: 4px; }
+  #dailyPlay .daily-art { gap: 8px; }
+  #dailyPlay .daily-art img { width: 34%; }
+  #dailyPlay .daily-answers { grid-template-columns: 1fr; }
+  #dailyPlay .daily-answers button { min-height: 45px; }
+}
+@media (forced-colors: active) {
+  #dailyPlay [aria-pressed="true"] { outline: 3px solid Highlight; }
+}

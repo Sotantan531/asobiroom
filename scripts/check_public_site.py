@@ -17,7 +17,8 @@ from urllib.parse import unquote, urljoin, urlsplit
 from generate_sitemap import ROOT, ORIGIN, EXCLUDED, canonical_url, render, sitemap_urls
 
 # These anchors are registered after the home app starts.
-APP_ROUTES = {"arcadeProfile", "arcadeRankings", "favorites", "shelf", "arcadeFeed", "arcadeMissions"}
+APP_ROUTES = {"arcadeProfile", "arcadeRankings", "favorites", "shelf", "arcadeFeed", "arcadeMissions",
+              "arcadeAchievements", "arcadeCommunityPublish"}
 
 
 class Page(HTMLParser):

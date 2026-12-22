@@ -4,6 +4,23 @@ const ROUND_MS=80000;
 const tiers=['簡単','ふつう','難しい'];
 const priors=[.38,.74,.86,.43,.92,.45,.62,.34,.7,.56,.82,.9,.39,.65,.46,.78,...extraQuestions.map(q=>q[2]),...addedRatings];
 let stats=[],seen=new Set(),level=0,index,round,phase='menu',count,remaining,deadline,interval,audio;
+// Statistics use the original question index, including older variants with a
+// different trap. Give the player a different set of correct answers when possible.
+const topicOf=bank.map(([, ,words,bad])=>words.split(' ').filter(word=>word!==bad).sort().join(' '));
+const recentTopics=[];
+function chooseQuestion(pool) {
+  const alternatives=pool.filter(i=>i!==index);
+  const candidates=alternatives.length?alternatives:pool;
+  let available=candidates.filter(i=>!seen.has(i));
+  if (!available.length) {pool.forEach(i=>seen.delete(i));available=candidates;}
+  const fresh=available.filter(i=>!recentTopics.includes(topicOf[i]));
+  const choices=fresh.length?fresh:available;
+  const next=choices[Math.floor(Math.random()*choices.length)];
+  recentTopics.push(topicOf[next]);
+  if (recentTopics.length>8) recentTopics.shift();
+  seen.add(next);
+  return next;
+}
 const bgm=new window.DobonRecordedBgm(()=>audio,()=>Math.max(0,deadline-playClock.performance.now()));
 let bgmMuted=false;
 try{bgmMuted=localStorage.getItem('asobiroom.dobon.bgm-muted')==='true'}catch{}
@@ -205,14 +222,31 @@ function review() {
   summary.textContent='11個の解説を見る';
   const list=document.createElement('dl');
   const [, ,words,bad]=bank[index];
-  words.split(' ').forEach((word,i)=>{
+  const answered=new Set(Array.from(el('choices').querySelectorAll('.tile.safe'),tile=>tile.dataset.word));
+  // Keep the last two choices together after a close finish. Preserve the
+  // published option index for every note, regardless of the shuffled board.
+  const rows=words.split(' ').map((word,i)=>({
+    word, note:notes[index][i], group:word===bad?0:answered.has(word)?2:1,
+  }));
+  rows.sort((a,b)=>a.group-b.group);
+  for (const {word,note,group} of rows){
     const term=document.createElement('dt'), description=document.createElement('dd');
-    if (word===bad) term.className='trap';
-    term.textContent=word+(word===bad?'（ドボン）':'');
-    description.textContent=notes[index][i];
+    term.className=['trap','missed','answered'][group];
+    const badge=document.createElement('span');
+    badge.textContent=['ドボン','残した正答','正解'][group];
+    term.append(badge,' ',word);
+    description.textContent=note;
     list.append(term,description);
-  });
-  details.append(summary,list);
+  }
+  const close=document.createElement('button');
+  close.type='button';
+  close.textContent='解説を閉じる';
+  close.onclick=()=>{
+    details.open=false;
+    summary.focus({preventScroll:true});
+    el('start').scrollIntoView({block:'center'});
+  };
+  details.append(summary,list,close);
   return details;
 }
 function end(message,won,kind) {
@@ -293,12 +327,7 @@ function start() {
   const pool=groups()[level];
   if (!pool.length) {home();return;}
   window.asobiActivity?.play('dobon-quiz');
-  const alternatives=pool.filter(i=>i!==index);
-  const candidates=alternatives.length?alternatives:pool;
-  let available=candidates.filter(i=>!seen.has(i));
-  if (!available.length) {pool.forEach(i=>seen.delete(i));available=candidates;}
-  index=available[Math.floor(Math.random()*available.length)];
-  seen.add(index);
+  index=chooseQuestion(pool);
   round=crypto.randomUUID();
   const q=bank[index];
   document.body.dataset.screen='play';

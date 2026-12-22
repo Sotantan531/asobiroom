@@ -92,3 +92,50 @@ html[data-asobi-room] {
     min-height: 0;
   }
 }
+
+/* Recovery for an unavailable entry script. Native dialog keeps inert controls out of focus. */
+#asobi-recovery[open] {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  display: block;
+  width: min(414px, calc(100vw - 28px));
+  height: fit-content;
+  max-height: calc(100vh - 28px);
+  max-height: calc(100dvh - 28px);
+  overflow: auto;
+  margin: auto;
+  padding: clamp(14px, 4vmin, 26px);
+  border: 1px solid #dbe2ee;
+  border-radius: 20px;
+  background: white;
+  color: #162749;
+  text-align: left;
+  text-shadow: none;
+  touch-action: pan-y;
+  font: 500 15px/1.65 system-ui, sans-serif;
+}
+#asobi-recovery::backdrop { background: #061127cc; }
+#asobi-recovery h2 { margin: 0; font: 800 18px/1.45 system-ui, sans-serif; color: inherit; }
+#asobi-recovery p { color: #425574; margin: 10px 0 16px; font: inherit; }
+#asobi-recovery :is(a, button) {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  font: 700 14px/1.5 system-ui, sans-serif;
+  color: #194bac;
+  text-underline-offset: 3px;
+  border-radius: 10px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#asobi-recovery button { color: #142140; background: #ffdd40; border: 0; box-shadow: none; margin-bottom: 6px; }
+#asobi-recovery :is(a, button):focus-visible { outline: 3px solid #195aff; outline-offset: 2px; }
+@media (max-height: 420px) and (min-width: 480px) {
+  #asobi-recovery[open] { width: 450px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  #asobi-recovery :is(h2, p) { grid-column: 1 / -1; margin: 0; }
+  #asobi-recovery button { margin-bottom: 0; }
+}

@@ -6,6 +6,47 @@
   const script = document.currentScript;
   const game = script?.dataset.game;
   const root = script?.src ? new URL('.', script.src) : null;
+  // Only mandatory game files opt in. A missing sound, remote ranking,
+  // optional renderer or advertisement must never stop a playable game.
+  let missing = false;
+  function showRecovery() {
+    const guide = document.querySelector('link[rel=help]');
+    if (!document.body || document.getElementById('asobi-recovery')) return;
+    const panel = document.createElement('dialog');
+    panel.id = 'asobi-recovery';
+    panel.setAttribute('aria-labelledby', 'asobi-recovery-title');
+    panel.setAttribute('aria-describedby', 'asobi-recovery-help');
+    panel.innerHTML = [
+      '<h2 id="asobi-recovery-title">ゲームを読み込めませんでした</h2>',
+      '<p id="asobi-recovery-help">必要なファイルがそろいませんでした。通信を確認して、もう一度読み込んでください。</p>',
+      '<button type="button" autofocus>再読み込み</button>',
+      '<a class="lesson"></a><a href="/about.html#trouble">起動できないときの対処法</a>',
+      '<a class="back">ホームへ戻る</a>',
+    ].join('');
+    const lesson = panel.querySelector('.lesson');
+    if (guide) {
+      lesson.href = guide.href;
+      lesson.textContent = guide.title || '遊び方を読む';
+    } else lesson.remove();
+    panel.querySelector('.back').href = script.dataset.home || '/';
+    panel.querySelector('button').addEventListener('click', () => location.reload());
+    document.body.append(panel);
+    if (panel.showModal) panel.showModal();
+    else panel.setAttribute('open', '');
+  }
+  function loadFailed() {
+    if (missing) return;
+    missing = true;
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showRecovery, { once: true });
+    else showRecovery();
+  }
+  function checkEntry(event) {
+    if (event.target?.matches?.('script[data-asobi-required]')) loadFailed();
+  }
+  if (script?.hasAttribute?.('data-check-entry')) {
+    addEventListener('error', checkEntry, true);
+    addEventListener('load', () => removeEventListener('error', checkEntry, true), { once: true });
+  }
   const jobs = new Map();
   let seq = 0,
     stopped = null,
@@ -192,6 +233,7 @@
     get levels() {
       return { ...mix };
     },
+    loadFailed,
     connect(hooks) {
       Object.assign(bridge, hooks);
     },

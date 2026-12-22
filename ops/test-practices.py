@@ -13,7 +13,7 @@ from urllib.parse import unquote, urlsplit
 from playwright.sync_api import expect, sync_playwright
 
 ORIGIN = "http://localhost"
-LESSONS = {"bowling", "crystal-pop", "new-year-jump", "sector-02", "darts", "reversi"}
+LESSONS = {"bowling", "crystal-pop", "new-year-jump", "sector-02", "darts", "reversi", "kyudo", "zero-dive"}
 LOCAL = {"gunman", "reversi", "shogi", "bowling", "darts", "billiards", "gravity-crash"}
 ONLINE = LOCAL - {"shogi", "bowling"}
 
@@ -75,7 +75,8 @@ def visit(browser, root, width, height, touch):
         for game in sorted(LESSONS):
             press("#" + game + " .try-it")
             expect(page).to_have_url(ORIGIN + "/guides/" + game + "/#practice")
-            expect(locate('#practice a[href="/' + game + '/"]').first).to_be_attached()
+            play = "/kyudo.html" if game == "kyudo" else "/" + game + "/"
+            expect(locate(f'#practice a[href="{play}"]').first).to_be_attached()
             if game == "bowling":
                 press("#spareRight")
                 expect(locate("#spareAim")).to_have_value("1")
@@ -95,6 +96,25 @@ def visit(browser, root, width, height, touch):
                 for code in ("S20", "S20", "D10"):
                     press(f'.out-targets [value="{code}"]')
                 expect(locate('[data-result="win"]')).to_have_count(3)
+            elif game == "kyudo":
+                for scene, choice in (("wind", 1), ("kai", 1), ("target", 2)):
+                    press(f'.kyudo-scenes button[value="{scene}"]')
+                    press(f".kyudo-choices button >> nth={choice}")
+                    expect(locate("#kyudoCount")).to_contain_text("4 / 4")
+                    expect(locate(".kyudo-feedback.success")).to_be_visible()
+                    press("#kyudoReset")
+                    expect(locate("#kyudoReset")).to_be_disabled()
+            elif game == "zero-dive":
+                for i, steps in enumerate((-2, 1, 3)):
+                    press(f".dive-steps button >> nth={i}")
+                    press(".dive-check")
+                    expect(locate(".dive-result")).to_contain_text("押しすぎ" if steps < 0 else "足りない")
+                    press(".dive-check")
+                    for _ in range(abs(steps)):
+                        press(".dive-more" if steps > 0 else ".dive-less")
+                    press(".dive-check")
+                    expect(locate(".dive-result")).to_contain_text("正解！")
+                    expect(locate("#dive-answer")).to_be_visible()
             elif game == "new-year-jump":
                 press('.jump-examples [value="0"]')
                 expect(locate(".jump-output")).to_contain_text("地面")
@@ -123,7 +143,7 @@ def visit(browser, root, width, height, touch):
             page.go_back()
             expect(locate(".try-it:visible")).to_have_count(len(LESSONS))
             check()
-        print(f"PASS {width}x{height} catalog, all six exercises, no API or stored records")
+        print(f"PASS {width}x{height} catalog, all {len(LESSONS)} exercises, no API or stored records")
     finally:
         ctx.close()
 

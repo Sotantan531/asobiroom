@@ -24,7 +24,11 @@
         <details class="arcade-backup"><summary>🔑 プロフィールのバックアップ・引き継ぎ</summary><p class="arcade-small">名前・XP・プレイ数・実績・装備を保存。キーは他人に渡さず、端末の外へ控えてください。ゲーム個別の途中セーブは含みません。</p><button type="button" id="arcadeBackupCreate">バックアップキーを発行</button><div id="arcadeBackupResult" hidden><label for="arcadeBackupKey" class="arcade-label">今回のキー（この画面で控えてください）</label><textarea id="arcadeBackupKey" readonly rows="3" spellcheck="false"></textarea><div class="arcade-backup-actions"><button type="button" id="arcadeBackupCopy">コピー</button><a id="arcadeBackupDownload" download="asobiroom-profile-backup.txt">テキストで保存</a></div></div><p class="arcade-small">新しく発行すると以前のキーは無効になります。発行後のプロフィールも接続中に自動保存。復元は一度限りで、以前の端末はログアウトします。復元後に新しいキーを発行してください。</p><form id="arcadeRestoreForm"><label for="arcadeRestoreKey" class="arcade-label">別の端末・消去前のプロフィールを復元</label><textarea id="arcadeRestoreKey" rows="3" placeholder="ASOBI-…" autocomplete="off" spellcheck="false" required></textarea><button type="submit">この端末に引き継ぐ</button></form><button id="arcadeStartGuest" type="button" hidden>新しいゲストで遊ぶ</button><p id="arcadeBackupStatus" class="arcade-small" role="status" aria-live="polite"></p></details>
       </article>
       <article class="arcade-card"><div class="arcade-card-top"><h3>📅 今日のミッション</h3><span class="arcade-chip" id="arcadeMissionDate"></span></div><p class="arcade-muted">毎日0時（日本時間）に新しいミッション！ 達成したら受け取ろう。</p><div id="arcadeMissions" class="arcade-missions"></div></article>
-      <article class="arcade-card"><div class="arcade-card-top"><h3>🏆 実績コレクション</h3><span class="arcade-chip" id="arcadeAchievementCount">開発中</span></div><p class="arcade-muted">ゲームごとの実績システムを開発中です。公開後にコレクションを楽しめます。</p><div class="arcade-achievements" id="arcadeAchievements" hidden></div></article>
+      <article class="arcade-card arcade-collection">
+        <div class="arcade-card-top"><h3>全作品共通の実績</h3><span class="arcade-chip" id="arcadeAchievementCount"></span></div>
+        <p class="arcade-muted">遊んだ回数やクリア数に応じて集まります。「ミッション上手」は、達成したミッションのXPを受け取ると1つ進みます。</p>
+        <ul class="arcade-achievements" id="arcadeAchievements"></ul>
+      </article>
       <article class="arcade-card" id="arcadeRankings"><div class="arcade-card-top"><h3>🥇 みんなの総合ランキング</h3><button type="button" class="arcade-reload" id="arcadeReload">↻ 更新</button></div><div class="arcade-periods" role="group" aria-label="ランキング期間"><button type="button" data-period="week" aria-pressed="true">今週</button><button type="button" data-period="month" aria-pressed="false">今月</button><button type="button" data-period="all" aria-pressed="false">累計</button></div><p class="arcade-small" id="arcadeNetworkStatus" role="status">ランキングを取得中…</p><div id="arcadeLeaderboard" class="arcade-leaderboard" aria-live="polite">読み込み中…</div><p class="arcade-small">ランキングXPはサーバーで集計したプレイ・クリアの経験値です。ミッション報酬や1日の集計上限により、プロフィールのレベル用XPとは異なる場合があります。プロフィールで新規参加を停止できます。</p><p class="arcade-small"><a href="/contact.html">不適切な名前の通報・削除依頼はこちら</a></p></article>
       <article class="arcade-card"><div class="arcade-card-top"><h3>📡 みんなのプレイ速報</h3><span class="arcade-live">● LIVE</span></div><div class="arcade-feed" id="arcadeFeed" aria-live="polite">読み込み中…</div><p class="arcade-small">最近のプレイ開始を表示します。クリアの速報は表示しません。</p><p class="arcade-small"><a href="/contact.html">表示内容を通報する</a></p></article>
       <article class="arcade-card arcade-pwa"><div class="arcade-card-top"><h3>📱 ホーム画面から遊ぼう</h3><span class="arcade-chip">APP MODE</span></div><div class="arcade-app-mark">🚪</div><p>asobiroomをホーム画面に追加すると、アプリのようにすぐ開けるよ。</p><button type="button" class="arcade-install" id="arcadeInstall">ホーム画面に追加する方法</button><p class="arcade-small" id="arcadeInstallHelp">iPhoneはSafariの「共有」→「ホーム画面に追加」。Androidはブラウザのメニューから追加できます。</p><p class="arcade-small">ゲームの利用にはインターネット接続が必要な場合があります。</p></article>
@@ -101,14 +105,18 @@
       fill.style.width = 100 * mission.current / mission.target + '%'; track.append(fill);
       item.append(top, track); $('#arcadeMissions').append(item);
     });
-    const badges = [];
-    $('#arcadeAchievementCount').textContent = '開発中';
-    $('#arcadeAchievements').replaceChildren();
-    badges.forEach(badge => {
-      const item = node('div', 'arcade-badge' + (badge.earned ? ' earned' : ''));
-      item.append(node('span', 'arcade-badge-icon', badge.earned ? badge.icon : '🔒'), node('strong', '', badge.title), node('small', '', badge.hint));
-      $('#arcadeAchievements').append(item);
-    });
+    const badges = player.achievements();
+    const earned = badges.filter(badge => badge.earned).length;
+    $('#arcadeAchievementCount').textContent = earned + ' / ' + badges.length + ' 獲得';
+    $('#arcadeAchievements').replaceChildren(...badges.map(badge => {
+      const item = node('li', 'arcade-badge' + (badge.earned ? ' earned' : ''));
+      const icon = node('span', 'arcade-badge-icon', badge.icon);
+      icon.setAttribute('aria-hidden', 'true');
+      const copy = node('div', 'arcade-badge-copy');
+      copy.append(node('strong', '', badge.title), node('small', '', badge.hint));
+      item.append(icon, copy, node('span', 'arcade-badge-state', badge.earned ? '獲得済み' : '未獲得'));
+      return item;
+    }));
   }
   const adminBadge=()=>node('small','asobi-admin-badge','運営者 · ADMIN');
   function rankView() {

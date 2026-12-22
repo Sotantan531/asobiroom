@@ -63,7 +63,7 @@
   const features = [
     ['bowling', '曲げて狙うストライク。残った1本は直球で。', '10番ピンは何度で倒せる？'],
     ['crystal-pop', '3つで消す。4つでボム。次の一手は？', '一手で4つ消せるかな？'],
-    ['zero-dive', 'ゼロは何個？ 正解を重ねて深海へ！', '1億2,000万、0は何個？', 'unit'],
+    ['zero-dive', 'ゼロは何個？ 正解を重ねて深海へ！', 'kmをmに直すと、0は何個増える？', 'unit'],
     ['homerun-impact', '狙いは場外。ここぞの一球をフルスイング！', '球のどこを打つと飛ぶ？', 'height'],
   ];
   const order = [
@@ -200,6 +200,7 @@
     chips[0].after(historyChip);
     const cards = new Map();
     if (host.spotlight) deck.append(host.spotlight);
+    if (host.quickPlay) $('.ap-tools').before(host.quickPlay);
     const gameGenre = (g) => host.genre(g);
     const isFavorite = (id) => state.favorites.includes(id);
     const labelFor = (g, on) => g.title + (on ? 'をお気に入りから外す' : 'をお気に入りに追加');
@@ -367,6 +368,7 @@
       if (!banner.firstElementChild && home) changeSlide(slide, false);
       feature.hidden = !home || !picks.length;
       if (host.spotlight) host.spotlight.hidden = !home || genre !== 'すべて';
+      if (host.quickPlay) host.quickPlay.hidden = !home;
       const list = entries.filter((g) => {
         if (favsOnly && !isFavorite(g.id)) return false;
         if (g.dev && !(inLibrary || favsOnly || q || genre !== 'すべて')) return false;
@@ -408,7 +410,7 @@
       if (!current.length) {
         $('.ap-empty').innerHTML = noFavs
           ? `${svg('heart')}<h2>お気に入りはまだありません</h2><p>ゲームのハートを押すと、ここに追加できます。</p><button type="button" data-browse>ゲームを探す</button>`
-          : `${svg('search')}<h2>ゲームが見つかりません</h2><p>別のキーワードやジャンルでお試しください。</p><button type="button" data-reset>絞り込みを解除</button>`;
+          : `${svg('search')}<h2>ゲームが見つかりません</h2><p>別のキーワードやジャンルでお試しください。</p><button type="button" data-reset>絞り込みを解除</button>${host.catalogHref ? '<div class="ap-other-modes"><a href="/games.html#local">1台で2人</a><a href="/games.html#online">オンライン</a><a href="/games.html#practice">練習する</a></div>' : ''}`;
       }
       reconcile(grid, current, mode === 'popular');
       const showDev = dev.length && home && genre === 'すべて';
@@ -440,6 +442,7 @@
             ${extra.board ? `<button type="button" data-board="${extra.board}">ランキング${svg('next')}</button>` : ''}
             ${extra.achievement ? `<button type="button" data-achievement="${id}">${esc(extra.achievement)}${svg('next')}</button>` : ''}
           </div>
+          ${host.quickPlay ? '<p class="ap-privacy">プレイ速報・総合ランキングは初期設定でオンです。ゲームごとに成績の公開条件が異なります。<a href="/privacy-policy.html#rankings">記録の公開範囲</a></p>' : ''}
         </div>
         <div class="ap-detail-actions">
           <div class="ap-cta">${play(g)}${favorite(g)}</div>

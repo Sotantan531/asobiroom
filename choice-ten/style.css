@@ -202,6 +202,18 @@ body[data-view=menu] .controls button,body[data-view=result] .controls button {d
 .result-buttons {display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
 .result-buttons button {min-height:44px}
 .result-buttons .action {font-size:16px}
+.result-links:empty {display:none}
+.review {
+  order:4;min-width:0;overflow-wrap:anywhere;text-align:left;
+  border:1px solid #5074a7;border-radius:14px;background:#0f1f3e;
+  font-size:clamp(14px,1.7vw,16px);line-height:1.6;color:#dce9ff;
+}
+.review summary {cursor:pointer;padding:11px 14px;color:var(--gold);font-weight:750}
+.review section {padding:14px;border-top:1px solid var(--rule)}
+.review h2 {font-size:1em;color:white}
+.review strong {display:block;color:var(--mint);margin:5px 0 2px}
+.review a {display:inline-flex;align-items:center;min-height:44px;color:var(--sky)}
+.review button {display:flex;min-height:44px;margin:0 auto 14px}
 @media (max-width:740px) and (orientation:portrait) {
   :root {--gap:clamp(5px,1dvh,10px)}
   main {padding-inline:max(9px,env(safe-area-inset-left),env(safe-area-inset-right))}

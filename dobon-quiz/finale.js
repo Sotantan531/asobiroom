@@ -31,8 +31,19 @@ function showFinale(kind,context){
  retry.onclick=()=>{retry.disabled=true;retry.textContent='準備中…';el('start').click()};
  const done=document.createElement('button');done.type='button';done.textContent='解答盤に戻る';
  done.onclick=()=>{clearFinale();el('start').focus({preventScroll:true})};
+ const explanations=document.createElement('button');
+ explanations.type='button';explanations.textContent='11個の解説を見る';
+ explanations.onclick=()=>{
+  clearFinale();
+  const list=el('result').querySelector('details');
+  list.open=true;
+  list.querySelector('summary').focus({preventScroll:true});
+  list.scrollIntoView({block:'start'});
+ };
+ const options=document.createElement('div');
+ options.className='finale-options';options.append(done,explanations);
  const brand=document.querySelector('header .room-brand').cloneNode(true);
- badge.append(brand,icon,label,score,detail,retry,done);effect.append(badge);
+ badge.append(brand,icon,label,score,detail,retry,options);effect.append(badge);
  if(kind!=='timeout'){
   const pieces=kind==='clear'?36:16;
   for(let i=0;i<pieces;i++){

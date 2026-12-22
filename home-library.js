@@ -29,13 +29,14 @@
       );
   const actual = new Map([...shelf.querySelectorAll('[data-game]')].map((x) => [x.dataset.game, x]));
   const profileLink = document.querySelector('.catalog-privacy-note a[href="/privacy-policy.html#profile"]');
-  if (profileLink) profileLink.href = '/#arcadeProfile';
+  if (profileLink) profileLink.href = '/#arcadeCommunityPublish';
   const games = c.games.filter((g) => actual.has(g.id));
   const spotlight = document.getElementById('guidePicks');
   const exercises = new Set(
     [...(spotlight?.querySelectorAll('.picks-grid a[href]') || [])].map((link) => link.getAttribute('href')),
   );
-  const allOriginal = [...main.children].filter((x) => x !== hub && x !== spotlight);
+  const quickPlay = document.getElementById('quickPlay');
+  const allOriginal = [...main.children].filter((x) => x !== hub && x !== spotlight && x !== quickPlay);
   const view = document.createElement('section');
   view.id = 'libView';
   main.prepend(view);
@@ -235,6 +236,7 @@
     actions: [$('.theater-profile'), $('#asobiMenuTrigger')],
     root: view,
     spotlight,
+    quickPlay,
     catalogHref: '/games.html',
     games,
     genre: genreLabel,
@@ -297,20 +299,25 @@
     tab = k;
     render();
     window.scrollTo({ top: scrollPositions.get(k) || 0, behavior: 'instant' });
+    if (anchor === 'dailyPlay' && quickPlay) $('#dailyPlay').open = true;
     if (anchor && anchor !== 'arcadeProfile' && anchor !== 'arcadeRankings')
       requestAnimationFrame(() => {
         const target = anchor === 'arcadeAchievements' ? achCard : $('#' + anchor);
-        if (tab === k) target?.scrollIntoView({ block: 'start' });
+        if (tab !== k) return;
+        if (anchor === 'arcadeCommunityPublish') {
+          target?.closest('.arcade-auto-note')?.scrollIntoView({ block: 'center', behavior: 'instant' });
+          target?.focus({ preventScroll: true });
+        } else target?.scrollIntoView({ block: 'start' });
       });
   }
   function fromHash() {
     const h = location.hash.slice(1);
-    if (['homeGames', 'shelf', 'asobiCommunity', 'arcadeFeed', 'guidePicks'].includes(h)) ui.clearFilters();
+    if (['homeGames', 'shelf', 'asobiCommunity', 'arcadeFeed', 'guidePicks', 'dailyPlay'].includes(h)) ui.clearFilters();
     if (h === 'library' || h === 'homeGames' || h === 'shelf') return toTab('library');
     if (h === 'favorites') return toTab('favorites');
     if (h === 'arcadeRankings') return toTab('ranking');
-    if (h === 'arcadeProfile' || h === 'arcadeMissions' || h === 'arcadeAchievements') return toTab('profile', h);
-    if (h === 'asobiCommunity' || h === 'arcadeFeed' || h === 'guidePicks') return toTab('home', h);
+    if (h === 'arcadeProfile' || h === 'arcadeMissions' || h === 'arcadeAchievements' || h === 'arcadeCommunityPublish') return toTab('profile', h);
+    if (h === 'asobiCommunity' || h === 'arcadeFeed' || h === 'guidePicks' || h === 'dailyPlay') return toTab('home', h);
     return toTab('home');
   }
   function setTab(k) {
@@ -334,6 +341,14 @@
       rankBoard = e.target.value;
       loadRank();
     }
+  });
+  // A second visit to the same anchor won't fire hashchange, e.g. after closing the quiz.
+  document.addEventListener('click', event => {
+    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || event.button) return;
+    const link = event.target.closest('a[href="/#dailyPlay"], a[href="/#arcadeCommunityPublish"]');
+    if (!link || link.hash !== location.hash) return;
+    event.preventDefault();
+    fromHash();
   });
   addEventListener('hashchange', fromHash);
   addEventListener('asobi:catalog-updated', render);
