@@ -1,5 +1,5 @@
 /* Network-first PWA cache; never touches localStorage, IndexedDB or remote records. */
-const CACHE = 'asobiroom-shell-v30';
+const CACHE = 'asobiroom-shell-v31';
 // Use the same URLs as the HTML. A versioned request must never fall
 // back to an unrelated script from an earlier release.
 const SHELL = [
@@ -7,6 +7,8 @@ const SHELL = [
   '/games.html',
   '/info.css?v=20261222',
   '/game-list.css?v=20261222',
+  '/game-finder.css?v=lesson1',
+  '/game-finder.js?v=lesson1',
   '/asobi-theme.js?v=20261117pocket',
   '/home-dashboard.css?v=ee44029c883f',
   '/home-community.css?v=perf20261208',
@@ -14,7 +16,7 @@ const SHELL = [
   '/home-catalog.css?v=perf20261208',
   '/home-theater.css?v=32ca299bf837',
   '/home-library.css?v=play20261220',
-  '/home-play.css?v=20261222',
+  '/home-play.css?v=lesson1',
   '/assets/home/play/bowling.webp?v=scene1',
   '/asobi-config.js?v=a87cac02b74a',
   '/asobi-player.js?v=otoshidama20261210',
@@ -22,11 +24,11 @@ const SHELL = [
   '/home-dashboard.js?v=20261222',
   '/home-community.js?v=20261222',
   '/home-theme.js?v=20261222',
-  '/home-catalog.js?v=play20261220',
+  '/home-catalog.js?v=lesson1',
   '/home-theater.js?v=scene1',
   '/asobi-guides.js?v=20261222',
-  '/home-play.js?v=20261222',
-  '/home-library.js?v=20261222',
+  '/home-play.js?v=lesson1',
+  '/home-library.js?v=lesson1',
   '/manifest.webmanifest',
   '/icon-192.png',
 ];

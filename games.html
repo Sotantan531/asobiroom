@@ -4,16 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>無料ブラウザゲーム一覧と遊び方｜asobiroom</title>
-  <meta name="description" content="スマホやPCのブラウザで遊べる無料ゲーム全18作。1台で対戦できる作品、短い時間で試せるクイズ、じっくり遊べるスポーツやホラーを、ルールと操作で選べます。">
+  <meta name="description" content="無料ブラウザゲーム18作の遊び方。1台で2人対戦する方法とオンラインで友達を誘う手順を作品ごとに紹介。ボウリングの角度やパズルの一手など、6つの練習も試せます。">
   <link rel="canonical" href="https://asobiroom.net/games.html">
   <link rel="icon" href="/icon-192.png">
   <link rel="stylesheet" href="/info.css?v=20261222">
   <link rel="stylesheet" href="/game-list.css?v=20261222">
+  <link rel="stylesheet" href="/game-finder.css?v=lesson1">
   <script defer src="/asobi-theme.js?v=20261117pocket"></script>
+  <script defer src="/game-finder.js?v=lesson1"></script>
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="asobiroom">
   <meta property="og:title" content="無料ブラウザゲーム一覧と遊び方｜asobiroom">
-  <meta property="og:description" content="スマホやPCのブラウザで遊べる無料ゲーム全18作。1台で対戦できる作品、短い時間で試せるクイズ、じっくり遊べるスポーツやホラーを、ルールと操作で選べます。">
+  <meta property="og:description" content="無料ブラウザゲーム18作の遊び方。1台で2人対戦する方法とオンラインで友達を誘う手順を作品ごとに紹介。ボウリングの角度やパズルの一手など、6つの練習も試せます。">
   <meta property="og:url" content="https://asobiroom.net/games.html">
   <meta property="og:image" content="https://asobiroom.net/assets/home/bowling.webp">
   <meta property="og:image:alt" content="ポケット・ボウリングのカバー">
@@ -70,7 +72,7 @@
   <main class="info-main" id="main">
     <div class="page-lead" id="genres">
       <h1>ゲーム一覧と遊び方</h1>
-      <p>ブラウザで無料で遊べる全18作。1台で対戦するなら<a href="#gunman">早撃ちガンマン</a>、ひとりで考えるなら<a href="#zero-dive">深海ゼロダイブ</a>へ。</p>
+      <p>無料で遊べる全18作。まずは<a href="/guides/bowling/#practice">10番ピンを狙う練習</a>や、<a href="/guides/reversi/#practice">角を守る一手</a>を試してみよう。</p>
       <nav class="guide-index" aria-label="ジャンルへ移動">
         <a href="#casual">ミニゲーム・対局 <span>6作</span></a>
         <a href="#quiz">クイズ <span>3作</span></a>
@@ -101,6 +103,15 @@
         </nav>
       </details>
     </div>
+    <div class="finder" hidden>
+      <div role="group" aria-label="遊び方で絞り込む">
+        <button type="button" id="all" aria-pressed="true">すべて</button>
+        <button type="button" id="practice" aria-pressed="false">練習する</button>
+        <button type="button" id="local" aria-pressed="false">1台で2人</button>
+        <button type="button" id="online" aria-pressed="false">オンライン</button>
+      </div>
+      <p role="status" aria-atomic="true"></p>
+    </div>
     <section id="casual">
       <div class="group-heading">
         <h2>ミニゲーム・対局</h2>
@@ -115,7 +126,10 @@
             <h3>年越しジャンプ 2027</h3>
             <span>体内時計・1回勝負</span>
           </div>
-          <p>時計が消えたら秒を数えてジャンプ。0時ちょうどに頂点を迎えたか、スロー再生で確かめよう。</p>
+          <div class="game-copy">
+            <p>時計が消えたら秒を数えてジャンプ。0時ちょうどに頂点を迎えたか、スロー再生で確かめよう。</p>
+            <a class="try-it" href="/guides/new-year-jump/#practice"><span>練習</span>3秒後の年越しに合わせて跳ぶ</a>
+          </div>
           <div class="game-links">
             <a class="button" href="/new-year-jump/" aria-label="年越しジャンプ 2027で遊ぶ">遊ぶ</a>
             <a href="/guides/new-year-jump/" aria-label="年越しジャンプ 2027の遊び方・攻略">遊び方・攻略</a>
@@ -129,7 +143,14 @@
             <h3>早撃ちガンマン</h3>
             <span>反射神経・1台で2人対戦も</span>
           </div>
-          <p>「FIRE!」でタップ。一人練習は5回の反応タイムを計測。賞金首との決闘では「WAIT!」やカラスのフェイントも。</p>
+          <div class="game-copy">
+            <p>「FIRE!」でタップ。一人練習は5回の反応タイムを計測。賞金首との決闘では「WAIT!」やカラスのフェイントも。</p>
+            <details class="start-pair">
+              <summary>2人対戦の始め方</summary>
+              <p class="local"><b>1台で2人</b>「向かい合って決闘」を選び、画面の上下に分かれます。キーボードなら1人目はF、2人目はJ。</p>
+              <p class="online"><b>オンライン</b>「オンライン決闘」で、2人とも同じ4桁の合言葉を入力して入室します。</p>
+            </details>
+          </div>
           <div class="game-links">
             <a class="button" href="/gunman.html" aria-label="早撃ちガンマンで遊ぶ">遊ぶ</a>
             <a href="/guides/gunman/" aria-label="早撃ちガンマンの遊び方・攻略">遊び方・攻略</a>
@@ -157,7 +178,10 @@
             <h3>クリスタル・ポップ</h3>
             <span>宝石パズル・3段階の難易度</span>
           </div>
-          <p>隣の宝石と入れ替えて、縦か横に同じ色を3つ並べて消そう。ボム同士を交換すると、広い範囲を一度に消せます。</p>
+          <div class="game-copy">
+            <p>隣の宝石と入れ替えて、縦か横に同じ色を3つ並べて消そう。ボム同士を交換すると、広い範囲を一度に消せます。</p>
+            <a class="try-it" href="/guides/crystal-pop/#practice"><span>練習</span>一手でラインボムを作る</a>
+          </div>
           <div class="game-links">
             <a class="button" href="/crystal-pop/" aria-label="クリスタル・ポップで遊ぶ">遊ぶ</a>
             <a href="/guides/crystal-pop/" aria-label="クリスタル・ポップの遊び方・攻略">遊び方・攻略</a>
@@ -171,7 +195,15 @@
             <h3>3Dリバーシ</h3>
             <span>CPU・1台で2人・オンライン</span>
           </div>
-          <p>黒から順に相手の石を挟んで裏返し、最後に石が多い方が勝ち。部屋コードを使えば、離れた友達とも対戦できます。</p>
+          <div class="game-copy">
+            <p>黒から順に相手の石を挟んで裏返し、最後に石が多い方が勝ち。部屋コードを使えば、離れた友達とも対戦できます。</p>
+            <details class="start-pair">
+              <summary>2人対戦の始め方</summary>
+              <p class="local"><b>1台で2人</b>「2人対戦」で「対局開始」。黒から交互に打ちます。盤を「真上」にすると両側から見やすくなります。</p>
+              <p class="online"><b>オンライン</b>「オンライン」を選び、片方が「部屋を作成」。もう片方は8文字の部屋コードを入力して「参加」を押します。</p>
+            </details>
+            <a class="try-it" href="/guides/reversi/#practice"><span>練習</span>B2に置くと角を取られる？</a>
+          </div>
           <div class="game-links">
             <a class="button" href="/reversi/" aria-label="3Dリバーシで遊ぶ">遊ぶ</a>
             <a href="/guides/reversi/" aria-label="3Dリバーシの遊び方・攻略">遊び方・攻略</a>
@@ -185,7 +217,13 @@
             <h3>3D将棋</h3>
             <span>CPU・1台で2人対戦</span>
           </div>
-          <p>取った駒を持ち駒として使い、相手の玉を詰ませよう。駒を選ぶと動ける場所が分かり、終局後は棋譜をたどれます。</p>
+          <div class="game-copy">
+            <p>取った駒を持ち駒として使い、相手の玉を詰ませよう。駒を選ぶと動ける場所が分かり、終局後は棋譜をたどれます。</p>
+            <details class="start-pair">
+              <summary>2人対戦の始め方</summary>
+              <p class="local"><b>1台で2人</b>「2人対戦」で「対局開始」を押します。盤の下側が先手、上側が後手です。</p>
+            </details>
+          </div>
           <div class="game-links">
             <a class="button" href="/shogi/" aria-label="3D将棋で遊ぶ">遊ぶ</a>
             <a href="/guides/shogi/" aria-label="3D将棋の遊び方・攻略">遊び方・攻略</a>
@@ -259,7 +297,14 @@
             <h3>ポケット・ボウリング</h3>
             <span>10フレーム・1台で2人対戦も</span>
           </div>
-          <p>上にスワイプして投球。指を離す前に横に曲げると、レーンの奥でカーブします。スペアだけを練習するお題もあります。</p>
+          <div class="game-copy">
+            <p>上にスワイプして投球。指を離す前に横に曲げると、レーンの奥でカーブします。スペアだけを練習するお題もあります。</p>
+            <details class="start-pair">
+              <summary>2人対戦の始め方</summary>
+              <p class="local"><b>1台で2人</b>「ふたり · 10フレーム」を選びます。投げる前に画面で手番を確認しましょう。</p>
+            </details>
+            <a class="try-it" href="/guides/bowling/#practice"><span>練習</span>10番ピンに届く角度を探す</a>
+          </div>
           <div class="game-links">
             <a class="button" href="/bowling/" aria-label="ポケット・ボウリングで遊ぶ">遊ぶ</a>
             <a href="/guides/bowling/" aria-label="ポケット・ボウリングの遊び方・攻略">遊び方・攻略</a>
@@ -273,7 +318,15 @@
             <h3>FLIGHTLINE DARTS</h3>
             <span>ダーツ・ひとり練習と対戦</span>
           </div>
-          <p>スワイプで矢を投げ、残りをぴったり0点にする「01」。合計点を競うカウントアップや陣取りダーツも選べます。</p>
+          <div class="game-copy">
+            <p>スワイプで矢を投げ、残りをぴったり0点にする「01」。合計点を競うカウントアップや陣取りダーツも選べます。</p>
+            <details class="start-pair">
+              <summary>2人対戦の始め方</summary>
+              <p class="local"><b>1台で2人</b>「ゲーム設定」で「01」や「PARTY」を選び、プレイ人数を「ローカル2人」にして「対戦を開始」。</p>
+              <p class="online"><b>オンライン</b>「オンライン対戦」でルールを決めて「部屋を作成」。相手は8文字のコードを入力し「コードで参加」を押します。</p>
+            </details>
+            <a class="try-it" href="/guides/darts/#practice"><span>練習</span>残り60点を3通りのルールで投げる</a>
+          </div>
           <div class="game-links">
             <a class="button" href="/darts/" aria-label="FLIGHTLINE DARTSで遊ぶ">遊ぶ</a>
             <a href="/guides/darts/" aria-label="FLIGHTLINE DARTSの遊び方・攻略">遊び方・攻略</a>
@@ -329,7 +382,14 @@
             <h3>BILLIARDS CLUB</h3>
             <span>ビリヤード・8ボールと9ボール</span>
           </div>
-          <p>手球を打つ位置と強さを決め、ポケットを狙おう。CPU戦や1台で交代する2人戦で、直前のショットを見返せます。</p>
+          <div class="game-copy">
+            <p>手球を打つ位置と強さを決め、ポケットを狙おう。CPU戦や1台で交代する2人戦で、直前のショットを見返せます。</p>
+            <details class="start-pair">
+              <summary>2人対戦の始め方</summary>
+              <p class="local"><b>1台で2人</b>8ボールか9ボールを選び、「2人で交代」を押します。自分の球を落とせば続けて打てるのが8ボールです。</p>
+              <p class="online"><b>オンライン</b>「オンライン対戦」で「部屋を作成」し、8文字のコードを友達に伝えます。友達は「コードで参加」を選びます。</p>
+            </details>
+          </div>
           <div class="game-links">
             <a class="button" href="/billiards/" aria-label="BILLIARDS CLUBで遊ぶ">遊ぶ</a>
             <a href="/guides/billiards/" aria-label="BILLIARDS CLUBの遊び方・攻略">遊び方・攻略</a>
@@ -343,7 +403,14 @@
             <h3>GRAVITY CRASH</h3>
             <span>バランス対戦・1ターン60秒</span>
           </div>
-          <p>支柱を1本ずつ、最大3本まで沈めて交代。上のクラッシュくんや台を倒した側が負けです。CPU戦と1台での対戦に対応。</p>
+          <div class="game-copy">
+            <p>支柱を1本ずつ、最大3本まで沈めて交代。上のクラッシュくんや台を倒した側が負けです。CPU戦と1台での対戦に対応。</p>
+            <details class="start-pair">
+              <summary>2人対戦の始め方</summary>
+              <p class="local"><b>1台で2人</b>対戦モードを「2人で交代」にします。1ターンは60秒。支柱を1〜3本沈めたら交代です。</p>
+              <p class="online"><b>オンライン</b>「オンライン対戦（β）」で「部屋を作る」。もう片方は8文字の部屋コードを入力し「部屋に参加」を押します。</p>
+            </details>
+          </div>
           <div class="game-links">
             <a class="button" href="/gravity-crash/" aria-label="GRAVITY CRASHで遊ぶ">遊ぶ</a>
             <a href="/guides/gravity-crash/" aria-label="GRAVITY CRASHの遊び方・攻略">遊び方・攻略</a>
@@ -381,7 +448,10 @@
             <h3>隔離区画 02<span class="series-break">｜</span>呪われた屋敷</h3>
             <span>固定位置・物音の字幕あり</span>
           </div>
-          <p>正面の錠前を開ける合間に、左右の廊下から近づく気配を探ります。足音がした側に早めにフラッシュを焚きましょう。</p>
+          <div class="game-copy">
+            <p>正面の錠前を開ける合間に、左右の廊下から近づく気配を探ります。足音がした側に早めにフラッシュを焚きましょう。</p>
+            <a class="try-it" href="/guides/sector-02/#practice"><span>練習</span>左右の足音を聞き分ける</a>
+          </div>
           <div class="game-links">
             <a class="button" href="/sector-02/" aria-label="隔離区画 02｜呪われた屋敷で遊ぶ">遊ぶ</a>
             <a href="/guides/sector-02/" aria-label="隔離区画 02｜呪われた屋敷の遊び方・攻略">遊び方・攻略</a>

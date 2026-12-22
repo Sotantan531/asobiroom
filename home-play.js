@@ -4,6 +4,7 @@
   'use strict';
 
   const shapes = {
+    book: '<path d="M12 5.5C9.4 3.4 5.5 3 2 4v15c3.5-1 7.4-.6 10 1.5 2.6-2.1 6.5-2.5 10-1.5V4c-3.5-1-7.4-.6-10 1.5Zm0 0v15"/>',
     home: '<path d="m2.5 10 9.5-7.5 9.5 7.5V20a1 1 0 0 1-1 1h-6v-7h-5v7h-6a1 1 0 0 1-1-1z"/>',
     heart:
       '<path d="M12 20.6C10 18.9 2.2 13.8 2.2 8a5.35 5.35 0 0 1 9.8-3 5.35 5.35 0 0 1 9.8 3c0 5.8-7.8 10.9-9.8 12.6Z"/>',
@@ -60,10 +61,10 @@
     ['profile', 'マイページ', 'profile', '#arcadeProfile'],
   ];
   const features = [
-    ['bowling', 'スワイプで狙え、爽快ストライク！'],
-    ['crystal-pop', '宝石を3つそろえて、大連鎖を決めよう！'],
-    ['zero-dive', 'ゼロは何個？ 正解を重ねて深海へ！'],
-    ['homerun-impact', '狙いは場外。ここぞの一球をフルスイング！'],
+    ['bowling', '曲げて狙うストライク。残った1本は直球で。', '10番ピンは何度で倒せる？'],
+    ['crystal-pop', '3つで消す。4つでボム。次の一手は？', '一手で4つ消せるかな？'],
+    ['zero-dive', 'ゼロは何個？ 正解を重ねて深海へ！', '1億2,000万、0は何個？', 'unit'],
+    ['homerun-impact', '狙いは場外。ここぞの一球をフルスイング！', '球のどこを打つと飛ぶ？', 'height'],
   ];
   const order = [
     'homerun-impact',
@@ -131,6 +132,13 @@
     const opener = top.querySelector('.ap-mobile-search');
     const bar = top.querySelector('.ap-actions');
     const nav = top.querySelector('nav');
+    if (host.catalogHref) {
+      const guides = document.createElement('a');
+      guides.href = host.catalogHref;
+      guides.innerHTML = svg('book') + '<span>遊び方</span>';
+      nav.firstElementChild.after(guides);
+      nav.classList.add('has-guides');
+    }
     brand.classList.add('ap-brand');
     top.prepend(brand);
     const theme = document.createElement('label');
@@ -161,6 +169,7 @@
           <button type="button" data-step="1" aria-label="次のおすすめ">${svg('next')}</button>
         </div>
       </section>
+      <div class="ap-pocket-tip"></div>
       <div class="ap-heading" hidden><h1></h1><span></span></div>
       <div class="ap-tools">
         <div class="ap-filters" role="group" aria-label="ゲームの種類">
@@ -247,8 +256,14 @@
     function changeSlide(n, animate = true) {
       if (!picks.length) return;
       slide = (n + picks.length) % picks.length;
-      const [id, line] = picks[slide];
+      const [id, line, title, anchor] = picks[slide];
       const g = registered.get(id);
+      const details = host.catalogHref && host.details(g);
+      const href = details?.practice || (anchor && details?.guide && details.guide + '#' + anchor);
+      const tip = href
+        ? `<a class="ap-topic" href="${esc(href)}">${svg('book')}<strong>${details.practice ? '練習' : '攻略'}</strong>${esc(title)}${svg('next')}</a>`
+        : '';
+      $('.ap-pocket-tip').innerHTML = tip;
       const lines = g.title.split('・');
       if (id === 'zero-dive') lines.splice(0, 1, '深海', 'ゼロダイブ');
       const wordmark = lines
@@ -257,7 +272,7 @@
       feature.dataset.id = id;
       banner.innerHTML = `<div class="ap-copy" aria-live="polite" aria-atomic="true">
         <div class="ap-pickup">${svg('star')}PICK UP</div>
-        <h2 aria-label="${esc(g.title)}">${wordmark}</h2><p>${line}</p>
+        <h2 aria-label="${esc(g.title)}">${wordmark}</h2><p>${tip || line}</p>
         <div class="ap-cta">${play(g)}${favorite(g)}</div></div>`;
       const art = picture(g, 'feature');
       banner.prepend(art);
@@ -285,7 +300,8 @@
           <span class="ap-hover" aria-hidden="true">${svg('play')}</span>
         </a>${favorite(g)}
       </div>
-      <button type="button" class="ap-caption" data-lib-open="${g.id}" aria-label="${esc(g.title)}の詳細と遊び方">
+      <button type="button" class="ap-caption" data-lib-open="${g.id}" aria-label="${esc(g.title)}の詳細と遊び方${g.cue ? '。' + esc(g.cue) : ''}">
+        ${g.cue ? `<span class="ap-cue">${esc(g.cue)}</span>` : ''}
         <span class="ap-card-meta"><span>${esc(g.dev ? '開発中' : gameGenre(g))}</span><span class="ap-count"></span></span>
         <span class="ap-about">${svg('info')}<span>遊び方</span></span>
       </button>`;
@@ -420,6 +436,7 @@
           ${extra.help ? `<div class="ap-rules"><h3>遊び方</h3><p>${esc(extra.help)}</p>${extra.tip ? `<h3>攻略のコツ</h3><p>${esc(extra.tip)}</p>` : ''}</div>` : ''}
           <div class="ap-links">
             ${extra.guide ? `<a href="${esc(extra.guide)}">${extra.help ? '詳しい遊び方' : '遊び方'}${svg('next')}</a>` : ''}
+            ${extra.practice ? `<a class="ap-practice" href="${esc(extra.practice)}">${svg('play')}練習する</a>` : ''}
             ${extra.board ? `<button type="button" data-board="${extra.board}">ランキング${svg('next')}</button>` : ''}
             ${extra.achievement ? `<button type="button" data-achievement="${id}">${esc(extra.achievement)}${svg('next')}</button>` : ''}
           </div>
