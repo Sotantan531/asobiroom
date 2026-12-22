@@ -8,7 +8,7 @@ window.asobiBootWait=promise=>{if(finished)return promise;pending++;Promise.reso
 const onReady=()=>{setTimeout(()=>{ready=true;check()},0);};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',onReady,{once:true});else onReady();
 })();</script>
-<meta name="description" content="ポケット・ボウリング、深海ゼロダイブ、隔離区画など全18作のオリジナルゲームをスマホ・PCで無料で遊べます。1人でも、友達と対戦でも。操作のコツや攻略ガイドも掲載。">
+<meta name="description" content="ポケット・ボウリング、深海ゼロダイブ、隔離区画など全18作のオリジナルゲームをスマホ・PCで無料で遊べます。1人でも、友達と対戦でも。ボウリングの角度やリバーシの一手を、その場で試せる攻略ガイドも掲載。">
 <link rel="canonical" href="https://asobiroom.net/">
 <meta name="google-adsense-account" content="ca-pub-2291185037966874">
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2291185037966874"
@@ -53,12 +53,12 @@ header{display:flex;align-items:center;gap:10px}.brand-mark{width:38px;height:38
 <style>.sector02-art{height:230px;overflow:hidden;background:#11101a}.sector02-art svg{width:100%;height:100%;display:block}.card:hover .sector02-art svg{filter:brightness(1.1)}</style><style>.site-foot{flex-wrap:wrap}.site-foot a{white-space:nowrap}
 #shelf .card-guide{display:inline-flex;align-items:center;min-height:44px;margin-inline:8px;padding-inline:6px;color:var(--as-text,#213930);font-weight:700;text-underline-offset:3px}
 </style><link rel="stylesheet" href="/home-theater.css?v=32ca299bf837"><link rel="stylesheet" href="/home-library.css?v=play20261220">
-<link rel="stylesheet" href="/home-play.css?v=20261222">
+<link rel="stylesheet" href="/home-play.css?v=lesson1">
 <link rel="preload" href="/assets/home/play/bowling.webp?v=scene1" as="image" fetchpriority="high">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="asobiroom">
 <meta property="og:title" content="無料ブラウザゲーム｜スマホ・PCで遊べる asobiroom">
-<meta property="og:description" content="クイズ・ホラー・スポーツ・パズルなどのオリジナル無料ブラウザゲーム。アプリのインストール不要。気になる作品を選んですぐに遊ぼう。">
+<meta property="og:description" content="クイズ・ホラー・スポーツ・パズルなどのオリジナル無料ブラウザゲーム。アプリのインストール不要。本編のルールで試せる攻略ガイド付き。">
 <meta property="og:url" content="https://asobiroom.net/">
 <meta property="og:image" content="https://asobiroom.net/thumbs/bowling-tile.webp">
 <meta property="og:image:alt" content="ポケット・ボウリングのレーンとボール">
@@ -68,12 +68,13 @@ header{display:flex;align-items:center;gap:10px}.brand-mark{width:38px;height:38
 <body>
 <header><img class="brand-mark" src="/icon-192.png" alt="">asobiroom</header>
 <main>
-<div class="hero"><div><h1>asobiroom</h1><p>スマホ・PCで遊べる無料ゲーム。<br>好きな作品を選んで、すぐにスタート。</p></div><img class="hero-mark" src="/icon-192.png" alt=""></div>
+<div class="hero"><div><h1>asobiroom</h1><p>スマホ・PCで遊べる無料ゲーム全18作。<br>初めて遊ぶときは、気になる作品の「遊び方」へ。</p></div><img class="hero-mark" src="/icon-192.png" alt=""></div>
 <h2>ゲーム一覧</h2>
-<p class="catalog-privacy-note" style="font-size:13px;line-height:1.5">プレイ速報・総合ランキングへの新規参加は<a href="/#arcadeProfile">プロフィールの公開設定</a>で変更できます。<a href="/privacy-policy.html">記録・プライバシー</a></p>
-<noscript><p>ゲームの起動にはJavaScriptが必要です。<a href="/games.html">作品ごとのルールと操作</a>はこのまま読めます。</p></noscript>
+<p class="catalog-privacy-note" style="font-size:13px;line-height:1.5">プレイ速報・総合ランキングへの新規参加は<a href="/privacy-policy.html#profile">プロフィールの公開設定</a>で変更できます。<a href="/privacy-policy.html">記録・プライバシー</a></p>
+<noscript><p class="guide-notice">ゲームの起動にはJavaScriptが必要です。各作品の「遊び方」からルールや攻略例を読めます。</p></noscript>
 <nav class="filters fallback-links" aria-label="ゲームを選ぶ">
   <a href="/games.html">全ゲーム・遊び方</a>
+  <a href="#guidePicks">遊んで覚える攻略ガイド</a>
   <a href="/genres/sports/">スポーツ</a>
   <a href="/genres/quiz/">クイズ</a>
   <a href="/genres/horror/">ホラー</a>
@@ -88,24 +89,24 @@ header{display:flex;align-items:center;gap:10px}.brand-mark{width:38px;height:38
 <article class="card"><div class="theater-card-art"><img src="/thumbs/choice-ten-tile.webp?v=scene1" alt="" loading="lazy" decoding="async" width="640" height="360"></div><div class="details"><div class="tags"><small>パズル・脳トレ</small></div><h3>2択ラッシュ</h3><p>120秒で10問連続正解！23テーマの二択クイズ。難問は後回しにできる。</p><a class="play" href="/choice-ten/play.html">2択ラッシュで遊ぶ ↗</a><a class="card-guide" href="/choice-ten/" aria-label="2択ラッシュの遊び方">遊び方</a></div></article>
 <article class="card"><div class="theater-card-art"><img src="/thumbs/kyudo-tile.webp?v=scene1" alt="" loading="lazy" decoding="async" width="640" height="360"></div><div class="details"><div class="tags"><small>スポーツ・体感</small></div><h3>弓道 — 一射の間</h3><p>的と矢摺籐で狙い、会で伸び合う。個人・6人団体の3D弓道。</p><a class="play" href="/kyudo.html">弓道で遊ぶ ↗</a><a class="card-guide" href="/guides/kyudo/" aria-label="弓道 — 一射の間の遊び方">遊び方</a></div></article>
 <article class="card" data-genre="ミニゲーム"><div class="theater-card-art"><img src="/thumbs/sector-02-tile.webp?v=scene1" alt="" loading="lazy" decoding="async" width="640" height="360"></div><div class="details"><div class="tags"><small>ミニゲーム</small></div><h3>隔離区画 02｜呪われた屋敷</h3><p>左右の足音を聞き分け、フラッシュで身を守ろう。正面の南京錠を開けて屋敷から脱出。</p><a class="play" href="/sector-02/">呪われた屋敷で遊ぶ ↗</a><a class="card-guide" href="/guides/sector-02/" aria-label="隔離区画 02｜呪われた屋敷の遊び方">遊び方</a></div></article>
-<article class="card" data-genre="学び ミニゲーム"><div class="theater-card-art"><img src="/thumbs/zero-dive-tile.webp?v=scene1" alt="" loading="lazy" decoding="async" width="640" height="360"></div><div class="details"><div class="tags"><small>学び</small><small>ミニゲーム</small></div><h3>深海ゼロダイブ</h3><p>答えの数字に、ゼロはいくつ？「＋」「－」でゼロの数を調整して、GO！ 数の大きさを予想しながら深海を目指すクイズゲーム。</p><a class="play" href="/zero-dive/">深海ゼロダイブで遊ぶ ↗</a><a class="card-guide" href="/guides/zero-dive/" aria-label="深海ゼロダイブの遊び方">遊び方</a></div></article>
+<article class="card" data-genre="学び ミニゲーム"><div class="theater-card-art"><img src="/thumbs/zero-dive-tile.webp?v=scene1" alt="" loading="lazy" decoding="async" width="640" height="360"></div><div class="details"><div class="tags"><small>クイズ</small><small>ミニゲーム</small></div><h3>深海ゼロダイブ</h3><p>答えの数字に、ゼロはいくつ？「＋」「－」でゼロの数を調整して、GO！ 数の大きさを予想しながら深海を目指すクイズゲーム。</p><a class="play" href="/zero-dive/">深海ゼロダイブで遊ぶ ↗</a><a class="card-guide" href="/guides/zero-dive/" aria-label="深海ゼロダイブの遊び方">遊び方</a></div></article>
 <article class="card" data-genre="ミニゲーム"><div class="theater-card-art"><img src="/thumbs/darts-tile.webp?v=scene1" alt="" loading="lazy" decoding="async" width="640" height="360"></div><div class="details"><div class="tags"><small>ミニゲーム</small></div><h3>FLIGHTLINE DARTS</h3><p>狙いを定めてダーツを投げよう。クリケットでは、狙うナンバーを選ぶのも勝負のうち。</p><a class="play" href="/darts/">FLIGHTLINE DARTSで遊ぶ ↗</a><a class="card-guide" href="/guides/darts/" aria-label="FLIGHTLINE DARTSの遊び方">遊び方</a></div></article>
-<article class="card" data-genre="ミニゲーム 学び"><div class="theater-card-art"><img src="/thumbs/dobon-quiz-tile.webp?v=scene1" alt="" loading="lazy" decoding="async" width="640" height="360"></div><div class="details"><div class="tags"><small>ミニゲーム</small><small>学び</small></div><h3>ドボンクイズ</h3><p>制限時間は80秒。いろいろなジャンルの問題で、ドボンを避けながら答えを選ぼう。</p><a class="play" href="/dobon-quiz/">ドボンクイズで遊ぶ ↗</a><a class="card-guide" href="/guides/dobon-quiz/" aria-label="ドボンクイズの遊び方">遊び方</a></div></article>
+<article class="card" data-genre="ミニゲーム 学び"><div class="theater-card-art"><img src="/thumbs/dobon-quiz-tile.webp?v=scene1" alt="" loading="lazy" decoding="async" width="640" height="360"></div><div class="details"><div class="tags"><small>ミニゲーム</small><small>クイズ</small></div><h3>ドボンクイズ</h3><p>制限時間は80秒。いろいろなジャンルの問題で、ドボンを避けながら答えを選ぼう。</p><a class="play" href="/dobon-quiz/">ドボンクイズで遊ぶ ↗</a><a class="card-guide" href="/guides/dobon-quiz/" aria-label="ドボンクイズの遊び方">遊び方</a></div></article>
 <article class="card" data-genre="ミニゲーム"><div class="theater-card-art"><img src="/thumbs/sector-01-tile.webp?v=scene1" alt="" loading="lazy" decoding="async" width="640" height="360"></div><div class="details"><div class="tags"><small>ミニゲーム</small></div><h3>隔離区画 01｜石像の庭園</h3><p>振り返ると、石像は止まる。夜の庭園で封印の欠片を集め、北の鉄門を目指す一人称ホラー。</p><a class="play" href="/sector-01/">石像の庭園で遊ぶ ↗</a><a class="card-guide" href="/guides/sector-01/" aria-label="隔離区画 01｜石像の庭園の遊び方">遊び方</a></div></article>
 <article class="card" data-genre="ミニゲーム"><div class="theater-card-art"><img src="/thumbs/billiards-tile.webp?v=scene1" alt="" loading="lazy" decoding="async" width="640" height="360"></div><div class="details"><div class="tags"><small>ミニゲーム</small><small>スポーツ</small></div><h3>BILLIARDS CLUB</h3><p>3Dビリヤードで8ボールと9ボールを遊ぼう。CPUの強さを選ぶ対戦と、友達との2人対戦に対応！</p><a class="play" href="/billiards/">BILLIARDS CLUBで遊ぶ ↗</a><a class="card-guide" href="/guides/billiards/" aria-label="BILLIARDS CLUBの遊び方">遊び方</a></div></article>
-<article class="card" data-genre="ミニゲーム"><div class="theater-card-art"><img src="/thumbs/bowling-tile.webp?v=scene1" alt="" loading="lazy" decoding="async" width="640" height="360"></div><div class="details"><div class="tags"><small>ミニゲーム</small><small>スポーツ</small><small>機能拡張中</small></div><h3>ポケット・ボウリング</h3><p>重さを選んで、曲げて投球。オイルで変わる球筋とピンセッターの動きを楽しむ、10フレームのボウリング。</p><a class="play" href="/bowling/">ポケット・ボウリングで遊ぶ ↗</a><a class="card-guide" href="/guides/bowling/" aria-label="ポケット・ボウリングの遊び方">遊び方</a></div></article>
+<article class="card" data-genre="ミニゲーム"><div class="theater-card-art"><img src="/thumbs/bowling-tile.webp?v=scene1" alt="" loading="lazy" decoding="async" width="640" height="360"></div><div class="details"><div class="tags"><small>ミニゲーム</small><small>スポーツ</small></div><h3>ポケット・ボウリング</h3><p>重さを選んで、曲げて投球。オイルで変わる球筋とピンセッターの動きを楽しむ、10フレームのボウリング。</p><a class="play" href="/bowling/">ポケット・ボウリングで遊ぶ ↗</a><a class="card-guide" href="/guides/bowling/" aria-label="ポケット・ボウリングの遊び方">遊び方</a></div></article>
 <article class="card" data-genre="ミニゲーム"><div class="theater-card-art"><img src="/thumbs/crystal-pop-tile.webp?v=scene1" alt="" loading="lazy" decoding="async" width="640" height="360"></div><div class="details"><div class="tags"><small>ミニゲーム</small><small>パズル</small></div><h3>クリスタル・ポップ</h3><p>宝石を3つそろえて、きらめく連鎖！3つの難易度、氷やスライムのギミック、ボムのミックスコンボに挑戦しよう。</p><a class="play" href="/crystal-pop/">クリスタル・ポップで遊ぶ ↗</a><a class="card-guide" href="/guides/crystal-pop/" aria-label="クリスタル・ポップの遊び方">遊び方</a></div></article>
 <article class="card" data-genre="ミニゲーム"><div class="theater-card-art"><img src="/thumbs/homerun-impact-tile.webp?v=scene1" alt="" loading="lazy" decoding="async" width="640" height="360"></div><div class="details"><div class="tags"><small>スポーツ・体感</small></div><h3>ホームラン・インパクト</h3><p>狙って、離して、かっ飛ばす。10球のホームラン競争。</p><a class="play" href="/homerun-impact.html">ホームラン・インパクトで遊ぶ ↗</a><a class="card-guide" href="/guides/homerun-impact/" aria-label="ホームラン・インパクトの遊び方">遊び方</a></div></article>
 <article class="card"><div class="theater-card-art"><img src="/thumbs/gunman-tile.webp?v=scene1" alt="" loading="lazy" decoding="async" width="640" height="360"></div><div class="details"><div class="tags"><small>アクション・反射神経</small></div><h3>早撃ちガンマン</h3><p>反射神経と心理戦。6モード＆オンライン決闘。</p><a class="play" href="/gunman.html">早撃ちガンマンで遊ぶ ↗</a><a class="card-guide" href="/guides/gunman/" aria-label="早撃ちガンマンの遊び方">遊び方</a></div></article>
 <article class="card" data-genre="ミニゲーム"><div class="theater-card-art"><img src="/thumbs/hanger-toss-tile.webp?v=scene1" alt="" loading="lazy" decoding="async" width="640" height="360"></div><div class="details"><div class="tags"><small>ミニゲーム</small></div><h3>HANGER TOSS</h3><p>スワイプでハンガーを投げ、ラックへ。全10レベルの3Dトリックショット。</p><a class="play" href="/hanger-toss/">HANGER TOSSで遊ぶ ↗</a><a class="card-guide" href="/guides/hanger-toss/" aria-label="HANGER TOSSの遊び方">遊び方</a></div></article>
 </section><p id="empty" hidden="">このジャンルにはまだ作品がありません。</p>
-<section id="guidePicks" aria-labelledby="picksTitle">
+<section id="guidePicks" tabindex="-1" aria-labelledby="picksTitle">
   <div class="picks-heading">
-    <h2 id="picksTitle">攻略のヒント</h2>
+    <h2 id="picksTitle">遊んで覚える攻略ガイド</h2>
     <a href="/games.html">全18作の遊び方<span aria-hidden="true"> →</span></a>
   </div>
   <div class="picks-grid">
-    <a href="/guides/bowling/#spares">
+    <a href="/guides/bowling/#practice">
       <svg viewBox="0 0 76 76" aria-hidden="true" focusable="false">
         <rect width="76" height="76" rx="16" fill="#142c73"/>
         <path d="M13 76L21 0H56L65 76" fill="#234598"/>
@@ -121,10 +122,10 @@ header{display:flex;align-items:center;gap:10px}.brand-mark{width:38px;height:38
       <div>
         <span>ポケット・ボウリング</span>
         <h3>右奥の10番だけ残ったら？</h3>
-        <p>中央から回転ゼロの直球で、右へ1.25°。スペア練習で球速と角度を試そう。</p>
+        <p>0.25°ずつ角度を変えて試投。球がピンに当たる瞬間をスローで見比べよう。</p>
       </div>
     </a>
-    <a href="/guides/crystal-pop/#swap">
+    <a href="/guides/crystal-pop/#practice">
       <svg viewBox="0 0 76 76" aria-hidden="true" focusable="false">
         <rect width="76" height="76" rx="16" fill="#332453"/>
         <path d="M21 15V62M38 15V62M55 15V62M6 38H70" stroke="#634a8b"/>
@@ -136,10 +137,10 @@ header{display:flex;align-items:center;gap:10px}.brand-mark{width:38px;height:38
       <div>
         <span>クリスタル・ポップ</span>
         <h3>1回の交換で4個そろえる</h3>
-        <p>同じ色の間に違う色が1個だけ。真下にあるピンクを上に動かすと、横一列に！</p>
+        <p>青い宝石を右と下に動かして、消える数の違いを確認。T字消しや宝箱にも挑戦。</p>
       </div>
     </a>
-    <a href="/guides/new-year-jump/#timing">
+    <a href="/guides/new-year-jump/#practice">
       <svg viewBox="0 0 76 76" aria-hidden="true" focusable="false">
         <rect width="76" height="76" rx="16" fill="#0d4749"/>
         <path d="M9 57H67" stroke="#8acfc5" stroke-width="2"/>
@@ -152,7 +153,56 @@ header{display:flex;align-items:center;gap:10px}.brand-mark{width:38px;height:38
       <div>
         <span>年越しジャンプ 2027</span>
         <h3>0時ちょうどを空中で迎える</h3>
-        <p>跳んでから着地まで0.6秒。頂点を狙うなら、年が変わる0.3秒前に踏み切ろう。</p>
+        <p>時計を見ながら3秒で練習。早すぎても遅すぎても、次の踏み切りを図で直せる。</p>
+      </div>
+    </a>
+    <a href="/guides/reversi/#practice">
+      <svg viewBox="0 0 76 76" aria-hidden="true" focusable="false">
+        <rect width="76" height="76" rx="16" fill="#0c5e49"/>
+        <path d="M8 8H68V68H8ZM28 8V68M48 8V68M8 28H68M8 48H68" stroke="#8ac2aa" fill="none"/>
+        <circle cx="18" cy="18" r="7" stroke="#ffdf57" fill="none" stroke-width="2.5" stroke-dasharray="5 2"/>
+        <circle cx="38" cy="38" r="8" fill="#101f25" stroke="#051c23"/>
+        <g fill="#fff9e8"><circle cx="58" cy="58" r="8"/><circle cx="58" cy="38" r="8"/></g>
+        <path d="M54 54L23.5 23.5" stroke="#ffe269" stroke-width="2.5" stroke-dasharray="4 4"/>
+      </svg>
+      <div>
+        <span>3Dリバーシ</span>
+        <h3>この一手で角を渡す？</h3>
+        <p>同じB2でも、2手進むと結果が変わる。白の次の一手まで盤に置いて比べよう。</p>
+      </div>
+    </a>
+    <a href="/guides/darts/#practice">
+      <svg viewBox="0 0 76 76" aria-hidden="true" focusable="false">
+        <rect width="76" height="76" rx="16" fill="#132b37"/>
+        <circle cx="38" cy="38" r="28" fill="#f8eacb"/>
+        <path d="M38 38L28 11.8A28 28 0 0 1 48 11.8ZM38 38L64.2 28A28 28 0 0 1 64.2 48ZM38 38L48 64.2A28 28 0 0 1 28 64.2ZM38 38L11.8 48A28 28 0 0 1 11.8 28Z" fill="#132b37"/>
+        <g fill="none" stroke-width="5">
+          <circle cx="38" cy="38" r="26" stroke="#37b792"/>
+          <circle cx="38" cy="38" r="15" stroke="#df5a50"/>
+        </g>
+        <circle cx="38" cy="38" r="5" fill="#e65748" stroke="#132b37" stroke-width="2"/>
+        <path d="M38 38L61 15" stroke="#effaff" stroke-width="3" stroke-linecap="round"/>
+        <path d="M53 23V15L66 5L65 16L55 24Z" fill="#ffe164"/>
+      </svg>
+      <div>
+        <span>FLIGHTLINE DARTS</span>
+        <h3>残り60点、どこを狙う？</h3>
+        <p>20と10の区画で3投を組み立てよう。同じ投げ方で上がれるルールが分かる。</p>
+      </div>
+    </a>
+    <a href="/guides/sector-02/#practice">
+      <svg viewBox="0 0 76 76" aria-hidden="true" focusable="false">
+        <rect width="76" height="76" rx="16" fill="#26213d"/>
+        <g fill="none" stroke="#dacef7" stroke-width="4.5" stroke-linecap="round">
+          <path d="M14 46V35a24 24 0 0 1 48 0V46"/>
+          <path d="M30 41V50M38 34V57M46 40V51" stroke="#ffe064"/>
+        </g>
+        <g fill="#b492f5"><rect x="10" y="35" width="13" height="24" rx="6"/><rect x="53" y="35" width="13" height="24" rx="6"/></g>
+      </svg>
+      <div>
+        <span>隔離区画 02</span>
+        <h3>足音は左？ それとも右？</h3>
+        <p>4種類の物音を聞き比べて、光を焚く方向とタイミングを判断。字幕でも試せる。</p>
       </div>
     </a>
   </div>
@@ -179,10 +229,10 @@ try {
 <script src="/home-dashboard.js?v=20261222"></script>
 <script src="/home-community.js?v=20261222"></script>
 <script src="/home-theme.js?v=20261222"></script>
-<script src="/home-catalog.js?v=play20261220"></script>
+<script src="/home-catalog.js?v=lesson1"></script>
 <script src="/home-theater.js?v=scene1"></script>
 <script src="/asobi-guides.js?v=20261222"></script>
-<script src="/home-play.js?v=20261222"></script>
-<script src="/home-library.js?v=20261222"></script>
+<script src="/home-play.js?v=lesson1"></script>
+<script src="/home-library.js?v=lesson1"></script>
 </body>
 </html>

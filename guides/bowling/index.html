@@ -4,14 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>ポケット・ボウリングの投げ方｜スペアの狙いとスコア計算｜asobiroom</title>
-  <meta name="description" content="スワイプでカーブをかけるコツと、ボタン投球で右奥の10番・左奥の7番を取る角度を紹介。ストライクやスペアの後に何点入るかも例で確かめられます。">
+  <meta name="description" content="ボタン投球の角度を0.25°ずつ変え、10番ピンを倒せる球筋をガイド上で試せます。3番と10番を一緒に倒す2通りの当て方、カーブのコツ、スコア計算も解説します。">
   <link rel="canonical" href="https://asobiroom.net/guides/bowling/">
   <link rel="icon" href="/icon-192.png">
   <link rel="stylesheet" href="/info.css?v=20261222">
+  <link rel="stylesheet" href="/guides/bowling/practice.css?v=practice1">
+  <link rel="modulepreload" href="/guides/bowling/throws.js?v=practice1">
+  <script type="module" src="/guides/bowling/practice.js?v=practice1"></script>
   <script defer src="/asobi-theme.js?v=20261117pocket"></script>
   <meta property="og:type" content="article">
   <meta property="og:title" content="ポケット・ボウリングの投げ方｜スペアの狙いとスコア計算｜asobiroom">
-  <meta property="og:description" content="スワイプでカーブをかけるコツと、ボタン投球で右奥の10番・左奥の7番を取る角度を紹介。ストライクやスペアの後に何点入るかも例で確かめられます。">
+  <meta property="og:description" content="ボタン投球の角度を0.25°ずつ変え、10番ピンを倒せる球筋をガイド上で試せます。3番と10番を一緒に倒す2通りの当て方、カーブのコツ、スコア計算も解説します。">
   <meta property="og:url" content="https://asobiroom.net/guides/bowling/">
   <meta property="og:site_name" content="asobiroom">
   <meta property="og:image" content="https://asobiroom.net/assets/home/bowling.webp">
@@ -23,7 +26,7 @@
       "@type": "Article",
       "headline": "ポケット・ボウリングの投げ方｜スペアの狙いとスコア計算",
       "inLanguage": "ja",
-      "description": "スワイプでカーブをかけるコツと、ボタン投球で右奥の10番・左奥の7番を取る角度を紹介。ストライクやスペアの後に何点入るかも例で確かめられます。",
+      "description": "ボタン投球の角度を0.25°ずつ変え、10番ピンを倒せる球筋をガイド上で試せます。3番と10番を一緒に倒す2通りの当て方、カーブのコツ、スコア計算も解説します。",
       "url": "https://asobiroom.net/guides/bowling/",
       "image": "https://asobiroom.net/assets/home/bowling.webp",
       "about": {
@@ -61,12 +64,107 @@
       <img src="/assets/home/bowling.webp" width="240" height="135" alt="" decoding="async" style="max-width:100%;height:auto;border-radius:12px">
     </div>
     <nav class="guide-index" aria-label="この記事の目次">
+      <a href="#practice">角度を試す</a>
       <a href="#roll">投球操作</a>
       <a href="#spares">スペア攻略</a>
       <a href="#pocket">ストライク</a>
       <a href="#score">得点計算</a>
       <a href="#match">対戦と記録</a>
     </nav>
+    <section class="content-card" id="practice">
+      <h2>10番ピンを狙う</h2>
+      <p>中央から0°と＋0.25°で投げた直球は、奥で約8cm離れます。10番を狙うなら何度？</p>
+      <p id="spareFallback">中央から13ポンドの球で、ハウス、バンパーなし、回転0%、球速7.4m/sのボタン投球を試しました。10番は＋1°、＋1.25°、＋1.5°で倒せます。＋0.75°ではピンの左を通過し、＋1.75°では右のガターへ落ちます。</p>
+      <div id="spareLab" hidden>
+        <div class="spare-racks" role="radiogroup" aria-label="残ったピン">
+          <input type="radio" name="spareRack" value="0" id="rack10" checked><label for="rack10">10番</label>
+          <input type="radio" name="spareRack" value="1" id="rack7"><label for="rack7">7番</label>
+          <input type="radio" name="spareRack" value="2" id="rack310"><label for="rack310">3・10番</label>
+          <input type="radio" name="spareRack" value="3" id="rack27"><label for="rack27">2・7番</label>
+        </div>
+        <div class="spare-view">
+          <svg id="spareDeck" role="img" viewBox="-762 -110 1524 1200" aria-label="奥のピンを真上から見た図">
+            <defs>
+              <pattern id="boards" patternUnits="userSpaceOnUse" width="135" height="1200">
+                <rect width="135" height="1200" fill="#e6b979"/>
+                <path fill="#f4d398" d="M0 0H27V1200H0ZM54 350H81V1200H54ZM108 0H135V470H108Z"/>
+                <path fill="#d7a866" d="M27 0H54V810H27ZM81 0H108V270H81ZM108 470H135V1200H108Z"/>
+                <path fill="none" stroke="#ad7f4c" stroke-width="1.8" d="M0 0V1200M27 0V1200M54 0V1200M81 0V1200M108 0V1200M0 597H27M27 810H54M54 350H81M81 270H108M108 470H135"/>
+              </pattern>
+              <linearGradient id="polish" x1="0" y1="0" x2="0" y2="1">
+                <stop stop-color="#b77434" stop-opacity=".44"/>
+                <stop offset=".3" stop-color="#ffeecc" stop-opacity=".4"/>
+                <stop offset=".52" stop-color="#fff2de" stop-opacity=".69"/>
+                <stop offset=".75" stop-color="#f7e3c7" stop-opacity=".22"/>
+                <stop offset="1" stop-color="#9d7546" stop-opacity=".36"/>
+              </linearGradient>
+              <linearGradient id="channel">
+                <stop stop-color="#4b698a"/><stop offset=".32" stop-color="#1b324b"/>
+                <stop offset=".58" stop-color="#0e2037"/><stop offset="1" stop-color="#344d69"/>
+              </linearGradient>
+              <radialGradient id="resin" cx=".33" cy=".24" r=".76">
+                <stop stop-color="#b4eeff"/><stop offset=".3" stop-color="#508ceb"/>
+                <stop offset=".71" stop-color="#21459e"/><stop offset="1" stop-color="#11244e"/>
+              </radialGradient>
+              <radialGradient id="enamel" cx=".36" cy=".27" r=".79">
+                <stop stop-color="#fff"/><stop offset=".6" stop-color="#fffdf6"/><stop offset="1" stop-color="#afbbcc"/>
+              </radialGradient>
+            </defs>
+            <rect x="-762" y="-110" width="1524" height="1200" fill="#112944"/>
+            <rect x="-762" y="-110" width="235" height="1200" fill="url(#channel)"/>
+            <rect x="527" y="-110" width="235" height="1200" fill="url(#channel)"/>
+            <path stroke="#61e2f3" stroke-width="8" d="M-736 -110V1090M736 -110V1090"/>
+            <rect x="-527" y="-110" width="1054" height="1200" fill="url(#boards)"/>
+            <rect x="-527" y="-110" width="1054" height="1200" fill="url(#polish)" stroke="#9b713e" stroke-width="4"/>
+            <g id="spareSpots"></g>
+            <polyline id="spareTrack" fill="none" stroke="#143c93" stroke-width="25"/>
+            <polyline id="sparePinTrack" fill="none" stroke="#a62024" stroke-dasharray="25 36" stroke-width="21" stroke-linecap="round"/>
+            <g id="spareBall">
+              <circle r="110" cy="10" fill="#170f20" opacity=".28"/>
+              <circle r="109" fill="url(#resin)" stroke="#16346c" stroke-width="3"/>
+              <path fill="#84caff" opacity=".46" d="M-106 4Q-81 -86 13 -55Q87 -34 88 58Q63 -37 4 -35Q-79 -58 -106 4"/>
+              <ellipse cx="-62" cy="-44" rx="33" ry="13" transform="rotate(-37 -62 -44)" fill="white" opacity=".64"/>
+              <g fill="#091e41" stroke="#7eb2fb" stroke-width="3">
+                <circle cx="-16" cy="-22" r="13"/><circle cx="27" cy="-35" r="13"/><circle cx="25" cy="28" r="16"/>
+              </g>
+            </g>
+            <g id="sparePins"></g>
+          </svg>
+          <div class="spare-caption">
+            <span>球</span>
+            <span id="spareLegend" hidden>ピン</span>
+            <button id="spareReplay" type="button" aria-controls="spareDeck">スロー再生</button>
+          </div>
+        </div>
+        <div class="spare-adjust">
+          <div class="spare-dial">
+            <button type="button" id="spareLeft" aria-label="0.25度左へ">← 左</button>
+            <label for="spareAim">方向<b id="spareDegrees">+0.75°</b></label>
+            <button type="button" id="spareRight" aria-label="0.25度右へ">右 →</button>
+          </div>
+          <div class="spare-scale">
+            <span id="spareMarks" aria-hidden="true"></span>
+            <input type="range" id="spareAim" aria-label="投球の方向" min="-2" max="2" step="0.25" value="0.75">
+          </div>
+          <div class="spare-verdict" role="status" aria-atomic="true">
+            <strong id="spareResult"></strong>
+            <p id="spareHint"></p>
+          </div>
+          <p class="note">本編の「ボタン投球」と同じ物理計算で、4配置・計68投を記録。立ち位置は中央、13ポンド、球速7.4m/s、回転0%、ハウス、バンパーなし。</p>
+        </div>
+      </div>
+      <details class="spare-notes">
+        <summary>3番と10番を一緒に倒すには？</summary>
+        <p>10番だけを狙うなら＋1.25°。そこに手前の3番が加わると、同じ角度では3番が残ります。中央から右へ、角度を変えて試した結果です。</p>
+        <dl class="info-facts">
+          <dt>＋0.25°</dt><dd>球が3番の左側に入り、飛んだ3番が10番に当たります。球は左へそれても2本とも倒せます。</dd>
+          <dt>＋0.50°</dt><dd>3番のほぼ正面です。球も3番も奥へ進み、右に離れた10番が残ります。</dd>
+          <dt>＋0.75°</dt><dd>球が3番の右側に当たって右へ流れ、そのまま10番に当たります。球だけで2本を倒すコースです。</dd>
+        </dl>
+      </details>
+      <p><a href="/bowling/">ボウリングを開いて「チャレンジ」を選ぶ</a></p>
+    </section>
+
     <section class="content-card" id="roll">
       <h2>スワイプとボタン投球の使い分け</h2>
       <p>「自由練習」では、倒し切るまで残ったピンに何度でも投げられます。まずは「立ち位置」を中央に合わせます。</p>
@@ -80,7 +178,7 @@
 
     <section class="content-card" id="spares">
       <h2>右奥の10番から、左奥の7番へ</h2>
-      <p>「チャレンジ」で「8段階スペア攻略」を選び、球を13ポンド、オイルをハウスにします。次の例はすべて中央から、回転0%、球速7.4m/sでのボタン投球です。「初期値」でこの立ち位置と球筋に戻せます。</p>
+      <p>「チャレンジ」で「8段階スペア攻略」を選び、球を13ポンド、オイルをハウスにします。「レーン設定」でバンパーをオフにしてください。次の例はすべて中央から、回転0%、球速7.4m/sでのボタン投球です。「初期値」でこの立ち位置と球筋に戻せます。</p>
       <ol>
         <li><strong>10番ピンだけ。</strong> 「方向」を＋1.25°にして投げます。プラスが右。外側のガターに落ちたら、角度を0.25°ずつ中央へ戻します。</li>
         <li><strong>7番ピンだけ。</strong> 今度は左奥なので、方向を−1.25°に。立ち位置を動かさず、左右の角度を入れ替えてみましょう。</li>

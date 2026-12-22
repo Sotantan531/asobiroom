@@ -28,8 +28,13 @@
         (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[x],
       );
   const actual = new Map([...shelf.querySelectorAll('[data-game]')].map((x) => [x.dataset.game, x]));
+  const profileLink = document.querySelector('.catalog-privacy-note a[href="/privacy-policy.html#profile"]');
+  if (profileLink) profileLink.href = '/#arcadeProfile';
   const games = c.games.filter((g) => actual.has(g.id));
   const spotlight = document.getElementById('guidePicks');
+  const exercises = new Set(
+    [...(spotlight?.querySelectorAll('.picks-grid a[href]') || [])].map((link) => link.getAttribute('href')),
+  );
   const allOriginal = [...main.children].filter((x) => x !== hub && x !== spotlight);
   const view = document.createElement('section');
   view.id = 'libView';
@@ -230,6 +235,7 @@
     actions: [$('.theater-profile'), $('#asobiMenuTrigger')],
     root: view,
     spotlight,
+    catalogHref: '/games.html',
     games,
     genre: genreLabel,
     sorts: { ...c.SORTS, name: '名前順' },
@@ -242,11 +248,13 @@
     toggle: c.toggleFavorite,
     navigate: setTab,
     details(g) {
+      const guide = actual.get(g.id)?.querySelector('.card-guide')?.getAttribute('href');
       const steps = window.AsobiGuides?.[g.id]?.[1];
       return {
         help: steps?.slice(0, 2).join(''),
         tip: steps?.[2],
-        guide: actual.get(g.id)?.querySelector('.card-guide')?.getAttribute('href'),
+        guide,
+        practice: exercises.has(guide + '#practice') ? guide + '#practice' : null,
         board: { bowling: 'bowling', 'homerun-impact': 'impact', 'zero-dive': 'zero' }[g.id],
       };
     },
@@ -297,12 +305,12 @@
   }
   function fromHash() {
     const h = location.hash.slice(1);
-    if (['homeGames', 'shelf', 'asobiCommunity', 'arcadeFeed'].includes(h)) ui.clearFilters();
+    if (['homeGames', 'shelf', 'asobiCommunity', 'arcadeFeed', 'guidePicks'].includes(h)) ui.clearFilters();
     if (h === 'library' || h === 'homeGames' || h === 'shelf') return toTab('library');
     if (h === 'favorites') return toTab('favorites');
     if (h === 'arcadeRankings') return toTab('ranking');
     if (h === 'arcadeProfile' || h === 'arcadeMissions' || h === 'arcadeAchievements') return toTab('profile', h);
-    if (h === 'asobiCommunity' || h === 'arcadeFeed') return toTab('home', h);
+    if (h === 'asobiCommunity' || h === 'arcadeFeed' || h === 'guidePicks') return toTab('home', h);
     return toTab('home');
   }
   function setTab(k) {

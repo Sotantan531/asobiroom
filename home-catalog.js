@@ -8,24 +8,24 @@
   const WEIGHTS = ['⚡ 超軽量', '⚙️ 標準', '🔥 3D・リッチ'];
   const SORTS = { popular: '人気順', favorites: 'お気に入り優先', recent: '最近遊んだ順', recommended: 'おすすめ順', newest: '新着順', light: '動作が軽い順', rich: 'リッチ・3D順', quick: 'サクッと遊べる順' };
   const games = [
-    { id: 'otoshidama-gacha', title: 'お年玉ガチャ', href: '/otoshidama-gacha/', genre: 'シミュレーション・その他', description: '正月の和室でポチ袋を開封。100種類の図鑑を集め、10連・100連を解放。無料・回数無制限。', weight: 2, oneHand: true, minutes: 1, timeLabel: '1回から自由に', publishedAt: '2026-12-10T08:38:21.523Z' },
-    { id: 'new-year-jump', title: '年越しジャンプ 2027', href: '/new-year-jump/', genre: 'アクション・反射神経', description: '時計が消えたら体内時計でジャンプ。10会場・称号図鑑・自己ベストに挑戦。', weight: 2, oneHand: true, minutes: 0.25, timeLabel: '約10〜17秒', publishedAt: '2026-12-10T16:00:00+09:00' },
-    { id: 'gravity-crash', title: 'GRAVITY CRASH', href: '/gravity-crash/', genre: 'スポーツ・体感', description: 'クラッシュくんを支えるブロックをDOWN。全40ステージ・1人称視点・オンライン対戦。', weight: 2, oneHand: false, minutes: 5, timeLabel: '約3〜10分', publishedAt: '2026-12-08T15:50:00+09:00' },
-    { id: 'shogi', title: '3D将棋', href: '/shogi/', genre: 'パズル・脳トレ', description: 'CPU20段階・同じ端末での2人対戦。木製3D盤で将棋を楽しもう。', weight: 2, oneHand: true, minutes: 20, timeLabel: '約10〜30分', publishedAt: '2026-12-08T01:04:00+09:00' },
-    { id: 'reversi', title: '3Dリバーシ', href: '/reversi/', genre: 'パズル・脳トレ', description: 'CPU20段階・2人対戦・オンラインマッチ。木製の3D盤で白黒の駆け引き。', weight: 2, oneHand: true, minutes: 8, timeLabel: '約5〜15分', publishedAt: '2026-12-08T00:00:00+09:00' },
-    { id: 'hanger-toss', title: 'HANGER TOSS', href: '/hanger-toss/', genre: 'スポーツ・体感', description: 'ハンガーをラックに掛ける全10レベルの3Dトリックショット。', weight: 2, oneHand: true, minutes: 2, timeLabel: '約1〜5分', publishedAt: '2026-12-07T09:29:00+09:00' },
-    { id: 'choice-ten', title: '2択ラッシュ', href: '/choice-ten/play.html', genre: 'パズル・脳トレ', description: '120秒で10問連続正解。23テーマ、難問は後回しでもOK。', weight: 0, oneHand: true, minutes: 2, timeLabel: '約120秒', publishedAt: '2026-11-29T00:00:00+09:00' },
-    { id: 'kyudo', title: '弓道 — 一射の間', href: '/kyudo.html', genre: 'スポーツ・体感', description: '矢摺籐で狙い、弓返りを見届ける。学校・神苑は2射場、アリーナは4射場。四射の矢所を比べる3D弓道。', weight: 2, oneHand: true, minutes: 3, timeLabel: '2射〜100射', publishedAt: '2026-11-18T23:00:00+09:00' },
-    { id: 'sector-02', title: '隔離区画 02｜呪われた屋敷', href: '/sector-02/', genre: 'アクション・反射神経', description: '左右の足音を聞き分け、光で化け物を追い返す。針を合わせて南京錠を開けよう。', weight: 2, oneHand: true, minutes: 3, timeLabel: '約2〜5分', publishedAt: '2026-11-18T04:15:00+09:00' },
-    { id: 'gunman', title: '早撃ちガンマン', href: '/gunman.html', genre: 'アクション・反射神経', description: '鐘が鳴るまで撃つな。6つの決闘モードとオンライン対戦で荒野の名手へ。', weight: 0, oneHand: true, minutes: 2, timeLabel: '約1〜3分', publishedAt: '2026-11-17T17:00:00+09:00' },
-    { id: 'homerun-impact', title: 'ホームラン・インパクト', href: '/homerun-impact.html', genre: 'スポーツ・体感', description: '狙って、離して、かっ飛ばす。4つの球種に挑む10球のホームラン競争。', weight: 2, oneHand: true, minutes: 3, timeLabel: '約3分', publishedAt: '2026-11-17T15:40:00+09:00' },
-    { id: 'zero-dive', title: '深海ゼロダイブ', href: '/zero-dive/', genre: 'パズル・脳トレ', description: '0の数を見極めて潜航。10問のクイズで深海の奥へ。', weight: 1, oneHand: true, minutes: 3, timeLabel: '約3〜5分', publishedAt: null },
-    { id: 'darts', title: 'FLIGHTLINE DARTS', href: '/darts/', genre: 'スポーツ・体感', description: '狙いを定めてスワイプ。多彩なルールでダーツ対戦。', weight: 1, oneHand: true, minutes: 5, timeLabel: '約5〜10分', publishedAt: null },
-    { id: 'dobon-quiz', title: 'ドボンクイズ', href: '/dobon-quiz/', genre: 'パズル・脳トレ', description: '制限時間は80秒。たった1つのドボンを避けよう。', weight: 0, oneHand: true, minutes: 80 / 60, timeLabel: '約80秒', publishedAt: null },
-    { id: 'sector-01', title: '隔離区画 01｜石像の庭園', href: '/sector-01/', genre: 'アクション・反射神経', description: '振り返れば、石像は止まる。夜の庭園から脱出せよ。', weight: 2, oneHand: false, minutes: 5, timeLabel: '約5〜10分', publishedAt: null },
-    { id: 'billiards', title: 'BILLIARDS CLUB', href: '/billiards/', genre: 'スポーツ・体感', description: '3Dの台で8ボールと9ボール。CPU・2人対戦に挑戦。', weight: 2, oneHand: false, minutes: 10, timeLabel: '約10〜15分', publishedAt: null },
-    { id: 'bowling', title: 'ポケット・ボウリング', href: '/bowling/', genre: 'スポーツ・体感', description: '重さと曲がりを操って投球。10フレームでストライクを狙おう。', weight: 2, oneHand: false, minutes: 5, timeLabel: '約5〜10分', publishedAt: null },
-    { id: 'crystal-pop', title: 'クリスタル・ポップ', href: '/crystal-pop/', genre: 'パズル・脳トレ', description: '宝石を3つつなぐパズル。ボムをミックスして大連鎖！', weight: 1, oneHand: true, minutes: 2, timeLabel: '約2〜5分', publishedAt: '2026-11-17T01:39:00+09:00' }
+    { id: 'otoshidama-gacha', title: 'お年玉ガチャ', href: '/otoshidama-gacha/', cue: 'ポチ袋で図鑑を埋める', genre: 'シミュレーション・その他', description: '正月の和室でポチ袋を開封。100種類の図鑑を集め、10連・100連を解放。無料・回数無制限。', weight: 2, oneHand: true, minutes: 1, timeLabel: '1回から自由に', publishedAt: '2026-12-10T08:38:21.523Z' },
+    { id: 'new-year-jump', title: '年越しジャンプ 2027', href: '/new-year-jump/', cue: '0時の瞬間に空中へ', genre: 'アクション・反射神経', description: '時計が消えたら体内時計でジャンプ。10会場・称号図鑑・自己ベストに挑戦。', weight: 2, oneHand: true, minutes: 0.25, timeLabel: '約10〜17秒', publishedAt: '2026-12-10T16:00:00+09:00' },
+    { id: 'gravity-crash', title: 'GRAVITY CRASH', href: '/gravity-crash/', cue: '倒さずに支柱を沈める', genre: 'スポーツ・体感', description: 'クラッシュくんを支えるブロックをDOWN。全40ステージ・1人称視点・オンライン対戦。', weight: 2, oneHand: false, minutes: 5, timeLabel: '約3〜10分', publishedAt: '2026-12-08T15:50:00+09:00' },
+    { id: 'shogi', title: '3D将棋', href: '/shogi/', cue: '持ち駒で王を追い詰める', genre: 'パズル・脳トレ', description: 'CPU20段階・同じ端末での2人対戦。木製3D盤で将棋を楽しもう。', weight: 2, oneHand: true, minutes: 20, timeLabel: '約10〜30分', publishedAt: '2026-12-08T01:04:00+09:00' },
+    { id: 'reversi', title: '3Dリバーシ', href: '/reversi/', cue: '石を挟んで角を守る', genre: 'パズル・脳トレ', description: 'CPU20段階・2人対戦・オンラインマッチ。木製の3D盤で白黒の駆け引き。', weight: 2, oneHand: true, minutes: 8, timeLabel: '約5〜15分', publishedAt: '2026-12-08T00:00:00+09:00' },
+    { id: 'hanger-toss', title: 'HANGER TOSS', href: '/hanger-toss/', cue: '投げてラックに掛ける', genre: 'スポーツ・体感', description: 'ハンガーをラックに掛ける全10レベルの3Dトリックショット。', weight: 2, oneHand: true, minutes: 2, timeLabel: '約1〜5分', publishedAt: '2026-12-07T09:29:00+09:00' },
+    { id: 'choice-ten', title: '2択ラッシュ', href: '/choice-ten/play.html', cue: '120秒で10問突破', genre: 'パズル・脳トレ', description: '120秒で10問連続正解。23テーマ、難問は後回しでもOK。', weight: 0, oneHand: true, minutes: 2, timeLabel: '約120秒', publishedAt: '2026-11-29T00:00:00+09:00' },
+    { id: 'kyudo', title: '弓道 — 一射の間', href: '/kyudo.html', cue: '四射で的の中心を狙う', genre: 'スポーツ・体感', description: '矢摺籐で狙い、弓返りを見届ける。学校・神苑は2射場、アリーナは4射場。四射の矢所を比べる3D弓道。', weight: 2, oneHand: true, minutes: 3, timeLabel: '2射〜100射', publishedAt: '2026-11-18T23:00:00+09:00' },
+    { id: 'sector-02', title: '隔離区画 02｜呪われた屋敷', href: '/sector-02/', cue: '足音を聞き分けて脱出', genre: 'アクション・反射神経', description: '左右の足音を聞き分け、光で化け物を追い返す。針を合わせて南京錠を開けよう。', weight: 2, oneHand: true, minutes: 3, timeLabel: '約2〜5分', publishedAt: '2026-11-18T04:15:00+09:00' },
+    { id: 'gunman', title: '早撃ちガンマン', href: '/gunman.html', cue: '合図が出たら早撃ち', genre: 'アクション・反射神経', description: '鐘が鳴るまで撃つな。6つの決闘モードとオンライン対戦で荒野の名手へ。', weight: 0, oneHand: true, minutes: 2, timeLabel: '約1〜3分', publishedAt: '2026-11-17T17:00:00+09:00' },
+    { id: 'homerun-impact', title: 'ホームラン・インパクト', href: '/homerun-impact.html', cue: '10球で何本打てる？', genre: 'スポーツ・体感', description: '狙って、離して、かっ飛ばす。4つの球種に挑む10球のホームラン競争。', weight: 2, oneHand: true, minutes: 3, timeLabel: '約3分', publishedAt: '2026-11-17T15:40:00+09:00' },
+    { id: 'zero-dive', title: '深海ゼロダイブ', href: '/zero-dive/', cue: '答えの0はいくつ？', genre: 'パズル・脳トレ', description: '0の数を見極めて潜航。10問のクイズで深海の奥へ。', weight: 1, oneHand: true, minutes: 3, timeLabel: '約3〜5分', publishedAt: null },
+    { id: 'darts', title: 'FLIGHTLINE DARTS', href: '/darts/', cue: '持ち点をぴったり0に', genre: 'スポーツ・体感', description: '狙いを定めてスワイプ。多彩なルールでダーツ対戦。', weight: 1, oneHand: true, minutes: 5, timeLabel: '約5〜10分', publishedAt: null },
+    { id: 'dobon-quiz', title: 'ドボンクイズ', href: '/dobon-quiz/', cue: '11個の中にハズレ1つ', genre: 'パズル・脳トレ', description: '制限時間は80秒。たった1つのドボンを避けよう。', weight: 0, oneHand: true, minutes: 80 / 60, timeLabel: '約80秒', publishedAt: null },
+    { id: 'sector-01', title: '隔離区画 01｜石像の庭園', href: '/sector-01/', cue: '振り返って石像を止める', genre: 'アクション・反射神経', description: '振り返れば、石像は止まる。夜の庭園から脱出せよ。', weight: 2, oneHand: false, minutes: 5, timeLabel: '約5〜10分', publishedAt: null },
+    { id: 'billiards', title: 'BILLIARDS CLUB', href: '/billiards/', cue: '8番を最後に落とせ', genre: 'スポーツ・体感', description: '3Dの台で8ボールと9ボール。CPU・2人対戦に挑戦。', weight: 2, oneHand: false, minutes: 10, timeLabel: '約10〜15分', publishedAt: null },
+    { id: 'bowling', title: 'ポケット・ボウリング', href: '/bowling/', cue: '指で曲げてストライク', genre: 'スポーツ・体感', description: '重さと曲がりを操って投球。10フレームでストライクを狙おう。', weight: 2, oneHand: false, minutes: 5, timeLabel: '約5〜10分', publishedAt: null },
+    { id: 'crystal-pop', title: 'クリスタル・ポップ', href: '/crystal-pop/', cue: '宝石を並べて連鎖を狙う', genre: 'パズル・脳トレ', description: '宝石を3つつなぐパズル。ボムをミックスして大連鎖！', weight: 1, oneHand: true, minutes: 2, timeLabel: '約2〜5分', publishedAt: '2026-11-17T01:39:00+09:00' }
   ].map((game, recommended) => Object.freeze({ ...game, recommended }));
   function publishedTime(game) {
     const time = Date.parse(game.publishedAt);
@@ -55,7 +55,7 @@
   }
   function matchesSearch(game, query) {
     const words = normalizeSearch(query).split(/\s+/).filter(Boolean);
-    const haystack = normalizeSearch([game.title,game.id,game.genre,game.description,SEARCH_ALIASES[game.id]].filter(Boolean).join(' '));
+    const haystack = normalizeSearch([game.title,game.id,game.genre,game.description,game.cue,SEARCH_ALIASES[game.id]].filter(Boolean).join(' '));
     return words.every(word=>haystack.includes(word));
   }
   function selectGames(items, state) {

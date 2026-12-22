@@ -4,15 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>年越しジャンプ 2027の遊び方とタイミングの合わせ方｜asobiroom</title>
-  <meta name="description" content="時計が消えたら、何秒前に跳ぶ？ 年越しジャンプ 2027で空中のまま新年を迎えるコツと、結果の曲線からタイミングを直す方法を紹介します。">
+  <meta name="description" content="年越しジャンプ 2027の時計を見ながら3秒で踏み切りを練習。本編と同じ判定で、次に押すタイミングと0時の高さを確かめられます。">
   <link rel="canonical" href="https://asobiroom.net/guides/new-year-jump/">
   <link rel="icon" href="/icon-192.png">
   <link rel="stylesheet" href="/info.css?v=20261222">
+  <link rel="stylesheet" href="practice.css?v=practice1">
+  <script type="module" src="practice.js?v=practice1"></script>
   <script defer src="/asobi-theme.js?v=20261117pocket"></script>
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="asobiroom">
   <meta property="og:title" content="年越しジャンプ 2027の遊び方とタイミングの合わせ方｜asobiroom">
-  <meta property="og:description" content="時計が消えたら、何秒前に跳ぶ？ 年越しジャンプ 2027で空中のまま新年を迎えるコツと、結果の曲線からタイミングを直す方法を紹介します。">
+  <meta property="og:description" content="年越しジャンプ 2027の時計を見ながら3秒で踏み切りを練習。本編と同じ判定で、次に押すタイミングと0時の高さを確かめられます。">
   <meta property="og:url" content="https://asobiroom.net/guides/new-year-jump/">
   <meta property="og:image" content="https://asobiroom.net/thumbs/new-year-jump-tile.webp">
   <meta property="og:image:alt" content="年越しジャンプ 2027のカバー">
@@ -23,7 +25,7 @@
       "@type": "Article",
       "headline": "年越しジャンプ 2027の遊び方とタイミングの合わせ方",
       "inLanguage": "ja",
-      "description": "時計が消えたら、何秒前に跳ぶ？ 年越しジャンプ 2027で空中のまま新年を迎えるコツと、結果の曲線からタイミングを直す方法を紹介します。",
+      "description": "年越しジャンプ 2027の時計を見ながら3秒で踏み切りを練習。本編と同じ判定で、次に押すタイミングと0時の高さを確かめられます。",
       "url": "https://asobiroom.net/guides/new-year-jump/",
       "image": "https://asobiroom.net/thumbs/new-year-jump-tile.webp",
       "about": {
@@ -62,7 +64,7 @@
     </div>
     <nav class="guide-index" aria-label="この記事の目次">
       <a href="#clock">数え方</a>
-      <a href="#timing">跳ぶ瞬間</a>
+      <a href="#practice">3秒で練習</a>
       <a href="#replay">結果の見方</a>
     </nav>
     <section class="content-card" id="clock">
@@ -71,25 +73,55 @@
       <p>時計の秒が切り替わるたびに、声に出して「54、55、56……」と読んでみてください。時計が薄くなってもその調子を保ち、「59」と数えてから次の「0」を言う少し前に、画面の<strong>JUMP</strong>かPCのスペースキーを押します。押した瞬間に跳び始めます。</p>
     </section>
 
-    <section class="content-card" id="timing">
-      <h2>狙いは0時の0.300秒前</h2>
-      <p>ジャンプしてから着地するまでは0.600秒。ちょうど半分の0.300秒で頂点に届きます。つまり、理想の踏み切りは<strong>23時59分59.700秒</strong>です。</p>
-      <figure style="margin:1em 0">
-        <svg viewBox="0 0 356 146" role="img" aria-label="理想のジャンプ。0時の0.3秒前に跳び、0時に頂点、0時の0.3秒後に着地。" style="display:block;width:100%;max-width:500px;height:auto;margin:auto">
-          <rect width="356" height="146" rx="12" fill="var(--info-soft)"/>
-          <path d="M24 100H332M178 38V100" stroke="var(--info-sub)" stroke-dasharray="4 4"/>
-          <path d="M42 100Q178 -24 314 100" fill="none" stroke="var(--info-text)" stroke-width="3"/>
-          <g fill="var(--info-yellow)" stroke="var(--info-navy)" stroke-width="2">
-            <circle cx="42" cy="100" r="5"/><circle cx="178" cy="38" r="7"/><circle cx="314" cy="100" r="5"/>
-          </g>
-          <g text-anchor="middle" font-size="14" fill="var(--info-text)" font-weight="bold">
-            <text x="178" y="22">頂点</text>
-            <text x="49" y="79">跳ぶ</text><text x="307" y="79">着地</text>
-            <text x="49" y="126">0.3秒前</text><text x="178" y="126">0時</text><text x="307" y="126">0.3秒後</text>
-          </g>
-        </svg>
-      </figure>
-      <p>0時ぴったりにボタンを押すと、まだ地面にいます。反対に0.600秒前に押すと、ちょうど着地したところ。この両端の間に跳ぶのが成功の条件です。</p>
+    <section class="content-card" id="practice">
+      <h2 id="timing">年越しまでの3秒を練習</h2>
+      <p>跳んでから着地するまで0.600秒。半分の0.300秒で頂点に届きます。0時に一番高くなるように、<strong>23時59分59.700秒</strong>を狙ってみましょう。</p>
+      <div class="jump-demo">
+        <div class="jump-readout" hidden>
+          <span>踏み切り</span><b>23:59:59.700</b>
+        </div>
+        <figure>
+          <svg viewBox="0 0 340 142" role="img" aria-label="理想のジャンプ。0時の0.3秒前に跳び、0時に頂点、0時の0.3秒後に着地。">
+            <defs>
+              <linearGradient id="jumpFill" x1="0" y1="0" x2="0" y2="1">
+                <stop stop-color="#45e2d2" stop-opacity=".34"/>
+                <stop offset="1" stop-color="#248797" stop-opacity=".05"/>
+              </linearGradient>
+            </defs>
+            <path d="M14 108H326M170 34V108" stroke="#92b8d1" stroke-opacity=".7" stroke-dasharray="4 4"/>
+            <path d="M44 108Q170 -40 296 108Z" fill="url(#jumpFill)"/>
+            <path d="M44 108Q170 -40 296 108" fill="none" stroke="#69eade" stroke-width="3"/>
+            <g fill="#c9f8ff">
+              <circle cx="44" cy="108" r="4"/><circle cx="170" cy="34" r="4"/><circle cx="296" cy="108" r="4"/>
+            </g>
+            <g font-size="13" text-anchor="middle" fill="#d0e5f1" font-weight="bold">
+              <text x="170" y="20">頂点</text>
+              <text x="44" y="132">踏み切り</text>
+              <text x="296" y="132">着地</text>
+            </g>
+            <g class="jump-point" transform="translate(170,34)">
+              <circle r="13" fill="#ffd64c" opacity=".19"/>
+              <circle r="7" fill="#ffe245" stroke="#052638" stroke-width="2"/>
+            </g>
+          </svg>
+          <figcaption>黄色い点が0時の位置です。</figcaption>
+        </figure>
+        <div class="jump-panel" hidden>
+          <div class="jump-output" role="status" aria-atomic="true"></div>
+          <div class="jump-examples" role="group" aria-label="踏み切りの例を見る">
+            <button type="button" value="-500">0.5秒前</button>
+            <button type="button" value="-300">0.3秒前</button>
+            <button type="button" value="-100">0.1秒前</button>
+            <button type="button" value="0">0時</button>
+          </div>
+          <button type="button" class="jump-start">3秒で練習</button>
+          <button type="button" class="jump-now" hidden>JUMP</button>
+          <button type="button" class="jump-cancel" hidden>練習を中止</button>
+          <p class="jump-help">ここでは時計が消えません。JUMPを押すか、スペースキーで跳べます。練習の結果は記録に残りません。</p>
+        </div>
+      </div>
+      <p>0時ぴったりに押すと、まだ地面にいます。反対に0.600秒前に押すと、ちょうど着地したところ。この両端の間に跳ぶのが成功の条件です。</p>
+      <p><a class="button" href="/new-year-jump/">時計が消える本編で遊ぶ</a></p>
     </section>
 
     <section class="content-card" id="replay">

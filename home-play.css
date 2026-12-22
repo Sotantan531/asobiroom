@@ -569,6 +569,35 @@ html[data-play-home] body > header.ap-header {
   gap: 14px;
   line-height: 1;
 }
+.ap-topic {
+  color: inherit;
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  text-decoration: none;
+}
+.ap-topic .ap-icon { width: 1.15em; height: 1.15em; }
+.ap-topic strong { margin-right: .35em; }
+.ap-copy .ap-topic { color: white; min-height: 38px; margin-block: -7px; }
+.ap-copy .ap-topic :is(strong, .ap-icon:first-child) { color: #ffe541; }
+.ap-topic:hover { text-decoration: underline; text-underline-offset: 4px; }
+.ap-pocket-tip { display: none; }
+@media (max-width: 665px) and (min-height: 520px) {
+  .ap-feature:not([hidden]) + .ap-pocket-tip:not(:empty) {
+    display: block;
+    margin: -10px 0 10px;
+  }
+  .ap-pocket-tip .ap-topic {
+    display: flex;
+    padding: 0 4px;
+    min-height: 44px;
+    color: var(--ap-ink);
+    font-size: 14px;
+    font-weight: 750;
+  }
+  .ap-pocket-tip :is(strong, .ap-icon) { color: var(--ap-brand); }
+  .ap-pocket-tip .ap-icon:last-child { margin-left: auto; }
+}
 .ap-copy .ap-cta {
   margin-top: 28px;
 }
@@ -912,10 +941,10 @@ html[data-play-home] body > header.ap-header {
 }
 .ap-card .ap-caption {
   width: 100%;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
-  gap: 6px;
+  gap: 3px 6px;
   min-height: 40px;
   border-radius: 8px;
   color: var(--ap-faint);
@@ -923,6 +952,17 @@ html[data-play-home] body > header.ap-header {
   line-height: 1.4;
   padding: 6px 2px 4px;
   white-space: nowrap;
+}
+.ap-cue {
+  grid-column: 1 / -1;
+  color: var(--ap-ink);
+  font-size: clamp(12px, 7.7cqw, 15px);
+  font-weight: 750;
+  letter-spacing: -.025em;
+  line-height: 1.5;
+  text-align: left;
+  white-space: normal;
+  text-wrap: balance;
 }
 .ap-card-meta,
 .ap-about,
@@ -969,7 +1009,7 @@ html[data-play-home] body > header.ap-header {
   }
 }
 @container (max-width:196px) {
-  .ap-caption:has(.ap-count:not(:empty)) .ap-about span {
+  .ap-card-meta:has(.ap-count:not(:empty)) > span:first-child {
     display: none;
   }
   .ap-about .ap-icon {
@@ -1171,6 +1211,9 @@ dialog.ap-detail {
   color: var(--ap-brand);
   font-size: 13px;
   font-weight: 700;
+}
+.ap-links a.ap-practice {
+  font-weight: 800;
 }
 .ap-links .ap-icon {
   width: 14px;
@@ -1462,6 +1505,9 @@ dialog.ap-detail {
     padding: 3px max(6px, env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom))
       max(6px, env(safe-area-inset-left));
     box-shadow: 0 -5px 18px #00000004;
+  }
+  .ap-tabs.has-guides {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
   .ap-tabs a,
   .ap-tabs a[data-lib-tab='profile'] {
@@ -2096,6 +2142,7 @@ dialog.ap-detail {
 }
 @media (max-width: 860px) {
   #guidePicks { margin-top: 18px; }
+  #guidePicks .picks-heading { gap: 4px; flex-wrap: wrap; }
   #guidePicks .picks-grid { grid-template-columns: 1fr; gap: 9px; }
   #guidePicks .picks-grid a { padding: 14px; gap: 13px; align-items: center; }
   #guidePicks h3 { font-size: 15px; margin: 2px 0; }
@@ -2104,7 +2151,30 @@ dialog.ap-detail {
 @media (max-width: 360px) {
   #guidePicks .picks-grid a { padding: 12px; gap: 10px; }
   #guidePicks svg { width: 40px; }
+  #guidePicks h2 { font-size: 16px; }
 }
 #shelf .card .details .card-guide { display: inline-flex; align-items: center; min-height: 44px; }
 #shelf .card img { object-fit: cover; }
 main > .fallback-links a { display:inline-flex; align-items:center; min-height:44px; padding:0 10px; color:inherit; }
+/* When scripting is unavailable the written guides are still useful. */
+@media (scripting: none) {
+  [data-home-theater] { color-scheme: light; }
+  [data-home-theater] .hero { padding: 14px 18px; }
+  [data-home-theater] .hero-mark { width: 54px; }
+  [data-home-theater] main > h2 { margin: 18px 0 8px; font-size: 21px; }
+  [data-home-theater] .catalog-privacy-note { margin: 8px 0; }
+  [data-home-theater] .catalog-privacy-note a { color: #284b88; }
+  .guide-notice { font-size: 14px; line-height: 1.65; margin: 6px 0 12px; }
+  main > .fallback-links { display: flex; flex-wrap: wrap; gap: 6px; }
+  main > .fallback-links a { background: #fff; border: 1px solid #d8e0eb; border-radius: 10px; font-size: 13px; font-weight: 700; text-decoration: none; }
+  [data-home-theater] #shelf .card .details .card-guide {
+    margin: 6px 0 0;
+    align-self: stretch;
+    justify-content: center;
+    background: #ffe049;
+    color: #172234;
+    text-decoration: none;
+    border-radius: 10px;
+  }
+  main > .fallback-links a:hover, #shelf .card .details .card-guide:hover { text-decoration: underline; }
+}

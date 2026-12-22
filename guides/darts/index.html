@@ -4,14 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>ダーツの投げ方と得点｜カウントアップの練習と01の上がり方｜asobiroom</title>
-  <meta name="description" content="FLIGHTLINE DARTSでブルを狙う3投の練習、ダブルとトリプルの見分け方、01で残り60点を上がる手順とバーストの例を紹介します。">
+  <meta name="description" content="FLIGHTLINE DARTSで残り60点から3投を試し、同じ投げ方で上がれるルールを比較。ブルを狙う操作、ダブルとトリプルの見分け方、クリケットの加点方法も解説します。">
   <link rel="canonical" href="https://asobiroom.net/guides/darts/">
   <link rel="icon" href="/icon-192.png">
   <link rel="stylesheet" href="/info.css?v=20261222">
+  <link rel="stylesheet" href="practice.css?v=practice1">
+  <script defer src="/darts/modes.js?v=20261220"></script>
+  <script defer src="practice.js?v=practice1"></script>
   <script defer src="/asobi-theme.js?v=20261117pocket"></script>
   <meta property="og:type" content="article">
   <meta property="og:title" content="ダーツの投げ方と得点｜カウントアップの練習と01の上がり方｜asobiroom">
-  <meta property="og:description" content="FLIGHTLINE DARTSでブルを狙う3投の練習、ダブルとトリプルの見分け方、01で残り60点を上がる手順とバーストの例を紹介します。">
+  <meta property="og:description" content="FLIGHTLINE DARTSで残り60点から3投を試し、同じ投げ方で上がれるルールを比較。ブルを狙う操作、ダブルとトリプルの見分け方、クリケットの加点方法も解説します。">
   <meta property="og:url" content="https://asobiroom.net/guides/darts/">
   <meta property="og:site_name" content="asobiroom">
   <meta property="og:image" content="https://asobiroom.net/thumbs/darts-tile.webp">
@@ -23,7 +26,7 @@
       "@type": "Article",
       "headline": "ダーツの投げ方と得点｜カウントアップの練習と01の上がり方",
       "inLanguage": "ja",
-      "description": "FLIGHTLINE DARTSでブルを狙う3投の練習、ダブルとトリプルの見分け方、01で残り60点を上がる手順とバーストの例を紹介します。",
+      "description": "FLIGHTLINE DARTSで残り60点から3投を試し、同じ投げ方で上がれるルールを比較。ブルを狙う操作、ダブルとトリプルの見分け方、クリケットの加点方法も解説します。",
       "url": "https://asobiroom.net/guides/darts/",
       "image": "https://asobiroom.net/thumbs/darts-tile.webp",
       "about": {
@@ -63,7 +66,8 @@
     <nav class="guide-index" aria-label="この記事の目次">
       <a href="#throw">ブルを狙う</a>
       <a href="#board">得点の読み方</a>
-      <a href="#out">残り60点</a>
+      <a href="#out">01のルール</a>
+      <a href="#practice">残り60点を試す</a>
       <a href="#cricket">クリケット</a>
     </nav>
     <section class="content-card" id="throw">
@@ -98,9 +102,52 @@
         <li><strong>マスターアウト</strong>の最後はダブル、トリプル、ブルのいずれか。こちらもトリプル20で上がれます。</li>
         <li><strong>ダブルアウト</strong>の最後はダブルかインブルです。1本目で広いシングル20に入れ、残り40点をダブル20で仕留めましょう。</li>
       </ul>
-      <h3>ダブル20の内側に外れたら</h3>
-      <p>2本目がシングル20でも残りは20点。3本目の狙いをダブル10へ変えられます。ここでシングル20をもう一度取ると、ダブルで終われず「BUST」。<strong>ターン開始時の60点に戻ります。</strong></p>
       <p>残りを超えた場合もバーストです。ダブルアウトとマスターアウトでは1点を残してもバースト。上がれる組み合わせがあるときは、次の候補が盤上で水色に光ります。</p>
+    </section>
+
+    <section class="content-card" id="practice">
+      <h2>残り60点。どのルールで上がれる？</h2>
+      <p>同じ盤面で3つの上がり方を比べましょう。使うのは盤の真上の「20」と、右下にある「10」の区画だけです。Sはシングル、Dはダブル、Tはトリプルです。</p>
+      <div class="out-lab" hidden>
+        <div class="out-header">
+          <strong>01<span>残り60点から</span></strong>
+          <ol aria-label="選んだ区画" class="out-log">
+            <li>1投目</li><li>2投目</li><li>3投目</li>
+          </ol>
+        </div>
+        <div class="out-targets" role="group" aria-label="刺さる区画を選ぶ">
+          <button type="button" value="S20">S20<span>20点</span></button>
+          <button type="button" value="D20">D20<span>40点</span></button>
+          <button type="button" value="T20">T20<span>60点</span></button>
+          <button type="button" value="S10">S10<span>10点</span></button>
+          <button type="button" value="D10">D10<span>20点</span></button>
+          <button type="button" value="T10">T10<span>30点</span></button>
+        </div>
+        <div class="out-comparison" role="status" aria-atomic="true">
+          <dl>
+            <div><dt>オープンアウト</dt><dd data-out="open">残り60点</dd></div>
+            <div><dt>マスターアウト</dt><dd data-out="master">残り60点</dd></div>
+            <div><dt>ダブルアウト</dt><dd data-out="double">残り60点</dd></div>
+          </dl>
+          <p></p>
+        </div>
+        <div class="out-edit">
+          <button type="button" class="out-undo">1本戻す</button>
+          <button type="button" class="out-reset">最初から</button>
+        </div>
+      </div>
+      <h3>20点を取るなら、S20とD10のどちら？</h3>
+      <p>最初に<strong>D20</strong>を取ると、60 − 40 で残り20点。次の1本はどちらを選んでも20点ですが、最後の区画が違います。</p>
+      <ul>
+        <li><strong>D20 → S20</strong> なら、上がれるのはオープンアウトだけ。マスターとダブルはシングルで終われず、ターン開始時の60点に戻ります。</li>
+        <li><strong>D20 → D10</strong> なら、最後がダブルなので3つとも成功。20の外側の細い輪から、10の外側の細い輪へ狙いを移します。</li>
+      </ul>
+      <p>1投目をS20にすると、残り40点をD20で上がれます。もし内側のS20に外しても、まだ1本残っています。どの区画なら3つとも成功するでしょうか。</p>
+      <details>
+        <summary>最後の1本を確認する</summary>
+        <p>S20 → S20 の後は残り20点。狙うのはD10です。1本目のS20は幅の広い区画なので、最初から細いダブルを狙うのが苦手なときにも使えます。</p>
+      </details>
+      <p><a class="button" href="/darts/">ダーツで試す</a>　<a href="#board">盤の読み方</a></p>
     </section>
 
     <section class="content-card" id="cricket">

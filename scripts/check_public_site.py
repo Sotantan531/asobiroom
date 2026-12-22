@@ -158,6 +158,7 @@ def check(root, built):
     cards = re.findall(r"\{ id: '([^']+)', title: '[^']+', href: '([^']+)'", (root / "home-catalog.js").read_text())
     if not cards or len(cards) != len(set(item[0] for item in cards)):
         issues.append("Game registry empty or has duplicate IDs")
+    practices = set()
     for game, play in cards:
         guide = "/choice-ten/" if game == "choice-ten" else f"/guides/{game}/"
         for source in (home, catalog):
@@ -165,11 +166,34 @@ def check(root, built):
                 issues.append(f"{source.title}: missing play or guide link for {game}")
         if ORIGIN + guide not in public or ORIGIN + guide not in pages or play not in pages[ORIGIN + guide].refs:
             issues.append(f"{guide}: guide must link to the game and be in sitemap")
+        # Ordinary articles may also use #practice for written advice. A local
+        # practice module marks an interactive lesson in the public catalog.
+        script = root / guide.lstrip("/") / "practice.js"
+        lesson = pages.get(ORIGIN + guide)
+        if not lesson or not script.is_file():
+            continue
+        practices.add(guide + "#practice")
+        paths = {urlsplit(urljoin(guide, ref)).path for ref in lesson.refs}
+        if ("practice" not in lesson.ids or "#practice" not in lesson.refs
+                or not {guide + "practice.js", guide + "practice.css"} <= paths):
+            issues.append(f"{guide}: check practice navigation, script and style")
+
+        # An import can fail while the article, CSS and script all return 200.
+        for ref in re.findall(r"""\bfrom\s+['"]([^'"]+)['"]""", script.read_text(encoding="utf-8")):
+            module = urlsplit(urljoin(ORIGIN + guide, ref))
+            if module.hostname != urlsplit(ORIGIN).hostname or not (root / module.path.lstrip("/")).is_file():
+                issues.append(f"{guide}: missing local practice dependency {ref}")
+    for source in (home, catalog):
+        linked = {ref for ref in source.refs if ref.startswith("/guides/") and ref.endswith("/#practice")}
+        if linked != practices:
+            issues.append(f"{source.title}: practice links differ from guides: {sorted(linked ^ practices)}")
+
     sw = (root / "service-worker.js").read_text()
-    for script in home.tags["script"] + home.tags["link"]:
-        ref = script.get("src") or (script.get("href") if script.get("rel") == "stylesheet" else "")
-        if ref and ref.startswith("/") and repr(ref) not in sw:
-            issues.append(f"Missing versioned home asset in service worker: {ref}")
+    for source in (home, catalog):
+        for script in source.tags["script"] + source.tags["link"]:
+            ref = script.get("src") or (script.get("href") if script.get("rel") == "stylesheet" else "")
+            if ref and ref.startswith("/") and repr(ref) not in sw:
+                issues.append(f"Missing versioned asset in service worker: {ref}")
     if built:
         for path in ("ops", "scripts", "dev", "AGENTS.md", "AGENTS.html", "gunman-worker.mjs"):
             if (root / path).exists():
@@ -177,7 +201,7 @@ def check(root, built):
         for ext in ("*.mjs", "*.cjs", "*.sql"):
             if any(root.rglob(ext)):
                 issues.append(f"Internal file in Pages build: {ext}")
-    print(f"Checked {len(pages)} pages, {len(public)} sitemap URLs, {len(cards)} games, "
+    print(f"Checked {len(pages)} pages, {len(public)} sitemap URLs, {len(cards)} games, {len(practices)} practices, "
           f"{len(targets)} distinct local targets and the home AdSense ID.")
     for issue in issues:
         print(issue, file=sys.stderr)

@@ -4,15 +4,20 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>クリスタル・ポップの遊び方｜宝箱の落とし方とボムの作り方｜asobiroom</title>
-  <meta name="description" content="クリスタル・ポップの交換を図解。EASYで宝箱を落として手数を増やす方法、ボムの組み合わせ、氷や鎖が残ったときの消し方を紹介します。">
+  <meta name="description" content="クリスタル・ポップの宝石を実際に動かせる練習問題が3問。4個消しとT字消しの違い、宝箱を落とす一手を試せます。氷や鎖の消し方、難易度別のクリア条件も紹介。">
   <link rel="canonical" href="https://asobiroom.net/guides/crystal-pop/">
   <link rel="icon" href="/icon-192.png">
   <link rel="stylesheet" href="/info.css?v=20261222">
+  <link rel="stylesheet" href="/guides/crystal-pop/practice.css?v=practice1">
   <script defer src="/asobi-theme.js?v=20261117pocket"></script>
+  <script defer src="/crystal-pop/engine.js?v=2701afd3a2b0"></script>
+  <script defer src="/crystal-pop/art.js?v=prism1"></script>
+  <script defer src="/crystal-pop/sound.js?v=prism1"></script>
+  <script defer src="/guides/crystal-pop/practice.js?v=practice1"></script>
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="asobiroom">
   <meta property="og:title" content="クリスタル・ポップの遊び方｜宝箱の落とし方とボムの作り方｜asobiroom">
-  <meta property="og:description" content="クリスタル・ポップの交換を図解。EASYで宝箱を落として手数を増やす方法、ボムの組み合わせ、氷や鎖が残ったときの消し方を紹介します。">
+  <meta property="og:description" content="クリスタル・ポップの宝石を実際に動かせる練習問題が3問。4個消しとT字消しの違い、宝箱を落とす一手を試せます。氷や鎖の消し方、難易度別のクリア条件も紹介。">
   <meta property="og:url" content="https://asobiroom.net/guides/crystal-pop/">
   <meta property="og:image" content="https://asobiroom.net/thumbs/crystal-pop-tile.webp">
   <meta property="og:image:alt" content="クリスタル・ポップのカバー">
@@ -23,7 +28,7 @@
       "@type": "Article",
       "headline": "クリスタル・ポップの遊び方｜宝箱の落とし方とボムの作り方",
       "inLanguage": "ja",
-      "description": "クリスタル・ポップの交換を図解。EASYで宝箱を落として手数を増やす方法、ボムの組み合わせ、氷や鎖が残ったときの消し方を紹介します。",
+      "description": "クリスタル・ポップの宝石を実際に動かせる練習問題が3問。4個消しとT字消しの違い、宝箱を落とす一手を試せます。氷や鎖の消し方、難易度別のクリア条件も紹介。",
       "url": "https://asobiroom.net/guides/crystal-pop/",
       "image": "https://asobiroom.net/thumbs/crystal-pop-tile.webp",
       "about": {
@@ -61,12 +66,79 @@
       <img src="/thumbs/crystal-pop-tile.webp" alt="" width="240" height="135" decoding="async" style="max-width:100%;height:auto;border-radius:12px">
     </div>
     <nav class="guide-index" aria-label="この記事の目次">
+      <a href="#practice">一手の練習</a>
       <a href="#swap">交換のコツ</a>
       <a href="#target">クリア条件</a>
       <a href="#chest">宝箱を落とす</a>
       <a href="#bomb">ボムの作り方</a>
       <a href="#obstacles">障害物の消し方</a>
     </nav>
+    <section class="content-card" id="practice">
+      <h2>一手で変わる宝石の消え方</h2>
+      <div class="gem-lesson" hidden>
+        <div class="gem-head">
+          <div class="gem-problems" role="group" aria-label="練習問題">
+            <button type="button">4個消し</button>
+            <button type="button">T字消し</button>
+            <button type="button">宝箱</button>
+          </div>
+          <button class="gem-audio" type="button" aria-pressed="false" aria-label="効果音" title="効果音をオン" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 9h4l5-5v16l-5-5H3z"/>
+              <path class="gem-muted" d="m16 10 5 5m0-5-5 5"/>
+              <path class="gem-ringing" d="M16 8q4 4 0 8m3-11q6 7 0 14"/>
+            </svg>
+          </button>
+        </div>
+        <div class="gem-puzzle">
+          <div class="gem-task">
+            <h3></h3>
+            <p class="gem-question"></p>
+          </div>
+          <div class="gem-table">
+            <div class="gem-grid" role="group" aria-label="4行4列の練習盤" aria-describedby="gem-input"></div>
+            <div class="gem-frames" role="group" aria-label="交換の前後を比べる">
+              <button type="button">交換前</button>
+              <button type="button">そろった形</button>
+              <button type="button">落下後</button>
+            </div>
+          </div>
+          <div class="gem-directions" role="group" aria-label="金枠の宝石を動かす方向"></div>
+          <div class="gem-note" role="status" aria-atomic="true">
+            <strong></strong>
+            <p></p>
+          </div>
+        </div>
+        <details>
+          <summary>練習盤の操作方法</summary>
+          <p id="gem-input">宝石をスワイプするか、隣り合う2個を順に選びます。方向ボタンなら毎回同じ配置から金枠の宝石を動かせます。PCでは矢印キーで移動、Enterで選択、Shiftと矢印キーで交換できます。</p>
+          <p>「そろった形」で止めてあるので、「落下後」でボムの位置や宝箱の行方を確かめてください。「交換前」で同じ問題にもう一度挑めます。</p>
+        </details>
+        <p class="gem-caption">4×4マスで本編と同じ判定を試せます。手を比べやすいよう、宝石の補充順は固定です。練習の点数は記録に残りません。</p>
+      </div>
+      <div class="gem-print">
+        <p>上の段は左からピンク、ピンク、青、ピンク。青の真下にもピンクがあります。青を右へ動かしたときと、下へ動かしたときの違いを見てみましょう。</p>
+        <figure>
+          <svg viewBox="0 0 304 126" role="img" aria-label="左は青を右へ動かしてピンクが横に3個。右は青を下へ動かしてピンクが横に4個。">
+            <rect width="146" height="76" rx="9" fill="#232346"/>
+            <rect x="158" width="146" height="76" rx="9" fill="#232346"/>
+            <g style="transform:scale(.69)">
+              <use href="#pink" x="28" y="29"/><use href="#pink" x="80" y="29"/><use href="#pink" x="132" y="29"/><use href="#blue" x="184" y="29"/>
+              <use href="#green" x="28" y="81"/><use href="#blue" x="80" y="81"/><use href="#pink" x="132" y="81"/><use href="#green" x="184" y="81"/>
+              <use href="#pink" x="257" y="29"/><use href="#pink" x="309" y="29"/><use href="#pink" x="361" y="29"/><use href="#pink" x="413" y="29"/>
+              <use href="#green" x="257" y="81"/><use href="#blue" x="309" y="81"/><use href="#blue" x="361" y="81"/><use href="#green" x="413" y="81"/>
+            </g>
+            <g fill="currentColor" text-anchor="middle" font-size="13" font-weight="bold">
+              <text x="73" y="95">右へ動かした後</text><text x="73" y="115">3個で180点</text>
+              <text x="231" y="95">下へ動かした後</text><text x="231" y="115">4個で240点</text>
+            </g>
+          </svg>
+          <figcaption>下からピンクを入れると右端のピンクも残り、横のラインボムができます。</figcaption>
+        </figure>
+        <p>同じ5個でも、横の3個と縦の3個が交わるT字ならビッグボム、一直線ならレインボーボムです。宝箱を取るときは、消える数が同じでも箱の真下を通る列を選びましょう。</p>
+      </div>
+      <a class="gem-play" href="/crystal-pop/">クリスタル・ポップで試す <span aria-hidden="true">→</span></a>
+    </section>
     <section class="content-card" id="swap">
       <h2>間に1個だけ違う色があったら</h2>
       <p>下の図は盤面の一部です。上の段のピンクの間に青が1個。その真下にもピンクがあります。どの2個を交換すれば4個がそろうでしょうか。</p>
@@ -87,7 +159,7 @@
         <figcaption>左から3列目のピンクのひし形を、一つ上の青い六角形と入れ替えます。</figcaption>
       </figure>
       <p>指で上へスワイプするか、隣り合う2個を順にタップ・クリックします。上の段がピンク4個になり、横向きのラインボムができます。普通の宝石同士は、交換してもそろわなければ手数を消費しません。</p>
-      <p>PCでは矢印キーで盤上を移動し、Enterで選択できます。Shiftを押しながら矢印キーを押すと、その方向に交換できます。迷ったら5秒待つと、動かせる一組が光ります。</p>
+      <p>PCでは矢印キーで盤上を移動し、Enterで選択できます。Shiftを押しながら矢印キーを押すと、その方向に交換できます。本編で迷ったら5秒待つと、動かせる一組が光ります。</p>
     </section>
 
     <section class="content-card" id="target">
@@ -98,6 +170,28 @@
         <dt>HARD</dt><dd>8×8、6色、30手、90秒。14,000点以上を取り、氷、鎖、岩、スライム、時限爆弾をすべて消します。連鎖中も時計が進みます。</dd>
       </dl>
       <p>目標点を超えても終わらないときは、盤面の「残り」を確認してください。逆に障害物がなくなっても目標点まで届かなければ、下の方を消して上の宝石をまとめて動かし、連鎖を狙いましょう。</p>
+      <h3>同じ6個でも、2連鎖なら180点多い</h3>
+      <p>普通の宝石が別々の場所で3個ずつ同時に消えると、1個60点で合計360点です。同じ一手の中で、先に3個、落ちた後にもう3個ならどうなるでしょう。</p>
+      <figure class="gem-chain">
+        <svg viewBox="0 0 300 180" role="img" aria-label="中段は左から青、青、緑、ピンク、緑。4列目のピンクを下の緑と交換すると、右の緑3個が消え、3列目の青が1段落ちます。">
+          <rect width="300" height="180" rx="14" fill="#232346"/>
+          <path d="M60 4V176M120 4V176M180 4V176M240 4V176M4 60H296M4 120H296" stroke="#555879"/>
+          <g fill="#777993">
+            <circle cx="30" cy="30" r="3"/><circle cx="90" cy="30" r="3"/><circle cx="210" cy="30" r="3"/><circle cx="270" cy="30" r="3"/>
+            <circle cx="30" cy="150" r="3"/><circle cx="90" cy="150" r="3"/><circle cx="150" cy="150" r="3"/><circle cx="270" cy="150" r="3"/>
+          </g>
+          <use href="#blue" x="150" y="30"/>
+          <use href="#blue" x="30" y="90"/><use href="#blue" x="90" y="90"/><use href="#green" x="150" y="90"/>
+          <use href="#pink" x="210" y="90"/><use href="#green" x="270" y="90"/><use href="#green" x="210" y="150"/>
+          <rect x="182" y="62" width="56" height="116" rx="10" stroke="#ffe049" stroke-width="2" fill="none"/>
+          <g fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M210 110V130M203 123L210 130L217 123" stroke="#ffe049"/>
+            <path d="M150 50V69M143 62L150 69L157 62" stroke="#a7eaff"/>
+          </g>
+        </svg>
+        <figcaption>黄枠のピンクを下へ。右の緑3個が消えたら、中央の青に注目。小さな点は、この連鎖に関わらない宝石です。</figcaption>
+      </figure>
+      <p>緑3個で180点。中央の青が1段落ち、左の青2個と並びます。2連鎖目は1個120点なので青3個で360点、合計<strong>540点</strong>です。交換する前に、消える列のすぐ上を見ておくと、次にそろう色が読めます。</p>
     </section>
 
     <section class="content-card" id="chest">
