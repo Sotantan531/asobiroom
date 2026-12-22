@@ -4,15 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>隔離区画 02 呪われた屋敷の遊び方｜解錠とフラッシュの使い分け｜asobiroom</title>
-  <meta name="description" content="南京錠の薄紫の帯と金色の判定、物音の字幕の使い方、左右の廊下でフラッシュを焚くタイミングや充電のコツを解説します。">
+  <meta name="description" content="本編の4種類の物音を聞き比べて、フラッシュを焚く方向とタイミングを練習できます。字幕での判断、南京錠の判定や充電のコツも解説。">
   <link rel="canonical" href="https://asobiroom.net/guides/sector-02/">
   <link rel="icon" href="/icon-192.png">
   <link rel="stylesheet" href="/info.css?v=20261222">
+  <link rel="stylesheet" href="practice.css?v=practice1">
+  <script type="module" src="practice.js?v=practice1"></script>
   <script defer src="/asobi-theme.js?v=20261117pocket"></script>
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="asobiroom">
   <meta property="og:title" content="隔離区画 02 呪われた屋敷の遊び方｜解錠とフラッシュの使い分け｜asobiroom">
-  <meta property="og:description" content="南京錠の薄紫の帯と金色の判定、物音の字幕の使い方、左右の廊下でフラッシュを焚くタイミングや充電のコツを解説します。">
+  <meta property="og:description" content="本編の4種類の物音を聞き比べて、フラッシュを焚く方向とタイミングを練習できます。字幕での判断、南京錠の判定や充電のコツも解説。">
   <meta property="og:url" content="https://asobiroom.net/guides/sector-02/">
   <meta property="og:image" content="https://asobiroom.net/assets/home/sector-02.webp">
   <meta property="og:image:alt" content="隔離区画 02｜呪われた屋敷のカバー">
@@ -23,7 +25,7 @@
       "@type": "Article",
       "headline": "隔離区画 02 呪われた屋敷の遊び方｜解錠とフラッシュの使い分け",
       "inLanguage": "ja",
-      "description": "南京錠の薄紫の帯と金色の判定、物音の字幕の使い方、左右の廊下でフラッシュを焚くタイミングや充電のコツを解説します。",
+      "description": "本編の4種類の物音を聞き比べて、フラッシュを焚く方向とタイミングを練習できます。字幕での判断、南京錠の判定や充電のコツも解説。",
       "url": "https://asobiroom.net/guides/sector-02/",
       "image": "https://asobiroom.net/assets/home/sector-02.webp",
       "about": {
@@ -61,6 +63,7 @@
       <img src="/thumbs/sector-02-tile.webp" alt="" width="240" height="135" decoding="async" style="max-width:100%;height:auto;border-radius:12px">
     </div>
     <nav class="guide-index" aria-label="この記事の目次">
+      <a href="#practice">物音を聞き比べる</a>
       <a href="#lock">解錠のコツ</a>
       <a href="#sounds">物音と字幕</a>
       <a href="#power">充電と残量</a>
@@ -77,11 +80,46 @@
       <h2>音が聞こえにくいときは「物音の字幕」</h2>
       <p>タイトルの「設定」で「物音の字幕」をオンにすると、音の種類と左右の方向が表示されます。音量を下げて遊ぶときや、左右の音を聞き分けにくいときに便利です。「画面の揺れ」や「光と動きを抑える」もここで調整できます。</p>
       <p>例えば「左　足音」と出たら、左の廊下へ向き、操作ボタンが「フラッシュ」に変わったのを確認して押します。化け物は1体で、光を焚くまで姿は見えません。退いた後は左右どちらから来るか分からないので、次の物音を頼りにします。</p>
-      <details>
-        <summary style="font-weight:700;cursor:pointer;padding-block:8px">音と距離の対応、フラッシュが危険になる合図を見る</summary>
-        <p>遠い順に「木のきしみ」は奥の箱、「足音」は本棚、「荒い息」は椅子、「擦れる音」は手前の柱です。同じ距離で音が何度か鳴るので、聞こえた回数より音の種類が手がかりになります。</p>
-        <p>椅子の段階までは、音がした側に光を当てて追い返せます。手前の柱まで来てからその側に焚くと、すぐに襲われます。待ち続けても次の接近で襲われるため、「擦れる音」になる前に対応しましょう。</p>
-      </details>
+      <p>同じ場所から何度か音が鳴ることがあります。物音の種類が変わったら、一段近づいた合図です。</p>
+    </section>
+
+    <section class="content-card" id="practice">
+      <h2>廊下の物音、どこまで間に合う？</h2>
+      <p>足音は本棚の位置です。荒い息に変わったら椅子のそば。<strong>光で追い返せる最後の段階です。</strong></p>
+      <div class="hall-lesson">
+        <p class="hall-caption">奥から手前へ<span>近づく順に4段階</span></p>
+        <ol class="hall-stops">
+          <li><b>木のきしみ</b><span>奥の箱</span></li>
+          <li><b>足音</b><span>本棚</span></li>
+          <li><b>荒い息</b><span>椅子</span></li>
+          <li><b>擦れる音</b><span>手前の柱</span></li>
+        </ol>
+        <div class="hall-panel" hidden>
+          <p class="hall-direction">音を選び、小さめの音量で左右を聞き比べましょう。</p>
+          <div class="hall-scene">
+            <div class="hall-label" role="status" aria-atomic="true"></div>
+            <div class="hall-samples">
+              <button type="button" value="-1">◀ 左で聞く</button>
+              <button type="button" value="1">右で聞く ▶</button>
+            </div>
+            <div class="hall-answers" hidden>
+              <button type="button" value="-1">左に焚く</button>
+              <button type="button" value="1">右に焚く</button>
+              <button type="button" value="0">もう遅い</button>
+            </div>
+          </div>
+          <p class="hall-feedback" role="status" aria-atomic="true"></p>
+          <div class="hall-controls">
+            <button type="button" class="hall-next"></button>
+            <button type="button" class="hall-replay" hidden>もう一度聞く</button>
+            <button type="button" class="hall-back" hidden>お手本へ</button>
+          </div>
+          <label class="hall-subtitles"><input type="checkbox">音を出さずに字幕で練習</label>
+          <p class="hall-note">本編と同じ音が鳴ります。左右が分かりにくいときは字幕をお試しください。ここでは襲われる演出はありません。</p>
+        </div>
+      </div>
+      <p>最も近い「擦れる音」まで来ると、その側で光を焚いた瞬間に襲われます。待っても次の接近で捕まるため、練習ではひとつ前の「荒い息」を聞き逃さないようにしましょう。</p>
+      <p><a class="button" href="/sector-02/">屋敷で試す</a>　<a href="#sounds">本編の字幕設定</a></p>
     </section>
 
     <section class="content-card" id="power">
