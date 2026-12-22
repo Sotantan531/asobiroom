@@ -4,14 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>弓道「一射の間」の遊び方｜四射の狙いと矢所、個人・団体の大会｜asobiroom</title>
-  <meta name="description" content="弓道ゲームで最初の四射を放つ手順と、「会心の離れ」でも外れる理由を解説。看的板と矢所マップの読み方、横風と弓具の調整、射詰め・遠近競射・監督モードの進め方を紹介します。">
+  <meta name="description" content="弓道ゲーム「一射の間」の四射をガイド上で射直せます。横風に合わせた狙い、会の秒数、八寸的への的替えで矢所と判定を比較。看的板の読み方や個人・団体の大会も解説します。">
   <link rel="canonical" href="https://asobiroom.net/guides/kyudo/">
   <link rel="icon" href="/icon-192.png">
   <link rel="stylesheet" href="/info.css?v=20261222">
+  <link rel="stylesheet" href="/official-links.css?v=channels1">
+  <link rel="stylesheet" href="/guides/kyudo/practice.css?v=20261222a">
+  <script type="module" src="/guides/kyudo/practice.js?v=20261222a"></script>
   <script defer src="/asobi-theme.js?v=20261117pocket"></script>
   <meta property="og:type" content="article">
   <meta property="og:title" content="弓道「一射の間」の遊び方｜四射の狙いと矢所、個人・団体の大会｜asobiroom">
-  <meta property="og:description" content="弓道ゲームで最初の四射を放つ手順と、「会心の離れ」でも外れる理由を解説。看的板と矢所マップの読み方、横風と弓具の調整、射詰め・遠近競射・監督モードの進め方を紹介します。">
+  <meta property="og:description" content="弓道ゲーム「一射の間」の四射をガイド上で射直せます。横風に合わせた狙い、会の秒数、八寸的への的替えで矢所と判定を比較。看的板の読み方や個人・団体の大会も解説します。">
   <meta property="og:url" content="https://asobiroom.net/guides/kyudo/">
   <meta property="og:site_name" content="asobiroom">
   <meta property="og:image" content="https://asobiroom.net/assets/home/kyudo.webp">
@@ -23,7 +26,7 @@
       "@type": "Article",
       "headline": "弓道「一射の間」の遊び方｜四射の狙いと矢所、個人・団体の大会",
       "inLanguage": "ja",
-      "description": "弓道ゲームで最初の四射を放つ手順と、「会心の離れ」でも外れる理由を解説。看的板と矢所マップの読み方、横風と弓具の調整、射詰め・遠近競射・監督モードの進め方を紹介します。",
+      "description": "弓道ゲーム「一射の間」の四射をガイド上で射直せます。横風に合わせた狙い、会の秒数、八寸的への的替えで矢所と判定を比較。看的板の読み方や個人・団体の大会も解説します。",
       "url": "https://asobiroom.net/guides/kyudo/",
       "image": "https://asobiroom.net/assets/home/kyudo.webp",
       "about": {
@@ -61,12 +64,86 @@
       <img src="/assets/home/kyudo.webp" width="240" height="135" alt="" decoding="async" style="max-width:100%;height:auto;border-radius:12px">
     </div>
     <nav class="guide-index" aria-label="この記事の目次">
+      <a href="#practice">四射を射直す</a>
       <a href="#first">初めての四射</a>
       <a href="#review">看的と矢所</a>
       <a href="#gear">風と弓具</a>
       <a href="#individual">個人大会</a>
       <a href="#team">団体・監督</a>
     </nav>
+    <section class="content-card" id="practice">
+      <h2>四射を射直す</h2>
+      <p>矢所（矢が届いた位置）を見て、四本とも当たる「皆中」を狙いましょう。</p>
+      <div id="kyudoLab" hidden>
+        <div class="kyudo-scenes" role="group" aria-label="練習する四射">
+          <button type="button" value="wind" aria-pressed="true">一　横風</button>
+          <button type="button" value="kai" aria-pressed="false">二　離れ</button>
+          <button type="button" value="target" aria-pressed="false">三　的替え</button>
+        </div>
+        <div class="kyudo-workspace">
+          <div class="kyudo-sheet">
+            <div class="kyudo-tape">
+              <span id="kyudoSize"></span>
+              <strong id="kyudoCount"></strong>
+            </div>
+            <div class="kyudo-field">
+              <div class="kyudo-board" aria-hidden="true">
+                <b>看的</b>
+                <span></span><span></span><span></span><span></span>
+              </div>
+              <svg id="kyudoMap" role="img" aria-label="四射の矢所" viewBox="-45 -29 80 58">
+                <defs>
+                  <pattern id="kyudoGrid" patternUnits="userSpaceOnUse" width="5" height="5">
+                    <path d="M5 0H0V5" fill="none" stroke="#c5cabc" stroke-width=".18"/>
+                  </pattern>
+                </defs>
+                <rect x="-45" y="-29" width="80" height="58" fill="url(#kyudoGrid)"/>
+                <path d="M-45 0H35M0-29V29" fill="none" stroke="#a0aea0" stroke-width=".22"/>
+                <circle r="18" fill="none" stroke="#837349" stroke-width=".32" stroke-dasharray="1 .8"/>
+                <circle id="kyudoPaper" r="18" fill="#fffaeb" stroke="#91835f" stroke-width=".28"/>
+                <g id="kyudoRings" fill="none" stroke="#18202a" stroke-width="2.016">
+                  <circle r="16.2"/><circle r="11.4"/><circle r="6.6"/>
+                </g>
+                <circle id="kyudoSpot" r="3.96" fill="#161e2b"/>
+                <g id="kyudoMarks" text-anchor="middle" font-size="4.2" font-weight="800"></g>
+              </svg>
+            </div>
+            <div class="kyudo-key">看的板は下から上へ。数字は射った順です。</div>
+          </div>
+          <div class="kyudo-test">
+            <table aria-label="各射の風向きと風速、会の時間、充実、的中と的心からの距離">
+              <thead>
+                <tr><th scope="col">射</th><th scope="col">横風<small> m/s</small></th><th scope="col">会</th><th scope="col">充実</th><th scope="col">的心まで</th></tr>
+              </thead>
+              <tbody id="kyudoLog"></tbody>
+            </table>
+            <h3 id="kyudoQuestion"></h3>
+            <div class="kyudo-choices" role="group" aria-labelledby="kyudoQuestion">
+              <button type="button" aria-pressed="false"></button>
+              <button type="button" aria-pressed="false"></button>
+              <button type="button" aria-pressed="false"></button>
+            </div>
+            <div class="kyudo-feedback" role="status" aria-atomic="true">
+              <strong id="kyudoVerdict"></strong>
+              <p id="kyudoHint"></p>
+            </div>
+            <button id="kyudoReset" type="button">元の四射に戻す</button>
+          </div>
+        </div>
+      </div>
+      <details id="kyudoAnswers" open>
+        <summary>3問の答えと計算条件</summary>
+        <ol>
+          <li><strong>横風が変わったら、矢印と逆へ。</strong> 右へ2.4、左へ1.3、右へ1.5、左へ2.3m/sと風が変わる四射です。横の狙いを固定すると1・4射目が外れます。1・3射目は左、2・4射目は右へずらすと、的心から順に14.5、8.3、6.5、12.3cm。半径18cmの尺二寸的に全て入ります。</li>
+          <li><strong>2射目も「会心の離れ」で当てるなら、会を4秒に。</strong> 2秒で離すと充実62%で、的心から24.8cmの右下に外れます。3秒で的中しても充実は93%。4秒なら100%で的中し、9.5秒まで待つと今度は会心の時間を過ぎます。</li>
+          <li><strong>右寄りの四射で八寸的に替えたら、左へ。</strong> 元の四射は的心から14.2、6.6、15.6、9.7cm。尺二寸的なら皆中ですが、半径12cmの八寸的では1・3射目が外れます。全て左へずらすと、最も遠い4射目も9.3cmに収まります。</li>
+        </ol>
+        <p>本編の矢の軌道と判定を使った計算例です。13kgのグラス弓、ジュラルミンの矢、角見は標準、トルクは50%。1問目は神苑の大弓道場で吹く強さの風を設定し、2・3問目は無風にしています。左右にずらす量は元の狙いから矢印キーを短く7回押す分です。</p>
+        <p>比較のため矢の出発点を固定し、構えの揺れや偶然のばらつきを除きました。会に入ってから狙いを動かさず、充実が通常の速さで増える条件です。本編では風も揺れも刻々と変わるので、矢印とゲージを毎回見直しましょう。</p>
+      </details>
+      <a href="/kyudo.html">本編で四射の矢所を確かめる</a>
+    </section>
+
     <section class="content-card" id="first">
       <h2>学校の弓道場で、初めての四射</h2>
       <p>風の穏やかな「学校の弓道場」を選びます。「競技設定」で個人戦、通常戦、一立（4射）、尺二寸的（直径36cm）を選び、「行射を始める」を押します。自分の立ち位置は毎回変わるので、まず自分の的の番号を確認してください。</p>
@@ -74,8 +151,9 @@
         <li><strong>弓構え。</strong> 呼吸を表す二つの環が重なったときに、画面か「長押し」ボタンを押し続けます。環がそろうほど集中が高まります。</li>
         <li><strong>打起しから引分け。</strong> 画面が手元の視点に移っても指を離さず、ドラッグで狙いを動かします。弓に巻いた籐（矢摺籐）の右縁と、透けて見える的がどう重なるかを目印にします。</li>
         <li><strong>会（かい）。</strong> 弓を引き切ってからが「会」です。大きな修正を先に済ませ、指を静かに保つと「伸び合い・充実」のゲージが上がります。</li>
-        <li><strong>離れ。</strong> 会が3〜9秒の間に充実が最大になり、「会心の間」と表示されたら指を離します。10秒を超えると揺れが増え、12秒からは「もたれ」で充実が低下します。</li>
+        <li><strong>離れ。</strong> 会が3〜9秒の間に「会心の間」と表示されたら指を離します。会が10秒を超えると揺れが増え、12秒からは「もたれ」で充実が低下します。</li>
       </ol>
+      <p><strong>充実が99%でも「会心の間」が出るのはなぜ？</strong> 本編は充実が99.5%以上で会心の条件を満たしますが、ゲージの数字は小数点以下を切り捨てます。99.4%も99.7%も表示は同じ99%。離すときは「会心の間」の合図を目印にしましょう。</p>
       <p>PCではマウスで長押ししてドラッグするか、スペースを押しながら矢印キーで狙い、スペースを離して射ます。射ったあとは矢所を確認し、「次の射手へ」でほかの選手に順番を渡します。</p>
     </section>
 
@@ -145,6 +223,12 @@
       <a href="/privacy-policy.html">プライバシー</a>
       <a href="/contact.html">お問い合わせ</a>
     </nav>
+    <div class="official-links" role="navigation" aria-label="asobiroom 公式SNS">
+      <strong>公式SNS</strong>
+      <a class="official-x" href="https://x.com/asobi_room_" rel="me noopener noreferrer" target="_blank" aria-label="asobiroom公式X @asobi_room_（新しいタブで開く）">X</a>
+      <a class="official-instagram" href="https://www.instagram.com/asobi_room_/" rel="me noopener noreferrer" target="_blank" aria-label="asobiroom公式Instagram @asobi_room_（新しいタブで開く）">Instagram</a>
+      <a class="official-youtube" href="https://www.youtube.com/@asobiroom531" rel="me noopener noreferrer" target="_blank" aria-label="asobiroom公式YouTube @asobiroom531（新しいタブで開く）">YouTube</a>
+    </div>
     <small>© 2026 asobiroom</small>
   </footer>
 </body>
