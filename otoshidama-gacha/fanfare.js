@@ -124,5 +124,10 @@ export function createFanfare(button) {
       pluck(587.33, 0);
     }
   };
-  return { resume, stop, windUp, untie, rise, stamp, flip };
+  return {
+    resume, stop, windUp, untie, rise, stamp, flip,
+    pluck, melody, note,
+    get enabled() { return enabled; },
+    toggle: () => button.click(),
+  };
 }

@@ -1264,3 +1264,149 @@ footer.gallery {
     }
   }
 }
+
+/* A screening stays above a collection or batch dialog. The original view
+   keeps its scroll position and selected prize underneath the native dialog. */
+#award:has(.film-pass), #batch-award:has(.film-pass) {
+  border: 0;
+  padding: 0;
+  background: none;
+  text-shadow: none;
+}
+.film-pass {
+  display: grid;
+  grid-template-columns: 30px 1fr;
+  align-items: center;
+  gap: 0 8px;
+  margin-inline: auto;
+  min-height: 46px;
+  padding: 5px 15px 5px 10px;
+  background: linear-gradient(112deg, #fff3b5, #ffda75 53%, #fff0af);
+  border: 1px solid #fff7cf;
+  color: #6a1521;
+  font: 800 13px/1.45 system-ui, sans-serif;
+  box-shadow: 0 2px #b47535, 0 4px 12px #50172b30;
+  text-align: left;
+}
+.film-pass::before {
+  content: '';
+  display: block;
+  grid-row: span 2;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #a42d32 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23fff6d7' d='M12 8L24 16 12 24Z'/%3E%3C/svg%3E");
+}
+.film-pass span {font-size:12px;font-weight:700}
+#film-library { margin-block: 0 12px; text-align:center }
+#film-library::before { grid-row:auto }
+#batch-award .film-pass {display:inline-flex;padding-block:3px;font-size:12px;flex-wrap:wrap;justify-content:center}
+#batch-award .film-pass::before {width:24px;height:24px}
+@media(max-width:470px) {
+  #batch-award .film-pass {display:grid}
+}
+#film[open] {
+  color-scheme: dark;
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  max-height: none;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  max-width: none;
+  background: #0c1127;
+  border: 0;
+  border-radius: 0;
+  color: #fff5db;
+  display: grid;
+  grid-template-rows: minmax(0,1fr) auto;
+  grid-template-columns: minmax(0,1fr);
+  gap: 0;
+  touch-action: manipulation;
+}
+#film::backdrop {background:#0c1127}
+.film-space {position:relative;min-height:0;isolation:isolate;overflow:hidden}
+#film-screen {position:absolute;inset:0;display:block;width:100%;height:100%}
+.film-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 30px max(16px,env(safe-area-inset-left));
+  background: linear-gradient(#090c20d4,transparent);
+  position: relative;
+  z-index: 1;
+}
+#film-title {
+  color:#fff2c7;
+  font: 700 clamp(12px,2.5vmin,18px)/1.4 system-ui,sans-serif;
+  text-shadow:0 2px 5px #100827;
+  letter-spacing:.08em;
+  margin:0;
+}
+#film button {
+  display:grid;
+  place-items:center;
+  min-height:44px;
+  min-width:70px;
+  padding:6px 13px;
+  border-radius:12px;
+  color:#fff7d8;
+  background:#15142dbc;
+  border:1px solid #ffeab980;
+  font-size:14px;
+  font-weight:700;
+}
+#film button:hover {background:#34264c}
+#film :is(button, input):focus-visible {outline:3px solid white;outline-offset:2px}
+#film-load {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(80%, 380px);
+  transform: translate(-50%,-50%);
+  margin:0;
+  text-align:center;
+  font-size:16px;
+  color: #ffecaf;
+}
+#film-line {
+  position:absolute;
+  inset:auto 0 0;
+  margin:0;
+  font: 700 clamp(17px,3.5vmin,30px)/1.65 'Hiragino Mincho ProN','Yu Mincho','Noto Serif CJK JP',serif;
+  padding: 10vmin max(16px,env(safe-area-inset-right)) max(16px,4vmin) max(16px,env(safe-area-inset-left));
+  color:#fff9e8;
+  text-align:center;
+  white-space:pre-line;
+  text-wrap:balance;
+  text-shadow:0 1px 4px #070b1c,0 2px 16px #100714;
+  background:linear-gradient(transparent,#090a1cb3 54%,#0c1127);
+  pointer-events:none;
+}
+#film-line:empty {display:none}
+.film-controls {
+  display:grid;
+  align-items:center;
+  grid-template-columns:auto minmax(0,1fr) auto auto;
+  gap:clamp(8px,1.8vw,22px);
+  width:min(100%,980px);
+  margin:auto;
+  padding:6px max(16px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+}
+#film #film-play {background:#ffdf95;color:#31182d;border-color:#ffdf95;min-width:92px}
+#film #film-play:hover {background:#fff0ba}
+#film-time {width:100%;margin:0;height:44px;accent-color:#ffda88;touch-action:none;cursor:pointer}
+#film-elapsed {font:600 13px system-ui,sans-serif;font-variant-numeric:tabular-nums}
+@media (max-width:440px), (max-height:480px) {
+  #film button {font-size:13px;padding-inline:9px;min-width:66px}
+  #film #film-play {min-width:84px}
+  .film-controls {padding-inline:max(10px,env(safe-area-inset-left)) max(10px,env(safe-area-inset-right))}
+  .film-top {padding: max(6px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 15px max(12px,env(safe-area-inset-left))}
+}
+@media (max-height: 480px) {
+  #film-line {font-size:clamp(13px,3.6vmin,17px);padding-top:20px;padding-bottom:5px}
+  .film-controls {padding-block:1px max(3px,env(safe-area-inset-bottom))}
+}

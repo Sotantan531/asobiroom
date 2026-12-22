@@ -2,7 +2,7 @@ const playClock = globalThis.AsobiRoom?.clock ?? globalThis;
 import { ITEMS, RARITIES, TOTAL_WEIGHT, draw } from './items.js?v=20261210-16';
 import { denominations } from './money.js?v=20261220';
 import { celebration } from './confetti.js?v=20261220room';
-import { createFanfare } from './fanfare.js?v=20261220room';
+import { createFanfare } from './fanfare.js?v=film1';
 const $ = (id) => document.getElementById(id);
 const stage = $('stage'),
   host = $('scene');
@@ -71,6 +71,7 @@ function stats() {
     $(id).dataset.locked = String(n < limit);
     $(id + '-hint').textContent = n < limit ? 'あと' + (limit - n) + '種類' : 'まとめて引く';
   }
+  $('film-library').hidden = n !== ITEMS.length;
   $('unlock-note').textContent =
     n === 100
       ? '祝！ 全100種類をコンプリート'
@@ -241,6 +242,65 @@ function screen(next) {
     ? '↔ スワイプで回転'
     : '↔ ドラッグ・矢印キーで回転';
 }
+function offerEnding(slot) {
+  const play = document.createElement('button');
+  play.type = 'button';
+  play.className = 'film-pass';
+  play.setAttribute('aria-haspopup', 'dialog');
+  play.textContent = '全100種類をコンプリート！';
+  const detail = document.createElement('span');
+  detail.textContent = 'シークレットムービーを見る';
+  play.append(detail);
+  play.onclick = showEnding;
+  slot.replaceChildren(play);
+  slot.hidden = false;
+}
+
+const film = $('film');
+let screening;
+$('film-library').onclick = showEnding;
+$('film-close').onclick = () => film.close();
+film.addEventListener('close', () => {
+  if (film.open) return;
+  screening?.abort();
+  screening = null;
+  wake();
+});
+
+async function showEnding() {
+  if (film.open || preview || pending || batch || phase === 'loading' || discovered() !== ITEMS.length) return;
+  screening?.abort();
+  const controller = new AbortController();
+  screening = controller;
+  const loading = $('film-load');
+  loading.hidden = false;
+  loading.textContent = '上映の準備中…';
+  film.querySelector('.film-controls').hidden = true;
+  $('film-line').textContent = '';
+  film.showModal();
+  particles.cancel();
+  music.stop();
+  music.resume();
+  try {
+    // No extra download for incomplete collections. The showing owns no saves,
+    // draw calls or profile events, even for a collection from an older release.
+    const { screenEnding } = await import('./ending.js?v=film1');
+    if (controller.signal.aborted || !film.open) return;
+    const favorite = ITEMS.reduce((best, item) =>
+      state.found[item.id].count > state.found[best.id].count ? item : best);
+    screenEnding({
+      film, music, motion, clock: playClock, signal: controller.signal,
+      keepsake: { name: favorite.name, count: state.found[favorite.id].count },
+    });
+  } catch {
+    if (controller.signal.aborted || !film.open) return;
+    controller.abort();
+    film.querySelector('.film-controls').hidden = true;
+    loading.hidden = false;
+    loading.textContent = 'ムービーを読み込めませんでした。図鑑はそのままです。通信を確認して開き直してください。';
+  }
+}
+
 function ready() {
   cancelMotion();
   display?.clearPrize();
@@ -249,9 +309,11 @@ function ready() {
   pending = null;
   lastItem = null;
   $('new').hidden = $('breakdown').hidden = $('award').hidden = true;
+  const complete = discovered() === ITEMS.length;
+  if (complete) offerEnding($('award'));
   $('name').textContent = 'お年玉ガチャ';
   $('rarity').textContent = '謹 賀 新 年';
-  $('quote').textContent = 'ポチ袋を開いて、全100種類を集めよう。';
+  $('quote').textContent = complete ? 'ムービーは図鑑から何度でも見られます。' : 'ポチ袋を開いて、全100種類を集めよう。';
   stage.style.setProperty('--tier', '#ffe08d');
   screen('ready');
   began = playClock.performance.now();
@@ -383,6 +445,7 @@ function present(entry, award = '', inspect = false) {
   $('quote').textContent = item.quote;
   $('award').textContent = award;
   $('award').hidden = !award;
+  if (award && discovered() === ITEMS.length) offerEnding($('award'));
   const desc = $('breakdown');
   desc.hidden = true;
   if (item.model === 'cash' && item.amount) {
@@ -522,6 +585,7 @@ function finishTen(skip = false) {
   $('only-new').setAttribute('aria-pressed', 'false');
   $('batch-award').textContent = award;
   $('batch-award').hidden = !award;
+  if (award && discovered() === ITEMS.length) offerEnding($('batch-award'));
   dialog.showModal();
   dialog.querySelector('.entries').scrollTop = 0;
   if (!motion.matches) {
