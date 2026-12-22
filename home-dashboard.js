@@ -52,6 +52,9 @@
     <div class="asobi-menu-footer">
       <a href="/about.html">サイトについて</a><a href="/updates.html">更新履歴</a><a href="/credits.html">制作・素材について</a><a href="/privacy-policy.html">プライバシー</a><a href="/contact.html">お問い合わせ</a>
     </div>`;
+  // Keep one set of destinations in the static footer, including without scripts.
+  const socials = document.querySelector('body > footer .official-links');
+  if (socials) drawer.querySelector('.theater-drawer-quick').after(socials.cloneNode(true));
   // Use the profile registry for both lists. Its IDs match /api/activity
   // (the original sector-09 key still represents the first garden).
   const games = Object.entries(player?.GAMES ?? {});
