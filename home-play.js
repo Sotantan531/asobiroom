@@ -200,6 +200,7 @@
     chips[0].after(historyChip);
     const cards = new Map();
     if (host.spotlight) deck.append(host.spotlight);
+    if (host.quickPlay) $('.ap-tools').before(host.quickPlay);
     const gameGenre = (g) => host.genre(g);
     const isFavorite = (id) => state.favorites.includes(id);
     const labelFor = (g, on) => g.title + (on ? 'をお気に入りから外す' : 'をお気に入りに追加');
@@ -367,6 +368,7 @@
       if (!banner.firstElementChild && home) changeSlide(slide, false);
       feature.hidden = !home || !picks.length;
       if (host.spotlight) host.spotlight.hidden = !home || genre !== 'すべて';
+      if (host.quickPlay) host.quickPlay.hidden = !home;
       const list = entries.filter((g) => {
         if (favsOnly && !isFavorite(g.id)) return false;
         if (g.dev && !(inLibrary || favsOnly || q || genre !== 'すべて')) return false;
@@ -440,6 +442,7 @@
             ${extra.board ? `<button type="button" data-board="${extra.board}">ランキング${svg('next')}</button>` : ''}
             ${extra.achievement ? `<button type="button" data-achievement="${id}">${esc(extra.achievement)}${svg('next')}</button>` : ''}
           </div>
+          ${host.quickPlay ? '<p class="ap-privacy">プレイ速報・総合ランキングは初期設定でオンです。ゲームごとに成績の公開条件が異なります。<a href="/privacy-policy.html#rankings">記録の公開範囲</a></p>' : ''}
         </div>
         <div class="ap-detail-actions">
           <div class="ap-cta">${play(g)}${favorite(g)}</div>

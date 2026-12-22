@@ -35,6 +35,7 @@
       <button type="button" class="asobi-menu-main-link asobi-menu-random" id="asobiMenuRandom"><span>🎲</span> おまかせで遊ぶ <b aria-hidden="true">↗</b></button>
       <a class="asobi-menu-main-link" href="/#shelf"><span>▦</span> すべてのゲーム <b aria-hidden="true">›</b></a>
       <a class="asobi-menu-main-link" href="/games.html"><span>📖</span> ゲームの遊び方 <b aria-hidden="true">›</b></a>
+      <a class="asobi-menu-main-link" href="/#dailyPlay"><span>☆</span> 今日の一問 <b aria-hidden="true">›</b></a>
       <div class="asobi-menu-games" aria-label="各ゲーム"></div>
 
     </nav>
@@ -50,7 +51,7 @@
       </div>
     </details>
     <div class="asobi-menu-footer">
-      <a href="/about.html">サイトについて</a><a href="/updates.html">更新履歴</a><a href="/credits.html">制作・素材について</a><a href="/privacy-policy.html">プライバシー</a><a href="/contact.html">お問い合わせ</a>
+      <a href="/#arcadeCommunityPublish">名前と記録の公開設定</a><a href="/about.html">サイトについて</a><a href="/updates.html">更新履歴</a><a href="/credits.html">制作・素材について</a><a href="/privacy-policy.html">プライバシー</a><a href="/contact.html">お問い合わせ</a>
     </div>`;
   // Keep one set of destinations in the static footer, including without scripts.
   const socials = document.querySelector('body > footer .official-links');
