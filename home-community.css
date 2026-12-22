@@ -36,3 +36,37 @@
 .arcade-history-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:42px;padding:8px 2px;border-bottom:1px solid #71859a55;color:inherit;font-size:12px;text-decoration:none}
 .arcade-history-row strong{white-space:nowrap;font-variant-numeric:tabular-nums}
 .arcade-history-row:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+/* The home profile displays the same seven awards as the player service. */
+#asobiCommunity .arcade-collection { scroll-margin-top: 90px; }
+#arcadeAchievementCount { font-size: 12px; }
+#arcadeAchievements {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 8px;
+  padding: 0;
+  margin: 14px 0 0;
+  list-style: none;
+}
+#arcadeAchievements .arcade-badge {
+  display: grid;
+  grid-template-columns: 32px 1fr auto;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+  border-radius: 12px;
+  padding: 12px 10px;
+  opacity: 1;
+  color: var(--as-text);
+}
+#arcadeAchievements .arcade-badge-icon { font-size: 23px; text-align: center; filter: grayscale(1); }
+#arcadeAchievements .earned .arcade-badge-icon { filter: none; }
+#arcadeAchievements strong, #arcadeAchievements small { display: block; }
+#arcadeAchievements strong { font-size: 14px; line-height: 1.4; }
+#arcadeAchievements small { font-size: 12px; margin-top: 3px; }
+#arcadeAchievements .arcade-badge-state {
+  color: var(--as-muted);
+  font-weight: 700;
+  font-size: 12px;
+  white-space: nowrap;
+}
+#arcadeAchievements .earned .arcade-badge-state { color: var(--as-chip-text); }
