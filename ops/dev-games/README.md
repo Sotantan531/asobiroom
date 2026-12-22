@@ -2,7 +2,7 @@
 
 ## 人生スロット
 
-[認証付きの共有 DEV（版167）](https://asobiroom-dev.aza106302.workers.dev/dev/refresh/labs/life-jackpot/)　[演出一覧](https://asobiroom-dev.aza106302.workers.dev/dev/refresh/labs/life-jackpot/?effects=1)
+[認証付きの共有 DEV（ゲーム 4efce84）](https://asobiroom-dev.aza106302.workers.dev/dev/refresh/labs/life-jackpot/)　[演出一覧](https://asobiroom-dev.aza106302.workers.dev/dev/refresh/labs/life-jackpot/?effects=1)
 
 このディレクトリには、公開 Git ブランチ `dev/life-jackpot` の試作（`6265847`）をもとにしたゲームのソースとローカル検証用のファイルを収録しています。通常版の一覧、サイトマップ、公開用のルーティングには登録していません。DEV の認証や配信を行うコードは含みません。
 
@@ -16,7 +16,7 @@
 
 ### 最新の作業版を端末で試す
 
-[人生スロットの試遊用 ZIP](preview/life-jackpot-dev.zip) をダウンロードし、展開した `life-jackpot-dev.html` を新しいブラウザで開きます。上の認証付き DEV と作業ブランチには版の差があります。進路の比較と強化の光、合格率、大会のランプ、手紙の開封、フリーズ、人生カードの演奏、年齢の鍵盤を含む更新は ZIP で試せます。
+[人生スロットの試遊用 ZIP](preview/life-jackpot-dev.zip) をダウンロードし、展開した `life-jackpot-dev.html` を新しいブラウザで開きます。共有 DEV と ZIP のゲーム本体は同じです。進行状況は配信元とブラウザごとに保存されます。進路の比較と強化の光、合格率、大会のランプ、手紙の開封、フリーズ、人生カードの演奏、年齢の鍵盤をどちらでも試せます。
 
 - ホームは試遊版のタイトルに戻ります。「その他」から記録されない演出一覧に移れます。本編の記録と音量は使っているブラウザ内に限られ、共有 DEV と同期しません。ファイルの移動やブラウザの保存設定で続きを開けなくなる場合があります。
 - ファイルを直接開けないときは、展開先の専用フォルダで `python3 -m http.server 4178 --bind 127.0.0.1` を実行し、[端末内の試遊版](http://127.0.0.1:4178/life-jackpot-dev.html) を開けます。同じポートを使い、遊び終えたら Ctrl+C で終了します。

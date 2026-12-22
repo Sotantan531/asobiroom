@@ -2,14 +2,14 @@
   "game": "life-jackpot",
   "state": "prototype",
   "releaseAllowed": false,
-  "reviewed": "2026-12-21",
+  "reviewed": "2026-12-23",
   "source": "dev/life-jackpot@6265847",
   "verifiedPreview": {
     "path": "/dev/refresh/labs/life-jackpot/",
-    "gameTree": "cdcb24a4f6d1954344768721956501c8a56d9d9d",
-    "bundle": "78abdf7b03906e624a3c15b08387732e6836ef920594c3d31b553b0786656bb6",
-    "version": 167,
-    "revision": "b4b74542c3cb430c80e4e8720547fc4de9992456"
+    "gameTree": "863c497228c4d245d27ce68ec4279d00b1a77c2a",
+    "bundle": "4e22f7f5171fbc35664c9bb870333e7770a314aa48a070268be61724b96db83d",
+    "version": 174,
+    "revision": "4efce84e82e9677af8c4dd4c68be7a42202bbafb"
   },
   "checks": [
     {
@@ -103,10 +103,10 @@
       "evidence": "Cloudflareの配信比率とモジュールの一致、バインドおよび実行設定の維持、旧版の経路の維持を確認。"
     },
     {
-      "item": "作業版の追加反映",
-      "status": "FAIL",
+      "item": "共有DEVへの追加反映とセーブ互換性",
+      "status": "PASS",
       "relevance": "blocking",
-      "evidence": "自動承認審査で既存の認証を含むWorkerの全体取得が拒否された。ゲーム以外をそのまま保持して新しい版を作るのに必要な照合が行えず、追加のデプロイは行っていない。"
+      "evidence": "2026年12月23日00時58分（日本時間）、版174を100%配信。ゲーム78ファイルとGitの一致、配信側の全40モジュールと5つの接続設定を照合した。旧DEVのプレイから18通りの場面を取り出してローカルで引き継ぎ、再抽選と二重登録がないことを確認。"
     },
     {
       "item": "作業版のローカル導線",
@@ -182,6 +182,6 @@
     "zipSha256": "70785f4e178037b71898982b7c3716d8b9a9dbe5756350b7bb3a0a1d5589d465",
     "zipBytes": 476981,
     "environment": "Linux Chromium 156.0.8078.79 headless、WebKitGTK 2.52.6、Firefox ESR 153.5.1。実機は未検証。",
-    "baseline": "verifiedPreview は版167の記録。変更のない範囲は同版の試験を利用。以下の追加分は開発ブランチ上の結果。"
+    "baseline": "共有DEV版174の人生スロットは試遊用ZIPと同じゲームソース。配信元、上部メニューの戻り先、保存領域は異なる。"
   }
 }
