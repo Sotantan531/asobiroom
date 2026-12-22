@@ -39,23 +39,36 @@
     'otoshidama-gacha':'正月 お正月 お年玉 ガチャ ポチ袋 図鑑 コレクション',
     'new-year-jump':'年越し 大晦日 正月 カウントダウン ジャンプ 体内時計 2027',
     'gravity-crash':'グラビティ クラッシュ クラッシュくん バランス 物理 支柱 ブロック 対戦',
-    shogi:'将棋 しょうぎ ボードゲーム CPU 対局',
+    shogi:'将棋 しょうぎ ボードゲーム CPU 対局 角交換 詰み 王手',
     reversi:'リバーシ オセロ ボードゲーム オンライン 対戦',
     'hanger-toss':'ハンガー 投げ トリックショット ラック',
-    'choice-ten':'2択 二択 クイズ 知識', kyudo:'弓道 和弓 的 射法',
+    'choice-ten':'2択 二択 クイズ 知識 漢字 英語 雑学', kyudo:'弓道 きゅうどう 和弓 的 射法 皆中 大会',
     'sector-01':'隔離区画 01 ホラー 石像 脱出 庭園',
     'sector-02':'隔離区画 02 ホラー 洋館 脱出',
     gunman:'早撃ち ガンマン 反射神経', 'homerun-impact':'ホームラン 野球 打撃 バッティング',
-    'zero-dive':'深海 潜水 雑学 クイズ', darts:'ダーツ 501 クリケット',
+    'zero-dive':'深海 潜水 雑学 クイズ 数字 桁 計算', darts:'ダーツ 501 クリケット',
     'dobon-quiz':'ドボン 雑学 クイズ', billiards:'ビリヤード 8ボール 9ボール',
-    bowling:'ボウリング ストライク スペア', 'crystal-pop':'クリスタル 宝石 マッチ3 パズル'
+    bowling:'ボウリング ボーリング ストライク スペア', 'crystal-pop':'クリスタル 宝石 マッチ3 パズル'
   });
+  // Only advertise modes that can be started from the corresponding catalog instructions.
+  const online = new Set(['gunman', 'reversi', 'darts', 'billiards', 'gravity-crash']);
+  const shared = new Set([...online, 'shogi', 'bowling']);
+  const casual = new Set(['new-year-jump', 'gunman', 'otoshidama-gacha', 'crystal-pop', 'reversi', 'shogi']);
+  const guided = new Set(['bowling', 'reversi', 'new-year-jump', 'darts', 'crystal-pop', 'sector-02', 'zero-dive', 'kyudo']);
+  function playTerms(id) {
+    return [
+      online.has(id) && 'オンライン対戦 通信対戦 ネット対戦 別々の端末 離れた友達',
+      shared.has(id) && '1台で2人 1台でふたり 二人対戦 2人対戦 ふたり対戦 2人プレイ 二人プレイ 同じ端末 ローカル対戦 友達 友だち ともだち',
+      casual.has(id) && 'ミニゲーム',
+      guided.has(id) && '練習する 攻略ガイド',
+    ].filter(Boolean).join(' ');
+  }
   function normalizeSearch(value) {
     return String(value ?? '').normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60)).trim();
   }
   function matchesSearch(game, query) {
     const words = normalizeSearch(query).split(/\s+/).filter(Boolean);
-    const haystack = normalizeSearch([game.title,game.id,game.genre,game.description,game.cue,SEARCH_ALIASES[game.id]].filter(Boolean).join(' '));
+    const haystack = normalizeSearch([game.title,game.id,game.genre,game.description,game.cue,SEARCH_ALIASES[game.id],playTerms(game.id)].filter(Boolean).join(' '));
     return words.every(word=>haystack.includes(word));
   }
   function selectGames(items, state) {

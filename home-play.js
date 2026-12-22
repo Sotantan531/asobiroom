@@ -408,7 +408,7 @@
       if (!current.length) {
         $('.ap-empty').innerHTML = noFavs
           ? `${svg('heart')}<h2>お気に入りはまだありません</h2><p>ゲームのハートを押すと、ここに追加できます。</p><button type="button" data-browse>ゲームを探す</button>`
-          : `${svg('search')}<h2>ゲームが見つかりません</h2><p>別のキーワードやジャンルでお試しください。</p><button type="button" data-reset>絞り込みを解除</button>`;
+          : `${svg('search')}<h2>ゲームが見つかりません</h2><p>別のキーワードやジャンルでお試しください。</p><button type="button" data-reset>絞り込みを解除</button>${host.catalogHref ? '<div class="ap-other-modes"><a href="/games.html#local">1台で2人</a><a href="/games.html#online">オンライン</a><a href="/games.html#practice">練習する</a></div>' : ''}`;
       }
       reconcile(grid, current, mode === 'popular');
       const showDev = dev.length && home && genre === 'すべて';
