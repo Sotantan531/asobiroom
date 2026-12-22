@@ -1,5 +1,5 @@
 import { STEP, G, flightModel } from './flight.js?v=20261220';
-import { hookTests } from './hook.js?v=20261220';
+import { hookTests } from './hook.js?v=20261222quick';
 import { HOOK, rack, hanger, hookPoints } from './rig.js?v=20261220';
 import { STAGE_SPEC } from './stages.js?v=20261220';
 
@@ -24,6 +24,8 @@ export function createSimulation(CANNON, emit = () => {}) {
     hookGeometry,
     hookClearlyBelowRod,
     swingPhase,
+    catchProgress,
+    RETURN_VERIFY,
     HANG_ENTRY,
     HANG_CONTACT_GRACE,
     REST_VERIFY,
@@ -294,18 +296,13 @@ export function createSimulation(CANNON, emit = () => {}) {
           b.failedAt = 0;
           if (holding || seated) b.hold += dt;
           const before = b.swing?.halves || 0;
-          const verified = swingPhase(b, g, dt, { holding, seated });
+          const verified = swingPhase(b, g, dt, { holding, seated, supportRecent });
           if ((b.swing?.halves || 0) > before) emit('swing', b);
           if (verified) {
             advance(b);
             return;
           }
-          if (
-            !tracked ||
-            (b.swing?.halves || 0) * 2 + (b.swing?.rest || 0) >
-              (tracked.swing?.halves || 0) * 2 + (tracked.swing?.rest || 0)
-          )
-            tracked = b;
+          if (!tracked || catchProgress(b) > catchProgress(tracked)) tracked = b;
         }
       }
       const out =
@@ -347,6 +344,8 @@ export function createSimulation(CANNON, emit = () => {}) {
     launch,
     step,
     hookState,
+    catchProgress,
+    RETURN_VERIFY,
     REST_VERIFY,
     SWING_HALVES,
     get flight() {

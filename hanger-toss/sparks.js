@@ -188,8 +188,7 @@ export function effects(canvas, sim, lens, reduce) {
       ctx.fillText(text, 0, -23.7);
     }
     if (valid && target) {
-      const { halves = 0, rest = 0 } = sim.tracked.swing || {};
-      const progress = Math.max(halves / sim.SWING_HALVES, rest / sim.REST_VERIFY);
+      const progress = sim.catchProgress(sim.tracked);
       ctx.beginPath();
       ctx.arc(0, -28, 15, -tau * 0.25, tau * (Math.min(1, progress) - 0.25));
       ctx.lineWidth = 3;

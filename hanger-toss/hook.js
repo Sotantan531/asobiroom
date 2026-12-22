@@ -1,6 +1,6 @@
 // All distances and angles are in metres and radians. Distinguish a
-// single brush from the two swings or a stable, supported rest required
-// for a valid shot. Work entirely in the simulation clock.
+// single brush from a supported return or a stable rest. Work entirely
+// in the simulation clock, including when the frame rate drops.
 export function hookTests(CANNON, ROD, HOOK, hookPoints) {
   // Measure the finite rod segment relative to the hook center in world coordinates.
   // Unlike a plane intersection, this remains valid even when the hanger twists
@@ -87,8 +87,9 @@ export function hookTests(CANNON, ROD, HOOK, hookPoints) {
       geometric: below && ((nearBar && enclosed) || (nearPost && g.dist < 0.12)),
     };
   }
-  const REST_VERIFY = 0.48,
-    SWING_HALVES = 4,
+  const RETURN_VERIFY = 0.45,
+    REST_VERIFY = 0.32,
+    SWING_HALVES = 1,
     SWING_GAP = 0.24,
     REST_POS = 0.023,
     REST_ANGLE = 0.17;
@@ -105,7 +106,7 @@ export function hookTests(CANNON, ROD, HOOK, hookPoints) {
       rate = r2 > 0.002 ? (down * v.z + z * v.y) / r2 : 0;
     const t =
       b.swing ||
-      (b.swing = { dir: 0, peak: null, anchor: null, halves: 0, bad: 0, rest: 0, restAnchor: null, restGap: 0 });
+      (b.swing = { dir: 0, peak: null, anchor: null, halves: 0, secure: 0, bad: 0, rest: 0, restAnchor: null, restGap: 0 });
     const seated = evidence.seated && !b.hitFloor,
       holding = evidence.holding && !b.hitFloor;
     const speed = Math.hypot(v.x - ROD.vx, v.y, v.z),
@@ -135,6 +136,7 @@ export function hookTests(CANNON, ROD, HOOK, hookPoints) {
       t.peak = null;
       t.anchor = null;
       t.halves = 0;
+      t.secure = 0;
     }
     if (Math.abs(theta) > 1.75 || r2 < 0.002) {
       resetSwing();
@@ -146,6 +148,10 @@ export function hookTests(CANNON, ROD, HOOK, hookPoints) {
       resetSwing();
       return false;
     }
+    // A fast pass over the bar can look like a catch. Require the bar to
+    // stay inside the hook through a real turn, then check support again.
+    // Time spent spinning over the top or outside the hook never counts.
+    t.secure = g.deep && !b.hitFloor ? t.secure + dt : 0;
     if (!t.dir) {
       if (seated && Math.abs(rate) > 0.16) {
         t.dir = Math.sign(rate);
@@ -167,7 +173,18 @@ export function hookTests(CANNON, ROD, HOOK, hookPoints) {
       t.dir = -t.dir;
       t.peak = { theta, age: b.age };
     }
-    return seated && t.halves >= SWING_HALVES;
+    // A full half-swing still confirms a sideways catch at the very end
+    // of the rod, where a deep section through the hook is intermittent.
+    return (
+      seated && holding && evidence.supportRecent &&
+      (t.halves >= SWING_HALVES || (t.anchor !== null && t.secure >= RETURN_VERIFY))
+    );
+  }
+
+  function catchProgress(b) {
+    const t = b.swing;
+    if (!t) return 0;
+    return Math.min(1, Math.max(t.rest / REST_VERIFY, Math.min(0.9, t.secure / RETURN_VERIFY), t.anchor ? 0.5 : 0));
   }
 
   return {
@@ -175,6 +192,8 @@ export function hookTests(CANNON, ROD, HOOK, hookPoints) {
     hookClearlyBelowRod,
     hookGeometry,
     swingPhase,
+    catchProgress,
+    RETURN_VERIFY,
     HANG_CONTACT_GRACE,
     HANG_ENTRY,
     SWING_HALVES,

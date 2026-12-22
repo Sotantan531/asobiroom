@@ -139,7 +139,20 @@ function checkReplay(sim, clip, rod) {
 const counts = [0, 10, 10, 39, 5, 12, 10, 10, 8, 8, 44];
 for (let n = 1; n <= 10; n++) {
   const events = [];
-  const s = createSimulation(Cannon, (type) => events.push(type));
+  const s = createSimulation(Cannon, (type, b) => {
+    events.push(type);
+    // The relay switches the active rod immediately after the rack event.
+    // Inspect the winning hook against the rod it actually landed on.
+    if (type === 'rack' || type === 'clear') {
+      if (b.swing.rest < s.REST_VERIFY) assert.ok(b.age - b.lastSupport < 0.2, 'recent support from the active rack');
+      assert.ok(
+        b.swing.halves >= s.SWING_HALVES ||
+          b.swing.rest >= s.REST_VERIFY ||
+          (b.swing.anchor && b.swing.secure >= s.RETURN_VERIFY && s.hookState(b.body).deep),
+        'a supported return, half-swing or supported rest must confirm the catch',
+      );
+    }
+  });
   const { boxes } = layout(n);
   assert.equal(boxes.length, counts[n]);
   assert.equal(boxes.filter((b) => b.floor).length, 1);
@@ -157,7 +170,6 @@ for (let n = 1; n <= 10; n++) {
     for (let k = 0; k < 6000 && !s.winner && s.target === i && s.active.length; k++, step++) s.step();
     assert.ok(s.winner || s.target === i + 1, 'no legal catch for ' + n + ' / ' + (i + 1));
     assert.ok(b.caught && !b.hitFloor && !b.detached);
-    assert.ok(b.swing.halves >= s.SWING_HALVES || b.swing.rest >= s.REST_VERIFY);
     assert.ok(b.clip.contactTime > 0 && b.clip.duration <= 1.5);
     checkReplay(s, b.clip, rod);
     const { quaternion: q } = b.clip.sample(b.clip.contactTime + 0.004);
@@ -198,6 +210,32 @@ for (let i = 0; i < 20; i++) {
   s.launch(100, [1, 0], 0);
   assert.equal(s.slots, LIMIT);
 }
+
+// Keep the guide's first shot quick, reject rolls that briefly hook the bar
+// and let the moving rack finish its rotation before confirming support.
+function verdict(level, power, aim, waitSteps = 0) {
+  const events = [];
+  const sim = createSimulation(Cannon, (type, b) => events.push({ type, at: b.age }));
+  sim.load(level, layout(level).boxes);
+  for (let i = 0; i < waitSteps; i++) sim.step();
+  const b = sim.launch(power, aim, waitSteps * 1000 * STEP);
+  for (let i = 0; i < 6 / STEP && !sim.winner && !b.detached && sim.active.length; i++) sim.step();
+  const hook = events.find((e) => e.type === 'hook');
+  assert.ok(hook, 'the test throw must enter the hook opening');
+  const cleared = events.filter((e) => e.type === 'clear');
+  assert.equal(cleared.length, sim.winner ? 1 : 0);
+  if (!sim.winner) assert.ok(b.detached && !sim.tracked);
+  return { won: !!sim.winner, elapsed: b.age - hook.at };
+}
+const first = verdict(1, 139, [0, 1]);
+assert.ok(first.won && first.elapsed >= 0.4 && first.elapsed < 0.55);
+for (const power of [135.5, 137]) {
+  const slip = verdict(1, power, [0, 1]);
+  assert.ok(!slip.won && slip.elapsed > 0.5);
+}
+// Recorded near-centre swipe, 898 simulation ticks into the rack's cycle.
+const moving = verdict(8, 172, [-2.858213545229785e-7, 0.9999999999999591], 898);
+assert.ok(moving.won && moving.elapsed > 1.4 && moving.elapsed < 2.1);
 
 // Supported rest is a separate path. A motionless body in free space or
 // one touching the floor must never earn this award.

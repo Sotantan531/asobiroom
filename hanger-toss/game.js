@@ -1,9 +1,9 @@
 const playClock = globalThis.AsobiRoom?.clock ?? globalThis;
-import { createSimulation } from './simulation.js?v=20261220';
+import { createSimulation } from './simulation.js?v=20261222quick';
 import { STEP } from './flight.js?v=20261220';
 import { layout } from './layout.js?v=20261220';
-import { studio } from './studio.js?v=20261220b';
-import { effects } from './sparks.js?v=20261220';
+import { studio } from './studio.js?v=20261222quick';
+import { effects } from './sparks.js?v=20261222quick';
 import { soundtrack } from './audio.js?v=20261220room';
 import { gestures } from './gestures.js?v=20261220b';
 import { read, fmt, saveClear, ranking } from './records.js?v=20261220';
@@ -49,8 +49,7 @@ export function game(T, C, training = null) {
   let startAt = 0,
     clock = 0,
     acc = 0,
-    shotTime = 0,
-    skipIntro = false;
+    shotTime = 0;
   let highlight = null,
     disposed = false,
     wasMoving = false,
@@ -266,26 +265,24 @@ export function game(T, C, training = null) {
     const { position, quaternion, rodX } = clip.sample(clip.contactTime);
     const center = new T.Vector3(0, 0.19, 0).applyQuaternion(new T.Quaternion().copy(quaternion)).add(position);
     highlight = { clip, offset: Math.max(-0.59, Math.min(0.59, center.x - rodX)) };
-    if (reduce.matches) show('end');
-    else replay(false);
-  }
-  function replay(repeat) {
-    if (!highlight || !sim.winner) return;
-    skipIntro = repeat;
-    highlight.began = playClock.performance.now();
-    highlight.hit = false;
-    show('cinema');
-    if (!repeat) {
+    // The timer and controls finish together. Keep the slow-motion clip
+    // available on demand without making it part of every retry.
+    show('end');
+    if (!reduce.matches && !practice) {
       const { x, y, z } = sim.ROD;
-      fx.pulse([x, y, z], 'clear', highlight.began);
+      fx.pulse([x, y, z], 'clear', playClock.performance.now());
       kick(2.8);
     }
   }
+  function replay() {
+    if (!highlight || !sim.winner) return;
+    highlight.began = playClock.performance.now();
+    highlight.hit = false;
+    show('cinema');
+  }
   function replayFrame(now) {
     const { clip, offset, began } = highlight;
-    const ms = now - began - (skipIntro ? 0 : 480);
-    if (ms < 0) return null;
-    const frame = clip.playback(ms, offset, sim.ROD);
+    const frame = clip.playback(now - began, offset, sim.ROD);
     if (!frame) show('end');
     return frame;
   }
@@ -330,9 +327,9 @@ export function game(T, C, training = null) {
     const holding = sim.tracked;
     $('verdict').hidden = !holding;
     if (holding) {
-      const { halves = 0, rest = 0 } = holding.swing || {};
-      text('hook', holding.shot + ' 投目 · ' + (rest > 0.08 ? '静止を確認中' : halves / 2 + ' / 2 往復'));
-      pips.forEach((p, i) => p.classList.toggle('lit', i < halves || (rest * 4) / sim.REST_VERIFY >= i + 1));
+      const progress = sim.catchProgress(holding);
+      text('hook', holding.shot + ' 投目 · フック確認中');
+      pips.forEach((p, i) => p.classList.toggle('lit', progress * pips.length >= i + 1));
     }
     controls.hint(now);
   }
@@ -412,7 +409,7 @@ export function game(T, C, training = null) {
   $('next').onclick = () => {
     if (level < 10) select(level + 1);
   };
-  $('replay').onclick = () => replay(true);
+  $('replay').onclick = replay;
   $('skip').onclick = () => show('end');
   document.addEventListener('pointerdown', (event) => {
     if (event.target.closest('button')) {
