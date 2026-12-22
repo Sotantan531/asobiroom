@@ -1,4 +1,4 @@
-/* Choice Ten: continuous 90-second V4 extension plus original 30-second finale. */
+/* Choice Ten: continuous 90-second V4 extension plus dedicated 30-second finale. */
 (() => {
   'use strict';
   const raw = {};
@@ -7,7 +7,7 @@
   let worker;
   const fail = () => { for (const key of Object.keys(pending)) pending[key](null); if(worker)worker.terminate(); };
   try {
-    worker = new Worker('bgm-synth-worker.js?v=20261128choice90');
+    worker = new Worker('bgm-synth-worker.js?v=score1223');
     worker.onmessage = ({data}) => {
       if (pending[data.key]) {
         pending[data.key](data.error ? null : data);

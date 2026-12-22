@@ -13,7 +13,7 @@ import {
   allTitles,
 } from './rules.js?v=bell1';
 import { theatre } from './stage.js?v=bell2';
-import { createSound } from './sound.js?v=bell1';
+import { createSound } from './sound.js?v=score1223';
 import { celebration } from './celebration.js?v=bell2';
 import { SoftwareTheatre } from './software.js?v=bell2';
 
@@ -343,7 +343,7 @@ try {
     if (!snow.hidden) snowfall(0);
     zeroAt = startAt + 8000 + Math.floor(Math.random() * 4001);
     display(startAt - zeroAt);
-    audio.intro();
+    audio.intro(stageId);
     window.asobiActivity?.play('new-year-jump');
   }
   function jump(e) {

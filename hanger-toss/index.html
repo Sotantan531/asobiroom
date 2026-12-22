@@ -294,7 +294,7 @@
       const slow = setTimeout(failed, 25000);
       try {
         const [{ game }, T, C] = await Promise.all([
-          import('./game.js?v=20261222quick'),
+          import('./game.js?v=score1223'),
           import('https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js').catch(
             () => import('../billiards/vendor/three.module.min.js'),
           ),

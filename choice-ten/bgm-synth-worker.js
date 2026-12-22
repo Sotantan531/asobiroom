@@ -1,6 +1,6 @@
-/* Choice Ten normal: 60 bars at 160 BPM (90 seconds), continuous arrangement. Urgent: unchanged Dobon V4. */
+/* Original scores. Normal runs for 90 s, then the dedicated 30 s rush. */
 function synth(key) {
-  const sr=44100, normal=key==='normal', bpm=normal?160:168, beat=60/bpm, bar=4*beat, duration=normal?60*bar:30, N=Math.round(sr*duration);
+  const sr=44100, normal=key==='normal', bpm=normal?160:176, beat=60/bpm, bar=4*beat, duration=normal?60*bar:30, N=Math.round(sr*duration);
   const L=new Float32Array(N), R=new Float32Array(N);
   let state=normal?92:531;
   const rand=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return (state+0.5)/4294967296};
@@ -70,20 +70,85 @@ function synth(key) {
       }
     }
   }else{
-    const step=beat/2,roots=[38,38,34,36,38,38,41,36],motifs=[[0,7,12,3,7,10,12,7],[0,12,7,3,12,7,10,3],[0,7,12,5,7,12,3,7],[0,7,10,12,7,5,10,7]];
-    for(let k=0;k<=Math.floor(duration/step);k++){
-      const t=k*step,b=k>>3,p=k%8,root=roots[b%8],phase=t<12?0:t<22?1:2;
-      put(t,click(k%2===0),k%2===0?.115:.10,k%2===0?-.12:.12);
-      put(t+.007,hat(p===3||p===7),p%2?.15:.095,.38);
-      if(p%2===0||(phase&&p===7&&b%2))put(t,kick(),p===0||p===4?.48:.33);
-      if(p===2||p===6)put(t,snare(),.26,-.08);
-      if(p===7&&b%4===3)put(t+step/2,snare(),.18,.15);
-      put(t,bass(root+[0,0,0,12,0,7,0,0][p],step*.90),p%2===0?.32:.24,-.08);
-      put(t+.014,pluck(root+24+motifs[b%4][p],step*.95),p%2===0?.115:.085,-.32);
-      if([0,3,6].includes(p)||(phase===2&&[1,5].includes(p))) (b%4!==2?[0,7,12]:[0,5,12]).forEach((v,j)=>put(t+.012,stab(root+12+v,.24),[.09,.115,.14][phase],[-.45,.18,.45][j]));
-      if(phase>=1&&p%2)put(t+step*.48,hat(),.065,.52);
-      if(phase===2)put(t+step*.50,click(false),.055,.18);
+    // 22 bars at 176 BPM. The low string riff asks a question on the left,
+    // the muted brass answers on the right. Gap in the middle for the verdict.
+    const section = [
+      [45, 60, 64, 71], [41, 60, 64, 69], [38, 57, 60, 65], [40, 56, 62, 64],
+      [45, 60, 64, 69], [43, 59, 62, 69], [41, 57, 60, 67], [40, 56, 59, 64],
+    ];
+    const calls = [
+      [[0, 69, 3], [3, 72, 1], [6, 76, 2], [10, 71, 3], [14, 69, 1]],
+      [[2, 64, 2], [5, 69, 4], [10, 67, 2], [12, 64, 3]],
+      [[0, 65, 2], [4, 69, 2], [7, 72, 3], [11, 74, 4]],
+      [[0, 71, 3], [3, 68, 1], [6, 64, 3], [10, 62, 1], [12, 59, 2]],
+      [[2, 76, 3], [5, 74, 1], [7, 72, 3], [10, 71, 3], [14, 69, 2]],
+      [[1, 62, 2], [4, 67, 3], [8, 71, 5]],
+      [[0, 69, 5], [6, 67, 2], [8, 65, 2], [10, 64, 4]],
+      [[0, 64, 2], [3, 68, 2], [6, 71, 2], [10, 76, 2], [12, 80, 3]],
+    ];
+    const step = beat / 4;
+    function bow(m, steps) {
+      return cached('bow' + m + '/' + steps, () => {
+        const d = step * steps;
+        return wave(d, t => {
+          const p = pi * hz(m) * t;
+          const edge = 0.38 * exp(-21 * t);
+          const buzz = sin(p) + 0.48 * sin(2 * p) + (0.26 + edge) * sin(3 * p) + 0.17 * sin(4 * p);
+          return (buzz + 0.54 * sin(p * 0.993) + 0.29 * sin(2.009 * p)) *
+            env(t, d, 0.017, 0.036) * exp(-t * 0.86 / d);
+        });
+      });
     }
+    function horn(m, steps) {
+      return cached('horn' + m + '/' + steps, () => {
+        const d = step * steps;
+        return wave(d, t => {
+          const p = pi * hz(m) * (t - 0.00052 * (1 - exp(-66 * t)));
+          const brassy = sin(p + 0.76 * sin(p) * exp(-4 * t)) + 0.18 * sin(3 * p) + 0.35 * sin(1.004 * p);
+          return brassy * env(t, d, 0.023, 0.04) * (0.7 + 0.37 * exp(-8 * t));
+        });
+      });
+    }
+    const drum = kick(), snap = snare();
+    const splash = noise(0.7, 'h');
+    const cymbal = wave(0.7, (t,i) => splash[i] * decay(t,0.003,0.136));
+    for (let b = 0; b < 22; b++) {
+      const bridge = b >= 8 && b < 12, drive = b >= 12;
+      const row = b < 8 ? b : bridge ? [1,2,5,3][b-8] : b < 20 ? (b-12) : b === 20 ? 6 : 7;
+      const [root, ...triad] = section[row];
+      const at = s => bar * b + s * step;
+      const last = b === 21;
+      if ([0, 8, 12, 20].includes(b)) put(at(0), cymbal, 0.113, 0.19);
+      for (const s of bridge ? [0, 6] : b%2 ? [0,3,10] : [0,6,10]) put(at(s), drum, 0.54);
+      for (const s of bridge ? [8] : last ? [4] : [4,12]) put(at(s), snap, 0.24, -0.06);
+      const fill = [7,11,19,21].includes(b);
+      for (let s = 0; s < (last ? 12 : 16); s++) {
+        if (fill && s >= (last ? 8 : 12)) put(at(s), snap, 0.093 + (s%4)*0.042, s%2 ? 0.21 : -0.21);
+        if (s%2 === 0 || drive && s%4 === 3)
+          put(at(s), hat(!bridge && s===14), s%4===2 ? 0.083 : 0.036, s%4===2 ? 0.28 : -0.12);
+      }
+      for (const s of bridge ? [0,8] : last ? [0,3,6,9] : [0,3,6,8,10,14]) {
+        const m = root + (s===6 ? 7 : s===14 ? 12 : 0);
+        put(at(s), bow(m, bridge ? 7 : 2), bridge ? 0.132 : 0.166, -0.18);
+        if (s===0 || s===8) put(at(s), bass(root-12, 0.32), 0.237);
+      }
+      if (bridge) {
+        triad.forEach((m,i)=>put(at(i * 0.36), bow(m,11), 0.085, (i-1)*0.41));
+        put(at(9), horn(triad[1]+12,5), 0.086, 0.18);
+      } else {
+        for (const [s,m,n] of calls[row]) {
+          if (last && s>=10) continue;
+          const answer = row%2 === 1;
+          put(at(s), answer ? horn(m,n) : bow(m,n), 0.148, answer ? 0.21 : -0.24);
+          if (drive) put(at(s)+0.012, answer ? bow(m-12,n) : horn(m-12,n), 0.062, answer ? -0.23 : 0.27);
+        }
+        for (const s of last ? [0,6] : [2,10])
+          triad.forEach((m,i)=>put(at(s)+0.005*i,horn(m,2), drive ? 0.068 : 0.041, (i-1)*0.41));
+      }
+    }
+    const hit = duration - beat;
+    put(hit, drum, 0.67);
+    [33,45,52,60,64,69].forEach((m,i)=>put(hit,i<2?bow(m,4):horn(m,4),i<2?0.19:0.096,(i%3-1)*0.19));
   }
   // Short stereo reflections; use a snapshot for each tap as in the approved offline arrangement.
   for(const [delay,gain] of normal?[[.043,.075],[.087,.045]]:[[.071,.055],[.121,.035]]){
@@ -92,17 +157,10 @@ function synth(key) {
   let peak=0;for(let i=0;i<N;i++){L[i]=Math.tanh(L[i]*(normal?1.65:1.3));R[i]=Math.tanh(R[i]*(normal?1.65:1.3));peak=max(peak,Math.abs(L[i]),Math.abs(R[i]))}
   const scale=(normal?.89:.92)/max(.01,peak);
   for(let i=0;i<N;i++){L[i]*=scale;R[i]*=scale}
-  if(normal){const n=Math.floor(.012*sr);for(let i=0;i<n;i++){const f=i/(n-1);L[i]*=f;R[i]*=f;L[N-1-i]*=f;R[N-1-i]*=f}}
-  else{
-    state=37;
-    const start=20*bar,endhit=30-beat,idx=Math.round(endhit*sr),nf=Math.round(.045*sr);
-    [0,1,1.5,2,2.5,2.75].forEach((p,j)=>{const d=.12,x=noise(d,'b');put(start+p*beat,wave(d,(t,i)=>.70710678*(.13*x[i]+.055*sin(pi*(185*t-130*t*t)))*exp(-t*35)*(.65+j*.10)*env(t,d,.008,.008)),2,(-1)**j*.12)});
-    for(let i=0;i<nf;i++){const f=1-i/(nf-1);L[idx-nf+i]*=f;R[idx-nf+i]*=f}L.fill(0,idx);R.fill(0,idx);
-    const d=(N-idx)/sr,tail=t=>min(1,max(0,(d-1/sr-t)/.06)),attack=t=>1-exp(-t/.003);
-    [38,50,57,62,65,69,74].forEach((m,i)=>put(endhit,wave(d,t=>{const p=pi*hz(m)*t;return (sin(p)+.35*sin(2*p)+.13*sin(3*p))*attack(t)*exp(-t/.12)*tail(t)*(i<2?.15:.065)}),Math.SQRT2,(i%3-1)*.22));
-    put(endhit,wave(d,t=>.37*sin(pi*(45*t+65*.04*(1-exp(-t/.04))))*attack(t)*exp(-t/.095)*tail(t)),Math.SQRT2);
-    const x=noise(d,'g');put(endhit,wave(d,(t,i)=>.18*x[i]*attack(t)*exp(-t/.075)*tail(t)),Math.SQRT2,.1);
-    peak=0;for(let i=0;i<N;i++)peak=max(peak,Math.abs(L[i]),Math.abs(R[i]));const g=min(1,.95/max(.01,peak));for(let i=0;i<N;i++){L[i]*=g;R[i]*=g}
+  const n = Math.floor((normal ? 0.012 : 0.023)*sr);
+  for (let i=0;i<n;i++) {
+    const f=i/(n-1);
+    L[i]*=f; R[i]*=f; L[N-1-i]*=f; R[N-1-i]*=f;
   }
   return {key,sr,channels:[L,R]};
 }

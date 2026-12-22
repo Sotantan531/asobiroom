@@ -2,7 +2,7 @@ const playClock = globalThis.AsobiRoom?.clock ?? globalThis;
 import { ITEMS, RARITIES, TOTAL_WEIGHT, draw } from './items.js?v=20261210-16';
 import { denominations } from './money.js?v=20261220';
 import { celebration } from './confetti.js?v=20261220room';
-import { createFanfare } from './fanfare.js?v=film1';
+import { createFanfare } from './fanfare.js?v=score1223';
 const $ = (id) => document.getElementById(id);
 const stage = $('stage'),
   host = $('scene');
