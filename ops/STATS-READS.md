@@ -36,3 +36,12 @@ await isolatedDB.batch(statements.map(s => isolatedDB.prepare(s)));
 6. 切り戻しは設定を解除し、必要なら旧 Worker に戻す。設定解除だけではトリガーによる書き込みは続く。完全に撤回するときは旧経路への復帰を確認し、承認済みの対象で stats_counts_*_v1 と stats_xp_*_v1 の各 insert / update / delete トリガーのみを停止してから派生表を扱う。元ログを削除しない。再有効化前には移行を丸ごと再実行する。
 
 本番変更、課金、運用データを使った実測はこの検証に含まない。
+
+## DEV での比較
+
+認証済みの `/dev/control/stats-check/` は `STATS_TEST_DB` の合成データだけを読み取る。統計 Worker の公開 URL を呼ばず、既存の DB への代替接続もしない。比較のたびに旧 SQL も走るので自動更新は行わない。集客・検索分析の通常画面は既存の接続先を維持し、1 文の SQL を利用する。
+
+- `node ops/test-isolated-d1.mjs` で画面の未測定表示と新旧比較をメモリ内で検証する。
+- `node ops/test-isolated-d1.mjs --plan` は、未使用の検証専用 DB 向けの SQL と期待行を JSON で出力する。対象は asobiroom-stats-rollups-dev に限定する。実行前に識別子と名前の両方を確認する。
+- 初回のみ、空 DB を確認後、setup、migration、verifyWrites の順で一括実行する。この 3 組は DDL と合成データを含む。重複 ID を再送しても一度だけ加算されることを照合する。初期データは 640 件の計測、240 件の XP イベント、90 件のテレメトリ。実際のプレイヤーの履歴は不要。
+- assertions は読み取り専用。先頭は合成データ識別用の 1 文で、以降は groups の順で oldQueries 件、newQueries 件を比較する。各 SQL と params を指定し、結果を expected と比較する。各組の meta.rows_read を加算し、報告する。全ての集計で meta.rows_written は 0 であること。初期作成とトリガーによる追加書き込みは別に評価する。

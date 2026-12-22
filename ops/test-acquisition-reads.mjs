@@ -1,4 +1,5 @@
 // node --test ops/test-acquisition-reads.mjs (Node 22.13+). No network or D1 writes.
+import { reference } from "./acquisition-reference.mjs";
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
@@ -9,36 +10,6 @@ const DAY = 86400000;
 const now = Date.parse('2027-01-03T11:30:00+09:00');
 const today = Date.parse('2027-01-03T00:00:00+09:00');
 const week = today - 6 * DAY;
-
-// Frozen pre-change queries to check attribution, order and all response fields.
-function reference(sql, days) {
-  const lo = today - (days - 1) * DAY;
-  const cte = `WITH window_pages AS (
-    SELECT DISTINCT session_id FROM dev_telemetry
-    WHERE kind='page' AND created>=? AND created<? AND session_id!=''
-  ), ranked AS (
-    SELECT t.session_id,t.source,t.game,t.created,
-      ROW_NUMBER() OVER(PARTITION BY t.session_id ORDER BY t.created,t.id) rn
-    FROM dev_telemetry t JOIN window_pages w USING(session_id)
-    WHERE t.kind='page' AND t.created<?
-  ), entries AS (
-    SELECT session_id,source,game,created FROM ranked WHERE rn=1 AND created>=?
-  ), plays AS (
-    SELECT DISTINCT e.session_id,t.game FROM entries e JOIN dev_telemetry t
-      ON t.session_id=e.session_id AND t.kind='start' AND t.created>=e.created AND t.created<?
-  ) `;
-  const run = query => sql.prepare(cte + query).all(lo, now, now, lo, now).map(row => ({ ...row }));
-  const counts = 'COUNT(*) sessions,SUM(EXISTS(SELECT 1 FROM plays p WHERE p.session_id=e.session_id)) played';
-  return {
-    lo,
-    sources: run(`SELECT e.source,${counts} FROM entries e GROUP BY e.source ORDER BY sessions DESC`),
-    landings: run(`SELECT e.game,${counts} FROM entries e WHERE e.source='search' GROUP BY e.game ORDER BY sessions DESC`),
-    played: run(`SELECT p.game,COUNT(*) sessions FROM plays p JOIN entries e USING(session_id)
-      WHERE e.source='search' GROUP BY p.game ORDER BY sessions DESC`),
-    trend: run(`SELECT date(e.created/1000,'unixepoch','+9 hours') day,${counts}
-      FROM entries e WHERE e.source='search' GROUP BY day ORDER BY day`),
-  };
-}
 
 function fixture(t) {
   const sql = new DatabaseSync(':memory:');
@@ -68,8 +39,10 @@ function fixture(t) {
   };
   async function compare(days) {
     calls.length = 0;
+    const expected = await reference(DB, days, now);
+    calls.length = 0;
     const actual = await localReport(DB, days, now);
-    assert.deepEqual(actual, reference(sql, days));
+    assert.deepEqual(actual, expected);
     assert.equal(calls.length, 1);
     assert.equal(calls[0].results.length,
       actual.sources.length + actual.landings.length + actual.played.length + actual.trend.length);
