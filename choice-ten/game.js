@@ -14,7 +14,30 @@ function effectiveRank(q){const s=questionStats[q.uid];if(!s||s.attempts<MIN_SAM
 function rateText(q){const s=questionStats[q.uid];return s&&s.attempts?'みんなの正答率 '+Math.round(s.correct/s.attempts*100)+'%（'+s.attempts+'件'+(s.attempts<MIN_SAMPLE?'・参考値':'')+'）':statAvailable?'みんなの正答率：まだ回答なし':'みんなの正答率：集計未取得'}
 async function refreshStats(){try{const r=await fetch('https://asobiroom-choice-rush-stats.aza106302.workers.dev/api/question-stats',{cache:'no-store'});if(!r.ok)throw Error();const data=await r.json();for(const [id,v] of Object.entries(data.stats||{})){if(!questionStats[id]||v.attempts>=questionStats[id].attempts)questionStats[id]=v}statAvailable=true}catch{}}
 function showRate(q){$('answerRate').textContent=rateText(q);queueFit()}
-async function recordAnswer(q,value,round){try{const r=await fetch('https://asobiroom-choice-rush-stats.aza106302.workers.dev/api/question-answer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:q.uid,round,answer:q.format==='ab'?[q.a,q.b][value]:String(value)}),keepalive:true});if(!r.ok)throw Error();const v=await r.json();if(!questionStats[q.uid]||v.attempts>=questionStats[q.uid].attempts)questionStats[q.uid]=v;statAvailable=true;if(round===roundId&&questions[current]?.uid===q.uid){if(!$('explanation').hidden)showRate(q);const el=$('resultRate');if(el)el.textContent=rateText(q)}}catch{}}
+// The stats service identifies an A/B answer by its original text, even after
+// the two cards have been shuffled. Edited captions never change that identity.
+function statsAnswer(q,value) {
+  if (q.format!=='ab') return String(value);
+  const label=value===0?q.a:q.b;
+  return q.statsLabels?.[label] ?? label;
+}
+async function recordAnswer(q,value,round) {
+  try {
+    const r=await fetch('https://asobiroom-choice-rush-stats.aza106302.workers.dev/api/question-answer',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({id:q.uid,round,answer:statsAnswer(q,value)}),keepalive:true
+    });
+    if (!r.ok) throw Error();
+    const v=await r.json();
+    if (!questionStats[q.uid]||v.attempts>=questionStats[q.uid].attempts) questionStats[q.uid]=v;
+    statAvailable=true;
+    if (round===roundId&&questions[current]?.uid===q.uid) {
+      if (!$('explanation').hidden) showRate(q);
+      const el=$('resultRate');
+      if (el) el.textContent=rateText(q);
+    }
+  } catch {}
+}
 const feedback = createRushFeedback(() => audio, () => !muted);
 document.documentElement.style.setProperty('--judge-time', WAIT + 'ms');
 function active(){return phase==='play'||phase==='judging'||phase==='feedback'}
@@ -96,7 +119,24 @@ function loadSet(i,preview=false){
  if(!preview){recentIds=recentIds.filter(id=>!picked.has(id)).concat([...picked]).slice(-6000);try{localStorage.setItem(historyKey,JSON.stringify(recentIds))}catch{}}
  solved=Array(questions.length).fill(false);current=0;flash=-1;render()
 }
-function revealNote(q){const same=q.format==='same',english=q.lang==='en-US';$('readA').hidden=!same||!q.readA;$('readB').hidden=!same||!q.readB;$('readA').textContent=same?(english?'/'+q.readA+'/':q.readA||''):'';$('readB').textContent=same?(english?'/'+q.readB+'/':q.readB||''):'';$('explainText').textContent=same?(english?(q.key===0?'米語では同じ発音です。':'米語では異なる発音です。')+([q.a,q.b].includes('hate')&&[q.a,q.b].includes('height')?' ヘイト／ハイト。':''):[q.a,q.b].some(w=>w.startsWith('祝詞'))&&[q.a,q.b].includes('糊塗')?'糊は「のり」とも読みますが、糊塗は「こと」。':q.key===0?'どちらも「'+q.readA+'」と読みます。':'異なる読み方です。'):q.note||'';showRate(q);$('explanation').hidden=false}
+function revealNote(q) {
+  const pair=q.format==='same',english=q.lang==='en-US';
+  for (const id of ['readA','readB']) {
+    const reading=pair?q[id]:'';
+    $(id).hidden=!reading;
+    $(id).textContent=reading&&english?'/'+reading+'/':reading||'';
+  }
+  let note=q.note;
+  if (pair&&english) {
+    note=q.key===0?'代表的な米語の発音は同じです。':'代表的な米語の発音は異なります。';
+    if ([q.a,q.b].includes('hate')&&[q.a,q.b].includes('height')) note+=' hate はヘイト、height はハイト。';
+  } else if (pair&&[q.a,q.b].includes('祝詞')&&[q.a,q.b].includes('糊塗')) {
+    note='糊は「のり」とも読みますが、糊塗は「こと」です。';
+  }
+  $('explainText').textContent=note;
+  showRate(q);
+  $('explanation').hidden=false;
+}
 function hideNote(){for(const id of ['readA','readB']){$(id).hidden=true;$(id).textContent=''}$('explanation').hidden=true;$('explainText').textContent='';$('answerRate').textContent=''}
 const board = document.querySelector('.board');
 const options = [$('oa'),$('ob')];
@@ -117,7 +157,8 @@ function render() {
   $('options').dataset.format=$('answerbox').dataset.format=fmt;
   answers.forEach((b,j)=>{
     b.textContent=labels[fmt][j];
-    b.setAttribute('aria-label',labels[fmt][j]+'を選ぶ');
+    const option=fmt==='ab'?'「'+[q.a,q.b][j]+'」':'';
+    b.setAttribute('aria-label',labels[fmt][j]+option+'を選ぶ');
     b.className='answer';
     options[j].className='option';
   });
@@ -296,6 +337,57 @@ async function answer(value) {
   setStatus('次の問題番号を選んでください','ok');
   queueFit();
 }
+function questionText(q) {
+  if (q.format==='tf') return q.q;
+  return q.q+'　'+q.a+' ／ '+q.b;
+}
+function answerText(q) {
+  return q.format==='ab'?[q.a,q.b][q.key]:labels[q.format][q.key];
+}
+function addSource(container,q,number) {
+  if (!q.sourceUrl) return;
+  const source=document.createElement('a');
+  source.textContent='参照資料を開く';
+  source.setAttribute('aria-label','第'+number+'問の参照資料を新しいタブで開く');
+  source.href=q.sourceUrl;
+  source.target='_blank';
+  source.rel='noopener noreferrer';
+  container.append(source);
+}
+// Give players time to read explanations after the clock stops. The missed
+// question already has its own panel, and unattempted answers stay hidden.
+function addReview(dialog) {
+  const count=solved.filter(Boolean).length;
+  if (!count) return;
+  const review=document.createElement('details');
+  review.className='review';
+  const summary=document.createElement('summary');
+  summary.textContent='正解した'+count+'問を振り返る';
+  review.append(summary);
+  questions.forEach((q,i)=>{
+    if (!solved[i]) return;
+    const item=document.createElement('section');
+    const prompt=document.createElement('h2');
+    prompt.textContent='第'+(i+1)+'問　'+questionText(q);
+    const answer=document.createElement('strong');
+    answer.textContent='正解　'+answerText(q);
+    const note=document.createElement('p');
+    note.textContent=q.note;
+    item.append(prompt,answer,note);
+    addSource(item,q,i+1);
+    review.append(item);
+  });
+  const close=document.createElement('button');
+  close.type='button';
+  close.className='minor';
+  close.textContent='振り返りを閉じる';
+  close.onclick=()=>{review.open=false;summary.focus()};
+  review.append(close);
+  review.addEventListener('toggle',()=>{
+    if (review.open) summary.scrollIntoView({block:'start'});
+  });
+  dialog.append(review);
+}
 function finish(ok,kind=ok?'clear':'timeout') {
   stopRound();
   phase='end';
@@ -320,24 +412,16 @@ function finish(ok,kind=ok?'clear':'timeout') {
   window.asobiShare?.mount($('resultRate'),'choice-ten',lines);
   if (kind==='wrong') {
     const q=questions[current], links=dialog.querySelector('.result-links');
-    const correct=q.format==='ab'?[q.a,q.b][q.key]:labels[q.format][q.key];
-    const pair=q.format==='same'||q.format==='meaning' ? q.a+' ／ '+q.b : q.q;
-    $('resultPrompt').textContent='第'+(current+1)+'問　'+pair;
-    $('resultReason').textContent='正解は「'+correct+'」。'+(q.note||'');
+    $('resultPrompt').textContent='第'+(current+1)+'問　'+questionText(q);
+    $('resultReason').textContent='正解は「'+answerText(q)+'」。'+q.note;
     $('resultRate').textContent=rateText(q);
     const link=document.createElement('a');
     link.textContent='この問題の誤りを報告';
     link.href='mailto:asobiroom531@gmail.com?subject='+encodeURIComponent('2択ラッシュ 問題の報告')+'&body='+encodeURIComponent('問題ID：'+q.uid+'\nテーマ：'+q.theme+'\n問題：'+q.q+'\n選択肢：'+q.a+'／'+q.b+'\n報告内容：');
     links.append(link);
-    if (q.sourceUrl) {
-      const source=document.createElement('a');
-      source.textContent='参照資料を開く';
-      source.href=q.sourceUrl;
-      source.target='_blank';
-      source.rel='noopener noreferrer';
-      links.append(source);
-    }
+    addSource(links,q,current+1);
   }
+  addReview(dialog);
   showView('result');
   $('sameTheme').focus({preventScroll:true});
 }
