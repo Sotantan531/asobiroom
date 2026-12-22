@@ -1,0 +1,326 @@
+/* One short analysis board. The canvas uses the game's own wood, felt and discs. */
+#practice .rv-prompt {
+  margin: 0 0 12px;
+  line-height: 1.55;
+}
+
+.rv-lab:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+  grid-template-areas: "board steps" "board choices" "board result" "board controls";
+  gap: 14px clamp(16px, 4vw, 34px);
+  align-content: center;
+  align-items: center;
+  scroll-margin-block: 6px;
+}
+
+.rv-lab[aria-busy] { position: relative; }
+.rv-lab[aria-busy] > * { visibility: hidden; }
+.rv-lab[aria-busy]::after {
+  content: "盤を用意しています…";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--info-bg);
+  color: var(--info-sub);
+  border-radius: 12px;
+}
+
+.rv-lab button {
+  appearance: none;
+  padding: 0;
+  color: var(--info-text);
+  background: transparent;
+  border: none;
+  border-radius: 10px;
+  font: inherit;
+  font-weight: 750;
+  line-height: 1.35;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.rv-lab button:disabled {
+  cursor: default;
+}
+
+.rv-lab button:focus-visible {
+  outline: 3px solid var(--info-red);
+  outline-offset: 3px;
+}
+
+.rv-steps, .rv-options, .rv-tools {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.rv-steps {
+  grid-area: steps;
+  gap: 3px;
+  padding: 3px;
+  background: var(--info-bg);
+  border-radius: 12px;
+}
+
+.rv-steps button {
+  padding: 6px;
+  min-height: 42px;
+  color: var(--info-sub);
+  font-size: 14px;
+}
+
+.rv-steps span {
+  margin-left: .25em;
+  font-weight: 550;
+  font-size: .9em;
+}
+
+.rv-steps [aria-pressed="true"] {
+  background: var(--info-card);
+  color: var(--info-text);
+  box-shadow: 0 1px 4px #0c243828, inset 0 -3px var(--info-yellow);
+}
+
+.rv-board {
+  grid-area: board;
+  position: relative;
+  width: 100%;
+  max-width: 384px;
+  margin-inline: auto;
+  line-height: 1;
+}
+
+.rv-board canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 3px 2px #081e3233);
+}
+
+.rv-board button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 10.75%;
+  height: 10.75%;
+  border-radius: 50%;
+  color: #142431;
+  font-size: clamp(11px, 1.6vw, 14px);
+  font-weight: 900;
+  text-align: center;
+}
+
+.rv-board button:focus-visible {
+  outline-color: #fff;
+  outline-offset: 0;
+}
+
+.rv-board .rv-spot {
+  background: radial-gradient(circle, #ffed81 38%, #ffcf4a 55%, #6c4918 59%, transparent 63%);
+}
+
+.rv-board .rv-corner {
+  color: #142431;
+  background: radial-gradient(circle, #fffdf1 44%, #f1e2be 56%, #61472d 58%, transparent 63%);
+}
+
+.rv-board .rv-corner:disabled {
+  border-radius: 4px;
+  border: 1px dashed #fffacc;
+  color: #fffacc;
+  background: #002f26ac;
+}
+
+.rv-options {
+  grid-area: choices;
+}
+
+.rv-options button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px 8px;
+  min-height: 54px;
+  padding: 6px 4px;
+  border: 1px solid var(--info-line);
+  box-shadow: 0 2px var(--info-line);
+}
+
+.rv-options b {
+  font-size: 1.22rem;
+  line-height: 1.1;
+  font-weight: 900;
+}
+
+.rv-options b::before, .rv-counts b::before {
+  content: "";
+  display: inline-block;
+  vertical-align: .02em;
+  width: .68em;
+  height: .68em;
+  margin-right: .35em;
+  border-radius: 50%;
+  border: 1px solid #667984;
+  background: radial-gradient(at 32% 30%, #465560, #131e23 60%);
+}
+
+.rv-options span {
+  color: var(--info-sub);
+  font-size: .85rem;
+  font-weight: 550;
+}
+
+.rv-options [aria-pressed="true"] {
+  color: var(--info-navy);
+  border-color: #d0a638;
+  background: var(--info-yellow);
+  box-shadow: 0 2px #ad7b2e;
+}
+
+.rv-options [aria-pressed="true"] span {
+  color: inherit;
+}
+
+.rv-result {
+  grid-area: result;
+  align-self: start;
+  min-height: 7.5em;
+  padding: 14px 16px;
+  background: var(--info-bg);
+  border-radius: 12px;
+  font-size: .95rem;
+  line-height: 1.6;
+  scroll-margin-block: 6px;
+}
+
+.rv-counts, .rv-counts span {
+  display: flex;
+  align-items: center;
+  gap: .55em;
+}
+
+.rv-counts {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.rv-counts span {
+  font-size: .9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.rv-counts b:last-child::before {
+  background: #fffae7;
+}
+
+.rv-result p {
+  margin: 4px 0 0;
+  color: inherit;
+}
+
+.rv-result[data-tone="risk"] {
+  background: var(--info-soft);
+  box-shadow: inset 4px 0 #e19f42;
+}
+
+.rv-result[data-tone="safe"] {
+  box-shadow: inset 4px 0 #2db48d;
+  background: #1da98216;
+}
+
+.rv-tools {
+  grid-area: controls;
+  grid-template-columns: auto 1fr;
+}
+
+.rv-tools button {
+  min-height: 46px;
+  padding: 9px 14px;
+  font-size: .92rem;
+}
+
+.rv-tools .rv-reset {
+  border: 1px solid var(--info-line);
+}
+
+.rv-tools .rv-reset:disabled {
+  color: var(--info-sub);
+  opacity: .56;
+}
+
+.rv-tools .rv-next {
+  background: #126149;
+  color: #fff;
+}
+
+@media (hover: hover) {
+  .rv-steps button:hover, .rv-tools button:enabled:hover, .rv-options button:hover {
+    outline: 2px solid #b78e38;
+    outline-offset: 0;
+  }
+  .rv-board button:enabled:hover {
+    transform: translate(-50%, -50%) scale(1.1);
+  }
+}
+
+.rv-options button:active, .rv-tools button:enabled:active {
+  transform: translateY(1px);
+  box-shadow: none;
+}
+
+.rv-opening { margin: 16px 0 2px; font-size: .94rem; }
+.rv-notes { margin-bottom: 14px; }
+
+.rv-notes summary {
+  padding-block: 10px;
+  font-size: .94rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.rv-notes summary:focus-visible {
+  outline: 3px solid var(--info-red);
+  outline-offset: 2px;
+}
+
+@media (max-width: 659px) and (min-height: 501px), (max-width: 559px) {
+  .rv-lab:not([hidden]) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "steps" "board" "choices" "result" "controls";
+    gap: 10px;
+  }
+  .rv-board button { font-size: clamp(11px, 3.6vw, 14px); }
+  .rv-result { font-size: .9rem; padding: 11px 12px; }
+}
+
+@media (max-width: 740px) {
+  .rv-tools button { padding-inline: 6px; font-size: .87rem; }
+  .rv-options button { gap: 3px 5px; }
+  .rv-options b { font-size: 1.06rem; }
+  .rv-options span { font-size: .78rem; }
+}
+
+@media (max-height: 500px) and (min-width: 560px) {
+  .rv-lab:not([hidden]) {
+    grid-template-columns: minmax(0, min(44%, 90vh)) minmax(0, 1fr);
+    gap: 8px 16px;
+  }
+  .rv-result { min-height: 6.7em; font-size: .875rem; padding: 9px 11px; }
+  .rv-steps button { min-height: 38px; }
+  .rv-options button { min-height: 46px; }
+}
+
+@media (max-width: 360px) {
+  #practice { padding-inline: 12px; }
+  #practice .rv-prompt { font-size: .9rem; margin-bottom: 9px; }
+  .rv-result { padding: 9px 11px; }
+  .rv-lab:not([hidden]) { gap: 7px; }
+}
+
+@media (forced-colors: active) {
+  .rv-lab button { border: 1px solid ButtonText; }
+  .rv-lab [aria-pressed="true"] { border: 3px solid Highlight; }
+  .rv-board button { background: ButtonFace; color: ButtonText; }
+}

@@ -3,16 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>3Dリバーシの遊び方｜最初の4手で覚える挟み方と角の守り方｜asobiroom</title>
-  <meta name="description" content="3Dリバーシで縦と横を同時に返す手を盤面図で紹介。金色の印や「待った」の使い方、空いた角を相手に渡さないコツ、対戦方法を解説します。">
+  <title>3Dリバーシの遊び方｜最初の4手を図解・盤面で試す角の守り方｜asobiroom</title>
+  <meta name="description" content="3Dリバーシの最初の4手を図解。盤に黒石を置いて、白に角を取られる手と守れる手を2問で比較できます。金色の印や「待った」の使い方、CPU戦と2人対戦の始め方も紹介します。">
   <link rel="canonical" href="https://asobiroom.net/guides/reversi/">
   <link rel="icon" href="/icon-192.png">
   <link rel="stylesheet" href="/info.css?v=20261222">
+  <link rel="stylesheet" href="/guides/reversi/practice.css?v=practice1">
   <script defer src="/asobi-theme.js?v=20261117pocket"></script>
+  <script type="module" src="/guides/reversi/practice.js?v=practice1"></script>
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="asobiroom">
-  <meta property="og:title" content="3Dリバーシの遊び方｜最初の4手で覚える挟み方と角の守り方｜asobiroom">
-  <meta property="og:description" content="3Dリバーシで縦と横を同時に返す手を盤面図で紹介。金色の印や「待った」の使い方、空いた角を相手に渡さないコツ、対戦方法を解説します。">
+  <meta property="og:title" content="3Dリバーシの遊び方｜最初の4手を図解・盤面で試す角の守り方｜asobiroom">
+  <meta property="og:description" content="3Dリバーシの最初の4手を図解。盤に黒石を置いて、白に角を取られる手と守れる手を2問で比較できます。金色の印や「待った」の使い方、CPU戦と2人対戦の始め方も紹介します。">
   <meta property="og:url" content="https://asobiroom.net/guides/reversi/">
   <meta property="og:image" content="https://asobiroom.net/thumbs/reversi-tile.webp">
   <meta property="og:image:alt" content="3Dリバーシのカバー">
@@ -21,9 +23,9 @@
     {
       "@context": "https://schema.org",
       "@type": "Article",
-      "headline": "3Dリバーシの遊び方｜最初の4手で覚える挟み方と角の守り方",
+      "headline": "3Dリバーシの遊び方｜最初の4手を図解・盤面で試す角の守り方",
       "inLanguage": "ja",
-      "description": "3Dリバーシで縦と横を同時に返す手を盤面図で紹介。金色の印や「待った」の使い方、空いた角を相手に渡さないコツ、対戦方法を解説します。",
+      "description": "3Dリバーシの最初の4手を図解。盤に黒石を置いて、白に角を取られる手と守れる手を2問で比較できます。金色の印や「待った」の使い方、CPU戦と2人対戦の始め方も紹介します。",
       "url": "https://asobiroom.net/guides/reversi/",
       "image": "https://asobiroom.net/thumbs/reversi-tile.webp",
       "about": {
@@ -63,6 +65,7 @@
     <nav class="guide-index" aria-label="この記事の目次">
       <a href="#start">ルールと操作</a>
       <a href="#opening">最初の4手</a>
+      <a href="#practice">角を守る練習</a>
       <a href="#corners">角の攻防</a>
       <a href="#match">対戦モード</a>
     </nav>
@@ -105,10 +108,52 @@
       </details>
     </section>
 
+    <section class="content-card" id="practice" aria-labelledby="corner-title">
+      <h2 id="corner-title">角を渡さない手は？</h2>
+      <p class="rv-prompt">黒の番です。次に白が左上の角（A1）を取れない手を選びましょう。</p>
+      <div class="rv-lab" hidden>
+        <div class="rv-steps" role="group" aria-label="局面を選ぶ">
+          <button type="button">第1問 <span>7手目</span></button>
+          <button type="button">第2問 <span>9手目</span></button>
+        </div>
+        <div class="rv-board">
+          <canvas width="384" height="384" role="img" aria-label="リバーシの局面"></canvas>
+          <button type="button" class="rv-corner" aria-label="白をA1に置く" disabled>A1</button>
+          <button type="button" class="rv-spot"></button>
+          <button type="button" class="rv-spot"></button>
+        </div>
+        <div class="rv-options" role="group" aria-label="この局面から黒の手を試す">
+          <button type="button"><b></b><span></span></button>
+          <button type="button"><b></b><span></span></button>
+        </div>
+        <div class="rv-result" role="status" aria-atomic="true">
+          <div class="rv-counts">
+            <strong></strong>
+            <span role="img"><b></b><b></b></span>
+          </div>
+          <p></p>
+        </div>
+        <div class="rv-tools">
+          <button type="button" class="rv-reset">盤を戻す</button>
+          <button type="button" class="rv-next"></button>
+        </div>
+      </div>
+      <p class="rv-opening">「2人対戦」で黒から順に <strong>D3 → C3 → C4 → E3 → D2 → C2</strong> と打つと、第1問の局面を作れます。</p>
+      <details class="rv-notes">
+        <summary>2手後にB2の意味が変わる理由</summary>
+        <ol>
+          <li><strong>7手目はB2とF5のどちら？</strong>　黒B2でC2とC3を返すと、白はA1に置いてE5との間の黒3枚を返せます。黒F5なら、角の隣を空けたままE5を黒に変えられます。</li>
+          <li><strong>黒F5、白C1と進めた9手目はB1とB2のどちら？</strong>　黒B1だと白A1とC1で挟まれます。今度は黒B2でC3を返すと、斜めの列がE5まで黒で続きます。F6は空いているので、白はA1に打てません。</li>
+        </ol>
+        <p>比べたのは、次の手で白が角を取れるかどうかです。「2人対戦」で黒B2、白A1と打ったら「待った」を2回押すと、白C2の直後に戻れます。ほかの候補も試してみましょう。</p>
+      </details>
+      <a href="/reversi/" class="button">3Dリバーシで試す</a>
+    </section>
+
     <section class="content-card" id="corners">
       <h2>角を渡す手を見分ける</h2>
       <p>角の石はどの方向からも挟めず、最後まで自分の色です。左上のA1が空いているときは、斜め隣のB2に置く前に、さらに奥のC3を見てください。</p>
-      <p>あなたが黒で、B2に打った後もC3が白なら、白は次にA1へ打てます。A1、B2、C3と斜めに並び、B2の黒を挟めるからです。この形に気づいたら、ほかの候補でも相手が角を取れるか比べてみましょう。</p>
+      <p>あなたが黒で、B2に打った後もC3が白なら、白は次にA1へ打てます。A1、B2、C3と斜めに並び、B2の黒を挟めるからです。C3が黒なら、練習盤のようにその先もたどります。黒が続くうちに白が見つかれば挟まれます。先に空きマスがあれば、その方向では挟まれません。</p>
       <p>終盤、空きマスが少なくなったら「次に相手はどこへ置けるか」を一つずつ数えます。相手をパスさせて続けて打てれば、一度に多く返す手を選ぶより、最後に石が残ることがあります。</p>
     </section>
 
