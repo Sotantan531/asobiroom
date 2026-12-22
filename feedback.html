@@ -81,6 +81,11 @@
         const button = form.querySelector('button');
         const result = document.getElementById('result');
         const message = document.getElementById('message');
+        // A game link can preselect an existing option. It never fills text or sends the form.
+        const from = new URLSearchParams(location.hash.slice(1)).get('game');
+        const game = from === 'sector-01' ? 'sector-09' : from;
+        const option = Array.from(form.elements.game.options).find(row => row.value === game);
+        if (option) option.defaultSelected = true;
         form.addEventListener('submit', async event => {
           event.preventDefault();
           if (button.disabled) return;

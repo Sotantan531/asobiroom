@@ -36,11 +36,13 @@
   host.hidden = true;
   const ui = host.attachShadow({ mode: 'open' });
   const find = (selector) => ui.querySelector(selector);
+  const extraLink = (href, label, kind = '') =>
+    `<a class="guide ${kind}" href="${safe(href)}" target="_blank" rel="noopener" aria-label="${safe(label)}（新しいタブで開く）">${safe(label)} <span aria-hidden="true">↗</span></a>`;
   const tab = (id, label) =>
     `<button type="button" data-panel="${id}" aria-haspopup="dialog" aria-expanded="false">${icon(id)}<span>${label}</span></button>`;
   const stylesheet = document.createElement('link');
   stylesheet.rel = 'stylesheet';
-  stylesheet.href = new URL('asobi-controls.css?v=room1', room.root);
+  stylesheet.href = new URL('asobi-controls.css?v=read1', room.root);
   ui.innerHTML = `<div class="dock"><nav aria-label="ゲームのメニュー">
     <a href="${safe(room.home)}" class="brand" data-panel="home" aria-label="ホームに戻る" aria-haspopup="dialog" aria-expanded="false"><img width="30" height="30" src="${safe(new URL('icon-192.png', room.root))}" alt=""><span>ホーム</span></a>
     <div class="title">${safe(title)}</div>
@@ -219,12 +221,22 @@
       html = `<div class="pairs">${button('help', 'help', '遊び方', 'soft')}${button('audio', 'audio', '音量', 'soft')}</div>${shortcuts()}${button('home', 'home', 'ホームに戻る')}`;
     } else if (kind === 'more') {
       html = shortcuts() + button('favorite', 'favorite', 'お気に入り') + button('home', 'home', 'ホームに戻る');
+      if (!room.experimental) {
+        const feedback = new URL('feedback.html', room.root);
+        feedback.hash = 'game=' + room.game;
+        html += '<div class="resources">' +
+          extraLink(new URL('privacy-policy.html#rankings', room.root), '名前と記録の公開範囲') +
+          extraLink(feedback, 'このゲームの不具合・改善要望') + '</div>';
+      }
     } else if (kind === 'help') {
       html = `<ol>${steps.map((s, i) => `<li><b>${i + 1}</b><span>${safe(s)}</span></li>`).join('')}</ol>`;
       if (detail && visible(detail)) html += nativeButton(detail, 'ゲーム内の詳しい説明');
       if (!room.experimental) {
         const dest = new URL(room.game === 'choice-ten' ? 'choice-ten/' : `guides/${room.game}/`, room.root);
-        html += `<a class="guide" href="${safe(dest)}" target="_blank" rel="noopener">詳しい遊び方を別のタブで開く ↗</a>`;
+        html += extraLink(dest, '詳しい遊び方を別のタブで開く');
+        // Each published entry points to one specific example in its own guide.
+        const example = document.querySelector('link[rel="help"][title]');
+        if (example?.href.startsWith(dest.href + '#')) html += extraLink(example.href, example.title, 'example');
       }
     } else if (kind === 'audio') {
       html = `<div class="mixer">${[

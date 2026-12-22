@@ -27,7 +27,7 @@ const SHELL = [
   '/home-theme.js?v=20261222',
   '/home-catalog.js?v=lesson1',
   '/home-theater.js?v=scene1',
-  '/asobi-guides.js?v=20261222',
+  '/asobi-guides.js?v=read1',
   '/home-play.js?v=lesson1',
   '/home-library.js?v=lesson1',
   '/manifest.webmanifest',

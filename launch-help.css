@@ -1,0 +1,74 @@
+/* Only requested inside <noscript>. No dead play buttons when scripting is off. */
+html:root, html body {
+  display: block !important;
+  position: static !important;
+  width: auto !important;
+  height: auto !important;
+  min-height: 100%;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: auto !important;
+  touch-action: auto !important;
+  background: #f5f7fd !important;
+  color: #172038 !important;
+}
+html body > :not(noscript), html body::before, html body::after { display: none !important; }
+body > noscript { display: block; }
+#asobi-start-help, #asobi-start-help * {
+  position: static;
+  box-sizing: border-box;
+  width: auto;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  color: inherit;
+  background: none;
+  touch-action: auto;
+  text-shadow: none;
+  text-align: left;
+  letter-spacing: normal;
+  white-space: normal;
+  user-select: text;
+  -webkit-user-select: text;
+  animation: none;
+  transform: none;
+  overflow-wrap: anywhere;
+  font: 500 16px/1.75 system-ui, sans-serif;
+}
+#asobi-start-help {
+  display: block;
+  padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(36px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+#asobi-start-help > div { max-width: 514px; display: grid; gap: 12px; margin: 0 auto; }
+#asobi-start-help .start-cover { display: block; width: 100%; aspect-ratio: 16/9; border-radius: 16px; }
+#asobi-start-help strong { font-weight: 800; font-size: 24px; line-height: 1.35; }
+#asobi-start-help a {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: #164bcc;
+  font-weight: 700;
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+#asobi-start-help a:focus-visible { outline: 3px solid #e17f00; outline-offset: 2px; }
+#asobi-start-help .start-home { color: inherit; text-decoration: none; font: 800 21px/1.2 system-ui; }
+#asobi-start-help .start-home img { width: 28px; height: 28px; border-radius: 8px; }
+#asobi-start-help .start-read {
+  background: #ffdf40;
+  color: #142142;
+  font-weight: 800;
+  border-radius: 16px;
+  padding: 12px;
+  text-decoration: none;
+  justify-content: center;
+}
+@media (max-height: 490px) {
+  #asobi-start-help .start-cover { width: min(240px, 48%); }
+}
+@media (prefers-color-scheme: dark) {
+  html:root, html body { background: #0c162b !important; color: #f2f6ff !important; }
+  #asobi-start-help a { color: #a9caff; }
+}

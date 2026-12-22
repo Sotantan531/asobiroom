@@ -39,8 +39,10 @@
     <script onerror="loadFailed()" type="module" src="./game.js?v=20261220room"></script>
   <link rel="stylesheet" href="/asobi-stage.css?v=room1">
 <script src="/asobi-runtime.js?v=room1" data-game="shogi"></script>
-<script defer src="/asobi-guides.js?v=20261222"></script>
-<script defer src="/asobi-controls.js?v=20261222"></script>
+<script defer src="/asobi-guides.js?v=read1"></script>
+<script defer src="/asobi-controls.js?v=read1"></script>
+<link rel="help" href="/guides/shogi/#exchange" title="4手で角を交換する手順">
+<noscript><link rel="stylesheet" href="/launch-help.css?v=read1"></noscript>
 </head>
   <body>
     <header>
@@ -161,5 +163,20 @@
       <ol id="lines" tabindex="0"></ol>
     </dialog>
     <span id="drag" aria-hidden="true" hidden></span>
-  </body>
+
+<noscript>
+  <section id="asobi-start-help" aria-label="3D将棋">
+    <div>
+      <a class="start-home" href="/"><img alt="" src="/icon-192.png" width="28" height="28">asobiroom</a>
+      <img class="start-cover" alt="" src="/thumbs/shogi-tile.webp?v=scene1" width="640" height="360">
+      <strong role="heading" aria-level="1">3D将棋</strong>
+      <p>ゲームを始めるには、ブラウザでJavaScriptを有効にしてからページを再読み込みしてください。</p>
+      <p>盤上の駒を選ぶと動けるマスが光ります。取った角は次の手番から持ち駒として使えます。角の利きが開く最初の4手を追ってみましょう。</p>
+      <a class="start-read" href="/guides/shogi/">遊び方と攻略を読む</a>
+      <a href="/guides/shogi/#exchange">4手で角を交換する手順</a>
+      <a href="/games.html">ほかのゲームを探す</a>
+    </div>
+  </section>
+</noscript>
+</body>
 </html>
