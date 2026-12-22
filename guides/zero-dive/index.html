@@ -4,15 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>深海ゼロダイブの遊び方｜万・億・兆と末尾のゼロの数え方｜asobiroom</title>
-  <meta name="description" content="深海ゼロダイブで末尾に加える0の数を、104枚のトランプや1 MiBの問題で解説。万・億・兆の読み方、潜航とスコアの仕組みも分かります。">
+  <meta name="description" content="深海ゼロダイブで足す0の数を、本編の3問で練習。光が1秒で進む距離をkmとmで比べ、万・億・兆の位取り表で押しすぎや不足を確かめられます。">
   <link rel="canonical" href="https://asobiroom.net/guides/zero-dive/">
   <link rel="icon" href="/icon-192.png">
   <link rel="stylesheet" href="/info.css?v=20261222">
+  <link rel="stylesheet" href="/official-links.css?v=channels1">
+  <link rel="stylesheet" href="practice.css?v=practice1">
+  <script type="module" src="practice.js?v=practice1"></script>
   <script defer src="/asobi-theme.js?v=20261117pocket"></script>
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="asobiroom">
   <meta property="og:title" content="深海ゼロダイブの遊び方｜万・億・兆と末尾のゼロの数え方｜asobiroom">
-  <meta property="og:description" content="深海ゼロダイブで末尾に加える0の数を、104枚のトランプや1 MiBの問題で解説。万・億・兆の読み方、潜航とスコアの仕組みも分かります。">
+  <meta property="og:description" content="深海ゼロダイブで足す0の数を、本編の3問で練習。光が1秒で進む距離をkmとmで比べ、万・億・兆の位取り表で押しすぎや不足を確かめられます。">
   <meta property="og:url" content="https://asobiroom.net/guides/zero-dive/">
   <meta property="og:image" content="https://asobiroom.net/assets/home/zero-dive.webp">
   <meta property="og:image:alt" content="深海ゼロダイブのカバー">
@@ -23,7 +26,7 @@
       "@type": "Article",
       "headline": "深海ゼロダイブの遊び方｜万・億・兆と末尾のゼロの数え方",
       "inLanguage": "ja",
-      "description": "深海ゼロダイブで末尾に加える0の数を、104枚のトランプや1 MiBの問題で解説。万・億・兆の読み方、潜航とスコアの仕組みも分かります。",
+      "description": "深海ゼロダイブで足す0の数を、本編の3問で練習。光が1秒で進む距離をkmとmで比べ、万・億・兆の位取り表で押しすぎや不足を確かめられます。",
       "url": "https://asobiroom.net/guides/zero-dive/",
       "image": "https://asobiroom.net/assets/home/zero-dive.webp",
       "about": {
@@ -62,6 +65,7 @@
     </div>
     <nav class="guide-index" aria-label="この記事の目次">
       <a href="#go">答え方</a>
+      <a href="#practice">0の数を3問で練習</a>
       <a href="#unit">万・億・兆</a>
       <a href="#round">概数の問題</a>
       <a href="#log">潜航と記録</a>
@@ -70,11 +74,81 @@
       <h2>「追加した 0」が0個でもGOできる</h2>
       <p>「潜水開始！」を押したら、問題の単位と、最初から表示されている数字を確認します。「＋」で右端に0を一つ追加し、「－」で一つ取り消します。追加できるのは0〜12個。決まったら「GO」を押します。</p>
       <p>例えば、ジョーカーを抜いたトランプ2組の枚数。1組52枚なので、答えは104枚です。画面には最初から<strong>104</strong>と出ています。真ん中の0も初めからある数字の一部なので、このままGOで正解です。</p>
-      <p>PCでは数字の0キーで追加、Backspaceで取り消し、Enterで決定できます。「＋」を1回多く押すと答えが10倍になるので、迷ったときは数字の下の単位も読み直してみましょう。</p>
+      <p>PCでは数字の0キーで追加、Backspaceで取り消し、Enterで決定できます。「＋」を1回多く押すと答えが10倍になるので、迷ったときは数字の右にある単位も読み直してみましょう。</p>
+    </section>
+
+    <section class="content-card" id="practice" aria-labelledby="dive-title">
+      <h2 id="dive-title">0が多い？ 足りない？</h2>
+      <p>「＋」を何回押せばよかった？ 本編の3問で、間違えた答えを直してみましょう。</p>
+
+      <div class="dive-lab" hidden>
+        <div class="dive-steps" role="group" aria-label="練習問題を選ぶ">
+          <button type="button">第1問<b>1週間</b></button>
+          <button type="button">第2問<b>光・km</b></button>
+          <button type="button">第3問<b>光・m</b></button>
+        </div>
+        <div class="dive-prompt" aria-live="polite" aria-atomic="true">
+          <h3></h3>
+          <p></p>
+        </div>
+        <div class="dive-screen">
+          <div class="dive-reading" role="status" aria-atomic="true">
+            <span></span><b></b>
+          </div>
+          <div class="dive-places" aria-hidden="true">
+            <div class="dive-scale"><span>位</span><span>兆</span><span>億</span><span>万</span><span>一</span></div>
+            <div class="dive-guess"></div>
+            <div class="dive-target"></div>
+          </div>
+        </div>
+        <div class="dive-controls" role="group" aria-label="追加する0の数を直す">
+          <button type="button" class="dive-more" aria-label="＋ 0を1個追加" aria-keyshortcuts="0">＋</button>
+          <button type="button" class="dive-less" aria-label="－ 0を1個減らす" aria-keyshortcuts="Backspace">－</button>
+          <button type="button" class="dive-check" aria-expanded="false" aria-controls="dive-answer">答え合わせ</button>
+        </div>
+        <div class="dive-result" role="status" aria-atomic="true"></div>
+        <p id="dive-answer" hidden></p>
+        <div class="dive-tools">
+          <button type="button" class="dive-reset">元の例に戻す</button>
+          <button type="button" class="dive-next">次の問題へ</button>
+        </div>
+      </div>
+
+      <div class="dive-examples">
+        <section data-base="1008" data-unit="分" data-start="3" data-zeros="1">
+          <h3>1週間は何分？</h3>
+          <p>1日は24時間、1時間は60分です。</p>
+          <p>間違えた例は「1008」に0を3個足した100万8,000分です。</p>
+          <details>
+            <summary>答えと考え方</summary>
+            <p>1日分は24 × 60で1,440分。7日分はその7倍で10,080分です。0は全部で3個。真ん中の2個は「1008」の一部なので、右端に1個足せば先頭の1が万の位に来ます。</p>
+          </details>
+        </section>
+        <section data-base="3" data-unit="km" data-start="4" data-zeros="5" data-approx>
+          <h3>光は真空中を1秒で約何km進む？</h3>
+          <p>299,792,458mをkmに直して、上から1桁に丸めましょう。</p>
+          <p>間違えた例は「3」に0を4個足した3万kmです。</p>
+          <details>
+            <summary>答えと考え方</summary>
+            <p>1kmは1,000m。1,000で割ると299,792.458kmで、上から1桁に丸めると約30万kmです。3を30にするのに0が1個、「万」の分でさらに4個。合わせて5個です。</p>
+          </details>
+        </section>
+        <section data-base="3" data-unit="m" data-start="5" data-zeros="8" data-approx>
+          <h3>光は真空中を1秒で約何m進む？</h3>
+          <p>第2問と同じ約30万kmを、今度はmで答えます。</p>
+          <p>間違えた例は「3」に0を5個足した30万mです。</p>
+          <details>
+            <summary>答えと考え方</summary>
+            <p>kmをmに直すと、数は1,000倍。0をもう3個足すと3が億の位に移ります。合計8個で約3億m。単位が変わっても、光が進んだ距離は同じです。</p>
+          </details>
+        </section>
+      </div>
+      <p><a class="button" href="/zero-dive/">本編の10問に挑戦する</a></p>
     </section>
 
     <section class="content-card" id="unit">
       <h2>万・億・兆は4桁ずつ区切る</h2>
+      <p>例えば練習の「10,080分」。カンマは右から3桁ごとに入ります。万で読むときはカンマを外し、右から<strong>4桁</strong>で「1｜0080」と区切り直します。右の「0080」は80なので、本編の答えには「1万80分」と出ます。</p>
       <p>画面に「3」と出ているなら、0を4個足して3万、8個で3億、12個で3兆です。数字に添えられた「万」「億」「兆」の印が、どの桁に来ているかを見ます。</p>
       <dl class="info-facts">
         <dt>3万</dt><dd>3 × 10,000 ＝ 30,000</dd>
@@ -114,6 +188,12 @@
       <a href="/privacy-policy.html">プライバシー</a>
       <a href="/contact.html">お問い合わせ</a>
     </nav>
+    <div class="official-links" role="navigation" aria-label="asobiroom 公式SNS">
+      <strong>公式SNS</strong>
+      <a class="official-x" href="https://x.com/asobi_room_" rel="me noopener noreferrer" target="_blank" aria-label="asobiroom公式X @asobi_room_（新しいタブで開く）">X</a>
+      <a class="official-instagram" href="https://www.instagram.com/asobi_room_/" rel="me noopener noreferrer" target="_blank" aria-label="asobiroom公式Instagram @asobi_room_（新しいタブで開く）">Instagram</a>
+      <a class="official-youtube" href="https://www.youtube.com/@asobiroom531" rel="me noopener noreferrer" target="_blank" aria-label="asobiroom公式YouTube @asobiroom531（新しいタブで開く）">YouTube</a>
+    </div>
     <small>© 2026 asobiroom</small>
   </footer>
 </body>
