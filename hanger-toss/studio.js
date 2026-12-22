@@ -4,7 +4,7 @@ import { furnish } from './rooms.js?v=20261220';
 import { coatHanger, coatRack } from './props.js?v=20261220';
 import { RoomView } from './drawing.js?v=20261220b';
 import { lens } from './lens.js?v=20261220b';
-import { LIMIT } from './simulation.js?v=20261220';
+import { LIMIT } from './simulation.js?v=20261222quick';
 
 export function studio(T, sim, { glCanvas, flatCanvas, onChange }) {
   const focus = lens(T, sim),

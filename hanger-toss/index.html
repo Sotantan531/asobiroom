@@ -117,7 +117,7 @@
             <b>飛ばしたい方向へスワイプ</b>
             <p>
               長さで強さを調節。角度と強さを数字で指定する「微調整」も使えます。<span id="ruleText"></span
-              >掛かったまま2往復するか、揺れが収まれば成功。最大5本まで連続で投げられます。
+              >フックが外れずに揺れ戻るか、安定して止まれば成功。最大5本まで連続で投げられます。
             </p>
           </div>
           <button id="start" class="primary">タイムアタック開始 <span>→</span></button>
@@ -292,7 +292,7 @@
       const slow = setTimeout(failed, 25000);
       try {
         const [{ game }, T, C] = await Promise.all([
-          import('./game.js?v=20261220room'),
+          import('./game.js?v=20261222quick'),
           import('https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js').catch(
             () => import('../billiards/vendor/three.module.min.js'),
           ),
