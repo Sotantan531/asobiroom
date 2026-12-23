@@ -2,6 +2,14 @@
 
 2026年12月22日（日本時間）。公開対象は[ホーム](https://asobiroom.net/)、[ゲーム一覧と解説](https://asobiroom.net/games.html)と既存の18作。開発中の試作、検証用ファイル、管理機能をページとして配信しない。
 
+## 2026年12月23日　隔離区画01「石像の庭園」のDEV更新
+
+[認証付きDEVで遊ぶ](https://asobiroom-dev.aza106302.workers.dev/dev/refresh/sector-01/) ・ [石像を回して見る](https://asobiroom-dev.aza106302.workers.dev/dev/refresh/sector-01/?model=1) ・ [新旧比較と検証記録](ops/sector-01/README.md) ・ [園内図](ops/sector-01/garden-map.png)
+
+石像の顔、髪飾り、指先、衣のひだを彫り直し、視界に入って止まる瞬間の発光を撤去。中央噴水、西回廊、東の薔薇の門、北の時計塔を目印に迷路を再設計した。3体の追跡、難易度別の欠片数、探知器と罠のルールは維持した。
+
+ゲーム版 `24d6ab0` をDEV #180 に配信。本番は変更していない。DEVと同じ配信コードをローカルで起動し、ChromiumのPC・スマホ縦横と3難易度の計9通りで脱出まで自動検証した。Cloudflare上の有効版と配信内容を照合した。認証付きURLへの直接接続と実機の操作感は未確認。
+
 ## 追加更新　図鑑のごほうびと、遊び方を自分で試せるホーム
 
 2026年12月22日（日本時間）。公開版 [#17](https://github.com/Sotantan531/asobiroom/pull/17) の `79f0ac4` を起点に、既存18作を更新。開発中のゲームは公開対象に含めていない。
