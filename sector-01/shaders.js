@@ -2,12 +2,13 @@
 // Fragment distance is essential here — the floor spans the entire maze.
 export const sceneVertex = `
 attribute vec3 pos,norm;
-attribute float material;
+attribute float material,exposure;
 uniform vec3 cam,origin;
 uniform vec2 dir,rot,lens,tilt,clip;
 varying vec3 world,normal,local;
-varying float m;
+varying float m,tone;
 void main(){
+ tone=exposure;
  local=pos;
  world=vec3(pos.x*rot.y+pos.z*rot.x,pos.y,-pos.x*rot.x+pos.z*rot.y)+origin;
  normal=vec3(norm.x*rot.y+norm.z*rot.x,norm.y,-norm.x*rot.x+norm.z*rot.y);
@@ -69,10 +70,10 @@ void main(){
 export const sceneFragment = `
 precision highp float;
 varying vec3 world,normal,local;
-varying float m;
+varying float m,tone;
 uniform vec3 cam;
 uniform vec2 extent,shadowActor0,shadowActor1,shadowActor2;
-uniform float fogDistance,portrait,clock,arrest,warning,exitLight;
+uniform float fogDistance,portrait,clock,warning,exitLight;
 uniform sampler2D leaves,slate,mineral,shadow,radiance;
 ${atmosphere}
 
@@ -110,35 +111,33 @@ void main(){
  bool floorTile=m>1.5&&m<2.5;
  bool wall=m>.5&&m<1.5;
  vec2 proj=abs(n.y)>.72?world.xz:vec2(abs(n.x)>.62?world.z:world.x,world.y);
- float gloss=.1,smoothness=21.,ao=1.,crack=0.;
+ float gloss=.1,smoothness=21.,ao=1.;
  vec4 field=texture2D(radiance,clamp(world.xz/extent,0.,1.));
  vec4 micro=texture2D(mineral,proj*1.11);
  if(stone){
-    // Local, continuous veins follow the sculpture during head turns.
-    vec2 uv=(local.xy+local.z*vec2(.561,.29))*(portraitStone?1.49:2.34);
-    vec4 f=texture2D(mineral,uv);
-    vec4 grain=texture2D(mineral,uv*3.68);
-    crack=f.b;
-    float mottle=.573+.29*f.r+.148*f.g+.12*grain.g;
-    float pits=1.-.42*f.b-.255*f.a-.17*grain.a;
-    col=vec3(1.,.971,.89)*mottle*pits;
-    float height=local.y*(portraitStone?1.:1.818);
-    float fade=1.-smoothstep(.015,.172,abs(height-1.57));
-    float temples=smoothstep(.065,.21,abs(local.x)*(portraitStone?1.:1.818));
-    float under=1.-.29*fade-.19*temples*smoothstep(1.22,1.65,height);
-    if(height>1.055&&height<1.49){
-      float x=local.x*(portraitStone?1.:1.818);
-      float drape=1.44-.13*cos(x*6.041)+.048*x-height;
-      under*=1.-.30*(1.-smoothstep(.003,.027,abs(mod(drape,.069)-.029)))*
-        smoothstep(-.018,.015,drape)*(1.-smoothstep(.232,.274,drape))*(1.-smoothstep(.224,.276,abs(x)));
-    }
-    col*=under;
-    col*=mix(vec3(.568,.685,.59),vec3(1.),smoothstep(.06,.99,local.y+.22*f.r));
-    n=normalize(n+vec3(f.g-.5,f.a*.5-grain.a*.5,grain.g-.5)*.18);
-    gloss=.16;
-    if(m>13.5){col*=.54;gloss=.24;}
-    if(m>14.5){col=vec3(.048,.052,.045)*pits;gloss=.08;}
-    if(m>15.5){col=vec3(.006,.006,.008);gloss=0.;}
+    // The same veins stay attached to the marble in the garden and the
+    // enlarged portrait. A second, skewed projection breaks up streaking.
+    vec3 p=local*(portraitStone?1.:1.8181818);
+    vec2 uv=vec2(p.x+.417*p.z,p.y+.327*p.z);
+    vec4 rock=texture2D(mineral,uv*.968);
+    vec4 grain=texture2D(mineral,vec2(p.z-.642*p.x,p.y+.17*p.x)*3.3);
+    vec4 salt=texture2D(mineral,(uv+.0027*rock.gr)*13.52);
+    float seam=max(rock.b*(1.-.48*smoothstep(1.58,1.73,p.y)),.41*grain.b);
+    float porous=.96-.20*salt.a-.26*grain.a-.11*rock.a;
+    float worn=(.782+.29*rock.r+.19*grain.g+.142*(salt.g-.5))*porous;
+    float patina=1.-smoothstep(.08,.59,p.y+.41*(rock.r-.47)+.2*grain.g);
+    float stain=smoothstep(.49,.8,grain.r*.52+.28*rock.g+.2*salt.g+.2*(1.-tone));
+    vec3 mineralTint=mix(vec3(1.,.955,.84),vec3(.56,.625,.435),clamp(patina+.68*stain,0.,1.));
+    col=mineralTint*worn*(1.-.68*seam);
+    float neck=1.-smoothstep(.025,.122,abs(p.y-1.558));
+    float root=smoothstep(.005,.137,p.y);
+    ao=(.065+.935*tone)*(1.-.36*neck*(1.-smoothstep(.08,.145,length(p.xz))))*(.52+.48*root);
+    n=normalize(n+vec3(grain.g-.5,rock.a-grain.a,salt.r-.5)*.109+
+      vec3(.044,.084,-.041)*seam);
+    gloss=.135;
+    if(m>13.5){col*=vec3(.67,.656,.63);gloss=.145;}
+    if(m>14.5){col=vec3(.068,.06,.051)*porous;gloss=.037;}
+    if(m>15.5){col=vec3(.005,.006,.008);gloss=0.;}
  }else if(floorTile){
     vec4 t=texture2D(slate,world.xz*.283);
     float wet=smoothstep(.44,.71,micro.r*.53+t.g*.47);
@@ -224,11 +223,11 @@ void main(){
  float rim=edge*edge;
  vec3 light,shine;
  if(portraitStone){
-    vec3 key=normalize(vec3(-.79,.72,-.43)),kick=normalize(vec3(.49,.32,.89));
+    vec3 key=normalize(vec3(-.775,.691,-.561)),kick=normalize(vec3(.49,.41,.89));
     float bounce=max(0.,dot(n,vec3(.72,-.46,-.40)));
-    light=vec3(.114,.156,.188)+vec3(.577,.749,.814)*max(0.,dot(n,key))+
-          vec3(.39,.234,.126)*bounce+vec3(.20,.389,.53)*max(0.,dot(n,kick));
-    shine=vec3(.35,.643,.8)*rim*smoothstep(-.21,.89,dot(n,kick))+vec3(.44,.513,.574)*glint(n,view,key,36.);
+    light=vec3(.133,.179,.216)+vec3(.795,.899,.995)*max(0.,dot(n,key))+
+          vec3(.51,.28,.124)*bounce+vec3(.229,.433,.543)*max(0.,dot(n,kick));
+    shine=vec3(.39,.611,.75)*rim*smoothstep(-.21,.89,dot(n,kick))+vec3(.37,.471,.521)*glint(n,view,key,27.);
  }else{
     float vis=moonLight(n);
     if(floorTile){
@@ -243,16 +242,21 @@ void main(){
     shine=vec3(.212,.441,.639)*glint(n,view,sun,smoothness)*vis+
           vec3(1.,.539,.23)*glint(n,view,flame,17.)*field.r+
           vec3(.117,.245,.346)*rim;
+    if(stone){
+      // Indirect moonlight on upward-facing planes. No light, outline or
+      // colour responds to a sighting or to time since the actor stopped.
+      float diffuse=.5+.5*dot(n,normalize(vec3(-.46,.8,-.26)));
+      light+=vec3(.157,.173,.145)*diffuse*ao;
+      shine*=.75;
+    }
     if(floorTile)shine+=rim*vec3(.24,.38,.47)*(.57+field.r);
     if(wall)light*=.86+.12*micro.r;
     if(abs(m-5.)<.5&&warning>.5){
       em+=vec3(.38,.015,.005)*(.77+.19*sin(15.*clock))*micro.r;
     }
-    if(stone&&arrest<1.){
-      float band=1.-smoothstep(.008,.11,abs(local.y-1.18+arrest*1.41));
-      em+=vec3(.48,.865,.967)*(band*(.287+.6*crack+.67*rim)+.65*rim*(1.-arrest));
-    }
  }
+ if(portraitStone)light*=ao;
+ if(stone)shine*=ao;
  vec3 lit=col*light+gloss*shine+em;
  if(m>15.5&&m<16.5)lit=vec3(.005,.006,.009);
  float f=depth/(fogDistance*1.06);

@@ -1,7 +1,7 @@
 // Visibility is a rule here. Use the actual drawing camera (including bob),
 // the *rendered* poses and the same clip volume. Hedge occlusion is deliberately
-// irrelevant. Only sounds and chips from a visible arrest use line of sight.
-import { stone } from './stone.js?v=20261220';
+// irrelevant. Only the sound of the stone settling uses line of sight.
+import { stone } from './stone.js?v=20261223garden';
 
 export const FOCAL = 1.48,
   NEAR = 0.032,

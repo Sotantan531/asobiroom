@@ -1,11 +1,11 @@
 // Compose a single culled frame for both the WebGL and software paths.
-import { gate, levels, walls, originalHedges } from './layout.js?v=20261220';
-import { plates, trapPhase } from './traps.js?v=20261220';
-import { FOCAL, NEAR, FAR } from './vision.js?v=20261220';
-import { stone } from './stone.js?v=20261220';
-import { garden } from './garden.js?v=20261220';
-import { relics, trapMeshes, gateHalf, gateZ } from './relics.js?v=20261220';
-import { materials } from './materials.js?v=20261220';
+import { gate, levels, walls, originalHedges } from './layout.js?v=20261223garden';
+import { plates, trapPhase } from './traps.js?v=20261223garden';
+import { FOCAL, NEAR, FAR } from './vision.js?v=20261223garden';
+import { stone } from './stone.js?v=20261223garden';
+import { garden } from './garden.js?v=20261223garden';
+import { relics, trapMeshes, gateHalf, gateZ } from './relics.js?v=20261223garden';
+import { materials } from './materials.js?v=20261223garden';
 
 export function coverFrame(aspect) {
   const tall = aspect < 0.92,
@@ -15,7 +15,7 @@ export function coverFrame(aspect) {
   const shift = ((tall ? 0.025 : 0.231) * 2 * dist * aspect) / FOCAL;
   const sn = Math.sin(yaw),
     cs = Math.cos(yaw),
-    x = 22.59,
+    x = tall ? 23.26 : 23.48,
     z = 18.71;
   const actor = {
     x: x + sn * dist + cs * shift,
@@ -37,10 +37,10 @@ export function coverFrame(aspect) {
   };
 }
 export function scareFrame(t, shake) {
-  const rush = 0.24 + 0.94 * Math.exp(-t * 10),
+  const rush = 0.265 + 0.94 * Math.exp(-t * 10),
     x = 15.5 + Math.sin(t * 70) * 0.03 * Math.exp(-t * 5) * shake;
   return {
-    pos: [x, 1.76, 6 - rush - 0.15],
+    pos: [x, 1.735, 6 - rush - 0.15],
     yaw: 0,
     pitch: -0.025,
     fog: 12,
@@ -142,7 +142,12 @@ export function occlusion(pos) {
       c = u + w - x,
       e = v + d - z;
     for (const t of close) {
-      if (shadow(t, a, b, limit) && shadow(t, c, e, limit) && shadow(t, a, e, limit) && shadow(t, c, b, limit))
+      if (
+        shadow(t, a, b, limit) &&
+        shadow(t, c, e, limit) &&
+        shadow(t, a, e, limit) &&
+        shadow(t, c, b, limit)
+      )
         return true;
     }
     return false;
@@ -153,7 +158,7 @@ export function scenery() {
   const park = garden(),
     parts = relics(),
     traps = plates.map(trapMeshes);
-  const maps = materials(park.lamps);
+  const maps = materials(park.lamps, park.occluders);
   const visible = [];
   function paint(frame, camera, draw) {
     const { actors, portrait, cover, studio, time, items, detector, unlocked, unlockedAt } = frame;
@@ -195,7 +200,7 @@ export function scenery() {
           )
             continue;
           const phase = trapPhase(p, time);
-          draw(traps[k][0], x, 0, z, 0, 1, Number(phase.warning || phase.dangerous));
+          draw(traps[k][0], x, 0, z, 0, Number(phase.warning || phase.dangerous));
           if (phase.height > 0) draw(traps[k][1], x, (phase.height - 1) * 0.79, z);
         }
         if (
@@ -214,19 +219,20 @@ export function scenery() {
     for (const s of actors) {
       if (!portrait && (!seen(s.x, 0.56, s.z, 0.49, 0.65, 0.49, FAR) || hidden(s.x, s.z, 0.49, 0.49, 1.21)))
         continue;
-      const elapsed = time - s.frozenAt,
-        freeze = elapsed >= 0 && elapsed < 0.43 ? elapsed / 0.43 : 1;
-      draw(stone((portrait ? 'pose' : 'smallpose') + s.pose), s.x, 0, s.z, s.heading, freeze);
+      draw(stone((portrait ? 'pose' : 'smallpose') + s.pose), s.x, 0, s.z, s.heading);
       draw(
         stone(s.jumpscare ? 'scarehead' : (portrait ? 'head' : 'smallhead') + s.expression),
         s.x,
         0,
         s.z,
         s.face,
-        freeze,
       );
     }
   }
-  const groups = [park.walls.filter((c) => c.mesh.solid), park.walls.filter((c) => !c.mesh.solid), park.detail];
+  const groups = [
+    park.walls.filter((c) => c.mesh.solid),
+    park.walls.filter((c) => !c.mesh.solid),
+    park.detail,
+  ];
   return { maps, paint, groups, lamps: park.lamps };
 }

@@ -14,19 +14,26 @@ import {
   enemyFootVolume,
   relativeSound,
   originalHedges,
-} from './layout.js?v=20261220';
+  mapScale,
+  gardenProps,
+  propWalls,
+  walls,
+} from './layout.js?v=20261223garden';
 import {
   navCount,
+  navStep,
+  navWidth,
   navDistances,
   navValid,
+  walkLinks,
   cell,
   pathTo,
   clearPassage,
   chooseHunterRoles,
-} from './hunt.js?v=20261220';
-import { plates, trapPhase, tickTraps } from './traps.js?v=20261220';
-import { switchesFor, expedition, ticker, HZ } from './simulation.js?v=20261220';
-import { createVision, prepareVision } from './vision.js?v=20261220';
+} from './hunt.js?v=20261223garden';
+import { plates, trapPhase, tickTraps } from './traps.js?v=20261223garden';
+import { switchesFor, expedition, ticker, HZ } from './simulation.js?v=20261223garden';
+import { createVision, prepareVision } from './vision.js?v=20261223garden';
 
 const prefs = { level: 'normal', bob: 1, invert: false, sensitivity: 100 };
 const idle = { keys: {}, x: 0, y: 0 },
@@ -34,19 +41,24 @@ const idle = { keys: {}, x: 0, y: 0 },
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-8, `${a} != ${b}`);
 const sites = (list) => list.map(([x, z]) => ({ x, z }));
 const routeTo = (p) => pathTo(spawn, p);
-assert.equal(originalHedges.length, 381);
+const destinations = [...sites([...shardSites, ...detectorSites, ...hunterSites]), gate];
+assert.equal(shardSites.length, 8);
+assert.equal(hunterSites.length, 3);
+assert.equal(detectorSites.length, 1);
+assert.equal(originalHedges.length, 222);
 assert.equal(navCount, 20672);
 assert.equal(
   navValid.reduce((a, b) => a + b, 0),
-  13117,
+  13118,
 );
-assert.equal(navDistances(cell(spawn)).n, 13117);
+assert.equal(navDistances(cell(spawn)).n, 13118);
 assert.deepEqual(
   sites(shardSites).map((p) => routeTo(p).length),
-  [55, 127, 142, 65, 113, 91, 60, 138],
+  [56, 135, 92, 86, 133, 86, 114, 151],
 );
-assert.equal(routeTo(gate).length, 147);
-for (const site of [...sites([...shardSites, ...detectorSites, ...hunterSites]), ...trapSites, gate]) {
+assert.equal(routeTo(gate).length, 159);
+for (const site of [...destinations, ...trapSites]) {
+  assert.ok(fitsAt(site.x, site.z, site === gate ? 0.18 : 0.55));
   const route = routeTo(site);
   assert.ok(route.length);
   let a = spawn;
@@ -54,6 +66,49 @@ for (const site of [...sites([...shardSites, ...detectorSites, ...hunterSites]),
     assert.ok(clearPassage(a, b, 0.18));
     a = b;
   }
+  assert.ok(clearPassage(a, site, 0.18));
+}
+
+// All four courts have real walk-through arches. Their footings obstruct
+// movement, but neither the overhead arch nor a decorative prop seals a lane.
+const arches = new Map();
+for (const [i, p] of gardenProps.entries()) {
+  const [x, z, X, Z] = propWalls[i];
+  assert.ok(!fitsAt(p.x * mapScale, p.z * mapScale, 0));
+  for (const [a, b, c, d] of [...walls, ...propWalls.slice(i + 1)]) {
+    assert.ok(Math.max(x, a) >= Math.min(X, c) || Math.max(z, b) >= Math.min(Z, d), p.kind + ' overlaps');
+  }
+  if (p.kind !== 'pier') continue;
+  const prev = arches.get(p.arch);
+  arches.set(p.arch, p);
+  if (!prev) continue;
+  const midX = ((prev.x + p.x) * mapScale) / 2,
+    midZ = ((prev.z + p.z) * mapScale) / 2,
+    dx = p.axis === 'z' ? 0.6 : 0,
+    dz = p.axis === 'x' ? 0.6 : 0;
+  assert.ok(clearPassage({ x: midX - dx, z: midZ - dz }, { x: midX + dx, z: midZ + dz }), p.arch);
+}
+assert.equal(arches.size, 8);
+
+// Every seal, hunter start, the detector and the exit are reachable even
+// if all ten plates are closed at once. Expand the exclusion by half a
+// navigation step so even a diagonal cannot slip through a plate corner.
+{
+  const blocked = navValid.map((valid, id) => {
+    const x = ((id % navWidth) + 0.5) * navStep,
+      z = (Math.floor(id / navWidth) + 0.5) * navStep;
+    return (
+      !valid ||
+      plates.some(
+        (s) => Math.abs(x - s.x) <= s.halfX + navStep / 2 && Math.abs(z - s.z) <= s.halfZ + navStep / 2,
+      )
+    );
+  });
+  const seen = new Set([cell(spawn)]);
+  for (const id of seen) {
+    for (const { id: next } of walkLinks[id]) if (!blocked[next]) seen.add(next);
+  }
+  for (const p of destinations) assert.ok(seen.has(cell(p)), 'missing plate-free detour');
 }
 assert.deepEqual(
   switchesFor('easy').map((s) => [s.x, s.z]),
@@ -72,6 +127,18 @@ near(relativeSound(2, 0, 0).right, 2);
 near(relativeSound(0, 2, Math.PI / 2).right, -2);
 assert.equal(plates.length, 10);
 for (const s of plates) {
+  // At each end and in the middle, the plate should meet the hedges with
+  // just a narrow rim: no clipping and no player-sized sliver on the side.
+  for (const side of [-1, 1])
+    for (const t of [-1, 0, 1]) {
+      const edge = (gap) =>
+        fitsAt(
+          s.x + (s.axis === 'x' ? t * s.halfX : side * (s.halfX + gap)),
+          s.z + (s.axis === 'z' ? t * s.halfZ : side * (s.halfZ + gap)),
+          0,
+        );
+      assert.ok(edge(0) && !edge(0.02));
+    }
   for (const [at, expected] of [
     [4.79, 'safe'],
     [4.8, 'warning'],
@@ -153,6 +220,7 @@ for (const fps of [15, 30, 60, 90, 120, 144]) {
   timer.start(0);
   for (let i = 1; i <= fps; i++) timer.advance((i * 1000) / fps);
   near(sim.g.p.z, spawn.z + 4.5);
+  assert.equal(sim.g.detector.status, 'ready', 'the entry arch leads to the scanner');
   assert.equal(sim.g.tick, HZ);
   for (let i = fps + 1; i <= fps * 9; i++) timer.advance((i * 1000) / fps);
   assert.ok(!sim.g.fast);
@@ -289,7 +357,7 @@ function escape(level, visitOrder, bias) {
     Math.random = saved;
   }
 }
-escape('easy', [0, 1, 2, 3], 1.1);
-escape('normal', [0, 1, 2, 3, 5, 4], 3);
-escape('hard', [0, 1, 2, 6, 3, 5, 4, 7], 3);
+escape('easy', [1, 0, 2, 3], 2);
+escape('normal', [5, 4, 0, 1, 2, 3], 2);
+escape('hard', [5, 4, 0, 1, 2, 3, 6, 7], 2);
 console.log('PASS escaping with all hunters and traps on all three difficulties');
