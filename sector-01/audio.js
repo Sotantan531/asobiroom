@@ -1,6 +1,6 @@
 // Everything is synthesized on the first user gesture. The detuned low
 // score stays below the moving HRTF footsteps and distant voices.
-import { distance, hearingRange, relativeSound, enemyFootVolume } from './layout.js?v=20261220';
+import { distance, hearingRange, relativeSound, enemyFootVolume } from './layout.js?v=20261223garden';
 
 export function soundscape(prefs) {
   let ac,

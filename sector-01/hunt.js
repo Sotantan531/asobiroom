@@ -10,8 +10,8 @@ import {
   fitsAt,
   distance,
   levels,
-} from './layout.js?v=20261220';
-import { createVision } from './vision.js?v=20261220';
+} from './layout.js?v=20261223garden';
+import { createVision } from './vision.js?v=20261223garden';
 const navStep = 0.3,
   navWidth = Math.ceil(gardenSize / navStep),
   navHeight = Math.ceil(gardenDepth / navStep),
@@ -309,7 +309,6 @@ export function newHunters() {
     route: [],
     goalCell: -1,
     heard: 0,
-    frozenAt: -Infinity,
   }));
 }
 export function createHunt({ level, hunters, onFoot, onFreeze }) {
@@ -796,9 +795,8 @@ export function createHunt({ level, hunters, onFoot, onFreeze }) {
           monster.pose = oldPose;
           monster.expression = oldExpression;
         }
-        // Only an actual, nearby sighting reveals a burst on the mesh.
+        // Only play the stone scrape for a nearby, unobstructed sighting.
         if (distance(monster, p) < levels[level].fog && clearLine(p, monster)) {
-          monster.frozenAt = clock;
           onFreeze(monster);
         }
       }

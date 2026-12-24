@@ -2,10 +2,10 @@
 // All three paths (WebGL1, software and line-of-sight) consume the same
 // indexed positions. A stray point also expands the sculpture's hit volume.
 import assert from 'node:assert/strict';
-import { garden } from './garden.js?v=20261220';
-import { relics, trapMeshes } from './relics.js?v=20261220';
-import { plates } from './traps.js?v=20261220';
-import { stone } from './stone.js?v=20261220';
+import { garden } from './garden.js?v=20261223garden';
+import { relics, trapMeshes } from './relics.js?v=20261223garden';
+import { plates } from './traps.js?v=20261223garden';
+import { stone } from './stone.js?v=20261223garden';
 
 let triangleCount = 0,
   bytes = 0;
