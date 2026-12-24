@@ -68,7 +68,7 @@ def test(page,w,h):
             client.send('Input.dispatchTouchEvent',dict(type=event,touchPoints=coords))
         touch('touchStart',[dict(x=w*.77,y=h*.54)])
         touch('touchMove',[dict(x=w*.35,y=h*.54-w*.124)])
-    page.wait_for_function("document.getElementById('stage').classList.contains('full')")
+    page.wait_for_selector('#stage.full')
     snap('kai')
     if w>=1000: page.mouse.up()
     else: touch('touchEnd',[])

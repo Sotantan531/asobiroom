@@ -39,3 +39,18 @@
 | 共通機能・素材 | PASS 影響範囲で必須 | test-{game-room,game-metrics,mesh-raster,online-client}.mjs、test-catalog-modes.cjs、test-practices.py。既存3Dライブラリー、独自メッシュ、既存両サイズの表紙と詳細記事を使用。今回の非音楽効果音はSoundで新規生成。個人設定と既存開始・完了連携を保持。本番の実集計画面は NOT VERIFIED。既存の弓道に公開スコア部門はなく、可変競技のランキング送信は N/A。 |
 | 負荷 | PASS 仮想環境での相対比較、実機は NOT VERIFIED 非阻害 | test-kyudo-performance.py。Linux Chromium SwiftShader、1280×800 DPR1、練習開始1.2秒後から約5秒。基準版1.03fps、改修版の背景再利用前0.73、再利用後2.89。再利用後 p50 350ms、p95 417ms、JSヒープ26,960,434バイト。操作可能表示は11.54秒から17.95秒に増加。実機60fpsと初期負荷は継続課題。 |
 | 配信 | NOT VERIFIED 必須 | Cloudflareの非公開対戦DEVにv1を作成。共有ポータルの接続・確認は次。指定3資料、DEVと本番への直接接続はこの環境でCONNECT 403。公式規則として記述しない。本番へのテスト記録の送信は禁止。 |
+
+### 11:19 UTC　DEV反映と公開前判定
+
+* ゲームの検証版は `21c4765c6c9284d793f8c30fd4440f67767ddc95`。以後の公開準備差分はGitHub Pagesの配信対象外のopsだけ。本番対象は `https://asobiroom.net/kyudo.html` と弓道用対戦Worker、関連するゲーム一覧、詳細ガイド、クレジットとプライバシー表記、キャッシュ版。
+* PASS 必須。認証付き `https://asobiroom-dev.aza106302.workers.dev/kyudo.html` の共有Workerで `1fe09e8b-a380-4247-9c8f-37f80d3fc0bf` を100%有効化。変更は既存ログイン後の弓道、ガイド、通信経路と2つの専用バインディング。稼働版の全46モジュールを取得し、予定パッチを適用した内容とハッシュ比較。他45モジュールと既存6バインディングの一致を確認。認証情報は引き継ぎ、試験には使用していない。
+* PASS 必須。専用配信 `asobiroom-kyudo-preview-21c4765` の版 `d7455d68-c924-43a1-b7cb-cfea592571ef`、専用対戦 `asobiroom-kyudo-online-dev` の版 `2c790fc8-b4a2-4d87-9b1a-04949456d13f`。どちらも外部URL無効。配信コードSHA-256は `6cba482f1a3bf250b05a4b99d69c94bf94066a5da1dc9e43b78e3bae9b9f431b`。DEV実サーバーで非公開のテスト部屋を作成。二者の準備、離脱と同じ射への再接続、照準、不正的中の拒否、星的の矢所116mmの一致、棄権での結果確定に成功。初回はテストがCloudflare単一実行のサブリクエスト上限に達したため、3実行に分けて全81ファイルと対戦を再検査しすべて成功。通常配信は個々のリクエストごとに1ファイル取得。
+* PASS 必須。ローカルworkerdで同一配信版、ポータルの対象関数とテスト鍵、専用バインディングを使い、未認証や認証失敗の拒否、HTMLと全ファイル、WebSocket同期・復帰を再確認。ChromiumのPC・スマホによるローカル配信版の縦横、個人遠近55mmと6人団体の復帰も通過。CSPでテストコードのevalが拒否されたため、テスト側でセレクターと状態値を待つ処理に変更。CSPは緩和していない。
+* NOT VERIFIED 非阻害。作業環境の接続先制限で公開URLの直接閲覧と実ログインは未確認。稼働コード・ルーティングと接続先の照合、実DEVサービスでの行射と全ファイル検証、同一版のブラウザ試験で公開範囲を評価。ユーザーの段階公開指示を適用し、本番の直接閲覧が可能になったら再確認する。
+* PASS 必須。本番 `asobiroom-kyudo-online` の初回版 `c15a8d39-5c42-41e8-bc93-3405fe6c1dd6` はDEVと同一の対戦コードSHA-256 `0c752f0e6be4d185312c86af21a71daf341397b67a427d1b7cd2fb787410832b`。認める接続元と部屋・待機列・制限カウンタを分離し、通常URLのみ有効化。プラン変更、D1変更、本番へのテスト対戦や成績の記録はなし。
+
+#### 復旧と再試験
+
+1. 共有DEVの直前は `10b16315-6f5a-46dd-a480-3515e2e03b85`。その後の他ゲームの変更がなければ直前版を再指定。更新があれば弓道の経路と専用バインディングだけを元に戻す。稼働中の共有Workerをリポジトリのコピーで上書きしない。
+2. 本番はmainでこの公開分だけをrevert。他の変更やユーザーデータを巻き戻さない。必要に応じ新設した本番対戦Workerの公開URLを無効化。既存DBやオブジェクトの削除は不要。
+3. `python ops/build-kyudo-preview.py <ゲーム版の40桁SHA> /tmp/kyudo-preview` で配信とファイル別ハッシュ一覧を再現。共有入口の対象関数だけに `ops/kyudo-portal.mjs` を適用。非公開Worker `ops/test-kyudo-dev.mjs` のテストにはDEV専用の2サービスだけをバインドし、Workflow KyudoCheck のparamsにrevisionとmanifest.jsonの27件ずつのfilesを渡す。最後の組以外はfilesOnlyをtrueにする。ログインや本番データを使わず、実行の公開URLと定期トリガーは設けない。

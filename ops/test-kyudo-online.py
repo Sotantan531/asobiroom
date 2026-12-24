@@ -4,6 +4,7 @@ Uses the shipped HTML and modules unchanged. Blocks public HTTP requests.
 Optional KYUDO_SHOTS directory captures the client views for visual review.
 """
 import argparse
+import time
 import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -52,6 +53,15 @@ def capture(page, name):
         page.screenshot(path=Path(out) / f"online-{name}.png")
 
 
+def wait_for_state(page, expression):
+    # Playwright wait_for_function uses eval, blocked by the preview CSP.
+    deadline = time.monotonic() + (90 if args.gl else 30)
+    while not page.evaluate(expression):
+        if time.monotonic() > deadline:
+            raise TimeoutError(expression)
+        page.wait_for_timeout(60)
+
+
 def local_only(route):
     if route.request.url.startswith((host, backend)):
         route.continue_()
@@ -94,7 +104,7 @@ def ready(a, b):
 
 def shoot(pages, serial):
     a, b = pages
-    a.wait_for_function(f"window.matchState?.turn?.id === {serial}")
+    wait_for_state(a, f"window.matchState?.turn?.id === {serial}")
     turn = a.evaluate("matchState.turn")
     p = pages[turn["seat"]]
     other = pages[1 - turn["seat"]]
@@ -111,7 +121,7 @@ def shoot(pages, serial):
         def touch(kind, points):
             cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": points})
         touch("touchStart", [{"x": 300, "y": 600}])
-    p.wait_for_function("matchState.turn.began != null")
+    wait_for_state(p, "matchState.turn.began != null")
     if full:
         p.wait_for_timeout(250)
         start = turn["initial"]
@@ -119,9 +129,9 @@ def shoot(pages, serial):
         # still calculated by the deployed modules and the room itself.
         touch("touchMove", [{"x": 300 - (start["x"] + turn["wind"] * 0.002) * 390 / 0.081,
                              "y": 600 + start["y"] * 390 / 0.081}])
-        p.wait_for_function("document.querySelector('[data-hud=phase]').textContent.startsWith('会')")
+        wait_for_state(p, "document.querySelector('[data-hud=phase]').textContent.startsWith('会')")
         capture(p, "kai-mobile")
-        p.wait_for_function("document.querySelector('[data-hud=help]').textContent.includes('100%')")
+        wait_for_state(p, "document.querySelector('[data-hud=help]').textContent.includes('100%')")
         p.wait_for_timeout(160)
     if p == a:
         p.keyboard.up("Space")
@@ -129,7 +139,7 @@ def shoot(pages, serial):
         touch("touchEnd", [])
         cdp.detach()
     for client in (other, p):
-        client.wait_for_function(f"matchState.last?.turn.id === {serial}")
+        wait_for_state(client, f"matchState.last?.turn.id === {serial}")
     result = other.evaluate("matchState.last")
     assert result == p.evaluate("matchState.last")
     assert result["early"] != full
@@ -193,19 +203,19 @@ def team(a, b):
     active, other = (a, b) if turn["seat"] == 0 else (b, a)
     active.wait_for_selector("[data-hud=hold][aria-disabled=false]")
     active.keyboard.down("Space")
-    other.wait_for_function("matchState.turn.began != null")
+    wait_for_state(other, "matchState.turn.began != null")
     for i, p in enumerate((a, b)):
         capture(p, f"team-{i}")
     active.evaluate("testSocket.close()")
     active.keyboard.up("Space")
-    active.wait_for_function(f"matchState.rev >= {first['rev'] + 3}")
-    active.wait_for_function("document.querySelector('[data-hud=notice]').textContent.includes('押し直')")
+    wait_for_state(active, f"matchState.rev >= {first['rev'] + 3}")
+    wait_for_state(active, "document.querySelector('[data-hud=notice]').textContent.includes('押し直')")
     assert active.evaluate("matchState.turn.id") == turn["id"]
     assert active.evaluate("matchState.turn.began") == other.evaluate("matchState.turn.began")
     active.keyboard.down("Space")
     active.wait_for_timeout(200)
     active.keyboard.up("Space")
-    other.wait_for_function("matchState.last?.turn.id === 1")
+    wait_for_state(other, "matchState.last?.turn.id === 1")
     assert other.evaluate("matchState.turn.seat") == 1 - turn["seat"]
     assert other.evaluate("matchState.round.cursor") == 1
     other.reload(wait_until="domcontentloaded")
