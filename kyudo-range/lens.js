@@ -1,7 +1,7 @@
-import { clamp, smooth, vec, lerp } from './engine.js?v=20261220';
-import { flightAt, TEMPO, TARGET } from './flight.js?v=20261220';
-import { MOUTH, anchorAlong } from './anchor.js?v=20261220';
-import { CENTRE_HEIGHT, RANGE } from './targets.js?v=20261220';
+import { clamp, smooth, vec, lerp } from './engine.js?v=20261224r1';
+import { flightAt, TEMPO, TARGET } from './flight.js?v=20261224r1';
+import { MOUTH, anchorAlong } from './anchor.js?v=20261224r1';
+import { CENTRE_HEIGHT, RANGE } from './targets.js?v=20261224r1';
 
 // The right eye looks down the actual line toward the centre. At a neutral
 // anchor the shaft touches the right cheek 15 mm off the shooting line. The
@@ -12,12 +12,14 @@ const eyeZ = -0.057;
 const neutral = anchorAlong({ x: 0, y: 0, z: -1 });
 const distance = Math.hypot(neutral.origin.x, RANGE + neutral.origin.z);
 const { grip } = anchorAlong({
-  x: -neutral.origin.x / distance, y: 0, z: -(RANGE + neutral.origin.z) / distance,
+  x: -neutral.origin.x / distance,
+  y: 0,
+  z: -(RANGE + neutral.origin.z) / distance,
 });
 // The taper of the cane reduces its 15 mm half-width at the eye-line.
 const leftEdge = grip.x - 0.0148;
 export const RIGHT_EYE = Object.freeze({
-  x: leftEdge * (RANGE + eyeZ) / (RANGE + grip.z),
+  x: (leftEdge * (RANGE + eyeZ)) / (RANGE + grip.z),
   y: MOUTH + 0.065,
   z: eyeZ,
 });

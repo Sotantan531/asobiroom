@@ -3,8 +3,8 @@
 // along each limb to obtain its angular compliance, then solve independently
 // for the two inextensible halves of the string. Lengths are in metres.
 // These are game profiles, not digitised commercial bows or measured data.
-import { BRACE, POWER_STROKE, MODELS } from './bows.js?v=20261220';
-import { NOCK_X, NOCK_Y } from './anchor.js?v=20261220';
+import { BRACE, POWER_STROKE, MODELS } from './bows.js?v=20261224r1';
+import { NOCK_X, NOCK_Y } from './anchor.js?v=20261224r1';
 
 export const UPPER = 1.453;
 export const LOWER = 0.723;

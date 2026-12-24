@@ -1,11 +1,11 @@
-import { vec, smooth } from './engine.js?v=20261220';
-import { TARGET, TSUNOMI, COLLEGE_PRESETS, flightAt, equipmentStats } from './flight.js?v=20261220';
-import { dress, poseOther } from './archers.js?v=20261220b';
-import { FORWARD, LENGTH } from './gear.js?v=20261220b';
-import { shootingForm } from './form.js?v=20261220b';
-import { intoDraw } from './lens.js?v=20261220b';
-import { poseShooter } from './shooter.js?v=20261220';
-import { sampleDraw } from './online-rules.js?v=20261220';
+import { vec, smooth } from './engine.js?v=20261224r1';
+import { TARGET, TSUNOMI, COLLEGE_PRESETS, flightAt, equipmentStats } from './flight.js?v=20261224r1';
+import { dress, poseOther } from './archers.js?v=20261224r1';
+import { FORWARD, LENGTH } from './gear.js?v=20261224r1';
+import { shootingForm } from './form.js?v=20261224r1';
+import { intoDraw } from './lens.js?v=20261224r1';
+import { poseShooter } from './shooter.js?v=20261224r1';
+import { sampleDraw } from './online-rules.js?v=20261224r1';
 
 const waiting = Object.freeze({ phase: 'waiting' });
 function outfit(person) {
@@ -177,7 +177,7 @@ export function onlineScene(world) {
     actors.sync(camera);
     gear.sync();
     audio.ambience(turn.wind, phase, frame.kai);
-    if (w.renderer.render(w.scene, camera, timestamp / 1000) !== false) {
+    if (w.paintWorld(timestamp / 1000) !== false) {
       w.ink.draw(camera, phase, age, flight, impact);
       w.measureRate(timestamp);
     }

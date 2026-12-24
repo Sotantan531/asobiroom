@@ -1,10 +1,10 @@
 // Resolve a previously scheduled tachi state to a pose. No archer infers a
 // turn from a neighbour, or advances its own draw while waiting off screen.
-import { vec, smooth, clamp } from './engine.js?v=20261220';
-import { ARROWS, TEMPO } from './flight.js?v=20261220';
-import { anchorAlong } from './anchor.js?v=20261220';
-import { launchStats } from './bows.js?v=20261220';
-import { drawPath, releaseForm } from './form.js?v=20261220';
+import { vec, smooth, clamp } from './engine.js?v=20261224r1';
+import { ARROWS, TEMPO } from './flight.js?v=20261224r1';
+import { anchorAlong } from './anchor.js?v=20261224r1';
+import { launchStats } from './bows.js?v=20261224r1';
+import { drawPath, releaseForm } from './form.js?v=20261224r1';
 
 function fromFraction(progress) {
   if (progress <= 0) return { phase: 'waiting', progress: 0 };
@@ -24,6 +24,20 @@ export function poseFromMotion(actor, t, state) {
       : fromFraction(state);
   }
   const { phase = 'waiting', direction, sway } = motion || {};
+  // Nearly every visible member of a tachi is waiting. Their neutral bow
+  // and hand targets depend only on stature. The body still breathes and
+  // shifts its weight each frame, independently of this cached pose.
+  if (phase === 'waiting') {
+    if (actor.waitingPose?.scale !== actor.scale) {
+      const neutral = drawPath({}, phase, 0, 0, 0, actor.scale);
+      actor.waitingPose = {
+        ...neutral, scale: actor.scale, arrow: false, turn: 0, step: 0,
+        lower: 0, palm: neutral.nock, alignment: neutral.rotation,
+        bodyStretch: neutral.stretch, motion: { phase },
+      };
+    }
+    return actor.waitingPose;
+  }
   const span = TEMPO[phase] || 1;
   const progress = clamp(motion?.progress ?? (motion?.age || 0) / span, 0, 1);
   const age = motion?.progress == null ? motion?.age || 0 : progress * span;
@@ -48,7 +62,7 @@ export function poseFromMotion(actor, t, state) {
     }, t, lower, motion.reduced);
     return { ...p, lower, arrow: false, step: 1 - smooth((lower - 0.62) / 0.38), turn: 1, motion: { ...motion, since } };
   }
-  const waiting = ['waiting', 'enter', 'done', 'exit'].includes(phase);
+  const waiting = ['enter', 'done', 'exit'].includes(phase);
   const step = phase === 'prep' ? smooth(age / 0.65) : waiting ? 0 : 1;
   const turn = phase === 'prep' ? smooth((age - 0.3) / 1.1) : waiting ? 0 : 1;
   return {

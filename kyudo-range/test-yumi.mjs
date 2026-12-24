@@ -1,13 +1,13 @@
 // Run with Node. Exercise the same SI-unit solver and actor hierarchy as
 // practice, spectator mode and the online referee. No image snapshots.
 import assert from 'node:assert/strict';
-import { T, vec } from './engine.js?v=20261220';
-import { DEFAULTS, TEMPO, COLLEGE_PRESETS } from './flight.js?v=20261220';
-import { MODELS, BRACE, POWER_STROKE, DRAW } from './bows.js?v=20261220';
-import { LENGTH, NOCK_X, NOCK_Y, anchorAt, drawAlong } from './anchor.js';
-import { shootingForm, releaseForm, atMewari } from './form.js';
-import { LOWER, UPPER, HORN, yumiPath } from './yumi.js';
-import { buildArchers, dress, poseOther } from './archers.js';
+import { T, vec } from './engine.js?v=20261224r1';
+import { DEFAULTS, TEMPO, COLLEGE_PRESETS } from './flight.js?v=20261224r1';
+import { MODELS, BRACE, POWER_STROKE, DRAW } from './bows.js?v=20261224r1';
+import { LENGTH, NOCK_X, NOCK_Y, anchorAt, drawAlong } from './anchor.js?v=20261224r1';
+import { shootingForm, releaseForm, atMewari } from './form.js?v=20261224r1';
+import { LOWER, UPPER, HORN, yumiPath } from './yumi.js?v=20261224r1';
+import { buildArchers, dress, poseOther } from './archers.js?v=20261224r1';
 
 const near = (a, b, eps = 1e-8) => assert.ok(Math.abs(a - b) <= eps, a + ' vs ' + b);
 const zero = { x: 0, y: 0 };

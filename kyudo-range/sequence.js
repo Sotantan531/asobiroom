@@ -10,7 +10,7 @@ export function actionAt(turn, time) {
     if(t<duration) {
       const progress=Math.max(t/duration,0);
       const amplitude = phase==='kai' ? sway*Math.sin(Math.PI*progress) : 0;
-      return {phase,age:t,progress,direction,sway:{x:amplitude*Math.sin(time*7),y:amplitude*Math.sin(time*6.1)}};
+      return {phase,age:t,progress,direction,tension:sample.tension,sway:{x:amplitude*Math.sin(time*7),y:amplitude*Math.sin(time*6.1)}};
     }
     t-=duration;
   }

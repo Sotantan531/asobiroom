@@ -4,8 +4,8 @@ import {
 } from './kyudo-referee.mjs';
 import {
   matchOptions, onlineRoster, displayName, equipment, sampleDraw, REJOIN_MS, TURN_MS, WAIT_MS, HYBRID_END,
-} from '../kyudo-range/online-rules.js';
-import { TEMPO, MODELS, flightAt, targetContains } from '../kyudo-range/flight.js?v=20261220';
+} from '../kyudo-range/online-rules.js?v=20261224r1';
+import { TEMPO, MODELS, flightAt, targetContains } from '../kyudo-range/flight.js?v=20261224r1';
 const fixed = () => 0.5;
 const identities = [0, 1].map((seat) => ({ name: '射手' + seat, ticket: crypto.randomUUID(), kind: 'private' }));
 const fresh = (options) => createRoom({ code: 'KKYY2233', ...identities[0], options }, 0);
@@ -69,6 +69,25 @@ assert.equal(clean.model, 'shiranagi');
 assert.equal(clean.kg, 10);
 assert.equal(clean.bow, 'glass');
 assert.equal(clean.sessionToken, undefined);
+assert.equal(matchOptions({ tie: 'hybrid', izumeSmallAt: 9 }).izumeSmallAt, 0);
+assert.equal(matchOptions({ tie: 'izume', izumeSmallAt: 9 }).izumeSmallAt, 9);
+
+// Rendering at any cadence must yield the same draw and eventual trajectory
+// as the server which observes a turn only at packet boundaries.
+for (const cadence of [24, 30, 60, 90, 144]) {
+  const { turn } = play();
+  turn.began = turn.movedAt = turn.at + 2010;
+  turn.speed = 4.8;
+  const cfg = equipment({ ...clean, model: 'gengaku', kg: 40 });
+  for (let elapsed = 0; elapsed < 18_000; elapsed += 1000 / cadence) {
+    sampleDraw(turn, cfg, turn.began + elapsed);
+  }
+  for (const elapsed of [18_000, 4100, 9325, 9326, 12550, 13800, 21000]) {
+    const now = turn.began + elapsed;
+    assert.deepEqual(sampleDraw(turn, cfg, now), sampleDraw(structuredClone(turn), cfg, now));
+    assert.deepEqual(releaseShot(turn, cfg, now, fixed), releaseShot(structuredClone(turn), cfg, now, fixed));
+  }
+}
 
 {
   const r = fresh({});

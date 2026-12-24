@@ -1,5 +1,5 @@
-import { T, Batch, smooth } from './engine.js?v=20261220';
-import { skin, knit, sweep, deform } from './tailoring.js?v=20261220';
+import { T, Batch, smooth } from './engine.js?v=20261224r1';
+import { skin, knit, sweep, deform } from './tailoring.js?v=20261224r1';
 
 // The grip is 28–30 mm wide. Keep the pad of the thumb just under the
 // arrow at (.020, .060). The knuckles curl around the *front* of the grip.

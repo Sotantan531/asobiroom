@@ -1,10 +1,16 @@
 // Units are metres, seconds, radians and kilograms. All release and scoring
 // calculations use the original 28 m range. Display animation never feeds back
 // into the shot, including when rendering with the compatibility renderer.
-import { BOWS, MODELS, bowFor, kgFor, GRAVITY, launchStats } from './bows.js?v=20261220';
+import { BOWS, MODELS, bowFor, kgFor, GRAVITY, launchStats } from './bows.js?v=20261224r1';
 import {
-  TARGETS, TARGET, containsOffset, targetPoint, targetOffset, targetContains, survey,
-} from './targets.js?v=20261220';
+  TARGETS,
+  TARGET,
+  containsOffset,
+  targetPoint,
+  targetOffset,
+  targetContains,
+  survey,
+} from './targets.js?v=20261224r1';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // CORE_BEGIN — deterministic game physics, independent of rendering.
 const DEFAULTS = {
@@ -137,9 +143,7 @@ function driftTime(speed, drag, dx, dy, dz, ax = 0) {
   return b;
 }
 function elevationFor(p, origin, target) {
-  return GRAVITY * driftTime(
-    p.speed, p.drag, target.x - origin.x, target.y - origin.y, target.z - origin.z,
-  );
+  return GRAVITY * driftTime(p.speed, p.drag, target.x - origin.x, target.y - origin.y, target.z - origin.z);
 }
 const BASE_COMPENSATION = elevationFor(equipmentStats(), ORIGIN, TARGET);
 
@@ -157,7 +161,7 @@ function paperTime(s, target, type) {
   if (!tilt) return t;
   for (let i = 0; i < 9; i++) {
     const p = flightAt(s, t);
-    const gap = (p.z - target.z) + tilt * (p.y - target.y);
+    const gap = p.z - target.z + tilt * (p.y - target.y);
     if (Math.abs(gap) < 1e-11) break;
     t -= gap / (p.vz + tilt * p.vy);
   }
@@ -169,15 +173,18 @@ function groundTime(s, y, end) {
   for (let i = 0; i < 36; i++) {
     const t = (low + high) / 2;
     const a = -Math.expm1(-s.drag * t) / s.drag;
-    const height = s.origin.y + s.vy * a - GRAVITY * (t - a) / s.drag;
+    const height = s.origin.y + s.vy * a - (GRAVITY * (t - a)) / s.drag;
     if (height < y) high = t;
     else low = t;
   }
   return high;
 }
 function trajectory(c, p, origin, target, direction, speed, ax) {
-  const type = Object.hasOwn(TARGETS, target.type) ? target.type
-    : Object.hasOwn(TARGETS, c.target) ? c.target : 'standard';
+  const type = Object.hasOwn(TARGETS, target.type)
+    ? target.type
+    : Object.hasOwn(TARGETS, c.target)
+      ? c.target
+      : 'standard';
   const scale = speed / Math.hypot(direction.x, direction.y, direction.z);
   const s = {
     origin: { ...origin },
@@ -230,11 +237,40 @@ function solveShot(
   const drift = torque ? (TSUNOMI[c.tsunomi]?.drift || 0) + ((c.torque ?? 0.5) - 0.5) * 0.003 : 0;
   const aimLine = {
     x: target.x - origin.x + Math.tan(aim.x + sway.x + drift) * range,
-    y: target.y - origin.y + (compensation ?? elevationFor(full, origin, target)) +
+    y:
+      target.y -
+      origin.y +
+      (compensation ?? elevationFor(full, origin, target)) +
       Math.tan(aim.y + sway.y) * range,
     z: target.z - origin.z,
   };
   return trajectory(c, p, origin, target, aimLine, speed, windLoad(wind, p, speed));
+}
+
+// The local game supplies Math.random; the online referee supplies its
+// own noise source. Neither receives a hit flag from the shooting client.
+function solveRelease(c, form, aim, wind, charge, kai, sway, rng = Math.random, target = TARGET) {
+  const hold = Math.min(kai, 20);
+  const late = Math.max(0, hold - 10) * 0.25 + Math.max(0, hold - 12) * 0.75;
+  const lax = 1 - charge / 100;
+  const scatter = 0.00015 + ((c.torque ?? 0.5) - 0.55) ** 2 * 0.002;
+  const jitter = () => rng() * 2 - 1;
+  const adjusted = {
+    x: aim.x + jitter() * scatter + jitter() * late * 0.0055,
+    y: aim.y + jitter() * scatter * 0.75 - lax * lax * 0.0045 + jitter() * late * 0.0028,
+  };
+  return solveShot(
+    c,
+    adjusted,
+    wind,
+    Math.max(0.08, form.stretch),
+    charge,
+    sway,
+    form.origin,
+    undefined,
+    true,
+    target,
+  );
 }
 
 // The competitor model samples an intended offset, not a preselected hit.
@@ -246,7 +282,9 @@ function solveForOffset(c, dx, dy, wind = 0, origin = ORIGIN, target = TARGET) {
   const point = targetPoint(dx, dy, type, target);
   const p = equipmentStats(c);
   const ax = windLoad(wind, p, p.speed);
-  const x = point.x - origin.x, y = point.y - origin.y, z = point.z - origin.z;
+  const x = point.x - origin.x,
+    y = point.y - origin.y,
+    z = point.z - origin.z;
   const b = driftTime(p.speed, p.drag, x, y, z, ax);
   return trajectory(c, p, origin, target, { x: x - ax * b, y: y + GRAVITY * b, z }, p.speed, ax);
 }
@@ -279,7 +317,11 @@ function shotVerdict(s, kai, charge, focus, c, early, ground, type, mental) {
     ideal = !early && kai >= 3 && kai <= 9,
     perfect = ideal && charge >= 99.5,
     style = Math.round(
-      (focus * 16 + (Math.min(kai, 3) / 3) * 20 + charge * 0.45 + (ideal ? 19 : 0) + equipmentStats(c).bonus) *
+      (focus * 16 +
+        (Math.min(kai, 3) / 3) * 20 +
+        charge * 0.45 +
+        (ideal ? 19 : 0) +
+        equipmentStats(c).bonus) *
         (early ? 0.25 : 1),
     );
   return {
@@ -337,6 +379,7 @@ export {
   equipmentStats,
   flightAt,
   solveShot,
+  solveRelease,
   solveForOffset,
   swayAt,
   chargeStep,

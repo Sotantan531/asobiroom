@@ -1,6 +1,6 @@
 // A stepped, continuous bowl. The seated fans and their folding chairs
 // are instanced by section so the eye-level camera can cull the other side.
-import { T, Batch, TAU, pigment, sequence } from './engine.js?v=20261220';
+import { T, Batch, TAU, pigment, sequence } from './engine.js?v=20261224r1';
 
 export function hallFloor() {
   const random = sequence(610);
@@ -43,11 +43,12 @@ export function hallFloor() {
     c.shadowBlur = 5;
     c.fillStyle = '#30424c88';
     // Same metre-to-atlas transform as the 90 x 82 m floor sheet.
-    for (let row = 0; row < 2; row++) for (let i = 0; i < 36; i++) {
-      const x = w * (0.5 + (-26.3 + 1.5 * i) / 90);
-      const y = h * (0.5 + (15.8 + 1.25 * row) / 82);
-      c.fillRect(x - 4, y - 3, 9, 7);
-    }
+    for (let row = 0; row < 2; row++)
+      for (let i = 0; i < 36; i++) {
+        const x = w * (0.5 + (-26.3 + 1.5 * i) / 90);
+        const y = h * (0.5 + (15.8 + 1.25 * row) / 82);
+        c.fillRect(x - 4, y - 3, 9, 7);
+      }
     for (const x of [-10, 10]) c.fillRect(w * (0.5 + (x - 2.29) / 90), h * (0.5 + 17.69 / 82), 79, 16);
   });
   return new T.MeshBasicMaterial({ map, toneMapped: false });
@@ -247,7 +248,8 @@ export function gallery(g, trim, signs, soft) {
       ]);
     }
   }
-  terrain.mesh(g, new T.MeshStandardMaterial({ roughness: 0.81, side: T.DoubleSide })).name = 'gallery-risers';
+  terrain.mesh(g, new T.MeshStandardMaterial({ roughness: 0.81, side: T.DoubleSide })).name =
+    'gallery-risers';
   for (const part of pieces) {
     for (const [geo, data] of [
       [person, part.people],

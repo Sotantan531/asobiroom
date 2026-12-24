@@ -1,17 +1,18 @@
 // The university championship keeps the four-field geometry, stool and
 // officials' rows, straw backstop, crested curtain, two decks and domed truss.
-import { T, Batch, pigment, sequence } from './engine.js?v=20261220';
-import { printSigns } from './signs.js?v=20261220';
-import { ledger } from './equipment-room.js?v=20261220';
-import { backstop } from './azuchi.js?v=20261220';
+import { T, Batch, pigment, sequence } from './engine.js?v=20261224r1';
+import { printSigns } from './signs.js?v=20261224r1';
+import { ledger } from './equipment-room.js?v=20261224r1';
+import { backstop } from './azuchi.js?v=20261224r1';
 
-import { gallery, hallFloor } from './gallery.js?v=20261220';
+import { gallery, hallFloor } from './gallery.js?v=20261224r1';
 
 const geos = new Map(),
   materials = new Map();
 function mat(color, roughness = 0.85) {
   const key = color + ':' + roughness;
-  if (!materials.has(key)) materials.set(key, new T.MeshStandardMaterial({ color, roughness, flatShading: true }));
+  if (!materials.has(key))
+    materials.set(key, new T.MeshStandardMaterial({ color, roughness, flatShading: true }));
   return materials.get(key);
 }
 function boxGeo(w, h, d) {
@@ -68,29 +69,34 @@ function beamBatch(items, material, parent) {
   return o;
 }
 function arenaFlagTexture() {
-  const map = pigment(512, 128, x => {
-  x.fillStyle = '#f4f4e9';
-  x.fillRect(0, 0, 512, 128);
-  for (let i = 0; i < 4; i++) {
-    x.strokeStyle = i % 2 ? '#66577e' : '#293e66';
-    x.fillStyle = x.strokeStyle;
-    x.lineWidth = 4;
-    x.beginPath();
-    x.arc(64 + i * 128, 64, 27, 0, Math.PI * 2);
-    x.stroke();
-    for (let j = 0; j < 5; j++) {
-      const a = (j * Math.PI * 2) / 5;
+  const map = pigment(512, 128, (x) => {
+    x.fillStyle = '#f4f4e9';
+    x.fillRect(0, 0, 512, 128);
+    for (let i = 0; i < 4; i++) {
+      x.save();
+      x.translate(i * 128 + 64, 64);
+      x.scale(0.44, 0.66);
+      x.translate(-i * 128 - 64, -64);
+      x.strokeStyle = i % 2 ? '#71647c' : '#4d5f77';
+      x.fillStyle = x.strokeStyle;
+      x.lineWidth = 4;
       x.beginPath();
-      x.arc(64 + i * 128 + Math.cos(a) * 11, 64 + Math.sin(a) * 11, 8, 0, 7);
-      x.fill();
+      x.arc(64 + i * 128, 64, 27, 0, Math.PI * 2);
+      x.stroke();
+      for (let j = 0; j < 5; j++) {
+        const a = (j * Math.PI * 2) / 5;
+        x.beginPath();
+        x.arc(64 + i * 128 + Math.cos(a) * 11, 64 + Math.sin(a) * 11, 8, 0, 7);
+        x.fill();
+      }
+      x.restore();
     }
-  }
-  x.fillStyle = '#aea687';
-  x.fillRect(0, 2, 512, 3);
-  x.fillRect(0, 123, 512, 3);
+    x.fillStyle = '#aea687';
+    x.fillRect(0, 2, 512, 3);
+    x.fillRect(0, 123, 512, 3);
   });
   map.wrapS = T.RepeatWrapping;
-  map.repeat.set(10, 1);
+  map.repeat.set(8, 1);
   return map;
 }
 // Separate 1×2 m mats with dark woven hems. A single instanced strip
@@ -105,7 +111,7 @@ function matCover() {
       c.fillRect(0, y, w, 1);
       for (let x = 0; x < w; x += 13) {
         c.fillStyle = random() < 0.5 ? '#53433629' : '#fff2c92c';
-        c.fillRect(x + y % 4, y, 2, 2);
+        c.fillRect(x + (y % 4), y, 2, 2);
       }
     }
     for (let x = 0; x < w; x += 120) {
@@ -129,10 +135,11 @@ function curtain() {
   const g = new T.PlaneGeometry(58, 1.25, 348, 4);
   const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i);
+    const x = p.getX(i),
+      y = p.getY(i);
     const wave = Math.sin(x * Math.PI * 2);
     p.setZ(i, wave * (0.043 - 0.026 * y));
-    p.setY(i, y - (1 + Math.cos(Math.PI * x / 1.45)) * 0.022);
+    p.setY(i, y - (1 + Math.cos((Math.PI * x) / 1.45)) * 0.022);
   }
   g.computeVertexNormals();
   return g;
@@ -203,8 +210,7 @@ export function buildArena(g, soft) {
     g,
   ).name = 'white-mon-curtain';
   trim.box(0x383e4a, [0, 2.865, -29.08], [58.2, 0.057, 0.074]);
-  for (let x = -29; x <= 29; x += 2.9)
-    trim.box(0x4a555c, [x, 1.427, -29.244], [0.066, 3.049, 0.067]);
+  for (let x = -29; x <= 29; x += 2.9) trim.box(0x4a555c, [x, 1.427, -29.244], [0.066, 3.049, 0.067]);
   gallery(g, trim, signs, soft);
   const flags = ['青葉', '白樺', '若葉', '明星', '清流', '暁'];
   for (let i = 0; i < 12; i++) {

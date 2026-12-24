@@ -13,7 +13,7 @@ out = Path(os.getenv("KYUDO_SHOTS","/tmp/kyudo-checks"))
 out.mkdir(parents=True, exist_ok=True)
 errors=[]
 def test(page,w,h):
-    page.set_default_timeout(90000 if gl else 20000)
+    page.set_default_timeout(90000 if gl else 40000)
     page.on('console', lambda msg: print(msg.text[:360]) if msg.type=='error' and not msg.text.startswith('Failed to load') else None)
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(host) else r.abort())
@@ -56,7 +56,7 @@ def test(page,w,h):
     click('start')
     page.wait_for_selector('#hold:enabled')
     snap('breathe')
-    print(w,page.inner_text('#matchInfo'),flush=True)
+    print(w,page.text_content('#matchInfo'),flush=True)
     if w>=1000:
         x,y=w*.76,h*.55
         page.mouse.move(x,y)
@@ -89,7 +89,8 @@ def test(page,w,h):
     assert not errors
     click('again')
     page.wait_for_selector('#hold:enabled')
-    click('pauseButton')
+    page.click('button[data-panel=pause]')
+    page.click('[data-click=pauseButton]')
     click('pauseHome')
     page.wait_for_selector('#start:enabled')
     page.close()

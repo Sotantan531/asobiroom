@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { placeRoster, leagueDraw, rankedGroups, splitCutoff, distanceGroups, selectTarget, POSITIONS_BY_SIZE } from './competition.js';
-import { leagueController } from './league.js';
-import { randomStream } from './athletes.js';
-import { actionAt } from './sequence.js';
+import { placeRoster, leagueDraw, rankedGroups, splitCutoff, distanceGroups, selectTarget, POSITIONS_BY_SIZE } from './competition.js?v=20261224r1';
+import { leagueController } from './league.js?v=20261224r1';
+import { randomStream } from './athletes.js?v=20261224r1';
+import { actionAt } from './sequence.js?v=20261224r1';
 for (const lanes of [3,4,5,6]) {
   assert.equal(POSITIONS_BY_SIZE[lanes].length,lanes);
   for (const fields of [[0,1],[0,1,2,3],[1]]) {

@@ -17,20 +17,32 @@ import {
   TARGET,
   chargeStep,
   solveShot,
+  solveRelease,
   flightAt,
   shotVerdict,
   swayAt,
   targetContains,
-} from './flight.js';
-import { GRAVITY, POWER_STROKE, drawLoad } from './bows.js';
-import { TILT, KASUMI } from './targets.js';
-import { STEP, timeline } from './pacing.js';
+} from './flight.js?v=20261224r1';
+import { GRAVITY, POWER_STROKE, drawLoad } from './bows.js?v=20261224r1';
+import { TILT, KASUMI } from './targets.js?v=20261224r1';
+import { STEP, timeline } from './pacing.js?v=20261224r1';
 
 function close(a, b, tol = 1e-9) {
   assert.ok(Math.abs(a - b) < tol, `${a} ≠ ${b}`);
 }
 const mental = { sway: 1, fill: 1 };
 const centre = solveShot(DEFAULTS, { x: 0, y: 0 }, 0);
+const form = { origin: ORIGIN, stretch: 1 };
+const zero = { x: 0, y: 0 };
+assert.deepEqual(
+  solveRelease(DEFAULTS, form, zero, 0, 100, 3, zero, () => 0.5),
+  centre,
+);
+const slow = solveRelease(DEFAULTS, form, zero, 0, 50, 3, zero, () => 0.5);
+assert.ok(slow.speed < centre.speed && slow.impact.y < centre.impact.y);
+const late = (kai) => solveRelease(DEFAULTS, form, zero, 0, 100, kai, zero, () => 0.8);
+assert.ok(late(14).error > late(3).error);
+assert.deepEqual(late(20), late(2000));
 close(centre.time, 0.55309702871056);
 close(centre.error, 0);
 close(centre.speed, 50);
@@ -76,7 +88,13 @@ const isInside = (type, x, y) => {
   assert.equal(hit, containsOffset(type, x, y));
   return hit;
 };
-for (const [type, r] of Object.entries({ line: 0.18, standard: 0.18, star: 0.18, small: 0.12, gold: 0.045 })) {
+for (const [type, r] of Object.entries({
+  line: 0.18,
+  standard: 0.18,
+  star: 0.18,
+  small: 0.12,
+  gold: 0.045,
+})) {
   for (let j = 0; j < 8; j++) {
     const u = (j * Math.PI) / 4;
     for (const side of [-1, 1]) {
@@ -102,7 +120,14 @@ for (const [r, a, hit] of [
 function verdict(kai = 4, charge = 100, early = false, ground = false, target = 'standard') {
   return shotVerdict(centre, kai, charge, 1, DEFAULTS, early, ground, target, mental);
 }
-for (const [type, bonus] of Object.entries({ line: 0, standard: 0, star: 0, small: 30, gold: 300, fan: 100 })) {
+for (const [type, bonus] of Object.entries({
+  line: 0,
+  standard: 0,
+  star: 0,
+  small: 30,
+  gold: 300,
+  fan: 100,
+})) {
   assert.equal(TARGETS[type].bonus, bonus);
   const shot = verdict(3, 100, false, false, type);
   assert.equal(shot.points, 230 + bonus);
@@ -133,7 +158,10 @@ assert.equal(kgFor({ kg: 19, weight: 20 }), 19);
 assert.equal(bowFor({ model: 'genpo', bow: 'carbon' }), MODELS.genpo);
 assert.equal(Object.keys(MODELS).length, 5);
 assert.equal(new Set(Object.values(MODELS).map((spec) => spec.material)).size, 5);
-close(KASUMI.reduce((a, b) => a + b), TARGETS.standard.radius);
+close(
+  KASUMI.reduce((a, b) => a + b),
+  TARGETS.standard.radius,
+);
 for (const type of ['standard', 'star', 'small']) {
   const r = TARGETS[type].radius;
   assert.ok(isInside(type, 0, r));
@@ -144,7 +172,6 @@ for (const type of ['standard', 'star', 'small']) {
   assert.ok(targetPoint(0, -r, type).z > TARGET.z);
 }
 
-const zero = { x: 0, y: 0 };
 for (const model of Object.keys(MODELS)) {
   for (const arrow of Object.keys(ARROWS)) {
     let before;
@@ -160,8 +187,8 @@ for (const model of Object.keys(MODELS)) {
       // dW/ds = F independently of the curvature of the force/draw graph.
       const u = 0.54;
       const delta = 1e-5;
-      const gradient = (drawLoad(c, u + delta).work - drawLoad(c, u - delta).work) /
-        (2 * POWER_STROKE * delta);
+      const gradient =
+        (drawLoad(c, u + delta).work - drawLoad(c, u - delta).work) / (2 * POWER_STROKE * delta);
       close(gradient, drawLoad(c, u).force, 1e-6);
       const shot = solveShot(c, zero, 0);
       close(shot.error, 0);
@@ -181,7 +208,8 @@ for (const model of Object.keys(MODELS)) {
       for (const type of ['standard', 'star', 'small', 'gold', 'fan']) {
         const center = { ...TARGET, type, x: -20.4 };
         const origin = { ...ORIGIN, x: center.x + 0.017, y: 1.68 };
-        const dx = -0.093, dy = 0.085;
+        const dx = -0.093,
+          dy = 0.085;
         const npc = solveForOffset(c, dx, dy, -2.6, origin, center);
         close(npc.speed, full.speed);
         close(npc.offset.x, dx);
@@ -208,9 +236,8 @@ for (const mode of ['school', 'shrine', 'arena']) {
     assert.ok(miss.contactTime < miss.time);
     assert.ok(miss.contact.z > TARGET.z);
     close(miss.impact.z, TARGET.z - Math.tan(TILT) * (miss.impact.y - TARGET.y), 1e-8);
-    const floor = mode === 'arena'
-      ? miss.contact.z > -2.75 ? 0.16 : -0.105
-      : miss.contact.z > -3.2 ? 0 : -0.115;
+    const floor =
+      mode === 'arena' ? (miss.contact.z > -2.75 ? 0.16 : -0.105) : miss.contact.z > -3.2 ? 0 : -0.115;
     close(miss.contact.y, floor, 1e-8);
     assert.equal(shotVerdict(miss, 4, 100, 1, c, false, false, 'standard', mental).hit, false);
   }

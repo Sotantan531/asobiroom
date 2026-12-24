@@ -1,9 +1,9 @@
 // The foreground and the other archers share fitting patterns. Foreground
 // folds have finer meshes. Team colours are applied after cutting each piece.
-import { Batch, lerp, smooth } from './engine.js?v=20261220';
-import { knit, weave, sweep, skin, cut, deform } from './tailoring.js?v=20261220';
-import { portraits } from './heads.js?v=20261220';
-import { hands } from './hands.js?v=20261220';
+import { Batch, lerp, smooth } from './engine.js?v=20261224r1';
+import { knit, weave, sweep, skin, cut, deform } from './tailoring.js?v=20261224r1';
+import { portraits } from './heads.js?v=20261224r1';
+import { hands } from './hands.js?v=20261224r1';
 
 // The shirt faces -X in the pattern, +X after fitting. Tables follow the
 // waist and rib cage upwards. Bias seams join the shoulder and collar.

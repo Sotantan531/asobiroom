@@ -1,7 +1,7 @@
-import { T, Batch, TAU, pigment, sequence } from './engine.js?v=20261220';
-import { TARGETS, KASUMI, FAN, FRAME_DEPTH, FRAME_WALL } from './targets.js?v=20261220';
+import { T, Batch, TAU, pigment, sequence } from './engine.js?v=20261224r1';
+import { TARGETS, KASUMI, FAN, FRAME_DEPTH, FRAME_WALL } from './targets.js?v=20261224r1';
 
-import { MAX_LANES } from './competition.js?v=20261220';
+import { MAX_LANES } from './competition.js?v=20261224r1';
 
 const paperInk = '#121620';
 const paperGround = '#fffdf2';
@@ -75,7 +75,7 @@ export function printTarget(c, type, r) {
     }
     if (TARGETS[type].black) {
       c.fillStyle = paperInk;
-      arc(r * TARGETS[type].black / TARGETS[type].radius, true);
+      arc((r * TARGETS[type].black) / TARGETS[type].radius, true);
     }
     if (type === 'line') {
       c.lineWidth = Math.max(0.63, r * 0.006);
@@ -101,7 +101,8 @@ export function makeTarget(type) {
     // A small fibre grain in the paper and compression near the frame.
     for (let i = 0; i < 6100; i++) {
       c.fillStyle = i % 2 ? '#ceb48a26' : '#77605320';
-      const x = random() * w, y = random() * h;
+      const x = random() * w,
+        y = random() * h;
       c.fillRect(x, y, 0.8 + random() * 4.7, 0.8);
     }
     if (!fan) {
@@ -143,7 +144,8 @@ export function makeTarget(type) {
     const axis = [Math.PI / 2, 0, 0];
     // A bent strip of wood. The stated diameter is outside-to-outside.
     frame.lathe(
-      0xc89964, [0, 0, 0],
+      0xc89964,
+      [0, 0, 0],
       [
         [r - wall, -0.002],
         [r - wall, -depth + 0.001],
@@ -154,33 +156,70 @@ export function makeTarget(type) {
         [r - 0.001, -0.0004],
         [r - wall, -0.0004],
       ],
-      64, axis,
+      64,
+      axis,
     );
     // Bonded paper return, dark thread and overlapping join.
     for (const [a, b, color] of [
       [0.0005, 0.128, type === 'standard' ? 0x302d2a : 0xe5d8be],
       [0.717, 0.748, 0x815535],
       [0.752, 0.763, 0x5b3c2b],
-    ]) frame.lathe(color, [0, 0, 0], [[r + 0.0002, -b * depth], [r + 0.0002, -a * depth]], 64, axis);
+    ])
+      frame.lathe(
+        color,
+        [0, 0, 0],
+        [
+          [r + 0.0002, -b * depth],
+          [r + 0.0002, -a * depth],
+        ],
+        64,
+        axis,
+      );
     frame.box(0x91613d, [0, r - 0.001, -depth * 0.5], [r * 0.19, 0.005, depth * 0.81]);
     // Thin bamboo skewers fix the wooden hoop into the earth or straw.
     // Keep them behind the paper even for a close lateral camera.
     const clip = Math.min(0.006, r * 0.066);
-    frame.tube(0x996937, [[0, r - clip, -0.016], [0, r + 0.012, -0.034],
-      [0, r + 0.006, -0.123], [0, r + 0.033, -0.36]], clip, 7, 7);
+    frame.tube(
+      0x996937,
+      [
+        [0, r - clip, -0.016],
+        [0, r + 0.012, -0.034],
+        [0, r + 0.006, -0.123],
+        [0, r + 0.033, -0.36],
+      ],
+      clip,
+      7,
+      7,
+    );
     for (const side of [-1, 1]) {
-      frame.tube(0x765438, [[r * 0.35 * side, -r * 0.91, -0.024],
-        [r * 0.37 * side, -r * 0.969, -0.118],
-        [r * 0.43 * side, -r * 0.983, -0.29]], clip, 6, 3);
+      frame.tube(
+        0x765438,
+        [
+          [r * 0.35 * side, -r * 0.91, -0.024],
+          [r * 0.37 * side, -r * 0.969, -0.118],
+          [r * 0.43 * side, -r * 0.983, -0.29],
+        ],
+        clip,
+        6,
+        3,
+      );
     }
   } else {
     for (let j = 0; j <= 16; j++) {
       const a = FAN.start + ((FAN.end - FAN.start) * j) / 16;
-      frame.box(0xb97a3f, [0.156 * Math.cos(a), 0.156 * Math.sin(a) - FAN.pivot, -0.006],
-        [0.313, 0.006, 0.005], [0, 0, a]);
+      frame.box(
+        0xb97a3f,
+        [0.156 * Math.cos(a), 0.156 * Math.sin(a) - FAN.pivot, -0.006],
+        [0.313, 0.006, 0.005],
+        [0, 0, a],
+      );
     }
-    frame.add(new T.CylinderGeometry(0.013, 0.013, 0.026, 12), 0x755634,
-      [0, -FAN.pivot, -0.007], [Math.PI / 2, 0, 0]);
+    frame.add(
+      new T.CylinderGeometry(0.013, 0.013, 0.026, 12),
+      0x755634,
+      [0, -FAN.pivot, -0.007],
+      [Math.PI / 2, 0, 0],
+    );
     frame.box(0x805230, [0, -FAN.pivot, -0.154], [0.015, 0.015, 0.282]);
   }
   const skin = instances(face, sheet, 'actual-target');
@@ -197,12 +236,20 @@ export function makeTarget(type) {
   if (!fan) {
     const band = new Batch();
     const depth = Math.min(FRAME_DEPTH, r * 1.4);
-    band.lathe(0xb38a5e, [0, 0, 0], [[r, -depth], [r, -0.001]], 28, [Math.PI / 2, 0, 0]);
+    band.lathe(
+      0xb38a5e,
+      [0, 0, 0],
+      [
+        [r, -depth],
+        [r, -0.001],
+      ],
+      28,
+      [Math.PI / 2, 0, 0],
+    );
     distant = instances(band.geometry(), rim.material, 'target-distant-rim');
   }
   return { skin, rim, distant };
 }
-
 
 const CAPACITY = 4 * MAX_LANES;
 export function instances(geometry, material, name) {

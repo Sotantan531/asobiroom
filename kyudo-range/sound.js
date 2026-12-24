@@ -1,7 +1,7 @@
 // Local foley samples share the existing Web Audio room and volume controls.
 // Loading or decoding a sample never gates a shot.
-import { bowFor, kgFor } from './bows.js?v=20261220';
-import { sequence, clamp } from './engine.js?v=20261220';
+import { bowFor, kgFor } from './bows.js?v=20261224r1';
+import { sequence, clamp } from './engine.js?v=20261224r1';
 
 // One audio graph, one wind loop and a shared, bounded echo per room.
 // Dynamics are driven by the same phase transitions as the draw and camera.

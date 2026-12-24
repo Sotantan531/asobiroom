@@ -1,8 +1,8 @@
 // The same constrained grip, nock, recoil and follow-through drive live
 // practice, the player at a tournament, and both sides of a network duel.
-import { smooth } from './engine.js?v=20261220';
-import { poseHuman } from './archers.js?v=20261220b';
-import { releaseForm } from './form.js?v=20261220b';
+import { smooth } from './engine.js?v=20261224r1';
+import { poseHuman } from './archers.js?v=20261224r1';
+import { releaseForm } from './form.js?v=20261224r1';
 
 export function poseShooter({ human, gear, pose, phase, age, clock, blend, flight, quiet }) {
   const lower = phase === 'aftermath' ? smooth((age - 1.05) / 1.05) : phase === 'review' ? 1 : 0;

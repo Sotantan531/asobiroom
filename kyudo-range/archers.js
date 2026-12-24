@@ -1,14 +1,14 @@
-import { T, clamp, smooth, vec, pigment } from './engine.js?v=20261220';
-import { hairstyles } from './heads.js?v=20261220';
-import { tailor } from './garb.js?v=20261220b';
-import { supportingGear } from './gear.js?v=20261220b';
+import { T, clamp, vec, pigment } from './engine.js?v=20261224r1';
+import { hairstyles } from './heads.js?v=20261224r1';
+import { tailor } from './garb.js?v=20261224r1';
+import { supportingGear } from './gear.js?v=20261224r1';
 
-import { poseFromMotion } from './motion.js?v=20261220';
-import { drawHandAtRest } from './form.js?v=20261220';
-import { bodyPose } from './stance.js?v=20261220';
-import { bowFor } from './bows.js?v=20261220';
-import { STATURE } from './anchor.js?v=20261220';
-export { elbow } from './stance.js?v=20261220';
+import { poseFromMotion } from './motion.js?v=20261224r1';
+import { drawHandAtRest } from './form.js?v=20261224r1';
+import { bodyPose } from './stance.js?v=20261224r1';
+import { bowFor } from './bows.js?v=20261224r1';
+import { STATURE } from './anchor.js?v=20261224r1';
+export { elbow } from './stance.js?v=20261224r1';
 
 function bone(parent) {
   const b = new T.Group();

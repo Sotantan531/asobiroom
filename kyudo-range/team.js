@@ -1,12 +1,12 @@
-import { anchorAlong } from './anchor.js?v=20261220';
-import { solveForOffset } from './flight.js?v=20261220';
-import { prepareAttempt, outcome, remember, randomStream, condition } from './athletes.js';
+import { anchorAlong } from './anchor.js?v=20261224r1';
+import { solveForOffset } from './flight.js?v=20261224r1';
+import { prepareAttempt, outcome, remember, randomStream, condition } from './athletes.js?v=20261224r1';
 
 export function orderFor(people) {
   return people.map((_,i)=>i).sort((a,b)=>Number(people[a].gender==='female')-Number(people[b].gender==='female'));
 }
 export function shotContext(phase, matchKey, row, lane, lanes, arrows, own, other, title, practice) {
-  return { phase, matchKey, standKey:Math.floor(row/4), lane, lanes, title, practice,
+  return { phase, matchKey, standKey:Math.floor(row/4), lane, lanes, title, practice:practice && phase==='normal',
     teamHits:own.hits, teamShots:own.shots, teammateMisses:own.misses,
     otherHits:other?.hits, otherShots:other?.shots, remaining:arrows*lanes-own.shots };
 }

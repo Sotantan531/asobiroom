@@ -1,6 +1,6 @@
-import { T, Batch } from './engine.js?v=20261220';
-import { MODELS } from './bows.js?v=20261220';
-import { yumiPath, crossSection, UPPER, LOWER } from './yumi.js?v=20261220';
+import { T, Batch } from './engine.js?v=20261224r1';
+import { MODELS } from './bows.js?v=20261224r1';
+import { yumiPath, crossSection, UPPER, LOWER } from './yumi.js?v=20261224r1';
 
 // Each rack carries the playable bows, using their own braced centreline.
 // A sparse extruded profile is sufficient at the back of the shooting hall.
@@ -19,7 +19,8 @@ function rack(b, x, soft) {
     const bow = yumiPath(model, 0, 0, 0);
     const origin = 0.159 - bow.lower.tip.y;
     b.box(0x966941, [u + 0.022, 1.342, z - 0.01], [0.017, 0.027, 0.156]);
-    const n = soft ? 10 : 21, outline = [];
+    const n = soft ? 10 : 21,
+      outline = [];
     for (const side of [1, -1]) {
       for (let k = 0; k <= n; k++) {
         const t = (side > 0 ? k : n - k) / n;
@@ -36,16 +37,53 @@ function rack(b, x, soft) {
     b.box(0xcfb287, [u, origin + (top.y + bot.y) / 2, z + top.z], [0.0019, top.y - bot.y, 0.0019]);
   });
   const q = x + Math.sign(x) * 1.14;
-  b.lathe(0x543226, [q, 0, z], [[0, 0], [0.153, 0], [0.159, 0.053], [0.115, 0.085],
-    [0.111, 0.504], [0.126, 0.517], [0.124, 0.54], [0.103, 0.54], [0.102, 0.291]], 12);
+  b.lathe(
+    0x543226,
+    [q, 0, z],
+    [
+      [0, 0],
+      [0.153, 0],
+      [0.159, 0.053],
+      [0.115, 0.085],
+      [0.111, 0.504],
+      [0.126, 0.517],
+      [0.124, 0.54],
+      [0.103, 0.54],
+      [0.102, 0.291],
+    ],
+    12,
+  );
   for (const h of [0.08, 0.46])
-    b.lathe(0xc39158, [q, h, z], [[0.116, 0], [0.116, 0.024]], 12);
+    b.lathe(
+      0xc39158,
+      [q, h, z],
+      [
+        [0.116, 0],
+        [0.116, 0.024],
+      ],
+      12,
+    );
   for (let i = 0; i < (soft ? 4 : 10); i++) {
-    const a = i * 2.4, d = 0.034 + (i % 2) * 0.037;
-    const px = q + d * Math.cos(a), pz = z + d * Math.sin(a), y = 0.996 + 0.04 * Math.sin(a);
+    const a = i * 2.4,
+      d = 0.034 + (i % 2) * 0.037;
+    const px = q + d * Math.cos(a),
+      pz = z + d * Math.sin(a),
+      y = 0.996 + 0.04 * Math.sin(a);
     b.box(0x402724, [px, y - 0.225, pz], [0.009, 0.493, 0.009]);
-    b.plate(i % 2 ? 0xf5efdf : 0xa48f70, [px, y - 0.175, pz],
-      [[0, 0], [0.019, 0.052], [0.02, 0.125], [-0.019, 0.113], [-0.011, 0.065]], 0.002, 0, [0, a, 0]);
+    b.plate(
+      i % 2 ? 0xf5efdf : 0xa48f70,
+      [px, y - 0.175, pz],
+      [
+        [0, 0],
+        [0.019, 0.052],
+        [0.02, 0.125],
+        [-0.019, 0.113],
+        [-0.011, 0.065],
+      ],
+      0.002,
+      0,
+      [0, a, 0],
+    );
   }
 }
 
@@ -58,8 +96,19 @@ export function ledger(b, x, y, z, turn) {
       b.box(0xa3a191, [s * 0.108, 0.0203, j * 0.035 - 0.074], [0.159, 0.0006, 0.002]);
   }
   b.box(0x2f2421, [0.279, 0.01, 0], [0.009, 0.01, 0.153], [0, -0.11, 0]);
-  b.lathe(0x397376, [-0.331, 0.003, 0.081],
-    [[0, 0], [0.031, 0], [0.046, 0.085], [0.042, 0.087], [0.038, 0.061], [0, 0.061]], 10);
+  b.lathe(
+    0x397376,
+    [-0.331, 0.003, 0.081],
+    [
+      [0, 0],
+      [0.031, 0],
+      [0.046, 0.085],
+      [0.042, 0.087],
+      [0.038, 0.061],
+      [0, 0.061],
+    ],
+    10,
+  );
   b.space();
 }
 

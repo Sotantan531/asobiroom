@@ -3,9 +3,9 @@
 import {
   PROTOCOL, TURN_MS, REJOIN_MS, WAIT_MS, REVIEW_MS, HYBRID_END, SERVER_MIND,
   matchOptions, onlineRoster, eventTarget, lineAt, equipment, sampleDraw, moveAim,
-} from '../kyudo-range/online-rules.js';
-import { TEMPO, TARGET, solveShot, shotVerdict } from '../kyudo-range/flight.js?v=20261220';
-import { anchorAt } from '../kyudo-range/anchor.js?v=20261220';
+} from '../kyudo-range/online-rules.js?v=20261224r1';
+import { TEMPO, TARGET, solveRelease, shotVerdict } from '../kyudo-range/flight.js?v=20261224r1';
+import { anchorAt, drawAlong } from '../kyudo-range/anchor.js?v=20261224r1';
 
 export const RESULT_TTL = 120_000;
 const random = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
@@ -132,17 +132,12 @@ function finishRound(r, now) {
 export function releaseShot(turn, cfg, now, rng = random) {
   cfg = { ...cfg, target: turn.target };
   const state = sampleDraw(turn, cfg, now);
-  const { draw, charge, sway, kai, focus } = state;
+  const { phase, age, charge, sway, kai, focus } = state;
   const early = state.phase !== 'kai';
-  const { origin } = anchorAt(cfg, turn.aim, sway, turn.wind, charge);
-  const late = Math.max(0, kai - 10) * 0.25 + Math.max(0, kai - 12) * 0.75;
-  const scatter = 0.00015 + Math.pow(cfg.torque - 0.55, 2) * 0.002;
-  const noise = () => rng() * 2 - 1;
-  const adjusted = {
-    x: turn.aim.x + noise() * scatter + noise() * late * 0.0055,
-    y: turn.aim.y + noise() * scatter * 0.75 - (1 - charge / 100) ** 2 * 0.0045 + noise() * late * 0.0028,
-  };
-  const shot = solveShot(cfg, adjusted, turn.wind, Math.max(0.08, draw), charge, sway, origin);
+  const anchor = !early || (phase === 'hiki' && age > TEMPO.daisan)
+    ? anchorAt(cfg, turn.aim, sway, turn.wind, charge) : undefined;
+  const form = drawAlong(cfg, phase, age, TARGET.x, 0, 1, anchor);
+  const shot = solveRelease(cfg, form, turn.aim, turn.wind, charge, kai, sway, rng);
   const verdict = shotVerdict(shot, kai, charge, focus, cfg, early, !!shot.ground, turn.target, SERVER_MIND);
   const distance = shot.ground ? null : Math.round(shot.error * 1000);
   return {

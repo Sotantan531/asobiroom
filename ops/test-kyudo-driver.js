@@ -15,11 +15,12 @@ globalThis.playMeet = (battle,format,control,lanes,division,scenario) => {
     if(scenario==='manual'){
       // This fixture reproduces an eliminated player who skipped the rest of
       // izume and must take a personal placement shot on the larger target.
-      const [a,b,c]=[0,1,2].map((i)=>[...session.entrants].sort((a,b)=>a.id-b.id)[i]);
+      const [a,c]=[session.entrants.find(p=>p.id===0),session.entrants.find(p=>p.id===(control==='all'?-1:1)) || session.rivals[1]];
+      const b=session.rivals.find(p=>p.id!==c.id);
       Object.assign(session,{survivalHistory:[],eliminated:[],survivors:[a,b,c].map(p=>({...p,finalHits:0})),finalists:[a,b,c]});
       startIzume(4);
       verify(targetType()==='small','izume size');
-      match.roundResults=new Map(match.roundRoster.map(p=>[p.id,{...p,hit:p===null||p.id===b.id}]));
+      match.roundResults=new Map(match.roundRoster.map(p=>[p.id,{...p,hit:p.id===b.id}]));
       resolveIzume();
       verify($('eliminationDialog').open,'eliminated dialog');
     }
@@ -54,6 +55,11 @@ globalThis.playMeet = (battle,format,control,lanes,division,scenario) => {
     }
     verify(state==='result' && session.finished,'stalled');
     if(scenario==='manual')verify(manual && records.some(p=>p.phase==='enkin'),'missing personal enkin');
+    if(scenario==='manual' && control==='all')verify(new Set(records.filter(r=>r.phase==='enkin').map(r=>r.uid)).size===2,'all enkin');
+    if(format==='tournament' && scenario!=='manual' && battle==='individual'){
+      verify(session.entrants.every(p=>session.model.status(p).splits.qualifier?.shots===4),'everyone shot qualifier');
+      verify(records.filter(p=>p.phase==='qualifier').length===4*(control==='all'?lanes:1),'qualifier per player');
+    }
     if(format==='normal'){
       verify(records.length===(cfg.coach?0:4*(control==='all'?lanes:1)),'manual arrows');
       verify(session.events.length===4*(battle==='team'?lanes:1),'turn count');

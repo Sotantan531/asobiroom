@@ -1,11 +1,11 @@
-import { T, Batch, pigment, smooth } from './engine.js?v=20261220';
-import { TARGETS, TARGET, survey, bankDepth, HONZA } from './targets.js?v=20261220';
-import { MAX_LANES } from './competition.js?v=20261220';
-import { makeTarget, instances } from './mato.js?v=20261220';
-import { buildDojo, windPetals } from './dojo.js?v=20261220';
-import { buildArena } from './arena.js?v=20261220';
+import { T, Batch, pigment, smooth } from './engine.js?v=20261224r1';
+import { TARGETS, TARGET, survey, bankDepth, HONZA, FAN } from './targets.js?v=20261224r1';
+import { MAX_LANES } from './competition.js?v=20261224r1';
+import { makeTarget, instances } from './mato.js?v=20261224r1';
+import { buildDojo, windPetals } from './dojo.js?v=20261224r1';
+import { buildArena } from './arena.js?v=20261224r1';
 
-export { printTarget } from './mato.js?v=20261220';
+export { printTarget } from './mato.js?v=20261224r1';
 
 function stationMarks() {
   const tape = new Batch();
@@ -15,10 +15,14 @@ function stationMarks() {
     for (const side of [-1, 1])
       tape.box(0x633928, [side * (z ? 0.085 : 0.13), 0.0007, z], [0.006, 0.0007, 0.019]);
   }
-  return instances(tape.geometry(), new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.84 }), 'shai-honza');
+  return instances(
+    tape.geometry(),
+    new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.84 }),
+    'shai-honza',
+  );
 }
 function targetShadows() {
-  const map = pigment(96, 96, c => {
+  const map = pigment(96, 96, (c) => {
     const shade = c.createRadialGradient(48, 48, 0, 48, 48, 48);
     shade.addColorStop(0, '#130b07b0');
     shade.addColorStop(0.57, '#130b0792');
@@ -42,10 +46,12 @@ export function createRange(scene, soft, laneX) {
   const anchor = new T.Object3D();
   const frustum = new T.Frustum();
   const projection = new T.Matrix4();
+  tape.userData.stageStatic = shadows.userData.stageStatic = 'range';
   scene.add(tape, shadows);
   const sphere = new T.Sphere();
   const corner = new T.Vector3();
-  let nearRims = -1, farRims = -1;
+  let nearRims = -1,
+    farRims = -1;
   let venue, selected, form, mode;
   let mask = '';
   function build(key) {
@@ -71,11 +77,18 @@ export function createRange(scene, soft, laneX) {
     // when the camera closes in on the paper. The overview owns the roof.
     g.updateWorldMatrix(true, true);
     g.userData.surfaces = g.children
-      .filter(o => o.isMesh && o !== g.userData.roof && o.visible)
-      .map(o => ({ o, bounds: new T.Box3().setFromObject(o) }));
+      .filter((o) => o.isMesh && o !== g.userData.roof && o.visible)
+      .map((o) => ({ o, bounds: new T.Box3().setFromObject(o) }));
     const stops = new Set([
-      'straw-weave', 'azuchi-bank', 'moss', 'sanded-boards', 'sage-floor-sheet',
-      'raised-shooting-platform', 'white-mon-curtain', 'gravel', 'tatami',
+      'straw-weave',
+      'azuchi-bank',
+      'moss',
+      'sanded-boards',
+      'sage-floor-sheet',
+      'raised-shooting-platform',
+      'white-mon-curtain',
+      'gravel',
+      'tatami',
     ]);
     g.userData.stops = g.children.filter((o) => stops.has(o.name));
     g.userData.overhead = g.getObjectByName('dojo');
@@ -127,6 +140,8 @@ export function createRange(scene, soft, laneX) {
       }
       form = type;
       selected = faces[type] ??= makeTarget(type);
+      for (const mesh of [selected.rim, selected.skin, selected.distant])
+        if (mesh) mesh.userData.stageStatic = type !== 'fan';
       scene.add(selected.rim, selected.skin);
       if (selected.distant) scene.add(selected.distant);
     }
@@ -139,30 +154,36 @@ export function createRange(scene, soft, laneX) {
   function update(fields, single, dt, lanes = MAX_LANES) {
     if (!selected) return;
     let moving = false;
-    if (form === 'fan') for (const m of venue.userData.targets) {
-      const d = m.userData;
-      if (d.effect < 0) continue;
-      const t = (d.effect += dt);
-      m.rotation.z = Math.sin(t * 7) * Math.exp(-t * 1.5) * 0.65;
-      m.position.y = TARGET.y +
-        (-Math.min(0.19, t * 0.17) + Math.abs(Math.sin(t * 8)) * 0.04) * (1 - smooth((t - 1.45) / 0.7));
-      if (t >= 2.15) {
-        d.effect = -1;
-        m.position.y = TARGET.y;
-        m.rotation.z = 0;
+    if (form === 'fan')
+      for (const m of venue.userData.targets) {
+        const d = m.userData;
+        if (d.effect < 0) continue;
+        const t = (d.effect += dt);
+        m.rotation.z = Math.sin(t * 7) * Math.exp(-t * 1.5) * 0.65;
+        // Rotate around the pin below the centre, then let the paper fall.
+        // The lodged arrow follows this same transform.
+        const drop = -Math.min(0.19, t * 0.17) + Math.abs(Math.sin(t * 8)) * 0.04;
+        m.position.y =
+          TARGET.y + FAN.pivot * (Math.cos(m.rotation.z) - 1) + drop * (1 - smooth((t - 1.45) / 0.7));
+        if (t >= 2.15) {
+          d.effect = -1;
+          m.position.y = TARGET.y;
+          m.rotation.z = 0;
+        }
+        moving = true;
       }
-      moving = true;
-    }
     const key = fields + ':' + single + ':' + lanes;
     if (!moving && key === mask) return;
     const layout = key !== mask;
     mask = key;
+    if (layout) scene.userData.rangeLayout = mode + ':' + form + ':' + key;
     const floor = survey(mode);
     const radius = TARGETS[form].radius;
     let n = 0;
     for (const m of venue.userData.targets) {
       const { field, lane } = m.userData;
-      if (lane >= lanes || !(fields & (1 << field)) || (single >= 0 && (lane !== 0 || field !== single))) continue;
+      if (lane >= lanes || !(fields & (1 << field)) || (single >= 0 && (lane !== 0 || field !== single)))
+        continue;
       if (layout) {
         const x = laneX(lane, field, mode, lanes);
         m.position.x = x;
@@ -174,10 +195,12 @@ export function createRange(scene, soft, laneX) {
         const y = TARGET.y - 0.022;
         anchor.position.set(x + 0.025, y, bankDepth(y, mode) + 0.009);
         anchor.rotation.x = -floor.tilt;
-        anchor.scale.set(radius * 2.92, radius * 2.86 / Math.cos(floor.tilt), 1);
+        anchor.scale.set(radius * 2.92, (radius * 2.86) / Math.cos(floor.tilt), 1);
         anchor.updateMatrix();
         shadows.setMatrixAt(n, anchor.matrix);
       }
+      if (form === 'fan' && moving)
+        m.position.x = laneX(lane, field, mode, lanes) - FAN.pivot * Math.sin(m.rotation.z);
       m.updateMatrix();
       selected.rim.setMatrixAt(n, m.matrix);
       selected.skin.setMatrixAt(n++, m.matrix);
@@ -194,7 +217,8 @@ export function createRange(scene, soft, laneX) {
   function visibleRims(camera) {
     const { skin, rim, distant } = selected;
     if (!distant) return;
-    let near = 0, far = 0;
+    let near = 0,
+      far = 0;
     sphere.radius = TARGETS[form].radius + 0.34;
     const matrices = skin.instanceMatrix.array;
     for (let i = 0; i < skin.count; i++) {
@@ -230,7 +254,10 @@ export function createRange(scene, soft, laneX) {
     const depth = bankDepth(c.y, mode) - c.z;
     const arena = mode === 'arena';
     for (let i = 0; i < 4; i++) {
-      corner.set(i & 1 ? 1 : -1, i & 2 ? 1 : -1, 0).unproject(camera).sub(c);
+      corner
+        .set(i & 1 ? 1 : -1, i & 2 ? 1 : -1, 0)
+        .unproject(camera)
+        .sub(c);
       const normal = corner.z + corner.y * slope;
       if (normal >= 0 || depth >= 0) return false;
       corner.multiplyScalar(depth / normal).add(c);
@@ -239,7 +266,12 @@ export function createRange(scene, soft, laneX) {
     return true;
   }
   return {
-    stages, switchTo, backstop, stick, reset, update,
+    stages,
+    switchTo,
+    backstop,
+    stick,
+    reset,
+    update,
     air(t, w, quiet, camera) {
       if (camera) {
         projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);

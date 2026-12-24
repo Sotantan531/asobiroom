@@ -1,9 +1,9 @@
 // Construction of a namisun bow. All fittings are placed on material
 // stations and evaluated in the same section frames as the two limbs.
-import { T, Batch, TAU, pigment, sequence, surface, vec } from './engine.js?v=20261220';
-import { THREADS, GRIPS } from './flight.js?v=20261220';
-import { bowFor, kgFor, MODELS } from './bows.js?v=20261220';
-import { UPPER, LOWER, HORN, crossSection, yumiPath } from './yumi.js?v=20261220';
+import { T, Batch, TAU, pigment, sequence, surface, vec } from './engine.js?v=20261224r1';
+import { THREADS, GRIPS } from './flight.js?v=20261224r1';
+import { bowFor, kgFor, MODELS } from './bows.js?v=20261224r1';
+import { UPPER, LOWER, HORN, crossSection, yumiPath } from './yumi.js?v=20261224r1';
 
 function contour(t) {
   return Math.sign(t) * Math.abs(t) ** 0.51;

@@ -1,5 +1,5 @@
 const playClock = globalThis.AsobiRoom?.clock ?? globalThis;
-import { T, clamp, lerp, smooth, vec } from './engine.js?v=20261220';
+import { T, clamp, lerp, smooth, vec } from './engine.js?v=20261224r1';
 import {
   DEFAULTS,
   BOWS,
@@ -20,31 +20,33 @@ import {
   ORIGIN,
   equipmentStats,
   flightAt,
-  solveShot,
+  solveRelease,
   swayAt,
   chargeStep,
   shotVerdict,
   targetContains,
-} from './flight.js?v=20261220';
-import { buildGear, FORWARD, LENGTH } from './gear.js?v=20261220b';
-import { buildArchers, dress, poseOther } from './archers.js?v=20261220b';
-import { createRange, printTarget } from './range.js?v=20261220';
-import { CompatibilityRenderer } from './software.js?v=20261220b';
-import { cameraRig, aimAngle, intoDraw } from './lens.js?v=20261220b';
-import { member, appearance, restoreRoster, editRoster } from './roster.js';
-import { meetBook, archiveMeet } from './records.js';
-import { athlete } from './athletes.js';
-import { MAX_LANES, POSITIONS_BY_SIZE, LANE_SPACING, selectTarget, placeRoster, distanceGroups, compareDistance, splitCutoff } from './competition.js';
-import { leagueController } from './league.js';
-import { actionAt } from './sequence.js';
-import { meetModel, cpuTrajectory, shotContext, orderFor, score, count } from './team.js';
-import { poseShooter } from './shooter.js';
-import { shootingForm, atMewari } from './form.js?v=20261220b';
-import { soundscape } from './sound.js?v=20261220room';
-import { makeInk } from './ink.js?v=20261220';
-import { stationFrame, namePlate } from './signs.js?v=20261220';
+} from './flight.js?v=20261224r1';
+import { buildGear, FORWARD, LENGTH } from './gear.js?v=20261224r1';
+import { buildArchers, dress, poseOther } from './archers.js?v=20261224r1';
+import { createRange, printTarget } from './range.js?v=20261224r1';
+import { sceneryCache } from './scenery-cache.js?v=20261224r1';
+import { CompatibilityRenderer } from './software.js?v=20261224r1';
+import { cameraRig, aimAngle, intoDraw } from './lens.js?v=20261224r1';
+import { member, appearance, restoreRoster, editRoster } from './roster.js?v=20261224r1';
+import { meetBook, archiveMeet } from './records.js?v=20261224r1';
+import { athlete } from './athletes.js?v=20261224r1';
+import { MAX_LANES, POSITIONS_BY_SIZE, LANE_SPACING, selectTarget, placeRoster, distanceGroups, compareDistance, splitCutoff } from './competition.js?v=20261224r1';
+import { leagueController } from './league.js?v=20261224r1';
+import { individualEntries, chooseEntry, qualifyingBlock } from './entries.js?v=20261224r1';
+import { actionAt } from './sequence.js?v=20261224r1';
+import { meetModel, cpuTrajectory, shotContext, orderFor, score, count } from './team.js?v=20261224r1';
+import { poseShooter } from './shooter.js?v=20261224r1';
+import { shootingForm, atMewari } from './form.js?v=20261224r1';
+import { soundscape } from './sound.js?v=20261224r1';
+import { makeInk } from './ink.js?v=20261224r1';
+import { stationFrame, namePlate } from './signs.js?v=20261224r1';
 import { disposeModel } from '../asobi-mesh.js?v=20261220';
-import { timeline } from './pacing.js?v=20261220';
+import { timeline } from './pacing.js?v=20261224r1';
 const $ = (id) => document.getElementById(id);
 const systemTheme = matchMedia('(prefers-color-scheme:dark)');
 function matchTheme() {
@@ -170,7 +172,7 @@ function personForSlot(field,lane) {
 }
 function activePerson() {
   if (!session) return playerIdentity(custom ? editor?.idx() || 0 : 0);
-  return cfg.battle==='individual' ? session.entrants.find(p=>p.id===0)
+  return cfg.battle==='individual' ? session.watchHome || session.entrants.find(p=>p.id===session.activeId)
     : liveHomeTeam()?.members[activeLane] || playerIdentity();
 }
 function playerLane() {
@@ -269,7 +271,11 @@ let savedRoster;
 try { savedRoster=JSON.parse(localStorage.getItem('asobiroom-kyudo-equipment-v1')); } catch {}
 restoreRoster(cfg,savedRoster || {});
 cfg.cpuTempo=[1,2,4].includes(savedRoster?.cpuTempo)?savedRoster.cpuTempo:2;
-if(cfg.battle==='individual')cfg.control='solo';
+function normalizeControl() {
+  if(cfg.battle==='individual' && (cfg.control==='coach' || cfg.format!=='tournament'))cfg.control='solo';
+  cfg.coach=cfg.battle==='team' && cfg.control==='coach';
+}
+normalizeControl();
 const persist = () => {
   try {
     localStorage.setItem('asobiroom-kyudo-equipment-v1', JSON.stringify(cfg));
@@ -322,9 +328,12 @@ let match = null,
   turnClock = 0,
   mentalPulse = 0;
 const minds = Array.from({ length: MAX_LANES }, () => ({ base: 0, anxiety: 0, branch: 'normal', streak: 0 }));
+function mentalIndex(){
+  return cfg.battle==='individual' && session ? activePerson().rosterIndex ?? activeLane : activeLane;
+}
 function mentalState() {
   if (cfg.mode === 'school') return { label: '稽古 / 自分の呼吸', sway: 1, fill: 1, breath: 1, pressure: false };
-  const m = minds[activeLane],
+  const m = minds[mentalIndex()],
     zone = m.branch === 'zone',
     pressure = m.branch === 'pressure';
   return {
@@ -356,7 +365,7 @@ function rollMental() {
   }
 }
 function prepareMental() {
-  const m = minds[activeLane];
+  const m = minds[mentalIndex()];
   m.branch = 'normal';
   if (
     cfg.mode !== 'school' &&
@@ -367,7 +376,7 @@ function prepareMental() {
   }
 }
 function afterMental(hit) {
-  const m = minds[activeLane];
+  const m = minds[mentalIndex()];
   if (hit) {
     m.streak++;
     m.anxiety = 0;
@@ -440,6 +449,13 @@ function refreshTargets() {
 function updateTargets(dt) {
   range?.update(visibleFields(), match?.phase === 'enkin' ? sharedTargetField() : -1, dt, cfg.lanes);
 }
+let scenery, constrained=false;
+function paintWorld(seconds){
+  if(software) return renderer.render(scene,camera,seconds);
+  const reuse=cfg.quality==='low' || (cfg.quality==='auto' && constrained);
+  const roof=stageGroups[cfg.mode]?.userData.roof?.visible;
+  return scenery.draw(scene,camera,scene.userData.rangeLayout+':'+roof,reuse);
+}
 function initScene() {
   scene = new T.Scene();
   scene.background = new T.Color('#d2e4dc');
@@ -458,6 +474,7 @@ function initScene() {
     renderer = new T.WebGLRenderer({ ...options, context });
     renderer.setPixelRatio(pixelRatio());
     renderer.outputColorSpace = T.SRGBColorSpace;
+    scenery=sceneryCache(renderer);
   } catch {
     software = true;
     const fresh = old.cloneNode();
@@ -469,6 +486,7 @@ function initScene() {
       e.preventDefault();
       if (software || contextLost) return;
       contextLost = true;
+      scenery?.dispose();
       if (held?.preview) letGo();
       else setPaused('context');
       $('resume').disabled = true;
@@ -644,7 +662,7 @@ function pose(dt) {
   const active =
     !watch &&
     !['npc', 'process', 'intermission', 'eliminated'].includes(state) &&
-    (!finals || (participants.has(0) && session.finalSlots?.has(0)));
+    (!finals || (participants.has(session.activeId) && session.finalSlots?.has(session.activeId)));
   const atHome = state === 'menu' || state === 'result';
   const chase = state === 'flight' && !flight.early;
   firstBlend = chase ? 1 : intoDraw(state, stateAge);
@@ -694,7 +712,7 @@ function pose(dt) {
       const depart = session.departures.find(
         (d) => d.lane === lane && d.field === field && clock - d.started < 1.15 && !participants.has(d.id),
       );
-      o.g.visible = !!assigned && !(active && assigned[0] === 0);
+      o.g.visible = !!assigned && !(active && assigned[0] === session.activeId);
       if (assigned) o.g.position.x = renderSlotX(...assigned);
       if (depart && !assigned) {
         o.g.visible = true;
@@ -714,7 +732,7 @@ function pose(dt) {
   const result = spectator.allyLast;
   const c = result && clock <= result.expires ? result : spectator.current;
   const following =
-    finals && !participants.has(0) ? [...session.finalSlots].find(([id]) => participants.has(id))?.[1] : null;
+    finals && !participants.has(session.activeId) ? [...session.finalSlots].find(([id]) => participants.has(id))?.[1] : null;
   const viewX = following ? laneX(following.lane, following.field) : x;
   const spot = c ? laneX(c.lane, c.field) : viewX;
   compose({
@@ -1001,7 +1019,7 @@ function checkKaichu(field, row, side) {
     const k = key + ':vertical:' + lane;
     if (row === 3 && !session.applause.has(k) && [0, 1, 2, 3].every((r) => layer[r * cfg.lanes + lane] === true)) {
       session.applause.add(k);
-      audio.applause();
+      if(!session.fast && !spectator.skipping) audio.applause();
       notify(lane + 1 + '番 四射皆中！');
     }
   }
@@ -1012,7 +1030,7 @@ function checkKaichu(field, row, side) {
     positions().every((_,l) => layer[row * cfg.lanes + l] === true)
   ) {
     session.applause.add(k);
-    audio.applause();
+    if(!session.fast && !spectator.skipping) audio.applause();
     notify(row + 1 + '射目 '+cfg.lanes+'人皆中！');
   }
 }
@@ -1026,7 +1044,7 @@ function updateBoard(dt) {
     c.g.rotation.y = lerp(c.start, c.target, t);
     if (t >= 1) {
       c.age = -1;
-      if (c.click && !spectator.skipping) audio.board();
+      if (c.click && !session?.fast && !spectator.skipping) audio.board();
     }
   }
 }
@@ -1069,7 +1087,7 @@ function updateNPC(dt) {
     n.arrow.visible=true;
     n.age=0;
     npcFlights.push(n);
-    if(!spectator.skipping) audio.release(n.equipment,.52,false);
+    if(!session.fast && !spectator.skipping) audio.release(n.equipment,.52,false);
   }
   for(let i=npcQueue.length-1;i>=0;i--) {
     const n=npcQueue[i];
@@ -1091,7 +1109,7 @@ function updateNPC(dt) {
     const tip=n.hit ? range.stick(point,dir,targetType()) : s.ground ? point : range.backstop(point,dir);
     if(tip)plant(n.arrow,tip,dir);
     else n.arrow.visible=false;
-    if(!spectator.skipping) audio.hit(n.equipment,n.hit,.55);
+    if(!session.fast && !spectator.skipping) audio.hit(n.equipment,n.hit,.55);
     session.model.record(n.person,n.sample,n.ctx);
     cpuLanded(n);
     n.done(n.hit,n.sample);
@@ -1296,28 +1314,14 @@ function setUpRound() {
     session.rivals = teams.slice(1);
     session.skills = teams[0].members.map((m) => m.skill);
   } else {
-    const colleges=individualColleges();
-    const myGender=member(cfg,0,profilePlayerName()).gender;
-    const indices=colleges.flatMap((college,i)=>college===cfg.college?[i]:[]);
-    const draw=shuffled(indices)[0];
-    const counts=new Map();
-    const entrants=colleges.map((college,i)=>{
-      const gender=division(i<60?0:1);
-      const key=college+gender;
-      const index=counts.get(key) || 0;
-      counts.set(key,index+1);
-      const person=i===draw ? {...playerIdentity(),uid:++cpuSerial,gender:myGender} : cpuIdentity(college,index,gender);
-      return {...person,id:i===draw?0:i+1,score:0};
-    }).sort((a,b)=>Number(a.gender==='female')-Number(b.gender==='female'));
-    session.entrants=placeRoster(entrants.map((p,i)=>({...p,number:i+1})),cfg.lanes,Array.from({length:collegeFieldCount()},(_,i)=>i));
+    const fields=Array.from({length:collegeFieldCount()},(_,i)=>i);
+    Object.assign(session,individualEntries(cfg,individualColleges(),fields,
+      i=>({...playerIdentity(i),uid:++cpuSerial}),cpuIdentity,shuffled));
     assignAbilities(session.entrants,mean);
-    const me=session.entrants.find(p=>p.id===0);
-    session.initialPlacement={number:me.number,...me.slot};
-    session.placement={...session.initialPlacement};
-    session.rivals=session.entrants.filter(r=>r.id!==0);
+    qualifyingBlock(session,0);
+    session.initialPlacement={...session.placement};
+    session.rivals=session.entrants.filter(r=>!r.human);
     session.roundSlots=new Map(session.entrants.map(r=>[r.id,r.slot]));
-    session.qualGroup=session.entrants.filter(r=>r.slot.block===me.slot.block);
-    session.finalSlots=new Map(session.qualGroup.map(r=>[r.id,r.slot]));
   }
   for (const m of minds) m.streak = 0;
   $('menu').hidden = true;
@@ -1370,17 +1374,17 @@ function shotRow() {
 }
 function pushEvent(lane, hit, human, verdict = null) {
   const row = shotRow();
-  markBoard(row % 4, lane, hit, 'home', human);
+  markBoard(row % 4, lane, hit, individualScene()?'field-'+playerField():'home', human);
   match.hits[lane] += hit ? 1 : 0;
   match.fired[lane]++;
   if(human) session.model.record(activePerson(),{x:verdict.impactX,y:verdict.impactY,type:verdict.target,ground:verdict.ground,hit},contextFor(lane,row));
   count(match.homeScore,hit);
   const e = {
     matchId: match.id,
-    personName: activePerson().name,
+    uid:activePerson().uid, personName: activePerson().name,
     lane,
     field: playerField(),
-    number: session.initialPlacement?.number,
+    number: session.placement?.number,
     hit,
     human,
     phase: match.phase,
@@ -1396,11 +1400,12 @@ function pushEvent(lane, hit, human, verdict = null) {
   session.events.push(e);
   if (human) {
     records.push(e);
+    if (cfg.battle==='individual' && match.phase==='qualifier') activePerson().score+=Number(hit);
     session.controlled++;
     afterMental(hit);
     if (['izume', 'enkin'].includes(match.phase))
-      match.roundResults.set(0, {
-        ...match.roundRoster.find((r) => r.id === 0),
+      match.roundResults.set(session.activeId, {
+        ...match.roundRoster.find((r) => r.id === session.activeId),
         hit,
         distance: e.distance ?? e.error,
         slot: { ...session.placement },
@@ -1424,7 +1429,7 @@ function finishShot(verdict, p) {
   stateAge = 0;
   boardView = false;
   audio.hit(equipment(), verdict.hit);
-  const streak = minds[activeLane].streak;
+  const streak = minds[mentalIndex()].streak;
   if (verdict.hit) audio.paper(verdict.perfect, Math.max(0, streak - 1));
   $('popup').dataset.outcome = verdict.hit ? (verdict.perfect ? 'perfect' : 'hit') : 'miss';
   $('popup').classList.remove('show');
@@ -1487,9 +1492,9 @@ function beginHold(id, x = 0, y = 0) {
   const phase = Math.cos(((stateAge * Math.PI * 2) / 2.6) * mentalState().breath);
   focus = clamp(1 - Math.abs(phase), 0, 1);
   if (focus > 0.85 && cfg.mode !== 'school') {
-    minds[activeLane].anxiety = 0;
-    minds[activeLane].base *= 0.55;
-    if (minds[activeLane].branch === 'pressure') minds[activeLane].branch = 'normal';
+    minds[mentalIndex()].anxiety = 0;
+    minds[mentalIndex()].base *= 0.55;
+    if (minds[mentalIndex()].branch === 'pressure') minds[mentalIndex()].branch = 'normal';
   }
   state = 'uchi';
   stateAge = 0;
@@ -1500,28 +1505,13 @@ function beginHold(id, x = 0, y = 0) {
   } else notify('集中 ' + Math.round(focus * 100) + '% · 静かに引き分ける');
   return true;
 }
-function releasedShot(form, sway) {
-  const late = Math.max(0, kai - 10) * 0.25 + Math.max(0, kai - 12) * 0.75,
-    lax = 1 - charge / 100,
-    gripScatter = 0.00015 + Math.pow((cfg.torque ?? 0.5) - 0.55, 2) * 0.002,
-    adjusted = {
-      x: aim.x + (Math.random() * 2 - 1) * gripScatter + (Math.random() * 2 - 1) * late * 0.0055,
-      y:
-        aim.y +
-        (Math.random() * 2 - 1) * gripScatter * 0.75 -
-        lax * lax * 0.0045 +
-        (Math.random() * 2 - 1) * late * 0.0028,
-    };
-  const origin = form.origin;
-  return solveShot(equipment(), adjusted, wind, Math.max(0.08, form.stretch), charge, sway, origin);
-}
 function release() {
   if (paused || !held) return;
   letGo();
   if (!['uchi', 'hiki', 'kai'].includes(state)) return;
   const early = state !== 'kai',
     { form, sway } = liveForm(),
-    s = releasedShot(form, sway),
+    s = solveRelease(equipment(), form, aim, wind, charge, kai, sway),
     a = arrowPool[shotIndex % arrowPool.length];
   a.visible = true;
   const heldForm = form;
@@ -1574,7 +1564,7 @@ function syncImpactStand() {
 }
 function recordImpact(p, verdict) {
   syncImpactStand();
-  const key = playerField() + ':' + activeLane,
+  const key = activePerson().uid,
     list = impactHistory.get(key) || [];
   const sample = {
     x: flight.shot.offset.x,
@@ -1594,7 +1584,7 @@ function renderImpactHistory() {
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
-  const list = impactHistory.get(playerField() + ':' + activeLane) || [],
+  const list = impactHistory.get(session && activePerson()?.uid) || [],
     type = list.at(-1)?.type || targetType(),
     radius = TARGETS[type].radius,
     extent = Math.max(0.27, radius * 1.6, ...list.map((r) => Math.max(Math.abs(r.x), Math.abs(r.y)) * 1.14)),
@@ -1670,13 +1660,14 @@ function updateRecords() {
       : match.phase === 'izume'
         ? '射詰 ' + n + '本目'
         : Math.min(n, match.goal) + ' / ' + match.goal + '射 · ' + (activeLane + 1) + '番';
+  if(cfg.control==='all' && activePerson().human)label.textContent=activePerson().initial+'　'+label.textContent;
   host.append(label);
   const current = [],
     series = Math.floor(shotRow() / 4);
   for (let i = records.length - 1; i >= 0; i--) {
     const event = records[i];
     if (event.matchId !== match.id || event.series !== series) break;
-    if (event.lane === activeLane) current.unshift(event);
+    if (event.uid === activePerson().uid) current.unshift(event);
   }
   for (let i = 0; i < (['izume', 'enkin'].includes(match.phase) ? 1 : Math.min(4, match.goal)); i++) {
     const icon = document.createElement('i'),
@@ -1717,7 +1708,7 @@ function renderMatchInfo() {
           (cfg.format==='league'?'射・上位8人通過 / 第':'射皆中通過 / 第') +
           (session.placement.block + 1) +
           '立・出場' +
-          session.initialPlacement.number +
+          session.placement.number +
           '番'
         : '') +
     ' / ' +
@@ -1733,6 +1724,8 @@ function renderMatchInfo() {
     ' / ' +
     activePerson().name;
   $('mentalInfo').textContent = mentalState().label;
+  const marks = cfg.battle==='individual' && cfg.control==='all' ?
+    records.filter(r=>r.matchId===match.id && r.uid===activePerson().uid) : null;
   $('liveScore').textContent =
     cfg.battle === 'team'
       ? '自チーム ' +
@@ -1741,7 +1734,7 @@ function renderMatchInfo() {
         total(match.fired) +
         '射' +
         (match.opponent ? '　相手 ' + (match.awayHits || 0) + '中 / ' + (match.opponentCursor || 0) + '射' : '')
-      : '自分 ' + match.hits[playerLane()] + '中 / ' + match.fired[playerLane()] + '射';
+      : marks ? activePerson().initial+' '+marks.filter(r=>r.hit).length+'中 / '+marks.length+'射' : '自分 ' + match.hits[playerLane()] + '中 / ' + match.fired[playerLane()] + '射';
 }
 function advanceOpponent(row) {
   const r=match.opponent, lane=match.awayOrder[match.opponentCursor%rowSize()];
@@ -1800,14 +1793,7 @@ function rivalShot(person,lane,row,field,side,team) {
 }
 function advanceRivals() {
   if(!['qualifier','normal'].includes(match.phase))return;
-  if(cfg.battle==='individual') {
-    if(match.phase==='normal') {
-      // Practice has no CPU standings. Other competitors shoot on the second
-      // field during the player's arrow and never delay the next practice shot.
-      return;
-    }
-    return;
-  }
+  if(cfg.battle==='individual')return;
   const i=match.cursor-1;
   if(i<0)return;
   const lane=i%cfg.lanes, row=Math.floor(i/cfg.lanes);
@@ -1828,26 +1814,39 @@ function advanceRivals() {
 function processIndividualQualifier() {
   const row=shotRow(), idx=match.cursor%qualStandSize();
   if(idx===0 && row>0 && match.qualRowsDone!==row) {
-    for(const r of session.rivals) if(r.slot.block!==session.placement.block)
+    if(session.qualIndex===0)for(const r of session.unseen)
       rivalShot(r,r.slot.lane,row-1,null,null);
     match.qualRowsDone=row;
   }
   if(row>=match.goal){
-    session.entrants.find(r=>r.id===0).score=match.hits[playerLane()];
+    if(session.qualIndex+1<session.qualGroups.length){
+      qualifyingBlock(session,session.qualIndex+1);
+      match.cursor=0;
+      match.hits.fill(0);
+      match.fired.fill(0);
+      match.entered=clock;
+      clearStand();
+      refreshTargets();
+      setLane(playerLane());
+      turnClock=1.4;
+      return;
+    }
     endMatch();
     return;
   }
   if(idx===0 && row>0 && row%4===0)clearStand();
   const r=session.qualGroup[idx];
-  if(r.id===0){
+  if(r.human){
+    chooseEntry(session,r);
     setLane(playerLane());
+    setBoardHeading();
     shotIndex=records.length;
     prepShot();
     return;
   }
   match.cursor++;
   const {field,lane}=r.slot;
-  rivalShot(r,lane,row,field,layerForField(field));
+  rivalShot(r,lane,row,field,'field-'+field);
 }
 function clearStand(){
   clearBoard();
@@ -1916,7 +1915,7 @@ function showStandings(title, copy, next) {
   for (const r of rows) {
     const li = document.createElement('li');
     li.textContent =
-      (r.id === 0 ? '▶ ' : '') +
+      (r.human || r.id === 0 ? '▶ ' : '') +
       (r.rank ? r.rank + '位 ' : '') +
       r.name +
       (session.league
@@ -2136,8 +2135,7 @@ function startTeamRound() {
   notify(label + ' / 自チーム 対 ' + opponent.name);
 }
 function finishIndividualQualifier() {
-  const own = session.entrants.find((r) => r.id === 0);
-  own.score = match.hits[playerLane()];
+  const controlled=session.entrants.filter(r=>r.human);
   session.standings = [...session.entrants].sort((a, b) => b.score - a.score || a.number - b.number);
   session.qualified = session.entrants.filter((r) => r.score === cfg.arrows).sort((a, b) => a.number - b.number);
   session.qualifying=session.standings;
@@ -2150,7 +2148,7 @@ function finishIndividualQualifier() {
     finishRound();
     return;
   }
-  if (own.score < cfg.arrows) {
+  if (!session.qualified.some(p=>p.human)) {
     session.outcome = '個人予選敗退 / ' + cfg.arrows + '射皆中に届かず';
     session.ownEliminated = true;
     offerElimination(() => startIzume(1));
@@ -2159,7 +2157,7 @@ function finishIndividualQualifier() {
   session.standings = session.finalists;
   intermission(
     '個人予選 皆中通過',
-    '120人中' + session.finalists.length + '人が全射的中。決勝は一人一本ずつ、全員失中の場合だけ全員続行します。',
+    '120人中' + session.finalists.length + '人が全射的中。操作選手は'+session.qualified.filter(r=>r.human).length+'人 / '+controlled.length+'人が進出。決勝は一人一本ずつ、全員失中の場合だけ全員続行します。',
     () => startIzume(1),
   );
 }
@@ -2181,8 +2179,8 @@ function packedRoster(candidates) {
 function assignFinalSlots(candidates) {
   const roster = packedRoster(candidates);
   session.roundSlots = new Map(roster.map((r) => [r.id, r.slot]));
-  const own = roster.find((r) => r.id === 0);
-  if (own) session.placement = { ...own.slot, number: own.number };
+  const own=roster.find(r=>r.human);
+  if(own)chooseEntry(session,own);
   return roster;
 }
 function renderSlotX(id, slot) {
@@ -2191,7 +2189,7 @@ function renderSlotX(id, slot) {
   return move ? lerp(move.from, to, smooth((clock - move.started) / 0.85)) : to;
 }
 function renderPlayerX() {
-  return session?.finalSlots?.has(0) ? renderSlotX(0, session.finalSlots.get(0)) : laneX(activeLane);
+  return session?.finalSlots?.has(session.activeId) ? renderSlotX(session.activeId,session.finalSlots.get(session.activeId)) : laneX(activeLane);
 }
 function showIndividualBlock(block) {
   const roster = match.roundRoster,
@@ -2252,12 +2250,13 @@ function processIndividualFinal() {
     turnClock = 0.55;
     return;
   }
-  if (r.id === 0) {
+  if (r.human) {
     if (npcQueue.length || npcFlights.length) {
       turnClock = 0.1;
       return;
     }
-    session.placement = { ...slot, number: r.number };
+    chooseEntry(session,r);
+    setBoardHeading();
     setLane(slot.lane);
     shotIndex = records.length;
     prepShot();
@@ -2266,7 +2265,7 @@ function processIndividualFinal() {
   match.finalCursor++;
   match.cursor++;
   state='process';
-  const side=layerForField(slot.field);
+  const side='field-'+slot.field;
   enqueueNPC(r,slot.lane,slot.field,0,side,contextFor(slot.lane,0,score(),null),(hit,sample)=>{
     match.roundResults.set(r.id,{...r,hit,distance:sample.distance});
     markBoard(0,slot.lane,hit,side);
@@ -2317,7 +2316,7 @@ function scoreIzume() {
   intermission(
     '射詰 ' + match.izume + '本目 — 残り' + survived.length + '人',
     '失中した射手はここで脱落。次の一本の前に、通過番号順で前射場の大前から前詰めします。' +
-      (before.some((r) => r.id === 0) && !ids.has(0)
+      (before.some(r=>r.human && !ids.has(r.id))
         ? 'あなたの順位は勝ち残り射数を優先し、同じ射で脱落した人がいる場合だけ遠近競射で決めます。'
         : ''),
     () => startIzume(match.izume + 1),
@@ -2371,7 +2370,7 @@ function proceedPlacements() {
 function startEnkin(candidates, groupIndex) {
   // The archer may have chosen to skip the remainder of izume. That choice
   // never cedes a personal placement arrow, even during accelerated playback.
-  if(candidates.some(p=>p.id===0)){
+  if(candidates.some(p=>p.human)){
     Object.assign(spectator,{active:false,skipping:false,eliminated:false,current:null,window:null,allyLast:null,next:null,speed:1});
     $('boardButton').hidden=false;
     $('hud').hidden=false;
@@ -2412,8 +2411,8 @@ function finishIndividualRanks() {
   ];
   session.individualRanks = places.slice(0, 8);
   session.standings = session.individualRanks.map((r) => ({ ...r, score: r.score || 0 }));
-  const self = places.find((r) => r.id === 0);
-  session.outcome = '個人戦 ' + (self?.rank === 1 ? '優勝' : self?.rank <= 8 ? self.rank + '位' : '8位圏外');
+  const self = places.find(r=>r.human);
+  session.outcome = (cfg.control==='all'?'個人戦 最高順位 ':'個人戦 ') + (self?.rank === 1 ? '優勝' : self?.rank <= 8 ? self.rank + '位' : '8位圏外');
   (session.bracketLog ??= []).push(
     '最終順位 ' +
       session.individualRanks
@@ -2560,7 +2559,7 @@ function recordResults() {
     ' / ' +
     (cfg.battle === 'team' ? cfg.lanes+'人団体' : '個人') +
     ' / ' +
-    (cfg.control === 'all' && cfg.battle === 'team' ? '全員操作' : '自分のみ') +
+    (cfg.control === 'all' ? '全員操作' : '自分のみ') +
     ' / ' +
     (cfg.control==='all' ? '個別の弓具' : cfg.kg+'kg '+bowFor(cfg).name) +
     ' / ' +
@@ -2761,7 +2760,7 @@ function renderHUD() {
     'instruction',
     mustRehold
       ? 'もう一度押し続けて会を再開'
-      : state === 'kai' && kai < 3 && minds[activeLane].anxiety > 0.4
+      : state === 'kai' && kai < 3 && minds[mentalIndex()].anxiety > 0.4
         ? '焦らず呼吸を保つ。'
         : state === 'kai' && kai >= 12
           ? 'もたれ。次の一射は短めに。'
@@ -3132,6 +3131,7 @@ function installInput() {
     playClock.clearTimeout(recovery);
     sizing.disconnect();
     audio.close();
+    scenery?.dispose();
     disposeModel(scene);
     renderer.dispose?.();
   });
@@ -3241,15 +3241,20 @@ function restartClock(now = playClock.performance.now()) {
   frameCount = 0;
   pacing.restart(now);
 }
+function representativeView(){
+  return (online?.playing || !['menu', 'result', 'review'].includes(state)) && !paused && !spectator.skipping;
+}
 function measureRate(now) {
   if (!fpsStart) fpsStart = now;
   frameCount++;
   if (now - fpsStart < 1000) return;
   const fps = Math.round((frameCount * 1000) / (now - fpsStart));
+  if(!software && (representativeView() || state==='menu') && fps<15 && frameCount>1) constrained=true;
   put('performance', (software ? '互換3D · ' : '') + fps + ' FPS');
-  const representative = (online?.playing || !['menu', 'result', 'review'].includes(state)) && !paused && !spectator.skipping;
+  const representative = representativeView();
   if (!software && cfg.quality === 'auto' && representative) {
     slowFPS = fps < 48 ? slowFPS + 1 : 0;
+    if(slowFPS>=3)constrained=true;
     if (slowFPS >= 3 && renderer.getPixelRatio() > 1) {
       viewport.dpr = Math.max(1, renderer.getPixelRatio() - 0.2);
       slowFPS = 0;
@@ -3298,7 +3303,7 @@ function frame(now) {
   pose(Math.min(0.25, elapsed) || 1 / 60);
   renderHUD();
   if (forcePaint && software) renderer.last = -1;
-  const painted = renderer.render(scene, camera, now / 1000);
+  const painted = paintWorld(now / 1000);
   if (flash > 0 || $('flash').style.opacity !== '0')
     $('flash').style.opacity = reduced ? '0' : String(flash * 0.7);
   if (painted !== false) {
@@ -3479,6 +3484,8 @@ function confirmOrder() {
   session.homeTeam.skill = total(session.homeTeam.members.map((p) => p.skill)) / cfg.lanes;
   session.skills = session.homeTeam.members.map((p) => p.skill);
   match.order=orderFor(session.homeTeam.members);
+  const entry=session.league?.teams.find(t=>t.id===0);
+  if(entry)entry.members=session.homeTeam.members;
   $('orderDialog').close();
   fillCoachTargets();
   const next = orderContinuation;
@@ -3546,9 +3553,9 @@ function beginSpectating(skip = false) {
   updateSpectatorVisibility();
 }
 function resolveIzume() {
-  const alive = session.survivors.some((p) => p.id === 0);
+  const alive = session.survivors.some(p=>p.human);
   scoreIzume();
-  if (alive && !session.survivors.some((p) => p.id === 0) && !spectator.eliminated) {
+  if (alive && !session.survivors.some(p=>p.human) && !spectator.eliminated) {
     session.ownEliminated = true;
     session.outcome = '個人決勝 第' + match.izume + '射で敗退';
     offerElimination(spectator.next);
@@ -4155,12 +4162,14 @@ function refreshRulesUI() {
   const team=cfg.battle==='team';
   $('rulePosition').replaceChildren(...positions().map((pos,i)=>new Option((i+1)+'番 / '+pos,i+1)));
   for(const [id,key] of Object.entries(ruleFields))$(id).value=String(cfg[key]);
-  $('ruleControl').disabled=!team;
+  $('ruleControl').disabled=!team && cfg.format!=='tournament';
+  $('ruleControl').querySelector('[value=coach]').disabled=!team;
+  $('ruleControl').querySelector('[value=all]').textContent=team?'全員を操作':'名簿の先頭'+cfg.lanes+'人を操作';
   $('positionRuleGroup').hidden=!team || cfg.control!=='solo';
   $('fieldRuleGroup').hidden=!team;
   $('ruleTie').disabled=cfg.format==='normal'||(!team && cfg.format!=='league');
   $('ruleIzume').disabled=team || cfg.format!=='tournament';
-  $('rulesSummary').textContent=[team?cfg.lanes+'人団体':'個人',cfg.arrows+'射',
+  $('rulesSummary').textContent=[team?cfg.lanes+'人団体':cfg.control==='all'?'個人'+cfg.lanes+'人':'個人',cfg.arrows+'射',
     { tournament:'予選→決勝',league:'リーグ',normal:'記録会' }[cfg.format],TARGETS[cfg.target].name].join(' / ');
   $('ruleNote').textContent=cfg.format==='league'
     ? '予選は総的中数の上位8組が進出。通過線で同中なら各自二射。決勝は7試合の総当たりで勝利2点。同中の対戦は各自'+cfg.tieArrows+'射で決着し、同勝ち点の順位は総的中数、順位決定競射の順です。'
@@ -4185,8 +4194,7 @@ for (const [id,key] of Object.entries(ruleFields)) {
   $(id).onchange=()=>{
     cfg[key]=typeof cfg[key]==='number' ? Number($(id).value) : $(id).value;
     cfg.position=Math.min(cfg.lanes,cfg.position);
-    if (cfg.battle === 'individual') cfg.control = 'solo';
-    cfg.coach = cfg.battle === 'team' && cfg.control === 'coach';
+    normalizeControl();
     if (key === 'strength') {
       cfg.allyMean = null;
       cfg.opponentMean = null;
@@ -4214,11 +4222,11 @@ $('onlineOpen').onclick=async ()=>{
   $('onlineOpen').disabled=true;
   try{
     if(!online){
-      const {createOnline}=await import('./online.js?v=20261224');
+      const {createOnline}=await import('./online.js?v=20261224r1');
       online=createOnline({
         config:()=>cfg,profile:profilePlayerName,
         roster:()=>cfg.roster.map((_,i)=>({...cfg,...member(cfg,i,profilePlayerName(),true),patch:collegePatch(cfg.college)})),
-        world:()=>({scene,camera,renderer,software,range,gear,actors,compose,ink,windSock,boardStations,viewport,audio,laneX,sizeBuffers,measureRate}),
+        world:()=>({scene,camera,renderer,software,range,gear,actors,compose,ink,windSock,boardStations,viewport,audio,laneX,sizeBuffers,measureRate,paintWorld}),
         onOpen(){audio.init();redraw()},
         onClose(){switchStage();setLane(playerLane());refreshTargets();applyEquipment();restartClock();redraw()},
       });

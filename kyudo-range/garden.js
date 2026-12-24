@@ -1,8 +1,8 @@
 // Ink ridges, flowering cherries or autumn maple. All artwork is generated
 // locally, once per venue. Only the few windborne petals move during a shot.
-import { T, Batch, TAU, pigment, sequence, surface, smooth } from './engine.js?v=20261220';
+import { T, Batch, TAU, pigment, sequence, surface, smooth } from './engine.js?v=20261224r1';
 
-import { noise, raisedTexture } from './relief.js?v=20261220';
+import { noise, raisedTexture } from './relief.js?v=20261224r1';
 
 function oval(c, x, y, a, b) {
   c.beginPath();
@@ -149,19 +149,52 @@ function crownTexture(autumn) {
     }
   });
 }
+function branch(batch, bark, points, thickness, sides, steps, taper = 0.91) {
+  const curve = new T.CatmullRomCurve3(points.map((p) => new T.Vector3(...p)));
+  const geo = new T.TubeGeometry(curve, steps, thickness, sides);
+  const p = geo.attributes.position;
+  const v = new T.Vector3();
+  for (let row = 0; row <= steps; row++) {
+    const t = row / steps;
+    const centre = curve.getPointAt(t);
+    const k = taper * t ** 1.45;
+    for (let col = 0; col <= sides; col++) {
+      const i = row * (sides + 1) + col;
+      v.fromBufferAttribute(p, i).lerp(centre, k);
+      p.setXYZ(i, v.x, v.y, v.z);
+    }
+  }
+  geo.computeVertexNormals();
+  batch.add(geo, bark);
+}
+
 function orchard(scene, autumn, soft) {
   const random = sequence(68);
   let leaves, wood;
   const material = new T.MeshStandardMaterial({ roughness: 0.88 });
-  const foliage = new T.MeshBasicMaterial({ map: crownTexture(autumn), alphaTest: 0.49, toneMapped: false, side: T.DoubleSide });
-  const
-    sheet = new T.PlaneGeometry(1, 1);
+  const foliage = new T.MeshBasicMaterial({
+    map: crownTexture(autumn),
+    alphaTest: 0.49,
+    toneMapped: false,
+    side: T.DoubleSide,
+  });
+  // Curve each cluster around its supporting branch. Flat leaves viewed
+  // across the line become a sliver in the high spectator camera.
+  const sheet = new T.PlaneGeometry(1, 1, soft ? 2 : 4, soft ? 2 : 3);
+  const p = sheet.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i),
+      y = p.getY(i);
+    p.setZ(i, 0.36 - 1.47 * x * x - 1.18 * y * y);
+  }
+  sheet.computeVertexNormals();
   const tree = (x, z, h) => {
     const f = h / 6.8;
     const yaw = random() * TAU;
     wood.space([x, -0.12, z], [0, yaw, 0], [f, f, f]);
     const bark = autumn ? 0x512c2b : 0x483238;
-    wood.tube(
+    branch(
+      wood,
       bark,
       [
         [0, -0.1, 0],
@@ -169,9 +202,10 @@ function orchard(scene, autumn, soft) {
         [0.04, 2.4, -0.11],
         [-0.36, 3.4, 0.15],
       ],
-      0.224,
+      0.233,
       6,
       6,
+      0.67,
     );
     for (let i = 0; i < (soft ? 5 : 9); i++) {
       const angle = i * 2.4 + yaw,
@@ -185,12 +219,12 @@ function orchard(scene, autumn, soft) {
         [0.78 * px, 3.6 + 0.44 * (y - 4), 0.7 * pz],
         [px, y, pz],
       ];
-      wood.tube(i % 2 ? bark : 0x654440, tip, 0.097, 5, 4);
+      branch(wood, i % 2 ? bark : 0x654440, tip, 0.097, 5, 4);
       if (!soft) {
         const fork = [1.05 * px + 0.62, 0.94 * y, pz - 0.3];
         const mid = tip[1].map((value, k) => (value + fork[k]) * 0.5);
         mid[1] -= 0.09;
-        wood.tube(0x593c36, [tip[1], mid, fork], 0.051, 4, 4);
+        branch(wood, 0x593c36, [tip[1], mid, fork], 0.051, 4, 4);
       }
       const lx = x + f * (Math.cos(yaw) * px + Math.sin(yaw) * pz),
         lz = z + f * (-Math.sin(yaw) * px + Math.cos(yaw) * pz);
@@ -219,27 +253,39 @@ function orchard(scene, autumn, soft) {
   }
 }
 function field(autumn, soft) {
-  const w = soft ? 768 : 1280, h = soft ? 640 : 1024;
+  const w = soft ? 768 : 1280,
+    h = soft ? 640 : 1024;
   const random = sequence(543);
-  const tufts = noise(w, h, 285, [[7, 6, 8], [21, 19, 6], [111, 83, 7], [289, 198, 9]]);
-  const maps = raisedTexture(w, h, 1, (pixels, relief) => {
-    for (let y = 0; y < h; y++) {
-      const v = y / h;
-      const shade = 1 - smooth(v / 0.148) + smooth((v - 0.692) / 0.306) + 0.46 * smooth((v - 0.83) / 0.027);
-      for (let x = 0, i = y * w; x < w; x++, i++) {
-        const u = x / w;
-        const lawn = Math.sin(u * 58 + v * 3.2);
-        const blade = (random() - 0.5) * 37;
-        const d = tufts[i] + blade + lawn * 4.4;
-        const light = 1 - 0.31 * shade - 0.12 * smooth((Math.abs(u - 0.5) - 0.19) / 0.16);
-        pixels[4 * i] = ((autumn ? 179 : 129) + d * 1.28) * light - shade * 12;
-        pixels[4 * i + 1] = ((autumn ? 145 : 162) + d * 0.96) * light;
-        pixels[4 * i + 2] = ((autumn ? 78 : 79) + d * 0.66) * light + shade * 8;
-        pixels[4 * i + 3] = 255;
-        relief[i] = 125 + tufts[i] + blade * 4.8;
+  const tufts = noise(w, h, 285, [
+    [7, 6, 8],
+    [21, 19, 6],
+    [111, 83, 7],
+    [289, 198, 9],
+  ]);
+  const maps = raisedTexture(
+    w,
+    h,
+    1,
+    (pixels, relief) => {
+      for (let y = 0; y < h; y++) {
+        const v = y / h;
+        const shade = 1 - smooth(v / 0.148) + smooth((v - 0.692) / 0.306) + 0.46 * smooth((v - 0.83) / 0.027);
+        for (let x = 0, i = y * w; x < w; x++, i++) {
+          const u = x / w;
+          const lawn = Math.sin(u * 58 + v * 3.2);
+          const blade = (random() - 0.5) * 37;
+          const d = tufts[i] + blade + lawn * 4.4;
+          const light = 1 - 0.31 * shade - 0.12 * smooth((Math.abs(u - 0.5) - 0.19) / 0.16);
+          pixels[4 * i] = ((autumn ? 179 : 129) + d * 1.28) * light - shade * 12;
+          pixels[4 * i + 1] = ((autumn ? 145 : 162) + d * 0.96) * light;
+          pixels[4 * i + 2] = ((autumn ? 78 : 79) + d * 0.66) * light + shade * 8;
+          pixels[4 * i + 3] = 255;
+          relief[i] = 125 + tufts[i] + blade * 4.8;
+        }
       }
-    }
-  }, !soft);
+    },
+    !soft,
+  );
   const c = maps.map.image.getContext('2d');
   // Filtered sunlight beneath the canopy along the gravel walks. The
   // central flight corridor remains clear for low trajectories.
@@ -247,7 +293,7 @@ function field(autumn, soft) {
     const scale = w / 1280;
     for (let i = 0; i < 9; i++) {
       const u = w * 0.5 + side * w * (0.343 + 0.076 * random());
-      const v = (i + random()) * h / 9;
+      const v = ((i + random()) * h) / 9;
       const r = (122 + random() * 97) * scale;
       const shadow = c.createRadialGradient(u, v, 5, u, v, r);
       shadow.addColorStop(0, '#0e2d33a1');
@@ -256,9 +302,16 @@ function field(autumn, soft) {
       c.fillStyle = shadow;
       c.fillRect(u - r, v - r, 2 * r, 2 * r);
       for (let k = 0; k < 460; k++) {
-        const a = random() * TAU, d = random() * r;
+        const a = random() * TAU,
+          d = random() * r;
         c.fillStyle = k % 4 ? '#021a2516' : '#ffe8aa29';
-        oval(c, u + d * Math.cos(a), v + d * Math.sin(a), 1 + random() * 12 * scale, 2 + random() * 7 * scale);
+        oval(
+          c,
+          u + d * Math.cos(a),
+          v + d * Math.sin(a),
+          1 + random() * 12 * scale,
+          2 + random() * 7 * scale,
+        );
       }
     }
     for (let i = 0; i < 760; i++) {
@@ -271,9 +324,10 @@ function field(autumn, soft) {
 }
 
 function gravel() {
-  const w = 288, h = 288;
+  const w = 288,
+    h = 288;
   const random = sequence(2896);
-  const map = pigment(w, h, c => {
+  const map = pigment(w, h, (c) => {
     c.fillStyle = '#8d8273';
     c.fillRect(0, 0, w, h);
     for (let i = 0; i < 9352; i++) {
@@ -392,7 +446,8 @@ function gate(b) {
     );
   b.space();
 }
-export function plantGarden(scene, b, autumn, soft) {
+export function plantGarden(scene, autumn, soft) {
+  const b = new Batch();
   const sky = surface(
     scene,
     new T.CylinderGeometry(53, 53, 61, 72, 1, true),
@@ -409,7 +464,7 @@ export function plantGarden(scene, b, autumn, soft) {
     [-Math.PI / 2, 0, 0],
   );
   grass.name = 'moss';
-  const undergrowth = pigment(256, 256, c => {
+  const undergrowth = pigment(256, 256, (c) => {
     const random = sequence(239);
     c.fillStyle = autumn ? '#6a5640' : '#354f38';
     c.fillRect(0, 0, 256, 256);
@@ -420,16 +475,26 @@ export function plantGarden(scene, b, autumn, soft) {
   });
   undergrowth.wrapS = undergrowth.wrapT = T.RepeatWrapping;
   undergrowth.repeat.set(16, 12);
-  surface(scene, new T.PlaneGeometry(86, 76), new T.MeshStandardMaterial({ map: undergrowth }),
-    [0, -0.136, -14], [-Math.PI / 2, 0, 0]).name = 'undergrowth';
+  surface(
+    scene,
+    new T.PlaneGeometry(86, 76),
+    new T.MeshStandardMaterial({ map: undergrowth }),
+    [0, -0.136, -14],
+    [-Math.PI / 2, 0, 0],
+  ).name = 'undergrowth';
   const stones = gravel();
   const random = sequence(80),
     stone = new T.IcosahedronGeometry(1, 0);
   if (autumn) gate(b);
   for (const s of [-1, 1]) {
     // A gravel margin and a timber screen along the two non-shooting sides.
-    surface(scene, new T.PlaneGeometry(2.32, 27), stones,
-      [s * 13.35, -0.098, -15.5], [-Math.PI / 2, 0, s < 0 ? Math.PI : 0]).name = 'gravel';
+    surface(
+      scene,
+      new T.PlaneGeometry(2.32, 27),
+      stones,
+      [s * 13.35, -0.098, -15.5],
+      [-Math.PI / 2, 0, s < 0 ? Math.PI : 0],
+    ).name = 'gravel';
     b.box(0x7a735f, [s * 12.16, -0.092, -15.5], [0.097, 0.065, 27]);
     b.box(0x475051, [s * 14.37, 1.483, -14.5], [0.398, 0.088, 33.24]);
     b.box(0x2b353b, [s * 14.37, 1.552, -14.5], [0.265, 0.052, 33.24]);

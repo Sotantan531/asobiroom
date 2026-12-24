@@ -1,7 +1,7 @@
-import { MODELS, TARGETS, TEMPO } from './flight.js?v=20261220';
-import { atMewari } from './form.js?v=20261220b';
-import { POSITIONS_BY_SIZE } from './competition.js';
-import { matchOptions, matchLabel, roundLabel, displayName, HYBRID_END, REJOIN_MS, TURN_MS } from './online-rules.js?v=20261220';
+import { MODELS, TARGETS, TEMPO } from './flight.js?v=20261224r1';
+import { atMewari } from './form.js?v=20261224r1';
+import { POSITIONS_BY_SIZE } from './competition.js?v=20261224r1';
+import { matchOptions, matchLabel, roundLabel, displayName, HYBRID_END, REJOIN_MS, TURN_MS } from './online-rules.js?v=20261224r1';
 
 const node = (tag, text, cls) => {
   const n = document.createElement(tag);

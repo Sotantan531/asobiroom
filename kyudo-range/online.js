@@ -1,8 +1,8 @@
-import { onlineDesk } from './online-desk.js?v=20261220';
-import { OnlineConnection, storedSeat } from './online-net.js?v=20261220';
-import { onlineScene } from './online-scene.js?v=20261220';
-import { clamp, equipment, onlineRoster, sampleDraw, moveAim } from './online-rules.js?v=20261220';
-import { TEMPO, COLLEGE_PRESETS } from './flight.js?v=20261220';
+import { onlineDesk } from './online-desk.js?v=20261224r1';
+import { OnlineConnection, storedSeat } from './online-net.js?v=20261224r1';
+import { onlineScene } from './online-scene.js?v=20261224r1';
+import { clamp, equipment, onlineRoster, sampleDraw, moveAim } from './online-rules.js?v=20261224r1';
+import { TEMPO, COLLEGE_PRESETS } from './flight.js?v=20261224r1';
 
 const PREF = 'asobiroom-kyudo-match-v1';
 

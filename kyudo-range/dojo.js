@@ -1,9 +1,9 @@
-import { T, Batch, sequence, surface } from './engine.js?v=20261220';
-import { backstop } from './azuchi.js?v=20261220';
-import { plantGarden } from './garden.js?v=20261220';
+import { T, Batch, sequence, surface } from './engine.js?v=20261224r1';
+import { backstop } from './azuchi.js?v=20261224r1';
+import { plantGarden } from './garden.js?v=20261224r1';
 
-import { cypressDeck, furnishings } from './fittings.js?v=20261220';
-import { equipmentRoom } from './equipment-room.js?v=20261220';
+import { cypressDeck, furnishings } from './fittings.js?v=20261224r1';
+import { equipmentRoom } from './equipment-room.js?v=20261224r1';
 
 function tiledRoof(b, w, y, z, tone, soft) {
   const pitch = 0.27;
@@ -34,7 +34,8 @@ function tiledRoof(b, w, y, z, tone, soft) {
     );
   }
 }
-function pavilion(scene, b, autumn, soft) {
+function pavilion(scene, autumn, soft) {
+  const b = new Batch();
   const roof = new Batch();
   const beam = autumn ? 0x9e3423 : 0x613c2d,
     accent = autumn ? 0xebb25c : 0xb38551;
@@ -61,7 +62,6 @@ function pavilion(scene, b, autumn, soft) {
   for (let x = -13.5; x <= 13.5; x += 1.5) {
     b.box(wood, [x, 1.89, 4.625], [0.095, 3.78, 0.12]);
     roof.box(0x492d28, [x, 3.926, 0.83], [0.098, 0.192, 8.55]);
-
   }
   roof.box(0x60392c, [0, 4.04, 0.82], [28, 0.113, 8.7]);
   for (let z = -3.3; z <= 4.88; z += 0.36) roof.box(0x9e6b48, [0, 3.963, z], [28, 0.05, 0.328]);
@@ -79,7 +79,11 @@ function pavilion(scene, b, autumn, soft) {
   furnishings(scene, autumn);
   equipmentRoom(scene, soft);
   b.mesh(scene, new T.MeshStandardMaterial({ roughness: 0.7 })).name = 'shooting-hall';
-  b = new Batch();
+  shelter(scene, wood, accent, beam, soft);
+}
+
+function shelter(scene, wood, accent, beam, soft) {
+  const b = new Batch();
   // A freestanding open-sided yatori shelter behind the bank.
   b.box(0x3b332f, [0, 1.238, -30.7], [27, 2.84, 0.14]);
   for (const x of [-13, -10.5, 0, 10.5, 13]) {
@@ -94,9 +98,8 @@ function pavilion(scene, b, autumn, soft) {
 }
 
 export function buildDojo(scene, autumn, soft) {
-  plantGarden(scene, new Batch(), autumn, soft);
-  pavilion(scene, new Batch(), autumn, soft);
-
+  plantGarden(scene, autumn, soft);
+  pavilion(scene, autumn, soft);
 }
 
 export function windPetals(parent, autumn) {

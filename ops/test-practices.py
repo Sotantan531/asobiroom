@@ -15,7 +15,7 @@ from playwright.sync_api import expect, sync_playwright
 ORIGIN = "http://localhost"
 LESSONS = {"bowling", "crystal-pop", "new-year-jump", "sector-02", "darts", "reversi", "kyudo", "zero-dive"}
 LOCAL = {"gunman", "reversi", "shogi", "bowling", "darts", "billiards", "gravity-crash"}
-ONLINE = LOCAL - {"shogi", "bowling"}
+ONLINE = (LOCAL - {"shogi", "bowling"}) | {"kyudo"}
 
 
 def visit(browser, root, width, height, touch):

@@ -1,11 +1,11 @@
 // The two paths share the anchor and string constraints, never the key poses
 // between yugamae and kai. Positions are in metres relative to the shooting
 // line. Rotation about Y changes the direction of the shaft, not its length.
-import { T, vec, smooth } from './engine.js?v=20261220';
-import { TEMPO, ARROWS } from './flight.js?v=20261220';
-import { POWER_STROKE, launchStats } from './bows.js?v=20261220';
-import { anchorAt, drawAlong, lowered } from './anchor.js?v=20261220';
-export { atMewari } from './anchor.js?v=20261220';
+import { T, vec, smooth } from './engine.js?v=20261224r1';
+import { TEMPO, ARROWS } from './flight.js?v=20261224r1';
+import { POWER_STROKE, launchStats } from './bows.js?v=20261224r1';
+import { anchorAt, drawAlong, lowered } from './anchor.js?v=20261224r1';
+export { atMewari } from './anchor.js?v=20261224r1';
 
 const forward = vec(0, 0, -1);
 const upright = vec(0, 1, 0);

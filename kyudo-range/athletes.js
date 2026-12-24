@@ -1,7 +1,7 @@
 // Competition model. All traits are in [0,1] unless signed. A throw samples
 // physical offsets (m). Neither a desired result nor a score enters adjudication.
-import { bowFor, kgFor } from './bows.js';
-import { containsOffset, targetPoint } from './targets.js';
+import { bowFor, kgFor } from './bows.js?v=20261224r1';
+import { containsOffset, targetPoint } from './targets.js?v=20261224r1';
 
 const clamp = (x, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x));
 const normal = (rng) => Math.sqrt(-2 * Math.log(Math.max(rng(), 1e-12))) * Math.cos(2 * Math.PI * rng());
@@ -37,7 +37,9 @@ export function athlete(key, mean, override = {}) {
   const second = pick(Object.keys(TRAITS).filter(t => t !== main && t !== 'エース'));
   const mixed = rng() < .52;
   const base = {
-    skill: clamp(mean + normal(rng) * .085, .10, .974),
+    // The mixture contains a small elite tail even in the beginner pool.
+    // Center the remaining archers before generating their individual skill.
+    skill: clamp(mean + clamp((mean-.44)*.145,-.055,.046) + normal(rng) * .085, .08, .974),
     stability: .65, focus: .67, mental: .63, pressure: .64, recovery: .61,
     endurance: .68, group: .64, rhythm: .67, clutch: .53, chain: .27,
     volatility: .34, formRange: .32, progression: 0,
@@ -100,7 +102,8 @@ export function prepareAttempt(person, m, ctx, rng = Math.random) {
   if (ctx.matchKey !== m.matchKey) {
     m.matchKey = ctx.matchKey;
     m.matchForm = .46 * m.matchForm + a.formRange * normal(rng) * .8;
-    m.fatigue *= .78;
+    // Shoot-offs follow the preceding fixture almost immediately.
+    m.fatigue *= phaseGroup(ctx.phase)==='tie' ? .985 : .78;
     m.standKey = null;
   }
   if (m.standKey !== ctx.standKey) {
@@ -123,16 +126,18 @@ export function prepareAttempt(person, m, ctx, rng = Math.random) {
   const gear = bowFor(person);
   const strain = (kgFor(person) - 15) / 25;
   const jitter = normal(rng) * (1 - a.focus) * .13;
-  const sigma = sigma0 * Math.exp(clamp(
+  // Residual motor variation remains even with a large confidence boost.
+  // A near-perfect draw can still miss, and no outcome is forced.
+  const sigma = Math.max(.054, sigma0 * Math.exp(clamp(
     stress + fatigue - progression - m.form - calibration - a.chain * m.confidence * .40 +
     jitter - m.boost * 2 + (gear.sway - 1) * .27 + strain * .11 + (.65 - a.group) * .16 -
-    .10 * a.recovery * Number(m.missRun > 0) - .035, -1.55, 1.2));
+    .10 * a.recovery * Number(m.missRun > 0) - .035, -1.55, 1.2)));
   const systematic = (1 - m.correction) * clamp(1 + m.tension - .45 * m.form, .4, 2.2);
   const dx = a.biasX * systematic + sigma * Math.exp(a.axis) * normal(rng);
   const dy = a.biasY * systematic + sigma * Math.exp(-a.axis) * normal(rng) - .025 * fatigue;
   const rhythm = clamp(a.tempo + normal(rng) * (1 - a.rhythm) * .15, .72, 1.3);
   const hold = clamp(a.hold * rhythm * (1 - .20 * m.tension) + jitter, .35, 2);
-  return { x: dx, y: dy, sigma, rhythm, hold, pressure: p, sway: clamp(sigma * .026, .0005, .008) };
+  return { x: dx, y: dy, sigma, rhythm, hold, pressure: p, tension:m.tension, sway: clamp(sigma * .026, .0005, .008) };
 }
 
 export function outcome(sample, type, groundHeight = -.115) {

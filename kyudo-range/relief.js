@@ -1,7 +1,7 @@
 // Small repeatable surface textures built at venue creation, never per frame.
 // The colour canvas also feeds Asobiroom's software renderer. Only the WebGL
 // material reads the single-channel height map for grazing light.
-import { T, pigment, sequence } from './engine.js?v=20261220';
+import { T, pigment, sequence } from './engine.js?v=20261224r1';
 
 export function noise(w, h, seed, octaves) {
   const values = new Float32Array(w * h);
@@ -14,7 +14,8 @@ export function noise(w, h, seed, octaves) {
       const row = Math.floor(sy);
       const fy = sy - row;
       const t = fy * fy * (3 - 2 * fy);
-      const a = row * nx, b = a + nx;
+      const a = row * nx,
+        b = a + nx;
       for (let x = 0; x < w; x++) {
         const sx = (x * nx) / w;
         const j = Math.floor(sx);
@@ -32,7 +33,7 @@ export function noise(w, h, seed, octaves) {
 
 export function raisedTexture(w, h, repeat, paint, detail = true) {
   const height = new Uint8ClampedArray(w * h);
-  const map = pigment(w, h, c => {
+  const map = pigment(w, h, (c) => {
     const pixels = c.createImageData(w, h);
     paint(pixels.data, height);
     c.putImageData(pixels, 0, 0);

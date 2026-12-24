@@ -55,7 +55,7 @@ export function targetContains(type, x, y, center = TARGET) {
 const outdoor = Object.freeze({ deck: 0, edge: -3.2, ground: -0.115, tilt: 0.48, bank: -28.185 });
 const indoor = Object.freeze({ deck: 0.16, edge: -2.75, ground: -0.105, tilt: 0, bank: -28.17 });
 export const HONZA = 2;
-export const survey = mode => mode === 'arena' ? indoor : outdoor;
+export const survey = (mode) => (mode === 'arena' ? indoor : outdoor);
 export function bankDepth(y, mode) {
   const field = survey(mode);
   return field.bank - Math.tan(field.tilt) * (y - CENTRE_HEIGHT);

@@ -2,7 +2,7 @@
 // identity tokens and any persistent Asobiroom profile data.
 import {
   ARROWS, BOWS, MODELS, DEFAULTS, FEATHERS, GRIPS, THREADS, TSUNOMI, TEMPO, TARGETS, chargeStep, swayAt,
-} from './flight.js?v=20261220';
+} from './flight.js?v=20261224r1';
 
 export const PROTOCOL = 1;
 export const WAIT_MS = 180_000;
@@ -129,8 +129,7 @@ export function anchorTime(turn) {
 // rather than client-provided stamina, draw length, power, sway or result.
 export function sampleDraw(turn, cfg, now) {
   const t = Math.max(0, (now - turn.at) / 1000);
-  let phase, age, draw = 0, kai = 0;
-  const smooth = (x) => x * x * (3 - 2 * x);
+  let phase, age, kai = 0;
   if (turn.began == null) {
     phase = t < TEMPO.prep ? 'prep' : 'breathe';
     age = phase === 'prep' ? t : t - TEMPO.prep;
@@ -138,23 +137,23 @@ export function sampleDraw(turn, cfg, now) {
     age = Math.max(0, (now - turn.began) / 1000);
     if (age < TEMPO.uchi) {
       phase = 'uchi';
-      draw = 0.08 + 0.18 * smooth(age / TEMPO.uchi);
     } else if (age < TEMPO.uchi + TEMPO.hiki) {
       phase = 'hiki';
       age -= TEMPO.uchi;
-      draw = 0.26 + 0.74 * smooth(age / TEMPO.hiki);
     } else {
       phase = 'kai';
       age = kai = Math.max(0, (now - anchorTime(turn)) / 1000);
-      draw = 1;
     }
   }
   const charge = phase === 'kai' ? integrateCharge(turn, cfg, now).charge : 0;
   const focus = turn.focus ?? (phase === 'breathe' ? 1 - Math.abs(Math.cos(age * 2 * Math.PI / 2.6)) : 0);
   const sway = phase === 'kai' ? swayAt(cfg, t, kai, focus, SERVER_MIND) : { x: 0, y: 0 };
-  return { phase, age, draw, kai, focus, charge, sway, t };
+  return { phase, age, kai, focus, charge, sway, t };
 }
 
+// Reuse complete ticks only, never a fractional render frame. The clock and
+// stick samples remain authoritative even on a high-refresh-rate display.
+const chargeCache = new WeakMap();
 function integrateCharge(turn, cfg, now) {
   const start = anchorTime(turn);
   let { charge, speed, movedAt } = turn;
@@ -168,12 +167,28 @@ function integrateCharge(turn, cfg, now) {
   // After 18s all supported bows are fully depleted. Bound cost even when
   // a sleeping tab renders a stale packet well after the turn deadline.
   if (age + dt > 20) return { charge: 0, speed: 0 };
-  while (dt > 1e-9) {
-    const step = Math.min(1 / 120, dt);
-    age += step;
-    speed *= Math.exp(-step * 9);
-    charge = chargeStep(charge, step, speed, age, SERVER_MIND, cfg);
-    dt -= step;
+  if (dt <= 0) return { charge, speed };
+  const ticks = Math.floor(dt * 120);
+  const step = 1 / 120;
+  const decay = Math.exp(-9 * step);
+  const cached = chargeCache.get(turn);
+  const bow = [cfg.model, cfg.kg, cfg.weight, cfg.bow].join('/');
+  let tick = 0;
+  if (cached && cached.movedAt === movedAt && cached.start === start && cached.bow === bow &&
+      cached.initialSpeed === turn.speed && cached.initialCharge === turn.charge && cached.tick <= ticks) {
+    ({ charge, speed, tick } = cached);
+  }
+  while (tick < ticks) {
+    speed *= decay;
+    charge = chargeStep(charge, step, speed, age + ++tick * step, SERVER_MIND, cfg);
+  }
+  chargeCache.set(turn, {
+    movedAt, start, bow, initialSpeed: turn.speed, initialCharge: turn.charge, tick, speed, charge,
+  });
+  const tail = dt - ticks * step;
+  if (tail > 1e-9) {
+    speed *= Math.exp(-tail * 9);
+    charge = chargeStep(charge, tail, speed, age + dt, SERVER_MIND, cfg);
   }
   return { charge, speed };
 }

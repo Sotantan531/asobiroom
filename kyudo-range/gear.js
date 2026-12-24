@@ -1,10 +1,10 @@
-import { T, Batch, TAU, pigment, vec, sequence } from './engine.js?v=20261220';
-import { THREADS, FEATHERS } from './flight.js?v=20261220';
-import { makeBow, otherBow } from './stave.js?v=20261220';
-import { MODELS } from './bows.js?v=20261220';
+import { T, Batch, TAU, pigment, vec, sequence } from './engine.js?v=20261224r1';
+import { THREADS, FEATHERS } from './flight.js?v=20261224r1';
+import { makeBow, otherBow } from './stave.js?v=20261224r1';
+import { MODELS } from './bows.js?v=20261224r1';
 
 export const FORWARD = vec(0, 0, -1);
-export { LENGTH } from './anchor.js?v=20261220';
+export { LENGTH } from './anchor.js?v=20261224r1';
 
 function feathers(key) {
   const random = sequence(164);

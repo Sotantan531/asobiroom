@@ -45,6 +45,8 @@ with sync_playwright() as playwright:
         ['team','league','all',4,'separate'],
         ['team','league','coach',6,'male'],
         ['team','league','solo',3,'female','miss'],
+        ['individual','tournament','all',4,'separate','manual'],
+        ['individual','tournament','all',3,'separate'],
     ]
     for index,case in enumerate(cases):
         if len(sys.argv)>2 and str(index) not in sys.argv[2:]: continue

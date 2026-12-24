@@ -23,7 +23,7 @@ const models = {
     weightKg: 0.58,
     movingKg: 0.004,
     efficiency: (0.5 * (0.028 + 0.004) * 50 ** 2) / referenceWork,
-    curve: 0.30,
+    curve: 0.3,
     stiffness: 1,
     flex: 1,
     recoil: 0.92,
@@ -103,7 +103,7 @@ const models = {
     weightKg: 0.53,
     movingKg: 0.0043,
     efficiency: 0.856,
-    curve: 0.20,
+    curve: 0.2,
     stiffness: 0.92,
     flex: 1.12,
     recoil: 0.88,
@@ -115,13 +115,15 @@ const models = {
   },
 };
 
-export const MODELS = Object.freeze(Object.fromEntries(
-  Object.entries(models).map(([id, spec]) => [
-    id,
-    // A competition is decided on the paper. No automatic score for a brand.
-    Object.freeze({ id, name: spec.brand + ' ' + spec.series, bonus: 0, ...spec }),
-  ]),
-));
+export const MODELS = Object.freeze(
+  Object.fromEntries(
+    Object.entries(models).map(([id, spec]) => [
+      id,
+      // A competition is decided on the paper. No automatic score for a brand.
+      Object.freeze({ id, name: spec.brand + ' ' + spec.series, bonus: 0, ...spec }),
+    ]),
+  ),
+);
 export const LEGACY_MODELS = Object.freeze({ glass: 'shiranagi', carbon: 'sojin', bamboo: 'chikucho' });
 export const BOWS = Object.freeze({
   ...MODELS,
@@ -161,7 +163,13 @@ export function launchStats(c, arrow, draw = 1) {
   const kinetic = 0.5 * arrow.mass * speed * speed;
   const residual = work - kinetic;
   return {
-    kg, model, force, work, speed, kinetic, residual,
+    kg,
+    model,
+    force,
+    work,
+    speed,
+    kinetic,
+    residual,
     mass: arrow.mass,
     wind: arrow.wind,
     drag: arrow.drag,
