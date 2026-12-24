@@ -1,0 +1,123 @@
+import { MODELS, bowFor, kgFor, equipmentStats } from './flight.js?v=20261220';
+import { MAX_LANES, POSITIONS_BY_SIZE } from './competition.js';
+import { randomStream } from './athletes.js';
+
+const styles = { shomen:'正面打起し', shamen:'斜面打起し' };
+const hair = { short:'短髪', parted:'七三分け', crop:'刈り上げ', bob:'ボブ', bun:'まとめ髪', pony:'一つ結び' };
+const palette = ['#211d1b','#30251f','#231f23','#43332c','#191919','#3b2b24'];
+const pick = (rng, values) => values[Math.floor(rng()*values.length)];
+const text = s => typeof s === 'string' ? [...s.normalize('NFC').replace(/[<>\p{Cc}\p{Cf}]/gu,'').trim()].slice(0,16).join('') : '';
+export function restoreRoster(cfg, saved = {}) {
+  cfg.lanes = [3,4,5,6].includes(saved.lanes) ? saved.lanes : MAX_LANES;
+  cfg.position = Math.min(cfg.lanes, cfg.position);
+  cfg.division = ['male','female','separate'].includes(saved.division) ? saved.division : 'male';
+  cfg.tieArrows = saved.tieArrows === 2 ? 2 : 1;
+  cfg.cpuStyle = Object.hasOwn(styles,saved.cpuStyle) ? saved.cpuStyle : 'varied';
+  cfg.roster = Array.from({length: MAX_LANES}, (_,i) => {
+    const p = saved.roster?.[i] || {};
+    return {
+      name: text(p.name), gender:p.gender === 'female' ? 'female':'male',
+      hair:Object.hasOwn(hair,p.hair) ? p.hair : 'auto',
+      style:Object.hasOwn(styles,p.style) ? p.style:'shomen',
+      model:bowFor(Object.hasOwn(MODELS,p.model) ? p : cfg).id,
+      kg:Math.round(kgFor(Number.isFinite(p.kg) ? p : cfg)),
+    };
+  });
+  syncLegacy(cfg);
+}
+function syncLegacy(cfg) {
+  const first = cfg.roster[0];
+  cfg.model = first.model;
+  cfg.weight = cfg.kg = first.kg;
+  cfg.bow = ({sojin:'carbon',chikucho:'bamboo',genpo:'carbon',gengaku:'glass'})[first.model] || 'glass';
+  cfg.style = first.style;
+}
+export function member(cfg, index, profile, online = false) {
+  const p = cfg.roster[index] || cfg.roster[0];
+  const gender = online || cfg.division === 'separate' ? p.gender : cfg.division;
+  const initial = p.name || (index ? '部員' + (index+1) : profile);
+  return { ...p, initial, gender, hair:p.hair === 'auto' ? (gender==='female'?'bun':'short') : p.hair,
+    height:1.68, face:index%4, build:1, hairColor:palette[index], weight:p.kg,
+    name:online ? initial : cfg.college+'大学 '+initial+'選手', college:cfg.college, human:true, rosterIndex:index };
+}
+export function appearance(key, gender, style) {
+  const rng = randomStream('appearance-'+key);
+  const female = gender === 'female';
+  return {
+    gender, style:style==='varied' ? pick(rng,Object.keys(styles)) : style,
+    hair:pick(rng,female?['bob','bun','pony','short']:['short','parted','crop']),
+    hairColor:pick(rng,palette), face:Math.floor(rng()*4),
+    height:(female?1.60:1.72)+(rng()+rng()-1)*.105, build:.89+rng()*.21,
+    kg:11+Math.floor(11*rng()), model:pick(rng,Object.keys(MODELS)),
+  };
+}
+
+export function editRoster(cfg, profile, onChange) {
+  const el = id => document.getElementById(id);
+  const idx = () => Math.min(+el('editLane').value || 0,cfg.lanes-1);
+  const current = () => cfg.roster[idx()];
+  const options = (id, entries) => el(id).replaceChildren(...entries.map(([k,v])=>new Option(v,k)));
+  options('drawWeight', Array.from({length:31},(_,i)=>[i+10,i+10+' kg']));
+  options('bowMaterial',Object.entries(MODELS).map(([k,b])=>[k,b.name+' / '+b.material]));
+  options('editStyle', Object.entries(styles));
+  options('editHair',Object.entries({auto:'おまかせ',...hair}));
+  function save() {
+    syncLegacy(cfg);
+    render();
+    onChange();
+  }
+  function render() {
+    const i=idx(), p=current();
+    const slots=POSITIONS_BY_SIZE[cfg.lanes].map((name,l)=>[l,(l+1)+'番 '+name+'　'+(cfg.roster[l].name || (l?'部員'+(l+1):profile()))]);
+    options('editLane',slots);
+    el('editLane').value=i;
+    el('editName').value=p.name;
+    el('editName').placeholder=i ? '部員'+(i+1) : profile();
+    el('editStyle').value=p.style;
+    el('editHair').value=p.hair;
+    el('editGender').value=p.gender;
+    el('drawWeight').value=p.kg;
+    el('bowMaterial').value=p.model;
+    el('moveUp').disabled=i===0;
+    el('moveDown').disabled=i===cfg.lanes-1;
+    el('editNote').textContent=(cfg.division==='separate'?'男女別に立ちを組みます。':(cfg.division==='male'?'男子':'女子')+'大会では全員を'+(cfg.division==='male'?'男性':'女性')+'として表示。登録した性別は男女別の立ちで使います。')+
+      ' 個人・自分のみ操作では名簿の先頭が自分です。';
+    const list = el('bowList');
+    list.replaceChildren();
+    for (const [id,bow] of Object.entries(MODELS)) {
+      const stats=equipmentStats({...cfg,model:id,kg:p.kg});
+      const b=document.createElement('button');
+      b.type='button';
+      b.setAttribute('aria-pressed',String(id===p.model));
+      b.style.setProperty('--limb',bow.color);
+      b.style.setProperty('--wrap',bow.accent);
+      const label=document.createElement('strong');
+      label.textContent=bow.name;
+      const details=document.createElement('small');
+      details.textContent=bow.material+'・'+Math.round(bow.weightKg*1000)+'g';
+      const data=document.createElement('span');
+      data.textContent=stats.speed.toFixed(1)+' m/s　'+Math.round(100/stats.sway)+'%';
+      b.append(label,data,details);
+      b.title=bow.note;
+      b.onclick=()=>{p.model=id;save();list.querySelector('[aria-pressed="true"]').focus({preventScroll:true})};
+      list.append(b);
+    }
+  }
+  el('editLane').onchange=()=>{render();onChange()};
+  for(const [id,key] of Object.entries({editName:'name',editStyle:'style',editHair:'hair',editGender:'gender',drawWeight:'kg',bowMaterial:'model'})){
+    el(id).onchange=()=>{
+      const value=el(id).value;
+      current()[key]=key==='name'?text(value):key==='kg'?Number(value):value;
+      save();
+    };
+  }
+  for(const [id,d] of [['moveUp',-1],['moveDown',1]])el(id).onclick=()=>{
+    const i=idx(), j=i+d;
+    if(j<0||j>=cfg.lanes)return;
+    [cfg.roster[i],cfg.roster[j]]=[cfg.roster[j],cfg.roster[i]];
+    el('editLane').value=j;
+    save();
+  };
+  render();
+  return { render, idx };
+}

@@ -1,0 +1,62 @@
+// World coordinates use metres: shooting line z=0, arrows travel along -Z.
+// Keep the target-space radius, paint, visible plane and the scoring plane
+// in one place. Plane offsets are measured on the paper, not in a screenshot.
+export const RANGE = 28;
+export const CENTRE_HEIGHT = 0.27;
+export const TILT = (5 * Math.PI) / 180;
+export const FRAME_DEPTH = 0.09;
+export const FRAME_WALL = 0.005;
+export const KASUMI = Object.freeze([0.036, 0.036, 0.03, 0.015, 0.03, 0.033]);
+export const FAN = Object.freeze({ pivot: 0.15, inner: 0.035, start: Math.PI / 9, end: (8 * Math.PI) / 9 });
+export const TARGETS = Object.freeze({
+  standard: { name: '尺二・霞的', radius: 0.18, tilt: TILT, bonus: 0 },
+  star: { name: '尺二・星的', radius: 0.18, black: 0.06, tilt: TILT, bonus: 0 },
+  small: { name: '八寸・星的', radius: 0.12, black: 0.04, tilt: TILT, bonus: 30 },
+  // Older saved practice targets stay playable. They are never selected
+  // automatically in a competition.
+  line: { name: '線的 / 遠近計測', radius: 0.18, tilt: TILT, bonus: 0 },
+  gold: { name: '金的', radius: 0.045, tilt: 0, bonus: 300 },
+  fan: { name: '扇的', radius: 0.32, tilt: 0, bonus: 100 },
+});
+export const TARGET = { x: 8.85, y: CENTRE_HEIGHT, z: -RANGE, radius: TARGETS.standard.radius };
+
+export function containsOffset(type, dx, dy) {
+  const r = TARGETS[type].radius;
+  if (type === 'fan') {
+    const py = dy + FAN.pivot;
+    const distance = Math.hypot(dx, py);
+    const angle = Math.atan2(py, dx);
+    return distance >= FAN.inner && distance <= r && angle >= FAN.start && angle <= FAN.end;
+  }
+  // Include a contact exactly on the frame. Allow only floating point
+  // roundoff from the world-to-paper coordinate conversion.
+  return dx * dx + dy * dy <= r * r + 1e-14;
+}
+
+export function targetPoint(dx, dy, type = 'standard', center = TARGET) {
+  const angle = TARGETS[type].tilt;
+  return {
+    x: center.x + dx,
+    y: center.y + dy * Math.cos(angle),
+    z: center.z - dy * Math.sin(angle),
+  };
+}
+export function targetOffset(point, type = 'standard', center = TARGET) {
+  const x = point.x - center.x;
+  const y = (point.y - center.y) / Math.cos(TARGETS[type].tilt);
+  return { x, y, distance: Math.hypot(x, y) };
+}
+export function targetContains(type, x, y, center = TARGET) {
+  return containsOffset(type, x - center.x, (y - center.y) / Math.cos(TARGETS[type].tilt));
+}
+
+// Ground collision and the drawing of the deck, shai, honza and bank share
+// this small survey. Distances are relative to the shooting line.
+const outdoor = Object.freeze({ deck: 0, edge: -3.2, ground: -0.115, tilt: 0.48, bank: -28.185 });
+const indoor = Object.freeze({ deck: 0.16, edge: -2.75, ground: -0.105, tilt: 0, bank: -28.17 });
+export const HONZA = 2;
+export const survey = mode => mode === 'arena' ? indoor : outdoor;
+export function bankDepth(y, mode) {
+  const field = survey(mode);
+  return field.bank - Math.tan(field.tilt) * (y - CENTRE_HEIGHT);
+}
