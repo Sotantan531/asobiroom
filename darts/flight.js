@@ -24,7 +24,9 @@ function dartMesh(spec) {
         faces.push({
           verts: [point(r, s, i), point(r, s, i + 1), point(q, t, i + 1), point(q, t, i)],
           base,
-          shade: 0.68 + 0.33 * Math.cos((i * 2 * Math.PI) / slices + 1) + 0.34 * (i === 12 || i === 4),
+          normal: ((i + .5) * 2 * Math.PI) / slices,
+          metal: base === spec.barrelColor,
+          shade: 1,
         });
       }
   }
@@ -124,12 +126,12 @@ function dartMesh(spec) {
       stripes,
       verts: shape.map(([s, r]) => [Math.cos(a) * r, Math.sin(a) * r, s]),
       base: spec.flightColor,
-      shade: [0.87, 1.12, 0.57, 1][i],
+      shade: [0.64, 1.4, 0.48, 1.07][i],
     });
     // A foil chevron follows the profile on each of the four fins.
     const scale = spec.flight === 'スリム' ? 0.44 : 0.72;
     for (const [base, delta] of [
-      ['#fff3d9', 0],
+      ['#d5efff', 0],
       ['#182a3a', 2.3],
     ]) {
       const band = [
@@ -162,10 +164,22 @@ function dartMesh(spec) {
       .slice(1)
       .match(/../g)
       .map((c) => clamp(Math.round(parseInt(c, 16) * face.shade), 0, 255));
-    return { ids, color: 'rgb(' + color.join(',') + ')', z: 0, stripes: face.stripes?.map(pack) };
+    // Quantized highlights keep the metal and resin responsive to roll
+    // without allocating new colour strings on every animation frame.
+    let ramp;
+    if (face.normal !== undefined) {
+      ramp = Array.from({length:32}, (_, i) => {
+        const t = i / 31;
+        const reflection = Math.pow(t, face.metal ? 10 : 18);
+        const gain = .34 + t * .63;
+        const rgb = color.map(v => Math.min(255, Math.round(v * gain + reflection * (face.metal ? 120 : 68))));
+        return 'rgb(' + rgb.join(',') + ')';
+      });
+    }
+    return { ids, normal: face.normal, ramp, color: 'rgba(' + color.join(',') + (face.stripes ? ',.86)' : ')'), z: 0, stripes: face.stripes?.map(pack) };
   }
   const surfaces = faces.map(pack);
-  return { vertices, surfaces };
+  return { vertices, surfaces, neck: 53 + offset };
 }
 let playerMesh = dartMesh(kit);
 const rivalMesh = dartMesh({
@@ -179,7 +193,7 @@ const rivalMesh = dartMesh({
   shaftColor: '#476276',
   tipColor: '#575f65',
 });
-function drawMesh(a, mesh, pos, direction, roll = 0) {
+function drawMesh(a, mesh, pos, direction, roll = 0, view = null, flex = 0) {
   const axis = norm(direction),
     right = norm(cross([0, 1, 0], axis)),
     up = cross(axis, right);
@@ -190,9 +204,16 @@ function drawMesh(a, mesh, pos, direction, roll = 0) {
     const x = v.a * cs - v.b * sn,
       y = v.a * sn + v.b * cs;
     v.z = pos[2] + right[2] * x + up[2] * y - axis[2] * v.s;
-    const k = depth / v.z;
-    v.x = (pos[0] + right[0] * x + up[0] * y - axis[0] * v.s) * k;
-    v.y = (pos[1] + right[1] * x + up[1] * y - axis[1] * v.s) * k;
+
+    // Flex starts behind the grip. The tip and metal barrel stay seated.
+    const bend = Math.max(0, (v.s - mesh.neck) / 60) ** 2 * flex;
+    const wx = bend * 6 + pos[0] + right[0] * x + up[0] * y - axis[0] * v.s;
+    const wy = bend * 9 + pos[1] + right[1] * x + up[1] * y - axis[1] * v.s;
+    if (view) projectPoint(v, wx, wy, depth - v.z, view);
+    else {
+      v.x = wx * depth / v.z;
+      v.y = wy * depth / v.z;
+    }
   }
   for (const f of surfaces) {
     let z = 0;
@@ -202,6 +223,7 @@ function drawMesh(a, mesh, pos, direction, roll = 0) {
   surfaces.sort((a, b) => b.z - a.z);
   a.lineJoin = 'round';
   a.lineWidth = 0.33;
+  const keyLight = roll + 1.98 - (view ? view.sin * .75 : 0);
   function face(f) {
     a.beginPath();
     for (const id of f.ids) {
@@ -209,7 +231,20 @@ function drawMesh(a, mesh, pos, direction, roll = 0) {
       a.lineTo(v.x, v.y);
     }
     a.closePath();
-    a.strokeStyle = a.fillStyle = f.color;
+    let paint = f.color;
+    if (f.ramp) {
+      const diffuse = .5 + .5 * Math.cos(f.normal + keyLight);
+      paint = f.ramp[Math.round(31 * diffuse)];
+    } else if (f.stripes) {
+      const root = vertices[f.ids[0]], rim = vertices[f.ids[2]];
+      paint = a.createLinearGradient(root.x, root.y, rim.x, rim.y);
+      paint.addColorStop(0, '#091537f0');
+      paint.addColorStop(.42, f.color);
+      paint.addColorStop(.86, f.color);
+      paint.addColorStop(1, '#58b6ff91');
+    }
+    a.fillStyle = paint;
+    a.strokeStyle = f.stripes ? '#bcf1ffdb' : paint;
     a.fill();
     a.stroke();
   }
@@ -253,10 +288,18 @@ function atTime(shot, t) {
     direction: [v[0], v[1] + gravity * t, v[2]],
   };
 }
+// Small differences in the resting pitch and roll separate closely
+// grouped flights. Never feed the render pose back into the trajectory.
+function landingPose(direction, index) {
+  const [x, y, z] = direction;
+  return { dir: norm([x / z - [0.265, 0.13, 0.34][index % 3],
+    y / z + [0.13, 0.255, 0.015][index % 3], 1]), roll: .43 + index * .78 };
+}
 function launch(start, velocity, seconds, cpuDart) {
   busy = true;
   flight = { start, velocity, seconds, cpuDart, began: flightClock.performance.now(), mesh: cpuDart ? rivalMesh : playerMesh };
   flight.last = atTime(flight, seconds);
+  flight.pose = landingPose(flight.last.direction, stuck.length);
   const landed = hit(flight.last.pos[0], flight.last.pos[1]);
   // Stretch only the final 18% of a premium throw. Every frame still
   // samples the same parabola and the exact endpoint at the same mass.
@@ -271,10 +314,10 @@ function stepFlight(a, now) {
     normal = seconds * 1000;
   const u = dt <= normal * 0.82 ? dt / normal : 0.82 + (0.18 * (dt - normal * 0.82)) / (normal * 0.18 + stretch);
   if (dt >= normal + stretch) {
-    const { pos, direction } = shot.last;
+    const { pos } = shot.last;
     flight = null;
     if (Math.hypot(pos[0], pos[1]) < 204) {
-      stuck.push({ x: pos[0], y: pos[1], dir: direction, roll: 0.15, mesh, moving: true, began: now });
+      stuck.push({ x: pos[0], y: pos[1], ...shot.pose, mesh, moving: true, began: now });
     }
     busy = false;
     play(pos[0], pos[1]);
@@ -303,7 +346,14 @@ function stepFlight(a, now) {
     }
     a.restore();
   }
-  drawMesh(a, mesh, pos, direction, 0.15 * u);
+  const settle = u * u * (3 - 2 * u);
+  const tangent = norm(direction);
+  const flutter = motionOK() ? Math.sin(u * 16) * (1 - u) * u : 0;
+  const axis = tangent.map((v, i) => {
+    const release = cpuDart ? v : v + (gripAxis[i] - v) * (1 - u) ** 6;
+    return release + (shot.pose.dir[i] - release) * settle;
+  });
+  drawMesh(a, mesh, pos, axis, shot.pose.roll * u + flutter * .45, 0, flutter);
 }
 function swipeFlight(start, vx, vy) {
   const speed = Math.hypot(vx, vy);
@@ -359,6 +409,7 @@ function paintHold(a, now) {
   const p = gesture ? gesture.samples.at(-1) : keyboard;
   // Let the meter settle if the finger stops. Project a stationary release
   // for the meter only, leaving the recorded input stream untouched.
+  // Input timestamps and RAF use the shared pause-adjusted clock.
   let speed = charging ? keySpeed(now - charging.at) : 0;
   if (gesture) {
     const held = now - p.t;
@@ -372,6 +423,17 @@ function paintHold(a, now) {
   a.save();
   if (gesture || charging) {
     drawMesh(a, playerMesh, hold(p), gripAxis);
+    // A fixed release mark and centreline stay visible beyond the fingertip.
+    a.save();
+    a.translate(p.x, p.y);
+    a.strokeStyle = '#fafcff';
+    a.lineWidth = 1.45;
+    a.setLineDash([4, 3]);
+    a.beginPath();
+    a.moveTo(0, -32);
+    a.lineTo(0, -66);
+    a.stroke();
+    a.restore();
     a.strokeStyle = speed < 0.45 ? '#ffe6d2' : '#55ffd2';
     a.lineWidth = 2.6;
     a.beginPath();
@@ -394,7 +456,7 @@ function boardPoint(e, rect) {
   return {
     x: (e.clientX - rect.x - fieldWidth / 2) / unit,
     y: (e.clientY - rect.y - fieldHeight / 2) / unit,
-    t: e.timeStamp,
+    t: flightClock.stamp?.(e.timeStamp) ?? e.timeStamp,
   };
 }
 function addSample(e) {
@@ -421,7 +483,6 @@ function beginThrow() {
   document.body.classList.add('aiming');
   clearLights();
   unlockSound();
-  impactMotion?.cancel();
   effect = null;
   $('burst').hidden = true;
   $('swipeHint').textContent = '払うように離すと投球';
@@ -491,6 +552,11 @@ function installThrow() {
     const d = e.shiftKey ? 2 : 9;
     keyboard.shown = true;
     if (move) {
+      if (effect) {
+        clearLights();
+        effect = null;
+        $('burst').hidden = true;
+      }
       document.body.classList.add('aiming');
       keyboard.x = clamp(keyboard.x + d * move[0], -196, 196);
       keyboard.y = clamp(keyboard.y + d * move[1], -196, 196);

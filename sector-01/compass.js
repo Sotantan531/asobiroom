@@ -6,7 +6,7 @@ import {
   walls,
   mapScale,
   relativeSound,
-} from './layout.js?v=20261220';
+} from './layout.js?v=20261223garden';
 // Heading-up, player-centred local radar. Positive world Z is forward at yaw zero.
 const miniSize = 280,
   miniCenter = 140,

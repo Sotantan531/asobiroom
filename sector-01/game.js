@@ -1,17 +1,17 @@
 const playClock = globalThis.AsobiRoom?.clock ?? globalThis;
-import { expedition, ticker } from './simulation.js?v=20261220';
-import { prepareVision } from './vision.js?v=20261220';
-import { gate } from './layout.js?v=20261220';
-import { lens, scenery, coverFrame, scareFrame, playFrame } from './scene.js?v=20261220';
-import { stone } from './stone.js?v=20261220';
-import { webgl } from './webgl.js?v=20261220';
-import { software } from './software.js?v=20261220';
-import { feedback } from './feedback.js?v=20261220';
-import { soundscape } from './audio.js?v=20261220room';
-import { bindings } from './input.js?v=20261220';
-import { interfaceForGarden, panels } from './hud.js?v=20261220';
-import { controls, prefs, reduced, refreshSettings, saveBest } from './settings.js?v=20261220';
-import { inspector } from './inspector.js?v=20261220';
+import { expedition, ticker } from './simulation.js?v=20261223garden';
+import { prepareVision } from './vision.js?v=20261223garden';
+import { gate } from './layout.js?v=20261223garden';
+import { lens, scenery, coverFrame, scareFrame, playFrame } from './scene.js?v=20261223garden';
+import { stone } from './stone.js?v=20261223garden';
+import { webgl } from './webgl.js?v=20261223garden';
+import { software } from './software.js?v=20261223garden';
+import { feedback } from './feedback.js?v=20261223garden';
+import { soundscape } from './audio.js?v=20261223garden';
+import { bindings } from './input.js?v=20261223garden';
+import { interfaceForGarden, panels } from './hud.js?v=20261223garden';
+import { controls, prefs, reduced, refreshSettings, saveBest } from './settings.js?v=20261223garden';
+import { inspector } from './inspector.js?v=20261223garden';
 
 const $ = (s) => document.querySelector(s);
 const menu = $('#menu'),
@@ -115,7 +115,7 @@ function event(kind, data, g) {
     return;
   }
   const slot = hud.event(kind, g);
-  if (kind === 'seal' || kind === 'freeze' || kind === 'scan' || kind === 'picked') {
+  if (kind === 'seal' || kind === 'scan' || kind === 'picked') {
     fx.add(kind, data, g, lens(playFrame(g), aspect), slot);
   }
 }

@@ -114,6 +114,10 @@ function finishPause() {
   return true;
 }
 function closeTurn(fn, ms) {
+  if (stuck.length && motionOK()) {
+    reviewAt = arenaClock.performance.now() + (ms > 1500 ? 530 : 245);
+    requestDraw();
+  }
   busy = true;
   schedule(fn, ms);
   hint();
@@ -186,8 +190,8 @@ function hint() {
         : aiTurn()
           ? 'CPUが投球中'
           : matchMedia('(pointer:coarse)').matches
-            ? '狙う方向へ素早くスワイプ'
-            : 'ドラッグで投球 · 矢印＋Spaceも可';
+            ? '下から上に短くスワイプ'
+            : '上へ素早くドラッグ · 矢印＋Space';
   $('swipeHint').textContent = s;
 }
 function ruleHint() {
@@ -230,7 +234,7 @@ function render() {
     (over ? 'ゲーム終了' : current + 'の番') +
     (mode === 'cc' ? ' · 狙い ' + target : mode === 'jack' ? ' · ポット ' + pot : '');
   const length = mode === 'balloon' ? 1 : 3;
-  $('ammo').textContent = darts.length + ' / ' + length;
+  $('ammo').textContent = '残り' + Math.max(0, length - darts.length) + '投';
   $('scores').innerHTML = scores
     .slice(0, solo() ? 1 : 2)
     .map((v, p) => {
@@ -335,9 +339,9 @@ function reviewPlot(shooter) {
       n +
       '</text>';
   });
-  picture += circle(boardSize.bull, paint.green) + circle(boardSize.innerBull, paint.red);
+  picture += circle(boardSize.bull, paint.outer || paint.green) + circle(boardSize.innerBull, paint.inner || paint.red);
   for (const { x, y } of group) {
-    if (Math.hypot(x, y) > 170) continue;
+    if (Math.hypot(x, y) > boardSize.edge) continue;
     picture += '<circle cx="' + x + '" cy="' + y + '" r="6" fill="#fff8a3" stroke="#180e10" stroke-width="2.3"/>';
   }
   host.innerHTML = picture;
@@ -502,7 +506,7 @@ function play(x, y) {
     label += ' +' + gain;
   }
   h.bust = bust;
-  presentHit(x, y, h, bust, win);
+  presentHit(x, y, h, bust, win && is01());
   const turnDone = win || bust || darts.length === 3;
   const earned = is01() ? startScore - scores[player] : scores[player] - startScore;
   const award =
@@ -559,7 +563,7 @@ $('settings').onclick = () => {
   setup();
 };
 const guide = [
-  '狙いたい方向に素早く払って離すと投球。離す直前の動きが遅いとキャンセルされ、残りの矢は減りません。離した位置から、速く払うほどその方向へ遠く飛びます。指に沿って矢を構え、指を離す瞬間の速さと角度で投げ分けます。01では上がれる手順の次の得点エリアが水色に光ります。PCはドラッグのほか、矢印で離す位置を調整してスペースを押し、強さを決めて離すと上向きに投げられます。',
+  '狙いたい方向に素早く払って離すと投球。離す直前の動きが遅いとキャンセルされ、残りの矢は減りません。離した位置から、速く払うほどその方向へ遠く飛びます。目安は盤の下半分から真上へ、ゲージの白線付近で離します。矢印キーはShiftと一緒に押すと微調整できます。01では上がれる手順の次の得点エリアが水色に光ります。PCはドラッグのほか、矢印で離す位置を調整してスペースを押し、強さを決めて離すと上向きに投げられます。',
   '<b>01</b>　残りをぴったり0点にすると勝利。超えるとバーストし、そのターンの開始点に戻ります。ルール・ハンデで上がり方とブルの配点を変更できます。ダブルアウトはダブルかインブル、マスターアウトはダブル・トリプル・ブルで上がれます。',
   '<b>CRICKET</b>　15〜20とブルを各3マーク。相手が閉じるまで超過マークで加点。P1の陣地はオレンジ、P2の陣地は青。両者が3マークすると消灯します。全て閉じ、同点以上なら勝利。',
   '<b>COUNT-UP</b>　8ラウンドの合計点を競います。クリケット版は20から15、ブルの順に狙い、最終回は全対象が有効です。',
@@ -618,7 +622,7 @@ function onlineText(t) {
 }
 // In an online match the Worker owns the scores, checkout, leg length and
 // turn. A poll can arrive between two throws and may skip an animation.
-let localRules;
+let localRules, lastRoomSeq = -1;
 function connect() {
   return new window.AsobiOnline('darts', {
     menu(open) {
@@ -626,6 +630,7 @@ function connect() {
       else resumeGame();
     },
     start(s) {
+      lastRoomSeq = -1;
       localRules = rules;
       closeModal();
       rules = {
@@ -650,7 +655,10 @@ function connect() {
       const newShot = last && last.id !== onlineLast;
       // Awards are cosmetic. Require a complete consecutive turn from
       // this client or the authoritative state, never infer missing hits.
-      const previous = last?.player === player && online.seq === onlineLast + 1 ? darts : [];
+      const consecutive = last?.player === player && online.seq === lastRoomSeq + 1;
+      const previous = consecutive ? darts : [];
+      const priorMarks = marks;
+      lastRoomSeq = online.seq;
       mode = s.options.mode;
       player = s.turn;
       scores = [...d.scores];
@@ -664,6 +672,14 @@ function connect() {
       if (newShot) {
         onlineLast = last.id;
         const h = hit(last.x, last.y);
+        if (consecutive && cricket()) {
+          // A triple can close a target. WHITE HORSE needs its state before the hit.
+          h.available = priorMarks[0][h.n] !== 3 || priorMarks[1][h.n] !== 3;
+          if (last.player === s.turn) {
+            previous.forEach((old, i) => { if (darts[i]) darts[i].available = old.available; });
+            if (darts.length) darts.at(-1).available = h.available;
+          }
+        }
         const label = h.label + (last.bust ? ' · BUST' : '');
         const group = last.player === s.turn ? darts : [...previous, h];
         const award =
@@ -687,7 +703,7 @@ function connect() {
           endedTurn ? '終' : d.count,
         );
         $('flash').textContent = label;
-        presentHit(last.x, last.y, h, last.bust, over && s.winner === last.player);
+        presentHit(last.x, last.y, h, last.bust, over && is01() && scores[last.player] === 0);
         if (award && !over && !paused()) celebrate(award);
       }
       syncPins(d.hits || [], s.turn !== online.seat);

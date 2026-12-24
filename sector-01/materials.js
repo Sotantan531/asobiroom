@@ -9,8 +9,8 @@ import {
   outerHeight,
   propWalls,
   gardenProps,
-} from './layout.js?v=20261220';
-import { rng, TAU } from './metalwork.js?v=20261220';
+} from './layout.js?v=20261223garden';
+import { rng, TAU } from './metalwork.js?v=20261223garden';
 
 const clamp = (x) => Math.max(0, Math.min(1, x)),
   mix = (a, b, t) => a + (b - a) * t;
@@ -21,57 +21,79 @@ function hash(x, y, s) {
   v = Math.imul(v ^ (v >>> 13), 1274126177);
   return ((v ^ (v >>> 16)) >>> 0) / 4294967296;
 }
-function noise(u, v, n, s) {
-  const x = u * n,
-    y = v * n,
-    i = Math.floor(x),
-    j = Math.floor(y),
-    dx = x - i,
-    dy = y - j,
-    a = dx * dx * (3 - 2 * dx),
-    b = dy * dy * (3 - 2 * dy),
-    k = wrap(i, n),
-    l = wrap(j, n),
-    K = (k + 1) % n,
-    L = (l + 1) % n;
-  return mix(mix(hash(k, l, s), hash(K, l, s), a), mix(hash(k, L, s), hash(K, L, s), a), b);
+// Material generators scan a single [0,1) tile. Cache the corners of each
+// lattice, including its wrapped edge, instead of hashing four per texel.
+function noise(n, seed) {
+  const stride = n + 1;
+  const grid = new Float64Array(stride * stride);
+  for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) grid[j * stride + i] = hash(i % n, j % n, seed);
+  return (u, v) => {
+    const x = u * n,
+      y = v * n,
+      i = Math.floor(x),
+      j = Math.floor(y),
+      dx = x - i,
+      dy = y - j,
+      a = dx * dx * (3 - 2 * dx),
+      b = dy * dy * (3 - 2 * dy),
+      p = j * stride + i,
+      q = p + stride;
+    return mix(mix(grid[p], grid[p + 1], a), mix(grid[q], grid[q + 1], a), b);
+  };
 }
-function crack(u, v, n) {
-  const x = u * n,
-    y = v * n,
-    i = Math.floor(x),
-    j = Math.floor(y);
-  let d = Infinity,
-    d2 = Infinity;
-  for (let dy = -1; dy <= 1; dy++)
-    for (let dx = -1; dx <= 1; dx++) {
-      const a = i + dx,
-        b = j + dy,
-        aa = wrap(a, n),
-        bb = wrap(b, n),
-        px = x - a - 0.15 - 0.7 * hash(aa, bb, 31),
-        py = y - b - 0.15 - 0.7 * hash(aa, bb, 32),
-        q = px * px + py * py;
-      if (q < d) {
-        d2 = d;
-        d = q;
-      } else if (q < d2) d2 = q;
+function fractures(n) {
+  // The displacement below may move a point one cell beyond the tile.
+  // Include a one-cell halo around that range for the 3 by 3 search.
+  const stride = n + 3;
+  const jitter = new Float64Array(stride * stride * 2);
+  for (let j = 0; j < stride; j++)
+    for (let i = 0; i < stride; i++) {
+      const x = wrap(i - 1, n),
+        y = wrap(j - 1, n),
+        k = (j * stride + i) * 2;
+      jitter[k] = 0.7 * hash(x, y, 31);
+      jitter[k + 1] = 0.7 * hash(x, y, 32);
     }
-  return Math.sqrt(d2) - Math.sqrt(d);
+  return (u, v) => {
+    const x = u * n,
+      y = v * n,
+      i = Math.floor(x),
+      j = Math.floor(y);
+    let d = Infinity,
+      d2 = Infinity;
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dx = -1; dx <= 1; dx++) {
+        const a = i + dx,
+          b = j + dy,
+          k = ((b + 1) * stride + a + 1) * 2,
+          px = x - a - 0.15 - jitter[k],
+          py = y - b - 0.15 - jitter[k + 1],
+          q = px * px + py * py;
+        if (q < d) {
+          d2 = d;
+          d = q;
+        } else if (q < d2) d2 = q;
+      }
+    return Math.sqrt(d2) - Math.sqrt(d);
+  };
 }
 
 function minerals(size) {
   const bytes = new Uint8Array(size * size * 4);
+  const base = noise(5, 4),
+    fleck = noise(23, 8),
+    pore = noise(67, 12),
+    crack = fractures(7);
   for (let y = 0; y < size; y++)
     for (let x = 0; x < size; x++) {
       const k = (y * size + x) * 4,
         u = x / size,
         v = y / size;
       const g = hash(x, y, 11),
-        b = noise(u, v, 5, 4),
-        f = noise(u, v, 23, 8),
-        p = noise(u, v, 67, 12);
-      const d = crack(u + 0.057 * f + 0.017 * p, v + 0.053 * b + 0.041 * f, 7);
+        b = base(u, v),
+        f = fleck(u, v),
+        p = pore(u, v);
+      const d = crack(u + 0.057 * f + 0.017 * p, v + 0.053 * b + 0.041 * f);
       const fault = clamp((0.032 - d) * 36) * clamp((b + f * 0.43 - 0.42) * 3.2);
       const pit = clamp((0.18 - p) * 8) * clamp((g - 0.1) * 2);
       bytes[k] = byte(0.55 * b + 0.28 * f + 0.17 * p);
@@ -119,11 +141,14 @@ function leaves(size) {
         const rim = clamp((Math.abs(f) - 0.78) * 5),
           vein = clamp(1 - Math.abs(v) * 12) * (1 - t);
         const g =
-          tilt * (0.53 + 0.49 * t + v * 0.242 + vein * 0.55 + rim * 0.082 + 0.08 * sn + 0.052 * hash(i, j, 1));
+          tilt *
+          (0.53 + 0.49 * t + v * 0.242 + vein * 0.55 + rim * 0.082 + 0.08 * sn + 0.052 * hash(i, j, 1));
         bytes[k] = byte((0.13 + 0.21 * tone) * g);
         bytes[k + 1] = byte((0.31 + 0.29 * tone) * g);
         bytes[k + 2] = byte((0.184 + 0.034 * tone) * g);
-        bytes[k + 3] = byte(dew && Math.hypot(v - 0.16, (t - 0.7) * 4) < 0.17 ? 1 : Math.abs(f) * 0.2 + 0.11 * t);
+        bytes[k + 3] = byte(
+          dew && Math.hypot(v - 0.16, (t - 0.7) * 4) < 0.17 ? 1 : Math.abs(f) * 0.2 + 0.11 * t,
+        );
       }
   }
   for (let i = 0; i < 920; i++) {
@@ -150,6 +175,9 @@ function leaves(size) {
 // Staggered slate blocks with bevelled mortar, worn corners and mineral
 // variation. Pack the height derivatives into BA for wet highlights.
 function paving(size) {
+  const wear = noise(37, 5),
+    fine = noise(112, 9),
+    stain = noise(6, 12);
   const bytes = new Uint8Array(size * size * 4),
     height = new Float32Array(size * size);
   for (let y = 0; y < size; y++)
@@ -158,9 +186,9 @@ function paving(size) {
         v = y / size,
         j = y * size + x,
         k = 4 * j;
-      const mark = noise(u, v, 37, 5),
-        tiny = noise(u, v, 112, 9),
-        macro = noise(u, v, 6, 12),
+      const mark = wear(u, v),
+        tiny = fine(u, v),
+        macro = stain(u, v),
         grain = hash(x, y, 3);
       const q = v * 10 + (mark - 0.5) * 0.045,
         row = Math.floor(q),
@@ -191,16 +219,90 @@ function paving(size) {
 // Bake the same four height slices as the original maze. The moon vector
 // is (-.38, .62, .79). With a fixed ray both slab intervals can be inlined.
 const fieldSize = 512;
-function fields(lamps) {
+
+// Orthographically project each architectural face once toward the floor.
+// The other height slices are translated projections, clipped by the
+// interpolated height of the triangle. This keeps archways and windows
+// open to the moon, with no per-frame shadow pass or extra sampler.
+function castStonework(shade, chunks, sx, sz) {
+  const n = fieldSize;
+  const dx = 0.38 / 0.62,
+    dz = -0.79 / 0.62;
+  const planes = [0.02, 0.58, 1.16, 1.74];
+  const shiftX = planes.map((y) => (-dx * y) / sx),
+    shiftZ = planes.map((y) => (-dz * y) / sz);
+  let uv = new Float32Array(0);
+  for (const {
+    mesh: { vertices: v, index },
+  } of chunks) {
+    const size = v.length / 7;
+    if (uv.length < size * 3) uv = new Float32Array(size * 3);
+    for (let j = 0; j < size; j++) {
+      const h = v[j * 7 + 1];
+      uv[j * 3] = (v[j * 7] + h * dx) / sx - 0.5;
+      uv[j * 3 + 1] = (v[j * 7 + 2] + h * dz) / sz - 0.5;
+      uv[j * 3 + 2] = h;
+    }
+    for (let j = 0; j < index.length; j += 3) {
+      const a = index[j] * 3,
+        b = index[j + 1] * 3,
+        c = index[j + 2] * 3;
+      const x = uv[a],
+        z = uv[a + 1],
+        h = uv[a + 2];
+      const bx = uv[b] - x,
+        bz = uv[b + 1] - z,
+        bh = uv[b + 2] - h;
+      const cx = uv[c] - x,
+        cz = uv[c + 1] - z,
+        ch = uv[c + 2] - h;
+      const det = bx * cz - cx * bz;
+      if (Math.abs(det) < 1e-5) continue;
+      const left = Math.min(0, bx, cx),
+        right = Math.max(0, bx, cx);
+      const bottom = Math.min(0, bz, cz),
+        top = Math.max(0, bz, cz);
+      const maxH = h + Math.max(0, bh, ch);
+      const du = cz / det,
+        dv = -bz / det;
+      for (let k = 0; k < planes.length && planes[k] < maxH; k++) {
+        const X = x + shiftX[k],
+          Z = z + shiftZ[k];
+        const i0 = Math.max(0, Math.ceil(X + left)),
+          i1 = Math.min(n - 1, Math.floor(X + right));
+        const j0 = Math.max(0, Math.ceil(Z + bottom)),
+          j1 = Math.min(n - 1, Math.floor(Z + top));
+        for (let t = j0; t <= j1; t++) {
+          let u = (i0 - X) * du - ((t - Z) * cx) / det,
+            w = (i0 - X) * dv + ((t - Z) * bx) / det;
+          for (let i = i0; i <= i1; i++, u += du, w += dv) {
+            if (u >= 0 && w >= 0 && u + w <= 1 && h + u * bh + w * ch > planes[k])
+              shade[(t * n + i) * 4 + k] = 0;
+          }
+        }
+      }
+    }
+  }
+}
+
+function fields(lamps, stonework) {
   const n = fieldSize,
     sx = gardenSize / n,
     sz = gardenDepth / n;
   const shade = new Uint8Array(n * n * 4).fill(255),
     light = new Uint8Array(n * n * 4);
-  const obstacles = walls.map((rect, i) => ({ rect, h: i < originalHedges.length ? hedgeHeight : outerHeight }));
-  gardenProps.forEach((p, i) =>
-    obstacles.push({ rect: propWalls[i], h: p.kind === 'bench' ? 0.435 : p.kind === 'fountain' ? 1.01 : 0.71 }),
-  );
+  const obstacles = walls.map((rect, i) => ({
+    rect,
+    h: i < originalHedges.length ? hedgeHeight : outerHeight,
+  }));
+  // The mesh pass already casts the tall posts and monuments. Keep
+  // their exact ground footprints for the contact / moss channel below.
+  const heights = { bench: 0.435, fountain: 1.01, plinth: 0.71, pier: 2.36, obelisk: 2.65, tomb: 0.87 };
+  gardenProps.forEach((p, i) => {
+    const castMesh = stonework && ['pier', 'obelisk', 'tomb'].includes(p.kind);
+    obstacles.push({ rect: propWalls[i], h: castMesh ? 0 : heights[p.kind] });
+  });
+  if (stonework) castStonework(shade, stonework, sx, sz);
   for (const {
     rect: [a, b, c, d],
     h,
@@ -224,7 +326,11 @@ function fields(lamps) {
         }
       }
     }
-    for (let j = Math.max(0, Math.floor((b - 0.68) / sz)); j <= Math.min(n - 1, Math.ceil((d + 0.68) / sz)); j++) {
+    for (
+      let j = Math.max(0, Math.floor((b - 0.68) / sz));
+      j <= Math.min(n - 1, Math.ceil((d + 0.68) / sz));
+      j++
+    ) {
       const z = (j + 0.5) * sz;
       for (
         let i = Math.max(0, Math.floor((a - 0.68) / sx));
@@ -247,16 +353,19 @@ function fields(lamps) {
           z = (j + 0.5) * sz - lamp.z,
           k = (j * n + i) * 4;
         const f = byte((1 - clamp(Math.hypot(x, z) / 3.4)) ** 1.8);
-        if (f <= light[k]) continue;
-        light[k] = f;
-        light[k + 2] = byte(0.5 - x / 7);
-        light[k + 3] = byte(0.5 - z / 7);
+        if (!f) continue;
+        // Where two sconces face one another, a sudden change of dominant
+        // light would draw a bright line down the centre of metal surfaces.
+        const t = f ** 3 / (f ** 3 + light[k] ** 3);
+        light[k] = Math.max(f, light[k]);
+        light[k + 2] = Math.round(mix(light[k + 2], byte(0.5 - x / 7), t));
+        light[k + 3] = Math.round(mix(light[k + 3], byte(0.5 - z / 7), t));
       }
   }
   return { shade, light };
 }
-export function materials(lamps) {
-  const { shade, light } = fields(lamps);
+export function materials(lamps, stonework) {
+  const { shade, light } = fields(lamps, stonework);
   return {
     mineral: { size: 256, data: minerals(256) },
     leaves: { size: 512, data: leaves(512) },

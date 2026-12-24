@@ -1,8 +1,7 @@
-// The launch, board hit and the award each have a separate transient.
-// A single master handles mute, including notes scheduled for later.
+// Local gain sits between the shared effects/music buses and the shared master.
 let audioContext,
   master,
-  air,
+  effectsBus,
   musicLoop = null,
   quiet = false;
 const voices = new Set();
@@ -25,11 +24,17 @@ function unlockSound() {
       const ac = (audioContext = new Context());
       master = ac.createGain();
       master.gain.value = kit.volume;
-      master.connect((globalThis.AsobiRoom?.output(ac, 'master') ?? ac.destination));
-      air = ac.createBuffer(1, Math.round(0.3 * ac.sampleRate), ac.sampleRate);
-      const a = air.getChannelData(0);
-      for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1;
+      master.connect(globalThis.AsobiRoom?.output(ac, 'master') ?? ac.destination);
+      // Catch overlapping hit and award peaks before the shared volume controls.
+      effectsBus = ac.createDynamicsCompressor();
+      effectsBus.threshold.value = -5;
+      effectsBus.knee.value = 4;
+      effectsBus.ratio.value = 12;
+      effectsBus.attack.value = 0.002;
+      effectsBus.release.value = 0.12;
+      effectsBus.connect(globalThis.AsobiRoom?.output(ac, 'effects', master) ?? master);
     }
+    loadImpacts();
     if (audioContext.state !== 'running') audioContext.resume().catch(() => {});
   } catch {}
 }
@@ -42,112 +47,130 @@ function stopAudio() {
   voices.clear();
   musicLoop = null;
 }
-function voice(node, delay, duration, level, filter = null, attack = 0.004) {
-  const t = audioContext.currentTime + delay,
-    gain = audioContext.createGain();
-  gain.gain.setValueAtTime(0.0001, t);
-  gain.gain.exponentialRampToValueAtTime(level, t + attack);
-  gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
-  if (filter) {
-    node.connect(filter);
-    filter.connect(gain);
-  } else node.connect(gain);
-  gain.connect(globalThis.AsobiRoom?.output(audioContext, 'effects', master) ?? master);
-  voices.add(node);
-  node.onended = () => {
-    voices.delete(node);
-    node.disconnect();
-    filter?.disconnect();
+// Non-musical one-shots made for FLIGHTLINE with Sound. Each region
+// includes a short silent guard for MP3 decoder padding.
+let fxBuffer;
+const fxURL = document.currentScript && new URL('audio/arena.mp3?v=1', document.currentScript.src);
+const fxRegions = {
+  hit: [0, 0.304],
+  miss: [0.314, 0.209],
+  throw: [0.533, 0.269],
+  ring: [0.812, 0.404],
+  power: [1.226, 0.963],
+  spark: [2.199, 1.077],
+  bull: [3.286, 1.017],
+  center: [4.313, 1.39],
+  crowd: [5.713, 2.041],
+};
+// Prefetch without opening a Web Audio context. Decode on the first gesture.
+function getImpacts() {
+  return fetch(fxURL)
+    .then((response) => response.ok ? response.arrayBuffer() : null)
+    .catch(() => null);
+}
+let fxBytes = fxURL && !quiet && kit.volume ? getImpacts() : null;
+let fxLoading;
+function loadImpacts() {
+  if (fxLoading || fxBuffer) return;
+  fxLoading = (fxBytes ?? getImpacts())
+    .then((bytes) => bytes && audioContext.decodeAudioData(bytes))
+    .then((data) => { fxBuffer = data; })
+    .catch(() => { /* Leave play responsive when audio is unavailable. */ })
+    .finally(() => { fxLoading = fxBytes = null; });
+}
+function playEffect(key, level, speed = 1, delay = 0) {
+  if (!canHear() || !fxBuffer) return;
+  const [start, length] = fxRegions[key];
+  const src = audioContext.createBufferSource();
+  const gain = audioContext.createGain();
+  src.buffer = fxBuffer;
+  src.playbackRate.value = speed;
+  gain.gain.value = level;
+  src.connect(gain);
+  gain.connect(effectsBus);
+  voices.add(src);
+  src.onended = () => {
+    voices.delete(src);
+    src.disconnect();
     gain.disconnect();
   };
-  node.start(t);
-  node.stop(t + duration + 0.015);
+  src.start(audioContext.currentTime + delay, start, length);
 }
 function canHear() {
   return master && !quiet && kit.volume && !document.hidden && voices.size < 48;
 }
-function note(freq, end, delay, duration, type, level) {
-  if (!canHear()) return;
-  const o = audioContext.createOscillator(),
-    t = audioContext.currentTime + delay;
-  o.type = type;
-  o.frequency.setValueAtTime(freq, t);
-  o.frequency.exponentialRampToValueAtTime(end, t + duration);
-  voice(o, delay, duration, level);
-}
-function noise(from, to, time, amp, attack) {
-  if (!canHear()) return;
-  const o = audioContext.createBufferSource(),
-    f = audioContext.createBiquadFilter();
-  const t = audioContext.currentTime;
-  o.buffer = air;
-  f.type = 'bandpass';
-  f.Q.value = 1.15;
-  f.frequency.setValueAtTime(from, t);
-  f.frequency.exponentialRampToValueAtTime(to, t + time);
-  voice(o, 0, time, amp, f, attack);
-}
 function launchSound(cpu) {
   if (!paused()) startMusic();
-  noise(cpu ? 850 : 1400, 4100, cpu ? 0.224 : 0.18, 0.215, 0.048);
-  note(340, 970, 0, 0.14, 'sine', 0.041);
+  playEffect('throw', cpu ? 0.14 : 0.21, cpu ? 0.93 : 1);
 }
-function impactSound(h, bust) {
-  noise(h.n ? 3800 : 1200, 150, 0.079, 0.5, 0.001);
-  note(h.n ? 262 : 153, 82, 0, 0.09, 'triangle', 0.41);
-  note(h.n ? 812 : 298, 219, 0.001, 0.05, 'sine', 0.23);
+function impactSound(h, bust, win) {
+  if (!h.n) playEffect('miss', 0.58, 0.74);
+  else playEffect('hit', h.n === 25 ? 0.46 : 0.63, h.m === 3 ? 1.06 : 1);
   if (bust) {
-    note(220, 110, 0.044, 0.245, 'triangle', 0.22);
-    note(164, 82, 0.15, 0.24, 'triangle', 0.21);
-    return;
-  }
-  const tones =
-    h.n === 25
-      ? h.m === 2
-        ? [587.33, 880, 1174.66]
-        : [523, 784, 1046]
-      : h.m === 3
-        ? [493.88, 622.25, 739.99]
-        : h.m === 2
-          ? [392, 587.33]
-          : h.n
-            ? [329.63]
-            : [];
-  tones.forEach((f, i) => {
-    note(f, f * 0.999, 0.017 + i * 0.044, 0.242, 'triangle', 0.17);
-    note(f * 2.01, f * 1.99, 0.018 + i * 0.044, 0.126, 'sine', 0.052);
-  });
-  if (h.n === 25) {
-    note(110, 52, 0.028, 0.46, 'sine', 0.41);
-    note(293.66, 293.66, 0.106, 0.46, 'sine', 0.11);
+    playEffect('ring', 0.5, 0.63, 0.04);
+    playEffect('power', 0.35, 0.78, 0.14);
+  } else if (h.n === 25) {
+    // Let the point bite before the bass and electrical discharge arrive.
+    const inner = h.m === 2;
+    playEffect('power', inner ? 0.52 : 0.4, inner ? 0.94 : 1.18, 0.032);
+    playEffect(inner ? 'center' : 'bull', inner ? 0.77 : 0.71, 1, 0.056);
+    if (inner) playEffect('spark', 0.26, 1.04, 0.191);
+  } else if (win) {
+    playEffect('power', 0.5, 1, 0.035);
+    playEffect('spark', 0.52, 0.88, 0.075);
+  } else if (h.m === 3) {
+    playEffect('power', 0.36, 1.48, 0.038);
+    playEffect('bull', 0.42, 1.55, 0.065);
+  } else if (h.m === 2) {
+    playEffect('ring', 0.56, 1.25, 0.018);
+    playEffect('power', 0.25, 1.62, 0.041);
   }
 }
+// [sample, gain, playback rate, delay in seconds]. Keep the initial
+// impact clear, then accent the reveal and let the crowd outlast it.
+const awardLayers = {
+  'HAT TRICK': [
+    ['crowd', 0.61, 1.08, 0.19],
+    ['spark', 0.36, 0.88, 0.39],
+  ],
+  'TON 80': [
+    ['power', 0.6, 0.8, 0.28],
+    ['center', 0.47, 1.28, 0.31],
+    ['crowd', 0.67, 1.03, 0.34],
+  ],
+  'THREE IN THE BLACK': [
+    ['crowd', 0.6, 0.98, 0.21],
+    ['power', 0.55, 0.73, 0.53],
+    ['bull', 0.38, 0.83, 0.57],
+  ],
+  'WHITE HORSE': [
+    ['throw', 0.33, 0.56, 0.18],
+    ['spark', 0.43, 0.76, 0.36],
+    ['crowd', 0.52, 1.14, 0.43],
+  ],
+  'HIGH TON': [
+    ['crowd', 0.4, 1.18, 0.23],
+    ['ring', 0.42, 0.9, 0.27],
+  ],
+  'THREE IN A BED': [
+    ['ring', 0.48, 1.14, 0.23],
+    ['spark', 0.35, 1.18, 0.41],
+  ],
+  'LOW TON': [['bull', 0.35, 1.17, 0.32]],
+  'NICE ONE': [['throw', 0.19, 0.64, 0.28]],
+};
 function awardSound(name) {
-  const root = [392, 440, 349, 466, 294, 415, 523, 587][Object.keys(palette).indexOf(name)] || 440;
-  [0, 4, 7, 12, 16, 19].forEach((n, i) => {
-    const f = root * 2 ** (n / 12);
-    note(f, f, 0.24 + i * 0.095, i === 5 ? 0.48 : 0.16, 'triangle', 0.22);
-  });
-  [0, 3, 6].forEach((i) => note(root / 4, root / 8, 0.22 + i * 0.09, 0.13, 'triangle', 0.32));
-  [0, 4, 7].forEach((n) => note(root * 2 ** (n / 12), root * 2 ** (n / 12), 0.73, 0.48, 'sine', 0.1));
+  for (const layer of awardLayers[name] ?? []) playEffect(...layer);
 }
 function arcadeCue(kind) {
-  const melody = {
-    start: [392, 494, 587, 784],
-    turn: [440, 660],
-    draw: [523, 440, 392],
-    finish: [523, 659, 784, 1047, 988, 1047],
-  }[kind];
-  melody.forEach((f, i) => {
-    const beat = kind === 'finish' ? 0.125 : 0.075,
-      last = i === melody.length - 1;
-    note(f, f, i * beat, last ? 0.35 : 0.1, 'square', 0.075);
-    note(f / 2, f / 2, i * beat, last ? 0.4 : 0.13, 'triangle', 0.24);
-  });
+  if (kind === 'finish') playEffect('crowd', 0.39, 1.05);
+  else if (kind === 'draw') playEffect('ring', 0.28, 0.85);
+  else if (kind === 'start') playEffect('ring', 0.33, 1.15);
+  else playEffect('throw', 0.14, 0.71);
 }
 
 // Optional four-bar backing track. Render once, then loop sample-accurately
-// without a JS metronome. Keep it low behind the impact chords.
+// without a JS metronome. Keep it low behind the impact effects.
 let backing;
 function makeBacking() {
   const rate = 22050,
@@ -206,7 +229,7 @@ function toggleMute() {
   setLevel();
   unlockSound();
   if (!quiet) {
-    note(659, 659, 0, 0.18, 'triangle', 0.19);
+    playEffect('ring', 0.25, 1.17);
     if (countedDartsMatch) startMusic();
   }
 }

@@ -1,4 +1,4 @@
-import { trapSites } from './layout.js?v=20261220';
+import { trapSites } from './layout.js?v=20261223garden';
 // A plate's animation and damage share the same simulation clock.
 const trapPeriod = 8;
 const warningStart = 4.8;

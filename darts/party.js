@@ -1,5 +1,6 @@
 /* Local party rules share the existing flight, scoring screen, sound and turn flow. */
 const BOARD_THEMES = {
+  soft: { name: 'フライトライン / 赤 × 青', red: '#f04255', green: '#3963ed', light: '#fff6de', dark: '#252830', outer: '#ed394d', inner: '#171920' },
   classic: {
     name: 'クラシック / 赤 × ミント',
     red: '#ff6855',
@@ -25,7 +26,7 @@ const BOARD_THEMES = {
   candy: { name: 'キャンディ / 桃 × 藤', red: '#ee84b6', green: '#a99aef', light: '#f8e5f0', dark: '#544768' },
   mono: { name: 'モノクロ / 白 × 灰', red: '#eef1f4', green: '#8e9eae', light: '#c5cdd5', dark: '#28323f' },
 };
-let boardTheme = 'classic';
+let boardTheme = 'soft';
 try {
   const v = localStorage.getItem('fl-board-theme-v1');
   if (BOARD_THEMES[v]) boardTheme = v;
@@ -106,6 +107,7 @@ function partyRender() {
   $('partyBackdrop').hidden = !on;
   $('stage').closest('.arena').classList.toggle('partyArena', on);
   document.querySelectorAll('#board [data-party-owner]').forEach((el) => delete el.dataset.partyOwner);
+  $('partyMarks')?.remove();
   if (!on) return;
   const name = names[mode],
     r = Math.min(7, round - 1),
@@ -182,7 +184,6 @@ function partyRender() {
     '</div>';
   $('partyBackdrop').innerHTML = art;
   // Treasure markers and territory shields sit on the outer single ring, away from the numbers.
-  $('partyMarks')?.remove();
   let icons = '';
   if (mode === 'treasure' || mode === 'territory')
     for (const n of nums) {
@@ -284,10 +285,6 @@ function partyThrow(h, x, y) {
     label += ' / ' + party.message;
   }
   presentHit(x, y, h, loser);
-  if (loser) {
-    note(110, 30, 0, 0.22, 'sawtooth', 0.18);
-    note(360, 70, 0.015, 0.12, 'triangle', 0.1);
-  }
   if (award) celebrate('NICE ONE');
   remember(x, y, h, label, award ? 'NICE ONE' : '');
   $('flash').textContent = party.message;

@@ -1,8 +1,7 @@
-import { clearLine, levels, walls, originalHedges, hedgeHeight, outerHeight } from './layout.js?v=20261220';
-import { TAU } from './metalwork.js?v=20261220';
+import { clearLine, levels, walls, originalHedges, hedgeHeight, outerHeight } from './layout.js?v=20261223garden';
+import { TAU } from './metalwork.js?v=20261223garden';
 
-// Additive light only where the player really sees the object. Chip origins
-// stay in world space while the camera turns; the final seal flies in HUD space.
+// Additive light only where the player really sees the object. The final seal flies in HUD space.
 function light(color) {
   const c = document.createElement('canvas');
   c.width = c.height = 128;
@@ -42,11 +41,33 @@ function visibleLamp(eye, lamp) {
   }
   return true;
 }
+// These halos are composited above the 3D scene. Mask a distant source
+// as it slips behind a figure, or the detector would light its chest.
+// This depth test has no effect on the solid item or on the hunt.
+export function haloVisibility(eye, hunters, s, height) {
+  const dx = s.x - eye[0],
+    dz = s.z - eye[2],
+    span = dx * dx + dz * dz;
+  if (span < 0.0001) return 1;
+  let visibility = 1;
+  for (const actor of hunters) {
+    const x = actor.x - eye[0],
+      z = actor.z - eye[2];
+    const t = (dx * x + dz * z) / span;
+    if (t <= 0 || t >= 1) continue;
+    const y = eye[1] + (height - eye[1]) * t;
+    const up = Math.max(0, y - 1.014);
+    const gap = Math.hypot(x - dx * t, z - dz * t, up);
+    const radius = y > 0.887 ? 0.162 : 0.242;
+    visibility = Math.min(visibility, unit((gap - radius) / (0.037 + 0.077 * t)));
+  }
+  return visibility;
+}
+
 export function feedback(canvas) {
   const g = canvas.getContext('2d');
   const gold = light('#ffab37'),
-    cyan = light('#4af2f2'),
-    pale = light('#c4efff');
+    cyan = light('#4af2f2');
   const events = [];
   let w = 0,
     h = 0,
@@ -68,21 +89,10 @@ export function feedback(canvas) {
     g.drawImage(pic, x - r, y - r, 2 * r, 2 * r);
   }
   function add(kind, data, game, camera, slot) {
+    if (kind !== 'scan' && kind !== 'picked' && kind !== 'seal') return;
     const time = game.clock;
     if (events.length >= 12) events.shift();
-    if (kind === 'freeze') {
-      const particles = Array.from({ length: 21 }, () => ({
-        x: data.x + (Math.random() - 0.5) * 0.334,
-        y: 0.34 + Math.random() * 0.7,
-        z: data.z,
-        vx: (Math.random() - 0.5) * 0.96,
-        vy: Math.random() * 0.89,
-        vz: (Math.random() - 0.5) * 0.55,
-        size: 0.003 + 0.009 * Math.random(),
-        a: TAU * Math.random(),
-      }));
-      events.push({ kind, time, x: data.x, z: data.z, particles });
-    } else if (kind === 'seal') {
+    if (kind === 'seal') {
       const q = camera.project(data.x, 0.43, data.z);
       const x = q && q.x > 0 && q.x < 1 ? q.x : 0.5,
         y = q ? Math.max(0.12, Math.min(0.83, q.y)) : 0.73;
@@ -96,7 +106,7 @@ export function feedback(canvas) {
         dy: (r.top + r.height / 2) / h,
         last: game.unlocked,
       });
-    } else if (kind === 'scan' || kind === 'picked') events.push({ kind, time });
+    } else events.push({ kind, time });
   }
   function ring(x, y, r, color, a, width = 1.7) {
     g.strokeStyle = color;
@@ -105,25 +115,6 @@ export function feedback(canvas) {
     g.beginPath();
     g.arc(x, y, Math.max(0, r), 0, TAU);
     g.stroke();
-  }
-  function chips(event, age, camera, game) {
-    if (!clearLine(game.p, event)) return;
-    for (const s of event.particles) {
-      const t = age - 0.075 * (1 - s.y);
-      if (t < 0) continue;
-      const y = s.y + s.vy * t - 4.9 * t * t;
-      if (y < 0.018) continue;
-      const q = camera.project(s.x + s.vx * t, y, s.z + s.vz * t);
-      if (!q || q.x < -0.04 || q.x > 1.04 || q.y < -0.04 || q.y > 1.04) continue;
-      const size = Math.min(7, (s.size * h) / q.depth);
-      g.save();
-      g.translate(w * q.x, h * q.y);
-      g.rotate(s.a + 9 * t);
-      g.globalAlpha = unit(0.89 - 1.31 * t);
-      g.fillStyle = s.a > 3 ? '#dcf6ff' : '#74bacb';
-      g.fillRect(-size / 2, -size * 0.35, size, size * 0.7);
-      g.restore();
-    }
   }
   function star(x, y, r, alpha) {
     g.save();
@@ -172,9 +163,11 @@ export function feedback(canvas) {
     bloom(e.last ? cyan : gold, x, y, (e.last ? 83 : 51) * (1 + k), 0.79 * (1 - k));
     if (!reduce) ring(x, y, 7 + 39 * k, '#ffd77c', 1 - k);
   }
-  function glow(camera, s, y, pic, amount) {
+  function glow(camera, eye, hunters, s, y, pic, amount) {
     const q = camera.project(s.x, y, s.z);
     if (!q || q.depth < 0.084 || q.x < -0.03 || q.x > 1.03 || q.y < -0.03 || q.y > 1.03) return;
+    amount *= haloVisibility(eye, hunters, s, y);
+    if (amount <= 0) return;
     const r = Math.min(0.29 * h, (h * 0.32) / q.depth);
     bloom(pic, w * q.x, h * q.y, r, amount);
     bloom(pic, w * q.x, h * q.y, r * 0.47, 0.43 * amount);
@@ -191,11 +184,23 @@ export function feedback(canvas) {
         !visibleLamp(eye, lamp)
       )
         continue;
-      glow(camera, lamp, lamp.y, gold, 0.31 + 0.032 * Math.sin(4.1 * time + lamp.z));
+      glow(camera, eye, game.hunters, lamp, lamp.y, gold, 0.31 + 0.032 * Math.sin(4.1 * time + lamp.z));
     }
     for (const s of game.switches) {
-      if (!s.on && Math.hypot(s.x - game.p.x, s.z - game.p.z) < levels[game.level].fog && clearLine(game.p, s)) {
-        glow(camera, s, 0.43 + 0.033 * Math.sin(time * 2.59 + s.x), gold, 0.43 + 0.14 * Math.cos(time * 4 + s.z));
+      if (
+        !s.on &&
+        Math.hypot(s.x - game.p.x, s.z - game.p.z) < levels[game.level].fog &&
+        clearLine(game.p, s)
+      ) {
+        glow(
+          camera,
+          eye,
+          game.hunters,
+          s,
+          0.43 + 0.033 * Math.sin(time * 2.59 + s.x),
+          gold,
+          0.43 + 0.14 * Math.cos(time * 4 + s.z),
+        );
       }
     }
     const d = game.detector;
@@ -204,8 +209,8 @@ export function feedback(canvas) {
       Math.hypot(d.x - game.p.x, d.z - game.p.z) < levels[game.level].fog &&
       clearLine(game.p, d)
     ) {
-      glow(camera, d, 0.375, cyan, 0.43);
-      glow(camera, d, 0.871, cyan, 0.24 + 0.13 * Math.sin(time * 4));
+      glow(camera, eye, game.hunters, d, 0.375, cyan, 0.43);
+      glow(camera, eye, game.hunters, d, 0.871, cyan, 0.24 + 0.13 * Math.sin(time * 4));
     }
     for (let j = events.length - 1; j >= 0; j--) {
       const e = events[j],
@@ -214,12 +219,7 @@ export function feedback(canvas) {
         events.splice(j, 1);
         continue;
       }
-      if (e.kind === 'freeze') {
-        if (!reduce && age < 0.65) {
-          chips(e, age, camera, game);
-          if (age < 0.28 && clearLine(game.p, e)) glow(camera, e, 1 - age * 2.4, pale, (0.28 - age) * 0.89);
-        }
-      } else if (e.kind === 'seal') seal(e, age, reduce);
+      if (e.kind === 'seal') seal(e, age, reduce);
       else if (!reduce && age < 0.61) {
         const t = age / 0.61;
         ring(w * 0.5, h * 0.5, Math.hypot(w, h) * 0.53 * t, '#9dedff', 0.65 - 0.65 * t, 2);

@@ -1,7 +1,7 @@
-import { compass } from './compass.js?v=20261220';
-import { duration, debugRadar, best } from './settings.js?v=20261220';
-import { levels, dashDuration, dashCooldown } from './layout.js?v=20261220';
-import { HZ } from './simulation.js?v=20261220';
+import { compass } from './compass.js?v=20261223garden';
+import { duration, debugRadar, best } from './settings.js?v=20261223garden';
+import { levels, dashDuration, dashCooldown } from './layout.js?v=20261223garden';
+import { HZ } from './simulation.js?v=20261223garden';
 const $ = (s) => document.querySelector(s);
 const text = (el, next) => {
   if (el.textContent !== next) el.textContent = next;

@@ -1,6 +1,6 @@
 // Movable ironwork and pickups. All are rendered by both backends.
-import { Casting, material as M, TAU } from './metalwork.js?v=20261220';
-import { mapScale } from './layout.js?v=20261220';
+import { Casting, material as M, TAU } from './metalwork.js?v=20261223garden';
+import { mapScale } from './layout.js?v=20261223garden';
 
 export const gateZ = 40.9 * mapScale,
   gateHalf = 0.645 * mapScale;

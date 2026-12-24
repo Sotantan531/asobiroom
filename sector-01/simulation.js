@@ -14,10 +14,10 @@ import {
   dashCooldown,
   dashSpeed,
   walkSpeed,
-} from './layout.js?v=20261220';
-import { plates, tickTraps } from './traps.js?v=20261220';
-import { newHunters, createHunt } from './hunt.js?v=20261220';
-import { playCamera } from './vision.js?v=20261220';
+} from './layout.js?v=20261223garden';
+import { plates, tickTraps } from './traps.js?v=20261223garden';
+import { newHunters, createHunt } from './hunt.js?v=20261223garden';
+import { playCamera } from './vision.js?v=20261223garden';
 
 export const HZ = 60,
   DT = 1 / HZ,

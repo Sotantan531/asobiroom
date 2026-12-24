@@ -298,6 +298,9 @@ main {
 #face,
 #partyBackdrop,
 #board,
+#texture,
+#cabinet,
+#shadows,
 #pins,
 #moving {
   position: absolute;
@@ -406,18 +409,48 @@ main {
 #burst.heavy {
   font-size: clamp(19px, 6.4cqmin, 48px);
 }
+/* The ridge catches the light as the award rotates into place. */
 #award {
-  color: var(--shine);
+  top: 76%;
   z-index: 4;
-  font-size: clamp(16px, 7cqmin, 56px);
-  letter-spacing: -0.03em;
-  text-align: center;
-  background: linear-gradient(90deg, #061219e6, #0e151fff, #061219e6);
-  border-width: 0.08em 0;
+  border: 0;
+  padding: .24em .88em .31em;
   border-radius: 0;
-  box-shadow: 0 0 0.66em var(--award);
-  text-shadow: 0.045em 0.046em var(--award);
-  padding: 0.24em 0.58em;
+  font-size: clamp(16px, 8cqmin, 68px);
+  font-weight: 1000;
+  line-height: 1;
+  letter-spacing: -.045em;
+  color: white;
+  text-shadow: 0 .031em 0 var(--shine), 0 .065em 0 var(--award), 0 .11em 0 #020816;
+  background:
+    linear-gradient(117deg, transparent 21%, #ffffff2b 21.5%, transparent 41%),
+    linear-gradient(180deg, white, var(--shine) 3%, var(--award) 6%, #1a324c 7%,
+      #0c1525 50%, #050913 51%, #162136 85%, var(--award) 86%, var(--shine) 89%, #050915 90%);
+  clip-path: polygon(7% 0, 100% 0, 96% 50%, 100% 92%, 93% 100%, 0 100%, 4% 50%, 0 9%);
+}
+#award::before, #award::after {
+  content: '';
+  position: absolute;
+  top: 26%;
+  left: .34em;
+  width: .23em;
+  height: 43%;
+  transform: skew(-19deg);
+  border-inline: .072em solid var(--shine);
+  background: var(--award);
+  box-shadow: 0 0 .22em var(--award);
+}
+#award::after { left: auto; right: .34em }
+#award[data-medal="THREE IN THE BLACK"] { font-size: 6.2cqmin }
+#award[data-medal="THREE IN A BED"] { font-size: 7cqmin }
+#award[data-medal="NICE ONE"] { font-size: 4.6cqmin }
+#burst.heavy {
+  background: linear-gradient(180deg, #213046fa 0%, #071020fa 52%, #050a14fc 53%, #132234);
+  box-shadow: 0 .07em 0 #040a13, 0 .1em 0 var(--hit), 0 .22em .36em #040611aa;
+  border-width: .04em;
+  font-weight: 1000;
+  letter-spacing: -.03em;
+  text-shadow: 0 .055em #000, 0 0 .44em color-mix(in srgb, currentColor 40%, transparent);
 }
 aside {
   min-height: 0;
@@ -772,4 +805,35 @@ aside > * {
   max-width: 66%;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+#stage:not(.inspection) #cabinet { display: none }
+#stage.inspection { background: radial-gradient(ellipse at 35% 20%, #26415b66, #010714a1) }
+#cabinet { pointer-events: none }
+.inspection::before, .inspection::after { opacity: 0 !important }
+.aiming #pins { opacity: .46 }
+.gauge { position: relative }
+.gauge::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 24.62%;
+  width: 2px;
+  background: white;
+  box-shadow: 0 0 0 1px #10233c86;
+}
+#stage:has(#led-SB.struck, #led-DB.struck) .rim.rim-hit .bulbs { animation-delay: .22s }
+
+#texture, #pins, #moving { transform: translateZ(0) }
+@media (min-aspect-ratio: 11/10) and (max-height: 560px) {
+  /* The shared toolbar spans both columns. Reserve its row on the left too. */
+  [data-asobi-room='darts'] .arena { grid-row: 2 }
+}
+#sockets {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 100cqmin;
+  height: 100cqmin;
+  pointer-events: none;
+  transform: translate3d(-50%, -50%, 0);
 }

@@ -187,7 +187,15 @@ form {
   align-items: center;
   padding: calc(var(--y1) + 56px) var(--x2) var(--y2) max(var(--x1), 8vw);
   background:
-    linear-gradient(90deg, #02090ef5 0%, #050e15e6 27%, #050d16a1 39%, #0612225e 49%, #06122218 67%, #07101a23),
+    linear-gradient(
+      90deg,
+      #02090ef5 0%,
+      #050e15e6 27%,
+      #050d16a1 39%,
+      #0612225e 49%,
+      #06122218 67%,
+      #07101a23
+    ),
     linear-gradient(0deg, #01060ce8, #040a125c 24%, transparent 69%);
   overflow: auto;
 }
@@ -1504,13 +1512,13 @@ dialog .primary {
   display: grid;
   gap: 10px;
   pointer-events: auto;
-  background: #07151de0;
+  background: linear-gradient(145deg, #0b1b22ee, #061219f2);
   color: var(--ink);
   border: 1px solid var(--line);
   border-radius: 6px;
   padding: 14px;
   font-size: 13px;
-  max-width: min(260px, 35vw);
+  width: min(284px, 35vw);
 }
 .model-title span {
   font-size: 10px;
@@ -1524,7 +1532,7 @@ dialog .primary {
 #modelViewer a,
 #modelViewer button,
 #modelViewer select {
-  background: #163036;
+  background: #14282c;
   border: 1px solid var(--line);
   border-radius: 3px;
   min-height: 36px;
@@ -1549,6 +1557,16 @@ dialog .primary {
   flex: auto;
   padding: 0 5px;
   font-size: 12px;
+  white-space: nowrap;
+}
+#modelViewer #modelDetail {
+  background: linear-gradient(110deg, #e1bb7c, #f0d3a0);
+  color: #241c12;
+  font-weight: 700;
+}
+#modelViewer input {
+  margin: 0;
+  min-height: 24px;
 }
 #modelViewer p {
   font-size: 11px;
@@ -1595,8 +1613,19 @@ dialog .primary {
   #modelViewer .model-controls,
   #modelViewer .model-title {
     padding: 6px;
-    max-width: min(30vw, 233px);
+    gap: 6px;
+    width: clamp(205px, 31vw, 262px);
     font-size: 12px;
+  }
+  #modelViewer .model-title {
+    width: auto;
+  }
+  #modelViewer .model-actions {
+    gap: 3px;
+  }
+  #modelViewer button {
+    padding-inline: 3px;
+    font-size: 11px;
   }
   #modelViewer h1 {
     font-size: 17px;

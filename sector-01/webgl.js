@@ -1,6 +1,6 @@
-import { sceneVertex, sceneFragment, skyVertex, skyFragment } from './shaders.js?v=20261220';
-import { NEAR, FAR } from './vision.js?v=20261220';
-import { gardenDepth, gardenSize } from './layout.js?v=20261220';
+import { sceneVertex, sceneFragment, skyVertex, skyFragment } from './shaders.js?v=20261223garden';
+import { NEAR, FAR } from './vision.js?v=20261223garden';
+import { gardenDepth, gardenSize } from './layout.js?v=20261223garden';
 
 export function adaptiveScale() {
   let start = 0,
@@ -33,7 +33,11 @@ export function adaptiveScale() {
 }
 
 export function webgl(canvas, scene) {
-  const gl = canvas.getContext('webgl', { alpha: false, antialias: false, powerPreference: 'high-performance' });
+  const gl = canvas.getContext('webgl', {
+    alpha: false,
+    antialias: false,
+    powerPreference: 'high-performance',
+  });
   if (!gl) return null;
   const programs = [],
     textures = [],
@@ -68,7 +72,8 @@ export function webgl(canvas, scene) {
       if (skyBuffer) gl.deleteBuffer(skyBuffer);
       for (const t of textures) gl.deleteTexture(t);
       for (const u of programs) gl.deleteProgram(u);
-      for (const { v, i } of buffers.values()) {
+      for (const { v, i, shade } of buffers.values()) {
+        if (shade) gl.deleteBuffer(shade);
         gl.deleteBuffer(v);
         gl.deleteBuffer(i);
       }
@@ -109,13 +114,14 @@ export function webgl(canvas, scene) {
     u = program(
       sceneVertex,
       sceneFragment,
-      ['pos', 'norm', 'material'],
+      ['pos', 'norm', 'material', 'exposure'],
       common +
-        ' cam origin rot clip extent shadowActor0 shadowActor1 shadowActor2 fogDistance portrait warning arrest',
+        ' cam origin rot clip extent shadowActor0 shadowActor1 shadowActor2 fogDistance portrait warning',
     );
     Object.entries(scene.maps).forEach(([key, t], i) => texture(key, t, u.p, i));
     gl.uniform2f(u.extent, gardenSize, gardenDepth);
     gl.uniform2f(u.clip, (FAR + NEAR) / (FAR - NEAR), (-2 * FAR * NEAR) / (FAR - NEAR));
+    gl.vertexAttrib1f(3, 1);
     gl.enable(gl.DEPTH_TEST);
     gl.enableVertexAttribArray(0);
     gl.clearColor(0.059, 0.124, 0.159, 1);
@@ -127,6 +133,7 @@ export function webgl(canvas, scene) {
     let pair = buffers.get(mesh);
     if (!pair) {
       pair = { v: buffer(gl.ARRAY_BUFFER, mesh.vertices), i: buffer(gl.ELEMENT_ARRAY_BUFFER, mesh.index) };
+      if (mesh.shade) pair.shade = buffer(gl.ARRAY_BUFFER, mesh.shade);
       buffers.set(mesh, pair);
     }
     return pair;
@@ -166,6 +173,11 @@ export function webgl(canvas, scene) {
     groups.push(group);
   }
   function bind(pair, solid) {
+    if (pair.shade) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, pair.shade);
+      gl.enableVertexAttribArray(3);
+      gl.vertexAttribPointer(3, 1, gl.UNSIGNED_BYTE, true, 0, 0);
+    } else gl.disableVertexAttribArray(3);
     if (solid) gl.enable(gl.CULL_FACE);
     else gl.disable(gl.CULL_FACE);
     gl.bindBuffer(gl.ARRAY_BUFFER, pair.v);
@@ -177,7 +189,6 @@ export function webgl(canvas, scene) {
   function flush() {
     gl.uniform2f(u.rot, 0, 1);
     gl.uniform3f(u.origin, 0, 0, 0);
-    gl.uniform1f(u.arrest, 1);
     gl.uniform1f(u.warning, 0);
     for (const group of groups) {
       const { visible, saved, index } = group;
@@ -199,7 +210,7 @@ export function webgl(canvas, scene) {
       visible.length = 0;
     }
   }
-  function draw(mesh, x = 0, y = 0, z = 0, yaw = 0, freeze = 1, warning = 0) {
+  function draw(mesh, x = 0, y = 0, z = 0, yaw = 0, warning = 0) {
     const segment = segments.get(mesh);
     if (segment) {
       segment.group.visible.push(segment.indices);
@@ -208,7 +219,6 @@ export function webgl(canvas, scene) {
     bind(upload(mesh), false);
     gl.uniform2f(u.rot, Math.sin(yaw), Math.cos(yaw));
     gl.uniform3f(u.origin, x, y, z);
-    gl.uniform1f(u.arrest, freeze);
     gl.uniform1f(u.warning, warning);
     gl.drawElements(gl.TRIANGLES, mesh.index.length, gl.UNSIGNED_SHORT, 0);
   }
@@ -225,8 +235,11 @@ export function webgl(canvas, scene) {
     if (gl.isContextLost()) return;
     const quality = frame.portrait ? 1 : resolution.sample(now);
     const ratio =
-      Math.min(devicePixelRatio || 1, 1.65, Math.sqrt((frame.portrait ? 1810000 : 1150000) / (width * height))) *
-      quality;
+      Math.min(
+        devicePixelRatio || 1,
+        1.65,
+        Math.sqrt((frame.portrait ? 1810000 : 1150000) / (width * height)),
+      ) * quality;
     const w = Math.max(1, Math.round(width * ratio)),
       h = Math.max(1, Math.round(height * ratio));
     if (canvas.width !== w || canvas.height !== h) {
@@ -255,6 +268,7 @@ export function webgl(canvas, scene) {
     gl.disable(gl.CULL_FACE);
     gl.disableVertexAttribArray(1);
     gl.disableVertexAttribArray(2);
+    gl.disableVertexAttribArray(3);
     camera(sky, frame, c);
     gl.uniform1f(sky.studio, +!!frame.studio);
     gl.bindBuffer(gl.ARRAY_BUFFER, skyBuffer);
