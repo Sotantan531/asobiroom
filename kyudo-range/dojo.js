@@ -1,45 +1,9 @@
-import { T, Batch, pigment, sequence, surface } from './engine.js?v=20261220';
+import { T, Batch, sequence, surface } from './engine.js?v=20261220';
+import { backstop } from './azuchi.js?v=20261220';
 import { plantGarden } from './garden.js?v=20261220';
 
-function deck(autumn) {
-  const random = sequence(82);
-  return pigment(1536, 512, (c, w, h) => {
-    const row = 512 / 25;
-    for (let j = 0; j < 25; j++) {
-      const y = j * row;
-      c.fillStyle = ['#b57547', '#cf8854', '#cb8856', '#bd7444'][j % 4];
-      c.fillRect(0, y, w, row + 1);
-      for (let k = 0; k < 50; k++) {
-        c.beginPath();
-        const x = random() * w,
-          t = y + random() * row;
-        c.strokeStyle = k % 4 ? '#7a3e242b' : '#ffe99835';
-        c.moveTo(x, t);
-        c.bezierCurveTo(x + random() * 255, t + 2, x + random() * 300, t - 1.2, x + random() * 329, t);
-        c.stroke();
-      }
-      c.fillStyle = '#623322';
-      c.fillRect(0, y, w, 1);
-      c.fillRect(random() * w, y, 1, row);
-      c.fillStyle = '#fac384';
-      c.fillRect(0, y + 1.4, w, 0.9);
-    }
-    const light = c.createLinearGradient(0, 0, 30, h);
-    light.addColorStop(0, autumn ? '#ffd692d2' : '#ffe8b9b9');
-    light.addColorStop(0.23, '#f4d9a361');
-    light.addColorStop(0.24, '#5430394f');
-    light.addColorStop(0.71, '#22172291');
-    light.addColorStop(1, '#221b2fc2');
-    c.fillStyle = light;
-    c.fillRect(0, 0, w, h);
-    for (let i = 0; i < 130; i++) {
-      c.fillStyle = autumn ? '#f4a436a8' : '#ffdcd481';
-      const x = random() * w,
-        y = random() * 121;
-      c.fillRect(x, y, 2 + random(), 1.6);
-    }
-  });
-}
+import { cypressDeck, furnishings } from './fittings.js?v=20261220';
+import { equipmentRoom } from './equipment-room.js?v=20261220';
 
 function tiledRoof(b, w, y, z, tone, soft) {
   const pitch = 0.27;
@@ -80,7 +44,7 @@ function pavilion(scene, b, autumn, soft) {
   surface(
     scene,
     new T.PlaneGeometry(27.98, 7.99, 8, 4),
-    new T.MeshStandardMaterial({ map: deck(autumn), roughness: 0.71 }),
+    cypressDeck(autumn, soft),
     [0, 0, 0.8],
     [-Math.PI / 2, 0, 0],
   ).name = 'sanded-boards';
@@ -97,8 +61,7 @@ function pavilion(scene, b, autumn, soft) {
   for (let x = -13.5; x <= 13.5; x += 1.5) {
     b.box(wood, [x, 1.89, 4.625], [0.095, 3.78, 0.12]);
     roof.box(0x492d28, [x, 3.926, 0.83], [0.098, 0.192, 8.55]);
-    if (Math.abs(x) > 1.5)
-      for (let h = 0.28; h <= 2.28; h += 0.39) b.box(0xb68e62, [x + 0.69, h, 4.64], [1.38, 0.028, 0.034]);
+
   }
   roof.box(0x60392c, [0, 4.04, 0.82], [28, 0.113, 8.7]);
   for (let z = -3.3; z <= 4.88; z += 0.36) roof.box(0x9e6b48, [0, 3.963, z], [28, 0.05, 0.328]);
@@ -113,6 +76,10 @@ function pavilion(scene, b, autumn, soft) {
   roof.box(0x434855, [0, 5.074, 0.81], [28.95, 0.36, 0.33]);
   scene.userData.roof = roof.mesh(scene, new T.MeshStandardMaterial({ roughness: 0.82 }));
   scene.userData.roof.name = 'pavilion-roof';
+  furnishings(scene, autumn);
+  equipmentRoom(scene, soft);
+  b.mesh(scene, new T.MeshStandardMaterial({ roughness: 0.7 })).name = 'shooting-hall';
+  b = new Batch();
   // A freestanding open-sided yatori shelter behind the bank.
   b.box(0x3b332f, [0, 1.238, -30.7], [27, 2.84, 0.14]);
   for (const x of [-13, -10.5, 0, 10.5, 13]) {
@@ -122,54 +89,14 @@ function pavilion(scene, b, autumn, soft) {
   }
   b.box(beam, [0, 2.418, -28.562], [26.96, 0.212, 0.16]);
   tiledRoof(b, 27.61, 2.82, -29.78, 0x303941, soft);
+  backstop(scene, b, false, soft);
+  b.mesh(scene, new T.MeshStandardMaterial({ roughness: 0.81 })).name = 'dojo';
 }
 
-export function backstop(scene, b, arena) {
-  const random = sequence(88);
-  const map = pigment(512, 256, (c, w, h) => {
-    const g = c.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, arena ? '#88683f' : '#574234');
-    g.addColorStop(0.45, arena ? '#c7a261' : '#93674a');
-    g.addColorStop(0.85, arena ? '#d5b472' : '#bb9063');
-    g.addColorStop(1, '#634534');
-    c.fillStyle = g;
-    c.fillRect(0, 0, w, h);
-    for (let i = 0; i < 22000; i++) {
-      c.fillStyle = i % 2 ? '#3e240f45' : '#ffe39944';
-      c.fillRect(random() * w, random() * h, arena ? random() * 18 : random() * 3, 1 + random() * 1.8);
-    }
-  });
-  map.wrapS = T.RepeatWrapping;
-  map.repeat.set(arena ? 22 : 10, 1);
-  const geo = new T.PlaneGeometry(arena ? 57 : 26.2, 1.72, arena ? 32 : 20, 5);
-  surface(
-    scene,
-    geo,
-    new T.MeshStandardMaterial({ map, roughness: 1 }),
-    [0, 0.548, arena ? -28.762 : -28.61],
-    arena ? [0, 0, 0] : [-0.485, 0, 0],
-  ).name = arena ? 'straw-weave' : 'azuchi-bank';
-  if (!arena) {
-    b.box(0x6a4533, [0, 0.473, -29.78], [26.1, 1.6, 1.39]);
-    b.box(0x62402f, [0, -0.076, -27.941], [26.19, 0.079, 0.073]);
-    b.box(0xa07751, [0, -0.122, -28.23], [26.08, 0.053, 0.48]);
-    for (let j = 0; j < 134; j++) {
-      const x = 26 * random() - 13;
-      b.box(
-        j % 3 === 0 ? 0x896249 : 0x825138,
-        [x, -0.081, -28.08 - random() * 0.058],
-        [random() * 0.061 + 0.005, 0.037, 0.033],
-        [0, random(), 0.2 + random()],
-      );
-    }
-  }
-}
 export function buildDojo(scene, autumn, soft) {
-  const b = new Batch();
-  plantGarden(scene, b, autumn, soft);
-  pavilion(scene, b, autumn, soft);
-  backstop(scene, b, false);
-  b.mesh(scene, new T.MeshStandardMaterial({ roughness: 0.81 })).name = 'dojo';
+  plantGarden(scene, new Batch(), autumn, soft);
+  pavilion(scene, new Batch(), autumn, soft);
+
 }
 
 export function windPetals(parent, autumn) {

@@ -13,10 +13,13 @@ export function restoreRoster(cfg, saved = {}) {
   cfg.division = ['male','female','separate'].includes(saved.division) ? saved.division : 'male';
   cfg.tieArrows = saved.tieArrows === 2 ? 2 : 1;
   cfg.cpuStyle = Object.hasOwn(styles,saved.cpuStyle) ? saved.cpuStyle : 'varied';
+  const ids = new Set(Array.from({length:MAX_LANES},(_,i)=>i));
   cfg.roster = Array.from({length: MAX_LANES}, (_,i) => {
     const p = saved.roster?.[i] || {};
+    const slotId = ids.has(p.slotId)?p.slotId:ids.values().next().value;
+    ids.delete(slotId);
     return {
-      name: text(p.name), gender:p.gender === 'female' ? 'female':'male',
+      slotId, name: text(p.name), gender:p.gender === 'female' ? 'female':'male',
       hair:Object.hasOwn(hair,p.hair) ? p.hair : 'auto',
       style:Object.hasOwn(styles,p.style) ? p.style:'shomen',
       model:bowFor(Object.hasOwn(MODELS,p.model) ? p : cfg).id,
@@ -35,9 +38,9 @@ function syncLegacy(cfg) {
 export function member(cfg, index, profile, online = false) {
   const p = cfg.roster[index] || cfg.roster[0];
   const gender = online || cfg.division === 'separate' ? p.gender : cfg.division;
-  const initial = p.name || (index ? '部員' + (index+1) : profile);
+  const initial = p.name || (p.slotId ? '部員' + (p.slotId+1) : profile);
   return { ...p, initial, gender, hair:p.hair === 'auto' ? (gender==='female'?'bun':'short') : p.hair,
-    height:1.68, face:index%4, build:1, hairColor:palette[index], weight:p.kg,
+    height:1.68, face:p.slotId%4, build:1, hairColor:palette[p.slotId], weight:p.kg,
     name:online ? initial : cfg.college+'大学 '+initial+'選手', college:cfg.college, human:true, rosterIndex:index };
 }
 export function appearance(key, gender, style) {
@@ -68,11 +71,11 @@ export function editRoster(cfg, profile, onChange) {
   }
   function render() {
     const i=idx(), p=current();
-    const slots=POSITIONS_BY_SIZE[cfg.lanes].map((name,l)=>[l,(l+1)+'番 '+name+'　'+(cfg.roster[l].name || (l?'部員'+(l+1):profile()))]);
+    const slots=POSITIONS_BY_SIZE[cfg.lanes].map((name,l)=>[l,(l+1)+'番 '+name+'　'+member(cfg,l,profile()).initial]);
     options('editLane',slots);
     el('editLane').value=i;
     el('editName').value=p.name;
-    el('editName').placeholder=i ? '部員'+(i+1) : profile();
+    el('editName').placeholder=p.slotId ? '部員'+(p.slotId+1) : profile();
     el('editStyle').value=p.style;
     el('editHair').value=p.hair;
     el('editGender').value=p.gender;
@@ -103,6 +106,9 @@ export function editRoster(cfg, profile, onChange) {
       list.append(b);
     }
   }
+  // Input can be followed by a programmatic change of a select, or an
+  // immediate close. Commit the text without rebuilding a live IME field.
+  el('editName').oninput=()=>{ current().name=text(el('editName').value); };
   el('editLane').onchange=()=>{render();onChange()};
   for(const [id,key] of Object.entries({editName:'name',editStyle:'style',editHair:'hair',editGender:'gender',drawWeight:'kg',bowMaterial:'model'})){
     el(id).onchange=()=>{

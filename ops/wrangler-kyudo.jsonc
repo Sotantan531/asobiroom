@@ -1,0 +1,32 @@
+{
+  "name": "asobiroom-kyudo-online",
+  "main": "kyudo-worker.mjs",
+  "compatibility_date": "2026-12-24",
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": { "CHANNEL": "production" },
+  "durable_objects": { "bindings": [
+    { "name": "ROOMS", "class_name": "KyudoRoom" },
+    { "name": "QUEUES", "class_name": "KyudoQueue" }
+  ] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["KyudoRoom", "KyudoQueue"] }],
+  "ratelimits": [{ "name": "ENTRY_LIMIT", "namespace_id": "81230211", "simple": { "limit": 90, "period": 60 } }],
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 0.05,
+    "traces": { "enabled": true, "head_sampling_rate": 0.01 }
+  },
+  "env": {
+    "dev": {
+      "name": "asobiroom-kyudo-online-dev",
+      "workers_dev": false,
+      "preview_urls": false,
+      "vars": { "CHANNEL": "dev" },
+      "durable_objects": { "bindings": [
+        { "name": "ROOMS", "class_name": "KyudoRoom" },
+        { "name": "QUEUES", "class_name": "KyudoQueue" }
+      ] },
+      "ratelimits": [{ "name": "ENTRY_LIMIT", "namespace_id": "81230212", "simple": { "limit": 90, "period": 60 } }]
+    }
+  }
+}

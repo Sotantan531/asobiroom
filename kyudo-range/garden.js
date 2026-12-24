@@ -1,6 +1,8 @@
 // Ink ridges, flowering cherries or autumn maple. All artwork is generated
 // locally, once per venue. Only the few windborne petals move during a shot.
-import { T, Batch, TAU, pigment, sequence, surface } from './engine.js?v=20261220';
+import { T, Batch, TAU, pigment, sequence, surface, smooth } from './engine.js?v=20261220';
+
+import { noise, raisedTexture } from './relief.js?v=20261220';
 
 function oval(c, x, y, a, b) {
   c.beginPath();
@@ -147,9 +149,12 @@ function crownTexture(autumn) {
     }
   });
 }
-function orchard(scene, wood, autumn, soft) {
+function orchard(scene, autumn, soft) {
   const random = sequence(68);
-  const leaves = new Batch(),
+  let leaves, wood;
+  const material = new T.MeshStandardMaterial({ roughness: 0.88 });
+  const foliage = new T.MeshBasicMaterial({ map: crownTexture(autumn), alphaTest: 0.49, toneMapped: false, side: T.DoubleSide });
+  const
     sheet = new T.PlaneGeometry(1, 1);
   const tree = (x, z, h) => {
     const f = h / 6.8;
@@ -198,49 +203,95 @@ function orchard(scene, wood, autumn, soft) {
       );
     }
   };
-  for (const s of [-1, 1]) {
-    for (let z = 5; z >= -37; z -= 6.71) tree(s * (16 + random() * 1.35), z, 5.1 + random() * 4.71);
-    for (const x of [1.9, 8.6, 14.3]) tree(s * x, -35 - random() * 3, 5.2 + random() * 3.2);
+  // Batch per side. A close-up of the target can cull both side gardens.
+  for (const side of [-1, 0, 1]) {
+    leaves = new Batch();
+    wood = new Batch();
+    if (side) {
+      for (let z = 5; z >= -37; z -= 6.71) tree(side * (16 + random() * 1.35), z, 5.1 + random() * 4.71);
+    } else {
+      for (const x of [-14.3, -8.6, -1.9, 1.9, 8.6, 14.3]) tree(x, -35 - random() * 3, 5.2 + random() * 3.2);
+    }
+    wood.mesh(scene, material).name = 'orchard';
+    const blossom = leaves.mesh(scene, foliage);
+    blossom.name = autumn ? 'momiji' : 'sakura';
+    blossom.userData.canopy = true;
   }
-  const blossom = leaves.mesh(
-    scene,
-    new T.MeshBasicMaterial({ map: crownTexture(autumn), alphaTest: 0.49, toneMapped: false, side: T.DoubleSide }),
-  );
-  blossom.name = autumn ? 'momiji' : 'sakura';
-  blossom.userData.canopy = true;
-  wood.space();
 }
-function field(autumn) {
+function field(autumn, soft) {
+  const w = soft ? 768 : 1280, h = soft ? 640 : 1024;
   const random = sequence(543);
-  return pigment(1024, 1024, (c, w, h) => {
-    const wash = c.createLinearGradient(0, 0, 0, h);
-    const colors = autumn
-      ? ['#867048', '#d8a95a', '#bd8d43', '#635537']
-      : ['#587e51', '#abc960', '#a9be58', '#42694a'];
-    [0, 0.27, 0.71, 1].forEach((k, i) => wash.addColorStop(k, colors[i]));
-    c.fillStyle = wash;
-    c.fillRect(0, 0, w, h);
-    for (let i = 0; i < 72000; i++) {
-      const x = random() * w,
-        y = random() * h;
-      c.fillStyle = i % 3 === 2 ? '#103d303b' : '#fff9a232';
-      c.fillRect(x, y, random() * 3, random() * 3);
-    }
-    for (const s of [0, 1])
-      for (let j = 0; j < 24; j++) {
-        const x = s * w + (random() - 0.5) * 172,
-          y = random() * h;
-        c.fillStyle = autumn ? '#39273927' : '#0a493628';
-        oval(c, x, y, 158, 97);
-        for (let i = 0; i < 26; i++)
-          oval(c, x + random() * 350 - 175, y + random() * 148 - 74, random() * 24, random() * 20);
+  const tufts = noise(w, h, 285, [[7, 6, 8], [21, 19, 6], [111, 83, 7], [289, 198, 9]]);
+  const maps = raisedTexture(w, h, 1, (pixels, relief) => {
+    for (let y = 0; y < h; y++) {
+      const v = y / h;
+      const shade = 1 - smooth(v / 0.148) + smooth((v - 0.692) / 0.306) + 0.46 * smooth((v - 0.83) / 0.027);
+      for (let x = 0, i = y * w; x < w; x++, i++) {
+        const u = x / w;
+        const lawn = Math.sin(u * 58 + v * 3.2);
+        const blade = (random() - 0.5) * 37;
+        const d = tufts[i] + blade + lawn * 4.4;
+        const light = 1 - 0.31 * shade - 0.12 * smooth((Math.abs(u - 0.5) - 0.19) / 0.16);
+        pixels[4 * i] = ((autumn ? 179 : 129) + d * 1.28) * light - shade * 12;
+        pixels[4 * i + 1] = ((autumn ? 145 : 162) + d * 0.96) * light;
+        pixels[4 * i + 2] = ((autumn ? 78 : 79) + d * 0.66) * light + shade * 8;
+        pixels[4 * i + 3] = 255;
+        relief[i] = 125 + tufts[i] + blade * 4.8;
       }
-    for (let i = 0; i < 980; i++) {
-      c.fillStyle = (autumn ? ['#e87539', '#edbd68', '#a4432d'] : ['#f7d5b4', '#ffc9df', '#ffe1be'])[i % 3];
-      const x = i % 2 ? w : 0;
-      oval(c, x + (random() - 0.5) * random() * w, random() * h, 1 + random() * 1.5, 0.65 + random() * 1.2);
     }
+  }, !soft);
+  const c = maps.map.image.getContext('2d');
+  // Filtered sunlight beneath the canopy along the gravel walks. The
+  // central flight corridor remains clear for low trajectories.
+  for (const side of [-1, 1]) {
+    const scale = w / 1280;
+    for (let i = 0; i < 9; i++) {
+      const u = w * 0.5 + side * w * (0.343 + 0.076 * random());
+      const v = (i + random()) * h / 9;
+      const r = (122 + random() * 97) * scale;
+      const shadow = c.createRadialGradient(u, v, 5, u, v, r);
+      shadow.addColorStop(0, '#0e2d33a1');
+      shadow.addColorStop(0.63, '#0e2d334b');
+      shadow.addColorStop(1, '#0e2d3300');
+      c.fillStyle = shadow;
+      c.fillRect(u - r, v - r, 2 * r, 2 * r);
+      for (let k = 0; k < 460; k++) {
+        const a = random() * TAU, d = random() * r;
+        c.fillStyle = k % 4 ? '#021a2516' : '#ffe8aa29';
+        oval(c, u + d * Math.cos(a), v + d * Math.sin(a), 1 + random() * 12 * scale, 2 + random() * 7 * scale);
+      }
+    }
+    for (let i = 0; i < 760; i++) {
+      c.fillStyle = (autumn ? ['#df7c38', '#edb464', '#954231'] : ['#f1d6c2', '#f3b3ba', '#f5e5cd'])[i % 3];
+      const u = 0.36 - random() * random() * 0.33;
+      oval(c, w * (0.5 + side * u), random() * h, scale * (0.5 + random()), scale * (0.4 + random()));
+    }
+  }
+  return new T.MeshStandardMaterial({ ...maps, bumpScale: 0.006, roughness: 0.993 });
+}
+
+function gravel() {
+  const w = 288, h = 288;
+  const random = sequence(2896);
+  const map = pigment(w, h, c => {
+    c.fillStyle = '#8d8273';
+    c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 9352; i++) {
+      c.fillStyle = ['#645d57', '#b9af98', '#928777', '#8b8275', '#c5bca8', '#a69d8f'][i % 6];
+      oval(c, random() * w, random() * h, random() * 2.6 + 1, random() * 2.1 + 1);
+    }
+    const edge = c.createLinearGradient(0, 0, w, 0);
+    edge.addColorStop(0, '#27221b90');
+    edge.addColorStop(0.06, '#27221b00');
+    edge.addColorStop(0.66, '#27221b00');
+    edge.addColorStop(1, '#27221bae');
+    c.fillStyle = edge;
+    c.fillRect(0, 0, w, h);
   });
+  map.wrapT = T.RepeatWrapping;
+  map.repeat.y = 13;
+  map.anisotropy = 4;
+  return new T.MeshStandardMaterial({ map, roughness: 0.976 });
 }
 
 function lantern(b, x, z) {
@@ -353,34 +404,56 @@ export function plantGarden(scene, b, autumn, soft) {
   const grass = surface(
     scene,
     new T.PlaneGeometry(34, 26, 8, 8),
-    new T.MeshBasicMaterial({ map: field(autumn), toneMapped: false }),
+    field(autumn, soft),
     [0, -0.115, -15.12],
     [-Math.PI / 2, 0, 0],
   );
   grass.name = 'moss';
-  b.box(0x71725a, [0, -0.29, -14], [68, 0.12, 57]);
+  const undergrowth = pigment(256, 256, c => {
+    const random = sequence(239);
+    c.fillStyle = autumn ? '#6a5640' : '#354f38';
+    c.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 6000; i++) {
+      c.fillStyle = ['#6d774a44', '#101a2440', '#ccbe7152', autumn ? '#f3bc444c' : '#d1b9a72a'][i % 4];
+      oval(c, random() * 256, random() * 256, 0.6 + random() * 5, 0.5 + random() * 3);
+    }
+  });
+  undergrowth.wrapS = undergrowth.wrapT = T.RepeatWrapping;
+  undergrowth.repeat.set(16, 12);
+  surface(scene, new T.PlaneGeometry(86, 76), new T.MeshStandardMaterial({ map: undergrowth }),
+    [0, -0.136, -14], [-Math.PI / 2, 0, 0]).name = 'undergrowth';
+  const stones = gravel();
   const random = sequence(80),
     stone = new T.IcosahedronGeometry(1, 0);
   if (autumn) gate(b);
   for (const s of [-1, 1]) {
     // A gravel margin and a timber screen along the two non-shooting sides.
-    b.box(autumn ? 0xb7a38d : 0xbebbb0, [s * 13.4, -0.118, -15.5], [2.4, 0.043, 27]);
+    surface(scene, new T.PlaneGeometry(2.32, 27), stones,
+      [s * 13.35, -0.098, -15.5], [-Math.PI / 2, 0, s < 0 ? Math.PI : 0]).name = 'gravel';
+    b.box(0x7a735f, [s * 12.16, -0.092, -15.5], [0.097, 0.065, 27]);
+    b.box(0x475051, [s * 14.37, 1.483, -14.5], [0.398, 0.088, 33.24]);
+    b.box(0x2b353b, [s * 14.37, 1.552, -14.5], [0.265, 0.052, 33.24]);
     b.box(0x604f41, [s * 14.5, 0.57, -14.5], [0.16, 1.35, 33]);
     for (let i = 0; i < 45; i++) {
       const z = -31 + i * 0.72;
       b.box(i % 3 ? 0x92765e : 0x75594b, [s * 14.39, 0.66, z], [0.102, 1.4, 0.53]);
+      if (i % 4 === 0) {
+        b.box(0x45352b, [s * 14.27, 0.678, z], [0.121, 1.546, 0.143]);
+        b.box(0x939083, [s * 14.27, -0.008, z], [0.184, 0.205, 0.215]);
+      }
       if (!soft || i % 3 === 0)
         for (let j = 0; j < 3; j++)
           b.add(
             stone,
             0xb9b5a5,
-            [s * (12 + random() * 1.7), -0.083, z + random()],
+            [s * (12.24 + random() * 1.7), -0.103, z + random()],
             [random(), 0, 0],
-            [0.041, 0.035, 0.09],
+            [0.031, 0.025, 0.049],
           );
     }
     for (const y of [0.26, 1.1, 1.4]) b.box(0x3e3c38, [s * 14.35, y, -14.5], [0.27, 0.093, 33.14]);
     if (autumn) for (const z of [-4, -10, -17, -24]) lantern(b, s * 12.96, z);
   }
-  orchard(scene, b, autumn, soft);
+  b.mesh(scene, new T.MeshStandardMaterial({ roughness: 0.84 })).name = 'garden-border';
+  orchard(scene, autumn, soft);
 }

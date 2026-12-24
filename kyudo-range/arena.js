@@ -1,8 +1,9 @@
 // The university championship keeps the four-field geometry, stool and
 // officials' rows, straw backstop, crested curtain, two decks and domed truss.
-import { T, Batch } from './engine.js?v=20261220';
+import { T, Batch, pigment, sequence } from './engine.js?v=20261220';
 import { printSigns } from './signs.js?v=20261220';
-import { backstop } from './dojo.js?v=20261220';
+import { ledger } from './equipment-room.js?v=20261220';
+import { backstop } from './azuchi.js?v=20261220';
 
 import { gallery, hallFloor } from './gallery.js?v=20261220';
 
@@ -67,10 +68,7 @@ function beamBatch(items, material, parent) {
   return o;
 }
 function arenaFlagTexture() {
-  const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 128;
-  const x = c.getContext('2d');
+  const map = pigment(512, 128, x => {
   x.fillStyle = '#f4f4e9';
   x.fillRect(0, 0, 512, 128);
   for (let i = 0; i < 4; i++) {
@@ -87,19 +85,65 @@ function arenaFlagTexture() {
       x.fill();
     }
   }
-  const map = new T.CanvasTexture(c);
-  map.colorSpace = T.SRGBColorSpace;
+  x.fillStyle = '#aea687';
+  x.fillRect(0, 2, 512, 3);
+  x.fillRect(0, 123, 512, 3);
+  });
   map.wrapS = T.RepeatWrapping;
-  map.repeat.set(3, 1);
+  map.repeat.set(10, 1);
   return map;
 }
+// Separate 1×2 m mats with dark woven hems. A single instanced strip
+// contains three mats from the front to the back of the raised platform.
+function matCover() {
+  const random = sequence(888);
+  const map = pigment(240, 648, (c, w, h) => {
+    c.fillStyle = '#abaf89';
+    c.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 2) {
+      c.fillStyle = random() < 0.5 ? '#5447302b' : '#fff6cb40';
+      c.fillRect(0, y, w, 1);
+      for (let x = 0; x < w; x += 13) {
+        c.fillStyle = random() < 0.5 ? '#53433629' : '#fff2c92c';
+        c.fillRect(x + y % 4, y, 2, 2);
+      }
+    }
+    for (let x = 0; x < w; x += 120) {
+      c.fillStyle = '#38483a';
+      c.fillRect(x, 0, 5, h);
+      c.fillStyle = '#677556';
+      c.fillRect(x + 1, 0, 2, h);
+    }
+    for (let y = 0; y < h; y += h / 3) {
+      c.fillStyle = '#514730';
+      c.fillRect(0, y, w, 1);
+      c.fillStyle = '#d1cdb1';
+      c.fillRect(0, y + 1, w, 1);
+    }
+  });
+  map.anisotropy = 4;
+  return new T.MeshStandardMaterial({ map, roughness: 0.937 });
+}
+
+function curtain() {
+  const g = new T.PlaneGeometry(58, 1.25, 348, 4);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i);
+    const wave = Math.sin(x * Math.PI * 2);
+    p.setZ(i, wave * (0.043 - 0.026 * y));
+    p.setY(i, y - (1 + Math.cos(Math.PI * x / 1.45)) * 0.022);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
 export function buildArena(g, soft) {
   const signs = [];
   const trim = new Batch();
   g.name = 'sage-arena';
   const wood = mat('#a58b67'),
-    blue = mat('#4a6b88'),
-    dark = mat('#4b6068');
+    blue = mat('#4a6b88');
   box(90, 0.13, 82, 0, -0.17, -12, hallFloor(), g).name = 'sage-floor-sheet';
   const lines = [];
   for (const x of [-28, -14, 0, 14, 28]) lines.push([x, -0.098, -13, 0.045, 0.006, 41]);
@@ -107,8 +151,8 @@ export function buildArena(g, soft) {
   batch(boxGeo(1, 1, 1), mat('#edf1e6'), lines, g);
   box(56, 0.23, 5.8, 0, 0.025, 0.15, wood, g).name = 'raised-shooting-platform';
   const tatami = [];
-  for (let i = 0; i < 28; i++) tatami.push([-27 + i * 2, 0.147, 0.2, 1.95, 0.012, 5.4]);
-  batch(boxGeo(1, 1, 1), mat('#c4c4a5'), tatami, g);
+  for (let i = 0; i < 28; i++) tatami.push([-27 + i * 2, 0.15, 0.155, 1.997, 0.02, 5.6]);
+  batch(boxGeo(1, 1, 1), matCover(), tatami, g).name = 'tatami';
   for (const z of [-2.7, 3.05]) box(56, 0.06, 0.09, 0, 0.17, z, mat('#6b6d50'), g);
   const chairs = [],
     chairBeams = [];
@@ -116,41 +160,51 @@ export function buildArena(g, soft) {
     for (let i = 0; i < 36; i++) {
       const x = -26.3 + i * 1.5,
         z = 3.8 + row * 1.25;
-      chairs.push([x, 0.46, z, 0.48, 0.055, 0.46], [x, 0.76, z + 0.19, 0.48, 0.48, 0.045]);
+      chairs.push([x, 0.359, z, 0.48, 0.055, 0.46], [x, 0.682, z + 0.196, 0.48, 0.263, 0.056]);
       for (const dx of [-0.2, 0.2]) {
         chairBeams.push(
-          [x + dx, 0, z - 0.16, x + dx, 0.48, z + 0.14, 0.012],
-          [x + dx, 0.48, z + 0.14, x + dx, 0.98, z + 0.2, 0.012],
+          [x + dx, -0.105, z - 0.19, x + dx, 0.36, z + 0.156, 0.012],
+          [x + dx, -0.105, z + 0.2, x + dx, 0.36, z - 0.15, 0.012],
+          [x + dx, 0.36, z + 0.156, x + dx, 0.801, z + 0.2, 0.012],
         );
       }
     }
   batch(boxGeo(1, 1, 1), mat('#4e6c73'), chairs, g);
   beamBatch(chairBeams, mat('#9ea9a7'), g);
+  const desk = new Batch();
   for (const x of [-10, 10]) {
-    box(4.5, 0.11, 0.95, x, 0.85, 6.2, wood, g);
-    box(4.62, 0.025, 1.03, x, 0.92, 6.2, mat('#f5f2e7'), g);
-    box(4.62, 0.76, 0.02, x, 0.54, 6.72, mat('#ecebdf'), g);
-    for (const dx of [-1.8, 1.8]) box(0.06, 0.8, 0.06, x + dx, 0.4, 6.2, dark, g);
+    desk.box(0xa58b67, [x, 0.574, 6.2], [4.5, 0.089, 0.95]);
+    desk.box(0xf5f2e7, [x, 0.634, 6.2], [4.62, 0.031, 1.03]);
+    for (const s of [-1, 1]) {
+      desk.box(0xe2e1d9, [x, 0.324, 6.2 + s * 0.502], [4.62, 0.59, 0.023]);
+      for (const end of [-1.896, 1.896])
+        desk.box(0x4b6068, [x + end, 0.232, 6.2 + s * 0.351], [0.058, 0.672, 0.058]);
+    }
+    for (const k of [-1, 0, 1]) ledger(desk, x + k * 1.486, 0.654, 6.2, Math.PI);
+    signs.push(['記録・審判', 1.71, 0.256, x, 0.343, 5.682, '#324c51', '#edece2', Math.PI]);
   }
-  signs.push(['記録・審判', 2, 0.22, 10, 0.67, 6.74, '#324c51', '#edece2', Math.PI]);
+  desk.mesh(g, new T.MeshStandardMaterial({ roughness: 0.76 })).name = 'officials-table';
   // Temporary backstop has timber frames and layered straw pads, no earth bank.
   const frames = [];
   for (let i = 0; i < 30; i++) {
     const x = -27.55 + i * 1.9;
-    trim.box(0xb5996b, [x, 0.49, -29.15], [1.82, 1.12, 0.7]);
-    frames.push([x - 0.94, 0.71, -28.78, 0.07, 1.5, 0.1], [x + 0.94, 0.71, -28.78, 0.07, 1.5, 0.1]);
+    trim.box(0xb5996b, [x, 0.682, -28.56], [1.82, 1.575, 0.754]);
+    frames.push([x - 0.94, 0.71, -28.243, 0.07, 1.5, 0.1], [x + 0.94, 0.71, -28.243, 0.07, 1.5, 0.1]);
   }
-  backstop(g, trim, true);
+  backstop(g, trim, true, soft);
   batch(boxGeo(1, 1, 1), wood, frames, g);
-  box(58, 0.08, 0.13, 0, 1.52, -29, wood, g);
+  box(58, 0.08, 0.13, 0, 1.52, -28.23, wood, g);
   mesh(
-    new T.PlaneGeometry(58, 1.25),
+    curtain(),
     new T.MeshStandardMaterial({ map: arenaFlagTexture(), side: T.DoubleSide, roughness: 1 }),
     0,
     2.24,
     -29.05,
     g,
   ).name = 'white-mon-curtain';
+  trim.box(0x383e4a, [0, 2.865, -29.08], [58.2, 0.057, 0.074]);
+  for (let x = -29; x <= 29; x += 2.9)
+    trim.box(0x4a555c, [x, 1.427, -29.244], [0.066, 3.049, 0.067]);
   gallery(g, trim, signs, soft);
   const flags = ['青葉', '白樺', '若葉', '明星', '清流', '暁'];
   for (let i = 0; i < 12; i++) {

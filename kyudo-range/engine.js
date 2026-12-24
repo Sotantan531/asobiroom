@@ -1,10 +1,8 @@
 import { meshTools } from '../asobi-mesh.js?v=20261220';
 
-// Use the site's existing Three.js sources. A failed CDN request must not
-// disable archery when the local copy is available.
-export const T = await import('https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js').catch(
-  () => import('../billiards/vendor/three.module.min.js'),
-);
+// Use the site-pinned build so startup also works with a restricted CDN.
+import * as T from "../billiards/vendor/three.module.min.js";
+export { T };
 export const Batch = meshTools(T);
 export const { clamp, lerp } = T.MathUtils;
 export const smooth = (t) => {

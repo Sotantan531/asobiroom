@@ -1,0 +1,51 @@
+#rulesDialog h3 { font-size: 16px; margin: 12px 0; }
+#rulesDone { width:100%; margin-top:16px }
+#rulesDialog .dialog-top { top:calc(-1 * var(--gap)); padding-block:8px; z-index:1; background:var(--paper) }
+#rulesDialog .rule-grid { gap: 10px 14px }
+.fold { border-block-start:1px solid var(--line); padding: 2px 0; margin: 10px 0 }
+.fold summary { font: 700 16px/1.5 var(--mincho); padding: 12px 0; color: var(--ink) }
+.fold summary small { font: 500 12px/1.45 system-ui; color:var(--mute); margin-left:12px }
+.lane-edit { display:flex; gap:6px; align-items:flex-end; }
+.lane-edit label { flex:1; min-width:0 }
+.lane-edit button { padding:7px 14px; min-height:41px }
+#editName { display:block; font-size:16px; padding:8px; background:var(--card); width:100%; min-width:0; border:1px solid var(--line); border-radius:7px; margin-top:5px }
+#custom .rule-grid { gap: 8px 12px; grid-template-columns:repeat(2,minmax(0,1fr)); }
+#custom .rule-grid label { min-width:0; margin-top:9px }
+#bowList { display:grid; gap:5px }
+#bowList button { display:grid; grid-template-columns:15px auto 1fr; padding:10px 9px; align-items:center; gap:2px 10px; text-align:left; font-size:13px }
+#bowList button::before { content:''; display:block; height:36px; border-radius:5px; border:1px solid #6b594466; grid-row:span 2; background:linear-gradient(175deg,var(--limb) 0 28%,var(--wrap) 29% 40%,var(--limb) 41% 76%,var(--wrap) 77% 83%,var(--limb) 84%) }
+#bowList small { grid-column:2/4; color:var(--mute); font-weight:500 }
+#bowList span { font: 600 12px/1.35 system-ui; text-align:right; font-variant-numeric:tabular-nums }
+#bowList strong { font: 800 15px var(--mincho) }
+#bowList [aria-pressed=true] { border-color:var(--red); box-shadow:inset 3px 0 var(--red) }
+#advanceCPU { pointer-events:auto; align-self:center; font-size:13px; box-shadow:0 3px 12px #15231b26; color:var(--ink); background:var(--card) }
+#onlineOpen { color:var(--red) }
+.other-actions button { min-height:36px }
+.other-actions { gap:4px }
+#logDetails p { max-height:28vh; overflow:auto; white-space:pre-line }
+@media(max-width:480px) {
+  #rulesDialog .rule-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px 8px }
+  #rulesDialog label, #rulesDialog .rule-grid select { font-size:12px; min-width:0 }
+  #rulesDialog .rule-grid select { min-height:40px; padding-inline:4px }
+  .other-actions button { font-size:11px; letter-spacing:0 }
+  .other-actions button::before { margin-right:5px }
+  .menu-actions #customOpen { padding-inline:4px; gap:4px }
+}
+.meet-table { max-height: min(350px,45dvh); overflow:auto; border-block:1px solid var(--line); background:var(--card) }
+.meet-table table { width:100%; border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums }
+.meet-table th,.meet-table td { white-space:nowrap; padding:7px 8px; text-align:center; border-bottom:1px solid var(--line) }
+.meet-table th { position:sticky; top:0; background:var(--paper); color:var(--mute) }
+.meet-table :is(th,td):nth-child(2) { text-align:left }
+.meet-table .mine { color:var(--red); font-weight:750; background:#ae6b3412 }
+.meet-stats { display:grid; grid-template-columns:minmax(98px,35%) 1fr; gap:15px; align-items:center }
+.meet-stats canvas { display:block; width:100%; max-width:230px; margin:auto; border-radius:8px }
+.meet-stats select { font-size:12px }
+.meet-stats dl { margin:0; display:grid; grid-template-columns:auto auto; font-size:13px; align-items:center }
+.meet-stats :is(dt,dd) { padding-block:4px; margin:0; border-bottom:1px solid var(--line) }
+.meet-stats dd { text-align:right; font-weight:700; font-variant-numeric:tabular-nums }
+.meet-stats dt { color:var(--mute) }
+@media(max-width:460px) {
+ .meet-stats {gap:8px}
+ .meet-stats dl {font-size:11px}
+ .meet-table :is(td,th) {font-size:12px;padding:6px 4px}
+}

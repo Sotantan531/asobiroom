@@ -1,213 +1,100 @@
-import { T, Batch, TAU, pigment, sequence, smooth } from './engine.js?v=20261220';
-import { TARGETS, TARGET } from './flight.js?v=20261220';
-import { printSigns } from './signs.js?v=20261220';
+import { T, Batch, pigment, smooth } from './engine.js?v=20261220';
+import { TARGETS, TARGET, survey, bankDepth, HONZA } from './targets.js?v=20261220';
+import { MAX_LANES } from './competition.js?v=20261220';
+import { makeTarget, instances } from './mato.js?v=20261220';
 import { buildDojo, windPetals } from './dojo.js?v=20261220';
 import { buildArena } from './arena.js?v=20261220';
 
-// Aligned with targetContains. The pivot of a fan is 15 cm below centre
-// and its paper begins 35 mm from that pivot. Use the same outline on
-// the record card, on the paper itself, and in the non-WebGL renderer.
-export function printTarget(c, type, r) {
-  c.save();
-  const arc = (radius, fill = false) => {
-    c.beginPath();
-    c.arc(0, 0, radius, 0, TAU);
-    fill ? c.fill() : c.stroke();
-  };
-  c.fillStyle = '#fff9e7';
-  c.strokeStyle = '#18202a';
-  if (type === 'fan') {
-    const angle = Math.PI / 9;
-    c.translate(0, (r * 0.15) / 0.32);
-    c.beginPath();
-    c.arc(0, 0, r, -8 * angle, -angle);
-    c.arc(0, 0, (r * 0.035) / 0.32, -angle, -8 * angle, true);
-    c.closePath();
-    c.clip();
-    c.fillStyle = '#fce9c1';
-    c.fill();
-    for (let i = 0; i <= 16; i++) {
-      c.save();
-      c.rotate(-angle - (i * 7 * angle) / 16);
-      c.fillStyle = i % 2 ? '#b783482a' : '#fffdfb63';
-      c.fillRect(0, 0, r, r * 0.061);
-      c.fillStyle = '#a96435';
-      c.fillRect(0, 0, r, r * 0.01);
-      c.restore();
-    }
-    c.fillStyle = '#be3c2a';
-    c.beginPath();
-    c.arc(0, -r * 0.657, r * 0.154, 0, TAU);
-    c.fill();
-    c.strokeStyle = '#d0a24f';
-    c.lineWidth = r * 0.054;
-    arc(r * 0.963);
-    c.strokeStyle = '#a83829';
-    c.lineWidth = r * 0.031;
-    arc(r * 0.915);
-  } else if (type === 'gold') {
-    const g = c.createRadialGradient(-r * 0.39, -r * 0.48, 0, 0, 0, r);
-    g.addColorStop(0, '#fffbd0');
-    g.addColorStop(0.52, '#ffce42');
-    g.addColorStop(0.82, '#e79c1e');
-    g.addColorStop(1, '#a66a18');
-    c.fillStyle = g;
-    arc(r, true);
-    c.strokeStyle = '#fff3bb';
-    c.lineWidth = r * 0.029;
-    arc(0.872 * r);
-  } else {
-    arc(r, true);
-    if (type === 'standard') {
-      c.lineWidth = r * 0.112;
-      for (const k of [0.066, 0.114, 0.162]) arc((k * r) / 0.18);
-    }
-    if (type === 'small') {
-      c.fillStyle = '#161e2b';
-      arc(r * 0.33, true);
-    }
-    if (type === 'line') {
-      c.lineWidth = Math.max(0.63, r * 0.006);
-      for (let j = 1; j <= 18; j++) arc((j * r) / 18);
-      c.fillStyle = '#10202c';
-      arc(0.02 * r, true);
-    }
-  }
-  c.restore();
-}
+export { printTarget } from './mato.js?v=20261220';
 
-function paper(type) {
-  const fan = type === 'fan',
-    r = TARGETS[type].radius;
-  const map = pigment(512, 512, (c, w, h) => {
-    c.fillStyle = fan ? '#d1ad65' : '#fff8de';
-    c.fillRect(0, 0, w, h);
-    c.save();
-    c.translate(256, 256);
-    printTarget(c, type, 256);
-    c.restore();
-    const random = sequence(6809);
-    for (let i = 0; i < 2800; i++) {
-      c.fillStyle = i % 2 ? '#dcbe9626' : '#9672541f';
-      c.fillRect(random() * w, random() * h, random() * 3.2, 0.9);
-    }
+function stationMarks() {
+  const tape = new Batch();
+  for (const z of [0, HONZA]) {
+    tape.box(0xf2e4bf, [0, 0, z], [z ? 0.18 : 0.27, 0.001, 0.018]);
+    tape.box(0x926b45, [0, 0.0007, z], [0.012, 0.0007, 0.019]);
+    for (const side of [-1, 1])
+      tape.box(0x633928, [side * (z ? 0.085 : 0.13), 0.0007, z], [0.006, 0.0007, 0.019]);
+  }
+  return instances(tape.geometry(), new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.84 }), 'shai-honza');
+}
+function targetShadows() {
+  const map = pigment(96, 96, c => {
+    const shade = c.createRadialGradient(48, 48, 0, 48, 48, 48);
+    shade.addColorStop(0, '#130b07b0');
+    shade.addColorStop(0.57, '#130b0792');
+    shade.addColorStop(0.78, '#130b0730');
+    shade.addColorStop(1, '#130b0700');
+    c.fillStyle = shade;
+    c.fillRect(0, 0, 96, 96);
   });
-  const face = fan
-    ? new T.RingGeometry(0.035, r, 64, 1, Math.PI / 9, (7 * Math.PI) / 9)
-    : new T.CircleGeometry(r, 64);
-  if (fan) {
-    const a = face.attributes.position,
-      uv = face.attributes.uv;
-    for (let i = 0; i < a.count; i++) {
-      uv.setXY(i, 0.5 + a.getX(i) / 0.64, 0.5 + (a.getY(i) - 0.15) / 0.64);
-      a.setZ(i, -0.002 * ((i % 65) % 4 > 1 ? 1 : 0));
-    }
-    face.computeVertexNormals();
-    face.translate(0, -0.15, 0);
-  }
-  const sheet = new T.MeshBasicMaterial({ map, toneMapped: false, side: T.DoubleSide });
-  const frame = new Batch();
-  if (!fan) {
-    frame.lathe(
-      0xaf7843,
-      [0, 0, 0],
-      [
-        [r * 0.96, -0.091],
-        [r + 0.004, -0.091],
-        [r + 0.004, -0.003],
-        [r - 0.003, -0.002],
-        [r * 0.96, -0.006],
-      ],
-      32,
-      [Math.PI / 2, 0, 0],
-    );
-    frame.lathe(
-      0x523425,
-      [0, 0, 0],
-      [
-        [r + 0.0041, -0.069],
-        [r + 0.0041, -0.062],
-      ],
-      32,
-      [Math.PI / 2, 0, 0],
-    );
-  } else {
-    for (let j = 0; j <= 16; j++) {
-      const a = (Math.PI / 9) * (1 + (7 * j) / 16);
-      frame.box(
-        0xb97a3f,
-        [0.156 * Math.cos(a), 0.156 * Math.sin(a) - 0.15, -0.006],
-        [0.313, 0.006, 0.005],
-        [0, 0, a],
-      );
-    }
-    frame.add(new T.CylinderGeometry(0.013, 0.013, 0.026, 12), 0x755634, [0, -0.15, -0.007], [Math.PI / 2, 0, 0]);
-  }
-  const skin = new T.InstancedMesh(face, sheet, 24);
-  skin.name = 'actual-target';
-  skin.userData.paper = type;
-  const rim = new T.InstancedMesh(
-    frame.geometry(),
-    new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.65 }),
-    24,
+  return instances(
+    new T.PlaneGeometry(1, 1),
+    new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false }),
+    'target-contact-shadows',
   );
-  for (const b of [rim, skin]) {
-    b.frustumCulled = false;
-    b.instanceMatrix.setUsage(T.DynamicDrawUsage);
-  }
-  return { skin, rim };
 }
 
 export function createRange(scene, soft, laneX) {
-  const stages = {},
-    faces = {};
+  const stages = {};
+  const faces = {};
+  const tape = stationMarks();
+  const shadows = targetShadows();
+  const anchor = new T.Object3D();
+  const frustum = new T.Frustum();
+  const projection = new T.Matrix4();
+  scene.add(tape, shadows);
+  const sphere = new T.Sphere();
+  const corner = new T.Vector3();
+  let nearRims = -1, farRims = -1;
   let venue, selected, form, mode;
+  let mask = '';
   function build(key) {
-    const arena = key === 'arena',
-      g = new T.Group();
+    const arena = key === 'arena';
+    const g = new T.Group();
     stages[key] = g;
     scene.add(g);
     if (arena) buildArena(g, soft);
     else buildDojo(g, key === 'shrine', soft);
-    const matches = (g.userData.targets = []);
-    const supports = new Batch(),
-      signs = [];
-    for (let field = 0; field < (arena ? 4 : 2); field++)
-      for (let lane = 0; lane < 6; lane++) {
-        const x = laneX(lane, field, key),
-          target = new T.Object3D();
-        target.position.set(x, 0.27, -28);
-        target.name = 'target-mount';
-        target.userData = { field, lane, effect: -1 };
-        matches.push(target);
-        const label = arena ? field + 1 + '射場 ' + (lane + 1) + ' / ' + (field * 6 + lane + 1) : String(lane + 1);
-        signs.push([label, arena ? 0.735 : 0.24, 0.156, x, 0.71, -28.319, '#192730', '#f3ead7']);
-        supports.box(0x422f26, [x, 0.687, -28.35], [arena ? 0.767 : 0.277, 0.265, 0.059]);
-        supports.box(0x583828, [x, 0.447, -28.427], [0.032, 0.567, 0.08]);
-        for (const u of [-1, 1])
-          supports.box(0x88603d, [x + 0.072 * u, 0.092, -28.059], [0.019, 0.354, 0.024], [0.11, 0, u * 0.173]);
-        supports.box(0x6c492c, [x, 0.238, -28.209], [0.219, 0.035, 0.323]);
-      }
-    supports.mesh(g, new T.MeshStandardMaterial({ roughness: 1 })).name = 'target-stands';
-    printSigns(g, signs);
+    // Stable pool addresses for a fan hit. Only occupied lanes are positioned
+    // and sent to the GPU, including single-target enkin and online duels.
+    const fields = arena ? 4 : 2;
+    g.userData.targets = Array.from({ length: fields * MAX_LANES }, (_, i) => {
+      const target = new T.Object3D();
+      target.position.set(0, TARGET.y, TARGET.z);
+      target.name = 'target-mount';
+      target.userData = { field: Math.floor(i / MAX_LANES), lane: i % MAX_LANES, effect: -1 };
+      return target;
+    });
     g.traverse((o) => (o.userData.stageStatic = key));
-    const stops = ['straw-weave', 'azuchi-bank', 'moss', 'sage-floor-sheet', 'target-stands', 'white-mon-curtain'];
-    g.userData.stops = g.children.filter((o) => stops.includes(o.name));
+    // Long walls and narrow strips of trees have huge bounding spheres.
+    // Their exact static bounds let both renderers discard whole sections
+    // when the camera closes in on the paper. The overview owns the roof.
+    g.updateWorldMatrix(true, true);
+    g.userData.surfaces = g.children
+      .filter(o => o.isMesh && o !== g.userData.roof && o.visible)
+      .map(o => ({ o, bounds: new T.Box3().setFromObject(o) }));
+    const stops = new Set([
+      'straw-weave', 'azuchi-bank', 'moss', 'sanded-boards', 'sage-floor-sheet',
+      'raised-shooting-platform', 'white-mon-curtain', 'gravel', 'tatami',
+    ]);
+    g.userData.stops = g.children.filter((o) => stops.has(o.name));
     g.userData.overhead = g.getObjectByName('dojo');
     if (!arena && !soft) g.userData.air = windPetals(g, key === 'shrine');
     return g;
   }
   function switchTo(key) {
     mode = key;
+    mask = '';
     venue = stages[key] || build(key);
     for (const g of Object.values(stages)) g.visible = g === venue;
     const color = key === 'arena' ? '#b9cadb' : key === 'shrine' ? '#ffd29c' : '#d2e4dc';
     scene.background.set(color);
     scene.fog.color.set(color);
+    if (selected) reset(form);
   }
-  // Misses are adjudicated in the plane of the paper. Seat the visible
-  // arrow in the actual bank, floor or wood beyond it. Only ray test on
-  // landing, never when aiming. Do not include the paper in this query.
+  // Misses are measured on the extension of the paper. Seat the visible
+  // arrow in the actual bank, floor or timber beyond it. Raycast on landing
+  // only; never select a target by raycasting the aiming camera.
   const ray = new T.Raycaster(undefined, undefined, 0, 4.5);
   function backstop(point, dir) {
     const { stops, overhead } = venue.userData;
@@ -221,68 +108,148 @@ export function createRange(scene, soft, laneX) {
       return ray.intersectObject(overhead, false)[0]?.point;
     }
   }
+  function stick(point, dir, type = form) {
+    // The contact used for scoring stays on the paper. Only the rendered
+    // tip travels behind it into the bank. The fan rotates about its own pin.
+    if (type === 'fan') return point;
+    const bank = backstop(point, dir);
+    if (!bank || bank.distanceToSquared(point) > 0.47 ** 2) return point;
+    return bank.addScaledVector(dir, mode === 'arena' ? 0.056 : 0.074);
+  }
   function reset(type) {
     if (!venue) return;
     TARGET.radius = TARGETS[type].radius;
+    mask = '';
     if (form !== type) {
-      if (selected) scene.remove(selected.rim, selected.skin);
+      if (selected) {
+        scene.remove(selected.rim, selected.skin);
+        if (selected.distant) scene.remove(selected.distant);
+      }
       form = type;
-      selected = faces[type] ??= paper(type);
+      selected = faces[type] ??= makeTarget(type);
       scene.add(selected.rim, selected.skin);
+      if (selected.distant) scene.add(selected.distant);
     }
     for (const m of venue.userData.targets) {
-      m.rotation.z = 0;
-      m.position.y = 0.27;
+      m.rotation.set(-TARGETS[type].tilt, 0, 0);
+      m.position.y = TARGET.y;
       m.userData.effect = -1;
     }
   }
-  let mask = '';
-  function update(fields, single, dt) {
+  function update(fields, single, dt, lanes = MAX_LANES) {
     if (!selected) return;
-    let changed = false;
-    for (const m of venue.userData.targets) {
+    let moving = false;
+    if (form === 'fan') for (const m of venue.userData.targets) {
       const d = m.userData;
       if (d.effect < 0) continue;
       const t = (d.effect += dt);
       m.rotation.z = Math.sin(t * 7) * Math.exp(-t * 1.5) * 0.65;
-      // Retain the fall and oscillation, then replace the fan before
-      // the next shooter. A resting fan must match targetContains.
-      m.position.y =
-        0.27 + (-Math.min(0.19, t * 0.17) + Math.abs(Math.sin(t * 8)) * 0.04) * (1 - smooth((t - 1.45) / 0.7));
+      m.position.y = TARGET.y +
+        (-Math.min(0.19, t * 0.17) + Math.abs(Math.sin(t * 8)) * 0.04) * (1 - smooth((t - 1.45) / 0.7));
       if (t >= 2.15) {
         d.effect = -1;
-        m.position.y = 0.27;
+        m.position.y = TARGET.y;
         m.rotation.z = 0;
       }
-      changed = true;
+      moving = true;
     }
-    const key = mode + form + fields + ':' + single;
-    if (!changed && key === mask) return;
+    const key = fields + ':' + single + ':' + lanes;
+    if (!moving && key === mask) return;
+    const layout = key !== mask;
     mask = key;
+    const floor = survey(mode);
+    const radius = TARGETS[form].radius;
     let n = 0;
     for (const m of venue.userData.targets) {
       const { field, lane } = m.userData;
-      if (!(fields & (1 << field)) || (single >= 0 && (lane !== 0 || field !== single))) continue;
+      if (lane >= lanes || !(fields & (1 << field)) || (single >= 0 && (lane !== 0 || field !== single))) continue;
+      if (layout) {
+        const x = laneX(lane, field, mode, lanes);
+        m.position.x = x;
+        anchor.position.set(x, floor.deck + 0.001, 0);
+        anchor.rotation.set(0, 0, 0);
+        anchor.scale.setScalar(1);
+        anchor.updateMatrix();
+        tape.setMatrixAt(n, anchor.matrix);
+        const y = TARGET.y - 0.022;
+        anchor.position.set(x + 0.025, y, bankDepth(y, mode) + 0.009);
+        anchor.rotation.x = -floor.tilt;
+        anchor.scale.set(radius * 2.92, radius * 2.86 / Math.cos(floor.tilt), 1);
+        anchor.updateMatrix();
+        shadows.setMatrixAt(n, anchor.matrix);
+      }
       m.updateMatrix();
       selected.rim.setMatrixAt(n, m.matrix);
       selected.skin.setMatrixAt(n++, m.matrix);
     }
-    for (const b of [selected.rim, selected.skin]) {
+    nearRims = farRims = -1;
+    if (selected.distant) selected.distant.visible = false;
+    for (const b of [selected.rim, selected.skin, shadows, tape]) {
+      if (!layout && (b === shadows || b === tape)) continue;
       b.count = n;
       b.visible = n > 0;
       b.instanceMatrix.needsUpdate = true;
     }
   }
+  function visibleRims(camera) {
+    const { skin, rim, distant } = selected;
+    if (!distant) return;
+    let near = 0, far = 0;
+    sphere.radius = TARGETS[form].radius + 0.34;
+    const matrices = skin.instanceMatrix.array;
+    for (let i = 0; i < skin.count; i++) {
+      sphere.center.fromArray(matrices, 16 * i + 12);
+      if (!frustum.intersectsSphere(sphere)) continue;
+      if (camera.position.distanceToSquared(sphere.center) < 7 ** 2) near |= 1 << i;
+      else far |= 1 << i;
+    }
+    if (near === nearRims && far === farRims) return;
+    nearRims = near;
+    farRims = far;
+    rim.count = distant.count = 0;
+    for (let i = 0; i < skin.count; i++) {
+      const bit = 1 << i;
+      if (!((near | far) & bit)) continue;
+      const piece = near & bit ? rim : distant;
+      skin.getMatrixAt(i, anchor.matrix);
+      piece.setMatrixAt(piece.count++, anchor.matrix);
+    }
+    for (const o of [rim, distant]) {
+      o.instanceMatrix.needsUpdate = true;
+      o.visible = !!o.count;
+    }
+  }
+  // If all four corner rays are blocked by the earth/straw face or floor,
+  // the seats, canopy and gallery behind it need no rasterisation. Test
+  // against a slightly smaller rectangle to allow for the uneven surface.
+  function bankOccludesBackground(camera) {
+    const c = camera.position;
+    if (c.z > -15) return false;
+    const stage = survey(mode);
+    const slope = Math.tan(stage.tilt);
+    const depth = bankDepth(c.y, mode) - c.z;
+    const arena = mode === 'arena';
+    for (let i = 0; i < 4; i++) {
+      corner.set(i & 1 ? 1 : -1, i & 2 ? 1 : -1, 0).unproject(camera).sub(c);
+      const normal = corner.z + corner.y * slope;
+      if (normal >= 0 || depth >= 0) return false;
+      corner.multiplyScalar(depth / normal).add(c);
+      if (Math.abs(corner.x) > (arena ? 28.25 : 12.96) || corner.y > (arena ? 1.45 : 1.33)) return false;
+    }
+    return true;
+  }
   return {
-    stages,
-    switchTo,
-    backstop,
-    reset(type) {
-      mask = '';
-      reset(type);
-    },
-    update,
-    air(t, w, quiet) {
+    stages, switchTo, backstop, stick, reset, update,
+    air(t, w, quiet, camera) {
+      if (camera) {
+        projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+        frustum.setFromProjectionMatrix(projection);
+        const covered = bankOccludesBackground(camera);
+        const { stops, surfaces, overhead } = venue.userData;
+        for (const { o, bounds } of surfaces)
+          o.visible = (!covered || o === overhead || stops.includes(o)) && frustum.intersectsBox(bounds);
+        if (selected) visibleRims(camera);
+      }
       venue.userData.air?.(t, w, quiet);
     },
   };

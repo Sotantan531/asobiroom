@@ -27,7 +27,8 @@ function checkStance(actor) {
   for (const [i, foot] of actor.feet.entries()) {
     const direction = front(foot);
     assert.ok(direction.dot(chest) > 0.7);
-    assert.ok(direction.dot(left) * (i ? -1 : 1) > 0.6, 'toes point outwards');
+    // Ashibumi: the two feet together open by about 60°, not 74–90°.
+    assert.ok(Math.abs(direction.dot(left) * (i ? -1 : 1) - 0.5) < 0.008, '30° toe-out on each side');
   }
 }
 

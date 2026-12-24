@@ -9,8 +9,7 @@ import {
   GRIPS,
   STAGES,
   STEPS,
-  LANES,
-  POSITIONS,
+  bowFor,
   STRENGTHS,
   COLLEGE_PRESETS,
   COLLEGES,
@@ -25,13 +24,22 @@ import {
   swayAt,
   chargeStep,
   shotVerdict,
+  targetContains,
 } from './flight.js?v=20261220';
 import { buildGear, FORWARD, LENGTH } from './gear.js?v=20261220b';
-import { buildArchers, dress, poseHuman, poseOther } from './archers.js?v=20261220b';
+import { buildArchers, dress, poseOther } from './archers.js?v=20261220b';
 import { createRange, printTarget } from './range.js?v=20261220';
 import { CompatibilityRenderer } from './software.js?v=20261220b';
 import { cameraRig, aimAngle, intoDraw } from './lens.js?v=20261220b';
-import { shootingForm, carryForm } from './form.js?v=20261220b';
+import { member, appearance, restoreRoster, editRoster } from './roster.js';
+import { meetBook, archiveMeet } from './records.js';
+import { athlete } from './athletes.js';
+import { MAX_LANES, POSITIONS_BY_SIZE, LANE_SPACING, selectTarget, placeRoster, distanceGroups, compareDistance, splitCutoff } from './competition.js';
+import { leagueController } from './league.js';
+import { actionAt } from './sequence.js';
+import { meetModel, cpuTrajectory, shotContext, orderFor, score, count } from './team.js';
+import { poseShooter } from './shooter.js';
+import { shootingForm, atMewari } from './form.js?v=20261220b';
 import { soundscape } from './sound.js?v=20261220room';
 import { makeInk } from './ink.js?v=20261220';
 import { stationFrame, namePlate } from './signs.js?v=20261220';
@@ -93,17 +101,27 @@ function profilePlayerName() {
     return 'ゲスト';
   }
 }
-function playerIdentity() {
-  return {
-    college: cfg.college,
-    initial: profilePlayerName(),
-    name: cfg.college + '大学 ' + profilePlayerName() + '選手',
-  };
+let editor;
+function playerIdentity(index = 0) {
+  const person = member(cfg,index,profilePlayerName());
+  return { ...person, key:'player-'+person.slotId };
+}
+function equipment() {
+  return { ...cfg, ...activePerson(), target:targetType() };
 }
 let cpuSerial = 0;
-function cpuIdentity(college, initial = COLLEGES[Math.floor(Math.random() * 26)]) {
-  return { uid: ++cpuSerial, college, initial, name: college + '大学 ' + initial + '選手' };
+function cpuIdentity(college, index, gender) {
+  const key = college+'-'+gender+'-'+index;
+  const family = ['石川','前田','草野','宮本','西野','水野','大野','近藤','北村','森','岡田','上田','工藤','松原','岩崎','青木','本田','小川','藤原','赤木','橋口','横山','吉田','今井','村上','朝倉'];
+  const names = gender==='female' ? ['葵','澪','結衣','千尋','楓','春香','紬','沙月','美咲','凛','彩','琴音'] : ['悠人','駿','蓮','陸','誠','航','樹','律','拓海','渉','颯太','圭'];
+  const code = [...college].reduce((n,c)=>n*31+c.charCodeAt(0),0);
+  const initial = family[(code + index*7)%family.length]+' '+names[(code*3+index*5)%names.length];
+  return { key, uid:++cpuSerial, college, initial, name:college+'大学 '+initial, ...appearance(key,gender,cfg.cpuStyle) };
 }
+function division(index=0) {
+  return cfg.division==='separate' ? (index%2 ? 'female':'male') : cfg.division;
+}
+function positions(){return POSITIONS_BY_SIZE[cfg.lanes];}
 function uniformFor(college) {
   const preset = COLLEGE_PRESETS[college] || { top: '#f0eee5', hakama: '#171c23', inner: '#20252b' };
   return {
@@ -118,7 +136,7 @@ function collegeFieldCount(mode = cfg.mode) {
   return mode === 'arena' ? 4 : 2;
 }
 function qualStandSize() {
-  return collegeFieldCount() * 6;
+  return session?.qualGroup?.length || collegeFieldCount() * cfg.lanes;
 }
 function fieldLabel(field) {
   return cfg.mode === 'arena' ? '第' + (field + 1) + '射場' : field === 0 ? '前射場' : '後ろ射場';
@@ -135,30 +153,24 @@ function layerForField(field) {
 function boardPosition(field) {
   return cfg.mode === 'arena' ? [29, 2.05, -2.05, -29][field] : [11.8, -11.8, 0, 0][field];
 }
-function personForSlot(field, lane) {
-  if (!session) return { ...playerIdentity(), id: 0 };
+function personForSlot(field,lane) {
+  if (!session) return playerIdentity(editor?.idx() || 0);
   if (cfg.battle === 'individual') {
-    for (const [id, slot] of session.finalSlots || [])
-      if (slot.field === field && slot.lane === lane)
-        return (
-          (match?.roundRoster || session.entrants || []).find((r) => r.id === id) ||
-          session.entrants?.find((r) => r.id === id) ||
-          playerIdentity()
-        );
-    return session.qualGroup?.find((r) => r.slot.field === field && r.slot.lane === lane) || playerIdentity();
+    if (match?.opponent && field===opponentField()) return match.opponent;
+    for(const [id,slot] of session.finalSlots || []) {
+      if(slot.field===field && slot.lane===lane) return session.entrants.find(p=>p.id===id);
+    }
+    return session.qualGroup.find(r=>r.slot.field===field && r.slot.lane===lane);
   }
-  const own = liveHomeTeam();
-  if (field === playerField()) return own.members[lane];
-  const others = [
-    ...(match?.opponent ? [match.opponent] : []),
-    ...session.rivals.filter((r) => r.id !== match?.opponent?.id),
-  ];
-  const fields = Array.from({ length: collegeFieldCount() }, (_, i) => i).filter((f) => f !== playerField());
-  return others[fields.indexOf(field)]?.members[lane] || own.members[lane];
+  if (field===playerField()) return liveHomeTeam().members[lane];
+  if (field===opponentField() && match?.opponent) return match.opponent.members[lane];
+  const fields=Array.from({length:collegeFieldCount()},(_,i)=>i).filter(f=>f!==playerField());
+  const other=session.rivals[fields.indexOf(field)];
+  return other?.members[lane];
 }
 function activePerson() {
-  return cfg.battle === 'individual'
-    ? session?.entrants?.find((r) => r.id === 0) || playerIdentity()
+  if (!session) return playerIdentity(custom ? editor?.idx() || 0 : 0);
+  return cfg.battle==='individual' ? session.entrants.find(p=>p.id===0)
     : liveHomeTeam()?.members[activeLane] || playerIdentity();
 }
 function playerLane() {
@@ -174,17 +186,17 @@ function playerField() {
 function individualScene() {
   return (
     cfg.battle === 'individual' &&
-    cfg.format === 'tournament' &&
+    cfg.format !== 'normal' &&
     session &&
     ['qualifier', 'izume', 'enkin'].includes(match?.phase)
   );
 }
 function dualField() {
-  if (cfg.battle === 'individual' && cfg.format === 'tournament' && session) return true;
+  if (cfg.battle === 'individual' && cfg.format !== 'normal' && session) return true;
   return ['dual', 'dual-back'].includes(cfg.field) && cfg.mode !== 'school';
 }
-function laneX(lane, field = playerField(), mode = cfg.mode) {
-  return LANES[lane] + (mode === 'arena' ? [20.4, 8.4, -8.4, -20.4][field] : field === 0 ? 5.1 : -5.1);
+function laneX(lane, field = playerField(), mode = cfg.mode, lanes=cfg.lanes) {
+  return ((lanes-1)/2-lane)*LANE_SPACING + (mode === 'arena' ? [20.4, 8.4, -8.4, -20.4][field] : field === 0 ? 5.1 : -5.1);
 }
 function floorHeight() {
   return cfg.mode === 'arena' ? 0.16 : 0;
@@ -195,18 +207,12 @@ function fieldActive(field) {
     for (const slot of session.finalSlots.values()) if (slot.field === field) return true;
     return session.departures.some((d) => d.field === field && clock - d.started < 1.15);
   }
+  if (individualScene()) return [...session.finalSlots.values()].some(slot=>slot.field===field);
+  if (match?.opponent || match?.phase==='normal') return field===playerField() || (dualField() && field===opponentField());
   return cfg.mode === 'arena' || dualField() || field === playerField();
 }
 
-function targetType() {
-  return match?.phase === 'enkin'
-    ? 'line'
-    : match?.phase === 'izume'
-      ? match.izume >= (cfg.izumeSmallAt || 5)
-        ? 'small'
-        : 'standard'
-      : cfg.target;
-}
+function targetType() { return selectTarget(cfg,match); }
 
 let cfg = { ...DEFAULTS };
 try {
@@ -229,9 +235,9 @@ try {
     'field',
   ])
     if (typeof v[k] === 'string') cfg[k] = v[k];
-  if ([10, 13, 16, 20].includes(+v.weight)) cfg.weight = +v.weight;
+  if (Number.isInteger(+v.weight) && +v.weight>=10 && +v.weight<=40) cfg.weight = +v.weight;
   if ([2, 4, 12, 20, 24, 100].includes(+v.arrows)) cfg.arrows = +v.arrows;
-  if ([4, 5, 6, 9].includes(+v.izumeSmallAt)) cfg.izumeSmallAt = +v.izumeSmallAt;
+  if ([0, 4, 5, 6, 9].includes(v.izumeSmallAt)) cfg.izumeSmallAt = +v.izumeSmallAt;
   if (+v.position >= 1 && +v.position <= 6) cfg.position = Math.floor(+v.position);
 } catch {}
 try {
@@ -259,6 +265,11 @@ for (const [key, values] of Object.entries({
   field: { front: 1, back: 1, dual: 1, 'dual-back': 1 },
 }))
   if (!Object.hasOwn(values, cfg[key])) cfg[key] = DEFAULTS[key];
+let savedRoster;
+try { savedRoster=JSON.parse(localStorage.getItem('asobiroom-kyudo-equipment-v1')); } catch {}
+restoreRoster(cfg,savedRoster || {});
+cfg.cpuTempo=[1,2,4].includes(savedRoster?.cpuTempo)?savedRoster.cpuTempo:2;
+if(cfg.battle==='individual')cfg.control='solo';
 const persist = () => {
   try {
     localStorage.setItem('asobiroom-kyudo-equipment-v1', JSON.stringify(cfg));
@@ -306,11 +317,11 @@ let match = null,
   npcFlights = [],
   npcPool = [],
   npcPoolIndex = 0,
-  npcNext = [0, 0, 0, 0],
+  actions = new Map(),
   boardView = false,
   turnClock = 0,
   mentalPulse = 0;
-const minds = Array.from({ length: 6 }, () => ({ base: 0, anxiety: 0, branch: 'normal', streak: 0 }));
+const minds = Array.from({ length: MAX_LANES }, () => ({ base: 0, anxiety: 0, branch: 'normal', streak: 0 }));
 function mentalState() {
   if (cfg.mode === 'school') return { label: '稽古 / 自分の呼吸', sway: 1, fill: 1, breath: 1, pressure: false };
   const m = minds[activeLane],
@@ -409,12 +420,12 @@ let boardCells = [],
   boardBatchMask = '',
   boardStations = [],
   boardSide = 'home',
-  boardLayers = { home: Array(24).fill(null) };
+  boardLayers = { home: Array(cfg.lanes*4).fill(null) };
 const materials = new Map(),
   geos = new Map();
 const audio = soundscape(cfg);
 function applyEquipment() {
-  gear?.set(cfg);
+  gear?.set(equipment());
   refreshEquipmentUI();
 }
 function visibleFields() {
@@ -427,7 +438,7 @@ function refreshTargets() {
   updateTargets(0);
 }
 function updateTargets(dt) {
-  range?.update(visibleFields(), match?.phase === 'enkin' ? sharedTargetField() : -1, dt);
+  range?.update(visibleFields(), match?.phase === 'enkin' ? sharedTargetField() : -1, dt, cfg.lanes);
 }
 function initScene() {
   scene = new T.Scene();
@@ -578,57 +589,21 @@ document.fonts?.ready.then(() => {
 });
 
 function liveForm() {
-  const sway = state === 'kai' ? swayAt(cfg, clock, kai, focus, mentalState()) : { x: 0, y: 0 };
-  const form = shootingForm(cfg, state, stateAge, renderPlayerX(), floorHeight(), aim, sway, wind, charge);
+  const sway = state === 'kai' ? swayAt(equipment(), clock, kai, focus, mentalState()) : { x: 0, y: 0 };
+  const form = shootingForm(equipment(), state, stateAge, renderPlayerX(), floorHeight(), aim, sway, wind, charge);
   return { form, sway };
 }
 function drawPose(human, x, height) {
   const after = flight && ['flight', 'aftermath', 'review'].includes(state);
-  const lower = state === 'aftermath' ? smooth((stateAge - 1.05) / 1.05) : state === 'review' ? 1 : 0;
   const atHome = state === 'menu' || state === 'result';
   const pose = after
     ? flight.form
     : atHome
-      ? shootingForm(cfg, 'kai', 0, x, height, { x: 0, y: 0 }, { x: 0, y: 0 }, 0, 100)
-      : carryForm(liveForm().form, state, stateAge, x, height);
-  const { grip, nock, rotation, dir } = pose;
-  let stretch = pose.stretch,
-    snap = 0;
-  const palm = nock.clone();
-  bow.position.copy(grip);
-  bow.quaternion.copy(rotation);
-  if (after) {
-    const t = Math.max(0, clock - flight.releasedAt);
-    const move = smooth(t / 0.167);
-    palm.x -= 0.068 * move * pose.stretch;
-    palm.z += 0.299 * move * pose.stretch;
-    palm.lerp(vec(x + 0.032, 0.954 + height, 0.274), lower);
-    bow.position.lerp(vec(x + 0.073, 0.948 + height, -0.365), lower);
-    const turn = smooth(Math.max(0, t - 0.022) / flight.snap) * flight.turn * (1 - lower);
-    bow.rotateY(turn);
-    bow.rotateX(lower * 0.18);
-    stretch *= 1 - smooth(t / 0.026);
-    if (!reduced) snap = Math.sin(t * 169) * Math.exp(-t * 12) * 0.03;
-  }
-  gear.draw(stretch, snap, after ? 1 - smooth((clock - flight.releasedAt) / 0.026) : 1);
-  gear.fade(smooth((firstBlend - 0.36) / 0.49));
+      ? shootingForm(equipment(), 'kai', 0, x, height, { x: 0, y: 0 }, { x: 0, y: 0 }, 0, 100)
+      : liveForm().form;
+  const { nock, dir } = pose;
   archer.position.set(x, height, 0);
-  if (archer.visible) {
-    const step = state === 'prep' ? smooth(stateAge / 0.65) : 1;
-    const turn = state === 'prep' ? smooth((stateAge - 0.3) / 1.1) : 1;
-    poseHuman(
-      human,
-      bow,
-      rotation,
-      palm,
-      clock,
-      after ? pose.stretch * (1 - lower) : stretch,
-      lower,
-      turn,
-      step,
-      firstBlend > 0.74,
-    );
-  }
+  poseShooter({human,gear,pose,phase:state,age:stateAge,clock,blend:firstBlend,flight:after?flight:null,quiet:reduced});
   if (!after && ['menu', 'prep', 'breathe', 'uchi', 'hiki', 'kai'].includes(state)) {
     activeArrow = arrowPool[shotIndex % arrowPool.length];
     activeArrow.visible = true;
@@ -636,31 +611,25 @@ function drawPose(human, x, height) {
     activeArrow.quaternion.setFromUnitVectors(FORWARD, dir);
   }
 }
-function preparation(lane, field, watch) {
-  const queued = npcQueue.some((n) => n.lane === lane && n.field === field);
-  if (queued) return 1;
-  if (watch) {
-    const pending = spectator.window;
-    return pending && lane === pending.lane && field === pending.field
-      ? smooth(1 - (pending.ready - clock) / 1.4)
-      : 0;
+function preparation(lane,field) {
+  const turn=actions.get(field);
+  if(turn?.lane===lane) return actionAt(turn,clock);
+  if(match && clock-match.entered<1.2) return {phase:'enter',progress:(clock-match.entered)/1.2,age:clock-match.entered};
+  return actionAt(null,clock);
+}
+function laneVisible(lane, field) {
+  if (lane >= cfg.lanes) return false;
+  if (!match) return true;
+  if (cfg.battle === 'individual') {
+    if (match.opponent) return lane === playerLane();
+    return true;
   }
-  if (!match) return 0;
-  if (match.phase === 'qualifier' && cfg.battle === 'individual') {
-    const here = session.qualGroup.findIndex((r) => r.slot.lane === lane && r.slot.field === field);
-    const delta = here - (match.cursor % qualStandSize());
-    return delta < 0 ? 0 : clamp(1 - (delta - 1) * 0.19, 0, 1);
-  }
-  if (match.phase === 'izume' || match.phase === 'enkin') {
-    const here = match.roundRoster[match.finalCursor]?.slot;
-    return here?.field === field && here.lane === lane ? 1 : 0;
-  }
-  if (field === playerField() && match.cursor < match.goal * 6) {
-    const offset = lane - (match.cursor % 6);
-    if (offset === 0) return 1;
-    if (offset === 1) return state === 'npc' ? 0.96 : 0.47;
-  }
-  return 0;
+  const team = field === playerField() ? liveHomeTeam() : match.opponent;
+  if (!team || cfg.division!=='separate') return true;
+  const turn=actions.get(field);
+  const order=field===playerField()?match.order:match.awayOrder;
+  const current=turn?.lane ?? order[Math.min(match.cursor,match.goal*cfg.lanes-1)%cfg.lanes];
+  return team.members[lane].gender===team.members[current].gender;
 }
 function pose(dt) {
   if (!bow) return;
@@ -713,7 +682,7 @@ function pose(dt) {
       !atHome &&
       !behind &&
       firstBlend < 0.83 &&
-      fieldActive(field) &&
+      fieldActive(field) && laneVisible(lane,field) &&
       !(active && field === playerField() && lane === activeLane);
     if (!o.g.visible) continue;
     o.g.position.set(laneX(lane, field), height, 0);
@@ -736,8 +705,10 @@ function pose(dt) {
       }
       if (!o.g.visible) continue;
     }
-    dress(o, personForSlot(field, lane), uniformFor);
-    poseOther(o, clock, preparation(lane, field, watch));
+    const person=actions.get(field)?.lane===lane ? actions.get(field).person : personForSlot(field,lane);
+    if(!person){o.g.visible=false;continue}
+    dress(o,person,uniformFor);
+    poseOther(o,clock,preparation(lane,field));
   }
   const f = boardView && boardSide !== 'home' ? opponentField() : playerField();
   const result = spectator.allyLast;
@@ -749,6 +720,7 @@ function pose(dt) {
   compose({
     dt,
     mode: cfg.mode,
+    equipment:equipment(), lanes:cfg.lanes,
     state,
     age: stateAge,
     x,
@@ -784,7 +756,7 @@ function pose(dt) {
       marker.style.top = clamp((1 - p.y) * h * 0.5, 36, h - 6) + 'px';
     }
   }
-  range.air(clock, wind, software || reduced || firstBlend > 0.63 || behind || custom);
+  range.air(clock, wind, software || reduced || firstBlend > 0.63 || behind || custom, camera);
   actors.sync(camera);
   gear.sync();
 }
@@ -827,12 +799,12 @@ function buildSign() {
       blank = basicMat('#142f33'),
       faceMat = basicMat('#203d42'),
       white = basicMat('#fffdf0');
-    const title = stationFrame(station, fieldLabel(field), POSITIONS);
+    const title = stationFrame(station, fieldLabel(field), positions());
     boardStations.push({ g: station, title, field });
     for (let row = 0; row < 4; row++)
-      for (let lane = 0; lane < 6; lane++) {
+      for (let lane = 0; lane < MAX_LANES; lane++) {
         const pivot = group(station),
-          x = (2.5 - lane) * 0.5;
+          x = ((cfg.lanes-1)/2 - lane) * 0.5;
         pivot.position.set(x, 0.48 + row * 0.49, 0);
         const body = mesh(
           sharedGeo(
@@ -903,7 +875,7 @@ function initBoardBatch() {
       if (!o.isMesh) return;
       const key = o.geometry.uuid + ':' + o.material.uuid;
       if (!buckets.has(key)) buckets.set(key, { geo: o.geometry, mat: o.material, items: [] });
-      buckets.get(key).items.push({ mesh: o, field: cell.field });
+      buckets.get(key).items.push({ mesh: o, field: cell.field, lane:cell.lane });
       o.visible = false;
     });
   for (const b of buckets.values()) {
@@ -918,26 +890,37 @@ function initBoardBatch() {
 function syncBoardBatch() {
   if (!scene) return;
   const enabled = visibleBoards();
-  const mask = cfg.mode + ':' + enabled;
+  const mask = cfg.mode + ':' + enabled + ':' + cfg.lanes;
   if (!boardBatchDirty && mask === boardBatchMask) return;
   boardBatchDirty = false;
   boardBatchMask = mask;
+  if (boardStations[0]?.lanes !== cfg.lanes) {
+    for (const station of boardStations) {
+      station.lanes=cfg.lanes;
+      station.title.userData.setPositions?.(positions());
+    }
+    for(const cell of boardCells) cell.g.position.x=((cfg.lanes-1)/2-cell.lane)*.5;
+  }
   for (const station of boardStations) {
     station.g.visible = !!(enabled & (1 << station.field));
     station.g.updateMatrixWorld(true);
   }
   for (const b of boardBatches) {
     let n = 0;
-    for (const o of b.items) if (enabled & (1 << o.field)) b.batch.setMatrixAt(n++, o.mesh.matrixWorld);
+    for (const o of b.items) if (o.lane<cfg.lanes && (enabled & (1 << o.field))) b.batch.setMatrixAt(n++, o.mesh.matrixWorld);
     b.batch.count = n;
     b.batch.instanceMatrix.needsUpdate = true;
   }
 }
 function fieldForLayer(side) {
+  if(side.startsWith('rival-') && boardSide==='home'){
+    const fields=Array.from({length:collegeFieldCount()},(_,f)=>f).filter(f=>f!==playerField()&&fieldActive(f));
+    return fields[Number(side.slice(6))-1]??opponentField();
+  }
   return side.startsWith('field-') ? +side.slice(6) : side === 'home' ? playerField() : opponentField();
 }
 function panel(field, lane, row = 0) {
-  return boardCells[field * 24 + (row % 4) * 6 + lane];
+  return boardCells[(field * 4 + row % 4) * MAX_LANES + lane];
 }
 function turnPanel(c, result, instant = false, reveal = false) {
   boardBatchDirty = true;
@@ -961,7 +944,7 @@ function setBoardHeading() {
         : $('boardSide').selectedOptions?.[0]?.textContent || '別射場';
     const who =
       cfg.battle === 'team' && session
-        ? personForSlot(station.field, 0).college + '大学'
+        ? (personForSlot(station.field, 0)?.college || '—') + '大学'
         : station.field === playerField()
           ? '自射場'
           : other;
@@ -976,20 +959,20 @@ function setBoardHeading() {
 }
 function clearBoard() {
   resetImpactHistory();
-  for (const key of Object.keys(boardLayers)) boardLayers[key] = Array(24).fill(null);
+  for (const key of Object.keys(boardLayers)) boardLayers[key] = Array(cfg.lanes*4).fill(null);
   for (const c of boardCells) turnPanel(c, null);
 }
-function preparePanel(field, lane, row = Math.floor((match?.cursor || 0) / 6) % 4) {
+function preparePanel(field, lane, row = Math.floor((match?.cursor || 0) / cfg.lanes) % 4) {
   turnPanel(panel(field, lane, row), null);
 }
 function markBoard(row, lane, hit, side = 'home', reveal = false) {
-  boardLayers[side] ??= Array(24).fill(null);
-  boardLayers[side][(row % 4) * 6 + lane] = hit;
+  boardLayers[side] ??= Array(cfg.lanes*4).fill(null);
+  boardLayers[side][(row % 4) * cfg.lanes + lane] = hit;
   const visible =
     side === 'home' ||
     side === boardSide ||
     (side === 'away' && match?.opponent) ||
-    (side === 'rival-1' && boardSide === 'home') ||
+    (side.startsWith('rival-') && boardSide==='home' && Number(side.slice(6)) <= (cfg.mode==='arena'?3:1)) ||
     side === 'rear' ||
     side.startsWith('field-');
   if (visible) {
@@ -1003,8 +986,8 @@ function setBoardSide(side) {
   const field = opponentField(),
     layer = side === 'home' ? (match?.opponent ? 'away' : match?.phase === 'normal' ? 'rear' : 'rival-1') : side;
   for (let row = 0; row < 4; row++)
-    for (let lane = 0; lane < 6; lane++)
-      turnPanel(panel(field, lane, row), boardLayers[layer]?.[row * 6 + lane] ?? null, true);
+    for (let lane = 0; lane < cfg.lanes; lane++)
+      turnPanel(panel(field, lane, row), boardLayers[layer]?.[row * cfg.lanes + lane] ?? null, true);
   setBoardHeading();
   boardView = true;
 }
@@ -1014,9 +997,9 @@ function checkKaichu(field, row, side) {
   const layer = boardLayers[side],
     block = match ? Math.floor(shotRow() / 4) : 0,
     key = match.id + ':' + block + ':' + side;
-  for (let lane = 0; lane < 6; lane++) {
+  for (let lane = 0; lane < cfg.lanes; lane++) {
     const k = key + ':vertical:' + lane;
-    if (row === 3 && !session.applause.has(k) && [0, 1, 2, 3].every((r) => layer[r * 6 + lane] === true)) {
+    if (row === 3 && !session.applause.has(k) && [0, 1, 2, 3].every((r) => layer[r * cfg.lanes + lane] === true)) {
       session.applause.add(k);
       audio.applause();
       notify(lane + 1 + '番 四射皆中！');
@@ -1026,11 +1009,11 @@ function checkKaichu(field, row, side) {
   if (
     cfg.battle === 'team' &&
     !session.applause.has(k) &&
-    [0, 1, 2, 3, 4, 5].every((l) => layer[row * 6 + l] === true)
+    positions().every((_,l) => layer[row * cfg.lanes + l] === true)
   ) {
     session.applause.add(k);
     audio.applause();
-    notify(row + 1 + '射目 六人皆中！');
+    notify(row + 1 + '射目 '+cfg.lanes+'人皆中！');
   }
 }
 function updateBoard(dt) {
@@ -1052,140 +1035,66 @@ function visibleBoards() {
   // It does not add any extra targets or shooters to that match.
   return visibleFields() | (boardView && boardSide !== 'home' ? 1 << opponentField() : 0);
 }
-function npcImpact(lane, field, hit, skill = STRENGTHS[cfg.strength].rate) {
-  const type = targetType(),
-    center = laneX(lane, field),
-    r = TARGETS[type].radius;
-  let dx, dy;
-  if (hit) {
-    if (type === 'fan') {
-      const a = Math.PI / 9 + (Math.random() * 7 * Math.PI) / 9,
-        rho = 0.06 + Math.random() * 0.24;
-      dx = Math.cos(a) * rho;
-      dy = Math.sin(a) * rho - 0.15;
-    } else {
-      const a = Math.random() * Math.PI * 2,
-        rho = Math.sqrt(Math.random()) * r * 0.93;
-      dx = Math.cos(a) * rho;
-      dy = Math.sin(a) * rho;
-    }
-  } else {
-    const beginner = skill < 0.45,
-      a = Math.random() * Math.PI * 2,
-      margin = beginner ? 0.045 + Math.random() * 0.3 : 0.008 + Math.pow(Math.random(), 2) * 0.075;
-    if (type === 'fan') {
-      const rho = 0.32 + margin;
-      dx = Math.cos(a) * rho;
-      dy = Math.sin(a) * rho - 0.15;
-    } else {
-      const rho = r + margin;
-      dx = Math.cos(a) * rho;
-      dy = Math.sin(a) * rho;
-    }
-  }
-  const y = Math.max(0.025, 0.27 + dy),
-    back = cfg.mode === 'arena' ? -28.85 : -29.6 + 0.55 / Math.cos(0.22) - Math.tan(0.22) * (y - 0.45) - 0.025;
-  return { x: center + dx, y, z: hit ? -28 : back };
+function contextFor(lane,row,own=match.homeScore,other=match.awayScore) {
+  const individual=cfg.battle==='individual';
+  return shotContext(match.phase,match.id,row,individual?0:lane,individual?1:cfg.lanes,match.goal,
+    own,other,match.teamLabel==='決勝'||session.league?.round===6,cfg.mode==='school');
 }
-function npcBallistic(origin, impact, speed = 50) {
-  const k = 0.055,
-    t = Math.abs(impact.z - origin.z) / speed,
-    e = Math.exp(-k * t),
-    a = (1 - e) / k;
-  return {
-    origin: { ...origin },
-    vx: (impact.x - origin.x) / a,
-    vy: (impact.y - origin.y + (9.81 * (t - a)) / k) / a,
-    vz: (impact.z - origin.z) / a,
-    ax: 0,
-    drag: k,
-    time: t,
-    impact,
-    speed,
-  };
+function enqueueNPC(person,lane,field,row,side,ctx,done) {
+  const w=spectator.window;
+  const n={person,lane,field,row,side,ctx,done,
+    cheerKey:w?.person.uid===person.uid?w.key:match.id+':'+field+':'+lane+':'+row,
+    cheerUsed:w?.person.uid===person.uid && w.used};
+  npcQueue.push(n);
 }
-function queueShot(
-  lane,
-  field,
-  hit,
-  done,
-  side = 'home',
-  rowOverride = null,
-  skill = STRENGTHS[cfg.strength].rate,
-) {
-  npcQueue.push({
-    lane,
-    field,
-    hit,
-    done,
-    side,
-    skill,
-    row:
-      rowOverride ??
-      (side === 'away'
-        ? Math.floor((match.opponentScheduled - 1) / 6) % 4
-        : side === 'home'
-          ? Math.floor((match?.cursor || 0) / 6) % 4
-          : Math.max(0, (match?.rivalRows || match?.rearRows || 1) - 1) % 4),
-    matchId: match?.id,
-    serial: gameSerial,
-  });
+function beginNPC(n) {
+  n.since=clock;
+  n.speed=spectator.skipping?50:spectator.active?1:cfg.cpuTempo;
+  n.sample=session.model.sample(n.person,n.ctx,targetType());
+  n.equipment={...cfg,...n.person,target:targetType()};
+  Object.assign(n,cpuTrajectory(n.equipment,n.sample,wind,laneX(n.lane,n.field),floorHeight(),targetType()));
+  actions.set(n.field,n);
+  preparePanel(n.field,n.lane,n.row%4);
+  if(n.field===playerField() || cfg.battle==='individual') spectator.current={person:n.person,lane:n.lane,field:n.field,impact:null};
 }
 function updateNPC(dt) {
-  for (let field = 0; field < collegeFieldCount(); field++) {
-    const i = npcQueue.findIndex((n) => n.field === field);
-    if (i < 0 || clock < npcNext[field]) continue;
-    const n = npcQueue.splice(i, 1)[0];
-    if (n.serial !== gameSerial || n.matchId !== match?.id) continue;
-    npcNext[field] = clock + 0.16;
-    if (
-      n.side === 'home' ||
-      n.side === 'away' ||
-      n.side === 'rear' ||
-      n.side.startsWith('field-') ||
-      n.side === boardSide ||
-      (n.side === 'rival-1' && boardSide === 'home')
-    )
-      preparePanel(field, n.lane, n.row);
-    const ar = npcPool[npcPoolIndex++ % npcPool.length];
-    ar.visible = true;
-    spectator.current = { person: n.person, lane: n.lane, field, impact: null };
-    const origin = { x: laneX(n.lane, field) - 0.01, y: 1.52 + floorHeight(), z: -0.8 },
-      impact = cpuVisualImpact(n),
-      shot = npcBallistic(
-        origin,
-        impact,
-        equipmentStats(cfg).speed * (1 - clamp(Math.abs(statusFor(n.person).releaseError || 0), 0, 0.12)),
-      );
-    npcFlights.push({ ...n, shot, age: 0, arrow: ar });
-    const model = lineup[field * 6 + n.lane];
-    model.releasedAt = clock;
-    audio.release(cfg, 0.5, false);
-  }
-  for (let i = npcFlights.length - 1; i >= 0; i--) {
-    const n = npcFlights[i];
-    if (n.serial !== gameSerial || n.matchId !== match?.id) {
-      n.arrow.visible = false;
-      npcFlights.splice(i, 1);
+  for (const [field,n] of actions) {
+    if(n.releasedAt!==undefined) {
+      if(n.landed && (clock-n.releasedAt>=1.68 || spectator.skipping)) actions.delete(field);
       continue;
     }
-    n.age = Math.min(n.shot.time, n.age + dt);
-    const p = flightAt(n.shot, n.age),
-      dir = new T.Vector3(p.vx, p.vy, p.vz).normalize();
-    n.arrow.position.set(p.x - dir.x * LENGTH, p.y - dir.y * LENGTH, p.z - dir.z * LENGTH);
-    n.arrow.quaternion.setFromUnitVectors(FORWARD, dir);
-    if (n.age >= n.shot.time) {
-      npcFlights.splice(i, 1);
-      if (!n.hit && !spectator.skipping) {
-        // NPC simulation also retains its original time, error and endpoint.
-        const tip = range.backstop(vec(p.x, p.y, p.z), dir);
-        if (tip) plant(n.arrow, tip, dir);
-        else n.arrow.visible = false;
-      }
-      audio.hit(cfg, n.hit, 0.55);
-      n.done?.(n.hit, n.shot.impact, n.shot);
-      cpuLanded(n);
-    }
+    if(actionAt(n,clock).phase!=='flight')continue;
+    n.releasedAt=clock;
+    n.arrow=npcPool[npcPoolIndex++%npcPool.length];
+    n.arrow.visible=true;
+    n.age=0;
+    npcFlights.push(n);
+    if(!spectator.skipping) audio.release(n.equipment,.52,false);
+  }
+  for(let i=npcQueue.length-1;i>=0;i--) {
+    const n=npcQueue[i];
+    if(actions.has(n.field) || npcQueue.findIndex(other=>other.field===n.field)!==i)continue;
+    npcQueue.splice(i,1);
+    beginNPC(n);
+  }
+  for(let i=npcFlights.length-1;i>=0;i--) {
+    const n=npcFlights[i], s=n.shot;
+    n.age=Math.min(s.contactTime,n.age+dt);
+    const p=flightAt(s,n.age), dir=vec(p.vx,p.vy,p.vz).normalize(), point=vec(p.x,p.y,p.z);
+    plant(n.arrow,point,dir);
+    if(n.age<s.contactTime)continue;
+    npcFlights.splice(i,1);
+    n.landed=true;
+    const type=n.sample.type;
+    n.hit=!s.ground && targetContains(type,s.impact.x,s.impact.y,s.target);
+    Object.assign(n.sample,s.offset,{hit:n.hit,ground:s.ground,distance:s.ground?Infinity:s.offset.distance});
+    const tip=n.hit ? range.stick(point,dir,targetType()) : s.ground ? point : range.backstop(point,dir);
+    if(tip)plant(n.arrow,tip,dir);
+    else n.arrow.visible=false;
+    if(!spectator.skipping) audio.hit(n.equipment,n.hit,.55);
+    session.model.record(n.person,n.sample,n.ctx);
+    cpuLanded(n);
+    n.done(n.hit,n.sample);
   }
 }
 function plant(arrow, tip, dir) {
@@ -1194,7 +1103,7 @@ function plant(arrow, tip, dir) {
 }
 function updateFlight(dt) {
   if (!flight) return;
-  flight.age = Math.min(flight.shot.time, flight.age + dt);
+  flight.age = Math.min(flight.shot.contactTime, flight.age + dt);
   const s = flight.shot,
     t = flight.age,
     p = flightAt(s, t),
@@ -1215,7 +1124,7 @@ function updateFlight(dt) {
   }
   a.position.addScaledVector(v, -LENGTH);
   a.quaternion.setFromUnitVectors(FORWARD, v);
-  const ground = p.y <= -0.065,
+  const ground = s.ground && t>=s.contactTime-1e-7,
     arrived = t >= s.time - 1e-7;
   if (ground || arrived) {
     const verdict = shotVerdict(
@@ -1223,7 +1132,7 @@ function updateFlight(dt) {
       flight.kai,
       flight.charge,
       flight.focus,
-      cfg,
+      equipment(),
       flight.early,
       ground,
       targetType(),
@@ -1231,11 +1140,11 @@ function updateFlight(dt) {
     );
     flight.verdict = verdict;
     const point = vec(p.x, p.y, p.z);
-    const tip = verdict.hit ? point : range.backstop(point, v);
+    const tip = verdict.hit ? range.stick(point,v,verdict.target) : ground ? point : range.backstop(point, v);
     if (tip) {
       flight.rest = { tip, dir: v };
       if (verdict.hit && verdict.target === 'fan') {
-        const mount = stageGroups[cfg.mode].userData.targets[playerField() * 6 + activeLane];
+        const mount = stageGroups[cfg.mode].userData.targets[playerField() * MAX_LANES + activeLane];
         flight.rest.mount = mount;
         flight.rest.offset = tip.clone().sub(mount.position);
       }
@@ -1246,26 +1155,6 @@ function updateFlight(dt) {
     }
     finishShot(verdict, p);
   }
-}
-function gaussian() {
-  return Math.sqrt(-2 * Math.log(Math.max(1e-12, Math.random()))) * Math.cos(2 * Math.PI * Math.random());
-}
-function centeredSkills(raw, mean, low = 0.08, high = 0.97) {
-  let a = -2,
-    b = 2;
-  for (let i = 0; i < 48; i++) {
-    const shift = (a + b) / 2,
-      avg = raw.reduce((n, x) => n + clamp(x + shift, low, high), 0) / raw.length;
-    if (avg < mean) a = shift;
-    else b = shift;
-  }
-  return raw.map((x) => clamp(x + (a + b) / 2, low, high));
-}
-function individualSkills(n, mean = STRENGTHS[cfg.strength].rate) {
-  return centeredSkills(
-    Array.from({ length: n }, () => mean + gaussian() * 0.13),
-    mean,
-  );
 }
 function individualColleges() {
   const low = shuffled(COLLEGES.filter((c) => !COLLEGE_PRESETS[c])).slice(0, 2),
@@ -1295,29 +1184,22 @@ function teamColleges() {
   names.push(...shuffled(two).slice(0, 38));
   return [cfg.college, ...shuffled(names.filter((c) => c !== cfg.college))];
 }
-function nationalTeams(mean = opponentMean()) {
-  const teams = teamColleges().map((college, i) => ({
-    id: i,
-    college,
-    name: college + '大学',
-    members: shuffled(COLLEGES)
-      .slice(0, 6)
-      .map((initial) => ({ ...cpuIdentity(college, initial), skill: 0 })),
-    score: 0,
-  }));
-  if (!cfg.coach) teams[0].members[playerLane()] = { ...playerIdentity(), uid: ++cpuSerial, skill: 0 };
-  assignAbilities(
-    teams.flatMap((t) => t.members),
-    mean,
-  );
-  for (const t of teams) t.skill = total(t.members.map((m) => m.skill)) / 6;
+function nationalTeams(mean=opponentMean()) {
+  const teams=teamColleges().map((college,i)=>{
+    const gender=i===0 && cfg.division==='separate' ? cfg.roster[0].gender : division(i);
+    const members=Array.from({length:cfg.lanes},(_,lane)=>{
+      if(i===0 && !cfg.coach && (cfg.control==='all'||lane===playerLane()))
+        return {...playerIdentity(cfg.control==='all'?lane:0),uid:++cpuSerial};
+      return cpuIdentity(college,lane,gender);
+    });
+    return { id:i,college,name:college+'大学',members,score:0 };
+  });
+  assignAbilities(teams.flatMap(t=>t.members),mean);
   return teams;
 }
-function cpuHit(skill, type = targetType()) {
-  return (
-    Math.random() <
-    clamp(skill * ({ standard: 1, line: 1, small: 0.73, gold: 0.23, fan: 1.03 }[type] || 1), 0.02, 0.98)
-  );
+function rowSize(){
+  if(cfg.battle==='team')return cfg.lanes;
+  return match.phase==='qualifier'?qualStandSize():1;
 }
 function total(a) {
   return a.reduce((n, v) => n + v, 0);
@@ -1325,6 +1207,7 @@ function total(a) {
 function setLane(lane) {
   activeLane = lane;
   TARGET.x = laneX(lane);
+  gear?.set(equipment());
   ORIGIN.x = laneX(lane) - 0.015;
   ORIGIN.y = 1.52 + floorHeight();
 }
@@ -1335,45 +1218,33 @@ function prepareMatch(phase, goal, extra = {}) {
     phase,
     goal,
     cursor: 0,
-    hits: Array(6).fill(0),
-    fired: Array(6).fill(0),
+    hits: Array(cfg.lanes).fill(0),
+    fired: Array(cfg.lanes).fill(0),
     rivalRows: 0,
     ...extra,
   };
   boardSide = 'home';
-  boardLayers = { home: Array(24).fill(null) };
-  if (extra.opponent) boardLayers.away = Array(24).fill(null);
+  boardLayers = { home: Array(cfg.lanes*4).fill(null) };
+  if (extra.opponent) boardLayers.away = Array(cfg.lanes*4).fill(null);
   if (phase === 'qualifier' && cfg.battle === 'team')
-    for (const r of session.rivals) boardLayers['rival-' + r.id] = Array(24).fill(null);
+    for (const r of session.rivals) boardLayers['rival-' + r.id] = Array(cfg.lanes*4).fill(null);
   clearBoard();
   refreshBoardOptions();
-  if (extra.opponent) {
-    if (extra.opponentPlan) match.opponentPlan = [...extra.opponentPlan];
-    else {
-      match.opponentPlan = Array.from(
-        { length: cfg.battle === 'individual' ? goal : goal * 6 },
-        (_, i) => i < extra.opponentScore,
-      );
-      for (let i = match.opponentPlan.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [match.opponentPlan[i], match.opponentPlan[j]] = [match.opponentPlan[j], match.opponentPlan[i]];
-      }
-    }
-    if (cfg.battle === 'individual') {
-      const compact = match.opponentPlan;
-      match.opponentPlan = Array.from(
-        { length: goal * 6 },
-        (_, i) => i % 6 === playerLane() && Boolean(compact[Math.floor(i / 6)]),
-      );
-    }
-    match.opponentCursor = 0;
-    match.awayHits = 0;
-  }
+  match.entered=clock;
+  match.homeScore=score();
+  match.awayScore=score();
+  match.order=cfg.battle==='team'?orderFor(liveHomeTeam().members):[playerLane()];
+  match.awayOrder=extra.opponent?.members?orderFor(extra.opponent.members):[playerLane()];
+  match.opponentCursor=match.awayHits=0;
+  match.awayHistory=[];
+  match.fieldScores=new Map();
   if (phase === 'qualifier' && cfg.battle === 'individual') {
-    match.qualRowsDone = 0;
-    for (const r of session.rivals) r.qualPlan = Array.from({ length: goal }, () => cpuAttempt(r));
     session.finalSlots = new Map(session.qualGroup.map((r) => [r.id, { ...r.slot }]));
   }
+  if(cfg.battle==='individual' && extra.opponent){
+    session.finalSlots=new Map([[session.watchHome?.id||0,session.placement]]);
+  }
+  actions.clear();
   refreshTargets();
   for (const a of [...arrowPool, ...npcPool]) a.visible = false;
   npcQueue = [];
@@ -1388,6 +1259,7 @@ function prepareMatch(phase, goal, extra = {}) {
 }
 function setUpRound() {
   gameSerial++;
+  actions.clear();
   npcQueue = [];
   npcFlights = [];
   for (const a of npcPool) a.visible = false;
@@ -1406,6 +1278,8 @@ function setUpRound() {
   boardView = false;
   session = {
     events: [],
+    model:meetModel(Math.floor(Math.random()*4294967296),cfg),
+    bracketLog:[],
     rivals: [],
     skills: [],
     history: [],
@@ -1422,37 +1296,28 @@ function setUpRound() {
     session.rivals = teams.slice(1);
     session.skills = teams[0].members.map((m) => m.skill);
   } else {
-    const colleges = individualColleges(),
-      myGroup = colleges.map((c, i) => (c === cfg.college ? i : -1)).filter((i) => i >= 0),
-      draw = myGroup[Math.floor(Math.random() * myGroup.length)],
-      abilities = individualSkills(119, mean),
-      span = qualStandSize();
-    session.initialPlacement = {
-      number: draw + 1,
-      lane: draw % 6,
-      field: Math.floor((draw % span) / 6),
-      block: Math.floor(draw / span),
-    };
-    session.placement = { ...session.initialPlacement };
-    let n = 0;
-    session.entrants = colleges.map((college, i) => ({
-      id: i === draw ? 0 : i + 1,
-      number: i + 1,
-      ...(i === draw ? playerIdentity() : cpuIdentity(college)),
-      skill: i === draw ? mean : abilities[n++],
-      score: 0,
-      slot: { lane: i % 6, field: Math.floor((i % span) / 6), block: Math.floor(i / span) },
-    }));
-    assignAbilities(session.entrants, mean);
-    session.rivals = session.entrants.filter((r) => r.id !== 0);
-    session.roundSlots = new Map(session.entrants.map((r) => [r.id, r.slot]));
-    session.qualGroup = session.entrants.filter((r) => r.slot.block === session.placement.block);
-    session.skills = Array.from(
-      { length: 6 },
-      (_, lane) =>
-        session.qualGroup.find((r) => r.slot.field === playerField() && r.slot.lane === lane)?.skill || mean,
-    );
-    session.finalSlots = new Map(session.qualGroup.map((r) => [r.id, { ...r.slot }]));
+    const colleges=individualColleges();
+    const myGender=member(cfg,0,profilePlayerName()).gender;
+    const indices=colleges.flatMap((college,i)=>college===cfg.college?[i]:[]);
+    const draw=shuffled(indices)[0];
+    const counts=new Map();
+    const entrants=colleges.map((college,i)=>{
+      const gender=division(i<60?0:1);
+      const key=college+gender;
+      const index=counts.get(key) || 0;
+      counts.set(key,index+1);
+      const person=i===draw ? {...playerIdentity(),uid:++cpuSerial,gender:myGender} : cpuIdentity(college,index,gender);
+      return {...person,id:i===draw?0:i+1,score:0};
+    }).sort((a,b)=>Number(a.gender==='female')-Number(b.gender==='female'));
+    session.entrants=placeRoster(entrants.map((p,i)=>({...p,number:i+1})),cfg.lanes,Array.from({length:collegeFieldCount()},(_,i)=>i));
+    assignAbilities(session.entrants,mean);
+    const me=session.entrants.find(p=>p.id===0);
+    session.initialPlacement={number:me.number,...me.slot};
+    session.placement={...session.initialPlacement};
+    session.rivals=session.entrants.filter(r=>r.id!==0);
+    session.roundSlots=new Map(session.entrants.map(r=>[r.id,r.slot]));
+    session.qualGroup=session.entrants.filter(r=>r.slot.block===me.slot.block);
+    session.finalSlots=new Map(session.qualGroup.map(r=>[r.id,r.slot]));
   }
   for (const m of minds) m.streak = 0;
   $('menu').hidden = true;
@@ -1475,8 +1340,7 @@ function setUpRound() {
   firstBlend = 0;
   setLane(playerLane());
   window.asobiActivity?.play?.('kyudo');
-  if (cfg.format === 'league') startLeague();
-  else startMatch(cfg.format === 'tournament' ? 'qualifier' : 'normal', cfg.arrows);
+  startMatch(cfg.format === 'normal' ? 'normal' : 'qualifier',cfg.arrows);
   if (cfg.battle === 'individual')
     notify(
       '抽選 ' +
@@ -1501,7 +1365,7 @@ function shotRow() {
   return ['izume', 'enkin'].includes(match.phase)
     ? 0
     : Math.floor(
-        match.cursor / (cfg.battle === 'individual' && match.phase === 'qualifier' ? qualStandSize() : 6),
+        match.cursor / rowSize(),
       );
 }
 function pushEvent(lane, hit, human, verdict = null) {
@@ -1509,6 +1373,8 @@ function pushEvent(lane, hit, human, verdict = null) {
   markBoard(row % 4, lane, hit, 'home', human);
   match.hits[lane] += hit ? 1 : 0;
   match.fired[lane]++;
+  if(human) session.model.record(activePerson(),{x:verdict.impactX,y:verdict.impactY,type:verdict.target,ground:verdict.ground,hit},contextFor(lane,row));
+  count(match.homeScore,hit);
   const e = {
     matchId: match.id,
     personName: activePerson().name,
@@ -1540,23 +1406,24 @@ function pushEvent(lane, hit, human, verdict = null) {
         slot: { ...session.placement },
       });
   }
-  advanceOpponent(match.cursor + 1);
+  if(match.opponent) advanceOpponent(row);
   return e;
 }
 function finishShot(verdict, p) {
   if (state !== 'flight') return;
-  if (match.phase === 'enkin') verdict.distance = Math.hypot(p.x - TARGET.x, p.y - TARGET.y, p.z + 28);
+  verdict.ground=flight.shot.ground;
+  if(match.phase==='enkin') verdict.distance = verdict.ground ? Infinity : flight.shot.error;
   recordImpact(p, verdict);
   pushEvent(activeLane, verdict.hit, true, {
     ...verdict,
-    impactX: p.x - TARGET.x,
-    impactY: p.y - TARGET.y,
+    impactX: flight.shot.offset.x,
+    impactY: flight.shot.offset.y,
     impactZ: p.z,
   });
   state = 'aftermath';
   stateAge = 0;
   boardView = false;
-  audio.hit(cfg, verdict.hit);
+  audio.hit(equipment(), verdict.hit);
   const streak = minds[activeLane].streak;
   if (verdict.hit) audio.paper(verdict.perfect, Math.max(0, streak - 1));
   $('popup').dataset.outcome = verdict.hit ? (verdict.perfect ? 'perfect' : 'hit') : 'miss';
@@ -1568,7 +1435,7 @@ function finishShot(verdict, p) {
     popup('的中', '特別加点 +300　' + verdict.points + ' pt', '祝　金的奉納');
     flash = 0.26;
   } else if (verdict.hit && verdict.target === 'fan') {
-    const mount = stageGroups[cfg.mode].userData.targets[playerField() * 6 + activeLane];
+    const mount = stageGroups[cfg.mode].userData.targets[playerField() * MAX_LANES + activeLane];
     mount.userData.effect = 0;
     audio.celebrate();
     popup('的中', verdict.label + '　+' + verdict.points + ' pt', '祝　扇的');
@@ -1605,6 +1472,10 @@ function prepShot() {
   $('popup').classList.remove('show');
   popTimer = 0;
   audio.step();
+  if(cfg.battle==='individual' && match.phase==='normal' && dualField()){
+    const rival=session.qualGroup.find(p=>p.slot.field===opponentField()&&p.slot.lane===match.cursor%cfg.lanes);
+    if(rival)rivalShot(rival,rival.slot.lane,match.cursor,opponentField(),'rear');
+  }
   updateRecords();
   renderHUD();
 }
@@ -1642,7 +1513,7 @@ function releasedShot(form, sway) {
         (Math.random() * 2 - 1) * late * 0.0028,
     };
   const origin = form.origin;
-  return solveShot(cfg, adjusted, wind, Math.max(0.08, draw), charge, sway, origin);
+  return solveShot(equipment(), adjusted, wind, Math.max(0.08, form.stretch), charge, sway, origin);
 }
 function release() {
   if (paused || !held) return;
@@ -1653,7 +1524,7 @@ function release() {
     s = releasedShot(form, sway),
     a = arrowPool[shotIndex % arrowPool.length];
   a.visible = true;
-  const heldForm = carryForm(form, state, stateAge, renderPlayerX(), floorHeight());
+  const heldForm = form;
   flight = {
     form: heldForm,
     clean: !early && kai >= 3 && kai <= 9 && charge >= 99.5,
@@ -1677,8 +1548,8 @@ function release() {
   stateAge = 0;
   firstBlend = Math.min(firstBlend, 1);
   audio.release(
-    cfg,
-    Math.max(0.3, Math.sqrt(s.speed / equipmentStats(cfg).speed)),
+    equipment(),
+    Math.max(0.3, Math.sqrt(s.speed / equipmentStats(equipment()).speed)),
     !early && kai >= 3 && kai <= 9 && charge >= 99.5,
   );
   if (!early && kai >= 3 && kai <= 9 && charge >= 99.5) {
@@ -1706,12 +1577,12 @@ function recordImpact(p, verdict) {
   const key = playerField() + ':' + activeLane,
     list = impactHistory.get(key) || [];
   const sample = {
-    x: p.x - TARGET.x,
-    y: p.y - TARGET.y,
+    x: flight.shot.offset.x,
+    y: flight.shot.offset.y,
     z: p.z,
     hit: verdict.hit,
     type: verdict.target,
-    short: p.z > -27.95,
+    short: verdict.ground,
   };
   list.push(sample);
   impactHistory.set(key, list.slice(-4));
@@ -1791,7 +1662,7 @@ function updateRecords() {
     match.phase === 'izume'
       ? match.izume
       : Math.floor(
-          match.cursor / (cfg.battle === 'individual' && match.phase === 'qualifier' ? qualStandSize() : 6),
+          match.cursor / rowSize(),
         ) + 1;
   label.textContent =
     match.phase === 'enkin'
@@ -1829,6 +1700,7 @@ function phaseName() {
       qualTie: '予選通過 一手競射',
       league: match?.teamLabel || 'リーグ戦',
       leagueTie: 'リーグ同中競射',
+      rankRace: 'リーグ順位決定競射',
       izume: '個人決勝 射詰め',
     }[match?.phase] || '道場'
   );
@@ -1842,20 +1714,20 @@ function renderMatchInfo() {
       : match?.phase === 'qualifier' && cfg.battle === 'individual'
         ? ' / 120人・' +
           cfg.arrows +
-          '射皆中通過 / 第' +
+          (cfg.format==='league'?'射・上位8人通過 / 第':'射皆中通過 / 第') +
           (session.placement.block + 1) +
           '立・出場' +
           session.initialPlacement.number +
           '番'
         : '') +
     ' / ' +
-    (cfg.battle === 'team' ? '6人団体' : '個人') +
+    (cfg.battle === 'team' ? cfg.lanes+'人団体' : '個人') +
     ' / ' +
     fieldLabel(playerField()) +
     ' ' +
     (activeLane + 1) +
     '番 ' +
-    POSITIONS[activeLane] +
+    positions()[activeLane] +
     ' / ' +
     TARGETS[targetType()].name +
     ' / ' +
@@ -1871,33 +1743,23 @@ function renderMatchInfo() {
         (match.opponent ? '　相手 ' + (match.awayHits || 0) + '中 / ' + (match.opponentCursor || 0) + '射' : '')
       : '自分 ' + match.hits[playerLane()] + '中 / ' + match.fired[playerLane()] + '射';
 }
-function advanceOpponent(limit) {
-  if (!match.opponentPlan) return;
-  match.opponentScheduled ??= 0;
-  while (match.opponentScheduled < Math.min(limit, match.opponentPlan.length)) {
-    const i = match.opponentScheduled++,
-      hit = match.opponentPlan[i],
-      row = Math.floor(i / 6) % 4,
-      lane = i % 6;
-    if (dualField()) {
-      enqueueNPC(
-        lane,
-        opponentField(),
-        hit,
-        () => {
-          match.awayHits += hit ? 1 : 0;
-          match.opponentCursor++;
-          markBoard(row, lane, hit, 'away');
-        },
-        'away',
-        row,
-        match.opponent.members?.[lane]?.skill ?? match.opponent.skill,
-      );
-    } else {
-      match.awayHits += hit ? 1 : 0;
-      match.opponentCursor++;
-      boardLayers.away[row * 6 + lane] = hit;
-    }
+function advanceOpponent(row) {
+  const r=match.opponent, lane=match.awayOrder[match.opponentCursor%rowSize()];
+  const person=r.members?.[lane] || r;
+  const ctx=contextFor(lane,row,match.awayScore,match.homeScore);
+  const done=hit=>{
+    count(match.awayScore,hit);
+    match.awayHits=match.awayScore.hits;
+    match.opponentCursor++;
+    match.awayHistory.push({lane,hit});
+    markBoard(row%4,lane,hit,'away');
+    updateRecords();
+  };
+  if(dualField())enqueueNPC(person,lane,opponentField(),row,'away',ctx,done);
+  else {
+    const sample=session.model.sample(person,ctx,targetType());
+    session.model.record(person,sample,ctx);
+    done(sample.hit);
   }
 }
 function refreshBoardOptions() {
@@ -1918,175 +1780,116 @@ function refreshBoardOptions() {
   select.value = 'home';
   select.hidden = select.children.length < 2;
 }
+function rivalShot(person,lane,row,field,side,team) {
+  const key=team || person;
+  if(!match.fieldScores.has(key))match.fieldScores.set(key,score());
+  const counter=match.fieldScores.get(key);
+  const ctx=contextFor(lane,row,counter,null);
+  function done(hit) {
+    count(counter,hit);
+    if (team) team.score += Number(hit);
+    else person.score += Number(hit);
+    if (side) markBoard(row%4,lane,hit,side);
+  }
+  if(field!==null) enqueueNPC(person,lane,field,row,side,ctx,done);
+  else {
+    const sample=session.model.sample(person,ctx,targetType());
+    session.model.record(person,sample,ctx);
+    done(sample.hit);
+  }
+}
 function advanceRivals() {
-  if (cfg.battle === 'individual' && match.phase === 'qualifier') return;
-  advanceOpponent(match.cursor);
-  if (match.phase === 'normal' && dualField()) {
-    match.rearRows ??= 0;
-    const rows = Math.floor(match.cursor / 6);
-    while (match.rearRows < rows) {
-      const row = match.rearRows++;
-      for (let lane = 0; lane < 6; lane++) {
-        const hit = cpuHit(session.skills[lane]);
-        enqueueNPC(lane, opponentField(), hit, () => markBoard(row % 4, lane, hit, 'rear'), 'rear', row % 4);
-      }
+  if(!['qualifier','normal'].includes(match.phase))return;
+  if(cfg.battle==='individual') {
+    if(match.phase==='normal') {
+      // Practice has no CPU standings. Other competitors shoot on the second
+      // field during the player's arrow and never delay the next practice shot.
+      return;
     }
+    return;
   }
-  if (match.phase !== 'qualifier') return;
-  const rows = Math.floor(match.cursor / 6);
-  while (match.rivalRows < rows) {
-    const row = match.rivalRows;
-    for (const r of session.rivals)
-      for (let lane = 0; lane < 6; lane++) {
-        const hit = cpuAttempt(r.members[lane]),
-          side = 'rival-' + r.id,
-          visible = dualField() && r.id === (boardSide.startsWith('rival-') ? +boardSide.slice(6) : 1);
-        if (visible)
-          enqueueNPC(
-            lane,
-            opponentField(),
-            hit,
-            () => {
-              r.score += hit ? 1 : 0;
-              markBoard(row % 4, lane, hit, side);
-              renderMatchInfo();
-            },
-            side,
-            row % 4,
-            r.members[lane].skill,
-          );
-        else {
-          r.score += hit ? 1 : 0;
-          markBoard(row % 4, lane, hit, side);
-        }
-      }
-    match.rivalRows++;
+  const i=match.cursor-1;
+  if(i<0)return;
+  const lane=i%cfg.lanes, row=Math.floor(i/cfg.lanes);
+  const fields=Array.from({length:collegeFieldCount()},(_,f)=>f).filter(f=>f!==playerField()&&fieldActive(f));
+  if(match.phase==='normal'){
+    if(dualField()) {
+      const team=session.rivals[0];
+      rivalShot(team.members[lane],lane,row,opponentField(),'rear',team);
+    }
+    return;
   }
-  $('rivalInfo').textContent =
-    '64チーム / 他射場 ' +
-    session.rivals
-      .slice(0, 3)
-      .map((r) => r.name + ' ' + r.score + '中')
-      .join(' / ');
+  for (const [j,r] of session.rivals.entries()) {
+    const field=fields[j]??null;
+    rivalShot(r.members[lane],lane,row,field,'rival-'+r.id,r);
+  }
+  $('rivalInfo').textContent='64チーム / 他射場 '+session.rivals.slice(0,3).map(r=>r.name+' '+r.score+'中').join(' / ');
 }
 function processIndividualQualifier() {
-  const row = Math.floor(match.cursor / qualStandSize());
-  if (row > match.qualRowsDone) {
-    if (npcQueue.length || npcFlights.length) {
-      turnClock = 0.1;
-      return;
-    }
-    const done = match.qualRowsDone++;
-    for (const r of session.rivals)
-      if (r.slot.block !== session.placement.block) r.score += r.qualPlan[done] ? 1 : 0;
+  const row=shotRow(), idx=match.cursor%qualStandSize();
+  if(idx===0 && row>0 && match.qualRowsDone!==row) {
+    for(const r of session.rivals) if(r.slot.block!==session.placement.block)
+      rivalShot(r,r.slot.lane,row-1,null,null);
+    match.qualRowsDone=row;
   }
-  if (match.cursor >= match.goal * qualStandSize()) {
-    if (npcQueue.length || npcFlights.length) {
-      turnClock = 0.1;
-      return;
-    }
-    session.entrants.find((r) => r.id === 0).score = match.hits[playerLane()];
+  if(row>=match.goal){
+    session.entrants.find(r=>r.id===0).score=match.hits[playerLane()];
     endMatch();
     return;
   }
-  if (match.cursor > 0 && match.cursor % (qualStandSize() * 4) === 0 && !match.blockPrepared) {
-    clearBoard();
-    for (const a of [...arrowPool, ...npcPool]) a.visible = false;
-    match.blockPrepared = true;
-  }
-  if (match.cursor % (qualStandSize() * 4) !== 0) match.blockPrepared = false;
-  const r = session.qualGroup[match.cursor % qualStandSize()];
-  if (r.id === 0) {
+  if(idx===0 && row>0 && row%4===0)clearStand();
+  const r=session.qualGroup[idx];
+  if(r.id===0){
     setLane(playerLane());
-    shotIndex = records.length;
+    shotIndex=records.length;
     prepShot();
     return;
   }
-  const hit = r.qualPlan[row],
-    slot = r.slot;
   match.cursor++;
-  state = 'process';
-  turnClock = 0.16;
-  enqueueNPC(
-    slot.lane,
-    slot.field,
-    hit,
-    () => {
-      r.score += hit ? 1 : 0;
-      markBoard(row % 4, slot.lane, hit, layerForField(slot.field));
-    },
-    layerForField(slot.field),
-    row % 4,
-    r.skill,
-  );
+  const {field,lane}=r.slot;
+  rivalShot(r,lane,row,field,layerForField(field));
+}
+function clearStand(){
+  clearBoard();
+  for(const a of [...arrowPool,...npcPool])a.visible=false;
+  rollMental();
+  setBoardHeading();
+  match.entered=clock;
 }
 function advanceTurn(dt) {
-  turnClock -= dt;
-  if (turnClock > 0) return;
-  if (['izume', 'enkin'].includes(match.phase)) {
-    processIndividualFinal();
+  turnClock-=dt;
+  if(turnClock>0 || actions.size || npcQueue.length || npcFlights.length)return;
+  if (['izume','enkin'].includes(match.phase))return processIndividualFinal();
+  if (cfg.battle==='individual' && match.phase==='qualifier')return processIndividualQualifier();
+  if(match.cursor>=match.goal*rowSize())return endMatch();
+  const lane=match.order[match.cursor%rowSize()], row=shotRow();
+  if(match.cursor>0 && match.cursor%(rowSize()*4)===0 && !match.blockPrepared) {
+    clearStand();
+    match.blockPrepared=true;
+    notify(Math.floor(row/4)+1+'立目 / 矢を取り替え、呼吸を整える');
+    turnClock=1.4;
     return;
   }
-  if (cfg.battle === 'individual' && match.phase === 'qualifier') {
-    processIndividualQualifier();
-    return;
-  }
-  if (match.cursor >= match.goal * 6) {
-    advanceRivals();
-    if (npcQueue.length || npcFlights.length) {
-      turnClock = 0.1;
-      return;
-    }
-    endMatch();
-    return;
-  }
-  const lane = match.cursor % 6,
-    row = Math.floor(match.cursor / 6);
-  if (match.cursor > 0 && match.cursor % 24 === 0 && !match.blockPrepared) {
-    if (npcQueue.length || npcFlights.length) {
-      turnClock = 0.1;
-      return;
-    }
-    clearBoard();
-    for (const a of [...arrowPool, ...npcPool]) a.visible = false;
-    npcQueue = [];
-    npcFlights = [];
-    rollMental();
-    setBoardHeading();
-    match.blockPrepared = true;
-    notify(Math.floor(row / 4) + 1 + '立目 / 次の立。矢を取り替え、呼吸を整える');
-    turnClock = 1.4;
-    return;
-  }
-  if (match.cursor % 24 !== 0) match.blockPrepared = false;
+  match.blockPrepared=false;
   setLane(lane);
-  if (controlledLane(lane)) {
-    shotIndex = records.length;
+  if(controlledLane(lane)) {
+    shotIndex=records.length;
     prepShot();
     return;
   }
-  const member = liveHomeTeam()?.members[lane],
-    hit = member ? cpuAttempt(member) : cpuHit(session.skills[lane]);
-  state = 'npc';
-  stateAge = 0;
-  enqueueNPC(
-    lane,
-    playerField(),
-    hit,
-    () => {
-      pushEvent(lane, hit, false);
-      notify(lane + 1 + '番 ' + POSITIONS[lane] + ' ' + (hit ? '〇' : '×'));
-      match.cursor++;
-      advanceRivals();
-      state = 'process';
-      stateAge = 0;
-      turnClock = 0.1;
-      updateRecords();
-    },
-    'home',
-    row % 4,
-    session.skills[lane],
-  );
+  const person=liveHomeTeam()?.members?.[lane] || session.watchHome;
+  state='npc';
+  stateAge=0;
+  enqueueNPC(person,lane,playerField(),row,'home',contextFor(lane,row),hit=>{
+    pushEvent(lane,hit,false);
+    notify(person.initial+' '+positions()[lane]+' '+(hit?'〇':'×'));
+    match.cursor++;
+    advanceRivals();
+    state='process';
+    stateAge=0;
+    turnClock=.1;
+    updateRecords();
+  });
 }
 function nextShot() {
   if (state !== 'review' || paused) return;
@@ -2108,7 +1911,8 @@ function showStandings(title, copy, next) {
   $('roundTitle').textContent = title;
   $('roundCopy').textContent = copy;
   $('roundRows').replaceChildren();
-  const rows = session.standings || [];
+  meetBook($('roundBook'),session,cfg);
+  const rows = session.league ? [] : session.standings || [];
   for (const r of rows) {
     const li = document.createElement('li');
     li.textContent =
@@ -2118,7 +1922,7 @@ function showStandings(title, copy, next) {
       (session.league
         ? '　' + r.score + '点 / ' + r.hits + '中'
         : r.distance !== undefined
-          ? '　' + (r.distance * 100).toFixed(1) + 'cm'
+          ? '　' + distanceLabel(r)
           : '　' + r.score + '中');
     $('roundRows').append(li);
   }
@@ -2147,8 +1951,8 @@ function resolveMatch() {
     finishQualTie();
     return;
   }
-  if (['league', 'leagueTie'].includes(match.phase)) {
-    finishLeagueMatch();
+  if (['league', 'leagueTie','rankRace'].includes(match.phase)) {
+    session.controller.finish(total(match.hits),match.awayHits);
     return;
   }
   if (['team', 'teamTie'].includes(match.phase)) {
@@ -2160,9 +1964,9 @@ function resolveMatch() {
         label = match.teamLabel,
         winners = match.roundWinners;
       intermission(
-        '同中 — 各自一射の競射',
-        own + '対' + op + '。6人が一本ずつ射ち、同中なら決着まで続けます。',
-        () => startMatch('teamTie', 1, { ...opponentMatch(opponent, 1), teamLabel: label, roundWinners: winners }),
+        '同中 — 各自'+cfg.tieArrows+'射の競射',
+        own + '対' + op + '。全員が射ち、同中なら決着まで続けます。',
+        () => startMatch('teamTie', cfg.tieArrows, { opponent, teamLabel: label, roundWinners: winners }),
       );
       return;
     }
@@ -2176,10 +1980,10 @@ function resolveMatch() {
             : match.teamLabel === '準々決勝'
               ? 'ベスト8'
               : 'ベスト16';
-      offerElimination(() => startWatchedTeamRound([...match.roundWinners, match.opponent]));
+      offerElimination(() => startWatchedTeamRound(match.roundWinners.map(w=>w.id===0?match.opponent:w)));
       return;
     }
-    const winners = [...match.roundWinners, session.homeTeam];
+    const winners = match.roundWinners;
     session.field = winners;
     if (winners.length === 1) {
       session.outcome = '団体戦 優勝';
@@ -2190,73 +1994,51 @@ function resolveMatch() {
   }
 }
 function finishQualifier() {
-  if (cfg.battle === 'individual') {
-    finishIndividualQualifier();
-    return;
-  }
-  const own = { ...session.homeTeam, score: total(match.hits) };
-  session.standings = [own, ...session.rivals].sort((a, b) => b.score - a.score || a.id - b.id);
-  const cap = 16,
-    cutoff = session.standings[cap - 1].score,
-    above = session.standings.filter((r) => r.score > cutoff),
-    tied = session.standings.filter((r) => r.score === cutoff),
-    slots = cap - above.length;
-  session.qualified = above;
-  if (tied.length > slots && cfg.battle === 'team') {
-    session.qualRace = { teams: tied, slots, round: 1 };
-    intermission(
-      '予選通過線が同中',
-      cutoff + '中で' + tied.length + 'チーム。残り' + slots + '枠を、チーム各自2射（一手競射）で決めます。',
-      startQualTie,
-    );
-    return;
-  }
-  session.qualified.push(...tied);
-  enterFinals();
-}
-function startQualTie() {
-  const race = session.qualRace;
-  race.scores = race.teams.filter((r) => r.id !== 0).map((r) => ({ ...r, plan: teamShotPlan(r, 2) }));
-  race.scores.forEach((r) => (r.score = total(r.plan.map(Number))));
-  if (!race.teams.some((r) => r.id === 0)) {
-    resolveQualRace(race.scores);
-    return;
-  }
-  const opponent = race.scores[0];
-  startMatch('qualTie', 2, {
-    opponent,
-    opponentPlan: opponent?.plan,
-    opponentScore: opponent?.score || 0,
-    teamLabel: '予選 一手競射',
-  });
-  notify('予選 一手競射 第' + race.round + '回 / 各自2射');
-}
-function finishQualTie() {
-  resolveQualRace([{ ...session.homeTeam, score: total(match.hits) }, ...session.qualRace.scores]);
-}
-function resolveQualRace(scores) {
-  const race = session.qualRace;
-  session.bracketLog ??= [];
-  session.bracketLog.push(
-    '予選一手競射 ' + race.round + '回: ' + scores.map((r) => r.name + ' ' + r.score + '中').join(' / '),
-  );
-  scores.sort((a, b) => b.score - a.score || a.id - b.id);
-  const cut = scores[race.slots - 1].score,
-    above = scores.filter((r) => r.score > cut),
-    tied = scores.filter((r) => r.score === cut);
-  session.qualified.push(...above);
-  race.slots -= above.length;
-  session.standings = scores;
-  if (tied.length > race.slots) {
-    race.teams = tied;
-    race.round++;
-    intermission(
-      '通過枠の同中 — 一手競射を続行',
-      '残り' + race.slots + '枠を' + tied.length + 'チームで争います。各自2射で、通過数が決まるまで続行します。',
-      startQualTie,
-    );
+  const individual=cfg.battle==='individual';
+  if(individual && cfg.format!=='league')return finishIndividualQualifier();
+  const teams=individual ? session.entrants : [session.homeTeam,...session.rivals];
+  const own=teams.find(r=>r.id===0);
+  own.score=total(match.hits);
+  const cap=cfg.format==='league'?8:16;
+  const {ordered,above,tied,slots,cutoff}=splitCutoff(teams,cap);
+  session.qualifying=session.standings=ordered;
+  session.qualified=above;
+  if(tied.length>slots) {
+    session.qualRace={teams:tied,slots,round:1};
+    intermission('予選通過線が同中',cutoff+'中の'+tied.length+(individual?'人':'校')+'が残り'+slots+'枠を争います。各自二射の一手競射です。',startQualTie);
   } else {
     session.qualified.push(...tied);
+    enterFinals();
+  }
+}
+function startQualTie(){
+  const race=session.qualRace;
+  const others=race.teams.filter(t=>t.id!==0);
+  const manual=others.length!==race.teams.length;
+  const opponent=manual?others.shift():null;
+  race.scores=others.map(t=>({...t,score:session.model.simulate(t,null,2,'qualTie')[0]}));
+  if(!manual)return resolveQualRace(race.scores);
+  startMatch('qualTie',2,{opponent,teamLabel:'予選 一手競射'});
+  notify('一手競射 第'+race.round+'回 / 各自二射');
+}
+function finishQualTie() {
+  resolveQualRace([{...session.qualRace.teams.find(t=>t.id===0),score:total(match.hits)},
+    {...match.opponent,score:match.awayHits},...session.qualRace.scores]);
+}
+function resolveQualRace(scores) {
+  const race=session.qualRace;
+  session.bracketLog.push('予選一手競射 '+race.round+'回　'+scores.map(t=>t.name+' '+t.score+'中').join(' / '));
+  const {above,tied,slots,ordered}=splitCutoff(scores,race.slots);
+  const original=t=>session.qualifying.find(r=>r.id===t.id);
+  session.qualified.push(...above.map(original));
+  session.standings=ordered;
+  if(tied.length>slots) {
+    race.teams=tied.map(original);
+    race.slots=slots;
+    race.round++;
+    intermission('同中のため再競射',tied.length+'組で残り'+slots+'枠を争います。',startQualTie);
+  } else {
+    session.qualified.push(...tied.map(original));
     enterFinals();
   }
 }
@@ -2270,6 +2052,15 @@ function bracketSeeds(size) {
 }
 function enterFinals() {
   const qualified = session.qualified;
+  session.standings=session.qualifying;
+  if(cfg.format==='league'){
+    const own=qualified.some(t=>t.id===0);
+    if(!own) {
+      session.outcome='リーグ予選敗退';
+      offerElimination(startLeague);
+    } else intermission('決勝リーグ進出','上位8組で総当たりの7試合。勝利2点、同中は各自'+cfg.tieArrows+'射の競射。順位は勝ち点、総的中数、順位決定競射の順です。',startLeague);
+    return;
+  }
   if (!qualified.some((r) => r.id === 0)) {
     session.outcome = '予選敗退';
     session.placementLabel = '予選敗退';
@@ -2279,7 +2070,7 @@ function enterFinals() {
   session.field = qualified;
   intermission(
     '予選通過',
-    '64チームから16チームが決定。決勝トーナメントへ。同中なら各自一本ずつ、決着まで続行します。',
+    '64チームから16チームが決定。決勝トーナメントへ。同中なら各自'+cfg.tieArrows+'射ずつ、決着まで続行します。',
     () => {
       session.bracketLog ??= [];
       session.field = bracketSeeds(16).map((i) => qualified[i - 1]);
@@ -2288,128 +2079,32 @@ function enterFinals() {
   );
 }
 function startLeague() {
-  session.bracketLog = [];
-  const own = cfg.battle === 'team' ? session.homeTeam : session.entrants.find((r) => r.id === 0);
-  session.league = {
-    teams: [own, ...session.rivals].map((r) => ({ ...r, wins: 0, losses: 0, draws: 0, hits: 0, score: 0 })),
-    round: 0,
-    pairs: [],
-    logs: [],
-  };
-  let ring = [...session.league.teams];
-  for (let round = 0; round < ring.length - 1; round++) {
-    const pairs = [];
-    for (let i = 0; i < ring.length / 2; i++) pairs.push([ring[i].id, ring[ring.length - 1 - i].id]);
-    session.league.pairs.push(pairs);
-    ring = [ring[0], ring.at(-1), ...ring.slice(1, -1)];
-  }
-  startLeagueRound();
-}
-function leagueScore(team, arrows) {
-  if (cfg.battle === 'team') return cpuTeamScore(team, arrows);
-  let n = 0;
-  for (let i = 0; i < arrows; i++) n += cpuAttempt(team) ? 1 : 0;
-  return n;
-}
-function recordLeague(a, b, sa, sb) {
-  a.hits += sa;
-  b.hits += sb;
-  if (sa > sb) {
-    a.wins++;
-    b.losses++;
-  } else if (sb > sa) {
-    b.wins++;
-    a.losses++;
-  } else {
-    a.draws++;
-    b.draws++;
-  }
-  a.score = a.wins * 2 + a.draws;
-  b.score = b.wins * 2 + b.draws;
-  session.league.logs.push({ a: a.id, b: b.id, sa, sb });
-  session.bracketLog.push(a.name + ' ' + sa + ' — ' + sb + ' ' + b.name);
-}
-function leagueStandings() {
-  return [...session.league.teams].sort((a, b) => b.score - a.score || b.hits - a.hits || a.id - b.id);
-}
-function startLeagueRound() {
-  const l = session.league;
-  if (l.round >= l.pairs.length) {
-    const standings = leagueStandings(),
-      own = standings.find((r) => r.id === 0),
-      rank =
-        1 + standings.filter((r) => r.score > own.score || (r.score === own.score && r.hits > own.hits)).length;
-    session.standings = standings;
-    session.outcome =
-      'リーグ戦 ' +
-      (rank === 1 ? '優勝' : rank + '位') +
-      ' / ' +
-      own.wins +
-      '勝' +
-      own.draws +
-      '分' +
-      own.losses +
-      '敗';
-    finishRound();
-    return;
-  }
-  let opponent;
-  for (const [aid, bid] of l.pairs[l.round]) {
-    const a = l.teams.find((r) => r.id === aid),
-      b = l.teams.find((r) => r.id === bid);
-    if (a.id === 0 || b.id === 0) opponent = a.id === 0 ? b : a;
-    else recordLeague(a, b, leagueScore(a, cfg.arrows), leagueScore(b, cfg.arrows));
-  }
-  startMatch('league', cfg.arrows, {
-    ...opponentMatch(opponent, cfg.arrows),
-    teamLabel: 'リーグ 第' + (l.round + 1) + '戦',
+  session.controller=leagueController(session,cfg,{
+    start(phase,goal,a,b,label){
+      session.watchHome=a.id===0 ? null : a;
+      if(cfg.battle==='individual'){
+        session.placement={...session.initialPlacement};
+        session.finalSlots=new Map([[a.id,session.placement]]);
+      }
+      startMatch(phase,goal,{opponent:b,teamLabel:label});
+      notify(label+' / '+a.name+' 対 '+b.name);
+    },
+    intermission, simulate:session.model.simulate,end:finishRound,
   });
-  notify('総当たりリーグ 第' + (l.round + 1) + '戦 / 対 ' + opponent.name);
+  session.standings=session.controller.table();
+  session.controller.next();
 }
-function finishLeagueMatch() {
-  const l = session.league,
-    own = l.teams.find((r) => r.id === 0),
-    sa = cfg.battle === 'team' ? total(match.hits) : match.hits[playerLane()],
-    sb = match.awayHits;
-  recordLeague(own, match.opponent, sa, sb);
-  l.round++;
-  session.standings = leagueStandings();
-  intermission(
-    'リーグ 第' + l.round + '戦 ' + (sa > sb ? '勝利' : sa < sb ? '敗戦' : '引き分け'),
-    sa +
-      '対' +
-      sb +
-      '。勝ち2点・引き分け1点。同勝点は総的中数、そこも同じなら同順位です。　現在 ' +
-      own.score +
-      '点 / ' +
-      own.hits +
-      '中',
-    startLeagueRound,
-  );
-}
-function teamShotPlan(team, arrows) {
-  const members = team.members || Array.from({ length: 6 }, () => ({ skill: team.skill }));
-  return Array.from({ length: arrows * 6 }, (_, i) => cpuAttempt(members[i % 6]));
-}
-function opponentMatch(team, arrows) {
-  const plan =
-    cfg.battle === 'team' ? teamShotPlan(team, arrows) : Array.from({ length: arrows }, () => cpuAttempt(team));
-  return { opponent: team, opponentPlan: plan, opponentScore: total(plan.map(Number)) };
-}
-function cpuTeamScore(team, arrows) {
-  return total(teamShotPlan(team, arrows).map(Number));
-}
-function cpuTeamWinner(a, b) {
-  if (!a) return b;
-  if (!b) return a;
-  let sa = cpuTeamScore(a, 4),
-    sb = cpuTeamScore(b, 4);
-  while (sa === sb) {
-    sa = cpuTeamScore(a, 1);
-    sb = cpuTeamScore(b, 1);
+function leagueStandings() { return session.controller.table(); }
+function cpuTeamWinner(a,b) {
+  if(!a || !b)return a||b;
+  let [x,y]=session.model.simulate(a,b,4,'team');
+  let detail=a.name+' '+x+'–'+y+' '+b.name;
+  while(x===y) {
+    [x,y]=session.model.simulate(a,b,cfg.tieArrows,'teamTie');
+    detail+=' ／ 競射 '+x+'–'+y;
   }
-  session.bracketLog.push(a.name + ' ' + sa + ' — ' + sb + ' ' + b.name);
-  return sa > sb ? a : b;
+  session.bracketLog.push(detail);
+  return x>y?a:b;
 }
 function startTeamRound() {
   const field = session.field,
@@ -2420,14 +2115,16 @@ function startTeamRound() {
   for (let i = 0; i < field.length; i += 2) {
     const a = field[i],
       b = field[i + 1];
-    if (a?.id === 0 || b?.id === 0) opponent = a?.id === 0 ? b : a;
+    if (a?.id === 0 || b?.id === 0) {
+      opponent = a?.id === 0 ? b : a;
+      winners.push(session.homeTeam);
+    }
     else {
       const w = cpuTeamWinner(a, b);
       if (w) winners.push(w);
     }
   }
   if (!opponent) {
-    winners.push(session.homeTeam);
     session.field = winners;
     if (winners.length === 1) {
       session.outcome = '団体戦 優勝';
@@ -2435,7 +2132,7 @@ function startTeamRound() {
     } else intermission(label + ' 不戦勝', '次の対戦へ進みます。', startTeamRound);
     return;
   }
-  startMatch('team', 4, { ...opponentMatch(opponent, 4), teamLabel: label, roundWinners: winners });
+  startMatch('team', 4, { opponent, teamLabel: label, roundWinners: winners });
   notify(label + ' / 自チーム 対 ' + opponent.name);
 }
 function finishIndividualQualifier() {
@@ -2443,6 +2140,7 @@ function finishIndividualQualifier() {
   own.score = match.hits[playerLane()];
   session.standings = [...session.entrants].sort((a, b) => b.score - a.score || a.number - b.number);
   session.qualified = session.entrants.filter((r) => r.score === cfg.arrows).sort((a, b) => a.number - b.number);
+  session.qualifying=session.standings;
   session.finalists = session.qualified.map((r) => ({ ...r, finalHits: 0 }));
   session.eliminated = [];
   session.survivors = [...session.finalists];
@@ -2473,16 +2171,12 @@ function finalParticipants() {
       : session?.survivors || [];
 }
 function packedRoster(candidates) {
-  const ordered = [...candidates].sort((a, b) => a.number - b.number);
-  if (cfg.mode === 'arena' && (ordered.length <= 12 || session?.arenaSecondOnly)) {
-    if (session) session.arenaSecondOnly = true;
-    return ordered.map((r, i) => ({ ...r, slot: { lane: i % 6, field: 1, block: Math.floor(i / 6) } }));
+  const ordered=[...candidates].sort((a,b)=>a.number-b.number);
+  if(cfg.mode==='arena' && (ordered.length<=cfg.lanes*2 || session.arenaSecondOnly)) {
+    session.arenaSecondOnly=true;
+    return placeRoster(ordered,cfg.lanes,[1]);
   }
-  const span = qualStandSize();
-  return ordered.map((r, i) => ({
-    ...r,
-    slot: { lane: i % 6, field: Math.floor((i % span) / 6), block: Math.floor(i / span) },
-  }));
+  return placeRoster(ordered,cfg.lanes,Array.from({length:collegeFieldCount()},(_,i)=>i));
 }
 function assignFinalSlots(candidates) {
   const roster = packedRoster(candidates);
@@ -2533,7 +2227,7 @@ function startIzume(n) {
   showIndividualBlock(0);
   setLane(playerLane());
   notify('射詰 ' + n + '本目 / ' + roster.length + '人。大前側へ前詰め。');
-  if (n === (cfg.izumeSmallAt || 5))
+  if (n === cfg.izumeSmallAt)
     popup('八寸的へ', 'ここから直径24cm。各自一本ずつ続行。', '個人決勝 射詰め ' + n + '本目');
 }
 function processIndividualFinal() {
@@ -2558,7 +2252,7 @@ function processIndividualFinal() {
     turnClock = 0.55;
     return;
   }
-  if (r.id === 0 && !spectator.active) {
+  if (r.id === 0) {
     if (npcQueue.length || npcFlights.length) {
       turnClock = 0.1;
       return;
@@ -2569,37 +2263,15 @@ function processIndividualFinal() {
     prepShot();
     return;
   }
-  const hit = cpuAttempt(r);
   match.finalCursor++;
   match.cursor++;
-  state = 'process';
-  turnClock = match.phase === 'enkin' ? 0.12 : 0.16;
-  enqueueNPC(
-    slot.lane,
-    slot.field,
-    hit,
-    (_, impact, shot) => {
-      const k = shot.drag,
-        t = -Math.log(1 - ((-28 - shot.origin.z) * k) / shot.vz) / k,
-        p = flightAt(shot, t),
-        distance = Math.hypot(p.x - laneX(slot.lane, slot.field), p.y - 0.27),
-        actualHit = match.phase === 'enkin' ? distance <= TARGETS.line.radius : hit;
-      match.roundResults.set(r.id, { ...r, hit: actualHit, distance });
-      markBoard(0, slot.lane, actualHit, layerForField(slot.field));
-      notify(
-        r.name +
-          (match.phase === 'enkin'
-            ? ' 線的 ' + (distance * 100).toFixed(1) + 'cm'
-            : actualHit
-              ? ' 〇 的中'
-              : ' × 失中'),
-      );
-    },
-    layerForField(slot.field),
-    0,
-    r.skill,
-  );
-  if (match.phase === 'enkin') turnClock = 0.12;
+  state='process';
+  const side=layerForField(slot.field);
+  enqueueNPC(r,slot.lane,slot.field,0,side,contextFor(slot.lane,0,score(),null),(hit,sample)=>{
+    match.roundResults.set(r.id,{...r,hit,distance:sample.distance});
+    markBoard(0,slot.lane,hit,side);
+    notify(r.name+(match.phase==='enkin'?' '+distanceLabel(sample):hit?' 〇 的中':' × 失中'));
+  });
 }
 function beginDepartures(losers) {
   session.departures ??= [];
@@ -2646,7 +2318,7 @@ function scoreIzume() {
     '射詰 ' + match.izume + '本目 — 残り' + survived.length + '人',
     '失中した射手はここで脱落。次の一本の前に、通過番号順で前射場の大前から前詰めします。' +
       (before.some((r) => r.id === 0) && !ids.has(0)
-        ? 'あなたの順位は勝ち残り射数を優先し、同じ射で脱落した人がいる場合だけ線的の遠近競射で決めます。'
+        ? 'あなたの順位は勝ち残り射数を優先し、同じ射で脱落した人がいる場合だけ遠近競射で決めます。'
         : ''),
     () => startIzume(match.izume + 1),
   );
@@ -2665,7 +2337,7 @@ function finishChampion(champion) {
   session.enkinGroups = groups;
   intermission(
     '個人優勝 — ' + champion.name,
-    '2〜8位は射詰めで後の射まで勝ち残った順。同じ一本で脱落した同順位グループだけが、同一射場1番の共通の線的で遠近競射を行います。',
+    '2〜8位は射詰めで後の射まで勝ち残った順。同じ一本で脱落した同順位グループだけが、同一射場1番の共通の的で遠近競射を行います。',
     proceedPlacements,
   );
 }
@@ -2690,13 +2362,22 @@ function proceedPlacements() {
         ? '同じ射で脱落した' + candidates.length + '人'
         : '同距離の' + candidates.length + '人';
   intermission(
-    '同順位グループの線的・遠近競射',
+    '同順位グループの遠近競射',
     label +
-      'が、同一射場1番の同じ線的へ順番に一本ずつ射ちます。的中者を優先し、的心に近い順。同距離は再競射します。',
+      'が、同一射場1番の同じ的へ順番に一本ずつ射ちます。的面と延長面で的心に近い順に判定。ミリ単位で同距離なら再競射。手前落ちは最後です。',
     () => startEnkin(candidates, index),
   );
 }
 function startEnkin(candidates, groupIndex) {
+  // The archer may have chosen to skip the remainder of izume. That choice
+  // never cedes a personal placement arrow, even during accelerated playback.
+  if(candidates.some(p=>p.id===0)){
+    Object.assign(spectator,{active:false,skipping:false,eliminated:false,current:null,window:null,allyLast:null,next:null,speed:1});
+    $('boardButton').hidden=false;
+    $('hud').hidden=false;
+    updateSpectatorVisibility();
+    restartClock();
+  }
   const roster = [...candidates]
     .sort((a, b) => a.number - b.number)
     .map((r) => ({ ...r, slot: { lane: 0, field: sharedTargetField(), block: 0 } }));
@@ -2712,21 +2393,15 @@ function startEnkin(candidates, groupIndex) {
   });
   showIndividualBlock(0);
   setLane(0);
-  notify('遠近競射 / 共通の線的・1番的 / 各自一本');
+  notify('遠近競射 / '+TARGETS[targetType()].name+'・1番的 / 各自一本');
 }
-function distanceGroups(results) {
-  const sorted = [...results].sort((a, b) => Number(b.hit) - Number(a.hit) || a.distance - b.distance),
-    groups = [];
-  for (const r of sorted) {
-    const g = groups.at(-1);
-    if (g && g[0].hit === r.hit && Math.abs(g[0].distance - r.distance) < 0.0005) g.push(r);
-    else groups.push([r]);
-  }
-  return groups;
+function distanceLabel(r){
+  return Number.isFinite(r.distance) ? (r.distance*100).toFixed(1)+'cm':'手前落ち';
 }
 function resolveEnkin() {
-  if (match.roundResults.size !== match.roundRoster.length) throw Error('線的の一本が未完了');
+  if (match.roundResults.size !== match.roundRoster.length) throw Error('遠近の一本が未完了');
   const groups = distanceGroups([...match.roundResults.values()]);
+  session.bracketLog.push('遠近競射　'+groups.flat().map(r=>r.name+' '+distanceLabel(r)).join(' / '));
   session.enkinGroups.splice(match.groupIndex, 1, ...groups);
   proceedPlacements();
 }
@@ -2751,7 +2426,7 @@ function finishIndividualRanks() {
               ? ' 第' +
                 r.eliminatedAt +
                 '射' +
-                (r.distance !== undefined ? ' / ' + (r.distance * 100).toFixed(1) + 'cm' : '')
+                (r.distance !== undefined ? ' / ' + distanceLabel(r) : '')
               : ''),
         )
         .join(' / '),
@@ -2772,7 +2447,7 @@ function renderFinalStandings() {
             r.eliminatedAt +
             '射で脱落' +
             (r.distance !== undefined
-              ? ' / 線的 ' + (r.hit ? '的中 ' : '失中 ') + (r.distance * 100).toFixed(1) + 'cm'
+              ? ' / 遠近 ' + (r.hit ? '的中 ' : '失中 ') + distanceLabel(r)
               : ' / 単独順位');
     for (const text of [r.rank + '位', r.name, detail]) {
       const td = document.createElement('td');
@@ -2812,7 +2487,7 @@ function renderLedger(start) {
         (r.hit ? '○' : '×'),
       r.kai.toFixed(1) + '秒',
       Math.round(r.charge) + '%',
-      r.impactZ > -27.95
+      r.ground
         ? '手前 ' + (28 + r.impactZ).toFixed(1) + 'm'
         : r.target === 'fan'
           ? '扇'
@@ -2841,7 +2516,7 @@ function recordResults() {
   $('resultAim').hidden = !records.length;
   if (records.length) {
     const best = records.reduce(
-      (top, r) => (r.impactZ <= -27.95 && (!top || r.error < top.error) ? r : top),
+      (top, r) => (!r.ground && (!top || r.error < top.error) ? r : top),
       null,
     );
     put(
@@ -2883,13 +2558,11 @@ function recordResults() {
         '番的'
       : '') +
     ' / ' +
-    (cfg.battle === 'team' ? '6人団体' : '個人') +
+    (cfg.battle === 'team' ? cfg.lanes+'人団体' : '個人') +
     ' / ' +
     (cfg.control === 'all' && cfg.battle === 'team' ? '全員操作' : '自分のみ') +
     ' / ' +
-    cfg.weight +
-    'kg ' +
-    BOWS[cfg.bow].name +
+    (cfg.control==='all' ? '個別の弓具' : cfg.kg+'kg '+bowFor(cfg).name) +
     ' / ' +
     ARROWS[cfg.arrow].name;
   $('resultHits').textContent = hits + ' / ' + shots;
@@ -2904,26 +2577,10 @@ function recordResults() {
     cfg.coach ? cfg.college + '大学 / 監督モード' : points + ' pt',
   ]);
   renderLedger(0);
-  $('competitionLog').textContent =
-    (session.league
-      ? leagueStandings()
-          .map(
-            (r) =>
-              r.name +
-              ' ' +
-              r.score +
-              '点（' +
-              r.wins +
-              '勝' +
-              r.draws +
-              '分' +
-              r.losses +
-              '敗 / ' +
-              r.hits +
-              '中）',
-          )
-          .join(' ／ ') + ' — 対戦結果：'
-      : '') + (session.bracketLog || []).join(' ／ ');
+  archiveMeet(session);
+  meetBook($('meetBook'),session,cfg,true);
+  $('logDetails').hidden=!session.bracketLog?.length;
+  $('competitionLog').textContent=(session.bracketLog||[]).join('\n');
   try {
     const key = bestKey(),
       old = JSON.parse(localStorage.getItem(key) || 'null');
@@ -2948,7 +2605,7 @@ function bestKey() {
       cfg.tsunomi,
       cfg.field,
       cfg.izumeSmallAt,
-    ].join('-')
+    ].join('-') + (cfg.lanes===6 && cfg.division==='male' && cfg.tieArrows===1 && cfg.format!=='league' ? '' : '-'+[cfg.lanes,cfg.division,cfg.tieArrows,'v2'].join('-'))
   );
 }
 function resetRange() {
@@ -2958,6 +2615,7 @@ function resetRange() {
   resetImpactHistory();
   impactReview = null;
   gameSerial++;
+  actions.clear();
   npcQueue = [];
   npcFlights = [];
   for (const a of npcPool) a.visible = false;
@@ -3006,7 +2664,7 @@ function updateModeUI() {
     STAGES[cfg.mode].name +
     ' / ' +
     STAGES[cfg.mode].mode +
-    (cfg.mode === 'arena' ? ' / 4射場・24的' : ' / 前後2射場');
+    (cfg.mode === 'arena' ? ' / 4射場・最大'+(cfg.lanes*4)+'的' : ' / 前後2射場');
   updateBest();
 }
 const PHASE_INFO = {
@@ -3014,7 +2672,7 @@ const PHASE_INFO = {
   breathe: ['弓構え', 'YUGAMAE', '環が重なる時に長押し。'],
   uchi: ['打起し', 'UCHIOKOSHI', '押したまま。両拳を、静かに上げる。'],
   hiki: ['引分け', 'HIKIWAKE', '押したままドラッグ。的へ狙いを整える。'],
-  kai: ['会', 'KAI', '籐の右縁を的に重ねる。'],
+  kai: ['会', 'KAI', '左半月。籐の左縁を的の中心へ。'],
   flight: ['離れ', 'HANARE', '弦を離し、矢所を見届ける。'],
   aftermath: ['残心', 'ZANSHIN', '姿勢を残して、一射を振り返る。'],
   npc: ['他射手の離れ', 'HANARE', '弦音、矢の軌道、矢所を見届ける。'],
@@ -3043,7 +2701,7 @@ function transitionTo(phase) {
       const dx = v.impactX,
         dy = v.impactY;
       const distance =
-        v.impactZ > -27.95
+        v.ground
           ? '手前 ' + (28 + v.impactZ).toFixed(1) + ' m'
           : Math.hypot(dx, dy) < 0.005
             ? '的心'
@@ -3075,13 +2733,15 @@ function showStep(index, info) {
 function renderHUD() {
   if ($('hud').hidden || !match) return;
   const isWatch = spectator.active;
+  $('advanceCPU').hidden=isWatch || !['npc','process'].includes(state) || (!npcQueue.length && !actions.size && state!=='npc');
   if (isWatch) {
     renderSpectator();
     return;
   }
   const first = state === 'hiki' && stateAge < TEMPO.daisan,
     second = state === 'prep' && stateAge >= TEMPO.prep / 2;
-  const info = first
+  const mewari=state==='hiki' && activePerson().style==='shamen' && atMewari(stateAge);
+  const info = mewari ? ['目割り','MEWARI','目の高さで一息。押したまま口割りへ。'] : first
     ? ['大三', 'DAISAN', '馬手を額の斜め上へ。押したまま待つ。']
     : second
       ? ['胴造り', 'DOZUKURI', '重心を整え、呼吸を落ち着ける。']
@@ -3151,7 +2811,8 @@ function renderHUD() {
     hintAt = clock + 0.09;
     put('windSpeed', Math.abs(wind).toFixed(1));
     put('windArrow', wind < 0 ? '←' : '→');
-    put('gearTag', cfg.weight + 'kg ' + BOWS[cfg.bow].name + ' / ' + ARROWS[cfg.arrow].name);
+    const eq=equipment();
+    put('gearTag', eq.kg+'kg '+bowFor(eq).name+' / '+(eq.style==='shamen'?'斜面':'正面'));
     put('mentalInfo', mentalState().label);
     const key = [match.id, match.cursor, match.opponentCursor, activeLane, state].join('/');
     if (key !== matchKey) {
@@ -3190,11 +2851,12 @@ function refreshEquipmentUI() {
   $('uniformEnabled').checked = cfg.customUniform;
   for (const k of ['uniformTop', 'uniformHakama', 'uniformInner']) $(k).value = cfg[k];
   $('torque').value = String(cfg.torque);
-  $('identityNote').textContent = playerIdentity().name + ' / ワッペン ' + collegePatch(cfg.college);
+  $('identityNote').textContent = activePerson().name + ' / ワッペン ' + collegePatch(cfg.college);
   $('torqueValue').textContent = Math.round(cfg.torque * 100) + '%';
-  const stats = equipmentStats(cfg);
-  $('drawWeight').value = String(cfg.weight);
-  $('bowMaterial').value = cfg.bow;
+  const selected=equipment();
+  const stats=equipmentStats(selected);
+  $('drawWeight').value=String(selected.kg);
+  $('bowMaterial').value=selected.model;
   $('finish').value = cfg.finish;
   $('arrowMaterial').value = cfg.arrow;
   $('tsunomi').value = cfg.tsunomi;
@@ -3209,11 +2871,7 @@ function refreshEquipmentUI() {
   $('speedStatBar').style.setProperty('--amount', clamp((stats.speed / 80) * 100, 0, 100) + '%');
   $('stabilityStatBar').style.setProperty('--amount', clamp(100 / stats.sway, 0, 100) + '%');
   $('equipmentNote').textContent =
-    (cfg.bow === 'bamboo'
-      ? '竹弓：射品＋35pt。澄んだ倍音、強い矢勢。会の揺れが大きめ。'
-      : cfg.bow === 'carbon'
-        ? 'カーボン弓：高い反発で初速アップ。会はグラスより少しシビア。'
-        : 'グラス弓：会の揺れが少なく、最初の一立にも。') +
+    bowFor(selected).note +
     (cfg.arrow === 'bamboo'
       ? ' 竹矢は風の影響を抑え、重い的中音に。'
       : cfg.arrow === 'carbon'
@@ -3247,6 +2905,8 @@ function fillSwatches() {
 function openCustom() {
   if (state !== 'menu') return;
   custom = true;
+  editor.render();
+  applyEquipment();
   customYaw = inspector === 'uniform' ? 0.58 : 0;
   $('custom').hidden = false;
   $('inspector').hidden = false;
@@ -3265,6 +2925,7 @@ function closeCustom() {
   persist();
   measure();
   redraw();
+  applyEquipment();
   $('customOpen').focus({ preventScroll: true });
 }
 const arrows = new Map();
@@ -3508,7 +3169,7 @@ function stepMatch(dt) {
   } else if (state === 'kai') {
     kai = Math.round(stateAge * 1e9) / 1e9;
     const previous = charge;
-    charge = chargeStep(charge, dt, aimSpeed, kai, mentalState());
+    charge = chargeStep(charge, dt, aimSpeed, kai, mentalState(),equipment());
     if (charge >= 99.5 && previous < 99.5) audio.full();
     if (mentalState().pressure) {
       mentalPulse -= dt;
@@ -3525,7 +3186,7 @@ function stepMatch(dt) {
     $('nextArrow').hidden = false;
     put(
       'nextArrow',
-      match.phase === 'normal' && match.cursor >= match.goal * 6 - 1 ? '成績を見る　→' : '次の射手へ　→',
+      match.phase === 'normal' && match.cursor >= match.goal * rowSize() - 1 ? '成績を見る　→' : '次の射手へ　→',
     );
   }
   if (windSock) {
@@ -3562,7 +3223,9 @@ const pacing = timeline((dt) => {
     $('eliminationDialog').open
   )
     return false;
+  const skipping = spectator.skipping;
   runUpdate(dt);
+  if (skipping && !spectator.skipping) return false;
 });
 function syncTime(now) {
   if (!Number.isFinite(now) || now < 0 || now > 1e11) now = playClock.performance.now();
@@ -3584,7 +3247,7 @@ function measureRate(now) {
   if (now - fpsStart < 1000) return;
   const fps = Math.round((frameCount * 1000) / (now - fpsStart));
   put('performance', (software ? '互換3D · ' : '') + fps + ' FPS');
-  const representative = !['menu', 'result', 'review'].includes(state) && !paused && !spectator.skipping;
+  const representative = (online?.playing || !['menu', 'result', 'review'].includes(state)) && !paused && !spectator.skipping;
   if (!software && cfg.quality === 'auto' && representative) {
     slowFPS = fps < 48 ? slowFPS + 1 : 0;
     if (slowFPS >= 3 && renderer.getPixelRatio() > 1) {
@@ -3612,6 +3275,11 @@ function staticLayer() {
 function frame(now) {
   paintRequest = 0;
   if (contextLost || document.hidden || !renderer) return;
+  if (online?.playing) {
+    online.frame(now);
+    if (!paintRequest && online.playing) paintRequest=playClock.requestAnimationFrame(frame);
+    return;
+  }
   const still = staticLayer();
   if (!still) paintRequest = playClock.requestAnimationFrame(frame);
   const idle = (state === 'menu' && !custom) || (state === 'review' && !spectator.active && stateAge > 0.55);
@@ -3653,7 +3321,7 @@ document.addEventListener('click', () => {
   redraw();
 });
 
-// Competition support: fixed abilities, spectating, cheering and six-person coaching.
+// Competition support: fixed abilities, spectating, cheering and coaching.
 const spectator = {
   active: false,
   speed: 1,
@@ -3672,7 +3340,6 @@ const spectator = {
 let orderContinuation = null,
   orderSelection = [],
   coachOrder = [],
-  cpuStatus = new Map(),
   spectatorPaintAt = -1;
 try {
   const saved = JSON.parse(localStorage.getItem('asobiroom-kyudo-equipment-v1') || '{}');
@@ -3692,56 +3359,22 @@ function collegeBias(college) {
   for (const c of college) h = h * 31 + c.charCodeAt(0);
   return strong ? 0.06 : -0.03 + (h % 31) / 1000;
 }
-function assignAbilities(people, mean = opponentMean()) {
+function assignAbilities(people, mean=opponentMean()) {
   for (const p of people) {
-    const base = p.college === cfg.college ? allyMean() : mean;
-    p.collegeMean = clamp(base + collegeBias(p.college), 0.08, 0.97);
-    p.skill = clamp(p.collegeMean + gaussian() * 0.085, 0.08, 0.97);
-    p.resilience = clamp(0.22 + p.skill * 0.65 + gaussian() * 0.07, 0.12, 0.95);
-    p.condition = gaussian() * 0.018;
-    p.trait = ['大前適性', '勝負強い', '安定型', '緊張しやすい'][Math.floor(Math.random() * 4)];
-    p.uid ??= ++cpuSerial;
+    const base=p.college===cfg.college?allyMean():mean;
+    if (!p.human) {
+      p.ability=athlete(p.key,clamp(base+collegeBias(p.college),.08,.97));
+      p.skill=p.ability.skill;
+      p.trait=p.ability.trait;
+    } else p.skill=base;
   }
   return people;
 }
-function statusFor(person) {
-  const key = person?.uid ?? person?.name ?? 'unknown';
-  if (!cpuStatus.has(key))
-    cpuStatus.set(key, {
-      tension: cfg.mode === 'school' ? 0 : Math.random() * 0.25 * (person?.trait === '緊張しやすい' ? 1.5 : 1),
-      anxiety: 0,
-      boost: 0,
-      biasX: gaussian() * 0.014,
-      biasY: gaussian() * 0.018,
-      correction: 0,
-      hits: 0,
-      shots: 0,
-      history: [],
-      lastImpact: null,
-    });
-  return cpuStatus.get(key);
-}
-function cpuAttempt(person, type = targetType()) {
-  const m = statusFor(person),
-    skill = person.skill ?? opponentMean(),
-    pressure = cfg.mode === 'school' ? 0 : m.anxiety * 0.035 + m.tension * 0.025;
-  const traitBonus =
-    person.trait === '勝負強い' && ['team', 'teamTie', 'izume'].includes(match?.phase)
-      ? 0.018
-      : person.trait === '大前適性' && activeLane === 0
-        ? 0.012
-        : 0;
-  const chance = clamp(skill + (person.condition || 0) + traitBonus + m.boost - pressure, 0.04, 0.98);
-  const hit = cpuHit(chance, type);
-  m.releaseError = gaussian() * (1 - skill) * 0.075 * (1 + pressure * 5);
-  m.lastAttempt = hit;
-  return hit;
-}
+function statusFor(person) {return session.model.status(person);}
 function liveHomeTeam() {
   return session?.watchHome || session?.homeTeam;
 }
 function newRound() {
-  cpuStatus = new Map();
   Object.assign(spectator, {
     active: !!cfg.coach,
     speed: 1,
@@ -3769,12 +3402,9 @@ function newRound() {
 }
 function startMatch(phase, goal, extra = {}) {
   if (cfg.coach && session?.homeTeam && !session.coachRoster) {
-    session.coachRoster = assignAbilities(
-      shuffled(COLLEGES)
-        .slice(0, 8)
-        .map((initial) => ({ ...cpuIdentity(cfg.college, initial), skill: 0 })),
-    );
-    session.homeTeam.members = session.coachRoster.slice(0, 6);
+    const team=session.homeTeam;
+    session.coachRoster=assignAbilities(Array.from({length:cfg.lanes+2},(_,i)=>cpuIdentity(cfg.college,i,team.members[0].gender)));
+    team.members=session.coachRoster.slice(0,cfg.lanes);
     session.skills = session.homeTeam.members.map((p) => p.skill);
     coachOrder = session.homeTeam.members.map((p) => p.uid);
   }
@@ -3788,7 +3418,7 @@ function startMatch(phase, goal, extra = {}) {
     cfg.coach &&
     !spectator.eliminated &&
     !spectator.skipping &&
-    !['teamTie', 'qualTie', 'teamWatch'].includes(phase)
+    !['teamTie', 'qualTie', 'teamWatch','leagueTie','rankRace'].includes(phase)
   )
     openOrder(() => {
       state = 'process';
@@ -3799,9 +3429,10 @@ function startMatch(phase, goal, extra = {}) {
 function openOrder(next) {
   orderContinuation = next;
   orderSelection = coachOrder.length ? [...coachOrder] : session.homeTeam.members.map((p) => p.uid);
+  meetBook($('orderStats'),session,cfg);
   const host = $('orderRows');
   host.replaceChildren();
-  POSITIONS.forEach((name, lane) => {
+  positions().forEach((name, lane) => {
     const label = document.createElement('label');
     label.textContent = lane + 1 + '番 ' + name;
     const select = document.createElement('select');
@@ -3811,10 +3442,8 @@ function openOrder(next) {
       option.value = String(p.uid);
       option.textContent =
         p.name +
-        ' / 実力' +
-        Math.round(p.skill * 100) +
-        '% / ' +
-        (p.condition > 0.01 ? '好調' : p.condition < -0.01 ? '不調' : '普通') +
+        ' / '+statusFor(p).hits+'中・'+statusFor(p).shots+'射 / ' +
+        (statusFor(p).form > .22 ? '好調' : statusFor(p).form < -.22 ? '不調' : '平常') +
         ' / ' +
         p.trait;
       select.append(option);
@@ -3834,21 +3463,22 @@ function openOrder(next) {
 }
 function validateOrder() {
   const ok =
-    orderSelection.length === 6 &&
-    new Set(orderSelection).size === 6 &&
+    orderSelection.length === cfg.lanes &&
+    new Set(orderSelection).size === cfg.lanes &&
     orderSelection.every((id) => session.coachRoster.some((p) => p.uid === id));
   $('orderConfirm').disabled = !ok;
   $('orderError').textContent = ok
     ? '控え2人。的中記録・調子は交代後も保持します。'
-    : '同じ部員が重複しています。6人それぞれ別の選手を選んでください。';
+    : '同じ部員が重複しています。別の選手を選んでください。';
   return ok;
 }
 function confirmOrder() {
   if (!validateOrder()) return false;
   coachOrder = [...orderSelection];
   session.homeTeam.members = coachOrder.map((id) => session.coachRoster.find((p) => p.uid === id));
-  session.homeTeam.skill = total(session.homeTeam.members.map((p) => p.skill)) / 6;
+  session.homeTeam.skill = total(session.homeTeam.members.map((p) => p.skill)) / cfg.lanes;
   session.skills = session.homeTeam.members.map((p) => p.skill);
+  match.order=orderFor(session.homeTeam.members);
   $('orderDialog').close();
   fillCoachTargets();
   const next = orderContinuation;
@@ -3955,7 +3585,7 @@ function nextWatchedTeamMatch() {
   session.skills = a.members.map((p) => p.skill);
   const label =
     field.length === 2 ? '団体決勝' : field.length === 4 ? '団体準決勝' : '団体決勝 / 残り' + field.length + '校';
-  startMatch('teamWatch', 4, { ...opponentMatch(b, 4), teamLabel: label });
+  startMatch('teamWatch', 4, { opponent:b, teamLabel: label });
   notify(a.name + ' 対 ' + b.name);
 }
 function endMatch() {
@@ -3968,8 +3598,8 @@ function endMatch() {
   if (own === away) {
     const opponent = match.opponent,
       label = match.teamLabel;
-    intermission('同中 / 各自一本ずつ', own + '対' + away, () =>
-      startMatch('teamWatch', 1, { ...opponentMatch(opponent, 1), teamLabel: label }),
+    intermission('同中 / 各自'+cfg.tieArrows+'射ずつ', own + '対' + away, () =>
+      startMatch('teamWatch', cfg.tieArrows, { opponent, teamLabel: label }),
     );
     return;
   }
@@ -3986,19 +3616,20 @@ function nextCPU() {
       ? { person: p, lane: p.slot.lane, field: p.slot.field, key: match.id + ':' + match.finalCursor }
       : null;
   }
-  if (cfg.battle === 'individual') return null;
-  if (match.cursor >= match.goal * 6) return null;
-  const lane = match.cursor % 6;
+  if (cfg.battle === 'individual')return null;
+  if (match.cursor >= match.goal * rowSize()) return null;
+  const lane = match.order[match.cursor % rowSize()];
   return { person: liveHomeTeam().members[lane], lane, field: playerField(), key: match.id + ':' + match.cursor };
 }
 function processTurns(dt) {
+  if(npcQueue.length || actions.size || npcFlights.length)return;
   if (spectator.active) {
     const upcoming = nextCPU();
     if (upcoming && spectator.window?.key !== upcoming.key) {
       spectator.window = { ...upcoming, used: false, ready: clock + (spectator.skipping ? 0 : 1.5) };
       spectator.current = { ...upcoming, impact: null };
       if (cfg.coach) {
-        const stand = match.id + ':' + Math.floor(match.cursor / 24);
+        const stand = match.id + ':' + Math.floor(match.cursor / (4*cfg.lanes));
         if (session.commandStand !== stand) {
           session.commandStand = stand;
           session.commandsLeft = 3;
@@ -4010,61 +3641,8 @@ function processTurns(dt) {
   }
   advanceTurn(dt);
 }
-function enqueueNPC(lane, field, hit, done, side = 'home', row = null, skill = opponentMean()) {
-  const person = personForSlot(field, lane);
-  queueShot(lane, field, hit, done, side, row, skill);
-  const n = npcQueue.at(-1);
-  n.person = person;
-  n.cheerKey =
-    spectator.window?.person?.uid === person?.uid
-      ? spectator.window.key
-      : match.id + ':' + field + ':' + lane + ':' + match.cursor;
-  n.cheerUsed = spectator.window?.key === n.cheerKey && spectator.window.used;
-}
-function cpuVisualImpact(n) {
-  const m = statusFor(n.person),
-    skill = n.person?.skill ?? n.skill,
-    p = npcImpact(n.lane, n.field, n.hit, skill),
-    center = laneX(n.lane, n.field),
-    r = TARGETS[targetType()].radius;
-  const correction = 1 - m.correction,
-    dx = m.biasX * correction + Math.sin(m.releaseError || 0) * 0.3,
-    dy = m.biasY * correction;
-  if (targetType() !== 'fan') {
-    let x = p.x - center + dx,
-      y = p.y - 0.27 + dy;
-    let d = Math.hypot(x, y);
-    if (n.hit) {
-      const limit = r * (0.9 - 0.2 * skill);
-      if (d > limit) {
-        x *= limit / d;
-        y *= limit / d;
-      }
-    } else if (d < r + 0.003) {
-      const k = (r + 0.003) / Math.max(d, 1e-8);
-      x *= k;
-      y *= k;
-    }
-    p.x = center + x;
-    p.y = Math.max(0.025, 0.27 + y);
-  }
-  return p;
-}
 function cpuLanded(n) {
-  const p = n.person;
-  if (!p) return;
-  const m = statusFor(p),
-    res = p.resilience ?? 0.6;
-  m.hits += n.hit ? 1 : 0;
-  m.shots++;
-  m.history.push(n.hit);
-  m.lastImpact = { x: n.shot.impact.x - laneX(n.lane, n.field), y: n.shot.impact.y - 0.27 };
-  if (cfg.mode !== 'school') {
-    m.anxiety = clamp(m.anxiety + (n.hit ? -0.22 : (1 - res) * 0.3), 0, 1);
-    m.tension = clamp(m.tension + (n.hit ? -0.12 : 0.07) * (1 - res), 0, 1);
-  }
-  m.boost *= 0.35;
-  m.correction *= 0.2;
+  const p=n.person;
   if (spectator.active) {
     spectator.current = { person: p, lane: n.lane, field: n.field, impact: n.shot.impact };
     spectator.last = {
@@ -4191,14 +3769,14 @@ function renderSpectator() {
           '本目 / 残り' +
           session.survivors.length +
           '人 / ' +
-          (match.izume >= (cfg.izumeSmallAt || 5) ? '八寸的' : '尺二寸的'),
+          (targetType()==='small' ? '八寸的' : '尺二寸的'),
       );
     if (match.phase === 'enkin')
       lines.push(
         '距離暫定順位：' +
           [...(match.roundResults?.values() || [])]
-            .sort((a, b) => Number(b.hit) - Number(a.hit) || a.distance - b.distance)
-            .map((r, i) => i + 1 + '位 ' + r.name + ' ' + (r.distance * 100).toFixed(1) + 'cm')
+            .sort(compareDistance)
+            .map((r, i) => i + 1 + '位 ' + r.name + ' ' + distanceLabel(r))
             .join(' / '),
       );
     const people = match.roundRoster || session.survivors || [];
@@ -4213,7 +3791,7 @@ function renderSpectator() {
             .slice(-8)
             .map((x) => (x ? '〇' : '×'))
             .join('') +
-          (r?.distance !== undefined ? ' ' + (r.distance * 100).toFixed(1) + 'cm' : ''),
+          (r?.distance !== undefined ? ' ' + distanceLabel(r) : ''),
       );
     }
   } else {
@@ -4226,7 +3804,7 @@ function renderSpectator() {
         ' ' +
         (match.awayHits || 0) +
         '中' +
-        (!match.opponent && match.phase === 'qualifier' ? ' / 予選64校・上位16校通過' : ''),
+        (!match.opponent && match.phase === 'qualifier' ? ' / 予選64校・上位'+(cfg.format==='league'?8:16)+'校通過' : ''),
     );
     liveHomeTeam().members.forEach((p, l) => {
       const m = statusFor(p),
@@ -4266,8 +3844,8 @@ function renderSpectator() {
   }
   if (cfg.battle === 'team' && match.opponent) {
     lines.push('相手の立順');
-    for (let l = 0; l < 6; l++) {
-      const list = (match.opponentPlan || []).slice(0, match.opponentCursor || 0).filter((_, i) => i % 6 === l);
+    for (let l = 0; l < cfg.lanes; l++) {
+      const list = match.awayHistory.filter(v=>v.lane===l).map(v=>v.hit);
       lines.push(
         l +
           1 +
@@ -4361,7 +3939,7 @@ function home() {
 for (const key of ['release', 'hit', 'ambience', 'step', 'heartbeat', 'focus', 'celebrate', 'applause']) {
   const fn = audio[key];
   audio[key] = function (...args) {
-    if (!spectator.skipping) return fn.apply(audio, args);
+    if (!spectator.skipping && !session?.fast) return fn.apply(audio, args);
   };
 }
 function refreshCPUSettings() {
@@ -4477,8 +4055,6 @@ for (const b of document.querySelectorAll('[data-mode]'))
     updateBoard(0);
   };
 for (const [id, key] of [
-  ['drawWeight', 'weight'],
-  ['bowMaterial', 'bow'],
   ['finish', 'finish'],
   ['arrowMaterial', 'arrow'],
   ['tsunomi', 'tsunomi'],
@@ -4542,6 +4118,7 @@ $('torque').oninput = () => {
   refreshEquipmentUI();
 };
 
+editor=editRoster(cfg,profilePlayerName,()=>{persist();applyEquipment()});
 fillSwatches();
 for (const label of STEPS) {
   const el = document.createElement('span');
@@ -4551,6 +4128,7 @@ for (const label of STEPS) {
 try {
   initScene();
   installInput();
+  $('onlineOpen').disabled=false;
   $('coachStart').disabled = false;
   $('customOpen').disabled = false;
   $('start').disabled = false;
@@ -4567,45 +4145,30 @@ try {
   $('start').onclick = () => location.reload();
 }
 
+const ruleFields={
+  ruleArrows:'arrows',ruleBattle:'battle',ruleControl:'control',rulePosition:'position',ruleFormat:'format',
+  ruleTarget:'target',ruleStrength:'strength',ruleField:'field',ruleIzume:'izumeSmallAt',ruleTie:'tieArrows',
+  ruleLanes:'lanes',ruleDivision:'division',ruleStyle:'cpuStyle',ruleTempo:'cpuTempo',
+};
 function refreshRulesUI() {
   refreshCPUSettings();
-  for (const [id, key] of [
-    ['ruleArrows', 'arrows'],
-    ['ruleBattle', 'battle'],
-    ['ruleControl', 'control'],
-    ['rulePosition', 'position'],
-    ['ruleFormat', 'format'],
-    ['ruleTarget', 'target'],
-    ['ruleStrength', 'strength'],
-    ['ruleField', 'field'],
-    ['ruleIzume', 'izumeSmallAt'],
-  ])
-    $(id).value = String(cfg[key]);
-  $('ruleControl').disabled = cfg.battle === 'individual';
-  $('rulePosition').disabled = cfg.battle === 'individual';
-  $('ruleField').disabled = cfg.battle === 'individual';
-  $('positionRuleGroup').hidden = cfg.battle === 'individual';
-  $('fieldRuleGroup').hidden = cfg.battle === 'individual';
-  $('rulesSummary').textContent =
-    (cfg.battle === 'team' ? '6人団体' : '個人') +
-    ' / ' +
-    cfg.arrows +
-    '射' +
-    (cfg.battle === 'team' ? ' ×6人' : '') +
-    ' / ' +
-    { tournament: '予選→決勝', league: '総当たりリーグ', normal: '記録会' }[cfg.format] +
-    ' / ' +
-    TARGETS[cfg.target].name;
-  $('ruleNote').textContent =
-    cfg.format === 'league'
-      ? '全参加者との総当たり。勝利2点、引き分け1点。同勝点は総的中数で比較し、それも同じなら同順位です。'
-      : cfg.format === 'tournament'
-        ? '個人は120人出場・' +
-          cfg.arrows +
-          '射皆中で決勝進出。立ち位置は毎回抽選。決勝は各自一本ずつの射詰めで、全員失中なら続行し、毎射ごとに前詰め。アリーナは4射場24的を使い、12人以下になったら第2射場の6的だけを入れ替えて使用。以後も第2射場1番（全体7番）から詰めます。2〜8位は勝ち残り射数順。同じ射で脱落した人だけが共通の線的で遠近競射します。団体は64チーム・上位16チーム。通過線同中は各自2射、決勝同中は各自1射で決着まで続行。NPC設定は集団の平均で、個々の実力は異なります。'
-        : (cfg.arrows === 2 ? '一手は各自2射。' : '一立は各自4射。') +
-          '団体は自分のみ／6人操作。個人の立順と射場・持ち的は毎回ランダムです。NPC設定は全体の平均的中率で、選手ごとに実力差があります。';
-  updateBest();
+  const team=cfg.battle==='team';
+  $('rulePosition').replaceChildren(...positions().map((pos,i)=>new Option((i+1)+'番 / '+pos,i+1)));
+  for(const [id,key] of Object.entries(ruleFields))$(id).value=String(cfg[key]);
+  $('ruleControl').disabled=!team;
+  $('positionRuleGroup').hidden=!team || cfg.control!=='solo';
+  $('fieldRuleGroup').hidden=!team;
+  $('ruleTie').disabled=cfg.format==='normal'||(!team && cfg.format!=='league');
+  $('ruleIzume').disabled=team || cfg.format!=='tournament';
+  $('rulesSummary').textContent=[team?cfg.lanes+'人団体':'個人',cfg.arrows+'射',
+    { tournament:'予選→決勝',league:'リーグ',normal:'記録会' }[cfg.format],TARGETS[cfg.target].name].join(' / ');
+  $('ruleNote').textContent=cfg.format==='league'
+    ? '予選は総的中数の上位8組が進出。通過線で同中なら各自二射。決勝は7試合の総当たりで勝利2点。同中の対戦は各自'+cfg.tieArrows+'射で決着し、同勝ち点の順位は総的中数、順位決定競射の順です。'
+    : cfg.format==='tournament'
+      ? team?'64校のうち上位16校が進出。予選通過線の同中は各自二射、決勝トーナメントは各自四射、同中なら各自'+cfg.tieArrows+'射ずつ競射します。'
+        :'120人で各自'+cfg.arrows+'射。皆中で決勝へ。優勝は射詰、2〜8位は同じ射で脱落した人同士の遠近競射で決定します。'
+      : '一人'+cfg.arrows+'射。'+(team?'団体は合計'+cfg.arrows*cfg.lanes+'射です。':'射位は抽選。的心からの距離を矢所マップで確かめましょう。');
+  updateModeUI();
 }
 $('rulesOpen').onclick = () => {
   refreshRulesUI();
@@ -4617,19 +4180,11 @@ $('boardButton').onclick = () => {
   boardView = !boardView;
   $('boardButton').setAttribute('aria-pressed', String(boardView));
 };
-for (const [id, key] of [
-  ['ruleArrows', 'arrows'],
-  ['ruleBattle', 'battle'],
-  ['ruleControl', 'control'],
-  ['rulePosition', 'position'],
-  ['ruleFormat', 'format'],
-  ['ruleTarget', 'target'],
-  ['ruleStrength', 'strength'],
-  ['ruleField', 'field'],
-  ['ruleIzume', 'izumeSmallAt'],
-])
-  $(id).onchange = () => {
-    cfg[key] = ['arrows', 'position', 'izumeSmallAt'].includes(key) ? +$(id).value : $(id).value;
+$('rulesDone').onclick=()=>$('rulesDialog').close();
+for (const [id,key] of Object.entries(ruleFields)) {
+  $(id).onchange=()=>{
+    cfg[key]=typeof cfg[key]==='number' ? Number($(id).value) : $(id).value;
+    cfg.position=Math.min(cfg.lanes,cfg.position);
     if (cfg.battle === 'individual') cfg.control = 'solo';
     cfg.coach = cfg.battle === 'team' && cfg.control === 'coach';
     if (key === 'strength') {
@@ -4643,6 +4198,7 @@ for (const [id, key] of [
     refreshRulesUI();
     updateBoard(0);
   };
+}
 refreshRulesUI();
 setLane(playerLane());
 refreshTargets();
@@ -4652,7 +4208,39 @@ $('roundAbort').onclick = home;
 
 $('boardSide').onchange = () => setBoardSide($('boardSide').value);
 
-globalThis.AsobiRoom?.connect({ active: () => !!session && !session.finished });
+let online;
+$('onlineOpen').onclick=async ()=>{
+  if(state!=='menu'||custom)return;
+  $('onlineOpen').disabled=true;
+  try{
+    if(!online){
+      const {createOnline}=await import('./online.js?v=20261224');
+      online=createOnline({
+        config:()=>cfg,profile:profilePlayerName,
+        roster:()=>cfg.roster.map((_,i)=>({...cfg,...member(cfg,i,profilePlayerName(),true),patch:collegePatch(cfg.college)})),
+        world:()=>({scene,camera,renderer,software,range,gear,actors,compose,ink,windSock,boardStations,viewport,audio,laneX,sizeBuffers,measureRate}),
+        onOpen(){audio.init();redraw()},
+        onClose(){switchStage();setLane(playerLane());refreshTargets();applyEquipment();restartClock();redraw()},
+      });
+    }
+    if(state==='menu'&&!custom)online.open();
+  }catch(error){console.error(error);notify('通信対戦を準備できません。接続を確認してください。')}
+  finally{$('onlineOpen').disabled=false;}
+};
+$('advanceCPU').onclick=()=>{
+  if(paused||spectator.active||!match)return;
+  // Stop at the next decision, including any shoot-off entry or manual shot.
+  let ticks=0;
+  session.fast=true;
+  try {
+    while(['process','npc'].includes(state) && !spectator.active && ticks++<6000)stepMatch(.05);
+  }finally{
+    session.fast=false;
+    restartClock();
+    redraw();
+  }
+};
+globalThis.AsobiRoom?.connect({ active: () => !!online?.playing || (!!session && !session.finished),online:()=>!!online?.playing });
 // A live press can end inside the common dialog. Never interpret that release
 // as a shot. Continue from exactly the same draw when the archer holds again.
 document.addEventListener('asobi:pause', () => {

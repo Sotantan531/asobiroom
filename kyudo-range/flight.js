@@ -74,8 +74,6 @@ const STAGES = {
   arena: { name: '大学選手権アリーナ', mode: '試合', wind: 0.22, stress: 1.2 },
 };
 const STEPS = ['足踏み', '胴造り', '弓構え', '打起し', '引分け', '会', '離れ', '残心'];
-const LANES = [3.75, 2.25, 0.75, -0.75, -2.25, -3.75],
-  POSITIONS = ['大前', '弐的', '参的', '四的', '落前', '落'];
 const STRENGTHS = {
   beginner: { name: '初心者', rate: 0.35 },
   club: { name: '中堅', rate: 0.55 },
@@ -254,6 +252,8 @@ function solveForOffset(c, dx, dy, wind = 0, origin = ORIGIN, target = TARGET) {
 }
 
 function swayAt(c, time, kai, focus, mental) {
+  // An abandoned tab or a long hold must not drive the aim past vertical.
+  kai = Math.min(20, kai);
   const m =
       equipmentStats(c).sway *
       (1.1 - focus * 0.22) *
@@ -321,8 +321,6 @@ export {
   GRIPS,
   STAGES,
   STEPS,
-  LANES,
-  POSITIONS,
   STRENGTHS,
   COLLEGE_PRESETS,
   COLLEGES,
