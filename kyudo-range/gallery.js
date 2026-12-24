@@ -1,11 +1,11 @@
 // A stepped, continuous bowl. The seated fans and their folding chairs
 // are instanced by section so the eye-level camera can cull the other side.
-import { T, Batch, TAU, pigment, sequence } from './engine.js?v=20261220';
+import { T, Batch, TAU, pigment, sequence } from './engine.js?v=20261224r1';
 
 export function hallFloor() {
   const random = sequence(610);
   const map = pigment(1536, 1200, (c, w, h) => {
-    c.fillStyle = '#83aca9';
+    c.fillStyle = '#789f9e';
     c.fillRect(0, 0, w, h);
     for (let i = 0; i < 92; i++) {
       c.fillStyle = i % 2 ? '#0d5d6607' : '#ecf9eb0b';
@@ -40,6 +40,16 @@ export function hallFloor() {
     c.fillStyle = '#315360';
     c.fillRect(w * 0.19, h * 0.614, w * 0.62, h * 0.059);
     c.fillRect(w * 0.182, h * 0.286, w * 0.636, h * 0.013);
+    c.shadowBlur = 5;
+    c.fillStyle = '#30424c88';
+    // Same metre-to-atlas transform as the 90 x 82 m floor sheet.
+    for (let row = 0; row < 2; row++)
+      for (let i = 0; i < 36; i++) {
+        const x = w * (0.5 + (-26.3 + 1.5 * i) / 90);
+        const y = h * (0.5 + (15.8 + 1.25 * row) / 82);
+        c.fillRect(x - 4, y - 3, 9, 7);
+      }
+    for (const x of [-10, 10]) c.fillRect(w * (0.5 + (x - 2.29) / 90), h * (0.5 + 17.69 / 82), 79, 16);
   });
   return new T.MeshBasicMaterial({ map, toneMapped: false });
 }
@@ -165,14 +175,14 @@ function seats() {
 }
 export function gallery(g, trim, signs, soft) {
   const random = sequence(304);
-  const cloth = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.84, side: T.DoubleSide });
+  const cloth = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.84 });
   const terrain = new Batch();
   const person = fan(),
     chair = seats(),
     start = new T.Object3D();
-  const sectionCount = 10;
+  const sectionCount = 15;
   const pieces = Array.from({ length: sectionCount }, () => ({ people: [], chairs: [] }));
-  const outfit = [0xc8f3ff, 0xf8b9ac, 0xffdd85, 0xd7c6ff, 0xd9d8ff, 0xe3e9cf];
+  const outfit = [0xb7d4e2, 0xeab9ae, 0xffdfa2, 0xc8c0dc, 0xe9e5da, 0xf1eedf];
   const at = (r, a, y) => [(35 + r) * Math.cos(a), y, -12 + (28 + r) * Math.sin(a)];
   for (let tier = 0; tier < 2; tier++) {
     const y0 = 3.1 * tier,
@@ -238,7 +248,8 @@ export function gallery(g, trim, signs, soft) {
       ]);
     }
   }
-  terrain.mesh(g, cloth).name = 'gallery-risers';
+  terrain.mesh(g, new T.MeshStandardMaterial({ roughness: 0.81, side: T.DoubleSide })).name =
+    'gallery-risers';
   for (const part of pieces) {
     for (const [geo, data] of [
       [person, part.people],

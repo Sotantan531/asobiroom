@@ -1,5 +1,7 @@
-// Web Audio: generated noise and harmonics; no media files.
-import { sequence, clamp } from './engine.js?v=20261220';
+// Local foley samples share the existing Web Audio room and volume controls.
+// Loading or decoding a sample never gates a shot.
+import { bowFor, kgFor } from './bows.js?v=20261224r1';
+import { sequence, clamp } from './engine.js?v=20261224r1';
 
 // One audio graph, one wind loop and a shared, bounded echo per room.
 // Dynamics are driven by the same phase transitions as the draw and camera.
@@ -26,6 +28,41 @@ export function soundscape(cfg) {
   try {
     enabled = localStorage.getItem('asobiroom-kyudo-audio-v1') !== '0';
   } catch {}
+  const samples = new Map();
+  let outdoors, leaves;
+  async function preload(context, key) {
+    try {
+      const response = await fetch(new URL('./audio/' + key + '.mp3', import.meta.url));
+      if (!response.ok || context !== ctx) return;
+      const buffer = await context.decodeAudioData(await response.arrayBuffer());
+      if (context !== ctx) return;
+      samples.set(key, buffer);
+      if(key==='grove') {
+        leaves = ctx.createBufferSource();
+        leaves.buffer = buffer;
+        leaves.loop = true;
+        outdoors = ctx.createGain();
+        outdoors.gain.value = 0;
+        leaves.connect(outdoors).connect(channel('effects'));
+        leaves.start();
+        volume = -1;
+      }
+    } catch {
+      // Offline and reduced-codec browsers can use the original effects.
+    }
+  }
+  function sample(key, gain, rate=1) {
+    if (!master || !enabled || away || !samples.has(key)) return false;
+    const source=ctx.createBufferSource(), level=ctx.createGain();
+    source.buffer=samples.get(key);
+    source.playbackRate.value=rate;
+    level.gain.value=gain;
+    source.connect(level);
+    const send=connectTail(level,venue==='arena'?.23:.13);
+    source.onended=()=>{source.disconnect();level.disconnect();send.disconnect()};
+    source.start();
+    return true;
+  }
   function init() {
     if (!enabled) return;
 
@@ -60,6 +97,7 @@ export function soundscape(cfg) {
         room.connect(echo).connect(master);
         echo.connect(feedback).connect(room);
         setRoom();
+        for(const key of ['release','paper','soil','tabi','gear','grove'])preload(ctx,key);
       }
       ctx.resume().catch(() => {});
     } catch {}
@@ -67,6 +105,7 @@ export function soundscape(cfg) {
 
   function setRoom() {
     if (!room) return;
+    volume = -1;
     venue = cfg.mode;
     room.delayTime.setTargetAtTime(venue === 'arena' ? 0.105 : 0.068, ctx.currentTime, 0.02);
     feedback.gain.value = venue === 'arena' ? 0.26 : 0.2;
@@ -139,10 +178,13 @@ export function soundscape(cfg) {
   }
   function release(c, strength = 1, perfect = false) {
     if (!master || !enabled || away) return;
+    const model = bowFor(c);
+    const pitch = Math.pow(model.tone/176, .34)*Math.pow(kgFor(c)/13,.14);
+    if (sample('release', .85*strength*model.recoil,pitch)) return;
     const t = ctx.currentTime,
       level = 0.3 * clamp(strength, 0.2, 1.15),
       bright = (c.bow === 'bamboo' ? 1.16 : c.bow === 'carbon' ? 1.07 : 1) * (perfect ? 1.1 : 1);
-    pluck(Math.sqrt(c.weight / 13) * { glass: 176, carbon: 220, bamboo: 264 }[c.bow], level * 0.27, 0.003, 0.56);
+    pluck(Math.sqrt(kgFor(c) / 13) * model.tone, level * 0.27, 0.003, 0.56);
     if (perfect) {
       pluck(659.255, 0.044, 0.042, 0.74);
       noise(0.33, 0.113, 2950, 0.04);
@@ -222,6 +264,11 @@ export function soundscape(cfg) {
     },
     close() {
       if (!ctx) return;
+      leaves?.stop();
+      leaves?.disconnect();
+      outdoors?.disconnect();
+      leaves=outdoors=null;
+      samples.clear();
       wind?.stop();
       wind?.disconnect();
       room?.disconnect();
@@ -239,10 +286,13 @@ export function soundscape(cfg) {
       const level = air * Math.min(0.035, 0.008 + Math.abs(amount) * 0.008);
       if (Math.abs(volume - level) > 0.0006) {
         volume = level;
-        windGain.gain.setTargetAtTime(level, ctx.currentTime, 0.23);
+        const outside=outdoors && venue!=='arena';
+        outdoors?.gain.setTargetAtTime(outside ? .38*air : 0,ctx.currentTime,.3);
+        windGain.gain.setTargetAtTime(outside ? level*.35 : level, ctx.currentTime, 0.23);
       }
       if (phase !== lastAtmosphere) {
         lastAtmosphere = phase;
+        if (phase === 'breathe') sample('gear', .24);
         if (phase === 'hiki') noise(0.64, 0.051, 730);
         if (phase === 'kai') pluck(329.63, 0.041, 0.006, 0.72);
         if (phase === 'menu') nextPhrase = ctx.currentTime + 0.18;
@@ -281,6 +331,7 @@ export function soundscape(cfg) {
       note(59, 0.12, 0.035, 'sine', 0.16);
     },
     hit(c, hit, scale = 1) {
+      if (sample(hit?'paper':'soil', (hit?.84:.57)*scale, c.arrow==='bamboo'?.95:1)) return;
       if (hit) {
         noise(c.arrow === 'bamboo' ? 0.2 : 0.13, 0.2 * scale, c.arrow === 'bamboo' ? 520 : 1250);
         note(c.arrow === 'bamboo' ? 120 : 210, 0.22, 0.1 * scale, 'triangle');
@@ -291,7 +342,7 @@ export function soundscape(cfg) {
       }
     },
     step() {
-      noise(0.08, 0.04, 260);
+      if(!sample('tabi', .4)) noise(0.08, 0.04, 260);
     },
     focus() {
       note(900, 0.12, 0.035);

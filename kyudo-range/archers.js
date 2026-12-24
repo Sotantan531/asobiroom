@@ -1,31 +1,14 @@
-import { T, clamp, smooth, vec, pigment } from './engine.js?v=20261220';
-import { tailor } from './garb.js?v=20261220b';
-import { supportingGear } from './gear.js?v=20261220b';
+import { T, clamp, vec, pigment } from './engine.js?v=20261224r1';
+import { hairstyles } from './heads.js?v=20261224r1';
+import { tailor } from './garb.js?v=20261224r1';
+import { supportingGear } from './gear.js?v=20261224r1';
 
-const up = vec(0, 1, 0),
-  to = vec(),
-  normal = vec(),
-  tmp = vec();
-function hinge(anchor, a, b) {
-  to.subVectors(b, a);
-  anchor.position.copy(a);
-  anchor.scale.y = to.length();
-  anchor.quaternion.setFromUnitVectors(up, to.normalize());
-}
-
-// Two-link IK in the plane of the upper arm and the desired elbow pole.
-// Reaching above the head rotates the shoulder girdle before extending
-// the arm. The glove and the arrow's nock are authoritative constraints.
-export function elbow(base, joint, end, pole, upper, lower) {
-  const span = to.subVectors(end, base).length();
-  to.normalize();
-  if (span > upper + lower - 0.001) base.addScaledVector(to, span - upper - lower + 0.001);
-  const d = base.distanceTo(end);
-  const projection = (d * d + upper * upper - lower * lower) / (2 * Math.max(d, 0.0001));
-  const height = Math.sqrt(Math.max(0, upper * upper - projection * projection));
-  normal.copy(pole).addScaledVector(to, -pole.dot(to)).normalize();
-  joint.copy(base).addScaledVector(to, projection).addScaledVector(normal, height);
-}
+import { poseFromMotion } from './motion.js?v=20261224r1';
+import { drawHandAtRest } from './form.js?v=20261224r1';
+import { bodyPose } from './stance.js?v=20261224r1';
+import { bowFor } from './bows.js?v=20261224r1';
+import { STATURE } from './anchor.js?v=20261224r1';
+export { elbow } from './stance.js?v=20261224r1';
 
 function bone(parent) {
   const b = new T.Group();
@@ -33,16 +16,46 @@ function bone(parent) {
   return b;
 }
 
-const cloth = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
+// An over-under cotton pattern gives the shirt and ties a fine woven
+// highlight without a download. Mipmaps suppress shimmer at distance.
+function cotton() {
+  const data = new Uint8Array(16 * 16 * 4);
+  for (let i = 0; i < 256; i++) {
+    const x = i % 16, y = i >> 4, warp = ((x >> 2) + (y >> 2)) % 2;
+    data.set([128 + (warp ? 19 : 7) * Math.cos(x * Math.PI / 2),
+      128 + (warp ? 7 : 19) * Math.cos(y * Math.PI / 2), 252, 255], 4 * i);
+  }
+  const map = new T.DataTexture(data, 16, 16);
+  map.wrapS = map.wrapT = T.RepeatWrapping;
+  map.repeat.set(28, 23);
+  map.generateMipmaps = true;
+  map.minFilter = T.LinearMipMapLinearFilter;
+  map.magFilter = T.LinearFilter;
+  map.needsUpdate = true;
+  return new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.93, normalMap: map });
+}
+const cloth = cotton();
+const skin = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.68 });
+const leather = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.52 });
+const fibre = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.86 });
+const dyed = new Set(['top', 'topF', 'inner', 'innerF', 'pants', 'pantsF', 'sleeve', 'cuff', 'foot', 'rightFoot']);
+const exposed = new Set(['arm','face','hand','neck','upper','exposure']);
+function finish(id, detail) {
+  if (id === 'patch') return ink;
+  if (exposed.has(id)) return skin;
+  if (id === 'guard' || id === 'drawHand') return leather;
+  return detail && dyed.has(id) ? cloth : fibre;
+}
 const ink = new T.MeshBasicMaterial({ vertexColors: true });
 function company(scene, geometry, capacity) {
   const groups = new Map();
-  function bind(id, part, name = id) {
+  function groupFor(id) {
     if (!groups.has(id)) {
-      const m = new T.InstancedMesh(geometry[id], id === 'patch' ? ink : cloth, capacity * 2);
+      const m = new T.InstancedMesh(geometry[id], finish(id, capacity === 1), capacity * 2);
       m.name = 'uniform-' + id;
       // Allocate the morph array at capacity, before compaction of the cast.
-      if (id === 'yumi') m.setMorphAt(0, { morphTargetInfluences: [0] });
+      const count = geometry[id].morphAttributes.position?.length;
+      if (count) m.setMorphAt(0, { morphTargetInfluences: Array(count).fill(0) });
       m.count = 0;
       m.frustumCulled = false;
       m.userData.lineupBatch = true;
@@ -52,9 +65,15 @@ function company(scene, geometry, capacity) {
       groups.set(id, m);
       scene.add(m);
     }
+    return groups.get(id);
+  }
+  function bind(id, part, name = id) {
     const b = bone(part);
     b.name = name;
-    b.userData.batch = groups.get(id);
+    b.userData.batch = groupFor(id);
+    const morphs = geometry[id].morphAttributes.position?.length;
+    if (morphs) b.morphTargetInfluences = Array(morphs).fill(0);
+    b.userData.change = (key) => { b.userData.batch = groupFor(key); };
     b.userData.tint = new T.Color();
     return b;
   }
@@ -88,21 +107,26 @@ function actor(bind, human = false) {
     clothing = bone(g);
   const top = bind('top', body),
     inner = bind('inner', body),
+    guard = bind('guard', body),
     pants = bind('pants', clothing),
     patch = bind('patch', clothing, 'university-patch-right-side-thigh');
   // The cloth patterns were sewn facing -X. Turn the lapels and the
   // hakama knot toward +X. The left lapel (-Z) is now on top. The
   // school patch and bare left shoulder each keep their anatomical side.
   top.rotation.y = inner.rotation.y = pants.rotation.y = Math.PI;
-  bind('patchRim', clothing);
+  guard.rotation.y = Math.PI;
+  guard.visible = false;
+  const patchRim = bind('patchRim', clothing);
   bind('neck', body);
   const exposure = bind('exposure', body);
-  const head = bone(body);
-  const hair = bind('hair', head, 'hair'),
+  const head = bone(g);
+  const hair = bind('hair-short', head, 'hair'),
     band = bind('band', head),
     embroidery = bind('embroidery', head),
     tie = bind('tie', head);
-  bind('face', head);
+  const face = bind('face', head);
+  hair.userData.tint.set('#29232a');
+  tie.visible = false;
   tie.position.set(0, 0.069, 0.141);
   const feet = [],
     segments = [],
@@ -110,7 +134,7 @@ function actor(bind, human = false) {
     cuffs = [],
     upper = [];
   for (let i = 0; i < 2; i++) {
-    feet.push(bind('foot', g));
+    feet.push(bind(i ? 'rightFoot' : 'foot', g));
     const a = bone(g);
     segments.push(a, bind('arm', g));
     sleeves.push(bind('sleeve', a));
@@ -119,8 +143,7 @@ function actor(bind, human = false) {
   }
   const left = bind('hand', g),
     right = bind('drawHand', g);
-  const yumi = human ? bone(g) : bind('yumi', g);
-  if (!human) yumi.morphTargetInfluences = [0];
+  const yumi = human ? bone(g) : bind('yumi-shiranagi', g, 'yumi');
   const shaft = human ? null : bind('shaft', yumi);
   return {
     g,
@@ -128,10 +151,13 @@ function actor(bind, human = false) {
     clothing,
     top,
     inner,
+    guard,
     pants,
     patch,
+    patchRim,
     exposure,
     head,
+    face,
     hair,
     band,
     embroidery,
@@ -145,6 +171,9 @@ function actor(bind, human = false) {
     right,
     yumi,
     shaft,
+    scale: 1,
+    build: 1,
+    female: false,
     shoulderL: vec(),
     shoulderR: vec(),
     elbowL: vec(),
@@ -163,9 +192,24 @@ export function dress(actor, person, uniform) {
   if (!actor || !person) return;
   actor.person = person;
   const u = uniform(person.college),
-    key = [person.college, u.top, u.hakama, u.inner, u.patch, u.band, u.skin].join('/');
+    key = [person.college, u.top, u.hakama, u.inner, u.patch, u.band, u.skin, person.gender, person.height, person.build, person.model, person.hair, person.hairColor, person.face].join('/');
   if (actor.uniformKey === key) return;
   actor.uniformKey = key;
+  actor.scale = actor.human ? 1 : clamp(Number(person.height) || STATURE, 1.52, 1.93) / STATURE;
+  actor.build = clamp(Number(person.build) || 1, 0.88, 1.14);
+  actor.female = person.gender === 'female';
+  actor.top.userData.change(actor.female ? 'topF' : 'top');
+  actor.inner.userData.change(actor.female ? 'innerF' : 'inner');
+  actor.pants.userData.change(actor.female ? 'pantsF' : 'pants');
+  actor.guard.visible = actor.female;
+  const hair = hairstyles.includes(person.hair) ? person.hair : actor.female ? 'bun' : 'short';
+  actor.hair.userData.change('hair-' + hair);
+  actor.hair.userData.tint.set(person.hairColor || '#29232a');
+  actor.tie.visible = hair === 'pony';
+  actor.tie.userData.tint.copy(actor.hair.userData.tint);
+  const shape = clamp(Number(person.face) || 0, 0, 3);
+  actor.face.morphTargetInfluences[0] = (actor.female ? 0 : 0.43) + 0.19 * shape;
+  if (!actor.human) actor.yumi.userData.change('yumi-' + bowFor(person).id);
   for (const part of [actor.top, ...actor.sleeves]) part.userData.tint.set(u.top);
   for (const part of [actor.inner, ...actor.cuffs]) part.userData.tint.set(u.inner);
   actor.pants.userData.tint.set(u.hakama);
@@ -174,111 +218,48 @@ export function dress(actor, person, uniform) {
   actor.patch.userData.color = u.patch;
   actor.band.visible = actor.embroidery.visible = !!u.band;
   actor.embroidery.userData.tint.set(person.college === 'M' ? '#77529c' : u.patch);
-  actor.exposure.visible = actor.upper[0].visible = !!u.skin;
-  actor.cuffs[0].visible = actor.sleeves[0].visible = !u.skin;
-  actor.upper[1].visible = false;
+  actor.exposure.visible = actor.upper[0].visible = !!u.skin && !actor.female;
+  actor.cuffs[0].visible = actor.sleeves[0].visible = !u.skin || actor.female;
+  // The bent mete forearm pushes the sleeve towards the shoulder, leaving
+  // a short exposed upper arm between the cloth and the point of the elbow.
+  actor.upper[1].position.y = 0.727;
+  actor.upper[1].scale.set(0.71, 0.28, 0.71);
 }
 
-const lPole = vec(),
-  rPole = vec();
-function bodyPose(a, time, turn, step, stretch, lower, hidden) {
-  const lift = clamp((a.handL.y - 1.32) * 1.65, 0, 1);
-  const breath = 0.004 * (1 - stretch) * Math.sin(2.5 * time);
-  const pitch = tmp.set(0, 0, -1).applyQuaternion(a.left.quaternion).y;
-  const adjustment = clamp((pitch - 0.01) * 0.245, -0.027, 0.027) * smooth((stretch - 0.63) / 0.37);
-  const rise = 0.061 * lift + breath;
-  // Y is up. The left side points at the mato (-Z), the chest faces
-  // +X, and the arrow runs along the right cheek. The nock and grip
-  // are fixed by the shot. Set the posture around them, never vice versa.
-  const hip = -0.162;
-  const open = 1 - stretch;
-  const lean = clamp((a.handL.x + 0.04) * 0.27, -0.03, 0.03) * stretch;
-  const back = hip - 0.026 * open + lean;
-  a.clothing.position.set(hip, 0, 0.018 * stretch);
-  a.body.position.set(back, 0.076 + rise * 0.43 + adjustment * 0.6, 0.057 * stretch);
-  a.body.scale.y = 0.92;
-  a.body.rotation.y = 0.075 * open + 0.035 * (1 - step);
-  // The upper lip meets the arrow at full draw (kuchiwari). The eyes
-  // turn toward the target first, followed by the drawing motion.
-  a.head.position.set(0.052, (1.457 + breath * 0.6 + adjustment * 0.4) / 0.92, -0.018);
-  a.head.scale.y = 1 / 0.92;
-  a.head.rotation.y = -0.148 - (1 - turn) * 1.31 - a.body.rotation.y;
-  a.head.rotation.x = -0.032 - 0.12 * (1 - turn) - lower * 0.08;
-  a.head.visible = !hidden;
-  a.tie.rotation.x = -0.08 + Math.sin(time * 3.5) * 0.043;
-  a.tie.rotation.z = -0.09 + Math.sin(time * 2) * 0.046;
-  a.feet.forEach((o, i) => {
-    const s = i ? 1 : -1,
-      u = smooth(step * 2 - i);
-    o.position.set(hip, 0.002 + Math.sin(u * Math.PI) * 0.019, s * (0.106 + 0.148 * u));
-    o.rotation.y = Math.PI - s * (0.28 + 0.41 * u);
-  });
-  a.shoulderL.set(
-    back + 0.009 + 0.036 * lift,
-    1.344 + rise - 0.022 * stretch,
-    -0.185 - 0.024 * lift + 0.075 * stretch,
-  );
-  a.shoulderR.set(back + 0.015 + 0.033 * lift, 1.344 + rise, 0.182 - 0.037 * lift + 0.067 * stretch);
-  const anchor = a.handL;
-  // Derive the wrist centres from the hand meshes. The bow rotates within
-  // the palm on yugaeri. The left forearm stays clear of the string.
-  tmp.set(-0.027, -0.014, 0.052).applyQuaternion(a.left.quaternion).add(anchor);
-  lPole.set(0.16 - 0.8 * stretch, -0.81 + 0.93 * stretch, -1.2 * (1 - stretch));
-  elbow(a.shoulderL, a.elbowL, tmp, lPole, 0.268, 0.238);
-  hinge(a.segments[0], a.shoulderL, a.elbowL);
-  hinge(a.segments[1], a.elbowL, tmp);
-  tmp.set(0.022, -0.045, 0.108).applyQuaternion(a.right.quaternion).add(a.handR);
-  rPole.set(0.28 + 0.29 * stretch, -0.73 + 1.42 * stretch, 0.97);
-  elbow(a.shoulderR, a.elbowR, tmp, rPole, 0.295, 0.264);
-  hinge(a.segments[2], a.shoulderR, a.elbowR);
-  hinge(a.segments[3], a.elbowR, tmp);
-  a.left.position.copy(anchor);
-  a.right.position.copy(a.handR);
-  a.right.visible = !hidden;
-  // A first-person camera is beside the drawing hand.
-  a.segments[2].visible = a.segments[3].visible = !hidden;
-}
-
-export function poseHuman(a, bow, alignment, nock, clock, stretch, lower, turn, step, hidden) {
+export function poseHuman(a, bow, alignment, palm, clock, stretch, lower, turn, step, hidden, motion) {
   a.handL.copy(bow.position).sub(a.g.position);
-  a.handR.copy(nock).sub(a.g.position);
+  drawHandAtRest(a.handR.copy(palm).sub(a.g.position), motion, a.scale);
   a.left.quaternion.copy(alignment);
-  a.right.quaternion.copy(alignment);
-  bodyPose(a, clock, turn, step, stretch, lower, hidden);
+  bodyPose(a, clock, turn, step, stretch, lower, hidden, motion);
 }
 
-export function poseOther(a, t, anticipate) {
-  const since = t - a.releasedAt;
-  const after = since >= 0 && since < 1.7;
-  const lower = after ? smooth((since - 0.85) / 0.75) : 0;
-  const elapsed = clamp(t - (a.lastPose ?? t), 0, 0.5);
-  a.lastPose = t;
-  const target = after ? 1 - lower : anticipate;
-  const last = a.draw ?? 0;
-  const draw = (a.draw = after ? target : last + clamp(target - last, -elapsed * 1.5, elapsed * 2.9));
-  const lift = after ? 0 : 0.46 * Math.sin(draw * Math.PI);
-  const pitch = 0.095 * (1 - draw);
-  a.yumi.position.set(0.108 - 0.148 * draw, 0.948 + 0.472 * draw + lift, -0.295 - 0.355 * draw);
-  a.yumi.rotation.set(pitch, after ? smooth((since - 0.02) / 0.13) * Math.PI * draw : 0, 0);
-  a.handL.copy(a.yumi.position);
-  a.left.rotation.set(pitch, 0, 0);
-  a.right.quaternion.copy(a.left.quaternion);
-  const pull = (a.yumi.morphTargetInfluences[0] = after ? 1 - smooth(since / 0.03) : draw);
-  a.shaft.position.set(0.025 * pull, 0.06, 0.18 + 0.65 * pull);
-  a.shaft.visible = !after && anticipate > 0;
-  if (after)
-    a.handR.set(-0.015, 1.48, 0.18 + 0.26 * smooth(since / 0.125)).lerp(tmp.set(0.108, 0.991, -0.109), lower);
-  else a.handR.copy(a.shaft.position).applyQuaternion(a.left.quaternion).add(a.handL);
-  bodyPose(a, t + a.lane * 0.45, 0.4 + 0.6 * draw, 1, draw, lower, false);
+export function poseOther(a, t, state) {
+  const p = poseFromMotion(a, t, state);
+  a.yumi.position.copy(p.grip);
+  a.yumi.quaternion.copy(p.rotation);
+  a.handL.copy(p.grip);
+  a.left.quaternion.copy(p.alignment);
+  drawHandAtRest(a.handR.copy(p.palm), p.motion, a.scale);
+  a.shaft.visible = p.arrow;
+  if (p.arrow) a.shaft.position.copy(p.nock).sub(p.grip).applyQuaternion(tmpQuat.copy(p.rotation).invert());
+  const weights = a.yumi.morphTargetInfluences;
+  const d = clamp(p.stretch, 0, 1) * weights.length;
+  const i = Math.floor(d);
+  weights.fill(0);
+  if (i > 0) weights[i - 1] = 1 - (d - i);
+  if (i < weights.length) weights[i] = d - i;
+  bodyPose(a, t + a.lane * 0.45, p.turn, p.step, p.bodyStretch, p.lower, false, p.motion);
 }
-export function buildArchers(scene, soft) {
-  const actorGroup = company(scene, tailor(!soft), 1),
-    geometry = tailor(false);
-  Object.assign(geometry, supportingGear());
-  const ensemble = company(scene, geometry, 24);
+const tmpQuat = new T.Quaternion();
+
+export function buildArchers(scene, soft, lanes = 6, fields = 4) {
+  const geometry = tailor(false);
+  const actorGroup = company(scene, soft ? geometry : tailor(true), 1);
+  Object.assign(geometry, supportingGear(soft));
+  const ensemble = company(scene, geometry, lanes * fields);
   const human = actor(actorGroup.bind, true);
-  const lineup = Array.from({ length: 24 }, (_, n) =>
-    Object.assign(actor(ensemble.bind), { field: Math.floor(n / 6), lane: n % 6 }),
+  const lineup = Array.from({ length: lanes * fields }, (_, n) =>
+    Object.assign(actor(ensemble.bind), { field: Math.floor(n / lanes), lane: n % lanes }),
   );
   const all = [human, ...lineup];
   const floor = soft

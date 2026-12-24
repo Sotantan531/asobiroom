@@ -1,666 +1,240 @@
-// The player and competitors share the same skeleton. Build the silhouettes
-// twice, with finer tailoring on the foreground archer. Dimensions in metres.
-import { T, Batch, TAU } from './engine.js?v=20261220';
+// The foreground and the other archers share fitting patterns. Foreground
+// folds have finer meshes. Team colours are applied after cutting each piece.
+import { Batch, lerp, smooth } from './engine.js?v=20261224r1';
+import { knit, weave, sweep, skin, cut, deform } from './tailoring.js?v=20261224r1';
+import { portraits } from './heads.js?v=20261224r1';
+import { hands } from './hands.js?v=20261224r1';
 
-// Horizontal patterns [height, depth, width, offset X, offset Z] in local space.
-// Cosine pleats run down the fabric, including the folded edge at the hem.
-function knit(rows, n, folds = 0) {
-  const p = [],
-    uv = [],
-    index = [];
-  for (let i = 0; i < rows.length; i++) {
-    const [y, x, z, dx = 0, dz = 0] = rows[i];
-    for (let j = 0; j < n; j++) {
-      const a = (j / n) * TAU,
-        k = 1 + folds * Math.cos((n / 4) * a);
-      p.push(dx + x * Math.cos(a) * k, y, dz + z * Math.sin(a) * k);
-      uv.push(j / n, i / (rows.length - 1));
-      if (i) {
-        const l = (i - 1) * n + j,
-          r = (i - 1) * n + ((j + 1) % n);
-        index.push(l, l + n, r, r, l + n, r + n);
-      }
-    }
+// The shirt faces -X in the pattern, +X after fitting. Tables follow the
+// waist and rib cage upwards. Bias seams join the shoulder and collar.
+function jacket(female, detail) {
+  const top = new Batch(), inner = new Batch(), guard = new Batch();
+  const rows = [
+    [0.819, 0.117, 0.141, 0, 0.016, 0.54],
+    [0.942, 0.132, 0.154, 0, 0.012, 0.75],
+    [0.991, 0.135, 0.157, 0, 0.007, 0.69],
+    [1.024, 0.143, 0.167, 0, 0.004],
+    [1.057, 0.132, 0.174],
+    [1.106, female ? 0.124 : 0.134, 0.177],
+    [1.154, female ? 0.128 : 0.135, 0.183],
+    [1.205, 0.141, 0.189, female ? -0.007 : -0.002],
+    [1.263, 0.143, 0.204, female ? -0.008 : -0.005],
+    [1.32, 0.134, 0.214, -0.006],
+    [1.376, 0.109, 0.223],
+    [1.412, 0.09, 0.195],
+    [1.439, 0.073, 0.151],
+    [1.459, 0.064, 0.09],
+    [1.468, 0.042, 0.051, -0.008],
+  ];
+  function front(y, z) {
+    const hi = Math.max(1, rows.findIndex((r) => r[0] >= y));
+    const p = rows[hi - 1], q = rows[hi];
+    const t = (y - p[0]) / (q[0] - p[0]);
+    const width = lerp(p[2], q[2], t);
+    return lerp(p[3] || 0, q[3] || 0, t) - lerp(p[1], q[1], t) * Math.sqrt(Math.max(0.03, 1 - (z / width) ** 2));
   }
-  const geometry = new T.BufferGeometry();
-  geometry.setAttribute('position', new T.Float32BufferAttribute(p, 3));
-  geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
-  geometry.setIndex(index);
-  geometry.computeVertexNormals();
-  return geometry;
+  const folds = detail ? 9 : 5;
+  top.add(knit(detail ? rows : rows.filter((_,i) => ![1,3,5,7,11].includes(i)), detail ? 36 : 12, ([x, y, z, shade], a) => {
+    const fold = Math.cos(folds * a + 5 * Math.sin(a) * (1.26 - y));
+    const amount = Math.min(1, Math.abs(z) * 12 + Math.max(0, 1.175 - y) * 7);
+    const tuck = female ? smooth((1.21 - y) / 0.09) : smooth((1.04 - y) / 0.095);
+    const k = (1 - tuck * 0.14) * (1 + amount * (0.024 + 0.019 * Math.cos(y * 29)) * fold);
+    return [x * k, y + 0.004 * Math.sin(6 * a + y * 5), z * k, shade * (0.97 + 0.051 * amount * fold)];
+  }));
+  // Contour the two layers over the actual front panel. The wearer’s left
+  // side crosses over the right at the sternum. The inner collar peeks out.
+  for (const side of [-1, 1]) {
+    const longitudinal = side === 1 && !female ? 0.462 : 0.16;
+    const n = detail ? 18 : 6;
+    function lapel(offset, width, depth) {
+      return weave(n + 1, detail ? 8 : 4, (i, a) => {
+        const t = i / n;
+        const y = 1.447 - longitudinal * t;
+        const seam = Math.max(-0.126, 0.11 - 0.69 * (1.447 - y));
+        const z = side * (seam - offset + width * Math.cos(a));
+        const tuck = smooth((t - 0.88) / 0.12);
+        const covered = female && side > 0 ? smooth((1.423 - y) / 0.057) : 0;
+        const x = front(y, z) - depth + side * 0.005 * Math.sin(a) + 0.021 * covered + 0.036 * tuck;
+        return [x, y, z, Math.sin(a) * side < 0 ? 0.99 : 0.61];
+      });
+    }
+    top.add(lapel(0, 0.024, side === 1 ? 0.012 : 0.006), side === 1 ? 0xffffff : 0xe5e6eb);
+    inner.add(lapel(0.025, 0.009, 0.004), 0xf2f5ff);
+    top.add(sweep([
+      [0.072, 1.46, side * 0.002, 0.023, 0.008],
+      [0.051, 1.461, side * 0.073, 0.023, 0.008],
+      [0.004, 1.454, side * 0.1, 0.023, 0.008],
+      [-0.05, 1.43, side * 0.103, 0.025, 0.008],
+    ], 6, [0, 1, 0], detail ? 8 : 3), 0xf0f3ff);
+  }
+  if (female) {
+    // Muneate. A contoured leather panel on the bow side with a shoulder
+    // loop and a narrower band going around the back, clear of the collar.
+    const n = detail ? 17 : 7;
+    const high = [1.279, 1.285, 1.295, 1.315, 1.352, 1.39, 1.414, 1.4, 1.357];
+    const panel = (i, j) => {
+      const t = j / (n - 1);
+      const a = 8 * t, k = Math.min(7, Math.floor(a));
+      const y = lerp(1.142 + 0.04 * (t - 0.45) ** 2, lerp(high[k], high[k + 1], a - k), i);
+      const z = lerp(-0.124, 0.165, t) * (1 - 0.09 * i);
+      const depth = (detail ? 0.012 : 0.017) + 0.003 * (1 - Math.sin(i * Math.PI));
+      return [front(y, z) - depth, y, z];
+    };
+    const h = detail ? 10 : 5;
+    guard.add(weave(h, n, (i, a, j) => panel(i / (h - 1), n - j - 1), false), 0x27242b);
+    for (const i of [0, 1]) {
+      const edge = Array.from({ length: n }, (_, j) => panel(i, j));
+      guard.tube(0x141723, edge, 0.0042, 5, n);
+      if (detail) guard.tube(0x615655, edge.map(([x,y,z]) => [x - 0.002, y + (i ? -0.006 : 0.006), z]), 0.001, 4, n);
+    }
+    for (const j of [0, n - 1]) guard.tube(0x18161d, Array.from({length:h}, (_, i) => panel(i / (h - 1), j)), 0.004, 5, h);
+    guard.add(sweep([
+      [...panel(0.91, Math.round((n - 1) * 0.79)), 0.018, 0.004],
+      [-0.061, 1.434, 0.128, 0.016, 0.004],
+      [0.004, 1.463, 0.131, 0.016, 0.004],
+      [0.075, 1.408, 0.11, 0.016, 0.004],
+      [0.125, 1.303, 0.08, 0.014, 0.004],
+      [0.144, 1.214, 0.024, 0.013, 0.004],
+    ], 6, [0, 0, 1], detail ? 17 : 6), 0x181820);
+    guard.add(knit([[1.2, 0.149, 0.196, -0.007], [1.226, 0.151, 0.201, -0.007]], detail ? 32 : 12), 0x191a22);
+  }
+  return female ? cut({ topF: top, innerF: inner, guard }) : cut({ top, inner });
 }
 
-const skin = 0xe6ac81,
-  gold = 0xd8ad67,
-  glove = 0xb4793d,
-  ink = 0x192236,
-  shadow = 0x9e6751;
-export function tailor(detail) {
-  const mid = detail ? 20 : 9,
-    sheet = detail ? 16 : 8;
-  const oval = new T.SphereGeometry(1, detail ? 14 : 7, detail ? 9 : 5);
-  const ball = (part, color, pos, size, rotation) => part.add(oval, color, pos, rotation, size);
-  const top = new Batch(),
-    inner = new Batch(),
-    pants = new Batch(),
-    neck = new Batch();
-  // The lapels cross right under left. Both sides continue around the neck.
-  top.add(
-    knit(
-      [
-        [0.878, 0.087, 0.11, 0, -0.027],
-        [0.96, 0.122, 0.132, 0, -0.021],
-        [0.985, 0.125, 0.137, 0, -0.013],
-        [1.025, 0.136, 0.165, 0, -0.009],
-        [1.08, 0.132, 0.18],
-        [1.21, 0.139, 0.193, -0.006],
-        [1.32, 0.13, 0.219],
-        [1.386, 0.111, 0.22],
-        [1.43, 0.079, 0.164],
-        [1.459, 0.062, 0.069],
-      ],
-      detail ? 28 : 12,
-      0.02,
-    ),
-  );
+function hakama(female, detail) {
+  const pants = new Batch();
+  const waist = female ? 1.113 : 0.953;
+  const width = female ? 0.194 : 0.19;
+  // Five front pleats and two deeper folds at the back. Each hem is turned
+  // under. Starched fabric opens around the feet, with a centre fold above
+  // the gap between the legs. We animate the hem below the upper thigh.
+  pants.add(knit([
+    [0.122, 0.137, 0.363, 0, 0, 0.48],
+    [0.075, 0.146, 0.385, 0, 0, 0.6],
+    [0.08, 0.149, 0.386, 0, 0, 0.86],
+    [0.095, 0.15, 0.386],
+    [0.227, 0.149, 0.36],
+    [0.447, 0.15, 0.301],
+    [0.63, 0.148, 0.249],
+    [0.811, 0.144, female ? 0.216 : 0.206],
+    [waist - 0.05, 0.14, width],
+    [waist + 0.006, 0.133, width - 0.012],
+  ], detail ? 80 : 30, ([x, y, z, shade], a) => {
+    const lower = smooth((0.61 - y) / 0.5);
+    const gap = lower * Math.exp(-65 * z * z);
+    const front = Math.cos(a) < 0;
+    const fold = Math.cos((front ? 10 : 6) * (a - 0.012) + (front ? 0.28 : 0) + 0.085 * Math.sin(y * 8));
+    const k = (1 + 0.084 * fold) * (1 - gap * 0.52);
+    return [x * k, y + 0.078 * gap, z * (1 + 0.021 * fold), shade * (1.29 + 0.55 * fold) * (1 - 0.53 * gap)];
+  }));
+  // Obi, overlapping hakama-himo, and the koshi-ita just above the back tie.
+  const w = width, y = waist;
+  pants.add(knit([
+    [y - 0.066, 0.151, w + 0.009], [y - 0.06, 0.158, w + 0.01],
+    [y - 0.032, 0.158, w + 0.006], [y - 0.029, 0.152, w + 0.004, 0, 0, 0.62],
+    [y - 0.024, 0.156, w + 0.007], [y + 0.007, 0.155, w + 0.004],
+    [y + 0.013, 0.146, w + 0.001, 0, 0, 0.68], [y + 0.031, 0.147, w - 0.005],
+    [y + 0.033, 0.115, w - 0.038], [y + 0.024, 0.067, 0.09],
+  ], detail ? 28 : 11, ([x, y, z, shade], a, i) => [x, y + 0.016 * Math.cos(a) - (i < 6 ? z * 0.04 : 0), z, shade]), 0xe9ecff);
+  pants.plate(0xf3f5ff, [0.138, y - 0.043, 0], [
+    [-0.112, 0], [0.112, 0], [0.087, 0.118], [-0.087, 0.118],
+  ], 0.013, detail ? 0.003 : 0, [0, Math.PI / 2, 0]);
   for (const s of [-1, 1]) {
-    const a = s === 1 ? 0.012 : 0;
-    inner.tube(
-      0xe9eef7,
-      [
-        [0.063, 1.461, 0],
-        [-0.006, 1.465, s * 0.09],
-        [-0.108, 1.385, s * 0.079],
-        [-0.143, 1.292, s * 0.012],
-      ],
-      0.018,
-      6,
-      detail ? 12 : 5,
-    );
-    top.tube(
-      s === 1 ? 0xf8fcff : 0xd3d8e0,
-      [
-        [0.075, 1.442, 0],
-        [-0.018, 1.444, s * 0.117],
-        [-0.104, 1.366, s * 0.12],
-        [-0.136 - a, 1.222, s * 0.017],
-        s === 1 ? [-0.104, 1.105, -0.085] : [-0.076, 1.176, -0.039],
-      ],
-      0.024,
-      6,
-      detail ? 14 : 6,
-    );
+    const points = [
+      [-0.169, y - 0.049, 0, 0.018, 0.008],
+      [-0.177, y - 0.046, 0.034 * s, 0.016, 0.007],
+      [-0.161, y - 0.036, 0.075 * s, 0.014, 0.005],
+      [-0.158, y - 0.045, 0.054 * s, 0.013, 0.004],
+    ];
+    pants.add(sweep(points, 6, [0, 1, 0], detail ? 8 : 3), 0xe9edff);
+    pants.add(sweep([
+      [-0.166, y - 0.047, 0, 0.015, 0.006],
+      [-0.168, y - 0.082, 0.014 * s, 0.014, 0.006],
+      [-0.159, y - 0.128, 0.034 * s, 0.011, 0.005],
+    ], 6, [0, 0, 1]), 0xdde3eb);
   }
-  if (detail) {
-    top.tube(
-      0xb3bbc2,
-      [
-        [-0.083, 1.395, 0.128],
-        [-0.14, 1.31, 0.088],
-        [-0.166, 1.223, 0.035],
-        [-0.118, 1.116, -0.083],
-        [-0.077, 1.055, -0.092],
-      ],
-      0.004,
-      5,
-      15,
-    );
-    for (const side of [1, -1]) {
-      top.tube(
-        0xc5cbd2,
-        [
-          [0.104, 1.28, side * 0.02],
-          [0.115, 1.23, side * 0.065],
-          [0.081, 1.05, side * 0.117],
-          [0.099, 0.98, side * 0.071],
-        ],
-        0.009,
-        6,
-        12,
-      );
-    }
+  pants.add(knit([[y - 0.068, 0.011, 0.015, -0.175], [y - 0.06, 0.015, 0.016, -0.175],
+    [y - 0.033, 0.014, 0.019, -0.174], [y - 0.026, 0.003, 0.016, -0.174]], 8));
+  return deform(pants.geometry(), (x, y, z) => {
+    const t = smooth((0.914 - y) / 0.79);
+    return [x, y - 0.014 * t, z * (1 - 0.47 * t)];
+  });
+}
+
+function socks(detail) {
+  const sock = new Batch();
+  sock.add(knit([
+    [0.008, 0.114, 0.049, -0.045], [0.041, 0.112, 0.055, -0.046],
+    [0.069, 0.087, 0.05, -0.024], [0.095, 0.051, 0.044],
+    [0.142, 0.048, 0.041], [0.179, 0.047, 0.046],
+  ], detail ? 20 : 7), 0xfdfaf5);
+  for (const [dz, w, l] of [[-0.019, 0.033, 0.041], [0.034, 0.019, 0.045]]) {
+    sock.add(knit([
+      [0.004, 0.036, w * 0.87, -0.145, dz], [0.012, l, w, -0.145, dz],
+      [0.032, l, w, -0.145, dz], [0.051, 0.031, w * 0.93, -0.14, dz],
+      [0.057, 0.018, 0.004, -0.127, dz],
+    ], detail ? 14 : 5), 0xfffef9);
   }
-  neck.add(
-    knit(
-      [
-        [1.356, 0.082, 0.093],
-        [1.46, 0.061, 0.059, 0.023, 0.002],
-        [1.54, 0.055, 0.051, 0.036, 0.004],
-        [1.6, 0.049, 0.049, 0.039, 0.002],
-      ],
-      mid,
-    ),
-    skin,
-  );
-  // Pleated, flared hakama with a separate stiffened back, ties and split tabi.
-  pants.add(
-    knit(
-      [
-        [0.091, 0.128, 0.332],
-        [0.083, 0.16, 0.36],
-        [0.092, 0.166, 0.374],
-        [0.18, 0.162, 0.36],
-        [0.44, 0.159, 0.297],
-        [0.704, 0.155, 0.244],
-        [0.84, 0.159, 0.197],
-        [0.94, 0.137, 0.173],
-        [1, 0.113, 0.149],
-      ],
-      detail ? 48 : 24,
-      0.055,
-    ),
-  );
-  pants.add(
-    knit(
-      [
-        [0.872, 0.153, 0.198],
-        [0.899, 0.153, 0.194],
-        [0.932, 0.151, 0.19],
-        [0.948, 0.142, 0.183],
-        [0.962, 0.113, 0.143],
-      ],
-      mid,
-    ),
-    0xc5ccd5,
-  );
-  if (detail) {
-    pants.add(
-      knit(
-        [
-          [0.932, 0.157, 0.2],
-          [0.992, 0.158, 0.198],
-          [1.002, 0.119, 0.162],
-        ],
-        24,
-      ),
-      0xfaffff,
-    );
-    pants.plate(
-      0xe9edff,
-      [0.135, 0.91, 0],
-      [
-        [-0.127, 0],
-        [0.127, 0],
-        [0.105, 0.105],
-        [-0.105, 0.105],
-      ],
-      0.012,
-      0.003,
-      [0, Math.PI / 2, 0],
-    );
-    for (const s of [-1, 1]) {
-      ball(pants, 0xd5dce6, [-0.154, 0.915, 0.047 * s], [0.03, 0.017, 0.065], [s * 0.19, 0, 0]);
-      pants.tube(
-        0xc8cfe4,
-        [
-          [-0.161, 0.927, 0],
-          [-0.172, 0.887, 0.019 * s],
-          [-0.165, 0.814, 0.049 * s],
-        ],
-        0.013,
-        5,
-        6,
-      );
-    }
-  }
-  const foot = new Batch();
-  ball(foot, 0xf9f4e6, [-0.036, 0.047, 0], [0.134, 0.046, 0.056]);
-  foot.add(
-    knit(
-      [
-        [0.033, 0.084, 0.055],
-        [0.073, 0.078, 0.057],
-        [0.111, 0.05, 0.044],
-        [0.195, 0.048, 0.044],
-      ],
-      sheet,
-    ),
-    0xfffbee,
-  );
-  if (detail) {
-    ball(foot, 0xe3dbca, [-0.15, 0.033, 0.002], [0.039, 0.027, 0.054]);
-    foot.tube(
-      0xb9b6b4,
-      [
-        [-0.12, 0.066, 0.014],
-        [-0.16, 0.061, 0.014],
-        [-0.18, 0.043, 0.014],
-      ],
-      0.002,
-      4,
-      5,
-    );
-  }
-  // The competition patch sits on the right thigh, with an inset white border.
-  const patch = new Batch(),
-    patchRim = new Batch();
-  patch.plate(
-    0xffffff,
-    [0.07, 0.644, 0.245],
-    [
-      [-0.041, -0.033],
-      [0.041, -0.033],
-      [0.041, 0.033],
-      [-0.041, 0.033],
-    ],
-    0.006,
-    0,
-    [-0.15, 0.46, 0],
-  );
-  patchRim.plate(
-    0xfff7e8,
-    [0.068, 0.643, 0.241],
-    [
-      [-0.046, -0.038],
-      [0.046, -0.038],
-      [0.046, 0.038],
-      [-0.046, 0.038],
-    ],
-    0.006,
-    0,
-    [-0.15, 0.46, 0],
-  );
-  // The N college's left shoulder is uncovered.
-  const exposure = new Batch();
-  ball(exposure, skin, [0.061, 1.331, -0.134], [0.078, 0.11, 0.104]);
-  const face = new Batch(),
-    hair = new Batch(),
-    band = new Batch(),
-    embroidery = new Batch();
-  face.add(
-    knit(
-      [
-        [-0.12, 0.00001, 0.00001, 0, -0.052],
-        [-0.116, 0.032, 0.039, 0, -0.055],
-        [-0.105, 0.053, 0.061, 0, -0.032],
-        [-0.09, 0.07, 0.074, 0, -0.018],
-        [-0.056, 0.083, 0.087, 0, -0.018],
-        [-0.017, 0.092, 0.101, 0, -0.005],
-        [0.014, 0.089, 0.104],
-        [0.065, 0.088, 0.099, 0, 0.001],
-        [0.094, 0.063, 0.074],
-        [0.108, 0.005, 0.01],
-      ],
-      mid,
-    ),
-    skin,
-  );
-  // Sculpted bridge and angled brows. Eyes look downrange when the chin turns.
-  face.add(
-    knit(
-      [
-        [-0.041, 0.004, 0.006, 0, -0.096],
-        [-0.033, 0.013, 0.013, 0, -0.103],
-        [-0.028, 0.013, 0.019, 0, -0.105],
-        [0.006, 0.006, 0.01, 0, -0.099],
-        [0.014, 0.005, 0.007, 0, -0.094],
-      ],
-      8,
-    ),
-    0xe4a17c,
-  );
-  for (const s of [-1, 1]) {
-    ball(face, 0xda9570, [s * 0.086, -0.026, 0.012], [0.014, 0.027, 0.02], [-0.25, 0, 0]);
-    if (detail) {
-      ball(face, 0x9a5e4b, [s * 0.097, -0.025, 0.01], [0.004, 0.014, 0.013]);
-      face.tube(
-        ink,
-        [
-          [s * 0.012, 0.027, -0.105],
-          [s * 0.041, 0.037, -0.095],
-          [s * 0.065, 0.034, -0.077],
-        ],
-        0.004,
-        5,
-        7,
-      );
-      ball(face, 0xf7f2eb, [s * 0.041, 0.001, -0.095], [0.018, 0.007, 0.004], [0, -s * 0.53, s * 0.12]);
-      ball(face, 0x2f212a, [s * 0.041 - 0.004, 0.001, -0.099 + s * -0.002], [0.0065, 0.0075, 0.004]);
-      ball(face, 0xeeeeee, [s * 0.041 - 0.005, 0.003, -0.102 - s * 0.002], [0.0015, 0.0015, 0.0015]);
-      face.tube(
-        ink,
-        [
-          [s * 0.023, 0.004, -0.103],
-          [s * 0.04, 0.01, -0.099],
-          [s * 0.063, 0.007, -0.083],
-        ],
-        0.0025,
-        5,
-        8,
-      );
-      face.tube(
-        0xb9745c,
-        [
-          [s * 0.004, -0.036, -0.113],
-          [s * 0.009, -0.035, -0.115],
-          [s * 0.014, -0.035, -0.11],
-        ],
-        0.0015,
-        4,
-        4,
-      );
-    } else ball(face, ink, [s * 0.04, 0.002, -0.095], [0.017, 0.006, 0.007], [0, -s * 0.6, 0.1]);
-  }
-  face.tube(
-    0x8b4e46,
-    [
-      [-0.023, -0.062, -0.097],
-      [0, -0.063, -0.104],
-      [0.023, -0.062, -0.097],
-    ],
-    0.0027,
-    5,
-    6,
-  );
-  hair.add(
-    knit(
-      [
-        [0.051, 0.083, 0.095],
-        [0.071, 0.102, 0.119, 0, 0.008],
-        [0.113, 0.091, 0.097, 0, 0.013],
-        [0.137, 0.046, 0.057, 0, 0.018],
-        [0.148, 0.00001, 0.00001, 0, 0.016],
-      ],
-      mid,
-    ),
-    ink,
-  );
-  ball(hair, ink, [0, 0.017, 0.064], [0.095, 0.124, 0.081]);
-  for (const s of [-1, 1]) {
-    hair.add(
-      knit(
-        [
-          [-0.041, 0.00001, 0.00001, s * 0.085, -0.045],
-          [0.011, 0.011, 0.021, s * 0.086, -0.052],
-          [0.049, 0.016, 0.034, s * 0.082, -0.044],
-          [0.087, 0.029, 0.042, s * 0.066, -0.034],
-        ],
-        sheet,
-      ),
-      ink,
-    );
-    hair.add(
-      knit(
-        [
-          [0.004, 0.0001, 0.0001, s * 0.076, -0.079],
-          [0.055, 0.013, 0.015, s * 0.071, -0.077],
-          [0.1, 0.018, 0.027, s * 0.057, -0.063],
-        ],
-        sheet,
-      ),
-      ink,
-    );
-    hair.add(
-      knit(
-        [
-          [0.043, 0.0001, 0.0001, s * 0.059, -0.093],
-          [0.065, 0.023, 0.012, s * 0.034, -0.09],
-          [0.082, 0.034, 0.013, s * 0.021, -0.084],
-          [0.098, 0.016, 0.023, s * 0.012, -0.071],
-        ],
-        sheet,
-      ),
-      ink,
-    );
-    if (detail) {
-      for (let i = 0; i < 5; i++) {
-        const offset = i * 0.014;
-        hair.tube(
-          i % 2 ? 0x343746 : 0x24283a,
-          [
-            [s * (0.002 + offset), 0.075, -0.1 + offset * 0.44],
-            [s * (0.036 + offset * 0.5), 0.123 - offset * 0.7, -0.056],
-            [s * (0.065 + offset * 0.5), 0.125 - offset * 0.9, 0.012],
-            [s * (0.063 + offset * 0.45), 0.086 - offset * 0.9, 0.089],
-            [s * 0.012, 0.079, 0.137],
-          ],
-          0.006,
-          5,
-          16,
-        );
-      }
-    }
-  }
-  // Knotted hair, two narrow red ties and a ribbon animated separately.
-  ball(hair, 0x14192b, [0, 0.099, 0.137], [0.064, 0.061, 0.062]);
-  hair.add(new T.TorusGeometry(0.045, 0.007, 5, 12), 0x8f2a2f, [0, 0.075, 0.109], [-0.48, 0, 0]);
-  band.add(
-    knit(
-      [
-        [0.04, 0.104, 0.118, 0, 0.009],
-        [0.043, 0.11, 0.124, 0, 0.009],
-        [0.067, 0.11, 0.129, 0, 0.009],
-        [0.072, 0.105, 0.124, 0, 0.01],
-      ],
-      mid,
-    ),
-    0xfffde9,
-  );
-  embroidery.box(0xffffff, [0, 0.056, -0.12], [0.039, 0.015, 0.005]);
-  const tie = new Batch();
-  tie.tube(
-    0xa4343e,
-    [
-      [0, 0, 0],
-      [0.025, -0.051, 0.025],
-      [0.025, -0.14, 0.037],
-      [0.017, -0.225, 0.064],
-    ],
-    0.007,
-    5,
-    detail ? 10 : 5,
-  );
-  tie.tube(
-    0xe45634,
-    [
-      [0, 0, 0],
-      [-0.017, -0.077, 0.036],
-      [-0.02, -0.195, 0.051],
-    ],
-    0.005,
-    5,
-    6,
-  );
-  // Canonical arm meshes point along +Y. Joint transforms scale that axis only.
-  const sleeve = new Batch(),
-    cuff = new Batch(),
-    upper = new Batch(),
-    arm = new Batch();
-  sleeve.add(
-    knit(
-      [
-        [-0.16, 0.00001, 0.00001],
-        [-0.067, 0.073, 0.067],
-        [0.055, 0.091, 0.089],
-        [0.2, 0.089, 0.084],
-        [0.64, 0.083, 0.09],
-        [0.72, 0.093, 0.089],
-        [0.89, 0.091, 0.099],
-        [0.9, 0.067, 0.076],
-        [0.86, 0.044, 0.043],
-      ],
-      sheet,
-      0.03,
-    ),
-  );
-  if (detail) {
-    sleeve.add(
-      knit(
-        [
-          [0.788, 0.094, 0.096],
-          [0.814, 0.093, 0.095],
-        ],
-        16,
-        0.03,
-      ),
-      0xdbdfe5,
-    );
-  }
-  cuff.add(
-    knit(
-      [
-        [0.8, 0.066, 0.071],
-        [0.95, 0.064, 0.065],
-        [0.969, 0.051, 0.053],
-        [0.966, 0.00001, 0.00001],
-      ],
-      sheet,
-    ),
-  );
-  upper.add(
-    knit(
-      [
-        [-0.165, 0.00001, 0.00001],
-        [-0.112, 0.021, 0.021],
-        [0.032, 0.065, 0.064],
-        [0.42, 0.059, 0.055],
-        [0.85, 0.045, 0.048],
-        [1.14, 0.044, 0.041],
-      ],
-      sheet,
-    ),
-    skin,
-  );
-  arm.add(
-    knit(
-      [
-        [-0.146, 0.00001, 0.00001],
-        [-0.129, 0.022, 0.021],
-        [-0.07, 0.04, 0.04],
-        [0.052, 0.049, 0.045],
-        [0.331, 0.05, 0.042],
-        [0.83, 0.031, 0.03],
-        [1.014, 0.032, 0.03],
-        [1.04, 0.007, 0.007],
-      ],
-      sheet,
-    ),
-    skin,
-  );
-  // Left fingers turn around the leather grip. The right thumb of the yugake
-  // sits just under the nock, in the groove of the string.
-  const hand = new Batch(),
-    drawHand = new Batch();
-  ball(hand, skin, [-0.039, -0.009, 0.013], [0.029, 0.048, 0.049], [-0.25, 0.11, 0.08]);
-  ball(hand, skin, [-0.026, -0.015, 0.05], [0.04, 0.032, 0.031]);
-  if (detail) {
-    for (let i = 0; i < 4; i++) {
-      const y = 0.025 - i * 0.021,
-        r = 0.012 - i * 0.00065;
-      hand.tube(
-        i === 3 ? 0xdca078 : skin,
-        [
-          [-0.048, y + 0.004, 0.004],
-          [-0.036, y, -0.027],
-          [-0.019, y, -0.036],
-          [0.011, y - 0.003, -0.035],
-          [0.031, y - 0.006, -0.022],
-          [0.035, y - 0.007, 0.004],
-        ],
-        r,
-        8,
-        13,
-      );
-      ball(hand, skin, [0.035, y - 0.007, 0.004], [r, r, r]);
-      ball(hand, 0xf4c49e, [0.042, y - 0.006, -0.003], [0.004, 0.007, 0.009]);
-      hand.tube(
-        shadow,
-        [
-          [-0.043, y - 0.009, -0.006],
-          [-0.036, y - 0.01, -0.024],
-          [-0.027, y - 0.011, -0.032],
-        ],
-        0.0016,
-        4,
-        5,
-      );
-    }
-  } else ball(hand, skin, [0.006, -0.008, -0.025], [0.04, 0.049, 0.02]);
-  hand.tube(
-    0xe8b081,
-    [
-      [-0.044, 0.002, 0.045],
-      [-0.032, 0.026, 0.028],
-      [-0.022, 0.034, 0.019],
-      [0.029, 0.036, 0.019],
-    ],
-    0.015,
-    detail ? 10 : 5,
-    8,
-  );
-  ball(hand, skin, [0.028, 0.036, 0.019], [0.015, 0.014, 0.014]);
-  if (detail) ball(hand, 0xf0c5aa, [0.029, 0.041, 0.031], [0.01, 0.008, 0.003]);
-  ball(drawHand, glove, [0.014, -0.041, 0.039], [0.043, 0.038, 0.069], [-0.15, 0.12, 0.3]);
-  drawHand.tube(
-    0xd7a561,
-    [
-      [0.033, -0.04, 0.05],
-      [0.027, -0.015, 0.023],
-      [0.012, -0.019, -0.026],
-    ],
-    0.015,
-    8,
-    8,
-  );
-  for (let i = 0; i < 3; i++) {
-    const y = 0.018 * i;
-    drawHand.tube(
-      i === 0 ? 0xe4ac68 : glove,
-      [
-        [0.022, -0.027 - y, 0.028],
-        [0.022, -0.011 - y, -0.006],
-        [-0.003, -0.011 - y, -0.021],
-        [-0.021, -0.018 - y, -0.013],
-        [-0.022, -0.024 - y, 0.008],
-      ],
-      0.01,
-      7,
-      detail ? 12 : 5,
-    );
-  }
-  drawHand.add(
-    knit(
-      [
-        [-0.037, 0.0001, 0.0001],
-        [-0.033, 0.037, 0.039],
-        [-0.029, 0.043, 0.046],
-        [0.03, 0.046, 0.043],
-        [0.038, 0.034, 0.036],
-        [0.04, 0.0001, 0.0001],
-      ],
-      sheet,
-    ),
-    0x784832,
-    [0.023, -0.046, 0.102],
-    [Math.PI / 2 - 0.12, 0, 0],
-  );
-  for (const z of [0.081, 0.104, 0.122])
-    drawHand.add(
-      new T.TorusGeometry(0.0435, 0.003, 5, detail ? 18 : 8),
-      gold,
-      [0.023, -0.046 + (z - 0.102) * 0.12, z],
-      [-0.12, 0, 0],
-    );
-  const meshes = {
-    top,
-    inner,
-    pants,
-    neck,
-    foot,
-    patch,
-    patchRim,
-    exposure,
-    face,
-    hair,
-    tie,
-    band,
-    embroidery,
-    sleeve,
-    cuff,
-    upper,
-    arm,
-    hand,
-    drawHand,
+  sock.add(knit([[0, 0.115, 0.042, -0.048], [0.004, 0.128, 0.051, -0.055],
+    [0.013, 0.127, 0.052, -0.055]], detail ? 20 : 6), 0xe8e3d9);
+  if (detail) sock.tube(0xaca8a5, [[-0.186, 0.019, 0.014], [-0.166, 0.039, 0.014], [-0.124, 0.056, 0.014]], 0.0017, 4, 6);
+  return sock.geometry();
+}
+
+// Sleeve and arm meshes point along +Y. Only this axis follows bone length.
+function limbs(detail) {
+  const n = detail ? 21 : 7;
+  const sleeve = new Batch(), cuff = new Batch(), upper = new Batch(), arm = new Batch();
+  const folds = ([x,y,z], a, i) => {
+    const f = Math.cos((detail ? 7 : 4) * a + 0.67 * Math.sin(4 * y));
+    const k = 1 + 0.049 * f;
+    return [x * k, y + (i > 9 ? 0.004 : 0.012) * f, z * k, (i > 11 ? 0.57 : 0.96) + 0.055 * f];
   };
-  return Object.fromEntries(Object.entries(meshes).map(([key, b]) => [key, b.geometry()]));
+  sleeve.add(knit([
+    [-0.24, 0.003, 0.003], [-0.18, 0.058, 0.058], [-0.073, 0.081, 0.078],
+    [0.05, 0.086, 0.085], [0.19, 0.082, 0.084], [0.27, 0.079, 0.081],
+    [0.49, 0.08, 0.083], [0.69, 0.085, 0.093], [0.733, 0.082, 0.091],
+    [0.755, 0.088, 0.093], [0.854, 0.088, 0.093], [0.858, 0.084, 0.089],
+    [0.74, 0.078, 0.083], [0.727, 0.058, 0.061],
+  ], n, folds));
+  cuff.add(knit([[0.672, 0.065, 0.068], [0.836, 0.065, 0.063], [0.944, 0.057, 0.055],
+    [0.958, 0.054, 0.054], [0.95, 0.04, 0.041], [0.897, 0.031, 0.032], [0.847, 0.001, 0.001]], n));
+  upper.add(knit([[-0.2, 0.018, 0.02], [-0.12, 0.053, 0.053], [0.036, 0.065, 0.064],
+    [0.42, 0.058, 0.055], [0.85, 0.044, 0.047], [1, 0.038, 0.039]], n), skin);
+  arm.add(knit([[-0.164, 0.0001, 0.0001], [-0.129, 0.029, 0.029], [-0.062, 0.04, 0.04],
+    [0.041, 0.042, 0.042], [0.25, 0.044, 0.042], [0.53, 0.037, 0.034],
+    [0.87, 0.027, 0.026], [1.041, 0.029, 0.028], [1.11, 0.013, 0.013]], n), skin);
+  const parts = cut({ sleeve, cuff, upper, arm });
+  if (detail) {
+    // The bent drawing forearm compresses the inside of the sleeve. The
+    // opposite side keeps its volume. +X is oriented by the elbow solver.
+    for (const part of [parts.sleeve, parts.cuff]) deform(part, (x, y, z) => {
+      const t = smooth((y - 0.16) / 0.76);
+      const pressure = smooth((x + 0.086) / 0.17) * t;
+      return [x - 0.075 * pressure, y - 0.076 * t, z * (1 + 0.1 * pressure)];
+    });
+  }
+  return parts;
+}
+
+export function tailor(detail) {
+  const patch = new Batch(), patchRim = new Batch(), exposure = new Batch(), neck = new Batch();
+  // The competition patch sits on the right thigh with an inset white border.
+  for (const [piece, w, h, x, z] of [[patch, 0.041, 0.033, 0.069, 0.23], [patchRim, 0.046, 0.038, 0.068, 0.226]])
+    piece.plate(0xffffff, [x, 0.644, z], [[-w, -h], [w, -h], [w, h], [-w, h]], 0.006, 0, [-0.19, 0.61, 0]);
+  exposure.add(knit([[1.233, 0.049, 0.045, 0.046, -0.151], [1.349, 0.077, 0.103, 0.059, -0.126],
+    [1.415, 0.054, 0.086, 0.051, -0.13], [1.442, 0.004, 0.034, 0.012, -0.145]], 12), skin);
+  neck.add(knit([[1.354, 0.084, 0.092], [1.442, 0.067, 0.061, 0.024],
+    [1.495, 0.055, 0.052, 0.044], [1.548, 0.053, 0.052, 0.057], [1.608, 0.048, 0.049, 0.058]],
+  detail ? 19 : 9), skin);
+  const foot = socks(detail);
+  const rightFoot = new Batch().add(foot, 0xffffff, undefined, undefined, [1, 1, -1]).geometry();
+  const patches = cut({ patch, patchRim });
+  for (const part of Object.values(patches)) deform(part, (x, y, z) =>
+    [x, y, z * (1 - 0.47 * smooth((0.914 - y) / 0.79))]);
+  return {
+    ...patches, ...cut({ exposure, neck }), ...jacket(false, detail), ...jacket(true, detail),
+    pants: hakama(false, detail), pantsF: hakama(true, detail), foot, rightFoot,
+    ...limbs(detail), ...hands(detail), ...portraits(detail),
+  };
 }

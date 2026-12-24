@@ -1,5 +1,28 @@
-import { clamp, smooth, vec, lerp } from './engine.js?v=20261220';
-import { flightAt, TEMPO, TARGET } from './flight.js?v=20261220';
+import { clamp, smooth, vec, lerp } from './engine.js?v=20261224r1';
+import { flightAt, TEMPO, TARGET } from './flight.js?v=20261224r1';
+import { MOUTH, anchorAlong } from './anchor.js?v=20261224r1';
+import { CENTRE_HEIGHT, RANGE } from './targets.js?v=20261224r1';
+
+// The right eye looks down the actual line toward the centre. At a neutral
+// anchor the shaft touches the right cheek 15 mm off the shooting line. The
+// arrow passes to the right of the winding; the sight picture is the exposed
+// *left* half of the paper. Account for parallax over the ~0.59 m between
+// the eye and grip. This never moves with the player's aim, wind or charge.
+const eyeZ = -0.057;
+const neutral = anchorAlong({ x: 0, y: 0, z: -1 });
+const distance = Math.hypot(neutral.origin.x, RANGE + neutral.origin.z);
+const { grip } = anchorAlong({
+  x: -neutral.origin.x / distance,
+  y: 0,
+  z: -(RANGE + neutral.origin.z) / distance,
+});
+// The taper of the cane reduces its 15 mm half-width at the eye-line.
+const leftEdge = grip.x - 0.0148;
+export const RIGHT_EYE = Object.freeze({
+  x: (leftEdge * (RANGE + eyeZ)) / (RANGE + grip.z),
+  y: MOUTH + 0.065,
+  z: eyeZ,
+});
 
 // Frame the actual world. There is no screen-space aim correction or
 // prediction. In kai, the lens stays fixed while the archer and bow move.
@@ -46,8 +69,9 @@ export function cameraRig(camera) {
       cx = 0.5,
       cy = 0.5,
       key = state;
-    eye.set(x - 0.013, height + 1.61, 0.19);
-    bull.set(TARGET.x, TARGET.y + height, TARGET.z);
+    eye.set(x + RIGHT_EYE.x, height + RIGHT_EYE.y, RIGHT_EYE.z);
+    // The raised arena floor lifts the shooter, not the target.
+    bull.set(x, TARGET.y, TARGET.z);
     if (custom) {
       const close = inspect === 'grip',
         uniform = inspect === 'uniform';
@@ -83,9 +107,9 @@ export function cameraRig(camera) {
       cy = narrow ? (sh / h) * 0.5 : 0.52;
       if (spectator === 'target') {
         const dx = slot.impact ? slot.impact.x - cameraX : 0;
-        const dy = slot.impact ? slot.impact.y - 0.27 : 0;
+        const dy = slot.impact ? slot.impact.y - CENTRE_HEIGHT : 0;
         const reach = Math.hypot(dx, dy);
-        look.set(cameraX + dx * 0.4, 0.27 + dy * 0.4, -28);
+        look.set(cameraX + dx * 0.4, CENTRE_HEIGHT + dy * 0.4, -RANGE);
         destination.set(0.31, 0.194, 1.76).add(look);
         fov = angle(Math.max(((0.92 + reach * 0.85) * h) / sh, ((1.05 + reach * 0.89) * h) / sw), 1.76);
       } else if (spectator === 'focus') {
@@ -122,8 +146,9 @@ export function cameraRig(camera) {
     } else if (state === 'flight' && !flight.early && !quiet) {
       const { age: t, shot } = flight,
         p = flightAt(shot, t);
-      const chase = smooth((t - 0.033) / Math.min(0.176, shot.time * 0.46));
-      const scale = clamp(1 - Math.max(0, shot.time - t) * 6, 0, 1);
+      const arrival = shot.contactTime ?? shot.time;
+      const chase = smooth((t - 0.033) / Math.min(0.176, arrival * 0.46));
+      const scale = clamp(1 - Math.max(0, arrival - t) * 6, 0, 1);
       // Keep the tip on the same sight line as the camera overtakes the bow.
       // The mild sideways offset exposes the fletching on a perfect release.
       const dx = 0.355 + (flight.clean ? 0.135 : 0.07) * Math.sin(t * 6) * (1 - scale);
@@ -178,6 +203,6 @@ export function cameraRig(camera) {
 export function aimAngle(w, h) {
   // Keep the 36 cm paper readable on a small display without cropping
   // the initial range of aiming offsets or changing relative drag gain.
-  const focal = Math.min(w * 5.45, Math.max(1260, h * 2.8));
-  return clamp(angle(h, focal), 13.25, 25.6);
+  const focal = Math.min(w * 5.2, Math.max(1420, h * 3.55));
+  return clamp(angle(h, focal), 11.8, 27);
 }

@@ -1,10 +1,10 @@
 // Run with Node. Uses the real actor hierarchy and perspective camera.
 import assert from 'node:assert/strict';
-import { T, vec } from './engine.js?v=20261220';
-import { DEFAULTS, TARGET, TEMPO } from './flight.js?v=20261220';
-import { buildArchers, poseHuman, poseOther } from './archers.js';
-import { shootingForm, carryForm } from './form.js';
-import { cameraRig } from './lens.js';
+import { T, vec } from './engine.js?v=20261224r1';
+import { DEFAULTS, TARGET, TEMPO } from './flight.js?v=20261224r1';
+import { buildArchers, poseHuman, poseOther } from './archers.js?v=20261224r1';
+import { shootingForm, carryForm } from './form.js?v=20261224r1';
+import { cameraRig } from './lens.js?v=20261224r1';
 
 const { human, lineup } = buildArchers(new T.Scene(), true);
 const x = TARGET.x;
@@ -27,7 +27,8 @@ function checkStance(actor) {
   for (const [i, foot] of actor.feet.entries()) {
     const direction = front(foot);
     assert.ok(direction.dot(chest) > 0.7);
-    assert.ok(direction.dot(left) * (i ? -1 : 1) > 0.6, 'toes point outwards');
+    // Ashibumi: the two feet together open by about 60°, not 74–90°.
+    assert.ok(Math.abs(direction.dot(left) * (i ? -1 : 1) - 0.5) < 0.008, '30° toe-out on each side');
   }
 }
 

@@ -5,12 +5,14 @@ const deadline=setTimeout(release,4500);
 window.asobiBootWait=promise=>{if(finished)return promise;pending++;Promise.resolve(promise).then(()=>{pending--;check()},()=>{pending--;check()});return promise;};
 const onReady=()=>{setTimeout(()=>{ready=true;check()},0);};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',onReady,{once:true});else onReady();
-})();</script><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f5f1e6"><meta name="description" content="28mの的を狙う弓道シミュレーション。弓具をカスタムして個人・団体の競技で的中を目指そう。 ブラウザで無料プレイ。"><link rel="canonical" href="https://asobiroom.net/kyudo.html"><style>.asobi-guide-link{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;font:600 11px/1.25 system-ui,sans-serif;padding:3px 6px;border-radius:5px;background:#fff;color:#26334f;text-decoration:underline;text-underline-offset:2px;border:1px solid #b5bdcc;flex-shrink:0}.asobi-guide-link:focus-visible{outline:2px solid #3074db;outline-offset:2px}</style><title>弓道 一射の間｜無料3D弓道ゲーム - asobiroom</title><link rel="stylesheet" href="/kyudo-range/paper.css?v=20261220"><link rel="stylesheet" href="/asobi-brand.css?v=45282e8502f0"><script src="/asobi-share.js?v=2a17de9af978"></script><meta property="og:type" content="website"><meta property="og:site_name" content="asobiroom"><meta property="og:title" content="弓道 一射の間｜無料3D弓道ゲーム - asobiroom"><meta property="og:description" content="28mの的を狙う弓道シミュレーション。弓具をカスタムして個人・団体の競技で的中を目指そう。 ブラウザで無料プレイ。"><meta property="og:url" content="https://asobiroom.net/kyudo.html"><script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"弓道 一射の間","url":"https://asobiroom.net/kyudo.html","description":"28mの的を狙う弓道シミュレーション。弓具をカスタムして個人・団体の競技で的中を目指そう。 ブラウザで無料プレイ。","gamePlatform":"Web browser","inLanguage":"ja"}</script><meta property="og:image" content="https://asobiroom.net/assets/home/kyudo.webp"><meta property="og:image:alt" content="弓道 一射の間の弓道場のカバー"><meta name="twitter:card" content="summary_large_image"><link rel="stylesheet" href="/asobi-stage.css?v=room1">
+})();</script><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f5f1e6"><meta name="description" content="正面と斜面の打起しで28m先の的を狙う3D弓道ゲーム。個人戦や3〜6人の団体戦、オンライン対戦をブラウザで無料プレイ。"><link rel="canonical" href="https://asobiroom.net/kyudo.html"><style>.asobi-guide-link{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;font:600 11px/1.25 system-ui,sans-serif;padding:3px 6px;border-radius:5px;background:#fff;color:#26334f;text-decoration:underline;text-underline-offset:2px;border:1px solid #b5bdcc;flex-shrink:0}.asobi-guide-link:focus-visible{outline:2px solid #3074db;outline-offset:2px}</style><title>弓道 一射の間｜無料3D弓道ゲーム - asobiroom</title><link rel="stylesheet" href="/kyudo-range/paper.css?v=20261224r1"><link rel="stylesheet" href="/asobi-brand.css?v=45282e8502f0"><script src="/asobi-share.js?v=2a17de9af978"></script><meta property="og:type" content="website"><meta property="og:site_name" content="asobiroom"><meta property="og:title" content="弓道 一射の間｜無料3D弓道ゲーム - asobiroom"><meta property="og:description" content="正面と斜面の打起しで28m先の的を狙う3D弓道ゲーム。個人戦や3〜6人の団体戦、オンライン対戦をブラウザで無料プレイ。"><meta property="og:url" content="https://asobiroom.net/kyudo.html"><script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"弓道 一射の間","url":"https://asobiroom.net/kyudo.html","description":"正面と斜面の打起しで28m先の的を狙う3D弓道ゲーム。個人戦や3〜6人の団体戦、オンライン対戦をブラウザで無料プレイ。","gamePlatform":"Web browser","inLanguage":"ja"}</script><meta property="og:image" content="https://asobiroom.net/assets/home/kyudo.webp"><meta property="og:image:alt" content="弓道 一射の間の弓道場のカバー"><meta name="twitter:card" content="summary_large_image"><link rel="stylesheet" href="/asobi-stage.css?v=room1">
 <script src="/asobi-runtime.js?v=room1" data-game="kyudo"></script>
 <script defer src="/asobi-guides.js?v=read1"></script>
 <script defer src="/asobi-controls.js?v=read1"></script>
 <link rel="help" href="/guides/kyudo/#practice" title="四射の矢所を見て射直す">
 <noscript><link rel="stylesheet" href="/launch-help.css?v=read1"></noscript>
+<link rel="stylesheet" href="/kyudo-range/renewal.css?v=20261224r1">
+<link rel="stylesheet" href="/kyudo-range/online.css?v=20261224r1">
 </head>
 <body>
   <header>
@@ -99,12 +101,13 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
             <button id="customOpen" disabled>
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M2 3Q22 2 21 22L2 3ZM3 21L19 5M14 5H19V10" /></svg
-              >弓具室
+              >選手・弓具
             </button>
           </div>
           <div class="other-actions">
             <button id="firstFourOpen" type="button">初めての四射</button>
-            <button id="coachStart" disabled>監督モード <span>／ 団体戦</span></button>
+            <button id="coachStart" disabled>監督モード</button>
+            <button id="onlineOpen" disabled>オンライン対戦</button>
           </div>
           <p id="loadMessage" class="small-note" role="status">道場を準備しています…</p>
         </div>
@@ -164,6 +167,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
           </div>
           <button id="nextArrow" class="floating-next" hidden>次の一射へ　↗</button>
         </div>
+        <button id="advanceCPU" hidden>自分の番まで早送り</button>
         <button id="hold" class="hold-control" disabled>
           <b id="holdLabel">準備中</b><small id="holdNote">呼吸を整える</small>
         </button>
@@ -172,8 +176,35 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     <aside id="custom" class="drawer" hidden>
       <div class="drawer-head"><button id="closeDrawer" aria-label="弓具室を閉じる">×</button></div>
       <div class="eyebrow">EQUIPMENT ROOM</div>
-      <h2>弓具室</h2>
-      <p>選ぶたび、手元の弓具と矢飛びに反映。<br />ドラッグすると展示中の弓を回せます。</p>
+      <h2>選手と弓具</h2>
+      <p class="small-note">展示はドラッグで回転。選手ごとの変更はこの端末に保存します。</p>
+      <div class="lane-edit">
+        <label>立ち順<select id="editLane"></select></label>
+        <button type="button" id="moveUp" aria-label="一つ前の射位へ">↑</button>
+        <button type="button" id="moveDown" aria-label="一つ後ろの射位へ">↓</button>
+      </div>
+      <div class="rule-grid">
+        <label>名前<input id="editName" type="text" maxlength="16" autocomplete="off"></label>
+        <label>性別<select id="editGender"><option value="male">男性</option><option value="female">女性</option></select></label>
+        <label>髪型<select id="editHair"></select></label>
+        <label>射法<select id="editStyle"></select></label>
+      </div>
+      <p class="small-note" id="editNote"></p>
+      <div class="rule-grid">
+        <label>弓力<select id="drawWeight"></select></label>
+        <label>銘と型<select id="bowMaterial"></select></label>
+      </div>
+      <div class="tuning">
+        <div><small>基準矢勢</small><b id="speedStat"></b><i id="speedStatBar"></i></div>
+        <div><small>会の安定性</small><b id="stabilityStat"></b><i id="stabilityStatBar"></i></div>
+      </div>
+      <p id="equipmentNote"></p>
+      <details class="fold" open>
+        <summary>和弓を比べる <small>矢勢 ／ 安定性</small></summary>
+        <div id="bowList"></div>
+      </details>
+      <details class="fold">
+        <summary>大学・装束・ワッペン</summary>
       <fieldset style="border: 1px solid var(--line); padding: 10px; margin: 10px 0">
         <legend>所属大学・装束</legend>
         <label>所属大学<select id="collegeLetter"></select></label
@@ -194,20 +225,10 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
           style="display: block; width: 100%; height: 30px" /></label
       ><button id="patchReset" type="button" style="font-size: 10px; margin-top: 5px">大学の既定色に戻す</button>
       <p class="small-note">腰と膝の間・右側面。同じ大学の全員に反映し、大学ごとに色を保存します。</p>
-      <label for="drawWeight"
-        >弓力<select id="drawWeight">
-          <option value="10">10kg · 軽快</option>
-          <option value="13">13kg · 均衡</option>
-          <option value="16">16kg · 力強い矢勢</option>
-          <option value="20">20kg · 上級者向け</option>
-        </select></label
-      ><label for="bowMaterial"
-        >弓の素材<select id="bowMaterial">
-          <option value="glass">グラスファイバー · 安定</option>
-          <option value="carbon">カーボン · 鋭い反発</option>
-          <option value="bamboo">竹弓 · 矢勢と射品 / 会はシビア</option>
-        </select></label
-      ><label for="tsunomi"
+      </details>
+      <details class="fold">
+        <summary>手の内・仕上げ・矢の素材と色</summary>
+      <label for="tsunomi"
         >角見の効き<select id="tsunomi">
           <option value="weak">弱 · 前（右）に出やすい／半返り</option>
           <option value="normal">標準 · 基準の矢所／弓返り</option>
@@ -237,12 +258,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       <div class="swatches" id="threadChoices" role="group" aria-label="糸の色"></div>
       <div class="equipment-label"><span>握り皮</span><b id="gripLabel"></b></div>
       <div class="swatches" id="gripChoices" role="group" aria-label="握り皮の色"></div>
-      <div class="tuning">
-        <div><small>基準矢勢</small><b id="speedStat"></b><i id="speedStatBar"></i></div>
-        <div><small>会の安定性</small><b id="stabilityStat"></b><i id="stabilityStatBar"></i></div>
-      </div>
-      <p id="equipmentNote"></p>
-      <button id="customClose" class="primary">この弓具で道場へ　↗</button>
+      </details>
+      <button id="customClose" class="primary">道場選択に戻る　↗</button>
     </aside>
     <section id="result" class="overlay" hidden>
       <div class="result-card">
@@ -258,7 +275,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         <section id="finalStandings" hidden>
           <h3>個人戦 最終順位</h3>
           <p class="small-note">
-            個人120人・予選皆中通過。優勝は一本ずつの射詰め。2〜8位は勝ち残り射数を優先し、同じ射で脱落した選手だけが共通の線的で遠近競射。団体64チーム・上位16チーム進出。
+            個人120人・予選皆中通過。優勝は一本ずつの射詰め。2〜8位は勝ち残り射数を優先し、同じ射で脱落した選手だけが共通の的で遠近競射。団体64チーム・上位16チーム進出。
           </p>
           <table class="shot-table">
             <thead>
@@ -294,7 +311,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
           <p id="coachMVP"></p>
           <div id="coachTotals"></div>
         </section>
-        <p id="competitionLog" class="small-note"></p>
+        <div id="meetBook"></div>
+        <details class="fold" id="logDetails"><summary>競技の経過</summary><p id="competitionLog" class="small-note"></p></details>
         <div class="result-actions">
           <button id="again" class="primary">同じ設定でもう一度</button><button id="backMenu">道場選択へ</button>
         </div>
@@ -349,7 +367,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       </li>
       <li>
         <strong>二つの環が重なったら長押し。</strong
-        >引き分けたら、指を押したまま少しずつドラッグ。矢摺籐（弓に巻いた籐）の右縁と的がどう重なったかを覚えてから、指を離します。
+        >引き分けたら、指を押したまま少しずつドラッグ。無風なら的の中心を矢摺籐（弓に巻いた籐）の左縁に合わせ、的の左半分が見える「左半月」で離します。
       </li>
       <li>
         <strong>矢所を見て次の一射へ。</strong
@@ -366,7 +384,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       </li>
       <li>
         <b>引分け・会：</b
-        >指を押したまま、画面のどこでも相対ドラッグ。手元を見渡せる一人称へ移り、風と揺れを補正します。透けて見える的と矢摺籐の右縁・矢先の関係で狙い、手元を安定させて伸び合うと充実が溜まります。着弾予測の表示はありません。
+        >指を押したまま、画面のどこでも相対ドラッグ。手元を見渡せる一人称へ移り、風と揺れを補正します。左半月を基準に、籐の巻き目を見て高さを調整します。同じ姿勢では速い矢ほど低く、遅い矢ほど高く狙います。手元を安定させて伸び合うと充実が溜まります。着弾予測の表示はありません。
       </li>
       <li>
         <b>離れ・残心：</b
@@ -377,10 +395,13 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       PCではマウスで長押ししながらドラッグ。またはスペースを押したまま矢印キーを使います。スマホでは画面か操作ボタンを長押ししたままドラッグ。キャンセル・画面を離れる操作では射たずに一時停止します。
     </p>
     <p>
-      競技設定から2・4・12・20・24・100射、個人／6人団体、自分のみ／全員操作、的の種類を選べます。各射後は自分で次へ進めます。学校・神苑は右が前射場、左が後ろ射場です。アリーナでは4射場それぞれの看的所で確認できます。各看的所では、無地・白〇・白×の4射×6人の正方形の三角柱が縦軸に120度回転し、1射目を最下段として下から上へ順に結果を表示します。「看的板」ボタンで立体の板を見渡せます。弓具室で弓力・素材・色を変更でき、選択と道場別ベストはこの端末に保存されます。
+      競技設定で2〜100射、個人と3〜6人の団体、自分のみ・全員操作・監督を選べます。学校・神苑は前後2射場、アリーナは最大4射場です。看的板では自分の射位の列を下から上に読みます。選手・弓具では名簿の順、正面・斜面打起し、和弓、弓力を選べます。斜面は大三から目割りで一度落ち着かせ、口割りに至ります。
     </p>
     <p>
-      近的28mと射法八節を基にしたゲームです。八寸的へ替える射数は大会で異なりますが、このゲームでは個人決勝の的替えを4・5・6・9本目から選択できます。6人団体などの大会進行は独自のゲーム形式です。団体予選は通過線の同中を各自2射の一手競射で決め、決勝の同中は各自一本ずつ続行します。個人は120人出場・予選皆中で決勝進出。出場番号・立・前後射場・持ち的は毎回抽選します。決勝は一本ずつ射詰め、失中者はその一本で脱落。全員失中時だけ全員続行し、毎射の前に通過番号順で大前から前詰めします。アリーナは第1〜第4射場の24的を使用し、25人以上は入れ替えます。12人以下になったら第2射場の6的のみを使用し、7〜12人は6人ずつ交替します。以後も第2射場1番（全体7番）より前には詰めません。学校・神苑の前後6人射場は維持します。2〜8位は後の射まで勝ち残った順で、同じ一本で脱落した同順位グループのみ共通の線的（アリーナは第2射場1番、屋外は前射場1番）を使い、順番に一本ずつ遠近競射します。的中者を優先、的心に近い順。同距離は再競射。団体は64チーム・上位16チーム進出です。リーグは総当たりで勝点を競います。会の秒数、素材による性能差、射品ポイントはゲーム用の設定で、実際の用具の性能を保証するものではありません。神苑・アリーナは架空の施設です。<a
+      個人大会は120人。操作対象を「名簿の先頭…人を操作」にすると複数の選手が出場します。皆中で予選通過、射詰は全員が外した場合だけ全員続行します。八寸の星的への切替はなし、または4・5・6・9本目。優勝が決まると同じ射で脱落した2〜8位候補は予選と同じ種類の共通の的で遠近競射を行います。的面とその延長面で的心までの距離を測り、ミリ単位で同じなら再競射。途中で地面に落ちた矢は有効な矢所の後です。観戦を早送りしても、自分の遠近競射に戻ります。
+    </p>
+    <p>
+      団体大会は64校の上位16校が決勝トーナメントへ。リーグ形式は予選上位8組で総当たり、勝ち点2。同点時は総的中数、さらに同じなら順位決定競射。通過線の同中は一手競射、決勝の同中は設定した射数で決着まで続行。競射の的中はリーグの総的中数に含めません。競技方式、会の秒数、弓具の性能と射品ポイントはゲーム独自の設定です。<a
         href="https://www.kyudo.jp/howto/syaho.html"
         target="_blank"
         rel="noopener"
@@ -388,10 +409,10 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       >
     </p>
     <p>
-      所属大学は弓具室でA〜Zから指定。プロフィール名があればそのまま使用し、未設定ならゲスト選手になります。9校には指定装束、それ以外は白上衣・黒袴・黒インナーを用意。自分の大学の3色を変えると同じ大学の全員へ反映し、所属変更時は元の大学を既定装束へ戻します。大学別ワッペンは腰と膝の間・袴の右側面に表示します。個人120人は同大学ごとの連続ブロック、団体64チームは26の1文字大学と38の重複しない2文字大学で構成します。角見と手の内トルクは矢所・散らばり・弓返りに影響します。
+      所属大学は選手・弓具でA〜Zから指定。プロフィール名があればそのまま使用し、未設定ならゲスト選手になります。9校には指定装束、それ以外は白上衣・黒袴・黒インナーを用意。自分の大学の3色を変えると同じ大学の全員へ反映し、所属変更時は元の大学を既定装束へ戻します。大学別ワッペンは腰と膝の間・袴の右側面に表示します。個人120人は大学ごとの抽選、団体64チームは26の1文字大学と38の重複しない2文字大学で構成します。角見と手の内トルクは矢所・散らばり・弓返りに影響します。
     </p>
     <p>
-      監督モードは控えを含む8人から6人を選びます。試合間に交代でき、監督指示は一立3回まで。敗退後は観戦・応援または結果スキップを選べます。観戦は俯瞰・的・注目選手の3視点と1・2・4倍速に対応。同大学への応援は各射につき1回で、行射前は「集中」、的中後は「よし」、失中後は「ドンマイ」が使えます。
+      監督モードは控え2人を含む名簿から立ち人数分を選びます。試合間に交代でき、監督指示は一立3回まで。敗退後は観戦・応援または結果スキップを選べます。観戦は俯瞰・的・注目選手の3視点と1・2・4倍速に対応。同大学への応援は各射につき1回で、行射前は「集中」、的中後は「よし」、失中後は「ドンマイ」が使えます。
     </p>
     <label class="small-note"
       >描画品質
@@ -417,7 +438,16 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       <button id="rulesClose" aria-label="競技設定を閉じる">×</button>
     </div>
     <h2>今日の一立を、選ぶ。</h2>
+    <h3>競技と編成</h3>
     <div class="rule-grid">
+      <label>立ち人数<select id="ruleLanes">
+        <option value="3">3人立ち</option><option value="4">4人立ち</option>
+        <option value="5">5人立ち</option><option value="6">6人立ち</option>
+      </select></label>
+      <label>参加区分<select id="ruleDivision">
+        <option value="male">男子大会</option><option value="female">女子大会</option>
+        <option value="separate">男女別の立ち</option>
+      </select></label>
       <label
         >立数・射数<select id="ruleArrows">
           <option value="2">一手 / 2射</option>
@@ -430,38 +460,62 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       ><label
         >種別<select id="ruleBattle">
           <option value="individual">個人戦</option>
-          <option value="team">団体戦 / 6人立ち</option>
+          <option value="team">団体戦</option>
         </select></label
       ><label
         >操作対象<select id="ruleControl">
           <option value="solo">自分1人のみ操作</option>
-          <option value="all">チーム6人全員を操作</option>
-          <option value="coach">監督 / CPU6人を指揮</option>
+          <option value="all">全員を操作</option>
+          <option value="coach">監督 / 部員を指揮</option>
         </select></label
       ><label id="positionRuleGroup"
-        >団体の立ち位置<select id="rulePosition">
-          <option value="1">1番 / 大前</option>
-          <option value="2">2番 / 弐的</option>
-          <option value="3">3番 / 参的</option>
-          <option value="4">4番 / 四的</option>
-          <option value="5">5番 / 落前</option>
-          <option value="6">6番 / 落</option>
-        </select></label
+        >自分の射位<select id="rulePosition"></select></label
       ><label
         >大会形式<select id="ruleFormat">
           <option value="normal">通常戦 / 記録会・練習</option>
           <option value="tournament">大会 / 予選 → 決勝</option>
-          <option value="league">リーグ / 総当たり</option>
+          <option value="league">リーグ / 予選 → 上位8組</option>
         </select></label
       ><label
         >的の種類<select id="ruleTarget">
-          <option value="standard">尺二寸的 / 36cm</option>
-          <option value="small">八寸的 / 24cm</option>
+          <option value="standard">尺二・霞的 / 36cm</option>
+          <option value="star">尺二・星的 / 36cm</option>
+          <option value="small">八寸・星的 / 24cm</option>
+          <option value="line">線的 / 距離の練習</option>
           <option value="gold">金的 / 9cm</option>
           <option value="fan">扇的 / 扇形</option>
         </select></label
+      ><label id="fieldRuleGroup"
+        >団体で使用する射場<select id="ruleField">
+          <option value="front">前射場 / 右の看的</option>
+          <option value="back">後ろ射場 / 左の看的</option>
+          <option value="dual">2射場同立 / 自分は前射場</option>
+          <option value="dual-back">2射場同立 / 自分は後ろ射場</option>
+        </select></label
       ><label
-        >従来の強さプリセット（両方へ適用）<select id="ruleStrength">
+        >射詰の八寸星的<select id="ruleIzume">
+          <option value="0">切替なし</option>
+          <option value="4">4本目から / 学生大会風</option>
+          <option value="5">5本目から</option>
+          <option value="6">6本目から</option>
+          <option value="9">9本目から</option>
+        </select></label
+      >
+      <label>決勝・リーグの同中競射<select id="ruleTie">
+        <option value="1">各自一射</option><option value="2">各自二射（一手）</option>
+      </select></label>
+    </div>
+    <p id="ruleNote"></p>
+    <details class="fold" open><summary>CPUの射法・強さ・進行</summary>
+      <div class="rule-grid">
+        <label>CPUの射法<select id="ruleStyle">
+          <option value="varied">選手ごとに異なる</option><option value="shomen">正面打起し</option><option value="shamen">斜面打起し</option>
+        </select></label>
+        <label>CPUの行射<select id="ruleTempo">
+          <option value="1">等速</option><option value="2">2倍速</option><option value="4">4倍速</option>
+        </select></label>
+        <label
+        >強さ（両方に適用）<select id="ruleStrength">
           <option value="beginner">初心者 / 平均35%</option>
           <option value="club">中堅 / 平均55%</option>
           <option value="strong">強豪 / 平均75%</option>
@@ -473,32 +527,16 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       ><label
         >相手CPUの基準平均 <output id="opponentMeanValue"></output
         ><input id="opponentMean" type="range" min="20" max="95" step="1" /></label
-      ><label id="fieldRuleGroup"
-        >団体で使用する射場<select id="ruleField">
-          <option value="front">前射場6人 / 右の看的</option>
-          <option value="back">後ろ射場6人 / 左の看的</option>
-          <option value="dual">2射場同立 / 自分は前射場</option>
-          <option value="dual-back">2射場同立 / 自分は後ろ射場</option>
-        </select></label
-      ><label
-        >射詰めの八寸的への切替<select id="ruleIzume">
-          <option value="4">4本目から / 学生大会風</option>
-          <option value="5">5本目から</option>
-          <option value="6">6本目から</option>
-          <option value="9">9本目から</option>
-        </select></label
-      >
-    </div>
-    <p id="ruleNote"></p>
-    <p class="small-note">
-      味方・相手の基準平均は別々に設定できます。強豪校は約＋6%、一般校は−3〜0%。大学平均との差から標準偏差8.5%の個人差を生成し、大会中は固定します。各選手に固定の実力差、各チームに学校ごとの強弱とメンバー差を割り当てます。的替え後は八寸的の難しさが加わります。残存人数は結果に従い、人数合わせはしません。試合会場では精神状態に波があり、学校の練習場ではメンタルの罰則はありません。
-    </p>
+      </div>
+      <p class="small-note">基準平均は目安です。学校の強さ、選手ごとの安定性や調子、疲労、矢所の偏りによって結果が変わります。監督・観戦時はパネルで速度を変更できます。</p>
+    </details>
+    <button id="rulesDone" class="primary">設定を閉じる</button>
   </dialog>
   <dialog id="roundDialog">
     <div class="eyebrow">COMPETITION / 次の勝負へ</div>
     <h2 id="roundTitle"></h2>
     <p id="roundCopy"></p>
-    <ol id="roundRows"></ol>
+    <div id="roundBook"></div><ol id="roundRows"></ol>
     <button id="roundNext" class="primary">次へ進む ↗</button
     ><button id="roundAbort" style="width: 100%; margin-top: 8px">競技を中断して道場へ戻る</button>
   </dialog>
@@ -512,12 +550,12 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     </div>
   </dialog>
   <dialog id="orderDialog">
-    <div class="eyebrow">COACH / 六人のオーダー</div>
-    <h2>この六人で、次の一立へ。</h2>
+    <div class="eyebrow">COACH / 立ち順</div>
+    <h2>次の一立を組む。</h2>
     <p>
-      8人の登録部員から6人を選択。各選手は1つの立順にのみ配置できます。試合の間に控えと交代できます。監督からの指示は一立につき3回です。
+      控えは2人。各選手は1つの立順にのみ配置できます。試合の間に控えと交代できます。監督からの指示は一立につき3回です。
     </p>
-    <div id="orderRows"></div>
+    <div id="orderStats"></div><div id="orderRows"></div>
     <p id="orderError" role="status"></p>
     <button id="orderConfirm" class="primary">このオーダーで開始</button><button id="orderExit">道場へ戻る</button>
   </dialog>
@@ -525,7 +563,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   <script src="/asobi-player.js?v=perf20261208"></script>
   <script src="/asobi-activity.js?v=perf20261208"></script>
   <script id="game-code" type="module">
-    const loading = import('/kyudo-range/game.js?v=20261220room');
+    const loading = import('/kyudo-range/game.js?v=20261224r1');
     window.asobiBootWait?.(loading);
     try {
       await loading;

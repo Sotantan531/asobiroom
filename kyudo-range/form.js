@@ -1,102 +1,101 @@
-// Preserve the original reference points of the hands throughout the eight
-// phases. Drawing the camera, changing detail and dropping a frame must
-// not change the arrow tip passed into the trajectory solver.
-import { T, vec, smooth, clamp, lerp } from './engine.js?v=20261220';
-import { FORWARD, LENGTH } from './gear.js?v=20261220b';
-import { TEMPO, ORIGIN, BASE_COMPENSATION, solveShot } from './flight.js?v=20261220';
+// The two paths share the anchor and string constraints, never the key poses
+// between yugamae and kai. Positions are in metres relative to the shooting
+// line. Rotation about Y changes the direction of the shaft, not its length.
+import { T, vec, smooth } from './engine.js?v=20261224r1';
+import { TEMPO, ARROWS } from './flight.js?v=20261224r1';
+import { POWER_STROKE, launchStats } from './bows.js?v=20261224r1';
+import { anchorAt, drawAlong, lowered } from './anchor.js?v=20261224r1';
+export { atMewari } from './anchor.js?v=20261224r1';
 
-function formAt(phase, age) {
-  const L = new T.Vector3(-0.12, 1.08, -0.28),
-    R = new T.Vector3(0.12, 1.08, -0.02);
-  let draw = 0.12,
-    sub = '弓構え';
-  if (phase === 'uchi') {
-    const t = smooth(age / TEMPO.uchi);
-    L.lerp(new T.Vector3(-0.15, 2.0, -0.64), t);
-    R.lerp(new T.Vector3(0.15, 2.0, -0.33), t);
-    draw = lerp(0.12, 0.3, t);
-    sub = '打起し';
-  } else if (phase === 'hiki') {
-    const d = smooth(age / TEMPO.daisan),
-      h = smooth((age - TEMPO.daisan) / (TEMPO.hiki - TEMPO.daisan));
-    L.set(-0.15, 2, -0.64)
-      .lerp(new T.Vector3(-0.04, 1.9, -0.65), d)
-      .lerp(new T.Vector3(-0.04, 1.48, -0.65), h);
-    R.set(0.15, 2, -0.33)
-      .lerp(new T.Vector3(0.15, 1.9, -0.04), d)
-      .lerp(new T.Vector3(0.025, 1.48, 0.18), h);
-    draw = lerp(0.3, 0.65, d);
-    draw = lerp(draw, 1, h);
-    sub = age < TEMPO.daisan ? '大三' : '引分け';
-  } else if (['kai', 'flight', 'aftermath', 'review', 'result'].includes(phase)) {
-    L.set(-0.04, 1.48, -0.65);
-    R.set(0.025, 1.48, 0.18);
-    draw = 1;
-    sub = '会';
+const forward = vec(0, 0, -1);
+const upright = vec(0, 1, 0);
+const hip = [-0.048, 0.942, 0.255];
+// Stay clear of the string until torikake, after the feet have been set.
+export function drawHandAtRest(palm, motion, scale) {
+  const phase = motion?.phase;
+  if (phase === 'prep') {
+    const age = motion.progress == null ? motion.age : motion.progress * TEMPO.prep;
+    const u = smooth((age - 0.53) / 0.55);
+    const hand = vec(hip[0], hip[1] * scale, hip[2]).lerp(palm, u);
+    hand.x += 0.123 * 4 * u * (1 - u);
+    return palm.copy(hand);
   }
-  return { L, R, draw, sub };
+  if (['waiting','enter','exit','done'].includes(phase)) palm.set(hip[0], hip[1] * scale, hip[2]);
+  return palm;
 }
 
-export function shootingForm(c, state, stateAge, x, height, aim, sway, wind, charge) {
-  const form = formAt(state, stateAge);
-  let stretch = form.draw;
-  const cfg = c,
-    bowQuat = new T.Quaternion();
-  const desiredL = form.L.clone().add(new T.Vector3(x, height, 0)),
-    desiredR = form.R.clone().add(new T.Vector3(x, height, 0));
-  const aiming = ['hiki', 'kai'].includes(state);
-  if (aiming) {
-    desiredL.x += Math.tan(aim.x + sway.x) * 0.85;
-    desiredL.y += Math.tan(aim.y + sway.y) * 0.85;
-  }
-  const rawDir = desiredL.clone().sub(desiredR).normalize();
-  if (state === 'kai' || (state === 'hiki' && stateAge > TEMPO.daisan)) {
-    const r = solveShot(cfg, aim, wind, Math.max(0.08, stretch), charge, sway, ORIGIN, BASE_COMPENSATION, false);
-    const p = state === 'kai' ? 1 : smooth((stateAge - TEMPO.daisan) / (TEMPO.hiki - TEMPO.daisan));
-    rawDir.lerp(new T.Vector3(r.vx, r.vy, r.vz).normalize(), p).normalize();
-  }
-  if (state === 'kai') {
-    const grip = desiredL.clone().add(new T.Vector3(0, -0.06, 0));
-    for (let i = 0; i < 3; i++) {
-      bowQuat.setFromUnitVectors(FORWARD, rawDir);
-      const n = new T.Vector3(0.025, 0.06, 0.83).applyQuaternion(bowQuat).add(grip).addScaledVector(rawDir, 0.995),
-        r = solveShot(cfg, aim, wind, 1, charge, sway, n, BASE_COMPENSATION, false);
-      rawDir.set(r.vx, r.vy, r.vz).normalize();
-    }
-  }
-
-  bowQuat.setFromUnitVectors(FORWARD, rawDir);
-  const distance = desiredL.distanceTo(desiredR);
-  stretch = state === 'kai' ? 1 : clamp((distance - 0.18) / 0.65, 0, 1);
-  const grip = desiredL.clone().add(vec(0, -0.06, 0));
-  const nock = vec(0.025, 0.06, 0.18 + 0.65 * stretch)
-    .applyQuaternion(bowQuat)
-    .add(grip);
-  const origin = nock.clone().addScaledVector(rawDir, LENGTH);
-  return { grip, nock, dir: rawDir, rotation: bowQuat, stretch, origin };
+function poseFromAnchor(a) {
+  const dir = vec().copy(a.dir);
+  return {
+    grip: vec().copy(a.grip),
+    nock: vec().copy(a.nock),
+    dir,
+    rotation: new T.Quaternion().setFromUnitVectors(forward, dir),
+    stretch: a.stretch ?? 1,
+    origin: vec().copy(a.origin),
+  };
 }
 
-// The scorer uses the original release parameters throughout the draw.
-// This separate path keeps both shoulders seated during uchiokoshi and
-// daisan. Converge on the exact shooting form before entering kai.
-export function carryForm(form, phase, age, x, height) {
-  if (!['prep', 'breathe', 'uchi', 'hiki'].includes(phase)) return form;
-  const lift = phase === 'hiki' ? 1 : phase === 'uchi' ? smooth(age / TEMPO.uchi) : 0;
-  const push = phase === 'hiki' ? smooth(age / TEMPO.daisan) : 0;
-  const open = phase === 'hiki' ? smooth((age - TEMPO.daisan) / (TEMPO.hiki - TEMPO.daisan)) : 0;
-  const grip = vec(
-    x + 0.202 - 0.067 * lift - 0.078 * push,
-    height + 1.028 + 0.68 * lift - 0.03 * push,
-    -0.191 - 0.068 * lift - 0.243 * push,
-  ).lerp(form.grip, open);
-  const rotation = new T.Quaternion().setFromAxisAngle(vec(0, 1, 0), 0.045 * push).slerp(form.rotation, open);
-  // Do not let the initial aiming bias jerk the string sideways or
-  // shorten it on the first tick of hiki.
-  const stretch = 0.26 + 0.12 * lift + 0.338 * push + 0.282 * open;
-  const nock = vec(0.025, 0.06, 0.18 + 0.65 * stretch)
-    .applyQuaternion(rotation)
-    .add(grip);
-  const dir = FORWARD.clone().applyQuaternion(rotation);
-  const origin = nock.clone().addScaledVector(dir, LENGTH);
-  return { grip, nock, dir, rotation, origin, stretch };
+export function drawPath(cfg, phase, age, x, floor, scale = 1, anchor) {
+  return poseFromAnchor(drawAlong(cfg, phase, age, x, floor, scale, anchor));
+}
+
+export function shootingForm(cfg, state, age, x, floor, aim, sway, wind, charge) {
+  const anchor = state === 'kai' || (state === 'hiki' && age > TEMPO.daisan)
+    ? anchorAt(cfg, aim, sway, wind, charge, x, floor)
+    : undefined;
+  const pose = drawPath(cfg, state, age, x, floor, 1, anchor);
+  pose.base = { x, y: floor };
+  pose.load = launchStats(cfg, ARROWS[cfg.arrow] || ARROWS.dural, pose.stretch);
+  return pose;
+}
+
+// Also accept a plain shared referee anchor from a replay/remote client.
+export function carryForm(pose) {
+  return pose.rotation ? pose : poseFromAnchor(pose);
+}
+
+export function releaseForm(pose, flight, clock, lower, reduced) {
+  const since = Math.max(0, clock - flight.releasedAt);
+  const load = pose.load;
+  const speed = flight.shot?.speed || load?.speed || 50;
+  const drag = flight.shot?.drag || 0;
+  // While the arrow and serving share a point, use the same advance along
+  // the shaft as the integrator. No frame-rate-dependent 'catch-up' snap.
+  const travel = speed * (drag ? -Math.expm1(-drag * since) / drag : since);
+  const stretch = Math.max(0, pose.stretch - travel / POWER_STROKE);
+  const separation = drag && speed * 0.99 > drag * pose.stretch * POWER_STROKE
+    ? -Math.log1p((-drag * pose.stretch * POWER_STROKE) / speed) / drag
+    : (pose.stretch * POWER_STROKE) / speed;
+  const free = Math.max(0, since - separation);
+  const settle = smooth(free / 0.045);
+  const impulse = (load?.recoil ?? 1) * (1 - lower);
+  const ring = reduced ? 0 : impulse * Math.sin(2 * Math.PI * (load?.frequency ?? 25) * free)
+    * Math.exp(-(load?.damping ?? 14) * free);
+  const grip = pose.grip.clone();
+  const palm = pose.nock.clone();
+  const alignment = pose.rotation.clone();
+  const follow = smooth(since / 0.21) * pose.stretch;
+  const extend = smooth(free / 0.073) * pose.stretch;
+  // Mete opens along the line of the arrow. Yunde continues to press while
+  // the bow turns in the hand. The hand itself must not rotate with it.
+  palm.x -= 0.121 * follow;
+  palm.y -= 0.049 * follow;
+  palm.z += 0.59 * follow;
+  grip.z -= 0.014 * extend + 0.0038 * ring;
+  grip.x -= 0.012 * extend;
+  const feet = flight.base || pose.base || { x: pose.nock.x + 0.015, y: pose.nock.y - 1.48 };
+  palm.lerp(vec(feet.x + hip[0], feet.y + hip[1], hip[2]), lower);
+  grip.lerp(vec(feet.x + lowered[0], feet.y + lowered[1], lowered[2]), lower);
+  alignment.slerp(new T.Quaternion().setFromAxisAngle(upright, lowered[3]), lower);
+  const turn = smooth(free / Math.max(0.067, flight.snap ?? 0.105)) * (flight.turn ?? Math.PI);
+  const rotation = alignment.clone().multiply(
+    new T.Quaternion().setFromAxisAngle(upright, turn * (1 - lower) + ring * 0.019),
+  );
+  return {
+    grip, rotation, alignment, palm, stretch, since,
+    snap: ring * 0.007,
+    nocked: 1 - settle,
+    bodyStretch: pose.stretch * (1 - lower),
+  };
 }

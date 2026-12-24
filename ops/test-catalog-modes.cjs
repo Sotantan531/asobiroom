@@ -14,8 +14,13 @@ const results = (query) => games.filter(game => matchesSearch(game, query)).map(
 
 test('each search route finds just the games with corresponding start instructions', () => {
   assert.equal(cards.length, games.length);
+  // Kyudo supports two devices. A friend search includes games with either route.
+  const friends = [...new Set([...byMode('online'), ...byMode('local')])].sort();
+  for (const alias of ['友達', '友だち', 'ともだち']) assert.deepEqual(results(alias), friends, alias);
+  assert.deepEqual(results('弓道 1台'), []);
+  assert.deepEqual(results('弓道 友達 オンライン'), ['kyudo']);
   for (const [mode, aliases] of [
-    ['local', ['1台', '２人', 'ふたり', '２人対戦', '二人', '二人対戦', '友達', '友だち']],
+    ['local', ['1台', '２人', 'ふたり', '２人対戦', '二人', '二人対戦']],
     ['online', ['オンライン', 'おんらいん', '通信対戦', 'オンライン対戦', '友達 オンライン']],
     ['try-it', ['練習', '練習する']],
   ]) {
