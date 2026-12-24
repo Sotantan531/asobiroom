@@ -54,3 +54,11 @@
 1. 共有DEVの直前は `10b16315-6f5a-46dd-a480-3515e2e03b85`。その後の他ゲームの変更がなければ直前版を再指定。更新があれば弓道の経路と専用バインディングだけを元に戻す。稼働中の共有Workerをリポジトリのコピーで上書きしない。
 2. 本番はmainでこの公開分だけをrevert。他の変更やユーザーデータを巻き戻さない。必要に応じ新設した本番対戦Workerの公開URLを無効化。既存DBやオブジェクトの削除は不要。
 3. `python ops/build-kyudo-preview.py <ゲーム版の40桁SHA> /tmp/kyudo-preview` で配信とファイル別ハッシュ一覧を再現。共有入口の対象関数だけに `ops/kyudo-portal.mjs` を適用。非公開Worker `ops/test-kyudo-dev.mjs` のテストにはDEV専用の2サービスだけをバインドし、Workflow KyudoCheck のparamsにrevisionとmanifest.jsonの27件ずつのfilesを渡す。最後の組以外はfilesOnlyをtrueにする。ログインや本番データを使わず、実行の公開URLと定期トリガーは設けない。
+
+### 11:29 UTC　公開と公開後検証
+
+- PASS 必須。PR [#19](https://github.com/Sotantan531/asobiroom/pull/19) を squash merge。GitHub Pages が main 直下の `5d76b3f7f4f33ee350179414271910b28923571e` を `https://asobiroom.net/` に配信。Pages API の latest build は built、デプロイ 8819152318 は 2026-12-24T11:21:34Z に success。公開先は [弓道](https://asobiroom.net/kyudo.html)。更新前は `13ee559656a0e05de71ff1d40465bcdd7809ad1a`。公開後の git fetch と GitHub Contents API で kyudo.html の blob `41948149a7adf8b210c3ac0a4097c586dd7eb8d8`、全公開対象の DEV 検査版との一致を確認した。
+- PASS 必須。本番対戦Workerの配信設定は有効、プレビューURLは無効。Cloudflare内の読み取り専用試験で GET version は kyudo、protocol 1、production。OPTIONS は正規2オリジンが204と各許可ヘッダー、対象外が403。試験後にこの作業で作成した一時テストWorkerとWorkflowのみを撤去し、DEVと本番の配信・対戦Workerの現行バージョンを再照合した。
+- PASS 必須。main の再取得版をローカルに展開して Chromium WebGL2 で `python ops/test-kyudo-controls.py 8786 gl 1280` と同 `gl 390 844`。1280×800、390×844、844×390 の3条件で編集、斜面、星的、2射、結果、再挑戦、ポーズと帰還。操作可能表示17.8秒、12.1秒、12.1秒。各1/2、音源6件、ページ例外とローカル配信エラー0。開発環境で本番プロフィール、統計など外部へのテスト通信は遮断した。
+- NOT VERIFIED。直接の公開URLは環境プロキシがCONNECTを403で拒否。本番のブラウザ経由のCDN・通信・実集計とDEVログインは未検証。実機GPUでのフレーム時間、長時間メモリ、実回線間の復帰、スピーカー音量、指定の一次資料と実演・大会映像の照合を引き継ぐ。全要件の完了判定には至っていない。
+- 再開は公開コード `5d76b3f` と公開後の本記録を基準に行う。未掲載の作業中ゲームは公開していない。ゲームコードと切り離した公開後メモは開発ブランチのみに残す。
