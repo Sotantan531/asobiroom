@@ -298,6 +298,7 @@ main {
 #face,
 #partyBackdrop,
 #board,
+#texture,
 #pins,
 #moving {
   position: absolute;
@@ -772,4 +773,50 @@ aside > * {
   max-width: 66%;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* The recessed shell is visible past the lip during turn review. */
+.inspection #face::before {
+  content: '';
+  position: absolute;
+  width: 98.6cqmin;
+  aspect-ratio: 1;
+  left: 50%;
+  top: 50%;
+  transform: translate(calc(-50% + var(--recess)), -50%);
+  border-radius: 50%;
+  background: linear-gradient(#11141b, #475361 16%, #161c26 36%, #080b13 73%, #212939);
+  box-shadow: -5px 6px 12px #0009, inset 4px 0 1px #05070b;
+}
+.inspection::before, .inspection::after { opacity: 0 !important }
+.aiming #pins { opacity: .46 }
+.gauge { position: relative }
+.gauge::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 24.62%;
+  width: 2px;
+  background: white;
+  box-shadow: 0 0 0 1px #10233c86;
+}
+#award { top: 76%; font-size: clamp(14px, 6.4cqmin, 48px) }
+#award[data-medal="TON 80"] { letter-spacing: .06em; border-style: double; border-width: .13em 0 }
+#award[data-medal="HAT TRICK"] { border-radius: 2em; border-width: .06em }
+#award[data-medal="WHITE HORSE"] { border-inline: .23em double }
+#award[data-medal="NICE ONE"] { font-size: clamp(14px, 4cqmin, 28px); box-shadow: none }
+#stage:has(#led-SB.struck, #led-DB.struck) .rim.rim-hit .bulbs { animation-delay: .22s }
+
+#texture, #pins, #moving { transform: translateZ(0) }
+@media (min-aspect-ratio: 11/10) and (max-height: 560px) {
+  /* The shared toolbar spans both columns. Reserve its row on the left too. */
+  [data-asobi-room='darts'] .arena { grid-row: 2 }
+}
+#sockets {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 100cqmin;
+  height: 100cqmin;
+  pointer-events: none;
+  transform: translate3d(-50%, -50%, 0);
 }

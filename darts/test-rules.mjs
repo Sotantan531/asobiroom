@@ -18,6 +18,7 @@ function element(id) {
       closest: () => element('root'),
       querySelectorAll: () => [],
       insertAdjacentHTML: skip,
+      append: skip,
       remove: skip,
       getContext: () => ({ save: skip, resetTransform: skip, clearRect: skip, restore: skip }),
     });
@@ -28,6 +29,7 @@ const context = createContext({
   document: {
     addEventListener: skip,
     getElementById: element,
+    createElement: element,
     body: element('body'),
     documentElement: element('html'),
     querySelectorAll: () => [],
@@ -42,6 +44,7 @@ const context = createContext({
   setTimeout: () => 1,
   clearTimeout: skip,
   crypto,
+  AbortController,
   performance,
   assert,
 });
@@ -240,3 +243,94 @@ function tests() {
     }
   }
 }
+
+// Cross-check the production referee without network or live storage.
+const referee = readFileSync(new URL('../ops/multiplayer-worker.js', import.meta.url), 'utf8')
+  .replace(/^import .*$/gm, '')
+  .replace('export default', 'const worker =')
+  .replaceAll('export class', 'class');
+const GameRoom = runInContext('class DurableObject {}\n' + referee + '\nGameRoom', createContext({ crypto }));
+const room = new GameRoom();
+const { boardSize, hit, polar, rad } = runInContext('({ boardSize, hit, polar, rad })', context);
+for (const radius of Object.values(boardSize)) {
+  for (const offset of [-1e-6, 0, 1e-6]) {
+    for (let i = 0; i < 40; i++) {
+      const [x, y] = polar(radius + offset, i * rad / 2);
+      const r = { options: { mode: 'cu', bull: 'split' } };
+      room.start(r);
+      room.dartMove(r, {x, y});
+      const h = hit(x, y);
+      assert.deepEqual([h.n, h.m, h.key === 'SB' ? 25 : h.v], [r.last.n, r.last.m, r.last.v]);
+    }
+  }
+}
+let stored;
+room.ctx = { storage: {
+  put: (_, r) => { stored = structuredClone(r); },
+  get: () => structuredClone(stored),
+  setAlarm: skip,
+} };
+const options = { mode: 'cr', bull: 'split' };
+await room.create({ game: 'darts', options, name: 'P1', token: 'A' });
+let state = await room.action({ type: 'join', game: 'darts', name: 'P2' }, 'B');
+const tokens = ['A','B'];
+const firstSeat = state.turn;
+const move = (seat, x, y, seq = state.seq) => room.action({ type: 'move', seq, move: {x,y} }, tokens[seat]);
+await assert.rejects(move(1-firstSeat,0,0));
+await assert.rejects(move(firstSeat,NaN,0));
+context.state = state;
+context.structuredClone = structuredClone;
+runInContext(`
+  window.AsobiOnline = class {
+    constructor(game, cb) { this.cb = cb; this.active = true; this.seat = 0; this.panel = {}; }
+    canPlay() { return this.seat === player; }
+  };
+  online = connect();
+  online.cb.start(state);
+  paintPins = () => {};
+`, context);
+function sync() {
+  context.state = state;
+  runInContext('online.seq = state.seq; online.cb.state(state)', context);
+}
+sync();
+for (const n of [20,19,18]) {
+  const [x,y] = runInContext('targetCenter(' + n + ',3)', context);
+  state = await move(firstSeat,x,y);
+  sync();
+  assert.equal(state.darts.marks[firstSeat][n],3);
+  await assert.rejects(move(firstSeat,x,y,state.seq-1));
+  const poll = await room.action({ type:'poll' }, tokens[1-firstSeat]);
+  assert.deepEqual(structuredClone(poll.darts), structuredClone(state.darts));
+}
+assert.equal(state.turn,1-firstSeat);
+assert.equal(runInContext('impacts.at(-1).award',context),'WHITE HORSE');
+assert.equal((await room.action({type:'leave'},'B')).winner,0);
+console.log('720 referee boundary samples, room sync, turn, invalid moves, WHITE HORSE and leave passed');
+
+// No network. Verify profile binding, ranking key and retry deduplication.
+const posts = [];
+context.asobiApi = (url) => url;
+context.fetch = async (url, options) => {
+  assert.equal(url, '/api/ranks');
+  posts.push(JSON.parse(options.body));
+  return {ok: posts.length > 1};
+};
+await runInContext(`(async () => {
+  online = null;
+  window.asobiPlayer = {get: () => ({id:'local-test',name:'試投'})};
+  rules = {entry:'501', opponent:'solo', out:'double', bull:'split', bonus:[0,0]};
+  reset();
+  scores[0] = 0;
+  rankedThrows[0] = 12;
+  recordResults(0);
+  await sending;
+  assert.equal(pending.length, 1);
+  await syncRanks();
+  assert.equal(pending.length, 0);
+})()`,context);
+assert.equal(posts.length, 2);
+assert.deepEqual(posts[0],posts[1]);
+assert.deepEqual([posts[0].board,posts[0].score,posts[0].playerId,posts[0].name],
+  ['501-double-split',-12,'local-test','試投']);
+console.log('Profile, ranking key, failed upload and retry with same record ID passed');

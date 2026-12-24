@@ -2,7 +2,7 @@ const scaleMM = 170 / (393.7 / 2);
 const boardSize = {
   innerBull: (15.9 * scaleMM) / 2,
   bull: (44.5 * scaleMM) / 2,
-  tripleIn: (123.8 - 19.1) * scaleMM,
+  tripleIn: 104.7 * scaleMM,
   tripleOut: 123.8 * scaleMM,
   doubleIn: 170 - 19.1 * scaleMM,
   edge: 170,
@@ -11,11 +11,58 @@ const bands = [
   ['I', boardSize.bull, boardSize.tripleIn, 1],
   ['T', boardSize.tripleIn, boardSize.tripleOut, 3],
   ['O', boardSize.tripleOut, boardSize.doubleIn, 1],
-  ['D', boardSize.doubleIn, 170, 2],
+  ['D', boardSize.doubleIn, boardSize.edge, 2],
 ];
 let boardKey = '',
   regions = [],
   lastLight = null;
+// Bake the static perforations at resize only. A changing segment or camera
+// must not ask the SVG renderer to stroke 13,000 individual recesses.
+function paintSockets(scale) {
+  const canvas = $('sockets');
+  const size = Math.ceil(fieldSpan * Math.max(2, Math.min(5, scale)));
+  if (canvas.width === size) return;
+  canvas.width = canvas.height = size;
+  const a = canvas.getContext('2d');
+  const pixel = size / fieldSpan;
+  a.setTransform(pixel, 0, 0, pixel, size / 2, size / 2);
+  function socket(lip, wall, core) {
+    const stamp = document.createElement('canvas');
+    stamp.height = stamp.width = 24;
+    const ctx = stamp.getContext('2d');
+    for (const [y, radius, fill] of [[14, 8, lip], [11, 7.5, wall], [10, 4.6, core]]) {
+      ctx.fillStyle = fill;
+      ctx.beginPath();
+      ctx.arc(12, y, radius, 0, tau);
+      ctx.fill();
+    }
+    return stamp;
+  }
+  const face = socket('#ffffff56', '#03040a50', '#01020856');
+  const bull = socket('#ffffff55', '#060611a0', '#0004');
+  const guard = socket('#54616e', '#06090f', '#040509');
+  function rows(lo, hi, stamp, pitch) {
+    const count = Math.max(1, Math.floor((hi - lo - 1.4) / pitch));
+    const sectors = stamp === bull ? 1 : nums.length;
+    const width = stamp === guard ? 2.93 : 3.34;
+    for (let j = 0; j < count; j++) {
+      const r = lo + 0.7 + (hi - lo - 1.4) * (j + 0.5) / count;
+      const arc = sectors === 1 ? tau : rad - 1.5 / r;
+      const holes = Math.max(1, Math.round(r * arc / pitch));
+      for (let i = 0; i < sectors; i++) {
+        for (let k = 0; k < holes; k++) {
+          const [x, y] = polar(r, i * rad + arc * ((k + 0.5) / holes - 0.5));
+          a.drawImage(stamp, x - width / 2, y - width / 2, width, width);
+        }
+      }
+    }
+  }
+  for (const [, lo, hi] of bands) rows(lo, hi, face, 3.08);
+  a.drawImage(bull, -1.67, -1.67, 3.34, 3.34);
+  rows(1.6, boardSize.innerBull, bull, 3);
+  rows(boardSize.innerBull, boardSize.bull, bull, 2.95);
+  rows(boardSize.edge + 1, 195, guard, 2.62);
+}
 function drawBoard() {
   if (boardKey === boardTheme && $('led-DB')) return;
   boardKey = boardTheme;
@@ -33,18 +80,23 @@ function drawBoard() {
       <stop stop-color="#ffffff" stop-opacity=".12"/><stop offset=".47" stop-color="#ffffff" stop-opacity="0"/>
       <stop offset=".90" stop-color="#06101b" stop-opacity=".08"/><stop offset="1" stop-color="#06101b" stop-opacity=".20"/>
     </radialGradient>
-    <pattern id="holes" width="4.14" height="3.69" patternUnits="userSpaceOnUse">
-      <circle cx="1.27" cy="1.52" r=".96" fill="#fff" opacity=".22"/>
-      <circle cx="1.27" cy="1.23" r=".92" fill="#020912" opacity=".58"/>
-    </pattern>
+    <linearGradient id="relief" x2=".28" y2="1">
+      <stop stop-color="#fff" stop-opacity=".42"/><stop offset=".48" stop-opacity=".12"/>
+      <stop offset="1" stop-opacity=".58"/>
+    </linearGradient>
   </defs>` +
-    circle(208, 'url(#bezel)', '#374752') +
-    circle(205, '#070e15', '#6c7a83') +
-    circle(201, 'url(#rim)', '#0c151a');
+    circle(210, 'url(#bezel)', '#0b1119') +
+    circle(207, 'url(#rim)', '#56616c') +
+    circle(201, '#080b11', '#04080f') +
+    circle(195, '#20252c', '#48515b') +
+    circle(boardSize.edge + 1, '#090a11', '#040609');
+  let lettering = '';
   nums.forEach((n, i) => {
     const ink = i % 2 ? paint.green : paint.red;
+    const seam = polar(210, (i - 0.5) * rad);
+    svg += `<path d="M${polar(201, (i - 0.5) * rad)}L${seam}" stroke="#04080e" stroke-width=".95"/>`;
     svg += `<g class="rim" data-n="${n}" style="--delay:${i * 19}ms">
-      <path fill="${ink}" d="${wedge(196, 200, i)}"/>
+      <path fill="${ink}" opacity=".72" d="${wedge(196, 200, i)}"/>
       <path fill="none" stroke="#060b11" stroke-width=".48" d="${wedge(196, 200, i)}"/><g class="bulbs" fill="#edfff8">`;
     for (let j = -2; j <= 2; j++) {
       const [x, y] = polar(198, (i + j * 0.15) * rad);
@@ -56,30 +108,36 @@ function drawBoard() {
     for (const [k, lo, hi, m] of bands) {
       const fill = m === 1 ? (i % 2 ? paint.light : paint.dark) : ink;
       svg += `<path id="led-${k}${n}" class="led" data-n="${n}" data-score="${n * m}"
-      fill="${fill}" stroke="#101921" stroke-width="1.17" d="${wedge(lo, hi, i)}"/>`;
+      fill="${fill}" stroke="#0c0d14" stroke-width="1.65" stroke-linejoin="round" d="${wedge(lo, hi, i)}"/>`;
     }
     const [x, y] = polar(183, i * rad);
-    svg += `<text x="${x}" y="${y + 6.1}" text-anchor="middle" fill="#f7f5ea" font-family="Arial,sans-serif" font-size="18.2" font-weight="800">${n}</text>`;
+    lettering += `<g transform="translate(${x} ${y + 6.45}) scale(.87 1)" text-anchor="middle" font-family="Arial,sans-serif" font-size="19" font-weight="700">
+      <text y="1.7" stroke="#03050a" stroke-width="2.4">${n}</text>
+      <text y=".85" fill="#878997">${n}</text><text fill="#fffdf5">${n}</text></g>`;
   });
   for (const [key, r, c] of [
-    ['SB', boardSize.bull, paint.green],
-    ['DB', boardSize.innerBull, paint.red],
+    ['SB', boardSize.bull, paint.outer || paint.green],
+    ['DB', boardSize.innerBull, paint.inner || paint.red],
   ]) {
     svg += `<circle class="led" id="led-${key}" data-n="25" data-score="50" r="${r}" fill="${c}" stroke="#0d1b25" stroke-width="1.24"/>`;
   }
-  $('board').innerHTML = svg + circle(170, 'url(#holes)') + circle(170, 'url(#sheen)') + '<g id="targets"></g>';
+  $('board').innerHTML = svg;
+  $('texture').innerHTML =
+    bands.map(([, lo]) => circle(lo + 1, 'none', 'url(#relief)')).join('') +
+    circle(boardSize.edge - 1, 'url(#sheen)', 'url(#relief)') + lettering + '<g id="targets"></g>';
   regions = [...$('board').querySelectorAll('[data-n]')];
   lastLight = null;
 }
 function hit(x, y) {
   const r = Math.hypot(x, y);
-  if (r > 170) return { n: 0, m: 0, v: 0, label: 'MISS', key: '' };
+  if (r > boardSize.edge) return { n: 0, m: 0, v: 0, label: 'MISS', key: '' };
   if (r < boardSize.bull) {
     const inner = r < boardSize.innerBull;
     return { n: 25, m: inner ? 2 : 1, v: 50, label: inner ? 'D-BULL' : 'S-BULL', key: inner ? 'DB' : 'SB' };
   }
   const n = nums[(Math.floor(Math.atan2(x, -y) / rad + 0.5) + 20) % 20];
-  const [key, , , m] = bands.find((b) => r < b[2]) || bands[3];
+  // The room referee assigns the exact inner double wire to outer single.
+  const [key, , , m] = r === boardSize.doubleIn ? bands[2] : bands.find((b) => r < b[2]) || bands[3];
   return { n, m, v: n * m, label: ['', 'S', 'D', 'T'][m] + n, key: key + n };
 }
 function checkout() {
