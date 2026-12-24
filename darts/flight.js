@@ -24,7 +24,9 @@ function dartMesh(spec) {
         faces.push({
           verts: [point(r, s, i), point(r, s, i + 1), point(q, t, i + 1), point(q, t, i)],
           base,
-          shade: 0.68 + 0.33 * Math.cos((i * 2 * Math.PI) / slices + 1) + 0.34 * (i === 12 || i === 4),
+          normal: ((i + .5) * 2 * Math.PI) / slices,
+          metal: base === spec.barrelColor,
+          shade: 1,
         });
       }
   }
@@ -162,7 +164,19 @@ function dartMesh(spec) {
       .slice(1)
       .match(/../g)
       .map((c) => clamp(Math.round(parseInt(c, 16) * face.shade), 0, 255));
-    return { ids, color: 'rgba(' + color.join(',') + (face.stripes ? ',.86)' : ')'), z: 0, stripes: face.stripes?.map(pack) };
+    // Quantized highlights keep the metal and resin responsive to roll
+    // without allocating new colour strings on every animation frame.
+    let ramp;
+    if (face.normal !== undefined) {
+      ramp = Array.from({length:32}, (_, i) => {
+        const t = i / 31;
+        const reflection = Math.pow(t, face.metal ? 10 : 18);
+        const gain = .34 + t * .63;
+        const rgb = color.map(v => Math.min(255, Math.round(v * gain + reflection * (face.metal ? 120 : 68))));
+        return 'rgb(' + rgb.join(',') + ')';
+      });
+    }
+    return { ids, normal: face.normal, ramp, color: 'rgba(' + color.join(',') + (face.stripes ? ',.86)' : ')'), z: 0, stripes: face.stripes?.map(pack) };
   }
   const surfaces = faces.map(pack);
   return { vertices, surfaces, neck: 53 + offset };
@@ -179,7 +193,7 @@ const rivalMesh = dartMesh({
   shaftColor: '#476276',
   tipColor: '#575f65',
 });
-function drawMesh(a, mesh, pos, direction, roll = 0, shear = 0, flex = 0) {
+function drawMesh(a, mesh, pos, direction, roll = 0, view = null, flex = 0) {
   const axis = norm(direction),
     right = norm(cross([0, 1, 0], axis)),
     up = cross(axis, right);
@@ -190,11 +204,16 @@ function drawMesh(a, mesh, pos, direction, roll = 0, shear = 0, flex = 0) {
     const x = v.a * cs - v.b * sn,
       y = v.a * sn + v.b * cs;
     v.z = pos[2] + right[2] * x + up[2] * y - axis[2] * v.s;
-    const k = depth / v.z;
+
     // Flex starts behind the grip. The tip and metal barrel stay seated.
     const bend = Math.max(0, (v.s - mesh.neck) / 60) ** 2 * flex;
-    v.x = (shear * (depth - v.z) + bend * 6 + pos[0] + right[0] * x + up[0] * y - axis[0] * v.s) * k;
-    v.y = (bend * 9 + pos[1] + right[1] * x + up[1] * y - axis[1] * v.s) * k;
+    const wx = bend * 6 + pos[0] + right[0] * x + up[0] * y - axis[0] * v.s;
+    const wy = bend * 9 + pos[1] + right[1] * x + up[1] * y - axis[1] * v.s;
+    if (view) projectPoint(v, wx, wy, depth - v.z, view);
+    else {
+      v.x = wx * depth / v.z;
+      v.y = wy * depth / v.z;
+    }
   }
   for (const f of surfaces) {
     let z = 0;
@@ -204,6 +223,7 @@ function drawMesh(a, mesh, pos, direction, roll = 0, shear = 0, flex = 0) {
   surfaces.sort((a, b) => b.z - a.z);
   a.lineJoin = 'round';
   a.lineWidth = 0.33;
+  const keyLight = roll + 1.98 - (view ? view.sin * .75 : 0);
   function face(f) {
     a.beginPath();
     for (const id of f.ids) {
@@ -211,8 +231,20 @@ function drawMesh(a, mesh, pos, direction, roll = 0, shear = 0, flex = 0) {
       a.lineTo(v.x, v.y);
     }
     a.closePath();
-    a.fillStyle = f.color;
-    a.strokeStyle = f.stripes ? '#c5ecffbc' : f.color;
+    let paint = f.color;
+    if (f.ramp) {
+      const diffuse = .5 + .5 * Math.cos(f.normal + keyLight);
+      paint = f.ramp[Math.round(31 * diffuse)];
+    } else if (f.stripes) {
+      const root = vertices[f.ids[0]], rim = vertices[f.ids[2]];
+      paint = a.createLinearGradient(root.x, root.y, rim.x, rim.y);
+      paint.addColorStop(0, '#091537f0');
+      paint.addColorStop(.42, f.color);
+      paint.addColorStop(.86, f.color);
+      paint.addColorStop(1, '#58b6ff91');
+    }
+    a.fillStyle = paint;
+    a.strokeStyle = f.stripes ? '#bcf1ffdb' : paint;
     a.fill();
     a.stroke();
   }
@@ -260,8 +292,8 @@ function atTime(shot, t) {
 // grouped flights. Never feed the render pose back into the trajectory.
 function landingPose(direction, index) {
   const [x, y, z] = direction;
-  return { dir: norm([x / z - [0.19, 0.07, 0.26][index % 3],
-    y / z + [0.13, 0.21, 0.035][index % 3], 1]), roll: .43 + index * .78 };
+  return { dir: norm([x / z - [0.265, 0.13, 0.34][index % 3],
+    y / z + [0.13, 0.255, 0.015][index % 3], 1]), roll: .43 + index * .78 };
 }
 function launch(start, velocity, seconds, cpuDart) {
   busy = true;

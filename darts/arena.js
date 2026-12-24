@@ -1,6 +1,6 @@
 const arenaClock = globalThis.AsobiRoom?.clock ?? globalThis;
-// Draw the actual dart parts on two transparent planes. The board itself
-// stays in SVG. The resting pins are only repainted after a hit or resize.
+// Keep contact shadows in board coordinates and project the meshes separately.
+// Only the skippable turn review needs a perspective housing.
 const motionQuery = matchMedia('(prefers-reduced-motion:reduce)');
 const motionOK = () => !motionQuery.matches;
 const fieldSpan = 426;
@@ -28,12 +28,13 @@ function resizeField() {
   fieldWidth = w;
   fieldHeight = h;
   unit = Math.min(w, h) / fieldSpan;
-  for (const key of ['pins', 'moving']) {
+  for (const key of ['cabinet', 'shadows', 'pins', 'moving']) {
     const c = $(key);
     c.width = Math.round(w * r);
     c.height = Math.round(h * r);
     c.getContext('2d').setTransform(r * unit, 0, 0, r * unit, c.width / 2, c.height / 2);
   }
+  shadedPins = null;
   paintSockets(r * unit);
   setView(yaw);
   paintPins();
@@ -48,25 +49,88 @@ function clearPlane(id) {
   a.restore();
   return a;
 }
-// A short orthographic inspection during the skippable turn break only.
-// Compress the face by cos(yaw), then project depth by tan(yaw) in its
-// local plane. All points at z=depth still coincide with the SVG.
-let reviewAt = null, yaw = 0;
+// The SVG plane and the dart meshes share a pinhole camera. The camera only
+// orbits during a skippable turn review. Throw coordinates always stay frontal.
+let reviewAt = null, yaw = 0, camera = null;
+let shadedPins, shadedCount;
 function setView(angle) {
   yaw = angle;
   const face = $('face');
-  face.style.transform = angle ? 'rotate(' + angle * 6 + 'deg) scaleX(' + Math.cos(angle) + ')' : '';
-  face.style.setProperty('--recess', -Math.tan(angle) * 26 * unit + 'px');
-  rig().classList.toggle('inspection', !!angle);
+  if (!angle) {
+    camera = null;
+    face.style.transform = '';
+    rig().classList.remove('inspection');
+    return;
+  }
+  const t = angle / .79;
+  const distance = depth / (1 + t * 2.45);
+  const zoom = 1 - .066 * t;
+  const tilt = -.095 * t;
+  const pan = 15 * t;
+  camera = { sin: Math.sin(angle), cos: Math.cos(angle), distance, zoom, pan,
+    rollX: Math.cos(tilt), rollY: Math.sin(tilt) };
+  face.style.transform = `translateX(${pan * unit}px) scale(${zoom}) perspective(${distance * unit}px) rotateZ(${tilt}rad) rotateY(${angle}rad)`;
+  rig().classList.add('inspection');
+}
+// z is distance OUT of the board. Return positive camera depth for sorting.
+function projectPoint(out, x, y, z, view) {
+  const {sin, cos, distance, zoom, pan, rollX, rollY} = view;
+  const u = x * cos + z * sin;
+  out.z = distance + x * sin - z * cos;
+  const scale = zoom * distance / out.z;
+  out.x = pan + (u * rollX - y * rollY) * scale;
+  out.y = (u * rollY + y * rollX) * scale;
+  return out;
+}
+// Turned shell with a rear gasket, shallow grip channels and a satin rim.
+// Each strip bridges two circular sections in board space.
+function drawHousing(a) {
+  const profile = [[204,-38,'#080c13'],[209,-34,'#182636'],[210,-29,'#0c1019'],
+    [210,-28,'#536371'],[209,-26,'#0a101b'],[209,-24,'#303c4a'],[210,-22,'#263240'],
+    [210,-9,'#27323d'],[209,-7,'#050910'],[210,-5,'#607188'],[211,-3,'#2e3a45'],[210,0,'#080c13']];
+  a.save();
+  const light = a.createLinearGradient(0,-210,0,210);
+  const stops = [[0,'#10151d'],[.13,'#586576'],[.24,'#36404a'],[.39,'#151d28'],
+    [.67,'#090e18'],[.83,'#212a37'],[1,'#090f18']];
+  for (const [p,c] of stops) light.addColorStop(p,c);
+  let last;
+  for (const [r,z,c] of profile) {
+    const slice = [];
+    for (let i=0; i<112; i++) {
+      const t = i * tau / 112;
+      slice.push(projectPoint({},r*Math.cos(t),r*Math.sin(t),z,camera));
+    }
+    a.fillStyle = z === -9 ? light : c;
+    a.beginPath();
+    for (const p of slice) a.lineTo(p.x,p.y);
+    a.closePath();
+    if (last) {
+      // Fill the gap at the silhouette even for a nearly edge-on section.
+      for (let i=0; i<slice.length; i++) {
+        const j=(i+1)%slice.length, p=last[i], q=last[j], u=slice[i], v=slice[j];
+        if ((u.x-p.x)*(q.y-p.y) > (u.y-p.y)*(q.x-p.x)) {
+          a.moveTo(p.x,p.y); a.lineTo(q.x,q.y); a.lineTo(v.x,v.y); a.lineTo(u.x,u.y); a.closePath();
+        }
+      }
+    }
+    a.fill();
+    last=slice;
+  }
+  a.restore();
 }
 function paintPins() {
   const a = clearPlane('pins');
-  // Draw all shadows on the face first. At an angle the right edge recedes.
-  const pins = [...stuck].sort((p, q) => yaw ? q.x - p.x : p.y - q.y);
-  for (const pin of pins) shadow(a, pin);
+  if (shadedPins !== stuck || shadedCount !== stuck.length) {
+    const shade = clearPlane('shadows');
+    for (const pin of stuck) shadow(shade, pin);
+    shadedPins = stuck;
+    shadedCount = stuck.length;
+  }
+  if (camera) drawHousing(clearPlane('cabinet'));
+  const pins = [...stuck].sort((p, q) => camera ? q.x - p.x : p.y - q.y);
   for (const pin of pins) {
     const { x, y, dir, mesh, roll, wobble = 0 } = pin;
-    drawMesh(a, mesh, [x, y, depth], dir, roll, Math.tan(yaw), wobble);
+    drawMesh(a, mesh, [x, y, depth], dir, roll, camera, wobble);
   }
 }
 function resetPins() {
@@ -96,17 +160,24 @@ function shadow(a, {x, y, dir}) {
   a.beginPath();
   a.ellipse(0, 0, 1.65, 1.4, 0, 0, tau);
   a.fill();
-  a.strokeStyle = '#04081768';
-  a.lineWidth = 4;
+  // Broad penumbra at the flights, a sharp point of contact at the tip.
   a.lineCap = 'round';
-  a.beginPath();
-  a.moveTo(0, 0);
-  a.lineTo(dx, dy);
-  a.stroke();
-  a.fillStyle = '#02051542';
-  a.beginPath();
-  a.ellipse(dx, dy, 12, 8, Math.atan2(dy, dx), 0, tau);
-  a.fill();
+  for (const [end, width, opacity] of [[1, 8, .12], [.76, 5, .22], [.48, 3, .32]]) {
+    a.strokeStyle = 'rgba(1,5,15,' + opacity + ')';
+    a.lineWidth = width;
+    a.beginPath();
+    a.moveTo(0, 0);
+    a.lineTo(dx * end, dy * end);
+    a.stroke();
+  }
+  a.translate(dx,dy);
+  a.rotate(Math.atan2(dy,dx));
+  a.scale(1,.67);
+  const soft = a.createRadialGradient(0,0,2,0,0,18);
+  soft.addColorStop(0,'#02051672');
+  soft.addColorStop(1,'#02051600');
+  a.fillStyle = soft;
+  a.fillRect(-18,-18,36,36);
   a.restore();
 }
 function requestDraw() {
@@ -176,7 +247,7 @@ function presentHit(x, y, h, bust = false, win = false) {
   tag.textContent = label;
   tag.hidden = false;
   tag.style.left = clamp(50 + (pos[0] * unit * 100) / fieldWidth, 23, 77) + '%';
-  const v = pos[1] + (pos[1] > -65 ? -50 : 52);
+  const v = pos[1] + (bull ? 62 : pos[1] > -65 ? -50 : 52);
   tag.style.top = clamp(50 + (v * unit * 100) / fieldHeight, 11, 89) + '%';
   tag.classList.toggle('heavy', !!(strong || bust));
   lightHit(h);
@@ -190,6 +261,8 @@ function celebrate(title) {
   stage.style.setProperty('--award', color);
   stage.style.setProperty('--shine', edge);
   tag.dataset.medal = title;
+  // Leave the upper part of the board free for the flights on lower hits.
+  tag.style.top = effect?.pos[1] > 69 ? '24%' : '76%';
   tag.textContent = title;
   tag.hidden = false;
   stage.classList.add('celebrate');
@@ -197,13 +270,13 @@ function celebrate(title) {
   if (motionOK() && tag.animate) {
     awardAnimation = tag.animate(
       [
-        { transform: 'translate(-50%,-50%) skewX(-9deg) scale(1.35)', opacity: 0 },
-        { transform: 'translate(-50%,-50%) skewX(-9deg) scale(.95)', opacity: 1, offset: 0.14 },
-        { transform: 'translate(-50%,-50%) skewX(-9deg) scale(1)', opacity: 1, offset: 0.22 },
+        { transform: 'translate(-50%,-50%) perspective(600px) rotateX(-74deg) skewX(-9deg) scale(.65)', opacity: 0 },
+        { transform: 'translate(-50%,-50%) perspective(600px) rotateX(10deg) skewX(-9deg) scale(1.075)', opacity: 1, offset: 0.14 },
+        { transform: 'translate(-50%,-50%) perspective(600px) rotateX(0deg) skewX(-9deg) scale(1)', opacity: 1, offset: 0.22 },
         { transform: 'translate(-50%,-50%) skewX(-9deg) scale(1.015)', opacity: 1, offset: 0.82 },
         { transform: 'translate(-50%,-50%) skewX(-9deg) scale(1.04)', opacity: 0 },
       ],
-      { duration: 1460, delay: 155, fill: 'both' },
+      { duration: 1330, delay: 280, fill: 'both' },
     );
   }
   if (effect) {
@@ -229,6 +302,14 @@ function resonance(a, e, elapsed) {
   if (!motionOK()) return;
   if (bull && p < 1) {
     a.save();
+    // A lens of light on the centre glass at the electrical attack.
+    const glow = a.createRadialGradient(0, 0, 2, 0, 0, 42 + 64 * p);
+    glow.addColorStop(0, '#ffffff');
+    glow.addColorStop(.22, color + 'ad');
+    glow.addColorStop(1, color + '00');
+    a.globalAlpha = Math.max(0, 1 - Math.abs(elapsed - 61) / 215);
+    a.fillStyle = glow;
+    a.fillRect(-110,-110,220,220);
     a.strokeStyle = color;
     a.shadowColor = color;
     a.shadowBlur = 7 * unit;
@@ -306,7 +387,24 @@ function resonance(a, e, elapsed) {
       a.arc(0, 0, 210, t - 0.21, t - 0.14);
       a.stroke();
     }
-    if (title === 'HAT TRICK') {
+    if (title === 'THREE IN THE BLACK' || title === 'THREE IN A BED') {
+      // Three orbiting slivers of light. Project their radius and thickness
+      // with depth so the near and far edges do not travel at the same speed.
+      for (let i = 0; i < 3; i++) {
+        const phi = tau * (s + i / 3);
+        a.save();
+        a.rotate(phi * .5);
+        a.beginPath();
+        for (let j = 0; j <= 48; j++) {
+          const t = phi + j * .084;
+          const k = 430 / (430 - Math.sin(t) * 106);
+          a.lineTo(k * Math.cos(t) * 134, k * Math.sin(t) * 57);
+        }
+        a.lineWidth = 2.5;
+        a.stroke();
+        a.restore();
+      }
+    } else if (title === 'HAT TRICK') {
       for (let i = 0; i < 3; i++) {
         const t = clamp(2 * s - i * .23, 0, 1);
         a.lineWidth = 4 * (1 - t);
@@ -355,8 +453,8 @@ function paintField(now) {
   if (flight) stepFlight(a, now);
   let repaint = false;
   if (reviewAt !== null && now >= reviewAt) {
-    const t = clamp((now - reviewAt) / 300, 0, 1);
-    setView(motionOK() ? .67 * t * t * (3 - 2 * t) : 0);
+    const t = clamp((now - reviewAt) / 375, 0, 1);
+    setView(motionOK() ? .79 * t * t * (3 - 2 * t) : 0);
     repaint = true;
     if (t === 1 || !motionOK()) reviewAt = null;
     else requestDraw();

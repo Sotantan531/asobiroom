@@ -124,7 +124,23 @@ def check_device(browser, width, height, dpr):
           && box.bottom <= innerHeight + 1 && box.right <= innerWidth + 1;
       });
     }"""), 'toolbar overlaps play area or HUD clipped'
+    # The CSS perspective and pinhole projection must agree at the tip.
+    assert page.evaluate("""() => {
+      for (const yaw of [.12, .42, .79]) {
+        setView(yaw);
+        const matrix = new DOMMatrix(getComputedStyle($('face')).transform);
+        for (const [x,y] of [[0,0],[-120,80],[150,-60],[0,170]]) {
+          const p = new DOMPoint(x*unit, y*unit).matrixTransform(matrix);
+          const tip = projectPoint({},x,y,0,camera);
+          if (Math.hypot(tip.x*unit-p.x/p.w,tip.y*unit-p.y/p.w) > .02) return false;
+        }
+      }
+      setView(0);
+      return !camera;
+    }""")
     count_up(page, session, touch)
+    assert page.evaluate("""fxBuffer?.numberOfChannels === 2 && Object.keys(awardLayers).length === 8 &&
+       Object.values(fxRegions).every(([start,len]) => start+len <= fxBuffer.duration + .002)""")
     if not touch:
         extra_checks(page)
     assert not failures, failures
