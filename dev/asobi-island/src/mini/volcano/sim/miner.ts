@@ -1,6 +1,7 @@
 import { Volcano, axis, action, idle, seats, clamp, turn, error } from './base';
 
 export const RECOVERY = 31;
+export const PAIR_BONUS = 164;
 export const metals = [
   { name: '銅', hard: 1, pay: 48, color: 0xf3731a },
   { name: '銀', hard: 2, pay: 86, color: 0x9edaeb },
@@ -33,6 +34,9 @@ export class Miner extends Volcano {
     collected: 0,
     struck: 1,
     broken: false,
+    saved: -1,
+    pairs: 0,
+    matched: false,
   }));
   private plans = seats.map(() => ({ at: -1, j: 1 }));
   get cursor() {
@@ -59,7 +63,10 @@ export class Miner extends Volcano {
       for (let j = 0; j < 3; j++) {
         const metal = metals[this.metal(i, j)],
           n = p.nodes[j];
-        const worth = metal.pay / Math.max(1, Math.ceil(n.hp / (1.56 + level * 0.39)));
+        const matching = this.metal(i, j) === p.saved;
+        const worth =
+          (metal.pay + (matching ? PAIR_BONUS * [0.18, 0.64, 0.82, 1][level] : 0)) /
+          Math.max(1, Math.ceil(n.hp / (1.56 + level * 0.39)));
         const value = worth * (this.flash === j ? 1.68 : 1) + (r() - 0.5) * [317, 175, 89, 35][level];
         if (value > best) {
           best = value;
@@ -87,7 +94,7 @@ export class Miner extends Volcano {
       p.last = this.frame;
       p.struck = j;
       p.ready = this.frame + RECOVERY;
-      p.broken = false;
+      p.broken = p.matched = false;
       if (!amount) {
         this.fx('trip', i, x, z, 0.64);
         p.streak = 0;
@@ -103,6 +110,15 @@ export class Miner extends Volcano {
         p.collected++;
         n.broke = this.frame;
         reward += metal.pay;
+        // A pair consumes both stones. Partial strikes on another vein don't
+        // change the last stone the prospector actually brought up.
+        const type = this.metal(i, j);
+        if (p.saved === type) {
+          p.matched = true;
+          p.saved = -1;
+          p.pairs++;
+          reward += PAIR_BONUS;
+        } else p.saved = type;
         n.depth++;
         n.hp = metals[this.metal(i, j)].hard;
       }

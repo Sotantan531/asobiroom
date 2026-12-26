@@ -84,6 +84,28 @@ function bay() {
   b.grid(9, 4, 0xffffff, Skin.Grit, (u, w) => v((u - 0.5) * 4.324, 0, (w - 0.5) * 1.605));
   return b;
 }
+function shoal() {
+  const b = new Batch(140);
+  b.rod(v(0, -0.49), v(0, 0.34), 1.37, 0xffce74, Skin.Sand, 13, 0.88);
+  b.rod(v(0, 0.33), v(0, 0.51), 0.82, 0xffedb3, Skin.Sand, 13, 0.51);
+  palm(b, v(-0.21, 0.44, 0.066), 2.18, -0.242, 0.92, 0);
+  palm(b, v(0.39, 0.28, -0.46), 1.58, 0.18, 0.82, 0);
+  for (let j = 0; j < 8; j++) {
+    const a = j * 2.399;
+    const p = polar(a, 1.02 + b.random() * 0.57, -0.35);
+    b.rock(
+      p,
+      0.23 + b.random() * 0.31,
+      0.14 + b.random() * 0.67,
+      0.33 + b.random() * 0.41,
+      j % 2 ? 0x66535a : 0x987769,
+      Skin.Crags,
+      7,
+    );
+  }
+  b.ring(v(0, -0.035), 1.18, 0.086, 0xdffefe, Skin.Melt, 18);
+  return b;
+}
 function water(time: T.IUniform<number>, distance: T.IUniform<number>) {
   return new T.ShaderMaterial({
     side: T.DoubleSide,
@@ -95,7 +117,7 @@ function water(time: T.IUniform<number>, distance: T.IUniform<number>) {
     void main(){
       vec4 pos=modelMatrix*instanceMatrix*vec4(position,1.);
       p=vec2(pos.x,pos.z-d);
-      side=position.x/2.16;
+      side=length(instanceMatrix[0].xyz)>2.?0.:position.x/2.16;
       pos.y+=.097*sin(3.83*p.y+1.2*sin(1.6*p.x)+t*3.1)+.052*cos(2.1*p.x+1.7*p.y-t*3.7);
       gl_Position=projectionMatrix*viewMatrix*pos;
     }`,
@@ -110,10 +132,16 @@ function water(time: T.IUniform<number>, distance: T.IUniform<number>) {
       float b=mist(q*vec2(2.04,4.93)+a*3.-t*.71);
       float c=mist(q*vec2(3.16,8.43)+vec2(t,-t)+b*.76);
       float crest=a*.48+b*.28+c*.24;
-      float foam=smoothstep(.72,1.18,abs(side)+.42*(b-.4));
-      float glint=smoothstep(.668,.798,crest);
-      vec3 color=mix(vec3(.001,.078,.211),vec3(.003,.713,.775),smoothstep(.19,.68,crest));
-      color+=glint*vec3(1.25,1.16,1.24)+foam*vec3(.62,.83,.89);
+      vec2 ripple=q*vec2(7.1,16.71)+vec2(.12*t,-1.31*t)+b*1.61+c;
+      float glitter=mist(ripple);
+      float white=smoothstep(.53,.94,glitter*.46+b*.24+c*.23+.08);
+      float foam=smoothstep(.871,1.13,abs(side)+.33*(b-.47)+.17*(glitter-.5));
+      float glint=smoothstep(.683,.766,crest*.72+glitter*.28);
+      float line=1.-smoothstep(.005,.058,abs(c+glitter*.26-.654));
+      float flicker=pow(white,4.)*line;
+      vec3 color=mix(vec3(.001,.056,.196),vec3(.001,.507,.63),smoothstep(.22,.71,crest));
+      color+=vec3(.006,.141,.167)*(line*.49+glitter*.67);
+      color+=glint*vec3(1.38,1.34,1.36)+foam*(.53+white)*vec3(.64,.86,.9)+flicker*3.1;
       gl_FragColor=vec4(color,1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -146,6 +174,7 @@ export class EscapeView extends Volcanic<Escape> {
   private floor;
   private track;
   private surf;
+  private islands;
   private readonly tide = { value: 0 };
   private readonly distance = { value: 0 };
   private goal;
@@ -158,9 +187,10 @@ export class EscapeView extends Volcanic<Escape> {
   private danger;
   constructor(ctx: MiniContext) {
     super(ctx, 'rim', 15, true, 3.38);
-    this.floor = new Copies(this, plateau(), 99, false);
-    this.track = new Copies(this, tracks(), 99, false);
-    this.surf = new Copies(this, bay(), 99, false);
+    this.floor = new Copies(this, plateau(), 124, false);
+    this.track = new Copies(this, tracks(), 124, false);
+    this.surf = new Copies(this, bay(), 125, false);
+    this.islands = new Copies(this, shoal(), 11, false);
     this.surf.mesh.material = water(this.tide, this.distance);
     this.goal = new Copies(this, finish(), 4, false);
     this.cart = this.actors.map((_a, i) => wagon(paint[i]).mesh(this.root, this.material));
@@ -203,6 +233,7 @@ export class EscapeView extends Volcanic<Escape> {
       this.floor,
       this.track,
       this.surf,
+      this.islands,
       this.goal,
       this.gap,
       this.ring,
@@ -211,6 +242,37 @@ export class EscapeView extends Volcanic<Escape> {
       this.token,
     ])
       m.clear();
+    // The mine ends above the reef. Slide the coast past the camera in
+    // the same world coordinates as the racers' wake, including transitions.
+    const coast = 2.13 + line(mean) - line(GLIDE);
+    this.landscape.back.position.y = -4.26 * clamp((coast + 2) / 32);
+    if (coast > -24) {
+      this.surf.at(0, -2.56, Math.min(coast, 14) - 31.6, 17, 0, 0, 0, undefined, 1, 40);
+      for (let j = 0; j < 18; j++) {
+        const z = coast - (j * 6.54 + 3.62 + Math.sin(j * 2.71) * 1.31);
+        if (z < -32 || z > 12) continue;
+        const side = j % 2 ? 1 : -1;
+        const x = side * (ids.length * 2.16 + 1.67 + 0.53 * Math.cos(j * 9.14));
+        const k = 0.95 + 0.158 * Math.sin(5.63 * j);
+        this.islands.at(x, -2.32, z, k, j * 1.16);
+        for (let n = 0; n < 13; n++) {
+          const a = t * 0.41 + n * 2.399,
+            u = (t * 1.53 + n * 0.618) % 1;
+          const r = k * (1.06 + 0.73 * u);
+          this.spray.add(
+            x + Math.sin(a) * r,
+            -2.34 + u * (1 - u) * 0.84,
+            z + Math.cos(a) * r,
+            k * 0.54,
+            0.19,
+            0xe6fbff,
+            0.91 * (1 - u),
+            1,
+            0,
+          );
+        }
+      }
+    }
     for (const [i, model] of this.cart.entries()) {
       const p = s.people[i],
         actor = this.actors[i],
@@ -225,7 +287,9 @@ export class EscapeView extends Volcanic<Escape> {
       const z = 2.13 + clamp((mean - p.d) * 0.069, -1.27, 1.14),
         origin = line(p.d);
       const Z = (d: number) => z + origin - line(d);
-      for (let j = -3; j <= 19; j++) {
+      // Portrait can see farther behind the racers than the board view.
+      // Continue all materials past the near edge at the same sample spacing.
+      for (let j = this.camera.aspect < 1.2 ? -10 : -6; j <= 20; j++) {
         const center = (Math.round(origin / 1.6) + j) * 1.6;
         const zz = z + origin - center;
         const h = center - line(RAIL),
@@ -266,7 +330,7 @@ export class EscapeView extends Volcanic<Escape> {
       const altitude = fly ? clamp((END - p.d) / 10) * (0.94 + 0.19 * Math.cos(t * 3.22)) : 0;
       const y = (car ? 0.46 : 0.079) + p.h + altitude;
       const lean = fly ? p.vx * 0.035 : 0;
-      actor.position(x, y, z, p.finish ? 0 : Math.PI + yaw, car ? 1.04 : 1.11, fly ? -2.15 : 0);
+      actor.position(x, y, z, p.finish ? 0 : Math.PI + yaw, car ? 1.04 : fly ? 1.205 : 1.11, fly ? -2.15 : 0);
       actor.model.rotation.z = lean;
       actor.shadow.visible = !fly;
       actor.setAction(
@@ -298,14 +362,61 @@ export class EscapeView extends Volcanic<Escape> {
       if (fly) {
         canopy.visible = true;
         canopy.position.set(x, y, z);
-        canopy.rotation.set(-0.139, yaw, -lean * 0.73);
+        canopy.scale.setScalar(1.09);
+        // A projected shadow and moving glints connect the glider to its lane.
+        actor.shadow.visible = true;
+        actor.shadow.material.opacity = 0.29;
+        actor.shadow.scale.setScalar(1.62);
+        for (let j = 0; j < 11; j++) {
+          const u = (t * 1.57 + j * 0.618) % 1;
+          const a = j * 3.71;
+          this.spray.add(
+            lx + Math.sin(a) * 1.92,
+            -2.047,
+            z + Math.cos(a) * 4.11 + u * 5.28,
+            0.079 + 0.12 * u,
+            0.163 + 0.14 * u,
+            0xf6ffff,
+            0.78 * Math.sin(Math.PI * u),
+            3,
+            a,
+          );
+        }
+        canopy.rotation.set(p.turbo ? -0.315 : -0.139, yaw, -lean * 0.73);
+        if (p.turbo) {
+          const hue = p.linked ? 0xffe22a : 0x48efff;
+          for (let j = 0; j < 18; j++) {
+            const u = (t * 3.44 + j * 0.618033) % 1;
+            const a = j * 2.4 + Math.sin(6 * t) * 0.24;
+            this.spray.add(
+              x + 0.43 * Math.cos(a) * (1 + u),
+              y + 0.89 + 0.58 * Math.sin(a) - 0.53 * u,
+              z + 0.32 + 3.64 * u,
+              0.092,
+              0.57,
+              hue,
+              1 - u,
+              4,
+              Math.cos(a) * 0.26,
+            );
+          }
+          const jump = clamp((s.frame - p.punched) / 22);
+          if (jump < 1)
+            this.spray.add(x, y + 0.51, z + 0.33, 1.6 + 2.4 * jump, 1.6 + 2.4 * jump, hue, 1 - jump, 2);
+        } else if (p.window && p.fuel) this.spray.add(x, y + 0.71, z + 0.34, 2, 1.84, 0xfff22f, 0.78, 2);
       }
       if (p.stun) this.spray.burst(v(x, y + 0.79, z), (s.frame - p.lastHit) / 60, 1);
       if (p.boost) this.spray.add(x, y + 0.081, z + 0.29, 1.71, 0.67, 0xffde26, 0.51, 2);
       actor.label(
         this.labels,
-        fly ? 3.18 : 1.94,
-        p.finish ? s.order.indexOf(i) + 1 + '位' : p.stun ? '！' : '',
+        fly ? 3.16 : 1.94,
+        p.finish
+          ? s.order.indexOf(i) + 1 + '位'
+          : p.stun
+            ? '！'
+            : p.turbo && p.linked
+              ? '加速！'
+              : '★' + p.fuel,
       );
       const slot = this.slots.get(i);
       if (!slot) continue;
@@ -314,15 +425,18 @@ export class EscapeView extends Volcanic<Escape> {
       const brake = next?.kind === 'curve',
         jump = next?.kind === 'barrel' || next?.kind === 'crevasse';
       const soon = distance < (car ? 14 : 6);
-      const text = brake
-        ? 'ブレーキ'
-        : jump
-          ? 'ジャンプ'
-          : next
-            ? next.x > p.x
-              ? '右へ →'
-              : '← 左へ'
-            : 'ゴール';
+      const charge = fly && !p.turbo && p.window > 0 && !!p.fuel;
+      const text = charge
+        ? 'ジャンプ！'
+        : brake
+          ? 'ブレーキ'
+          : jump
+            ? 'ジャンプ'
+            : next
+              ? next.x > p.x
+                ? '右へ →'
+                : '← 左へ'
+              : 'ゴール';
       if (p.finish) slot.info('ゴール！', (p.finish / 60).toFixed(2) + '秒', 'gold').gauge();
       else {
         const speed = car
@@ -333,7 +447,7 @@ export class EscapeView extends Volcanic<Escape> {
               : '風 ←'
             : '火口';
         slot
-          .info(text, speed, brake && soon && p.speed > 15.7 ? 'alert' : soon ? 'gold' : '')
+          .info(text, speed, charge ? 'gold' : brake && soon && p.speed > 15.7 ? 'alert' : soon ? 'gold' : '')
           .gauge(clamp(1 - distance / (car ? 27 : 13)), soon ? '#ffae09' : '#55dcff');
       }
     }

@@ -6,8 +6,8 @@ import { createVolcano } from '../../src/mini/volcano/sim';
 import { createVolcanoView } from '../../src/mini/volcano/view';
 
 const params = new URLSearchParams(location.search);
-const id = Number(params.get('id') || 35),
-  quality = Number(params.get('quality') || 2);
+let id = Number(params.get('id') || 35);
+const quality = Number(params.get('quality') || 2);
 const focus = Number(params.get('focus') || 0),
   seed = Number(params.get('seed') || 4),
   level = Number(params.get('level') || 2);
@@ -38,6 +38,7 @@ let app: MiniView, sim: MiniSim;
 const local = (params.get('local') || String(focus)).split('').map(Number);
 const ctx: MiniContext = { quality, scene, camera, focus, heroes, overlay, sound() {}, local };
 let refresh: () => void = () => {};
+let setup: () => void = () => {};
 if (params.has('chrome')) {
   const [{ artDefs }, { createMatch }, { controls }, { miniLive, miniScreen }, { gameInfo }] =
     await Promise.all([
@@ -52,18 +53,21 @@ if (params.has('chrome')) {
   await import('../../src/ui/mini.css');
   overlay.id = 'overlay';
   overlay.style.setProperty('--round', 'inherit');
-  const match = createMatch(
-    { mode: 'adventure', humans: local.length, heroes: [0, 1, 2, 3], game: id, level },
-    seed,
-  );
-  match.challenge.id = id;
-  match.challenge.players = active;
   document.body.insertAdjacentHTML('beforeend', artDefs() + '<div id="ui"></div><div id="controls"></div>');
   const ui = document.getElementById('ui')!,
     pads = document.getElementById('controls')!;
-  ui.innerHTML = miniScreen(match, focus, false);
-  pads.innerHTML = controls(gameInfo(id), local);
-  refresh = () => miniLive(ui, pads, sim, match, focus);
+  setup = () => {
+    const match = createMatch(
+      { mode: 'adventure', humans: local.length, heroes: [0, 1, 2, 3], game: id, level },
+      seed,
+    );
+    match.challenge.id = id;
+    match.challenge.players = active;
+    ui.innerHTML = miniScreen(match, focus, false);
+    pads.innerHTML = controls(gameInfo(id), local);
+    refresh = () => miniLive(ui, pads, sim, match, focus);
+  };
+  setup();
   await document.fonts.ready;
 }
 const keys = new Set<string>();
@@ -139,8 +143,16 @@ async function mount(initial = false) {
   if (initial && params.has('defer')) return;
   return show(Number(params.get('t') || 0));
 }
+// A capture run can reuse one renderer and set of heroes across all stages.
+// This also exercises stage disposal, orientation changes and HUD replacement.
+async function select(next: number, players: number[] = local) {
+  id = next;
+  if (players !== local) local.splice(0, local.length, ...players);
+  setup();
+  await mount(true);
+}
 await mount(true);
-Object.assign(window, { lab: { show, get: () => ({ sim, scene, camera, renderer }), render, mount } });
+Object.assign(window, { lab: { show, get: () => ({ sim, scene, camera, renderer }), render, mount, select } });
 if (play) {
   let prev = performance.now(),
     left = 0;

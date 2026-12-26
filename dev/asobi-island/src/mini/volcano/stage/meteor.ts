@@ -1,6 +1,6 @@
 import { Volcanic, Rings, type MiniContext, clamp } from './base';
 import { Batch, Copies, Skin, brass, copper, v, polar, tau, pick, slate, at, belt, emberBall } from './models';
-import { Shower, FIELD, DASH } from '../sim/meteor';
+import { Shower, FIELD, DASH, healing, CORE } from '../sim/meteor';
 import { shards } from '../../feature/stage/lava';
 
 function caldera() {
@@ -67,26 +67,99 @@ function caldera() {
 export class ShowerView extends Volcanic<Shower> {
   private rocks;
   private marks;
+  private readonly faces = [v(), v(), v(), v()];
+  private readonly stone = this.material.clone();
+  private springs;
   constructor(ctx: MiniContext) {
     super(ctx, 'rim', 9, true);
     this.rocks = new Copies(this, emberBall(), 28);
     this.marks = new Rings(this, 28);
+    // Fade only an intervening meteor, using the character positions in view
+    // space. Screen-space dithering keeps the instanced rocks depth sorted and
+    // avoids stacking dozens of translucent pieces over a player's face.
+    this.rocks.mesh.material = this.stone;
+    this.stone.customProgramCacheKey = () => 'volcano-falling-rock-v1';
+    this.stone.onBeforeCompile = (shader, render) => {
+      this.material.onBeforeCompile(shader, render);
+      shader.uniforms.faceCenters = { value: this.faces };
+      shader.fragmentShader =
+        'uniform vec3 faceCenters[4];\n' +
+        shader.fragmentShader.replace(
+          '#include <clipping_planes_fragment>',
+          `
+         #include <clipping_planes_fragment>
+         vec3 rayPoint = vViewPosition;
+         float cover = 1.0;
+         for(int j=0;j<4;j++){
+           vec3 actor=faceCenters[j];
+           if(actor.z<=rayPoint.z)continue;
+           vec2 gap=actor.xy-rayPoint.xy*(actor.z/rayPoint.z);
+           float dist=length(gap*vec2(1.,.78));
+           cover=min(cover,.076+.924*smoothstep(.526,.815,dist));
+         }
+         if(cover<.999){
+           float stipple=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.0671,.005838))));
+           if(stipple>cover)discard;
+         }
+        `,
+        );
+    };
+    const spring = new Batch();
+    spring.rod(v(0, 0.05), v(0, 0.13), 0.52, 0x1567dd, Skin.Steel, 15);
+    spring.ring(v(0, 0.14), 0.47, 0.044, 0x55ffef, Skin.Melt, 20);
+    spring.box(v(0, 0.15), 0.68, 0.064, 0.21, 0xeeffff, Skin.Melt, 0.021);
+    spring.box(v(0, 0.153), 0.21, 0.064, 0.68, 0xeeffff, Skin.Melt, 0.021);
+    this.springs = new Copies(this, spring, 4, false);
     caldera().mesh(this.root, this.material);
     this.landscape.floor.position.y = -1.33;
   }
   protected present(s: Shower) {
     const t = s.time;
-    this.cameraTo(v(0.32 * Math.sin(t * 0.39), 9.7, 12.9), v(0, 0.56, 0.44), 13.82, 10.82, t);
+    const crowded = this.panels.length > 1 && this.camera.aspect > 1.24;
+    this.cameraTo(
+      v(0.32 * Math.sin(t * 0.39), 9.7, 12.9),
+      v(0, 0.56, crowded ? 1.11 : 0.44),
+      13.82,
+      crowded ? 11.86 : 10.82,
+      t,
+    );
+    this.stone.map = this.material.map;
+    for (const [i, f] of this.faces.entries()) {
+      const p = s.people[i];
+      if (!s.enabled[i] || p.lost) f.set(0, 0, -1);
+      else f.set(p.x, 1.22, p.z).applyMatrix4(this.camera.matrixWorldInverse).negate();
+    }
     this.rocks.clear();
     this.marks.clear();
+    this.springs.clear();
+    let open = false;
     for (const b of s.rocks) {
       const left = (b.impact - s.frame) / 60,
         progress = clamp((s.frame - b.drop) / (b.impact - b.drop));
-      if (left > 0) {
+      const cool = healing(b, s.frame);
+      if (cool) {
+        open = true;
+        this.marks.add(b.x, 0.084, b.z, CORE, cool, 0x00c8fd, 1);
+        this.springs.at(b.x, 0.059 + 0.057 * Math.sin(5 * t), b.z, 1, 0, 0.19);
+        this.spray.add(b.x, 0.47, b.z, 2.26, 2.26, 0x22ebff, 0.48);
+        for (let j = 0; j < 7; j++) {
+          const u = (t * 1.49 + j / 7) % 1;
+          this.spray.add(
+            b.x + 0.56 * Math.cos(6 * u + j),
+            0.2 + u,
+            b.z + 0.56 * Math.sin(6 * u + j),
+            0.12,
+            0.27,
+            0x82ffff,
+            1 - u,
+            3,
+          );
+        }
+      } else if (left > 0) {
         const high = 0.27 + 5.74 * (1 - progress * progress);
         const x = b.x + (1 - progress) * b.vx,
           z = b.z + (1 - progress) * b.vz;
-        const r = b.radius * 0.384;
+        const r = b.radius * 0.36;
         this.rocks.at(x, high, z, r, t * 3 + b.id, t * 2.17, b.id);
         this.marks.add(
           b.x,
@@ -139,7 +212,12 @@ export class ShowerView extends Volcanic<Shower> {
           1,
           p.dash ? 0.22 - p.dash / 60 : p.speed > 0.63 && !p.stun && !p.lost ? p.stride / 3.91 : undefined,
         );
-        if (!p.lost) a.label(this.labels, 1.91, p.stun ? '−1' : s.frame - p.last < 18 ? 'ギリギリ！' : '');
+        if (!p.lost)
+          a.label(
+            this.labels,
+            1.91,
+            p.stun ? '−1' : s.frame - p.healed < 34 ? '回復 +1' : s.frame - p.last < 18 ? 'ギリギリ！' : '',
+          );
         if (p.shield && !p.lost) {
           this.spray.add(p.x, 0.79, p.z, 2.33, 2.22, 0xffd472, 0.54 + 0.31 * Math.cos(t * 18), 2);
         }
@@ -150,7 +228,11 @@ export class ShowerView extends Volcanic<Shower> {
       if (p.lost) panel.info('観戦中', s.order.indexOf(i) + 1 + '位', 'lost').gauge();
       else
         panel
-          .info('♥'.repeat(p.hp), 'ダッシュ', p.stun ? 'alert' : !p.cool ? 'nice' : '')
+          .info(
+            '♥'.repeat(p.hp),
+            p.hp < 3 && open && !p.cool ? '青へダッシュ' : 'ダッシュ',
+            p.stun ? 'alert' : !p.cool ? 'nice' : '',
+          )
           .gauge(1 - p.cool / DASH, '#5df7ee');
     }
     this.burst(s);

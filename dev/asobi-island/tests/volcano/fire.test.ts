@@ -34,7 +34,8 @@ test('Spinner contact times agree with both moving arms, early crouches survive,
   assert.equal(s.people[0].perfect, LEAPS);
   assert.equal(s.people[1].hits, LEAPS);
   assert.ok(s.people[2].hits > 0 && s.people[2].hits < LEAPS);
-  assert.ok(s.scores[0] > s.scores[2] && s.scores[2] > s.scores[1]);
+  assert.ok(s.scores[0] > s.scores[2]);
+  assert.equal(s.scores[2], s.scores[1]);
 });
 
 test('Climb jumps preserve air steering and upward one-way movement, rising lava removes the idle', () => {

@@ -1,5 +1,5 @@
 import { Volcanic, paint, type MiniContext, clamp } from './base';
-import { Furnace, seconds, VISIBLE } from '../sim/furnace';
+import { Furnace, seconds, VISIBLE, TOP_UP_COST } from '../sim/furnace';
 import {
   Batch,
   Skin,
@@ -111,7 +111,8 @@ export class FurnaceView extends Volcanic<Furnace> {
     const t = s.time,
       span = s.active.length * 3.92 + 1.09;
     const reveal = !!s.reveal;
-    this.cameraTo(v(0, 5.1, 13.47), v(0, 1.28, 0.41), span, Math.max(6.47, span / 1.83), t);
+    if (this.splitRows(s, 3.92, 6.68)) this.cameraTo(v(0, 9.12, 20.43), v(0, 4.19, 0.27), 9.45, 20.39, t);
+    else this.cameraTo(v(0, 5.1, 13.47), v(0, 1.28, 0.41), span, Math.max(6.47, span / 1.83), t);
     if (this.waiting !== s.round) {
       this.waiting = s.round;
       this.heardAt.fill(-1);
@@ -125,34 +126,36 @@ export class FurnaceView extends Volcanic<Furnace> {
       const local = this.slots.get(i),
         show = !!local && this.panels.length === 1;
       const valid = p.start && p.stop;
-      const timer = show && !reveal ? s.ownTimer(i) : p;
-      const active = show ? !!timer.start : true;
-      const x = p.x + 0.51;
-      const success = valid && p.reward >= 509;
+      const timer = show && !reveal ? s.ownTimer(i) : { ...p, again: 0, end: 0 };
+      const active = show && !reveal ? !!timer.start && (!timer.stop || (!!timer.again && !timer.end)) : true;
+      const y = this.shifts[i].y,
+        mid = p.x + this.shifts[i].x;
+      const x = mid + 0.51;
+      const success = valid && p.reward + (p.twice ? TOP_UP_COST : 0) >= 509;
       const u = reveal ? clamp((s.frame - s.reveal) / 24) : 0;
-      m.position.x = p.x;
+      m.position.set(mid, y, 0);
       const z = active ? 0.06 + 0.91 * u : 0.97;
       const tint = reveal ? (success ? 0xffb82c : 0x776275) : active ? 0xff4c0d : 0xb6aebb;
-      this.bars.at(x, 1.06, z, 1, 0, 0, 0, tint);
-      a.position(p.x - 0.71, 0.114, 0.72, 0.47, 1.19);
+      this.bars.at(x, y + 1.06, z, 1, 0, 0, 0, tint);
+      a.position(mid - 0.71, y + 0.114, 0.72, 0.47, 1.19);
       const gesture = reveal ? (success ? 'cheer' : 'sad') : active ? 'item' : 'idle';
       a.setAction(gesture, t);
       if (!reveal) a.label(this.labels, 1.94);
       else
         this.signs.add(
-          p.x - 0.56,
-          2.79,
+          mid - 0.56,
+          y + 2.79,
           0.74,
-          valid ? seconds(p.measured) + '秒' : '時間切れ',
+          valid ? (p.twice ? '合計 ' : '') + seconds(p.measured) + '秒' : '時間切れ',
           success ? 'nice' : 'alert',
         );
-      fire(this.spray, x, 1.02, -0.75, 1.34, t * 0.76);
+      fire(this.spray, x, y + 1.02, -0.75, 1.34, t * 0.76);
       for (const side of [-1, 1]) {
         for (let j = 0; j < 6; j++) {
           const k = (t * 0.42 + j * 0.618) % 1;
           this.spray.add(
             x + side * 0.86 + 0.13 * Math.sin(j + 4 * k),
-            4.59 + 1.83 * k,
+            y + 4.59 + 1.83 * k,
             -1.51,
             0.56 + k,
             0.61 + k,
@@ -162,8 +165,8 @@ export class FurnaceView extends Volcanic<Furnace> {
         }
       }
       if (active) {
-        this.spray.add(x, 1.27, z, 0.94, 1.18, reveal && success ? 0xfef168 : 0xff4405, 0.89);
-        this.spray.add(x, 1.24, z + 0.41, 1.07, 0.51, 0xff7806, 0.53);
+        this.spray.add(x, y + 1.27, z, 0.94, 1.18, reveal && success ? 0xfef168 : 0xff4405, 0.89);
+        this.spray.add(x, y + 1.24, z + 0.41, 1.07, 0.51, 0xff7806, 0.53);
       }
       if (local) {
         const elapsed = timer.start ? (timer.stop || s.frame) - timer.start : 0,
@@ -175,13 +178,16 @@ export class FurnaceView extends Volcanic<Furnace> {
             '+' + p.reward + '点',
             success ? 'gold' : '',
           );
-        } else if (!show) local.info('目標', (s.target / 60).toFixed(1) + '秒', 'gold');
-        else if (timer.stop) local.info('冷却中', '結果を待とう', 'nice');
+        } else if (!show) local.info('合計' + (s.target / 60).toFixed(1) + '秒', '2回まで', 'gold');
+        else if (timer.end) local.info('完了', '結果を待とう', 'nice');
+        else if (timer.again) local.info('追加加熱', '離すと完了', 'alert');
+        else if (timer.stop) local.info('もう1回可', '追加は−' + TOP_UP_COST + '点', 'nice');
         else if (timer.start) local.info('加熱中', time, 'alert');
         else local.info('長押し', (s.target / 60).toFixed(1) + '秒', 'gold');
-        if (this.heardAt[i] !== timer.start && timer.start && show && !reveal) {
+        const lit = timer.again || timer.start;
+        if (this.heardAt[i] !== lit && lit && show && !reveal) {
           this.sound('click', t, 0.66);
-          this.heardAt[i] = timer.start;
+          this.heardAt[i] = lit;
         }
       }
     }

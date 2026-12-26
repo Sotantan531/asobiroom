@@ -34,6 +34,9 @@ async function audit(id: number, seed: number, aspect: number, active: number[])
   while (!sim.done) {
     view.update(sim, 4 / 60);
     updates++;
+    // A forgotten label-pool flush duplicates the previous frame's world tags.
+    if (overlay.querySelectorAll('.ve-tag').length > 16)
+      throw Error('World tag pool grew beyond its capacity in ' + id);
     for (const [i, a] of view.actors.entries()) {
       if (!active.includes(i) && a.model.visible) throw Error('Non-player appeared at seat ' + i);
       if (!a.model.visible) continue;

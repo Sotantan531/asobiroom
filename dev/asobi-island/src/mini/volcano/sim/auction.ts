@@ -31,6 +31,8 @@ export class Auction extends Volcano {
   since = 0;
   winner = -1;
   price = 0;
+  bundle: number[] = [];
+  readonly advertised: number[] = [];
   #sealed = seats.map(empty);
   #plans = seats.map(() => ({ round: -1, desired: 0, ready: 0, stride: 0 }));
   get index() {
@@ -38,6 +40,12 @@ export class Auction extends Volcano {
   }
   get jewel() {
     return lots[this.index];
+  }
+  get value() {
+    return this.bundle.reduce((n, j) => n + lots[j].value, this.jewel.value);
+  }
+  get rollover() {
+    return this.revealed && this.price > 0 && this.winner < 0 && this.round + 1 < lots.length;
   }
   get age() {
     return this.frame - this.since;
@@ -54,7 +62,7 @@ export class Auction extends Volcano {
   private strategy(i: number, level: number, r: () => number) {
     const p = this.people[i];
     if (!p.wallet) return 0;
-    const v = this.jewel.value;
+    const v = this.value;
     const future = this.orderOfSale.slice(this.round + 1);
     const total = v + future.reduce((s, j) => s + lots[j].value, 0);
     const available = p.wallet,
@@ -75,7 +83,7 @@ export class Auction extends Volcano {
     // purses. No opponent's current input, CPU plan or lock time is consulted.
     const offers = opponents.map((o) => {
       const prior = this.orderOfSale.slice(0, this.round);
-      const ratio = prior.reduce((sum, j, k) => sum + (o.bids[k] * 105) / lots[j].value, 0);
+      const ratio = prior.reduce((sum, _j, k) => sum + (o.bids[k] * 105) / this.advertised[k], 0);
       const style = clamp((2 + ratio) / (2 + prior.length), 0.62, 1.31);
       const mean = ((o.wallet * v) / total) * style;
       return { wallet: o.wallet, mean: mean + error(r) * risk };
@@ -85,7 +93,8 @@ export class Auction extends Volcano {
       for (const o of offers) {
         if (o.wallet >= b) win *= 1 / (1 + Math.exp((o.mean + 0.5 - b) * 1.29));
       }
-      const expected = win * (v - b * opportunity) + error(r) * risk * 4;
+      const carry = this.bundle.length && b >= base ? Math.min(0.26, this.bundle.length * 0.13) : 0;
+      const expected = win * (v * (1 + carry) - b * opportunity) + error(r) * risk * 4;
       if (expected > value) {
         value = expected;
         best = b;
@@ -117,6 +126,7 @@ export class Auction extends Volcano {
     return axis(Math.sign(distance) * (Math.abs(distance) * 2 > this.people[i].wallet + 1 ? -1 : 1));
   }
   private resolve() {
+    this.advertised.push(this.value);
     const bids = this.#sealed.map((s) => (s.confirmed ? s.amount : 0));
     this.price = Math.max(...bids);
     const top = this.active.filter((i) => bids[i] === this.price);
@@ -126,7 +136,7 @@ export class Auction extends Volcano {
       p.bids.push(bids[i]);
       if (i === this.winner) {
         p.wallet -= this.price;
-        p.score += this.jewel.value;
+        p.score += this.value;
         p.won++;
       }
     }
@@ -147,6 +157,9 @@ export class Auction extends Volcano {
     }
     if (this.age >= BID + PUBLIC) {
       if (this.round === lots.length - 1) return true;
+      // Only a *positive confirmed* top tie carries the unsold bundle.
+      // Apply the change on the public boundary after all bids are visible.
+      this.bundle = this.rollover ? [...this.bundle, this.index] : [];
       this.round++;
       this.since = this.frame;
       this.winner = -1;

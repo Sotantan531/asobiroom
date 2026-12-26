@@ -8,6 +8,7 @@ export const DROP = 3.38,
   LAYERS = 3;
 export const deckY = (deck: number) => (deck === 0 ? 0 : -DROP * deck);
 export const death = deckY(LAYERS) + 0.54;
+export const ROW_DELAY = 47;
 const span = 2 * N + 1;
 const grid = new Int16Array(span * span).fill(-1);
 export const lattice: Array<{ q: number; r: number; x: number; z: number; ring: number }> = [];
@@ -18,6 +19,7 @@ for (let r = -N; r <= N; r++)
     grid[q + N + (r + N) * span] = lattice.length;
     lattice.push({ q, r, x: PITCH * (q + r * 0.5), z: SIZE * 1.5 * r, ring });
   }
+const rows = Array.from({ length: span }, (_, r) => lattice.flatMap((c, i) => (c.r === r - N ? [i] : [])));
 const neighbors = lattice.map((a, j) =>
   lattice.flatMap((b, k) => (j !== k && Math.hypot(a.x - b.x, a.z - b.z) < PITCH * 1.02 ? [k] : [])),
 );
@@ -50,6 +52,8 @@ class Runner extends Body {
   land = 0;
   steps = 0;
   last = -1;
+  switches = 0;
+  triggered = -100;
   constructor(x: number, z: number) {
     super(x, z, Math.atan2(-x, -z));
   }
@@ -66,6 +70,8 @@ export class Honeycomb extends Volcano {
       // A visible final tide eats the outer rings from top deck to bottom.
       until: 60 * (11 + d * 9) + (N - o.ring) * 78,
       pressed: 0,
+      switch: false,
+      blast: 0,
     })),
   );
   readonly people = seats.map((i) => {
@@ -74,6 +80,35 @@ export class Honeycomb extends Volcano {
     return new Runner(start.x, start.z);
   });
   private readonly brains = seats.map(() => ({ to: -1, deck: -1, updateAt: 0, jump: false }));
+  constructor(seed: number, active?: readonly number[]) {
+    super(seed, active);
+    // Four independent rows with a pressure plate, never under a spawn.
+    const spawn = this.active.map((i) => cell(this.people[i].x, this.people[i].z));
+    for (const floor of this.cracks) {
+      for (const range of [[-3, -2], [-1, 0], [1], [2, 3]]) {
+        const r = range[Math.floor(this.random() * range.length)];
+        const options = rows[r + N].filter((j) => !spawn.includes(j) && lattice[j].ring < N);
+        const chosen = options[Math.floor(this.random() * options.length)];
+        if (chosen !== undefined) floor[chosen].switch = true;
+      }
+    }
+  }
+  private trigger(i: number, id: number) {
+    const p = this.people[i];
+    p.switches++;
+    p.triggered = this.frame;
+    // The blast travels upwards through the matching row, never down.
+    // A fallen player can still split a rival's apparently safe upper deck.
+    for (let d = p.deck; d >= 0; d--) {
+      for (const j of rows[lattice[id].r + N]) {
+        const mark = this.cracks[d][j];
+        if (mark.until <= this.frame) continue;
+        mark.until = Math.min(mark.until, this.frame + ROW_DELAY);
+        if (!mark.blast) mark.blast = this.frame;
+      }
+    }
+    this.fx('warn', i, p.x, p.z, p.y);
+  }
   private heading() {
     return ((this.seed % 12) * Math.PI) / 6;
   }
@@ -118,15 +153,22 @@ export class Honeycomb extends Volcano {
           here < 0 || d > PITCH * 1.23 || this.remaining(deck, cell(p.x + dx * 0.55, p.z + dz * 0.55)) < 15;
         const leap = (skip || jump || desperate) && grounded;
         if (stale < (leap ? 39 : 8 + d * 14)) continue;
+        const plate = this.cracks[deck][n];
+        const switchOn = plate.switch && !plate.blast && !plate.pressed;
         let exits = 0;
-        for (const k of neighbors[n]) if (this.remaining(deck, k) > 54) exits++;
+        for (const k of neighbors[n]) {
+          if (switchOn && lattice[k].r === c.r) continue;
+          if (this.remaining(deck, k) > 54) exits++;
+        }
         let value = skill * (exits * 0.91 - c.ring * 0.42 + Math.min(1, stale / 165) * 1.79);
         if (leap) value += d * 0.6;
         else value -= d * 0.18;
         for (const j of this.active) {
           if (j === i) continue;
           const q = this.people[j];
-          if (q.lost || q.level !== deck) continue;
+          if (q.lost) continue;
+          if (switchOn && q.level <= deck && Math.abs(c.z - q.z - q.vz * 0.53) < 1.13) value += 5.51 * skill;
+          if (q.level !== deck) continue;
           const gap = Math.hypot(c.x - q.x - q.vx * 0.28, c.z - q.z - q.vz * 0.28);
           if (gap < 1.83) value -= (1.83 - gap) * skill * 2.38;
         }
@@ -239,6 +281,7 @@ export class Honeycomb extends Volcano {
       if (!p.grounded) continue;
       const mark = this.cracks[p.deck][id];
       if (!mark.pressed) {
+        if (mark.switch && !mark.blast) this.trigger(i, id);
         mark.pressed = this.frame;
         mark.until = Math.min(mark.until, this.frame + Math.round(39 - 15 * clamp(this.time / 31)));
       }

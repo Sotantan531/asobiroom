@@ -3,8 +3,17 @@ import { Body, Volcano, DT, axis, circle, clamp, idle, seats, separate, turn } f
 export const FIELD = 5;
 export const DASH = 105;
 export const MARGIN = 0.24;
+export const COOL_START = 19,
+  COOL_SPAN = 65,
+  CORE = 0.9;
+export function healing(rock: Meteor, frame: number) {
+  const age = frame - rock.impact - COOL_START;
+  return rock.spring && !rock.taken && age >= 0 && age < COOL_SPAN ? 1 - age / COOL_SPAN : 0;
+}
 export interface Meteor {
   id: number;
+  spring?: boolean;
+  taken?: boolean;
   x: number;
   z: number;
   radius: number;
@@ -19,6 +28,9 @@ export class Dodger extends Body {
   near = 0;
   style = 0;
   last = -100;
+  healed = -100;
+  recoveries = 0;
+  rushFrame = -100;
 }
 export class Shower extends Volcano {
   readonly duration = 30;
@@ -47,7 +59,7 @@ export class Shower extends Volcano {
     this.rocks.push(rock);
   }
   protected prepare() {
-    while (this.rocks.length && this.rocks[0].impact < this.frame - 38) this.rocks.shift();
+    while (this.rocks.length && this.rocks[0].impact < this.frame - COOL_START - COOL_SPAN) this.rocks.shift();
     if (this.frame < this.next || this.frame > (this.duration - 1.44) * 60) return;
     const live = this.alive,
       t = this.time / this.duration;
@@ -71,6 +83,7 @@ export class Shower extends Volcano {
       const d = this.random() ** 0.72 * (FIELD - 0.33);
       this.add(Math.cos(angle) * d, Math.sin(angle) * d, 1.15 + t * 0.51, lead + 12 + n * 3);
     }
+    if (wave % 3 === 1) this.rocks[this.rocks.length - 1].spring = true;
     this.fx('warn', -1, 0, 0);
     this.next += Math.floor(70 - 36 * t);
   }
@@ -129,6 +142,31 @@ export class Shower extends Volcano {
       q = this.intent[i];
     if (p.lost || p.stun || p.dash) return idle;
     if (this.frame >= q.next) {
+      if (p.hp < 3 && !p.cool) {
+        // A dash to a cooling crater is useful only if the next wave
+        // won't hit the far end of the same dash.
+        for (const b of this.rocks) {
+          if (!healing(b, this.frame)) continue;
+          const dx = b.x - p.x,
+            dz = b.z - p.z,
+            d = Math.hypot(dx, dz);
+          if (d > 3.08 || d < 0.12 || r() > [0.11, 0.41, 0.73, 0.91][level]) continue;
+          const endX = p.x + (dx * 2.35) / d,
+            endZ = p.z + (dz * 2.35) / d;
+          if (
+            this.rocks.some(
+              (q) =>
+                q.impact > this.frame &&
+                q.impact < this.frame + 11 + level * 6 &&
+                Math.hypot(q.x - endX, q.z - endZ) < q.radius + MARGIN &&
+                !p.shield,
+            )
+          )
+            continue;
+          q.next = this.frame + 12;
+          return axis(dx / d, dz / d, true);
+        }
+      }
       if (level === 3) return this.forecast(i);
       q.next = this.frame + Math.round([22, 17, 14, 7][level] * (0.74 + r() * 0.55));
       let best = -1e6,
@@ -187,6 +225,7 @@ export class Shower extends Volcano {
       }
       if (k.tap && !p.cool) {
         p.rush(k, 12.9, 11, DASH);
+        p.rushFrame = this.frame;
         this.fx('charge', i, p.x, p.z, 0.34);
       }
       if (p.dash) {
@@ -223,6 +262,31 @@ export class Shower extends Volcano {
           p.lost = this.frame;
           this.fx('caught', i, p.x, p.z, 1);
         } else this.fx('push', i, p.x, p.z, 0.79);
+      }
+    }
+    for (const b of this.rocks) {
+      if (!healing(b, this.frame)) continue;
+      // Resolve simultaneous entries by distance to the core, then by the
+      // preassigned drawing order. Only one heart can be taken per dash.
+      let winner = -1,
+        best = CORE;
+      for (const i of this.active) {
+        const p = this.people[i];
+        if (p.lost || p.stun || p.hp >= 3 || p.healed >= p.rushFrame || this.frame - p.rushFrame >= 11)
+          continue;
+        const d = Math.hypot(p.x - b.x, p.z - b.z);
+        if (d < best || (d === best && winner >= 0 && this.initiative[i] < this.initiative[winner])) {
+          winner = i;
+          best = d;
+        }
+      }
+      if (winner >= 0) {
+        const p = this.people[winner];
+        b.taken = true;
+        p.hp++;
+        p.healed = this.frame;
+        p.recoveries++;
+        this.fx('coin', winner, p.x, p.z, 0.74);
       }
     }
     return this.alive.length <= 1;

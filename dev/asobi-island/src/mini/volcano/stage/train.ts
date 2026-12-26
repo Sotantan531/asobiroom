@@ -35,6 +35,7 @@ export class TrainView extends Volcanic<Train> {
   private teams;
   private heads;
   private waiting;
+  private loose;
   private melt;
   private alert;
   private colors;
@@ -45,6 +46,7 @@ export class TrainView extends Volcanic<Train> {
     this.teams = paint.map((c) => new Copies(this, cargo(c), W * H, false));
     this.heads = paint.map((c) => wagon(c).mesh(this.root, this.material));
     this.waiting = new Copies(this, cargo(0xffec85), 8, false);
+    this.loose = new Copies(this, cargo(0x40f4ff), W * H, false);
     const lava = new Batch();
     lava.box(v(), 0.963, 0.107, 0.96, 0xff4503, Skin.Melt, 0.031);
     this.melt = new Copies(this, lava, 12, false);
@@ -58,13 +60,24 @@ export class TrainView extends Volcanic<Train> {
       shared = this.panels.length > 1;
     this.cameraTo(v(0, 24.31, 9.86), v(0, 0, shared ? 1.42 : 0.64), 17.6, shared ? 18.41 : 15.53, t);
     this.waiting.clear();
+    this.loose.clear();
     this.melt.clear();
     this.alert.clear();
     this.colors.clear();
     for (const n of s.carts) {
       this.waiting.at(X(n), 0.074 + 0.042 * Math.cos(t * 5 + n), Z(n), 0.38, Math.sin(t * 2.66 + n) * 0.21);
       this.spray.add(X(n), 0.78, Z(n), 0.41, 0.57, 0xffed3e, 0.76, 3, t + n);
-      this.spray.add(X(n), 0.33, Z(n), 1.36, 1.36, 0x39ffe8, 0.92, 2, t + n);
+      this.spray.add(X(n), 0.33, Z(n), 1.36, 1.36, 0xffc427, 0.92, 2, t + n);
+    }
+    let recovery = false;
+    for (const [n, car] of s.loose) {
+      const left = car.until - s.frame;
+      if (left > 154) recovery = true;
+      const fade = left < 52 ? 0.5 + 0.44 * Math.sin(24 * t) : 1;
+      this.loose.at(X(n), 0.085 + 0.12 * Math.sin(t * 5 + n), Z(n), 0.388, t * 1.03);
+      this.spray.add(X(n), 0.69, Z(n), 0.48, 0.61, 0x8effff, fade, 3, t + n);
+      this.spray.add(X(n), 0.23, Z(n), 1.41, 1.41, 0x3bdcff, fade, 2, t + n);
+      this.spray.add(X(n), 0.25, Z(n), 1.54, 1.54, 0x3bdcff, fade * 0.43);
     }
     for (const [n, h] of s.hot) {
       const left = h.at - s.frame;
@@ -96,7 +109,7 @@ export class TrainView extends Volcanic<Train> {
       this.colors.at(X(p.head), 0.034, Z(p.head), 1, 0, 0, 0, paint[i]);
       a.position(x, 0.264, z, yaw, 0.71, 0.02);
       a.setAction('ride', t);
-      a.label(this.labels, 1.86);
+      a.label(this.labels, 1.86, s.frame - p.hooked < 29 ? '回収！' : '');
       for (const [k, n] of p.tail.entries()) {
         const old = p.before[k] ?? n;
         const tx = X(old) + (X(n) - X(old)) * blend,
@@ -104,7 +117,13 @@ export class TrainView extends Volcanic<Train> {
         team.at(tx, 0.061, tz, 0.389);
         this.colors.at(X(n), 0.03, Z(n), 0.86, 0, 0, 0, paint[i]);
       }
-      slot?.info(p.tail.length + '両', '最長 ' + p.best + '両', p.period === 8 ? 'gold' : '').gauge();
+      slot
+        ?.info(
+          p.tail.length + '両',
+          recovery ? '青を回収！' : '最長 ' + p.best + '両',
+          recovery || s.frame - p.hooked < 29 ? 'nice' : p.period === 8 ? 'gold' : '',
+        )
+        .gauge();
     }
     this.burst(s);
   }

@@ -2,6 +2,8 @@ import { Body, Volcano, axis, circle, clamp, idle, seats, separate, steer, turn 
 export const PIT = 5.17;
 export const REACH = 1.98;
 export const SPRINT = 113;
+export const FLINT = 0.86,
+  FUSE_TIME = 144;
 export const posts = [
   { x: -2.44, z: 0.09 },
   { x: 2.44, z: -0.09 },
@@ -24,6 +26,17 @@ export class Fuse extends Volcano {
   end = this.times[0];
   round = 0;
   start = 0;
+  lit = -100;
+  detonator = -1;
+  get armed() {
+    const delay = this.active.length === 2 ? 243 : 67;
+    return (
+      this.owner >= 0 &&
+      this.frame - this.start >= delay &&
+      this.lit < this.start &&
+      this.remaining > FUSE_TIME + 41
+    );
+  }
   get remaining() {
     return Math.max(0, this.end - this.frame);
   }
@@ -92,7 +105,15 @@ export class Fuse extends Volcano {
       const plan = 0.08 + 0.064 * level;
       const x = dest.x + dest.vx * plan,
         z = dest.z + dest.vz * plan;
-      const aim = Math.atan2(x - p.x, z - p.z);
+      // Only detour through the fuse if the chase can still be completed.
+      const detour =
+        own &&
+        this.armed &&
+        Math.hypot(x, z) < 4.39 &&
+        p.x * x + p.z * z < 0 &&
+        this.clear(p.x, p.z, 0, 0) &&
+        r() < [0.1, 0.49, 0.77, 0.97][level];
+      const aim = detour ? Math.atan2(-p.x, -p.z) : Math.atan2(x - p.x, z - p.z);
       const d = Math.hypot(x - p.x, z - p.z);
       let merit = -1e9;
       const count = level < 2 ? 10 : 16;
@@ -104,6 +125,8 @@ export class Fuse extends Volcano {
           zz = p.z + dz * 1.43;
         const dist = Math.hypot(xx - x, zz - z);
         let val = own ? -dist * 1.61 : dist;
+        if (detour) val -= Math.hypot(xx, zz) * 2.6;
+        if (!own && this.armed) val -= Math.max(0, 2.64 - Math.hypot(xx, zz)) * (0.63 + 0.38 * level);
         val -= Math.max(0, Math.hypot(xx, zz) - PIT) * (own ? 1.8 : 4.7);
         if (!own) val -= Math.hypot(xx, zz) * 0.18;
         for (const o of posts) {
@@ -157,6 +180,12 @@ export class Fuse extends Volcano {
     const i = this.owner,
       p = this.people[i];
     p.carried++;
+    if (this.armed && p.radius <= FLINT) {
+      this.end = this.frame + FUSE_TIME;
+      this.lit = this.frame;
+      this.detonator = i;
+      this.fx('boost', i, 0, 0, 0.61);
+    }
     if (this.keys[i].tap && !this.locked) {
       const target = this.target(i);
       p.attempt = this.frame;

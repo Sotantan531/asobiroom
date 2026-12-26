@@ -2,6 +2,7 @@ import { Volcano, seats, action, axis, idle } from './base';
 
 export const DIALS = 3;
 export const OPEN = 68;
+export const KEY_POINTS = [126, 234, 438];
 export const DETENT = 8;
 export const rings = ['外', '中', '内'];
 export interface Lock {
@@ -54,6 +55,11 @@ export class Dials extends Volcano {
     clear: 0,
     finished: 0,
     turns: 0,
+    spins: 0,
+    keys: 0,
+    gold: 0,
+    prize: 0,
+    chance: true,
     choice: 0,
     last: 0,
     ready: 0,
@@ -73,9 +79,12 @@ export class Dials extends Volcano {
     if (p.clear || this.frame < this.next[i] || this.frame < p.ready) return idle;
     const w = this.lock(i);
     const goal = p.index.findIndex((n) => correct(n, w.size) !== 0);
-    const mistake = r() < [0.28, 0.157, 0.078, 0.028][level];
+    // A short pause to check the direction can be worth more than speed,
+    // especially when a difficult golden key can erase a rival's lead.
+    const deliberate = p.chance && r() < [0.12, 0.27, 0.49, 0.73][level] + p.trial * 0.073;
+    const mistake = r() < [0.28, 0.157, 0.078, 0.028][level] * (deliberate ? 0.42 : 1);
     const d = p.choice - goal;
-    const reaction = [38, 32, 25, 21][level];
+    const reaction = [38, 32, 25, 21][level] + (deliberate ? 6 : 0);
     this.next[i] = this.frame + Math.round((d ? 0.76 : 1) * reaction * (0.67 + r() * 0.72));
     if (d && !mistake) return axis(-Math.sign(d));
     const step = correct(p.index[p.choice], w.size);
@@ -90,13 +99,20 @@ export class Dials extends Volcano {
     p.index[joint] += by;
     if (joint + 1 < w.count) p.index[joint + 1] += w.signs[joint] * by;
     p.turns++;
+    p.spins++;
     p.last = this.frame;
     p.ready = this.frame + DETENT;
     const left = count(solve(w, p.index));
+    p.chance = p.spins + left === w.minimum;
     p.best = Math.max(p.best, Math.max(0, w.minimum - left));
     this.fx('guard', i, 0, 0);
     if (!left) {
       p.solved++;
+      if (p.chance) {
+        p.keys++;
+        p.prize = KEY_POINTS[p.trial];
+        p.gold += p.prize;
+      }
       p.clear = this.frame;
       if (p.solved === DIALS) p.finished = this.frame;
     }
@@ -111,6 +127,8 @@ export class Dials extends Volcano {
         if (this.frame - p.clear >= OPEN && !p.finished) {
           p.trial++;
           p.clear = 0;
+          p.chance = true;
+          p.spins = p.prize = 0;
           p.choice = p.queue = p.best = p.down = p.last = 0;
           p.index = this.lock(i).start.slice();
           this.next[i] = this.frame + 46;
@@ -139,8 +157,8 @@ export class Dials extends Volcano {
       ? Math.max(0, this.duration * 60 - p.finished)
       : p.clear
         ? 0
-        : Math.floor((870 * p.best) / this.lock(i).minimum);
-    return 1000 * p.solved + extra;
+        : Math.floor((780 * p.best) / this.lock(i).minimum);
+    return 1200 * p.solved + extra + p.gold;
   }
   protected tiebreak(a: number, b: number) {
     const p = this.people[a],
@@ -149,6 +167,6 @@ export class Dials extends Volcano {
   }
   protected status(i: number) {
     const p = this.people[i];
-    return p.finished ? '開門！' : '第 ' + (1 + p.trial) + ' の扉　' + p.turns + '手';
+    return p.finished ? '開門！ 金の鍵 ' + p.keys + '個' : '第 ' + (1 + p.trial) + ' の扉　' + p.spins + '手';
   }
 }

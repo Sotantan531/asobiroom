@@ -5,6 +5,36 @@ export const AIM_LIMIT = 273;
 export const DRAG = 4.64;
 export const SIDE = 4.71;
 export const IRON_ROUNDS = 4;
+export const WALL_RESTITUTION = 0.89;
+export const HOUSE = 2.385;
+export const BANK_BONUS = 496;
+
+// At the side wall only the normal component is damped. Unfolding the
+// second leg gives the launch angle, and work against drag fixes its speed.
+export function bankLine(x: number, target: { x: number; z: number }) {
+  const side = Math.sign(x) || Math.sign(target.x) || 1;
+  const first = SIDE - side * x,
+    second = SIDE - side * target.x;
+  const tangent = (first + second / WALL_RESTITUTION) / (RELEASE - target.z);
+  const angle = Math.atan(tangent);
+  const after = Math.atan(WALL_RESTITUTION * tangent);
+  const speedRatio = Math.cos(angle) ** 2 + (WALL_RESTITUTION * Math.sin(angle)) ** 2;
+  const distance = first / Math.sin(angle) + second / Math.sin(after) / speedRatio;
+  return { angle: angle * side, speed: Math.sqrt(2 * DRAG * distance) };
+}
+// Distance here means the roll without a wall. It is used solely to draw a
+// prediction; other iron balls can change this at any time during the roll.
+export function predict(x: number, direction: number, distance: number) {
+  const vx = Math.sin(direction),
+    vz = -Math.cos(direction);
+  const wall = Math.sign(vx) * SIDE;
+  const leg = vx === 0 ? Infinity : (wall - x) / vx;
+  if (distance < leg) return { x: x + distance * vx, z: RELEASE + distance * vz, bank: false };
+  const rx = -WALL_RESTITUTION * vx;
+  const length = Math.hypot(rx, vz);
+  const next = (distance - leg) * length;
+  return { x: wall + next * rx, z: RELEASE + leg * vz + next * vz, bank: true };
+}
 const RATE = 0.91;
 export function force(frames: number) {
   const t = (frames % 134) / 67;
@@ -35,6 +65,9 @@ export class Rolling extends Volcano {
     distance: 15,
     best: 15,
     errors: 0,
+    banked: false,
+    bankAt: -100,
+    banks: 0,
   }));
   private plans = seats.map(() => ({ n: -1, start: 0, release: 0, angle: 0 }));
   phase: 'aim' | 'roll' | 'result' = 'aim';
@@ -68,6 +101,8 @@ export class Rolling extends Volcano {
       p.vz = 0;
       p.direction = -p.start * 0.047;
       p.reward = 0;
+      p.banked = false;
+      p.bankAt = -100;
       p.distance = 15;
     }
   }
@@ -84,11 +119,17 @@ export class Rolling extends Volcano {
       const dx = this.target.x - p.x + berth * p.start * 0.218;
       const dz = p.z - this.target.z + berth * (p.start * p.start - 5.15) * 0.127;
       q.angle = Math.atan2(dx, dz) + error(r) * [0.37, 0.19, 0.099, 0.037][level];
-      const needed = Math.sqrt(2 * DRAG * Math.hypot(dx, dz));
+      let needed = Math.sqrt(2 * DRAG * Math.hypot(dx, dz));
+      const bank = bankLine(p.start, this.target);
+      const comfortable = Math.abs(p.start) > 2 || this.active.length === 2;
+      if (bank.speed <= speed(1) + 0.12 && r() < (comfortable ? 1 : 0.73) * [0.04, 0.23, 0.49, 0.86][level]) {
+        q.angle = bank.angle + error(r) * [0.24, 0.109, 0.071, 0.027][level];
+        needed = bank.speed;
+      }
       const power = clamp(
         (needed - speed(0)) / (speed(1) - speed(0)) + error(r) * [0.32, 0.21, 0.097, 0.031][level],
         0.17,
-        0.94,
+        0.999,
       );
       q.release = q.start + Math.round(67 * power);
     }
@@ -145,7 +186,14 @@ export class Rolling extends Volcano {
         const p = this.people[i];
         if (Math.abs(p.x) > SIDE) {
           p.x = Math.sign(p.x) * SIDE;
-          if (p.vx * p.x > 0) p.vx *= -0.61;
+          if (p.vx * p.x > 0) {
+            if (Math.abs(p.vx) > 1.24) {
+              p.banked = true;
+              p.bankAt = this.frame;
+              this.fx('boost', i, p.x, p.z, 0.51);
+            }
+            p.vx *= -WALL_RESTITUTION;
+          }
         }
         if (p.z < -6.23 || p.z > RELEASE + 0.48) {
           if (p.z * p.vz > 0) p.vz *= -0.58;
@@ -165,6 +213,10 @@ export class Rolling extends Volcano {
           continue;
         }
         p.reward = Math.max(5, Math.round(1050 - 136 * p.distance));
+        if (p.banked && p.distance <= HOUSE) {
+          p.reward += BANK_BONUS;
+          p.banks++;
+        }
         p.best = Math.min(p.best, p.distance);
         p.errors += p.distance;
         p.score += p.reward;
@@ -178,7 +230,7 @@ export class Rolling extends Volcano {
         const p = this.people[i],
           k = this.keys[i];
         if (p.locked) continue;
-        p.direction = clamp(p.direction + k.x * RATE * DT, -0.83, 0.83);
+        p.direction = clamp(p.direction + k.x * RATE * DT, -1.08, 1.08);
         if (k.a) {
           p.hold++;
           p.power = force(p.hold);

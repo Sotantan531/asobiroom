@@ -28,6 +28,9 @@ const css = `
  .fi-shared .ve-panel{font-size:1em;gap:.25em;padding:.41em .49em .43em}
  .fi-shared .ve-panel .ve-gauge{min-width:2.15em;width:4.7em}
 }
+@container (aspect-ratio < 43/50){
+ .fi-layer .fi-shared{bottom:calc(18.7% + env(safe-area-inset-bottom,0px))}
+}
 `;
 const percent = (n: number) => (100 * clamp(n)).toFixed(2) + '%';
 export type Tone = '' | 'nice' | 'alert' | 'gold' | 'lost';

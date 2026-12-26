@@ -1,5 +1,5 @@
 import { Volcanic, Rings, paint, type MiniContext, clamp } from './base';
-import { Fuse, PIT, REACH, SPRINT, posts } from '../sim/bomb';
+import { Fuse, PIT, REACH, SPRINT, posts, FLINT } from '../sim/bomb';
 import {
   Batch,
   Skin,
@@ -102,23 +102,68 @@ function bomb() {
 export class FuseView extends Volcanic<Fuse> {
   private orb;
   private ring;
+  private flint;
   constructor(ctx: MiniContext) {
     super(ctx, 'pier', 10, true);
     this.labels.root.classList.add('volcano-pad');
     deck().mesh(this.root, this.material);
     this.orb = bomb().mesh(this.root, this.material);
-    this.ring = new Rings(this, 3);
+    this.ring = new Rings(this, 4);
+    const trigger = new Batch();
+    trigger.rod(v(0, 0.03), v(0, 0.092), FLINT, 0xbb0e03, Skin.Steel, 22);
+    trigger.ring(v(0, 0.11), FLINT - 0.08, 0.064, 0xffab11, Skin.Melt, 21);
+    // Three gold tongues around the ignition plate stand out from the
+    // red reach marker even when another player runs across the centre.
+    trigger.ring(v(0, 0.135), FLINT - 0.137, 0.031, 0xffec7a, Skin.Melt, 24);
+    for (let j = 0; j < 8; j++) {
+      const a = (tau * j) / 8;
+      trigger.tri(
+        polar(a, 0.86, 0.141),
+        polar(a - 0.119, 1.22, 0.06),
+        polar(a + 0.119, 1.22, 0.06),
+        0xffe025,
+        Skin.Melt,
+      );
+    }
+    trigger.tri(v(-0.473, 0.141, 0.29), v(-0.239, 0.141, -0.3), v(0.166, 0.141, 0.448), 0xff8b18, Skin.Melt);
+    trigger.tri(v(-0.268, 0.143, -0.58), v(0.025, 0.143, -0.146), v(-0.251, 0.143, 0.343), 0xffd535, Skin.Melt);
+    trigger.tri(v(-0.258, 0.147, 0.403), v(0.482, 0.147, 0.204), v(0.361, 0.147, -0.41), 0xffb411, Skin.Melt);
+    trigger.tri(v(0, 0.151, -0.298), v(-0.227, 0.151, 0.272), v(0.219, 0.151, 0.273), 0xfff3ae, Skin.Melt);
+    this.flint = trigger.mesh(this.root, this.material, false);
   }
   protected present(s: Fuse) {
     const t = s.time;
+    const crowded = this.panels.length > 1 && this.camera.aspect > 1.24;
     this.cameraTo(
       v(0.37 * Math.cos(t * 0.31), 10.45, 12.9),
-      v(0, 0.73, this.panels.length > 1 ? 0.77 : 0.41),
+      v(0, 0.73, crowded ? 1.28 : this.panels.length > 1 ? 0.77 : 0.41),
       14.31,
-      this.panels.length > 1 ? 12.13 : 11.52,
+      crowded ? 12.89 : this.panels.length > 1 ? 12.13 : 11.52,
       t,
     );
     this.ring.clear();
+    this.flint.visible = s.armed;
+    if (s.armed) {
+      this.ring.add(0, 0.153, 0, FLINT, 1, 0xff0802, 0.55 + 0.29 * Math.cos(t * 8));
+      fire(this.spray, 0, 0.21, 0, 1.14, t);
+      for (let j = 0; j < 7; j++) {
+        const a = t * 1.14 + (tau * j) / 7,
+          u = (t * 1.82 + j * 0.618) % 1;
+        const r = 0.74 * (1 - u * 0.34);
+        this.spray.add(
+          Math.cos(a) * r,
+          0.14 + u * 0.94,
+          Math.sin(a) * r,
+          0.089,
+          0.17,
+          0xffdf45,
+          1 - u * 0.6,
+          4,
+          Math.cos(a) * 0.31,
+        );
+      }
+    }
+    if (s.frame - s.lit < 27) this.spray.burst(v(0, 0.28, 0), (s.frame - s.lit) / 60, 1.43);
     const carrier = s.people[s.owner],
       victim = carrier ? s.target(s.owner) : -1;
     this.orb.visible = !!carrier;
@@ -178,7 +223,20 @@ export class FuseView extends Volcanic<Fuse> {
               ? p.stride / 3.4
               : undefined,
         );
-        if (!p.lost) a.label(this.labels, 1.94, hold ? '爆弾' : p.safe ? 'セーフ' : '');
+        if (!p.lost)
+          a.label(
+            this.labels,
+            1.94,
+            hold
+              ? s.frame - s.lit < 48
+                ? '点火！'
+                : s.remaining < 150
+                  ? (s.remaining / 60).toFixed(1) + '秒'
+                  : '爆弾'
+              : p.safe
+                ? 'セーフ'
+                : '',
+          );
         this.sprint(p, 0.02, t, i);
       }
       const slot = this.slots.get(i);
@@ -194,7 +252,9 @@ export class FuseView extends Volcanic<Fuse> {
           : carrier
             ? '逃げろ！'
             : '次の爆弾';
-        slot.info(cue, 'ダッシュ', hold ? (victim >= 0 ? 'gold' : 'alert') : '').gauge(1 - p.cool / SPRINT);
+        slot
+          .info(cue, hold && s.armed ? '中央で点火' : 'ダッシュ', hold ? (victim >= 0 ? 'gold' : 'alert') : '')
+          .gauge(1 - p.cool / SPRINT);
       }
     }
     for (const e of s.effects) {

@@ -1,5 +1,5 @@
 import { Volcanic, type MiniContext, paint } from './base';
-import { Rolling, RELEASE, SIDE, AIM_LIMIT, BALL } from '../sim/rolling';
+import { Rolling, RELEASE, SIDE, AIM_LIMIT, BALL, HOUSE, predict, speed, DRAG } from '../sim/rolling';
 import { Batch, Copies, Skin, v, tau, polar, brass, bronze, iron, copper, medallion } from './models';
 import { banner } from '../../feature/stage/sun';
 
@@ -20,7 +20,11 @@ function court() {
     const x = (SIDE + BALL + 0.26) * side;
     b.box(v(x, 0.21, 0.24), 0.51, 0.63, 14.43, 0x88340c, Skin.Wood, 0.073);
     b.box(v(x, 0.56, 0.24), 0.48, 0.13, 14.47, copper, Skin.Steel, 0.038);
-    b.box(v(x - side * 0.22, 0.22, 0.24), 0.12, 0.17, 14.47, 0xff7442, Skin.Melt, 0.023);
+    b.box(v(x - side * 0.22, 0.22, 0.24), 0.12, 0.17, 14.47, 0xffbd21, Skin.Melt, 0.023);
+    for (let j = -5; j <= 4; j++) {
+      b.seal(v(x, 0.649, j * 1.35), 0.23, 5, v(1, 0, 0), v(0, 0, -1), 0xffdc39);
+      b.box(v(x - side * 0.183, 0.647, j * 1.35), 0.094, 0.035, 0.91, 0xffd020, Skin.Melt);
+    }
     for (let i = 0; i < 11; i++) {
       const z = i * 1.31 - 6.33;
       b.box(v(x, 0.35, z), 0.61, 0.69, 0.16, brass, Skin.Steel, 0.05);
@@ -73,10 +77,10 @@ export class RollingView extends Volcanic<Rolling> {
     this.balls = this.actors.map((_, i) => ball(i).mesh(this.root, this.material));
     const mark = new Batch();
     mark.rod(v(0, -0.01), v(0, 0.011), 0.094, 0xffffff, Skin.Melt, 9);
-    this.lane = new Copies(this, mark, 95, false);
+    this.lane = new Copies(this, mark, 163, false);
     const halo = new Batch();
     halo.ring(v(), 0.567, 0.043, 0xffffff, Skin.Melt, 18);
-    this.halos = new Copies(this, halo, 4, false);
+    this.halos = new Copies(this, halo, 8, false);
   }
   protected present(s: Rolling) {
     const t = s.time;
@@ -105,21 +109,35 @@ export class RollingView extends Volcanic<Rolling> {
         1,
         shot ? s.elapsed / 60 : undefined,
       );
-      a.label(this.labels, 1.87, rest ? (p.launched ? '+' + p.reward : '未投') : p.locked && aim ? 'OK' : '');
+      a.label(
+        this.labels,
+        1.87,
+        rest
+          ? p.launched
+            ? (p.banked && p.distance <= HOUSE ? '壁 +' : '+') + p.reward
+            : '未投'
+          : p.locked && aim
+            ? 'OK'
+            : '',
+      );
       m.position.set(p.x, 0.066 + BALL, p.z);
       m.rotation.set(p.rollX, t * 0.14, p.rollZ);
       if (m.visible) this.halos.at(p.x, 0.081, p.z, 1, 0, 0, 0, paint[i]);
+      const pathLength = speed(p.power) ** 2 / (2 * DRAG);
+      const end = predict(p.start, p.direction, pathLength);
       if (aim) {
-        const dx = Math.sin(p.direction),
-          dz = -Math.cos(p.direction);
-        for (let j = 0; j < 18; j++) {
-          const d = 0.67 + j * 0.363;
-          const xx = p.x + dx * d,
-            zz = p.z + dz * d;
-          if (Math.abs(xx) > SIDE + 0.24) break;
-          const r = 0.54 + 0.43 * (j % 4 === 0 ? 1 : 0);
-          this.lane.at(xx, 0.093, zz, r, 0, 0, 0, paint[i]);
+        const local = this.slots.has(i);
+        const preview = local ? (p.hold ? pathLength : 13.86) : 2.73;
+        for (let j = 0; j < 39; j++) {
+          const d = 0.65 + j * 0.368;
+          if (d > preview) break;
+          const pos = predict(p.start, p.direction, d);
+          if (pos.z < -6.37) break;
+          const r = (local ? 0.64 : 0.37) + (j % 4 === 0 ? 0.39 : 0);
+          this.lane.at(pos.x, 0.093, pos.z, r, 0, 0, 0, pos.bank && j % 2 === 0 ? 0xffdf21 : paint[i]);
         }
+        if (local && p.hold && end.z >= -6.29)
+          this.halos.at(end.x, 0.099, end.z, 0.79, 0, 0, 0, end.bank ? 0xffd22c : paint[i]);
       } else if (s.phase === 'roll' && p.launched) {
         for (let j = 0; j < 7; j++) {
           const u = j / 6;
@@ -134,21 +152,40 @@ export class RollingView extends Volcanic<Rolling> {
           );
         }
       }
+      if (p.banked && m.visible) {
+        this.spray.add(p.x, 0.51, p.z, 1.51, 1.52, 0xffd314, 0.82, 2);
+        if (s.frame - p.bankAt < 24) this.spray.add(p.x, 0.86, p.z, 0.77, 0.81, 0xffcf09, 0.88, 3, t * 4);
+      }
       const panel = this.slots.get(i);
       if (!panel) continue;
       if (aim) {
         const left = Math.max(0, (AIM_LIMIT - s.elapsed) / 60);
-        const cue = p.locked ? '決定' : p.hold ? '強さ' : '長押し';
+        const cue = p.locked
+          ? end.bank
+            ? '壁狙い'
+            : '決定'
+          : p.hold
+            ? end.bank
+              ? '壁狙い'
+              : '強さ'
+            : '長押し';
         panel
           .info(
             cue,
             p.locked ? Math.round(p.power * 100) + '%' : left.toFixed(1) + '秒',
-            p.locked ? 'nice' : left < 1 ? 'alert' : '',
+            end.bank ? 'gold' : p.locked ? 'nice' : left < 1 ? 'alert' : '',
           )
           .gauge(p.power, '#ffae0c');
       } else {
         const dist = p.launched ? Math.round(p.distance * 100) + ' cm' : '未投';
-        panel.info(dist, rest ? '+' + p.reward + '点' : '転がし中', p.distance < 1.45 ? 'gold' : '').gauge();
+        const bank = p.banked && p.distance <= HOUSE;
+        panel
+          .info(
+            bank ? '壁成功！' : dist,
+            rest ? '+' + p.reward + '点' : p.banked ? '反射！' : '転がし中',
+            bank || p.distance < 1.45 ? 'gold' : '',
+          )
+          .gauge();
       }
     }
     this.burst(s);

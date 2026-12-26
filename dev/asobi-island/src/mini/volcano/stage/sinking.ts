@@ -153,14 +153,39 @@ export class SinkingView extends Volcanic<Sinking> {
         a.label(
           this.labels,
           1.93,
-          reveal ? (shared ? '' : p.reward ? '+' + p.reward : '！') : p.locked && s.air < 0 ? '決定' : '',
+          reveal
+            ? shared
+              ? ''
+              : p.reward
+                ? '+' + p.reward
+                : '！'
+            : p.locked && s.air < 0
+              ? p.early
+                ? '先読み'
+                : '決定'
+              : '',
         );
       }
       const panel = this.slots.get(i);
       if (!panel) continue;
-      if (select) {
+      if (select || clue) {
+        const help = p.choice < 0 && s.frame - p.warn < 22;
         panel
-          .info(p.locked ? '決定' : '選ぶ')
+          .info(
+            p.locked
+              ? p.early
+                ? '早決め'
+                : '決定'
+              : help
+                ? '左右で'
+                : clue
+                  ? s.earlyWindow
+                    ? '先読み'
+                    : '観察'
+                  : '選ぶ',
+            '',
+            help ? 'alert' : clue ? 'gold' : '',
+          )
           .gauge()
           .choices(
             w.clues.map((_c, n) => String(n + 1)),
@@ -186,8 +211,16 @@ export class SinkingView extends Volcanic<Sinking> {
           .choices([], -1);
       }
     }
-    const alert = select ? '安全な岩へジャンプ！' : s.phase === 'steam' ? 'どの岩だった？' : '';
-    this.labels.alert(alert, clamp(-s.air / CHOICE));
+    const alert = clue
+      ? s.earlyWindow
+        ? '先読みで +135点！'
+        : 'ヒビを見て！'
+      : select
+        ? '左右で選んでジャンプ！'
+        : s.phase === 'steam'
+          ? 'どの岩だった？'
+          : '';
+    this.labels.alert(alert, clue ? clamp(1 - (s.age - 18) / w.show) : clamp(-s.air / CHOICE));
     this.glyphs.flush();
     this.burst(s);
   }

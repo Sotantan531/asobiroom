@@ -6,6 +6,7 @@ export const row = (n: number) => Math.floor(n / W),
   col = (n: number) => n % W;
 export const X = (n: number) => col(n) - (W - 1) / 2,
   Z = (n: number) => row(n) - (H - 1) / 2;
+export const LOOSE_TIME = 238;
 const dirs = [1, W, -1, -W];
 const distance = (a: number, b: number) => Math.abs(row(a) - row(b)) + Math.abs(col(a) - col(b));
 const adjacent = (a: number, b: number) => b >= 0 && b < W * H && distance(a, b) === 1;
@@ -30,6 +31,8 @@ export class Train extends Volcano {
       before: [] as number[],
       best: 0,
       total: 0,
+      salvaged: 0,
+      hooked: -200,
       crash: 0,
       back: 0,
       ticks: 14,
@@ -37,6 +40,7 @@ export class Train extends Volcano {
     };
   });
   readonly carts = new Set<number>();
+  readonly loose = new Map<number, { owner: number; until: number }>();
   readonly hot = new Map<number, Heat>();
   private readonly plan = seats.map(() => ({ beat: -1, dir: 1, turbo: false }));
   constructor(seed: number, active?: readonly number[]) {
@@ -53,7 +57,7 @@ export class Train extends Volcano {
     const j = Math.floor(this.random() * W * H);
     for (let k = 0; k < W * H; k++) {
       const n = (k * 17 + j) % (W * H);
-      if (!this.carts.has(n) && !this.hot.has(n) && !this.blocked(n)) return n;
+      if (!this.carts.has(n) && !this.loose.has(n) && !this.hot.has(n) && !this.blocked(n)) return n;
     }
     return -1;
   }
@@ -81,7 +85,12 @@ export class Train extends Volcano {
         if (hazard && r() > [0.11, 0.046, 0.012, 0.001][level]) value -= 120;
         let closest = 80;
         for (const c of this.carts) closest = Math.min(closest, distance(n, c));
+        for (const [cell, car] of this.loose) {
+          const d = distance(n, cell);
+          if (d * 10 + p.ticks < car.until - this.frame) closest = Math.min(closest, d - level * 0.29);
+        }
         value -= closest;
+        if (this.loose.has(n)) value += 2.38 + level * 0.21;
         if (this.carts.has(n)) value += 2.26;
         if (level > 0) {
           let exits = 0;
@@ -106,12 +115,19 @@ export class Train extends Volcano {
     const p = this.people[i];
     p.back = 58;
     p.crash++;
+    // The lead wagon breaks on impact. Up to four following cars survive.
+    // They occupy their old cells until recovered or melted by the heat.
+    for (const n of p.tail.slice(1, 5)) {
+      if (!this.carts.has(n) && !this.hot.has(n))
+        this.loose.set(n, { owner: i, until: this.frame + LOOSE_TIME });
+    }
     p.tail = [];
     p.before = [];
     p.ticks = 15;
     this.fx('derail', i, X(p.head), Z(p.head), 0.4);
   }
   protected play() {
+    for (const [cell, car] of this.loose) if (car.until <= this.frame) this.loose.delete(cell);
     if (this.frame % 47 === 0) {
       const n = this.empty();
       if (n >= 0) this.hot.set(n, { at: this.frame + 48, until: this.frame + 289 });
@@ -153,10 +169,15 @@ export class Train extends Volcano {
       p.tail.unshift(p.head);
       p.head = n;
       p.period = p.ticks = this.keys[i].a ? 8 : 13;
-      if (this.carts.delete(n)) {
+      const rescued = this.loose.delete(n);
+      if (rescued || this.carts.delete(n)) {
         p.best = Math.max(p.best, p.tail.length);
-        p.total++;
-        this.fx('coin', i, X(n), Z(n), 0.32);
+        // Recovery restores length, never a second collection credit.
+        if (rescued) {
+          p.salvaged++;
+          p.hooked = this.frame;
+        } else p.total++;
+        this.fx(rescued ? 'boost' : 'coin', i, X(n), Z(n), 0.32);
       } else p.tail.pop();
     }
     // Respawns see the final occupancy of this tick, never a partially moved grid.
@@ -174,7 +195,7 @@ export class Train extends Volcano {
   }
   protected points(i: number) {
     const p = this.people[i];
-    return 1000 * p.best + Math.min(899, p.total * 7) + p.tail.length;
+    return 1000 * p.best + Math.min(999, p.total * 7 + p.tail.length);
   }
   protected tiebreak(a: number, b: number) {
     return this.people[a].crash - this.people[b].crash;

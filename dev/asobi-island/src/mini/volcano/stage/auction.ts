@@ -100,7 +100,13 @@ export class AuctionView extends Volcanic<Auction> {
     for (const [j, n] of s.orderOfSale.entries()) {
       const x = (j - 2.5) * 2.39;
       this.stones[n].at(x, 4.98, -4.05, 0.477, t * 0.68 + j);
-      this.signs.add(x, 4.09, -3.53, j < s.round ? '終了' : lots[n].value + '点', j === s.round ? 'gold' : '');
+      this.signs.add(
+        x,
+        4.09,
+        -3.53,
+        j < s.round ? (s.bundle.includes(n) ? '継続' : '終了') : lots[n].value + '点',
+        j === s.round ? 'gold' : s.bundle.includes(n) ? 'nice' : '',
+      );
     }
     const xOf = (i: number) => (ids.indexOf(i) - (ids.length - 1) * 0.5) * 3.79;
     const k = reveal && s.winner >= 0 ? clamp((age - 25) / 41) : 0;
@@ -109,6 +115,15 @@ export class AuctionView extends Volcanic<Auction> {
       gz = -1.93 + slide * 4.19;
     const gy = 2.72 + 0.116 * Math.sin(t * 2.94) + 1.15 * Math.sin(slide * Math.PI) - slide * 1.49;
     this.stones[s.index].at(gx, gy, gz, 1.12 - 0.62 * slide, t * 1.1, 0.039 * Math.sin(t * 2.13));
+    for (const [j, n] of s.bundle.entries()) {
+      const a = t * 1.75 + (j * Math.PI * 2) / s.bundle.length;
+      const r = 1 - 0.61 * slide;
+      const xx = gx + Math.cos(a) * 1.69 * r,
+        yy = gy + Math.sin(a) * 0.416 * r,
+        zz = gz + Math.sin(a) * 1.47 * r;
+      this.stones[n].at(xx, yy, zz, 0.451 * r, t * 2 + j);
+      this.spray.add(xx, yy, zz, 1.56 * r, 1.56 * r, lots[n].tint, 0.56);
+    }
     for (let j = 0; j < 14; j++) {
       const a = t * 1.43 + j * 2.399,
         d = (1.18 + (j % 5) * 0.107) * (1 - 0.58 * slide);
@@ -130,10 +145,19 @@ export class AuctionView extends Volcanic<Auction> {
       ? s.price === 0
         ? '入札なし'
         : s.winner < 0
-          ? '同額で不成立'
+          ? s.rollover
+            ? '同額！ 次に+' + s.value + '点'
+            : '同額で不成立'
           : s.winner + 1 + 'P　' + s.price + '枚で落札！'
-      : lot.name + '　' + lot.value + '点';
-    this.signs.add(0, 1.57, -0.16, summary, reveal && s.winner < 0 ? 'alert' : 'gold');
+      : (s.bundle.length ? '持越し ' + (s.bundle.length + 1) + '品' : lot.name) + '　' + s.value + '点';
+    const compact = this.camera.aspect < 0.84;
+    this.signs.add(
+      0,
+      compact ? 6.93 : 1.57,
+      compact ? -2.6 : -0.16,
+      summary,
+      reveal && s.winner < 0 ? 'alert' : 'gold',
+    );
     const strike = reveal ? Math.sin(Math.PI * clamp(age / 21)) : 0;
     this.hammer.position.set(2.21, 1.14 - 0.18 * strike, -1.89);
     this.hammer.rotation.z = 0.48 - strike * 0.84;
@@ -161,7 +185,7 @@ export class AuctionView extends Volcanic<Auction> {
       if (reveal) {
         panel.info(
           s.winner === i ? '落札！' : '残り ' + p.wallet + '枚',
-          s.winner === i ? '+' + lot.value + '点' : p.score + '点',
+          s.winner === i ? '+' + s.value + '点' : p.score + '点',
           s.winner === i ? 'gold' : '',
         );
       } else if (shared) {
@@ -176,5 +200,6 @@ export class AuctionView extends Volcanic<Auction> {
       }
       panel.gauge(reveal ? undefined : 1 - s.age / BID, s.age > BID - 65 ? '#ff5721' : '#ffcf19');
     }
+    this.signs.flush();
   }
 }

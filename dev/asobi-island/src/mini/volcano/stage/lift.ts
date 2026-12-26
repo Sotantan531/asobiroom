@@ -1,6 +1,6 @@
 import type { Mesh } from 'three';
 import { Volcanic, paint, type MiniContext, clamp } from './base';
-import { Lift, trace } from '../sim/lift';
+import { Lift, TRACE_COST, trace } from '../sim/lift';
 import {
   Batch,
   Skin,
@@ -88,7 +88,7 @@ function route(w: Lift['puzzle'], n: number) {
   const line = [v(column(cursor, w.count), TOP, 0)];
   for (const [row, k] of w.swaps.entries()) {
     const to = trace(cursor, [k]);
-    const steps = cursor === to ? 1 : 12;
+    const steps = 12;
     for (let j = 1; j <= steps; j++) {
       const u = j / steps;
       const side = (to - cursor) * Math.sin(u * Math.PI);
@@ -102,16 +102,7 @@ function route(w: Lift['puzzle'], n: number) {
 }
 
 function drawRopes(w: Lift['puzzle']) {
-  const b = new Batch(),
-    goal = new Batch();
-  const good = route(w, w.top);
-  goal.sweep(
-    good.map((p) => at(p, 0, 0, 0.41)),
-    0.113,
-    0x19fcbc,
-    Skin.Melt,
-    7,
-  );
+  const b = new Batch();
   for (let n = 0; n < w.count; n++) {
     const line = route(w, n);
     b.sweep(line, 0.083, 0xffc875, Skin.Rope, 8, true, 1.26);
@@ -138,7 +129,8 @@ function drawRopes(w: Lift['puzzle']) {
     }
     const x = column(n, w.count);
     b.rod(v(x, TOP - 0.08), v(x, TOP + 0.15), 0.19, brass, Skin.Steel, 9);
-    if (n === w.top) {
+    const seat = w.tops.indexOf(n);
+    if (seat >= 0) {
       // Gold lock, arched shackle and dark keyhole.
       const arch = [v(x - 0.27, 6.53)];
       for (let k = 0; k <= 11; k++) {
@@ -148,7 +140,7 @@ function drawRopes(w: Lift['puzzle']) {
       arch.push(v(x + 0.27, 6.53));
       b.sweep(arch, 0.087, 0xffef9a, Skin.Steel, 8);
       b.box(v(x, 6.51), 1.03, 0.66, 0.48, 0xffc10e, Skin.Steel, 0.078);
-      b.box(v(x, 6.54, 0.27), 0.92, 0.48, 0.093, 0xffeb3d, Skin.Melt, 0.064);
+      b.box(v(x, 6.54, 0.27), 0.92, 0.48, 0.093, paint[seat], Skin.Melt, 0.064);
       b.rod(v(x, 6.61, 0.31), v(x, 6.61, 0.376), 0.112, 0x281717, Skin.Grit, 11);
       b.tri(v(x, 6.61, 0.342), v(x - 0.11, 6.351, 0.342), v(x + 0.11, 6.351, 0.342), 0x281717, Skin.Grit);
     } else {
@@ -158,7 +150,7 @@ function drawRopes(w: Lift['puzzle']) {
         b.rod(v(x + 0.19 * sign, 6.32, 0.438), v(x - 0.19 * sign, 6.62, 0.438), 0.053, 0xff330a, Skin.Melt, 7);
     }
   }
-  return { b, good, goal };
+  return b;
 }
 
 function ends() {
@@ -183,9 +175,8 @@ export class LiftView extends Volcanic<Lift> {
   private cutter;
   private signs;
   private current?: Lift['puzzle'];
-  private line: V[] = [];
+  private paths: { seat: number; line: V[]; lit: Mesh }[] = [];
   private board?: Mesh;
-  private lit?: Mesh;
   constructor(ctx: MiniContext) {
     super(ctx, 'vault', 10);
     scaffold().mesh(this.root, this.material);
@@ -198,16 +189,28 @@ export class LiftView extends Volcanic<Lift> {
   private change(w: Lift['puzzle']) {
     if (this.current === w) return;
     this.current = w;
-    const { b, good, goal } = drawRopes(w);
-    for (const m of [this.board, this.lit]) {
-      if (m) {
-        m.removeFromParent();
-        m.geometry.dispose();
-      }
+    for (const m of [this.board, ...this.paths.map((p) => p.lit)]) {
+      if (!m) continue;
+      m.removeFromParent();
+      m.geometry.dispose();
     }
-    this.board = b.mesh(this.root, this.material);
-    this.lit = goal.mesh(this.root, this.material, false);
-    this.line = good;
+    this.board = drawRopes(w).mesh(this.root, this.material);
+    this.paths = [];
+    w.tops.forEach((n, seat) => {
+      if (n < 0) return;
+      const line = route(w, n),
+        goal = new Batch();
+      goal.sweep(
+        line.map((p) => at(p, 0, 0, 0.37)),
+        0.103,
+        paint[seat],
+        Skin.Melt,
+        7,
+        false,
+      );
+      const lit = goal.mesh(this.root, this.material, false);
+      this.paths.push({ line, seat, lit });
+    });
   }
   protected present(s: Lift) {
     const t = s.time,
@@ -217,29 +220,36 @@ export class LiftView extends Volcanic<Lift> {
     const u = reveal ? clamp((s.frame - s.reveal) / 37) : 0;
     const smooth = u * u * (3 - 2 * u);
     this.cameraTo(v(0, 4.67, 21.94), v(0, 3.26, 0.12), 17.91, 10.07, t);
-    this.lit!.visible = reveal;
-    if (reveal) {
-      for (let j = 0; j < 9; j++) {
-        const k = Math.floor((u - j * 0.017) * (this.line.length - 1));
-        if (k < 0) continue;
-        const p = this.line[k];
-        this.spray.add(p.x, p.y, p.z + 0.67, 0.29, 0.42, 0xfffd54, 1 - j / 9, 3, t * 6 + j);
-      }
-    } else {
-      const x = column(w.top, w.count);
-      for (let k = 0; k < 5; k++) {
-        const a = t * 1.28 + k * 1.257;
-        this.spray.add(
-          x + 0.69 * Math.cos(a),
-          6.61 + 0.55 * Math.sin(a),
-          0.5,
-          0.13,
-          0.28,
-          0xffdf28,
-          0.88,
-          3,
-          a,
-        );
+    const colors = ['alert', '', 'nice', 'gold'] as const;
+    for (const { line, seat, lit } of this.paths) {
+      const local = this.slots.has(seat);
+      const progress = Math.max(u, local ? s.people[seat].hint : 0);
+      lit.visible = progress > 0;
+      lit.geometry.setDrawRange(0, Math.floor((lit.geometry.index!.count * progress) / 3) * 3);
+      const x = column(w.tops[seat], w.count);
+      this.signs.add(x, 6.53, 0.53, seat + 1 + 'P', colors[seat]);
+      if (progress > 0) {
+        for (let j = 0; j < 9; j++) {
+          const k = Math.floor((progress - j * 0.015) * (line.length - 1));
+          if (k < 0) continue;
+          const p = line[k];
+          this.spray.add(p.x, p.y, p.z + 0.67, 0.31, 0.41, j ? paint[seat] : 0xfffd87, 1 - j / 9, 3, t * 6 + j);
+        }
+      } else if (local) {
+        for (let k = 0; k < 4; k++) {
+          const a = t * 1.4 + (k * Math.PI) / 2;
+          this.spray.add(
+            x + 0.69 * Math.cos(a),
+            6.61 + 0.55 * Math.sin(a),
+            0.54,
+            0.13,
+            0.28,
+            0xffdf28,
+            0.88,
+            3,
+            a,
+          );
+        }
       }
     }
     this.hooks.clear();
@@ -257,7 +267,14 @@ export class LiftView extends Volcanic<Lift> {
           this.cutter.at(x + 0.27, BOTTOM, 0.48 + side * 0.063, scale, 0, 0, side * angle);
         if (age > 11) this.spray.burst(v(x, BOTTOM, 0.55), (age - 12) / 60, 0.38);
       }
-      this.signs.add(x, BOTTOM - 0.37, 0.34, String(j + 1), reveal && j === w.answer ? 'nice' : '');
+      const seat = reveal ? w.answers.indexOf(j) : -1;
+      this.signs.add(
+        x,
+        BOTTOM - 0.37,
+        0.34,
+        seat < 0 ? String(j + 1) : seat + 1 + 'P',
+        seat < 0 ? '' : colors[seat],
+      );
     }
     for (const [i, m] of this.cabins.entries()) {
       m.visible = s.enabled[i];
@@ -280,7 +297,12 @@ export class LiftView extends Volcanic<Lift> {
         p.locked && !reveal && cut < 0.43 ? cut : undefined,
       );
       const caption = reveal ? (success ? '+' + p.reward : '×') : p.locked ? '決定' : '';
-      if (stacked) this.labels.tag(i, v(p.x + Math.sign(p.x) * 1.04, y + 0.94, 1.61), caption);
+      if (stacked)
+        this.labels.tag(
+          i,
+          v(p.x + Math.sign(p.x) * (this.camera.aspect < 0.8 ? 0.52 : 1.04), y + 0.94, 1.61),
+          caption,
+        );
       else a.label(this.labels, 1.93, caption);
       const panel = this.slots.get(i);
       if (!panel) continue;
@@ -288,16 +310,20 @@ export class LiftView extends Volcanic<Lift> {
         panel
           .info(
             success ? '上昇！' : '落下！',
-            success ? '+' + p.reward + '点' : '正解 ' + (w.answer + 1) + ' 番',
+            success ? '+' + p.reward + '点' : '正解 ' + (w.answers[i] + 1) + ' 番',
             success ? 'nice' : 'alert',
           )
           .choices([], -1);
       } else {
         panel
           .info(
-            p.locked ? '決定' : '切る',
-            p.locked ? '' : ((w.timeout - s.age) / 60).toFixed(1) + '秒',
-            p.locked ? 'nice' : '',
+            p.locked ? '決定' : p.choice < 0 ? '左右で選ぶ' : p.hold ? '離すと切る' : '切る',
+            p.locked
+              ? ''
+              : p.hold && p.hint
+                ? '−' + Math.round(TRACE_COST * p.hint) + '点'
+                : ((w.timeout - s.age) / 60).toFixed(1) + '秒',
+            p.locked ? 'nice' : s.frame - p.warn < 36 ? 'alert' : p.hint ? 'gold' : '',
           )
           .choices(
             Array.from({ length: w.count }, (_, k) => String(k + 1)),

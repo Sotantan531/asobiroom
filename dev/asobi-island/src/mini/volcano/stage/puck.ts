@@ -1,4 +1,4 @@
-import { Puck, boards, BORDER, GOAL, atX, atZ, RAIL_Y } from '../sim/puck';
+import { Puck, boards, BORDER, GOAL, atX, atZ, RAIL_Y, RALLY, GOAL_SCORE } from '../sim/puck';
 import { Volcanic, paint, type MiniContext } from './base';
 import { Batch, Skin, v, iron, brass, copper, medallion, belt, axisY } from './models';
 import { Tags } from './tags';
@@ -56,11 +56,11 @@ function bat(i: number) {
   b.ball(v(0, 0.64), 0.204, 0.169, 0.206, paint[i], Skin.Steel, 10, 6);
   return b;
 }
-function disc() {
+function disc(gold = false) {
   const b = new Batch();
-  b.rod(v(), v(0, 0.228), 0.294, 0x242039, Skin.Steel, 17);
-  b.ring(v(0, 0.111), 0.291, 0.029, 0xff8e04, Skin.Melt, 17);
-  medallion(b, v(0, 0.241), 0.274, 0xdc3105, false);
+  b.rod(v(), v(0, 0.228), 0.294, gold ? 0xe89600 : 0x242039, Skin.Steel, 17);
+  b.ring(v(0, 0.111), 0.291, 0.029, gold ? 0xfffd42 : 0x61f1ff, Skin.Melt, 17);
+  medallion(b, v(0, 0.241), 0.274, gold ? 0xffc716 : 0x1f4468, false);
   b.ring(v(0, 0.259), 0.279, 0.018, brass, Skin.Steel, 18, axisY);
   return b;
 }
@@ -68,6 +68,7 @@ export class PuckView extends Volcanic<Puck> {
   private gates;
   private pads;
   private disk;
+  private gold;
   private walls;
   private signs;
   constructor(ctx: MiniContext) {
@@ -85,6 +86,7 @@ export class PuckView extends Volcanic<Puck> {
       return m;
     });
     this.disk = disc().mesh(this.root, this.material);
+    this.gold = disc(true).mesh(this.root, this.material);
     this.signs = new Tags(this);
   }
   protected present(s: Puck) {
@@ -92,8 +94,41 @@ export class PuckView extends Volcanic<Puck> {
       b = s.puck,
       shared = this.panels.length > 1;
     this.cameraTo(v(0, 17.71, 11.22), v(0, 0.3, shared ? 1.23 : 0.26), 16.67, shared ? 17.48 : 16.14, t);
-    this.disk.position.set(b.x, 0.063, b.z);
-    this.disk.rotation.y = t * 9.21;
+    this.disk.visible = !s.golden;
+    this.gold.visible = s.golden;
+    const disk = s.golden ? this.gold : this.disk;
+    disk.position.set(b.x, 0.063, b.z);
+    disk.rotation.y = t * 9.21;
+    if (s.golden) {
+      this.spray.add(b.x, 0.283, b.z, 1.43, 1.21, 0xffca09, 0.93, 2, t);
+      for (let j = 0; j < 5; j++) {
+        const a = t * 4.85 + j * 1.2566;
+        this.spray.add(
+          b.x + 0.46 * Math.cos(a),
+          0.278,
+          b.z + 0.46 * Math.sin(a),
+          0.143,
+          0.241,
+          0xfff67e,
+          0.94,
+          3,
+          a,
+        );
+      }
+    }
+    if (!s.waiting) {
+      // Keep the marker beyond the back rail. A puck can use the whole
+      // diamond, including the narrow passage behind the upper defenders.
+      const tall = this.camera.aspect < 0.66;
+      const span = Math.max(16.67, this.camera.aspect * (shared ? 17.48 : 16.14));
+      this.signs.add(
+        tall ? 0 : -Math.min(9.86, 0.425 * span),
+        0.19,
+        tall ? -8.88 : -4.91,
+        s.golden ? '金のパック ×2' : 'ラリー ' + s.rally + ' / ' + RALLY,
+        s.golden ? 'gold' : '',
+      );
+    }
     for (let j = 0; j < 14; j++) {
       const u = j / 14;
       this.spray.add(
@@ -102,7 +137,7 @@ export class PuckView extends Volcanic<Puck> {
         b.z - u * b.vz * 0.139,
         0.56 * (1 - u),
         0.42 * (1 - u),
-        0xffbd1e,
+        s.golden ? 0xffbd1e : 0x68e3ff,
         0.86 * (1 - u),
       );
     }
@@ -140,7 +175,7 @@ export class PuckView extends Volcanic<Puck> {
       if (extension > 0) this.spray.add(m.position.x, 0.42, m.position.z, 1.63, 1.41, 0xffee26, 0.86, 2);
       this.slots
         .get(i)
-        ?.info(p.goals + '得点', p.cool ? '準備中' : 'スマッシュ', p.cool ? '' : 'gold')
+        ?.info(p.score + '点', p.cool ? '準備中' : s.golden ? '2倍！' : 'スマッシュ', p.cool ? '' : 'gold')
         .gauge(1 - p.cool / 39, '#ffcb04');
     }
     if (s.waiting)
@@ -148,7 +183,16 @@ export class PuckView extends Volcanic<Puck> {
         0,
         0.94,
         -0.04,
-        s.lastGoal < 0 ? 'サーブ' : s.winner < 0 ? s.loser + 1 + 'P 失点！' : s.winner + 1 + 'P ゴール！',
+        s.lastGoal < 0
+          ? 'サーブ'
+          : s.winner < 0
+            ? s.loser + 1 + 'P 失点！'
+            : s.winner +
+              1 +
+              'P ' +
+              (s.goldGoal ? '金ゴール！' : 'ゴール！') +
+              ' +' +
+              GOAL_SCORE * (s.goldGoal ? 2 : 1),
         'gold',
       );
     this.signs.flush();

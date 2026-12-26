@@ -8,6 +8,8 @@ const ids = [35, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 65, 66,
 const snapshot = (sim: Volcano) =>
   JSON.stringify(sim, (key, value) => {
     if (typeof value === 'number') assert.ok(Number.isFinite(value), 'Nonfinite field ' + key);
+    if (value instanceof Set) return [...value];
+    if (value instanceof Map) return [...value.entries()];
     return value;
   });
 for (const id of ids) {
@@ -34,6 +36,7 @@ for (const id of ids) {
           assert.ok(frames <= Math.ceil(a.duration * 60) + 1);
           if (frames % 91 === 0) {
             assert.deepEqual(a.scores, b.scores);
+            if (frames % 364 === 0) assert.equal(snapshot(a), snapshot(b));
             assert.deepEqual(a.order, b.order);
             for (const i of active) assert.equal(a.hud(i).rank, a.order.indexOf(i) + 1);
           }
@@ -52,3 +55,27 @@ for (const id of ids) {
     }
   });
 }
+
+test('Every CPU match replays from four ordinary input streams without CPU state, boosts or hidden actions', () => {
+  for (const id of ids) {
+    const seed = 0x972234 ^ id;
+    const game = createVolcano(id, seed) as Volcano;
+    const replay = createVolcano(id, seed) as Volcano;
+    while (!game.done) {
+      game.tick([], 2);
+      // Feed only input fields a controller can send. The replay has no
+      // CPU decisions and uses a different difficulty setting.
+      replay.tick(
+        game.keys.map(({ x, y, a, b }) => ({ x, y, a, b })),
+        0,
+      );
+      assert.equal(game.done, replay.done);
+      if (game.frame % 89 === 0 || game.done) {
+        assert.deepEqual(game.order, replay.order, 'order ' + id);
+        assert.deepEqual(game.scores, replay.scores, 'score ' + id);
+        assert.deepEqual(game.effects, replay.effects, 'effect ' + id);
+        for (const i of seats) assert.deepEqual(game.hud(i), replay.hud(i), 'HUD ' + id);
+      }
+    }
+  }
+});

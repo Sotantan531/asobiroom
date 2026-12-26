@@ -5,6 +5,8 @@ export const BORDER = 4.88,
   RADIUS = 0.291,
   PAD = 0.51,
   RAIL_Y = 3.89;
+export const RALLY = 3,
+  GOAL_SCORE = 260;
 const r = Math.SQRT1_2;
 // Diamond geometry lets every defender move to the right of the screen with
 // the right control, including north- and south-facing goalkeepers.
@@ -40,6 +42,7 @@ export class Puck extends Volcano {
       smashes: 0,
       saved: 0,
       goals: 0,
+      doubles: 0,
       conceded: 0,
       score: 0,
       contact: -88,
@@ -53,6 +56,12 @@ export class Puck extends Volcano {
   winner = -1;
   loser = -1;
   lastGoal = -199;
+  rally = 0;
+  goldAt = -200;
+  goldGoal = false;
+  get golden() {
+    return this.rally >= RALLY;
+  }
   get waiting() {
     return this.frame < this.start;
   }
@@ -73,7 +82,16 @@ export class Puck extends Volcano {
       if (speed > 0.01 && before > -0.04 && before < [0.47, 0.765, 0.943, 1.33][l]) {
         const drift = before * side(q, b.vx, b.vz);
         a.to = clamp(u + drift + error(random) * [1.61, 1.02, 0.61, 0.33][l], -2.45, 2.45);
-        a.strike = before < 0.246 && random() < [0.24, 0.51, 0.74, 0.963][l] ? this.frame : 0;
+        // Trail a softer return while chasing a lead. A golden finish
+        // merits a harder, angled hit toward the far side of the goal.
+        const hot = this.rally >= RALLY - 1;
+        const chase = !hot && this.order[0] !== i;
+        if (hot && l > 1) {
+          const toward = side(q, b.vx, b.vz);
+          a.to = clamp(a.to - (toward > 0 ? 0.169 : -0.169), -2.45, 2.45);
+        }
+        const odds = [0.24, 0.51, 0.74, 0.93][l] * (hot ? 1.27 : chase ? 0.49 : 0.86);
+        a.strike = before < 0.246 && random() < odds ? this.frame : 0;
       } else {
         a.to = u * 0.22;
         a.strike = 0;
@@ -98,13 +116,15 @@ export class Puck extends Volcano {
     this.loser = i;
     this.winner = winner;
     this.people[i].conceded++;
+    this.goldGoal = this.golden;
+    this.rally = 0;
     this.lastGoal = this.frame;
     this.start = this.frame + 51;
-    for (const j of this.active) if (j !== i) this.people[j].score += 12;
     if (winner >= 0 && winner !== i) {
       const p = this.people[winner];
       p.goals++;
-      p.score += 260;
+      if (this.goldGoal) p.doubles++;
+      p.score += GOAL_SCORE * (this.goldGoal ? 2 : 1);
     }
     this.fx('finish', winner, b.x, b.z, 0.69);
     this.fx('caught', i, b.x, b.z, 0.19);
@@ -145,6 +165,11 @@ export class Puck extends Volcano {
       if (b.last !== i) {
         b.previous = b.last;
         b.last = i;
+        this.rally++;
+        if (this.rally === RALLY) {
+          this.goldAt = this.frame;
+          this.fx('boost', i, x, z, 0.43);
+        }
       }
       this.fx(boosted ? 'push' : 'block', i, x, z, 0.27);
     }
@@ -196,6 +221,6 @@ export class Puck extends Volcano {
   }
   protected status(i: number) {
     const p = this.people[i];
-    return p.goals + '得点　' + p.saved + '返球';
+    return p.score + '点　' + p.goals + 'ゴール';
   }
 }

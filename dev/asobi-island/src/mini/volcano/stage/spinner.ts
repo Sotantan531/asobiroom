@@ -1,4 +1,4 @@
-import { Spinner } from '../sim/spinner';
+import { Spinner, STOMP_WINDOW } from '../sim/spinner';
 import { Volcanic, clamp, paint, type MiniContext } from './base';
 import { Batch, Skin, axisZ, brass, copper, gear, iron, medallion, plinth, polar, tau, v } from './models';
 import { torch, fire } from '../../feature/stage/sun';
@@ -39,8 +39,8 @@ function furnace() {
 }
 function arm(low: boolean) {
   const b = new Batch();
-  const bright = low ? 0xffad14 : 0x17f3ff,
-    base = low ? 0xfa3214 : 0x006bff;
+  const bright = low ? 0xffde23 : 0x17f3ff,
+    base = low ? 0xff9502 : 0x006bff;
   b.rod(v(0, 0, 0.4), v(0, 0, 5.71), 0.185, bright, Skin.Melt, 12);
   b.rod(v(0, 0, 0.24), v(0, 0, 1.25), 0.29, copper, Skin.Steel, 10);
   for (const y of [0.81, 1.21, 2.08, 4.93, 5.35]) {
@@ -63,6 +63,11 @@ function arm(low: boolean) {
   b.ring(v(0, 0, 5.56), 0.34, 0.059, brass, Skin.Steel, 14, axisZ, 6);
   b.ring(v(0, 0, 5.56), 0.34, 0.049, brass, Skin.Steel, 14);
   medallion(b, v(0, 0, 5.85), 0.21);
+  if (low)
+    for (const z of [2.64, 3.95, 4.56]) {
+      medallion(b, v(0, 0.223, z), 0.303, 0xffc913, false);
+      b.ring(v(0, 0.244, z), 0.278, 0.041, 0xffec54, Skin.Melt, 14);
+    }
   return b;
 }
 
@@ -88,7 +93,14 @@ export class SpinnerView extends Volcanic<Spinner> {
   }
   protected present(s: Spinner) {
     const t = s.time;
-    this.cameraTo(v(0.52 * Math.sin(t * 0.34), 6.35, 13.19), v(0, 1.06, 0), 13.96, 9.58, t);
+    const crowded = this.panels.length > 1 && this.camera.aspect > 1.24;
+    this.cameraTo(
+      v(0.52 * Math.sin(t * 0.34), 6.35, 13.19),
+      v(0, crowded ? 1.014 : 1.06, crowded ? 0.32 : 0),
+      13.96,
+      crowded ? 9.92 : 9.58,
+      t,
+    );
     this.core.rotation.y = s.angle * 0.29;
     fire(this.spray, 0, 2.42, 0, 1.35, t);
     for (const i of [0, 1]) {
@@ -129,11 +141,26 @@ export class SpinnerView extends Volcanic<Spinner> {
         1,
         p.air ? p.air / 60 : p.duck ? 0.12 + Math.min(0.23, p.duck / 60) : undefined,
       );
+      const left = s.window(i);
+      if (left) {
+        for (let j = 0; j < 2; j++) {
+          const u = 1 - left / STOMP_WINDOW;
+          const w = 1.4 - 0.64 * u + j * 0.15;
+          this.spray.add(p.x, 0.28, p.z, w * 1.54, w * 0.62, 0xffff36, 0.98, 2);
+        }
+      }
+      if (s.frame - p.impact < 19) this.spray.burst(v(p.x, 0.16, p.z), (s.frame - p.impact) / 60, 1.08);
       const cue = e?.low ? 'ジャンプ' : 'しゃがむ';
-      a.label(this.labels, p.duck ? 1.18 : 1.97, after < 23 ? p.feedback : e && e.left < 0.91 ? cue : '');
+      a.label(
+        this.labels,
+        p.duck ? 1.18 : 1.97,
+        left ? '↓ 踏む！' : after < 23 ? p.feedback : e && e.left < 0.91 ? cue : '',
+      );
       const panel = this.slots.get(i);
       if (!panel) continue;
-      if (e) {
+      if (left) {
+        panel.info('↓ しゃがむ！', p.points + '点', 'gold').gauge(left / STOMP_WINDOW, '#ffff64');
+      } else if (e) {
         const hit = after < 15;
         panel
           .info(

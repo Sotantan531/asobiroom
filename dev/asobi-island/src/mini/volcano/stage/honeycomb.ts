@@ -1,5 +1,5 @@
 import { Volcanic, type MiniContext, clamp, paint } from './base';
-import { Honeycomb, cell, lattice, deckY, SIZE, DROP } from '../sim/honeycomb';
+import { Honeycomb, cell, lattice, deckY, SIZE, DROP, ROW_DELAY } from '../sim/honeycomb';
 import { Batch, Skin, Copies, v, tau, polar, tile } from './models';
 import { Tags } from './tags';
 
@@ -67,6 +67,27 @@ function breaks() {
   return b;
 }
 
+function triggerIcon() {
+  const b = new Batch();
+  b.rod(v(0, 0.019), v(0, 0.082), 0.56, 0xffd42e, Skin.Steel, 18, 0.534);
+  b.rod(v(0, 0.082), v(0, 0.097), 0.491, 0x331523, Skin.Grit, 18);
+  for (const s of [-1, 1]) {
+    for (const side of [-1, 1]) {
+      b.rod(v(s * 0.147, 0.121, side * 0.221), v(s * 0.372, 0.121, 0), 0.073, 0xfff348, Skin.Melt, 6);
+    }
+  }
+  return b;
+}
+function lightning() {
+  const b = new Batch();
+  // Alternating bars keep the collapsing stripe visible on gold and cyan floors.
+  b.box(v(0, 0.036), 1.38, 0.037, 0.312, 0x8f1814, Skin.Grit);
+  for (const x of [-0.535, -0.18, 0.18, 0.535]) {
+    b.box(v(x, 0.071), 0.202, 0.047, 0.303, 0xffda1d, Skin.Melt, 0.012, 0.21);
+  }
+  return b;
+}
+
 interface Layout {
   x: number;
   z: number;
@@ -81,15 +102,20 @@ const anchor = (x = 0, z = 0, s = 1, y = 0): Layout => ({ x, z, s, y });
 export class HoneycombView extends Volcanic<Honeycomb> {
   private blocks;
   private cracks;
+  private switches;
+  private strips;
   private signs;
   private halos;
   private align = [anchor(), anchor(), anchor()];
   private centered = -1;
+  private portrait?: boolean;
   constructor(ctx: MiniContext) {
     super(ctx, 'steps', 13, true);
     this.labels.root.classList.add('volcano-pad');
     this.blocks = new Copies(this, block(), 183);
     this.cracks = new Copies(this, breaks(), 183, false);
+    this.switches = new Copies(this, triggerIcon(), 12, false);
+    this.strips = new Copies(this, lightning(), 183, false);
     const halo = new Batch();
     halo.ring(v(), 0.65, 0.058, 0xffffff, Skin.Melt, 21);
     this.halos = new Copies(this, halo, 4, false);
@@ -122,7 +148,13 @@ export class HoneycombView extends Volcanic<Honeycomb> {
           : anchor(index * (pair ? 11.29 : 7.51), 0, pair ? 0.805 : 0.534);
       }
     }
-    const locked = reset || this.reduced || this.centered < 0 || (!group && this.centered !== main);
+    const locked =
+      reset ||
+      this.portrait !== portrait ||
+      this.reduced ||
+      this.centered < 0 ||
+      (!group && this.centered !== main);
+    this.portrait = portrait;
     this.centered = group ? first + 10 : main;
     for (let d = 0; d < 3; d++) {
       const now = this.align[d],
@@ -143,6 +175,8 @@ export class HoneycombView extends Volcanic<Honeycomb> {
     this.layout(s, dt, reset);
     this.blocks.clear();
     this.cracks.clear();
+    this.switches.clear();
+    this.strips.clear();
     this.halos.clear();
     for (const [d, m] of this.align.entries()) {
       if (!m.s) continue;
@@ -165,7 +199,9 @@ export class HoneycombView extends Volcanic<Honeycomb> {
               ? 0xff744a
               : 0xf33929
             : 0xffa60d
-          : dyes[d][(j + q.ring) % 3];
+          : plate.switch
+            ? 0xff930a
+            : dyes[d][(j + q.ring) % 3];
         const y = base + m.s * (urgent ? 0.044 * pulse : 0) - m.s * 4.48 * fall * fall;
         const ry = 0,
           rx = fall * 0.56 * Math.sin(j),
@@ -173,6 +209,27 @@ export class HoneycombView extends Volcanic<Honeycomb> {
         const scale = m.s * (1 - fall * 0.22);
         this.blocks.at(x, y, z, scale, ry, rx, rz, tint);
         if (left > 0) present++;
+        if (plate.switch && !breaking) {
+          this.switches.at(x, y, z, scale);
+          const h = scale * (0.089 + 0.069 * Math.sin(t * 4 + j));
+          this.spray.add(
+            x + h * 2.1,
+            y + scale * 0.154,
+            z - h * 1.15,
+            h,
+            h * 1.31,
+            0xfffd75,
+            0.91,
+            3,
+            t * 2.2 + j,
+          );
+        }
+        if (plate.blast && left > 0) {
+          this.strips.at(x, y, z, scale, ry, rx, rz);
+          const u = clamp((s.frame - plate.blast) / ROW_DELAY);
+          const span = scale * (0.31 + 0.53 * u);
+          this.spray.add(x, y + 0.1, z, span * 2.04, span * 0.75, 0xff4507, 0.43 + 0.16 * Math.sin(32 * t));
+        }
         if (breaking) {
           this.cracks.at(x, y, z, scale, ry, rx, rz);
           if (urgent && left > 0) {
@@ -241,11 +298,22 @@ export class HoneycombView extends Volcanic<Honeycomb> {
       }
       if (slot) {
         const current = deckNames[d];
-        const danger = p.grounded && left < 14;
+        const stripe = p.grounded && id >= 0 && !!s.cracks[d][id].blast;
+        const danger = p.grounded && (left < 14 || stripe);
         slot
           .info(
             current,
-            p.grounded ? (danger ? '跳んで！' : '足場') : jump ? 'ジャンプ' : '落下中',
+            stripe
+              ? '列が落ちる！'
+              : s.frame - p.triggered < ROW_DELAY
+                ? '列を起動！'
+                : p.grounded
+                  ? danger
+                    ? '跳んで！'
+                    : '足場'
+                  : jump
+                    ? 'ジャンプ'
+                    : '落下中',
             danger ? 'alert' : d === 2 ? 'gold' : '',
           )
           .gauge(p.grounded ? clamp(left / 38) : undefined, danger ? '#ff4029' : '#6bef39');

@@ -3,9 +3,17 @@ import { Volcano, clamp, error, seats, action } from './base';
 export const HEIGHT = 4.38;
 export const FLYER = -2.61;
 export const movement = 0.072;
+export const RISK_HALF = 0.741,
+  FLY_RADIUS = 0.44;
+export interface Gap {
+  cross: number;
+  y: number;
+  half: number;
+  risk?: number;
+}
 export class Crystal extends Volcano {
   readonly duration = 28;
-  readonly gates: { cross: number; y: number; half: number }[] = [];
+  readonly gates: Gap[] = [];
   readonly people = seats.map(() => ({
     y: 2.19,
     vy: 0,
@@ -16,8 +24,10 @@ export class Crystal extends Volcano {
     cleared: 0,
     damage: 0,
     last: -190,
+    gold: 0,
+    took: -100,
   }));
-  private readonly thoughts = seats.map(() => ({ refresh: 0, climb: false }));
+  private readonly thoughts = seats.map(() => ({ refresh: 0, climb: false, gate: -1, risk: false }));
   next = 0;
   constructor(seed: number, active?: readonly number[]) {
     super(seed, active);
@@ -29,7 +39,13 @@ export class Crystal extends Volcano {
       h += clamp(wish - h, -1.32, 1.32);
       const half = 1.35 - (0.259 * t) / 1632;
       h = clamp(h, half + 0.34, HEIGHT - half - 0.34);
-      this.gates.push({ cross: t, y: h, half });
+      if (this.gates.length % 4 === 2) {
+        const wide = 1.031,
+          floor = 0.162;
+        const low = peak ? floor + wide : floor + RISK_HALF;
+        const high = peak ? HEIGHT - floor - RISK_HALF : HEIGHT - floor - wide;
+        this.gates.push({ cross: t, y: peak ? low : high, half: wide, risk: peak ? high : low });
+      } else this.gates.push({ cross: t, y: h, half });
       t += Math.floor(88 - (24 * t) / 1632 + 9 * this.random());
     }
   }
@@ -38,7 +54,13 @@ export class Crystal extends Volcano {
       p = this.people[i];
     if (this.frame >= a.refresh) {
       const gate = this.gates[this.next];
-      const target = (gate?.y ?? 2.2) + error(r) * [1.12, 0.76, 0.48, 0.29][l];
+      if (a.gate !== this.next) {
+        a.gate = this.next;
+        const chase = this.order[0] !== i ? 0.13 : 0;
+        a.risk = !!gate?.risk && r() < [0.12, 0.26, 0.51, 0.74][l] + chase;
+      }
+      const target =
+        (a.risk && gate?.risk ? gate.risk : (gate?.y ?? 2.2)) + error(r) * [1.12, 0.76, 0.48, 0.29][l];
       const coast = (p.vy * Math.abs(p.vy)) / (p.vy > 0 ? 20 : 24);
       a.climb = p.y + coast + p.vy * 0.156 < target;
       a.refresh = this.frame + [13, 10, 7, 4][l] + Math.floor(5 * r());
@@ -70,7 +92,8 @@ export class Crystal extends Volcano {
       }
       if (!contact) continue;
       const miss = Math.abs(p.y - gate.y);
-      if (miss > gate.half - 0.44 || p.ouch) {
+      const golden = gate.risk !== undefined && Math.abs(p.y - gate.risk) <= RISK_HALF - FLY_RADIUS;
+      if ((!golden && miss > gate.half - FLY_RADIUS) || p.ouch) {
         this.bump(i);
         p.vy = clamp((gate.y - p.y) * 1.84, -2.99, 2.99);
         continue;
@@ -78,7 +101,13 @@ export class Crystal extends Volcano {
       p.cleared++;
       p.combo++;
       p.score += 58 + Math.min(52, p.combo * 4);
-      if (miss < 0.389) {
+      if (golden) {
+        p.gold++;
+        p.collect++;
+        p.score += 214;
+        p.took = this.frame;
+        this.fx('boost', i, FLYER, 0, p.y);
+      } else if (miss < 0.389) {
         p.collect++;
         p.score += 55 + Math.round((0.389 - miss) * 60);
         this.fx('coin', i, FLYER, 0, p.y);

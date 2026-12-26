@@ -97,7 +97,7 @@ test('Cables from the lock form a permutation and following the correct strand r
     assert.equal(w.answer, correct);
     assert.deepEqual([...route].sort(), origins);
     const gap = correct - s.people[0].choice;
-    const u = s.reveal ? idle : axis(s.frame % 2 ? Math.sign(gap) : 0, 0, !gap);
+    const u = s.reveal ? idle : axis(s.frame % 2 ? Math.sign(gap) : 0, 0, !gap && !s.people[0].hold);
     s.tick([u, idle, idle, idle], 0);
   }
   assert.equal(s.people[0].level, SHAFTS);

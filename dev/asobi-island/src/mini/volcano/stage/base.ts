@@ -17,6 +17,7 @@ export abstract class Volcanic<TSim extends Volcano> extends Stage implements Mi
   private last = -1;
   private readonly markers?: ArenaMarkers;
   protected shake = 0;
+  protected readonly shifts = seats.map(() => v());
   constructor(ctx: MiniContext, site: Site, radius = 9, arena = false, clearance = 0) {
     super(ctx, radius);
     const { scene } = ctx;
@@ -67,23 +68,45 @@ export abstract class Volcanic<TSim extends Volcano> extends Stage implements Mi
       roll + k * 0.006 * Math.sin(t * 66),
     );
   }
+  // Keep independent workstations large enough to read on a portrait phone.
+  // Only the view moves. Collision coordinates and replayed commands stay in
+  // each lane's original space, including while the device rotates.
+  protected splitRows(s: TSim, spacing: number, rise: number, depth = 0, front = 0) {
+    const n = s.active.length;
+    const stacked = n > 2 && this.camera.aspect < (n === 3 ? 0.68 : 0.86);
+    let lane = 0;
+    for (const i of seats) {
+      const shift = this.shifts[i].set(0, 0, 0);
+      if (!stacked || !s.enabled[i]) continue;
+      const top = lane < 2;
+      const index = top ? lane - 0.5 : lane - 2 - (n - 3) * 0.5;
+      shift.set((index - lane + (n - 1) * 0.5) * spacing, top ? rise : 0, front - (top ? depth : 0));
+      lane++;
+    }
+    this.light(0, stacked ? rise * 0.5 : 0, stacked ? front - depth * 0.5 : 0);
+    return stacked;
+  }
   burst(s: TSim) {
     for (const e of s.effects) {
       const age = s.time - e.time;
       if (age > 0.7) continue;
+      const move = this.shifts[e.player];
+      const x = e.x + (move?.x ?? 0),
+        y = e.y + (move?.y ?? 0),
+        z = e.z + (move?.z ?? 0);
       const hard = e.kind === 'caught' || e.kind === 'push' || e.kind === 'trip' || e.kind === 'derail';
       if (hard && age < 0.08 && e.player === this.focus) this.shake = 0.85;
       if (hard || e.kind === 'finish' || e.kind === 'block') {
-        this.spray.burst(v(e.x, e.y, e.z), age, e.kind === 'finish' ? 1.72 : 1);
+        this.spray.burst(v(x, y, z), age, e.kind === 'finish' ? 1.72 : 1);
       } else if (e.kind === 'coin' || e.kind === 'boost' || e.kind === 'land') {
         for (let i = 0; i < 10; i++) {
           const a = i * 2.399,
             d = 0.21 + age * (0.66 + (i % 3) * 0.38),
             r = 0.13 + 0.084 * (i % 4);
           this.spray.add(
-            e.x + Math.sin(a) * d,
-            e.y + age * (0.77 + (i % 4) * 0.42),
-            e.z + Math.cos(a) * d,
+            x + Math.sin(a) * d,
+            y + age * (0.77 + (i % 4) * 0.42),
+            z + Math.cos(a) * d,
             r,
             r * 1.23,
             e.kind === 'land' ? 0xffc187 : i % 2 ? 0xffffd2 : 0xffc319,

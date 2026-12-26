@@ -1,5 +1,5 @@
 import { Volcanic, type MiniContext, clamp, paint } from './base';
-import { Climb, FLOORS, PITCH, SHAFT } from '../sim/climb';
+import { Climb, FLOORS, PITCH, SHAFT, SUMMIT, ventRadius, VENT_RADIUS } from '../sim/climb';
 import { Batch, Copies, Skin, axisZ, brass, copper, iron, gear, medallion, pick, slate, v } from './models';
 import { banner } from '../../feature/stage/sun';
 import { pennants } from '../../feature/stage/island';
@@ -33,6 +33,24 @@ function ledge() {
   b.beam(v(-0.13, -0.124, 0.22), v(0.005, -0.215, 0.22), 0.046, 0.046, 0xffdd73, Skin.Melt);
   b.beam(v(0.016, -0.215, 0.22), v(0.148, -0.124, 0.22), 0.046, 0.046, 0xffdd73, Skin.Melt);
   b.beam(v(0.148, -0.124, 0.22), v(0.276, -0.215, 0.22), 0.046, 0.046, 0xffdd73, Skin.Melt);
+  return b;
+}
+function nozzle(gold = false) {
+  const b = new Batch();
+  b.box(v(0, -0.082, 0.029), 0.529, 0.21, 0.5, gold ? 0xbb4a0e : 0x10668a, Skin.Steel, 0.037);
+  b.rod(v(0, -0.03, 0.03), v(0, 0.05, 0.03), 0.253, gold ? 0xffd413 : 0x56f8ff, Skin.Melt, 12, 0.219);
+  b.ring(v(0, 0.046, 0.03), 0.211, 0.031, brass, Skin.Steel, 12);
+  for (const sign of [-1, 1])
+    for (const y of [-0.097, 0.034]) {
+      b.beam(
+        v(0, y, 0.29),
+        v(sign * 0.144, y - 0.082, 0.29),
+        0.043,
+        0.053,
+        gold ? 0xfffeed : 0x91ffff,
+        Skin.Melt,
+      );
+    }
   return b;
 }
 function wall() {
@@ -82,10 +100,14 @@ export class ClimbView extends Volcanic<Climb> {
   private rails;
   private platforms;
   private marker;
+  private jets;
+  private gold;
   private center = 0;
   private height = 0;
   constructor(ctx: MiniContext) {
     super(ctx, 'shaft', 11);
+    this.jets = new Copies(this, nozzle(), 24, false);
+    this.gold = new Copies(this, nozzle(true), 4, false);
     this.rails = new Copies(this, rail(), 5, false);
     this.platforms = new Copies(this, ledge(), 4 * (FLOORS + 1));
     const badge = new Batch();
@@ -116,6 +138,8 @@ export class ClimbView extends Volcanic<Climb> {
     this.light(0, this.center, 0);
     this.landscape.floor.position.y = s.lava;
     this.landscape.back.position.y = this.center * 0.44;
+    this.jets.clear();
+    this.gold.clear();
     this.rails.clear();
     this.platforms.clear();
     this.marker.clear();
@@ -127,6 +151,7 @@ export class ClimbView extends Volcanic<Climb> {
       const y = p.lost ? s.lava - 0.54 : p.y;
       const age = (s.frame - p.lost) / 60;
       const show = !p.lost || age < 0.42;
+      const finalJet = p.jet && p.floor === SUMMIT;
       const landed = (s.frame - p.land) / 60;
       if (show) {
         a.position(x, y + 0.035, 0.19, p.vx * 0.141, 0.734, Math.max(p.floor * PITCH, s.lava));
@@ -147,7 +172,22 @@ export class ClimbView extends Volcanic<Climb> {
           1,
           p.air ? p.air / 60 : undefined,
         );
-        if (!p.lost) a.label(this.labels, 1.87, p.finished ? '登頂！' : '');
+        if (!p.lost)
+          a.label(this.labels, 1.87, p.finished ? '登頂！' : finalJet ? '頂上へ！' : p.jet ? '3段！' : '');
+        if (p.jet)
+          for (let j = 0; j < 9; j++) {
+            const u = (j / 9 + (s.frame - p.lastJet) * 0.096) % 1;
+            this.spray.add(
+              x + 0.18 * Math.cos(j * 7),
+              y - u * 0.9,
+              0.21,
+              0.141 + 0.11 * u,
+              0.19 + 0.29 * u,
+              finalJet ? 0xffe151 : 0x61efff,
+              1 - u,
+              1,
+            );
+          }
       } else a.hide();
       for (let n = 0; n <= FLOORS; n++) {
         const h = n * PITCH;
@@ -167,11 +207,29 @@ export class ClimbView extends Volcanic<Climb> {
           0,
           0,
           0,
-          n === FLOORS ? 0xffcc08 : n === p.floor + 1 ? 0xffffff : paint[i],
+          n === FLOORS ? 0xffcc08 : n === s.next(i) ? 0xffffff : paint[i],
           1,
           1,
         );
-        if (n === p.floor + 1 && !p.lost) {
+        if (s.available(i, n) && n > p.floor && !p.lost && !p.finished) {
+          const xx = p.base + s.vent(n);
+          const special = n === SUMMIT;
+          (special ? this.gold : this.jets).at(xx, h, 0, ventRadius(n) / VENT_RADIUS);
+          this.spray.add(xx, h + 0.07, 0.16, 0.98, 0.84, special ? 0xffbe07 : 0x19fefe, 0.67);
+          for (let j = 0; j < 6; j++) {
+            const u = (j / 6 + t * 1.8) % 1;
+            this.spray.add(
+              xx + 0.104 * Math.cos(j * 13),
+              h + 0.13 + 0.74 * u,
+              0.16,
+              0.079,
+              0.33,
+              special ? 0xffea43 : 0x7affff,
+              1 - u,
+              special ? 3 : 4,
+            );
+          }
+        } else if (n === s.next(i) && !p.lost) {
           this.spray.add(xx, h + 0.12, -0.04, width * 1.39, 0.39, 0xffef51, 0.61);
           this.spray.add(xx, h + 0.15, -0.04, 0.41, 0.39, 0xffffaf, 0.95, 3, t * 2);
         }
@@ -179,10 +237,30 @@ export class ClimbView extends Volcanic<Climb> {
       const panel = this.slots.get(i);
       if (panel) {
         const risk = y - s.lava < 1.37;
+        const shared = this.panels.length > 1;
+        const jet = s.available(i, s.next(i));
+        const launch =
+          s.next(i) === SUMMIT ? (shared ? '金へ！' : '金の噴気口！') : shared ? '青へ！' : '青い噴気口！';
         panel
           .info(
-            p.lost ? '記録' : p.finished ? '登頂！' : risk ? 'マグマ！' : '上へ！',
-            p.lost || p.finished ? p.best + '段' : '溶岩まで ' + Math.max(0, y - s.lava).toFixed(1) + 'm',
+            p.lost
+              ? '記録'
+              : p.finished
+                ? '登頂！'
+                : finalJet
+                  ? '頂上へ！'
+                  : p.jet
+                    ? shared
+                      ? '3段！'
+                      : '3段ジャンプ！'
+                    : jet
+                      ? launch
+                      : risk
+                        ? 'マグマ！'
+                        : '上へ！',
+            p.lost || p.finished
+              ? p.best + '段'
+              : (shared ? '溶岩 ' : '溶岩まで ') + Math.max(0, y - s.lava).toFixed(1) + 'm',
             p.lost ? 'lost' : p.finished ? 'gold' : risk ? 'alert' : 'nice',
           )
           .gauge(p.best / FLOORS, '#5be543');

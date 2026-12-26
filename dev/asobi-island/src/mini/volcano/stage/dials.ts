@@ -1,4 +1,5 @@
 import { Dials, DETENT, OPEN, correct } from '../sim/dials';
+import { Tags } from './tags';
 import { Volcanic, clamp, paint, type MiniContext } from './base';
 import { Batch, Copies, Skin, axisZ, v, tau, brass, copper, iron, medallion, pick, jewel } from './models';
 
@@ -70,12 +71,25 @@ function dial(j: number, size: number) {
   return b;
 }
 
+function goldenKey() {
+  const b = new Batch(714);
+  b.ring(v(0, 0.56), 0.43, 0.137, 0xffc600, Skin.Steel, 18, axisZ, 7);
+  medallion(b, v(0, 0.56, 0), 0.339, 0xda5004);
+  b.rod(v(0, -0.927), v(0, 0.27), 0.128, 0xffbf00, Skin.Steel, 8);
+  b.box(v(0.143, -0.822), 0.521, 0.211, 0.256, 0xffcd1e, Skin.Steel, 0.035);
+  b.box(v(0.106, -0.486), 0.422, 0.166, 0.198, 0xffb21f, Skin.Steel, 0.027);
+  b.box(v(0, -0.07), 0.417, 0.184, 0.281, 0xffec62, Skin.Steel, 0.043);
+  return b;
+}
+
 export class DialsView extends Volcanic<Dials> {
   private gates;
   private bands;
   private suns;
   private selector;
   private gems;
+  private keys;
+  private labels3d;
   constructor(ctx: MiniContext) {
     super(ctx, 'shrine', 12, false, 2.65);
     this.gates = this.actors.map((_a, i) => gate(i).mesh(this.root, this.material));
@@ -89,6 +103,8 @@ export class DialsView extends Volcanic<Dials> {
     const orb = new Batch();
     jewel(orb, v(), 0.47, 0xffdd39, 0xffa20b);
     this.gems = new Copies(this, orb, 4, false);
+    this.keys = new Copies(this, goldenKey(), 4, false);
+    this.labels3d = new Tags(this);
   }
   protected present(s: Dials) {
     const t = s.time,
@@ -108,6 +124,7 @@ export class DialsView extends Volcanic<Dials> {
     this.suns.clear();
     this.selector.clear();
     this.gems.clear();
+    this.keys.clear();
     for (const [i, gate] of this.gates.entries()) {
       gate.visible = s.enabled[i];
       if (!gate.visible) continue;
@@ -137,7 +154,17 @@ export class DialsView extends Volcanic<Dials> {
       }
       this.suns.at(x, cy, 0.089, (w.count === 2 ? 2.19 : 0.97) * shrink, 0, 0, open * tau);
       if (open > 0) {
-        this.gems.at(x, cy, 0.46 + open, 1.68 * open, t * 3);
+        if (p.prize)
+          this.keys.at(
+            x,
+            cy,
+            0.5 + open,
+            open * 1.18,
+            Math.sin(3.9 * t) * 0.58,
+            0,
+            -0.44 + 0.11 * Math.sin(4 * t),
+          );
+        else this.gems.at(x, cy, 0.46 + open, 1.68 * open, t * 3);
         this.spray.add(x, cy, 0.018, 4 * open, 4 * open, 0xff9400, 0.86);
         for (let j = 0; j < 12; j++) {
           const u = (t * 1.41 + j * 0.618) % 1;
@@ -157,6 +184,19 @@ export class DialsView extends Volcanic<Dials> {
       a.position(x - 1.28, y - 0.211, 1.06, 0.42, 0.841);
       a.setAction(open ? 'cheer' : k < 1 ? 'item' : 'idle', t, 1.18);
       a.label(this.labels, 1.85);
+      this.labels3d.add(
+        x + 0.692,
+        y + 0.263,
+        1.092,
+        p.clear
+          ? p.prize
+            ? '+' + p.prize + '点'
+            : '成功！'
+          : p.chance
+            ? '鍵 あと' + (w.minimum - p.spins) + '手'
+            : p.spins + '手',
+        p.chance ? 'gold' : '',
+      );
       const slot = this.slots.get(i);
       if (slot) {
         const name = p.finished ? '開門！' : p.clear ? '成功！' : '扉 ' + (p.trial + 1);
@@ -164,7 +204,7 @@ export class DialsView extends Volcanic<Dials> {
         const note = links ? (links < 0 ? '逆回転' : '同回転') : '単独';
         if (p.clear)
           slot
-            .info(name, p.turns + '手', 'gold')
+            .info(name, p.prize ? '金の鍵！' : p.spins + '手', 'gold')
             .choices([], -1)
             .gauge(p.finished ? undefined : 1 - clamp(rev / OPEN));
         else
@@ -174,5 +214,6 @@ export class DialsView extends Volcanic<Dials> {
             .gauge();
       }
     }
+    this.labels3d.flush();
   }
 }

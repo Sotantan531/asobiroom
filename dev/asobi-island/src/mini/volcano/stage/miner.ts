@@ -63,6 +63,25 @@ function gallery() {
   }
   return b;
 }
+const MEZZANINE = 5.58;
+function upperDeck() {
+  const b = new Batch(778);
+  for (let j = -4; j <= 4; j++) {
+    const x = j * 0.94;
+    b.box(v(x, -0.162, -0.27), 0.92, 0.323, 5.4, pick(b, woods), Skin.Wood, 0.036, Math.PI);
+    for (const z of [-2.29, 2.11]) b.rod(v(x, -0.12, z), v(x, 0.016, z), 0.079, brass, Skin.Steel, 6);
+  }
+  b.box(v(0, -0.38, 2.1), 8.43, 0.22, 0.24, copper, Skin.Steel, 0.053);
+  for (const x of [-3.9, 0, 3.9]) {
+    b.box(v(x, 1.82, -2.91), 0.43, 4.42, 0.54, 0x993f19, Skin.Wood, 0.04);
+    b.box(v(x, 3.89, -2.91), 0.58, 0.32, 0.66, copper, Skin.Steel, 0.043);
+    medallion(b, v(x, 3.89, -2.54), 0.29);
+    if (x < 3.9) pennants(b, v(x, 3.82, -2.83), v(x + 3.9, 3.82, -2.83), 0.4, 6, [0xffdc42, 0xff3613], 0.32);
+  }
+  b.box(v(0, 4.15, -2.86), 8.46, 0.33, 0.67, copper, Skin.Wood, 0.052);
+  return b;
+}
+
 function ore(n: number) {
   const b = new Batch(42 + n);
   b.rock(v(), 0.55, 0.56, 0.49, 0x574350, Skin.Crags, 8);
@@ -100,9 +119,12 @@ export class MinerView extends Volcanic<Miner> {
   private shovels;
   private hands;
   private stands;
+  private deck;
   constructor(ctx: MiniContext) {
     super(ctx, 'forge');
     gallery().mesh(this.root, this.material);
+    this.deck = upperDeck().mesh(this.root, this.material);
+    this.deck.position.y = MEZZANINE;
     this.rocks = metals.map((_, k) => new Copies(this, ore(k), 12));
     const hoop = new Batch();
     hoop.ring(v(), 0.61, 0.039, 0xffef51, Skin.Melt, 24);
@@ -130,7 +152,9 @@ export class MinerView extends Volcanic<Miner> {
     const t = s.time;
     const scale = s.active.length >= 4 ? 1.32 : 1.48;
     const width = s.active.length * 3.93 + 1.37;
-    this.cameraTo(v(0, 5.43, 12.41), v(0, 1.03, 0.25), width, Math.max(6.8, width / 1.77), t);
+    this.deck.visible = this.splitRows(s, 3.9, MEZZANINE);
+    if (this.deck.visible) this.cameraTo(v(0, 9.21, 19.62), v(0, 3.29, 0.1), 9.21, 17.87, t);
+    else this.cameraTo(v(0, 5.43, 12.41), v(0, 1.03, 0.25), width, Math.max(6.8, width / 1.77), t);
     for (const pool of this.rocks) pool.clear();
     this.selection.clear();
     for (const [i, a] of this.actors.entries()) {
@@ -145,8 +169,9 @@ export class MinerView extends Volcanic<Miner> {
         bright = s.flash === k;
       const swing = age < RECOVERY * 0.72;
       const dx = (swing ? p.struck : k) - 1;
-      plinth.position.set(p.x, 0.14, 0);
-      a.position(p.x + dx * 0.58, 0.033, -0.77, dx * 0.28, scale);
+      const { x: offset, y } = this.shifts[i];
+      plinth.position.set(p.x + offset, y + 0.14, 0);
+      a.position(p.x + offset + dx * 0.58, y + 0.033, -0.77, dx * 0.28, scale);
       a.setAction(swing ? 'punch' : 'item', t, 1, swing ? age / 60 : undefined);
       const hand = this.hands[i];
       if (hand) tool.position.copy(hand.localToWorld(v(0.02, -0.084, 0.012)));
@@ -154,26 +179,41 @@ export class MinerView extends Volcanic<Miner> {
       const lift = age < 11 ? Math.sin((age * Math.PI) / 22) : clamp(1 - (age - 11) / 10);
       const endpoint = tool.position.clone().add(v(-0.36, 0.72, 0.37));
       const q = s.source(i, p.struck);
-      const dir = endpoint.lerp(v(q.x, 0.36, q.z), lift).sub(tool.position);
+      const dir = endpoint.lerp(v(q.x + offset, y + 0.36, q.z), lift).sub(tool.position);
       tool.scale.set(1.13, dir.length() / 0.91, 1.13);
       tool.quaternion.setFromUnitVectors(v(0, 1, 0), dir.normalize());
-      a.label(this.labels, 1.9, age < 25 ? (p.reward ? '+' + p.reward : 'ミス') : '');
+      a.label(
+        this.labels,
+        1.9,
+        age < 25
+          ? p.reward
+            ? (p.matched ? 'ペア +' : '+') + p.reward
+            : 'ミス'
+          : p.saved >= 0
+            ? metals[p.saved].name + ' あと1個'
+            : '',
+      );
       for (let j = 0; j < 3; j++) {
-        const { x, z } = s.source(i, j),
+        const { x: base, z } = s.source(i, j),
+          x = base + offset,
           node = p.nodes[j],
           style = s.metal(i, j),
           shiny = j === s.flash;
         const appear = clamp((s.frame - node.broke - 7) / 13);
         const size = 0.94 * appear * (j === k ? 1.11 : 1);
-        this.rocks[style].at(x, 0.186, z, size, 0.25 * Math.sin(j) + t * 0.06);
-        if (j === k) this.selection.at(x, 0.217, z, 0.956 + 0.021 * Math.cos(t * 9.6));
+        this.rocks[style].at(x, y + 0.186, z, size, 0.25 * Math.sin(j) + t * 0.06);
+        if (j === k) this.selection.at(x, y + 0.217, z, 0.956 + 0.021 * Math.cos(t * 9.6));
+        if (style === p.saved && appear > 0.5) {
+          this.spray.add(x, y + 0.69, z + 0.24, 1.23, 1.26, 0x38fff4, 0.97, 2);
+          this.spray.add(x, y + 0.94, z + 0.25, 0.28, 0.36, 0x68ffff, 0.97, 3, t * 2.1);
+        }
         if (shiny && appear > 0.5) {
-          this.spray.add(x, 0.91, z, 1.86, 1.97, 0xffcc15, 0.58);
+          this.spray.add(x, y + 0.91, z, 1.86, 1.97, 0xffcc15, 0.58);
           for (let n = 0; n < 6; n++) {
             const u = (t * 1.21 + n * 0.618) % 1;
             this.spray.add(
               x + 0.41 * Math.cos(n * 3.43),
-              0.37 + 1.23 * u,
+              y + 0.37 + 1.23 * u,
               z + 0.27,
               0.26,
               0.36,
@@ -187,7 +227,7 @@ export class MinerView extends Volcanic<Miner> {
       const slot = this.slots.get(i);
       if (!slot) continue;
       const progress = clamp(1 - (p.ready - s.frame) / RECOVERY);
-      const text = metals[metal].name + (bright ? ' ×2' : '');
+      const text = (metal === p.saved ? 'ペア' : metals[metal].name) + (bright ? ' ×2' : '');
       slot
         .info(text, p.score + '点', bright ? 'gold' : progress < 1 ? '' : 'nice')
         .gauge(progress, progress < 1 ? '#6693cb' : '#11edb6', s.cursor * 0.5 + 0.5, 0.402, 0.598);

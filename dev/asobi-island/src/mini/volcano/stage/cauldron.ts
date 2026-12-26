@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { Cauldron, BOIL, POT_RADIUS } from '../sim/cauldron';
+import { Cauldron, BOIL, POT_RADIUS, incoming, BAT_WINDOW } from '../sim/cauldron';
 import { Volcanic, Rings, type MiniContext, clamp } from './base';
 import {
   Batch,
@@ -93,7 +93,7 @@ export class CauldronView extends Volcanic<Cauldron> {
     this.landscape.floor.position.y = -3.67;
     this.pot = pot().mesh(this.root, this.material);
     this.slag = emberBall().mesh(this.root, this.material);
-    this.rings = new Rings(this, 2);
+    this.rings = new Rings(this, 9);
     const b = new Batch();
     chain(b, v(), v(0, 10), 0.16);
     this.suspension = links.map((a) => {
@@ -103,13 +103,14 @@ export class CauldronView extends Volcanic<Cauldron> {
   }
   protected present(s: Cauldron) {
     const t = s.time;
+    const crowded = this.panels.length > 1 && this.camera.aspect > 1.24;
     const radius = Math.max(0, ...s.alive.map((i) => s.people[i].radius));
     const pitch = 0.72 + 0.29 * clamp((3.76 - radius) / 2.6) + 0.51 * Math.atan(s.sz);
     this.cameraTo(
       v(0.36 * Math.sin(t * 0.42), 14.88 * Math.sin(pitch), 14.88 * Math.cos(pitch)),
-      v(0, 0.36, this.panels.length > 1 ? 0.48 : 0),
+      v(0, 0.285, crowded ? 0.92 : this.panels.length > 1 ? 0.54 : 0.053),
       13.91,
-      this.panels.length > 1 ? 12.07 : 11.22,
+      crowded ? 12.48 : this.panels.length > 1 ? 12.07 : 11.22,
       t,
     );
     const normal = v(-s.sx, 1, -s.sz).normalize();
@@ -127,8 +128,22 @@ export class CauldronView extends Volcanic<Cauldron> {
     this.slag.scale.setScalar(0.71);
     this.slag.rotation.set(t * 2.34 + b.z * 0.93, 0, -b.x * 1.31);
     const ball = this.slag.position;
-    this.spray.add(ball.x, ball.y, ball.z, 2.19, 2.19, 0xff6506, 0.73);
+    const flying = s.frame - s.lastParry < 38;
+    this.spray.add(ball.x, ball.y, ball.z, 2.19, 2.19, flying ? 0x15ffef : 0xff6506, 0.73);
+    for (let j = 1; j < 9; j++) {
+      const x = b.x + b.vx * j * 0.039,
+        z = b.z + b.vz * j * 0.039;
+      if (Math.hypot(x, z) > POT_RADIUS - 0.37) break;
+      const m = point(x, z, 0.116);
+      this.spray.add(m.x, m.y, m.z, 0.22, 0.23, flying ? 0x50faff : 0xffca16, 0.81 - j * 0.05, 2);
+    }
     this.rings.clear();
+    if (flying) {
+      const u = (s.frame - s.lastParry) / 38;
+      const q = point(b.x, b.z, 0.113);
+      this.rings.add(q.x, q.y, q.z, 0.87, 1 - u, 0x12f8f6, 0.96 * (1 - u), normal);
+      this.spray.add(ball.x, ball.y + 0.24, ball.z, 2.44, 2.44, 0x48fff9, 0.83 * (1 - u), 2, t * 4);
+    }
     for (const vent of s.vents) {
       const wait = vent.fire - s.frame;
       if (wait > BOIL || wait < -31) continue;
@@ -172,6 +187,9 @@ export class CauldronView extends Volcanic<Cauldron> {
         a = this.actors[i],
         age = (s.frame - p.lost) / 60;
       const q = point(p.x, p.z, 0.051);
+      const hit = s.frame - p.deflected < 31;
+      const ready = !p.stun && !p.recover && p.charge > 0.32 && s.frame - p.poised >= 41;
+      const cue = ready && incoming(p, b, 0.41);
       if (p.lost && age > 0.74) a.hide();
       else {
         a.position(q.x, q.y - (p.lost ? age * age * 9.48 : 0), q.z, p.yaw, 1.01);
@@ -185,7 +203,37 @@ export class CauldronView extends Volcanic<Cauldron> {
           1,
           running ? p.stride / 3.12 : undefined,
         );
-        if (!p.lost) a.label(this.labels, p.brace ? 1.78 : 1.95, p.recover ? '回復中' : '');
+        if (!p.lost)
+          a.label(
+            this.labels,
+            p.brace ? 1.78 : 1.95,
+            hit ? 'はじいた！' : cue ? '今！' : p.recover ? '回復中' : '',
+          );
+        if (cue && !p.brace) {
+          const m = point(p.x, p.z, 0.089);
+          this.rings.add(m.x, m.y, m.z, 0.79, 0.73, 0xffce16, 0.81 + 0.19 * Math.sin(t * 21), normal);
+        }
+        if (hit) {
+          const k = (s.frame - p.deflected) / 31;
+          this.rings.add(q.x, q.y + 0.051, q.z, 0.63 + 1.69 * k, 1 - k, 0x14faf3, 0.93 * (1 - k), normal);
+          for (let j = 0; j < 11; j++) {
+            const a = j * 2.399,
+              d = (1.14 + k) * (0.54 + k) * (j % 2 ? 0.83 : 1.1);
+            this.spray.add(
+              q.x + Math.sin(a) * d,
+              q.y + 0.94 + 0.64 * Math.cos(a) * d,
+              q.z + 0.31,
+              0.185,
+              0.356,
+              0x83ffff,
+              0.95 * (1 - k),
+              3,
+              a,
+            );
+          }
+        }
+        if (p.brace && s.frame - p.poised < BAT_WINDOW)
+          this.spray.add(q.x, q.y + 0.84, q.z, 2.12, 2.12, 0xffff36, 0.96, 2);
         if (p.brace) {
           this.spray.add(q.x, q.y + 0.24, q.z, 1.91, 0.66, 0x4ef9fc, 0.97, 2);
           this.spray.add(q.x, q.y + 0.29, q.z, 1.74, 1.62, 0x32f8ff, 0.33);
@@ -196,7 +244,11 @@ export class CauldronView extends Volcanic<Cauldron> {
         if (p.lost) panel.info('観戦中', s.order.indexOf(i) + 1 + '位', 'lost').gauge();
         else
           panel
-            .info(p.recover ? '回復中' : 'ふんばる', '', p.brace ? 'nice' : p.recover ? 'alert' : '')
+            .info(
+              hit ? 'はじいた！' : cue ? '今ふんばる！' : p.recover ? '回復中' : 'ふんばる',
+              p.counter ? p.counter + '回' : '',
+              cue || hit ? 'gold' : p.brace ? 'nice' : p.recover ? 'alert' : '',
+            )
             .gauge(p.charge, p.recover ? '#ff6e22' : '#23f9ec');
       }
     }

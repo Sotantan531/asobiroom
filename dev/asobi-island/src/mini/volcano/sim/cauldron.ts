@@ -2,11 +2,26 @@ import { Volcano, Body, DT, axis, clamp, circle, idle, seats, separate, turn } f
 
 export const POT_RADIUS = 4.46;
 export const BOIL = 102;
+export const BAT_WINDOW = 15,
+  BAT_COST = 0.21;
+export function incoming(p: Balancer, b: Body, limit = 0.34) {
+  const vx = b.vx - p.vx,
+    vz = b.vz - p.vz,
+    dx = p.x - b.x,
+    dz = p.z - b.z;
+  const speed = vx * vx + vz * vz;
+  if (speed < 1.44) return false;
+  const at = clamp((dx * vx + dz * vz) / speed, 0, limit);
+  return at > 0 && Math.hypot(dx - vx * at, dz - vz * at) < 1.16;
+}
 export class Balancer extends Body {
   brace = false;
   charge = 1;
   recover = 0;
   balance = 0;
+  poised = -100;
+  deflected = -100;
+  counter = 0;
 }
 export interface Vent {
   x: number;
@@ -21,6 +36,7 @@ export class Cauldron extends Volcano {
   readonly vents: Vent[] = [];
   readonly wind = this.random() * turn;
   private readonly aim = seats.map(() => ({ next: 0, x: 0, z: 0, brace: false }));
+  lastParry = -100;
   sx = 0;
   sz = 0;
   wx = 0;
@@ -89,7 +105,13 @@ export class Cauldron extends Volcano {
       const goingDown = p.radius > 2.66 && (p.vx * p.x + p.vz * p.z > 2.36 || this.height(p.x, p.z) < -1.04);
       const risk = Math.hypot(p.x - b.x - lead * b.vx, p.z - b.z - lead * b.vz) < 1.38;
       const pressure = !!hot && vent.fire - this.frame < q.next - this.frame + 6;
-      q.brace = (goingDown || risk || pressure) && p.charge > 0.18 && r() < [0.34, 0.57, 0.78, 0.99][level];
+      const bat = incoming(p, b, 0.23) && !p.recover && p.charge > 0.33 && this.frame - p.poised >= 41;
+      if (bat && r() < [0.2, 0.46, 0.74, 0.97][level]) {
+        q.brace = true;
+        q.next = this.frame + BAT_WINDOW;
+        if (p.brace) return axis(0, 0, false);
+      } else
+        q.brace = (goingDown || risk || pressure) && p.charge > 0.18 && r() < [0.34, 0.57, 0.78, 0.99][level];
     }
     return axis((q.x - p.x) * 1.46, (q.z - p.z) * 1.46, q.brace);
   }
@@ -145,7 +167,10 @@ export class Cauldron extends Volcano {
       if (p.stun) p.stun--;
       if (p.recover) p.recover--;
       const brace = k.a && !p.stun && !p.recover;
-      if (brace && !p.brace) this.fx('guard', i, p.x, p.z, this.height(p.x, p.z));
+      if (brace && !p.brace) {
+        if (k.tap && this.frame - p.poised >= 41 && p.charge >= 0.32) p.poised = this.frame;
+        this.fx('guard', i, p.x, p.z, this.height(p.x, p.z));
+      }
       p.brace = brace;
       p.charge = clamp(p.charge + (brace ? -0.51 : 0.34) * DT);
       if (!p.charge) p.recover = 76;
@@ -171,7 +196,13 @@ export class Cauldron extends Volcano {
         const nx = gap > 0.0001 ? dx / gap : 1,
           nz = gap > 0.0001 ? dz / gap : 0;
         const closing = Math.max(0, (b.vx - p.vx) * nx + (b.vz - p.vz) * nz);
-        const share = brace ? 0.14 : 0.69;
+        const parry =
+          brace &&
+          closing > 1.14 &&
+          this.frame - p.poised < BAT_WINDOW &&
+          p.deflected < p.poised &&
+          p.charge >= BAT_COST;
+        const share = parry ? 0.04 : brace ? 0.14 : 0.69;
         p.x += nx * (1.14 - gap) * share;
         p.z += nz * (1.14 - gap) * share;
         b.x -= nx * (1.14 - gap) * (1 - share);
@@ -180,7 +211,21 @@ export class Cauldron extends Volcano {
         p.vz += nz * closing * 1.63 * share;
         b.vx -= nx * closing * 1.63 * (1 - share);
         b.vz -= nz * closing * 1.63 * (1 - share);
-        if (closing > 1.58) {
+        if (parry) {
+          // Convert the collision impulse into a strong outgoing roll while
+          // preserving some tangential momentum. A fixed cap prevents a pinball loop.
+          const speed = clamp(9.13 + closing * 0.28, 9.2, 12.41);
+          const tangent = clamp(-b.vx * nz + b.vz * nx, -3.9, 3.9);
+          b.vx = -speed * nx - tangent * nz;
+          b.vz = -speed * nz + tangent * nx;
+          p.charge = clamp(p.charge - BAT_COST);
+          p.vx *= 0.33;
+          p.vz *= 0.33;
+          p.deflected = this.lastParry = this.frame;
+          p.counter++;
+          p.balance += 89;
+          this.fx('boost', i, p.x, p.z, this.height(p.x, p.z) + 0.51);
+        } else if (closing > 1.58) {
           this.fx(brace ? 'block' : 'push', i, p.x, p.z, this.height(p.x, p.z) + 0.37);
           if (!brace) p.stun = Math.max(p.stun, 9);
         }
