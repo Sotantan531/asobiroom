@@ -1,0 +1,994 @@
+.homeView,
+.menuView,
+.crewView,
+.drawScene,
+.tourScene,
+.podiumView,
+.resultScene,
+.roomView {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+  animation: appear 0.24s ease-in both;
+}
+.homeView {
+  background: linear-gradient(#05274938, transparent 16%, transparent 79%, #092b4355);
+  isolation: isolate;
+}
+.homeView:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background: radial-gradient(ellipse at center, #fff1 0%, transparent 58%, #00152c51 115%);
+}
+.homeBar,
+.pageBar {
+  position: absolute;
+  top: calc(var(--safeT) + 0.6em);
+  left: calc(var(--safeL) + 0.36em);
+  right: calc(var(--safeR) + 0.36em);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  z-index: 4;
+}
+.homeBar > div {
+  display: flex;
+  gap: 0.36em;
+}
+.homeBar .orb,
+.pageBar .orb {
+  font-size: calc(1.96 * var(--u));
+}
+.brand {
+  gap: 0.44em;
+  font-size: calc(1.64 * var(--u));
+  font-weight: 900;
+  background: linear-gradient(#093159dd, #031730ec);
+  border: 0.107em solid #fffff2;
+  box-shadow: var(--ebony);
+  padding: 0.16em 0.82em 0.16em 0.21em;
+  border-radius: 3em;
+  letter-spacing: -0.034em;
+}
+.brand img {
+  width: 1.67em;
+  height: 1.67em;
+  border-radius: 50%;
+}
+.profileName {
+  position: absolute;
+  left: calc(var(--safeL) + 0.8em);
+  top: calc(var(--safeT) + 4.72em);
+  max-width: 10em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.islandLogo {
+  position: absolute;
+  width: calc(51 * var(--u));
+  max-width: 96vw;
+  top: 18%;
+  left: 50%;
+  translate: -50%;
+  filter: drop-shadow(0 0.27em 0.09em #1a160c66);
+  font-family: Nut, Island, sans-serif;
+  line-height: 1;
+  animation: pop 0.56s cubic-bezier(0.15, 0.95, 0.21, 1.26) both;
+  isolation: isolate;
+}
+.islandLogo > svg:first-child {
+  width: 100%;
+  overflow: visible;
+}
+.islandLogo .twinkle {
+  position: absolute;
+  width: 9%;
+  height: auto;
+  left: 8.3%;
+  top: 32%;
+  rotate: -19deg;
+  animation: drift 2.4s ease-in-out infinite;
+}
+.startOptions,
+.adventureOptions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.63em;
+  position: absolute;
+  bottom: 6.8%;
+  left: 50%;
+  translate: -50%;
+  white-space: nowrap;
+  animation: enter 0.34s 0.19s ease-out both;
+}
+.welcome .startOptions:has(> :only-child) {
+  bottom: 10.6%;
+}
+.startButton {
+  font-size: calc(3.14 * var(--u));
+  min-width: 9em;
+  min-height: 2.68em;
+  gap: 0.24em;
+}
+.startButton .ic-play {
+  width: 1.1em;
+  height: 1.1em;
+  color: #14243e;
+}
+.mainMenu .islandLogo {
+  top: 6%;
+  width: calc(38 * var(--u));
+}
+.adventureOptions {
+  bottom: 5.2%;
+  gap: 0.53em;
+}
+.adventureOptions > div {
+  display: flex;
+  gap: 0.52em;
+  align-items: center;
+}
+.adventureOptions .cap {
+  font-size: calc(2.1 * var(--u));
+  min-height: 2.74em;
+  min-width: 8em;
+}
+.adventureOptions .cap.small {
+  font-size: calc(1.7 * var(--u));
+}
+.adventureOptions .startButton {
+  font-size: calc(2.92 * var(--u));
+  min-width: 11.75em;
+}
+.menuView,
+.drawScene,
+.roomView {
+  background: radial-gradient(ellipse at 50% 40%, #11285540, #020c2eb3);
+  backdrop-filter: blur(0.15em);
+}
+.pageBar .bandeau {
+  font-size: calc(2.29 * var(--u));
+}
+.modeGrid,
+.choiceGroup,
+.bookShelf,
+.guideCard {
+  position: absolute;
+  left: 50%;
+  translate: -50% -50%;
+  top: 55%;
+}
+.modeGrid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1em;
+  justify-items: center;
+  align-items: center;
+  font-size: calc(1.88 * var(--u));
+}
+.modeItem {
+  font-size: 1.12em;
+  display: flex;
+  gap: 0.47em;
+  justify-content: flex-start;
+  width: 15.87em;
+  height: 4.22em;
+  padding: 0.46em 0.91em;
+  border-radius: 2.12em;
+  white-space: normal;
+  text-align: left;
+}
+.modeItem:last-child {
+  grid-column: span 2;
+}
+.modeItem small {
+  display: block;
+  color: #ffd976;
+  font-size: 0.64em;
+  margin-top: 0.22em;
+}
+.modeItem .badgeIcon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.54em;
+  height: 2.54em;
+  aspect-ratio: 1;
+  position: relative;
+}
+.modeItem .badgeIcon .ic {
+  height: 1.96em;
+  width: 1.96em;
+  filter: drop-shadow(0 0.055em 0.05em #00131c);
+}
+.modeItem .badgeIcon .ic-heart {
+  color: #ff7685;
+  fill: #ff164d;
+}
+.modeItem > .ic {
+  margin-left: auto;
+}
+.choiceGroup {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.63em;
+  font-size: calc(2.05 * var(--u));
+}
+.choiceGroup .note {
+  font-size: 0.83em;
+}
+.counts {
+  display: flex;
+  gap: 0.74em;
+}
+.countItem {
+  height: 10.28em;
+  width: 9em;
+  border-radius: 1.6em;
+  flex-direction: column;
+  line-height: 1.25;
+  gap: 0.53em;
+}
+.countItem:before {
+  background: radial-gradient(ellipse at 41% 20%, var(--light), var(--mid) 42%, var(--low) 87%);
+}
+.busts {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 4em;
+}
+.busts .portrait {
+  width: 3.6em;
+  height: 3.6em;
+}
+.busts .portrait + .portrait {
+  margin-left: -1.83em;
+}
+.busts:has(> :nth-child(4)) .portrait {
+  width: 3.16em;
+  height: 3.16em;
+}
+.stars {
+  display: flex;
+  gap: -0.15em;
+  height: 1.9em;
+}
+.stars .ic {
+  width: 1.94em;
+  height: 1.94em;
+  filter: drop-shadow(0 0.07em 0.06em #663203);
+}
+.countName {
+  font-size: 1.29em;
+  display: flex;
+  align-items: baseline;
+  text-shadow: 0 0.09em 0.13em #0008;
+  -webkit-text-stroke: 0.115em #19142e;
+  paint-order: stroke fill;
+  line-height: 1.06;
+}
+.countName b {
+  font-size: 1.56em;
+}
+.countItem small {
+  line-height: 1.44;
+  font-size: 0.82em;
+  color: #fffcdf;
+  text-shadow: 0 0.056em 0.051em #0006;
+}
+.difficulty {
+  height: 8.22em;
+}
+.pickWho {
+  display: flex;
+  gap: 0.34em;
+  align-items: center;
+  justify-content: center;
+  position: absolute;
+  left: 50%;
+  top: 17%;
+  translate: -50%;
+  font-size: calc(2.26 * var(--u));
+  white-space: nowrap;
+}
+.pickWho .tag {
+  -webkit-text-stroke: 0;
+}
+.crewView {
+  background: linear-gradient(#05244965, transparent 26%, transparent 62%, #012348bf);
+}
+.heroRow {
+  position: absolute;
+  top: 23.7%;
+  height: 54.9%;
+  left: 50%;
+  translate: -50%;
+  width: min(95vw, calc(92.2 * var(--u)));
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+.heroPick {
+  position: relative;
+  border-radius: 40%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  isolation: isolate;
+  gap: 0.14em;
+}
+.heroPick .tag {
+  position: absolute;
+  top: 1.5%;
+  right: 4%;
+  rotate: 8deg;
+  border: 0.08em solid #fffbe4;
+  font-size: 1.21em;
+  z-index: 3;
+}
+.heroPick > b {
+  font-size: calc(2.08 * var(--u));
+  min-width: 7em;
+  border-radius: 4em;
+  padding: 0.11em 0.82em 0.17em;
+  line-height: 1.23;
+  background: linear-gradient(var(--mid), var(--low));
+  border: 0.078em solid #fff5d4;
+  box-shadow:
+    inset 0 0 0 0.074em var(--light),
+    var(--ebony);
+}
+.heroPick.seen > b,
+.heroPick:focus-visible > b,
+.heroPick:hover > b {
+  box-shadow:
+    0 0 0 0.13em #ffbe09,
+    0 0 0.71em #ffe45f,
+    0 0.25em 0.38em #080211bf;
+}
+.heroPick.chosen .tag {
+  background: linear-gradient(var(--light), var(--mid));
+}
+.crewBottom {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.7em;
+  position: absolute;
+  bottom: calc(var(--safeB) + 0.81em);
+  left: 3%;
+  right: 3%;
+  min-height: 3.5em;
+  line-height: 1.3;
+}
+.crewBottom p {
+  text-align: center;
+  max-width: 31em;
+}
+.libControls,
+.bookPages {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.57em;
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+.libControls {
+  top: 15.9%;
+}
+.libControls .cap {
+  min-width: 7.4em;
+  font-size: calc(1.52 * var(--u));
+}
+.bookShelf {
+  width: min(93vw, calc(81 * var(--u)));
+  top: 56.74%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.71em 0.82em;
+}
+.gameTile {
+  height: calc(16 * var(--u));
+  display: block;
+  border-radius: 1.05em;
+  isolation: isolate;
+}
+.gameTile img {
+  width: calc(100% - 0.74em);
+  height: calc(100% - 0.8em);
+  margin: auto;
+  object-fit: cover;
+  border-radius: 0.76em;
+}
+.gameTileTag,
+.gameTile small {
+  position: absolute;
+  top: 0.65em;
+  left: 0.69em;
+  border-radius: 4em;
+  background: #06182dde;
+  color: #fff49c;
+  font-size: 0.78em;
+  padding: 0.17em 0.5em;
+  line-height: 1.07;
+  border: 0.055em solid #fd5;
+}
+.gameTile b {
+  position: absolute;
+  bottom: 0.373em;
+  left: 0.39em;
+  right: 0.39em;
+  line-height: 1.35;
+  font-size: 0.96em;
+  padding: 0.32em 0;
+  background: linear-gradient(#001831aa, #01172afc);
+  letter-spacing: -0.065em;
+  border-radius: 0 0 0.76em 0.76em;
+  text-shadow: 0 0.065em 0.062em #000b;
+}
+.gameTile small {
+  left: auto;
+  right: 0.71em;
+  display: flex;
+  gap: 0.19em;
+  align-items: center;
+}
+.bookPages {
+  bottom: var(--safeB);
+}
+.bookPages .orb {
+  font-size: calc(1.64 * var(--u));
+}
+.guideCard {
+  width: calc(73 * var(--u));
+  padding: 1.62em 2.33em;
+  display: flex;
+  flex-direction: column;
+  gap: 1em;
+  justify-content: center;
+}
+.partyList {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.8em;
+}
+.partyList > div {
+  display: grid;
+  text-align: center;
+  align-items: center;
+  position: relative;
+  gap: 0.18em;
+}
+.partyList .portrait {
+  width: 4.03em;
+  margin: auto;
+}
+.partyList .tag {
+  position: absolute;
+  top: 0;
+  right: 7%;
+  rotate: 7deg;
+  font-size: 0.86em;
+}
+.partyList div > span:last-child {
+  font-size: 0.75em;
+  color: #ffec9e;
+}
+.howTo {
+  display: grid;
+  gap: 0.43em;
+}
+.howTo li {
+  display: flex;
+  align-items: center;
+  gap: 0.72em;
+  text-align: left;
+  line-height: 1.36;
+}
+.howTo b {
+  display: inline-grid;
+  place-content: center;
+  width: 1.55em;
+  height: 1.55em;
+  flex: none;
+  border-radius: 2em;
+  background: linear-gradient(#fffda1, #fca110);
+  color: #101a34;
+}
+.guideFooter,
+.endNav {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.71em;
+}
+.guideFooter .cap:last-child {
+  min-width: 7.83em;
+}
+.tourScene > .bandeau,
+.drawScene > h2,
+.podiumView > .bandeau,
+.resultScene > .bandeau {
+  position: absolute;
+  top: calc(var(--safeT) + 0.45em);
+  left: 50%;
+  translate: -50%;
+}
+.tourScene > .cap,
+.drawScene > .cap {
+  position: absolute;
+  right: var(--safeR);
+  bottom: var(--safeB);
+}
+.drawScene > h2 {
+  font-size: calc(2.55 * var(--u));
+  white-space: nowrap;
+}
+.drawScene > h2 .ic {
+  height: 1.88em;
+  width: 1.88em;
+  margin-left: -1.22em;
+}
+.reel {
+  position: absolute;
+  top: 47%;
+  left: 0;
+  right: 0;
+  translate: 0 -50%;
+  height: calc(26.2 * var(--u));
+  --cell: calc(44 * var(--u));
+}
+.reel > div {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  height: 100%;
+  width: var(--cell);
+  left: 50%;
+  top: 0;
+  animation: roulette 2.52s cubic-bezier(0.17, 0.73, 0.21, 1.05) both;
+}
+.reelSlide {
+  flex: 0 0 96%;
+  height: 100%;
+  margin: 0 2%;
+  border-radius: 1.26em;
+  padding: 0.44em;
+  overflow: hidden;
+}
+.reelSlide img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 0.92em;
+}
+.reelSlide strong {
+  position: absolute;
+  bottom: 0.32em;
+  left: 0.31em;
+  right: 0.31em;
+  font-size: 1.38em;
+  line-height: 1.24;
+  white-space: nowrap;
+  padding: 0.44em 0;
+  border-radius: 0 0 0.62em 0.62em;
+  text-align: center;
+  background: linear-gradient(#03173055, #051631f0);
+}
+.reelSlide:nth-child(13) {
+  animation: selected 0.44s 2.53s ease-out both;
+}
+.reelMarker {
+  position: absolute;
+  width: calc(5.7 * var(--u));
+  height: calc(5.7 * var(--u));
+  top: 21%;
+  left: 50%;
+  translate: -50%;
+  filter: drop-shadow(0 0.1em 0.16em #230f0a66);
+}
+.reelMarker > .ic {
+  width: 100%;
+  height: 100%;
+}
+.drawScene > p {
+  position: absolute;
+  bottom: 11%;
+  width: 100%;
+  text-align: center;
+  font-size: calc(2.8 * var(--u));
+}
+@keyframes roulette {
+  0% {
+    translate: -50%;
+  }
+  90% {
+    translate: -1255%;
+  }
+  100% {
+    translate: -1250%;
+  }
+}
+@keyframes selected {
+  0% {
+    scale: 1;
+  }
+  100% {
+    scale: 1.06;
+    box-shadow:
+      0 0 0 0.15em #fffac8,
+      0 0 0.7em 0.3em #ffbd00;
+  }
+}
+.podiumView,
+.resultScene {
+  background: linear-gradient(#00193366, transparent 23%, transparent 50%, #13223952 70%, #00121da8);
+}
+.podiumData {
+  display: flex;
+  gap: calc(0.9 * var(--u));
+  justify-content: center;
+  position: absolute;
+  top: 64%;
+  left: 0;
+  right: 0;
+  align-items: start;
+}
+.podiumEntry {
+  width: calc(18.3 * var(--u));
+  display: grid;
+  grid-template-columns: 1.3fr 0.9fr;
+  align-items: center;
+  justify-items: center;
+  font-size: calc(1.74 * var(--u));
+  line-height: 1.05;
+  gap: 0.13em 0.31em;
+  border: 0.12em solid #fff6c2;
+  border-radius: 1.02em;
+  box-shadow: var(--ebony);
+  padding: 0.32em 0.45em;
+  background: linear-gradient(var(--mid), var(--low) 65%, #0b1421f2);
+  text-shadow: 0 0.055em 0.045em #04101b;
+  animation: pop 0.26s ease-out both;
+  white-space: nowrap;
+}
+.podiumEntry:first-child {
+  order: 2;
+  border-color: #ffcf27;
+  box-shadow:
+    0 0 0.54em #ffbe19,
+    var(--ebony);
+}
+.podiumEntry:nth-child(2) {
+  order: 1;
+}
+.podiumEntry:nth-child(3) {
+  order: 3;
+}
+.podiumEntry:nth-child(4) {
+  order: 4;
+}
+.podiumEntry .place {
+  font-size: 1.07em;
+  grid-column: span 2;
+}
+.podiumEntry .tag {
+  font-size: 0.81em;
+}
+.podiumEntry > span,
+.podiumEntry > b {
+  font-size: 0.8em;
+}
+.rewardLine {
+  display: flex;
+  gap: 0.25em;
+  font-size: 0.92em;
+  justify-content: center;
+  grid-column: span 2;
+}
+.rewardLine span {
+  display: flex;
+  align-items: center;
+  color: #ffdfa3;
+}
+.rewardLine .d-gold .ic {
+  filter: sepia(1) saturate(8) brightness(1.15) drop-shadow(0 0 0.08em #ffad11);
+}
+.rewardLine .d-silver .ic {
+  filter: grayscale(0.92);
+}
+.rewardLine .d-bronze .ic {
+  filter: sepia(0.8) saturate(5) hue-rotate(-18deg) brightness(0.8);
+}
+.podiumNext {
+  position: absolute;
+  bottom: var(--safeB);
+  left: calc(var(--safeL) + 1em);
+  right: var(--safeR);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.podiumNext .cap {
+  font-size: calc(2.02 * var(--u));
+  min-width: 8em;
+}
+.statsBook {
+  position: absolute;
+  top: 51%;
+  right: 4%;
+  translate: 0 -41%;
+  width: min(57vw, calc(56 * var(--u)));
+  padding: 1.23em 1.39em;
+  display: grid;
+  gap: 0.7em;
+}
+.statsBook h2 {
+  font-size: 1.44em;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #fff19a;
+}
+.statsBook h2 small {
+  font-size: 0.65em;
+  color: white;
+}
+.statsBook table {
+  font-size: 0.89em;
+  border-collapse: collapse;
+  text-align: center;
+}
+.statsBook thead {
+  font-size: 0.9em;
+  color: #75ece9;
+}
+.statsBook tbody th {
+  display: flex;
+  align-items: center;
+  gap: 0.42em;
+  justify-content: flex-start;
+}
+.statsBook tbody tr {
+  border-top: 1px solid #ffeaad55;
+}
+.statsBook th,
+.statsBook td {
+  padding: 0.27em;
+}
+.statsBook .portrait {
+  width: 3em;
+}
+.statsBook .tag {
+  font-size: 0.91em;
+}
+.statsBook .cap {
+  font-size: 0.94em;
+}
+.winnerName {
+  position: absolute;
+  bottom: 7%;
+  left: 22%;
+  translate: -50%;
+  font-size: calc(2.35 * var(--u));
+  display: flex;
+  align-items: center;
+  gap: 0.13em;
+  white-space: nowrap;
+}
+.winnerName .tag {
+  -webkit-text-stroke: 0;
+  font-size: 0.91em;
+}
+.winnerName .ic {
+  width: 1.66em;
+  height: 1.66em;
+  rotate: -17deg;
+}
+@media (max-aspect-ratio: 1/1) {
+  .homeBar,
+  .pageBar {
+    top: calc(var(--safeT) + 0.26em);
+  }
+  .brand {
+    font-size: 3.84vw;
+  }
+  .homeBar .orb,
+  .pageBar .orb {
+    font-size: 4.35vw;
+  }
+  .islandLogo {
+    top: 18%;
+    width: 96vw;
+  }
+  .startOptions {
+    bottom: 9.1%;
+  }
+  .welcome .startOptions:has(> :only-child) {
+    bottom: 11%;
+  }
+  .startButton {
+    font-size: 6.42vw;
+  }
+  .mainMenu .islandLogo {
+    top: 11%;
+    width: 79vw;
+  }
+  .adventureOptions {
+    bottom: 4.6%;
+    gap: 0.42em;
+  }
+  .adventureOptions .cap {
+    font-size: 4.32vw;
+  }
+  .adventureOptions .cap.small {
+    font-size: 3.78vw;
+  }
+  .adventureOptions .cap.startButton {
+    font-size: 5.21vw;
+  }
+  .pageBar .bandeau {
+    font-size: 4.6vw;
+  }
+  .modeGrid {
+    font-size: min(4.31vw, calc(2.8 * var(--gh)));
+    grid-template-columns: 1fr;
+    gap: 0.62em;
+  }
+  .modeItem:last-child {
+    grid-column: auto;
+  }
+  .choiceGroup {
+    font-size: 4.5vw;
+    top: 53%;
+    gap: 1.33em;
+    width: 94%;
+  }
+  .choiceGroup .note {
+    text-align: center;
+    width: 80%;
+  }
+  .counts {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .countItem {
+    height: min(9.4em, calc(25 * var(--gh)));
+    width: 9.2em;
+  }
+  .difficulty {
+    height: 7.93em;
+  }
+  .pickWho {
+    top: 12.1%;
+    font-size: 4.72vw;
+  }
+  .heroRow {
+    top: 12.8%;
+    height: 68%;
+    width: 88vw;
+    grid-template-columns: repeat(2, 1fr);
+    row-gap: 1.04em;
+  }
+  .heroPick > b {
+    font-size: 4.4vw;
+  }
+  .heroPick .tag {
+    top: 16%;
+    right: 1%;
+    font-size: 1em;
+  }
+  .crewBottom {
+    bottom: var(--safeB);
+    flex-wrap: wrap;
+  }
+  .crewBottom p {
+    order: -1;
+    width: 100%;
+    font-size: 0.95em;
+  }
+  .libControls {
+    top: 13%;
+    gap: 0.33em;
+  }
+  .libControls .cap {
+    font-size: 3.12vw;
+    min-width: 6.3em;
+  }
+  .bookShelf {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.77em 0.54em;
+    top: 54%;
+  }
+  .gameTile {
+    height: min(calc(20 * var(--gh)), 34vw);
+  }
+  .gameTile b {
+    font-size: 3.05vw;
+  }
+  .bookPages .orb {
+    font-size: 4vw;
+  }
+  .guideCard {
+    width: 92%;
+    padding: 1.42em 1.23em;
+    font-size: 3.71vw;
+  }
+  .partyList {
+    gap: 0.27em;
+  }
+  .partyList .tag {
+    right: 0;
+    font-size: 0.72em;
+  }
+  .howTo {
+    gap: 0.72em;
+  }
+  .drawScene > h2 {
+    font-size: 4.8vw;
+  }
+  .reel {
+    --cell: 80vw;
+    height: 48vw;
+  }
+  .reelMarker {
+    width: 10vw;
+    height: 10vw;
+    top: calc(47% - 30vw);
+  }
+  .drawScene > p {
+    bottom: 20%;
+    font-size: 5.5vw;
+  }
+  .podiumData {
+    top: 51%;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.52em;
+    left: 4%;
+    right: 4%;
+  }
+  .podiumEntry {
+    width: auto;
+    font-size: min(3.88vw, calc(2.38 * var(--gh)));
+  }
+  .podiumEntry:first-child {
+    order: 0;
+  }
+  .podiumNext {
+    display: grid;
+    justify-items: center;
+    justify-content: center;
+    gap: 0.47em;
+  }
+  .podiumNext .cap {
+    font-size: 4.5vw;
+  }
+  .winnerName {
+    top: 12.77%;
+    left: 50%;
+    bottom: auto;
+    font-size: 4.4vw;
+  }
+  .statsBook {
+    width: 94%;
+    right: 3%;
+    top: auto;
+    bottom: var(--safeB);
+    translate: 0;
+    font-size: min(3.59vw, calc(2.44 * var(--gh)));
+  }
+  .statsBook .cap {
+    font-size: 0.93em;
+  }
+}

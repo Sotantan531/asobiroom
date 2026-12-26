@@ -1,0 +1,590 @@
+.eventPanel,
+.notice,
+.shopPanel {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 0.9em;
+  animation: enter 0.21s cubic-bezier(0.26, 0.88, 0.32, 1) both;
+  padding: 0.94em 1.39em 1.1em;
+  bottom: var(--safeB);
+}
+.eventPanel {
+  left: 50%;
+  translate: -50%;
+  width: max-content;
+  max-width: calc(100% - var(--safeL) - var(--safeR));
+}
+.eventPanel h2,
+.notice h2 {
+  text-align: left;
+  justify-content: start;
+  margin-bottom: 0.23em;
+  font-size: 1.21em;
+}
+.eventPanel p,
+.notice p,
+.shopPanel p {
+  text-align: left;
+  line-height: 1.4;
+  font-size: 0.88em;
+  white-space: normal;
+}
+.evBtns {
+  display: flex;
+  gap: 0.51em;
+  align-items: center;
+}
+.notice {
+  right: var(--safeR);
+  max-width: 69vw;
+  justify-content: start;
+  min-width: min(19em, 68vw);
+}
+.notice .supply {
+  font-size: 1.5em;
+}
+.notice > .ic {
+  width: 2.93em;
+  height: 2.93em;
+}
+.notice > div {
+  flex: 1;
+}
+.notice.bad h2,
+.dangerText {
+  color: #ff927a !important;
+}
+.notice .itemTip {
+  color: #8ceaff;
+  font-size: 0.8em;
+}
+.notice .orb {
+  font-size: 1.12em;
+}
+.shopPanel {
+  right: var(--safeR);
+  flex-direction: column;
+  gap: 0.52em;
+  max-height: 78%;
+  padding: 1.15em 1.32em 1.29em;
+  width: 26em;
+}
+.shopPanel > div {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.38em;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+  scrollbar-color: #ffdd39 transparent;
+}
+.shopPanel .tag {
+  font-size: 0.83em;
+}
+.stock {
+  display: flex;
+  align-items: center;
+  gap: 0.72em;
+  min-height: 3.73em;
+  flex-shrink: 0;
+  white-space: normal;
+  text-align: left;
+  background: #103969;
+  border-radius: 1.02em;
+  border: 0.07em solid #1199b9;
+  box-shadow: inset 0 0.07em 0 #83d4ff66;
+  padding: 0.32em 0.7em 0.32em 0.44em;
+  touch-action: pan-y;
+}
+.stock:not(:disabled):hover,
+.stock:not(:disabled):focus {
+  border-color: #ffdc4a;
+  background: #144c89;
+}
+.stock b {
+  flex: 1;
+  color: #ffdf55;
+  line-height: 1.21;
+}
+.stock small {
+  display: block;
+  color: var(--cream);
+  font-size: 0.73em;
+  margin-top: 0.17em;
+  line-height: 1.3;
+}
+.stock .coin {
+  border-radius: 1em;
+  background: #08204a;
+  padding: 0.15em 0.52em 0.15em 0.14em;
+}
+.treasureTitle {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  top: 19%;
+  left: 50%;
+  translate: -50%;
+  font-size: 1.86em;
+  white-space: nowrap;
+  color: #fff23a;
+  gap: 0.27em;
+  animation: pop 0.53s 2.66s both;
+}
+.treasureTitle .ic {
+  width: 1.92em;
+  height: 1.92em;
+  filter: drop-shadow(0 0.1em 0.16em #fff05e99);
+}
+.finishSkip {
+  position: absolute;
+  right: var(--safeR);
+  bottom: var(--safeB);
+  animation: enter 0.27s 3.5s both;
+}
+.mapView,
+.trialUI {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  overflow: hidden;
+}
+.mapView {
+  background: linear-gradient(#021a3daf, transparent 21%, transparent 76%, #001433a1);
+}
+.mapClose {
+  position: absolute;
+  top: var(--safeT);
+  right: var(--safeR);
+  z-index: 8;
+}
+.tinyLegend {
+  display: flex;
+  position: absolute;
+  top: var(--safeT);
+  left: var(--safeL);
+  gap: 0.22em;
+  z-index: 4;
+}
+.tinyLegend .cap {
+  font-size: 0.84em;
+}
+.pins {
+  position: absolute;
+  inset: 0;
+}
+.pin {
+  position: absolute;
+  translate: -50% -50%;
+  font-size: clamp(10px, calc(1.1 * var(--u)), 25px);
+  width: 1.94em;
+  height: 1.94em;
+  border-radius: 50%;
+  background: #92e6ff;
+  color: #022346;
+  box-shadow:
+    inset 0 0 0 0.11em #fffaef,
+    0 0 0 0.091em #042040,
+    0 0.12em 0.17em #0006;
+}
+.pin > span {
+  display: flex;
+  position: absolute;
+  bottom: 78%;
+  left: 50%;
+  translate: -50%;
+  font-size: 0.91em;
+  z-index: 1;
+}
+.pin:has(.tag) {
+  z-index: 2;
+}
+.pin .tag {
+  border: 0.078em solid white;
+}
+.pin.viewed,
+.pin:hover,
+.pin:focus {
+  z-index: 3;
+  scale: 1.23;
+  outline: 0.17em solid #ffe000;
+  box-shadow: 0 0 0.56em 0.25em #ff9d00;
+}
+.tile-advance {
+  background: #8bef98;
+}
+.tile-item {
+  background: #d2b2ff;
+}
+.tile-coin {
+  background: #ffe771;
+}
+.tile-back {
+  background: #ff8f87;
+}
+.tile-event {
+  background: #ffb359;
+}
+.tile-shop {
+  background: #5fe0c5;
+}
+.tile-branch,
+.tile-gate,
+.tile-goal {
+  background: #00746b;
+  border-radius: 0.55em;
+  color: white;
+  box-shadow:
+    inset 0 0 0 0.16em #ffdd61,
+    0 0 0 0.11em #042041;
+}
+.tile-gate {
+  background: #3d4763;
+}
+.tile-reroll,
+.tile-start {
+  background: white;
+}
+.tile-goal {
+  color: #112747;
+  background: #ffc012;
+}
+.tile-mystery {
+  background: #ed70ce;
+}
+.tile-danger {
+  background: #9b2940;
+  color: white;
+}
+.tile-duel {
+  background: #4757be;
+  color: white;
+}
+.mapNote {
+  position: absolute;
+  bottom: var(--safeB);
+  left: 50%;
+  translate: -50%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: max-content;
+  min-width: 21em;
+  max-width: 77vw;
+  padding: 0.76em 0.93em 0.86em;
+  gap: 0.91em;
+  font-size: 0.89em;
+  z-index: 4;
+}
+.mapNote h2 {
+  display: flex;
+  gap: 0.2em;
+  font-size: 1.21em;
+  color: #ffee79;
+  align-items: center;
+}
+.mapNote p {
+  line-height: 1.26;
+  font-size: 0.93em;
+}
+.mapNote .orb {
+  font-size: 1.24em;
+}
+.mapPlayers {
+  position: absolute;
+  left: var(--safeL);
+  top: 50%;
+  translate: 0 -50%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.62em;
+  z-index: 4;
+}
+.mapPlayers button {
+  position: relative;
+}
+.mapPlayers .portrait {
+  width: 3.64em;
+}
+.mapPlayers .tag {
+  font-size: 0.83em;
+  position: absolute;
+  bottom: -0.19em;
+  right: -0.07em;
+  border: 0.09em solid #fff;
+}
+.trialUI > .bandeau {
+  position: absolute;
+  left: calc(var(--safeL) + 0.84em);
+  top: calc(var(--safeT) + 0.33em);
+  font-size: 1.26em;
+}
+.trialTime {
+  font-size: 1.58em;
+  position: absolute;
+  top: var(--safeT);
+  left: 50%;
+  translate: -50%;
+  min-width: 5.3em;
+}
+.trialTime b {
+  font-variant-numeric: tabular-nums;
+}
+.trialGoal {
+  position: absolute;
+  left: 50%;
+  top: 15%;
+  translate: -50%;
+  width: 94%;
+  font-size: 1.32em;
+  line-height: 1.35;
+  text-align: center;
+}
+.gameGauge {
+  position: absolute;
+  bottom: calc(var(--safeB) + 0.31em);
+  left: 50%;
+  translate: -50%;
+  width: min(40vw, 23em);
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  flex-direction: column;
+  gap: 0.52em;
+}
+.pushRail,
+.skillLane {
+  position: relative;
+  width: 100%;
+  height: 1.55em;
+  border: 0.18em solid #ffcd47;
+  background: linear-gradient(#00224d, #075a98);
+  border-radius: 3em;
+  box-shadow:
+    0 0 0 0.086em #3a1002,
+    inset 0 0.14em 0.32em #02081e,
+    0 0.12em 0.22em #0d162edd;
+}
+.skillLane {
+  border-color: #f8fffb;
+}
+.skillLane b,
+.pushRail b {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 2em;
+  background: linear-gradient(#fff8a1, #ffdf00 40%, #ffa412);
+  box-shadow: 0 0 0.67em #ffe831;
+}
+.skillLane b {
+  left: var(--golden);
+  translate: -50%;
+  width: var(--size);
+  border: 0.1em solid #fffaab;
+}
+.skillLane i {
+  position: absolute;
+  top: -43%;
+  bottom: -43%;
+  left: var(--pointer);
+  translate: -50%;
+  border-radius: 0.39em;
+  width: 0.71em;
+  background: #ee1400;
+  border: 0.13em solid white;
+  box-shadow: 0 0.05em 0.16em #0008;
+}
+.pushRail b {
+  background: linear-gradient(#eaff9e, #76f717 37%, #00af29);
+  box-shadow: 0 0 0.55em #50fd46;
+}
+.counter,
+.remember,
+.turnArrow {
+  font-size: 1.17em;
+  background: #041736e5;
+  border: 0.083em solid #fff7bd;
+  box-shadow: var(--ebony);
+  border-radius: 2em;
+  white-space: nowrap;
+  padding: 0.24em 0.93em;
+  line-height: 1.16;
+}
+.turnArrow {
+  font-size: 1.81em;
+  color: #ffdf49;
+  animation: pulse 1s infinite;
+}
+.turnArrow:empty {
+  display: none;
+}
+.runes {
+  display: flex;
+  gap: 0.39em;
+}
+.rune {
+  display: grid;
+  place-items: center;
+  background: #052041df;
+  color: #fef7cf;
+  border-radius: 1.1em;
+  padding: 0.29em;
+  width: 5em;
+  box-shadow: inset 0 0 0 0.12em #eab452;
+  filter: brightness(0.69);
+}
+.rune .ic {
+  width: 2.6em;
+  height: 2.6em;
+}
+.rune.lit {
+  scale: 1.16;
+  filter: brightness(1.39);
+  box-shadow:
+    inset 0 0 0 0.12em #fff9ee,
+    0 0 1em 0.24em #ffdd49;
+  background: #eb9400;
+}
+.joinRing {
+  position: absolute;
+  bottom: 0;
+  right: calc(50vw - var(--safeL) - 1.29em);
+  display: flex;
+  flex-direction: column;
+  gap: 0.53em;
+}
+.trialMember {
+  position: relative;
+  display: flex;
+  min-width: 4.8em;
+  gap: 0.34em;
+  align-items: center;
+  background: var(--low);
+  border: 0.12em solid #fffbb5;
+  border-radius: 4em;
+}
+.trialMember b {
+  font-size: 1.55em;
+}
+.trialMember .portrait {
+  width: 2.48em;
+}
+.trialMember .tag {
+  position: absolute;
+  bottom: -0.22em;
+  left: 0.8em;
+  font-size: 0.65em;
+}
+.trialUI:has(.joinRing) .gameGauge {
+  bottom: 19%;
+}
+@media (max-aspect-ratio: 1/1) {
+  .eventPanel {
+    flex-direction: column;
+    gap: 0.67em;
+    width: 94vw;
+  }
+  .eventPanel h2,
+  .notice h2 {
+    justify-content: center;
+    margin-bottom: 0.25em;
+  }
+  .notice {
+    max-width: 94vw;
+    width: 94vw;
+    padding: 0.85em 1.1em 0.95em;
+  }
+  .notice .supply {
+    font-size: 1.1em;
+  }
+  .shopPanel {
+    width: 94vw;
+    max-height: 56%;
+  }
+  .stock {
+    padding-block: 0.55em;
+  }
+  .evBtns {
+    gap: 0.3em;
+  }
+  .treasureTitle {
+    font-size: 1.41em;
+  }
+  .mapPlayers {
+    top: 12%;
+    translate: 0;
+    flex-direction: row;
+  }
+  .mapNote {
+    max-width: 94vw;
+    font-size: 0.9em;
+    gap: 0.45em;
+  }
+  .mapPlayers .portrait {
+    width: 3em;
+  }
+  .mapNote p {
+    font-size: 1em;
+  }
+  .tinyLegend .cap {
+    font-size: 0.94em;
+  }
+  .trialUI > .bandeau {
+    font-size: 1.05em;
+    top: var(--safeT);
+  }
+  .trialTime {
+    top: calc(var(--safeT) + 2.21em);
+    font-size: 1.37em;
+  }
+  .trialGoal {
+    font-size: 1.08em;
+    top: 17%;
+  }
+  .gameGauge {
+    bottom: 18%;
+    width: 66vw;
+  }
+  .trialUI:has(.joinRing) .gameGauge {
+    bottom: 25%;
+  }
+  .joinRing {
+    right: calc(50vw - var(--safeL) - 2.47em);
+    font-size: 0.77em;
+  }
+  .trialMember {
+    min-width: 3.96em;
+  }
+}
+#game[data-map] :is(#ui, #overlay, #controls) {
+  display: none;
+}
+#game[data-map] #sea {
+  translate: none;
+  mask-image: none;
+}
+.pin > .tag {
+  pointer-events: none;
+}
+.pin > span:has(.tag:nth-child(2)) {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.08em;
+}
+.mapNote .tag {
+  font-size: 0.68em;
+}
+.mapNote h2 {
+  flex-wrap: wrap;
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .pin {
+    font-size: min(1.18vw, calc(2.035 * var(--gh)));
+  }
+}

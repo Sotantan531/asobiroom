@@ -45,6 +45,7 @@ export interface WorldFrame {
   quality: number;
   overview: boolean;
   victoryTime?: number;
+  focus?: Vector3;
   event?: number;
 }
 export interface Island {
@@ -87,6 +88,7 @@ export interface MiniSim {
   hud?(player: number): MiniHUD;
 }
 export interface MiniContext {
+  local?: number[];
   scene: Scene;
   camera: PerspectiveCamera;
   heroes: Hero[];

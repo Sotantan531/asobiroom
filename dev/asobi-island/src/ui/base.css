@@ -1,0 +1,720 @@
+@font-face {
+  font-family: Island;
+  src: url('/fonts/island.woff2') format('woff2');
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: Nut;
+  src: url('/fonts/nunito.woff2') format('woff2');
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+}
+:root {
+  --gh: calc((100dvh - var(--asobi-bar, 0px)) / 100);
+  --u: min(1vw, calc(1.77778 * var(--gh)));
+  --w: calc(100 * var(--u));
+  --v: min(1vw, calc(2.12 * var(--gh)));
+  --round: Nut, Island, 'Hiragino Maru Gothic ProN', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif;
+  --gold: #ffd839;
+  --navy: #071939;
+  --ink: #101329;
+  --cream: #fff6d8;
+  --lit: #ffef8a;
+  --dark: #5c2002;
+  --ebony: 0 0.18em 0.16em #16090570, 0 0.075em 0.025em #270d0abb;
+  --asobi-installable: 1;
+  --safeL: max(0.9vw, env(safe-area-inset-left));
+  --safeR: max(0.9vw, env(safe-area-inset-right));
+  --safeT: max(0.43vw, env(safe-area-inset-top));
+  --safeB: max(0.93vw, env(safe-area-inset-bottom));
+  color-scheme: dark;
+  font-family: var(--round);
+  font-weight: 900;
+  line-height: 1.25;
+  background: #021c35;
+  color: #fff;
+  touch-action: manipulation;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior: none;
+}
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+  outline-offset: 0.11em;
+}
+html,
+body,
+#game {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+html,
+body {
+  height: 100dvh;
+}
+[data-asobi-room] body {
+  padding-top: var(--asobi-bar);
+}
+[data-asobi-room] #game {
+  --safeT: 0.6vw;
+}
+[data-asobi-room] #game .pause,
+[data-asobi-room] #game .homeBar :is(.brand, [data-cmd='favorite'], [data-cmd='help']) {
+  display: none;
+}
+[data-asobi-room] #game .homeBar {
+  justify-content: flex-end;
+}
+@media (max-aspect-ratio: 1/1) {
+  [data-asobi-room] #game {
+    --safeT: 1.9vw;
+  }
+}
+#room-actions {
+  position: fixed;
+  top: 0;
+  left: 0;
+  display: none;
+}
+body {
+  user-select: none;
+  -webkit-user-select: none;
+}
+#game {
+  position: relative;
+  isolation: isolate;
+  touch-action: none;
+  contain: layout paint;
+}
+#sea,
+#app,
+#ui,
+#overlay,
+#sheets,
+#popup,
+#alerts,
+#controls,
+#boot,
+#lab {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#vectors {
+  position: fixed;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+#sea {
+  display: block;
+  outline: none;
+  touch-action: none;
+}
+#app,
+#ui,
+#overlay,
+#sheets,
+#popup,
+#alerts,
+#controls,
+#lab {
+  pointer-events: none;
+}
+#overlay {
+  overflow: hidden;
+}
+#ui,
+#app,
+#sheets,
+#popup,
+#alerts,
+#controls {
+  font-size: calc(1.65 * var(--u));
+}
+#boot {
+  z-index: 20;
+}
+button,
+a,
+input,
+select,
+summary,
+textarea,
+[data-stick],
+[data-hit],
+.interactive {
+  pointer-events: auto;
+}
+button,
+a,
+input,
+select,
+textarea {
+  font: inherit;
+  line-height: inherit;
+  font-weight: 900;
+  letter-spacing: inherit;
+}
+button,
+a {
+  color: inherit;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border: 0;
+  isolation: isolate;
+  padding: 0;
+  background: none;
+  touch-action: manipulation;
+  white-space: nowrap;
+}
+button {
+  transition:
+    transform 0.13s cubic-bezier(0.16, 0.74, 0.28, 1.64),
+    filter 0.18s;
+}
+button:active:not(:disabled),
+button.pressed {
+  transform: translateY(0.12em) scale(0.96);
+  filter: brightness(1.13);
+}
+button:focus-visible,
+a:focus-visible,
+select:focus-visible,
+input:focus-visible {
+  outline: 3px solid white;
+  box-shadow:
+    0 0 0 6px #058fde,
+    0 0.6em 1em #0006 !important;
+}
+button:disabled {
+  cursor: default;
+  filter: saturate(0.3) brightness(0.73);
+}
+[hidden] {
+  display: none !important;
+}
+h1,
+h2,
+h3,
+p,
+figure,
+ol,
+ul {
+  margin: 0;
+}
+p {
+  line-height: 1.5;
+}
+ol,
+ul {
+  padding: 0;
+  list-style: none;
+}
+h1,
+h2,
+h3,
+b,
+strong,
+em,
+i,
+small {
+  font-weight: 900;
+  font-style: normal;
+}
+img,
+svg {
+  pointer-events: none;
+  -webkit-user-drag: none;
+  display: block;
+}
+.ic {
+  width: 1.2em;
+  height: 1.2em;
+  flex: none;
+  overflow: visible;
+  vertical-align: middle;
+}
+.ink {
+  color: var(--cream);
+  -webkit-text-stroke: 0.15em var(--navy);
+  paint-order: stroke fill;
+  text-shadow:
+    0 0.08em 0 var(--navy),
+    0 0.12em 0.16em #00133060;
+}
+.glow {
+  filter: drop-shadow(0 0 0.35em #ffeb22) drop-shadow(0 0 0.6em #ffa400);
+}
+.shine {
+  position: relative;
+  overflow: hidden;
+}
+.shine:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-140%) skewX(-28deg);
+  background: linear-gradient(90deg, transparent 32%, #fff5 47%, #fff1 54%, transparent 62%);
+  animation: foil 5s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes foil {
+  0%,
+  58% {
+    transform: translateX(-140%) skewX(-28deg);
+  }
+  85%,
+  100% {
+    transform: translateX(140%) skewX(-28deg);
+  }
+}
+@keyframes pop {
+  0% {
+    scale: 0.68;
+    opacity: 0;
+  }
+  70% {
+    scale: 1.04;
+  }
+  100% {
+    scale: 1;
+    opacity: 1;
+  }
+}
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(1em);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes drift {
+  0%,
+  100% {
+    translate: 0 -0.065em;
+  }
+  50% {
+    translate: 0 0.08em;
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes fly {
+  0% {
+    translate: 0 0.6em;
+    scale: 0.35;
+    opacity: 0;
+  }
+  18%,
+  78% {
+    scale: 1;
+    translate: 0 0;
+    opacity: 1;
+  }
+  100% {
+    translate: 0 -0.7em;
+    scale: 1.12;
+    opacity: 0;
+  }
+}
+@keyframes wink {
+  50% {
+    filter: brightness(1.12);
+  }
+}
+@keyframes spin {
+  to {
+    rotate: 360deg;
+  }
+}
+@keyframes pulse {
+  0%,
+  100% {
+    scale: 1;
+  }
+  50% {
+    scale: 1.05;
+  }
+}
+@keyframes rays {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@media (hover: hover) {
+  button:not(:disabled):hover {
+    filter: brightness(1.13);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *:before,
+  *:after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+/* The raised body, catchlight and rolled metal rim remain independent of text. */
+.cap,
+.orb,
+.plaque,
+.wood,
+.seatCard,
+.portrait,
+.pointer {
+  position: relative;
+}
+.cap,
+.orb,
+.plaque {
+  --side: #702803;
+  --rim: #f59009;
+  background: linear-gradient(
+    175deg,
+    #fffbcd 0%,
+    #fff 3%,
+    #f5ae18 11%,
+    #a74406 37%,
+    #fff7a5 60%,
+    #ffb122 73%,
+    #c76203 91%,
+    #ffe484
+  );
+  border: 0.065em solid #481803;
+  box-shadow:
+    var(--ebony),
+    inset 0 0 0 0.037em #fff4ba,
+    inset 0 -0.125em 0 #843508;
+  color: #111524;
+  border-radius: 5em;
+  text-align: center;
+  isolation: isolate;
+}
+.cap {
+  min-height: 2.64em;
+  padding: 0.32em 0.7em 0.39em;
+  gap: 0.24em;
+  line-height: 1.1;
+  font-size: calc(2.35 * var(--u));
+  color: #12131d;
+  -webkit-text-stroke: 0.065em #fff2a4;
+  text-shadow:
+    0 0.056em 0 #fff4b8,
+    0 0.07em 0.07em #af4d0477;
+  paint-order: stroke fill;
+}
+.cap:before,
+.orb:before,
+.plaque:before {
+  content: '';
+  position: absolute;
+  inset: 0.136em 0.115em 0.208em;
+  border: 0.056em solid var(--side);
+  background: linear-gradient(177deg, #fffd99 0%, #fff111 19%, #ffdb06 53%, #ffca02 62%, #ffb817 100%);
+  box-shadow:
+    inset 0 0.055em 0.055em 0.025em #fff9c6,
+    inset 0.028em -0.11em 0.12em #ec6700b0,
+    inset 0 0 0 0.082em #ffef65,
+    0 0.038em 0.02em #fffab0;
+  border-radius: inherit;
+  z-index: -1;
+}
+.cap .ic {
+  width: 1.48em;
+  height: 1.48em;
+  filter: drop-shadow(0 0.055em 0.02em #fff4bd);
+}
+.cap.aqua,
+.cap.blue,
+.cap.berry,
+.cap.red,
+.cap.navy {
+  color: #fffdf2;
+  -webkit-text-stroke: 0.19em #061433;
+  text-shadow:
+    0 0.112em 0.017em #07102e,
+    0 0.19em 0.11em #002a5066;
+  --side: #00212a;
+  box-shadow:
+    var(--ebony),
+    inset 0 0 0 0.048em #fffefa,
+    inset 0 -0.15em 0 #813500;
+}
+.cap.aqua {
+  border-color: #121521;
+  background: linear-gradient(#fff9e6, #77dcfa 12%, #20637a 35%, #ffefd2 67%, #518999 86%, #b9dcd7);
+  box-shadow:
+    var(--ebony),
+    inset 0 0.043em 0.03em #fff,
+    inset 0 -0.11em 0 #104756;
+}
+.cap.aqua:before {
+  background: linear-gradient(
+    175deg,
+    #afffff 0%,
+    #01fff7 18%,
+    #09d7d3 37%,
+    #06babd 58%,
+    #029da9 76%,
+    #38e4cf 99%
+  );
+  box-shadow:
+    inset 0 0.07em 0.055em #fcffff,
+    inset 0 0 0 0.095em #50ffef,
+    inset 0 -0.125em 0.12em #005c76;
+}
+.cap.blue:before,
+.cap.berry:before,
+.cap.red:before,
+.cap.navy:before {
+  box-shadow:
+    inset 0 0.067em 0.037em #ffffffbf,
+    inset 0.015em -0.09em 0.15em #1d064a66,
+    inset 0 0 0 0.08em #fffa;
+}
+.cap.blue:before {
+  background: linear-gradient(177deg, #60edff, #0a90f9 39%, #0974ed 61%, #0445be);
+}
+.cap.red:before {
+  background: linear-gradient(177deg, #ff935f, #ff4431 39%, #db1020 61%, #9d0618);
+}
+.cap.berry:before {
+  background: linear-gradient(177deg, #fb9dff, #cd54e6 41%, #9e24d4 64%, #5d21b3);
+}
+.cap.navy:before,
+.orb:before,
+.plaque:before {
+  background: radial-gradient(120% 125% at 50% 0%, #20517b, #082445 45%, #071435 85%);
+}
+.cap.small {
+  font-size: calc(1.67 * var(--u));
+  min-height: 2.74em;
+}
+.cap.paper {
+  color: #14213a;
+}
+.cap.paper:before {
+  background: linear-gradient(177deg, #fffefb, #ffedc7 70%, #efbc65);
+  box-shadow: inset 0 0 0 0.08em #fff5d2;
+}
+.orb,
+.plaque {
+  color: #fff3d7;
+  --side: #471f05;
+}
+.orb {
+  width: 2.27em;
+  aspect-ratio: 1;
+  flex: none;
+  font-size: calc(2.25 * var(--u));
+}
+.orb:before {
+  inset: 0.075em;
+  border-color: #fff5cc;
+  border-width: 0.078em;
+  box-shadow: inset 0 0 0.25em #000b;
+}
+.orb .ic {
+  height: 1.29em;
+  width: 1.29em;
+  filter: drop-shadow(0 0.05em 0.03em #02061c);
+}
+.orb.glass {
+  background: linear-gradient(#ffffff32, #00355587);
+  box-shadow: var(--ebony);
+  border: 0.094em solid #fffd;
+}
+.orb.glass:before {
+  display: none;
+}
+.plaque {
+  min-height: 2.36em;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.46em;
+  justify-content: center;
+  padding: 0.2em 0.73em 0.28em;
+}
+.plaque:before {
+  inset: 0.123em 0.12em 0.163em;
+  box-shadow:
+    inset 0 0.06em 0.07em #ffe7ab66,
+    inset 0 -0.06em 0.09em #000a;
+}
+.wood {
+  border-radius: 1.8em;
+  isolation: isolate;
+  color: #fff7da;
+  border: 0.067em solid #472309;
+  background:
+    repeating-linear-gradient(
+      178deg,
+      #91602255 0 0.032em,
+      #5524086b 0.055em 0.071em,
+      transparent 0.094em 0.19em
+    ),
+    linear-gradient(173deg, #efae45, #a64d18 42%, #74340e 54%, #cd7a21);
+  box-shadow:
+    inset 0 0 0 0.055em #fff0a7,
+    inset 0 -0.1em 0 0.042em #7b360f,
+    inset 0 0.07em 0 0.097em #fdd576,
+    var(--ebony);
+}
+.wood:before {
+  content: '';
+  position: absolute;
+  inset: 0.25em 0.29em 0.33em 0.29em;
+  border-radius: inherit;
+  background: linear-gradient(#102237, #082146 54%, #0c2a4c);
+  z-index: -1;
+  box-shadow:
+    inset 0 0.17em 0.13em #0009,
+    0 0.046em 0 #ffeda6;
+}
+.pause {
+  position: absolute;
+  z-index: 10;
+  top: calc(var(--safeT) + 0.32 * var(--u));
+  right: var(--safeR);
+  font-size: calc(1.86 * var(--u));
+}
+.pause .ic {
+  width: 1.58em;
+  height: 1.58em;
+}
+.pc0 {
+  --light: #ff4145;
+  --bright: #ff2827;
+  --mid: #d7031e;
+  --low: #790016;
+  --base: #ad0011;
+  --edge: #ff9a83;
+}
+.pc1 {
+  --light: #33adff;
+  --bright: #0283ed;
+  --mid: #0060bf;
+  --low: #07264b;
+  --base: #0054ad;
+  --edge: #7cdfff;
+}
+.pc2 {
+  --light: #36db8b;
+  --bright: #00b568;
+  --mid: #05844a;
+  --low: #014336;
+  --base: #00764a;
+  --edge: #86fda4;
+}
+.pc3 {
+  --light: #ffe471;
+  --bright: #f6ad01;
+  --mid: #cb8000;
+  --low: #623003;
+  --base: #a95600;
+  --edge: #fff59f;
+}
+.portrait {
+  flex: none;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+}
+.portrait:before {
+  content: '';
+  position: absolute;
+  inset: 3.6%;
+  border-radius: 100%;
+  background: radial-gradient(at 50% 25%, var(--light) 9%, var(--base) 62%, var(--low));
+  box-shadow:
+    0 0 0 0.053em #fff9ee,
+    0 0 0 0.105em #322112,
+    inset 0 -0.05em 0.11em #0009,
+    inset 0 0 0 0.09em var(--edge);
+}
+.portrait img {
+  width: 98%;
+  height: 98%;
+  position: absolute;
+  top: -1.2%;
+  max-width: none;
+  object-fit: contain;
+  clip-path: ellipse(48.8% 51% at 50% 47.5%);
+}
+.portrait:after {
+  content: '';
+  position: absolute;
+  inset: 2.7%;
+  border-radius: 100%;
+  border: 0.061em solid #fff2d7;
+  mask-image: linear-gradient(transparent 9%, black 53%);
+}
+.supply {
+  display: inline-grid;
+  position: relative;
+  place-items: center;
+  isolation: isolate;
+  width: 2.8em;
+  aspect-ratio: 1;
+  border-radius: 0.71em;
+  flex: none;
+  background: radial-gradient(at 40% 28%, #fffc 0%, var(--tint) 58%, #091844 135%);
+  box-shadow:
+    inset 0 0 0 0.06em #fff6c4,
+    0 0.105em 0.12em #0b183886;
+}
+.supply .ic {
+  width: 82%;
+  height: 82%;
+  filter: drop-shadow(0 0.08em 0.03em #12153c69);
+}
+@media (max-aspect-ratio: 1/1) {
+  :root {
+    --v: min(1.44vw, calc(1.4 * var(--gh)));
+    --safeL: max(2.1vw, env(safe-area-inset-left));
+    --safeR: max(2.1vw, env(safe-area-inset-right));
+    --safeT: max(1.9vw, env(safe-area-inset-top));
+    --safeB: max(2.7vw, env(safe-area-inset-bottom));
+  }
+  #app,
+  #ui,
+  #sheets,
+  #popup,
+  #alerts,
+  #controls {
+    font-size: 3.65vw;
+  }
+  .cap {
+    font-size: 4.4vw;
+  }
+  .cap.small {
+    font-size: 3.65vw;
+  }
+  .orb {
+    font-size: 4.6vw;
+  }
+  .pause {
+    font-size: 4.2vw;
+  }
+}

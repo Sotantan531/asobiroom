@@ -1,0 +1,309 @@
+.veil {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  background: #03162a90;
+  display: grid;
+  place-items: center;
+  backdrop-filter: blur(3px);
+  animation: appear 0.16s;
+}
+.modal {
+  max-width: calc(100% - var(--safeL) - var(--safeR));
+  width: max-content;
+  min-width: min(25em, 88%);
+  max-height: calc(100% - var(--safeT) - var(--safeB) - 1em);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.79em;
+  padding: 1.42em 1.62em 1.49em;
+  text-align: center;
+  outline: 0;
+  animation: pop 0.23s cubic-bezier(0.21, 0.76, 0.26, 1.04) both;
+}
+.modal h2,
+.shopPanel h2,
+.eventPanel h2,
+.notice h2 {
+  display: flex;
+  gap: 0.4em;
+  align-items: center;
+  color: #ffdf58;
+  font-size: 1.39em;
+  line-height: 1.16;
+  justify-content: center;
+  text-shadow: 0 0.065em 0.05em #1b0805aa;
+}
+.modal h2 {
+  padding-inline: 1em;
+}
+.modal h2 .ic {
+  width: 1.1em;
+  height: 1.1em;
+}
+.modal small {
+  font-size: 0.73em;
+}
+.cornerClose {
+  position: absolute;
+  right: -0.35em;
+  top: -0.38em;
+  z-index: 5;
+}
+.pauseGrid {
+  min-width: 20em;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.68em 0.7em;
+}
+.pauseGrid > :first-child,
+.pauseGrid > :last-child:nth-child(even) {
+  grid-column: 1/-1;
+}
+.settings {
+  display: flex;
+  gap: 1.59em;
+  margin: 0.28em auto;
+  text-align: left;
+}
+.audioControls,
+.options {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.5em;
+}
+.audioControls {
+  justify-content: space-evenly;
+}
+.audioControls label {
+  display: grid;
+  grid-template-columns: 3.5em minmax(6.4em, 10em) 3.2em;
+  align-items: center;
+  height: 2em;
+  gap: 0.35em;
+}
+.audioControls small {
+  color: #bed5ec;
+  white-space: nowrap;
+}
+.audioControls input {
+  margin: 0;
+  width: 100%;
+  height: 1.86em;
+  accent-color: #ffd72c;
+  touch-action: none;
+  cursor: pointer;
+}
+.audioControls output {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.options label,
+.switch {
+  display: flex;
+  gap: 0.77em;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.25em 0.56em 0.3em 0.88em;
+  border-radius: 2em;
+  background: #0016359c;
+  box-shadow:
+    inset 0 0.035em 0 0.055em #0008198c,
+    0 0.067em #b6edff63;
+}
+.options select,
+.switch b {
+  appearance: none;
+  cursor: pointer;
+  font: inherit;
+  color: #0b2652;
+  background: #ffedb1;
+  border: 0;
+  padding: 0.26em 0.68em;
+  border-radius: 1.39em;
+  min-width: 4em;
+  text-align: center;
+  text-align-last: center;
+}
+.switch b {
+  font-size: 0.87em;
+  background: #adc1d6;
+  color: #213d5a;
+}
+.switch.on b {
+  color: #043c37;
+  background: linear-gradient(#8cfff2, #00dfa3);
+}
+.btnLine,
+.prior,
+.itemIntro,
+.playerFace,
+.held {
+  display: flex;
+  align-items: center;
+  gap: 0.73em;
+  justify-content: center;
+}
+.prior,
+.playerFace {
+  text-align: left;
+  border-radius: 3em;
+  background: #020f2f8a;
+  padding: 0.37em 1em;
+}
+.prior .portrait,
+.playerFace .portrait {
+  width: 4.31em;
+}
+.prior small {
+  display: block;
+  color: #7eefff;
+  margin-top: 0.34em;
+}
+.journal,
+.bagPane {
+  overflow-y: auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  max-width: min(35em, 82vw);
+  scrollbar-color: #ffc928 transparent;
+  scrollbar-width: thin;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5em;
+  padding: 0.2em 0.49em;
+}
+.journal li {
+  display: flex;
+  gap: 0.54em;
+  padding: 0.48em 0.52em;
+  align-items: center;
+  background: #001c3b96;
+  border-bottom: 0.05em solid #20698a;
+  border-radius: 0.53em;
+  text-align: left;
+  line-height: 1.5;
+  font-size: 0.96em;
+}
+.journal li > span:not(.tag) {
+  flex: 1;
+}
+.journal li b {
+  color: #9dedff;
+  font-size: 0.8em;
+  white-space: nowrap;
+}
+.held {
+  gap: 0.5em;
+  flex-wrap: wrap;
+}
+.held > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 0.82em;
+  gap: 0.23em;
+}
+.itemIntro {
+  text-align: left;
+  max-width: 25em;
+  margin: 0.52em auto;
+}
+.itemIntro .supply {
+  font-size: 1.7em;
+}
+.itemIntro h3,
+.playerFace h3 {
+  color: #8ef8ff;
+}
+.bagPane {
+  gap: 0.68em;
+}
+.bagPane > .cap {
+  align-self: center;
+}
+.emptyBag {
+  padding: 1.2em;
+}
+.emptyBag .ic {
+  width: 4em;
+  height: 4em;
+  margin: 0 auto 0.6em;
+}
+.emptyBag h3 {
+  margin-bottom: 0.47em;
+  color: #70fcea;
+}
+.exactNumbers,
+.targetRow {
+  display: flex;
+  justify-content: center;
+  gap: 0.44em;
+}
+.exactNumbers button {
+  min-width: 2.82em;
+}
+.targetChoice {
+  flex-direction: column;
+  background: #054a7e;
+  border-radius: 1.2em;
+  border: 0.085em solid #9efaff;
+  padding: 0.54em 1.38em;
+  gap: 0.17em;
+}
+.targetChoice .portrait {
+  width: 4.81em;
+}
+.targetChoice small {
+  color: #ffe986;
+}
+@media (max-aspect-ratio: 1/1) {
+  .modal {
+    padding: 1.6em 1.16em 1.5em;
+    min-width: min(21.4em, 90vw);
+  }
+  .modal h2 {
+    font-size: 1.33em;
+    padding: 0;
+  }
+  .modal .cornerClose {
+    right: -0.23em;
+    top: -0.24em;
+  }
+  .settings {
+    flex-direction: column;
+    gap: 0.8em;
+  }
+  .options {
+    gap: 0.46em;
+  }
+  .settings .audioControls label {
+    height: 2.63em;
+  }
+  .modal .btnLine {
+    flex-wrap: wrap;
+    gap: 0.34em;
+  }
+  .pauseGrid {
+    min-width: 0;
+  }
+  .pauseGrid button {
+    min-height: 3.34em;
+  }
+  .exactNumbers {
+    flex-wrap: wrap;
+  }
+  .targetChoice {
+    padding-inline: 0.76em;
+  }
+}
+@media (max-height: 370px) and (orientation: landscape) {
+  .modal {
+    gap: 0.5em;
+  }
+  .modal .settings {
+    margin: 0;
+  }
+}
