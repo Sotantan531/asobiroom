@@ -81,7 +81,7 @@ def controls(icon):
 
 
 def page():
-    html = source(GAME / 'index.html')
+    html = source(GAME / 'classic.html')
     icon = data('image/png', (ROOT / 'icon-192.png').read_bytes())
     html = replace_once(html, '/dev/refresh/icon-192.png', icon)
     html = replace_once(html, '<meta charset="utf-8" />',

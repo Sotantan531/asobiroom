@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { motion, ratchet, sampleRate } from './life-jackpot/bearings.js';
-import { life, preview } from './serve.mjs';
+import { classicLife as life, preview } from './serve.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const a = ratchet(new Float32Array(sampleRate));
 assert.deepEqual(a, ratchet(new Float32Array(sampleRate)));

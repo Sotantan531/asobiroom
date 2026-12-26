@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { preview, life } from './serve.mjs';
+import { preview, classicLife as life } from './serve.mjs';
 import { spotlight, fanfareBeat, lastBeat } from './life-jackpot/encore.js';
 import { iceTime } from './life-jackpot/winter.js';
 import { schedule } from './life-jackpot/spins.js';

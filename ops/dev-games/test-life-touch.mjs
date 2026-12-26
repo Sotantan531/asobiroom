@@ -2,7 +2,7 @@
 // Observe only the same text, checkpoint and controls available to players.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { life, preview } from './serve.mjs';
+import { classicLife as life, preview } from './serve.mjs';
 import { labels, colors } from './life-jackpot/catalog.js';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const { url, server } = await preview();

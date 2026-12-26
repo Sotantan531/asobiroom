@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { STAGES } from './life-jackpot/catalog.js';
-import { life, preview } from './serve.mjs';
+import { classicLife as life, preview } from './serve.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const album = 'asobiroom.life-jackpot.album.v1';

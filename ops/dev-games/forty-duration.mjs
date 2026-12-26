@@ -1,0 +1,50 @@
+// Nominal timeline in ms at 1x. Excludes download/decode, CPU delays and manual input.
+// Selects the same milestones, flashes and stop delays as main.js and cinema.js.
+export function spinTime(s, p, visual) {
+  const { h, cue, fin, cut, seal, m, bonus } = visual,
+    f = h.freeze;
+  let t = 3700 + 260;
+  if (p.choices.length) t += 3100 + 1060;
+  else if (p.timing || h.age === 0) t += 1060;
+  if (f) {
+    if (f < 4) t += 900;
+    else if (f < 7) t += 2890;
+    else {
+      const past = s.history.slice(0, -1);
+      const memories = new Set(
+        [
+          past[0],
+          past.find((e) => e.age === 5),
+          past.find((e) => e.age === 13),
+          past.find((e) => (f === 8 ? e.person === 'friend' : e.choice)),
+          past.at(-1),
+        ].filter(Boolean),
+      );
+      const adversity = past.filter((e) => e.choice || !e.success).length;
+      t +=
+        1890 +
+        1530 +
+        (f === 10 ? 2350 + 1010 * Math.min(5, adversity || past.length) + 900 + 1300 : 2050 + 1160 * memories.size);
+    }
+    t += f >= 7 ? 2640 : 800;
+  } else {
+    if (cue.includes('count')) t += 990;
+    if (['delay', 'night', 'pulse'].some((k) => cue.includes(k))) t += 480;
+  }
+  if (f < 7) t += (cue.length ? 718 : 246) + (cue.includes('brake') ? 650 : 0) + (fin[1] === 'all' ? 0 : 2240);
+  if (h.revival) t += 4490 + (cut === 13 ? 1000 : 0);
+  if (h.memory >= 0 && h.quote && cut >= 24) t += 1030;
+  if (cut >= 24 || (!h.revival && h.level >= 2 && seal < 0)) t += 1400;
+  if (seal >= 0) t += 2710 + ([5, 6].includes(seal) ? 1550 : 0);
+  if (h.promotion) t += 1675;
+  if (m >= 0) t += h.phase === '突入' ? 1330 : 870;
+  if (bonus) t += 1950;
+  return t;
+}
+export function movieTime(s) {
+  return (
+    4450 +
+    1400 *
+      s.history.filter((h) => [0, 5, 15, 22, 39].includes(h.age) || (h.age >= 26 && (h.revival || h.choice))).length
+  );
+}

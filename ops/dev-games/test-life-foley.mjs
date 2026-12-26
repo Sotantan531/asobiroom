@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { cues, soundtrack } from './life-jackpot/foley.js';
 import { frames } from './life-jackpot/picture.js';
 import { stepSeconds } from './life-jackpot/song.js';
-import { life, preview } from './serve.mjs';
+import { classicLife as life, preview } from './serve.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 assert.deepEqual(
   cues.map((r) => r.length),

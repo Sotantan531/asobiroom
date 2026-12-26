@@ -2,7 +2,7 @@
 // from storage in the test only, so either random outcome can test a match.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { life, preview } from './serve.mjs';
+import { classicLife as life, preview } from './serve.mjs';
 import { JOBS } from './life-jackpot/catalog.js';
 import { eligibleJobs } from './life-jackpot/rules.js';
 const { chromium } = createRequire(import.meta.url)('playwright');

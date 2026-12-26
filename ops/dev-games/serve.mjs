@@ -6,6 +6,7 @@ import { extname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 const root = '/dev/refresh/';
 export const life = root + 'labs/life-jackpot/';
+export const classicLife = life + 'classic.html';
 export const choices = {
   'life-jackpot': '人生スロット',
   'baseball-jackpot': 'BASEBALL JACKPOT',
@@ -26,6 +27,7 @@ const shell = new Set([
   'icon-192.png',
 ]);
 const types = {
+  '.webp': 'image/webp',
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -85,6 +87,7 @@ export async function preview(port = 0) {
         file = '../../' + key;
       if (path.startsWith(root + 'labs/')) {
         const [, id, name, extra] = key.split('/');
+        if (/^labs\/life-jackpot\/forty\/(?:[a-z]+\/)?[a-z0-9-]+\.(js|css|webp)$/.test(key)) file = key.slice(5);
         if (modules.has(id) && extra === undefined) {
           const entry = Object.hasOwn(choices, id);
           if (name === undefined && entry) return end(302, '', { Location: path + '/' });

@@ -2,7 +2,7 @@
 // Exercise the real button and pointer capture. No game-state test hooks.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { life, preview } from './serve.mjs';
+import { classicLife as life, preview } from './serve.mjs';
 import { labels } from './life-jackpot/catalog.js';
 import { drawAxis, tension } from './life-jackpot/sweep.js';
 

@@ -2,7 +2,7 @@
 // then continue a different day or return to an outdated reset prompt.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { life, preview } from './serve.mjs';
+import { classicLife as life, preview } from './serve.mjs';
 import { bookmark } from './life-jackpot/bookmark.js';
 import { JOBS } from './life-jackpot/catalog.js';
 const { chromium } = createRequire(import.meta.url)('playwright');

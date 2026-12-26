@@ -2,7 +2,7 @@
 // playthrough instead of maintaining an HTML replica of the cabinets.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { life, preview } from './serve.mjs';
+import { classicLife as life, preview } from './serve.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const sizes = [
   [320, 480],

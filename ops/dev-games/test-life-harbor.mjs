@@ -7,7 +7,7 @@ import { address, locate, neighborhood, places } from './life-jackpot/districts.
 import { locations } from './life-jackpot/postcard.js';
 import { bulb } from './life-jackpot/seaside.js';
 import { JOBS } from './life-jackpot/catalog.js';
-import { preview, life } from './serve.mjs';
+import { preview, classicLife as life } from './serve.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 assert.equal(places.length, 21);

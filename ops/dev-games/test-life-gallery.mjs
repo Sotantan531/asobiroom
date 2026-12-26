@@ -2,7 +2,7 @@
 // 162px canvases, preserve positions and leave nothing live after dismissal.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { life, preview } from './serve.mjs';
+import { classicLife as life, preview } from './serve.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const key = 'asobiroom.life-jackpot.jobs.v1';
 const jobs = JSON.stringify(Object.fromEntries(Array.from({ length: 100 }, (_, i) => [i + 1, i + 2])));

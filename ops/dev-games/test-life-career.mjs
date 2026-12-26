@@ -5,7 +5,7 @@ import { JOBS, EDU, labels } from './life-jackpot/catalog.js';
 import { drawJob, eligibleJobs, jobChances } from './life-jackpot/rules.js';
 import { forecast, percent } from './life-jackpot/prospects.js';
 import { rowsAt } from './life-jackpot/career.js';
-import { life, preview } from './serve.mjs';
+import { classicLife as life, preview } from './serve.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 let forecasts = 0;
 for (const route of Object.keys(EDU)) {

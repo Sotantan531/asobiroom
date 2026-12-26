@@ -8,7 +8,7 @@ import { admission } from './life-jackpot/admission.js';
 import { tryBoosts, tryPaths } from './verify-boosts.mjs';
 import { tryPrint } from './verify-print.mjs';
 import { tryMelody, tryTimeline } from './verify-melody.mjs';
-import { life, preview } from './serve.mjs';
+import { classicLife as life, preview } from './serve.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const { url, server } = await preview();
 const game = url + life;

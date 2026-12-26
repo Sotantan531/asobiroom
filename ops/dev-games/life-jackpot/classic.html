@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#0e1549" />
+    <meta name="robots" content="noindex,nofollow,noarchive" />
+    <title>人生スロット | Asobiroom DEV</title>
+    <meta
+      name="description"
+      content="12回のスピンで能力を育て、進路を選んで就職へ。100種類の未来に出会う、無料の架空の人生ゲーム。"
+    />
+    <link rel="icon" href="/dev/refresh/icon-192.png" />
+    <link rel="stylesheet" href="/dev/refresh/asobi-stage.css?v=room1" />
+    <script
+      src="/dev/refresh/asobi-runtime.js?v=room1"
+      data-game="life-jackpot"
+      data-home="/dev/home-library/"
+      data-theme-key="asobiroom.library.dev.theme.v1"
+      data-favorite-key="asobiroom.library.dev.favorites.v1"
+      data-experimental
+    ></script>
+    <script>
+      window.AsobiGuides = {
+        'life-jackpot': [
+          '人生スロット',
+          [
+            '「回す」を押すか、赤いレバーを下へ引こう。6つの能力が毎回 +1〜+20 成長する。FEVER が揃うと高い数字が出やすい。',
+            '「回す」から指を離さずにリールまで滑らせると、そのまま6つをなぞれる。タップ、PCの数字キー1～6、自動停止でも出目は同じ。',
+            '進路は「比べる」で強化の違いを確認。回す前に能力をタップすると、今の確率が見られる。入試や大会に挑み、全12回の成長を経て最後に職業を引こう。',
+            'スピン後の絵をタップすると、ここまでの人生を再生できる。年齢をなぞって演奏しよう。就職後は絵日記も保存できる。',
+            'カード下の12個の色点をなぞって演奏。伸びた能力で音が変わる。「♪ なぞって演奏」を押すと12音を順に聴ける。',
+            '結果の「もしもの人生」で選び直すと、同じ運で別の未来を試せる。金色の印は違いが生まれた年齢。図鑑や記録には影響しない。',
+          ],
+          [
+            ['continueGame', 'つづきから'],
+            ['bookStart', '職業図鑑'],
+            ['bookGame', '職業図鑑'],
+            ['bookEnd', '職業図鑑'],
+            ['history', '人生の記録'],
+            ['endhistory', '人生の記録'],
+            ['otherLife', 'もしもの人生'],
+            ['ifBack', '比較を終える'],
+            ['album', 'アルバム'],
+            ['endAlbum', 'アルバム'],
+            ['odds', '抽選確率'],
+            ['reset', '最初から'],
+            ['effectsMenu', '演出ビューア'],
+          ],
+          'rules',
+        ],
+      };
+    </script>
+    <script defer src="/dev/refresh/asobi-controls.js?v=room1"></script>
+    <link rel="stylesheet" href="./jackpot.css" />
+    <link rel="stylesheet" href="./events.css" />
+    <link rel="stylesheet" href="./collection.css" />
+    <link rel="stylesheet" href="./replay.css" />
+    <link rel="stylesheet" href="./movie.css" />
+    <link rel="stylesheet" href="./parallel.css" />
+    <link rel="stylesheet" href="./town.css" />
+  </head>
+  <body data-phase="intro">
+    <header>
+      <a href="/dev/home-library/">ホームへ</a>
+      <button id="sound" aria-pressed="true">音 ON</button>
+      <button id="rules">遊び方</button>
+    </header>
+    <main class="app">
+      <canvas id="sky" aria-hidden="true"></canvas>
+      <div class="shade"></div>
+      <section id="intro" aria-label="タイトル">
+        <div id="landing">
+          <h1><span class="sr">人生スロット</span><canvas id="wordmark" aria-hidden="true"></canvas></h1>
+          <button id="showcase" aria-label="筐体を引いてスタート" type="button" tabindex="-1">
+            <canvas id="demoMachine"></canvas>
+          </button>
+          <div id="lobby">
+            <p class="lead">12回のスピンで、<strong>何者になる？</strong></p>
+            <div id="welcome">
+              <button class="primary" id="continueGame" hidden>つづきから</button>
+              <button class="primary" id="start" data-symbol="arrow">人生を始める</button>
+            </div>
+            <div class="pair">
+              <button class="secondary" id="bookStart" data-icon="book">職業図鑑 <small>0 / 100</small></button>
+              <button class="secondary" id="album" data-icon="album">アルバム</button>
+            </div>
+            <p id="targetIntro" class="aim" hidden></p>
+          </div>
+        </div>
+        <div class="foot">
+          <small>無料のフィクションゲームです。換金・景品はありません。</small>
+          <button class="quiet" id="effectsStart" hidden>演出一覧</button>
+        </div>
+      </section>
+      <section id="game" hidden>
+        <div class="panel">
+          <div class="chapter">
+            <div class="ageMark"><span id="age">0歳</span></div>
+            <div class="chapterText">
+              <div class="tiny"><small id="demoLabel">LIFE JACKPOT</small><small id="step">01 / 12</small></div>
+              <h1 id="chapter"></h1>
+            </div>
+            <button id="pace" class="chip" title="演出の速さ" aria-label="演出の速さを変える">標準</button>
+            <canvas id="traveler" hidden aria-hidden="true"></canvas>
+            <div id="timeline" aria-hidden="true"></div>
+            <div id="road"><span id="education"></span><span id="pathbar" hidden></span></div>
+          </div>
+          <div class="arena">
+            <div id="machine" data-state="ready">
+              <div class="marquee"><i></i><b>LIFE JACKPOT</b><i></i></div>
+              <div id="feverstrip" aria-label="フィーバー抽選リール"></div>
+              <div id="feverstatus"></div>
+              <div class="window">
+                <canvas
+                  id="reels"
+                  aria-label="6つの能力リール。回す前にタップで確率を表示。回転中になぞるか、上段左から数字キーの1、2、3、下段は4、5、6で停止"
+                ></canvas>
+              </div>
+              <div id="fxlayer" aria-hidden="true"><canvas id="cinemaCanvas"></canvas></div>
+            </div>
+            <section id="fork" class="fork" hidden>
+              <small class="kicker dev">LIFE CROSSROADS</small>
+              <h2 id="forktitle"></h2>
+              <p id="forkdesc">
+                <span>次の分岐まで2能力の金・虹率が上がる。「比べる」で確率を確認。</span
+                ><span>次の分岐まで2能力の金・虹率アップ</span>
+              </p>
+              <div class="forkoptions" id="forkoptions"></div>
+            </section>
+            <section class="battle" id="battle" hidden>
+              <small class="kicker dev">LIFE CHALLENGE · 18歳</small>
+              <h2 id="battleTitle"></h2>
+              <div class="contestVenue">
+                <canvas id="contestCanvas" aria-label="コンテスト会場"></canvas>
+                <div class="contestOverlay">
+                  <small id="contestVenueName"></small><b id="contestBanner">CHALLENGE</b>
+                </div>
+              </div>
+              <p id="battleFormula"></p>
+              <div class="battleversus">
+                <div class="battlepanel"><small>あなたのスコア</small><b id="battlePlayer">0</b></div>
+                <span>VS</span>
+                <div class="battlepanel"><small>突破ライン</small><b id="battleTarget">0</b></div>
+              </div>
+              <div class="battlereel"><canvas id="battleReel" aria-label="バトル抽選リール"></canvas></div>
+              <p class="battlemessage" id="battleMessage" role="status">勝負スロットで最後のひと押し！</p>
+              <p class="battlebonus" id="battleReward"></p>
+            </section>
+            <section class="exampanel" id="examPanel" hidden>
+              <small class="kicker dev" id="examTag">ENTRANCE EXAM</small>
+              <h2 id="examTitle"></h2>
+              <div id="examChoices" class="forkoptions"></div>
+              <div class="examboard" id="examBoard" hidden>
+                <div class="examsummary">
+                  <div><small>合格ライン</small><b id="examTarget"></b></div>
+                  <div><small>合計点</small><b id="examTotal"></b></div>
+                </div>
+                <div id="scorePath"><i></i></div>
+                <div class="examslots" id="examSlots"></div>
+                <div id="examOutcome" aria-live="polite"></div>
+                <p id="examDetail"></p>
+              </div>
+              <div id="examBoostLayer" hidden>
+                <canvas id="examBoostCanvas"></canvas>
+                <div class="examBoostCopy">
+                  <small>CONFIDENCE BOOST</small><strong id="examBoostName"></strong><b id="examBoostQuote"></b
+                  ><span id="examBoostEffect"></span>
+                </div>
+              </div>
+            </section>
+            <section class="jobpanel" id="jobPanel" hidden>
+              <small class="kicker">FINAL DESTINY</small>
+              <h2 id="jobHeadline">最終就職スロット</h2>
+              <div id="jobEdu"></div>
+              <button id="offers" aria-haspopup="dialog" title="就職候補とその確率を見る"></button>
+              <div class="jobwindow">
+                <span id="jobRarity"></span>
+                <div class="jobdrum">
+                  <canvas id="jobCanvas" role="img" aria-label="最終職業リール"></canvas>
+                  <button id="envelope" type="button" hidden aria-label="未来からの手紙を開いて就職先を抽選する">
+                    <canvas aria-hidden="true"></canvas>
+                  </button>
+                </div>
+                <strong id="jobName" aria-live="polite">？</strong>
+              </div>
+              <div class="joblights" aria-hidden="true">
+                <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+              </div>
+              <p id="jobMessage"></p>
+              <div id="jobCinema" hidden>
+                <canvas id="jobCinemaCanvas"></canvas>
+                <div class="jobCinemaCopy"><small id="jobCinemaTag"></small><b id="jobCinemaText"></b></div>
+              </div>
+            </section>
+          </div>
+          <div class="dashboard">
+            <div id="stats" aria-label="能力の合計"></div>
+            <button id="pinned" class="aim" hidden></button>
+            <div id="result" aria-live="polite">
+              <button id="peek" type="button" hidden aria-label="ここまでの人生を見返す">
+                <canvas id="stamp" width="248" height="159" aria-hidden="true"></canvas>
+                <span data-icon="watch" aria-hidden="true"></span>
+              </button>
+              <div class="resultText">
+                <small id="rarity"></small>
+                <h2 id="outcome"></h2>
+                <p id="detail"></p>
+              </div>
+            </div>
+          </div>
+          <div id="console">
+            <button class="primary" id="spin">回す</button>
+            <button id="lever" aria-label="レバーを下へ引く、またはタップして回す" title="下へ引く / タップ">
+              <span class="hinge"><i></i><b></b></span>
+            </button>
+            <button id="instant" class="secondary" hidden data-icon="bolt2">一括停止</button>
+          </div>
+          <div class="actions">
+            <button id="history" data-icon="history">記録</button>
+            <button id="odds" data-icon="info">確率</button>
+            <button id="bookGame" data-icon="book">図鑑</button>
+            <button id="reset" data-icon="replay">やり直す</button>
+            <button id="effectsMenu" hidden>演出一覧</button>
+          </div>
+        </div>
+      </section>
+      <section id="ending" hidden>
+        <div class="finishLayout">
+          <div id="sleeve">
+            <button id="ticket" type="button" aria-label="あなたの人生カード。人生リプレイを見る">
+              <span class="print"
+                ><canvas id="keepsake" aria-label="あなたの人生カード"></canvas>
+                <span id="cardMemory" aria-hidden="true" hidden>
+                  <canvas id="melodyPicture"></canvas><b id="melodyAge"></b><b id="melodyLead"></b>
+                  <span id="melodyEvent"></span>
+                </span>
+                <span class="overprint" aria-hidden="true"><i class="sheen"></i><i class="noteLight"></i></span>
+                <span class="watchTag" data-icon="watch"><span>人生</span>リプレイ</span></span
+              >
+            </button>
+            <input
+              type="range"
+              id="melodyLine"
+              min="0"
+              max="11"
+              value="0"
+              step="1"
+              aria-label="12音のメロディー。なぞるか左右キーで演奏"
+            />
+            <button type="button" id="melodyPlay" aria-label="12音のメロディーを聴く" aria-pressed="false">
+              <span aria-hidden="true">♪</span><span>なぞって演奏</span>
+            </button>
+          </div>
+          <div class="recap">
+            <p class="kicker" id="congrats">YOUR LIFE STORY</p>
+            <h1 id="title"></h1>
+            <p id="summary"></p>
+            <div id="lifecard"></div>
+            <div id="finalstats" class="sr"></div>
+            <p id="replayHint"></p>
+            <div class="pair">
+              <button class="secondary" id="endhistory" data-icon="history">人生の記録</button>
+              <button class="secondary" id="bookEnd" data-icon="book">図鑑</button>
+              <button class="secondary" id="share" data-icon="album">結果をコピー</button>
+              <button class="secondary" id="saveCard" data-icon="save">画像を保存</button>
+            </div>
+            <div class="tryAgain">
+              <button id="otherLife" class="secondary" data-icon="sign" hidden>もしもの人生</button>
+              <button class="primary" id="again" data-icon="replay">もう一度遊ぶ</button>
+            </div>
+            <div class="endLinks">
+              <button id="harborEnd" data-icon="planet">港の灯り</button><button id="endAlbum">アルバム</button
+              ><button id="toTitle" class="quiet">タイトルに戻る</button>
+            </div>
+            <small id="sharestatus" role="status"></small>
+          </div>
+        </div>
+      </section>
+
+      <section id="parallel" hidden aria-label="もしもの人生">
+        <div class="studio">
+          <div class="ifHead">
+            <button class="secondary" id="ifBack" data-icon="prior">戻る</button>
+            <h1>もしもの人生</h1>
+            <strong>記録なし</strong>
+          </div>
+          <div class="ifStage">
+            <div class="medallions">
+              <div class="tags"><span>本編</span><span>もしも</span></div>
+              <div class="twinsBorder"><canvas id="twins" aria-hidden="true"></canvas></div>
+              <div class="ifJobs">
+                <div><b id="jobA"></b><small id="courseA"></small></div>
+                <div><b id="jobB"></b><small id="courseB"></small></div>
+              </div>
+            </div>
+            <p id="ifLine"></p>
+          </div>
+          <div class="ifDesk">
+            <section id="ifPick">
+              <h2 id="ifIntro">何歳の選択を変えてみる？</h2>
+              <nav id="ifYears" aria-label="人生の分岐点"></nav>
+              <div class="ifDescription" aria-live="polite">
+                <h3 id="ifPrompt"></h3>
+                <p id="ifPrior"></p>
+              </div>
+              <div id="ifOptions"></div>
+              <button id="ifUndo" class="secondary" data-icon="prior">選び直す</button>
+            </section>
+            <section id="ifMovie" hidden>
+              <small>もうひとつの運命</small>
+              <h2 id="ifNext"></h2>
+              <ol id="ifChanges"></ol>
+              <button id="ifSkip" class="secondary" data-icon="bolt2">結果を見る</button>
+            </section>
+            <section id="ifResult" hidden>
+              <div class="ifDescription" aria-live="polite" aria-atomic="true">
+                <h2 id="ifOutcome"></h2>
+                <p id="ifReason"></p>
+              </div>
+              <div id="ifStats"></div>
+              <div class="ifScrub">
+                <button id="ifPrev" aria-label="ひとつ前の年齢" data-icon="prior"></button>
+                <label
+                  ><span id="ifAge"></span
+                  ><span class="ifTrack"
+                    ><span id="ifStops" aria-hidden="true"></span
+                    ><input
+                      id="ifFrame"
+                      type="range"
+                      min="0"
+                      max="12"
+                      step="1"
+                      value="12"
+                      aria-label="本編と比べる年齢" /></span
+                ></label>
+                <button id="ifForward" aria-label="ひとつ先の年齢" data-icon="next"></button>
+              </div>
+              <button id="ifNew" class="primary" data-icon="sign">別の道を試す</button>
+            </section>
+          </div>
+        </div>
+      </section>
+      <section id="memories" aria-label="人生リプレイ" hidden>
+        <div class="film">
+          <div class="filmHead">
+            <button class="secondary" id="memoryBack" data-icon="prior">戻る</button>
+            <h1>人生リプレイ</h1>
+            <div class="souvenirs">
+              <button id="saveDiary" class="secondary" type="button" data-icon="save" aria-label="絵日記を保存">
+                絵日記<span>を保存</span>
+              </button>
+              <button id="toMovie" class="secondary" type="button" data-icon="movie" aria-label="24秒の動画を作る">
+                動画
+              </button>
+            </div>
+          </div>
+          <div class="filmMain">
+            <div class="still">
+              <canvas id="memoryStar" aria-hidden="true"></canvas>
+              <div class="filmBadges"><b id="memoryCount"></b><b id="memoryFlash"></b><b id="memoryScore"></b></div>
+              <div id="memoryStage"></div>
+            </div>
+            <div class="filmCaption">
+              <div id="memoryStory" aria-live="polite" aria-atomic="true">
+                <h2 id="memoryTitle"></h2>
+                <p id="memoryLine"></p>
+                <span id="memoryChoice"></span>
+              </div>
+              <div class="filmAwards"><strong id="memoryPrize"></strong><span id="memoryNote"></span></div>
+              <div id="memoryStats"></div>
+            </div>
+          </div>
+          <div class="filmControls">
+            <label class="ageStrip">
+              <span id="ageKeys" aria-hidden="true"></span>
+              <input
+                type="range"
+                id="memoryAge"
+                aria-label="年齢を選んで演奏"
+                value="0"
+                min="0"
+                max="12"
+                step="1"
+              />
+            </label>
+            <div class="filmBtns">
+              <button class="secondary" id="earlier" aria-label="前の場面" data-icon="prior">前へ</button>
+              <button class="primary" id="memoryPlay">再生</button>
+              <button class="secondary" id="later" aria-label="次の場面" data-icon="next">次へ</button>
+            </div>
+          </div>
+        </div>
+        <section id="short" aria-labelledby="shortHeading" hidden>
+          <div class="poster">
+            <canvas id="clipArt" width="540" height="960" aria-label="動画のプレビュー"></canvas>
+          </div>
+          <div class="shortPanel">
+            <div class="shortHeading">
+              <button id="clipBack" type="button" class="secondary" data-icon="prior">戻る</button>
+              <h2 id="shortHeading">24秒の人生</h2>
+            </div>
+            <div class="tape">
+              <button id="previewFilm" class="secondary" type="button" aria-label="再生" disabled></button>
+              <input type="range" id="filmTime" min="0" max="600" step="1" value="0" aria-label="動画の再生位置" />
+              <output id="filmStamp" for="filmTime">0:00</output>
+            </div>
+            <div class="soundtrack">
+              <button id="track" class="secondary" type="button" aria-pressed="true">
+                <i aria-hidden="true"></i>曲を付ける
+              </button>
+              <span id="format"></span>
+            </div>
+            <p id="movieInfo" role="status">準備しています…</p>
+            <div id="making" hidden>
+              <label for="filmProgress">作成中 <span id="percent"></span></label>
+              <progress id="filmProgress" value="0" max="100"></progress>
+              <button type="button" id="cancelFilm" class="secondary">中止</button>
+            </div>
+            <button id="createFilm" class="primary" type="button" data-icon="movie" disabled>動画を作る</button>
+            <div id="outbox" hidden>
+              <button id="downloadFilm" class="primary" type="button" data-icon="save">動画を保存</button>
+              <button id="shareFilm" class="secondary" type="button" data-icon="send" hidden>共有</button>
+            </div>
+          </div>
+        </section>
+      </section>
+      <canvas id="sparks" aria-hidden="true" hidden></canvas>
+      <div id="toast" role="status" hidden></div>
+
+      <section id="harbor" hidden aria-label="星あかりの港">
+        <div id="portTop">
+          <button type="button" id="portBack" data-icon="prior">戻る</button>
+          <div>
+            <h2>星あかりの港</h2>
+            <p id="portTotal"></p>
+          </div>
+          <button id="savePort" data-icon="save" aria-label="街の画像を保存">保存</button>
+        </div>
+        <div id="portMap">
+          <canvas id="portBase" aria-hidden="true"></canvas>
+          <div id="portSign">
+            <b id="portSignName"></b>
+            <p id="portIntro"></p>
+          </div>
+          <canvas id="portLight" tabindex="0" aria-label="街の地図"></canvas>
+        </div>
+        <section id="portInfo">
+          <figure id="portView">
+            <canvas id="portScenery" width="836" height="536" aria-hidden="true"></canvas>
+            <figcaption id="portNotes"></figcaption>
+          </figure>
+          <div id="portNav">
+            <button id="portPrev" data-icon="prior" aria-label="前の場所"></button>
+            <label>
+              <strong id="portName"></strong><span id="portCount"></span>
+              <select id="portWhere" aria-label="場所を選ぶ"></select>
+            </label>
+            <button id="portNext" data-icon="next" aria-label="次の場所"></button>
+            <button id="mapMove" type="button" aria-label="場所を拡大" aria-pressed="false">拡大</button>
+          </div>
+          <p id="portHint" role="status"></p>
+          <div id="portList">
+            <div id="portJobs" role="group" aria-label="この場所の職業"></div>
+            <button id="portL" data-icon="prior" aria-label="前の職業を表示"></button>
+            <button id="portR" data-icon="next" aria-label="次の職業を表示"></button>
+          </div>
+        </section>
+      </section>
+      <dialog id="dialog" aria-labelledby="dialogtitle">
+        <div class="bar">
+          <h2 id="dialogtitle"></h2>
+          <button class="chip" id="close" autofocus>閉じる</button>
+        </div>
+        <div id="dialogbody"></div>
+      </dialog>
+    </main>
+    <noscript>遊ぶには JavaScript を有効にしてください。</noscript>
+    <script type="module" src="./life.js"></script>
+  </body>
+</html>
