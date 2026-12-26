@@ -198,6 +198,9 @@ export function controls(spec: Commands, ids: number[]) {
         const touch = (key: MotionKey) => ' data-hit="' + key + '" data-row="' + row + '"';
         const mk = (key: 'a' | 'b', text: string) => {
           if (!text) return '';
+          // The briefing names both flag actions. During play the button shows
+          // the command for this seat, even when local seats are non-contiguous.
+          const flag = key === 'a' && spec.id === 61;
           const sign = icons[text];
           return (
             '<button tabindex="-1" class="cap face key-' +
@@ -207,8 +210,7 @@ export function controls(spec: Commands, ids: number[]) {
             touch(key) +
             '>' +
             (sign ? icon(sign) : '') +
-            '<span>' +
-            text +
+            (flag ? '<span data-action-seat="' + id + '">奪う' : '<span>' + text) +
             '</span></button>'
           );
         };

@@ -226,15 +226,21 @@
 }
 .count3,
 .count4 {
-  font-size: calc(1.54 * var(--u));
+  /* A four-player strip needs two arrows and two four-character commands per seat.
+     Use spare horizontal room on wide phones without taking over the stage. */
+  font-size: min(1.52vw, calc(1.94 * var(--u)));
 }
 .count3 .face,
 .count4 .face {
-  min-width: 3.9em;
-  font-size: 0.82em;
-  min-height: 4em;
-  white-space: normal;
-  max-width: 4.57em;
+  min-width: 4.25em;
+  font-size: 0.99em;
+  min-height: 3.48em;
+  padding-inline: 0.31em;
+}
+.sharedPads .face span {
+  white-space: nowrap;
+  line-height: 1.18;
+  letter-spacing: -0.065em;
 }
 .count4 .arrowKey {
   width: 2.21em;
@@ -685,8 +691,12 @@ kbd {
   .sharedPads .face .ic {
     display: none;
   }
-  .sharedPads .face span {
-    white-space: normal;
+  .sharedPads .face {
+    padding-inline: 0.27em;
+    font-size: 0.944em;
+  }
+  .sharedPads .arrowKey {
+    width: 2.26em;
   }
   .signal b {
     font-size: 15vw;

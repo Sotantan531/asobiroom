@@ -55,6 +55,12 @@ with sync_playwright() as pw:
                 const r=el.getBoundingClientRect();
                 if(r.left<bounds.left-1||r.right>bounds.right+1)flag('cross-pad-'+n,id);
                 if(el.scrollHeight>el.clientHeight+2)flag('label-'+n,id);
+                const word=el.querySelector('span');
+                if(word && n>1){
+                  const caption=word.getBoundingClientRect();
+                  if(caption.left<r.left+1||caption.right>r.right-1)flag('text-width-'+n,id);
+                  if(caption.height>parseFloat(getComputedStyle(word).lineHeight)*1.2)flag('broken-word-'+n,id);
+                }
               }
             }
           }

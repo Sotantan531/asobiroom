@@ -69,6 +69,13 @@ function put(el: HTMLElement, sel: string, value: string) {
 }
 export function miniLive(el: HTMLElement, ctl: HTMLElement, sim: MiniSim, s: Match, id: number) {
   const info = sim.hud?.(id) ?? {};
+  if (info.primary) {
+    ctl.querySelectorAll<HTMLElement>('[data-action-seat]').forEach((word) => {
+      const player = Number(word.dataset.actionSeat);
+      const value = player === id ? info.primary : sim.hud?.(player).primary;
+      if (value && word.textContent !== value) word.textContent = value;
+    });
+  }
   put(el, '.timeLeft', Math.max(0, sim.duration - sim.time).toFixed(1));
   put(el, '.remaining', String(info.remaining ?? s.challenge.players.length));
   if (info.rank != null) {

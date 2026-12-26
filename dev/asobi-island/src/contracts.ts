@@ -77,6 +77,8 @@ export interface MiniHUD {
   rank?: number;
   label?: string;
   hint?: string;
+  /** Replace a dual-purpose control with the action currently available to this seat. */
+  primary?: string;
 }
 export interface MiniSim {
   // Zero-based first input frame still secret from the other seats.

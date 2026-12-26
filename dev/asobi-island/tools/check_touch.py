@@ -14,6 +14,12 @@ with sync_playwright() as pw:
        const {controls,InputHub}=await import('/src/input.ts');
        const {gameInfo}=await import('/src/mini/catalog.ts');
        await import('/src/ui/mini.css');
+       const {miniLive}=await import('/src/ui/mini.ts');
+       const {createMatch}=await import('/src/game/engine.ts');
+       const {loadSim}=await import('/src/mini/registry.ts');
+       const factory=await loadSim(61);
+       const session=createMatch({mode:"free",humans:4,heroes:[0,1,2,3],game:61,level:1},1);
+       const game=factory(61,1,[0,1,2,3]);
        const pad=document.createElement('div');
        pad.id="controls";document.querySelector("#game").append(pad);
        document.documentElement.dataset.asobiRoom='dev';
@@ -21,6 +27,11 @@ with sync_playwright() as pw:
        const hub=window.hub=new InputHub(pad);
        window.select=(id,seats)=>hub.configure(seats,controls(gameInfo(id),seats));
        window.read=()=>hub.poll();
+       window.changeOwner=seat=>{
+         game.owner=seat;
+         miniLive(document.getElementById('ui'),pad,game,session,2);
+         return Array.from(pad.querySelectorAll('[data-action-seat]'),el=>el.textContent);
+       };
        await document.fonts.ready;
     }""")
     cdp=p.context.new_cdp_session(p)
@@ -51,7 +62,13 @@ with sync_playwright() as pw:
             assert p.evaluate('read()[2].y')<-.65
             touch("End")
             neutral()
+        p.evaluate('select(61,[2,0])')
+        assert p.evaluate('changeOwner(0)')==['奪う','投げる']
+        before=center(0,"a")
+        assert p.evaluate('changeOwner(2)')==['投げる','奪う']
+        assert center(0,"a")==before
         p.evaluate('select(61,[0,1,2,3])')
+        assert p.evaluate('changeOwner(3)')==['奪う','奪う','奪う','投げる']
         touch("Start",center(0,"a"),center(1,"b"),center(2,"stick",-.35),center(3,"stick",0,.35))
         for _ in range(3):
             one,two,three,four=p.evaluate('read()')
