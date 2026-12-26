@@ -297,6 +297,21 @@ export class Workshop {
   private ray = v();
   private delta = v();
   readonly focus = v();
+  // At most three other occupied pads. Reuse these rays across all instanced
+  // families and only trim foreground pieces that can block a party member.
+  private readonly seats = Array.from({ length: 3 }, () => ({ ray: v(), distance: 0 }));
+  private peerCount = 0;
+  peerKey = 0;
+  blocksPeer(delta: Point, distSq: number, radius: number) {
+    for (let i = 0; i < this.peerCount; i++) {
+      const { ray, distance } = this.seats[i];
+      const along = delta.dot(ray);
+      if (along < 0 || along > distance) continue;
+      const limit = radius * 0.88 + (1.82 * along) / distance;
+      if (distSq - along * along < limit * limit) return true;
+    }
+    return false;
+  }
   private center = v();
   private sprites = new Map<string, T.SpriteMaterial>();
   private distanceLOD: { obj: T.Object3D; pos: Point; distance: number }[] = [];
@@ -373,7 +388,18 @@ export class Workshop {
     const { camera, active, overview, quality } = frame;
     this.clock.value = frame.time;
     const eye = camera.position;
+    this.peerKey = this.peerCount = 0;
     if (!overview && active >= 0) {
+      if (frame.peers)
+        for (const tile of frame.peers) {
+          const seat = this.seats[this.peerCount++];
+          const target = this.spots[tile];
+          seat.ray.subVectors(target, eye);
+          seat.ray.y += 1.63;
+          seat.distance = seat.ray.length();
+          seat.ray.normalize();
+          this.peerKey = this.peerKey * 82 + tile + 1;
+        }
       this.focus.copy(frame.focus ?? this.spots[active]);
       const target = this.center.copy(this.focus).addScaledVector(this.w.set(0, 1, 0), 2.1);
       const length = this.ray.subVectors(target, eye).length();

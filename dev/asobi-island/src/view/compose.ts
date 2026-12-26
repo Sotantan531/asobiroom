@@ -6,7 +6,8 @@ const up = new Vector3(0, 1, 0);
 // Fit nearby rivals on horizontal displays without moving anyone off their
 // tile. Prefer the existing staged composition and a small change of angle
 // before zooming out. Ignore racers around a distant bend.
-export function composeCrew(view: Shot, s: Match, spots: Vector3[], aspect: number) {
+export function composeCrew(view: Shot, s: Match, spots: Vector3[], aspect: number, peers?: number[]) {
+  if (peers) peers.length = 0;
   const n = s.players[s.active].pos;
   if (n === 0 || n >= 71 || aspect < 1.38) return 1;
   const focus = spots[n];
@@ -47,6 +48,7 @@ export function composeCrew(view: Shot, s: Match, spots: Vector3[], aspect: numb
     }
   }
   if (widen > 1.32) return 1;
+  if (peers) for (const { pos } of party) if (!peers.includes(pos)) peers.push(pos);
   const lens = Math.min(widen, 1.235);
   view.eye.copy(off).applyAxisAngle(up, yaw).add(view.target);
   view.fov = MathUtils.radToDeg(Math.atan(tangent * lens)) * 2;

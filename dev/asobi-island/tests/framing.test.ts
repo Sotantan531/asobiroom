@@ -21,7 +21,9 @@ for (const seats of scenes) {
     });
     const aspect = 16 / 9;
     const v = islandView(spots, seats[0], 'turn', aspect, 1);
-    const lens = composeCrew(v, s, spots, aspect);
+    const peers: number[] = [];
+    const lens = composeCrew(v, s, spots, aspect, peers);
+    assert.deepEqual(peers, seats.slice(1));
     assert.ok(lens >= 1 && lens <= 1.235);
     const cam = new PerspectiveCamera(v.fov, aspect, 0.1, 600);
     cam.position.copy(v.eye);
@@ -47,7 +49,9 @@ test('Keep the original portrait camera and the selected tile when alone', () =>
         p.pos = aspect > 1 || !i ? n : Math.max(0, n - 1);
       });
       const v = islandView(spots, n, 'turn', aspect, 1);
-      assert.equal(composeCrew(v, s, spots, aspect), 1);
+      const peers = [23, 49, 51];
+      assert.equal(composeCrew(v, s, spots, aspect, peers), 1);
+      assert.deepEqual(peers, []);
       assert.deepEqual(v, islandView(spots, n, 'turn', aspect, 1));
     }
 });

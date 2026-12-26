@@ -65,6 +65,7 @@ export class Board {
   scene: Scene;
   island: Island;
   private cast: Hero[] = [];
+  private peers: number[] = [];
   private shadows = seats.map(shadow);
   private crew = new Group();
   private ready = false;
@@ -215,7 +216,7 @@ export class Board {
     this.viewTime += dt;
     this.crew.visible = !over;
     let view = tour ? this.tour(elapsed, time) : this.follow(n, mode, time, track ?? null, playing);
-    const framing = turn && !over ? composeCrew(view, s, island.spots, camera.aspect) : 1;
+    const framing = turn && !over ? composeCrew(view, s, island.spots, camera.aspect, this.peers) : 1;
     if (over) view = island.view(n, 'map', camera.aspect, time);
     if (term === 'treasure') {
       const f = smooth(elapsed, 0.1, 2.9);
@@ -244,6 +245,7 @@ export class Board {
       dt,
       time,
       event: effect,
+      peers: turn && !over ? this.peers : undefined,
       focus: track?.foot,
       victoryTime: term === 'treasure' ? elapsed : undefined,
     });

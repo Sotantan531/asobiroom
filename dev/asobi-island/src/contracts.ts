@@ -46,6 +46,8 @@ export interface WorldFrame {
   overview: boolean;
   victoryTime?: number;
   focus?: Vector3;
+  /** Other occupied tiles intentionally included by the turn camera. */
+  peers?: readonly number[];
   event?: number;
 }
 export interface Island {

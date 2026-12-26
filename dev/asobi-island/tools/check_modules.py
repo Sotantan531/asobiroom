@@ -46,6 +46,8 @@ with sync_playwright() as pw:
  };
  return measured;
  }""")
+ out['cast']=p.evaluate("async()=> (await import('/tools/world/crew.ts')).crewProbe()")
+ assert out['cast']=={'samples':288,'issues':[]},out['cast']
  out['overlaps']={}
  for w,h in [(1280,720),(844,390),(667,375),(390,844),(768,668)]:
     p.set_viewport_size({'width':w,'height':h})

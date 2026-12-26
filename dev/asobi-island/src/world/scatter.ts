@@ -71,6 +71,7 @@ export class Scatter {
       projectionY = 0;
     const sphere = new T.Sphere();
     let active = -2,
+      peerKey = -1,
       quality = -1,
       overview = false;
     const delta = v(),
@@ -89,6 +90,7 @@ export class Scatter {
         py = camera.projectionMatrix.elements[5];
       if (
         active === target &&
+        (!options.clip || peerKey === ws.peerKey) &&
         q === quality &&
         far === overview &&
         previous.distanceToSquared(eye) < 0.027 &&
@@ -102,6 +104,7 @@ export class Scatter {
       previous.copy(eye);
       dir.copy(look);
       active = target;
+      peerKey = ws.peerKey;
       quality = q;
       overview = far;
       projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
@@ -134,6 +137,7 @@ export class Scatter {
             const limit = 0.916 * radius + Math.max(0.2, (2.32 * along) / Math.max(0.01, length));
             if (dist - along * along < limit * limit) continue;
           }
+          if (ws.peerKey && ws.blocksPeer(delta, dist, radius)) continue;
         }
         if (low && dist > near * near) {
           low.setMatrixAt(lo, transform);
