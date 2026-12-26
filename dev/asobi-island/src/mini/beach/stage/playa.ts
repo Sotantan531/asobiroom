@@ -121,6 +121,59 @@ export class SandView extends BeachStage<Sand> {
     },
     false,
   );
+  private readonly forecast = this.repeats(
+    4,
+    (b) => {
+      b.box(v(-0.106, 0, 0), 0.318, 0.066, 0.106, 0x007dff, Skin.Melt, 0.02);
+      for (let k = 0; k < 7; k++)
+        b.rod(v(-0.36 - k * 0.152, 0, 0), v(-0.467 - k * 0.152, 0, 0), 0.022, 0x0affff, Skin.Melt, 6);
+    },
+    false,
+  );
+  private readonly wash = this.part(
+    (b) => {
+      const ripple = (x: number) => 0.149 * Math.sin(2.3 * x) + 0.079 * Math.cos(x * 4.1);
+      b.grid(
+        62,
+        10,
+        0x17b8d2,
+        Skin.Plain,
+        (u, w) => {
+          const x = (u - 0.5) * 16;
+          return v(x, -0.036 + 0.128 * Math.sin(Math.PI * w), ripple(x) + 1.16 - w * 1.8);
+        },
+        (u, w) => 0.76 + w * 0.48 + 0.05 * Math.sin(73 * u),
+      );
+      for (let n = 0; n < 80; n++) {
+        const x = (n - 39.5) * 0.197;
+        const dz = ripple(x);
+        b.ball(v(x, 0.021, dz - 0.586), 0.189, 0.041, 0.112, 0xe6ffff, Skin.Plain, 7, 4);
+        b.ball(
+          v(x + 0.039, 0.086, dz - 0.39 + 0.117 * Math.sin(x * 7.19)),
+          0.053,
+          0.022,
+          0.037,
+          0xadffff,
+          Skin.Plain,
+          6,
+          4,
+        );
+        if (n % 4 === 1)
+          b.ball(
+            v(x + 0.037, 0.093, dz + 0.335 * Math.sin(x * 5.62)),
+            0.134,
+            0.018,
+            0.023,
+            0x99ffff,
+            Skin.Plain,
+            6,
+            4,
+          );
+      }
+    },
+    false,
+    false,
+  );
   private readonly tools = set4((i) => ({
     shovel: this.part((b) => spade(b, paint[i])),
     hand: this.actors[i].hero.root.getObjectByName('LHand')!,
@@ -131,6 +184,10 @@ export class SandView extends BeachStage<Sand> {
   protected renderGame(s: Sand) {
     this.frameView(11.726, 3.237, 1.072, 0, 0.028, 35.5);
     this.target.clear();
+    this.forecast.clear();
+    const gap = s.phase - s.wave;
+    this.wash.visible = gap >= -50 && gap <= 30;
+    this.wash.position.z = -0.653 + Math.abs(gap) * (gap < 0 ? 0.128 : 0.203);
     for (const i of seats) {
       const p = s.crew[i],
         heap = this.piles[i],
@@ -147,6 +204,13 @@ export class SandView extends BeachStage<Sand> {
       heap.scale.set(width, h, width);
       ruler.position.set(x + 0.904, 0, 0.236);
       this.target.add(x + 0.904, s.goal * 0.01, 0.39);
+      if (gap < 0) this.forecast.add(x + 0.904, s.crest * 0.01, 0.391);
+      if (p.hard && gap < 19) this.hud.pin('固まった', x, h + 0.29, 0.274, 'good');
+      if (gap >= 0 && gap <= 40) {
+        if (p.bonus) this.hud.pin('+' + p.bonus, x, h + 0.297, 0.274, 'gold');
+        else if (p.lost > 0) this.hud.pin('−' + Math.round(p.lost) + 'cm', x, h + 0.306, 0.274, 'cold');
+        this.spray.burst(v(x, 0.14, 0.32), gap / 60, 0.715);
+      }
       const digging = Math.abs(p.rate) > 0.5,
         complete = s.phase >= s.judge;
       const action = complete ? (p.delta < 4 ? 'cheer' : 'sad') : digging ? 'open' : 'idle';
@@ -193,18 +257,27 @@ export class SandView extends BeachStage<Sand> {
               : diff < 0
                 ? 'あと ' + p.delta.toFixed(1) + ' cm'
                 : '削って ' + p.delta.toFixed(1) + ' cm';
+    const tip =
+      gap < 0
+        ? s.phase < 85
+          ? '手を止めると砂が固まるよ'
+          : '波で −' + s.erosion + 'cm　青線 ' + s.crest + 'cm で +' + s.surge + '点'
+        : gap < 38 && !this.hud.shared && p.bonus
+          ? '波でぴったり！ +' + p.bonus + '点'
+          : '';
     this.hud.note(
-      this.hud.shared
-        ? s.phase < s.stop
-          ? 'あと ' + ((s.stop - s.phase) / 60).toFixed(1) + ' 秒'
-          : '結果発表！'
-        : label,
-      close ? 'good' : diff > 0 ? 'warn' : 'gold',
+      tip ||
+        (this.hud.shared
+          ? s.phase < s.stop
+            ? 'あと ' + ((s.stop - s.phase) / 60).toFixed(1) + ' 秒'
+            : '結果発表！'
+          : label),
+      tip ? (gap < 0 ? 'cold' : 'gold') : close ? 'good' : diff > 0 ? 'warn' : 'gold',
     );
     this.hud.meter(
-      '残り',
-      (s.stop - s.phase) / s.stop,
-      Math.max(0, (s.stop - s.phase) / 60).toFixed(1) + ' 秒',
+      gap < 0 ? '波まで' : '残り',
+      gap < 0 ? -gap / s.wave : (s.stop - s.phase) / (s.stop - s.wave),
+      Math.max(0, ((gap < 0 ? s.wave : s.stop) - s.phase) / 60).toFixed(1) + ' 秒',
       s.stop - s.phase < 70 ? '#ff732c' : '#27e5f5',
     );
   }
@@ -259,6 +332,28 @@ export class TideView extends BeachStage<Tide> {
     const crest = wave ? z + (s.frame - wave.at) * wave.speed : -94,
       h = wave?.h ?? 0;
     this.sea.wave(crest, h);
+    // Show both crests at once so the second landing can be planned by eye.
+    const behind = wave && s.waves[s.waves.indexOf(wave) + 1];
+    if (behind) {
+      const trail = z + (s.frame - behind.at) * behind.speed;
+      if (trail > -11) {
+        this.sea.lane(0, 0, trail, 17, behind.h);
+        for (let k = 0; k < (this.hi ? 88 : 48); k++) {
+          const x = 5.42 * Math.sin(k * 2.39),
+            age = (s.time * 3.81 + k * 0.46) % 1;
+          this.spray.add(
+            x,
+            behind.h + 0.23 * Math.sin(Math.PI * age),
+            trail + age * 0.38,
+            0.132,
+            0.21,
+            0xe0ffff,
+            0.92 - 0.76 * age,
+            1,
+          );
+        }
+      }
+    }
     if (wave && Math.abs(crest) < 9.678)
       for (let k = 0; k < (this.hi ? 175 : 84); k++) {
         const x = 5.429 * Math.sin(k * 2.39),
@@ -297,7 +392,17 @@ export class TideView extends BeachStage<Tide> {
       act.label(
         this.labels,
         1.97,
-        hit ? 'ざぶん！' : s.frame - p.last < 29 ? '+' + p.bonus : p.chain > 0 ? p.chain + '連続' : '',
+        hit
+          ? 'ざぶん！'
+          : s.frame - p.doubleAt < 37
+            ? '二連 +' + p.bonus
+            : p.rebound
+              ? '次は長押し'
+              : s.frame - p.last < 29
+                ? '+' + p.bonus
+                : p.chain > 0
+                  ? p.chain + '連続'
+                  : '',
       );
       if (hit) this.spray.burst(v(x, 0.196, z), age, 1.024, true);
       if (p.height > 0 && p.bonus >= 15) this.glitter(x, 0.25 + p.height, z, s.time, 0.531);
@@ -305,7 +410,15 @@ export class TideView extends BeachStage<Tide> {
     const next = s.next;
     const countdown = next ? next.at - s.frame : 210;
     this.hud.note(
-      countdown < 81 && countdown >= 29 ? (next.h > 1.12 ? '特大波！ 長押し' : '波がくるよ！') : '',
+      countdown < 81 && countdown >= 13
+        ? next.pair === 1
+          ? '二連波！ 短く → 長く'
+          : next.pair === 2
+            ? '次は長押し！'
+            : next.h > 1.12
+              ? '特大波！ 長押し'
+              : '波がくるよ！'
+        : '',
       next?.h > 1.12 ? 'warn' : 'cold',
     );
     this.hud.meter(

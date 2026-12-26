@@ -125,6 +125,17 @@ function tool(b: Batch, color: number) {
 }
 export class TurfView extends BeachStage<Turf> {
   private readonly claims = set4((i) => this.repeats(77, (b) => patch(b, i), false));
+  private readonly ends = set4((i) =>
+    this.repeats(
+      1,
+      (b) => {
+        b.ring(v(), 0.272, 0.056, cream, Skin.Melt, 22);
+        b.ring(v(0, 0.008, 0), 0.269, 0.032, paint[i], Skin.Melt, 22);
+        b.seal(v(0, 0.03, 0), 0.181, 5, axisX, v(0, 0, -1), brass);
+      },
+      false,
+    ),
+  );
   private readonly rollers = set4((i) => ({
     mesh: this.part((b) => tool(b, paint[i])),
     hand: this.actors[i].hero.root.getObjectByName('LHand')!,
@@ -157,6 +168,16 @@ export class TurfView extends BeachStage<Turf> {
     const pulse = s.frame % s.interval;
     for (const p of this.claims) p.clear();
     for (const p of this.halos) p.clear();
+    for (const p of this.ends) p.clear();
+    let close = false;
+    for (const i of this.labels.local) {
+      if (!s.enabled[i]) continue;
+      const k = s.opportunity(i);
+      if (k < 0) continue;
+      close = true;
+      const size = 1 + 0.097 * Math.cos(s.time * 8);
+      this.ends[i].add(turfX(k), 0.174 + i * 0.018, turfZ(k), size, s.time * 0.476);
+    }
     for (let j = 0; j < s.tiles.length; j++) {
       const tile = s.tiles[j];
       if (tile.owner === -1) continue;
@@ -167,6 +188,7 @@ export class TurfView extends BeachStage<Turf> {
       const entry = 0.84 + 0.16 * clamp(age / 5);
       const size = (0.64 + 0.36 * fade) * entry;
       this.claims[tile.owner].add(x, 0.079 + 0.049 * clamp(1 - pulse / 23), z, size);
+      if (s.frame - tile.repainted < 22) this.glitter(x, 0.148, z, s.time, 0.456);
       if (age < 12) this.spray.add(x, 0.163, z, 0.43, 0.471, paint[tile.owner], 1 - age / 12, 2);
       if (pulse < 23)
         this.spray.add(x, 0.18 + (0.27 * pulse) / 23, z, 0.33, 0.473, 0xffeb5d, 1 - pulse / 23, 3);
@@ -180,7 +202,12 @@ export class TurfView extends BeachStage<Turf> {
       const yaw = move ? Math.atan2(p.dx, p.dz) : 0;
       const age = s.frame - p.dash;
       const sprint = age < s.boost;
-      const text = pulse < 33 && s.frame >= s.interval ? '+' + p.credit : p.tiles + 'マス';
+      const text =
+        s.frame - p.captured < 38
+          ? 'はさみ ' + p.crossed + '枚'
+          : pulse < 33 && s.frame >= s.interval
+            ? '+' + p.credit
+            : p.tiles + 'マス';
       const actor = this.actor(
         s,
         i,
@@ -233,6 +260,10 @@ export class TurfView extends BeachStage<Turf> {
         pulse < 23 ? 'gold' : 'cold',
       );
       this.hud.badge(((s.interval - pulse) / 60).toFixed(1) + ' 秒', x, 44.4, pulse > 79 ? 'warn' : '');
+      if (close || s.frame < 149) {
+        this.hud.badge(close ? '★で挟める！' : '縦・横に', 100 - x, 38.4, 'gold');
+        this.hud.badge('挟むと奪取', 100 - x, 44.4, '');
+      }
     } else
       this.hud.note(
         pulse < 25

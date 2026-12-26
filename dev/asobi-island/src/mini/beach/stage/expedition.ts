@@ -122,6 +122,24 @@ export class HuntView extends BeachStage<Hunt> {
     },
     false,
   );
+  private readonly trail = this.repeats(
+    10,
+    (b) => {
+      b.rod(v(-0.089, 0, -0.052), v(0, 0, 0.053), 0.029, 0xffca11, Skin.Melt, 7);
+      b.rod(v(0.089, 0, -0.052), v(0, 0, 0.053), 0.029, 0xffca11, Skin.Melt, 7);
+    },
+    false,
+  );
+  private readonly cross = this.repeats(
+    1,
+    (b) => {
+      b.ring(v(), 0.424, 0.059, 0x00dec7, Skin.Melt, 24);
+      b.ring(v(), 0.361, 0.027, 0xffeb31, Skin.Melt, 24);
+      for (const side of [-1, 1])
+        b.rod(v(-0.164, 0, -0.164 * side), v(0.164, 0, 0.164 * side), 0.06, 0xfe3a1f, Skin.Melt, 7);
+    },
+    false,
+  );
   private readonly holes = this.repeats(26, hollow, false);
   private readonly prizes = [this.repeats(7, (b) => coin(b)), this.repeats(7, (b) => jewelBox(b, 0xd94830))];
   constructor(ctx: MiniContext) {
@@ -131,6 +149,22 @@ export class HuntView extends BeachStage<Hunt> {
   protected renderGame(s: Hunt) {
     this.frameView(9.738, 6.976, 0.414, -0.157, 0.015, 37.5);
     for (const pool of [...this.prizes, this.markers, this.holes, this.poles]) pool.clear();
+    this.trail.clear();
+    this.cross.clear();
+    if (s.clue) {
+      const { x, z, toX, toZ, at } = s.clue;
+      const life = (s.frame - at) / s.flash;
+      const dx = toX - x,
+        dz = toZ - z;
+      const dist = Math.max(0.05, Math.hypot(dx, dz));
+      for (let j = 0; j < 10; j++) {
+        const u = (j / 10 + ((s.time * 1.16) % 1)) % 1;
+        if ((1 - u) * dist < 0.48 || u * dist < 0.32) continue;
+        this.trail.add(x + dx * u, 0.062, z + dz * u, 1.14, Math.atan2(dx, dz));
+      }
+      this.cross.add(toX, 0.079, toZ, 1 - 0.18 * life + 0.087 * Math.sin(17.61 * s.time));
+      this.glitter(toX, 0.106, toZ, s.time, 0.621);
+    }
     for (const hole of s.holes) {
       const t = (s.frame - hole.at) / 60;
       this.holes.add(hole.x, 0, hole.z, clamp((3.739 - t) * 1.86));
@@ -187,7 +221,13 @@ export class HuntView extends BeachStage<Hunt> {
       a.label(
         this.labels,
         1.94,
-        found ? '+' + p.best : digging && age > s.strike / 60 ? 'からっぽ' : hot ? 'ここだ！' : p.score + '点',
+        found
+          ? (p.marked === p.loot ? '先取り ' : '') + '+' + p.best
+          : digging && age > s.strike / 60
+            ? 'からっぽ'
+            : hot
+              ? 'ここだ！'
+              : p.score + '点',
       );
       const radius = clamp(1.219 - p.signal * 0.945, 0.312, 1.219);
       ring.position.set(p.x, 0.057 + 0.009 * i, p.z);
@@ -216,14 +256,24 @@ export class HuntView extends BeachStage<Hunt> {
       this.hud.shared
         ? s.time < 2.87
           ? '輪が小さくなれば近い！'
-          : ''
+          : s.clue
+            ? '光る × を先取り！ +' + s.chain + '点'
+            : ''
         : s.frame - p.loot < 38
-          ? 'お宝発見！'
+          ? p.marked === p.loot
+            ? '先取り成功！ +' + p.best + '点'
+            : 'お宝発見！'
           : hot
             ? 'いま掘ろう！'
-            : s.time < 2.87
-              ? '輪が小さくなれば近い！'
-              : '',
+            : s.clue
+              ? '光る × を先取り！ +' +
+                s.chain +
+                '点　' +
+                ((s.flash - s.frame + s.clue.at) / 60).toFixed(1) +
+                '秒'
+              : s.time < 2.87
+                ? '輪が小さくなれば近い！'
+                : '',
       hot ? 'good' : 'gold',
       true,
     );

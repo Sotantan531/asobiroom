@@ -114,6 +114,15 @@ export class JuiceView extends BeachStage<Juice> {
     b.ring(v(0, 0, 0.023), 0.336, 0.016, cream, Skin.Melt, 26, axisZ);
     b.tri(v(-0.099, 0.489, 0.02), v(0.099, 0.489, 0.02), v(0, 0.365, 0.062), 0xffbe19, Skin.Melt);
   });
+  private readonly links = this.repeats(
+    16,
+    (b) => {
+      for (const d of [-1, 1])
+        b.rod(v(d * 0.078, 0, 0.004), v(d * 0.019, 0, 0.004), 0.021, brass, Skin.Melt, 6);
+      b.seal(v(0, 0, 0.031), 0.064, 5, axisX, axisY, cream);
+    },
+    false,
+  );
   private readonly chosen = this.repeats(20, (b) => {
     b.rod(v(0, 0, -0.031), v(0, 0, 0.011), 0.112, 0x149438, Skin.Plain, 12);
     b.sweep(
@@ -146,6 +155,7 @@ export class JuiceView extends BeachStage<Juice> {
       this.pointer,
       this.warning,
       this.chosen,
+      this.links,
     ])
       pool.clear();
     for (const i of seats) {
@@ -191,6 +201,7 @@ export class JuiceView extends BeachStage<Juice> {
       for (let k = 0; k < recipe.length; k++) {
         const dx = x + (k - (recipe.length - 1) * 0.5) * 0.487;
         this.produce[recipe[k]].add(dx, 2.802, 0.582, 0.807, 0.144 * Math.cos(s.time * 4.822 + k));
+        if (k > 0 && recipe[k - 1] === recipe[k]) this.links.add(dx - 0.244, 2.759, 0.682, 1.141);
         if (k < p.tray.length) {
           const good = k < ok;
           (good ? this.chosen : this.warning).add(dx + 0.147, 2.695, 0.883);
@@ -200,9 +211,17 @@ export class JuiceView extends BeachStage<Juice> {
       if (served) {
         this.spray.burst(v(x + 0.82, 1.54, 0.27), elapsed / 60, 0.821);
         this.glitter(x + 0.767, 1.411, 0.37, s.time, 0.832);
-        this.hud.pin('+' + p.gain, x + 0.71, 1.979, 0.641, 'gold');
+        this.hud.pin((p.bonus ? 'まとめ ' : '') + '+' + p.gain, x + 0.71, 1.979, 0.641, 'gold');
       } else if (fault) this.hud.pin('戻す！', x + 0.758, 1.989, 0.532, 'warn');
-      else if (recent && p.removed < p.mixed) {
+      if (!served && !fault) {
+        const same = recipe[ok] === p.cursor;
+        const group = same && recipe[ok + 1] === p.cursor;
+        if (p.stream >= 0 && s.frame - p.stream > 4) {
+          this.hud.pin(same ? 'そのまま' : '離そう！', x + 0.791, 1.962, 0.532, same ? 'good' : 'warn');
+        } else if (group) this.hud.pin('長押し', x + 0.791, 1.962, 0.532, 'gold');
+        if (s.frame - p.lastShift < 18) this.glitter(x + 0.796, 1.431, 0.363, s.time, 0.601);
+      }
+      if (!served && !fault && recent && p.removed < p.mixed) {
         const t = (s.frame - p.mixed) / 22;
         this.produce[p.inserted].add(
           x + (p.inserted - 1) * 0.875 * (1 - t) + 0.835 * t,
@@ -216,10 +235,30 @@ export class JuiceView extends BeachStage<Juice> {
     const p = s.crew[this.focusSeat],
       n = s.correct(this.focusSeat),
       size = s.recipe(this.focusSeat).length;
-    this.hud.meter('注文', n / size, n + ' / ' + size, n < p.tray.length ? '#f04a1f' : '#43ed6e');
-    this.hud.note(s.frame < 102 && !this.hud.shared ? '上の注文を左から作ろう！' : '', 'gold', true);
+    const follows = s.recipe(this.focusSeat)[n] === p.cursor;
+    const ready = p.stream >= 0;
+    if (ready)
+      this.hud.meter(
+        '次の１個',
+        (s.frame - p.stream) / s.flow,
+        follows ? '続ける' : '離す',
+        follows ? '#38ffac' : '#ff4928',
+      );
+    else this.hud.meter('注文', n / size, n + ' / ' + size, n < p.tray.length ? '#f04a1f' : '#43ed6e');
+    this.hud.note(
+      s.frame < 102 && !this.hud.shared ? '左から順番に！' : s.frame < 319 ? '同じ実が続いたら長押し！' : '',
+      'gold',
+      true,
+    );
   }
   protected override gauge(s: Juice, i: number) {
-    return s.crew[i].served + '杯　' + s.correct(i) + ' / ' + s.recipe(i).length;
+    const p = s.crew[i];
+    return (
+      p.served +
+      '杯　' +
+      (p.stream >= 0 && s.recipe(i)[s.correct(i)] !== p.cursor
+        ? '離そう！'
+        : s.correct(i) + ' / ' + s.recipe(i).length)
+    );
   }
 }

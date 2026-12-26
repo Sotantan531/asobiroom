@@ -18,20 +18,26 @@ const quality = Number(params.get('quality') || 1);
 const heroes = await Promise.all([0, 1, 2, 3].map((i) => createHero(i, quality > 0)));
 const scene = new T.Scene(),
   camera = new T.PerspectiveCamera(50, innerWidth / innerHeight, 0.125, 250);
-const renderer = new T.WebGLRenderer({ antialias: quality > 0, preserveDrawingBuffer: true });
-renderer.setSize(innerWidth, innerHeight);
-renderer.outputColorSpace = T.SRGBColorSpace;
-renderer.toneMapping = T.NeutralToneMapping;
-renderer.toneMappingExposure = 1.08;
-renderer.shadowMap.enabled = quality > 0;
-renderer.shadowMap.type = T.PCFSoftShadowMap;
-document.body.prepend(renderer.domElement);
-const env = new RoomEnvironment(),
-  pmrem = new T.PMREMGenerator(renderer);
-scene.environment = pmrem.fromScene(env).texture;
-scene.environmentIntensity = 0.34;
-env.dispose();
-pmrem.dispose();
+// Automated touch checks still build the entire scene, advance the rigs
+// and project every marker. They do not need a canvas or PMREM shaders.
+const renderer = params.has('ui-only')
+  ? undefined
+  : new T.WebGLRenderer({ antialias: quality > 0, preserveDrawingBuffer: true });
+if (renderer) {
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.outputColorSpace = T.SRGBColorSpace;
+  renderer.toneMapping = T.NeutralToneMapping;
+  renderer.toneMappingExposure = 1.08;
+  renderer.shadowMap.enabled = quality > 0;
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  document.body.prepend(renderer.domElement);
+  const env = new RoomEnvironment(),
+    pmrem = new T.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(env).texture;
+  scene.environmentIntensity = 0.34;
+  env.dispose();
+  pmrem.dispose();
+}
 const overlay = document.getElementById('overlay')!;
 const ui = document.getElementById('ui')!;
 const pads = document.getElementById('controls')!;
@@ -71,13 +77,16 @@ function reset() {
 function tick(manual?: (Input | null)[]) {
   sim.tick(manual ?? (play || scripted ? hub.poll() : [null, null, null, null]), level);
 }
-function draw(dt = 0, paint = true) {
+function draw(dt = 0, paint = !!renderer) {
   if (!app) throw Error('No stage mounted');
   const start = performance.now();
   app.update(sim, dt);
   refresh();
   const update = performance.now() - start;
-  if (paint) renderer.render(scene, camera);
+  if (paint) {
+    if (!renderer) throw Error('Rendering was disabled for this input-only run');
+    renderer.render(scene, camera);
+  }
   return {
     id: current,
     time: +sim.time.toFixed(3),
@@ -85,9 +94,9 @@ function draw(dt = 0, paint = true) {
     order: sim.order,
     sounds: sounds.length,
     update: +update.toFixed(1),
-    calls: renderer.info.render.calls,
-    triangles: renderer.info.render.triangles,
-    memory: { ...renderer.info.memory },
+    calls: renderer?.info.render.calls ?? 0,
+    triangles: renderer?.info.render.triangles ?? 0,
+    memory: { ...renderer?.info.memory },
     label: sim.hud?.(focus).label,
   };
 }
@@ -106,7 +115,7 @@ function detach() {
   app = undefined;
   if (scene.children.length || overlay.childElementCount || heroes.some((h) => h.root.parent))
     throw Error('Stage leaked actors or DOM nodes');
-  return { ...renderer.info.memory };
+  return { ...renderer?.info.memory };
 }
 async function mount(id: number) {
   detach();
@@ -143,7 +152,7 @@ ui.onclick = (e) => {
   if ((e.target as Element).closest('button')) paused = !paused;
 };
 window.onresize = () => {
-  renderer.setSize(innerWidth, innerHeight);
+  renderer?.setSize(innerWidth, innerHeight);
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   if (app) draw();

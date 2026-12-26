@@ -48,6 +48,16 @@ export class MelonView extends BeachStage<Melon> {
     },
     false,
   );
+  private readonly hints = this.repeats(
+    8,
+    (b) => {
+      b.ball(v(0, 0, 0.023), 0.119, 0.023, 0.137, 0x03c9dd, Skin.Melt, 9, 5);
+      b.ball(v(0, 0, -0.113), 0.079, 0.021, 0.071, 0x03c9dd, Skin.Melt, 8, 5);
+      for (let i = -1; i <= 1; i++)
+        b.ball(v(i * 0.078, 0.002, 0.175), 0.03, 0.019, 0.039, 0x03c9dd, Skin.Melt, 6, 4);
+    },
+    false,
+  );
   private readonly kits = set4((i) => ({
     mask: this.part((b) => blindfold(b, paint[i])),
     rod: this.part((b) => staff(b, paint[i])),
@@ -69,6 +79,7 @@ export class MelonView extends BeachStage<Melon> {
   protected renderGame(s: Melon) {
     this.frameView(9.26, 7.66, 0.19, 0.047, 0, 36.8);
     this.tracks.clear();
+    this.hints.clear();
     this.fresh.clear();
     this.halves.clear();
     for (const i of seats) {
@@ -116,7 +127,11 @@ export class MelonView extends BeachStage<Melon> {
       a.label(
         this.labels,
         1.91,
-        after >= 0 ? '+' + p.value : !active && p.strike < 0 && s.phase >= s.until ? '時間切れ' : '',
+        after >= 0
+          ? (p.early ? '早割 ' : '') + '+' + p.value
+          : !active && p.strike < 0 && s.phase >= s.until
+            ? '時間切れ'
+            : '',
       );
       kit.mask.visible = s.covered && !reveal;
       kit.mask.matrixAutoUpdate = false;
@@ -140,6 +155,12 @@ export class MelonView extends BeachStage<Melon> {
       kit.cursor.scale.setScalar(1 + 0.039 * Math.sin(s.time * 7.4));
       const mx = target.x + lane,
         mz = target.z;
+      if (active && s.phase >= s.trail) {
+        const cue = s.footprint(i);
+        for (const side of [-1, 1])
+          this.hints.add(lane + cue.x + side * 0.132, 0.027, cue.z, 0.89, -side * 0.25);
+        this.glitter(lane + cue.x, 0.046, cue.z, s.time, 0.534);
+      }
       if (!reveal) continue;
       if (hit) {
         const t = smooth(after / 0.429),
@@ -171,28 +192,37 @@ export class MelonView extends BeachStage<Melon> {
         : placed
           ? Number.isFinite(p.error)
             ? p.error < 0.359
-              ? 'お見事！'
+              ? p.early
+                ? '早割り！ +' + s.flash + '点'
+                : 'お見事！'
               : '惜しい！'
             : 'えいっ！'
           : end
             ? '時間切れ！'
-            : '丸い印を合わせて割ろう！';
+            : s.phase < s.trail
+              ? '今なら命中で +' + s.flash + '点'
+              : '青い足あとをねらおう！';
     this.hud.note(
       this.hud.shared
         ? s.phase < s.hide
           ? '覚えよう！'
           : s.phase < s.until
-            ? 'あと ' + ((s.until - s.phase) / 60).toFixed(1) + ' 秒'
+            ? s.phase < s.trail
+              ? '早割り +' + s.flash + '点　' + ((s.trail - s.phase) / 60).toFixed(1) + '秒'
+              : '青い足あとをねらおう！'
             : '結果発表！'
         : note,
       placed ? (p.error < 0.359 ? 'good' : 'gold') : end ? 'warn' : s.covered ? 'cold' : 'gold',
       s.phase < s.hide || (!placed && !end),
     );
     this.hud.meter(
-      'のこり',
-      clamp((s.until - s.phase) / (s.until - s.hide)),
-      Math.max(0, (s.until - s.phase) / 60).toFixed(1) + ' 秒',
-      s.until - s.phase < 63 ? '#ff572a' : '#58e85e',
+      s.phase < s.trail ? '早割り' : 'のこり',
+      s.phase < s.trail
+        ? clamp((s.trail - s.phase) / (s.trail - s.hide))
+        : clamp((s.until - s.phase) / (s.until - s.trail)),
+      Math.max(0, ((s.phase < s.trail ? s.trail : s.until) - Math.max(s.hide, s.phase)) / 60).toFixed(1) +
+        ' 秒',
+      s.phase < s.trail ? '#ffcb18' : s.until - s.phase < 39 ? '#ff572a' : '#1ce6fc',
     );
   }
 }
@@ -254,18 +284,11 @@ export class FruitView extends BeachStage<Fruit> {
           c.localToWorld(v(k ? 0.359 : -0.359, 0.084, -0.203)),
         );
       }
-      for (let j = 0; j < Math.min(3, p.streak); j++) {
+      for (let j = 0; j < p.tray.length; j++) {
         const place = c.localToWorld(
-          v((j - 1) * 0.226, 0.177 + 0.012 * Math.sin(s.time * 5 + j), j === 1 ? 0.163 : -0.032),
+          v((j * 2 - p.tray.length + 1) * 0.165, 0.211 + 0.012 * Math.sin(s.time * 5 + j), 0.117),
         );
-        this.fruit[j === 1 && p.kind !== 4 ? p.kind : (j + p.caught) % 3].add(
-          place.x,
-          place.y,
-          place.z,
-          0.417,
-          s.time * 0.658 + j,
-          0.128,
-        );
+        this.fruit[p.tray[j]].add(place.x, place.y, place.z, 0.699, s.time * 0.658 + j, 0.128);
       }
       for (let j = Math.max(0, s.cursor - 2); j < Math.min(s.drops.length, s.cursor + 6); j++) {
         const drop = s.drops[j],
@@ -277,7 +300,11 @@ export class FruitView extends BeachStage<Fruit> {
         const caught = p.last === drop.at;
         if (dt <= 0) {
           this.fruit[drop.kind].add(pos, y, 0.872, 1.117, Math.sin(t * 6.71) * 0.333, -t * 0.43);
-          const marker = drop.kind === 4 ? 0xf81916 : drop.kind === 3 ? 0xffda0f : 0xd47713;
+          const ready = s.canMix(i, drop.kind);
+          const duplicate = drop.kind < 3 && p.tray.length === 2 && p.tray.includes(drop.kind);
+          const marker = drop.kind === 4 ? 0xf81916 : ready ? 0x11f48b : drop.kind === 3 ? 0xffda0f : 0xd47713;
+          if (ready || duplicate)
+            this.spray.add(pos, y, 0.681, 1.046, 1.046, ready ? 0x29ff68 : 0xff9f13, 0.84, 2);
           this.spray.add(lane + drop.lane, 0.152, 0.872, 0.69, 0.129, marker, 0.88 * t, 2);
           if (drop.kind === 3) this.glitter(pos, y - 0.19, 0.976, s.time, 0.627);
           if (drop.kind === 4) this.spray.add(pos, y, 0.611, 1.021, 1.021, 0xff3314, 0.47, 2);
@@ -291,24 +318,41 @@ export class FruitView extends BeachStage<Fruit> {
     }
     const p = s.crew[this.focusSeat],
       d = s.drops[s.cursor];
+    const near = d && d.at - s.frame < 41;
+    const duplicate = near && d.kind < 3 && p.tray.length === 2 && p.tray.includes(d.kind);
+    const mix = near && s.canMix(this.focusSeat, d.kind);
     this.hud.note(
-      s.time < 1.8
-        ? '左右でキャッチ！'
-        : d && d.at - s.frame < 45 && d.kind === 4
+      s.time < 2.4
+        ? '違う実を３つで +' + s.mix + '点'
+        : near && d.kind === 4
           ? 'トゲの実をよけよう！'
-          : d?.kind === 3 && d.at - s.frame < 41
-            ? '金の実！'
-            : '',
-      d?.kind === 4 ? 'warn' : 'gold',
+          : !this.hud.shared && s.frame - p.mixed < 37
+            ? '３つそろった！ +' + s.mix + '点'
+            : !this.hud.shared && mix
+              ? '緑の輪で完成！'
+              : !this.hud.shared && duplicate
+                ? '同じ実だ！ 見送る？'
+                : near && d.kind === 3
+                  ? '金の実はどの色にも！'
+                  : this.hud.shared
+                    ? '緑の輪で完成！'
+                    : '',
+      near && d.kind === 4 ? 'warn' : mix && !this.hud.shared ? 'good' : 'gold',
     );
     this.hud.meter(
-      'ボーナス',
-      Math.min(p.streak / 12, 1),
-      '+' + Math.floor(Math.min(12, p.streak) / 4) + '点',
-      '#fcc832',
+      '３種集め',
+      s.frame - p.mixed < 36 ? 1 : p.tray.length / 3,
+      (s.frame - p.mixed < 36 ? 3 : p.tray.length) + '/3',
+      p.tray.length === 2 ? '#26ffa8' : '#fcc832',
     );
   }
   protected override gauge(s: Fruit, i: number) {
-    return s.hud(i).label;
+    const p = s.crew[i],
+      d = s.drops[s.cursor];
+    return s.frame - p.mixed < 37
+      ? '完成 +' + s.mix
+      : d && d.at - s.frame < 43 && d.kind < 3 && p.tray.length === 2 && p.tray.includes(d.kind)
+        ? '同じ実！'
+        : p.score + '点 ' + p.tray.length + '/3';
   }
 }

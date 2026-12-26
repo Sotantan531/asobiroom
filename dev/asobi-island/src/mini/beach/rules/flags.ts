@@ -16,6 +16,8 @@ const runner = () => ({
   next: 0,
   reach: 0,
   lastFail: -1,
+  draft: 0,
+  slingshot: false,
 });
 export class Flags extends Attempts {
   readonly crew = set4(runner);
@@ -36,6 +38,22 @@ export class Flags extends Attempts {
     this.winner = -1;
     for (const i of this.players) Object.assign(this.crew[i], runner());
   }
+  // Reach based on the actual dive drag. Bank four strides in a rival's wake
+  // to reach the flag earlier. A dive consumes the charge even when it falls short.
+  readonly readyDraft = 4;
+  // Reward the time remaining in twentieths of a second. Rounding to
+  // quarter-seconds flattened many close three-heat races into a tie.
+  speedBonus(i: number) {
+    const p = this.crew[i];
+    return p.grab < 0 ? 0 : Math.round((this.length - p.grab) / 3);
+  }
+  diveSpeed(i: number) {
+    const p = this.crew[i];
+    return Math.max(3.2, p.speed + 1.19) + (p.draft >= this.readyDraft ? 4.37 : 0);
+  }
+  diveReach(i: number) {
+    return 0.76 + (this.diveSpeed(i) * (1 - 0.978 ** 22)) / (60 * 0.022);
+  }
   protected computer(i: number, d: number) {
     const p = this.crew[i];
     if (!this.phase || this.joining[i]) {
@@ -45,7 +63,8 @@ export class Flags extends Attempts {
     }
     if (!this.gun || p.grab >= 0) return pad();
     if (p.ready < 0) return pad(0, 0, this.phase - this.whistle >= p.reaction);
-    const diving = this.finish - p.distance < Math.max(0.44, p.reach);
+    const stretch = p.draft >= this.readyDraft ? 0.88 + (0.86 * d) / 3 : 0;
+    const diving = this.finish - p.distance < Math.max(0.44, p.reach + stretch);
     if (this.phase >= p.next && this.phase > p.ready + 14) {
       p.next = this.phase + p.cadence + Math.round(this.jitter(i) * 2);
       return pad(p.side ? -p.side : 1, 0, false, diving);
@@ -55,6 +74,14 @@ export class Flags extends Attempts {
   protected play() {
     if (this.phase === this.whistle) this.fx('charge', this.players[0], 0, 0);
     const completed: number[] = [];
+    // Read a single frame of traffic before advancing anyone.
+    const drafts = this.crew.map((p) =>
+      this.players.some((j) => {
+        const q = this.crew[j];
+        const gap = q.distance - p.distance;
+        return q.grab < 0 && q.miss < 0 && q.speed > 3.35 && gap > 0.24 && gap < 2.95;
+      }),
+    );
     for (const i of this.players) {
       const p = this.crew[i],
         key = this.pads[i];
@@ -92,12 +119,19 @@ export class Flags extends Attempts {
               p.step++;
               p.lastStep = this.phase;
               p.speed = clamp(p.speed + 2.48, 0, 8.4);
+              if (drafts[i] && p.speed > 4.25 && p.draft < this.readyDraft) {
+                p.draft++;
+                if (p.draft === this.readyDraft) this.fx('charge', i, this.spots[i], p.distance);
+              }
             }
             p.speed *= 0.966;
             p.distance = Math.min(this.finish - 0.41, p.distance + p.speed * DT);
             if (key.alt) {
               p.dive = this.phase;
-              p.speed = Math.max(3.2, p.speed + 1.19);
+              p.speed = this.diveSpeed(i);
+              p.slingshot = p.draft >= this.readyDraft;
+              p.draft = 0;
+              if (p.slingshot) this.fx('boost', i, this.spots[i], p.distance);
               this.fx('jump', i, this.spots[i], p.distance);
             }
           }
@@ -114,11 +148,7 @@ export class Flags extends Attempts {
         this.winner = i;
         this.fx('finish', i, this.spots[i], p.distance);
       }
-      this.points(
-        i,
-        this.bank[i] + (this.winner === i ? 90 : 53) + Math.round((this.length - p.grab) / 15),
-        -p.grab,
-      );
+      this.points(i, this.bank[i] + (this.winner === i ? 90 : 53) + this.speedBonus(i), -p.grab);
     }
   }
   hud(i: number) {

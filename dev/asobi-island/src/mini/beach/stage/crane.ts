@@ -113,6 +113,19 @@ export class CraneView extends BeachStage<Crane> {
     this.repeats(28, (b) => jewelBox(b, 0xbc4220)),
     this.repeats(28, mine),
   ];
+  private readonly zone = this.repeats(
+    8,
+    (b) => {
+      for (let j = 0; j < 10; j++) {
+        b.rod(v(-1.281 + j * 0.26, 0, 0), v(-1.124 + j * 0.26, 0, 0), 0.018, 0x31fff3, Skin.Melt, 6);
+      }
+      for (const side of [-1, 1]) {
+        const x = side * 1.231;
+        b.tri(v(x, -0.114, 0.041), v(x, 0.114, 0.041), v(x - 0.197 * side, 0, 0.041), 0x35ffe7, Skin.Melt);
+      }
+    },
+    false,
+  );
   private readonly wheels = set4(() => this.part(ferris, false));
   private readonly rails = set4((i) => this.part((b) => gantry(b, paint[i])));
   private readonly trolley = set4((i) => this.part((b) => winch(b, paint[i], dark[i])));
@@ -149,6 +162,7 @@ export class CraneView extends BeachStage<Crane> {
   protected renderGame(s: Crane) {
     this.frameView(11.843, 1.369, 1.074, 0.168, 0, 36.45);
     this.back.material.uniforms.t.value = s.time;
+    this.zone.clear();
     this.sea.flow(s.time, 0, 0.447);
     for (const p of [...this.items, this.line, this.palms, ...this.prongs, this.guide, this.shoal]) p.clear();
     for (let j = 0; j < 9; j++) {
@@ -208,22 +222,40 @@ export class CraneView extends BeachStage<Crane> {
           if (y < h - 0.159) this.guide.add(px, y, 0.151);
         }
       }
+      const rescue = p.item === 3 && !p.magnet;
+      if (rescue) {
+        this.zone.add(x, baseline + s.bottom, 0.138);
+        this.zone.add(x, baseline + s.top, 0.138);
+      }
+      if (p.magnet || p.charged) {
+        this.spray.add(px, h + 0.1, 0.206, 0.871, 0.911, 0xffde37, 0.547, 2);
+        this.glitter(px, h + 0.013, 0.298, s.time, 0.61);
+      }
       if (p.item >= 0)
         this.items[p.item].add(px, h, 0.281, 0.888, s.time * 0.399, 0.071 * Math.sin(s.time * 7.99));
       const last = s.frame - p.lift,
         over = last < 36;
-      const label = over
-        ? p.value > 0
-          ? '+' + p.value
-          : p.value === 0
-            ? '空っぽ'
-            : String(p.value)
-        : p.item === 3
-          ? '手放す！'
-          : p.item >= 0
-            ? prizes[p.item] + '点'
-            : '';
-      if (label) this.hud.pin(label, px, top - 0.632, 0.411, p.item === 3 ? 'warn' : 'gold');
+      const label =
+        p.item === 3
+          ? rescue && p.h < s.bottom
+            ? '青まで待つ'
+            : '手放す！'
+          : over
+            ? p.value > 0
+              ? (p.doubled ? '２倍 +' : '+') + p.value
+              : p.charged
+                ? '次は２倍！'
+                : p.value === 0
+                  ? '空っぽ'
+                  : String(p.value)
+            : p.item >= 0
+              ? prizes[p.item] * (p.magnet ? 2 : 1) + '点'
+              : p.magnet || p.charged
+                ? '２倍中！'
+                : '';
+      const y = p.item === 3 ? baseline + 1.812 : top - 0.621;
+      if (label)
+        this.hud.pin(label, x, y, 0.411, p.item === 3 ? (s.inBand(i) && rescue ? 'good' : 'warn') : 'gold');
       this.actor(
         s,
         i,
@@ -231,7 +263,7 @@ export class CraneView extends BeachStage<Crane> {
         top + 0.141,
         0.126,
         0.577,
-        over ? (p.value > 0 ? 'happy' : 'sad') : 'ride',
+        over ? (p.value > 0 || p.charged ? 'happy' : 'sad') : 'ride',
         '',
         0.111 * Math.sign(p.dx),
         top + 0.158,
@@ -245,11 +277,17 @@ export class CraneView extends BeachStage<Crane> {
       this.hud.shared
         ? ''
         : release
-          ? 'トゲを手放そう！'
+          ? p.magnet
+            ? '手放そう！'
+            : s.inBand(this.focusSeat)
+              ? '今、手放そう！'
+              : '青い帯でトゲを手放そう'
           : s.frame < 124
             ? '宝箱34　宝石21　金貨13　トゲ −12'
-            : '',
-      release ? 'warn' : 'gold',
+            : p.magnet || p.charged
+              ? '次の１個は２倍！'
+              : '',
+      release ? (s.inBand(this.focusSeat) ? 'good' : 'warn') : 'gold',
       true,
     );
     this.hud.meter(
@@ -257,6 +295,8 @@ export class CraneView extends BeachStage<Crane> {
       p.h / hookRest,
       ['準備OK', '降下中', '巻上げ'][p.phase],
       release ? '#ff4428' : '#26ddef',
+      release ? s.bottom / hookRest : 0,
+      release ? s.top / hookRest : 0,
     );
   }
   protected override gauge(s: Crane, i: number) {

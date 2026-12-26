@@ -14,13 +14,33 @@ const painter = () => ({
   target: -1,
   look: 0,
   tint: -60,
+  captured: -100,
+  crossed: 0,
+  swings: 0,
 });
 export const turfWidth = 11,
   turfHeight = 7,
   spacing = 0.873;
 export const turfX = (j: number) => ((j % turfWidth) - 5) * spacing;
 export const turfZ = (j: number) => (Math.floor(j / turfWidth) - 3) * spacing;
-const field = () => ({ owner: -1, claim: -1, fresh: -1, conflict: false, priority: Infinity });
+const field = () => ({
+  owner: -1,
+  claim: -1,
+  fresh: -1,
+  conflict: false,
+  priority: Infinity,
+  flip: -1,
+  repainted: -100,
+});
+const size = turfWidth * turfHeight;
+const scans = Array.from({ length: size }, (_, j) => {
+  const x = j % turfWidth,
+    z = Math.floor(j / turfWidth);
+  const run = (step: number, n: number) => Array.from({ length: n }, (_, k) => j + step * (k + 1));
+  return [run(1, turfWidth - 1 - x), run(-1, x), run(turfWidth, turfHeight - 1 - z), run(-turfWidth, z)].filter(
+    (line) => line.length > 1,
+  );
+});
 /** Players paint or refresh their own tile while walking. A dash can displace another
  * color immediately. Resolve simultaneous claims together, before the income pulse. */
 export class Turf extends BeachGame {
@@ -44,6 +64,45 @@ export class Turf extends BeachGame {
   private index(x: number, z: number) {
     return Math.round(z / spacing + 3) * turfWidth + Math.round(x / spacing + 5);
   }
+  /** Resolve proposals in a separate pass. Neither a chain reaction nor seat
+   * order can make a just-flipped tile support another line this tick. */
+  line(i: number, j: number, mark = false) {
+    let n = 0;
+    for (const line of scans[j]) {
+      for (let k = 0; k < line.length; k++) {
+        const tile = this.tiles[line[k]];
+        if (tile.owner < 0 || tile.conflict) break;
+        if (tile.owner === i) {
+          n += k;
+          if (mark)
+            for (let m = 0; m < k; m++) {
+              const t = this.tiles[line[m]];
+              if (t.flip === -1) t.flip = i;
+              else if (t.flip !== i) t.flip = -2;
+            }
+          break;
+        }
+      }
+    }
+    return n;
+  }
+  opportunity(i: number) {
+    const p = this.crew[i];
+    let best = 0.13,
+      index = -1;
+    for (let j = 0; j < this.tiles.length; j++) {
+      const t = this.tiles[j];
+      if (t.owner === i || (t.owner >= 0 && this.frame - p.dash < this.cooldown)) continue;
+      const dist = Math.hypot(turfX(j) - p.x, turfZ(j) - p.z);
+      if (dist > 3.457) continue;
+      const score = this.line(i, j) / (1 + dist);
+      if (score > best) {
+        index = j;
+        best = score;
+      }
+    }
+    return index;
+  }
   protected computer(i: number, d: number) {
     const p = this.crew[i],
       ready = this.frame - p.dash >= this.cooldown;
@@ -66,8 +125,14 @@ export class Turf extends BeachGame {
             Math.abs(this.crew[k].x - turfX(j)) < 0.684 &&
             Math.abs(this.crew[k].z - turfZ(j)) < 0.684,
         );
+        const flank = owner === i || (!ready && owner >= 0) ? 0 : this.line(i, j);
         const near =
-          this.random(i) * [6.21, 3.28, 1.69, 0.733][d] + risk + dist - line * 0.348 + (crowded ? 0.74 * d : 0);
+          -Math.min(4, flank) * [0.193, 0.72, 0.991, 1.413][d] +
+          this.random(i) * [6.21, 3.28, 1.69, 0.733][d] +
+          risk +
+          dist -
+          line * 0.348 +
+          (crowded ? 0.74 * d : 0);
         if (near < best) {
           p.target = j;
           best = near;
@@ -86,6 +151,7 @@ export class Turf extends BeachGame {
     for (const t of this.tiles) {
       if (this.frame - t.fresh > this.life) t.owner = -1;
       t.claim = -1;
+      t.flip = -1;
       t.conflict = false;
       t.priority = Infinity;
     }
@@ -110,6 +176,8 @@ export class Turf extends BeachGame {
       if (p.trail.length > 14) p.trail.shift();
       const j = this.index(p.x, p.z),
         t = this.tiles[j];
+      // Parking cannot keep a tile fresh forever or earn an opening tile on its own.
+      if (!dash && Math.hypot(p.dx, p.dz) < 0.002) continue;
       const priority = Math.hypot(p.x - turfX(j), p.z - turfZ(j)) - (dash ? 2 : 0);
       if (t.owner >= 0 && t.owner !== i && !dash) continue;
       if (priority < t.priority - 1e-7) {
@@ -118,17 +186,36 @@ export class Turf extends BeachGame {
         t.conflict = false;
       } else if (Math.abs(priority - t.priority) <= 1e-7) t.conflict = true;
     }
+    const painted: number[] = [];
     for (const i of this.players) this.crew[i].tiles = 0;
-    for (const t of this.tiles) {
+    for (let index = 0; index < this.tiles.length; index++) {
+      const t = this.tiles[index];
       if (t.claim !== -1 && !t.conflict) {
         const p = this.crew[t.claim];
         if (t.owner !== t.claim) {
+          painted.push(index);
           if (t.owner >= 0) p.stolen++;
           if (this.frame - p.tint > 10) this.fx('recover', t.claim, p.x, p.z);
           p.tint = this.frame;
         }
         t.owner = t.claim;
         t.fresh = this.frame;
+      }
+    }
+    for (const j of painted) this.line(this.tiles[j].owner, j, true);
+    for (const t of this.tiles) {
+      if (t.flip >= 0 && t.flip !== t.owner && t.fresh !== this.frame) {
+        const p = this.crew[t.flip];
+        if (p.captured !== this.frame) {
+          p.captured = this.frame;
+          p.crossed = 0;
+          p.swings++;
+          this.fx('charge', t.flip, p.x, p.z);
+        }
+        p.crossed++;
+        p.stolen++;
+        t.owner = t.flip;
+        t.fresh = t.repainted = this.frame;
       }
       if (t.owner >= 0) this.crew[t.owner].tiles++;
     }

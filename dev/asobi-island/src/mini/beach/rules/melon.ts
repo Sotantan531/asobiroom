@@ -14,6 +14,9 @@ const walker = () => ({
   aimZ: 0,
   lag: 0,
   near: 0,
+  wait: false,
+  guided: false,
+  early: false,
 });
 
 /** Every player gets a private sand court. The visible fruit disappears before anyone can move.
@@ -24,6 +27,14 @@ export class Melon extends Attempts {
   readonly hide = 103;
   readonly until = 296;
   readonly contact = 10;
+  readonly trail = this.hide + 108;
+  readonly flash = 33;
+  /** The last two prints lead to a rough 28 cm square. A fresh decision
+   * must be made from the visible prints rather than the hidden target. */
+  footprint(i: number) {
+    const t = this.targets[i];
+    return { x: Math.round(t.x / 0.28) * 0.28, z: Math.round(t.z / 0.28) * 0.28 };
+  }
   get targets() {
     return this.layouts[this.round];
   }
@@ -51,16 +62,27 @@ export class Melon extends Attempts {
       p.aimX = clamp(mark.x + this.jitter(i) * error, -0.97, 0.97);
       p.aimZ = clamp(mark.z + this.jitter(i) * error * 1.21, -1.83, 2.48);
       p.lag = Math.round(9 + this.random(i) * 24 + (3 - d) * 7);
+      const behind = this.bank[i] + 23 < Math.max(...this.bank);
+      p.wait = !visible || this.random(i) < [0.27, 0.381, 0.29, 0.145][d] * (behind ? 0.61 : 1);
     }
     if (this.phase < this.hide + p.lag || p.strike >= 0) return pad();
+    if (!p.guided && this.phase >= this.trail + 12 + (3 - d) * 4) {
+      const clue = this.footprint(i);
+      const error = [0.58, 0.347, 0.209, 0.103][d];
+      p.aimX = clamp(clue.x + this.jitter(i) * error, -0.97, 0.97);
+      p.aimZ = clamp(clue.z + this.jitter(i) * error, -1.83, 2.48);
+      p.near = 0;
+      p.guided = true;
+    }
     const dx = p.aimX - p.x - p.vx * 0.064,
       dz = p.aimZ - p.z - p.vz * 0.064;
     if (Math.hypot(dx, dz) < 0.065) p.near++;
     else p.near = 0;
-    return pad(dx * 4.71, dz * 4.71, p.near > 4 || this.phase === this.until - 5);
+    return pad(dx * 4.71, dz * 4.71, (p.near > 3 && (!p.wait || p.guided)) || this.phase === this.until - 5);
   }
   protected play() {
     if (this.phase === this.hide) this.fx('guard', this.players[0], 0, 0);
+    if (this.phase === this.trail) this.fx('recover', this.players[0], 0, 0);
     for (const i of this.players) {
       const p = this.crew[i],
         input = this.pads[i];
@@ -90,7 +112,9 @@ export class Melon extends Attempts {
         const target = this.targets[i];
         p.error = Math.hypot(target.x - p.x, target.z - p.z);
         p.value = Math.max(0, Math.round(100 - Math.max(0, p.error - 0.064) * 82));
-        this.points(i, this.bank[i] + p.value, -p.error);
+        p.early = p.strike < this.trail && p.error < 0.359;
+        if (p.early) p.value += this.flash;
+        this.points(i, this.bank[i] + p.value, 1 / (1 + p.error));
         this.fx(p.error < 0.359 ? 'finish' : p.value ? 'block' : 'trip', i, target.x, target.z);
       }
     }

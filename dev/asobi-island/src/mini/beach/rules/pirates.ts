@@ -1,6 +1,16 @@
 import { BeachGame, clamp, DT, lanes, norm, pad, set4, stepToward } from './base';
 type XZ = { x: number; z: number };
-export type Shell = { player: number; src: XZ; dst: XZ; fired: number; land: number; victim: number };
+export type Shell = {
+  player: number;
+  src: XZ;
+  dst: XZ;
+  fired: number;
+  land: number;
+  victim: number;
+  charged: boolean;
+  parried: boolean;
+  radius: number;
+};
 const skiff = () => ({
   x: 0,
   z: 0,
@@ -8,6 +18,13 @@ const skiff = () => ({
   vz: 0,
   yaw: 0,
   shot: -230,
+  charging: -1,
+  riposte: false,
+  counters: 0,
+  guarded: -230,
+  trigger: 0,
+  reacted: -1,
+  counterAt: -1,
   boost: -230,
   crash: -230,
   respawn: -240,
@@ -43,11 +60,15 @@ export class Pirates extends BeachGame {
     { x: 2.83, z: -1.128, r: 0.365 },
   ];
   readonly shots: Shell[] = [];
-  readonly reload = 79;
+  readonly reload = 57;
+  readonly gold = 17;
+  readonly fuse = 44;
+  readonly guard = 15;
   readonly dash = 127;
   readonly sink = 94;
   readonly invulnerable = 65;
-  readonly blast = 0.974;
+  readonly blast = 1.164;
+  readonly glancing = 0.534;
   constructor(seed: number, active?: readonly number[]) {
     super(6, seed, active, 32);
     const order = lanes(seed ^ 38471, [...this.players]);
@@ -64,6 +85,28 @@ export class Pirates extends BeachGame {
   vulnerable(i: number) {
     return this.afloat(i) && this.frame - this.crew[i].respawn >= this.invulnerable;
   }
+  charge(i: number) {
+    const p = this.crew[i];
+    return p.charging < 0 ? 0 : this.frame - p.charging;
+  }
+  powered(i: number) {
+    const p = this.crew[i];
+    return p.riposte || (this.charge(i) >= this.gold && this.charge(i) <= this.fuse);
+  }
+  // Use publicly painted splash circles and the skiff's current trajectory.
+  // No opponent steering or future target is inspected by the CPU.
+  threat(i: number, frames = 32) {
+    const p = this.crew[i];
+    let soon: Shell | undefined;
+    for (const s of this.shots) {
+      const left = s.land - this.frame;
+      if (s.player === i || left <= 0 || left > frames || (soon && s.land >= soon.land)) continue;
+      const q = { x: p.x + p.vx * left * DT, z: p.z + p.vz * left * DT };
+      box(q);
+      if (Math.min(dist(p, s.dst), dist(q, s.dst)) < s.radius + 0.28) soon = s;
+    }
+    return soon;
+  }
   aim(i: number) {
     const p = this.crew[i];
     let d = Infinity,
@@ -78,10 +121,17 @@ export class Pirates extends BeachGame {
     }
     if (enemy < 0) return null;
     const e = this.crew[enemy];
-    const ticks = 29 + Math.round(d * 3.47);
-    const lead = (0.61 * ticks) / 60;
-    const drift = Math.hypot(p.vx, p.vz) * 0.055;
+    const strong = this.powered(i);
+    const ticks = (strong ? 24 : 32) + Math.round(d * 3.47);
+    const lead = ((strong ? 0.92 : 0.56) * ticks) / 60;
+    // Shells inherit a slice of the skiff's momentum. Easing off the
+    // helm before releasing makes the targeting reticle settle. A guard
+    // counter stabilizes the next shot even while the boat is dashing.
+    const drift = p.riposte ? 0 : strong ? 0.59 : 0.25;
     const dst = { x: e.x + e.vx * lead + p.vx * drift, z: e.z + e.vz * lead + p.vz * drift };
+    // Heavy cannonballs limit overshoot at the edge. Skiffs must turn or
+    // shield instead of leaning against the border to avoid every shot.
+    if (strong) box(dst);
     return { dst, enemy, d, ticks };
   }
   protected computer(i: number, d: number) {
@@ -108,28 +158,43 @@ export class Pirates extends BeachGame {
       if (Math.abs(p.z) > 2.225) p.az -= Math.sign(p.z) * 0.89;
       p.ax += this.jitter(i) * 0.31;
       p.az += this.jitter(i) * 0.31;
-      for (const s of this.shots) {
-        if (s.player === i || s.land <= this.frame || s.land - this.frame > 35) continue;
-        const predicted = { x: p.x + p.vx * 0.31, z: p.z + p.vz * 0.31 };
-        if (dist(predicted, s.dst) > 1.47 || this.random(i) > [0.11, 0.29, 0.55, 0.81][d]) continue;
-        const dx = predicted.x - s.dst.x,
-          dz = predicted.z - s.dst.z;
-        p.ax = Math.abs(dx) > 0.13 ? Math.sign(dx) : p.orbital;
-        p.az = Math.abs(dz) > 0.12 ? Math.sign(dz) : -p.orbital;
+    }
+    const danger = this.threat(i);
+    if (danger && danger.fired !== p.reacted && this.frame - p.boost >= this.dash) {
+      p.reacted = danger.fired;
+      p.counterAt =
+        this.random(i) < [0.13, 0.41, 0.65, 0.82][d]
+          ? danger.land - Math.round([19, 14, 10, 8][d] + this.jitter(i) * [12, 9, 7, 5][d])
+          : -1;
+    }
+    if (p.counterAt >= 0 && this.frame >= p.counterAt) {
+      boost = !!danger;
+      p.counterAt = -1;
+      if (boost && danger) {
+        p.ax = Math.sign(p.x - danger.dst.x) || p.orbital;
+        p.az = Math.sign(p.z - danger.dst.z) || -p.orbital;
         if (Math.abs(p.x) > 4.31 && p.ax * p.x > 0) p.ax *= -1;
         if (Math.abs(p.z) > 2.19 && p.az * p.z > 0) p.az *= -1;
-        boost = true;
-        p.dodge = this.frame + 18;
+        p.dodge = this.frame + 14;
         p.change = Math.max(p.change, p.dodge);
-        break;
       }
     }
     const fire =
       !!aim && this.frame >= p.shootAt && this.frame - p.shot >= this.reload && this.frame >= p.dodge;
-    if (fire)
-      p.shootAt =
-        this.frame + this.reload + Math.round([63, 32, 16, 6][d] * this.random(i) + [32, 16, 6, 0][d]);
-    return pad(p.ax, p.az, fire, boost);
+    if (p.charging < 0 && fire) {
+      const learn = this.random(i) < [0.27, 0.67, 0.84, 0.96][d];
+      p.trigger = this.frame + (p.riposte ? 3 : learn ? Math.round(24 + this.jitter(i) * [14, 8, 7, 6][d]) : 5);
+      p.shootAt = p.trigger + this.reload + Math.round([33, 17, 11, 6][d] * this.random(i) + [14, 6, 2, 0][d]);
+    }
+    const coast =
+      !p.riposte &&
+      !boost &&
+      this.frame >= p.dodge &&
+      p.charging >= 0 &&
+      p.trigger - p.charging >= this.gold &&
+      p.trigger - this.frame <= [2, 6, 8, 9][d] &&
+      (!danger || danger.land - this.frame > 14 || p.counterAt >= 0);
+    return pad(coast ? 0 : p.ax, coast ? 0 : p.az, p.charging < 0 ? fire : this.frame < p.trigger, boost);
   }
   private respawnAt(i: number) {
     let best = -1,
@@ -219,10 +284,21 @@ export class Pirates extends BeachGame {
     for (const i of this.players) {
       const p = this.crew[i],
         input = this.pads[i];
-      if (!this.afloat(i) || this.frame - p.crash < 12 || !input.a || this.frame - p.shot < this.reload)
+      if (!this.afloat(i) || this.frame - p.crash < 12 || this.frame - p.shot < this.reload) {
+        p.charging = -1;
         continue;
+      }
+      if (input.a) {
+        if (p.charging < 0) p.charging = this.frame;
+        if (this.charge(i) === this.gold && !p.riposte) this.fx('charge', i, p.x, p.z);
+        continue;
+      }
+      if (p.charging < 0) continue;
+      const charged = this.powered(i);
       const aim = this.aim(i);
+      p.charging = -1;
       if (!aim) continue;
+      p.riposte = false;
       p.shot = this.frame;
       this.shots.push({
         player: i,
@@ -231,6 +307,9 @@ export class Pirates extends BeachGame {
         fired: this.frame,
         land: this.frame + aim.ticks,
         victim: -1,
+        charged,
+        parried: false,
+        radius: charged ? this.blast : this.glancing,
       });
       this.fx('push', i, p.x, p.z);
     }
@@ -239,7 +318,7 @@ export class Pirates extends BeachGame {
       source = set4(() => -1);
     for (const s of this.shots)
       if (s.land === this.frame) {
-        let reach = this.blast;
+        let reach = s.radius;
         for (const i of this.players)
           if (i !== s.player && this.vulnerable(i)) {
             const d = dist(this.crew[i], s.dst);
@@ -254,8 +333,19 @@ export class Pirates extends BeachGame {
         }
         const p = this.crew[s.player],
           v = this.crew[s.victim];
+        if (this.frame - v.boost <= this.guard) {
+          s.parried = true;
+          v.riposte = true;
+          v.guarded = this.frame;
+          // A last-moment block relights the fuse for a quick counter shot.
+          v.shot = Math.min(v.shot, this.frame - this.reload);
+          v.shootAt = this.frame + 6;
+          v.counters++;
+          this.fx('guard', s.victim, v.x, v.z);
+          continue;
+        }
         p.hits++;
-        p.points += 10;
+        p.points += s.charged ? 10 + Math.round(4 * (1 - reach / s.radius)) : 6;
         damage[s.victim]++;
         if (source[s.victim] < 0 || this.initiative[s.player] < this.initiative[source[s.victim]])
           source[s.victim] = s.player;
@@ -274,6 +364,8 @@ export class Pirates extends BeachGame {
           scorer.sinks++;
           scorer.points += 20;
           p.under = this.frame;
+          p.riposte = false;
+          p.charging = -1;
           this.fx('splash', i, p.x, p.z);
         }
       }

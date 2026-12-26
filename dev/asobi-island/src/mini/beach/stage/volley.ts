@@ -113,6 +113,20 @@ function sideline(b: Batch, tint: number, trim: number) {
 export class VolleyView extends BeachStage<Volley> {
   private readonly lanes = set4((i) => this.part((b) => sideline(b, paint[i], dark[i])));
   private readonly balls = set4((i) => this.part((b) => beachBall(b, paint[i])));
+  private readonly targets = [0xffc41b, 0xf93621].map((c, k) =>
+    this.repeats(
+      4,
+      (b) => {
+        b.ring(v(), 0.329, 0.057, c, Skin.Melt, 24, axisZ);
+        b.ring(v(), 0.277, 0.023, cream, Skin.Melt, 24, axisZ);
+        b.seal(v(0, 0, 0.006), 0.194, 5, axisX, axisY, c);
+        if (k)
+          for (const side of [-1, 1])
+            b.rod(v(0.115 * side, -0.459, 0), v(0, -0.376, 0), 0.033, cream, Skin.Melt, 6);
+      },
+      false,
+    ),
+  );
   private readonly dropzone = this.repeats(
     4,
     (b) => {
@@ -158,6 +172,7 @@ export class VolleyView extends BeachStage<Volley> {
       37.147,
     );
     this.dropzone.clear();
+    for (const t of this.targets) t.clear();
     this.step.clear();
     this.arc.clear();
     for (const i of seats) {
@@ -173,6 +188,19 @@ export class VolleyView extends BeachStage<Volley> {
       const missed = s.frame - p.drop < 37,
         win = s.frame - p.last < 17,
         strike = s.frame - p.swing <= 10;
+      const goal = s.goal(i);
+      const bonus = s.frame - p.through < 27;
+      if (bonus) {
+        const prev = s.aimAt(p.series - 1);
+        this.glitter(center + prev.x, prev.y, 0.14, s.time, 0.674);
+      }
+      if (!missed)
+        this.targets[Number(goal.high)].add(
+          center + goal.x,
+          goal.y,
+          -0.119,
+          0.911 + 0.062 * Math.sin(s.time * 8.26),
+        );
       const jumping = p.height > 0.018,
         run = Math.abs(p.vx) > 0.018;
       const actor = this.actor(
@@ -191,7 +219,7 @@ export class VolleyView extends BeachStage<Volley> {
       else if (jumping) actor.hero.pose('jump', (s.frame - p.jump) / 71);
       // Keep the player badge off the ball trajectory.
       const tag = v(center, 0.071, 1.154).project(this.camera);
-      const result = missed ? 'もう一度！' : win ? '+' + p.bonus : p.combo + '連続';
+      const result = missed ? 'もう一度！' : bonus ? '★ +' + p.gift : win ? '+' + p.bonus : p.combo + '連続';
       if (!this.hud.shared)
         this.hud.seat(i, result, (tag.x + 1) * 50, clamp((1 - tag.y) * 50 + 1.752, 59, 81.07));
       else if (s.players.length !== this.labels.local.length || !this.labels.local.includes(i))
@@ -229,25 +257,25 @@ export class VolleyView extends BeachStage<Volley> {
     }
     const p = s.crew[this.focusSeat];
     const good = s.frame - p.swing >= 19;
+
+    const goal = s.goal(this.focusSeat);
+    const tip = goal.x < 0 ? '◀ 左＋打つ' : '右＋打つ ▶';
     this.hud.meter(
       'レシーブ',
       clamp((s.frame - p.swing) / 19),
-      good ? 'OK' : '準備中',
+      !good ? '準備中' : p.launch ? 'OK' : (goal.high ? '赤は跳ぶ！ ' : '') + tip,
       good ? '#30ee64' : '#ffb437',
     );
-    this.hud.note(
-      this.hud.shared
-        ? ''
-        : s.frame < 81
-          ? '星印へ移動！ 落ちてきたら打とう'
-          : !this.hud.shared && s.frame - p.last < 29 && p.bonus >= 20
-            ? 'ジャンプ成功！'
-            : '',
-      'gold',
-      false,
-    );
+    if (!this.hud.shared) this.hud.note('', 'gold');
+    else this.hud.note(s.frame < 151 ? '星の方向＋打つ！ 赤はジャンプ' : '', 'gold', true);
   }
   protected override gauge(s: Volley, i: number) {
-    return s.scores[i] + '点　' + s.crew[i].combo + '連続';
+    const p = s.crew[i],
+      goal = s.goal(i);
+    return (
+      s.scores[i] +
+      '点　' +
+      (s.frame - p.through < 23 ? '★ +' + p.gift : (goal.high ? '赤' : '') + (goal.x < 0 ? '◀ 左' : '右 ▶'))
+    );
   }
 }

@@ -1,5 +1,5 @@
 import { BeachGame, DT, pad, set4 } from './base';
-export type Breaker = { at: number; h: number; speed: number };
+export type Breaker = { at: number; h: number; speed: number; pair?: 1 | 2 };
 const rider = () => ({
   height: 0,
   vy: 0,
@@ -15,6 +15,10 @@ const rider = () => ({
   hold: 0,
   last: -81,
   bonus: 0,
+  push: 0,
+  rebound: false,
+  doubles: 0,
+  doubleAt: -99,
 });
 /** A short tap gives a shallow hop. Keep A down through the launch for the highest swells.
  * The collision uses the same moving crest and height displayed by the water vertex shader. */
@@ -30,7 +34,14 @@ export class Tide extends BeachGame {
     for (let at = 141; at < 1642; at += Math.round(116 - at * 0.023 + this.world() * 33)) {
       const grade = at < 409 ? 0 : this.world();
       const h = grade < 0.33 ? 0.647 : grade < 0.71 ? 0.968 : 1.326;
-      this.waves.push({ at, h, speed: 0.107 + this.world() * 0.032 + at * 0.000013 });
+      const speed = 0.107 + this.world() * 0.032 + at * 0.000013;
+      // Long swells fit a sustained press. Paired crests call for one quick
+      // launch, then a full one. The gap leaves room to recover from a splash.
+      if (at > 400 && at < 1583 && this.waves.length % 4 === 3) {
+        this.waves.push({ at, h: 0.647, speed, pair: 1 });
+        at += 54 + Math.floor(this.world() * 4);
+        this.waves.push({ at, h: 1.326, speed, pair: 2 });
+      } else this.waves.push({ at, h, speed });
     }
   }
   protected computer(i: number, d: number) {
@@ -46,6 +57,10 @@ export class Tide extends BeachGame {
             ? 4
             : 26
           : Math.round(3 + this.random(i) * 14);
+      if (wave.pair === 1 && this.random(i) < [0.21, 0.49, 0.72, 0.96][d]) {
+        p.hold = 2 + Math.floor(this.random(i) * 4);
+        p.timing = wave.at - Math.round(21 + this.jitter(i) * [17, 13, 9, 5][d]);
+      }
     }
     return pad(0, 0, this.frame >= p.timing && this.frame - p.timing <= p.hold);
   }
@@ -58,10 +73,12 @@ export class Tide extends BeachGame {
       if (!p.height && button.tap && this.frame - p.land > 5 && this.frame - p.miss > 26) {
         p.start = this.frame;
         p.vy = 6.471;
+        p.push = 0;
         this.fx('jump', i, this.spots[i], 0);
       }
       if (p.height || p.vy > 0) {
         const lifting = button.a && this.frame - p.start < 14 && p.vy > 0;
+        if (lifting) p.push++;
         p.vy -= DT * (lifting ? 11.786 : 19.614);
         p.height = Math.max(0, p.height + DT * p.vy);
         if (!p.height) {
@@ -78,10 +95,18 @@ export class Tide extends BeachGame {
           p.clears++;
           p.chain++;
           p.bonus = 10 + Math.min(4, p.chain - 1) + (perfect ? 5 : 0);
+          const double = wave.pair === 2 && p.rebound && p.push >= 11;
+          p.rebound = wave.pair === 1 && p.push <= 8;
+          if (double) {
+            p.doubles++;
+            p.bonus += 16;
+            p.doubleAt = this.frame;
+          }
           p.points += p.bonus;
-          this.fx(perfect ? 'boost' : 'coin', i, this.spots[i], 0);
+          this.fx(double || perfect ? 'boost' : 'coin', i, this.spots[i], 0);
         } else {
           p.chain = 0;
+          p.rebound = false;
           p.bonus = 0;
           p.miss = this.frame;
           p.height = 0;

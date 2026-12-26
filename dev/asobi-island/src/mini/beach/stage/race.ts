@@ -38,6 +38,17 @@ export class JetView extends BeachStage<Jet> {
     }
   });
   private readonly gate = this.part(startGate);
+  private readonly speedTrap = this.part((b) => {
+    for (let x = -4.5; x < 4.65; x += 0.45) {
+      b.rod(v(x - 0.18, 0.118, 0), v(x + 0.18, 0.118, 0), 0.082, brass, Skin.Cloth, 8);
+      b.rod(v(x + 0.08, 0.118, 0), v(x + 0.154, 0.118, 0), 0.085, cream, Skin.Cloth, 8);
+    }
+    for (const x of [-4.88, 4.88]) {
+      post(b, v(x, -0.28, 0), 1.57, 0.089);
+      b.seal(v(x, 1.56, 0), 0.365, 5);
+      b.ring(v(x, 0.21, 0), 0.283, 0.081, brass, Skin.Plain);
+    }
+  }, false);
   constructor(ctx: MiniContext) {
     super(ctx, 1, 'river');
   }
@@ -48,6 +59,8 @@ export class JetView extends BeachStage<Jet> {
     this.sea.flow(s.time, lead * 0.38, 0.62);
     this.sea.edge(lip);
     this.marks.position.set(0, 0, lip - 0.106);
+    this.speedTrap.visible = s.round > 0;
+    this.speedTrap.position.set(0, 0.018 * Math.sin(3 * s.time), s.gateAt * 0.273 - cameraOffset);
     this.gate.position.set(0, 0, -cameraOffset - 1.486);
     this.frameView(9.56, 3.77, 0.674, -0.03, 0.09 - 0.186 * smooth(lead / s.limit), 38.1);
     for (let k = 0; k < 64; k++) {
@@ -83,10 +96,16 @@ export class JetView extends BeachStage<Jet> {
         : p.drop >= 0
           ? '落下！'
           : p.stopped >= 0
-            ? Math.round(g * 100) + ' cm'
-            : p.braking
-              ? '制動中'
-              : '';
+            ? p.earned
+              ? '+' + p.earned + ' cm'
+              : Math.round(g * 100) + ' cm'
+            : p.earned
+              ? '通過！'
+              : g < 4.35 && !p.braking
+                ? 'ブレーキ！'
+                : p.braking
+                  ? '制動中'
+                  : '';
       const a = this.actor(
         s,
         i,
@@ -109,39 +128,50 @@ export class JetView extends BeachStage<Jet> {
       } else {
         this.wake(x, 0.066, z - 0.06, s.time, p.speed / 12, 1.023);
         this.sea.contact(i, x + 0.08, z - 0.04, 0.941, 1.41);
+        if (p.earned && s.phase - p.gate < 48) this.glitter(x, 0.41, z + 0.42, s.time, 1.28);
       }
     }
     const me = s.craft[this.focusSeat],
       gap = s.gap(this.focusSeat);
+    const target = '金の線を ' + s.required + ' km/h で通過　+' + s.reward + ' cm';
     const stopped = me.stopped >= 0,
       brake = !stopped && !me.braking && me.speed > 3 && gap < 4.35;
     this.hud.note(
       this.hud.shared
-        ? s.phase < 83
-          ? '加速を長押し'
+        ? s.phase < 166
+          ? s.round
+            ? target
+            : '加速を長押し'
           : ''
         : stopped
           ? me.late
             ? '時間切れ！'
             : me.drop >= 0
               ? 'ストップ失敗…'
-              : gap < 1
-                ? 'ぴたっ！'
-                : '停止！'
+              : me.earned
+                ? '停止成功　+' + me.earned + ' cm'
+                : gap < 1
+                  ? 'ぴたっ！'
+                  : '停止！'
           : brake
             ? '今だ！ ブレーキ'
-            : me.braking
-              ? 'ブレーキ中'
-              : me.started
-                ? ''
-                : '加速を長押し',
+            : s.round && me.gate < 0
+              ? target
+              : me.braking
+                ? 'ブレーキ中'
+                : me.started
+                  ? ''
+                  : '加速を長押し',
       stopped ? (me.drop < 0 && !me.late ? 'good' : 'warn') : brake ? 'warn' : 'gold',
+      !this.hud.shared && lead / s.limit < 0.704,
     );
     this.hud.meter(
       '速度',
       me.speed / 17.1,
       Math.round(me.speed * 3.6) + ' km/h',
       brake ? '#ff7338' : '#38ecf7',
+      s.round ? s.required / (3.6 * 17.1) : 0,
+      s.round ? 1 : 0,
     );
   }
   protected override gauge(s: Jet, i: number) {
@@ -197,6 +227,9 @@ export class FlagsView extends BeachStage<Flags> {
       const x = s.spots[i] * 2.642 * (1 - 0.331 * r),
         z = -3.1 + 5.53 * r;
       const standing = p.ready >= 0;
+      const primed = p.draft >= s.readyDraft;
+      const near = p.distance + s.diveReach(i) >= s.finish && p.dive < 0;
+      if (primed || (p.slingshot && p.miss === -1 && p.grab === -1)) this.glitter(x, 0.03, z, s.time, 0.94);
       const dive = p.dive >= 0;
       const local = dive ? (s.phase - p.dive) / 60 : standing ? (s.phase - p.ready) / 60 : 0.58;
       const action =
@@ -234,13 +267,21 @@ export class FlagsView extends BeachStage<Flags> {
         standing && (!dive || p.grab >= 0) ? 1.946 : 1.24,
         p.grab >= 0
           ? s.winner === i
-            ? '旗ゲット！'
-            : '到着'
+            ? '旗！ +' + (s.scores[i] - s.bank[i])
+            : '到着 +' + (s.scores[i] - s.bank[i])
           : p.miss >= 0
             ? '惜しい！'
-            : p.penalty > 0 && s.phase - s.whistle < p.penalty
-              ? '早い！'
-              : '',
+            : near
+              ? primed
+                ? '大ダイブ！'
+                : '飛べ！'
+              : primed
+                ? '追い風！'
+                : p.draft
+                  ? '風 ' + p.draft + '/' + s.readyDraft
+                  : p.penalty > 0 && s.phase - s.whistle < p.penalty
+                    ? '早い！'
+                    : '',
       );
       if (p.speed > 1)
         for (let k = 0; k < 15; k++) {
@@ -262,19 +303,25 @@ export class FlagsView extends BeachStage<Flags> {
       }
     }
     const me = s.crew[this.focusSeat],
-      close = me.distance > s.finish - 2.42;
+      close = me.distance + s.diveReach(this.focusSeat) >= s.finish;
     const early = s.phase < s.whistle + me.penalty && me.penalty > 0;
     const notice = early
       ? 'フライング！'
       : !s.gun
         ? 'よーい…'
-        : s.winner >= 0
+        : s.winner >= 0 && (this.hud.shared || me.grab >= 0)
           ? s.winner + 1 + 'P が旗をゲット！'
           : me.ready < 0
             ? '合図！ 起きよう'
             : close
-              ? 'ダイブ！'
-              : '左右を交互に';
+              ? me.draft >= s.readyDraft
+                ? '追い風で大ダイブ！'
+                : 'ダイブ！'
+              : me.draft >= s.readyDraft
+                ? '追い風！ 遠くから飛べるよ'
+                : me.draft
+                  ? '後ろで左右交互に走ろう'
+                  : '左右を交互に';
     this.hud.note(
       this.hud.shared && s.gun && s.winner < 0
         ? s.phase < s.whistle + 51
@@ -282,13 +329,16 @@ export class FlagsView extends BeachStage<Flags> {
           : '左右交互、最後にダイブ！'
         : notice,
       early ? 'warn' : !s.gun ? '' : s.winner >= 0 ? 'gold' : 'good',
+      !this.hud.shared && progress < 0.68,
     );
     this.hud.meter(
-      '残り',
-      me.distance / s.finish,
-      Math.max(0, s.finish - me.distance).toFixed(1) + ' m',
+      me.grab >= 0 ? '速さ' : '残り',
+      me.grab >= 0 ? 1 : me.distance / s.finish,
+      me.grab >= 0
+        ? '+' + s.speedBonus(this.focusSeat) + '点'
+        : Math.max(0, s.finish - me.distance).toFixed(1) + ' m',
       '#75e757',
-      0.867,
+      1 - s.diveReach(this.focusSeat) / s.finish,
       1,
     );
   }
@@ -302,7 +352,7 @@ export class FlagsView extends BeachStage<Flags> {
           ? 'よーい'
           : p.ready < 0
             ? '起きよう！'
-            : p.distance > s.finish - 2.42
+            : p.distance + s.diveReach(i) >= s.finish
               ? 'ダイブ！'
               : (s.finish - p.distance).toFixed(1) + ' m';
   }
@@ -333,7 +383,26 @@ export class SharkView extends BeachStage<Shark> {
       const x = s.spots[i] * 2.216;
       const height = s.height(i),
         stunned = s.frame - p.damage < 23;
-      const z = 0.837 + 0.105 * Math.sin(s.time * 1.49 + i);
+      const burstAge = (s.frame - p.riding) / 60;
+      const z = 0.837 + 0.105 * Math.sin(s.time * 1.49 + i) + clamp(1 - burstAge / 0.69) * 0.478;
+      if (p.current >= 0 || burstAge < 0.57) {
+        const color = s.riding(i) ? 0x6bff61 : burstAge < 0.57 ? brass : 0x3be9ff;
+        for (let k = 0; k < 24; k++) {
+          const age = (s.time * 1.76 + k * 0.631) % 1;
+          const size = 0.13 + 0.11 * Math.cos(k);
+          this.spray.add(
+            x + (k % 2 ? -1 : 1) * (0.26 + 0.54 * age),
+            0.17 + 0.13 * Math.sin(k),
+            z + 0.73 - age * 1.68,
+            size,
+            size * 1.98,
+            color,
+            0.976 * (1 - age),
+            1,
+            0,
+          );
+        }
+      }
       m.position.set(
         x - 0.173 + 0.159 * Math.sin(s.time * 2.87 + i),
         0.105 + 0.049 * Math.sin(s.time * 3.95 + i),
@@ -360,7 +429,19 @@ export class SharkView extends BeachStage<Shark> {
       actor.label(
         this.labels,
         Math.max(height > 0.15 ? 1.82 : 1.41, 1.937 - height),
-        p.dive > 0.6 ? '潜水中' : s.frame - p.damage < 35 ? 'ヒット！' : p.chain >= 3 ? p.chain + '連続' : '',
+        burstAge < 0.59
+          ? '海流 +12'
+          : s.riding(i)
+            ? '放す！'
+            : p.current >= 0
+              ? '潜って！'
+              : p.dive > 0.6
+                ? '潜水中'
+                : s.frame - p.damage < 35
+                  ? 'ヒット！'
+                  : p.chain >= 3
+                    ? p.chain + '連続'
+                    : '',
       );
       this.wake(x, 0.079, z - 0.178, s.time, height > 0.38 ? 0.14 : 0.94, 0.558);
       if (next) {
@@ -383,15 +464,20 @@ export class SharkView extends BeachStage<Shark> {
     }
     const f = s.crew[this.focusSeat];
     const hint = event && event.at - s.frame > 7 && event.at - s.frame < 60;
+    const ride = !this.hud.shared && f.current >= 0;
     this.hud.note(
-      hint
-        ? event.kind === 'tube'
-          ? '浮き輪！ 潜ろう'
-          : event.kind === 'reef'
-            ? 'サンゴ礁！ ジャンプ'
-            : 'サメだ！ ジャンプ'
-        : '',
-      event?.kind === 'tube' ? 'cold' : 'warn',
+      ride
+        ? s.riding(this.focusSeat)
+          ? '今だ！ 潜るを放そう'
+          : '緑まで潜ろう'
+        : hint
+          ? event.kind === 'tube'
+            ? '浮き輪！ 潜ろう'
+            : event.kind === 'reef'
+              ? 'サンゴ礁！ ジャンプ'
+              : 'サメだ！ ジャンプ'
+          : '',
+      ride ? (s.riding(this.focusSeat) ? 'good' : 'cold') : event?.kind === 'tube' ? 'cold' : 'warn',
     );
     this.hud.meter('空気', f.air, Math.round(f.air * 100) + '%', f.air < 0.25 ? '#ff8031' : '#12dce9');
   }

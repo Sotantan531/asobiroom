@@ -107,13 +107,15 @@ const trackCss = `
 .drum-ribbon i[hidden]{display:none}
 .drum-ribbon i[data-mask="1"]{background:linear-gradient(#2fcbff,#009dfe 48%,#0066ef 53%,#008ef4)}
 .drum-ribbon i[data-mask="3"]{background:linear-gradient(90deg,#ee3022 0 49%,#fff9db 49% 51%,#0089ff 51%)}
+.drum-ribbon i[data-echo=true]{height:73%;font-size:2.94vmin;box-shadow:0 0 .72vmin #ffae0f,0 0 0 .49vmin #ffdf26,inset 0 0 0 .23vmin white}
+.drum-ribbon i[data-echo=true]:after{content:'★';font-size:2.94vmin;color:#fff43d;position:absolute;right:-21%;top:-26%;text-shadow:0 0 .08em #5d1700,0 .08em .07em #8d4e00}
 .drum-ribbon span{left:14%;height:106%;background:#672d0826;box-shadow:0 0 0 .44vmin #ffd127,0 0 1vmin .55vmin #ffdc37a8,inset 0 0 0 .42vmin white}
 .drum-ribbon[data-hot=true] span{background:#fff291c9;box-shadow:0 0 0 .44vmin #fffead,0 0 2.2vmin 1.01vmin #ffd13d,inset 0 0 0 .42vmin white}
 @media(aspect-ratio<6/5){.drum-ribbon{width:88%;left:6%;top:21%;height:6%}}
 `;
 export class DrumsView extends BeachStage<Drums> {
   private readonly ribbon = document.createElement('div');
-  private readonly chips = Array.from({ length: 8 }, () => document.createElement('i'));
+  private readonly chips = Array.from({ length: 12 }, () => document.createElement('i'));
   private readonly drums = [red, blue].map((color) => this.repeats(4, (b) => djembe(b, color)));
   private readonly podium = set4((i) =>
     this.part((b) => {
@@ -146,16 +148,23 @@ export class DrumsView extends BeachStage<Drums> {
     for (const drum of this.drums) drum.clear();
     let cursor = 0,
       hot = false;
-    for (const note of s.notes) {
-      const f = note.at - s.frame;
-      if (f < -13 || f > 148 || cursor >= this.chips.length) continue;
+    let response = 0;
+    const paintNote = (at: number, mask: number, echo = false) => {
+      const f = at - s.frame;
+      if (f < -13 || f > 148 || cursor >= this.chips.length) return;
       const chip = this.chips[cursor++];
       chip.hidden = false;
       chip.style.left = 14 + f * 0.54 + '%';
-      chip.dataset.mask = String(note.mask);
+      chip.dataset.mask = String(mask);
+      chip.dataset.echo = String(echo);
       chip.style.opacity = String(clamp((148 - f) * 0.12) * clamp((13 + f) * 0.147));
-      chip.textContent = note.mask === 1 ? '右' : note.mask === 2 ? '左' : '両';
+      chip.textContent = mask === 1 ? '右' : mask === 2 ? '左' : '両';
       hot ||= Math.abs(f) < 6;
+      if (echo && f >= -s.optional && f < 52) response = mask;
+    };
+    for (const note of s.notes) {
+      paintNote(note.at, note.mask);
+      if (note.echo) paintNote(note.echo, 3 - note.mask, true);
     }
     while (cursor < this.chips.length) this.chips[cursor++].hidden = true;
     this.ribbon.dataset.hot = String(hot);
@@ -206,11 +215,29 @@ export class DrumsView extends BeachStage<Drums> {
         baton.quaternion.setFromUnitVectors(axisY, dir.normalize());
         if (t < 25) this.spray.burst(v(dx, 0.994, z), t / 60, 0.524);
       }
-      if (p.combo >= 4 && elapsed < 12) this.glitter(x, 1.27, -0.311, s.time, 0.811);
+      if (s.frame - p.encore < 16) this.glitter(x, 0.896, 0.108, s.time, 1.168);
+      else if (p.combo >= 4 && elapsed < 12) this.glitter(x, 1.27, -0.311, s.time, 0.811);
     }
     const focused = s.crew[this.focusSeat];
     this.hud.meter('コンボ', Math.min(1, focused.combo / 20), focused.combo + '回', '#ffcc1c');
-    this.hud.note(s.frame < 90 ? '赤は左、青は右！' : s.frame > 1618 ? 'ラスト！' : '', 'gold', true);
+    const recover = !this.hud.shared && focused.lost && Math.abs(s.frame - focused.echoAt) < 17;
+    this.hud.note(
+      s.frame < 90
+        ? '赤は左、青は右！'
+        : response
+          ? recover
+            ? '★でコンボ復活！'
+            : '★はおまけ！ +' + s.follow + '点'
+          : s.frame > 1618
+            ? 'ラスト！'
+            : '',
+      'gold',
+      true,
+    );
+  }
+  protected override gauge(s: Drums, i: number) {
+    const p = s.crew[i];
+    return s.scores[i] + '点　' + (s.frame - p.encore < 21 ? '★ +' + s.follow : p.combo + '連続');
   }
   override dispose() {
     this.ribbon.remove();

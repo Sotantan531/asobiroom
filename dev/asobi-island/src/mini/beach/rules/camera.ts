@@ -7,14 +7,20 @@ export interface Gull {
   wave: number;
   phase: number;
   gold: boolean;
+  family?: number;
+  wing?: number;
 }
 export const flying = (g: Gull, f: number) => f >= g.at && f <= g.at + g.life;
 /** Flight is evaluated analytically so the photo sample and on-screen beak always coincide. */
 export function birdAt(g: Gull, f: number) {
   const u = (f - g.at) / g.life;
+  const wing = g.wing ?? 0;
+  // White-winged pairs close ranks near mid-flight. Aligning the common
+  // midpoint matters more than centring one beak in the zoom lens.
+  const spread = 0.373 + 0.44 * Math.abs(Math.cos(u * Math.PI));
   return {
-    x: g.from * (5.96 - 11.92 * u),
-    y: g.base + g.wave * Math.sin(g.phase + u * 7.63) + 0.131 * Math.sin(u * 16.3),
+    x: g.from * (5.96 - 11.92 * u) + wing * spread,
+    y: g.base + g.wave * Math.sin(g.phase + u * 7.63) + 0.131 * Math.sin(u * 16.3) + wing * 0.237,
   };
 }
 const photographer = () => ({
@@ -35,10 +41,16 @@ const photographer = () => ({
   aim: false,
   shoot: false,
   near: false,
+  pairs: 0,
+  flock: false,
+  rush: -69,
+  grouping: false,
+  seeking: -1,
 });
 export class Camera extends BeachGame {
   readonly crew = set4(photographer);
   readonly birds: Gull[] = [];
+  readonly familyBonus = 71;
   constructor(seed: number, active?: readonly number[]) {
     super(53, seed, active, 30);
     for (let at = -182, k = 0; at < 1745; at += Math.round(51 + this.world() * 51), k++) {
@@ -52,6 +64,12 @@ export class Camera extends BeachGame {
         phase: this.world() * 6.28,
         gold,
       });
+      if (k % 4 === 2 && !gold) {
+        const leader = this.birds.at(-1)!;
+        leader.family = k;
+        leader.wing = -1;
+        this.birds.push({ ...leader, wing: 1 });
+      }
     }
   }
   protected computer(i: number, d: number) {
@@ -65,7 +83,11 @@ export class Camera extends BeachGame {
         const g = this.birds[j];
         if (!flying(g, this.frame) || p.prints.includes(j)) continue;
         const b = birdAt(g, this.frame);
-        const cost = Math.hypot(b.x - p.x, b.y - p.y) - (g.gold ? 0.8 * d : 0) + (j === previous ? -0.6 : 0);
+        const pair = g.wing === -1 && !p.prints.includes(j + 1);
+        const cost =
+          Math.hypot(b.x - p.x, b.y - p.y) -
+          (g.gold ? 0.8 * d : pair ? 0.527 * d : 0) +
+          (j === previous ? -0.6 : 0);
         if (cost < best) {
           p.target = j;
           best = cost;
@@ -79,12 +101,27 @@ export class Camera extends BeachGame {
       } else {
         const target = this.birds[p.target],
           b = birdAt(target, this.frame + Math.round([0, 2, 4, 2][d]));
+        if (p.seeking !== p.target) {
+          p.seeking = p.target;
+          p.grouping =
+            target.wing === -1 &&
+            !p.prints.includes(p.target + 1) &&
+            this.random(i) < [0.21, 0.384, 0.679, 0.921][d];
+        }
+        if (p.grouping && target.wing === -1 && !p.prints.includes(p.target + 1) && b.x * target.from > -2.34) {
+          const mate = birdAt(this.birds[p.target + 1], this.frame + Math.round([0, 2, 4, 2][d]));
+          b.x = (b.x + mate.x) * 0.5;
+          b.y = (b.y + mate.y) * 0.5;
+        } else p.grouping = false;
         const spread = [0.52, 0.38, 0.234, 0.059][d];
         p.toX = b.x + this.jitter(i) * spread;
         p.toY = b.y + this.jitter(i) * spread;
         const dist = Math.hypot(p.x - p.toX, p.y - p.toY);
-        p.aim = dist < 0.55 && this.random(i) < [0.04, 0.24, 0.56, 0.996][d];
-        p.shoot = this.frame - p.shot >= [64, 53, 42, 37][d] && dist < (p.aim ? 0.402 : 0.743);
+        p.aim = !p.grouping && dist < 0.55 && this.random(i) < [0.04, 0.24, 0.56, 0.996][d];
+        const shutter = p.grouping
+          ? dist < [0.51, 0.443, 0.407, 0.336][d] && Math.abs(p.toX) < [3.09, 2.48, 1.84, 1.54][d]
+          : dist < (p.aim ? 0.402 : 0.743);
+        p.shoot = this.frame - p.shot >= [64, 53, 42, 37][d] && shutter;
       }
     }
     const tap = p.shoot;
@@ -106,6 +143,8 @@ export class Camera extends BeachGame {
       p.shots++;
       p.bonus = 0;
       p.near = false;
+      p.flock = false;
+      let family = -1;
       const r = p.scope ? 0.434 : 0.803;
       for (let j = 0; j < this.birds.length; j++) {
         const g = this.birds[j];
@@ -114,12 +153,21 @@ export class Camera extends BeachGame {
           offset = Math.hypot(b.x - p.x, b.y - p.y);
         if (offset > r) continue;
         p.near ||= offset < 0.169;
+        if (!p.scope && g.family !== undefined) {
+          if (family === g.family) {
+            p.flock = true;
+            p.pairs++;
+            p.rush = this.frame;
+            p.bonus += this.familyBonus;
+          }
+          family = g.family;
+        }
         p.prints.push(j);
         p.good++;
         p.bonus += Math.round((10 + 16 * (1 - offset / r)) * (p.scope ? 2 : 1) * (g.gold ? 2 : 1));
       }
       this.points(i, this.scores[i] + p.bonus, p.good * 100 - p.shots);
-      this.fx(p.bonus ? (p.near ? 'boost' : 'coin') : 'guard', i, p.x, 0, p.y);
+      this.fx(p.bonus ? (p.near || p.flock ? 'boost' : 'coin') : 'guard', i, p.x, 0, p.y);
     }
   }
   hud(i: number) {

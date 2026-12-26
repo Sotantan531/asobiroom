@@ -6,6 +6,9 @@ const basket = () => ({
   speed: 0,
   score: 0,
   streak: 0,
+  tray: [] as number[],
+  mixes: 0,
+  mixed: -80,
   stun: -30,
   caught: 0,
   missed: 0,
@@ -21,7 +24,12 @@ const basket = () => ({
 export class Fruit extends BeachGame {
   readonly crew = set4(basket);
   readonly drops: FruitDrop[] = [];
+  readonly mix = 27;
   readonly radius = 0.389;
+  canMix(i: number, kind: number) {
+    const tray = this.crew[i].tray;
+    return tray.length === 2 && (kind === 3 || (kind < 3 && !tray.includes(kind)));
+  }
   readonly extent = 1.068;
   cursor = 0;
   constructor(seed: number, active?: readonly number[]) {
@@ -59,8 +67,16 @@ export class Fruit extends BeachGame {
       p.looked = drop.at;
       p.decision = drop.at - Math.round([27, 34, 42, 55][d] + this.jitter(i) * (11 - d));
       const confused = this.random(i) < [0.17, 0.099, 0.036, 0.009][d];
+      // Duplicates cost only when two different ingredients are already banked.
+      // Near the finish a guaranteed catch may be worth more.
+      const skip =
+        drop.at < 1646 &&
+        p.tray.length === 2 &&
+        drop.kind < 3 &&
+        p.tray.includes(drop.kind) &&
+        this.random(i) < [0.06, 0.288, 0.586, 0.921][d];
       p.want =
-        (drop.kind === 4) !== confused
+        (drop.kind === 4 || skip) !== confused
           ? -Math.sign(drop.lane) * 0.748
           : drop.lane + this.jitter(i) * [0.567, 0.397, 0.229, 0.089][d];
     }
@@ -80,7 +96,7 @@ export class Fruit extends BeachGame {
       for (const i of this.players) {
         const p = this.crew[i];
         if (Math.abs(p.x - drop.lane) > this.radius || this.frame - p.stun < 16) {
-          if (drop.kind !== 4) {
+          if (drop.kind !== 4 && !(drop.kind < 3 && p.tray.length === 2 && p.tray.includes(drop.kind))) {
             p.streak = 0;
             p.missed++;
           }
@@ -90,14 +106,30 @@ export class Fruit extends BeachGame {
         p.last = this.frame;
         if (drop.kind === 4) {
           p.streak = 0;
+          p.tray.length = 0;
           p.stun = this.frame;
           this.fx('caught', i, p.x, 0);
         } else {
           p.caught++;
           p.streak++;
-          this.fx(drop.kind === 3 ? 'boost' : 'coin', i, p.x, 0);
+          if (this.canMix(i, drop.kind)) {
+            p.mixes++;
+            p.mixed = this.frame;
+            p.tray.length = 0;
+            this.fx('finish', i, p.x, 0);
+          } else {
+            // Keep a golden fruit wild until a set is complete.
+            if (drop.kind < 3) {
+              if (p.tray.includes(drop.kind)) p.tray.length = 0;
+              p.tray.push(drop.kind);
+            } else p.tray.push(3);
+            this.fx(drop.kind === 3 ? 'boost' : 'coin', i, p.x, 0);
+          }
         }
-        p.bonus = fruitValue[drop.kind] + Math.floor(Math.min(12, p.streak) / 4);
+        p.bonus =
+          fruitValue[drop.kind] +
+          Math.floor(Math.min(8, p.streak) / 4) +
+          (drop.kind !== 4 && p.mixed === this.frame ? this.mix : 0);
         p.score = Math.max(0, p.score + p.bonus);
         this.points(i, p.score, p.caught * 100 - p.missed);
       }
@@ -105,6 +137,6 @@ export class Fruit extends BeachGame {
   }
   hud(i: number) {
     const p = this.crew[i];
-    return { label: p.score + '点　' + p.streak + '連続' };
+    return { label: p.score + '点　' + p.mixes + 'セット' };
   }
 }

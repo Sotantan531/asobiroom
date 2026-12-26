@@ -2,6 +2,7 @@
 from argparse import ArgumentParser
 from pathlib import Path
 
+from decisions import check_decision
 from player import lab
 
 parser = ArgumentParser()
@@ -14,6 +15,7 @@ parser.add_argument("--active", default="0123")
 parser.add_argument("--local", default="0")
 parser.add_argument("--out", type=Path)
 parser.add_argument("--ui-only", action="store_true", help="exercise views without expensive GPU rendering")
+parser.add_argument("--decisions", action="store_true", help="replay a real-keyboard tactical example for each game on seed 4")
 parser.add_argument("--roundtrip", action="store_true", help="play to the end and retry twice through the same view")
 parser.add_argument("--prefix", default="input")
 parser.add_argument("--port", type=int, default=5131)
@@ -22,6 +24,8 @@ local = list(map(int, args.local))
 focus = local[0]
 assert set(args.local) <= set(args.active)
 assert not (args.ui_only and args.out)
+if args.decisions:
+    assert (args.local, args.active, args.seed, args.level) == ("0", "0123", 4, 2)
 if args.out:
     args.out.mkdir(parents=True, exist_ok=True)
 
@@ -274,6 +278,8 @@ def exercise(game):
 
 query = (f"manual&seed={args.seed}&quality={args.quality}&focus={focus}&level={args.level}"
          f"&active={args.active}&local={args.local}")
+if args.ui_only:
+    query += "&ui-only"
 with lab(args.port, args.resolution, query) as page:
     cdp = page.context.new_cdp_session(page)
     for game in args.ids or buttons:
@@ -288,6 +294,8 @@ with lab(args.port, args.resolution, query) as page:
         if len(local) >= 2:
             chord(expected)
         exercise(game)
+        if args.decisions:
+            check_decision(page, game, step, verify)
         info = page.evaluate("paint=>window.lab.draw(0, paint)", not args.ui_only)
         if not args.ui_only:
             assert info["calls"] > 0 and info["triangles"] > 1000

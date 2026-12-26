@@ -22,11 +22,14 @@ def lab(port, resolution, query):
     w, h = map(int, resolution.split("x"))
     with sync_playwright() as ctl:
         exe = which("chromium") or which("google-chrome")
-        browser = ctl.chromium.launch(
-            executable_path=exe,
-            args=["--enable-unsafe-swiftshader", "--use-gl=angle", "--use-angle=swiftshader",
-                  "--disable-dev-shm-usage"],
-        )
+        # Input-only tests use real DOM targets but never start a 3D renderer.
+        # Avoid running the page compositor through SwiftShader for every tap.
+        args = ["--disable-dev-shm-usage"]
+        if "&ui-only" in query:
+            args.append("--disable-gpu")
+        else:
+            args.extend(["--enable-unsafe-swiftshader", "--use-gl=angle", "--use-angle=swiftshader"])
+        browser = ctl.chromium.launch(executable_path=exe, args=args)
         page = browser.new_page(viewport={"width": w, "height": h}, has_touch=True)
         page.set_default_timeout(150000)
         page.route_web_socket("**/*", lambda ws: None)

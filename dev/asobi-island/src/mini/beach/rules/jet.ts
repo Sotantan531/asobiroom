@@ -9,6 +9,8 @@ const craft = () => ({
   brakePoint: 0,
   started: false,
   late: false,
+  gate: -1,
+  earned: 0,
 });
 
 export class Jet extends Attempts {
@@ -17,6 +19,17 @@ export class Jet extends Attempts {
   readonly deadline = 415;
   get limit() {
     return this.legs[this.round].limit;
+  }
+  // Riders learn braking on the first run. On later runs, a timed speed trap
+  // sits one to two metres *before* the last safe braking distance at its target speed.
+  get required() {
+    return this.round === 1 ? 35 : 41;
+  }
+  get gateAt() {
+    return this.limit - this.stopping(this.required / 3.6) - (this.round === 1 ? 2.14 : 1.47);
+  }
+  get reward() {
+    return this.round === 1 ? 600 : 1100;
   }
   constructor(seed: number, active?: readonly number[]) {
     super(1, seed, active, 3, 478);
@@ -41,7 +54,11 @@ export class Jet extends Attempts {
     const p = this.craft[i];
     if (!this.phase || this.joining[i]) {
       p.launch = Math.round(8 + this.random(i) * (38 - d * 10));
-      p.brakePoint = [3.05, 1.87, 1.05, 0.51][d] + this.jitter(i) * [6.2, 3.45, 1.83, 0.63][d];
+      const chase = this.bank[i] < Math.max(...this.bank);
+      const race = this.round > 0 && (chase || this.random(i) < [0.16, 0.33, 0.54, 0.83][d]);
+      p.brakePoint =
+        (race ? [1.84, 1.22, 0.81, 0.54] : [3.06, 2.09, 1.61, 0.88])[d] +
+        this.jitter(i) * [5.76, 3.17, 1.59, 0.71][d];
     }
     if (this.phase < p.launch || p.stopped >= 0) return pad();
     const stop = this.gap(i) < p.brakePoint || p.braking;
@@ -62,7 +79,17 @@ export class Jet extends Attempts {
       const acceleration = (input.b ? -leg.brake : input.a ? leg.motor : 0) - 0.034 * p.speed * p.speed - 0.68;
       const previous = p.speed;
       p.speed = clamp(p.speed + acceleration * DT, 0, 24);
+      const before = p.distance;
       p.distance += (previous + p.speed) * 0.5 * DT;
+      if (this.round && p.gate < 0 && before < this.gateAt && p.distance >= this.gateAt) {
+        p.gate = this.phase;
+        // Constant acceleration for this substep. Sample velocity on the line itself.
+        const speed2 = previous * previous + 2 * acceleration * (this.gateAt - before);
+        if (speed2 >= (this.required / 3.6) ** 2) {
+          p.earned = this.reward;
+          this.fx('coin', i, this.spots[i], p.distance);
+        }
+      }
       if (p.distance > leg.limit) {
         p.drop = this.phase;
         p.stopped = this.phase;
@@ -81,7 +108,7 @@ export class Jet extends Attempts {
       }
       this.points(
         i,
-        this.bank[i] + (p.stopped < 0 || p.drop >= 0 || p.late ? 0 : Math.round(p.distance * 100)),
+        this.bank[i] + (p.stopped < 0 || p.drop >= 0 || p.late ? 0 : Math.round(p.distance * 100) + p.earned),
         p.drop < 0 && !p.late ? p.distance : -p.distance,
       );
     }

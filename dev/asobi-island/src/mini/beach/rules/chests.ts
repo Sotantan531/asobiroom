@@ -8,6 +8,11 @@ const pirate = () => ({
   delay: 0,
   think: 0,
   dupes: 0,
+  plays: 0,
+  chipRound: -1,
+  bold: false,
+  pledging: false,
+  stake: false,
   pick: -1,
   pickedAt: -1,
   sealed: -1,
@@ -33,6 +38,7 @@ export class Chests extends Attempts {
   readonly barred = bins();
   readonly reveal: number;
   readonly open = 24;
+  readonly commit = 24;
   readonly predict = 179;
   readonly protect = 195;
   readonly duel: boolean;
@@ -86,6 +92,9 @@ export class Chests extends Attempts {
         pickedAt: -1,
         sealed: -1,
         trapped: false,
+        bold: false,
+        pledging: false,
+        stake: false,
       });
     }
   }
@@ -95,6 +104,7 @@ export class Chests extends Attempts {
     if (this.duel && this.phase === this.predict) {
       for (const i of this.players) {
         const p = this.crew[i];
+        p.pledging = false;
         p.pick = p.cursor;
         p.pickedAt = p.locked;
         p.cursor = 2;
@@ -173,7 +183,15 @@ export class Chests extends Attempts {
       p.delay =
         (this.guarding ? this.protect : this.open) + Math.round(15 + this.random(i) * (this.duel ? 68 : 83));
       p.guess = this.choice(i, d);
+      // Only scores banked before this private window influence the bet.
+      if (!this.guarding && p.chipRound < 0) {
+        const behind = this.bank[i] < Math.max(...this.bank);
+        const plan = this.ranking.indexOf(p.guess);
+        const take = plan <= (behind ? 1 : 0) && this.round > 0;
+        p.stake = this.round === this.rounds - 1 || (take && this.random(i) < [0.216, 0.373, 0.535, 0.746][d]);
+      }
     }
+    if (p.stake && p.pledging && !p.bold && !this.guarding) return pad(0, 0, true);
     if (!this.picking || p.locked >= 0 || this.phase < p.delay || this.phase < p.think) return pad();
     p.think = this.phase + 12;
     const move = Math.sign(p.guess - p.cursor);
@@ -186,13 +204,24 @@ export class Chests extends Attempts {
       for (const i of this.players) {
         const p = this.crew[i],
           key = this.pads[i];
-        if (p.locked >= 0) continue;
+        if (p.locked >= 0) {
+          if (p.pledging) {
+            if (!key.a) p.pledging = false;
+            else if (this.phase - p.locked >= this.commit) {
+              p.bold = true;
+              p.pledging = false;
+              // No public statistic, sound or clue is produced before reveal.
+            }
+          }
+          continue;
+        }
         if (key.side) {
           p.cursor = (p.cursor + key.side + 5) % 5;
           this.fx('guard', i, p.cursor, 0);
         }
         if (key.tap) {
           p.locked = this.phase;
+          p.pledging = !this.guarding && p.chipRound < 0;
           this.fx('block', i, 0, 0);
         }
       }
@@ -209,7 +238,12 @@ export class Chests extends Attempts {
         p.cursor = p.pick;
         p.locked = p.pickedAt;
       }
-      if (p.locked >= 0) this.bids[p.cursor]++;
+      if (p.locked >= 0) {
+        this.bids[p.cursor]++;
+        p.plays++;
+        if (p.bold) p.chipRound = this.round;
+      }
+      p.pledging = false;
     }
     for (let j = 0; j < 5; j++)
       this.carry[j] = this.bids[j] > 1 ? Math.min(9, Math.ceil(this.cash[j] * 0.482)) : 0;
@@ -224,12 +258,12 @@ export class Chests extends Attempts {
         this.players.some((j) => j !== i && this.crew[j].sealed === p.cursor);
       if (p.trapped) this.barred[p.cursor]++;
       if (this.bids[p.cursor] === 1 && !p.trapped) {
-        p.won = this.cash[p.cursor];
-        this.points(i, this.bank[i] + p.won, -p.dupes);
+        p.won = this.cash[p.cursor] * (p.bold ? 2 : 1);
+        this.points(i, this.bank[i] + p.won, p.plays * 0.5 - p.dupes * 0.25);
         this.fx('coin', i, p.cursor, 0);
       } else {
         p.dupes++;
-        this.points(i, this.bank[i], -p.dupes);
+        this.points(i, this.bank[i], p.plays * 0.5 - p.dupes * 0.25);
         this.fx('trip', i, p.cursor, 0);
       }
     }

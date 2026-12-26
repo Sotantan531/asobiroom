@@ -144,6 +144,25 @@ export class PiratesView extends BeachStage<Pirates> {
     b.ball(v(), 0.17, 0.17, 0.17, 0x0d1828, Skin.Steel, 14, 9);
     b.ring(v(), 0.167, 0.021, 0xff6216, Skin.Melt, 12, axisX);
   });
+  private readonly shields = this.repeats(
+    4,
+    (b) => {
+      b.ring(v(0, 0.12, 0), 1.04, 0.066, 0x44ffff, Skin.Melt, 30);
+      b.ring(v(0, 0.18, 0), 0.95, 0.024, cream, Skin.Plain, 30);
+      for (let k = 0; k < 8; k++)
+        b.seal(v(0.99 * Math.cos((k * tau) / 8), 0.19, 0.99 * Math.sin((k * tau) / 8)), 0.112, 4, axisX, axisZ);
+    },
+    false,
+  );
+  private readonly gold = this.repeats(
+    12,
+    (b) => {
+      b.ring(v(0, 0.12, 0), 1, 0.051, brass, Skin.Melt, 28);
+      for (let k = 0; k < 5; k++)
+        b.seal(v(0.92 * Math.cos((k * tau) / 5), 0.16, 0.92 * Math.sin((k * tau) / 5)), 0.121, 5, axisX, axisZ);
+    },
+    false,
+  );
   private readonly pins = set4((i) =>
     this.repeats(
       5,
@@ -182,6 +201,8 @@ export class PiratesView extends BeachStage<Pirates> {
     this.sea.flow(s.time, 0.231 * s.time, 0.624);
     this.reef.clear();
     this.projectiles.clear();
+    this.shields.clear();
+    this.gold.clear();
     for (const r of s.rocks) this.reef.add(r.x, 0, r.z, r.r * 1.098);
     for (const i of seats) {
       this.pins[i].clear();
@@ -214,7 +235,31 @@ export class PiratesView extends BeachStage<Pirates> {
         this.hud.pin('復活 ' + (s.sink / 60 - under).toFixed(1), p.x, 0.59, p.z, 'cold');
         continue;
       }
-      const status = !s.vulnerable(i) ? '無敵' : p.hp === 3 ? '♥♥♥' : p.hp === 2 ? '♥♥' : '♥';
+      const guard = s.frame - p.boost <= s.guard,
+        powered = s.powered(i);
+      const incoming = s.frame - p.boost >= s.dash && !!s.threat(i, 23);
+      if (guard) this.shields.add(p.x, 0.04, p.z, 1, 4 * s.time);
+      if (powered) {
+        this.gold.add(p.x, 0.05, p.z, 0.842, 2.7 * s.time);
+        this.glitter(p.x, 0.4, p.z, s.time, 0.87);
+      }
+      const status = !s.vulnerable(i)
+        ? '無敵'
+        : incoming
+          ? '加速！'
+          : guard
+            ? '防御'
+            : p.riposte
+              ? '反撃！'
+              : powered
+                ? speed > 0.57
+                  ? '舵を戻す'
+                  : '放す！'
+                : p.hp === 3
+                  ? '♥♥♥'
+                  : p.hp === 2
+                    ? '♥♥'
+                    : '♥';
       const hero = this.actor(
         s,
         i,
@@ -232,13 +277,13 @@ export class PiratesView extends BeachStage<Pirates> {
       this.sea.contact(i, p.x + 0.036, p.z, 0.824, 0.826);
       this.wake(p.x, 0.037, p.z, s.time, speed / 2.89, 0.883, p.yaw);
       if (this.labels.local.includes(i) && aim && s.frame - p.shot >= s.reload)
-        this.pins[i].add(aim.dst.x, 0.121, aim.dst.z, 0.719, 3 * s.time);
+        this.pins[i].add(aim.dst.x, 0.121, aim.dst.z, (powered ? s.blast : s.glancing) / 0.824, 3 * s.time);
     }
     for (const shell of s.shots) {
       const age = (s.frame - shell.land) / 60;
       const { src, dst } = shell;
       if (age >= 0) {
-        this.spray.burst(v(dst.x, 0.27, dst.z), age, 0.966, shell.victim < 0);
+        this.spray.burst(v(dst.x, 0.27, dst.z), age, shell.radius, shell.victim < 0 || shell.parried);
         continue;
       }
       const flight = shell.land - shell.fired,
@@ -252,8 +297,9 @@ export class PiratesView extends BeachStage<Pirates> {
         );
       };
       const pos = arc(t);
-      this.pins[shell.player].add(dst.x, 0.128, dst.z, 0.715 + t * 0.423, 4 * s.time);
-      this.projectiles.add(pos.x, pos.y, pos.z, 1, s.time * 5, 0.19);
+      this.pins[shell.player].add(dst.x, 0.128, dst.z, shell.radius / 0.824, 4 * s.time);
+      if (shell.charged) this.gold.add(dst.x, 0.032, dst.z, shell.radius * (1 - t), 5 * s.time);
+      this.projectiles.add(pos.x, pos.y, pos.z, shell.charged ? 1.22 : 0.71, s.time * 5, 0.19);
       for (let k = 1; k <= 7; k++) {
         if (t < k * 0.019) break;
         const trail = arc(t - k * 0.019),
@@ -264,27 +310,46 @@ export class PiratesView extends BeachStage<Pirates> {
     }
     const me = s.crew[this.focusSeat],
       ready = s.frame - me.shot >= s.reload;
-    const text =
-      me.under + s.sink > s.frame
-        ? '船を修理中…'
-        : s.frame - me.crash < 23
-          ? '被弾！'
-          : s.frame < 98
-            ? '近くの船に自動照準'
-            : '';
+    const warning = !!s.threat(this.focusSeat, 23) && s.frame - me.boost >= s.dash;
+    const charged = s.powered(this.focusSeat);
+    const text = !s.afloat(this.focusSeat)
+      ? '船を修理中…'
+      : warning
+        ? '今だ！ 加速で防ごう'
+        : s.frame - me.guarded < 32
+          ? '防御成功！ 次は金弾'
+          : s.frame - me.crash < 23
+            ? '被弾！'
+            : me.riposte
+              ? '金弾！ すぐ撃てるよ'
+              : charged
+                ? Math.hypot(me.vx, me.vz) > 0.57
+                  ? '舵を戻して狙おう'
+                  : '放して金弾！'
+                : s.charge(this.focusSeat) > s.fuse
+                  ? 'ためすぎ！ 放そう'
+                  : s.frame < 155
+                    ? '金色までためて放す！'
+                    : '';
     this.hud.note(
-      this.hud.shared ? (s.time < 2.5 ? '近くの船を自動で狙うよ' : '') : text,
-      s.frame - me.crash < 23 ? 'warn' : 'gold',
+      this.hud.shared ? (s.time < 3.2 ? '止まって金弾！ 着弾直前の加速で防御' : '') : text,
+      warning || s.frame - me.crash < 23 ? 'warn' : 'gold',
     );
-    this.hud.meter(
-      '砲弾',
-      (s.frame - me.shot) / s.reload,
-      ready ? '発射OK' : '装填中',
-      ready ? '#ffc823' : '#29dfee',
-    );
+    if (!ready) this.hud.meter('砲弾', (s.frame - me.shot) / s.reload, '装填中', '#29dfee');
+    else
+      this.hud.meter(
+        'ため',
+        s.charge(this.focusSeat) / (s.fuse + 8),
+        charged ? '金弾' : me.charging < 0 ? '発射OK' : '通常',
+        charged ? '#ffc823' : '#29dfee',
+        s.gold / (s.fuse + 8),
+        s.fuse / (s.fuse + 8),
+      );
   }
   protected override gauge(s: Pirates, i: number) {
     const p = s.crew[i];
-    return !s.afloat(i) ? '修理中' : p.points + '点　' + (s.frame - p.shot >= s.reload ? 'OK' : '装填中');
+    return !s.afloat(i)
+      ? '修理中'
+      : p.points + '点　' + (s.powered(i) ? '金弾' : s.frame - p.shot >= s.reload ? 'OK' : '装填中');
   }
 }

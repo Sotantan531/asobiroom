@@ -153,6 +153,15 @@ export class CameraView extends BeachStage<Camera> {
     body: this.repeats(9, (b) => gull(b, gold)),
     wings: [-1, 1].map((side) => this.repeats(9, (b) => wing(b, gold, side))),
   }));
+  private readonly bands = this.repeats(
+    12,
+    (b) => {
+      b.ring(v(), 0.169, 0.051, 0x035779, Skin.Plain, 14, axisZ);
+      b.ring(v(), 0.151, 0.035, 0x09e8ec, Skin.Melt, 14, axisZ);
+      b.seal(v(0, 0, 0.028), 0.137, 5, axisX, axisY, 0xffc000);
+    },
+    false,
+  );
   private readonly cameras = set4((i) => this.part((b) => lens(b, paint[i])));
   private readonly reticles = set4((i) =>
     this.part((b) => finder(b, paint[i], this.labels.local.includes(i)), false, false),
@@ -200,6 +209,8 @@ export class CameraView extends BeachStage<Camera> {
       36.967,
     );
     this.pedestals.clear();
+    this.bands.clear();
+    let pairing = false;
     const platform = this.hud.shared ? 0.228 : 0;
     const badges: { x: number; y: number }[] = [];
     for (const f of this.flock) {
@@ -212,6 +223,29 @@ export class CameraView extends BeachStage<Camera> {
       if (!flying(g, s.frame)) continue;
       const q = birdAt(g, s.frame),
         f = this.flock[Number(g.gold)];
+      if (
+        g.wing === -1 &&
+        this.labels.local.some((i) => !s.crew[i].prints.includes(j) && !s.crew[i].prints.includes(j + 1))
+      ) {
+        const mate = birdAt(s.birds[j + 1], s.frame);
+        const span = Math.hypot(q.x - mate.x, q.y - mate.y);
+        const close = span < 1.47;
+        if (close) pairing = true;
+        for (let k = 1; k <= 5; k++) {
+          const u = k / 6;
+          this.spray.add(
+            q.x + (mate.x - q.x) * u,
+            q.y + (mate.y - q.y) * u,
+            0.065,
+            0.073,
+            0.073,
+            close ? 0x01fff5 : 0xffd236,
+            0.92,
+            0,
+          );
+        }
+        this.bands.add((q.x + mate.x) * 0.5, (q.y + mate.y) * 0.5, 0.087, close ? 1.064 : 0.779);
+      }
       const yaw = g.from > 0 ? Math.PI - 0.261 : 0.261;
       const tilt = Math.cos(g.phase + s.time * 2.21) * 0.172;
       const scale = g.gold ? 1.115 : 1.008;
@@ -240,7 +274,13 @@ export class CameraView extends BeachStage<Camera> {
       const frame = s.frame - c.shot;
       if (this.hud.shared) this.pedestals.add(x, 0, 0.732);
       const text =
-        this.zoom > 0.22 || this.hud.shared ? '-' : frame < 31 ? (c.bonus ? '+' + c.bonus : '空振り') : '';
+        this.zoom > 0.22 || this.hud.shared
+          ? '-'
+          : frame < 31
+            ? c.bonus
+              ? (c.flock ? 'ペア ' : '') + '+' + c.bonus
+              : '空振り'
+            : '';
       this.actor(
         s,
         i,
@@ -301,17 +341,30 @@ export class CameraView extends BeachStage<Camera> {
         this.spray.add(camera.position.x, platform + 0.521, 1.162, 0.676, 0.739, 0xfafffe, 1 - frame / 14, 3);
     }
     const loaded = clamp((s.frame - p.shot) / 36);
+    const prompt = pairing ? '★のペアはズームなし！' : '';
+    const tip =
+      s.frame - p.rush < 38
+        ? 'ペア成功 +' + s.familyBonus + '点'
+        : s.frame - p.shot < 27 && p.near
+          ? 'ど真ん中！'
+          : p.scope
+            ? 'ズームで２倍！'
+            : prompt;
     this.hud.meter(
       'シャッター',
       loaded,
-      loaded === 1 ? '準備OK' : '待って',
+      tip || (loaded === 1 ? '準備OK' : '待って'),
       loaded === 1 ? '#3ce25a' : '#ffb92a',
     );
-    this.hud.note(!this.hud.shared && s.frame - p.shot < 31 && p.near ? 'ど真ん中！' : '', 'gold');
+    this.hud.note(this.hud.shared ? prompt : '', 'cold');
     this.spray.add(10.31, 7.222, -9.478, 4.483, 4.416, 0xffda5a, 0.612 + 0.29 * Math.cos(s.time * 1.867), 0);
   }
   protected override gauge(s: Camera, i: number) {
     const p = s.crew[i];
-    return s.scores[i] + '点　' + (s.frame - p.shot >= 36 ? 'OK' : p.bonus ? '+' + p.bonus : '待機');
+    return (
+      s.scores[i] +
+      '点　' +
+      (s.frame - p.shot >= 36 ? 'OK' : p.bonus ? (p.flock ? 'ペア+' : '+') + p.bonus : '待機')
+    );
   }
 }

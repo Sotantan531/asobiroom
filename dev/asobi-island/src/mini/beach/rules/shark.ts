@@ -14,6 +14,10 @@ const swimmer = () => ({
   target: -1,
   early: 0,
   wrong: false,
+  current: -99,
+  release: -99,
+  riding: -99,
+  jets: 0,
 });
 export class Shark extends BeachGame {
   readonly crew = set4(swimmer);
@@ -25,7 +29,9 @@ export class Shark extends BeachGame {
     super(3, seed, active, 28);
     for (let at = 135; at < 1628; at += Math.round(105 - at * 0.016 + this.world() * 27)) {
       const pick = this.world();
-      this.hazards.push({ kind: pick < 0.43 ? 'reef' : pick < 0.84 ? 'tube' : 'shark', at });
+      const recent = this.hazards.slice(-3).filter((v) => v.kind === 'tube').length;
+      const tube = (this.hazards.length >= 3 && !recent) || (recent < 2 && pick >= 0.43 && pick < 0.84);
+      this.hazards.push({ kind: tube ? 'tube' : pick < 0.84 ? 'reef' : 'shark', at });
     }
   }
   height(i: number) {
@@ -33,14 +39,29 @@ export class Shark extends BeachGame {
       u = clamp((this.frame - p.leap) / 54);
     return 5.96 * u * (1 - u) - p.dive * 1.49;
   }
+  // A slipstream opens behind each swim ring. Surfacing early is safe,
+  // but rising inside the green band lifts the swimmer clear of the pursuer.
+  readonly burstDelay = 12;
+  readonly burstEnd = 36;
+  riding(i: number) {
+    const p = this.crew[i],
+      age = this.frame - p.current;
+    return age >= this.burstDelay && age <= this.burstEnd && p.air > 0;
+  }
   protected computer(i: number, d: number) {
     const p = this.crew[i],
       next = this.next;
+    if (p.current >= 0 && this.frame - p.current < p.release && p.air > 0) return pad(0, 0, false, true);
     if (!next || next.at - this.frame > 64) return pad();
     if (p.target !== next.at) {
       p.target = next.at;
       p.early = Math.round((next.kind === 'tube' ? 18 : 26) + this.jitter(i) * [26, 20, 14, 7][d]);
       p.wrong = this.random(i) < [0.26, 0.145, 0.063, 0.018][d];
+      if (next.kind === 'tube')
+        p.release =
+          this.random(i) < [0.28, 0.51, 0.73, 0.94][d]
+            ? Math.round(18 + this.jitter(i) * [13, 10, 7, 4][d])
+            : 0;
     }
     const go = next.at - this.frame <= p.early;
     const dive = (next.kind === 'tube') !== p.wrong;
@@ -59,6 +80,16 @@ export class Shark extends BeachGame {
       }
       if (this.frame - p.leap === 54) this.fx('splash', i, this.spots[i], 0);
       const submerge = can && input.b && p.air > 0 && this.frame - p.leap > 54;
+      if (p.current >= 0 && !submerge) {
+        if (can && !input.b && p.dive > 0.68 && this.riding(i)) {
+          p.jets++;
+          p.riding = this.frame;
+          p.points += 12;
+          p.lead = Math.min(4.16, p.lead + 1.44);
+          this.fx('boost', i, this.spots[i], 0);
+        }
+        p.current = -99;
+      }
       if (submerge) {
         p.dive = clamp(p.dive + 0.106);
         p.air = Math.max(0, p.air - DT * 1.35);
@@ -72,6 +103,7 @@ export class Shark extends BeachGame {
         const safe = event.kind === 'tube' ? height < -0.96 : height > (event.kind === 'shark' ? 1.04 : 0.76);
         if (safe) {
           p.clears++;
+          if (event.kind === 'tube' && submerge) p.current = this.frame;
           p.chain++;
           p.lead = Math.min(4.16, p.lead + 0.29);
           p.points += 10 + Math.min(6, p.chain - 1);
@@ -85,6 +117,7 @@ export class Shark extends BeachGame {
       }
       if (p.lead <= 0) {
         p.bites++;
+        p.current = -99;
         p.points = Math.max(0, p.points - 14);
         p.lead = 2.6;
         p.damage = this.frame;

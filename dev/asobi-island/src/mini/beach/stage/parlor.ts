@@ -163,7 +163,7 @@ abstract class Selection<S extends Shells | Chests> extends BeachStage<S> {
     for (const i of seats) {
       const p = s.crew[i],
         ring = this.rings[i];
-      const lock = p.locked >= 0;
+      const lock = (shown || this.labels.local.includes(i)) && p.locked >= 0;
       const canSee = this.labels.local.includes(i) && !lock;
       ring.visible = s.enabled[i] && (shown ? lock : on && canSee);
       if (!s.enabled[i]) continue;
@@ -173,13 +173,15 @@ abstract class Selection<S extends Shells | Chests> extends BeachStage<S> {
           ? '未選択'
           : win
             ? s instanceof Shells
-              ? '正解！'
-              : '+' + s.crew[i].won + '枚'
+              ? '正解 +' + s.crew[i].bonus
+              : (s.crew[i].bold ? '２倍 ' : '') + '+' + s.crew[i].won + '枚'
             : s instanceof Shells
               ? 'はずれ'
               : s.crew[i].trapped
                 ? '封印！'
-                : 'かぶった！'
+                : s.crew[i].bold
+                  ? '２倍失敗！'
+                  : 'かぶった！'
         : lock && !this.hud.shared
           ? '決定！'
           : '';
@@ -205,12 +207,23 @@ abstract class Selection<S extends Shells | Chests> extends BeachStage<S> {
 export class ShellsView extends Selection<Shells> {
   private readonly bowls = this.repeats(5, scallop);
   private readonly pet = this.part(hermit);
+  private readonly pins = set4((i) =>
+    this.part((b) => {
+      b.rod(v(), v(0, 0.434, 0), 0.026, brass, Skin.Steel, 9);
+      b.ball(v(0, 0.444, 0), 0.068, 0.068, 0.068, cream, Skin.Plain);
+      b.grid(8, 4, paint[i], Skin.Cloth, (u, w) =>
+        v(0.42 * u, 0.16 + 0.24 * w + 0.038 * Math.sin(u * 6), 0.072 * Math.sin(u * 5)),
+      );
+      b.seal(v(0.19, 0.283, 0.07), 0.109, 5);
+    }, false),
+  );
   constructor(ctx: MiniContext) {
     super(ctx, 11, 'beach');
   }
   protected renderGame(s: Shells) {
     this.frameView(10.412, 4.609, 0.683, 0.05, 0, 35.5);
-    this.positions(s, s.answering);
+    this.positions(s, s.signing || s.answering);
+    for (const pin of this.pins) pin.visible = false;
     this.bowls.clear();
     const shown = s.phase >= s.reveal;
     const motion = s.turn,
@@ -235,6 +248,18 @@ export class ShellsView extends Selection<Shells> {
         0.15 * side * flight,
         -0.21 * h,
       );
+      // Only a player's own marker follows the physical shell through the two
+      // final arcs. No observer sees another seat's reservation from this view.
+      for (const i of this.labels.local) {
+        const player = s.crew[i];
+        if (!s.enabled[i] || player.tag !== j || shown || (player.locked >= 0 && player.cursor !== k)) continue;
+        const pin = this.pins[i];
+        pin.visible = true;
+        const offset = this.hud.shared ? (i - 1.5) * 0.293 : 0;
+        pin.position.set(x + offset, 0.833 + (side > 0 ? 0.068 : 0.332) * flight * Math.abs(side), z + 0.142);
+        pin.rotation.set(0, -0.085, 0.172 * Math.sin(s.time * 4 + 0.5 * i));
+        pin.scale.setScalar(this.hud.shared ? 0.804 : 1);
+      }
       if (j === s.puzzle.home) {
         this.pet.visible = h > 0.028;
         this.pet.position.set(x, 0.016 + h * 0.032 * Math.sin(s.time * 5.618), z + 0.187 * h);
@@ -242,7 +267,7 @@ export class ShellsView extends Selection<Shells> {
         if (h > 0.82) this.glitter(x, 0.407, z + 0.277, s.time, 0.824);
       }
     }
-    if (s.answering)
+    if (s.answering || s.signing)
       for (let k = 0; k < 5; k++)
         this.hud.pin(
           String(k + 1),
@@ -252,29 +277,50 @@ export class ShellsView extends Selection<Shells> {
           !this.hud.shared && s.crew[this.focusSeat].cursor === k ? 'gold' : '',
         );
     const me = s.crew[this.focusSeat];
+    const left = s.signing ? s.pauseAt + s.pause - s.phase : s.reveal - s.phase;
+    const marked = me.tag >= 0;
     const msg = shown
       ? '正解は ' + (s.correct + 1) + ' 番！'
-      : s.answering
-        ? me.locked >= 0
-          ? '決定！'
-          : 'どの貝かな？'
-        : s.moving
-          ? 'よく見て！'
-          : 'ヤドカリを覚えよう！';
-    this.hud.note(
-      this.hud.shared && s.answering ? 'あと ' + ((s.reveal - s.phase) / 60).toFixed(1) + '秒' : msg,
-      shown ? 'good' : s.answering ? 'gold' : 'cold',
-      true,
-    );
-    this.hud.meter(
-      s.answering ? '残り' : 'シャッフル',
-      s.answering ? (s.reveal - s.phase) / (s.reveal - s.answerAt) : s.crossed / s.puzzle.swaps.length,
-      s.answering ? ((s.reveal - s.phase) / 60).toFixed(1) + '秒' : s.crossed + '/' + s.puzzle.swaps.length,
-    );
+      : s.signing
+        ? !this.hud.shared && marked
+          ? '予約！ 印の貝を追おう'
+          : '長押しで先に予約！ 正解１５４点以上'
+        : s.answering
+          ? this.hud.shared
+            ? '予約の変更は減点！'
+            : me.locked >= 0
+              ? '決定！'
+              : marked
+                ? 'そのまま待つ？　選び直すと点が減るよ'
+                : 'どの貝かな？'
+          : s.moving
+            ? marked && !this.hud.shared
+              ? '印を追おう！'
+              : 'よく見て！'
+            : 'ヤドカリを覚えよう！';
+    this.hud.note(msg, shown ? 'good' : s.signing ? 'gold' : s.answering ? 'good' : 'cold', true);
+    if (s.signing && me.hold >= 0 && !marked)
+      this.hud.meter('予約', (s.phase - me.hold) / s.holdFor, '長押し', '#ffe02f');
+    else
+      this.hud.meter(
+        s.signing ? '先取り' : s.answering ? '残り' : 'シャッフル',
+        s.signing
+          ? left / s.pause
+          : s.answering
+            ? left / (s.reveal - s.answerAt)
+            : s.crossed / s.puzzle.swaps.length,
+        s.signing || s.answering ? (left / 60).toFixed(1) + '秒' : s.crossed + '/' + s.puzzle.swaps.length,
+      );
   }
   protected override gauge(s: Shells, i: number) {
     const p = s.crew[i];
-    return s.answering ? (p.locked >= 0 ? '決定！' : p.cursor + 1 + ' 番') : p.right + ' 回正解';
+    return s.signing && p.tag >= 0
+      ? '予約！'
+      : s.answering || s.signing
+        ? p.locked >= 0
+          ? '決定！'
+          : (p.tag >= 0 ? '変更？ ' : '') + (p.cursor + 1) + ' 番'
+        : p.right + ' 回正解';
   }
 }
 export class ChestsView extends Selection<Chests> {
@@ -375,7 +421,9 @@ export class ChestsView extends Selection<Chests> {
       : p.locked < 0
         ? '時間切れ！'
         : p.won
-          ? 'ひとりじめ！'
+          ? p.bold
+            ? '勝負成功！ ２倍'
+            : 'ひとりじめ！'
           : p.trapped
             ? '封印された！'
             : 'かぶった！';
@@ -384,26 +432,39 @@ export class ChestsView extends Selection<Chests> {
       : s.duel
         ? 'ほしい宝箱を選ぼう！'
         : '誰も選ばない宝箱は？';
+    const canBet = !s.guarding && p.chipRound < 0;
     const note = shown
       ? result
       : this.hud.shared
-        ? instruction + '　' + countdown
+        ? (s.guarding ? instruction : '長押しは１回だけ２倍！') + '　' + countdown
         : p.locked >= 0
-          ? '決定！'
-          : instruction;
+          ? !s.guarding && p.bold
+            ? '２倍で勝負！'
+            : p.pledging
+              ? '長押しで２倍！'
+              : '決定！'
+          : canBet
+            ? 'ひとりじめを狙おう！ 長押しで１回だけ２倍'
+            : instruction;
     this.hud.note(note, shown ? (p.won ? 'good' : 'warn') : s.guarding ? 'cold' : 'gold', true);
-    this.hud.meter(
-      s.duel ? (s.guarding ? '封印' : '選択') : '残り',
-      left / (s.until - (s.guarding ? s.protect : s.open)),
-      countdown,
-    );
+    if (!shown && p.pledging) this.hud.meter('２倍札', (s.phase - p.locked) / s.commit, '長押し', '#ffc423');
+    else
+      this.hud.meter(
+        s.duel ? (s.guarding ? '封印' : '選択') : '残り',
+        left / (s.until - (s.guarding ? s.protect : s.open)),
+        countdown,
+      );
   }
   protected override gauge(s: Chests, i: number) {
     const p = s.crew[i];
     return s.phase >= s.reveal
       ? s.scores[i] + '枚'
       : p.locked >= 0
-        ? '決定！'
+        ? !s.guarding && p.bold
+          ? '２倍！'
+          : p.pledging
+            ? '長押し'
+            : '決定！'
         : p.cursor + 1 + '番・' + s.cash[p.cursor] + '枚';
   }
 }

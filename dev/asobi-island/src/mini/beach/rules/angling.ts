@@ -17,6 +17,12 @@ const angler = () => ({
   change: 0,
   reel: false,
   give: false,
+  switchAt: 0,
+  ambush: -1,
+  giant: 0,
+  bigFish: 0,
+  goForGold: -1,
+  snapped: false,
 });
 export class Angling extends BeachGame {
   readonly crew = set4(angler);
@@ -44,6 +50,10 @@ export class Angling extends BeachGame {
     p.tension = 0.16;
     p.hook = this.frame + delay + fish.delay;
     p.pull = 0;
+    p.ambush = -1;
+    p.giant = 0;
+    p.snapped = false;
+    p.switchAt = p.hook + 72 + Math.round(fish.phase * 4);
   }
   caught(i: number) {
     return this.frame >= this.crew[i].hook;
@@ -51,11 +61,25 @@ export class Angling extends BeachGame {
   current(i: number) {
     return this.fish[this.crew[i].index % this.fish.length];
   }
+  // A larger predator circles the bait once. Feed a little line as it
+  // breaks the surface to swap the hooked fish for the heavier catch.
+  readonly window = 14;
+  chance(i: number) {
+    const p = this.crew[i];
+    return !p.snapped && Math.abs(this.frame - p.switchAt) <= this.window && p.ambush < 0;
+  }
+  bait(i: number) {
+    const p = this.crew[i];
+    return this.current(i).line - p.length > 0.42 && p.tension >= 0.24 && p.tension < 0.844;
+  }
   protected computer(i: number, d: number) {
     const p = this.crew[i];
     if (!this.caught(i)) return pad();
     if (this.frame === p.hook) {
       p.reel = p.give = false;
+      const trail = p.grams < Math.max(...this.scores);
+      const risk = this.random(i) < [0.28, 0.48, 0.689, 0.876][d] + (trail ? 0.108 : 0);
+      p.goForGold = risk ? p.switchAt + Math.round(this.jitter(i) * [27, 19, 15, 12][d]) : -1;
       p.change = this.frame + Math.round([61, 41, 23, 9][d] + this.random(i) * (20 - d * 4));
     }
     if (this.frame >= p.change) {
@@ -64,6 +88,11 @@ export class Angling extends BeachGame {
       p.change = this.frame + Math.round([34, 24, 14, 6][d] + this.random(i) * 5);
       p.reel = look < 0.71 + 0.039 * d + error;
       p.give = !p.reel && look > 0.778 + 0.033 * d + error;
+    }
+    if (p.goForGold > 0 && !p.snapped && p.ambush < 0) {
+      const until = p.goForGold - this.frame;
+      if (until >= 1 && until < 12) return pad(0, 0, p.tension < 0.586);
+      if (until === 0 && this.bait(i)) return pad(0, 0, false, true);
     }
     return pad(0, 0, p.reel, p.give);
   }
@@ -78,6 +107,22 @@ export class Angling extends BeachGame {
       const struggle =
         Math.sin(t * (2.976 + fish.power) + fish.phase) + 0.47 * Math.sin(t * 6.746 + 0.42 * fish.phase);
       p.pull = clamp(0.39 + 0.311 * fish.power + struggle * 0.337 - 0.033 * t, 0.147, 1);
+      if (this.chance(i) && input.alt) {
+        p.snapped = true;
+        if (this.bait(i)) {
+          p.ambush = this.frame;
+          const precision = 1 - Math.abs(this.frame - p.switchAt) / this.window;
+          p.giant = Math.round(597 + precision * 661 + fish.power * 190);
+          p.length += 0.654;
+          p.tension = Math.min(0.994, p.tension + 0.131);
+          this.fx('boost', i, 0, 0);
+        }
+      }
+      // A run from the large fish stretches the line before it tires.
+      if (p.giant) {
+        const surge = clamp(1 - (this.frame - p.ambush) / 82);
+        p.pull = clamp(p.pull * 0.76 + 0.71 * surge, 0.119, 1.133);
+      }
       const reel = input.a && !input.b,
         release = input.b;
       const rate = release ? -1.438 : reel ? 0.711 : 0;
@@ -93,7 +138,8 @@ export class Angling extends BeachGame {
         this.fx('caught', i, 0, 0);
       } else if (p.length <= 0) {
         p.catch = this.frame;
-        p.last = fish.grams;
+        p.last = fish.grams + p.giant;
+        if (p.giant) p.bigFish++;
         p.grams += p.last;
         p.count++;
         this.fx('finish', i, 0, 0);

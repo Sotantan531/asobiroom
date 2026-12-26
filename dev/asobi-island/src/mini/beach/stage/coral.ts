@@ -333,6 +333,30 @@ export class DiveView extends BeachStage<Dive> {
     this.repeats(8, (b) => gem(b, 0xff639a, 0xdb165b)),
     this.repeats(8, (b) => jewelBox(b, 0xcc4721)),
   ];
+  private readonly vents = this.repeats(
+    4,
+    (b) => {
+      // A blue bubble band with an upward chevron, distinct from treasure glints.
+      for (let k = 0; k < 18; k++) {
+        const a = (tau * k) / 18;
+        const c = (tau * (k + 1)) / 18;
+        b.rod(
+          v(0.293 * Math.sin(a), 0.293 * Math.cos(a), 0),
+          v(0.293 * Math.sin(c), 0.293 * Math.cos(c), 0),
+          0.036,
+          k < 4 || k > 14 ? cream : 0x45fff8,
+          Skin.Melt,
+          7,
+        );
+      }
+      for (const side of [-1, 1])
+        b.rod(v(0, 0.114, 0.068), v(side * 0.136, -0.034, 0.068), 0.046, cream, Skin.Melt, 7);
+      b.rod(v(0, 0.094, 0.079), v(0, -0.142, 0.079), 0.049, cream, Skin.Melt, 7);
+      b.ball(v(), 0.279, 0.279, 0.067, 0x018ebd, Skin.Steel, 17, 8);
+      b.ball(v(-0.19, 0.179, 0.074), 0.036, 0.036, 0.027, 0xccffff, Skin.Melt, 8, 6);
+    },
+    false,
+  );
   private readonly masks = set4((i) => ({
     head: this.actors[i].hero.root.getObjectByName('Head')!,
     mask: this.part((b) => subMask(b, paint[i])),
@@ -359,6 +383,7 @@ export class DiveView extends BeachStage<Dive> {
     this.rear.material.uniforms.t.value = s.time;
     this.sea.flow(s.time, 0, 0.476);
     this.divisions.clear();
+    this.vents.clear();
     for (const pool of [...this.items, ...this.shoal]) pool.clear();
     for (let k = 0; k < 20; k++) {
       const dir = k % 2 === 1 ? -1 : 1,
@@ -403,6 +428,26 @@ export class DiveView extends BeachStage<Dive> {
         this.items[r.kind].add(x, y, 0.096, 0.893, 0.409 * Math.sin(q), 0.064 * Math.cos(q));
         if (r.kind >= 2) this.glitter(x, y - 0.109, 0.223, s.time + 0.41 * r.depth, 0.542);
       }
+      const inlet = s.vent(i);
+      if (s.breathing(i)) {
+        const bx = lane + inlet.x,
+          by = 1.603 - 0.893 * inlet.depth;
+        this.vents.add(bx, by, -0.753, 1 + 0.065 * Math.sin(4 * s.time));
+        for (let j = 0; j < 6; j++) {
+          const f = (s.time * 1.118 + j * 0.1667) % 1;
+          const size = 0.101 + 0.06 * Math.sin(6 * j + s.time);
+          this.spray.add(
+            bx + 0.144 * Math.cos(j * 4.2 + f * 3),
+            by + 0.32 + f * 0.451,
+            0.276,
+            size,
+            size,
+            0x85ffff,
+            0.93 - f * 0.75,
+            2,
+          );
+        }
+      }
       const x = lane + p.x,
         y = 1.61 - 0.893 * p.depth + 0.067 * Math.cos(s.time * 3.141 + i);
       const rescue = s.recovery(i),
@@ -429,8 +474,22 @@ export class DiveView extends BeachStage<Dive> {
       a.label(
         this.labels,
         1.834,
-        rescue ? '空気切れ' : deposited ? '+' + p.profits : p.value ? p.value + '点' : '',
+        rescue ? '空気切れ' : deposited ? '+' + p.profits : p.jet ? '急浮上！' : p.value ? p.value + '点' : '',
       );
+      if (p.jet)
+        for (let k = 0; k < 16; k++) {
+          const t = (k * 0.371 + s.time * 2) % 1;
+          this.spray.add(
+            x + Math.sin(k * 2.33) * 0.369,
+            y - 0.41 - t * 0.73,
+            -0.084,
+            0.124 * (1 - t),
+            0.247 * (1 - t),
+            0x2cfeff,
+            1 - t,
+            2,
+          );
+        }
       if (surface > 0.17) {
         const wave = 0.528 + 0.052 * Math.sin(s.time * 6 + i);
         this.spray.add(x, 1.43, 0.262, wave * 1.91, wave * 0.32, 0xc7f8ff, 0.619 * surface, 2);
@@ -454,21 +513,27 @@ export class DiveView extends BeachStage<Dive> {
       if (s.frame - p.take < 25) this.glitter(x, y, 0.452, s.time, 0.591);
     }
     const p = s.crew[this.focusSeat];
+    const inlet = s.vent(this.focusSeat);
+    const ready = s.breathing(this.focusSeat);
+    const route = ready && p.depth > inlet.depth - 0.25 && p.bag.length > 0;
+    const tip = '青い泡で「浮上」！ 酸素も回復';
     this.hud.note(
       this.hud.shared
-        ? s.time < 1.443
-          ? 'お宝を海面まで運ぼう！'
+        ? s.time < 4.2
+          ? tip
           : ''
         : s.recovery(this.focusSeat)
           ? '空気切れ！'
-          : p.air < 0.34
-            ? '急いで浮上！'
-            : p.bag.length === 3
-              ? '満タン！ 海面へ'
-              : s.time < 1.443
-                ? 'お宝を海面まで運ぼう！'
-                : '',
-      p.air < 0.34 ? 'warn' : 'gold',
+          : p.jet
+            ? '酸素回復！ このまま浮上'
+            : p.air < 0.341
+              ? '急いで浮上！'
+              : route || s.time < 2.96
+                ? tip
+                : p.bag.length === 3
+                  ? '満タン！ 海面へ'
+                  : '',
+      p.jet ? 'good' : p.air < 0.341 ? 'warn' : 'cold',
       s.players.some((i) => s.crew[i].depth < 0.31),
     );
     this.hud.meter('酸素', p.air, Math.ceil(p.air * 100) + '%', p.air < 0.34 ? '#ff5717' : '#19cfea');

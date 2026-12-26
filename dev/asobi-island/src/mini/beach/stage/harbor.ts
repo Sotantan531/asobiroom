@@ -78,6 +78,25 @@ export class SkipView extends Pier<Skip> {
     },
     false,
   );
+  private readonly rings = this.repeats(
+    4,
+    (b) => {
+      b.ring(v(), 0.407, 0.061, 0xffc000, Skin.Melt, 28);
+      b.ring(v(0, 0.012, 0), 0.331, 0.025, cream, Skin.Melt, 24);
+      for (let i = 0; i < 12; i++)
+        b.ball(
+          v(0.407 * Math.cos(i * 0.5236), 0, 0.407 * Math.sin(i * 0.5236)),
+          0.053,
+          0.079,
+          0.053,
+          0xffef7f,
+          Skin.Melt,
+          8,
+          5,
+        );
+    },
+    false,
+  );
   private readonly rays = set4((i) =>
     this.part((b) => {
       b.rod(v(), v(0, 0, 1.027), 0.031, cream, Skin.Plain);
@@ -93,17 +112,19 @@ export class SkipView extends Pier<Skip> {
       prologue = s.phase < s.powerAt;
     const lead = Math.max(...s.crew.map((p) => p.dist));
     const progress = smooth((t + 0.032) / 1.056);
-    const tracking = Math.min(4.61, lead * 0.111) * progress;
+    const tracking = Math.min(5.79, lead * 0.146) * progress;
     this.frameView(
-      10.614,
-      4.137 + 1.431 * progress,
-      0.733 - progress * 0.604,
-      0.413 + tracking,
+      11.047 + progress * 0.577,
+      3.367 + 2.167 * progress,
+      0.54 - progress * 0.477,
+      0.722 + tracking,
       0.057 - 0.211 * progress,
       36.964,
     );
     this.lineUp(s);
     this.ripple.clear();
+    this.rings.clear();
+    const distance = (dist: number) => 1.931 + Math.min(6, dist) * 0.37 + Math.max(0, dist - 6) * 0.091;
     for (const i of seats) {
       const p = s.crew[i],
         stone = this.stones[i],
@@ -112,6 +133,16 @@ export class SkipView extends Pier<Skip> {
       if (!s.enabled[i]) continue;
       const x = s.spots[i] * 2.68;
       const armed = p.charge >= 0;
+      const marker = distance(s.ring);
+      if (!fly || (armed && !p.wet && p.bounce === 0)) {
+        this.rings.add(x, -0.631, marker, 1, s.time * 0.57);
+        if (!fly) {
+          const impact = s.landing(p.angle, prologue ? 0.762 : armed ? p.power : s.meter);
+          const aligned = Math.abs(impact - s.ring) <= s.radius;
+          this.spray.add(x, -0.548, distance(impact), 0.243, 0.17, aligned ? 0x1fff73 : paint[i], 0.984, 0);
+          if (aligned) this.glitter(x, -0.529, marker, s.time, 0.469);
+        }
+      } else if (s.phase - p.ringAt < 37) this.glitter(x, -0.488, marker, s.time, 1.39);
       const action = fly
         ? armed
           ? t < 0.38
@@ -146,7 +177,7 @@ export class SkipView extends Pier<Skip> {
       ray.position.set(x - 0.343, 0.87, 1.292);
       ray.rotation.x = (p.angle * Math.PI) / 180;
       if (!fly || !armed) continue;
-      const z = 1.931 + p.dist * 0.125;
+      const z = distance(p.dist);
       stone.position.set(x, -0.604 + p.height * 2.441, z);
       const splash = (s.phase - p.splash) / 60;
       if (splash < 0.68) {
@@ -157,40 +188,67 @@ export class SkipView extends Pier<Skip> {
       if (stone.visible) {
         this.sea.contact(i, x, z, 0.237, 0.247);
         this.spray.add(x, stone.position.y, z, 0.52, 0.419, paint[i], 0.517);
-        this.hud.pin(p.bounce + '回', x, stone.position.y + 0.331, z, 'gold');
+        this.hud.pin(
+          (s.phase - p.ringAt < 43 ? '加速！ ' : '') + p.bounce + '回',
+          x,
+          stone.position.y + 0.331,
+          z,
+          s.phase - p.ringAt < 43 ? 'good' : 'gold',
+        );
       }
     }
     const p = s.crew[this.focusSeat];
     const ready = p.charge >= 0;
+    const aim = '金の輪 ' + s.guide.toFixed(1) + '°';
+    const press = '回転連打→緑で決定';
     const note = fly
       ? p.wet
         ? p.bounce + '回 跳ねた！'
         : ''
       : prologue
-        ? p.locked
-          ? '角度決定！'
-          : '左右で角度を決めよう'
+        ? aim
         : ready
           ? '投球準備OK！'
-          : '回転を連打、強さを決定！';
+          : p.lower === p.upper
+            ? '回転連打→強めに'
+            : press;
     this.hud.note(
-      this.hud.shared ? (fly ? '' : prologue ? '角度を決めよう！' : '回転を連打、強さを決定！') : note,
-      prologue ? 'cold' : ready ? 'good' : 'gold',
+      this.hud.shared ? (fly ? '' : prologue ? aim : press) : note,
+      prologue ? 'gold' : ready ? 'good' : 'cold',
       fly,
     );
     if (prologue)
-      this.hud.meter('角度', (p.angle - 3) / 24, Math.round(p.angle) + '°', '#60df66', 0.151, 0.338);
+      this.hud.meter(
+        '角度',
+        (p.angle - 3) / 24,
+        p.angle.toFixed(1) + '°',
+        '#60df66',
+        (s.guide - 3.5) / 24,
+        (s.guide - 2.5) / 24,
+      );
     else if (!fly) {
       const power = ready ? p.power : s.meter;
-      this.hud.meter('強さ', power, Math.round(power * 100) + '%', '#ffbd19', 0.866, 1);
+      const hit = Math.abs(s.landing(p.angle, power) - s.ring) <= s.radius;
+      this.hud.meter(
+        '強さ',
+        power,
+        Math.round(power * 100) + '%',
+        hit ? '#3ef554' : '#ffbd19',
+        p.lower,
+        p.upper,
+      );
     } else this.hud.meter('飛距離', p.dist / 40, p.dist.toFixed(1) + ' m');
   }
   protected override gauge(s: Skip, i: number) {
     const p = s.crew[i];
     return s.phase < s.powerAt
-      ? Math.round(p.angle) + '°'
+      ? p.angle.toFixed(1) + '°'
       : s.phase < s.fire
-        ? '強さ ' + Math.round((p.charge >= 0 ? p.power : s.meter) * 100) + '%'
+        ? (Math.abs(s.landing(p.angle, p.charge >= 0 ? p.power : s.meter) - s.ring) <= s.radius
+            ? '輪の中 '
+            : '強さ ') +
+          Math.round((p.charge >= 0 ? p.power : s.meter) * 100) +
+          '%'
         : p.bounce + ' 回';
   }
 }
@@ -260,9 +318,13 @@ export class AnglingView extends Pier<Angling> {
           ? '+' + (p.last / 1000).toFixed(2) + ' kg'
           : failed < 0.98
             ? '逃げた！'
-            : s.caught(i)
-              ? p.length.toFixed(1) + ' m'
-              : '…',
+            : s.chance(i) && s.bait(i)
+              ? '今！ ゆるめる'
+              : p.ambush >= 0 && s.frame - p.ambush < 43
+                ? '大物！'
+                : s.caught(i)
+                  ? (p.giant ? '金 ' : '') + p.length.toFixed(1) + ' m'
+                  : '…',
       );
       const hand = a.hero.root.getObjectByName('RHand')!;
       hand.getWorldPosition(rod.position);
@@ -296,6 +358,19 @@ export class AnglingView extends Pier<Angling> {
         this.glitter(hook.x, hook.y, hook.z, s.time, 0.712);
         this.spray.burst(v(x, -0.622, 2.261), age, 0.767, true);
       } else if (s.caught(i)) {
+        const approach = (s.frame - p.switchAt) / s.window;
+        if (approach >= -3.1 && approach <= 1.57 && p.ambush < 0) {
+          const leap = Math.max(0, 1 - (approach * 0.71) ** 2);
+          const rise = -0.623 + 0.863 * leap;
+          this.catchables[2].add(fx + 0.32 * approach, rise, fz + 0.156, 0.806, 0.18, -0.6 * approach);
+          this.spray.add(fx + 0.32 * approach, rise + 0.086, fz + 0.054, 0.93, 0.91, 0xffc420, 0.47, 3);
+          this.wake(fx + 0.32 * approach, -0.56, fz + 0.156, s.time, 0.861, 0.186, 1.48);
+        }
+        if (p.giant) {
+          this.glitter(fx, -0.43, fz, s.time, 0.72);
+          if (s.frame - p.ambush < 32)
+            this.spray.burst(v(fx, -0.61, fz), (s.frame - p.ambush) / 60, 0.99, true);
+        }
         this.sea.contact(i, fx, fz, 0.41, 0.331);
         this.wake(fx, fy + 0.083, fz, s.time, p.pull * 0.661, 0.351);
         if (p.pull > 0.72) this.spray.add(fx, fy + 0.14, fz, 0.311, 0.151, 0xe5ffff, 0.883, 2);
@@ -319,11 +394,17 @@ export class AnglingView extends Pier<Angling> {
           ? '逃げられた！'
           : !s.caught(this.focusSeat)
             ? 'アタリを待とう…'
-            : me.tension > 0.844
-              ? '糸をゆるめて！'
-              : me.tension < 0.144
-                ? '巻こう！'
-                : '引きに合わせて巻こう';
+            : s.chance(this.focusSeat) && s.bait(this.focusSeat)
+              ? '金の魚！ 今ゆるめる'
+              : me.ambush >= 0 && s.frame - me.ambush < 36
+                ? '大物がかかった！'
+                : !me.snapped && me.switchAt - s.frame > 0 && me.switchAt - s.frame < 49
+                  ? '巻いて大物を誘おう'
+                  : me.tension > 0.844
+                    ? '糸をゆるめて！'
+                    : me.tension < 0.144
+                      ? '巻こう！'
+                      : '引きに合わせて巻こう';
     this.hud.note(
       this.hud.shared ? (s.time < 1.5 ? '引きに合わせて巻こう！' : '') : label,
       me.tension > 0.844 ? 'warn' : 'gold',
@@ -342,6 +423,9 @@ export class AnglingView extends Pier<Angling> {
     const p = s.crew[i];
     return !s.caught(i)
       ? (p.grams / 1000).toFixed(2) + ' kg'
-      : (p.tension > 0.844 ? 'ゆるめる！' : '巻く') + ' ' + Math.round(p.tension * 100) + '%';
+      : ((s.chance(i) && s.bait(i)) || p.tension > 0.844 ? 'ゆるめる！' : '巻く') +
+          ' ' +
+          Math.round(p.tension * 100) +
+          '%';
   }
 }

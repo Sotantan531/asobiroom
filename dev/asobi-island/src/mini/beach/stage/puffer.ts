@@ -161,6 +161,22 @@ export class PufferView extends BeachStage<Puffer> {
     },
     false,
   );
+  private readonly vane = this.repeats(
+    4,
+    (b) => {
+      for (const side of [-1, 1]) {
+        const x = 0.437 + side * 0.235;
+        b.rod(v(x, -0.105, 0), v(x, 0.105, 0), 0.024, 0x53fff6, Skin.Melt, 6);
+      }
+      b.rod(v(0.201, -0.105, 0), v(0.672, -0.105, 0), 0.018, 0x53fff6, Skin.Melt, 6);
+      for (let k = 0; k < 2; k++) {
+        const y = 0.204 + k * 0.098;
+        for (const side of [-1, 1])
+          b.rod(v(0.437 + side * 0.112, y, 0), v(0.437, y + 0.073, 0), 0.027, cream, Skin.Melt, 7);
+      }
+    },
+    false,
+  );
   private readonly bars = [0x22fcbd, 0xffbc14, 0xff4221].map((color) =>
     this.repeats(44, (b) => b.box(v(), 0.203, 0.109, 0.032, color, Skin.Melt, 0.014), false),
   );
@@ -170,7 +186,10 @@ export class PufferView extends BeachStage<Puffer> {
   }
   protected renderGame(s: Puffer) {
     this.frameView(10.924, 3.087, 1.727, 0.258, -0.016, 38.929);
-    for (const pool of [...this.bars, this.dial, this.pistons]) pool.clear();
+    for (const pool of [...this.bars, this.dial, this.pistons, this.vane]) pool.clear();
+    const gust = s.wind,
+      until = s.nextWind - s.frame;
+    const warning = until < 65;
     for (const i of seats) {
       const p = s.crew[i],
         x = s.spots[i] * 3.042,
@@ -184,7 +203,11 @@ export class PufferView extends BeachStage<Puffer> {
       const working = s.frame - p.pumped < 16;
       const thrust = working ? Math.sin((Math.PI * (s.frame - p.pumped)) / 16) : 0;
       const frac = p.volume / s.limit(i);
-      const text = launch ? (p.loss ? 'パンク！' : '+' + p.value) : Math.floor(frac * 100) + '%';
+      const text = launch
+        ? p.loss
+          ? 'パンク！'
+          : (p.wind ? '風！ ' : '') + '+' + p.value
+        : Math.floor(frac * 100) + '%';
       const a = this.actor(
         s,
         i,
@@ -204,7 +227,7 @@ export class PufferView extends BeachStage<Puffer> {
       f.visible = !launch || !p.loss;
       f.position.set(
         x + 0.274 + 0.044 * Math.sin(s.time * 5.388) * frac,
-        1.366 + size + (launch ? 4.69 * t * t : 0),
+        1.366 + size + (launch ? (p.wind ? 5.04 * t : 4.69 * t * t) : 0),
         0.316,
       );
       f.scale.setScalar(size * (1 + 0.04 * thrust));
@@ -215,6 +238,25 @@ export class PufferView extends BeachStage<Puffer> {
       );
       const y = 3.142;
       this.dial.add(x, y, 0.291);
+      if (warning) this.vane.add(x, y, 0.471);
+      if (gust) {
+        for (let k = 0; k < 11; k++) {
+          const f = (k * 0.617 + s.time * 1.474) % 1;
+          const dx = Math.sin(k * 3.37 + f * 0.95) * 0.866;
+          this.spray.add(
+            x + 0.23 + dx,
+            1.269 + f * 1.78,
+            -0.19,
+            0.076,
+            0.318,
+            0x58ffff,
+            0.86 * Math.sin(f * Math.PI),
+            1,
+            0.037,
+          );
+        }
+        if (s.within(frac)) this.glitter(x + 0.274, 1.422 + size, 0.437, s.time, 0.883);
+      }
       for (let k = 0; k < Math.min(10, Math.floor(frac * 10)); k++) {
         this.bars[k >= 8 ? 2 : k >= 6 ? 1 : 0].add(x - 1.09 + 0.235 * k, y, 0.429);
       }
@@ -254,14 +296,19 @@ export class PufferView extends BeachStage<Puffer> {
       pct,
       Math.floor(pct * 100) + '%',
       pct >= 0.854 ? '#ff4823' : '#18e9fc',
-      0.951,
-      1,
+      gust || warning ? s.low : 0.951,
+      gust || warning ? s.high + 0.01 : 1,
     );
-    this.hud.note(
-      this.hud.shared ? '' : pct > 0.862 ? '今だ！ 飛ばそう' : s.frame < 98 ? '空気入れを連打！' : '',
-      pct > 0.862 ? 'warn' : 'gold',
-      true,
-    );
+    const cue = gust
+      ? '上昇気流！ 60〜80%で +' + s.bonus + '点'
+      : warning
+        ? '上昇気流まで ' + (until / 60).toFixed(1) + '秒　60〜80%をキープ'
+        : !this.hud.shared && pct > 0.862
+          ? '今だ！ 飛ばそう'
+          : s.frame < 98
+            ? '空気入れを連打！'
+            : '';
+    this.hud.note(cue, gust ? 'good' : warning ? 'cold' : pct > 0.862 ? 'warn' : 'gold', true);
   }
   protected override gauge(s: Puffer, i: number) {
     return s.scores[i] + '点　' + Math.floor((s.crew[i].volume / s.limit(i)) * 100) + '%';

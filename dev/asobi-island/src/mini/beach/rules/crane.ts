@@ -23,12 +23,31 @@ const operator = () => ({
   destination: 0,
   release: 0,
   order: -1,
+  magnet: false,
+  unlock: -90,
+  charged: false,
+  doubled: false,
+  hits: 0,
+  saved: 0,
+  risk: false,
+  open: 0,
 });
 /** Operators can ease the cable sideways while it descends. Capture tests against the
  * rotating physical prize positions, not the vertical projections of their anchors. */
 export class Crane extends BeachGame {
   readonly crew = set4(operator);
   readonly angle: number;
+  readonly bottom = 2.259;
+  readonly top = 2.872;
+  inBand(i: number) {
+    const p = this.crew[i];
+    return p.item === 3 && p.h >= this.bottom && p.h <= this.top;
+  }
+  private worth(i: number, item: number) {
+    const p = this.crew[i];
+    if (item === 3 && p.risk && !p.magnet) return 25;
+    return prizes[item] * (p.magnet ? 2 : 1);
+  }
   readonly kinds: number[][] = [];
   constructor(seed: number, active?: readonly number[]) {
     super(57, seed, active, 35);
@@ -63,6 +82,9 @@ export class Crane extends BeachGame {
   }
   protected computer(i: number, d: number) {
     const p = this.crew[i];
+    if (p.phase === 2 && p.item === 3 && p.risk && !p.magnet) {
+      return pad(0, 0, false, p.h >= p.open);
+    }
     if (p.phase === 2)
       return pad(
         0,
@@ -77,6 +99,9 @@ export class Crane extends BeachGame {
     if (this.joining[i] || p.order !== p.lift) {
       p.order = p.lift;
       p.destination = p.x;
+      const behind = this.players.some((j) => this.scores[j] > this.scores[i] + 13);
+      p.risk = this.random(i) < [0.169, 0.338, 0.573, 0.818][d] + (behind ? 0.139 : 0);
+      p.open = (this.bottom + this.top) * 0.5 + this.jitter(i) * [0.79, 0.553, 0.39, 0.234][d];
       p.think = this.frame + [25, 11, 7, 3][d] + Math.round(this.random(i) * 4);
     }
     if (this.frame >= p.think) {
@@ -89,7 +114,8 @@ export class Crane extends BeachGame {
         if (p.reload[j] > this.frame) continue;
         const c = this.socket(j, this.frame + lead * 26);
         const expected = this.kind(i, j);
-        const reward = prizes[expected] + c.y * 8 - Math.abs(c.x - p.x) * 6 + this.jitter(i) * (24 - d * 6);
+        const reward =
+          this.worth(i, expected) + c.y * 8 - Math.abs(c.x - p.x) * 6 + this.jitter(i) * (24 - d * 6);
         if (reward > best) {
           p.destination = c.x + scatter * this.jitter(i);
           best = reward;
@@ -107,18 +133,23 @@ export class Crane extends BeachGame {
           const arrival = Math.abs(x - ahead) / 0.057;
           const item = this.forecast(i, lead, x, arrival);
           if (item < 0) continue;
-          const quality = prizes[item] - arrival * 0.82 + this.jitter(i) * 2.674;
+          const quality = this.worth(i, item) - arrival * 0.82 + this.jitter(i) * 2.674;
           if (quality > plan) {
             plan = quality;
             p.destination = x + this.jitter(i) * 0.04;
           }
         }
-        if (predicted >= 0 && (prizes[predicted] + 3 >= plan || (predicted !== 3 && this.random(i) < 0.751))) {
+        if (
+          predicted >= 0 &&
+          (this.worth(i, predicted) + 3 >= plan || (predicted !== 3 && this.random(i) < 0.751))
+        ) {
           p.release = this.frame;
           p.destination = ahead;
         }
       } else if (
-        (predicted >= 0 && predicted !== 3 && (predicted === 2 || this.random(i) < 0.659)) ||
+        (predicted >= 0 &&
+          (predicted !== 3 || (p.risk && !p.magnet)) &&
+          (predicted === 2 || this.random(i) < 0.659)) ||
         this.random(i) < [0.39, 0.21, 0.126][d]
       ) {
         p.release = this.frame;
@@ -137,9 +168,16 @@ export class Crane extends BeachGame {
         if (!input.tap) continue;
         p.phase = 1;
         p.drop = this.frame;
+        p.charged = false;
         this.fx('slide', i, p.x, 0);
       }
       if (input.alt) {
+        if (!p.magnet && this.inBand(i)) {
+          p.charged = true;
+          p.unlock = this.frame;
+          p.saved++;
+          this.fx('charge', i, p.x, 0);
+        }
         if (p.item !== -1) p.reload[p.catch] = this.frame + 24;
         p.phase = 2;
         p.item = -1;
@@ -175,11 +213,20 @@ export class Crane extends BeachGame {
           p.h = hookRest;
           p.phase = 0;
           p.lift = this.frame;
-          p.value = p.item < 0 ? 0 : prizes[p.item];
+          p.doubled = p.item >= 0 && p.item !== 3 && p.magnet;
+          if (p.doubled) p.hits++;
+          p.value = p.item < 0 ? 0 : prizes[p.item] * (p.doubled ? 2 : 1);
+          // The charge is a one-shot opportunity. Misses and releases spend it.
+          p.magnet = p.charged;
           if (p.value > 0) p.wins++;
-          else p.miss++;
+          else if (!p.charged) p.miss++;
           this.points(i, this.scores[i] + p.value, p.wins * 100 - p.miss);
-          this.fx(p.value > 0 ? 'coin' : p.value < 0 ? 'caught' : 'guard', i, p.x, 0);
+          this.fx(
+            p.charged || p.doubled ? 'boost' : p.value > 0 ? 'coin' : p.value < 0 ? 'caught' : 'guard',
+            i,
+            p.x,
+            0,
+          );
           p.item = -1;
         }
       }

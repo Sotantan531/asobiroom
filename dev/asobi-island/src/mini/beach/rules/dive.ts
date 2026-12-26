@@ -20,6 +20,11 @@ const diver = () => ({
   retreat: false,
   wait: 0,
   low: false,
+  plume: -900,
+  jet: false,
+  lifts: 0,
+  useVent: false,
+  decide: 0,
 });
 export class Dive extends BeachGame {
   readonly crew = set4(diver);
@@ -27,9 +32,23 @@ export class Dive extends BeachGame {
   readonly max = 3.923;
   readonly rescue = 87;
   readonly refill = 225;
+  readonly ventDelay = 505;
+  readonly bubbles: { x: number; depth: number }[];
+  vent(i: number) {
+    return this.bubbles[this.crew[i].lifts % this.bubbles.length];
+  }
+  breathing(i: number) {
+    return this.frame - this.crew[i].plume >= this.ventDelay;
+  }
   constructor(seed: number, active?: readonly number[]) {
     super(10, seed, active, 34);
     const side = this.world() < 0.5 ? -1 : 1;
+    // Vents occupy channels between the glints. The first lies on the
+    // shorter east/west shelf, the next below the opposite ledge.
+    this.bubbles = [
+      { x: side * 0.912, depth: 1.984 },
+      { x: -side * 0.913, depth: 2.991 },
+    ];
     const spots = [
       [-0.746, 0.923, 4, 0],
       [0.863, 1.214, 5, 0],
@@ -62,10 +81,23 @@ export class Dive extends BeachGame {
       p.retreat = false;
       if (p.air < 0.948) return pad();
     }
+    if (!p.depth || this.joining[i]) {
+      p.useVent = this.random(i) < [0.185, 0.362, 0.684, 0.935][d];
+      p.decide = this.frame + Math.round([52, 37, 28, 18][d]);
+    }
+    const vent = this.vent(i);
+    const lift = p.useVent && this.breathing(i) && this.frame >= p.decide;
     if (p.bag.length === 3) p.retreat = true;
-    const upCost = p.depth / (1.818 - 0.103 * p.bag.length);
+    const upCost = p.depth / (1.818 - 0.103 * p.bag.length) + 0.12 * Math.max(0, p.depth - 2.7);
     if (p.air * this.reserve < upCost + [0.655, 0.651, 0.433, 0.375][d]) p.retreat = true;
-    if (p.retreat) return pad(0, 0, false, true);
+    if (p.retreat) {
+      const chase = lift && p.depth > vent.depth - 0.17;
+      // Wait at the inlet only if there is still enough air to get there.
+      const across = Math.abs(p.x - vent.x) / 2.15;
+      const rise = (p.depth - vent.depth) / 1.7;
+      const hold = chase && rise < across - 0.082 && p.air * this.reserve > across + 1.05;
+      return pad(chase ? (vent.x - p.x - p.vx * 0.071) * 5 : 0, 0, false, !hold);
+    }
     if (this.frame >= p.again || p.aim < 0 || field[p.aim].ready > this.frame) {
       p.again = this.frame + Math.round([26, 18, 13, 7][d] + this.random(i) * 8);
       let best = -Infinity,
@@ -76,7 +108,9 @@ export class Dive extends BeachGame {
         const distance = Math.max(Math.abs(r.x - p.x), Math.abs(r.depth - p.depth));
         const time = distance / 1.697 + r.depth / 1.551 + 0.127;
         if (p.air * this.reserve < time && d > 0) continue;
+        const route = lift && r.depth > vent.depth + 0.286 && Math.abs(r.x - vent.x) < 0.63;
         const merit =
+          (route ? 0.45 + d * 0.21 : 0) +
           r.value * [0.014, 0.081, 0.124, 0.203][d] -
           distance * 0.71 +
           this.jitter(i) * [2.028, 1.57, 0.773, 0.436][d];
@@ -99,7 +133,8 @@ export class Dive extends BeachGame {
         input = this.pads[i];
       if (this.recovery(i)) continue;
       const y = input.b ? -1 : input.a ? 1 : input.y;
-      const speed = 1.915 - 0.099 * p.bag.length;
+      if (!input.b) p.jet = false;
+      const speed = (p.jet ? 3.598 : 1.915) - 0.099 * p.bag.length;
       p.vx = stepToward(p.vx, input.x * 2.253, 0.213);
       p.vy = stepToward(p.vy, y * speed, 0.282);
       p.x = clamp(p.x + DT * p.vx, -1.069, 1.069);
@@ -108,6 +143,7 @@ export class Dive extends BeachGame {
         p.vy = 0;
         p.air = Math.min(1, p.air + DT * 0.854);
         p.low = false;
+        p.jet = false;
         if (p.bag.length) {
           p.profits = p.value + (p.bag.length === 3 ? 6 : 0);
           p.total += p.profits;
@@ -118,7 +154,22 @@ export class Dive extends BeachGame {
           this.fx('finish', i, p.x, 0);
         }
       } else {
-        p.air = Math.max(0, p.air - DT / this.reserve);
+        const vent = this.vent(i);
+        if (
+          input.b &&
+          p.vy < 0 &&
+          this.breathing(i) &&
+          Math.hypot(p.x - vent.x, p.depth - vent.depth) < 0.345
+        ) {
+          p.air = Math.min(1, p.air + 0.304);
+          p.plume = this.frame;
+          p.jet = true;
+          p.lifts++;
+          p.low = false;
+          this.fx('boost', i, p.x, p.depth);
+        }
+        const pressure = p.depth > 2.72 ? 1.207 : 1;
+        p.air = Math.max(0, p.air - (pressure * DT) / this.reserve);
         if (!p.low && p.air < 0.341) {
           this.fx('warn', i, p.x, p.depth);
           p.low = true;
@@ -126,6 +177,7 @@ export class Dive extends BeachGame {
         if (!p.air) {
           p.bag.length = 0;
           p.value = 0;
+          p.jet = false;
           p.drown = this.frame;
           p.lost++;
           p.depth = 0;

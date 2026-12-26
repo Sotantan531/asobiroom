@@ -18,7 +18,7 @@ const allCPU = [null, null, null, null];
 function versusFixed(s: Pirates | Chests) {
   if (s instanceof Pirates) {
     const angle = 0.989 * s.time + 0.87 * (s.seed % 7);
-    return pad(0.901 * Math.cos(angle), 0.706 * Math.sin(angle), true, s.frame % 174 === 0);
+    return pad(0.901 * Math.cos(angle), 0.706 * Math.sin(angle), s.frame % 91 < 25, s.frame % 174 === 0);
   }
   if (!s.picking || s.frame % 11 || s.crew[0].locked >= 0) return idle;
   const move = Math.sign(s.ranking[s.guarding ? 1 : 0] - s.crew[0].cursor);

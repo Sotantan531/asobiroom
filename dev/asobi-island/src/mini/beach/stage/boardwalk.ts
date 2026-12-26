@@ -18,7 +18,7 @@ import {
 } from './base';
 import { Banana } from '../rules/banana';
 import { Surf } from '../rules/surf';
-import { buoy } from './rides';
+import { buoy, swimRing } from './rides';
 import { palm, bush, hibiscus, pennants, post } from '../../feature/stage/island';
 
 function ride(b: Batch, tint: number, trim: number) {
@@ -129,6 +129,7 @@ abstract class SeaSport<S extends Banana | Surf> extends BeachStage<S> {
 }
 export class BananaView extends SeaSport<Banana> {
   private readonly boats = set4((i) => this.part((b) => ride(b, paint[i], dark[i])));
+  private readonly buoys = this.repeats(8, (b) => swimRing(b), false);
   private readonly grips = set4((i) => {
     const tube = () => this.part((b) => b.rod(v(), v(0, 1, 0), 0.039, dark[i], Skin.Cloth, 8), false);
     return {
@@ -168,6 +169,7 @@ export class BananaView extends SeaSport<Banana> {
     this.sea.flow(s.time, -s.time * 4.674, 1.31);
     this.route(s.time, s.time * 3.79, s.force * 0.476);
     this.lines.clear();
+    this.buoys.clear();
     for (const i of seats) {
       const p = s.crew[i],
         b = this.boats[i];
@@ -187,6 +189,22 @@ export class BananaView extends SeaSport<Banana> {
       b.rotation.set(pitch, turn, roll, 'YXZ');
       b.visible = age < 1.184;
       if (!fell) this.lines.add(x + 0.43 * p.lean + 0.946 * turn, y + 0.483, z + 1.339, 0.89, -0.031 * s.force);
+      const side = s.buoy(i);
+      if (!fell && side) {
+        const z0 = z + 0.67 + 3.32 * Math.max(0, 0.32 - s.approach);
+        this.buoys.add(
+          x + side * 0.91,
+          0.42 + 0.067 * Math.cos(s.time * 6),
+          z0,
+          0.578,
+          0.21 * side,
+          -side * 0.153,
+          1.18,
+        );
+        this.glitter(x + side * 0.91, 0.073, z0, s.time, 0.531);
+      }
+      if (!fell && p.ring) this.buoys.add(x + 0.541, y + 0.291, z - 0.741, 0.438, 0.25, roll, 1.24);
+      if (s.frame - p.saved < 27) this.spray.burst(v(x, 0.17, z), (s.frame - p.saved) / 60, 0.91, true);
       const mounted = age < 0.277;
       const off = Math.sign(p.lean) * Math.min(0.983, age * 2.486);
       const ax = x - 0.311 * Math.sin(roll) + off,
@@ -211,7 +229,19 @@ export class BananaView extends SeaSport<Banana> {
         a.label(
           this.labels,
           mounted ? 1.941 : 1.326,
-          fell ? '落下！' : Math.abs(p.lean) > 0.678 ? '危ない！' : '',
+          fell
+            ? '落下！'
+            : s.frame - p.saved < 36
+              ? '救出！'
+              : s.frame - p.hooked < 38
+                ? '浮き輪 +' + p.ringScore
+                : Math.abs(p.lean) > 0.678
+                  ? '危ない！'
+                  : side && p.lean * side >= 0.286
+                    ? '戻して！'
+                    : p.ring
+                      ? '浮き輪あり'
+                      : '',
         );
         if (!fell) {
           const l = grip.left.getWorldPosition(v()),
@@ -237,15 +267,24 @@ export class BananaView extends SeaSport<Banana> {
     this.hud.note(
       !this.hud.shared && me.fall >= 0
         ? '海に落ちちゃった！'
-        : turn
-          ? s.force > 0
-            ? '◀ 左にかたむけよう'
-            : '右にかたむけよう ▶'
-          : '中央をキープ！',
+        : !this.hud.shared && s.frame - me.hooked < 38
+          ? me.ringScore === 64
+            ? '浮き輪を追加！ +64点'
+            : '落水を１回防ぐよ！'
+          : s.ringSide && s.approach < 0.71
+            ? s.ringSide < 0
+              ? '左の浮き輪から右へ戻そう ▶'
+              : '◀ 右の浮き輪から左へ戻そう'
+            : turn
+              ? s.force > 0
+                ? '◀ 左にかたむけよう'
+                : '右にかたむけよう ▶'
+              : '中央をキープ！',
       me.fall >= 0 ? 'warn' : turn ? 'gold' : 'cold',
+      !this.hud.shared,
     );
     this.hud.meter(
-      'バランス',
+      me.ring ? '浮き輪あり' : 'バランス',
       0.5 + me.lean * 0.416,
       Math.abs(me.lean) < 0.577 ? '安定' : '危険',
       Math.abs(me.lean) < 0.577 ? '#35dfa9' : '#fb6328',
@@ -258,7 +297,7 @@ export class BananaView extends SeaSport<Banana> {
     return p.fall >= 0
       ? (p.fall / 60).toFixed(1) + '秒'
       : Math.abs(p.lean) < 0.42
-        ? '安定'
+        ? s.scores[i] + '点'
         : p.lean > 0
           ? '◀ 左へ'
           : '右へ ▶';
@@ -276,6 +315,20 @@ function hoop(b: Batch) {
 export class SurfView extends SeaSport<Surf> {
   private readonly boards = set4((i) => this.part((b) => board(b, paint[i], dark[i])));
   private readonly hoops = this.repeats(4, hoop, false);
+  private readonly rubies = this.repeats(
+    4,
+    (b) => {
+      b.ring(v(), 0.428, 0.058, 0xff2b1a, Skin.Melt, 24, axisZ);
+      b.ring(v(), 0.464, 0.021, cream, Skin.Melt, 24, axisZ);
+      b.seal(v(), 0.293, 5, axisX, axisY, 0xff3026);
+      b.seal(v(0, 0, 0.039), 0.143, 5, axisX, axisY, 0xffde10);
+      for (const side of [-1, 1]) {
+        b.rod(v(0.391 * side, -0.116, 0), v(0.433 * side, -1.37, 0), 0.024, cream, Skin.Rope);
+        b.ball(v(0.427 * side, -0.919, 0), 0.077, 0.149, 0.077, 0xff3026, Skin.Plain);
+      }
+    },
+    false,
+  );
   private readonly lanes = this.repeats(
     54,
     (b) => b.ball(v(), 0.042, 0.063, 0.042, 0xffffe8, Skin.Melt),
@@ -290,6 +343,7 @@ export class SurfView extends SeaSport<Surf> {
     this.sea.flow(s.time, -max * 0.552, 0.891);
     this.route(s.time, max * 0.511, 0.386);
     this.hoops.clear();
+    this.rubies.clear();
     this.lanes.clear();
     for (const i of seats) {
       const p = s.crew[i],
@@ -301,7 +355,7 @@ export class SurfView extends SeaSport<Surf> {
       const lead = clamp((max - p.distance) * 0.064, 0, 1.306);
       const z = 0.014 - lead + 0.049 * Math.cos(s.time * 4.119 + i);
       const landing = s.frame - p.land < 12,
-        boosted = s.frame - p.boost < 61,
+        boosted = s.frame - p.boost < 61 || s.fast(i),
         wipe = s.frame - p.wipe < 36;
       const air = p.height > 0;
       const y = 0.071 + p.height * 0.69 + 0.046 * Math.sin(s.time * 5.14 + i);
@@ -313,9 +367,11 @@ export class SurfView extends SeaSport<Surf> {
         ? 'ゴール！'
         : wipe
           ? '転倒！'
-          : s.frame - p.boost < 36
-            ? 'トリック！'
-            : s.order.indexOf(i) + 1 + '位';
+          : s.fast(i)
+            ? '大加速！'
+            : s.frame - p.boost < 36
+              ? 'トリック！'
+              : s.order.indexOf(i) + 1 + '位';
       const a = this.actor(
         s,
         i,
@@ -335,23 +391,40 @@ export class SurfView extends SeaSport<Surf> {
       this.sea.contact(i, x, z, air ? 0.41 : 0.613, 0.883);
       this.wake(x, 0.072, z - 0.296, s.time, air ? 0.173 : boosted ? 1 : 0.827, 0.647);
       if (landing) this.spray.burst(v(x, 0.091, z), (s.frame - p.land) / 60, 0.884, true);
-      if (boosted) this.glitter(x, 0.261, z, s.time, 0.919);
+      if (boosted) this.glitter(x, 0.261, z, s.time, s.fast(i) ? 1.441 : 0.919);
+      if (s.fast(i))
+        for (let k = 0; k < 6; k++) {
+          const q = (k * 0.382 + s.time * 2.1) % 1;
+          this.spray.add(
+            x + (k % 2 ? 1 : -1) * (0.27 + 0.323 * q),
+            y + 0.024,
+            z - 0.37 - q * 1.02,
+            0.07,
+            0.317,
+            0xff3921,
+            1 - q,
+            1,
+            0.3,
+          );
+        }
       if (i !== s.players[0])
         for (let k = 0; k < 13; k++)
           this.lanes.add(lane - 1.387, 0.075, 5.611 - k * 0.829 - ((max * 0.511) % 0.829));
       const gate = s.next(i);
       if (!gate) continue;
-      const dz = (gate.at - p.distance) * 0.539;
+      const dz = (gate.at - p.distance) * (gate.ruby === null ? 0.539 : 0.371);
       if (dz > 5.932) continue;
-      const spot = lane + gate.x;
+      // Keep incoming targets inside their own projected player lane on narrow screens.
+      const ahead = lane * (1 - dz * 0.074);
+      const spot = ahead + gate.x;
       const scale = clamp((5.932 - dz) / 1.08) * clamp(dz / 0.951);
-      this.sea.lane(i, lane, z + dz, 1.14, gate.h * scale);
+      this.sea.lane(i, ahead, z + dz, 1.14, gate.h * scale);
       for (let k = 0; k < 19; k++) {
         const px = 1.03 * Math.sin(k * 5.23),
           age = (s.time * 2.491 + k * 0.614) % 1;
         const h = gate.h * scale * Math.exp(-((px / 1.14) ** 4));
         this.spray.add(
-          lane + px,
+          ahead + px,
           h + 0.12 * Math.sin(age * Math.PI),
           z + dz + 0.226 * age,
           0.172,
@@ -362,30 +435,53 @@ export class SurfView extends SeaSport<Surf> {
         );
       }
       this.hoops.add(spot, 0.379 + gate.h * 0.831, z + dz, scale * 0.673, 0.069);
+      if (gate.ruby !== null) {
+        this.rubies.add(ahead + gate.ruby, 0.379 + (gate.h + s.lift) * 0.831, z + dz, scale * 0.719, -0.047);
+        this.glitter(ahead + gate.ruby, 0.375 + (gate.h + s.lift) * 0.831, z + dz, s.time, 0.716);
+      }
       this.sea.contact(i + 4, spot, z + dz, 0.721, 0.769);
       if (i === this.focusSeat) this.glitter(spot, 0.287 + gate.h, z + dz, s.time, 0.486);
     }
     const p = s.crew[this.focusSeat],
       gate = s.next(this.focusSeat);
+    const split = gate && gate.ruby !== null;
+    const red = split && Math.abs(gate.ruby! - p.x) < s.tight + 0.066;
     const align = gate ? gate.x - p.x : 0;
+    const risk = gate?.ruby && gate.ruby < 0 ? '◀ 大加速の赤星' : '大加速の赤星 ▶';
     const time = s.until(this.focusSeat);
     const note = p.finish
       ? 'ゴール！'
       : p.height > 0
         ? p.vy < 0
           ? '板を戻そう！'
-          : '空中でトリック！'
+          : p.steep
+            ? '赤星！ トリックしよう！'
+            : '空中でトリック！'
         : !gate
           ? 'ゴールまであと少し！'
-          : Math.abs(align) > 0.388
-            ? align < 0
-              ? '◀ 左の星へ'
-              : '右の星へ ▶'
-            : time > 0.397
-              ? '星をねらおう！'
-              : 'ジャンプ！';
+          : split && time > 0.46 && time < 1.62
+            ? risk
+            : red
+              ? time > 0.376
+                ? '少し早めに！'
+                : time > 0.195
+                  ? '今ジャンプ！'
+                  : 'ジャンプ！'
+              : Math.abs(align) > 0.388
+                ? align < 0
+                  ? '◀ 左の星へ'
+                  : '右の星へ ▶'
+                : time > 0.397
+                  ? '星をねらおう！'
+                  : 'ジャンプ！';
     this.hud.note(
-      this.hud.shared ? (s.time < 1 ? '星をねらおう！' : '') : note,
+      this.hud.shared
+        ? s.time < 1
+          ? '星をねらおう！'
+          : s.players.some((i) => s.next(i)?.ruby != null && s.until(i) < 1.63)
+            ? '高い赤星＋トリックで大加速！'
+            : ''
+        : note,
       time < 0.397 ? 'gold' : p.height > 0 ? 'good' : 'cold',
       p.height > 0.046,
     );
@@ -403,13 +499,17 @@ export class SurfView extends SeaSport<Surf> {
           : 'トリック！'
         : !r
           ? 'あと少し！'
-          : Math.abs(gap) > 0.39
-            ? gap < 0
-              ? '◀ 左へ'
-              : '右へ ▶'
-            : s.until(i) < 0.397
-              ? 'ジャンプ！'
-              : '残り ' + Math.ceil(s.length - p.distance) + 'm';
+          : r.ruby !== null && Math.abs(p.x - r.ruby) < s.tight + 0.066
+            ? s.until(i) < 0.392
+              ? '赤ジャンプ！'
+              : '赤星！'
+            : Math.abs(gap) > 0.39
+              ? gap < 0
+                ? '◀ 左へ'
+                : '右へ ▶'
+              : s.until(i) < 0.397
+                ? 'ジャンプ！'
+                : '残り ' + Math.ceil(s.length - p.distance) + 'm';
     return s.order.indexOf(i) + 1 + '位　' + text;
   }
 }
