@@ -1,13 +1,13 @@
 import { arrowKind } from './yatsugae.js?v=20261224r1';
-import { positionOnLine } from './footwork.js?v=20261224r1';
+import { positionOnLine } from './footwork.js?v=20261226r1';
 import { vec, smooth } from './engine.js?v=20261224r1';
 import { TARGET, TSUNOMI, COLLEGE_PRESETS, flightAt, equipmentStats } from './flight.js?v=20261224r1';
 import { dress, poseOther } from './archers.js?v=20261224r1';
 import { FORWARD, LENGTH } from './gear.js?v=20261224r1';
 import { shootingForm } from './form.js?v=20261224r1';
-import { intoDraw } from './lens.js?v=20261224r1';
+import { intoDraw } from './lens.js?v=20261226r1';
 import { poseShooter } from './shooter.js?v=20261224r1';
-import { sampleDraw } from './online-rules.js?v=20261224r1';
+import { sampleDraw, isEnteki } from './online-rules.js?v=20261226r1';
 
 function outfit(person) {
   const preset = COLLEGE_PRESETS[person.college] || { top: '#f0eee5', hakama: '#171c23', inner: '#20252b' };
@@ -39,10 +39,11 @@ export function onlineScene(world) {
   const dir = vec();
   const pos = vec();
 
-  function enter() {
+  function enter(target) {
     const { scene, range, gear, boardStations, windSock } = world();
-    windSock.visible = true;
-    range.switchTo('shrine');
+    const far = isEnteki(target);
+    windSock.visible = !far;
+    range.switchTo(far ? 'enteki' : 'shrine');
     current = previous = formation = null;
     hidden = [...boardStations.map((station) => station.g), ...scene.children.filter((o) => o.userData.boardBatch)]
       .filter((o) => o.visible);
@@ -63,9 +64,10 @@ export function onlineScene(world) {
     const { range, actors, gear, laneX, audio } = w;
     current = turn.id;
     flight = null;
-    // Enkin uses one common target. In mixed clubs an athlete appears only
-    // in their own gender's line, without empty gaps in the visible lanes.
-    const common = turn.kind === 'enkin';
+    // The outdoor field has one firing position and one butt. Bring forward
+    // only the scheduled archer, even when the roster contains six people.
+    const far = isEnteki(turn.target);
+    const common = far || turn.kind === 'enkin';
     field = common ? 0 : turn.seat;
     const line = room.players[turn.seat].roster.filter((p) => p.gender === turn.gender);
     const opposite = room.players[1 - turn.seat].roster.filter((p) => p.gender === turn.gender);
@@ -74,7 +76,7 @@ export function onlineScene(world) {
     const fields = dual ? 3 : 1 << field;
     const x = laneX(turn.slot, field, cfg.mode, lanes);
     TARGET.x = x;
-    const key = [turn.kind, turn.no, turn.gender, lanes].join('/');
+    const key = [turn.kind, turn.no, turn.gender, lanes, far ? turn.id : 0].join('/');
     if (formation?.key !== key) {
       gear.spareArrow.visible = false;
       for (const a of [...gear.arrowPool, ...gear.npcPool]) a.visible = false;
@@ -90,7 +92,7 @@ export function onlineScene(world) {
     for (const actor of actors.lineup) {
       const seat = actor.field === field ? turn.seat : 1 - turn.seat;
       const roster = actor.field === field ? line : opposite;
-      actor.online = actor.field < 2 && !!(fields & (1 << actor.field)) && actor.lane < lanes;
+      actor.online = actor.field < 2 && !!(fields & (1 << actor.field)) && actor.lane < lanes && (!far || actor.lane === turn.slot);
       if (!actor.online) continue;
       actor.g.position.set(laneX(actor.lane, actor.field, cfg.mode, lanes), 0, 0);
       actor.g.rotation.y = 0;
@@ -153,7 +155,7 @@ export function onlineScene(world) {
     const clock = Math.max(0, (now - turn.at) / 1000);
     const own = room.seat === turn.seat;
     const blend = !own ? 0 : phase === 'flight' && !last.early ? 1 : intoDraw(phase, age);
-    const inspect = phase === 'aftermath' && age < 0.55;
+    const inspect = phase === 'aftermath' && age < (isEnteki(turn.target) ? 1.15 : 0.55);
     const hide = inspect || (phase === 'flight' && !last.early && clock - flight?.releasedAt > 0.1);
     const leaving = phase === 'exit';
     const closeUp = phase === 'prep' && frame.opening == null;
@@ -183,7 +185,7 @@ export function onlineScene(world) {
       if (leaving) positionOnLine(actor, motion, w.laneX(actor.lane, actor.field, cfg.mode, formation.lanes), 0);
       poseOther(actor, now / 1000, motion);
     }
-    const impact = inspect ? flight.shot.contact : null;
+    const impact = inspect ? flight.rest?.tip ?? flight.shot.contact : null;
     const watch = !own && !last;
     w.compose({
       nocking: closeUp ? { kind: frame.kind, t: formAge } : null,

@@ -4,6 +4,16 @@ import { flightAt, TEMPO, TARGET } from './flight.js?v=20261224r1';
 import { MOUTH, anchorAlong } from './anchor.js?v=20261224r1';
 import { CENTRE_HEIGHT, RANGE } from './targets.js?v=20261224r1';
 
+// Show bow alignment relative to the still-air anchor. Crosswind and
+// release errors remain the shooter's responsibility in both modes.
+export function alignSight(el, viewport, camera, aim, sway) {
+  const focal = viewport.h / (2 * Math.tan(camera.fov * Math.PI / 360));
+  const dx = clamp(focal * Math.tan(aim.x + sway.x), -viewport.w * .32, viewport.w * .32);
+  const dy = clamp(-focal * Math.tan(aim.y + sway.y), -viewport.h * .22, viewport.h * .22);
+  el.style.setProperty('--dx', dx.toFixed(1) + 'px');
+  el.style.setProperty('--dy', dy.toFixed(1) + 'px');
+}
+
 // The right eye looks down the actual line toward the centre. At a neutral
 // anchor the shaft touches the right cheek 15 mm off the shooting line. The
 // arrow passes to the right of the winding; the sight picture is the exposed

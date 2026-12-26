@@ -7,7 +7,7 @@ import { buildArchers, dress, poseOther } from './archers.js?v=20261224r1';
 import { DEFAULTS, TEMPO, COLLEGE_PRESETS } from './flight.js?v=20261224r1';
 import { shootingForm } from './form.js?v=20261224r1';
 import { poseShooter } from './shooter.js?v=20261224r1';
-import { ENTRY_TIME, LINE_TIME, SALUTE_TIME, SET_FEET, lineMotion, positionOnLine, entersOnline, onlineDeparture } from './footwork.js?v=20261224r1';
+import { ENTRY_TIME, LINE_TIME, SALUTE_TIME, SET_FEET, lineMotion, positionOnLine, entersOnline, onlineDeparture } from './footwork.js?v=20261226r1';
 
 const { human, lineup } = buildArchers(new T.Scene(), true, 3, 1);
 const gear = {bow:new T.Group(), draw(){}, fade(){}};

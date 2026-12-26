@@ -12,8 +12,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <link rel="help" href="/guides/kyudo/#practice" title="四射の矢所を見て射直す">
 <noscript><link rel="stylesheet" href="/launch-help.css?v=read1"></noscript>
 <link rel="stylesheet" href="/kyudo-range/renewal.css?v=20261224r1">
-<link rel="stylesheet" href="/kyudo-range/online.css?v=20261224r1">
-<link rel="stylesheet" href="/kyudo-range/ma.css?v=1">
+<link rel="stylesheet" href="/kyudo-range/online.css?v=20261226r1">
+<link rel="stylesheet" href="/kyudo-range/ma.css?v=2">
 </head>
 <body>
   <header>
@@ -166,7 +166,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         <div id="stageName" class="stage-name">学校の弓道場 / 練習</div>
         <div id="shotRecords" class="shot-records"><small>四ツ矢</small></div>
       </div>
-      <div id="sight" aria-hidden="true" hidden><i></i><b></b></div>
+      <div id="sight" class="aim-sight" aria-hidden="true" hidden><i></i><b></b></div>
       <details id="conditions" class="match-strip">
         <summary>試合情報</summary>
         <div>
@@ -425,7 +425,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     <h2>初めての四射</h2>
     <p><b>準備を短くする</b>　入場中や矢番え中に「引分けまでスキップ」（Sキー）で打起しを終えた姿勢へ。環を合わせて押し、横から斜め下へ引きます。道場選択で毎射の開始位置も選べます。</p>
     <p><b>次の一射</b>　残心後は自動で次の射へ進みます。再生や看的板を開くと自動進行は止まります。最終射は「成績を見る」を押してください。</p>
-    <p><b>遠的</b>　60mの個人記録会。五色的は中心から10・9・7・5・3点、霞的は的中数を競います。弓力に応じた仰角が基準です。風の矢印と逆の方向へ狙いを調整しましょう。</p>
+    <p><b>遠的</b>　60m先の的を狙います。個人記録会とオンラインの個人戦・団体戦が遊べます。五色的は中心から10・9・7・5・3点、霞的は的中数を競います。弓力に応じた仰角が基準です。風の矢印と逆の方向へ狙いを調整しましょう。</p>
     <ol>
       <li>
         <strong>学校の弓道場で四射を選ぶ。</strong
@@ -647,7 +647,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   <script src="/asobi-player.js?v=perf20261208"></script>
   <script src="/asobi-activity.js?v=perf20261208"></script>
   <script id="game-code" type="module">
-    const loading = import('/kyudo-range/game.js?v=20261224r1');
+    const loading = import('/kyudo-range/game.js?v=20261226r1');
     window.asobiBootWait?.(loading);
     try {
       await loading;

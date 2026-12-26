@@ -4,7 +4,7 @@ import { T, vec } from './engine.js?v=20261224r1';
 import { DEFAULTS, TARGET, TEMPO } from './flight.js?v=20261224r1';
 import { buildArchers, poseHuman, poseOther } from './archers.js?v=20261224r1';
 import { shootingForm, carryForm } from './form.js?v=20261224r1';
-import { cameraRig } from './lens.js?v=20261224r1';
+import { cameraRig } from './lens.js?v=20261226r1';
 
 const { human, lineup } = buildArchers(new T.Scene(), true);
 const x = TARGET.x;

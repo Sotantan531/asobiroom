@@ -85,7 +85,11 @@ export function positionOnLine(actor, motion, x, floor) {
 // The network clock has a fixed preparation window. A dual field stands
 // together at the first member's turn. Later pairs and izume stay put.
 // In enkin each competitor actually replaces the other at a single target.
-export function entersOnline(room, turn) {
+export function entersOnline(room, turn, sharedRange = false) {
+  if (sharedRange) {
+    const previous = room.last?.turn;
+    return previous?.seat !== turn.seat || previous.lane !== turn.lane;
+  }
   if (turn.kind === 'enkin') {
     const previous = room.last?.turn;
     // A tied pair swaps the shooting order, leaving the last shooter in place.
@@ -100,7 +104,7 @@ export function entersOnline(room, turn) {
 // finish immediately, and no delay is added to an opponent's live turn.
 export function onlineDeparture(room, now) {
   if (room.phase !== 'ended' || !room.last || now < room.last.until ||
-      !['team','regular','izume','enkin'].includes(room.reason)) return null;
+      !['team','regular','izume','enkin','enteki'].includes(room.reason)) return null;
   const progress = (now - room.last.until) / (LINE_TIME * 1000);
   return progress < 1 ? { phase: 'exit', progress } : null;
 }

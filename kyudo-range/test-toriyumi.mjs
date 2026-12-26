@@ -7,8 +7,8 @@ import { MODELS } from './bows.js?v=20261224r1';
 import { COLLEGE_PRESETS, DEFAULTS } from './flight.js?v=20261224r1';
 import { LENGTH } from './anchor.js?v=20261224r1';
 import { UPPER, LOWER, HORN, crossSection, yumiPath } from './yumi.js?v=20261224r1';
-import { positionOnLine, ENTRY_TIME, LINE_TIME } from './footwork.js?v=20261224r1';
-import { cameraRig } from './lens.js?v=20261224r1';
+import { positionOnLine, ENTRY_TIME, LINE_TIME } from './footwork.js?v=20261226r1';
+import { cameraRig } from './lens.js?v=20261226r1';
 import { shootingForm } from './form.js?v=20261224r1';
 import { poseShooter } from './shooter.js?v=20261224r1';
 

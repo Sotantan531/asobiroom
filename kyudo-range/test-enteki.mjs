@@ -8,7 +8,7 @@ import {
   ARROWS, DEFAULTS, MODELS, STAGES, TARGET, TARGETS, flightAt,
   solveForOffset, solveRelease, solveShot, shotVerdict, targetContains,
 } from './flight.js?v=20261224r1';
-import { matchOptions, equipment } from './online-rules.js?v=20261224r1';
+import { matchOptions, equipment } from './online-rules.js?v=20261226r1';
 
 const zero = { x: 0, y: 0 };
 const neutral = () => 0.5;
@@ -26,9 +26,10 @@ for (const type of types) {
   assert.equal(spec.radius, 0.5);
   assert.equal(spec.height, 0.97);
   close(spec.tilt * 180 / Math.PI, 15);
-  // The authenticated duel remains a separate 28 m event.
+  // Online rooms preserve the face and select its corresponding stage.
   const options = matchOptions({ ...cfg, target: type });
-  assert.equal(options.target, 'standard');
+  assert.equal(options.target, type);
+  assert.equal(equipment({}, options.target).mode, 'enteki');
   assert.equal(equipment({}).mode, 'shrine');
 }
 

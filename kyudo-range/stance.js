@@ -2,7 +2,7 @@
 // Both the featured archer and each member of a tachi use this solver.
 import { T, vec, clamp, smooth, lerp } from './engine.js?v=20261224r1';
 import { RIGHT_SLOT } from './hands.js?v=20261224r1';
-import { hipX, CLOSED } from './footwork.js?v=20261224r1';
+import { hipX, CLOSED } from './footwork.js?v=20261226r1';
 import { DRAW } from './bows.js?v=20261224r1';
 import { MOUTH } from './anchor.js?v=20261224r1';
 

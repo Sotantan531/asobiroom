@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { cameraRig } from './lens.js?v=20261224r1';
+import { cameraRig } from './lens.js?v=20261226r1';
 import { T, vec } from './engine.js?v=20261224r1';
 import { buildArchers, dress, poseOther } from './archers.js?v=20261224r1';
 import { LENGTH, NOCK_X, NOCK_Y, BRACE } from './anchor.js?v=20261224r1';

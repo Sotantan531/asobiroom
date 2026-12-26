@@ -4,7 +4,7 @@ import { T, smooth, vec } from './engine.js?v=20261224r1';
 import { bowFor } from './bows.js?v=20261224r1';
 import { UPPER, HORN, crossSection, yumiPath } from './yumi.js?v=20261224r1';
 import { LENGTH } from './anchor.js?v=20261224r1';
-import { hipX } from './footwork.js?v=20261224r1';
+import { hipX } from './footwork.js?v=20261226r1';
 
 const up = vec(0, 1, 0);
 const left = vec(0, 0, -1);

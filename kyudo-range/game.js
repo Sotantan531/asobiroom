@@ -31,14 +31,14 @@ import { buildArchers, dress, poseOther } from './archers.js?v=20261224r1';
 import { createRange, printTarget } from './range.js?v=20261224r1';
 import { sceneryCache } from './scenery-cache.js?v=20261224r1';
 import { CompatibilityRenderer } from './software.js?v=20261224r1';
-import { cameraRig, aimAngle, intoDraw } from './lens.js?v=20261224r1';
+import { cameraRig, aimAngle, intoDraw, alignSight } from './lens.js?v=20261226r1';
 import { member, appearance, restoreRoster, editRoster } from './roster.js?v=20261224r1';
 import { meetBook, archiveMeet } from './records.js?v=20261224r1';
 import { athlete } from './athletes.js?v=20261224r1';
 import { MAX_LANES, POSITIONS_BY_SIZE, LANE_SPACING, selectTarget, placeRoster, distanceGroups, compareDistance, splitCutoff } from './competition.js?v=20261224r1';
 import { leagueController } from './league.js?v=20261224r1';
 import { individualEntries, chooseEntry, qualifyingBlock } from './entries.js?v=20261224r1';
-import { ENTRY_TIME, LINE_TIME, SALUTE_TIME, SET_FEET, positionOnLine, lineMotion } from './footwork.js?v=20261224r1';
+import { ENTRY_TIME, LINE_TIME, SALUTE_TIME, SET_FEET, positionOnLine, lineMotion } from './footwork.js?v=20261226r1';
 import { arrowKind, nockingCue, prepTime, readyAt } from './yatsugae.js?v=20261224r1';
 import { actionAt } from './sequence.js?v=20261224r1';
 import { meetModel, cpuTrajectory, shotContext, orderFor, score, count } from './team.js?v=20261224r1';
@@ -2920,7 +2920,6 @@ function updateModeUI() {
   if (renderer && !software) put('loadMessage',cfg.prepareFrom==='hiki'
     ? '環を合わせて長押し → 横、斜め下へ引いて会で離す'
     : '上・横・斜め下へゆっくりドラッグ → 会で狙って離す');
-  $('onlineOpen').textContent = outdoors() ? 'オンライン対戦（近的）' : 'オンライン対戦';
   updateBest();
 }
 const PHASE_INFO = {
@@ -3051,14 +3050,7 @@ function renderHUD() {
   $('stage').classList.toggle('short-start', !!atDrawStart());
   $('sight').hidden = !(outdoors() && charging && cfg.sightEnabled);
   if (!$('sight').hidden) {
-    // Separate scales at the edges of the sight picture. Show bow alignment
-    // relative to a still-air anchor, never the predicted point of impact.
-    const sway = swayAt(equipment(),clock,kai,focus,mentalState());
-    const focal = viewport.h / (2*Math.tan(camera.fov*Math.PI/360));
-    const dx = clamp(focal*Math.tan(aim.x+sway.x),-viewport.w*.32,viewport.w*.32);
-    const dy = clamp(-focal*Math.tan(aim.y+sway.y),-viewport.h*.22,viewport.h*.22);
-    $('sight').style.setProperty('--dx',dx.toFixed(1)+'px');
-    $('sight').style.setProperty('--dy',dy.toFixed(1)+'px');
+    alignSight($('sight'), viewport, camera, aim, swayAt(equipment(), clock, kai, focus, mentalState()));
   }
   $('drawGuide').hidden = !drawing;
   if (drawing) {
@@ -4612,7 +4604,7 @@ $('onlineOpen').onclick=async ()=>{
   $('onlineOpen').disabled=true;
   try{
     if(!online){
-      const {createOnline}=await import('./online.js?v=20261224r1');
+      const {createOnline}=await import('./online.js?v=20261226r1');
       online=createOnline({
         config:()=>cfg,profile:profilePlayerName,
         roster:()=>cfg.roster.map((_,i)=>({...cfg,...member(cfg,i,profilePlayerName(),true),patch:collegePatch(cfg.college)})),

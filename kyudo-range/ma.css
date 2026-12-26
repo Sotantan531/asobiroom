@@ -98,16 +98,16 @@
 #stage #nextArrow{background:#f7d28b;color:#162f33;border-color:#fce4af}
 #stage.short-start #hold{margin-bottom:min(14cqh,120px)}
 #stage:has(#autoProgress:not([hidden])) #nextArrow:before{content:"自動　";font-size:.74em;font-weight:500}
-#sight{position:absolute;left:50%;top:50%;pointer-events:none;--offset:clamp(44px,12cqmin,100px);filter:drop-shadow(0 1px 2px #000)}
-#sight i,#sight b{position:absolute;display:block}
-#sight i{bottom:var(--offset);left:-9px;width:18px;height:10px;border-bottom:1px solid #fff}
-#sight b{right:var(--offset);top:-9px;height:18px;width:10px;border-right:1px solid #fff}
-#sight i:after,#sight b:after{content:'';display:block;background:#fff;position:absolute}
-#sight i:after{left:8px;bottom:0;width:2px;height:7px}
-#sight b:after{right:0;top:8px;width:7px;height:2px}
-#sight i:before,#sight b:before{content:'';position:absolute;width:9px;height:9px;background:#ffcf58;border:1px solid #2f1804}
-#sight i:before{left:4px;top:-11px;transform:translateX(var(--dx)) rotate(45deg)}
-#sight b:before{top:4px;left:-11px;transform:translateY(var(--dy)) rotate(45deg)}
+.aim-sight{position:absolute;left:50%;top:50%;pointer-events:none;--offset:clamp(44px,12cqmin,100px);filter:drop-shadow(0 1px 2px #000)}
+.aim-sight i,.aim-sight b{position:absolute;display:block}
+.aim-sight i{bottom:var(--offset);left:-9px;width:18px;height:10px;border-bottom:1px solid #fff}
+.aim-sight b{right:var(--offset);top:-9px;height:18px;width:10px;border-right:1px solid #fff}
+.aim-sight i:after,.aim-sight b:after{content:'';display:block;background:#fff;position:absolute}
+.aim-sight i:after{left:8px;bottom:0;width:2px;height:7px}
+.aim-sight b:after{right:0;top:8px;width:7px;height:2px}
+.aim-sight i:before,.aim-sight b:before{content:'';position:absolute;width:9px;height:9px;background:#ffcf58;border:1px solid #2f1804}
+.aim-sight i:before{left:4px;top:-11px;transform:translateX(var(--dx)) rotate(45deg)}
+.aim-sight b:before{top:4px;left:-11px;transform:translateY(var(--dy)) rotate(45deg)}
 #result .result-meta b{font-variant-numeric:tabular-nums}
 body[data-venue="enteki"] #result .result-meta b{font-size:clamp(20px,4vw,30px)}
 body[data-venue="enteki"] #hud .shot-records i{font-size:12px}

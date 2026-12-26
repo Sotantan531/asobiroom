@@ -11,7 +11,9 @@ from playwright.sync_api import sync_playwright
 
 parser = argparse.ArgumentParser()
 parser.add_argument("port", type=int, default=8771, nargs="?")
-parser.add_argument("--case", choices=("individual", "team", "both"), default="both")
+cases = ("individual", "team", "enteki", "enteki-team")
+parser.add_argument("--case", choices=(*cases, "both", "far", "all"), default="both",
+                    help="both = near cases, far = both 60 m cases, all = all four")
 parser.add_argument("--gl", action="store_true", help="Use WebGL2 on the first screen")
 args = parser.parse_args()
 host = f"http://127.0.0.1:{args.port}/"
@@ -69,13 +71,13 @@ def local_only(route):
         route.abort()
 
 
-def open_game(browser, index, size, team):
+def open_game(browser, index, size, case):
     w, h = size
     ctx = browser.new_context(viewport={"width": w, "height": h}, device_scale_factor=1,
                               reduced_motion="reduce", has_touch=bool(index), is_mobile=bool(index))
     p = ctx.new_page()
     p.set_default_timeout(90000 if args.gl else 30000)
-    p.add_init_script(observe + (club if team else ""))
+    p.add_init_script(observe + (club if case.endswith("team") else ""))
     p.on("pageerror", lambda e: errors.append(str(e)))
     p.on("response", lambda r: errors.append((r.status, r.url)) if r.status >= 400 else None)
     p.route("**/*", local_only)
@@ -83,6 +85,8 @@ def open_game(browser, index, size, team):
     p.wait_for_selector("#onlineOpen:enabled")
     if args.gl and not index:
         assert "互換3D" not in p.inner_text("#loadMessage")
+    if case == "enteki" and not index:
+        p.click("[data-mode=enteki]")
     p.click("#onlineOpen")
     p.fill("[data-key=name]", ["桜庭", "藍川"][index])
     return p
@@ -91,6 +95,21 @@ def open_game(browser, index, size, team):
 def options(p, **values):
     for key, value in values.items():
         p.select_option("[data-key=" + key + "]", str(value))
+
+
+def far_options(p, target):
+    p.click('[data-distance="60"]')
+    options(p, target=target)
+    assert not p.locator("[data-key=tie]").is_visible()
+    assert not p.locator("[data-key=tieArrows]").is_visible()
+    assert p.locator("[data-part=scale]").is_visible() == (target == "enteki")
+    p.click('[data-distance="28"]')
+    assert p.input_value("[data-key=target]") in ("standard", "star")
+    p.click('[data-distance="60"]')
+    assert p.input_value("[data-key=target]") == target
+    assert p.evaluate("""['#kyudoNet','#kyudoNet [data-page=setup]'].every(q => {
+        const e = document.querySelector(q); return e.scrollWidth <= e.clientWidth + 1;
+    })""")
 
 
 def ready(a, b):
@@ -102,18 +121,29 @@ def ready(a, b):
     assert a.evaluate("matchState.options") == b.evaluate("matchState.options")
 
 
-def shoot(pages, serial):
+def shoot(pages, serial, target):
     a, b = pages
     wait_for_state(a, f"window.matchState?.turn?.id === {serial}")
     turn = a.evaluate("matchState.turn")
     p = pages[turn["seat"]]
     other = pages[1 - turn["seat"]]
+    if target == "enteki":
+        p.wait_for_selector("[data-hud=skip]")
+        assert not other.locator("[data-hud=skip]").is_visible()
+        if p == a:
+            p.keyboard.press("s")
+        else:
+            p.tap("[data-hud=skip]")
+        for client in pages:
+            wait_for_state(client, f"matchState.turn?.id === {serial} && matchState.turn.skipped")
+            assert client.evaluate("matchState.turn.began") is None
     p.wait_for_selector("[data-hud=hold][aria-disabled=false]")
     assert turn["kind"] == ("regular" if serial <= 4 else "enkin")
-    assert turn["target"] == "star"
-    # Equal scores in regulation. In enkin the phone user drags to the
-    # centre and holds through kai. Compare against a grounded PC arrow.
-    full = p == b and serial > 4
+    assert turn["target"] == target
+    # Ground both sides until enkin at 28 m. At 60 m score on the phone
+    # during regulation so the browser scorebook must accumulate points.
+    far = target == "enteki"
+    full = p == b and (far or serial > 4)
     if p == a:
         p.keyboard.down("Space")
     else:
@@ -127,10 +157,14 @@ def shoot(pages, serial):
         start = turn["initial"]
         # Same pixels/radian as the UI. Aim, charge, contact and hit are
         # still calculated by the deployed modules and the room itself.
-        touch("touchMove", [{"x": 300 - (start["x"] + turn["wind"] * 0.002) * 390 / 0.081,
+        drift = turn["wind"] * (0.0068 if far else 0.002)
+        touch("touchMove", [{"x": 300 - (start["x"] + drift) * 390 / 0.081,
                              "y": 600 + start["y"] * 390 / 0.081}])
         wait_for_state(p, "document.querySelector('[data-hud=phase]').textContent.startsWith('会')")
-        capture(p, "kai-mobile")
+        # The sight positions two marks around a zero-size origin.
+        assert p.locator("#onlineSight i").is_visible() == far
+        assert other.locator("#onlineSight i").is_hidden()
+        capture(p, "enteki-kai-mobile" if far else "kai-mobile")
         wait_for_state(p, "document.querySelector('[data-hud=help]').textContent.includes('100%')")
         p.wait_for_timeout(160)
     if p == a:
@@ -148,12 +182,33 @@ def shoot(pages, serial):
         assert abs(result["turn"]["aim"]["y"]) < 0.0001
     else:
         assert result["shot"]["ground"]
+    if far:
+        assert result["shot"]["target"]["z"] == -60
+        assert result["verdict"]["hit"] == full
+        points = result["verdict"]["points"]
+        assert points in ((3, 5, 7, 9, 10) if full else (0,))
+        book = p.evaluate("matchState.round")
+        assert book == other.evaluate("matchState.round")
+        assert book["scores"][turn["seat"]][0][-1] == points
+        assert book["points"] == [0, sum(book["scores"][1][0])]
+        if full and serial <= 2:
+            for seat, client in enumerate(pages):
+                count = f"自 {book['points'][seat]}点 ／ 相 {book['points'][1-seat]}点"
+                wait_for_state(client, f"document.querySelector('[data-hud=count]').textContent === '{count}'")
+                capture(client, f"enteki-hit-{seat}")
     print("shot", serial, turn["kind"], turn["seat"], "mm", result["distance"], flush=True)
 
 
-def individual(a, b):
-    options(a, arrows=2, target="star", tie="enkin")
-    capture(b, "setup")
+def individual(a, b, far):
+    if far:
+        assert a.locator('[data-distance="60"]').get_attribute("aria-pressed") == "true"
+        assert b.locator('[data-distance="28"]').get_attribute("aria-pressed") == "true"
+        far_options(a, "enteki")
+        options(a, arrows=2)
+        capture(a, "enteki-setup")
+    else:
+        options(a, arrows=2, target="star", tie="enkin")
+        capture(b, "setup")
     a.click("[data-op=private]")
     a.wait_for_selector("[data-part=code]")
     code = a.inner_text("[data-part=code]")
@@ -161,23 +216,43 @@ def individual(a, b):
     b.tap("[data-op=join]")
     for p in (a, b):
         p.wait_for_selector("[data-op=ready]:enabled")
-        assert "尺二・星的" in p.inner_text("[data-part=ruleSummary]")
-    capture(b, "lobby")
+        assert ("60m" if far else "尺二・星的") in p.inner_text("[data-part=ruleSummary]")
+    capture(b, "enteki-lobby" if far else "lobby")
     ready(a, b)
-    for i in range(1, 7):
-        shoot([a, b], i)
+    for i in range(1, 5 if far else 7):
+        shoot([a, b], i, "enteki" if far else "star")
     for i, p in enumerate((a, b)):
         p.wait_for_selector("[data-op=home]")
         assert p.inner_text("#kn-title") == ("勝利" if i else "敗北")
-        assert p.evaluate("matchState.reason") == "enkin"
-        assert "遠近" in p.inner_text("[data-part=result]")
-        capture(p, f"result-{i}")
-        p.click("[data-op=home]")
+        if far:
+            assert p.evaluate("matchState.reason") == "regular"
+            assert p.evaluate("matchState.winner") == 1
+            assert p.evaluate("matchState.round.hits") == [0, 2]
+            scores = p.evaluate("matchState.round.scores[1][0]")
+            cells = p.locator("[data-part=lines] td [data-points]")
+            assert sorted(int(e.get_attribute("data-points")) for e in cells.all()) == sorted([0, 0, *scores])
+            assert str(sum(scores)) + "点" in p.inner_text("[data-part=lines]")
+        else:
+            assert p.evaluate("matchState.reason") == "enkin"
+            assert "遠近" in p.inner_text("[data-part=result]")
+        capture(p, ("enteki-" if far else "") + f"result-{i}")
+        if far and i:
+            p.click("[data-op=again]")
+            assert p.input_value("[data-key=target]") == "enteki"
+            assert p.input_value("[data-key=arrows]") == "2"
+            p.click("[data-op=back]")
+        else:
+            p.click("[data-op=home]")
 
 
-def team(a, b):
+def team(a, b, far):
+    prefix = "enteki-" if far else ""
     for p in (a, b):
-        options(p, battle="team", division="separate", lanes=6, arrows=2, target="star", tieArrows=2)
+        options(p, battle="team", division="separate", lanes=6, arrows=2)
+        if far:
+            far_options(p, "entekiKasumi")
+        else:
+            options(p, target="star", tieArrows=2)
         p.click("[data-op=random]")
         p.wait_for_selector("[data-page=lobby]")
     for i, p in enumerate((a, b)):
@@ -190,7 +265,9 @@ def team(a, b):
         assert p.evaluate("""['#kyudoNet','#kyudoNet [data-page=lobby]'].every(q => {
             const e = document.querySelector(q); return e.scrollWidth <= e.clientWidth + 1;
         })""")
-        capture(p, f"lineup-{i}")
+        if far:
+            assert "的中制" in p.inner_text("[data-part=ruleSummary]")
+        capture(p, prefix + f"lineup-{i}")
     ready(a, b)
     first = a.evaluate("matchState")
     for player in first["players"]:
@@ -199,13 +276,17 @@ def team(a, b):
         assert roster[0]["style"] == "shamen" and roster[1]["model"] == "chikucho"
         assert roster[1]["gender"] == "female"
     turn = first["turn"]
+    assert turn["target"] == ("entekiKasumi" if far else "star")
     assert turn["lane"] == 0 and turn["gender"] == "male"
     active, other = (a, b) if turn["seat"] == 0 else (b, a)
     active.wait_for_selector("[data-hud=hold][aria-disabled=false]")
     active.keyboard.down("Space")
     wait_for_state(other, "matchState.turn.began != null")
     for i, p in enumerate((a, b)):
-        capture(p, f"team-{i}")
+        if far:
+            assert "60m 的中制" in p.inner_text("[data-hud=round]")
+            assert "自 0中 ／ 相 0中" == p.inner_text("[data-hud=count]")
+        capture(p, prefix + f"team-{i}")
     active.evaluate("testSocket.close()")
     active.keyboard.up("Space")
     wait_for_state(active, f"matchState.rev >= {first['rev'] + 3}")
@@ -218,12 +299,17 @@ def team(a, b):
     wait_for_state(other, "matchState.last?.turn.id === 1")
     assert other.evaluate("matchState.turn.seat") == 1 - turn["seat"]
     assert other.evaluate("matchState.round.cursor") == 1
+    previous = other.evaluate("matchState.round")
+    if far:
+        assert other.evaluate("matchState.last.shot.target.z") == -60
+        assert previous["scores"][turn["seat"]][0] == [0]
     other.reload(wait_until="domcontentloaded")
     other.click("#onlineOpen:enabled")
     other.click("[data-op=resume]")
     other.wait_for_selector("#kyudoLive")
     assert other.evaluate("matchState.turn.id") == 2
-    assert other.evaluate("matchState.round.cursor") == 1
+    assert other.evaluate("matchState.round") == previous
+    assert other.evaluate("matchState.turn.target") == turn["target"]
     other.click("[data-hud=score]")
     other.click("[data-op=resign]")
     other.click("[data-page=confirm] [data-op=leave]")
@@ -233,16 +319,23 @@ def team(a, b):
 
 
 def run(browsers, case):
-    sizes = [(812, 375), (320, 568)] if case == "team" else [(960, 640), (390, 844)]
-    pages = [open_game(browser, i, sizes[i], case == "team") for i, browser in enumerate(browsers)]
+    group = case.endswith("team")
+    sizes = [(812, 375), (320, 568)] if group else [(960, 640), (390, 844)]
+    pages = [open_game(browser, i, sizes[i], case) for i, browser in enumerate(browsers)]
     try:
-        (team if case == "team" else individual)(*pages)
-        for p in pages:
+        (team if group else individual)(*pages, case.startswith("enteki"))
+        for i, p in enumerate(pages):
             p.wait_for_selector("#menu")
             assert p.locator("#onlineOpen").is_enabled()
+            assert p.locator("#onlineSight i").is_hidden()
             assert p.evaluate("sessionStorage.getItem('asobiroom-kyudo-room-v1') === null")
+            if case.startswith("enteki"):
+                expected = "enteki" if case == "enteki" and not i else "school"
+                assert p.locator('.mode[aria-pressed=true]').get_attribute("data-mode") == expected
+                p.click("[data-mode=school]")
             p.click("#start")
             p.wait_for_selector("#hud")
+            assert "28m" in p.inner_text("#stageName")
         assert not errors, errors[:3]
         print("PASS", case, "and return to offline game", flush=True)
     finally:
@@ -256,8 +349,8 @@ with sync_playwright() as playwright:
         return playwright.chromium.launch(executable_path=os.getenv("CHROMIUM", "/usr/bin/chromium"), args=flags)
     mobile = launch(False)
     pc = launch(True) if args.gl else mobile
-    for mode in ("individual", "team"):
-        if args.case in (mode, "both"):
+    for mode in cases:
+        if args.case in (mode, "all", "far" if mode.startswith("enteki") else "both"):
             run((pc, mobile), mode)
     if args.gl:
         pc.close()

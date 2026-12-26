@@ -1,4 +1,4 @@
-import { PROTOCOL, REJOIN_MS } from './online-rules.js?v=20261224r1';
+import { PROTOCOL, REJOIN_MS } from './online-rules.js?v=20261226r1';
 
 const SESSION = 'asobiroom-kyudo-room-v1';
 const resolveOrigin = () => {
