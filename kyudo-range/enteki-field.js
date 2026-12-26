@@ -61,22 +61,6 @@ function turf(soft) {
       }
     }
   }
-  c.scale(w / (2 * side), h / distance);
-  c.translate(side, 1 - rear);
-  c.fillStyle = '#17302747';
-  c.shadowColor = '#15342166';
-  c.shadowBlur = 2;
-  for (const [offset, z] of streamerStations) {
-    for (const x of [-offset, offset]) {
-      c.fillRect(x - 0.12, z - 0.12, 0.25, 0.25);
-      c.beginPath();
-      c.moveTo(x - 0.026, z);
-      c.lineTo(x + 0.025, z);
-      c.lineTo(x + 0.617, z + 0.597);
-      c.lineTo(x + 0.574, z + 0.597);
-      c.fill();
-    }
-  }
   return new T.MeshStandardMaterial({ ...maps, roughness: 0.96, bumpScale: 0.004 });
 }
 
@@ -200,8 +184,34 @@ function perimeter(scene, soft) {
 
 // A tapered cloth ribbon streams in the signed crosswind. Its free end
 // hangs down at rest and lifts as the wind strengthens.
+// The streamers flank the active lanes. Keep their shadows portable
+// as multiple stands would otherwise create poles inside an arrow path.
 function winds(scene) {
-  const b = new Batch();
+  const pole = new Batch();
+  const height = 1.48;
+  pole.lathe(0x755638, [0, 0, 0], [[0.025, 0], [0.014, height], [0.026, height], [0.026, height + 0.046], [0, height + 0.055]], 8);
+  pole.box(0x97988c, [0, 0.038, 0], [0.23, 0.076, 0.23]);
+  const count = 2 * streamerStations.length;
+  const poles = new T.InstancedMesh(pole.geometry(), new T.MeshStandardMaterial({vertexColors: true, roughness: 0.74}), count);
+  poles.name = 'flagpoles';
+  const shade = pigment(96, 96, (c) => {
+    c.translate(48, 48);
+    c.scale(64, 64);
+    c.fillStyle = '#17302747';
+    c.shadowColor = '#15342166';
+    c.shadowBlur = 2;
+    c.fillRect(-0.12, -0.12, 0.25, 0.25);
+    c.beginPath();
+    c.moveTo(-0.026, 0);
+    c.lineTo(0.025, 0);
+    c.lineTo(0.617, 0.597);
+    c.lineTo(0.574, 0.597);
+    c.fill();
+  });
+  const shadows = new T.InstancedMesh(new T.PlaneGeometry(1.5,1.5).rotateX(-Math.PI / 2),
+    new T.MeshBasicMaterial({map: shade, transparent: true, depthWrite: false}), count);
+  shadows.name = 'flag-shadows';
+  scene.add(poles, shadows);
   const strip = pigment(128, 32, (c) => {
     c.fillStyle = '#df4a2b';
     c.fillRect(0, 0, 128, 32);
@@ -213,27 +223,36 @@ function winds(scene) {
   });
   const cloth = new T.MeshBasicMaterial({ map: strip, side: T.DoubleSide });
   const ribbons = [];
-  const steps = 10, height = 1.48;
+  const steps = 10;
   for (const [offset, z] of streamerStations) {
     for (const x of [-offset, offset]) {
-      b.lathe(0x755638, [x, 0, z], [[0.025, 0], [0.014, height], [0.026, height], [0.026, height + 0.046], [0, height + 0.055]], 8);
-      b.box(0x97988c, [x, 0.038, z], [0.23, 0.076, 0.23]);
       const g = new T.PlaneGeometry(1, 0.2, steps, 1);
       g.attributes.position.setUsage(T.DynamicDrawUsage);
       g.boundingSphere = new T.Sphere(new T.Vector3(), 0.84);
       const flag = surface(scene, g, cloth, [x, height - 0.084, z]);
       flag.name = 'enteki-streamer';
       flag.userData.pennant = true;
-      ribbons.push(g.attributes.position);
+      ribbons.push({p: g.attributes.position, flag, x, z});
     }
   }
-  b.mesh(scene, new T.MeshStandardMaterial({ roughness: 0.74 })).name = 'flagpoles';
+  const location = new T.Matrix4();
+  scene.userData.placeFlags = (team) => {
+    for (const [i, {flag, x, z}] of ribbons.entries()) {
+      // Outermost lane centre ±6.70 m, ribbon travel no more than .75 m.
+      const u = team ? Math.sign(x) * 8.1 : x;
+      flag.position.x = u;
+      poles.setMatrixAt(i, location.makeTranslation(u, 0, z));
+      shadows.setMatrixAt(i, location.makeTranslation(u, 0.002, z));
+    }
+    for (const mesh of [poles, shadows]) refreshBounds(mesh);
+  };
+  scene.userData.placeFlags(false);
   return (time, wind, quiet) => {
     const strength = Math.abs(wind);
     const angle = Math.atan(3.1 * wind);
     const sway = quiet ? 0 : Math.min(1, strength * 1.3);
     for (let i = 0; i < ribbons.length; i++) {
-      const p = ribbons[i];
+      const {p} = ribbons[i];
       let x = 0, y = 0;
       for (let j = 0; j <= steps; j++) {
         const u = j / steps;
@@ -253,10 +272,46 @@ function winds(scene) {
   };
 }
 
+function refreshBounds(mesh) {
+  mesh.instanceMatrix.needsUpdate = true;
+  mesh.computeBoundingBox();
+  mesh.computeBoundingSphere();
+}
+
+function stands(scene, soft) {
+  const source = new T.Group();
+  entekiStand(source, soft);
+  const parts = source.children.map((obj) => {
+    obj.updateMatrix();
+    const mesh = new T.InstancedMesh(obj.geometry, obj.material, 2);
+    mesh.name = obj.name;
+    scene.add(mesh);
+    return {mesh, base: obj.matrix};
+  });
+  const offset = new T.Matrix4();
+  scene.userData.placeStands = (matrices, count) => {
+    for (const {mesh, base} of parts) {
+      mesh.count = count;
+      for (let i = 0; i < count; ++i) {
+        offset.makeTranslation(matrices[16 * i + 12], 0, 0);
+        mesh.setMatrixAt(i, offset.multiply(base));
+      }
+      refreshBounds(mesh);
+    }
+    scene.userData.placeFlags(count > 1 || !!matrices[12]);
+    // The broad-phase visibility cache stores static boxes. Update only
+    // those meshes whose instance transforms changed with the roster.
+    for (const {o, bounds} of scene.userData.surfaces ?? []) {
+      if (o.isInstancedMesh && o.boundingBox) bounds.copy(o.boundingBox);
+    }
+  };
+  scene.userData.placeStands(new Float32Array(16), 1);
+}
+
 export function buildEnteki(scene, soft) {
   grounds(scene, soft);
   pavilion(scene, false, soft);
   perimeter(scene, soft);
-  entekiStand(scene, soft);
   scene.userData.air = winds(scene);
+  stands(scene, soft);
 }

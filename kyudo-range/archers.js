@@ -3,6 +3,8 @@ import { hairstyles } from './heads.js?v=kyudo20261227';
 import { tailor } from './garb.js?v=kyudo20261227';
 import { supportingGear } from './gear.js?v=kyudo20261227';
 
+import { dyedGlove } from './hands.js?v=kyudo20261227';
+import { formFor } from './shooting-profile.js?v=kyudo20261227';
 import { sparePose } from './yatsugae.js?v=kyudo20261227';
 import { poseFromMotion } from './motion.js?v=kyudo20261227';
 import { bodyPose } from './stance.js?v=kyudo20261227';
@@ -43,7 +45,7 @@ const exposed = new Set(['arm','face','hand','neck','upper','exposure']);
 function finish(id, detail) {
   if (id === 'patch') return ink;
   if (exposed.has(id)) return skin;
-  if (id === 'guard' || id === 'drawHand') return leather;
+  if (id === 'guard' || id.startsWith('drawHand')) return leather;
   return detail && dyed.has(id) ? cloth : fibre;
 }
 const ink = new T.MeshBasicMaterial({ vertexColors: true });
@@ -51,6 +53,10 @@ function company(scene, geometry, capacity) {
   const groups = new Map();
   function groupFor(id) {
     if (!groups.has(id)) {
+      if (!geometry[id] && id.startsWith('drawHand')) {
+        const [style, color]=id.split('-');
+        geometry[id]=dyedGlove(geometry[style],color);
+      }
       const m = new T.InstancedMesh(geometry[id], finish(id, capacity === 1), capacity * 2);
       m.name = 'uniform-' + id;
       // Allocate the morph array at capacity, before compaction of the cast.
@@ -134,7 +140,8 @@ function actor(bind, human = false) {
     cuffs = [],
     upper = [];
   for (let i = 0; i < 2; i++) {
-    feet.push(bind(i ? 'rightFoot' : 'foot', g));
+    // The long, narrow tabi toe faces the inside of each stance.
+    feet.push(bind(i ? 'foot' : 'rightFoot', g));
     const a = bone(g);
     segments.push(a, bind('arm', g));
     sleeves.push(bind('sleeve', a));
@@ -193,12 +200,14 @@ function actor(bind, human = false) {
 export function dress(actor, person, uniform) {
   if (!actor || !person) return;
   actor.person = person;
+  const f=formFor(person);
   const u = uniform(person.college),
-    key = [person.college, u.top, u.hakama, u.inner, u.patch, u.band, u.skin, person.gender, person.height, person.build, person.model, person.hair, person.hairColor, person.face].join('/');
+    key = [person.college, u.top, u.hakama, u.inner, u.patch, u.band, u.skin, person.gender, person.height, person.build, person.model, person.hair, person.hairColor, person.face,f.glove,f.color,f.stature,f.build].join('/');
   if (actor.uniformKey === key) return;
   actor.uniformKey = key;
-  actor.scale = actor.human ? 1 : clamp(Number(person.height) || STATURE, 1.52, 1.93) / STATURE;
-  actor.build = clamp(Number(person.build) || 1, 0.88, 1.14);
+  actor.right.userData.change((f.glove===4?'drawHand4':'drawHand')+(f.color==='brown'?'':'-'+f.color));
+  actor.scale = actor.human ? 1+.14*f.stature/STATURE : clamp(Number(person.height) || STATURE, 1.52, 1.93) / STATURE;
+  actor.build = clamp(Number(person.build) || 1+.1*f.build, 0.88, 1.14);
   actor.female = person.gender === 'female';
   actor.top.userData.change(actor.female ? 'topF' : 'top');
   actor.inner.userData.change(actor.female ? 'innerF' : 'inner');
@@ -239,6 +248,7 @@ export function poseOther(a, t, state) {
   const p = poseFromMotion(a, t, state);
   a.yumi.position.copy(p.grip);
   a.yumi.quaternion.copy(p.rotation);
+  if(p.slide) a.yumi.translateY(-p.slide);
   a.handL.copy(p.grip);
   a.left.quaternion.copy(p.alignment);
   a.handR.copy(p.palm);
@@ -265,9 +275,9 @@ export function poseOther(a, t, state) {
 const forward = vec(0, 0, -1);
 
 export function buildArchers(scene, soft, lanes = 6, fields = 4) {
-  const geometry = tailor(false);
+  const geometry = lanes*fields || soft ? tailor(false) : {};
   const actorGroup = company(scene, soft ? geometry : tailor(true), 1);
-  Object.assign(geometry, supportingGear(soft));
+  if(lanes*fields) Object.assign(geometry, supportingGear(soft));
   const ensemble = company(scene, geometry, lanes * fields);
   const human = actor(actorGroup.bind, true);
   const lineup = Array.from({ length: lanes * fields }, (_, n) =>

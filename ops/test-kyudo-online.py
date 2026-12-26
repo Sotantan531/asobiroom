@@ -1,4 +1,4 @@
-"""Exercise two real browser clients against local workerd (KYUDO-ONLINE.md).
+"""Exercise two or four real browser clients against local workerd (KYUDO-ONLINE.md).
 
 Uses the shipped HTML and modules unchanged. Blocks public HTTP requests.
 Optional KYUDO_SHOTS directory captures the client views for visual review.
@@ -12,8 +12,8 @@ from playwright.sync_api import sync_playwright
 parser = argparse.ArgumentParser()
 parser.add_argument("port", type=int, default=8771, nargs="?")
 cases = ("individual", "team", "enteki", "enteki-team")
-parser.add_argument("--case", choices=(*cases, "both", "far", "all"), default="both",
-                    help="both = near cases, far = both 60 m cases, all = all four")
+parser.add_argument("--case", choices=(*cases, "both", "far", "group", "all"), default="both",
+                    help="both = near cases, far = both 60 m cases, group = teammates and observer, all = all five")
 parser.add_argument("--gl", action="store_true", help="Use WebGL2 on the first screen")
 args = parser.parse_args()
 host = f"http://127.0.0.1:{args.port}/"
@@ -60,7 +60,7 @@ def wait_for_state(page, expression):
     deadline = time.monotonic() + (90 if args.gl else 30)
     while not page.evaluate(expression):
         if time.monotonic() > deadline:
-            raise TimeoutError(expression)
+            raise TimeoutError((expression, page.evaluate('window.matchState?.turn'), page.locator('#kyudoLive').inner_text() if page.locator('#kyudoLive').count() else errors))
         page.wait_for_timeout(60)
 
 
@@ -78,7 +78,7 @@ def open_game(browser, index, size, case):
     p = ctx.new_page()
     p.set_default_timeout(90000 if args.gl else 30000)
     p.add_init_script(observe + (club if case.endswith("team") else ""))
-    p.on("pageerror", lambda e: errors.append(str(e)))
+    p.on("pageerror", lambda e: (print(e,flush=True),errors.append(str(e))))
     p.on("response", lambda r: errors.append((r.status, r.url)) if r.status >= 400 else None)
     p.route("**/*", local_only)
     p.goto(host + "kyudo.html", wait_until="domcontentloaded")
@@ -100,8 +100,8 @@ def options(p, **values):
 def far_options(p, target):
     p.click('[data-distance="60"]')
     options(p, target=target)
-    assert not p.locator("[data-key=tie]").is_visible()
-    assert not p.locator("[data-key=tieArrows]").is_visible()
+    assert p.locator("[data-key=tie]").is_visible() != (p.input_value("[data-key=battle]") == "team")
+    assert p.locator("[data-key=tieRule]").is_visible() == (p.input_value("[data-key=battle]") == "team")
     assert p.locator("[data-part=scale]").is_visible() == (target == "enteki")
     p.click('[data-distance="28"]')
     assert p.input_value("[data-key=target]") in ("standard", "star")
@@ -127,7 +127,7 @@ def shoot(pages, serial, target):
     turn = a.evaluate("matchState.turn")
     p = pages[turn["seat"]]
     other = pages[1 - turn["seat"]]
-    if target == "enteki":
+    if target in ("star", "enteki"):
         p.wait_for_selector("[data-hud=skip]")
         assert not other.locator("[data-hud=skip]").is_visible()
         if p == a:
@@ -139,7 +139,7 @@ def shoot(pages, serial, target):
             assert client.evaluate("matchState.turn.began") is None
     p.wait_for_selector("[data-hud=hold][aria-disabled=false]")
     assert turn["kind"] == ("regular" if serial <= 4 else "enkin")
-    assert turn["target"] == target
+    assert turn["target"] == ("line" if serial > 4 else target)
     # Ground both sides until enkin at 28 m. At 60 m score on the phone
     # during regulation so the browser scorebook must accumulate points.
     far = target == "enteki"
@@ -153,13 +153,22 @@ def shoot(pages, serial, target):
         touch("touchStart", [{"x": 300, "y": 600}])
     wait_for_state(p, "matchState.turn.began != null")
     if full:
-        p.wait_for_timeout(250)
+        # Same three-part gesture as the practice game. Open 18% of 390
+        # CSS pixels, reach daisan horizontally, then open and settle.
+        span = 390 * .18 * 1.02
+        x, y = 300, 600
+        for dx, dy, ms in [(0,-1,1400),(-.62,0,880),(-.49,.69,1780)]:
+            p.wait_for_timeout(ms)
+            x += span * dx
+            y += span * dy
+            touch("touchMove", [{"x": x, "y": y}])
+        wait_for_state(p, "document.querySelector('[data-hud=phase]').textContent.startsWith('会')")
         start = turn["initial"]
         # Same pixels/radian as the UI. Aim, charge, contact and hit are
         # still calculated by the deployed modules and the room itself.
         drift = turn["wind"] * (0.0068 if far else 0.002)
-        touch("touchMove", [{"x": 300 - (start["x"] + drift) * 390 / 0.081,
-                             "y": 600 + start["y"] * 390 / 0.081}])
+        touch("touchMove", [{"x": x - (start["x"] + drift) * 390 / 0.115,
+                             "y": y + start["y"] * 390 / 0.115}])
         wait_for_state(p, "document.querySelector('[data-hud=phase]').textContent.startsWith('会')")
         # The sight positions two marks around a zero-size origin.
         assert p.locator("#onlineSight i").is_visible() == far
@@ -235,7 +244,19 @@ def individual(a, b, far):
         else:
             assert p.evaluate("matchState.reason") == "enkin"
             assert "遠近" in p.inner_text("[data-part=result]")
+            assert p.locator(".enkin-plot canvas").is_visible()
+            assert not p.locator(".enkin-plot").inner_text().find("1/1") >= 0
         capture(p, ("enteki-" if far else "") + f"result-{i}")
+        if not far and i:
+            with p.expect_download() as info:
+                p.click('[data-op=download]')
+            assert info.value.suggested_filename.endswith('.json')
+            p.click('[data-op=replay]')
+            p.wait_for_selector('#shotStudio')
+            p.wait_for_timeout(380)
+            capture(p, "release")
+            p.click('#ssClose')
+            p.wait_for_selector('#shotStudio',state="detached")
         if far and i:
             p.click("[data-op=again]")
             assert p.input_value("[data-key=target]") == "enteki"
@@ -252,14 +273,14 @@ def team(a, b, far):
         if far:
             far_options(p, "entekiKasumi")
         else:
-            options(p, target="star", tieArrows=2)
+            options(p, target="star", tieRule="pair")
         p.click("[data-op=random]")
         p.wait_for_selector("[data-page=lobby]")
     for i, p in enumerate((a, b)):
         p.wait_for_selector("[data-op=ready]:enabled")
         assert not p.locator("[data-part=invite]").is_visible()
         entries = p.locator("[data-part=team] select")
-        assert entries.count() == 6
+        assert entries.count() == (3 if far else 6)
         entries.nth(0).select_option("2")
         assert entries.nth(2).input_value() == "0"
         assert p.evaluate("""['#kyudoNet','#kyudoNet [data-page=lobby]'].every(q => {
@@ -275,17 +296,25 @@ def team(a, b, far):
         assert roster[0]["name"] == "梅" and roster[0]["kg"] == 40
         assert roster[0]["style"] == "shamen" and roster[1]["model"] == "chikucho"
         assert roster[1]["gender"] == "female"
+    if far:
+        assert first["options"]["lanes"] == 3
+        for i, t in enumerate(first["turns"]):
+            assert t["targetX"] == (5.1 if i == 0 else -5.1)
+            assert abs(t["shooterX"] - t["targetX"] - 1.6) < .0001
     turn = first["turn"]
     assert turn["target"] == ("entekiKasumi" if far else "star")
     assert turn["lane"] == 0 and turn["gender"] == "male"
     active, other = (a, b) if turn["seat"] == 0 else (b, a)
+    assert [t["seat"] for t in first["turns"]] == [0,1]
+    assert first["turns"][0]["at"] == first["turns"][1]["at"]
+    active.click("[data-hud=skip]")
     active.wait_for_selector("[data-hud=hold][aria-disabled=false]")
     active.keyboard.down("Space")
     wait_for_state(other, "matchState.turn.began != null")
     for i, p in enumerate((a, b)):
         if far:
             assert "60m 的中制" in p.inner_text("[data-hud=round]")
-            assert "自 0中 ／ 相 0中" == p.inner_text("[data-hud=count]")
+            assert "前 0中 / 0射\n後 0中 / 0射" == p.inner_text("[data-hud=count]")
         capture(p, prefix + f"team-{i}")
     active.evaluate("testSocket.close()")
     active.keyboard.up("Space")
@@ -303,6 +332,26 @@ def team(a, b, far):
     if far:
         assert other.evaluate("matchState.last.shot.target.z") == -60
         assert previous["scores"][turn["seat"]][0] == [0]
+        # Real keyboard gestures from centre and rear to the same mat.
+        for slot in (1,2):
+            active.wait_for_selector("[data-hud=skip]")
+            active.click("[data-hud=skip]")
+            active.wait_for_selector("[data-hud=hold][aria-disabled=false]")
+            active.keyboard.down("Space")
+            for key,ms in (("ArrowUp",1550),("ArrowLeft",970),("ArrowDown",1900)):
+                active.keyboard.press(key,delay=ms)
+            wait_for_state(active,"document.querySelector('[data-hud=phase]').textContent.startsWith('会')")
+            capture(active,"enteki-position-"+str(slot))
+            active.keyboard.press("ArrowLeft",delay=2700)
+            active.keyboard.up("Space")
+            wait_for_state(other, f"matchState.round.cursor==={slot+1}")
+            last = other.evaluate('matchState.last')
+            assert not last["early"]
+            assert last["turn"]["slot"] == slot
+            assert last["shot"]["target"]["x"] == turn["targetX"]
+            assert abs(last["shot"]["origin"]["x"] - last["turn"]["shooterX"]) < .3
+        previous = other.evaluate("matchState.round")
+        assert previous["count"] == [3,0]
     other.reload(wait_until="domcontentloaded")
     other.click("#onlineOpen:enabled")
     other.click("[data-op=resume]")
@@ -316,6 +365,76 @@ def team(a, b, far):
     active.wait_for_selector("[data-op=home]")
     assert active.inner_text("#kn-title") == "勝利"
     active.click("[data-op=home]")
+
+
+def group_match(pc, mobile):
+    pages = [open_game(browser, flag, size, "group") for browser, flag, size in (
+        (pc, 0, (960,640)), (mobile,1,(390,844)), (pc,0,(812,375)), (mobile,1,(375,667)))]
+    a,b,c,d = pages
+    try:
+        options(a,battle="team",lanes=2,arrows=1,tieRule="draw")
+        a.locator('[data-page=setup] details').first.locator('summary').click()
+        options(a,spectators="true",timer="none",autoPrep="true")
+        a.click("[data-op=save]")
+        a.click("[data-op=reset]")
+        a.click("[data-op=load]")
+        assert a.input_value("[data-key=lanes]") == "2"
+        a.click("[data-op=private]")
+        a.wait_for_selector("[data-part=code]")
+        code = a.inner_text("[data-part=code]")
+        for p,op,name in ((b,"join","浅野"),(c,"support","矢代"),(d,"watch","観戦席")):
+            p.fill("[data-key=name]",name)
+            p.fill("[data-key=code]",code)
+            if op != 'join':
+                p.locator('[data-page=setup] details').last.locator('summary').click()
+            p.click(f"[data-op={op}]")
+            p.wait_for_selector("[data-page=lobby]")
+        for p in (c,d):
+            assert p.locator("[data-op=ready]").is_hidden()
+        a.select_option('[aria-label="2番の担当"]','2')
+        capture(a,"captain")
+        ready(a,b)
+        d.wait_for_selector("[data-hud=pause]")
+        d.select_option("[data-hud=field]","2")
+        d.click("[data-hud=pause]")
+        d.wait_for_selector("[data-hud=live]:enabled")
+        assert d.evaluate("matchState.spectator")
+        for p in (a,b):
+            p.wait_for_selector("[data-hud=hold][aria-disabled=false]")
+            p.keyboard.down("Space")
+        wait_for_state(c, "matchState.turns.every(t=>t.began!=null)")
+        for p in (b,a):
+            p.keyboard.up("Space")
+        wait_for_state(c, "matchState.round.cursor===2")
+        assert c.evaluate('matchState.turns[0].controller') == c.evaluate('matchState.id')
+        assert d.inner_text('[data-hud=count]').count('0射') == 2
+        capture(d,"viewer")
+        d.select_option("[data-hud=pace]","16")
+        d.wait_for_selector("[data-hud=live]:disabled")
+        assert d.input_value("[data-hud=pace]") == "1"
+        wait_for_state(d, "document.querySelector('[data-hud=count]').textContent.includes('1射')")
+        d.click('[data-hud=prev]')
+        d.click('[data-hud=live]')
+        d.click('[data-hud=score]')
+        assert '1射' in d.inner_text('[data-part=lines]')
+        capture(d,"book")
+        d.click('[data-op=continue]')
+        for p in (c,b):
+            p.wait_for_selector("[data-hud=hold][aria-disabled=false]")
+            p.keyboard.press("Space",delay=180)
+            if p==c:
+                wait_for_state(a, "matchState.turns[0]===null")
+                wait_for_state(a, "document.querySelector('[data-hud=actor]').textContent.includes('後射場')")
+        for p in pages:
+            p.wait_for_selector("[data-op=home]")
+            assert p.inner_text("#kn-title") == "引き分け"
+            assert p.evaluate("matchState.round.count") == [2,2]
+            p.click("[data-op=home]")
+        assert not errors, errors[:3]
+        print("PASS group (two captains, a teammate, a spectator, catch-up, scorebook)",flush=True)
+    finally:
+        for p in pages:
+            p.context.close()
 
 
 def run(browsers, case):
@@ -352,6 +471,8 @@ with sync_playwright() as playwright:
     for mode in cases:
         if args.case in (mode, "all", "far" if mode.startswith("enteki") else "both"):
             run((pc, mobile), mode)
+    if args.case in ("group","all"):
+        group_match(pc,mobile)
     if args.gl:
         pc.close()
     mobile.close()

@@ -1,13 +1,17 @@
 // Game-specific tournament formats. Slot numbers are zero based internally.
+import { compareEnkin } from './sen.js?v=kyudo20261227';
 export const MAX_LANES = 6;
 export const LANE_SPACING = 1.5;
 export const POSITIONS_BY_SIZE = {
+  1: ['射手'],
+  2: ['大前','落'],
   3: ['大前', '中', '落'],
   4: ['大前', '弐的', '落前', '落'],
   5: ['大前', '弐的', '中', '落前', '落'],
   6: ['大前', '弐的', '参的', '四的', '落前', '落'],
 };
 export function selectTarget(cfg, match) {
+  if (match?.phase === 'enkin') return 'line';
   return match?.phase === 'izume' && cfg.izumeSmallAt > 0 && match.izume >= cfg.izumeSmallAt
     ? 'small' : cfg.target;
 }
@@ -32,7 +36,10 @@ export function splitCutoff(teams, count) {
 }
 
 export const millimetres = r => Number.isFinite(r.distance) ? Math.round(r.distance * 1000) : Infinity;
-export const compareDistance = (a,b) => millimetres(a) - millimetres(b) || 0;
+export function compareDistance(a,b) {
+  return compareEnkin(a,b);
+}
+export const tieSize=(cfg,index=0)=>cfg.battle==='team' && cfg.tieArrows===2 && index>0 ? 1 : cfg.tieArrows;
 export function distanceGroups(results) {
   const groups = [];
   for (const r of [...results].sort(compareDistance)) {

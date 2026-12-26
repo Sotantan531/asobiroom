@@ -27,7 +27,7 @@ async function verifyAssets(service, revision, files) {
 
 async function verifyGame(service, target) {
   const version = await (await service.fetch(base + 'version')).json();
-  requireTest(version.game === 'kyudo' && version.channel === 'dev' && version.protocol === 2, 'DEV only');
+  requireTest(version.game === 'kyudo' && version.channel === 'dev' && version.protocol === 3, 'DEV only');
   const headers = { 'Content-Type': 'application/json', Origin: origin };
   const post = async packet => {
     const r = await service.fetch(base + 'match', {
@@ -86,11 +86,14 @@ async function verifyGame(service, target) {
     await other.listen('absence', s => s.players?.[seat]?.absentUntil > s.now);
     const resumed = await client(seat ? guest : host);
     requireTest(resumed.start.turn.began === draw.turn.began && resumed.start.turn.id === id, 'changed on reconnect');
-    await wait(850);
+    const began = draw.turn.began;
+    await wait(Math.max(0,began+4110-Date.now()));
+    resumed.send('stroke', {id, at:began+4100, events:[[began,1,0],[began+1410,2,0],[began+2280,3,0]]});
+    await other.listen('draw to kai', s => s.type === 'aim' && s.turn?.kaiAt);
     const aim = { id, x: -start.turn.wind * (target === 'star' ? 0.002 : 0.006), y: 0 };
     resumed.send('aim', aim);
     await other.listen('aim', s => s.type === 'aim');
-    await wait(5500);
+    await wait(4500);
     resumed.send('release', {...aim, hit: true});
     await resumed.listen('reject forged hit', s => s.rejected);
     resumed.send('release', aim);
@@ -114,14 +117,15 @@ async function verifyGame(service, target) {
 
 export class KyudoCheck extends WorkflowEntrypoint {
   async run(event, step) {
-    const {files, revision} = event.payload;
+    const payload = typeof event.payload === 'string' ? JSON.parse(event.payload) : event.payload;
+    const {files, revision} = payload;
     requireTest(/^[0-9a-f]{40}$/.test(revision) && files.length > 0 && files.length <= 150, 'manifest');
     let checked = 0;
     for (let i = 0; i < files.length; i += 18) {
       checked += await step.do('files ' + i, policy, () =>
         verifyAssets(this.env.KYUDO_PREVIEW, revision, files.slice(i, i + 18)));
     }
-    if (event.payload.filesOnly) return {checked, revision};
+    if (payload.filesOnly) return {checked, revision};
     const match = {};
     for (const target of ['star', 'enteki', 'entekiKasumi']) {
       match[target] = await step.do('private DEV match ' + target, policy, () => verifyGame(this.env.KYUDO_MATCH, target));

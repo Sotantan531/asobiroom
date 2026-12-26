@@ -39,6 +39,9 @@ export function poseFromMotion(actor, t, state) {
   let anchor;
   if (phase === 'hiki' || phase === 'kai' || after) {
     const dir = vec(direction?.x || 0, direction?.y ?? 0.008, direction?.z ?? -1);
+    // Shot directions are in world space but the actor group already
+    // turns from its lane toward the common target.
+    if (direction && actor.g.rotation.y) dir.applyAxisAngle(vec(0,1,0),-actor.g.rotation.y);
     dir.x += sway?.x || 0;
     dir.y += sway?.y || 0;
     anchor = anchorAlong(dir.normalize(), 0, 0, scale);

@@ -35,10 +35,10 @@ import { cameraRig, aimAngle, intoDraw, alignSight } from './lens.js?v=kyudo2026
 import { member, appearance, restoreRoster, editRoster } from './roster.js?v=kyudo20261227';
 import { meetBook, archiveMeet } from './records.js?v=kyudo20261227';
 import { athlete } from './athletes.js?v=kyudo20261227';
-import { MAX_LANES, POSITIONS_BY_SIZE, LANE_SPACING, selectTarget, placeRoster, distanceGroups, compareDistance, splitCutoff } from './competition.js?v=kyudo20261227';
+import { tieSize, MAX_LANES, POSITIONS_BY_SIZE, LANE_SPACING, selectTarget, placeRoster, distanceGroups, compareDistance, splitCutoff } from './competition.js?v=kyudo20261227';
 import { leagueController } from './league.js?v=kyudo20261227';
 import { individualEntries, chooseEntry, qualifyingBlock } from './entries.js?v=kyudo20261227';
-import { ENTRY_TIME, LINE_TIME, SALUTE_TIME, SET_FEET, positionOnLine, lineMotion } from './footwork.js?v=kyudo20261227';
+import { ENTRY_TIME, LINE_TIME, SALUTE_TIME, SET_FEET, entekiYaw, positionOnLine, lineMotion } from './footwork.js?v=kyudo20261227';
 import { arrowKind, nockingCue, prepTime, readyAt } from './yatsugae.js?v=kyudo20261227';
 import { actionAt } from './sequence.js?v=kyudo20261227';
 import { meetModel, cpuTrajectory, shotContext, orderFor, score, count } from './team.js?v=kyudo20261227';
@@ -53,6 +53,18 @@ import { dropArrow } from './shitsu.js?v=kyudo20261227';
 import { startDraw, dragDraw, tickDraw, drawCue, drawForm, paceCue } from './draw-control.js?v=kyudo20261227';
 import { timeline } from './pacing.js?v=kyudo20261227';
 import { ENTEKI, ENTEKI_RINGS } from './enteki.js?v=kyudo20261227';
+import { fixture, speeds } from './taikai.js?v=kyudo20261227';
+import { localDesk, board as scoreSheet, compact } from './taikai-desk.js?v=kyudo20261227';
+import { randomStream } from './athletes.js?v=kyudo20261227';
+import { timingFor, presets as styles } from './shooting-profile.js?v=kyudo20261227';
+import { entekiLaneX,entekiTargetX } from './targets.js?v=kyudo20261227';
+import { enkinPanel } from './mato.js?v=kyudo20261227';
+import { distanceLabel as metric,groundMeasurements } from './sen.js?v=kyudo20261227';
+import { localView, watchCamera, installViewing } from './viewing.js?v=kyudo20261227';
+
+let local=null, beforeLocal, manual=null, previousFirst=1, localRules, tape=null;
+const skipped=key=>!!local?.rules.skip.includes(key);
+const activeSide=()=>manual?.side??0;
 const $ = (id) => document.getElementById(id);
 const systemTheme = matchMedia('(prefers-color-scheme:dark)');
 function matchTheme() {
@@ -129,6 +141,7 @@ function cpuIdentity(college, index, gender) {
 function division(index=0) {
   return cfg.division==='separate' ? (index%2 ? 'female':'male') : cfg.division;
 }
+function tieDescription(){return cfg.battle==='team' && cfg.tieArrows===2?'一手競射、以後は一本競射':'各自'+cfg.tieArrows+'射の競射'}
 function positions(){return POSITIONS_BY_SIZE[cfg.lanes];}
 function uniformFor(college) {
   const preset = COLLEGE_PRESETS[college] || { top: '#f0eee5', hakama: '#171c23', inner: '#20252b' };
@@ -147,13 +160,16 @@ function qualStandSize() {
   return session?.qualGroup?.length || collegeFieldCount() * cfg.lanes;
 }
 function fieldLabel(field) {
+  if(local)return (field?'後射場':'前射場');
   if (outdoors()) return '遠的射場';
   return cfg.mode === 'arena' ? '第' + (field + 1) + '射場' : field === 0 ? '前射場' : '後ろ射場';
 }
 function opponentField() {
+  if(local)return 1-activeSide();
   return cfg.mode === 'arena' ? (playerField() + 1) % 4 : 1 - playerField();
 }
 function sharedTargetField() {
+  if(local)return 0;
   return cfg.mode === 'arena' ? 1 : 0;
 }
 function layerForField(field) {
@@ -163,6 +179,7 @@ function boardPosition(field) {
   return cfg.mode === 'arena' ? [29, 2.05, -2.05, -29][field] : [11.8, -11.8, 0, 0][field];
 }
 function personForSlot(field,lane) {
+  if(local)return local.teams[field]?.members[lane];
   if (!session) return playerIdentity(editor?.idx() || 0);
   if (cfg.battle === 'individual') {
     if (match?.opponent && field===opponentField()) return match.opponent;
@@ -178,15 +195,18 @@ function personForSlot(field,lane) {
   return other?.members[lane];
 }
 function activePerson() {
+  if(local)return manual?.person || local.teams[0].members[0];
   if (!session) return playerIdentity(custom ? editor?.idx() || 0 : 0);
   return cfg.battle==='individual' ? session.watchHome || session.entrants.find(p=>p.id===session.activeId)
     : liveHomeTeam()?.members[activeLane] || playerIdentity();
 }
 function playerLane() {
+  if(local)return manual?.lane??0;
   if (outdoors()) return 0;
   return cfg.battle === 'individual' && session?.placement ? session.placement.lane : cfg.position - 1;
 }
 function playerField() {
+  if(local)return activeSide();
   if (outdoors()) return 0;
   return cfg.battle === 'individual' && session?.placement
     ? session.placement.field
@@ -207,13 +227,18 @@ function dualField() {
   return ['dual', 'dual-back'].includes(cfg.field) && cfg.mode !== 'school';
 }
 function laneX(lane, field = playerField(), mode = cfg.mode, lanes=cfg.lanes) {
-  if (mode === 'enteki') return 0;
+  if (mode === 'enteki') return local ? entekiLaneX(lane,field,lanes,lanes>1) : 0;
+  if(local?.round.line)field=0;
   return ((lanes-1)/2-lane)*LANE_SPACING + (mode === 'arena' ? [20.4, 8.4, -8.4, -20.4][field] : field === 0 ? 5.1 : -5.1);
+}
+function faceX(x,field=playerField()){
+  return local && outdoors() && cfg.lanes===3 ? entekiTargetX(field,3,true) : x;
 }
 function floorHeight() {
   return cfg.mode === 'arena' ? 0.16 : 0;
 }
 function fieldActive(field) {
+  if(local)return field<2;
   if (field >= collegeFieldCount()) return false;
   if (individualScene()) return [...session.finalSlots.values()].some(slot=>slot.field===field);
   if (match?.opponent || match?.phase==='normal') return field===playerField() || (dualField() && field===opponentField());
@@ -224,7 +249,7 @@ const outdoors = () => cfg.mode === 'enteki';
 const pointRound = () => outdoors() && cfg.farTarget === 'enteki';
 const farRule = () => pointRound() ? '得点制' : '的中制';
 const rangeLength = () => outdoors() ? ENTEKI.range : 28;
-function targetType() { return outdoors() ? cfg.farTarget : selectTarget(cfg,match); }
+function targetType() { return local ? local.round.target : outdoors() ? cfg.farTarget : selectTarget(cfg,match); }
 
 let cfg = { ...DEFAULTS };
 try {
@@ -267,7 +292,7 @@ for (const [key, values] of Object.entries({
   grip: GRIPS,
   mode: STAGES,
   finish: { urushi: 1, smoked: 1, natural: 1 },
-  quality: { auto: 1, low: 1, high: 1 },
+  quality: { auto: 1, low: 1, standard: 1, high: 1, ultra:1 },
   battle: { individual: 1, team: 1 },
   control: { solo: 1, all: 1, coach: 1 },
   format: { normal: 1, tournament: 1, league: 1 },
@@ -306,6 +331,7 @@ function selectVenue(mode) {
 }
 selectVenue(cfg.mode);
 const persist = () => {
+  if(local)return;
   try {
     localStorage.setItem('asobiroom-kyudo-equipment-v1', JSON.stringify({...cfg,...nearSettings}));
   } catch {}
@@ -356,12 +382,13 @@ let match = null,
   boardView = false,
   turnClock = 0,
   mentalPulse = 0;
-const minds = Array.from({ length: MAX_LANES }, () => ({ base: 0, anxiety: 0, branch: 'normal', streak: 0 }));
+const minds = Array.from({ length: MAX_LANES*2 }, () => ({ base: 0, anxiety: 0, branch: 'normal', streak: 0 }));
 function mentalIndex(){
+  if(manual)return manual.side*MAX_LANES+manual.lane;
   return cfg.battle==='individual' && session ? activePerson().rosterIndex ?? activeLane : activeLane;
 }
 function mentalState() {
-  if (cfg.mode === 'school') return { label: '稽古 / 自分の呼吸', sway: 1, fill: 1, breath: 1, pressure: false };
+  if (cfg.mode === 'school' || local?.rules.pressure===false) return { label: '稽古 / 自分の呼吸', sway: 1, fill: 1, breath: 1, pressure: false };
   const m = minds[mentalIndex()],
     zone = m.branch === 'zone',
     pressure = m.branch === 'pressure';
@@ -387,7 +414,7 @@ function mentalState() {
 }
 function rollMental() {
   for (const m of minds) {
-    const n = Math.random();
+    const n = (local?.rng??Math.random)();
     m.base = n < 0.32 ? 0.05 : n < 0.78 ? 0.35 : 0.9;
     m.anxiety = 0;
     m.branch = 'normal';
@@ -396,11 +423,12 @@ function rollMental() {
 function prepareMental() {
   const m = minds[mentalIndex()];
   m.branch = 'normal';
+  if(local?.rules.pressure===false)return;
   if (
     cfg.mode !== 'school' &&
     (m.streak % 4 === 3 || match?.phase === 'izume' || ['team', 'teamTie'].includes(match?.phase))
   ) {
-    m.branch = Math.random() < 0.55 - m.base * 0.18 ? 'zone' : 'pressure';
+    m.branch = (local?.rng??Math.random)() < 0.55 - m.base * 0.18 ? 'zone' : 'pressure';
     notify(m.branch === 'zone' ? '不思議と静かだ。無心で一射。' : '勝負の一射。呼吸から、整える。');
   }
 }
@@ -412,7 +440,7 @@ function afterMental(hit) {
     m.base *= 0.55;
   } else {
     m.streak = 0;
-    if (cfg.mode !== 'school' && Math.random() < 0.18 + m.base * 0.6) m.anxiety = clamp(m.anxiety + 0.45, 0, 1);
+    if (cfg.mode !== 'school' && (local?.rng??Math.random)() < 0.18 + m.base * 0.6) m.anxiety = clamp(m.anxiety + 0.45, 0, 1);
   }
   m.branch = 'normal';
 }
@@ -476,7 +504,8 @@ function refreshTargets() {
   updateTargets(0);
 }
 function updateTargets(dt) {
-  if (outdoors()) return range?.update(1, 0, dt, 1);
+  if (outdoors() && (!local || cfg.lanes===1)) return range?.update(1, 0, dt, 1);
+  if(local)return range?.update(3, local.round.line?0:-1, dt, cfg.lanes);
   range?.update(visibleFields(), match?.phase === 'enkin' ? sharedTargetField() : -1, dt, cfg.lanes);
 }
 let scenery, constrained=false;
@@ -486,6 +515,36 @@ function paintWorld(seconds){
   const roof=stageGroups[cfg.mode]?.userData.roof?.visible;
   return scenery.draw(scene,camera,scene.userData.rangeLayout+':'+roof,reuse);
 }
+// Render two camera samples of one world. Scissor rectangles share the same
+// GPU context, model poses, arrow positions and fixed-step simulation.
+function splitView(meet,turns,when,at,height,flights,clip=false){
+  const {w,h}=viewport,portrait=w/h<.91;
+  const tray=localView.hide||clip?0:viewport.tray;
+  const width=Math.max(2,w-(portrait?0:tray)),heightPx=Math.max(2,h-(clip?104:portrait?tray:0));
+  const tileW=portrait?width:Math.floor(width/2),tileH=portrait?Math.floor(heightPx/2):heightPx;
+  const fields=meet.teams[0].members.length;
+  if(software || fields<2)return false;
+  const pass=camera.clone();
+  try{
+    renderer.setScissorTest(true);
+    for(let i=0;i<2;i++){
+      const x=i&&!portrait?tileW:0,y=h-(portrait?(i+1)*tileH:tileH);
+      const focus=turns.get(i)?.lane??Math.floor((fields-1)/2);
+      const selected=i+'-'+focus;
+      watchCamera(pass,meet,turns,lineup,when,{w:tileW,h:tileH,tray:0},at,height,flights,false,{camera:'focus',selected});
+      actors.sync(pass);gear.sync();
+      renderer.setViewport(x,y,tileW,tileH);
+      renderer.setScissor(x,y,tileW-Number(!portrait),tileH-Number(portrait));
+      renderer.render(scene,pass);
+    }
+  }finally{
+    renderer.setScissorTest(false);
+    renderer.setViewport(0,0,w,h);
+    renderer.setScissor(0,0,w,h);
+  }
+  return true;
+}
+
 function initScene() {
   scene = new T.Scene();
   scene.background = new T.Color('#d2e4dc');
@@ -574,7 +633,7 @@ function initScene() {
   sizing.observe($('stage'));
 }
 function pixelRatio() {
-  return cfg.quality === 'low' ? 1 : Math.min(window.devicePixelRatio || 1, cfg.quality === 'high' ? 2 : 1.5);
+  return cfg.quality === 'low' ? 1 : Math.min(window.devicePixelRatio || 1, cfg.quality === 'ultra' ? 3 : cfg.quality === 'high' ? 2 : cfg.quality === 'standard'?1.35:1.5);
 }
 function switchStage() {
   if (!range) return;
@@ -639,7 +698,7 @@ document.fonts?.ready.then(() => {
 
 function liveForm() {
   const sway = state === 'kai' ? swayAt(equipment(), clock, kai, focus, mentalState()) : { x: 0, y: 0 };
-  const form = shootingForm(equipment(), atDrawStart() ? 'hiki' : state, atDrawStart() ? 0 : stateAge, renderPlayerX(), floorHeight(), aim, sway, wind, charge);
+  const form = shootingForm(equipment(), atDrawStart() ? 'hiki' : state, atDrawStart() ? 0 : stateAge, renderPlayerX(), floorHeight(), aim, sway, wind, charge, faceX(renderPlayerX()));
   return { form, sway };
 }
 let replayStarted = null;
@@ -666,7 +725,7 @@ function drawPose(human, x, height, replay) {
   archer.position.set(x, height, 0);
   const kind = atHome ? 'single' : match.kind;
   const { nock, dir } = poseShooter({
-    kind,
+    kind, yaw:entekiYaw(x,faceX(x)),
     human, gear, pose, phase: atDrawStart() ? 'hiki' : state,
     age: atDrawStart() ? 0 : state === 'aftermath' ? Math.max(0,stateAge-inspectTime()) : stateAge,
     clock, blend: firstBlend,
@@ -684,12 +743,23 @@ function drawPose(human, x, height, replay) {
 function preparation(lane,field,id) {
   const turn=actions.get(field);
   if(turn?.lane===lane) return actionAt(turn,clock);
+  const tail=match.tails?.get(field*MAX_LANES+lane);
+  if(tail && actionAt(tail,clock).phase!=='done')return actionAt(tail,clock);
   const move = lineMotion(match, clock, id);
   const row = match?.laneShots.get(field * MAX_LANES + lane) || 0;
+  if(local && turn && cfg.lanes>1 && row<match.goal && !move) {
+    const f=local.round.fields[field], next=f.order[(f.shots+1)%cfg.lanes];
+    if(lane===next && !f.team.members[lane].human && !skipped('cpuPrep')){
+      const overlap=clock-turn.since-turn.readyDuration+turn.overlap;
+      if(overlap>0)return {phase:'prep',progress:Math.min(1,overlap/turn.overlap),kind:arrowKind(row,match.goal)};
+    }
+  }
   const kind = arrowKind(row, match?.goal || 1);
   return { ...(move || { phase: 'waiting' }), kind };
 }
 function laneVisible(lane, field) {
+  if(local) return lane<cfg.lanes && (!(local.round.line || (outdoors()&&cfg.lanes===1)) ||
+    field===(manual?.side??local.round.fields.find(f=>f.turn)?.side??spectator.current?.field??0));
   if (outdoors()) return lane===0 && field===0;
   if (lane >= cfg.lanes) return false;
   if (!match) return true;
@@ -712,7 +782,7 @@ function pose(dt) {
   const finals = individualScene(),
     watch = spectator.active && session && !session.finished;
   const roof = stageGroups[cfg.mode]?.userData.roof;
-  if (roof) roof.visible = !watch || spectator.camera !== 'wide';
+  if (roof) roof.visible = !watch || !(local || spectator.camera === 'wide');
   const participants = finals ? new Set(finalParticipants().map((p) => p.id)) : null;
   const active =
     !watch &&
@@ -778,7 +848,8 @@ function pose(dt) {
     if(!person){o.g.visible=false;continue}
     dress(o,person,uniformFor);
     const motion = preparation(lane, field, person.id);
-    positionOnLine(o, motion, laneX(lane, field), height);
+    const lineX=laneX(lane,field);
+    positionOnLine(o,motion,lineX,height,entekiYaw(lineX,faceX(lineX,field)));
     poseOther(o, clock, motion);
   }
   const f = boardView && boardSide !== 'home' ? opponentField() : playerField();
@@ -799,7 +870,7 @@ function pose(dt) {
     procession: state === 'process' && lineMotion(match, clock, session.activeId),
     x,
     height,
-    viewX,
+    viewX, targetX:faceX(x),
     width: w,
     screenHeight: h,
     custom,
@@ -816,6 +887,7 @@ function pose(dt) {
     tray,
     poster,
   });
+  if(watch && local)watchCamera(camera,local,actions,lineup,clock,viewport,laneX,floorHeight(),npcFlights);
   if (watch) {
     const p = vec(spot, 2.15 + height, 0).project(camera),
       allied = c?.person?.college === cfg.college;
@@ -1125,10 +1197,12 @@ function enqueueNPC(person,lane,field,row,side,ctx,done) {
 function beginNPC(n) {
   n.since=clock;
   n.kind=arrowKind(n.row,match.goal);
-  n.speed=spectator.skipping?50:spectator.active?1:cfg.cpuTempo;
+  n.speed=local ? (local.rules.tempo[n.field] || 1) : spectator.active?1:cfg.cpuTempo;
+  n.timing=timingFor(n.person,n.row);
   n.sample=session.model.sample(n.person,n.ctx,targetType());
-  n.equipment={...cfg,...n.person,target:targetType()};
-  Object.assign(n,cpuTrajectory(n.equipment,n.sample,wind,laneX(n.lane,n.field),floorHeight(),targetType()));
+  n.equipment={...cfg,...n.person,target:targetType(),pan:n.field===0?.48:-.48};
+  if(local)configureCPU(n);
+  Object.assign(n,cpuTrajectory(n.equipment,n.sample,wind,laneX(n.lane,n.field),floorHeight(),targetType(),faceX(laneX(n.lane,n.field),n.field)));
   actions.set(n.field,n);
   preparePanel(n.field,n.lane,n.row%4);
   if(n.field===playerField() || cfg.battle==='individual') spectator.current={person:n.person,lane:n.lane,field:n.field,impact:null};
@@ -1136,10 +1210,14 @@ function beginNPC(n) {
 function updateNPC(dt) {
   for (const [field,n] of actions) {
     if(n.releasedAt!==undefined) {
-      if(n.landed && (clock-n.releasedAt>=1.68 || spectator.skipping)) actions.delete(field);
+      if(n.landed && (local || actionAt(n,clock).phase==='done')) {
+        actions.delete(field);
+        if(local)match.tails.set(field*MAX_LANES+n.lane,n);
+      }
       continue;
     }
     if(actionAt(n,clock).phase!=='flight')continue;
+    if(local)n.ticket.phase='flight';
     n.releasedAt=clock;
     match.laneShots.set(n.field * MAX_LANES + n.lane, n.row + 1);
     n.arrow=npcPool[npcPoolIndex++%npcPool.length];
@@ -1147,6 +1225,8 @@ function updateNPC(dt) {
     n.arrow.visible=true;
     n.age=0;
     npcFlights.push(n);
+    n.equipment.contactTime=n.shot.contactTime;
+    n.equipment.replayRate=spectator.active?watchRate():1;
     if(!session.fast && !spectator.skipping) audio.release(n.equipment,.52,false);
   }
   for(let i=npcQueue.length-1;i>=0;i--) {
@@ -1160,18 +1240,21 @@ function updateNPC(dt) {
     n.age=Math.min(s.contactTime,n.age+dt);
     const p=flightAt(s,n.age), dir=vec(p.vx,p.vy,p.vz).normalize(), point=vec(p.x,p.y,p.z);
     plant(n.arrow,point,dir);
+    n.arrow.rotateZ((n.kind==='otoya'?-1:1)*n.age*16);
     if(n.age<s.contactTime)continue;
     npcFlights.splice(i,1);
     n.landed=true;
     const type=n.sample.type;
     n.hit=!s.ground && targetContains(type,s.impact.x,s.impact.y,s.target);
-    Object.assign(n.sample,s.offset,{hit:n.hit,ground:s.ground,distance:s.ground?Infinity:s.offset.distance});
+    Object.assign(n.sample,s.offset,{hit:n.hit,ground:s.ground,distance:s.ground?Infinity:s.offset.distance,
+      ...groundMeasurements(s)});
     const tip=n.hit ? range.stick(point,dir,targetType()) : s.ground ? point : range.backstop(point,dir);
     if(tip)plant(n.arrow,tip,dir);
     else n.arrow.visible=false;
+    n.equipment.rim=Math.abs(s.error-TARGETS[type].radius)<.0045;
     if(!session.fast && !spectator.skipping) audio.hit(n.equipment,n.hit,.55);
     session.model.record(n.person,n.sample,n.ctx);
-    cpuLanded(n);
+    if(!local)cpuLanded(n);
     n.done(n.hit,n.sample);
   }
 }
@@ -1202,6 +1285,7 @@ function updateFlight(dt) {
   }
   a.position.addScaledVector(v, -LENGTH);
   a.quaternion.setFromUnitVectors(FORWARD, v);
+  a.rotateZ((a.otoya?-1:1)*t*16);
   const ground = s.ground && t>=s.contactTime-1e-7,
     arrived = t >= s.time - 1e-7;
   if (ground || arrived) {
@@ -1284,7 +1368,7 @@ function total(a) {
 }
 function setLane(lane) {
   activeLane = lane;
-  TARGET.x = laneX(lane);
+  TARGET.x = faceX(laneX(lane));
   gear?.set(equipment());
   ORIGIN.x = laneX(lane) - 0.015;
   ORIGIN.y = 1.52 + floorHeight();
@@ -1356,7 +1440,7 @@ function setUpRound() {
   boardView = false;
   session = {
     events: [],
-    model:meetModel(Math.floor(Math.random()*4294967296),cfg),
+    model:meetModel(local?.id??Math.floor(Math.random()*4294967296),cfg),
     bracketLog:[],
     rivals: [],
     skills: [],
@@ -1366,7 +1450,10 @@ function setUpRound() {
     controlled: 0,
   };
   const mean = opponentMean();
-  if (cfg.battle === 'team') {
+  if(local){
+    session.homeTeam=local.teams[0];session.rivals=[local.teams[1]];
+    session.skills=local.teams[0].members.map(p=>p.skill);
+  } else if (cfg.battle === 'team') {
     const teams = nationalTeams(mean);
     session.homeTeam = teams[0];
     session.rivals = teams.slice(1);
@@ -1401,7 +1488,8 @@ function setUpRound() {
   firstBlend = 0;
   setLane(playerLane());
   window.asobiActivity?.play?.('kyudo');
-  startMatch(cfg.format === 'normal' ? 'normal' : 'qualifier',cfg.arrows);
+  if(local)beginLocalRound();
+  else startMatch(cfg.format === 'normal' ? 'normal' : 'qualifier',cfg.arrows);
   if (cfg.battle === 'individual' && !outdoors() && cfg.prepareFrom === 'full')
     notify(
       '抽選 ' +
@@ -1423,6 +1511,7 @@ function controlledLane(lane) {
 // The same row is cleared, written, and later read on the paper history.
 // A qualifier uses every lane in the block, not just our six archers.
 function shotRow() {
+  if(local)return manual?.row??0;
   return ['izume', 'enkin'].includes(match.phase)
     ? 0
     : Math.floor(
@@ -1431,6 +1520,7 @@ function shotRow() {
 }
 function pushEvent(lane, hit, human, verdict = null) {
   const row = shotRow();
+  if(local) return manualImpact(hit,verdict);
   markBoard(row % 4, lane, hit, individualScene()?'field-'+playerField():'home', human);
   match.hits[lane] += hit ? 1 : 0;
   match.fired[lane]++;
@@ -1464,16 +1554,22 @@ function pushEvent(lane, hit, human, verdict = null) {
       match.roundResults.set(session.activeId, {
         ...match.roundRoster.find((r) => r.id === session.activeId),
         hit,
-        distance: e.distance ?? e.error,
+        distance: e.distance ?? e.error,x:e.impactX,y:e.impactY,fault:e.fault,ground:e.ground,
+        ...groundMeasurements(flight.shot),
         slot: { ...session.placement },
       });
   }
-  if(match.opponent) advanceOpponent(row);
+  if(match.opponent && !independent()) advanceOpponent(row);
   return e;
 }
 function finishShot(verdict, p) {
   if (state !== 'flight') return;
   verdict.ground=flight.shot.ground;
+  const recordCfg={...equipment()};
+  delete recordCfg.roster;
+  (session.reviews??=[]).push({cfg:recordCfg,flight:{...flight,kind:match.kind,arrow:{otoya:flight.arrow.otoya}},
+    label:activePerson().initial+'　'+(match.phase==='enkin'?'遠近競射':(records.length+1)+'射目')});
+  if(session.reviews.length>240)session.reviews.shift();
   if(match.phase==='enkin') verdict.distance = verdict.ground ? Infinity : flight.shot.error;
   verdict.cause = flight.form.drawForm?.cause;
   recordImpact(p, verdict);
@@ -1487,14 +1583,16 @@ function finishShot(verdict, p) {
   state = 'aftermath';
   stateAge = 0;
   boardView = false;
-  audio.hit(equipment(), verdict.hit);
+  audio.hit({...equipment(),pan:local?(activeSide()?-.48:.48):0,rim:Math.abs(flight.shot.error-TARGETS[targetType()].radius)<.0045}, verdict.hit);
   const streak = minds[mentalIndex()].streak;
   if (verdict.hit) audio.paper(verdict.perfect, Math.max(0, streak - 1));
   $('popup').dataset.outcome = verdict.hit ? (verdict.perfect ? 'perfect' : 'hit') : 'miss';
   $('popup').classList.remove('show');
   $('notice').classList.remove('show');
   $('stage').dataset.impact = verdict.hit ? 'hit' : 'miss';
-  if (outdoors()) {
+  if (match.phase==='enkin') {
+    popup(metric(verdict.distance),activePerson().initial,'遠近競射');
+  } else if (outdoors()) {
     const text = verdict.hit ? pointRound() ? verdict.points + '点' : '的中' : '外れ';
     popup(text, verdict.label, '遠的　' + farRule());
     if (verdict.hit) flash = 0.08;
@@ -1537,7 +1635,10 @@ function skipPreparation() {
     match.entered = clock - ENTRY_TIME;
     match.stepAt = null;
     turnClock = 0;
-    processTurns(0);
+    if(local){
+      for(const f of local.round.fields)f.ready=clock;
+      stepLocal(0);
+    }else processTurns(0);
   } else if (state === 'prep' || (state === 'breathe' && !match.shortDraw)) startAtDraw();
   else return;
   $('world').focus({ preventScroll: true });
@@ -1547,7 +1648,7 @@ function skipPreparation() {
 const REVIEW_DELAY = 2.4;
 function willAdvance() {
   return state === 'review' && cfg.autoNext && !match.reviewHeld && !boardView &&
-    !$('conditions').open && replayStarted == null && match.cursor+1 < match.goal * rowSize();
+    !$('conditions').open && replayStarted == null && (local || match.cursor+1 < match.goal * rowSize());
 }
 function prepShot() {
   impactReview = null;
@@ -1564,7 +1665,8 @@ function prepShot() {
   kai = 0;
   stroke = null;
   charge = 0;
-  aim = { x: 0.019 + Math.random() * 0.007, y: -(0.006 + Math.random() * 0.009) };
+  const rng=manual?.rng??Math.random;
+  aim = { x: 0.019 + rng() * 0.007, y: -(0.006 + rng() * 0.009) };
   aimSpeed = 0;
   focus = 0.5;
 
@@ -1586,9 +1688,10 @@ function beginHold(id, x = 0, y = 0) {
   if (paused || state !== 'breathe' || held) return false;
   audio.init();
   held = { id, x, y };
+  if(manual)manual.drawAt=clock;
   boardView = false;
   const phase = Math.cos(((stateAge * Math.PI * 2) / 2.6) * mentalState().breath);
-  focus = clamp(1 - Math.abs(phase), 0, 1);
+  focus = local?.rules.focus===false ? .75 : clamp(1 - Math.abs(phase), 0, 1);
   if (focus > 0.85 && cfg.mode !== 'school') {
     minds[mentalIndex()].anxiety = 0;
     minds[mentalIndex()].base *= 0.55;
@@ -1651,7 +1754,7 @@ function release() {
   if (!['uchi', 'hiki', 'kai'].includes(state)) return;
   const early = state !== 'kai', { form, sway } = liveForm();
   form.drawForm = stroke.form ?? drawForm(stroke);
-  const s = solveRelease(equipment(), form, aim, wind, charge, kai, sway),
+  const s = solveRelease(equipment(), form, aim, wind, charge, kai, sway,manual?.rng??Math.random),
     a = arrowPool[shotIndex % arrowPool.length];
   a.visible = true;
   const heldForm = form;
@@ -1680,7 +1783,7 @@ function release() {
   stateAge = 0;
   firstBlend = Math.min(firstBlend, 1);
   audio.release(
-    equipment(),
+    {...equipment(),pan:local?(activeSide()?-.48:.48):0,contactTime:s.contactTime},
     Math.max(0.3, Math.sqrt(s.speed / equipmentStats(equipment()).speed)),
     !early && kai >= 3 && kai <= 9 && charge >= 99.5,
   );
@@ -1805,11 +1908,13 @@ function updateRecords() {
         ? '射詰 ' + n + '本目'
         : Math.min(n, match.goal) + ' / ' + match.goal + '射 · ' + (activeLane + 1) + '番';
   if(cfg.control==='all' && activePerson().human)label.textContent=activePerson().initial+'　'+label.textContent;
-  if (outdoors()) {
+  if (outdoors()&&!local) {
     const value = pointRound() ? total(records.map(r=>r.points)) + '点' : match.hits[0]+'中';
     label.textContent = Math.min(n,match.goal)+' / '+match.goal+'射　'+value;
   }
+  if(local && !local.round.line)label.textContent=(manual?.person.initial||'')+'　'+local.round.name+(manual?' '+(manual.row+1)+' / '+match.goal+'射':'');
   host.append(label);
+  if(match.phase==='enkin')return;
   const current = [],
     series = Math.floor(shotRow() / 4);
   for (let i = records.length - 1; i >= 0; i--) {
@@ -1850,6 +1955,11 @@ function phaseName() {
 }
 function renderMatchInfo() {
   if (!match) return;
+  if(local||match.phase==='enkin'){
+    put('matchInfo',(local?.round.name||'遠近競射')+'　'+(manual?.person.initial||spectator.current?.person.initial||activePerson().initial));
+    put('liveScore',local?compact(local):metric(match.roundResults?.get(session.activeId)?.distance));
+    put('mentalInfo',mentalState().label);return;
+  }
   if (outdoors()) {
     put('matchInfo', '個人記録会　60m / '+TARGETS[targetType()].name+' / '+activePerson().name);
     put('liveScore', (pointRound() ? total(records.map(r=>r.points))+' / '+match.goal*10+'点　' : '')+match.hits[0]+'中 / '+match.fired[0]+'射');
@@ -2043,7 +2153,7 @@ function leavingLine(staying) {
 }
 function advanceTurn(dt) {
   turnClock-=dt;
-  if(turnClock>0 || actions.size || npcQueue.length || npcFlights.length)return;
+  if(turnClock>0 || waitingForCPU())return;
   if (['izume','enkin'].includes(match.phase))return processIndividualFinal();
   if (cfg.battle==='individual' && match.phase==='qualifier')return processIndividualQualifier();
   if(match.cursor>=match.goal*rowSize())return endMatch();
@@ -2083,6 +2193,10 @@ function nextShot() {
   boardView = false;
   $('nextArrow').hidden = true;
   if (flight?.fault) flight.arrow.visible = false;
+  if(local){
+    manual=null;flight=null;state='npc';stateAge=0;shotIndex=records.length;
+    $('world').focus({preventScroll:true});return;
+  }
   match.cursor++;
   if (['izume', 'enkin'].includes(match.phase)) match.finalCursor++;
   shotIndex = records.length;
@@ -2151,10 +2265,11 @@ function resolveMatch() {
       const opponent = match.opponent,
         label = match.teamLabel,
         winners = match.roundWinners;
+      const tieIndex=match.tieIndex||0, size=tieSize(cfg,tieIndex);
       intermission(
-        '同中 — 各自'+cfg.tieArrows+'射の競射',
+        '同中 — '+(size===2?'一手競射':'一本競射')+' '+(tieIndex+1)+'回目',
         own + '対' + op + '。全員が射ち、同中なら決着まで続けます。',
-        () => startMatch('teamTie', cfg.tieArrows, { opponent, teamLabel: label, roundWinners: winners }),
+        () => startMatch('teamTie', size, { tieIndex:tieIndex+1,opponent, teamLabel: label, roundWinners: winners }),
       );
       return;
     }
@@ -2246,7 +2361,7 @@ function enterFinals() {
     if(!own) {
       session.outcome='リーグ予選敗退';
       offerElimination(startLeague);
-    } else intermission('決勝リーグ進出','上位8組で総当たりの7試合。勝利2点、同中は各自'+cfg.tieArrows+'射の競射。順位は勝ち点、総的中数、順位決定競射の順です。',startLeague);
+    } else intermission('決勝リーグ進出','上位8組で総当たりの7試合。勝利2点、同中は'+tieDescription()+'。順位は勝ち点、総的中数、順位決定競射の順です。',startLeague);
     return;
   }
   if (!qualified.some((r) => r.id === 0)) {
@@ -2258,7 +2373,7 @@ function enterFinals() {
   session.field = qualified;
   intermission(
     '予選通過',
-    '64チームから16チームが決定。決勝トーナメントへ。同中なら各自'+cfg.tieArrows+'射ずつ、決着まで続行します。',
+    '64チームから16チームが決定。決勝トーナメントへ。同中なら'+tieDescription()+'。',
     () => {
       session.bracketLog ??= [];
       session.field = bracketSeeds(16).map((i) => qualified[i - 1]);
@@ -2287,8 +2402,9 @@ function cpuTeamWinner(a,b) {
   if(!a || !b)return a||b;
   let [x,y]=session.model.simulate(a,b,4,'team');
   let detail=a.name+' '+x+'–'+y+' '+b.name;
+  let ties=0;
   while(x===y) {
-    [x,y]=session.model.simulate(a,b,cfg.tieArrows,'teamTie');
+    [x,y]=session.model.simulate(a,b,tieSize(cfg,ties++),'teamTie');
     detail+=' ／ 競射 '+x+'–'+y;
   }
   session.bracketLog.push(detail);
@@ -2453,7 +2569,7 @@ function processIndividualFinal() {
   state='process';
   const side='field-'+slot.field;
   enqueueNPC(r,slot.lane,slot.field,0,side,contextFor(slot.lane,0,score(),null),(hit,sample)=>{
-    match.roundResults.set(r.id,{...r,hit,distance:sample.distance});
+    match.roundResults.set(r.id,{...r,hit,distance:sample.distance,x:sample.x,y:sample.y,ground:sample.ground,groundDistance:sample.groundDistance,travel:sample.travel});
     markBoard(0,slot.lane,hit,side);
     notify(r.name+(match.phase==='enkin'?' '+distanceLabel(sample):hit?' 〇 的中':' × 失中'));
   });
@@ -2554,7 +2670,7 @@ function proceedPlacements() {
   intermission(
     '同順位グループの遠近競射',
     label +
-      'が、同一射場1番の同じ的へ順番に一本ずつ射ちます。的面と延長面で的心に近い順に判定。ミリ単位で同距離なら再競射。手前落ちは最後です。',
+      'が、同一射場1番の同じ的へ順番に一本ずつ射ちます。的面と延長面で的心に近い順に判定。線的を使用し、丸める前の距離が同じなら再競射。手前落ちは最後です。',
     () => startEnkin(candidates, index),
   );
 }
@@ -2585,12 +2701,13 @@ function startEnkin(candidates, groupIndex) {
   notify('遠近競射 / '+TARGETS[targetType()].name+'・1番的 / 各自一本');
 }
 function distanceLabel(r){
-  return Number.isFinite(r.distance) ? (r.distance*100).toFixed(1)+'cm':'手前落ち';
+  return metric(r.distance);
 }
 function resolveEnkin() {
   if (match.roundResults.size !== match.roundRoster.length) throw Error('遠近の一本が未完了');
   const groups = distanceGroups([...match.roundResults.values()]);
   session.bracketLog.push('遠近競射　'+groups.flat().map(r=>r.name+' '+distanceLabel(r)).join(' / '));
+  (session.enkinPlots??=[]).push(groups.flat());
   session.enkinGroups.splice(match.groupIndex, 1, ...groups);
   proceedPlacements();
 }
@@ -2787,6 +2904,7 @@ function recordResults() {
     perfect = records.filter((r) => r.perfect).length;
   $('resultTitle').textContent = session.outcome;
   renderFinalStandings();
+  $('teamResult').replaceChildren(...(session.enkinPlots||[]).map(rows=>enkinPanel(rows)));
   $('resultStage').textContent =
     STAGES[cfg.mode].name +
     (session.initialPlacement
@@ -2820,7 +2938,8 @@ function recordResults() {
   $('resultPoints').nextElementSibling.textContent = pointRound() ? '合計得点' : outdoors() ? '的中率' : '射品ポイント';
   $('resultPoints').textContent = pointRound() ? points+' / '+shots*10 : outdoors() ? Math.round(100*hits/shots)+'%' : points;
   $('resultQuality').textContent = perfect + '射';
-  window.asobiShare?.mount($('resultStage'), 'kyudo', [
+  $('resultQuality').nextElementSibling.textContent='会心の離れ';
+  window.asobiShare?.mount($('resultStage'), 'kyudo', local?[session.outcome,...local.rounds[0].fields.map(f=>f.team.name+' '+f.hits+'中 / '+f.shots+'射'+(local.rules.target==='enteki'?' '+f.points+'点':''))]:[
     session.outcome,
     hits + '/' + shots + '中',
     cfg.coach ? cfg.college + '大学 / 監督モード' : pointRound() ? points + '点' : outdoors() ? '遠的 60m' : points + ' pt',
@@ -2837,12 +2956,15 @@ function recordResults() {
     const improved = !old?.total || (pointRound()
       ? points > old.points || (points === old.points && hits > old.hits)
       : hits > old.hits || (hits === old.hits && points > old.points));
-    if (shots > 0 && improved)
+    if (!local && shots > 0 && improved)
       localStorage.setItem(key, JSON.stringify({ hits, total: shots, points, date: new Date().toISOString() }));
   } catch {}
   window.asobiPlayer?.record?.('kyudo', 'clear');
   audio.win();
   updateBest();
+  if(local)localResult();
+  reviewTools();
+  $('replayNow').hidden=true;
 }
 function bestKey() {
   if (outdoors()) return 'asobiroom-kyudo-best-60m-'+cfg.farTarget+'-'+cfg.arrows;
@@ -2864,6 +2986,16 @@ function bestKey() {
 }
 function resetRange() {
   letGo();
+  if(local) {
+    local=null;manual=null;tape=null;session=null;match=null;
+    $('replayNow').hidden=true;$('chooseLane').hidden=true;
+    Object.assign(cfg,beforeLocal);
+    $('localBar').hidden=true;$('stage').classList.remove('hide-watch');
+    $('result').classList.remove('local-result');
+    $('teamResult').replaceChildren();
+    $('viewControls').hidden=true;
+    $('tachiDialog').close();
+  }
   audio.pause(false);
   restartClock();
   resetImpactHistory();
@@ -2887,6 +3019,7 @@ function resetRange() {
   boardView = false;
   for (const a of arrowPool) a.visible = false;
   clearBoard();
+  switchStage();
   setLane(playerLane());
   refreshTargets();
   $('pauseDialog').close();
@@ -2973,7 +3106,7 @@ function transitionTo(phase) {
               (dy < 0 ? '下 ' : '上 ') +
               (Math.abs(dy) * 100).toFixed(1) +
               ' cm';
-      put('reviewAim', (pointRound() && !v.fault ? v.points+'点　' : '') + distance);
+      put('reviewAim', match?.phase==='enkin'?metric(v.distance):(pointRound() && !v.fault ? v.points+'点　' : '') + distance);
     }
   }
   if (phase === 'prep' || phase === 'process') {
@@ -2999,12 +3132,14 @@ function renderHUD() {
   $('autoProgress').hidden = !willAdvance();
   if (willAdvance()) $('autoProgress').style.transform = 'scaleX(' + clamp(1-stateAge/REVIEW_DELAY,0,1) + ')';
   $('advanceCPU').hidden=isWatch || !['npc','process'].includes(state) || (!npcQueue.length && !actions.size && state!=='npc');
+  $('replayNow').hidden=state!=='review'||!!flight?.fault||!session?.reviews?.length;
+  if(local)renderLocal();
   if (isWatch) {
     renderSpectator();
     return;
   }
   const first = state === 'hiki' && stateAge < TEMPO.daisan,
-    prep = state === 'prep' && nockingCue(match.kind, stateAge, activePerson().style);
+    prep = state === 'prep' && nockingCue(match.kind, stateAge, activePerson().style, activePerson().shooting);
   const move = state === 'process' && lineMotion(match, clock, session.activeId);
   const opening = move?.phase === 'enter' && move.step > 0;
   const mewari=state==='hiki' && activePerson().style==='shamen' && atMewari(stateAge);
@@ -3248,6 +3383,7 @@ function letGo() {
   $('hold').classList.remove('held');
 }
 function setPaused(reason = 'button') {
+  if(tape){$('tapePlay').click();return}
   if (paused || ['menu', 'result', 'intermission', 'eliminated', 'order'].includes(state)) return;
   paused = true;
   mustRehold = ['uchi', 'hiki', 'kai'].includes(state);
@@ -3276,6 +3412,7 @@ function take(id, x = 0, y = 0) {
   if (held || paused || contextLost) return false;
   if (mustRehold && ['uchi', 'hiki', 'kai'].includes(state)) {
     held = { id, x, y };
+  if(manual)manual.drawAt=clock;
     if (state !== 'kai') {
       const restart = startDraw(viewport.w, viewport.h, x, y, id === 'keyboard');
       Object.assign(stroke, { side: restart.side, keyboard: restart.keyboard, lift: restart.lift, span: restart.span });
@@ -3382,6 +3519,7 @@ function installInput() {
   });
   window.addEventListener('keydown', (e) => {
     if (e.altKey || e.ctrlKey || e.metaKey || e.repeat || e.isComposing) return;
+    if(tape){if(e.code==='Escape')$('tapeClose').click();return}
     if (document.querySelector('dialog[open]')) return;
     if (e.code === 'Escape' || (e.code === 'KeyP' && !custom)) {
       if (custom) closeCustom();
@@ -3389,6 +3527,8 @@ function installInput() {
       return;
     }
     if (e.target.matches?.('input,select,textarea,a,summary,button:not(#hold)')) return;
+    if(e.code==='KeyF' && !held){e.preventDefault();(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.())?.catch(()=>{});return}
+    if(local && e.code==='KeyN'){e.preventDefault();fastForward('next');return}
     if (e.code === 'KeyS' && !$('skipPrep').hidden) {
       e.preventDefault();
       skipPreparation();
@@ -3464,22 +3604,27 @@ function installInput() {
 }
 
 function stepMatch(dt) {
-  if (paused || mustRehold) return;
+  if (paused || mustRehold || tape) return;
   clock += dt;
   stateAge += dt;
   aimSpeed *= Math.exp(-dt * 9);
   const breeze = Math.sin(clock * 0.45 + 0.9) * 0.65 + Math.sin(clock * 0.19 + 2) * 0.35;
-  wind = STAGES[cfg.mode].wind * breeze;
+  wind = local?.rules.wind===false?0:STAGES[cfg.mode].wind * breeze;
   repeatKeys();
   updateBoard(dt);
   updateTargets(dt);
   updateNPC(dt);
+  if(local){
+    stepLocal(dt);
+    if(!manual || session.finished){stepEffects(dt);return}
+  }else if(independent())runOtherField();
   if (state === 'process') processTurns(dt);
   else if (state === 'prep' && stateAge + 1e-9 >= prepTime(match.kind)) {
     state = 'breathe';
     stateAge = 0;
   } else if (state === 'uchi' || state === 'hiki') {
     const next = tickDraw(stroke, dt, arrows);
+    if(manual && state!=='hiki' && next.state==='hiki')manual.hikiAt=clock;
     state = next.state;
     stateAge = next.age;
     if (state === 'kai') {
@@ -3505,7 +3650,7 @@ function stepMatch(dt) {
     }
   } else if (willAdvance() && stateAge >= REVIEW_DELAY) nextShot();
   else if (state === 'flight') updateFlight(dt);
-  else if (state === 'aftermath' && stateAge + 1e-9 >= 2.2 + inspectTime()) {
+  else if (state === 'aftermath' && stateAge + 1e-9 >= (skipped('hold')?0:1.05)+(skipped('lower')?0:1.15)+(skipped('impact')?0:inspectTime())) {
     state = 'review';
     stateAge = 0;
     impactReview = null;
@@ -3516,6 +3661,9 @@ function stepMatch(dt) {
         match.phase==='normal' && cfg.battle==='individual' ? '次の一射へ　→' : '次の射手へ　→',
     );
   }
+  stepEffects(dt);
+}
+function stepEffects(dt){
   if (windSock) {
     windSock.rotation.y = wind < 0 ? Math.PI : 0;
     windSock.children[1].rotation.y = Math.sin(clock * 4) * Math.min(0.2, Math.abs(wind) * 0.1);
@@ -3545,6 +3693,7 @@ const pacing = timeline((dt) => {
     paused ||
     mustRehold ||
     session?.finished ||
+    $('tachiDialog').open || $('shotStudio')?.open ||
     $('orderDialog').open ||
     $('roundDialog').open ||
     $('eliminationDialog').open
@@ -3556,11 +3705,11 @@ const pacing = timeline((dt) => {
 });
 function syncTime(now) {
   if (!Number.isFinite(now) || now < 0 || now > 1e11) now = playClock.performance.now();
-  if (paused || mustRehold || contextLost || document.hidden) {
+  if (paused || tape || mustRehold || contextLost || document.hidden) {
     pacing.restart(now);
     return;
   }
-  pacing.advance(now, spectator.active ? spectator.speed : 1, spectator.skipping && state !== 'result');
+  pacing.advance(now, spectator.active ? watchRate() : 1, spectator.skipping && state !== 'result');
 }
 function restartClock(now = playClock.performance.now()) {
   last = now;
@@ -3594,7 +3743,7 @@ function staticLayer() {
   return (
     paused ||
     mustRehold ||
-    state === 'result' ||
+    state === 'result' || $('shotStudio')?.open || $('tachiDialog').open ||
     $('roundDialog').open ||
     $('orderDialog').open ||
     $('eliminationDialog').open ||
@@ -3607,6 +3756,7 @@ function staticLayer() {
 function frame(now) {
   paintRequest = 0;
   if (contextLost || document.hidden || !renderer) return;
+  if(tape){showTape(now);return}
   if (online?.playing) {
     online.frame(now);
     if (!paintRequest && online.playing) paintRequest=playClock.requestAnimationFrame(frame);
@@ -3619,6 +3769,8 @@ function frame(now) {
   const elapsed = last ? Math.max(0, (now - last) / 1000) : 0;
   if (now >= last) last = now;
   syncTime(now);
+  if(local?.allCPU && !still && !session.finished && !spectator.skipping && !skipped('cpu'))seekAutomatic();
+  if(local && skipped('cpu') && $('chooseLane').hidden && !manual && !session.finished && !paused && !$('tachiDialog').open && !spectator.skipping)fastForward('mine');
   if (spectator.skipping && state !== 'result') {
     renderSpectator();
     return;
@@ -3630,7 +3782,7 @@ function frame(now) {
   pose(Math.min(0.25, elapsed) || 1 / 60);
   renderHUD();
   if (forcePaint && software) renderer.last = -1;
-  const painted = paintWorld(now / 1000);
+  const painted = (local && spectator.active && localView.camera==='dual' && splitView(local,actions,clock,laneX,floorHeight(),npcFlights)) || paintWorld(now / 1000);
   if (flash > 0 || $('flash').style.opacity !== '0')
     $('flash').style.opacity = reduced ? '0' : String(flash * 0.7);
   if (painted !== false) {
@@ -3708,7 +3860,7 @@ function liveHomeTeam() {
 }
 function newRound() {
   Object.assign(spectator, {
-    active: !!cfg.coach,
+    active: local?local.teams.every(t=>t.members.every(p=>!p.human)):!!cfg.coach,
     speed: 1,
     camera: 'wide',
     skipping: false,
@@ -3933,8 +4085,9 @@ function endMatch() {
   if (own === away) {
     const opponent = match.opponent,
       label = match.teamLabel;
-    intermission('同中 / 各自'+cfg.tieArrows+'射ずつ', own + '対' + away, () =>
-      startMatch('teamWatch', cfg.tieArrows, { opponent, teamLabel: label }),
+    const tieIndex=match.tieIndex||0, size=tieSize(cfg,tieIndex);
+    intermission('同中 / 各自'+size+'射ずつ', own + '対' + away, () =>
+      startMatch('teamWatch', size, {tieIndex:tieIndex+1,opponent, teamLabel: label }),
     );
     return;
   }
@@ -3961,7 +4114,7 @@ function processTurns(dt) {
     match.stepAt = null;
     audio.step();
   }
-  if(npcQueue.length || actions.size || npcFlights.length)return;
+  if(waitingForCPU())return;
   if (spectator.active) {
     const upcoming = nextCPU();
     if (upcoming && spectator.window?.key !== upcoming.key) {
@@ -4073,6 +4226,7 @@ function coachCommand(kind) {
 }
 function updateSpectatorVisibility() {
   const on = spectator.active && !!session && !session.finished;
+  $('spectatorPanel').classList.toggle('local-watch',!!local);
   const changed = $('spectatorPanel').hidden === on;
   if (changed) $('spectatorPanel').hidden = !on;
   $('stage').classList.toggle('spectating', on);
@@ -4096,6 +4250,11 @@ function updateSpectatorVisibility() {
 function renderSpectator() {
   updateSpectatorVisibility();
   if (!spectator.active || !session || session.finished) return;
+  if(local){
+    put('spectatorSpeed',watchRate()+'倍速');
+    localView.display(local,clock);
+    return;
+  }
   if (clock - spectatorPaintAt < 0.15) return;
   spectatorPaintAt = clock;
   put('spectatorSpeed', spectator.speed + '倍速');
@@ -4278,7 +4437,7 @@ function home() {
 for (const key of ['release', 'hit', 'ambience', 'step', 'heartbeat', 'focus', 'celebrate', 'applause']) {
   const fn = audio[key];
   audio[key] = function (...args) {
-    if (!spectator.skipping && !session?.fast) return fn.apply(audio, args);
+    if (!spectator.skipping && !session?.fast && (!spectator.active||watchRate()<=4)) return fn.apply(audio, args);
   };
 }
 function refreshCPUSettings() {
@@ -4321,7 +4480,7 @@ $('spectatorSkip').onclick = () => {
   if (state === 'intermission') spectator.delay = 0;
 };
 $('spectatorSpeed').onclick = () => {
-  spectator.speed = spectator.speed === 1 ? 2 : spectator.speed === 2 ? 4 : 1;
+  spectator.speed=speeds[(speeds.indexOf(spectator.speed)+1)%speeds.length];
   spectatorPaintAt = -1;
 };
 for (const b of document.querySelectorAll('[data-view]'))
@@ -4347,7 +4506,7 @@ $('start').onclick = () => {
   cfg.coach = cfg.battle === 'team' && cfg.control === 'coach';
   newRound();
 };
-$('again').onclick = newRound;
+$('again').onclick = ()=>local?startLocal(localRules):newRound();
 $('backMenu').onclick = home;
 $('pauseHome').onclick = home;
 $('skipPrep').onclick = skipPreparation;
@@ -4468,7 +4627,7 @@ $('torque').oninput = () => {
   refreshEquipmentUI();
 };
 
-editor=editRoster(cfg,profilePlayerName,()=>{persist();applyEquipment()});
+editor=editRoster(cfg,profilePlayerName,()=>{persist();applyEquipment()},uniformFor);
 fillSwatches();
 for (const label of STEPS) {
   const el = document.createElement('span');
@@ -4479,6 +4638,7 @@ try {
   initScene();
   installInput();
   $('onlineOpen').disabled=false;
+  $('localOpen').disabled=false;
   $('coachStart').disabled = false;
   $('customOpen').disabled = false;
   $('start').disabled = false;
@@ -4553,9 +4713,9 @@ function refreshRulesUI() {
   $('rulesSummary').textContent=[team?cfg.lanes+'人団体':cfg.control==='all'?'個人'+cfg.lanes+'人':'個人',cfg.arrows+'射',
     { tournament:'予選→決勝',league:'リーグ',normal:'記録会' }[cfg.format],TARGETS[cfg.target].name].join(' / ');
   $('ruleNote').textContent=cfg.format==='league'
-    ? '予選は総的中数の上位8組が進出。通過線で同中なら各自二射。決勝は7試合の総当たりで勝利2点。同中の対戦は各自'+cfg.tieArrows+'射で決着し、同勝ち点の順位は総的中数、順位決定競射の順です。'
+    ? '予選は総的中数の上位8組が進出。通過線で同中なら各自二射。決勝は7試合の総当たりで勝利2点。同中は'+tieDescription()+'。同勝ち点の順位は総的中数、順位決定競射の順です。'
     : cfg.format==='tournament'
-      ? team?'64校のうち上位16校が進出。予選通過線の同中は各自二射、決勝トーナメントは各自四射、同中なら各自'+cfg.tieArrows+'射ずつ競射します。'
+      ? team?'64校のうち上位16校が進出。予選通過線の同中は各自二射、決勝トーナメントは各自四射、同中なら'+tieDescription()+'。'
         :'120人で各自'+cfg.arrows+'射。皆中で決勝へ。優勝は射詰、2〜8位は同じ射で脱落した人同士の遠近競射で決定します。'
       : '一人'+cfg.arrows+'射。'+(team?'団体は合計'+cfg.arrows*cfg.lanes+'射です。':'射位は抽選。的心からの距離を矢所マップで確かめましょう。');
   updateModeUI();
@@ -4619,6 +4779,7 @@ $('onlineOpen').onclick=async ()=>{
 };
 $('advanceCPU').onclick=()=>{
   if(paused||spectator.active||!match)return;
+  if(local)return fastForward('mine');
   // Stop at the next decision, including any shoot-off entry or manual shot.
   let ticks=0;
   session.fast=true;
@@ -4644,3 +4805,474 @@ document.addEventListener('asobi:resume', () => {
   if (mustRehold) renderHUD();
   redraw();
 });
+
+// Tournament fixtures keep the existing coach, entry and bracket flows. An
+// opponent's queue may be full while the home slot is already available.
+function independent(){
+  return !local && session && !session.finished && cfg.battle==='team' && match?.opponent && dualField();
+}
+function runOtherField(){
+  if(!['process','npc','prep','breathe','uchi','hiki','kai','flight','aftermath','review'].includes(state))return;
+  const field=opponentField();
+  if(match.opponentCursor>=match.goal*cfg.lanes || actions.has(field) || npcQueue.some(n=>n.field===field) ||
+    clock<match.entered+ENTRY_TIME || match.departing!=null)return;
+  advanceOpponent(Math.floor(match.opponentCursor/cfg.lanes));
+}
+function waitingForCPU(){
+  if(!independent())return actions.size || npcQueue.length || npcFlights.length;
+  if(match.cursor>=match.goal*cfg.lanes)return match.opponentCursor<match.goal*cfg.lanes || actions.size || npcQueue.length || npcFlights.length;
+  const home=n=>n.field===playerField();
+  return actions.has(playerField()) || npcQueue.some(home) || npcFlights.some(home);
+}
+function startLocal(options) {
+  if(local)home();
+  beforeLocal={...cfg};
+  localRules=structuredClone(options);
+  const r=structuredClone(options),seed=r.seed||String(Math.floor(Math.random()*4294967296));
+  r.first=r.first===2?Number(randomStream(seed+'first')()>.5):r.first===3?1-previousFirst:r.first;
+  previousFirst=r.first;
+  const far=r.target.startsWith('enteki');
+  Object.assign(cfg,{mode:far?'enteki':beforeLocal.mode==='arena'?'arena':'shrine',
+    target:r.target,farTarget:far?r.target:cfg.farTarget,lanes:r.lanes,position:1,battle:'team',
+    format:'normal',division:'mixed',coach:false,control:'all',field:'dual',arrows:r.arrows});
+  const teams=r.sides.map((slots,side)=>{
+    const college=side?(cfg.college==='T'?'N':'T'):cfg.college;
+    const members=slots.map((slot,i)=>{
+      const index=slot.member>=0?slot.member:r.play==='one'?0:(i+side)%MAX_LANES;
+      const p=slot.human||slot.member>=0?{...member(cfg,index,profilePlayerName(),true),college,uid:++cpuSerial}:
+        cpuIdentity(college,i,cfg.roster[i].gender);
+      p.human=slot.human;
+      p.key='local-'+college+'-'+(slot.member>=0?'member'+p.slotId:'lane'+i);
+      p.initial=slot.name.trim()||p.initial;
+      p.name=r.names[side]+' '+p.initial;
+      p.favorite=slot.favorite;
+      if(slot.form!=='auto'){
+        const {glove,color,stature,build,reach}=p.shooting||{};
+        p.shooting={...styles[slot.form],glove,color,stature,build,reach};
+      }
+      if(!r.form){p.shooting={};p.height=1.68;p.build=1}
+      const rate=slot.rate?clamp(slot.rate/100,.08,.97):side?opponentMean():allyMean();
+      p.ability=athlete(r.ability?p.key:'balanced',rate,!r.ability?{skill:rate,progression:0,biasX:0,biasY:0,axis:0}:slot.rate?{skill:rate}:{});
+      p.skill=p.ability.skill;p.trait=p.ability.trait;
+      return p;
+    });
+    return {id:side,college,members,name:r.names[side]};
+  });
+  clock=0;
+  local=fixture(r,teams,seed,clock);
+  local.allCPU=teams.every(t=>t.members.every(p=>!p.human));
+  local.rng=randomStream(seed+'|mental');
+  local.mode=cfg.mode;
+  localView.reset(local);
+  $('watchAngle').querySelector('[value=dual]').disabled=software||cfg.lanes===1;
+  switchStage();
+  newRound();
+  spectator.skipping=spectator.active&&r.pace==='結果重視';
+  $('boardButton').hidden=true;
+  $('chooseLane').hidden=true;
+  $('localBar').hidden=false;
+  $('replayNow').hidden=true;
+  restartClock();redraw();
+}
+function beginLocalRound(){
+  const round=local.round;
+  const phase=round.line?'enkin':round.index?(cfg.lanes===1?'izume':'teamTie'):'team';
+  prepareMatch(phase,round.goal,{opponent:local.teams[1],izume:round.index,tails:new Map()});
+  match.kind=arrowKind(0,round.goal);
+  const delay=round.index?(skipped('result')?0:1.4):
+    Math.max(0,ENTRY_TIME-(skipped('entry')?SALUTE_TIME:0)-(skipped('feet')?LINE_TIME:0));
+  const wait=local.allCPU?(round.index?1.4:ENTRY_TIME):delay;
+  match.entered=clock+wait-ENTRY_TIME;
+  if(delay===0)match.stepAt=null;
+  for(const f of round.fields)f.ready=clock+wait;
+  if(round.index) {
+    if(!skipped('result'))popup(round.name,'競射 '+round.index+'回目',pointRound()?'同点':'同中');
+    spectator.active=local.teams.every(t=>t.members.every(p=>!p.human));
+    if(!spectator.active){spectator.skipping=false;localView.hide=false}
+    updateSpectatorVisibility();
+  }
+  flight=null;
+  state='process';
+  activeLane=0;
+  matchKey='';
+  refreshTargets();
+  localView.clear();
+}
+function configureCPU(n){
+  const f=local.round.fields[n.field],k=n.timing;
+  n.ticket=f.turn;
+  if(local.rules.tempo[n.field])n.sample.rhythm=.48*n.sample.rhythm+.52;
+  const s=n.sample;
+  k.kai*=2.6;
+
+  // An all-CPU fixture always has the same simulation timeline. The
+  // presentation can seek through preparation but must not shorten it.
+  if(!local.allCPU){
+    if(skipped('cpuPrep')||skipped('nock'))k.prep*=.04;
+    else if(skipped('body'))k.prep*=.91;
+  }
+  const fullPrep=prepTime(n.kind)*s.rhythm*k.prep;
+  const prior=f.history.at(-1);
+  const canOverlap=prior && !prior.manual && cfg.lanes>1 && (local.allCPU || (!skipped('cpuPrep') && !skipped('nock')));
+  const advance=canOverlap?fullPrep:0;
+  n.since-=advance/n.speed;
+  n.readyDuration=(prepTime(n.kind)*s.rhythm*k.prep+.45*s.rhythm+1.12*s.rhythm*k.uchi+2.04*s.rhythm*k.hiki+s.hold*k.kai)/n.speed;
+  n.overlap=Math.min(fullPrep/n.speed,Math.max(1,(n.readyDuration-advance/n.speed)*.92));
+  n.hot=n.ticket.important;
+}
+function startField(f) {
+  const turn=local.begin(f.side,clock);
+  if(!turn)return;
+  const {side,lane,row,person}=turn;
+  if(row && row%4===0 && f.shots%cfg.lanes===0){
+    boardLayers['field-'+side]=Array(cfg.lanes*4).fill(null);
+    for(const cell of boardCells)if(cell.field===side)turnPanel(cell,null,true);
+    for(const arrow of [...npcPool,...arrowPool])if(arrow.localSide===side)arrow.visible=false;
+  }
+  const other=local.round.fields[1-side];
+  const ctx=shotContext(match.phase,match.id,row,lane,cfg.lanes,match.goal,f,other,false,!local.rules.pressure);
+  ctx.row=row;
+  ctx.otherRun=other.run||0;
+  if(!local.rules.pressure)ctx.practice=true;
+  turn.ctx=ctx;
+  if(person.human){
+    manual=turn;
+    turn.rng=randomStream([local.id,match.id,side,lane,row].join('/'));
+    setLane(lane);
+    shotIndex=records.length;
+    match.cursor=f.shots;
+    prepShot();
+    if(state==='prep')stateAge=skipped('nock')?readyAt(match.kind):skipped('body')?1.3:stateAge;
+    notify(f.team.name+'　'+person.initial+' の番です');
+  }else{
+    const n={person,lane,field:side,row,ctx,side:side?'away':'home',done:(hit,sample)=>{
+      landLocal(turn,{...sample,hit,kai:sample.hold*n.timing.kai/n.speed,
+        shot:n.shot,release:n.releasedAt,kind:n.kind,direction:n.direction,since:n.since,speed:n.speed,timing:n.timing});
+    }};
+    beginNPC(n);
+    spectator.current=n;
+  }
+}
+function landLocal(turn,sample){
+  const entry=local.land(turn,sample,clock);
+  if(!entry)return;
+  const f=local.round.fields[turn.side];
+  f.run=entry.hit?(f.run||0)+1:0;
+  const last=actions.get(turn.side);
+  if(last?.arrow)last.arrow.localSide=turn.side;
+  if(turn.person.human && flight?.arrow)flight.arrow.localSide=turn.side;
+  const omit=key=>!local.allCPU && skipped(key);
+  f.ready=clock+(omit('switch')?0:.32);
+  if(cfg.lanes===1 || f.ended)f.ready=Math.max(f.ready,clock+(omit('hold')?0:.6)+(omit('lower')?0:.55));
+  if(f.shots%(4*cfg.lanes)===0&&!f.ended)f.ready+=omit('entry')?0:1.3;
+  markBoard(turn.row%4,turn.lane,entry.hit,'field-'+turn.side,turn.person.human);
+  match.laneShots.set(turn.side*MAX_LANES+turn.lane,turn.row+1);
+  match.hits[turn.lane]+=Number(entry.hit);
+  match.fired[turn.lane]++;
+  match.opponentCursor=local.round.fields[1].shots;
+  match.awayHits=local.round.fields[1].hits;
+  session.events.push({...entry,matchId:match.id,phase:match.phase,uid:turn.person.uid,field:turn.side});
+
+  localView.clear();
+  if(!session.fast && !spectator.skipping && local.round.line)notify(turn.person.initial+'　'+metric(entry.distance));
+}
+function manualImpact(hit,v){
+  const {lane,side,row,person,ctx}=manual;
+  const e={...v,matchId:match.id,lane,field:side,row:row%4,series:Math.floor(row/4),tachi:Math.floor(row/4)+1,
+    human:true,phase:match.phase,uid:person.uid,personName:person.name,hit,izume:local.round.index};
+  records.push(e);
+  session.controlled++;
+  const sample={hit,x:e.impactX,y:e.impactY,ground:e.ground,fault:e.fault,type:targetType(),kai:v.kai,focus:v.focus,
+    shot:flight.shot,drawAt:manual.drawAt,hikiAt:manual.hikiAt,release:flight.releasedAt,manual:true,kind:match.kind,direction:flight.form.dir};
+  session.model.record(person,sample,ctx);
+  landLocal(manual,sample);
+  manual.done=true;
+  afterMental(hit);
+  return e;
+}
+function timeoutLocal(f) {
+  const turn=f.turn;
+  const sample={x:null,y:null,hit:false,fault:true,type:targetType(),timeout:true,release:clock};
+  session.model.record(turn.person,sample,turn.ctx);
+  if(turn===manual){
+    letGo();
+    mustRehold=false;
+    session.controlled++;
+    afterMental(false);
+    $('hold').hidden=true;
+    arrowPool[shotIndex%arrowPool.length].visible=false;
+    manual=null;flight=null;state='npc';stateAge=0;
+  }
+  actions.delete(f.side);
+  landLocal(turn,sample);
+  notify(turn.person.initial+'　時間超過・失');
+}
+function stepLocal(dt){
+  const round=local.round;
+  if(match.stepAt!=null && clock>=match.stepAt){match.stepAt=null;audio.step()}
+  if(local.endAt!=null) {
+    if(clock>=local.endAt)finishRound();
+    return;
+  }
+  if(!manual && state==='process' && clock>=match.entered+ENTRY_TIME)state='npc';
+  if(!manual && !spectator.active && round.fields.every(f=>f.order.every((lane,i)=>
+    !f.team.members[lane].human || f.shots>(round.goal-1)*cfg.lanes+i))) {
+    spectator.active=true;
+    localView.camera='auto';
+    updateSpectatorVisibility();
+  }
+  for(const f of round.fields) {
+    if(f.turn){
+      const n=actions.get(f.side);
+      f.turn.phase=f.turn===manual?state:n?actionAt(n,clock).phase:f.turn.phase;
+      if(local.rules.time!=='none' && n?.releasedAt==null && f.turn.phase!=='flight'){
+        f.remaining=Math.max(0,f.remaining-dt);
+        if(local.rules.time==='archer')f.budgets[f.turn.lane]=f.remaining;
+        if(!f.remaining)timeoutLocal(f);
+      }
+    }else if(!f.ended && !actions.has(f.side) && (!manual || (manual.side!==f.side && !local.alternate))){
+      if(local.rules.order==='free' && f.side===0 && !spectator.active && f.picked!==f.shots && f.ready<=clock){
+        const select=$('chooseLane');
+        if(select.hidden){
+          select.replaceChildren(new Option('次の射手を選ぶ',''),...f.order.slice(f.shots%cfg.lanes).map(i=>new Option(f.team.members[i].initial,i)));
+          select.hidden=false;
+        }
+      }else startField(f);
+    }
+  }
+  if(manual || !round.fields.every(f=>f.ended&&f.ready<=clock))return;
+  if(local.winner===undefined && round.fields.every(f=>f.history.every(s=>s.timeout))) {
+    local.doubleTimeout=true;
+  }
+  if(!local.doubleTimeout && local.advance(clock)){
+    beginLocalRound();
+    return;
+  }
+  session.outcome=local.winner>=0?local.teams[local.winner].name+' の勝利':local.doubleTimeout?'双方時間切れ・引き分け':'引き分け';
+  match.departing=clock;
+  local.endAt=clock+(!local.allCPU&&skipped('entry')?0:LINE_TIME);
+}
+function renderLocal(){
+  $('localBar').hidden=!!session.finished;
+  if(session.finished)return;
+  const drawing=['uchi','hiki','kai','flight'].includes(state);
+  $('localBar').classList.toggle('drawing',drawing);
+  $('localTable').disabled=drawing;
+  $('jumpTurn').hidden=drawing||state==='breathe'||state==='prep';
+  $('localSkip').hidden=$('jumpTurn').hidden;
+  $('advanceCPU').hidden=true;
+  $('replayNow').hidden=state!=='review'||flight?.fault;
+  put('localTable',compact(local));
+  $('viewControls').hidden=!spectator.active;
+  $('stage').classList.toggle('hide-watch',spectator.active&&localView.hide);
+  if($('tachiDialog').open)refreshSheet();
+}
+function refreshSheet(){
+  const body=$('liveSheet');body.replaceChildren();
+  for(const r of local.rounds)scoreSheet(body,r);
+}
+function localResult(){
+  $('localBar').hidden=true;
+  $('stage').classList.remove('hide-watch');
+  $('result').classList.add('local-result');
+  const [a,b]=local.rounds[0].fields;
+  put('resultTitle',session.outcome);
+  put('resultStage',(cfg.lanes===1?'個人戦':cfg.lanes+'人立')+'　'+TARGETS[local.rules.target].name+'　試合時間 '+Math.floor(clock/60)+'分'+Math.floor(clock%60)+'秒');
+  for(const [key,f] of [['resultHits',a],['resultPoints',b]]){
+    $(key).parentNode.hidden=false;
+    put(key,f.hits+' / '+f.shots);
+    $(key).nextElementSibling.textContent=f.team.name+(local.rules.target==='enteki'?' '+f.points+'点':' 的中 / 射数');
+  }
+  $('resultQuality').parentNode.hidden=false;
+  put('resultQuality',local.round.index+' 回');
+  $('resultQuality').nextElementSibling.textContent='競射';
+  put('resultNote','本戦と競射は別集計。試合時間はゲーム内時間です。シード '+local.id);
+  const root=$('teamResult');
+  root.replaceChildren();
+  for(const r of local.rounds)scoreSheet(root,r,true);
+  localView.save(local,session.outcome);
+}
+function watchRate(){
+  if(local && localView.slow && spectator.speed>1) {
+    for(const n of actions.values())if(n.hot && (!n.landed || clock-n.releasedAt<n.shot.contactTime+.5) &&
+      ['uchi','hiki','kai','flight','zanshin','lower'].includes(actionAt(n,clock).phase))return 1;
+  }
+  return spectator.speed;
+}
+function seekAutomatic(){
+  // Only suppress intervals where neither field needs to be watched.
+  const omit=()=>{
+    if(local.endAt!=null)return skipped('entry');
+    if(state==='process'){
+      if(local.round.index)return skipped('result');
+      return skipped(clock<match.entered+SALUTE_TIME?'entry':'feet');
+    }
+    if(!actions.size) return skipped('switch');
+    for(const action of actions.values()){
+      const pose=actionAt(action,clock);
+      if(pose.phase==='prep' && (skipped('cpuPrep')||skipped('nock')||(skipped('body')&&pose.age<1.3)))continue;
+      if(action.landed && skipped('hold') && skipped('lower'))continue;
+      return false;
+    }
+    return true;
+  };
+  if(!omit())return;
+  session.fast=true;
+  try{
+    for(let i=0;i<3600 && !session.finished && omit();i++)stepMatch(1/120);
+  }finally{session.fast=false}
+}
+function fastForward(kind){
+  if(!local || session.finished || paused || held || mustRehold || tape || state==='breathe')return;
+  if(state==='prep'){skipPreparation();return}
+  if(state==='review'){nextShot();return}
+  if(['uchi','hiki','kai','flight'].includes(state))return;
+  const initial=local.round, count=initial.fields.reduce((n,f)=>n+f.shots,0);
+  session.fast=true;
+  try{
+    for(let i=0;i<120*240&&!session.finished;i++){
+      if(!$('chooseLane').hidden || (manual && state!=='aftermath'))break;
+      stepMatch(1/120);
+      if(local.round!==initial)break;
+      if(kind==='next' && initial.fields[0].shots+initial.fields[1].shots!==count)break;
+      if(kind==='stand' && initial.fields.some(f=>f.shots && f.shots%(4*cfg.lanes)===0 && f.history.at(-1).landed===clock))break;
+    }
+  }finally{session.fast=false;restartClock();redraw()}
+}
+localDesk(startLocal,()=>cfg.roster.map((_,i)=>member(cfg,i,profilePlayerName(),true)));
+$('localTable').onclick=()=>{refreshSheet();$('tachiDialog').showModal()};
+$('tachiClose').onclick=()=>$('tachiDialog').close();
+$('localSkip').onclick=()=>fastForward($('jumpTurn').value);
+
+// Full fixture playback only samples recorded releases. The original
+// fixture, arrow pool and score sheets are restored when the viewer closes.
+const startTape=installViewing({
+  get:()=>({local,tape}),redraw,
+  free:()=>tape?$('tapeAngle').value==='free':local && spectator.active && localView.camera==='free',
+  play(clip,last){
+    if(tape||held||!clip.rounds.length)return;
+    tape=startTape(clip,last);
+    $('tapeAngle').querySelector('[value=dual]').disabled=software||clip.teams[0].members.length===1;
+    tape.pool=[...arrowPool,...npcPool].map(a=>[a.visible,a.position.clone(),a.quaternion.clone(),a.otoya]);
+    $('stage').classList.add('watching-tape');
+    $('tape').hidden=false;
+    audio.pause(true);
+    range.switchTo(clip.mode);
+    redraw();
+  },
+  stop(){
+    if(!tape)return;
+    [...arrowPool,...npcPool].forEach((a,i)=>{
+      const [on,pos,q,otoya]=tape.pool[i];
+      a.visible=on;a.position.copy(pos);a.quaternion.copy(q);a.otoya=otoya;
+    });
+    tape=null;
+    $('stage').classList.remove('watching-tape');
+    $('tape').hidden=true;
+    switchStage();refreshTargets();
+    audio.pause(paused);restartClock();redraw();
+  },
+});
+function replayMotion(s,now){
+  const elapsed=now-s.release;
+  if(s.fault)return {phase:'waiting',kind:'empty'};
+  if(elapsed>=0)return {phase:elapsed<.95?'zanshin':'lower',kind:s.kind,since:elapsed,progress:clamp((elapsed-.95)/.8,0,1),direction:s.direction,shot:s.shot};
+  if(!s.manual)return actionAt({since:s.since,sample:s,speed:s.speed,timing:s.timing,kind:s.kind,direction:s.direction},now);
+  // Reconstruct the lead-in from recorded transition times; the actual
+  // release vector, contact and impact are kept exactly as recorded.
+  const draw=s.drawAt??s.release-s.kai-TEMPO.uchi-TEMPO.hiki,kaiAt=s.release-s.kai;
+  const start=s.hikiAt??draw+TEMPO.uchi;
+  const phase=now<draw?'prep':now<start?'uchi':now<kaiAt?'hiki':'kai';
+  const [from,to]={prep:[s.started,draw],uchi:[draw,start],hiki:[start,kaiAt],kai:[kaiAt,s.release]}[phase];
+  return {phase,kind:s.kind,progress:clamp((now-from)/Math.max(.001,to-from),0,1),direction:s.direction};
+}
+function showTape(now) {
+  const t=tape;
+  if(!t.paused && t.last)t.time=Math.min(t.end,t.time+t.rate*Math.min(1,(now-t.last)/1000));
+  t.last=now;
+  if(t.time>=t.end)t.paused=true;
+  if(!t.paused)paintRequest=playClock.requestAnimationFrame(frame);
+  const {clip,time}=t, n=clip.teams[0].members.length;
+  const r=clip.rounds.findLast(r=>r.started<=time)||clip.rounds[0];
+  const far=clip.mode==='enteki',shared=r.line || (far&&n===1),height=clip.mode==='arena'?.16:0;
+  const at=(lane,field)=>far?entekiLaneX(lane,field,n):((n-1)/2-lane)*LANE_SPACING+
+    (clip.mode==='arena'?[20.4,8.4]:[5.1,-5.1])[r.line?0:field];
+  if(t.index!==r.index){range.reset(r.target);t.index=r.index}
+  sizeBuffers();
+  range.update(shared?1:3,shared?0:-1,0,n);
+  archer.visible=bow.visible=gear.spareArrow.visible=gear.replayArrow.visible=false;
+  for(const a of [...arrowPool,...npcPool])a.visible=false;
+  const visible=r.shots.filter(s=>s.started<=time);
+  const finished=visible.filter(s=>s.landed<=time);
+  const turns=new Map(),air=[];
+  for(const s of visible){
+    if(time<s.release+1.8 && !s.fault)turns.set(s.side,{...s,field:s.side,sample:s,speed:s.speed||1,since:s.since??s.started,livePhase:s.manual?replayMotion(s,time).phase:undefined,
+      releasedAt:time>=s.release?s.release:undefined,hot:s.important});
+  }
+  for(const o of lineup){
+    const {lane,field}=o;
+    o.g.visible=lane<n && field<=1 && (!shared||field===(visible.at(-1)?.side??0));
+    if(!o.g.visible)continue;
+    const p=clip.teams[field].members[lane];
+    dress(o,p,uniformFor);
+    const turn=turns.get(field);
+    const motion=turn?.lane===lane?replayMotion(turn,time):{phase:'waiting',kind:arrowKind(finished.filter(s=>s.side===field&&s.lane===lane).length,r.goal)};
+    const x=at(lane,field);
+    positionOnLine(o,motion,x,height,far && n===3 ? entekiYaw(x,entekiTargetX(field,n,true)) : 0);
+    poseOther(o,time,motion);
+  }
+  let i=0;
+  for(const s of visible.filter(s=>s.shot&&s.release<=time).slice(-npcPool.length)){
+    const a=npcPool[i++],shot=s.shot,age=Math.min(time-s.release,shot.contactTime);
+    const p=flightAt(shot,age);
+    const dir=vec(p.vx,p.vy,p.vz).normalize(),point=vec(p.x,p.y,p.z);
+    a.visible=true;a.otoya=s.kind==='otoya';plant(a,point,dir);
+    if(time<s.landed)air.push({arrow:a,lane:s.lane,field:s.side});
+  }
+  const roof=stageGroups[clip.mode]?.userData.roof;
+  if(roof)roof.visible=false;
+  watchCamera(camera,clip,turns,lineup,time,viewport,at,height,air,true);
+  if($('tapeAngle').value!=='dual'||!splitView(clip,turns,time,at,height,air,true)){
+    actors.sync(camera);gear.sync();
+    renderer.render(scene,camera);
+  }
+  const totals=clip.teams.map((team,i)=>team.name+' '+finished.filter(s=>s.side===i&&s.hit).length+'中 / '+finished.filter(s=>s.side===i).length+'射');
+  put('tapeInfo',r.name+'　'+totals.join('　')+'　'+time.toFixed(1)+'秒');
+  $('tapeTime').value=time;
+  put('tapePlay',t.paused?'再生':'停止');
+}
+async function reviewLaunch(record){
+  if(!record?.flight)return;
+  const {reviewForm}=await import('./shot-studio.js?v=kyudo20261227');
+  if(held||tape||!['result','review'].includes(state))return;
+  if(match)match.reviewHeld=true;
+  reviewForm(record.cfg,uniformFor(record.cfg.college),record.flight);
+  $('shotStudio')?.addEventListener('close',()=>{restartClock();redraw()},{once:true});
+}
+$('replayNow').onclick=()=>reviewLaunch(session?.reviews?.at(-1));
+function reviewTools(){
+  const tools=$('reviewTools');
+  tools.replaceChildren();
+  if(local) {
+    const b=document.createElement('button');b.textContent='試合を再生';
+    b.onclick=()=>$('watchReview').click();
+    tools.append(b);
+  }
+  if(session.reviews?.length) {
+    const select=document.createElement('select');
+    select.setAttribute('aria-label','射形を確認する射');
+    session.reviews.forEach((r,i)=>select.add(new Option(r.label,i)));
+    select.selectedIndex=select.length-1;
+    const b=document.createElement('button');b.textContent='射形を確認';
+    b.onclick=()=>reviewLaunch(session.reviews[select.selectedIndex]);
+    tools.append(select,b);
+  }
+}
+
+$('chooseLane').onchange=e=>{
+  if(e.target.value!=='' && local?.reorder(0,+e.target.value)){
+    const f=local.round.fields[0];
+    f.picked=f.shots;
+    e.target.hidden=true;redraw();
+  }
+};

@@ -243,6 +243,10 @@ export function makeBow(scene, soft) {
   const shaft = vec(), up = vec(0, 1, 0);
   const serving = new T.MeshStandardMaterial({ color: 0xad823c, roughness: 0.93 });
   const threads = [0, 1].map(() => surface(bow, new T.CylinderGeometry(0.0012, 0.0015, 1, 6), serving, [0, 0, 0]));
+  // At normal viewing distances the one-pixel line remains legible.
+  // Close up, the hemp has a physical width on both sides of the serving.
+  const hemp = new T.MeshStandardMaterial({color:0xf1e1b8,roughness:.86,transparent:true});
+  const cord = soft ? null : [0,1].map(() => surface(bow,new T.CylinderGeometry(.00083,.00083,1,6),hemp,[0,0,0]));
   let model = MODELS.shiranagi, kg = 13, last = null, fading = false;
   function draw(d, snap = 0, nocked = 1) {
     if (last && Math.abs(last.d - d) < 1e-6 && Math.abs(last.snap - snap) < 0.00001
@@ -256,11 +260,18 @@ export function makeBow(scene, soft) {
     for (let i = 0; i < 2; i++) {
       const tip = (i ? lower : upper).tip;
       p.setXYZ(i * 2, tip.x, tip.y, tip.z);
-      shaft.subVectors(tip, mid).normalize();
+      const length=shaft.subVectors(tip, mid).length();
+      shaft.normalize();
       const sleeve = threads[i];
       sleeve.scale.y = i ? 0.076 : 0.031;
       sleeve.position.copy(mid).addScaledVector(shaft, sleeve.scale.y * 0.5);
       sleeve.quaternion.setFromUnitVectors(up, shaft);
+      if (cord) {
+        const strand=cord[i];
+        strand.scale.y=length-sleeve.scale.y;
+        strand.position.copy(mid).addScaledVector(shaft,sleeve.scale.y+strand.scale.y*.5);
+        strand.quaternion.copy(sleeve.quaternion);
+      }
     }
     p.needsUpdate = true;
     last = { d, snap, nocked };
@@ -277,7 +288,7 @@ export function makeBow(scene, soft) {
       }
       m.opacity = 1 - amount * 0.72;
     }
-    string.material.opacity = 1 - amount * 0.52;
+    hemp.opacity = string.material.opacity = 1 - amount * 0.52;
     fading = next;
   }
   function set(c) {

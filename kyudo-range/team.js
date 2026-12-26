@@ -32,7 +32,13 @@ export function meetModel(seed, cfg) {
   function sample(p,ctx,type) {
     if (p.human) throw Error('操作選手を自動行射できません');
     const m=status(p);
-    return outcome(prepareAttempt(p,m,ctx,m.rng),type,cfg.mode==='arena'?-.105:-.115);
+    const s=prepareAttempt(p,m,ctx,m.rng);
+    if(type.startsWith('enteki')){
+      // Express the existing distribution in radii, with the same angular bias.
+      const ratio=.5/.18;
+      s.x*=ratio; s.y*=ratio; s.sigma*=ratio;
+    }
+    return outcome(s,type,cfg.mode==='arena'?-.105:-.115);
   }
   function record(p,result,ctx) {
     const m=status(p);
@@ -62,8 +68,9 @@ export function meetModel(seed, cfg) {
   return { status,sample,record,simulate,states };
 }
 
-export function cpuTrajectory(c,sample,wind,x,floor,type) {
-  const target={x,y:.27,z:-28,type};
+export function cpuTrajectory(c,sample,wind,x,floor,type,targetX=x) {
+  const far=type.startsWith('enteki');
+  const target={x:targetX,y:far?.97:.27,z:far?-60:-28,type};
   let direction={x:0,y:0,z:-1}, shot;
   for(let i=0;i<4;i++) {
     const {origin}=anchorAlong(direction,x,floor,(c.height || 1.68)/1.68);

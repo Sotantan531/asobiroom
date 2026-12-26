@@ -26,7 +26,7 @@ globalThis.playMeet = (battle,format,control,lanes,division,scenario) => {
     }
     while(!session.finished && ++count<400000) {
       phases.add(match.phase);
-      verify(targetType()===(match.phase==='izume' && match.izume>=4?'small':'star'),'target inheritance');
+      verify(targetType()===(match.phase==='enkin'?'line':match.phase==='izume' && match.izume>=4?'small':'star'),'target inheritance');
       if($('orderDialog').open){orders++;confirmOrder();continue}
       if($('eliminationDialog').open){beginSpectating(true);continue}
       if($('roundDialog').open){$('roundNext').click();continue}

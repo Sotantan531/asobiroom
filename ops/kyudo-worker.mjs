@@ -1,7 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { PROTOCOL, WAIT_MS, matchOptions, displayName, isEnteki } from '../kyudo-range/online-rules.js?v=kyudo20261227';
 import {
-  createRoom, joinRoom, presence, publicRoom, expireRoom, forfeit, nextEvent, referee,
+  createRoom, joinRoom, presence, publicRoom, expireRoom, forfeit, nextEvent, referee, participant,
 } from './kyudo-referee.mjs';
 
 const CODE = /^[A-HJ-NP-Z2-9]{8}$/;
@@ -12,14 +12,20 @@ const validOrigin = (origin, channel) => channel === 'dev' ? origin === 'https:/
   channel === 'local' ? /^http:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?$/.test(origin) :
   channel === 'production' && ['https://asobiroom.net', 'https://www.asobiroom.net'].includes(origin);
 const protocol = (name, value) => typeof value === 'string' && name.test(value);
-// v1 can still play in the original 28 m queues. Its renderer and scoreboard
-// cannot interpret a 60 m state, even when joining by code or reconnecting.
-const compatible = (version, target) => version === PROTOCOL || (version === 1 && !isEnteki(target));
+// A cached client cannot safely interpret simultaneous turns. Continue old
+// rooms with old clocks, isolate new pairings by protocol and normalized options.
+const compatible = (version, target, room) =>
+  (version === PROTOCOL || version === 2 || version === 1 && !isEnteki(target)) &&
+  (!room || (version >= 3) === (room.protocol >= 3));
+const turnFor = (room, seat) => (room?.turns || [room?.turn]).find(t => t && (t.controller ?? t.seat) === seat);
 const ticketSeat = (room, ticket) => {
   if (!protocol(TICKET, ticket)) return -1;
   const encoder = new TextEncoder();
   const bytes = encoder.encode(ticket);
-  return room.players.findIndex((p) => crypto.subtle.timingSafeEqual(encoder.encode(p.ticket), bytes));
+  const index = room.players.findIndex(p => crypto.subtle.timingSafeEqual(encoder.encode(p.ticket), bytes));
+  if (index >= 0) return index;
+  const extra = room.members?.findIndex(p => !p.left && crypto.subtle.timingSafeEqual(encoder.encode(p.ticket), bytes));
+  return extra >= 0 ? extra + 2 : -1;
 };
 
 // Cap the stream even without a Content-Length. A roster is only sent via
@@ -91,14 +97,14 @@ export default {
       const ticket = crypto.randomUUID();
       const name = displayName(b.name);
       let code;
-      if (b.kind === 'join') {
+      if (['join', 'watch', 'support'].includes(b.kind)) {
         code = b.code;
         const joined = protocol(CODE, code) &&
-          await env.ROOMS.getByName(code).join({ kind: 'private', ticket, name, protocol: b.protocol });
-        if (joined === 'upgrade') return json({ error: '遠的に参加するにはゲームを更新してください' }, 409);
+          await env.ROOMS.getByName(code).join({ kind:'private', role:b.kind, team:b.team, ticket, name, protocol:b.protocol });
+        if (joined === 'upgrade') return json({ error: '通信版が異なります。ゲームを更新してください' }, 409);
         if (!joined) return json({ error: '部屋が見つからないか、すでに満員です' }, 409);
       } else if (['random', 'private'].includes(b.kind)) {
-        const info = { kind: b.kind, ticket, name, protocol: b.protocol, options: matchOptions(b.options) };
+        const info = { kind: b.kind, ticket, name, protocol: b.protocol, options: matchOptions(b.options, b.protocol) };
         code = b.kind === 'random'
           ? await env.QUEUES.getByName(JSON.stringify(info.options)).match(info)
           : await allocate(env, info);
@@ -165,10 +171,9 @@ export class KyudoRoom extends DurableObject {
     // stick sample and its integrated charge. No per-frame storage writes.
     for (const ws of ctx.getWebSockets()) {
       const a = ws.deserializeAttachment();
-      const t = this.room?.turn;
-      if (t && t.seat === a?.seat && t.id === a.turn?.id && a.turn.movedAt >= t.movedAt) {
-        this.room.turn = a.turn;
-      }
+      const t = turnFor(this.room, a?.seat);
+      if (t && t.id === a.turn?.id && a.turn.movedAt >= t.movedAt &&
+          (a.turn.stroke?.stamp ?? 0) >= (t.stroke?.stamp ?? 0)) Object.assign(t, a.turn);
     }
   }
 
@@ -180,7 +185,7 @@ export class KyudoRoom extends DurableObject {
   }
 
   schedule() {
-    let due = nextEvent(this.room);
+    let due = Math.min(Date.now() + 86_400_000, nextEvent(this.room));
     for (const ws of this.ctx.getWebSockets()) {
       const a = ws.deserializeAttachment();
       if (a?.seat === -1 && ws.readyState === 1) due = Math.min(due, a.until);
@@ -196,7 +201,7 @@ export class KyudoRoom extends DurableObject {
 
   async join(info) {
     if (!this.room) return false;
-    if (!compatible(info.protocol ?? 1, this.room.options.target)) return 'upgrade';
+    if (!compatible(info.protocol ?? 1, this.room.options.target, this.room)) return 'upgrade';
     const r = structuredClone(this.room);
     if (!joinRoom(r, info, Date.now())) return false;
     await this.persist(r);
@@ -207,11 +212,13 @@ export class KyudoRoom extends DurableObject {
     if (!this.room) return;
     const r = structuredClone(this.room);
     const seat = ticketSeat(r, ticket);
-    if (seat >= 0 && (expireRoom(r, Date.now()) || forfeit(r, seat, 'leave', Date.now()))) await this.persist(r);
+    if (seat < 0) return;
+    const now = Date.now(), due = expireRoom(r, now);
+    if (forfeit(r, seat, 'leave', now) || due) await this.persist(r);
   }
 
   async fetch() {
-    if (!this.room || this.ctx.getWebSockets().length >= 6) return new Response(null, { status: 409 });
+    if (!this.room || this.ctx.getWebSockets().length >= 28) return new Response(null, { status: 409 });
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment({ seat: -1, until: Date.now() + 8_000 });
@@ -222,12 +229,30 @@ export class KyudoRoom extends DurableObject {
   broadcast() {
     for (const ws of this.ctx.getWebSockets()) {
       const a = ws.deserializeAttachment();
-      if (a?.seat >= 0) send(ws, publicRoom(this.room, a.seat, Date.now(), a.protocol ?? 1));
+      if (!(a?.seat >= 0)) continue;
+      if (participant(this.room,a.seat)?.left) {
+        ws.serializeAttachment({seat:-2});
+        close(ws,4003);
+        continue;
+      }
+      const snapshot = publicRoom(this.room, a.seat, Date.now(), a.protocol ?? 1);
+      if (a.protocol >= 3 && snapshot.phase !== 'lobby') {
+        // Rosters and normalized shooting profiles don't change after ready.
+        // Reconnect always gets a complete snapshot before these deltas.
+        if (a.rosterSent) {
+          snapshot.players.forEach(p => delete p.roster);
+          snapshot.reuseRoster = true;
+        } else {
+          a.rosterSent = true;
+          ws.serializeAttachment(a);
+        }
+      }
+      send(ws, snapshot);
     }
   }
 
   async authenticate(ws, auth, packet, now) {
-    if (auth.until <= now || packet?.type !== 'auth' || !compatible(packet.protocol, this.room.options.target)) {
+    if (auth.until <= now || packet?.type !== 'auth' || !compatible(packet.protocol, this.room.options.target, this.room)) {
       return close(ws, 4003);
     }
     const r = structuredClone(this.room);
@@ -240,14 +265,15 @@ export class KyudoRoom extends DurableObject {
       }
     }
     ws.serializeAttachment({ seat, protocol: packet.protocol, window: now, messages: 0, invalid: 0,
-      turn: r.turn?.seat === seat ? r.turn : null });
-    if (expireRoom(r, now) || presence(r, seat, true, now)) await this.persist(r);
+      turn: turnFor(r,seat) || null });
+    const due = expireRoom(r, now);
+    if (presence(r, seat, true, now) || due) await this.persist(r);
     else send(ws, publicRoom(r, seat, now, packet.protocol));
   }
 
   async webSocketMessage(ws, payload) {
     const a = ws.deserializeAttachment();
-    if (!this.room || !a || a.seat < -1 || typeof payload !== 'string' || payload.length > 8192) return close(ws, 4003);
+    if (!this.room || !a || a.seat < -1 || typeof payload !== 'string' || payload.length > 24576) return close(ws, 4003);
     const now = Date.now();
     let b;
     try { b = JSON.parse(payload); } catch { return close(ws, 4003); }
@@ -261,7 +287,7 @@ export class KyudoRoom extends DurableObject {
       ws.serializeAttachment(a);
       return send(ws, { type: 'clock', now });
     }
-    const r = b?.type === 'aim' ? this.room : structuredClone(this.room);
+    const r = ['aim','stroke'].includes(b?.type) ? this.room : structuredClone(this.room);
     const result = referee(r, a.seat, b, now);
     if (result === 'invalid') {
       if (++a.invalid > 10) return close(ws, 4008);
@@ -269,11 +295,12 @@ export class KyudoRoom extends DurableObject {
       return send(ws, { ...publicRoom(r, a.seat, now, a.protocol ?? 1), rejected: true });
     }
     a.invalid = 0;
-    a.turn = r.turn?.seat === a.seat ? r.turn : null;
+    a.turn = turnFor(r,a.seat) || null;
     ws.serializeAttachment(a);
     if (result === 'state') return this.persist(r);
     for (const peer of this.ctx.getWebSockets()) {
-      if (peer.deserializeAttachment()?.seat === 1 - a.seat) send(peer, { type: 'aim', turn: r.turn, now });
+      const id = peer.deserializeAttachment()?.seat;
+      if (id >= 0 && id !== a.seat && !participant(r,id)?.left) send(peer, { type: 'aim', turn: a.turn, now });
     }
   }
 
@@ -283,7 +310,8 @@ export class KyudoRoom extends DurableObject {
     ws.serializeAttachment({ seat: -2 });
     const r = structuredClone(this.room);
     const now = Date.now();
-    if (expireRoom(r, now) || presence(r, seat, false, now)) await this.persist(r);
+    const due = expireRoom(r, now);
+    if (presence(r, seat, false, now) || due) await this.persist(r);
   }
 
   async webSocketClose(ws) {

@@ -1,0 +1,47 @@
+.enkin-plot {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:center;
+  gap:12px;
+  margin:12px auto;
+  font-variant-numeric:tabular-nums;
+  color:var(--ink);
+}
+.enkin-plot > canvas {
+  display:block;
+  width:min(100%, 324px);
+  height:auto;
+  border-radius:6px;
+}
+.enkin-plot figcaption {
+  display:grid;
+  gap:5px;
+  text-align:left;
+  flex:1 1 190px;
+  min-width:0;
+}
+.enkin-plot strong { font:700 17px/1.5 var(--mincho, serif); }
+.enkin-plot figcaption > button {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  padding:6px 9px;
+  min-height:44px;
+  border:1px solid var(--line);
+  border-left:5px solid var(--mark);
+  color:var(--ink);
+  background:var(--card);
+  font-size:14px;
+  text-align:left;
+  font-variant-numeric:tabular-nums;
+}
+.enkin-plot button span { overflow-wrap:anywhere; }
+.enkin-plot button b { white-space:nowrap; }
+.enkin-plot small { color:var(--mute); font-size:12px; }
+.enkin-plot button[aria-pressed="true"] {
+  color:white;
+  background:var(--mark);
+  border-color:var(--mark);
+}

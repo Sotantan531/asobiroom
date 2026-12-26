@@ -18,7 +18,7 @@ export function timeline(step) {
     if (skipping) {
       // Spectator fast forward is only available after relinquishing control.
       // Keep the same CPU turns, queue and adjudication. Yield after 30s.
-      for (let n = 0; n < 600; n++) if (step(0.05) === false) break;
+      for (let n = 0; n < 3600; n++) if (step(STEP) === false) break;
       carry = 0;
       return;
     }

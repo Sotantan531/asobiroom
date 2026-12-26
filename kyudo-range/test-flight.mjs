@@ -303,7 +303,7 @@ spectator.restart(0);
 spectator.advance(100, 4);
 assert.equal(count, 48);
 spectator.advance(105, 4, true);
-assert.equal(count, 648);
+assert.equal(count, 48 + 30 / STEP); // The same 30 seconds, now at the fixed physics tick.
 let seen = 0;
 const modal = timeline(() => ++seen < 3);
 modal.restart(100);

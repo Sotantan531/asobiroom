@@ -4,8 +4,9 @@ import { T, Batch, TAU, surface, sequence, pigment } from './engine.js?v=kyudo20
 import { survey, bankDepth } from './targets.js?v=kyudo20261227';
 import { raisedTexture } from './relief.js?v=kyudo20261227';
 
+import { MAT_RADIUS as radius } from './sen.js?v=kyudo20261227';
+
 const field = survey('enteki');
-const radius = 0.625;
 const depth = 0.204;
 const z = -field.range;
 const normalGap = (z - bankDepth(field.height, 'enteki')) * Math.cos(field.tilt);

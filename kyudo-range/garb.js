@@ -173,7 +173,7 @@ function socks(detail) {
       [0.004, 0.036, w * 0.87, -0.145, dz], [0.012, l, w, -0.145, dz],
       [0.032, l, w, -0.145, dz], [0.051, 0.031, w * 0.93, -0.14, dz],
       [0.057, 0.018, 0.004, -0.127, dz],
-    ], detail ? 14 : 5), 0xfffef9);
+    ], detail ? 14 : 6), 0xfffef9);
   }
   sock.add(knit([[0, 0.115, 0.042, -0.048], [0.004, 0.128, 0.051, -0.055],
     [0.013, 0.127, 0.052, -0.055]], detail ? 20 : 6), 0xe8e3d9);
@@ -233,9 +233,11 @@ export function tailor(detail) {
   const patches = cut({ patch, patchRim });
   for (const part of Object.values(patches)) deform(part, (x, y, z) =>
     [x, y, z * (1 - 0.47 * smooth((0.914 - y) / 0.79))]);
+  const gloves = hands(detail);
   return {
     ...patches, ...cut({ exposure, neck }), ...jacket(false, detail), ...jacket(true, detail),
     pants: hakama(false, detail), pantsF: hakama(true, detail), foot, rightFoot,
-    ...limbs(detail), ...hands(detail), ...portraits(detail),
+    ...limbs(detail), ...portraits(detail), hand:gloves.hand, drawHand:gloves.drawHand,
+    get drawHand4(){return gloves.drawHand4},
   };
 }

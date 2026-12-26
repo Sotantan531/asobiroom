@@ -5,6 +5,7 @@ import { LENGTH, NOCK_X, NOCK_Y, BRACE, POWER_STROKE } from './anchor.js?v=kyudo
 import { TEMPO } from './flight.js?v=kyudo20261227';
 import { toriyumi, carryRotation } from './toriyumi.js?v=kyudo20261227';
 import { HAYA_SLOT, OTOYA_SLOT, RIGHT_SLOT } from './hands.js?v=kyudo20261227';
+import { formFor } from './shooting-profile.js?v=kyudo20261227';
 import { YUGAMAE, readyCue, yugamae } from './yugamae.js?v=kyudo20261227';
 
 export function arrowKind(row, goal) {
@@ -23,6 +24,9 @@ const reversed = new T.Quaternion().setFromAxisAngle(up, Math.PI);
 const carryTail = LENGTH - 0.095;
 const fingerTail = LENGTH - 0.148;
 const plateTail = LENGTH - 0.028;
+// Unlike the single draw from the plate with a mitsugake, the yotsugake
+// changes grip to the shaft, closer to the point than the initial pull.
+const shaftTail = LENGTH - .115;
 const over = (t, a, b) => smooth((t - a) / (b - a));
 const arc = u => 4 * u * (1 - u);
 
@@ -36,32 +40,42 @@ function pairInHand(point, dir, spread) {
   return { nock: point.clone().add(offset).addScaledVector(axis, -carryTail), dir: axis };
 }
 
-export function nockingCue(kind, t, style) {
+export function nockingCue(kind, t, style, shooting) {
   const pair = kind === 'haya';
   const name = pair ? '甲矢' : kind === 'otoya' ? '乙矢' : '矢';
   if (t < 1.75) return ['胴造り', 'DOZUKURI', '足を据えたまま、体の中央に弓を立てる。'];
   if (t < 2.7) return ['弦返し', 'TSURUGAESHI', '弓を立てたまま、弦を返す。'];
   if (t < 4.65) return ['矢番え', 'YATSUGAE', pair ? '甲矢は左手の人差し指と中指の間、乙矢は薬指と小指の間に預ける。' : name + 'を左手の人差し指と中指の間に預ける。'];
-  if (t < 5.6 || (t >= 8.7 && t < 9.45)) return ['矢番え', 'YATSUGAE', 'いったん右手を腰へ戻す。'];
+  if (t>=8.64 && t<8.95) return ['矢番え', 'YATSUGAE', '筈を押さえたまま、本弭を左膝の辺りまで下ろす。'];
+  if (t < 5.6 || (t >= 9.1 && t < 9.48)) return ['矢番え', 'YATSUGAE', 'いったん右手を腰へ戻す。'];
   if (t < 8.7) return [name + 'を番える', 'YATSUGAE', name + 'を送り、筈を中仕掛けに合わせる。'];
+  if (pair && shooting?.glove===4 && t<12.05) return ['取り矢', 'TORIYA', t<10.5
+    ? '手の甲を上にして、乙矢を少し引き出す。' : '射付節の辺りを薬指と小指で挟んで抜き取り、腰へ戻す。'];
   if (pair && t < 11.9) return ['取り矢', 'TORIYA', t < 10.5 ? '右手の甲を下にし、薬指と小指で乙矢の板付を取る。' : '乙矢を一度に抜き、右手を腰へ戻す。'];
   if (t < readyAt(kind)) return ['胴造り', 'DOZUKURI', '弦と鼻筋を揃え、矢の水平を確かめる。'];
-  return readyCue(t - readyAt(kind), style === 'shamen');
+  return readyCue(t - readyAt(kind), style === 'shamen', shooting);
 }
 
 // Seconds from the end of ashibumi. All contact sites are solved in the
 // archer's local coordinates. Only the featured archer needs a world offset.
 export function prepareBow(actor, ready, kind, t, x = 0, floor = 0) {
   const rest = toriyumi(actor), pair = kind === 'haya';
+  const f=formFor(actor.person), four=f.glove===4;
   const base = vec(x, floor, 0);
   const raise = over(t, 0.1, 1.75), flip = over(t, 1.8, 2.6);
   const place = over(t, 2.7, 4.55), back = over(t, 4.65, 5.55);
   const reach = over(t, 5.65, 6.5), feed = over(t, 6.5, 7.28);
   const regrip = over(t, 7.28, 7.9), seat = over(t, 7.9, 8.64);
-  const take = over(t, 9.48, 10.5), extract = over(t, 10.58, 11.88);
+  const take = over(t,9.48,four?10.12:10.5);
+  const pull = four?.071*over(t,10.12,10.48):0;
+  const change = over(t,10.48,10.93);
+  const extract = four?over(t,10.98,12.05):over(t,10.58,11.88);
   const finish = t - readyAt(kind);
-  const { hook, set, turn, hands: setting } = yugamae(finish, actor.person?.style === 'shamen');
-  const level = vec(0.122, 1.146 * actor.scale, -BRACE);
+  const { hook, set, turn, hands: setting } = yugamae(finish, actor.person?.style === 'shamen', actor.person?.shooting);
+  // Standing form: work at shoulder height. Descend as one unit
+  // with the nock secured before returning the right hand to the hip.
+  const knee = over(t,8.65,8.95);
+  const level = vec(0.122, lerp(1.302,1.146,knee) * actor.scale, -BRACE);
   const grip = rest.grip.clone().lerp(level, raise);
   grip.x += 0.044 * arc(raise);
   grip.y += 0.062 * arc(raise);
@@ -83,13 +97,18 @@ export function prepareBow(actor, ready, kind, t, x = 0, floor = 0) {
   dir.normalize();
   let nock = palm.clone().addScaledVector(dir, -carryTail);
   const hands = {
+    // The palm pivot is the upper shaft during the carry and feed.
+    // Engage the thumb and index pads only while they bear the shaft.
+    pinch: (1-over(t,4.58,4.93))+over(t,6.12,6.5)*(1-over(t,7.28,7.49))
+      + over(t,7.7,7.9)*(1-over(t,8.95,9.25)),
+    hold: t<4.55?'right':t<6.5?'left':t<8.64?'feed':'serving',
     carry: 1 - raise, rightCarry: 1 - over(t, 2.7, 3.28),
     slots: over(t, 3.32, 4.28) * (1 - (pair ? over(t, 10.75, 11.35) : feed)),
     glance: over(t, 2.45, 3.5) * (1 - over(t, 8.65, 9.1)),
   };
-  if (pair && t < 10.58) {
+  if (pair && t < (four?10.98:10.58)) {
     hands.spare = t < 4.55 ? pairInHand(palm, dir, place)
-      : { nock: lower.clone().addScaledVector(forward, -fingerTail), dir: forward };
+      : { nock: lower.clone().addScaledVector(forward, -fingerTail-pull), dir: forward };
   }
   if (t >= 4.55) {
     // The left fingers retain both shafts during the return to the hip.
@@ -101,13 +120,14 @@ export function prepareBow(actor, ready, kind, t, x = 0, floor = 0) {
     palm.lerp(nock.clone().addScaledVector(forward, 0.36 * (1 - regrip)), reach);
     palm.x += 0.025 * arc(reach) + 0.022 * arc(regrip);
     if (t > 8.68) {
-      const returnToHip = over(t, 8.68, 9.45);
+      const returnToHip = over(t, 8.95, 9.48);
       palm.lerp(rest.palm, returnToHip);
       palm.x += 0.045 * arc(returnToHip);
       if (pair) {
-        // Mitsugake: back of hand down, hold the itatsuki directly with
-        // ring and little fingers. Withdraw once without changing grip.
-        const plate = lower.clone().addScaledVector(forward, plateTail - fingerTail);
+        // The left fingers retain the spare during the change of grip.
+        // Only then transfer the pivot to the gap on the drawing hand.
+        const site=four?lerp(.704,shaftTail,change):plateTail;
+        const plate = lower.clone().addScaledVector(forward,site-fingerTail-pull);
         palm.lerp(plate, take);
         const free = over(extract, 0.35, 1);
         palm.z = lerp(palm.z, rest.palm.z, extract);
@@ -115,10 +135,13 @@ export function prepareBow(actor, ready, kind, t, x = 0, floor = 0) {
         palm.y = lerp(palm.y, rest.palm.y, free);
         palm.x += 0.147 * arc(take);
         palm.y -= 0.061 * arc(take);
-        hands.supinate = over(t, 9.45, 10.3) * (1 - over(t, 11.15, 11.83));
-        hands.pin = over(t, 9.8, 10.48) * (1 - free);
-        hands.hook = hook;
+        hands.supinate = four ? -over(t,9.45,10.08)*(1-over(t,11.29,12.04))
+          : over(t, 9.45, 10.3) * (1 - over(t, 11.15, 11.83));
+        hands.pin = over(t,9.8,four?10.12:10.48) * (1-free);
+        hands.transfer = four ? arc(change) : 0;
+        // The thumb seats after the spare has been secured.
       }
+      hands.hook = hook;
       palm.lerp(serving, hook);
       palm.x += 0.104 * arc(hook);
     }
@@ -143,12 +166,16 @@ export function sparePose(a, motion, lower) {
   const at = vec().fromArray(RIGHT_SLOT).applyQuaternion(a.right.quaternion).add(a.right.position);
   // Start horizontally at the hip. As the glove turns to the string,
   // angle the nock outwards and down so it clears the lifted forearm.
-  const hook = motion.phase === 'prep' ? motion.hook : 1;
+  const hook = motion.phase === 'prep' ? motion.hook || 0 : 1;
   const dir = vec(-0.37 * hook, 0.24 * hook, -1).normalize();
-  const settle = over(lower, 0.64, 1);
-  if (settle) {
+  const settle = over(lower, 0.55, 1);
+  if (lower>.26) {
     at.lerp(a.handR, settle);
-    dir.lerp(toriyumi(a).dir, over(lower, 0.64, 0.93)).normalize();
+    // A long feathered shaft sweeps a large arc about the right hand.
+    // Start turning it as the arm descends, not just at the hip. A
+    // spherical interpolation avoids a velocity spike near halfway.
+    const rotation = new T.Quaternion().setFromUnitVectors(dir,toriyumi(a).dir);
+    dir.applyQuaternion(new T.Quaternion().slerp(rotation,over(lower,.26,.98)));
   }
-  return { nock: at.addScaledVector(dir, -lerp(plateTail, carryTail, settle)), dir };
+  return { nock: at.addScaledVector(dir, -lerp(formFor(a.person).glove===4 ? shaftTail : plateTail, carryTail, settle)), dir };
 }

@@ -14,13 +14,13 @@ const players = [0, 1].map((seat) => Array.from({ length: 6 }, (_, i) => ({
 })));
 const post = async (body, path = 'match', status = 200) => {
   const response = await fetch(base + path, {
-    headers, method: 'POST', body: JSON.stringify({ protocol: PROTOCOL, ...body }),
+    headers, method: 'POST', body: JSON.stringify({ protocol: 2, ...body }),
   });
   const value = await response.json();
   assert.equal(response.status, status, value.error);
   return value;
 };
-async function client(id, authenticated = true, protocol = PROTOCOL) {
+async function client(id, authenticated = true, protocol = 2) {
   const ws = new WebSocket(base.replace('http', 'ws') + 'socket/' + id.code, { headers: { Origin: origin } });
   const send = (type, other = {}) => ws.send(JSON.stringify({ type, ...other }));
   const packets = [];
@@ -159,10 +159,11 @@ await post({ kind: 'random', name: 'a'.repeat(2050) }, 'match', 400);
   resumed.ws.close();
   other.ws.close();
 }
-// A cached near client can still play with an updated one. It must never
+// A cached near client can still play with a v2 client. It must never
 // reserve a seat in a 60 m room it cannot display.
 {
   const host = await post({ kind: 'private', protocol: 1 });
+  await post({ kind: 'join', code: host.code, protocol: PROTOCOL }, 'match', 409);
   const guest = await post({ kind: 'join', code: host.code });
   const a = await client(host, true, 1);
   const b = await client(guest);
@@ -170,7 +171,7 @@ await post({ kind: 'random', name: 'a'.repeat(2050) }, 'match', 400);
   b.ready();
   const [legacy, current] = await Promise.all([a, b].map((c) => c.listen((s) => s.phase === 'playing')));
   assert.equal(legacy.protocol, 1);
-  assert.equal(current.protocol, PROTOCOL);
+  assert.equal(current.protocol, 2);
   assert.equal(legacy.turn.target, 'standard');
   assert.deepEqual(legacy.turn, current.turn);
   await post({ ...host, protocol: 1 }, 'leave');
@@ -264,5 +265,102 @@ async function farShootOff(target) {
   for (const c of pair) c.ws.close();
 }
 
-await Promise.all(['enteki', 'entekiKasumi'].map(farShootOff));
+async function simultaneous(target) {
+  const lanes = target === 'enteki' ? 3 : 2;
+  const options = { battle: 'team', target, lanes: 2, arrows: 1, spectators: true, reconnect: 30 };
+  const request = (kind, code) => post({ protocol: PROTOCOL, kind, code, options, team: 0, name: kind });
+  const host = await request('private');
+  const join = kind => request(kind, host.code);
+  const attach = identity => client(identity, true, PROTOCOL);
+  const ids = [host, await join('join'), await join('support'), await join('watch')];
+  const [a,b,c,d] = await Promise.all(ids.map(attach));
+  const all = [a,b,c,d];
+  const shared = predicate => Promise.all(all.map(client => client.listen(predicate)));
+  assert.equal(c.state.seat,0);
+  assert(d.state.spectator);
+  d.send('ready',{roster:players[0].slice(0,2)});
+  await d.listen(s=>s.rejected);
+  const roster = players[0].slice(0,lanes);
+  roster[0] = {...roster[0],shooting:{glove:4,twist:12,skill:1}};
+  a.send('ready',{roster,controls:[0,2,0].slice(0,lanes)});
+  b.ready(lanes);
+  const [start] = await shared(s => s.phase === 'playing');
+  assert.deepEqual(start.players[0].roster[0].shooting, {glove:4,twist:1});
+  assert.equal(start.options.progress,'independent');
+  const [one,two] = start.turns;
+  assert.equal(one.at,two.at);
+  const stamp = one.at + TEMPO.prep*1000 + 100;
+  await delay(Math.max(0,stamp-Date.now()));
+  d.send('begin',{id:one.id});
+  await d.listen(s=>s.rejected);
+  a.send('begin',{id:one.id,at:stamp});
+  b.send('begin',{id:two.id,at:stamp});
+  await shared(s=>s.turns?.every(t=>t?.began === stamp));
+  a.send('stroke',{id:one.id,at:stamp,events:[[stamp,1,0]]});
+  await d.listen(s=>s.type==='aim' && s.turn.stroke?.key===1);
+  a.send('release',{id:one.id,x:0,y:0,at:stamp});
+  b.send('release',{id:two.id,x:0,y:0,at:stamp});
+  const results = await shared(s=>s.round?.cursor===2);
+  for(const s of results){
+    assert.deepEqual(s.round,results[0].round);
+    assert.equal(s.lasts[0].at,s.lasts[1].at);
+    assert.equal(s.turns[0].controller,2);
+    assert.equal(s.turns[1].controller,1);
+    assert(s.reuseRoster && !s.players[0].roster);
+  }
+  const t = results[0].turns[0];
+  await delay(Math.max(0,t.at+1800-Date.now()));
+  a.send('begin',{id:t.id});
+  await a.listen(s=>s.rejected);
+  c.send('begin',{id:t.id});
+  await shared(s=>s.turns?.[0]?.began);
+  c.ws.close();
+  await a.listen(s=>s.members?.[0].absentUntil);
+  const resumed=await attach(ids[2]);
+  assert(resumed.state.turns[0].began);
+  assert.equal(resumed.state.round.cursor,2);
+  resumed.send('release',{id:t.id,x:0,y:0});
+  let done=await d.listen(s=>s.round?.cursor===3);
+  if (lanes === 3) {
+    const t = done.turns[0];
+    assert.equal(t.slot,2);
+    assert.equal(t.targetX,5.1);
+    assert.equal(t.shooterX,5.1-1.6);
+    await delay(Math.max(0,t.at+1800-Date.now()));
+    a.send('begin',{id:t.id});
+    await d.listen(s=>s.turns?.[0]?.began);
+    a.send('release',{id:t.id,x:0,y:0});
+    done=await d.listen(s=>s.round?.cursor===4);
+  }
+  assert.equal(done.turns[0],null);
+  assert(done.turns[1]);
+  b.send('leave');
+  await a.listen(s=>s.reason==='leave' && s.winner===0);
+  for(const client of [...all,resumed])client.ws.close();
+}
+async function automaticMatch() {
+  const options = {battle:'individual', target:'standard', arrows:1, autoPrep:true, tieRule:'draw', first:'guest'};
+  const host = await post({protocol:PROTOCOL, kind:'private', options});
+  const guest = await post({protocol:PROTOCOL, kind:'join', code:host.code});
+  const pair = await Promise.all([host,guest].map(identity=>client(identity,true,PROTOCOL)));
+  for (const [seat,c] of pair.entries()) c.send('ready',{roster:players[seat].slice(0,1),controls:[-1]});
+  let state = await pair[0].listen(s=>s.phase==='playing');
+  for (const seat of [1,0]) {
+    const {turn} = state;
+    assert.equal(turn.controller,-1);
+    assert.equal(turn.seat,seat);
+    assert(!JSON.stringify(state).includes('attempt'));
+    // No input or heartbeat from the captains. The room alarm itself
+    // must release each arrow and advance the next controller.
+    await delay(Math.max(0,turn.cpuAt-Date.now()));
+    const packets = await Promise.all(pair.map(c => c.listen(s=>s.last?.turn.id===turn.id)));
+    assert.deepEqual(packets[0].last,packets[1].last);
+    state = packets[0];
+    assert.equal(state.last.at,turn.cpuAt);
+  }
+  assert.equal(state.phase,'ended');
+  assert.deepEqual(state.round.count,[1,1]);
+  pair.forEach(c=>c.ws.close());
+}
+await Promise.all([farShootOff('enteki'),farShootOff('entekiKasumi'),simultaneous('standard'),simultaneous('enteki'),automaticMatch()]);
 console.log('PASS: independent workerd clients, origin and protocol checks, private and random matchmaking, ready, rosters, synchronized aim, 28 m and 60 m scoring, shoot-offs, invalid inputs, seat replacement, reconnect and leave.');

@@ -82,7 +82,7 @@ export function cameraRig(camera) {
       key = state;
     eye.set(x + RIGHT_EYE.x, height + RIGHT_EYE.y, RIGHT_EYE.z);
     // The raised arena floor lifts the shooter, not the target.
-    bull.set(x, TARGET.y, TARGET.z);
+    bull.set(r.targetX ?? x, TARGET.y, TARGET.z);
     if (custom) {
       const close = inspect === 'grip',
         uniform = inspect === 'uniform';

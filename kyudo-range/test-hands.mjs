@@ -74,11 +74,11 @@ function checkTorikake(mesh) {
 }
 
 for (const detail of [false, true]) {
-  const { hand, drawHand } = hands(detail);
-  for (const mesh of [hand, drawHand]) {
+  const { hand, drawHand, drawHand4 } = hands(detail);
+  for (const mesh of [hand, drawHand, drawHand4]) {
     for (const key of ['position', 'normal']) {
       const targets = mesh.morphAttributes[key];
-      assert.equal(targets.length, mesh === hand ? 2 : 3);
+      assert.equal(targets.length, mesh === hand ? 8 : 6);
       for (const target of targets) {
         assert.equal(target.count, mesh.attributes[key].count);
         assert.ok(target.array.every(Number.isFinite));
@@ -91,10 +91,17 @@ for (const detail of [false, true]) {
   checkTorikake(drawHand);
   for (let i = 0; i <= 10; i++) {
     const t = i / 10;
+    for (const [a,b] of [[1,5],[5,2]]) {
+      checkSlot(drawHand4,RIGHT_SLOT,a,b,t);
+      shaftGaps(drawHand4,[0,0],a,b,t,0);
+    }
+    for(let j=2;j<=7;j++) shaftGaps(hand,[NOCK_X,NOCK_Y],null,j,t);
     const [below] = shaftGaps(hand, [NOCK_X, NOCK_Y], 1, null, t);
     assert.ok(below <= 0.0053, 'thumb must support the nocked arrow throughout tenouchi');
     for (const [a, b] of [[null, 1], [1, 2], [2, null], [null, 0]]) {
       checkSlot(drawHand, RIGHT_SLOT, a, b, t);
+      checkSlot(drawHand4, RIGHT_SLOT, a, b, t);
+      shaftGaps(drawHand4, [0, 0], a, b, t, 0);
       // Shaft extends from the nock towards -Z only, not through the cuff.
       shaftGaps(drawHand, [0, 0], a, b, t, 0);
     }

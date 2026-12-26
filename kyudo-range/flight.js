@@ -239,7 +239,7 @@ function windLoad(wind, p, speed) {
 function shotTarget(c, target) {
   const type = target.type ?? c.target;
   if (c.mode !== 'enteki' && !longFace(type)) return target;
-  return { x: target.x, y: ENTEKI.height, z: -ENTEKI.range, type: type === 'entekiKasumi' ? type : 'enteki' };
+  return { x: target.x, y: ENTEKI.height, z: -ENTEKI.range, type: longFace(type) ? type : 'enteki' };
 }
 
 function solveShot(
@@ -346,7 +346,7 @@ function shotVerdict(s, kai, charge, focus, c, early, ground, type, mental) {
     ideal = !early && kai >= 3 && kai <= 9,
     perfect = ideal && charge >= 99.5;
   let points;
-  if (type === 'entekiKasumi') points = Number(hit);
+  if (type === 'entekiKasumi' || type === 'entekiLine') points = Number(hit);
   else if (type === 'enteki') points = hit ? entekiPoints(s.error) : 0;
   else {
     const style = Math.round(

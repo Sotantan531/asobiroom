@@ -1,7 +1,7 @@
 // Competition model. All traits are in [0,1] unless signed. A throw samples
 // physical offsets (m). Neither a desired result nor a score enters adjudication.
 import { bowFor, kgFor } from './bows.js?v=kyudo20261227';
-import { containsOffset, targetPoint } from './targets.js?v=kyudo20261227';
+import { containsOffset, targetPoint, TARGETS } from './targets.js?v=kyudo20261227';
 
 const clamp = (x, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x));
 const normal = (rng) => Math.sqrt(-2 * Math.log(Math.max(rng(), 1e-12))) * Math.cos(2 * Math.PI * rng());
@@ -54,6 +54,11 @@ export function athlete(key, mean, override = {}) {
   const angle = pick([0, Math.PI / 2, Math.PI, -Math.PI / 2]) + normal(rng) * .27;
   const bias = .006 + rng() ** 1.4 * .067;
   return Object.freeze({
+    // Extremely strong and weak groups are pulled inwards by the bounded
+    // skill range and the elite tail. Calibrate the spread before sampling,
+    // separately from a player's stance, gear and in-match mental state.
+    spreadAdjustment: .064 * clamp((.39-mean)/.19) - .025*clamp((mean-.77)/.08) - .18*clamp((mean-.85)/.10),
+    elite: clamp((mean-.85)/.10),
     ...base, trait: mixed ? main + '・' + second : main,
     biasX: bias * Math.cos(angle), biasY: bias * Math.sin(angle),
     axis: (rng() - .5) * .38, tempo: .89 + rng() * .23, hold: .6 + rng() * .99,
@@ -82,6 +87,9 @@ export function stakes(ctx, m) {
   const { lane, lanes, phase, teamHits, teamShots, otherHits, otherShots, remaining } = ctx;
   let p = { normal: .04, qualifier: .17, final: .45, tie: .85 }[phaseGroup(phase)];
   if (lane === 0 || lane === lanes - 1) p += .09;
+  if (lanes > 1 && teamShots && ctx.teammateMisses === 0) p -= .04;
+  if (ctx.otherRun >= 3) p += .08;
+  if (ctx.otherRun >= 5) p += .04;
   if (ctx.title) p += .23;
   if (remaining <= lanes) p += .14;
   if (remaining === 1) p += .11;
@@ -128,11 +136,14 @@ export function prepareAttempt(person, m, ctx, rng = Math.random) {
   const jitter = normal(rng) * (1 - a.focus) * .13;
   // Residual motor variation remains even with a large confidence boost.
   // A near-perfect draw can still miss, and no outcome is forced.
-  const sigma = Math.max(.054, sigma0 * Math.exp(clamp(
-    stress + fatigue - progression - m.form - calibration - a.chain * m.confidence * .40 +
+  const role = (a.clutch-.5) * (ctx.lane===ctx.lanes-1?.065:ctx.lane===0?.04:0);
+  const end = ctx.row%4===3 ? .045 : ctx.row%4===0 ? -.045 : 0;
+  const adversity = ctx.otherHits>ctx.teamHits ? .055*(a.recovery-.5) : 0;
+  const sigma = Math.max(.054 + .011*(a.elite||0), sigma0 * Math.exp(clamp(
+    (a.spreadAdjustment||0) + stress - role - adversity - end*a.progression + fatigue - progression - m.form - calibration - a.chain * m.confidence * .40 +
     jitter - m.boost * 2 + (gear.sway - 1) * .27 + strain * .11 + (.65 - a.group) * .16 -
     .10 * a.recovery * Number(m.missRun > 0) - .035, -1.55, 1.2)));
-  const systematic = (1 - m.correction) * clamp(1 + m.tension - .45 * m.form, .4, 2.2);
+  const systematic = (1 - .25*(a.elite||0)) * (1 - m.correction) * clamp(1 + m.tension - .45 * m.form, .4, 2.2);
   const dx = a.biasX * systematic + sigma * Math.exp(a.axis) * normal(rng);
   const dy = a.biasY * systematic + sigma * Math.exp(-a.axis) * normal(rng) - .025 * fatigue;
   const rhythm = clamp(a.tempo + normal(rng) * (1 - a.rhythm) * .15, .72, 1.3);
@@ -141,7 +152,7 @@ export function prepareAttempt(person, m, ctx, rng = Math.random) {
 }
 
 export function outcome(sample, type, groundHeight = -.115) {
-  const ground = targetPoint(sample.x, sample.y, type).y < groundHeight;
+  const ground = targetPoint(sample.x, sample.y, type, {x:0,y:TARGETS[type].height ?? .27,z:0}).y < (TARGETS[type].range===60?0:groundHeight);
   return {
     ...sample, ground, type,
     hit: !ground && containsOffset(type, sample.x, sample.y),
