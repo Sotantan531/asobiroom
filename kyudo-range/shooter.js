@@ -6,10 +6,12 @@ import { FORWARD } from './gear.js?v=20261224r1';
 import { toriyumi } from './toriyumi.js?v=20261224r1';
 import { poseHuman } from './archers.js?v=20261224r1';
 import { releaseForm } from './form.js?v=20261224r1';
+import { letDown, lowering } from './shitsu.js?v=20261224r1';
 
 export function poseShooter({ human, gear, pose, phase, kind, age, clock, blend, flight, quiet, step = 1 }) {
-  const lower = phase === 'aftermath' ? smooth((age - 1.05) / 1.05) : phase === 'review' ? 1 : 0;
-  const p = phase === 'prep'
+  const dropAge = flight?.fault ? clock - flight.releasedAt : 0;
+  const lower = flight?.fault ? lowering(dropAge) : phase === 'aftermath' ? smooth((age - 1.05) / 1.05) : phase === 'review' ? 1 : 0;
+  const p = flight?.fault ? letDown(human,pose,dropAge,lower) : phase === 'prep'
     ? prepareBow(human, pose, kind, age, pose.base.x, pose.base.y)
     : flight
       ? releaseForm(pose, flight, clock, lower, quiet, lower ? toriyumi(human) : undefined)

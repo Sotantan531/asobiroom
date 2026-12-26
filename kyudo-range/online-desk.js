@@ -330,7 +330,7 @@ export function onlineDesk(actions) {
     set(h.notice, note);
     let label = '', hint = '', action = '', progress = 0;
     if (phase === 'prep') {
-      const cue = nockingCue(frame.kind, frame.formAge);
+      const cue = nockingCue(frame.kind, frame.formAge, shooter.style);
       label = frame.opening != null ? '足踏み' : cue[0];
       action = '準備';
       progress = age / frame.duration;

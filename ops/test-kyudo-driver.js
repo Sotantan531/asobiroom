@@ -33,7 +33,16 @@ globalThis.playMeet = (battle,format,control,lanes,division,scenario) => {
       if(state==='breathe'){
         verify(!spectator.active && !spectator.skipping,'manual control lost');
         if(match.phase==='enkin')manual=true;
-        beginHold('keyboard');
+        if (scenario==='fault') {
+          const prior=records.length;
+          beginHold(31,0.8*viewport.w,0.65*viewport.h);
+          pointerMove({pointerId:31,timeStamp:0,clientX:held.x,clientY:held.y-stroke.lift-2});
+          release(); // Late pointerup must not create another shot.
+          const record=records.at(-1);
+          verify(record?.fault && !record.hit && !record.points && prior+1===records.length,'loss not counted once');
+          verify(!held && !flight.shot && !impactReview,'no projectile on loss');
+          verify(impactHistory.get(activePerson().uid).at(-1).fault,'empty impact slot');
+        } else beginHold('keyboard');
       }
       if(state==='uchi'||state==='hiki'){
         arrows.clear();
@@ -44,7 +53,15 @@ globalThis.playMeet = (battle,format,control,lanes,division,scenario) => {
         aim={x:scenario==='miss'?.06:0,y:0};
         release();
       }
-      if(state==='review')nextShot();
+      if(state==='review'){
+        if (scenario==='fault') {
+          transitionTo(state);
+          renderHUD();
+          verify($('formReplay').hidden && $('phaseName').textContent.includes('筈こぼれ'),'no replay after fault');
+          verify(!$('impactHistoryText').textContent.includes('NaN'),'fault impact map');
+        }
+        nextShot();
+      }
       runUpdate(.05);
       const sample=match.phase+'-'+state;
       if(!painted.has(sample)){
@@ -63,6 +80,10 @@ globalThis.playMeet = (battle,format,control,lanes,division,scenario) => {
     if(format==='tournament' && scenario!=='manual' && battle==='individual'){
       verify(session.entrants.every(p=>session.model.status(p).splits.qualifier?.shots===4),'everyone shot qualifier');
       verify(records.filter(p=>p.phase==='qualifier').length===4*(control==='all'?lanes:1),'qualifier per player');
+    }
+    if (scenario==='fault') {
+      verify(records.every(r=>r.fault && !r.hit && r.points===0),'fault score');
+      verify($('resultRows').textContent.includes('失・筈こぼれ'),'loss in results');
     }
     if(format==='normal'){
       verify(records.length===(cfg.coach?0:4*(control==='all'?lanes:1)),'manual arrows');

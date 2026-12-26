@@ -13,7 +13,7 @@ out = Path(os.getenv("KYUDO_SHOTS","/tmp/kyudo-checks"))
 out.mkdir(parents=True, exist_ok=True)
 errors=[]
 def test(page,w,h):
-    page.set_default_timeout(90000 if gl else 40000)
+    page.set_default_timeout(120000 if gl else 75000)
     page.on('console', lambda msg: print(msg.text[:360]) if msg.type=='error' and not msg.text.startswith('Failed to load') else None)
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(host) else r.abort())
@@ -72,9 +72,14 @@ def test(page,w,h):
         y+=dy
         if w>=1000: page.mouse.move(x,y,steps=3)
         else: touch('touchMove',[dict(x=x,y=y)])
-    span=min(126,min(w,h)*.18)
+    # Follow a deliberate path. The tournament driver tests rapid flicks.
+    def draw(dx,dy,ms):
+        for _ in range(6):
+            page.wait_for_timeout(ms/6)
+            move(dx/6,dy/6)
+    span=page.eval_on_selector('#stage','el=>Math.min(126, Math.max(48, Math.min(el.clientWidth,el.clientHeight)*.18))')
     page.wait_for_selector('#drawGuide:visible')
-    move(0,-span*1.06)
+    draw(0,-span*1.1,1200)
     page.get_by_text('← 左へ',exact=True).first.wait_for()
     # Interrupt at the first bend. A canceled touch must not loose an arrow.
     if w==390:
@@ -85,9 +90,9 @@ def test(page,w,h):
         touch('touchStart',[dict(x=x,y=y)])
         page.get_by_text('← 左へ',exact=True).first.wait_for()
     snap('opening')
-    move(-span*.66,0)
+    draw(-span*.67,0,700)
     page.get_by_text('↙ 左下へ',exact=True).first.wait_for()
-    move(-span*.51,span*.74)
+    draw(-span*.54,span*.78,1400)
     page.wait_for_selector('#stage[data-phase=kai]')
     move(-min(w,1050)*.19,-min(w,1050)*.08)
     page.wait_for_selector('#stage.full')

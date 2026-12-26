@@ -255,15 +255,18 @@ function solveRelease(c, form, aim, wind, charge, kai, sway, rng = Math.random, 
   const lax = 1 - charge / 100;
   const scatter = 0.00015 + ((c.torque ?? 0.5) - 0.55) ** 2 * 0.002;
   const jitter = () => rng() * 2 - 1;
+  // Apply the stored draw to launch direction and bow energy, before
+  // drag, wind and gravity. The shared referee uses the neutral draw.
+  const formError = form.drawForm;
   const adjusted = {
-    x: aim.x + jitter() * scatter + jitter() * late * 0.0055,
-    y: aim.y + jitter() * scatter * 0.75 - lax * lax * 0.0045 + jitter() * late * 0.0028,
+    x: aim.x + (formError?.lateral || 0) + jitter() * scatter + jitter() * late * 0.0055,
+    y: aim.y + (formError?.vertical || 0) + jitter() * scatter * 0.75 - lax * lax * 0.0045 + jitter() * late * 0.0028,
   };
   return solveShot(
     c,
     adjusted,
     wind,
-    Math.max(0.08, form.stretch),
+    Math.max(0.08, form.stretch * (formError?.extension ?? 1)),
     charge,
     sway,
     form.origin,

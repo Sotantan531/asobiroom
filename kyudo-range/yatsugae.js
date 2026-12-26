@@ -5,6 +5,7 @@ import { LENGTH, NOCK_X, NOCK_Y, BRACE, POWER_STROKE } from './anchor.js?v=20261
 import { TEMPO } from './flight.js?v=20261224r1';
 import { toriyumi, carryRotation } from './toriyumi.js?v=20261224r1';
 import { HAYA_SLOT, OTOYA_SLOT, RIGHT_SLOT } from './hands.js?v=20261224r1';
+import { YUGAMAE, readyCue, yugamae } from './yugamae.js?v=20261224r1';
 
 export function arrowKind(row, goal) {
   if (row >= goal) return 'empty';
@@ -14,7 +15,8 @@ export function arrowKind(row, goal) {
 
 // Extend the visual preparation by whole cycles of the breath indicator.
 // This preserves the shared referee clock, timing and focus on the network.
-export const prepTime = kind => TEMPO.prep + 1.3 * (kind === 'haya' ? 10 : 8);
+export const prepTime = kind => TEMPO.prep + 1.3 * (kind === 'haya' ? 14 : 12);
+export const readyAt = kind => prepTime(kind) - YUGAMAE;
 const forward = vec(0, 0, -1), up = vec(0, 1, 0);
 const identity = new T.Quaternion();
 const reversed = new T.Quaternion().setFromAxisAngle(up, Math.PI);
@@ -34,7 +36,7 @@ function pairInHand(point, dir, spread) {
   return { nock: point.clone().add(offset).addScaledVector(axis, -carryTail), dir: axis };
 }
 
-export function nockingCue(kind, t) {
+export function nockingCue(kind, t, style) {
   const pair = kind === 'haya';
   const name = pair ? '甲矢' : kind === 'otoya' ? '乙矢' : '矢';
   if (t < 1.75) return ['胴造り', 'DOZUKURI', '足を据えたまま、体の中央に弓を立てる。'];
@@ -43,8 +45,8 @@ export function nockingCue(kind, t) {
   if (t < 5.6 || (t >= 8.7 && t < 9.45)) return ['矢番え', 'YATSUGAE', 'いったん右手を腰へ戻す。'];
   if (t < 8.7) return [name + 'を番える', 'YATSUGAE', name + 'を送り、筈を中仕掛けに合わせる。'];
   if (pair && t < 11.9) return ['取り矢', 'TORIYA', t < 10.5 ? '右手の甲を下にし、薬指と小指で乙矢の板付を取る。' : '乙矢を一度に抜き、右手を腰へ戻す。'];
-  if (t < prepTime(kind) - 1.85) return ['胴造り', 'DOZUKURI', '弦と鼻筋を揃え、矢の水平を確かめる。'];
-  return ['弓構え', 'YUGAMAE', '取り懸け、手の内を整えて物見を定める。'];
+  if (t < readyAt(kind)) return ['胴造り', 'DOZUKURI', '弦と鼻筋を揃え、矢の水平を確かめる。'];
+  return readyCue(t - readyAt(kind), style === 'shamen');
 }
 
 // Seconds from the end of ashibumi. All contact sites are solved in the
@@ -57,8 +59,8 @@ export function prepareBow(actor, ready, kind, t, x = 0, floor = 0) {
   const reach = over(t, 5.65, 6.5), feed = over(t, 6.5, 7.28);
   const regrip = over(t, 7.28, 7.9), seat = over(t, 7.9, 8.64);
   const take = over(t, 9.48, 10.5), extract = over(t, 10.58, 11.88);
-  const finish = t - (prepTime(kind) - 1.85);
-  const hook = over(finish, 0, 1.06), set = over(finish, 1.06, 1.66);
+  const finish = t - readyAt(kind);
+  const { hook, set, turn, hands: setting } = yugamae(finish, actor.person?.style === 'shamen');
   const level = vec(0.122, 1.146 * actor.scale, -BRACE);
   const grip = rest.grip.clone().lerp(level, raise);
   grip.x += 0.044 * arc(raise);
@@ -121,10 +123,11 @@ export function prepareBow(actor, ready, kind, t, x = 0, floor = 0) {
       palm.x += 0.104 * arc(hook);
     }
   }
+  if (finish >= 0) Object.assign(hands, setting);
   if (seat === 1) dir.copy(forward).applyQuaternion(rotation);
   return {
     grip: grip.add(base), palm: palm.add(base), nock: nock.add(base), dir, rotation, alignment,
-    stretch, bodyStretch: stretch, snap: 0, nocked: over(t, 8.4, 8.64), hands, turn: over(finish, 1.26, 1.85),
+    stretch, bodyStretch: stretch, snap: 0, nocked: over(t, 8.4, 8.64), hands, turn,
   };
 }
 

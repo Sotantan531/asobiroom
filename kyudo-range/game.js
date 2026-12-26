@@ -39,7 +39,7 @@ import { MAX_LANES, POSITIONS_BY_SIZE, LANE_SPACING, selectTarget, placeRoster, 
 import { leagueController } from './league.js?v=20261224r1';
 import { individualEntries, chooseEntry, qualifyingBlock } from './entries.js?v=20261224r1';
 import { ENTRY_TIME, LINE_TIME, SALUTE_TIME, SET_FEET, positionOnLine, lineMotion } from './footwork.js?v=20261224r1';
-import { arrowKind, nockingCue, prepTime } from './yatsugae.js?v=20261224r1';
+import { arrowKind, nockingCue, prepTime, readyAt } from './yatsugae.js?v=20261224r1';
 import { actionAt } from './sequence.js?v=20261224r1';
 import { meetModel, cpuTrajectory, shotContext, orderFor, score, count } from './team.js?v=20261224r1';
 import { poseShooter } from './shooter.js?v=20261224r1';
@@ -49,7 +49,8 @@ import { soundscape } from './sound.js?v=20261224r1';
 import { makeInk } from './ink.js?v=20261224r1';
 import { stationFrame, namePlate } from './signs.js?v=20261224r1';
 import { disposeModel } from '../asobi-mesh.js?v=20261220';
-import { startDraw, dragDraw, tickDraw, drawCue } from './draw-control.js?v=20261226';
+import { dropArrow } from './shitsu.js?v=20261224r1';
+import { startDraw, dragDraw, tickDraw, drawCue, drawForm, paceCue } from './draw-control.js?v=20261226';
 import { timeline } from './pacing.js?v=20261224r1';
 const $ = (id) => document.getElementById(id);
 const systemTheme = matchMedia('(prefers-color-scheme:dark)');
@@ -637,6 +638,7 @@ function drawPose(human, x, height, replay) {
     human, gear, pose, phase: state, age: stateAge, clock, blend: firstBlend,
     flight: after ? flight : null, quiet: reduced, ...replay,
   });
+  if (after && flight.fault) dropArrow(flight.arrow,pose,clock-flight.releasedAt);
   if (!after && ['menu', 'prep', 'breathe', 'uchi', 'hiki', 'kai'].includes(state)) {
     activeArrow = arrowPool[shotIndex % arrowPool.length];
     activeArrow.otoya = kind === 'otoya';
@@ -685,7 +687,7 @@ function pose(dt) {
   const chase = state === 'flight' && !flight.early;
   firstBlend = chase ? 1 : intoDraw(state, stateAge);
   const inspecting = !!impactReview && state === 'aftermath' && stateAge < 0.55;
-  const board = boardView || (state === 'aftermath' && stateAge >= 0.55 && stateAge < 1.55);
+  const board = boardView || (state === 'aftermath' && !flight?.fault && stateAge >= 0.55 && stateAge < 1.55);
   $('stage').classList.toggle('impact-inspect', inspecting);
   $('stage').classList.toggle('board-focus', board && !watch);
   if (!atHome) $('stage').classList.toggle('board-open', boardView);
@@ -719,6 +721,7 @@ function pose(dt) {
   // The frontal close-up looks straight down the line. A neighbour's
   // feathers and feet would otherwise overlap the featured archer.
   const closeUp = state === 'prep' && !board;
+  const dropping = flight?.fault && (state === 'aftermath' || state === 'review') && !board;
   for (const o of lineup) {
     const { lane, field } = o;
     o.g.visible =
@@ -726,7 +729,7 @@ function pose(dt) {
       !behind &&
       firstBlend < 0.83 &&
       fieldActive(field) && laneVisible(lane,field) &&
-      !closeUp &&
+      !closeUp && !dropping &&
       !(active && field === playerField() && lane === activeLane);
     if (!o.g.visible) continue;
     if (finals) {
@@ -1395,7 +1398,7 @@ function pushEvent(lane, hit, human, verdict = null) {
   markBoard(row % 4, lane, hit, individualScene()?'field-'+playerField():'home', human);
   match.hits[lane] += hit ? 1 : 0;
   match.fired[lane]++;
-  if(human) session.model.record(activePerson(),{x:verdict.impactX,y:verdict.impactY,type:verdict.target,ground:verdict.ground,hit},contextFor(lane,row));
+  if(human) session.model.record(activePerson(),{x:verdict.impactX,y:verdict.impactY,type:verdict.target,ground:verdict.ground,fault:verdict.fault,hit},contextFor(lane,row));
   count(match.homeScore,hit);
   const e = {
     matchId: match.id,
@@ -1436,6 +1439,7 @@ function finishShot(verdict, p) {
   if (state !== 'flight') return;
   verdict.ground=flight.shot.ground;
   if(match.phase==='enkin') verdict.distance = verdict.ground ? Infinity : flight.shot.error;
+  verdict.cause = flight.form.drawForm?.cause;
   recordImpact(p, verdict);
   pushEvent(activeLane, verdict.hit, true, {
     ...verdict,
@@ -1530,13 +1534,39 @@ function beginHold(id, x = 0, y = 0) {
   } else notify('集中 ' + Math.round(focus * 100) + '% · 静かに引き分ける');
   return true;
 }
+// Consume this shaft exactly once. Use the normal scorebook and review
+// transition, but never call the launch solver or put a dot on the mato.
+function hazukobore(part) {
+  const form = liveForm().form;
+  const arrow = arrowPool[shotIndex % arrowPool.length];
+  const name = ['打起し', activePerson().style === 'shamen' ? '引分け前半' : '大三', '引分け'][part];
+  const verdict = {
+    fault:true, hit:false, perfect:false, label:'失・筈こぼれ', points:0, kai:0,
+    charge:0, focus, target:targetType(), distance:Infinity, cause:name + 'を急ぎすぎました',
+  };
+  letGo();
+  arrow.visible = true;
+  arrow.otoya = match.kind === 'otoya';
+  flight = {fault:true, form, arrow, releasedAt:clock, verdict};
+  match.laneShots.set(playerField() * MAX_LANES + activeLane, shotRow() + 1);
+  recordImpact(null,verdict);
+  pushEvent(activeLane,false,true,verdict);
+  state='aftermath';
+  stateAge=0;
+  boardView=false;
+  $('notice').classList.remove('show');
+  $('stage').dataset.impact = $('popup').dataset.outcome = 'miss';
+  flash=0;
+  updateRecords();
+  renderHUD();
+}
 function release() {
   if (paused || !held) return;
   letGo();
   if (!['uchi', 'hiki', 'kai'].includes(state)) return;
-  const early = state !== 'kai',
-    { form, sway } = liveForm(),
-    s = solveRelease(equipment(), form, aim, wind, charge, kai, sway),
+  const early = state !== 'kai', { form, sway } = liveForm();
+  form.drawForm = stroke.form ?? drawForm(stroke);
+  const s = solveRelease(equipment(), form, aim, wind, charge, kai, sway),
     a = arrowPool[shotIndex % arrowPool.length];
   a.visible = true;
   const heldForm = form;
@@ -1592,7 +1622,7 @@ function recordImpact(p, verdict) {
   syncImpactStand();
   const key = activePerson().uid,
     list = impactHistory.get(key) || [];
-  const sample = {
+  const sample = verdict.fault ? {fault:true,type:verdict.target} : {
     x: flight.shot.offset.x,
     y: flight.shot.offset.y,
     z: p.z,
@@ -1613,7 +1643,7 @@ function renderImpactHistory() {
   const list = impactHistory.get(session && activePerson()?.uid) || [],
     type = list.at(-1)?.type || targetType(),
     radius = TARGETS[type].radius,
-    extent = Math.max(0.27, radius * 1.6, ...list.map((r) => Math.max(Math.abs(r.x), Math.abs(r.y)) * 1.14)),
+    extent = Math.max(0.27, radius * 1.6, ...list.filter(r=>!r.fault).map((r) => Math.max(Math.abs(r.x), Math.abs(r.y)) * 1.14)),
     scale = 55 / extent,
     C = 64;
   ctx.setTransform(2, 0, 0, 2, 0, 0);
@@ -1633,6 +1663,7 @@ function renderImpactHistory() {
   printTarget(ctx, type, radius * scale);
   ctx.restore();
   list.forEach((r, i) => {
+    if (r.fault) return;
     const x = C + r.x * scale,
       y = C - r.y * scale;
     ctx.fillStyle = r.hit ? '#386e55' : '#b34b3b';
@@ -1655,7 +1686,7 @@ function renderImpactHistory() {
             ' ' +
             (r.hit ? '○' : '×') +
             ' ' +
-            (r.short
+            (r.fault ? '失' : r.short
               ? '手前' + Math.max(0, 28 + r.z).toFixed(1) + 'm'
               : Math.hypot(r.x, r.y) * 100 < 100
                 ? (Math.hypot(r.x, r.y) * 100).toFixed(1) + 'cm'
@@ -1948,6 +1979,7 @@ function nextShot() {
   $('formReplay').hidden = true;
   boardView = false;
   $('nextArrow').hidden = true;
+  if (flight?.fault) flight.arrow.visible = false;
   match.cursor++;
   if (['izume', 'enkin'].includes(match.phase)) match.finalCursor++;
   shotIndex = records.length;
@@ -2541,7 +2573,7 @@ function renderLedger(start) {
         (r.hit ? '○' : '×'),
       r.kai.toFixed(1) + '秒',
       Math.round(r.charge) + '%',
-      r.ground
+      r.fault ? '失・筈こぼれ' : r.ground
         ? '手前 ' + (28 + r.impactZ).toFixed(1) + 'm'
         : r.target === 'fan'
           ? '扇'
@@ -2570,7 +2602,7 @@ function recordResults() {
   $('resultAim').hidden = !records.length;
   if (records.length) {
     const best = records.reduce(
-      (top, r) => (!r.ground && (!top || r.error < top.error) ? r : top),
+      (top, r) => (!r.ground && !r.fault && (!top || r.error < top.error) ? r : top),
       null,
     );
     put(
@@ -2581,7 +2613,7 @@ function recordResults() {
             ' cm　・　的中率 ' +
             Math.round((records.filter((v) => v.hit).length / records.length) * 100) +
             ' %'
-        : '矢が的の手前に落ちました。充実を待ってから離してみましょう。',
+        : records.every(r=>r.fault) ? '筈こぼれ。動作ごとに一呼吸おいてみましょう。' : '矢が的の手前に落ちました。充実を待ってから離してみましょう。',
     );
   }
   stateAge = 0;
@@ -2748,9 +2780,10 @@ function put(id, text) {
 }
 function transitionTo(phase) {
   transition = phase;
-  $('formReplay').hidden = phase !== 'review' || !flight || spectator.active;
+  $('formReplay').hidden = phase !== 'review' || !flight || flight.fault || spectator.active;
   if (phase !== 'review' && replayStarted != null) setReplay(false);
   $('stage').dataset.phase = phase;
+  $('stage').classList.toggle('dropped', !!flight?.fault && (phase === 'aftermath' || phase === 'review'));
   $('stage').classList.toggle('aiming', ['uchi', 'hiki', 'kai'].includes(phase));
   $('hold').hidden = !['breathe', 'uchi', 'hiki', 'kai'].includes(phase);
   $('boardButton').disabled = ['uchi', 'hiki', 'kai', 'flight', 'aftermath'].includes(phase);
@@ -2761,7 +2794,7 @@ function transitionTo(phase) {
       const dx = v.impactX,
         dy = v.impactY;
       const distance =
-        v.ground
+        v.fault ? '的中なし　0 pt' : v.ground
           ? '手前 ' + (28 + v.impactZ).toFixed(1) + ' m'
           : Math.hypot(dx, dy) < 0.005
             ? '的心'
@@ -2799,7 +2832,7 @@ function renderHUD() {
     return;
   }
   const first = state === 'hiki' && stateAge < TEMPO.daisan,
-    prep = state === 'prep' && nockingCue(match.kind, stateAge);
+    prep = state === 'prep' && nockingCue(match.kind, stateAge, activePerson().style);
   const move = state === 'process' && lineMotion(match, clock, session.activeId);
   const opening = move?.phase === 'enter' && move.step > 0;
   const mewari=state==='hiki' && activePerson().style==='shamen' && atMewari(stateAge);
@@ -2810,10 +2843,13 @@ function renderHUD() {
     : prep || PHASE_INFO[opening ? 'feet' : move?.approach ? 'salute' : move?.phase || state] || PHASE_INFO.prep;
   const index = opening ? 0 :
     state === 'prep'
-      ? prep[1] === 'YUGAMAE' ? 2 : 1
+      ? stateAge >= readyAt(match.kind) ? 2 : 1
       : { breathe: 2, uchi: 3, hiki: 4, kai: 5, flight: 6, aftermath: 7, review: 7 }[state];
+  const drawing = state === 'uchi' || state === 'hiki';
+  const fault = (state === 'aftermath' || state === 'review') && flight?.fault;
   const slow = replayStarted != null && clock - replayStarted < slowEnd;
-  if (slow) showStep(6, PHASE_INFO.flight);
+  if (fault) showStep(-1, ['失・筈こぼれ','SHITSU']);
+  else if (slow) showStep(6, PHASE_INFO.flight);
   else showStep(index, info);
   const ready = state === 'kai' && kai >= 3 && kai <= 9 && charge >= 99.5;
   $('stage').classList.toggle('full', ready);
@@ -2821,8 +2857,11 @@ function renderHUD() {
     $('boardButton').setAttribute('aria-pressed', String(boardView));
   put(
     'instruction',
+    fault ? flight.verdict.cause + '。次はゆっくり。' :
     mustRehold
       ? 'もう一度押し続けて再開'
+      : drawing && !stroke.keyboard
+        ? drawForm(stroke).cause + '　·　急ぎすぎると失'
       : state === 'kai' && kai < 3 && minds[mentalIndex()].anxiety > 0.4
         ? '焦らず呼吸を保つ。'
         : state === 'kai' && kai >= 12
@@ -2830,11 +2869,10 @@ function renderHUD() {
           : state === 'kai' && kai > 10
             ? '疲れが出ています。静かに離そう。'
             : state === 'review'
-              ? slow ? 'スロー再生　× 1/8' : records.at(-1)?.label
+              ? slow ? 'スロー再生　× 1/8' : [records.at(-1)?.label, records.at(-1)?.cause].filter(Boolean).join(' · ')
               : info[2],
   );
   const breath = state === 'breathe',
-    drawing = state === 'uchi' || state === 'hiki',
     charging = state === 'kai';
   $('drawGuide').hidden = !drawing;
   if (drawing) {
@@ -2842,17 +2880,26 @@ function renderHUD() {
     const dots = [[85, 46], [85, 8], [42, 8], [9, 36]];
     const [x, y] = dots[i], [a, b] = dots[i + 1] || dots[i];
     const u = stroke.progress;
-    const pos = [x + (a-x)*u, y + (b-y)*u].map(n => n.toFixed(1));
+    // Plot the signed perpendicular error, rather than showing a perfect
+    // gesture regardless of which way the player actually moved.
+    const miss = clamp(stroke.offset[i] || 0, -1, 1);
+    const offX = i===0 ? -miss*20 : i===2 ? -miss*7 : 0;
+    const offY = i===1 ? miss*18 : i===2 ? -miss*9 : 0;
+    const pos = [x+(a-x)*u+offX, y+(b-y)*u+offY].map((n,j)=>clamp(n,6,j ? 48 : 88).toFixed(1));
     $('drawPath').style.transform = stroke.side === 1 ? 'scaleX(-1)' : '';
     $('drawTrail').setAttribute('points', dots.slice(0,i+1).concat([pos]).join(' '));
     $('drawPoint').setAttribute('cx', pos[0]);
     $('drawPoint').setAttribute('cy', pos[1]);
     put('drawCue', drawCue(stroke));
+    const pace = paceCue(stroke);
+    put('drawPace', pace);
+    $('drawPace').classList.toggle('rushed',pace === '速すぎます');
   }
   if ($('breathRing').hidden === breath) $('breathRing').hidden = !breath;
   if ($('chargePanel').hidden === charging) $('chargePanel').hidden = !charging;
   if (charging) {
     const c = clamp(charge, 0, 100);
+    put('formNote', stroke.form.cause);
     put('chargeValue', Math.floor(c + 0.00001));
     $('chargeBar').style.transform = 'scaleX(' + (c / 100).toFixed(4) + ')';
     $('chargeBar').parentElement.classList.toggle('tired', kai >= 12);
@@ -3097,6 +3144,7 @@ function pointerMove(e) {
   atInput(e);
   if (state === 'uchi' || state === 'hiki') {
     dragDraw(stroke, dx, dy);
+    if (stroke.fault != null) hazukobore(stroke.fault);
     return;
   }
   if (state !== 'kai') return;
@@ -3250,6 +3298,7 @@ function stepMatch(dt) {
     if (state === 'kai') {
       arrows.clear();
       kai = 0;
+      stroke.form = drawForm(stroke);
       focus = 0.6 * focus + 0.4 * (1 - stroke.penalty);
       aimSpeed = 0;
     }
@@ -3929,7 +3978,7 @@ function renderSpectator() {
               Math.round(m.tension * 100) +
               ' 動揺' +
               Math.round(m.anxiety * 100) +
-              (bias
+              (bias?.fault ? ' / 失' : bias
                 ? ' / ' +
                   (Math.abs(bias.y) > Math.abs(bias.x)
                     ? bias.y > 0
@@ -4113,7 +4162,7 @@ $('backMenu').onclick = home;
 $('pauseHome').onclick = home;
 $('nextArrow').onclick = nextShot;
 $('formReplay').onclick = () => {
-  if (state !== 'review' || !flight || paused || spectator.active) return;
+  if (state !== 'review' || !flight || flight.fault || paused || spectator.active) return;
   setReplay(replayStarted == null);
   redraw();
 };
@@ -4241,7 +4290,7 @@ try {
   $('start').textContent = '行射を始める　↗';
   $('loadMessage').textContent = software
     ? '互換3D描画で起動中。WebGL対応端末では標準描画になります。'
-    : '上・横・斜め下へドラッグ → 会で狙う → 離して射る';
+    : '上・横・斜め下へゆっくりドラッグ → 会で狙って離す';
   redraw();
 } catch (error) {
   console.error(error);

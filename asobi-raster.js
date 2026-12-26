@@ -43,6 +43,42 @@ function markCutaway(plane, model, position, mask) {
   }
 }
 
+// Blend in object space before projection, clipping or normal transforms.
+// Return the original attribute for held poses, and reuse scratch storage
+// for transitions. The next instance still needs the unmodified base mesh.
+function blendMorph(base, targets, weights, start, baseWeight, work) {
+  if (!targets?.length) return base;
+  let active = 0, last = 0;
+  for (let t = 0; t < targets.length; t++) {
+    if (!weights[start + t]) continue;
+    active++;
+    last = t;
+  }
+  if (!active && baseWeight === 1) return base;
+  if (active === 1 && baseWeight === 0 && weights[start + last] === 1) return targets[last];
+
+  const n = base.count;
+  if (work.array.length < 3 * n) work.array = new Float32Array(3 * n);
+  work.count = n;
+  const dst = work.array;
+  for (let i = 0, j = 0; i < n; i++) {
+    dst[j++] = base.getX(i) * baseWeight;
+    dst[j++] = base.getY(i) * baseWeight;
+    dst[j++] = base.getZ(i) * baseWeight;
+  }
+  for (let t = 0; t < targets.length; t++) {
+    const weight = weights[start + t];
+    if (!weight) continue;
+    const target = targets[t];
+    for (let i = 0, j = 0; i < n; i++) {
+      dst[j++] += target.getX(i) * weight;
+      dst[j++] += target.getY(i) * weight;
+      dst[j++] += target.getZ(i) * weight;
+    }
+  }
+  return work;
+}
+
 // Repeated horizontal surfaces often cover the same viewport pixel with
 // many long triangles. Pre-light a bounded number of tiles once per atlas.
 const tiles = new WeakMap();
@@ -87,6 +123,8 @@ export class MeshRaster {
     this.clip = new T.Matrix4();
     this.instance = new T.Matrix4();
     this.color = new T.Color();
+    this.morphPosition = new T.BufferAttribute(new Float32Array(0), 3);
+    this.morphNormal = new T.BufferAttribute(new Float32Array(0), 3);
     this.xyzuv = new Float32Array(0);
     this.stencil = new Int8Array(0);
     this.poly = new Int32Array(6);
@@ -175,9 +213,11 @@ export class MeshRaster {
     this.alpha = m.opacity;
     this.zWrite = m.depthWrite;
     this.side = m.side;
-    const { position, uv, color, normal } = geo.attributes;
+    const { position: rest, uv, color, normal: restNormal } = geo.attributes;
+    const image = o.morphTexture?.image;
+    const weights = image?.data ?? o.morphTargetInfluences;
     const index = geo.index?.array,
-      n = position.count;
+      n = rest.count;
     const size = (n + 3) * stride;
     if (this.xyzuv.length < size) {
       this.xyzuv = new Float32Array(size);
@@ -200,20 +240,28 @@ export class MeshRaster {
         o.getColorAt(k, c);
         c.multiply(m.color);
       } else c.copy(m.color);
-      const pull = o.morphTexture?.image.data[k * 2 + 1] || 0;
-      const bent = geo.morphAttributes.position?.[0];
+      let position = rest, normal = restNormal;
+      if (weights?.length) {
+        // InstancedMesh.setMorphAt stores [base, target0, ...] per row.
+        // Plain Mesh stores just the targets and derives the base weight.
+        const start = image ? k * image.width + 1 : 0;
+        let base = image ? weights[start - 1] : 1;
+        if (!image && !geo.morphTargetsRelative) {
+          let total = 0;
+          for (let t = 0; t < weights.length; t++) total += weights[t];
+          base = 1 - total;
+        }
+        position = blendMorph(rest, geo.morphAttributes.position, weights, start, base, this.morphPosition);
+        if (normal && !m.isMeshBasicMaterial)
+          normal = blendMorph(restNormal, geo.morphAttributes.normal, weights, start, base, this.morphNormal);
+      }
       const M = this.clip.multiplyMatrices(this.view, world).elements;
       const N = this.normal.getNormalMatrix(world).elements;
       for (let i = 0; i < n; i++) {
         const j = i * stride;
-        let x = position.getX(i),
+        const x = position.getX(i),
           y = position.getY(i),
           z = position.getZ(i);
-        if (pull && bent) {
-          x += (bent.getX(i) - x) * pull;
-          y += (bent.getY(i) - y) * pull;
-          z += (bent.getZ(i) - z) * pull;
-        }
         const d = x * M[3] + y * M[7] + z * M[11] + M[15];
         const nx = x * M[0] + y * M[4] + z * M[8] + M[12],
           ny = x * M[1] + y * M[5] + z * M[9] + M[13];

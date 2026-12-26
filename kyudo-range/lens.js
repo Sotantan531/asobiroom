@@ -1,5 +1,5 @@
 import { clamp, smooth, vec, lerp } from './engine.js?v=20261224r1';
-import { prepTime } from './yatsugae.js?v=20261224r1';
+import { prepTime, readyAt } from './yatsugae.js?v=20261224r1';
 import { flightAt, TEMPO, TARGET } from './flight.js?v=20261224r1';
 import { MOUTH, anchorAlong } from './anchor.js?v=20261224r1';
 import { CENTRE_HEIGHT, RANGE } from './targets.js?v=20261224r1';
@@ -102,6 +102,12 @@ export function cameraRig(camera) {
       const span = portrait ? Math.max((1.6 * h) / r.poster, 1.58 / aspect) : Math.max(1.8, 2.51 / aspect);
       fov = angle(span, distance);
       key = state + '-' + mode;
+    } else if (flight?.fault && (state==='aftermath' || state==='review') && board==null) {
+      destination.set(x+1.43,height+1.32,1.65);
+      look.set(x+0.11,height+1.04,-0.30);
+      fov = angle(Math.max(3.22,2.65/aspect),destination.distanceTo(look));
+      cy = 0.47;
+      key = 'hazukobore';
     } else if (r.replay) {
       // A high, near-frontal view exposes the string's travel around the
       // fist and keeps both elbows visible. Stay inside the adjacent lane.
@@ -123,6 +129,22 @@ export function cameraRig(camera) {
       const across = lerp(2.55, lerp(1.81, 2.52, wide), close);
       fov = angle(Math.max(span, across / aspect), destination.distanceTo(look));
       cy = narrow ? 0.54 : 0.53;
+      // Once the pair is accounted for, show the thumb seating below
+      // the nock and the grip. Widen again before the head turns.
+      const s = t - readyAt(kind);
+      const detail = quiet ? 0 : smooth(s/1.15) * (1-smooth((s-3.88)/1.02));
+      const face = quiet ? 0 : smooth((s-3.88)/1.02) * smooth((prepTime(kind)-t)/0.87);
+      if (detail || face) {
+        const target = vec(x+0.14, height+lerp(1.16,1.09,smooth((s-3)/1.65)), -0.08);
+        const grip = smooth((s-2.4)/1.42);
+        target.z -= 0.044 * grip;
+        destination.lerp(vec(x+0.85, height+1.38, 0.23-0.34*grip),detail);
+        look.lerp(target,detail);
+        destination.lerp(vec(x+1.33,height+1.55,-0.39),face);
+        look.lerp(vec(x,height+1.32,-0.10),face);
+        fov = lerp(fov,angle(Math.max(0.45,0.83/aspect),destination.distanceTo(look)),detail);
+        fov = lerp(fov,angle(Math.max(1.32,1.68/aspect),destination.distanceTo(look)),face);
+      }
       key = 'nocking';
     } else if (spectator) {
       const cameraX = slot.x;

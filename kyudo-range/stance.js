@@ -96,7 +96,10 @@ export function bodyPose(a, time, turn, step, stretch, lower, hidden, motion) {
   footwork(a, hip, step, motion);
   a.pants.morphTargetInfluences[0] = a.patch.morphTargetInfluences[0] = a.patchRim.morphTargetInfluences[0] = 1 - step;
   a.left.morphTargetInfluences[0] = motion?.slots || 0;
+  a.left.morphTargetInfluences[1] = motion?.softGrip || 0;
   a.right.morphTargetInfluences[0] = open * (1 - 0.27 * follow);
+  a.right.morphTargetInfluences[1] = motion?.spread || 0;
+  a.right.morphTargetInfluences[2] = motion?.index || 0;
 
   // Two-step ashibumi. Sight the target as the left foot opens, then
   // lower the gaze to place the right foot. Monomi comes later.
@@ -132,6 +135,7 @@ export function bodyPose(a, time, turn, step, stretch, lower, hidden, motion) {
   // The thumb still points up the long limb, but the fingers close
   // around the side of the grip when the string faces outwards.
   if (carry) a.left.rotateY(1.48 * carry);
+  if (motion?.fit) a.left.rotateY(-0.18 * motion.fit);
   wrist.set(-0.027, -0.014, 0.046).applyQuaternion(a.left.quaternion).add(a.handL);
   // Use the freedom at the shoulder to push into the grip with a nearly
   // extended arm, rather than letting IK collapse the elbow inward.
@@ -157,9 +161,15 @@ export function bodyPose(a, time, turn, step, stretch, lower, hidden, motion) {
   elbow(a.shoulderR, a.elbowR, a.handR, rPole, 0.271 * reach, 0.344 * reach);
   axis.subVectors(a.elbowR, a.handR).normalize();
   const yaw = Math.atan2(axis.x, axis.z) - 0.54 * taking;
-  const pitch = -Math.asin(clamp(axis.y, -1, 1)) + 0.33 * taking;
-  // Let the glove unwind about the forearm without breaking the wrist.
-  const roll = -0.34 * follow - Math.PI * 0.5 * taking;
+  const pitchArm = -Math.asin(clamp(axis.y, -1, 1)) + 0.33 * taking;
+  // Level the thumb across the vertical string. Allow the wrist to
+  // unwind only after separation, or while carrying the bow.
+  const onString = motion?.groove ?? (['breathe','uchi','hiki','kai'].includes(motion?.phase)
+    ? 1 : released ? 1 - smooth(motion.since / 0.18) : 0);
+  const roll = -0.34 * follow - Math.PI * 0.5 * taking - 0.11 * onString;
+  tmp.set(0,0,1).applyQuaternion(cuffOrientation);
+  const horizontal = Math.atan2(tmp.y * Math.cos(roll) + tmp.x * Math.sin(roll), tmp.z);
+  const pitch = lerp(pitchArm, horizontal, onString);
   turnWrist.setFromEuler(tmpEuler.set(pitch, yaw, roll, 'YXZ')).multiply(cuffOrientation);
   a.right.quaternion.copy(turnWrist);
   a.right.position.copy(a.handR);
