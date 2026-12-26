@@ -8,9 +8,16 @@ const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM || '/usr/bin/chromium',
   args: ['--enable-unsafe-swiftshader'],
 });
-const evidence = { browser: browser.version(), samples: [], errors: [], layouts: [] };
+const evidence = { seed: 3, browser: browser.version(), samples: [], errors: [], layouts: [] };
 try {
-  const faults = (p) => {
+  const prepare = async (p) => {
+    // Use the same ordinary spin at both sizes. A guaranteed simultaneous
+    // stop skips the indefinite manual spin that this benchmark samples.
+    await p.addInitScript((seed) => {
+      const random = crypto.getRandomValues.bind(crypto);
+      crypto.getRandomValues = (a) =>
+        a instanceof Uint32Array && a.length === 1 ? ((a[0] = seed), a) : random(a);
+    }, evidence.seed);
     p.on('pageerror', (e) => evidence.errors.push(String(e)));
     p.on('response', (r) => {
       if (!r.ok()) evidence.errors.push([r.url(), r.status()]);
@@ -21,7 +28,7 @@ try {
     [1366, 768, 1],
   ]) {
     const p = await browser.newPage({ viewport: { width, height }, deviceScaleFactor, hasTouch: true });
-    faults(p);
+    await prepare(p);
     await p.goto(url + life);
     await p.click('#begin');
     await p.waitForTimeout(1500);
@@ -65,7 +72,7 @@ try {
     await p.close();
   }
   const p = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
-  faults(p);
+  await prepare(p);
   await p.goto(url + life);
   const sizes = [
     [320, 568],
@@ -115,6 +122,7 @@ try {
   }
   await inspect('title', '#title button');
   await p.tap('#begin');
+  await p.waitForSelector('[data-phase=ready]');
   await p.tap('#action');
   await p.waitForSelector('[data-phase=spin]');
   await inspect('spin', '#play button');

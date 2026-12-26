@@ -1,0 +1,297 @@
+{
+  "trials": {
+    "normal": {
+      "seed": 1317,
+      "skip": false,
+      "fast": false,
+      "manual": false,
+      "elapsed": 332.322,
+      "job": "宇宙飛行士",
+      "rank": "A",
+      "score": 769,
+      "draws": 20,
+      "faults": []
+    },
+    "fast": {
+      "seed": 1317,
+      "skip": false,
+      "fast": true,
+      "manual": true,
+      "elapsed": 130.84,
+      "job": "宇宙飛行士",
+      "rank": "A",
+      "score": 769,
+      "draws": 20,
+      "faults": []
+    },
+    "skip": {
+      "seed": 1317,
+      "skip": true,
+      "fast": true,
+      "manual": false,
+      "elapsed": 11.615,
+      "job": "宇宙飛行士",
+      "rank": "A",
+      "score": 769,
+      "draws": 20,
+      "faults": []
+    }
+  },
+  "storage": {
+    "samples": [
+      {
+        "life": 1,
+        "heap": 3112420,
+        "nodes": 296
+      },
+      {
+        "life": 10,
+        "heap": 3557184,
+        "nodes": 296
+      },
+      {
+        "life": 20,
+        "heap": 3812708,
+        "nodes": 296
+      },
+      {
+        "life": 25,
+        "heap": 3849524,
+        "nodes": 296
+      },
+      {
+        "life": 30,
+        "heap": 3903516,
+        "nodes": 296
+      }
+    ],
+    "report": {
+      "runs": 20,
+      "count": 30,
+      "effects": 24,
+      "bytes": 438750
+    },
+    "issues": []
+  },
+  "school": [
+    {
+      "seed": 3,
+      "age": 18,
+      "kind": "国立・理系",
+      "school": "北辰大学",
+      "reels": [
+        8,
+        4
+      ],
+      "score": 1196,
+      "line": 1248,
+      "verdict": "補欠合格",
+      "delay": 5271
+    },
+    {
+      "seed": 1,
+      "age": 18,
+      "kind": "国立・文系",
+      "school": "北辰大学",
+      "reels": [
+        8,
+        4
+      ],
+      "score": 900,
+      "line": 1232,
+      "verdict": "不合格",
+      "delay": null
+    },
+    {
+      "seed": 5,
+      "age": 15,
+      "kind": "高校",
+      "school": "星陵高校",
+      "reels": [
+        5
+      ],
+      "score": 375,
+      "line": 370,
+      "verdict": "合格",
+      "delay": null
+    },
+    {
+      "seed": 8,
+      "age": 15,
+      "kind": "高校",
+      "school": "青葉高校",
+      "reels": [
+        3
+      ],
+      "score": 177,
+      "line": 162,
+      "verdict": "合格",
+      "delay": null
+    },
+    {
+      "seed": 32,
+      "age": 15,
+      "kind": "高校",
+      "school": "港南高校",
+      "reels": [
+        5
+      ],
+      "score": 384,
+      "line": 340,
+      "verdict": "合格",
+      "delay": null
+    },
+    {
+      "seed": 4,
+      "age": 16,
+      "kind": "文系",
+      "school": "青葉高校",
+      "reels": [
+        5
+      ],
+      "score": 404,
+      "line": 295,
+      "verdict": "合格",
+      "delay": null
+    },
+    {
+      "seed": 5,
+      "age": 18,
+      "kind": "公立・文系",
+      "school": "海都市立大",
+      "reels": [
+        6,
+        2
+      ],
+      "score": 903,
+      "line": 704,
+      "verdict": "合格",
+      "delay": null
+    },
+    {
+      "seed": 5,
+      "age": 18,
+      "kind": "私立併用・文系",
+      "school": "桜庭大学",
+      "reels": [
+        3,
+        1
+      ],
+      "score": 351,
+      "line": 279,
+      "verdict": "合格",
+      "delay": null
+    },
+    {
+      "seed": 5,
+      "age": 18,
+      "kind": "私立一般・文系",
+      "school": "光陵学院大",
+      "reels": [
+        3
+      ],
+      "score": 243,
+      "line": 207,
+      "verdict": "合格",
+      "delay": null
+    },
+    {
+      "seed": 5,
+      "age": 19,
+      "kind": "文系",
+      "school": "北辰大学",
+      "reels": [
+        4
+      ],
+      "score": 232,
+      "line": 260,
+      "verdict": "不合格",
+      "delay": null
+    },
+    {
+      "seed": 4,
+      "age": 16,
+      "kind": "理系",
+      "school": "青葉高校",
+      "reels": [
+        5
+      ],
+      "score": 408,
+      "line": 320,
+      "verdict": "合格",
+      "delay": null
+    },
+    {
+      "seed": 5,
+      "age": 18,
+      "kind": "公立・理系",
+      "school": "海都市立大",
+      "reels": [
+        6,
+        3
+      ],
+      "score": 976,
+      "line": 736,
+      "verdict": "合格",
+      "delay": null
+    },
+    {
+      "seed": 5,
+      "age": 18,
+      "kind": "私立併用・理系",
+      "school": "桜庭大学",
+      "reels": [
+        3,
+        2
+      ],
+      "score": 440,
+      "line": 341,
+      "verdict": "合格",
+      "delay": null
+    },
+    {
+      "seed": 5,
+      "age": 18,
+      "kind": "私立一般・理系",
+      "school": "光陵学院大",
+      "reels": [
+        3
+      ],
+      "score": 246,
+      "line": 207,
+      "verdict": "合格",
+      "delay": null
+    },
+    {
+      "seed": 5,
+      "age": 19,
+      "kind": "理系",
+      "school": "北辰大学",
+      "reels": [
+        5
+      ],
+      "score": 301,
+      "line": 325,
+      "verdict": "不合格",
+      "delay": null
+    },
+    {
+      "seed": 3,
+      "age": 18,
+      "kind": "国立・理系",
+      "school": "北辰大学",
+      "reels": [
+        8,
+        4
+      ],
+      "score": 1196,
+      "line": 1248,
+      "verdict": "補欠合格",
+      "delay": null
+    }
+  ],
+  "schoolLayouts": {
+    "layouts": 36,
+    "errors": []
+  }
+}

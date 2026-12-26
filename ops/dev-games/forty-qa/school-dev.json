@@ -1,0 +1,39 @@
+{
+  "target": "asobiroom-dev",
+  "game": "/dev/refresh/labs/life-jackpot/",
+  "commit": "c9657a47bb5c997c4738ca308e7588eeba1975a5",
+  "buildFiles": 52,
+  "oldVersion": 201,
+  "oldDeployment": {
+    "id": "29099e04-6cbf-46c9-ae00-c739caa355e7",
+    "version": "1c6617c7-1b55-4398-91f5-4e407e2f2e34"
+  },
+  "updatedAndAddedFiles": 27,
+  "removed": [
+    "labs/life-jackpot/forty/reels/gpu.js",
+    "labs/life-jackpot/forty/reels/index.js",
+    "labs/life-jackpot/forty/reels/raster.js",
+    "labs/life-jackpot/forty/reels/transport.js",
+    "labs/life-jackpot/forty/reels/window.js"
+  ],
+  "verified": {
+    "info": {
+      "id": "92c683b4-58de-4efa-bca8-2fce3266e2f9",
+      "version": "522009ea-cadc-4f2b-bf52-ccbe62162238"
+    },
+    "latest": "522009ea-cadc-4f2b-bf52-ccbe62162238",
+    "version": 202,
+    "bindings": 9,
+    "modules": 46,
+    "gameHash": "2908b1249a26fb1f5514d28b6c2c0b058cfa5440ce5fce335ca051f3bc69435f",
+    "moduleHash": "cf98de0160f33d3c7cd696696fa7dee1f7474d4cc66fff83bd7e2b8e61c2372b",
+    "configHash": "8a20c403e0c9c7528cb86df44a7fe8f7e8c11135a357300f6e4ed786927169e7",
+    "title": true,
+    "catalog": true,
+    "revision": true,
+    "oldDrums": false,
+    "oldScripts": [],
+    "school": true
+  },
+  "authenticatedBrowserTest": false
+}
