@@ -1,3 +1,4 @@
+import {readStats,readRecords,activityQuery,popularityQuery,leaderboardQuery} from './stats-rollup-queries.mjs';
 import {ensureIdentity,authenticateIdentity,identityEndpoint,decorateAvatar,SECRET_AVATARS,SECRET_FRAMES} from './player-identity.mjs';
 import {sportsRanks} from './sports-ranks.mjs';
 // asobiroom.net の共有ゲーム記録 API (Cloudflare Workers + D1)
@@ -77,7 +78,7 @@ async function zeroRecords(request, env) {
     if (!Array.isArray(batch) || batch.length > 40 || batch.some(item => !item || !idOK(item.id) || !item.delta || typeof item.delta !== 'object' || Array.isArray(item.delta) || Object.keys(item.delta).length > 1000 || Object.entries(item.delta).some(([key, n]) => !DELTA_KEY.test(key) || !Number.isSafeInteger(n) || n < 0 || n > 1000000))) return json({ error: 'input' }, 400);
     if (batch.length) await env.DB.batch(batch.map(item => env.DB.prepare('INSERT OR IGNORE INTO zero_events(id,delta_json,created) VALUES(?,?,?)').bind(item.id, JSON.stringify(item.delta), Date.now())));
   } else if (request.method !== 'GET') return json({ error: 'method' }, 405);
-  const { results } = await env.DB.prepare("SELECT j.key AS metric, CASE WHEN j.key='best' THEN MAX(CAST(j.value AS INTEGER)) ELSE SUM(CAST(j.value AS INTEGER)) END AS total FROM zero_events AS e, json_each(e.delta_json) AS j GROUP BY j.key").all();
+  const { results } = await readRecords(env, () => env.DB.prepare("SELECT j.key AS metric, CASE WHEN j.key='best' THEN MAX(CAST(j.value AS INTEGER)) ELSE SUM(CAST(j.value AS INTEGER)) END AS total FROM zero_events AS e, json_each(e.delta_json) AS j GROUP BY j.key"));
   return json(Object.fromEntries(results.map(row => [row.metric, row.total])));
 }
 async function zeroRanking(request, env) {
@@ -106,10 +107,10 @@ async function activity(request, env) {
   if (!['day','week','month','all'].includes(period)) return json({error:'period'},400);
   const now = Date.now(), jst = new Date(now + 9 * 3600000), today = jstDayStart(now);
   const since = period === 'day' ? today : period === 'week' ? today - ((jst.getUTCDay()+6)%7)*DAY_MS : period === 'month' ? Date.UTC(jst.getUTCFullYear(),jst.getUTCMonth(),1)-9*3600000 : 0;
-  const { results } = await env.DB.prepare(`SELECT j.key AS metric,SUM(CAST(j.value AS INTEGER)) AS total
+  const { results } = await readStats(env, () => env.DB.prepare(`SELECT j.key AS metric,SUM(CAST(j.value AS INTEGER)) AS total
     FROM zero_events e,json_each(e.delta_json) j
     WHERE e.created>=? AND j.key IN (${METRIC_PARAMS},?) GROUP BY j.key`)
-    .bind(since, ...PLAY_METRICS, VISIT_METRIC).all();
+    .bind(since, ...PLAY_METRICS, VISIT_METRIC), () => activityQuery(env.DB, since));
   const totals = Object.fromEntries(results.map(row => [row.metric, row.total]));
   const games = Object.fromEntries(Object.entries(GAME_METRICS).map(([id, key]) => [id, totals[key] || 0]));
   return json({ period, visits: totals[VISIT_METRIC] || 0, games });
@@ -119,13 +120,13 @@ async function activity(request, env) {
 export async function popularity(request,env,now=Date.now()){
  if(request.method!=='GET')return json({error:'method'},405);
  const since={today:jstDayStart(now),week:now-7*DAY_MS,month:now-30*DAY_MS,all:0};
- const {results}=await env.DB.prepare(`SELECT j.key metric,
+ const {results}=await readStats(env, () => env.DB.prepare(`SELECT j.key metric,
  SUM(CASE WHEN e.created>=? THEN CAST(j.value AS INTEGER) ELSE 0 END) today,
  SUM(CASE WHEN e.created>=? THEN CAST(j.value AS INTEGER) ELSE 0 END) week,
  SUM(CASE WHEN e.created>=? THEN CAST(j.value AS INTEGER) ELSE 0 END) month,
  SUM(CAST(j.value AS INTEGER)) all_time
  FROM zero_events e,json_each(e.delta_json) j
- WHERE j.key IN (${METRIC_PARAMS}) GROUP BY j.key`).bind(since.today,since.week,since.month,...PLAY_METRICS).all();
+ WHERE j.key IN (${METRIC_PARAMS}) GROUP BY j.key`).bind(since.today,since.week,since.month,...PLAY_METRICS), () => popularityQuery(env.DB, since));
  const keys=Object.fromEntries(Object.entries(GAME_METRICS).map(([id,key])=>[id==='sector-09'?'sector-01':id,key]));
  const byMetric=new Map(results.map(row=>[row.metric,row]));
  const periods=Object.fromEntries(Object.entries(since).map(([period,start])=>[period,{since:start,games:Object.fromEntries(Object.entries(keys).map(([id,metric])=>[id,Math.max(0,Number(byMetric.get(metric)?.[period==='all'?'all_time':period])||0)]))}]));
@@ -169,11 +170,14 @@ async function community(request, env, url) {
     COALESCE(p.avatar||'|'||p.frame,(SELECT e.avatar FROM community_events e WHERE e.player_id=c.player_id ORDER BY e.created DESC,e.id DESC LIMIT 1)) AS avatar,
     COALESCE(p.role,'player') AS role
     FROM community_events c LEFT JOIN player_aliases a ON a.alias_id=c.player_id LEFT JOIN player_profiles p ON p.player_id=COALESCE(a.player_id,c.player_id) WHERE c.created>=? GROUP BY COALESCE(a.player_id,c.player_id) ORDER BY xp DESC,MIN(c.created) ASC LIMIT 20`;
-  const [ranks,feed]=await Promise.all([
-    env.DB.prepare(leaderboardSql).bind(since).all(),
+  // Existing callers still get the full response. Feed polls skip XP entirely.
+  const feedOnly = url.searchParams.get('view') === 'feed';
+  const [ranks, feed] = await Promise.all([
+    feedOnly ? null : readStats(env, () => env.DB.prepare(leaderboardSql).bind(since), () => leaderboardQuery(env.DB, since)),
     env.DB.prepare("SELECT COALESCE(p.name,c.name) name,COALESCE(p.avatar||'|'||p.frame,c.avatar) avatar,COALESCE(p.role,'player') role,c.game,c.action,c.created FROM community_events c LEFT JOIN player_aliases a ON a.alias_id=c.player_id LEFT JOIN player_profiles p ON p.player_id=COALESCE(a.player_id,c.player_id) WHERE c.action='start' ORDER BY c.created DESC,c.id DESC LIMIT 12").all()
   ]);
-  return json({period,leaderboard:ranks.results.map(r=>({...r,name:visibleName(r.name),avatar:decorateAvatar(r.avatar,r.role)})),feed:feed.results.map(r=>({...r,name:visibleName(r.name),avatar:decorateAvatar(r.avatar,r.role)}))});
+  const visible = row => ({...row, name:visibleName(row.name), avatar:decorateAvatar(row.avatar,row.role)});
+  return json({period, ...(feedOnly ? {} : {leaderboard:ranks.results.map(visible)}), feed:feed.results.map(visible)});
 }
 
 
@@ -251,6 +255,3 @@ export default {
     }
   }
 };
-
-
-

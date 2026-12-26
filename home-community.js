@@ -47,7 +47,11 @@
   const gameIcons = player.GAMES;
   let period = 'week', lastFeed = [], lastRanks = [], loading = false, pendingRefresh = false, lastRefresh = 0;
   const rankingsByPeriod = new Map();
-  let feedLoaded = false;
+  let feedLoaded = false, rankDirty = false, lastRanksStarted = null, ticks = 0;
+  const jstDay = time => Math.floor((time + 32400000) / 86400000);
+  const ranksDue = now => rankDirty || lastRanksStarted === null ||
+    now < lastRanksStarted || now - lastRanksStarted >= 60000 ||
+    jstDay(now) !== jstDay(lastRanksStarted);
 
   function render() {
     const me=player.get();$('#arcadeSessionStatus').textContent=me.loggedOut?'ほかの端末へ引き継がれたためログアウトしました。キーで復元するか、新しいゲストで始めてください。':'この端末で接続中 · プロフィールは自動保存';$('#arcadeBackupCreate').disabled=!!me.loggedOut;$('#arcadeStartGuest').hidden=!me.loggedOut;$('#arcadeProfileForm button').disabled=!!me.loggedOut;
@@ -143,31 +147,46 @@
       area.append(row);
     }
   }
-  async function refresh() {
-    if (loading) { pendingRefresh = true; return; }
+  // Polls may be coalesced. A manual/period/profile refresh queued during a
+  // feed request must always receive the leaderboard for the latest period.
+  async function refresh(forceRanks = true) {
+    if (loading) {
+      if (forceRanks) pendingRefresh = true;
+      return;
+    }
     loading = true;
-    const requestedPeriod = period;
-    $('#arcadeNetworkStatus').textContent = '更新中…';
-    if (rankingsByPeriod.has(requestedPeriod)) {
-      lastRanks = rankingsByPeriod.get(requestedPeriod); rankView();
-    } else $('#arcadeLeaderboard').textContent = 'ランキングを取得中…';
+    const requestedPeriod = period, started = Date.now();
+    const feedOnly = !forceRanks && !ranksDue(started);
+    if (!feedOnly) {
+      rankDirty = false; ticks = 0;
+      $('#arcadeNetworkStatus').textContent = '更新中…';
+      if (rankingsByPeriod.has(requestedPeriod)) {
+        lastRanks = rankingsByPeriod.get(requestedPeriod); rankView();
+      } else $('#arcadeLeaderboard').textContent = 'ランキングを取得中…';
+    }
     try {
-      // Pending outgoing events must not block the read-only feed.
       void player.flush().catch(()=>{});
-      const data = await player.community(requestedPeriod);
-      const ranks = Array.isArray(data.leaderboard) ? data.leaderboard.filter(r=>r && Number.isFinite(Number(r.xp))) : [];
-      rankingsByPeriod.set(requestedPeriod, ranks);
-      if (period === requestedPeriod) {
-        lastRanks = ranks; rankView();
-        lastFeed = Array.isArray(data.feed) ? data.feed : [];
-        feedLoaded = true; feedView(); lastRefresh=Date.now();
-        $('#arcadeNetworkStatus').textContent = '更新：' + new Date(lastRefresh).toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Tokyo'}) + '（日本時間）';
-      }
+      const data = await player.community(requestedPeriod, { feedOnly });
+      if (period !== requestedPeriod) return;
+      if (!Array.isArray(data.feed)) throw Error('missing feed');
+      lastFeed = data.feed;
+      feedLoaded = true; feedView(); lastRefresh = Date.now();
+      // A legacy Worker may send both. A feed-only response must never
+      // clear, or advance the update timestamp of, the last good ranking.
+      if (feedOnly) return;
+      if (!Array.isArray(data.leaderboard)) throw Error('missing leaderboard');
+      lastRanks = data.leaderboard.filter(r => r && Number.isFinite(Number(r.xp)));
+      rankingsByPeriod.set(requestedPeriod, lastRanks);
+      lastRanksStarted = started; rankView();
+      $('#arcadeNetworkStatus').textContent = '更新：' + new Date(lastRefresh).toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Tokyo'}) + '（日本時間）';
     } catch {
       if (period === requestedPeriod) {
-        const cached = rankingsByPeriod.has(requestedPeriod);
-        $('#arcadeNetworkStatus').textContent = cached ? '接続できません。前回取得したランキングを表示中。' : '接続できません。更新をお試しください。';
-        if (!cached) $('#arcadeLeaderboard').textContent = 'ランキングを取得できませんでした。';
+        if (!feedOnly) {
+          rankDirty = true;
+          const cached = rankingsByPeriod.has(requestedPeriod);
+          $('#arcadeNetworkStatus').textContent = cached ? '接続できません。前回取得したランキングを表示中。' : '接続できません。更新をお試しください。';
+          if (!cached) $('#arcadeLeaderboard').textContent = 'ランキングを取得できませんでした。';
+        }
         if (!feedLoaded) $('#arcadeFeed').textContent = '速報を取得できませんでした。';
       }
     } finally {
@@ -193,7 +212,7 @@
     hub.querySelectorAll('[data-period]').forEach(other => other.setAttribute('aria-pressed', String(other === button)));
     void refresh();
   }));
-  $('#arcadeReload').addEventListener('click', refresh);
+  $('#arcadeReload').addEventListener('click', () => refresh());
   $('#arcadeRandom').addEventListener('click', () => {
     const button = $('#arcadeRandom'); button.disabled = true;
     const games = Object.values(gameIcons); let spins = 0;
@@ -213,9 +232,24 @@
   addEventListener('storage',event=>{if(event.key==='asobiroom-player-v1')render();});
   render(); void refresh();
   setInterval(()=>{render();},60000);
-  setInterval(()=>{if(!document.hidden)void refresh();},20000);
-  const refreshOnReturn=()=>{if(!document.hidden&&Date.now()-lastRefresh>3000)void refresh();};
+  // Keep the 20 s feed cadence. Every third visible tick refreshes XP,
+  // including when a previous fetch took a few milliseconds to finish.
+  setInterval(() => {
+    if (document.hidden) return;
+    ticks = (ticks + 1) % 3;
+    void refresh(ticks === 0);
+  }, 20000);
+  const refreshOnReturn = () => {
+    if (!document.hidden && (Date.now() - lastRefresh > 3000 || rankDirty)) void refresh(false);
+  };
   addEventListener('focus',refreshOnReturn);document.addEventListener('visibilitychange',refreshOnReturn);addEventListener('pageshow',refreshOnReturn);
-  let sentTimer;addEventListener('asobi:community-sent',()=>{clearTimeout(sentTimer);sentTimer=setTimeout(()=>{if(!document.hidden)void refresh();},500);});
+  let sentTimer;
+  function refreshAfterSave() {
+    rankDirty = true;
+    clearTimeout(sentTimer);
+    sentTimer = setTimeout(() => { if (!document.hidden && rankDirty) void refresh(); }, 500);
+  }
+  addEventListener('asobi:community-sent', refreshAfterSave);
+  addEventListener('asobi:appearance-saved', refreshAfterSave);
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/service-worker.js',{updateViaCache:'none'}).catch(() => {});
 })();

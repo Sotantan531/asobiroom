@@ -202,18 +202,55 @@
   }
   sort.value=state.sort;
   const period=controls.querySelector('#catalogPeriod');
-  let requestId=0,countStatus='人気データを取得中…',loadedPeriod='';
-  async function refreshPopularity(){
-    const id=++requestId,requested=state.period;countStatus='人気データを取得中…';state.counts={};loadedPeriod='';render();
-    const ctl=new AbortController(),timeout=setTimeout(()=>ctl.abort(),8000);
-    try{const res=await fetch(root.asobiApi('/api/popularity'),{cache:'no-store',credentials:'omit',signal:ctl.signal});if(!res.ok)throw Error('popularity');const data=await res.json();if(id!==requestId)return;
-      const games=data.periods?.[requested==='day'?'today':requested]?.games;if(!games||typeof games!=='object')throw Error('format');
-      const all=data.periods?.all?.games;
-      if(all&&typeof all==='object')state.totalCounts={...all,'sector-01':all['sector-01']??all['sector-09']};
-      state.counts={...games,'sector-01':games['sector-01']??games['sector-09']??0};loadedPeriod=requested;countStatus='プレイ開始回数順（今日：日本時間、週間：直近7日、月間：直近30日）';
-    }catch{if(id!==requestId)return;countStatus='人気データを取得できないため、おすすめ順で表示しています。'}finally{clearTimeout(timeout)}render();
+  let countStatus='人気データを取得中…',loadedPeriod='';
+  // One response contains every period. Keep it in this tab only, and
+  // invalidate on play, history restoration, or crossing midnight in Japan.
+  let popularity = null, flight = null, generation = 0;
+  const jstDay = time => Math.floor((time + 32400000) / 86400000);
+  function invalidatePopularity() {
+    generation++;
+    popularity = null;
   }
-  sort.addEventListener('change',()=>{state.sort=sort.value;render();if(state.sort==='popular'&&loadedPeriod!==state.period)void refreshPopularity()});
+  function applyPopularity() {
+    const now = Date.now();
+    if (!popularity || now < popularity.at || now - popularity.at >= 30000 ||
+        jstDay(now) !== jstDay(popularity.at)) return false;
+    const periods = popularity.periods;
+    const games = periods[state.period === 'day' ? 'today' : state.period]?.games;
+    if (!games || typeof games !== 'object' || Array.isArray(games)) return false;
+    const all = periods.all?.games;
+    if (all && typeof all === 'object') state.totalCounts = {...all,'sector-01':all['sector-01']??all['sector-09']};
+    state.counts = {...games,'sector-01':games['sector-01']??games['sector-09']??0};
+    loadedPeriod = state.period;
+    countStatus = 'プレイ開始回数順（今日：日本時間、週間：直近7日、月間：直近30日）';
+    return true;
+  }
+  async function refreshPopularity() {
+    if (applyPopularity()) { render(); return; }
+    countStatus = '人気データを取得中…'; state.counts = {}; loadedPeriod = ''; render();
+    if (flight) return;
+    const at = Date.now(), version = generation;
+    const ctl = new AbortController(), timeout = setTimeout(() => ctl.abort(), 8000);
+    flight = ctl;
+    try {
+      const res = await fetch(root.asobiApi('/api/popularity'), {cache:'no-store',credentials:'omit',signal:ctl.signal});
+      if (!res.ok) throw Error('popularity');
+      const data = await res.json();
+      if (version !== generation || jstDay(at) !== jstDay(Date.now())) return;
+      popularity = { at, periods: data.periods || {} };
+      if (!applyPopularity()) throw Error('format');
+    } catch {
+      popularity = null;
+      countStatus = '人気データを取得できないため、おすすめ順で表示しています。';
+    } finally {
+      clearTimeout(timeout);
+      flight = null;
+      if (version !== generation || jstDay(at) !== jstDay(Date.now())) {
+        if (!document.hidden) void refreshPopularity();
+      } else render();
+    }
+  }
+  sort.addEventListener('change',()=>{state.sort=sort.value;if(state.sort==='popular')void refreshPopularity();else render()});
   period.addEventListener('change',()=>{state.period=period.value;void refreshPopularity()});
   function personalLinks(){const target=controls.querySelector('#catalogPersonal');target.replaceChildren();
     for(const [label,items] of [['お気に入り',games.filter(g=>state.favorites.has(g.id))],['最近遊んだゲーム',games.filter(g=>state.recent[g.id]).sort((a,b)=>state.recent[b.id]-state.recent[a.id]).slice(0,5)]]){if(!items.length)continue;const row=document.createElement('div'),title=document.createElement('strong');title.textContent=label;row.append(title);for(const game of items){const a=document.createElement('a');a.href=game.href;a.textContent=game.title;row.append(a)}target.append(row)}
@@ -288,7 +325,13 @@
   if (headingCount) headingCount.textContent = cards.size + '本のゲームから、お気に入りを見つけよう。';
   render();
   void refreshPopularity();
-  root.addEventListener('pageshow',e=>{if(!e.persisted)return;const latest=read(REC_KEY,{});if(latest&&typeof latest==='object')Object.assign(state.recent,latest);render();if(state.sort==='popular')void refreshPopularity();});
+  root.addEventListener('asobi:play-start', invalidatePopularity);
+  root.addEventListener('storage', event => { if (event.key === REC_KEY) invalidatePopularity(); });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && state.sort === 'popular' &&
+        (!popularity || jstDay(popularity.at) !== jstDay(Date.now()))) void refreshPopularity();
+  });
+  root.addEventListener('pageshow',e=>{if(!e.persisted)return;invalidatePopularity();const latest=read(REC_KEY,{});if(latest&&typeof latest==='object')Object.assign(state.recent,latest);render();if(state.sort==='popular')void refreshPopularity();});
 })(typeof window === 'undefined' ? globalThis : window);
 
 

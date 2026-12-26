@@ -1,0 +1,132 @@
+// Offline regression checks for the authenticated dashboard. No network, D1 or real player data.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { runInNewContext } from 'node:vm';
+const read = name => readFileSync(new URL(name,import.meta.url),'utf8');
+import {overview,live,liveScript} from './analytics.mjs';
+const now=Date.parse('2026-12-26T12:34:56+09:00');
+const day=86400000;
+const midnight=Date.parse('2026-12-26T00:00:00+09:00');
+const request=(path,method='GET')=>new Request('https://test.invalid/dev/stats/'+path,{method});
+
+function fixture(t){
+  t.mock.method(Date,'now',()=>now);
+  const sql=new DatabaseSync(':memory:');
+  t.after(()=>sql.close());
+  sql.exec('CREATE TABLE zero_events(id TEXT PRIMARY KEY,delta_json TEXT NOT NULL,created INTEGER NOT NULL);');
+  for(const file of ['community-schema.sql','identity-schema.sql','dev-usage-schema.sql'])sql.exec(read(file));
+  const calls=[];
+  const DB={
+    prepare(q){
+      assert.match(q,/^\s*(SELECT|WITH)\b/i);
+      const stmt=sql.prepare(q);
+      let args=[];
+      function execute(){
+        calls.push({q,plan:sql.prepare('EXPLAIN QUERY PLAN '+q).all(...args).map(x=>x.detail).join(' ')});
+        return {results:stmt.all(...args)};
+      }
+      return {bind(...a){args=a;return this;},all:execute,first:()=>execute().results[0]??null};
+    },
+    batch:queries=>queries.map(q=>q.all())
+  };
+  const event=(id,values,ts)=>sql.prepare('INSERT INTO zero_events VALUES(?,?,?)').run(id,JSON.stringify(values),ts);
+  const usage=(id,user,kind,game)=>sql.prepare('INSERT INTO dev_usage_events VALUES(?,?,?,?,?,?)').run(id,user,kind,game,midnight,midnight);
+  const report=async query=>{
+    const res=await overview(request('overview/?'+query),{DB});
+    assert.equal(res.status,200);
+    return res.text();
+  };
+  return {sql,DB,event,usage,calls,report};
+}
+
+test('totals use a single JSON scan, include clipped events and respect JST, game and range filters',async t=>{
+  const {event,calls,report}=fixture(t);
+  event('1',{site_visit:2,kyudo_play:3,darts_play:5,best:500},midnight);
+  event('2',{kyudo_play:4},midnight-1);
+  event('3',{site_visit:10,kyudo_play:9},midnight-150*day);
+  event('4',{site_visit:9,kyudo_play:100},now+1);
+  const html=await report('period=today&grain=hour&chartGame=kyudo');
+  assert.match(html,/延べ訪問数<\/span><strong>2</);
+  assert.match(html,/延べプレイ数<\/span><strong>8</);
+  assert.match(html,/2026-12-26 00:00<\/span><b>2<\/b><b>3<\/b>/);
+  const scans=calls.filter(x=>x.q.includes('json_each'));
+  assert.equal(scans.length,1);
+  assert.match(scans[0].plan,/zero_events_created/);
+  assert.equal(calls.length,5);
+  const all=await report('period=all&grain=day');
+  assert.match(all,/最新120区間/);
+  assert.match(all,/延べプレイ数<\/span><strong>21</);
+  assert.match(all,/2026-12-25<\/span><b>0<\/b><b>4<\/b>/);
+  assert.match(await report('period=custom&from=2026-12-26&to=2026-12-24'),/開始日と終了日/);
+});
+
+test('distinct browsers preserve cross-game matches, duplicates, unknown games and missing coverage',async t=>{
+  const {usage,report,calls}=fixture(t);
+  assert.match(await report('metric=unique'),/未計測/);
+  usage('a','A','visit','');
+  usage('b','A','visit','');
+  usage('c','A','play','kyudo');
+  usage('d','A','play','kyudo');
+  usage('e','A','play','darts');
+  usage('f','B','visit','');
+  usage('g','C','play','kyudo');
+  usage('h','D','play','unknown');
+  calls.length=0;
+  const html=await report('metric=unique&chartGame=kyudo&grain=day');
+  assert.match(html,/訪問ブラウザ数<\/span><strong>2</);
+  assert.match(html,/プレイブラウザ数<\/span><strong>3</);
+  assert.match(html,/訪問→ゲーム利用率<\/span><strong>50.0%</);
+  assert.match(html,/2026-12-26<\/span><b>2<\/b><b>2<\/b>/);
+  assert.match(html,/プレイブラウザ <strong>2<\/strong><\/span><span>利用率 <strong>50.0%/);
+  assert.match(calls.find(x=>x.q.includes('WITH browsers')).plan,/dev_usage_created/);
+  assert.match(calls.find(x=>x.q.includes('1 AS n')).plan,/dev_usage_created/);
+  assert.doesNotMatch(html,/unknown/);
+});
+
+test('light version checks catch late events and the live version uses the same tied event as the feed',async t=>{
+  const {DB,event,calls,sql,report}=fixture(t);
+  assert.equal((await overview(request('overview/','HEAD'),{DB})).status,200);
+  assert.equal(calls.length,0);
+  const version=async()=> (await (await live(request('live?check=overview'),{DB})).json()).version;
+  const first=await version();
+  assert.equal(calls.length,1);
+  assert.doesNotMatch(calls[0].plan,/TEMP B-TREE/);
+  event('A',{plays:2},now);
+  const second=await version();
+  event('B',{plays:1},midnight);
+  assert.notEqual(first,second);
+  assert.notEqual(second,await version());
+  for(const id of ['z','a'])sql.prepare("INSERT INTO community_events VALUES(?,?,?,'🐣','kyudo','start',10,?)").run(id,id,id,now);
+  calls.length=0;
+  const data=await (await live(request('live'),{DB})).json();
+  assert.deepEqual(JSON.parse(data.version)[1],{id:'z',created:now});
+  assert.equal(calls.filter(x=>x.q.includes('community_events')).length,1);
+  assert.match(await report('metric=history&grain=day'),/2026-12-26<\/span><b>2<\/b><b>0<\/b>/);
+});
+
+test('initial HTML needs no second fetch, unchanged overview skips refresh and manual refresh bypasses the check',async t=>{
+  const {report}=fixture(t);
+  const html=await report('');
+  const version=html.match(/data-version="([^"]+)"/)[1];
+  const handlers={},urls=[];
+  let timer;
+  const node={dataset:{version},addEventListener:(e,f)=>{handlers[e]=f;},querySelectorAll:()=>[],replaceChildren(){}};
+  const document={body:{dataset:{page:'overview'}},getElementById:()=>node,addEventListener(){}};
+  const ctx={Date,Intl,document,localStorage:{getItem:()=>null},location:{href:'/overview'},
+    setInterval:(fn,ms)=>{assert.equal(ms,5000);timer=fn;},
+    fetch:async url=>{urls.push(url);return url==='/overview'?new Response('ok'):Response.json({version:'[null,null,null]'})},
+    DOMParser:class{parseFromString(){return {getElementById:()=>({childNodes:[]})}}}
+  };
+  runInNewContext(await liveScript().text(),ctx);
+  assert.equal(urls.length,0);
+  await timer();
+  assert.deepEqual(urls,['/dev/stats/live?check=overview']);
+  await handlers.click();
+  assert.equal(urls.at(-1),'/overview');
+  document.hidden=true;
+  const before=urls.length;
+  await timer();
+  assert.equal(urls.length,before);
+});

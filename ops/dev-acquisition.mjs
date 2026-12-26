@@ -47,17 +47,52 @@ export async function googleReport(env,days,now=new Date()){
     return {status:'connected',start,end,total:total[0]||null,dates,queries,pages};
   }catch{return {status:'error'};}
 }
-const CTE="WITH window_pages AS (SELECT DISTINCT session_id FROM dev_telemetry WHERE kind='page' AND created>=? AND created<? AND session_id!=''), ranked AS (SELECT t.session_id,t.source,t.game,t.created,ROW_NUMBER() OVER(PARTITION BY t.session_id ORDER BY t.created,t.id) rn FROM dev_telemetry t JOIN window_pages w USING(session_id) WHERE t.kind='page' AND t.created<?), entries AS (SELECT session_id,source,game,created FROM ranked WHERE rn=1 AND created>=?), plays AS (SELECT DISTINCT e.session_id,t.game FROM entries e JOIN dev_telemetry t ON t.session_id=e.session_id AND t.kind='start' AND t.created>=e.created AND t.created<?) ";
+// Share one snapshot across all four panels. Limit the time scan to this window,
+// but reject a returning session even when its original page was much earlier.
+const LOCAL_REPORT_SQL=`
+WITH pages AS MATERIALIZED (
+  SELECT session_id,source,game,created,id FROM dev_telemetry
+  WHERE kind='page' AND created>=? AND created<? AND session_id!=''
+), ranked AS (
+  SELECT *,ROW_NUMBER() OVER(PARTITION BY session_id ORDER BY created,id) rn FROM pages
+), session_games AS MATERIALIZED (
+  SELECT DISTINCT e.session_id,e.source,e.game AS landing,e.created,t.game AS played_game
+  FROM ranked e LEFT JOIN dev_telemetry t
+    ON t.session_id=e.session_id AND t.kind='start' AND t.created>=e.created AND t.created<?
+  WHERE e.rn=1 AND NOT EXISTS (
+    SELECT 1 FROM dev_telemetry prior
+    WHERE prior.session_id=e.session_id AND prior.kind='page' AND prior.created<?
+  )
+), sessions AS MATERIALIZED (
+  SELECT session_id,source,landing,created,MAX(played_game IS NOT NULL) AS played
+  FROM session_games GROUP BY session_id,source,landing,created
+), report AS (
+  SELECT 'sources' AS panel,source AS label,COUNT(*) AS sessions,SUM(played) AS played
+    FROM sessions GROUP BY source
+  UNION ALL
+  SELECT 'landings',landing,COUNT(*),SUM(played)
+    FROM sessions WHERE source='search' GROUP BY landing
+  UNION ALL
+  SELECT 'played',played_game,COUNT(*),NULL
+    FROM session_games WHERE source='search' AND played_game IS NOT NULL GROUP BY played_game
+  UNION ALL
+  SELECT 'trend',date(created/1000,'unixepoch','+9 hours') AS day,COUNT(*),SUM(played)
+    FROM sessions WHERE source='search' GROUP BY day
+)
+SELECT * FROM report
+ORDER BY panel,CASE WHEN panel='trend' THEN label END,sessions DESC,label DESC`;
+
 export async function localReport(db,days,now=Date.now()){
   const lo=Math.floor((now+32400000)/DAY)*DAY-32400000-(days-1)*DAY;
-  const run=sql=>db.prepare(CTE+sql).bind(lo,now,now,lo,now).all().then(r=>r.results);
-  const [sources,landings,played,trend]=await Promise.all([
-    run("SELECT e.source,COUNT(*) sessions,SUM(EXISTS(SELECT 1 FROM plays p WHERE p.session_id=e.session_id)) played FROM entries e GROUP BY e.source ORDER BY sessions DESC"),
-    run("SELECT e.game,COUNT(*) sessions,SUM(EXISTS(SELECT 1 FROM plays p WHERE p.session_id=e.session_id)) played FROM entries e WHERE e.source='search' GROUP BY e.game ORDER BY sessions DESC"),
-    run("SELECT p.game,COUNT(*) sessions FROM plays p JOIN entries e USING(session_id) WHERE e.source='search' GROUP BY p.game ORDER BY sessions DESC"),
-    run("SELECT date(e.created/1000,'unixepoch','+9 hours') day,COUNT(*) sessions,SUM(EXISTS(SELECT 1 FROM plays p WHERE p.session_id=e.session_id)) played FROM entries e WHERE e.source='search' GROUP BY day ORDER BY day")
-  ]);
-  return {lo,sources,landings,played,trend};
+  const {results}=await db.prepare(LOCAL_REPORT_SQL).bind(lo,now,now,lo).all();
+  const report={lo,sources:[],landings:[],played:[],trend:[]};
+  for(const {panel,label,sessions,played} of results){
+    if(panel==='sources') report.sources.push({source:label,sessions,played});
+    if(panel==='landings') report.landings.push({game:label,sessions,played});
+    if(panel==='played') report.played.push({game:label,sessions});
+    if(panel==='trend') report.trend.push({day:label,sessions,played});
+  }
+  return report;
 }
 function bars(rows,key,name){
   if(!rows.length)return note('該当データなし');
@@ -86,3 +121,4 @@ export async function acquisition(req,env){
   b+=panel('検索流入後に遊ばれたゲーム',table(['ゲーム','プレイ開始セッション'],local.played.map(r=>[label(r.game),fmt(r.sessions)]))+note('同一セッションで複数のゲームを遊べば、それぞれに集計されます。個人を追跡する情報は表示しません。'));
   return b;
 }
+

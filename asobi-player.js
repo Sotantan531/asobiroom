@@ -237,7 +237,10 @@
   function record(game, action = 'start', localOnly = false) {
     if (!localOnly && GAMES[game]) devTelemetry.mark(game,action);
     if (!localOnly && GAMES[game]) presence.mark(game,action);
-    if (!localOnly && action==='start' && GAMES[game]) analytics.play(game);
+    if (!localOnly && action==='start' && GAMES[game]) {
+      analytics.play(game);
+      dispatchEvent(new CustomEvent('asobi:play-start'));
+    }
     if(state.loggedOut)return;
     if (!GAMES[game] || !['start', 'clear'].includes(action)) return;
     const time = Date.now();
@@ -260,13 +263,13 @@
   function update(values){if(state.loggedOut)return false;
     if('name'in values){void updateName(values.name).catch(()=>{});return false;}
     const apply=()=>{if('avatar'in values&&canAvatar(values.avatar))state.avatar=values.avatar;if('frame'in values&&canFrame(values.frame))state.frame=values.frame;state.public=true;save();};
-    apply();void(async()=>{try{if(identityFlight)await identityFlight;apply();await syncIdentity();}catch{}})();return true;
+    apply();void(async()=>{try{if(identityFlight)await identityFlight;apply();await syncIdentity();dispatchEvent(new CustomEvent('asobi:appearance-saved'));}catch{}})();return true;
   }
   async function createBackup(){await syncIdentity();const response=await boundedFetch(identityAPI,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...credentials(),action:'backup',progress:progress()})});if(response.status===401){revokeSession();throw Error('ログアウトしています。');}if(!response.ok)throw Error('キーを発行できませんでした。');return response.json();}
   async function restoreBackup(key){const token=freshToken(),response=await boundedFetch(identityAPI,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'restore',key:String(key).trim().toUpperCase(),sessionToken:token})});if(!response.ok)throw Error('キーが正しくないか、使用済みです。');const row=await response.json();identityVersion++;identityFlight=null;state={...blank(),...row.progress,id:row.id,name:row.name,avatar:row.avatar,frame:row.frame,role:row.role,public:true,loggedOut:false};sessionToken=token;clearPending();try{localStorage.setItem(SESSION,token);}catch{}save();dispatchEvent(new CustomEvent('asobi:session-restored'));return snapshot();}
   function startGuest(){identityVersion++;identityFlight=null;state=blank();sessionToken=freshToken();clearPending();try{localStorage.setItem(SESSION,sessionToken);}catch{}save();dispatchEvent(new CustomEvent('asobi:session-restored'));void syncIdentity().catch(()=>{});return snapshot();}
-  async function community(period = 'week') {
-    const url = API + '?period=' + encodeURIComponent(period);
+  async function community(period = 'week', options = {}) {
+    const url = API + '?period=' + encodeURIComponent(period) + (options?.feedOnly ? '&view=feed' : '');
     const response = await boundedFetch(url, { credentials: 'omit', cache: 'no-store' });
     if (!response.ok) throw Error('community API failed');
     return response.json();
