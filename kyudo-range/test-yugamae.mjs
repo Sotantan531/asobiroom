@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import { T,vec } from './engine.js?v=20261224r1';
-import { buildArchers,dress,poseOther } from './archers.js?v=20261224r1';
-import { COLLEGE_PRESETS,DEFAULTS,solveRelease,TARGET } from './flight.js?v=20261224r1';
-import { prepTime,readyAt,nockingCue } from './yatsugae.js?v=20261224r1';
-import { shootingForm } from './form.js?v=20261224r1';
-import { dropArrow,letDown,lowering } from './shitsu.js?v=20261224r1';
-import { startDraw,tickDraw,dragDraw,drawForm } from './draw-control.js?v=20261226';
+import { T,vec } from './engine.js?v=kyudo20261227';
+import { buildArchers,dress,poseOther } from './archers.js?v=kyudo20261227';
+import { COLLEGE_PRESETS,DEFAULTS,solveRelease,TARGET } from './flight.js?v=kyudo20261227';
+import { prepTime,readyAt,nockingCue } from './yatsugae.js?v=kyudo20261227';
+import { shootingForm } from './form.js?v=kyudo20261227';
+import { dropArrow,letDown,lowering } from './shitsu.js?v=kyudo20261227';
+import { startDraw,tickDraw,dragDraw,drawForm } from './draw-control.js?v=kyudo20261227';
 
 const {lineup:[a]}=buildArchers(new T.Scene(),true,1,1);
 const head = () => vec(0,0,-1).applyQuaternion(a.head.quaternion);

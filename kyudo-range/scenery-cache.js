@@ -1,7 +1,7 @@
 // Reuse a stationary venue on fill-rate-limited devices. Reprojecting a
 // screenshot would lose occlusion at the shooting line. Keep the actual
 // WebGL depth buffer alongside the colour attachment, in drawing pixels.
-import { T } from './engine.js?v=20261224r1';
+import { T } from './engine.js?v=kyudo20261227';
 
 const capacity = 1_500_000;
 const changed = (a, b) => a.elements.some((v, i) => Math.abs(v - b.elements[i]) > 1e-7);

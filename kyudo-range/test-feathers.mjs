@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { T } from './engine.js?v=20261224r1';
-import { buildGear, supportingGear, LENGTH } from './gear.js?v=20261224r1';
+import { T } from './engine.js?v=kyudo20261227';
+import { buildGear, supportingGear, LENGTH } from './gear.js?v=kyudo20261227';
 
 function checkPair(haya, otoya) {
   const a = haya.attributes, b = otoya.attributes;

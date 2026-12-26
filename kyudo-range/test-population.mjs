@@ -1,5 +1,5 @@
-import { athlete, condition, prepareAttempt, outcome, remember, randomStream } from './athletes.js?v=20261224r1';
-import { appearance } from './roster.js?v=20261224r1';
+import { athlete, condition, prepareAttempt, outcome, remember, randomStream } from './athletes.js?v=kyudo20261227';
+import { appearance } from './roster.js?v=kyudo20261227';
 import assert from 'node:assert/strict';
 // The other distribution test fixes everything but the trait. This one
 // includes the full mixture of abilities, bows, strengths and genders.

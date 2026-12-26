@@ -1,6 +1,6 @@
 // One movement clock per line, independent of the shooting clock. +X is
 // the chest direction in shai, -Z faces the target. Distances in metres.
-import { smooth, clamp } from './engine.js?v=20261224r1';
+import { smooth, clamp } from './engine.js?v=kyudo20261227';
 
 export const LINE_TIME = 2.6;
 export const SALUTE_TIME = 1.4;

@@ -1,8 +1,8 @@
-import { clamp, smooth, vec, lerp } from './engine.js?v=20261224r1';
-import { prepTime, readyAt } from './yatsugae.js?v=20261224r1';
-import { flightAt, TEMPO, TARGET } from './flight.js?v=20261224r1';
-import { MOUTH, anchorAlong } from './anchor.js?v=20261224r1';
-import { CENTRE_HEIGHT, RANGE } from './targets.js?v=20261224r1';
+import { clamp, smooth, vec, lerp } from './engine.js?v=kyudo20261227';
+import { prepTime, readyAt } from './yatsugae.js?v=kyudo20261227';
+import { flightAt, TEMPO, TARGET } from './flight.js?v=kyudo20261227';
+import { MOUTH, anchorAlong } from './anchor.js?v=kyudo20261227';
+import { CENTRE_HEIGHT, RANGE } from './targets.js?v=kyudo20261227';
 
 // Show bow alignment relative to the still-air anchor. Crosswind and
 // release errors remain the shooter's responsibility in both modes.

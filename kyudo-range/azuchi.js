@@ -1,9 +1,9 @@
 // The outdoor azuchi is sloped compacted soil. The championship uses a
 // straight, framed stack of straw mats. The same surveyed depth locates
 // the skewer shadows, visible arrow penetration and backstop raycasts.
-import { T, sequence, surface, smooth } from './engine.js?v=20261224r1';
-import { survey, bankDepth } from './targets.js?v=20261224r1';
-import { raisedTexture, noise } from './relief.js?v=20261224r1';
+import { T, sequence, surface, smooth } from './engine.js?v=kyudo20261227';
+import { survey, bankDepth } from './targets.js?v=kyudo20261227';
+import { raisedTexture, noise } from './relief.js?v=kyudo20261227';
 
 function finish(arena, soft) {
   const w = soft ? 384 : 768,

@@ -1,12 +1,12 @@
 // The same constrained grip, nock, recoil and follow-through drive live
 // practice, the player at a tournament, and both sides of a network duel.
-import { smooth } from './engine.js?v=20261224r1';
-import { prepareBow, sparePose } from './yatsugae.js?v=20261224r1';
-import { FORWARD } from './gear.js?v=20261224r1';
-import { toriyumi } from './toriyumi.js?v=20261224r1';
-import { poseHuman } from './archers.js?v=20261224r1';
-import { releaseForm } from './form.js?v=20261224r1';
-import { letDown, lowering } from './shitsu.js?v=20261224r1';
+import { smooth } from './engine.js?v=kyudo20261227';
+import { prepareBow, sparePose } from './yatsugae.js?v=kyudo20261227';
+import { FORWARD } from './gear.js?v=kyudo20261227';
+import { toriyumi } from './toriyumi.js?v=kyudo20261227';
+import { poseHuman } from './archers.js?v=kyudo20261227';
+import { releaseForm } from './form.js?v=kyudo20261227';
+import { letDown, lowering } from './shitsu.js?v=kyudo20261227';
 
 export function poseShooter({ human, gear, pose, phase, kind, age, clock, blend, flight, quiet, step = 1 }) {
   const dropAge = flight?.fault ? clock - flight.releasedAt : 0;

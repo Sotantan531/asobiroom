@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import { T, vec } from './engine.js?v=20261224r1';
-import { CompatibilityRenderer } from './software.js?v=20261224r1';
-import { tailor } from './garb.js?v=20261224r1';
-import { otherBow } from './stave.js?v=20261224r1';
-import { MODELS } from './bows.js?v=20261224r1';
+import { T, vec } from './engine.js?v=kyudo20261227';
+import { CompatibilityRenderer } from './software.js?v=kyudo20261227';
+import { tailor } from './garb.js?v=kyudo20261227';
+import { otherBow } from './stave.js?v=kyudo20261227';
+import { MODELS } from './bows.js?v=kyudo20261227';
 
 const renderer = new CompatibilityRenderer({
   getContext: () => ({ createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) }),

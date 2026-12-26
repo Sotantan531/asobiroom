@@ -1,14 +1,14 @@
-import { prepTime } from './yatsugae.js?v=20261224r1';
+import { prepTime } from './yatsugae.js?v=kyudo20261227';
 // Run with Node. Exercise the same SI-unit solver and actor hierarchy as
 // practice, spectator mode and the online referee. No image snapshots.
 import assert from 'node:assert/strict';
-import { T, vec } from './engine.js?v=20261224r1';
-import { DEFAULTS, TEMPO, COLLEGE_PRESETS } from './flight.js?v=20261224r1';
-import { MODELS, BRACE, POWER_STROKE, DRAW } from './bows.js?v=20261224r1';
-import { LENGTH, NOCK_X, NOCK_Y, anchorAt, drawAlong } from './anchor.js?v=20261224r1';
-import { shootingForm, releaseForm, atMewari } from './form.js?v=20261224r1';
-import { LOWER, UPPER, HORN, yumiPath } from './yumi.js?v=20261224r1';
-import { buildArchers, dress, poseOther } from './archers.js?v=20261224r1';
+import { T, vec } from './engine.js?v=kyudo20261227';
+import { DEFAULTS, TEMPO, COLLEGE_PRESETS } from './flight.js?v=kyudo20261227';
+import { MODELS, BRACE, POWER_STROKE, DRAW } from './bows.js?v=kyudo20261227';
+import { LENGTH, NOCK_X, NOCK_Y, anchorAt, drawAlong } from './anchor.js?v=kyudo20261227';
+import { shootingForm, releaseForm, atMewari } from './form.js?v=kyudo20261227';
+import { LOWER, UPPER, HORN, yumiPath } from './yumi.js?v=kyudo20261227';
+import { buildArchers, dress, poseOther } from './archers.js?v=kyudo20261227';
 
 const near = (a, b, eps = 1e-8) => assert.ok(Math.abs(a - b) <= eps, a + ' vs ' + b);
 const zero = { x: 0, y: 0 };

@@ -1,7 +1,7 @@
 // World coordinates use metres: shooting line z=0, arrows travel along -Z.
 // Keep the target-space radius, paint, visible plane and the scoring plane
 // in one place. Plane offsets are measured on the paper, not in a screenshot.
-import { ENTEKI, entekiPoints } from './enteki.js?v=20261224r1';
+import { ENTEKI, entekiPoints } from './enteki.js?v=kyudo20261227';
 export { ENTEKI, entekiPoints };
 
 export const RANGE = 28;

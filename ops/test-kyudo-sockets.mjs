@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
-import { PROTOCOL } from '../kyudo-range/online-rules.js?v=20261226r1';
-import { TEMPO } from '../kyudo-range/flight.js?v=20261224r1';
+import { PROTOCOL } from '../kyudo-range/online-rules.js?v=kyudo20261227';
+import { TEMPO } from '../kyudo-range/flight.js?v=kyudo20261227';
 
 const base = 'http://127.0.0.1:8791/kyudo-online/';
 const origin = 'http://127.0.0.1:3000';

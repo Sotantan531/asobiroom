@@ -1,9 +1,9 @@
-import { T, Batch, sequence, surface } from './engine.js?v=20261224r1';
-import { backstop } from './azuchi.js?v=20261224r1';
-import { plantGarden } from './garden.js?v=20261224r1';
+import { T, Batch, sequence, surface } from './engine.js?v=kyudo20261227';
+import { backstop } from './azuchi.js?v=kyudo20261227';
+import { plantGarden } from './garden.js?v=kyudo20261227';
 
-import { cypressDeck, furnishings } from './fittings.js?v=20261224r1';
-import { equipmentRoom } from './equipment-room.js?v=20261224r1';
+import { cypressDeck, furnishings } from './fittings.js?v=kyudo20261227';
+import { equipmentRoom } from './equipment-room.js?v=kyudo20261227';
 
 function tiledRoof(b, w, y, z, tone, soft) {
   const pitch = 0.27;

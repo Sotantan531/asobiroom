@@ -1,6 +1,6 @@
-import { anchorAlong } from './anchor.js?v=20261224r1';
-import { solveForOffset } from './flight.js?v=20261224r1';
-import { prepareAttempt, outcome, remember, randomStream, condition } from './athletes.js?v=20261224r1';
+import { anchorAlong } from './anchor.js?v=kyudo20261227';
+import { solveForOffset } from './flight.js?v=kyudo20261227';
+import { prepareAttempt, outcome, remember, randomStream, condition } from './athletes.js?v=kyudo20261227';
 
 export function orderFor(people) {
   return people.map((_,i)=>i).sort((a,b)=>Number(people[a].gender==='female')-Number(people[b].gender==='female'));

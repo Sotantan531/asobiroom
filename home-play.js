@@ -4,6 +4,7 @@
   'use strict';
 
   const shapes = {
+    news: '<path d="M3 9v6h5l11 5V4L8 9H3zm5 0v6m-3 0 2 6h3l-2-6m14-5v4"/>',
     book: '<path d="M12 5.5C9.4 3.4 5.5 3 2 4v15c3.5-1 7.4-.6 10 1.5 2.6-2.1 6.5-2.5 10-1.5V4c-3.5-1-7.4-.6-10 1.5Zm0 0v15"/>',
     home: '<path d="m2.5 10 9.5-7.5 9.5 7.5V20a1 1 0 0 1-1 1h-6v-7h-5v7h-6a1 1 0 0 1-1-1z"/>',
     heart:
@@ -60,6 +61,14 @@
     ['ranking', 'ランキング', 'trophy', '#arcadeRankings'],
     ['profile', 'マイページ', 'profile', '#arcadeProfile'],
   ];
+  // One entry per game in the release log. Keep original publication dates
+  // separate so updating a game never gives it a new-game badge.
+  const updates = [
+    { id: 'kyudo', date: '2026-12-27', headline: '弓道の遠的60mでオンライン対戦ができます', line: '横風を読んで、60m先の金色を狙おう。' },
+    { id: 'darts', date: '2026-12-24', headline: 'ダーツの着弾音とリプレイを更新しました', line: '赤と黒のブル。音の違いを聴き比べよう。' },
+    { id: 'sector-01', date: '2026-12-24', headline: '隔離区画01の庭園に時計塔と噴水が登場', line: '石像から目を離さず、夜の庭園を脱出しよう。' },
+    { id: 'otoshidama-gacha', date: '2026-12-22', headline: 'お年玉図鑑の完成特典が登場', line: '図鑑を完成させて、物語の続きを見よう。' },
+  ];
   const features = [
     ['bowling', '曲げて狙うストライク。残った1本は直球で。', '10番ピンは何度で倒せる？'],
     ['crystal-pop', '3つで消す。4つでボム。次の一手は？', '一手で4つ消せるかな？'],
@@ -86,6 +95,15 @@
     'otoshidama-gacha',
     'new-year-jump',
   ];
+  // Give recent releases slots 1, 3 and 5. Keep the curated games in
+  // between and remove repeats before applying any filters.
+  function mixUpdates(items, recent, key) {
+    const ids = new Set(recent.map(key));
+    const mixed = items.filter((item) => !ids.has(key(item)));
+    recent.forEach((item, i) => mixed.splice(i * 2, 0, item));
+    return mixed;
+  }
+
   const number = new Intl.NumberFormat('ja-JP');
   const compact = new Intl.NumberFormat('ja-JP', { notation: 'compact', maximumFractionDigits: 1 });
   const fine = matchMedia('(prefers-reduced-motion: no-preference)');
@@ -95,13 +113,23 @@
   window.createAsobiHome = function createAsobiHome(host) {
     const { header, brand, actions, root, games } = host;
     const registered = new Map(games.map((g) => [g.id, g]));
-    const entries = order
+    const latest = updates
+      .filter(({ id }) => registered.has(id) && !registered.get(id).dev)
+      .sort((a, b) => b.date.localeCompare(a.date))
+      .slice(0, 3);
+    const recent = new Map(latest.map((item) => [item.id, item]));
+    const entries = mixUpdates([...new Set([...order, ...registered.keys()])], [...recent.keys()], (id) => id)
       .map((k) => registered.get(k))
-      .filter(Boolean)
-      .concat(games.filter((g) => !order.includes(g.id)));
+      .filter(Boolean);
     const released = entries.filter((g) => !g.dev);
     const dev = entries.filter((g) => g.dev);
-    const picks = features.filter(([id]) => registered.has(id) && !registered.get(id).dev);
+    const picks = mixUpdates(
+      features.filter(([id]) => registered.has(id) && !registered.get(id).dev),
+      latest.slice(0, 2).map(({ id, line }) => [id, line]),
+      ([id]) => id,
+    );
+    const lead = latest[0];
+    const shortDate = (date) => Number(date.slice(5, 7)) + '/' + Number(date.slice(8));
     const sorts = { recommended: 'おすすめ順', ...host.sorts };
     const deck = document.createElement('section');
     deck.className = 'ap-deck';
@@ -161,6 +189,7 @@
       openerEl;
     let composing = false;
     deck.innerHTML = `<h1 class="ap-reader">asobiroom（アソビルーム）ゲーム一覧</h1>
+      <aside class="ap-news" aria-label="お知らせ" hidden></aside>
       <section class="ap-feature" aria-label="おすすめのゲーム" aria-roledescription="カルーセル" hidden>
         <div class="ap-banner"></div>
         <div class="ap-slider" aria-label="おすすめの切り替え">
@@ -192,6 +221,14 @@
       <div class="ap-grid" id="apGames"></div>
       <div class="ap-empty" hidden></div>
       <section class="ap-dev" hidden><h2>開発中のゲーム</h2><div class="ap-grid"></div></section>`;
+    const news = $('.ap-news');
+    if (lead) {
+      const game = registered.get(lead.id);
+      news.innerHTML = `<span>${svg('news')}お知らせ</span>
+        <time datetime="${lead.date}">${shortDate(lead.date)}</time>
+        <a href="${esc(game.href)}" data-play="${esc(game.id)}">${esc(lead.headline)}</a>
+        <a href="/updates.html">更新履歴${svg('next')}</a>`;
+    }
     const feature = $('.ap-feature'),
       banner = $('.ap-banner'),
       grid = $('#apGames');
@@ -211,7 +248,10 @@
       wrap.setAttribute('aria-hidden', 'true');
       const url = (shape) => {
         if (host.art) return host.art(g.id, shape);
-        if (shape === 'feature') return '/assets/home/play/' + g.id + '.webp?v=scene1';
+        if (shape === 'feature') {
+          if (g.id === 'kyudo' || features.some(([id]) => id === g.id)) return '/assets/home/play/' + g.id + '.webp?v=scene1';
+          shape = 'tile';
+        }
         return '/thumbs/' + g.id + '-' + shape + (shape === 'tile' ? '.webp' : '.svg') + '?v=scene1';
       };
       const img = new Image();
@@ -260,20 +300,21 @@
       const [id, line, title, anchor] = picks[slide];
       const g = registered.get(id);
       const details = host.catalogHref && host.details(g);
-      const href = details?.practice || (anchor && details?.guide && details.guide + '#' + anchor);
+      const href = title && (details?.practice || (anchor && details?.guide && details.guide + '#' + anchor));
       const tip = href
         ? `<a class="ap-topic" href="${esc(href)}">${svg('book')}<strong>${details.practice ? '練習' : '攻略'}</strong>${esc(title)}${svg('next')}</a>`
         : '';
       $('.ap-pocket-tip').innerHTML = tip;
-      const lines = g.title.split('・');
+      const lines = id === 'kyudo' ? g.title.split(' — ') : id === 'darts' ? g.title.split(' ') : g.title.split('・');
+      const separator = id === 'kyudo' ? ' — ' : id === 'darts' ? ' ' : id === 'zero-dive' ? '' : '・';
       if (id === 'zero-dive') lines.splice(0, 1, '深海', 'ゼロダイブ');
       const wordmark = lines
         .map(esc)
-        .join('<span class="ap-break">' + (id === 'zero-dive' ? '' : '・') + '</span><wbr>');
+        .join('<span class="ap-break">' + separator + '</span><wbr>');
       feature.dataset.id = id;
       banner.innerHTML = `<div class="ap-copy" aria-live="polite" aria-atomic="true">
-        <div class="ap-pickup">${svg('star')}PICK UP</div>
-        <h2 aria-label="${esc(g.title)}">${wordmark}</h2><p>${tip || line}</p>
+        <div class="ap-pickup">${svg('star')}${recent.has(id) ? '最新アップデート' : 'PICK UP'}</div>
+        <h2 aria-label="${esc(g.title)}">${wordmark}</h2><p>${tip || esc(line)}</p>
         <div class="ap-cta">${play(g)}${favorite(g)}</div></div>`;
       const art = picture(g, 'feature');
       banner.prepend(art);
@@ -296,8 +337,10 @@
       const el = document.createElement('article');
       el.className = 'ap-card';
       el.dataset.gameId = g.id;
+      const update = recent.get(g.id);
       el.innerHTML = `<div class="ap-image">
         <a class="ap-cover" href="${esc(g.href)}" data-play="${g.id}" aria-label="${esc(g.title)}を遊ぶ">
+          ${update ? `<time class="ap-updated" datetime="${update.date}">${shortDate(update.date)} 更新</time>` : ''}
           <span class="ap-hover" aria-hidden="true">${svg('play')}</span>
         </a>${favorite(g)}
       </div>
@@ -366,6 +409,7 @@
       if (!hasRecent && genre === '最近遊んだ') genre = 'すべて';
       clear.hidden = !search.value;
       if (!banner.firstElementChild && home) changeSlide(slide, false);
+      news.hidden = !home || !lead || genre !== 'すべて';
       feature.hidden = !home || !picks.length;
       if (host.spotlight) host.spotlight.hidden = !home || genre !== 'すべて';
       if (host.quickPlay) host.quickPlay.hidden = !home;

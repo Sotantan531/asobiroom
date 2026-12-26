@@ -1,9 +1,9 @@
 // In hand-local space, an arrow shaft parallel to Z projects to a disk.
 // Check the actual triangles, including nails and cuff, on both hand LODs.
 import assert from 'node:assert/strict';
-import { T, vec } from './engine.js?v=20261224r1';
-import { hands, HAYA_SLOT, OTOYA_SLOT, RIGHT_SLOT } from './hands.js?v=20261224r1';
-import { NOCK_X, NOCK_Y } from './anchor.js?v=20261224r1';
+import { T, vec } from './engine.js?v=kyudo20261227';
+import { hands, HAYA_SLOT, OTOYA_SLOT, RIGHT_SLOT } from './hands.js?v=kyudo20261227';
+import { NOCK_X, NOCK_Y } from './anchor.js?v=kyudo20261227';
 
 // Blend two absolute poses. A null pose is the settled, zero-weight hand.
 function shaftGaps(mesh, slot, a, b = a, t = 0, end = Infinity) {

@@ -1,11 +1,11 @@
-import { arrowKind, prepTime } from './yatsugae.js?v=20261224r1';
-import { entersOnline, onlineDeparture } from './footwork.js?v=20261226r1';
-import { onlineDesk } from './online-desk.js?v=20261226r1';
-import { OnlineConnection, storedSeat } from './online-net.js?v=20261226r1';
-import { onlineScene } from './online-scene.js?v=20261226r1';
-import { alignSight } from './lens.js?v=20261226r1';
-import { clamp, equipment, isEnteki, ENTEKI_AIM_LIMIT, onlineRoster, sampleDraw, moveAim } from './online-rules.js?v=20261226r1';
-import { COLLEGE_PRESETS, TEMPO } from './flight.js?v=20261224r1';
+import { arrowKind, prepTime } from './yatsugae.js?v=kyudo20261227';
+import { entersOnline, onlineDeparture } from './footwork.js?v=kyudo20261227';
+import { onlineDesk } from './online-desk.js?v=kyudo20261227';
+import { OnlineConnection, storedSeat } from './online-net.js?v=kyudo20261227';
+import { onlineScene } from './online-scene.js?v=kyudo20261227';
+import { alignSight } from './lens.js?v=kyudo20261227';
+import { clamp, equipment, isEnteki, ENTEKI_AIM_LIMIT, onlineRoster, sampleDraw, moveAim } from './online-rules.js?v=kyudo20261227';
+import { COLLEGE_PRESETS, TEMPO } from './flight.js?v=kyudo20261227';
 
 const PREF = 'asobiroom-kyudo-match-v1';
 

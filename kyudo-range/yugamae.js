@@ -1,7 +1,7 @@
 // Elapsed seconds since the shaft was seated and the glove returned to
 // the hip. Preserve the two hand contacts while the elbows open, then turn
 // the head without steering the shoulders, bow or arrow with it.
-import { smooth } from './engine.js?v=20261224r1';
+import { smooth } from './engine.js?v=kyudo20261227';
 
 export const YUGAMAE = 7.05;
 const TENOUCHI = 2.7, MONOMI = 4.95;

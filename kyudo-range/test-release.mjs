@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import { T, vec } from './engine.js?v=20261224r1';
-import { buildArchers, poseHuman } from './archers.js?v=20261224r1';
-import { shootingForm, releaseForm } from './form.js?v=20261224r1';
-import { DEFAULTS, solveRelease } from './flight.js?v=20261224r1';
-import { BRACE } from './bows.js?v=20261224r1';
-import { replayFrame } from './replay.js?v=20261224r1';
-import { hands } from './hands.js?v=20261224r1';
+import { T, vec } from './engine.js?v=kyudo20261227';
+import { buildArchers, poseHuman } from './archers.js?v=kyudo20261227';
+import { shootingForm, releaseForm } from './form.js?v=kyudo20261227';
+import { DEFAULTS, solveRelease } from './flight.js?v=kyudo20261227';
+import { BRACE } from './bows.js?v=kyudo20261227';
+import { replayFrame } from './replay.js?v=kyudo20261227';
+import { hands } from './hands.js?v=kyudo20261227';
 
 const { human: a } = buildArchers(new T.Scene(), true);
 const zero = { x: 0, y: 0 };

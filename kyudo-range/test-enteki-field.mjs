@@ -1,9 +1,9 @@
 // Headless geometry regression. The material canvases can be blank; inspect
 // the ring drawing commands and raycast against the real Three.js meshes.
 import assert from 'node:assert/strict';
-import { T, vec } from './engine.js?v=20261224r1';
-import { createRange, printTarget } from './range.js?v=20261224r1';
-import { TARGET, TARGETS, targetPoint } from './targets.js?v=20261224r1';
+import { T, vec } from './engine.js?v=kyudo20261227';
+import { createRange, printTarget } from './range.js?v=kyudo20261227';
+import { TARGET, TARGETS, targetPoint } from './targets.js?v=kyudo20261227';
 
 const bands = [];
 const recorder = {

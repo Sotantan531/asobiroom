@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
-import { cameraRig } from './lens.js?v=20261226r1';
-import { T, vec } from './engine.js?v=20261224r1';
-import { buildArchers, dress, poseOther } from './archers.js?v=20261224r1';
-import { LENGTH, NOCK_X, NOCK_Y, BRACE } from './anchor.js?v=20261224r1';
-import { COLLEGE_PRESETS, DEFAULTS, TEMPO } from './flight.js?v=20261224r1';
-import { HAYA_SLOT, OTOYA_SLOT, RIGHT_SLOT } from './hands.js?v=20261224r1';
-import { arrowKind, nockingCue, prepTime } from './yatsugae.js?v=20261224r1';
-import { shootingForm } from './form.js?v=20261224r1';
-import { poseShooter } from './shooter.js?v=20261224r1';
+import { cameraRig } from './lens.js?v=kyudo20261227';
+import { T, vec } from './engine.js?v=kyudo20261227';
+import { buildArchers, dress, poseOther } from './archers.js?v=kyudo20261227';
+import { LENGTH, NOCK_X, NOCK_Y, BRACE } from './anchor.js?v=kyudo20261227';
+import { COLLEGE_PRESETS, DEFAULTS, TEMPO } from './flight.js?v=kyudo20261227';
+import { HAYA_SLOT, OTOYA_SLOT, RIGHT_SLOT } from './hands.js?v=kyudo20261227';
+import { arrowKind, nockingCue, prepTime } from './yatsugae.js?v=kyudo20261227';
+import { shootingForm } from './form.js?v=kyudo20261227';
+import { poseShooter } from './shooter.js?v=kyudo20261227';
 
 const order = n => Array.from({length:n+1}, (_, i) => arrowKind(i,n));
 assert.deepEqual(order(4), ['haya','otoya','haya','otoya','empty']);

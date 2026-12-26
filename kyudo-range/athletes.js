@@ -1,7 +1,7 @@
 // Competition model. All traits are in [0,1] unless signed. A throw samples
 // physical offsets (m). Neither a desired result nor a score enters adjudication.
-import { bowFor, kgFor } from './bows.js?v=20261224r1';
-import { containsOffset, targetPoint } from './targets.js?v=20261224r1';
+import { bowFor, kgFor } from './bows.js?v=kyudo20261227';
+import { containsOffset, targetPoint } from './targets.js?v=kyudo20261227';
 
 const clamp = (x, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x));
 const normal = (rng) => Math.sqrt(-2 * Math.log(Math.max(rng(), 1e-12))) * Math.cos(2 * Math.PI * rng());

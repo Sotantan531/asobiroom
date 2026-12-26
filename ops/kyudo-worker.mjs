@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { PROTOCOL, WAIT_MS, matchOptions, displayName, isEnteki } from '../kyudo-range/online-rules.js?v=20261226r1';
+import { PROTOCOL, WAIT_MS, matchOptions, displayName, isEnteki } from '../kyudo-range/online-rules.js?v=kyudo20261227';
 import {
   createRoom, joinRoom, presence, publicRoom, expireRoom, forfeit, nextEvent, referee,
 } from './kyudo-referee.mjs';

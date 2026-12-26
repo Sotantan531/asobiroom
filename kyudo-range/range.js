@@ -1,12 +1,12 @@
-import { T, Batch, pigment, smooth } from './engine.js?v=20261224r1';
-import { TARGETS, TARGET, survey, bankDepth, HONZA, FAN } from './targets.js?v=20261224r1';
-import { MAX_LANES } from './competition.js?v=20261224r1';
-import { makeTarget, instances } from './mato.js?v=20261224r1';
-import { buildDojo, windPetals } from './dojo.js?v=20261224r1';
-import { buildEnteki } from './enteki-field.js?v=20261224r1';
-import { buildArena } from './arena.js?v=20261224r1';
+import { T, Batch, pigment, smooth } from './engine.js?v=kyudo20261227';
+import { TARGETS, TARGET, survey, bankDepth, HONZA, FAN } from './targets.js?v=kyudo20261227';
+import { MAX_LANES } from './competition.js?v=kyudo20261227';
+import { makeTarget, instances } from './mato.js?v=kyudo20261227';
+import { buildDojo, windPetals } from './dojo.js?v=kyudo20261227';
+import { buildEnteki } from './enteki-field.js?v=kyudo20261227';
+import { buildArena } from './arena.js?v=kyudo20261227';
 
-export { printTarget } from './mato.js?v=20261224r1';
+export { printTarget } from './mato.js?v=kyudo20261227';
 
 function stationMarks() {
   const tape = new Batch();

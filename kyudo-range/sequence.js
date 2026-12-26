@@ -1,6 +1,6 @@
 // A field owns at most one active turn. Waiting archers cannot consult queue
 // positions or the player's current phase to infer their draw.
-import { prepTime } from './yatsugae.js?v=20261224r1';
+import { prepTime } from './yatsugae.js?v=kyudo20261227';
 
 export function actionAt(turn, time) {
   if (!turn) return { phase:'waiting', age:0, progress:0 };

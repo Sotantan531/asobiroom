@@ -4,8 +4,8 @@ import {
 } from './kyudo-referee.mjs';
 import {
   matchOptions, onlineRoster, displayName, equipment, sampleDraw, REJOIN_MS, TURN_MS, WAIT_MS, HYBRID_END,
-} from '../kyudo-range/online-rules.js?v=20261226r1';
-import { TEMPO, MODELS, TARGET, flightAt, targetContains } from '../kyudo-range/flight.js?v=20261224r1';
+} from '../kyudo-range/online-rules.js?v=kyudo20261227';
+import { TEMPO, MODELS, TARGET, flightAt, targetContains } from '../kyudo-range/flight.js?v=kyudo20261227';
 const fixed = () => 0.5;
 const identities = [0, 1].map((seat) => ({ name: '射手' + seat, ticket: crypto.randomUUID(), kind: 'private' }));
 const fresh = (options) => createRoom({ code: 'KKYY2233', ...identities[0], options }, 0);

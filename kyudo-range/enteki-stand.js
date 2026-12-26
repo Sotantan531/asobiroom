@@ -1,8 +1,8 @@
 // A portable circular straw butt on a folding timber easel. The scoring
 // plane is the paper, independent of the cradle, mat and net behind it.
-import { T, Batch, TAU, surface, sequence, pigment } from './engine.js?v=20261224r1';
-import { survey, bankDepth } from './targets.js?v=20261224r1';
-import { raisedTexture } from './relief.js?v=20261224r1';
+import { T, Batch, TAU, surface, sequence, pigment } from './engine.js?v=kyudo20261227';
+import { survey, bankDepth } from './targets.js?v=kyudo20261227';
+import { raisedTexture } from './relief.js?v=kyudo20261227';
 
 const field = survey('enteki');
 const radius = 0.625;

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { athlete, condition, prepareAttempt, outcome, remember, TRAITS, randomStream } from './athletes.js?v=20261224r1';
+import { athlete, condition, prepareAttempt, outcome, remember, TRAITS, randomStream } from './athletes.js?v=kyudo20261227';
 
 function simulate(trait, count = 2500) {
   const rng = randomStream('competition-20261224');

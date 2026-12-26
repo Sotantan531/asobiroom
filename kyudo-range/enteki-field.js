@@ -1,11 +1,11 @@
 // Summer practice ground. Nothing from the short range crosses the flight
 // corridor. Only the shooting hall is shared with the school venue.
-import { T, Batch, sequence, pigment, surface, smooth, TAU } from './engine.js?v=20261224r1';
-import { noise, raisedTexture } from './relief.js?v=20261224r1';
-import { survey } from './targets.js?v=20261224r1';
-import { pavilion } from './dojo.js?v=20261224r1';
-import { horizon, orchard } from './garden.js?v=20261224r1';
-import { entekiStand } from './enteki-stand.js?v=20261224r1';
+import { T, Batch, sequence, pigment, surface, smooth, TAU } from './engine.js?v=kyudo20261227';
+import { noise, raisedTexture } from './relief.js?v=kyudo20261227';
+import { survey } from './targets.js?v=kyudo20261227';
+import { pavilion } from './dojo.js?v=kyudo20261227';
+import { horizon, orchard } from './garden.js?v=kyudo20261227';
+import { entekiStand } from './enteki-stand.js?v=kyudo20261227';
 
 const field = survey('enteki');
 const rear = -field.range - 3;

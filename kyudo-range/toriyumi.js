@@ -1,10 +1,10 @@
 // Presentation only. Local +X is forward, -Z is the archer's left.
 // The launch solution stays independent of hands and equipment in transit.
-import { T, smooth, vec } from './engine.js?v=20261224r1';
-import { bowFor } from './bows.js?v=20261224r1';
-import { UPPER, HORN, crossSection, yumiPath } from './yumi.js?v=20261224r1';
-import { LENGTH } from './anchor.js?v=20261224r1';
-import { hipX } from './footwork.js?v=20261226r1';
+import { T, smooth, vec } from './engine.js?v=kyudo20261227';
+import { bowFor } from './bows.js?v=kyudo20261227';
+import { UPPER, HORN, crossSection, yumiPath } from './yumi.js?v=kyudo20261227';
+import { LENGTH } from './anchor.js?v=kyudo20261227';
+import { hipX } from './footwork.js?v=kyudo20261227';
 
 const up = vec(0, 1, 0);
 const left = vec(0, 0, -1);

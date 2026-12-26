@@ -1,14 +1,14 @@
-import { T, clamp, vec, pigment } from './engine.js?v=20261224r1';
-import { hairstyles } from './heads.js?v=20261224r1';
-import { tailor } from './garb.js?v=20261224r1';
-import { supportingGear } from './gear.js?v=20261224r1';
+import { T, clamp, vec, pigment } from './engine.js?v=kyudo20261227';
+import { hairstyles } from './heads.js?v=kyudo20261227';
+import { tailor } from './garb.js?v=kyudo20261227';
+import { supportingGear } from './gear.js?v=kyudo20261227';
 
-import { sparePose } from './yatsugae.js?v=20261224r1';
-import { poseFromMotion } from './motion.js?v=20261224r1';
-import { bodyPose } from './stance.js?v=20261224r1';
-import { bowFor } from './bows.js?v=20261224r1';
-import { STATURE } from './anchor.js?v=20261224r1';
-export { elbow } from './stance.js?v=20261224r1';
+import { sparePose } from './yatsugae.js?v=kyudo20261227';
+import { poseFromMotion } from './motion.js?v=kyudo20261227';
+import { bodyPose } from './stance.js?v=kyudo20261227';
+import { bowFor } from './bows.js?v=kyudo20261227';
+import { STATURE } from './anchor.js?v=kyudo20261227';
+export { elbow } from './stance.js?v=kyudo20261227';
 
 function bone(parent) {
   const b = new T.Group();

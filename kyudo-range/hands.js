@@ -1,5 +1,5 @@
-import { T, Batch } from './engine.js?v=20261224r1';
-import { skin, knit, sweep } from './tailoring.js?v=20261224r1';
+import { T, Batch } from './engine.js?v=kyudo20261227';
+import { skin, knit, sweep } from './tailoring.js?v=kyudo20261227';
 
 // Shaft centres in the local frames of the two hands, in metres. Both
 // arrows pass along -Z while carried in the left hand during toriyumi.

@@ -1,9 +1,9 @@
 // Re-use the frozen launch, including its actual aim, draw, material and
 // torque. Only the presentation clock is remapped. No new shot is solved.
-import { flightAt } from './flight.js?v=20261224r1';
-import { FORWARD, LENGTH } from './gear.js?v=20261224r1';
-import { vec } from './engine.js?v=20261224r1';
-import { POWER_STROKE } from './bows.js?v=20261224r1';
+import { flightAt } from './flight.js?v=kyudo20261227';
+import { FORWARD, LENGTH } from './gear.js?v=kyudo20261227';
+import { vec } from './engine.js?v=kyudo20261227';
+import { POWER_STROKE } from './bows.js?v=kyudo20261227';
 
 const direction = vec();
 export const slowEnd = 2.72;

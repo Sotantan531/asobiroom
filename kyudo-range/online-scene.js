@@ -1,13 +1,13 @@
-import { arrowKind } from './yatsugae.js?v=20261224r1';
-import { positionOnLine } from './footwork.js?v=20261226r1';
-import { vec, smooth } from './engine.js?v=20261224r1';
-import { TARGET, TSUNOMI, COLLEGE_PRESETS, flightAt, equipmentStats } from './flight.js?v=20261224r1';
-import { dress, poseOther } from './archers.js?v=20261224r1';
-import { FORWARD, LENGTH } from './gear.js?v=20261224r1';
-import { shootingForm } from './form.js?v=20261224r1';
-import { intoDraw } from './lens.js?v=20261226r1';
-import { poseShooter } from './shooter.js?v=20261224r1';
-import { sampleDraw, isEnteki } from './online-rules.js?v=20261226r1';
+import { arrowKind } from './yatsugae.js?v=kyudo20261227';
+import { positionOnLine } from './footwork.js?v=kyudo20261227';
+import { vec, smooth } from './engine.js?v=kyudo20261227';
+import { TARGET, TSUNOMI, COLLEGE_PRESETS, flightAt, equipmentStats } from './flight.js?v=kyudo20261227';
+import { dress, poseOther } from './archers.js?v=kyudo20261227';
+import { FORWARD, LENGTH } from './gear.js?v=kyudo20261227';
+import { shootingForm } from './form.js?v=kyudo20261227';
+import { intoDraw } from './lens.js?v=kyudo20261227';
+import { poseShooter } from './shooter.js?v=kyudo20261227';
+import { sampleDraw, isEnteki } from './online-rules.js?v=kyudo20261227';
 
 function outfit(person) {
   const preset = COLLEGE_PRESETS[person.college] || { top: '#f0eee5', hakama: '#171c23', inner: '#20252b' };

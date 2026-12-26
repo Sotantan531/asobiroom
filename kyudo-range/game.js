@@ -1,5 +1,5 @@
 const playClock = globalThis.AsobiRoom?.clock ?? globalThis;
-import { T, clamp, lerp, smooth, vec } from './engine.js?v=20261224r1';
+import { T, clamp, lerp, smooth, vec } from './engine.js?v=kyudo20261227';
 import {
   DEFAULTS,
   BOWS,
@@ -25,34 +25,34 @@ import {
   chargeStep,
   shotVerdict,
   targetContains,
-} from './flight.js?v=20261224r1';
-import { buildGear, FORWARD, LENGTH } from './gear.js?v=20261224r1';
-import { buildArchers, dress, poseOther } from './archers.js?v=20261224r1';
-import { createRange, printTarget } from './range.js?v=20261224r1';
-import { sceneryCache } from './scenery-cache.js?v=20261224r1';
-import { CompatibilityRenderer } from './software.js?v=20261224r1';
-import { cameraRig, aimAngle, intoDraw, alignSight } from './lens.js?v=20261226r1';
-import { member, appearance, restoreRoster, editRoster } from './roster.js?v=20261224r1';
-import { meetBook, archiveMeet } from './records.js?v=20261224r1';
-import { athlete } from './athletes.js?v=20261224r1';
-import { MAX_LANES, POSITIONS_BY_SIZE, LANE_SPACING, selectTarget, placeRoster, distanceGroups, compareDistance, splitCutoff } from './competition.js?v=20261224r1';
-import { leagueController } from './league.js?v=20261224r1';
-import { individualEntries, chooseEntry, qualifyingBlock } from './entries.js?v=20261224r1';
-import { ENTRY_TIME, LINE_TIME, SALUTE_TIME, SET_FEET, positionOnLine, lineMotion } from './footwork.js?v=20261226r1';
-import { arrowKind, nockingCue, prepTime, readyAt } from './yatsugae.js?v=20261224r1';
-import { actionAt } from './sequence.js?v=20261224r1';
-import { meetModel, cpuTrajectory, shotContext, orderFor, score, count } from './team.js?v=20261224r1';
-import { poseShooter } from './shooter.js?v=20261224r1';
-import { replayFrame, slowEnd } from './replay.js?v=20261224r1';
-import { shootingForm, atMewari } from './form.js?v=20261224r1';
-import { soundscape } from './sound.js?v=20261224r1';
-import { makeInk } from './ink.js?v=20261224r1';
-import { stationFrame, namePlate } from './signs.js?v=20261224r1';
+} from './flight.js?v=kyudo20261227';
+import { buildGear, FORWARD, LENGTH } from './gear.js?v=kyudo20261227';
+import { buildArchers, dress, poseOther } from './archers.js?v=kyudo20261227';
+import { createRange, printTarget } from './range.js?v=kyudo20261227';
+import { sceneryCache } from './scenery-cache.js?v=kyudo20261227';
+import { CompatibilityRenderer } from './software.js?v=kyudo20261227';
+import { cameraRig, aimAngle, intoDraw, alignSight } from './lens.js?v=kyudo20261227';
+import { member, appearance, restoreRoster, editRoster } from './roster.js?v=kyudo20261227';
+import { meetBook, archiveMeet } from './records.js?v=kyudo20261227';
+import { athlete } from './athletes.js?v=kyudo20261227';
+import { MAX_LANES, POSITIONS_BY_SIZE, LANE_SPACING, selectTarget, placeRoster, distanceGroups, compareDistance, splitCutoff } from './competition.js?v=kyudo20261227';
+import { leagueController } from './league.js?v=kyudo20261227';
+import { individualEntries, chooseEntry, qualifyingBlock } from './entries.js?v=kyudo20261227';
+import { ENTRY_TIME, LINE_TIME, SALUTE_TIME, SET_FEET, positionOnLine, lineMotion } from './footwork.js?v=kyudo20261227';
+import { arrowKind, nockingCue, prepTime, readyAt } from './yatsugae.js?v=kyudo20261227';
+import { actionAt } from './sequence.js?v=kyudo20261227';
+import { meetModel, cpuTrajectory, shotContext, orderFor, score, count } from './team.js?v=kyudo20261227';
+import { poseShooter } from './shooter.js?v=kyudo20261227';
+import { replayFrame, slowEnd } from './replay.js?v=kyudo20261227';
+import { shootingForm, atMewari } from './form.js?v=kyudo20261227';
+import { soundscape } from './sound.js?v=kyudo20261227';
+import { makeInk } from './ink.js?v=kyudo20261227';
+import { stationFrame, namePlate } from './signs.js?v=kyudo20261227';
 import { disposeModel } from '../asobi-mesh.js?v=20261220';
-import { dropArrow } from './shitsu.js?v=20261224r1';
-import { startDraw, dragDraw, tickDraw, drawCue, drawForm, paceCue } from './draw-control.js?v=20261226';
-import { timeline } from './pacing.js?v=20261224r1';
-import { ENTEKI, ENTEKI_RINGS } from './enteki.js?v=20261224r1';
+import { dropArrow } from './shitsu.js?v=kyudo20261227';
+import { startDraw, dragDraw, tickDraw, drawCue, drawForm, paceCue } from './draw-control.js?v=kyudo20261227';
+import { timeline } from './pacing.js?v=kyudo20261227';
+import { ENTEKI, ENTEKI_RINGS } from './enteki.js?v=kyudo20261227';
 const $ = (id) => document.getElementById(id);
 const systemTheme = matchMedia('(prefers-color-scheme:dark)');
 function matchTheme() {
@@ -4604,7 +4604,7 @@ $('onlineOpen').onclick=async ()=>{
   $('onlineOpen').disabled=true;
   try{
     if(!online){
-      const {createOnline}=await import('./online.js?v=20261226r1');
+      const {createOnline}=await import('./online.js?v=kyudo20261227');
       online=createOnline({
         config:()=>cfg,profile:profilePlayerName,
         roster:()=>cfg.roster.map((_,i)=>({...cfg,...member(cfg,i,profilePlayerName(),true),patch:collegePatch(cfg.college)})),

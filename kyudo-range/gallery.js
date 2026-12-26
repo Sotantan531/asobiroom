@@ -1,6 +1,6 @@
 // A stepped, continuous bowl. The seated fans and their folding chairs
 // are instanced by section so the eye-level camera can cull the other side.
-import { T, Batch, TAU, pigment, sequence } from './engine.js?v=20261224r1';
+import { T, Batch, TAU, pigment, sequence } from './engine.js?v=kyudo20261227';
 
 export function hallFloor() {
   const random = sequence(610);

@@ -1,8 +1,8 @@
-import { nockingCue } from './yatsugae.js?v=20261224r1';
-import { MODELS, TARGETS, TEMPO } from './flight.js?v=20261224r1';
-import { atMewari } from './form.js?v=20261224r1';
-import { POSITIONS_BY_SIZE } from './competition.js?v=20261224r1';
-import { isEnteki, matchOptions, matchLabel, roundLabel, displayName, HYBRID_END, REJOIN_MS, TURN_MS } from './online-rules.js?v=20261226r1';
+import { nockingCue } from './yatsugae.js?v=kyudo20261227';
+import { MODELS, TARGETS, TEMPO } from './flight.js?v=kyudo20261227';
+import { atMewari } from './form.js?v=kyudo20261227';
+import { POSITIONS_BY_SIZE } from './competition.js?v=kyudo20261227';
+import { isEnteki, matchOptions, matchLabel, roundLabel, displayName, HYBRID_END, REJOIN_MS, TURN_MS } from './online-rules.js?v=kyudo20261227';
 
 const node = (tag, text, cls) => {
   const n = document.createElement(tag);

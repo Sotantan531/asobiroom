@@ -2181,3 +2181,77 @@ main > .fallback-links a { display:inline-flex; align-items:center; min-height:4
 
 .ap-other-modes { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 14px; margin-top: 16px; }
 .ap-other-modes a { display: inline-flex; min-height: 44px; align-items: center; color: var(--ap-brand); font-weight: 700; font-size: 13px; text-underline-offset: 3px; }
+
+/* Latest release and the corresponding covers share one date. */
+.ap-news {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: var(--ap-ink);
+  background: var(--ap-top);
+  border: 1px solid var(--ap-edge);
+  border-radius: 14px;
+  margin-bottom: 16px;
+  padding: 3px 18px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.ap-news > span, .ap-deck .ap-news a:last-child {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ap-brand);
+  font-size: 13px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.ap-news .ap-icon { width: 18px; height: 18px; }
+.ap-news span .ap-icon { transform: rotate(-12deg); }
+.ap-news time { font-size: 13px; color: var(--ap-faint); font-variant-numeric: tabular-nums; }
+.ap-deck .ap-news a { display: flex; align-items: center; min-height: 44px; font-weight: 700; }
+.ap-deck .ap-news a:last-child { margin-left: auto; }
+.ap-deck .ap-news a:last-child .ap-icon { width: 14px; }
+.ap-deck .ap-news a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.ap-updated {
+  position: absolute;
+  z-index: 1;
+  left: 8px;
+  top: 8px;
+  color: #fff;
+  background: #083f3fef;
+  border: 1px solid #c7f6dc54;
+  border-radius: 7px;
+  padding: 4px 8px;
+  font: 750 12px/1.25 var(--ap-font);
+  box-shadow: 0 2px 6px #00183535;
+  pointer-events: none;
+}
+.ap-feature[data-id='kyudo'] {
+  --ap-shade: #062536;
+  --ap-hue: #08605d;
+}
+.ap-feature[data-id='kyudo'] .ap-banner::before {
+  background: repeating-radial-gradient(circle at 24% 59%, transparent 0 53px, #ffdc8914 54px 55px, transparent 56px 74px);
+}
+.ap-feature[data-id='kyudo'] .ap-banner .ap-picture img { object-position: 70% 42%; }
+.ap-feature[data-id='darts'] { --ap-shade: #071331; --ap-hue: #2b4879; }
+.ap-feature[data-id='darts'] .ap-banner .ap-picture img { object-position: 55% 22%; transform: scale(1.5); transform-origin: center 8%; }
+.ap-feature[data-id='darts'] h2 { font-size: clamp(23px, 3.2vw, 46px); }
+@media (max-width: 760px) {
+  .ap-news {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 0 10px;
+    padding: 0 13px 7px;
+    margin-bottom: 12px;
+    font-size: 13px;
+  }
+  .ap-deck .ap-news a:first-of-type { grid-column: 1 / -1; grid-row: 2; min-height: 34px; }
+  .ap-news > span, .ap-news time, .ap-deck .ap-news a:last-child { font-size: 12px; }
+  .ap-deck .ap-news a:last-child { grid-column: 3; grid-row: 1; min-height: 38px; }
+  .ap-updated { font-size: 10px; left: 5px; top: 5px; padding: 3px 5px; }
+  .ap-feature[data-id='kyudo'] .ap-banner .ap-picture img { object-position: 90% 42%; }
+  .ap-feature[data-id='darts'] h2 { font-size: clamp(20px, 5.6vw, 32px); }
+  .ap-slider .ap-dots button { width: clamp(16px, 5vw, 28px); }
+  .ap-slider .ap-dots button[aria-current='true']::before { width: 14px; }
+}

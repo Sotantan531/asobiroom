@@ -1,7 +1,7 @@
 // Custom profile meshes for the jaw, cheek, ears and swept hair. Expressions
 // stay composed. The variations share the same reference for kuchiwari.
-import { T, Batch, smooth } from './engine.js?v=20261224r1';
-import { skin, knit, sweep, deform, cut } from './tailoring.js?v=20261224r1';
+import { T, Batch, smooth } from './engine.js?v=kyudo20261227';
+import { skin, knit, sweep, deform, cut } from './tailoring.js?v=kyudo20261227';
 
 export const hairstyles = ['short', 'parted', 'crop', 'bob', 'bun', 'pony'];
 

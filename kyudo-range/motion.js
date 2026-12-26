@@ -1,12 +1,12 @@
 // Resolve a previously scheduled tachi state to a pose. No archer infers a
 // turn from a neighbour, or advances its own draw while waiting off screen.
-import { vec, smooth, clamp } from './engine.js?v=20261224r1';
-import { ARROWS, TEMPO } from './flight.js?v=20261224r1';
-import { anchorAlong } from './anchor.js?v=20261224r1';
-import { launchStats } from './bows.js?v=20261224r1';
-import { toriyumi } from './toriyumi.js?v=20261224r1';
-import { prepareBow, prepTime } from './yatsugae.js?v=20261224r1';
-import { drawPath, releaseForm } from './form.js?v=20261224r1';
+import { vec, smooth, clamp } from './engine.js?v=kyudo20261227';
+import { ARROWS, TEMPO } from './flight.js?v=kyudo20261227';
+import { anchorAlong } from './anchor.js?v=kyudo20261227';
+import { launchStats } from './bows.js?v=kyudo20261227';
+import { toriyumi } from './toriyumi.js?v=kyudo20261227';
+import { prepareBow, prepTime } from './yatsugae.js?v=kyudo20261227';
+import { drawPath, releaseForm } from './form.js?v=kyudo20261227';
 
 function fromFraction(progress) {
   if (progress <= 0) return { phase: 'waiting', progress: 0 };

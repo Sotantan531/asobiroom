@@ -1,10 +1,10 @@
 // Bone space is in metres. +X faces out of the chest and -Z toward the mato.
 // Both the featured archer and each member of a tachi use this solver.
-import { T, vec, clamp, smooth, lerp } from './engine.js?v=20261224r1';
-import { RIGHT_SLOT } from './hands.js?v=20261224r1';
-import { hipX, CLOSED } from './footwork.js?v=20261226r1';
-import { DRAW } from './bows.js?v=20261224r1';
-import { MOUTH } from './anchor.js?v=20261224r1';
+import { T, vec, clamp, smooth, lerp } from './engine.js?v=kyudo20261227';
+import { RIGHT_SLOT } from './hands.js?v=kyudo20261227';
+import { hipX, CLOSED } from './footwork.js?v=kyudo20261227';
+import { DRAW } from './bows.js?v=kyudo20261227';
+import { MOUTH } from './anchor.js?v=kyudo20261227';
 
 const up = vec(0, 1, 0), to = vec(), normal = vec(), tmp = vec();
 const lPole = vec(), rPole = vec(), wrist = vec(), axis = vec();

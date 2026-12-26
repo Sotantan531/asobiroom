@@ -2,7 +2,7 @@
 // identity tokens and any persistent Asobiroom profile data.
 import {
   ARROWS, BOWS, MODELS, DEFAULTS, FEATHERS, GRIPS, THREADS, TSUNOMI, TEMPO, TARGETS, chargeStep, swayAt,
-} from './flight.js?v=20261224r1';
+} from './flight.js?v=kyudo20261227';
 
 export const PROTOCOL = 2;
 export const isEnteki = (target) => target === 'enteki' || target === 'entekiKasumi';

@@ -1,6 +1,6 @@
 // Coordinates here are physical screen gestures, not world-space fist paths.
 // The authored shooting form and the arrow both sample the same virtual age.
-import { TEMPO } from './flight.js?v=20261224r1';
+import { TEMPO } from './flight.js?v=kyudo20261227';
 
 const breaks = [0, TEMPO.uchi, TEMPO.uchi + TEMPO.daisan, TEMPO.uchi + TEMPO.hiki];
 const limit = n => Math.max(0, Math.min(1, n));

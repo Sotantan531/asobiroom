@@ -1,8 +1,8 @@
 // Units are metres, seconds, radians and kilograms. The 28 m and 60 m
 // ranges use the same equations. Display animation never feeds back into
 // the shot, including when rendering with the compatibility renderer.
-import { BOWS, MODELS, bowFor, kgFor, GRAVITY, launchStats } from './bows.js?v=20261224r1';
-import { ENTEKI, entekiPoints } from './enteki.js?v=20261224r1';
+import { BOWS, MODELS, bowFor, kgFor, GRAVITY, launchStats } from './bows.js?v=kyudo20261227';
+import { ENTEKI, entekiPoints } from './enteki.js?v=kyudo20261227';
 import {
   TARGETS,
   TARGET,
@@ -11,7 +11,7 @@ import {
   targetOffset,
   targetContains,
   survey,
-} from './targets.js?v=20261224r1';
+} from './targets.js?v=kyudo20261227';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // CORE_BEGIN — deterministic game physics, independent of rendering.
 const DEFAULTS = {

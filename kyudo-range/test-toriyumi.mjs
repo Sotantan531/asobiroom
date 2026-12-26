@@ -1,16 +1,16 @@
-import { prepTime } from './yatsugae.js?v=20261224r1';
+import { prepTime } from './yatsugae.js?v=kyudo20261227';
 // Exercise the same meshes, arrow pivots and camera transforms as the game.
 import assert from 'node:assert/strict';
-import { T, vec } from './engine.js?v=20261224r1';
-import { buildArchers, dress, poseOther } from './archers.js?v=20261224r1';
-import { MODELS } from './bows.js?v=20261224r1';
-import { COLLEGE_PRESETS, DEFAULTS } from './flight.js?v=20261224r1';
-import { LENGTH } from './anchor.js?v=20261224r1';
-import { UPPER, LOWER, HORN, crossSection, yumiPath } from './yumi.js?v=20261224r1';
-import { positionOnLine, ENTRY_TIME, LINE_TIME } from './footwork.js?v=20261226r1';
-import { cameraRig } from './lens.js?v=20261226r1';
-import { shootingForm } from './form.js?v=20261224r1';
-import { poseShooter } from './shooter.js?v=20261224r1';
+import { T, vec } from './engine.js?v=kyudo20261227';
+import { buildArchers, dress, poseOther } from './archers.js?v=kyudo20261227';
+import { MODELS } from './bows.js?v=kyudo20261227';
+import { COLLEGE_PRESETS, DEFAULTS } from './flight.js?v=kyudo20261227';
+import { LENGTH } from './anchor.js?v=kyudo20261227';
+import { UPPER, LOWER, HORN, crossSection, yumiPath } from './yumi.js?v=kyudo20261227';
+import { positionOnLine, ENTRY_TIME, LINE_TIME } from './footwork.js?v=kyudo20261227';
+import { cameraRig } from './lens.js?v=kyudo20261227';
+import { shootingForm } from './form.js?v=kyudo20261227';
+import { poseShooter } from './shooter.js?v=kyudo20261227';
 
 const { human, lineup: [a] } = buildArchers(new T.Scene(), true, 1, 1);
 const x = 4.38, floor = 0.16, zero = { x: 0, y: 0 };

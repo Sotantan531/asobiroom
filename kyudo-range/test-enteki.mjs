@@ -1,14 +1,14 @@
 // Run with Node. Verify release geometry, line cutters and both 60 m
 // events on the same trajectories used by the game and replay.
 import assert from 'node:assert/strict';
-import { anchorAt } from './anchor.js?v=20261224r1';
-import { GRAVITY } from './bows.js?v=20261224r1';
-import { ENTEKI, entekiPoints } from './enteki.js?v=20261224r1';
+import { anchorAt } from './anchor.js?v=kyudo20261227';
+import { GRAVITY } from './bows.js?v=kyudo20261227';
+import { ENTEKI, entekiPoints } from './enteki.js?v=kyudo20261227';
 import {
   ARROWS, DEFAULTS, MODELS, STAGES, TARGET, TARGETS, flightAt,
   solveForOffset, solveRelease, solveShot, shotVerdict, targetContains,
-} from './flight.js?v=20261224r1';
-import { matchOptions, equipment } from './online-rules.js?v=20261226r1';
+} from './flight.js?v=kyudo20261227';
+import { matchOptions, equipment } from './online-rules.js?v=kyudo20261227';
 
 const zero = { x: 0, y: 0 };
 const neutral = () => 0.5;

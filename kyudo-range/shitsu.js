@@ -1,8 +1,8 @@
 // Hazukobore: the nock slips and the arrow falls on the shooting floor.
 // This is not an early release. No projectile, recoil, yugaeri or hit test.
-import { vec, smooth } from './engine.js?v=20261224r1';
-import { LENGTH, POWER_STROKE } from './anchor.js?v=20261224r1';
-import { toriyumi, carryRotation } from './toriyumi.js?v=20261224r1';
+import { vec, smooth } from './engine.js?v=kyudo20261227';
+import { LENGTH, POWER_STROKE } from './anchor.js?v=kyudo20261227';
+import { toriyumi, carryRotation } from './toriyumi.js?v=kyudo20261227';
 
 const forward = vec(0,0,-1);
 export const lowering = t => smooth((t - 0.26) / 1.29);

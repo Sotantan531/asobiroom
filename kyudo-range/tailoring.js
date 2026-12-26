@@ -1,6 +1,6 @@
 // Mesh patterns in metres. A row of a woven surface may include a fourth
 // component for occlusion in the folds, applied before the team's dye.
-import { T, TAU, vec, lerp } from './engine.js?v=20261224r1';
+import { T, TAU, vec, lerp } from './engine.js?v=kyudo20261227';
 
 export const skin = 0xe7af8c;
 

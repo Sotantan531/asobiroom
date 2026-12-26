@@ -22,10 +22,10 @@ import {
   shotVerdict,
   swayAt,
   targetContains,
-} from './flight.js?v=20261224r1';
-import { GRAVITY, POWER_STROKE, drawLoad } from './bows.js?v=20261224r1';
-import { TILT, KASUMI } from './targets.js?v=20261224r1';
-import { STEP, timeline } from './pacing.js?v=20261224r1';
+} from './flight.js?v=kyudo20261227';
+import { GRAVITY, POWER_STROKE, drawLoad } from './bows.js?v=kyudo20261227';
+import { TILT, KASUMI } from './targets.js?v=kyudo20261227';
+import { STEP, timeline } from './pacing.js?v=kyudo20261227';
 
 function close(a, b, tol = 1e-9) {
   assert.ok(Math.abs(a - b) < tol, `${a} ≠ ${b}`);

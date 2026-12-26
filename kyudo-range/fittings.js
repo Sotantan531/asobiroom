@@ -1,7 +1,7 @@
 // Built in metres. Timberwork and equipment stay outside the approach from
 // honza to the shooting line. The rear wall faces -Z, towards the targets.
-import { T, Batch, pigment, sequence, surface, smooth } from './engine.js?v=20261224r1';
-import { noise, raisedTexture } from './relief.js?v=20261224r1';
+import { T, Batch, pigment, sequence, surface, smooth } from './engine.js?v=kyudo20261227';
+import { noise, raisedTexture } from './relief.js?v=kyudo20261227';
 
 export function cypressDeck(autumn, soft) {
   const w = soft ? 1024 : 1536,

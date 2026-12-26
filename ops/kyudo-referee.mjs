@@ -3,9 +3,9 @@
 import {
   PROTOCOL, TURN_MS, REJOIN_MS, WAIT_MS, REVIEW_MS, HYBRID_END, SERVER_MIND,
   matchOptions, onlineRoster, eventTarget, lineAt, equipment, sampleDraw, moveAim, isEnteki,
-} from '../kyudo-range/online-rules.js?v=20261226r1';
-import { TEMPO, TARGET, STAGES, solveRelease, shotVerdict } from '../kyudo-range/flight.js?v=20261224r1';
-import { anchorAt, drawAlong } from '../kyudo-range/anchor.js?v=20261224r1';
+} from '../kyudo-range/online-rules.js?v=kyudo20261227';
+import { TEMPO, TARGET, STAGES, solveRelease, shotVerdict } from '../kyudo-range/flight.js?v=kyudo20261227';
+import { anchorAt, drawAlong } from '../kyudo-range/anchor.js?v=kyudo20261227';
 
 export const RESULT_TTL = 120_000;
 const random = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;

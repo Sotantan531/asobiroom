@@ -1,11 +1,11 @@
 // One hand (hito-te) belongs to one archer. Neither the team's accumulated
 // shot count nor an adjacent archer can determine which shaft is in hand.
-import { T, vec, smooth, lerp } from './engine.js?v=20261224r1';
-import { LENGTH, NOCK_X, NOCK_Y, BRACE, POWER_STROKE } from './anchor.js?v=20261224r1';
-import { TEMPO } from './flight.js?v=20261224r1';
-import { toriyumi, carryRotation } from './toriyumi.js?v=20261224r1';
-import { HAYA_SLOT, OTOYA_SLOT, RIGHT_SLOT } from './hands.js?v=20261224r1';
-import { YUGAMAE, readyCue, yugamae } from './yugamae.js?v=20261224r1';
+import { T, vec, smooth, lerp } from './engine.js?v=kyudo20261227';
+import { LENGTH, NOCK_X, NOCK_Y, BRACE, POWER_STROKE } from './anchor.js?v=kyudo20261227';
+import { TEMPO } from './flight.js?v=kyudo20261227';
+import { toriyumi, carryRotation } from './toriyumi.js?v=kyudo20261227';
+import { HAYA_SLOT, OTOYA_SLOT, RIGHT_SLOT } from './hands.js?v=kyudo20261227';
+import { YUGAMAE, readyCue, yugamae } from './yugamae.js?v=kyudo20261227';
 
 export function arrowKind(row, goal) {
   if (row >= goal) return 'empty';

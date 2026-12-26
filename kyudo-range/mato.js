@@ -1,7 +1,7 @@
-import { T, Batch, TAU, pigment, sequence } from './engine.js?v=20261224r1';
-import { TARGETS, KASUMI, FAN, FRAME_DEPTH, FRAME_WALL } from './targets.js?v=20261224r1';
+import { T, Batch, TAU, pigment, sequence } from './engine.js?v=kyudo20261227';
+import { TARGETS, KASUMI, FAN, FRAME_DEPTH, FRAME_WALL } from './targets.js?v=kyudo20261227';
 
-import { MAX_LANES } from './competition.js?v=20261224r1';
+import { MAX_LANES } from './competition.js?v=kyudo20261227';
 
 const paperInk = '#121620';
 const paperGround = '#fffdf2';
