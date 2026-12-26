@@ -1,3 +1,4 @@
+import { prepTime } from './yatsugae.js?v=20261224r1';
 // Run with Node. Exercise the same SI-unit solver and actor hierarchy as
 // practice, spectator mode and the online referee. No image snapshots.
 import assert from 'node:assert/strict';
@@ -96,7 +97,7 @@ for (const gender of ['male','female']) for (const style of ['shomen','shamen'])
     assert.equal(actor.sleeves[0].visible, gender === 'female');
     actor.releasedAt = 0;
     let time = 0, feet, last;
-    for (const [phase, span] of [['waiting',0.05], ['prep',TEMPO.prep], ['uchi',TEMPO.uchi],
+    for (const [phase, span] of [['waiting',0.05], ['prep',prepTime('single')], ['uchi',TEMPO.uchi],
       ['hiki',TEMPO.hiki], ['kai',0.4], ['zanshin',0.94], ['lower',0.74], ['done',0.05]]) {
       const n = Math.ceil(span * 120);
       for (let i = 0; i <= n; i++) {

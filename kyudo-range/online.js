@@ -1,9 +1,10 @@
+import { arrowKind, prepTime } from './yatsugae.js?v=20261224r1';
 import { entersOnline, onlineDeparture } from './footwork.js?v=20261224r1';
 import { onlineDesk } from './online-desk.js?v=20261224r1';
 import { OnlineConnection, storedSeat } from './online-net.js?v=20261224r1';
 import { onlineScene } from './online-scene.js?v=20261224r1';
 import { clamp, equipment, onlineRoster, sampleDraw, moveAim } from './online-rules.js?v=20261224r1';
-import { TEMPO, COLLEGE_PRESETS } from './flight.js?v=20261224r1';
+import { COLLEGE_PRESETS } from './flight.js?v=20261224r1';
 
 const PREF = 'asobiroom-kyudo-match-v1';
 
@@ -172,9 +173,15 @@ export function createOnline({ config, roster, profile, world, onOpen, onClose }
     desk.scores(room, true);
   }
 
+  function preparation(turn) {
+    const round = room.round.kind === turn.kind && room.round.no === turn.no ? room.round : room.history.at(-1);
+    const kind = arrowKind(turn.arrow - 1, round.arrows);
+    const feet = entersOnline(room, turn) ? 1.3 : 0;
+    return { kind, feet, duration: feet + prepTime(kind) };
+  }
   function canShoot() {
     return playing && net.ready && !sending && !overlay && !document.querySelector('dialog[open]') &&
-      ownTurn && net.now() >= ownTurn.at + TEMPO.prep * 1000 && net.now() < room.expires;
+      ownTurn && (ownTurn.began != null || net.now() >= ownTurn.at + preparation(ownTurn).duration * 1000) && net.now() < room.expires;
   }
   function cancel() {
     const id = held?.id;
@@ -295,12 +302,16 @@ export function createOnline({ config, roster, profile, world, onOpen, onClose }
       const arrived = since >= last.shot.contactTime;
       draw = { ...last.verdict, last, phase: arrived ? 'aftermath' : 'flight', age: arrived ? since - last.shot.contactTime : since };
     } else draw = sampleDraw(turn, cfg, now);
-    if (draw.phase === 'prep' && entersOnline(room, turn)) {
-      // The server's preparation clock is fixed. Complete ashibumi with
-      // the bow still lowered, then use the remaining time for nocking.
-      const feet = 0.72;
-      if (draw.age < feet) draw.opening = draw.age / feet;
-      draw.formAge = Math.max(0, draw.age - feet) * TEMPO.prep / (TEMPO.prep - feet);
+    const { kind, feet, duration } = preparation(turn);
+    draw.kind = kind;
+    // Both clients can reconstruct the handoff from an existing turn
+    // stamp, including a reconnect. Respect a draw already in progress.
+    if (!last && turn.began == null && draw.t < duration) {
+      draw.phase = 'prep';
+      draw.age = draw.t;
+      draw.duration = duration;
+      if (draw.t < feet) draw.opening = draw.t / feet;
+      draw.formAge = Math.max(0, draw.t - feet);
     }
     if (draw.charge >= 99.5 && previousFrame?.charge < 99.5 && !last) world().audio.full();
     previousFrame = draw;

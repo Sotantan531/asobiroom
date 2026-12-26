@@ -39,6 +39,7 @@ import { MAX_LANES, POSITIONS_BY_SIZE, LANE_SPACING, selectTarget, placeRoster, 
 import { leagueController } from './league.js?v=20261224r1';
 import { individualEntries, chooseEntry, qualifyingBlock } from './entries.js?v=20261224r1';
 import { ENTRY_TIME, LINE_TIME, SALUTE_TIME, SET_FEET, positionOnLine, lineMotion } from './footwork.js?v=20261224r1';
+import { arrowKind, nockingCue, prepTime } from './yatsugae.js?v=20261224r1';
 import { actionAt } from './sequence.js?v=20261224r1';
 import { meetModel, cpuTrajectory, shotContext, orderFor, score, count } from './team.js?v=20261224r1';
 import { poseShooter } from './shooter.js?v=20261224r1';
@@ -630,12 +631,15 @@ function drawPose(human, x, height, replay) {
       ? shootingForm(equipment(), 'kai', 0, x, height, { x: 0, y: 0 }, { x: 0, y: 0 }, 0, 100)
       : liveForm().form;
   archer.position.set(x, height, 0);
+  const kind = atHome ? 'single' : match.kind;
   const { nock, dir } = poseShooter({
+    kind,
     human, gear, pose, phase: state, age: stateAge, clock, blend: firstBlend,
     flight: after ? flight : null, quiet: reduced, ...replay,
   });
   if (!after && ['menu', 'prep', 'breathe', 'uchi', 'hiki', 'kai'].includes(state)) {
     activeArrow = arrowPool[shotIndex % arrowPool.length];
+    activeArrow.otoya = kind === 'otoya';
     activeArrow.visible = true;
     activeArrow.position.copy(nock);
     activeArrow.quaternion.setFromUnitVectors(FORWARD, dir);
@@ -645,8 +649,9 @@ function preparation(lane,field,id) {
   const turn=actions.get(field);
   if(turn?.lane===lane) return actionAt(turn,clock);
   const move = lineMotion(match, clock, id);
-  if (move) return move;
-  return { phase: 'waiting', hasArrow: !match?.finishedShooting.has(field * MAX_LANES + lane) };
+  const row = match?.laneShots.get(field * MAX_LANES + lane) || 0;
+  const kind = arrowKind(row, match?.goal || 1);
+  return { ...(move || { phase: 'waiting' }), kind };
 }
 function laneVisible(lane, field) {
   if (lane >= cfg.lanes) return false;
@@ -694,6 +699,7 @@ function pose(dt) {
     ? replayFrame(flight, clock - replayStarted, gear.replayArrow) : null;
   if (!replay && replayStarted != null) setReplay(false);
   if (active) drawPose(actors.human, x, height, replay);
+  else gear.spareArrow.visible = false;
   if (state === 'aftermath' && flight?.rest) {
     // Flex around the contact. If this was a fan, the paper and the shaft
     // follow the same pivot throughout the fall and recovery.
@@ -710,6 +716,9 @@ function pose(dt) {
     }
     plant(flight.arrow, tip, flex.normalize());
   }
+  // The frontal close-up looks straight down the line. A neighbour's
+  // feathers and feet would otherwise overlap the featured archer.
+  const closeUp = state === 'prep' && !board;
   for (const o of lineup) {
     const { lane, field } = o;
     o.g.visible =
@@ -717,6 +726,7 @@ function pose(dt) {
       !behind &&
       firstBlend < 0.83 &&
       fieldActive(field) && laneVisible(lane,field) &&
+      !closeUp &&
       !(active && field === playerField() && lane === activeLane);
     if (!o.g.visible) continue;
     if (finals) {
@@ -747,6 +757,7 @@ function pose(dt) {
     state,
     age: stateAge,
     replay,
+    nocking: closeUp ? { kind: match.kind, t: stateAge } : null,
     procession: state === 'process' && lineMotion(match, clock, session.activeId),
     x,
     height,
@@ -1074,6 +1085,7 @@ function enqueueNPC(person,lane,field,row,side,ctx,done) {
 }
 function beginNPC(n) {
   n.since=clock;
+  n.kind=arrowKind(n.row,match.goal);
   n.speed=spectator.skipping?50:spectator.active?1:cfg.cpuTempo;
   n.sample=session.model.sample(n.person,n.ctx,targetType());
   n.equipment={...cfg,...n.person,target:targetType()};
@@ -1090,8 +1102,9 @@ function updateNPC(dt) {
     }
     if(actionAt(n,clock).phase!=='flight')continue;
     n.releasedAt=clock;
-    if (n.row + 1 >= match.goal) match.finishedShooting.add(n.field * MAX_LANES + n.lane);
+    match.laneShots.set(n.field * MAX_LANES + n.lane, n.row + 1);
     n.arrow=npcPool[npcPoolIndex++%npcPool.length];
+    n.arrow.otoya=n.kind==='otoya';
     n.arrow.visible=true;
     n.age=0;
     npcFlights.push(n);
@@ -1244,7 +1257,7 @@ function prepareMatch(phase, goal, extra = {}) {
     phase,
     goal,
     cursor: 0,
-    finishedShooting: new Set(),
+    laneShots: new Map(),
     hits: Array(cfg.lanes).fill(0),
     fired: Array(cfg.lanes).fill(0),
     rivalRows: 0,
@@ -1465,6 +1478,7 @@ function prepShot() {
   syncImpactStand();
   renderImpactHistory();
   preparePanel(playerField(), activeLane, shotRow() % 4);
+  match.kind = arrowKind(shotRow(), match.goal);
   state = 'prep';
   stateAge = 0;
   kai = 0;
@@ -1545,7 +1559,7 @@ function release() {
       (early ? 0.16 : 1),
     snap: 0.19 - (0.09 * charge) / 100,
   };
-  if (shotRow() + 1 >= match.goal) match.finishedShooting.add(playerField() * MAX_LANES + activeLane);
+  match.laneShots.set(playerField() * MAX_LANES + activeLane, shotRow() + 1);
   state = 'flight';
   stateAge = 0;
   firstBlend = Math.min(firstBlend, 1);
@@ -1872,7 +1886,7 @@ function clearStand(){
 // retain shooters in the same slot while the rest clear the line.
 function enterLine(holding) {
   match.entered = clock;
-  match.finishedShooting.clear();
+  match.laneShots.clear();
   match.departing = null;
   match.holding = holding;
   match.staying = null;
@@ -2785,7 +2799,7 @@ function renderHUD() {
     return;
   }
   const first = state === 'hiki' && stateAge < TEMPO.daisan,
-    second = state === 'prep' && stateAge >= TEMPO.prep / 2;
+    prep = state === 'prep' && nockingCue(match.kind, stateAge);
   const move = state === 'process' && lineMotion(match, clock, session.activeId);
   const opening = move?.phase === 'enter' && move.step > 0;
   const mewari=state==='hiki' && activePerson().style==='shamen' && atMewari(stateAge);
@@ -2793,12 +2807,10 @@ function renderHUD() {
     ? activePerson().style === 'shamen'
       ? ['引分け', 'HIKIWAKE', '斜めに構えた弓を開く。']
       : ['大三', 'DAISAN', '弓手を的へ、馬手肘を張る。']
-    : second
-      ? ['弓構え', 'YUGAMAE', '取り懸け、手の内を整えて物見を定める。']
-      : PHASE_INFO[opening ? 'feet' : move?.approach ? 'salute' : move?.phase || state] || PHASE_INFO.prep;
+    : prep || PHASE_INFO[opening ? 'feet' : move?.approach ? 'salute' : move?.phase || state] || PHASE_INFO.prep;
   const index = opening ? 0 :
     state === 'prep'
-      ? second ? 2 : 1
+      ? prep[1] === 'YUGAMAE' ? 2 : 1
       : { breathe: 2, uchi: 3, hiki: 4, kai: 5, flight: 6, aftermath: 7, review: 7 }[state];
   const slow = replayStarted != null && clock - replayStarted < slowEnd;
   if (slow) showStep(6, PHASE_INFO.flight);
@@ -3228,7 +3240,7 @@ function stepMatch(dt) {
   updateTargets(dt);
   updateNPC(dt);
   if (state === 'process') processTurns(dt);
-  else if (state === 'prep' && stateAge + 1e-9 >= TEMPO.prep) {
+  else if (state === 'prep' && stateAge + 1e-9 >= prepTime(match.kind)) {
     state = 'breathe';
     stateAge = 0;
   } else if (state === 'uchi' || state === 'hiki') {

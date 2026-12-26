@@ -1,3 +1,4 @@
+import { arrowKind, prepTime } from './yatsugae.js?v=20261224r1';
 // The actual Three.js body and bow, sampled in world space with the lane
 // offsets applied. Run with node kyudo-range/test-footwork.mjs.
 import assert from 'node:assert/strict';
@@ -85,17 +86,18 @@ for (const [height,build,gender] of [[1.52,0.88,'female'],[1.68,1,'male'],[1.93,
   for (let arrow=0; arrow<4; arrow++) {
     for (const phase of ['waiting','prep','breathe','uchi','hiki','kai','zanshin','lower','done']) {
       for (let i=0;i<=12;i++) {
-        const age = i/12 * (TEMPO[phase] || 1), clock = start+ENTRY_TIME+arrow*20+age;
+        const kind = arrowKind(arrow,4);
+        const age = i/12 * (phase==='prep' ? prepTime(kind) : TEMPO[phase] || 1), clock = start+ENTRY_TIME+arrow*20+age;
         const since = phase==='lower' ? 0.94+age : phase==='zanshin' ? age : undefined;
         assert.equal(lineMotion(match,clock,0),null);
         positionOnLine(actor,null,lane,floor);
-        poseOther(actor,clock,{phase,age,since,progress:i/12});
+        poseOther(actor,clock,{phase,kind,age,since,progress:i/12});
         verify(actor);
         if (height===1.68 && ['prep','breathe','uchi','hiki','kai'].includes(phase)) {
           human.g.position.set(lane,floor,0);
           const zero = {x:0,y:0};
           const pose = shootingForm(DEFAULTS,phase,age,lane,floor,zero,zero,0,100);
-          poseShooter({human,gear,pose,phase,age,clock,blend:0});
+          poseShooter({human,gear,pose,phase,kind,age,clock,blend:0});
           verify(human);
         }
       }

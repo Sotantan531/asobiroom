@@ -1,3 +1,4 @@
+import { nockingCue } from './yatsugae.js?v=20261224r1';
 import { MODELS, TARGETS, TEMPO } from './flight.js?v=20261224r1';
 import { atMewari } from './form.js?v=20261224r1';
 import { POSITIONS_BY_SIZE } from './competition.js?v=20261224r1';
@@ -329,10 +330,11 @@ export function onlineDesk(actions) {
     set(h.notice, note);
     let label = '', hint = '', action = '', progress = 0;
     if (phase === 'prep') {
-      label = frame.opening != null ? '足踏み' : age < 1.05 ? '胴造り' : '弓構え';
+      const cue = nockingCue(frame.kind, frame.formAge);
+      label = frame.opening != null ? '足踏み' : cue[0];
       action = '準備';
-      progress = age / TEMPO.prep;
-      hint = '呼吸を整える';
+      progress = age / frame.duration;
+      hint = frame.opening != null ? '左右の足を開く' : cue[2];
     } else if (phase === 'breathe') {
       label = '弓構え';
       action = '引く';

@@ -4,7 +4,8 @@ import { vec, smooth, clamp } from './engine.js?v=20261224r1';
 import { ARROWS, TEMPO } from './flight.js?v=20261224r1';
 import { anchorAlong } from './anchor.js?v=20261224r1';
 import { launchStats } from './bows.js?v=20261224r1';
-import { toriyumi, prepareBow } from './toriyumi.js?v=20261224r1';
+import { toriyumi } from './toriyumi.js?v=20261224r1';
+import { prepareBow, prepTime } from './yatsugae.js?v=20261224r1';
 import { drawPath, releaseForm } from './form.js?v=20261224r1';
 
 function fromFraction(progress) {
@@ -26,10 +27,10 @@ export function poseFromMotion(actor, t, state) {
   }
   const { phase = 'waiting', direction, sway } = motion || {};
   if (['waiting', 'enter', 'exit', 'done'].includes(phase)) {
-    const arrow = phase === 'enter' || (phase === 'waiting' && motion?.hasArrow !== false);
+    const arrow = (phase === 'enter' || phase === 'waiting') && motion?.kind !== 'empty' && motion?.hasArrow !== false;
     return { ...toriyumi(actor), motion: { ...motion, carry: 1 }, step: motion?.step ?? 1, arrow };
   }
-  const span = TEMPO[phase] || 1;
+  const span = phase === 'prep' ? prepTime(motion.kind) : TEMPO[phase] || 1;
   const progress = clamp(motion?.progress ?? (motion?.age || 0) / span, 0, 1);
   const age = motion?.progress == null ? motion?.age || 0 : progress * span;
   const after = ['flight', 'aftermath', 'zanshin', 'lower', 'review'].includes(phase);
@@ -54,8 +55,8 @@ export function poseFromMotion(actor, t, state) {
     return { ...p, lower, arrow: false, step: 1, turn: 1, motion: { ...motion, since, carry: lower } };
   }
   if (phase === 'prep') {
-    const p = prepareBow(actor, pose, progress);
-    return { ...p, arrow: true, lower: 0, step: 1, motion: { ...motion, carry: p.carry } };
+    const p = prepareBow(actor, pose, motion.kind, age);
+    return { ...p, arrow: true, lower: 0, step: 1, motion: { ...motion, ...p.hands } };
   }
   return {
     ...pose, arrow: true, lower: 0, turn: 1, step: 1, motion,

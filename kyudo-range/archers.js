@@ -3,6 +3,7 @@ import { hairstyles } from './heads.js?v=20261224r1';
 import { tailor } from './garb.js?v=20261224r1';
 import { supportingGear } from './gear.js?v=20261224r1';
 
+import { sparePose } from './yatsugae.js?v=20261224r1';
 import { poseFromMotion } from './motion.js?v=20261224r1';
 import { bodyPose } from './stance.js?v=20261224r1';
 import { bowFor } from './bows.js?v=20261224r1';
@@ -144,6 +145,7 @@ function actor(bind, human = false) {
     right = bind('drawHand', g);
   const yumi = human ? bone(g) : bind('yumi-shiranagi', g, 'yumi');
   const shaft = human ? null : bind('shaft', g);
+  const spare = human ? null : bind('otoya', g);
   return {
     g,
     body,
@@ -170,6 +172,7 @@ function actor(bind, human = false) {
     right,
     yumi,
     shaft,
+    spare,
     scale: 1,
     build: 1,
     female: false,
@@ -241,6 +244,7 @@ export function poseOther(a, t, state) {
   a.handR.copy(p.palm);
   a.shaft.visible = p.arrow;
   if (p.arrow) {
+    a.shaft.userData.change(p.motion.kind === 'otoya' ? 'otoya' : 'shaft');
     a.shaft.position.copy(p.nock);
     a.shaft.quaternion.setFromUnitVectors(forward, p.dir);
   }
@@ -251,6 +255,12 @@ export function poseOther(a, t, state) {
   if (i > 0) weights[i - 1] = 1 - (d - i);
   if (i < weights.length) weights[i] = d - i;
   bodyPose(a, t + a.lane * 0.45, p.turn, p.step, p.bodyStretch, p.lower, false, p.motion);
+  const spare = sparePose(a, p.motion, p.lower);
+  a.spare.visible = !!spare;
+  if (spare) {
+    a.spare.position.copy(spare.nock);
+    a.spare.quaternion.setFromUnitVectors(forward, spare.dir);
+  }
 }
 const forward = vec(0, 0, -1);
 

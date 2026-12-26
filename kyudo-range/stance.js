@@ -1,6 +1,7 @@
 // Bone space is in metres. +X faces out of the chest and -Z toward the mato.
 // Both the featured archer and each member of a tachi use this solver.
 import { T, vec, clamp, smooth, lerp } from './engine.js?v=20261224r1';
+import { RIGHT_SLOT } from './hands.js?v=20261224r1';
 import { hipX, CLOSED } from './footwork.js?v=20261224r1';
 import { DRAW } from './bows.js?v=20261224r1';
 import { MOUTH } from './anchor.js?v=20261224r1';
@@ -94,6 +95,7 @@ export function bodyPose(a, time, turn, step, stretch, lower, hidden, motion) {
   if (incline) inclineAt(a.body.position, hip, waist, incline);
   footwork(a, hip, step, motion);
   a.pants.morphTargetInfluences[0] = a.patch.morphTargetInfluences[0] = a.patchRim.morphTargetInfluences[0] = 1 - step;
+  a.left.morphTargetInfluences[0] = motion?.slots || 0;
   a.right.morphTargetInfluences[0] = open * (1 - 0.27 * follow);
 
   // Two-step ashibumi. Sight the target as the left foot opens, then
@@ -112,7 +114,7 @@ export function bodyPose(a, time, turn, step, stretch, lower, hidden, motion) {
   a.head.rotation.y = -lerp(lerp(1.52, Math.PI / 2, carry), 0.14, look);
   // A small nod represents part of the downward gaze through the nose.
   const restPitch = Math.atan2(a.head.position.y, 4) * 0.36;
-  a.head.rotation.x = -lerp(lerp(0.133, restPitch, carry), 0.01, look) - 0.42 * down + incline;
+  a.head.rotation.x = -lerp(lerp(0.133, restPitch, carry), 0.01, look) - 0.42 * down - 0.27 * (motion?.glance || 0) + incline;
   if (incline) inclineAt(a.head.position, hip, waist, incline);
   a.head.visible = !hidden;
   a.tie.rotation.x = -0.08 + Math.sin(time * 3.5) * 0.029;
@@ -148,20 +150,27 @@ export function bodyPose(a, time, turn, step, stretch, lower, hidden, motion) {
   // unfolds. The pole must support the elbow as it turns past the shoulder.
   const sweep = Math.sin(Math.PI * follow) * draw;
   rPole.set(0.163 - 0.36 * draw - 0.72 * follow, -0.69 + 0.78 * draw + 0.22 * sweep, 1 - 0.19 * follow);
-  rPole.lerp(rightRest, carry);
+  rPole.lerp(rightRest, motion?.rightCarry ?? carry);
+  // Let the wrist flex under the plate, keeping the cuff behind both shafts.
+  const taking = motion?.supinate || 0;
+  rPole.x -= 0.52 * taking;
   elbow(a.shoulderR, a.elbowR, a.handR, rPole, 0.271 * reach, 0.344 * reach);
   axis.subVectors(a.elbowR, a.handR).normalize();
-  const yaw = Math.atan2(axis.x, axis.z);
-  const pitch = -Math.asin(clamp(axis.y, -1, 1));
+  const yaw = Math.atan2(axis.x, axis.z) - 0.54 * taking;
+  const pitch = -Math.asin(clamp(axis.y, -1, 1)) + 0.33 * taking;
   // Let the glove unwind about the forearm without breaking the wrist.
-  turnWrist.setFromEuler(tmpEuler.set(pitch, yaw, -0.34 * follow, 'YXZ')).multiply(cuffOrientation);
+  const roll = -0.34 * follow - Math.PI * 0.5 * taking;
+  turnWrist.setFromEuler(tmpEuler.set(pitch, yaw, roll, 'YXZ')).multiply(cuffOrientation);
   a.right.quaternion.copy(turnWrist);
-  tmp.copy(wristLocal).applyQuaternion(a.right.quaternion).add(a.handR);
+  a.right.position.copy(a.handR);
+  // The grip reference moves from the string groove to the gap between
+  // the ring and little fingers as the glove turns palm upwards.
+  if (motion?.pin) a.right.position.addScaledVector(tmp.fromArray(RIGHT_SLOT).applyQuaternion(turnWrist), -motion.pin);
+  tmp.copy(wristLocal).applyQuaternion(a.right.quaternion).add(a.right.position);
   hinge(a.segments[2], a.shoulderR, a.elbowR, width);
   hinge(a.segments[3], a.elbowR, tmp, width);
   settleSleeve(a);
   a.left.position.copy(a.handL);
-  a.right.position.copy(a.handR);
   a.right.visible = !hidden;
   a.segments[2].visible = a.segments[3].visible = !hidden;
 }

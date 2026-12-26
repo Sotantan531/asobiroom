@@ -1,4 +1,5 @@
 import { clamp, smooth, vec, lerp } from './engine.js?v=20261224r1';
+import { prepTime } from './yatsugae.js?v=20261224r1';
 import { flightAt, TEMPO, TARGET } from './flight.js?v=20261224r1';
 import { MOUTH, anchorAlong } from './anchor.js?v=20261224r1';
 import { CENTRE_HEIGHT, RANGE } from './targets.js?v=20261224r1';
@@ -110,6 +111,19 @@ export function cameraRig(camera) {
       fov = angle(Math.max(1.38, 2.15 / aspect), distance);
       cy = narrow ? 0.48 : 0.45;
       key = 'release-replay';
+    } else if (r.nocking) {
+      // The chest-facing camera shows the two shafts above one another
+      // and the palm turning over. Stay inside the next archer's lane.
+      const { t, kind } = r.nocking;
+      const close = quiet ? 0.65 : smooth((t - 1.75) / 1.26) * smooth((prepTime(kind) - t) / 1.64);
+      const wide = quiet ? 1 : smooth((t - 6.2) / 1.9);
+      look.set(x + 0.02, height + lerp(1.28, 1.19, close), 0.07 * close * (1 - wide));
+      destination.set(x + 1.18, height + lerp(1.48, 1.41, close), -0.04);
+      const span = lerp(2.93, 1.22, close);
+      const across = lerp(2.55, lerp(1.81, 2.52, wide), close);
+      fov = angle(Math.max(span, across / aspect), destination.distanceTo(look));
+      cy = narrow ? 0.54 : 0.53;
+      key = 'nocking';
     } else if (spectator) {
       const cameraX = slot.x;
       cx = narrow ? 0.5 : Math.max(0.232, 0.5 - (r.tray / w) * 0.5);

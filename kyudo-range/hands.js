@@ -1,9 +1,16 @@
 import { T, Batch } from './engine.js?v=20261224r1';
 import { skin, knit, sweep } from './tailoring.js?v=20261224r1';
 
+// Shaft centres in the local frames of the two hands, in metres. Both
+// arrows pass along -Z while carried in the left hand during toriyumi.
+export const HAYA_SLOT = [0.028, 0.014, -0.006];
+export const OTOYA_SLOT = [0.028, -0.029, -0.006];
+// Keep the long end of the spare clear of the glove cuff along +Z.
+export const RIGHT_SLOT = [-0.029, -0.054, -0.005];
+
 // The grip is 28–30 mm wide. Keep the pad of the thumb just under the
 // arrow at (.020, .060). The knuckles curl around the *front* of the grip.
-function tenouchi(detail) {
+function tenouchi(detail, carrying) {
   const hand = new Batch(), n = detail ? 9 : 4;
   hand.add(knit([
     [-0.049, 0.009, 0.013, -0.031, 0.007], [-0.038, 0.018, 0.023, -0.032, 0.005],
@@ -14,7 +21,13 @@ function tenouchi(detail) {
   const nail = detail && new T.SphereGeometry(1, 8, 5);
   for (let i = 0; i < 4; i++) {
     const y = 0.024 - i * 0.019, r = 0.0102 - i * 0.0005, z = 0.007 - i * 0.002;
-    hand.add(sweep([
+    // Fan out at the proximal knuckles while keeping the palm seated on
+    // the grip. The two middle pads remain together between the shafts.
+    // Compensate for flatter pads on the four-sided low-detail fingers.
+    const offset = detail ? [0.0138, -0.0135, 0.0129, -0.0126] : [0.0131, -0.0132, 0.0115, -0.0124];
+    const padY = (i < 2 ? HAYA_SLOT : OTOYA_SLOT)[1] + offset[i];
+    const fan = carrying ? padY - (y - 0.004) : 0;
+    const finger = [
       [-0.037, y + 0.002, -0.006, 0.012],
       [-0.03, y + 0.001, -0.019, r * 1.05],
       [-0.01, y - 0.001, -0.025, r],
@@ -24,8 +37,16 @@ function tenouchi(detail) {
       [0.023, y - 0.005, z, r * 0.89],
       [0.02, y - 0.005, z + 0.005, 0.0035],
       [0.018, y - 0.005, z + 0.006, 0.0004],
-    ], n, [0, 1, 0], detail ? 15 : 8), i === 3 ? 0xdaa17e : skin);
-    if (detail) hand.add(nail, 0xf5c9ad, [0.032, y - 0.005, z - 0.005], [0, -0.12, 0], [0.0017, 0.0058, 0.007]);
+    ];
+    if (carrying) {
+      for (const p of finger) {
+        const t = T.MathUtils.smoothstep(p[0], -0.029, 0.017);
+        p[1] += fan * t;
+        p[3] *= 1 - 0.04 * t;
+      }
+    }
+    hand.add(sweep(finger, n, [0, 1, 0], detail ? 15 : 8), i === 3 ? 0xdaa17e : skin);
+    if (detail) hand.add(nail, 0xf5c9ad, [0.032, y - 0.005 + fan, z - 0.005], [0, -0.12, 0], [0.0017, 0.0058, 0.007]);
   }
   hand.add(sweep([
     [-0.032, 0.002, 0.034, 0.024, 0.018],
@@ -60,7 +81,7 @@ function yugake(detail, released) {
     // The protected thumb and wrist do not stretch with the fingers.
     // Uncurl the middle and index fingers at their knuckles, keeping the
     // bare ring and little fingers tucked into the palm.
-    const finger = released && i < 2 ? [
+    const finger = i >= 2 ? spareFinger(i, y, r) : released ? [
       [0.037, y - 0.006, 0.033, r * 1.27], [0.036, y - 0.002, 0.005 + z, r],
       [0.037, y - 0.001, -0.019, r], [0.035, y, -0.04, r],
       [0.028, y, -0.055, r], [0.014, y - 0.003, -0.066, r * 0.86],
@@ -90,8 +111,27 @@ function yugake(detail, released) {
   return hand.geometry();
 }
 
+// Bare fingertips close on opposing sides of the spare at toriya. They
+// keep this shape while the first two fingers open at hanare.
+function spareFinger(i, y, r) {
+  const [x, cy, z] = RIGHT_SLOT;
+  const pad = cy + (i === 2 ? 0.0122 : -0.01165);
+  return [
+    [0.032, y - 0.004, 0.033, r * 1.27],
+    [0.033, y - 0.001, 0.013, r],
+    [0.024, y, -0.004, r],
+    [0.006, pad, -0.014, r],
+    [-0.014, pad, -0.014, r],
+    [x + 0.002, pad, z, r * 0.9],
+    [x + 0.001, pad, z + 0.008, 0.001],
+  ];
+}
+
 export function hands(detail) {
-  const drawHand = yugake(detail, false), open = yugake(detail, true);
-  for (const key of ['position', 'normal']) drawHand.morphAttributes[key] = [open.attributes[key]];
-  return { hand: tenouchi(detail), drawHand };
+  function withPose(build) {
+    const rest = build(detail, false), pose = build(detail, true);
+    for (const key of ['position', 'normal']) rest.morphAttributes[key] = [pose.attributes[key]];
+    return rest;
+  }
+  return { hand: withPose(tenouchi), drawHand: withPose(yugake) };
 }

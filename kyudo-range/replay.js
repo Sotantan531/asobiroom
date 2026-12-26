@@ -28,6 +28,7 @@ export function replayFrame(flight, elapsed, arrow) {
     arrow.quaternion.setFromUnitVectors(FORWARD, direction);
     arrow.position.set(p.x, p.y, p.z).lerp(form.origin, hold)
       .addScaledVector(direction, -LENGTH + hold * travel);
+    arrow.otoya = !!flight.arrow?.otoya;
     arrow.visible = true;
   }
   return { phase: 'aftermath', age: t + 0.03, clock: flight.releasedAt + t };

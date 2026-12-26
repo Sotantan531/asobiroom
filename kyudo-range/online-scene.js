@@ -1,3 +1,4 @@
+import { arrowKind } from './yatsugae.js?v=20261224r1';
 import { positionOnLine } from './footwork.js?v=20261224r1';
 import { vec, smooth } from './engine.js?v=20261224r1';
 import { TARGET, TSUNOMI, COLLEGE_PRESETS, flightAt, equipmentStats } from './flight.js?v=20261224r1';
@@ -8,8 +9,6 @@ import { intoDraw } from './lens.js?v=20261224r1';
 import { poseShooter } from './shooter.js?v=20261224r1';
 import { sampleDraw } from './online-rules.js?v=20261224r1';
 
-const waiting = Object.freeze({ phase: 'waiting' });
-const spent = Object.freeze({ phase: 'waiting', hasArrow: false });
 function outfit(person) {
   const preset = COLLEGE_PRESETS[person.college] || { top: '#f0eee5', hakama: '#171c23', inner: '#20252b' };
   return {
@@ -47,11 +46,13 @@ export function onlineScene(world) {
     hidden = [...boardStations.map((station) => station.g), ...scene.children.filter((o) => o.userData.boardBatch)]
       .filter((o) => o.visible);
     for (const object of hidden) object.visible = false;
+    gear.spareArrow.visible = false;
     for (const a of [...gear.arrowPool, ...gear.npcPool]) a.visible = false;
   }
 
   function leave() {
     const { gear } = world();
+    gear.spareArrow.visible = false;
     for (const a of [...gear.arrowPool, ...gear.npcPool]) a.visible = false;
     for (const object of hidden || []) object.visible = true;
     current = previous = formation = hidden = arrow = flight = null;
@@ -74,6 +75,7 @@ export function onlineScene(world) {
     TARGET.x = x;
     const key = [turn.kind, turn.no, turn.gender, lanes].join('/');
     if (formation?.key !== key) {
+      gear.spareArrow.visible = false;
       for (const a of [...gear.arrowPool, ...gear.npcPool]) a.visible = false;
     }
     formation = { x, fields, lanes, key };
@@ -94,9 +96,10 @@ export function onlineScene(world) {
       const other = roster[actor.lane];
       dress(actor, other, () => outfit(other));
       const lane = room.players[seat].roster.indexOf(other);
-      actor.wait = round.rows[seat][lane].length < round.arrows ? waiting : spent;
+      actor.wait = { phase: 'waiting', kind: arrowKind(round.rows[seat][lane].length, round.arrows) };
     }
     arrow = (turn.seat ? gear.npcPool : gear.arrowPool)[(turn.arrow - 1) * lanes + turn.slot];
+    arrow.otoya = arrowKind(turn.arrow - 1, round.arrows) === 'otoya';
     arrow.visible = true;
     if (opening != null) audio.step();
   }
@@ -152,6 +155,7 @@ export function onlineScene(world) {
     const inspect = phase === 'aftermath' && age < 0.55;
     const hide = inspect || (phase === 'flight' && !last.early && clock - flight?.releasedAt > 0.1);
     const leaving = phase === 'exit';
+    const closeUp = phase === 'prep' && frame.opening == null;
     actors.human.g.visible = gear.bow.visible = !hide && !leaving;
     if (last && !flight) {
       const d = sampleDraw(turn, cfg, last.at);
@@ -161,7 +165,8 @@ export function onlineScene(world) {
     }
     const formAge = frame.formAge ?? age;
     const pose = last ? flight.form : shootingForm(cfg, phase, formAge, x, 0, turn.aim, frame.sway, turn.wind, frame.charge);
-    const shown = !leaving && poseShooter({ human: actors.human, gear, pose, phase, age: formAge, clock, blend, flight, quiet, step: frame.opening });
+    if (leaving) gear.spareArrow.visible = false;
+    const shown = !leaving && poseShooter({ kind: frame.kind, human: actors.human, gear, pose, phase, age: formAge, clock, blend, flight, quiet, step: frame.opening });
     if (last) advanceArrow(w, last, clock, age, cfg);
     else {
       arrow.position.copy(shown.nock);
@@ -169,16 +174,18 @@ export function onlineScene(world) {
     }
     for (const actor of actors.lineup) {
       const featured = actor.field === field && actor.lane === turn.slot;
-      actor.g.visible = actor.online && (leaving || !featured) && !hide && blend < 0.83;
+      actor.g.visible = actor.online && (leaving || !featured) &&
+        !closeUp && !hide && blend < 0.83;
       if (!actor.g.visible) continue;
       const motion = leaving ? { phase, progress: frame.progress } :
-        frame.opening != null ? { phase: 'enter', step: frame.opening } : actor.wait;
+        frame.opening != null ? { ...actor.wait, phase: 'enter', step: frame.opening } : actor.wait;
       if (leaving) positionOnLine(actor, motion, w.laneX(actor.lane, actor.field, cfg.mode, formation.lanes), 0);
       poseOther(actor, now / 1000, motion);
     }
     const impact = inspect ? flight.shot.contact : null;
     const watch = !own && !last;
     w.compose({
+      nocking: closeUp ? { kind: frame.kind, t: formAge } : null,
       dt, mode: cfg.mode, state: phase, age, procession: leaving ? frame : null, x, height: 0, viewX: x, width: viewport.w,
       screenHeight: viewport.h, flight, impact, spectator: watch ? 'focus' : null,
       slot: { x }, blend, quiet, aimAngle: viewport.zoom, tray: 0, equipment: cfg,

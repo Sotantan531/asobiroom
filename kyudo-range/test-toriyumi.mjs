@@ -1,9 +1,10 @@
+import { prepTime } from './yatsugae.js?v=20261224r1';
 // Exercise the same meshes, arrow pivots and camera transforms as the game.
 import assert from 'node:assert/strict';
 import { T, vec } from './engine.js?v=20261224r1';
 import { buildArchers, dress, poseOther } from './archers.js?v=20261224r1';
 import { MODELS } from './bows.js?v=20261224r1';
-import { COLLEGE_PRESETS, DEFAULTS, TEMPO } from './flight.js?v=20261224r1';
+import { COLLEGE_PRESETS, DEFAULTS } from './flight.js?v=20261224r1';
 import { LENGTH } from './anchor.js?v=20261224r1';
 import { UPPER, LOWER, HORN, crossSection, yumiPath } from './yumi.js?v=20261224r1';
 import { positionOnLine, ENTRY_TIME, LINE_TIME } from './footwork.js?v=20261224r1';
@@ -20,9 +21,9 @@ function end(path, s) {
   const { y, z } = crossSection(path, s);
   return vec(0, y, z).applyQuaternion(a.yumi.quaternion).add(a.yumi.position);
 }
-function checkArrow() {
+function checkArrow(inGlove = true) {
   const shaft = new T.Line3(a.shaft.position, along(a.shaft).multiplyScalar(LENGTH).add(a.shaft.position));
-  near(shaft.closestPointToPoint(a.handR, true, vec()).distanceTo(a.handR), 0);
+  if (inGlove) near(shaft.closestPointToPoint(a.handR, true, vec()).distanceTo(a.handR), 0);
   const wrist = vec(0.018,-0.044,0.102).applyQuaternion(a.right.quaternion).add(a.handR);
   for (let i = 0; i <= 6; i++) {
     const p = wrist.clone().lerp(a.elbowR, i/6);
@@ -30,6 +31,7 @@ function checkArrow() {
   }
 }
 
+const framesPrep = Math.round(prepTime('single') * 120);
 let samples = 0;
 for (const model of Object.values(MODELS)) {
   const path = yumiPath(model, 0, 0, 0);
@@ -64,9 +66,13 @@ for (const model of Object.values(MODELS)) {
       }
     }
     positionOnLine(a,null,x,floor);
-    for (let i = 0; i <= 198; i++) {
-      poseOther(a,i/120,{phase:'prep',progress:i/198});
-      checkArrow();
+    for (let i = 0; i <= framesPrep; i++) {
+      const age = i / 120;
+      poseOther(a,age,{phase:'prep',age});
+      // Both hands touch the shaft during the first transfer. The bow
+      // hand then holds it alone while the glove returns to the hip.
+      checkArrow(age <= 4.65 || (age >= 6.5 && age <= 7.28) ||
+        (age >= 7.9 && age <= 8.68) || age >= prepTime('single') - 0.79);
       assert.ok(Math.min(end(path,UPPER+HORN).y,end(path,-LOWER-HORN).y) > 0.09);
     }
     near(a.handR.distanceTo(a.shaft.position),0);
@@ -82,15 +88,15 @@ human.g.position.set(x,floor,0);
 for (const style of ['shomen','shamen']) {
   const cfg = { ...DEFAULTS, college:'N', model:'genpo', style, height:1.68 };
   for (const actor of [a,human]) dress(actor,cfg,uniform);
-  for (let i = 0; i <= 198; i++) {
-    const age = i / 198 * TEMPO.prep;
+  for (let i = 0; i <= framesPrep; i++) {
+    const age = i / 120;
     const pose = shootingForm(cfg,'prep',age,x,floor,zero,zero,0,100);
     const shown = poseShooter({human,gear,pose,phase:'prep',age,clock:age,blend:0});
     poseOther(a,age,{phase:'prep',age});
     near(a.shaft.getWorldPosition(vec()).distanceTo(shown.nock),0);
     near(a.yumi.getWorldPosition(vec()).distanceTo(gear.bow.position),0);
     near(a.yumi.quaternion.angleTo(gear.bow.quaternion),0);
-    if (i === 198) near(pose.nock.distanceTo(shown.nock),0);
+    if (i === framesPrep) near(pose.nock.distanceTo(shown.nock),0);
   }
   const pose = shootingForm(cfg,'kai',4,x,floor,zero,zero,0,100);
   poseShooter({human,gear,pose,flight:{releasedAt:0},phase:'review',age:0,clock:3,blend:0});

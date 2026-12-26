@@ -52,28 +52,3 @@ export function carryRotation(rest, goal, raised) {
   const roll = rest.upright.clone().invert().multiply(goal);
   return lift.multiply(new T.Quaternion().slerp(roll, smooth((raised - 0.3) / 0.7)));
 }
-
-export function prepareBow(actor, pose, progress, x = 0, floor = 0) {
-  const rest = toriyumi(actor);
-  const raised = smooth(progress / 0.61);
-  const take = smooth((progress - 0.08) / 0.67);
-  const set = smooth((progress - 0.31) / 0.44);
-  const base = vec(x, floor, 0);
-  const grip = rest.grip.clone().add(base).lerp(pose.grip, raised);
-  grip.x += 0.045 * 4 * raised * (1 - raised);
-  grip.y += 0.096 * 4 * raised * (1 - raised);
-  const palm = rest.palm.clone().add(base).lerp(pose.nock, take);
-  palm.x += 0.123 * 4 * take * (1 - take);
-  // Level the shaft before turning it across the body. Simultaneous
-  // yaw and pitch would sweep the nock straight through the drawing arm.
-  const dir = rest.dir.clone().lerp(pose.dir, smooth((progress - 0.14) / 0.4));
-  dir.y = rest.dir.y * (1 - smooth(progress / 0.23));
-  dir.normalize();
-  const nock = palm.clone().addScaledVector(dir, -tail * (1 - set));
-  const rotation = carryRotation(rest, pose.rotation, raised);
-  return {
-    grip, palm, nock, dir, rotation, alignment: rotation, carry: 1 - take,
-    stretch: pose.stretch, bodyStretch: pose.stretch, snap: 0, nocked: set,
-    turn: smooth((progress - 0.74) / 0.26),
-  };
-}
