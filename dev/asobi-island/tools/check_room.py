@@ -72,8 +72,18 @@ with sync_playwright() as pw:
  check(bp,"island.link.lobby.config.game==="+str(game))
  print('Selected',game,flush=True)
  cmd(bp,'roomHero:3')
- check(a,"island.link.lobby.config.heroes[1]===3")
- for p in pages:cmd(p,'readyRoom')
+ for p in pages:check(p,"island.link.lobby.config.heroes[1]===3")
+ # Force the remote lobby broadcast to arrive mid-gesture, before releasing
+ # the second player's button. Discarding the DOM node loses the click.
+ bp.evaluate("""()=>{
+    window.pressedReady=document.querySelector('[data-cmd="readyRoom"]');
+    pressedReady.focus();
+ }""")
+ cmd(a,'readyRoom')
+ check(bp,'island.link.lobby.members[0].ready')
+ assert bp.evaluate('pressedReady.isConnected && document.activeElement===pressedReady'), 'lost ready button'
+ bp.evaluate('pressedReady.click();delete window.pressedReady')
+ print('Remote update preserved the focused button',flush=True)
  check(a,'island.link.lobby.members.every(m=>m.ready)')
  view(a,'room');view(bp,'member')
  print('ready',flush=True)

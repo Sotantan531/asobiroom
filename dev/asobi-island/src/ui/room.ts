@@ -121,3 +121,32 @@ export function roomScreen(link: Link) {
     '</div></div></div>'
   );
 }
+
+// A ready or hero message from a different seat can arrive between pointerdown
+// and click. Keep the unchanged controls attached so that their click, focus
+// and open native picker survive. A change of room or phase replaces the page.
+export function drawRoom(app: HTMLElement, link: Link) {
+  const html = roomScreen(link);
+  const panel = app.querySelector('.roomPack');
+  if (!panel || !link.lobby || panel.querySelector('.roomCode b')?.textContent !== link.lobby.code) {
+    app.innerHTML = html;
+    return;
+  }
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  const next = template.content.querySelector('.roomPack')!;
+  const merge = (current: Element, update: Element) => {
+    if (current.isEqualNode(update)) return;
+    // These groups have a stable order. If the host or mode changes, the
+    // collection may gain or lose a control and must be replaced as a group.
+    if (
+      current.matches('.roomPack,.roomButtons,.roomSeats,.roomSettings') &&
+      current.className === update.className &&
+      current.childElementCount === update.childElementCount
+    ) {
+      const children = Array.from(update.children);
+      children.forEach((part, i) => merge(current.children[i], part));
+    } else current.replaceWith(update);
+  };
+  merge(panel, next);
+}

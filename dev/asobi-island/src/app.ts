@@ -1,5 +1,5 @@
 import { Link, savedSeat } from './net/link';
-import { roomScreen } from './ui/room';
+import { drawRoom } from './ui/room';
 import { Mixer } from './audio/mixer';
 import type { Motion } from './contracts';
 import { zone } from './game/board';
@@ -459,7 +459,7 @@ export class App {
         this.app.innerHTML = library(c, this.area, this.shelf);
         break;
       case 'room':
-        this.app.innerHTML = roomScreen(this.link);
+        drawRoom(this.app, this.link);
         break;
       case 'guide':
         this.app.innerHTML = guideScreen(c);
