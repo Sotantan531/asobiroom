@@ -237,9 +237,7 @@
 #machine #bank[hidden] ~ #shutters {
   display: block;
 }
-#drums[hidden] {
-  display: none !important;
-}
+
 .still .ability,
 .still .ability b,
 .dim .flare,

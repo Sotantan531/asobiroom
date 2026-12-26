@@ -43,3 +43,22 @@ export function percentages(boost = false, hot = false) {
   const arr = tables[(hot ? 2 : 0) + Number(boost)];
   return [8, 13].map((i) => ((1 - arr[i]) * 100).toFixed(1));
 }
+
+// Absolute totals, shared by the cabinet, detail screen and the ending.
+export const tiers = [
+  ['F', 0],
+  ['E', 15],
+  ['D', 35],
+  ['C', 60],
+  ['B', 85],
+  ['A', 105],
+  ['S', 125],
+  ['SS', 145],
+  ['SSS', 170],
+  ['EX', 200],
+];
+export function rating(n) {
+  const next = tiers.findIndex(([, min]) => n < min);
+  const index = next < 0 ? tiers.length - 1 : Math.max(0, next - 1);
+  return { rank: tiers[index][0], index, left: next < 0 ? 0 : tiers[next][1] - n, goal: tiers[next]?.[0] };
+}

@@ -1,10 +1,14 @@
 import { pace, stopsAt, suspense } from './pace.js';
 import { bank } from './reels/growth.js';
-import { abilities, totals, percentages } from './engine/growth.js';
+import { abilities, totals, percentages, rating, tiers } from './engine/growth.js';
 import { companion } from './moments.js';
-import { create, draw, next, finish, STAGES, AGES, PEOPLE } from './engine/index.js';
+import { create, draw, next, finish, STAGES, PEOPLE, previewExam } from './engine/index.js';
 import { createAudio } from './audio/index.js';
-import { createReels } from './reels/index.js';
+import { installCrests } from './crest.js';
+import { tracks } from './engine/school.js';
+import { examBoard, examHeading, paperDelay, paperLength, passLabel, verdict, scorecard } from './school.js';
+import { mission, summary } from './story.js';
+installCrests();
 import { plan, sprite, background, ageTile, personIndex, modeId, grades } from './direction.js';
 import { cinema, safe, deltas } from './cinema.js';
 import { journal } from './journal.js';
@@ -22,7 +26,7 @@ const store = journal(test, toast),
 const machine = $('machine'),
   setCue = (v) => ($('cue').textContent = v);
 let wheels,
-  reels,
+  papers,
   show,
   state,
   outcome,
@@ -110,14 +114,16 @@ let sequence = [],
   order = [],
   gesture;
 const board = $('bank');
-function symbols() {
-  wheels.hide();
-  $('drums').hidden = false;
-  [...$('fever').children].forEach((i) => i.classList.remove('on'));
-  $('fever').classList.remove('lit');
-}
+let beforeDraw = null,
+  exam = null,
+  paper = 0,
+  score = 0,
+  choosingCollege = false;
 function six(rolling = false) {
-  $('drums').hidden = true;
+  papers.clear();
+  exam = null;
+  $('fever').style.visibility = '';
+  $('report').hidden = true;
   wheels.show(state, rolling, rolling && forecast.cue.includes('back'));
 }
 let counter;
@@ -158,9 +164,9 @@ function prepare(...names) {
     }
 }
 function boot() {
-  if (!reels) {
-    reels = createReels($('drums'));
-    show = cinema({ audio, reels, clock, settings, speed: () => multi, setCue, impact });
+  if (!wheels) {
+    papers = examBoard($('papers'), clock, audio, settings);
+    show = cinema({ audio, clock, settings, speed: () => multi, setCue, impact });
     wheels = bank(board, clock, settings, audio, () => multi, show.spark);
   }
   apply();
@@ -169,8 +175,7 @@ function apply() {
   audio.set(settings);
   const cls = document.documentElement.classList;
   for (let key of ['calm', 'still', 'dim']) cls.toggle(key, settings.calm || settings[key]);
-  reels?.quality(settings.quality);
-  reels?.subtle(settings.calm || settings.still);
+
   $('fast').setAttribute('aria-pressed', settings.fast);
 }
 function phaseTo(value) {
@@ -178,11 +183,12 @@ function phaseTo(value) {
   clock.cancelAnimationFrame(timingFrame);
   phase = value;
   machine.dataset.phase = value;
-  const ready = phase === 'ready' || phase === 'settled';
+  const ready = phase === 'ready' || phase === 'settled' || phase === 'between';
   action.disabled = !(ready || phase === 'spin');
   actionText.textContent =
     {
       ready: '回す',
+      between: '二次へ',
       start: '回転中',
       spin: '止める',
       collect: '成長！',
@@ -191,7 +197,7 @@ function phaseTo(value) {
       reveal: '演出中',
       film: '回想中',
     }[phase] || '回す';
-  $('skip').disabled = !['start', 'spin', 'collect', 'reveal', 'film'].includes(phase);
+  $('skip').disabled = !['start', 'spin', 'collect', 'reveal', 'film', 'between'].includes(phase);
   $('auto').setAttribute('aria-pressed', auto);
   $('auto').disabled = test || viewing;
   updateStops();
@@ -208,14 +214,15 @@ function queue(fn, ms) {
 }
 function screen(id) {
   for (let key of ['title', 'play', 'ending']) $(key).hidden = key !== id;
-  if (id === 'play') {
-    boot();
-    reels.resume();
-  } else reels?.pause();
+  if (id === 'play') boot();
 }
 function reset() {
   clearStops();
   gesture = null;
+  beforeDraw = null;
+  exam = null;
+  papers?.clear();
+  choosingCollege = false;
   wheels?.hide();
   show?.abort();
   audio.silence();
@@ -236,14 +243,12 @@ function top() {
   if (s) $('resume').textContent = 'つづきから ・ ' + (s.history.at(-1)?.age || 0) + '歳';
   audio.music('title');
 }
-function stopAll(p = forecast, instant = true) {
+function stopAll() {
   mask = 0;
   audio.reels(0);
-  p.symbols.forEach((id, i) => reels.stop(i, id, instant));
 }
 function light(c) {
   machine.style.setProperty('--beam', c);
-  reels.light(c);
 }
 function stage(h, person = h.person, scene = background(h)) {
   sprite($('scene'), 'bg', scene);
@@ -278,7 +283,7 @@ function fresh() {
   const seed = crypto.getRandomValues(new Uint32Array(1))[0];
   state = { ...create(seed), runId: Date.now() + '-' + seed };
   if (!save()) return;
-  stopAll({ symbols: ['red7', 'life', 'red7'] });
+  stopAll();
   ready();
 }
 function save() {
@@ -295,7 +300,7 @@ function resume() {
   screen('play');
   state = s;
   if (!s.history.length) {
-    stopAll({ symbols: ['red7', 'life', 'red7'] });
+    stopAll();
     return ready();
   }
   forecast = plan(s);
@@ -309,12 +314,15 @@ function ready() {
   const n = next(state);
   if (!n) return film();
   choice = 0;
+  choosingCollege = false;
   six();
   phaseTo(n.choices.length ? 'choice' : 'ready');
   light('#5adfff');
   music();
   stage(n, n.age === 0 ? 'parents' : '', n.age === 0 ? 0 : background({ ...n, mode: state.mode, job: state.job }));
   rail(state, true);
+  $('yearline').textContent = '';
+  $('lcd').removeAttribute('data-outcome');
   $('streak').hidden = true;
   $('caption').innerHTML =
     '<b>' +
@@ -326,28 +334,8 @@ function ready() {
         ? '6つの能力と生まれる家庭が決まる。'
         : safe(state.job || state.dream || '未来を回そう'));
   setCue(n.choices.length ? '運命の分かれ道 ・ ひとつ選ぼう' : 'ボタンを押して回転');
-  if (n.choices.length) {
-    $('options').innerHTML =
-      '<strong>' +
-      n.age +
-      '歳　' +
-      safe(n.title) +
-      '</strong>' +
-      n.choices
-        .map(
-          (c, i) =>
-            '<button data-option="' +
-            i +
-            '">' +
-            (i + 1) +
-            '　' +
-            safe(c.label) +
-            '<small>' +
-            safe(c.hint) +
-            '</small></button>',
-        )
-        .join('');
-  }
+  if (n.choices.length) options(n);
+  else if (previewExam(state)) examPreview(0);
   if (n.timing) {
     timingStart = now();
     $('timing').hidden = false;
@@ -361,15 +349,128 @@ function ready() {
   prepare('people', 'hero', 'cut' + (n.age < 19 ? 0 : 1), 'bg' + Math.floor(background(n) / 9));
   schedule();
 }
+function options(n) {
+  const uni = n.age === 18,
+    shown = choosingCollege ? [0, 3, 4, 5] : n.choices.map((_, i) => i).slice(0, 3);
+  const title = choosingCollege ? tracks[state.track ?? 0] + ' ・ 志望大学とボーダー' : n.age + '歳　' + n.title;
+  $('options').classList.toggle('college', choosingCollege);
+  $('options').innerHTML =
+    '<strong>' +
+    safe(title) +
+    '</strong>' +
+    shown
+      .map((idx, i) => {
+        const c =
+          uni && !choosingCollege && idx === 0
+            ? { label: '大学を受験', hint: '国立・公立・私立から志望校を選ぶ' }
+            : n.choices[idx];
+        return (
+          '<button data-option="' +
+          i +
+          '">' +
+          (i + 1) +
+          '　' +
+          safe(c.label) +
+          '<small>' +
+          safe(c.hint) +
+          '</small></button>'
+        );
+      })
+      .join('') +
+    (choosingCollege ? '<button data-option="4" class="reselect">進路選択に戻る</button>' : '');
+}
+function examPreview(i) {
+  const x = previewExam(state, i);
+  if (!x) return false;
+  wheels.hide();
+  papers.mount(x, 0);
+  $('caption').innerHTML = examHeading(x, 0, 0, 'ready');
+  $('fever').style.visibility = 'hidden';
+  $('streak').hidden = !x.papers[1] && x.kind === '高校';
+  $('streak').textContent = x.papers[1] ? '二次　' + x.papers[1].subjects.map((g) => g.label).join('・') : x.kind;
+  setCue('ボタンで試験開始');
+  return true;
+}
 function pick(i) {
-  if (phase !== 'choice' || !next(state).choices[i]) return;
+  if (phase !== 'choice') return;
+  const n = next(state);
+  if (choosingCollege) {
+    if (i === 4) {
+      choosingCollege = false;
+      options(n);
+      schedule();
+      return;
+    }
+    i = [0, 3, 4, 5][i];
+  } else if (n.age === 18 && i === 0) {
+    choosingCollege = true;
+    options(n);
+    audio.se('select');
+    schedule();
+    return;
+  } else if (i > 2) return;
+  if (!n.choices[i]) return;
   audio.se('select');
   choice = i;
   $('options').replaceChildren();
   phaseTo('ready');
-  $('caption').innerHTML = '<b>' + safe(next(state).choices[i].label) + '</b>ボタンを押して、決めた道へ。';
+  $('caption').innerHTML = '<b>' + safe(n.choices[i].label) + '</b>' + safe(n.choices[i].hint);
   setCue('ボタンを押して回転');
+  examPreview(i);
   schedule();
+}
+function startPaper() {
+  const p = exam.papers[paper];
+  mask = 0;
+  phaseTo('spin');
+  wheels.hide();
+  papers.mount(exam, paper, true);
+  $('caption').innerHTML = examHeading(exam, paper, score, 'spin');
+  $('streak').hidden = false;
+  $('streak').textContent = exam.kind + '　' + (paper + 1) + ' / ' + exam.papers.length;
+  $('mode').textContent = p.subjects.length + '科目 ・ ' + p.max + '点満点';
+  $('stat').textContent = '得点 ' + score;
+  $('fever').style.visibility = 'hidden';
+  setCue('ボタンで全科目を採点');
+  audio.music('draw');
+  audio.se('ignite');
+  audio.reels(7);
+  schedule();
+}
+function gradePaper(full) {
+  if (locked || phase !== 'spin') return;
+  const p = exam.papers[paper],
+    count = p.subjects.length;
+  locked = true;
+  phaseTo('collect');
+  actionText.textContent = '採点中';
+  audio.se(full ? 'unleash' : 'switch');
+  if (full) show.spark('ring', '#81eaff', 580, action);
+  setCue(p.name + ' ・ 採点中');
+  p.subjects.forEach((sub, i) => {
+    after(paperDelay(i, count), () => {
+      if (i === count - 1) {
+        audio.reels(0);
+        audio.music('');
+      }
+      papers.brake(i, sub);
+      bars(Math.ceil(((i + 1) * 6) / count));
+      score += sub.points;
+      $('stat').textContent = '得点 ' + score;
+      $('caption').innerHTML = examHeading(exam, paper, score, 'roll');
+    });
+  });
+  after(paperLength(count), () => {
+    locked = false;
+    if (exam.papers[paper + 1]) {
+      phaseTo('between');
+      $('caption').innerHTML = examHeading(exam, paper, score, 'break');
+      $('streak').textContent = '共通テスト終了';
+      setCue('二次試験　' + exam.papers[1].subjects.map((k) => k.label).join('・'));
+      audio.se('collect');
+      schedule();
+    } else reveal();
+  });
 }
 function advance() {
   if (clock.paused) return;
@@ -377,10 +478,15 @@ function advance() {
     if (auto) queue(advance, 300);
     return;
   }
+  if (phase === 'between') {
+    paper++;
+    bars(0);
+    return startPaper();
+  }
   if (phase === 'settled') {
     if (viewing) return top();
     ready();
-    if (phase !== 'ready' || next(state).timing) return;
+    if (phase !== 'ready' || next(state).timing || previewExam(state)) return;
   }
   if (phase !== 'ready') return;
   const n = next(state),
@@ -388,6 +494,7 @@ function advance() {
   if (timed) audio.se('perfect');
   $('timing').hidden = true;
   // Commit once, before any animation. All stops and skips use this snapshot.
+  beforeDraw = state;
   state = draw(state, choice, timed, force);
   if (!save()) return;
   forecast = plan(state, force);
@@ -398,24 +505,59 @@ function start() {
   phaseTo('start');
   const p = forecast,
     h = p.h;
-  const special = h.freeze || p.fin[1] === 'all';
-  if (special) symbols();
-  else six(true);
+  const previous = state.history.at(-2);
+  $('lcd').removeAttribute('data-outcome');
+  $('yearline').textContent = previous ? h.age - previous.age + '年後' : '';
+  if (previous) {
+    $('yearline')
+      .getAnimations?.()
+      .forEach((a) => a.cancel());
+    if (!settings.calm && !settings.still)
+      $('yearline').animate(
+        [
+          { opacity: 0, transform: 'translateX(-15%)' },
+          { opacity: 1, offset: 0.15 },
+          { opacity: 1, offset: 0.77 },
+          { opacity: 0 },
+        ],
+        { duration: settings.fast ? 980 : 2100, fill: 'both' },
+      );
+  }
+  if (h.exam && !(test && (h.freeze || force.cut != null || force.seal != null || force.omen != null))) {
+    exam = h.exam;
+    paper = score = 0;
+    stage(h, 'teacher', h.age === 18 ? 10 : 4);
+    light('#68dfff');
+    $('options').replaceChildren();
+    $('timing').hidden = true;
+    if (!test && settings.skip) return settle();
+    return startPaper();
+  }
+  six(true);
   if (h.promotion) prepare('cut2');
   const guest = p.cue.includes('guide')
     ? 'guide'
     : p.cue.some((v) => ['future', 'walk', 'ghost'].includes(v))
       ? 'future'
       : h.person;
-  stage(h, guest, p.scene);
+  stage(h, guest, h.revival ? background({ ...h, mode: beforeDraw?.mode }) : p.scene);
+  if (!settings.calm && !settings.still) {
+    $('scene').animate([{ transform: 'scale(1.18) translateX(-3%)' }, { transform: 'scale(1)' }], {
+      duration: settings.fast ? 700 : 2100,
+      easing: 'ease-out',
+    });
+    $('caption').animate(
+      [
+        { opacity: 0, transform: 'translateY(14%)' },
+        { opacity: 1, transform: 'translateY(0)' },
+      ],
+      { duration: settings.fast ? 180 : 430, easing: 'ease-out' },
+    );
+  }
   light(h.revival ? '#95dbff' : p.light);
   $('options').replaceChildren();
   $('timing').hidden = true;
-  $('caption').innerHTML =
-    '<b>' +
-    safe(h.title) +
-    '</b>' +
-    safe(p.cue.includes('talk') ? h.quote || '風が変わった。' : h.choice || '運命を回せ！');
+  $('caption').innerHTML = mission(h, h.choice || h.job || STAGES[h.stage - 1]);
   $('streak').hidden = p.grade === 0 || !!h.revival;
   $('streak').textContent = p.grade > 3 ? '勝負の時' : grades[p.grade];
 
@@ -435,14 +577,10 @@ function start() {
     p,
     () => {
       if (h.freeze >= 7 || p.fin[1] === 'all') {
-        stopAll(p, false);
+        stopAll();
+        six();
         audio.se('stopAll');
         return reveal();
-      }
-      if (special) {
-        stopAll();
-        if (!p.cue.includes('quiet')) audio.reels(7);
-        six(true);
       }
       mask = 63;
       order = values.slice().sort((a, b) => h.gains[a] - h.gains[b]);
@@ -450,21 +588,18 @@ function start() {
       machine.dataset.omen = p.cue.slice(2).join(' ');
       if (h.fever) {
         audio.se('fever');
-        $('caption').innerHTML =
-          '<b>FEVER' + (h.fever > 1 ? ' ×' + h.fever : '') + '</b>6つのリールが大きく成長するチャンス！';
         light('#ffbc5f');
-      } else
-        $('caption').innerHTML =
-          '<b>' + safe(h.title) + '</b>注目能力　' + abilities[h.focus] + ' ・ ＋10以上のチャンス';
+      }
       setCue('タップで停止　・　長押しでチャージ');
       for (const i of sweep) stop(i);
       sweep = [];
       if (phase === 'spin') schedule();
     },
-    special ? null : wheels,
+    wheels,
   );
 }
 function stop(i, scheduled = false) {
+  if (exam) return;
   if ((locked && !scheduled) || charge) return;
   if (clock.paused || phase !== 'spin' || !(mask & (1 << i))) return;
   mask &= ~(1 << i);
@@ -492,7 +627,7 @@ function stop(i, scheduled = false) {
     audio.se(max >= 15 ? 'jackpot' : 'collect');
     if (max >= 15) show.spark('foil', '#ffcd5a', 850);
     $('caption').innerHTML =
-      '<b class="growth-number">能力合計　＋<span>' +
+      '<b class="growth-number">成長合計　＋<span>' +
       sum +
       '</span></b>' +
       abilities[h.gains.indexOf(max)] +
@@ -509,11 +644,12 @@ function stop(i, scheduled = false) {
       };
       tick();
     }
-    setCue(h.fever ? 'FEVER　・　能力上乗せ' : '6つの能力が成長！');
+    setCue(h.age ? 'まもなく判定　・　' + h.title : 'まもなく誕生！');
   });
   after(max >= 15 ? pace.jackpot : pace.hit, reveal);
 }
 function cascade(full = false) {
+  if (exam) return gradePaper(full);
   if (phase !== 'spin' || locked || !mask || charge || clock.paused) return;
   locked = true;
   clock.clearTimeout(delay);
@@ -550,12 +686,6 @@ function cascade(full = false) {
 }
 function reveal() {
   clearStops();
-  if (forecast.h.promotion || forecast.seal >= 0 || force.symbol) {
-    symbols();
-    forecast.symbols.forEach((v, i) =>
-      reels.stop(i, forecast.h.promotion && forecast.grade >= 5 ? (forecast.grade === 6 ? 'gold7' : 'red7') : v, true),
-    );
-  }
   phaseTo('reveal');
   setCue('演出中 ・ スキップできます');
   audio.reels(0);
@@ -567,6 +697,7 @@ function settle() {
   show.abort();
   stopAll();
   six();
+  beforeDraw = null;
   phaseTo('settled');
   if (viewing) return top();
   const p = forecast,
@@ -577,20 +708,26 @@ function settle() {
   music();
   $('streak').hidden = !h.skill && !h.phase && !h.revival;
   $('streak').textContent = h.revival ? '復活成功' : h.skill ? '獲得 ・ ' + h.skill : h.mode + ' ' + h.phase;
+  $('report').hidden = !h.exam;
+  if (h.exam) $('fever').style.visibility = 'hidden';
+  const result = passLabel(h),
+    tag = h.revival ? 'comeback' : h.success ? 'won' : 'lost';
+  $('lcd').dataset.outcome = tag;
+  $('yearline').textContent = '';
   $('caption').innerHTML =
-    '<b>' +
-    safe(h.promotion || h.revival || h.title) +
-    '</b>' +
+    '<b><span class="verdict">' +
+    result +
+    '</span>' +
+    safe(h.exam ? h.exam.school : h.title) +
+    '</b><span class="event-text">' +
     safe(h.text) +
-    '<em>' +
-    '出来事　' +
-    safe(deltas(h).slice(0, 2).join('　')) +
+    '</span><em>' +
+    safe(h.exam ? verdict(h) : summary(h, deltas(h))) +
     '</em>';
-  setCue(
-    next(state) ? (next(state).choices.length ? '次は進路選択' : '次は ' + next(state).age + '歳') : '40歳の結末へ',
-  );
-  if (!h.success) audio.se('fail');
-  else {
+  const n = next(state);
+  setCue(n ? '次は ' + n.age + '歳　' + n.title : '35歳の結末へ');
+  if (!h.success && settings.skip) audio.se('fail');
+  else if (h.success) {
     audio.se(h.level >= 3 ? 'match' : 'small');
     audio.scene(h);
   }
@@ -605,7 +742,7 @@ function skip() {
     show.abort();
     return ending();
   }
-  if (['start', 'spin', 'collect', 'reveal'].includes(phase)) {
+  if (['start', 'spin', 'collect', 'reveal', 'between'].includes(phase)) {
     show.abort();
     audio.silence();
     audio.se('skip');
@@ -615,6 +752,7 @@ function skip() {
 function schedule() {
   clock.clearTimeout(delay);
   if (!auto) return;
+  if (phase === 'between') queue(advance, 2900);
   if (phase === 'choice') queue(() => pick(0), settings.skip ? 370 : pace.choice);
   if (phase === 'ready') queue(advance, settings.skip ? 270 : pace.ready);
   if (phase === 'spin' && !locked && !charge) queue(() => cascade(), pace.spin);
@@ -626,7 +764,7 @@ function film(rank) {
   phaseTo('film');
   outcome = finish(state);
   if (test && rank) outcome.rank = rank;
-  setCue('40年の回想 ・ スキップできます');
+  setCue('35年の回想 ・ スキップできます');
   if (!test && !viewing && settings.skip) return ending();
   show.final(state, outcome, ending);
 }
@@ -653,13 +791,18 @@ function replay(row) {
   reset();
   viewing = true;
   screen('play');
-  state = row;
-  symbols();
+  state = { ...row, talents: abilities.map((_, i) => row.history.reduce((a, h) => a + (h.gains?.[i] || 0), 0)) };
   forecast = plan(state);
-  show.start(state, forecast, () => {
-    stopAll();
-    show.reveal(state, forecast, top);
-  });
+  six();
+  show.start(
+    state,
+    forecast,
+    () => {
+      stopAll();
+      show.reveal(state, forecast, top);
+    },
+    wheels,
+  );
   phaseTo('reveal');
   setCue('図鑑で再生中 ・ スキップで戻る');
 }
@@ -683,6 +826,7 @@ function openPanel(id) {
     book: '人生図鑑',
     settings: '設定',
     status: 'これまでの人生',
+    marks: '科目別の点数',
     help: '遊び方',
     ability: '能力リール',
     share: '人生をシェア',
@@ -694,7 +838,8 @@ function openPanel(id) {
       const r = finish(s);
       el.innerHTML = '<h3>' + safe(r.job + ' ・ ' + r.rank) + '</h3>' + safe(r.catchphrase) + timeline(s);
     });
-  if (id === 'status') el.innerHTML = state ? timeline(state) : '';
+  if (id === 'status') el.innerHTML = state ? timeline(beforeDraw || state) : '';
+  if (id === 'marks' && state?.history.at(-1)?.exam) el.innerHTML = scorecard(state.history.at(-1));
   if (id === 'help')
     el.innerHTML = window.AsobiGuides[room.game][1].map((t, i) => '<p>' + (i + 1) + '　' + safe(t) + '</p>').join('');
   if (id === 'settings') {
@@ -766,6 +911,7 @@ function wheelInfo(i) {
     '精神力や運が試される場面',
   ];
   openPanel('ability');
+  const rank = rating(totals(state)[i]);
   const line = (name, a) =>
     '<div class="record">' + name + '<small>＋10以上　' + a[0] + '％　／　＋15以上　' + a[1] + '％</small></div>';
   $('content').innerHTML =
@@ -773,7 +919,13 @@ function wheelInfo(i) {
     abilities[i] +
     '　累計 ' +
     totals(state)[i] +
+    ' ・ ' +
+    rank.rank +
     '</h3><p>' +
+    (rank.left ? '次の ' + rank.goal + ' まであと ' + rank.left : '最高ランク達成！') +
+    '</p><p>' +
+    tiers.map(([key, n]) => key + ' ' + n + '〜').join(' ／ ') +
+    '</p><p>' +
     info[i] +
     'で成功率に影響。' +
     (i === 5 ? 'ほかのすべての抽選でも幸運を後押しする。' : i === 4 ? '19歳以降は年収に応じて貯蓄にも加算。' : '') +
@@ -873,10 +1025,6 @@ document.addEventListener('asobi:menuclose', () => {
 });
 document.addEventListener('asobi:pause', () => {
   if (charge) endCharge(charge.id, false);
-  reels?.pause();
-});
-document.addEventListener('asobi:resume', () => {
-  if (!$('play').hidden) reels?.resume();
 });
 let hiddenPause = false;
 document.addEventListener('visibilitychange', () => {
@@ -902,10 +1050,16 @@ export const lab = test
       audio,
       last: () => state,
       speed: (v) => (multi = v),
-      busy: () => ['start', 'spin', 'collect', 'reveal', 'film'].includes(phase),
+      busy: () => ['start', 'spin', 'collect', 'reveal', 'film', 'between'].includes(phase),
       close() {
         closePanel();
         top();
+      },
+      school(base) {
+        reset();
+        screen('play');
+        state = base;
+        ready();
       },
       start(base, f, manual = false) {
         reset();
@@ -913,6 +1067,7 @@ export const lab = test
         force = f;
         state = draw(base, 0, false, f);
         forecast = plan(state, force);
+        beforeDraw = base;
         auto = !manual;
         rail(base, true);
         start();

@@ -11,7 +11,7 @@ export const freezes =
 export const colors = ['#e7f6ff', '#53acff', '#4dffad', '#cb82ff', '#ff4052', '#ffd560', '#ffbbf6'];
 export const grades = '通常 チャンス 大チャンス 激アツ 確定 プレミアム 超プレミアム'.split(' ');
 export const modeId = (name) => MODES.findIndex((m) => m.name === name);
-export const ageTile = (age) => [0, 6, 12, 15, 18, 22, 29, 39, 99].findIndex((n) => age <= n);
+export const ageTile = (age) => [0, 6, 12, 15, 18, 22, 29, 34, 99].findIndex((n) => age <= n);
 export const costume = (job) => [0, 0, 3, 2, 5, 1, 7, 1, 6, 4, 8, 4][JOBS.find((j) => j.name === job)?.field] ?? 1;
 export const personIndex = (key) => Object.keys(PEOPLE).indexOf(key);
 export const homeTile = (r) =>
@@ -190,7 +190,7 @@ export function plan(s, f = {}) {
     m = modeId(h.mode);
   const k = (Math.imul(s.seed, 1664525) + n * 1013904223) >>> 0;
   // The three envelopes mark a distant dream and the two later career decisions.
-  const chain = [5, 22, 32].indexOf(h.age);
+  const chain = [5, 22, 31].indexOf(h.age);
   const omen = f.omen ?? (chain >= 0 ? 50 + chain : h.level >= 2 || k % 7 === 0 ? k % 50 : -1);
   const seal =
     f.seal ??
@@ -260,11 +260,7 @@ export function plan(s, f = {}) {
                             'cash',
                             'fate',
                           ][k % 12];
-  const symbols = f.symbol
-    ? [f.symbol, f.symbol, f.symbol]
-    : h.success
-      ? [base, base, base]
-      : [base, k % 2 ? 'blank' : 'replay', k % 3 ? 'bar' : 'melon'];
+  const symbol = f.symbol || base;
   return {
     h,
     m,
@@ -272,10 +268,10 @@ export function plan(s, f = {}) {
     cut,
     omen,
     seal,
-    symbols,
+    symbol,
     grade: h.level,
     light: colors[h.level],
-    cue: cues[omen] || [],
+    cue: h.revival && f.omen == null ? [] : cues[omen] || [],
     fin: finishers[seal] || [],
     bonus: f.bonus || h.level >= 3 || h.phase === '上乗せ',
   };

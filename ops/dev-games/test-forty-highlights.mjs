@@ -1,5 +1,5 @@
 // Actual browser input, deterministic local fixture. The second shot resumes
-// at age 39 with the choices and timing assist used by the autoplay test.
+// at age 34 with the choices and timing assist used by the autoplay test.
 import { capture } from './test-forty-audio-capture.mjs';
 import { preview, life } from './serve.mjs';
 import { create, draw, next } from './life-jackpot/forty/engine/index.js';
@@ -29,7 +29,7 @@ try {
         prepare: async (p) => {
           if (ending) {
             let s = { ...create(1317), runId: 'local-preview' };
-            while (next(s)?.age < 39) s = draw(s, 0, true);
+            while (next(s)?.age < 34) s = draw(s, 0, true);
             await p.evaluate(
               (state) => localStorage.setItem('asobiroom.life-jackpot.forty.v1.run', JSON.stringify(state)),
               s,

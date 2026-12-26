@@ -2,7 +2,7 @@ import { pace } from './pace.js';
 import { routes, trophies } from './moments.js';
 import { shots, freezes, seals, colors, sprite, ageTile, background, grades } from './direction.js';
 import { PEOPLE, MODES, RANKS } from './engine/index.js';
-import { symbolImage } from './reels/index.js';
+import { symbolImage } from './reels/atlas.js';
 
 const $ = (id) => document.getElementById(id);
 export const safe = (v) => String(v ?? '').replace(/[<>&"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
@@ -12,7 +12,7 @@ export const deltas = (h) =>
     .sort((a, b) => b[1] - a[1])
     .map(([k, v]) => k + (v > 0 ? ' +' : ' ') + v.toLocaleString() + money(k));
 const cancel = Symbol('interrupted');
-export function cinema({ audio, reels, clock, settings, speed, setCue, impact }) {
+export function cinema({ audio, clock, settings, speed, setCue, impact }) {
   const panel = $('show'),
     cab = $('machine'),
     canvas = $('fx'),
@@ -32,6 +32,7 @@ export function cinema({ audio, reels, clock, settings, speed, setCue, impact })
     panel.hidden = true;
     panel.replaceChildren();
     cab.removeAttribute('data-omen');
+    delete cab.dataset.beat;
     cab.removeAttribute('data-seal');
     cab.removeAttribute('data-rank');
     clock.cancelAnimationFrame(anim);
@@ -180,7 +181,7 @@ export function cinema({ audio, reels, clock, settings, speed, setCue, impact })
         }
       });
   }
-  function start(s, p, done, numeric = false) {
+  function start(s, p, done, numeric = null) {
     const { h, cue, grade } = p,
       flags = cue.slice(2),
       has = (v) => flags.includes(v);
@@ -193,7 +194,7 @@ export function cinema({ audio, reels, clock, settings, speed, setCue, impact })
           cab.dataset.omen = ['', 'noise', 'night', 'crack'][n];
           await wait(400);
           audio.se('freeze');
-          [0, 1, 2].forEach((i) => reels.stop(i, ['', 'fate', 'awake', 'life'][n], true));
+          numeric?.hold(true);
           spark();
           await wait(500);
         } else if (n < 7) {
@@ -243,14 +244,11 @@ export function cinema({ audio, reels, clock, settings, speed, setCue, impact })
         }
         clear();
         audio.se('reverse');
-        for (let i of [2, 1, 0]) {
-          reels.spin(i, -1);
-          await wait(n >= 7 ? 320 : 100);
-        }
-        await wait(n >= 7 ? 900 : 500);
+        numeric?.reverse();
+        await wait(n >= 7 ? 1860 : 800);
         if (n >= 7) {
           audio.se('premium');
-          [0, 1, 2].forEach((i) => reels.stop(i, p.symbols[i]));
+          numeric?.hold(true);
           spark();
           await wait(780);
         }
@@ -268,19 +266,13 @@ export function cinema({ audio, reels, clock, settings, speed, setCue, impact })
         if (has('delay') || has('night') || has('pulse')) await wait(480);
       }
       if (h.freeze < 7) {
-        const order = has('right') ? [2, 1, 0] : has('middle') ? [1, 0, 2] : [0, 1, 2];
-        for (const i of order) {
-          if (!numeric) reels.spin(i, has('back') ? -1 : 1);
-          await wait(cue.length ? 86 : 32);
-        }
+        await wait(cue.length ? 258 : 96);
         if (has('brake')) {
           await wait(360);
-          if (numeric) numeric.hold(true);
-          else for (let i of order) reels.spin(i, 0);
+          numeric?.hold(true);
           audio.se('metal');
           await wait(290);
-          if (numeric) numeric.hold(false);
-          else for (let i of order) reels.spin(i);
+          numeric?.hold(false);
         }
         if (!has('quiet')) audio.reels(7);
         await wait(cue.length ? 460 : 150);
@@ -291,38 +283,77 @@ export function cinema({ audio, reels, clock, settings, speed, setCue, impact })
     const { h, cut: i, seal, m, fin } = p;
     run(async ({ wait, screen, place, cut, memory }) => {
       await wait(260);
-      if (h.revival) {
-        if (i === 13) await cut(13, 1000);
+      if (!h.success || h.revival) {
         audio.silence();
         audio.se('fail');
-        await screen(900, '<small>' + safe(h.title) + '</small><b>届かなかった…</b>', '#04081ff0');
+        cab.dataset.beat = 'lost';
+        setCue('判定　・　' + (h.exam ? '不合格' : '失敗'));
+        const line = h.exam
+          ? h.exam.total + '点 ／ 合格まであと ' + (h.exam.border - h.exam.total) + '点'
+          : h.setback || h.text;
+        await screen(
+          pace.loss,
+          '<div class="loss-panel"><small>' +
+            h.age +
+            '歳　' +
+            safe(h.title) +
+            '</small><b>' +
+            (h.exam ? '不合格' : '失敗') +
+            '</b><strong>' +
+            safe(line) +
+            '</strong></div>',
+          '#040817a8',
+        );
+        if (!h.revival) return;
+        // Keep the failed state intact through a silent beat. Nothing from
+        // the confirmed reward is exposed until the second heartbeat.
+        cab.dataset.beat = 'hush';
+        await wait(pace.hush);
+        setCue('運命の分かれ道　・　スキップ可');
+        cab.dataset.beat = 'pulse';
+        audio.se('heart');
+        await screen(1100, '<b class="whisper">……</b>', '#02040cf7');
+        audio.se('heart');
+        await screen(900, '<b class="whisper">まだ、終わってない。</b>', '#02040cfa');
+        audio.silence();
+        await wait(430);
         const route = routes.find((r) => r[0].test(h.revival));
+        setCue('運命を変えろ！');
+        cab.style.setProperty('--beam', '#ffe183');
+        cab.dataset.beat = 'break';
         cab.dataset.omen = route[4];
-        audio.se(route[2]);
-        await screen(800, '<b>……待て。</b><small>' + route[5] + '</small>', '#030511ec', (el) => {
-          const c = symbolImage(route[1]);
-          c.style.cssText = 'width:28%;margin-bottom:6%';
-          el.prepend(c);
-        });
         audio.se('glass');
+        audio.se('impact');
         spark('shard');
-        await screen(540, '<div class="tear"></div>', '#04081791');
-        await cut(route[3], 1030);
+        await screen(390, '<div class="tear"></div>', '#04081791');
+        audio.se(route[2]);
+        await cut(route[3], 960, route[5]);
         delete cab.dataset.omen;
         audio.se('revive');
-        await screen(1220, '<b class="metal">大逆転</b><strong>' + safe(h.revival) + '</strong>');
+        spark('ring', '#ffe78a', 1260);
+        await screen(
+          1660,
+          '<div class="halo"></div><b class="metal">大逆転</b><strong>' + safe(h.revival) + '</strong>',
+          '#07052195',
+          (el) => {
+            const c = symbolImage(route[1]);
+            c.style.cssText = 'width:28%;margin-bottom:5%';
+            el.prepend(c);
+          },
+        );
+        delete cab.dataset.beat;
       }
-      if (h.memory >= 0 && h.quote && i >= 24) {
+      if (!h.revival && !h.exam && h.memory >= 0 && h.quote && i >= 24) {
         const past = s.history.find((v) => v.age === h.memory);
         if (past) await memory(past, 1030);
       }
-      if (force.cut != null || i >= 24 || (!h.revival && h.level >= 2 && seal < 0))
+      if (force.cut != null || (!h.exam && !h.revival && (i >= 24 || (h.level >= 2 && seal < 0))))
         await cut(i, pace.cut, i >= 24 ? h.quote : '');
       if (seal >= 0 && h.success) {
         const [, effect, sound, pose] = fin;
         cab.dataset.seal = effect;
         cab.dataset.omen = effect;
-        if ([3, 4].includes(seal)) p.symbols.forEach((v, i) => reels.stop(i, v, true));
+
         if ([5, 6].includes(seal)) {
           audio.se('heart');
           impact(() => {
@@ -343,8 +374,8 @@ export function cinema({ audio, reels, clock, settings, speed, setCue, impact })
           '<div class="halo"></div><b class="metal big">確定</b><small>' + seals[seal] + '</small>',
           '#14112fb8',
           (el) => {
-            if (seal === 11) {
-              const c = symbolImage('crown');
+            if (seal === 11 || force.symbol || [3, 4].includes(seal)) {
+              const c = symbolImage(force.symbol || (seal === 11 ? 'crown' : p.symbol));
               c.style.cssText = 'width:46%;position:absolute;top:8%;z-index:-1';
               el.append(c);
             }
@@ -365,15 +396,12 @@ export function cinema({ audio, reels, clock, settings, speed, setCue, impact })
       if (h.promotion) {
         audio.se('promote');
         panel.hidden = true;
-        for (let j = 0; j < 3; j++) {
-          reels.spin(j, -1);
-          await wait(95);
-        }
-        await wait(320);
-        p.symbols.forEach((v, j) => reels.stop(j, v));
+        cab.dataset.beat = 'promote';
+        await wait(605);
         spark();
         await screen(1070, '<b class="metal">昇格</b><strong>' + safe(h.promotion) + '</strong>', '#12061675');
       }
+      delete cab.dataset.beat;
       if (m >= 0) {
         audio.music(['限界突破', '上乗せ'].includes(h.phase) ? 'rush' : 'mode' + m);
         audio.se(h.phase === '終了' ? 'end' : h.phase === '突入' ? 'rush' : 'extend');
@@ -403,7 +431,7 @@ export function cinema({ audio, reels, clock, settings, speed, setCue, impact })
           },
         );
       }
-      if (p.bonus) {
+      if (p.bonus && ((!h.revival && !h.exam) || force.bonus)) {
         const [k, v] = Object.entries(h.changes).sort((a, b) => b[1] - a[1])[0] || ['経験', 0];
         audio.se('bonus');
         spark('ring', p.light);
@@ -441,7 +469,7 @@ export function cinema({ audio, reels, clock, settings, speed, setCue, impact })
     run(async ({ memory, cut, screen, place }) => {
       audio.music('memory');
       const list = s.history.filter(
-        (h) => [0, 5, 15, 22, 39].includes(h.age) || (h.age >= 26 && (h.revival || h.choice)),
+        (h) => [0, 5, 15, 22, 34].includes(h.age) || (h.age >= 26 && (h.revival || h.choice)),
       );
       for (const h of list) await memory(h, pace.memory);
       await cut(20, 1850, 'ここまで歩いてくれて、ありがとう。');
@@ -455,7 +483,7 @@ export function cinema({ audio, reels, clock, settings, speed, setCue, impact })
       spark(n >= 4 ? 'foil' : 'ring');
       await screen(
         2600,
-        '<div class="halo"></div><small>40 歳 ・ 人生ランク</small><b class="metal ' +
+        '<div class="halo"></div><small>35 歳 ・ 人生ランク</small><b class="metal ' +
           (r.rank.length > 4 ? 'over' : 'big') +
           '">' +
           safe(r.rank) +

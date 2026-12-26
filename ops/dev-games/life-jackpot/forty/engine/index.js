@@ -1,3 +1,4 @@
+import { isCollege, syllabus, studyChoices, scoreExam, graduate } from './school.js';
 import { growth } from './growth.js';
 import { recover } from './revivals.js';
 import { STATS, AGES, PEOPLE, skillByName, SKILLS, MODES, modeByName } from './records.js';
@@ -25,6 +26,7 @@ export function create(seed) {
   Object.assign(stats, { 健康: 83, 幸福度: 44 });
   return {
     seed: seed >>> 0,
+    goalAge: 35,
     stats,
     history: [],
     job: '',
@@ -47,10 +49,12 @@ export function create(seed) {
 const steps = [1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 7, 8, 8, 9, 9, 9, 9];
 const questions = {
   13: '放課後の使い方',
+  15: '高校入試 ・ 志望校を選ぼう',
+  16: '高校で選ぶコース',
   18: '卒業、その先へ',
   22: '最初の仕事',
   28: '次の一手',
-  32: '未来を選ぶ',
+  31: '未来を選ぶ',
 };
 const forks = {
   13: [
@@ -58,17 +62,12 @@ const forks = {
     ['部活に全力', '体力を鍛える。健康を少し消費'],
     ['友達と過ごす', '会話と人脈が育つ。入試対策は手薄'],
   ],
-  18: [
-    ['大学に進学', '知力勝負。研究への道、学費が必要'],
-    ['働きながら学ぶ', '体力勝負。早く稼ぐ分、休みは少ない'],
-    ['専門学校へ', '創造が鍵。経験を得るが学費も必要'],
-  ],
   28: [
     ['今の道を極める', '信用勝負。安定した昇給を狙う'],
     ['仲間と独立', '人脈勝負。大幅増収か、開業資金の損失'],
     ['転職に挑む', '経験が鍵。新しい適性を試すが役職はリセット'],
   ],
-  32: [
+  31: [
     ['海外に挑戦', '会話で世界へ。転居費用がかかる'],
     ['地元で活動', '体力で町に貢献。知名度より幸福度'],
     ['夢を追い直す', '努力で希望職に転身。収入が変わる'],
@@ -104,7 +103,7 @@ function candidates(s, r, desired, amount) {
 function planned(s, i) {
   const age = AGES[i],
     r = stream(s.seed, i, 1);
-  if (age === 24 || age === 36) return byAge[age][JOBS.indexOf(byName[s.job])];
+  if (age === 24 || age === 33) return byAge[age][JOBS.indexOf(byName[s.job])];
   const can = {
     ...s,
     boomerang: s.founded && !s.company && s.changed,
@@ -118,8 +117,9 @@ function planned(s, i) {
   for (const h of s.history) if (h.person) can[h.person] = true;
   const rows = byAge[age];
   if (age === 0) return r() < 0.025 ? rows[7] : r() < 0.095 ? rows[6] : pick(rows.slice(0, 6), r);
+  if (age === 19 && s.university) return rows[1];
   if (age === 30 && s.company && r() < 0.45) return rows[3];
-  if (age === 34) {
+  if (age === 32) {
     // Strange careers are cameos, not the default destination.
     const roll = r();
     if (roll < 0.009) return rows[2];
@@ -137,6 +137,13 @@ function planned(s, i) {
     r,
   );
 }
+export function previewExam(s, choice = 0) {
+  const i = s.history.length,
+    age = AGES[i];
+  if (![15, 16, 18, 19].includes(age)) return null;
+  const elective = age === 16 ? byAge[age].indexOf(planned(s, i)) : 0;
+  return syllabus(s, age, choice, stream(s.seed, i, 10 + choice)(), elective);
+}
 export function next(s) {
   const i = s.history.length;
   if (i >= AGES.length) return null;
@@ -144,6 +151,7 @@ export function next(s) {
     stage = steps[i],
     title = questions[age] || (age === 0 ? 'はじまりの朝' : planned(s, i).title);
   let choices = (forks[age] || []).map(([label, hint]) => ({ label, hint }));
+  choices = studyChoices(s, age, (j) => previewExam(s, j)) || choices;
   if (age === 22)
     choices = s.offers.map((name) => {
       const j = byName[name];
@@ -157,7 +165,7 @@ export function next(s) {
           (j.field === s.goal ? '・夢の道' : ''),
       };
     });
-  return { age, stage, title, choices, timing: [11, 21, 36].includes(age) };
+  return { age, stage, title, choices, timing: [11, 21, 33].includes(age) };
 }
 function power(s, k, type) {
   return s.skills.some((name) => {
@@ -180,7 +188,7 @@ function resolveMode(s, h, event, r, force) {
   const { age, stage, level, success, freeze, revival } = h;
   const possible =
     success &&
-    age < 39 &&
+    age < 34 &&
     (level >= 4 ||
       revival ||
       (age === 21 && r() < 0.45) ||
@@ -213,7 +221,7 @@ function resolveMode(s, h, event, r, force) {
       success &&
       r() < 0.18 &&
       age !== 22 &&
-      age < 36 &&
+      age < 33 &&
       age !== 18 &&
       age !== 11 &&
       s.mode !== '才能開花ZONE' &&
@@ -258,7 +266,7 @@ function story(s, h, event, choice, r, force) {
     h.text += '。「' + s.dream + '」';
   }
   if (event.title.includes('発明') && ok) s.invention = true;
-  if (['8-0', '11-0', '15-1', '16-2'].includes(event.id)) s.sport = true;
+  if (['8-0', '11-0', '13-5', '16-2'].includes(event.id)) s.sport = true;
   if (event.id === '11-4' && ok) {
     s.helped = true;
     s.service++;
@@ -276,7 +284,7 @@ function story(s, h, event, choice, r, force) {
     }
   }
   if (age === 18) {
-    s.university = choice === 0;
+    s.university = isCollege(choice);
     s.apprentice = choice === 1;
     s.elite = s.university && ok;
     if (s.apprentice) {
@@ -287,13 +295,13 @@ function story(s, h, event, choice, r, force) {
       s.role = '研修中';
     } else {
       t.資産 -= 50;
-      t[choice === 0 ? '知力' : '創造'] += 13;
+      t[s.university ? '知力' : '創造'] += 13;
       if (choice === 2) t.経験 += 7;
     }
   }
   if (event.id === '19-2' && ok) t.知名度 += 35;
   if (event.id === '19-4' && ok) s.pro = true;
-  if (event.id === '16-2' && ok) s.pro = true;
+
   if (event.id === '19-3' && ok) s.side = true;
   if (age === 22) {
     let job = byName[s.offers[choice]];
@@ -362,7 +370,7 @@ function story(s, h, event, choice, r, force) {
     }
     if (event.id === '30-5') s.service++;
   }
-  if (age === 32 && ok) {
+  if (age === 31 && ok) {
     if (choice === 0) {
       s.abroad = true;
       s.city = pick(['パリ', 'ロンドン', 'シドニー', '台北', 'バンクーバー'], r);
@@ -379,21 +387,21 @@ function story(s, h, event, choice, r, force) {
       }
     }
   }
-  if (age === 34 && ok) {
-    if (event.id === '34-1') s.hundred = true;
-    if (event.id === '34-8') {
+  if (age === 32 && ok) {
+    if (event.id === '32-1') s.hundred = true;
+    if (event.id === '32-8') {
       s.founded = true;
       s.company = true;
       s.role = '共同創業者';
       t.年収 += 140;
     }
-    if (event.id === '34-9') s.service++;
+    if (event.id === '32-9') s.service++;
     let next;
-    if (event.id === '34-2') next = pick(secret, r);
-    else if (event.id === '34-3') next = byName['猫の付き人'];
-    else if (event.id === '34-4') next = byName['山奥の仙人'];
-    else if (event.id === '34-0') next = byName['特許で暮らす自由人'];
-    else if (event.id === '34-6') next = candidates(s, r, s.goal, 1)[0];
+    if (event.id === '32-2') next = pick(secret, r);
+    else if (event.id === '32-3') next = byName['猫の付き人'];
+    else if (event.id === '32-4') next = byName['山奥の仙人'];
+    else if (event.id === '32-0') next = byName['特許で暮らす自由人'];
+    else if (event.id === '32-6') next = candidates(s, r, s.goal, 1)[0];
     if (next) {
       move(s, next);
       h.text += '。' + s.job + 'になった。';
@@ -403,11 +411,11 @@ function story(s, h, event, choice, r, force) {
     s.training = '';
     move(s, byName[force.job]);
   }
-  if (event.id === '34-0') {
+  if (event.id === '32-0') {
     h.memory = s.history.find((x) => x.title.includes('発明') && x.success)?.age ?? -1;
     h.quote = 'あの設計図、まだ持ってる？';
   }
-  if (event.id === '34-1') {
+  if (event.id === '32-1') {
     h.memory = s.history.find((x) => !x.success)?.age ?? -1;
     h.quote = '試した数なら誰にも負けない。';
   }
@@ -418,14 +426,14 @@ function story(s, h, event, choice, r, force) {
   if (event.id === '30-0') {
     h.quote = '覚えてる？　二人で描いた未来。';
   }
-  if (event.id === '34-8') {
+  if (event.id === '32-8') {
     h.quote = '一緒に始めよう、僕らの会社。';
   }
-  if (age === 36 && s.trial === byName[s.job].trial) {
+  if (age === 33 && s.trial === byName[s.job].trial) {
     h.memory = 24;
     h.quote = 'あの初仕事を思い出そう。';
   }
-  if (age === 36 && ok) {
+  if (age === 33 && ok) {
     s.mastered = s.job;
     s.role = byName[s.job].post;
     t.年収 += Math.ceil((t.年収 * (level + 2)) / 6);
@@ -445,19 +453,19 @@ function story(s, h, event, choice, r, force) {
   }
   if (age >= 22)
     s.family = s.married ? 'パートナー' + (s.children ? '・子ども' + s.children + '人' : '') : 'ひとり暮らし';
-  if (age === 39 && ok) {
-    if (event.id === '39-2') s.service++;
-    if (event.id === '39-6') {
+  if (age === 34 && ok) {
+    if (event.id === '34-2') s.service++;
+    if (event.id === '34-6') {
       s.role = '再雇用の相談役';
       s.returned = true;
     }
-    if (event.id === '39-7') {
+    if (event.id === '34-7') {
       s.city = s.origin;
       s.home = '実家';
       s.role = '世界企業の社長';
       s.family = '両親と同居' + (s.married ? '・' + s.family : '');
     }
-    if (event.id === '39-8') {
+    if (event.id === '34-8') {
       s.sprout = true;
       t.資産 += 1000000;
     }
@@ -474,18 +482,21 @@ export function draw(prev, choice = 0, timingSuccess = false, force = {}) {
   const r = stream(s.seed, i),
     a = stream(s.seed, i, 2),
     t = s.stats;
-  const e = byId[force.event] || ([18, 22, 28, 32].includes(age) ? byAge[age][choice % 3] : planned(s, i));
+  const e =
+    byId[force.event] ||
+    ([18, 22, 28, 31].includes(age) ? byAge[age][age === 18 && isCollege(choice) ? 0 : choice % 3] : planned(s, i));
   if (e.job && force.event && s.job !== e.job) {
     s.training = '';
     move(s, byName[e.job]);
   }
+  if ([18, 28, 31].includes(age) && force.event) choice = +e.id.split('-')[1];
   const { bonus, person } = e;
   const stat = age === 22 ? byName[s.offers[choice]].stat : e.stat;
   const batch = growth(prev, stat, stream(s.seed, i, 3));
   s.talents = batch.talents;
   s.growthTurns = batch.draws;
   const trade = byName[s.job];
-  const act = t[stat] + (age === 36 ? t[trade.stat] / 3 + (s.trial === trade.trial ? 15 : 0) : 0);
+  const act = t[stat] + (age === 33 ? t[trade.stat] / 3 + (s.trial === trade.trial ? 15 : 0) : 0);
   const odds = Math.min(
     0.91,
     0.51 +
@@ -495,11 +506,21 @@ export function draw(prev, choice = 0, timingSuccess = false, force = {}) {
       (p.timing && timingSuccess ? 0.13 : 0) +
       (s.mode ? 0.1 : 0),
   );
-  const raw = age === 0 || r() < odds;
+  const exam =
+    force.event && age === 16
+      ? syllabus(prev, age, choice, stream(s.seed, i, 10 + choice)(), byAge[age].indexOf(e))
+      : force.event && age === 19
+        ? e.need === 'university'
+          ? syllabus({ ...prev, university: true }, age, choice, 0.5)
+          : null
+        : previewExam(prev, choice);
+  if (exam) scoreExam(s, exam, stream(s.seed, i, 4), force);
+  const raw = exam ? exam.total >= exam.border : age === 0 || r() < odds;
   let revived =
     force.revival ??
     (!raw &&
       r() < 0.08 + t.精神 / 520 + (power(s, stat, 2) ? 0.27 : 0) + (s.helped && e.need === 'company' ? 0.56 : 0));
+  if (exam) revived = Boolean(exam.extra || exam.waitlist);
   let success = raw || revived || !!force.freeze || !!force.promotion || force.level >= 4;
   const roll = r();
   let level =
@@ -521,20 +542,22 @@ export function draw(prev, choice = 0, timingSuccess = false, force = {}) {
       : Math.floor(r() * 2));
   if (revived) level = Math.max(3, level);
   let freeze = force.freeze ?? 0;
-  if (force.freeze == null && success && age > 0 && level >= 3 && r() < 0.17) {
+  if (!exam && !revived && force.freeze == null && success && age > 0 && level >= 3 && r() < 0.17) {
     freeze = 1 + Math.floor(r() * 3);
     if (level >= 4) freeze += 3;
     if (level >= 5 && age >= 18) freeze += 3;
   }
-  if (force.freeze == null && age >= 28 && s.losses >= 3 && !s.rewrite && r() < 0.002) {
+  if (!revived && force.freeze == null && age >= 28 && s.losses >= 3 && !s.rewrite && r() < 0.002) {
     freeze = 10;
+    revived = false;
     success = true;
   }
   if (freeze) level = Math.max(level, freeze === 10 ? 6 : freeze >= 7 ? 5 : freeze >= 4 ? 4 : 3);
   const earlier = person && s.history.find((h) => h.person === person);
-  if ([18, 28, 32].includes(age) && force.event) choice = +e.id.split('-')[1];
   const h = {
     ...batch.roll,
+    ...(exam ? { exam } : {}),
+    setback: e.lose,
     id: e.id,
     age,
     stage,
@@ -544,7 +567,7 @@ export function draw(prev, choice = 0, timingSuccess = false, force = {}) {
     level,
     mode: '',
     phase: '',
-    revival: revived ? recover(s, e) : '',
+    revival: revived && !exam ? recover(s, e) : '',
     promotion: '',
     freeze,
     changes: {},
@@ -586,6 +609,7 @@ export function draw(prev, choice = 0, timingSuccess = false, force = {}) {
   t.経験 += success ? 4 : 6;
   t.努力 += 2;
   story(s, h, e, choice, a, force);
+  if (exam) graduate(s, h, choice);
   resolveMode(s, h, e, a, force);
   if (age === 0 || age === 5 || level >= 4 || h.mode === '才能開花ZONE' || a() < 0.14) {
     const skill = pick(SKILLS, a);
@@ -596,7 +620,12 @@ export function draw(prev, choice = 0, timingSuccess = false, force = {}) {
     }
   }
   if (age === 21) {
-    const offers = candidates(s, a, s.goal, h.mode === '内定RUSH' ? 3 : 2);
+    const offers = candidates(s, a, s.goal, s.credits || h.mode === '内定RUSH' ? 3 : 2);
+    if (s.track != null && s.university) {
+      const field = pick(s.track ? [0, 1, 8] : [2, 5, 7], a);
+      const fit = candidates(s, a, field, 1)[0];
+      if (fit.field === field && !offers.includes(fit)) offers[1] = fit;
+    }
     if (s.pro && !offers.some((j) => j.field === 3)) {
       const sports = candidates(s, a, 3, 1)[0];
       if (sports.field === 3) offers[1] = sports;
@@ -612,7 +641,7 @@ export function draw(prev, choice = 0, timingSuccess = false, force = {}) {
   }
   if (s.training) t.年収 = 0;
   if (age >= 19) t.資産 += Math.floor(t.年収 * (age - prev.history.at(-1).age) * (success ? 0.27 : 0.12));
-  if (age === 39) t.資産 += Math.floor(t.年収 * 0.25);
+  if (age === 34) t.資産 += Math.floor(t.年収 * 0.25);
   if (age >= 19 && t.年収 > 0) {
     h.savings = Math.floor((t.年収 * (s.talents[4] / s.growthTurns)) / 420);
     t.資産 += h.savings;

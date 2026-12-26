@@ -30,14 +30,10 @@ try {
     await p.waitForTimeout(2500);
     evidence.samples.push(
       await p.evaluate(async () => {
-        const renderer = document.querySelector('#bank').hidden
-          ? document.querySelector('[data-renderer]').dataset.renderer
-          : 'six-canvas-2d';
-        const gl = document.querySelectorAll('#drums canvas')[1].getContext('webgl2');
-        const hardware =
-          renderer === 'six-canvas-2d'
-            ? 'Chromium 2D (Cloud)'
-            : gl?.getParameter(gl?.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL);
+        if (document.querySelector('#drums') || document.querySelectorAll('#bank .ability').length !== 6)
+          throw Error('Expected six ability reels');
+        const renderer = 'six-canvas-2d',
+          hardware = 'Chromium 2D (Cloud)';
         const a = [],
           start = performance.now();
         let last = start;

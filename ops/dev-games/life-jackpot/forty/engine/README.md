@@ -1,4 +1,4 @@
-# 人生スロット ～運命の40年～ 抽選エンジン
+# 人生スロット ～運命の35年～ 抽選エンジン
 
 通常プレイは `index.js` だけを読み込む。描画、音声、ネットワーク、ストレージ、経過時間には依存しない。
 
@@ -15,4 +15,8 @@
 - `records.js` が16ステータス、人物、スキル、モード、実績、称号、エンディング図鑑を定義。`final.js` は人生の評価とキャッチコピーを組み立てる。
 - DEV専用の `preview.js` は `previewEnding(name, seed)` で検証用の完走状態を作成する。テスト画面からは draw 第4引数で event、level、mode、job、freeze、revival、promotion を指定できる。通常プレイの記録と区別し、本番用ビルドから検証用の入口を除外する。
 
-`node ops/dev-games/test-forty-engine.mjs 100000 simulation.json` で検証。結果の読み方と調整の経緯は `ops/dev-games/forty-qa/balance.md` を参照。
+## 進路と科目
+
+`school.js` に学校・配点・教科・合格ライン・採点と進学処理を集約した。`previewExam(state, choiceIndex)` は選択時点の試験概要を返す。試験がある場合だけ history の項目に exam がある。目標点は学校とシードから選択肢を出す前に確定し、採点には別の乱数系列を使う。共通テストと二次試験は同一の抽選に含まれ、停止間隔や途中のスキップで点数を変更しない。点差が満点の4.6％以内の惜敗時だけ、入試では補欠、学年末と単位認定では追試の抽選を行う。入試に落ちると併願校に進学する。
+
+`node ops/dev-games/test-forty-engine.mjs 100000 school.json` で分布と整合性を検証する。

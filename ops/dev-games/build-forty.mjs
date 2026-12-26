@@ -40,14 +40,11 @@ for (const [name, src] of Object.entries(files)) {
   if (name.endsWith('.js'))
     for (const m of src.matchAll(/(?:from\s*|import\(\s*)['"](\.\.?\/[^'"]+\.js)['"]/g)) {
       const key = relative('/stage', resolve('/stage', dirname(name), m[1]));
-      assert(
-        files[key] ||
-          m[1].endsWith('/billiards/vendor/three.module.min.js') ||
-          (!prod && ['../../foley.js', '../../bearings.js'].includes(m[1])),
-        m[1],
-      );
+      assert(files[key] || (!prod && ['../../foley.js', '../../bearings.js'].includes(m[1])), m[1]);
     }
 }
+assert(!files[prefix + 'index.html'].includes('id="drums"'));
+assert(!Object.keys(files).some((k) => /forty\/reels\/(gpu|index|raster|transport|window)\.js$/.test(k)));
 if (prod) {
   assert(!files[prefix + 'index.html'].includes('lab.js'));
   assert(!files[prefix + 'forty/main.js'].includes('export const lab'));

@@ -1,11 +1,24 @@
-import { abilities, totals } from './engine/growth.js';
+import { abilities, totals, rating } from './engine/growth.js';
 function talentBoard(s) {
   if (!s.talents) return '';
   return (
     '<h3>リールで育った能力 ・ ' +
     s.growthTurns +
     '回の合計</h3><div class="statgrid sixTotals">' +
-    abilities.map((k, i) => '<div>' + k + '<b>' + totals(s)[i] + '</b></div>').join('') +
+    abilities
+      .map(
+        (k, i) =>
+          '<div>' +
+          k +
+          ' <i class="tier" data-rank="' +
+          rating(totals(s)[i]).index +
+          '">' +
+          rating(totals(s)[i]).rank +
+          '</i><b>' +
+          totals(s)[i] +
+          '</b></div>',
+      )
+      .join('') +
     '</div>'
   );
 }
@@ -27,6 +40,26 @@ const $ = (id) => document.getElementById(id);
 const number = (n) => n.toLocaleString('ja-JP');
 export const yen = (n) =>
   n >= 10000 ? Math.floor(n / 10000) + '億' + (n % 10000 ? number(n % 10000) + '万' : '') + '円' : number(n) + '万円';
+function examLog(x) {
+  return (
+    '<small class="exam-record">' +
+    safe(
+      x.kind +
+        '　' +
+        x.total +
+        ' / ' +
+        x.max +
+        '点　ボーダー ' +
+        x.border +
+        (x.waitlist ? '　補欠合格' : x.extra ? '　追試＋' + x.extra : ''),
+    ) +
+    '<br>' +
+    x.papers
+      .map((p) => safe(p.name + ' ' + p.subjects.map((a) => a.label + ' ' + a.points + '/' + a.max).join(' ・ ')))
+      .join('<br>') +
+    '</small>'
+  );
+}
 export function timeline(s) {
   const friends = Object.entries(PEOPLE)
     .map(([key, p]) => {
@@ -53,11 +86,13 @@ export function timeline(s) {
           '<div class="record"><strong>' +
           h.age +
           '歳　' +
+          (h.revival ? '【復活】' : h.age === 0 ? '' : h.success ? '【成功】' : '【失敗】') +
           safe(h.title) +
           '</strong><small>' +
           safe([h.choice, h.revival, h.promotion, h.job, h.skill].filter(Boolean).join(' ・ ')) +
           '</small>' +
           safe(h.text) +
+          (h.exam ? examLog(h.exam) : '') +
           growthLine(h) +
           '<small>' +
           '出来事　' +
@@ -98,7 +133,7 @@ export function gallery(container, book, replay, inspect) {
     for (let b of nav.children) b.setAttribute('aria-pressed', b.textContent === key);
     shelf.replaceChildren();
     const list = tabs[key],
-      owned = book.badges[key] || [];
+      owned = (book.badges[key] || []).map((v) => (key === '実績' && v === '走り抜けた40年' ? '走り抜けた35年' : v));
     if (key === '履歴') {
       shelf.textContent = '最近の20回を保存します。';
       list.forEach((s) => {
@@ -199,6 +234,8 @@ export function result(el, s, r) {
     住居: r.home,
     居住地: r.city,
     愛車: r.car,
+    ...(s.highSchool ? { 高校: s.highSchool + ' ・ ' + (s.track ? '理系' : '文系') } : {}),
+    ...(s.college ? { 大学: s.college } : {}),
     家族: r.family,
     友人: r.friends,
     知名度: t.知名度,
@@ -214,7 +251,7 @@ export function result(el, s, r) {
     safe(r.rank) +
     '</b><small>' +
     r.score +
-    ' pt</small></div><h2>40歳　' +
+    ' pt</small></div><h2>35歳　' +
     safe(r.job) +
     '</h2></div><div class="summary"><small>' +
     safe(r.title) +
@@ -242,7 +279,7 @@ export function result(el, s, r) {
   sprite(el.querySelector('.plate'), 'bg', homeTile(r));
   sprite(el.querySelector('.lead'), 'suits', costume(r.job));
   const guest = s.married ? 'partner' : s.history.some((h) => h.person === 'friend') ? 'friend' : 'guide';
-  const cast = companion({ age: 40, job: r.job }, guest) || (s.married ? ['story', 4] : ['people', personIndex(guest)]);
+  const cast = companion({ age: 35, job: r.job }, guest) || (s.married ? ['story', 4] : ['people', personIndex(guest)]);
   sprite(el.querySelector('.cast'), ...cast);
   el.style.setProperty(
     '--tint',

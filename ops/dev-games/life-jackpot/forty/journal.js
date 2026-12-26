@@ -15,12 +15,13 @@ function decode(value, fallback) {
     return fallback;
   }
 }
+const oldAges = [...AGES.slice(0, 16), 32, 34, 36, 39];
 function valid(s) {
   return (
     !!s &&
     Number.isInteger(s.seed) &&
     s.history?.length <= AGES.length &&
-    s.history.every((h, i) => h.age === AGES[i] && h.changes && typeof h.text === 'string') &&
+    s.history.every((h, i) => h.age === (s.goalAge ? AGES : oldAges)[i] && h.changes && typeof h.text === 'string') &&
     Array.isArray(s.skills) &&
     STATS.every((k) => Number.isFinite(s.stats?.[k]))
   );
@@ -106,6 +107,16 @@ export function journal(test, warn) {
       const s = decode(raw, null);
       try {
         if (valid(s) && !s.complete) {
+          // Older runs have the same chapter count but a different adult calendar.
+          if (!s.goalAge) {
+            s.goalAge = 35;
+            for (const [i, h] of s.history.entries()) {
+              const old = h.age;
+              h.age = AGES[i];
+              if (old !== h.age) h.id = h.id.replace(/^\d+-/, h.age + '-');
+              if (h.memory >= 32) h.memory = { 32: 31, 34: 32, 36: 33, 39: 34 }[h.memory] ?? h.memory;
+            }
+          }
           next(s);
           return s;
         }

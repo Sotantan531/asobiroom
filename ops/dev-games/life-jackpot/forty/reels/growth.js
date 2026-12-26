@@ -1,5 +1,5 @@
 import { constellation } from './constellation.js';
-import { abilities, totals } from '../engine/growth.js';
+import { abilities, totals, rating } from '../engine/growth.js';
 import { symbolImage } from './atlas.js';
 
 const jewels = ['diamond', 'book', 'trophy', 'heart', 'cash', 'star'];
@@ -64,7 +64,7 @@ export function bank(root, clock, settings, audio, speed, spark) {
     b.innerHTML =
       '<span class="badge"><strong>' +
       label +
-      '</strong><b>0</b></span><span class="glass"><canvas width="288" height="168"></canvas><i></i></span><span class="flare"></span>';
+      '</strong><i class="tier">F</i><b>0</b></span><span class="glass"><canvas width="288" height="168"></canvas><i></i></span><span class="flare"></span>';
     const glass = b.querySelector('.glass'),
       badge = b.querySelector('.badge');
     const logo = symbolImage(jewels[i]);
@@ -73,6 +73,16 @@ export function bank(root, clock, settings, audio, speed, spark) {
     const g = glass.firstElementChild.getContext('2d');
     return { b, g, logo, total: badge.lastElementChild, label, i, spin: false, frame: 0 };
   });
+  function tally(slot, n) {
+    const { rank, index } = rating(n);
+    const el = slot.total.previousElementSibling;
+    if (el.textContent !== rank || !el.dataset.rank) {
+      el.textContent = rank;
+      el.dataset.rank = index;
+      if (slot.landed) el.classList.add('up');
+    }
+    slot.total.textContent = n;
+  }
   const fx = constellation(root, clock, settings, speed);
   const lamps = document.getElementById('fever');
   let frame = 0,
@@ -149,7 +159,7 @@ export function bank(root, clock, settings, audio, speed, spark) {
           if (v >= 15) audio.se('jewel');
           else if (v >= 10) audio.se('glint');
         }
-        if (slot.landed) slot.total.textContent = base[i] + Math.round(v * Math.min(1, (u - 0.55) / 0.4));
+        if (slot.landed) tally(slot, base[i] + Math.round(v * Math.max(0, Math.min(1, (u - 0.55) / 0.4))));
         if (u >= 1) slot.spin = false;
       } else {
         const dt = Math.max(0, t - stamp - 35 * (run.back ? 5 - i : i));
@@ -209,7 +219,8 @@ export function bank(root, clock, settings, audio, speed, spark) {
       b.classList.toggle('focus', run?.focus === i);
       b.classList.toggle('rolling', rolling);
       b.dataset.prize = rolling || !v ? '' : v >= 15 ? 'gem' : v >= 10 ? 'gold' : 'hit';
-      slot.total.textContent = rolling ? base[i] : base[i] + v;
+      slot.total.previousElementSibling.classList.remove('up');
+      tally(slot, rolling ? base[i] : base[i] + v);
       b.setAttribute(
         'aria-label',
         label + ' ' + (rolling ? '停止' : (v ? 'プラス' + v + ' ' : '') + '合計' + slot.total.textContent),
@@ -246,6 +257,12 @@ export function bank(root, clock, settings, audio, speed, spark) {
     if (held) stopFrame();
     else if (!frame && !root.hidden) paint(now());
   }
+  function reverse() {
+    if (!run || root.hidden) return;
+    run.back = true;
+    stamp = now();
+    hold(false);
+  }
   function hide() {
     stopFrame();
     fx.reset();
@@ -255,5 +272,5 @@ export function bank(root, clock, settings, audio, speed, spark) {
     fx.collect();
     root.classList.add('cascade');
   }
-  return { show, brake, hide, complete, hold, slow, charge: fx.charge, clearFx: fx.reset };
+  return { show, brake, hide, complete, hold, reverse, slow, charge: fx.charge, clearFx: fx.reset };
 }

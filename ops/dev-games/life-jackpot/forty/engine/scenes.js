@@ -1,4 +1,4 @@
-// What was learned at 24 resurfaces at 36. The final two columns name
+// What was learned at 24 resurfaces at 33. The final two columns name
 // the second skill check and the reward for completing the project.
 const stories = [
   `救急医 夜明けに「助かったよ」の一言 島の子がヘリに向かって手を振った 人脈 信用

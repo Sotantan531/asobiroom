@@ -386,7 +386,7 @@ section {
   z-index: 2;
   pointer-events: none;
 }
-.marquee img {
+.marquee .crest {
   position: absolute;
   height: 114%;
   width: 65%;
@@ -611,10 +611,7 @@ section {
     0 0 0 0.88cqw #c79f54,
     0 0 2.5cqw #000;
 }
-#drums {
-  position: absolute;
-  inset: 0;
-}
+
 #shutters {
   position: absolute;
   inset: 0;
@@ -1062,7 +1059,7 @@ option {
   #lcd {
     border-width: 2px;
   }
-  .marquee img {
+  .marquee .crest {
     height: 130%;
   }
   #options {

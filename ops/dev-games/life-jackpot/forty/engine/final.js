@@ -16,7 +16,7 @@ export function finish(s) {
   const best = wins.reduce((a, b) => (a.level > b.level ? a : b));
   const impact = (h) =>
     (h.choice ? 16 : 0) +
-    (h.age === 36 ? 10 : 0) +
+    (h.age === 33 ? 10 : 0) +
     (h.age >= 18 ? 3 : 0) +
     Object.values(h.changes)
       .filter((x) => x < 0)
@@ -64,7 +64,7 @@ export function finish(s) {
       ? scenes[j.name].moment +
         '。' +
         (s.trial === j.trial ? '24歳、あの初仕事が原点だった。' : '遠回りの先にこの景色があった。')
-      : '40歳、' + s.job + 'の手帳に残る次の目標は「' + j.work + '」。',
+      : (s.goalAge ?? 40) + '歳、' + s.job + 'の手帳に残る次の目標は「' + j.work + '」。',
     catchphrase,
     job: s.job,
     role: s.role,
@@ -94,8 +94,9 @@ function headline(s, j, worst) {
   if (s.job === '屋台の二代目エース') return 'あの日の勝負服を脱いで、今日は麺の湯切り。';
   if (s.job === '特許で暮らす自由人') return '子どものころの発明が、今も生活を支えている。';
   if (s.rewrite) return '巻き戻した記憶の先で、' + s.job + 'になった。';
-  if (s.mastered && j.field === s.goal) return '5歳の「' + s.dream + '」が、40歳の仕事になった。';
+  if (s.mastered && j.field === s.goal)
+    return '5歳の「' + s.dream + '」が、' + (s.goalAge ?? 40) + '歳の仕事になった。';
   if (s.married && s.children) return '小さな手に引かれ、今日も仕事から家に帰る。';
-  if (worst && worst.age < 39) return worst.age + '歳の「' + worst.title + '」でつまずき、今は' + s.job + '。';
+  if (worst && worst.age < 34) return worst.age + '歳の「' + worst.title + '」でつまずき、今は' + s.job + '。';
   return s.dream + '。そう願った子は、' + s.job + 'になった。';
 }

@@ -5,10 +5,10 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="robots" content="noindex,nofollow,noarchive" />
     <meta name="theme-color" content="#060e22" />
-    <title>人生スロット ～運命の40年～ | Asobiroom DEV</title>
+    <title>人生スロット ～運命の35年～ | Asobiroom DEV</title>
     <meta
       name="description"
-      content="誕生から40歳まで、20回のスロットとあなたの選択で紡ぐ人生。あの日の夢を、もう一度。"
+      content="誕生から35歳まで、20回のスロットとあなたの選択で紡ぐ人生。あの日の夢を、もう一度。"
     />
     <link rel="icon" href="/dev/refresh/icon-192.png" />
     <link rel="preload" as="image" href="./forty/art/key.webp" />
@@ -27,12 +27,15 @@
           '人生スロット',
           [
             '大きなボタンを押して回転。もう一度押すと6つが順に止まる。長押しで光と音を溜め、指を離して解放！',
-            '各能力が毎回＋1〜＋20成長。上の数字は累計。＋10から金、＋15から虹。FEVERの5文字が揃うと全リールで高い数字が出やすくなる。',
+            '通常時は各能力が毎回＋1〜＋20成長。上の数字は累計。＋10から金、＋15から虹。FEVERの5文字が揃うと全リールで高い数字が出やすくなる。',
             'その場面の注目能力と運が成功率に影響する。経済力は19歳以降の貯蓄にも効く。回す前にリールをタップすると詳しく見られる。',
-            '20回で40歳。節目には進路を選ぼう。目押しの年は光が中央に来たときに「回す」を押すとチャンス。設定でアシストを選べる。',
+            '能力の累計が15、35、60、85、105、125、145、170、200になると、Fから順にE・D・C・B・A・S・SS・SSS・EXへ昇格。リールをタップして次の目標を確認。',
+            '15歳で高校入試、16歳で文理選択と学年末テスト。大学進学を選ぶと18歳で大学入試、19歳で単位認定。科目ごとに点数を止めよう。',
+            '入試では科目の合計がボーダー以上で合格。共通テストと二次試験は合算。学校や配点はゲーム用の架空の設定で、毎回ボーダーが変わる。惜しくも届かなかった時は補欠合格の可能性も。',
+            '20回で35歳。節目には進路を選ぼう。目押しの年は光が中央に来たときに「回す」を押すとチャンス。設定でアシストを選べる。',
             '成功だけでなく努力や出会いも記録される。液晶の予告は白・青・緑・紫と強くなり、赤以上は成功。金と虹は特別な恩恵の合図。',
             '止める順や長押しの長さで出目は変わらない。指でリールをなぞって個別に止めてもOK。結果はボタンを押すまで読める。',
-            'PCはスペースで回転・長押し・停止、1〜6で個別停止、1〜3で進路選択、Aでオート、Sで演出スキップ、Pで一時停止。',
+            'PCはスペースで回転・長押し・停止、1〜6で個別停止、1〜4で進路選択、Aでオート、Sで演出スキップ、Pで一時停止。',
             '進行と図鑑はこのブラウザに保存。データの消去やプライベートブラウズに注意。現金・課金・換金は一切ありません。',
           ],
           [],
@@ -43,6 +46,7 @@
     <link rel="stylesheet" href="./forty/stage.css" />
     <link rel="stylesheet" href="./forty/cinema.css" />
     <link rel="stylesheet" href="./forty/growth.css" />
+    <link rel="stylesheet" href="./forty/school.css" />
   </head>
   <body>
     <main>
@@ -50,8 +54,8 @@
         <div class="sky"></div>
         <div class="stardust"></div>
         <div class="opening">
-          <img class="wordmark" src="./forty/art/logo.webp" alt="人生スロット ～運命の40年～" />
-          <p>6つの能力を回して、40歳の未来へ。</p>
+          <canvas class="crest wordmark" width="880" height="451" role="img" aria-label="人生スロット ～運命の35年～"></canvas>
+          <p>6つの能力を回して、35歳の未来へ。</p>
           <button id="begin" class="ruby">人生をはじめる</button>
           <button id="resume" class="ivory" hidden>つづきから</button>
           <nav>
@@ -65,7 +69,7 @@
         <div id="machine">
           <div class="rail left"></div>
           <div class="rail right"></div>
-          <div class="marquee"><i></i><img src="./forty/art/logo.webp" alt="人生スロット" /><i></i></div>
+          <div class="marquee"><i></i><canvas class="crest" width="880" height="451" role="img" aria-label="人生スロット ～運命の35年～"></canvas><i></i></div>
           <div id="lcd">
             <div id="scene" class="plate"></div>
             <div id="climate"></div>
@@ -73,7 +77,7 @@
             <div class="actor" id="hero"></div>
             <div id="age"></div>
             <div id="stage"></div>
-            <div id="streak"></div>
+            <div id="streak"></div><div id="yearline"></div>
             <div id="caption" aria-live="polite"></div>
             <div id="options"></div>
             <div id="timing" hidden><i></i></div>
@@ -81,10 +85,11 @@
           <div id="meter">
             <button data-panel="status" id="stat"></button>
             <div id="fever" aria-hidden="true"><i>F</i><i>E</i><i>V</i><i>E</i><i>R</i></div>
+            <button id="report" data-panel="marks" hidden>科目別の点数 ›</button>
             <button id="mode" data-panel="status"></button>
           </div>
           <div id="window">
-            <div id="drums" hidden></div>
+            <div id="papers" hidden></div>
             <div id="bank" role="group" aria-label="6つの能力リール"></div>
             <div id="shutters"></div>
           </div>

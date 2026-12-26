@@ -56,7 +56,7 @@ try {
         if (option) option.click();
         press('action');
       }
-      if (!document.querySelector('#ending:not([hidden])')) throw Error('Did not reach 40');
+      if (!document.querySelector('#ending:not([hidden])')) throw Error('Did not reach 35');
     }, i);
     if ([0, 9, 19, 24, 29].includes(i)) {
       await p.waitForTimeout(240);

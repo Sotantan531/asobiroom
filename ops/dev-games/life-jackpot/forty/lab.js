@@ -29,7 +29,7 @@ export function before(seed, age, event) {
   let state = create(seed);
   for (const step of AGES) {
     if (step >= age) break;
-    const appoint = event?.job && ((age === 24 && step === 22) || (age === 36 && step === 34));
+    const appoint = event?.job && ((age === 24 && step === 22) || (age === 33 && step === 32));
     state = draw(state, 0, false, appoint ? { job: event.job } : {});
   }
   return state;
@@ -87,10 +87,12 @@ function mount(
     <nav aria-label="テスト項目"></nav>
     <div class="lab-grid lab-params">
       <label>乱数シード<input type="number" inputmode="numeric" id="lab-seed" value="12345" min="0" max="4294967295"></label>
-      <label>年齢<select id="lab-age"></select><input id="lab-final-age" readonly value="40歳" hidden></label>
+      <label>年齢<select id="lab-age"></select><input id="lab-final-age" readonly value="35歳" hidden></label>
       <label>速度<select id="lab-speed"></select></label></div>
     <div class="lab-pane" data-page="draw">
       <div class="lab-grid">
+        <button class="lab-wide" id="lab-college">理系入試を試す（国立で補欠合格）</button>
+        <button class="lab-wide" id="lab-high">高校入試から進路を選ぶ</button>
         <button class="lab-wide" id="lab-six">6能力のFEVERを試す（手動停止）</button>
         <label class="lab-wide">人生イベント<select id="lab-event"></select></label>
         <div class="lab-hint lab-wide" id="lab-condition"></div>
@@ -100,7 +102,7 @@ function mount(
         <label>カットイン<select id="lab-cut"></select></label>
         <label>確定演出<select id="lab-seal"></select></label>
         <label>復活・昇格など<select id="lab-action"></select></label>
-        <label>成立図柄<select id="lab-symbol"></select></label>
+        <label>確定マーク<select id="lab-symbol"></select></label>
         <label>演出レベル<select id="lab-level"></select></label>
         <div class="lab-hint lab-wide" id="lab-selection" hidden></div>
       </div>
@@ -112,7 +114,7 @@ function mount(
       <label>エンディング<select id="lab-ending"></select></label>
       <p class="lab-hint" id="lab-final-hint"></p>
       <label>発表ランク<select id="lab-rank"></select></label>
-      <p>指定した職業で40歳を迎える検証用の人生を生成します。</p>
+      <p>指定した職業で35歳を迎える検証用の人生を生成します。</p>
     </div>
     <div class="lab-pane" data-page="art" hidden>
       <label>原画と図柄<select id="lab-atlas"></select></label>
@@ -158,7 +160,7 @@ function mount(
   const numbered = (items, start = 0) => items.map((item, i) => [i + start, i + 1 + '　' + item]);
   fill(
     'age',
-    [...AGES, 40].map((n) => [n, n + '歳']),
+    [...AGES, 35].map((n) => [n, n + '歳']),
   );
   fill(
     'speed',
@@ -190,10 +192,10 @@ function mount(
       hero: '主人公の成長',
       people: '登場人物',
       story: '再会と隠しルート',
-      suits: '40歳の衣装',
+      suits: '35歳の衣装',
       bg: '舞台背景',
       cut: 'カットイン',
-      symbols: 'リール図柄',
+      symbols: '演出図柄',
     }),
   );
   fill('music', entries(musicList));
@@ -212,8 +214,8 @@ function mount(
     return input;
   });
 
-  const modesAt = [3, 13, 26, 19, 21, 24, 28, 28, 32, 34, 34];
-  const ages = [0, 5, 10, 15, 18, 22, 28, 35, 40];
+  const modesAt = [3, 13, 26, 19, 21, 24, 28, 28, 31, 32, 32];
+  const ages = [0, 5, 10, 15, 18, 22, 28, 32, 35];
   const suits = '科学者 経営者 スポーツ選手 芸術家 エプロン 料理人 作業着 宇宙飛行士 幻想世界'.split(' ');
   const presetKeys = ['freeze', 'omen', 'cut', 'seal', 'mode', 'symbol', 'action', 'level'];
   const seed = () => Number(value('seed')) >>> 0;
@@ -225,13 +227,13 @@ function mount(
     graph;
   function summary() {
     const list = presetKeys.filter((k) => value(k)).map((k) => el(k).selectedOptions[0].textContent);
-    el('selection').hidden = !list.length || value('age') === '40';
+    el('selection').hidden = !list.length || value('age') === '35';
     el('selection').textContent = list.join(' ／ ');
   }
   for (const key of presetKeys) el(key).addEventListener('change', summary);
   function refresh() {
     const target = +value('age');
-    const terminal = target === 40;
+    const terminal = target === 35;
     if (event()?.age !== target) choose('event', '');
     state = before(seed(), target, event());
     for (const [i, k] of STATS.entries()) {
@@ -239,7 +241,7 @@ function mount(
       stats[i].value = '';
     }
     for (const key of presetKeys) el(key).disabled = terminal;
-    el('run').textContent = terminal ? '40歳を再生' : '抽選を再生';
+    el('run').textContent = terminal ? '35歳を再生' : '抽選を再生';
     el('condition').textContent = terminal
       ? '全20回を経た人生。能力を調整して総合評価を確認できます。'
       : event()
@@ -271,6 +273,23 @@ function mount(
     endingHint();
     refresh();
   }
+  function admission(college) {
+    if (lab.busy()) return;
+    reset();
+    choose('seed', 3);
+    choose('age', college ? 18 : 15);
+    refresh();
+    hide();
+    lab.audio.unlock();
+    let s = create(3);
+    for (const step of AGES) {
+      if (step >= (college ? 18 : 15)) break;
+      s = draw(s, step === 16 ? 1 : 0, true);
+    }
+    lab.school(s);
+  }
+  el('college').onclick = () => admission(true);
+  el('high').onclick = () => admission(false);
   el('six').onclick = () => {
     if (lab.busy()) return;
     reset();
@@ -408,7 +427,7 @@ function mount(
   function log() {
     if (lab.busy()) return;
     const s = lab.last();
-    const fx = s?.history?.length && report.年齢 !== 40 ? plan(s, report) : null;
+    const fx = s?.history?.length && report.年齢 !== 35 ? plan(s, report) : null;
     el('log').textContent = s?.history?.length
       ? JSON.stringify(
           {
@@ -417,7 +436,7 @@ function mount(
             抽選: s.history.at(-1),
             演出候補: fx
               ? {
-                  図柄: fx.symbols.map((k) => symbols[k]),
+                  図柄: symbols[fx.symbol],
                   予告: omens[fx.omen],
                   カットイン: cuts[fx.cut],
                   確定: seals[fx.seal],
@@ -487,7 +506,7 @@ function mount(
   trigger.onclick = show;
   async function start(ending, manual = false) {
     if (lab.busy()) return;
-    const useFinal = ending || +value('age') === 40;
+    const useFinal = ending || +value('age') === 35;
     const current = ending ? previewEnding(value('ending'), seed()) : state;
     const base = { ...current, stats: { ...current.stats } };
     if (!ending)
@@ -501,7 +520,7 @@ function mount(
       base.mode = '';
     }
     const speed = Number(value('speed'));
-    report = { 速度: speed, 年齢: useFinal ? 40 : +value('age'), ...options };
+    report = { 速度: speed, 年齢: useFinal ? 35 : +value('age'), ...options };
     if (ending) Object.assign(report, { 結末: value('ending'), ランク: value('rank') || '自動' });
     hide();
     lab.audio.unlock();

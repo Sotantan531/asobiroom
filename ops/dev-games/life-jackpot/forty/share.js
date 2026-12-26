@@ -1,9 +1,10 @@
+import { crest } from './crest.js';
 // Results are composed locally. Only explicit clicks below can invoke system
 // share, download or clipboard. Never send the DEV route, profile or seed.
 import { JOBS } from './engine/index.js';
 
 const homeURL = 'https://asobiroom.net/';
-const game = '人生スロット ～運命の40年～';
+const game = '人生スロット ～運命の35年～';
 const formats = [
   { name: '縦長', ratio: '9:16', w: 1080, h: 1920 },
   { name: '正方形', ratio: '1:1', w: 1080, h: 1080 },
@@ -270,7 +271,7 @@ function compose(data, art, choice) {
   }
   function career(x, y, width, size) {
     const age = choice === 1 ? 32 : 41;
-    label('40歳  ─  ' + data.title, x, y, age, width, amber, serif, 800, 6);
+    label('35歳  ─  ' + data.title, x, y, age, width, amber, serif, 800, 6);
     const scale = Math.min(size, (width / Math.max(1, data.job.length)) * 1.28);
     g.shadowColor = '#000b26';
     g.shadowBlur = 17;
@@ -348,7 +349,7 @@ function compose(data, art, choice) {
   }
   portrait(...layout.actor);
   const [lx, ly, lw] = layout.logo;
-  g.drawImage(art.logo, lx - lw / 2, ly, lw, (lw * art.logo.naturalHeight) / art.logo.naturalWidth);
+  crest(g, art.logo, lx - lw / 2, ly, lw);
   stamp(...layout.seal);
   career(...layout.story);
   figures(...layout.figures);
@@ -389,7 +390,7 @@ export function mountShare(container, state, result) {
   const details = values(state, result);
   const text = [
     game,
-    '40歳の職業は' + details.job + '。人生ランク ' + details.rank,
+    '35歳の職業は' + details.job + '。人生ランク ' + details.rank,
     '称号「' + details.title + '」',
     '年収 ' + details.salary + '　総資産 ' + details.assets,
     details.quote,

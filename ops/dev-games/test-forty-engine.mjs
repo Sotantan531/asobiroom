@@ -45,6 +45,7 @@ const r = {
   inputs:
     'seed 0…N−1. Separate reproducible PRNG for uniform valid choices and 50% timing on timing events. Additional counterfactual cases excluded from these distributions.',
   ranks: zero(RANKS),
+  exams: {},
   jobs: zero(JOBS.map((j) => j.name)),
   entries: zero(MODES.map((m) => m.name)),
   phases: {},
@@ -138,12 +139,46 @@ function run(seed, intervene = 0, strict = false) {
     if (s.training) assert(s.university && s.stats.年収 === 0 && h.age === 22);
     if (s.children) assert(s.married);
     if (h.age >= 22) assert(h.job);
-    if (h.age === 24 || h.age === 36) assert.equal(EVENTS.find((e) => e.id === h.id).job, h.job);
+    if (h.age === 24 || h.age === 33) assert.equal(EVENTS.find((e) => e.id === h.id).job, h.job);
     assert(h.memory < h.age);
     const show = plan(s);
     duration += spinTime(s, p, show);
     if (h.revival) add(r.recoveryEffects, routes.find((row) => row[0].test(h.revival))[5]);
-    assert.equal(new Set(show.symbols).size === 1, h.success);
+    assert.ok(show.symbol);
+    if (h.exam) {
+      const x = h.exam;
+      let total = 0,
+        max = 0;
+      for (const paper of x.papers) {
+        assert.equal(
+          paper.points,
+          paper.subjects.reduce((sum, u) => sum + u.points, 0),
+        );
+        assert.equal(
+          paper.max,
+          paper.subjects.reduce((sum, u) => sum + u.max, 0),
+        );
+        assert(paper.subjects.every((u) => Number.isInteger(u.points) && u.points >= 0 && u.points <= u.max));
+        total += paper.points;
+        max += paper.max;
+      }
+      assert.equal(total, x.total);
+      assert.equal(max, x.max);
+      assert.equal(h.success, total >= x.border || !!h.revival);
+      if (h.revival) assert(total < x.border && (x.extra + total === x.border || x.waitlist === total));
+      const key = [
+        h.age,
+        ...(h.age === 15 || h.age === 18 ? [x.school] : []),
+        x.kind,
+        x.papers.map((g) => g.subjects.length).join('+'),
+      ].join(' ');
+      const v = (r.exams[key] ??= { count: 0, pass: 0, revival: 0, min: max, max: 0 });
+      v.count++;
+      v.pass += +h.success;
+      v.revival += +!!h.revival;
+      v.min = Math.min(v.min, x.border);
+      v.max = Math.max(v.max, x.border);
+    }
     assert.equal(show.seal >= 0, h.level >= 4);
     if (show.seal >= 0) add(r.plannedSeals, seals[show.seal]);
     if (show.omen >= 0) add(r.plannedOmens, omens[show.omen]);

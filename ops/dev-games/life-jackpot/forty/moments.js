@@ -1,7 +1,7 @@
 // Each rescue has its own prop, intervention and timing. The family is selected
 // by what actually interrupted the event. The outcome was already drawn.
 export const routes = [
-  [/合格|推薦|審査|採用/, 'pass', 'letter', 6, 'mail', '届いた知らせ'],
+  [/合格|追試|推薦|審査|採用/, 'pass', 'letter', 6, 'mail', '届いた知らせ'],
   [/逆走|走っ|バトン|延長戦/, 'trophy', 'sprint', 5, 'bolt', '最後の直線'],
   [/スポンサー|支援|援助|出資|資金/, 'contract', 'startup', 12, 'rail', '救いの投資'],
   [/発明|ヒント|アイデア|名案/, 'awake', 'robot', 3, 'noise', 'ひらめきの瞬間'],

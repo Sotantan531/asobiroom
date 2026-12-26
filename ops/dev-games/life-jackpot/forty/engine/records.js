@@ -1,6 +1,6 @@
 import { JOBS, FIELDS } from './careers.js';
 export const STATS = '知力 体力 魅力 会話 努力 精神 創造 運 経験 人脈 資産 年収 幸福度 健康 知名度 信用'.split(' ');
-export const AGES = [0, 3, 5, 8, 11, 13, 15, 16, 18, 19, 21, 22, 24, 26, 28, 30, 32, 34, 36, 39];
+export const AGES = [0, 3, 5, 8, 11, 13, 15, 16, 18, 19, 21, 22, 24, 26, 28, 30, 31, 32, 33, 34];
 export const STAGES = '誕生編 幼少期編 小学生編 中学生編 高校生編 青年期編 社会人編 人生の転機編 飛躍編'.split(' ');
 export const RANKS = 'D C B A S SS SSS EX LEGEND GOD ？？？'.split(' ');
 export const PEOPLE = {
@@ -12,7 +12,7 @@ export const PEOPLE = {
   investor: { name: '藤堂', role: '経営者', line: '今度は私が助ける番だ。' },
   parents: { name: '父と母', role: '両親', line: 'いつでも帰っておいで。' },
   guide: { name: '灯', role: '運命の案内人', line: '物語の先を、のぞいてみる？' },
-  future: { name: '未来の自分', role: '40歳', line: '遠回りも、ちゃんと道だった。' },
+  future: { name: '未来の自分', role: '35歳', line: '遠回りも、ちゃんと道だった。' },
 };
 const skillTypes = [
   ['加点', '成長時に追加で伸ばす'],
@@ -88,7 +88,7 @@ const records = [
   ['奇跡の飼い主', '猫に養われる', (s) => s.job === '猫の付き人'],
   ['歩く黒歴史', '百回の失敗を越えた', (s) => s.hundred],
   ['空とぶ名刺', '異星人の仕事仲間', (s) => s.job === '宇宙文明の発見者' && s.mastered],
-  ['走り抜けた40年', '20の章を完走した', (s) => s.history.length === AGES.length],
+  ['走り抜けた35年', '20の章を完走した', (s) => s.history.length === AGES.length],
 ];
 const laurels = [
   '命のリレー 白衣の伴走者 真夜中の灯 車輪のダンサー 産声の守人 光の診断士 野生の味方 深夜の聞き役 島の笑顔 歩みの設計者',
@@ -120,4 +120,4 @@ export function honors(s) {
   if (s.trial) achievements.unshift(s.trial);
   return { titles, achievements };
 }
-export const ENDINGS = JOBS.map((j) => ({ name: j.work, hint: j.name + 'で40歳を迎える・' + FIELDS[j.field] }));
+export const ENDINGS = JOBS.map((j) => ({ name: j.work, hint: j.name + 'で35歳を迎える・' + FIELDS[j.field] }));
