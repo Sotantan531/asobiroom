@@ -119,7 +119,7 @@ test('server owns entropy, results, input identity, stage, rematch and CPU subst
   send(0, { type: 'rematch' });
   assert.equal(t.session, undefined);
 });
-for (const id of [15, 49])
+for (const id of [15, 33, 45, 49])
   test('hidden choices #' + id + ' stay private until reveal', () => {
     const { inbox, packet, send, vote, advance } = setup(id);
     vote();

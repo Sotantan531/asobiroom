@@ -1,15 +1,15 @@
 import * as T from 'three';
-import type {MiniContext} from '../../../contracts';
-import {cap,seats} from '../rules/base';
+import type { MiniContext } from '../../../contracts';
+import { cap, seats } from '../rules/base';
 
-export const color=[0xef2528,0x008de8,0x00ae55,0xffac04];
-const team=[
- ['#ff7050','#e61521','#7f0719'],
- ['#31dafa','#047ada','#083d87'],
- ['#35e878','#009c55','#074137'],
- ['#ffe630','#ee9000','#91420c']
+export const color = [0xef2528, 0x008de8, 0x00ae55, 0xffac04];
+const team = [
+  ['#ff7050', '#e61521', '#7f0719'],
+  ['#31dafa', '#047ada', '#083d87'],
+  ['#35e878', '#009c55', '#074137'],
+  ['#ffe630', '#ee9000', '#91420c'],
 ];
-const stylesheet=`
+const stylesheet = `
 .jn-layer{--em:clamp(7px,min(1vw,1.8dvh),23px);pointer-events:none;overflow:hidden;position:absolute;inset:0;isolation:isolate;
  color:white;line-height:1.08;text-align:center;font-family:var(--round,system-ui,sans-serif);font-weight:950;user-select:none;container-type:size}
 .jn-layer [hidden]{display:none!important}
@@ -56,103 +56,156 @@ const stylesheet=`
  .jn-strip,.jn-layer.shared .jn-strip{font-size:clamp(10px,2.73cqw,21px);bottom:21%;left:50%;max-width:95%}
  .jn-mark{font-size:clamp(8px,2.6cqw,17px)}
 }
+@container(aspect-ratio < 5/7){
+ .jn-layer.pinball .jn-strip{bottom:15.4%}
+}
 `;
-function set(node:HTMLElement,text:string){if(node.textContent!==text)node.textContent=text}
-function pigment(node:HTMLElement,i:number){['--hi','--mid','--lo'].forEach((name,k)=>node.style.setProperty(name,team[i][k]))}
-const el=(name:string,cls='')=>{const node=document.createElement(name);node.className=cls;return node};
-interface Mark {node:HTMLElement;visible:boolean;pos:T.Vector3;}
-type Bubble=Mark&{id:number;txt:HTMLElement;cached:T.Vector3;};
+function set(node: HTMLElement, text: string) {
+  if (node.textContent !== text) node.textContent = text;
+}
+function pigment(node: HTMLElement, i: number) {
+  ['--hi', '--mid', '--lo'].forEach((name, k) => node.style.setProperty(name, team[i][k]));
+}
+const el = (name: string, cls = '') => {
+  const node = document.createElement(name);
+  node.className = cls;
+  return node;
+};
+interface Mark {
+  node: HTMLElement;
+  visible: boolean;
+  pos: T.Vector3;
+}
+type Bubble = Mark & { id: number; txt: HTMLElement; cached: T.Vector3 };
 export class JungleHUD {
- readonly layer=el('div','jn-layer');
- private readonly labels:Bubble[]=[];
- private readonly marks=new Map<string,Mark>();
- private readonly strip=el('div','jn-strip');
- private readonly lead=el('span');
- private readonly note=el('b');
- private readonly meter=el('span','jn-meter');
- private readonly fill=el('i');
- private readonly clip=new T.Vector3();
- constructor(readonly ctx:MiniContext){
-   const sheet=document.createElement('style');sheet.textContent=stylesheet;this.layer.append(sheet);
-   if((ctx.local?.length??1)>1)this.layer.classList.add('shared');
-   for(const i of seats){
-     const node=el('div','jn-tag'+(i===ctx.focus?' jn-focus':''));
-     pigment(node,i);
-     const txt=el('b'),badge=el('i');badge.textContent=i+1+'P';node.append(txt,badge);node.hidden=true;
-     this.layer.append(node);this.labels.push({id:i,node,txt,pos:new T.Vector3(),cached:new T.Vector3(),visible:false});
-   }
-   this.meter.append(this.fill);this.strip.append(this.lead,this.meter,this.note);
-   this.layer.append(this.strip);this.strip.hidden=true;ctx.overlay.append(this.layer);
- }
- reset(){
-   for(const n of this.labels)n.visible=false;
-   for(const n of this.marks.values())n.visible=false;
-   this.strip.hidden=true;
- }
- tag(i:number,p:T.Vector3,text=''){
-   const n=this.labels[i];n.visible=true;n.pos.copy(p);set(n.txt,text);
- }
- mark(key:string,p:T.Vector3,value:string,style='',i?:number){
-   let n=this.marks.get(key);
-   if(!n){
-     const node=el('div');n={pos:new T.Vector3(),visible:false,node};this.marks.set(key,n);this.layer.append(node);
-     if(i!==undefined)pigment(node,i);
-     if(style==='aim')node.append(el('em'));
-   }
-   const cls='jn-mark '+style;if(n.node.className!==cls)n.node.className=cls;
-   n.visible=true;n.pos.copy(p);if(style!=='aim')set(n.node,value);
- }
- ribbon(title:string,detail='',progress?:number){
-   this.strip.hidden=false;set(this.lead,title);set(this.note,detail);this.note.hidden=!detail;
-   this.meter.hidden=progress===undefined;
-   if(progress!==undefined)this.fill.style.setProperty('--value',100*cap(progress,0,1)+'%');
- }
- private place(n:Mark,x:number,y:number){
-   const node=n.node;
-   node.style.left=x.toFixed(3)+'%';node.style.top=y.toFixed(3)+'%';
-   node.hidden=false;
- }
- draw(){
-   const cam=this.ctx.camera;
-   const stack:Bubble[]=[];
-   for(const n of this.marks.values()){
-     if(!n.visible){n.node.hidden=true;continue}
-     const q=this.clip.copy(n.pos).project(cam);
-     if(Math.abs(q.x)>1.06||Math.abs(q.y)>1||q.z>1){n.node.hidden=true;continue}
-     this.place(n,50+50*q.x,50-50*q.y);
-   }
-   const portrait=cam.aspect<1.2;
-   const placed=this.labels.filter(n=>n.visible);
-   for(const n of this.labels)n.node.hidden=!n.visible;
-   // Preserve the first row of visible cells during the maze preview.
-   // A horizontal row of badges leaves the path above the party readable.
-   const compact=this.layer.classList.contains('maze');
-   for(const n of placed){
-     const q=n.cached.copy(n.pos).project(cam);
-     if(!Number.isFinite(q.x)||Math.abs(q.x)>1.064||Math.abs(q.y)>1.025||q.z>1){
-       n.node.hidden=true;continue;
-     }
-     const extra=n.txt.textContent?2.4:0;
-     q.x=cap(50+50*q.x,3,97);
-     q.y=cap(50-50*q.y,portrait?22:compact?15.3:16.8+extra,88);
-     stack.push(n);
-   }
-   stack.sort((a,b)=>a.cached.x-b.cached.x||a.id-b.id);
-   const w=portrait?7.22:compact?3.53:4.35;
-   const h=portrait?3.64:compact?4.27:6.11;
-   for(let iteration=0;iteration<5;iteration++){
-     for(let a=0;a<stack.length;a++)for(let b=a+1;b<stack.length;b++){
-       const left=stack[a],right=stack[b],p=left.cached,q=right.cached;
-       const pad=left.txt.textContent||right.txt.textContent?2.04:0;
-       if(Math.abs(q.y-p.y)>h+pad)continue;
-       const missing=w+(left.id===this.ctx.focus||right.id===this.ctx.focus?.43:0)-q.x+p.x;
-       if(missing<=0)continue;
-       const shift=Math.min(97-q.x,Math.max(missing/2,missing-p.x+3));
-       p.x=Math.max(3,p.x+shift-missing);
-       q.x+=shift;
-     }
-   }
-   for(const n of stack)this.place(n,n.cached.x,n.cached.y);
- }
- dispose(){this.layer.remove();this.marks.clear()}
+  readonly layer = el('div', 'jn-layer');
+  private readonly labels: Bubble[] = [];
+  private readonly marks = new Map<string, Mark>();
+  private readonly strip = el('div', 'jn-strip');
+  private readonly lead = el('span');
+  private readonly note = el('b');
+  private readonly meter = el('span', 'jn-meter');
+  private readonly fill = el('i');
+  private readonly clip = new T.Vector3();
+  constructor(readonly ctx: MiniContext) {
+    const sheet = document.createElement('style');
+    sheet.textContent = stylesheet;
+    this.layer.append(sheet);
+    if ((ctx.local?.length ?? 1) > 1) this.layer.classList.add('shared');
+    for (const i of seats) {
+      const node = el('div', 'jn-tag' + (i === ctx.focus ? ' jn-focus' : ''));
+      pigment(node, i);
+      const txt = el('b'),
+        badge = el('i');
+      badge.textContent = i + 1 + 'P';
+      node.append(txt, badge);
+      node.hidden = true;
+      this.layer.append(node);
+      this.labels.push({ id: i, node, txt, pos: new T.Vector3(), cached: new T.Vector3(), visible: false });
+    }
+    this.meter.append(this.fill);
+    this.strip.append(this.lead, this.meter, this.note);
+    this.layer.append(this.strip);
+    this.strip.hidden = true;
+    ctx.overlay.append(this.layer);
+  }
+  reset() {
+    for (const n of this.labels) n.visible = false;
+    for (const n of this.marks.values()) n.visible = false;
+    this.strip.hidden = true;
+  }
+  tag(i: number, p: T.Vector3, text = '') {
+    const n = this.labels[i];
+    n.visible = true;
+    n.pos.copy(p);
+    set(n.txt, text);
+  }
+  mark(key: string, p: T.Vector3, value: string, style = '', i?: number) {
+    let n = this.marks.get(key);
+    if (!n) {
+      const node = el('div');
+      n = { pos: new T.Vector3(), visible: false, node };
+      this.marks.set(key, n);
+      this.layer.append(node);
+      if (i !== undefined) pigment(node, i);
+      if (style === 'aim') node.append(el('em'));
+    }
+    const cls = 'jn-mark ' + style;
+    if (n.node.className !== cls) n.node.className = cls;
+    n.visible = true;
+    n.pos.copy(p);
+    if (style !== 'aim') set(n.node, value);
+  }
+  ribbon(title: string, detail = '', progress?: number) {
+    this.strip.hidden = false;
+    set(this.lead, title);
+    set(this.note, detail);
+    this.note.hidden = !detail;
+    this.meter.hidden = progress === undefined;
+    if (progress !== undefined) this.fill.style.setProperty('--value', 100 * cap(progress, 0, 1) + '%');
+  }
+  private place(n: Mark, x: number, y: number) {
+    const node = n.node;
+    node.style.left = x.toFixed(3) + '%';
+    node.style.top = y.toFixed(3) + '%';
+    node.hidden = false;
+  }
+  draw() {
+    const cam = this.ctx.camera;
+    const stack: Bubble[] = [];
+    for (const n of this.marks.values()) {
+      if (!n.visible) {
+        n.node.hidden = true;
+        continue;
+      }
+      const q = this.clip.copy(n.pos).project(cam);
+      if (Math.abs(q.x) > 1.06 || Math.abs(q.y) > 1 || q.z > 1) {
+        n.node.hidden = true;
+        continue;
+      }
+      this.place(n, 50 + 50 * q.x, 50 - 50 * q.y);
+    }
+    const portrait = cam.aspect < 1.2;
+    const placed = this.labels.filter((n) => n.visible);
+    for (const n of this.labels) n.node.hidden = !n.visible;
+    // Preserve the first row of visible cells during the maze preview.
+    // A horizontal row of badges leaves the path above the party readable.
+    const compact = this.layer.classList.contains('maze');
+    for (const n of placed) {
+      const q = n.cached.copy(n.pos).project(cam);
+      if (!Number.isFinite(q.x) || Math.abs(q.x) > 1.064 || Math.abs(q.y) > 1.025 || q.z > 1) {
+        n.node.hidden = true;
+        continue;
+      }
+      const extra = n.txt.textContent ? 2.4 : 0;
+      q.x = cap(50 + 50 * q.x, 3, 97);
+      q.y = cap(50 - 50 * q.y, portrait ? 22 : compact ? 15.3 : 16.8 + extra, 88);
+      stack.push(n);
+    }
+    stack.sort((a, b) => a.cached.x - b.cached.x || a.id - b.id);
+    const w = portrait ? 7.22 : compact ? 3.53 : 4.35;
+    const h = portrait ? 3.64 : compact ? 4.27 : 6.11;
+    for (let iteration = 0; iteration < 5; iteration++) {
+      for (let a = 0; a < stack.length; a++)
+        for (let b = a + 1; b < stack.length; b++) {
+          const left = stack[a],
+            right = stack[b],
+            p = left.cached,
+            q = right.cached;
+          const pad = left.txt.textContent || right.txt.textContent ? 2.04 : 0;
+          if (Math.abs(q.y - p.y) > h + pad) continue;
+          const missing =
+            w + (left.id === this.ctx.focus || right.id === this.ctx.focus ? 0.43 : 0) - q.x + p.x;
+          if (missing <= 0) continue;
+          const shift = Math.min(97 - q.x, Math.max(missing / 2, missing - p.x + 3));
+          p.x = Math.max(3, p.x + shift - missing);
+          q.x += shift;
+        }
+    }
+    for (const n of stack) this.place(n, n.cached.x, n.cached.y);
+  }
+  dispose() {
+    this.layer.remove();
+    this.marks.clear();
+  }
 }

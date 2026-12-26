@@ -1,0 +1,236 @@
+{
+  "dev-panel": {
+    "calls": 260,
+    "triangles": 994379,
+    "fps": 0,
+    "frameMs": 0,
+    "frames": 3,
+    "ratio": 1,
+    "memory": {
+      "geometries": 218,
+      "textures": 23
+    },
+    "size": [
+      1280,
+      720
+    ],
+    "quality": 2,
+    "programs": 45
+  },
+  "board-7": {
+    "calls": 184,
+    "triangles": 963380,
+    "fps": 0,
+    "frameMs": 0,
+    "frames": 2,
+    "ratio": 1,
+    "memory": {
+      "geometries": 195,
+      "textures": 24
+    },
+    "size": [
+      1280,
+      720
+    ],
+    "quality": 2,
+    "programs": 44
+  },
+  "board-44": {
+    "calls": 283,
+    "triangles": 1047269,
+    "fps": 0,
+    "frameMs": 0,
+    "frames": 3,
+    "ratio": 1,
+    "memory": {
+      "geometries": 218,
+      "textures": 24
+    },
+    "size": [
+      1280,
+      720
+    ],
+    "quality": 2,
+    "programs": 44
+  },
+  "board-61": {
+    "calls": 197,
+    "triangles": 859950,
+    "fps": 0,
+    "frameMs": 0,
+    "frames": 4,
+    "ratio": 1,
+    "memory": {
+      "geometries": 221,
+      "textures": 24
+    },
+    "size": [
+      1280,
+      720
+    ],
+    "quality": 2,
+    "programs": 44
+  },
+  "board-map": {
+    "calls": 308,
+    "triangles": 849462,
+    "fps": 0,
+    "frameMs": 0,
+    "frames": 8,
+    "ratio": 1,
+    "memory": {
+      "geometries": 228,
+      "textures": 23
+    },
+    "size": [
+      1280,
+      720
+    ],
+    "quality": 2,
+    "programs": 46
+  },
+  "board-treasure": {
+    "calls": 102,
+    "triangles": 309057,
+    "fps": 1,
+    "frameMs": 0,
+    "frames": 9,
+    "ratio": 1,
+    "memory": {
+      "geometries": 228,
+      "textures": 23
+    },
+    "size": [
+      1280,
+      720
+    ],
+    "quality": 2,
+    "programs": 46
+  },
+  "game-9": {
+    "calls": 24,
+    "triangles": 692959,
+    "fps": 0,
+    "frameMs": 0,
+    "frames": 10,
+    "ratio": 1,
+    "memory": {
+      "geometries": 228,
+      "textures": 25
+    },
+    "size": [
+      1280,
+      720
+    ],
+    "quality": 2,
+    "programs": 51
+  },
+  "game-18": {
+    "calls": 47,
+    "triangles": 724499,
+    "fps": 0,
+    "frameMs": 0,
+    "frames": 11,
+    "ratio": 1,
+    "memory": {
+      "geometries": 229,
+      "textures": 26
+    },
+    "size": [
+      1280,
+      720
+    ],
+    "quality": 2,
+    "programs": 55
+  },
+  "game-36": {
+    "calls": 77,
+    "triangles": 781637,
+    "fps": 0,
+    "frameMs": 0,
+    "frames": 12,
+    "ratio": 1,
+    "memory": {
+      "geometries": 229,
+      "textures": 26
+    },
+    "size": [
+      1280,
+      720
+    ],
+    "quality": 2,
+    "programs": 58
+  },
+  "game-51": {
+    "calls": 52,
+    "triangles": 739153,
+    "fps": 0,
+    "frameMs": 0,
+    "frames": 13,
+    "ratio": 1,
+    "memory": {
+      "geometries": 228,
+      "textures": 26
+    },
+    "size": [
+      1280,
+      720
+    ],
+    "quality": 2,
+    "programs": 60
+  },
+  "game-60": {
+    "calls": 81,
+    "triangles": 644204,
+    "fps": 0,
+    "frameMs": 0,
+    "frames": 14,
+    "ratio": 1,
+    "memory": {
+      "geometries": 250,
+      "textures": 27
+    },
+    "size": [
+      1280,
+      720
+    ],
+    "quality": 2,
+    "programs": 62
+  },
+  "game-65": {
+    "calls": 38,
+    "triangles": 545167,
+    "fps": 0,
+    "frameMs": 0,
+    "frames": 15,
+    "ratio": 1,
+    "memory": {
+      "geometries": 228,
+      "textures": 26
+    },
+    "size": [
+      1280,
+      720
+    ],
+    "quality": 2,
+    "programs": 64
+  },
+  "game-70": {
+    "calls": 42,
+    "triangles": 521543,
+    "fps": 0,
+    "frameMs": 0,
+    "frames": 16,
+    "ratio": 1,
+    "memory": {
+      "geometries": 228,
+      "textures": 27
+    },
+    "size": [
+      1280,
+      720
+    ],
+    "quality": 2,
+    "programs": 62
+  }
+}

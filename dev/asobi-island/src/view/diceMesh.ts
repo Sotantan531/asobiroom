@@ -164,14 +164,14 @@ function model(metal: Metal) {
       }
     }
   }
-  const color = new Color({ white: '#fff3de', gold: '#ffb416', silver: '#e1f2ff', bronze: '#ee8c53' }[metal]);
+  const color = new Color({ white: '#fff3de', gold: '#ffbf08', silver: '#e1f2ff', bronze: '#ee8c53' }[metal]);
   const body = new MeshStandardMaterial({
     color,
     roughness: metal === 'white' ? 0.285 : 0.225,
-    metalness: metal === 'white' ? 0.06 : 0.79,
+    metalness: metal === 'white' ? 0.06 : metal === 'gold' ? 0.7 : 0.79,
     envMapIntensity: metal === 'white' ? 0.55 : 1.64,
     emissive: color,
-    emissiveIntensity: metal === 'white' ? 0.078 : 0.16,
+    emissiveIntensity: metal === 'white' ? 0.078 : metal === 'gold' ? 0.42 : 0.16,
   });
   body.onBeforeCompile = (shader) => {
     shader.vertexShader =

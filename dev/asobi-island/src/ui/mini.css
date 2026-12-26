@@ -252,7 +252,7 @@
   position: absolute;
   left: calc(var(--safeL) + 0.82 * var(--u));
   top: calc(var(--safeT) + 0.36 * var(--u));
-  padding-right: 0.94em;
+  padding-right: 1.38em;
 }
 .liveStats {
   display: flex;
@@ -707,7 +707,7 @@ kbd {
   }
 }
 /* Shared-screen bids must not advertise another player's cursor via feedback. */
-.secretPick button:is(:active,.pressed,:hover,:focus) {
+.secretPick button:is(:active, .pressed, :hover, :focus) {
   transform: none;
   filter: none;
   outline: none;

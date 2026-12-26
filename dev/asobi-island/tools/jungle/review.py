@@ -9,12 +9,13 @@ p.add_argument('--size',default='1024x576')
 p.add_argument('--dir',default='test-results/jungle')
 p.add_argument('--audit',action='store_true')
 p.add_argument('--input',action='store_true')
+p.add_argument('--touch',action='store_true')
 args=p.parse_args()
 out=Path(args.dir);out.mkdir(exist_ok=True,parents=True)
 w,h=map(int,args.size.split('x'))
 with sync_playwright() as pw:
  browser=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox','--enable-unsafe-swiftshader'])
- page=browser.new_page(viewport={'width':w,'height':h})
+ page=browser.new_page(viewport={'width':w,'height':h},has_touch=args.touch)
  errors=[]
  def emit(msg):
   if msg.type in ['debug','log']:return
@@ -34,6 +35,32 @@ with sync_playwright() as pw:
    result=page.evaluate('id=>audit(id)',i)
    print(name,result,flush=True)
    errors.extend([str(i)+' '+e for e in result['issues']])
+  elif args.touch:
+   page.evaluate('id=>play(id,false)',i)
+   local=page.evaluate('ctx.local')
+   buttons=page.locator('[data-hit]').evaluate_all('''nodes=>nodes.map(node=>{
+     const r=node.getBoundingClientRect();
+     return [node.dataset.hit,+node.dataset.row,r.x,r.y,r.width,r.height];
+   })''')
+   assert len(buttons)>=len(local)
+   for key,row,x,y,width,height in buttons:
+    assert width>0 and height>0
+    if key=='stick':
+     page.mouse.move(x+width*.5,y+height*.5)
+     page.mouse.down()
+     page.mouse.move(x+width*.841,y+height*.335)
+     state=page.evaluate('hub.poll()')
+     page.mouse.up()
+    else:
+     page.touchscreen.tap(x+width*.5,y+height*.5)
+     state=page.evaluate('hub.poll()')
+    reply=state[local[row]]
+    checks={'stick':reply['x']>.5 and reply['y']<-.2,'left':reply['x']==-1,'right':reply['x']==1,'a':reply['a'],'b':reply['b']}
+    if not checks[key]:errors.append((i,key,row,reply))
+    for j in local:
+     if j!=local[row] and any(state[j].values()):errors.append((i,'cross input',j))
+    if any(page.evaluate('hub.poll()')[local[row]].values()):errors.append((i,'held',row,key))
+   print(i,len(local),len(buttons),len(errors),flush=True)
   elif args.input:
    def run():
     page.evaluate('id=>play(id,false)',i)

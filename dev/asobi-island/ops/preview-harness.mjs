@@ -27,7 +27,7 @@ export const makeFixtures = () => ({
   'other.mjs': 'export const original=true;',
 });
 export const cookie = () => {
-  const exp = Date.now() + 300000;
+  const exp = Date.now() + 30 * 60 * 1000;
   return 'devsession=' + exp + '.fixture-' + exp;
 };
 export const fixtureId = 'b1'.repeat(20);

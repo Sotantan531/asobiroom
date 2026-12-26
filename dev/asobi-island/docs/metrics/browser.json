@@ -1,0 +1,18 @@
+{
+  "sims": 70,
+  "views": 70,
+  "WebGL2": true,
+  "WebGPU": true,
+  "adapter": {
+    "available": false,
+    "fallback": null,
+    "arch": null
+  },
+  "overlaps": {
+    "1280x720": [],
+    "844x390": [],
+    "667x375": [],
+    "390x844": [],
+    "768x668": []
+  }
+}

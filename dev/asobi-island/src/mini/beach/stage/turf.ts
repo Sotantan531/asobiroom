@@ -11,7 +11,6 @@ import {
   brass,
   axisX,
   axisY,
-  axisZ,
   clamp,
   type MiniContext,
   set4,
@@ -86,15 +85,24 @@ function island(b: Batch) {
         );
     }
 }
-function patch(b: Batch, color: number) {
+function patch(b: Batch, i: number) {
+  const color = paint[i];
   // Ragged edge of a splash, cut off inside the tile boundary.
   b.box(v(), 0.823, 0.052, 0.823, color, Skin.Plain, 0.021);
   for (let k = 0; k < 11; k++) {
     const a = (tau * k) / 11;
     b.ball(v(Math.cos(a) * 0.358, 0.007, Math.sin(a) * 0.358), 0.091, 0.024, 0.087, color, Skin.Plain, 7, 4);
   }
-  b.ring(v(0, 0.029, 0), 0.277, 0.008, cream, Skin.Plain, 21);
-  b.seal(v(0, 0.031, 0), 0.231, 5, axisX, axisZ, cream);
+  // Keep ownership legible even if red and green look similar. All four
+  // emblems are built into the per-seat instanced patch, without extra draws.
+  b.ring(v(0, 0.036, 0), 0.263, 0.012, dark[i], Skin.Plain, 20);
+  if (i === 0) b.ring(v(0, 0.039, 0), 0.145, 0.034, cream, Skin.Plain, 16);
+  if (i === 1) b.rod(v(0, 0.033, 0), v(0, 0.043, 0), 0.187, cream, Skin.Plain, 4);
+  if (i === 2) {
+    for (const a of [0, 2.094, 4.189])
+      b.ball(v(0.101 * Math.sin(a), 0.04, -0.101 * Math.cos(a)), 0.092, 0.016, 0.092, cream, Skin.Plain, 8, 5);
+  }
+  if (i === 3) b.seal(v(0, 0.045, 0), 0.203, 5, axisX, v(0, 0, -1), cream);
 }
 function tool(b: Batch, color: number) {
   b.sweep(
@@ -116,7 +124,7 @@ function tool(b: Batch, color: number) {
     b.rod(v(x - 0.013, -0.484, 0.074), v(x + 0.013, -0.484, 0.074), 0.093, cream, Skin.Steel, 12);
 }
 export class TurfView extends BeachStage<Turf> {
-  private readonly claims = set4((i) => this.repeats(77, (b) => patch(b, paint[i]), false));
+  private readonly claims = set4((i) => this.repeats(77, (b) => patch(b, i), false));
   private readonly rollers = set4((i) => ({
     mesh: this.part((b) => tool(b, paint[i])),
     hand: this.actors[i].hero.root.getObjectByName('LHand')!,
@@ -137,7 +145,14 @@ export class TurfView extends BeachStage<Turf> {
     this.part(island);
   }
   protected renderGame(s: Turf) {
-    this.frameView(7.717, this.hud.shared ? 13.76 : 12.93, 0.022, 0.124, 0.001, 35.2);
+    this.frameView(
+      7.717,
+      this.hud.shared ? 14.151 : 12.93,
+      0.022,
+      this.hud.shared ? 0.591 : 0.124,
+      0.001,
+      35.2,
+    );
     this.sea.flow(s.time, s.time * 0.617, 0.584);
     const pulse = s.frame % s.interval;
     for (const p of this.claims) p.clear();

@@ -157,6 +157,11 @@ export class CameraView extends BeachStage<Camera> {
   private readonly reticles = set4((i) =>
     this.part((b) => finder(b, paint[i], this.labels.local.includes(i)), false, false),
   );
+  private readonly pedestals = this.repeats(4, (b) => {
+    b.rod(v(), v(0, 0.196, 0), 0.518, 0xb7672a, Skin.Deck, 17);
+    b.ring(v(0, 0.185, 0), 0.512, 0.032, brass, Skin.Rope, 18);
+    b.rod(v(0, 0.197, 0), v(0, 0.226, 0), 0.514, 0xf9c777, Skin.Wood, 17);
+  });
   private readonly receipts = set4((i) =>
     this.repeats(
       9,
@@ -189,7 +194,14 @@ export class CameraView extends BeachStage<Camera> {
     const cx = p.x * this.zoom * 0.881,
       cy = 2.357 + (p.y - 2.357) * this.zoom * 0.813;
     const adjust = Math.max(1, 1.682 / this.camera.aspect);
-    this.see(v(cx, cy - 0.317, (11.303 * adjust) / (1 + 0.765 * this.zoom)), v(cx, cy, 0), 36.967);
+    this.see(
+      v(cx, cy - 0.317, ((this.hud.shared ? 12.66 : 11.303) * adjust) / (1 + 0.765 * this.zoom)),
+      v(cx, cy, 0),
+      36.967,
+    );
+    this.pedestals.clear();
+    const platform = this.hud.shared ? 0.228 : 0;
+    const badges: { x: number; y: number }[] = [];
     for (const f of this.flock) {
       f.body.clear();
       for (const w of f.wings) w.clear();
@@ -226,20 +238,23 @@ export class CameraView extends BeachStage<Camera> {
       if (!s.enabled[i]) continue;
       const local = this.labels.local.includes(i);
       const frame = s.frame - c.shot;
-      const text = this.zoom > 0.22 ? '-' : frame < 31 ? (c.bonus ? '+' + c.bonus : '空振り') : '';
+      if (this.hud.shared) this.pedestals.add(x, 0, 0.732);
+      const text =
+        this.zoom > 0.22 || this.hud.shared ? '-' : frame < 31 ? (c.bonus ? '+' + c.bonus : '空振り') : '';
       this.actor(
         s,
         i,
         x,
-        0.008,
+        platform + 0.008,
         0.732,
         0.529,
         frame < 24 ? (c.bonus ? 'cheer' : 'surprise') : 'item',
         text,
         0.072 * (c.x - x),
+        platform,
       );
       camera.scale.setScalar(0.736);
-      camera.position.set(x + 0.031, 0.441, 0.986);
+      camera.position.set(x + 0.031, platform + 0.441, 0.986);
       camera.rotation.set(-0.204, 0.073 * (c.x - x), 0);
       const radius = c.scope ? 0.434 : 0.803;
       const z = local ? 0.384 : 0.174;
@@ -248,11 +263,42 @@ export class CameraView extends BeachStage<Camera> {
       ring.position.set(c.x * u + cx * (1 - u), c.y * u + this.camera.position.y * (1 - u), z);
       ring.scale.setScalar(radius * u);
       if (local) {
-        this.hud.pin(i + 1 + 'P' + (c.scope ? ' ×2' : ''), c.x, c.y + radius + 0.148, 0, c.scope ? 'gold' : '');
+        // Reserve one of eight label positions around the viewfinder. Multiple
+        // local players often go after a single rare bird at the same time.
+        for (let k = 0; k < 8; k++) {
+          const theta = ((k + (this.hud.shared ? i * 2 : 0)) * tau) / 8;
+          const loc = v(
+            c.x + Math.sin(theta) * (radius + 0.246),
+            c.y + Math.cos(theta) * (radius + 0.182),
+            0,
+          ).project(this.camera);
+          const sx = clamp((1 + loc.x) * 50, 5, 95);
+          let sy = clamp((1 - loc.y) * 50, 14.85, 68.6);
+          const blocked = (y: number) =>
+            badges.some((prev) => Math.abs(sx - prev.x) < 6.65 && Math.abs(y - prev.y) < 5.4);
+          if (blocked(sy)) {
+            if (k < 7) continue;
+            // At a clamped screen edge even the eighth position can overlap.
+            // Each of three prior badges can mask at most two of these rows.
+            let best = Infinity,
+              selected = sy;
+            for (let row = 15; row <= 68; row += 6.5) {
+              const gap = Math.abs(row - sy);
+              if (gap < best && !blocked(row)) {
+                best = gap;
+                selected = row;
+              }
+            }
+            sy = selected;
+          }
+          badges.push({ x: sx, y: sy });
+          this.hud.badge(i + 1 + 'P' + (c.scope ? ' ×2' : ''), sx, sy, '', i);
+          break;
+        }
         if (frame < 11) this.spray.add(c.x, c.y, 0.5, radius * 2, radius * 2, cream, 0.6 * (1 - frame / 11), 1);
       }
       if (frame < 14)
-        this.spray.add(camera.position.x, 0.521, 1.162, 0.676, 0.739, 0xfafffe, 1 - frame / 14, 3);
+        this.spray.add(camera.position.x, platform + 0.521, 1.162, 0.676, 0.739, 0xfafffe, 1 - frame / 14, 3);
     }
     const loaded = clamp((s.frame - p.shot) / 36);
     this.hud.meter(
@@ -265,6 +311,7 @@ export class CameraView extends BeachStage<Camera> {
     this.spray.add(10.31, 7.222, -9.478, 4.483, 4.416, 0xffda5a, 0.612 + 0.29 * Math.cos(s.time * 1.867), 0);
   }
   protected override gauge(s: Camera, i: number) {
-    return s.scores[i] + '点　' + (s.frame - s.crew[i].shot >= 36 ? 'OK' : '待機');
+    const p = s.crew[i];
+    return s.scores[i] + '点　' + (s.frame - p.shot >= 36 ? 'OK' : p.bonus ? '+' + p.bonus : '待機');
   }
 }

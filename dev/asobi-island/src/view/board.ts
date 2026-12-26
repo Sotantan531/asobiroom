@@ -16,6 +16,7 @@ import { createIsland } from '../world';
 import type { Host } from './host';
 import { DiceView } from './diceView';
 import { heroSize, locate, rotateTo, smooth, yawTo } from './excursion';
+import { composeCrew } from './compose';
 import { glint } from './shine';
 export interface ViewInfo {
   time: number;
@@ -214,6 +215,7 @@ export class Board {
     this.viewTime += dt;
     this.crew.visible = !over;
     let view = tour ? this.tour(elapsed, time) : this.follow(n, mode, time, track ?? null, playing);
+    const framing = turn && !over ? composeCrew(view, s, island.spots, camera.aspect) : 1;
     if (over) view = island.view(n, 'map', camera.aspect, time);
     if (term === 'treasure') {
       const f = smooth(elapsed, 0.1, 2.9);
@@ -361,6 +363,8 @@ export class Board {
         !dt || snap ? 1 : 1 - Math.exp(-dt * (motion === 'run' ? 21 : 11)),
       );
       o.rotation.set(0, this.face[i], 0);
+      // Keep the active explorer prominent when a wide shot frames a group.
+      if (isYou && framing > 1) sz *= 1 + 0.33 * (framing - 1);
       o.scale.setScalar(heroSize * sz);
       hero.pose(info.override ?? motion, info.override ? time : clock);
       if (isYou) {

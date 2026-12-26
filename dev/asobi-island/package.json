@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "check": "tsc --noEmit",
+    "check": "node tools/entries.mjs --check && tsc --noEmit",
     "build": "vite build",
     "build:dev": "vite build --mode preview --outDir dist-dev",
     "test": "tsx --test tests/*.test.ts tests/*/*.test.ts",

@@ -2,7 +2,7 @@
 from pathlib import Path
 import os,time
 from playwright.sync_api import sync_playwright
-host='http://127.0.0.1:'+str(int(os.getenv('PORT','5142')))
+host='http://127.0.0.1:'+str(int(os.getenv('PORT','5141')))
 url=host+'/dev/asobi-island/'
 out=Path(os.getenv('SHOTS','test-results/online'))
 out.mkdir(exist_ok=True,parents=True)

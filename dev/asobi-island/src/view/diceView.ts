@@ -43,9 +43,10 @@ export class DiceView {
     const stars = Array.from({ length: 11 }, (_, i) =>
       glint(i % 4 ? 'star' : 'glow', i % 3 ? 0xffedbc : 0xffab21, 0.22),
     );
-    root.add(shine, ...stars);
+    const trail = glint('trail', 0xfffaaa, 2.18);
+    root.add(shine, trail, ...stars);
     this.scene.add(root);
-    return { root, shine, stars, die: null as Group | null, metal: '' as Metal | '', height: 0 };
+    return { root, shine, stars, trail, die: null as Group | null, metal: '' as Metal | '', height: 0 };
   });
   key = '';
   physics: ReturnType<typeof trajectory>[] = [];
@@ -75,6 +76,7 @@ export class DiceView {
   dispose() {
     for (const slot of this.slots) {
       slot.shine.material.dispose();
+      slot.trail.material.dispose();
       for (const s of slot.stars) s.material.dispose();
     }
     disposeDice();
@@ -150,16 +152,20 @@ export class DiceView {
         );
         die.quaternion.multiply(alignFace(q.identity(), val));
       }
+      slot.trail.visible = val.metal === 'gold' || bonus;
+      slot.trail.position.set(0, -0.82, -0.32);
+      slot.trail.material.rotation = 0.3 * Math.sin(angle * 1.73) + (toss ? 2 * tray : 0);
+      slot.trail.material.opacity = toss?.match ? 1 : 0.94;
       shine.position.set(0, -1, -0.35);
-      shine.material.opacity = (val.metal === 'gold' ? 0.86 : 0.55) + 0.07 * Math.sin(angle * 4);
+      shine.material.opacity = (val.metal === 'gold' ? 1 : 0.7) + 0.07 * Math.sin(angle * 4);
       for (const [j, s] of stars.entries()) {
         const a = j * 2.4 + i * 1.4 + time * 0.33,
           r = 0.73 + ((j * 31) % 49) * 0.008;
         const pulse = Math.pow(Math.max(0, Math.sin(time * (3.6 + (j % 4)) + 0.4 * i + j * 0.71)), 2);
         s.position.set(Math.cos(a) * r, Math.sin(a) * r * 0.36 + 0.15, -Math.sin(a) * r * 0.93);
         s.material.rotation = 0.1 * Math.sin(a * 2.6);
-        s.material.opacity = pulse;
-        s.scale.setScalar((0.13 + 0.17 * pulse) * (j % 4 === 1 ? 1.35 : j % 4 === 0 ? 1.87 : 0.72));
+        s.material.opacity = 0.16 + 0.84 * pulse;
+        s.scale.setScalar((0.13 + 0.205 * pulse) * (j % 4 === 1 ? 1.35 : j % 4 === 0 ? 1.87 : 0.72));
       }
     }
   }

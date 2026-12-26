@@ -15,6 +15,7 @@ with sync_playwright() as pw:
  errors=[]
  p=t.new_page()
  p.set_default_timeout(300000)
+ p.add_init_script('localStorage.setItem("asobiroom.island.dev.v1.settings",JSON.stringify({quality:1,environment:0}))')
  def until(predicate):
     end=time.monotonic()+300
     while time.monotonic()<end:
@@ -49,7 +50,10 @@ with sync_playwright() as pw:
  p.locator('[data-cmd=menu]').first.click()
  p.locator('[data-cmd=free]').first.click()
  def capture(s):
-    until('[...document.querySelectorAll("img")].every(i=>i.complete&&i.naturalWidth)')
+    print('Checking',s,round(time.monotonic(),1),flush=True)
+    until('[...document.querySelectorAll("img")].every(i=>i.complete)')
+    failed=p.evaluate('[...document.images].filter(i=>!i.naturalWidth).map(i=>i.src)')
+    assert not failed,(failed,errors)
     p.screenshot(path=out/(s+'.jpg'),quality=95,animations='disabled')
  seen=set()
  def visit():

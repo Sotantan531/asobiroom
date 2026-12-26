@@ -118,7 +118,7 @@ export class VolleyView extends BeachStage<Volley> {
     (b) => {
       b.ring(v(), 0.148, 0.029, 0xff8d00, Skin.Melt, 19);
       b.ring(v(), 0.114, 0.014, cream, Skin.Melt, 19);
-      b.seal(v(0, 0.008, 0), 0.092, 5, axisX, axisZ, brass);
+      b.seal(v(0, 0.008, 0), 0.092, 5, axisX, v(0, 0, -1), brass);
     },
     false,
   );
@@ -148,10 +148,11 @@ export class VolleyView extends BeachStage<Volley> {
     this.part(net);
   }
   protected renderGame(s: Volley) {
+    // Leave room above the highest spike for the shared match clock.
     this.frameView(
-      11.232,
+      this.hud.shared ? 12.921 : 12.384,
       this.hud.shared ? 3.933 : 3.17,
-      this.hud.shared ? 1.704 : 2.001,
+      this.hud.shared ? 2.11 : 2.232,
       0.321,
       0.014,
       37.147,

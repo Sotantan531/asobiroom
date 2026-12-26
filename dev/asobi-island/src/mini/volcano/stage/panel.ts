@@ -1,7 +1,7 @@
-import type {Overlay} from '../../feature/stage/overlay';
-import {clamp} from '../sim/base';
+import type { Overlay } from '../../feature/stage/overlay';
+import { clamp } from '../sim/base';
 
-const css=`
+const css = `
 .ve-panel{font:inherit;font-size:1em;display:flex;align-items:center;justify-content:center;gap:.54em;letter-spacing:.02em;max-width:100%;box-sizing:border-box;padding:.36em .76em .43em;background:linear-gradient(#3d617e,#112e52 38%,#071c3e 47%,#021435);border:.113em solid #ffc531;color:#fff8c8;border-radius:.94em;isolation:isolate;box-shadow:inset 0 .08em .13em #fdfff996,0 0 0 .066em #783917,0 .13em .08em #7a3208,0 .21em .31em #160c31ac;white-space:nowrap;text-shadow:0 .074em .04em #07132d}
 .ve-panel.ve-solo{font-size:calc(var(--fu)*1.65);position:absolute;bottom:max(3%,env(safe-area-inset-bottom,0px));left:43%;transform:translateX(-50%);max-width:36%}
 .ve-panel.ve-solo.long{left:50%;bottom:19%}
@@ -22,61 +22,72 @@ const css=`
 .ve-panel strong.on{color:#ffe872;background:#ad210a;box-shadow:inset 0 .03em .07em #ffc62d,0 0 0 .08em #ffdd41}
 .fi-shared .ve-panel{font-size:1.015em;gap:.42em;padding:.35em .57em .45em}
 .fi-shared .ve-panel .ve-gauge{width:5.2em;min-width:2.5em}
+@container (aspect-ratio >= 6/5){.fi-layer.volcano-pad .fi-shared{bottom:calc(17.8% + env(safe-area-inset-bottom,0px))}}
 @container (aspect-ratio < 6/5){
  .ve-panel.ve-solo,.ve-panel.ve-solo.long{left:50%;bottom:19.8%;max-width:87%;font-size:clamp(11px,3.05cqw,19px)}
  .fi-shared .ve-panel{font-size:1em;gap:.25em;padding:.41em .49em .43em}
  .fi-shared .ve-panel .ve-gauge{min-width:2.15em;width:4.7em}
 }
 `;
-const percent=(n:number)=>(100*clamp(n)).toFixed(2)+'%';
-export type Tone=''|'nice'|'alert'|'gold'|'lost';
-export class Panel{
- readonly frame=document.createElement('section');
- readonly name=document.createElement('b');
- readonly note=document.createElement('small');
- readonly range=document.createElement('span');
- readonly marker=document.createElement('i');
- readonly values=document.createElement('span');
- private children:HTMLElement[]=[];
- constructor(overlay:Overlay,readonly seat:number){
-   const slot=overlay.slots.get(seat);
-   this.frame.className='ve-panel'+(slot?'':' ve-solo');
-   this.range.className='ve-gauge';this.range.hidden=true;
-   this.range.append(this.marker);
-   this.frame.append(this.name,this.range,this.values,this.note);
-   (slot??overlay.root).append(this.frame);
- }
- info(title:string,note='',mode:Tone=''){
-   this.frame.hidden=!title&&!note;
-   if(title!==this.name.textContent)this.name.textContent=title;
-   if(note!==this.note.textContent)this.note.textContent=note;
-   if(this.frame.dataset.mode!==mode)this.frame.dataset.mode=mode;
-   return this;
- }
- gauge(value?:number,color='#39e7ea',pointer?:number,start=0,end=0){
-   const s=this.range.style;
-   this.range.hidden=value===undefined;
-   if(value===undefined)return this;
-   this.marker.hidden=pointer===undefined;
-   if(pointer!==undefined)s.setProperty('--pointer',percent(pointer));
-   s.setProperty('--v',percent(value));s.setProperty('--c',color);
-   s.setProperty('--lo',percent(start));s.setProperty('--width',percent(end-start));
-   return this;
- }
- choices(labels:string[],cursor:number){
-   while(this.children.length<labels.length){
-     const box=document.createElement('strong');this.values.append(box);this.children.push(box);
-   }
-   this.values.hidden=!labels.length;
-   this.children.forEach((el,i)=>{
-     el.hidden=i>=labels.length;
-     el.classList.toggle('on',cursor===i);
-     if(i<labels.length&&el.textContent!==labels[i])el.textContent=labels[i];
-   });
-   return this;
- }
+const percent = (n: number) => (100 * clamp(n)).toFixed(2) + '%';
+export type Tone = '' | 'nice' | 'alert' | 'gold' | 'lost';
+export class Panel {
+  readonly frame = document.createElement('section');
+  readonly name = document.createElement('b');
+  readonly note = document.createElement('small');
+  readonly range = document.createElement('span');
+  readonly marker = document.createElement('i');
+  readonly values = document.createElement('span');
+  private children: HTMLElement[] = [];
+  constructor(
+    overlay: Overlay,
+    readonly seat: number,
+  ) {
+    const slot = overlay.slots.get(seat);
+    this.frame.className = 've-panel' + (slot ? '' : ' ve-solo');
+    this.range.className = 've-gauge';
+    this.range.hidden = true;
+    this.range.append(this.marker);
+    this.frame.append(this.name, this.range, this.values, this.note);
+    (slot ?? overlay.root).append(this.frame);
+  }
+  info(title: string, note = '', mode: Tone = '') {
+    this.frame.hidden = !title && !note;
+    if (title !== this.name.textContent) this.name.textContent = title;
+    if (note !== this.note.textContent) this.note.textContent = note;
+    if (this.frame.dataset.mode !== mode) this.frame.dataset.mode = mode;
+    return this;
+  }
+  gauge(value?: number, color = '#39e7ea', pointer?: number, start = 0, end = 0) {
+    const s = this.range.style;
+    this.range.hidden = value === undefined;
+    if (value === undefined) return this;
+    this.marker.hidden = pointer === undefined;
+    if (pointer !== undefined) s.setProperty('--pointer', percent(pointer));
+    s.setProperty('--v', percent(value));
+    s.setProperty('--c', color);
+    s.setProperty('--lo', percent(start));
+    s.setProperty('--width', percent(end - start));
+    return this;
+  }
+  choices(labels: string[], cursor: number) {
+    while (this.children.length < labels.length) {
+      const box = document.createElement('strong');
+      this.values.append(box);
+      this.children.push(box);
+    }
+    this.values.hidden = !labels.length;
+    this.children.forEach((el, i) => {
+      el.hidden = i >= labels.length;
+      el.classList.toggle('on', cursor === i);
+      if (i < labels.length && el.textContent !== labels[i]) el.textContent = labels[i];
+    });
+    return this;
+  }
 }
-export function panels(overlay:Overlay){
- const style=document.createElement('style');style.textContent=css;overlay.root.append(style);
- return overlay.local.map(i=>new Panel(overlay,i));
+export function panels(overlay: Overlay) {
+  const style = document.createElement('style');
+  style.textContent = css;
+  overlay.root.append(style);
+  return overlay.local.map((i) => new Panel(overlay, i));
 }

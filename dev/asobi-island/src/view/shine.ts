@@ -8,7 +8,7 @@ import {
   SRGBColorSpace,
 } from 'three';
 
-type Brush = 'star' | 'glow' | 'ray' | 'shadow' | 'spray';
+type Brush = 'star' | 'glow' | 'ray' | 'shadow' | 'spray' | 'trail';
 const cache = new Map<Brush, CanvasTexture>();
 function brush(type: Brush) {
   if (cache.has(type)) return cache.get(type)!;
@@ -40,7 +40,38 @@ function brush(type: Brush) {
   const grad = g.createRadialGradient(64, 64, 1, 64, 64, 64);
   for (const [t, a] of colors) grad.addColorStop(t, 'rgba(255,255,255,' + a + ')');
   g.fillStyle = grad;
-  g.fillRect(0, 0, 128, 128);
+  if (type === 'trail') {
+    g.translate(64, 64);
+    g.lineCap = 'round';
+    for (let i = 0; i < 44; i++) {
+      const u = i / 44,
+        angle = -0.56 + u * 2.08;
+      const taper = Math.sin(Math.PI * u);
+      g.beginPath();
+      g.ellipse(0, 0, 53, 41, -0.31, angle, angle + 0.052);
+      g.shadowColor = '#ffaf15';
+      g.shadowBlur = 8;
+      g.strokeStyle = 'rgba(255,217,95,' + taper + ')';
+      g.lineWidth = 0.45 + 3.2 * taper;
+      g.stroke();
+      g.shadowBlur = 1;
+      g.strokeStyle = 'rgba(255,255,250,' + taper + ')';
+      g.lineWidth = 0.25 + 1.43 * taper;
+      g.stroke();
+    }
+    for (let i = 0; i < 16; i++) {
+      g.beginPath();
+      g.arc(
+        33 + 16 * Math.sin(5.72 * i),
+        21 + 18 * Math.sin(1.82 * i),
+        0.44 + (0.72 * (i % 3)) / 3,
+        0,
+        Math.PI * 2,
+      );
+      g.fillStyle = '#fff6a3';
+      g.fill();
+    }
+  } else g.fillRect(0, 0, 128, 128);
   if (type === 'star' || type === 'ray') {
     g.translate(64, 64);
     g.beginPath();
