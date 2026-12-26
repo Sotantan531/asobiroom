@@ -1,0 +1,12 @@
+// Apply once to the authenticated DEV worker.js prior to version 5176a6a6.
+// Future changes: register latest URL in startLibrary catalog or portalOnly.
+// Verify /dev/#builds includes each game exactly once before delivery.
+const devGridSource="// DEV portal. Keep the current game URL in the library catalog.\n// Register portal-only games here until they join that catalog.\nconst portalOnly = [\n  {id:'sector-03', title:'隔離区画03｜消灯当番', href:'/dev/sector-03/', genre:'ホラー'}\n];\nfunction devGrid(html) {\n  const match = /startLibrary\\(\\s*module\\.exports\\s*,\\s*(\\[[\\s\\S]*?\\}\\s*\\])\\s*,\\s*\\{/.exec(html);\n  let games;\n  try {\n    games = JSON.parse(match?.[1]);\n  } catch {\n    return '<h2>ゲーム一覧</h2><a href=\"/dev/home-library/\">一覧データを読み込めません。予備の一覧を開く</a>';\n  }\n  const byId = new Map([...portalOnly,...games].map(g=>[g.id,g]));\n  const escape = s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('\"','&quot;');\n  const links = [...byId.values()].map(({id,title,href,genre})=>{\n    if (!/^\\/dev\\/[a-z0-9./_-]+$|^https:\\/\\/asobiroom-[a-z0-9-]+\\.aza106302\\.workers\\.dev\\/[a-z0-9/-]*$/i.test(href) || href.includes('..')) return '';\n    const label = id==='sector-11' ? 'TEST LAB・要ログイン' : genre || 'DEV';\n    return '<a class=\"tile\" href=\"'+escape(href)+'\"><span><b>'+escape(title)+'</b><small>'+escape(label)+'</small></span><span class=\"tail\">試遊 ↗</span></a>';\n  }).filter(Boolean);\n  return '<style>#builds .game-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:8px}#builds .tile{margin:0;min-height:62px;overflow-wrap:anywhere}#builds .tail{white-space:nowrap;font-size:12px}</style><h2>ゲーム一覧 <small>'+links.length+'作品</small></h2><div class=\"game-grid\">'+links.join('')+'</div>';\n}\n";
+function patch(w){
+return w.replace(/<section class=\\"panel\\" id=\\"builds\\">.*?<\/section>/g,()=>'<section class=\\"panel\\" id=\\"builds\\">"+devGrid(libraryHtml)+"</section>').replace(/<a href=\\"\/dev\/home-library\/\\"><b>▤.*?修正中<\/a>/,'').replace('⌘</b>ゲーム開発一覧','⌘</b>ゲーム一覧').replace('href=\\"/dev/home-library/\\">新ホームへ','href=\\"/dev/#builds\\">ゲーム一覧へ')+'\n'+devGridSource;
+}
+export function unifyDevPortal(source) {
+  if (source.includes('function devGrid(')) return source;
+  if ((source.match(/id=\\"builds\\"/g)||[]).length !== 2) throw Error('Unexpected portal layout');
+  return patch(source);
+}
