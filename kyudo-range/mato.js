@@ -18,7 +18,14 @@ export function printTarget(c, type, r) {
   };
   c.fillStyle = paperGround;
   c.strokeStyle = paperInk;
-  if (type === 'fan') {
+  if (type === 'enteki') {
+    // The same widths and colours are used in the field and in the shot log.
+    const { radius, rings } = TARGETS.enteki;
+    for (let i = rings.length - 1; i >= 0; --i) {
+      c.fillStyle = rings[i].color;
+      arc(r * rings[i].radius / radius, true);
+    }
+  } else if (type === 'fan') {
     const angle = FAN.start;
     c.translate(0, (r * FAN.pivot) / TARGETS.fan.radius);
     c.beginPath();
@@ -60,12 +67,12 @@ export function printTarget(c, type, r) {
     arc(0.872 * r);
   } else {
     arc(r, true);
-    if (type === 'standard') {
+    if (type === 'standard' || type === 'entekiKasumi') {
       // Different widths from the inside out. The third black band
       // reaches the outside of the paper, without a white border.
       let radius = 0;
-      const unit = r / TARGETS.standard.radius;
-      KASUMI.forEach((width, i) => {
+      const unit = r / TARGETS[type].radius;
+      (TARGETS[type].bands || KASUMI).forEach((width, i) => {
         if (i % 2) {
           c.lineWidth = width * unit;
           arc((radius + width / 2) * unit);
@@ -89,6 +96,7 @@ export function printTarget(c, type, r) {
 
 export function makeTarget(type) {
   const fan = type === 'fan',
+    longFace = type === 'enteki' || type === 'entekiKasumi',
     r = TARGETS[type].radius;
   const map = pigment(512, 512, (c, w, h) => {
     c.fillStyle = fan ? '#d1ad65' : paperGround;
@@ -138,7 +146,13 @@ export function makeTarget(type) {
     side: T.DoubleSide,
   });
   const frame = new Batch();
-  if (!fan) {
+  if (longFace) {
+    // A folded paper edge over a shallow backing. The thick rope-bound
+    // straw disk and easel stay fixed to the ground (see enteki-stand.js).
+    frame.lathe(0xe8ddc6, [0, 0, 0],
+      [[r - 0.004, -0.027], [r, -0.023], [r, -0.001], [r - 0.002, 0]],
+      96, [Math.PI / 2, 0, 0]);
+  } else if (!fan) {
     const wall = Math.min(FRAME_WALL, r * 0.06);
     const depth = Math.min(FRAME_DEPTH, r * 1.4);
     const axis = [Math.PI / 2, 0, 0];
@@ -233,7 +247,7 @@ export function makeTarget(type) {
   // same paper and depth but draw a compact hoop instead of all the wire
   // and bamboo. Close views switch to the full frame before it is visible.
   let distant;
-  if (!fan) {
+  if (!fan && !longFace) {
     const band = new Batch();
     const depth = Math.min(FRAME_DEPTH, r * 1.4);
     band.lathe(

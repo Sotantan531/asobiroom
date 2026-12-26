@@ -40,7 +40,8 @@ export function onlineScene(world) {
   const pos = vec();
 
   function enter() {
-    const { scene, range, gear, boardStations } = world();
+    const { scene, range, gear, boardStations, windSock } = world();
+    windSock.visible = true;
     range.switchTo('shrine');
     current = previous = formation = null;
     hidden = [...boardStations.map((station) => station.g), ...scene.children.filter((o) => o.userData.boardBatch)]

@@ -34,7 +34,7 @@ function tiledRoof(b, w, y, z, tone, soft) {
     );
   }
 }
-function pavilion(scene, autumn, soft) {
+export function pavilion(scene, autumn, soft) {
   const b = new Batch();
   const roof = new Batch();
   const beam = autumn ? 0x9e3423 : 0x613c2d,
@@ -79,7 +79,7 @@ function pavilion(scene, autumn, soft) {
   furnishings(scene, autumn);
   equipmentRoom(scene, soft);
   b.mesh(scene, new T.MeshStandardMaterial({ roughness: 0.7 })).name = 'shooting-hall';
-  shelter(scene, wood, accent, beam, soft);
+  return { wood, accent, beam };
 }
 
 function shelter(scene, wood, accent, beam, soft) {
@@ -99,7 +99,8 @@ function shelter(scene, wood, accent, beam, soft) {
 
 export function buildDojo(scene, autumn, soft) {
   plantGarden(scene, autumn, soft);
-  pavilion(scene, autumn, soft);
+  const { wood, accent, beam } = pavilion(scene, autumn, soft);
+  shelter(scene, wood, accent, beam, soft);
 }
 
 export function windPetals(parent, autumn) {

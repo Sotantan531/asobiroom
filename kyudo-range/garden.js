@@ -9,11 +9,13 @@ function oval(c, x, y, a, b) {
   c.ellipse(x, y, a, b, 0, 0, TAU);
   c.fill();
 }
-function horizon(autumn) {
+export function horizon(autumn, summer = false) {
   const random = sequence(autumn ? 242 : 812);
   return pigment(2048, 512, (c, w, h) => {
     const sky = c.createLinearGradient(0, 0, 0, 450);
-    for (const [k, col] of autumn
+    for (const [k, col] of summer
+      ? [[0, '#3076b6'], [0.53, '#71b9df'], [0.76, '#beebf1'], [1, '#f7efc8']]
+      : autumn
       ? [
           [0, '#486283'],
           [0.41, '#88819c'],
@@ -48,6 +50,25 @@ function horizon(autumn) {
       for (let j = 0; j < 17; j++) {
         const vx = random() - 0.5;
         oval(c, x + vx * 155, y + (random() - 0.5) * 10 + vx * 6, 9 + random() * 36, 1 + random() * 4);
+      }
+    }
+    if (summer) {
+      // Banks of summer cloud over the ridges. A darkened underside
+      // keeps the sunlit scallops distinct from the mist on the horizon.
+      for (const [x, y, size] of [[122,261,44], [549,310,55], [833,235,37], [1100,254,57],
+        [1214,275,42], [1540,283,54], [1810,204,49]]) {
+        for (let i = 0; i < 48; ++i) {
+          const t = random() * 2 - 1;
+          const h = size * (1 - t*t);
+          const r = 5 + random() * h * 0.41;
+          const cy = y - random() * h + 3;
+          const cloud = c.createLinearGradient(0, cy - r, 0, cy + r);
+          cloud.addColorStop(0, '#fffdf5e0');
+          cloud.addColorStop(0.75, '#e5f5fb73');
+          cloud.addColorStop(1, '#bddfea3c');
+          c.fillStyle = cloud;
+          oval(c, x + 1.66 * size * t, cy, r * 1.42, r);
+        }
       }
     }
     for (let l = 0; l < 4; l++) {
@@ -121,10 +142,12 @@ function horizon(autumn) {
 
 // Boughs are tapered sweeps. Place groups of leaves across several depth
 // planes, with one alpha-tested atlas per garden instead of blended spheres.
-function crownTexture(autumn) {
+function crownTexture(autumn, summer) {
   const random = sequence(autumn ? 924 : 302);
   return pigment(256, 192, (c, w, h) => {
-    const colors = autumn
+    const colors = summer
+      ? ['#174438', '#2d6245', '#3e774c', '#58893e', '#75a344', '#95bd56', '#cbdb71']
+      : autumn
       ? ['#94323a', '#c24226', '#e2582b', '#f48031', '#f19235', '#ffc14a', '#ffe491']
       : ['#9e6061', '#cf8793', '#e995a5', '#f3acb4', '#ffc7cb', '#ffdcda', '#fff2ec'];
     for (let j = 0; j < 50; j++) {
@@ -168,12 +191,12 @@ function branch(batch, bark, points, thickness, sides, steps, taper = 0.91) {
   batch.add(geo, bark);
 }
 
-function orchard(scene, autumn, soft) {
+export function orchard(scene, autumn, soft, summer = false) {
   const random = sequence(68);
   let leaves, wood;
   const material = new T.MeshStandardMaterial({ roughness: 0.88 });
   const foliage = new T.MeshBasicMaterial({
-    map: crownTexture(autumn),
+    map: crownTexture(autumn, summer),
     alphaTest: 0.49,
     toneMapped: false,
     side: T.DoubleSide,
@@ -228,11 +251,16 @@ function orchard(scene, autumn, soft) {
       }
       const lx = x + f * (Math.cos(yaw) * px + Math.sin(yaw) * pz),
         lz = z + f * (-Math.sin(yaw) * px + Math.cos(yaw) * pz);
+      // The enteki camera travels past the trees. Give the crowns a
+      // second facet so the boughs stay covered from both ends of the field.
+      if (summer)
+        leaves.add(sheet, 0xbcd3ba, [lx,y*f - 0.27,lz],
+          [0.23, Math.atan2(-x, -30-z) + 1.45, 0.14], [f*4.25, f*2.84, 1]);
       leaves.add(
         sheet,
         i % 3 ? 0xffffff : 0xc8c8ce,
         [lx, y * f - 0.1, lz],
-        [0.03 + random() * 0.43, Math.atan2(-x, -15 - z) + random() * 0.6 - 0.3, random() * 0.54 - 0.27],
+        [0.03 + random() * 0.43, Math.atan2(-x, (summer ? -30 : -15) - z) + random() * 0.6 - 0.3, random() * 0.54 - 0.27],
         [f * (4 + random() * 1.25), f * (2.8 + random() * 0.73), 1],
       );
     }
@@ -241,14 +269,34 @@ function orchard(scene, autumn, soft) {
   for (const side of [-1, 0, 1]) {
     leaves = new Batch();
     wood = new Batch();
-    if (side) {
+    if (summer) {
+      if (side) {
+        for (let z = 6; z > -67; z -= 8.67)
+          tree(side * (16 + random() * 2.7), z, 5.3 + random() * 4.6);
+        // Dense ground cover behind the arrow retrieval path, with a
+        // second, deeper line of shrubs ascending the bank.
+        for (let i=0; i<48; ++i) {
+          const x = side * (14.8 + random()*0.9), z = 5 - i*1.51;
+          const h = 1.6 + random()*0.84;
+          leaves.add(sheet, 0xa3ba89, [x,h*0.3,z], [0.46,-side*1.57,0.13], [3.9,h,1]);
+          leaves.add(sheet, 0x678574, [x + side*6.2,0.9,z], [0.18,-side*1.48,-0.19],
+            [6.8,4.2+random()*1.89,1.2]);
+        }
+      } else {
+        for (let x = -19; x <= 19; x += 6.1)
+          tree(x, -69 - random() * 3, 4.3 + random() * 3.3);
+        for (let x = -29; x <= 29; x += 2.12)
+          leaves.add(sheet,0x6d947e,[x,1.25,-67-random()*1.34],
+            [0.56,0,-0.2],[5.28,4.9+random()*1.45,1.4]);
+      }
+    } else if (side) {
       for (let z = 5; z >= -37; z -= 6.71) tree(side * (16 + random() * 1.35), z, 5.1 + random() * 4.71);
     } else {
       for (const x of [-14.3, -8.6, -1.9, 1.9, 8.6, 14.3]) tree(x, -35 - random() * 3, 5.2 + random() * 3.2);
     }
     wood.mesh(scene, material).name = 'orchard';
     const blossom = leaves.mesh(scene, foliage);
-    blossom.name = autumn ? 'momiji' : 'sakura';
+    blossom.name = summer ? 'keyaki' : autumn ? 'momiji' : 'sakura';
     blossom.userData.canopy = true;
   }
 }

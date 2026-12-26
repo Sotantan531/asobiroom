@@ -185,10 +185,13 @@ export function cameraRig(camera) {
       look.set(viewX + (enter ? 0.02 : 0.16), height + (narrow ? 1.14 : 0.86), enter ? 0.12 : 0.35);
       fov = angle(Math.max(narrow ? 4.75 : 3.48, (enter ? 2.95 : 3.35) / aspect), 3.38);
       key = 'procession-' + side;
-    } else if (impact && state === 'aftermath' && age < 0.55) {
+    } else if (impact && state === 'aftermath' && age < (mode==='enteki' ? 1.15 : 0.55)) {
       look.set(impact.x, impact.y, impact.z);
-      destination.set(0.355, 0.195, 1.42).add(look);
-      fov = Math.max(27, angle(0.796 / aspect, 1.42));
+      if (mode === 'enteki' && !flight.shot.ground && flight.shot.error < 0.72) {
+        look.copy(bull).lerp(impact,0.23);
+        destination.set(0.29,0.66,2.3).add(look);
+      } else destination.set(0.355, 0.195, 1.42).add(look);
+      fov = mode === 'enteki' ? angle(Math.max(1.62,1.52/aspect),destination.distanceTo(look)) : Math.max(27, angle(0.796 / aspect, 1.42));
       key = 'inspect';
     } else if (board != null) {
       look.set(board, 1.5, -24.3);
