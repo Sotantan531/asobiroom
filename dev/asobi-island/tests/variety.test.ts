@@ -55,7 +55,10 @@ for (const mode of ['five', 'ten', 'king', 'survival'] as const)
       const visits = [0, 0, 0];
       for (const [i, g] of h.entries()) {
         ids.add(g.id);
-        if (i > 0) assert(!similar(g.id, h[i - 1].id), mode + ' ' + seed + ' ' + s.gameHistory);
+        if (i > 0) {
+          assert(!similar(g.id, h[i - 1].id), mode + ' ' + seed + ' ' + s.gameHistory);
+          assert.notEqual(g.genre, h[i - 1].genre, mode + ' ' + seed + ' ' + s.gameHistory);
+        }
         if ((i + 1) % 5 === 0) assert(g.special);
         if (mode === 'king') {
           assert.equal(featureIds.includes(g.id), i === 6);

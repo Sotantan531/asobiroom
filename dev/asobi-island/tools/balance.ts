@@ -61,6 +61,10 @@ const stats = ({ total = n } = {}) => ({
   gateAttempts: gate.map((g, i) => attempts[i] / g),
   branch,
   gameCount,
+  // Carry integer denominators when combining sequential blocks of four difficulty levels.
+  ...(process.env.ISLAND_BLOCKS
+    ? { counts: { rounds, t, humanDelay, swaps, back, reversal, firstGoal, turns, mini, gate, attempts } }
+    : {}),
 });
 const checkpoint = (count: number) => {
   const json = JSON.stringify(stats({ total: count }), null, 2);
