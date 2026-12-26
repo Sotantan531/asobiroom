@@ -1,19 +1,19 @@
 import * as T from 'three';
 import type {MiniContext,Motion} from '../../../contracts';
-import {Clay,Finish as F,PI,TAU,v,offset,radial,polar,midway,mix,smooth,lerp,type Point} from '../../../world/mesh';
-import {blade,vine} from '../../../world/forest';
+import {Clay,Finish as F,PI,v,offset,radial,polar,smooth,lerp,type Point} from '../../../world/mesh';
+import {blade} from '../../../world/forest';
 import {shadow} from '../../../world/workshop';
-import {banner,brazier,gem,gilt,plinth,sunMask} from '../../../world/relics';
-import {bollard,bunting,lash,medallion,swag} from '../../../world/bridge';
+import {brazier,gilt,plinth} from '../../../world/relics';
+import {bunting,lash} from '../../../world/bridge';
 import {stream} from '../../../world/effects';
 import {makeMonkey,type Animal} from '../../../world/animals';
 import {slots,seats,cap,dx,dz,timeLeft} from '../rules/base';
-import {Bananas,Honey,Maze,Vault,bankLine,capacity,types,chamber,mazeCell,mazeCols,mazeRows,floorY,monkey} from '../rules/hunt';
+import {Bananas,Honey,Maze,Vault,bankLine,capacity,chamber,mazeCell,mazeCols,mazeRows,floorY,monkey} from '../rules/hunt';
 import {color} from './overlay';
 import {Repeater} from './repeat';
 import {SetScene} from './set';
-import {Grove,tuft,hibiscus,cobble} from './grove';
-import {hoop,idol,plinthDisc,wood,hemp,bananas,bee,hive,urn,trophy,chest} from './props';
+import {Grove,tuft} from './grove';
+import {hoop,idol,wood,hemp,bananas,bee,hive,urn,trophy,chest} from './props';
 
 function shadowDisc(d:Clay,r:number){
  shadow(d,v(),r,r*.71);
@@ -189,7 +189,7 @@ export class MazeView extends SetScene<Maze>{
  private footprints:T.Mesh[]=[];
  private visual=new Map<number,number>();
  constructor(ctx:MiniContext){
-   super(ctx,32,16);
+   super(ctx,32,16);this.ui.layer.classList.add('maze');
    const g=new Grove(this.ws,32),d=g.art;
    g.canopy(-12,-1,8.2);
    g.river(0,-3,54,56,-1.26);g.banks(-10,7,8.16);
@@ -286,9 +286,10 @@ export class MazeView extends SetScene<Maze>{
      const offsetIndex=group.indexOf(i)-(group.length-1)*.5;
      const at=v(p.x+.39*offsetIndex,p.y,p.z+(crowded?(group.indexOf(i)%2-.5)*.4:0));
      const pose:Motion=p.finished?'cheer':p.bump?'trip':p.step?'run':'idle';
-     this.actor(i,at,p.finished?0:p.face,pose,crowded?.56:.718,p.y,undefined,p.finished?'到着':'');
+     this.actor(i,at,p.finished?0:p.face,pose,crowded?.56:.718,p.y,undefined,recall?undefined:p.finished?'到着':'');
      marker.position.copy(at);marker.position.y+=.042;
    }
+   if(recall)this.ui.mark('entrance',v(0,.01,5.403),'スタート','good');
    this.ui.ribbon(recall?'出口まで覚えて！':'出口を探そう',recall?timeLeft(s.preview-s.frame)+' 秒':s.people[this.focus].steps+' 歩',
     recall?1-s.frame/s.preview:1-s.people[this.focus].best/s.par);
  }
@@ -384,6 +385,6 @@ export class VaultView extends SetScene<Vault>{
    this.warning.position.set(0,.048,s.breach);
    this.ui.mark('gate',v(0,.17,4.37),'入口','good');
    const p=s.people[this.focus];
-   this.ui.ribbon('持ち物 '+p.worth+'点','重さ '+p.weight+' / '+capacity,p.weight/capacity);
+   this.ui.ribbon(s.prompt(this.focus),'手持ち '+p.worth+'点',p.weight/capacity);
  }
 }

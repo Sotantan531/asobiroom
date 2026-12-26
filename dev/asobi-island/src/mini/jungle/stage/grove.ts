@@ -1,8 +1,8 @@
 import * as T from 'three';
-import {Clay,Finish as F,Sequence,PI,TAU,lerp,v,offset,polar,radial,midway,mix,tone,type Point,type Tint} from '../../../world/mesh';
-import {shadow,Workshop} from '../../../world/workshop';
+import {Clay,Finish as F,Sequence,TAU,v,offset,radial,midway,mix,type Point,type Tint} from '../../../world/mesh';
+import {Workshop} from '../../../world/workshop';
 import {blade,vine} from '../../../world/forest';
-import {banner,brazier,flames,gem,gilt,plinth,stone,sunMask} from '../../../world/relics';
+import {banner,brazier,flames,gilt,plinth,sunMask} from '../../../world/relics';
 import {bollard,bunting,swag} from '../../../world/bridge';
 import {stream} from '../../../world/effects';
 import {slots} from '../rules/base';
@@ -189,6 +189,18 @@ export class Grove {
    }
  }
  waterfall(p:Point,width:number,h:number,rainbow=false){
+   // A complete cliff lip is visible from above as well as from the banks.
+   const ridge=new Sequence(Math.round((h+width)*7199)),r=width*.48;
+   this.art.body(offset(p,0,-.67,-3.671),[
+     [-.5,r*1.83,2.526,.25],[h*.48,r*1.486,2.44,.41],[h+.417,r*1.343,2.419,.61],[h+.594,r*1.251,2.377,.908],
+   ],0x426052,F.Basalt,10);
+   for(const side of [-1,1]){
+     const at=offset(p,side*(width*.547+.153),-.344,-2.177);
+     monolith(this.art,this.green,ridge,at,ridge.between(.898,1.369),h+ridge.between(.776,1.793),true);
+     const crest=offset(p,side*width*.428,h-.099,-1.77);
+     cobble(this.art,crest,.78,ridge.pick(rockColors));
+     tuft(this.green,ridge,offset(crest,0,.545),.84,8);
+   }
    const fall=this.ws.add('Curtain of falling water',p);
    const geo=new T.PlaneGeometry(width,h,28,16);
    const pos=geo.getAttribute('position');
@@ -248,11 +260,16 @@ export class Grove {
    const geo=new T.PlaneGeometry(width,depth,Math.min(100,Math.ceil(width*2)),Math.ceil(depth*2));
    const a=geo.getAttribute('position');
    for(let i=0;i<a.count;i++){
-     const z=cz-a.getY(i),level=typeof y==='number'?y:y(z);
-     a.setXYZ(i,cx+a.getX(i),level,z);
+     let x=a.getX(i),z=-a.getY(i);
+     // Extend only the edge strip, preserving the resolution under the actors.
+     if(Math.abs(x)>=width*.5-.001)x+=Math.sign(x)*94;
+     if(Math.abs(z)>=depth*.5-.001)z+=Math.sign(z)*96;
+     z+=cz;
+     const level=typeof y==='number'?y:y(z);
+     a.setXYZ(i,cx+x,level,z);
    }
    const water=new T.Mesh(geo,new T.ShaderMaterial({
-     uniforms:{uTime:this.ws.clock,uNoise:{value:this.ws.noise},flow:{value:fast?1:.21}},
+     uniforms:{uTime:this.ws.clock,uNoise:{value:this.ws.noise},flow:{value:fast?1:.21},race:{value:typeof y==='number'?0:1}},
      vertexShader:`
        varying vec3 q;uniform float uTime;
        void main(){
@@ -261,7 +278,7 @@ export class Grove {
          gl_Position=projectionMatrix*modelViewMatrix*vec4(q,1.);
        }`,
      fragmentShader:`
-       varying vec3 q;uniform sampler2D uNoise;uniform float uTime;uniform float flow;
+       varying vec3 q;uniform sampler2D uNoise;uniform float uTime;uniform float flow;uniform float race;
        void main(){
          vec2 p=q.xz;float t=uTime*flow;
          vec4 a=texture2D(uNoise,p*vec2(.071,.037)+vec2(.02,-.113)*t);
@@ -272,8 +289,19 @@ export class Grove {
          vec3 aquamarine=vec3(.027,.86,.662);
          vec3 color=mix(deep,aquamarine,smoothstep(.21,.81,sn));
          color=mix(color,vec3(.28,.71,.99),smoothstep(.28,.79,c.b)*.36);
-         float foam=smoothstep(.58,.74,.4*c.g+.58*b.b)*.91;
-         float glitter=smoothstep(.62,.79,.7*a.g+.3*b.g);
+         float foam=smoothstep(.601,.741,.4*c.g+.58*b.b)*.83;
+         if(race>.5){
+           float lip=min(abs(q.z+21.7),abs(q.z+52.7));
+           float d=1.-smoothstep(.14,1.65,lip+a.b*.3);
+           float white=texture2D(uNoise,p*vec2(.126,.35)-vec2(.0,t*1.24)).b;
+           foam+=d*(.39+.86*white);
+           foam+=smoothstep(.37,.91,d)*step(.38,white);
+         }
+         float glitter=smoothstep(.65,.81,.7*a.g+.3*b.g);
+         vec2 wave=p*vec2(.69,3.118)+vec2(a.b-t*.782,b.g+t*.767);
+         float crease=sin(wave.y+sin(wave.x)*2.+b.a*2.);
+         glitter+=smoothstep(.956,1.,crease)*smoothstep(.529,.768,.79*a.g+.21*c.b);
+         color*=.938+.074*crease;
          color+=vec3(2.,2.,1.76)*glitter+vec3(.86,1.12,1.24)*foam;
          gl_FragColor=vec4(color,1.);
          #include <tonemapping_fragment>

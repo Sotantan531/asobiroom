@@ -213,8 +213,10 @@ export class Archery extends Jungle {
  }
  hud(i:number){
    const p=this.people[i];
-   return {label:(this.shot+1)+'射　'+this.scores[i]+'点',hint:p.impact?(p.points?'＋'+p.points+' 点！':'はずれ'):p.fired?'発射！':
-   '横風 '+(this.wind<0?'← ':'→ ')+Math.abs(this.wind).toFixed(1)+'　残り '+timeLeft(220-this.beat)+' 秒'}
+   return {label:(this.shot+1)+'射　'+this.scores[i]+'点',hint:p.impact?(p.points?'＋'+p.points+' 点！':'はずれ'):p.fired?'発射！':''}
+ }
+ get forecast(){
+   return '横風 '+(this.wind<0?'← ':'→ ')+Math.abs(this.wind).toFixed(1)+'　残り '+timeLeft(220-this.beat)+' 秒'
  }
 }
 

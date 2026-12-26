@@ -1,19 +1,5 @@
 import * as T from 'three';
-import {
-  Clay,
-  Finish as F,
-  TAU,
-  PI,
-  Sequence,
-  v,
-  offset,
-  polar,
-  radial,
-  tone,
-  mix,
-  type Point,
-  type Tint,
-} from './mesh';
+import { Clay, Finish as F, TAU, PI, v, offset, polar, radial, tone, mix, type Point, type Tint } from './mesh';
 import type { Workshop } from './workshop';
 
 export const gilt = 0xffb822,
@@ -32,12 +18,6 @@ export function plinth(d: Clay, p: Point, w: number, h: number, z: number, c: Ti
 
 export function banner(d: Clay, p: Point, s: number, red = 0xbd141b) {
   d.place(p, 0, s, () => {
-    const outline = [
-      [-0.613, 0.177],
-      [-0.209, -3.41],
-      [0.211, -3.41],
-      [0.612, 0.177],
-    ];
     // Notched cloth with contrasting stitched edges and a woven sun.
     for (let j = 0; j < 8; j++) {
       const at = (x: number, k: number) => {

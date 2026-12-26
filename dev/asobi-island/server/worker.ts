@@ -1,8 +1,11 @@
+import { online } from './room';
+export { IslandRoom } from './room';
 // Private service binding. User-facing sessions and cookies stay in the
 // authenticated Asobiroom DEV portal. No public endpoint or production API.
 declare const BUILD: string;
 export interface Env {
   ASSETS: Fetcher;
+  ROOMS: DurableObjectNamespace;
 }
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
@@ -22,7 +25,8 @@ export default {
     )
       return fail(404);
     if (!['GET', 'HEAD'].includes(req.method)) return fail(405);
-    if (req.headers.has('Upgrade') || url.pathname.startsWith('/online/')) return fail(503);
+    if (req.headers.has('Upgrade') || url.pathname.startsWith('/online/'))
+      return online(req, url.pathname, env);
     if (!/^\/(?:[a-zA-Z0-9_@-]+\/)*[a-zA-Z0-9_.@-]*$/.test(url.pathname) || url.pathname.includes('..'))
       return fail(404);
     if (url.pathname === '/build.json') {

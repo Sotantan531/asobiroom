@@ -1,4 +1,6 @@
 import type {MiniContext,MiniView} from '../../contracts';
+import {StonesView,TrailView,PursuitView,PinballView} from './stage/sanctum';
+import {FireflyView,CaptureView,CanopyView} from './stage/expedition';
 import {ArcheryView,LogView,SentinelView,VineView} from './stage/skills';
 import {BridgeView,CanoeView,CrossingView,FishView} from './stage/river';
 import {BananaView,HoneyView,MazeView,VaultView} from './stage/hunt';
@@ -22,6 +24,13 @@ export function createJungleView(id:number,ctx:MiniContext):MiniView{
    case 24:return new CountView(ctx);
    case 25:return new ChangesView(ctx);
    case 33:return new HideView(ctx);
+   case 58:return new StonesView(ctx);
+   case 59:return new TrailView(ctx);
+   case 60:return new FireflyView(ctx);
+   case 61:return new CaptureView(ctx);
+   case 63:return new CanopyView(ctx);
+   case 62:return new PursuitView(ctx);
+   case 64:return new PinballView(ctx);
    default:throw new Error('Unknown jungle stage '+id);
  }
 }

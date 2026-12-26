@@ -1,19 +1,5 @@
 import * as T from 'three';
-import {
-  Clay,
-  Finish as F,
-  PI,
-  TAU,
-  Sequence,
-  v,
-  polar,
-  offset,
-  lerp,
-  smooth,
-  mix,
-  frame,
-  type Point,
-} from './mesh';
+import { Clay, PI, Sequence, v, offset, lerp, smooth, mix, type Point } from './mesh';
 import { stream } from './effects';
 import { outcrop } from './cliffs';
 import { Scatter } from './scatter';

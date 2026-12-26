@@ -1,20 +1,5 @@
 import * as T from 'three';
-import {
-  Clay,
-  Finish as F,
-  TAU,
-  PI,
-  Sequence,
-  v,
-  polar,
-  radial,
-  offset,
-  lerp,
-  tone,
-  mix,
-  frame,
-  type Point,
-} from './mesh';
+import { Clay, Finish as F, PI, Sequence, v, offset, type Point } from './mesh';
 import { blade, vine } from './forest';
 import { banner, brazier, flames, gem, plinth, stone, sunStone, shade, sunMask, gilt } from './relics';
 import type { Workshop } from './workshop';

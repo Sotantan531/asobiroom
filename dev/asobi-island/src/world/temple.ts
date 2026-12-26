@@ -1,20 +1,6 @@
 import * as T from 'three';
-import {
-  Clay,
-  Finish as F,
-  PI,
-  TAU,
-  v,
-  offset,
-  radial,
-  polar,
-  Sequence,
-  lerp,
-  smooth,
-  mix,
-  type Point,
-} from './mesh';
-import { banner, flames, ignite, gem, gilt, sunMask } from './relics';
+import { Clay, Finish as F, PI, v, offset, Sequence, smooth } from './mesh';
+import { banner, flames, ignite, gem } from './relics';
 import { stream } from './effects';
 import type { Workshop } from './workshop';
 

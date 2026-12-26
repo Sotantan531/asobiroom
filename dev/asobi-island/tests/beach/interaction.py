@@ -31,6 +31,8 @@ buttons = {
     6: "stick a b", 7: "a b", 8: "a", 10: "stick a b", 11: "left right a",
     12: "left right", 13: "left right a b", 14: "a b", 15: "left right a",
     16: "stick a", 17: "left right a b",
+    51: "a b", 52: "left right a b", 53: "stick a b", 54: "a b",
+    55: "stick a", 56: "left right a b", 57: "left right a b",
 }
 
 # Read only. Assertions inspect the active rules instance, never alter its state.
@@ -218,6 +220,56 @@ def exercise(game):
         press("Space")
         hold("x", 13)
         verify("p.x<-.12 && p.height>.04 && p.trick")
+    elif game == 51:
+        step(read("s.notes[0].at-1"))
+        press("Space")
+        verify("p.perfect===1 && p.combo===1 && s.scores[i]===20")
+        press("x")
+        verify("p.left>p.right")
+    elif game == 52:
+        press("ArrowRight")
+        press("Space")
+        verify("p.cursor===2 && p.tray.length===1 && p.tray[0]===2")
+        press("x")
+        verify("p.tray.length===0")
+    elif game == 53:
+        page.keyboard.down("x")
+        hold("ArrowRight", 12)
+        press("Space")
+        verify("p.x>.3 && p.scope && p.shots===1")
+        page.keyboard.up("x")
+        step()
+        verify("!p.scope")
+    elif game == 54:
+        hold("Space", 12)
+        verify("p.pumped===1 && p.volume>.06")
+        press("x")
+        verify("p.launches===1 && p.volume===0")
+    elif game == 55:
+        direction = "ArrowRight" if read("p.x<0") else "ArrowLeft"
+        prev = read("p.x")
+        page.keyboard.down(direction)
+        press("Space")
+        step(11)
+        page.keyboard.up(direction)
+        step()
+        verify("p.dash===1 && p.tiles>=2")
+        assert abs(read("p.x")-prev)>1
+    elif game == 56:
+        page.keyboard.down("ArrowLeft")
+        press("x")
+        step(11)
+        press("Space")
+        verify("p.x<-.3 && p.height>.55 && p.swing>0")
+        page.keyboard.up("ArrowLeft")
+        step()
+    elif game == 57:
+        hold("ArrowLeft", 8)
+        press("Space")
+        step(8)
+        verify("p.phase===1 && p.x<-.1 && p.h<2.8")
+        press("x")
+        verify("p.phase===2 && p.item===-1")
 
 
 query = (f"manual&seed={args.seed}&quality={args.quality}&focus={focus}&level={args.level}"

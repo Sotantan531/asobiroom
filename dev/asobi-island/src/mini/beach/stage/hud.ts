@@ -1,8 +1,8 @@
-import type { MiniContext } from '../../../contracts'
-import {Vector3} from 'three'
-import {clamp} from '../rules/base'
+import type { MiniContext } from '../../../contracts';
+import { Vector3 } from 'three';
+import { clamp } from '../rules/base';
 
-const styles=`
+const styles = `
 .beach-props{position:absolute;inset:0;pointer-events:none;overflow:hidden;container-type:size;isolation:isolate;line-height:1.1;font-weight:950;white-space:nowrap;color:white;text-shadow:0 .085em .044em #14304f;--bsize:clamp(9px,min(1.55vw,2.76dvh),29px);font-size:var(--bsize);font-family:var(--round,system-ui,sans-serif)}
 .beach-props [hidden]{display:none!important}
 .beach-coin{position:absolute;display:inline-flex;align-items:center;justify-content:center;gap:.33em;transform:translate(-50%,-50%);border:.128em solid #ffdc64;border-radius:2em;padding:.274em .667em .312em;background:linear-gradient(#18527d,#043656 48%,#011d38 52%,#083053);box-shadow:0 0 0 .069em #431f13,0 .11em .061em #76320f,0 .18em .21em #1f1b3a77,inset 0 .079em .096em #fff9,inset 0 -.1em .12em #16082167}
@@ -36,73 +36,83 @@ const styles=`
 .beach-rail i:after{background:#e0ff896b;left:var(--lo,0%);right:calc(100% - var(--hi,0%));border-radius:.08em}
 .beach-rail i b{position:absolute;left:var(--value);top:50%;transform:translate(-50%,-50%);height:1.12em;width:.25em;border-radius:1em;background:white;box-shadow:0 0 .102em .049em #174574}
 @container (aspect-ratio < 7/5){.beach-rail{top:79%;left:50%}.beach-msg{top:19%}.beach-msg[data-low="true"]{top:70%}}
-`
-export type Tone='good'|'warn'|'cold'|'gold'|''
+`;
+export type Tone = 'good' | 'warn' | 'cold' | 'gold' | '';
 export class BeachHud {
-  private el=document.createElement('div')
-  private message=document.createElement('div')
-  private rail=document.createElement('div')
-  private caption=document.createElement('span')
-  private value=document.createElement('strong')
-  private track=document.createElement('i')
-  private readonly marks:HTMLDivElement[]=[]
-  private readonly point=new Vector3()
-  private available=0
-  readonly shared:boolean
-  constructor(private ctx:MiniContext){
-    const css=document.createElement('style')
-    css.textContent=styles
-    this.shared=(ctx.local?.length??0)>1
-    this.el.className='beach-props'+(this.shared?' shared':'')
-    this.message.className='beach-msg beach-coin'
-    this.message.role='status'
-    this.rail.className='beach-rail beach-coin'
-    this.track.append(document.createElement('b'))
-    this.rail.append(this.caption,this.track,this.value)
-    this.message.hidden=this.rail.hidden=true
-    this.el.append(css,this.message,this.rail)
-    ctx.overlay.append(this.el)
+  private el = document.createElement('div');
+  private message = document.createElement('div');
+  private rail = document.createElement('div');
+  private caption = document.createElement('span');
+  private value = document.createElement('strong');
+  private track = document.createElement('i');
+  private readonly marks: HTMLDivElement[] = [];
+  private readonly point = new Vector3();
+  private available = 0;
+  readonly shared: boolean;
+  constructor(private ctx: MiniContext) {
+    const css = document.createElement('style');
+    css.textContent = styles;
+    this.shared = (ctx.local?.length ?? 0) > 1;
+    this.el.className = 'beach-props' + (this.shared ? ' shared' : '');
+    this.message.className = 'beach-msg beach-coin';
+    this.message.role = 'status';
+    this.rail.className = 'beach-rail beach-coin';
+    this.track.append(document.createElement('b'));
+    this.rail.append(this.caption, this.track, this.value);
+    this.message.hidden = this.rail.hidden = true;
+    this.el.append(css, this.message, this.rail);
+    ctx.overlay.append(this.el);
   }
-  note(text:string,tone:Tone='',low=false){
-    const m=this.message
-    if(m.hidden!==!text)m.hidden=!text
-    if(m.dataset.low!==String(low))m.dataset.low=String(low)
-    if(m.textContent!==text)m.textContent=text
-    if(m.dataset.tone!==tone)m.dataset.tone=tone
+  note(text: string, tone: Tone = '', low = false) {
+    const m = this.message;
+    if (m.hidden !== !text) m.hidden = !text;
+    if (m.dataset.low !== String(low)) m.dataset.low = String(low);
+    if (m.textContent !== text) m.textContent = text;
+    if (m.dataset.tone !== tone) m.dataset.tone = tone;
   }
-  meter(name:string,fraction:number,value:string,color='#18e9fa',from=0,to=0){
-    if(this.shared)return
-    if(this.rail.hidden)this.rail.hidden=false
-    if(this.caption.textContent!==name)this.caption.textContent=name
-    if(this.value.textContent!==value)this.value.textContent=value
-    const f=(n:number)=>(100*clamp(n)).toFixed(1)+'%'
-    const st=this.track.style
-    st.setProperty('--value',f(fraction));st.setProperty('--wet',color)
-    st.setProperty('--lo',f(from));st.setProperty('--hi',f(to))
+  meter(name: string, fraction: number, value: string, color = '#18e9fa', from = 0, to = 0) {
+    if (this.shared) return;
+    if (this.rail.hidden) this.rail.hidden = false;
+    if (this.caption.textContent !== name) this.caption.textContent = name;
+    if (this.value.textContent !== value) this.value.textContent = value;
+    const f = (n: number) => (100 * clamp(n)).toFixed(1) + '%';
+    const st = this.track.style;
+    st.setProperty('--value', f(fraction));
+    st.setProperty('--wet', color);
+    st.setProperty('--lo', f(from));
+    st.setProperty('--hi', f(to));
   }
-  pin(text:string,x:number,y:number,z:number,tone:Tone=''){
-    const p=this.point.set(x,y,z).project(this.ctx.camera)
-    if(Math.abs(p.x)>.973||p.y<-.736||p.y>.746||Math.abs(p.z)>1)return
-    this.badge(text,(1+p.x)*50,(1-p.y)*50,tone)
+  pin(text: string, x: number, y: number, z: number, tone: Tone = '') {
+    const p = this.point.set(x, y, z).project(this.ctx.camera);
+    if (Math.abs(p.x) > 0.973 || p.y < -0.736 || p.y > 0.746 || Math.abs(p.z) > 1) return;
+    this.badge(text, (1 + p.x) * 50, (1 - p.y) * 50, tone);
   }
-  badge(text:string,x:number,y:number,tone:Tone='',seat?:number){
-    let mark=this.marks[this.available]
-    if(!mark) {
-      mark=document.createElement('div')
-      mark.className='beach-mark beach-coin'
-      this.el.append(mark);this.marks.push(mark)
+  badge(text: string, x: number, y: number, tone: Tone = '', seat?: number) {
+    let mark = this.marks[this.available];
+    if (!mark) {
+      mark = document.createElement('div');
+      mark.className = 'beach-mark beach-coin';
+      this.el.append(mark);
+      this.marks.push(mark);
     }
-    this.available++
-    if(mark.hidden)mark.hidden=false
-    mark.style.left=x.toFixed(2)+'%';mark.style.top=y.toFixed(2)+'%'
-    if(seat===undefined){if(mark.dataset.seat!==undefined)delete mark.dataset.seat}
-    else if(mark.dataset.seat!==String(seat))mark.dataset.seat=String(seat)
-    if(mark.textContent!==text)mark.textContent=text
-    if(mark.dataset.tone!==tone)mark.dataset.tone=tone
+    this.available++;
+    if (mark.hidden) mark.hidden = false;
+    mark.style.left = x.toFixed(2) + '%';
+    mark.style.top = y.toFixed(2) + '%';
+    if (seat === undefined) {
+      if (mark.dataset.seat !== undefined) delete mark.dataset.seat;
+    } else if (mark.dataset.seat !== String(seat)) mark.dataset.seat = String(seat);
+    if (mark.textContent !== text) mark.textContent = text;
+    if (mark.dataset.tone !== tone) mark.dataset.tone = tone;
   }
-  seat(i:number,text:string,x:number,y:number){
-    this.badge((i+1)+'P　'+text,x,y,'',i)
+  seat(i: number, text: string, x: number, y: number) {
+    this.badge(i + 1 + 'P　' + text, x, y, '', i);
   }
-  release(){for(let i=this.available;i<this.marks.length;i++)this.marks[i].hidden=true;this.available=0}
-  dispose(){this.el.remove()}
+  release() {
+    for (let i = this.available; i < this.marks.length; i++) this.marks[i].hidden = true;
+    this.available = 0;
+  }
+  dispose() {
+    this.el.remove();
+  }
 }

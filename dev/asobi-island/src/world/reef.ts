@@ -14,7 +14,6 @@ import {
   tone,
   frame,
   up,
-  type Point,
 } from './mesh';
 import { Scatter } from './scatter';
 import type { Workshop } from './workshop';

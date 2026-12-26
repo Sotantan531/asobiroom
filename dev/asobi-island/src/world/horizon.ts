@@ -1,4 +1,4 @@
-import { Clay, Finish as F, Sequence, TAU, v, offset, polar, radial, smooth, mix, tone } from './mesh';
+import { Clay, Finish as F, Sequence, v, offset, radial, mix } from './mesh';
 import type { Workshop } from './workshop';
 
 /** Distant stacks framing the approach to the summit. The small island

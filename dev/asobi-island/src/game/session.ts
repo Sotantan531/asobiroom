@@ -1,4 +1,4 @@
-import { Recorder } from './tape';
+import { Recorder, decode, type Tape } from './tape';
 import type { Input, MiniSim } from '../contracts';
 import { decide } from './cpu';
 import { apply } from './engine';
@@ -59,6 +59,29 @@ export class Session {
   ticks = 0;
   endAt = Infinity;
   recorder = new Recorder();
+  replay?: Tape;
+  // Viewing the last completed competition never mutates its match, save,
+  // scores or awards. CPU decisions are recomputed from the same seed.
+  watch() {
+    if (this.online || !this.replay || this.s.stage.type !== 'podium') return;
+    const source = this.replay,
+      state = structuredClone(this.s);
+    state.stage = { type: 'play' };
+    const viewer = new Session(state);
+    viewer.playback = true;
+    if (this.simFactory) viewer.setupSim(this.simFactory);
+    let i = 0;
+    const inputs: (Input | null)[] = [null, null, null, null];
+    viewer.poll = () => {
+      const frame = viewer.recorder.data.frames;
+      while (i < source.changes.length && source.changes[i][0] === frame) {
+        const [, seat, code] = source.changes[i++];
+        inputs[seat] = decode(code);
+      }
+      return inputs;
+    };
+    return viewer;
+  }
   sim?: MiniSim;
   trial?: TrialRun;
   practice = false;
@@ -142,6 +165,7 @@ export class Session {
   }
   private perform(action: Action) {
     if (!apply(this.s, action)) return false;
+    this.replay = action.kind === 'played' && !this.online ? this.recorder.data : undefined;
     this.init();
     this.changed(action);
     return true;

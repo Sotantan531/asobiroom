@@ -8,12 +8,9 @@ import {
   v,
   polar,
   offset,
-  radial,
   midway,
   lerp,
   mix,
-  tone,
-  frame,
   type Tint,
   type Point,
 } from './mesh';
@@ -139,16 +136,7 @@ function surfboard(d: Clay, p: Point, angle: number, size: number, tint: Tint, a
 
 /** A bundled palm roof. Straw clusters overlap from the eave to the ridge.
  * Each edge is offset radially, so the silhouette stays ragged at grazing angles. */
-function thatch(
-  d: Clay,
-  r: Sequence,
-  sides: number,
-  base: number,
-  height: number,
-  top: number,
-  radius: number,
-  tint: Tint,
-) {
+function thatch(d: Clay, r: Sequence, sides: number, base: number, top: number, radius: number, tint: Tint) {
   const runs = 3;
   for (let j = 0; j < runs; j++) {
     const a = j / runs,
@@ -176,8 +164,7 @@ function thatch(
       const da = (PI / sides) * 1.17;
       const x = r.between(0.913, 1.036),
         z = r.between(0.945, 1.062);
-      const Y = y0 + r.between(-0.35, -0.102),
-        start = d.size;
+      const Y = y0 + r.between(-0.35, -0.102);
       const tint = mix(col, r.pick([0xb4561b, 0xffdf99, 0xbd7627]), r.between(0.24, 0.75));
       for (let k = 0; k < 3; k++) {
         const t = k * 0.5;
@@ -305,7 +292,7 @@ function cottage(ws: Workshop, x: number, z: number, yaw: number, s: number, var
     F.Thatch,
     21,
   );
-  thatch(hut, r, festival ? 46 : 42, 3.562, 2.74, 6.064, 3.457, festival ? 0xe59945 : 0xf4ae54);
+  thatch(hut, r, festival ? 46 : 42, 3.562, 6.064, 3.457, festival ? 0xe59945 : 0xf4ae54);
   hut.body(
     v(),
     [

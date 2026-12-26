@@ -1,17 +1,16 @@
 import * as T from 'three';
 import type {MiniContext,Motion} from '../../../contracts';
-import {Clay,Finish as F,PI,TAU,v,offset,radial,polar,midway,mix,smooth,lerp} from '../../../world/mesh';
-import {blade,vine} from '../../../world/forest';
-import {shadow} from '../../../world/workshop';
-import {banner,brazier,gem,gilt,plinth,sunMask} from '../../../world/relics';
-import {bollard,bunting,lash,medallion} from '../../../world/bridge';
+import {Clay,Finish as F,PI,TAU,v,offset,midway,smooth,lerp} from '../../../world/mesh';
+import {blade} from '../../../world/forest';
+import {brazier,gilt,plinth} from '../../../world/relics';
+import {bollard,bunting,lash} from '../../../world/bridge';
 import {stream} from '../../../world/effects';
-import {slots,seats,cap,timeLeft} from '../rules/base';
+import {slots,seats,cap} from '../rules/base';
 import {Archery,VineJump,Sentinel,LogRoll,vineTop,bowY,bullY,drawFrames,radius,targetZ} from '../rules/skills';
 import {color} from './overlay';
 import {SetScene} from './set';
-import {Grove,tuft,hibiscus,cobble} from './grove';
-import {hoop,idol,plinthDisc,log,wood,hemp} from './props';
+import {Grove,tuft,cobble} from './grove';
+import {hoop,idol,log,wood,hemp} from './props';
 
 export class VineView extends SetScene<VineJump>{
  private readonly lianas:T.Group[]=[];
@@ -63,8 +62,8 @@ export class VineView extends SetScene<VineJump>{
        for(const j of [0,-6.41])lash(a,v(0,j),.073,4,.031,hemp);
      },this.ws.leaves,rope);
      this.bars.push(this.prop('Swing handle',a=>{
-       a.post(v(-.73,0),v(.73,0),.079,0xe29041,F.Timber,8);
-       for(const side of [-1,1])a.oval(v(side*.708,0),.07,.109,.115,color[i],F.Gilt,8,4);
+       a.post(v(-.51,0),v(.51,0),.067,0xe29041,F.Timber,8);
+       for(const side of [-1,1])a.oval(v(side*.493,0),.07,.109,.115,color[i],F.Gilt,8,4);
      },this.ws.gloss));
      this.flags.push(this.prop('Landing stake',a=>{
        a.post(v(),v(0,1.18),.032,0xd89e39,F.Timber,6);
@@ -92,13 +91,13 @@ export class VineView extends SetScene<VineJump>{
      if(!s.mask[i])continue;
      const z=this.lane(i,2.34),flight=(s.frame-p.released)/60;
      const tilt=p.released?(p.angle*Math.cos(flight*1.2)+p.w/1.2*Math.sin(flight*1.2))*Math.exp(-flight*.12):p.angle;
-     rope.position.set(.201,vineTop,z+.442);rope.rotation.z=tilt;
+     rope.position.set(.075,vineTop,z+.346);rope.rotation.z=tilt;
      bar.position.copy(rope.position).add(v(6.6*Math.sin(tilt),-6.6*Math.cos(tilt)));
      bar.rotation.y=.19;
-     const action:Motion=p.landed?(p.result>=1000?'happy':'land'):'jump';
-     const q=v(p.x,p.y+(p.released?.247*(1-smooth(0,.36,flight)):.247),z);
+     const action:Motion=p.landed?(p.result>=1000?'happy':'land'):p.released?'jump':'ride';
+     const q=v(p.x,p.y+(p.released?.473*(1-smooth(0,.38,flight)):.473),z);
      const text=p.landed?(p.result/100).toFixed(2)+'m':p.released?'':s.canPump(i)?'こぐ':p.w>0&&p.angle>.2&&p.angle<.86?'離す':'';
-     const body=this.actor(i,q,p.landed?-.43:.19,action,1.135,0,undefined,text);
+     const body=this.actor(i,q,p.landed?-.43:p.released?.15:.19,action,1.135,0,undefined,text);
      body.rotation.x=p.landed?0:-.083*Math.sin(tilt);
      if(p.landed){flag.position.set(p.x-.84,.03,z);wreath.position.set(p.x,.04,z)}
    }
@@ -263,7 +262,7 @@ export class ArcheryView extends SetScene<Archery>{
      }
      if(p.impact)this.ui.mark('impact'+i,v(x,bullY+.39,-targetZ+.25),p.points?p.points+'点':'ミス',p.points>7?'glow':'');
    }
-   this.ui.ribbon('引きしろ',Math.round(pressure*100)+'%',pressure);
+   this.ui.ribbon(s.forecast,'弓 '+Math.round(pressure*100)+'%',pressure);
  }
 }
 

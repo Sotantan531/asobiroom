@@ -6,7 +6,6 @@ const cedar = 0x814321,
   gold = 0xffb837,
   ivory = 0xffefd2;
 const hem = 0xe1b478,
-  rum = 0xb35e2b,
   tar = 0x261e2c,
   red = 0xe5282d;
 const row = (n: number, f: (t: number) => Point) => Array.from({ length: n + 1 }, (_, i) => f(i / n));

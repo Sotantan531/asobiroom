@@ -1,16 +1,17 @@
 import * as T from 'three';
 import type {MiniContext,Motion} from '../../../contracts';
-import {Clay,Finish as F,PI,TAU,Sequence,v,offset,radial,polar,lerp,mix,smooth,tone} from '../../../world/mesh';
-import {banner,brazier,gem,gilt,plinth,sunMask} from '../../../world/relics';
-import {bollard,bunting,medallion} from '../../../world/bridge';
+import {Clay,Finish as F,PI,v,offset,polar,smooth} from '../../../world/mesh';
+import {banner,brazier,gilt,plinth,sunMask} from '../../../world/relics';
+import {bollard,bunting} from '../../../world/bridge';
 import {type Animal,makeCrab,makeCrocodile,makeMonkey} from '../../../world/animals';
 import {shadow} from '../../../world/workshop';
 import {slots,seats,arrows,timeLeft} from '../rules/base';
 import {Cipher,Counting,Changes,HideSeek,animals,nests,objects} from '../rules/memory';
 import {color} from './overlay';
+import {Repeater} from './repeat';
 import {SetScene} from './set';
 import {Grove,tuft,hibiscus} from './grove';
-import {hoop,idol,offering,plinthDisc,wood} from './props';
+import {hoop,idol,offering,plinthDisc} from './props';
 
 const gemColors=[0xff4550,0xffb602,0x047dff,0x0cce62];
 
@@ -73,18 +74,23 @@ export class CipherView extends SetScene<Cipher> {
      const motion:Motion=p.wrong?'sad':p.complete?'cheer':recent?'item':'idle';
      const label=p.wrong?'×':p.complete?'正解':s.beat>=s.start?(p.position+' / '+s.pattern.length):'';
      this.actor(i,q,-x*.066,motion,.96,q.y,undefined,label);
-     if(recent&&p.last!==-1)this.ui.mark('input'+i,v(q.x+.84,q.y+1.74,q.z),arrows[p.last],p.wrong?'danger':'good');
+     if(recent&&p.last!==-1&&this.local.includes(i))this.ui.mark('input'+i,v(q.x+.84,q.y+1.74,q.z),arrows[p.last],p.wrong?'danger':'good');
    }
    if(s.beat<s.start){
      const revealed=Math.max(0,Math.min(s.pattern.length,Math.floor((s.beat-26)/33)+1));
      this.ui.ribbon('光る順を覚えよう',s.pattern.map((_,k)=>k<revealed?'◆':'◇').join(' '));
-   }else{const p=s.people[this.focus];this.ui.ribbon(p.complete?'解読成功！':p.wrong?'正解':'紋章を入力',p.wrong?s.pattern.map(n=>arrows[n]).join(''):timeLeft(450-s.beat)+' 秒',(450-s.beat)/(450-s.start));}
+   }else{
+     const p=s.people[this.focus],finished=s.active.every(j=>!!(s.people[j].complete||s.people[j].wrong));
+     this.ui.ribbon(finished?'正解':p.complete?'解読成功！':p.wrong?'まちがい！':'紋章を入力',
+       finished?s.pattern.map(n=>arrows[n]).join(''):timeLeft(450-s.beat)+' 秒',(450-s.beat)/(450-s.start));
+   }
  }
 }
 
 export class CountView extends SetScene<Counting>{
- private readonly actorsPool:Animal[][]=[];
- private readonly shadows:T.Mesh[]=[];
+ private readonly models:Animal[]=[makeMonkey(),makeCrocodile(),makeCrab()];
+ private readonly actorsPool:Repeater[];
+ private readonly shadows:Repeater;
  constructor(ctx:MiniContext){
    super(ctx,24);
    const g=new Grove(this.ws,24),d=g.art;
@@ -112,33 +118,24 @@ export class CountView extends SetScene<Counting>{
    }
    bunting(d,v(-7,4.16,-3.29),v(7,4.16,-3.29),.5,23,[0xf93223,0xffce14,0x1eaaff,0x39b758]);
    g.seal();
-   for(const make of [makeMonkey,makeCrocodile,makeCrab])this.actorsPool.push([]);
-   for(let i=0;i<16;i++){
-     const shade=new Clay();
-     shadow(shade,v(),1,.36);
-     this.shadows.push(this.mesh(shade,'Animal shadow',this.ws.contact,this.root,false));
-   }
+   this.actorsPool=this.models.map(a=>new Repeater(this.root,a.root,16));
+   const shade=new Clay();
+   shadow(shade,v(),1,.36);
+   this.shadows=new Repeater(this.root,this.mesh(shade,'Animal shadow',this.ws.contact,this.root,false),16);
  }
  protected draw(s:Counting){
    this.frame(v(0,1.26,.45),16.41,23,0,34);
-   for(const row of this.actorsPool)for(const a of row)a.root.visible=false;
-   const used=[0,0,0];let seen=0;
    for(const o of s.herd){
      const u=(s.beat-o.at)/o.duration;
      if(Math.abs(u)>.54)continue;
-     const row=this.actorsPool[o.kind],k=used[o.kind]++;
-     if(!row[k]){
-       const animal=[makeMonkey,makeCrocodile,makeCrab][o.kind]();
-       this.root.add(animal.root);row.push(animal);
-     }
-     const a=row[k],x=17.73*u*o.dir;
+     const a=this.models[o.kind],x=17.73*u*o.dir;
      a.root.position.set(x,1.317+(o.kind===0?.094*Math.abs(Math.sin(s.time*13)):0),-2.17+1.82*o.lane);
      a.root.scale.setScalar([.478,.383,.32][o.kind]);
-     const shade=this.shadows[seen++];shade.visible=true;shade.position.copy(a.root.position);shade.position.y=1.34;shade.scale.x=o.kind===0?.56:.92;
+     const shade=this.shadows.model;shade.position.copy(a.root.position);shade.position.y=1.34;shade.scale.x=o.kind===0?.56:.92;
      a.root.rotation.y=o.dir*(o.kind===2?.25:1.28);
-     a.root.visible=true;a.pose(s.time+o.at,.84);
+     a.pose(s.time+o.at,.84);this.actorsPool[o.kind].add();this.shadows.add();
    }
-   for(let k=seen;k<this.shadows.length;k++)this.shadows[k].visible=false;
+   for(const row of this.actorsPool)row.finish();this.shadows.finish();
    for(const i of s.active){
      const p=s.people[i],x=this.lane(i,2.61),at=v(x,.237,3.91);
      const result=s.beat>=s.reveal;

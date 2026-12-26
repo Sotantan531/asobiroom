@@ -56,7 +56,7 @@ export function home(play: boolean) {
         action('modes', '大会モード', 'crown', 'blue') +
         '</div>' +
         '<div>' +
-        action('online', 'オンライン対戦（準備中）', 'network', 'berry small', true) +
+        action('online', 'オンライン対戦', 'network', 'berry small') +
         resume +
         '</div></div>'
       : '<div class="startOptions">' +
@@ -194,15 +194,24 @@ export function difficultyScreen() {
 export const screenShot = (id: number) =>
   '<img alt="' + esc(gameInfo(id).title) + 'のゲーム画面" src="./captures/' + id + '.webp" draggable="false">';
 export function library(config: Config, area: number, page: number) {
-  const ids = available.filter((id) => area === -1 || gameInfo(id).area === area);
+  const ids = available.filter(
+    (id) => area === -1 || (area === 3 ? id === 35 || id >= 37 : gameInfo(id).area === area),
+  );
   const per = 6,
     last = Math.ceil(ids.length / per) - 1;
   return (
     '<div class="menuView library">' +
     topBar(config.mode === 'record' ? '自己ベストに挑戦' : 'ミニゲームを選ぼう') +
     '<div class="libControls">' +
-    ['すべて', ...areas]
-      .map((a, i) => action('filter:' + (i - 1), a, '', area === i - 1 ? 'small' : 'small navy'))
+    ['すべて', ...areas, '新着35']
+      .map((a, i) =>
+        action(
+          'filter:' + (i - 1),
+          a,
+          i === 4 ? 'star' : '',
+          area === i - 1 ? 'small' : i === 4 ? 'small berry' : 'small navy',
+        ),
+      )
       .join('') +
     '</div>' +
     '<div class="bookShelf">' +
@@ -232,10 +241,30 @@ export function library(config: Config, area: number, page: number) {
     '</div>' +
     '<div class="bookPages">' +
     (last > 0 ? circle('libpage:' + (page > 0 ? page - 1 : last), '前のページ', 'back') : '') +
-    '<span class="ink">' +
-    (last > 0 ? page + 1 + ' / ' + (last + 1) + '　' : '') +
+    '<label class="bookIndex ink">' +
+    (page + 1) +
+    ' / ' +
+    (last + 1) +
+    '　' +
     ids.length +
-    ' 種目</span>' +
+    ' 種目  ▾' +
+    '<select id="island-pages" aria-label="ページへ移動">' +
+    Array.from(
+      { length: last + 1 },
+      (_, i) =>
+        '<option value="' +
+        i +
+        '"' +
+        (page === i ? ' selected' : '') +
+        '>' +
+        (i + 1) +
+        '　No. ' +
+        String(ids[i * per]).padStart(2, '0') +
+        ' 〜 ' +
+        String(ids[Math.min((i + 1) * per, ids.length) - 1]).padStart(2, '0') +
+        '</option>',
+    ).join('') +
+    '</select></label>' +
     (last > 0 ? circle('libpage:' + (page < last ? page + 1 : 0), '次のページ', 'next') : '') +
     '</div></div>'
   );
@@ -328,7 +357,7 @@ export function drawGame(s: Match) {
     '</div>'
   );
 }
-export function podiumScreen(s: Match, online: boolean) {
+export function podiumScreen(s: Match, online: boolean, replay = false) {
   const st = s.stage;
   if (st.type !== 'podium') return '';
   const c = s.challenge,
@@ -372,8 +401,10 @@ export function podiumScreen(s: Match, online: boolean) {
     '<div class="podiumNext"><p class="ink">' +
     (st.newRecord ? '自己ベスト更新！ ' : adv && !c.duel ? 'サイコロ獲得！　1位から出発！' : '順位発表') +
     '</p>' +
+    '<div class="podiumButtons">' +
+    (replay ? action('watch', 'リプレイ', 'retry', 'aqua') : '') +
     action('next', online ? '準備完了' : adv ? '島に戻る' : 'つぎへ', 'next', 'shine') +
-    '</div></div>'
+    '</div></div></div>'
   );
 }
 export function finalScreen(s: Match, online: boolean, host: boolean) {
@@ -418,8 +449,10 @@ export function finalScreen(s: Match, online: boolean, host: boolean) {
       .join('') +
     '</tbody></table><div class="endNav">' +
     action('log', '履歴', 'list', 'small aqua') +
-    action('exit', 'タイトル', 'home', 'small navy') +
-    (online && !host ? '' : action('retry', 'もう一度', 'retry', 'small shine')) +
+    (!online && (s.config.mode === 'free' || s.config.mode === 'record')
+      ? action('browse', '種目一覧', 'list', 'small navy')
+      : action('exit', 'タイトル', 'home', 'small navy')) +
+    (online && !host ? '' : action('retry', online ? 'ルームへ' : 'もう一度', 'retry', 'small shine')) +
     '</div></div></div>'
   );
 }

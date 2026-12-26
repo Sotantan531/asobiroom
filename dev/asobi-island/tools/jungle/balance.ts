@@ -2,7 +2,7 @@ import {createJungle} from '../../src/mini/jungle/sim';
 import {seats} from '../../src/game/random';
 import assert from 'node:assert/strict';
 const n=Number(process.argv[2])||16;
-const games=process.argv.length>3?process.argv.slice(3).map(Number):Array.from({length:16},(_,k)=>19+k);
+const games=process.argv.length>3?process.argv.slice(3).map(Number):[...Array.from({length:16},(_,k)=>19+k),58,59,60,61,62,63,64];
 const commands=seats.map(()=>null);
 for(const id of games){
   const line:string[]=[];

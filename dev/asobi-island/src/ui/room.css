@@ -1,0 +1,217 @@
+.roomView {
+  background: linear-gradient(#081a423b, #01152d66);
+  display: grid;
+  place-items: center;
+}
+.islandConnect,
+.roomPack {
+  margin-top: 4.3em;
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 0.7em;
+  width: min(96%, 32em);
+  padding: 1.3em 1.2em 1.35em;
+  justify-content: center;
+  color: var(--cream);
+  text-align: center;
+}
+.joinArt,
+.joinGroup,
+.roomCode,
+.roomButtons,
+.roomSettings,
+.roomCode button,
+.crewTop {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55em;
+}
+.joinArt .portrait {
+  width: 4em;
+}
+.joinArt .portrait:nth-child(odd) {
+  rotate: -8deg;
+}
+.joinArt .portrait:nth-child(even) {
+  rotate: 8deg;
+}
+.joinArt .portrait + .portrait {
+  margin-left: -1.24em;
+}
+.islandConnect h2,
+.roomView p {
+  margin: 0;
+}
+.islandConnect h2 {
+  font-size: 1.7em;
+  color: #ffe061;
+  line-height: 1;
+}
+.islandConnect p {
+  margin-bottom: 0.4em;
+}
+.joinGroup {
+  border-top: 2px solid #fff4;
+  padding-top: 0.8em;
+}
+.joinGroup input,
+.roomSettings select {
+  font: inherit;
+  border: 0.12em solid #95e7ff;
+  background: #062c50;
+  color: white;
+  border-radius: 0.65em;
+  padding: 0.4em 0.56em;
+  min-width: 0;
+}
+.joinGroup input {
+  width: 7.5em;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-align: center;
+  font-size: max(16px, 1.45em);
+  background: #fffef4;
+  color: #09254a;
+}
+.roomPack {
+  width: min(96%, 43em);
+  gap: 0.5em;
+}
+.roomCode {
+  width: 96%;
+  justify-content: space-between;
+  font-size: 1.16em;
+}
+.roomCode button b {
+  font-size: 1.53em;
+  letter-spacing: 0.06em;
+  color: #ffe35b;
+}
+.roomCode .ic {
+  width: 1.2em;
+}
+.roomSettings {
+  width: 100%;
+}
+.roomSettings select {
+  flex: 1;
+}
+.roomSettings select:disabled {
+  opacity: 1;
+}
+#room-game {
+  flex: 1.85;
+}
+.roomSeats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.48em;
+  width: 100%;
+}
+.roomSeats .crewSlot {
+  display: flex;
+  padding: 0.39em 0.1em 0.42em;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.14em;
+  border: 0.16em solid var(--edge);
+  background: linear-gradient(var(--mid), var(--low));
+  border-radius: 1em;
+  box-shadow: inset 0 0.1em 0.16em #fff7;
+}
+.roomSeats .crewSlot:disabled {
+  opacity: 1;
+  filter: none;
+}
+.roomSeats .own {
+  border-color: #ffeb62;
+  box-shadow:
+    0 0 0.75em #ffde00ab,
+    inset 0 0 0.16em 0.085em #fff;
+}
+.roomSeats .portrait {
+  width: 5.3em;
+}
+.roomSeats .vacant {
+  opacity: 0.81;
+}
+.crewTop {
+  font-size: 1em;
+  gap: 0.18em;
+}
+.crewTop .ic {
+  width: 1.3em;
+  height: 1.1em;
+}
+.crewSlot b {
+  font-size: 1.14em;
+}
+.readyText {
+  color: #ffef5c;
+}
+.roomButtons .cap {
+  font-size: 1.4em;
+}
+.roomButtons .small {
+  font-size: 1.12em;
+}
+.roomPack p {
+  font-size: 0.91em;
+}
+#room-wait {
+  position: absolute;
+  right: var(--safeR);
+  bottom: var(--safeB);
+  border-radius: 4em;
+  background: #091836dc;
+  box-shadow: 0 0 0 0.08em #e8feff97;
+  padding: 0.25em 0.7em;
+  color: #fff;
+  font-size: 0.87em;
+  z-index: 4;
+}
+#room-wait:empty {
+  display: none;
+}
+@media (max-aspect-ratio: 1/1) {
+  .roomView {
+    font-size: min(3.3vw, 2.15dvh);
+  }
+  .roomPack,
+  .islandConnect {
+    font-size: 1em;
+    padding: 1.2em 0.9em;
+  }
+  .roomSettings {
+    flex-wrap: wrap;
+  }
+  .roomSettings #room-game {
+    flex-basis: 100%;
+    order: 3;
+  }
+  .roomSeats {
+    grid-template-columns: 1fr 1fr;
+  }
+  .roomSeats .portrait {
+    width: 4.3em;
+  }
+  .roomButtons .cap,
+  .roomButtons .small {
+    font-size: 1.09em;
+    padding-inline: 0.7em;
+  }
+  .roomCode {
+    font-size: 1em;
+  }
+  .roomPack p {
+    font-size: 0.81em;
+  }
+}
+@media (max-aspect-ratio: 1/1) and (max-height: 650px) {
+  .roomSeats .portrait {
+    width: 3.3em;
+  }
+}

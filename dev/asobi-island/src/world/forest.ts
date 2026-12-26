@@ -11,7 +11,6 @@ import {
   radial,
   lerp,
   mix,
-  tone,
   smooth,
   frame,
   type Tint,
@@ -196,7 +195,6 @@ function fronds(detail: boolean) {
   const n = detail ? 9 : 7;
   for (let i = 0; i < n; i++) {
     const a = 2.37 * i,
-      f = polar(a),
       right = polar(a + PI / 2);
     const len = q.between(1.47, 2.46),
       top = q.between(0.81, 1.48);

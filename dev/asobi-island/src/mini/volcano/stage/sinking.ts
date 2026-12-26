@@ -1,0 +1,123 @@
+import {Volcanic,paint,type MiniContext,clamp} from './base';
+import {Sinking,CHOICE} from '../sim/sinking';
+import {Batch,Skin,v,polar,tau,at,tile,brass,iron,copper,medallion} from './models';
+import {Tags} from './tags';
+
+function block(){
+ const b=new Batch(198);
+ tile(b,v(),1.48,2.2,8,Math.PI/8,0xac8467);
+ b.ring(v(0,.002),1.138,.024,brass,Skin.Steel,24);
+ b.ring(v(0,-.46),1.32,.038,copper,Skin.Steel,8);
+ for(let j=0;j<8;j++){
+   const a=j*tau/8;
+   b.box(polar(a,1.29,.007),.19,.012,.079,iron,Skin.Grit,0,a);
+ }
+ return b;
+}
+function fracture(){
+ const b=new Batch(49);
+ for(let j=0;j<5;j++){
+   const a=j*tau/5;
+   const path=[v(0,.023,0),polar(a,.43,.023),polar(a+.33,.72,.023),polar(a+.16,1.08,.023),polar(a+.33,1.34,.019)];
+   b.sweep(path,[.082,.069,.047,.064,.036],0x471313,Skin.Grit,5);
+   b.sweep(path.map(p=>at(p,0,.034,0)),[.064,.047,.036,.041,.019],0xff4209,Skin.Melt,5);
+   b.rod(path[2],polar(a-.37,1.09,.034),.026,0xff7014,Skin.Melt,5,.011);
+ }
+ return b;
+}
+function startingRock(i:number){
+ const b=new Batch();
+ tile(b,v(),1.44,2.4,8,Math.PI/8,0xa58159);
+ b.ring(v(0,.025),1.12,.067,paint[i],Skin.Melt,20);
+ medallion(b,v(0,-.45,1.31),.36,paint[i]);
+ return b;
+}
+
+export class SinkingView extends Volcanic<Sinking>{
+ private stones;
+ private cracks;
+ private start;
+ private glyphs;
+ constructor(ctx:MiniContext){
+   super(ctx,'abyss');
+   this.landscape.floor.position.y=-.94;
+   const rock=block(),fissure=fracture();
+   this.stones=Array.from({length:5},()=>rock.mesh(this.root,this.material));
+   this.cracks=this.stones.map(()=>fissure.mesh(this.root,this.material));
+   this.start=this.actors.map((_a,i)=>startingRock(i).mesh(this.root,this.material));
+   this.glyphs=new Tags(this);
+   const style=document.createElement('style');
+   style.textContent='.fi-layer.shared .fi-alert{top:13.6%!important;bottom:auto}';
+   this.labels.root.append(style);
+ }
+ protected present(s:Sinking){
+   const t=s.time,w=s.wave,reveal=s.air>=36;
+   const shared=this.panels.length>1&&this.camera.aspect>1.2;
+   this.cameraTo(v(.37*Math.sin(t*.46),10.63,10.85),v(0,shared?.31:.54,shared?1.19:.24),15.68,10.29,t);
+   const emerge=clamp(s.age/18),down=clamp((s.air-38)/23);
+   const steam=s.age-w.show-18;
+   const select=s.phase==='choose',clue=s.phase==='clue';
+   const z=-1.88;
+   for(let j=0;j<this.stones.length;j++){
+     const m=this.stones[j],c=this.cracks[j];
+     m.visible=j<w.count;c.visible=false;
+     if(!m.visible)continue;
+     const safe=j===w.safe;
+     const moves=s.moving(j)||!safe&&reveal;
+     const clue=w.clues[j];
+     const targetX=s.position(j);
+     const wiggle=moves?.067*clue.strength:0;
+     const h= -1.79*(1-emerge)**2-(safe?0:down**2*3.94)+wiggle*Math.cos(36*t+j);
+     const x=targetX+wiggle*Math.cos(t*57+j);
+     m.position.set(x,h,z);
+     m.rotation.set(wiggle*Math.sin(31*t),0,wiggle*Math.cos(t*32+j)+(!safe?down*.62:0));
+     if(moves){
+       c.visible=true;c.position.copy(m.position);c.quaternion.copy(m.quaternion);c.rotateY(clue.angle);
+       for(let k=0;k<9;k++){
+         const u=(t*1.97+k*.618)%1;
+         this.spray.add(x+Math.cos(k),h+u*.78,z+Math.sin(k),.11,.24,0xff8106,1-u,4);
+       }
+     }
+     if(s.air<0)this.glyphs.add(x,h+.021,z-1.55,String(j+1),select?'gold':'');
+     if(steam>=-3&&steam<34){
+       for(let j=0;j<17;j++){
+         const u=clamp((steam+j%4)/34);
+         const a=.76*Math.sin(Math.PI*u);
+         this.spray.add(targetX+1.21*Math.cos(j*5.1),.08+1.8*u,z+.57*Math.sin(j*2.4),2.1+u,2.14+u,0xffe7c7,a);
+       }
+     }
+   }
+   for(const [i,m] of this.start.entries()){
+     m.visible=s.enabled[i];if(!m.visible)continue;
+     const p=s.people[i],a=this.actors[i];
+     m.position.set(p.home,-down*3.4,2.74);
+     const u=p.locked?clamp(s.air/36):0,jump=4*u*(1-u);
+     const pack=s.active.filter(n=>s.people[n].choice===p.choice&&s.people[n].locked).sort();
+     const index=pack.indexOf(i),count=pack.length;
+     const tx=s.position(p.choice)+(count>1?(index%2?1:-1)*.49:0);
+     const tz=z+(count>2?(index>=2?.52:-.52):0);
+     const x=p.home*(1-u)+tx*u,zz=2.74*(1-u)+tz*u;
+     const falling=reveal&&!p.reward;
+     if(falling&&down>.73)a.hide();
+     else{
+       const y=.061+jump*1.73-(falling?3.4*down:0);
+       a.position(x,y,zz,Math.sin(u*Math.PI)*Math.sign(tx-p.home)*.89,.99-.23*u,.12);
+       a.shadow.visible=!falling&&jump<.11;
+       a.setAction(falling?'fall':reveal?'cheer':jump?'jump':p.locked?'happy':'idle',t,1,jump?s.air/60:undefined);
+       a.label(this.labels,1.93,reveal?shared?'':p.reward?'+'+p.reward:'！':p.locked&&s.air<0?'決定':'');
+     }
+     const panel=this.slots.get(i);if(!panel)continue;
+     if(select){
+       panel.info(p.locked?'決定':'選ぶ').gauge().choices(w.clues.map((_c,n)=>String(n+1)),p.choice);
+     }else{
+       const time=clamp((s.age-18)/w.show);
+       panel.info(reveal?p.reward?'成功！':'沈んだ！':clue?'ヒビを覚える':s.air>0?'ジャンプ！':'次の岩',p.score+'点',reveal?p.reward?'nice':'alert':'')
+        .gauge(clue?1-time:undefined,'#ffbd15').choices([],-1);
+     }
+   }
+   const alert=select?'安全な岩へジャンプ！':s.phase==='steam'?'どの岩だった？':'';
+   this.labels.alert(alert,clamp(-s.air/CHOICE));
+   this.glyphs.flush();
+   this.burst(s);
+ }
+}

@@ -14,7 +14,7 @@ export function islandView(spots: Point[], n: number, mode: CameraMode, aspect: 
     // past the cinematic camera radius while preserving horizontal framing.
     const height = Math.max(beauty ? 83 : 98, (beauty ? 124 : 125) / aspect);
     const radius = Math.min(165, height / (2 * Math.tan((baseFov * Math.PI) / 360)));
-    const fov = 360 * Math.atan(height / (2 * radius)) / Math.PI;
+    const fov = (360 * Math.atan(height / (2 * radius))) / Math.PI;
     return {
       eye: polar(yaw, radius * Math.cos(elevation), radius * Math.sin(elevation)).add(target),
       target,

@@ -1,8 +1,7 @@
 import * as T from 'three';
-import { Clay, Sequence, TAU, PI, v, radial, offset, polar, lerp, mix, tone, type Point } from './mesh';
+import { Clay, Sequence, PI, v, radial, offset, polar, lerp, type Point } from './mesh';
 import { Scatter } from './scatter';
 import { reserved } from './sites';
-import { vine } from './forest';
 import { stream } from './effects';
 import type { Workshop } from './workshop';
 

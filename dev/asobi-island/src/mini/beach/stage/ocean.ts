@@ -1,29 +1,37 @@
-import * as T from 'three'
-import { noise } from '../../feature/stage/weather'
-import type { Stage } from '../../feature/stage/common'
+import * as T from 'three';
+import { noise } from '../../feature/stage/weather';
+import type { Stage } from '../../feature/stage/common';
 
 /** Moving water shared by beach, harbor and open sea. A lip can be placed at any
  * world Z for the waterfall. A second profile follows the simulated breaking crest. */
 export class Lagoon {
-  private readonly params={
-    t:{value:0}, current:{value:0}, chop:{value:1}, shore:{value:-90},
-    cut:{value:150},lip:{value:98},breaks:{value:Array.from({length:4},()=>new T.Vector4(0,0,1,0))},contacts:{value:Array.from({length:12},()=>new T.Vector4(0,0,0,0))},
-     swell:{value:new T.Vector2(-42,0)},depth:{value:0}
-  }
-  constructor(stage:Stage,sand=false,level=0) {
-    const hi=stage.ctx.quality>0
-    const n=hi?92:63
-    const geom=new T.PlaneGeometry(2,2,n,n)
-    const p=geom.attributes.position
-    const stretch=(v:number)=>v*10+v**7*111
-    for(let i=0;i<p.count;i++)p.setXYZ(i,stretch(p.getX(i)),0,-stretch(p.getY(i)))
-    p.needsUpdate=true
-    geom.computeBoundingSphere()
-    this.params.shore.value=sand?4.74:-90
-    this.params.depth.value=level
-    const material=new T.ShaderMaterial({
-      side:T.DoubleSide,uniforms:this.params,
-      vertexShader:`
+  private readonly params = {
+    t: { value: 0 },
+    current: { value: 0 },
+    chop: { value: 1 },
+    shore: { value: -90 },
+    cut: { value: 150 },
+    lip: { value: 98 },
+    breaks: { value: Array.from({ length: 4 }, () => new T.Vector4(0, 0, 1, 0)) },
+    contacts: { value: Array.from({ length: 12 }, () => new T.Vector4(0, 0, 0, 0)) },
+    swell: { value: new T.Vector2(-42, 0) },
+    depth: { value: 0 },
+  };
+  constructor(stage: Stage, sand = false, level = 0) {
+    const hi = stage.ctx.quality > 0;
+    const n = hi ? 92 : 63;
+    const geom = new T.PlaneGeometry(2, 2, n, n);
+    const p = geom.attributes.position;
+    const stretch = (v: number) => v * 10 + v ** 7 * 111;
+    for (let i = 0; i < p.count; i++) p.setXYZ(i, stretch(p.getX(i)), 0, -stretch(p.getY(i)));
+    p.needsUpdate = true;
+    geom.computeBoundingSphere();
+    this.params.shore.value = sand ? 4.74 : -90;
+    this.params.depth.value = level;
+    const material = new T.ShaderMaterial({
+      side: T.DoubleSide,
+      uniforms: this.params,
+      vertexShader: `
        uniform float t, chop, lip,depth,current;
        uniform vec2 swell; uniform vec4 breaks[4]; varying vec3 world; varying vec3 direction;
        varying float froth;
@@ -58,7 +66,7 @@ export class Lagoon {
         direction=vec3(-dx,1.,-dz); world=p;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
        }`,
-      fragmentShader:`
+      fragmentShader: `
        ${noise}
        varying vec3 world; varying vec3 direction; varying float froth;
        uniform float t,current,shore,lip,cut;
@@ -117,22 +125,35 @@ export class Lagoon {
         gl_FragColor=vec4(water,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
-       }`
-    })
-    const mesh=new T.Mesh(geom,material)
-    mesh.frustumCulled=false
-    stage.root.add(mesh)
+       }`,
+    });
+    const mesh = new T.Mesh(geom, material);
+    mesh.frustumCulled = false;
+    stage.root.add(mesh);
   }
-  clear(){for(const c of this.params.contacts.value)c.z=0;for(const wave of this.params.breaks.value)wave.w=0}
-  lane(i:number,x:number,z:number,width:number,height:number){this.params.breaks.value[i].set(x,z,width,height)}
-  contact(i:number,x:number,z:number,rx=.77,rz=rx){this.params.contacts.value[i].set(x,z,rx,rz)}
-  flow(t:number,current=0,chop=1){
-    this.params.t.value=t
-    this.params.current.value=current
-    this.params.chop.value=chop
+  clear() {
+    for (const c of this.params.contacts.value) c.z = 0;
+    for (const wave of this.params.breaks.value) wave.w = 0;
+  }
+  lane(i: number, x: number, z: number, width: number, height: number) {
+    this.params.breaks.value[i].set(x, z, width, height);
+  }
+  contact(i: number, x: number, z: number, rx = 0.77, rz = rx) {
+    this.params.contacts.value[i].set(x, z, rx, rz);
+  }
+  flow(t: number, current = 0, chop = 1) {
+    this.params.t.value = t;
+    this.params.current.value = current;
+    this.params.chop.value = chop;
   }
   /** A front cutaway leaves resurfacing divers and the waterline visible simultaneously. */
-  crossSection(z:number){this.params.cut.value=z}
-  edge(z:number){this.params.lip.value=z}
-  wave(z:number,h:number){this.params.swell.value.set(z,h)}
+  crossSection(z: number) {
+    this.params.cut.value = z;
+  }
+  edge(z: number) {
+    this.params.lip.value = z;
+  }
+  wave(z: number, h: number) {
+    this.params.swell.value.set(z, h);
+  }
 }

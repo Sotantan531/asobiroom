@@ -1,5 +1,5 @@
 import type {Input} from '../../../contracts';
-import {type Control, Jungle, aim, cap,cardinal,delta,dt,dx,dz,gap,idle,integer,key,maxStep,raceScore,sample,seats,slots,spread,tap,timeLeft} from './base';
+import {type Control,Jungle,aim,cap,cardinal,delta,dt,dx,dz,gap,idle,integer,maxStep,raceScore,sample,seats,slots,spread,tap} from './base';
 
 type XY={x:number;z:number};
 export type Walker=XY&{vx:number;vz:number;face:number;stun:number};
@@ -106,7 +106,7 @@ export class Bananas extends Jungle {
  }
 }
 
-const beekeeper=()=>({bag:0,cool:0,flight:0,home:0,stung:0,luck:0,attempt:0});
+const beekeeper=()=>({bag:0,cool:0,flight:0,home:0,stung:0,luck:0,attempt:0,reaction:0});
 export class Honey extends Jungle {
  readonly duration=28;
  readonly people=seats.map(beekeeper);
@@ -119,23 +119,24 @@ export class Honey extends Jungle {
  get mood(){return cap((this.beat-this.attack+184)/140,0,1)}
  protected think(i:number,l:number){
    const p=this.people[i];
-   if(this.beat===0){p.luck=this.random(i);p.attempt=Math.round(20+this.random(i)*11)}
-   if(p.stung||p.flight||this.beat<p.attempt)return idle;
+   if(this.beat===0){p.luck=this.random(i);p.attempt=Math.round(20+this.random(i)*11);
+     p.reaction=Math.round([31,23,15,9][l]+this.wobble(i,[14,12,9,5][l]))}
+   if(p.stung||p.flight)return idle;
    const concern=this.rattle?1:this.mood;
-   const caution=.49+p.luck*.68+.08*l;
+   const caution=.485+p.luck*.68+.065*l;
    if(this.rattle){
      const warning=this.beat-this.attack+57;
-     if(warning>=Math.round(30-8*l+this.wobble(i,11)))return tap(false,true);
+     if(warning>=p.reaction)return tap(false,true);
    }else if(concern>caution)return tap(false,true);
-   if(p.cool)return idle;
-   p.attempt=this.beat+Math.round(25+this.random(i)*(16-4*l));
+   if(p.cool||this.beat<p.attempt)return idle;
+   p.attempt=this.beat+Math.round(25+this.random(i)*(18-5*l));
    return tap();
  }
  protected update(c:Control[]){
    if(this.beat===0){
      for(const i of this.active){
-       const p=this.people[i],{luck,attempt}=p;
-       Object.assign(p,beekeeper(),{luck,attempt});
+       const p=this.people[i],{luck,attempt,reaction}=p;
+       Object.assign(p,beekeeper(),{luck,attempt,reaction});
      }
    }
    if(this.beat===this.attack-57)this.cue('warn');
@@ -372,9 +373,12 @@ export class Vault extends Jungle {
    }
  }
  hud(i:number){
+   const p=this.people[i];
+   return {label:'重さ '+p.weight+' / '+capacity+'　'+this.scores[i]+'点'};
+ }
+ prompt(i:number){
    const p=this.people[i],t=this.treasure[this.closest(i)];
-   return {label:'重さ '+p.weight+' / '+capacity+'　'+this.scores[i]+'点',
-    hint:p.stun?'崩落！':p.z<this.safe?'逃げろ！':t?types[t.type].name+'　重さ '+types[t.type].weight+'・'+types[t.type].value+' 点':
-      p.worth?'入口へ！　＋'+p.worth+'点':'お宝を拾おう'};
+   return p.stun?'崩落！':p.z<this.safe?'逃げろ！':t?types[t.type].name+'　重さ '+types[t.type].weight+'・'+types[t.type].value+' 点':
+      p.worth?'入口へ！　＋'+p.worth+'点':'お宝を拾おう';
  }
 }

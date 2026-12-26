@@ -706,3 +706,9 @@ kbd {
     background: radial-gradient(ellipse at 50% 79%, #005f79, #052646);
   }
 }
+/* Shared-screen bids must not advertise another player's cursor via feedback. */
+.secretPick button:is(:active,.pressed,:hover,:focus) {
+  transform: none;
+  filter: none;
+  outline: none;
+}

@@ -1,19 +1,18 @@
 import * as T from 'three';
 import type {MiniContext,Motion} from '../../../contracts';
-import {Clay,Finish as F,PI,TAU,v,offset,radial,polar,midway,mix,smooth,lerp,type Point} from '../../../world/mesh';
-import {blade,vine} from '../../../world/forest';
-import {shadow} from '../../../world/workshop';
-import {banner,brazier,gem,gilt,plinth,sunMask} from '../../../world/relics';
-import {bollard,bunting,lash,medallion,swag} from '../../../world/bridge';
+import {Clay,Finish as F,PI,TAU,v,offset,radial,mix,smooth,type Point} from '../../../world/mesh';
+import {vine} from '../../../world/forest';
+import {brazier,gem,gilt,plinth} from '../../../world/relics';
+import {bollard,bunting,swag} from '../../../world/bridge';
 import {stream} from '../../../world/effects';
-import {makeCrocodile,type Animal} from '../../../world/animals';
-import {slots,seats,cap,timeLeft} from '../rules/base';
-import {Bridge,Canoe,Crossing,Fishing,cols,rows,cell,rowStep,width,pondX,pondZ,riverFall,leapFrames} from '../rules/river';
+import {makeCrocodile} from '../../../world/animals';
+import {slots,seats,cap} from '../rules/base';
+import {Bridge,Canoe,Crossing,Fishing,cols,rows,cell,rowStep,width,riverFall,leapFrames} from '../rules/river';
 import {color} from './overlay';
 import {Repeater} from './repeat';
 import {SetScene} from './set';
-import {Grove,tuft,hibiscus,cobble} from './grove';
-import {hoop,idol,plinthDisc,log,wood,hemp} from './props';
+import {Grove,tuft,cobble} from './grove';
+import {hoop,idol,log,wood,hemp} from './props';
 
 function curl(d:Clay,p:Point,r:number,c=0xd8fbff){
  for(const j of [-1,1]){
@@ -73,7 +72,7 @@ export class CrossingView extends SetScene<Crossing>{
    const rows=(targets.length?targets:[tail??s.order[0]]).map(i=>s.people[i].z);
    const front=Math.min(...rows),back=Math.max(...rows),extent=back-front;
    const z=Math.max(-s.end*rowStep+.29,(front+back)*.5-1.56);
-   this.frame(v(0,.6,z),Math.max(19.11,extent*2.01+8.27),52.5,0,31);
+   this.frame(v(0,.6,z),Math.max(19.11,extent*2.09+9.81),52.5,0,31);
    for(const o of s.surfaces){
      if(Math.abs(o.z-z)>8.16+.71*extent||Math.abs(o.x)>8.46)continue;
      const y=.042*Math.sin(this.time*3+o.x)+.051;

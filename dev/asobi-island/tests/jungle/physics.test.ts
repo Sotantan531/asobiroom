@@ -8,6 +8,7 @@ import {Crossing, Bridge, Fishing, Canoe, footing} from '../../src/mini/jungle/r
 import {Cipher, Counting, Changes, HideSeek} from '../../src/mini/jungle/rules/memory';
 import {Bananas,Honey,Maze,Vault} from '../../src/mini/jungle/rules/hunt';
 
+const jungleIds=[...Array.from({length:16},(_,k)=>19+k),58,59,60,61,62,63,64];
 const cpu=seats.map(()=>null);
 const neutral=seats.map(()=>idle);
 const solo=(s:Jungle,command=idle)=>s.tick([command,idle,idle,idle],1);
@@ -31,7 +32,7 @@ test('Inputs are finite, normalized, and turn held buttons into just one edge',(
 });
 
 test('All jungle games support 2–4 active seats at all four CPU levels',()=>{
- for(let id=19;id<=34;id++)for(let l=0;l<=3;l++){
+ for(const id of jungleIds)for(let l=0;l<=3;l++){
    const players=[[2,0],[2,3,1],[3,2,1,0],[1,3]][l];
    const s=createJungle(id,id*2117,players) as Jungle;
    run(s,l);
@@ -43,7 +44,7 @@ test('All jungle games support 2–4 active seats at all four CPU levels',()=>{
 });
 
 test('Each fixed-step jungle game can be replayed after mixed controls and CPU handover',()=>{
- for(let id=19;id<=34;id++){
+ for(const id of jungleIds){
    const rng={seed:id},a=createJungle(id,9645) as Jungle,b=createJungle(id,9645) as Jungle;
    const tape=new Recorder();
    while(!a.done){

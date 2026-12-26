@@ -1,0 +1,134 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {type Jungle, cardinal, idle, key, tap} from '../../src/mini/jungle/rules/base';
+import {Stones, Trail, Pursuit, Pinball, bumpers, exchange, pushRock, tableHalf, ballRadius, tableEnd} from '../../src/mini/jungle/rules/ruins';
+import {Fireflies, Capture, Canopy, vineGap} from '../../src/mini/jungle/rules/expedition';
+
+const solo=(s:Jungle,command=idle)=>s.tick([command,idle,idle,idle],1);
+function wait(s:Jungle,n:number){for(let k=0;k<n;k++)solo(s)}
+
+test('58 all six generated rooms lead to the seal in exactly par legal moves',()=>{
+ for(let k=0;k<100;k++){
+   const s=new Stones(Math.imul(777203,k+1));
+   for(const room of s.rooms){
+     let p={at:room.start,stone:room.rock};
+     assert(room.par>=3);
+     for(let j=room.par;j>0;j--){
+       const id=p.at+p.stone*16;
+       assert.equal(room.costs[id],j);
+       const next=pushRock(room.walls,p,room.route[id]);
+       assert(next);assert.notEqual(next.at,next.stone);
+       p=next;
+     }
+     assert.equal(p.stone,room.goal);
+   }
+ }
+});
+test('58 undo and reset restore both positions without awarding the same progress twice',()=>{
+ const s=new Stones(98);
+ const p=s.people[0],r=s.rooms[0];
+ const next=()=>{solo(s,cardinal(r.route[p.at+p.stone*16]));wait(s,10)};
+ next();
+ const initial=s.scores[0];assert(initial>0);
+ solo(s,tap());wait(s,10);
+ assert.equal(p.at,r.start);assert.equal(p.stone,r.rock);
+ next();assert.equal(s.scores[0],initial);next();
+ solo(s,tap(false,true));wait(s,8);
+ assert.equal(p.at,r.start);assert.equal(p.stone,r.rock);assert.equal(p.history.length,0);
+ for(let j=0;j<r.par;j++)next();
+ assert.equal(p.wins,1);assert(s.scores[0]>=115);
+});
+test('59 lighted footsteps expire before play and the scoring line accepts a held direction or neutral',()=>{
+ const s=new Trail(54);
+ while(!s.done){
+   const lane=s.playing?s.route[s.step]:1;
+   s.tick([key(lane-1),key((lane+1)%3-1),idle,idle],1);
+   if(s.signaling)assert(!s.playing);
+ }
+ assert.equal(s.people[0].correct,21);assert.equal(s.people[1].correct,0);
+ assert.equal(s.scores[0],300);assert.equal(s.scores[1],0);
+});
+test('60 checkpoint order, inertia, and braking all affect flight',()=>{
+ const s=new Fireflies(19);
+ wait(s,13);
+ const [p,q]=s.people;
+ Object.assign(p,s.trail[1]);solo(s);assert.equal(s.scores[0],0);
+ Object.assign(p,s.trail[0]);solo(s);assert.equal(s.scores[0],10);
+ Object.assign(q,p,{vx:4});p.vx=4;
+ for(let k=0;k<10;k++)s.tick([tap(false,true),idle,idle,idle],1);
+ assert(p.vx>0&&p.vx<q.vx*.5);
+ for(const star of s.trail.slice(1)){
+   Object.assign(p,star,{vx:0,vz:0});solo(s);
+ }
+ assert(p.done);assert(s.scores[0]>7*10+22);
+});
+test('61 stealing has a protected interval, carriers cannot dash, and only their own base banks the flag',()=>{
+ const s=new Capture(81,[0,1]);const [a,b]=s.people;
+ Object.assign(a,{x:0,z:0});Object.assign(b,{x:1.09,z:0});
+ solo(s,tap());assert.equal(s.owner,0);assert(a.shield>0);
+ s.tick([tap(false,true),tap(),idle,idle],1);
+ assert.equal(s.owner,0);assert.equal(a.dash,0);
+ wait(s,a.shield+1);
+ s.tick([idle,tap(),idle,idle],1);assert.equal(s.owner,1);
+ assert(a.stun);
+ Object.assign(b,s.homes[0]);solo(s);assert.equal(s.owner,1);
+ Object.assign(b,s.homes[1]);solo(s);assert.equal(s.owner,-1);
+ assert.equal(b.goals,1);assert.equal(s.scores[1],30);
+ Object.assign(a,s.center);Object.assign(b,{x:3,z:3});wait(s,32);
+ solo(s,tap());assert.equal(s.owner,-1);
+});
+test('62 following visible exchanges gives the answer, locks against later input, and is required again every round',()=>{
+ const s=new Pursuit(42);
+ for(let j=0;j<4;j++){
+   while(!s.choosing)solo(s);
+   const target=s.chase.swaps.reduce(exchange,s.chase.target);
+   assert.equal(s.position,target);
+   while(s.people[0].slot!==target){
+     solo(s,key(Math.sign(target-s.people[0].slot)));solo(s);
+   }
+   solo(s,tap());solo(s,key(target===0?1:-1));
+   assert.equal(s.people[0].slot,target);
+   while(!s.answered)solo(s);
+   assert.equal(s.people[0].correct,j+1);assert.equal(s.people[1].correct,0);
+ }
+ assert(s.scores[0]>=160);
+});
+test('63 climbing burns stamina, resting restores it, a thorn knocks a climber back and a gold fruit recharges',()=>{
+ const s=new Canopy(49),p=s.people[0];
+ for(let j=0;j<20;j++)solo(s,tap());
+ const lower=p.stamina;assert(lower<1);
+ solo(s,key(1));wait(s,14);assert(p.stamina>lower);assert.equal(p.x,vineGap);
+ const first=s.branches[0];first.thorns=2;
+ Object.assign(p,{y:first.height-.001,pace:3});solo(s,tap());
+ assert(p.stun);wait(s,20);assert(p.y<first.height-.2);
+ const next=s.branches[2];assert(next.nectar>=0);assert.notEqual(next.thorns,next.nectar);
+ Object.assign(p,{y:next.height-.001,pace:3,next:2,lane:next.nectar,x:(next.nectar-1)*vineGap,stamina:.21,stun:0});
+ solo(s,tap());assert.equal(p.stamina,1);assert(p.pulse);
+});
+test('64 the right and left flippers impart separate impulses and a gold strike awards twelve',()=>{
+ const s=new Pinball(1);
+ const [right,left]=s.people;
+ Object.assign(right,{x:.635,y:1.175,vy:-3,vx:0,launch:0});
+ Object.assign(left,{x:-.635,y:1.175,vy:-3,vx:0,launch:0});
+ s.tick([tap(),tap(false,true),idle,idle],1);wait(s,2);
+ assert(right.vy>7&&left.vy>7);
+ assert(right.deflect&&left.deflect);assert(right.angle[1]>right.angle[0]);assert(left.angle[0]>left.angle[1]);
+ const target=bumpers[s.gold];
+ Object.assign(right,{x:target.x,y:target.y-target.r-ballRadius-.007,vy:6,vx:0});solo(s);
+ assert.equal(s.scores[0],12);assert(right.vy<0);
+ const lives=right.lives;Object.assign(right,{x:0,y:.281,vy:-5,vx:0});solo(s);
+ assert.equal(right.lives,lives+1);assert.equal(right.combo,0);assert(right.launch>s.frame);
+});
+test('64 repeated shots cannot escape the rails or ceiling, and active play beats unattended launches',()=>{
+ let active=0,idleScore=0;
+ for(let trial=0;trial<8;trial++){
+   const s=new Pinball(137*trial,[0,1]);
+   while(!s.done){
+     s.tick([null,idle,idle,idle],3);
+     const p=s.people[0];
+     assert(Math.abs(p.x)<=tableHalf+.01&&p.y<=tableEnd&&p.y>0);
+   }
+   active+=s.scores[0];idleScore+=s.scores[1];
+ }
+ assert(active>idleScore*2);
+});

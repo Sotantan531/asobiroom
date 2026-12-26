@@ -1,0 +1,93 @@
+#lab:not(:empty) {
+  font:
+    600 clamp(12px, 1.4vw, 15px)/1.45 system-ui,
+    sans-serif;
+  z-index: 11;
+  color: #e7faff;
+}
+#lab-desk,
+#lab-toggle,
+#lab-stats {
+  position: absolute;
+  right: var(--safeR);
+  top: var(--safeT);
+  background: #02182bf2;
+  border: 1px solid #88dcdc;
+  box-shadow: 0 0.16em 0.6em #00192b7a;
+  border-radius: 0.65em;
+  padding: 0.65em;
+}
+#lab #lab-toggle {
+  font: 700 12px system-ui;
+  color: #051d23;
+  background: #7afce4;
+  padding: 0.55em 0.9em;
+}
+#lab-desk {
+  top: calc(var(--safeT) + 2.75em);
+  max-height: calc(100% - 4.1em);
+  max-width: min(95%, 25em);
+  overflow: auto;
+  touch-action: pan-y;
+  pointer-events: auto;
+}
+#lab-desk div,
+#lab-desk label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5em;
+  margin: 0.45em 0;
+}
+#lab-desk label:not(.labSwitch) > :is(select, input) {
+  width: 72%;
+  min-width: 0;
+}
+#lab-desk :is(select, input, button) {
+  border: 1px solid #6494b4;
+  border-radius: 0.5em;
+  background: #103857;
+  color: white;
+  padding: 0.35em 0.58em;
+  font: inherit;
+}
+#lab-desk button:hover,
+#lab-desk button:focus-visible {
+  background: #106a8f;
+}
+#lab-desk input[type='checkbox'] {
+  margin: 0;
+}
+#lab-desk button {
+  flex: 1;
+}
+#lab-desk .labSwitch {
+  gap: 0.2em;
+  font-size: 0.89em;
+}
+#lab-stats {
+  left: var(--safeL);
+  right: auto;
+  font: 700 12px/1.4 monospace;
+  white-space: pre;
+  opacity: 0.93;
+}
+#lab-desk p {
+  font-size: 0.84em;
+  color: #d6e8fe;
+  margin: 0.3em 0;
+}
+#lab-desk h3,
+#lab-desk details {
+  margin: 0.5em 0;
+  color: #89ffe4;
+}
+#lab-desk summary {
+  cursor: pointer;
+}
+#lab-desk [data-demo-game] {
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin: 0.2em 0;
+}

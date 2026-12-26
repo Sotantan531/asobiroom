@@ -1,5 +1,5 @@
 import type {Input} from '../../../contracts';
-import {type Control,Jungle,arrows,cardinal,cap,gap,idle,integer,key,sample,seats,slots,tap,timeLeft} from './base';
+import {type Control,Jungle,cardinal,cap,idle,integer,key,seats,slots,tap,timeLeft} from './base';
 
 const decoder=()=>({position:0,wrong:0,complete:0,last:-1,pulse:0,memory:[] as number[],response:0});
 export class Cipher extends Jungle {
@@ -203,11 +203,13 @@ export class Changes extends Question {
  }
 }
 
-const hider=()=>({hide:-1,seek:-1,reward:0,found:0,caught:false,wait:0,record:[0,0,0],hunts:[0,0,0]});
+const hider=()=>({hide:-1,seek:-1,reward:0,found:0,caught:false,wait:0});
+type Reveal={hide:number;seek:number;caught:boolean;found:number};
 export const nests=['左の茂み','中央の茂み','右の茂み'];
 export class HideSeek extends Jungle {
  readonly duration=28;
  readonly people=seats.map(hider);
+ readonly history:Reveal[][]=seats.map(()=>[]);
  get turn(){return Math.floor(this.stamp/420)}
  get beat(){return this.stamp%420}
  get hide(){return this.beat<162}
@@ -216,20 +218,36 @@ export class HideSeek extends Jungle {
    const p=this.people[i];
    if(this.beat===0||this.beat===162)p.wait=this.beat+Math.round((this.random(i)*50)+68-13*l);
    if(this.reveal||this.beat!==p.wait)return idle;
-   // No access to unrevealed choices. Rank hide-outs by *past* reveals.
-   let best=-Infinity,choice=0;
-   for(let k=0;k<3;k++){
-     const history=this.hide?-p.hunts[k]:p.record[k];
-     const score=history*(.08+.41*l)+this.random(i)*2.3;
-     if(score>best){best=score;choice=k}
+   // A beginner tends to stay with a successful choice. Better players look
+   // for habits in previous reveals, including repeated searches of one bush.
+   const previous=this.history[i].at(-1);
+   if(previous&&l<2){
+     const slot=this.hide?previous.hide:previous.seek;
+     const worked=this.hide?!previous.caught:previous.found>0;
+     if(slot>=0&&this.random(i)<(worked?.77:.42)-l*.25)return key(slot-1,0,true);
    }
-   return key(choice-1,0,true);
+   const score=slots(3,()=>this.random(i)*[1.84,1.73,1.54,1.17][l]);
+   if(l>0)for(const j of this.active){
+     if(i===j)continue;
+     const reveals=this.history[j],seen=[0,0,0];
+     for(const [index,reveal] of reveals.entries()){
+       const slot=this.hide?reveal.seek:reveal.hide;
+       if(slot<0)continue;
+       const success=this.hide?reveal.found>0:!reveal.caught;
+       const tail=index===reveals.length-1;
+       const habit=seen[slot]++>0;
+       const bias=l===3?(tail?(success?1.21:.45)+(habit?.18:0):.07):
+         l===2?(tail&&success?.53:.14):.11;
+       score[slot]+=this.hide?-bias:bias;
+     }
+   }
+   return key(score.indexOf(Math.max(...score))-1,0,true);
  }
  protected update(c:Control[]){
    if(this.beat===0){
      for(const i of this.active){
        const p=this.people[i];
-       const {wait,record,hunts}=p;Object.assign(p,hider(),{wait,record,hunts});
+       const {wait}=p;Object.assign(p,hider(),{wait});
      }
    }
    if(this.beat===0||this.beat===162)this.cue('go');
@@ -246,9 +264,10 @@ export class HideSeek extends Jungle {
      for(const j of this.active){
        if(i===j)continue;
        const q=this.people[j];
-       if(q.hide>=0){p.record[q.hide]++;if(q.hide===p.seek)p.found++}
-       if(q.seek>=0){p.hunts[q.seek]++;if(q.seek===p.hide)p.caught=true}
+       if(q.hide>=0&&q.hide===p.seek)p.found++;
+       if(q.seek>=0&&q.seek===p.hide)p.caught=true;
      }
+     this.history[i].push({hide:p.hide,seek:p.seek,caught:p.caught,found:p.found});
      p.reward=(p.hide>=0&&!p.caught?15:0)+p.found*12;
      this.scores[i]+=p.reward;this.tie[i]+=p.found;
      this.cue(p.reward?'win':'miss',i,p.reward);

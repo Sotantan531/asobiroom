@@ -1,21 +1,5 @@
 import * as T from 'three';
-import {
-  Clay,
-  Finish as F,
-  TAU,
-  PI,
-  Sequence,
-  v,
-  polar,
-  offset,
-  radial,
-  lerp,
-  smooth,
-  tone,
-  mix,
-  hash,
-  type Point,
-} from './mesh';
+import { Clay, Finish as F, TAU, Sequence, v, polar, offset, radial, lerp, smooth, type Point } from './mesh';
 import { stream } from './effects';
 import { gem } from './relics';
 import { outcrop } from './cliffs';

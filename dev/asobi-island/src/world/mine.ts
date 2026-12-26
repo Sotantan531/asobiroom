@@ -1,22 +1,6 @@
 import * as T from 'three';
-import {
-  Clay,
-  Finish as F,
-  PI,
-  TAU,
-  Sequence,
-  v,
-  polar,
-  offset,
-  radial,
-  lerp,
-  smooth,
-  mix,
-  tone,
-  type Point,
-} from './mesh';
+import { Clay, Finish as F, PI, Sequence, v, offset, tone, type Point } from './mesh';
 import { gem, gilt, ignite, flames } from './relics';
-import { lash } from './bridge';
 import type { Workshop } from './workshop';
 
 const timber = 0x844428,
@@ -308,7 +292,6 @@ export function railway(ws: Workshop) {
   trestle(ws, path);
   portal(ws, shaft, -0.684);
   const car = minecart(ws);
-  const up = v(0, 1, 0);
   ws.ticks.push(({ time, event }) => {
     const t = 0.542 + 0.367 * Math.sin(time * 0.286 + 0.087);
     const p = path.getPointAt(t),

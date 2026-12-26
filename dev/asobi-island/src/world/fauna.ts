@@ -1,18 +1,5 @@
 import * as T from 'three';
-import {
-  Clay,
-  Finish as F,
-  PI,
-  TAU,
-  v,
-  lerp,
-  polar,
-  radial,
-  offset,
-  Sequence,
-  smooth,
-  type Point,
-} from './mesh';
+import { Clay, Finish as F, PI, TAU, v, lerp, radial, offset, Sequence, smooth, type Point } from './mesh';
 import { shadow, type Workshop } from './workshop';
 import { makeCrab, makeCrocodile, makeDolphin, makeMonkey } from './animals';
 import { blade, vine } from './forest';

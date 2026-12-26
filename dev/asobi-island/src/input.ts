@@ -170,7 +170,7 @@ export function controls(spec: Commands, ids: number[]) {
   const dual = ids.length > 1;
   return (
     '<div class="pads ' +
-    (dual ? 'sharedPads count' + ids.length : 'singlePad') +
+    (dual ? 'sharedPads count' + ids.length + ([15,49].includes(spec.id)?' secretPick':'') : 'singlePad') +
     '">' +
     ids
       .map((id, row) => {

@@ -1,9 +1,9 @@
 import * as T from 'three';
-import {Clay,Finish as F,PI,TAU,Sequence,v,offset,polar,radial,mix,tone,type Point,type Tint} from '../../../world/mesh';
-import {banner,brass,gem,gilt,sunMask} from '../../../world/relics';
+import {Clay,Finish as F,PI,TAU,v,offset,polar,radial,type Point,type Tint} from '../../../world/mesh';
+import {brass,gem,gilt,sunMask} from '../../../world/relics';
 import {lash} from '../../../world/bridge';
 import {slots} from '../rules/base';
-import {hibiscus,tuft} from './grove';
+import {hibiscus} from './grove';
 
 export const wood=0x914621,hemp=0xedb962;
 export function hoop(d:Clay,p:Point,r:number,girth:number,c:Tint,detail=24){

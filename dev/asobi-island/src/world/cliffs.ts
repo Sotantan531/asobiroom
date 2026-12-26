@@ -1,22 +1,4 @@
-import * as T from 'three';
-import {
-  Clay,
-  Finish as F,
-  Sequence,
-  PI,
-  TAU,
-  v,
-  offset,
-  radial,
-  lerp,
-  mix,
-  tone,
-  smooth,
-  noise,
-  hash,
-  type Tint,
-  type Point,
-} from './mesh';
+import { Clay, Finish as F, Sequence, TAU, v, radial, mix, tone, type Tint, type Point } from './mesh';
 import { Scatter } from './scatter';
 import { reserved } from './sites';
 import type { Workshop } from './workshop';

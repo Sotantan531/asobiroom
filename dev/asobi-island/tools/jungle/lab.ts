@@ -7,7 +7,7 @@ import {createJungleView} from '../../src/mini/jungle/view';
 import {type Jungle,seats} from '../../src/mini/jungle/rules/base';
 import type {MiniContext,MiniView} from '../../src/contracts';
 import {artDefs} from '../../src/ui/art';
-import {controls} from '../../src/input';
+import {controls,InputHub} from '../../src/input';
 import {miniScreen,miniLive} from '../../src/ui/mini';
 import {createMatch} from '../../src/game/engine';
 import '../../src/ui/base.css';
@@ -36,7 +36,9 @@ const camera=new T.PerspectiveCamera(36,innerWidth/innerHeight,.1,600);
 const heroes=await Promise.all(seats.map(i=>createHero(i,quality>0)));
 const audio:string[]=[];
 const ctx:MiniContext={local,scene,camera,heroes,overlay:get('overlay'),sound:name=>audio.push(name),focus,quality};
+const hub=new InputHub(get('controls'));
 let view:MiniView|undefined,sim:Jungle;
+let stepTime=0,frameRemainder=0,paused=false,runId=0;
 const match=createMatch({mode:'free',humans:local.length,level,heroes:[0,1,2,3],game:19},seed);
 match.challenge.players=active;
 const clock=()=>performance.now();
@@ -50,17 +52,47 @@ function start(id:number){
  view=createJungleView(id,ctx);
  if(!query.has('bare')){
    get('ui').innerHTML=miniScreen(match,focus,false);
-   get('controls').innerHTML=controls(gameInfo(id),local);
+   hub.configure(local,controls(gameInfo(id),local));
  }
  return clock()-t;
 }
+function paint(dt=1/60){
+  view!.update(sim,dt);miniLive(get('ui'),get('controls'),sim,match,focus);
+  renderer.render(scene,camera);Object.assign(window,{view,sim});
+}
+function play(id:number,realtime=true){
+ const run=++runId;
+ start(id);hub.blocked=false;if(realtime)paint();paused=false;stepTime=clock();frameRemainder=0;
+ const animate=(now:number)=>{
+   if(run!==runId)return;
+   const dt=Math.min(.24,(now-stepTime)/1000);
+   if(!paused&&!sim.done){
+     frameRemainder+=dt;
+     while(frameRemainder>=1/60&&!sim.done){
+       sim.tick(hub.poll(),level);frameRemainder-=1/60;
+     }
+     paint(dt);
+   }
+   stepTime=now;
+   if(!sim.done)requestAnimationFrame(animate);
+ };
+ if(realtime)requestAnimationFrame(animate);
+}
+function tick(n=1,render=true){
+ for(let i=0;i<n&&!sim.done;i++)sim.tick(hub.poll(),level);
+ if(render)paint();
+ return {frame:sim.frame,done:sim.done,scores:sim.scores.slice(),label:sim.hud(focus).label};
+}
+addEventListener('keydown',ev=>{
+  if(!view||ev.repeat)return;
+  if(ev.code==='KeyR')play(match.challenge.id);
+  if(ev.code==='KeyP'){paused=!paused;hub.blocked=paused}
+});
 function shot(id:number,time:number){
  const build=start(id);
  const command=seats.map(()=>null);
  for(let k=0;k<Math.round(time*60)&&!sim.done;k++)sim.tick(command,level);
- view!.update(sim,1/60);miniLive(get('ui'),get('controls'),sim,match,focus);
- renderer.render(scene,camera);
- Object.assign(window,{view,sim});
+ paint();
  const {calls,triangles}=renderer.info.render;
  return {build,calls,triangles,...renderer.info.memory,time:sim.time};
 }
@@ -69,7 +101,8 @@ function audit(id:number){
  let updates=0,total=0;
  const wrong=new Set<string>();
  const visible=new Set<number>();
- let count=0;
+ let count=0,left=1,right=-1,top=-1,bottom=1,clipped=0;
+ const clip=new T.Vector3();
  do {
    const t=clock();view!.update(sim,1/60);total+=clock()-t;updates++;
    scene.updateMatrixWorld(true);
@@ -82,6 +115,14 @@ function audit(id:number){
      if(group?.visible){
        visible.add(i);
        if(!active.includes(i))wrong.add('inactive '+i+' appeared');
+       if(local.includes(i)){
+         const actor=(sim as any).people[i];
+         if(!actor.out&&!actor.finished&&!actor.fall){
+           clip.set(0,1,0).applyMatrix4(group.matrixWorld).project(camera);
+           top=Math.max(top,clip.y);bottom=Math.min(bottom,clip.y);left=Math.min(left,clip.x);right=Math.max(right,clip.x);
+           if(Math.abs(clip.x)>.96||Math.abs(clip.y)>.94)clipped++;
+         }
+       }
      }
    }
    if(!sim.done)for(let k=0;k<16&&!sim.done;k++)sim.tick(command,level);
@@ -110,7 +151,10 @@ function audit(id:number){
  view!.dispose();view=undefined;
  if(allocations.size)wrong.add(allocations.size+' unreleased resources');
  if(scene.children.length||ctx.overlay.childElementCount)wrong.add('scene or overlay leak');
- return {build,updates,average:total/updates,allocated,audio:audio.length,issues:[...wrong]};
+ const extent=[left,right,bottom,top].map(x=>Math.round(100*x));
+ if(clipped)wrong.add(clipped+' clipped local players');
+ return {build,updates,average:total/updates,allocated,audio:audio.length,extent,issues:[...wrong]};
 }
-Object.assign(window,{shot,audit,ctx,scene,camera,renderer,T});
-if(query.has('id'))shot(Number(query.get('id')),Number(query.get('at')??1));
+Object.assign(window,{shot,audit,ctx,scene,camera,renderer,T,play,tick,hub});
+if(query.has('play'))play(Number(query.get('play')));
+else if(query.has('id'))shot(Number(query.get('id')),Number(query.get('at')??1));

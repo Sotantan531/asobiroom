@@ -1,9 +1,9 @@
 import * as T from 'three';
 import type {MiniContext, MiniView, MiniSim, Motion} from '../../../contracts';
-import {Clay,PI,TAU,Sequence,v,offset,polar,type Point} from '../../../world/mesh';
+import {Clay,PI,Sequence,v,offset,polar,type Point} from '../../../world/mesh';
 import {Workshop} from '../../../world/workshop';
 import {JungleHUD,color} from './overlay';
-import {cap, seats, type Cue, type CueName, type Jungle} from '../rules/base';
+import {seats,type Cue,type CueName,type Jungle} from '../rules/base';
 
 const sounds:Record<CueName,string>={
  land:'step',smash:'hit',grab:'coin',jump:'jump',shoot:'slide',bull:'cheer',step:'step',spin:'boost',
@@ -58,6 +58,50 @@ class Spangles {
  }
 }
 
+/** Shading by world-space view direction keeps the skyline well behind the
+ * camera's focus, even on the canoe course in a tall portrait window. */
+function valley(ws:Workshop,id:number){
+ const shell=new T.Mesh(new T.SphereGeometry(1,32,17),new T.ShaderMaterial({
+   side:T.BackSide,depthWrite:false,
+   uniforms:{mist:{value:ws.noise},phase:ws.clock,night:{value:id===60?1:0}},
+   vertexShader:`
+     varying vec3 direction;
+     void main(){direction=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
+   `,
+   fragmentShader:`
+     varying vec3 direction;
+     uniform sampler2D mist;uniform float phase;uniform float night;
+     void main(){
+       vec3 dir=normalize(direction);
+       vec2 ground=dir.xz/max(length(dir.xz),.001);
+       float h=dir.y;
+       vec3 high=mix(vec3(.012,.34,.86),vec3(.003,.006,.047),night);
+       vec3 low=mix(vec3(.58,.896,.98),vec3(.153,.061,.276),night);
+       vec3 sky=mix(low,high,smoothstep(-.034,.37,h));
+       vec2 wind=vec2(.0024,.0009)*phase;
+       vec2 uv=ground*.312/max(.33,h+.155)+wind;
+       vec4 billow=texture2D(mist,uv*.373),frill=texture2D(mist,uv*.982);
+       float cloud=smoothstep(.38,.66,.57*billow.a+.34*frill.b+.09*frill.g);
+       sky=mix(sky,mix(vec3(.935,.971,1.),vec3(.29,.198,.551),night),cloud*.89);
+       vec4 hill=texture2D(mist,ground*.618);
+       vec4 leaf=texture2D(mist,ground*1.763);
+       float ridge=.047+.19*hill.a+.086*hill.b+.035*sin(13.*ground.x+5.*ground.y);
+       float grove=-.074+.21*hill.g+.047*leaf.a+.052*sin(9.*ground.x-3.*ground.y);
+       vec3 peak=mix(vec3(.122,.49,.625),vec3(.371,.677,.687),hill.g);
+       vec3 forest=mix(vec3(.062,.278,.285),vec3(.089,.546,.372),leaf.g);
+       vec3 tint=mix(vec3(1.),vec3(.08,.143,.287),night);
+       sky=mix(sky,peak*tint,1.-smoothstep(ridge-.002,ridge+.002,h));
+       sky=mix(sky,forest*tint,1.-smoothstep(grove-.002,grove+.002,h));
+       gl_FragColor=vec4(sky,1.);
+       #include <tonemapping_fragment>
+       #include <colorspace_fragment>
+     }`
+ }));
+ shell.name='Distant emerald valley';shell.renderOrder=432;
+ shell.frustumCulled=false;ws.root.add(shell);
+ return shell;
+}
+
 interface Performer{
  group:T.Group;shade:T.Mesh<T.PlaneGeometry,T.MeshBasicMaterial>;motion:Motion;
  since:number;head:Point;scale:number;
@@ -80,7 +124,9 @@ export abstract class SetScene<S extends Jungle> implements MiniView {
  private emitted=-1;
  private lastFrame=-1;
  private previous?:Jungle;
+ private density?:number;
  private readonly fx:Spangles;
+ private readonly horizon:T.Mesh;
  private readonly played=new Map<string,number>();
  protected sim!:S;
  protected time=0;
@@ -103,6 +149,7 @@ export abstract class SetScene<S extends Jungle> implements MiniView {
      camera.updateProjectionMatrix();camera.updateMatrixWorld();scene.fog=prevFog;scene.background=prevSky;
    };
    this.ws=new Workshop(scene);this.root=this.ws.root;this.root.name='Jungle • '+id;
+   this.horizon=valley(this.ws,id);
    this.ui=new JungleHUD(ctx);this.fx=new Spangles(this.root);this.camera=camera;
    this.actors=seats.map(i=>{
      const group=this.ws.add('Explorer '+(i+1)),actor=heroes[i].root;
@@ -129,12 +176,23 @@ export abstract class SetScene<S extends Jungle> implements MiniView {
  }
  protected frame(target:Point,width:number,tilt:number,yaw=0,fov=34){
     const c=this.camera,aspect=Math.max(.38,Math.min(c.aspect,1.81));
-    const d=width*.5/(aspect*Math.tan(fov*PI/360));
+    // Multiple touch panels need a dedicated lower band. Keep the viewing
+    // angle, moving the camera and target together along the image plane.
+    const pads=this.local.length>1&&c.aspect>=1.2;
+    const reserve=pads?(this.id===32?1.242:1.136):1;
+    const d=width*.5*reserve/(aspect*Math.tan(fov*PI/360));
     const fog=this.ctx.scene.fog;
-    if(fog instanceof T.FogExp2)fog.density=(this.id===30?.032:.015)*Math.min(1,aspect/1.55);
+    if(fog instanceof T.FogExp2){
+      this.density??=fog.density;
+      fog.density=Math.min(.381/d,this.density*Math.min(1,aspect/1.55)/reserve);
+    }
     const a=tilt*PI/180;
     c.position.copy(target).add(polar(yaw,d*Math.cos(a),d*Math.sin(a)));
-    c.fov=fov;c.lookAt(target);c.updateProjectionMatrix();c.updateMatrixWorld();
+    c.fov=fov;c.lookAt(target);
+    if(pads)c.translateY(-d*.147*Math.tan(fov*PI/360));
+    c.far=Math.max(260,d+149);
+    this.horizon.position.copy(c.position);this.horizon.scale.setScalar(d+112);
+    c.updateProjectionMatrix();c.updateMatrixWorld();
     this.sun.target.position.copy(target);
     this.sun.position.copy(target).add(v(-12,19,11));
  }

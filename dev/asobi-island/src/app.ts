@@ -1,3 +1,5 @@
+import { Link, savedSeat } from './net/link';
+import { roomScreen } from './ui/room';
 import { Mixer } from './audio/mixer';
 import type { Motion } from './contracts';
 import { zone } from './game/board';
@@ -14,6 +16,7 @@ import {
   type Match,
   type Decision,
 } from './game/state';
+import { action as uiAction } from './ui/widgets';
 import { InputHub, controls } from './input';
 import { gameInfo, available } from './mini/catalog';
 import { loadSim, loadView } from './mini/registry';
@@ -77,6 +80,8 @@ export class App {
   config = defaultConfig();
   page: Page = 'title';
   session?: Session;
+  private results?: Session;
+  private rate = 1;
   panel: Panel = '';
   time = 0;
   demo = false;
@@ -93,6 +98,32 @@ export class App {
   animation?: Motion;
   beforeFrame?: () => void;
   afterFrame?: () => void;
+  link = new Link({
+    current: () => this.session,
+    message: (m) => this.toast(m),
+    lobby: (playing) => {
+      if (!playing) {
+        if (this.session) {
+          this.menu('room', false);
+          this.stack = ['title', 'menu'];
+        } else if (this.page === 'room') this.drawPage();
+      } else if (this.session?.s.stage.type === 'finish') this.drawGame();
+    },
+    lost: () => {
+      if (this.session) {
+        this.menu('room', false);
+        this.stack = ['title', 'menu'];
+      } else if (this.page === 'room') this.drawPage();
+    },
+    stage: (m, fresh) => {
+      if (fresh || !this.session) this.launch(m.state!, undefined, false, true);
+      else {
+        this.session.s = m.state!;
+        this.session.init();
+        this.changed();
+      }
+    },
+  });
   private shared = false;
   private previous = 0;
   private epoch = 0;
@@ -156,6 +187,26 @@ export class App {
       if (this.panel && !this.popup.contains(target) && !this.sheets.contains(target)) return;
       this.command(target.dataset.cmd!);
     });
+    this.app.addEventListener('change', (ev) => {
+      const input = ev.target as HTMLSelectElement;
+      if (this.page === 'library' && input.id === 'island-pages') {
+        this.command('libpage:' + input.value);
+        return;
+      }
+      if (this.page !== 'room' || !this.link.host || !input.id.startsWith('room-')) return;
+      const key = input.id.slice(5);
+      if (!['level', 'mode', 'game'].includes(key)) return;
+      this.link.send({
+        type: 'config',
+        config: { ...this.link.lobby!.config, [key]: key === 'mode' ? input.value : Number(input.value) },
+      });
+    });
+    this.app.addEventListener('keydown', (ev) => {
+      if ((ev.target as HTMLElement)?.id === 'join-key' && ev.key === 'Enter') {
+        ev.preventDefault();
+        this.command('joinRoom');
+      }
+    });
     this.popup.addEventListener('input', (e) => {
       const input = e.target as HTMLInputElement;
       if (input.name === 'quality') {
@@ -175,6 +226,28 @@ export class App {
         input.nextElementSibling!.textContent = v + '%';
       }
       set('settings', this.prefs);
+    });
+    let swipe: { id: number; x: number; y: number } | undefined;
+    const flip = (next: boolean) => {
+      const key = next ? '次のページ' : '前のページ';
+      this.app.querySelector<HTMLButtonElement>('.bookPages [aria-label="' + key + '"]')?.click();
+    };
+    this.app.addEventListener('pointerdown', (ev) => {
+      if (this.page === 'library' && (ev.target as Element)?.closest('.bookShelf') && ev.isPrimary)
+        swipe = { id: ev.pointerId, x: ev.clientX, y: ev.clientY };
+    });
+    this.app.addEventListener('pointercancel', () => (swipe = undefined));
+    this.app.addEventListener('pointerup', (ev) => {
+      if (!swipe || swipe.id !== ev.pointerId) return;
+      const d = ev.clientX - swipe.x,
+        h = ev.clientY - swipe.y;
+      swipe = undefined;
+      if (this.page === 'library' && Math.abs(d) > Math.max(36, Math.abs(h) * 1.3)) flip(d < 0);
+    });
+    this.app.addEventListener('keydown', (ev) => {
+      if (this.page !== 'library' || !['PageUp', 'PageDown'].includes(ev.code)) return;
+      ev.preventDefault();
+      flip(ev.code === 'PageDown');
     });
     room.connect({
       online: () => this.online,
@@ -212,6 +285,7 @@ export class App {
       if (document.hidden) {
         this.save();
         this.hub.clear();
+        if (this.session && this.online) this.link.input(this.session, { x: 0, y: 0, a: false, b: false });
         if (!this.online && !this.modal) {
           if (this.active) this.pause();
           else this.wasHidden = room.pause();
@@ -313,7 +387,8 @@ export class App {
     this.toastId = window.setTimeout(() => this.alerts.replaceChildren(), 2850);
   }
   private save() {
-    if (!this.session || this.online || this.session.practice || !this.active || this.devMode) return false;
+    if (!this.session || this.online || this.session.practice || !this.active || this.devMode || this.results)
+      return false;
     const success = saveLocal(this.session);
     if (!success && !this.showWarning) {
       this.showWarning = true;
@@ -338,11 +413,15 @@ export class App {
     this.game.removeAttribute('data-stage');
   }
   menu(page: Page, push = true) {
+    if (page !== 'room' && (this.page === 'room' || this.online)) this.link.leave();
     if (this.page !== page && push) this.stack.push(this.page);
     if (this.session) {
       this.epoch++;
       this.clearStage();
       this.session = undefined;
+      this.results = undefined;
+      this.loading = false;
+      this.boot.hidden = true;
       this.board.cut();
       this.devMode = false;
       this.mixer.stopFX();
@@ -377,6 +456,9 @@ export class App {
         break;
       case 'library':
         this.app.innerHTML = library(c, this.area, this.shelf);
+        break;
+      case 'room':
+        this.app.innerHTML = roomScreen(this.link);
         break;
       case 'guide':
         this.app.innerHTML = guideScreen(c);
@@ -496,7 +578,7 @@ export class App {
     if (session.s.config.mode === 'adventure') add('map');
     add('log');
     if (session.practice) add('practice', 'endPractice');
-    if (!this.online && this.active && !session.practice && !this.devMode) add('suspend');
+    if (!this.online && this.active && !session.practice && !this.devMode && !this.results) add('suspend');
     add(this.online ? 'leave' : 'title', 'leave');
   }
   private sharedMenu(page: 'home' | 'more' | 'help') {
@@ -510,6 +592,10 @@ export class App {
     const session = this.session;
     if (!session || this.loading) return;
     this.close();
+    if (this.online) {
+      this.link.action(d);
+      return;
+    }
     if (!session.act(d, session.s.active)) {
       if (d.kind !== 'next') this.toast('今はその操作ができません');
     }
@@ -564,6 +650,12 @@ export class App {
         this.shelf = 0;
         this.drawPage();
         break;
+      case 'browse':
+        if (!this.online && s?.stage.type === 'finish') {
+          this.stack = ['title', 'menu'];
+          this.menu('library', false);
+        }
+        break;
       case 'libpage':
         this.shelf = n;
         this.drawPage();
@@ -607,8 +699,29 @@ export class App {
         this.launch(save.s, save);
         break;
       }
+      case 'watch': {
+        const replay = session?.watch();
+        if (replay) {
+          this.results = session;
+          this.session = replay;
+          this.rate = 1;
+          this.changed();
+        }
+        break;
+      }
+      case 'speed':
+        this.rate = this.rate === 1 ? 2 : this.rate === 2 ? 0.5 : 1;
+        if (this.results) el('watch-rate').textContent = '×' + this.rate;
+        break;
+      case 'endWatch':
+        this.endWatch();
+        break;
       case 'retry':
-        if (s) this.launch(createMatch(s.config, seed()));
+        if (this.online) {
+          this.link.send({ type: 'rematch' });
+          break;
+        }
+        if (s) this.launch(createMatch(s.config, seed()), undefined, this.devMode);
         break;
       case 'leave':
         if (this.active) this.dialog('leave');
@@ -696,11 +809,57 @@ export class App {
         session?.setPractice(k === 'practice');
         break;
       case 'online':
-        this.toast('オンライン対戦は現在準備中です。');
+        this.menu('room');
+        break;
+      case 'createRoom':
+        this.link.connect('new');
+        this.drawPage();
+        break;
+      case 'joinRoom': {
+        const code = (el('join-key') as HTMLInputElement).value.trim().normalize('NFKC').toUpperCase();
+        this.link.connect(code);
+        if (this.link.connecting) this.drawPage();
+        break;
+      }
+      case 'resumeRoom': {
+        const r = savedSeat();
+        if (r) {
+          this.link.connect(r.code, r.ticket);
+          this.drawPage();
+        }
+        break;
+      }
+      case 'copyCode': {
+        const code = this.link.lobby?.code;
+        if (code) {
+          if (navigator.clipboard)
+            void navigator.clipboard.writeText(code).then(
+              () => this.toast('コードをコピーしました。'),
+              () => this.toast('ルームコード　' + code),
+            );
+          else this.toast('ルームコード　' + code);
+        }
+        break;
+      }
+      case 'roomHero':
+        this.link.send({ type: 'hero', hero: n });
+        break;
+      case 'readyRoom':
+        this.link.send({ type: 'ready' });
+        break;
+      case 'beginRoom':
+        this.link.send({ type: 'start' });
         break;
     }
   }
-  launch(s: Match, save?: Save, debug = false) {
+  private endWatch() {
+    if (!this.results) return;
+    this.session = this.results;
+    this.results = undefined;
+    this.changed();
+  }
+  launch(s: Match, save?: Save, debug = false, connected = false) {
+    this.results = undefined;
     this.close();
     this.clearStage();
     this.config = structuredClone(s.config);
@@ -710,7 +869,11 @@ export class App {
     this.game.dataset.page = 'match';
     this.devMode = debug;
     this.board.cut();
-    const session = (this.session = new Session(s));
+    const session = (this.session = new Session(s, connected));
+    if (connected) {
+      session.playback = true;
+      session.auto = (i) => !this.link.lobby?.members.some((m) => m.seat === i && m.live);
+    }
     session.poll = () => this.hub.poll();
     session.changed = (action) => {
       this.changed(action);
@@ -730,7 +893,9 @@ export class App {
     this.loading = false;
     const challenge = st.type === 'brief' || st.type === 'play';
     const seats = st.type === 'trial' ? st.trial.targets : challenge ? s.challenge.players : [s.active];
-    this.locals = seats.filter((id) => s.players[id].human).sort((a, b) => a - b);
+    this.locals = seats
+      .filter((id) => (this.online ? id === this.link.seat : s.players[id].human))
+      .sort((a, b) => a - b);
     this.focus = this.locals[0] ?? seats[0] ?? s.active;
     if (st.type === 'podium' && action?.kind === 'played' && !this.devMode) {
       const first = s.players.find((p) => p.human && s.challenge.players.includes(p.id))?.id;
@@ -752,6 +917,7 @@ export class App {
         }
       }
       this.drawGame();
+      if (this.online) this.link.flush();
       this.loading = false;
       this.boot.hidden = true;
       this.roomActions();
@@ -794,7 +960,12 @@ export class App {
     let html = '';
     if (session.playing) {
       html = miniScreen(s, this.focus, session.practice);
-      this.hub.configure(this.locals, controls(gameInfo(s.challenge.id), this.locals));
+      if (this.results) {
+        html +=
+          '<div class="watchBar"><b>リプレイ</b><button type="button" class="cap small navy" data-cmd="speed" id="watch-rate" aria-label="再生速度">×1</button>' +
+          uiAction('endWatch', '結果に戻る', 'back', 'small aqua') +
+          '</div>';
+      } else this.hub.configure(this.locals, controls(gameInfo(s.challenge.id), this.locals));
     } else
       switch (st.type) {
         case 'tour':
@@ -809,10 +980,10 @@ export class App {
           html = brief(s, this.locals, this.online);
           break;
         case 'podium':
-          html = podiumScreen(s, this.online);
+          html = podiumScreen(s, this.online, !!session.replay);
           break;
         case 'finish':
-          html = finalScreen(s, this.online, true);
+          html = finalScreen(s, this.online, this.link.host);
           break;
         case 'trial': {
           const { markup, input } = trialUI(session, this.locals);
@@ -823,6 +994,8 @@ export class App {
         default:
           html = boardLayer(s, mine) + scenePanel(s, mine);
       }
+    if (this.online && Number.isFinite(session.limit) && session.limit >= 7)
+      html += '<span id="room-wait"></span>';
     this.ui.innerHTML = html;
   }
   private cues(s: Match) {
@@ -887,7 +1060,9 @@ export class App {
         q.s.stage.type !== 'treasure'
           ? 2.1
           : 1;
-      q.update(dt * speed);
+      if (q.online && (q.playing || q.inTrial)) this.link.input(q, this.hub.poll()[this.link.seat]);
+      else q.update(dt * (this.results ? this.rate : speed));
+      if (this.results && q.ended && q.ticks - q.endAt > 85) this.endWatch();
       this.saving += dt;
       if (this.saving > 2.4) {
         if (q.inTrial || q.playing || q.s.stage.type === 'travel') this.save();

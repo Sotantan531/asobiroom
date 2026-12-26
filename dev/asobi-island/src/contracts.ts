@@ -79,6 +79,8 @@ export interface MiniHUD {
   hint?: string;
 }
 export interface MiniSim {
+  // Zero-based first input frame still secret from the other seats.
+  readonly privateFrom?: number;
   tick(inputs: (Input | null)[], difficulty: number): void;
   done: boolean;
   time: number;
@@ -92,7 +94,7 @@ export interface MiniContext {
   scene: Scene;
   camera: PerspectiveCamera;
   heroes: Hero[];
-  overlay: HTMLElement;
+  overlay: typeof globalThis extends { HTMLElement: { prototype: infer T } } ? T : never;
   sound: (name: string, volume?: number) => void;
   focus: number;
   quality: number;

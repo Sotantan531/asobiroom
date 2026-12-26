@@ -48,7 +48,9 @@ const stylesheet=`
  position:relative;flex-shrink:0}
 .jn-meter i{display:block;position:absolute;inset:0;background:linear-gradient(#fff8,#fff0 48%,#0001 51%,#0004),linear-gradient(90deg,#00e960,#a0ee00 55%,#ffd800 78%,#ff7916);
  clip-path:inset(0 calc(100% - var(--value)) 0 0 round 1em)}
-.jn-layer.shared .jn-strip{bottom:18%;font-size:calc(var(--em)*1.31);left:50%}
+.jn-layer.maze .jn-tag{font-size:calc(var(--em)*1.23)}
+.jn-layer.maze .jn-focus{font-size:calc(var(--em)*1.49)}
+.jn-layer.shared .jn-strip{bottom:19.9%;font-size:calc(var(--em)*1.31);left:50%}
 @container(aspect-ratio < 6/5){
  .jn-tag{font-size:clamp(8px,2.44cqw,20px)}.jn-focus{font-size:clamp(10px,2.98cqw,22px)}
  .jn-strip,.jn-layer.shared .jn-strip{font-size:clamp(10px,2.73cqw,21px);bottom:21%;left:50%;max-width:95%}
@@ -112,7 +114,7 @@ export class JungleHUD {
  }
  draw(){
    const cam=this.ctx.camera;
-   const stack:T.Vector3[]=[];
+   const stack:Bubble[]=[];
    for(const n of this.marks.values()){
      if(!n.visible){n.node.hidden=true;continue}
      const q=this.clip.copy(n.pos).project(cam);
@@ -122,19 +124,35 @@ export class JungleHUD {
    const portrait=cam.aspect<1.2;
    const placed=this.labels.filter(n=>n.visible);
    for(const n of this.labels)n.node.hidden=!n.visible;
-   // Reserve the nearest tag and move subsequent, overlapping tags upward.
-   placed.sort((a,b)=>b.pos.z-a.pos.z);
+   // Preserve the first row of visible cells during the maze preview.
+   // A horizontal row of badges leaves the path above the party readable.
+   const compact=this.layer.classList.contains('maze');
    for(const n of placed){
      const q=n.cached.copy(n.pos).project(cam);
-     if(!Number.isFinite(q.x)||Math.abs(q.x)>1.08||Math.abs(q.y)>1.09||q.z>1){n.node.hidden=true;continue}
-     q.x=cap(50+50*q.x,3,97);q.y=cap(50-50*q.y,portrait?26:16,88);
-     const h=portrait?3.95:n.txt.textContent?8.35:6.7;
-     for(const other of stack)if(Math.abs(q.x-other.x)<(portrait?8.7:5.3)&&Math.abs(q.y-other.y)<h){
-       if(other.y-h>(portrait?26:16))q.y=other.y-h;
-       else q.x+=q.x<other.x?-6.1:6.1;
+     if(!Number.isFinite(q.x)||Math.abs(q.x)>1.064||Math.abs(q.y)>1.025||q.z>1){
+       n.node.hidden=true;continue;
      }
-     stack.push(q);this.place(n,q.x,q.y);
+     const extra=n.txt.textContent?2.4:0;
+     q.x=cap(50+50*q.x,3,97);
+     q.y=cap(50-50*q.y,portrait?22:compact?15.3:16.8+extra,88);
+     stack.push(n);
    }
+   stack.sort((a,b)=>a.cached.x-b.cached.x||a.id-b.id);
+   const w=portrait?7.22:compact?3.53:4.35;
+   const h=portrait?3.64:compact?4.27:6.11;
+   for(let iteration=0;iteration<5;iteration++){
+     for(let a=0;a<stack.length;a++)for(let b=a+1;b<stack.length;b++){
+       const left=stack[a],right=stack[b],p=left.cached,q=right.cached;
+       const pad=left.txt.textContent||right.txt.textContent?2.04:0;
+       if(Math.abs(q.y-p.y)>h+pad)continue;
+       const missing=w+(left.id===this.ctx.focus||right.id===this.ctx.focus?.43:0)-q.x+p.x;
+       if(missing<=0)continue;
+       const shift=Math.min(97-q.x,Math.max(missing/2,missing-p.x+3));
+       p.x=Math.max(3,p.x+shift-missing);
+       q.x+=shift;
+     }
+   }
+   for(const n of stack)this.place(n,n.cached.x,n.cached.y);
  }
  dispose(){this.layer.remove();this.marks.clear()}
 }

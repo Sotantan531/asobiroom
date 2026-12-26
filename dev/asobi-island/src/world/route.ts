@@ -618,8 +618,7 @@ function shortcuts(ws: Workshop) {
     const pieces = Math.round(start.distanceTo(end) / 1.632);
     const curve = new T.QuadraticBezierCurve3(start, mid, end);
     const trim = 1.831 / curve.getLength();
-    const root = curve.getPointAt(trim),
-      tip = curve.getPointAt(1 - trim);
+    const tip = curve.getPointAt(1 - trim);
     lines.pipe(
       Array.from({ length: pieces + 1 }, (_, i) => curve.getPointAt(lerp(trim, 1 - trim, i / pieces))),
       0.494,

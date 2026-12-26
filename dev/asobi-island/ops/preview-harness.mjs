@@ -45,6 +45,7 @@ export async function harness(assets, extra = {}, patched = patchPreview(makeFix
     {
       name: 'island',
       script,
+      durableObjects: { ROOMS: { className: 'IslandRoom', useSQLite: true } },
       modules: true,
       serviceBindings: { ASSETS: assets },
       outboundService: () => new Response(null, { status: 403 }),
