@@ -1,3 +1,4 @@
+import { similar } from './variety';
 import { zone } from '../game/board';
 import { integer, pick, type Stream } from '../game/random';
 export type Genre = 'race' | 'precision' | 'move' | 'dodge' | 'memory' | 'battle' | 'luck' | 'puzzle';
@@ -672,31 +673,62 @@ export const odds = [
   [20, 60, 20],
   [10, 20, 70],
 ];
-export function chooseGame(rng: Stream, leader: number, round: number, history: number[], allowed = available) {
-  const previous = history.slice(-2).map((id) => gameInfo(id).genre);
+
+function prefer(pool: GameSpec[], test: (g: GameSpec) => boolean) {
+  const subset = pool.filter(test);
+  return subset.length ? subset : pool;
+}
+
+/** Keep board odds tied to the leader. Non-board series have no leader tile,
+ * so visit each region once before revisiting one. The king final draws
+ * from a separate shortlist without regional weighting. */
+export function chooseGame(
+  rng: Stream,
+  leader: number,
+  round: number,
+  history: number[],
+  allowed = available,
+  format: 'board' | 'series' | 'king' = 'board',
+) {
+  const recent = history.slice(-3).map(gameInfo);
+  const last = recent.at(-1);
   const deck = allowed.map(gameInfo).filter(Boolean);
   if (!deck.length) throw Error('Empty game list');
-  let pool = deck.filter(
+  let pool = prefer(
+    deck,
     (g) =>
-      !(g.genre === 'luck' && previous.at(-1) === 'luck') &&
-      !(previous.length === 2 && previous.every((k) => k === g.genre)),
+      !(last?.genre === 'luck' && g.genre === 'luck') &&
+      !(recent.length >= 2 && recent.slice(-2).every((k) => k.genre === g.genre)),
   );
-  if (!pool.length) pool = deck;
-  if (round % 5 === 0 && pool.some((g) => g.special)) pool = pool.filter((g) => g.special);
-  const fresh = pool.filter((g) => !history.includes(g.id));
-  if (fresh.length) pool = fresh;
-  else {
-    const next = pool.filter((g) => g.id !== history.at(-1));
-    if (next.length) pool = next;
+  pool = prefer(pool, (g) => g !== last);
+  if (round % 5 === 0) pool = prefer(pool, (g) => g.special);
+  pool = prefer(pool, (g) => !history.includes(g.id));
+  if (format === 'series') {
+    // Save specials for rounds 5 and 10 so both offer a real choice even
+    // after three trips to the same region.
+    if (round % 5 !== 0) pool = prefer(pool, (g) => !g.special);
+    const visits = [0, 0, 0];
+    for (const id of history) visits[gameInfo(id).area]++;
+    const fewest = Math.min(...pool.map((g) => visits[g.area]));
+    pool = prefer(pool, (g) => visits[g.area] === fewest);
+    pool = prefer(pool, (g) => g.area !== last?.area);
   }
-  const weights = odds[zone(leader)].map((v, i) => (pool.some((g) => g.area === i) ? v : 0));
-  let token = integer(
-    rng,
-    weights.reduce((x, y) => x + y, 0),
-  );
-  const z = weights.findIndex((w) => (token -= w) < 0);
-  return pick(
-    rng,
-    pool.filter((g) => g.area === z),
-  ).id;
+  if (format !== 'king') {
+    const weights = (format === 'series' ? [1, 1, 1] : odds[zone(leader)]).map((v, i) =>
+      pool.some((g) => g.area === i) ? v : 0,
+    );
+    let token = integer(
+      rng,
+      weights.reduce((x, y) => x + y, 0),
+    );
+    const z = weights.findIndex((w) => (token -= w) < 0);
+    pool = pool.filter((g) => g.area === z);
+  }
+  // Separate the most recent event first. A restricted list can relax
+  // preferences, but never reintroduce an excluded game.
+  for (const prev of recent.reverse()) {
+    pool = prefer(pool, (g) => !similar(prev.id, g.id));
+    if (prev === last || format !== 'board') pool = prefer(pool, (g) => g.genre !== prev.genre);
+  }
+  return pick(rng, pool).id;
 }

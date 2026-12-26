@@ -1,4 +1,4 @@
-import { available, chooseGame, gameInfo } from '../mini/catalog';
+import { available, chooseGame, featureIds, gameInfo } from '../mini/catalog';
 import { branches, gates, shops, tiles, zone } from './board';
 import { roll } from './dice';
 import { find, money, move, mystery, note, notice, useItem } from './interactions';
@@ -85,12 +85,21 @@ function newRound(s: Match) {
   const area = mode === 'king' ? Math.floor((s.round - 1) / 2) % 3 : -1;
   const candidates =
     mode === 'king' && s.round === 7
-      ? [9, 18, 36]
+      ? featureIds
       : area !== -1
-        ? available.filter((id) => gameInfo(id).area === area)
+        ? available.filter((id) => gameInfo(id).area === area && !featureIds.includes(id))
         : available;
   const id =
-    single && available.includes(game) ? game : chooseGame(s, lead, s.round, s.gameHistory, candidates);
+    single && available.includes(game)
+      ? game
+      : chooseGame(
+          s,
+          lead,
+          s.round,
+          s.gameHistory,
+          candidates,
+          mode === 'king' ? 'king' : mode === 'adventure' ? 'board' : 'series',
+        );
   s.challenge = {
     id,
     seed: newSeed(s),
@@ -114,6 +123,7 @@ function duel(s: Match, n: number) {
     duel: true,
     seed: newSeed(s),
   };
+  s.gameHistory.push(s.challenge.id);
   // The event has its own podium. Neither the movement order nor earned dice are reassigned.
   s.stage = { type: 'brief' };
 }
