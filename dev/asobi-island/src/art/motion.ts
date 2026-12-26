@@ -625,8 +625,10 @@ export class RigMotion {
     const closeR = Math.max(wink, blink);
     this.morph[this.offsets.blinkR] = closeR * ratio;
     this.morph[this.offsets.blinkL] = blink * ratio;
-    this.morph[this.offsets.closeR] = smooth((closeR - 0.22) / 0.125);
-    this.morph[this.offsets.closeL] = smooth((blink - 0.22) / 0.125);
+    // Keep the full iris under the lid through the first part of a blink.
+    // Retract the whites and catchlights together before the lashes meet.
+    this.morph[this.offsets.closeR] = smooth((closeR - 0.395) / 0.125);
+    this.morph[this.offsets.closeL] = smooth((blink - 0.395) / 0.125);
     const at = (Math.sin(0.923 * t + style.offset) * 0.46 + 0.48 * steering) * (1 - blink) * (1 - wink);
     if (action === 'roll') set('lookUp', 0.769 * (1 - smooth(blink / 0.27)));
     set(at < 0 ? 'lookLeft' : 'lookRight', Math.abs(at));

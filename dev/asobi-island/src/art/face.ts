@@ -143,23 +143,23 @@ export const expressions = [
 export type Expression = (typeof expressions)[number];
 type Mouth = [halfWidth: number, y: number, upturn: number, open: number, teeth: number, tongue: number];
 function smile(id: number): Mouth {
-  if (id === Roy) return [0.099, 1.122, 0.025, 0.008, 0.06, 0.03];
-  if (id === Luna) return [0.101, 1.137, 0.022, 0.065, 0.949, 0.012];
-  if (id === Marine) return [0.081, 1.133, 0.016, 0.086, 0.194, 0.37];
-  return [0.107, 1.136, 0.018, 0.113, 0.22, 0.37];
+  if (id === Roy) return [0.076, 1.12, 0.027, 0.009, 0.04, 0.02];
+  if (id === Luna) return [0.081, 1.132, 0.021, 0.053, 0.922, 0.012];
+  if (id === Marine) return [0.065, 1.131, 0.017, 0.066, 0.157, 0.504];
+  return [0.083, 1.134, 0.017, 0.084, 0.208, 0.503];
 }
 function emotion(id: number, ex: Expression): Mouth {
   switch (ex) {
     case 'laugh':
-      return [0.12, 1.145, 0.02, 0.124, 0.21, 0.37];
+      return [id === Marine ? 0.081 : 0.095, 1.139, 0.022, 0.1, 0.193, 0.47];
     case 'surprise':
-      return [0.057, 1.136, -0.017, 0.106, 0.059, 0.26];
+      return [0.041, 1.137, -0.028, 0.08, 0.031, 0.33];
     case 'worried':
-      return [0.095, 1.14, -0.031, 0.081, 0.33, 0.27];
+      return [0.069, 1.136, -0.029, 0.061, 0.27, 0.33];
     case 'furious':
-      return [0.102, 1.126, -0.012, 0.061, 0.92, 0.03];
+      return [0.08, 1.12, -0.018, 0.047, 0.881, 0.032];
     case 'hurt':
-      return [0.072, 1.1, -0.026, 0.009, 0.04, 0.05];
+      return [0.049, 1.112, -0.022, 0.012, 0.04, 0.04];
     default:
       return smile(id);
   }
@@ -190,10 +190,10 @@ function features(id: number, ex: Expression, detail: boolean, base?: Float32Arr
     const skip = blinkOnly && !wink;
     s.muted = skip || gazeOnly;
     const cx = sign * (id === Roy ? 0.128 : 0.124) * tone,
-      cy = 1.251 + (female ? 0.005 : 0);
-    const ax = (female ? 0.083 : 0.082) * tone,
-      ay = id === Roy ? 0.078 : female ? 0.081 : 0.078;
-    const gaze = ex === 'lookLeft' ? -0.018 : ex === 'lookRight' ? 0.018 : 0;
+      cy = 1.252 + (female ? 0.005 : 0);
+    const ax = (female ? 0.085 : 0.084) * tone,
+      ay = id === Roy ? 0.089 : female ? 0.087 : 0.084;
+    const gaze = ex === 'lookLeft' ? -0.015 : ex === 'lookRight' ? 0.015 : 0;
     const ink = id === Luna ? 0x331205 : 0x201014;
     function arc(x: number) {
       return Math.sqrt(clamp(1 - sq(x)));
@@ -208,14 +208,14 @@ function features(id: number, ex: Expression, detail: boolean, base?: Float32Arr
         (angry ? 0.029 * sign * x : sad ? -0.023 * sign * x : 0.007 * sign * x) +
         ay *
           ((angry ? 0.61 : amused ? 0.964 : surprise ? 1.12 : 1) * arc(x) * open +
-            wink * (0.41 * arc(x) - 0.21))
+            wink * (0.57 * arc(x) - 0.265))
       );
     }
     function bottom(x: number) {
       return (
         cy +
         (angry ? 0.029 * sign * x : sad ? -0.023 * sign * x : 0.007 * sign * x) +
-        ay * ((amused ? -0.653 : surprise ? -0.99 : -0.812) * arc(x) * open + wink * (0.41 * arc(x) - 0.21))
+        ay * ((amused ? -0.653 : surprise ? -0.99 : -0.812) * arc(x) * open + wink * (0.57 * arc(x) - 0.265))
       );
     }
     const lidRatio = (angry ? 1.422 : amused ? 1.617 : surprise ? 2.11 : 1.812) / 1.812;
@@ -223,13 +223,15 @@ function features(id: number, ex: Expression, detail: boolean, base?: Float32Arr
       const y = mix(bottom(x), lid(x), v);
       return skin(cx + ax * x, y, 0.006 + z + 0.016 * open * lidRatio * arc(x) * Math.sin(v * 3.14159));
     }
+    // Concentrate contour samples at the two rounded corners of the aperture.
+    const edgeX = (u: number) => -Math.cos(Math.PI * u) * 0.99995;
     const eyeStart = s.vertices;
     const contour = detail ? 28 : 16;
     // Sclera, dark top rim and a thin translucent warm line along the lower lid.
     s.patch(
       contour,
       10,
-      (u, v) => eye((u * 2 - 1) * 0.999, v, 0),
+      (u, v) => eye(edgeX(u), v, 0),
       (u, v) => blend(0xfffcf5, 0x8d6873, 0.06 + 0.53 * smooth((v - 0.53) / 0.47) + 0.172 * (u * 2 - 1) ** 2),
       false,
     );
@@ -237,7 +239,7 @@ function features(id: number, ex: Expression, detail: boolean, base?: Float32Arr
       contour,
       2,
       (u, v) => {
-        const x = (u * 2 - 1) * 0.998;
+        const x = edgeX(u);
         return skin(cx + x * ax, bottom(x) - (0.004 + 0.003 * cap(x)) * (1 - v) * arc(x), 0.0065);
       },
       blend(c.shade, c.tone, 0.47),
@@ -246,12 +248,12 @@ function features(id: number, ex: Expression, detail: boolean, base?: Float32Arr
     // Limbi, radial iris gradients, pupils and two catchlights per eye.
     s.muted = skip;
     const eyeCenter = (gaze - sign * 0.004) / ax;
-    const hx = id === Roy ? 0.578 : female ? 0.597 : 0.602;
+    const hx = id === Roy ? 0.692 : female ? 0.723 : 0.714;
     function lens(a: number, b: number, lift: number) {
       const x = eyeCenter + a * hx;
-      const center = ex === 'lookUp' ? 0.576 : 0.454;
+      const center = ex === 'lookUp' ? 0.567 : 0.462;
       // Compress the hemispheres into the aperture when the lids close.
-      const k = clamp(0.5 + (center - 0.5 + b * 0.453) / Math.max(0.075, arc(x)), 0.014, 0.986);
+      const k = clamp(0.5 + (center - 0.5 + b * 0.473) / Math.max(0.075, arc(x)), 0.014, 0.986);
       return eye(x, k, lift);
     }
     function disk(
@@ -283,10 +285,15 @@ function features(id: number, ex: Expression, detail: boolean, base?: Float32Arr
       0.0023,
       (u, r) => {
         const y = Math.cos(u * TAU);
-        const glow = 1 - smooth(y * 0.661 + 0.516);
-        const striation = 1 - 0.31 * sq(Math.sin(u * TAU * 11));
-        const base = blend(0x100c1e, c.iris, clamp(0.062 + glow + r * 0.06) * striation);
-        return blend(stain(base, 1 + glow * 0.89), 0x1b101c, smooth((r - 0.809) * 5.38));
+        const glow = 1 - smooth(y * r * 0.92 + 0.589);
+        const striation = 1 - 0.14 * sq(Math.sin(u * TAU * 9));
+        const base = blend(0x1a1021, c.iris, clamp(0.021 + glow + r * 0.044) * striation);
+        const sheen = blend(
+          stain(base, 1 + glow * 0.9),
+          id === Marine ? 0x72fbff : id === Luna ? 0xb7ff5a : 0xffc652,
+          (0.22 + 0.26 * sq(Math.max(0, -y))) * glow * smooth((r - 0.45) * 3.6),
+        );
+        return blend(sheen, 0x1e111b, smooth((r - 0.789) * 5.09));
       },
       detail ? 36 : 20,
       8,
@@ -294,15 +301,15 @@ function features(id: number, ex: Expression, detail: boolean, base?: Float32Arr
     disk(
       0,
       0.095,
-      0.622,
-      0.623,
+      0.69,
+      0.662,
       0.0041,
       (u, v) => blend(0x110911, id === Marine ? 0x293762 : 0x443137, smooth(Math.cos(u * TAU) * v) * 0.81),
       20,
       5,
     );
-    disk(-0.376, 0.437, 0.226, 0.198, 0.006, 0xfffdf8, 16, 3);
-    disk(0.443, -0.307, 0.073, 0.062, 0.006, 0xffe6c1, 8, 2);
+    disk(-0.346, 0.427, 0.269, 0.235, 0.006, 0xfffefb, 16, 3);
+    disk(0.42, -0.293, 0.118, 0.105, 0.006, id === Marine ? 0xe5fbff : 0xffefc9, 12, 2);
     eyes?.push([eyeStart, s.vertices]);
     s.muted = skip || gazeOnly;
     const t = detail ? 28 : 18;
@@ -310,7 +317,7 @@ function features(id: number, ex: Expression, detail: boolean, base?: Float32Arr
       t,
       3,
       (u, v) => {
-        const x = (u * 2 - 1) * 0.9999;
+        const x = edgeX(u);
         return skin(
           cx + ax * x + sign * cap(x) * v * 0.008,
           lid(x) + (0.009 + 0.012 * cap(x) + (female ? 0.006 : 0)) * (v - 0.29) * Math.sqrt(arc(x)),
@@ -349,7 +356,7 @@ function features(id: number, ex: Expression, detail: boolean, base?: Float32Arr
         const y =
           1.357 +
           arch * (id === Kai ? 0.022 : 0.035) +
-          (t - 0.5) * (sad ? -0.069 : angry ? 0.088 : id === Kai ? 0.071 : id === Luna ? 0.036 : 0) +
+          (t - 0.5) * (sad ? -0.069 : angry ? 0.088 : id === Kai ? 0.049 : id === Luna ? 0.029 : 0) +
           (surprise ? 0.026 : angry ? -0.018 : sad ? 0.002 : 0);
         const thick =
           (id === Roy ? 0.022 : id === Kai ? 0.018 : 0.013) *
@@ -392,24 +399,28 @@ function features(id: number, ex: Expression, detail: boolean, base?: Float32Arr
   s.muted = blinkOnly || gazeOnly;
   const [w, y, tilt, height, teeth, tongue] = emotion(id, ex);
   function mouth(x: number, v: number, offset: number) {
-    const cheek = Math.pow(Math.max(0, 1 - x * x), 0.58);
-    const top = y + tilt * x * x;
+    // Round the corners back into the cheeks, including when easing
+    // between a tiny smile and an open laugh.
+    const cheek = Math.sqrt(1 - x * x);
+    const turn = clamp((Math.abs(x) - 0.75) * 4);
+    const top = y + tilt * x * x - Math.min(0.013, height * 0.2) * (1 - Math.sqrt(1 - turn * turn));
     const oralHeight = height * cheek;
     return skin(x * w, top - oralHeight * (1 - v), 0.006 + offset);
   }
-  const m = detail ? 30 : 17;
+  const m = detail ? 32 : 18;
+  const across = (u: number) => -Math.cos(Math.PI * u);
   s.patch(
     m,
     7,
-    (u, v) => mouth(u * 1.996 - 0.998, v, 0),
-    (_, v) => blend(0xca4144, 0x370d14, smooth(v * 1.35)),
+    (u, v) => mouth(across(u) * 0.999, v, 0),
+    (_, v) => blend(0xd34c52, 0x560f26, smooth(v * 1.19)),
     false,
   );
   s.patch(
     m,
     4,
     (u, v) => {
-      const x = u * 1.8 - 0.9;
+      const x = across(u) * 0.9;
       return mouth(x, 1 - teeth * (1 - v) * Math.pow(1 - sq(x / 0.904), 0.28), 0.002);
     },
     (u, v) => blend(0xfffdf8, 0x92646a, 0.04 + 0.34 * (sq(u * 2 - 1) + v * v)),
@@ -419,10 +430,10 @@ function features(id: number, ex: Expression, detail: boolean, base?: Float32Arr
     m,
     4,
     (u, v) => {
-      const x = u * 1.64 - 0.82;
-      return mouth(x, tongue * v * Math.sqrt(1 - sq(x / 0.823)), 0.002);
+      const x = across(u) * 0.634;
+      return mouth(x, tongue * v * Math.pow(1 - sq(x / 0.639), 0.89), 0.002);
     },
-    (_, v) => blend(0xdf4547, 0xff988a, v),
+    (_, v) => blend(0xf04057, 0xff9895, v),
     false,
   );
   for (const edge of [0, 1]) {
@@ -430,9 +441,9 @@ function features(id: number, ex: Expression, detail: boolean, base?: Float32Arr
       m,
       2,
       (u, v) => {
-        const x = u * 1.998 - 0.999;
+        const x = across(u) * 0.9997;
         const p = mouth(x, edge, 0.0027);
-        return skin(p[0], p[1] + (v - 0.5) * 0.006, 0.0087);
+        return skin(p[0], p[1] + (v - 0.5) * (0.0068 - 0.0044 * sq(x)), 0.0087);
       },
       edge === 1 ? 0x591917 : 0x8b3427,
       false,
