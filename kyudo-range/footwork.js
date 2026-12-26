@@ -2,8 +2,11 @@
 // the chest direction in shai, -Z faces the target. Distances in metres.
 import { smooth, clamp } from './engine.js?v=20261224r1';
 
-export const LINE_TIME = 2;
-export const SET_FEET = 0.54;
+export const LINE_TIME = 2.6;
+export const SALUTE_TIME = 1.4;
+export const ENTRY_TIME = SALUTE_TIME + LINE_TIME;
+export const SET_FEET = 0.64;
+const TURN_AT = 0.32;
 const STEP = 0.26;
 export const CLOSED = 0.067;
 export const hipX = a => -0.182 - 0.15 * (a.build - 1) - (a.female ? 0.008 : 0);
@@ -15,8 +18,35 @@ export function lineMotion(match, clock, id) {
     return { phase: 'exit', progress: clamp((clock - match.departing) / LINE_TIME, 0, 1) };
   }
   const age = clock - match.entered;
-  if (age >= LINE_TIME || match.holding?.has(id)) return null;
-  return { phase: 'enter', progress: clamp(age / LINE_TIME, 0, 1) };
+  if (age >= ENTRY_TIME || match.holding?.has(id)) return null;
+  const motion = { phase: 'enter', progress: clamp(age / ENTRY_TIME, 0, 1) };
+  lineProgress(motion);
+  return motion;
+}
+
+// The offline line makes a shallow yu at rest before it advances. The HUD
+// and all visible bodies sample the same instant, including after pauses.
+function lineProgress(motion) {
+  const enter = motion.phase === 'enter';
+  const elapsed = motion.progress * (enter ? ENTRY_TIME : LINE_TIME);
+  motion.approach = enter && elapsed < SALUTE_TIME;
+  motion.salute = motion.approach
+    ? smooth(Math.min(elapsed, SALUTE_TIME - elapsed) / 0.6)
+    : 0;
+  const u = clamp((enter ? elapsed - SALUTE_TIME : LINE_TIME - elapsed) / LINE_TIME, 0, 1);
+  motion.step = clamp((u - SET_FEET) / (1 - SET_FEET), 0, 1);
+  return u;
+}
+
+// Integrate a smooth velocity ramp over the first and last quarter of
+// each slide. The sole travels at constant speed in between, with zero
+// velocity and acceleration at the handoff to the other foot.
+function glide(t) {
+  const u = clamp(t, 0, 1);
+  if (u >= 0.25 && u <= 0.75) return (u - 0.125) / 0.75;
+  const edge = 4 * Math.min(u, 1 - u);
+  const travel = edge ** 3 * (1 - edge / 2) / 3;
+  return u < 0.5 ? travel : 1 - travel;
 }
 
 // Walk the final short pace to the line, pivot on the planted ankle,
@@ -30,9 +60,15 @@ export function positionOnLine(actor, motion, x, floor) {
   if (!motion || !['enter', 'exit'].includes(motion.phase)) return;
   const enter = motion.phase === 'enter';
   const facing = enter ? 1 : -1;
-  const u = enter ? motion.progress : 1 - motion.progress;
-  const lead = smooth(u / 0.17), trail = smooth((u - 0.17) / 0.17);
-  const pivot = smooth((u - 0.34) / (SET_FEET - 0.34));
+  const u = lineProgress(motion);
+  const pace = 2 * u / TURN_AT;
+  const lead = glide(pace), trail = glide(pace - 1);
+  // At a halt the leading foot opens to a right angle. The other
+  // then closes alongside it. The hips follow the mean of both toes.
+  const turn = 2 * (u - TURN_AT) / (SET_FEET - TURN_AT);
+  const open = glide(turn), close = glide(turn - 1);
+  const pivot = (open + close) / 2;
+  motion.corner = (open - close) * Math.PI / 4;
   const yaw = facing * Math.PI / 2 * (1 - pivot);
   const px = hipX(actor) + 0.004, pz = -facing * CLOSED;
   const travel = STEP * actor.scale;
@@ -43,7 +79,7 @@ export function positionOnLine(actor, motion, x, floor) {
   motion.leftLift = Math.sin(Math.PI * (enter ? lead : trail));
   motion.rightLift = Math.sin(Math.PI * (enter ? trail : lead));
   motion.pivot = facing * Math.sin(Math.PI * pivot);
-  motion.step = clamp((u - SET_FEET) / (1 - SET_FEET), 0, 1);
+  if (enter) motion.sight = smooth((pivot - 0.34) / 0.66);
 }
 
 // The network clock has a fixed preparation window. A dual field stands

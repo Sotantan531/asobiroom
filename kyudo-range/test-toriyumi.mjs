@@ -1,0 +1,123 @@
+// Exercise the same meshes, arrow pivots and camera transforms as the game.
+import assert from 'node:assert/strict';
+import { T, vec } from './engine.js?v=20261224r1';
+import { buildArchers, dress, poseOther } from './archers.js?v=20261224r1';
+import { MODELS } from './bows.js?v=20261224r1';
+import { COLLEGE_PRESETS, DEFAULTS, TEMPO } from './flight.js?v=20261224r1';
+import { LENGTH } from './anchor.js?v=20261224r1';
+import { UPPER, LOWER, HORN, crossSection, yumiPath } from './yumi.js?v=20261224r1';
+import { positionOnLine, ENTRY_TIME, LINE_TIME } from './footwork.js?v=20261224r1';
+import { cameraRig } from './lens.js?v=20261224r1';
+import { shootingForm } from './form.js?v=20261224r1';
+import { poseShooter } from './shooter.js?v=20261224r1';
+
+const { human, lineup: [a] } = buildArchers(new T.Scene(), true, 1, 1);
+const x = 4.38, floor = 0.16, zero = { x: 0, y: 0 };
+const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) < e, a + ' vs ' + b);
+const uniform = () => COLLEGE_PRESETS.N;
+const along = o => vec(0,0,-1).applyQuaternion(o.quaternion);
+function end(path, s) {
+  const { y, z } = crossSection(path, s);
+  return vec(0, y, z).applyQuaternion(a.yumi.quaternion).add(a.yumi.position);
+}
+function checkArrow() {
+  const shaft = new T.Line3(a.shaft.position, along(a.shaft).multiplyScalar(LENGTH).add(a.shaft.position));
+  near(shaft.closestPointToPoint(a.handR, true, vec()).distanceTo(a.handR), 0);
+  const wrist = vec(0.018,-0.044,0.102).applyQuaternion(a.right.quaternion).add(a.handR);
+  for (let i = 0; i <= 6; i++) {
+    const p = wrist.clone().lerp(a.elbowR, i/6);
+    assert.ok(shaft.closestPointToPoint(p,true,vec()).distanceTo(p) > 0.037, 'arrow crosses the drawing arm');
+  }
+}
+
+let samples = 0;
+for (const model of Object.values(MODELS)) {
+  const path = yumiPath(model, 0, 0, 0);
+  for (const [height,build,gender] of [[1.52,0.88,'female'],[1.68,1,'male'],[1.93,1.14,'male']]) {
+    dress(a,{height,build,gender,college:'N',model:model.id},uniform);
+    for (const phase of ['enter','exit']) {
+      const frames = (phase === 'enter' ? ENTRY_TIME : LINE_TIME) * 120;
+      for (let i = 0; i <= frames; i++) {
+        const motion = {phase,progress:i/frames};
+        positionOnLine(a,motion,x,floor);
+        poseOther(a,i/120,motion);
+        const tip = end(path, UPPER + HORN);
+        near(tip.y, 0.1);
+        near(tip.z, 0);
+        assert.ok(tip.x > 0.9 && end(path,-LOWER-HORN).x < a.handL.x);
+        assert.ok(vec(0,0,1).applyQuaternion(a.yumi.quaternion).z < -0.9, 'string faces out');
+        near(a.handL.y,a.handR.y);
+        near(a.handL.z,-a.handR.z);
+        near(a.handL.x,a.handR.x);
+        near(a.shoulderL.y,a.shoulderR.y);
+        assert.ok(a.elbowL.z < a.handL.z && a.elbowR.z > a.handR.z, 'elbows close against waist');
+        assert.equal(a.shaft.visible, phase === 'enter');
+        if (a.shaft.visible) {
+          checkArrow();
+          near(along(a.shaft).dot(tip.clone().sub(a.handR).normalize()),1);
+          near(a.handR.distanceTo(a.shaft.position),LENGTH - 0.095);
+        }
+        if (motion.salute === 1) assert.ok(a.body.rotation.z < -0.14 && a.head.position.x > -0.06);
+        if (motion.step > 0.2 && motion.step < 0.35 && phase === 'enter') assert.ok(along(a.head).z < -0.96);
+        if (motion.step > 0.67 && motion.step < 0.76 && phase === 'enter') assert.ok(along(a.head).y < -0.45);
+        samples++;
+      }
+    }
+    positionOnLine(a,null,x,floor);
+    for (let i = 0; i <= 198; i++) {
+      poseOther(a,i/120,{phase:'prep',progress:i/198});
+      checkArrow();
+      assert.ok(Math.min(end(path,UPPER+HORN).y,end(path,-LOWER-HORN).y) > 0.09);
+    }
+    near(a.handR.distanceTo(a.shaft.position),0);
+    poseOther(a,4,{phase:'waiting',hasArrow:false});
+    assert.ok(!a.shaft.visible);
+  }
+}
+
+// The human and line models swap at entry and after review. Positions must
+// agree on a raised floor, including before the arrow is on the string.
+const gear = {bow:new T.Group(),draw(){},fade(){}};
+human.g.position.set(x,floor,0);
+for (const style of ['shomen','shamen']) {
+  const cfg = { ...DEFAULTS, college:'N', model:'genpo', style, height:1.68 };
+  for (const actor of [a,human]) dress(actor,cfg,uniform);
+  for (let i = 0; i <= 198; i++) {
+    const age = i / 198 * TEMPO.prep;
+    const pose = shootingForm(cfg,'prep',age,x,floor,zero,zero,0,100);
+    const shown = poseShooter({human,gear,pose,phase:'prep',age,clock:age,blend:0});
+    poseOther(a,age,{phase:'prep',age});
+    near(a.shaft.getWorldPosition(vec()).distanceTo(shown.nock),0);
+    near(a.yumi.getWorldPosition(vec()).distanceTo(gear.bow.position),0);
+    near(a.yumi.quaternion.angleTo(gear.bow.quaternion),0);
+    if (i === 198) near(pose.nock.distanceTo(shown.nock),0);
+  }
+  const pose = shootingForm(cfg,'kai',4,x,floor,zero,zero,0,100);
+  poseShooter({human,gear,pose,flight:{releasedAt:0},phase:'review',age:0,clock:3,blend:0});
+  poseOther(a,3,{phase:'done'});
+  near(a.yumi.getWorldPosition(vec()).distanceTo(gear.bow.position),0);
+  near(a.yumi.quaternion.angleTo(gear.bow.quaternion),0);
+  near(a.handR.distanceTo(human.handR),0);
+}
+
+for (const [width,screenHeight] of [[390,794],[844,340],[1280,750]]) {
+  const camera = new T.PerspectiveCamera(45,width/screenHeight,0.01,80);
+  const rig = cameraRig(camera);
+  const path = yumiPath(MODELS.genpo,0,0,0);
+  for (const phase of ['enter','exit']) for (let i = 0; i <= 120; i++) {
+    const motion = {phase,progress:i/120};
+    positionOnLine(a,motion,x,floor);
+    poseOther(a,i/60,motion);
+    rig({dt:1/60,mode:'school',state:'process',procession:motion,x,viewX:x,height:floor,width,screenHeight,tray:0});
+    camera.updateMatrixWorld();
+    a.g.updateMatrixWorld(true);
+    const points = [end(path,UPPER+HORN),end(path,-LOWER-HORN),a.head.position.clone().add(vec(0,0.16,0)),
+      a.feet[0].position.clone(),a.feet[1].position.clone()];
+    if (a.shaft.visible) points.push(a.shaft.position.clone());
+    for (const point of points) {
+      const p = point.applyMatrix4(a.g.matrixWorld).project(camera);
+      assert.ok(Math.max(Math.abs(p.x),Math.abs(p.y)) < 0.94,'equipment outside frame');
+    }
+  }
+}
+console.log('PASS toriyumi',samples,'samples, 5 bow profiles, 3 builds, nocking, transfer, 3 camera frames');

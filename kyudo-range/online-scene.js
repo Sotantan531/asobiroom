@@ -9,6 +9,7 @@ import { poseShooter } from './shooter.js?v=20261224r1';
 import { sampleDraw } from './online-rules.js?v=20261224r1';
 
 const waiting = Object.freeze({ phase: 'waiting' });
+const spent = Object.freeze({ phase: 'waiting', hasArrow: false });
 function outfit(person) {
   const preset = COLLEGE_PRESETS[person.college] || { top: '#f0eee5', hakama: '#171c23', inner: '#20252b' };
   return {
@@ -82,7 +83,9 @@ export function onlineScene(world) {
     const person = line[turn.slot];
     actors.human.g.position.set(x, 0, 0);
     dress(actors.human, person, () => outfit(person));
+    const round = room.round.kind === turn.kind && room.round.no === turn.no ? room.round : room.history.at(-1);
     for (const actor of actors.lineup) {
+      const seat = actor.field === field ? turn.seat : 1 - turn.seat;
       const roster = actor.field === field ? line : opposite;
       actor.online = actor.field < 2 && !!(fields & (1 << actor.field)) && actor.lane < lanes;
       if (!actor.online) continue;
@@ -90,6 +93,8 @@ export function onlineScene(world) {
       actor.g.rotation.y = 0;
       const other = roster[actor.lane];
       dress(actor, other, () => outfit(other));
+      const lane = room.players[seat].roster.indexOf(other);
+      actor.wait = round.rows[seat][lane].length < round.arrows ? waiting : spent;
     }
     arrow = (turn.seat ? gear.npcPool : gear.arrowPool)[(turn.arrow - 1) * lanes + turn.slot];
     arrow.visible = true;
@@ -154,26 +159,27 @@ export function onlineScene(world) {
       flight = shiftFlight(last, pose, x, cfg);
       if (phase === 'flight') audio.release(cfg, Math.max(0.3, Math.sqrt(last.shot.speed / equipmentStats(cfg).speed)), last.verdict.perfect);
     }
-    const pose = last ? flight.form : shootingForm(cfg, phase, age, x, 0, turn.aim, frame.sway, turn.wind, frame.charge);
-    if (!leaving) poseShooter({ human: actors.human, gear, pose, phase, age, clock, blend, flight, quiet, step: frame.opening });
+    const formAge = frame.formAge ?? age;
+    const pose = last ? flight.form : shootingForm(cfg, phase, formAge, x, 0, turn.aim, frame.sway, turn.wind, frame.charge);
+    const shown = !leaving && poseShooter({ human: actors.human, gear, pose, phase, age: formAge, clock, blend, flight, quiet, step: frame.opening });
     if (last) advanceArrow(w, last, clock, age, cfg);
     else {
-      arrow.position.copy(pose.nock);
-      arrow.quaternion.setFromUnitVectors(FORWARD, pose.dir);
+      arrow.position.copy(shown.nock);
+      arrow.quaternion.setFromUnitVectors(FORWARD, shown.dir);
     }
     for (const actor of actors.lineup) {
       const featured = actor.field === field && actor.lane === turn.slot;
       actor.g.visible = actor.online && (leaving || !featured) && !hide && blend < 0.83;
       if (!actor.g.visible) continue;
       const motion = leaving ? { phase, progress: frame.progress } :
-        frame.opening != null ? { phase: 'enter', step: frame.opening } : waiting;
+        frame.opening != null ? { phase: 'enter', step: frame.opening } : actor.wait;
       if (leaving) positionOnLine(actor, motion, w.laneX(actor.lane, actor.field, cfg.mode, formation.lanes), 0);
       poseOther(actor, now / 1000, motion);
     }
     const impact = inspect ? flight.shot.contact : null;
     const watch = !own && !last;
     w.compose({
-      dt, mode: cfg.mode, state: phase, age, x, height: 0, viewX: x, width: viewport.w,
+      dt, mode: cfg.mode, state: phase, age, procession: leaving ? frame : null, x, height: 0, viewX: x, width: viewport.w,
       screenHeight: viewport.h, flight, impact, spectator: watch ? 'focus' : null,
       slot: { x }, blend, quiet, aimAngle: viewport.zoom, tray: 0, equipment: cfg,
     });

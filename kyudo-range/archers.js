@@ -4,7 +4,6 @@ import { tailor } from './garb.js?v=20261224r1';
 import { supportingGear } from './gear.js?v=20261224r1';
 
 import { poseFromMotion } from './motion.js?v=20261224r1';
-import { drawHandAtRest } from './form.js?v=20261224r1';
 import { bodyPose } from './stance.js?v=20261224r1';
 import { bowFor } from './bows.js?v=20261224r1';
 import { STATURE } from './anchor.js?v=20261224r1';
@@ -144,7 +143,7 @@ function actor(bind, human = false) {
   const left = bind('hand', g),
     right = bind('drawHand', g);
   const yumi = human ? bone(g) : bind('yumi-shiranagi', g, 'yumi');
-  const shaft = human ? null : bind('shaft', yumi);
+  const shaft = human ? null : bind('shaft', g);
   return {
     g,
     body,
@@ -228,7 +227,7 @@ export function dress(actor, person, uniform) {
 
 export function poseHuman(a, bow, alignment, palm, clock, stretch, lower, turn, step, hidden, motion) {
   a.handL.copy(bow.position).sub(a.g.position);
-  drawHandAtRest(a.handR.copy(palm).sub(a.g.position), motion, a.scale);
+  a.handR.copy(palm).sub(a.g.position);
   a.left.quaternion.copy(alignment);
   bodyPose(a, clock, turn, step, stretch, lower, hidden, motion);
 }
@@ -239,9 +238,12 @@ export function poseOther(a, t, state) {
   a.yumi.quaternion.copy(p.rotation);
   a.handL.copy(p.grip);
   a.left.quaternion.copy(p.alignment);
-  drawHandAtRest(a.handR.copy(p.palm), p.motion, a.scale);
+  a.handR.copy(p.palm);
   a.shaft.visible = p.arrow;
-  if (p.arrow) a.shaft.position.copy(p.nock).sub(p.grip).applyQuaternion(tmpQuat.copy(p.rotation).invert());
+  if (p.arrow) {
+    a.shaft.position.copy(p.nock);
+    a.shaft.quaternion.setFromUnitVectors(forward, p.dir);
+  }
   const weights = a.yumi.morphTargetInfluences;
   const d = clamp(p.stretch, 0, 1) * weights.length;
   const i = Math.floor(d);
@@ -250,7 +252,7 @@ export function poseOther(a, t, state) {
   if (i < weights.length) weights[i] = d - i;
   bodyPose(a, t + a.lane * 0.45, p.turn, p.step, p.bodyStretch, p.lower, false, p.motion);
 }
-const tmpQuat = new T.Quaternion();
+const forward = vec(0, 0, -1);
 
 export function buildArchers(scene, soft, lanes = 6, fields = 4) {
   const geometry = tailor(false);

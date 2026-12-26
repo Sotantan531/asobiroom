@@ -140,6 +140,15 @@ export function cameraRig(camera) {
         }
       }
       key = 'watch-' + spectator + '-' + mode + (spectator === 'target' ? '-' + cameraX : '');
+    } else if (r.procession) {
+      // View the leading side of the line. Keep both fists, the horn
+      // and the feet together in the frame through the change of facing.
+      const enter = r.procession.phase === 'enter';
+      const side = enter ? -1 : 1;
+      destination.set(viewX + 2.05, height + 1.2, side * 2.86);
+      look.set(viewX + (enter ? 0.02 : 0.16), height + (narrow ? 1.14 : 0.86), enter ? 0.12 : 0.35);
+      fov = angle(Math.max(narrow ? 4.75 : 3.48, (enter ? 2.95 : 3.35) / aspect), 3.38);
+      key = 'procession-' + side;
     } else if (impact && state === 'aftermath' && age < 0.55) {
       look.set(impact.x, impact.y, impact.z);
       destination.set(0.355, 0.195, 1.42).add(look);

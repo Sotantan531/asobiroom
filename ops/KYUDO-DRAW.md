@@ -15,3 +15,10 @@
 - 離れの再生には確定済みの発射時の姿勢と弾道を使う。新しい発射判定や成績登録は行わない。離れ直後0.3秒を1/8倍速で確認し、残心、弓倒しに続く。
 - Nodeで kyudo-range/test-{draw-control,footwork,release,stance,yumi,flight,range}.mjs を実行。足の接地、手の軌道、前腕との位置関係、再生前後の発射データなどを検証する。
 - ローカル配信で python3 ops/test-kyudo-controls.py 8771 を実行。タッチ中断と再開、各入力、スロー再生、成績と再挑戦を確認する。競技進行は ops/test-kyudo-browser.py、別クライアントの通信は ops/KYUDO-ONLINE.md の手順で検証する。
+
+## 執弓と立射の体配
+
+- [執弓の姿勢](https://github.com/bernardw/kyudo_shinsa/blob/1d1a3af0b1224e26224f108ce597f404748a5439/files/ja/初段/01-執弓の姿勢.md)をもとに、左右の拳を腰にそろえて両肩を水平にし、両肘で緩く丸みを作る。左手は握りを持ち、弦が体の外を向く。長い上成りの先の末弭を体の前中央、床上約10cmに合わせる。右手に持つ矢は板付を前に向け、その延長が末弭を通るようにする。
+- [立った姿勢](https://github.com/bernardw/kyudo_shinsa/blob/1d1a3af0b1224e26224f108ce597f404748a5439/files/ja/二段/06-基本の姿勢と立った姿勢.md)、[歩き方](https://github.com/bernardw/kyudo_shinsa/blob/1d1a3af0b1224e26224f108ce597f404748a5439/files/ja/二段/05-基本の動作と歩き方.md)、[基本動作](https://github.com/bernardw/kyudo_shinsa/blob/1d1a3af0b1224e26224f108ce597f404748a5439/files/ja/四段/02-基本動作の基本八つ.md)、[足踏みの方法](https://github.com/bernardw/kyudo_shinsa/blob/1d1a3af0b1224e26224f108ce597f404748a5439/files/ja/共通/18-足踏みの方法.md)を参照。腰を基点に浅く揖をし、足裏を床に沿わせて進み、両足でT字を作って向きを変える。的を見て左足を開き、足元に目を落として右足を開く。弓倒しで両拳を腰へ戻し、退場時に足を閉じてから転向する。
+- 資料は公開学科解説の収録版。立射を想定し、射位に向かう直前からを短く表現した。揖の時間、歩幅、目遣いを表す顔の角度はゲーム用の調整。矢は各射で使う一本を描き、矢つがえを短縮している。坐射の跪坐、複数の矢の取り分け、射場ごとに異なる入退場経路は含まない。通信対戦では既存の準備時間内に執弓、足踏み、弓構えを収め、開始前の揖と歩行を省く。
+- `node kyudo-range/test-toriyumi.mjs` は弓5種類、体格3通りで末弭と矢の位置、左右の肩の高さ、視線、馬手側の前腕と矢の間隔を確認する。射位の原点から離れた配置と高床での持ち替え、縦横3画面での見切れも確認する。`node kyudo-range/test-footwork.mjs` は揖、すり足、転向、足踏み、四射と退場の接地を確認する。

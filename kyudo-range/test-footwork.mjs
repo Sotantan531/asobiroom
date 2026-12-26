@@ -6,7 +6,7 @@ import { buildArchers, dress, poseOther } from './archers.js?v=20261224r1';
 import { DEFAULTS, TEMPO, COLLEGE_PRESETS } from './flight.js?v=20261224r1';
 import { shootingForm } from './form.js?v=20261224r1';
 import { poseShooter } from './shooter.js?v=20261224r1';
-import { LINE_TIME, lineMotion, positionOnLine, entersOnline, onlineDeparture } from './footwork.js?v=20261224r1';
+import { ENTRY_TIME, LINE_TIME, SALUTE_TIME, SET_FEET, lineMotion, positionOnLine, entersOnline, onlineDeparture } from './footwork.js?v=20261224r1';
 
 const { human, lineup } = buildArchers(new T.Scene(), true, 3, 1);
 const gear = {bow:new T.Group(), draw(){}, fade(){}};
@@ -19,15 +19,44 @@ function feet(actor) {
   return actor.feet.map(f => f.getWorldPosition(vec()));
 }
 function checkLine(actor, phase) {
-  const n = LINE_TIME * 120;
-  let last;
+  const enter = phase === 'enter';
+  const n = (enter ? ENTRY_TIME : LINE_TIME) * 120;
+  const forward = enter ? -1 : 1;
+  let last, previousYaw, walkingStart;
+  let walked = 0, angle = 0;
   for (let i = 0; i <= n; i++) {
     const motion = {phase, progress:i/n};
     positionOnLine(actor, motion, lane, floor);
     poseOther(actor, start + i/120, motion);
     const pair = feet(actor);
+    const yaw = actor.g.rotation.y;
     assert.ok(Math.abs(Math.min(...pair.map(f => f.y)) - up) < 1e-7, 'one planted foot');
+    assert.ok(pair.every(f => f.y - up < 0.005), 'tabi should skim the floor');
+    const toes = actor.feet.map(f => vec(-1,0,0).transformDirection(f.matrixWorld));
+    angle = Math.max(angle, toes[0].angleTo(toes[1]));
+    assert.ok(angle <= Math.PI / 2 + 1e-7, 'over-rotated turn');
+    for (const [index, foot] of actor.feet.entries()) {
+      const sole = vec(0,1,0).transformDirection(foot.matrixWorld);
+      assert.ok(sole.y > 0.9999999, 'flat sole');
+      if (motion.step === 0 && !motion.corner) {
+        assert.ok(toes[index].dot(vec(Math.cos(yaw), 0, -Math.sin(yaw))) > 0.9999999, 'parallel feet');
+      }
+    }
+    if (enter && i/120 <= SALUTE_TIME) {
+      assert.equal(motion.step,0);
+      assert.equal(yaw, Math.PI/2);
+      if (last) pair.forEach((f,j) => assert.ok(last[j].distanceTo(f) < 1e-7, 'moved during yu'));
+    } else assert.equal(motion.salute, 0);
+    if (Math.abs(yaw) === Math.PI/2) {
+      walkingStart ??= pair;
+      walked = forward * (pair[0].z - walkingStart[0].z);
+      if (previousYaw === yaw) pair.forEach((f,j) => {
+        assert.ok(forward * (f.z - last[j].z) >= -1e-7, 'walking backwards');
+        assert.ok(Math.abs(f.x - last[j].x) < 1e-7, 'lateral drift');
+      });
+    }
     if (last) {
+      assert.ok(previousYaw - yaw >= -1e-7 && previousYaw - yaw <= Math.PI/72 + 1e-7, 'steady pivot');
       const movement = pair.map((f,j)=>last[j].distanceTo(f));
       // A sample may straddle a weight transfer. Every ankle in contact
       // on both sides of the sample must remain fixed in world space.
@@ -42,7 +71,10 @@ function checkLine(actor, phase) {
       if (motion.step < 0.5) assert.ok(Math.abs(pair[1].z - 0.067) < 1e-7, 'right foot waits');
     }
     last = pair;
+    previousYaw = yaw;
   }
+  assert.ok(angle > Math.PI/2 - 0.001, 'missing T position');
+  assert.ok(walked > 0.22, 'missing final pace');
   return last;
 }
 for (const [height,build,gender] of [[1.52,0.88,'female'],[1.68,1,'male'],[1.93,1.14,'male']]) {
@@ -53,7 +85,7 @@ for (const [height,build,gender] of [[1.52,0.88,'female'],[1.68,1,'male'],[1.93,
   for (let arrow=0; arrow<4; arrow++) {
     for (const phase of ['waiting','prep','breathe','uchi','hiki','kai','zanshin','lower','done']) {
       for (let i=0;i<=12;i++) {
-        const age = i/12 * (TEMPO[phase] || 1), clock = start+3+arrow*20+age;
+        const age = i/12 * (TEMPO[phase] || 1), clock = start+ENTRY_TIME+arrow*20+age;
         const since = phase==='lower' ? 0.94+age : phase==='zanshin' ? age : undefined;
         assert.equal(lineMotion(match,clock,0),null);
         positionOnLine(actor,null,lane,floor);
@@ -74,6 +106,14 @@ for (const [height,build,gender] of [[1.52,0.88,'female'],[1.68,1,'male'],[1.93,
   assert.ok(closed.every(p=>p.z>0.15));
 }
 assert.equal(lineMotion(match,start,0).phase,'enter');
+assert.equal(ENTRY_TIME, LINE_TIME + SALUTE_TIME);
+assert.equal(lineMotion(match,start,0).salute,0);
+assert.equal(lineMotion(match,start+SALUTE_TIME/2,0).salute,1);
+assert.equal(lineMotion(match,start+SALUTE_TIME/2,0).approach,true);
+assert.equal(lineMotion(match,start+SALUTE_TIME+0.01,0).approach,false);
+assert.equal(lineMotion(match,start+SALUTE_TIME+LINE_TIME*SET_FEET-0.01,0).step,0);
+assert.ok(lineMotion(match,start+SALUTE_TIME+LINE_TIME*SET_FEET+0.01,0).step>0);
+assert.equal(lineMotion(match,start+ENTRY_TIME,0),null);
 assert.equal(lineMotion({...match,holding:new Set([0])},start,0),null);
 const exiting = {...match,departing:start+90,staying:new Set([0])};
 assert.equal(lineMotion(exiting,start+90,0),null);

@@ -4,25 +4,12 @@
 import { T, vec, smooth } from './engine.js?v=20261224r1';
 import { TEMPO, ARROWS } from './flight.js?v=20261224r1';
 import { BRACE, POWER_STROKE, launchStats } from './bows.js?v=20261224r1';
-import { anchorAt, drawAlong, lowered } from './anchor.js?v=20261224r1';
+import { carryRotation, toriyumi } from './toriyumi.js?v=20261224r1';
+import { anchorAt, drawAlong } from './anchor.js?v=20261224r1';
 export { atMewari } from './anchor.js?v=20261224r1';
 
 const forward = vec(0, 0, -1);
 const upright = vec(0, 1, 0);
-const hip = [-0.048, 0.942, 0.255];
-// Stay clear of the string until torikake, after the feet have been set.
-export function drawHandAtRest(palm, motion, scale) {
-  const phase = motion?.phase;
-  if (phase === 'prep') {
-    const age = motion.progress == null ? motion.age : motion.progress * TEMPO.prep;
-    const u = smooth((age - 0.53) / 0.55);
-    const hand = vec(hip[0], hip[1] * scale, hip[2]).lerp(palm, u);
-    hand.x += 0.123 * 4 * u * (1 - u);
-    return palm.copy(hand);
-  }
-  if (['waiting','enter','exit','done'].includes(phase)) palm.set(hip[0], hip[1] * scale, hip[2]);
-  return palm;
-}
 
 function poseFromAnchor(a) {
   const dir = vec().copy(a.dir);
@@ -75,10 +62,11 @@ function bowTurn(flight, load, free, lower) {
   const caught = smooth((effort - 0.95) / 0.05);
   const rebound = 0.034 * caught * smooth((free - duration) / 0.042);
   // Keep the string outside through zanshin. Reset during yudaoshi.
-  return (sweep * spin - rebound) * (1 - smooth(lower));
+  const angle = sweep * spin - rebound;
+  return angle * (1 - smooth(lower / 0.7));
 }
 
-export function releaseForm(pose, flight, clock, lower, reduced) {
+export function releaseForm(pose, flight, clock, lower, reduced, rest) {
   const since = Math.max(0, clock - flight.releasedAt);
   const load = pose.load;
   const speed = flight.shot?.speed || load?.speed || 50;
@@ -113,10 +101,15 @@ export function releaseForm(pose, flight, clock, lower, reduced) {
   const extend = smooth(free / 0.094) * extension;
   grip.addScaledVector(pose.dir, 0.018 * extend + 0.0038 * ring);
   grip.x -= 0.03 * extend;
-  const feet = flight.base || pose.base || { x: pose.nock.x + 0.015, y: pose.nock.y - 1.48 };
-  palm.lerp(vec(feet.x + hip[0], feet.y + hip[1], hip[2]), lower);
-  grip.lerp(vec(feet.x + lowered[0], feet.y + lowered[1], lowered[2]), lower);
-  alignment.slerp(new T.Quaternion().setFromAxisAngle(upright, lowered[3]), lower);
+  if (lower > 0) {
+    rest ??= toriyumi({ scale: 1, build: 1, person: { model: load?.model?.id } });
+    const feet = flight.base || pose.base || { x: pose.nock.x + 0.015, y: pose.nock.y - 1.48 };
+    const base = vec(feet.x, feet.y, 0);
+    palm.lerp(base.clone().add(rest.palm), lower);
+    grip.lerp(base.add(rest.grip), lower);
+    grip.x += 0.112 * 4 * lower * (1 - lower);
+    alignment.copy(carryRotation(rest, pose.rotation, 1 - lower));
+  }
   const turn = bowTurn(flight, load, free, lower);
   const rotation = alignment.clone().multiply(
     new T.Quaternion().setFromAxisAngle(upright, turn + ring * 0.019),

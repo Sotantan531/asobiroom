@@ -38,7 +38,7 @@ import { athlete } from './athletes.js?v=20261224r1';
 import { MAX_LANES, POSITIONS_BY_SIZE, LANE_SPACING, selectTarget, placeRoster, distanceGroups, compareDistance, splitCutoff } from './competition.js?v=20261224r1';
 import { leagueController } from './league.js?v=20261224r1';
 import { individualEntries, chooseEntry, qualifyingBlock } from './entries.js?v=20261224r1';
-import { LINE_TIME, SET_FEET, positionOnLine, lineMotion } from './footwork.js?v=20261224r1';
+import { ENTRY_TIME, LINE_TIME, SALUTE_TIME, SET_FEET, positionOnLine, lineMotion } from './footwork.js?v=20261224r1';
 import { actionAt } from './sequence.js?v=20261224r1';
 import { meetModel, cpuTrajectory, shotContext, orderFor, score, count } from './team.js?v=20261224r1';
 import { poseShooter } from './shooter.js?v=20261224r1';
@@ -629,9 +629,11 @@ function drawPose(human, x, height, replay) {
     : atHome
       ? shootingForm(equipment(), 'kai', 0, x, height, { x: 0, y: 0 }, { x: 0, y: 0 }, 0, 100)
       : liveForm().form;
-  const { nock, dir } = pose;
   archer.position.set(x, height, 0);
-  poseShooter({human,gear,pose,phase:state,age:stateAge,clock,blend:firstBlend,flight:after?flight:null,quiet:reduced,...replay});
+  const { nock, dir } = poseShooter({
+    human, gear, pose, phase: state, age: stateAge, clock, blend: firstBlend,
+    flight: after ? flight : null, quiet: reduced, ...replay,
+  });
   if (!after && ['menu', 'prep', 'breathe', 'uchi', 'hiki', 'kai'].includes(state)) {
     activeArrow = arrowPool[shotIndex % arrowPool.length];
     activeArrow.visible = true;
@@ -642,7 +644,9 @@ function drawPose(human, x, height, replay) {
 function preparation(lane,field,id) {
   const turn=actions.get(field);
   if(turn?.lane===lane) return actionAt(turn,clock);
-  return lineMotion(match, clock, id) || actionAt(null,clock);
+  const move = lineMotion(match, clock, id);
+  if (move) return move;
+  return { phase: 'waiting', hasArrow: !match?.finishedShooting.has(field * MAX_LANES + lane) };
 }
 function laneVisible(lane, field) {
   if (lane >= cfg.lanes) return false;
@@ -743,6 +747,7 @@ function pose(dt) {
     state,
     age: stateAge,
     replay,
+    procession: state === 'process' && lineMotion(match, clock, session.activeId),
     x,
     height,
     viewX,
@@ -1085,6 +1090,7 @@ function updateNPC(dt) {
     }
     if(actionAt(n,clock).phase!=='flight')continue;
     n.releasedAt=clock;
+    if (n.row + 1 >= match.goal) match.finishedShooting.add(n.field * MAX_LANES + n.lane);
     n.arrow=npcPool[npcPoolIndex++%npcPool.length];
     n.arrow.visible=true;
     n.age=0;
@@ -1238,6 +1244,7 @@ function prepareMatch(phase, goal, extra = {}) {
     phase,
     goal,
     cursor: 0,
+    finishedShooting: new Set(),
     hits: Array(cfg.lanes).fill(0),
     fired: Array(cfg.lanes).fill(0),
     rivalRows: 0,
@@ -1538,6 +1545,7 @@ function release() {
       (early ? 0.16 : 1),
     snap: 0.19 - (0.09 * charge) / 100,
   };
+  if (shotRow() + 1 >= match.goal) match.finishedShooting.add(playerField() * MAX_LANES + activeLane);
   state = 'flight';
   stateAge = 0;
   firstBlend = Math.min(firstBlend, 1);
@@ -1864,13 +1872,14 @@ function clearStand(){
 // retain shooters in the same slot while the rest clear the line.
 function enterLine(holding) {
   match.entered = clock;
+  match.finishedShooting.clear();
   match.departing = null;
   match.holding = holding;
   match.staying = null;
   const alreadySet = holding?.size && holding.size === session.finalSlots?.size;
-  turnClock = alreadySet ? 0.35 : LINE_TIME;
+  turnClock = alreadySet ? 0.35 : ENTRY_TIME;
   // The 0.91 s tabi sample follows the opening of the two feet.
-  match.stepAt = alreadySet ? null : clock + SET_FEET * LINE_TIME;
+  match.stepAt = alreadySet ? null : clock + SALUTE_TIME + SET_FEET * LINE_TIME;
 }
 
 function leavingLine(staying) {
@@ -2699,10 +2708,11 @@ function updateModeUI() {
   updateBest();
 }
 const PHASE_INFO = {
-  enter: ['入場', 'NYUJO', '射位へ進み、正面に向きを変える。'],
+  salute: ['揖', 'YU', '執弓の姿勢から腰を浅く屈し、静かに戻す。'],
+  enter: ['執弓', 'TORIYUMI', '両拳を腰に、末弭を床から約10cmに保ち、射位へ。'],
   feet: ['足踏み', 'ASHIBUMI', '的の方へ左足を開き、右足を開く。'],
   prep: ['胴造り', 'DOZUKURI', '足を動かさず、重心と呼吸を整える。'],
-  exit: ['退場', 'TAIJO', '両足を閉じてから、射位を離れる。'],
+  exit: ['退場', 'TAIJO', '弓倒しの後、足を閉じて静かに退く。'],
   breathe: ['弓構え', 'YUGAMAE', '環が重なったら押して、上へ。'],
   uchi: ['打起し', 'UCHIOKOSHI', '両拳を静かに上げる。'],
   hiki: ['引分け', 'HIKIWAKE', '左右に開きながら口割りへ。'],
@@ -2777,7 +2787,7 @@ function renderHUD() {
   const first = state === 'hiki' && stateAge < TEMPO.daisan,
     second = state === 'prep' && stateAge >= TEMPO.prep / 2;
   const move = state === 'process' && lineMotion(match, clock, session.activeId);
-  const opening = move?.phase === 'enter' && move.progress >= SET_FEET;
+  const opening = move?.phase === 'enter' && move.step > 0;
   const mewari=state==='hiki' && activePerson().style==='shamen' && atMewari(stateAge);
   const info = mewari ? ['目割り','MEWARI','目の高さを通って口割りへ。'] : first
     ? activePerson().style === 'shamen'
@@ -2785,7 +2795,7 @@ function renderHUD() {
       : ['大三', 'DAISAN', '弓手を的へ、馬手肘を張る。']
     : second
       ? ['弓構え', 'YUGAMAE', '取り懸け、手の内を整えて物見を定める。']
-      : PHASE_INFO[opening ? 'feet' : move?.phase || state] || PHASE_INFO.prep;
+      : PHASE_INFO[opening ? 'feet' : move?.approach ? 'salute' : move?.phase || state] || PHASE_INFO.prep;
   const index = opening ? 0 :
     state === 'prep'
       ? second ? 2 : 1
@@ -3494,7 +3504,7 @@ function startMatch(phase, goal, extra = {}) {
   )
     openOrder(() => {
       state = 'process';
-      turnClock = LINE_TIME;
+      turnClock = ENTRY_TIME;
     });
   updateSpectatorVisibility();
 }

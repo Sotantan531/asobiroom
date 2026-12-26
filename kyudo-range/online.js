@@ -295,8 +295,13 @@ export function createOnline({ config, roster, profile, world, onOpen, onClose }
       const arrived = since >= last.shot.contactTime;
       draw = { ...last.verdict, last, phase: arrived ? 'aftermath' : 'flight', age: arrived ? since - last.shot.contactTime : since };
     } else draw = sampleDraw(turn, cfg, now);
-    if (draw.phase === 'prep' && draw.age < 0.72 && entersOnline(room, turn))
-      draw.opening = draw.age / 0.72;
+    if (draw.phase === 'prep' && entersOnline(room, turn)) {
+      // The server's preparation clock is fixed. Complete ashibumi with
+      // the bow still lowered, then use the remaining time for nocking.
+      const feet = 0.72;
+      if (draw.age < feet) draw.opening = draw.age / feet;
+      draw.formAge = Math.max(0, draw.age - feet) * TEMPO.prep / (TEMPO.prep - feet);
+    }
     if (draw.charge >= 99.5 && previousFrame?.charge < 99.5 && !last) world().audio.full();
     previousFrame = draw;
     desk.draw(room, turn, draw, now, net.ready, sending, !held && !last && !sending && ownTurn?.began != null);
