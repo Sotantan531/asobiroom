@@ -1,3 +1,24 @@
+import { abilities, totals } from './engine/growth.js';
+function talentBoard(s) {
+  if (!s.talents) return '';
+  return (
+    '<h3>リールで育った能力 ・ ' +
+    s.growthTurns +
+    '回の合計</h3><div class="statgrid sixTotals">' +
+    abilities.map((k, i) => '<div>' + k + '<b>' + totals(s)[i] + '</b></div>').join('') +
+    '</div>'
+  );
+}
+function growthLine(h) {
+  if (!h.gains) return '';
+  return (
+    '<small class="growth-line">' +
+    (h.fever ? 'FEVER ×' + h.fever + '　' : '') +
+    h.gains.map((n, i) => abilities[i] + ' +' + n).join('　') +
+    (h.savings ? '　貯蓄 +' + h.savings + '万円' : '') +
+    '</small>'
+  );
+}
 import { companion } from './moments.js';
 import { PEOPLE, SKILLS, TITLES, ACHIEVEMENTS, JOBS, ENDINGS, MODES, finish, RANKS } from './engine/index.js';
 import { seals, freezes, sprite, personIndex, homeTile, costume } from './direction.js';
@@ -16,7 +37,8 @@ export function timeline(s) {
     })
     .join('');
   return (
-    '<h3>ステータス</h3><div class="statgrid">' +
+    talentBoard(s) +
+    '<h3>出来事で変化したステータス</h3><div class="statgrid">' +
     Object.entries(s.stats)
       .map(([k, v]) => '<div>' + k + '<b>' + (['年収', '資産'].includes(k) ? yen(v) : v) + '</b></div>')
       .join('') +
@@ -36,7 +58,9 @@ export function timeline(s) {
           safe([h.choice, h.revival, h.promotion, h.job, h.skill].filter(Boolean).join(' ・ ')) +
           '</small>' +
           safe(h.text) +
+          growthLine(h) +
           '<small>' +
+          '出来事　' +
           safe(deltas(h).join('　')) +
           '</small></div>',
       )
@@ -132,7 +156,6 @@ export function preferences(el, settings, change) {
     ['quality', '画質', ['自動', '軽量', '標準', '高画質', '最高画質']],
     ['bgm', 'BGM', 'volume'],
     ['se', '効果音', 'volume'],
-    ['voice', 'ボイス', 'volume'],
     ['mute', 'ミュート'],
     ['fast', '高速モード'],
     ['skip', '演出を省略'],
@@ -166,7 +189,7 @@ export function preferences(el, settings, change) {
   }
   el.insertAdjacentHTML(
     'beforeend',
-    '<small>ボイスは端末内の日本語読み上げに対応した環境で再生します。音量は共通設定の影響も受けます。低刺激モードでは演出を抑えます。</small><button id="home">保存してタイトルへ</button>',
+    '<small>音量は共通設定の影響も受けます。低刺激モードでは演出を抑えます。</small><button id="home">保存してタイトルへ</button>',
   );
 }
 export function result(el, s, r) {
@@ -205,7 +228,9 @@ export function result(el, s, r) {
     yen(t.資産) +
     '</b></div></div><nav><button data-panel="share">画像で共有</button><button data-panel="status">人生年表</button><button data-panel="book">図鑑</button></nav><button id="retry" class="ruby">もう一度遊ぶ</button><p>' +
     safe(r.epilogue) +
-    '</p><dl>' +
+    '</p>' +
+    talentBoard(s) +
+    '<dl>' +
     Object.entries(profile)
       .map(([k, v]) => '<dt>' + k + '</dt><dd>' + safe(v) + '</dd>')
       .join('') +

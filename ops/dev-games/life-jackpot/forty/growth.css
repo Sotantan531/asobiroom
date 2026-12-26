@@ -1,0 +1,419 @@
+/* The six windows share one frame. Color marks ability, metallic trim marks gain. */
+#bank {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template: repeat(2, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr));
+  gap: 3px;
+  padding: 2px;
+  background: #030713;
+  touch-action: none;
+  container-type: size;
+}
+#bank .ability * {
+  pointer-events: none;
+}
+.ability {
+  display: grid;
+  grid-template-rows: 30% 70%;
+  min-width: 0;
+  position: relative;
+  isolation: isolate;
+  padding: 0;
+  background:
+    linear-gradient(#294067, #0f172b) padding-box,
+    var(--steel) border-box;
+  border: 1px solid transparent;
+  border-radius: 1.9cqw;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px #080817;
+  touch-action: none;
+  color: white;
+  transition: none;
+}
+.ability:active:not(:disabled) {
+  transform: none;
+}
+.ability:focus-visible {
+  outline-offset: -3px;
+}
+.ability .badge {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  min-height: 0;
+  gap: 0.4cqw;
+  padding: 0 1.1cqw 0 0.4cqw;
+  font-size: min(3.65cqw, 8.1cqh);
+  line-height: 1;
+  white-space: nowrap;
+  background: linear-gradient(115deg, var(--edge), #06132aea 79%), var(--ink);
+  box-shadow:
+    inset 0 -1px 0 #e6e9ff91,
+    inset 0 2px 2px #ffffff40;
+  text-shadow: 0 1px 3px #000;
+  position: relative;
+  z-index: 2;
+}
+.badge canvas {
+  width: 6cqw;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 1px 1px #000);
+}
+.badge b {
+  font:
+    bold min(4.3cqw, 10.5cqh)/1 Arial,
+    sans-serif;
+  color: #ffedab;
+  margin-left: auto;
+}
+.ability .glass {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(#4e5871, #cbd2e2 13%, #fff 34%, #fffdf2 59%, #cdd5df 83%, #6b748e 96%, #2e3650);
+  box-shadow: inset 0 0 1.6cqw #1b263b89;
+}
+.glass > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.glass:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(#0d132683, transparent 18%, #fff5 26%, #fff0 37%, transparent 79%, #151733a6),
+    linear-gradient(100deg, #19244435, transparent 16% 87%, #14244047);
+}
+.glass:before,
+.glass i {
+  content: '';
+  position: absolute;
+  top: 37%;
+  left: 0;
+  z-index: 1;
+  width: 2.55cqw;
+  height: 27%;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+  background: linear-gradient(#fff9a7, var(--ink) 35%, var(--edge) 55%, #ffd292);
+}
+.glass i {
+  left: auto;
+  right: 0;
+  transform: scaleX(-1);
+}
+.ability.focus .badge {
+  background: linear-gradient(110deg, var(--edge), var(--ink) 64%, var(--edge));
+}
+.ability.rolling {
+  border-color: var(--ink);
+  box-shadow: 0 0 1.6cqw var(--ink);
+}
+.ability.rolling .glass {
+  background: linear-gradient(#404965, #bbd1e5, #fff, #bbd1e5, #333f5c);
+}
+.ability[data-prize='gold'] .glass,
+.ability[data-prize='gem'] .glass {
+  background: radial-gradient(ellipse, #fffde8, #fff5a1 51%, #edb34b 78%, #7a3718 100%);
+}
+.ability[data-prize='gem'] .glass {
+  background: linear-gradient(115deg, #ff7e97, #ffe690, #eaffaa, #a2ffff, #e4bcff, #ff8185);
+}
+.ability:is([data-prize='gold'], [data-prize='gem']) {
+  border-color: #ffde75;
+  box-shadow: 0 0 2cqw #ffc138;
+}
+.ability .flare {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  opacity: 0;
+  background: linear-gradient(110deg, #fff0 31%, #fffb 46%, #fff0 64%);
+  transform: translateX(-105%);
+}
+.ability:not([data-prize='']) .flare {
+  animation: shineRoll 0.49s ease-out;
+}
+.ability:is([data-prize='gold'], [data-prize='gem']) .flare {
+  animation-duration: 0.68s;
+}
+.ability:not([data-prize='']) .badge b {
+  animation: tally 0.42s;
+}
+.ability[data-prize='gem'] .glass:after {
+  animation: prism 0.7s ease-out;
+}
+#bank.cascade .ability {
+  animation: punchRoll 0.34s both;
+}
+#bank.cascade .ability:nth-child(3n + 2) {
+  animation-delay: 0.05s;
+}
+#bank.cascade .ability:nth-child(3n) {
+  animation-delay: 0.1s;
+}
+@keyframes tally {
+  40% {
+    transform: scale(1.35);
+    color: white;
+  }
+}
+@keyframes punchRoll {
+  35% {
+    transform: scale(0.96);
+  }
+  62% {
+    transform: scale(1.025);
+  }
+}
+@keyframes shineRoll {
+  0% {
+    opacity: 0.3;
+  }
+  28% {
+    opacity: 0.77;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(110%);
+  }
+}
+@keyframes prism {
+  25% {
+    box-shadow: inset 0 0 2cqw 1cqw #fff3a1;
+  }
+}
+#fever {
+  display: flex;
+  gap: 0.42cqw;
+  align-items: center;
+  pointer-events: none;
+}
+#fever i {
+  display: grid;
+  place-items: center;
+  font:
+    italic 900 3.15cqw/1 Arial,
+    sans-serif;
+  width: 4.2cqw;
+  height: 4.3cqw;
+  border-radius: 0.65cqw;
+  background: linear-gradient(#070c19, #243358);
+  border: 1px solid #38486a;
+  color: #7087aa;
+}
+#fever i.on {
+  color: #fdf4ce;
+  background: linear-gradient(#fb9144, #c92617 49%, #871324 54%, #e34a1b);
+  border-color: #ffca74;
+  text-shadow: 0 1px 1px #8a3300;
+}
+#fever.lit i {
+  box-shadow: 0 0 1.6cqw #ffb518;
+  animation: tally 0.51s;
+}
+#meter #stat {
+  font-size: 2.96cqw;
+}
+#meter #mode {
+  font-size: 2.95cqw;
+}
+#machine[data-phase='spin'] #cue {
+  color: #a5efff;
+}
+#machine[data-phase='collect'] #cue {
+  font-size: 4cqw;
+  font-weight: 900;
+}
+#machine[data-phase='collect'] #caption b {
+  animation: tally 0.38s;
+}
+#machine[data-phase='spin'] #bank .ability:not(.rolling) .glass {
+  box-shadow: inset 0 0 1.6cqw var(--ink);
+}
+#machine #bank[hidden] + #shutters {
+  display: block;
+}
+#drums[hidden] {
+  display: none !important;
+}
+.still .ability,
+.still .ability b,
+.dim .flare,
+.dim #fever i,
+.calm #machine #bank *,
+.calm #machine #fever i,
+.still #machine #bank .ability,
+.still #machine #bank .badge b,
+.still #machine[data-phase='collect'] #caption b {
+  animation: none !important;
+}
+@media (orientation: landscape) and (max-height: 550px) and (min-aspect-ratio: 13/10) {
+  #machine {
+    grid-template-rows: 15% 36% 17% 17% 15%;
+  }
+  #lcd {
+    grid-area: 2/2/4 !important;
+  }
+  #bank .badge {
+    font-size: min(3.7cqw, 9cqh);
+  }
+  #bank .badge canvas {
+    width: 5cqw;
+  }
+  #fever i {
+    height: 4.3cqw;
+  }
+}
+.sixTotals {
+  grid-template-columns: repeat(3, 1fr);
+}
+.sixTotals div {
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 0.35em 0.5em;
+  background: #15284a;
+  border-radius: 5px;
+}
+.sixTotals b {
+  color: #ffdf8e;
+}
+.record .growth-line {
+  color: #9fdcec;
+}
+
+#fever.scanning i.on {
+  animation: lightCell 0.19s backwards;
+  animation-delay: calc(var(--lamp-delay) * var(--n));
+}
+#fever i:nth-child(1) {
+  --n: 0;
+}
+#fever i:nth-child(2) {
+  --n: 1;
+}
+#fever i:nth-child(3) {
+  --n: 2;
+}
+#fever i:nth-child(4) {
+  --n: 3;
+}
+#fever i:nth-child(5) {
+  --n: 4;
+}
+@keyframes lightCell {
+  0% {
+    opacity: 0.35;
+    transform: translateY(-14%);
+  }
+  65% {
+    transform: scale(1.2);
+  }
+}
+#caption .growth-number {
+  font: italic 900 7.8cqw/1.22 var(--serif);
+  text-shadow:
+    0 2px 1px #681503,
+    0 0 2.6cqw #e95800;
+  color: #fff0ae;
+}
+#caption .growth-number span {
+  display: inline-block;
+  min-width: 1.15em;
+  font:
+    bold italic 1.4em/1 Georgia,
+    serif;
+  vertical-align: -0.04em;
+}
+#machine[data-phase='collect'] #caption {
+  background: linear-gradient(transparent, #060b21c7 36%, #020b1ff2);
+}
+#machine[data-phase='collect'] #streak {
+  visibility: hidden;
+}
+#machine[data-phase='collect'] #bank.cascade .ability[data-prize='gem'] .flare {
+  animation: shineRoll 0.52s 0.09s;
+}
+.dim #machine #bank .ability .flare,
+.dim #machine #bank .ability .glass:after,
+.dim #machine #fever i,
+.still #machine #fever i,
+.calm #machine #bank .ability .flare,
+.calm #machine #bank .ability .glass:after {
+  animation: none !important;
+}
+#meter {
+  gap: 1cqw;
+}
+#meter #stat,
+#meter #mode {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Charge light converges around the same physical control on every layout. */
+#machine[data-charge] #action:after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: -5%;
+  border-radius: inherit;
+  border: 0.52cqw solid var(--rim);
+  box-shadow:
+    0 0 2cqw var(--rim),
+    inset 0 0 1cqw var(--rim);
+  animation: chargeRing 0.63s ease-in infinite;
+}
+@keyframes chargeRing {
+  0% {
+    opacity: 0;
+    transform: scale(1.48, 1.26);
+  }
+  60% {
+    opacity: 0.82;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.9, 0.84);
+  }
+}
+#machine[data-charge='6'] #action:after {
+  animation-timing-function: ease-out;
+  animation-direction: reverse;
+}
+#machine[data-charge] .power .lit {
+  animation: chargeStep 0.22s ease-out;
+}
+@keyframes chargeStep {
+  from {
+    transform: scale(0.38);
+  }
+  65% {
+    transform: scale(1.12);
+  }
+}
+#bank .last-roll .glass:after {
+  box-shadow: inset 0 0 2cqw 1cqw #ffc34b;
+  background: repeating-conic-gradient(from 16deg, transparent 0 13deg, #ffe285ad 14deg 15deg, transparent 16deg 20deg);
+  mask-image: radial-gradient(ellipse, transparent 40%, black 87%);
+  animation: focusWheel 0.56s ease-in-out alternate infinite;
+}
+@keyframes focusWheel {
+  from {
+    transform: scale(1.18);
+  }
+  to {
+    transform: scale(0.95);
+  }
+}
+:is(.calm, .still, .dim) #machine[data-charge] #action:after,
+:is(.calm, .still, .dim) #machine[data-charge] .power .lit,
+:is(.calm, .still, .dim) #bank .last-roll .glass:after {
+  animation: none;
+}

@@ -65,6 +65,7 @@ const r = {
   openings: {},
   setbacks: {},
   totalDraws: 0,
+  abilityRolls: { fever: 0, faces: zero(Array.from({ length: 20 }, (_, i) => i + 1)), focus: zero([0, 1, 2, 3, 4, 5]) },
   rewrite: 0,
   comeback: 0,
   lateDream: 0,
@@ -113,6 +114,17 @@ function run(seed, intervene = 0, strict = false) {
     if (!strict) continue;
     const h = s.history.at(-1);
     assert.equal(h.age, AGES[prev.history.length]);
+    assert.equal(h.gains.length, 6);
+    assert.equal(s.growthTurns, s.history.length);
+    assert.equal(!!h.fever, h.letters === '11111');
+    if (h.fever) r.abilityRolls.fever++;
+    assert(h.focus >= 0 && h.focus < 6);
+    add(r.abilityRolls.focus, h.focus);
+    h.gains.forEach((v, i) => {
+      assert(Number.isInteger(v) && v >= 1 && v <= 20);
+      assert.equal(s.talents[i], (prev.talents?.[i] ?? 0) + v);
+      add(r.abilityRolls.faces, v);
+    });
     assert.equal(h.stage, p.stage);
     assert(prev.history.length + 1 === s.history.length);
     if (h.level >= 4 || h.revival || h.freeze || h.promotion) assert(h.success);

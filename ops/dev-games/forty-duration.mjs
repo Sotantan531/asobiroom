@@ -1,11 +1,12 @@
+import { pace, stopsAt, suspense } from './life-jackpot/forty/pace.js';
 // Nominal timeline in ms at 1x. Excludes download/decode, CPU delays and manual input.
 // Selects the same milestones, flashes and stop delays as main.js and cinema.js.
 export function spinTime(s, p, visual) {
   const { h, cue, fin, cut, seal, m, bonus } = visual,
     f = h.freeze;
-  let t = 3700 + 260;
-  if (p.choices.length) t += 3100 + 1060;
-  else if (p.timing || h.age === 0) t += 1060;
+  let t = pace.read + 260;
+  if (p.choices.length) t += pace.choice + pace.ready;
+  else if (p.timing || h.age === 0) t += pace.ready;
   if (f) {
     if (f < 4) t += 900;
     else if (f < 7) t += 2890;
@@ -31,11 +32,20 @@ export function spinTime(s, p, visual) {
     if (cue.includes('count')) t += 990;
     if (['delay', 'night', 'pulse'].some((k) => cue.includes(k))) t += 480;
   }
-  if (f < 7) t += (cue.length ? 718 : 246) + (cue.includes('brake') ? 650 : 0) + (fin[1] === 'all' ? 0 : 2240);
+  if (f < 7)
+    t +=
+      (cue.length ? 718 : 246) +
+      (cue.includes('brake') ? 650 : 0) +
+      (fin[1] === 'all'
+        ? 0
+        : pace.spin +
+          stopsAt.at(-1) +
+          suspense(Math.max(...h.gains)) +
+          (Math.max(...h.gains) >= 15 ? pace.jackpot : pace.hit));
   if (h.revival) t += 4490 + (cut === 13 ? 1000 : 0);
   if (h.memory >= 0 && h.quote && cut >= 24) t += 1030;
-  if (cut >= 24 || (!h.revival && h.level >= 2 && seal < 0)) t += 1400;
-  if (seal >= 0) t += 2710 + ([5, 6].includes(seal) ? 1550 : 0);
+  if (cut >= 24 || (!h.revival && h.level >= 2 && seal < 0)) t += pace.cut;
+  if (seal >= 0) t += 3070 + ([5, 6].includes(seal) ? pace.impact : 0);
   if (h.promotion) t += 1675;
   if (m >= 0) t += h.phase === '突入' ? 1330 : 870;
   if (bonus) t += 1950;
@@ -44,7 +54,7 @@ export function spinTime(s, p, visual) {
 export function movieTime(s) {
   return (
     4450 +
-    1400 *
+    pace.memory *
       s.history.filter((h) => [0, 5, 15, 22, 39].includes(h.age) || (h.age >= 26 && (h.revival || h.choice))).length
   );
 }

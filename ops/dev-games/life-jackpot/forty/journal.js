@@ -38,7 +38,6 @@ export function journal(test, warn) {
       quality: 0,
       bgm: 0.73,
       se: 0.8,
-      voice: 0.68,
       mute: false,
       calm: matchMedia('(prefers-reduced-motion:reduce)').matches,
       still: false,
@@ -46,6 +45,7 @@ export function journal(test, warn) {
     },
     decode(read('settings'), {}),
   );
+  delete settings.voice; // Ignore obsolete preferences from earlier saves.
   function write(k, s) {
     if (test) return;
     try {

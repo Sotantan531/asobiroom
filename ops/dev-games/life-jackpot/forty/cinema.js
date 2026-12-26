@@ -1,3 +1,4 @@
+import { pace } from './pace.js';
 import { routes, trophies } from './moments.js';
 import { shots, freezes, seals, colors, sprite, ageTile, background, grades } from './direction.js';
 import { PEOPLE, MODES, RANKS } from './engine/index.js';
@@ -11,7 +12,7 @@ export const deltas = (h) =>
     .sort((a, b) => b[1] - a[1])
     .map(([k, v]) => k + (v > 0 ? ' +' : ' ') + v.toLocaleString() + money(k));
 const cancel = Symbol('interrupted');
-export function cinema({ audio, reels, clock, settings, speed, setCue }) {
+export function cinema({ audio, reels, clock, settings, speed, setCue, impact }) {
   const panel = $('show'),
     cab = $('machine'),
     canvas = $('fx'),
@@ -27,6 +28,7 @@ export function cinema({ audio, reels, clock, settings, speed, setCue }) {
   const now = clock.performance.now;
   const scale = () => (settings.fast ? 0.38 : 1) / speed();
   function clear() {
+    if (cab.dataset.impact) impact(null);
     panel.hidden = true;
     panel.replaceChildren();
     cab.removeAttribute('data-omen');
@@ -41,23 +43,31 @@ export function cinema({ audio, reels, clock, settings, speed, setCue }) {
     stop = null;
     clear();
   }
-  function spark(style = 'ring', color = '#ffd883', time = 1130) {
+  function spark(style = 'ring', color = '#ffd883', time = 1130, origin) {
     if (settings.calm) return;
     clock.cancelAnimationFrame(anim);
     const start = now(),
       w = (canvas.width = Math.min(950, canvas.clientWidth * 1.5)),
       h = (canvas.height = Math.round((canvas.clientHeight * w) / canvas.clientWidth) || 1);
+    let cx = w * 0.5,
+      cy = h * 0.4;
+    if (origin) {
+      const here = origin.getBoundingClientRect(),
+        frame = canvas.getBoundingClientRect();
+      cx = (w * (here.left + here.width / 2 - frame.left)) / frame.width;
+      cy = (h * (here.top + here.height / 2 - frame.top)) / frame.height;
+    }
     function tick() {
       const t = Math.max(0, (now() - start) / (scale() * time));
       ctx.clearRect(0, 0, w, h);
       if (t >= 1) return;
-      ctx.globalAlpha = 0.9 * (1 - t * t);
+      ctx.globalAlpha = (settings.dim ? 0.3 : 0.9) * (1 - t * t);
       ctx.fillStyle = color;
       ctx.strokeStyle = color;
       if (style === 'ring') {
         ctx.lineWidth = (1 - t) * w * 0.024;
         ctx.beginPath();
-        ctx.arc(w * 0.5, h * 0.4, w * (0.14 + Math.sqrt(t) * 0.66), 0, Math.PI * 2);
+        ctx.arc(cx, cy, w * (0.14 + Math.sqrt(t) * 0.66), 0, Math.PI * 2);
         ctx.stroke();
       }
       for (let i = settings.quality === 1 ? 29 : pool.length - 1; i >= 0; i--) {
@@ -65,8 +75,8 @@ export function cinema({ audio, reels, clock, settings, speed, setCue }) {
           d = w * (0.06 + (1 - (1 - t) ** 2) * p.speed * 0.88),
           a = p.angle;
         const foil = style === 'foil',
-          x = foil ? ((i * 0.377) % 1) * w : w * 0.5 + Math.cos(a) * d,
-          y = foil ? h * (((i * 0.21) % 1) - 0.7 + t * 1.38 * p.speed) : h * 0.4 + Math.sin(a) * d + 0.18 * h * t * t;
+          x = foil ? ((i * 0.377) % 1) * w : cx + Math.cos(a) * d,
+          y = foil ? h * (((i * 0.21) % 1) - 0.7 + t * 1.38 * p.speed) : cy + Math.sin(a) * d + 0.18 * h * t * t;
         ctx.save();
         ctx.translate(x, y);
         ctx.rotate(a + t * 5);
@@ -126,7 +136,6 @@ export function cinema({ audio, reels, clock, settings, speed, setCue }) {
     async function cut(i, ms = 1300, quote = '') {
       const [name, line, se] = shots[i];
       audio.se(se);
-      audio.voice(quote || line);
       spark(i % 2 ? 'ring' : 'shard', colors[1 + (i % 4)]);
       await screen(
         ms,
@@ -171,7 +180,7 @@ export function cinema({ audio, reels, clock, settings, speed, setCue }) {
         }
       });
   }
-  function start(s, p, done) {
+  function start(s, p, done, numeric = false) {
     const { h, cue, grade } = p,
       flags = cue.slice(2),
       has = (v) => flags.includes(v);
@@ -254,7 +263,6 @@ export function cinema({ audio, reels, clock, settings, speed, setCue }) {
           else if (cue.length) audio.music('hint');
         }
         if (has('comet') || has('ring')) spark('ring', p.light);
-        if (has('talk')) audio.voice(h.quote || '風が変わった。');
         if (has('count')) for (let i = 3; i; i--) await screen(330, '<b>' + i + '</b>', '#0211357d');
         panel.hidden = true;
         if (has('delay') || has('night') || has('pulse')) await wait(480);
@@ -262,15 +270,17 @@ export function cinema({ audio, reels, clock, settings, speed, setCue }) {
       if (h.freeze < 7) {
         const order = has('right') ? [2, 1, 0] : has('middle') ? [1, 0, 2] : [0, 1, 2];
         for (const i of order) {
-          reels.spin(i, has('back') ? -1 : 1);
+          if (!numeric) reels.spin(i, has('back') ? -1 : 1);
           await wait(cue.length ? 86 : 32);
         }
         if (has('brake')) {
           await wait(360);
-          for (let i of order) reels.spin(i, 0);
+          if (numeric) numeric.hold(true);
+          else for (let i of order) reels.spin(i, 0);
           audio.se('metal');
           await wait(290);
-          for (let i of order) reels.spin(i);
+          if (numeric) numeric.hold(false);
+          else for (let i of order) reels.spin(i);
         }
         if (!has('quiet')) audio.reels(7);
         await wait(cue.length ? 460 : 150);
@@ -307,7 +317,7 @@ export function cinema({ audio, reels, clock, settings, speed, setCue }) {
         if (past) await memory(past, 1030);
       }
       if (force.cut != null || i >= 24 || (!h.revival && h.level >= 2 && seal < 0))
-        await cut(i, 1400, i >= 24 ? h.quote : '');
+        await cut(i, pace.cut, i >= 24 ? h.quote : '');
       if (seal >= 0 && h.success) {
         const [, effect, sound, pose] = fin;
         cab.dataset.seal = effect;
@@ -315,15 +325,17 @@ export function cinema({ audio, reels, clock, settings, speed, setCue }) {
         if ([3, 4].includes(seal)) p.symbols.forEach((v, i) => reels.stop(i, v, true));
         if ([5, 6].includes(seal)) {
           audio.se('heart');
-          await screen(1550, '<div class="halo"></div><button class="go ruby">PUSH</button>', '#0b1433ac', (el) => {
-            el.querySelector('button').onclick = () => {
-              audio.se('push');
-              spark();
-              el.querySelector('button').hidden = true;
-            };
+          impact(() => {
+            if (!cab.dataset.impact) return;
+            impact(null);
+            audio.se('unleash');
+            spark();
+            panel.innerHTML = '<div class="halo"></div><b class="metal">解放！</b>';
           });
+          await screen(pace.impact, '<div class="halo"></div><b class="metal">押せ！</b>', '#0b1433ac');
+          impact(null);
         }
-        await cut(pose, 1260);
+        await cut(pose, 1620);
         audio.se(sound);
         spark([0, 8, 11, 14].includes(seal) ? 'foil' : 'ring', p.light, 1600);
         await screen(
@@ -431,7 +443,7 @@ export function cinema({ audio, reels, clock, settings, speed, setCue }) {
       const list = s.history.filter(
         (h) => [0, 5, 15, 22, 39].includes(h.age) || (h.age >= 26 && (h.revival || h.choice)),
       );
-      for (const h of list) await memory(h, 1400);
+      for (const h of list) await memory(h, pace.memory);
       await cut(20, 1850, 'ここまで歩いてくれて、ありがとう。');
       const n = RANKS.indexOf(r.rank);
       cab.dataset.rank = trophies[n];

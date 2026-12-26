@@ -5,14 +5,11 @@ import { score, musicList } from './score.js';
 export { soundList, musicList };
 
 const clamp = (v) => (Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0);
-const localVoice = () =>
-  globalThis.speechSynthesis?.getVoices().find((v) => v.localService && /^ja(?:[-_]|$)/i.test(v.lang));
-
 // One context and one transport per cabinet. The 145 ms scheduling window
 // lives on the audio clock. Paused or backgrounded tabs never replay a queue.
 export function createAudio(room) {
   const clock = room?.clock ?? globalThis;
-  const prefs = { bgm: 0.73, se: 0.8, voice: 0.68, mute: false };
+  const prefs = { bgm: 0.73, se: 0.8, mute: false };
   const recent = new Map();
   const phrases = new Map();
   let ac,
@@ -25,8 +22,7 @@ export function createAudio(room) {
   let paused = false,
     broken = false,
     disposed = false,
-    wheelMask = 0,
-    reading = null;
+    wheelMask = 0;
   const held = () => paused || clock.paused || document.hidden || disposed;
   function audible(bus) {
     const global = room?.levels;
@@ -97,40 +93,10 @@ export function createAudio(room) {
   function scene(row) {
     if (row) se(storySound(row));
   }
-  function stopVoice() {
-    if (reading) {
-      reading = null;
-      globalThis.speechSynthesis?.cancel();
-    }
-  }
-  // Optional device accessibility readout. Never send the script to a remote
-  // speech service, and never queue another line behind a previous scene.
-  function voice(text) {
-    stopVoice();
-    if (!text || !audible('voice')) return;
-    try {
-      const v = localVoice();
-      if (!v) return;
-      const line = new SpeechSynthesisUtterance(text);
-      line.voice = v;
-      line.lang = 'ja-JP';
-      line.rate = 1.08;
-      const levels = room?.levels;
-      line.volume = prefs.voice * ((levels?.master ?? 100) / 100) * ((levels?.effects ?? 100) / 100);
-      reading = line;
-      line.onend = line.onerror = () => {
-        if (reading === line) reading = null;
-      };
-      speechSynthesis.speak(line);
-    } catch {
-      reading = null;
-    }
-  }
   function mix() {
     if (!desk) return;
     desk.music.volume(prefs.mute ? 0 : prefs.bgm);
     desk.fx.volume(prefs.mute ? 0 : prefs.se);
-    if (!audible('voice')) stopVoice();
     if (!held()) {
       if (!audible('se')) desk.fx.stop();
       else if (wheelMask) reels(wheelMask);
@@ -139,7 +105,7 @@ export function createAudio(room) {
     sync();
   }
   function set(values = {}) {
-    for (const k of ['bgm', 'se', 'voice']) {
+    for (const k of ['bgm', 'se']) {
       if (Number.isFinite(values[k])) prefs[k] = clamp(values[k]);
     }
     if (values.mute !== undefined) prefs.mute = !!values.mute;
@@ -149,7 +115,6 @@ export function createAudio(room) {
     music('');
     desk?.fx.stop();
     wheelMask = 0;
-    stopVoice();
     recent.clear();
   }
   function stateChange() {
@@ -159,7 +124,6 @@ export function createAudio(room) {
   function visibility() {
     if (held()) {
       disarm();
-      stopVoice();
       if (ac?.state === 'running') ac.suspend().catch(() => {});
     } else if (ac && ac.state !== 'closed') {
       if (ac.state !== 'running') ac.resume().catch(() => {});
@@ -210,5 +174,5 @@ export function createAudio(room) {
     ac?.close?.().catch(() => {});
     ac = desk = null;
   }
-  return { unlock, music, se, set, voice, pause, resume, silence, reels, scene, close };
+  return { unlock, music, se, set, pause, resume, silence, reels, scene, close };
 }

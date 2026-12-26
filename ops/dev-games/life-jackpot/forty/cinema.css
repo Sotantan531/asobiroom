@@ -265,10 +265,11 @@
   filter: sepia(0.7) hue-rotate(-25deg);
 }
 #machine[data-omen~='dark'] #drums,
+#machine[data-omen~='dark'] #bank,
 #machine[data-omen~='night'] .plate {
   filter: brightness(0.24);
 }
-#machine[data-omen~='side'] .stop:nth-child(2),
+#machine[data-omen~='side'] #action,
 #machine[data-omen~='logo'] .marquee {
   filter: drop-shadow(0 0 3cqw white);
 }
@@ -332,7 +333,7 @@
 #machine[data-seal='rainbow'] .rail:before {
   background: linear-gradient(#d1293b, #ff9b43, #ffcf42, #6eeb63, #1acbd6, #907cff, #f68efa);
 }
-#machine[data-seal='lever'] #lever i {
+#machine[data-seal='lever'] #action span {
   background: var(--gold);
 }
 #machine[data-seal='inverse'] #lcd {

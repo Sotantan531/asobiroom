@@ -19,17 +19,17 @@ try {
   await p.goto(url + life);
   const cdp = await p.context().newCDPSession(p);
   await p.click('#begin');
-  await p.click('#lever');
+  await p.click('#action');
   await p.click('#skip');
   const other = await p.context().newPage();
   await other.goto(url + life);
   await other.click('#resume');
   await other.waitForTimeout(450);
-  await other.click('#lever');
+  await other.click('#action');
   const snap = () => p.evaluate((k) => JSON.parse(localStorage.getItem(k + 'run')), k);
   assert.equal((await snap()).history.length, 2);
   await p.bringToFront();
-  await p.click('#lever');
+  await p.click('#action');
   await p.waitForSelector('#title');
   assert.equal((await snap()).history.length, 2);
   await other.close();
@@ -54,7 +54,7 @@ try {
         window.bump();
         const option = document.querySelector('#options button');
         if (option) option.click();
-        press('lever');
+        press('action');
       }
       if (!document.querySelector('#ending:not([hidden])')) throw Error('Did not reach 40');
     }, i);

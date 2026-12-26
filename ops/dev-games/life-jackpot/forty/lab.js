@@ -91,6 +91,7 @@ function mount(
       <label>速度<select id="lab-speed"></select></label></div>
     <div class="lab-pane" data-page="draw">
       <div class="lab-grid">
+        <button class="lab-wide" id="lab-six">6能力のFEVERを試す（手動停止）</button>
         <label class="lab-wide">人生イベント<select id="lab-event"></select></label>
         <div class="lab-hint lab-wide" id="lab-condition"></div>
         <label>フリーズ<select id="lab-freeze"></select></label>
@@ -270,6 +271,14 @@ function mount(
     endingHint();
     refresh();
   }
+  el('six').onclick = () => {
+    if (lab.busy()) return;
+    reset();
+    choose('seed', 147);
+    choose('age', 0);
+    refresh();
+    start(false, true);
+  };
   function endingHint() {
     el('final-hint').textContent = ENDINGS[el('ending').selectedIndex].hint;
   }
@@ -476,7 +485,7 @@ function mount(
     hide();
   };
   trigger.onclick = show;
-  async function start(ending) {
+  async function start(ending, manual = false) {
     if (lab.busy()) return;
     const useFinal = ending || +value('age') === 40;
     const current = ending ? previewEnding(value('ending'), seed()) : state;
@@ -498,7 +507,7 @@ function mount(
     lab.audio.unlock();
     lab.speed(speed);
     if (useFinal) await lab.result(base, ending ? value('rank') || undefined : undefined);
-    else await lab.start(base, options);
+    else await lab.start(base, options, manual);
   }
   el('run').onclick = () => start(false);
   el('result').onclick = () => start(true);

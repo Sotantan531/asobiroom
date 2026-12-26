@@ -168,7 +168,7 @@ const finishers = `七光の聖域 rainbow premium 23
 三つの星 stars spark 22
 最後の一押し push push 17
 震える鼓動 pulse heart 9
-太陽のレバー lever leverGold 12
+太陽の一撃 lever leverGold 12
 祝福の金箔 foil cheer 11
 覚醒の瞬間 flame fire 19
 案内人との約束 guide unlock 21

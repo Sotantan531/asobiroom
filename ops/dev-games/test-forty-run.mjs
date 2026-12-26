@@ -12,9 +12,9 @@ const browser = await chromium.launch({
 });
 const root = 'asobiroom.life-jackpot.forty.v1.',
   dir = process.env.SNAP_DIR;
+if (dir) await mkdir(dir, { recursive: true });
 const file = async (p, name) => {
   if (dir) {
-    await mkdir(dir, { recursive: true });
     await p.screenshot({ path: dir + '/' + name + '.png' });
   }
 };
@@ -51,7 +51,7 @@ async function walk(seed, skip, fast, manual = false) {
   const checkpoint = () => p.evaluate((k) => JSON.parse(localStorage.getItem(k)), root + 'run');
   if (manual) {
     await p.evaluate(() => {
-      for (let j = 0; j < 18; j++) document.getElementById('lever').click();
+      for (let j = 0; j < 18; j++) document.getElementById('action').click();
     });
     let row = await checkpoint();
     assert.equal(row.history.length, 1);
@@ -75,7 +75,7 @@ async function walk(seed, skip, fast, manual = false) {
   await p.tap('#auto');
   if (!fast) {
     let done = new Set();
-    for (let j = 0; j < 940 && !(await p.isVisible('#ending')); j++) {
+    for (let j = 0; j < 1280 && !(await p.isVisible('#ending')); j++) {
       const stage = await p.evaluate(() => [
         document.querySelector('#machine').dataset.phase,
         document.querySelector('#age').textContent,
@@ -111,7 +111,7 @@ async function walk(seed, skip, fast, manual = false) {
       await p.waitForTimeout(415);
     }
   }
-  await p.waitForSelector('#ending:not([hidden])', { timeout: fast ? 155000 : 5000 });
+  await p.waitForSelector('#ending:not([hidden])', { timeout: fast ? 205000 : 5000 });
   const elapsed = (Date.now() - start) / 1000;
   let s = create(seed);
   while (next(s)) s = draw(s, 0, true);

@@ -10,7 +10,7 @@ const labels = [
   'テント 全力疾走 挨拶 たこあげ 流れ星',
   '紙飛行機 包み紙 ボール 発表会 表彰台',
   '答案用紙 散歩 花束 拍手 手紙',
-  '消しゴム 短距離走 ロボット 話し声 号外',
+  '消しゴム 短距離走 ロボット 対話の弦 号外',
   '山歩き 夜の足音 波打ち際 肩をたたく 郵便',
   '街の雑踏 呼びかけ コーヒー 撮影スタジオ 研究室',
   '旅立ち ペン サイン 面接 着信',
@@ -22,8 +22,21 @@ const labels = [
   .split(' ');
 
 export const soundList = {
-  lever: 'レバーの爪とばね',
-  leverGold: '黄金レバー',
+  ...Object.fromEntries(['左', '中央', '右'].map((name, i) => ['tick' + i, name + '列の爪'])),
+  ...Object.fromEntries(Array.from({ length: 6 }, (_, i) => ['land' + i, '能力停止・' + (i + 1) + '音目'])),
+  glint: '金の軌跡',
+  jewel: '虹の結晶',
+  collect: '六能力の集計',
+  jackpot: '大成長',
+  fever: 'フィーバー点火',
+  ignite: '始動・低音キック',
+  switch: '停止・ゲート',
+  ...Object.fromEntries(Array.from({ length: 6 }, (_, i) => ['charge' + (i + 1), 'チャージ 第' + (i + 1) + '段階'])),
+  unleash: 'チャージ解放',
+  vacuum: '最終リール・吸い込み',
+  lastPulse: '最終リール・残響',
+  lever: 'ばねの反動',
+  leverGold: '黄金スイッチ',
   start: 'リール始動',
   longStart: '始動遅れ',
   spin: 'リール回転',
@@ -187,7 +200,103 @@ export function effect(id, sink) {
     tone(0.086, 93, 0.209, 0.118, 1, 45, 'low');
     spring(0.117, 521, 0.092, 1);
   };
+  if (/^tick[0-2]$/.test(id)) {
+    const k = +id.at(-1);
+    spring(0, 390 + 43 * k, 0.093, k - 1);
+    tone(0.008, 140, 0.083, 0.11, k - 1, 81, 'low');
+    return;
+  }
+  if (/^land[0-5]$/.test(id)) {
+    const n = +id.at(-1),
+      f = hz([60, 64, 67, 71, 74, 79][n]);
+    const p = (n % 3) - 1;
+    tone(0, f * 2, 0.058, 0.049, p, f, 'sawtooth', 0.001);
+    tone(0, f * 0.5, 0.168, 0.086, p, f * 0.5, 'felt');
+    tone(0.004, f, 0.26, 0.089, p, f, 'keys');
+    tone(0.01, f * 2.005, 0.116, 0.031, p, f * 2, 'sine');
+    noise(0, 2300 + n * 310, 0.037, 0.065, p, 0.83);
+    return;
+  }
+  // Tuned FM-like transients, gated sweeps and a short sub kick. Each step
+  // is triggered by the cabinet clock, so releasing a hold leaves no queued riser.
+  const kick = (t, a = 1) => {
+    tone(t, 218, 0.226, 0.25 * a, 0, 47, 'sine', 0.001);
+    tone(t + 0.008, 104, 0.165, 0.116 * a, 0, 52, 'triangle', 0.003);
+    noise(t, 5600, 0.031, 0.096 * a, 0, 0.67, 0.001, 1020);
+  };
+  if (/^charge[1-6]$/.test(id)) {
+    const n = +id.at(-1),
+      p = n % 2 ? -1 : 1;
+    const f = [0, 196, 247, 330, 440, 587, 784][n];
+    tone(0, f, 0.176, 0.063, p, f * 1.012, 'sawtooth', 0.006);
+    tone(0.005, f * 0.5, 0.19, 0.085, 0, f * 0.5, 'triangle');
+    tone(0.04, f * 1.499, 0.119, 0.058, -p, f * 1.504, 'sine');
+    noise(0, 580 + n * 375, 0.19, 0.087, p, 1.86, 0.05, 1300 + n * 690);
+    if (n === 6) {
+      kick(0.03, 0.58);
+      light(0.09, 0);
+    }
+    return;
+  }
   switch (id) {
+    case 'ignite':
+      kick(0);
+      spring(0.015, 306, 0.088, 0);
+      for (const j of [0, 1, 2]) {
+        tone(0.064 * j, 95 * Math.pow(1.52, j), 0.129, 0.058, j - 1, 457 * Math.pow(1.29, j), 'sawtooth');
+        noise(0.062 * j, 670, 0.146, 0.096, j - 1, 1.32, 0.01, 4880);
+      }
+      break;
+    case 'switch':
+      kick(0, 0.66);
+      tone(0.007, 871, 0.106, 0.08, 0, 182, 'triangle');
+      break;
+    case 'unleash':
+      noise(0, 721, 0.274, 0.21, 0, 1.3, 0.019, 7188);
+      kick(0.086);
+      for (let i = 0; i < 4; i++) {
+        const side = i % 2 ? 1 : -1;
+        tone(0.082 + i * 0.064, 921 * Math.pow(1.33, i), 0.228, 0.062 - i * 0.008, side, 94 + i * 90, 'triangle');
+        noise(0.096 + i * 0.064, 5850, 0.072, 0.122, side, 1, 0.002, 813);
+      }
+      tone(0.115, 67, 0.54, 0.104, 0, 46, 'low');
+      break;
+    case 'lastPulse':
+      kick(0, 0.48);
+      tone(0.013, 430, 0.205, 0.069, 0, 132, 'sine');
+      break;
+    case 'vacuum':
+      kick(0, 0.61);
+      kick(0.175, 0.37);
+      noise(0.13, 211, 0.753, 0.137, 0, 1.51, 0.31, 5730);
+      tone(0.091, 126, 0.73, 0.049, -1, 1511, 'triangle', 0.26);
+      tone(0.105, 126, 0.745, 0.037, 1, 1537, 'sine', 0.28);
+      break;
+    case 'glint':
+      tone(0, 1397, 0.209, 0.037, -1);
+      tone(0.063, 2093, 0.27, 0.042, 1);
+      break;
+    case 'jewel':
+      joy([83, 90, 95], 0.046, 0, 'harp', 0.45, 0.052);
+      noise(0.063, 3200, 0.25, 0.068, 1, 0.56, 0.033, 6700);
+      break;
+    case 'collect':
+      tone(0, 158, 0.19, 0.153, 0, 61, 'low');
+      joy([60, 67, 76], 0.025, 0, 'felt', 0.35, 0.064);
+      break;
+    case 'jackpot':
+      kick(0);
+      kick(0.223, 0.62);
+      impact(0, 0.49);
+      tone(0.15, 98, 0.26, 0.049, 1, 196, 'sawtooth');
+      joy([67, 74, 79, 83, 86], 0.039, 0.026, 'keys', 0.62, 0.07);
+      light(0.25, 1);
+      break;
+    case 'fever':
+      rush(0, 0.32, -1);
+      joy([62, 69, 76, 81, 86], 0.06, 0.017, 'pluck', 0.5, 0.076);
+      plate(0.31, 385, 0.043, 1, 0.48);
+      break;
     case 'lever':
       handle();
       break;

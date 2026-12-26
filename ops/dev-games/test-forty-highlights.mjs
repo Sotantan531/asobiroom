@@ -12,12 +12,10 @@ const { server, url } = await preview();
 const config = { url: url + life, width: 390, height: 844, dpr: 1.5, quality: 91 };
 const pause = (p, ms) => p.waitForTimeout(ms);
 async function roll(p) {
-  await p.tap('#lever');
+  await p.tap('#action');
   await p.waitForSelector('[data-phase=spin]');
-  for (const i of [1, 0, 2]) {
-    await pause(p, 510);
-    await p.locator('.stop').nth(i).tap();
-  }
+  await pause(p, 1150);
+  await p.tap('#action');
   await p.waitForSelector('[data-phase=settled]');
   await pause(p, 1600);
 }
@@ -56,7 +54,7 @@ try {
           }
           await roll(p);
           if (ending) {
-            await p.tap('#push');
+            await p.tap('#action');
             await p.waitForSelector('#ending:not([hidden])', { timeout: 48000 });
             await pause(p, 3800);
           }

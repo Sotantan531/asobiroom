@@ -25,14 +25,19 @@ try {
     await p.goto(url + life);
     await p.click('#begin');
     await p.waitForTimeout(1500);
-    await p.click('#lever');
+    await p.click('#action');
     await p.waitForSelector('[data-phase=spin]');
     await p.waitForTimeout(2500);
     evidence.samples.push(
       await p.evaluate(async () => {
-        const renderer = document.querySelector('[data-renderer]').dataset.renderer;
+        const renderer = document.querySelector('#bank').hidden
+          ? document.querySelector('[data-renderer]').dataset.renderer
+          : 'six-canvas-2d';
         const gl = document.querySelectorAll('#drums canvas')[1].getContext('webgl2');
-        const hardware = gl?.getParameter(gl?.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL);
+        const hardware =
+          renderer === 'six-canvas-2d'
+            ? 'Chromium 2D (Cloud)'
+            : gl?.getParameter(gl?.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL);
         const a = [],
           start = performance.now();
         let last = start;
@@ -114,7 +119,7 @@ try {
   }
   await inspect('title', '#title button');
   await p.tap('#begin');
-  await p.tap('#lever');
+  await p.tap('#action');
   await p.waitForSelector('[data-phase=spin]');
   await inspect('spin', '#play button');
   await p.tap('#skip');

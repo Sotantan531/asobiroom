@@ -1,3 +1,4 @@
+import { growth } from './growth.js';
 import { recover } from './revivals.js';
 import { STATS, AGES, PEOPLE, skillByName, SKILLS, MODES, modeByName } from './records.js';
 import { JOBS, DREAMS, byName } from './careers.js';
@@ -480,11 +481,15 @@ export function draw(prev, choice = 0, timingSuccess = false, force = {}) {
   }
   const { bonus, person } = e;
   const stat = age === 22 ? byName[s.offers[choice]].stat : e.stat;
+  const batch = growth(prev, stat, stream(s.seed, i, 3));
+  s.talents = batch.talents;
+  s.growthTurns = batch.draws;
   const trade = byName[s.job];
   const act = t[stat] + (age === 36 ? t[trade.stat] / 3 + (s.trial === trade.trial ? 15 : 0) : 0);
   const odds = Math.min(
     0.91,
     0.51 +
+      batch.bonus +
       Math.min(0.25, (act + t.運 * 0.33) / 190) +
       (power(s, stat, 1) ? 0.13 : 0) +
       (p.timing && timingSuccess ? 0.13 : 0) +
@@ -529,6 +534,7 @@ export function draw(prev, choice = 0, timingSuccess = false, force = {}) {
   const earlier = person && s.history.find((h) => h.person === person);
   if ([18, 28, 32].includes(age) && force.event) choice = +e.id.split('-')[1];
   const h = {
+    ...batch.roll,
     id: e.id,
     age,
     stage,
@@ -607,6 +613,10 @@ export function draw(prev, choice = 0, timingSuccess = false, force = {}) {
   if (s.training) t.年収 = 0;
   if (age >= 19) t.資産 += Math.floor(t.年収 * (age - prev.history.at(-1).age) * (success ? 0.27 : 0.12));
   if (age === 39) t.資産 += Math.floor(t.年収 * 0.25);
+  if (age >= 19 && t.年収 > 0) {
+    h.savings = Math.floor((t.年収 * (s.talents[4] / s.growthTurns)) / 420);
+    t.資産 += h.savings;
+  }
   for (const k of STATS) {
     t[k] = Math.max(0, Math.min(k === '幸福度' || k === '健康' ? 100 : 1e8, t[k]));
     const change = t[k] - prev.stats[k];

@@ -26,10 +26,13 @@
         'life-jackpot': [
           '人生スロット',
           [
-            'レバーを押して回転。3つのボタンを好きな順に押して止めよう。PUSHなら一括停止。次のレバーで物語が進む。',
-            '20回で40歳。節目には進路を選ぼう。目押しの年は光が中央に来たときにレバーを押すとチャンス。設定でアシストを選べる。',
-            '成功だけでなく努力や出会いも記録される。光は白・青・緑・紫と強くなり、赤以上は成功。金と虹は特別な成長の合図。',
-            'PCはスペースでレバーとPUSH、1〜3で停止と選択、Aでオート、Sで演出スキップ、Pで一時停止。',
+            '大きなボタンを押して回転。もう一度押すと6つが順に止まる。長押しで光と音を溜め、指を離して解放！',
+            '各能力が毎回＋1〜＋20成長。上の数字は累計。＋10から金、＋15から虹。FEVERの5文字が揃うと全リールで高い数字が出やすくなる。',
+            'その場面の注目能力と運が成功率に影響する。経済力は19歳以降の貯蓄にも効く。回す前にリールをタップすると詳しく見られる。',
+            '20回で40歳。節目には進路を選ぼう。目押しの年は光が中央に来たときに「回す」を押すとチャンス。設定でアシストを選べる。',
+            '成功だけでなく努力や出会いも記録される。液晶の予告は白・青・緑・紫と強くなり、赤以上は成功。金と虹は特別な恩恵の合図。',
+            '止める順や長押しの長さで出目は変わらない。指でリールをなぞって個別に止めてもOK。結果はボタンを押すまで読める。',
+            'PCはスペースで回転・長押し・停止、1〜6で個別停止、1〜3で進路選択、Aでオート、Sで演出スキップ、Pで一時停止。',
             '進行と図鑑はこのブラウザに保存。データの消去やプライベートブラウズに注意。現金・課金・換金は一切ありません。',
           ],
           [],
@@ -39,6 +42,7 @@
     <script defer src="/dev/refresh/asobi-controls.js?v=room1"></script>
     <link rel="stylesheet" href="./forty/stage.css" />
     <link rel="stylesheet" href="./forty/cinema.css" />
+    <link rel="stylesheet" href="./forty/growth.css" />
   </head>
   <body>
     <main>
@@ -47,7 +51,7 @@
         <div class="stardust"></div>
         <div class="opening">
           <img class="wordmark" src="./forty/art/logo.webp" alt="人生スロット ～運命の40年～" />
-          <p>40年分の人生を、数分間で。</p>
+          <p>6つの能力を回して、40歳の未来へ。</p>
           <button id="begin" class="ruby">人生をはじめる</button>
           <button id="resume" class="ivory" hidden>つづきから</button>
           <nav>
@@ -75,20 +79,19 @@
             <div id="timing" hidden><i></i></div>
           </div>
           <div id="meter">
-            <button data-panel="status" id="stat"></button><button id="mode" data-panel="status"></button>
+            <button data-panel="status" id="stat"></button>
+            <div id="fever" aria-hidden="true"><i>F</i><i>E</i><i>V</i><i>E</i><i>R</i></div>
+            <button id="mode" data-panel="status"></button>
           </div>
           <div id="window">
-            <div id="drums"></div>
+            <div id="drums" hidden></div>
+            <div id="bank" role="group" aria-label="6つの能力リール"></div>
             <div id="shutters"></div>
           </div>
           <div class="panel">
-            <button id="lever" aria-label="レバー"><i></i><b>LEVER</b></button>
-            <div class="stops">
-              <button class="stop" aria-label="左停止"><i>1</i></button
-              ><button class="stop" aria-label="中央停止"><i>2</i></button
-              ><button class="stop" aria-label="右停止"><i>3</i></button>
-            </div>
-            <button id="push">PUSH</button>
+            <div class="power" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <button id="action" type="button"><span><b>回す</b></span></button>
+            <div class="power" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
           </div>
           <div id="cue"></div>
           <nav class="switches">
