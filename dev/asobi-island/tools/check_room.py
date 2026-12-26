@@ -1,6 +1,27 @@
 """Play a real two-browser round through the local, origin-checked portal fixture."""
 from pathlib import Path
-import os,time
+import os,time,json
+game=int(os.getenv("GAME","6"))
+private=game==15
+# Only assess the corresponding public frame transcript. Never persist cookies or tickets.
+masked=[0,0]
+revealed=[False,False]
+def sample(seat,data):
+    if not private:return
+    message=json.loads(data)
+    tape=message.get('tape')
+    if not tape:return
+    n=tape['frames']
+    # Four-seat chest choices are hidden for the first 240 frames of each 351-frame round.
+    start=n-n%351
+    if 6<=n%351<240:
+        masked[seat]+=1
+        for frame,who,value in tape['changes']:
+            if frame>=start and who!=seat:errors.append("Choice sent before reveal")
+    if n>=240 and message.get('from')==0 and any(who==1-seat for _,who,_ in tape['changes']):
+        revealed[seat]=True
+def subscribe(p,seat):
+    p.on('websocket',lambda w:w.on('framereceived',lambda data:sample(seat,data)))
 from playwright.sync_api import sync_playwright
 host='http://127.0.0.1:'+str(int(os.getenv('PORT','5141')))
 url=host+'/dev/asobi-island/'
@@ -26,6 +47,7 @@ with sync_playwright() as pw:
     t=b.new_context(viewport={'width':width,'height':height},device_scale_factor=1)
     assert t.request.post(host+'/fixture-login').status==204
     p=t.new_page()
+    subscribe(p,len(pages))
     p.add_init_script("""localStorage.setItem("asobiroom.island.dev.v1.settings", JSON.stringify({quality:1, motion:false}))""")
     p.on('pageerror',lambda e:errors.append(str(e)))
     p.on('console',lambda m:errors.append(m.text) if m.type=='error' else None)
@@ -46,6 +68,9 @@ with sync_playwright() as pw:
  for p in pages:check(p,'island.link.lobby?.members.length===2')
  a.select_option('#room-mode','free')
  check(bp,"island.link.lobby.config.mode==='free'")
+ a.select_option('#room-game',str(game))
+ check(bp,"island.link.lobby.config.game==="+str(game))
+ print('Selected',game,flush=True)
  cmd(bp,'roomHero:3')
  check(a,"island.link.lobby.config.heroes[1]===3")
  for p in pages:cmd(p,'readyRoom')
@@ -61,12 +86,17 @@ with sync_playwright() as pw:
  check(a,'island.session.recorder.data.frames>6')
  a.keyboard.down('ArrowRight');bp.keyboard.down('ArrowLeft')
  for p in pages:p.evaluate('island.advance(.05)')
- check(a,'island.session.recorder.prev.slice(0,2).every(x=>x>=0)')
+ if private:
+    check(a,'island.session.recorder.prev[0]>=0')
+    check(bp,'island.session.recorder.prev[1]>=0')
+ else:
+    check(a,'island.session.recorder.prev.slice(0,2).every(x=>x>=0)')
  a.keyboard.up('ArrowRight');bp.keyboard.up('ArrowLeft')
  for p in pages:p.evaluate('island.advance(.05)')
  a.keyboard.press('p')
  check(a,'island.shared&&!AsobiRoom.clock.paused')
  a.keyboard.press('Escape')
+ assert a.evaluate('island.session.s.challenge.id')==game
  a.evaluate('island.render(.04)');view(a,'netplay')
  print('inputs and shared menu',flush=True)
  for p in pages:check(p,'island.session.s.stage.type==="podium"||island.session.s.stage.type==="finish"',54000)
@@ -75,6 +105,9 @@ with sync_playwright() as pw:
  for p in pages:check(p,'island.session.s.stage.type==="finish"',10000)
  assert a.evaluate('island.session.s.players')==bp.evaluate('island.session.s.players')
  assert a.evaluate('island.session.s.winner')==bp.evaluate('island.session.s.winner')
+ if private:
+    assert all(masked) and all(revealed),(masked,revealed)
+    print('No sealed choices sent before reveal on either socket',masked,flush=True)
  print('matched results',flush=True)
  cmd(a,'retry')
  for p in pages:check(p,'!island.session && island.page==="room"')
