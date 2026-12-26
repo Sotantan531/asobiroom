@@ -160,7 +160,7 @@
       lastPick = '',
       openerEl;
     let composing = false;
-    deck.innerHTML = `<h1 class="ap-reader">asobiroom ゲーム一覧</h1>
+    deck.innerHTML = `<h1 class="ap-reader">asobiroom（アソビルーム）ゲーム一覧</h1>
       <section class="ap-feature" aria-label="おすすめのゲーム" aria-roledescription="カルーセル" hidden>
         <div class="ap-banner"></div>
         <div class="ap-slider" aria-label="おすすめの切り替え">
@@ -215,7 +215,7 @@
         return '/thumbs/' + g.id + '-' + shape + (shape === 'tile' ? '.webp' : '.svg') + '?v=scene1';
       };
       const img = new Image();
-      img.alt = '';
+      img.alt = kind === 'tile' ? g.title : '';
       img.width = kind === 'tile' ? 640 : 1280;
       img.height = kind === 'tile' ? 360 : 720;
       img.decoding = 'async';
