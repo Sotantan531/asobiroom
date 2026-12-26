@@ -236,9 +236,13 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       </div>
     </section>
     <aside id="custom" class="drawer" hidden>
-      <div class="drawer-head"><button id="closeDrawer" aria-label="弓具室を閉じる">×</button></div>
-      <div class="eyebrow">EQUIPMENT ROOM</div>
-      <h2>選手と弓具</h2>
+      <div class="drawer-head">
+        <div>
+          <div class="eyebrow">EQUIPMENT ROOM</div>
+          <h2>選手と弓具</h2>
+        </div>
+        <button id="closeDrawer" aria-label="弓具室を閉じる">×</button>
+      </div>
       <p class="small-note">展示はドラッグで回転。選手ごとの変更はこの端末に保存します。</p>
       <div class="lane-edit">
         <label>立ち順<select id="editLane"></select></label>
@@ -252,10 +256,13 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         <label>射法<select id="editStyle"></select></label>
       </div>
       <p class="small-note" id="editNote"></p>
-      <div class="rule-grid">
+      <div class="rule-grid bow-options">
+        <label class="wide">銘と型<select id="bowMaterial"></select></label>
+        <label class="wide">弓の長さ<select id="bowSize"><option value="nami">並寸　221 cm</option><option value="nobi">二寸伸　227 cm</option></select></label>
         <label>弓力<select id="drawWeight"></select></label>
-        <label>銘と型<select id="bowMaterial"></select></label>
+        <label>弦の銘<select id="bowString"></select></label>
       </div>
+      <p class="small-note" id="stringNote"></p>
       <div class="tuning">
         <div><small>基準矢勢</small><b id="speedStat"></b><i id="speedStatBar"></i></div>
         <div><small>会の安定性</small><b id="stabilityStat"></b><i id="stabilityStatBar"></i></div>
@@ -491,7 +498,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     <h3>一射の流れと詳しい操作</h3>
     <ol class="guide-list">
       <li><b>足踏み・胴造り：</b>入場して射位で足を開き、一立の間は足を動かさず、退場前に足を閉じます。</li>
-      <li><b>矢番えと取り矢</b>　ここは自動で進みます。甲矢（はや）と乙矢（おとや）の二本で一手（ひとて）です。甲矢を弦に番えたら、右手の薬指と小指で乙矢を抜き取ります。次の一射では、その乙矢を番えます。</li>
+      <li><b>四ツ矢の立射</b>　自動で次の一手を床に置き、弦を返してから弓を起こします。甲矢（はや）を弓手で支えて番え、馬手の小指に残した乙矢（おとや）を次の射に使います。二射後に床の二本を拾います。</li>
       <li><b>弓構え</b>　取り懸けで弽（ゆがけ）の親指に弦を掛け、手の内で左手の握りを整えます。物見で顔を的に向け、二つの環が現れるまで自動で進みます。</li>
       <li><b>打起し</b>　環が重なったときに画面か操作ボタンを押し、そのまま真上へドラッグして両拳を上げます。</li>
       <li>

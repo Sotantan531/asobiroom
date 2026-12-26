@@ -4,7 +4,7 @@ import { vec, smooth, clamp } from './engine.js?v=kyudo20261227';
 import { ARROWS, TEMPO } from './flight.js?v=kyudo20261227';
 import { anchorAlong } from './anchor.js?v=kyudo20261227';
 import { launchStats } from './bows.js?v=kyudo20261227';
-import { toriyumi } from './toriyumi.js?v=kyudo20261227';
+import { toriyumi, residual, carryRoll } from './toriyumi.js?v=kyudo20261227';
 import { prepareBow, prepTime } from './yatsugae.js?v=kyudo20261227';
 import { drawPath, releaseForm } from './form.js?v=kyudo20261227';
 
@@ -28,7 +28,9 @@ export function poseFromMotion(actor, t, state) {
   const { phase = 'waiting', direction, sway } = motion || {};
   if (['waiting', 'enter', 'exit', 'done'].includes(phase)) {
     const arrow = (phase === 'enter' || phase === 'waiting') && motion?.kind !== 'empty' && motion?.hasArrow !== false;
-    return { ...toriyumi(actor), motion: { ...motion, carry: 1 }, step: motion?.step ?? 1, arrow };
+    const rest=toriyumi(actor);
+    const angle=motion.row%4?residual(actor.person,motion.priorTurn):0;
+    return { ...rest, rotation:angle?carryRoll(rest,angle):rest.rotation, motion: { ...motion, carry: 1 }, step: motion?.step ?? 1, arrow };
   }
   const span = phase === 'prep' ? prepTime(motion.kind) : TEMPO[phase] || 1;
   const progress = clamp(motion?.progress ?? (motion?.age || 0) / span, 0, 1);
@@ -58,7 +60,7 @@ export function poseFromMotion(actor, t, state) {
     return { ...p, lower, arrow: false, step: 1, turn: 1, motion: { ...motion, since, carry: lower } };
   }
   if (phase === 'prep') {
-    const p = prepareBow(actor, pose, motion.kind, age);
+    const p = prepareBow(actor, pose, motion.kind, age,0,0,motion);
     return { ...p, arrow: true, lower: 0, step: 1, motion: { ...motion, ...p.hands } };
   }
   return {

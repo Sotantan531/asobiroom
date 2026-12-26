@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { createRoom, joinRoom, presence, referee, publicRoom, expireRoom, nextEvent } from './kyudo-referee.mjs';
 import { randomStream } from '../kyudo-range/athletes.js?v=kyudo20261227';
 import { playback, visibleScores } from '../kyudo-range/online-playback.js?v=kyudo20261227';
-import { matchOptions, scoreOrder } from '../kyudo-range/online-rules.js?v=kyudo20261227';
+import { intervalMotion, readyAt } from '../kyudo-range/interval.js?v=kyudo20261227';
+import { readyPlan, nextPlan, fieldMove } from '../kyudo-range/online-interval.js?v=kyudo20261227';
+import { matchOptions, onlineRoster, scoreOrder } from '../kyudo-range/online-rules.js?v=kyudo20261227';
 
 const constant = () => .5;
 function play(options, cpu = false, rng=constant) {
@@ -167,6 +169,66 @@ for (const rule of ['draw','single','repeat']) {
   r.scores = [[[9,5,5,3]],[[9,7,3,3]]];
   r.points = [22,22];
   assert.equal(scoreOrder(r,matchOptions({target:'enteki'})),1);
+}
+// The visual clocks are reconstructible on another device, independent
+// of which team is ahead. Neither a nocked pause nor a manager's early
+// lift changes the shot count or grants a premature human release.
+for(const target of ['standard','enteki']){
+  const r=play({battle:'team',target,lanes:5,arrows:8,timer:'none'});
+  const n=r.options.lanes, rear=structuredClone(r.turns[1]);
+  const values=Array.from({length:n},(_,lane)=>readyPlan(r,0,lane,0));
+  const offsets=values.map(p=>p.at);
+  assert(Math.max(...offsets)-Math.min(...offsets)<.25 && new Set(offsets).size===n);
+  for(const p of values.slice(1)){
+    const wait=intervalMotion(p,p.ready+20);
+    assert.equal(wait.phase,'prep');
+    assert.equal(wait.age,readyAt('haya'));
+    assert.equal(wait.goal,8);
+  }
+  const tails=[];
+  for(let i=0;i<n*5;i++){
+    const t=r.turns[0],p=t.plan;
+    assert.equal(t.lane,i%n);
+    assert.equal(p.row,Math.floor(i/n));
+    if(i===n*4){
+      assert.equal(t.stand,2);
+      assert.equal(fieldMove(r,t,t.at+400).phase,'exit');
+      assert.equal(fieldMove(r,t,t.at+400).kind,'empty');
+      assert.equal(fieldMove(r,t,t.at+1850).phase,'enter');
+      assert.equal(p.priorTurn,undefined);
+    }else if(i>=n && i<n*4){
+      assert.equal(p.at,tails[t.lane]+2.1);
+      assert(Number.isFinite(p.priorTurn));
+    }
+    const last=fire(r,t,true,0,Math.ceil(p.breath*1000));
+    tails[t.lane]=last.at/1000;
+    if(t.next){
+      const next=r.turns[0];
+      const fromPeer=JSON.parse(JSON.stringify(publicRoom(r,1,last.at)));
+      const lead=nextPlan(fromPeer,fromPeer.lasts[0].turn,next.lane);
+      assert(lead.hook>=t.began/1000 && lead.hook>=lead.ready);
+      assert.equal(lead.raise,undefined);
+      assert.deepEqual(next.plan,lead);
+      assert.equal(next.at,last.at+Math.ceil(last.shot.contactTime*1000));
+      assert.equal(next.readyAt,next.at);
+    }
+    assert.deepEqual(r.turns[1],rear);
+  }
+}
+{
+  const r=play({battle:'team',lanes:5,arrows:4,timer:'none'},true);
+  const t=r.turns[0],second=nextPlan(r,t,1),third=nextPlan(r,t,2);
+  assert(second.hook>=t.began/1000 && second.raise>=t.began/1000+4);
+  assert(third.hook>=second.raise && third.raise==null);
+  assert.equal(intervalMotion(second,second.raise+.2).phase,'uchi');
+  assert.equal(intervalMotion(third,third.hook+.2).phase,'prep');
+  assert.equal(r.round.cursor,0);
+}
+{
+  const roster=onlineRoster([{bowSize:'nobi',bowString:'kohaku'},{bowString:'yuki'},
+    {bowSize:'bad',bowString:'bad'}],{division:'male',lanes:3},'部員');
+  assert.deepEqual(roster.map(p=>[p.bowSize,p.bowString]),
+    [['nobi','kohaku'],['nami','yuki'],['nami','kise']]);
 }
 let shots=0,hits=0,ties=0,worst=0;
 function sim(i,step) {

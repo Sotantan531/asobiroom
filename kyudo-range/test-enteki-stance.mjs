@@ -42,7 +42,7 @@ for(const v of [-1,0,1])for(const a of lineup){
     shooting:{stance:v,toes:v,build:v,stature:v,glove:4}};
   for(const actor of [human,a])dress(actor,cfg,uniform);
   human.g.position.set(x,0,0);
-  for(const [phase,age] of [['prep',5],['prep',9.8],['prep',prepTime('haya')],['breathe',0],
+  for(const [phase,age] of [['prep',5],['prep',10.85],['prep',prepTime('haya')],['breathe',0],
     ['uchi',.45],['hiki',TEMPO.daisan],['hiki',TEMPO.hiki],['kai',1]]){
     const pose=shootingForm(cfg,phase,age,x,0,zero,zero,0,100,target);
     const shown=poseShooter({human,gear,pose,phase,kind:'haya',age,clock:age,blend:0});
@@ -51,8 +51,10 @@ for(const v of [-1,0,1])for(const a of lineup){
     positionOnLine(a,motion,x,0,yaw);
     poseOther(a,age,motion);
     check(a,lane,target);
-    assert.ok(human.left.getWorldPosition(vec()).distanceTo(gear.bow.position)<1e-7,'grip detached');
-    if(phase==='prep'&&age<8.64)continue;
+    assert.ok(human.g.localToWorld(human.handL.clone()).distanceTo(gear.bow.position)<1e-7,'grip detached');
+    const palm=human.left.position.clone().sub(human.handL).applyQuaternion(human.yumi.quaternion.clone().invert());
+    assert.ok(Math.abs(palm.y)<.052 && Math.hypot(palm.x,palm.z)<.017,'palm off grip '+palm.toArray());
+    if(phase==='prep'&&age<10.6)continue;
     const serving=vec(NOCK_X,NOCK_Y,BRACE+shown.stretch*POWER_STROKE)
       .applyQuaternion(gear.bow.quaternion).add(gear.bow.position);
     assert.ok(serving.distanceTo(shown.nock)<1e-6,'string misses nock');

@@ -112,7 +112,7 @@ for(const height of [1.52,1.68,1.93])for(const glove of [3,4]){
       const points=[a.right.position,a.elbowR,a.shaft.position,a.spare.position];
       if(last)points.forEach((p,i)=>{worst=Math.max(worst,last[i].distanceTo(p))});
       last=points.map(x=>x.clone());
-      if(age>=8.65 && age<=readyAt(kind)){
+      if(age>=(kind==='haya'?10.6:8.0) && age<=readyAt(kind)){
         const site=vec(NOCK_X,NOCK_Y,BRACE).applyQuaternion(a.yumi.quaternion).add(a.yumi.position);
         assert.ok(site.distanceTo(a.shaft.position)<1e-6);
       }

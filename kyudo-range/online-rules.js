@@ -116,6 +116,8 @@ export function onlineRoster(list, o, owner) {
       style: p.style === 'shamen' ? 'shamen' : 'shomen',
       model: pick(p.model, MODEL_IDS, 'shiranagi'),
       bow: key(p.bow, BOWS, 'glass'),
+      bowSize: pick(p.bowSize, ['nami','nobi'], 'nami'),
+      bowString: pick(p.bowString, ['kise','yuki','kohaku'], 'kise'),
       finish: pick(p.finish, ['urushi', 'smoked', 'natural'], 'urushi'),
       arrow: key(p.arrow, ARROWS, 'dural'),
       feather: key(p.feather, FEATHERS, 'white'),
@@ -185,7 +187,7 @@ export function sampleDraw(turn, cfg, now) {
   const t = Math.max(0, (now - turn.at) / 1000);
   let phase, age, kai = 0;
   if (turn.began == null || now < turn.began) {
-    phase = t < TEMPO.prep ? 'prep' : 'breathe';
+    phase = t < (turn.plan && turn.continuing ? 0 : TEMPO.prep) ? 'prep' : 'breathe';
     age = phase === 'prep' ? t : t - TEMPO.prep;
   } else if (turn.stroke) {
     if (turn.kaiAt != null && now >= turn.kaiAt) {

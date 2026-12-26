@@ -5,10 +5,10 @@ import { supportingGear } from './gear.js?v=kyudo20261227';
 
 import { dyedGlove } from './hands.js?v=kyudo20261227';
 import { formFor } from './shooting-profile.js?v=kyudo20261227';
-import { sparePose } from './yatsugae.js?v=kyudo20261227';
+import { poseArrows } from './yatsugae.js?v=kyudo20261227';
 import { poseFromMotion } from './motion.js?v=kyudo20261227';
 import { bodyPose } from './stance.js?v=kyudo20261227';
-import { bowFor } from './bows.js?v=kyudo20261227';
+import { visualBow, STRINGS } from './bows.js?v=kyudo20261227';
 import { STATURE } from './anchor.js?v=kyudo20261227';
 export { elbow } from './stance.js?v=kyudo20261227';
 
@@ -151,8 +151,13 @@ function actor(bind, human = false) {
   const left = bind('hand', g),
     right = bind('drawHand', g);
   const yumi = human ? bone(g) : bind('yumi-shiranagi', g, 'yumi');
-  const shaft = human ? null : bind('shaft', g);
-  const spare = human ? null : bind('otoya', g);
+  // Two instances of each feather hand fit in the existing batch capacity.
+  const quiver=Array.from({length:4},(_,i)=>{
+    const node=human?new T.Object3D():bind(i%2?'otoya':'shaft',g);
+    node.userData.kind=i%2?'otoya':'haya';
+    node.visible=false;
+    return node;
+  });
   return {
     g,
     body,
@@ -178,8 +183,7 @@ function actor(bind, human = false) {
     left,
     right,
     yumi,
-    shaft,
-    spare,
+    quiver,shaft:quiver[0],spare:quiver[1],
     scale: 1,
     build: 1,
     female: false,
@@ -202,7 +206,7 @@ export function dress(actor, person, uniform) {
   actor.person = person;
   const f=formFor(person);
   const u = uniform(person.college),
-    key = [person.college, u.top, u.hakama, u.inner, u.patch, u.band, u.skin, person.gender, person.height, person.build, person.model, person.hair, person.hairColor, person.face,f.glove,f.color,f.stature,f.build].join('/');
+    key = [person.college, u.top, u.hakama, u.inner, u.patch, u.band, u.skin, person.gender, person.height, person.build, person.model,person.bowSize,person.bowString,person.arrow,person.hair, person.hairColor, person.face,f.glove,f.color,f.stature,f.build].join('/');
   if (actor.uniformKey === key) return;
   actor.uniformKey = key;
   actor.right.userData.change((f.glove===4?'drawHand4':'drawHand')+(f.color==='brown'?'':'-'+f.color));
@@ -220,7 +224,12 @@ export function dress(actor, person, uniform) {
   actor.tie.userData.tint.copy(actor.hair.userData.tint);
   const shape = clamp(Number(person.face) || 0, 0, 3);
   actor.face.morphTargetInfluences[0] = (actor.female ? 0 : 0.43) + 0.19 * shape;
-  if (!actor.human) actor.yumi.userData.change('yumi-' + bowFor(person).id);
+  if (!actor.human) {
+    const bow=visualBow(person),string=Object.hasOwn(STRINGS,person.bowString)?person.bowString:'kise';
+    actor.yumi.userData.change('yumi-'+(bow.beamId||bow.id)+(string==='kise'?'':'-'+string));
+    const material=['bamboo','carbon'].includes(person.arrow)?'-'+person.arrow:'';
+    for(const node of actor.quiver)node.userData.change((node.userData.kind==='haya'?'shaft':'otoya')+material);
+  }
   for (const part of [actor.top, ...actor.sleeves]) part.userData.tint.set(u.top);
   for (const part of [actor.inner, ...actor.cuffs]) part.userData.tint.set(u.inner);
   actor.pants.userData.tint.set(u.hakama);
@@ -239,6 +248,8 @@ export function dress(actor, person, uniform) {
 
 export function poseHuman(a, bow, alignment, palm, clock, stretch, lower, turn, step, hidden, motion) {
   a.handL.copy(bow.position).sub(a.g.position);
+  a.yumi.quaternion.copy(bow.quaternion||alignment);
+  a.yumi.position.copy(a.handL);
   a.handR.copy(palm).sub(a.g.position);
   a.left.quaternion.copy(alignment);
   bodyPose(a, clock, turn, step, stretch, lower, hidden, motion);
@@ -252,32 +263,21 @@ export function poseOther(a, t, state) {
   a.handL.copy(p.grip);
   a.left.quaternion.copy(p.alignment);
   a.handR.copy(p.palm);
-  a.shaft.visible = p.arrow;
-  if (p.arrow) {
-    a.shaft.userData.change(p.motion.kind === 'otoya' ? 'otoya' : 'shaft');
-    a.shaft.position.copy(p.nock);
-    a.shaft.quaternion.setFromUnitVectors(forward, p.dir);
-  }
   const weights = a.yumi.morphTargetInfluences;
-  const d = clamp(p.stretch, 0, 1) * weights.length;
+  const d = clamp(p.stretch, 0, 1) * (weights.length-1);
   const i = Math.floor(d);
   weights.fill(0);
   if (i > 0) weights[i - 1] = 1 - (d - i);
-  if (i < weights.length) weights[i] = d - i;
+  if (i < weights.length-1) weights[i] = d - i;
+  weights[weights.length-1]=clamp(Math.min(1-d,1-(p.nocked??1)),0,1);
   bodyPose(a, t + a.lane * 0.45, p.turn, p.step, p.bodyStretch, p.lower, false, p.motion);
-  const spare = sparePose(a, p.motion, p.lower);
-  a.spare.visible = !!spare;
-  if (spare) {
-    a.spare.position.copy(spare.nock);
-    a.spare.quaternion.setFromUnitVectors(forward, spare.dir);
-  }
+  poseArrows(a,p,p.motion,p.lower);
 }
-const forward = vec(0, 0, -1);
 
 export function buildArchers(scene, soft, lanes = 6, fields = 4) {
   const geometry = lanes*fields || soft ? tailor(false) : {};
   const actorGroup = company(scene, soft ? geometry : tailor(true), 1);
-  if(lanes*fields) Object.assign(geometry, supportingGear(soft));
+  if(lanes*fields) Object.defineProperties(geometry, Object.getOwnPropertyDescriptors(supportingGear(soft)));
   const ensemble = company(scene, geometry, lanes * fields);
   const human = actor(actorGroup.bind, true);
   const lineup = Array.from({ length: lanes * fields }, (_, n) =>

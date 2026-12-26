@@ -25,12 +25,16 @@ for (const style of ['shomen','shamen']) for (const kind of ['haya','otoya','sin
     cues.add(nockingCue(kind,t+readyAt(kind),style)[0]);
     assert.equal(a.spare.visible,kind==='haya');
     const left=a.left.morphTargetInfluences,right=a.right.morphTargetInfluences;
-    for (const row of [left,right]) {
+    // The otoya is retained independently in the last two fingertips.
+    // That additive morph cannot contribute to closing the first three.
+    assert.ok(right[10]>=0 && right[10]<=1);
+    if(kind!=='haya')assert.equal(right[10],0);
+    for (const row of [left,right.slice(0,10)]) {
       assert.ok(row.every(w=>w>=0) && row.reduce((x,y)=>x+y)<=1.000001);
     }
     if (i===172) assert.ok(right[1]===1 && right[2]===0);
     if (i===247) assert.ok(right[1]===0 && right[2]===1);
-    if (t>2.6) assert.ok(right.every(w=>w===0));
+    if (t>2.6) assert.ok(right.slice(0,10).every(w=>w===0));
     if (i===360) assert.equal(left[1],1);
     if (t>4.3) assert.equal(left[1],0);
     if(t>1.42) {

@@ -1,3 +1,4 @@
+import { LINE_TIME } from './footwork.js?v=kyudo20261227';
 // Presentation state stays outside the two shooting lines. Seeking never
 // mutates the live queue, clocks, player form or random streams.
 import { vec,clamp } from './engine.js?v=kyudo20261227';
@@ -53,7 +54,7 @@ export const localView={
 };
 export function makeClip(match,outcome='途中経過'){
   const rounds=match.rounds.map(r=>({
-    index:r.index,target:r.target,goal:r.goal,name:r.name,started:r.started,line:r.line,
+    index:r.index,target:r.target,goal:r.goal,name:r.name,started:r.started,line:r.line,entered:r.entered,departing:r.departing,moves:r.moves,
     shots:r.fields.flatMap(f=>f.history).sort((a,b)=>a.release-b.release),
   })).filter(r=>r.shots.length);
   return {v:1,mode:match.mode,teams:match.teams,rounds,outcome};
@@ -185,7 +186,7 @@ export function installViewing({get,redraw,play,stop,view,free,skip}) {
   return (clip,last)=>{
     const shots=clip.rounds.flatMap(r=>r.shots);
     list(clip,$('tapeWho'));
-    const end=Math.max(...shots.map(s=>s.landed))+2;
+    const end=Math.max(Math.max(...shots.map(s=>s.landed))+2,(clip.rounds.at(-1).departing??0)+LINE_TIME);
     $('tapeTime').max=end;$('tapeRate').value=1;$('tapeAngle').value='auto';
     return {clip,shots,end,rate:1,time:last?Math.max(0,shots.at(-1).release-3):0,last:0,paused:false};
   };

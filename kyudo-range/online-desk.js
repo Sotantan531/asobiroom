@@ -665,11 +665,11 @@ export function onlineDesk(actions) {
     set(h.notice, note);
     let label = '', hint = '', action = '', progress = 0;
     if (phase === 'prep') {
-      const cue = nockingCue(frame.kind, frame.formAge, shooter.style,shooter.shooting);
-      label = frame.opening != null ? '足踏み' : cue[0];
+      const cue = nockingCue(frame.kind, frame.formAge, shooter.style,shooter.shooting,turn.arrow-1,turn.arrows);
+      label = frame.lineMove?.phase==='exit' ? '退場' : frame.opening != null ? '足踏み' : cue[0];
       action = '準備';
       progress = age / frame.duration;
-      hint = frame.opening != null ? '左右の足を開く' : cue[2];
+      hint = frame.lineMove?.phase==='exit' ? '足を閉じて射位を離れる' : frame.opening != null ? '左右の足を開く' : cue[2];
     } else if (phase === 'breathe') {
       label = '弓構え';
       action = '引く';
@@ -710,7 +710,7 @@ export function onlineDesk(actions) {
     set(h.help, me || phase === 'aftermath' || phase === 'exit' ? hint : '行射を観戦中');
     set(h.verb, me ? pending ? '判定中' : needsPress ? '再開' : action : '観戦');
     set(h.timer, last ? (me ? '' : action) : turn.deadline == null ? '制限なし' : '残り' + Math.max(0, Math.ceil((turn.deadline - now) / 1000)) + '秒');
-    const skip = me && !turn.skipped && connection && phase === 'prep' && age >= TEMPO.prep + .1;
+    const skip = me && !turn.skipped && connection && phase === 'prep' && age >= (turn.continuing ? .1 : TEMPO.prep+.1);
     h.skip.hidden = !skip;
     h.hold.hidden = skip;
     if (skip) set(h.skipTimer, h.timer.textContent);

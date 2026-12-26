@@ -4,7 +4,7 @@
 import { formFor } from './shooting-profile.js?v=kyudo20261227';
 import { smooth } from './engine.js?v=kyudo20261227';
 
-export const YUGAMAE = 7.05;
+export { YUGAMAE } from './interval.js?v=kyudo20261227';
 const TENOUCHI = 2.7, MONOMI = 4.95;
 const over = (t,a,b) => smooth((t-a)/(b-a));
 

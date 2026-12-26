@@ -1,3 +1,4 @@
+import { hornDepth,toriyumi } from './toriyumi.js?v=kyudo20261227';
 import { prepTime } from './yatsugae.js?v=kyudo20261227';
 // Exercise the same meshes, arrow pivots and camera transforms as the game.
 import assert from 'node:assert/strict';
@@ -57,7 +58,7 @@ for (const model of Object.values(MODELS)) {
         if (a.shaft.visible) {
           checkArrow();
           near(along(a.shaft).dot(tip.clone().sub(a.handR).normalize()),1);
-          near(a.handR.distanceTo(a.shaft.position),LENGTH - 0.095);
+          near(tip.distanceTo(a.shaft.position),tip.distanceTo(end(path,-LOWER-HORN)));
         }
         if (motion.salute === 1) assert.ok(a.body.rotation.z < -0.14 && a.head.position.x > -0.06);
         if (motion.step > 0.2 && motion.step < 0.35 && phase === 'enter') assert.ok(along(a.head).z < -0.96);
@@ -71,9 +72,11 @@ for (const model of Object.values(MODELS)) {
       poseOther(a,age,{phase:'prep',age});
       // Both hands touch the shaft during the first transfer. The bow
       // hand then holds it alone while the glove returns to the hip.
-      checkArrow(age <= 4.65 || (age >= 6.5 && age <= 7.28) ||
-        (age >= 7.9 && age <= 8.68) || age >= prepTime('single') - 0.79);
-      assert.ok(Math.min(end(path,UPPER+HORN).y,end(path,-LOWER-HORN).y) > 0.09);
+      checkArrow(age<=6 || (age>=6.52&&age<=6.99) || (age>=7.48&&age<=8.8) ||
+        age>=prepTime('single')-.79);
+      const gap=end(path,UPPER+HORN).y-hornDepth(toriyumi(a).upper,a.yumi.quaternion);
+      assert.ok(gap>=-1e-7 && end(path,-LOWER-HORN).y>.09);
+      if(age>=.75 && age<=3)near(gap,0);
     }
     near(a.handR.distanceTo(a.shaft.position),0);
     poseOther(a,4,{phase:'waiting',hasArrow:false});

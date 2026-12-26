@@ -1,6 +1,7 @@
 // One-shot private Cloudflare integration check. This Worker has no public
 // route, scheduled triggers, production bindings, D1, login or player data.
-// Bind only KYUDO_PREVIEW and KYUDO_MATCH from the authenticated DEV release.
+// Bind KYUDO_PREVIEW and KYUDO_MATCH from the authenticated DEV release.
+// Optional DEV_GATE is the DEV portal for a credential-free denial check.
 // The caller supplies the expected [relative file name, SHA-256] pairs.
 import { WorkflowEntrypoint } from 'cloudflare:workers';
 
@@ -68,9 +69,13 @@ async function verifyGame(service, target) {
     const a = await client(host);
     const guest = await post({kind: 'join', code: host.code, name: '検証乙'});
     const b = await client(guest);
-    a.send('ready', {roster: [{name: '検証甲', model: 'sojin', style: 'shamen', kg: 16}]});
-    b.send('ready', {roster: [{name: '検証乙', model: 'chikucho', style: 'shomen', kg: 14}]});
+    a.send('ready', {roster: [{name: '検証甲', model: 'sojin', style: 'shamen', kg: 16, bowSize: 'nobi', bowString: 'yuki'}]});
+    b.send('ready', {roster: [{name: '検証乙', model: 'chikucho', style: 'shomen', kg: 14, bowSize: 'nami', bowString: 'kohaku'}]});
     const [start, mirror] = await Promise.all([a,b].map(p => p.listen('ready', s => s.phase === 'playing')));
+    for(const room of [start,mirror]){
+      const [one,two]=room.players.map(p=>p.roster[0]);
+      requireTest(one.bowSize==='nobi' && one.bowString==='yuki' && two.bowString==='kohaku','bow and string');
+    }
     const {id, seat, at} = start.turn;
     requireTest(start.turn.target === target && mirror.turn.target === target && mirror.turn.seat === seat && mirror.turn.id === id, 'wrong turn');
     const [active, other] = seat ? [b,a] : [a,b];
@@ -130,7 +135,17 @@ export class KyudoCheck extends WorkflowEntrypoint {
     for (const target of ['star', 'enteki', 'entekiKasumi']) {
       match[target] = await step.do('private DEV match ' + target, policy, () => verifyGame(this.env.KYUDO_MATCH, target));
     }
-    return {checked, revision, match};
+    const gate = this.env.DEV_GATE && await step.do('DEV sign-in required',policy,async()=>{
+      const checks = [];
+      for (const path of ['/kyudo.html','/kyudo.html?motion=1','/kyudo-range/motion-lab.js']){
+        const response=await this.env.DEV_GATE.fetch(origin+path,{redirect:'manual'});
+        const body=await response.text();
+        requireTest(response.status===401 && body==='Login required','DEV gate '+path+' '+response.status);
+        checks.push([path,response.status]);
+      }
+      return checks;
+    });
+    return {checked, revision, match, gate};
   }
 }
 

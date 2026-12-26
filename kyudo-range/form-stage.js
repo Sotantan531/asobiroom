@@ -33,8 +33,10 @@ export function timeline(cfg,kind,recording) {
   const release=recording?.early ? .35 : kai+(recording?clamp(recording.kai||.35,.35,18):3.1*k.kai);
   const end=release+Math.max(2.38,(shot?.contactTime||0)+.7);
   const marks={
-    '足踏み':.05, '胴造り':feet+1.2*k.prep,'矢番え':feet+7.9*k.prep,
-    ...(kind==='haya'?{'取矢':feet+10.53*k.prep}:{}),
+    '足踏み':.05, '胴造り':feet+.6*k.prep,
+    '弦返し':feet+(kind==='haya'?5.55:2.95)*k.prep,
+    '矢番え':feet+(kind==='haya'?9.4:6.8)*k.prep,
+    ...(kind==='haya'?{'取矢':feet+8.62*k.prep,'待機':feet+12.64*k.prep}:{}),
     '弓構え':feet+(readyAt(kind)+3.8)*k.prep, '打起し':hiki-.01,
     '大三':hiki+TEMPO.daisan*k.hiki, '引分け':hiki+1.74*k.hiki,'会':kai+.18,
     '離れ':release, '残心':release+.55,'弓倒し':release+1.57,
@@ -52,7 +54,7 @@ export function timeline(cfg,kind,recording) {
     if(t<breathe){
       const age=Math.max(0,t-feet)/k.prep;
       return {phase:'prep',age,step:clamp(t/feet,0,1),
-        label:t<feet?'足踏み':nockingCue(kind,age,cfg.style,cfg.shooting)[0]};
+        label:t<feet?'足踏み':nockingCue(kind,age,cfg.style,cfg.shooting,recording?.row,recording?.goal)[0]};
     }
     if(t<uchi) return {phase:'breathe',age:t-breathe,step:1,label:'弓構え'};
     if(t<hiki) return {phase:'uchi',age:(t-uchi)/k.uchi,step:1,label:'打起し'};
@@ -62,7 +64,7 @@ export function timeline(cfg,kind,recording) {
   return {sample,marks,end,release,uchi,kai};
 }
 
-function launch(cfg,recording) {
+export function launch(cfg,recording) {
   if(recording) {
     const form=carryForm(recording.form);
     // Keep old review coordinates (including a raised shooting deck).
@@ -74,7 +76,7 @@ function launch(cfg,recording) {
     turn:Math.PI*(TSUNOMI[cfg.tsunomi]?.turn||1)*(.8+.4*(cfg.torque??.5))};
 }
 
-function setArrow(arrow,flight,t){
+export function setArrow(arrow,flight,t){
   const {shot,form}=flight;
   const contact=shot.contactTime;
   const age=Math.min(t,contact);
@@ -93,7 +95,7 @@ function setArrow(arrow,flight,t){
   arrow.rotateZ((arrow.otoya?-1:1)*Math.max(0,age-.018)*10);
 }
 
-function studioFloor(scene) {
+export function studioFloor(scene) {
   const panels=new Batch();
   for(let i=-18;i<18;i++){
     const z=(i+.5)*.275;
@@ -174,7 +176,8 @@ export function createStage(canvas,overlay,base,uniform,recording) {
     const {phase,age,step}=sample;
     const clock=fired?age:time-path.release;
     const pose=fired||phase==='kai'?flight.form:shootingForm(cfg,phase,age,human.g.position.x,human.g.position.y,zero,zero,0,100,flight.shot.target.x);
-    const p=poseShooter({human,gear:traceOnly?skeleton:gear,pose,phase,kind,age,clock,step,flight:fired?flight:null,blend:0});
+    const p=poseShooter({human,gear:traceOnly?skeleton:gear,pose,phase,kind,age,clock,step,
+      row:recording?.row,goal:recording?.goal,priorTurn:recording?.priorTurn,flight:fired?flight:null,blend:0});
     if(traceOnly) return sample;
     arrow.visible=true;
     if(fired) setArrow(arrow,flight,age);

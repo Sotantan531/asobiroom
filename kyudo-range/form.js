@@ -6,7 +6,7 @@ import { T, vec, smooth } from './engine.js?v=kyudo20261227';
 import { formFor } from './shooting-profile.js?v=kyudo20261227';
 import { TEMPO, ARROWS } from './flight.js?v=kyudo20261227';
 import { BRACE, POWER_STROKE, launchStats } from './bows.js?v=kyudo20261227';
-import { carryRotation, toriyumi } from './toriyumi.js?v=kyudo20261227';
+import { carryRotation, toriyumi, residual, carryRoll } from './toriyumi.js?v=kyudo20261227';
 import { anchorAt, drawAlong } from './anchor.js?v=kyudo20261227';
 export { atMewari } from './anchor.js?v=kyudo20261227';
 
@@ -29,6 +29,7 @@ export function drawPath(cfg, phase, age, x, floor, scale = 1, anchor,yaw=0) {
   const pose=poseFromAnchor(drawAlong(cfg, phase, age, x, floor, scale, anchor,yaw));
   pose.yaw=yaw;
   pose.shooting=cfg.shooting;
+  pose.bowSize=cfg.bowSize;
   return pose;
 }
 
@@ -70,10 +71,11 @@ function bowTurn(flight, load, free, lower, f) {
   const spin = t * t * (6 + t * (3 * t - 8));
   const caught = smooth((effort - 0.95) / 0.05);
   const rebound = 0.034 * caught * smooth((free - duration) / 0.042);
-  // Keep the string outside through zanshin. Reset during yudaoshi.
+  // The bow is caught outside the arm. Unwind along the short arc.
   const overshoot=Math.max(0,free-duration);
   const angle = sweep * spin - rebound*(1+.28*f.inertia)*(1+.5*Math.sin(65*overshoot)*Math.exp(-14*overshoot));
-  return angle * (1 - smooth(lower / 0.7));
+  const recover = smooth(lower / .88);
+  return angle - recover * (angle - 2*Math.PI*Math.round(angle/(2*Math.PI)));
 }
 
 export function releaseForm(pose, flight, clock, lower, reduced, rest) {
@@ -115,7 +117,7 @@ export function releaseForm(pose, flight, clock, lower, reduced, rest) {
   grip.addScaledVector(pose.dir, (.018+.008*f.expand+.009*f.finishPush)*extend + .0038*ring);
   grip.x -= 0.03 * extend;
   if (lower > 0) {
-    rest ??= toriyumi({ scale: 1, build: 1, person: { model: load?.model?.id } });
+    rest ??= toriyumi({ scale: 1, build: 1, person: { model: load?.model?.id, bowSize:pose.bowSize } });
     const feet = flight.base || pose.base || { x: pose.nock.x + 0.015, y: pose.nock.y - 1.48 };
     const base = vec(feet.x, feet.y, 0);
     palm.lerp(base.clone().add(rest.palm), lower);
@@ -129,6 +131,11 @@ export function releaseForm(pose, flight, clock, lower, reduced, rest) {
   const rotation = alignment.clone().multiply(
     new T.Quaternion().setFromAxisAngle(upright, turn + ring * 0.019),
   );
+  if (lower && rest) {
+    const roll=residual(pose,flight.turn);
+    const catchAtHip=smooth((lower-.62)/.38);
+    rotation.slerp(carryRoll(rest,roll),catchAtHip);
+  }
   return {
     grip, rotation, alignment, palm, stretch, since,
     slide: (.006+.005*f.slip-.001*f.pinky)*settle*(1-lower),

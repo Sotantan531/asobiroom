@@ -334,8 +334,11 @@ def team(a, b, far):
         assert previous["scores"][turn["seat"]][0] == [0]
         # Real keyboard gestures from centre and rear to the same mat.
         for slot in (1,2):
-            active.wait_for_selector("[data-hud=skip]")
-            active.click("[data-hud=skip]")
+            # An archer who completed torikake during the previous
+            # person's draw need not skip the same preparation twice.
+            active.wait_for_selector("[data-hud=skip]:visible,[data-hud=hold][aria-disabled=false]:visible")
+            if active.is_visible("[data-hud=skip]"):
+                active.click("[data-hud=skip]")
             active.wait_for_selector("[data-hud=hold][aria-disabled=false]")
             active.keyboard.down("Space")
             for key,ms in (("ArrowUp",1550),("ArrowLeft",970),("ArrowDown",1900)):

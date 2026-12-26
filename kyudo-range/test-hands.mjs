@@ -36,21 +36,29 @@ function checkSlot(...args) {
 }
 
 function checkTenouchi(mesh) {
-  const settled = mesh.attributes.position, loose = mesh.morphAttributes.position[1];
-  const p = vec(), q = vec(), ring = vec(0.024, 0.006, 0.007);
-  let thumb = false, middle = false, little = false;
-  for (let i = 0; i < settled.count; i++) {
-    p.fromBufferAttribute(loose, i);
-    q.fromBufferAttribute(settled, i);
-    if (q.distanceTo(ring) < 0.004) {
-      // Detect the two surfaces meeting from opposite sides on the grip.
-      if (p.y > 0.023) thumb = true;
-      if (p.y < 0.01 && p.x > 0.034) middle = true;
+  const settled=mesh.attributes.position,loose=mesh.morphAttributes.position[1];
+  const {thumb,index,middle,little}=mesh.userData.digits;
+  const end=([start,sides,steps])=>start+sides*(steps+1);
+  const p=vec(),q=vec();
+  // The shared contact runs along two actual distal pads, not just the
+  // old vertex at the end of a thumb folded across the middle finger.
+  for(const digit of [thumb,middle]) for(const pose of [settled,loose]) {
+    let upper=-Infinity,lower=Infinity;
+    for(let i=digit[0];i<end(digit);i++){
+      p.fromBufferAttribute(pose,i);
+      if(p.x<.019||p.x>.033||Math.abs(p.y-.0098)>.0002)continue;
+      lower=Math.min(lower,p.z);
+      upper=Math.max(upper,p.z);
     }
-    if (q.y < -0.035 && p.x - q.x > 0.012 && q.y - p.y > 0.004) little = true;
+    assert.ok(upper-lower>.009,'tenouchi pad must be seated along the finger');
   }
-  assert.ok(thumb && middle, 'thumb and middle finger must close the ring');
-  assert.ok(little, 'little finger must curl and draw up towards thumb');
+  assert.ok(settled.getZ(end(index)-1)<-.075 && settled.getZ(end(thumb)-1)<-.038,'extend toward the target');
+  let curl=false;
+  for(let i=little[0];i<end(little);i++){
+    p.fromBufferAttribute(loose,i);q.fromBufferAttribute(settled,i);
+    if(q.y<-.029 && p.x-q.x>.0015 && q.y-p.y>.001)curl=true;
+  }
+  assert.ok(curl,'little finger must curl and draw up towards thumb');
 }
 
 function checkTorikake(mesh) {
@@ -78,7 +86,7 @@ for (const detail of [false, true]) {
   for (const mesh of [hand, drawHand, drawHand4]) {
     for (const key of ['position', 'normal']) {
       const targets = mesh.morphAttributes[key];
-      assert.equal(targets.length, mesh === hand ? 8 : 6);
+      assert.equal(targets.length, mesh === hand ? 14 : 11);
       for (const target of targets) {
         assert.equal(target.count, mesh.attributes[key].count);
         assert.ok(target.array.every(Number.isFinite));
@@ -87,6 +95,7 @@ for (const detail of [false, true]) {
   }
   checkSlot(hand, HAYA_SLOT, 0);
   checkSlot(hand, OTOYA_SLOT, 0);
+  checkSlot(hand, HAYA_SLOT, 13);
   checkTenouchi(hand);
   checkTorikake(drawHand);
   for (let i = 0; i <= 10; i++) {

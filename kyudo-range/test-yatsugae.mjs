@@ -4,7 +4,7 @@ import { T, vec } from './engine.js?v=kyudo20261227';
 import { buildArchers, dress, poseOther } from './archers.js?v=kyudo20261227';
 import { LENGTH, NOCK_X, NOCK_Y, BRACE } from './anchor.js?v=kyudo20261227';
 import { COLLEGE_PRESETS, DEFAULTS, TEMPO } from './flight.js?v=kyudo20261227';
-import { HAYA_SLOT, OTOYA_SLOT, RIGHT_SLOT } from './hands.js?v=kyudo20261227';
+import { HAYA_SLOT, RIGHT_SLOT } from './hands.js?v=kyudo20261227';
 import { arrowKind, nockingCue, prepTime } from './yatsugae.js?v=kyudo20261227';
 import { shootingForm } from './form.js?v=kyudo20261227';
 import { poseShooter } from './shooter.js?v=kyudo20261227';
@@ -46,26 +46,33 @@ for (const [height,build,gender] of [[1.52,0.88,'female'],[1.68,1,'male'],[1.93,
     const points = [a.right.position,a.elbowR,a.shaft.position,a.spare.position];
     if (last) points.forEach((p,j)=>assert.ok(p.distanceTo(last[j]) < (j<2 ? 0.013 : 0.018),'jump at '+age));
     last=points.map(p=>p.clone());
-    if (age<=4.55) same(at(a.shaft,LENGTH-0.095),a.handR);
-    if (age>=4.55 && age<=6.5) {
-      same(at(a.shaft,LENGTH-0.148),site(a.left,HAYA_SLOT));
-      same(along(a.spare),along(a.shaft));
+    if (age<=8.6) same(at(a.shaft,a.motion.tail),a.handR);
+    if (age>=8.6 && age<=9.12) same(at(a.shaft,LENGTH-.148),site(a.left,HAYA_SLOT));
+    if (age>=8.6 && age<=12.8) {
+      assert.equal(a.motion.slots,1);
+      const line=new T.Line3(a.shaft.position,at(a.shaft,LENGTH));
+      same(line.closestPointToPoint(a.motion.guidePoint,true,vec()),a.motion.guidePoint);
     }
-    if (age>=4.55 && age<=10.58) same(at(a.spare,LENGTH-0.148),site(a.left,OTOYA_SLOT));
-    if (age>=8.65 && age<=13.86) same(a.shaft.position,site(a.yumi,[NOCK_X,NOCK_Y,BRACE]));
-    if (age>=10.5) {
-      same(at(a.spare,LENGTH-0.028),site(a.right,RIGHT_SLOT));
-      if (age<=10.58) assert.ok(vec(1,0,0).applyQuaternion(a.right.quaternion).y < -0.91);
-      if (age>=11.9 && age<=12.8) {
-        assert.ok(Math.abs(along(a.spare).dot(vec(0,1,0).applyQuaternion(a.yumi.quaternion))) < 1e-6);
-        assert.ok(a.elbowR.z>a.handR.z);
-      }
+    if (age>=8.55) same(at(a.spare,LENGTH-.028),site(a.right,RIGHT_SLOT));
+    if (age>=9.12 && age<=9.59) {
+      assert.equal(a.motion.firstFeed,1);
+      same(at(a.shaft,.408),a.handR);
+      assert.ok(along(a.spare).y>.48);
+    }
+    if (age>=10.08 && age<=10.6) {
+      assert.equal(a.motion.cup,1);
+      same(a.shaft.position,a.handR);
+    }
+    if(age>=10.47 && age<=10.6) same(a.shaft.position,site(a.yumi,[NOCK_X*a.motion.locked,NOCK_Y,BRACE]));
+    if (age>=10.6 && age<=12.8) {
+      same(a.shaft.position,site(a.yumi,[NOCK_X,NOCK_Y,BRACE]));
+      assert.ok(Math.abs(along(a.shaft).y)<1e-6);
     }
   }
   for (const phase of ['breathe','uchi','hiki','kai','zanshin','lower']) {
     for (let i=0;i<=180;i++) {
       const progress=i/180, age=(TEMPO[phase]||1)*progress;
-      poseOther(a,age,{phase,kind,age,progress,since:phase==='zanshin'?age:undefined});
+      poseOther(a,age,{phase,kind,age,progress,since:phase==='zanshin'?age:phase==='lower'?1.05+progress*1.05:undefined});
       assert.ok(a.spare.visible);
       if (phase!=='lower') same(at(a.spare,LENGTH-0.028),site(a.right,RIGHT_SLOT));
       checkArm();
@@ -73,7 +80,7 @@ for (const [height,build,gender] of [[1.52,0.88,'female'],[1.68,1,'male'],[1.93,
   }
   const next = a.spare.position.clone(), dir = along(a.spare);
   for (const phase of ['waiting','prep']) {
-    poseOther(a,0,{phase,kind:'otoya',age:0});
+    poseOther(a,TEMPO.lower||1,{phase,kind:'otoya',age:0});
     assert.ok(a.shaft.visible && !a.spare.visible);
     same(a.shaft.position,next);
     same(along(a.shaft),dir);

@@ -1,3 +1,4 @@
+import { STRINGS, stringFor } from './bows.js?v=kyudo20261227';
 import { MODELS, bowFor, kgFor, equipmentStats } from './flight.js?v=kyudo20261227';
 import { MAX_LANES, POSITIONS_BY_SIZE } from './competition.js?v=kyudo20261227';
 import { randomStream } from './athletes.js?v=kyudo20261227';
@@ -24,6 +25,8 @@ export function restoreRoster(cfg, saved = {}) {
       slotId, shooting:normalizeForm(p.shooting), name: text(p.name), gender:p.gender === 'female' ? 'female':'male',
       hair:Object.hasOwn(hair,p.hair) ? p.hair : 'auto',
       style:Object.hasOwn(styles,p.style) ? p.style:'shomen',
+      bowSize:p.bowSize==='nobi'?'nobi':'nami',
+      bowString:Object.hasOwn(STRINGS,p.bowString)?p.bowString:'kise',
       model:bowFor(Object.hasOwn(MODELS,p.model) ? p : cfg).id,
       kg:Math.round(kgFor(Number.isFinite(p.kg) ? p : cfg)),
     };
@@ -33,6 +36,8 @@ export function restoreRoster(cfg, saved = {}) {
 function syncLegacy(cfg) {
   const first = cfg.roster[0];
   cfg.model = first.model;
+  cfg.bowSize=first.bowSize;
+  cfg.bowString=first.bowString;
   cfg.weight = cfg.kg = first.kg;
   cfg.bow = ({sojin:'carbon',chikucho:'bamboo',genpo:'carbon',gengaku:'glass'})[first.model] || 'glass';
   cfg.style = first.style;
@@ -50,6 +55,8 @@ export function appearance(key, gender, style) {
   const rng = randomStream('appearance-'+key);
   const female = gender === 'female';
   return {
+    bowSize:randomStream('size-'+key)()<.35?'nobi':'nami',
+    bowString:pick(randomStream('string-'+key),Object.keys(STRINGS)),
     shooting:randomForm(randomStream('shooting-'+key)),
     gender, style:style==='varied' ? pick(rng,Object.keys(styles)) : style,
     hair:pick(rng,female?['bob','bun','pony','short']:['short','parted','crop']),
@@ -66,6 +73,7 @@ export function editRoster(cfg, profile, onChange, uniformFor) {
   const options = (id, entries) => el(id).replaceChildren(...entries.map(([k,v])=>new Option(v,k)));
   options('drawWeight', Array.from({length:31},(_,i)=>[i+10,i+10+' kg']));
   options('bowMaterial',Object.entries(MODELS).map(([k,b])=>[k,b.name+' / '+b.material]));
+  options('bowString',Object.entries(STRINGS).map(([k,s])=>[k,s.name+'　'+s.finish.split('・')[0]]));
   options('editStyle', Object.entries(styles));
   options('editHair',Object.entries({auto:'おまかせ',...hair}));
   function save() {
@@ -105,6 +113,10 @@ export function editRoster(cfg, profile, onChange, uniformFor) {
     el('editGender').value=p.gender;
     el('drawWeight').value=p.kg;
     el('bowMaterial').value=p.model;
+    el('bowSize').value=p.bowSize;
+    el('bowString').value=p.bowString;
+    const string=stringFor(p);
+    el('stringNote').textContent=string.name+'　'+string.finish+'　／　弦輪は末弭が赤、本弭が青。';
     el('moveUp').disabled=i===0;
     el('moveDown').disabled=i===cfg.lanes-1;
     el('editNote').textContent=(cfg.division==='separate'?'男女別に立ちを組みます。':(cfg.division==='male'?'男子':'女子')+'大会では全員を'+(cfg.division==='male'?'男性':'女性')+'として表示。登録した性別は男女別の立ちで使います。')+
@@ -134,7 +146,7 @@ export function editRoster(cfg, profile, onChange, uniformFor) {
   // immediate close. Commit the text without rebuilding a live IME field.
   el('editName').oninput=()=>{ current().name=text(el('editName').value); };
   el('editLane').onchange=()=>{render();onChange()};
-  for(const [id,key] of Object.entries({editName:'name',editStyle:'style',editHair:'hair',editGender:'gender',drawWeight:'kg',bowMaterial:'model'})){
+  for(const [id,key] of Object.entries({editName:'name',editStyle:'style',editHair:'hair',editGender:'gender',drawWeight:'kg',bowMaterial:'model',bowSize:'bowSize',bowString:'bowString'})){
     el(id).onchange=()=>{
       const value=el(id).value;
       current()[key]=key==='name'?text(value):key==='kg'?Number(value):value;

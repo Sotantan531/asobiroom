@@ -1,11 +1,13 @@
 import { arrowKind, prepTime } from './yatsugae.js?v=kyudo20261227';
+import { prepAge } from './interval.js?v=kyudo20261227';
+import { handoff, fieldMove } from './online-interval.js?v=kyudo20261227';
 import { entersOnline, onlineDeparture } from './footwork.js?v=kyudo20261227';
 import { onlineDesk } from './online-desk.js?v=kyudo20261227';
 import { OnlineConnection, storedSeat } from './online-net.js?v=kyudo20261227';
 import { onlineScene, reviewArrow } from './online-scene.js?v=kyudo20261227';
 import { alignSight } from './lens.js?v=kyudo20261227';
 import { clamp, equipment, isEnteki, ENTEKI_AIM_LIMIT, onlineRoster, sampleDraw, moveAim } from './online-rules.js?v=kyudo20261227';
-import { COLLEGE_PRESETS, TEMPO } from './flight.js?v=kyudo20261227';
+import { COLLEGE_PRESETS } from './flight.js?v=kyudo20261227';
 
 import { startDraw, drawCue, paceCue } from './draw-control.js?v=kyudo20261227';
 import { advanceStroke, beginStroke, strokeBatch, keyIndex } from './online-stroke.js?v=kyudo20261227';
@@ -196,7 +198,7 @@ export function createOnline({ config, roster, profile, world, onOpen, onClose }
       if (!playing || overlay || desk.modal.open || !net.ready || held || sending || !ownTurn ||
           ownTurn.began != null || ownTurn.skipped) return;
       const elapsed = (net.now() - ownTurn.at) / 1000;
-      if (elapsed >= TEMPO.prep && elapsed < preparation(ownTurn).duration) {
+      if (elapsed >= handoff(ownTurn) && elapsed < preparation(ownTurn).duration) {
         net.send({ type: 'skip', id: ownTurn.id });
         desk.live.focus({ preventScroll: true });
       }
@@ -302,7 +304,8 @@ export function createOnline({ config, roster, profile, world, onOpen, onClose }
 
   function preparation(turn, state = room) {
     const kind = arrowKind(turn.arrow - 1, turn.arrows);
-    if (turn.skipped) return { kind, feet: 0, duration: TEMPO.prep };
+    if (turn.skipped) return { kind, feet: 0, duration: handoff(turn) };
+    if(turn.plan) return {kind,feet:turn.feet??0,duration:Math.max(handoff(turn),turn.plan.breath-turn.at/1000)};
     const entering = state.options.progress === 'independent'
       ? turn.kind === 'regular' && turn.arrow === 1 && turn.slot === 0
       : entersOnline(state,turn,isEnteki(turn.target) && state.options.lanes === 1);
@@ -518,8 +521,10 @@ export function createOnline({ config, roster, profile, world, onOpen, onClose }
       draw.phase = 'prep';
       draw.age = draw.t;
       draw.duration = duration;
+      draw.lineMove=fieldMove(state,turn,now);
       if (draw.t < feet) draw.opening = draw.t / feet;
-      draw.formAge = Math.max(0, draw.t - feet) + (turn.skipped ? 0 : turn.overlap || 0);
+      draw.formAge = turn.plan && !turn.skipped ? prepAge(turn.plan,now/1000) :
+        Math.max(0,draw.t-feet)+(turn.skipped ? 0 : turn.overlap || 0);
     }
     if (draw.charge >= 99.5 && previousFrame?.charge < 99.5 && !last) world().audio.full();
     previousFrame = draw;

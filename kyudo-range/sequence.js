@@ -1,11 +1,41 @@
-// A field owns at most one active turn. Waiting archers cannot consult queue
-// positions or the player's current phase to infer their draw.
-import { prepTime } from './yatsugae.js?v=kyudo20261227';
+// Score/physics and choreography have different lifetimes. A field owns
+// just one release ticket. Every member owns a preparation and the tail
+// of their own last release, available to live rendering and tape seeks.
+import { intervalMotion, prepTime } from './interval.js?v=kyudo20261227';
+
+export function recover(plan,release,k,turn) {
+  plan.release=release;
+  plan.lower=release+.94*k.zanshin;
+  plan.end=plan.lower+.74*k.lower;
+  if(Number.isFinite(turn))plan.turn=turn;
+}
+export function tailAt(plan,time,direction,shot){
+  const {row,goal,kind,release,lower,end,turn}=plan;
+  const since=time-release;
+  if(time>=end)return {phase:'done',row:row+1,goal,kind:'empty'};
+  const phase=time>=lower?'lower':since<.22?'flight':'zanshin';
+  return {row,goal,kind,phase,turn,since,direction,shot,
+    progress:phase==='lower'?(time-lower)/(end-lower):0};
+}
 
 export function actionAt(turn, time) {
   if (!turn) return { phase:'waiting', age:0, progress:0 };
-  const { since, sample, direction, speed } = turn;
+  const { since, sample, direction, speed, plan } = turn;
   const { rhythm, hold, sway } = sample;
+  if(plan) {
+    if(plan.release!=null && time>=plan.release)return tailAt(plan,time,direction,turn.shot);
+    const m=intervalMotion(plan,time);
+    if(m.phase==='kai') {
+      // Reaching kai on a neighbouring lane never authorises its release.
+      if(time>=plan.launch)return {...m,phase:'flight',since:0,direction,shot:turn.shot};
+      const progress=Math.min(1,m.age/Math.max(.001,plan.launch-plan.kai));
+      const amp=sway*Math.sin(Math.PI*progress);
+      m.sway={x:amp*Math.sin(time*7),y:amp*Math.sin(time*6.1)};
+    }
+    return {...m,direction,tension:sample.tension};
+  }
+  // Saved matches from before concurrent preparation store one clip
+  // per release. Keep the old duration calculation for those recordings.
   const k=turn.timing || {prep:1,uchi:1,hiki:1,kai:1,zanshin:1,lower:1};
   let t = (time-since) * speed;
   const phases = [['prep',prepTime(turn.kind)*rhythm*k.prep],['breathe',.45*rhythm],['uchi',1.12*rhythm*k.uchi],['hiki',2.04*rhythm*k.hiki],['kai',hold*k.kai]];
@@ -17,10 +47,7 @@ export function actionAt(turn, time) {
     }
     t-=duration;
   }
-  const sinceRelease = time - (turn.releasedAt ?? time);
-  const elapsed = sinceRelease < .94*k.zanshin ? sinceRelease/k.zanshin : .94+(sinceRelease-.94*k.zanshin)/k.lower;
-  const phase = elapsed < .22 ? 'flight' : elapsed < .94 ? 'zanshin' : elapsed < 1.68 ? 'lower' : 'done';
-  const start = {flight:0,zanshin:.22,lower:.94,done:1.68}[phase];
-  return { phase, kind:turn.kind, age:elapsed-start, progress:Math.min(1,(elapsed-start)/({flight:.22,zanshin:.72,lower:.74,done:1}[phase])),
-    since:sinceRelease, direction, shot:turn.shot };
+  const old={kind:turn.kind,row:turn.row,goal:turn.goal};
+  recover(old,turn.releasedAt??time,k);
+  return tailAt(old,time,direction,turn.shot);
 }

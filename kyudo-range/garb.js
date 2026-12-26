@@ -101,6 +101,26 @@ function jacket(female, detail) {
   return female ? cut({ topF: top, innerF: inner, guard }) : cut({ top, inner });
 }
 
+// The split legs fold at the knees while the soles stay planted. The
+// waistband translates with the pelvis. A second morph is independent of
+// the narrow walking pose, so closing the feet never triggers kneeling.
+function foldKnees(g,patch=false) {
+  const k=patch?-1:1;
+  const folded=deform(g.clone(),(x,y,z)=>{
+    const thigh=smooth((y-.16)/.32)*(1-smooth((y-.45)/.41));
+    const waist=smooth((y-.39)/.5);
+    const front=k*x<0?1:.44;
+    // Keep adjacent rows ordered as the knee projects and the pleats
+    // compress, with the lower hem staying at the ankles.
+    const drop=.474*smooth((y-.085)/.89)-.028*thigh;
+    return [x+k*(.074*waist-.222*thigh*front),
+            y-drop+.105*k*x*waist,
+            z*(1+.19*thigh)-k*.021*waist];
+  });
+  for(const key of ['position','normal'])g.morphAttributes[key].push(folded.morphAttributes[key][0]);
+  return g;
+}
+
 function hakama(female, detail) {
   const pants = new Batch();
   const waist = female ? 1.113 : 0.953;
@@ -155,10 +175,10 @@ function hakama(female, detail) {
   }
   pants.add(knit([[y - 0.068, 0.011, 0.015, -0.175], [y - 0.06, 0.015, 0.016, -0.175],
     [y - 0.033, 0.014, 0.019, -0.174], [y - 0.026, 0.003, 0.016, -0.174]], 8));
-  return deform(pants.geometry(), (x, y, z) => {
+  return foldKnees(deform(pants.geometry(), (x, y, z) => {
     const t = smooth((0.914 - y) / 0.79);
     return [x, y - 0.014 * t, z * (1 - 0.47 * t)];
-  });
+  }));
 }
 
 function socks(detail) {
@@ -233,6 +253,7 @@ export function tailor(detail) {
   const patches = cut({ patch, patchRim });
   for (const part of Object.values(patches)) deform(part, (x, y, z) =>
     [x, y, z * (1 - 0.47 * smooth((0.914 - y) / 0.79))]);
+  for(const part of Object.values(patches))foldKnees(part,true);
   const gloves = hands(detail);
   return {
     ...patches, ...cut({ exposure, neck }), ...jacket(false, detail), ...jacket(true, detail),

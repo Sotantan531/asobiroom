@@ -48,8 +48,9 @@ for (const soft of [true, false]) {
   }
   assert.deepEqual(faces, new Set([-1, 1]));
 
-  const pool = [...gear.arrowPool, ...gear.npcPool, gear.replayArrow, gear.spareArrow];
-  assert.equal(new Set(pool).size, 50);
+  const pool = [...gear.arrowPool, ...gear.npcPool, gear.replayArrow, gear.spareArrow,...gear.reserves];
+  for(const reserve of gear.reserves)reserve.owner={visible:true};
+  assert.equal(new Set(pool).size, 100);
   assert.ok(pool.every((a) => !a.visible && a.otoya === (a === gear.spareArrow)));
   // Distinct translations expose any off-by-one errors during compaction.
   pool.forEach((a, i) => { a.position.x = i + 1; });

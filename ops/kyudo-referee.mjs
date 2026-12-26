@@ -4,6 +4,7 @@ import {
   PROTOCOL, TURN_MS, REJOIN_MS, WAIT_MS, REVIEW_MS, HYBRID_END, SERVER_MIND,
   matchOptions, scoreOrder, onlineRoster, eventTarget, lineAt, equipment, sampleDraw, moveAim, isEnteki,
 } from '../kyudo-range/online-rules.js?v=kyudo20261227';
+import { handoff, setLine, turnAngle } from '../kyudo-range/online-interval.js?v=kyudo20261227';
 import { beginStroke, strokeBatch, validTime } from '../kyudo-range/online-stroke.js?v=kyudo20261227';
 import { TEMPO, TARGET, STAGES, solveRelease, solveForOffset, shotVerdict } from '../kyudo-range/flight.js?v=kyudo20261227';
 import { entekiLaneX, entekiTargetX } from '../kyudo-range/targets.js?v=kyudo20261227';
@@ -73,7 +74,7 @@ export function publicRoom(r, id, now, protocol = PROTOCOL) {
     ...(modern(r) && {
       id, spectator: team == null, first: r.first, started: r.started, ended: r.ended,
       members: r.members.map(({ name, team, absentUntil, left }, i) => ({ name, team, absentUntil, left, id: i + 2 })),
-      turns: r.turns, lasts: r.lasts,
+      turns: r.turns, lasts: r.lasts, lines:r.lines,
     }),
     players: r.players.map(({ name, ready, roster, controls, absentUntil }) => ({ name, ready, roster, controls, absentUntil })),
   };
@@ -166,6 +167,7 @@ function newRound(r, kind, no) {
   };
   if (modern(r)) {
     r.turns = [null, null];
+    r.lines = [null,null];
     r.clocks = [0,1].map(() => Array(o.lanes).fill(o.seconds * 1000));
     r.weather = {};
   }
@@ -229,18 +231,15 @@ function newTurn(r, at, rng, seat, chosen) {
     mind: { ...SERVER_MIND, sway: 1 + tension, fill: 1 - tension / 2 },
     readyAt: at + TEMPO.prep * 1000, skipped: o.autoPrep,
   });
-  // The next member can nock while this member draws. Carry the same
-  // phase through the hand-off; whole breath cycles preserve focus timing.
-  if (o.progress === 'independent' && !o.autoPrep) {
-    const prior = r.lasts[seat]?.turn;
-    if (prior?.next?.lane === lane && prior.kind === t.kind && prior.no === t.no) {
-      t.overlap = 1.3 * Math.max(0,Math.min(10,Math.floor((at - prior.at - 1300) / 1300)));
+  if (o.lanes > 1) {
+    if(o.progress!=='free'){
+      for(let step=1;step<remaining && step<=2;step++){
+        const p=lineAt(roster,round.arrows,pair+step,sharedMat);
+        if(!sharedMat && p.gender!==gender || p.lane===lane || Math.floor((p.arrow-1)/4)+1!==t.stand)break;
+        t[step===1?'next':'following']={lane:p.lane,arrow:p.arrow};
+      }
     }
-    if (remaining > 1) {
-      const upcoming = lineAt(roster,round.arrows,pair+1,sharedMat);
-      if ((sharedMat || upcoming.gender === gender) && upcoming.lane !== lane)
-        t.next = {lane:upcoming.lane,arrow:upcoming.arrow};
-    }
+    setLine(r,t,sharedMat,r.lasts[seat]?.turn);
   }
   if (t.controller === -1) {
     const person = roster[lane];
@@ -259,12 +258,13 @@ function newTurn(r, at, rng, seat, chosen) {
     // Follow the same 1.3-second cycle as yatsugae.prepTime without
     // importing the renderer into the Worker.
     t.skipped = o.autoPrep || o.timer === 'shot' && o.seconds < 34;
-    const prep = t.skipped ? 0 : (firstOfPair ? 14 : 12) * 1300 - Math.round((t.overlap || 0) * 1000);
-    t.began = at + 2300 + prep;
+    const prep = t.skipped ? 0 : (firstOfPair ? 14 : 12) * 1300;
+    t.began = !t.plan || t.skipped ? at + 2300 + prep :
+      t.plan.raise!=null ? Math.round(1000*t.plan.raise) : Math.ceil(Math.max(at,t.plan.breath*1000)+650);
     t.movedAt = t.began;
     t.focus = a.focus;
     const timing = timingFor(person, m.shots);
-    t.cpuAt = t.began + 4000 + Math.round(3200 * attempt.hold * timing.kai);
+    t.cpuAt = Math.max(at+280,t.began+4000+Math.round(3200*attempt.hold*timing.kai));
     if (o.timer === 'shot') t.cpuAt = Math.min(t.cpuAt, t.deadline - 200);
   }
   r.turns[seat] = t;
@@ -360,6 +360,15 @@ function commit(r, turn, cfg, now, rng, stamp = now) {
   if (round.kind === 'enkin') round.distances[seat] = last.distance;
   round.cursor++;
   if (modern(r)) {
+    if(turn.plan && r.lines?.[seat]){
+      const line=r.lines[seat];
+      line.lower[lane]=last.at/1000+2.1;
+      (line.turns??=[])[lane]=turnAngle(last,r.players[seat].roster[lane]);
+      // Return input control at contact, while the outgoing archer
+      // continues zanshin, lowering and their personal next nocking.
+      if(turn.next && independent(r) && !last.verdict.fault)
+        last.until=Math.max(now,last.at+Math.ceil(last.shot.contactTime*1000));
+    }
     r.lasts[seat] = last;
     r.turns[seat] = null;
     round.count[seat]++;
@@ -449,9 +458,10 @@ function receive(r, id, packet, now, rng) {
       r.rev++;
       return 'state';
     }
-    if ((t.controller ?? t.seat) !== id || now < t.at + TEMPO.prep * 1000) return 'invalid';
+    const available=t.at+handoff(t)*1000;
+    if ((t.controller ?? t.seat) !== id || now < available) return 'invalid';
     const stamp = v3 && packet.at !== undefined ? packet.at : now;
-    if (!validTime(stamp, now) || stamp < t.at + TEMPO.prep * 1000 || stamp < t.movedAt) return 'invalid';
+    if (!validTime(stamp, now) || stamp < available || stamp < t.movedAt) return 'invalid';
     if (op === 'skip' && (v3 || isEnteki(t.target)) && t.began == null && !t.skipped) {
       t.skipped = true;
     } else if (op === 'begin' && t.began == null) {

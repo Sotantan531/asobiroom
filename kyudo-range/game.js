@@ -39,8 +39,9 @@ import { tieSize, MAX_LANES, POSITIONS_BY_SIZE, LANE_SPACING, selectTarget, plac
 import { leagueController } from './league.js?v=kyudo20261227';
 import { individualEntries, chooseEntry, qualifyingBlock } from './entries.js?v=kyudo20261227';
 import { ENTRY_TIME, LINE_TIME, SALUTE_TIME, SET_FEET, entekiYaw, positionOnLine, lineMotion } from './footwork.js?v=kyudo20261227';
-import { arrowKind, nockingCue, prepTime, readyAt } from './yatsugae.js?v=kyudo20261227';
-import { actionAt } from './sequence.js?v=kyudo20261227';
+import { arrowKind, nockingCue, readyAt } from './yatsugae.js?v=kyudo20261227';
+import { actionAt, recover, tailAt } from './sequence.js?v=kyudo20261227';
+import { prepareInterval, hookInterval, liftInterval, prepAge, intervalMotion } from './interval.js?v=kyudo20261227';
 import { meetModel, cpuTrajectory, shotContext, orderFor, score, count } from './team.js?v=kyudo20261227';
 import { poseShooter } from './shooter.js?v=kyudo20261227';
 import { replayFrame, slowEnd } from './replay.js?v=kyudo20261227';
@@ -53,7 +54,7 @@ import { dropArrow } from './shitsu.js?v=kyudo20261227';
 import { startDraw, dragDraw, tickDraw, drawCue, drawForm, paceCue } from './draw-control.js?v=kyudo20261227';
 import { timeline } from './pacing.js?v=kyudo20261227';
 import { ENTEKI, ENTEKI_RINGS } from './enteki.js?v=kyudo20261227';
-import { fixture, speeds } from './taikai.js?v=kyudo20261227';
+import { fixture, speeds, important } from './taikai.js?v=kyudo20261227';
 import { localDesk, board as scoreSheet, compact } from './taikai-desk.js?v=kyudo20261227';
 import { randomStream } from './athletes.js?v=kyudo20261227';
 import { timingFor, presets as styles } from './shooting-profile.js?v=kyudo20261227';
@@ -725,7 +726,8 @@ function drawPose(human, x, height, replay) {
   archer.position.set(x, height, 0);
   const kind = atHome ? 'single' : match.kind;
   const { nock, dir } = poseShooter({
-    kind, yaw:entekiYaw(x,faceX(x)),
+    kind, yaw:entekiYaw(x,faceX(x)), row:atHome?0:shotRow(),goal:atHome?1:match.goal,
+    priorTurn:atHome?undefined:match.personal?.priorTurn,
     human, gear, pose, phase: atDrawStart() ? 'hiki' : state,
     age: atDrawStart() ? 0 : state === 'aftermath' ? Math.max(0,stateAge-inspectTime()) : stateAge,
     clock, blend: firstBlend,
@@ -733,29 +735,161 @@ function drawPose(human, x, height, replay) {
   });
   if (after && flight.fault) dropArrow(flight.arrow,pose,clock-flight.releasedAt);
   if (!after && ['menu', 'prep', 'breathe', 'uchi', 'hiki', 'kai'].includes(state)) {
-    activeArrow = arrowPool[shotIndex % arrowPool.length];
+    activeArrow = manualArrow();
     activeArrow.otoya = kind === 'otoya';
     activeArrow.visible = true;
     activeArrow.position.copy(nock);
     activeArrow.quaternion.setFromUnitVectors(FORWARD, dir);
   }
 }
-function preparation(lane,field,id) {
-  const turn=actions.get(field);
-  if(turn?.lane===lane) return actionAt(turn,clock);
-  const tail=match.tails?.get(field*MAX_LANES+lane);
-  if(tail && actionAt(tail,clock).phase!=='done')return actionAt(tail,clock);
-  const move = lineMotion(match, clock, id);
-  const row = match?.laneShots.get(field * MAX_LANES + lane) || 0;
-  if(local && turn && cfg.lanes>1 && row<match.goal && !move) {
-    const f=local.round.fields[field], next=f.order[(f.shots+1)%cfg.lanes];
-    if(lane===next && !f.team.members[lane].human && !skipped('cpuPrep')){
-      const overlap=clock-turn.since-turn.readyDuration+turn.overlap;
-      if(overlap>0)return {phase:'prep',progress:Math.min(1,overlap/turn.overlap),kind:arrowKind(row,match.goal)};
-    }
+// A nocking clock belongs to a position within a field, never to the
+// match-wide cursor. The cursor still grants exactly one scoring ticket.
+const slotKey=(field,lane)=>field*MAX_LANES+lane;
+const managerLine=()=>local ? local.allCPU && !local.alternate : spectator.active;
+function cadence(field,lane,row,person) {
+  const self=local ? person?.human : field===playerField() && controlledLane(lane);
+  const timing=timingFor(person||{},row);
+  const speed=self ? 1 : local ? (local.rules.tempo[field]||1) : spectator.active ? 1 : cfg.cpuTempo;
+  const rhythm=person?.ability?.tempo??1;
+  return {lane,field,speed,timing,rhythm,manager:managerLine()};
+}
+function slotPlan(field,lane,row,person,commit=false) {
+  const key=slotKey(field,lane);
+  const saved=match.plans.get(key);
+  if(saved?.row===row)return saved;
+  const prior=match.tails.get(key)?.plan;
+  const start=row%4 ? prior?.end : row ? match.stands.get(field)?.at : match.entered+ENTRY_TIME;
+  const plan=prepareInterval({...cadence(field,lane,row,person),start:start??clock,
+    row,goal:match.goal,priorTurn:row%4?prior?.turn:undefined});
+  if(commit)match.plans.set(key,plan);
+  return plan;
+}
+function orderAt(field){
+  if(local)return local.round.fields[field].order;
+  if(field===playerField())return match.order;
+  if(field===opponentField() && match.opponent)return match.awayOrder;
+  return Array.from({length:cfg.lanes},(_,i)=>i);
+}
+// Notify only the neighbour(s) entitled to move. In a two-person line
+// the third position is still holding its first shaft. It will pick up
+// the cue once its own bow has been lowered.
+function cueLine(field,lane,plan){
+  if(cfg.battle!=='team'||cfg.lanes<2||local?.rules.order==='free')return;
+  const order=orderAt(field);
+  let prior=plan, i=order.indexOf(lane), row=plan.row;
+  if(i<0)return;
+  for(let depth=1;depth<order.length && depth<=2;depth++) {
+    if(++i===order.length){i=0;row++}
+    if(row>=match.goal || Math.floor(row/4)!==Math.floor(plan.row/4))return;
+    const next=order[i], person=personForSlot(field,next);
+    if(!person || (match.laneShots.get(slotKey(field,next))||0)!==row)return;
+    const p=slotPlan(field,next,row,person,true);
+    const options=cadence(field,next,row,person);
+    hookInterval(p,prior,options);
+    if(!options.manager || depth>1)return;
+    liftInterval(p,prior,options);
+    prior=p;
   }
-  const kind = arrowKind(row, match?.goal || 1);
-  return { ...(move || { phase: 'waiting' }), kind };
+}
+// During a long match one field can already be returning with its next
+// four arrows while the other is still finishing the preceding stand.
+function changeStand(field,lane,shot){
+  const row=shot+1;
+  if(row>=match.goal || row%4 || match.stands.get(field)?.row===row)return;
+  const members=cfg.battle==='team'?orderAt(field):[lane];
+  if(members.some(i=>match.laneShots.get(slotKey(field,i))!==row))return;
+  const leave=Math.max(clock,...members.map(i=>match.tails.get(slotKey(field,i))?.plan.end||0));
+  const omit=key=>local ? !local.allCPU&&skipped(key) : !spectator.active&&cfg.prepareFrom!=='full';
+  const enter=leave+(omit('entry')?0:LINE_TIME);
+  const at=enter+(omit('entry')?0:SALUTE_TIME)+(omit('feet')?0:LINE_TIME);
+  const stand={field,row,leave,enter,at};
+  match.stands.set(field,stand);
+  if(local){
+    (local.round.moves??=[]).push(stand);
+    local.round.fields[field].ready=at;
+  }
+}
+function stepBetween(stand,now){
+  if(!stand || now<stand.leave || now>=stand.at)return null;
+  if(now<stand.enter)return {phase:'exit',kind:'empty',progress:(now-stand.leave)/LINE_TIME};
+  return lineMotion({entered:stand.at-ENTRY_TIME},now);
+}
+function playerMove(){
+  return lineMotion(match,clock,session.activeId)||stepBetween(match.stands.get(playerField()),clock);
+}
+function clearField(field){
+  for(const c of boardCells)if(c.field===field)turnPanel(c,null,true);
+  for(const a of [...npcPool,...arrowPool])if(a.localSide===field)a.visible=false;
+  if(local){
+    boardLayers['field-'+field]=Array(cfg.lanes*4).fill(null);
+    return;
+  }
+  for(const key of Object.keys(boardLayers))
+    if(fieldForLayer(key)===field)boardLayers[key].fill(null);
+  if(field===playerField()){
+    resetImpactHistory();rollMental();setBoardHeading();
+  }
+}
+// Assign a unique physical shaft to each slot in a four-arrow stand.
+// The same archer can be human or CPU. Ownership never crosses fields.
+function teamArrow(field,lane,row){
+  const slot=(row%4)*MAX_LANES+lane;
+  const a=field===0?arrowPool[slot]:npcPool[((field-1)*4*MAX_LANES+slot)%npcPool.length];
+  a.localSide=field;
+  return a;
+}
+function manualArrow(){
+  return cfg.battle==='team' && match && state!=='menu' ?
+    teamArrow(playerField(),activeLane,shotRow()) : arrowPool[shotIndex%arrowPool.length];
+}
+function startPlan(field,lane,row,person){
+  // Four arrows form one stand. No fifth shaft can appear until the
+  // preceding stand is complete, including the last archer's lowering.
+  if(row && row%4===0 && match.stands.get(field)?.row!==row) {
+    match.stands.set(field,{row,at:clock});
+  }
+  const plan=slotPlan(field,lane,row,person,true);
+  const options=cadence(field,lane,row,person);
+  if(plan.hook==null) {
+    // A free choice, or a block entered in the middle of a competition,
+    // has no preceding lift signal. Never backdate the trigger.
+    const already=plan.ready<clock;
+    hookInterval(plan,null,options);
+    if(already){plan.breath+=clock-plan.hook;plan.hook=clock}
+  }
+  return plan;
+}
+function registerTail(field,lane,plan,direction,shot){
+  const key=slotKey(field,lane);
+  match.tails.set(key,{plan,direction,shot});
+  match.laneShots.set(key,plan.row+1);
+  match.plans.delete(key);
+  // The next shooting position already has its preparation clock. A
+  // release unblocks its lift; no need to wait for zanshin or yudaoshi.
+  cueLine(field,lane,plan);
+}
+function manualTail(){
+  const plan=match.personal;
+  const k={zanshin:skipped('hold')?0:1.05/.94,lower:skipped('lower')?0:1.05/.74};
+  recover(plan,clock,k,flight.turn);
+  Object.assign(flight,{row:plan.row,goal:plan.goal,priorTurn:plan.priorTurn});
+  registerTail(playerField(),activeLane,plan,flight.form.dir,flight.shot);
+}
+function preparation(lane,field,id) {
+  const key=slotKey(field,lane);
+  const row=match.laneShots.get(key)||0, goal=match.goal;
+  const kind=arrowKind(row,goal);
+  const stand=match.stands.get(field);
+  const move=lineMotion(match,clock,id)||stepBetween(stand,clock);
+  if(move)return {row,goal,kind,...move};
+  const turn=actions.get(field);
+  const tail=match.tails.get(key);
+  if(tail && clock<tail.plan.end)return tailAt(tail.plan,clock,tail.direction,tail.shot);
+  if(turn?.lane===lane && turn.releasedAt==null)return actionAt(turn,clock);
+  if(row>=goal || row && row%4===0 && (stand?.row!==row||clock<stand.leave))
+    return {phase:'done',row,goal,kind:'empty'};
+  const plan=slotPlan(field,lane,row,personForSlot(field,lane));
+  return intervalMotion(plan,clock);
 }
 function laneVisible(lane, field) {
   if(local) return lane<cfg.lanes && (!(local.round.line || (outdoors()&&cfg.lanes===1)) ||
@@ -786,6 +920,7 @@ function pose(dt) {
   const participants = finals ? new Set(finalParticipants().map((p) => p.id)) : null;
   const active =
     !watch &&
+    !(state==='review' && !flight?.fault && !boardView && replayStarted==null && shotRow()+1<match.goal) &&
     !['npc', 'process', 'intermission', 'eliminated'].includes(state) &&
     (!finals || (participants.has(session.activeId) && session.finalSlots?.has(session.activeId)));
   const atHome = state === 'menu' || state === 'result';
@@ -867,7 +1002,7 @@ function pose(dt) {
     age: stateAge,
     replay,
     nocking: closeUp ? { kind: match.kind, t: stateAge } : null,
-    procession: state === 'process' && lineMotion(match, clock, session.activeId),
+    procession: state === 'process' && playerMove(),
     x,
     height,
     viewX, targetX:faceX(x),
@@ -888,6 +1023,14 @@ function pose(dt) {
     poster,
   });
   if(watch && local)watchCamera(camera,local,actions,lineup,clock,viewport,laneX,floorHeight(),npcFlights);
+  else if(watch && spectator.camera==='wide' && cfg.battle==='team'){
+    // Frame the actual shooting line. The former fixed overview looked
+    // into the roof on a single-field practice and cropped both feet.
+    const fields=Array.from({length:collegeFieldCount()},(_,i)=>i).filter(fieldActive);
+    const at=(lane,edge)=>laneX(lane,edge?fields.at(-1):fields[0]);
+    watchCamera(camera,{mode:cfg.mode,teams:[liveHomeTeam()]},actions,lineup,clock,viewport,at,
+      floorHeight(),npcFlights,false,{camera:fields.length>1?'wide':'front',selected:''});
+  }
   if (watch) {
     const p = vec(spot, 2.15 + height, 0).project(camera),
       allied = c?.person?.college === cfg.college;
@@ -1202,6 +1345,19 @@ function beginNPC(n) {
   n.sample=session.model.sample(n.person,n.ctx,targetType());
   n.equipment={...cfg,...n.person,target:targetType(),pan:n.field===0?.48:-.48};
   if(local)configureCPU(n);
+  const plan=n.plan=startPlan(n.field,n.lane,n.row,n.person);
+  if(local && !local.allCPU && (skipped('cpuPrep')||skipped('nock'))) {
+    const breath=skipped('cpuPrep')?0:Math.max(0,plan.breath-Math.max(clock,plan.hook));
+    plan.skipAt=clock;
+    plan.breath=clock+breath;
+    plan.hook=clock;
+    plan.ready=Math.min(plan.ready,clock);
+  }
+  liftInterval(plan,null,{...cadence(n.field,n.lane,n.row,n.person),rhythm:n.sample.rhythm,notBefore:clock});
+  // The next archer can be visible in hiki before the previous arrow
+  // lands. Do not release or sample a result without acquiring the ticket.
+  plan.launch=Math.max(clock+.2,plan.kai+n.sample.hold*n.timing.kai/n.speed);
+  cueLine(n.field,n.lane,plan);
   Object.assign(n,cpuTrajectory(n.equipment,n.sample,wind,laneX(n.lane,n.field),floorHeight(),targetType(),faceX(laneX(n.lane,n.field),n.field)));
   actions.set(n.field,n);
   preparePanel(n.field,n.lane,n.row%4);
@@ -1210,17 +1366,15 @@ function beginNPC(n) {
 function updateNPC(dt) {
   for (const [field,n] of actions) {
     if(n.releasedAt!==undefined) {
-      if(n.landed && (local || actionAt(n,clock).phase==='done')) {
-        actions.delete(field);
-        if(local)match.tails.set(field*MAX_LANES+n.lane,n);
-      }
+      if(n.landed) actions.delete(field);
       continue;
     }
-    if(actionAt(n,clock).phase!=='flight')continue;
+    if(clock<n.plan.launch)continue;
     if(local)n.ticket.phase='flight';
     n.releasedAt=clock;
-    match.laneShots.set(n.field * MAX_LANES + n.lane, n.row + 1);
-    n.arrow=npcPool[npcPoolIndex++%npcPool.length];
+    recover(n.plan,clock,n.timing);
+    registerTail(n.field,n.lane,n.plan,n.direction,n.shot);
+    n.arrow=cfg.battle==='team'?teamArrow(n.field,n.lane,n.row):npcPool[npcPoolIndex++%npcPool.length];
     n.arrow.otoya=n.kind==='otoya';
     n.arrow.visible=true;
     n.age=0;
@@ -1256,6 +1410,7 @@ function updateNPC(dt) {
     session.model.record(n.person,n.sample,n.ctx);
     if(!local)cpuLanded(n);
     n.done(n.hit,n.sample);
+    changeStand(n.field,n.lane,n.row);
   }
 }
 function plant(arrow, tip, dir) {
@@ -1380,7 +1535,7 @@ function prepareMatch(phase, goal, extra = {}) {
     phase,
     goal,
     cursor: 0,
-    laneShots: new Map(),
+    laneShots: new Map(), plans:new Map(), tails:new Map(), stands:new Map(),
     hits: Array(cfg.lanes).fill(0),
     fired: Array(cfg.lanes).fill(0),
     rivalRows: 0,
@@ -1620,9 +1775,10 @@ function finishShot(verdict, p) {
 // can end immediately, but the turn queue and the scorebook still own it.
 const atDrawStart = () => state === 'breathe' && match?.shortDraw;
 const duringEntry = () => state === 'process' && match?.departing == null &&
-  lineMotion(match,clock,session.activeId)?.phase === 'enter';
+  playerMove()?.phase === 'enter';
 function startAtDraw() {
   match.shortDraw = true;
+  if(match.personal)match.personal.skipAt=clock;
   state = 'breathe';
   stateAge = 0;
   boardView = false;
@@ -1632,11 +1788,13 @@ function skipPreparation() {
   if (!match || paused || held || spectator.active || contextLost) return;
   if (duringEntry()) {
     match.skipNext = true;
-    match.entered = clock - ENTRY_TIME;
+    const stand=match.stands.get(playerField());
+    if(stand && clock<stand.at)stand.at=clock;
+    else match.entered = clock - ENTRY_TIME;
     match.stepAt = null;
     turnClock = 0;
     if(local){
-      for(const f of local.round.fields)f.ready=clock;
+      for(const f of local.round.fields)if(!stand||f.side===stand.field)f.ready=clock;
       stepLocal(0);
     }else processTurns(0);
   } else if (state === 'prep' || (state === 'breathe' && !match.shortDraw)) startAtDraw();
@@ -1657,7 +1815,17 @@ function prepShot() {
   preparePanel(playerField(), activeLane, shotRow() % 4);
   match.kind = arrowKind(shotRow(), match.goal);
   state = 'prep';
-  stateAge = cfg.prepareFrom === 'torikake' ? readyAt(match.kind) : 0;
+  const plan=match.personal=startPlan(playerField(),activeLane,shotRow(),activePerson());
+  if(manual)manual.plan=plan;
+  if((cfg.prepareFrom==='torikake'||skipped('nock')) && clock<plan.hook){
+    plan.breath-=plan.hook-clock;
+    plan.hook=plan.ready=clock;
+  }else if(skipped('body') && clock<plan.at+1.3){
+    const diff=plan.at+1.3-clock;
+    plan.at-=diff; plan.ready-=diff; plan.hook-=diff; plan.breath-=diff;
+  }
+  stateAge = prepAge(plan,clock);
+  if(clock>=plan.breath){state='breathe';stateAge=0}
   match.shortDraw = false;
   match.reviewHeld = false;
   if (match.skipNext || cfg.prepareFrom === 'hiki') startAtDraw();
@@ -1679,7 +1847,10 @@ function prepShot() {
   popTimer = 0;
   if(cfg.battle==='individual' && match.phase==='normal' && dualField()){
     const rival=session.qualGroup.find(p=>p.slot.field===opponentField()&&p.slot.lane===match.cursor%cfg.lanes);
-    if(rival)rivalShot(rival,rival.slot.lane,match.cursor,opponentField(),'rear');
+    if(rival){
+      const {lane,field}=rival.slot;
+      rivalShot(rival,lane,match.laneShots.get(slotKey(field,lane))||0,field,'rear');
+    }
   }
   updateRecords();
   renderHUD();
@@ -1689,6 +1860,8 @@ function beginHold(id, x = 0, y = 0) {
   audio.init();
   held = { id, x, y };
   if(manual)manual.drawAt=clock;
+  match.personal.raise=clock;
+  cueLine(playerField(),activeLane,match.personal);
   boardView = false;
   const phase = Math.cos(((stateAge * Math.PI * 2) / 2.6) * mentalState().breath);
   focus = local?.rules.focus===false ? .75 : clamp(1 - Math.abs(phase), 0, 1);
@@ -1726,7 +1899,7 @@ function beginHold(id, x = 0, y = 0) {
 // transition, but never call the launch solver or put a dot on the mato.
 function hazukobore(part) {
   const form = liveForm().form;
-  const arrow = arrowPool[shotIndex % arrowPool.length];
+  const arrow = manualArrow();
   const name = ['打起し', activePerson().style === 'shamen' ? '引分け前半' : '大三', '引分け'][part];
   const verdict = {
     fault:true, hit:false, perfect:false, label:'失・筈こぼれ', points:0, kai:0,
@@ -1736,7 +1909,7 @@ function hazukobore(part) {
   arrow.visible = true;
   arrow.otoya = match.kind === 'otoya';
   flight = {fault:true, form, arrow, releasedAt:clock, verdict};
-  match.laneShots.set(playerField() * MAX_LANES + activeLane, shotRow() + 1);
+  manualTail();
   recordImpact(null,verdict);
   pushEvent(activeLane,false,true,verdict);
   state='aftermath';
@@ -1755,7 +1928,7 @@ function release() {
   const early = state !== 'kai', { form, sway } = liveForm();
   form.drawForm = stroke.form ?? drawForm(stroke);
   const s = solveRelease(equipment(), form, aim, wind, charge, kai, sway,manual?.rng??Math.random),
-    a = arrowPool[shotIndex % arrowPool.length];
+    a = manualArrow();
   a.visible = true;
   const heldForm = form;
   flight = {
@@ -1778,7 +1951,7 @@ function release() {
       (early ? 0.16 : 1),
     snap: 0.19 - (0.09 * charge) / 100,
   };
-  match.laneShots.set(playerField() * MAX_LANES + activeLane, shotRow() + 1);
+  manualTail();
   state = 'flight';
   stateAge = 0;
   firstBlend = Math.min(firstBlend, 1);
@@ -2067,7 +2240,7 @@ function advanceRivals() {
   const lane=i%cfg.lanes, row=Math.floor(i/cfg.lanes);
   const fields=Array.from({length:collegeFieldCount()},(_,f)=>f).filter(f=>f!==playerField()&&fieldActive(f));
   if(match.phase==='normal'){
-    if(dualField()) {
+    if(dualField()&&!independent()) {
       const team=session.rivals[0];
       rivalShot(team.members[lane],lane,row,opponentField(),'rear',team);
     }
@@ -2075,7 +2248,7 @@ function advanceRivals() {
   }
   for (const [j,r] of session.rivals.entries()) {
     const field=fields[j]??null;
-    rivalShot(r.members[lane],lane,row,field,'rival-'+r.id,r);
+    if(field==null||!independent())rivalShot(r.members[lane],lane,row,field,'rival-'+r.id,r);
   }
   $('rivalInfo').textContent='64チーム / 他射場 '+session.rivals.slice(0,3).map(r=>r.name+' '+r.score+'中').join(' / ');
 }
@@ -2129,6 +2302,7 @@ function clearStand(){
 function enterLine(holding) {
   match.entered = clock;
   match.laneShots.clear();
+  match.plans.clear();match.tails.clear();match.stands.clear();
   match.departing = null;
   match.holding = holding;
   match.staying = null;
@@ -2142,6 +2316,7 @@ function enterLine(holding) {
 
 function leavingLine(staying) {
   if (match.departing == null) {
+    for(const t of match.tails.values())if(clock<t.plan.end)return true;
     if (staying?.size && staying.size === session.finalSlots?.size) return false;
     match.departing = clock;
     match.staying = staying;
@@ -2153,16 +2328,17 @@ function leavingLine(staying) {
 }
 function advanceTurn(dt) {
   turnClock-=dt;
-  if(turnClock>0 || waitingForCPU())return;
+  if(turnClock>0 || waitingForCPU() || clock<match.stands.get(playerField())?.at)return;
   if (['izume','enkin'].includes(match.phase))return processIndividualFinal();
   if (cfg.battle==='individual' && match.phase==='qualifier')return processIndividualQualifier();
   if(match.cursor>=match.goal*rowSize())return endMatch();
   const lane=match.order[match.cursor%rowSize()], row=shotRow();
   if(match.cursor>0 && match.cursor%(rowSize()*4)===0 && !match.blockPrepared) {
-    clearStand();
+    if(cfg.battle==='team')clearField(playerField());
+    else clearStand();
     match.blockPrepared=true;
     notify(Math.floor(row/4)+1+'立目 / 矢を取り替え、呼吸を整える');
-    turnClock=1.4;
+    turnClock=0;
     return;
   }
   match.blockPrepared=false;
@@ -2186,8 +2362,14 @@ function advanceTurn(dt) {
     updateRecords();
   });
 }
-function nextShot() {
-  if (state !== 'review' || paused) return;
+function teamHandoff(){
+  return cfg.battle==='team' && cfg.lanes>1 && !flight.fault &&
+    (local?!local.round.fields[manual.side].ended:match.cursor+1<match.goal*cfg.lanes);
+}
+function nextShot(automatic=false) {
+  if (paused || (state !== 'review' && !(automatic===true && state==='aftermath'))) return;
+  if(flight?.fault)match.personal.end=clock;
+  changeStand(playerField(),activeLane,shotRow());
   setReplay(false);
   $('formReplay').hidden = true;
   boardView = false;
@@ -2202,7 +2384,7 @@ function nextShot() {
   shotIndex = records.length;
   state = 'process';
   stateAge = 0;
-  turnClock = 0.25;
+  turnClock = automatic===true ? 0 : .25;
   advanceRivals();
   $('world').focus({ preventScroll: true });
 }
@@ -3139,8 +3321,8 @@ function renderHUD() {
     return;
   }
   const first = state === 'hiki' && stateAge < TEMPO.daisan,
-    prep = state === 'prep' && nockingCue(match.kind, stateAge, activePerson().style, activePerson().shooting);
-  const move = state === 'process' && lineMotion(match, clock, session.activeId);
+    prep = state === 'prep' && nockingCue(match.kind, stateAge, activePerson().style, activePerson().shooting,shotRow(),match.goal);
+  const move = state === 'process' && playerMove();
   const opening = move?.phase === 'enter' && move.step > 0;
   const mewari=state==='hiki' && activePerson().style==='shamen' && atMewari(stateAge);
   let info = atDrawStart() ? ['引分け', 'HIKIWAKE', '環が重なったら長押し。横、斜め下へ。'] : mewari ? ['目割り','MEWARI','目の高さを通って口割りへ。'] : first
@@ -3412,7 +3594,6 @@ function take(id, x = 0, y = 0) {
   if (held || paused || contextLost) return false;
   if (mustRehold && ['uchi', 'hiki', 'kai'].includes(state)) {
     held = { id, x, y };
-  if(manual)manual.drawAt=clock;
     if (state !== 'kai') {
       const restart = startDraw(viewport.w, viewport.h, x, y, id === 'keyboard');
       Object.assign(stroke, { side: restart.side, keyboard: restart.keyboard, lift: restart.lift, span: restart.span });
@@ -3619,17 +3800,21 @@ function stepMatch(dt) {
     if(!manual || session.finished){stepEffects(dt);return}
   }else if(independent())runOtherField();
   if (state === 'process') processTurns(dt);
-  else if (state === 'prep' && stateAge + 1e-9 >= prepTime(match.kind)) {
-    state = 'breathe';
-    stateAge = 0;
+  else if (state === 'prep') {
+    stateAge=prepAge(match.personal,clock);
+    if(clock>=match.personal.breath){state='breathe';stateAge=0}
   } else if (state === 'uchi' || state === 'hiki') {
     const next = tickDraw(stroke, dt, arrows);
-    if(manual && state!=='hiki' && next.state==='hiki')manual.hikiAt=clock;
+    if(state!=='hiki' && next.state==='hiki'){
+      match.personal.draw=clock;
+      if(manual)manual.hikiAt=clock;
+    }
     state = next.state;
     stateAge = next.age;
     if (state === 'kai') {
       arrows.clear();
       kai = 0;
+      match.personal.kai=clock;
       stroke.form = drawForm(stroke);
       focus = 0.6 * focus + 0.4 * (1 - stroke.penalty);
       aimSpeed = 0;
@@ -3649,7 +3834,19 @@ function stepMatch(dt) {
       }
     }
   } else if (willAdvance() && stateAge >= REVIEW_DELAY) nextShot();
-  else if (state === 'flight') updateFlight(dt);
+  else if (state === 'flight') {
+    updateFlight(dt);
+    if(state==='aftermath') {
+      if(teamHandoff())nextShot(true);
+      else {
+        // The featured solo archer is still being inspected; its lowering
+        // starts later than that of a team-mate still visible on the line.
+        const plan=match.personal;
+        plan.lower=clock+(skipped('impact')?0:inspectTime())+(skipped('hold')?0:1.05);
+        plan.end=plan.lower+(skipped('lower')?0:1.05);
+      }
+    }
+  }
   else if (state === 'aftermath' && stateAge + 1e-9 >= (skipped('hold')?0:1.05)+(skipped('lower')?0:1.15)+(skipped('impact')?0:inspectTime())) {
     state = 'review';
     stateAge = 0;
@@ -4118,7 +4315,7 @@ function processTurns(dt) {
   if (spectator.active) {
     const upcoming = nextCPU();
     if (upcoming && spectator.window?.key !== upcoming.key) {
-      spectator.window = { ...upcoming, used: false, ready: clock + (spectator.skipping ? 0 : 1.5) };
+      spectator.window = { ...upcoming, used: false, ready: clock + 1.5 };
       spectator.current = { ...upcoming, impact: null };
       if (cfg.coach) {
         const stand = match.id + ':' + Math.floor(match.cursor / (4*cfg.lanes));
@@ -4148,9 +4345,10 @@ function cpuLanded(n) {
       expires: clock + 0.95,
     };
     if (p.college === cfg.college) spectator.allyLast = spectator.last;
+    if(n.field!==playerField() && independent())return;
     const w = spectator.window;
     if (w?.key === n.cheerKey) w.ready = Math.max(w.ready, clock + 1.15);
-    turnClock = Math.max(turnClock, 1.1);
+    if(cfg.battle!=='team')turnClock = Math.max(turnClock, 1.1);
   }
   spectatorPaintAt = -1;
 }
@@ -4809,13 +5007,35 @@ document.addEventListener('asobi:resume', () => {
 // Tournament fixtures keep the existing coach, entry and bracket flows. An
 // opponent's queue may be full while the home slot is already available.
 function independent(){
-  return !local && session && !session.finished && cfg.battle==='team' && match?.opponent && dualField();
+  return !local && session && !session.finished && cfg.battle==='team' && match &&
+    (match.opponent && dualField() || match.phase==='normal' && dualField() ||
+      match.phase==='qualifier' && (dualField() || cfg.mode==='arena'));
 }
 function runOtherField(){
   if(!['process','npc','prep','breathe','uchi','hiki','kai','flight','aftermath','review'].includes(state))return;
+  if(!match.opponent){
+    if(clock<match.entered+ENTRY_TIME || match.departing!=null)return;
+    const fields=Array.from({length:collegeFieldCount()},(_,f)=>f).filter(f=>f!==playerField()&&fieldActive(f));
+    let slowest=match.goal*cfg.lanes;
+    for(const [j,field] of fields.entries()){
+      const team=session.rivals[j];
+      if(!team)continue;
+      const shots=match.fieldScores.get(team)?.shots??0;
+      slowest=Math.min(slowest,shots);
+      if(shots>=match.goal*cfg.lanes||actions.has(field)||npcQueue.some(n=>n.field===field)||
+          clock<match.stands.get(field)?.at)continue;
+      if(shots && shots%(4*cfg.lanes)===0)clearField(field);
+      const lane=shots%cfg.lanes;
+      rivalShot(team.members[lane],lane,Math.floor(shots/cfg.lanes),field,match.phase==='normal'?'rear':'rival-'+team.id,team);
+    }
+    match.opponentCursor=slowest;
+    return;
+  }
   const field=opponentField();
   if(match.opponentCursor>=match.goal*cfg.lanes || actions.has(field) || npcQueue.some(n=>n.field===field) ||
     clock<match.entered+ENTRY_TIME || match.departing!=null)return;
+  if(clock<match.stands.get(field)?.at)return;
+  if(match.opponentCursor && match.opponentCursor%(4*cfg.lanes)===0)clearField(field);
   advanceOpponent(Math.floor(match.opponentCursor/cfg.lanes));
 }
 function waitingForCPU(){
@@ -4877,12 +5097,12 @@ function startLocal(options) {
 function beginLocalRound(){
   const round=local.round;
   const phase=round.line?'enkin':round.index?(cfg.lanes===1?'izume':'teamTie'):'team';
-  prepareMatch(phase,round.goal,{opponent:local.teams[1],izume:round.index,tails:new Map()});
+  prepareMatch(phase,round.goal,{opponent:local.teams[1],izume:round.index});
   match.kind=arrowKind(0,round.goal);
   const delay=round.index?(skipped('result')?0:1.4):
     Math.max(0,ENTRY_TIME-(skipped('entry')?SALUTE_TIME:0)-(skipped('feet')?LINE_TIME:0));
   const wait=local.allCPU?(round.index?1.4:ENTRY_TIME):delay;
-  match.entered=clock+wait-ENTRY_TIME;
+  round.entered=match.entered=clock+wait-ENTRY_TIME;
   if(delay===0)match.stepAt=null;
   for(const f of round.fields)f.ready=clock+wait;
   if(round.index) {
@@ -4902,33 +5122,14 @@ function configureCPU(n){
   const f=local.round.fields[n.field],k=n.timing;
   n.ticket=f.turn;
   if(local.rules.tempo[n.field])n.sample.rhythm=.48*n.sample.rhythm+.52;
-  const s=n.sample;
   k.kai*=2.6;
-
-  // An all-CPU fixture always has the same simulation timeline. The
-  // presentation can seek through preparation but must not shorten it.
-  if(!local.allCPU){
-    if(skipped('cpuPrep')||skipped('nock'))k.prep*=.04;
-    else if(skipped('body'))k.prep*=.91;
-  }
-  const fullPrep=prepTime(n.kind)*s.rhythm*k.prep;
-  const prior=f.history.at(-1);
-  const canOverlap=prior && !prior.manual && cfg.lanes>1 && (local.allCPU || (!skipped('cpuPrep') && !skipped('nock')));
-  const advance=canOverlap?fullPrep:0;
-  n.since-=advance/n.speed;
-  n.readyDuration=(prepTime(n.kind)*s.rhythm*k.prep+.45*s.rhythm+1.12*s.rhythm*k.uchi+2.04*s.rhythm*k.hiki+s.hold*k.kai)/n.speed;
-  n.overlap=Math.min(fullPrep/n.speed,Math.max(1,(n.readyDuration-advance/n.speed)*.92));
   n.hot=n.ticket.important;
 }
 function startField(f) {
   const turn=local.begin(f.side,clock);
   if(!turn)return;
   const {side,lane,row,person}=turn;
-  if(row && row%4===0 && f.shots%cfg.lanes===0){
-    boardLayers['field-'+side]=Array(cfg.lanes*4).fill(null);
-    for(const cell of boardCells)if(cell.field===side)turnPanel(cell,null,true);
-    for(const arrow of [...npcPool,...arrowPool])if(arrow.localSide===side)arrow.visible=false;
-  }
+  if(row && row%4===0 && f.shots%cfg.lanes===0)clearField(side);
   const other=local.round.fields[1-side];
   const ctx=shotContext(match.phase,match.id,row,lane,cfg.lanes,match.goal,f,other,false,!local.rules.pressure);
   ctx.row=row;
@@ -4942,12 +5143,11 @@ function startField(f) {
     shotIndex=records.length;
     match.cursor=f.shots;
     prepShot();
-    if(state==='prep')stateAge=skipped('nock')?readyAt(match.kind):skipped('body')?1.3:stateAge;
     notify(f.team.name+'　'+person.initial+' の番です');
   }else{
     const n={person,lane,field:side,row,ctx,side:side?'away':'home',done:(hit,sample)=>{
       landLocal(turn,{...sample,hit,kai:sample.hold*n.timing.kai/n.speed,
-        shot:n.shot,release:n.releasedAt,kind:n.kind,direction:n.direction,since:n.since,speed:n.speed,timing:n.timing});
+        shot:n.shot,release:n.releasedAt,kind:n.kind,direction:n.direction,since:n.since,speed:n.speed,timing:n.timing,plan:n.plan});
     }};
     beginNPC(n);
     spectator.current=n;
@@ -4962,9 +5162,12 @@ function landLocal(turn,sample){
   if(last?.arrow)last.arrow.localSide=turn.side;
   if(turn.person.human && flight?.arrow)flight.arrow.localSide=turn.side;
   const omit=key=>!local.allCPU && skipped(key);
-  f.ready=clock+(omit('switch')?0:.32);
+  f.ready=clock+(cfg.lanes>1||omit('switch')?0:.32);
   if(cfg.lanes===1 || f.ended)f.ready=Math.max(f.ready,clock+(omit('hold')?0:.6)+(omit('lower')?0:.55));
-  if(f.shots%(4*cfg.lanes)===0&&!f.ended)f.ready+=omit('entry')?0:1.3;
+  if(f.ended || f.shots%(4*cfg.lanes)===0) {
+    for (const lane of f.order)f.ready=Math.max(f.ready,match.tails.get(slotKey(turn.side,lane))?.plan.end||0);
+    if(!f.ended)f.ready+=omit('entry')?0:1.3;
+  }
   markBoard(turn.row%4,turn.lane,entry.hit,'field-'+turn.side,turn.person.human);
   match.laneShots.set(turn.side*MAX_LANES+turn.lane,turn.row+1);
   match.hits[turn.lane]+=Number(entry.hit);
@@ -4983,7 +5186,7 @@ function manualImpact(hit,v){
   records.push(e);
   session.controlled++;
   const sample={hit,x:e.impactX,y:e.impactY,ground:e.ground,fault:e.fault,type:targetType(),kai:v.kai,focus:v.focus,
-    shot:flight.shot,drawAt:manual.drawAt,hikiAt:manual.hikiAt,release:flight.releasedAt,manual:true,kind:match.kind,direction:flight.form.dir};
+    plan:manual.plan,shot:flight.shot,drawAt:manual.drawAt,hikiAt:manual.hikiAt,release:flight.releasedAt,manual:true,kind:match.kind,direction:flight.form.dir};
   session.model.record(person,sample,ctx);
   landLocal(manual,sample);
   manual.done=true;
@@ -5000,11 +5203,19 @@ function timeoutLocal(f) {
     session.controlled++;
     afterMental(false);
     $('hold').hidden=true;
-    arrowPool[shotIndex%arrowPool.length].visible=false;
+    manualArrow().visible=false;
     manual=null;flight=null;state='npc';stateAge=0;
   }
   actions.delete(f.side);
+  const k=slotKey(f.side,turn.lane);
+  const p=match.plans.get(k);
+  if(p){
+    p.release=p.lower=p.end=clock;
+    sample.plan=p;
+    registerTail(f.side,turn.lane,p);
+  }
   landLocal(turn,sample);
+  changeStand(f.side,turn.lane,turn.row);
   notify(turn.person.initial+'　時間超過・失');
 }
 function stepLocal(dt){
@@ -5050,6 +5261,7 @@ function stepLocal(dt){
   }
   session.outcome=local.winner>=0?local.teams[local.winner].name+' の勝利':local.doubleTimeout?'双方時間切れ・引き分け':'引き分け';
   match.departing=clock;
+  round.departing=clock;
   local.endAt=clock+(!local.allCPU&&skipped('entry')?0:LINE_TIME);
 }
 function renderLocal(){
@@ -5096,6 +5308,13 @@ function watchRate(){
   if(local && localView.slow && spectator.speed>1) {
     for(const n of actions.values())if(n.hot && (!n.landed || clock-n.releasedAt<n.shot.contactTime+.5) &&
       ['uchi','hiki','kai','flight','zanshin','lower'].includes(actionAt(n,clock).phase))return 1;
+    // An upcoming important lift can precede its scoring ticket. Inspect
+    // only the public scorebook, never the sampled trajectory in progress.
+    for(const [key,p] of match.plans){
+      const lane=key%MAX_LANES, side=Math.floor(key/MAX_LANES);
+      if(p.raise==null || p.raise>clock || p.launch!=null)continue;
+      if(important(local.round,{lane,side,row:p.row,person:local.teams[side].members[lane]}))return 1;
+    }
   }
   return spectator.speed;
 }
@@ -5107,10 +5326,17 @@ function seekAutomatic(){
       if(local.round.index)return skipped('result');
       return skipped(clock<match.entered+SALUTE_TIME?'entry':'feet');
     }
-    if(!actions.size) return skipped('switch');
+    for(const {plan} of match.tails.values()){
+      if(clock<plan.end && !skipped(clock<plan.lower?'hold':'lower'))return false;
+    }
+    if(!actions.size){
+      const move=local.round.moves?.find(m=>clock>=m.leave&&clock<m.at);
+      return move?skipped(clock<move.at-LINE_TIME?'entry':'feet'):skipped('switch');
+    }
     for(const action of actions.values()){
       const pose=actionAt(action,clock);
-      if(pose.phase==='prep' && (skipped('cpuPrep')||skipped('nock')||(skipped('body')&&pose.age<1.3)))continue;
+      if(pose.phase==='prep' && (skipped('cpuPrep') || (skipped('nock')&&pose.age<readyAt(pose.kind)) ||
+        (skipped('body')&&pose.age<1.3)))continue;
       if(action.landed && skipped('hold') && skipped('lower'))continue;
       return false;
     }
@@ -5174,6 +5400,20 @@ const startTape=installViewing({
   },
 });
 function replayMotion(s,now){
+  if(s.plan){
+    const p=s.plan;
+    if(now>=s.release){
+      if(s.fault)return {phase:'done',row:s.row+1,goal:p.goal,kind:'empty'};
+      return tailAt(p,now,s.direction,s.shot);
+    }
+    if(!s.manual)return actionAt({...s,sample:s},now);
+    const i={...p,raise:s.drawAt,draw:s.hikiAt??p.draw??s.drawAt,kai:p.kai??s.release};
+    if(p.skipAt!=null && now>=p.skipAt) {
+      i.at=i.ready=i.hook=i.breath=p.skipAt;
+      if(s.hikiAt==null && now<s.drawAt)return {...i,phase:'hiki',progress:0};
+    }
+    return {...intervalMotion(i,now),direction:s.direction};
+  }
   const elapsed=now-s.release;
   if(s.fault)return {phase:'waiting',kind:'empty'};
   if(elapsed>=0)return {phase:elapsed<.95?'zanshin':'lower',kind:s.kind,since:elapsed,progress:clamp((elapsed-.95)/.8,0,1),direction:s.direction,shot:s.shot};
@@ -5204,7 +5444,15 @@ function showTape(now) {
   for(const a of [...arrowPool,...npcPool])a.visible=false;
   const visible=r.shots.filter(s=>s.started<=time);
   const finished=visible.filter(s=>s.landed<=time);
+  // Keep all the personal clocks for this instant, even those that
+  // have not yet received a turn. Only released arrows enter the pool.
+  // A saved departure is in the future for most seek positions.
+  const line=lineMotion(time<r.departing ? {entered:r.entered} : r,time);
+  const byLane=new Map();
   const turns=new Map(),air=[];
+  for(const s of r.shots) {
+    if((s.plan?.at??s.started)<=time)byLane.set(slotKey(s.side,s.lane),s);
+  }
   for(const s of visible){
     if(time<s.release+1.8 && !s.fault)turns.set(s.side,{...s,field:s.side,sample:s,speed:s.speed||1,since:s.since??s.started,livePhase:s.manual?replayMotion(s,time).phase:undefined,
       releasedAt:time>=s.release?s.release:undefined,hot:s.important});
@@ -5215,15 +5463,22 @@ function showTape(now) {
     if(!o.g.visible)continue;
     const p=clip.teams[field].members[lane];
     dress(o,p,uniformFor);
-    const turn=turns.get(field);
-    const motion=turn?.lane===lane?replayMotion(turn,time):{phase:'waiting',kind:arrowKind(finished.filter(s=>s.side===field&&s.lane===lane).length,r.goal)};
+    const s=byLane.get(slotKey(field,lane));
+    const row=s ? s.row+Number(time>=s.release) : 0;
+    const stand=r.moves?.findLast(m=>m.field===field&&m.leave<=time);
+    const move=line||stepBetween(stand,time);
+    const motion={row,goal:r.goal,kind:arrowKind(row,r.goal),phase:'waiting'};
+    if(move)Object.assign(motion,move);
+    else if(s && time<(s.plan?.end??s.release+1.8))Object.assign(motion,replayMotion(s,time));
+    else if(s && row%4===0 && stand?.row!==row)motion.kind='empty';
     const x=at(lane,field);
     positionOnLine(o,motion,x,height,far && n===3 ? entekiYaw(x,entekiTargetX(field,n,true)) : 0);
     poseOther(o,time,motion);
   }
-  let i=0;
-  for(const s of visible.filter(s=>s.shot&&s.release<=time).slice(-npcPool.length)){
-    const a=npcPool[i++],shot=s.shot,age=Math.min(time-s.release,shot.contactTime);
+  const stands=[0,1].map(side=>Math.floor((visible.findLast(s=>s.side===side)?.row??0)/4));
+  for(const s of visible.filter(s=>s.shot&&s.release<=time&&Math.floor(s.row/4)===stands[s.side]).slice(-2*4*MAX_LANES)){
+    const slot=(s.row%4)*MAX_LANES+s.lane;
+    const a=(s.side?npcPool:arrowPool)[slot],shot=s.shot,age=Math.min(time-s.release,shot.contactTime);
     const p=flightAt(shot,age);
     const dir=vec(p.vx,p.vy,p.vz).normalize(),point=vec(p.x,p.y,p.z);
     a.visible=true;a.otoya=s.kind==='otoya';plant(a,point,dir);

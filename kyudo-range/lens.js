@@ -128,17 +128,20 @@ export function cameraRig(camera) {
       cy = narrow ? 0.48 : 0.45;
       key = 'release-replay';
     } else if (r.nocking) {
-      // The chest-facing camera shows the two shafts above one another
-      // and the palm turning over. Stay inside the next archer's lane.
+      // Keep the planted horn and the two arrows on the boards inside
+      // the frame, then follow the lifting hands up to shoulder height.
       const { t, kind } = r.nocking;
-      const close = quiet ? 0.65 : smooth((t - 1.75) / 1.26) * smooth((prepTime(kind) - t) / 1.64);
-      const wide = quiet ? 1 : smooth((t - 6.2) / 1.9);
-      look.set(x + 0.02, height + lerp(1.28, 1.19, close), 0.07 * close * (1 - wide));
-      destination.set(x + 1.18, height + lerp(1.48, 1.41, close), -0.04);
-      const span = lerp(2.93, 1.22, close);
-      const across = lerp(2.55, lerp(1.81, 2.52, wide), close);
-      fov = angle(Math.max(span, across / aspect), destination.distanceTo(look));
-      cy = narrow ? 0.54 : 0.53;
+      const u=t+(kind==='haya'?0:2.6);
+      const lift=smooth((u-5.56)/1.52);
+      const close=quiet?0:lift*smooth((prepTime(kind)-t)/1.64);
+      const floor=1-lift;
+      const wide=smooth((u-7.15)/1.4);
+      look.set(x+.025+.22*floor, height+lerp(.83,1.22,lift), .118*floor+.06);
+      destination.set(x+1.39+.92*floor, height+1.45+.21*floor, -.06-.98*floor);
+      const span = lerp(2.82,1.7,close);
+      const across = lerp(3.22, lerp(2.3,2.99,wide), close);
+      fov = angle(Math.max(span,across/aspect),destination.distanceTo(look));
+      cy = narrow?.53:.51;
       // Once the pair is accounted for, show the thumb seating below
       // the nock and the grip. Widen again before the head turns.
       const s = t - readyAt(kind);
@@ -152,7 +155,7 @@ export function cameraRig(camera) {
         look.lerp(target,detail);
         destination.lerp(vec(x+1.33,height+1.55,-0.39),face);
         look.lerp(vec(x,height+1.32,-0.10),face);
-        fov = lerp(fov,angle(Math.max(0.45,0.83/aspect),destination.distanceTo(look)),detail);
+        fov = lerp(fov,angle(Math.max(0.57,0.89/aspect),destination.distanceTo(look)),detail);
         fov = lerp(fov,angle(Math.max(1.32,1.68/aspect),destination.distanceTo(look)),face);
       }
       key = 'nocking';

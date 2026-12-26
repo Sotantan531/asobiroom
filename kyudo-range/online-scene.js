@@ -1,7 +1,8 @@
-import { arrowKind, prepTime } from './yatsugae.js?v=kyudo20261227';
+import { arrowKind, prepTime, intervalMotion } from './interval.js?v=kyudo20261227';
+import { nextPlan, readyPlan, fieldMove, turnAngle } from './online-interval.js?v=kyudo20261227';
 import { positionOnLine, entekiYaw } from './footwork.js?v=kyudo20261227';
 import { vec, smooth } from './engine.js?v=kyudo20261227';
-import { TARGET, TARGETS, TSUNOMI, COLLEGE_PRESETS, flightAt, equipmentStats } from './flight.js?v=kyudo20261227';
+import { TARGET, TARGETS, COLLEGE_PRESETS, flightAt, equipmentStats } from './flight.js?v=kyudo20261227';
 import { dress, poseOther } from './archers.js?v=kyudo20261227';
 import { FORWARD, LENGTH } from './gear.js?v=kyudo20261227';
 import { shootingForm } from './form.js?v=kyudo20261227';
@@ -32,8 +33,7 @@ function shiftFlight(last, pose, x, cfg) {
   return {
     shot, form: pose, age: 0, releasedAt: (last.at - last.turn.at) / 1000,
     early: last.early, clean: perfect, verdict: last.verdict,
-    turn: Math.PI * TSUNOMI[cfg.tsunomi].turn * (0.8 + 0.4 * cfg.torque) *
-      (0.18 + 0.82 * charge / 100) * (last.early ? 0.16 : 1),
+    turn:turnAngle(last,cfg),
     snap: 0.19 - 0.09 * charge / 100,
   };
 }
@@ -48,7 +48,7 @@ export async function reviewArrow(room, last) {
   const pose = shootingForm(cfg,d.phase,d.age,0,0,t.aim,d.sway,t.wind,d.charge,relativeX);
   const frozen = shiftFlight(last,pose,relativeX,cfg);
   const { reviewForm } = await import('./shot-studio.js?v=kyudo20261227');
-  reviewForm(cfg,outfit(person),{...frozen,kind:arrowKind(t.arrow-1,t.arrows),kai:d.kai});
+  reviewForm(cfg,outfit(person),{...frozen,kind:arrowKind(t.arrow-1,t.arrows),row:t.arrow-1,goal:t.arrows,priorTurn:t.plan?.priorTurn,kai:d.kai});
 }
 
 function audioGear(cfg, last) {
@@ -98,6 +98,14 @@ export function onlineScene(world) {
 
   function startTurn(w, room, turn, cfg, opening, now) {
     const { range, actors, gear, audio } = w;
+    // A handoff can occur on the very frame the preceding shaft
+    // arrived. Resolve its final contact before binding the next arrow.
+    if(flight && !flight.rest && !flight.fault && previous!=null && now>=previous){
+      const prior=room.lasts?.find(last=>last?.turn.id===current);
+      if(prior && now>=prior.until)
+        advanceArrow(w,prior,flight.releasedAt+flight.shot.contactTime+.001,0,
+          equipment(room.players[prior.turn.seat].roster[prior.turn.lane],prior.turn.target),false);
+    }
     current = turn.id;
     flight = null;
     const far = isEnteki(turn.target);
@@ -111,12 +119,20 @@ export function onlineScene(world) {
     const x = atLane(w,turn.slot,field,cfg.mode,lanes,common);
     const targetX = far ? entekiTargetX(field,lanes,!common) : x;
     TARGET.x = targetX;
-    const key = [turn.kind,turn.no,turn.stand,far ? '' : turn.gender,lanes,far ? '' : otherGender].join('/');
+    const key = [turn.kind,turn.no,lanes].join('/');
+    const stands = [0,1].map(i=>{
+      const t=turn.seat===i ? turn : fieldTurn(room,i,now);
+      return t ? t.stand+'/'+(far?'':t.gender) : formation?.stands[i];
+    });
     if (formation?.key !== key || previous > now) {
       gear.spareArrow.visible = false;
       for (const a of [...gear.arrowPool, ...gear.npcPool]) a.visible = false;
     }
-    formation = { line:line.length >= opposite.length ? line : opposite, x, targetX, yaw:entekiYaw(x,targetX), fields, lanes, key, common, otherGender };
+    // The other field can still be partway through its previous stand.
+    for(let i=0;i<2;i++)if(formation?.stands[i]!==stands[i])
+      for(const a of i?gear.npcPool:gear.arrowPool)a.visible=false;
+    formation = { line:line.length >= opposite.length ? line : opposite, x, targetX,
+      yaw:entekiYaw(x,targetX),fields,lanes,key,stands,common,otherGender };
     gear.set(cfg);
     range.reset(turn.target);
     range.update(fields, common ? 0 : -1, 0, lanes);
@@ -142,43 +158,45 @@ export function onlineScene(world) {
     if (opening != null) audio.step();
   }
 
-  function motionFor(actor, room, now, opening) {
-    const seat = actor.field;
-    const t = fieldTurn(room,seat,now);
-    const previous = room.lasts?.[seat];
-    if (t && t.lane === actor.wait.lane && t.gender === actor.person.gender) {
-      const kind = arrowKind(t.arrow-1,t.arrows);
-      if (previous?.turn.id === t.id) {
-        const since = Math.max(0,(now-previous.at)/1000);
-        if (previous.verdict.fault) return {phase:'done'};
-        return {phase:since > 1.1 ? 'lower' : 'zanshin', since, progress:Math.min(1,since-1.1), shot:previous.shot, kind};
+  function motionFor(actor,room,now,opening) {
+    const seat=actor.field,lane=actor.wait.lane;
+    const t=fieldTurn(room,seat,now);
+    const move=fieldMove(room,t,now);
+    if(move)return {row:t.arrow-1,goal:t.arrows,kind:arrowKind(t.arrow-1,t.arrows),...move};
+    const last=room.lasts?.[seat];
+    const old=last?.turn;
+    const since=last ? (now-last.at)/1000 : Infinity;
+    if(old?.lane===lane && since>=0 && since<2.1) {
+      const row=old.arrow-1,goal=old.arrows,kind=arrowKind(row,goal);
+      if(last.verdict.fault)return {phase:'done',row,goal,kind:'empty'};
+      return {row,goal,phase:since>1.05?'lower':'zanshin',since,progress:Math.max(0,(since-1.05)/1.05),
+        turn:turnAngle(last,actor.person),shot:last.shot,kind};
+    }
+    if(t && t.lane===lane && (isEnteki(t.target)||t.gender===actor.person.gender)) {
+      const row=t.arrow-1,goal=t.arrows,kind=arrowKind(row,goal);
+      if(old?.id===t.id)return {phase:'done',row:row+1,goal,kind:'empty'};
+      const time=Math.max(0,(now-t.at)/1000)+(t.overlap||0);
+      if((t.began==null || t.began>now) && !t.skipped){
+        if(t.plan && now/1000<t.plan.breath)return intervalMotion(t.plan,now/1000);
+        if(!t.plan && time<prepTime(kind))return {phase:'prep',age:time,row,goal,kind};
       }
-      const time = Math.max(0,(now-t.at)/1000) + (t.overlap || 0);
-      if ((t.began == null || t.began > now) && !t.skipped && time < prepTime(kind))
-        return { phase:'prep', age:time, kind };
-      const cfg = equipment(actor.person,t.target);
-      const d = remoteDraw(t,cfg,now);
-      if (d.phase === 'prep') return {phase:'breathe',kind};
-      return {phase:d.phase, age:d.age, sway:d.sway, kind};
+      const d=remoteDraw(t,equipment(actor.person,t.target),now);
+      return {phase:d.phase==='prep'?'breathe':d.phase,age:d.age,sway:d.sway,row,goal,kind};
     }
-    if (t?.next?.lane === actor.wait.lane) {
-      const kind = arrowKind(t.next.arrow-1,t.arrows);
-      const next = room.turns?.[seat];
-      const limit = next?.lane === actor.wait.lane ? next.overlap || 0 : 13;
-      const age = Math.min(limit, (now - t.at)/1000 - 1.3);
-      if (age > 0) return {phase:'prep',kind,age};
-    }
-    if (opening != null && actor.field === field) return {...actor.wait,phase:'enter',step:opening};
-    const count = room.round.rows[seat][actor.wait.lane].length;
-    const kind = arrowKind(count,room.round.arrows);
-    if (kind === 'empty') return {phase:'done'};
-    return {phase:'waiting',kind};
+    const row=room.round.rows[seat][lane].length,goal=room.round.arrows;
+    const kind=arrowKind(row,goal);
+    if(opening!=null && actor.field===field)return {phase:'enter',step:opening,row,goal,kind};
+    if(row>=goal)return {phase:'done',kind:'empty',row,goal};
+    if(t && (room.round.kind!==t.kind||room.round.no!==t.no||room.lines?.[seat] && room.lines[seat].stand!==t.stand))
+      return {phase:'done',kind:'empty',row:t.arrows,goal:t.arrows};
+    const plan=nextPlan(room,t,lane)||readyPlan(room,seat,lane,row);
+    if(plan)return intervalMotion(plan,now/1000);
+    return {phase:'waiting',row,goal,kind:row&&row%4===0?'empty':kind};
   }
-
   function otherFlight(w,room,turn,now,previous,muted) {
     if (formation.common || room.options.progress === 'alternate') return;
     const seat = 1-turn.seat, last = room.lasts?.[seat];
-    if (!last || last.verdict.fault || last.until < now || last.at > now) return;
+    if (!last || last.verdict.fault || last.until < now && previous>=last.until || last.at > now) return;
     const t = last.turn;
     if (!muted && previous != null && now > previous && now - previous < 550) {
       const cfg = audioGear(equipment(room.players[seat].roster[t.lane], t.target),last);
@@ -244,6 +262,13 @@ export function onlineScene(world) {
     if (current !== turn.id || previous > now || opposite && formation.otherGender !== opposite.gender) {
       startTurn(w,room,turn,cfg,frame.opening,now);
     }
+    if(opposite){
+      const line=opposite.stand+'/'+(isEnteki(opposite.target)?'':opposite.gender);
+      if(formation.stands[opposite.seat]!==line){
+        for(const a of opposite.seat?gear.npcPool:gear.arrowPool)a.visible=false;
+        formation.stands[opposite.seat]=line;
+      }
+    }
     const { x, targetX, yaw } = formation;
     const dt = previous == null ? 1 / 60 : Math.max(0, Math.min(0.25, (now - previous) / 1000));
     const lastFrame = previous;
@@ -257,8 +282,9 @@ export function onlineScene(world) {
     const inspect = !wide && !last?.verdict.fault && phase === 'aftermath' && age < (isEnteki(turn.target) ? 1.15 : 0.55);
     const hide = inspect || (!wide && phase === 'flight' && !last.early && clock - flight?.releasedAt > 0.1);
     const leaving = phase === 'exit';
-    const closeUp = !wide && phase === 'prep' && frame.opening == null;
-    actors.human.g.visible = gear.bow.visible = !hide && !leaving;
+    const moving = frame.lineMove;
+    const closeUp = !wide && phase === 'prep' && frame.opening == null && !moving;
+    actors.human.g.visible = gear.bow.visible = !hide && !leaving && !moving;
     if (last && !flight) {
       const d = sampleDraw(turn, cfg, last.at);
       const pose = shootingForm(cfg, d.phase, d.age, x, 0, turn.aim, d.sway, turn.wind, d.charge, targetX);
@@ -267,25 +293,26 @@ export function onlineScene(world) {
     }
     const formAge = frame.formAge ?? age;
     const pose = last ? flight.form : shootingForm(cfg, phase, formAge, x, 0, turn.aim, frame.sway, turn.wind, frame.charge, targetX);
-    if (leaving) gear.spareArrow.visible = false;
-    const shown = !leaving && poseShooter({ kind: frame.kind, yaw, human: actors.human, gear, pose, phase, age: formAge, clock, blend, flight, quiet, step: frame.opening });
+    if (leaving || moving) gear.spareArrow.visible = false;
+    const shown = !leaving && !moving && poseShooter({ kind: frame.kind, row:turn.arrow-1,goal:turn.arrows,priorTurn:turn.plan?.priorTurn,yaw, human: actors.human, gear, pose, phase, age: formAge, clock, blend, flight, quiet, step: frame.opening });
     if (last?.verdict.fault) dropArrow(arrow,flight.form,Math.max(0,clock-flight.releasedAt));
     else if (last) advanceArrow(w, last, clock, age, cfg, quietPlayback);
+    else if(moving)arrow.visible=false;
     else {
+      arrow.visible=true;
       arrow.position.copy(shown.nock);
       arrow.quaternion.setFromUnitVectors(FORWARD, shown.dir);
     }
     for (const actor of actors.lineup) {
       const featured = actor.field === field && actor.lane === turn.slot;
-      actor.g.visible = actor.online && (leaving || !featured) &&
+      actor.g.visible = actor.online && (leaving || moving || !featured) &&
         !closeUp && !hide && blend < 0.83;
       if (!actor.g.visible) continue;
-      const motion = leaving ? {phase,progress:frame.progress} : motionFor(actor,room,now,frame.opening);
-      if (leaving) {
-        const laneX = atLane(w,actor.lane,actor.field,cfg.mode,formation.lanes,formation.common);
-        const angle = cfg.mode === 'enteki' ? entekiYaw(laneX,entekiTargetX(actor.field,formation.lanes,!formation.common)) : 0;
-        positionOnLine(actor,motion,laneX,0,angle);
-      }
+      const motion = leaving ? {phase,progress:frame.progress,row:turn.arrows,goal:turn.arrows,kind:'empty'} :
+        motionFor(actor,room,now,frame.opening);
+      const laneX = atLane(w,actor.lane,actor.field,cfg.mode,formation.lanes,formation.common);
+      const angle = cfg.mode === 'enteki' ? entekiYaw(laneX,entekiTargetX(actor.field,formation.lanes,!formation.common)) : 0;
+      positionOnLine(actor,motion,laneX,0,angle);
       poseOther(actor, now / 1000, motion);
     }
     otherFlight(w,room,turn,now,lastFrame,quietPlayback);
@@ -293,7 +320,7 @@ export function onlineScene(world) {
     const watch = !own && !last;
     w.compose({
       nocking: closeUp ? { kind: frame.kind, t: formAge } : null,
-      dt, mode: cfg.mode, state: phase, age, procession: leaving ? frame : null, x, targetX, height: 0, viewX: x, width: viewport.w,
+      dt, mode: cfg.mode, state: phase, age, procession: leaving ? frame : moving, x, targetX, height: 0, viewX: x, width: viewport.w,
       screenHeight: viewport.h, flight, impact, spectator: wide ? 'whole' : watch ? 'focus' : null,
       slot: { x }, blend, quiet, aimAngle: viewport.zoom, tray: 0, equipment: cfg,
     });
