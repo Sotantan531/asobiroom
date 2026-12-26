@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>ASOBI ISLAND ｜ ミニゲーム攻略図鑑</title>
+<style>
+@font-face{font-family:Island;src:url('@@FONT@@');font-weight:900;font-display:swap}
+*{box-sizing:border-box}
+html{color-scheme:dark;--aqua:#7aefd5;--gold:#ffe171;--border:#27607d;--dark:#071e34}
+body{margin:0;background:var(--dark);color:#fff;font:900 16px/1.52 Island,system-ui,sans-serif;overflow-wrap:anywhere}
+header{background:radial-gradient(ellipse at 80% -80%,#0f8477,transparent 86%),linear-gradient(125deg,#114e70,#06334e);border-bottom:1px solid #45858a;padding:1.1em max(2.7vw,calc((100vw - 1570px)/2));display:flex;align-items:center;gap:1.3em}
+.brand{display:grid;gap:.3em}
+h1,h2,h3,h4,p,figure,summary{margin:0}
+h1{color:var(--gold);font:1000 clamp(21px,2.35vw,32px)/.97 Arial,sans-serif;letter-spacing:-.04em;text-shadow:0 .06em #89501b,0 .12em .16em #0c2440}
+header b{font-size:1.25em}
+header a{text-decoration:none;color:white;box-shadow:inset 0 0 0 1px #40a4af;padding:.55em .9em;border-radius:1.5em;background:#0b3f57}
+header a:after{content:" ↗";color:var(--aqua)}
+.faces{display:flex;margin-left:auto;padding-left:15px}
+.faces img{display:block;width:clamp(45px,5vw,76px);aspect-ratio:1;object-fit:cover;border-radius:50%;border:3px solid #ffdf84;background:#ba2c30;box-shadow:0 .17em .24em #041b2e70;margin-left:-15px}
+.faces img:nth-child(2){background:#1672ac}
+.faces img:nth-child(3){background:#208453}
+.faces img:nth-child(4){background:#ef9029}
+main{max-width:1660px;margin:0 auto;padding:1.18em 2.7vw 4em}
+nav,.row{display:flex;flex-wrap:wrap;align-items:center;gap:.52em}
+nav{font-size:15px}
+button,input,select{font:inherit;color:#ebfbff;background:#123b56;border:1px solid var(--border);border-radius:100px;line-height:1.4;padding:.55em 1em;cursor:pointer;min-width:0;max-width:100%}
+select{padding-right:.68em}
+input{cursor:text;width:min(100%,15em);margin-left:auto;background:#041b30}
+input::placeholder{color:#8cb4cb}
+button:hover,select:hover,header a:hover{filter:brightness(1.25)}
+button[aria-pressed=true]{background:var(--gold);border-color:#ffd338;color:#082d44}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--aqua);outline-offset:-3px}
+#reset{font-size:.93em;padding:.38em .62em;color:#b1cedb;background:none;border:none;text-decoration:underline}
+.row{margin:1.15em 0 .9em;font-size:14px;color:#a6cee5;justify-content:space-between}
+#count{font-size:1.14em;color:var(--aqua)}
+#list{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));align-items:start}
+figure{background:#103851;border:1px solid #225978;border-radius:17px;overflow:hidden;box-shadow:0 .18em .29em #0003;max-width:560px;--zone:#fbd260}
+figure[data-area="1"]{--zone:var(--aqua)}
+figure[data-area="2"]{--zone:#ffa477}
+summary{cursor:pointer;display:grid;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover}
+summary strong{display:flex;gap:.54em;align-items:center;padding:.73em .88em .32em;line-height:1.22;text-wrap:balance}
+summary em{border-radius:.55em;background:var(--zone);color:#092039;font:1000 .92em/1.1 Arial,sans-serif;padding:.3em .5em}
+summary strong:after{content:"＋";margin-left:auto;color:var(--aqua);font-size:1.13em}
+details[open] strong:after{content:"−"}
+summary small{color:var(--zone);font-size:.8em;padding:0 1.3em .97em;display:flex;gap:.8em}
+summary small span{color:#b2d5e7;padding-left:.8em;border-left:1px solid #5191a4}
+details[open]{background:linear-gradient(#0e3c56,#0a2d44)}
+article{border-top:1px solid var(--border);padding:1em 1.14em 1.2em;font-size:.93em;color:#e3f4ff}
+h3{font-size:1.06em;color:#fff}
+h4{color:var(--gold);font-size:.94em;margin:1em 0 .2em}
+.keys{color:var(--aqua);font-size:.94em;padding:.45em 0 .6em}
+.again{background:#124c5a;color:#fff8cd;border-radius:.67em;padding:.68em .83em;margin:1em 0;text-wrap:pretty}
+footer{display:flex;gap:.42em;flex-wrap:wrap}
+footer button{font-size:.84em;background:none;color:#a8e6f6}
+.compare #list{grid-template-columns:repeat(auto-fit,minmax(min(345px,100%),1fr))}
+@media(max-width:1150px){input{margin-left:0}nav{font-size:14px}}
+@media(max-width:775px){
+  header{padding:1.1em 4vw;flex-wrap:wrap;gap:.65em}
+  header b{font-size:1.02em}
+  header a{font-size:.78em;padding:.24em .92em}
+  main{padding:1em 4vw 1.5em}
+  .faces img{width:clamp(38px,11vw,65px);border-width:2px}
+  nav{gap:.52em .35em;font-size:13px}
+  nav button{padding:.54em .74em}
+  input{flex:1 1 176px}
+  .row{font-size:12px}
+}
+@media(max-width:384px){.faces{display:none}header{justify-content:space-between}}
+.proof nav,.proof .row,.proof a,.proof .faces,.proof small,.proof summary strong:after{display:none}
+.proof header{justify-content:space-between;padding:14px 21px}
+.proof main{padding:15px 21px}
+.proof h1{font-size:26px}
+.proof .brand{display:flex;align-items:center;justify-content:space-between;width:100%}
+.proof #list{grid-template-columns:repeat(5,minmax(0,1fr));gap:11px}
+.proof figure{border-radius:11px}
+.proof summary strong{padding:7px 9px;gap:6px;font-size:14px}
+</style>
+<body>
+<header>
+<div class="brand"><h1>ASOBI ISLAND</h1><b>ミニゲーム攻略図鑑</b></div>
+<div class="faces">@@FACES@@</div>
+<a href="https://asobiroom-dev.aza106302.workers.dev/dev/asobi-island/" rel="noreferrer">認証付きDEVで遊ぶ</a>
+</header>
+<main>
+<nav aria-label="種目を探す">
+<button data-area="-1" aria-pressed="true">すべて</button>
+<button data-area="3" aria-pressed="false">新着35</button>
+<button data-area="0" aria-pressed="false">南国ビーチ</button>
+<button data-area="1" aria-pressed="false">ジャングル</button>
+<button data-area="2" aria-pressed="false">火山</button>
+<select id="keys" aria-label="ボタンの数"><option value="">操作で絞る</option><option value="0">移動のみ</option><option value="1">1ボタン</option><option value="2">2ボタン</option></select>
+<select id="theme" aria-label="似た種目を比較"><option value="">似た種目を見比べる</option>@@THEMES@@</select>
+<input type="search" placeholder="番号・名前・キーワード" aria-label="検索">
+<button id="reset">リセット</button>
+</nav>
+<div class="row"><span id="help">画像を選ぶと、操作・勝負どころ・逆転のコツが開きます。</span><span id="count" aria-live="polite">全70種</span></div>
+<section id="list" aria-label="ミニゲーム一覧">@@GAMES@@</section>
+</main>
+<script>
+const $ = s=>document.querySelector(s), cards=[...document.querySelectorAll('figure')];
+const areaButtons=[...document.querySelectorAll('nav button[data-area]')], search=$('input'), keys=$('#keys'), theme=$('#theme');
+const tidy=s=>s.toLowerCase().normalize('NFKC').replace(/\s/g,'');
+const index=cards.map(f=>tidy(f.textContent));
+const original=$('#help').textContent;
+let area=-1;
+function update(change=false){
+  const compare=theme.value!=='';
+  const q=tidy(search.value);
+  const term=/^\d+$/.test(q)?+q:null;
+  document.body.classList.toggle('compare',compare);
+  let n=0;
+  cards.forEach((c,i)=>{
+    const d=c.dataset;
+    c.hidden=!( (area===-1 || (area===3?d.new==='1':+d.area===area)) &&
+      (!keys.value || d.keys===keys.value) &&
+      (!compare || d.codes.split(' ').includes(theme.value)) &&
+      (!q || (term===null ? index[i].includes(q) : +d.id===term)));
+    if(!c.hidden)n++;
+    if(change)c.querySelector('details').open=compare&&!c.hidden;
+  });
+  areaButtons.forEach(b=>b.setAttribute('aria-pressed',+b.dataset.area===area?'true':'false'));
+  $('#help').textContent=compare?'「'+theme.selectedOptions[0].textContent+'」の駆け引きを見比べよう。':original;
+  $('#count').textContent=n===0?'該当する種目がありません':n===70?'全70種':n+'種 / 70種';
+}
+function compare(value=''){
+  area=-1;keys.value='';search.value='';theme.value=value;
+  update(true); window.scrollTo(0,0);
+}
+areaButtons.forEach(b=>b.onclick=()=>{area=+b.dataset.area;theme.value='';update(true)});
+theme.onchange=()=>compare(theme.value);
+$('#reset').onclick=()=>compare();
+keys.onchange=()=>update(true);
+search.oninput=()=>update(true);
+document.querySelectorAll('footer button').forEach(b=>b.onclick=()=>compare(b.dataset.theme));
+</script>
+</body>
+</html>

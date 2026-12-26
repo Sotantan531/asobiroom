@@ -1,4 +1,6 @@
 import { games, available } from '../src/mini/catalog';
+import { nextTip } from '../src/mini/hints';
+import { patterns } from '../src/mini/variety';
 import { areas } from '../src/game/board';
 import { readFileSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
@@ -12,7 +14,35 @@ const kind = {
   memory: '記憶',
   battle: '対決',
 };
+const rows = JSON.parse(readFileSync('tools/tactics.json', 'utf8')) as [number, string, string][];
+const themes = [
+  '止める瞬間',
+  '勢いをつける',
+  '障害物をかわす',
+  '道順を覚える',
+  '動きを先読み',
+  '狙いを定める',
+  '足元のバランス',
+  'お宝を集める',
+  '小さな変化を追う',
+  '飛ばす角度と勢い',
+  '限界を見極める',
+  '相手の裏をかく',
+  'コース取り',
+  '足場を選ぶ',
+  '奪う・守る',
+  '色と順番',
+  '少ない手で解く',
+  'リズムと一撃',
+  '球を打ち返す',
+  '空中を飛ぶ',
+];
+assert.equal(patterns.length, themes.length);
+assert.equal(rows.length, available.length);
 const list = available.map((id) => {
+  const [n, decision, comeback] = rows[id - 1];
+  assert.equal(id, n);
+  assert.ok(decision && comeback && nextTip(id));
   const g = games[id - 1];
   const joy = g.pad === 'none' ? '' : g.pad === 'stick' ? '上下左右' : '左右';
   const controls = [joy, g.primary ? 'A ' + g.primary : '', g.secondary ? 'B ' + g.secondary : '']
@@ -25,6 +55,10 @@ const list = available.map((id) => {
     fresh: id === 35 || id >= 37,
     number: String(id).padStart(2, '0'),
     controls,
+    decision,
+    comeback,
+    again: nextTip(id),
+    related: themes.filter((_, i) => patterns[i].includes(id)),
   };
 });
 assert.equal(list.length, 70);
@@ -34,21 +68,26 @@ if (output) {
   writeFileSync(output, JSON.stringify(list));
 } else {
   const out = [
-    '# ミニゲーム進捗',
+    '# 70種の遊び方と逆転のコツ',
     '',
     '全70種。南国ビーチ24種、ジャングル24種、火山22種。各行の番号から実際のステージ画像を開ける。',
     '',
-    '先行DEV版は01〜34と36。今回追加した35種は35と37〜70で、ゲーム内の「新着35」から開ける。01〜50は当初の企画、51〜70は今回の追加企画。',
+    '重点3種の09、18、36に続き、残る67種のルール・CPU・演出を更新した。35と37〜70は「新着35」で選べる。星印はスペシャルラウンドの候補。',
     '',
-    '「テスト済み」はCPU戦、練習、本番、結果、ローカルリプレイ、再試行、ルームでの入力の再現と途中同期の自動検査を通した段階。全機種での完成判定は別途行う。星印はスペシャルラウンドの抽選候補。',
+    'AとBは画面ボタンまたはパッドの記号。キーボードの1Pは矢印キー、スペース、Xで操作できる。全種目とも本番前に練習可能。単発のローカル対戦は表彰台の「すぐ再戦」で同じ仲間とやり直せる。',
     '',
     '## 再確認の手順',
     '',
-    'ルールと入力の一覧は `node_modules/.bin/tsx tools/catalog.ts` で再生成できる。操作と解説の原本は `src/mini/catalog.ts`。テスト結果は [検証報告](TEST_REPORT.md) と各地方の記録を参照。',
+    'ゲームのディレクトリで `node --import tsx tools/catalog.ts` を実行するとこの表を再生成できる。操作は `src/mini/catalog.ts`、駆け引きと逆転の解説は `tools/tactics.json` にある。全種目の検証結果は [検証報告](TEST_REPORT.md) を参照。',
     '',
   ];
   for (const [i, area] of areas.entries()) {
-    out.push('## ' + area, '', '| 番号 | 種目 | 進捗 | 操作 | 目標 |', '| --- | --- | --- | --- | --- |');
+    out.push(
+      '## ' + area,
+      '',
+      '| 番号 | 種目 | 操作と目標 | 駆け引き | 逆転のコツ |',
+      '| --- | --- | --- | --- | --- |',
+    );
     for (const g of list.filter((g) => g.area === i)) {
       const img = '../public/captures/' + g.id + '.webp';
       assert.ok(readFileSync('docs/' + img).length > 5000);
@@ -60,10 +99,14 @@ if (output) {
           ') | ' +
           (g.special ? '★ ' : '') +
           g.title +
-          ' | テスト済み | ' +
-          g.controls +
           ' | ' +
+          g.controls +
+          '<br>' +
           g.aim +
+          ' | ' +
+          g.decision +
+          ' | ' +
+          g.comeback +
           ' |',
       );
     }

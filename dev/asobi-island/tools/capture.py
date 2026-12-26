@@ -11,10 +11,20 @@ p.add_argument('--quality',type=int,default=3)
 p.add_argument('--width',type=int,default=1024)
 p.add_argument('--height',type=int,default=576)
 p.add_argument('--thumbs',action='store_true')
-p.add_argument('--seed',type=int,default=4)
+p.add_argument('--seed',type=int,help='Override the recommended replay seed for all stages')
 opt=p.parse_args()
-times={9:4.55,18:3.2,36:3.17,40:2.46,41:2.5,42:2.9,43:2.48,44:3.25,45:3.61,46:17.28,47:5.81,49:4.87,50:28.0,65:2.72,66:8.2,67:25.00,68:3.71,69:6.24,70:2.80,51:3.93,52:2.9,53:4.3,54:2.12,55:5.53,56:3.88,57:1.53,58:2.2,59:1.75,60:1.27,61:0.53,62:0.7,63:8.6,64:3.87}
-times.update({30:7.85,32:8.36,50:28.5,65:3.73,66:8.43,67:0.85,68:3.71,69:.55,70:6.35})
+times={
+    1:10.44, 2:3.4, 3:4.3, 4:1.29, 5:6, 6:0.73, 7:2.9,
+    8:8.15, 9:4.05, 10:1.67, 11:14.8, 12:4.3, 13:1.9, 14:1.9,
+    15:10.2, 16:2.35, 17:4.68, 18:3.2, 19:1.55, 20:9.52, 21:2.64,
+    22:8.8, 23:0.48, 24:3.8, 25:11, 26:2.9, 27:1.28, 28:2,
+    29:2, 30:5.17, 31:4, 32:2, 33:1.9, 34:3.54, 35:3.63,
+    36:0.55, 37:2.58, 38:3.53, 39:8.93, 40:2.25, 41:2.5, 42:2.65,
+    43:2.82, 44:13.52, 45:17.4, 46:17.98, 47:0.82, 48:3.88, 49:13.28,
+    50:27.2, 51:3.72, 52:0.74, 53:1.95, 54:1.71, 55:3, 56:3.24,
+    57:2.46, 58:2.81, 59:4.97, 60:3.8, 61:0.65, 62:1.18, 63:2.79,
+    64:3.74, 65:1.13, 66:2.57, 67:5.06, 68:3.78, 69:7.48, 70:2.27,
+}
 dest=Path(opt.out)
 if opt.thumbs:dest=Path('public/captures')
 dest.mkdir(exist_ok=True,parents=True)
@@ -30,7 +40,8 @@ with sync_playwright() as pw:
  page.goto(f'http://127.0.0.1:{opt.port}/tools/stages.html?quality={opt.quality}')
  page.wait_for_function('!!window.show')
  for i in opt.ids:
-    got=page.evaluate('(args)=>show(...args)',[i,times.get(i,4.2),0,opt.seed,not opt.thumbs])
+    seed=opt.seed if opt.seed is not None else (84 if i==9 else 962 if (19<=i<=34 or 58<=i<=64) else 4)
+    got=page.evaluate('(args)=>show(...args)',[i,times[i],0,seed,not opt.thumbs])
     if opt.thumbs:
        data=base64.b64decode(got.split(',')[1])
        assert data[8:12]==b'WEBP' and len(data)>3000

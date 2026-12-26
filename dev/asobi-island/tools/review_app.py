@@ -78,7 +78,7 @@ with sync_playwright() as pw:
  };
  window.poseGame=async (id,t)=>{
    const s=createMatch({humans:1,game:id,mode:'free',level:2,heroes:[0,1,2,3]},199);
-   s.challenge.seed=4;s.stage={type:'play'};
+   s.challenge.seed=id===9?84:4;s.stage={type:'play'};
    island.launch(s,undefined,true);
    while(island.loading)await new Promise(r=>setTimeout(r,50));
    if([9,18,36].includes(id)){
@@ -95,7 +95,7 @@ with sync_playwright() as pw:
     if boards and (kind!='turn' or (boards!='all' and str(n) not in boards.split(','))):continue
     p.evaluate('([n,k])=>poseBoard(n,k)',[n,kind])
     screen('board-'+(str(n) if kind=='turn' else kind))
- for n,t in [(9,4.55),(18,3.2),(36,3.17),(51,3.93),(60,1.27),(65,2.72),(70,2.8)]:
+ for n,t in [(9,4.05),(18,3.2),(36,0.55),(51,3.93),(60,1.27),(65,2.72),(70,2.8)]:
     if boards or (games and str(n) not in games.split(",")):continue
     p.evaluate('([n,t])=>poseGame(n,t)',[n,t])
     screen('game-'+str(n))
