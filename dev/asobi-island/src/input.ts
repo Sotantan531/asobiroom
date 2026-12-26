@@ -34,6 +34,9 @@ export class InputHub {
   private pressed = new Set<string>();
   private touches = new Map<number, Touch>();
   private sticks = seats.map(() => ({ x: 0, y: 0 }));
+  // Retain a short flick across the interval between two simulated frames.
+  // The live stick always takes precedence and a poll consumes the flick once.
+  private flicks = seats.map(() => ({ x: 0, y: 0 }));
   private edges = seats.map(() => new Set<MotionKey>());
   active: number[] = [];
   private pointers = true;
@@ -69,6 +72,7 @@ export class InputHub {
     const key = button.dataset.hit as MotionKey,
       id = Number(button.dataset.row);
     if (!Number.isInteger(id) || id < 0 || id >= this.active.length) return;
+    if (key === 'stick' && [...this.touches.values()].some((t) => t.button === button)) return;
     ev.preventDefault();
     button.setPointerCapture(ev.pointerId);
     this.touches.set(ev.pointerId, { id, key, button, rect: button.getBoundingClientRect() });
@@ -83,7 +87,14 @@ export class InputHub {
     const x = ((ev.clientX - rect.left) / rect.width - 0.5) * 2.82,
       y = ((ev.clientY - rect.top) / rect.height - 0.5) * 2.82;
     const len = Math.max(1, Math.hypot(x, y));
-    this.sticks[t.id] = { x: x / len, y: y / len };
+    const stick = this.sticks[t.id];
+    stick.x = x / len;
+    stick.y = y / len;
+    if (Math.max(Math.abs(stick.x), Math.abs(stick.y)) > 0.16) {
+      const flick = this.flicks[t.id];
+      flick.x = stick.x;
+      flick.y = stick.y;
+    }
     t.button.style.setProperty('--dx', (x * 61) / len + '%');
     t.button.style.setProperty('--dy', (y * 61) / len + '%');
   };
@@ -91,6 +102,10 @@ export class InputHub {
     const t = this.touches.get(ev.pointerId);
     if (!t) return;
     this.touches.delete(ev.pointerId);
+    if (ev.type !== 'pointerup') {
+      if (t.key === 'stick') this.flicks[t.id].x = this.flicks[t.id].y = 0;
+      else this.edges[t.id].delete(t.key);
+    }
     if (t.key === 'stick') {
       this.sticks[t.id] = { x: 0, y: 0 };
       t.button.style.removeProperty('--dx');
@@ -110,6 +125,7 @@ export class InputHub {
     }
     this.touches.clear();
     this.sticks.forEach((v) => (v.x = v.y = 0));
+    this.flicks.forEach((v) => (v.x = v.y = 0));
   };
   configure(ids: number[], markup: string) {
     this.clear();
@@ -136,13 +152,16 @@ export class InputHub {
         for (const t of this.touches.values()) if (t.id === i && t.key === key) return true;
         return false;
       };
-      const stick = this.sticks[i];
+      const live = this.sticks[i],
+        flick = this.flicks[i];
+      const stick = Math.max(Math.abs(live.x), Math.abs(live.y)) > 0.16 ? live : flick;
       input.x = +hit(1, 15) - +hit(0, 14) || stick.x || pad?.axes[0] || 0;
       input.y = +hit(3, 13) - +hit(2, 12) || stick.y || pad?.axes[1] || 0;
       input.a = hit(4, 0);
       input.b = hit(5, 1);
       result[id] = this.pointers ? quantize(input) : neutral();
       this.edges[i].clear();
+      flick.x = flick.y = 0;
     }
     return result;
   }
