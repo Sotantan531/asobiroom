@@ -30,6 +30,8 @@ node ops/local-preview.mjs
 
 ```sh
 python3 tools/check_portal.py
+python3 tools/check_settings.py
+python3 tools/check_departure.py
 python3 tools/check_room.py
 GAME=15 python3 tools/check_room.py
 python3 tools/check_all.py

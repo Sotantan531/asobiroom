@@ -15,60 +15,38 @@ import { RigMotion } from './motion';
 
 function surfaceMaterial() {
   const m = new MeshStandardMaterial({ vertexColors: true });
-  m.name = 'Canopy • cloth, leather, enamel, skin, gold';
+  m.name = 'Painted explorer';
+  // Broad shapes and soft contact shadows stay readable even as a small pawn.
   m.onBeforeCompile = (program) => {
-    const shared =
-      'varying vec3 vSurface; varying vec3 restPoint; varying vec3 vFlow; varying float vRelief;\n';
+    const shared = 'varying vec3 vSurface; varying float vRelief;\n';
     program.vertexShader =
       shared +
-      'attribute vec3 finish; attribute vec3 flow; attribute float relief;\n' +
+      'attribute vec3 finish; attribute float relief;\n' +
       program.vertexShader.replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\n vSurface=finish; restPoint=position; vFlow=flow; vRelief=relief;',
+        '#include <begin_vertex>\n vSurface=finish; vRelief=relief;',
       );
     program.fragmentShader =
       shared +
       program.fragmentShader
-        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vSurface.x;')
-        .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vSurface.y;')
-        .replace(
-          '#include <color_fragment>',
-          `#include <color_fragment>
-        // Fine, stable surface texture, fading before subpixel thread noise can alias.
-        float grain=fract(sin(dot(floor(restPoint*610.),vec3(12.17,89.38,44.04))) * 7543.493);
-        float mask=1.-smoothstep(.0015,.008,length(fwidth(restPoint)));
-        float warp=sin((restPoint.x+restPoint.z)*1485.);
-        float weft=sin((restPoint.y-restPoint.z)*1671.);
-        diffuseColor.rgb *= 1.+((grain-.5)*.47+.085*warp*weft)*vSurface.z*mask;
-        // Run fine bands from root to tip, along the frame of each curved lock.
-        float flowAngle=atan(vFlow.x,vFlow.y+.00001);
-        float phase=flowAngle+.056*sin(vFlow.z*8.3);
-        float fiber=.085*sin(phase*21.+1.47)+.085*sin(phase*39.)+.069*sin(phase*66.+.8);
-        float fluting=.115*cos(phase*7.)+.087*cos(phase*13.+1.3);
-        float hair=smoothstep(.11,.84,dot(vFlow.xy,vFlow.xy));
-        float spacing=1.-smoothstep(.031,.19,length(fwidth(vFlow.xy)));
-        diffuseColor.rgb *= 1.+hair*(fluting*spacing+fiber*spacing*mask);
-        float hairGloss=hair*pow(max(0.,cos(3.9*vFlow.z-1.57+fluting*.36)),11.);
-        diffuseColor.rgb *= 1.+hairGloss*.37;
-      `,
-        )
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.62,0.96,vSurface.x);')
+        .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vSurface.y*0.32;')
         .replace(
           '#include <opaque_fragment>',
           `
-        float facing=clamp(dot(normal,normalize(vViewPosition)),0.,1.);
         float air=clamp(vRelief,0.,1.);
-        float rim=pow(1.-facing,2.7)*(.29+.71*smoothstep(-.29,.58,normal.y+normal.x*.48));
-        float glint=pow(max(0.,dot(normalize(vec3(-.45,.76,.64)),normal)),45.);
-        outgoingLight+=diffuseColor.rgb*(.036+.52*metalnessFactor);
-        outgoingLight*=vec3(.19,.115,.087)+vec3(.89,.919,.943)*pow(air,1.43);
-        outgoingLight+=rim*vec3(.84,.771,.635)*pow(air,2.5);
-        outgoingLight+=hair*vec3(.11,.122,.16)*glint*air*(1.01+fluting);
-        outgoingLight+=glint*vec3(.54,.446,.279)*metalnessFactor;
+        float facing=clamp(dot(normal,normalize(vViewPosition)),0.,1.);
+        float edge=1.-smoothstep(.04,.29,facing);
+        float lit=smoothstep(.08,.44,dot(normal,normalize(vec3(-.45,.76,.64))));
+        outgoingLight=mix(outgoingLight,diffuseColor.rgb*(.76+.42*lit),.34);
+        outgoingLight*=mix(vec3(.43,.35,.34),vec3(1.04),air);
+        outgoingLight*=1.-edge*.23;
+        outgoingLight+=diffuseColor.rgb*.21*vSurface.y;
         #include <opaque_fragment>
       `,
         );
   };
-  m.customProgramCacheKey = () => 'island-explorer-v1';
+  m.customProgramCacheKey = () => 'island-explorer-paint';
   return m;
 }
 function bake(id: number, detail: boolean) {

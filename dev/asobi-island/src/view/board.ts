@@ -297,7 +297,7 @@ export class Board {
         }
         facing = yawTo(at, camera.position) + 0.16 * Math.sign(right.dot(temp.subVectors(island.spots[n], at)));
         if ((turn || roll) && Math.abs(tile - n) < 3 && i !== p.id)
-          motion = roll ? 'cheer' : member.hero === 1 ? 'win' : 'happy';
+          motion = roll ? 'cheer' : member.hero === 1 ? 'idle' : 'happy';
       }
       if (action && moving) {
         at.copy(action.foot);

@@ -12,11 +12,9 @@ export function logo() {
       return { px, py: y + u * u * 27, tilt: u * 9, letter };
     });
     const layers = [
-      ['#04192f', '#041932', 39, 15],
-      ['#ffc02b', '#ffd143', 28, 12],
-      ['#612308', '#642605', 19, 13],
-      ['#002a45', '#062342', 16, 4],
-      ['#fff9bc', '#fffbd9', 8, -1],
+      ['#092448', '#092448', 31, 10],
+      ['#092448', '#092448', 30, 0],
+      ['#fffce3', '#fffce3', 10, -1],
       ['url(#' + gradient + ')', '#ffe067', 0, 0],
     ];
     return layers
@@ -34,7 +32,7 @@ export function logo() {
           letters
             .map(({ px, py, tilt, letter }) =>
               letter === 'O'
-                ? j === 5
+                ? j === layers.length - 1
                   ? '<use width="153" height="153" href="#i-compass" x="' +
                     (px - 76) +
                     '" y="' +
@@ -64,7 +62,7 @@ export function logo() {
   };
   return (
     '<h1 class="islandLogo" aria-label="ASOBI ISLAND　冒険島すごろく"><svg viewBox="0 0 800 399" role="img" aria-hidden="true">' +
-    '<defs><linearGradient x2="0" y2="100%" id="solar"><stop stop-color="#fffdc2"/><stop offset=".23" stop-color="#fff76a"/><stop offset=".56" stop-color="#ffd319"/><stop offset=".61" stop-color="#ffb315"/><stop offset="1" stop-color="#ff7612"/></linearGradient><linearGradient x2="0" y2="100%" id="tide"><stop stop-color="#ddffff"/><stop offset=".17" stop-color="#86fff6"/><stop offset=".56" stop-color="#10e5de"/><stop offset=".6" stop-color="#01c0e6"/><stop offset="1" stop-color="#1b77dd"/></linearGradient></defs>' +
+    '<defs><linearGradient x2="0" y2="100%" id="solar"><stop stop-color="#ffeb62"/><stop offset="1" stop-color="#ffae1c"/></linearGradient><linearGradient x2="0" y2="100%" id="tide"><stop stop-color="#66fff0"/><stop offset="1" stop-color="#07b8e5"/></linearGradient></defs>' +
     '<use href="#i-plant" width="175" height="175" x="15" y="58" transform="rotate(-31 102 145)"/><use href="#i-plant" width="175" height="175" x="609" y="42" transform="rotate(36 687 125)"/>' +
     row('ASOBI', [139, 118, 127, 150, 65], 187, 144, 'solar') +
     row('ISLAND', [55, 110, 102, 131, 139, 131], 164, 271, 'tide') +

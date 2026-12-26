@@ -104,7 +104,6 @@ export class RigMotion {
   ) {
     this.sole = shoeProfile(geometry);
     this.joints = rig.bones;
-    this.joints[J.Head].scale.set(1.125, 1.107, 1.11);
     this.before = rig.bones.map((bone) => bone.quaternion.clone());
     this.previousPositions = rig.bones.map((bone) => bone.position.clone());
     this.previousScales = rig.bones.map((bone) => bone.scale.clone());
@@ -162,7 +161,9 @@ export class RigMotion {
     let headShock = 0;
     let feel: Expression = 'smile',
       intensity = 0;
-    let wink = id === Marine && action === 'idle' ? smooth((Math.sin(t * 2.9 + 1) - 0.54) / 0.36) : 0;
+    // A single victory beat. Idle never holds a pose or repeats a wink.
+    const victoryV = id === Marine && action === 'win' ? 1 - smooth((t - 0.78) / 0.26) : 0;
+    const wink = victoryV * smooth((t - 0.18) / 0.11) * (1 - smooth((t - 0.46) / 0.14));
     let hipsZ = 0,
       hipsX = 0;
     switch (action) {
@@ -344,7 +345,6 @@ export class RigMotion {
           nod -= 0.082;
           glance = -0.09;
         }
-        wink = id === Marine && action === 'win' ? 1 : 0;
         feel = 'laugh';
         intensity = id === Kai ? 0.56 : 0.93;
         break;
@@ -355,8 +355,8 @@ export class RigMotion {
     const width = action === 'ride' ? 1 : action === 'roll' ? 1.103 : 1.047;
     spine.scale.set(width, 1, 1 + (width - 1) * 0.46);
     // Keep the foot and hand targets stable while exaggerating the silhouette.
-    head.position.y = 0.314;
-    head.scale.set(1.125 / Math.sqrt(width), 1.107, 1.11);
+    head.position.y = 0.301;
+    head.scale.set(1.206 / Math.sqrt(width), 1.137, 1.155);
     head.rotation.set(nod, glance, roll);
     const inertial = (walking ? Math.sin(phase * 2 - 0.48) * step : 0.139 * Math.sin(f)) * amplitude;
     bones[J.Fringe].rotation.x = clamp(inertial * 0.061 - headShock, -0.114, 0.055);
@@ -441,17 +441,17 @@ export class RigMotion {
             hz = id === Kai ? 0.182 : 0.139;
             down = -0.117;
             behind = -0.39;
-          } else if (id === Kai || (id === Marine && s < 0) || (id === Roy && s < 0)) {
-            hx = s * (id === Roy ? 0.253 : id === Marine ? 0.337 : 0.348);
-            hy = (id === Roy ? 0.674 : id === Marine ? 0.881 : 0.934) + 0.012 * Math.sin(f);
-            hz = id === Marine ? 0.304 : id === Kai ? 0.218 : 0.204;
+          } else if (id === Kai || (id === Roy && s < 0)) {
+            hx = s * (id === Roy ? 0.253 : 0.348);
+            hy = (id === Roy ? 0.674 : 0.934) + 0.012 * Math.sin(f);
+            hz = id === Kai ? 0.218 : 0.204;
             out = 0.584;
             down = -0.95;
             behind = -0.39;
           } else if (id === Marine) {
-            hx = s * 0.36;
-            hy = 0.588;
-            hz = 0.118;
+            hx = s * (0.342 + 0.013 * Math.cos(f + s));
+            hy = 0.564 + 0.012 * Math.sin(f + s);
+            hz = 0.114 + s * 0.027 * Math.sin(0.64 * f);
           }
           break;
         case 'walk':
@@ -555,6 +555,11 @@ export class RigMotion {
           hx = s * (id === Luna ? 0.348 : 0.376);
           hy = (id === Luna ? 0.856 : 1.062) + (action === 'win' ? 0.052 : 0.114) * Math.cos(t * 9.6);
           hz = id === Luna ? 0.238 : 0.199;
+          if (victoryV > 0 && s < 0) {
+            hx = mix(hx, -0.392, victoryV);
+            hy = mix(hy, 0.913 + 0.012 * Math.sin(f), victoryV);
+            hz = mix(hz, 0.313, victoryV);
+          }
           out = 0.71;
           behind = -0.21;
           break;
@@ -568,9 +573,9 @@ export class RigMotion {
       reach(hx, hy, hz).sub(origin).sub(spine.position);
       solve(arm, forearm, palm, target, pole.set(out * s, down, behind));
       const idle = action === 'idle';
-      const peace = idle && id === Marine && s < 0;
+      const peace = s < 0 ? victoryV : 0;
       const resting = idle && (id === Luna || (id === Kai && s > 0));
-      const casual = idle && id === Marine && s > 0;
+      const casual = idle && id === Marine;
       const openHand =
         casual ||
         action === 'trip' ||
@@ -584,7 +589,6 @@ export class RigMotion {
       r.copy(arm.quaternion).multiply(forearm.quaternion).invert();
       if (action === 'trip' || action === 'stand') palm.rotation.set(-0.045, 0, s * 2.971);
       else if (raised) palm.rotation.set(-2.781, -0.622, 0.642);
-      else if (peace) palm.rotation.set(0.248, -0.128, -3.067);
       else if (idle && id === Kai && s < 0) palm.rotation.set(-2.73, 0.258, -0.22);
       else if (resting) palm.rotation.set(-0.084, -2.809 * s, s * 1.049);
       else if (idle && id === Roy && s < 0) {
@@ -605,7 +609,7 @@ export class RigMotion {
               .applyQuaternion(arm.quaternion),
           )
           .add(arm.position);
-      } else if (casual) palm.rotation.set(-0.135, -0.177, 0.625);
+      } else if (casual) palm.rotation.set(-0.18, -0.85 * s, 0.32 * s);
       else if (action === 'ride') palm.rotation.set(-1.127, -0.221 * s, 0.08 * s);
       else if (action === 'clap') palm.rotation.set(-1.431, -1.483 * s, 0.013 * s);
       else {
@@ -613,6 +617,12 @@ export class RigMotion {
         r.identity();
       }
       palm.quaternion.premultiply(r);
+      if (peace) {
+        q.copy(palm.quaternion);
+        palm.rotation.set(0.248, -0.128, -3.067);
+        palm.quaternion.premultiply(r.copy(arm.quaternion).multiply(forearm.quaternion).invert());
+        palm.quaternion.slerp(q, 1 - peace);
+      }
       const mapGrip = idle && id === Roy && s < 0;
       const root = s < 0 ? J.RThumb : J.LThumb;
       const metacarpal = bones[root],
@@ -620,8 +630,8 @@ export class RigMotion {
       // The thumb opposes the fingers on a fist and crosses the folded ring
       // finger for Marine's V. When relaxed the thumb fans to the outside.
       if (peace) {
-        a.set(-0.005 * s, -0.033, 0.05);
-        b.set(-0.049 * s, -0.018, 0.007);
+        a.set(mix(0.015, -0.005, peace) * s, mix(-0.032, -0.033, peace), 0.05);
+        b.set(mix(-0.048, -0.049, peace) * s, mix(-0.02, -0.018, peace), mix(0.011, 0.007, peace));
       } else if (resting || openHand) {
         a.set(0.033 * s, -0.043, 0.026);
         b.set((resting ? -0.009 : 0.019) * s, -0.042, 0.012);
@@ -640,8 +650,20 @@ export class RigMotion {
       tip.quaternion.setFromUnitVectors(d, b.normalize()).premultiply(q.copy(metacarpal.quaternion).invert());
       for (let i = 0; i < 4; i++) {
         const { bone } = digit(s, i);
-        const loosen = peace && i < 2 ? 0.975 : openHand ? 0.9 : resting ? 0.81 : mapGrip ? 0.41 : 0.023;
-        const spread = peace && i < 2 ? (i === 0 ? -0.367 : 0.391) : 0.07 * (1.5 - i) * s;
+        const loosen =
+          peace && i < 2
+            ? mix(0.023, 0.975, peace)
+            : casual
+              ? 0.77 - 0.05 * i
+              : openHand
+                ? 0.9
+                : resting
+                  ? 0.81
+                  : mapGrip
+                    ? 0.41
+                    : 0.023;
+        const natural = 0.07 * (1.5 - i) * s;
+        const spread = i < 2 ? mix(natural, i === 0 ? -0.367 : 0.391, peace) : natural;
         bones[bone].rotation.set(-1.135 * (1 - loosen), 0, spread * loosen);
         bones[bone + 1].rotation.x = -(1.713 + 0.016 * i) * (1 - loosen);
       }

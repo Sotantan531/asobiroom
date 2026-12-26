@@ -64,11 +64,17 @@ for (const id of [Kai, Marine, Roy, Luna]) {
               assert.ok(tip.z > 0.059 && Math.abs(tip.x) < 0.024, 'thumb outside the curled fingers');
             }
           }
+          if (id === Marine && action === 'win' && t < 0.75) {
+            assert.ok(at(J.RIndexTip).x > at(J.RMiddleTip).x + 0.052);
+            assert.ok(at(J.RMiddleTip).y > at(J.RPinkyTip).y + 0.021);
+            assert.ok(at(J.RThumb).x > at(J.RHand).x);
+          }
           if (action === 'idle') {
             if (id === Marine) {
-              assert.ok(at(J.RIndexTip).x > at(J.RMiddleTip).x + 0.052);
-              assert.ok(at(J.RMiddleTip).y > at(J.RPinkyTip).y + 0.021);
-              assert.ok(at(J.RThumb).x > at(J.RHand).x);
+              for (const { wrist, fingers } of pairs) {
+                assert.ok(at(wrist).y < 0.65);
+                assert.ok(at(fingers[0] + 1).y < at(wrist).y);
+              }
             }
             if (id === Roy) {
               const chart = bones[J.Chart],
@@ -93,3 +99,36 @@ for (const id of [Kai, Marine, Roy, Luna]) {
     }
   });
 }
+
+test('Marine rests both hands and only flashes a V and wink once at victory', async () => {
+  const actor = await createHero(Marine);
+  try {
+    const bones = (actor.root.children[1] as SkinnedMesh).skeleton.bones;
+    const face = actor.root.children[2] as SkinnedMesh;
+    const eyes = face.morphTargetDictionary!;
+    const weights = face.morphTargetInfluences!;
+    const at = (j: number) => bones[j].getWorldPosition(local());
+    for (const action of ['idle', 'win', 'idle'] as const) {
+      for (let frame = 0; frame <= 180; frame++) {
+        const t = frame / 30;
+        actor.pose(action, t);
+        actor.root.updateMatrixWorld(true);
+        if (t < 0.14) continue;
+        const wrist = at(J.RHand);
+        const axis = bones[J.RHand].localToWorld(local(0, -1, 0)).sub(wrist);
+        assert.ok(axis.angleTo(wrist.clone().sub(at(J.RElbow))) < 1.43, action + ' wrist at ' + t);
+        if (action === 'idle' || t > 0.6) assert.equal(weights[eyes.blinkR], weights[eyes.blinkL]);
+        if (action === 'idle') {
+          assert.ok(wrist.y < 0.65 && at(J.LHand).y < 0.65);
+        } else if (t > 0.3 && t < 0.45) {
+          assert.ok(weights[eyes.blinkR] > 0.5 && weights[eyes.blinkL] < 0.1);
+          assert.ok(bones[J.RIndexTip].rotation.x > -0.1 && bones[J.RMiddleTip].rotation.x > -0.1);
+        } else if (t > 1.05) {
+          assert.ok(bones[J.RIndexTip].rotation.x < -1.5 && bones[J.RMiddleTip].rotation.x < -1.5);
+        }
+      }
+    }
+  } finally {
+    actor.dispose();
+  }
+});

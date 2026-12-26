@@ -27,7 +27,7 @@ function finishLibrary() {
       for (let i = 0; i < amt; i++) {
         const x = rand.next() * size,
           y = rand.next() * size;
-        g.fillStyle = colour(rand.between(30, 255), rand.next() * k);
+        g.fillStyle = colour(rand.between(30, 255), rand.next() * k * 0.34);
         g.fillRect(x, y, 1 + rand.next(), 1 + rand.next() * streak);
       }
     };
@@ -196,6 +196,9 @@ function finishLibrary() {
     g.restore();
   }
   for (let i = 0; i < 16; i++) field(i);
+  // Keep painted seams and wood grain, but quiet the texture behind the pawns.
+  g.fillStyle = colour(240, 0.27);
+  g.fillRect(0, 0, c.width, c.height);
   const atlas = new T.CanvasTexture(c);
   atlas.anisotropy = 4;
   atlas.colorSpace = T.SRGBColorSpace;
@@ -264,15 +267,15 @@ export class Workshop {
   matte = new T.MeshStandardMaterial({
     map: this.atlas,
     vertexColors: true,
-    roughness: 0.706,
+    roughness: 0.88,
     metalness: 0.061,
   });
-  gloss = new T.MeshStandardMaterial({ map: this.atlas, vertexColors: true, roughness: 0.28, metalness: 0.14 });
+  gloss = new T.MeshStandardMaterial({ map: this.atlas, vertexColors: true, roughness: 0.45, metalness: 0.08 });
   bronze = new T.MeshStandardMaterial({
     map: this.atlas,
     vertexColors: true,
-    roughness: 0.34,
-    metalness: 0.55,
+    roughness: 0.43,
+    metalness: 0.39,
   });
   leaves = new T.MeshLambertMaterial({ map: this.atlas, vertexColors: true, side: T.DoubleSide });
   unlit = new T.MeshBasicMaterial({

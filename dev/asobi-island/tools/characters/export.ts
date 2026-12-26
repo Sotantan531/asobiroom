@@ -41,12 +41,12 @@ function materials(mesh: SkinnedMesh, id: number) {
   if (relief.length !== colors.count) throw new Error('Stale contact light');
   // Convert custom shader lighting to vertex colour and assign glTF PBR materials per finish.
   for (let i = 0; i < colors.count; i++) {
-    const glow = (relief[i] / 255) ** 1.43;
+    const glow = relief[i] / 255;
     colors.setXYZ(
       i,
-      colors.getX(i) * (0.19 + 0.81 * glow),
-      colors.getY(i) * (0.115 + 0.885 * glow),
-      colors.getZ(i) * (0.087 + 0.913 * glow),
+      colors.getX(i) * (0.43 + 0.61 * glow),
+      colors.getY(i) * (0.35 + 0.69 * glow),
+      colors.getZ(i) * (0.34 + 0.7 * glow),
     );
   }
   const mats: MeshStandardMaterial[] = [];
@@ -61,7 +61,11 @@ function materials(mesh: SkinnedMesh, id: number) {
     if (section === undefined) {
       section = mats.length;
       lookup.set(key, section);
-      const material = new MeshStandardMaterial({ vertexColors: true, roughness, metalness });
+      const material = new MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 0.62 + 0.34 * roughness,
+        metalness: 0.32 * metalness,
+      });
       material.name =
         (
           {
@@ -105,7 +109,7 @@ function animation(id: number, motion: Motion, body: SkinnedMesh, face: SkinnedM
     controller.pose(motion, time);
     for (const [i, bone] of bones.entries()) {
       rotations[i].push(...bone.quaternion.toArray());
-      if (i === J.Pelvis || i === J.Chart || i === J.LArm || i === J.RArm)
+      if (i === J.Pelvis || i === J.Head || i === J.Chart || i === J.LArm || i === J.RArm)
         positions[i].push(...bone.position.toArray());
       if (i === J.Head || i === J.Spine || i === J.LHand || i === J.RHand)
         scales[i].push(...bone.scale.toArray());

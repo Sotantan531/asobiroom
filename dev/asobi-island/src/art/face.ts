@@ -143,10 +143,10 @@ export const expressions = [
 export type Expression = (typeof expressions)[number];
 type Mouth = [halfWidth: number, y: number, upturn: number, open: number, teeth: number, tongue: number];
 function smile(id: number): Mouth {
-  if (id === Roy) return [0.076, 1.12, 0.027, 0.009, 0.04, 0.02];
-  if (id === Luna) return [0.081, 1.132, 0.021, 0.053, 0.922, 0.012];
-  if (id === Marine) return [0.065, 1.131, 0.017, 0.066, 0.157, 0.504];
-  return [0.083, 1.134, 0.017, 0.084, 0.208, 0.503];
+  if (id === Roy) return [0.065, 1.118, 0.024, 0.011, 0.04, 0.02];
+  if (id === Luna) return [0.073, 1.129, 0.021, 0.044, 0.922, 0.012];
+  if (id === Marine) return [0.057, 1.119, 0.021, 0.012, 0.02, 0.01];
+  return [0.071, 1.133, 0.019, 0.066, 0.208, 0.503];
 }
 function emotion(id: number, ex: Expression): Mouth {
   switch (ex) {
@@ -191,9 +191,9 @@ function features(id: number, ex: Expression, detail: boolean, base?: Float32Arr
     s.muted = skip || gazeOnly;
     const cx = sign * (id === Roy ? 0.128 : 0.124) * tone,
       cy = 1.252 + (female ? 0.005 : 0);
-    const ax = (female ? 0.085 : 0.084) * tone,
-      ay = id === Roy ? 0.089 : female ? 0.087 : 0.084;
-    const gaze = ex === 'lookLeft' ? -0.015 : ex === 'lookRight' ? 0.015 : 0;
+    const ax = (female ? 0.074 : 0.073) * tone,
+      ay = id === Roy ? 0.08 : female ? 0.081 : 0.078;
+    const gaze = ex === 'lookLeft' ? -0.009 : ex === 'lookRight' ? 0.009 : 0;
     const ink = id === Luna ? 0x331205 : 0x201014;
     function arc(x: number) {
       return Math.sqrt(clamp(1 - sq(x)));
@@ -248,7 +248,7 @@ function features(id: number, ex: Expression, detail: boolean, base?: Float32Arr
     // Limbi, radial iris gradients, pupils and two catchlights per eye.
     s.muted = skip;
     const eyeCenter = (gaze - sign * 0.004) / ax;
-    const hx = id === Roy ? 0.692 : female ? 0.723 : 0.714;
+    const hx = id === Roy ? 0.814 : female ? 0.846 : 0.837;
     function lens(a: number, b: number, lift: number) {
       const x = eyeCenter + a * hx;
       const center = ex === 'lookUp' ? 0.567 : 0.462;
@@ -286,7 +286,7 @@ function features(id: number, ex: Expression, detail: boolean, base?: Float32Arr
       (u, r) => {
         const y = Math.cos(u * TAU);
         const glow = 1 - smooth(y * r * 0.92 + 0.589);
-        const striation = 1 - 0.14 * sq(Math.sin(u * TAU * 9));
+        const striation = 1 - 0.028 * sq(Math.sin(u * TAU * 3));
         const base = blend(0x1a1021, c.iris, clamp(0.021 + glow + r * 0.044) * striation);
         const sheen = blend(
           stain(base, 1 + glow * 0.9),
@@ -301,14 +301,14 @@ function features(id: number, ex: Expression, detail: boolean, base?: Float32Arr
     disk(
       0,
       0.095,
-      0.69,
-      0.662,
+      0.755,
+      0.725,
       0.0041,
       (u, v) => blend(0x110911, id === Marine ? 0x293762 : 0x443137, smooth(Math.cos(u * TAU) * v) * 0.81),
       20,
       5,
     );
-    disk(-0.346, 0.427, 0.269, 0.235, 0.006, 0xfffefb, 16, 3);
+    disk(-0.346, 0.427, 0.237, 0.222, 0.006, 0xfffefb, 16, 3);
     disk(0.42, -0.293, 0.118, 0.105, 0.006, id === Marine ? 0xe5fbff : 0xffefc9, 12, 2);
     eyes?.push([eyeStart, s.vertices]);
     s.muted = skip || gazeOnly;
@@ -351,12 +351,12 @@ function features(id: number, ex: Expression, detail: boolean, base?: Float32Arr
       4,
       (u, v) => {
         const t = sign > 0 ? u : 1 - u;
-        const x = sign * (0.041 + 0.169 * t) * tone;
+        const x = sign * (0.056 + 0.139 * t) * tone;
         const arch = Math.sin(t * Math.PI);
         const y =
           1.357 +
           arch * (id === Kai ? 0.022 : 0.035) +
-          (t - 0.5) * (sad ? -0.069 : angry ? 0.088 : id === Kai ? 0.049 : id === Luna ? 0.029 : 0) +
+          (t - 0.5) * (sad ? -0.069 : angry ? 0.088 : id === Kai ? 0.039 : id === Luna ? 0.029 : 0) +
           (surprise ? 0.026 : angry ? -0.018 : sad ? 0.002 : 0);
         const thick =
           (id === Roy ? 0.022 : id === Kai ? 0.018 : 0.013) *

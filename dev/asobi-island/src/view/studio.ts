@@ -102,7 +102,8 @@ export class Studio {
         yaw = -0.077 * (i - 1.5),
         // A hard cut to the scores can happen while the clock is paused.
         // Start outside the 113 ms blend-in to avoid a stale losing pose.
-        phase = time + 0.52 * i + (kind === 'results' || kind === 'podium' || kind === 'champion' ? 0.16 : 0);
+        phase =
+          (kind === 'results' || kind === 'podium' || kind === 'champion' ? elapsed + 0.16 : time) + 0.52 * i;
       const stand = this.stands[i],
         shade = this.shades[i];
       switch (kind) {

@@ -4,6 +4,7 @@ import { qualityNames } from '../view/host';
 import { esc, icon } from './art';
 import { action, circle, tag, portrait, cmd } from './widgets';
 import { labels } from '../input';
+import { gameInfo } from '../mini/catalog';
 import { tiles, zone, areas } from '../game/board';
 
 export function modal(body: string, extra = '') {
@@ -18,14 +19,16 @@ export function modal(body: string, extra = '') {
 }
 export const replaceSave = (save: Save) => {
   const s = save.s;
+  const previous =
+    s.config.mode === 'free' || s.config.mode === 'record'
+      ? gameInfo(s.challenge.id).title
+      : modes[s.config.mode][0] + '　ラウンド ' + s.round;
   return (
-    '<h2>新しいゲームを始める？</h2><p>この端末の中断データを上書きします。</p>' +
+    '<h2>中断データがあります</h2><p>「最初から」で中断データを上書きします。</p>' +
     '<div class="prior">' +
     portrait(s.players[0].hero, 0) +
     '<div>' +
-    modes[s.config.mode][0] +
-    '　ラウンド ' +
-    s.round +
+    esc(previous) +
     '<small>' +
     esc(new Date(save.updated).toLocaleString('ja-JP', { dateStyle: 'medium', timeStyle: 'short' })) +
     '</small></div></div>' +

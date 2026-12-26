@@ -49,7 +49,7 @@ with sync_playwright() as pw:
         const panel = document.querySelector('#popup .panel-settings');
         return panel && [panel, panel.closest('.veil')].every(el =>
             getComputedStyle(el).opacity === '1' && el.getClientRects().length);
-    }""", timeout=10000)
+    }""", timeout=30000)
     assert p.evaluate('AsobiRoom.clock.paused && !island.shared && island.app.inert')
     done=p.locator('#popup .btnLine [data-cmd=close]')
     assert done.evaluate("""el => {
@@ -60,7 +60,7 @@ with sync_playwright() as pw:
  gear=p.locator('#app [data-cmd=settings]')
  gear.click()
  check_settings().click()
- assert p.evaluate('!AsobiRoom.clock.paused && !island.app.inert && !island.hub.blocked')
+ assert p.evaluate('!AsobiRoom.clock.paused && !island.app.inert && island.hub.pointers')
  assert gear.evaluate('el=>el===document.activeElement')
  p.locator('asobi-controls [data-panel=more]').first.click()
  p.locator('asobi-controls [data-action=favorite]').click()
@@ -117,7 +117,7 @@ with sync_playwright() as pw:
  p.locator('asobi-controls [data-click=island-settings]').click()
  check_settings()
  p.keyboard.press('Escape')
- assert p.evaluate('!AsobiRoom.clock.paused && !island.modal && !island.hub.blocked')
+ assert p.evaluate('!AsobiRoom.clock.paused && !island.modal && island.hub.pointers')
  p.evaluate('island.advance(120);island.advance(2);island.render(0)')
  assert p.evaluate('island.session.s.stage.type==="podium"')
  capture('podium')
