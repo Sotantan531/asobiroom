@@ -130,6 +130,27 @@ def check(root, built):
                 if base not in pages or fragment not in pages[base].ids:
                     issues.append(f"{url}: missing anchor {ref}")
 
+    # A game's trail follows the public catalog, even for a separate noindex play URL.
+    trails = {ORIGIN + "/": [ORIGIN + "/"]}
+    for url in public:
+        page = pages.get(url)
+        if not page or not any(d.get("@type") in {"CollectionPage", "VideoGame", "Article"}
+                               for d in page.scripts):
+            continue
+        lists = [d.get("itemListElement") for d in page.scripts if d.get("@type") == "BreadcrumbList"]
+        if len(lists) != 1 or not isinstance(lists[0], list) or len(lists[0]) < 2:
+            issues.append(f"{url}: expected one breadcrumb trail")
+            continue
+        if not all(isinstance(x, dict) and x.get("@type") == "ListItem" and x.get("name")
+                   and x.get("position") == i and x.get("item") in public
+                   for i, x in enumerate(lists[0], 1)):
+            issues.append(f"{url}: invalid breadcrumb name, position or URL")
+            continue
+        trails[url] = [x["item"] for x in lists[0]]
+    for url, trail in trails.items():
+        if len(trail) > 1 and (trail[-1] != url or trails.get(trail[-2]) != trail[:-1]):
+            issues.append(f"{url}: breadcrumb differs from canonical URL or parent trail")
+
     for label, values in (("title", (p.title for p in pages.values())),
                           ("description", (pages[u].meta["description"][0] for u in public
                                            if u in pages and pages[u].meta["description"]))):

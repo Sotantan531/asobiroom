@@ -11,6 +11,18 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <script defer src="/asobi-controls.js?v=read1"></script>
 <link rel="help" href="/guides/gunman/#feint" title="カラスと本物の合図を見分ける">
 <noscript><link rel="stylesheet" href="/launch-help.css?v=read1"></noscript>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      {"@type": "ListItem", "position": 1, "name": "asobiroom", "item": "https://asobiroom.net/"},
+      {"@type": "ListItem", "position": 2, "name": "ゲーム一覧と遊び方", "item": "https://asobiroom.net/games.html"},
+      {"@type": "ListItem", "position": 3, "name": "ミニゲームとボードゲーム", "item": "https://asobiroom.net/genres/casual/"},
+      {"@type": "ListItem", "position": 4, "name": "早撃ちガンマン", "item": "https://asobiroom.net/gunman.html"}
+    ]
+  }
+  </script>
 </head><body><header><a class="brand" href="/" aria-label="asobiroom ホームへ戻る"><img src="/icon-192.png" alt="" width="28" height="28"><span>asobiroom</span></a><nav><button id="rankOpen">ランキング</button><button id="mute" aria-pressed="false">♪ 音ON</button><button id="home">モード選択</button></nav><a class="asobi-guide-link" href="/guides/gunman/" target="_blank" rel="noopener" aria-label="詳しい遊び方（別タブ）">遊び方 ↗</a></header><main id="arena"><canvas id="world" tabindex="-1" aria-label="夕暮れの荒野の決闘場"></canvas><div class="grain"></div><div class="hud"><span id="modeLabel">ASOBIROOM ORIGINAL / No.09</span><span id="roundLabel">SUNSET DUEL</span></div><div id="signal" aria-live="polite"><small id="signalSmall">DON'T BLINK.</small><strong id="signalBig">早撃ちガンマン</strong><span id="signalSub">その一瞬で、伝説になれ。</span></div><div id="aimTarget" hidden aria-hidden="true"></div><div id="aimCursor" hidden aria-hidden="true"></div><div id="flash"></div><output id="impactTime"></output><div id="playHint" class="playHint" hidden>合図「FIRE!」で、画面タップ / SPACE</div><div id="localPads" hidden><button data-side="1" aria-label="プレイヤー2、Jで発砲"><b>PLAYER 2 <kbd>J</kbd></b><span>合図でタップ / J</span></button><button data-side="0" aria-label="プレイヤー1、Fで発砲"><b>PLAYER 1 <kbd>F</kbd></b><span>合図でタップ / F</span></button></div>
 <section id="menu" class="menu">
   <div class="intro">
