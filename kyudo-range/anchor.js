@@ -1,8 +1,8 @@
 // SI units. This file is also imported by the match referee, without Three.js.
 // A single contact point on the cheek is held as the bow is aimed. Rotating
 // around the tip would slide the arrow off the cheek or through the head.
-import { solveShot, TARGET, TEMPO } from './flight.js?v=20261224r1';
-import { DRAW, BRACE, POWER_STROKE } from './bows.js?v=20261224r1';
+import { solveShot, TARGET, TEMPO } from './flight.js?v=kyudo20261227';
+import { DRAW, BRACE, POWER_STROKE } from './bows.js?v=kyudo20261227';
 
 export { BRACE, DRAW, POWER_STROKE };
 export const LENGTH = 0.995;

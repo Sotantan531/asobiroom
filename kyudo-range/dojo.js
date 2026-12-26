@@ -1,9 +1,9 @@
-import { T, Batch, sequence, surface } from './engine.js?v=20261224r1';
-import { backstop } from './azuchi.js?v=20261224r1';
-import { plantGarden } from './garden.js?v=20261224r1';
+import { T, Batch, sequence, surface } from './engine.js?v=kyudo20261227';
+import { backstop } from './azuchi.js?v=kyudo20261227';
+import { plantGarden } from './garden.js?v=kyudo20261227';
 
-import { cypressDeck, furnishings } from './fittings.js?v=20261224r1';
-import { equipmentRoom } from './equipment-room.js?v=20261224r1';
+import { cypressDeck, furnishings } from './fittings.js?v=kyudo20261227';
+import { equipmentRoom } from './equipment-room.js?v=kyudo20261227';
 
 function tiledRoof(b, w, y, z, tone, soft) {
   const pitch = 0.27;
@@ -34,7 +34,7 @@ function tiledRoof(b, w, y, z, tone, soft) {
     );
   }
 }
-function pavilion(scene, autumn, soft) {
+export function pavilion(scene, autumn, soft) {
   const b = new Batch();
   const roof = new Batch();
   const beam = autumn ? 0x9e3423 : 0x613c2d,
@@ -79,7 +79,7 @@ function pavilion(scene, autumn, soft) {
   furnishings(scene, autumn);
   equipmentRoom(scene, soft);
   b.mesh(scene, new T.MeshStandardMaterial({ roughness: 0.7 })).name = 'shooting-hall';
-  shelter(scene, wood, accent, beam, soft);
+  return { wood, accent, beam };
 }
 
 function shelter(scene, wood, accent, beam, soft) {
@@ -99,7 +99,8 @@ function shelter(scene, wood, accent, beam, soft) {
 
 export function buildDojo(scene, autumn, soft) {
   plantGarden(scene, autumn, soft);
-  pavilion(scene, autumn, soft);
+  const { wood, accent, beam } = pavilion(scene, autumn, soft);
+  shelter(scene, wood, accent, beam, soft);
 }
 
 export function windPetals(parent, autumn) {

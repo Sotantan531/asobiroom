@@ -1,6 +1,6 @@
 // An athlete keeps the same identity across re-packed fields, target changes
 // and placement shots. A lane is never used as a person's ID.
-import { placeRoster } from './competition.js?v=20261224r1';
+import { placeRoster } from './competition.js?v=kyudo20261227';
 
 export function individualEntries(cfg,colleges,fields,player,cpu,draw) {
   const full = cfg.control==='all' && cfg.format==='tournament';

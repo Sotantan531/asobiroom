@@ -1,7 +1,18 @@
-import { clamp, smooth, vec, lerp } from './engine.js?v=20261224r1';
-import { flightAt, TEMPO, TARGET } from './flight.js?v=20261224r1';
-import { MOUTH, anchorAlong } from './anchor.js?v=20261224r1';
-import { CENTRE_HEIGHT, RANGE } from './targets.js?v=20261224r1';
+import { clamp, smooth, vec, lerp } from './engine.js?v=kyudo20261227';
+import { prepTime, readyAt } from './yatsugae.js?v=kyudo20261227';
+import { flightAt, TEMPO, TARGET } from './flight.js?v=kyudo20261227';
+import { MOUTH, anchorAlong } from './anchor.js?v=kyudo20261227';
+import { CENTRE_HEIGHT, RANGE } from './targets.js?v=kyudo20261227';
+
+// Show bow alignment relative to the still-air anchor. Crosswind and
+// release errors remain the shooter's responsibility in both modes.
+export function alignSight(el, viewport, camera, aim, sway) {
+  const focal = viewport.h / (2 * Math.tan(camera.fov * Math.PI / 360));
+  const dx = clamp(focal * Math.tan(aim.x + sway.x), -viewport.w * .32, viewport.w * .32);
+  const dy = clamp(-focal * Math.tan(aim.y + sway.y), -viewport.h * .22, viewport.h * .22);
+  el.style.setProperty('--dx', dx.toFixed(1) + 'px');
+  el.style.setProperty('--dy', dy.toFixed(1) + 'px');
+}
 
 // The right eye looks down the actual line toward the centre. At a neutral
 // anchor the shaft touches the right cheek 15 mm off the shooting line. The
@@ -101,6 +112,50 @@ export function cameraRig(camera) {
       const span = portrait ? Math.max((1.6 * h) / r.poster, 1.58 / aspect) : Math.max(1.8, 2.51 / aspect);
       fov = angle(span, distance);
       key = state + '-' + mode;
+    } else if (flight?.fault && (state==='aftermath' || state==='review') && board==null) {
+      destination.set(x+1.43,height+1.32,1.65);
+      look.set(x+0.11,height+1.04,-0.30);
+      fov = angle(Math.max(3.22,2.65/aspect),destination.distanceTo(look));
+      cy = 0.47;
+      key = 'hazukobore';
+    } else if (r.replay) {
+      // A high, near-frontal view exposes the string's travel around the
+      // fist and keeps both elbows visible. Stay inside the adjacent lane.
+      destination.set(x + 1.12, height + 1.78, -0.23);
+      look.set(x - 0.08, height + 1.33, 0.01);
+      const distance = destination.distanceTo(look);
+      fov = angle(Math.max(1.38, 2.15 / aspect), distance);
+      cy = narrow ? 0.48 : 0.45;
+      key = 'release-replay';
+    } else if (r.nocking) {
+      // The chest-facing camera shows the two shafts above one another
+      // and the palm turning over. Stay inside the next archer's lane.
+      const { t, kind } = r.nocking;
+      const close = quiet ? 0.65 : smooth((t - 1.75) / 1.26) * smooth((prepTime(kind) - t) / 1.64);
+      const wide = quiet ? 1 : smooth((t - 6.2) / 1.9);
+      look.set(x + 0.02, height + lerp(1.28, 1.19, close), 0.07 * close * (1 - wide));
+      destination.set(x + 1.18, height + lerp(1.48, 1.41, close), -0.04);
+      const span = lerp(2.93, 1.22, close);
+      const across = lerp(2.55, lerp(1.81, 2.52, wide), close);
+      fov = angle(Math.max(span, across / aspect), destination.distanceTo(look));
+      cy = narrow ? 0.54 : 0.53;
+      // Once the pair is accounted for, show the thumb seating below
+      // the nock and the grip. Widen again before the head turns.
+      const s = t - readyAt(kind);
+      const detail = quiet ? 0 : smooth(s/1.15) * (1-smooth((s-3.88)/1.02));
+      const face = quiet ? 0 : smooth((s-3.88)/1.02) * smooth((prepTime(kind)-t)/0.87);
+      if (detail || face) {
+        const target = vec(x+0.14, height+lerp(1.16,1.09,smooth((s-3)/1.65)), -0.08);
+        const grip = smooth((s-2.4)/1.42);
+        target.z -= 0.044 * grip;
+        destination.lerp(vec(x+0.85, height+1.38, 0.23-0.34*grip),detail);
+        look.lerp(target,detail);
+        destination.lerp(vec(x+1.33,height+1.55,-0.39),face);
+        look.lerp(vec(x,height+1.32,-0.10),face);
+        fov = lerp(fov,angle(Math.max(0.45,0.83/aspect),destination.distanceTo(look)),detail);
+        fov = lerp(fov,angle(Math.max(1.32,1.68/aspect),destination.distanceTo(look)),face);
+      }
+      key = 'nocking';
     } else if (spectator) {
       const cameraX = slot.x;
       cx = narrow ? 0.5 : Math.max(0.232, 0.5 - (r.tray / w) * 0.5);
@@ -131,10 +186,22 @@ export function cameraRig(camera) {
         }
       }
       key = 'watch-' + spectator + '-' + mode + (spectator === 'target' ? '-' + cameraX : '');
-    } else if (impact && state === 'aftermath' && age < 0.55) {
+    } else if (r.procession) {
+      // View the leading side of the line. Keep both fists, the horn
+      // and the feet together in the frame through the change of facing.
+      const enter = r.procession.phase === 'enter';
+      const side = enter ? -1 : 1;
+      destination.set(viewX + 2.05, height + 1.2, side * 2.86);
+      look.set(viewX + (enter ? 0.02 : 0.16), height + (narrow ? 1.14 : 0.86), enter ? 0.12 : 0.35);
+      fov = angle(Math.max(narrow ? 4.75 : 3.48, (enter ? 2.95 : 3.35) / aspect), 3.38);
+      key = 'procession-' + side;
+    } else if (impact && state === 'aftermath' && age < (mode==='enteki' ? 1.15 : 0.55)) {
       look.set(impact.x, impact.y, impact.z);
-      destination.set(0.355, 0.195, 1.42).add(look);
-      fov = Math.max(27, angle(0.796 / aspect, 1.42));
+      if (mode === 'enteki' && !flight.shot.ground && flight.shot.error < 0.72) {
+        look.copy(bull).lerp(impact,0.23);
+        destination.set(0.29,0.66,2.3).add(look);
+      } else destination.set(0.355, 0.195, 1.42).add(look);
+      fov = mode === 'enteki' ? angle(Math.max(1.62,1.52/aspect),destination.distanceTo(look)) : Math.max(27, angle(0.796 / aspect, 1.42));
       key = 'inspect';
     } else if (board != null) {
       look.set(board, 1.5, -24.3);

@@ -1,5 +1,5 @@
 const playClock = globalThis.AsobiRoom?.clock ?? globalThis;
-import { T, clamp, lerp, smooth, vec } from './engine.js?v=20261224r1';
+import { T, clamp, lerp, smooth, vec } from './engine.js?v=kyudo20261227';
 import {
   DEFAULTS,
   BOWS,
@@ -25,28 +25,34 @@ import {
   chargeStep,
   shotVerdict,
   targetContains,
-} from './flight.js?v=20261224r1';
-import { buildGear, FORWARD, LENGTH } from './gear.js?v=20261224r1';
-import { buildArchers, dress, poseOther } from './archers.js?v=20261224r1';
-import { createRange, printTarget } from './range.js?v=20261224r1';
-import { sceneryCache } from './scenery-cache.js?v=20261224r1';
-import { CompatibilityRenderer } from './software.js?v=20261224r1';
-import { cameraRig, aimAngle, intoDraw } from './lens.js?v=20261224r1';
-import { member, appearance, restoreRoster, editRoster } from './roster.js?v=20261224r1';
-import { meetBook, archiveMeet } from './records.js?v=20261224r1';
-import { athlete } from './athletes.js?v=20261224r1';
-import { MAX_LANES, POSITIONS_BY_SIZE, LANE_SPACING, selectTarget, placeRoster, distanceGroups, compareDistance, splitCutoff } from './competition.js?v=20261224r1';
-import { leagueController } from './league.js?v=20261224r1';
-import { individualEntries, chooseEntry, qualifyingBlock } from './entries.js?v=20261224r1';
-import { actionAt } from './sequence.js?v=20261224r1';
-import { meetModel, cpuTrajectory, shotContext, orderFor, score, count } from './team.js?v=20261224r1';
-import { poseShooter } from './shooter.js?v=20261224r1';
-import { shootingForm, atMewari } from './form.js?v=20261224r1';
-import { soundscape } from './sound.js?v=20261224r1';
-import { makeInk } from './ink.js?v=20261224r1';
-import { stationFrame, namePlate } from './signs.js?v=20261224r1';
+} from './flight.js?v=kyudo20261227';
+import { buildGear, FORWARD, LENGTH } from './gear.js?v=kyudo20261227';
+import { buildArchers, dress, poseOther } from './archers.js?v=kyudo20261227';
+import { createRange, printTarget } from './range.js?v=kyudo20261227';
+import { sceneryCache } from './scenery-cache.js?v=kyudo20261227';
+import { CompatibilityRenderer } from './software.js?v=kyudo20261227';
+import { cameraRig, aimAngle, intoDraw, alignSight } from './lens.js?v=kyudo20261227';
+import { member, appearance, restoreRoster, editRoster } from './roster.js?v=kyudo20261227';
+import { meetBook, archiveMeet } from './records.js?v=kyudo20261227';
+import { athlete } from './athletes.js?v=kyudo20261227';
+import { MAX_LANES, POSITIONS_BY_SIZE, LANE_SPACING, selectTarget, placeRoster, distanceGroups, compareDistance, splitCutoff } from './competition.js?v=kyudo20261227';
+import { leagueController } from './league.js?v=kyudo20261227';
+import { individualEntries, chooseEntry, qualifyingBlock } from './entries.js?v=kyudo20261227';
+import { ENTRY_TIME, LINE_TIME, SALUTE_TIME, SET_FEET, positionOnLine, lineMotion } from './footwork.js?v=kyudo20261227';
+import { arrowKind, nockingCue, prepTime, readyAt } from './yatsugae.js?v=kyudo20261227';
+import { actionAt } from './sequence.js?v=kyudo20261227';
+import { meetModel, cpuTrajectory, shotContext, orderFor, score, count } from './team.js?v=kyudo20261227';
+import { poseShooter } from './shooter.js?v=kyudo20261227';
+import { replayFrame, slowEnd } from './replay.js?v=kyudo20261227';
+import { shootingForm, atMewari } from './form.js?v=kyudo20261227';
+import { soundscape } from './sound.js?v=kyudo20261227';
+import { makeInk } from './ink.js?v=kyudo20261227';
+import { stationFrame, namePlate } from './signs.js?v=kyudo20261227';
 import { disposeModel } from '../asobi-mesh.js?v=20261220';
-import { timeline } from './pacing.js?v=20261224r1';
+import { dropArrow } from './shitsu.js?v=kyudo20261227';
+import { startDraw, dragDraw, tickDraw, drawCue, drawForm, paceCue } from './draw-control.js?v=kyudo20261227';
+import { timeline } from './pacing.js?v=kyudo20261227';
+import { ENTEKI, ENTEKI_RINGS } from './enteki.js?v=kyudo20261227';
 const $ = (id) => document.getElementById(id);
 const systemTheme = matchMedia('(prefers-color-scheme:dark)');
 function matchTheme() {
@@ -106,7 +112,7 @@ function profilePlayerName() {
 let editor;
 function playerIdentity(index = 0) {
   const person = member(cfg,index,profilePlayerName());
-  return { ...person, key:'player-'+person.slotId };
+  return { ...person, key:'player-'+person.slotId+(outdoors()?'-'+cfg.farTarget:'') };
 }
 function equipment() {
   return { ...cfg, ...activePerson(), target:targetType() };
@@ -141,6 +147,7 @@ function qualStandSize() {
   return session?.qualGroup?.length || collegeFieldCount() * cfg.lanes;
 }
 function fieldLabel(field) {
+  if (outdoors()) return '遠的射場';
   return cfg.mode === 'arena' ? '第' + (field + 1) + '射場' : field === 0 ? '前射場' : '後ろ射場';
 }
 function opponentField() {
@@ -176,9 +183,11 @@ function activePerson() {
     : liveHomeTeam()?.members[activeLane] || playerIdentity();
 }
 function playerLane() {
+  if (outdoors()) return 0;
   return cfg.battle === 'individual' && session?.placement ? session.placement.lane : cfg.position - 1;
 }
 function playerField() {
+  if (outdoors()) return 0;
   return cfg.battle === 'individual' && session?.placement
     ? session.placement.field
     : ['back', 'dual-back'].includes(cfg.field)
@@ -198,6 +207,7 @@ function dualField() {
   return ['dual', 'dual-back'].includes(cfg.field) && cfg.mode !== 'school';
 }
 function laneX(lane, field = playerField(), mode = cfg.mode, lanes=cfg.lanes) {
+  if (mode === 'enteki') return 0;
   return ((lanes-1)/2-lane)*LANE_SPACING + (mode === 'arena' ? [20.4, 8.4, -8.4, -20.4][field] : field === 0 ? 5.1 : -5.1);
 }
 function floorHeight() {
@@ -205,16 +215,16 @@ function floorHeight() {
 }
 function fieldActive(field) {
   if (field >= collegeFieldCount()) return false;
-  if (individualScene() && ['izume', 'enkin'].includes(match.phase)) {
-    for (const slot of session.finalSlots.values()) if (slot.field === field) return true;
-    return session.departures.some((d) => d.field === field && clock - d.started < 1.15);
-  }
   if (individualScene()) return [...session.finalSlots.values()].some(slot=>slot.field===field);
   if (match?.opponent || match?.phase==='normal') return field===playerField() || (dualField() && field===opponentField());
   return cfg.mode === 'arena' || dualField() || field === playerField();
 }
 
-function targetType() { return selectTarget(cfg,match); }
+const outdoors = () => cfg.mode === 'enteki';
+const pointRound = () => outdoors() && cfg.farTarget === 'enteki';
+const farRule = () => pointRound() ? '得点制' : '的中制';
+const rangeLength = () => outdoors() ? ENTEKI.range : 28;
+function targetType() { return outdoors() ? cfg.farTarget : selectTarget(cfg,match); }
 
 let cfg = { ...DEFAULTS };
 try {
@@ -276,9 +286,28 @@ function normalizeControl() {
   cfg.coach=cfg.battle==='team' && cfg.control==='coach';
 }
 normalizeControl();
+// Range-specific preferences must not erase a near-range league or roster.
+if (cfg.target.startsWith('enteki')) cfg.target = 'standard';
+cfg.farTarget = savedRoster?.farTarget === 'entekiKasumi' ? 'entekiKasumi' : 'enteki';
+cfg.farArrows = [2,4,12,20].includes(savedRoster?.farArrows) ? savedRoster.farArrows : 4;
+cfg.prepareFrom = ['full','torikake','hiki'].includes(savedRoster?.prepareFrom) ? savedRoster.prepareFrom : 'full';
+cfg.autoNext = savedRoster?.autoNext !== false;
+cfg.sightEnabled = savedRoster?.sightEnabled !== false;
+let nearSettings;
+function selectVenue(mode) {
+  if (nearSettings) Object.assign(cfg, nearSettings);
+  cfg.mode = mode;
+  nearSettings = null;
+  if (outdoors()) {
+    const rules = {battle:'individual', control:'solo', coach:false, field:'front', format:'normal', arrows:cfg.farArrows};
+    nearSettings = Object.fromEntries(Object.keys(rules).map(key=>[key,cfg[key]]));
+    Object.assign(cfg,rules);
+  }
+}
+selectVenue(cfg.mode);
 const persist = () => {
   try {
-    localStorage.setItem('asobiroom-kyudo-equipment-v1', JSON.stringify(cfg));
+    localStorage.setItem('asobiroom-kyudo-equipment-v1', JSON.stringify({...cfg,...nearSettings}));
   } catch {}
 };
 let impactReview = null,
@@ -307,7 +336,7 @@ let state = 'menu',
   custom = false,
   customYaw = 0,
   flight = null,
-  draw = 0,
+  stroke = null,
   shotIndex = 0,
   wind = 0,
   last = 0,
@@ -447,6 +476,7 @@ function refreshTargets() {
   updateTargets(0);
 }
 function updateTargets(dt) {
+  if (outdoors()) return range?.update(1, 0, dt, 1);
   range?.update(visibleFields(), match?.phase === 'enkin' ? sharedTargetField() : -1, dt, cfg.lanes);
 }
 let scenery, constrained=false;
@@ -551,6 +581,7 @@ function switchStage() {
   boardBatchDirty = true;
   for (const st of boardStations) st.g.position.x = boardPosition(st.field);
   range.switchTo(cfg.mode);
+  windSock.visible = !outdoors();
   document.body.dataset.venue = cfg.mode;
   updateModeUI();
   setBoardHeading();
@@ -608,10 +639,23 @@ document.fonts?.ready.then(() => {
 
 function liveForm() {
   const sway = state === 'kai' ? swayAt(equipment(), clock, kai, focus, mentalState()) : { x: 0, y: 0 };
-  const form = shootingForm(equipment(), state, stateAge, renderPlayerX(), floorHeight(), aim, sway, wind, charge);
+  const form = shootingForm(equipment(), atDrawStart() ? 'hiki' : state, atDrawStart() ? 0 : stateAge, renderPlayerX(), floorHeight(), aim, sway, wind, charge);
   return { form, sway };
 }
-function drawPose(human, x, height) {
+let replayStarted = null;
+function setReplay(play) {
+  replayStarted = play ? clock : null;
+  if (play) {
+    boardView = false;
+    $('popup').classList.remove('show');
+  }
+  if (gear) gear.replayArrow.visible = false;
+  put('formReplay', play ? '再生を終了' : '離れを再生');
+  $('formReplay').setAttribute('aria-pressed', String(play));
+}
+// Keep the arms extended on screen for a full beat after the close-up.
+const inspectTime = () => flight?.fault || !impactReview ? 0 : outdoors() ? 1.15 : 0.55;
+function drawPose(human, x, height, replay) {
   const after = flight && ['flight', 'aftermath', 'review'].includes(state);
   const atHome = state === 'menu' || state === 'result';
   const pose = after
@@ -619,23 +663,34 @@ function drawPose(human, x, height) {
     : atHome
       ? shootingForm(equipment(), 'kai', 0, x, height, { x: 0, y: 0 }, { x: 0, y: 0 }, 0, 100)
       : liveForm().form;
-  const { nock, dir } = pose;
   archer.position.set(x, height, 0);
-  poseShooter({human,gear,pose,phase:state,age:stateAge,clock,blend:firstBlend,flight:after?flight:null,quiet:reduced});
+  const kind = atHome ? 'single' : match.kind;
+  const { nock, dir } = poseShooter({
+    kind,
+    human, gear, pose, phase: atDrawStart() ? 'hiki' : state,
+    age: atDrawStart() ? 0 : state === 'aftermath' ? Math.max(0,stateAge-inspectTime()) : stateAge,
+    clock, blend: firstBlend,
+    flight: after ? flight : null, quiet: reduced, ...replay,
+  });
+  if (after && flight.fault) dropArrow(flight.arrow,pose,clock-flight.releasedAt);
   if (!after && ['menu', 'prep', 'breathe', 'uchi', 'hiki', 'kai'].includes(state)) {
     activeArrow = arrowPool[shotIndex % arrowPool.length];
+    activeArrow.otoya = kind === 'otoya';
     activeArrow.visible = true;
     activeArrow.position.copy(nock);
     activeArrow.quaternion.setFromUnitVectors(FORWARD, dir);
   }
 }
-function preparation(lane,field) {
+function preparation(lane,field,id) {
   const turn=actions.get(field);
   if(turn?.lane===lane) return actionAt(turn,clock);
-  if(match && clock-match.entered<1.2) return {phase:'enter',progress:(clock-match.entered)/1.2,age:clock-match.entered};
-  return actionAt(null,clock);
+  const move = lineMotion(match, clock, id);
+  const row = match?.laneShots.get(field * MAX_LANES + lane) || 0;
+  const kind = arrowKind(row, match?.goal || 1);
+  return { ...(move || { phase: 'waiting' }), kind };
 }
 function laneVisible(lane, field) {
+  if (outdoors()) return lane===0 && field===0;
   if (lane >= cfg.lanes) return false;
   if (!match) return true;
   if (cfg.battle === 'individual') {
@@ -666,8 +721,8 @@ function pose(dt) {
   const atHome = state === 'menu' || state === 'result';
   const chase = state === 'flight' && !flight.early;
   firstBlend = chase ? 1 : intoDraw(state, stateAge);
-  const inspecting = !!impactReview && state === 'aftermath' && stateAge < 0.55;
-  const board = boardView || (state === 'aftermath' && stateAge >= 0.55 && stateAge < 1.55);
+  const inspecting = state === 'aftermath' && stateAge < inspectTime();
+  const board = boardView;
   $('stage').classList.toggle('impact-inspect', inspecting);
   $('stage').classList.toggle('board-focus', board && !watch);
   if (!atHome) $('stage').classList.toggle('board-open', boardView);
@@ -677,7 +732,11 @@ function pose(dt) {
   if (archer.visible) {
     dress(actors.human, activePerson(), uniformFor);
   }
-  if (active) drawPose(actors.human, x, height);
+  const replay = replayStarted != null && state === 'review' && !board && flight
+    ? replayFrame(flight, clock - replayStarted, gear.replayArrow) : null;
+  if (!replay && replayStarted != null) setReplay(false);
+  if (active) drawPose(actors.human, x, height, replay);
+  else gear.spareArrow.visible = false;
   if (state === 'aftermath' && flight?.rest) {
     // Flex around the contact. If this was a fan, the paper and the shaft
     // follow the same pivot throughout the fall and recovery.
@@ -694,6 +753,10 @@ function pose(dt) {
     }
     plant(flight.arrow, tip, flex.normalize());
   }
+  // The frontal close-up looks straight down the line. A neighbour's
+  // feathers and feet would otherwise overlap the featured archer.
+  const closeUp = state === 'prep' && !board;
+  const dropping = flight?.fault && (state === 'aftermath' || state === 'review') && !board;
   for (const o of lineup) {
     const { lane, field } = o;
     o.g.visible =
@@ -701,32 +764,22 @@ function pose(dt) {
       !behind &&
       firstBlend < 0.83 &&
       fieldActive(field) && laneVisible(lane,field) &&
+      !closeUp && !dropping &&
       !(active && field === playerField() && lane === activeLane);
     if (!o.g.visible) continue;
-    o.g.position.set(laneX(lane, field), height, 0);
-    o.g.rotation.y = 0;
     if (finals) {
       const assigned = [...session.finalSlots].find(
         ([id, slot]) => participants.has(id) && slot.lane === lane && slot.field === field,
       );
-      const depart = session.departures.find(
-        (d) => d.lane === lane && d.field === field && clock - d.started < 1.15 && !participants.has(d.id),
-      );
       o.g.visible = !!assigned && !(active && assigned[0] === session.activeId);
-      if (assigned) o.g.position.x = renderSlotX(...assigned);
-      if (depart && !assigned) {
-        o.g.visible = true;
-        const u = clock - depart.started;
-        o.g.position.z = u * 1.8;
-        o.g.position.y += Math.sin(u * 18) * 0.025;
-        o.g.rotation.y = -u * 0.8;
-      }
       if (!o.g.visible) continue;
     }
     const person=actions.get(field)?.lane===lane ? actions.get(field).person : personForSlot(field,lane);
     if(!person){o.g.visible=false;continue}
     dress(o,person,uniformFor);
-    poseOther(o,clock,preparation(lane,field));
+    const motion = preparation(lane, field, person.id);
+    positionOnLine(o, motion, laneX(lane, field), height);
+    poseOther(o, clock, motion);
   }
   const f = boardView && boardSide !== 'home' ? opponentField() : playerField();
   const result = spectator.allyLast;
@@ -741,6 +794,9 @@ function pose(dt) {
     equipment:equipment(), lanes:cfg.lanes,
     state,
     age: stateAge,
+    replay,
+    nocking: closeUp ? { kind: match.kind, t: stateAge } : null,
+    procession: state === 'process' && lineMotion(match, clock, session.activeId),
     x,
     height,
     viewX,
@@ -1049,6 +1105,7 @@ function updateBoard(dt) {
   }
 }
 function visibleBoards() {
+  if (outdoors()) return 0;
   // A selected opponent's board also exists in a single-field match.
   // It does not add any extra targets or shooters to that match.
   return visibleFields() | (boardView && boardSide !== 'home' ? 1 << opponentField() : 0);
@@ -1067,6 +1124,7 @@ function enqueueNPC(person,lane,field,row,side,ctx,done) {
 }
 function beginNPC(n) {
   n.since=clock;
+  n.kind=arrowKind(n.row,match.goal);
   n.speed=spectator.skipping?50:spectator.active?1:cfg.cpuTempo;
   n.sample=session.model.sample(n.person,n.ctx,targetType());
   n.equipment={...cfg,...n.person,target:targetType()};
@@ -1083,7 +1141,9 @@ function updateNPC(dt) {
     }
     if(actionAt(n,clock).phase!=='flight')continue;
     n.releasedAt=clock;
+    match.laneShots.set(n.field * MAX_LANES + n.lane, n.row + 1);
     n.arrow=npcPool[npcPoolIndex++%npcPool.length];
+    n.arrow.otoya=n.kind==='otoya';
     n.arrow.visible=true;
     n.age=0;
     npcFlights.push(n);
@@ -1236,6 +1296,7 @@ function prepareMatch(phase, goal, extra = {}) {
     phase,
     goal,
     cursor: 0,
+    laneShots: new Map(),
     hits: Array(cfg.lanes).fill(0),
     fired: Array(cfg.lanes).fill(0),
     rivalRows: 0,
@@ -1248,7 +1309,6 @@ function prepareMatch(phase, goal, extra = {}) {
     for (const r of session.rivals) boardLayers['rival-' + r.id] = Array(cfg.lanes*4).fill(null);
   clearBoard();
   refreshBoardOptions();
-  match.entered=clock;
   match.homeScore=score();
   match.awayScore=score();
   match.order=cfg.battle==='team'?orderFor(liveHomeTeam().members):[playerLane()];
@@ -1268,7 +1328,7 @@ function prepareMatch(phase, goal, extra = {}) {
   npcQueue = [];
   npcFlights = [];
   rollMental();
-  turnClock = 1.4;
+  if (!['izume', 'enkin'].includes(phase)) enterLine();
   state = 'process';
   stateAge = 0;
   setBoardHeading();
@@ -1304,8 +1364,6 @@ function setUpRound() {
     outcome: '',
     finished: false,
     controlled: 0,
-    departures: [],
-    formationMoves: new Map(),
   };
   const mean = opponentMean();
   if (cfg.battle === 'team') {
@@ -1315,20 +1373,19 @@ function setUpRound() {
     session.skills = teams[0].members.map((m) => m.skill);
   } else {
     const fields=Array.from({length:collegeFieldCount()},(_,i)=>i);
-    Object.assign(session,individualEntries(cfg,individualColleges(),fields,
+    Object.assign(session,individualEntries(cfg,outdoors() ? [cfg.college] : individualColleges(),fields,
       i=>({...playerIdentity(i),uid:++cpuSerial}),cpuIdentity,shuffled));
     assignAbilities(session.entrants,mean);
     qualifyingBlock(session,0);
     session.initialPlacement={...session.placement};
     session.rivals=session.entrants.filter(r=>!r.human);
-    session.roundSlots=new Map(session.entrants.map(r=>[r.id,r.slot]));
   }
   for (const m of minds) m.streak = 0;
   $('menu').hidden = true;
   $('result').hidden = true;
   $('hud').hidden = false;
   $('pauseButton').hidden = false;
-  $('boardButton').hidden = false;
+  $('boardButton').hidden = outdoors();
   $('boardButton').setAttribute('aria-pressed', 'false');
   $('custom').hidden = true;
   $('inspector').hidden = true;
@@ -1345,7 +1402,7 @@ function setUpRound() {
   setLane(playerLane());
   window.asobiActivity?.play?.('kyudo');
   startMatch(cfg.format === 'normal' ? 'normal' : 'qualifier',cfg.arrows);
-  if (cfg.battle === 'individual')
+  if (cfg.battle === 'individual' && !outdoors() && cfg.prepareFrom === 'full')
     notify(
       '抽選 ' +
         session.initialPlacement.number +
@@ -1377,7 +1434,7 @@ function pushEvent(lane, hit, human, verdict = null) {
   markBoard(row % 4, lane, hit, individualScene()?'field-'+playerField():'home', human);
   match.hits[lane] += hit ? 1 : 0;
   match.fired[lane]++;
-  if(human) session.model.record(activePerson(),{x:verdict.impactX,y:verdict.impactY,type:verdict.target,ground:verdict.ground,hit},contextFor(lane,row));
+  if(human) session.model.record(activePerson(),{x:verdict.impactX,y:verdict.impactY,type:verdict.target,ground:verdict.ground,fault:verdict.fault,hit},contextFor(lane,row));
   count(match.homeScore,hit);
   const e = {
     matchId: match.id,
@@ -1418,12 +1475,14 @@ function finishShot(verdict, p) {
   if (state !== 'flight') return;
   verdict.ground=flight.shot.ground;
   if(match.phase==='enkin') verdict.distance = verdict.ground ? Infinity : flight.shot.error;
+  verdict.cause = flight.form.drawForm?.cause;
   recordImpact(p, verdict);
   pushEvent(activeLane, verdict.hit, true, {
     ...verdict,
     impactX: flight.shot.offset.x,
     impactY: flight.shot.offset.y,
     impactZ: p.z,
+    shotWind: flight.shotWind,
   });
   state = 'aftermath';
   stateAge = 0;
@@ -1435,7 +1494,11 @@ function finishShot(verdict, p) {
   $('popup').classList.remove('show');
   $('notice').classList.remove('show');
   $('stage').dataset.impact = verdict.hit ? 'hit' : 'miss';
-  if (verdict.hit && verdict.target === 'gold') {
+  if (outdoors()) {
+    const text = verdict.hit ? pointRound() ? verdict.points + '点' : '的中' : '外れ';
+    popup(text, verdict.label, '遠的　' + farRule());
+    if (verdict.hit) flash = 0.08;
+  } else if (verdict.hit && verdict.target === 'gold') {
     audio.celebrate();
     popup('的中', '特別加点 +300　' + verdict.points + ' pt', '祝　金的奉納');
     flash = 0.26;
@@ -1455,17 +1518,53 @@ function finishShot(verdict, p) {
   }
   updateRecords();
 }
+// Skip only the preparation of the next manually controlled shot. Entry
+// can end immediately, but the turn queue and the scorebook still own it.
+const atDrawStart = () => state === 'breathe' && match?.shortDraw;
+const duringEntry = () => state === 'process' && match?.departing == null &&
+  lineMotion(match,clock,session.activeId)?.phase === 'enter';
+function startAtDraw() {
+  match.shortDraw = true;
+  state = 'breathe';
+  stateAge = 0;
+  boardView = false;
+  $('notice').classList.remove('show');
+}
+function skipPreparation() {
+  if (!match || paused || held || spectator.active || contextLost) return;
+  if (duringEntry()) {
+    match.skipNext = true;
+    match.entered = clock - ENTRY_TIME;
+    match.stepAt = null;
+    turnClock = 0;
+    processTurns(0);
+  } else if (state === 'prep' || (state === 'breathe' && !match.shortDraw)) startAtDraw();
+  else return;
+  $('world').focus({ preventScroll: true });
+  restartClock();
+  redraw();
+}
+const REVIEW_DELAY = 2.4;
+function willAdvance() {
+  return state === 'review' && cfg.autoNext && !match.reviewHeld && !boardView &&
+    !$('conditions').open && replayStarted == null && match.cursor+1 < match.goal * rowSize();
+}
 function prepShot() {
   impactReview = null;
   syncImpactStand();
   renderImpactHistory();
   preparePanel(playerField(), activeLane, shotRow() % 4);
+  match.kind = arrowKind(shotRow(), match.goal);
   state = 'prep';
-  stateAge = 0;
+  stateAge = cfg.prepareFrom === 'torikake' ? readyAt(match.kind) : 0;
+  match.shortDraw = false;
+  match.reviewHeld = false;
+  if (match.skipNext || cfg.prepareFrom === 'hiki') startAtDraw();
+  match.skipNext = false;
   kai = 0;
-  draw = 0;
+  stroke = null;
   charge = 0;
-  aim = { x: 0.03 + Math.random() * 0.008, y: -(0.006 + Math.random() * 0.009) };
+  aim = { x: 0.019 + Math.random() * 0.007, y: -(0.006 + Math.random() * 0.009) };
   aimSpeed = 0;
   focus = 0.5;
 
@@ -1476,7 +1575,6 @@ function prepShot() {
   $('nextArrow').hidden = true;
   $('popup').classList.remove('show');
   popTimer = 0;
-  audio.step();
   if(cfg.battle==='individual' && match.phase==='normal' && dualField()){
     const rival=session.qualGroup.find(p=>p.slot.field===opponentField()&&p.slot.lane===match.cursor%cfg.lanes);
     if(rival)rivalShot(rival,rival.slot.lane,match.cursor,opponentField(),'rear');
@@ -1496,7 +1594,23 @@ function beginHold(id, x = 0, y = 0) {
     minds[mentalIndex()].base *= 0.55;
     if (minds[mentalIndex()].branch === 'pressure') minds[mentalIndex()].branch = 'normal';
   }
-  state = 'uchi';
+  stroke = startDraw(viewport.w, viewport.h, x, y, id === 'keyboard');
+  if (match.shortDraw) {
+    stroke.part = 1;
+    stroke.time = stroke.pose = TEMPO.uchi;
+    // Start the downward sweep above the bottom safe area.
+    if (!stroke.keyboard) {
+      const room = $('stage').getBoundingClientRect().bottom - y;
+      stroke.lift = clamp(room*1.05, 18, stroke.span);
+    }
+  }
+  // If there is little travel to the left or above, give the player space
+  // to correct the offset towards the middle instead of into a screen edge.
+  if (!stroke.keyboard) {
+    if (x + stroke.side * 1.11 * stroke.span < viewport.w * 0.30) aim.x *= -1;
+    if (y - stroke.lift * 0.31 < Math.min(viewport.w, 1050) * 0.17) aim.y *= -1;
+  }
+  state = match.shortDraw ? 'hiki' : 'uchi';
   stateAge = 0;
   $('hold').classList.add('held');
   if (focus > 0.85) {
@@ -1505,13 +1619,39 @@ function beginHold(id, x = 0, y = 0) {
   } else notify('集中 ' + Math.round(focus * 100) + '% · 静かに引き分ける');
   return true;
 }
+// Consume this shaft exactly once. Use the normal scorebook and review
+// transition, but never call the launch solver or put a dot on the mato.
+function hazukobore(part) {
+  const form = liveForm().form;
+  const arrow = arrowPool[shotIndex % arrowPool.length];
+  const name = ['打起し', activePerson().style === 'shamen' ? '引分け前半' : '大三', '引分け'][part];
+  const verdict = {
+    fault:true, hit:false, perfect:false, label:'失・筈こぼれ', points:0, kai:0,
+    charge:0, focus, target:targetType(), distance:Infinity, cause:name + 'を急ぎすぎました',
+  };
+  letGo();
+  arrow.visible = true;
+  arrow.otoya = match.kind === 'otoya';
+  flight = {fault:true, form, arrow, releasedAt:clock, verdict};
+  match.laneShots.set(playerField() * MAX_LANES + activeLane, shotRow() + 1);
+  recordImpact(null,verdict);
+  pushEvent(activeLane,false,true,verdict);
+  state='aftermath';
+  stateAge=0;
+  boardView=false;
+  $('notice').classList.remove('show');
+  $('stage').dataset.impact = $('popup').dataset.outcome = 'miss';
+  flash=0;
+  updateRecords();
+  renderHUD();
+}
 function release() {
   if (paused || !held) return;
   letGo();
   if (!['uchi', 'hiki', 'kai'].includes(state)) return;
-  const early = state !== 'kai',
-    { form, sway } = liveForm(),
-    s = solveRelease(equipment(), form, aim, wind, charge, kai, sway),
+  const early = state !== 'kai', { form, sway } = liveForm();
+  form.drawForm = stroke.form ?? drawForm(stroke);
+  const s = solveRelease(equipment(), form, aim, wind, charge, kai, sway),
     a = arrowPool[shotIndex % arrowPool.length];
   a.visible = true;
   const heldForm = form;
@@ -1521,6 +1661,7 @@ function release() {
     shot: s,
     age: 0,
     arrow: a,
+    shotWind: wind,
     kai,
     charge,
     focus,
@@ -1534,6 +1675,7 @@ function release() {
       (early ? 0.16 : 1),
     snap: 0.19 - (0.09 * charge) / 100,
   };
+  match.laneShots.set(playerField() * MAX_LANES + activeLane, shotRow() + 1);
   state = 'flight';
   stateAge = 0;
   firstBlend = Math.min(firstBlend, 1);
@@ -1566,10 +1708,10 @@ function recordImpact(p, verdict) {
   syncImpactStand();
   const key = activePerson().uid,
     list = impactHistory.get(key) || [];
-  const sample = {
+  const sample = verdict.fault ? {fault:true,type:verdict.target} : {
     x: flight.shot.offset.x,
     y: flight.shot.offset.y,
-    z: p.z,
+    z: p.z, points: verdict.points,
     hit: verdict.hit,
     type: verdict.target,
     short: verdict.ground,
@@ -1587,7 +1729,7 @@ function renderImpactHistory() {
   const list = impactHistory.get(session && activePerson()?.uid) || [],
     type = list.at(-1)?.type || targetType(),
     radius = TARGETS[type].radius,
-    extent = Math.max(0.27, radius * 1.6, ...list.map((r) => Math.max(Math.abs(r.x), Math.abs(r.y)) * 1.14)),
+    extent = Math.max(0.27, radius * 1.6, ...list.filter(r=>!r.fault && !r.short).map((r) => Math.max(Math.abs(r.x), Math.abs(r.y)) * 1.14)),
     scale = 55 / extent,
     C = 64;
   ctx.setTransform(2, 0, 0, 2, 0, 0);
@@ -1607,6 +1749,7 @@ function renderImpactHistory() {
   printTarget(ctx, type, radius * scale);
   ctx.restore();
   list.forEach((r, i) => {
+    if (r.fault || r.short) return;
     const x = C + r.x * scale,
       y = C - r.y * scale;
     ctx.fillStyle = r.hit ? '#386e55' : '#b34b3b';
@@ -1619,7 +1762,8 @@ function renderImpactHistory() {
     ctx.textBaseline = 'middle';
     ctx.fillText(String(i + 1), x, y);
   });
-  $('impactHistoryLabel').textContent = '矢所・' + (activeLane + 1) + '番的';
+  $('impactHistoryLabel').textContent = outdoors() ? '矢所　60m' : '矢所・' + (activeLane + 1) + '番的';
+  $('ringScale').hidden = !pointRound();
   $('impactHistoryText').textContent = list.length
     ? list
         .map(
@@ -1627,10 +1771,10 @@ function renderImpactHistory() {
             i +
             1 +
             ' ' +
-            (r.hit ? '○' : '×') +
+            (pointRound() ? r.points+'点' : r.hit ? '○' : '×') +
             ' ' +
-            (r.short
-              ? '手前' + Math.max(0, 28 + r.z).toFixed(1) + 'm'
+            (r.fault ? '失' : r.short
+              ? '手前' + Math.max(0, rangeLength() + r.z).toFixed(1) + 'm'
               : Math.hypot(r.x, r.y) * 100 < 100
                 ? (Math.hypot(r.x, r.y) * 100).toFixed(1) + 'cm'
                 : Math.hypot(r.x, r.y).toFixed(2) + 'm'),
@@ -1661,6 +1805,10 @@ function updateRecords() {
         ? '射詰 ' + n + '本目'
         : Math.min(n, match.goal) + ' / ' + match.goal + '射 · ' + (activeLane + 1) + '番';
   if(cfg.control==='all' && activePerson().human)label.textContent=activePerson().initial+'　'+label.textContent;
+  if (outdoors()) {
+    const value = pointRound() ? total(records.map(r=>r.points)) + '点' : match.hits[0]+'中';
+    label.textContent = Math.min(n,match.goal)+' / '+match.goal+'射　'+value;
+  }
   host.append(label);
   const current = [],
     series = Math.floor(shotRow() / 4);
@@ -1673,8 +1821,12 @@ function updateRecords() {
     const icon = document.createElement('i'),
       r = current[i];
     icon.className = r ? (r.hit ? 'hit' : 'miss') : i === current.length ? 'current' : '';
-    icon.textContent = r ? (r.hit ? '○' : '×') : '·';
-    icon.setAttribute('aria-label', r ? (r.hit ? '的中' : '外れ') : '未射');
+    icon.textContent = r ? (pointRound() ? String(r.points) : r.hit ? '○' : '×') : '·';
+    if (pointRound() && r?.hit) {
+      icon.style.background = ENTEKI_RINGS.find(b=>b.points===r.points).color;
+      icon.style.color = [3,10].includes(r.points) ? '#15252b' : '#fff';
+    }
+    icon.setAttribute('aria-label', r ? (pointRound() ? r.points+'点' : r.hit ? '的中' : '外れ') : '未射');
     host.append(icon);
   }
   renderMatchInfo();
@@ -1698,6 +1850,12 @@ function phaseName() {
 }
 function renderMatchInfo() {
   if (!match) return;
+  if (outdoors()) {
+    put('matchInfo', '個人記録会　60m / '+TARGETS[targetType()].name+' / '+activePerson().name);
+    put('liveScore', (pointRound() ? total(records.map(r=>r.points))+' / '+match.goal*10+'点　' : '')+match.hits[0]+'中 / '+match.fired[0]+'射');
+    put('mentalInfo', mentalState().label);
+    return;
+  }
   $('matchInfo').textContent =
     phaseName() +
     (match?.phase === 'izume'
@@ -1820,15 +1978,15 @@ function processIndividualQualifier() {
   }
   if(row>=match.goal){
     if(session.qualIndex+1<session.qualGroups.length){
+      if (leavingLine()) return;
       qualifyingBlock(session,session.qualIndex+1);
       match.cursor=0;
       match.hits.fill(0);
       match.fired.fill(0);
-      match.entered=clock;
       clearStand();
       refreshTargets();
       setLane(playerLane());
-      turnClock=1.4;
+      enterLine();
       return;
     }
     endMatch();
@@ -1853,7 +2011,35 @@ function clearStand(){
   for(const a of [...arrowPool,...npcPool])a.visible=false;
   rollMental();
   setBoardHeading();
-  match.entered=clock;
+}
+
+// Arrow changes, CPU turns and the paper score sheet never move the feet.
+// The whole line shares one arrival and one departure. A shoot-off can
+// retain shooters in the same slot while the rest clear the line.
+function enterLine(holding) {
+  match.entered = clock;
+  match.laneShots.clear();
+  match.departing = null;
+  match.holding = holding;
+  match.staying = null;
+  const alreadySet = holding?.size && holding.size === session.finalSlots?.size;
+  const skip = !spectator.active && cfg.prepareFrom !== 'full';
+  if (skip) match.entered -= ENTRY_TIME;
+  turnClock = skip ? 0 : alreadySet ? 0.35 : ENTRY_TIME;
+  // The 0.91 s tabi sample follows the opening of the two feet.
+  match.stepAt = alreadySet || skip ? null : clock + SALUTE_TIME + SET_FEET * LINE_TIME;
+}
+
+function leavingLine(staying) {
+  if (match.departing == null) {
+    if (staying?.size && staying.size === session.finalSlots?.size) return false;
+    match.departing = clock;
+    match.staying = staying;
+    boardView = false;
+    turnClock = LINE_TIME;
+    return true;
+  }
+  return clock - match.departing < LINE_TIME;
 }
 function advanceTurn(dt) {
   turnClock-=dt;
@@ -1892,8 +2078,11 @@ function advanceTurn(dt) {
 }
 function nextShot() {
   if (state !== 'review' || paused) return;
+  setReplay(false);
+  $('formReplay').hidden = true;
   boardView = false;
   $('nextArrow').hidden = true;
+  if (flight?.fault) flight.arrow.visible = false;
   match.cursor++;
   if (['izume', 'enkin'].includes(match.phase)) match.finalCursor++;
   shotIndex = records.length;
@@ -1938,7 +2127,7 @@ function showStandings(title, copy, next) {
 function resolveMatch() {
   session.history.push({ phase: phaseName(), hits: [...match.hits], fired: [...match.fired] });
   if (match.phase === 'normal') {
-    session.outcome = '記録会 終了';
+    session.outcome = outdoors() ? '遠的　' + farRule() + 'の記録' : '記録会 終了';
     finishRound();
     return;
   }
@@ -2170,26 +2359,20 @@ function finalParticipants() {
 }
 function packedRoster(candidates) {
   const ordered=[...candidates].sort((a,b)=>a.number-b.number);
-  if(cfg.mode==='arena' && (ordered.length<=cfg.lanes*2 || session.arenaSecondOnly)) {
-    session.arenaSecondOnly=true;
+  if(cfg.mode==='arena' && ordered.length<=cfg.lanes*2) {
     return placeRoster(ordered,cfg.lanes,[1]);
   }
   return placeRoster(ordered,cfg.lanes,Array.from({length:collegeFieldCount()},(_,i)=>i));
 }
 function assignFinalSlots(candidates) {
   const roster = packedRoster(candidates);
-  session.roundSlots = new Map(roster.map((r) => [r.id, r.slot]));
   const own=roster.find(r=>r.human);
   if(own)chooseEntry(session,own);
   return roster;
 }
-function renderSlotX(id, slot) {
-  const move = session?.formationMoves?.get(id),
-    to = laneX(slot.lane, slot.field);
-  return move ? lerp(move.from, to, smooth((clock - move.started) / 0.85)) : to;
-}
 function renderPlayerX() {
-  return session?.finalSlots?.has(session.activeId) ? renderSlotX(session.activeId,session.finalSlots.get(session.activeId)) : laneX(activeLane);
+  const slot = session?.finalSlots?.get(session.activeId);
+  return slot ? laneX(slot.lane, slot.field) : laneX(activeLane);
 }
 function showIndividualBlock(block) {
   const roster = match.roundRoster,
@@ -2200,10 +2383,8 @@ function showIndividualBlock(block) {
   boardBatchDirty = true;
   clearBoard();
   if (match.phase !== 'enkin') for (const a of [...arrowPool, ...npcPool]) a.visible = false;
-  for (const r of visible) {
-    const old = session.previousSlots?.get(r.id);
-    if (old) session.formationMoves.set(r.id, { from: laneX(old.lane, old.field), started: clock });
-  }
+  enterLine(match.phase === 'izume' && block === 0 ? session.stillOnLine : null);
+  session.stillOnLine = null;
   setBoardHeading();
   refreshTargets();
   updateBoard(0);
@@ -2213,7 +2394,6 @@ function startIzume(n) {
     finishChampion(session.survivors[0]);
     return;
   }
-  session.previousSlots = new Map(session.roundSlots || []);
   const roster = assignFinalSlots(session.survivors);
   startMatch('izume', 1, {
     izume: n,
@@ -2234,8 +2414,14 @@ function processIndividualFinal() {
       turnClock = 0.1;
       return;
     }
-    if (match.phase === 'enkin') resolveEnkin();
-    else resolveIzume();
+    if (match.phase === 'enkin') {
+      if (leavingLine()) return;
+      resolveEnkin();
+    } else {
+      if (match.departing == null) session.stillOnLine = sameSlotsNextRound();
+      if (leavingLine(session.stillOnLine)) return;
+      resolveIzume();
+    }
     return;
   }
   const r = match.roundRoster[match.finalCursor],
@@ -2246,8 +2432,8 @@ function processIndividualFinal() {
       turnClock = 0.1;
       return;
     }
+    if (leavingLine()) return;
     showIndividualBlock(slot.block);
-    turnClock = 0.55;
     return;
   }
   if (r.human) {
@@ -2272,12 +2458,18 @@ function processIndividualFinal() {
     notify(r.name+(match.phase==='enkin'?' '+distanceLabel(sample):hit?' 〇 的中':' × 失中'));
   });
 }
-function beginDepartures(losers) {
-  session.departures ??= [];
-  for (const r of losers) {
-    const slot = session.finalSlots?.get(r.id);
-    if (slot) session.departures.push({ ...slot, id: r.id, started: clock });
+// In izume only a change of shooting position calls for new footwork.
+// A complete miss keeps the same group. A sole winner leaves with the line.
+function sameSlotsNextRound() {
+  const hits = session.survivors.filter(r => match.roundResults.get(r.id)?.hit);
+  const still = new Set();
+  if (hits.length === 1) return still;
+  for (const { id, slot } of packedRoster(hits.length ? hits : session.survivors)) {
+    const previous = session.finalSlots.get(id);
+    if (previous && slot.block === 0 && previous.field === slot.field && previous.lane === slot.lane)
+      still.add(id);
   }
+  return still;
 }
 function scoreIzume() {
   if (match.roundResults.size !== match.roundRoster.length)
@@ -2305,7 +2497,6 @@ function scoreIzume() {
   const ids = new Set(survived.map((r) => r.id)),
     losers = before.filter((r) => !ids.has(r.id));
   session.eliminated.push(...losers.map((r) => ({ ...r, eliminatedAt: match.izume })));
-  beginDepartures(losers);
   session.survivors = survived.sort((a, b) => a.number - b.number);
   session.standings = session.survivors;
   session.bracketLog.push('射詰 ' + match.izume + '本目 ' + before.length + '人 → ' + survived.length + '人');
@@ -2380,7 +2571,6 @@ function startEnkin(candidates, groupIndex) {
   const roster = [...candidates]
     .sort((a, b) => a.number - b.number)
     .map((r) => ({ ...r, slot: { lane: 0, field: sharedTargetField(), block: 0 } }));
-  session.previousSlots = new Map(session.roundSlots || []);
   session.placement = { lane: 0, field: sharedTargetField(), block: 0, number: session.initialPlacement.number };
   startMatch('enkin', 1, {
     candidates,
@@ -2486,12 +2676,12 @@ function renderLedger(start) {
         (r.hit ? '○' : '×'),
       r.kai.toFixed(1) + '秒',
       Math.round(r.charge) + '%',
-      r.ground
-        ? '手前 ' + (28 + r.impactZ).toFixed(1) + 'm'
+      r.fault ? '失・筈こぼれ' : r.ground
+        ? '手前 ' + (rangeLength() + r.impactZ).toFixed(1) + 'm'
         : r.target === 'fan'
           ? '扇'
           : (r.error * 100).toFixed(1) + 'cm',
-      r.points + 'pt',
+      pointRound() ? r.points+'点' : outdoors() ? (r.hit?'○':'×') : r.points + 'pt',
     ]) {
       const td = document.createElement('td');
       td.textContent = val;
@@ -2505,6 +2695,59 @@ $('priorPage').onclick = () => renderLedger(Math.max(0, pageStart - PAGE_SIZE));
 $('laterPage').onclick = () => {
   if (pageStart + PAGE_SIZE < records.length) renderLedger(pageStart + PAGE_SIZE);
 };
+// Compare the release wind with actual offsets in each stand. Keep
+// distant misses and ground contacts from making the paper unreadable.
+function renderWindChart() {
+  const host = $('windRows');
+  $('farReview').hidden = !outdoors();
+  host.replaceChildren();
+  if (!outdoors()) return;
+  for (let i=0; i<records.length; i+=4) {
+    const block = records.slice(i,i+4);
+    const section = document.createElement('section');
+    const paper = document.createElement('canvas');
+    paper.width = paper.height = 320;
+    const c = paper.getContext('2d');
+    c.translate(160,160);
+    printTarget(c, cfg.farTarget, 125);
+    const title = document.createElement('b');
+    title.textContent = (i/4+1)+'立目　'+total(block.map(r=>r.points))+(pointRound()?'点':'中');
+    paper.setAttribute('aria-label',title.textContent+'の矢所');
+    section.append(paper,title);
+    for (const [j,r] of block.entries()) {
+      const line = document.createElement('div');
+      const wind = r.shotWind;
+      const component = (n, negative, positive) => Math.abs(n)<.0005 ? '0' :
+        (n<0?negative:positive)+(Math.abs(n)*100).toFixed(Math.abs(n)<.1?1:0);
+      const offset = r.fault ? '筈こぼれ' : r.ground ? '手前 '+(rangeLength()+r.impactZ).toFixed(1)+'m' :
+        component(r.impactX,'左','右')+'　'+component(r.impactY,'下','上');
+      const value = pointRound() ? r.points+'点' : r.hit ? '○' : '×';
+      const speed = wind == null ? '—' : (Math.abs(wind)<.05?'·':wind<0?'←':'→')+' '+Math.abs(wind).toFixed(1);
+      for (const text of [j+1,speed,offset,value]) {
+        const span = document.createElement('span');
+        span.textContent=text;
+        line.append(span);
+      }
+      if (r.hit) line.className='hit';
+      section.append(line);
+      if (r.fault || r.ground) continue;
+      const scale = Math.min(250,142/Math.max(0.001,r.error));
+      c.save();
+      c.translate(r.impactX*scale,-r.impactY*scale);
+      c.fillStyle=r.hit?'#114941':'#a53424';
+      c.strokeStyle='#fffef2';
+      c.lineWidth=3;
+      c.beginPath();
+      c.arc(0,0,14,0,Math.PI*2);
+      c.fill(); c.stroke();
+      c.textAlign='center'; c.textBaseline='middle';
+      c.font='bold 20px system-ui'; c.fillStyle='#fff';
+      c.fillText(j+1,0,0);
+      c.restore();
+    }
+    host.append(section);
+  }
+}
 function recordResults() {
   session.finished = true;
   state = 'result';
@@ -2515,7 +2758,7 @@ function recordResults() {
   $('resultAim').hidden = !records.length;
   if (records.length) {
     const best = records.reduce(
-      (top, r) => (!r.ground && (!top || r.error < top.error) ? r : top),
+      (top, r) => (!r.ground && !r.fault && (!top || r.error < top.error) ? r : top),
       null,
     );
     put(
@@ -2526,7 +2769,7 @@ function recordResults() {
             ' cm　・　的中率 ' +
             Math.round((records.filter((v) => v.hit).length / records.length) * 100) +
             ' %'
-        : '矢が的の手前に落ちました。充実を待ってから離してみましょう。',
+        : records.every(r=>r.fault) ? '筈こぼれ。動作ごとに一呼吸おいてみましょう。' : '矢が的の手前に落ちました。充実を待ってから離してみましょう。',
     );
   }
   stateAge = 0;
@@ -2568,14 +2811,22 @@ function recordResults() {
   if (cfg.coach) $('resultStage').textContent = STAGES[cfg.mode].name + ' / 監督モード / ' + cfg.college + '大学';
   $('resultHits').nextElementSibling.textContent = cfg.coach ? 'チームの的中 / 行射数' : '的中 / 操作した射';
   $('resultPoints').parentNode.hidden = $('resultQuality').parentNode.hidden = cfg.coach;
-  $('resultPoints').textContent = points;
+  if (outdoors()) {
+    put('resultStage', '個人記録会　60m　'+TARGETS[targetType()].name+' ／ '+cfg.kg+'kg '+bowFor(cfg).name+' ／ '+ARROWS[cfg.arrow].name);
+  }
+  put('pointsLabel', pointRound() ? '得点' : outdoors() ? '判定' : '射品');
+  put('resultNote', pointRound() ? '中心から10・9・7・5・3点。外れと失は0点です。同点なら的中数でベストを判定します。'
+    : outdoors() ? '霞的のどこに当たっても一中。会心の離れは的中と別に評価します。' : '的中は〇／×。射品ポイントと会心は、このゲーム独自の評価です。');
+  $('resultPoints').nextElementSibling.textContent = pointRound() ? '合計得点' : outdoors() ? '的中率' : '射品ポイント';
+  $('resultPoints').textContent = pointRound() ? points+' / '+shots*10 : outdoors() ? Math.round(100*hits/shots)+'%' : points;
   $('resultQuality').textContent = perfect + '射';
   window.asobiShare?.mount($('resultStage'), 'kyudo', [
     session.outcome,
     hits + '/' + shots + '中',
-    cfg.coach ? cfg.college + '大学 / 監督モード' : points + ' pt',
+    cfg.coach ? cfg.college + '大学 / 監督モード' : pointRound() ? points + '点' : outdoors() ? '遠的 60m' : points + ' pt',
   ]);
   renderLedger(0);
+  renderWindChart();
   archiveMeet(session);
   meetBook($('meetBook'),session,cfg,true);
   $('logDetails').hidden=!session.bracketLog?.length;
@@ -2583,7 +2834,10 @@ function recordResults() {
   try {
     const key = bestKey(),
       old = JSON.parse(localStorage.getItem(key) || 'null');
-    if (shots > 0 && (!old?.total || hits > old.hits || (hits === old.hits && points > old.points)))
+    const improved = !old?.total || (pointRound()
+      ? points > old.points || (points === old.points && hits > old.hits)
+      : hits > old.hits || (hits === old.hits && points > old.points));
+    if (shots > 0 && improved)
       localStorage.setItem(key, JSON.stringify({ hits, total: shots, points, date: new Date().toISOString() }));
   } catch {}
   window.asobiPlayer?.record?.('kyudo', 'clear');
@@ -2591,6 +2845,7 @@ function recordResults() {
   updateBest();
 }
 function bestKey() {
+  if (outdoors()) return 'asobiroom-kyudo-best-60m-'+cfg.farTarget+'-'+cfg.arrows;
   return (
     'asobiroom-kyudo-best-v7-' +
     [
@@ -2653,24 +2908,29 @@ function updateBest() {
   try {
     best = JSON.parse(localStorage.getItem(bestKey()) || 'null');
   } catch {}
-  $('bestText').textContent = best?.total ? best.hits + ' / ' + best.total : '—';
+  $('bestText').textContent = best?.total ? pointRound() ? best.points+'点 / '+best.total*10 : best.hits + ' / ' + best.total : '—';
 }
 function updateModeUI() {
   document
     .querySelectorAll('[data-mode]')
     .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === cfg.mode)));
-  $('stageName').textContent =
-    STAGES[cfg.mode].name +
-    ' / ' +
-    STAGES[cfg.mode].mode +
-    (cfg.mode === 'arena' ? ' / 4射場・最大'+(cfg.lanes*4)+'的' : ' / 前後2射場');
+  put('discipline', outdoors() ? '遠的　六十米' : '近的　二十八米');
+  $('stageName').textContent = outdoors() ? '遠的 60m　'+farRule() : STAGES[cfg.mode].name+'　28m';
+  $('coachStart').hidden = outdoors();
+  if (renderer && !software) put('loadMessage',cfg.prepareFrom==='hiki'
+    ? '環を合わせて長押し → 横、斜め下へ引いて会で離す'
+    : '上・横・斜め下へゆっくりドラッグ → 会で狙って離す');
   updateBest();
 }
 const PHASE_INFO = {
-  prep: ['足踏み', 'ASHIBUMI', '足を開き、体の軸を整える。'],
-  breathe: ['弓構え', 'YUGAMAE', '環が重なる時に長押し。'],
-  uchi: ['打起し', 'UCHIOKOSHI', '押したまま。両拳を、静かに上げる。'],
-  hiki: ['引分け', 'HIKIWAKE', '押したままドラッグ。的へ狙いを整える。'],
+  salute: ['揖', 'YU', '執弓の姿勢から腰を浅く屈し、静かに戻す。'],
+  enter: ['執弓', 'TORIYUMI', '両拳を腰に、末弭を床から約10cmに保ち、射位へ。'],
+  feet: ['足踏み', 'ASHIBUMI', '的の方へ左足を開き、右足を開く。'],
+  prep: ['胴造り', 'DOZUKURI', '足を動かさず、重心と呼吸を整える。'],
+  exit: ['退場', 'TAIJO', '弓倒しの後、足を閉じて静かに退く。'],
+  breathe: ['弓構え', 'YUGAMAE', '環が重なったら押して、上へ。'],
+  uchi: ['打起し', 'UCHIOKOSHI', '両拳を静かに上げる。'],
+  hiki: ['引分け', 'HIKIWAKE', '左右に開きながら口割りへ。'],
   kai: ['会', 'KAI', '左半月。籐の左縁を的の中心へ。'],
   flight: ['離れ', 'HANARE', '弦を離し、矢所を見届ける。'],
   aftermath: ['残心', 'ZANSHIN', '姿勢を残して、一射を振り返る。'],
@@ -2689,7 +2949,10 @@ function put(id, text) {
 }
 function transitionTo(phase) {
   transition = phase;
+  $('formReplay').hidden = phase !== 'review' || !flight || flight.fault || spectator.active;
+  if (phase !== 'review' && replayStarted != null) setReplay(false);
   $('stage').dataset.phase = phase;
+  $('stage').classList.toggle('dropped', !!flight?.fault && (phase === 'aftermath' || phase === 'review'));
   $('stage').classList.toggle('aiming', ['uchi', 'hiki', 'kai'].includes(phase));
   $('hold').hidden = !['breathe', 'uchi', 'hiki', 'kai'].includes(phase);
   $('boardButton').disabled = ['uchi', 'hiki', 'kai', 'flight', 'aftermath'].includes(phase);
@@ -2700,8 +2963,8 @@ function transitionTo(phase) {
       const dx = v.impactX,
         dy = v.impactY;
       const distance =
-        v.ground
-          ? '手前 ' + (28 + v.impactZ).toFixed(1) + ' m'
+        v.fault ? (outdoors() ? pointRound() ? '失　0点' : '失　的中なし' : '的中なし　0 pt') : v.ground
+          ? '手前 ' + (rangeLength() + v.impactZ).toFixed(1) + ' m'
           : Math.hypot(dx, dy) < 0.005
             ? '的心'
             : (dx < 0 ? '左 ' : '右 ') +
@@ -2710,7 +2973,7 @@ function transitionTo(phase) {
               (dy < 0 ? '下 ' : '上 ') +
               (Math.abs(dy) * 100).toFixed(1) +
               ' cm';
-      put('reviewAim', distance);
+      put('reviewAim', (pointRound() && !v.fault ? v.points+'点　' : '') + distance);
     }
   }
   if (phase === 'prep' || phase === 'process') {
@@ -2732,34 +2995,46 @@ function showStep(index, info) {
 function renderHUD() {
   if ($('hud').hidden || !match) return;
   const isWatch = spectator.active;
+  $('skipPrep').hidden = isWatch || boardView || !(duringEntry() || state==='prep' || (state==='breathe' && !match.shortDraw));
+  $('autoProgress').hidden = !willAdvance();
+  if (willAdvance()) $('autoProgress').style.transform = 'scaleX(' + clamp(1-stateAge/REVIEW_DELAY,0,1) + ')';
   $('advanceCPU').hidden=isWatch || !['npc','process'].includes(state) || (!npcQueue.length && !actions.size && state!=='npc');
   if (isWatch) {
     renderSpectator();
     return;
   }
   const first = state === 'hiki' && stateAge < TEMPO.daisan,
-    second = state === 'prep' && stateAge >= TEMPO.prep / 2;
+    prep = state === 'prep' && nockingCue(match.kind, stateAge, activePerson().style);
+  const move = state === 'process' && lineMotion(match, clock, session.activeId);
+  const opening = move?.phase === 'enter' && move.step > 0;
   const mewari=state==='hiki' && activePerson().style==='shamen' && atMewari(stateAge);
-  const info = mewari ? ['目割り','MEWARI','目の高さで一息。押したまま口割りへ。'] : first
-    ? ['大三', 'DAISAN', '馬手を額の斜め上へ。押したまま待つ。']
-    : second
-      ? ['胴造り', 'DOZUKURI', '重心を整え、呼吸を落ち着ける。']
-      : PHASE_INFO[state] || PHASE_INFO.prep;
-  const index =
+  let info = atDrawStart() ? ['引分け', 'HIKIWAKE', '環が重なったら長押し。横、斜め下へ。'] : mewari ? ['目割り','MEWARI','目の高さを通って口割りへ。'] : first
+    ? activePerson().style === 'shamen'
+      ? ['引分け', 'HIKIWAKE', '斜めに構えた弓を開く。']
+      : ['大三', 'DAISAN', '弓手を的へ、馬手肘を張る。']
+    : prep || PHASE_INFO[opening ? 'feet' : move?.approach ? 'salute' : move?.phase || state] || PHASE_INFO.prep;
+  const index = atDrawStart() ? 4 : opening ? 0 :
     state === 'prep'
-      ? second
-        ? 1
-        : 0
+      ? stateAge >= readyAt(match.kind) ? 2 : 1
       : { breathe: 2, uchi: 3, hiki: 4, kai: 5, flight: 6, aftermath: 7, review: 7 }[state];
-  showStep(index, info);
+  const drawing = state === 'uchi' || state === 'hiki';
+  const fault = (state === 'aftermath' || state === 'review') && flight?.fault;
+  if (outdoors() && state==='kai') info = ['会','KAI',cfg.sightEnabled ? '金の印を目盛りへ。横風は風上へ補正。' : '風向きを見て、風上へ狙いを調整。'];
+  const slow = replayStarted != null && clock - replayStarted < slowEnd;
+  if (fault) showStep(-1, ['失・筈こぼれ','SHITSU']);
+  else if (slow) showStep(6, PHASE_INFO.flight);
+  else showStep(index, info);
   const ready = state === 'kai' && kai >= 3 && kai <= 9 && charge >= 99.5;
   $('stage').classList.toggle('full', ready);
   if ($('boardButton').getAttribute('aria-pressed') !== String(boardView))
     $('boardButton').setAttribute('aria-pressed', String(boardView));
   put(
     'instruction',
+    fault ? flight.verdict.cause + '。次はゆっくり。' :
     mustRehold
-      ? 'もう一度押し続けて会を再開'
+      ? 'もう一度押し続けて再開'
+      : drawing && !stroke.keyboard
+        ? drawForm(stroke).cause + '　·　急ぎすぎると失'
       : state === 'kai' && kai < 3 && minds[mentalIndex()].anxiety > 0.4
         ? '焦らず呼吸を保つ。'
         : state === 'kai' && kai >= 12
@@ -2767,15 +3042,42 @@ function renderHUD() {
           : state === 'kai' && kai > 10
             ? '疲れが出ています。静かに離そう。'
             : state === 'review'
-              ? records.at(-1)?.label
+              ? slow ? 'スロー再生　× 1/8' : [records.at(-1)?.label, records.at(-1)?.cause].filter(Boolean).join(' · ')
               : info[2],
   );
   const breath = state === 'breathe',
-    charging = ['kai', 'hiki'].includes(state);
+    charging = state === 'kai';
+  $('stage').classList.toggle('short-start', !!atDrawStart());
+  $('sight').hidden = !(outdoors() && charging && cfg.sightEnabled);
+  if (!$('sight').hidden) {
+    alignSight($('sight'), viewport, camera, aim, swayAt(equipment(), clock, kai, focus, mentalState()));
+  }
+  $('drawGuide').hidden = !drawing;
+  if (drawing) {
+    const i = stroke.part;
+    const dots = [[85, 46], [85, 8], [42, 8], [9, 36]];
+    const [x, y] = dots[i], [a, b] = dots[i + 1] || dots[i];
+    const u = stroke.progress;
+    // Plot the signed perpendicular error, rather than showing a perfect
+    // gesture regardless of which way the player actually moved.
+    const miss = clamp(stroke.offset[i] || 0, -1, 1);
+    const offX = i===0 ? -miss*20 : i===2 ? -miss*7 : 0;
+    const offY = i===1 ? miss*18 : i===2 ? -miss*9 : 0;
+    const pos = [x+(a-x)*u+offX, y+(b-y)*u+offY].map((n,j)=>clamp(n,6,j ? 48 : 88).toFixed(1));
+    $('drawPath').style.transform = stroke.side === 1 ? 'scaleX(-1)' : '';
+    $('drawTrail').setAttribute('points', dots.slice(0,i+1).concat([pos]).join(' '));
+    $('drawPoint').setAttribute('cx', pos[0]);
+    $('drawPoint').setAttribute('cy', pos[1]);
+    put('drawCue', drawCue(stroke));
+    const pace = paceCue(stroke);
+    put('drawPace', pace);
+    $('drawPace').classList.toggle('rushed',pace === '速すぎます');
+  }
   if ($('breathRing').hidden === breath) $('breathRing').hidden = !breath;
   if ($('chargePanel').hidden === charging) $('chargePanel').hidden = !charging;
   if (charging) {
     const c = clamp(charge, 0, 100);
+    put('formNote', stroke.form.cause);
     put('chargeValue', Math.floor(c + 0.00001));
     $('chargeBar').style.transform = 'scaleX(' + (c / 100).toFixed(4) + ')';
     $('chargeBar').parentElement.classList.toggle('tired', kai >= 12);
@@ -2790,15 +3092,17 @@ function renderHUD() {
           ? '会心の間　静かに離す'
           : kai > 9
             ? '会心の間は9秒まで'
-            : '会 3〜9秒 ＋ 充実最大で会心',
+            : kai < 1.8 && stroke.penalty > 0.35
+              ? '引きが乱れた。手元を静かに'
+              : '会 3〜9秒 ＋ 充実最大で会心',
     );
   }
-  const can = breath || charging || state === 'uchi';
+  const can = breath || charging || drawing;
   if ($('hold').disabled === can) $('hold').disabled = !can;
-  put('holdLabel', mustRehold ? '押して再開' : breath ? '長押し' : state === 'kai' ? '離して射る' : 'そのまま');
+  put('holdLabel', mustRehold ? '押して再開' : breath ? '長押し' : state === 'kai' ? '離して射る' : drawing ? drawCue(stroke) : 'そのまま');
   put(
     'holdNote',
-    state === 'kai' ? 'ドラッグで調整' : breath ? '環を合わせる' : charging ? 'ドラッグで狙う' : '押し続ける',
+    state === 'kai' ? '狙いを調整' : breath ? '環を合わせる' : '離さずに続ける',
   );
   $('hold').classList.toggle('held', !!held);
   if (breath) {
@@ -2808,8 +3112,11 @@ function renderHUD() {
   }
   if (clock >= hintAt) {
     hintAt = clock + 0.09;
-    put('windSpeed', Math.abs(wind).toFixed(1));
-    put('windArrow', wind < 0 ? '←' : '→');
+    const reviewing = (state==='review' || state==='aftermath') && flight?.shotWind != null;
+    const reading = reviewing ? flight.shotWind : wind;
+    put('windLabel', reviewing ? '離れの横風' : '矢道の横風');
+    put('windSpeed', Math.abs(reading).toFixed(1));
+    put('windArrow', Math.abs(reading)<0.05 ? '—' : reading < 0 ? '←' : '→');
     const eq=equipment();
     put('gearTag', eq.kg+'kg '+bowFor(eq).name+' / '+(eq.style==='shamen'?'斜面':'正面'));
     put('mentalInfo', mentalState().label);
@@ -2948,7 +3255,7 @@ function setPaused(reason = 'button') {
   put(
     'pauseCopy',
     mustRehold
-      ? '会の時間を止めました。再開したら、もう一度押し続けてください。'
+      ? '動きを止めました。再開したら、もう一度押し続けてください。'
       : '時間・会・風の変化は止まっています。',
   );
   audio.pause(true);
@@ -2969,6 +3276,10 @@ function take(id, x = 0, y = 0) {
   if (held || paused || contextLost) return false;
   if (mustRehold && ['uchi', 'hiki', 'kai'].includes(state)) {
     held = { id, x, y };
+    if (state !== 'kai') {
+      const restart = startDraw(viewport.w, viewport.h, x, y, id === 'keyboard');
+      Object.assign(stroke, { side: restart.side, keyboard: restart.keyboard, lift: restart.lift, span: restart.span });
+    }
     mustRehold = false;
     restartClock();
     redraw();
@@ -2995,8 +3306,9 @@ function pointerDown(e) {
   redraw();
 }
 function moveAim(dx, dy, gain, speed) {
-  aim.x = clamp(aim.x + dx * gain, -0.1, 0.1);
-  aim.y = clamp(aim.y - dy * gain, -0.12, 0.1);
+  const bound = outdoors() ? 0.046 : 0.1;
+  aim.x = clamp(aim.x + dx * gain, -bound, bound);
+  aim.y = clamp(aim.y - dy * gain, outdoors() ? -bound : -0.12, bound);
   aimSpeed = speed;
 }
 function pointerMove(e) {
@@ -3012,8 +3324,15 @@ function pointerMove(e) {
     return;
   }
   atInput(e);
-  if (!['uchi', 'hiki', 'kai'].includes(state)) return;
-  const gain = (1.35 * 0.06) / Math.max(300, viewport.w);
+  if (state === 'uchi' || state === 'hiki') {
+    dragDraw(stroke, dx, dy);
+    if (stroke.fault != null) hazukobore(stroke.fault);
+    return;
+  }
+  if (state !== 'kai') return;
+  // Leave room to correct the initial sight picture after opening the bow,
+  // including strokes starting on the left or near the centre of a phone.
+  const gain = 0.115 / Math.max(300, Math.min(1050, viewport.w));
   moveAim(dx, dy, gain, Math.min(5, Math.hypot(dx, dy) * gain * 1200));
 }
 function nudge(code) {
@@ -3070,6 +3389,11 @@ function installInput() {
       return;
     }
     if (e.target.matches?.('input,select,textarea,a,summary,button:not(#hold)')) return;
+    if (e.code === 'KeyS' && !$('skipPrep').hidden) {
+      e.preventDefault();
+      skipPreparation();
+      return;
+    }
     if (state === 'review' && ['Enter', 'Space'].includes(e.code)) {
       e.preventDefault();
       nextShot();
@@ -3083,7 +3407,9 @@ function installInput() {
     if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code) && held && !held.preview && !paused) {
       e.preventDefault();
       atInput(e);
-      if (state === 'kai' || state === 'hiki') {
+      if (state === 'uchi' || state === 'hiki') {
+        arrows.set(e.code, Infinity);
+      } else if (state === 'kai') {
         nudge(e.code);
         arrows.set(e.code, clock + 0.16);
       }
@@ -3149,27 +3475,26 @@ function stepMatch(dt) {
   updateTargets(dt);
   updateNPC(dt);
   if (state === 'process') processTurns(dt);
-  else if (state === 'prep' && stateAge + 1e-9 >= TEMPO.prep) {
+  else if (state === 'prep' && stateAge + 1e-9 >= prepTime(match.kind)) {
     state = 'breathe';
     stateAge = 0;
-  } else if (state === 'uchi') {
-    draw = lerp(0.08, 0.26, smooth(stateAge / TEMPO.uchi));
-    if (stateAge + 1e-9 >= TEMPO.uchi) {
-      state = 'hiki';
-      stateAge = 0;
-    }
-  } else if (state === 'hiki') {
-    draw = lerp(0.26, 1, smooth(stateAge / TEMPO.hiki));
-    if (stateAge + 1e-9 >= TEMPO.hiki) {
-      state = 'kai';
-      stateAge = 0;
+  } else if (state === 'uchi' || state === 'hiki') {
+    const next = tickDraw(stroke, dt, arrows);
+    state = next.state;
+    stateAge = next.age;
+    if (state === 'kai') {
+      arrows.clear();
       kai = 0;
-      draw = 1;
+      stroke.form = drawForm(stroke);
+      focus = 0.6 * focus + 0.4 * (1 - stroke.penalty);
+      aimSpeed = 0;
     }
   } else if (state === 'kai') {
     kai = Math.round(stateAge * 1e9) / 1e9;
     const previous = charge;
-    charge = chargeStep(charge, dt, aimSpeed, kai, mentalState(),equipment());
+    // A rushed or wandering draw takes longer to settle at the anchor.
+    const settling = 1 - 0.72 * stroke.penalty * clamp(1 - kai / 4, 0, 1);
+    charge = chargeStep(charge, dt * settling, aimSpeed, kai, mentalState(), equipment());
     if (charge >= 99.5 && previous < 99.5) audio.full();
     if (mentalState().pressure) {
       mentalPulse -= dt;
@@ -3178,15 +3503,17 @@ function stepMatch(dt) {
         mentalPulse = 0.82;
       }
     }
-  } else if (state === 'flight') updateFlight(dt);
-  else if (state === 'aftermath' && stateAge + 1e-9 >= 2.2) {
+  } else if (willAdvance() && stateAge >= REVIEW_DELAY) nextShot();
+  else if (state === 'flight') updateFlight(dt);
+  else if (state === 'aftermath' && stateAge + 1e-9 >= 2.2 + inspectTime()) {
     state = 'review';
     stateAge = 0;
     impactReview = null;
     $('nextArrow').hidden = false;
     put(
       'nextArrow',
-      match.phase === 'normal' && match.cursor >= match.goal * rowSize() - 1 ? '成績を見る　→' : '次の射手へ　→',
+      match.phase === 'normal' && match.cursor >= match.goal * rowSize() - 1 ? '成績を見る　→' :
+        match.phase==='normal' && cfg.battle==='individual' ? '次の一射へ　→' : '次の射手へ　→',
     );
   }
   if (windSock) {
@@ -3287,7 +3614,7 @@ function frame(now) {
   }
   const still = staticLayer();
   if (!still) paintRequest = playClock.requestAnimationFrame(frame);
-  const idle = (state === 'menu' && !custom) || (state === 'review' && !spectator.active && stateAge > 0.55);
+  const idle = (state === 'menu' && !custom) || (state === 'review' && replayStarted == null && !spectator.active && stateAge > 0.55);
   if (!forcePaint && (still || (idle && now - last < 1000 / 24))) return;
   const elapsed = last ? Math.max(0, (now - last) / 1000) : 0;
   if (now >= last) last = now;
@@ -3427,7 +3754,7 @@ function startMatch(phase, goal, extra = {}) {
   )
     openOrder(() => {
       state = 'process';
-      turnClock = 1.2;
+      turnClock = ENTRY_TIME;
     });
   updateSpectatorVisibility();
 }
@@ -3596,6 +3923,7 @@ function nextWatchedTeamMatch() {
   notify(a.name + ' 対 ' + b.name);
 }
 function endMatch() {
+  if (leavingLine()) return;
   if (match.phase !== 'teamWatch') {
     resolveMatch();
     return;
@@ -3629,6 +3957,10 @@ function nextCPU() {
   return { person: liveHomeTeam().members[lane], lane, field: playerField(), key: match.id + ':' + match.cursor };
 }
 function processTurns(dt) {
+  if (match.stepAt != null && clock >= match.stepAt) {
+    match.stepAt = null;
+    audio.step();
+  }
   if(npcQueue.length || actions.size || npcFlights.length)return;
   if (spectator.active) {
     const upcoming = nextCPU();
@@ -3835,7 +4167,7 @@ function renderSpectator() {
               Math.round(m.tension * 100) +
               ' 動揺' +
               Math.round(m.anxiety * 100) +
-              (bias
+              (bias?.fault ? ' / 失' : bias
                 ? ' / ' +
                   (Math.abs(bias.y) > Math.abs(bias.x)
                     ? bias.y > 0
@@ -3967,6 +4299,7 @@ $('strongCollege').onchange = () => {
   persist();
 };
 $('coachStart').onclick = () => {
+  if (outdoors()) return;
   cfg.coach = true;
   cfg.battle = 'team';
   cfg.control = 'coach';
@@ -4017,7 +4350,16 @@ $('start').onclick = () => {
 $('again').onclick = newRound;
 $('backMenu').onclick = home;
 $('pauseHome').onclick = home;
+$('skipPrep').onclick = skipPreparation;
 $('nextArrow').onclick = nextShot;
+$('conditions').addEventListener('toggle',()=>{ if (state==='review') stateAge=0; });
+$('impactHistoryPanel').addEventListener('toggle',()=>{ if (state==='review') match.reviewHeld=true; });
+$('formReplay').onclick = () => {
+  if (state !== 'review' || !flight || flight.fault || paused || spectator.active) return;
+  match.reviewHeld = true;
+  setReplay(replayStarted == null);
+  redraw();
+};
 $('customOpen').onclick = openCustom;
 $('customClose').onclick = closeCustom;
 $('pauseButton').onclick = () => setPaused();
@@ -4052,7 +4394,8 @@ $('pauseDialog').addEventListener('cancel', (e) => {
 for (const b of document.querySelectorAll('[data-mode]'))
   b.onclick = () => {
     if (state !== 'menu') return;
-    cfg.mode = b.dataset.mode;
+    selectVenue(b.dataset.mode);
+    refreshRulesUI();
     audio.init();
     audio.select();
     persist();
@@ -4142,7 +4485,7 @@ try {
   $('start').textContent = '行射を始める　↗';
   $('loadMessage').textContent = software
     ? '互換3D描画で起動中。WebGL対応端末では標準描画になります。'
-    : '画面を長押し → ドラッグで狙う → 離して射る';
+    : '上・横・斜め下へゆっくりドラッグ → 会で狙って離す';
   redraw();
 } catch (error) {
   console.error(error);
@@ -4157,7 +4500,45 @@ const ruleFields={
   ruleTarget:'target',ruleStrength:'strength',ruleField:'field',ruleIzume:'izumeSmallAt',ruleTie:'tieArrows',
   ruleLanes:'lanes',ruleDivision:'division',ruleStyle:'cpuStyle',ruleTempo:'cpuTempo',
 };
+for (const id of ['ringKey','ringScale']) {
+  for (const ring of ENTEKI_RINGS) {
+    const el = document.createElement('span');
+    el.style.background = ring.color;
+    el.style.color = [3,10].includes(ring.points) ? '#162526' : '#fff';
+    el.textContent = ring.points;
+    $(id).append(el);
+  }
+}
+for (const id of ['prepareFrom','autoNext','farTarget','farArrows','sightEnabled']) {
+  const field = $(id);
+  const prop = field.type==='checkbox' ? 'checked' : 'value';
+  field[prop] = cfg[id];
+  field.onchange = () => {
+    cfg[id] = id==='farArrows' ? Number(field.value) : field[prop];
+    if (outdoors()) cfg.arrows = cfg.farArrows;
+    persist();
+    refreshRulesUI();
+    if (id==='farTarget') refreshTargets();
+    redraw();
+  };
+}
 function refreshRulesUI() {
+  $('nearRules').hidden = outdoors();
+  $('farRules').hidden = !outdoors();
+  if (outdoors()) {
+    put('rulesSummary', farRule()+' / '+cfg.arrows+'射 / '+(pointRound()?'五色的':'霞的'));
+    $('ringKey').hidden = !pointRound();
+    put('farExplanation', pointRound()
+      ? '中心から金・赤・青・黒・白。合計'+(cfg.arrows*10)+'点満点です。境界は矢軸が触れた内側の点を採用し、外れと失は0点です。'
+      : '白と黒の霞的を使います。輪の色や中心からの距離に関係なく一中として数えます。');
+    const c = $('farSample').getContext('2d');
+    c.setTransform(1,0,0,1,150,150);
+    c.clearRect(-150,-150,300,300);
+    printTarget(c, cfg.farTarget, 144);
+    $('farSample').setAttribute('aria-label', TARGETS[cfg.farTarget].name);
+    updateModeUI();
+    return;
+  }
   refreshCPUSettings();
   const team=cfg.battle==='team';
   $('rulePosition').replaceChildren(...positions().map((pos,i)=>new Option((i+1)+'番 / '+pos,i+1)));
@@ -4187,6 +4568,7 @@ $('rulesClose').onclick = () => $('rulesDialog').close();
 $('boardButton').onclick = () => {
   if (['uchi', 'hiki', 'kai', 'flight', 'aftermath'].includes(state)) return;
   boardView = !boardView;
+  if (state==='review') match.reviewHeld=true;
   $('boardButton').setAttribute('aria-pressed', String(boardView));
 };
 $('rulesDone').onclick=()=>$('rulesDialog').close();
@@ -4222,7 +4604,7 @@ $('onlineOpen').onclick=async ()=>{
   $('onlineOpen').disabled=true;
   try{
     if(!online){
-      const {createOnline}=await import('./online.js?v=20261224r1');
+      const {createOnline}=await import('./online.js?v=kyudo20261227');
       online=createOnline({
         config:()=>cfg,profile:profilePlayerName,
         roster:()=>cfg.roster.map((_,i)=>({...cfg,...member(cfg,i,profilePlayerName(),true),patch:collegePatch(cfg.college)})),

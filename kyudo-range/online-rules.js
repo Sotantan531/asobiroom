@@ -2,9 +2,11 @@
 // identity tokens and any persistent Asobiroom profile data.
 import {
   ARROWS, BOWS, MODELS, DEFAULTS, FEATHERS, GRIPS, THREADS, TSUNOMI, TEMPO, TARGETS, chargeStep, swayAt,
-} from './flight.js?v=20261224r1';
+} from './flight.js?v=kyudo20261227';
 
-export const PROTOCOL = 1;
+export const PROTOCOL = 2;
+export const isEnteki = (target) => target === 'enteki' || target === 'entekiKasumi';
+export const ENTEKI_AIM_LIMIT = 0.046;
 export const WAIT_MS = 180_000;
 export const REJOIN_MS = 45_000;
 export const TURN_MS = 65_000;
@@ -33,27 +35,32 @@ export function displayName(name, fallback = 'ゲスト') {
 // to the selected competition so compatible players share one queue.
 export function matchOptions(o = {}) {
   const team = o?.battle === 'team';
-  const tie = team ? 'team' : pick(o?.tie, ['izume', 'hybrid', 'enkin'], 'hybrid');
+  const target = pick(o?.target, ['standard', 'star', 'enteki', 'entekiKasumi'], 'standard');
+  const far = isEnteki(target);
+  const tie = far ? 'enteki' : team ? 'team' : pick(o?.tie, ['izume', 'hybrid', 'enkin'], 'hybrid');
   const small = pick(o?.izumeSmallAt, [0, 4, 5, 6, 9], 5);
   return {
     battle: team ? 'team' : 'individual',
     lanes: team ? pick(o?.lanes, [3, 4, 5, 6], 3) : 1,
     arrows: pick(o?.arrows, [2, 4], team ? 2 : 4),
-    target: o?.target === 'star' ? 'star' : 'standard',
+    target,
     division: pick(o?.division, ['male', 'female', 'separate'], 'male'),
-    tieArrows: team && o?.tieArrows === 2 ? 2 : 1,
+    tieArrows: !far && team && o?.tieArrows === 2 ? 2 : 1,
     tie,
-    izumeSmallAt: team || tie === 'enkin' || (tie === 'hybrid' && small > HYBRID_END) ? 0 : small,
+    izumeSmallAt: far || team || tie === 'enkin' || (tie === 'hybrid' && small > HYBRID_END) ? 0 : small,
   };
 }
 
 export function matchLabel(o) {
   const team = o.battle === 'team';
   const gender = { male: '男子', female: '女子', separate: '男女別立ち' }[o.division];
-  const tie = team ? '同中は各' + o.tieArrows + '射' :
+  const face = isEnteki(o.target) ? TARGETS[o.target].name + '（60m）' : TARGETS[o.target].name;
+  const tie = o.target === 'enteki' ? '同点は的中数、同中は各1射で競射' :
+    o.target === 'entekiKasumi' ? '的中制・同中は各1射で競射' :
+    team ? '同中は各' + o.tieArrows + '射' :
     o.tie === 'enkin' ? '同中は遠近' : o.tie === 'hybrid' ? '射詰' + HYBRID_END + '本後に遠近' : '射詰';
   const small = o.izumeSmallAt ? '（' + o.izumeSmallAt + '本目から八寸）' : '';
-  return [gender, team ? o.lanes + '人団体' : '個人', '各' + o.arrows + '射', TARGETS[o.target].name, tie + small].join(' ／ ');
+  return [gender, team ? o.lanes + '人団体' : '個人', '各' + o.arrows + '射', face, tie + small].join(' ／ ');
 }
 
 export function onlineRoster(list, o, owner) {
@@ -108,8 +115,8 @@ export function lineAt(roster, arrows, index) {
   throw new RangeError('競技の射順が無効です');
 }
 
-export function equipment(p) {
-  return { ...DEFAULTS, ...p, mode: 'shrine' };
+export function equipment(p, target = 'standard') {
+  return { ...DEFAULTS, ...p, target, mode: isEnteki(target) ? 'enteki' : 'shrine' };
 }
 
 export function eventTarget(o, round) {
@@ -118,7 +125,7 @@ export function eventTarget(o, round) {
 
 export function roundLabel(round) {
   if (round.kind === 'regular') return '本戦';
-  return { team: '団体競射', izume: '射詰', enkin: '遠近' }[round.kind] + ' ' + round.no + '回目';
+  return { team: '団体競射', izume: '射詰', enkin: '遠近', enteki: '遠的競射' }[round.kind] + ' ' + round.no + '回目';
 }
 
 export function anchorTime(turn) {
@@ -194,9 +201,10 @@ function integrateCharge(turn, cfg, now) {
 }
 
 export function moveAim(turn, cfg, x, y, now) {
-  if (![x, y].every(Number.isFinite) || Math.abs(x) > 0.1 || y < -0.12 || y > 0.1 || now < turn.movedAt) {
-    return false;
-  }
+  if (![x, y].every(Number.isFinite) || now < turn.movedAt) return false;
+  if (isEnteki(turn.target)
+    ? Math.max(Math.abs(x), Math.abs(y)) > ENTEKI_AIM_LIMIT
+    : Math.abs(x) > 0.1 || y < -0.12 || y > 0.1) return false;
   const next = integrateCharge(turn, cfg, now);
   const seconds = Math.max(1 / 120, (now - turn.movedAt) / 1000);
   const d = Math.hypot(x - turn.aim.x, y - turn.aim.y);

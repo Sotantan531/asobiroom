@@ -1,6 +1,6 @@
-import { T, Batch } from './engine.js?v=20261224r1';
-import { MODELS } from './bows.js?v=20261224r1';
-import { yumiPath, crossSection, UPPER, LOWER } from './yumi.js?v=20261224r1';
+import { T, Batch } from './engine.js?v=kyudo20261227';
+import { MODELS } from './bows.js?v=kyudo20261227';
+import { yumiPath, crossSection, UPPER, LOWER } from './yumi.js?v=kyudo20261227';
 
 // Each rack carries the playable bows, using their own braced centreline.
 // A sparse extruded profile is sufficient at the back of the shooting hall.

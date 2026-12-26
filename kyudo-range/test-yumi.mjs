@@ -1,13 +1,14 @@
+import { prepTime } from './yatsugae.js?v=kyudo20261227';
 // Run with Node. Exercise the same SI-unit solver and actor hierarchy as
 // practice, spectator mode and the online referee. No image snapshots.
 import assert from 'node:assert/strict';
-import { T, vec } from './engine.js?v=20261224r1';
-import { DEFAULTS, TEMPO, COLLEGE_PRESETS } from './flight.js?v=20261224r1';
-import { MODELS, BRACE, POWER_STROKE, DRAW } from './bows.js?v=20261224r1';
-import { LENGTH, NOCK_X, NOCK_Y, anchorAt, drawAlong } from './anchor.js?v=20261224r1';
-import { shootingForm, releaseForm, atMewari } from './form.js?v=20261224r1';
-import { LOWER, UPPER, HORN, yumiPath } from './yumi.js?v=20261224r1';
-import { buildArchers, dress, poseOther } from './archers.js?v=20261224r1';
+import { T, vec } from './engine.js?v=kyudo20261227';
+import { DEFAULTS, TEMPO, COLLEGE_PRESETS } from './flight.js?v=kyudo20261227';
+import { MODELS, BRACE, POWER_STROKE, DRAW } from './bows.js?v=kyudo20261227';
+import { LENGTH, NOCK_X, NOCK_Y, anchorAt, drawAlong } from './anchor.js?v=kyudo20261227';
+import { shootingForm, releaseForm, atMewari } from './form.js?v=kyudo20261227';
+import { LOWER, UPPER, HORN, yumiPath } from './yumi.js?v=kyudo20261227';
+import { buildArchers, dress, poseOther } from './archers.js?v=kyudo20261227';
 
 const near = (a, b, eps = 1e-8) => assert.ok(Math.abs(a - b) <= eps, a + ' vs ' + b);
 const zero = { x: 0, y: 0 };
@@ -44,7 +45,10 @@ for (const model of Object.values(MODELS)) {
     near(serving.distanceTo(pose.nock.clone().addScaledVector(pose.dir, travel)), 0, 1e-6);
     const held = releaseForm(pose, flight, 0.42, 0, false);
     assert.ok(held.palm.z > pose.nock.z + 0.5 && held.grip.z < pose.grip.z);
-    near(held.rotation.angleTo(held.alignment), Math.PI, 0.002);
+    // A half-turn leaves the string facing the target. On a full turn
+    // it should finish outboard, back on the archer's side of the grip.
+    const string = vec(0, 0, BRACE).applyQuaternion(held.rotation).applyQuaternion(held.alignment.clone().invert());
+    assert.ok(string.x < -0.10 && string.z > 0.075);
     near(held.stretch, 0);
     near(held.nocked, 0);
     near(releaseForm(pose, flight, 0.03, 0, true).snap, 0);
@@ -93,7 +97,7 @@ for (const gender of ['male','female']) for (const style of ['shomen','shamen'])
     assert.equal(actor.sleeves[0].visible, gender === 'female');
     actor.releasedAt = 0;
     let time = 0, feet, last;
-    for (const [phase, span] of [['waiting',0.05], ['prep',TEMPO.prep], ['uchi',TEMPO.uchi],
+    for (const [phase, span] of [['waiting',0.05], ['prep',prepTime('single')], ['uchi',TEMPO.uchi],
       ['hiki',TEMPO.hiki], ['kai',0.4], ['zanshin',0.94], ['lower',0.74], ['done',0.05]]) {
       const n = Math.ceil(span * 120);
       for (let i = 0; i <= n; i++) {

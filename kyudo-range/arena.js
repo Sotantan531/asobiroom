@@ -1,11 +1,11 @@
 // The university championship keeps the four-field geometry, stool and
 // officials' rows, straw backstop, crested curtain, two decks and domed truss.
-import { T, Batch, pigment, sequence } from './engine.js?v=20261224r1';
-import { printSigns } from './signs.js?v=20261224r1';
-import { ledger } from './equipment-room.js?v=20261224r1';
-import { backstop } from './azuchi.js?v=20261224r1';
+import { T, Batch, pigment, sequence } from './engine.js?v=kyudo20261227';
+import { printSigns } from './signs.js?v=kyudo20261227';
+import { ledger } from './equipment-room.js?v=kyudo20261227';
+import { backstop } from './azuchi.js?v=kyudo20261227';
 
-import { gallery, hallFloor } from './gallery.js?v=20261224r1';
+import { gallery, hallFloor } from './gallery.js?v=kyudo20261227';
 
 const geos = new Map(),
   materials = new Map();

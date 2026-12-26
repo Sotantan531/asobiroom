@@ -49,3 +49,34 @@
  .meet-stats dl {font-size:11px}
  .meet-table :is(td,th) {font-size:12px;padding:6px 4px}
 }
+
+/* Keep the cue away from the dragging thumb and the centre of the sight. */
+#drawGuide:not([hidden]) {
+  display:flex; align-items:center; gap:12px; margin-top:5px;
+  font:700 17px/1.2 var(--mincho); color:#ffe0a4;
+}
+#drawPath { width:76px; height:44px }
+#stage:has(#drawGuide:not([hidden])) .phase-rail { height:3px; margin-bottom:0 }
+#formReplay {
+  grid-column:2; grid-row:1;
+  background:#ffffff10; color:inherit; border:1px solid #ffffff66;
+  font-size:13px; min-height:32px; padding:5px 10px;
+}
+#formReplay:not([hidden]) + #nextArrow { grid-row:2/5; margin-top:5px; min-height:36px }
+@container (height < 540px) or (width < 500px) {
+  #drawGuide:not([hidden]) { font-size:14px; gap:7px; margin-top:2px }
+  #drawPath { width:55px; height:32px }
+  #formReplay { font-size:12px; padding:4px 7px }
+}
+#drawPace, #formNote {
+  display:block; margin-top:3px; color:#f6e3b8; font:600 12px/1.35 system-ui;
+  font-variant-numeric:tabular-nums;
+}
+#drawPace.rushed {color:#ffa58d}
+@container (height < 540px) or (width < 500px) {
+  #drawPace, #formNote {font-size:10px}
+}
+
+/* Keep the dropped shaft visible down to deck height. */
+#stage.dropped[data-phase='aftermath'] .impact-history {visibility:hidden}
+#stage.dropped[data-phase='review'] .impact-history:not(:focus-within) canvas {display:none}

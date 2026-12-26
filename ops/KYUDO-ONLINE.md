@@ -10,6 +10,16 @@
 * `ops/kyudo-referee.mjs` が手番、準備状態、時間、照準の移動範囲・速度を検査し、`kyudo-range/online-rules.js`、`anchor.js`、`flight.js` で射形、疲労、矢速、弾道、地面や的との交点を計算する。クライアントは時刻、的中、点数、勝敗を送れない。各組の横風と初期の狙いは同一で、先攻は競射ごとに交替する。遠近は的面の延長面での距離をミリメートルに丸める。接地が先の矢は有効な距離の矢に次ぎ、同値や両者接地は再競射とする。
 * 表示名はプロフィールと名簿を初期値とし、公開用に絞った項目だけを相手に渡す。参加名は本人確認済みのアカウント名を保証しない。開始・完了は既存の `asobiActivity` と `asobiPlayer` に渡す。対戦の自由なルールや棄権による勝敗は公開ランキングへ送らない。チケット保護と入力検査だけでは、自動化された正常入力の完全な識別はできない。
 
+## 遠的60m
+
+遠的射場から開くと記録会で選んだ的を表示する。どの道場からでも対戦画面で近的・遠的を選び直せる。競技条件の `target` で距離と採点方式を指定し、サーバーもクライアントもこれを基準にする。部屋コードでは作成者の条件を採用する。ランダム対戦では距離、的、種別、立ち人数、射数、区分が合う相手を探す。遠的では近的専用の競射条件は照合しない。
+
+* `enteki` は五色的。10・9・7・5・3点の合計、同点なら的中数で決める。外れは0点。会心による加点はない。
+* `entekiKasumi` は霞的。的中数のみで決める。
+* いずれも個人または団体で各自2射か4射。決着しなければ同じ的で各自1射ずつ競射し、先攻を入れ替える。競射ごとに独立して集計する。
+* 屋外の共通の射位で一人ずつ交替する。両者は同じ射場、風、矢所、採点結果を見る。会の目盛りは射手だけに表示する。準備のスキップは射手の手番だけ受け付け、両端末で弓構えに進む。呼吸、引き始め、制限時間は変更しない。的の寸法と境界判定は[遠的の資料](KYUDO-ENTEKI-SOURCES.md)を参照。
+* 通信仕様はv2。v1の接続と保存済みの対戦は近的のみ引き続き扱う。遠的への旧版の参加は拒否する。
+
 ## 接続と保存
 
 | 環境 | 対戦の入口 | Worker |
@@ -39,7 +49,7 @@ wrangler dev --config ops/wrangler-kyudo.jsonc --env dev --local --var CHANNEL:l
 ```sh
 node ops/test-kyudo-referee.mjs
 node ops/test-kyudo-sockets.mjs
-KYUDO_SHOTS=/tmp/kyudo-checks python ops/test-kyudo-online.py 8771
+KYUDO_SHOTS=/tmp/kyudo-checks python ops/test-kyudo-online.py 8771 --case all
 KYUDO_SHOTS=/tmp/kyudo-gl python ops/test-kyudo-online.py 8771 --case team --gl
 wrangler deploy --config ops/wrangler-kyudo.jsonc --env dev --dry-run --minify
 wrangler deploy --config ops/wrangler-kyudo.jsonc --env='' --dry-run --minify

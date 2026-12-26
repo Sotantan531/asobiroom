@@ -13,7 +13,7 @@ out = Path(os.getenv("KYUDO_SHOTS","/tmp/kyudo-checks"))
 out.mkdir(parents=True, exist_ok=True)
 errors=[]
 def test(page,w,h):
-    page.set_default_timeout(90000 if gl else 40000)
+    page.set_default_timeout(120000 if gl else 75000)
     page.on('console', lambda msg: print(msg.text[:360]) if msg.type=='error' and not msg.text.startswith('Failed to load') else None)
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(host) else r.abort())
@@ -57,26 +57,65 @@ def test(page,w,h):
     page.wait_for_selector('#hold:enabled')
     snap('breathe')
     print(w,page.text_content('#matchInfo'),flush=True)
+    x,y=w*.77,h*.54
     if w>=1000:
-        x,y=w*.76,h*.55
         page.mouse.move(x,y)
         page.mouse.down()
-        page.mouse.move(x-w*.42,y-w*.124,steps=4)
     else:
         client=page.context.new_cdp_session(page)
         def touch(event,coords):
             client.send('Input.dispatchTouchEvent',dict(type=event,touchPoints=coords))
-        touch('touchStart',[dict(x=w*.77,y=h*.54)])
-        touch('touchMove',[dict(x=w*.35,y=h*.54-w*.124)])
+        touch('touchStart',[dict(x=x,y=y)])
+    def move(dx,dy):
+        nonlocal x,y
+        x+=dx
+        y+=dy
+        if w>=1000: page.mouse.move(x,y,steps=3)
+        else: touch('touchMove',[dict(x=x,y=y)])
+    # Follow a deliberate path. The tournament driver tests rapid flicks.
+    def draw(dx,dy,ms):
+        for _ in range(6):
+            page.wait_for_timeout(ms/6)
+            move(dx/6,dy/6)
+    span=page.eval_on_selector('#stage','el=>Math.min(126, Math.max(48, Math.min(el.clientWidth,el.clientHeight)*.18))')
+    page.wait_for_selector('#drawGuide:visible')
+    draw(0,-span*1.1,1200)
+    page.get_by_text('← 左へ',exact=True).first.wait_for()
+    # Interrupt at the first bend. A canceled touch must not loose an arrow.
+    if w==390:
+        touch('touchCancel',[])
+        page.wait_for_selector('#pauseDialog[open]')
+        click('resume')
+        page.wait_for_selector('#hold:enabled')
+        touch('touchStart',[dict(x=x,y=y)])
+        page.get_by_text('← 左へ',exact=True).first.wait_for()
+    snap('opening')
+    draw(-span*.67,0,700)
+    page.get_by_text('↙ 左下へ',exact=True).first.wait_for()
+    draw(-span*.54,span*.78,1400)
+    page.wait_for_selector('#stage[data-phase=kai]')
+    move(-min(w,1050)*.19,-min(w,1050)*.08)
     page.wait_for_selector('#stage.full')
     snap('kai')
     if w>=1000: page.mouse.up()
     else: touch('touchEnd',[])
     page.wait_for_selector('#nextArrow:visible')
     snap('review')
+    recorded = page.inner_text('#reviewAim')
+    click('formReplay')
+    page.wait_for_selector('#formReplay[aria-pressed=true]')
+    page.wait_for_timeout(1250)
+    snap('release')
+    page.wait_for_selector('#formReplay[aria-pressed=false]')
+    assert page.inner_text('#reviewAim') == recorded
     click('nextArrow')
     page.wait_for_selector('#hold:enabled')
     page.keyboard.down('Space')
+    for key,cue in [('ArrowUp','← を押す'),('ArrowLeft','↓ を押す'),('ArrowDown',None)]:
+        page.keyboard.down(key)
+        if cue: page.get_by_text(cue,exact=True).first.wait_for()
+        else: page.wait_for_selector('#stage[data-phase=kai]')
+        page.keyboard.up(key)
     page.keyboard.down('ArrowLeft')
     page.wait_for_timeout(500)
     page.keyboard.up('ArrowLeft')

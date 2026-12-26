@@ -1,11 +1,12 @@
-import { T, Batch, pigment, smooth } from './engine.js?v=20261224r1';
-import { TARGETS, TARGET, survey, bankDepth, HONZA, FAN } from './targets.js?v=20261224r1';
-import { MAX_LANES } from './competition.js?v=20261224r1';
-import { makeTarget, instances } from './mato.js?v=20261224r1';
-import { buildDojo, windPetals } from './dojo.js?v=20261224r1';
-import { buildArena } from './arena.js?v=20261224r1';
+import { T, Batch, pigment, smooth } from './engine.js?v=kyudo20261227';
+import { TARGETS, TARGET, survey, bankDepth, HONZA, FAN } from './targets.js?v=kyudo20261227';
+import { MAX_LANES } from './competition.js?v=kyudo20261227';
+import { makeTarget, instances } from './mato.js?v=kyudo20261227';
+import { buildDojo, windPetals } from './dojo.js?v=kyudo20261227';
+import { buildEnteki } from './enteki-field.js?v=kyudo20261227';
+import { buildArena } from './arena.js?v=kyudo20261227';
 
-export { printTarget } from './mato.js?v=20261224r1';
+export { printTarget } from './mato.js?v=kyudo20261227';
 
 function stationMarks() {
   const tape = new Batch();
@@ -60,6 +61,7 @@ export function createRange(scene, soft, laneX) {
     stages[key] = g;
     scene.add(g);
     if (arena) buildArena(g, soft);
+    else if (key === 'enteki') buildEnteki(g, soft);
     else buildDojo(g, key === 'shrine', soft);
     // Stable pool addresses for a fan hit. Only occupied lanes are positioned
     // and sent to the GPU, including single-target enkin and online duels.
@@ -71,15 +73,19 @@ export function createRange(scene, soft, laneX) {
       target.userData = { field: Math.floor(i / MAX_LANES), lane: i % MAX_LANES, effect: -1 };
       return target;
     });
-    g.traverse((o) => (o.userData.stageStatic = key));
+    g.traverse((o) => (o.userData.stageStatic = o.userData.pennant ? false : key));
     // Long walls and narrow strips of trees have huge bounding spheres.
     // Their exact static bounds let both renderers discard whole sections
     // when the camera closes in on the paper. The overview owns the roof.
     g.updateWorldMatrix(true, true);
     g.userData.surfaces = g.children
-      .filter((o) => o.isMesh && o !== g.userData.roof && o.visible)
+      .filter((o) => o.isMesh && o !== g.userData.roof && !o.userData.pennant && o.visible)
       .map((o) => ({ o, bounds: new T.Box3().setFromObject(o) }));
     const stops = new Set([
+      'enteki-butt',
+      'enteki-stand',
+      'enteki-backstop',
+      'enteki-grass',
       'straw-weave',
       'azuchi-bank',
       'moss',
@@ -92,11 +98,18 @@ export function createRange(scene, soft, laneX) {
     ]);
     g.userData.stops = g.children.filter((o) => stops.has(o.name));
     g.userData.overhead = g.getObjectByName('dojo');
-    if (!arena && !soft) g.userData.air = windPetals(g, key === 'shrine');
+    if (!arena && key !== 'enteki' && !soft) g.userData.air = windPetals(g, key === 'shrine');
     return g;
   }
   function switchTo(key) {
     mode = key;
+    const field = survey(mode);
+    TARGET.y = field.height;
+    TARGET.z = -field.range;
+    // The ordinary haze would wash out a 60 m face. Keep contrast on
+    // the scoring rings while retaining atmospheric depth in the cedars.
+    scene.fog.near = key === 'enteki' ? 54 : 32;
+    scene.fog.far = key === 'enteki' ? 112 : 82;
     mask = '';
     venue = stages[key] || build(key);
     for (const g of Object.values(stages)) g.visible = g === venue;
@@ -127,10 +140,13 @@ export function createRange(scene, soft, laneX) {
     if (type === 'fan') return point;
     const bank = backstop(point, dir);
     if (!bank || bank.distanceToSquared(point) > 0.47 ** 2) return point;
-    return bank.addScaledVector(dir, mode === 'arena' ? 0.056 : 0.074);
+    return bank.addScaledVector(dir, mode === 'enteki' ? 0.122 : mode === 'arena' ? 0.056 : 0.074);
   }
   function reset(type) {
     if (!venue) return;
+    const longFace = type === 'enteki' || type === 'entekiKasumi';
+    if (mode === 'enteki' && !longFace) type = 'enteki';
+    if (mode !== 'enteki' && longFace) type = 'standard';
     TARGET.radius = TARGETS[type].radius;
     mask = '';
     if (form !== type) {
@@ -148,11 +164,17 @@ export function createRange(scene, soft, laneX) {
     for (const m of venue.userData.targets) {
       m.rotation.set(-TARGETS[type].tilt, 0, 0);
       m.position.y = TARGET.y;
+      m.position.z = TARGET.z;
       m.userData.effect = -1;
     }
   }
   function update(fields, single, dt, lanes = MAX_LANES) {
     if (!selected) return;
+    if (mode === 'enteki') {
+      fields = fields ? 1 : 0;
+      single = 0;
+      lanes = 1;
+    }
     let moving = false;
     if (form === 'fan')
       for (const m of venue.userData.targets) {
@@ -185,7 +207,7 @@ export function createRange(scene, soft, laneX) {
       if (lane >= lanes || !(fields & (1 << field)) || (single >= 0 && (lane !== 0 || field !== single)))
         continue;
       if (layout) {
-        const x = laneX(lane, field, mode, lanes);
+        const x = mode === 'enteki' ? 0 : laneX(lane, field, mode, lanes);
         m.position.x = x;
         anchor.position.set(x, floor.deck + 0.001, 0);
         anchor.rotation.set(0, 0, 0);
@@ -210,7 +232,7 @@ export function createRange(scene, soft, laneX) {
     for (const b of [selected.rim, selected.skin, shadows, tape]) {
       if (!layout && (b === shadows || b === tape)) continue;
       b.count = n;
-      b.visible = n > 0;
+      b.visible = n > 0 && !(b === shadows && mode === 'enteki');
       b.instanceMatrix.needsUpdate = true;
     }
   }
@@ -248,7 +270,7 @@ export function createRange(scene, soft, laneX) {
   // against a slightly smaller rectangle to allow for the uneven surface.
   function bankOccludesBackground(camera) {
     const c = camera.position;
-    if (c.z > -15) return false;
+    if (mode === 'enteki' || c.z > -15) return false;
     const stage = survey(mode);
     const slope = Math.tan(stage.tilt);
     const depth = bankDepth(c.y, mode) - c.z;

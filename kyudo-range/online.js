@@ -1,8 +1,11 @@
-import { onlineDesk } from './online-desk.js?v=20261224r1';
-import { OnlineConnection, storedSeat } from './online-net.js?v=20261224r1';
-import { onlineScene } from './online-scene.js?v=20261224r1';
-import { clamp, equipment, onlineRoster, sampleDraw, moveAim } from './online-rules.js?v=20261224r1';
-import { TEMPO, COLLEGE_PRESETS } from './flight.js?v=20261224r1';
+import { arrowKind, prepTime } from './yatsugae.js?v=kyudo20261227';
+import { entersOnline, onlineDeparture } from './footwork.js?v=kyudo20261227';
+import { onlineDesk } from './online-desk.js?v=kyudo20261227';
+import { OnlineConnection, storedSeat } from './online-net.js?v=kyudo20261227';
+import { onlineScene } from './online-scene.js?v=kyudo20261227';
+import { alignSight } from './lens.js?v=kyudo20261227';
+import { clamp, equipment, isEnteki, ENTEKI_AIM_LIMIT, onlineRoster, sampleDraw, moveAim } from './online-rules.js?v=kyudo20261227';
+import { COLLEGE_PRESETS, TEMPO } from './flight.js?v=kyudo20261227';
 
 const PREF = 'asobiroom-kyudo-match-v1';
 
@@ -11,6 +14,9 @@ const PREF = 'asobiroom-kyudo-match-v1';
 export function createOnline({ config, roster, profile, world, onOpen, onClose }) {
   const desk = onlineDesk(action);
   const scene = onlineScene(world);
+  const sight = document.getElementById('sight').cloneNode(true);
+  sight.id = 'onlineSight';
+  desk.live.append(sight);
   const net = new OnlineConnection({ state: receive, aim: remoteAim, link, lost });
   let playing = false, ended = false, overlay = false;
   let room, choices, order, ownTurn, held, sending, sentAt, previousFrame;
@@ -18,17 +24,29 @@ export function createOnline({ config, roster, profile, world, onOpen, onClose }
   const keys = new Map();
   try { preferences = JSON.parse(localStorage.getItem(PREF) || '{}'); } catch {}
 
-  function open() {
+  // Older installations stored only the last 28 m setup.
+  if (!preferences?.near && !preferences?.far) preferences = { near: preferences || {} };
+
+  function open(replay) {
     if (playing || net.busy || net.seat) return;
     room = null;
     choices = order = null;
     ended = false;
-    desk.setup({ ...config(), ...preferences }, profile(), storedSeat());
+    const cfg = config();
+    const far = replay ? isEnteki(replay.target) : cfg.mode === 'enteki';
+    const saved = replay || preferences[far ? 'far' : 'near'];
+    desk.setup({
+      ...cfg, ...saved,
+      mode: far ? 'enteki' : 'shrine',
+      target: (!far && saved?.target) || preferences.near?.target || cfg.target,
+      farTarget: (far && replay?.target) || cfg.farTarget,
+    }, profile(), storedSeat());
   }
   function detach() {
     cancel();
     if (playing) {
       playing = false;
+      sight.hidden = true;
       scene.leave();
       desk.active(false);
       onClose();
@@ -45,7 +63,7 @@ export function createOnline({ config, roster, profile, world, onOpen, onClose }
   }
   function lost(reason) {
     detach();
-    open();
+    open(room?.options);
     desk.status(reason);
   }
   function link(ready) {
@@ -86,12 +104,23 @@ export function createOnline({ config, roster, profile, world, onOpen, onClose }
     if (op === 'back') op = playing ? 'continue' : 'leave';
     if (op === 'leave' || op === 'home') return leave();
     if (op === 'again') {
+      const options = room.options;
       leave();
-      return open();
+      return open(options);
     }
     if (op === 'continue') {
       desk.close();
       desk.live.focus({ preventScroll: true });
+      return;
+    }
+    if (op === 'skip') {
+      if (!playing || overlay || desk.modal.open || !net.ready || held || sending || !ownTurn ||
+          !isEnteki(ownTurn.target) || ownTurn.began != null || ownTurn.skipped) return;
+      const elapsed = (net.now() - ownTurn.at) / 1000;
+      if (elapsed >= TEMPO.prep && elapsed < preparation(ownTurn).duration) {
+        net.send({ type: 'skip', id: ownTurn.id });
+        desk.live.focus({ preventScroll: true });
+      }
       return;
     }
     if (op === 'scores') {
@@ -119,7 +148,7 @@ export function createOnline({ config, roster, profile, world, onOpen, onClose }
       desk.status('接続しています…');
       if (op === 'resume') return net.resume(data);
       if (data.options) {
-        preferences = data.options;
+        preferences[isEnteki(data.options.target) ? 'far' : 'near'] = data.options;
         try { localStorage.setItem(PREF, JSON.stringify(preferences)); } catch {}
       }
       void net.enter(data);
@@ -133,11 +162,11 @@ export function createOnline({ config, roster, profile, world, onOpen, onClose }
       if (s.rejected) desk.status('参加状況が変わりました。編成と準備状況を確認してください。');
       return;
     }
-    if (s.phase === 'ended' && (!playing || !s.last || net.now() >= s.last.until)) return finish();
+    if (s.phase === 'ended' && (!playing || !s.last || (net.now() >= s.last.until && !onlineDeparture(s, net.now())))) return finish();
     if (!playing) {
       playing = true;
       desk.active(true);
-      scene.enter();
+      scene.enter(s.options.target);
       onOpen();
       if (!net.seat.started) {
         net.seat.started = true;
@@ -164,16 +193,23 @@ export function createOnline({ config, roster, profile, world, onOpen, onClose }
   function finish() {
     if (ended) return;
     ended = true;
-    const complete = room.winner != null && ['team', 'regular', 'izume', 'enkin'].includes(room.reason);
+    const complete = room.winner != null && ['team', 'regular', 'izume', 'enkin', 'enteki'].includes(room.reason);
     if (complete && net.seat?.started) window.asobiPlayer?.record?.('kyudo', 'clear');
     net.leave(false);
     detach();
     desk.scores(room, true);
   }
 
+  function preparation(turn) {
+    const round = room.round.kind === turn.kind && room.round.no === turn.no ? room.round : room.history.at(-1);
+    const kind = arrowKind(turn.arrow - 1, round.arrows);
+    if (turn.skipped) return { kind, feet: 0, duration: TEMPO.prep };
+    const feet = entersOnline(room, turn, isEnteki(turn.target)) ? 1.3 : 0;
+    return { kind, feet, duration: feet + prepTime(kind) };
+  }
   function canShoot() {
     return playing && net.ready && !sending && !overlay && !document.querySelector('dialog[open]') &&
-      ownTurn && net.now() >= ownTurn.at + TEMPO.prep * 1000 && net.now() < room.expires;
+      ownTurn && (ownTurn.began != null || net.now() >= ownTurn.at + preparation(ownTurn).duration * 1000) && net.now() < room.expires;
   }
   function cancel() {
     const id = held?.id;
@@ -195,8 +231,10 @@ export function createOnline({ config, roster, profile, world, onOpen, onClose }
   function nudge(dx, dy) {
     if (!held || !ownTurn) return;
     const aim = ownTurn.aim;
-    moveAim(ownTurn, equipment(room.players[room.seat].roster[ownTurn.lane]),
-      clamp(aim.x + dx, -0.1, 0.1), clamp(aim.y + dy, -0.12, 0.1), net.now());
+    const far = isEnteki(ownTurn.target);
+    const limit = far ? ENTEKI_AIM_LIMIT : 0.1;
+    moveAim(ownTurn, equipment(room.players[room.seat].roster[ownTurn.lane], ownTurn.target),
+      clamp(aim.x + dx, -limit, limit), clamp(aim.y + dy, far ? -limit : -0.12, limit), net.now());
     held.dirty = true;
   }
   function drag(e) {
@@ -214,7 +252,7 @@ export function createOnline({ config, roster, profile, world, onOpen, onClose }
   const live = desk.live;
   live.addEventListener('contextmenu', (e) => e.preventDefault());
   live.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || e.isPrimary === false || e.target.closest('[data-hud="score"]')) return;
+    if (e.button !== 0 || e.isPrimary === false || e.target.closest('[data-hud="score"], [data-hud="skip"]')) return;
     e.preventDefault();
     if (take(e.pointerId, e.clientX, e.clientY)) {
       try { live.setPointerCapture(e.pointerId); } catch { cancel(); }
@@ -238,6 +276,10 @@ export function createOnline({ config, roster, profile, world, onOpen, onClose }
       e.preventDefault();
       e.stopImmediatePropagation();
       action('scores');
+    } else if (e.code === 'KeyS' && !e.repeat && ownTurn && isEnteki(ownTurn.target)) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      action('skip');
     } else if ((e.code === 'Space' || Object.hasOwn(arrows, e.code)) &&
         (e.target === live || e.target === document.body || held)) {
       e.preventDefault();
@@ -265,11 +307,11 @@ export function createOnline({ config, roster, profile, world, onOpen, onClose }
   window.addEventListener('blur', cancel);
   function frame(timestamp) {
     const now = net.now();
-    const last = room.last && room.last.until > now ? room.last : null;
+    const leaving = onlineDeparture(room, now);
+    const last = room.last && (room.last.until > now || leaving) ? room.last : null;
     if (room.phase === 'ended' && !last) return finish();
     const turn = last?.turn || ownTurn || room.turn;
-    const cfg = equipment(room.players[turn.seat].roster[turn.lane]);
-    cfg.target = turn.target;
+    const cfg = equipment(room.players[turn.seat].roster[turn.lane], turn.target);
     if (held && ownTurn && net.ready) {
       for (const [code, due] of keys) {
         let next = due;
@@ -286,15 +328,34 @@ export function createOnline({ config, roster, profile, world, onOpen, onClose }
       }
     }
     let draw;
-    if (last) {
+    if (leaving) {
+      draw = { ...leaving, last, age: (now - last.until) / 1000 };
+    } else if (last) {
       const since = (now - last.at) / 1000;
       const arrived = since >= last.shot.contactTime;
       draw = { ...last.verdict, last, phase: arrived ? 'aftermath' : 'flight', age: arrived ? since - last.shot.contactTime : since };
     } else draw = sampleDraw(turn, cfg, now);
+    const { kind, feet, duration } = preparation(turn);
+    draw.kind = kind;
+    draw.sightEnabled = isEnteki(turn.target) && config().sightEnabled;
+    // Both clients can reconstruct the handoff from an existing turn
+    // stamp, including a reconnect. Respect a draw already in progress.
+    if (!last && turn.began == null && draw.t < duration) {
+      draw.phase = 'prep';
+      draw.age = draw.t;
+      draw.duration = duration;
+      if (draw.t < feet) draw.opening = draw.t / feet;
+      draw.formAge = Math.max(0, draw.t - feet);
+    }
     if (draw.charge >= 99.5 && previousFrame?.charge < 99.5 && !last) world().audio.full();
     previousFrame = draw;
     desk.draw(room, turn, draw, now, net.ready, sending, !held && !last && !sending && ownTurn?.began != null);
     scene.render(room, turn, cfg, draw, now, timestamp);
+    sight.hidden = !(draw.sightEnabled && draw.phase === 'kai' && turn.seat === room.seat);
+    if (!sight.hidden) {
+      const { viewport, camera } = world();
+      alignSight(sight, viewport, camera, turn.aim, draw.sway);
+    }
   }
   return { open, frame, get playing() { return playing; } };
 }

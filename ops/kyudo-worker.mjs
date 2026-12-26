@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { PROTOCOL, WAIT_MS, matchOptions, displayName } from '../kyudo-range/online-rules.js?v=20261224r1';
+import { PROTOCOL, WAIT_MS, matchOptions, displayName, isEnteki } from '../kyudo-range/online-rules.js?v=kyudo20261227';
 import {
   createRoom, joinRoom, presence, publicRoom, expireRoom, forfeit, nextEvent, referee,
 } from './kyudo-referee.mjs';
@@ -12,6 +12,9 @@ const validOrigin = (origin, channel) => channel === 'dev' ? origin === 'https:/
   channel === 'local' ? /^http:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?$/.test(origin) :
   channel === 'production' && ['https://asobiroom.net', 'https://www.asobiroom.net'].includes(origin);
 const protocol = (name, value) => typeof value === 'string' && name.test(value);
+// v1 can still play in the original 28 m queues. Its renderer and scoreboard
+// cannot interpret a 60 m state, even when joining by code or reconnecting.
+const compatible = (version, target) => version === PROTOCOL || (version === 1 && !isEnteki(target));
 const ticketSeat = (room, ticket) => {
   if (!protocol(TICKET, ticket)) return -1;
   const encoder = new TextEncoder();
@@ -79,7 +82,7 @@ export default {
       }
       const b = await body(req);
       if (!b) return json({ error: '送信情報を確認してください' }, 400);
-      if (b.protocol !== PROTOCOL) return json({ error: 'ゲームを更新してください' }, 409);
+      if (!compatible(b.protocol, b.options?.target)) return json({ error: 'ゲームを更新してください' }, 409);
       if (path === '/kyudo-online/leave') {
         if (!protocol(CODE, b.code) || !protocol(TICKET, b.ticket)) return json({ error: '参加情報が無効です' }, 400);
         await env.ROOMS.getByName(b.code).leave(b.ticket);
@@ -90,11 +93,12 @@ export default {
       let code;
       if (b.kind === 'join') {
         code = b.code;
-        if (!protocol(CODE, code) || !await env.ROOMS.getByName(code).join({ kind: 'private', ticket, name })) {
-          return json({ error: '部屋が見つからないか、すでに満員です' }, 409);
-        }
+        const joined = protocol(CODE, code) &&
+          await env.ROOMS.getByName(code).join({ kind: 'private', ticket, name, protocol: b.protocol });
+        if (joined === 'upgrade') return json({ error: '遠的に参加するにはゲームを更新してください' }, 409);
+        if (!joined) return json({ error: '部屋が見つからないか、すでに満員です' }, 409);
       } else if (['random', 'private'].includes(b.kind)) {
-        const info = { kind: b.kind, ticket, name, options: matchOptions(b.options) };
+        const info = { kind: b.kind, ticket, name, protocol: b.protocol, options: matchOptions(b.options) };
         code = b.kind === 'random'
           ? await env.QUEUES.getByName(JSON.stringify(info.options)).match(info)
           : await allocate(env, info);
@@ -118,7 +122,7 @@ export class KyudoQueue extends DurableObject {
     try {
       const { storage } = this.ctx;
       const slot = storage.kv.get('waiting');
-      if (slot && slot.until > Date.now() && await this.env.ROOMS.getByName(slot.code).join(info)) {
+      if (slot && slot.until > Date.now() && await this.env.ROOMS.getByName(slot.code).join(info) === true) {
         storage.kv.delete('waiting');
         await storage.deleteAlarm();
         return slot.code;
@@ -192,6 +196,7 @@ export class KyudoRoom extends DurableObject {
 
   async join(info) {
     if (!this.room) return false;
+    if (!compatible(info.protocol ?? 1, this.room.options.target)) return 'upgrade';
     const r = structuredClone(this.room);
     if (!joinRoom(r, info, Date.now())) return false;
     await this.persist(r);
@@ -216,13 +221,15 @@ export class KyudoRoom extends DurableObject {
 
   broadcast() {
     for (const ws of this.ctx.getWebSockets()) {
-      const seat = ws.deserializeAttachment()?.seat;
-      if (seat >= 0) send(ws, publicRoom(this.room, seat, Date.now()));
+      const a = ws.deserializeAttachment();
+      if (a?.seat >= 0) send(ws, publicRoom(this.room, a.seat, Date.now(), a.protocol ?? 1));
     }
   }
 
   async authenticate(ws, auth, packet, now) {
-    if (auth.until <= now || packet?.type !== 'auth' || packet.protocol !== PROTOCOL) return close(ws, 4003);
+    if (auth.until <= now || packet?.type !== 'auth' || !compatible(packet.protocol, this.room.options.target)) {
+      return close(ws, 4003);
+    }
     const r = structuredClone(this.room);
     const seat = ticketSeat(r, packet.ticket);
     if (seat < 0) return close(ws, 4003);
@@ -232,9 +239,10 @@ export class KyudoRoom extends DurableObject {
         close(other, 4001);
       }
     }
-    ws.serializeAttachment({ seat, window: now, messages: 0, invalid: 0, turn: r.turn?.seat === seat ? r.turn : null });
+    ws.serializeAttachment({ seat, protocol: packet.protocol, window: now, messages: 0, invalid: 0,
+      turn: r.turn?.seat === seat ? r.turn : null });
     if (expireRoom(r, now) || presence(r, seat, true, now)) await this.persist(r);
-    else send(ws, publicRoom(r, seat, now));
+    else send(ws, publicRoom(r, seat, now, packet.protocol));
   }
 
   async webSocketMessage(ws, payload) {
@@ -258,7 +266,7 @@ export class KyudoRoom extends DurableObject {
     if (result === 'invalid') {
       if (++a.invalid > 10) return close(ws, 4008);
       ws.serializeAttachment(a);
-      return send(ws, { ...publicRoom(r, a.seat, now), rejected: true });
+      return send(ws, { ...publicRoom(r, a.seat, now, a.protocol ?? 1), rejected: true });
     }
     a.invalid = 0;
     a.turn = r.turn?.seat === a.seat ? r.turn : null;

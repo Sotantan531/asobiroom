@@ -1,10 +1,12 @@
 // Resolve a previously scheduled tachi state to a pose. No archer infers a
 // turn from a neighbour, or advances its own draw while waiting off screen.
-import { vec, smooth, clamp } from './engine.js?v=20261224r1';
-import { ARROWS, TEMPO } from './flight.js?v=20261224r1';
-import { anchorAlong } from './anchor.js?v=20261224r1';
-import { launchStats } from './bows.js?v=20261224r1';
-import { drawPath, releaseForm } from './form.js?v=20261224r1';
+import { vec, smooth, clamp } from './engine.js?v=kyudo20261227';
+import { ARROWS, TEMPO } from './flight.js?v=kyudo20261227';
+import { anchorAlong } from './anchor.js?v=kyudo20261227';
+import { launchStats } from './bows.js?v=kyudo20261227';
+import { toriyumi } from './toriyumi.js?v=kyudo20261227';
+import { prepareBow, prepTime } from './yatsugae.js?v=kyudo20261227';
+import { drawPath, releaseForm } from './form.js?v=kyudo20261227';
 
 function fromFraction(progress) {
   if (progress <= 0) return { phase: 'waiting', progress: 0 };
@@ -24,21 +26,11 @@ export function poseFromMotion(actor, t, state) {
       : fromFraction(state);
   }
   const { phase = 'waiting', direction, sway } = motion || {};
-  // Nearly every visible member of a tachi is waiting. Their neutral bow
-  // and hand targets depend only on stature. The body still breathes and
-  // shifts its weight each frame, independently of this cached pose.
-  if (phase === 'waiting') {
-    if (actor.waitingPose?.scale !== actor.scale) {
-      const neutral = drawPath({}, phase, 0, 0, 0, actor.scale);
-      actor.waitingPose = {
-        ...neutral, scale: actor.scale, arrow: false, turn: 0, step: 0,
-        lower: 0, palm: neutral.nock, alignment: neutral.rotation,
-        bodyStretch: neutral.stretch, motion: { phase },
-      };
-    }
-    return actor.waitingPose;
+  if (['waiting', 'enter', 'exit', 'done'].includes(phase)) {
+    const arrow = (phase === 'enter' || phase === 'waiting') && motion?.kind !== 'empty' && motion?.hasArrow !== false;
+    return { ...toriyumi(actor), motion: { ...motion, carry: 1 }, step: motion?.step ?? 1, arrow };
   }
-  const span = TEMPO[phase] || 1;
+  const span = phase === 'prep' ? prepTime(motion.kind) : TEMPO[phase] || 1;
   const progress = clamp(motion?.progress ?? (motion?.age || 0) / span, 0, 1);
   const age = motion?.progress == null ? motion?.age || 0 : progress * span;
   const after = ['flight', 'aftermath', 'zanshin', 'lower', 'review'].includes(phase);
@@ -58,15 +50,16 @@ export function poseFromMotion(actor, t, state) {
     pose.load = launchStats(cfg, ARROWS[cfg.arrow] || ARROWS.dural, pose.stretch);
     const p = releaseForm(pose, {
       releasedAt: t - since, shot: motion.shot, turn: motion.turn,
-      snap: motion.snap, base: { x: 0, y: 0.934 * (scale - 1) },
-    }, t, lower, motion.reduced);
-    return { ...p, lower, arrow: false, step: 1 - smooth((lower - 0.62) / 0.38), turn: 1, motion: { ...motion, since } };
+      snap: motion.snap, base: { x: 0, y: 0 },
+    }, t, lower, motion.reduced, toriyumi(actor));
+    return { ...p, lower, arrow: false, step: 1, turn: 1, motion: { ...motion, since, carry: lower } };
   }
-  const waiting = ['enter', 'done', 'exit'].includes(phase);
-  const step = phase === 'prep' ? smooth(age / 0.65) : waiting ? 0 : 1;
-  const turn = phase === 'prep' ? smooth((age - 0.3) / 1.1) : waiting ? 0 : 1;
+  if (phase === 'prep') {
+    const p = prepareBow(actor, pose, motion.kind, age);
+    return { ...p, arrow: true, lower: 0, step: 1, motion: { ...motion, ...p.hands } };
+  }
   return {
-    ...pose, arrow: !waiting, lower: 0, turn, step, motion,
+    ...pose, arrow: true, lower: 0, turn: 1, step: 1, motion,
     palm: pose.nock, alignment: pose.rotation, bodyStretch: pose.stretch,
   };
 }

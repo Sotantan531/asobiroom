@@ -1,6 +1,6 @@
-import { MODELS, bowFor, kgFor, equipmentStats } from './flight.js?v=20261224r1';
-import { MAX_LANES, POSITIONS_BY_SIZE } from './competition.js?v=20261224r1';
-import { randomStream } from './athletes.js?v=20261224r1';
+import { MODELS, bowFor, kgFor, equipmentStats } from './flight.js?v=kyudo20261227';
+import { MAX_LANES, POSITIONS_BY_SIZE } from './competition.js?v=kyudo20261227';
+import { randomStream } from './athletes.js?v=kyudo20261227';
 
 const styles = { shomen:'正面打起し', shamen:'斜面打起し' };
 const hair = { short:'短髪', parted:'七三分け', crop:'刈り上げ', bob:'ボブ', bun:'まとめ髪', pony:'一つ結び' };

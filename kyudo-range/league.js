@@ -1,4 +1,4 @@
-import { leagueDraw, rankedGroups, recordLeague } from './competition.js?v=20261224r1';
+import { leagueDraw, rankedGroups, recordLeague } from './competition.js?v=kyudo20261227';
 
 // Adapter for the existing match/coach/spectator flows. A match is suspended
 // until the caller returns actual scores via finish(); no future scores are

@@ -1,9 +1,9 @@
 // The foreground and the other archers share fitting patterns. Foreground
 // folds have finer meshes. Team colours are applied after cutting each piece.
-import { Batch, lerp, smooth } from './engine.js?v=20261224r1';
-import { knit, weave, sweep, skin, cut, deform } from './tailoring.js?v=20261224r1';
-import { portraits } from './heads.js?v=20261224r1';
-import { hands } from './hands.js?v=20261224r1';
+import { Batch, lerp, smooth } from './engine.js?v=kyudo20261227';
+import { knit, weave, sweep, skin, cut, deform } from './tailoring.js?v=kyudo20261227';
+import { portraits } from './heads.js?v=kyudo20261227';
+import { hands } from './hands.js?v=kyudo20261227';
 
 // The shirt faces -X in the pattern, +X after fitting. Tables follow the
 // waist and rib cage upwards. Bias seams join the shoulder and collar.
@@ -203,7 +203,8 @@ function limbs(detail) {
     [0.42, 0.058, 0.055], [0.85, 0.044, 0.047], [1, 0.038, 0.039]], n), skin);
   arm.add(knit([[-0.164, 0.0001, 0.0001], [-0.129, 0.029, 0.029], [-0.062, 0.04, 0.04],
     [0.041, 0.042, 0.042], [0.25, 0.044, 0.042], [0.53, 0.037, 0.034],
-    [0.87, 0.027, 0.026], [1.041, 0.029, 0.028], [1.11, 0.013, 0.013]], n), skin);
+    [0.87, 0.027, 0.026], [1.041, 0.029, 0.028], [1.11, 0.013, 0.013],
+    [1.124, 0.0001, 0.0001]], n), skin);
   const parts = cut({ sleeve, cuff, upper, arm });
   if (detail) {
     // The bent drawing forearm compresses the inside of the sleeve. The

@@ -1,7 +1,7 @@
 // Competition model. All traits are in [0,1] unless signed. A throw samples
 // physical offsets (m). Neither a desired result nor a score enters adjudication.
-import { bowFor, kgFor } from './bows.js?v=20261224r1';
-import { containsOffset, targetPoint } from './targets.js?v=20261224r1';
+import { bowFor, kgFor } from './bows.js?v=kyudo20261227';
+import { containsOffset, targetPoint } from './targets.js?v=kyudo20261227';
 
 const clamp = (x, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x));
 const normal = (rng) => Math.sqrt(-2 * Math.log(Math.max(rng(), 1e-12))) * Math.cos(2 * Math.PI * rng());
@@ -163,7 +163,7 @@ export function remember(m, attempt, phase, a) {
   m.blockHits += Number(hit);
   if (++m.blockShots === 4 && m.blockHits === 4) m.perfect++;
   m.history.push(hit);
-  m.lastImpact = { x, y, hit, ground: attempt.ground, type: attempt.type };
+  m.lastImpact = { x, y, hit, ground: attempt.ground, type: attempt.type, fault: attempt.fault };
   m.impacts.push(m.lastImpact);
   if (!a) return; // The controlled archer never inherits CPU psychology.
   m.anxiety = clamp(m.anxiety * (1 - a.recovery * .63) + (hit ? -.13 : .38 * (1 - a.mental)));

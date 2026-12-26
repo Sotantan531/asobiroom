@@ -1,9 +1,9 @@
 // Construction of a namisun bow. All fittings are placed on material
 // stations and evaluated in the same section frames as the two limbs.
-import { T, Batch, TAU, pigment, sequence, surface, vec } from './engine.js?v=20261224r1';
-import { THREADS, GRIPS } from './flight.js?v=20261224r1';
-import { bowFor, kgFor, MODELS } from './bows.js?v=20261224r1';
-import { UPPER, LOWER, HORN, crossSection, yumiPath } from './yumi.js?v=20261224r1';
+import { T, Batch, TAU, pigment, sequence, surface, vec } from './engine.js?v=kyudo20261227';
+import { THREADS, GRIPS } from './flight.js?v=kyudo20261227';
+import { bowFor, kgFor, MODELS } from './bows.js?v=kyudo20261227';
+import { UPPER, LOWER, HORN, crossSection, yumiPath } from './yumi.js?v=kyudo20261227';
 
 function contour(t) {
   return Math.sign(t) * Math.abs(t) ** 0.51;
@@ -306,7 +306,7 @@ export function makeBow(scene, soft) {
 
 // A compact instanced copy for each bow model. WebGL blends the two
 // neighbouring solutions of the constrained beam instead of stretching the
-// braced bow all the way to kai. The legacy rasterizer supports one morph.
+// braced bow all the way to kai. The lightweight mesh uses a single target.
 export function otherBow(model, soft) {
   const { silk, horn, inlay } = fittings(false);
   const b = new Batch();
