@@ -35,6 +35,10 @@ export const soundList = {
   unleash: 'チャージ解放',
   vacuum: '最終リール・吸い込み',
   lastPulse: '最終リール・残響',
+  ratchet: '逆転する時計の歯',
+  prismBrake: '虹のロック',
+  limitBreak: '限界突破・六連撃',
+  goldChain: '金の連鎖',
   lever: 'ばねの反動',
   leverGold: '黄金スイッチ',
   start: 'リール始動',
@@ -239,6 +243,42 @@ export function effect(id, sink) {
     return;
   }
   switch (id) {
+    case 'ratchet':
+      for (let i = 0; i < 7; i++) {
+        const t = 0.045 * i + 0.009 * i * i;
+        const f = 1760 * Math.pow(0.81, i);
+        tone(t, f, 0.051, 0.063, i % 2 ? 1 : -1, f * 0.54, 'triangle', 0.001);
+        noise(t, 3050, 0.042, 0.09, 0, 1.63, 0.001, 711);
+      }
+      break;
+    case 'prismBrake':
+      kick(0, 0.77);
+      noise(0.015, 5850, 0.214, 0.11, 0, 0.71, 0.002, 520);
+      for (let i = 0; i < 3; i++) {
+        const f = 390 * (i + 1);
+        tone(0.028 + i * 0.076, f, 0.26, 0.047, i - 1, f * 1.96, 'sawtooth');
+        tone(0.11 + i * 0.076, f * 2, 0.239, 0.042, 1 - i, f * 2, 'sine');
+      }
+      break;
+    case 'limitBreak':
+      kick(0, 0.92);
+      kick(0.38, 0.72);
+      for (let i = 0; i < 6; i++) {
+        const t = 0.05 + i * 0.086,
+          p = i % 2 ? -1 : 1;
+        const f = [262, 392, 524, 784, 1048, 1568][i];
+        tone(t, f * 2, 0.138, 0.081, p, f, 'sawtooth', 0.001);
+        tone(t + 0.027, f, 0.21, 0.074, -p, f * 1.007, 'sine');
+        noise(t, 5100, 0.037, 0.064, p, 1.8, 0.001, 2060);
+      }
+      tone(0.48, 131, 0.37, 0.092, 0, 65, 'low');
+      light(0.54, 0);
+      break;
+    case 'goldChain':
+      tone(0, 690, 0.151, 0.061, -1, 1397, 'triangle');
+      tone(0.06, 1397, 0.28, 0.047, 1, 2794, 'sine');
+      noise(0.01, 1611, 0.18, 0.052, 0, 2, 0.005, 7320);
+      break;
     case 'ignite':
       kick(0);
       spring(0.015, 306, 0.088, 0);

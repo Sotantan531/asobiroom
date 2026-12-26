@@ -68,7 +68,7 @@ function installTap() {
 
 // Browser frames arrive at irregular intervals and static UI may have no
 // frames at all. Sample the last presented image on a uniform movie clock.
-async function encode({ frames, start, end, sound, audioAt, fps, output }) {
+async function encode({ frames, start, end, sound, audioAt, renderedMs, fps, output }) {
   const duration = (end - start) / 1000;
   const offset = Math.max(0, audioAt - start);
   const count = Math.round(duration * fps);
@@ -83,8 +83,15 @@ async function encode({ frames, start, end, sound, audioAt, fps, output }) {
   // Recorded PCM samples are contiguous. Browsers may timestamp delayed
   // deliveries in bursts, so deriving timestamps from packet arrival time
   // would insert false gaps between contiguous blocks of audio.
+  // The virtual output clock can be slightly slower than wall time. Align
+  // the two measured durations without changing pitch. Avoid stretching
+  // recordings that include a deliberately suspended context.
+  const ratio = renderedMs / (end - audioAt);
+  const tempo = Math.abs(ratio - 1) < 0.03 ? ratio : 1;
   const audio =
-    'asetpts=N/SR/TB,aresample=48000,adelay=' +
+    'asetpts=N/SR/TB,aresample=48000,atempo=' +
+    tempo.toFixed(7) +
+    ',adelay=' +
     offset +
     ':all=1,apad,afade=t=out:st=' +
     Math.max(0, duration - 0.22) +
@@ -140,7 +147,7 @@ async function encode({ frames, start, end, sound, audioAt, fps, output }) {
     pipeline([Buffer.from(sound, 'base64')], process.stdio[3]),
   ]);
   if (status) throw Error('ffmpeg exit ' + status);
-  return { output, duration, audioDelayMs: offset, sourceFrames: frames.length, outputFrames: count };
+  return { output, duration, tempo, audioDelayMs: offset, sourceFrames: frames.length, outputFrames: count };
 }
 
 export async function capture({
@@ -176,8 +183,7 @@ export async function capture({
     await page.addInitScript(installTap);
     await page.route('**/*', (route) => {
       const req = route.request();
-      if (new URL(req.url()).origin === host.origin && ['GET', 'HEAD'].includes(req.method()))
-        return route.continue();
+      if (new URL(req.url()).origin === host.origin && ['GET', 'HEAD'].includes(req.method())) return route.continue();
       return route.abort();
     });
     const response = await page.goto(url);

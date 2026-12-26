@@ -265,7 +265,7 @@
   filter: sepia(0.7) hue-rotate(-25deg);
 }
 #machine[data-omen~='dark'] #drums,
-#machine[data-omen~='dark'] #bank,
+#machine[data-omen~='dark'] #bank .ability.rolling:not(.last-roll),
 #machine[data-omen~='night'] .plate {
   filter: brightness(0.24);
 }

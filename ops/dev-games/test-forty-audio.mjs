@@ -9,7 +9,7 @@ import { effect, soundList, storySound } from './life-jackpot/forty/audio/effect
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 assert.equal(Object.keys(musicList).length, 24);
-assert.equal(Object.keys(soundList).length, 170);
+assert.equal(Object.keys(soundList).length, 174);
 assert.equal(storySound({ age: 0, title: 'お誕生' }), 'birth');
 assert.equal(storySound({ age: 32, title: '猫と暮らす' }), 'pet');
 assert.equal(storySound({ age: 30, title: '再会', person: 'friend' }), 'greetings');

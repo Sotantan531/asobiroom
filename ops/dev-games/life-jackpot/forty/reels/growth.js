@@ -1,3 +1,4 @@
+import { constellation } from './constellation.js';
 import { abilities, totals } from '../engine/growth.js';
 import { symbolImage } from './atlas.js';
 
@@ -72,6 +73,7 @@ export function bank(root, clock, settings, audio, speed, spark) {
     const g = glass.firstElementChild.getContext('2d');
     return { b, g, logo, total: badge.lastElementChild, label, i, spin: false, frame: 0 };
   });
+  const fx = constellation(root, clock, settings, speed);
   const lamps = document.getElementById('fever');
   let frame = 0,
     run,
@@ -126,7 +128,16 @@ export function bank(root, clock, settings, audio, speed, spark) {
           slot.landed = true;
           b.dataset.prize = v >= 15 ? 'gem' : v >= 10 ? 'gold' : 'hit';
           b.setAttribute('aria-label', slot.label + ' プラス' + v + ' 合計' + (base[i] + v));
+          fx.hit(slot, v);
+          b.classList.add('strike');
           audio.se('land' + slot.pitch);
+          if (slot.pitch === 5 && v >= 15) audio.se(v === 20 ? 'limitBreak' : 'prismBrake');
+          else if (
+            slot.pitch > 0 &&
+            v >= 10 &&
+            slots.some((a) => a.landed && a.pitch === slot.pitch - 1 && run.gains[a.i] >= 10)
+          )
+            audio.se('goldChain');
           if (slot.pitch === 5 && v >= 10) {
             spark(
               v >= 15 ? 'ring' : 'shard',
@@ -145,7 +156,17 @@ export function bank(root, clock, settings, audio, speed, spark) {
         slot.q = i * 3 + (settings.calm ? 0 : (run.back ? -1 : 1) * dt * (0.011 + i * 0.00039) * Math.min(1, dt / 155));
         if (slot.slowAt != null) {
           const d = Math.max(0, t - slot.slowAt);
-          slot.q = slot.slowFrom + (run.back ? -1 : 1) * (d * 0.0028 + 0.92 * (1 - Math.exp(-d / 100)));
+          if (v >= 15) {
+            // Coast, hold, then wind back. The position is continuous in all
+            // three intervals even when several frames are dropped.
+            const a = Math.max(0, d * slot.slowRate - 210);
+            const pull = 7.8 * (1 - Math.exp(-((a / 505) ** 2)));
+            slot.q = slot.slowFrom + (run.back ? -1 : 1) * 0.73 * (1 - Math.exp(-d / 65)) - pull;
+            if (a > 0 && !slot.reversed) {
+              slot.reversed = true;
+              if (!settings.fast && speed() === 1) audio.se('ratchet');
+            }
+          } else slot.q = slot.slowFrom + (run.back ? -1 : 1) * (d * 0.0028 + 0.92 * (1 - Math.exp(-d / 100)));
         }
         draw(slot, slot.q);
       }
@@ -161,6 +182,8 @@ export function bank(root, clock, settings, audio, speed, spark) {
   function show(s, rolling = false, back = false) {
     stopFrame();
     root.hidden = false;
+    if (rolling) fx.start();
+    else fx.reset();
     root.classList.remove('cascade');
     const h = s.history.at(-1);
     run = h?.gains ? { ...h, back } : null;
@@ -178,6 +201,8 @@ export function bank(root, clock, settings, audio, speed, spark) {
       const { b, i, label } = slot,
         v = run?.gains[i] || 0;
       slot.slowAt = null;
+      slot.reversed = false;
+      b.classList.remove('strike');
       slot.spin = rolling;
       slot.braking = slot.landed = false;
       slot.q = i * 3;
@@ -202,7 +227,7 @@ export function bank(root, clock, settings, audio, speed, spark) {
     const v = run.gains[i];
     slot.since = now();
     slot.pitch = stops++;
-    slot.end = run.back ? Math.floor(slot.q) - 1 : Math.ceil(slot.q) + 1;
+    slot.end = run.back || (slot.slowAt != null && v >= 15) ? Math.floor(slot.q) - 1 : Math.ceil(slot.q) + 1;
     slot.duration = Math.max(
       25,
       (((v >= 15 ? 390 : v >= 10 ? 305 : 222) + delay) * (settings.fast ? 0.53 : 1)) / speed(),
@@ -213,6 +238,8 @@ export function bank(root, clock, settings, audio, speed, spark) {
     const slot = slots[i];
     if (settings.calm) return;
     slot.slowAt = now();
+    slot.slowRate = speed() / (settings.fast ? 0.42 : 1);
+    if (run.gains[i] >= 10) fx.lift(slot, run.gains[i]);
     slot.slowFrom = slot.q;
   }
   function hold(held) {
@@ -221,10 +248,12 @@ export function bank(root, clock, settings, audio, speed, spark) {
   }
   function hide() {
     stopFrame();
+    fx.reset();
     root.hidden = true;
   }
   function complete() {
+    fx.collect();
     root.classList.add('cascade');
   }
-  return { show, brake, hide, complete, hold, slow };
+  return { show, brake, hide, complete, hold, slow, charge: fx.charge, clearFx: fx.reset };
 }

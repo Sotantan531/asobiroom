@@ -71,6 +71,7 @@ function beginCharge(id) {
     if (n !== charge.level) {
       charge.level = n;
       machine.dataset.charge = n;
+      wheels.charge(n);
       bars(n);
       actionText.textContent = n === 6 ? '解放！' : '離して停止';
       setCue(n === 6 ? 'MAX　・　指を離そう！' : 'チャージ中　・　' + n + ' / 6');
@@ -87,6 +88,7 @@ function endCharge(id, release = true) {
   charge = null;
   action.classList.remove('pressed');
   delete machine.dataset.charge;
+  wheels.charge(0);
   if (phase !== 'spin') return;
   if (release && !clock.paused) cascade(full);
   else {
@@ -123,8 +125,9 @@ function clearStops() {
   if (charge) endCharge(charge.id, false);
   locked = false;
   delete machine.dataset.release;
+  wheels?.clearFx();
   bars(0);
-  board.querySelector('.last-roll')?.classList.remove('last-roll');
+  board.querySelector('.last-roll')?.classList.remove('last-roll', 'cold-stop');
   clock.cancelAnimationFrame(counter);
   for (const id of sequence) clock.clearTimeout(id);
   sequence = [];
@@ -465,7 +468,7 @@ function stop(i, scheduled = false) {
   if ((locked && !scheduled) || charge) return;
   if (clock.paused || phase !== 'spin' || !(mask & (1 << i))) return;
   mask &= ~(1 << i);
-  board.children[i].classList.remove('last-roll');
+  board.children[i].classList.remove('last-roll', 'cold-stop');
   wheels.brake(i);
   audio.reels((mask | (mask >> 3)) & 7);
   updateStops();
@@ -480,8 +483,11 @@ function stop(i, scheduled = false) {
   const h = forecast.h;
   const sum = h.gains.reduce((a, b) => a + b, 0);
   const max = Math.max(...h.gains);
-  setCue('6つの能力を集計中');
-  after(520, () => {
+  const special = scheduled && h.gains[i] >= 15 && !settings.calm && !settings.still && !settings.dim;
+  setCue(special ? '最後のひとつ　・　' + abilities[i] : '6つの能力を集計中');
+  if (special)
+    after(260, () => setCue(abilities[i] + '　＋' + h.gains[i] + (h.gains[i] === 20 ? '　限界突破！' : '　大成長！')));
+  after(special ? 1690 : 520, () => {
     wheels.complete();
     audio.se(max >= 15 ? 'jackpot' : 'collect');
     if (max >= 15) show.spark('foil', '#ffcd5a', 850);
@@ -531,6 +537,7 @@ function cascade(full = false) {
       after(at - 230, () => {
         actionText.textContent = 'ラスト';
         board.children[i].classList.add('last-roll');
+        board.children[i].classList.toggle('cold-stop', best < 10);
         wheels.slow(i);
         audio.reels(0);
         audio.music('');

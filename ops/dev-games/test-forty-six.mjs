@@ -86,7 +86,11 @@ try {
   await p.waitForSelector('.last-roll');
   await snap('suspense');
   await phase('collect');
-  await wait(870);
+  await p.waitForSelector('[data-scene=breakthrough]');
+  await wait(240);
+  await snap('wings');
+  await p.waitForSelector('.growth-number');
+  await wait(385);
   await snap('collect');
   assert.deepEqual(await totals(), checkpoint.talents);
   await phase('settled');
@@ -174,7 +178,8 @@ try {
   await snap('max');
   await p.keyboard.up('Space');
   await p.waitForSelector('.last-roll');
-  await wait(300);
+  await p.waitForSelector('[data-scene=reverse]');
+  await wait(490);
   await snap('last');
   await phase('collect');
   await phase('settled');

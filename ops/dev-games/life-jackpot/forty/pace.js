@@ -6,7 +6,7 @@ export const pace = {
   spin: 1250,
   release: 280,
   hit: 1850,
-  jackpot: 2300,
+  jackpot: 2850,
   cut: 1880,
   memory: 1860,
   impact: 2300,
