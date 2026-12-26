@@ -1,4 +1,4 @@
-import { available } from './mini/catalog';
+import { available, featureIds } from './mini/catalog';
 import { modes, type Config, type Match } from './game/state';
 import { Session } from './game/session';
 import { items } from './game/items';
@@ -78,7 +78,12 @@ export function configOK(c: Config) {
     available.includes(c.game)
   );
 }
+// The three showcase events retain the original scoring and input semantics.
+// Other events have new rules. Keep their legacy scores and never replay old
+// controls into a different simulation.
+const revision = (id: number) => (featureIds.includes(id) ? 1 : 2);
 export interface Save {
+  rulesVersion?: number;
   s: Match;
   ticks: number;
   tape?: Tape;
@@ -117,6 +122,9 @@ export function valid(save: Save) {
         s.players.map((p) => p.hero),
         4,
       ) ||
+      !Array.isArray(s.gameHistory) ||
+      s.gameHistory.length > 15000 ||
+      !s.gameHistory.every((id) => available.includes(id)) ||
       !Array.isArray(s.log) ||
       s.log.length > 300 ||
       !Array.isArray(s.pending)
@@ -136,6 +144,7 @@ export function valid(save: Save) {
 }
 export function snapshot(session: Session): Save {
   return {
+    rulesVersion: revision(session.s.challenge.id),
     s: session.s,
     ticks: session.practice ? 0 : session.ticks,
     tape: (session.inTrial || session.playing) && !session.practice ? session.recorder.data : undefined,
@@ -148,7 +157,20 @@ export function saveLocal(session: Session) {
 }
 export function loadLocal() {
   const save = get<Save | null>('resume', null);
-  return save && valid(save) && save.s.stage.type !== 'finish' ? save : null;
+  if (!save || !valid(save) || save.s.stage.type === 'finish') return null;
+  const { s } = save,
+    id = s.challenge.id;
+  // Previous board saves didn't include bonus duels in the draw history.
+  if (save.rulesVersion === undefined && s.challenge.duel && s.gameHistory.at(-1) !== id)
+    s.gameHistory.push(id);
+  const restarted = s.stage.type === 'play' && (save.rulesVersion ?? 1) !== revision(id);
+  if (restarted) {
+    // Restart only this event, before any points, coins or dice have been granted.
+    s.stage = { type: 'brief' };
+    save.ticks = 0;
+    delete save.tape;
+  }
+  return { ...save, restarted };
 }
 export function restore(session: Session, save: Save) {
   const running = session.trial ?? session.sim;
@@ -168,9 +190,16 @@ export type RecordEntry = {
   wins: number;
   plays: number;
 };
-export function recordFor(id: number) {
-  const rec = get<RecordEntry | null>('game' + id, null);
+const recordKey = (id: number, version = revision(id)) => 'game' + id + (version === 1 ? '' : '.r' + version);
+export function recordFor(id: number, old = false) {
+  const rec = get<RecordEntry | null>(recordKey(id, old ? 1 : revision(id)), null);
   return rec && Number.isFinite(rec.score) && is(rec.hero, 3) && is(rec.level, 3) ? rec : null;
+}
+export function visibleRecord(id: number) {
+  const best = recordFor(id);
+  if (best) return { ...best, previous: false };
+  const old = revision(id) > 1 && recordFor(id, true);
+  return old ? { ...old, previous: true } : null;
 }
 export function keepScore(s: Match, id: number) {
   const st = s.stage;
@@ -180,7 +209,7 @@ export function keepScore(s: Match, id: number) {
     score = st.scores[id],
     better = !rec || rec.score < score;
   const next = better ? { score, date: Date.now(), hero: s.players[id].hero, level: s.config.level } : rec;
-  const stored = set('game' + key, {
+  const stored = set(recordKey(key), {
     ...next,
     wins: (rec?.wins ?? 0) + Number(st.order[0] === id),
     plays: (rec?.plays ?? 0) + 1,

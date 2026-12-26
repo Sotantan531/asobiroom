@@ -697,6 +697,7 @@ export class App {
           break;
         }
         this.launch(save.s, save);
+        if (save.restarted) this.toast('ルールが変わったので、この種目の説明から再開します。');
         break;
       }
       case 'watch': {

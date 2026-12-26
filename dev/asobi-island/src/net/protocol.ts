@@ -1,7 +1,8 @@
 import type { Config, Decision, Match } from '../game/state';
 import type { Tape } from '../game/tape';
 
-export const protocol = 1;
+// The server and every seat must simulate the same game and scoring rules.
+export const protocol = 2;
 export const validRoom = /^[A-Z2-9]{6}$/;
 export const roomModes = ['adventure', 'free', 'five', 'ten', 'king', 'survival'] as const;
 

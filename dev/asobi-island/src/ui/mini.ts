@@ -5,7 +5,7 @@ import type { Match } from '../game/state';
 import { esc, icon } from './art';
 import { action, bandeau, pause, portrait, tag } from './widgets';
 import { labels } from '../input';
-import { recordFor } from '../storage';
+import { visibleRecord } from '../storage';
 
 export function signal(el: HTMLElement, session: Session, fx: (name: string) => void) {
   const node = el.querySelector<HTMLElement>('.signal');
@@ -106,7 +106,7 @@ export function miniLive(el: HTMLElement, ctl: HTMLElement, sim: MiniSim, s: Mat
 export function brief(s: Match, local: number[], online: boolean) {
   const c = s.challenge;
   const g = gameInfo(c.id),
-    best = recordFor(c.id);
+    best = visibleRecord(c.id);
   const pad = g.pad === 'stick' ? '移動' : g.pad === 'horizontal' ? '左右' : '';
   const versus = c.players.map((p, i) => (c.teams && i === 2 ? '<b>VS</b>' : '') + tag(p)).join('');
   const moves = [pad, g.primary, g.secondary];
@@ -131,7 +131,7 @@ export function brief(s: Match, local: number[], online: boolean) {
     pause() +
     '</div>' +
     '<div class="demoBadge ink">お手本 ' +
-    (best ? '　ベスト ' + best.score + g.unit : '') +
+    (best ? (best.previous ? '　旧ルール ' : '　ベスト ') + best.score + g.unit : '') +
     '</div>' +
     '<div class="rulesCard wood">' +
     '<div class="rulesMeta"><span>No. ' +

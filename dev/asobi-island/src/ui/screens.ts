@@ -12,7 +12,7 @@ import {
 import { areas, zone, tiles } from '../game/board';
 import { reward, metalName } from '../game/dice';
 import { gameInfo, available } from '../mini/catalog';
-import { loadLocal, recordFor } from '../storage';
+import { loadLocal, visibleRecord } from '../storage';
 import { labels } from '../input';
 import { logo } from './logo';
 import { icon, esc } from './art';
@@ -219,7 +219,7 @@ export function library(config: Config, area: number, page: number) {
       .slice(page * per, page * per + per)
       .map((id) => {
         const g = gameInfo(id),
-          best = recordFor(id);
+          best = visibleRecord(id);
         return (
           '<button class="gameTile wood zone' +
           g.area +
@@ -233,7 +233,9 @@ export function library(config: Config, area: number, page: number) {
           '<b>' +
           esc(g.title) +
           '</b>' +
-          (best ? '<small>' + icon('star') + ' ' + best.score + g.unit + '</small>' : '') +
+          (best
+            ? '<small>' + icon('star') + (best.previous ? ' 旧 ' : ' ') + best.score + g.unit + '</small>'
+            : '') +
           '</button>'
         );
       })
