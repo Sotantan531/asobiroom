@@ -69,6 +69,7 @@ export abstract class Contest implements MiniSim {
   abstract readonly duration: number;
   readonly order = [0, 1, 2, 3];
   readonly enabled: boolean[];
+  protected readonly initiative: number[];
   readonly scores = [0, 0, 0, 0];
   readonly effects: Effect[] = [];
   protected readonly last = seats.map(() => ({ ...idle }));
@@ -84,7 +85,11 @@ export abstract class Contest implements MiniSim {
     active: readonly number[] = seats,
   ) {
     this.enabled = seats.map((i) => active.includes(i));
-    this.order.sort((a, b) => Number(this.enabled[b]) - Number(this.enabled[a]));
+    // Seeded precedence breaks perfect ties without a fixed seat advantage.
+    this.initiative = lanes(seed ^ 0x6fa374d5, [...seats]);
+    this.order.sort(
+      (a, b) => Number(this.enabled[b]) - Number(this.enabled[a]) || this.initiative[a] - this.initiative[b],
+    );
     // A dropped controller must not change the decisions of unrelated CPUs.
     this.decision = seats.map((i) => rng(seed ^ Math.imul(i + 1, 0x27d4eb2d)));
   }
@@ -155,7 +160,7 @@ export abstract class Race<T extends Racer> extends Contest {
         B.distance - A.distance ||
         B.tokens - A.tokens ||
         A.faults - B.faults ||
-        a - b
+        this.initiative[a] - this.initiative[b]
       );
     });
     // Time credit only starts past the finish line. A DNF cannot win on tokens.

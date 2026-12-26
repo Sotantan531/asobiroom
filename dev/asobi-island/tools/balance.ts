@@ -86,7 +86,7 @@ for (let k = 0; k < n; k++) {
     if (st.type === 'play') {
       const { id, seed, duel } = s.challenge;
       gameCount[id] = (gameCount[id] || 0) + 1;
-      const game = createFeature(id, seed);
+      const game = createFeature(id, seed, s.challenge.players);
       let ticks = 0;
       while (!game.done && ticks++ < 6000) game.tick(input, level);
       if (!game.done) throw Error('simulation did not settle ' + id);

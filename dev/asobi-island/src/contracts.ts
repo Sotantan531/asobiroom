@@ -27,6 +27,7 @@ export type Motion =
   | 'cheer'
   | 'clap'
   | 'win'
+  | 'roll'
   | 'lose';
 export interface Hero {
   root: Group;
@@ -98,3 +99,4 @@ export interface MiniView {
   update(sim: MiniSim, dt: number): void;
   dispose(): void;
 }
+export type SimFactory = (id: number, seed: number, active?: readonly number[]) => MiniSim;

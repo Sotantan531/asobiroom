@@ -3,7 +3,7 @@ import { Contest, DT, clamp, idle, lanes, seats, smooth } from './base';
 
 export const RAFT_RADIUS = 4.95;
 export const DASH_RELOAD = 1.55;
-export const BODY_RADIUS = 0.43;
+export const BODY_RADIUS = 0.58;
 const G = 9.81;
 const mass = 1050;
 const riderMass = 72;
@@ -137,7 +137,7 @@ export class Raft extends Contest {
     const dodge = radial + ((p.vx * p.x + p.vz * p.z) * 0.15) / Math.max(0.1, radial) > 3.8 - level * 0.16;
     const x = dodge ? -p.x : target.x - p.x + target.vx * lead - p.x * 0.24;
     const z = dodge ? -p.z : target.z - p.z + target.vz * lead - p.z * 0.24;
-    const angle = Math.atan2(x, z) + (rnd() - 0.5) * (1.4 - 0.37 * level);
+    let angle = Math.atan2(x, z) + (rnd() - 0.5) * (1.4 - 0.37 * level);
     const closeIn = nearest < 2.4 + level * 0.18;
     const threat = (target.dash > 0 || (target.cool <= 0 && nearest < 2.1)) && p.stamina > 0.25;
     const b = threat && !dodge && rnd() < 0.11 + level * 0.17;
@@ -149,6 +149,11 @@ export class Raft extends Contest {
       !cpu.input.a &&
       rnd() < 0.36 + level * 0.18 &&
       (!target.guard || rnd() > 0.3 + level * 0.18);
+    // When recharging, take a sidestep to line up a fresh tackle.
+    // Avoid circling near an exposed edge.
+    if (!a && !b && !dodge && nearest < 2.25 && radial < 3.12 && p.cool > 0.22) {
+      angle += (rnd() < 0.5 ? -1 : 1) * (nearest < 1.63 ? 2.38 : 1.48);
+    }
     const move = rnd() > 0.16 - level * 0.04 || dodge;
     cpu.input = { x: move ? Math.sin(angle) : 0, y: move ? Math.cos(angle) : 0, a, b };
     return cpu.input;
@@ -285,7 +290,7 @@ export class Raft extends Contest {
         p.recoil = both ? 0.17 : defended ? 0.23 : 0.27;
         // Initial kicks displace a fighter enough to matter, not a whole
         // diameter. Stronger waves and wet footing raise the late-match risks.
-        const cap = 4.6 + 4.1 * smooth((this.time - 4) / 18);
+        const cap = 4.1 + 4.5 * smooth((this.time - 4) / 18);
         const normalSpeed = Math.hypot(p.vx, p.vz);
         if (normalSpeed > cap) {
           p.vx *= cap / normalSpeed;
@@ -314,7 +319,9 @@ export class Raft extends Contest {
     const commands = seats.map((i) => inputs[i] ?? this.think(i, difficulty));
     for (const i of seats) this.integrate(i, commands[i]);
     for (let step = 0; step < 3; step++) {
-      for (let i = 0; i < 3; i++) for (let j = i + 1; j < 4; j++) this.collide(i, j, !step);
+      for (let i = 0; i < 3; i++)
+        for (let j = i + 1; j < 4; j++)
+          this.collide(this.initiative[(i + this.frame) & 3], this.initiative[(j + this.frame) & 3], !step);
     }
     for (const i of seats) {
       const p = this.people[i];
@@ -353,7 +360,7 @@ export class Raft extends Contest {
         b.knockouts - a.knockouts ||
         b.strikes - a.strikes ||
         b.stability - a.stability ||
-        i - j
+        this.initiative[i] - this.initiative[j]
       );
     });
     this.done = this.living <= 1 || this.time >= this.duration;

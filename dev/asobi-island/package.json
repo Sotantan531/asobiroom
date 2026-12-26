@@ -11,8 +11,9 @@
     "check": "tsc --noEmit",
     "build": "vite build",
     "build:dev": "vite build --mode preview --outDir dist-dev",
-    "test": "tsx --test tests/*.test.ts",
-    "balance": "tsx tools/balance.ts"
+    "test": "tsx --test tests/*.test.ts tests/art/*.test.ts tests/feature/*.test.ts",
+    "balance": "tsx tools/balance.ts",
+    "dice": "tsx tools/bake-dice.ts"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "0.19.3",

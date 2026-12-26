@@ -104,7 +104,6 @@ export class Cart extends Race<Driver> {
         j !== i &&
         !q.out &&
         !q.finished &&
-        !q.stun &&
         Math.abs(p.distance - q.distance) < 2.7 &&
         (q.lane === to || (q.turnFrom === to && this.frame - q.lastTurn < 13)),
     );
@@ -206,13 +205,17 @@ export class Cart extends Race<Driver> {
     p.brake = brake;
     const target = p.stun ? 7 : brake ? 9.2 : p.boost ? 32.5 : TOP;
     if (!p.air) p.speed += clamp(target - p.speed, DT * (brake ? -13 : -6.8), DT * (p.boost ? 21 : 9.2));
-    if (!p.air && !p.stun) {
-      for (const q of this.people) {
-        if (q === p || q.out || q.finished || q.stun || q.lane !== p.lane || q.air) continue;
-        const gap = q.distance - p.distance;
-        if (gap > 0 && gap < 2.45 && p.speed > q.speed)
-          p.speed = Math.max(0, Math.min(p.speed, q.speed - (2.45 - gap) * 1.2));
-      }
+    // Front-to-back integration makes the preceding cart's *new* position
+    // available here. Reserve its entire wheelbase when jumping, braking,
+    // changing tracks or recovering. An overtake needs a free parallel rail.
+    for (const q of this.people) {
+      if (q === p || q.out || q.finished) continue;
+      const useOld = this.frame - p.lastTurn < 13;
+      const blockOld = this.frame - q.lastTurn < 13;
+      if (p.lane !== q.lane && !(useOld && p.turnFrom === q.lane) && !(blockOld && q.turnFrom === p.lane))
+        continue;
+      const gap = q.distance - p.distance;
+      if (gap > 0 && gap < 3.0) p.speed = Math.min(p.speed, Math.max(0, (gap - 2.37) / DT));
     }
     this.advance(p, i);
     const progress = smooth((this.frame - p.lastTurn) / 18);
@@ -260,7 +263,8 @@ export class Cart extends Race<Driver> {
     // permanently winning parity tie-breaks from a particular starting lane.
     const head = [...this.order].sort(
       (a, b) =>
-        this.people[b].distance - this.people[a].distance || ((a + this.frame) % 4) - ((b + this.frame) % 4),
+        this.people[b].distance - this.people[a].distance ||
+        ((this.initiative[a] + this.frame) % 4) - ((this.initiative[b] + this.frame) % 4),
     );
     for (const i of head) {
       this.drive(i, commands[i]);

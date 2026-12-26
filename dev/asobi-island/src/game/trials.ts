@@ -68,7 +68,7 @@ export class TrialRun {
     const { n, attempt } = data;
     this.rule = rules[n];
     this.frames = Math.round(this.rule.seconds * 60);
-    this.target = n === 25 ? [11, 7, 1][Math.min(attempt, 3) - 1] : n === 53 ? 3 : 0;
+    this.target = n === 25 ? [13, 8, 1][Math.min(attempt, 3) - 1] : n === 53 ? 3 : 0;
     if (n === 55) {
       this.target = attempt === 1 ? 4 : attempt === 2 ? 3 : 2;
       this.notes = Array.from({ length: this.target }, () => integer(this.rng, 3) - 1);

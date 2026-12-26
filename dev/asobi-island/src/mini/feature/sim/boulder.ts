@@ -206,8 +206,8 @@ export class Boulder extends Race<Runner> {
     for (let pass = 0; pass < 5; pass++) {
       for (let i = 0; i < 3; i++)
         for (let j = i + 1; j < 4; j++) {
-          const a = this.people[i],
-            b = this.people[j];
+          const a = this.people[this.initiative[(i + this.frame) & 3]],
+            b = this.people[this.initiative[(j + this.frame) & 3]];
           if (a.out || b.out || a.finished || b.finished) continue;
           const dz = a.distance - b.distance;
           if (Math.abs(dz) >= diameter) continue;

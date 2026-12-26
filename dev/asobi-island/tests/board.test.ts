@@ -38,7 +38,7 @@ function allCPU(s: Match) {
     assert.ok(run.done);
     assert.ok(apply(s, { kind: 'resolved', results: run.results }));
   } else if (st.type === 'play') {
-    const sim = createFeature(s.challenge.id, s.challenge.seed);
+    const sim = createFeature(s.challenge.id, s.challenge.seed, s.challenge.players);
     for (let j = 0; !sim.done && j < 4800; j++) sim.tick([null, null, null, null], s.config.level);
     assert.ok(sim.done);
     assert.ok(apply(s, { kind: 'played', result: { order: sim.order, scores: sim.scores } }));
