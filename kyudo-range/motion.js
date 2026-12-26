@@ -31,7 +31,7 @@ export function poseFromMotion(actor, t, state) {
     if (actor.waitingPose?.scale !== actor.scale) {
       const neutral = drawPath({}, phase, 0, 0, 0, actor.scale);
       actor.waitingPose = {
-        ...neutral, scale: actor.scale, arrow: false, turn: 0, step: 0,
+        ...neutral, scale: actor.scale, arrow: false, turn: 0, step: 1,
         lower: 0, palm: neutral.nock, alignment: neutral.rotation,
         bodyStretch: neutral.stretch, motion: { phase },
       };
@@ -60,10 +60,10 @@ export function poseFromMotion(actor, t, state) {
       releasedAt: t - since, shot: motion.shot, turn: motion.turn,
       snap: motion.snap, base: { x: 0, y: 0.934 * (scale - 1) },
     }, t, lower, motion.reduced);
-    return { ...p, lower, arrow: false, step: 1 - smooth((lower - 0.62) / 0.38), turn: 1, motion: { ...motion, since } };
+    return { ...p, lower, arrow: false, step: 1, turn: 1, motion: { ...motion, since } };
   }
   const waiting = ['enter', 'done', 'exit'].includes(phase);
-  const step = phase === 'prep' ? smooth(age / 0.65) : waiting ? 0 : 1;
+  const step = motion?.step ?? 1;
   const turn = phase === 'prep' ? smooth((age - 0.3) / 1.1) : waiting ? 0 : 1;
   return {
     ...pose, arrow: !waiting, lower: 0, turn, step, motion,

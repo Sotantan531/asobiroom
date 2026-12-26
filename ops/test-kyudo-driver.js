@@ -35,6 +35,10 @@ globalThis.playMeet = (battle,format,control,lanes,division,scenario) => {
         if(match.phase==='enkin')manual=true;
         beginHold('keyboard');
       }
+      if(state==='uchi'||state==='hiki'){
+        arrows.clear();
+        arrows.set(['ArrowUp','ArrowLeft','ArrowDown'][stroke.part],Infinity);
+      }
       if(state==='kai' && kai>=5.7){
         charge=100; wind=0;
         aim={x:scenario==='miss'?.06:0,y:0};

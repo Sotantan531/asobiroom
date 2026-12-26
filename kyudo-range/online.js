@@ -1,3 +1,4 @@
+import { entersOnline, onlineDeparture } from './footwork.js?v=20261224r1';
 import { onlineDesk } from './online-desk.js?v=20261224r1';
 import { OnlineConnection, storedSeat } from './online-net.js?v=20261224r1';
 import { onlineScene } from './online-scene.js?v=20261224r1';
@@ -133,7 +134,7 @@ export function createOnline({ config, roster, profile, world, onOpen, onClose }
       if (s.rejected) desk.status('参加状況が変わりました。編成と準備状況を確認してください。');
       return;
     }
-    if (s.phase === 'ended' && (!playing || !s.last || net.now() >= s.last.until)) return finish();
+    if (s.phase === 'ended' && (!playing || !s.last || (net.now() >= s.last.until && !onlineDeparture(s, net.now())))) return finish();
     if (!playing) {
       playing = true;
       desk.active(true);
@@ -265,7 +266,8 @@ export function createOnline({ config, roster, profile, world, onOpen, onClose }
   window.addEventListener('blur', cancel);
   function frame(timestamp) {
     const now = net.now();
-    const last = room.last && room.last.until > now ? room.last : null;
+    const leaving = onlineDeparture(room, now);
+    const last = room.last && (room.last.until > now || leaving) ? room.last : null;
     if (room.phase === 'ended' && !last) return finish();
     const turn = last?.turn || ownTurn || room.turn;
     const cfg = equipment(room.players[turn.seat].roster[turn.lane]);
@@ -286,11 +288,15 @@ export function createOnline({ config, roster, profile, world, onOpen, onClose }
       }
     }
     let draw;
-    if (last) {
+    if (leaving) {
+      draw = { ...leaving, last, age: (now - last.until) / 1000 };
+    } else if (last) {
       const since = (now - last.at) / 1000;
       const arrived = since >= last.shot.contactTime;
       draw = { ...last.verdict, last, phase: arrived ? 'aftermath' : 'flight', age: arrived ? since - last.shot.contactTime : since };
     } else draw = sampleDraw(turn, cfg, now);
+    if (draw.phase === 'prep' && draw.age < 0.72 && entersOnline(room, turn))
+      draw.opening = draw.age / 0.72;
     if (draw.charge >= 99.5 && previousFrame?.charge < 99.5 && !last) world().audio.full();
     previousFrame = draw;
     desk.draw(room, turn, draw, now, net.ready, sending, !held && !last && !sending && ownTurn?.began != null);

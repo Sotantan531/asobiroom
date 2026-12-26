@@ -329,7 +329,7 @@ export function onlineDesk(actions) {
     set(h.notice, note);
     let label = '', hint = '', action = '', progress = 0;
     if (phase === 'prep') {
-      label = age < 0.65 ? '足踏み' : age < 1.05 ? '胴造り' : '弓構え';
+      label = frame.opening != null ? '足踏み' : age < 1.05 ? '胴造り' : '弓構え';
       action = '準備';
       progress = age / TEMPO.prep;
       hint = '呼吸を整える';
@@ -356,6 +356,9 @@ export function onlineDesk(actions) {
     } else if (phase === 'flight') {
       label = '離れ';
       action = '離れ';
+    } else if (phase === 'exit') {
+      label = action = '退場';
+      hint = '足を閉じて射位を離れる';
     } else {
       label = last.verdict.hit ? '的中' : '外れ';
       action = '残心';
@@ -363,7 +366,7 @@ export function onlineDesk(actions) {
       progress = last.verdict.hit ? 1 : 0;
     }
     set(h.phase, label);
-    set(h.help, me || phase === 'aftermath' ? hint : '相手の行射を観戦中');
+    set(h.help, me || phase === 'aftermath' || phase === 'exit' ? hint : '相手の行射を観戦中');
     set(h.verb, me ? pending ? '判定中' : needsPress ? '再開' : action : '観戦');
     set(h.timer, last ? (me ? '' : action) : '残り' + Math.max(0, Math.ceil((s.expires - now) / 1000)) + '秒');
     h.hold.setAttribute('aria-disabled', String(!me || !!last || pending || !connection || phase === 'prep'));

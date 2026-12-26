@@ -297,12 +297,16 @@ export function buildArchers(scene, soft, lanes = 6, fields = 4) {
       sphere.center.set(x, y + 1.5, z);
       a.inFrame = a.g.visible && (a === human || frustum.intersectsSphere(sphere));
       if (!floor || !a.inFrame) continue;
-      floor.setMatrixAt(n++, matrix.makeScale(0.97, 1, 1.26).setPosition(x - 0.16, y + 0.001, z));
-      for (const f of a.feet)
+      // Soles and their contact shadows pivot together at shai.
+      const c = Math.cos(a.g.rotation.y), s = Math.sin(a.g.rotation.y);
+      floor.setMatrixAt(n++, matrix.makeScale(0.97, 1, 1.26).setPosition(x - c * 0.16, y + 0.001, z + s * 0.16));
+      for (const f of a.feet) {
+        const footX = f.position.x + 0.057, footZ = f.position.z;
         floor.setMatrixAt(
           n++,
-          matrix.makeScale(0.44, 1, 0.3).setPosition(x - 0.116, y + 0.0014, z + f.position.z),
+          matrix.makeScale(0.44, 1, 0.3).setPosition(x + c * footX + s * footZ, y + 0.0014, z + c * footZ - s * footX),
         );
+      }
     }
     if (floor) {
       floor.count = n;

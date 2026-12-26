@@ -68,7 +68,10 @@ export function buildGear(scene, soft) {
   const yumi = makeBow(scene, soft);
   const arrowPool = Array.from({ length: 24 }, () => new T.Object3D()),
     npcPool = arrowPool.map(() => new T.Object3D());
-  const all = arrowPool.concat(npcPool),
+  // The review must leave the actual shaft in the target and leave the
+  // circular pool intact even in a six-person, four-arrow team match.
+  const replayArrow = new T.Object3D();
+  const all = arrowPool.concat(npcPool, replayArrow),
     batches = [];
   for (const a of all) a.visible = false;
   function batch(geo, mat) {
@@ -147,7 +150,7 @@ export function buildGear(scene, soft) {
       b.instanceMatrix.needsUpdate = n > 0;
     }
   }
-  return { ...yumi, arrowPool, npcPool, set, sync };
+  return { ...yumi, arrowPool, npcPool, replayArrow, set, sync };
 }
 
 

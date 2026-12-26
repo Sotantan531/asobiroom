@@ -57,26 +57,60 @@ def test(page,w,h):
     page.wait_for_selector('#hold:enabled')
     snap('breathe')
     print(w,page.text_content('#matchInfo'),flush=True)
+    x,y=w*.77,h*.54
     if w>=1000:
-        x,y=w*.76,h*.55
         page.mouse.move(x,y)
         page.mouse.down()
-        page.mouse.move(x-w*.42,y-w*.124,steps=4)
     else:
         client=page.context.new_cdp_session(page)
         def touch(event,coords):
             client.send('Input.dispatchTouchEvent',dict(type=event,touchPoints=coords))
-        touch('touchStart',[dict(x=w*.77,y=h*.54)])
-        touch('touchMove',[dict(x=w*.35,y=h*.54-w*.124)])
+        touch('touchStart',[dict(x=x,y=y)])
+    def move(dx,dy):
+        nonlocal x,y
+        x+=dx
+        y+=dy
+        if w>=1000: page.mouse.move(x,y,steps=3)
+        else: touch('touchMove',[dict(x=x,y=y)])
+    span=min(126,min(w,h)*.18)
+    page.wait_for_selector('#drawGuide:visible')
+    move(0,-span*1.06)
+    page.get_by_text('← 左へ',exact=True).first.wait_for()
+    # Interrupt at the first bend. A canceled touch must not loose an arrow.
+    if w==390:
+        touch('touchCancel',[])
+        page.wait_for_selector('#pauseDialog[open]')
+        click('resume')
+        page.wait_for_selector('#hold:enabled')
+        touch('touchStart',[dict(x=x,y=y)])
+        page.get_by_text('← 左へ',exact=True).first.wait_for()
+    snap('opening')
+    move(-span*.66,0)
+    page.get_by_text('↙ 左下へ',exact=True).first.wait_for()
+    move(-span*.51,span*.74)
+    page.wait_for_selector('#stage[data-phase=kai]')
+    move(-min(w,1050)*.19,-min(w,1050)*.08)
     page.wait_for_selector('#stage.full')
     snap('kai')
     if w>=1000: page.mouse.up()
     else: touch('touchEnd',[])
     page.wait_for_selector('#nextArrow:visible')
     snap('review')
+    recorded = page.inner_text('#reviewAim')
+    click('formReplay')
+    page.wait_for_selector('#formReplay[aria-pressed=true]')
+    page.wait_for_timeout(1250)
+    snap('release')
+    page.wait_for_selector('#formReplay[aria-pressed=false]')
+    assert page.inner_text('#reviewAim') == recorded
     click('nextArrow')
     page.wait_for_selector('#hold:enabled')
     page.keyboard.down('Space')
+    for key,cue in [('ArrowUp','← を押す'),('ArrowLeft','↓ を押す'),('ArrowDown',None)]:
+        page.keyboard.down(key)
+        if cue: page.get_by_text(cue,exact=True).first.wait_for()
+        else: page.wait_for_selector('#stage[data-phase=kai]')
+        page.keyboard.up(key)
     page.keyboard.down('ArrowLeft')
     page.wait_for_timeout(500)
     page.keyboard.up('ArrowLeft')

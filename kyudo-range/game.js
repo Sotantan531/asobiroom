@@ -38,14 +38,17 @@ import { athlete } from './athletes.js?v=20261224r1';
 import { MAX_LANES, POSITIONS_BY_SIZE, LANE_SPACING, selectTarget, placeRoster, distanceGroups, compareDistance, splitCutoff } from './competition.js?v=20261224r1';
 import { leagueController } from './league.js?v=20261224r1';
 import { individualEntries, chooseEntry, qualifyingBlock } from './entries.js?v=20261224r1';
+import { LINE_TIME, SET_FEET, positionOnLine, lineMotion } from './footwork.js?v=20261224r1';
 import { actionAt } from './sequence.js?v=20261224r1';
 import { meetModel, cpuTrajectory, shotContext, orderFor, score, count } from './team.js?v=20261224r1';
 import { poseShooter } from './shooter.js?v=20261224r1';
+import { replayFrame, slowEnd } from './replay.js?v=20261224r1';
 import { shootingForm, atMewari } from './form.js?v=20261224r1';
 import { soundscape } from './sound.js?v=20261224r1';
 import { makeInk } from './ink.js?v=20261224r1';
 import { stationFrame, namePlate } from './signs.js?v=20261224r1';
 import { disposeModel } from '../asobi-mesh.js?v=20261220';
+import { startDraw, dragDraw, tickDraw, drawCue } from './draw-control.js?v=20261226';
 import { timeline } from './pacing.js?v=20261224r1';
 const $ = (id) => document.getElementById(id);
 const systemTheme = matchMedia('(prefers-color-scheme:dark)');
@@ -205,10 +208,6 @@ function floorHeight() {
 }
 function fieldActive(field) {
   if (field >= collegeFieldCount()) return false;
-  if (individualScene() && ['izume', 'enkin'].includes(match.phase)) {
-    for (const slot of session.finalSlots.values()) if (slot.field === field) return true;
-    return session.departures.some((d) => d.field === field && clock - d.started < 1.15);
-  }
   if (individualScene()) return [...session.finalSlots.values()].some(slot=>slot.field===field);
   if (match?.opponent || match?.phase==='normal') return field===playerField() || (dualField() && field===opponentField());
   return cfg.mode === 'arena' || dualField() || field === playerField();
@@ -307,7 +306,7 @@ let state = 'menu',
   custom = false,
   customYaw = 0,
   flight = null,
-  draw = 0,
+  stroke = null,
   shotIndex = 0,
   wind = 0,
   last = 0,
@@ -611,7 +610,18 @@ function liveForm() {
   const form = shootingForm(equipment(), state, stateAge, renderPlayerX(), floorHeight(), aim, sway, wind, charge);
   return { form, sway };
 }
-function drawPose(human, x, height) {
+let replayStarted = null;
+function setReplay(play) {
+  replayStarted = play ? clock : null;
+  if (play) {
+    boardView = false;
+    $('popup').classList.remove('show');
+  }
+  if (gear) gear.replayArrow.visible = false;
+  put('formReplay', play ? '再生を終了' : '離れを再生');
+  $('formReplay').setAttribute('aria-pressed', String(play));
+}
+function drawPose(human, x, height, replay) {
   const after = flight && ['flight', 'aftermath', 'review'].includes(state);
   const atHome = state === 'menu' || state === 'result';
   const pose = after
@@ -621,7 +631,7 @@ function drawPose(human, x, height) {
       : liveForm().form;
   const { nock, dir } = pose;
   archer.position.set(x, height, 0);
-  poseShooter({human,gear,pose,phase:state,age:stateAge,clock,blend:firstBlend,flight:after?flight:null,quiet:reduced});
+  poseShooter({human,gear,pose,phase:state,age:stateAge,clock,blend:firstBlend,flight:after?flight:null,quiet:reduced,...replay});
   if (!after && ['menu', 'prep', 'breathe', 'uchi', 'hiki', 'kai'].includes(state)) {
     activeArrow = arrowPool[shotIndex % arrowPool.length];
     activeArrow.visible = true;
@@ -629,11 +639,10 @@ function drawPose(human, x, height) {
     activeArrow.quaternion.setFromUnitVectors(FORWARD, dir);
   }
 }
-function preparation(lane,field) {
+function preparation(lane,field,id) {
   const turn=actions.get(field);
   if(turn?.lane===lane) return actionAt(turn,clock);
-  if(match && clock-match.entered<1.2) return {phase:'enter',progress:(clock-match.entered)/1.2,age:clock-match.entered};
-  return actionAt(null,clock);
+  return lineMotion(match, clock, id) || actionAt(null,clock);
 }
 function laneVisible(lane, field) {
   if (lane >= cfg.lanes) return false;
@@ -677,7 +686,10 @@ function pose(dt) {
   if (archer.visible) {
     dress(actors.human, activePerson(), uniformFor);
   }
-  if (active) drawPose(actors.human, x, height);
+  const replay = replayStarted != null && state === 'review' && !board && flight
+    ? replayFrame(flight, clock - replayStarted, gear.replayArrow) : null;
+  if (!replay && replayStarted != null) setReplay(false);
+  if (active) drawPose(actors.human, x, height, replay);
   if (state === 'aftermath' && flight?.rest) {
     // Flex around the contact. If this was a fan, the paper and the shaft
     // follow the same pivot throughout the fall and recovery.
@@ -703,30 +715,19 @@ function pose(dt) {
       fieldActive(field) && laneVisible(lane,field) &&
       !(active && field === playerField() && lane === activeLane);
     if (!o.g.visible) continue;
-    o.g.position.set(laneX(lane, field), height, 0);
-    o.g.rotation.y = 0;
     if (finals) {
       const assigned = [...session.finalSlots].find(
         ([id, slot]) => participants.has(id) && slot.lane === lane && slot.field === field,
       );
-      const depart = session.departures.find(
-        (d) => d.lane === lane && d.field === field && clock - d.started < 1.15 && !participants.has(d.id),
-      );
       o.g.visible = !!assigned && !(active && assigned[0] === session.activeId);
-      if (assigned) o.g.position.x = renderSlotX(...assigned);
-      if (depart && !assigned) {
-        o.g.visible = true;
-        const u = clock - depart.started;
-        o.g.position.z = u * 1.8;
-        o.g.position.y += Math.sin(u * 18) * 0.025;
-        o.g.rotation.y = -u * 0.8;
-      }
       if (!o.g.visible) continue;
     }
     const person=actions.get(field)?.lane===lane ? actions.get(field).person : personForSlot(field,lane);
     if(!person){o.g.visible=false;continue}
     dress(o,person,uniformFor);
-    poseOther(o,clock,preparation(lane,field));
+    const motion = preparation(lane, field, person.id);
+    positionOnLine(o, motion, laneX(lane, field), height);
+    poseOther(o, clock, motion);
   }
   const f = boardView && boardSide !== 'home' ? opponentField() : playerField();
   const result = spectator.allyLast;
@@ -741,6 +742,7 @@ function pose(dt) {
     equipment:equipment(), lanes:cfg.lanes,
     state,
     age: stateAge,
+    replay,
     x,
     height,
     viewX,
@@ -1248,7 +1250,6 @@ function prepareMatch(phase, goal, extra = {}) {
     for (const r of session.rivals) boardLayers['rival-' + r.id] = Array(cfg.lanes*4).fill(null);
   clearBoard();
   refreshBoardOptions();
-  match.entered=clock;
   match.homeScore=score();
   match.awayScore=score();
   match.order=cfg.battle==='team'?orderFor(liveHomeTeam().members):[playerLane()];
@@ -1268,7 +1269,7 @@ function prepareMatch(phase, goal, extra = {}) {
   npcQueue = [];
   npcFlights = [];
   rollMental();
-  turnClock = 1.4;
+  if (!['izume', 'enkin'].includes(phase)) enterLine();
   state = 'process';
   stateAge = 0;
   setBoardHeading();
@@ -1304,8 +1305,6 @@ function setUpRound() {
     outcome: '',
     finished: false,
     controlled: 0,
-    departures: [],
-    formationMoves: new Map(),
   };
   const mean = opponentMean();
   if (cfg.battle === 'team') {
@@ -1321,7 +1320,6 @@ function setUpRound() {
     qualifyingBlock(session,0);
     session.initialPlacement={...session.placement};
     session.rivals=session.entrants.filter(r=>!r.human);
-    session.roundSlots=new Map(session.entrants.map(r=>[r.id,r.slot]));
   }
   for (const m of minds) m.streak = 0;
   $('menu').hidden = true;
@@ -1463,9 +1461,9 @@ function prepShot() {
   state = 'prep';
   stateAge = 0;
   kai = 0;
-  draw = 0;
+  stroke = null;
   charge = 0;
-  aim = { x: 0.03 + Math.random() * 0.008, y: -(0.006 + Math.random() * 0.009) };
+  aim = { x: 0.019 + Math.random() * 0.007, y: -(0.006 + Math.random() * 0.009) };
   aimSpeed = 0;
   focus = 0.5;
 
@@ -1476,7 +1474,6 @@ function prepShot() {
   $('nextArrow').hidden = true;
   $('popup').classList.remove('show');
   popTimer = 0;
-  audio.step();
   if(cfg.battle==='individual' && match.phase==='normal' && dualField()){
     const rival=session.qualGroup.find(p=>p.slot.field===opponentField()&&p.slot.lane===match.cursor%cfg.lanes);
     if(rival)rivalShot(rival,rival.slot.lane,match.cursor,opponentField(),'rear');
@@ -1495,6 +1492,13 @@ function beginHold(id, x = 0, y = 0) {
     minds[mentalIndex()].anxiety = 0;
     minds[mentalIndex()].base *= 0.55;
     if (minds[mentalIndex()].branch === 'pressure') minds[mentalIndex()].branch = 'normal';
+  }
+  stroke = startDraw(viewport.w, viewport.h, x, y, id === 'keyboard');
+  // If there is little travel to the left or above, give the player space
+  // to correct the offset towards the middle instead of into a screen edge.
+  if (!stroke.keyboard) {
+    if (x + stroke.side * 1.11 * stroke.span < viewport.w * 0.30) aim.x *= -1;
+    if (y - stroke.lift * 0.31 < Math.min(viewport.w, 1050) * 0.17) aim.y *= -1;
   }
   state = 'uchi';
   stateAge = 0;
@@ -1820,15 +1824,15 @@ function processIndividualQualifier() {
   }
   if(row>=match.goal){
     if(session.qualIndex+1<session.qualGroups.length){
+      if (leavingLine()) return;
       qualifyingBlock(session,session.qualIndex+1);
       match.cursor=0;
       match.hits.fill(0);
       match.fired.fill(0);
-      match.entered=clock;
       clearStand();
       refreshTargets();
       setLane(playerLane());
-      turnClock=1.4;
+      enterLine();
       return;
     }
     endMatch();
@@ -1853,7 +1857,32 @@ function clearStand(){
   for(const a of [...arrowPool,...npcPool])a.visible=false;
   rollMental();
   setBoardHeading();
-  match.entered=clock;
+}
+
+// Arrow changes, CPU turns and the paper score sheet never move the feet.
+// The whole line shares one arrival and one departure. A shoot-off can
+// retain shooters in the same slot while the rest clear the line.
+function enterLine(holding) {
+  match.entered = clock;
+  match.departing = null;
+  match.holding = holding;
+  match.staying = null;
+  const alreadySet = holding?.size && holding.size === session.finalSlots?.size;
+  turnClock = alreadySet ? 0.35 : LINE_TIME;
+  // The 0.91 s tabi sample follows the opening of the two feet.
+  match.stepAt = alreadySet ? null : clock + SET_FEET * LINE_TIME;
+}
+
+function leavingLine(staying) {
+  if (match.departing == null) {
+    if (staying?.size && staying.size === session.finalSlots?.size) return false;
+    match.departing = clock;
+    match.staying = staying;
+    boardView = false;
+    turnClock = LINE_TIME;
+    return true;
+  }
+  return clock - match.departing < LINE_TIME;
 }
 function advanceTurn(dt) {
   turnClock-=dt;
@@ -1892,6 +1921,8 @@ function advanceTurn(dt) {
 }
 function nextShot() {
   if (state !== 'review' || paused) return;
+  setReplay(false);
+  $('formReplay').hidden = true;
   boardView = false;
   $('nextArrow').hidden = true;
   match.cursor++;
@@ -2170,26 +2201,20 @@ function finalParticipants() {
 }
 function packedRoster(candidates) {
   const ordered=[...candidates].sort((a,b)=>a.number-b.number);
-  if(cfg.mode==='arena' && (ordered.length<=cfg.lanes*2 || session.arenaSecondOnly)) {
-    session.arenaSecondOnly=true;
+  if(cfg.mode==='arena' && ordered.length<=cfg.lanes*2) {
     return placeRoster(ordered,cfg.lanes,[1]);
   }
   return placeRoster(ordered,cfg.lanes,Array.from({length:collegeFieldCount()},(_,i)=>i));
 }
 function assignFinalSlots(candidates) {
   const roster = packedRoster(candidates);
-  session.roundSlots = new Map(roster.map((r) => [r.id, r.slot]));
   const own=roster.find(r=>r.human);
   if(own)chooseEntry(session,own);
   return roster;
 }
-function renderSlotX(id, slot) {
-  const move = session?.formationMoves?.get(id),
-    to = laneX(slot.lane, slot.field);
-  return move ? lerp(move.from, to, smooth((clock - move.started) / 0.85)) : to;
-}
 function renderPlayerX() {
-  return session?.finalSlots?.has(session.activeId) ? renderSlotX(session.activeId,session.finalSlots.get(session.activeId)) : laneX(activeLane);
+  const slot = session?.finalSlots?.get(session.activeId);
+  return slot ? laneX(slot.lane, slot.field) : laneX(activeLane);
 }
 function showIndividualBlock(block) {
   const roster = match.roundRoster,
@@ -2200,10 +2225,8 @@ function showIndividualBlock(block) {
   boardBatchDirty = true;
   clearBoard();
   if (match.phase !== 'enkin') for (const a of [...arrowPool, ...npcPool]) a.visible = false;
-  for (const r of visible) {
-    const old = session.previousSlots?.get(r.id);
-    if (old) session.formationMoves.set(r.id, { from: laneX(old.lane, old.field), started: clock });
-  }
+  enterLine(match.phase === 'izume' && block === 0 ? session.stillOnLine : null);
+  session.stillOnLine = null;
   setBoardHeading();
   refreshTargets();
   updateBoard(0);
@@ -2213,7 +2236,6 @@ function startIzume(n) {
     finishChampion(session.survivors[0]);
     return;
   }
-  session.previousSlots = new Map(session.roundSlots || []);
   const roster = assignFinalSlots(session.survivors);
   startMatch('izume', 1, {
     izume: n,
@@ -2234,8 +2256,14 @@ function processIndividualFinal() {
       turnClock = 0.1;
       return;
     }
-    if (match.phase === 'enkin') resolveEnkin();
-    else resolveIzume();
+    if (match.phase === 'enkin') {
+      if (leavingLine()) return;
+      resolveEnkin();
+    } else {
+      if (match.departing == null) session.stillOnLine = sameSlotsNextRound();
+      if (leavingLine(session.stillOnLine)) return;
+      resolveIzume();
+    }
     return;
   }
   const r = match.roundRoster[match.finalCursor],
@@ -2246,8 +2274,8 @@ function processIndividualFinal() {
       turnClock = 0.1;
       return;
     }
+    if (leavingLine()) return;
     showIndividualBlock(slot.block);
-    turnClock = 0.55;
     return;
   }
   if (r.human) {
@@ -2272,12 +2300,18 @@ function processIndividualFinal() {
     notify(r.name+(match.phase==='enkin'?' '+distanceLabel(sample):hit?' 〇 的中':' × 失中'));
   });
 }
-function beginDepartures(losers) {
-  session.departures ??= [];
-  for (const r of losers) {
-    const slot = session.finalSlots?.get(r.id);
-    if (slot) session.departures.push({ ...slot, id: r.id, started: clock });
+// In izume only a change of shooting position calls for new footwork.
+// A complete miss keeps the same group. A sole winner leaves with the line.
+function sameSlotsNextRound() {
+  const hits = session.survivors.filter(r => match.roundResults.get(r.id)?.hit);
+  const still = new Set();
+  if (hits.length === 1) return still;
+  for (const { id, slot } of packedRoster(hits.length ? hits : session.survivors)) {
+    const previous = session.finalSlots.get(id);
+    if (previous && slot.block === 0 && previous.field === slot.field && previous.lane === slot.lane)
+      still.add(id);
   }
+  return still;
 }
 function scoreIzume() {
   if (match.roundResults.size !== match.roundRoster.length)
@@ -2305,7 +2339,6 @@ function scoreIzume() {
   const ids = new Set(survived.map((r) => r.id)),
     losers = before.filter((r) => !ids.has(r.id));
   session.eliminated.push(...losers.map((r) => ({ ...r, eliminatedAt: match.izume })));
-  beginDepartures(losers);
   session.survivors = survived.sort((a, b) => a.number - b.number);
   session.standings = session.survivors;
   session.bracketLog.push('射詰 ' + match.izume + '本目 ' + before.length + '人 → ' + survived.length + '人');
@@ -2380,7 +2413,6 @@ function startEnkin(candidates, groupIndex) {
   const roster = [...candidates]
     .sort((a, b) => a.number - b.number)
     .map((r) => ({ ...r, slot: { lane: 0, field: sharedTargetField(), block: 0 } }));
-  session.previousSlots = new Map(session.roundSlots || []);
   session.placement = { lane: 0, field: sharedTargetField(), block: 0, number: session.initialPlacement.number };
   startMatch('enkin', 1, {
     candidates,
@@ -2667,10 +2699,13 @@ function updateModeUI() {
   updateBest();
 }
 const PHASE_INFO = {
-  prep: ['足踏み', 'ASHIBUMI', '足を開き、体の軸を整える。'],
-  breathe: ['弓構え', 'YUGAMAE', '環が重なる時に長押し。'],
-  uchi: ['打起し', 'UCHIOKOSHI', '押したまま。両拳を、静かに上げる。'],
-  hiki: ['引分け', 'HIKIWAKE', '押したままドラッグ。的へ狙いを整える。'],
+  enter: ['入場', 'NYUJO', '射位へ進み、正面に向きを変える。'],
+  feet: ['足踏み', 'ASHIBUMI', '的の方へ左足を開き、右足を開く。'],
+  prep: ['胴造り', 'DOZUKURI', '足を動かさず、重心と呼吸を整える。'],
+  exit: ['退場', 'TAIJO', '両足を閉じてから、射位を離れる。'],
+  breathe: ['弓構え', 'YUGAMAE', '環が重なったら押して、上へ。'],
+  uchi: ['打起し', 'UCHIOKOSHI', '両拳を静かに上げる。'],
+  hiki: ['引分け', 'HIKIWAKE', '左右に開きながら口割りへ。'],
   kai: ['会', 'KAI', '左半月。籐の左縁を的の中心へ。'],
   flight: ['離れ', 'HANARE', '弦を離し、矢所を見届ける。'],
   aftermath: ['残心', 'ZANSHIN', '姿勢を残して、一射を振り返る。'],
@@ -2689,6 +2724,8 @@ function put(id, text) {
 }
 function transitionTo(phase) {
   transition = phase;
+  $('formReplay').hidden = phase !== 'review' || !flight || spectator.active;
+  if (phase !== 'review' && replayStarted != null) setReplay(false);
   $('stage').dataset.phase = phase;
   $('stage').classList.toggle('aiming', ['uchi', 'hiki', 'kai'].includes(phase));
   $('hold').hidden = !['breathe', 'uchi', 'hiki', 'kai'].includes(phase);
@@ -2739,19 +2776,23 @@ function renderHUD() {
   }
   const first = state === 'hiki' && stateAge < TEMPO.daisan,
     second = state === 'prep' && stateAge >= TEMPO.prep / 2;
+  const move = state === 'process' && lineMotion(match, clock, session.activeId);
+  const opening = move?.phase === 'enter' && move.progress >= SET_FEET;
   const mewari=state==='hiki' && activePerson().style==='shamen' && atMewari(stateAge);
-  const info = mewari ? ['目割り','MEWARI','目の高さで一息。押したまま口割りへ。'] : first
-    ? ['大三', 'DAISAN', '馬手を額の斜め上へ。押したまま待つ。']
+  const info = mewari ? ['目割り','MEWARI','目の高さを通って口割りへ。'] : first
+    ? activePerson().style === 'shamen'
+      ? ['引分け', 'HIKIWAKE', '斜めに構えた弓を開く。']
+      : ['大三', 'DAISAN', '弓手を的へ、馬手肘を張る。']
     : second
-      ? ['胴造り', 'DOZUKURI', '重心を整え、呼吸を落ち着ける。']
-      : PHASE_INFO[state] || PHASE_INFO.prep;
-  const index =
+      ? ['弓構え', 'YUGAMAE', '取り懸け、手の内を整えて物見を定める。']
+      : PHASE_INFO[opening ? 'feet' : move?.phase || state] || PHASE_INFO.prep;
+  const index = opening ? 0 :
     state === 'prep'
-      ? second
-        ? 1
-        : 0
+      ? second ? 2 : 1
       : { breathe: 2, uchi: 3, hiki: 4, kai: 5, flight: 6, aftermath: 7, review: 7 }[state];
-  showStep(index, info);
+  const slow = replayStarted != null && clock - replayStarted < slowEnd;
+  if (slow) showStep(6, PHASE_INFO.flight);
+  else showStep(index, info);
   const ready = state === 'kai' && kai >= 3 && kai <= 9 && charge >= 99.5;
   $('stage').classList.toggle('full', ready);
   if ($('boardButton').getAttribute('aria-pressed') !== String(boardView))
@@ -2759,7 +2800,7 @@ function renderHUD() {
   put(
     'instruction',
     mustRehold
-      ? 'もう一度押し続けて会を再開'
+      ? 'もう一度押し続けて再開'
       : state === 'kai' && kai < 3 && minds[mentalIndex()].anxiety > 0.4
         ? '焦らず呼吸を保つ。'
         : state === 'kai' && kai >= 12
@@ -2767,11 +2808,25 @@ function renderHUD() {
           : state === 'kai' && kai > 10
             ? '疲れが出ています。静かに離そう。'
             : state === 'review'
-              ? records.at(-1)?.label
+              ? slow ? 'スロー再生　× 1/8' : records.at(-1)?.label
               : info[2],
   );
   const breath = state === 'breathe',
-    charging = ['kai', 'hiki'].includes(state);
+    drawing = state === 'uchi' || state === 'hiki',
+    charging = state === 'kai';
+  $('drawGuide').hidden = !drawing;
+  if (drawing) {
+    const i = stroke.part;
+    const dots = [[85, 46], [85, 8], [42, 8], [9, 36]];
+    const [x, y] = dots[i], [a, b] = dots[i + 1] || dots[i];
+    const u = stroke.progress;
+    const pos = [x + (a-x)*u, y + (b-y)*u].map(n => n.toFixed(1));
+    $('drawPath').style.transform = stroke.side === 1 ? 'scaleX(-1)' : '';
+    $('drawTrail').setAttribute('points', dots.slice(0,i+1).concat([pos]).join(' '));
+    $('drawPoint').setAttribute('cx', pos[0]);
+    $('drawPoint').setAttribute('cy', pos[1]);
+    put('drawCue', drawCue(stroke));
+  }
   if ($('breathRing').hidden === breath) $('breathRing').hidden = !breath;
   if ($('chargePanel').hidden === charging) $('chargePanel').hidden = !charging;
   if (charging) {
@@ -2790,15 +2845,17 @@ function renderHUD() {
           ? '会心の間　静かに離す'
           : kai > 9
             ? '会心の間は9秒まで'
-            : '会 3〜9秒 ＋ 充実最大で会心',
+            : kai < 1.8 && stroke.penalty > 0.35
+              ? '引きが乱れた。手元を静かに'
+              : '会 3〜9秒 ＋ 充実最大で会心',
     );
   }
-  const can = breath || charging || state === 'uchi';
+  const can = breath || charging || drawing;
   if ($('hold').disabled === can) $('hold').disabled = !can;
-  put('holdLabel', mustRehold ? '押して再開' : breath ? '長押し' : state === 'kai' ? '離して射る' : 'そのまま');
+  put('holdLabel', mustRehold ? '押して再開' : breath ? '長押し' : state === 'kai' ? '離して射る' : drawing ? drawCue(stroke) : 'そのまま');
   put(
     'holdNote',
-    state === 'kai' ? 'ドラッグで調整' : breath ? '環を合わせる' : charging ? 'ドラッグで狙う' : '押し続ける',
+    state === 'kai' ? '狙いを調整' : breath ? '環を合わせる' : '離さずに続ける',
   );
   $('hold').classList.toggle('held', !!held);
   if (breath) {
@@ -2948,7 +3005,7 @@ function setPaused(reason = 'button') {
   put(
     'pauseCopy',
     mustRehold
-      ? '会の時間を止めました。再開したら、もう一度押し続けてください。'
+      ? '動きを止めました。再開したら、もう一度押し続けてください。'
       : '時間・会・風の変化は止まっています。',
   );
   audio.pause(true);
@@ -2969,6 +3026,10 @@ function take(id, x = 0, y = 0) {
   if (held || paused || contextLost) return false;
   if (mustRehold && ['uchi', 'hiki', 'kai'].includes(state)) {
     held = { id, x, y };
+    if (state !== 'kai') {
+      const restart = startDraw(viewport.w, viewport.h, x, y, id === 'keyboard');
+      Object.assign(stroke, { side: restart.side, keyboard: restart.keyboard, lift: restart.lift, span: restart.span });
+    }
     mustRehold = false;
     restartClock();
     redraw();
@@ -3012,8 +3073,14 @@ function pointerMove(e) {
     return;
   }
   atInput(e);
-  if (!['uchi', 'hiki', 'kai'].includes(state)) return;
-  const gain = (1.35 * 0.06) / Math.max(300, viewport.w);
+  if (state === 'uchi' || state === 'hiki') {
+    dragDraw(stroke, dx, dy);
+    return;
+  }
+  if (state !== 'kai') return;
+  // Leave room to correct the initial sight picture after opening the bow,
+  // including strokes starting on the left or near the centre of a phone.
+  const gain = 0.115 / Math.max(300, Math.min(1050, viewport.w));
   moveAim(dx, dy, gain, Math.min(5, Math.hypot(dx, dy) * gain * 1200));
 }
 function nudge(code) {
@@ -3083,7 +3150,9 @@ function installInput() {
     if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code) && held && !held.preview && !paused) {
       e.preventDefault();
       atInput(e);
-      if (state === 'kai' || state === 'hiki') {
+      if (state === 'uchi' || state === 'hiki') {
+        arrows.set(e.code, Infinity);
+      } else if (state === 'kai') {
         nudge(e.code);
         arrows.set(e.code, clock + 0.16);
       }
@@ -3152,24 +3221,22 @@ function stepMatch(dt) {
   else if (state === 'prep' && stateAge + 1e-9 >= TEMPO.prep) {
     state = 'breathe';
     stateAge = 0;
-  } else if (state === 'uchi') {
-    draw = lerp(0.08, 0.26, smooth(stateAge / TEMPO.uchi));
-    if (stateAge + 1e-9 >= TEMPO.uchi) {
-      state = 'hiki';
-      stateAge = 0;
-    }
-  } else if (state === 'hiki') {
-    draw = lerp(0.26, 1, smooth(stateAge / TEMPO.hiki));
-    if (stateAge + 1e-9 >= TEMPO.hiki) {
-      state = 'kai';
-      stateAge = 0;
+  } else if (state === 'uchi' || state === 'hiki') {
+    const next = tickDraw(stroke, dt, arrows);
+    state = next.state;
+    stateAge = next.age;
+    if (state === 'kai') {
+      arrows.clear();
       kai = 0;
-      draw = 1;
+      focus = 0.6 * focus + 0.4 * (1 - stroke.penalty);
+      aimSpeed = 0;
     }
   } else if (state === 'kai') {
     kai = Math.round(stateAge * 1e9) / 1e9;
     const previous = charge;
-    charge = chargeStep(charge, dt, aimSpeed, kai, mentalState(),equipment());
+    // A rushed or wandering draw takes longer to settle at the anchor.
+    const settling = 1 - 0.72 * stroke.penalty * clamp(1 - kai / 4, 0, 1);
+    charge = chargeStep(charge, dt * settling, aimSpeed, kai, mentalState(), equipment());
     if (charge >= 99.5 && previous < 99.5) audio.full();
     if (mentalState().pressure) {
       mentalPulse -= dt;
@@ -3287,7 +3354,7 @@ function frame(now) {
   }
   const still = staticLayer();
   if (!still) paintRequest = playClock.requestAnimationFrame(frame);
-  const idle = (state === 'menu' && !custom) || (state === 'review' && !spectator.active && stateAge > 0.55);
+  const idle = (state === 'menu' && !custom) || (state === 'review' && replayStarted == null && !spectator.active && stateAge > 0.55);
   if (!forcePaint && (still || (idle && now - last < 1000 / 24))) return;
   const elapsed = last ? Math.max(0, (now - last) / 1000) : 0;
   if (now >= last) last = now;
@@ -3427,7 +3494,7 @@ function startMatch(phase, goal, extra = {}) {
   )
     openOrder(() => {
       state = 'process';
-      turnClock = 1.2;
+      turnClock = LINE_TIME;
     });
   updateSpectatorVisibility();
 }
@@ -3596,6 +3663,7 @@ function nextWatchedTeamMatch() {
   notify(a.name + ' 対 ' + b.name);
 }
 function endMatch() {
+  if (leavingLine()) return;
   if (match.phase !== 'teamWatch') {
     resolveMatch();
     return;
@@ -3629,6 +3697,10 @@ function nextCPU() {
   return { person: liveHomeTeam().members[lane], lane, field: playerField(), key: match.id + ':' + match.cursor };
 }
 function processTurns(dt) {
+  if (match.stepAt != null && clock >= match.stepAt) {
+    match.stepAt = null;
+    audio.step();
+  }
   if(npcQueue.length || actions.size || npcFlights.length)return;
   if (spectator.active) {
     const upcoming = nextCPU();
@@ -4018,6 +4090,11 @@ $('again').onclick = newRound;
 $('backMenu').onclick = home;
 $('pauseHome').onclick = home;
 $('nextArrow').onclick = nextShot;
+$('formReplay').onclick = () => {
+  if (state !== 'review' || !flight || paused || spectator.active) return;
+  setReplay(replayStarted == null);
+  redraw();
+};
 $('customOpen').onclick = openCustom;
 $('customClose').onclick = closeCustom;
 $('pauseButton').onclick = () => setPaused();
@@ -4142,7 +4219,7 @@ try {
   $('start').textContent = '行射を始める　↗';
   $('loadMessage').textContent = software
     ? '互換3D描画で起動中。WebGL対応端末では標準描画になります。'
-    : '画面を長押し → ドラッグで狙う → 離して射る';
+    : '上・横・斜め下へドラッグ → 会で狙う → 離して射る';
   redraw();
 } catch (error) {
   console.error(error);

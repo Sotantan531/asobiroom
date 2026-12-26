@@ -101,6 +101,15 @@ export function cameraRig(camera) {
       const span = portrait ? Math.max((1.6 * h) / r.poster, 1.58 / aspect) : Math.max(1.8, 2.51 / aspect);
       fov = angle(span, distance);
       key = state + '-' + mode;
+    } else if (r.replay) {
+      // A high, near-frontal view exposes the string's travel around the
+      // fist and keeps both elbows visible. Stay inside the adjacent lane.
+      destination.set(x + 1.12, height + 1.78, -0.23);
+      look.set(x - 0.08, height + 1.33, 0.01);
+      const distance = destination.distanceTo(look);
+      fov = angle(Math.max(1.38, 2.15 / aspect), distance);
+      cy = narrow ? 0.48 : 0.45;
+      key = 'release-replay';
     } else if (spectator) {
       const cameraX = slot.x;
       cx = narrow ? 0.5 : Math.max(0.232, 0.5 - (r.tray / w) * 0.5);

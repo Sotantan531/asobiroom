@@ -1,3 +1,4 @@
+import { positionOnLine } from './footwork.js?v=20261224r1';
 import { vec, smooth } from './engine.js?v=20261224r1';
 import { TARGET, TSUNOMI, COLLEGE_PRESETS, flightAt, equipmentStats } from './flight.js?v=20261224r1';
 import { dress, poseOther } from './archers.js?v=20261224r1';
@@ -55,7 +56,7 @@ export function onlineScene(world) {
     current = previous = formation = hidden = arrow = flight = null;
   }
 
-  function startTurn(w, room, turn, cfg) {
+  function startTurn(w, room, turn, cfg, opening) {
     const { range, actors, gear, laneX, audio } = w;
     current = turn.id;
     flight = null;
@@ -83,8 +84,7 @@ export function onlineScene(world) {
     dress(actors.human, person, () => outfit(person));
     for (const actor of actors.lineup) {
       const roster = actor.field === field ? line : opposite;
-      actor.online = actor.field < 2 && !!(fields & (1 << actor.field)) && actor.lane < lanes &&
-        !(actor.field === field && actor.lane === turn.slot);
+      actor.online = actor.field < 2 && !!(fields & (1 << actor.field)) && actor.lane < lanes;
       if (!actor.online) continue;
       actor.g.position.set(laneX(actor.lane, actor.field, cfg.mode, lanes), 0, 0);
       actor.g.rotation.y = 0;
@@ -93,7 +93,7 @@ export function onlineScene(world) {
     }
     arrow = (turn.seat ? gear.npcPool : gear.arrowPool)[(turn.arrow - 1) * lanes + turn.slot];
     arrow.visible = true;
-    audio.step();
+    if (opening != null) audio.step();
   }
 
   function advanceArrow(w, last, clock, age, cfg) {
@@ -137,7 +137,7 @@ export function onlineScene(world) {
     const { actors, gear, viewport, camera, windSock, range, audio } = w;
     const { phase, age, last } = frame;
     w.sizeBuffers();
-    if (current !== turn.id) startTurn(w, room, turn, cfg);
+    if (current !== turn.id) startTurn(w, room, turn, cfg, frame.opening);
     const { x } = formation;
     const dt = previous == null ? 1 / 60 : Math.max(0, Math.min(0.25, (now - previous) / 1000));
     previous = now;
@@ -146,7 +146,8 @@ export function onlineScene(world) {
     const blend = !own ? 0 : phase === 'flight' && !last.early ? 1 : intoDraw(phase, age);
     const inspect = phase === 'aftermath' && age < 0.55;
     const hide = inspect || (phase === 'flight' && !last.early && clock - flight?.releasedAt > 0.1);
-    actors.human.g.visible = gear.bow.visible = !hide;
+    const leaving = phase === 'exit';
+    actors.human.g.visible = gear.bow.visible = !hide && !leaving;
     if (last && !flight) {
       const d = sampleDraw(turn, cfg, last.at);
       const pose = shootingForm(cfg, d.phase, d.age, x, 0, turn.aim, d.sway, turn.wind, d.charge);
@@ -154,15 +155,20 @@ export function onlineScene(world) {
       if (phase === 'flight') audio.release(cfg, Math.max(0.3, Math.sqrt(last.shot.speed / equipmentStats(cfg).speed)), last.verdict.perfect);
     }
     const pose = last ? flight.form : shootingForm(cfg, phase, age, x, 0, turn.aim, frame.sway, turn.wind, frame.charge);
-    poseShooter({ human: actors.human, gear, pose, phase, age, clock, blend, flight, quiet });
+    if (!leaving) poseShooter({ human: actors.human, gear, pose, phase, age, clock, blend, flight, quiet, step: frame.opening });
     if (last) advanceArrow(w, last, clock, age, cfg);
     else {
       arrow.position.copy(pose.nock);
       arrow.quaternion.setFromUnitVectors(FORWARD, pose.dir);
     }
     for (const actor of actors.lineup) {
-      actor.g.visible = actor.online && !hide && blend < 0.83;
-      if (actor.g.visible) poseOther(actor, now / 1000, waiting);
+      const featured = actor.field === field && actor.lane === turn.slot;
+      actor.g.visible = actor.online && (leaving || !featured) && !hide && blend < 0.83;
+      if (!actor.g.visible) continue;
+      const motion = leaving ? { phase, progress: frame.progress } :
+        frame.opening != null ? { phase: 'enter', step: frame.opening } : waiting;
+      if (leaving) positionOnLine(actor, motion, w.laneX(actor.lane, actor.field, cfg.mode, formation.lanes), 0);
+      poseOther(actor, now / 1000, motion);
     }
     const impact = inspect ? flight.shot.contact : null;
     const watch = !own && !last;

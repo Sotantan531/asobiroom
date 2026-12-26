@@ -34,7 +34,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     >
   </header>
   <main id="stage">
-    <canvas id="world" aria-label="立体の弓道場。長押しして引き、ドラッグで狙い、離して射る" tabindex="0"></canvas>
+    <canvas id="world" aria-label="立体の弓道場。押したまま上・横・斜め下へ引き、会で狙い、離して射る" tabindex="0"></canvas>
     <div id="vignette"></div>
     <div class="grain"></div>
     <section id="menu" class="overlay" aria-label="道場選択">
@@ -155,6 +155,15 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
           </div>
           <h2 class="phase-name"><span id="phaseName">足踏み</span><small id="phaseEnglish">ASHIBUMI</small></h2>
           <p id="instruction"></p>
+          <div id="drawGuide" hidden>
+            <svg id="drawPath" viewBox="0 0 94 54" fill="none" aria-hidden="true">
+              <path d="M85 46 V8 H42 L9 36" stroke="#fff7" stroke-width="3" stroke-dasharray="4 4"/>
+              <path d="M85 46 V8 H42 L9 36" stroke="#fff7" stroke-width="8" stroke-linecap="round" stroke-dasharray="0 38 0 43 0 43"/>
+              <polyline id="drawTrail" stroke="#ffda90" stroke-width="4" stroke-linejoin="round"/>
+              <circle id="drawPoint" cx="85" cy="46" r="6" fill="#ffda90" stroke="#3b3425" stroke-width="1.5"/>
+            </svg>
+            <b id="drawCue"></b>
+          </div>
           <div class="phase-rail"><i id="phaseTrack"></i></div>
           <p id="reviewAim"></p>
           <div id="chargePanel" hidden>
@@ -165,6 +174,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
             <div class="charge-track"><i id="chargeBar"></i></div>
             <div id="clockNote">3.0〜9.0秒 ＋ 充実MAXで会心の離れ</div>
           </div>
+          <button id="formReplay" hidden>離れを再生</button>
           <button id="nextArrow" class="floating-next" hidden>次の一射へ　↗</button>
         </div>
         <button id="advanceCPU" hidden>自分の番まで早送り</button>
@@ -352,7 +362,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     <div id="flash"></div>
     <div id="notice" class="notify" role="status"></div>
     <span id="statusLine">弓道 — 一射の間</span
-    ><span id="gestureHint">画面下からでも長押し・ドラッグで操作できます</span>
+    ><span id="gestureHint">押したまま上・横・斜め下へ。会で狙いを合わせます</span>
   </main>
   <dialog id="guide">
     <div class="dialog-top">
@@ -367,7 +377,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       </li>
       <li>
         <strong>二つの環が重なったら長押し。</strong
-        >引き分けたら、指を押したまま少しずつドラッグ。無風なら的の中心を矢摺籐（弓に巻いた籐）の左縁に合わせ、的の左半分が見える「左半月」で離します。
+        >押したまま上、横、斜め下の順にドラッグ。「会」に入ったら手元を少しずつ動かします。無風なら的の中心を矢摺籐（弓に巻いた籐）の左縁に合わせ、的の左半分が見える「左半月」で離します。
       </li>
       <li>
         <strong>矢所を見て次の一射へ。</strong
@@ -377,14 +387,14 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     <p>「看的板」は的中を記録する板です。自分の的の列を下から上へ読むと、1射目から4射目の順に〇・×が並びます。</p>
     <h3>一射の流れと詳しい操作</h3>
     <ol class="guide-list">
-      <li><b>足踏み・胴造り：</b>一射ごとに約1.65秒、自動で姿勢を整えます。</li>
+      <li><b>足踏み・胴造り：</b>入場して射位で足を開き、一立の間は足を動かさず、退場前に足を閉じます。</li>
       <li>
         <b>弓構え・打起し：</b
-        >呼吸の二つの環が重なる瞬間に、画面か操作ボタンを押し続けます。よいタイミングほど集中が高まります。
+        >呼吸の二つの環が重なる瞬間に、画面か操作ボタンを押し続けます。環がそろったら、そのまま上にドラッグして両拳を上げます。
       </li>
       <li>
         <b>引分け・会：</b
-        >指を押したまま、画面のどこでも相対ドラッグ。手元を見渡せる一人称へ移り、風と揺れを補正します。左半月を基準に、籐の巻き目を見て高さを調整します。同じ姿勢では速い矢ほど低く、遅い矢ほど高く狙います。手元を安定させて伸び合うと充実が溜まります。着弾予測の表示はありません。
+        >矢印に沿って横に開き、正面は大三を経て斜め下に引き分けます。斜面は目割りを通り口割りへ。急に引くと会で充実に時間がかかります。手元を見渡せる一人称へ移り、風と揺れを補正します。左半月を基準に、籐の巻き目を見て高さを調整します。同じ姿勢では速い矢ほど低く、遅い矢ほど高く狙います。手元を安定させて伸び合うと充実が溜まります。着弾予測の表示はありません。
       </li>
       <li>
         <b>離れ・残心：</b
@@ -392,7 +402,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       </li>
     </ol>
     <p>
-      PCではマウスで長押ししながらドラッグ。またはスペースを押したまま矢印キーを使います。スマホでは画面か操作ボタンを長押ししたままドラッグ。キャンセル・画面を離れる操作では射たずに一時停止します。
+      PCではマウスで長押ししながらドラッグ。またはスペースを押したまま、↑、←、↓の順に矢印が変わるまで押します。会では矢印キーを押し直して狙います。スマホでは画面か操作ボタンを長押ししたままドラッグ。中断したら一時停止から押し直せます。射った後は「離れを再生」で射形を確認できます。通信対戦では共通の進行時間に合わせて自動で引きます。
     </p>
     <p>
       競技設定で2〜100射、個人と3〜6人の団体、自分のみ・全員操作・監督を選べます。学校・神苑は前後2射場、アリーナは最大4射場です。看的板では自分の射位の列を下から上に読みます。選手・弓具では名簿の順、正面・斜面打起し、和弓、弓力を選べます。斜面は大三から目割りで一度落ち着かせ、口割りに至ります。

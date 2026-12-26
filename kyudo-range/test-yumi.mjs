@@ -44,7 +44,10 @@ for (const model of Object.values(MODELS)) {
     near(serving.distanceTo(pose.nock.clone().addScaledVector(pose.dir, travel)), 0, 1e-6);
     const held = releaseForm(pose, flight, 0.42, 0, false);
     assert.ok(held.palm.z > pose.nock.z + 0.5 && held.grip.z < pose.grip.z);
-    near(held.rotation.angleTo(held.alignment), Math.PI, 0.002);
+    // A half-turn leaves the string facing the target. On a full turn
+    // it should finish outboard, back on the archer's side of the grip.
+    const string = vec(0, 0, BRACE).applyQuaternion(held.rotation).applyQuaternion(held.alignment.clone().invert());
+    assert.ok(string.x < -0.10 && string.z > 0.075);
     near(held.stretch, 0);
     near(held.nocked, 0);
     near(releaseForm(pose, flight, 0.03, 0, true).snap, 0);
