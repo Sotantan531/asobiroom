@@ -368,16 +368,11 @@ export class RigMotion {
     bones[J.Compass].rotation.set(0.026 - 0.063 * inertial, -0.036 * inertial, tilt * 0.45);
     bones[J.Pack].rotation.x = 0.043 * inertial;
     bones[J.Satchel].rotation.z = 0.071 * inertial;
-    if (id === Roy) {
+    if (id === Roy && action !== 'idle') {
       // Roll the map up against the backpack while climbing or handling a vehicle.
       const chart = bones[J.Chart];
-      if (action === 'idle') {
-        chart.position.set(-0.253, 0.091 + 0.012 * Math.sin(f), 0.281);
-        chart.rotation.set(0.489, -0.505, -0.756);
-      } else {
-        chart.position.set(-0.219, 0.059, -0.167);
-        chart.rotation.set(-0.096, 0.934, -0.073);
-      }
+      chart.position.set(-0.219, 0.059, -0.167);
+      chart.rotation.set(-0.096, 0.934, -0.073);
     }
     for (const { s, thigh, knee, shoe, upper, elbow, hand } of legsAndArms) {
       const boot = bones[shoe];
@@ -441,22 +436,22 @@ export class RigMotion {
       switch (action) {
         case 'idle':
           if ((id === Kai && s > 0) || id === Luna) {
-            hx = s * 0.265;
-            hy = 0.691 + 0.007 * Math.sin(f);
-            hz = 0.119;
+            hx = s * (id === Kai ? 0.284 : 0.266);
+            hy = 0.712 + 0.007 * Math.sin(f);
+            hz = id === Kai ? 0.182 : 0.139;
             down = -0.117;
             behind = -0.39;
           } else if (id === Kai || (id === Marine && s < 0) || (id === Roy && s < 0)) {
-            hx = s * (id === Roy ? 0.276 : id === Marine ? 0.281 : 0.37);
-            hy = (id === Roy ? 0.687 : id === Marine ? 0.891 : 0.923) + 0.012 * Math.sin(f);
-            hz = id === Marine ? 0.319 : id === Kai ? 0.225 : 0.207;
+            hx = s * (id === Roy ? 0.253 : id === Marine ? 0.337 : 0.348);
+            hy = (id === Roy ? 0.674 : id === Marine ? 0.881 : 0.934) + 0.012 * Math.sin(f);
+            hz = id === Marine ? 0.304 : id === Kai ? 0.218 : 0.204;
             out = 0.584;
             down = -0.95;
             behind = -0.39;
           } else if (id === Marine) {
-            hx = s * 0.395;
-            hy = 0.628;
-            hz = 0.105;
+            hx = s * 0.36;
+            hy = 0.588;
+            hz = 0.118;
           }
           break;
         case 'walk':
@@ -587,13 +582,30 @@ export class RigMotion {
         action === 'open';
       // Absolute hand orientations are transformed back through the IK chain.
       r.copy(arm.quaternion).multiply(forearm.quaternion).invert();
-      if (action === 'trip' || action === 'stand') palm.rotation.set(-0.157, 0, s * 2.971);
+      if (action === 'trip' || action === 'stand') palm.rotation.set(-0.045, 0, s * 2.971);
       else if (raised) palm.rotation.set(-2.781, -0.622, 0.642);
-      else if (peace) palm.rotation.set(0.33, -0.086, -2.891);
-      else if (idle && id === Kai && s < 0) palm.rotation.set(-2.797, 0.589, -0.265);
-      else if (resting) palm.rotation.set(-0.283, -0.119 * s, -s * 1.067);
-      else if (idle && id === Roy && s < 0) palm.rotation.set(-1.637, -0.249, 0.334);
-      else if (casual) palm.rotation.set(-0.113, -0.22, 0.813);
+      else if (peace) palm.rotation.set(0.248, -0.128, -3.067);
+      else if (idle && id === Kai && s < 0) palm.rotation.set(-2.73, 0.258, -0.22);
+      else if (resting) palm.rotation.set(-0.084, -2.809 * s, s * 1.049);
+      else if (idle && id === Roy && s < 0) {
+        palm.rotation.set(-1.476, -0.696, -0.604);
+        // Match the roll's axis to the solved palm, not the unbounded IK target.
+        const chart = bones[J.Chart];
+        chart.rotation.set(0, 0, -Math.PI / 2);
+        chart.quaternion.premultiply(palm.quaternion);
+        chart.position
+          .set(0, -0.049, 0.086)
+          .multiplyScalar(palm.scale.x)
+          .applyQuaternion(palm.quaternion)
+          .add(
+            a
+              .copy(palm.position)
+              .applyQuaternion(forearm.quaternion)
+              .add(forearm.position)
+              .applyQuaternion(arm.quaternion),
+          )
+          .add(arm.position);
+      } else if (casual) palm.rotation.set(-0.135, -0.177, 0.625);
       else if (action === 'ride') palm.rotation.set(-1.127, -0.221 * s, 0.08 * s);
       else if (action === 'clap') palm.rotation.set(-1.431, -1.483 * s, 0.013 * s);
       else {
@@ -601,10 +613,35 @@ export class RigMotion {
         r.identity();
       }
       palm.quaternion.premultiply(r);
+      const mapGrip = idle && id === Roy && s < 0;
+      const root = s < 0 ? J.RThumb : J.LThumb;
+      const metacarpal = bones[root],
+        tip = bones[root + 1];
+      // The thumb opposes the fingers on a fist and crosses the folded ring
+      // finger for Marine's V. When relaxed the thumb fans to the outside.
+      if (peace) {
+        a.set(-0.005 * s, -0.033, 0.05);
+        b.set(-0.049 * s, -0.018, 0.007);
+      } else if (resting || openHand) {
+        a.set(0.033 * s, -0.043, 0.026);
+        b.set((resting ? -0.009 : 0.019) * s, -0.042, 0.012);
+      } else if (mapGrip) {
+        a.set(0.017 * s, 0.016, 0.055);
+        b.set(-0.034 * s, -0.007, 0.048);
+      } else if (action === 'ride') {
+        a.set(0.021 * s, -0.027, 0.05);
+        b.set(-0.037 * s, -0.019, 0.028);
+      } else {
+        a.set(0.015 * s, -0.032, 0.05);
+        b.set(-0.048 * s, -0.02, 0.011);
+      }
+      d.copy(tip.position).normalize();
+      metacarpal.quaternion.setFromUnitVectors(d, a.normalize());
+      tip.quaternion.setFromUnitVectors(d, b.normalize()).premultiply(q.copy(metacarpal.quaternion).invert());
       for (let i = 0; i < 4; i++) {
         const { bone } = digit(s, i);
-        const loosen = peace && i < 2 ? 0.975 : openHand ? 0.9 : resting ? 0.347 : 0.023;
-        const spread = peace && i < 2 ? (i === 0 ? 0.386 : -0.379) : 0.063 * (i - 1.5) * s;
+        const loosen = peace && i < 2 ? 0.975 : openHand ? 0.9 : resting ? 0.81 : mapGrip ? 0.41 : 0.023;
+        const spread = peace && i < 2 ? (i === 0 ? -0.367 : 0.391) : 0.07 * (1.5 - i) * s;
         bones[bone].rotation.set(-1.135 * (1 - loosen), 0, spread * loosen);
         bones[bone + 1].rotation.x = -(1.713 + 0.016 * i) * (1 - loosen);
       }

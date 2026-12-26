@@ -95,7 +95,7 @@ for i, name in enumerate(names):
     meshes = [o for o in scene.objects if o.type == 'MESH']
     rigs = [o for o in scene.objects if o.type == 'ARMATURE']
     assert len(meshes) == 2 and len(rigs) == 1
-    assert len(rigs[0].data.bones) == 37
+    assert len(rigs[0].data.bones) == 41
     assert all(mesh.find_armature() == rigs[0] for mesh in meshes)
     face = next(mesh for mesh in meshes if mesh.data.shape_keys)
     face.name = name + '_Expression'

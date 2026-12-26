@@ -13,6 +13,7 @@ import {
   ivory,
   joints,
   legsAndArms,
+  thumb,
 } from './design';
 import { SIDES, ENAMEL, FABRIC, LEATHER, METAL, SKIN, Surface, TAU, blend, signed, stain } from './geometry';
 import type { Knot } from './geometry';
@@ -220,7 +221,7 @@ function hand(g: Surface, id: number, sign: number) {
   const palm = gloves ? brown : c.tone;
   g.loft(
     [
-      [-0.089, 0.043, 0.028, 0, -0.001, 0.81],
+      [-0.089, 0.043, 0.028, 0, -0.001, 0.88],
       [-0.078, 0.064, 0.041, 0, -0.002, 0.83],
       [-0.051, 0.069, 0.047],
       [-0.023, 0.068, 0.051],
@@ -253,8 +254,8 @@ function hand(g: Surface, id: number, sign: number) {
       g.loft(
         [
           [-h, r * 0.16, r * 0.16],
-          [-h + 0.003, r * 0.67, r * 0.67],
-          [-h + 0.011, r * 0.941, r * 0.947],
+          [-h + 0.003, r * 0.54, r * 0.54],
+          [-h + 0.011, r * 0.909, r * 0.907],
           [-h * 0.72, r, r],
           [-h * 0.58, r * 0.977, r],
           [-h * 0.488, r * 0.991, r],
@@ -280,21 +281,45 @@ function hand(g: Surface, id: number, sign: number) {
       );
     });
   }
-  // The thumb curls over the index finger. Half gloves expose its padded tip.
-  g.sweep(
-    [
-      [-sign * 0.042, -0.014, 0.011, 0.033, 0.031],
-      [-sign * 0.06, -0.029, 0.031, 0.031, 0.027],
-      [-sign * 0.061, -0.034, 0.055, 0.029, 0.027],
-      [-sign * 0.035, -0.042, 0.069, 0.026, 0.025],
-      [-sign * 0.016, -0.048, 0.068, 0.017, 0.018],
-      [-sign * 0.011, -0.048, 0.068, 0.001, 0.001],
-    ],
-    0.024,
-    (_, v) => (gloves && v < 0.59 ? c.leather : blend(c.tone, c.blush, 0.113 * v)),
-    10,
-    3,
-  );
+  // A padded thenar base stays seated in the palm as the two thumb
+  // segments oppose the fingers. The ends of Luna's half gloves stay open.
+  const { base, tip, bone } = thumb(sign);
+  g.along(base, tip, (l) => {
+    g.loft(
+      [
+        [-0.021, 0.012, 0.012],
+        [-0.009, 0.027, 0.026],
+        [0.005, 0.035, 0.032],
+        [0.023, 0.034, 0.033],
+        [0.041, 0.029, 0.028],
+        [l - 0.009, 0.0265, 0.026],
+        [l, 0.0275, 0.027],
+        [l + 0.01, 0.026, 0.025],
+        [l + 0.021, 0.025, 0.024],
+        [l + 0.034, 0.023, 0.022],
+        [l + 0.043, 0.018, 0.017],
+        [l + 0.05, 0.01, 0.01],
+        [l + 0.052, 0.002, 0.002],
+      ],
+      (_, v) => (gloves && v < 0.51 ? c.leather : blend(c.tone, c.blush, 0.14 * v)),
+      11,
+      [
+        parent,
+        [parent, bone, 0.23],
+        [parent, bone, 0.61],
+        bone,
+        bone,
+        [bone, bone + 1, 0.11],
+        [bone, bone + 1, 0.49],
+        [bone, bone + 1, 0.89],
+        bone + 1,
+        bone + 1,
+        bone + 1,
+        bone + 1,
+        bone + 1,
+      ],
+    );
+  });
 }
 
 function chart(g: Surface) {
@@ -430,8 +455,8 @@ export function limbs(g: Surface, id: number) {
       d = joints[handBone][1];
     g.loft(
       [
-        [0.517, 0.046, 0.046, s * 0.312, 0.055],
-        [0.552, 0.057, 0.057, s * 0.305, 0.046],
+        [0.534, 0.033, 0.033, s * 0.308, 0.05],
+        [0.552, 0.051, 0.049, s * 0.305, 0.046],
         [0.587, 0.061, 0.06, s * 0.297, 0.038],
         [0.645, 0.076 * span, 0.075 * span, s * 0.286, 0.024],
         [0.682, 0.081 * span, 0.082 * span, s * 0.28, 0.018],

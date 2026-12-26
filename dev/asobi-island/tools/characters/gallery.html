@@ -72,6 +72,7 @@
         time = 0.25,
         angle = 0,
         ids = [0, 1, 2, 3],
+        focusX = 0,
         y = 0.925,
         span = 2.05,
         tilt = 0,
@@ -102,8 +103,8 @@
         }
         const dist = span / (2 * Math.tan((camera.fov * Math.PI) / 360));
         camera.aspect = ar;
-        camera.position.set(0, y + dist * Math.sin(tilt * 0.017453), dist * Math.cos(tilt * 0.017453));
-        camera.lookAt(0, y, 0);
+        camera.position.set(focusX, y + dist * Math.sin(tilt * 0.017453), dist * Math.cos(tilt * 0.017453));
+        camera.lookAt(focusX, y, 0);
         camera.updateProjectionMatrix();
         renderer.render(scene, camera);
         return { load, tri: renderer.info.render.triangles, calls: renderer.info.render.calls };

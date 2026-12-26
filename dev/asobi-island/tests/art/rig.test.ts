@@ -40,7 +40,7 @@ for (const detail of [true, false])
           assert.equal(root.name, designs[id].name);
           assert.equal(body.skeleton, face.skeleton);
           assert.equal(bones.length, joints.length);
-          assert.equal(bones.length, 37);
+          assert.equal(bones.length, 41);
           const home = new Box3().setFromObject(root, true);
           assert.ok(home.max.y > 1.68 && home.max.y < 1.965);
           close(home.min.y, 0.0005, 0.001);

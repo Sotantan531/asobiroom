@@ -141,6 +141,10 @@ export enum J {
   LRingTip,
   LPinky,
   LPinkyTip,
+  RThumb,
+  RThumbTip,
+  LThumb,
+  LThumbTip,
 }
 export const legsAndArms = [
   { s: -1, thigh: J.RThigh, knee: J.RKnee, shoe: J.RBoot, upper: J.RArm, elbow: J.RElbow, hand: J.RHand },
@@ -170,7 +174,9 @@ for (const { s, thigh, knee, upper, elbow } of legsAndArms) {
 joints.push([J.Spine, [-0.268, 0.722, 0.304]]);
 export function digit(side: number, n: number) {
   const bone = (side < 0 ? J.RIndex : J.LIndex) + n * 2;
-  const x = side * (n - 1.5) * 0.033;
+  // The extended palm faces +Z, with the fingers pointing down. In this
+  // supinated pose each thumb is lateral, on the same side as its shoulder.
+  const x = side * (1.5 - n) * 0.033;
   const length = [0.089, 0.094, 0.082, 0.069][n];
   const y = -0.074 + 0.002 * (n - 1) ** 2;
   return { bone, x, y, length };
@@ -182,6 +188,18 @@ for (const { s, hand } of legsAndArms) {
     joints.push([hand, [x + finger.x, y + finger.y, z - 0.008]]);
     joints.push([finger.bone, [x + finger.x, y + finger.y - finger.length * 0.51, z - 0.008]]);
   }
+}
+
+export function thumb(side: number) {
+  const base: V = [side * 0.042, -0.015, 0.012];
+  const tip: V = [side * 0.077, -0.056, 0.037];
+  return { bone: side < 0 ? J.RThumb : J.LThumb, base, tip };
+}
+for (const { s, hand } of legsAndArms) {
+  const [x, y, z] = joints[hand][1];
+  const { base, tip, bone } = thumb(s);
+  joints.push([hand, [x + base[0], y + base[1], z + base[2]]]);
+  joints.push([bone, [x + tip[0], y + tip[1], z + tip[2]]]);
 }
 
 export function makeRig() {
