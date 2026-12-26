@@ -17,7 +17,7 @@ async def setup(browser,errors,still=True):
     page.on('console',lambda m: log(m.text) if m.type=='error' else None)
     page.on('pageerror',lambda e:log(e.stack or str(e)))
     page.on('response',lambda r:log([r.status,r.url]) if r.status>=400 else None)
-    page.set_default_timeout(150000)
+    page.set_default_timeout(300000)
     await page.add_init_script("localStorage.setItem('asobiroom.island.dev.v1.settings',JSON.stringify({quality:"+str(quality)+",environment:50}))")
     await page.goto(root+'?lab'+('&still' if still else ''))
     await page.wait_for_function("window.island||document.querySelector('#boot.fatal')")

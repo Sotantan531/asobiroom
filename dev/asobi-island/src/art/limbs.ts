@@ -14,21 +14,8 @@ import {
   joints,
   legsAndArms,
 } from './design';
-import {
-  SIDES,
-  ENAMEL,
-  FABRIC,
-  LEATHER,
-  METAL,
-  SKIN,
-  Surface,
-  TAU,
-  blend,
-  mix,
-  signed,
-  stain,
-} from './geometry';
-import type { Knot, V } from './geometry';
+import { SIDES, ENAMEL, FABRIC, LEATHER, METAL, SKIN, Surface, TAU, blend, signed, stain } from './geometry';
+import type { Knot } from './geometry';
 import { pocket } from './costume';
 
 function boot(g: Surface, id: number) {
@@ -105,7 +92,7 @@ function boot(g: Surface, id: number) {
       [0.217, 0.104, 0.092, 0, 0.185, 0.889],
       [0.221, 0.054, 0.061, 0, 0.181, 0.953],
     ],
-    (u, v) => stain(toe, 0.755 + 0.282 * v),
+    (_u, v) => stain(toe, 0.755 + 0.282 * v),
     22,
   );
   if (g.detail) {

@@ -127,11 +127,18 @@ export class Board {
     this.key = '';
     this.currentView = null;
   }
-  backdrop(mode: 'map' | 'title', time: number, dt: number, round = 1) {
+  backdrop(mode: 'map' | 'title' | 'photo', time: number, dt: number, round = 1) {
     const { camera } = this;
     this.useDice = false;
     this.crew.visible = false;
-    const view = this.island.view(0, mode, camera.aspect, time);
+    const view =
+      mode === 'photo'
+        ? {
+            eye: new Vector3(-15, 12, 182),
+            target: new Vector3(0, -5, -5),
+            fov: camera.aspect > 1 ? 31 : 59,
+          }
+        : this.island.view(0, mode, camera.aspect, time);
     this.moveCamera(view, this.key !== mode, dt);
     this.key = mode;
     this.island.update({

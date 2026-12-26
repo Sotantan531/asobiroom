@@ -1,0 +1,39 @@
+"""Run with Vite on 127.0.0.1:5132 to sample real Jungle scenes."""
+from playwright.sync_api import sync_playwright
+import argparse,time
+from pathlib import Path
+p=argparse.ArgumentParser()
+p.add_argument('samples',nargs='*',default=[str(i) for i in range(19,35)])
+p.add_argument('--query',default='q=0')
+p.add_argument('--size',default='1024x576')
+p.add_argument('--dir',default='test-results/jungle')
+p.add_argument('--audit',action='store_true')
+args=p.parse_args()
+out=Path(args.dir);out.mkdir(exist_ok=True,parents=True)
+w,h=map(int,args.size.split('x'))
+with sync_playwright() as pw:
+ browser=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox','--enable-unsafe-swiftshader'])
+ page=browser.new_page(viewport={'width':w,'height':h})
+ errors=[]
+ def emit(msg):
+  if msg.type in ['debug','log']:return
+  if msg.type=='error':errors.append(msg.text)
+  print(msg.text[:960],flush=True)
+ page.route_web_socket('**',lambda ws:None)
+ page.on('pageerror',lambda err:print(str(err),flush=True))
+ page.on('console',emit)
+ page.goto('http://127.0.0.1:5132/tools/jungle/?'+args.query)
+ page.wait_for_function('window.shot!=null',timeout=60000)
+ for name in args.samples:
+  parts=name.split('-');i=int(parts[0]);t=float(parts[1]) if len(parts)>1 else 3.5
+  if args.audit:
+   result=page.evaluate('id=>audit(id)',i)
+   print(name,result,flush=True)
+   assert not result['issues']
+  else:
+   result=page.evaluate('pair=>shot(...pair)',[i,t])
+   page.evaluate('document.fonts.ready')
+   page.screenshot(path=str(out/(name+'.jpg')),type='jpeg',quality=96,timeout=80000)
+   print(name,result,flush=True)
+ assert not errors
+ browser.close()

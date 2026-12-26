@@ -9,7 +9,7 @@ import { items } from '../src/game/items';
 import { seats, shuffle } from '../src/game/random';
 import { current, modes, standings, type Match, type Mode } from '../src/game/state';
 import { neutral, rules, TrialRun } from '../src/game/trials';
-import { createFeature } from '../src/mini/feature/sim';
+import { simulate } from '../src/mini/factory';
 import { chooseGame, gameInfo, games } from '../src/mini/catalog';
 
 function setup(mode: Mode = 'adventure', seed = 9001) {
@@ -38,7 +38,7 @@ function allCPU(s: Match) {
     assert.ok(run.done);
     assert.ok(apply(s, { kind: 'resolved', results: run.results }));
   } else if (st.type === 'play') {
-    const sim = createFeature(s.challenge.id, s.challenge.seed, s.challenge.players);
+    const sim = simulate(s.challenge.id, s.challenge.seed, s.challenge.players);
     for (let j = 0; !sim.done && j < 4800; j++) sim.tick([null, null, null, null], s.config.level);
     assert.ok(sim.done);
     assert.ok(apply(s, { kind: 'played', result: { order: sim.order, scores: sim.scores } }));

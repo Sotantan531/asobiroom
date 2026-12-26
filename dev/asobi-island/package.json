@@ -13,7 +13,9 @@
     "build:dev": "vite build --mode preview --outDir dist-dev",
     "test": "tsx --test tests/*.test.ts tests/*/*.test.ts",
     "balance": "tsx tools/balance.ts",
-    "dice": "tsx tools/bake-dice.ts"
+    "dice": "tsx tools/bake-dice.ts",
+    "service": "tsc -p server && node ops/build-service.mjs",
+    "preview:check": "npm run check && npm run build:dev && npm run service && npm test"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "0.19.3",
@@ -22,9 +24,11 @@
     "three": "0.181.2"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "5.20261223.1",
     "@types/node": "^24.0.0",
     "@types/three": "0.181.0",
     "esbuild": "^0.27.4",
+    "miniflare": "5.20261217.1",
     "prettier": "^3.6.0",
     "tsx": "^4.21.0",
     "typescript": "5.9.3",

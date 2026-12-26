@@ -11,7 +11,7 @@ import {
 } from '../game/state';
 import { areas, zone, tiles } from '../game/board';
 import { reward, metalName } from '../game/dice';
-import { gameInfo, available, featureIds, games } from '../mini/catalog';
+import { gameInfo, available } from '../mini/catalog';
 import { loadLocal, recordFor } from '../storage';
 import { labels } from '../input';
 import { logo } from './logo';
@@ -56,7 +56,7 @@ export function home(play: boolean) {
         action('modes', '大会モード', 'crown', 'blue') +
         '</div>' +
         '<div>' +
-        action('online', 'オンライン対戦', 'network', 'berry small') +
+        action('online', 'オンライン対戦（準備中）', 'network', 'berry small', true) +
         resume +
         '</div></div>'
       : '<div class="startOptions">' +
@@ -224,7 +224,7 @@ export function library(config: Config, area: number, page: number) {
           '<b>' +
           esc(g.title) +
           '</b>' +
-          (best ? '<small>' + icon('star') + ' ' + best.score + '</small>' : '') +
+          (best ? '<small>' + icon('star') + ' ' + best.score + g.unit + '</small>' : '') +
           '</button>'
         );
       })
@@ -352,7 +352,9 @@ export function podiumScreen(s: Match, online: boolean) {
           '</div>' +
           '<b>' +
           Math.round(st.scores[id]) +
-          '<small> 点</small></b>' +
+          '<small> ' +
+          gameInfo(c.id).unit +
+          '</small></b>' +
           (adv ? coin('+' + st.gains[id]) : '<span>＋' + st.gains[id] + ' pt</span>') +
           (adv && !c.duel
             ? '<div class="rewardLine">' +

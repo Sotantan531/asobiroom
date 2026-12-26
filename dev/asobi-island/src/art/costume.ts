@@ -13,22 +13,8 @@ import {
   goldEdge,
   ivory,
 } from './design';
-import {
-  ENAMEL,
-  FABRIC,
-  LEATHER,
-  MATTE,
-  METAL,
-  SIDES,
-  SKIN,
-  Surface,
-  TAU,
-  blend,
-  mix,
-  smooth,
-  stain,
-} from './geometry';
-import type { Knot, Paint, RGB, V } from './geometry';
+import { FABRIC, LEATHER, METAL, SIDES, SKIN, Surface, TAU, blend, mix, smooth, stain } from './geometry';
+import type { Knot, V } from './geometry';
 
 /** Lobed, faceted, gilt compass rose common to the clothing, backpacks and belt tabs. */
 export function compass(g: Surface, r = 0.065) {

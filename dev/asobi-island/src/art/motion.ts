@@ -4,7 +4,7 @@ import type { Motion } from '../contracts';
 import { expressions } from './face';
 import type { Expression } from './face';
 import { J, Kai, Marine, Roy, Luna, digit, joints, legsAndArms } from './design';
-import { TAU, clamp, mix, smooth, sq } from './geometry';
+import { TAU, clamp, mix, smooth } from './geometry';
 import type { V } from './geometry';
 
 const origin = new Vector3(...joints[J.Pelvis][1]);
@@ -17,7 +17,6 @@ const a = new Vector3(),
   d = new Vector3();
 const target = new Vector3(),
   pole = new Vector3();
-const travel = new Vector3();
 const reach = (x: number, y: number, z: number) => target.set(x, y, z);
 const pulse = (t: number, peak: number, end: number) =>
   t < peak ? smooth(t / peak) : 1 - smooth((t - peak) / (end - peak));

@@ -18,7 +18,9 @@ const pedestal = [
   [0.992, 0.61],
   [0, 0.61],
 ].map(([x, y]) => new T.Vector2(x, y));
+import { Sandbar } from './sandbar';
 export class Studio {
+  sandbar: Sandbar;
   private scene: T.Scene;
   private cam = new T.OrthographicCamera(-5, 5, 5, -5, 0.1, 50);
   private lights: T.DirectionalLight;
@@ -33,6 +35,7 @@ export class Studio {
   constructor(private host: Host) {
     const scene = (this.scene = host.scene());
     scene.background = null;
+    this.sandbar = new Sandbar(host);
     this.world = new T.Group();
     scene.add(this.world);
     scene.environmentIntensity = 0.45;
@@ -72,6 +75,7 @@ export class Studio {
     const { cam, host, world } = this;
     const ratio = host.camera.aspect,
       portrait = ratio < 1;
+    const ground = this.sandbar.set(time, kind, portrait);
     cam.left = -5 * ratio;
     cam.right = 5 * ratio;
     cam.top = 5;
@@ -117,16 +121,23 @@ export class Studio {
           break;
         }
         case 'crew': {
+          yaw = -0.146 * (i - 1.5);
+          motion = (['happy', 'idle', 'idle', 'happy'] as const)[i];
           if (portrait) {
             x = (i % 2 ? 1 : -1) * 2.17 * ratio;
             high = Math.min(2.56, 3.95 * ratio);
             y = i < 2 ? 0.74 : -2.46;
           }
+          if (portrait) {
+            z = (ground - y) / 0.312;
+            y += z * 0.09;
+          }
           if (focused) {
             high *= 1.084;
-            motion = 'win';
+            motion = (['win', 'cheer', 'happy', 'win'] as const)[i];
             yaw = 0.24 * Math.sin(time * 0.81);
-            z = 0.35;
+            z += 0.18;
+            y += 0.016;
           }
           break;
         }
@@ -163,16 +174,19 @@ export class Studio {
       root.scale.setScalar(high / 1.817);
       root.rotation.set(0, yaw, 0);
       hero.pose(motion, phase);
-      if (kind !== 'title') {
+      if (kind !== 'title' || portrait) {
         shade.visible = true;
-        shade.position.set(x, y + 0.014, z);
+        shade.rotation.x = -Math.PI / 2 + (kind === 'podium' ? 0 : 0.219);
+        shade.position.set(x, y + 0.025, z);
         shade.scale.set(high * 1.08, high * 0.84, 1);
       }
     }
     this.host.renderer.clearDepth();
+    this.sandbar.paint(cam);
     this.host.paint(this.scene, cam);
   }
   dispose() {
+    this.sandbar.dispose();
     this.floor.dispose();
     this.shadowMat.dispose();
     this.podiumGeo.dispose();

@@ -696,7 +696,7 @@ export class App {
         session?.setPractice(k === 'practice');
         break;
       case 'online':
-        this.toast('オンライン対戦は認証付きDEV版から参加できます。');
+        this.toast('オンライン対戦は現在準備中です。');
         break;
     }
   }
@@ -940,8 +940,11 @@ export class App {
         if (st.type === 'finish') studio.paint('results', time, [s.players[s.winner].hero], -1, elapsed);
       }
     } else {
-      board.backdrop('title', this.prefs.motion ? time : 0, dt);
-      board.paint();
+      if (this.page === 'choose') studio.sandbar.photo(board, this.prefs.motion ? time : 0, dt);
+      else {
+        board.backdrop('title', this.prefs.motion ? time : 0, dt);
+        board.paint();
+      }
       if (pages(this.page)) studio.paint('title', time);
       if (this.page === 'choose') studio.paint('crew', time, seats, this.selected);
     }

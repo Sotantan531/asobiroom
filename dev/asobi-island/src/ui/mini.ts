@@ -97,7 +97,11 @@ export function miniLive(el: HTMLElement, ctl: HTMLElement, sim: MiniSim, s: Mat
     put(el, '.miniHint', info.hint ?? '');
   }
   if (!featureIds.includes(s.challenge.id))
-    put(el, '.miniInfo span', info.label ?? id + 1 + 'P　' + Math.round(sim.scores[id]) + '点');
+    put(
+      el,
+      '.miniInfo span',
+      info.label ?? id + 1 + 'P　' + Math.round(sim.scores[id]) + gameInfo(s.challenge.id).unit,
+    );
 }
 export function brief(s: Match, local: number[], online: boolean) {
   const c = s.challenge;
@@ -127,7 +131,7 @@ export function brief(s: Match, local: number[], online: boolean) {
     pause() +
     '</div>' +
     '<div class="demoBadge ink">お手本 ' +
-    (best ? '　ベスト ' + best.score + '点' : '') +
+    (best ? '　ベスト ' + best.score + g.unit : '') +
     '</div>' +
     '<div class="rulesCard wood">' +
     '<div class="rulesMeta"><span>No. ' +

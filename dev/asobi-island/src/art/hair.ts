@@ -1,21 +1,6 @@
-import {
-  ENAMEL,
-  FABRIC,
-  GLASS,
-  HAIR,
-  MATTE,
-  METAL,
-  SIDES,
-  Surface,
-  TAU,
-  blend,
-  clamp,
-  mix,
-  smooth,
-  stain,
-} from './geometry';
+import { ENAMEL, FABRIC, GLASS, HAIR, SIDES, Surface, TAU, blend, clamp, mix, smooth, stain } from './geometry';
 import type { Knot, Paint, V } from './geometry';
-import { J, Kai, Luna, Marine, Roy, designs, gold, goldEdge, ivory } from './design';
+import { J, Kai, Luna, Marine, Roy, designs, ivory } from './design';
 
 /** Each lock has a principal flow, a tapered oval section and fine parallel highlights.
  * The cross sections are chosen independently, so curls keep volume near their ends. */
@@ -776,7 +761,7 @@ function scarf(s: Surface) {
             0.024 + 0.027 * Math.cos(cols * 4.2) * Math.sin(v * Math.PI) - 0.011 * v,
           ];
         };
-        const pattern: Paint = (u, v) => blend(0xf39708, 0xffcd19, 0.27 + 0.58 * Math.sin(v * Math.PI));
+        const pattern: Paint = (_u, v) => blend(0xf39708, 0xffcd19, 0.27 + 0.58 * Math.sin(v * Math.PI));
         s.patch(14, 15, seam, pattern, false);
         // Tiny embroidered diamonds follow the folds, with a golden diamond in the centre.
         for (const [u, v] of [

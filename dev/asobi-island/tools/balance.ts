@@ -4,7 +4,7 @@ import { decide } from '../src/game/cpu';
 import { standings, type Action } from '../src/game/state';
 import { holdTime } from '../src/game/timing';
 import { TrialRun } from '../src/game/trials';
-import { createFeature } from '../src/mini/feature/sim';
+import { simulate } from '../src/mini/factory';
 import { available } from '../src/mini/catalog';
 import { seats } from '../src/game/random';
 import { writeFileSync } from 'node:fs';
@@ -86,7 +86,7 @@ for (let k = 0; k < n; k++) {
     if (st.type === 'play') {
       const { id, seed, duel } = s.challenge;
       gameCount[id] = (gameCount[id] || 0) + 1;
-      const game = createFeature(id, seed, s.challenge.players);
+      const game = simulate(id, seed, s.challenge.players);
       let ticks = 0;
       while (!game.done && ticks++ < 6000) game.tick(input, level);
       if (!game.done) throw Error('simulation did not settle ' + id);

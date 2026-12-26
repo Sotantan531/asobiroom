@@ -1,5 +1,5 @@
 import { zone } from '../game/board';
-import { integer, pick, sample, type Stream } from '../game/random';
+import { integer, pick, type Stream } from '../game/random';
 export type Genre = 'race' | 'precision' | 'move' | 'dodge' | 'memory' | 'battle' | 'luck' | 'puzzle';
 export type GameSpec = {
   id: number;
@@ -129,7 +129,7 @@ const rows: Row[] = [
     '海辺の水切り選手権',
     'precision',
     '角度と強さと回転を決め、石を何回も跳ねさせよう！',
-    '浅い角度、強い投球、素早い回転を目指そう。',
+    '左右で浅い角度に決めたら、回転を連打し、強さを決めよう！',
     'horizontal',
     '決める',
     '回転',
@@ -138,19 +138,21 @@ const rows: Row[] = [
     '大漁！一本釣り',
     'precision',
     '引きに合わせて糸を巻き、大物を釣ろう！',
-    '糸が赤くなったらゆるめる。切れると魚が逃げるよ。',
+    '糸が赤くなったらゆるめよう。ずっとゆるめると逃げるよ。',
     'none',
     '巻く',
     'ゆるめる',
+    'g',
   ],
   [
     '欲張り海賊の宝箱',
     'luck',
     '誰ともかぶらない宝箱のコインを手に入れよう！',
-    '人気の金箱を狙うか、手堅い小箱から選ぶか。',
+    '人気の金箱を狙うか、手堅い小箱から選ぶか。2人戦では相手の箱も予想しよう。',
     'horizontal',
     '決定',
     '',
+    '枚',
   ],
   [
     '砂浜トレジャーハント',
@@ -165,7 +167,7 @@ const rows: Row[] = [
     'トロピカルサーフレース',
     'race',
     '左右で波に乗り、空中トリックで加速しよう！',
-    '波を越える時にジャンプ。着水前に板を戻して。',
+    '星の位置で踏み切り、トリックを長押し。着水前に離そう！',
     'horizontal',
     'ジャンプ',
     'トリック',
@@ -373,7 +375,7 @@ const rows: Row[] = [
     'ゴールドラッシュ',
     'precision',
     '光る鉱石を狙って、つるはしで掘り出そう！',
-    '左右で狙いを変え、中央で振り下ろすと大当たり！',
+    '左右で鉱石を選び、針が中央で掘ろう。光る鉱石は得点2倍！',
     'horizontal',
     '掘る',
     '',
@@ -425,7 +427,7 @@ const rows: Row[] = [
   ],
   [
     '鉱山エレベーター危機一髪',
-    'luck',
+    'puzzle',
     'ロープを切って、落下を避けよう！',
     '上の金の錠前からロープをたどろう。左右で選んで切るよ！',
     'horizontal',
@@ -484,7 +486,9 @@ export const games: GameSpec[] = rows.map(([title, genre, aim, tip, pad, primary
 }));
 export const gameInfo = (id: number) => games[id - 1];
 export const featureIds = [9, 18, 36];
-export const available: number[] = [...featureIds]; // Add only after the simulation & view checks.
+export const available: number[] = games
+  .filter((g) => g.id <= 34 || featureIds.includes(g.id))
+  .map((g) => g.id); // Add only after the simulation & view checks.
 export const odds = [
   [70, 20, 10],
   [20, 60, 20],
