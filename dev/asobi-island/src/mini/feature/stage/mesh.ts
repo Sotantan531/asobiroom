@@ -36,15 +36,31 @@ function rgb(n: number) {
 }
 
 export function stageMaterial(quality: number) {
-  const map = new T.TextureLoader().load(new URL('./surface.webp', import.meta.url).href);
+  // Keep the UVs and vertex colours active on the very first frame, including
+  // slower connections. An empty Three texture samples as black.
+  const map = new T.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
   map.colorSpace = T.SRGBColorSpace;
-  map.anisotropy = quality > 1 ? 4 : 2;
+  map.needsUpdate = true;
   const mat = new T.MeshStandardMaterial({
     vertexColors: true,
     roughness: 0.82,
     metalness: 0,
     map,
     side: T.DoubleSide,
+  });
+  let disposed = false;
+  mat.addEventListener('dispose', () => {
+    disposed = true;
+  });
+  new T.TextureLoader().load(new URL('./surface.webp', import.meta.url).href, (atlas) => {
+    if (disposed) {
+      atlas.dispose();
+      return;
+    }
+    atlas.colorSpace = T.SRGBColorSpace;
+    atlas.anisotropy = quality > 1 ? 4 : 2;
+    mat.map = atlas;
+    map.dispose();
   });
   // The atlas assigns a physical response to each surface in the batch. Tile 8
   // is polished bronze/steel, 14 is self-lit, 1 and 2 are sealed deck planks.

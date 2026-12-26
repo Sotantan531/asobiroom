@@ -32,7 +32,8 @@ with sync_playwright() as pw:
  def setfield(name,v):
     p.eval_on_selector('#lab-'+name,'(e,x)=>{e.value=String(x);e.dispatchEvent(new Event("change",{bubbles:true}))}',v)
  boards=os.getenv('ONLY_BOARD')
- if not boards:
+ games=os.getenv('ONLY_GAMES')
+ if not boards and not games:
   setfield('tile',44);setfield('hero',2);setfield('money',33);setfield('level',3);setfield('item',1);setfield('hour',2)
   click('jump')
   assert p.evaluate('island.session.s.players[0].coins===33&&island.session.s.players[0].hero===2&&island.session.s.players[0].bag[0]===0&&island.session.s.round===7&&island.session.s.config.level===3')
@@ -56,7 +57,7 @@ with sync_playwright() as pw:
   click('end')
   assert p.evaluate('!island.devMode&&!localStorage.getItem("asobiroom.island.dev.v1.resume")')
  p.evaluate('document.querySelector("#lab").hidden=true')
- if not boards:print('DEV desk pass',flush=True)
+ if not boards and not games:print('DEV desk pass',flush=True)
  p.evaluate("""async()=>{
  const {createMatch}=await import('/src/game/engine.ts');
  window.poseBoard=(n,phase)=>{
@@ -80,16 +81,22 @@ with sync_playwright() as pw:
    s.challenge.seed=4;s.stage={type:'play'};
    island.launch(s,undefined,true);
    while(island.loading)await new Promise(r=>setTimeout(r,50));
+   if([9,18,36].includes(id)){
+    const m=island.stage.view.material;
+    for(let i=0;m.map.isDataTexture&&i<180;i++)await new Promise(r=>setTimeout(r,50));
+    if(!m.map.image.width||m.map.isDataTexture)throw new Error('Stage material failed to load');
+   }
    island.session.poll=()=>[null,null,null,null];
    island.advance(t+3.242);island.render(0);
  };
  }""")
  for n,kind in [(7,'turn'),(44,'turn'),(61,'turn'),(7,'map'),(80,'treasure')]:
+    if games:continue
     if boards and (kind!='turn' or (boards!='all' and str(n) not in boards.split(','))):continue
     p.evaluate('([n,k])=>poseBoard(n,k)',[n,kind])
     screen('board-'+(str(n) if kind=='turn' else kind))
  for n,t in [(9,4.55),(18,3.2),(36,3.17),(51,3.93),(60,1.27),(65,2.72),(70,2.8)]:
-    if boards:continue
+    if boards or (games and str(n) not in games.split(",")):continue
     p.evaluate('([n,t])=>poseGame(n,t)',[n,t])
     screen('game-'+str(n))
  assert not errors,errors
