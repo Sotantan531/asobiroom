@@ -4,8 +4,11 @@
 - [x] 現行実装・共有時計と音量・認証配下の配信経路を調査。旧単独Worker・他作品・D1・本番には変更を加えない。
 - [x] 20ターンの抽選をengineに分離。選択とタイミングは確定前だけに反映し、確定データを保存してから演出へ渡す。
 - [x] 筐体、人物、モード、連動演出、40歳の回想と結果、記録、音響を統合。通常起動と検証用の入口を分離する。
-- [x] 実ブラウザ操作・再現・端末幅・長時間自動進行と10万回検証、測定と分布調整。記録は forty-qa を参照。
-- [ ] Gitと共有DEV反映、配信差分、認証、ロールバック先と残項目を記録する。
+- [x] 実ブラウザ操作・再現・端末幅・短縮30周と10万回検証、測定と分布調整。記録は forty-qa を参照。
+- [x] ゲーム本体を dev/life-forty の 1f0a932 に保存し、共有DEV版195に反映。配信差分、認証設定、復旧先、残項目は[検証一覧](forty-qa/checklist.md)と[実測記録](forty-qa/measurement.md)を参照。
+- [ ] 共有DEVでのログイン後のプレイと管理画面集計、iPhoneとAndroid実機、実時間の連続プレイ、端末の共有シートを確認する。公開の許可は未取得。
+
+[共有DEV](https://asobiroom-dev.aza106302.workers.dev/dev/refresh/labs/life-jackpot/) ・ [演出スタジオ](https://asobiroom-dev.aza106302.workers.dev/dev/refresh/labs/life-jackpot/?effects=1) ・ [クラシック版](https://asobiroom-dev.aza106302.workers.dev/dev/refresh/labs/life-jackpot/classic.html) はいずれも既存の認証が必要。
 
 ローカル確認はリポジトリ直下で node ops/dev-games/serve.mjs。ブラウザで http://127.0.0.1:4177/ を開く。
 
@@ -26,3 +29,4 @@
 - `node test-forty-save.mjs` はタブ間の競合、入力間隔のみを短縮した30周、保存、図鑑再生を検査。 `node test-forty-devices.mjs` は端末寸法別の操作可能領域と、回転中の6秒間を測定。
 - `node test-forty-lab.mjs --sweep` は各演出を8倍速で呼び出す。音の試聴や通常版の記録が変化しないことも検査する。
 - `node test-forty-reels.mjs`、`node test-forty-audio.mjs`、`node test-forty-share.mjs` で個別機能を検査し、`node test-story.mjs` で旧版の進行を検査する。
+- `node test-forty-highlights.mjs /tmp/forty-film` で冒頭2回と39歳からの再開、40歳の回想・発表を収録する。運命再編の指定収録は `test-forty-audio-rewrite.mjs` を参照。

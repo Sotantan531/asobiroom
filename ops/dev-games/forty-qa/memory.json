@@ -1,0 +1,1 @@
+{"samples":[{"life":1,"heap":4776984,"nodes":196},{"life":10,"heap":5378108,"nodes":196},{"life":20,"heap":5563356,"nodes":196},{"life":25,"heap":5609872,"nodes":196},{"life":30,"heap":5653772,"nodes":196}],"report":{"runs":20,"count":30,"effects":22,"bytes":294297},"issues":[]}

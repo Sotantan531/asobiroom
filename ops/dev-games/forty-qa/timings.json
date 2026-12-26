@@ -1,0 +1,38 @@
+[
+  {
+    "seed": 1317,
+    "skip": false,
+    "fast": false,
+    "manual": false,
+    "elapsed": 247.177,
+    "job": "宇宙飛行士",
+    "rank": "S",
+    "score": 812,
+    "draws": 20,
+    "faults": []
+  },
+  {
+    "seed": 1317,
+    "skip": false,
+    "fast": true,
+    "manual": true,
+    "elapsed": 92.285,
+    "job": "宇宙飛行士",
+    "rank": "S",
+    "score": 812,
+    "draws": 20,
+    "faults": []
+  },
+  {
+    "seed": 1317,
+    "skip": true,
+    "fast": true,
+    "manual": false,
+    "elapsed": 8.782,
+    "job": "宇宙飛行士",
+    "rank": "S",
+    "score": 812,
+    "draws": 20,
+    "faults": []
+  }
+]

@@ -1,0 +1,22 @@
+{
+  "active": "92cdae29-7146-4634-b8b5-982f04475a43",
+  "number": 195,
+  "percentage": 100,
+  "revision": "1f0a9323a8b099f52e18c5fb30c4cd1cf062baf0",
+  "matchedEntireWorker": true,
+  "files": 47,
+  "keys": 577,
+  "matchedAllGameFiles": true,
+  "hash": "6058d83b3039b912ec8b005a75cb2a1b2ce5603d74dbcae5d08a4aaeb24b55cc",
+  "noindex": true,
+  "catalog": true,
+  "devTestIsolation": true,
+  "revisionHeader": true,
+  "bindings": 9,
+  "old": true,
+  "deployment": "13d10c4c-40e0-4793-b7b5-ce1b2a2c72c5",
+  "previousVersion": "e28a2b39-d96c-4bcf-a8ec-ed4053afd94a",
+  "priorModuleHash": "23aea34b67b374dcf711a80be48200e655d58f0b60ecc4c3539d1d5056b04939",
+  "deployedModuleHash": "0236ee7d79d003c488be48721c2b2ce135fd866b5d3a4ff7018471e016d00476",
+  "authenticatedBrowserCheck": "NOT VERIFIED"
+}
