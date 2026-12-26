@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:">
+<title>冒険者のアルバム | ASOBI ISLAND</title>
+<style>
+@font-face{font-family:Rounded;font-weight:900;src:url("@@ROUNDED@@") format('woff2')}
+@font-face{font-family:Latin;font-weight:900;src:url("@@LATIN@@") format('woff2')}
+*{box-sizing:border-box}
+html{height:100%;color-scheme:dark;--blue:#082a42;--ink:#082235;--gold:#ffdc56;--ice:#7fffe8;--line:#40718a}
+body{background:var(--ink);color:#fffdf1;font:900 16px/1.45 Latin,Rounded,"Hiragino Maru Gothic ProN","Noto Sans CJK JP",sans-serif;margin:0;display:grid;grid-template-rows:auto 1fr;min-height:100%;height:100dvh}
+button,select{font:inherit;color:inherit;border:1px solid var(--line);border-radius:20px;cursor:pointer;padding:.46em .85em;background:#12445e;touch-action:manipulation;line-height:1.45;letter-spacing:.01em}
+button,input,select{margin:0;min-width:0;-webkit-tap-highlight-color:transparent}
+button,select,header,nav span{white-space:nowrap}
+button:hover,select:hover{border-color:#8cfff0;background-color:#1d6077}
+button:active{transform:translateY(1px)}
+button[aria-pressed=true],button.main{background:linear-gradient(180deg,#ffe586,#ffc92a);color:var(--ink);box-shadow:0 3px 0 #af6d0a;border-color:#fff2b0}
+:focus-visible{outline:3px solid white;outline-offset:3px}
+[hidden]{display:none!important}
+header{display:flex;align-items:center;gap:20px;background:linear-gradient(17deg,#04415d,#09716d);padding:13px clamp(14px,3vw,48px);border-bottom:1px solid #59b9be;}
+h1{font:900 clamp(20px,2.1vw,30px)/1.2 Latin,sans-serif;letter-spacing:-.04em;color:var(--gold);text-shadow:0 2px #965323,0 4px #122e3b;margin:0}
+header span{font-size:clamp(14px,1.4vw,20px)}
+header small{margin-left:auto;color:#aef9ef;font-size:14px}
+main{min-height:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(310px,29%,384px)}
+section{position:relative;isolation:isolate;overflow:hidden;background:#92ddef url("@@COVE@@") center/100% 100% no-repeat;min-height:260px}
+canvas{position:absolute;inset:0;display:block;width:100%;height:100%;cursor:grab;touch-action:none;outline-offset:-4px!important}
+canvas:active{cursor:grabbing}
+section output,section button,section p{background:#08273dec;border:1px solid #edfaff80;box-shadow:0 2px 5px #10335345}
+section p{margin:15px;padding:10px 18px;border-radius:100px;position:relative}
+output{display:block;position:absolute;top:15px;left:15px;pointer-events:none;color:white;padding:6px 15px;border-radius:30px;font-size:15px}
+nav{position:absolute;bottom:15px;left:15px;display:flex;align-items:center;gap:7px}
+nav button{border-radius:50%;width:42px;height:42px;padding:0;display:grid;place-items:center}
+svg{width:22px;height:22px;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;fill:none;stroke-linejoin:round}
+#reset{width:auto;padding:0 15px;border-radius:24px;font-size:14px}
+#focus{position:absolute;right:15px;bottom:15px;padding:0 15px;height:42px;border-radius:24px;font-size:14px}
+aside{display:flex;flex-direction:column;justify-content:safe center;padding:clamp(16px,2vw,28px);gap:clamp(12px,3vh,32px);background:linear-gradient(#0b3650,#081f34);overflow-y:auto;scrollbar-width:thin}
+h2{font:inherit;margin:0 0 10px;color:var(--ice);font-size:14px}
+h2 small{color:#a7cddc;margin-left:8px;font-size:.88em}
+#cast{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#cast button{display:flex;align-items:center;justify-content:flex-start;gap:8px;padding:4px 8px 4px 4px;border-radius:100px;font-size:clamp(14px,1.24vw,18px);line-height:1}
+#cast img{width:45%;max-width:54px;aspect-ratio:1;border-radius:100%;display:block;background:var(--accent);border:2px solid #fff7db;box-shadow:0 1px 3px #02182f55}
+#views{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#views button{padding:.47em 0}
+#moves{width:100%;height:44px;margin:0;display:block}
+#playback{display:flex;align-items:center;gap:12px;margin-top:17px}
+#playback button{border-radius:50%;width:44px;height:44px;flex:none;display:grid;place-items:center;padding:0}
+#phase{flex:1;accent-color:#65eedf;height:27px}
+#speed{padding:.43em .48em;font-size:14px}
+footer{border-top:1px solid #345774;color:#c2e2e9;padding-top:14px;font-size:13px;line-height:1.7}
+footer b{color:#fff}
+@media(max-width:735px) and (orientation:portrait),(max-width:560px){
+  header{gap:14px;padding:12px 14px}
+  header small,footer,h2:not(#label),#label small{display:none}
+  main{grid-template-columns:1fr;grid-template-rows:minmax(258px,1fr) auto}
+  section{background-size:auto 100%}
+  aside{gap:11px;padding:12px 14px max(14px,env(safe-area-inset-bottom));overflow:visible}
+  #cast{grid-template-columns:repeat(4,1fr);gap:6px}
+  #cast button{gap:3px;padding:4px 6px 4px 3px;font-size:clamp(12px,3.4vw,16px)}
+  #cast img{width:43%}
+  #views button{padding:.32em 0;font-size:15px}
+  #moves{height:37px;font-size:15px}
+  #playback{margin-top:10px}
+  #playback button,nav button,#focus{height:37px}
+  #playback button,nav button{width:37px}
+  nav{left:10px;bottom:10px;gap:5px}
+  #focus{right:10px;bottom:10px}
+  #focus,#reset{font-size:13px;padding:0 11px}
+  output{font-size:13px;top:10px;left:10px}
+  #label{display:flex;align-items:center;gap:8px;margin:0 0 6px 2px;font-size:12px}
+}
+@media(max-height:580px) and (min-width:561px) and (orientation:landscape){
+  header{padding:7px 12px}
+  header span{font-size:13px}
+  main{grid-template-columns:1fr 270px}
+  aside{gap:10px;padding:10px}
+  h2,footer{display:none}
+  #cast{gap:6px}
+  #cast img{max-width:36px}
+  #views button{font-size:14px}
+  #playback{margin-top:8px}
+  #playback button{width:37px;height:37px}
+  nav{bottom:9px;left:9px}
+  nav button{width:36px;height:36px}
+  #focus{height:36px;bottom:9px;right:9px}
+}
+</style>
+<body>
+<header><h1>ASOBI ISLAND</h1><span>冒険者のアルバム</span><small>4人の冒険者　28の動き</small></header>
+<main>
+<section aria-label="3Dモデル">
+  <canvas id="stage" tabindex="0" aria-label="ドラッグまたは矢印キーで回転。ホイールとプラス・マイナスで拡大縮小"></canvas>
+  <p id="note" role="status">冒険者を準備中…</p>
+  <output aria-live="polite" hidden></output>
+  <nav aria-label="カメラ">
+    <button id="minus" aria-label="縮小"><svg viewBox="0 0 24 24"><path d="M5 12H19"/></svg></button>
+    <button id="plus" aria-label="拡大"><svg viewBox="0 0 24 24"><path d="M5 12H19 M12 5V19"/></svg></button>
+    <button id="reset">正面に戻す</button>
+  </nav>
+  <button id="focus" hidden aria-pressed="false">手だけ表示</button>
+</section>
+<aside>
+<div>
+  <h2>冒険者を選ぶ</h2>
+  <div id="cast" role="group" aria-label="冒険者">@@CAST@@</div>
+</div>
+<div>
+  <h2>見る場所<small>左右は本人から見た向き</small></h2>
+  <div id="views" role="group" aria-label="見る場所"><button>全身</button><button>表情</button><button>右手</button><button>左手</button></div>
+</div>
+<div>
+  <h2 id="label"><label for="moves">動き</label><small>全28種類</small></h2>
+  <select id="moves"></select>
+  <div id="playback">
+    <button class="main" id="play" aria-label="再生"><svg viewBox="0 0 24 24"><path d="M7 5L19 12 7 19Z" fill="currentColor"/></svg></button>
+    <input type="range" id="phase" min="0" max="1000" value="50" aria-label="動きの位置">
+    <select aria-label="再生速度" id="speed"><option value="1">1倍</option><option value="0.5">0.5倍</option><option value="0.25">0.25倍</option></select>
+  </div>
+</div>
+<footer><b>ドラッグで回転　ピンチで拡大</b><br>バーを動かすと好きな瞬間で止められます。</footer>
+</aside>
+</main>
+<script>@@APP@@</script>
+</body>
+</html>

@@ -75,3 +75,15 @@ blender --background --factory-startup -t 2 --python-exit-code 1 \
 Blender 4.3.2 と Node.js で確認した。各自の GLB、編集用 .blend、`--render` 指定時の透過 PNG ができる。`--only 0` でカイだけを生成できる。GLB だけなら `node --import tsx tools/characters/export.ts /tmp/island-heroes` でよい。Blender 側でアーマチュア、スキニング、シェイプキー、名前付きアクション、接地位置を再検査する。
 
 ゲームはライブ IK を使い、書き出したアニメーションは約 30 Hz のキーフレーム。Blender ではゲーム固有のシェーダーを頂点色と材質ごとの PBR に置き換えるため、髪の光沢、布目、陰影は WebGL と異なる。Blender で手直しした形状を TypeScript に逆変換する機能はない。クラウドでの画像検証は実機のフレームレート測定には使えない。接地テストは代表時刻の平面を対象とし、装備のすべての重なりを保証するものではない。
+
+## 手と表情を回して見る
+
+通常版のモデルを直接描く単体HTMLを作れる。上の開発サーバーを起動したまま、次を実行する。起動ポートが違う場合は `PORT` を合わせる。
+
+```sh
+PORT=5131 python3 tools/characters/beach.py test-results/cove.webp
+node tools/characters/album.mjs test-results/cove.webp test-results/explorers.html
+python3 tools/characters/check_album.py test-results/explorers.html test-results/album
+```
+
+WebGL 2 が使えるブラウザで `explorers.html` を開き、人物とモーションを選ぶ。手の左右は本人から見た向き。左右の手に寄り、手だけを表示して裏まで回すと、親指の付け根や開閉を確認できる。再生を止めて動作の途中にも移動できる。島の背景、形状、遮蔽データはファイルに含まれ、閲覧に通信やログインは不要。ゲーム本体とDEV用パネルは含まない。
