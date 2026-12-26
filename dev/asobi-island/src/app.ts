@@ -19,6 +19,7 @@ import {
 import { action as uiAction } from './ui/widgets';
 import { InputHub, controls } from './input';
 import { gameInfo, available } from './mini/catalog';
+import { shelfGames, shelfPageSize } from './mini/recommend';
 import { loadSim, loadView } from './mini/registry';
 import {
   preferences,
@@ -650,6 +651,20 @@ export class App {
         this.shelf = 0;
         this.drawPage();
         break;
+      case 'suggested':
+        if (
+          !this.loading &&
+          !this.online &&
+          s?.stage.type === 'finish' &&
+          (s.config.mode === 'free' || s.config.mode === 'record') &&
+          n !== s.challenge.id
+        ) {
+          const index = shelfGames(this.area).indexOf(n);
+          if (index === -1) break;
+          this.shelf = Math.floor(index / shelfPageSize);
+          this.launch(createMatch({ ...s.config, game: n }, seed()), undefined, this.devMode);
+        }
+        break;
       case 'browse':
         if (!this.online && s?.stage.type === 'finish') {
           this.stack = ['title', 'menu'];
@@ -995,7 +1010,7 @@ export class App {
           html = podiumScreen(s, this.online, !!session.replay);
           break;
         case 'finish':
-          html = finalScreen(s, this.online, this.link.host);
+          html = finalScreen(s, this.online, this.link.host, this.area);
           break;
         case 'trial': {
           const { markup, input } = trialUI(session, this.locals);

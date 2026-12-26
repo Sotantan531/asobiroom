@@ -13,7 +13,8 @@ import { areas, zone, tiles } from '../game/board';
 import { reward, metalName } from '../game/dice';
 import { gameInfo, available } from '../mini/catalog';
 import { nextTip } from '../mini/hints';
-import { loadLocal, visibleRecord } from '../storage';
+import { loadLocal, visibleRecord, recordFor } from '../storage';
+import { recommend, shelfGames, shelfPageSize } from '../mini/recommend';
 import { labels } from '../input';
 import { logo } from './logo';
 import { icon, esc } from './art';
@@ -195,10 +196,8 @@ export function difficultyScreen() {
 export const screenShot = (id: number) =>
   '<img alt="' + esc(gameInfo(id).title) + 'のゲーム画面" src="./captures/' + id + '.webp" draggable="false">';
 export function library(config: Config, area: number, page: number) {
-  const ids = available.filter(
-    (id) => area === -1 || (area === 3 ? id === 35 || id >= 37 : gameInfo(id).area === area),
-  );
-  const per = 6,
+  const ids = shelfGames(area);
+  const per = shelfPageSize,
     last = Math.ceil(ids.length / per) - 1;
   return (
     '<div class="menuView library">' +
@@ -431,7 +430,28 @@ export function podiumScreen(s: Match, online: boolean, replay = false) {
     '</div></div></div>'
   );
 }
-export function finalScreen(s: Match, online: boolean, host: boolean) {
+function nextChallenge(s: Match, area: number) {
+  const id = recommend(s.challenge.id, area, s.challenge.seed, (n) => recordFor(n)?.plays ?? 0);
+  if (!id) return '';
+  const game = gameInfo(id);
+  return (
+    '<button class="playNext" type="button"' +
+    cmd('suggested:' + id) +
+    '>' +
+    screenShot(id) +
+    '<span><small>次のおすすめ　No.' +
+    String(id).padStart(2, '0') +
+    '</small>' +
+    '<b>' +
+    esc(game.title) +
+    '</b></span>' +
+    icon('play') +
+    '</button>'
+  );
+}
+export function finalScreen(s: Match, online: boolean, host: boolean, area = -1) {
+  const single = !online && (s.config.mode === 'free' || s.config.mode === 'record');
+  const suggestion = single ? nextChallenge(s, area) : '';
   const adv = s.config.mode === 'adventure',
     order = standings(s);
   return (
@@ -444,7 +464,9 @@ export function finalScreen(s: Match, online: boolean, host: boolean) {
     ' ' +
     seatName(s, s.winner) +
     ' 優勝！</div>' +
-    '<div class="statsBook wood"><h2>最終順位 <small>' +
+    '<div class="statsBook wood' +
+    (suggestion ? ' withNext' : '') +
+    '"><h2>最終順位 <small>' +
     s.round +
     ' ラウンド</small></h2><table><thead><tr><th>冒険家</th>' +
     (adv ? '<th>到達</th><th>獲得</th><th>移動</th>' : '<th>得点</th><th>表彰点</th>') +
@@ -471,9 +493,11 @@ export function finalScreen(s: Match, online: boolean, host: boolean) {
         );
       })
       .join('') +
-    '</tbody></table><div class="endNav">' +
+    '</tbody></table>' +
+    suggestion +
+    '<div class="endNav">' +
     action('log', '履歴', 'list', 'small aqua') +
-    (!online && (s.config.mode === 'free' || s.config.mode === 'record')
+    (single
       ? action('browse', '種目一覧', 'list', 'small navy')
       : action('exit', 'タイトル', 'home', 'small navy')) +
     (online && !host ? '' : action('retry', online ? 'ルームへ' : 'もう一度', 'retry', 'small shine')) +

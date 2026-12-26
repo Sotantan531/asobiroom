@@ -96,6 +96,22 @@ with sync_playwright() as pw:
     click('next')
     assert p.evaluate('island.session.s.stage.type==="finish"')
     assert p.evaluate('localStorage.getItem("asobiroom.island.dev.v1.resume")') is None
+    capture('recommend')
+    assert p.evaluate("""()=>{
+      const s=island.session.s, id=s.players[s.winner].hero;
+      const face=island.host.heroes[id].root.children[2];
+      return face.morphTargetInfluences[face.morphTargetDictionary.laugh]>.4;
+    }"""), "A previously losing character must celebrate on the first frame of the results screen."
+    p.set_viewport_size(dict(width=390,height=844))
+    capture('recommend-phone')
+    cmd=p.locator('.playNext').get_attribute('data-cmd')
+    new_id=int(cmd.split(':')[1])
+    config=p.evaluate('island.session.s.config')
+    assert new_id!=config['game']
+    click(cmd)
+    assert p.evaluate('island.session.s.stage.type==="brief"')
+    assert p.evaluate('island.session.s.config')=={**config,'game':new_id}
+    assert p.evaluate(plays)==2
     assert not errors,errors
-    print('OK. Visible replay, highlights, rematch, keyboard charge, pause and two independent completions.')
+    print('OK. Recommendation with the same party. Visible replay, highlights, rematch, keyboard charge, pause and two independent completions.')
     b.close()

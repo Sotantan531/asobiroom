@@ -15,9 +15,10 @@ with sync_playwright() as pw:
     p.goto("http://127.0.0.1:"+os.getenv("PORT","5129")+"/tools/hud.html?fast")
     p.evaluate("""async()=>{
       const {brief}=await import('/src/ui/mini.ts');
-      const {podiumScreen}=await import('/src/ui/screens.ts');
+      const {controls}=await import('/src/input.ts');
+      const {podiumScreen,finalScreen}=await import('/src/ui/screens.ts');
       const {createMatch}=await import('/src/game/engine.ts');
-      const {available}=await import('/src/mini/catalog.ts');
+      const {available,gameInfo}=await import('/src/mini/catalog.ts');
       await Promise.all(['screens','mini','events'].map(n=>import('/src/ui/'+n+'.css')));
       const u=document.querySelector('#ui');
       document.documentElement.dataset.asobiRoom='dev';
@@ -45,6 +46,18 @@ with sync_playwright() as pw:
           }
         };
         for(const id of available) {
+          for(const n of [1,2,3,4]) {
+            u.innerHTML=controls(gameInfo(id),[0,1,2,3].slice(0,n));
+            limits(id,'.touchGroup,[data-hit]','controls-'+n);
+            for(const pad of u.querySelectorAll('.touchGroup')){
+              const bounds=pad.getBoundingClientRect();
+              for(const el of pad.querySelectorAll('[data-hit]')){
+                const r=el.getBoundingClientRect();
+                if(r.left<bounds.left-1||r.right>bounds.right+1)flag('cross-pad-'+n,id);
+                if(el.scrollHeight>el.clientHeight+2)flag('label-'+n,id);
+              }
+            }
+          }
           const s=createMatch({mode:'free',game:id,humans:4,level:1,heroes:[0,1,2,3]},1176);
           for (const n of [1,4]) {
             u.innerHTML=brief(s,[0,1,2,3].slice(0,n),false);
@@ -52,6 +65,11 @@ with sync_playwright() as pw:
             if(overlap('.rulesCard','.bandeau'))flag('heading-'+n,id);
             limits(id,'.rulesCard,.playNow .cap,.miniKeys,.keyboardTips,.keyboardTips>div','brief-'+n);
           }
+          s.winner=1;
+          u.innerHTML=finalScreen(s,false,true);
+          limits(id,'.statsBook,.playNext,.endNav .cap','end');
+          if(overlap('.statsBook','.winnerName'))flag('winner',id);
+          if(overlap('.statsBook','.bandeau'))flag('end-header',id);
           for (const mode of ['free','adventure','ten']) {
             s.config.mode=mode;
             s.stage={type:'podium',scores:[24680,4321,1234,45],order:[0,1,2,3],gains:[6,4,3,2],newRecord:true,comeback:{from:4,start:600}};

@@ -4,15 +4,15 @@
  * space between them even when the game titles, genres and regions differ.
  * An event can belong to several groups.
  */
-const patterns = [
+export const patterns = [
   [1, 7, 31, 45], // stop just in time
-  [2, 30, 63], // alternate strokes
+  [2, 30, 63], // maintain momentum or recover
   [3, 8, 18, 35, 50], // read an obstacle, clear it or duck
   [4, 22, 32, 59], // recall a route
   [5, 29, 53, 62], // intercept moving targets
   [6, 27, 42, 43, 67], // line up a shot
   [9, 12, 26, 39], // keep your footing
-  [10, 16, 34, 57, 66], // collect and carry
+  [10, 16, 34, 57, 66], // detour to recover or risk carrying more
   [11, 24, 25, 44, 62], // follow a visual clue
   [13, 19, 54], // choose a launch
   [14, 28, 45, 54], // risk breaking or overheating
@@ -22,7 +22,7 @@ const patterns = [
   [23, 41, 55, 61], // chase, steal or pass
   [40, 52, 69], // build a sequence of colours
   [46, 48, 58], // solve with few moves
-  [51, 65], // strike on a beat
+  [51, 65], // strike in a narrow window
   [56, 64, 70], // return a ball or puck
   [60, 68], // steer in the air
 ];
