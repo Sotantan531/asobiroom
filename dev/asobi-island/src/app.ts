@@ -528,9 +528,11 @@ export class App {
     this.game.toggleAttribute('data-map', panel === 'map');
     this.hub.blocked = true;
     this.app.inert = this.ui.inert = this.controls.inert = true;
+    // The shared pause freezes every running document animation. Snapshot
+    // the game first so the new dialog can animate past its transparent frame.
+    room.pause();
     this.sheets.innerHTML = panel === 'map' ? html : '';
     this.popup.innerHTML = panel === 'map' ? '' : modal(html, 'panel-' + panel);
-    room.pause();
     this.popup.querySelector<HTMLElement>('[role=dialog]')?.focus({ preventScroll: true });
     this.resetTime();
   }

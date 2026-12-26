@@ -42,6 +42,26 @@ with sync_playwright() as pw:
  assert p.evaluate("devArcade.summary().profile.name==='テスト'")
  p.evaluate('island.time=1.21;island.render(0)')
  p.screenshot(path=out/'portal-title.jpg',quality=95,animations='disabled')
+ def check_settings():
+    # Playwright considers opacity:0 visible. Check both layers with real
+    # animations before taking any screenshot that could finish them.
+    p.wait_for_function("""() => {
+        const panel = document.querySelector('#popup .panel-settings');
+        return panel && [panel, panel.closest('.veil')].every(el =>
+            getComputedStyle(el).opacity === '1' && el.getClientRects().length);
+    }""", timeout=10000)
+    assert p.evaluate('AsobiRoom.clock.paused && !island.shared && island.app.inert')
+    done=p.locator('#popup .btnLine [data-cmd=close]')
+    assert done.evaluate("""el => {
+        const {x,y,width,height}=el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(x+width/2,y+height/2));
+    }""")
+    return done
+ gear=p.locator('#app [data-cmd=settings]')
+ gear.click()
+ check_settings().click()
+ assert p.evaluate('!AsobiRoom.clock.paused && !island.app.inert && !island.hub.blocked')
+ assert gear.evaluate('el=>el===document.activeElement')
  p.locator('asobi-controls [data-panel=more]').first.click()
  p.locator('asobi-controls [data-action=favorite]').click()
  assert p.evaluate('JSON.parse(localStorage.getItem("asobiroom.library.dev.favorites.v1")).includes("asobi-island")')
@@ -94,8 +114,10 @@ with sync_playwright() as pw:
  p.keyboard.press('p')
  assert p.evaluate('AsobiRoom.clock.paused && island.shared')
  capture('pause')
+ p.locator('asobi-controls [data-click=island-settings]').click()
+ check_settings()
  p.keyboard.press('Escape')
- assert p.evaluate('!AsobiRoom.clock.paused && !island.shared')
+ assert p.evaluate('!AsobiRoom.clock.paused && !island.modal && !island.hub.blocked')
  p.evaluate('island.advance(120);island.advance(2);island.render(0)')
  assert p.evaluate('island.session.s.stage.type==="podium"')
  capture('podium')
