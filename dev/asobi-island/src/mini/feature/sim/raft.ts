@@ -24,6 +24,8 @@ export interface Fighter {
   dash: number;
   cool: number;
   guard: boolean;
+  braceAt: number;
+  counterUntil: number;
   stamina: number;
   broken: number;
   recoil: number;
@@ -47,6 +49,8 @@ function fighter(i: number): Fighter {
     dash: 0,
     cool: 0,
     guard: false,
+    braceAt: -1,
+    counterUntil: -1,
     stamina: 1,
     broken: 0,
     recoil: 0,
@@ -207,7 +211,11 @@ export class Raft extends Contest {
     const canControl = !p.recoil && !p.dash;
     if (canControl && length > 0.12) p.yaw = Math.atan2(mx, mz);
     const guard = u.b && canControl && !p.broken;
-    if (guard && !p.guard) this.fx('guard', i, p.x, p.z, this.deck(p.x, p.z));
+    if (guard && !p.guard) {
+      // The short parry window only re-arms after a deliberate release.
+      if (this.time - p.braceAt > 0.56) p.braceAt = this.time;
+      this.fx('guard', i, p.x, p.z, this.deck(p.x, p.z));
+    }
     p.guard = guard;
     p.stamina = clamp(p.stamina + DT * (guard ? -0.46 : 0.3));
     if (!p.stamina) {
@@ -275,6 +283,8 @@ export class Raft extends Contest {
     b.vz += impulse * nz * ib;
     if (!attack) return;
     const defended = a.guard || b.guard;
+    const shield = a.guard ? a : b;
+    const perfect = defended && this.time - shield.braceAt <= 0.16;
     const both = a.dash && b.dash;
     const x0 = (a.x + b.x) * 0.5,
       z0 = (a.z + b.z) * 0.5;
@@ -282,7 +292,12 @@ export class Raft extends Contest {
     for (const id of [i, j]) {
       const p = this.people[id];
       if (p.guard) {
-        p.stamina = Math.max(0, p.stamina - 0.25);
+        if (perfect) {
+          p.counterUntil = this.time + 0.66;
+          p.cool = 0;
+          p.braceAt = this.time - 0.17;
+          this.fx('coin', id, p.x, p.z, this.deck(p.x, p.z) + 1.32);
+        } else p.stamina = Math.max(0, p.stamina - 0.25);
         continue;
       }
       if (!p.dash || both || defended) {
@@ -301,8 +316,8 @@ export class Raft extends Contest {
         this.people[other].strikes++;
         if (defended) {
           const dir = id === i ? -1 : 1;
-          p.vx += nx * dir * 2.2;
-          p.vz += nz * dir * 2.2;
+          p.vx += nx * dir * (perfect ? 4.4 : 2.2);
+          p.vz += nz * dir * (perfect ? 4.4 : 2.2);
         }
       } else {
         p.vx *= 0.27;

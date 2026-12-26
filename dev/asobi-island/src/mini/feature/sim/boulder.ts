@@ -18,6 +18,7 @@ export interface Runner extends Racer {
   row: number;
   bonusRow: number;
   hits: number;
+  chain: number;
   eliminated: number;
 }
 export const runTarget = (x: number) => clamp(Math.round(x / RUN_LANE) + 2, 0, 4);
@@ -68,6 +69,7 @@ export class Boulder extends Race<Runner> {
     row: 0,
     bonusRow: 0,
     hits: 0,
+    chain: 0,
     eliminated: 0,
   }));
   // Leading contact of the stone, not the center of its mesh.
@@ -173,6 +175,7 @@ export class Boulder extends Race<Runner> {
         kind === 'rock' || (kind === 'log' && p.height < 0.55) || (kind === 'gate' && p.slide < 0.045);
       if (failed) {
         p.faults++;
+        p.chain = 0;
         p.stun = 0.51;
         p.speed = 2.9;
         p.boost = 0;
@@ -187,9 +190,10 @@ export class Boulder extends Race<Runner> {
     if (medal && p.distance >= medal.d + 3.8) {
       if (!p.stun && medal.medals.some((j) => Math.abs(p.x - (j - 2) * RUN_LANE) < 0.68)) {
         p.tokens++;
-        p.boost = 0.65;
+        p.chain++;
+        p.boost = 0.65 + Math.min(p.chain - 1, 3) * 0.19;
         this.fx('coin', i, p.x, p.distance, 1.2 + p.height);
-      }
+      } else p.chain = 0;
       p.bonusRow++;
     }
     if (!p.finished && p.distance <= this.rock) {

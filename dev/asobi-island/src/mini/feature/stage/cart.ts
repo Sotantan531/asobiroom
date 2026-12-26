@@ -140,6 +140,10 @@ export class CartView extends Stage {
         );
         continue;
       }
+      if (q.scrape && q.boost) {
+        prompt.status('ジャスト！', '加速');
+        continue;
+      }
       if (!gate || gate.d - q.distance > 45) {
         prompt.status(rank + '位', '残り ' + Math.ceil(s.length - q.distance) + ' m');
         continue;
@@ -159,7 +163,7 @@ export class CartView extends Stage {
       : player.stun
         ? '脱線！　復帰中'
         : brake
-          ? '制限速度 ' + LIMIT + ' km/h'
+          ? '狙え！ 68〜' + LIMIT + ' km/h'
           : approach
             ? '分岐するよ！'
             : '';

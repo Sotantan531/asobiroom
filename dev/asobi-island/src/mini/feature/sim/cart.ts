@@ -248,7 +248,13 @@ export class Cart extends Race<Driver> {
             p.boost = p.air = p.height = 0;
             p.brake = false;
             this.fx('derail', i, p.x, gate.d, 0.4);
-          } else if (gate.kind === 'curve') p.scrape = 0.64;
+          } else if (gate.kind === 'curve') {
+            p.scrape = 0.64;
+            if (p.speed >= 68 / 3.6 && brake) {
+              p.boost = BOOST;
+              this.fx('boost', i, p.x, gate.d);
+            }
+          }
         }
       }
       p.gate++;

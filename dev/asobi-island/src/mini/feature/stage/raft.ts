@@ -261,7 +261,11 @@ export class RaftView extends Stage {
         s.effects.some(
           (e) => e.kind === 'block' && t - e.time < 0.26 && Math.hypot(e.x - p.x, e.z - p.z) < 0.95,
         );
-      actor.label(labels, p.guard ? 1.75 : 1.92, guarded ? 'ガード！' : '');
+      actor.label(
+        labels,
+        p.guard ? 1.75 : 1.92,
+        p.counterUntil > t ? 'はじき返し！' : guarded ? 'ガード！' : '',
+      );
       if (p.guard) {
         spray.add(x, y + 0.15, z, 1.96, 0.57, 0x43f6f6, 0.92, 2);
         for (let j = 0; j < 6; j++) {

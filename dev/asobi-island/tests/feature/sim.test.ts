@@ -108,6 +108,7 @@ test('tackle connects, bracing deflects, charge is finite, exhaustion and recove
   assert.ok(defended.effects.some((e) => e.kind === 'block'));
   assert.ok(solid.people[2].x > defended.people[2].x);
   assert.ok(defended.people[0].recoil > 0);
+  assert.ok(defended.people[2].counterUntil > defended.time && defended.people[2].cool === 0);
   assert.ok(solid.people[0].cool > 0 && solid.people[0].cool < DASH_RELOAD);
   assert.ok(
     Math.hypot(solid.people[0].x - solid.people[2].x, solid.people[0].z - solid.people[2].z) >=
@@ -178,6 +179,11 @@ test('runner preview windows: log, branch, no jump through a boulder and bonus c
   assert.equal(clear.people[0].faults, 0);
   assert.equal(clear.people[0].tokens, 1);
   assert.ok(clear.people[0].boost > 0);
+  const chain = row(2, idle, 2);
+  chain.people[0].chain = 1;
+  ticks(chain, 25);
+  assert.equal(chain.people[0].chain, 2);
+  assert.ok(chain.people[0].boost > clear.people[0].boost);
 });
 
 test('an idle runner is overtaken; a correctly timed single-player run finishes', () => {
@@ -256,6 +262,10 @@ test('boost pads, rubble, rail gaps and speed-limit brakes materially change car
   assert.ok(gateTest(4, idle).people[0].stun);
   const safe = gateTest(4, defend).people[0];
   assert.ok(!safe.stun && safe.scrape && safe.speed <= LIMIT / 3.6);
+  const precise = gateTest(4, defend, 8.3).people[0];
+  assert.ok(precise.scrape && precise.boost > 0);
+  const slow = gateTest(4, defend, 11.4).people[0];
+  assert.ok(slow.scrape && !slow.boost && !slow.stun);
 });
 
 test('four carts cannot pass through one another, including during jumps and derail recovery', () => {

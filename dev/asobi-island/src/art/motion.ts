@@ -104,7 +104,7 @@ export class RigMotion {
   ) {
     this.sole = shoeProfile(geometry);
     this.joints = rig.bones;
-    this.joints[J.Head].scale.setScalar(1.041);
+    this.joints[J.Head].scale.set(1.125, 1.107, 1.11);
     this.before = rig.bones.map((bone) => bone.quaternion.clone());
     this.previousPositions = rig.bones.map((bone) => bone.position.clone());
     this.previousScales = rig.bones.map((bone) => bone.scale.clone());
@@ -354,7 +354,9 @@ export class RigMotion {
     spine.rotation.set(lean, yaw, tilt);
     const width = action === 'ride' ? 1 : action === 'roll' ? 1.103 : 1.047;
     spine.scale.set(width, 1, 1 + (width - 1) * 0.46);
-    head.scale.set(1.041 / Math.sqrt(width), 1.041, 1.041);
+    // Keep the foot and hand targets stable while exaggerating the silhouette.
+    head.position.y = 0.314;
+    head.scale.set(1.125 / Math.sqrt(width), 1.107, 1.11);
     head.rotation.set(nod, glance, roll);
     const inertial = (walking ? Math.sin(phase * 2 - 0.48) * step : 0.139 * Math.sin(f)) * amplitude;
     bones[J.Fringe].rotation.x = clamp(inertial * 0.061 - headShock, -0.114, 0.055);

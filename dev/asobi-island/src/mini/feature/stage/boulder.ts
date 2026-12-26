@@ -367,7 +367,13 @@ export class BoulderView extends Stage {
     a.label(
       this.labels,
       p.slide ? 1.23 : p.stun ? 1.48 : 1.9,
-      p.finished ? 'ゴール！' : p.boost && i === this.focus ? '加速！' : '',
+      p.finished
+        ? 'ゴール！'
+        : p.boost && (i === this.focus || this.labels.local.includes(i))
+          ? p.chain >= 2
+            ? p.chain + '連続！'
+            : '加速！'
+          : '',
     );
     if (p.finished || p.air || p.speed < 1.4) return;
     const count = p.slide ? 26 : 12;
