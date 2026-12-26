@@ -156,7 +156,7 @@ test('23 a swipe works behind a rival but fails face to face', () => {
 test('24 the visible passers determine the answer, which locks after A', () => {
   const s = new Counting(7);
   advance(s, s.ask);
-  const right = s.herd.filter((o) => o.kind === s.species).length;
+  const right = s.herd.filter((o) => o.kind === s.species && !o.turns).length;
   for (let k = 0; k < right; k++) {
     solo(s, key(1));
     solo(s);
@@ -167,18 +167,33 @@ test('24 the visible passers determine the answer, which locks after A', () => {
   assert.equal(s.people[0].value, right);
   assert(s.scores[0] >= 40);
 });
-test('25 one object changes on each reveal and the right pedestal scores', () => {
-  const s = new Changes(12);
-  for (const q of s.riddles) assert.equal(q.before.filter((v, k) => q.after[k] !== v).length, 1);
-  advance(s, s.ask);
-  const delta = s.correct - 2;
-  for (let k = 0; k < Math.abs(delta); k++) {
-    solo(s, key(Math.sign(delta)));
-    solo(s);
+test('25 each changed pedestal scores once; completing all unlocks the time bonus', () => {
+  const s = new Changes(12),
+    p = s.people[0];
+  for (const [turn, q] of s.riddles.entries()) {
+    const changed = q.before.flatMap((v, k) => (q.after[k] !== v ? [k] : []));
+    assert.equal(changed.length, [1, 2, 2, 3][turn]);
+    assert.deepEqual(changed, [...q.spots].sort());
+    advance(s, turn * s.span + s.ask - s.frame);
+    const startingScore = s.scores[0];
+    for (const [index, slot] of changed.entries()) {
+      while (p.value !== slot && s.beat < s.reveal) {
+        solo(s, key(Math.sign(slot - p.value)));
+        solo(s);
+      }
+      solo(s, tap());
+      solo(s);
+      assert(s.marked(0, slot));
+      assert.equal(p.count, index + 1);
+      const earned = s.scores[0];
+      solo(s, tap());
+      solo(s);
+      assert.equal(s.scores[0], earned);
+      if (index + 1 < changed.length) assert.equal(earned - startingScore, 24 * (index + 1));
+    }
+    assert(p.lock && !p.wrong);
+    assert(s.scores[0] - startingScore >= 24 * changed.length + 18);
   }
-  solo(s, tap());
-  advance(s, s.reveal - s.beat);
-  assert(s.scores[0] >= 40);
 });
 test('26 the same log spins for all riders and going over the rim eliminates a seat', () => {
   const s = new LogRoll(76);

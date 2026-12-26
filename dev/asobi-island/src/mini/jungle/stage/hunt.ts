@@ -7,7 +7,7 @@ import { brazier, gilt, plinth } from '../../../world/relics';
 import { bunting, lash } from '../../../world/bridge';
 import { stream } from '../../../world/effects';
 import { makeMonkey, type Animal } from '../../../world/animals';
-import { slots, seats, cap, dx, dz, timeLeft } from '../rules/base';
+import { slots, seats, cap, dx, dz, timeLeft, arrows } from '../rules/base';
 import {
   Bananas,
   Honey,
@@ -35,6 +35,7 @@ function shadowDisc(d: Clay, r: number) {
 export class BananaView extends SetScene<Bananas> {
   private fruit: T.Mesh[] = [];
   private shadows: T.Mesh[] = [];
+  private aims: T.Mesh[] = [];
   private monkeys: Animal[] = [];
   private players: T.Mesh[] = [];
   private swipe: T.Mesh[] = [];
@@ -77,6 +78,29 @@ export class BananaView extends SetScene<Bananas> {
         this.ws.gloss,
       );
       if (k % 5 === 0) this.ws.sprite(f, v(0, 0.29, 0.02), 0xffcc1b, 2.07, 0.52);
+      this.aims.push(
+        this.prop(
+          'Catch point',
+          (a) => {
+            const gold = k % 5 === 0;
+            hoop(a, v(), 0.841, 0.047, gold ? 0xffcd24 : 0xffffff);
+            for (let j = 0; j < 4; j++) {
+              const angle = j * PI * 0.5;
+              for (const sign of [-1, 1])
+                a.beam(
+                  radial(v(), angle - 0.179 * sign, 0.798),
+                  radial(v(), angle, 0.599),
+                  0.058,
+                  0.044,
+                  gold ? 0xffb900 : 0x1585ac,
+                  F.Marble,
+                  0.017,
+                );
+            }
+          },
+          this.ws.unlit,
+        ),
+      );
       this.fruit.push(f);
       this.shadows.push(this.prop('Fruit contact', (a) => shadowDisc(a, 0.571), this.ws.contact));
     }
@@ -102,7 +126,7 @@ export class BananaView extends SetScene<Bananas> {
     g.seal();
   }
   protected draw(s: Bananas) {
-    this.frame(v(0, 0.51, -0.17), 19.35, 45, 0, 30);
+    this.frame(v(0, 0.776, -0.17), 19.35, 45, 0, 30);
     this.monkeys.forEach((m, k) => {
       const at = monkey(k, s.time),
         next = monkey(k, s.time + 0.064);
@@ -113,13 +137,27 @@ export class BananaView extends SetScene<Bananas> {
     s.fruit.forEach((f, k) => {
       const o = this.fruit[k],
         a = this.shadows[k];
+      const ring = this.aims[k];
       o.visible = a.visible = !f.ready;
+      ring.visible = !f.ready && !!f.loft;
       if (f.ready) return;
-      const t = f.loft / 32;
-      const hop = t * (1 - t) * 3.58 + 0.71 * t;
-      o.position.set(f.x, 0.134 + hop + 0.077 * Math.sin(k + s.time * 3.4), f.z);
-      o.rotation.set(-0.58, 0.262 * Math.sin(k + s.time * 2.41), 0.12 * Math.cos(k + s.time * 3.91));
-      a.position.set(f.x, 0.041, f.z);
+      const t = f.airtime ? f.loft / f.airtime : 0;
+      const hop = t * (1 - t) * 7.93 + 0.739 * t;
+      // Bring the fruit over the landing marker just before the scoop window.
+      const u = Math.max(0, (f.loft - 13) / Math.max(1, f.airtime - 13));
+      const x = lerp(f.x, f.from.x, u),
+        z = lerp(f.z, f.from.z, u);
+      o.position.set(x, 0.134 + hop + 0.077 * Math.sin(k + s.time * 3.4), z);
+      o.rotation.set(
+        -0.58 + 0.77 * t,
+        3.11 * t + 0.262 * Math.sin(k + s.time * 2.41),
+        0.12 * Math.cos(k + s.time * 3.91),
+      );
+      ring.position.set(f.x, 0.067, f.z);
+      ring.rotation.y = s.time * 2.43;
+      ring.scale.setScalar(1 + t * 0.317);
+      if (f.gold && f.loft && f.loft < 47) this.ui.caption('toss' + k, v(f.x, 0.57, f.z), '6本', 'glow');
+      a.position.set(x, 0.041, z);
       a.scale.setScalar(1 + 0.4 * hop);
     });
     for (const i of seats) {
@@ -136,7 +174,16 @@ export class BananaView extends SetScene<Bananas> {
           : Math.abs(p.vx) + Math.abs(p.vz) > 0.34
             ? 'run'
             : 'idle';
-      this.actor(i, v(p.x, 0.04, p.z), p.face, motion, 0.857, 0.031, undefined, s.scores[i] + '本');
+      this.actor(
+        i,
+        v(p.x, 0.04, p.z),
+        p.face,
+        motion,
+        0.857,
+        0.031,
+        undefined,
+        p.catchAt && s.frame - p.catchAt < 31 ? '空中 ＋' + p.inAir : s.scores[i] + '本',
+      );
       r.position.set(p.x, 0.063, p.z);
       r.scale.setScalar(p.dash ? 1.34 : 1);
       arc.position.set(p.x, 0.576, p.z);
@@ -144,12 +191,17 @@ export class BananaView extends SetScene<Bananas> {
       arc.scale.setScalar(1 + (0.54 * (34 - p.reload)) / 15);
     }
     const p = s.people[this.focus];
-    this.ui.ribbon(p.cool ? 'ダッシュ回復' : 'ダッシュ可', p.reload ? '' : '後ろから奪おう', 1 - p.cool / 87);
+    this.ui.ribbon(
+      p.cool ? 'ダッシュ回復' : 'ダッシュ可',
+      s.fruit.some((f) => f.loft && !f.ready) ? '輪の中でキャッチ！' : '後ろから奪おう',
+      1 - p.cool / 87,
+    );
   }
 }
 
 export class HoneyView extends SetScene<Honey> {
-  private hives: T.Mesh[] = [];
+  private nest: T.Mesh;
+  private sole: T.Mesh;
   private pots: T.Mesh[] = [];
   private drops: T.Mesh[] = [];
   private buzz: T.Mesh[][] = [];
@@ -180,17 +232,24 @@ export class HoneyView extends SetScene<Honey> {
       const x = j - 6;
       blade(g.green, v(x, 4.27, -2.87), 0.7 * j, 0.87, 0.28, 0.35, 0.74, 0x95bd19, 5, 0.3);
     }
+    this.nest = this.prop(
+      'Shared honeycomb',
+      (a) => {
+        hive(a, v(), 2.24);
+        lash(a, v(0, 3.116), 0.19, 4, 0.044);
+        for (const k of [-1, 1]) a.post(v(0, 2.966), v(k * 0.736, 3.166), 0.077, hemp, F.Cord);
+      },
+      this.ws.gloss,
+    );
+    this.sole = this.prop(
+      'Sole keeper',
+      (a) => {
+        hoop(a, v(), 0.918, 0.067, 0xffc21b);
+        hoop(a, v(), 1.023, 0.038, 0xfff99f);
+      },
+      this.ws.unlit,
+    );
     for (const i of seats) {
-      const nest = this.prop(
-        'Honeycomb',
-        (a) => {
-          hive(a, v(), 1.42);
-          a.post(v(0, 1.72), v(0, 2.17), 0.065, hemp, F.Cord);
-          lash(a, v(0, 2.09), 0.104, 3, 0.033);
-        },
-        this.ws.gloss,
-      );
-      this.hives.push(nest);
       const jar = this.prop(
         'Honey pot',
         (a) => {
@@ -232,20 +291,22 @@ export class HoneyView extends SetScene<Honey> {
   }
   protected draw(s: Honey) {
     this.frame(v(0, 1.45, 0.03), 15.68, 17.6, 0, 33);
+    const speed = s.rattle ? 21 : 3.14 + s.mood * 8;
+    this.nest.position.set(0, 1.027, -2.941);
+    this.nest.rotation.z = (s.rattle ? 0.149 : 0.026 + 0.063 * s.mood) * Math.sin(this.time * speed);
+    this.sole.visible = s.alone >= 0;
+    if (s.alone >= 0) this.sole.position.set(this.lane(s.alone, 3.19), 0.089, 0.04);
     for (const i of seats) {
       const p = s.people[i],
-        h = this.hives[i],
         q = this.pots[i],
         drop = this.drops[i];
-      h.visible = q.visible = drop.visible = s.mask[i];
+      q.visible = drop.visible = s.mask[i];
       for (const b of this.buzz[i]) b.visible = s.mask[i];
       if (!s.mask[i]) continue;
       const x = this.lane(i, 3.19),
         t = this.time,
         flight = p.flight ? smooth(0, 32, s.frame - p.flight) : 0;
-      const y = 2.06 + 0.07 * Math.sin(2.6 * t + i);
-      h.position.set(x, y, -2.9);
-      h.rotation.z = (s.rattle ? 0.176 : 0.04) * Math.sin(t * (s.rattle ? 21 : 2.91) + i);
+      const y = 2.08;
       const run = !p.home && p.flight > 0 && !p.stung;
       const position = v(x, 0.023, 0.04 + 3 * flight);
       const action: Motion = p.home
@@ -257,13 +318,14 @@ export class HoneyView extends SetScene<Honey> {
             : p.cool > 12
               ? 'item'
               : 'idle';
-      const label = p.stung ? '×' : p.home ? '＋' + p.bag : p.bag + '点';
+      const label = p.stung ? '×' : p.home ? '＋' + p.bag : (s.alone === i ? '独占！ ' : '') + p.bag + '点';
       this.actor(i, position, 0.14, action, 0.99, 0.02, undefined, label);
       const drip = 1 - p.cool / 24;
       q.position.set(x + 0.704, 0.09, position.z - 0.31);
       q.scale.setScalar(0.674 + Math.min(0.47, p.bag * 0.009));
       drop.visible = !!p.cool && !p.flight && !p.stung;
-      drop.position.set(x + 0.71 * drip, y - 1.24 * drip, -2.86 + 2.61 * drip);
+      drop.position.set((x + 0.71) * drip, y - 1.225 * drip + 3.769 * drip * (1 - drip), -1.418 + 1.159 * drip);
+      drop.scale.setScalar(s.alone === i ? 1.628 : 1.256);
       this.buzz[i].forEach((b, j) => {
         const close = s.danger && !p.home ? 1 : s.mood * 0.28;
         const a = t * (4.18 + 0.28 * j) + 1.56 * j + 0.62 * i;
@@ -279,7 +341,7 @@ export class HoneyView extends SetScene<Honey> {
     this.hemi.color.setHex(s.danger ? 0xffd6b6 : s.rattle ? 0xffeda4 : 0xfffff9);
     this.ui.ribbon(
       s.danger ? 'ハチの大群！' : s.rattle ? '急げ！' : 'ハチの怒り',
-      s.rattle ? '逃げろ！' : '巣に注意',
+      s.rattle ? '逃げろ！' : s.alone >= 0 ? s.alone + 1 + 'P 独り占め ＋5' : '採るほど危険！',
       s.mood,
     );
   }
@@ -292,6 +354,8 @@ export class MazeView extends SetScene<Maze> {
   private stonework: Repeater;
   private curtains: Repeater;
   private exit: T.Group;
+  private door: T.Group;
+  private warp: T.Mesh;
   private footprints: T.Mesh[] = [];
   private visual = new Map<number, number>();
   constructor(ctx: MiniContext) {
@@ -355,6 +419,30 @@ export class MazeView extends SetScene<Maze> {
         this.walls.push({ at, cell: n, dir, outer });
       }
     }
+    this.door = this.ws.add('Secret doorway');
+    this.prop(
+      'Solar keyhole',
+      (a) => {
+        a.block(v(0, 0.649), 1.272, 1.191, 0.298, 0xff9d15, F.Gilt, 0.091);
+        a.block(v(0, 0.649), 0.998, 1.052, 0.327, 0x553435, F.Basalt, 0.062);
+        for (const side of [-1, 1]) {
+          a.block(v(0, 0.677, 0.18 * side), 0.146, 0.48, 0.052, 0xffcf31, F.Gilt, 0.022);
+          a.oval(v(0, 0.924, 0.18 * side), 0.171, 0.169, 0.049, 0xffec5f, F.Gilt, 12, 6);
+        }
+        a.block(v(0, 1.238), 1.444, 0.172, 0.41, 0xffcc2e, F.Gilt, 0.059);
+      },
+      this.ws.gloss,
+      this.door,
+    );
+    this.ws.sprite(this.door, v(0, 0.869, 0.177), 0xffaf21, 2.14, 0.757);
+    this.warp = this.prop(
+      'Warp destination',
+      (a) => {
+        hoop(a, v(), 0.522, 0.064, 0x18dbbd);
+        hoop(a, v(), 0.682, 0.024, 0xffee55);
+      },
+      this.ws.unlit,
+    );
     this.exit = this.ws.add('Exit beacon');
     this.prop(
       'Exit marker',
@@ -395,7 +483,7 @@ export class MazeView extends SetScene<Maze> {
     this.frame(v(0, 0.78, 0), 23.23 + 0.74 * (1 - cameraBlend), 60.76 + cameraBlend * 3.32, 0, 21);
     const exit = chamber(s.exit);
     this.exit.position.set(exit.x, floorY(s.exit) + 0.115, exit.z);
-    this.ui.mark('goal', offset(this.exit.position, 0, 0.26, 0.94), '出口', 'glow');
+    this.ui.caption('goal', offset(this.exit.position, 0, 0.26, 0.94), '出口', 'glow', 'raise');
     if (this.visual.get(-1) !== s.seed) {
       this.visual.clear();
       this.visual.set(-1, s.seed);
@@ -414,16 +502,34 @@ export class MazeView extends SetScene<Maze> {
       }
       return cameraBlend * smooth(2.53, 3.68, distance);
     };
+    const { from, dir, to, saved } = s.door;
+    const src = chamber(from),
+      dest = chamber(to);
+    this.door.position.set(src.x + dx[dir] * 0.708, floorY(from), src.z + dz[dir] * 0.708);
+    this.door.rotation.y = dir % 2 ? PI * 0.5 : 0;
+    this.door.visible = targets.some((i) => !s.people[i].key) && hidden(src.x, src.z) < 0.52;
+    this.warp.visible = this.door.visible;
+    this.warp.position.set(dest.x, floorY(to) + 0.096, dest.z);
+    if (this.door.visible) {
+      this.ui.caption(
+        'portal',
+        v(src.x, floorY(from) + 0.991, src.z),
+        arrows[dir] + ' 金の扉',
+        'glow',
+        'raise',
+      );
+      this.ui.mark('portal-exit', offset(this.warp.position, 0, 0.719), '＋' + saved + '歩', 'good');
+    }
     for (let n = 0; n < mazeRows * mazeCols; n++) {
       const { x, z } = chamber(n),
         floor = floorY(n);
-      if (recall && this.visual.has(n)) {
+      if (recall && this.visual.has(n) && n !== from) {
         this.path.model.position.set(x, floor + 0.069, z);
         this.path.model.rotation.y = -this.visual.get(n)! * PI * 0.5;
         this.path.add();
       }
       const shade = hidden(x, z);
-      if (shade > 0.01 && n !== s.exit) {
+      if (shade > 0.01 && n !== s.exit && !(n === to && this.door.visible)) {
         this.curtains.model.position.set(x, floor + 0.037, z);
         this.curtains.model.scale.set(shade, 0.92, shade);
         this.curtains.add();
@@ -451,7 +557,8 @@ export class MazeView extends SetScene<Maze> {
       const crowded = group.length > 1;
       const offsetIndex = group.indexOf(i) - (group.length - 1) * 0.5;
       const at = v(p.x + 0.39 * offsetIndex, p.y, p.z + (crowded ? ((group.indexOf(i) % 2) - 0.5) * 0.4 : 0));
-      const pose: Motion = p.finished ? 'cheer' : p.bump ? 'trip' : p.step ? 'run' : 'idle';
+      const warp = !!p.key && p.step === p.key;
+      const pose: Motion = p.finished ? 'cheer' : p.bump ? 'trip' : warp ? 'jump' : p.step ? 'run' : 'idle';
       this.actor(
         i,
         at,
@@ -460,14 +567,26 @@ export class MazeView extends SetScene<Maze> {
         crowded ? 0.56 : 0.718,
         p.y,
         undefined,
-        recall ? undefined : p.finished ? '到着' : '',
+        recall
+          ? undefined
+          : p.finished
+            ? '到着'
+            : p.key && s.frame - p.key < 32
+              ? '＋' + saved + '歩'
+              : p.torch > s.frame && this.local.includes(i)
+                ? arrows[s.next(i)]
+                : '',
       );
       marker.position.copy(at);
       marker.position.y += 0.042;
     }
     if (recall) this.ui.mark('entrance', v(0, 0.01, 5.403), 'スタート', 'good');
     this.ui.ribbon(
-      recall ? '出口まで覚えて！' : '出口を探そう',
+      recall
+        ? '出口と金の扉を覚えよう'
+        : this.door.visible
+          ? arrows[dir] + ' 金の扉で ' + saved + ' 歩分の近道！'
+          : '出口を探そう',
       recall ? timeLeft(s.preview - s.frame) + ' 秒' : s.people[this.focus].steps + ' 歩',
       recall ? 1 - s.frame / s.preview : 1 - s.people[this.focus].best / s.par,
     );
@@ -601,6 +720,9 @@ export class VaultView extends SetScene<Vault> {
         const t = s.treasure[closest];
         line.position.set(t.x, 0.059, t.z);
         line.visible = true;
+        const willPair = s.bonus(i, t.type) > s.bonus(i);
+        line.scale.setScalar(willPair ? 1.291 : 1);
+        if (willPair) this.ui.caption('pair' + i, v(t.x, 0.816, t.z), '組 ＋18', 'glow');
       }
       m.position.set(p.x, 0.062, p.z);
       const action: Motion = p.stun
@@ -622,7 +744,13 @@ export class VaultView extends SetScene<Vault> {
         0.789,
         0.041,
         undefined,
-        p.stun ? '！' : p.weight ? p.weight + '/' + capacity : '',
+        p.stun
+          ? '！'
+          : p.bonus && s.frame - p.bonus < 32
+            ? '組 ＋18'
+            : p.weight
+              ? (s.bonus(i) ? '★ ' : '') + p.weight + '/' + capacity
+              : '',
       );
     }
     this.rows.forEach((m, k) => {
@@ -636,6 +764,10 @@ export class VaultView extends SetScene<Vault> {
     this.warning.position.set(0, 0.048, s.breach);
     this.ui.mark('gate', v(0, 0.17, 4.37), '入口', 'good');
     const p = s.people[this.focus];
-    this.ui.ribbon(s.prompt(this.focus), '手持ち ' + p.worth + '点', p.weight / capacity);
+    this.ui.ribbon(
+      s.prompt(this.focus),
+      p.weight ? '荷物 ' + (p.worth + s.bonus(this.focus)) + '点' : '杯と金塊か宝石で ＋18',
+      p.weight / capacity,
+    );
   }
 }

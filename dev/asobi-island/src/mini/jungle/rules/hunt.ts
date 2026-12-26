@@ -38,8 +38,21 @@ export function monkey(k: number, t: number) {
   const a = t * (0.67 + 0.031 * k) + k * 2.095;
   return { x: Math.sin(a) * 5.45, z: Math.cos(a * 2 + k) * 2.65 };
 }
-type Banana = XY & { ready: number; loft: number; index: number; gold: boolean };
-const thief = () => ({ ...walker(), dash: 0, cool: 0, reload: 0, guard: 0, total: 0, taken: 0, sting: 0 });
+type Banana = XY & { from: XY; airtime: number; ready: number; loft: number; index: number; gold: boolean };
+const thief = () => ({
+  ...walker(),
+  moved: 0,
+  catchAt: 0,
+  inAir: 0,
+  caught: 0,
+  dash: 0,
+  cool: 0,
+  reload: 0,
+  guard: 0,
+  total: 0,
+  taken: 0,
+  sting: 0,
+});
 export class Bananas extends Jungle {
   readonly duration = 25;
   readonly people = seats.map(thief);
@@ -48,6 +61,8 @@ export class Bananas extends Jungle {
     z: (sample(this.scenes) - 0.5) * 6.4,
     ready: 0,
     loft: 0,
+    from: { x: 0, z: 0 },
+    airtime: 0,
     index: k % 3,
     gold: k % 5 === 0,
   }));
@@ -75,8 +90,12 @@ export class Bananas extends Jungle {
         z = 0,
         swipe = false;
       for (const f of this.fruit) {
-        if (f.ready || f.loft > 13) continue;
-        const s = -delta(p, f) + (f.gold ? 0.58 * l : 0) + this.wobble(i, 1.56 - 0.4 * l);
+        if (f.ready || f.loft > 15 + 12 * l) continue;
+        const s =
+          -Math.max(delta(p, f), f.loft * 0.05) +
+          (f.loft ? 0.37 * l : 0) +
+          (f.gold ? 0.58 * l : 0) +
+          this.wobble(i, 1.56 - 0.4 * l);
         if (s > score) {
           score = s;
           x = f.x;
@@ -114,32 +133,41 @@ export class Bananas extends Jungle {
         p.cool = 87;
         this.cue('spin', i);
       }
+      if (k.x || k.y || p.dash) p.moved = this.frame;
       locomotion(p, k, p.dash ? 9 : 4.25, 6.65, 3.77);
     }
     spread(this.active, this.people, 6.65, 3.77);
     for (const f of this.fruit) {
       if (f.ready) {
         if (!--f.ready) {
-          Object.assign(f, monkey(f.index, this.time));
-          f.loft = 32;
+          f.from = monkey(f.index, this.time);
+          f.x = (sample(this.scenes) - 0.5) * 12.2;
+          f.z = (sample(this.scenes) - 0.5) * 6.55;
+          f.loft = f.airtime = 62 + integer(this.scenes, 18);
         }
         continue;
       }
-      if (f.loft) {
-        f.loft--;
-        continue;
-      }
-      let dBest = 0.74,
+      if (f.loft && --f.loft > 13) continue;
+      let dBest = f.loft ? 0.91 : 0.74,
         id = -1;
       for (const i of this.active) {
         const p = this.people[i],
           d = delta(p, f);
-        if (p.stun || d >= dBest) continue;
+        // Arriving early and waiting on a fresh landing circle is intentional.
+        const allowed = f.loft ? Math.max(51, f.airtime - f.loft) : 51;
+        if (p.stun || !p.moved || this.frame - p.moved > allowed || d >= dBest) continue;
         dBest = d;
         id = i;
       }
       if (id < 0) continue;
-      const value = f.gold ? 3 : 1;
+      const value = (f.gold ? 3 : 1) + (f.loft ? (f.gold ? 3 : 2) : 0);
+      if (f.loft) {
+        const p = this.people[id];
+        p.catchAt = this.frame;
+        p.caught++;
+        p.inAir = value;
+        this.cue('glint', id, value);
+      }
       this.scores[id] += value;
       this.people[id].total += value;
       f.ready = 68 + integer(this.scenes, 92);
@@ -188,11 +216,26 @@ export class Bananas extends Jungle {
   }
 }
 
-const beekeeper = () => ({ bag: 0, cool: 0, flight: 0, home: 0, stung: 0, luck: 0, attempt: 0, reaction: 0 });
+const beekeeper = () => ({
+  solo: 0,
+  bag: 0,
+  cool: 0,
+  flight: 0,
+  home: 0,
+  stung: 0,
+  luck: 0,
+  attempt: 0,
+  reaction: 0,
+});
 export class Honey extends Jungle {
   readonly duration = 28;
   readonly people = seats.map(beekeeper);
   readonly alarms = slots(4, () => 218 + integer(this.scenes, 142));
+  heat = 0;
+  get alone() {
+    const here = this.active.filter((i) => !this.people[i].flight && !this.people[i].stung);
+    return here.length === 1 ? here[0] : -1;
+  }
   get turn() {
     return Math.floor(this.stamp / 420);
   }
@@ -200,7 +243,7 @@ export class Honey extends Jungle {
     return this.stamp % 420;
   }
   get attack() {
-    return this.alarms[this.turn];
+    return this.alarms[this.turn] - this.heat;
   }
   get rattle() {
     return this.beat >= this.attack - 57;
@@ -220,10 +263,14 @@ export class Honey extends Jungle {
     }
     if (p.stung || p.flight) return idle;
     const concern = this.rattle ? 1 : this.mood;
-    const caution = 0.485 + p.luck * 0.68 + 0.065 * l;
+    const last = this.alone === i;
+    const caution = 0.47 + p.luck * 0.63 + 0.054 * l + (last ? 0.13 : 0);
     if (this.rattle) {
       const warning = this.beat - this.attack + 57;
-      if (warning >= p.reaction) return tap(false, true);
+      // The dash to safety takes 32 frames. Stay only if the next scoop
+      // will be ready in time. Lower levels sometimes outstay the warning.
+      const canRisk = last && p.cool + warning <= 22 && l > 0;
+      if (warning >= p.reaction && !canRisk) return tap(false, true);
     } else if (concern > caution) return tap(false, true);
     if (p.cool || this.beat < p.attempt) return idle;
     p.attempt = this.beat + Math.round(25 + this.random(i) * (18 - 5 * l));
@@ -237,6 +284,9 @@ export class Honey extends Jungle {
         Object.assign(p, beekeeper(), { luck, attempt, reaction });
       }
     }
+    if (!this.beat) this.heat = 0;
+    const last = this.alone;
+    let added = 0;
     if (this.beat === this.attack - 57) this.cue('warn');
     if (this.beat === this.attack) this.cue('bee');
     for (const i of this.active) {
@@ -263,12 +313,17 @@ export class Honey extends Jungle {
         continue;
       }
       if (c[i].pressA && !p.cool) {
-        const value = this.rattle ? 9 : this.mood > 0.53 ? 6 : 4;
+        const value = (this.rattle ? 9 : this.mood > 0.53 ? 6 : 4) + (last === i ? 5 : 0);
+        if (last === i) p.solo = this.frame;
+        added += this.active.length === 2 ? 5 : 3;
         p.bag += value;
         p.cool = 24;
         this.cue('grab', i, value);
       }
     }
+    // Apply pressure simultaneously. Scoops can never shorten an already
+    // active alarm or reduce the available warning below 57 frames.
+    this.heat += Math.max(0, Math.min(added, this.attack - this.beat - 58));
   }
   hud(i: number) {
     const p = this.people[i];
@@ -282,7 +337,7 @@ export class Honey extends Jungle {
             ? '走れ！'
             : this.rattle
               ? '逃げろ！'
-              : 'ハチミツ ' + p.bag + ' 点',
+              : (this.alone === i ? '独り占め ＋5　' : 'ハチミツ ') + p.bag + ' 点',
     };
   }
 }
@@ -309,6 +364,10 @@ const wanderer = (start: number) => ({
   best: 0,
   wait: 0,
   blind: 0,
+  stalled: 0,
+  torch: 0,
+  key: 0,
+  remembers: false,
   route: [] as number[],
   seen: [] as number[],
 });
@@ -321,6 +380,7 @@ export class Maze extends Jungle {
   readonly exit: number;
   readonly lengths: number[];
   readonly par: number;
+  readonly door: { from: number; dir: number; to: number; saved: number };
   constructor(seed: number, active?: readonly number[]) {
     super(seed, active);
     const stack = [this.start];
@@ -351,6 +411,27 @@ export class Maze extends Jungle {
     this.lengths = this.costs(this.exit);
     this.par = this.lengths[this.start];
     for (const p of this.people) p.best = this.par;
+    // The sealed arch is an optional one-way jump across chambers.
+    // Every ordinary passage stays open both ways, including the long way.
+    const path = [this.start];
+    for (const n of path) {
+      if (n === this.exit) break;
+      path.push(this.passages[n].find((t) => t >= 0 && this.lengths[t] < this.lengths[n])!);
+    }
+    const approaches = path.filter(
+      (n, j) => j >= 0.64 * this.par && j <= 0.798 * this.par && this.passages[n].includes(-1),
+    );
+    const from = approaches[integer(this.scenes, approaches.length)] ?? this.start;
+    const walls = [0, 1, 2, 3].filter((d) => this.passages[from][d] < 0);
+    const dir = walls[integer(this.scenes, walls.length)];
+    const jump = Math.min(Math.ceil(this.par * 0.184) + integer(this.scenes, 4), 13, this.lengths[from] - 1);
+    this.door = { from, dir, to: path[path.indexOf(from) + jump], saved: jump - 1 };
+  }
+  next(i: number) {
+    const p = this.people[i];
+    return p.at === this.door.from && !p.key
+      ? this.door.dir
+      : this.passages[p.at].findIndex((k) => k >= 0 && this.lengths[k] < this.lengths[p.at]);
   }
   private costs(goal: number) {
     const dist = this.passages.map(() => Infinity);
@@ -369,6 +450,7 @@ export class Maze extends Jungle {
     const p = this.people[i],
       paths = this.passages[p.at],
       dirs = [0, 1, 2, 3].filter((d) => paths[d] >= 0);
+    if (p.torch > this.frame || (p.remembers && p.at === this.door.from && !p.key)) return this.next(i);
     if (dirs.length === 1) return dirs[0];
     const fresh = dirs.filter((d) => !p.seen.includes(paths[d]));
     const candidates = fresh.length ? fresh : dirs;
@@ -383,6 +465,8 @@ export class Maze extends Jungle {
       // During the overview only, remember a route. Once the mist rolls in,
       // mistakes lead to ordinary dead ends and must be walked back.
       if (this.frame === this.preview) {
+        p.remembers = this.random(i) < [0.18, 0.39, 0.64, 0.83][l];
+        p.wait = this.frame + 3 + Math.floor(this.random(i) * (22 - l * 4));
         for (let n = this.start; n !== this.exit;) {
           const d = this.passages[n].findIndex((m) => m >= 0 && this.lengths[m] < this.lengths[n]);
           p.route[n] = d;
@@ -391,7 +475,11 @@ export class Maze extends Jungle {
       }
       return idle;
     }
-    if (p.step || p.bump || p.finished || !this.onBeat(i, 16 - 3 * l)) return idle;
+    if (p.step && this.frame - p.step === 16) {
+      const needsTurn = this.passages[p.to].filter((k) => k >= 0).length > 2;
+      p.wait = this.frame + 1 + Math.floor(this.random(i) * (15 - l * 4) * (needsTurn ? 1.44 : 0.86));
+    }
+    if (p.step || p.bump || p.finished || this.frame < p.wait) return idle;
     return cardinal(this.choose(i, l));
   }
   protected update(c: Control[]) {
@@ -405,12 +493,21 @@ export class Maze extends Jungle {
       if (!p.step && !p.bump) {
         const d = k.card;
         if (d < 0) continue;
-        const to = this.passages[p.at][d];
+        const useKey = !p.key && p.at === this.door.from && d === this.door.dir;
+        const to = useKey ? this.door.to : this.passages[p.at][d];
         p.face = Math.atan2(dx[d], dz[d]);
         if (to < 0) {
           p.bump = 10;
+          if (++p.blind >= 2) {
+            p.torch = this.frame + 104;
+            p.blind = 0;
+          }
           this.cue('miss', i);
           continue;
+        }
+        if (useKey) {
+          p.key = this.frame;
+          this.cue('glint', i, this.door.saved);
         }
         p.to = to;
         p.step = this.frame;
@@ -423,12 +520,22 @@ export class Maze extends Jungle {
         const t = (this.frame - p.step) / 16;
         p.x = a.x + (b.x - a.x) * t;
         p.z = a.z + (b.z - a.z) * t;
-        p.y = floorY(p.at) + (floorY(p.to) - floorY(p.at)) * t + 0.084 * Math.sin(Math.PI * t);
+        p.y =
+          floorY(p.at) +
+          (floorY(p.to) - floorY(p.at)) * t +
+          (p.key === p.step ? 1.9 : 0.084) * Math.sin(Math.PI * t);
         if (t >= 1) {
           p.seen.push(p.at);
           p.at = p.to;
           p.step = 0;
-          p.best = Math.min(p.best, this.lengths[p.at]);
+          const dist = this.lengths[p.at];
+          if (dist < p.best) {
+            p.stalled = p.blind = 0;
+            p.best = dist;
+          } else if (++p.stalled >= 3) {
+            p.torch = this.frame + 122;
+            p.stalled = 0;
+          }
           if (p.at === this.exit) {
             p.finished = this.frame;
             this.cue('finish', i);
@@ -472,7 +579,8 @@ const carrier = () => ({
   delivered: 0,
   flash: 0,
   held: 0,
-  untouched: 0,
+  pairs: 0,
+  bonus: 0,
 });
 export class Vault extends Jungle {
   readonly duration = 29;
@@ -508,6 +616,11 @@ export class Vault extends Jungle {
   get available() {
     return this.treasure.filter((t) => t.owner < 0 && !t.banked && !t.destroyed);
   }
+  bonus(i: number, type?: number) {
+    const items = this.people[i].bag.map((n) => this.treasure[n].type);
+    if (type !== undefined) items.push(type);
+    return items.includes(0) && items.some((t) => t !== 0) ? 18 : 0;
+  }
   closest(i: number) {
     const p = this.people[i];
     let distance = 1.04,
@@ -531,14 +644,16 @@ export class Vault extends Jungle {
         score = -Infinity;
       const pick = this.closest(i);
       let reach = false;
-      const limit = [2, 3, 4, 5][l];
+      const limit = [2, 3, 5, 5][l];
       if (p.weight < limit && p.z >= this.breach + 0.49) {
         for (const t of this.available) {
           const type = types[t.type],
             d = delta(p, t);
           if (type.weight + p.weight > capacity || t.z < this.breach + 0.24 + 0.12 * d) continue;
-          const value = type.value * 0.11 * l - d + this.wobble(i, 1.85 - 0.51 * l);
-          if (p.weight && d > 2.65) continue;
+          const pair = this.bonus(i, t.type) - this.bonus(i);
+          const value = (type.value + pair * 1.4) * 0.11 * l - d + this.wobble(i, 1.85 - 0.51 * l);
+          if (p.weight && d > (pair ? 4.35 : 2.65)) continue;
+          if (p.weight && this.bonus(i) && l > 1 && d > 1.31) continue;
           if (value > score) {
             goal = t;
             score = value;
@@ -621,11 +736,17 @@ export class Vault extends Jungle {
         p.weight = p.worth = 0;
         this.cue('smash', i);
       } else if (p.z >= bankLine && p.bag.length) {
-        this.scores[i] += p.worth;
+        const pair = this.bonus(i);
+        if (pair) {
+          p.bonus = this.frame;
+          p.pairs++;
+          this.cue('glint', i, pair);
+        }
+        this.scores[i] += p.worth + pair;
         p.delivered += p.bag.length;
         for (const id of p.bag) this.treasure[id].banked = true;
         this.tie[i] = p.delivered - 0.0001 * this.frame;
-        this.cue('coin', i, p.worth);
+        this.cue('coin', i, p.worth + pair);
         p.bag.length = 0;
         p.weight = p.worth = 0;
         p.flash = this.frame;
@@ -644,9 +765,15 @@ export class Vault extends Jungle {
       : p.z < this.safe
         ? '逃げろ！'
         : t
-          ? types[t.type].name + '　重さ ' + types[t.type].weight + '・' + types[t.type].value + ' 点'
+          ? types[t.type].name +
+            '　重さ ' +
+            types[t.type].weight +
+            '・' +
+            types[t.type].value +
+            ' 点' +
+            (this.bonus(i, t.type) > this.bonus(i) ? '  組＋18' : '')
           : p.worth
-            ? '入口へ！　＋' + p.worth + '点'
+            ? (this.bonus(i) ? 'セット完成！' : '入口へ！') + '　＋' + (p.worth + this.bonus(i)) + '点'
             : 'お宝を拾おう';
   }
 }

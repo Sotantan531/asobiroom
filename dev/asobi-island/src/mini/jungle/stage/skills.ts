@@ -12,6 +12,8 @@ import {
   Sentinel,
   LogRoll,
   vineTop,
+  ringX,
+  ringGap,
   bowY,
   bullY,
   drawFrames,
@@ -28,6 +30,8 @@ export class VineView extends SetScene<VineJump> {
   private readonly bars: T.Mesh[] = [];
   private readonly flags: T.Mesh[] = [];
   private readonly wreaths: T.Mesh[] = [];
+  private readonly gates: T.Mesh[] = [];
+  private readonly lights: T.Sprite[] = [];
   constructor(ctx: MiniContext) {
     super(ctx, 19, 19);
     const g = new Grove(this.ws, 19),
@@ -79,12 +83,12 @@ export class VineView extends SetScene<VineJump> {
     }
     for (let k = 0; k < 9; k++) {
       const t = k * 2.53;
-      cobble(d, v(23.4 + 0.3 * Math.sin(k), -0.62, -9 + t), 1.68 + 0.97 * Math.sin(0.46 * k), 0x735746);
-      g.bloom(v(23.4, 1.14, -9 + t), 1.34);
+      cobble(d, v(25.12 + 0.3 * Math.sin(k), -0.62, -9 + t), 1.68 + 0.97 * Math.sin(0.46 * k), 0x735746);
+      g.bloom(v(25.13, 1.14, -9 + t), 1.34);
     }
     // The measuring lines are in metres and share the x-axis of the flight.
-    g.court(4.056, 0, 31.99, 9.21, 0, true, 2.4);
-    for (let i = 0; i <= 19; i++) {
+    g.court(5.576, 0, 35.05, 9.21, 0, true, 2.4);
+    for (let i = 0; i <= 23; i++) {
       const bold = i % 5 === 0;
       d.block(v(i, 0.012, 0), bold ? 0.149 : 0.041, 0.032, 9.12, bold ? 0xffe789 : 0xffeccc, F.Canvas, 0.01);
       d.block(v(i + 0.023, 0.021, -4.33), 0.14, 0.055, 0.43, gilt, F.Gilt, 0.01);
@@ -101,6 +105,27 @@ export class VineView extends SetScene<VineJump> {
     d.post(v(0, vineTop + 0.18, -4.13), v(0, vineTop + 0.18, 4.13), 0.241, wood, F.Bark, 10);
     bunting(d, v(-8.19, 7.8, -3.31), v(3.76, 8.62, -5.06), 1.74, 16, [0xf74238, 0xffd43a, 0x0c9352, 0x17aaf2]);
     for (const i of seats) {
+      const rim = this.prop(
+        'Trade wind hoop',
+        (a) => {
+          a.at(new T.Matrix4().makeRotationZ(PI * 0.5), () => {
+            hoop(a, v(), ringGap + 0.093, 0.074, 0xff9b08, 28);
+            hoop(a, v(), ringGap + 0.154, 0.04, 0xffeb52);
+            hoop(a, v(), ringGap + 0.015, 0.019, 0xfff8bf);
+          });
+          for (let j = 0; j < 8; j++) {
+            const t = j * PI * 0.25,
+              y = Math.cos(t) * (ringGap + 0.14),
+              z = Math.sin(t) * (ringGap + 0.14);
+            a.oval(v(0, y, z), 0.119, 0.088, 0.087, j % 2 === 0 ? 0xffffae : 0xffbc27, F.Gilt, 8, 4);
+          }
+          for (const sign of [-1, 1])
+            a.beam(v(-0.25, 1.224, 0.291 * sign), v(0.19, 1.224), 0.128, 0.076, 0xffe662, F.Gilt, 0.015);
+        },
+        this.ws.gloss.clone(),
+      );
+      this.gates.push(rim);
+      this.lights.push(this.ws.sprite(this.root, v(), 0xffe966, 2.753, 0.41));
       const rope = this.ws.add('Liana');
       this.lianas.push(rope);
       this.prop(
@@ -167,28 +192,49 @@ export class VineView extends SetScene<VineJump> {
         bar = this.bars[i],
         flag = this.flags[i],
         wreath = this.wreaths[i];
-      rope.visible = bar.visible = s.mask[i];
+      const ring = this.gates[i],
+        glow = this.lights[i];
+      ring.visible = glow.visible = rope.visible = bar.visible = s.mask[i];
       flag.visible = wreath.visible = s.mask[i] && !!p.landed;
       if (!s.mask[i]) continue;
       const z = this.lane(i, 2.34),
         flight = (s.frame - p.released) / 60;
+      const line = !p.released && s.through(i);
+      const burst = p.boosted && s.frame - p.boosted < 41 ? 1 - (s.frame - p.boosted) / 41 : 0;
+      ring.position.set(ringX, s.height, z);
+      const close = p.landed || p.x > ringX + 0.471;
+      ring.visible = glow.visible = !close;
+      ring.scale.setScalar((1 + burst * 0.26) * (1 - smooth(0.02, 0.47, p.x - ringX)));
+      const mat = ring.material as T.MeshStandardMaterial;
+      mat.emissive.setHex(line ? 0x80ff8f : 0xffbb14);
+      mat.emissiveIntensity = line ? 1.139 : 0.196 + burst;
+      glow.position.copy(ring.position);
+      glow.material.opacity = line ? 0.927 : 0.119 + 0.691 * burst;
+      glow.material.color.setHex(line ? 0x18ff6b : 0xffcf2c);
+      if (line && this.local.includes(i))
+        this.ui.caption('wind' + i, v(ringX, s.height + 1.241, z), '離す！', 'good');
       const tilt = p.released
         ? (p.angle * Math.cos(flight * 1.2) + (p.w / 1.2) * Math.sin(flight * 1.2)) * Math.exp(-flight * 0.12)
         : p.angle;
+      const retract = p.released ? 1 - smooth(0.041, 0.371, flight) : 1;
+      rope.visible = bar.visible = retract > 0.04;
+      rope.scale.y = retract;
       rope.position.set(0.075, vineTop, z + 0.346);
       rope.rotation.z = tilt;
-      bar.position.copy(rope.position).add(v(6.6 * Math.sin(tilt), -6.6 * Math.cos(tilt)));
+      bar.position.copy(rope.position).add(v(6.6 * retract * Math.sin(tilt), -6.6 * retract * Math.cos(tilt)));
       bar.rotation.y = 0.19;
       const action: Motion = p.landed ? (p.result >= 1000 ? 'happy' : 'land') : p.released ? 'jump' : 'ride';
       const q = v(p.x, p.y + (p.released ? 0.473 * (1 - smooth(0, 0.38, flight)) : 0.473), z);
       const text = p.landed
         ? (p.result / 100).toFixed(2) + 'm'
         : p.released
-          ? ''
-          : s.canPump(i)
-            ? 'こぐ'
-            : p.w > 0 && p.angle > 0.2 && p.angle < 0.86
-              ? '離す'
+          ? p.boosted
+            ? '追い風！'
+            : ''
+          : line
+            ? '離す！'
+            : s.canPump(i)
+              ? 'こぐ'
               : '';
       const body = this.actor(
         i,
@@ -208,7 +254,13 @@ export class VineView extends SetScene<VineJump> {
     }
     const p = s.people[this.focus];
     this.ui.ribbon(
-      p.released ? '飛距離' : 'スピード',
+      p.released
+        ? p.boosted
+          ? '追い風！'
+          : '飛距離'
+        : s.through(this.focus)
+          ? '緑の輪！ 今離そう'
+          : '金の輪で追い風',
       p.released ? Math.max(0, p.x).toFixed(2) + ' m' : Math.abs(p.w * 6.6).toFixed(1) + ' m/s',
       !p.released ? Math.abs(p.w) / 1.645 : undefined,
     );
@@ -216,6 +268,8 @@ export class VineView extends SetScene<VineJump> {
 }
 
 export class LogView extends SetScene<LogRoll> {
+  private readonly wakes: T.Mesh[] = [];
+  private readonly lifelines: T.Mesh[] = [];
   private readonly barrel: T.Group;
   private readonly halos: T.Mesh[] = [];
   private readonly drips: T.Group[] = [];
@@ -257,6 +311,45 @@ export class LogView extends SetScene<LogRoll> {
       this.barrel,
     );
     for (const i of seats) {
+      this.lifelines.push(
+        this.prop('Braided rescue loop', (a) => {
+          a.at(new T.Matrix4().makeRotationX(PI * 0.5), () => {
+            hoop(a, v(), 0.23, 0.055, 0xeb8e16);
+            hoop(a, v(0, -0.038), 0.236, 0.02, 0xfff19a);
+          });
+          a.post(v(0, 0.209), v(0, 7.94), 0.061, hemp, F.Timber, 8);
+          lash(a, v(0, 0.349), 0.07, 4, 0.041, color[i]);
+          // The bright strand twists up through the canopy, out of frame.
+          const twist = slots(76, (j) =>
+            v(0.055 * Math.cos(j * 1.27), 0.526 + 0.079 * j, 0.055 * Math.sin(j * 1.27)),
+          );
+          a.pipe(twist, 0.017, 0xffe28b, F.Marble, 5);
+          for (let k = 0; k < 4; k++)
+            blade(a, v(0, 1.82 + k * 0.762), (k % 2 ? 1 : -1) * 1.25, 0.464, 0.123, 0.126, 0.189, 0x86c51b, 4);
+        }),
+      );
+      this.wakes.push(
+        this.prop(
+          'Counter warning',
+          (a) => {
+            hoop(a, v(), 0.711, 0.051, 0xffd605);
+            hoop(a, v(), 0.814, 0.023, 0xfff978);
+            for (let k = 0; k < 8; k++) {
+              const t = k * PI * 0.25;
+              a.beam(
+                v(0.81 * Math.cos(t), 0.03, 0.81 * Math.sin(t)),
+                v(0.926 * Math.cos(t), 0.03, 0.926 * Math.sin(t)),
+                0.064,
+                0.048,
+                0xffec23,
+                F.Gilt,
+                0.012,
+              );
+            }
+          },
+          this.ws.unlit,
+        ),
+      );
       this.halos.push(this.prop('Balance marker', (a) => hoop(a, v(), 0.612, 0.039, color[i]), this.ws.gloss));
       const wake = this.ws.add('Wake');
       this.drips.push(wake);
@@ -281,7 +374,7 @@ export class LogView extends SetScene<LogRoll> {
     g.seal();
   }
   protected draw(s: LogRoll) {
-    this.frame(v(0, 1.68, 0), 13.48, 20.8, -0.916, 34);
+    this.frame(v(0, this.local.length > 1 ? 2.13 : 1.89, 0), 13.48, 20.8, -0.916, 34);
     const bob = 0.061 * Math.sin(4 * this.time) + 0.038 * Math.sin(3.72 * this.time);
     this.barrel.position.y = bob;
     this.barrel.rotation.x = -s.spin;
@@ -289,24 +382,35 @@ export class LogView extends SetScene<LogRoll> {
       const h = this.halos[i],
         p = s.people[i],
         w = this.drips[i];
+      const ring = this.wakes[i],
+        line = this.lifelines[i];
+      line.visible = s.mask[i] && !!p.cling;
       h.visible = s.mask[i] && !p.out;
+      ring.visible = h.visible && !!(p.threat || p.cling);
       w.visible = s.mask[i];
       if (!s.mask[i]) continue;
       const t = p.out ? (s.frame - p.out) / 60 : 0,
         drop = Math.min(1, t / 0.42);
       const side = Math.sign(p.angle) || 1;
-      const x = Math.sin(p.angle) * 1.2 + side * drop * 0.95;
-      const y = p.out ? lerp(0.53, -0.68, drop) + bob : Math.cos(p.angle) * 1.211 + bob;
+      const climb = p.cling ? Math.min(1, p.pull / 10) : 0;
+      const x = Math.sin(p.angle) * 1.2 + side * (drop * 0.95 - climb * 0.233);
+      const y = p.out ? lerp(0.53, -0.68, drop) + bob : Math.cos(p.angle) * 1.211 + bob + 0.173 * climb;
       const z = this.lane(i, 2.64);
+      if (line.visible) {
+        line.position.set(x - 0.228 * side - 0.186, y + 1.131, z - 0.272 * side + 0.125);
+        line.rotation.set(0.013 * Math.sin(s.time * 8), -0.915, 0.296 * side, 'YXZ');
+      }
       const action: Motion = p.out
         ? 'swim'
-        : p.kick > 54
-          ? 'punch'
-          : Math.abs(p.angle) > 0.54
-            ? 'scared'
-            : Math.abs(p.lean) > 0.27
-              ? 'run'
-              : 'idle';
+        : p.cling
+          ? 'ride'
+          : p.kick > 54
+            ? 'punch'
+            : Math.abs(p.angle) > 0.54
+              ? 'scared'
+              : Math.abs(p.lean) > 0.27
+                ? 'run'
+                : 'idle';
       const actor = this.actor(
         i,
         v(x, y, z),
@@ -315,20 +419,53 @@ export class LogView extends SetScene<LogRoll> {
         1.12,
         p.out ? null : y,
         undefined,
-        p.out ? '' : Math.abs(p.angle) > 0.56 ? '！' : '',
+        p.out
+          ? ''
+          : p.cling
+            ? p.angle < 0
+              ? '右へ！ →'
+              : '← 左へ！'
+            : p.threat
+              ? '回す！'
+              : p.counter && s.frame - p.counter < 36
+                ? '反撃＋9'
+                : p.saved && s.frame - p.saved < 27
+                  ? '回復＋6'
+                  : p.angle < -0.56
+                    ? '右 →'
+                    : p.angle > 0.56
+                      ? '← 左'
+                      : '',
       );
-      actor.rotation.z = p.out ? 0 : -p.angle * 0.56 + p.lean * 0.27;
+      actor.rotation.z = p.out
+        ? 0
+        : p.cling
+          ? -p.angle * (0.574 - 0.246 * climb)
+          : -p.angle * 0.56 + p.lean * 0.27;
       h.position.set(x, y + 0.023, z);
       h.rotation.z = -p.angle;
+      ring.position.copy(h.position).y += 0.035;
+      ring.rotation.set(0, p.tilt * this.time * 4, -p.angle, 'ZXY');
+      ring.scale.setScalar(
+        p.cling ? 0.65 + (0.28 * (p.cling - s.frame)) / 60 : 1 + (0.121 * (p.threat - s.frame)) / 24,
+      );
       w.position.set(p.out ? x : side * 1.16, 0.046, z);
       w.scale.setScalar(p.out ? 1 : cap(Math.abs(s.omega) * 0.47, 0.16, 1));
     }
     const p = s.people[this.focus];
     if (!p.out)
       this.ui.ribbon(
-        'バランス',
+        p.cling
+          ? 'つかまって！'
+          : p.threat
+            ? '蹴り返そう！'
+            : p.kick
+              ? 'バランス'
+              : p.rope
+                ? '救助ロープ 1'
+                : '最後のチャンス',
         p.angle < -0.23 ? '右へ →' : p.angle > 0.23 ? '← 左へ' : '安定',
-        1 - Math.abs(p.angle) / 1.08,
+        p.cling ? (p.cling - s.frame) / 60 : 1 - Math.abs(p.angle) / 1.08,
       );
     else this.ui.ribbon('生存時間', (p.out / 60).toFixed(1) + ' 秒');
   }
@@ -388,6 +525,8 @@ export class ArcheryView extends SetScene<Archery> {
   private readonly bows: T.Group[] = [];
   private readonly strings: T.Mesh[][] = [];
   private readonly arrows: T.Mesh[] = [];
+  private readonly apples: T.Mesh[] = [];
+  private readonly shine: T.Sprite[] = [];
   constructor(ctx: MiniContext) {
     super(ctx, 27, 22);
     this.ctx.scene.fog = new T.FogExp2(0x99d9d8, 0.007);
@@ -403,6 +542,21 @@ export class ArcheryView extends SetScene<Archery> {
       const board = this.ws.add('Archery lane');
       this.boards.push(board);
       this.prop('Target rings', target, this.ws.gloss, board);
+      const fruit = this.prop(
+        'Golden mango',
+        (a) => {
+          a.oval(v(), 0.398, 0.415, 0.273, 0xffb302, F.Gilt, 18, 8);
+          a.oval(v(-0.143, 0.173, 0.197), 0.115, 0.067, 0.064, 0xfffcf4, F.Marble, 8, 5);
+          a.post(v(0, 0.314), v(0.143, 0.612), 0.034, 0x9c4920, F.Bark, 7, 0.023);
+          a.oval(v(0.261, 0.451), 0.244, 0.094, 0.082, 0x6fea32, F.Leaf, 9, 4);
+          a.at(new T.Matrix4().makeRotationX(PI * 0.5), () => hoop(a, v(), 0.468, 0.031, 0xfff781, 19));
+          a.badge(v(0.048, -0.051, 0.261), 0.164, 0.037, 0xffec78);
+        },
+        this.ws.gloss,
+        board,
+      );
+      this.apples.push(fruit);
+      this.shine.push(this.ws.sprite(board, v(), 0xffd434, 1.49, 0.57));
       this.prop(
         'Tripod',
         (a) => {
@@ -459,6 +613,13 @@ export class ArcheryView extends SetScene<Archery> {
       const x = this.lane(i, 4.81),
         t = Math.min(1, p.draw / drawFrames);
       board.position.set(x, bullY, -targetZ);
+      const mango = this.apples[i],
+        flare = this.shine[i],
+        fruit = s.fruit();
+      mango.position.set(fruit.x, fruit.y - bullY, 0.339);
+      mango.rotation.z = 0.14 * Math.sin(3.4 * this.time);
+      mango.visible = flare.visible = !p.gold;
+      flare.position.copy(mango.position).z += 0.13;
       const pos = v(x - 0.17, 0.184, 0);
       const motion: Motion = p.impact
         ? p.points > 7
@@ -510,11 +671,11 @@ export class ArcheryView extends SetScene<Archery> {
         this.ui.mark(
           'impact' + i,
           v(x, bullY + 0.39, -targetZ + 0.25),
-          p.points ? p.points + '点' : 'ミス',
+          p.gold ? '金の実！ 16点' : p.points ? p.points + '点' : 'ミス',
           p.points > 7 ? 'glow' : '',
         );
     }
-    this.ui.ribbon(s.forecast, '弓 ' + Math.round(pressure * 100) + '%', pressure);
+    this.ui.ribbon(s.forecast, '金の実 16点', pressure);
   }
 }
 
@@ -523,6 +684,8 @@ export class SentinelView extends SetScene<Sentinel> {
   private readonly shafts: T.Mesh[] = [];
   private readonly eyes: T.Sprite[] = [];
   private readonly path: T.Group[] = [];
+  private readonly charge: T.Mesh[] = [];
+  private readonly flags: T.Mesh[] = [];
   constructor(ctx: MiniContext) {
     super(ctx, 31, 18);
     const g = new Grove(this.ws, 31),
@@ -596,6 +759,38 @@ export class SentinelView extends SetScene<Sentinel> {
         lane,
       );
       this.path.push(lane);
+      this.charge.push(
+        this.prop(
+          'Starting halo',
+          (a) => {
+            hoop(a, v(), 0.675, 0.063, 0x32f697);
+            hoop(a, v(), 0.786, 0.036, 0xe2ffad);
+            for (const dir of [-1, 1])
+              for (let j = 0; j < 3; j++) {
+                a.beam(
+                  v(dir * 0.304, 0.064, 1.21 + j * 0.314),
+                  v(0, 0.064, 0.99 + j * 0.314),
+                  0.127,
+                  0.086,
+                  0x7ef66a,
+                  F.Marble,
+                  0.02,
+                );
+              }
+          },
+          this.ws.unlit,
+        ),
+      );
+      this.flags.push(
+        this.prop(
+          'Ready light',
+          (a) => {
+            a.oval(v(), 0.329, 0.332, 0.313, 0x14ff95, F.Marble, 16, 8);
+            a.oval(v(-0.082, 0.146, 0.265), 0.068, 0.069, 0.062, 0xffffff, F.Marble, 8, 4);
+          },
+          this.ws.unlit,
+        ),
+      );
     }
     g.seal();
   }
@@ -614,10 +809,14 @@ export class SentinelView extends SetScene<Sentinel> {
       beam.scale.z = 1.51;
     }
     for (const eye of this.eyes) eye.visible = s.gaze > 0.34;
-    this.hemi.color.setHex(s.watching ? 0xffbcb4 : s.warning ? 0xffe298 : 0xf2ffff);
+    this.hemi.color.setHex(s.watching ? 0xffbcb4 : s.green ? 0xbfffad : s.warning ? 0xffe298 : 0xf2ffff);
     for (const i of seats) {
       const p = s.people[i];
       this.path[i].visible = s.mask[i];
+      const ring = this.charge[i],
+        flag = this.flags[i];
+      ring.visible = s.mask[i] && !p.finished && (p.ready || !!p.burst);
+      flag.visible = s.mask[i] && !p.finished && s.green;
       if (!s.mask[i]) continue;
       const x = this.lane(i, 2.87);
       this.path[i].position.x = x;
@@ -631,6 +830,8 @@ export class SentinelView extends SetScene<Sentinel> {
               ? 'scared'
               : 'stop';
       const q = v(x, 0.038, -p.distance);
+      ring.position.copy(q).y += 0.067;
+      flag.position.copy(q).add(v(0.846, 1.868, 0));
       this.actor(
         i,
         q,
@@ -639,12 +840,32 @@ export class SentinelView extends SetScene<Sentinel> {
         1.15,
         0.038,
         p.speed > 0.43 ? p.stride * 0.32 : undefined,
-        p.stun ? '−3 m' : p.finished ? 'ゴール' : '',
+        p.stun
+          ? '−3 m'
+          : p.finished
+            ? 'ゴール'
+            : p.ready
+              ? 'ため成功'
+              : p.burst
+                ? '加速！'
+                : s.green
+                  ? '離す！'
+                  : '',
       );
     }
     const p = s.people[this.focus];
     this.ui.ribbon(
-      s.watching ? '止まれ！' : s.warning ? 'ブレーキ！' : '進め！',
+      s.watching
+        ? '止まれ！'
+        : s.green
+          ? '緑！ 今離そう！'
+          : s.warning
+            ? s.before > 33
+              ? '緑で離そう'
+              : 'ブレーキ！'
+            : p.burst
+              ? '加速！'
+              : '進め！',
       Math.floor((100 * p.distance) / s.length) + '%',
       p.distance / s.length,
     );

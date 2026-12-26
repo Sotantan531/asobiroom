@@ -32,6 +32,7 @@ const stylesheet = `
 .jn-mark.glow{background:linear-gradient(#ff953d,#ae2300);color:#fffab8}
 .jn-mark.danger{background:linear-gradient(#f40e3d,#85000a);border-color:#fff;color:#fff}
 .jn-mark.good{background:linear-gradient(#00ba91,#066257);border-color:#fff0a3}
+.jn-mark.player{background:linear-gradient(var(--hi),var(--mid) 51%,var(--lo));border-color:white;color:white;font-size:calc(var(--em)*1.74);padding:.13em .26em}
 .jn-mark.icon{font-size:calc(var(--em)*2.35);background:none;border:0;box-shadow:none;padding:0;color:#ffdd34;-webkit-text-stroke:.18em #2d1c0e;paint-order:stroke fill}
 .jn-mark.aim{z-index:2;padding:0;width:1.65em;height:1.65em;border:.095em solid #fff;background:none;
  box-shadow:inset 0 0 0 .084em var(--mid),0 0 .1em #0a1135;translate:-50% -50%}
@@ -50,7 +51,12 @@ const stylesheet = `
  clip-path:inset(0 calc(100% - var(--value)) 0 0 round 1em)}
 .jn-layer.maze .jn-tag{font-size:calc(var(--em)*1.23)}
 .jn-layer.maze .jn-focus{font-size:calc(var(--em)*1.49)}
-.jn-layer.shared .jn-strip{bottom:19.9%;font-size:calc(var(--em)*1.31);left:50%}
+.jn-layer.shared .jn-strip{bottom:19.9%;font-size:calc(var(--em)*1.41);left:50%}
+@container(aspect-ratio >= 6/5) and (max-height:500px){
+  .jn-strip {font-size:calc(var(--em)*1.59)}
+  .jn-mark:not(.aim,.icon){font-size:calc(var(--em)*1.61)}
+  .jn-tag b{font-size:.925em}
+}
 @container(aspect-ratio < 6/5){
  .jn-tag{font-size:clamp(8px,2.44cqw,20px)}.jn-focus{font-size:clamp(10px,2.98cqw,22px)}
  .jn-strip,.jn-layer.shared .jn-strip{font-size:clamp(10px,2.73cqw,21px);bottom:21%;left:50%;max-width:95%}
@@ -71,10 +77,12 @@ const el = (name: string, cls = '') => {
   node.className = cls;
   return node;
 };
+type CaptionMode = 'hide' | 'raise' | 'pin';
 interface Mark {
   node: HTMLElement;
   visible: boolean;
   pos: T.Vector3;
+  caption?: CaptionMode;
 }
 type Bubble = Mark & { id: number; txt: HTMLElement; cached: T.Vector3 };
 export class JungleHUD {
@@ -136,6 +144,13 @@ export class JungleHUD {
     n.pos.copy(p);
     if (style !== 'aim') set(n.node, value);
   }
+  /** Move a caption up when another player runs beneath it. Keep vital
+   * prompts pinned. Ground and colour cues persist if extra text must hide. */
+  caption(key: string, p: T.Vector3, value: string, style = '', mode: CaptionMode = 'hide') {
+    this.mark(key, p, value, style);
+    const mark = this.marks.get(key)!;
+    mark.caption = mode;
+  }
   ribbon(title: string, detail = '', progress?: number) {
     this.strip.hidden = false;
     set(this.lead, title);
@@ -153,18 +168,6 @@ export class JungleHUD {
   draw() {
     const cam = this.ctx.camera;
     const stack: Bubble[] = [];
-    for (const n of this.marks.values()) {
-      if (!n.visible) {
-        n.node.hidden = true;
-        continue;
-      }
-      const q = this.clip.copy(n.pos).project(cam);
-      if (Math.abs(q.x) > 1.06 || Math.abs(q.y) > 1 || q.z > 1) {
-        n.node.hidden = true;
-        continue;
-      }
-      this.place(n, 50 + 50 * q.x, 50 - 50 * q.y);
-    }
     const portrait = cam.aspect < 1.2;
     const placed = this.labels.filter((n) => n.visible);
     for (const n of this.labels) n.node.hidden = !n.visible;
@@ -203,6 +206,41 @@ export class JungleHUD {
         }
     }
     for (const n of stack) this.place(n, n.cached.x, n.cached.y);
+    const shared = (this.ctx.local?.length ?? 1) > 1;
+    for (const n of this.marks.values()) {
+      if (!n.visible) {
+        n.node.hidden = true;
+        continue;
+      }
+      const q = this.clip.copy(n.pos).project(cam);
+      if (Math.abs(q.x) > 1.06 || Math.abs(q.y) > 1 || q.z > 1) {
+        n.node.hidden = true;
+        continue;
+      }
+      const x = 50 + 50 * q.x;
+      let y = 50 - 50 * q.y;
+      if (n.caption) {
+        const width = (2.6 + 0.68 * Math.min(7, n.node.textContent?.length ?? 0)) * (portrait ? 2.42 : 1);
+        const fits = (py: number) =>
+          x >= width &&
+          x <= 100 - width &&
+          py >= (portrait ? 19 : 16.15) &&
+          py <= (portrait || shared ? 72.5 : 86) &&
+          (py < 71 || (x > 20 && x < 72)) &&
+          !stack.some(
+            (b) => Math.abs(x - b.cached.x) < width && Math.abs(py - b.cached.y) < (portrait ? 4.6 : 8.5),
+          );
+        if (!fits(y)) {
+          const lift = portrait ? 5.1 : 9.36;
+          if (n.caption !== 'hide' && fits(y - lift)) y -= lift;
+          else if (n.caption !== 'pin' || x < 4 || x > 96 || y < 14 || y > 82) {
+            n.node.hidden = true;
+            continue;
+          }
+        }
+      }
+      this.place(n, x, y);
+    }
   }
   dispose() {
     this.layer.remove();

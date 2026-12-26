@@ -19,6 +19,9 @@ import {
   width,
   riverFall,
   leapFrames,
+  surfFrames,
+  chargeStart,
+  chargeEnd,
 } from '../rules/river';
 import { color } from './overlay';
 import { Repeater } from './repeat';
@@ -42,6 +45,8 @@ function curl(d: Clay, p: Point, r: number, c = 0xd8fbff) {
 
 export class CrossingView extends SetScene<Crossing> {
   private readonly logBatch: Repeater;
+  private readonly crowns: Repeater;
+  private readonly bell: T.Group;
   private readonly alligator = makeCrocodile();
   private readonly crocBatch: Repeater;
   private readonly waves: Repeater;
@@ -79,6 +84,30 @@ export class CrossingView extends SetScene<Crossing> {
       }
     }
     g.finishArch(v(0, 0.28, -22.68), 12.53, 3.06);
+    this.bell = this.ws.add('Finish bell', v(0, 3.229, -22.41));
+    this.prop(
+      'Bell lip',
+      (a) => {
+        a.body(
+          v(),
+          [
+            [-0.797, 0.383],
+            [-0.731, 0.416],
+            [-0.594, 0.29],
+            [-0.267, 0.214],
+            [-0.168, 0.092],
+          ],
+          0xfeba28,
+          F.Gilt,
+          16,
+        );
+        hoop(a, v(0, -0.722), 0.399, 0.045, 0xffed84);
+        a.oval(v(0, -0.869), 0.108, 0.133, 0.108, gilt, F.Gilt, 9, 6);
+        a.post(v(), v(0, -0.191), 0.048, wood, F.Timber, 7);
+      },
+      this.ws.gloss,
+      this.bell,
+    );
     for (const side of [-1, 1])
       for (let j = 0; j < 7; j++) {
         const p = v(7.16 * side, -0.14, -2.68 * j - 0.77);
@@ -88,6 +117,19 @@ export class CrossingView extends SetScene<Crossing> {
     const trunk = this.prop('Drifting log', (a) => log(a, 0.48, 3.62));
     const halo = this.prop('Ripple', (a) => curl(a, v(), 1.78, 0xd8ffff), this.ws.unlit);
     halo.scale.z = 0.34;
+    const golden = this.prop(
+      'Crest of the final jump',
+      (a) => {
+        hoop(a, v(0, 0.039), 1.045, 0.039, 0xffb710, 28);
+        hoop(a, v(0, 0.055), 1.092, 0.019, 0xfff1a4, 28);
+        for (const side of [-1, 1]) {
+          a.beam(v(side * 0.46, 0.067, -0.908), v(0, 0.067, -1.27), 0.136, 0.06, 0xffeb63, F.Gilt, 0.008);
+          a.beam(v(side * 0.46, 0.073, -1.25), v(0, 0.073, -1.612), 0.131, 0.06, 0xffb545, F.Gilt, 0.008);
+        }
+      },
+      this.ws.unlit,
+    );
+    this.crowns = new Repeater(this.root, golden, 4);
     this.logBatch = new Repeater(this.root, trunk, 24);
     this.crocBatch = new Repeater(this.root, this.alligator.root, 24);
     this.waves = new Repeater(this.root, halo, 48);
@@ -113,8 +155,11 @@ export class CrossingView extends SetScene<Crossing> {
     const front = Math.min(...rows),
       back = Math.max(...rows),
       extent = back - front;
-    const z = Math.max(-s.end * rowStep + 0.29, (front + back) * 0.5 - 1.56);
-    this.frame(v(0, 0.6, z), Math.max(19.11, extent * 2.09 + 9.81), 52.5, 0, 31);
+    // A wide field still leaves room for the last player's inputs; keep
+    // the rear swimmer above the shared touch strip as the party separates.
+    const wide = smooth(3.7, 10.18, extent);
+    const z = Math.max(-s.end * rowStep + 0.29, (front + back) * 0.5 - 1.56 + 0.827 * wide);
+    this.frame(v(0, 0.6, z), Math.max(19.11, extent * 2.042 + 8.43), 52.5 - 3.71 * wide, 0, 31);
     for (const o of s.surfaces) {
       if (Math.abs(o.z - z) > 8.16 + 0.71 * extent || Math.abs(o.x) > 8.46) continue;
       const y = 0.042 * Math.sin(this.time * 3 + o.x) + 0.051;
@@ -127,8 +172,26 @@ export class CrossingView extends SetScene<Crossing> {
         c.root.scale.setScalar(0.651);
         c.pose(this.time + 0.17 * o.id, o.warning ? 1 : 0.068);
         const tint = o.warning ? 0.83 + 0.19 * Math.sin(this.time * 22) : 0;
-        this.crocBatch.add(this.highlight.setRGB(1 + 12 * tint, 1 - 0.76 * tint, 1 - 0.61 * tint));
-        if (o.warning) this.ui.mark('dive' + o.id, v(o.x, 1.13, o.z), '！', 'danger');
+        const gold = s.gold(o);
+        if (gold && o.dive < 0.5) {
+          const crown = this.crowns.model;
+          crown.position.set(o.x, -0.04, o.z);
+          const pulse = s.active.some((i) => s.people[i].raft === o.id && s.crest(i));
+          crown.scale.set(1.13, pulse ? 6 : 1, pulse ? 0.793 : 0.59);
+          this.crowns.add();
+        }
+        this.crocBatch.add(
+          gold && (!o.warning || s.active.some((i) => s.people[i].raft === o.id && s.crest(i)))
+            ? this.highlight.setRGB(8.271, 1.312, 0.087)
+            : this.highlight.setRGB(1 + 12 * tint, 1 - 0.76 * tint, 1 - 0.61 * tint),
+        );
+        if (o.warning && !s.active.some((i) => s.people[i].raft === o.id && !s.people[i].leap))
+          this.ui.caption(
+            'dive' + o.id,
+            v(o.x, 1.13, o.z),
+            o.spring ? '↑↑' : '！',
+            o.spring ? 'glow' : 'danger',
+          );
       } else {
         const m = this.logBatch.model;
         m.position.set(o.x, y - 0.123, o.z);
@@ -138,6 +201,7 @@ export class CrossingView extends SetScene<Crossing> {
       }
     }
     this.waves.finish();
+    this.crowns.finish();
     this.crocBatch.finish();
     this.logBatch.finish();
     // Keep boots apart when two explorers board at nearly the same point.
@@ -168,7 +232,7 @@ export class CrossingView extends SetScene<Crossing> {
       target.visible = ring.visible = false;
       if (!s.mask[i]) continue;
       const floor = 0.372;
-      const moving = p.leap ? (s.frame - p.leap) / leapFrames : 0;
+      const moving = p.leap ? (s.frame - p.leap) / (p.surf ? surfFrames : leapFrames) : 0;
       const jump = p.leap || p.fall;
       const motion: Motion = p.finished
         ? 'cheer'
@@ -191,26 +255,88 @@ export class CrossingView extends SetScene<Crossing> {
         0.755,
         p.fall ? null : floor,
         moving || undefined,
-        p.fall ? '！' : p.finished ? 'ゴール' : '',
+        p.fall
+          ? '！'
+          : p.finished
+            ? 'ゴール'
+            : p.leap
+              ? p.surf
+                ? '岸まで！'
+                : p.spring
+                  ? '2 列！'
+                  : ''
+              : s.crest(i)
+                ? '↑ ゴール！'
+                : raft?.spring
+                  ? '↑で跳ぶ'
+                  : s.gold(raft) && s.frame - p.rode < chargeStart
+                    ? 'ため…'
+                    : raft?.warning
+                      ? '！'
+                      : '',
       );
       if (this.local.includes(i) && !p.finished && !p.fall) {
         if (jump) {
           target.visible = true;
+          target.scale.setScalar(p.surf ? 1.68 : p.spring ? 1.38 : 1);
           target.position.set(p.toX, 0.491, -p.toRow * rowStep);
         } else {
+          if (!p.wait && p.previewRow !== p.row && Math.abs(p.previewX) <= width) {
+            target.visible = true;
+            target.scale.setScalar(
+              (p.previewRow - p.row >= 3 ? 1.58 : p.previewRow - p.row === 2 ? 1.28 : 0.77) +
+                0.08 * Math.cos(s.time * 8),
+            );
+            target.position.set(p.previewX, 0.51, -p.previewRow * rowStep);
+          }
           ring.visible = true;
           ring.position.set(p.x, 0.494, p.z);
         }
       }
     }
     const p = s.people[this.focus];
-    this.ui.ribbon('向こう岸へ', s.end - p.top + ' 列', p.top / s.end);
+    this.bell.rotation.z = s.ending ? 0.684 * Math.sin(12 * this.time) : 0;
+    const surf = s.crest(this.focus),
+      charging = s.gold(s.surfaces[p.raft]) && !p.leap && s.frame - p.rode < chargeStart;
+    const hint = p.fall
+      ? '川に落ちた！'
+      : p.leap && p.surf
+        ? '金の波！'
+        : p.leap && p.spring
+          ? '2列ジャンプ！'
+          : surf
+            ? '↑とジャンプで岸へ！'
+            : charging
+              ? '金の波を待とう'
+              : s.surfaces[p.raft]?.spring && !p.leap
+                ? '↑とジャンプで2列！'
+                : s.surfaces[p.raft]?.warning && !p.leap
+                  ? 'ワニが潜る！'
+                  : p.row === 7 && !p.leap
+                    ? '中間地点！'
+                    : p.top >= 7 && p.top < 11
+                      ? '金のワニを狙おう'
+                      : '向こう岸へ';
+    const meter = surf
+      ? 1 - (s.frame - p.rode - chargeStart) / (chargeEnd - chargeStart)
+      : charging
+        ? (s.frame - p.rode) / chargeStart
+        : p.top / s.end;
+    if (s.ending)
+      this.ui.ribbon(
+        p.finished ? 'ゴール！' : surf ? '↑とジャンプ！' : 'あと ' + (s.end - p.top) + ' 列',
+        s.finale + ' 秒',
+        (s.ending - s.frame) / 180,
+      );
+    else this.ui.ribbon(hint, 'あと ' + (s.end - p.top) + ' 列', meter);
   }
 }
 
 const level = (x: number) => -0.42 + 0.42 * (x / (cell * 4.51)) ** 2;
 export class BridgeView extends SetScene<Bridge> {
   private readonly tiles: T.Mesh[] = [];
+  private readonly knot: T.Group;
+  private readonly countdown: T.Mesh;
   private readonly materials: T.MeshStandardMaterial[] = [];
   constructor(ctx: MiniContext) {
     super(ctx, 21);
@@ -271,6 +397,44 @@ export class BridgeView extends SetScene<Bridge> {
           5,
         );
       }
+    this.knot = this.ws.add('Lifeline knot');
+    this.prop(
+      'Gold rope loop',
+      (a) => {
+        hoop(a, v(0, 0.233), 0.609, 0.082, 0xffb205);
+        hoop(a, v(0, 0.289), 0.596, 0.037, 0xffffa4);
+        for (const sign of [-1, 1]) {
+          a.pipe(
+            slots(22, (k) => {
+              const t = (TAU * k) / 21;
+              return v(0.308 * sign * (1 + Math.cos(t)), 0.417 + 0.068 * Math.cos(2 * t), 0.228 * Math.sin(t));
+            }),
+            0.068,
+            0xffbf18,
+            F.Cord,
+            7,
+          );
+          a.beam(
+            v(0.382 * sign, 0.541, 0.072),
+            v(0.008, 0.541, -0.228),
+            0.083,
+            0.068,
+            0xfff8e3,
+            F.Marble,
+            0.016,
+          );
+        }
+      },
+      this.ws.unlit,
+      this.knot,
+    );
+    this.countdown = this.prop(
+      'Closing rope',
+      (a) => hoop(a, v(0, 0.338), 0.96, 0.029, 0xffe86c),
+      this.ws.unlit,
+      this.knot,
+    );
+    this.ws.sprite(this.knot, v(0, 0.294), 0xfb932b, 2.267, 0.86);
     const tile = new Clay();
     for (const j of [-1, 0, 1]) {
       const x = 0.49 * j;
@@ -296,7 +460,32 @@ export class BridgeView extends SetScene<Bridge> {
     g.seal();
   }
   protected draw(s: Bridge) {
-    this.frame(v(0, 0.32, 0), 20.4, 42, 0, 32);
+    this.frame(v(0, 0.492, 0), 20.4, 42, 0, 32);
+    this.knot.visible = s.knot >= 0;
+    if (this.knot.visible) {
+      const target = s.planks[s.knot];
+      this.knot.position.set(target.x, level(target.x) + 0.046 * Math.sin(s.time * 9), target.z);
+      this.countdown.scale.setScalar(0.66 + (s.expires - s.frame) * 0.00234);
+      // Move the prompt off the knot when an explorer covers it. The
+      // arrow still points to that exact landing spot, including over a gap.
+      const viewers = s.active
+        .filter((i) => !s.people[i].out)
+        .map((i) => {
+          const p = s.people[i];
+          return v(p.x, p.y + level(p.x) + 1.46, p.z).project(this.camera);
+        });
+      const occupied = (dx: number) => {
+        const q = offset(this.knot.position, dx, 0.79).project(this.camera);
+        return viewers.filter((p) => Math.abs(p.x - q.x) < 0.114 && Math.abs(p.y - q.y) < 0.152).length;
+      };
+      const side = occupied(0) ? (occupied(1.83) < occupied(-1.83) ? 1 : -1) : 0;
+      this.ui.mark(
+        'repair',
+        offset(this.knot.position, side * 1.83, 0.79),
+        side === 1 ? '← 跳ぶ' : side === -1 ? '跳ぶ →' : '跳んで修復',
+        'glow',
+      );
+    }
     let urgent = 0;
     for (const p of s.planks) {
       const tile = this.tiles[p.id],
@@ -314,6 +503,12 @@ export class BridgeView extends SetScene<Bridge> {
       m.color.setRGB(1, 1 - 0.75 * danger, 1 - 0.81 * danger);
       m.emissive.setRGB(danger * (0.45 + 0.14 * Math.cos(s.time * 22)), 0.02 * danger, 0);
       if (danger > 0.6 && !falling) urgent++;
+      if (p.fixed && s.frame - p.fixed < 71) {
+        const t = s.frame - p.fixed;
+        const light = 1 - smooth(31, 71, t);
+        tile.position.y -= 0.777 * (1 - smooth(0, 11, t));
+        m.emissive.setRGB(0.08 * light, 0.474 * light, 0.181 * light);
+      }
     }
     for (const i of s.active) {
       const p = s.people[i],
@@ -336,11 +531,19 @@ export class BridgeView extends SetScene<Bridge> {
         0.792,
         p.out ? null : floor,
         p.leap ? (s.frame - p.leap) / 37 : undefined,
-        '',
+        p.saved && s.frame - p.saved < 38
+          ? '修復 ＋' + p.prize
+          : p.tight && s.frame - p.tight < 27
+            ? '間一髪 ＋5'
+            : '',
       );
     }
     const n = s.planks.filter((p) => !p.drop || p.drop > s.frame).length;
-    this.ui.ribbon('残り ' + n + ' 枚', urgent ? '赤い板に注意！' : '足場を守ろう', n / (rows * cols));
+    this.ui.ribbon(
+      '残り ' + n + ' 枚',
+      s.knot >= 0 ? '金の結び目へ！' : urgent ? '赤い板に注意！' : '足場を守ろう',
+      n / (rows * cols),
+    );
   }
 }
 
@@ -385,6 +588,7 @@ function net(d: Clay, i: number) {
   for (const q of [1, 2]) hoop(d, v(0, 0.221 - q * 0.078, 0.796), 0.334 * (1 - q * 0.29), 0.01, 0xfff5df, 12);
 }
 export class FishView extends SetScene<Fishing> {
+  private readonly shoal: T.Mesh;
   private swimmers: T.Mesh[][] = [];
   private rings: T.Mesh[] = [];
   private nets: T.Mesh[] = [];
@@ -413,6 +617,23 @@ export class FishView extends SetScene<Fishing> {
           k * 0.23,
         );
     }
+    this.shoal = this.prop(
+      'Gold shoal',
+      (a) => {
+        for (let j = 0; j < 4; j++) {
+          a.pipe(
+            slots(12, (k) => radial(v(), j * PI * 0.5 + k * 0.087, 1.131)),
+            0.036,
+            0xffec68,
+            F.Gilt,
+            5,
+          );
+          const p = radial(v(), j * PI * 0.5, 1.131);
+          a.oval(p, 0.084, 0.071, 0.079, 0xfff5a0, F.Gilt, 7, 4);
+        }
+      },
+      this.ws.unlit,
+    );
     for (let k = 0; k < 3; k++) {
       const model = this.prop('Fish ' + k, (a) => fish(a, k), this.ws.gloss);
       this.swimmers.push([model]);
@@ -425,6 +646,13 @@ export class FishView extends SetScene<Fishing> {
   }
   protected draw(s: Fishing) {
     this.frame(v(0, 0.176, 0), 20.16, 49.6, 0, 31);
+    const lead = s.leader;
+    this.shoal.visible = !!lead;
+    if (lead) {
+      this.shoal.position.set(lead.x, 0.089, lead.z);
+      this.shoal.rotation.y = this.time * 1.982;
+      this.shoal.scale.setScalar(1 + 0.093 * Math.sin(5.73 * this.time));
+    }
     const used = [0, 0, 0];
     for (const row of this.swimmers) for (const m of row) m.visible = false;
     for (const f of s.fish) {
@@ -459,7 +687,11 @@ export class FishView extends SetScene<Fishing> {
         0.816,
         null,
         undefined,
-        p.stun ? '！' : p.bonus && p.cast ? '+' + p.bonus : s.scores[i] + '点',
+        p.stun
+          ? '！'
+          : p.bonus && p.cast
+            ? (p.haul > 1 ? p.haul + '匹 ' : '') + '＋' + p.bonus
+            : s.scores[i] + '点',
       );
       const stroke = p.cast ? smooth(35, 29, p.cast) - smooth(29, 11, p.cast) : 0;
       n.position.set(p.x - 0.19 * Math.cos(p.face), 0.067 + 0.13 * (1 - stroke), p.z + 0.19 * Math.sin(p.face));
@@ -467,7 +699,7 @@ export class FishView extends SetScene<Fishing> {
       r.position.set(p.x, -0.066, p.z);
       r.scale.setScalar(1 + 0.09 * Math.sin(s.time * 6.4 + i));
     }
-    this.ui.ribbon('青 2点・金 5点', '赤は −3点！');
+    this.ui.ribbon(lead ? '金の輪に魚が集まる！' : '青 2点・金 5点', lead ? '2匹目から ＋4点' : '赤は −3点！');
   }
 }
 
@@ -514,9 +746,12 @@ function hull(d: Clay, i: number) {
 }
 export class CanoeView extends SetScene<Canoe> {
   private readonly boats: T.Group[] = [];
+  private readonly pennants: T.Mesh[] = [];
   private readonly oars: T.Group[] = [];
   private readonly wakes: T.Group[] = [];
   private readonly stones: T.Mesh[] = [];
+  private readonly gates: T.Group[] = [];
+  private readonly currents: T.Mesh[] = [];
   constructor(ctx: MiniContext) {
     super(ctx, 30, 17);
     const g = new Grove(this.ws, 30),
@@ -555,13 +790,13 @@ export class CanoeView extends SetScene<Canoe> {
           brazier(this.ws, this.root, d, g.fire, offset(p, 0, 3.12), 1.39);
         }
       }
-      if (k % 2 === 0)
-        bunting(d, v(-8.9, riverFall(-z) + 5.83, z), v(8.9, riverFall(-z) + 5.83, z), 0.49, 23, [
-          0xec2528,
-          gilt,
-          0x0dc766,
-          0x18adff,
-        ]);
+      if (k % 2 === 0) {
+        const pennant = this.prop('Slalom pennants', (a) => {
+          bunting(a, v(-8.9, 5.83), v(8.9, 5.83), 0.49, 23, [0xec2528, gilt, 0x0dc766, 0x18adff]);
+        });
+        pennant.position.set(0, riverFall(-z), z);
+        this.pennants.push(pennant);
+      }
     }
     for (const drop of [24, 55]) {
       stream(this.ws, 'Rapids', {
@@ -577,6 +812,55 @@ export class CanoeView extends SetScene<Canoe> {
         end: 0xcaffff,
         alpha: 0.84,
       });
+    }
+    for (let i = 0; i < 2; i++) {
+      const gate = this.ws.add('Waterfall gate');
+      this.gates.push(gate);
+      this.prop(
+        'Slalom posts',
+        (a) => {
+          for (const side of [-1, 1]) {
+            const b = v(side * 1.428, -0.271);
+            bollard(a, b, 1.751, 0.105);
+            a.oval(offset(b, 0, 1.835), 0.177, 0.176, 0.173, gilt, F.Gilt, 8, 5);
+            a.block(offset(b, 0.208 * side, 1.433), 0.537, 0.471, 0.044, 0x00974c, F.Canvas, 0.022);
+            a.badge(offset(b, 0.238 * side, 1.439, 0.049), 0.169, 0.04, 0xffed44);
+            a.body(
+              b,
+              [
+                [0.041, 0.139],
+                [0.235, 0.281],
+                [0.401, 0.21],
+              ],
+              0xffb80a,
+              F.Gilt,
+              12,
+            );
+          }
+        },
+        this.ws.gloss,
+        gate,
+      );
+      this.currents.push(
+        this.prop(
+          'Rapid arrows',
+          (a) => {
+            for (let j = 0; j < 3; j++)
+              for (const sign of [-1, 1])
+                a.beam(
+                  v(sign * 0.75, 0.138, 0.496 * j + 0.328),
+                  v(0, 0.138, 0.496 * j - 0.045),
+                  0.187,
+                  0.078,
+                  j === 2 ? 0xfcfc86 : 0x38ff9f,
+                  F.Gilt,
+                  0.026,
+                );
+          },
+          this.ws.unlit,
+          gate,
+        ),
+      );
     }
     g.finishArch(v(0, riverFall(79), -79), 13.95, 4.24);
     for (let id = 0; id < 12; id++) {
@@ -645,6 +929,15 @@ export class CanoeView extends SetScene<Canoe> {
       0,
       36,
     );
+    // Retire an overhead garland before it can cross the leading boat.
+    for (const m of this.pennants) m.visible = -m.position.z > front - 2.36;
+    s.gates.forEach(({ x, d }, k) => {
+      const gate = this.gates[k];
+      gate.position.set(x, riverFall(d), -d);
+      this.currents[k].position.z = 0.229 + 0.23 * Math.cos(9 * s.time);
+      if (d > back + 1.5 && d < front + 10)
+        this.ui.caption('rapid' + k, offset(gate.position, 0, 1.217), '急流', 'good');
+    });
     s.rocks.forEach((rock, k) => {
       const m = this.stones[k];
       m.position.set(rock.x, riverFall(rock.d), -rock.d);
@@ -678,18 +971,23 @@ export class CanoeView extends SetScene<Canoe> {
         0.964,
         null,
         undefined,
-        p.stun ? '！' : s.order.indexOf(i) + 1 + '位',
+        p.stun ? '！' : p.jet ? '急加速！' : s.order.indexOf(i) + 1 + '位',
       );
       actor.rotation.x = -tilt;
       actor.rotation.z = -b.rotation.z;
       if (action === 'ride') this.ctx.heroes[i].pose('ride', s.time, stroke * side * 0.88);
       w.position.copy(b.position);
+      w.scale.setScalar(p.jet ? 1.71 : 1);
       w.rotation.y = yaw;
     }
     const p = s.people[this.focus];
     this.ui.ribbon(
-      'こぎ ' + p.combo + ' 連',
-      Math.round(3.6 * (p.speed + 2.35 * s.rapid(p.distance))) + ' km/h',
+      p.jet
+        ? '急流！'
+        : s.gates.some((g) => g.d > p.distance && g.d - p.distance < 7.51)
+          ? '門でこごう！'
+          : 'こぎ ' + p.combo + ' 連',
+      Math.round(3.6 * (p.speed + 2.35 * s.rapid(p.distance) + (p.jet ? 2.736 : 0))) + ' km/h',
       p.distance / s.length,
     );
   }

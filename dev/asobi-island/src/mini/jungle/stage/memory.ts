@@ -6,7 +6,17 @@ import { bollard, bunting } from '../../../world/bridge';
 import { type Animal, makeCrab, makeCrocodile, makeMonkey } from '../../../world/animals';
 import { shadow } from '../../../world/workshop';
 import { slots, seats, arrows, timeLeft } from '../rules/base';
-import { Cipher, Counting, Changes, HideSeek, animals, nests, objects } from '../rules/memory';
+import {
+  Cipher,
+  Counting,
+  Changes,
+  HideSeek,
+  animals,
+  nests,
+  objects,
+  animalProgress,
+  crosses,
+} from '../rules/memory';
 import { color } from './overlay';
 import { Repeater } from './repeat';
 import { SetScene } from './set';
@@ -20,6 +30,7 @@ export class CipherView extends SetScene<Cipher> {
   private readonly flash: T.Sprite[] = [];
   private readonly lamps: T.MeshStandardMaterial[] = [];
   private readonly dials: T.Mesh[] = [];
+  private readonly order: T.Mesh;
   constructor(ctx: MiniContext) {
     super(ctx, 22);
     const g = new Grove(this.ws, 22),
@@ -40,6 +51,20 @@ export class CipherView extends SetScene<Cipher> {
     d.block(v(0, 2.27, -2.75), 5.33, 5.92, 0.94, 0x704f3d, F.Granite, 0.22);
     d.block(v(0, 2.72, -2.188), 5.64, 5.33, 0.41, 0x422a28, F.Limestone, 0.28);
     sunMask(d, v(0, 2.91, -1.68), 0.81);
+    this.order = this.prop(
+      'Order of the sun',
+      (a) => {
+        // Arrowheads on the face of the dial turn with the reading order.
+        for (let j = 0; j < 7; j++) {
+          const t = (j / 7) * PI * 2,
+            pt = (r: number, angle: number) => v(Math.sin(angle) * r, Math.cos(angle) * r, 0);
+          a.beam(pt(0.52, t), pt(0.384, t - 0.44), 0.071, 0.065, 0xfff151, F.Gilt, 0.015);
+          a.beam(pt(0.52, t), pt(0.711, t - 0.267), 0.071, 0.065, 0xfff151, F.Gilt, 0.015);
+        }
+      },
+      this.ws.unlit.clone(),
+    );
+    this.order.position.set(0, 2.89, -1.108);
     for (const i of seats) {
       const a = i * PI * 0.5,
         p = v(Math.sin(a) * 1.83, 2.88 + 1.65 * Math.cos(a), -1.88);
@@ -76,6 +101,9 @@ export class CipherView extends SetScene<Cipher> {
           24,
         ),
       );
+      border.block(v(0, -0.159, 0.253), 0.36, 0.86, 0.077, 0x20223c, F.Marble, 0.031);
+      for (const k of [-1, 1])
+        border.beam(v(0, 0.451, 0.25), v(k * 0.448, 0.012, 0.25), 0.162, 0.343, 0x20223c, F.Marble, 0.024);
       border.block(v(0, -0.159, 0.29), 0.29, 0.79, 0.102, 0xfffff8, F.Marble, 0.043);
       for (const k of [-1, 1])
         border.beam(v(0, 0.451, 0.282), v(k * 0.435, 0.022, 0.282), 0.125, 0.269, 0xfffff8, F.Marble, 0.036);
@@ -84,7 +112,7 @@ export class CipherView extends SetScene<Cipher> {
       this.lamps.push(material);
       this.mesh(centre, 'Engraved glyph', material, group);
       this.mesh(border, 'Arrow relief', this.ws.gloss, group);
-      this.flash.push(this.ws.sprite(group, v(0, 0, 0.45), gemColors[i], 3.9, 0.79));
+      this.flash.push(this.ws.sprite(group, v(0, 0, 0.041), gemColors[i], 3.531, 0.79));
       this.dials.push(this.prop('Player stand', (d) => plinthDisc(d, v(), 0.96, color[i]), this.ws.gloss));
     }
     g.seal();
@@ -92,11 +120,17 @@ export class CipherView extends SetScene<Cipher> {
   }
   protected draw(s: Cipher) {
     this.frame(v(0, 2.42, -0.04), 13.39, 10, 0, 33);
+    this.order.rotation.z = (s.reverse ? 1 : -1) * s.time * 0.721;
+    this.order.scale.x = s.reverse ? -1 : 1;
+    (this.order.material as T.MeshBasicMaterial).color.setHex(s.reverse ? 0xff6633 : 0xfff9cc);
+    const order = s.reverse ? '逆から' : '順番通り';
+    this.ui.mark('order', v(-4.336, 3.74, -1.497), order, s.reverse ? 'glow' : 'good');
     for (const i of seats) {
       const lit = s.lit === i;
       this.keys[i].position.z = lit ? -1.32 : -1.87;
       this.keys[i].scale.setScalar(lit ? 1.12 : 1);
-      this.lamps[i].emissiveIntensity = lit ? 1.54 : 0.01;
+      this.lamps[i].emissiveIntensity = lit ? 0.474 : 0.01;
+      this.flash[i].material.opacity = lit ? 0.781 : 0;
       this.flash[i].visible = lit;
       this.dials[i].visible = s.mask[i];
     }
@@ -114,7 +148,21 @@ export class CipherView extends SetScene<Cipher> {
           : s.beat >= s.start
             ? p.position + ' / ' + s.pattern.length
             : '';
-      this.actor(i, q, -x * 0.066, motion, 0.96, q.y, undefined, label);
+      const retry = s.hint(i);
+      this.actor(
+        i,
+        q,
+        -x * 0.066,
+        retry >= 0 ? 'surprise' : motion,
+        0.96,
+        q.y,
+        undefined,
+        retry >= 0 ? 'もう一度' : label,
+      );
+      if (retry >= 0 && this.local.includes(i)) {
+        this.ui.mark('repeat' + i, v(q.x + 0.84, q.y + 1.74, q.z), arrows[retry], 'glow');
+        continue;
+      }
       if (recent && p.last !== -1 && this.local.includes(i))
         this.ui.mark('input' + i, v(q.x + 0.84, q.y + 1.74, q.z), arrows[p.last], p.wrong ? 'danger' : 'good');
     }
@@ -125,8 +173,16 @@ export class CipherView extends SetScene<Cipher> {
       const p = s.people[this.focus],
         finished = s.active.every((j) => !!(s.people[j].complete || s.people[j].wrong));
       this.ui.ribbon(
-        finished ? '正解' : p.complete ? '解読成功！' : p.wrong ? 'まちがい！' : '紋章を入力',
-        finished ? s.pattern.map((n) => arrows[n]).join('') : timeLeft(450 - s.beat) + ' 秒',
+        finished
+          ? '正解'
+          : p.complete
+            ? '解読成功！'
+            : p.wrong
+              ? 'まちがい！'
+              : s.hint(this.focus) >= 0
+                ? '次は ' + arrows[s.hint(this.focus)] + ' ！'
+                : order + 'に入力',
+        finished ? s.pattern.map((_, k) => arrows[s.glyph(k)]).join('') : timeLeft(450 - s.beat) + ' 秒',
         (450 - s.beat) / (450 - s.start),
       );
     }
@@ -137,6 +193,7 @@ export class CountView extends SetScene<Counting> {
   private readonly models: Animal[] = [makeMonkey(), makeCrocodile(), makeCrab()];
   private readonly actorsPool: Repeater[];
   private readonly shadows: Repeater;
+  private readonly ropes: T.Mesh[] = [];
   constructor(ctx: MiniContext) {
     super(ctx, 24);
     const g = new Grove(this.ws, 24),
@@ -151,6 +208,20 @@ export class CountView extends SetScene<Counting> {
     g.court(0, 4.17, 14, 3.55, 0.23);
     for (let j = 0; j < 3; j++) {
       const z = -2.17 + 1.82 * j;
+      const stripe = this.prop(
+        'Passage line',
+        (a) => {
+          a.block(v(0, 1.331, z), 0.183, 0.031, 1.42, 0xffffff, F.Gilt, 0.014);
+          for (const sign of [-1, 1])
+            a.block(v(sign * 0.198, 1.335, z), 0.063, 0.038, 1.42, 0xffffff, F.Gilt, 0.01);
+        },
+        this.ws.unlit.clone(),
+      );
+      this.ropes.push(stripe);
+      for (const y of [-0.754, 0.754]) {
+        bollard(d, v(0, 1.32, z + y), 0.59, 0.079);
+        d.oval(v(0, 1.94, z + y), 0.139, 0.119, 0.139, 0xffc744, F.Gilt, 10, 5);
+      }
       d.block(v(0, 1.277, z), 18.7, 0.065, 1.43, 0xe7c085, F.Sand, 0.024);
       for (let x = -9; x < 9; x += 0.84)
         d.block(v(x, 1.289, z + 0.817), 0.48, 0.066, 0.094, 0xffe890, F.Sand, 0.022);
@@ -178,9 +249,17 @@ export class CountView extends SetScene<Counting> {
   }
   protected draw(s: Counting) {
     this.frame(v(0, 1.26, 0.45), 16.41, 23, 0, 34);
+    for (const m of this.ropes) (m.material as T.MeshBasicMaterial).color.setHex(0xffe663);
     for (const o of s.herd) {
-      const u = (s.beat - o.at) / o.duration;
-      if (Math.abs(u) > 0.54) continue;
+      if (s.beat < o.at || s.beat > o.at + o.duration) continue;
+      const u = animalProgress(o, s.beat) - 0.5;
+      const after = s.beat - crosses(o);
+      if (after >= 0 && after < 14) {
+        const door = this.ropes[o.lane];
+        (door.material as T.MeshBasicMaterial).color.setHex(s.counts(o) ? 0x4dffad : 0x74ccfa);
+        if (o.turns && o.kind === s.species)
+          this.ui.mark('u' + o.lane, v(-o.dir * 1.88, 2.481, -2.17 + 1.82 * o.lane), '↩', 'danger');
+      }
       const a = this.models[o.kind],
         x = 17.73 * u * o.dir;
       a.root.position.set(
@@ -193,7 +272,7 @@ export class CountView extends SetScene<Counting> {
       shade.position.copy(a.root.position);
       shade.position.y = 1.34;
       shade.scale.x = o.kind === 0 ? 0.56 : 0.92;
-      a.root.rotation.y = o.dir * (o.kind === 2 ? 0.25 : 1.28);
+      a.root.rotation.y = o.dir * (o.kind === 2 ? 0.25 : 1.28) * (o.turns ? 1 - 2 * smooth(-7, 7, after) : 1);
       a.pose(s.time + o.at, 0.84);
       this.actorsPool[o.kind].add();
       this.shadows.add();
@@ -213,14 +292,14 @@ export class CountView extends SetScene<Counting> {
           : '−'
         : p.lock
           ? '決定'
-          : s.answering && show
-            ? p.value + '匹'
+          : show
+            ? p.value + '匹' + (s.stamps(i) ? ' ★' + s.stamps(i) : '')
             : '';
       this.actor(i, at, -x * 0.055, action, 0.94, at.y, undefined, value);
     }
     this.ui.ribbon(
-      s.answering ? '左右で調整' : s.beat < s.ask ? '通過中' : '正解は',
-      s.answering ? '決めたら回答！' : s.beat < s.ask ? animals[s.species] + 'だけ数えよう' : s.correct + ' 匹',
+      s.answering ? '左右で調整' : s.beat < s.ask ? animals[s.species] + ' が門を通ったら →' : '正解は',
+      s.answering ? '決めたら回答！' : s.beat < s.ask ? '正解で ★×4点' : s.correct + ' 匹',
       s.answering ? (s.reveal - s.beat) / (s.reveal - s.ask) : undefined,
     );
   }
@@ -271,7 +350,7 @@ export class ChangesView extends SetScene<Changes> {
   }
   protected draw(s: Changes) {
     this.frame(v(0, 1.58, 0.47), 14.84, 18.1, 0, 36);
-    const close = smooth(137, 162, s.beat) - smooth(175, 193, s.beat);
+    const close = smooth(126, 149, s.beat) - smooth(156, 171, s.beat);
     this.curtains.forEach((obj, k) => {
       obj.visible = close > 0;
       obj.position.set((k ? 1 : -1) * (1 - close) * 7.4, 2.23, 0.16);
@@ -287,7 +366,11 @@ export class ChangesView extends SetScene<Changes> {
           'base' + k,
           offset(p, 0, -0.245, 0.992),
           String(k + 1),
-          s.beat >= s.reveal && s.correct === k ? 'glow' : '',
+          s.beat >= s.reveal && s.current.spots.includes(k)
+            ? 'glow'
+            : s.answering && s.marked(this.focus, k)
+              ? 'good'
+              : '',
         );
     }
     for (const i of seats) this.cursors[i].visible = false;
@@ -299,38 +382,56 @@ export class ChangesView extends SetScene<Changes> {
       const action: Motion = result ? (p.reward ? 'happy' : 'sad') : p.lock ? 'item' : 'idle';
       const show = this.local.includes(i);
       const label = result
-        ? p.lock
-          ? p.value + 1 + ' 番'
-          : '−'
+        ? '＋' + p.reward
         : s.answering
-          ? p.lock
-            ? '決定'
-            : show
-              ? p.value + 1 + ' 番'
-              : ''
+          ? p.wrong
+            ? '× ' + p.count + '個'
+            : p.lock
+              ? '全部発見！'
+              : show
+                ? p.value + 1 + '番　' + p.count + '/' + s.current.spots.length
+                : ''
           : '';
       this.actor(i, q, -x * 0.05, action, 0.857, q.y, undefined, label);
       if (s.answering && show && !p.lock) {
         const marker = this.cursors[i];
         marker.visible = true;
         marker.position.copy(this.pedestals[p.value]);
-        marker.position.y += 0.035 + 0.048 * i;
-        marker.scale.setScalar(1 + 0.031 * Math.sin(this.time * 6));
+        marker.position.y += 0.062 + 0.048 * i;
+        marker.scale.setScalar(1.213 + 0.064 * Math.sin(this.time * 6));
+        const local = this.local.filter((j) => s.people[j].value === p.value && !s.people[j].lock && s.mask[j]);
+        const slide = (local.indexOf(i) - (local.length - 1) * 0.5) * 0.576;
+        this.ui.mark('cursor' + i, offset(marker.position, slide, 1.337, 0.971), '▼', 'player', i);
       }
     }
-    if (s.beat < s.ask) this.ui.ribbon('覚えよう！', '5つの飾り', 1 - s.beat / s.ask);
+    const total = s.current.spots.length;
+    if (s.beat < s.ask) this.ui.ribbon('覚えよう！', total + ' か所変わるよ', 1 - s.beat / s.ask);
     else if (s.answering)
       this.ui.ribbon(
-        '飾りの番号を選ぼう',
+        s.people[this.focus].wrong
+          ? 'そこは同じ！'
+          : s.people[this.focus].lock
+            ? '全部発見！'
+            : '変わった ' + total + ' か所を選ぼう',
         timeLeft(s.reveal - s.beat) + ' 秒',
         1 - (s.beat - s.ask) / (s.reveal - s.ask),
       );
-    else this.ui.ribbon(objects[s.current.before[s.correct]], '→ ' + objects[s.current.after[s.correct]]);
+    else
+      this.ui.ribbon(
+        '変わったのは',
+        s.current.spots
+          .slice()
+          .sort()
+          .map((k) => k + 1)
+          .join('・') + ' 番',
+      );
   }
 }
 
 export class HideView extends SetScene<HideSeek> {
   private shrubs: T.Group[] = [];
+  private flower: T.Group;
+  private gusts: T.Mesh[] = [];
   constructor(ctx: MiniContext) {
     super(ctx, 33);
     const g = new Grove(this.ws, 33),
@@ -360,18 +461,68 @@ export class HideView extends SetScene<HideSeek> {
       idol(d, v(k * 6.55, 0, -2.83), 1.41);
       g.bloom(v(k * 6.83, 0, 1.08), 1.31);
     }
+    for (let k = 0; k < 13; k++) {
+      const gust = this.prop(
+        'Wind trail',
+        (a) => {
+          a.oval(v(), 0.24, 0.057, 0.083, k % 3 === 0 ? 0xfff348 : 0xadff78, F.Moss, 7, 4);
+          a.post(v(-0.13), v(-0.99), 0.018, 0xd3ffff, F.Marble, 6);
+        },
+        this.ws.unlit,
+      );
+      this.gusts.push(gust);
+    }
+    this.flower = this.ws.add('Golden blossom');
+    this.prop(
+      'Prize bloom',
+      (a) => {
+        hibiscus(a, v(), 1.26, 0xffb600);
+        hoop(a, v(0, -1.82), 1.828, 0.077, 0xffde56);
+      },
+      this.ws.gloss,
+      this.flower,
+    );
+    this.ws.sprite(this.flower, v(0, 0.24, 0.14), 0xffbd3e, 2.7, 0.81);
     g.rail(v(-7, 0, -4.1), v(7, 0, -4.1), 5, 0.98, true);
     g.seal();
   }
   protected draw(s: HideSeek) {
     this.frame(v(0, 1.092, 0.19), 15.16, 19.5, 0, 35);
+    this.flower.position.set(this.shrubs[s.golden].position.x, 1.874, -0.544);
+    this.flower.rotation.y = Math.sin(2 * s.time) * 0.51;
+    for (const [k, g] of this.gusts.entries()) {
+      g.visible = s.windCue;
+      if (!g.visible) continue;
+      const u = (k * 0.384 - s.until / 46) % 1;
+      g.position.set(-8.01 + u * 16.02, 1.023 + 0.36 * Math.sin(k * 1.731 + 11 * u), -0.71 + 0.07 * k);
+      g.rotation.z = 0.31 * Math.cos(k * 1.731 + 11 * u);
+      g.scale.setScalar(0.76 + 0.231 * (k % 3));
+    }
     this.shrubs.forEach((q, k) => {
-      q.rotation.z = s.reveal ? 0.094 * Math.sin(this.time * 10 + k) : 0.011 * Math.sin(this.time * 2.2 + k);
+      q.rotation.z = s.windCue
+        ? -0.18 + 0.076 * Math.sin(this.time * 23 + 2 * k)
+        : s.reveal
+          ? 0.094 * Math.sin(this.time * 10 + k)
+          : 0.011 * Math.sin(this.time * 2.2 + k);
       q.scale.y = s.reveal ? 0.55 : 1;
       this.ui.mark(
         'fern' + k,
-        v(q.position.x, s.reveal ? 0.01 : 1.87, s.reveal ? 3.21 : -0.03),
-        s.reveal ? nests[k] : ['← ＋ 決める', '決める', '→ ＋ 決める'][k],
+        v(q.position.x, s.reveal ? 0.01 : k === s.golden ? 2.511 : 1.87, s.reveal ? 3.21 : -0.03),
+        (s.reveal ? nests[k] : ['← ＋ 決める', '決める', '→ ＋ 決める'][k]) + (k === s.golden ? ' ×2' : ''),
+        k === s.golden ? 'glow' : s.reveal ? 'good' : '',
+      );
+      // Previous votes come only from the public reveal log. Do not expose
+      // this round's hide or search before the locked reveal tick.
+      const round = s.turn - (s.reveal ? 0 : 1);
+      if (round < 0) return;
+      const field = s.reveal || s.hide ? 'seek' : 'hide';
+      const seen = s.active.filter((i) => s.history[i][round]?.[field] === k).sort();
+      if (!seen.length) return;
+      const prefix = s.reveal ? '探した' : s.hide ? '前に探索' : '前に隠れた';
+      this.ui.mark(
+        'history' + k,
+        v(q.position.x, s.reveal ? 2.84 : 0.08, s.reveal ? -0.18 : 3.587),
+        prefix + ' ' + seen.map((i) => i + 1 + 'P').join(' '),
         s.reveal ? 'good' : '',
       );
     });
@@ -383,7 +534,7 @@ export class HideView extends SetScene<HideSeek> {
         const at = here.indexOf(i),
           x = 4.5 * (p.hide - 1) + (at - (here.length - 1) * 0.5) * 1.32;
         const jump = Math.max(0, 1 - ((s.beat - 334) / 19) ** 2);
-        const q = v(x, 0.03 + jump * 0.99, 1.26 + 0.29 * (at % 2));
+        const q = v(x, 0.03 + jump * 0.663, 1.26 + 0.29 * (at % 2));
         this.actor(i, q, -x * 0.075, p.caught ? 'surprise' : 'cheer', 0.83, 0.02, undefined, '＋' + p.reward);
       } else {
         const x = this.lane(i, 2.72);
@@ -400,8 +551,14 @@ export class HideView extends SetScene<HideSeek> {
       }
     }
     this.ui.ribbon(
-      s.reveal ? '答え合わせ' : s.hide ? 'どこに隠れる？' : 'どこを探す？',
-      s.reveal ? '隠れ成功 15点・発見 12点' : timeLeft((s.hide ? 162 : 315) - s.beat) + ' 秒',
+      s.reveal ? '答え合わせ' : s.hide ? (s.windCue ? '風！ 今隠れよう' : 'どこに隠れる？') : 'どこを探す？',
+      s.reveal
+        ? '隠れ成功 15点・発見 12点'
+        : s.hide
+          ? s.windCue || s.until > 0
+            ? '風の間 ＋12'
+            : '金の花は2倍！'
+          : '別の茂みで発見 ＋6',
       s.reveal ? undefined : s.hide ? 1 - s.beat / 162 : (315 - s.beat) / 153,
     );
   }

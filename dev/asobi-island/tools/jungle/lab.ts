@@ -2,6 +2,7 @@ import * as T from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createHero } from '../../src/art';
 import { gameInfo } from '../../src/mini/catalog';
+import { used } from './actions';
 import { createJungle } from '../../src/mini/jungle/sim';
 import { createJungleView } from '../../src/mini/jungle/view';
 import { type Jungle, seats } from '../../src/mini/jungle/rules/base';
@@ -64,7 +65,7 @@ let stepTime = 0,
 const match = createMatch({ mode: 'free', humans: local.length, level, heroes: [0, 1, 2, 3], game: 19 }, seed);
 match.challenge.players = active;
 const clock = () => performance.now();
-function start(id: number) {
+function start(id: number, course = seed) {
   view?.dispose();
   view = undefined;
   if (ctx.overlay.childElementCount || scene.children.length) throw Error('Stage left scene content');
@@ -72,7 +73,7 @@ function start(id: number) {
   audio.length = 0;
   const t = clock();
   match.challenge.id = id;
-  sim = createJungle(id, seed, active) as Jungle;
+  sim = createJungle(id, course, active) as Jungle;
   view = createJungleView(id, ctx);
   if (!query.has('bare')) {
     get('ui').innerHTML = miniScreen(match, focus, false);
@@ -86,9 +87,9 @@ function paint(dt = 1 / 60) {
   renderer.render(scene, camera);
   Object.assign(window, { view, sim });
 }
-function play(id: number, realtime = true) {
+function play(id: number, realtime = true, course = seed) {
   const run = ++runId;
-  start(id);
+  start(id, course);
   hub.blocked = false;
   if (realtime) paint();
   paused = false;
@@ -113,7 +114,9 @@ function play(id: number, realtime = true) {
 function tick(n = 1, render = true) {
   for (let i = 0; i < n && !sim.done; i++) sim.tick(hub.poll(), level);
   if (render) paint();
-  return { frame: sim.frame, done: sim.done, scores: sim.scores.slice(), label: sim.hud(focus).label };
+  else miniLive(get('ui'), get('controls'), sim, match, focus);
+  const { label, primary } = sim.hud(focus);
+  return { frame: sim.frame, done: sim.done, scores: sim.scores.slice(), label, primary };
 }
 addEventListener('keydown', (ev) => {
   if (!view || ev.repeat) return;
@@ -217,6 +220,18 @@ function audit(id: number) {
     issues: [...wrong],
   };
 }
-Object.assign(window, { shot, audit, ctx, scene, camera, renderer, T, play, tick, hub });
+Object.assign(window, {
+  shot,
+  audit,
+  ctx,
+  scene,
+  camera,
+  renderer,
+  T,
+  play,
+  tick,
+  hub,
+  actionUsed: () => used(sim, focus),
+});
 if (query.has('play')) play(Number(query.get('play')));
 else if (query.has('id')) shot(Number(query.get('id')), Number(query.get('at') ?? 1));

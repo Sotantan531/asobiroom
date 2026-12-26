@@ -39,6 +39,7 @@ function wing(d: Clay, s: number, h: number, c: number) {
 }
 export class FireflyView extends SetScene<Fireflies> {
   private readonly insects: Repeater;
+  private readonly novas: Repeater;
   private readonly wings: Repeater;
   private readonly halos: T.Sprite[] = [];
   private readonly shadows: Repeater;
@@ -133,6 +134,22 @@ export class FireflyView extends SetScene<Fireflies> {
       this.prop('Glass wings', (a) => wing(a, 1, 1, 0x8efeff), this.ws.unlit),
       18,
     );
+    this.novas = new Repeater(
+      this.root,
+      this.prop(
+        'Slow star',
+        (a) => {
+          hoop(a, v(), 0.74, 0.045, 0xffcf39);
+          for (let k = 0; k < 5; k++) {
+            const t = k * PI * 0.4;
+            a.beam(radial(v(), t, 0.81), radial(v(), t, 1.012), 0.064, 0.059, 0xffed85, F.Gilt, 0.011);
+          }
+          coverFloor(a, v(), 0.53, 0xffaf14);
+        },
+        this.ws.unlit,
+      ),
+      4,
+    );
     this.shadows = new Repeater(
       this.root,
       this.prop('Light on the water', (a) => hoop(a, v(), 0.578, 0.021, 0x2b9a9f), this.ws.unlit),
@@ -215,13 +232,20 @@ export class FireflyView extends SetScene<Fireflies> {
     for (let j = 0; j < trail.length; j++) {
       const point = trail[j],
         p = v(point.x, 0.983 + 0.11 * Math.sin(3.41 * t + j), point.z);
-      const active = j === focus.next;
+      const active = j === focus.next,
+        big = s.bright(j);
+      if (big) {
+        this.novas.model.position.set(p.x, 0.487, p.z);
+        this.novas.model.rotation.y = 0.686 * s.time;
+        this.novas.add();
+      }
       const light = this.halos[j];
       light.visible = true;
       light.position.copy(p);
       light.position.y += 0.124;
       light.scale.setScalar((active ? 3.42 : 2.004) + 0.241 * Math.sin(t * 4.937 + j));
       this.insects.model.position.copy(p);
+      this.insects.model.scale.setScalar(big ? 1.3 : 1);
       this.insects.model.rotation.y = Math.sin(j + 2.14 * t) * 0.21;
       this.insects.add();
       this.shadows.model.position.set(p.x, -0.741, p.z);
@@ -241,9 +265,17 @@ export class FireflyView extends SetScene<Fireflies> {
         path.scale.z = Math.hypot(p.x - q.x, p.z - q.z);
         this.lines.add();
       }
-      if (active) this.ui.mark('goal', offset(p, 0, 1.42), '次の星', 'glow');
+      if (active)
+        this.ui.caption(
+          'goal',
+          offset(p, 0, 1.307),
+          big ? 'ブレーキ ＋15' : '次の星',
+          big ? 'good' : 'glow',
+          'raise',
+        );
     }
     this.lines.finish();
+    this.novas.finish();
     this.insects.finish();
     this.wings.finish();
     this.shadows.finish();
@@ -283,12 +315,12 @@ export class FireflyView extends SetScene<Fireflies> {
         0.66,
         null,
         undefined,
-        p.done ? '完成' : p.next + ' 個',
+        p.landed && s.frame - p.landed < 35 ? '＋15' : p.done ? '完成' : p.next + ' 個',
       );
       hero.rotation.z = -p.bank * 0.48;
     }
     this.ui.ribbon(
-      '星座 ' + (s.turn + 1) + ' / 3',
+      !focus.done && s.bright(focus.next) ? 'ブレーキで ＋15点' : '星座 ' + (s.turn + 1) + ' / 3',
       focus.done ? '完成！' : timeLeft(600 - s.beat) + ' 秒',
       focus.next / trail.length,
     );
@@ -297,6 +329,8 @@ export class FireflyView extends SetScene<Fireflies> {
 
 export class CaptureView extends SetScene<Capture> {
   private readonly bases: T.Group[] = [];
+  private readonly pass: T.Mesh;
+  private readonly landing: T.Mesh;
   private readonly circles: T.Mesh[] = [];
   private readonly shields: T.Mesh[] = [];
   private readonly strikes: T.Mesh[] = [];
@@ -340,6 +374,22 @@ export class CaptureView extends SetScene<Capture> {
     );
     coverFloor(d, v(0, 0.109), 0.776, 0xffd635);
     hoop(d, v(0, 0.082), 1.138, 0.091, gilt);
+    this.pass = this.prop(
+      'Passing line',
+      (a) => {
+        for (let k = 0; k < 15; k++)
+          a.beam(v(0, 0, k / 15), v(0, 0, (k + 0.63) / 15), 0.086, 0.039, 0xffffff, F.Gilt, 0.009);
+      },
+      this.ws.unlit.clone(),
+    );
+    this.landing = this.prop(
+      'Flag landing shadow',
+      (a) => {
+        hoop(a, v(), 0.79, 0.058, 0xffdc35);
+        coverFloor(a, v(), 0.493, 0xffe141);
+      },
+      this.ws.unlit,
+    );
     this.flag = this.ws.add('Sun standard');
     this.prop(
       'Gilded flagstaff',
@@ -453,13 +503,45 @@ export class CaptureView extends SetScene<Capture> {
       target = s.flag;
     this.flag.visible = s.returnAt <= s.frame;
     const t = s.time;
-    this.flag.position.set(target.x + (owner ? 0.433 : 0), owner ? 0.358 : 0.097, target.z);
-    this.flag.rotation.z = (owner ? -0.211 : 0) + 0.093 * Math.sin(4.7 * t);
-    this.flag.rotation.y = 0.271 * Math.sin(3.38 * t);
+    const shot = s.toss,
+      seat = shot?.thrower ?? s.owner;
+    // Upon a steal, pass the flag to the hand facing the carrier's base.
+    // This also keeps it visible when several explorers crowd the centre.
+    const hand = owner && s.homes[seat].x < 0 ? -1 : 1;
+    this.flag.position.set(
+      target.x + (owner ? 0.462 * hand : 0),
+      shot ? shot.y - 0.41 : owner ? 0.199 : 0.097,
+      target.z + (owner ? 0.274 : 0),
+    );
+    this.flag.scale.setScalar(shot ? 0.717 : 1);
+    this.flag.scale.x *= hand;
+    if (owner) this.flag.scale.y = 0.875;
+    this.landing.visible = !!shot;
+    this.pass.visible = seat >= 0;
+    const blocked = owner && s.blocked(s.owner);
+    if (seat >= 0) {
+      const dest = s.homes[seat];
+      this.pass.position.set(target.x, 0.195, target.z);
+      this.pass.rotation.y = yawTo(dest.x - target.x, dest.z - target.z);
+      this.pass.scale.z = Math.max(0.01, Math.hypot(dest.x - target.x, dest.z - target.z));
+      (this.pass.material as T.MeshBasicMaterial).color.setHex(shot ? 0xffe44c : blocked ? 0xff3c3c : 0x1aff8d);
+      if (shot) this.landing.position.set(shot.x, 0.143, shot.z);
+      else if (owner && !owner.ready && this.local.includes(seat))
+        this.ui.caption(
+          'pass',
+          v(dest.x, 0.637, dest.z),
+          blocked ? '相手がいる！' : '投げよう！',
+          blocked ? 'danger' : 'good',
+          'raise',
+        );
+    }
+    this.flag.rotation.z = (owner ? -0.231 * hand : 0) + 0.093 * Math.sin(4.7 * t);
+    this.flag.rotation.y = shot ? (s.frame - shot.at) * 0.13 : 0.271 * Math.sin(3.38 * t);
+    this.flag.rotation.x = shot ? 0.581 : 0;
     this.halo.scale.setScalar(2.311 + 0.393 * Math.sin(7.45 * t));
-    this.guide.visible = s.owner === this.focus;
+    this.guide.visible = !!owner && this.local.includes(s.owner);
     if (this.guide.visible) {
-      const home = s.homes[this.focus];
+      const home = s.homes[s.owner];
       this.guide.position.set(target.x, 0.056, target.z);
       this.guide.rotation.y = yawTo(home.x - target.x, home.z - target.z);
     }
@@ -483,7 +565,7 @@ export class CaptureView extends SetScene<Capture> {
       reach.scale.setScalar(1.04 - p.reach * 0.029);
       const motion: Motion = p.stun
         ? 'hit'
-        : p.reach
+        : p.reach || (p.pass && s.frame - p.pass < 18)
           ? 'punch'
           : p.last && s.frame - p.last < 33
             ? 'cheer'
@@ -498,27 +580,41 @@ export class CaptureView extends SetScene<Capture> {
         0.818,
         0.157,
         undefined,
-        (i === s.owner ? '旗　' : '') + s.scores[i] + '点',
+        p.intercept && s.frame - p.intercept < 30
+          ? 'カット ＋4'
+          : p.last && s.frame - p.last < 32
+            ? '旗 ＋30'
+            : (i === s.owner ? '旗 ' : '') + s.scores[i] + '点',
       );
       if (p.dash) body.rotation.x = 0.28;
     }
     this.ui.ribbon(
       !this.flag.visible
         ? '次の旗が出現！'
+        : shot
+          ? shot.thrower === this.focus
+            ? 'いけ！'
+            : '旗を横取り！'
+          : s.owner === this.focus
+            ? owner.ready
+              ? '自分の陣地へ！'
+              : blocked
+                ? '赤い線に注意！'
+                : '緑なら投げよう！'
+            : s.owner < 0
+              ? '中央で旗を奪おう'
+              : owner.shield
+                ? s.owner + 1 + 'P を追いかけよう'
+                : s.owner + 1 + 'P から奪おう',
+      shot
+        ? '送球中！'
         : s.owner === this.focus
-          ? '自分の陣地へ！'
-          : s.owner < 0
-            ? '中央で旗を奪おう'
-            : owner.shield
-              ? s.owner + 1 + 'P を追いかけよう'
-              : s.owner + 1 + 'P から奪おう',
-      s.owner === this.focus
-        ? '旗 30点'
-        : owner?.shield
-          ? '無敵 ' + timeLeft(owner.shield) + ' 秒'
-          : focus.cool
-            ? '回復中'
-            : 'ダッシュ可',
+          ? '旗 30点'
+          : owner?.shield
+            ? '無敵 ' + timeLeft(owner.shield) + ' 秒'
+            : focus.cool
+              ? '回復中'
+              : 'ダッシュ可',
       owner?.shield ? owner.shield / owner.guard : 1 - focus.cool / 92,
     );
   }
@@ -565,6 +661,7 @@ export class CanopyView extends SetScene<Canopy> {
   private readonly stamina: T.Mesh[] = [];
   private readonly briars: Repeater;
   private readonly nectar: Repeater;
+  private readonly flowers: Repeater;
   private readonly glints: T.Sprite[] = [];
   private readonly haze: T.Group;
   private readonly top: T.Group[] = [];
@@ -650,6 +747,29 @@ export class CanopyView extends SetScene<Canopy> {
       }
     }
     this.briars = new Repeater(this.root, this.prop('Scarlet burr', briar, this.ws.gloss), 48);
+    this.flowers = new Repeater(
+      this.root,
+      this.prop(
+        'Resting flowers',
+        (a) => {
+          a.pipe(
+            slots(14, (k) => v((k / 13 - 0.5) * 3.458, -0.051 + 0.132 * Math.cos(k * 1.031), 0)),
+            0.048,
+            0x49dc99,
+            F.Cord,
+            7,
+          );
+          for (let j = -1; j <= 1; j++) {
+            const pt = v(j * vineGap, 0, 0.091);
+            hibiscus(a, pt, 1.476, 0xff6bcc);
+            for (let k = 0; k < 2; k++)
+              a.oval(offset(pt, k ? 0.376 : -0.376, -0.133), 0.193, 0.067, 0.036, 0x8dff4e, F.Leaf, 8, 4);
+          }
+        },
+        this.ws.gloss,
+      ),
+      16,
+    );
     this.nectar = new Repeater(this.root, this.prop('Golden stamina fruit', fruit, this.ws.gloss), 16);
     for (let j = 0; j < 16; j++) this.glints.push(this.ws.sprite(this.root, v(), 0xffc30a, 1.56, 0.636));
     for (const i of seats) {
@@ -769,7 +889,19 @@ export class CanopyView extends SetScene<Canopy> {
         0.932,
         null,
         p.steps * 0.57,
-        p.finished ? '到着！' : p.winded ? '休憩' : p.stun ? '！' : s.order.indexOf(i) + 1 + '位',
+        p.finished
+          ? '到着！'
+          : p.winded
+            ? '休憩'
+            : p.stun
+              ? '！'
+              : p.charge
+                ? 'ひと休み'
+                : s.near(i) >= 0
+                  ? '手を離す'
+                  : p.surge
+                    ? '加速！'
+                    : s.order.indexOf(i) + 1 + '位',
       );
       hero.rotation.z = swing;
       bar.visible = !p.finished && !p.changing && !p.stun;
@@ -779,6 +911,13 @@ export class CanopyView extends SetScene<Canopy> {
       sash.position.add(v(0, -0.146, 0.391));
       fuel.position.copy(sash.position).add(v(-0.518, 0, 0.059));
       fuel.scale.x = Math.max(0.019, p.stamina);
+      for (const [k, h] of s.flowers.entries()) {
+        const height = y + h - p.y;
+        if (p.bloom & (1 << k) || height < middle - 7 || height > middle + 7) continue;
+        this.flowers.model.position.set(x, height, 0.035);
+        this.flowers.model.scale.y = 1 + 0.124 * Math.sin(3.6 * s.time);
+        this.flowers.add();
+      }
       for (let j = p.next; j < s.branches.length; j++) {
         const b = s.branches[j],
           height = y + b.height - p.y;
@@ -798,10 +937,21 @@ export class CanopyView extends SetScene<Canopy> {
       }
     }
     this.briars.finish();
+    this.flowers.finish();
     this.nectar.finish();
     const p = s.people[this.focus];
     this.ui.ribbon(
-      p.finished ? 'てっぺん！' : p.winded ? 'ひと休み' : p.stamina < 0.22 ? '手を離そう' : '体力',
+      p.finished
+        ? 'てっぺん！'
+        : p.winded
+          ? 'ひと休み'
+          : s.near(this.focus) >= 0
+            ? '花で手を離そう！'
+            : p.surge
+              ? 'ぐんぐん登ろう！'
+              : p.stamina < 0.22
+                ? '手を離そう'
+                : '体力',
       Math.round(p.stamina * 100) + '%　' + Math.floor(p.y) + ' m',
       p.stamina,
     );

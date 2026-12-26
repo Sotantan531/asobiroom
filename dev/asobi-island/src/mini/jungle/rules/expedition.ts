@@ -29,6 +29,8 @@ const pilot = () => ({
   done: 0,
   hit: 0,
   touched: 0,
+  landed: 0,
+  gems: 0,
   braking: false,
   boost: false,
   bank: 0,
@@ -88,12 +90,16 @@ export class Fireflies extends Jungle {
     super(seed, active);
     this.place();
   }
+  bright(j: number) {
+    return j % 3 === 2 || j === this.trail.length - 1;
+  }
   private place() {
     for (const i of this.active) {
       const p = this.people[i],
-        { touched } = p;
+        { touched, gems } = p;
       Object.assign(p, pilot(), {
         touched,
+        gems,
         x: 2.06 * (this.active.indexOf(i) - 0.5 * (this.active.length - 1)),
         z: 3.21,
       });
@@ -103,14 +109,21 @@ export class Fireflies extends Jungle {
     const p = this.people[i],
       star = this.trail[p.next];
     if (!star || this.beat < 13) return idle;
-    return this.steer(i, [19, 14, 9, 6][l], () => {
+    return this.steer(i, [19, 14, 9, 7][l], () => {
       const d = delta(p, star),
-        lead = 0.045 + 0.069 * l;
-      const vx = star.x - p.x - p.vx * lead + this.wobble(i, 0.83 - 0.22 * l);
-      const vz = star.z - p.z - p.vz * lead + this.wobble(i, 0.83 - 0.22 * l);
+        lead = 0.045 + 0.063 * l;
+      const aimError = [0.83, 0.61, 0.39, 0.282][l];
+      const vx = star.x - p.x - p.vx * lead + this.wobble(i, aimError);
+      const vz = star.z - p.z - p.vz * lead + this.wobble(i, aimError);
       const speed = gap(p.vx, p.vz),
         closing = (p.vx * (star.x - p.x) + p.vz * (star.z - p.z)) / Math.max(d, 0.001);
-      const brake = d < 1.44 && speed > 4 && closing > 0 && this.random(i) < 0.23 + 0.19 * l;
+      const starBreak = this.bright(p.next) && this.beat < 557;
+      const brake = starBreak
+        ? d < 0.91 + speed * 0.089 &&
+          closing > 0 &&
+          (speed > 2.84 || d < 1.02) &&
+          this.random(i) < [0.23, 0.48, 0.73, 0.859][l]
+        : d < 1.44 && speed > 4 && closing > 0 && this.random(i) < 0.23 + 0.19 * l;
       return aim(vx, vz, d > 2.32 - 0.28 * l && !brake, brake);
     });
   }
@@ -148,11 +161,17 @@ export class Fireflies extends Jungle {
       }
       const target = this.trail[p.next];
       if (!target || delta(p, target) > 0.755) continue;
+      const spark = this.bright(p.next) && p.braking && gap(p.vx, p.vz) <= 3.51;
+      if (spark) {
+        p.landed = this.frame;
+        p.gems++;
+        this.cue('chime', i, 15);
+      }
       p.next++;
       p.touched++;
       p.streak++;
       p.hit = 0;
-      const gain = 10 + Math.min(5, p.streak - 1);
+      const gain = 10 + Math.min(5, p.streak - 1) + (spark ? 15 : 0);
       this.scores[i] += gain;
       this.tie[i] += 600 - this.beat;
       if (p.next === this.trail.length) {
@@ -192,6 +211,13 @@ const hunter = () => ({
   guard: 1,
   carry: 0,
   goals: 0,
+  progress: 0,
+  move: 0,
+  pass: 0,
+  intercept: 0,
+  catches: 0,
+  points: 0,
+  thrown: 0,
   last: 0,
 });
 export class Capture extends Jungle {
@@ -199,10 +225,39 @@ export class Capture extends Jungle {
   readonly people = seats.map(hunter);
   readonly homes = seats.map(() => ({ x: 0, z: 0 }));
   owner = -1;
+  toss: (Plane & { start: Plane; thrower: number; at: number; duration: number; y: number }) | null = null;
   returnAt = 0;
   readonly center = { x: 0, z: 0 };
   get flag() {
-    return this.owner < 0 ? this.center : this.people[this.owner];
+    return this.toss ?? (this.owner < 0 ? this.center : this.people[this.owner]);
+  }
+  blocked(i: number) {
+    const p = this.people[i],
+      q = this.homes[i],
+      dx = q.x - p.x,
+      dz = q.z - p.z,
+      d2 = Math.max(0.01, dx * dx + dz * dz);
+    return this.active.some((j) => {
+      const a = this.people[j],
+        t = cap(((a.x - p.x) * dx + (a.z - p.z) * dz) / d2, 0, 1);
+      return (
+        j !== i && !a.stun && t > 0 && gap(a.x - p.x - t * dx, a.z - p.z - t * dz) < (a.reach ? 1.39 : 0.87)
+      );
+    });
+  }
+  private bank(i: number, shot = false) {
+    const p = this.people[i];
+    p.goals++;
+    p.last = this.frame;
+    p.shield = 0;
+    p.points = 30;
+    for (const seat of this.active) this.people[seat].progress = 0;
+    if (shot) p.thrown++;
+    this.scores[i] += p.points;
+    this.cue('win', i, p.points);
+    this.owner = -1;
+    this.toss = null;
+    this.returnAt = this.frame + 47;
   }
   constructor(seed: number, active?: readonly number[]) {
     super(seed, active);
@@ -229,7 +284,22 @@ export class Capture extends Jungle {
             z += ((p.z - q.z) * 0.34 * l) / (d + 0.1);
           }
         }
-        return aim(x, z);
+        const pass =
+          !p.ready &&
+          gap(x, z) > 1.77 &&
+          ((p.shield < 18 && !this.blocked(i)) || this.frame > this.duration * 60 - 76) &&
+          this.random(i) < [0.12, 0.26, 0.45, 0.56][l];
+        return aim(x, z, pass);
+      }
+      if (this.toss) {
+        const t = this.toss;
+        if (i === t.thrower) return aim(-p.x, -p.z);
+        const home = this.homes[t.thrower],
+          d = delta(t, p);
+        const ahead = Math.min(1, ((1 + l) * 5) / Math.max(1, t.at + t.duration - this.frame));
+        const dx = t.x + (home.x - t.x) * ahead - p.x + this.wobble(i, 0.85 - l * 0.21);
+        const dz = t.z + (home.z - t.z) * ahead - p.z + this.wobble(i, 0.85 - l * 0.21);
+        return aim(dx, dz, !p.ready && d < 1.92, !p.cool && d > 1.95);
       }
       const flag = this.flag,
         d = delta(p, flag),
@@ -278,6 +348,55 @@ export class Capture extends Jungle {
     spread(this.active, this.people, campX, campZ, 1.056);
     if (this.returnAt > this.frame) return;
     const carrier = this.people[this.owner];
+    if (carrier && c[this.owner].pressA && !carrier.ready && delta(carrier, this.homes[this.owner]) >= 1.21) {
+      const { x, z } = carrier;
+      this.toss = {
+        start: { x, z },
+        x,
+        z,
+        y: 1.4,
+        thrower: this.owner,
+        at: this.frame,
+        duration: Math.ceil(delta(carrier, this.homes[this.owner]) * 7.1) + 6,
+      };
+      this.cue('shoot', this.owner);
+      carrier.pass = this.frame;
+      carrier.shield = 0;
+      carrier.ready = 24;
+      this.owner = -1;
+      return;
+    }
+    if (this.toss) {
+      const t = this.toss,
+        home = this.homes[t.thrower],
+        f = cap((this.frame - t.at) / t.duration, 0, 1);
+      t.x = t.start.x + (home.x - t.start.x) * f;
+      t.z = t.start.z + (home.z - t.start.z) * f;
+      t.y = 1.04 + 0.36 * (1 - f) + 0.76 * Math.sin(f * Math.PI);
+      let best = Infinity,
+        winner = -1;
+      for (const i of this.active) {
+        const p = this.people[i],
+          d = delta(t, p);
+        if (i !== t.thrower && !p.stun && d < best && d < (p.reach ? 1.39 : 0.87)) {
+          best = d;
+          winner = i;
+        }
+      }
+      if (winner >= 0) {
+        const p = this.people[winner];
+        p.shield = p.guard = 44;
+        p.dash = p.reach = p.move = 0;
+        p.ready = 17;
+        p.intercept = this.frame;
+        p.catches++;
+        this.scores[winner] += 4;
+        this.owner = winner;
+        this.toss = null;
+        this.cue('grab', winner);
+      } else if (f === 1) this.bank(t.thrower, true);
+      return;
+    }
     if (!carrier?.shield) {
       let winner = -1,
         best = 1.49;
@@ -295,29 +414,34 @@ export class Capture extends Jungle {
         }
         this.owner = winner;
         const q = this.people[winner];
-        q.reach = q.dash = 0;
-        q.shield = q.guard = carrier ? 84 : 63;
+        q.reach = q.dash = q.move = 0;
+        q.ready = 17;
+        q.shield = q.guard = carrier ? 53 : 39;
         this.cue('grab', winner);
       }
     }
     if (this.owner === -1) return;
     const holder = this.people[this.owner];
     holder.carry++;
-    if (holder.carry % 18 === 0) this.scores[this.owner]++;
-    this.tie[this.owner] = holder.carry;
-    if (delta(holder, this.homes[this.owner]) < 1.21) {
-      holder.goals++;
-      holder.last = this.frame;
-      holder.shield = 0;
-      this.scores[this.owner] += 30;
-      this.cue('win', this.owner, 30);
-      this.owner = -1;
-      this.returnAt = this.frame + 47;
+    if (c[this.owner].x || c[this.owner].y) {
+      holder.move++;
+      const reached = cap(Math.floor(6.4 - delta(holder, this.homes[this.owner])), 0, 5);
+      // Credit the deepest advance once per player per flag. Retreating and
+      // immediately re-taking possession cannot farm the same strip of turf.
+      if (reached > holder.progress) {
+        this.scores[this.owner] += reached - holder.progress;
+        holder.progress = reached;
+      }
     }
+    this.tie[this.owner] = holder.catches + holder.move * 0.001;
+    if (delta(holder, this.homes[this.owner]) < 1.21) this.bank(this.owner);
   }
   hud(i: number) {
     const p = this.people[i];
-    return { label: '旗 ' + p.goals + ' 本　' + this.scores[i] + '点' };
+    return {
+      label: '旗 ' + p.goals + ' 本　' + this.scores[i] + '点',
+      primary: this.owner === i ? '投げる' : '奪う',
+    };
   }
 }
 
@@ -342,6 +466,11 @@ const climber = () => ({
   choice: 1,
   at: 0,
   rest: false,
+  charge: 0,
+  bloom: 0,
+  rested: 0,
+  surge: 0,
+  stopAt: -1,
 });
 export interface Branch {
   height: number;
@@ -359,9 +488,19 @@ export class Canopy extends Jungle {
       nectar: j % 3 === 2 ? (thorns + 1 + integer(this.scenes, 2)) % 3 : -1,
     };
   });
+  readonly flowers = [8.74, 19.56, 30.38, 41.26];
+  near(i: number) {
+    const p = this.people[i];
+    return this.flowers.findIndex((h, k) => Math.abs(p.y - h) <= 0.75 && !(p.bloom & (1 << k)));
+  }
   protected think(i: number, l: number) {
     const p = this.people[i];
     if (p.finished || p.stun || p.winded) return idle;
+    const perch = this.near(i);
+    if (perch >= 0 && !p.changing) {
+      if (p.stopAt < perch * 2) p.stopAt = perch * 2 + (this.random(i) < 0.31 + l * 0.21 ? 1 : 0);
+      if (p.stopAt === perch * 2 + 1) return idle;
+    }
     if (p.changing) return tap(!p.rest);
     if (p.stamina < 0.103 + 0.024 * (3 - l)) p.rest = true;
     if (p.stamina > 0.58 + 0.094 * l) p.rest = false;
@@ -395,13 +534,25 @@ export class Canopy extends Jungle {
         p.x = (p.previous - 1 + (p.lane - p.previous) * t) * vineGap;
         if (t >= 1) p.changing = 0;
       }
+      if (p.surge) p.surge--;
+      const perch = this.near(i);
       const up = k.a && !p.stun && !p.winded;
+      if (perch >= 0 && !k.a && !p.stun && !p.changing && !p.winded) {
+        if (++p.charge === 15) {
+          p.bloom |= 1 << perch;
+          p.charge = 0;
+          p.stamina = 1;
+          p.rested = this.frame;
+          p.surge = 126;
+          this.cue('chime', i);
+        }
+      } else p.charge = 0;
       p.stamina = cap(p.stamina + dt * (up ? -0.192 : 0.49), 0, 1);
       if (!p.stamina) {
         p.winded = 64;
         this.cue('warn', i);
       }
-      const speed = p.stun ? -2.21 : up ? (p.changing ? 1.82 : 3.21) : 0;
+      const speed = p.stun ? -2.21 : up ? (p.changing ? 1.82 : 3.21) * (p.surge ? 1.425 : 1) : 0;
       p.pace = maxStep(p.pace, speed, dt * (up ? 13.23 : 21.1));
       p.y = Math.max(0, p.y + dt * p.pace);
       p.steps += dt * Math.abs(p.pace);
@@ -413,6 +564,7 @@ export class Canopy extends Jungle {
           p.pace = 0;
           p.stun = 34;
           p.slip = this.frame;
+          p.surge = 0;
           this.cue('smash', i);
         } else if (lane === b.nectar) {
           p.stamina = 1;

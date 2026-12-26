@@ -31,6 +31,7 @@ export interface Room {
 export interface Move {
   at: number;
   stone: number;
+  jewel?: boolean;
 }
 const adjacent = (cell: number, direction: number) => {
   const x = (cell % side) + dx[direction],
@@ -77,6 +78,44 @@ function plan(walls: boolean[], goal: number) {
   }
   return { costs, route };
 }
+/** For each reachable square, find the cheapest complete route that visits
+ * it before seating the stone. Only offer a jewel if it truly costs a detour.
+ * Parents store the outward leg only. A legal route home is already in room. */
+function detour(r: Room) {
+  const source = code(r.start, r.rock);
+  const steps = Array<number>(256).fill(-1),
+    parent = steps.slice(),
+    by = steps.slice();
+  const best = slots(16, () => ({ extra: Infinity, index: -1 }));
+  const todo = [source];
+  steps[source] = 0;
+  for (const n of todo) {
+    const at = n % 16,
+      stone = Math.floor(n / 16),
+      extra = steps[n] + r.costs[n] - r.par;
+    if (extra < best[at].extra) best[at] = { extra, index: n };
+    for (let d = 0; d < 4; d++) {
+      const p = pushRock(r.walls, { at, stone }, d);
+      if (!p) continue;
+      const m = code(p.at, p.stone);
+      if (steps[m] >= 0 || r.costs[m] <= 0) continue;
+      steps[m] = steps[n] + 1;
+      parent[m] = n;
+      by[m] = d;
+      todo.push(m);
+    }
+  }
+  let cell = -1;
+  for (let at = 0; at < 16; at++) {
+    const e = best[at].extra;
+    if (at === r.goal || at === r.rock || e < 1 || e > 4) continue;
+    if (cell < 0 || e < best[cell].extra) cell = at;
+  }
+  const route = Array<number>(256).fill(-1);
+  if (cell < 0) return { cell, extra: 0, route };
+  for (let at = best[cell].index; at !== source; at = parent[at]) route[parent[at]] = by[at];
+  return { cell, extra: best[cell].extra, route };
+}
 function keystone() {
   return {
     at: 0,
@@ -91,6 +130,10 @@ function keystone() {
     moves: 0,
     best: 0,
     queued: -1,
+    jewel: false,
+    harvest: 0,
+    aimJewel: false,
+    choose: true,
     history: [] as Move[],
     cleared: 0,
     room: 0,
@@ -100,12 +143,14 @@ function keystone() {
 export class Stones extends Jungle {
   readonly duration = 32;
   readonly rooms: Room[] = [];
+  readonly jewels: ReturnType<typeof detour>[] = [];
   readonly people = seats.map(keystone);
   constructor(seed: number, active?: readonly number[]) {
     super(seed, active);
     for (let j = 0; j < 6; j++) {
       const par = [3, 5, 7, 9, 11, 13][j];
       let candidate: Room | undefined;
+      let optional: ReturnType<typeof detour> | undefined;
       for (let k = 0; k < 48; k++) {
         const walls = slots(16, () => sample(this.scenes) < 0.069 + j * 0.023);
         const goal = integer(this.scenes, 16);
@@ -116,7 +161,11 @@ export class Stones extends Jungle {
           if (dist < 3 || (candidate && Math.abs(candidate.par - par) <= Math.abs(dist - par))) continue;
           const start = index % 16,
             rock = Math.floor(index / 16);
-          candidate = { walls, goal, rock, start, par: dist, costs, route };
+          const possible = { walls, goal, rock, start, par: dist, costs, route };
+          const jewel = detour(possible);
+          if (jewel.cell < 0) continue;
+          candidate = possible;
+          optional = jewel;
         }
         if (candidate?.par === par) break;
       }
@@ -126,6 +175,7 @@ export class Stones extends Jungle {
         candidate = { walls, goal: 0, rock: 5, start: 10, par: costs[code(10, 5)], costs, route };
       }
       this.rooms.push(candidate);
+      this.jewels.push(optional ?? detour(candidate));
     }
     for (const i of this.active) this.restore(i);
   }
@@ -137,6 +187,9 @@ export class Stones extends Jungle {
     p.history = [];
     p.press = p.bump = p.cleared = p.step = p.facing = 0;
     p.queued = -1;
+    p.jewel = false;
+    p.choose = true;
+    p.harvest = 0;
   }
   cost(i: number) {
     const p = this.people[i];
@@ -146,7 +199,16 @@ export class Stones extends Jungle {
     const p = this.people[i],
       r = this.rooms[p.room];
     if (p.cleared || p.step || p.bump || !this.onBeat(i, [45, 29, 17, 12][l])) return idle;
-    const d = r.route[code(p.at, p.stone)];
+    const gem = this.jewels[p.room],
+      idx = code(p.at, p.stone);
+    if (p.choose) {
+      p.aimJewel =
+        gem.cell >= 0 &&
+        this.random(i) < [0.11, 0.34, 0.62, 0.93][l] &&
+        (r.par + gem.extra) * [45, 29, 17, 12][l] < this.duration * 60 - this.frame;
+      p.choose = false;
+    }
+    const d = p.aimJewel && !p.jewel && gem.route[idx] >= 0 ? gem.route[idx] : r.route[idx];
     if (d < 0) return tap();
     return cardinal(this.random(i) < [0.31, 0.18, 0.08, 0.031][l] ? Math.floor(this.random(i) * 4) : d);
   }
@@ -188,6 +250,7 @@ export class Stones extends Jungle {
           p.previous = p.stone;
           p.at = old.at;
           p.stone = old.stone;
+          p.jewel = !!old.jewel;
           p.step = this.frame;
           p.undo++;
           this.cue('shift', i);
@@ -202,12 +265,17 @@ export class Stones extends Jungle {
         this.cue('miss', i);
         continue;
       }
-      p.history.push({ at: p.at, stone: p.stone });
+      p.history.push({ at: p.at, stone: p.stone, jewel: p.jewel });
       p.last = p.at;
       p.previous = p.stone;
       p.at = next.at;
       p.stone = next.stone;
       p.moves++;
+      if (!p.jewel && p.at === this.jewels[p.room].cell) {
+        p.jewel = true;
+        p.harvest = this.frame;
+        this.cue('glint', i);
+      }
       p.step = this.frame;
       p.press = p.previous !== p.stone ? this.frame : 0;
       this.cue(p.press ? 'gong' : 'step', i);
@@ -223,7 +291,7 @@ export class Stones extends Jungle {
         p.wins++;
         p.cleared = this.frame;
         const perfect = p.history.length === r.par ? 15 : 0;
-        const gain = 64 + perfect + Math.floor((this.duration * 60 - this.frame) / 57);
+        const gain = 64 + perfect + (p.jewel ? 43 : 0) + Math.floor((this.duration * 60 - this.frame) / 57);
         this.scores[i] += gain;
         this.cue('bull', i, gain + 36);
       }
@@ -237,29 +305,32 @@ export class Stones extends Jungle {
   }
 }
 
-// Light footprints fade before the marching party sets off. Every player
-// chooses a column on the same beat, then hops to it before the next beat.
+// The scout is one bend ahead. A player who picked a lane before the
+// footprints faded must still be on it when the party lands. Late steering
+// saves the step but ends the unbroken fast run.
 const walker = () => ({
   lane: 1,
   last: 1,
+  raw: 1,
+  moved: false,
+  early: false,
   combo: 0,
   correct: 0,
+  fast: 0,
+  earned: 0,
   miss: 0,
   memory: [] as number[],
   decision: 1,
   ready: 0,
   lastWin: 0,
+  started: 0,
 });
 export class Trail extends Jungle {
   readonly duration = 30;
   readonly people = seats.map(walker);
   readonly routes = slots(3, (n) => {
-    const path = [integer(this.scenes, 3)];
-    for (let j = 1; j < 6 + n; j++) {
-      let slot = integer(this.scenes, 3);
-      if (j >= 2 && path[j - 1] === slot && path[j - 2] === slot) slot = (slot + 1) % 3;
-      path.push(slot);
-    }
+    const path = [integer(this.scenes, 2) * 2];
+    for (let j = 1; j < 6 + n; j++) path.push((path[j - 1] + 1 + integer(this.scenes, 2)) % 3);
     return path;
   });
   get turn() {
@@ -271,78 +342,105 @@ export class Trail extends Jungle {
   get route() {
     return this.routes[this.turn];
   }
-  get display() {
-    return 30 - this.turn * 3;
-  }
-  get preview() {
-    return Math.min(this.route.length - 1, Math.floor((this.beat - 15) / this.display));
-  }
   get start() {
-    return 229;
+    return 85;
+  }
+  get display() {
+    return this.period;
   }
   get period() {
-    return [54, 47, 42][this.turn];
+    return [78, 68, 60][this.turn];
   }
   get step() {
     return Math.floor((this.beat - this.start) / this.period);
   }
   get count() {
-    return (this.beat - this.start) % this.period;
+    return (this.beat - this.start + 2 * this.period) % this.period;
   }
   get playing() {
     return this.step >= 0 && this.step < this.route.length;
   }
   get signaling() {
-    return this.beat < 212;
+    return this.beat < this.start;
+  }
+  get deadline() {
+    return this.period - 12;
+  }
+  get earlyLine() {
+    return Math.floor(this.period * 0.39);
+  }
+  get blink() {
+    return this.earlyLine + 7;
+  }
+  get preview() {
+    if (this.beat < 13) return -1;
+    return this.signaling ? 0 : this.step + (this.count >= this.blink ? 1 : 0);
+  }
+  get shown() {
+    return this.preview >= 0 && this.preview < this.route.length;
   }
   get resolved() {
-    return Math.max(0, Math.min(this.route.length, this.step + (this.count >= this.period - 12 ? 1 : 0)));
+    return cap(this.step + (this.count >= this.deadline ? 1 : 0), 0, this.route.length);
   }
   protected think(i: number, l: number) {
     const p = this.people[i];
     if (this.beat === 0) p.memory = [];
-    if (this.signaling && this.preview >= 0 && (this.beat - 15) % this.display === 7) {
+    if (this.shown && p.memory[this.preview] === undefined) {
       const d = this.route[this.preview];
-      const miss = this.random(i) < [0.28, 0.19, 0.1, 0.028][l] + 0.025 * this.turn;
-      p.memory[this.preview] = (d + (miss ? (this.random(i) < 0.5 ? 1 : 2) : 0)) % 3;
+      const forget = this.random(i) < [0.28, 0.19, 0.098, 0.019][l] + 0.02 * this.turn;
+      p.memory[this.preview] = (d + (forget ? 1 + Math.floor(this.random(i) * 2) : 0)) % 3;
     }
     if (!this.playing) return idle;
     if (this.count === 0) {
-      p.ready = Math.round(15 - 3 * l + this.random(i) * 8);
+      p.ready = Math.round([25, 18, 13, 6][l] + this.random(i) * 16);
       p.decision = p.memory[this.step] ?? 1;
     }
-    return key(this.count < p.ready ? 0 : p.decision - 1);
+    return key((this.count < p.ready ? p.last : p.decision) - 1);
   }
   protected update(c: Control[]) {
     if (this.beat === 0) {
       for (const i of this.active) {
         const p = this.people[i];
-        p.last = p.lane = 1;
-        p.combo = 0;
-        p.miss = p.lastWin = 0;
+        p.last = p.raw = p.lane = 1;
+        p.combo = p.miss = p.lastWin = p.started = p.earned = 0;
+        p.early = p.moved = false;
       }
     }
-    if (this.signaling && this.preview >= 0 && (this.beat - 15) % this.display === 0) this.cue('step');
+    if (this.shown && (this.beat === 13 || (this.playing && this.count === this.blink))) this.cue('step');
     if (!this.playing) return;
     if (!this.count) this.cue('go');
     for (const i of this.active) {
-      const p = this.people[i];
-      if (!this.count) p.last = p.lane;
-      if (this.count <= this.period - 12) p.lane = c[i].x < -0.42 ? 0 : c[i].x > 0.42 ? 2 : 1;
-      if (this.count !== this.period - 12) continue;
-      if (p.lane === this.route[this.step]) {
-        const gain = 10 + Math.min(6, p.combo * 2);
+      const p = this.people[i],
+        lane = c[i].x < -0.42 ? 0 : c[i].x > 0.42 ? 2 : 1;
+      if (!this.count) {
+        p.last = p.lane;
+        p.early = false;
+      }
+      if (p.raw !== lane) {
+        p.moved = true;
+        p.raw = lane;
+        p.early = false;
+      }
+      if (this.count <= this.deadline) p.lane = lane;
+      if (this.count === this.earlyLine) p.early = p.moved && p.lane === this.route[this.step];
+      if (this.count !== this.deadline) continue;
+      if (p.moved && p.lane === this.route[this.step]) {
+        const gain = p.early ? 16 + Math.min(6, p.combo * 2) : 10;
         this.scores[i] += gain;
         p.correct++;
-        p.combo++;
+        if (p.early) p.fast++;
+        p.combo = p.early ? p.combo + 1 : 0;
+        p.earned = gain;
         p.lastWin = this.frame;
-        this.cue('land', i, gain);
+        this.cue(p.early ? 'glint' : 'land', i, gain);
       } else {
         p.miss = this.frame;
+        p.earned = 0;
         p.combo = 0;
         this.cue('miss', i);
       }
-      this.tie[i] = p.correct;
+      p.moved = false;
+      this.tie[i] = p.correct * 32 + p.fast;
     }
   }
   hud(i: number) {
@@ -354,17 +452,34 @@ export interface Swap {
   a: number;
   b: number;
 }
-const tracker = () => ({ slot: 2, lock: 0, remember: 2, correct: 0, reward: 0, delay: 0 });
+const tracker = () => ({
+  slot: 2,
+  previous: 2,
+  move: 0,
+  cast: 0,
+  lock: 0,
+  correct: 0,
+  reward: 0,
+  perfect: 0,
+  hopped: 0,
+  feedback: 0,
+  points: 0,
+  reaction: 0,
+  guess: 2,
+  launch: 0,
+  planned: false,
+});
 export class Pursuit extends Jungle {
   readonly duration = 32;
   readonly people = seats.map(tracker);
   readonly chases = slots(4, (n) => {
     const target = integer(this.scenes, 5);
     let current = target;
-    const swaps = slots(4 + n, (k) => {
-      const a = k % 3 === 1 ? integer(this.scenes, 5) : current;
-      const b = (a + 1 + integer(this.scenes, 4)) % 5;
-      current = exchange(current, { a, b });
+    const swaps = slots(4 + n, () => {
+      const a = current;
+      let b = (a + 1 + integer(this.scenes, 4)) % 5;
+      if (n >= 2 && Math.abs(a - b) > 3) b = 2;
+      current = b;
       return { a, b };
     });
     return { target, swaps };
@@ -379,10 +494,10 @@ export class Pursuit extends Jungle {
     return this.chases[this.turn];
   }
   get period() {
-    return [41, 35, 30, 26][this.turn];
+    return [94, 76, 64, 55][this.turn];
   }
   get start() {
-    return 91;
+    return 59;
   }
   get step() {
     return Math.floor((this.beat - this.start) / this.period);
@@ -390,84 +505,111 @@ export class Pursuit extends Jungle {
   get motion() {
     return this.step >= 0 && this.step < this.chase.swaps.length;
   }
+  get hop() {
+    return (this.beat - this.start + 2 * this.period) % this.period;
+  }
+  get landing() {
+    return this.period - 13;
+  }
+  get open() {
+    return this.landing - 17;
+  }
   get progress() {
-    return this.motion ? ((this.beat - this.start) % this.period) / this.period : 0;
-  }
-  get ask() {
-    return this.start + this.period * this.chase.swaps.length + 6;
-  }
-  get reveal() {
-    return 416;
-  }
-  get answered() {
-    return this.beat >= this.reveal;
-  }
-  get choosing() {
-    return this.beat >= this.ask && !this.answered;
+    return this.motion ? cap((this.hop - 5) / (this.landing - 5), 0, 1) : 0;
   }
   get position() {
-    let current = this.chase.target;
-    for (let j = 0; j < Math.min(this.step, this.chase.swaps.length); j++)
-      current = exchange(current, this.chase.swaps[j]);
-    return current;
+    return !this.motion
+      ? this.step < 0
+        ? this.chase.target
+        : this.chase.swaps.at(-1)!.b
+      : this.chase.swaps[this.step].a;
+  }
+  get landingSlot() {
+    return this.motion ? this.chase.swaps[this.step].b : this.position;
+  }
+  get choosing() {
+    return this.motion && this.hop <= this.landing + 8;
+  }
+  // What a new edge on the next fixed tick can earn, for the ring and HUD.
+  get cueValue() {
+    const diff = this.hop + 1 - this.landing;
+    return !this.motion || diff > 8 || diff < -17 ? 0 : Math.abs(diff) <= 5 ? 20 : 12;
+  }
+  get answered() {
+    return this.step >= this.chase.swaps.length;
   }
   protected think(i: number, l: number) {
+    if (!this.motion) return idle;
     const p = this.people[i];
-    if (this.beat === 0) p.remember = this.chase.target;
-    if (this.motion && this.progress === 0) {
-      const q = this.chase.swaps[this.step];
-      const error = [0.29, 0.169, 0.078, 0.024][l] + this.turn * 0.017;
-      if (this.random(i) > error) p.remember = exchange(p.remember, q);
+    if (this.hop === 0) {
+      p.reaction = Math.round([24, 18, 13, 9][l] + this.random(i) * 8);
+      p.planned = false;
     }
-    if (this.beat === this.ask) p.delay = Math.round(11 + this.random(i) * 14 + (3 - l) * 8);
-    if (!this.choosing || p.lock) return idle;
-    if (p.delay > 0) {
-      p.delay--;
-      return idle;
+    if (this.hop < p.reaction || (p.cast && this.hop > 0)) return idle;
+    if (!p.planned) {
+      const wrong = this.random(i) < [0.18, 0.104, 0.043, 0.013][l];
+      p.guess = cap(this.landingSlot + (wrong ? (this.random(i) < 0.5 ? 1 : -1) : 0), 0, 4);
+      p.launch = this.landing + Math.round(this.wobble(i, [20, 14, 9, 5][l])) - 3;
+      p.planned = true;
     }
-    p.delay = Math.round(8 + this.random(i) * 4 + (3 - l) * 2);
-    if (p.slot === p.remember) return tap();
-    return key(Math.sign(p.remember - p.slot));
+    if (p.slot !== p.guess)
+      return this.frame - p.move > [10, 8, 6, 4][l] ? key(Math.sign(p.guess - p.slot)) : idle;
+    return this.hop >= p.launch ? tap() : idle;
   }
   protected update(c: Control[]) {
-    if (this.beat === 0) {
-      this.cue('glint');
+    if (this.beat === 0 || (this.motion && this.hop === 0)) {
+      this.cue(this.motion ? 'jump' : 'glint');
       for (const i of this.active) {
         const p = this.people[i];
-        p.slot = 2;
-        p.lock = p.reward = 0;
+        if (!this.motion) {
+          p.slot = p.previous = 2;
+          p.move = 0;
+          p.hopped = 0;
+        }
+        p.cast = p.lock = p.reward = 0;
       }
     }
-    if (this.motion && this.progress === 0) this.cue('jump');
-    if (this.beat === this.ask) this.cue('go');
+    if (!this.motion) return;
+    if (this.hop === this.open) this.cue('go');
     for (const i of this.active) {
-      const p = this.people[i];
-      if (this.choosing && !p.lock) {
-        const choice = cap(p.slot + c[i].repeat, 0, 4);
-        if (choice !== p.slot) this.cue('select', i);
-        p.slot = choice;
-        if (c[i].pressA) {
-          p.lock = this.frame;
-          this.cue('grab', i);
+      const p = this.people[i],
+        k = c[i];
+      if (this.choosing && !p.cast) {
+        const next = cap(p.slot + k.repeat, 0, 4);
+        if (next !== p.slot) {
+          p.previous = p.slot;
+          p.slot = next;
+          p.move = this.frame;
+          this.cue('select', i);
+        }
+        if (k.pressA) {
+          p.cast = this.frame;
+          this.cue('swing', i);
         }
       }
-      if (this.beat === this.reveal) {
-        if (p.slot === this.position && p.lock) {
-          p.reward = 40 + Math.floor((this.frame - p.lock) / 13);
-          p.correct++;
-          this.scores[i] += p.reward;
-          this.tie[i] += this.frame - p.lock;
-          this.cue('win', i, p.reward);
-        } else this.cue('miss', i);
+      if (this.hop !== this.landing + 8) continue;
+      p.lock = p.feedback = this.frame;
+      p.points = 0;
+      const diff = this.frame - 8 - p.cast;
+      if (!p.cast || diff > 17 || p.slot !== this.landingSlot) {
+        p.hopped = 0;
+        this.cue('miss', i);
+        continue;
       }
+      const perfect = Math.abs(diff) <= 5;
+      p.points = p.reward = perfect ? 20 : 12;
+      p.correct++;
+      p.hopped++;
+      if (perfect) p.perfect++;
+      this.scores[i] += p.reward;
+      this.tie[i] += 1 + 1 / (2 + Math.abs(diff));
+      this.cue(perfect ? 'bull' : 'grab', i, p.reward);
     }
   }
   hud(i: number) {
-    return { label: this.turn + 1 + ' 問目　' + this.scores[i] + '点' };
+    const p = this.people[i];
+    return { label: p.correct + ' 回　' + this.scores[i] + '点' };
   }
-}
-export function exchange(i: number, p: Swap) {
-  return i === p.a ? p.b : i === p.b ? p.a : i;
 }
 
 // Four independent, identically inclined tables. y points from the launcher up
@@ -499,8 +641,15 @@ function ball() {
     spin: [0, 0],
     grip: [0, 0],
     cool: [0, 0],
+    spring: [0, 0],
+    armed: [true, true],
     award: 0,
     number: 0,
+    lit: 0,
+    sets: 0,
+    full: 0,
+    struck: 0,
+    clean: 0,
     last: bumpers.map(() => -100),
     hits: 0,
     lives: 0,
@@ -530,12 +679,14 @@ export class Pinball extends Jungle {
   private restart(i: number) {
     const p = this.people[i];
     const next = this.launches[p.lives % this.launches.length];
-    p.x = next.dx > 0 ? -1.76 : 1.76;
-    p.y = 2.813;
-    p.vx = next.dx;
-    p.vy = 9.95 + next.dy;
-    p.launch = this.frame + 35;
+    p.x = next.dx > 0 ? -1.078 : 1.078;
+    p.y = 3.072;
+    // Every serve rolls *down* toward a flipper. No launch can earn points.
+    p.vx = next.dx * 0.302;
+    p.vy = -0.933 + next.dy * 0.291;
+    p.launch = this.frame + 31;
     p.combo = 0;
+    p.deflect = 0;
     p.lives++;
   }
   protected think(i: number, l: number) {
@@ -543,8 +694,11 @@ export class Pinball extends Jungle {
     if (p.launch > this.frame || p.vy > 0 || p.y > 2.65) return idle;
     if (p.smart > this.frame) return idle;
     p.smart = this.frame + Math.round(11 - 3 * l + this.random(i) * 5);
-    const line = p.y + p.vy * (0.044 + 0.012 * l);
-    if (line > 1.6 + this.wobble(i, 0.585 - 0.155 * l)) return idle;
+    const goal = bumpers.findIndex((_, j) => (p.lit & (1 << j)) === 0);
+    const direction = goal >= 0 ? bumpers[goal].x : 0;
+    const late = p.x * direction > 0 && l > 1;
+    const line = p.y + p.vy * (late ? 0.026 : 0.042);
+    if (line > 1.402 + this.wobble(i, 0.397 - 0.111 * l)) return idle;
     if (this.random(i) < [0.244, 0.13, 0.081, 0.016][l]) return idle;
     const x = p.x + p.vx * 0.04 + this.wobble(i, 0.45 - 0.112 * l);
     return tap(x > -0.193, x < 0.193);
@@ -577,6 +731,20 @@ export class Pinball extends Jungle {
         p.vy = Math.max(p.vy, 7.38 + 2.39 * l);
         p.vx -= side * 1.48;
         p.deflect = this.frame;
+        p.struck = 0;
+        // A well-timed single bat releases the whole spring; two raised
+        // bats are a safety net with a weaker rebound.
+        p.cool[k] = 8;
+        if (!p.armed[k]) {
+          // The return spring is still extended after a whiff. The next
+          // weak lift can save a drain, but cannot shoot the upper pillars.
+          p.vy = Math.min(p.vy, 6.09);
+          p.vx *= 0.792;
+        } else if (p.grip[1 - k]) p.vy = Math.min(p.vy, 7.08);
+        else if (p.grip[k] >= 8) {
+          p.clean = this.frame;
+          p.vy = Math.max(11.61, p.vy);
+        }
         this.cue('smash', i);
       }
     }
@@ -590,9 +758,16 @@ export class Pinball extends Jungle {
       for (const k of [0, 1]) {
         if (p.cool[k]) p.cool[k]--;
         if (p.grip[k]) p.grip[k]--;
+        // Keeping a bat pulled up delays the spring's return. A fresh tap,
+        // once the bat shines again, produces a much stronger shot.
+        if (k === 0 ? c[i].b && !c[i].pressB : c[i].a && !c[i].pressA)
+          p.spring[k] = Math.max(this.frame + 41, p.spring[k]);
         if ((k === 0 ? c[i].pressB : c[i].pressA) && !p.cool[k]) {
           p.grip[k] = 11;
-          p.cool[k] = 15;
+          p.armed[k] = this.frame >= p.spring[k];
+          p.spring[k] = this.frame + 42;
+          // A whiff must complete the full return stroke before rearming.
+          p.cool[k] = 23;
           this.cue('swing', i);
         }
       }
@@ -619,16 +794,25 @@ export class Pinball extends Jungle {
         for (let k = 0; k < bumpers.length; k++) {
           const b = bumpers[k];
           if (!this.reflect(i, b.x, b.y, b.r, 1.061) || this.frame - p.last[k] < 6) continue;
+          if (!p.deflect || p.struck & (1 << k)) continue;
+          p.struck |= 1 << k;
           p.last[k] = this.frame;
           p.hits++;
           p.flash = this.frame;
-          const points = (this.gold === k ? 12 : 5) + Math.min(4, p.combo);
+          p.lit |= 1 << k;
+          const full = p.lit === (1 << bumpers.length) - 1;
+          if (full) {
+            p.sets++;
+            p.full = this.frame;
+            p.lit = 0;
+          }
+          const points = (this.gold === k ? 12 : 5) + Math.min(4, p.combo) + (full ? 48 : 0);
           p.award = points;
           p.number = k;
           this.scores[i] += points;
           p.combo++;
           this.tie[i] = p.hits - 0.041 * p.lives;
-          this.cue(k === this.gold ? 'bull' : 'coin', i, points);
+          this.cue(full ? 'win' : k === this.gold ? 'bull' : 'coin', i, points);
           if (gap(p.vx, p.vy) < 4.47) {
             p.vy += Math.sign(p.vy || 1) * 3.88;
             p.vx += Math.sign(p.vx || 1) * 1.46;
@@ -647,7 +831,7 @@ export class Pinball extends Jungle {
           p.vx *= 14.7 / speed;
           p.vy *= 14.7 / speed;
         }
-        if (p.y < 0.28) {
+        if (p.y < 0.28 || (!p.deflect && this.frame - p.launch > 105)) {
           p.miss = this.frame;
           this.cue('drop', i);
           this.restart(i);
@@ -657,6 +841,6 @@ export class Pinball extends Jungle {
     }
   }
   hud(i: number) {
-    return { label: '連続 ' + this.people[i].combo + '　' + this.scores[i] + '点' };
+    return { label: '全点灯 ' + this.people[i].sets + '回　' + this.scores[i] + '点' };
   }
 }

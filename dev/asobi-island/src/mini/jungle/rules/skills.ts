@@ -19,6 +19,12 @@ import {
 } from './base';
 
 const vineLength = 6.6;
+export const ringX = 7.61,
+  ringGap = 0.837,
+  ringPush = 4.43;
+const ringAt = (a: number) => Math.sin(a) * vineLength;
+export const slingTime = (a: number, x: number) => (x > 0.2 ? (ringX - ringAt(a)) / x : Infinity);
+
 export const vineTop = 8.55;
 function athlete() {
   return {
@@ -33,6 +39,8 @@ function athlete() {
     landed: 0,
     result: 0,
     best: 0,
+    boosted: 0,
+    boostAt: 0,
     goal: 0,
     second: false,
   };
@@ -42,6 +50,22 @@ function athlete() {
 export class VineJump extends Jungle {
   readonly duration = 30;
   readonly people = seats.map(athlete);
+  readonly gates = slots(3, (k) => [3.18, 4.18, 3.71][k] + sample(this.scenes) * 0.676);
+  get height() {
+    return this.gates[this.attempt];
+  }
+  // Predict the crossing of the rider's centre with the vertical ring plane.
+  through(i: number) {
+    const p = this.people[i];
+    // The display describes the *next* physics tick; the actor hasn't let go yet.
+    const w = p.released ? p.w : p.w + dt * ((-9.81 / vineLength) * Math.sin(p.angle) - 0.039 * p.w);
+    const a = p.released ? p.angle : p.angle + dt * w;
+    const vx = vineLength * w * Math.cos(a);
+    const t = slingTime(a, vx);
+    if (!Number.isFinite(t) || w <= 0 || a < 0.12) return false;
+    const y = vineTop - vineLength * Math.cos(a) - 0.43 + vineLength * w * Math.sin(a) * t - 4.905 * t * t;
+    return Math.abs(y - this.height) < ringGap;
+  }
   get attempt() {
     return Math.floor(this.stamp / 600);
   }
@@ -66,7 +90,8 @@ export class VineJump extends Jungle {
     if (p.released || p.w <= 0 || !this.onBeat(i, 13 - 3 * l)) return idle;
     const pump =
       p.angle > [-0.61, -0.41, -0.25, -0.08][l] && p.angle < 0.34 && this.random(i) > 0.62 - 0.18 * l;
-    const go = p.angle >= p.goal && (!p.second || this.beat > 235);
+    const tryRing = l >= 1 && this.through(i) && this.random(i) < 0.24 * l;
+    const go = (tryRing || p.angle >= p.goal) && (!p.second || this.beat > 235);
     return tap(pump, go);
   }
   canPump(i: number) {
@@ -102,6 +127,7 @@ export class VineJump extends Jungle {
           p.vx = vineLength * p.w * Math.cos(p.angle);
           p.vy = vineLength * p.w * Math.sin(p.angle);
           p.released = this.frame;
+          if (this.through(i)) p.boostAt = slingTime(p.angle, p.vx);
           this.cue('jump', i);
         }
       } else {
@@ -109,7 +135,11 @@ export class VineJump extends Jungle {
         const y0 = vineTop - vineLength * Math.cos(p.angle) - 1.43;
         const impact = (p.vy + Math.sqrt(p.vy * p.vy + 2 * 9.81 * y0)) / 9.81;
         const t = Math.min(impact, flight);
-        p.x = Math.sin(p.angle) * vineLength + p.vx * t;
+        if (!p.boosted && p.boostAt && t >= p.boostAt) {
+          p.boosted = this.frame;
+          this.cue('spin', i);
+        }
+        p.x = Math.sin(p.angle) * vineLength + p.vx * t + (p.boosted ? (t - p.boostAt) * ringPush : 0);
         p.y = Math.max(0, y0 + p.vy * t - 4.905 * t * t);
         if (flight >= impact) {
           p.landed = this.frame;
@@ -129,18 +159,43 @@ export class VineJump extends Jungle {
       hint: p.landed
         ? '着地　' + (p.result / 100).toFixed(2) + ' m'
         : p.released
-          ? '飛行中！'
-          : this.canPump(i)
-            ? 'こぐ！'
-            : p.w > 0 && p.angle > 0.2 && p.angle < 0.8
-              ? '手を離す！'
-              : '前に振れるのを待とう',
+          ? ''
+          : this.through(i)
+            ? '緑！ 今離そう！'
+            : this.canPump(i)
+              ? 'こぐ！'
+              : p.w > 0 && p.angle > 0.2 && p.angle < 0.8
+                ? '手を離す！'
+                : '前に振れるのを待とう',
     };
   }
 }
 
 function rider() {
-  return { angle: 0, velocity: 0, lean: 0, kick: 0, side: 1, out: 0, landing: 0, streak: 0 };
+  return {
+    angle: 0,
+    velocity: 0,
+    lean: 0,
+    kick: 0,
+    side: 1,
+    out: 0,
+    landing: 0,
+    streak: 0,
+    tilt: 0,
+    threat: 0,
+    counter: 0,
+    left: 0,
+    caught: 0,
+    saved: 0,
+    steady: 0,
+    bonus: 0,
+    active: 0,
+    cling: 0,
+    rope: true,
+    pull: 0,
+    rescues: 0,
+    parries: 0,
+  };
 }
 /** The drum spins under all players. Each rider also has a distinct relative
  * acceleration from their steps and the slope of the surface underfoot. */
@@ -158,11 +213,19 @@ export class LogRoll extends Jungle {
   protected think(i: number, l: number) {
     const p = this.people[i];
     if (p.out) return idle;
-    return this.steer(i, [24, 18, 13, 9][l], () => {
+    return this.steer(i, [22, 18, 13, 8][l], () => {
+      if (p.cling) return this.random(i) < [0.61, 0.72, 0.83, 0.93][l] ? key(-Math.sign(p.angle)) : idle;
+      if (p.threat && this.frame <= p.threat && !p.kick && this.random(i) < [0.17, 0.38, 0.61, 0.88][l])
+        return key(0, 0, true);
       const rival = this.active.find((k) => k !== i && !this.people[k].out);
       const danger = p.angle + p.velocity * (0.15 + 0.06 * l) + this.omega * 0.17;
       const steady = cap(-danger * (1.3 + l * 0.7) + this.wobble(i, 0.45 - 0.115 * l), -1, 1);
-      if (rival !== undefined && !p.kick && Math.abs(danger) < 0.39 && this.random(i) < 0.36 + 0.13 * l) {
+      if (
+        rival !== undefined &&
+        !p.kick &&
+        Math.abs(danger) < 0.39 &&
+        this.random(i) < [0.36, 0.49, 0.57, 0.296][l]
+      ) {
         const q = this.people[rival];
         return key(-Math.sign(q.angle + q.velocity * 0.3) || -1, 0, true);
       }
@@ -175,30 +238,100 @@ export class LogRoll extends Jungle {
     const intensity = 0.26 + Math.pow(this.time / this.duration, 1.38) * 1.8;
     this.swell = intensity * (Math.sin(this.time * 2.48 + this.phase) + 0.62 * Math.sin(this.time * 4.1));
     this.omega += (this.swell * 2.1 - this.omega * 1.92) * dt;
+    // Collect simultaneous impulses before exposing the next counter window.
+    // A response cancels an incoming kick. A response never starts a chain.
+    let impulse = 0,
+      action = 0;
     for (const i of this.active) {
       const p = this.people[i];
       if (p.out) continue;
       if (p.kick) p.kick--;
-      if (c[i].pressA && !p.kick) {
+      if (p.threat < this.frame) p.threat = 0;
+      if (c[i].horizontal || c[i].pressA) p.active = this.frame;
+      if (!c[i].pressA || p.kick || p.cling) continue;
+      p.kick = 72;
+      if (p.threat) {
+        p.side = p.tilt;
+        p.velocity = p.velocity * 0.241 - p.angle * 0.816;
+        impulse -= p.side * (1.78 + intensity * 0.216);
+        p.threat = 0;
+        p.counter = this.frame;
+        p.parries++;
+        p.bonus += 9;
+        this.cue('smash', i, 9);
+      } else {
         p.side = Math.abs(c[i].x) > 0.24 ? Math.sign(c[i].x) : Math.sign(-p.angle) || 1;
-        p.kick = 72;
-        this.omega -= p.side * (1.12 + intensity * 0.42);
+        action -= p.side * (1.12 + intensity * 0.42);
         p.velocity += p.side * 1.15;
         this.cue('spin', i);
       }
     }
+    this.omega += cap(action, -2.72, 2.72) + cap(impulse, -2.81, 2.81);
+    if (Math.abs(action) > 0.2)
+      for (const i of this.active) {
+        const p = this.people[i];
+        if (p.out || p.kick || p.cling) continue;
+        p.tilt = Math.sign(action);
+        p.threat = this.frame + 24;
+      }
     this.omega = cap(this.omega, -3.3, 3.3);
     this.spin += this.omega * dt;
     for (const i of this.active) {
       const p = this.people[i];
       if (p.out) continue;
       p.lean = c[i].x;
-      p.velocity += dt * (Math.sin(p.angle) * 3.5 + p.lean * 6.7 + this.omega * 3.7 - p.velocity * 3.26);
+      // The first slip catches the safety rope. Lean toward centre for a
+      // sixth of a second to climb back. Dropping it here ends the attempt.
+      if (p.cling) {
+        p.pull = p.angle * p.lean < -0.28 ? p.pull + 1 : 0;
+        this.scores[i] = survival(this.frame) + Math.floor(p.steady / 15) + p.bonus;
+        this.tie[i] = this.frame;
+        if (p.pull >= 10) {
+          p.angle = Math.sign(p.angle) * 0.439;
+          p.velocity = -Math.sign(p.angle) * 1.68;
+          p.caught = p.left = this.frame;
+          p.kick = 18;
+          p.cling = p.pull = 0;
+          this.cue('jump', i);
+        } else if (this.frame >= p.cling) {
+          p.out = this.frame;
+          p.cling = 0;
+          this.cue('splash', i);
+        }
+        continue;
+      }
+      const current = 3.7 * (0.58 + 0.42 * soft(this.time / 6));
+      p.velocity += dt * (Math.sin(p.angle) * 3.5 + p.lean * 6.7 + this.omega * current - p.velocity * 3.26);
       p.angle += p.velocity * dt;
       p.streak += Math.max(0, 1 - Math.abs(p.angle));
-      this.scores[i] = survival(this.frame);
+      if (Math.abs(p.angle) > 0.674 && !p.left) {
+        p.left = this.frame;
+        p.caught = 0;
+      }
+      if (p.left && c[i].x * p.angle < -0.21) p.caught = this.frame;
+      if (p.left && Math.abs(p.angle) < 0.18) {
+        if (p.caught && (!p.saved || this.frame - p.saved > 79) && this.frame - p.left < 102) {
+          p.rescues++;
+          p.saved = this.frame;
+          p.bonus += 6;
+          this.cue('land', i, 6);
+        }
+        p.left = p.caught = 0;
+      }
+      // Stable footing is worth up to four points per second. The active
+      // interval requires an adjustment, so neutral seats cannot bank it.
+      if (p.active && this.frame - p.active <= 106) p.steady += Math.max(0, 1 - Math.abs(p.angle) * 2.44);
+      this.scores[i] = survival(this.frame) + Math.floor(p.steady / 15) + p.bonus;
       this.tie[i] = this.frame + p.streak * 0.0001;
       if (Math.abs(p.angle) > 1.08) {
+        if (p.rope) {
+          p.rope = false;
+          p.cling = this.frame + 60;
+          p.angle = Math.sign(p.angle) * 1.08;
+          p.velocity = p.threat = 0;
+          this.cue('warn', i);
+          continue;
+        }
         p.out = this.frame;
         p.landing = p.velocity;
         this.cue('splash', i);
@@ -206,20 +339,36 @@ export class LogRoll extends Jungle {
     }
     if (this.survivors.length <= 1 && !this.countdown) this.countdown = this.frame;
     if (this.countdown && this.frame - this.countdown >= 48) this.done = true;
+    if (this.done || this.frame === this.duration * 60) {
+      for (const i of this.survivors) {
+        this.scores[i] += 60;
+        this.cue('finish', i, 60);
+      }
+    }
   }
   hud(i: number) {
     const p = this.people[i];
     return {
-      label: '残り ' + this.survivors.length + ' 人',
+      label: this.scores[i] + '点　残り ' + this.survivors.length + '人',
       hint: p.out
         ? '川に落ちた！'
-        : Math.abs(p.angle) > 0.49
+        : p.cling
           ? p.angle > 0
-            ? '← 左へ戻ろう'
-            : '右へ戻ろう →'
-          : p.kick
-            ? '回復中 ' + timeLeft(p.kick)
-            : '回せる！',
+            ? '← 左へ戻そう！'
+            : '右へ戻そう →'
+          : p.counter && this.frame - p.counter < 36
+            ? '蹴り返し ＋9！'
+            : p.threat
+              ? '今、回そう！'
+              : p.saved && this.frame - p.saved < 33
+                ? '立て直し ＋6！'
+                : Math.abs(p.angle) > 0.49
+                  ? p.angle > 0
+                    ? '← 左へ戻ろう'
+                    : '右へ戻ろう →'
+                  : p.kick
+                    ? '回復中 ' + timeLeft(p.kick)
+                    : '回せる！',
     };
   }
 }
@@ -247,6 +396,7 @@ const archer = () => ({
   aimY: 0,
   release: 0,
   centre: 0,
+  gold: false,
 });
 export function velocity(x: number, y: number, pressure: number) {
   const factor = (9 + 17 * cap(pressure, 0, 1)) / Math.sqrt(x * x + y * y + targetZ * targetZ);
@@ -262,6 +412,11 @@ export class Archery extends Jungle {
     5,
     (k) => (sample(this.scenes) < 0.5 ? -1 : 1) * (1 + sample(this.scenes) * (3.8 + k * 0.32)),
   );
+  readonly arcs = slots(5, () => sample(this.scenes) * 6.283);
+  fruit(beat = this.beat) {
+    const angle = this.arcs[this.shot] + beat * (0.026 + this.shot * 0.002);
+    return { x: 1.35 * Math.cos(angle), y: bullY + 0.917 * Math.sin(angle) };
+  }
   get shot() {
     return Math.floor(this.stamp / shotFrames);
   }
@@ -274,11 +429,13 @@ export class Archery extends Jungle {
   protected think(i: number, l: number): Input {
     const p = this.people[i];
     if (this.beat === 0) {
-      const error = [1.52, 1.03, 0.56, 0.25][l];
+      const error = [1.52, 1.03, 0.56, 0.34][l];
       p.release = Math.round(82 + this.wobble(i, 26 - 5 * l));
       const flight = (targetZ / (9 + 17 * Math.min(1, p.release / drawFrames))) * 1.025;
-      p.aimX = -0.5 * this.wind * flight ** 2 * (0.45 + 0.16 * l) + this.wobble(i, error);
-      p.aimY = bullY - bowY + 4.905 * flight ** 2 + this.wobble(i, error);
+      const hunt = this.random(i) < [0.21, 0.24, 0.34, 0.569][l];
+      const q = hunt ? this.fruit(p.release + 36 - 8 * l + flight * 60) : { x: 0, y: bullY };
+      p.aimX = q.x - 0.5 * this.wind * flight ** 2 * (0.45 + 0.16 * l) + this.wobble(i, error);
+      p.aimY = q.y - bowY + 4.905 * flight ** 2 + this.wobble(i, error);
     }
     if (this.beat < 36 - 8 * l || p.fired) return idle;
     const dist = gap(p.aimX - p.x, p.aimY - p.y);
@@ -316,7 +473,9 @@ export class Archery extends Jungle {
         if (p.ay <= 0 || p.az >= targetZ - 1e-6) {
           p.impact = this.frame;
           const distance = gap(p.ax, p.ay - bullY);
-          p.points = bullScore(distance);
+          const q = this.fruit();
+          p.gold = p.az >= targetZ - 1e-6 && gap(p.ax - q.x, p.ay - q.y) <= 0.451;
+          p.points = p.gold ? 16 : bullScore(distance);
           this.scores[i] += p.points;
           this.tie[i] += Math.max(0, 5 - distance);
           this.cue(p.points >= 9 ? 'bull' : p.points ? 'grab' : 'miss', i, p.points);
@@ -343,7 +502,20 @@ export class Archery extends Jungle {
   }
 }
 
-const runner = () => ({ distance: 0, speed: 0, stun: 0, finished: 0, caught: 0, stride: 0, go: false });
+const runner = () => ({
+  ready: false,
+  release: 0,
+  charge: 0,
+  burst: 0,
+  launch: 0,
+  distance: 0,
+  speed: 0,
+  stun: 0,
+  finished: 0,
+  caught: 0,
+  stride: 0,
+  go: false,
+});
 export class Sentinel extends Jungle {
   readonly duration = 26;
   readonly people = seats.map(runner);
@@ -363,6 +535,12 @@ export class Sentinel extends Jungle {
     const w = this.windows[this.cycle];
     return this.phase >= w.safe + w.turn && this.phase < w.safe + w.turn + w.watch;
   }
+  get before() {
+    return this.windows[this.cycle].safe + this.windows[this.cycle].turn - this.phase;
+  }
+  get green() {
+    return this.warning && this.before >= 18 && this.before <= 33;
+  }
   get gaze() {
     const w = this.windows[this.cycle];
     return soft((this.phase - w.safe) / w.turn) - soft((this.phase - w.safe - w.turn - w.watch) / 29);
@@ -371,11 +549,12 @@ export class Sentinel extends Jungle {
     return this.steer(i, [25, 19, 13, 7][l], () => {
       if (this.watching) return tap(this.random(i) < [0.085, 0.043, 0.014, 0.002][l]);
       const reaction = this.windows[this.cycle].safe;
-      if (this.warning && this.phase - reaction >= Math.max(0, 18 - 6 * l)) return idle;
+      if (this.warning && this.phase - reaction >= [19, 7, 12, 16][l]) return idle;
       return tap(this.random(i) > 0.26 - 0.08 * l);
     });
   }
   protected update(c: Control[]) {
+    const green = this.green;
     this.phase++;
     const w = this.windows[this.cycle];
     if (this.phase === w.safe) this.cue('warn');
@@ -394,12 +573,34 @@ export class Sentinel extends Jungle {
         continue;
       }
       p.go = c[i].a;
-      p.speed = maxStep(p.speed, p.go ? 3.45 : 0, dt * (p.go ? 9.1 : 10.5));
+      if (p.burst) p.burst--;
+      if (this.warning && c[i].releaseA && p.speed >= 2.52) {
+        p.ready = green;
+        p.release = p.ready ? this.frame : 0;
+        if (p.ready) this.cue('chime', i);
+      }
+      if (p.ready && this.warning && p.go) p.ready = false;
+      if (p.ready && this.phase === w.safe + w.turn) {
+        p.charge = this.frame;
+      }
+      if (p.ready && this.phase === w.safe + w.turn + w.watch) {
+        p.ready = false;
+        p.burst = 63;
+        p.launch = this.frame;
+        this.cue('spin', i);
+      }
+      p.speed = maxStep(
+        p.speed,
+        p.go ? (p.burst ? 5.83 : 3.45) : 0,
+        dt * (p.go ? (p.burst ? 16.89 : 9.1) : 10.5),
+      );
       if (this.watching && (p.speed > 0.32 || p.go)) {
         p.distance = Math.max(0, p.distance - 3.1);
         p.speed = 0;
         p.stun = 53;
         p.caught++;
+        p.ready = false;
+        p.charge = p.burst = 0;
         this.cue('smash', i);
       }
       p.distance += dt * p.speed;

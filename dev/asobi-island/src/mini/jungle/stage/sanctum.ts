@@ -2,7 +2,7 @@ import * as T from 'three';
 import type { MiniContext, Motion } from '../../../contracts';
 import { Clay, Finish as F, PI, TAU, v, offset, radial, lerp, smooth, type Point } from '../../../world/mesh';
 import { shadow } from '../../../world/workshop';
-import { brazier, gilt, plinth } from '../../../world/relics';
+import { brazier, gilt, plinth, gem } from '../../../world/relics';
 import { stream } from '../../../world/effects';
 import { makeMonkey } from '../../../world/animals';
 import { cap, dx, dz, seats, slots, timeLeft } from '../rules/base';
@@ -40,6 +40,7 @@ export class StonesView extends SetScene<Stones> {
   private readonly walls: Repeater;
   private readonly halos: T.Mesh[] = [];
   private readonly portal: T.Sprite[] = [];
+  private readonly gems: T.Mesh[] = [];
   constructor(ctx: MiniContext) {
     super(ctx, 58, 16);
     const grove = new Grove(this.ws, 58),
@@ -128,6 +129,18 @@ export class StonesView extends SetScene<Stones> {
           stand,
         ),
       );
+      this.gems.push(
+        this.prop(
+          'Bonus sapphire',
+          (a) => {
+            gem(a, v(0, 0.17), 0.92, 0x049dff);
+            gem(a, v(-0.098, 0.08, 0.02), 0.51, 0x20d5fc, 0, 0.631);
+            hoop(a, v(), 0.342, 0.044, 0x76f3ff, 16);
+          },
+          this.ws.gloss,
+          stand,
+        ),
+      );
       this.portal.push(this.ws.sprite(stand, v(), 0xfdfa52, 1.71, 0.72));
       this.cubes.push(
         this.prop(
@@ -179,6 +192,13 @@ export class StonesView extends SetScene<Stones> {
         this.walls.add();
       });
       const finish = !!p.cleared && s.frame - p.cleared >= 10;
+      const jewel = this.gems[i],
+        n = s.jewels[p.room].cell;
+      jewel.visible = n >= 0 && !p.jewel;
+      if (jewel.visible) {
+        jewel.position.copy(stoneFloor(n)).y = 0.079 + 0.043 * Math.sin(5.5 * s.time);
+        jewel.rotation.y = 1.77 * s.time;
+      }
       this.seal[i].position.copy(stoneFloor(r.goal));
       this.portal[i].position.copy(this.seal[i].position);
       this.portal[i].position.y = finish ? 1.34 : 0.18;
@@ -209,12 +229,22 @@ export class StonesView extends SetScene<Stones> {
         0.696,
         0.12,
         undefined,
-        finish ? '成功！' : s.cost(i) < 0 ? '戻そう' : '',
+        finish
+          ? p.jewel
+            ? '宝石 ＋43！'
+            : '成功！'
+          : s.cost(i) < 0
+            ? '戻そう'
+            : p.jewel && s.frame - p.harvest < 38
+              ? '宝石！'
+              : '',
       );
       this.ui.mark(
         'room' + i,
-        offset(origin, -1.928, -0.049, 2.69),
-        i + 1 + 'P　' + (p.room + 1) + ' 室',
+        compact
+          ? offset(origin, -1.928, -0.049, 2.69)
+          : offset(origin, origin.x > 0 ? 3.35 : -3.35, 0.071, 0.093),
+        i + 1 + 'P　' + (p.room + 1) + ' 室' + (p.jewel ? ' ◆' : ''),
         finish ? 'glow' : '',
       );
     }
@@ -222,7 +252,9 @@ export class StonesView extends SetScene<Stones> {
     const p = s.people[this.focus];
     this.ui.ribbon(
       s.cost(this.focus) < 0 ? '一手戻そう' : p.cleared ? '台座に到着！' : '金の石を星へ',
-      p.history.length + ' 手',
+      p.history.length +
+        ' 手' +
+        (p.jewel ? '　宝石 ＋43' : s.jewels[p.room].cell >= 0 ? '　青い宝石で＋43' : ''),
       p.wins / s.rooms.length,
     );
   }
@@ -326,28 +358,40 @@ export class TrailView extends SetScene<Trail> {
   protected draw(s: Trail) {
     const watching = s.beat < s.start;
     const time = s.time;
-    const u = s.playing ? smooth(s.period - 12, s.period - 1, s.count) : 0;
+    const u = s.playing ? smooth(s.deadline, s.period - 1, s.count) : 0;
     const travelled = cap(s.step + u, 0, s.route.length);
-    const targetZ = lerp(-1.1, trailZ(travelled - 1) - 0.67, smooth(190, 252, s.beat));
-    this.frame(v(0, 0.466, targetZ), watching ? 20.83 : 18.24, watching ? 49.3 : 42, 0, 30);
-    const count = s.signaling ? s.preview + 1 : s.resolved;
-    this.glow.visible = this.guide.visible = s.signaling && s.preview >= 0;
-    for (let j = 0; j < count; j++) {
-      const at = v((s.route[j] - 1) * 4.37, 0.033, trailZ(j));
+    const targetZ = lerp(1.42, trailZ(travelled - 1) - 1.14, smooth(35, 142, s.beat));
+    this.frame(v(0, 0.466, targetZ), watching ? 19.4 : 17.98, watching ? 49.3 : 46, 0, 30);
+    const early = s.playing && s.count <= s.earlyLine;
+    const before = s.playing && s.count < s.deadline;
+    this.glow.visible = this.guide.visible = s.shown;
+    for (let j = 0; j < s.route.length; j++) {
+      const active = s.shown && j === s.preview;
+      if (!active && j >= s.resolved) continue;
+      const at = railPoint(s.route[j], j);
       const m = this.tracks.model;
-      const active = s.signaling && j === s.preview;
       m.position.copy(at);
-      m.scale.setScalar(active ? 1.43 : 1);
+      m.position.y = 0.091;
+      m.scale.setScalar(active ? 1.57 : 0.78);
       this.tracks.add();
       if (active) {
-        this.glow.position.copy(at);
-        this.glow.position.y = 0.31;
-        const past = j ? railPoint(s.route[j - 1], j - 1) : v(0, 0.01, trailZ(-1));
-        const t = smooth(0, 0.54, ((s.beat - 15) % s.display) / s.display);
+        this.glow.position.copy(at).y = 0.29;
+        const past = j ? railPoint(s.route[j - 1], j - 1) : railPoint(1, -1);
+        const elapsed =
+          j === 0 ? s.beat - 13 : s.count >= s.blink ? s.count - s.blink : s.period + s.count - s.blink;
+        const t = smooth(0, 19, elapsed);
         this.guide.position.copy(past).lerp(at, t);
-        this.guide.position.x += 0.913;
-        this.guide.position.y += 1.07 * Math.sin(PI * t);
+        this.guide.position.x += 1.04;
+        this.guide.position.y += 1.12 * Math.sin(PI * t);
         this.guide.rotation.z = 0.117 * Math.sin(10 * time);
+        const stage = s.playing && j > s.step ? '次' : 'ここ';
+        this.ui.caption(
+          'turn',
+          offset(at, 0, stage === '次' ? 1.48 : 1.04, -0.16),
+          stage + ' ' + ['←', '中央', '→'][s.route[j]],
+          stage === '次' ? '' : 'glow',
+          'pin',
+        );
       }
     }
     this.tracks.finish();
@@ -356,7 +400,8 @@ export class TrailView extends SetScene<Trail> {
     for (const i of seats) {
       const marker = this.pad[i],
         p = s.people[i];
-      marker.visible = s.mask[i] && s.playing && s.count < s.period - 12;
+      marker.visible = s.mask[i] && before;
+      marker.scale.setScalar(p.early ? 1.12 : 0.92);
       if (!s.mask[i]) continue;
       const shift = this.lane(i, 0.977);
       const here = railPoint(watching ? 1 : p.lane, Math.max(-1, s.step));
@@ -383,18 +428,36 @@ export class TrailView extends SetScene<Trail> {
         watching ? 0.851 : 0.746,
         0.044,
         undefined,
-        watching ? '' : miss ? '×' : p.combo + '連',
+        watching
+          ? ''
+          : miss
+            ? '×'
+            : p.lastWin && s.frame - p.lastWin < 25
+              ? '＋' + p.earned
+              : before
+                ? ['←', '中央', '→'][p.lane] + (p.early ? ' ★' : '')
+                : p.combo
+                  ? p.combo + '連'
+                  : '',
       );
     }
     const p = s.people[this.focus];
     this.ui.ribbon(
-      watching ? '足あとを覚えよう！' : s.playing ? '次の列を選ぼう' : '到着！',
+      watching
+        ? '足あとを追おう！'
+        : early
+          ? '今の列を選ぼう'
+          : before
+            ? '着地までキープ！'
+            : s.playing
+              ? '着地！'
+              : '到着！',
       watching
         ? timeLeft(s.start - s.beat) + ' 秒'
         : s.playing
-          ? s.step + 1 + ' / ' + s.route.length
+          ? s.step + 1 + ' / ' + s.route.length + (early ? '　早取り' : '')
           : p.correct + ' 歩成功',
-      watching ? s.beat / s.start : s.playing ? 1 - s.count / s.period : 1,
+      watching ? s.beat / s.start : s.playing ? 1 - s.count / s.deadline : 1,
     );
   }
 }
@@ -404,10 +467,13 @@ function railPoint(lane: number, step: number) {
 
 const chaseSlot = (n: number) => v((n - 2) * 2.482, 1.111, -1.17);
 export class PursuitView extends SetScene<Pursuit> {
-  private readonly monkeys = slots(5, () => makeMonkey());
+  private readonly king = makeMonkey();
   private readonly crown: T.Group;
   private readonly markers: T.Mesh[] = [];
-  private readonly ground: T.Mesh[] = [];
+  private readonly shade: T.Mesh;
+  private readonly beam: T.Mesh;
+  private readonly rings: T.Mesh[] = [];
+  private readonly nets: T.Mesh[] = [];
   constructor(ctx: MiniContext) {
     super(ctx, 62);
     const grove = new Grove(this.ws, 62),
@@ -416,7 +482,7 @@ export class PursuitView extends SetScene<Pursuit> {
     grove.river(0, -0.46, 44, 36, -0.891);
     grove.waterfall(v(-5.08, -0.6, -9.54), 4.59, 9.38, true);
     grove.waterfall(v(5.82, -0.62, -9.93), 3.161, 8.98);
-    grove.banks(-9, 7, 8.12);
+    grove.banks(-9, 6, 9.07);
     grove.court(0, -1.15, 15.35, 5.36, 0.987, true);
     grove.court(0, 3.02, 13.4, 2.93, 0.035);
     grove.rail(v(-7.22, 1.01, -3.61), v(7.22, 1.01, -3.61), 7, 1.52, true);
@@ -425,18 +491,62 @@ export class PursuitView extends SetScene<Pursuit> {
       idol(d, q, 1.617);
       bananas(grove.gold, offset(q, 0, 0.113, 1.17), 1.04);
       grove.bloom(offset(q, 0.439 * side, 0.104, 0.487), 1.41);
-      grove.bloom(v(6.31 * side, 0.06, 3.46), 1.144);
+      grove.bloom(v(6.41 * side, 0.11, 1.964), 0.54);
     }
     for (const j of [0, 1, 2, 3, 4]) {
       const at = chaseSlot(j);
       plinthDisc(d, at, 1.023, 0x943923);
-      this.root.add(this.monkeys[j].root);
-      this.ground.push(this.prop('Monkey shadow', (a) => shadow(a, v(), 0.63, 0.421), this.ws.contact));
-    }
-    for (const i of seats)
-      this.markers.push(
-        this.prop('Ring selection', (a) => hoop(a, v(), 1.034 - 0.063 * i, 0.044, color[i]), this.ws.unlit),
+      floorStar(grove.gold, offset(at, 0, 0.024), 0.49);
+      for (let k = -1; k <= 1; k++)
+        d.block(v(at.x + k * 0.14, 0.978, 0.845), 0.079, 0.09, 1.3, 0xcfa369, F.Gilt, 0.019);
+      this.rings.push(
+        this.prop(
+          'Landing signal',
+          (a) => {
+            hoop(a, v(), 0.963, 0.067, 0xffffff);
+            hoop(a, v(), 0.782, 0.026, 0xffff92);
+            floorStar(a, v(0, 0.027), 0.49, 0xfffcca);
+          },
+          this.ws.unlit.clone(),
+        ),
       );
+    }
+    this.root.add(this.king.root);
+    this.shade = this.prop('Monkey shadow', (a) => shadow(a, v(), 0.67, 0.481), this.ws.contact);
+    this.beam = this.prop('Landing countdown', (a) => hoop(a, v(), 1, 0.046, 0xfffbaf), this.ws.unlit);
+    for (const i of seats) {
+      this.markers.push(
+        this.prop(
+          'Team footlight',
+          (a) => {
+            hoop(a, v(), 0.487, 0.055, color[i]);
+            hoop(a, v(), 0.56, 0.02, 0xffffff);
+          },
+          this.ws.unlit,
+        ),
+      );
+      this.nets.push(
+        this.prop(
+          'Crown catch net',
+          (a) => {
+            a.post(v(), v(0, 0, -0.84), 0.046, 0xce8040, F.Timber, 9);
+            a.post(v(), v(0, 0, -0.271), 0.065, color[i], F.Marble, 9);
+            const ring = v(0, 0.009, -1.375);
+            hoop(a, ring, 0.583, 0.043, color[i]);
+            hoop(a, offset(ring, 0, 0.035), 0.557, 0.018, 0xfff5cc);
+            for (let j = 0; j < 10; j++) {
+              const p = radial(ring, (j * TAU) / 10, 0.57),
+                q = radial(ring, ((j + 0.45) * TAU) / 10, 0.372, -0.364);
+              a.post(p, q, 0.013, 0xfff8d6, F.Marble, 5);
+              a.post(q, offset(ring, 0, -0.655), 0.011, 0xfff8d6, F.Marble, 5);
+            }
+            for (let k = 1; k < 4; k++)
+              hoop(a, offset(ring, 0, -k * 0.154), 0.584 - 0.095 * k, 0.012, 0xfff9e4, 12);
+          },
+          this.ws.gloss,
+        ),
+      );
+    }
     this.crown = this.ws.add('Banana crown');
     this.prop(
       'Royal branches',
@@ -483,77 +593,111 @@ export class PursuitView extends SetScene<Pursuit> {
     grove.seal();
   }
   protected draw(s: Pursuit) {
-    this.frame(v(0, 1.627, -0.183), 16.86, 18.2, 0, 31.28);
-    const pair = s.motion ? s.chase.swaps[s.step] : undefined;
+    this.frame(v(0, 1.82, -0.183), 16.95, 20.1, 0, 31.28);
     const t = s.progress,
-      h = Math.sin(PI * t);
-    for (let k = 0; k < 5; k++) {
-      const dir = pair?.a === k ? 1 : pair?.b === k ? -1 : 0;
-      const q = chaseSlot(k);
-      if (dir) {
-        const other = dir === 1 ? pair!.b : pair!.a;
-        q.lerp(chaseSlot(other), smooth(0, 1, t));
-        q.z += dir * 1.551 * h;
-        q.y += h * (dir === 1 ? 0.31 : 1.052);
-      }
-      const monkey = this.monkeys[k];
-      const won = s.answered && k === s.position;
-      if (won) q.y += 0.433 * Math.abs(Math.sin(this.time * 8.54));
-      monkey.root.position.copy(q);
-      monkey.root.scale.setScalar(0.78);
-      monkey.root.rotation.y = pair ? dir * h * Math.sign(pair.b - pair.a) * 1.16 : 0;
-      monkey.pose(s.time + 0.291 * k, dir || won ? 1 : 0.082);
-      const shade = this.ground[k];
-      shade.position.copy(q);
-      shade.position.y = 1.138;
-      shade.scale.setScalar(1 - 0.34 * h * Math.abs(dir));
-      if (!s.motion) this.ui.mark('number' + k, v(q.x, 0.872, 0.297), String(k + 1), won ? 'glow' : '');
-    }
-    this.crown.visible = s.beat < s.start - 14 || s.answered;
-    this.crown.position.copy(this.monkeys[s.position].root.position);
-    this.crown.position.y += 2.096;
+      h = Math.sin(PI * t),
+      from = s.position,
+      to = s.landingSlot;
+    const q = chaseSlot(from).lerp(chaseSlot(to), smooth(0, 1, t));
+    q.z += 0.64 * h;
+    q.y += h * 1.327 + 0.036 * Math.sin(this.time * 8.7);
+    const king = this.king;
+    king.root.position.copy(q);
+    king.root.rotation.y = h * Math.sign(to - from) * 1.11;
+    king.root.scale.setScalar(0.742);
+    king.pose(s.time, s.motion ? Math.max(0.082, h) : 0.153);
+    this.shade.position.copy(q);
+    this.shade.position.y = 1.156;
+    this.shade.scale.setScalar(1 - 0.33 * h);
+    this.crown.position.copy(q).y += 1.982;
     this.crown.scale.setScalar(1.184 + 0.061 * Math.sin(5 * this.time));
     this.crown.rotation.y = 0.183 * Math.sin(4 * this.time);
+    const window = s.cueValue > 0;
+    const perfect = s.cueValue === 20;
+    const lit = s.motion && t > 0.255;
+    for (let k = 0; k < 5; k++) {
+      const slot = chaseSlot(k),
+        ring = this.rings[k],
+        selected = lit && k === to;
+      ring.visible = selected;
+      ring.position.copy(slot).y += 0.031;
+      (ring.material as T.MeshBasicMaterial).color.setHex(perfect ? 0xffc01a : window ? 0x32ff97 : 0x51dfff);
+      const lamp = selected ? (perfect ? 'glow' : window ? 'good' : '') : '';
+      this.ui.mark('number' + k, v(slot.x - 0.84, 1.226, -1.88), String(k + 1), lamp);
+    }
+    this.beam.position.copy(chaseSlot(to)).y += 0.069;
+    this.beam.visible = lit && t < 1;
+    this.beam.scale.setScalar(0.948 + 0.877 * (1 - t));
     for (const i of seats) {
       const p = s.people[i],
-        m = this.markers[i];
-      m.visible = s.mask[i] && (s.answered || (s.choosing && this.local.includes(i) && !p.lock));
+        marker = this.markers[i],
+        net = this.nets[i];
+      marker.visible = s.mask[i];
+      net.visible = marker.visible && !!p.cast && s.frame - p.cast < 25;
       if (!s.mask[i]) continue;
-      m.position.copy(chaseSlot(p.slot));
-      m.position.y += 0.053;
-      const at = v(this.lane(i, 2.52), 0.062, 3.261);
-      const motion: Motion = s.answered ? (p.reward ? 'happy' : 'sad') : p.lock ? 'item' : 'idle';
+      const group = s.active.filter((j) => s.people[j].slot === p.slot);
+      const lane = group.indexOf(i) - (group.length - 1) * 0.5;
+      const u = p.move ? smooth(0, 8, s.frame - p.move) : 1;
+      const at = chaseSlot(p.previous).lerp(chaseSlot(p.slot), u);
+      at.x += lane * 1.154 - Math.sign(at.x) * Math.max(0, (Math.abs(at.x) - 4) * 0.612);
+      at.y = 0.059;
+      at.z = 3.073 + (group.indexOf(i) % 2 ? 0.357 : -0.217);
+      const shot = p.cast ? s.frame - p.cast : -1;
+      const swing = shot >= 0 && shot < 19 ? Math.sin((PI * shot) / 19) : 0;
+      const motion: Motion = p.lock ? (p.reward ? 'happy' : 'sad') : swing ? 'punch' : u < 1 ? 'run' : 'idle';
+      const verdict = p.feedback && s.frame - p.feedback < 24;
+      const toast = verdict ? (p.points ? '＋' + p.points : '×') : p.cast ? '網！' : String(p.slot + 1);
+      marker.position.copy(at).y += 0.026;
+      const size = group.length < 3 ? 0.914 : 0.798;
+      marker.scale.setScalar(size);
       this.actor(
         i,
         at,
-        0,
+        u < 1 ? Math.sign(p.slot - p.previous) * 1.37 : swing ? 2.82 : -0.173 * lane,
         motion,
-        0.809,
-        0.059,
+        size,
+        0.055,
         undefined,
-        s.answered
-          ? p.reward
-            ? '＋' + p.reward
-            : '×'
-          : s.choosing
-            ? p.lock
-              ? '決定'
-              : this.local.includes(i)
-                ? p.slot + 1 + ' 番'
-                : ''
-            : '',
+        toast,
       );
+      if (net.visible) {
+        net.position.copy(at).add(v(0.28, 0.764 + swing * 0.445, -0.255));
+        net.rotation.set(0.811 - 0.663 * swing, 0.165 * lane, -0.145);
+        net.scale.setScalar(0.877 + 0.36 * swing);
+      }
     }
+    const leader = s.people[this.focus];
+    const just = leader.feedback && s.frame - leader.feedback < 24;
+    const early = leader.cast && leader.cast < s.frame - s.hop + s.open;
+    const title = s.answered
+      ? '追跡完了！'
+      : !s.motion
+        ? '王冠ザルを追おう！'
+        : just
+          ? leader.points === 20
+            ? 'ぴったり！ ＋20'
+            : leader.points
+              ? 'キャッチ！ ＋12'
+              : '次を狙おう！'
+          : leader.cast
+            ? early
+              ? '早すぎた！'
+              : '網を張ったよ！'
+            : perfect
+              ? '今！ ＋20'
+              : window
+                ? '網を張ろう！'
+                : s.hop > s.landing
+                  ? '次のジャンプ！'
+                  : '左右で先回り';
     this.ui.ribbon(
-      s.answered
-        ? '正解は ' + (s.position + 1) + ' 番！'
-        : s.choosing
-          ? '番号を選ぼう'
-          : s.motion
-            ? '王冠のサルを追おう'
-            : '王冠を見つけて！',
-      s.choosing ? timeLeft(s.reveal - s.beat) + ' 秒' : s.answered ? '答え合わせ' : '',
-      s.choosing ? (s.reveal - s.beat) / (s.reveal - s.ask) : undefined,
+      title,
+      s.motion
+        ? s.step + 1 + ' / ' + s.chase.swaps.length
+        : s.answered
+          ? s.people[this.focus].correct + ' 回成功'
+          : '着地で網を張る',
+      s.motion ? Math.min(1, s.hop / s.landing) : undefined,
     );
   }
 }
@@ -649,7 +793,8 @@ export class PinballView extends SetScene<Pinball> {
   private posts: T.Mesh[][] = [];
   private flags: T.Sprite[] = [];
   private tails: T.Mesh[][] = [];
-  private colors = [new T.Color(0x65d3fb), new T.Color(0xffd043), new T.Color(0xffdd94)];
+  private colors = [new T.Color(0x336d94), new T.Color(0xffc123), new T.Color(0x02f4b1)];
+  private lights: T.Mesh[][] = [];
   constructor(ctx: MiniContext) {
     super(ctx, 64, 18);
     this.ui.layer.classList.add('pinball');
@@ -689,7 +834,20 @@ export class PinballView extends SetScene<Pinball> {
               a.block(v(batLength * 0.497, 0.246), batLength * 0.89, 0.044, 0.127, 0xfffbce, F.Gilt, 0.02);
               a.oval(v(batLength, 0.141), 0.107, 0.086, 0.106, color[i], F.Marble, 9, 4);
             },
-            this.ws.gloss,
+            this.ws.gloss.clone(),
+            table,
+          ),
+        ),
+      );
+      this.lights.push(
+        bumpers.map((b, k) =>
+          this.prop(
+            'Carved seal ' + k,
+            (a) => {
+              hoop(a, v(b.x, 0.074, tableZ(b.y)), b.r + 0.142, 0.049, 0xccff81, 16);
+              floorStar(a, v(b.x, 0.51, tableZ(b.y)), b.r * 0.833, 0xf5ffbe);
+            },
+            this.ws.unlit,
             table,
           ),
         ),
@@ -775,7 +933,9 @@ export class PinballView extends SetScene<Pinball> {
         m.position.set(b.x, 0.145, tableZ(b.y));
         m.scale.y = 1 + light * 0.53;
         const mat = m.material as T.MeshStandardMaterial;
-        mat.color.copy(this.colors[s.gold === j ? 1 : 0]);
+        const lit = !!(p.lit & (1 << j));
+        this.lights[i][j].visible = lit || (!!p.full && s.frame - p.full < 20);
+        mat.color.copy(this.colors[s.gold === j ? 1 : lit ? 2 : 0]);
         mat.emissive.copy(mat.color);
         mat.emissiveIntensity = 0.116 + light * 2.72 + (s.gold === j ? 0.27 : 0);
         if (s.gold === j) this.flags[i].position.copy(m.position).y += 0.396;
@@ -785,6 +945,11 @@ export class PinballView extends SetScene<Pinball> {
           sign = j ? 1 : -1;
         bat.position.set(flipperHalf * sign, 0.009, tableZ(flipperY));
         bat.rotation.y = j === 1 ? PI - p.angle[j] : p.angle[j];
+        const paint = bat.material as T.MeshStandardMaterial;
+        const charge = cap(1 - (p.spring[j] - s.frame) / 42, 0, 1);
+        paint.color.setScalar(0.35 + 0.65 * charge);
+        paint.emissive.setHex(0xffc441);
+        paint.emissiveIntensity = charge === 1 ? 0.39 : 0;
       }
       const ball = this.balls[i];
       ball.position.set(p.x, ballRadius + 0.017, tableZ(p.y));
@@ -803,7 +968,8 @@ export class PinballView extends SetScene<Pinball> {
           rise = (s.frame - p.flash) / 23;
         this.ui.mark(
           'bonus' + i,
-          v(x + post.x, 0.945 + rise * 0.811, z + tableZ(post.y)),
+          // Top hits float beside the pillar, below the fixed score plaque.
+          v(x + post.x, 0.52 + rise * 0.473, z + tableZ(post.y) + (post.y > 6 ? 0.737 : 0)),
           '＋' + p.award,
           p.award >= 12 ? 'glow' : '',
         );
@@ -816,14 +982,36 @@ export class PinballView extends SetScene<Pinball> {
         0.854,
         -0.354,
       );
+      const lights = bumpers.filter((_, k) => p.lit & (1 << k)).length;
+      const all = !!p.full && s.frame - p.full < 43;
       this.ui.mark(
         'score' + i,
         v(x, 0.421, -3.86 + z),
-        i + 1 + 'P　' + s.scores[i] + ' 点',
+        i + 1 + 'P　' + s.scores[i] + '点',
         fresh ? 'glow' : '',
       );
+      this.ui.mark(
+        'lamps' + i,
+        v(x, 0.175, tableZ(2.593) + z),
+        all ? '全点灯 ＋48' : lights + '/5',
+        all ? 'glow' : lights ? 'good' : '',
+      );
+      if (serving || (p.y < 2.262 && p.vy < 0)) {
+        const sign = p.x >= 0 ? 1 : -1;
+        const ready = s.frame >= p.spring[sign > 0 ? 1 : 0];
+        this.ui.mark(
+          'press' + i,
+          v(x + 1.66 * sign, 0.416, tableZ(0.411) + z),
+          ready ? (sign < 0 ? '左' : '右') : 'ため中',
+          !ready ? 'danger' : serving ? '' : 'glow',
+        );
+      }
     }
     const p = s.people[this.focus];
-    this.ui.ribbon(p.launch > s.frame ? 'まもなく発射！' : '金の柱を狙おう！', '連続 ' + p.combo + ' 回');
+    const hot = p.clean && s.frame - p.clean < 25;
+    this.ui.ribbon(
+      hot ? 'ナイスショット！' : p.launch > s.frame ? '左右で打ち返そう！' : '光る側で強打！',
+      '全点灯で＋48点',
+    );
   }
 }

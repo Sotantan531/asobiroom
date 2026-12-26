@@ -7,7 +7,6 @@ import {
   Pursuit,
   Pinball,
   bumpers,
-  exchange,
   pushRock,
   tableHalf,
   ballRadius,
@@ -65,7 +64,7 @@ test('58 undo and reset restore both positions without awarding the same progres
   assert.equal(p.wins, 1);
   assert(s.scores[0] >= 115);
 });
-test('59 lighted footsteps expire before play and the scoring line accepts a held direction or neutral', () => {
+test('59 holding the correct side or neutral through every landing builds the fast combo', () => {
   const s = new Trail(54);
   while (!s.done) {
     const lane = s.playing ? s.route[s.step] : 1;
@@ -74,7 +73,8 @@ test('59 lighted footsteps expire before play and the scoring line accepts a hel
   }
   assert.equal(s.people[0].correct, 21);
   assert.equal(s.people[1].correct, 0);
-  assert.equal(s.scores[0], 300);
+  assert.equal(s.people[0].fast, 21);
+  assert.equal(s.scores[0], 426);
   assert.equal(s.scores[1], 0);
 });
 test('60 checkpoint order, inertia, and braking all affect flight', () => {
@@ -127,24 +127,39 @@ test('61 stealing has a protected interval, carriers cannot dash, and only their
   solo(s, tap());
   assert.equal(s.owner, -1);
 });
-test('62 following visible exchanges gives the answer, locks against later input, and is required again every round', () => {
-  const s = new Pursuit(42);
-  for (let j = 0; j < 4; j++) {
-    while (!s.choosing) solo(s);
-    const target = s.chase.swaps.reduce(exchange, s.chase.target);
-    assert.equal(s.position, target);
-    while (s.people[0].slot !== target) {
-      solo(s, key(Math.sign(target - s.people[0].slot)));
-      solo(s);
+test('62 every jump has its own net window; a cast is irrevocable for that jump', () => {
+  const s = new Pursuit(42),
+    [a, b] = s.people;
+  let count = 0;
+  for (const [turn, chase] of s.chases.entries()) {
+    wait(s, turn * 480 + s.start + 1 - s.frame);
+    assert.equal(s.position, chase.target);
+    for (const [step, jump] of chase.swaps.entries()) {
+      const origin = turn * 480 + s.start + step * s.period;
+      wait(s, origin + 1 - s.frame);
+      assert.equal(s.position, jump.a);
+      assert.equal(s.landingSlot, jump.b);
+      while (a.slot !== jump.b && s.hop < s.open) {
+        const move = key(Math.sign(jump.b - a.slot));
+        s.tick([move, move, idle, idle], 1);
+        solo(s);
+      }
+      wait(s, origin + s.open - 1 - s.frame);
+      s.tick([idle, tap(), idle, idle], 1);
+      wait(s, origin + s.landing - s.frame);
+      s.tick([tap(), tap(), idle, idle], 1);
+      solo(s, key(jump.b === 0 ? 1 : -1));
+      assert.equal(a.slot, jump.b);
+      wait(s, origin + s.landing + 9 - s.frame);
+      assert.equal(a.correct, ++count);
+      assert.equal(b.correct, 0);
+      assert.equal(b.slot, jump.b);
+      assert.equal(a.perfect, count);
     }
-    solo(s, tap());
-    solo(s, key(target === 0 ? 1 : -1));
-    assert.equal(s.people[0].slot, target);
-    while (!s.answered) solo(s);
-    assert.equal(s.people[0].correct, j + 1);
-    assert.equal(s.people[1].correct, 0);
   }
-  assert(s.scores[0] >= 160);
+  assert.equal(count, 22);
+  assert.equal(s.scores[0], 22 * 20);
+  assert.equal(s.scores[1], 0);
 });
 test('63 climbing burns stamina, resting restores it, a thorn knocks a climber back and a gold fruit recharges', () => {
   const s = new Canopy(49),
