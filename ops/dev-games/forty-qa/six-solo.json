@@ -1,0 +1,41 @@
+{
+  "version": "156.0.8078.79",
+  "results": [
+    {
+      "seed": 18,
+      "action": "prism",
+      "opts": {},
+      "scenes": [
+        "reverse",
+        "breakthrough"
+      ],
+      "timings": {
+        "base": {
+          "frames": 281,
+          "meanFPS": 55.52262398735428,
+          "p95": 25.699999999254942
+        },
+        "reverse": {
+          "frames": 73,
+          "meanFPS": 54.17037696647387,
+          "p95": 31.700000001117587
+        },
+        "breakthrough": {
+          "frames": 75,
+          "meanFPS": 52.16665507410369,
+          "p95": 35.20000000111759
+        }
+      },
+      "hidden": true,
+      "totals": [
+        8,
+        5,
+        15,
+        5,
+        2,
+        6
+      ]
+    }
+  ],
+  "errors": []
+}

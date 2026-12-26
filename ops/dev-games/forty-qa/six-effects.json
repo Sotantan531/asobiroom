@@ -1,0 +1,243 @@
+{
+  "version": "156.0.8078.79",
+  "results": [
+    {
+      "seed": 3,
+      "action": "blue",
+      "opts": {},
+      "scenes": [],
+      "timings": {
+        "base": {
+          "frames": 313,
+          "meanFPS": 38.03852463997083,
+          "p95": 68.5
+        }
+      },
+      "hidden": true,
+      "totals": [
+        5,
+        7,
+        3,
+        8,
+        6,
+        5
+      ]
+    },
+    {
+      "seed": 8,
+      "action": "gold",
+      "opts": {},
+      "scenes": [
+        "lock"
+      ],
+      "timings": {
+        "base": {
+          "frames": 263,
+          "meanFPS": 34.95434669927474,
+          "p95": 87.09999999962747
+        },
+        "lock": {
+          "frames": 18,
+          "meanFPS": 15.801948907037035,
+          "p95": 500.7999999988824
+        }
+      },
+      "hidden": true,
+      "totals": [
+        1,
+        2,
+        13,
+        8,
+        9,
+        4
+      ]
+    },
+    {
+      "seed": 18,
+      "action": "prism",
+      "opts": {},
+      "scenes": [
+        "reverse",
+        "breakthrough"
+      ],
+      "timings": {
+        "base": {
+          "frames": 202,
+          "meanFPS": 39.00668134243654,
+          "p95": 60.399999998509884
+        },
+        "reverse": {
+          "frames": 45,
+          "meanFPS": 33.24713705208718,
+          "p95": 61.29999999888241
+        },
+        "breakthrough": {
+          "frames": 43,
+          "meanFPS": 29.852818661513805,
+          "p95": 98.79999999888241
+        }
+      },
+      "hidden": true,
+      "totals": [
+        8,
+        5,
+        15,
+        5,
+        2,
+        6
+      ]
+    },
+    {
+      "seed": 147,
+      "action": "pause",
+      "opts": {
+        "quality": 1
+      },
+      "scenes": [
+        "reverse",
+        "breakthrough"
+      ],
+      "timings": {
+        "base": {
+          "frames": 159,
+          "meanFPS": 28.142091010458508,
+          "p95": 128.80000000074506
+        },
+        "reverse": {
+          "frames": 132,
+          "meanFPS": 42.30769230769231,
+          "p95": 62.19999999925494
+        },
+        "breakthrough": {
+          "frames": 40,
+          "meanFPS": 28.824673920891748,
+          "p95": 129.59999999962747
+        }
+      },
+      "hidden": true,
+      "totals": [
+        15,
+        4,
+        15,
+        14,
+        20,
+        15
+      ]
+    },
+    {
+      "seed": 147,
+      "action": "skip",
+      "opts": {},
+      "scenes": [
+        "reverse"
+      ],
+      "timings": {
+        "base": {
+          "frames": 81,
+          "meanFPS": 44.66008711471031,
+          "p95": 42.09999999962747
+        },
+        "reverse": {
+          "frames": 23,
+          "meanFPS": 27.087504416452823,
+          "p95": 60.59999999962747
+        }
+      },
+      "hidden": true,
+      "totals": [
+        15,
+        4,
+        15,
+        14,
+        20,
+        15
+      ]
+    },
+    {
+      "seed": 147,
+      "action": "calm",
+      "opts": {
+        "calm": true
+      },
+      "scenes": [],
+      "timings": {
+        "base": {
+          "frames": 454,
+          "meanFPS": 57.421835475055474,
+          "p95": 25.09999999962747
+        }
+      },
+      "hidden": true,
+      "totals": [
+        15,
+        4,
+        15,
+        14,
+        20,
+        15
+      ]
+    },
+    {
+      "seed": 147,
+      "action": "dim",
+      "opts": {
+        "dim": true
+      },
+      "scenes": [],
+      "timings": {
+        "base": {
+          "frames": 354,
+          "meanFPS": 44.65074039504973,
+          "p95": 52.59999999962747
+        }
+      },
+      "hidden": true,
+      "totals": [
+        15,
+        4,
+        15,
+        14,
+        20,
+        15
+      ]
+    },
+    {
+      "seed": 147,
+      "action": "fast",
+      "opts": {
+        "fast": true
+      },
+      "scenes": [
+        "reverse",
+        "breakthrough"
+      ],
+      "timings": {
+        "base": {
+          "frames": 78,
+          "meanFPS": 36.309468392154855,
+          "p95": 81.30000000074506
+        },
+        "reverse": {
+          "frames": 16,
+          "meanFPS": 21.514051364765304,
+          "p95": 170.90000000037253
+        },
+        "breakthrough": {
+          "frames": 7,
+          "meanFPS": 11.717442249741605,
+          "p95": 139.19999999925494
+        }
+      },
+      "hidden": true,
+      "totals": [
+        15,
+        4,
+        15,
+        14,
+        20,
+        15
+      ]
+    }
+  ],
+  "errors": []
+}

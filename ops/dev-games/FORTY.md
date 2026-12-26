@@ -6,6 +6,7 @@
 - [x] 筐体、人物、モード、連動演出、40歳の回想と結果、記録、音響を統合。通常起動と検証用の入口を分離する。
 - [x] 実ブラウザ操作・再現・端末幅・短縮30周と10万回検証、測定と分布調整。記録は forty-qa を参照。
 - [x] ゲーム本体を dev/life-forty の 1f0a932 に保存し、共有DEV版195に反映。配信差分、認証設定、復旧先、残項目は[検証一覧](forty-qa/checklist.md)と[実測記録](forty-qa/measurement.md)を参照。
+- [x] 6能力のリール、1ボタン操作、テクノ系の効果音、チャージと逆回転を共有DEVの版199・200に反映。現行版の検証、集計と再開手順は[6能力とリール演出](forty-qa/six.md)を参照。
 - [ ] 共有DEVでのログイン後のプレイと管理画面集計、iPhoneとAndroid実機、実時間の連続プレイ、端末の共有シートを確認する。公開の許可は未取得。
 
 [共有DEV](https://asobiroom-dev.aza106302.workers.dev/dev/refresh/labs/life-jackpot/) ・ [演出スタジオ](https://asobiroom-dev.aza106302.workers.dev/dev/refresh/labs/life-jackpot/?effects=1) ・ [クラシック版](https://asobiroom-dev.aza106302.workers.dev/dev/refresh/labs/life-jackpot/classic.html) はいずれも既存の認証が必要。
@@ -26,7 +27,8 @@
 ## 再検証
 
 リポジトリの `ops/dev-games/` で以下を実行する。Node 24、Playwright、Chromium を使用。映像収録はFFmpegも必要。
-- `node test-forty-engine.mjs 100000 simulation.json` で[シミュレーション](forty-qa/balance.md)。平均所要秒数の推定には `forty-duration.mjs` を使用する。
+- `node test-forty-engine.mjs 100000 six.json` で[シミュレーション](forty-qa/six.md)。平均所要秒数の推定には `forty-duration.mjs` を使用する。
+- `node test-forty-prism.mjs` はリール演出の条件、照明、ポーズ時の描画停止、横向きと省略時の保存データを検査。
 - `node test-forty-six.mjs` はFEVER、1ボタン操作、長押し、個別停止、スキップ、音声読み上げの不使用とDEV手動試遊を検査。`node test-forty-charge.mjs /tmp/charge.mp4` でチャージとタップの実際の画面と音を収録する。
 - `node test-forty-run.mjs` と `node test-forty-run.mjs --normal` は同一のシード1317で20回の履歴全体を照合する。前者は高速と高速＋演出省略、後者は等速オート。画像保存先は環境変数 SNAP_DIR で指定可。
 - `node test-forty-save.mjs` はタブ間の競合、入力間隔のみを短縮した30周、保存、図鑑再生を検査。 `node test-forty-devices.mjs` は端末寸法別の操作可能領域と、回転中の6秒間を測定。
