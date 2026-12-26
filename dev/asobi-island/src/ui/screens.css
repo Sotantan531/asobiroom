@@ -710,18 +710,55 @@
 .rewardLine .d-bronze .ic {
   filter: sepia(0.8) saturate(5) hue-rotate(-18deg) brightness(0.8);
 }
+.eventTotal {
+  grid-column: span 2;
+  color: #ffed9d;
+  font-size: 0.85em;
+}
+.resultTip {
+  display: grid;
+  gap: 0.16em;
+  font-size: calc(1.61 * var(--u));
+  padding: 0.44em 0.93em 0.51em;
+  border: 0.095em solid #ffdb75;
+  border-radius: 1em;
+  background: linear-gradient(170deg, #0e3651f5, #051c35ef);
+  text-shadow: 0 0.086em 0.09em #0008;
+  box-shadow: var(--ebony);
+  color: white;
+  line-height: 1.24;
+}
+.resultTip p,
+.resultTip strong {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.15em 0.65em;
+}
+.resultTip p {
+  color: #70f6df;
+  font-size: 1.06em;
+}
+.resultTip strong {
+  color: #ffea77;
+  gap: 0.25em;
+}
+.resultTip > span {
+  text-wrap: pretty;
+}
 .podiumNext {
   position: absolute;
   bottom: var(--safeB);
-  left: calc(var(--safeL) + 1em);
+  left: var(--safeL);
   right: var(--safeR);
   display: flex;
+  gap: 1.1em;
   align-items: center;
   justify-content: space-between;
 }
 .podiumNext .cap {
   font-size: calc(2.02 * var(--u));
-  min-width: 8em;
+  min-width: 7.1em;
 }
 .statsBook {
   position: absolute;
@@ -965,6 +1002,16 @@
   .podiumEntry:first-child {
     order: 0;
   }
+  .resultTip {
+    font-size: min(3.62vw, calc(2.38 * var(--gh)));
+    text-align: center;
+    min-width: min(82vw, 26em);
+    max-width: 93vw;
+    padding-inline: 0.63em;
+  }
+  .resultTip p {
+    justify-content: center;
+  }
   .podiumNext {
     display: grid;
     justify-items: center;
@@ -1058,6 +1105,15 @@
     min-width: 0;
   }
   .watchBar {
-    font-size: 3.5vw;
+    font-size: 3.16vw;
+  }
+}
+
+@media (min-aspect-ratio: 3/4) and (max-aspect-ratio: 1/1) {
+  .podiumData {
+    top: 49%;
+  }
+  .podiumNext .podiumButtons .cap {
+    font-size: 3.1vw;
   }
 }

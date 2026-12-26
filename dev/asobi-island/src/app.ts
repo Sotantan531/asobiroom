@@ -700,10 +700,18 @@ export class App {
         if (save.restarted) this.toast('ルールが変わったので、この種目の説明から再開します。');
         break;
       }
-      case 'watch': {
-        const replay = session?.watch();
+      case 'rematch': {
+        if (this.loading) break;
+        const fresh = session?.rematch(seed());
+        if (fresh) this.launch(fresh, undefined, this.devMode);
+        break;
+      }
+      case 'watch':
+      case 'highlight': {
+        const match = k === 'highlight' ? this.results : session;
+        const replay = match?.watch(k === 'highlight');
         if (replay) {
-          this.results = session;
+          this.results = match;
           this.session = replay;
           this.rate = 1;
           this.changed();
@@ -964,6 +972,9 @@ export class App {
       if (this.results) {
         html +=
           '<div class="watchBar"><b>リプレイ</b><button type="button" class="cap small navy" data-cmd="speed" id="watch-rate" aria-label="再生速度">×1</button>' +
+          (this.results.s.stage.type === 'podium' && this.results.s.stage.comeback
+            ? uiAction('highlight', '逆転シーン', 'star', 'small')
+            : '') +
           uiAction('endWatch', '結果に戻る', 'back', 'small aqua') +
           '</div>';
       } else this.hub.configure(this.locals, controls(gameInfo(s.challenge.id), this.locals));

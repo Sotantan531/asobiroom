@@ -19,12 +19,12 @@ const mini = (name: string) =>
   import(pathToFileURL(resolve(process.env.SIM_ROOT || '.', 'src/mini', name + '.ts')).href);
 const { simulate }: typeof import('../src/mini/factory') = await mini('factory');
 const { games, featureIds }: typeof import('../src/mini/catalog') = await mini('catalog');
-const variants = ['cpu', 'idle', 'hold', 'tap', 'sweep'] as const;
+const variants = ['cpu', 'idle', 'hold', 'tap', 'sweep', 'burst'] as const;
 const pick = games.filter((g) => (ids.length ? ids.includes(g.id) : !featureIds.includes(g.id)));
 // Rotating the human seat avoids mistaking a favourable spawn/initiative for a successful strategy.
 const means = () => ({ wins: 0, rankSum: 0, clearWins: 0, zero: 0 });
 const results = pick.map(({ id, title, area, pad, primary, secondary }) => {
-  const bots = { cpu: means(), idle: means(), hold: means(), tap: means(), sweep: means() };
+  const bots = { cpu: means(), idle: means(), hold: means(), tap: means(), sweep: means(), burst: means() };
   const summary = {
     id,
     title,
@@ -59,7 +59,14 @@ const results = pick.map(({ id, title, area, pad, primary, secondary }) => {
         if (variant === 'cpu' && f % 6 === 0) sample.push(sim.scores.slice());
         if (variant !== 'cpu' && variant !== 'idle') {
           padInput.a = !!primary && (variant === 'hold' || f % 10 < 4);
-          if (variant === 'sweep') {
+          if (variant === 'burst') {
+            // A half-second charge and release loop, blind to both the game and rivals.
+            // Especially useful for catching the same dominant rhythm in different events.
+            padInput.a = !!primary && f % 54 < 27;
+            padInput.b = !!secondary && f % 108 >= 86 && f % 108 < 100;
+            if (pad !== 'none') padInput.x = f % 118 < 59 ? 1 : -1;
+            if (pad === 'stick') padInput.y = f % 104 < 52 ? -1 : 1;
+          } else if (variant === 'sweep') {
             if (pad !== 'none') padInput.x = f % 96 < 48 ? -1 : 1;
             padInput.b = !!secondary && f % 40 >= 25;
           }
@@ -103,7 +110,7 @@ const results = pick.map(({ id, title, area, pad, primary, secondary }) => {
   console.log(
     String(id).padStart(2, '0'),
     title,
-    'idle / hold / tap / sweep',
+    variants.slice(1).join(' / '),
     ...variants.slice(1).map((v) => bots[v].wins),
     'tie',
     summary.topTies,

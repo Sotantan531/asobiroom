@@ -1,7 +1,8 @@
 import { Recorder, decode, type Tape } from './tape';
 import type { Input, MiniSim } from '../contracts';
 import { decide } from './cpu';
-import { apply } from './engine';
+import { apply, createMatch } from './engine';
+import { ScoreTrail } from './highlight';
 import type { Action, Challenge, Decision, Match } from './state';
 import { holdTime } from './timing';
 import { TrialRun } from './trials';
@@ -60,9 +61,30 @@ export class Session {
   endAt = Infinity;
   recorder = new Recorder();
   replay?: Tape;
+  private scores = new ScoreTrail();
+  sampleScore = (frame: number) => {
+    if (this.sim) this.scores.sample(frame, this.sim.scores);
+  };
+  /** Local, standalone events only. Let the existing transition close the
+   * old match exactly once, then enter a fresh countdown with the same party. */
+  rematch(seed: number) {
+    const { s } = this;
+    if (
+      this.online ||
+      this.playback ||
+      s.stage.type !== 'podium' ||
+      s.challenge.duel ||
+      (s.config.mode !== 'free' && s.config.mode !== 'record')
+    )
+      return;
+    if (!this.act({ kind: 'next' })) return;
+    const next = createMatch(s.config, seed);
+    apply(next, { kind: 'next' });
+    return next;
+  }
   // Viewing the last completed competition never mutates its match, save,
   // scores or awards. CPU decisions are recomputed from the same seed.
-  watch() {
+  watch(highlight = false) {
     if (this.online || !this.replay || this.s.stage.type !== 'podium') return;
     const source = this.replay,
       state = structuredClone(this.s);
@@ -80,6 +102,9 @@ export class Session {
       }
       return inputs;
     };
+    const moment = this.s.stage.comeback;
+    if (highlight && moment && viewer.ready)
+      viewer.update((Math.ceil(startSignal / oneTick) - 1 + moment.start) * oneTick);
     return viewer;
   }
   sim?: MiniSim;
@@ -129,6 +154,7 @@ export class Session {
     this.endAt = Infinity;
     this.carry = 0;
     this.recorder = new Recorder();
+    this.scores.reset();
     this.sim = undefined;
     this.trial = undefined;
     this.ready = false;
@@ -165,6 +191,10 @@ export class Session {
   }
   private perform(action: Action) {
     if (!apply(this.s, action)) return false;
+    if (action.kind === 'played' && this.s.stage.type === 'podium') {
+      const comeback = this.scores.finish(this.s.challenge, action.result, this.recorder.data.frames);
+      if (comeback) this.s.stage.comeback = comeback;
+    }
     this.replay = action.kind === 'played' && !this.online ? this.recorder.data : undefined;
     this.init();
     this.changed(action);
@@ -199,7 +229,10 @@ export class Session {
       this.beforeTick(row);
       this.recorder.append(row);
       if (trial) trial.tick(row, s.config.level);
-      else sim!.tick(row, s.config.level);
+      else {
+        sim!.tick(row, s.config.level);
+        if (!this.practice && !this.playback) this.sampleScore(this.recorder.data.frames);
+      }
       if (trial?.done || sim?.done) this.endAt = this.ticks;
       return;
     }

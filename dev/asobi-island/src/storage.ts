@@ -177,7 +177,7 @@ export function restore(session: Session, save: Save) {
   const st = save.s.stage;
   if (session.practice || session.s.seq !== save.s.seq || session.s.stage.type !== st.type) return;
   if (save.tape && running) {
-    session.recorder.seek(running, session.s.config.level, save.tape);
+    session.recorder.seek(running, session.s.config.level, save.tape, 0, session.sampleScore);
     if (running.done) session.endAt = save.ticks;
   }
   session.ticks = st.type === 'brief' ? 0 : cap(save.ticks, 0, 60 * 60 * 24);

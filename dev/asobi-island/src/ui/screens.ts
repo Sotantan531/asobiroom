@@ -12,6 +12,7 @@ import {
 import { areas, zone, tiles } from '../game/board';
 import { reward, metalName } from '../game/dice';
 import { gameInfo, available } from '../mini/catalog';
+import { nextTip } from '../mini/hints';
 import { loadLocal, visibleRecord } from '../storage';
 import { labels } from '../input';
 import { logo } from './logo';
@@ -363,7 +364,18 @@ export function podiumScreen(s: Match, online: boolean, replay = false) {
   const st = s.stage;
   if (st.type !== 'podium') return '';
   const c = s.challenge,
-    adv = s.config.mode === 'adventure';
+    adv = s.config.mode === 'adventure',
+    series = ['five', 'ten', 'king'].includes(s.config.mode),
+    quick = !online && !c.duel && (s.config.mode === 'free' || s.config.mode === 'record');
+  const headline = st.comeback
+    ? st.order[0] + 1 + 'Pが中盤の' + st.comeback.from + '位から逆転！'
+    : adv && !c.duel
+      ? 'サイコロ獲得！　1位から出発！'
+      : series
+        ? '総合トップは' + (standings(s)[0] + 1) + 'P！'
+        : s.config.mode === 'survival'
+          ? '残り' + s.players.filter((p) => p.lives > 0).length + '人'
+          : 'つぎの作戦';
   return (
     '<div class="podiumView">' +
     pause() +
@@ -394,18 +406,28 @@ export function podiumScreen(s: Match, online: boolean, replay = false) {
                 .join('') +
               '</div>'
             : '') +
-          (s.config.mode === 'survival' ? '<span>ライフ ' + p.lives + '</span>' : '') +
+          (series ? '<strong class="eventTotal">合計 ' + p.points + ' pt</strong>' : '') +
+          (s.config.mode === 'survival' ? '<strong class="eventTotal">ライフ ' + p.lives + '</strong>' : '') +
           '</div>'
         );
       })
       .join('') +
     '</div>' +
-    '<div class="podiumNext"><p class="ink">' +
-    (st.newRecord ? '自己ベスト更新！ ' : adv && !c.duel ? 'サイコロ獲得！　1位から出発！' : '順位発表') +
-    '</p>' +
+    '<div class="podiumNext"><div class="resultTip"><p>' +
+    (st.newRecord ? '<strong>' + icon('star') + '自己ベスト更新！</strong>' : '') +
+    (!st.newRecord || st.comeback ? '<b>' + esc(headline) + '</b>' : '') +
+    '</p><span>' +
+    esc(nextTip(c.id)) +
+    '</span></div>' +
     '<div class="podiumButtons">' +
-    (replay ? action('watch', 'リプレイ', 'retry', 'aqua') : '') +
-    action('next', online ? '準備完了' : adv ? '島に戻る' : 'つぎへ', 'next', 'shine') +
+    (replay ? action('watch', 'リプレイ', 'play', 'navy') : '') +
+    (quick ? action('rematch', 'すぐ再戦', 'retry', 'shine') : '') +
+    action(
+      'next',
+      online ? '準備完了' : adv ? '島に戻る' : quick ? '成績へ' : 'つぎへ',
+      'next',
+      quick ? 'aqua' : 'shine',
+    ) +
     '</div></div></div>'
   );
 }

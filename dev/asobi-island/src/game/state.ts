@@ -1,4 +1,5 @@
 import type { RollMods, Toss } from './dice';
+import type { Comeback } from './highlight';
 import type { Stream } from './random';
 
 export const characterNames = ['カイ', 'マリン', 'ロイ', 'ルナ'];
@@ -75,7 +76,14 @@ export type Stage =
   | { type: 'draw' }
   | { type: 'brief' }
   | { type: 'play' }
-  | { type: 'podium'; scores: number[]; order: number[]; gains: number[]; newRecord?: boolean }
+  | {
+      type: 'podium';
+      scores: number[];
+      order: number[];
+      gains: number[];
+      newRecord?: boolean;
+      comeback?: Comeback;
+    }
   | { type: 'turn' }
   | { type: 'dice'; toss: Toss }
   | { type: 'travel'; moves: Travel[]; stop: 'visit' | 'end' | 'arrive' | 'step' | 'gate' | 'next' }

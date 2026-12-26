@@ -490,6 +490,11 @@
 .rulesMeta > span {
   color: #76f5ff;
 }
+.rulesCard h2,
+.rulesCard p {
+  text-wrap: balance;
+  line-break: strict;
+}
 .rulesCard h2 {
   font-size: 1.25em;
   line-height: 1.36;
@@ -639,11 +644,11 @@ kbd {
     width: 2.1em;
   }
   .rulesCard {
-    font-size: 3.5vw;
+    font-size: min(3.5vw, calc(2.38 * var(--gh)));
     left: 4%;
     right: 4%;
     top: auto;
-    bottom: 14%;
+    bottom: max(14%, calc(14.1vw + var(--safeB)));
     width: auto;
     min-height: auto;
     padding: 1.07em 1.43em;

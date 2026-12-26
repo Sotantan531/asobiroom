@@ -33,7 +33,7 @@ export class Recorder {
     }
     this.data.frames++;
   }
-  seek(go: MiniSim | TrialRun, level: number, source: Tape, from = 0) {
+  seek(go: MiniSim | TrialRun, level: number, source: Tape, from = 0, afterTick?: (frame: number) => void) {
     if (
       !Number.isSafeInteger(source.frames) ||
       source.frames < 0 ||
@@ -53,6 +53,7 @@ export class Recorder {
       if (t < from) continue;
       if (go.done) throw Error('終了後の入力が含まれています');
       go.tick(row, level);
+      afterTick?.(t + 1);
     }
     if (change !== source.changes.length) throw Error('順序の不正な記録です');
     this.prev = row.map(encode);
