@@ -163,7 +163,7 @@ export function remember(m, attempt, phase, a) {
   m.blockHits += Number(hit);
   if (++m.blockShots === 4 && m.blockHits === 4) m.perfect++;
   m.history.push(hit);
-  m.lastImpact = { x, y, hit, ground: attempt.ground, type: attempt.type };
+  m.lastImpact = { x, y, hit, ground: attempt.ground, type: attempt.type, fault: attempt.fault };
   m.impacts.push(m.lastImpact);
   if (!a) return; // The controlled archer never inherits CPU psychology.
   m.anxiety = clamp(m.anxiety * (1 - a.recovery * .63) + (hit ? -.13 : .38 * (1 - a.mental)));

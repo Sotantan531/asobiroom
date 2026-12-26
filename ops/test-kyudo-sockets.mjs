@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
-import { PROTOCOL } from '../kyudo-range/online-rules.js?v=20261224r1';
+import { PROTOCOL } from '../kyudo-range/online-rules.js?v=20261226r1';
 import { TEMPO } from '../kyudo-range/flight.js?v=20261224r1';
 
 const base = 'http://127.0.0.1:8791/kyudo-online/';
@@ -20,7 +20,7 @@ const post = async (body, path = 'match', status = 200) => {
   assert.equal(response.status, status, value.error);
   return value;
 };
-async function client(id, authenticated = true) {
+async function client(id, authenticated = true, protocol = PROTOCOL) {
   const ws = new WebSocket(base.replace('http', 'ws') + 'socket/' + id.code, { headers: { Origin: origin } });
   const send = (type, other = {}) => ws.send(JSON.stringify({ type, ...other }));
   const packets = [];
@@ -41,10 +41,11 @@ async function client(id, authenticated = true) {
   };
   const ready = (n = 1) => send('ready', { roster: players[last.seat].slice(0, n) });
   await once(ws, 'open', { signal: AbortSignal.timeout(5000) });
-  send('auth', { protocol: PROTOCOL, ticket: id.ticket });
+  send('auth', { protocol, ticket: id.ticket });
   if (authenticated) {
     const s = await listen((x) => x.type === 'state');
     assert.equal(s.code, id.code);
+    assert.equal(s.protocol, protocol);
     assert(!JSON.stringify(s).includes('ticket'));
   } else {
     const [closed] = await once(ws, 'close', { signal: AbortSignal.timeout(5000) });
@@ -158,4 +159,110 @@ await post({ kind: 'random', name: 'a'.repeat(2050) }, 'match', 400);
   resumed.ws.close();
   other.ws.close();
 }
-console.log('PASS: independent workerd clients, origin checks, private and random matchmaking, ready, rosters, synchronized aim, server scoring, invalid inputs, seat replacement, reconnect and leave.');
+// A cached near client can still play with an updated one. It must never
+// reserve a seat in a 60 m room it cannot display.
+{
+  const host = await post({ kind: 'private', protocol: 1 });
+  const guest = await post({ kind: 'join', code: host.code });
+  const a = await client(host, true, 1);
+  const b = await client(guest);
+  a.ready();
+  b.ready();
+  const [legacy, current] = await Promise.all([a, b].map((c) => c.listen((s) => s.phase === 'playing')));
+  assert.equal(legacy.protocol, 1);
+  assert.equal(current.protocol, PROTOCOL);
+  assert.equal(legacy.turn.target, 'standard');
+  assert.deepEqual(legacy.turn, current.turn);
+  await post({ ...host, protocol: 1 }, 'leave');
+  a.ws.close();
+  b.ws.close();
+}
+
+// Matching keeps 28 m, 60 m points and 60 m hits distinct while ignoring
+// irrelevant near shoot-off preferences on an otherwise identical far team.
+{
+  const targets = ['standard', 'enteki', 'entekiKasumi'];
+  const queue = (target, tieArrows) => post({ kind: 'random', options: {
+    battle: 'team', lanes: 3, arrows: 4, division: 'female', target, tieArrows,
+  } });
+  const first = await Promise.all(targets.map((t) => queue(t, 1)));
+  assert.equal(new Set(first.map((s) => s.code)).size, targets.length);
+  const second = await Promise.all(targets.map((t) => queue(t, t === 'standard' ? 1 : 2)));
+  for (const [i, host] of first.entries()) {
+    assert.equal(host.code, second[i].code);
+    const a = await client(host);
+    const b = await client(second[i]);
+    assert.equal(a.state.options.target, targets[i]);
+    assert.equal(a.state.options.tieArrows, 1);
+    assert.deepEqual(a.state.options, b.state.options);
+    a.ready(3);
+    b.ready(3);
+    const playing = await b.listen((s) => s.phase === 'playing');
+    assert.equal(playing.turn.target, targets[i]);
+    assert.equal(playing.round.arrows, 4);
+    assert.equal(playing.round.scores[0].length, 3);
+    await post(host, 'leave');
+    a.ws.close();
+    b.ws.close();
+  }
+}
+
+async function farShootOff(target) {
+  const host = await post({ kind: 'private', options: { target, arrows: 2, tie: 'enkin' } });
+  await post({ kind: 'join', protocol: 1, code: host.code }, 'match', 409);
+  await client(host, false, 1);
+  const guest = await post({ kind: 'join', code: host.code });
+  const pair = [await client(host), await client(guest)];
+  for (const c of pair) c.ready();
+  const waitBoth = (check) => Promise.all(pair.map((c) => c.listen(check)));
+  let [state] = await waitBoth((s) => s.phase === 'playing');
+  assert.equal(state.options.tie, 'enteki');
+  // Force a regulation tie with four premature releases. Shoot the same
+  // face in overtime, this time with one full draw from the 16 kg bow.
+  for (let id = 1; id <= 6; id++) {
+    const t = state.turn;
+    const archer = pair[t.seat];
+    const full = id > 4 && t.seat === 1;
+    assert.equal(t.id, id);
+    assert.equal(t.target, target);
+    assert.equal(t.kind, id <= 4 ? 'regular' : 'enteki');
+    await delay(Math.max(0, t.at + TEMPO.prep * 1000 - Date.now() + 100));
+    archer.send('skip', { id });
+    const skipped = await waitBoth(s => s.turn?.id === id && s.turn.skipped);
+    assert(skipped.every(s => s.turn.began === null && s.expires === state.expires));
+    archer.send('begin', { id });
+    await waitBoth((s) => s.turn?.id === id && s.turn.began != null);
+    const aim = { id, x: -t.wind * 0.00465, y: 0 };
+    if (full) {
+      await delay(150);
+      archer.send('aim', aim);
+      await delay(8200);
+    }
+    archer.send('release', aim);
+    const [shot, view] = await waitBoth((s) => s.last?.turn.id === id);
+    assert.deepEqual(shot.last, view.last);
+    assert.deepEqual(shot.round, view.round);
+    assert.equal(shot.last.shot.target.z, -60);
+    assert.equal(shot.last.shot.target.y, 0.97);
+    const { hit, points } = shot.last.verdict;
+    assert.equal(hit, full);
+    if (full && target === 'enteki') assert([3, 5, 7, 9, 10].includes(points));
+    else assert.equal(points, Number(hit));
+    const round = id === 4 ? shot.history[0] : shot.round;
+    assert.equal(round.rows[t.seat][0].at(-1), hit);
+    assert.equal(round.scores[t.seat][0].at(-1), points);
+    assert.equal(round.points[t.seat], points);
+    assert.equal(shot.winner, view.winner);
+    state = shot;
+  }
+  assert.equal(state.phase, 'ended');
+  assert.equal(state.reason, 'enteki');
+  assert.equal(state.winner, 1);
+  assert.equal(state.round.arrows, 1);
+  assert.deepEqual(state.history[0].points, [0, 0]);
+  assert.deepEqual(state.round.hits, [0, 1]);
+  for (const c of pair) c.ws.close();
+}
+
+await Promise.all(['enteki', 'entekiKasumi'].map(farShootOff));
+console.log('PASS: independent workerd clients, origin and protocol checks, private and random matchmaking, ready, rosters, synchronized aim, 28 m and 60 m scoring, shoot-offs, invalid inputs, seat replacement, reconnect and leave.');

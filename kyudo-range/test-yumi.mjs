@@ -1,3 +1,4 @@
+import { prepTime } from './yatsugae.js?v=20261224r1';
 // Run with Node. Exercise the same SI-unit solver and actor hierarchy as
 // practice, spectator mode and the online referee. No image snapshots.
 import assert from 'node:assert/strict';
@@ -44,7 +45,10 @@ for (const model of Object.values(MODELS)) {
     near(serving.distanceTo(pose.nock.clone().addScaledVector(pose.dir, travel)), 0, 1e-6);
     const held = releaseForm(pose, flight, 0.42, 0, false);
     assert.ok(held.palm.z > pose.nock.z + 0.5 && held.grip.z < pose.grip.z);
-    near(held.rotation.angleTo(held.alignment), Math.PI, 0.002);
+    // A half-turn leaves the string facing the target. On a full turn
+    // it should finish outboard, back on the archer's side of the grip.
+    const string = vec(0, 0, BRACE).applyQuaternion(held.rotation).applyQuaternion(held.alignment.clone().invert());
+    assert.ok(string.x < -0.10 && string.z > 0.075);
     near(held.stretch, 0);
     near(held.nocked, 0);
     near(releaseForm(pose, flight, 0.03, 0, true).snap, 0);
@@ -93,7 +97,7 @@ for (const gender of ['male','female']) for (const style of ['shomen','shamen'])
     assert.equal(actor.sleeves[0].visible, gender === 'female');
     actor.releasedAt = 0;
     let time = 0, feet, last;
-    for (const [phase, span] of [['waiting',0.05], ['prep',TEMPO.prep], ['uchi',TEMPO.uchi],
+    for (const [phase, span] of [['waiting',0.05], ['prep',prepTime('single')], ['uchi',TEMPO.uchi],
       ['hiki',TEMPO.hiki], ['kai',0.4], ['zanshin',0.94], ['lower',0.74], ['done',0.05]]) {
       const n = Math.ceil(span * 120);
       for (let i = 0; i <= n; i++) {

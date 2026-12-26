@@ -1,7 +1,8 @@
-// Units are metres, seconds, radians and kilograms. All release and scoring
-// calculations use the original 28 m range. Display animation never feeds back
-// into the shot, including when rendering with the compatibility renderer.
+// Units are metres, seconds, radians and kilograms. The 28 m and 60 m
+// ranges use the same equations. Display animation never feeds back into
+// the shot, including when rendering with the compatibility renderer.
 import { BOWS, MODELS, bowFor, kgFor, GRAVITY, launchStats } from './bows.js?v=20261224r1';
+import { ENTEKI, entekiPoints } from './enteki.js?v=20261224r1';
 import {
   TARGETS,
   TARGET,
@@ -78,6 +79,7 @@ const STAGES = {
   school: { name: '学校の弓道場', mode: '練習', wind: 0.7, stress: 1 },
   shrine: { name: '神苑の大弓道場', mode: '試合', wind: 2.8, stress: 1.12 },
   arena: { name: '大学選手権アリーナ', mode: '試合', wind: 0.22, stress: 1.2 },
+  enteki: { name: '遠的射場', mode: '60m', wind: 1.7, stress: 1.12 },
 };
 const STEPS = ['足踏み', '胴造り', '弓構え', '打起し', '引分け', '会', '離れ', '残心'];
 const STRENGTHS = {
@@ -134,7 +136,10 @@ function flightAt(s, t) {
 // Never compensate a player's wind, tremor, grip error or incomplete draw.
 function driftTime(speed, drag, dx, dy, dz, ax = 0) {
   let b = 0;
-  for (let i = 0; i < 8; i++) {
+  // The weakest bow needs a few more iterations at 60 m. Keep the
+  // original 28 m evaluation identical on existing online referees.
+  const limit = Math.abs(dz) > 30 ? 14 : 8;
+  for (let i = 0; i < limit; i++) {
     const a = Math.hypot(dx - ax * b, dy + GRAVITY * b, dz) / speed;
     const next = (-Math.log1p(-drag * a) / drag - a) / drag;
     if (Math.abs(next - b) < 1e-13) return next;
@@ -150,6 +155,7 @@ const BASE_COMPENSATION = elevationFor(equipmentStats(), ORIGIN, TARGET);
 function timeAtDepth(s, depth) {
   return -Math.log1p(-((depth - s.origin.z) * s.drag) / s.vz) / s.drag;
 }
+const longFace = (type) => TARGETS[type]?.range === ENTEKI.range;
 
 // First intersection of the continuous trajectory with the *tilted* paper,
 // including its extension for enkin. For a shot towards -Z this signed distance
@@ -157,8 +163,17 @@ function timeAtDepth(s, depth) {
 // tick, so a discrete overlap test is not appropriate even at 120 Hz.
 function paperTime(s, target, type) {
   const tilt = Math.tan(TARGETS[type].tilt);
-  let t = timeAtDepth(s, target.z);
-  if (!tilt) return t;
+  if (!tilt) return timeAtDepth(s, target.z);
+  // A premature release can have a limiting forward range (|vz|/drag)
+  // shorter than 60 m. Seed Newton from the drag-free intersection with
+  // the inclined plane, which is finite even then. The actual ground
+  // contact is located separately before the extended-plane crossing.
+  let t;
+  if (longFace(type)) {
+    const d = s.origin.z - target.z + tilt * (s.origin.y - target.y);
+    const v = -s.vz - tilt * s.vy;
+    t = (2 * d) / (v + Math.sqrt(v * v + 2 * tilt * GRAVITY * d));
+  } else t = timeAtDepth(s, target.z);
   for (let i = 0; i < 9; i++) {
     const p = flightAt(s, t);
     const gap = p.z - target.z + tilt * (p.y - target.y);
@@ -203,7 +218,7 @@ function trajectory(c, p, origin, target, direction, speed, ax) {
   s.error = s.offset.distance;
   // Very low arrows may hit the shooting platform before they reach the lawn.
   // Keep the extended-plane result separate from the first physical contact.
-  const { deck, ground, edge: apron } = survey(c.mode);
+  const { deck, ground, edge: apron } = survey(longFace(type) ? 'enteki' : c.mode);
   s.contactTime = s.time;
   if (s.impact.y < deck) {
     const edge = Math.min(s.time, timeAtDepth(s, apron));
@@ -218,6 +233,15 @@ function trajectory(c, p, origin, target, direction, speed, ax) {
 function windLoad(wind, p, speed) {
   return wind * 0.55 * p.wind * Math.pow(50 / speed, 0.25);
 }
+
+// Anchor, local release and CPU shots must resolve the same range without
+// mutating the saved 28 m choice or a target shared by another shooter.
+function shotTarget(c, target) {
+  const type = target.type ?? c.target;
+  if (c.mode !== 'enteki' && !longFace(type)) return target;
+  return { x: target.x, y: ENTEKI.height, z: -ENTEKI.range, type: type === 'entekiKasumi' ? type : 'enteki' };
+}
+
 function solveShot(
   c,
   aim,
@@ -230,6 +254,7 @@ function solveShot(
   torque = true,
   target = TARGET,
 ) {
+  target = shotTarget(c, target);
   const full = equipmentStats(c);
   const p = draw >= 1 ? full : equipmentStats(c, Math.max(0.08, draw));
   const speed = p.speed * (0.78 + 0.22 * clamp(charge / 100, 0, 1));
@@ -255,15 +280,18 @@ function solveRelease(c, form, aim, wind, charge, kai, sway, rng = Math.random, 
   const lax = 1 - charge / 100;
   const scatter = 0.00015 + ((c.torque ?? 0.5) - 0.55) ** 2 * 0.002;
   const jitter = () => rng() * 2 - 1;
+  // Apply the stored draw to launch direction and bow energy, before
+  // drag, wind and gravity. The shared referee uses the neutral draw.
+  const formError = form.drawForm;
   const adjusted = {
-    x: aim.x + jitter() * scatter + jitter() * late * 0.0055,
-    y: aim.y + jitter() * scatter * 0.75 - lax * lax * 0.0045 + jitter() * late * 0.0028,
+    x: aim.x + (formError?.lateral || 0) + jitter() * scatter + jitter() * late * 0.0055,
+    y: aim.y + (formError?.vertical || 0) + jitter() * scatter * 0.75 - lax * lax * 0.0045 + jitter() * late * 0.0028,
   };
   return solveShot(
     c,
     adjusted,
     wind,
-    Math.max(0.08, form.stretch),
+    Math.max(0.08, form.stretch * (formError?.extension ?? 1)),
     charge,
     sway,
     form.origin,
@@ -278,6 +306,7 @@ function solveRelease(c, form, aim, wind, charge, kai, sway, rng = Math.random, 
 // for a human shot. This keeps a CPU miss in the bank and its measured offset
 // on the extended plane, instead of bending the animation toward the bank.
 function solveForOffset(c, dx, dy, wind = 0, origin = ORIGIN, target = TARGET) {
+  target = shotTarget(c, target);
   const type = target.type || c.target || 'standard';
   const point = targetPoint(dx, dy, type, target);
   const p = equipmentStats(c);
@@ -315,8 +344,12 @@ function chargeStep(value, seconds, aimSpeed, kai, m, c = DEFAULTS) {
 function shotVerdict(s, kai, charge, focus, c, early, ground, type, mental) {
   const hit = !ground && !s.ground && targetContains(type, s.impact.x, s.impact.y, s.target),
     ideal = !early && kai >= 3 && kai <= 9,
-    perfect = ideal && charge >= 99.5,
-    style = Math.round(
+    perfect = ideal && charge >= 99.5;
+  let points;
+  if (type === 'entekiKasumi') points = Number(hit);
+  else if (type === 'enteki') points = hit ? entekiPoints(s.error) : 0;
+  else {
+    const style = Math.round(
       (focus * 16 +
         (Math.min(kai, 3) / 3) * 20 +
         charge * 0.45 +
@@ -324,6 +357,8 @@ function shotVerdict(s, kai, charge, focus, c, early, ground, type, mental) {
         equipmentStats(c).bonus) *
         (early ? 0.25 : 1),
     );
+    points = Math.max(0, style) + (hit ? 100 + TARGETS[type].bonus : 0) + (perfect ? 30 : 0);
+  }
   return {
     hit,
     kai,
@@ -331,7 +366,7 @@ function shotVerdict(s, kai, charge, focus, c, early, ground, type, mental) {
     focus,
     perfect,
     error: s.error,
-    points: Math.max(0, style) + (hit ? 100 + TARGETS[type].bonus : 0) + (perfect ? 30 : 0),
+    points,
     target: type,
     label: early
       ? '早放ち'

@@ -1,3 +1,4 @@
+import { prepTime } from './yatsugae.js?v=20261224r1';
 import assert from 'node:assert/strict';
 import { placeRoster, leagueDraw, rankedGroups, splitCutoff, distanceGroups, selectTarget, POSITIONS_BY_SIZE } from './competition.js?v=20261224r1';
 import { leagueController } from './league.js?v=20261224r1';
@@ -32,12 +33,13 @@ assert.equal(split.above.length,5);
 assert.equal(split.tied.length,4);
 assert.equal(split.slots,3);
 assert.equal(actionAt(null,1000).phase,'waiting');
-const turn={sample:{rhythm:1,hold:1,sway:.1},speed:1,since:0};
+const delay=prepTime('haya')-.72;
+const turn={kind:'haya',sample:{rhythm:1,hold:1,sway:.1},speed:1,since:0};
 assert.equal(actionAt(turn,0).phase,'prep');
-assert.equal(actionAt(turn,4.5).phase,'kai');
-turn.releasedAt=5.33;
-assert.equal(actionAt(turn,6.7).phase,'lower');
-assert.equal(actionAt(turn,7.5).phase,'done');
+assert.equal(actionAt(turn,delay+4.5).phase,'kai');
+turn.releasedAt=delay+5.33;
+assert.equal(actionAt(turn,delay+6.7).phase,'lower');
+assert.equal(actionAt(turn,delay+7.5).phase,'done');
 
 const rng=randomStream(127);
 let ties=0,races=0;

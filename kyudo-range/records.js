@@ -94,7 +94,7 @@ function readArchive() {
 function plot(canvas,type,points) {
   const c=canvas.getContext('2d');
   if(!c)return;
-  const arrows=points.filter(p=>!p.ground && p.type===type);
+  const arrows=points.filter(p=>!p.ground && !p.fault && p.type===type);
   const scale=110/Math.max(.26,TARGETS[type].radius*1.3,...arrows.map(p=>Math.hypot(p.x,p.y)));
   c.fillStyle='#e8e3d4';
   c.fillRect(0,0,256,256);
@@ -151,6 +151,8 @@ export function meetBook(parent,session,cfg,final=false) {
     line('皆中',m.perfect+'立');
     line('最高連中',m.longest+'本');
     line('手前落ち',m.impacts.filter(r=>r.ground).length+'本');
+    const faults=m.impacts.filter(r=>r.fault).length;
+    if(faults)line('失・筈こぼれ',faults+'本');
     if(career)line(final?'通算':'前回まで',detail(career));
     stats.append(side,dl);
     body.append(stats,create('p','直近　'+m.history.slice(-16).map(x=>x?'○':'×').join('')));

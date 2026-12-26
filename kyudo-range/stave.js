@@ -306,7 +306,7 @@ export function makeBow(scene, soft) {
 
 // A compact instanced copy for each bow model. WebGL blends the two
 // neighbouring solutions of the constrained beam instead of stretching the
-// braced bow all the way to kai. The legacy rasterizer supports one morph.
+// braced bow all the way to kai. The lightweight mesh uses a single target.
 export function otherBow(model, soft) {
   const { silk, horn, inlay } = fittings(false);
   const b = new Batch();

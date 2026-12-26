@@ -25,13 +25,13 @@ async function verifyAssets(service, revision, files) {
   return files.length;
 }
 
-async function verifyGame(service) {
+async function verifyGame(service, target) {
   const version = await (await service.fetch(base + 'version')).json();
-  requireTest(version.game === 'kyudo' && version.channel === 'dev' && version.protocol === 1, 'DEV only');
+  requireTest(version.game === 'kyudo' && version.channel === 'dev' && version.protocol === 2, 'DEV only');
   const headers = { 'Content-Type': 'application/json', Origin: origin };
   const post = async packet => {
     const r = await service.fetch(base + 'match', {
-      method: 'POST', headers, body: JSON.stringify({ protocol: 1, ...packet }),
+      method: 'POST', headers, body: JSON.stringify({ protocol: version.protocol, ...packet }),
     });
     requireTest(r.status === 200, 'match status ' + r.status);
     return r.json();
@@ -58,13 +58,13 @@ async function verifyGame(service) {
       if (typeof event.data === 'string' && event.data !== 'pong') packets.push(JSON.parse(event.data));
     });
     ws.accept();
-    send('auth', {protocol: 1, ticket});
+    send('auth', {protocol: version.protocol, ticket});
     const start = await listen('auth', x => x.type === 'state');
     requireTest(start.code === code && !JSON.stringify(start).includes(ticket), 'bad session');
     return {send, listen, start, ws};
   }
   try {
-    const host = await post({kind: 'private', name: '検証甲', options: {arrows: 2, target: 'star', tie: 'enkin'}});
+    const host = await post({kind: 'private', name: '検証甲', options: {arrows: 2, target, tie: 'enkin'}});
     const a = await client(host);
     const guest = await post({kind: 'join', code: host.code, name: '検証乙'});
     const b = await client(guest);
@@ -72,9 +72,14 @@ async function verifyGame(service) {
     b.send('ready', {roster: [{name: '検証乙', model: 'chikucho', style: 'shomen', kg: 14}]});
     const [start, mirror] = await Promise.all([a,b].map(p => p.listen('ready', s => s.phase === 'playing')));
     const {id, seat, at} = start.turn;
-    requireTest(start.turn.target === 'star' && mirror.turn.seat === seat && mirror.turn.id === id, 'wrong turn');
+    requireTest(start.turn.target === target && mirror.turn.target === target && mirror.turn.seat === seat && mirror.turn.id === id, 'wrong turn');
     const [active, other] = seat ? [b,a] : [a,b];
     await wait(Math.max(0, at - start.now) + 1800);
+    if (target !== 'star') {
+      active.send('skip', {id});
+      const prepared = await other.listen('skip', s => s.turn?.skipped);
+      requireTest(prepared.turn.began === null && prepared.expires === start.expires, 'skip changed clock');
+    }
     active.send('begin', {id});
     const draw = await other.listen('draw', s => s.turn?.began);
     active.ws.close(1000, 'test reconnect');
@@ -82,20 +87,26 @@ async function verifyGame(service) {
     const resumed = await client(seat ? guest : host);
     requireTest(resumed.start.turn.began === draw.turn.began && resumed.start.turn.id === id, 'changed on reconnect');
     await wait(850);
-    resumed.send('aim', {id, x: 0, y: 0});
+    const aim = { id, x: -start.turn.wind * (target === 'star' ? 0.002 : 0.006), y: 0 };
+    resumed.send('aim', aim);
     await other.listen('aim', s => s.type === 'aim');
     await wait(5500);
-    resumed.send('release', {id, x: 0, y: 0, hit: true});
+    resumed.send('release', {...aim, hit: true});
     await resumed.listen('reject forged hit', s => s.rejected);
-    resumed.send('release', {id, x: 0, y: 0});
+    resumed.send('release', aim);
     const [one, two] = await Promise.all([resumed, other].map(c => c.listen('shot', s => s.last?.turn.id === id)));
     requireTest(JSON.stringify(one.last) === JSON.stringify(two.last) && !one.last.early &&
       one.turn.id === id + 1 && Number.isFinite(one.last.distance), 'inconsistent shot');
+    const far = target !== 'star';
+    requireTest(one.last.shot.target.z === (far ? -60 : -28), 'wrong distance');
+    const points = target === 'enteki' ? one.last.verdict.points : Number(one.last.verdict.hit);
+    requireTest(one.round.points[seat] === points && one.round.scores[seat][0][0] === points &&
+      JSON.stringify(one.round) === JSON.stringify(two.round), 'score mismatch');
     resumed.send('leave');
     const end = await other.listen('result', s => s.phase === 'ended');
     requireTest(end.winner === 1 - seat && end.reason === 'leave', 'wrong result');
     return {protocol: version.protocol, target: start.turn.target, reconnect: true,
-      forgedHitRejected: true, agreedDistanceMM: one.last.distance, result: end.reason};
+      forgedHitRejected: true, points, agreedDistanceMM: one.last.distance, result: end.reason};
   } finally {
     for (const ws of sockets) if (ws.readyState === 1) ws.close(1000, 'complete');
   }
@@ -111,7 +122,10 @@ export class KyudoCheck extends WorkflowEntrypoint {
         verifyAssets(this.env.KYUDO_PREVIEW, revision, files.slice(i, i + 18)));
     }
     if (event.payload.filesOnly) return {checked, revision};
-    const match = await step.do('private DEV match', policy, () => verifyGame(this.env.KYUDO_MATCH));
+    const match = {};
+    for (const target of ['star', 'enteki', 'entekiKasumi']) {
+      match[target] = await step.do('private DEV match ' + target, policy, () => verifyGame(this.env.KYUDO_MATCH, target));
+    }
     return {checked, revision, match};
   }
 }

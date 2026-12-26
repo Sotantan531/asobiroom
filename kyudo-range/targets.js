@@ -1,6 +1,9 @@
 // World coordinates use metres: shooting line z=0, arrows travel along -Z.
 // Keep the target-space radius, paint, visible plane and the scoring plane
 // in one place. Plane offsets are measured on the paper, not in a screenshot.
+import { ENTEKI, entekiPoints } from './enteki.js?v=20261224r1';
+export { ENTEKI, entekiPoints };
+
 export const RANGE = 28;
 export const CENTRE_HEIGHT = 0.27;
 export const TILT = (5 * Math.PI) / 180;
@@ -9,6 +12,12 @@ export const FRAME_WALL = 0.005;
 export const KASUMI = Object.freeze([0.036, 0.036, 0.03, 0.015, 0.03, 0.033]);
 export const FAN = Object.freeze({ pivot: 0.15, inner: 0.035, start: Math.PI / 9, end: (8 * Math.PI) / 9 });
 export const TARGETS = Object.freeze({
+  enteki: ENTEKI,
+  entekiKasumi: {
+    name: '遠的・霞的', range: ENTEKI.range, height: ENTEKI.height,
+    radius: ENTEKI.radius, tilt: ENTEKI.tilt, bonus: 0,
+    bands: Object.freeze([0.11, 0.10, 0.08, 0.04, 0.08, 0.09]),
+  },
   standard: { name: '尺二・霞的', radius: 0.18, tilt: TILT, bonus: 0 },
   star: { name: '尺二・星的', radius: 0.18, black: 0.06, tilt: TILT, bonus: 0 },
   small: { name: '八寸・星的', radius: 0.12, black: 0.04, tilt: TILT, bonus: 30 },
@@ -21,6 +30,7 @@ export const TARGETS = Object.freeze({
 export const TARGET = { x: 8.85, y: CENTRE_HEIGHT, z: -RANGE, radius: TARGETS.standard.radius };
 
 export function containsOffset(type, dx, dy) {
+  if (type === 'enteki' || type === 'entekiKasumi') return entekiPoints(Math.hypot(dx, dy)) > 0;
   const r = TARGETS[type].radius;
   if (type === 'fan') {
     const py = dy + FAN.pivot;
@@ -52,11 +62,18 @@ export function targetContains(type, x, y, center = TARGET) {
 
 // Ground collision and the drawing of the deck, shai, honza and bank share
 // this small survey. Distances are relative to the shooting line.
-const outdoor = Object.freeze({ deck: 0, edge: -3.2, ground: -0.115, tilt: 0.48, bank: -28.185 });
-const indoor = Object.freeze({ deck: 0.16, edge: -2.75, ground: -0.105, tilt: 0, bank: -28.17 });
+const near = { range: RANGE, height: CENTRE_HEIGHT };
+const outdoor = Object.freeze({ ...near, deck: 0, edge: -3.2, ground: -0.115, tilt: 0.48, bank: -28.185 });
+const indoor = Object.freeze({ ...near, deck: 0.16, edge: -2.75, ground: -0.105, tilt: 0, bank: -28.17 });
+// Freestanding circular straw butt. Its woven face sits 24 mm behind
+// the paper measured along the normal, with the lawn level with the shai.
+const longRange = Object.freeze({
+  range: ENTEKI.range, height: ENTEKI.height, deck: 0, edge: -3.2, ground: 0,
+  tilt: ENTEKI.tilt, bank: -ENTEKI.range - 0.024 / Math.cos(ENTEKI.tilt),
+});
 export const HONZA = 2;
-export const survey = (mode) => (mode === 'arena' ? indoor : outdoor);
+export const survey = (mode) => (mode === 'enteki' ? longRange : mode === 'arena' ? indoor : outdoor);
 export function bankDepth(y, mode) {
   const field = survey(mode);
-  return field.bank - Math.tan(field.tilt) * (y - CENTRE_HEIGHT);
+  return field.bank - Math.tan(field.tilt) * (y - field.height);
 }

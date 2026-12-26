@@ -1,7 +1,8 @@
+import { nockingCue } from './yatsugae.js?v=20261224r1';
 import { MODELS, TARGETS, TEMPO } from './flight.js?v=20261224r1';
 import { atMewari } from './form.js?v=20261224r1';
 import { POSITIONS_BY_SIZE } from './competition.js?v=20261224r1';
-import { matchOptions, matchLabel, roundLabel, displayName, HYBRID_END, REJOIN_MS, TURN_MS } from './online-rules.js?v=20261224r1';
+import { isEnteki, matchOptions, matchLabel, roundLabel, displayName, HYBRID_END, REJOIN_MS, TURN_MS } from './online-rules.js?v=20261226r1';
 
 const node = (tag, text, cls) => {
   const n = document.createElement(tag);
@@ -26,6 +27,19 @@ const headline = {
   regular: '本戦の総的中数', team: '団体競射', izume: '射詰競射', enkin: '遠近競射',
   leave: '途中退出', disconnect: '再接続時間の終了', time: '行射時間の終了', waiting: '待ち時間の終了',
 };
+const faces = {
+  28: { standard: TARGETS.standard.name, star: TARGETS.star.name },
+  60: { enteki: '得点制・五色的', entekiKasumi: '的中制・霞的' },
+};
+function pointMark(points) {
+  const mark = node('span', points ?? '·', 'kn-mark');
+  mark.setAttribute('role', 'img');
+  mark.setAttribute('aria-label', points == null ? '未射' : points + '点');
+  if (points != null) mark.dataset.points = points;
+  const ring = TARGETS.enteki.rings.find((r) => r.points === points);
+  if (ring) mark.style.backgroundColor = ring.color;
+  return mark;
+}
 
 export function onlineDesk(actions) {
   const modal = node('dialog');
@@ -33,23 +47,29 @@ export function onlineDesk(actions) {
   modal.setAttribute('aria-labelledby', 'kn-title');
   modal.innerHTML = `
     <div class="dialog-top">
-      <span class="eyebrow">近的　二十八米 ／ 通信対戦</span>
+      <span class="eyebrow" data-part="discipline"></span>
       <button data-op="back" aria-label="戻る">×</button>
     </div>
     <h2 id="kn-title" tabindex="-1"></h2>
     <div data-page="setup">
       <button data-op="resume" hidden>切断した対戦に戻る</button>
+      <div class="kn-distance" role="group" aria-label="射距離">
+        <button data-distance="28">近的 <small>28 m</small></button>
+        <button data-distance="60">遠的 <small>60 m</small></button>
+      </div>
       <div class="kn-grid">
         <label class="kn-full">対戦での表示名<input data-key="name" maxlength="16" autocomplete="off"></label>
         <label>種別<select data-key="battle"><option value="individual">個人戦</option><option value="team">団体戦</option></select></label>
         <label>各自の射数<select data-key="arrows"><option value="2">一手　2射</option><option value="4">四ツ矢　4射</option></select></label>
         <label>区分<select data-key="division"><option value="male">男子</option><option value="female">女子</option><option value="separate">男女別立ち</option></select></label>
-        <label>的<select data-key="target"><option value="standard">尺二・霞的</option><option value="star">尺二・星的</option></select></label>
+        <label><span data-part="diameter"></span><select data-key="target"></select></label>
         <label>団体の人数<select data-key="lanes"><option value="3">3人</option><option value="4">4人</option><option value="5">5人</option><option value="6">6人</option></select></label>
         <label>団体競射<select data-key="tieArrows"><option value="1">各自1射</option><option value="2">各自2射</option></select></label>
         <label>同中のとき<select data-key="tie"><option value="hybrid">射詰${HYBRID_END}本後に遠近</option><option value="izume">射詰で決着</option><option value="enkin">遠近で決着</option></select></label>
         <label>射詰の八寸的<select data-key="izumeSmallAt"><option value="0">切り替えない</option><option value="4">4本目から</option><option value="5">5本目から</option><option value="6">6本目から</option><option value="9">9本目から</option></select></label>
       </div>
+      <div data-part="scale" class="kn-scale" hidden>中心から</div>
+      <p data-part="farRule" hidden></p>
       <p data-part="playRule"></p>
       <div class="kn-actions">
         <button data-op="random" class="primary">ランダム対戦</button>
@@ -95,6 +115,9 @@ export function onlineDesk(actions) {
   const button = (op) => modal.querySelector('[data-op="' + op + '"]');
   const pages = [...modal.querySelectorAll('[data-page]')];
   const title = modal.querySelector('h2');
+  const distances = [...modal.querySelectorAll('[data-distance]')];
+  for (const { points } of TARGETS.enteki.rings) ui.scale.append(pointMark(points));
+  ui.scale.append('点');
   let page;
 
   function action(op) {
@@ -138,29 +161,55 @@ export function onlineDesk(actions) {
   function status(text) {
     set(ui.status, text);
   }
+  function discipline(target) {
+    set(ui.discipline, (isEnteki(target) ? '遠的　六十米' : '近的　二十八米') + ' ／ 通信対戦');
+  }
+  // Keep both faces while switching ranges without changing the offline setup.
+  const selected = {};
+  function chooseRange(metres) {
+    for (const el of distances) el.setAttribute('aria-pressed', String(el.dataset.distance === String(metres)));
+    input.target.replaceChildren(...Object.entries(faces[metres]).map(([id, label]) => new Option(label, id)));
+    input.target.value = selected[metres];
+    settingsChanged();
+  }
+  for (const el of distances) el.addEventListener('click', () => chooseRange(el.dataset.distance));
   function settingsChanged() {
+    const target = input.target.value;
+    const far = isEnteki(target);
+    selected[far ? 60 : 28] = target;
+    discipline(target);
+    set(ui.diameter, far ? '的（直径100cm）' : '的（直径36cm）');
     const team = input.battle.value === 'team';
-    input.lanes.parentElement.hidden = input.tieArrows.parentElement.hidden = !team;
-    input.tie.parentElement.hidden = team;
-    input.izumeSmallAt.parentElement.hidden = team || input.tie.value === 'enkin';
+    input.name.parentElement.classList.toggle('kn-full', !far || !team);
+    input.lanes.parentElement.hidden = !team;
+    input.tieArrows.parentElement.hidden = !team || far;
+    input.tie.parentElement.hidden = team || far;
+    input.izumeSmallAt.parentElement.hidden = team || far || input.tie.value === 'enkin';
     input.izumeSmallAt.querySelector('[value="9"]').disabled = input.tie.value === 'hybrid';
     if (input.tie.value === 'hybrid' && input.izumeSmallAt.value === '9') input.izumeSmallAt.value = '0';
+    ui.scale.hidden = target !== 'enteki';
+    ui.farRule.hidden = !far;
+    set(ui.farRule, target === 'enteki'
+      ? '総得点で勝負。同点なら的中数で比べ、同中なら各自1射ずつ競射します。'
+      : '総的中数で勝負。同中なら各自1射ずつ競射します。');
     set(ui.playRule, (team ? '1人で自チーム全員を操作。' : '1対1で交互に行射。') +
       '1射' + TURN_MS / 1000 + '秒。切断後' + REJOIN_MS / 1000 + '秒以内に再接続できます。');
   }
-  for (const k of ['battle', 'tie']) input[k].addEventListener('change', settingsChanged);
+  for (const k of ['battle', 'tie', 'target']) input[k].addEventListener('change', settingsChanged);
   function busy(value) {
     for (const el of modal.querySelectorAll('[data-page="setup"] :is(input, button, select)')) el.disabled = value;
   }
   function setup(cfg, name, saved) {
-    const options = matchOptions(cfg);
-    for (const key of Object.keys(options)) input[key].value = String(options[key]);
+    const options = matchOptions({ ...cfg, target: cfg.target === 'star' ? 'star' : 'standard' });
+    selected[28] = options.target;
+    selected[60] = cfg.farTarget === 'entekiKasumi' ? 'entekiKasumi' : 'enteki';
+    for (const key of Object.keys(options)) if (key !== 'target') input[key].value = String(options[key]);
     if (!input.tie.value) input.tie.value = 'hybrid';
     if (!input.lanes.value) input.lanes.value = String([3, 4, 5, 6].includes(cfg.lanes) ? cfg.lanes : 3);
     input.name.value = displayName(name);
     input.code.value = '';
     button('resume').hidden = !saved;
-    settingsChanged();
+    chooseRange(cfg.mode === 'enteki' ? 60 : 28);
     busy(false);
     status('');
     show('setup', 'オンライン対戦');
@@ -184,6 +233,7 @@ export function onlineDesk(actions) {
   }
 
   function lobby(room, order, choices, kind, ready) {
+    discipline(room.options.target);
     const me = room.players[room.seat];
     const peer = room.players[1 - room.seat];
     const synced = ready && peer && peer.absentUntil == null;
@@ -227,11 +277,18 @@ export function onlineDesk(actions) {
   }
 
   function scores(s, ended) {
+    discipline(s.options.target);
+    const scoring = s.options.target === 'enteki';
     const full = rounds(s);
     const outcome = s.winner == null ? '対戦終了' : s.winner === s.seat ? '勝利' : '敗北';
     show('scores', ended ? outcome : '対戦の記録');
     status('');
-    const text = ended ? (headline[s.reason] || '結果') + (s.winner != null ? 'で決着。' : '。') :
+    let reason = headline[s.reason] || '結果';
+    if (s.reason === 'enteki') reason = roundLabel(s.round);
+    if (scoring && (s.reason === 'regular' || s.reason === 'enteki')) {
+      reason = roundLabel(s.round) + (s.round.points[0] === s.round.points[1] ? 'は同点。的中数' : 'の総得点');
+    }
+    const text = ended ? reason + (s.winner != null ? 'で決着。' : '。') :
       '通信中は行射時間が進みます。';
     set(ui.result, text + ' ' + matchLabel(s.options));
     ui.lines.replaceChildren();
@@ -241,18 +298,26 @@ export function onlineDesk(actions) {
       const caption = node('h3', roundLabel(round));
       part.append(caption);
       const table = node('table');
+      if (scoring) table.className = 'kn-points';
       for (const seat of [s.seat, 1 - s.seat]) {
         const p = s.players[seat];
         const head = node('tr');
         const mark = (seat === s.seat ? '自分　' : '相手　') + p.name;
-        const score = round.kind === 'enkin' ?
-          (round.rows[seat][0].length ? distance(round.distances[seat]) : '未射') : round.hits[seat] + '／' + total + '中';
+        const score = round.kind === 'enkin' ? (round.rows[seat][0].length ? distance(round.distances[seat]) : '未射') :
+          (scoring ? round.points[seat] + '点　' : '') + round.hits[seat] + '／' + total + '中';
         head.append(node('th', mark), node('th', score));
         table.append(head);
         for (const [i, marks] of round.rows[seat].entries()) {
           const row = node('tr');
-          row.append(node('td', p.roster[i].name), node('td',
-            Array.from({ length: round.arrows }, (_, j) => marks[j] == null ? '・' : marks[j] ? '○' : '×').join(' ')));
+          const cell = node('td');
+          if (scoring) {
+            const shots = round.scores[seat][i];
+            for (let j = 0; j < round.arrows; ++j) cell.append(pointMark(shots[j]));
+          } else {
+            cell.textContent = Array.from({ length: round.arrows }, (_, j) =>
+              marks[j] == null ? '・' : marks[j] ? '○' : '×').join(' ');
+          }
+          row.append(node('td', p.roster[i].name), cell);
           table.append(row);
         }
       }
@@ -275,7 +340,7 @@ export function onlineDesk(actions) {
         <span data-hud="round"></span>
         <b data-hud="actor"></b>
       </div>
-      <button data-hud="score" aria-label="対戦記録と退出"><span data-hud="count"></span><small>記録・退出</small></button>
+      <button data-hud="score" aria-label="対戦記録と退出" aria-describedby="kn-count"><span id="kn-count" data-hud="count"></span><small>記録・退出</small></button>
     </div>
     <span data-hud="notice" role="status" hidden></span>
     <div class="kn-south">
@@ -285,11 +350,13 @@ export function onlineDesk(actions) {
         <span data-hud="help"></span>
         <div><i data-hud="bar"></i></div>
       </div>
+      <button data-hud="skip" aria-keyshortcuts="S" hidden>準備を<br>スキップ<small data-hud="skipTimer"></small></button>
       <button data-hud="hold" tabindex="-1" aria-label="長押しで引く"><span data-hud="verb"></span><small data-hud="timer"></small></button>
     </div>
   `;
   document.getElementById('stage').append(live);
   const h = Object.fromEntries([...live.querySelectorAll('[data-hud]')].map((el) => [el.dataset.hud, el]));
+  h.skip.addEventListener('click', () => actions('skip'));
   h.score.addEventListener('click', () => actions('scores'));
   let shown = false;
   function active(showing) {
@@ -310,18 +377,30 @@ export function onlineDesk(actions) {
     const who = me ? 'あなた' : '相手';
     const lineSize = s.players[turn.seat].roster.filter((p) => p.gender === turn.gender).length;
     const position = s.options.lanes > 1 ? gender(shooter) + ' ' + place(turn.slot, lineSize) + '　' : '';
-    const prefix = roundLabel(turn) + ' ／ ' + TARGETS[turn.target].name + ' ／ ' + turn.arrow + '射目';
+    const far = isEnteki(turn.target);
+    const scoring = turn.target === 'enteki';
+    const face = far ? '60m ' + (scoring ? '得点制' : '的中制') : TARGETS[turn.target].name;
+    const prefix = roundLabel(turn) + ' ／ ' + face + (turn.kind === 'enteki' ? '' : ' ／ ' + turn.arrow + '射目');
     set(h.round, prefix);
     set(h.actor, who + '　' + position + shooter.name);
     set(h.gear, MODELS[shooter.model].brand + ' ' + shooter.kg + ' kg　' +
       (turn.wind < 0 ? '← ' : '→ ') + Math.abs(turn.wind).toFixed(1) + ' m/s');
     const round = s.round.kind === turn.kind && s.round.no === turn.no ? s.round : s.history.at(-1);
-    const value = (seat) => round.hits[seat] - Number(phase === 'flight' && turn.seat === seat && last?.verdict.hit);
+    // The referee commits at release. Reveal the result to both seats on impact.
+    const value = (seat) => {
+      const inFlight = phase === 'flight' && turn.seat === seat;
+      if (scoring) return round.points[seat] - (inFlight ? last.verdict.points : 0) + '点';
+      return round.hits[seat] - Number(inFlight && last.verdict.hit) + (far ? '中' : '');
+    };
     const measure = (seat) => !round.rows[seat][0].length || (phase === 'flight' && turn.seat === seat)
       ? '―' : distance(round.distances[seat]);
-    set(h.count, round.kind === 'enkin'
+    const totals = round.kind === 'enkin'
       ? '自 ' + measure(s.seat) + ' ／ 相 ' + measure(1 - s.seat)
-      : '自 ' + value(s.seat) + ' ／ 相 ' + value(1 - s.seat));
+      : '自 ' + value(s.seat) + ' ／ 相 ' + value(1 - s.seat);
+    if (h.count.textContent !== totals) {
+      set(h.count, totals);
+      h.score.classList.toggle('kn-far', far);
+    }
     const peer = s.players[1 - s.seat];
     const note = !connection ? '再接続中…' : peer.absentUntil ? '相手の接続が切れました。再接続を待っています。' :
       needsPress ? '押し直して行射を続けてください。制限時間は進んでいます。' : '';
@@ -329,10 +408,11 @@ export function onlineDesk(actions) {
     set(h.notice, note);
     let label = '', hint = '', action = '', progress = 0;
     if (phase === 'prep') {
-      label = age < 0.65 ? '足踏み' : age < 1.05 ? '胴造り' : '弓構え';
+      const cue = nockingCue(frame.kind, frame.formAge, shooter.style);
+      label = frame.opening != null ? '足踏み' : cue[0];
       action = '準備';
-      progress = age / TEMPO.prep;
-      hint = '呼吸を整える';
+      progress = age / frame.duration;
+      hint = frame.opening != null ? '左右の足を開く' : cue[2];
     } else if (phase === 'breathe') {
       label = '弓構え';
       action = '引く';
@@ -346,7 +426,7 @@ export function onlineDesk(actions) {
     } else if (phase === 'hiki') {
       label = age < TEMPO.daisan ? '大三' : shooter.style === 'shamen' && atMewari(age) ? '目割り' : '引分け';
       action = '狙う';
-      hint = 'ドラッグで左半月へ';
+      hint = !far ? 'ドラッグで左半月へ' : frame.sightEnabled ? '金の印を目盛りへ。横風は風上へ補正' : '風を見て、ドラッグで狙う';
       progress = age / TEMPO.hiki;
     } else if (phase === 'kai') {
       label = '会　' + kai.toFixed(1) + ' 秒';
@@ -356,16 +436,27 @@ export function onlineDesk(actions) {
     } else if (phase === 'flight') {
       label = '離れ';
       action = '離れ';
+    } else if (phase === 'exit') {
+      label = action = '退場';
+      hint = '足を閉じて射位を離れる';
     } else {
-      label = last.verdict.hit ? '的中' : '外れ';
+      label = (scoring ? last.verdict.points + '点　' : '') + (last.verdict.hit ? '的中' : '外れ');
       action = '残心';
       hint = last.verdict.label + '　' + distance(last.distance);
       progress = last.verdict.hit ? 1 : 0;
     }
-    set(h.phase, label);
-    set(h.help, me || phase === 'aftermath' ? hint : '相手の行射を観戦中');
+    if (h.phase.textContent !== label) {
+      set(h.phase, label);
+      h.bar.style.backgroundColor = scoring && phase === 'aftermath'
+        ? TARGETS.enteki.rings.find((r) => r.points === last.verdict.points)?.color || '' : '';
+    }
+    set(h.help, me || phase === 'aftermath' || phase === 'exit' ? hint : '相手の行射を観戦中');
     set(h.verb, me ? pending ? '判定中' : needsPress ? '再開' : action : '観戦');
     set(h.timer, last ? (me ? '' : action) : '残り' + Math.max(0, Math.ceil((s.expires - now) / 1000)) + '秒');
+    const skip = me && far && connection && phase === 'prep' && age >= TEMPO.prep + .1;
+    h.skip.hidden = !skip;
+    h.hold.hidden = skip;
+    if (skip) set(h.skipTimer, h.timer.textContent);
     h.hold.setAttribute('aria-disabled', String(!me || !!last || pending || !connection || phase === 'prep'));
     h.bar.style.transform = 'scaleX(' + Math.max(0, Math.min(1, progress)) + ')';
   }

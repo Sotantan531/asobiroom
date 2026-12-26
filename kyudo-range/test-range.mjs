@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { T, vec } from './engine.js?v=20261224r1';
 import { DEFAULTS, MODELS, ARROWS, solveShot } from './flight.js?v=20261224r1';
 import { TARGET, survey } from './targets.js?v=20261224r1';
-import { cameraRig, aimAngle } from './lens.js?v=20261224r1';
+import { cameraRig, aimAngle } from './lens.js?v=20261226r1';
 import { anchorAt } from './anchor.js?v=20261224r1';
 import { CompatibilityRenderer } from './software.js';
 import { makeBow } from './stave.js?v=20261224r1';
