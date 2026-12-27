@@ -13,6 +13,7 @@ import {optionals} from './sport/preview.mjs';
 import {seasonOverlay} from './kyudo/apply.mjs';
 
 const notes={
+  'five-bomber':'星継ぎ鉄道。100駅を走り、ことばの切符で客車をつなぐ。1台と通信で最大5人のリレー、日替わり急行と月例杯。',
   'dungeon-jackpot':'逆さの塔。3職業と18種の装備、分岐する全12階で3体の守護者と戦う。灯の精の救出で変わる5つの結末と手順再生・途中練習。',
   'sky-stack':'スカイ工務店。風と慣性を読むクレーン、6都市の18区画、共同建設と月例、建てた街と屋上装飾。',
   'otoshidama-gacha':'福の市。100種を三つの封から引き、飾り棚と十二景、年賀状交換、12街道と日替わり・月間配達、最大4人の通信協力。',
@@ -67,6 +68,14 @@ export async function build(original,ids) {
     if(id==='kyudo'){
       for(const name of ['tour.js','analysis.js','seasons.js','notebook.js','book.css'])
         files['next/kyudo/'+name]=file('kyudo/'+name);
+      continue;
+    }
+    if(['five-bomber','gymkhana'].includes(id)){
+      const {prepare}=await import('./standalone/preview.mjs');
+      const entry=prepare(files,id);
+      const {apply}=await import('./'+id+'/apply.mjs');
+      await apply(files);
+      files[entry]=inject(files[entry],id);
       continue;
     }
     const entry = id==='trick-shot'?'labs/trick-shot-room/index.html':id==='choice-ten'?'choice-ten/play.html':[id+'/index.html',id+'.html','labs/'+id+'/index.html'].find(k=>Object.hasOwn(files,k));

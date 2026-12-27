@@ -1,0 +1,304 @@
+/* Twilight departure board. Keep all new controls local to this game. */
+html,body { background:#080f20; color:#fff8e5; min-height:100%; margin:0; }
+html body :is(#railway,#app)[hidden],#railway [hidden] { display:none!important; }
+#railway {
+  --rail-panel:#16263f; --rail-text:#fff9e9; --rail-muted:#baccdf;
+  --line:#3a5874; --strong:#ffda87; --pale:#98dedb;
+  width:100%; padding-top:var(--asobi-bar,0px); min-height:100dvh;
+  background:radial-gradient(ellipse at 50% 170px,#1c2e4a,#080f20 82%);
+  color:var(--rail-text); line-height:1.5; font-size:15px;
+  font-family:"Hiragino Kaku Gothic ProN","Yu Gothic",system-ui,sans-serif;
+  overscroll-behavior-y:contain;
+}
+#railCard {
+  position:relative; margin:auto; width:min(100%,1024px);
+  padding:0 env(safe-area-inset-right) max(14px,env(safe-area-inset-bottom)) env(safe-area-inset-left);
+}
+#railway :is(p,h1,h2,h3,small,span,strong,summary) { line-height:1.5; margin:0; overflow-wrap:anywhere; }
+#railway h2 { font-size:clamp(18px,3.5vw,26px); color:var(--rail-text); }
+#railway h3 { font-size:clamp(15px,2.5vw,18px); }
+#railway small { font-size:12px; font-weight:650; color:var(--rail-muted); }
+#railway :is(button,input),#railStop button {
+  background:#172c46;border:1px solid #436687;color:#f8f6e9;
+  padding:8px 14px;border-radius:11px;min-width:0;
+  font:bold 15px/1.35 system-ui,sans-serif;min-height:44px;
+  touch-action:manipulation;
+}
+#railway button,#railStop button {
+  display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;
+  text-align:center;cursor:pointer;transition:background .16s,transform .14s;
+}
+#railway :focus-visible,#railStop button:focus-visible { outline:3px solid #fff0ae;outline-offset:2px; }
+#railway button:disabled { cursor:default;opacity:.57; }
+#railway button:active:not(:disabled) { transform:translateY(2px); }
+#railway button.r-primary {
+  color:#172331;border-color:#ffedb8;background:#ffda87;box-shadow:inset 0 -4px #de9958;
+  font-weight:900;font-size:16px;
+}
+#railway .r-primary small { color:#574126; }
+#railway button.r-alert { background:#883d43;border-color:#fcaa8f; }
+#railway button.selected { color:#ffedb8;border-color:#ffda87;background:#35405a; }
+#railway input { color-scheme:light;background:#fff8e8;color:#101d31;font-size:17px; }
+#railway input::placeholder { color:#657184; }
+#railway button[aria-pressed=true] { color:#ffde87; }
+#railBar { display:flex;gap:6px;align-items:center;justify-content:space-between;padding:3px 10px;min-height:46px; }
+#railway #railBar>button { font-size:13px;background:none;border:0;padding:4px 6px;min-height:40px;color:var(--strong);flex-direction:row; }
+#railHome svg { width:21px;height:21px; }
+#railName { font:900 italic 13px/1.1 system-ui;letter-spacing:.08em;color:#e8f1f8; }
+#railRoom { margin-left:auto; }
+#railStage { height:clamp(180px,34dvh,363px);position:relative;overflow:hidden;border-radius:15px;isolation:isolate;background:#15294a; }
+#railStage canvas { position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none; }
+#railOverlay { position:absolute;inset:0 9% 40% 11%;display:flex;flex-direction:column;align-items:flex-start;
+  justify-content:center;text-shadow:0 2px 2px #12243b,0 0 10px #0c1739;pointer-events:none; }
+#railway #railOverlay h2 { font-size:clamp(22px,4vw,42px);color:#fff9e9;letter-spacing:.04em;font-weight:900;line-height:1.18; }
+#railway #railOverlay .r-kicker { display:block;font-weight:800;color:#ffdf9d;letter-spacing:.06em;font-size:clamp(11px,1.45vw,16px); }
+#railway .r-nameplate { text-align:center;transform:rotate(-4deg);margin-left:3%; }
+#railway #railOverlay h1 { color:#fff5dc; font:900 clamp(35px,7vw,65px)/1.1 "Yu Mincho","Hiragino Mincho ProN",serif;letter-spacing:.035em;
+  text-shadow:0 2px #d47749,0 4px #57233e,0 6px 16px #081c40;display:block; }
+#railway #railOverlay .r-brand { color:#ffce76;display:block;letter-spacing:.18em;font:italic 1000 clamp(12px,2vw,19px)/1.4 system-ui; }
+#railway #railOverlay .r-nameplate small { color:#ffe6b1;letter-spacing:.2em;font-size:clamp(8px,1.2vw,13px);font-weight:800; }
+#railBody { margin:0 auto;max-width:900px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:16px 18px 0; }
+#railStatus { padding:7px 12px 2px;text-align:center;color:#ffe2a1;min-height:25px;font-size:14px;font-weight:700; }
+.r-start { display:grid;grid-template-columns:1fr minmax(235px,.57fr);gap:18px;align-items:center; }
+#railway .r-welcome small { font:800 12px system-ui;letter-spacing:.16em;color:#f5c373; }
+#railway .r-welcome p { color:var(--rail-muted);font-size:14px; }
+#railway button.r-depart { height:100%;min-height:72px;font-size:22px;letter-spacing:.03em;border-radius:14px; }
+.r-home-grid { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px; }
+#railway .r-home-grid button {
+  position:relative;min-height:88px;border-radius:12px;padding:12px 6px;
+  font-size:16px;font-weight:850;letter-spacing:.025em;background:#172a45;
+}
+#railway .r-home-grid button::before { content:'';height:3px;border-radius:6px;background:var(--ticket);width:36px;margin:0 auto 5px; }
+#railway .r-mapLink { --ticket:#88e3df; }
+#railway .r-express { --ticket:#ff8a73; }
+#railway .r-party { --ticket:#c9b3ff; }
+#railway .r-cup { --ticket:#f9c657; }
+#railway .r-tools { display:flex;align-items:center;justify-content:space-evenly;gap:6px;padding-top:2px; }
+#railway .r-tools button { border-color:transparent;background:transparent;font-size:14px;padding:6px; }
+#railway .r-tools button.r-original { color:var(--strong);border-color:#957f57;padding:6px 12px; }
+#railway .r-tools .r-original small { font-size:10px;letter-spacing:.04em; }
+#railway .r-sheet { display:grid;gap:11px;grid-template-columns:minmax(0,1fr);background:var(--rail-panel);border:1px solid var(--line);border-radius:14px;padding:17px 20px; }
+#railway .r-sheet :is(p,details) { color:#d7e3f0;font-size:14px;line-height:1.7; }
+#railway .r-sheet h3 { color:#ffdea2; }
+#railway summary { cursor:pointer;padding:6px 0; }
+#railway .r-between { display:flex;align-items:center;justify-content:space-between;gap:10px; }
+#railway .r-actions { display:flex;justify-content:center;gap:8px; }
+#railway .r-actions>* { flex:1 1 0; }
+#railway .r-lines { display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px; }
+#railway .r-lines button { padding:6px 3px;font-size:13px; }
+#railway .r-stop-row { display:grid;grid-template-columns:40px minmax(0,1fr) 48px;gap:6px;align-items:center; }
+#railway .r-stop-row>small { white-space:pre-line;text-align:center; }
+#railway button.r-stop-pick { text-align:left;align-items:start;font-size:14px;padding:9px; }
+#railway button.r-stop-pick small { color:#ffe4a1; }
+#railway button.r-favorite { padding:0 8px;min-width:44px;font-size:23px;font-family:system-ui; }
+#railway .r-swatches { display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px; }
+#railway .r-swatches button { font-size:14px;padding:8px; }
+#railway .r-swatches button:before {
+  display:block;content:'';border-radius:8px 16px 3px 3px;width:60px;height:14px;
+  background:repeating-linear-gradient(90deg,transparent 0 4px,#ffecb9 4px 11px,transparent 11px 14px) var(--chassis) center 2px/100% 8px no-repeat;
+  border-top:2px solid var(--trim);border-bottom:3px solid var(--trim);margin:3px;
+}
+#railway .r-file { font-size:14px; }
+#railway .r-pause { position:absolute;z-index:50;inset:0;display:grid;justify-items:center;align-items:center;background:#030917b5; }
+#railway .r-pause>.r-sheet { width:min(92%,389px); }
+#railway .r-stage-title { width:100%;display:flex;justify-content:space-between;align-items:center;gap:5px;font-weight:800;font-size:clamp(12px,2vw,17px); }
+#railway .r-stage-title>:last-child { color:#ffdd94; }
+#railCard[data-mode=play] #railOverlay,#railCard[data-mode=replay] #railOverlay { inset:6px 16px auto; }
+#railCard[data-mode=play] #railStage { height:clamp(132px,29dvh,302px); }
+#railCard[data-mode=play] #railBody { max-width:830px;gap:12px;padding-top:12px; }
+#railway .r-quiz { text-align:center; }
+#railway .r-quiz .r-between { margin:0 0 5px;color:var(--pale);font-size:13px; }
+#railway .r-timer { color:var(--strong);white-space:nowrap; }
+#railway .r-warn { color:#ff9186; }
+#railway .r-hint { font-size:14px;color:var(--rail-muted); }
+#railway .r-compose { display:grid;gap:9px; }
+#railway .r-word { display:grid;grid-template-columns:1fr minmax(78px,.24fr);gap:7px; }
+#railway .r-word :is(input,button) { min-height:54px; }
+#railway .r-word input { width:100%;font-size:18px; }
+#railway .r-picked {
+  display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;
+  font-size:clamp(12px,1.6vw,16px);font-weight:800;color:#9eb0c9;min-height:54px;
+}
+#railway .r-picked>span { display:grid;place-items:center;text-align:center;line-height:1.3;padding:4px;background:#192940;border:1px solid var(--line);border-radius:8px; }
+#railway .r-picked .r-lit { background:#c7f3dd;color:#143535;border-color:#e2ffbc; }
+#railway .r-picked .r-now { color:#ffda87;border:2px solid #ffda87; }
+#railway .r-picked .r-skipped { color:#c4cadd;background:#353850; }
+#railway .r-helpers,.r-tiles,.r-chips,.r-summary { display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap; }
+#railway .r-helpers button { min-width:85px;flex-direction:row;padding:5px 9px;gap:6px;font-size:14px; }
+#railway .r-ticket { color:#ffe099;border-color:#a88c50; }
+#railway .r-puzzle button { min-height:39px;font-size:13px; }
+#railway .r-puzzle strong { font-size:15px; }
+#railway .r-tile { font-size:20px;min-width:48px;min-height:50px; }
+#railway .r-tile:disabled { opacity:.25; }
+#railway .r-wait { text-align:center;color:#fed68d; }
+#railway .r-chips { justify-content:flex-start; }
+#railway .r-chips span { background:#26455a;color:#d6fff0;padding:5px 8px;border-radius:5px;font-weight:750;font-size:14px; }
+#railway .r-chips span.r-pale { color:#d8d0dd;background:#303747; }
+#railway .r-reward,#railway .r-footnote { color:#ffda87;text-align:center;font-size:14px; }
+#railway .r-summary { justify-content:space-evenly; }
+#railway .r-summary strong:last-child { color:#ffda87;letter-spacing:.1em; }
+#railway .r-scrub { padding:4px;background:none;accent-color:#ffc76a;min-height:36px; }
+#railway #railOverlay h1,#railway #railOverlay h2 { max-width:100%; }
+@media(hover:hover){
+  #railway button:hover:not(:disabled) { background:#294564; }
+  #railway button.r-primary:hover:not(:disabled) { background:#ffe8ac; }
+}
+@media(max-width:730px){
+  #railway { font-size:14px; }
+  #railBody { padding:12px 12px 0;gap:10px; }
+  #railStage { border-radius:0;height:clamp(164px,30dvh,258px); }
+  #railway .r-start { grid-template-columns:minmax(0,1fr);gap:9px;text-align:center; }
+  #railway .r-welcome h2 { font-size:19px; }
+  #railway .r-welcome small { font-size:11px; }
+  #railway .r-welcome p { font-size:13px; }
+  #railway .r-depart { min-height:58px;flex-direction:row;gap:8px;font-size:19px; }
+  #railway .r-home-grid { grid-template-columns:repeat(2,minmax(0,1fr));gap:7px; }
+  #railway .r-home-grid button { min-height:72px;font-size:15px;padding:7px 3px; }
+  #railway .r-home-grid button::before { margin-bottom:3px; }
+  #railway .r-tools { gap:1px; }
+  #railway .r-tools button { font-size:12px; }
+  #railway .r-tools button.r-original { padding:6px; }
+  #railway .r-sheet { padding:12px;gap:9px; }
+  #railway .r-lines { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  #railway .r-lines button { font-size:12px; }
+  #railway .r-lines small { font-size:11px; }
+  #railway .r-stop-row { grid-template-columns:32px minmax(0,1fr) 44px; }
+  #railway .r-picked { gap:4px;min-height:44px; }
+  #railway .r-picked>span { padding:3px 2px; }
+  #railway .r-word :is(input,button) { min-height:48px; }
+  #railway .r-hint { font-size:13px; }
+  #railway .r-helpers { gap:5px; }
+  #railway .r-helpers button { padding:6px;min-width:78px;font-size:13px; }
+  #railway .r-helpers button small { font-size:11px; }
+  #railway .r-tile { padding:6px;min-width:43px;min-height:46px; }
+  #railway .r-actions button { padding:6px;font-size:14px; }
+  #railCard[data-mode=play] #railBody { padding:8px 12px 0;gap:9px; }
+}
+@media(max-height:692px) and (max-width:520px) {
+  #railStage,#railCard[data-mode=play] #railStage { height:clamp(122px,23dvh,168px); }
+  #railway #railOverlay h1 { font-size:30px; }
+  #railway .r-depart { min-height:49px; }
+  #railway .r-depart small { display:none; }
+  #railway .r-home-grid button { min-height:62px; }
+  #railway .r-home-grid button small { font-size:11px; }
+  #railway .r-welcome p { display:none; }
+  #railway .r-helpers button { font-size:12px;gap:4px; }
+  #railway .r-helpers button small { display:none; }
+  #railway .r-puzzle strong { font-size:13px; }
+  #railCard[data-mode=home] #railBody { gap:7px;padding-top:7px; }
+  #railCard[data-mode=home] #railStatus:empty { display:none; }
+  #railCard[data-mode=home] .r-welcome { display:flex;align-items:center;justify-content:center;gap:7px; }
+  #railCard[data-mode=home] .r-welcome h2 { font-size:16px; }
+  #railCard[data-mode=home] .r-welcome small { font-size:10px;letter-spacing:.09em; }
+  #railBar { padding:0 8px;min-height:40px; }
+}
+@media(min-width:491px) and (max-height:525px){
+  #railway { font-size:13px; }
+  #railCard { display:grid;grid-template-columns:minmax(0,.87fr) minmax(0,1.28fr);padding:0;align-items:start; }
+  #railBar { grid-column:1;grid-row:1;min-height:35px;padding:0 6px; }
+  #railway #railBar>button { min-height:36px;padding:4px; font-size:12px; }
+  #railName { font-size:11px; }
+  #railBar:has(#railRoom>*) #railName {display:none;}
+  #railStage,#railCard[data-mode=play] #railStage {
+    grid-column:1;grid-row:2;height:calc(100dvh - var(--asobi-bar,0px) - 75px);min-height:124px;
+  }
+  #railBody,#railCard[data-mode=play] #railBody { grid-column:2;grid-row:1 / span 3;gap:7px;padding:8px;max-height:calc(100dvh - var(--asobi-bar,0px));overflow:auto;width:100%; }
+  #railway .r-start { grid-template-columns:1fr;text-align:center;gap:3px; }
+  #railway .r-welcome p,#railway .r-depart small { display:none; }
+  #railway .r-welcome h2 { font-size:16px; }
+  #railway .r-depart { min-height:42px; }
+  #railway .r-home-grid { grid-template-columns:repeat(2,minmax(0,1fr));gap:5px; }
+  #railway .r-home-grid button { padding:4px;min-height:48px;font-size:14px; }
+  #railway .r-home-grid button::before { display:none; }
+  #railway .r-word :is(input,button),#railway .r-picked,#railway .r-helpers button { min-height:40px; }
+  #railway .r-helpers button small { display:none; }
+  #railway #railOverlay h1 { font-size:27px; }
+  #railway .r-nameplate { margin:0; }
+  #railway .r-stage-title span { display:none; }
+  #railway #railOverlay .r-nameplate small { font-size:8px; }
+  #railway .r-hint { font-size:12px; }
+  #railway h2 { font-size:16px; }
+  #railStatus { grid-column:1;grid-row:3; padding:5px 1px;font-size:12px; }
+}
+#railStop { padding:20px;background:#14243c;color:white;border:1px solid #365472;border-radius:18px; }
+#railStop button { display:inline-flex; }
+#railStop::backdrop { background:#060b19ad; }
+#app[hidden] { display:none; }
+#app .fb-why { color:#ffe6af;margin-top:10px; }
+#app #railQuit { min-height:34px; }
+#app:has(#overlay:not(.hidden)) #railQuit { visibility:hidden; }
+#app .overlay:not(.hidden) { position:fixed;inset:var(--asobi-bar,0px) 0 0;z-index:500;align-items:safe center; }
+#app .overlay .modal { max-height:none; flex-shrink:0; }
+#app .rail-open { min-height:40px;color:#ffdc88; }
+#app .fb-options { display:flex;gap:5px;justify-content:center;flex-wrap:wrap;align-items:center; }
+#app .fb-options button { font-size:13px;padding:6px 10px;min-height:40px; }
+#app .fb-options .fb-info { background:#14223b;color:#fff;border:1px solid #477191; }
+#app .titlebar>div { min-width:0; }
+#app .titlebar #railQuit { white-space:nowrap; }
+@media(max-width:500px) {
+  #app .titlebar .sub-title { display:none; }
+  #app .titlebar .game-title { font-size:18px; }
+  #app .titlebar #mode-pill { font-size:10px;white-space:normal; }
+}
+@media(max-height:500px) {
+  #app .titlebar { display:flex;justify-content:space-between;align-items:center;margin:0;gap:5px; }
+  #app .titlebar .game-title { font-size:16px; }
+  #app .titlebar .sub-title { display:none; }
+}
+#app :is(#answer-input,#answer-btn) { min-height:42px; }
+[data-asobi-room] #app>.header { flex-shrink:0; }
+[data-rail-keys] #railCard[data-mode=play] #railStage { height:35px;min-height:0; }
+[data-rail-keys] #railCard[data-mode=play] canvas { visibility:hidden; }
+[data-rail-keys] #app .arena { flex:0 0 56px;min-height:56px; }
+[data-rail-keys] #app .titlebar>div,[data-rail-keys] #app .stage-header { display:none; }
+[data-rail-keys] #app { min-height:var(--rail-height); }
+@media(prefers-reduced-motion:reduce){#railway button { transition:none; }}
+
+#app:has(#overlay:not(.hidden))>.control { visibility:hidden; }
+#app .modal :is(.correct-list,#correct-list) { max-height:none; overflow:visible; }
+#app #modal-result { padding-bottom:16px; }
+@media(max-height:525px) and (min-width:491px) {
+  html body #app.shell:not([hidden]) {
+    display:grid;grid-template-columns:minmax(230px,43fr) minmax(246px,57fr);
+    grid-template-rows:auto auto 1fr; align-content:start;
+    min-height:100dvh; gap:6px; padding-inline:8px;padding-bottom:5px;
+    padding-top:calc(var(--asobi-bar,0px) + 5px);
+  }
+  #app .footer,#app .header { display:none; }
+  #app .titlebar { grid-column:2;grid-row:1; }
+  #app .scoreboard { grid-column:1; grid-row:1/3; min-width:0; width:100%;padding:4px;gap:2px; }
+  #app .question { grid-column:2; grid-row:2; padding:4px; }
+  #app .arena { grid-column:1; grid-row:3; min-height:118px; }
+  #app .control { grid-column:2; grid-row:3; align-self:start;min-width:0; }
+  #app .header-actions,#app .scoreboard .hud-tag { display:none; }
+  #app .arena .stage-header { font-size:9px; }
+  #app .question .hint { display:block;font-size:10px; }
+  #app #question-text { font-size:16px;line-height:1.24; }
+  #app .feedback .tiny { display:none; }
+  #app .feedback #feedback-text { font-size:12px; }
+  #app .answer-form { display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px; }
+  #app .hud-score { font-size:18px; }
+  #app .round-info { font-size:10px; }
+  #app .lane .seat { width:80%;bottom:4px; }
+  #app .blast { font-size:42px; }
+  #app .bomb { width:30px;top:39px; }
+  #app .lane .player-label,#app .lane .status { display:none; }
+  #app .clock strong,#app #time { font-size:26px; }
+}
+
+@media(max-height:525px) and (min-width:491px){
+  #app #modal-menu:not(.hidden){
+    max-width:692px;width:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);
+    align-items:center;gap:6px 10px;padding:10px 12px;
+  }
+  #app #modal-menu :is(h2,p,.mode-select,.difficulty-row,.main-btn,.notes) { margin:0; }
+  #app #modal-menu h2 { grid-row:2;grid-column:1;font-size:clamp(19px,4.5vw,30px); }
+  #app #modal-menu>p { grid-row:3/5;grid-column:1;line-height:1.5;align-self:start;font-size:12px; }
+  #app #modal-menu .fb-options { grid-row:1;grid-column:1/3; }
+  #app #modal-menu .mode-select { grid-row:2;grid-column:2; }
+  #app #modal-menu .mode-card { padding:6px 8px; }
+  #app #modal-menu .difficulty-row { grid-row:3;grid-column:2; }
+  #app #modal-menu .difficulty-row select { padding:6px; }
+  #app #modal-menu .main-btn { grid-row:4;grid-column:2;padding:8px;min-height:42px; }
+  #app #modal-menu .notes { grid-row:5;grid-column:1/3;font-size:10px; }
+}

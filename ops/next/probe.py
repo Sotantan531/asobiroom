@@ -7,9 +7,12 @@ from pathlib import Path
 from collections import Counter
 from qa import run
 
-original=json.loads(Path(sys.argv[4]).read_text())
 game=sys.argv[5]
+standalone=game=='five-bomber'
+original=({'next/'+game+'/index.html':Path(sys.argv[4]).read_text()}
+          if standalone else json.loads(Path(sys.argv[4]).read_text()))
 url,ready,run_game={
+    'five-bomber':('next/five-bomber/index.html','#railStart','#railStart'),
     'new-year-jump':('new-year-jump/','#start:enabled','#start'),
     'otoshidama-gacha':('otoshidama-gacha/','#open:enabled',None),
     'gunman':('gunman.html','#start:enabled',None)
@@ -34,6 +37,7 @@ def compare(t):
     for n in range(int(sys.argv[6]) if len(sys.argv)>6 else 3):
         for label,files in ([('before',original),('after',updated)] if n%2==0 else [('after',updated),('before',original)]):
             t.files=files
+            trigger='#start-btn' if standalone and label=='before' else ready
             t.visits.clear()
             # External requests fail immediately. A legacy browser can use
             # the game's local fallback. Do not count a failed CDN body.
@@ -46,14 +50,14 @@ def compare(t):
                 }
               });
               observer.observe(document,{childList:true,subtree:true,attributes:true,attributeFilter:['disabled']});
-            })()"""%json.dumps(ready)
+            })()"""%json.dumps(trigger)
             p=t.launch('/dev/refresh/'+url,w=390,h=844,reduce=False,init=hook)
-            p.locator(ready).wait_for()
+            p.locator(trigger).wait_for()
             p.wait_for_timeout(420)
             ready_ms=p.evaluate("performance.getEntriesByName('qa-first-ready')[0].startTime")
             base=Counter(t.visits)
             requested_bytes=sum(size(u)*c for u,c in base.items())
-            if run_game:p.locator(run_game).click()
+            if run_game:p.locator(trigger if standalone else run_game).click()
             data=p.evaluate("""()=>new Promise(resolve=>{
               const frames=[];const nav=performance.getEntriesByType('navigation')[0];
               const start=performance.now();let last;
@@ -67,7 +71,9 @@ def compare(t):
               requestAnimationFrame(tick);
             })""")
             data.update({'ready':round(ready_ms,1),'bytes':requested_bytes,'requests':sum(base.values())})
-            assert not any(('/next/'+game+'/') in u and u.endswith('.js') for u in base)
+            if standalone:
+                assert not any(u.endswith(('postcard.js','league.js','room.js','qr.js')) for u in base)
+            else:assert not any(('/next/'+game+'/') in u and u.endswith('.js') for u in base)
             print(label,data,flush=True)
             series[label].append(data)
             p.context.close()

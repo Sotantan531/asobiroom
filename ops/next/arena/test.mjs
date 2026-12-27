@@ -1,3 +1,4 @@
+import {testRail} from './rail-test.mjs';
 import {testSky} from './sky-test.mjs';
 import {best,market,monthSeed} from '../otoshidama-gacha/parcel.js';
 import CrystalGame from '../../../crystal-pop/engine.js';
@@ -345,4 +346,5 @@ try{
     console.log('parcel month proof, cooperative delivery, revocable consent, changing offer, duplicate/old packets & recovery PASS');
   }
   await testSky({a,b,get,member,post});
+  await testRail({a,b,get,member,post});
 }finally{await mf.dispose();}

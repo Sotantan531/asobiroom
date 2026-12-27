@@ -1,3 +1,4 @@
+import {railRoom} from '../five-bomber/judge.mjs';
 import {skyRoom} from './sky.mjs';
 import {parcelRoom} from '../otoshidama-gacha/parcel.js';
 import {verify as checkDuel,streamFor,relay as relayDuel} from '../gunman/duel.js';
@@ -46,7 +47,7 @@ export class Room {
       ...(rule(game,mode)?.concert?{at:Date.now(),target:this.state.target,
         ...(status==='results'?{leaps:players.map(p=>p.tap)}:{})}:{}),
       backlog:status==='play'&&rule(game,mode)?.gun?streamFor(this.state.log,index).length:
-        status==='play'&&(rule(game,mode)?.parcel||mode==='sky-crew')?this.state.log.length:0,
+        status==='play'&&(rule(game,mode)?.parcel||mode==='sky-crew'||mode==='rail-crew')?this.state.log.length:0,
       resumed:you?.resumedTurn===turn&&status==='play',
       players:players.map(p=>({...copyPlayer(p),online:this.has(p.index)}))};
   }
@@ -156,7 +157,8 @@ export class Room {
           ensure(msg.seq===player.seq+1,'再接続して操作を確認してください。');
           // Concurrent edits never carry a confirmation to a new pair.
           // Tell the client which sequence was actually accepted.
-          if((r.parcel&&!parcelRoom(next,sender,msg))||(r.sky&&!skyRoom(next,sender,msg))){
+          if((r.parcel&&!parcelRoom(next,sender,msg))||(r.sky&&!skyRoom(next,sender,msg))||
+            (r.rail&&!railRoom(next,sender,msg))){
             send(ws,{type:'retry',turn:next.turn,seq:player.seq});
             return;
           }
@@ -177,6 +179,7 @@ export class Room {
           return;
         }
         ensure(live && player.score===null && validScore(r,msg.score),'この記録は登録できません。');
+        if(r.rail)ensure(railRoom(next,sender,msg),'答えと得点が一致しません。');
         if(r.sky)ensure(skyRoom(next,sender,msg),'建設の手順と得点を確認してください。');
         if(r.parcel)ensure(parcelRoom(next,sender,msg),'手順と結果を確認してください。');
         if(r.concert){
@@ -222,7 +225,7 @@ export class Room {
         return this.close();
       default: throw Error('操作が無効です。');
     }
-    if(playing&&(r.parcel||next.mode==='sky-crew')&&next.players.some(p=>p.out))return this.close();
+    if(playing&&(r.parcel||next.mode==='sky-crew'||next.mode==='rail-crew')&&next.players.some(p=>p.out))return this.close();
     if(playing && next.players.every(p=>p.score!==null||p.out)){
       next.status='results';
       next.ranks=standings(next.players,r);

@@ -113,6 +113,19 @@ export async function integrate(mods,patch,digest) {
     return src.replace(a,()=>b);
   };
   const updated={...mods};
+  // The redirects affect only the existing authenticated game list. An
+  // upstream change to an independently hosted title is never overwritten.
+  const links={
+    'five-bomber':'https://asobiroom-five-bomber.aza106302.workers.dev/',
+    gymkhana:'https://asobiroom-gymkhana-preview.aza106302.workers.dev/'
+  };
+  for(const [id,old] of Object.entries(links)){
+    if(!Object.hasOwn(meta,id))continue;
+    const source=updated['home-library.mjs'];
+    const next='/dev/refresh/next/'+id+'/index.html';
+    if(source.includes(next)&&!source.includes(old))continue;
+    updated['home-library.mjs']=one(source,old,next);
+  }
   for(const [module,edits] of [['refresh-assets.mjs',changes],['sector03-assets.mjs',changes03]]){
     if(!Object.keys(edits).length)continue;
     const data=parse(mods[module]);

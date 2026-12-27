@@ -2,6 +2,9 @@
 // scores, not cheaters. The regular XP and per-game score APIs stay separate.
 const individual = (max,players=4,opts={})=>({max,players,min:0,league:true,...opts});
 const rules = new Map([
+  ['five-bomber/rail-crew',individual(1800,5,{league:false,relay:true,cooperative:true,rail:true})],
+  ['five-bomber/rail-race',individual(1800,5,{league:false,rail:true})],
+  ['five-bomber/rail-cup',individual(1800,0,{rail:true})],
   ['sky-stack/sky-route',individual(4600,4,{sky:true})],
   ['sky-stack/sky-crew',individual(4600,4,{league:false,relay:true,cooperative:true,sky:true})],
   ['otoshidama-gacha/errands',individual(1000,0,{parcel:true})],

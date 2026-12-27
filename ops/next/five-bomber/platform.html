@@ -1,0 +1,24 @@
+<dialog id="railStop" aria-labelledby="cancelTitle">
+  <form method="dialog"><h2 id="cancelTitle">挑戦を中断しますか？</h2>
+    <p>このラウンドの途中経過は残りません。</p>
+    <button value="back" autofocus>続ける</button><button value="quit">モード選択へ</button>
+  </form>
+</dialog>
+<main id="railway" hidden>
+  <section id="railCard" aria-label="星継ぎ鉄道">
+    <div id="railBar">
+      <button id="railHome" title="出発ホームへ" type="button" aria-label="出発ホームへ">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m14 5-7 7 7 7M7 12h14"/></svg>
+        <span>出発ホーム</span>
+      </button>
+      <span id="railName">FIVE BOMBER!</span>
+      <span id="railRoom"></span><button type="button" id="railBook">乗車手帳</button>
+    </div>
+    <div id="railStage">
+      <canvas id="railSky" aria-hidden="true"></canvas><canvas id="railCars" aria-hidden="true"></canvas>
+      <div id="railOverlay"></div>
+    </div>
+    <div id="railBody"></div>
+    <div id="railStatus" role="status" aria-live="polite"></div>
+  </section>
+</main>

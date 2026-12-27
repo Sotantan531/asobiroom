@@ -2,6 +2,7 @@ import { DurableObject } from 'cloudflare:workers';
 import {rule,roll,month,validScore,validToken,digest} from './rules.mjs';
 import {Room,send,expiry,cleanMessage} from './room.mjs';
 import {verifyExpress} from '../gunman/line.js';
+import {railMonthly} from '../five-bomber/judge.mjs';
 import {monthlySky} from './sky.mjs';
 import {checkLedger} from '../otoshidama-gacha/parcel.js';
 import {proofValid} from '../new-year-jump/solstice.js';
@@ -58,6 +59,7 @@ export default {
     if(!r?.league || !['view','submit','withdraw'].includes(action) ||
        !validToken(token) || (action==='submit' && (last||!validScore(r,score))))return error(422);
     const now=Date.now(),{key:period,expires}=month(now,last===true);
+    if(r.rail&&action==='submit'&&!railMonthly(entry.proof,score,now))return error(422);
     if(r.sky&&action==='submit'&&!monthlySky(entry.proof,score,now))return error(422);
     if(r.parcel&&action==='submit'&&!checkLedger(period,entry.proof,score))return error(422);
     if(r.solstice&&action==='submit'&&!proofValid(entry.proof,score,now))return error(422);
