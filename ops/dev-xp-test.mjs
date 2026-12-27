@@ -1,0 +1,75 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {isolated,at,DAY,week} from './dev-xp-fixture.mjs';
+
+test('exact DEV XP rows after appends, ties, aliases, corrections, invalidation and period changes',async t=>{
+  const {sql,rebuild,add,player,current,read,changes,plans}=isolated();
+  t.after(()=>sql.close());
+  async function check(mode,period='week',now=at,start=week) {
+    const before=changes();
+    const result=await read(period,now);
+    assert.equal(result.mode,mode);
+    assert.deepEqual(result.results,current(start).map(row=>({...row})));
+    assert.equal(changes(),before);
+    return result.results;
+  }
+  await check('cold');
+  for (let i=0;i<31;i++) {
+    player('p'+i,'試験'+i);
+    add('e'+i,'p'+i,10,week);
+  }
+  let rows=await check('incremental');
+  assert.equal(rows.length,20);
+  add('outside','p9',25,week-1);
+  add('tie','p9',25,week+1);
+  add('tie','p9',25,week+2);
+  rows=await check('incremental');
+  assert.equal(rows[0].xp,35);
+  add('late','p0',25,week);
+  await check('incremental');
+  add('alias-a','alt',100,at);
+  await check('incremental');
+  sql.exec("INSERT INTO player_aliases VALUES('alt','p9')");
+  await check('rebuilt');
+  add('alias-b','alt',20,at-500);
+  rows=await check('incremental');
+  assert.equal(rows[0].xp,155);
+  sql.exec("UPDATE player_profiles SET name='変更後',avatar='🐳' WHERE player_id='p9'");
+  rows=await check('incremental');
+  assert.equal(rows[0].name,'変更後');
+  assert.equal(rows[0].avatar,'🐳|classic');
+  sql.exec("UPDATE player_aliases SET player_id='p1' WHERE alias_id='alt'");
+  await check('rebuilt');
+  sql.exec("DELETE FROM player_aliases");
+  await check('rebuilt');
+  add('new-guest','alt',0,at,'ゲスト');
+  rows=await check('incremental');
+  assert.equal(rows[0].name,'ゲスト');
+  sql.exec("UPDATE community_events SET xp=999 WHERE id='e1'");
+  assert.equal(await read('week',at),null);
+  rebuild();
+  await check('cold');
+  sql.exec("DELETE FROM community_events WHERE id='e1'");
+  rebuild();
+  await check('rebuilt');
+  for(let i=0;i<205;i++)add('more'+i,'p0',10,at);
+  await check('rebuilt');
+  await check('incremental');
+  add('negative','p0',-2050,at);
+  await check('rebuilt');
+  await check('unchanged','all',at,0);
+  const month=Date.parse('2026-12-01T00:00:00+09:00');
+  await check('cold','month',at,month);
+  await check('incremental','month',at,month);
+  add('tomorrow','p4',10,at+1000);
+  await check('rebuilt');
+  await check('cold','week',at+DAY,week+7*DAY);
+  await check('incremental','week',at+DAY,week+7*DAY);
+  await check('cold','month',at+5*DAY,Date.parse('2027-01-01T00:00:00+09:00'));
+  const plan=plans.get('incremental');
+  if (process.argv.includes('--explain'))for(const [key,value] of plans) console.log('---',key,'\n'+value);
+  assert.match(plan,/SEARCH e USING INTEGER PRIMARY KEY \(rowid>\? AND rowid<\?\)/);
+  assert.match(plan,/SEARCH x USING PRIMARY KEY \(day=\? AND player_id=\?\)/);
+  assert.match(plan,/SEARCH a USING COVERING INDEX dev_xp_alias_owner/);
+  assert.doesNotMatch(plan,/SCAN (?:community_events|player_aliases|stats_xp_v1|e|a|x)\b/);
+});
