@@ -53,3 +53,10 @@
 
 - [年越しジャンプ](new-year-jump/QA.md) の四季の夜祭。十二夜、月間三跳、時報、1台と通信で同時ジャンプ。ガイドからの時計付き練習、記念帳と重ね再生。取得経路と通常版セーブを検証。
 - [隔離区画01](sector-01/QA.md) の地下揚水棟。探索係と監視係の2台協力、位置と印の照合、遠隔解錠。再読込、再戦、1台への移行、縦横転換を独立したブラウザで確認した。
+
+## 第12段階
+
+- [青波カップ](baseball-jackpot/QA.md)。野球の選手生活を維持し、8球団の大会、先発9人・継投、1球ごとの投打と戦術、立体リプレイ、表彰台を追加。PCとスマホの独立した試験で同じ3試合を勝ち抜き7,213点。共用ルームを使うダンジョンは従来の開始・選択を確認した。
+- Chromium以外の隔離試験でも、[ループバックのテスト環境](lab_browser.py) に一時プロファイルで接続。Firefox ESR 153.5.1 は WebDriver BiDi、WebKitGTK 2.52.6 は MiniBrowser で検証。インストール先が作業フォルダのためWebKitGTKの補助プロセス参照先2か所のみその場所に合わせた。実装や判定を試験時に差し替えない。Firefoxの描画系の起動警告と通信遮断時のブラウザ側の警告がある。
+- [年越しジャンプの追加試験](new-year-jump/other.py)。第11段階の保存済みパッケージで実施。通常から夜祭、稽古、誤差の判定、画面の変更、夏祭りの選択、端末の保存を確認。両エンジンで対象ファイルの不足なし。縦は Firefox が390×844、WebKitGTK はウィンドウの下限で447×844。横は両方1366×768。Safari・iPhone実機は未検証。
+- 再現にはテスト用の `FIREFOX_BIN` または `WEBKIT_BROWSER` と任意の `WEBKIT_DRIVER` を設定し、`PYTHONPATH=ops/next python -B ops/next/new-year-jump/other.py CANDIDATE FEATURES OUTPUT firefox` を使う。WebKitGTKは末尾を `webkit` に変更し、仮想画面などで実行する。

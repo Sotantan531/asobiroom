@@ -1,0 +1,161 @@
+#diamondRoom,#waveSetup{
+  --navy:#092743;--ink:#112e45;--muted:#486276;--teal:#086675;--sun:#ffce62;
+  color:var(--ink);background:#f8f8f3;line-height:1.54;
+  font-size:clamp(14px,1.4vw,17px);color-scheme:light;
+}
+#diamondRoom{width:min(1480px,100vw);height:min(888px,100dvh);max-width:100vw;max-height:100dvh;border:none;border-radius:15px}
+#diamondRoom[open]{display:block}
+#diamondRoom::backdrop,#waveSetup::backdrop{background:#041532db}
+#waveShell{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr);background:#081825;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#waveBar{display:flex;gap:9px;align-items:center;color:white;background:#092743;border-bottom:2px solid var(--sun);padding:8px 13px;min-width:0}
+#waveBar b{font-size:clamp(15px,2vw,22px);font-family:Georgia,'Yu Mincho',serif;color:#ffdb8e;letter-spacing:.06em;font-weight:900}
+#waveBar span{font-size:.82em;color:#b4e7f7;flex:1;white-space:nowrap}
+#waveGrid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(382px,1fr);min-width:0;min-height:0}
+#waveScene{position:relative;overflow:hidden;isolation:isolate;background:#154777;display:grid;align-items:center}
+#waveView{position:absolute;inset:0}
+#waveView:empty::after{position:absolute;inset:0;content:'球場を準備中…';display:grid;place-items:center;color:#effbfc}
+#waveScore,#waveBug,#waveCaption{position:absolute;border:1px solid #ffffff45;line-height:1.45;color:#fff;pointer-events:none;max-width:calc(100% - 20px);background:#071f3bea;box-shadow:0 2px 9px #08112826}
+#waveScore{top:13px;left:13px;display:flex;align-items:center;padding:7px 9px;gap:11px;border-radius:7px;font-size:clamp(12px,1.36vw,18px)}
+#waveScore:empty,#waveBug:empty,#waveCaption:empty{display:none}
+#waveScore>div>div{display:flex;align-items:center;gap:14px;justify-content:space-between;border-left:4px solid var(--club);padding-left:8px}
+#waveScore b{min-width:1.1em;text-align:right;color:#ffe29b;font-family:ui-monospace,monospace;font-size:1.13em}
+.wvDiamond{position:relative;width:2.42em;height:2.1em}
+.wvDiamond>i{position:absolute;display:block;width:.78em;height:.78em;background:#314d71;transform:rotate(45deg);right:0;top:40%;border:1px solid #e9fffb}
+.wvDiamond>i:nth-child(2){top:0;right:.81em}
+.wvDiamond>i:nth-child(3){right:1.62em}
+.wvDiamond>i.on{background:#ffd662;border-color:#ffd358}
+#waveBug{right:13px;top:13px;border-radius:7px;color:var(--sun);padding:5px 11px;font-size:.9em}
+#waveCaption{left:50%;bottom:16px;transform:translateX(-50%);border-radius:7px;width:max-content;text-align:center;padding:7px 15px;font-size:clamp(13px,1.53vw,19px);text-wrap:balance}
+#waveTiming{position:absolute;bottom:13px;left:8px;right:8px;display:flex;padding:11px;gap:10px;align-items:center;background:#061431ed;color:white;font-size:14px}
+#waveTiming div{height:17px;position:relative;flex:1;background:#68849f}
+#waveTiming i,#waveTiming b{position:absolute;top:0;bottom:0}
+#waveTiming i{left:42%;width:16%;background:#e5a62c;border-inline:2px solid #ffe47d}
+#waveTiming b{top:-5px;bottom:-5px;left:var(--bat);width:5px;background:white;box-shadow:0 0 0 2px #0a1d32}
+#waveShell[data-screen=timing] #waveCaption{display:none}
+#wavePanel{display:grid;grid-template-rows:minmax(0,1fr) auto auto;min-width:0;min-height:0;background:#f9f8f0}
+#waveScroll{overflow:auto;overscroll-behavior:contain;padding:clamp(15px,2.2vw,29px);min-height:0}
+#waveHeadline{display:grid;gap:9px;padding-bottom:17px;border-bottom:1px solid #1b5f712c;margin-bottom:15px}
+#waveLead{color:var(--teal);font-size:.83em;letter-spacing:.05em}
+#waveTitle{line-height:1.25;font-size:clamp(24px,2.34vw,34px);font-family:Georgia,'Yu Mincho',serif;color:var(--navy);outline:0}
+#waveIntro{font-size:1em;text-wrap:pretty}
+#waveContent{display:grid;gap:13px}
+#waveContent>*{min-width:0}
+#waveFoot{grid-row:3;padding:15px;display:flex;gap:7px;border-top:1px solid #bac8ce;background:#efefe7}
+#waveNotice{grid-row:2;background:#fff1c9;color:#6b3817;font-size:13px;padding:7px}
+.wvNote{color:#445d6d;font-weight:600;font-size:.893em}
+.wvBlock{display:grid;gap:7px;border-left:3px solid #e3ab40;padding:8px 0 8px 13px;font-size:.95em}
+.wvRow{display:flex;align-items:stretch;gap:7px;min-width:0}
+:is(#diamondRoom,#waveSetup) :is(button,select){
+  min-width:0;max-width:100%;font:inherit;font-weight:800;cursor:pointer;letter-spacing:0;line-height:1.38;
+  color:var(--navy);background:#fffdf7;text-shadow:none;box-shadow:0 2px 0 #15394c19;
+  border:1px solid #b0c2cc;border-radius:8px;padding:.61em .58em;min-height:44px;
+}
+:is(#diamondRoom,#waveSetup) :is(button,select,input):focus-visible{outline:3px solid #38a3c4;outline-offset:1px}
+:is(#diamondRoom,#waveSetup) :is(button,select):disabled{opacity:.62;background:#e2e6e6;color:#36586c}
+:is(#diamondRoom,#waveSetup) button[aria-pressed=true]{background:#cff2e9;border:1px solid #08706c;box-shadow:inset 0 0 0 1px #08706c;color:#034745}
+:is(#diamondRoom,#waveSetup) button.wvPrimary{
+  background:var(--teal);color:white;border:1px solid #093e55;box-shadow:0 3px 0 #073844;font-weight:900;
+}
+#waveBar button{color:#fff;background:#0b324f;border-color:#557999;min-height:36px;padding:4px 12px;font-size:.84em}
+#waveBar button:focus-visible{outline-color:#fbd574}
+#waveFoot button,.wvRow button{flex:1;min-width:0;min-height:43px}
+#waveFoot button.wvPrimary{flex:1.15}
+#waveShell[data-screen=timing] #waveFoot .wvPrimary{min-height:70px;background:#bc3734;border-color:#8b3239;box-shadow:0 3px 0 #67232f;font-size:23px}
+.wvRow select{flex:1}
+#diamondRoom .wvRow button,#diamondRoom .wvRow select{font-size:.88em;padding:.53em .31em}
+#diamondRoom .wvChoice{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:7px;padding-inline:11px}
+#diamondRoom .wvChoice small{color:#466170;white-space:nowrap}
+.wvCalls{gap:6px}
+#diamondRoom .wvCalls button{display:grid;gap:7px;align-content:start;border-top:4px solid #377399;box-shadow:0 2px 0 #26405c30;padding:.78em .25em}
+#diamondRoom .wvCalls button:nth-child(2){border-top-color:#c64147}
+#diamondRoom .wvCalls button:nth-child(3){border-top-color:#188960}
+.wvCalls b{font-size:1.16em}
+.wvCalls small{font-size:.93em;color:#395466;line-height:1.42}
+.wvTags{justify-content:space-around;padding:9px 5px;background:#e5efec;border-radius:7px}
+.wvTags span{display:grid;align-content:start;gap:3px;flex:1;text-align:center;border-right:1px solid #103a492d}
+.wvTags span:last-child{border-right:0}
+.wvTags small,.wvBars small{color:#4b6375;font-size:.81em}
+.wvTags b{font-size:1.18em}
+.wvBars{display:grid;grid-template-columns:1fr 1fr;gap:12px 18px;padding-bottom:3px}
+.wvBars>div{position:relative;display:flex;align-items:center;gap:6px;min-width:0;padding-bottom:5px}
+.wvBars i{position:absolute;left:0;right:0;bottom:0;height:4px;background:#d6dfda}
+.wvBars i::after{content:'';display:block;height:100%;background:var(--teal);width:var(--rate)}
+.wvBars small{flex:1}.wvBars em{font-size:.86em;color:#a94b07;font-style:normal}
+.wvRoll{display:grid;grid-template-columns:repeat(6,1fr);gap:3px}
+.wvRoll>div{display:grid;text-align:center;gap:4px;padding:7px 0;background:#123555;color:#f7f1d9;border-radius:6px}
+#waveShell:not(.wvCalm) .wvRoll>div{animation:wvLight .35s both}
+@keyframes wvLight{0%{transform:translateY(-8px);opacity:0}100%{transform:none;opacity:1}}
+.wvRoll small{font-size:clamp(10px,1vw,14px)}
+.wvRoll b{font:900 1.52em Georgia}
+.wvRoll>div.wvRollTop{color:#ffffea;background:#b23b35}
+.wvRoll>div.wvRollBig{color:#ffdc52;border-bottom:2px solid #ffdc52}
+.wvRoster{display:grid;gap:5px}
+#diamondRoom .wvRoster button{display:grid;grid-template-columns:3em 3em 1fr;align-items:center;text-align:left;padding:.47em .67em}
+.wvRoster small{color:#47606b}.wvRoster span{text-align:right;font-size:.86em}
+.wvLines{border-spacing:0;width:100%;text-align:center;font-variant-numeric:tabular-nums}
+.wvLines :is(th,td){color:var(--ink);font-size:.94em;line-height:1.5;padding:4px 2px;border-bottom:1px solid #b9d3d2;background:#ecf2ea}
+.wvLines thead th{color:#f8f1df;background:var(--navy)}
+.wvPair,.wvLine{display:grid;grid-template-columns:1fr 1.13fr 1fr 1.51fr;align-items:center}
+.wvPair small{text-align:right}
+.wvLine{display:flex;flex-wrap:wrap}
+.wvOurs{color:#0a6277;text-decoration:underline;text-underline-offset:2px}
+#diamondRoom #waveSeek{min-height:39px;cursor:ew-resize;accent-color:var(--teal);width:100%}
+#waveSetup{max-height:88dvh;overflow:auto;padding:19px}
+#waveControls{display:grid;gap:11px;margin:12px 0}
+#waveControls .wvSetting{align-items:center;justify-content:space-between}
+#waveControls select{max-width:56%}
+@media(max-width:1480px),(max-height:888px){#diamondRoom{border-radius:0}}
+@media(max-width:870px) and (orientation:portrait), (max-width:560px) and (min-height:460px){
+  #waveGrid{grid-template-columns:1fr;grid-template-rows:clamp(146px,36dvh,380px) minmax(0,1fr)}
+  #waveBar{padding:6px 9px;gap:6px}
+  #waveBar button{min-height:34px;padding:5px 8px}
+  #waveBug,#waveScore{top:8px;font-size:12px;padding:4px 6px}
+  #waveScore{left:8px;gap:6px}
+  #waveBug{right:8px}
+  #waveCaption{bottom:8px;font-size:13px;line-height:1.36;padding:5px 9px}
+  #waveScroll{padding:14px 15px}
+  #waveHeadline{gap:5px;padding-bottom:10px;margin-bottom:10px}
+  #waveContent{gap:10px}
+  #waveTitle{font-size:24px}
+  #waveFoot{padding:10px}
+  #diamondRoom{font-size:15px}
+}
+@media(max-width:880px) and (orientation:landscape),(max-height:565px) and (orientation:landscape){
+  #waveGrid{grid-template-columns:minmax(0,1fr) 43%;grid-template-rows:minmax(0,1fr)}
+  #waveBar{padding:3px 8px;gap:6px}
+  #waveBar button{font-size:12px;min-height:33px;padding:4px 9px}
+  #waveScroll{padding:9px 10px}
+  #waveContent{gap:7px}
+  #waveHeadline{padding-bottom:7px;margin-bottom:7px;gap:3px}
+  #waveTitle{font-size:18px}
+  #waveScore,#waveBug{font-size:11px;top:6px;padding:3px 5px}
+  #waveScore{left:6px;gap:6px}#waveBug{right:6px}
+  #waveCaption{bottom:6px;font-size:12px;padding:5px 7px}
+  #diamondRoom{font-size:13px}
+  #waveFoot{padding:7px;gap:4px}
+  #waveFoot button{font-size:12px;padding:6px 3px;min-height:38px}
+  .wvCalls small{display:none}
+  .wvCalls,.wvRow{gap:4px}
+  #diamondRoom .wvCalls button{align-content:center;border-top-width:3px;padding:6px 2px;font-size:11px;min-height:38px}
+  .wvRoll small{font-size:9px}
+  #diamondRoom .wvChoice{gap:3px;flex-wrap:wrap;justify-content:start}
+  .wvRoster span{font-size:11px}
+}
+@media(max-width:365px),(max-height:660px) and (orientation:portrait){
+  #diamondRoom{font-size:13px}
+  #waveGrid{grid-template-rows:31dvh minmax(0,1fr)}
+  #waveBar{gap:5px;padding-inline:6px}
+  #waveBar b{font-size:14px;letter-spacing:0}
+  #waveBar button{font-size:12px;padding:4px 7px}
+  #waveTitle{font-size:20px}
+  #waveScroll{padding:10px 11px}
+  #waveHeadline{padding-bottom:6px;margin-bottom:7px}
+  #waveCaption{font-size:12px;bottom:6px}
+  #waveContent{gap:7px}
+  #waveFoot{gap:5px;padding:8px}
+  #waveFoot button{font-size:12px;padding:6px 3px}
+  #diamondRoom .wvCalls button{padding:6px 2px}
+  #waveShell[data-screen=play] #waveIntro{font-size:12px}
+  .wvRoll small{font-size:9px}
+}
+@media(prefers-reduced-motion:reduce){#diamondRoom *{animation:none!important;transition:none!important}}

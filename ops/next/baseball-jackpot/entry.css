@@ -1,0 +1,32 @@
+#pennant{display:flex;align-items:center;justify-content:center;gap:10px;color:#ecfbff;background:linear-gradient(#14749b,#07547c);border:2px solid #6dd8ea;min-height:54px;line-height:1.24;padding:5px 10px}
+#pennant svg{width:40px;height:40px}
+#pennant span{display:grid;justify-items:start;font-size:19px}
+#pennant small{font-size:12px;color:#e4f6ff;letter-spacing:.03em}
+#intro .playpanel{gap:clamp(9px,1.76vh,18px)}
+#intro .playpanel h2{text-wrap:balance}
+#careerDisplay{height:auto;max-height:43dvh;aspect-ratio:960/578;object-fit:contain}
+#body:has(#careerDisplay) select,#body #careerScrub{min-height:40px;font:inherit;width:100%}
+#body #careerRewind{color:#d0f8ff}
+#body:has(#careerDisplay) .wvRow{flex-wrap:wrap}
+#body:has(#careerDisplay) .wvRow select{width:auto}
+@media(max-width:730px) and (max-height:720px){
+  #intro .playpanel{padding:9px 12px;gap:7px}
+  #intro .playpanel h2{font-size:17px}
+  #intro .playpanel p{font-size:12px;line-height:1.4}
+  #intro .playpanel:has(#resume:not([hidden])) p{display:none}
+  #intro #pennant{min-height:47px;gap:5px;padding:3px}
+  #pennant svg{width:33px;height:33px}
+  #pennant span{font-size:16px}
+}
+@media(min-width:515px) and (max-height:450px){
+  #intro .playpanel{gap:5px;padding:8px 9px}
+  #intro .playpanel:has(#resume:not([hidden])) h2{display:none}
+  #intro .playpanel h2{font-size:14px}
+  #intro .playpanel p,#intro .playpanel small:not(#pennantLabel){display:none}
+  #intro .playpanel button{min-height:36px}
+  #intro #pennant{min-height:39px;padding:3px}
+  #pennant span{display:block;font-size:15px}
+  #pennant svg{width:27px;height:27px}
+  #pennant small{display:inline-block;font-size:10px;margin-left:7px}
+}
+.wvRow{display:flex;align-items:stretch;gap:7px;min-width:0}

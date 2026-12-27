@@ -1,0 +1,41 @@
+    <dialog id="diamondRoom" aria-labelledby="waveTitle">
+      <div id="waveShell">
+        <nav id="waveBar">
+          <b>青波カップ</b>
+          <span id="waveTopic"></span>
+          <button id="waveAudio">音あり</button>
+          <button id="waveGear">設定</button>
+          <button id="waveClose">閉じる</button>
+        </nav>
+        <div id="waveGrid">
+          <div id="waveScene">
+            <div id="waveView"></div>
+            <div id="waveScore"></div>
+            <div id="waveBug"></div>
+            <p id="waveCaption" role="status"></p>
+            <div id="waveTiming" hidden>
+              <span>早い</span>
+              <div><i></i><b></b></div>
+              <span>遅い</span>
+            </div>
+          </div>
+          <div id="wavePanel">
+            <div id="waveScroll" data-scroll>
+              <div id="waveHeadline">
+                <small id="waveLead"></small>
+                <h2 id="waveTitle" tabindex="-1"></h2>
+                <p id="waveIntro"></p>
+              </div>
+              <div id="waveContent"></div>
+            </div>
+            <div id="waveNotice" hidden role="status"></div>
+            <div id="waveFoot"></div>
+          </div>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="waveSetup" aria-labelledby="wavePause">
+      <h2 id="wavePause">一時停止</h2>
+      <div id="waveControls"></div>
+      <button id="waveResume" class="wvPrimary">試合に戻る</button>
+    </dialog>
