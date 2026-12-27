@@ -1,6 +1,7 @@
 import { T, clamp, vec, pigment } from './engine.js?v=kyudo20261227';
 import { hairstyles } from './heads.js?v=kyudo20261227';
 import { tailor } from './garb.js?v=kyudo20261227';
+import { FEATHERS, THREADS } from './flight.js?v=kyudo20261227';
 import { supportingGear } from './gear.js?v=kyudo20261227';
 
 import { dyedGlove } from './hands.js?v=kyudo20261227';
@@ -57,7 +58,7 @@ function company(scene, geometry, capacity) {
         const [style, color]=id.split('-');
         geometry[id]=dyedGlove(geometry[style],color);
       }
-      const m = new T.InstancedMesh(geometry[id], finish(id, capacity === 1), capacity * 2);
+      const m = new T.InstancedMesh(geometry[id], finish(id, capacity === 1), capacity * (id==='wrapping'?4:2));
       m.name = 'uniform-' + id;
       // Allocate the morph array at capacity, before compaction of the cast.
       const count = geometry[id].morphAttributes.position?.length;
@@ -155,6 +156,10 @@ function actor(bind, human = false) {
   const quiver=Array.from({length:4},(_,i)=>{
     const node=human?new T.Object3D():bind(i%2?'otoya':'shaft',g);
     node.userData.kind=i%2?'otoya':'haya';
+    if(!human){
+      node.vanes=bind('vane-'+node.userData.kind,node);
+      node.wrap=bind('wrapping',node);
+    }
     node.visible=false;
     return node;
   });
@@ -206,7 +211,7 @@ export function dress(actor, person, uniform) {
   actor.person = person;
   const f=formFor(person);
   const u = uniform(person.college),
-    key = [person.college, u.top, u.hakama, u.inner, u.patch, u.band, u.skin, person.gender, person.height, person.build, person.model,person.bowSize,person.bowString,person.arrow,person.hair, person.hairColor, person.face,f.glove,f.color,f.stature,f.build].join('/');
+    key = [person.college, u.top, u.hakama, u.inner, u.patch, u.band, u.skin, person.gender, person.height, person.build, person.model,person.bowSize,person.bowString,person.arrow,person.feather,person.thread,person.hair, person.hairColor, person.face,f.glove,f.color,f.stature,f.build].join('/');
   if (actor.uniformKey === key) return;
   actor.uniformKey = key;
   actor.right.userData.change((f.glove===4?'drawHand4':'drawHand')+(f.color==='brown'?'':'-'+f.color));
@@ -228,7 +233,11 @@ export function dress(actor, person, uniform) {
     const bow=visualBow(person),string=Object.hasOwn(STRINGS,person.bowString)?person.bowString:'kise';
     actor.yumi.userData.change('yumi-'+(bow.beamId||bow.id)+(string==='kise'?'':'-'+string));
     const material=['bamboo','carbon'].includes(person.arrow)?'-'+person.arrow:'';
-    for(const node of actor.quiver)node.userData.change((node.userData.kind==='haya'?'shaft':'otoya')+material);
+    for(const node of actor.quiver){
+      node.userData.change((node.userData.kind==='haya'?'shaft':'otoya')+material);
+      node.vanes.userData.tint.set(FEATHERS[person.feather]?.color||FEATHERS.white.color);
+      node.wrap.userData.tint.set(THREADS[person.thread]?.color||THREADS.red.color);
+    }
   }
   for (const part of [actor.top, ...actor.sleeves]) part.userData.tint.set(u.top);
   for (const part of [actor.inner, ...actor.cuffs]) part.userData.tint.set(u.inner);
@@ -277,7 +286,7 @@ export function poseOther(a, t, state) {
 export function buildArchers(scene, soft, lanes = 6, fields = 4) {
   const geometry = lanes*fields || soft ? tailor(false) : {};
   const actorGroup = company(scene, soft ? geometry : tailor(true), 1);
-  if(lanes*fields) Object.defineProperties(geometry, Object.getOwnPropertyDescriptors(supportingGear(soft)));
+  if(lanes*fields) Object.defineProperties(geometry, Object.getOwnPropertyDescriptors(supportingGear(soft,true)));
   const ensemble = company(scene, geometry, lanes * fields);
   const human = actor(actorGroup.bind, true);
   const lineup = Array.from({ length: lanes * fields }, (_, n) =>

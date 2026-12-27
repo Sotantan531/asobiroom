@@ -260,3 +260,32 @@ body[data-venue="enteki"] #hud .shot-records i{font-size:12px}
   #skipLanding{margin-top:4px}
   #skipLanding kbd{display:none}
 }
+/* The archer's identity and the countdown belong to the inspected shot.
+   The next ticket may already be in a different field. */
+#landingView{overflow:hidden}
+#landingView [role=status]{min-width:0}
+#landingView .landing-archer{color:#f2e2ba;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:600}
+#landingView .landing-time{position:absolute;bottom:0;left:0;right:0;height:3px;transform-origin:left;background:#e9c47c}
+#stage #hud .stage-name.urgent{background:#8a3326;border-color:#f6c39e;color:white;font-weight:bold}
+#stage #hud .shot-records{min-width:0}
+#stage #hud .shot-records small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#stage #hud .shot-records i{flex:none}
+#windRows section b{overflow-wrap:anywhere}
+#windRows section div span{min-width:0}
+@container (aspect-ratio < 1/1) {
+  #landingView{grid-template-columns:auto minmax(0,1fr)}
+  #landingView:has(canvas[hidden]){grid-template-columns:minmax(0,1fr)}
+  #landingView .landing-archer{max-width:46cqw}
+}
+@container (height < 330px) and (aspect-ratio >= 1/1) {
+  #landingView{font-size:10px;line-height:1.35}
+  #landingView canvas{width:min(21cqh,66px)}
+}
+
+@container (height < 490px) and (aspect-ratio >= 91/100) {
+  #stage.short-start[data-phase=breathe] .impact-history{max-height:calc(100% - 166px - 14cqh);overflow:auto}
+  #stage[data-phase=breathe]:not(.short-start) .impact-history{max-height:calc(100% - 226px);overflow:auto}
+}
+@container (width < 370px) {
+  #stage #hud .phase-name small{display:none}
+}

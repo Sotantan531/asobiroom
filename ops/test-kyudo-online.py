@@ -4,6 +4,7 @@ Uses the shipped HTML and modules unchanged. Blocks public HTTP requests.
 Optional KYUDO_SHOTS directory captures the client views for visual review.
 """
 import argparse
+import json
 import time
 import os
 from pathlib import Path
@@ -328,6 +329,7 @@ def individual(a, b, far):
             with p.expect_download() as info:
                 p.click('[data-op=download]')
             assert info.value.suggested_filename.endswith('.json')
+            assert json.loads(info.value.path().read_text())['history'] == p.evaluate("matchState.history")
             p.click('[data-op=replay]')
             p.wait_for_selector('#shotStudio')
             p.wait_for_timeout(380)
@@ -384,8 +386,32 @@ def team(a, b, far):
     active, other = (a, b) if turn["seat"] == 0 else (b, a)
     assert [t["seat"] for t in first["turns"]] == [0,1]
     assert first["turns"][0]["at"] == first["turns"][1]["at"]
+    if not args.gl:
+        # Synthesize the follow-up press on the first usable frame. Waiting
+        # for another round trip to Playwright exceeds the double-tap window
+        # on slow renderers. The initial press is a real browser click.
+        active.evaluate("""() => {
+            const skip=document.querySelector('[data-hud=skip]');
+            const hold=document.querySelector('[data-hud=hold]');
+            skip.addEventListener('click', e=>{
+                const observer=new MutationObserver(()=>{
+                    if(hold.hidden || hold.getAttribute('aria-disabled')!=='false')return;
+                    observer.disconnect();
+                    const opts={clientX:e.clientX,clientY:e.clientY,pointerId:9,isPrimary:true,bubbles:true};
+                    for(const type of ['pointerdown','pointerup'])hold.dispatchEvent(new PointerEvent(type,opts));
+                    window.testDoubleTap=true;
+                });
+                observer.observe(hold,{attributes:true});
+            },{once:true});
+        }""")
     active.click("[data-hud=skip]")
     active.wait_for_selector("[data-hud=hold][aria-disabled=false]")
+    if not args.gl:
+        assert active.evaluate("window.testDoubleTap")
+        active.wait_for_timeout(350)
+        for p in (a,b):
+            assert p.evaluate("matchState.round.cursor === 0 && matchState.turn.began == null")
+        print("PASS double tap on preparation skip did not consume an arrow",flush=True)
     active.keyboard.down("Space")
     wait_for_state(other, "matchState.turn.began != null")
     for i, p in enumerate((a, b)):
@@ -453,6 +479,11 @@ def team(a, b, far):
     other.click("[data-page=confirm] [data-op=leave]")
     active.wait_for_selector("[data-op=home]")
     assert active.inner_text("#kn-title") == "勝利"
+    with active.expect_download() as info:
+        active.click('[data-op=download]')
+    data = json.loads(info.value.path().read_text())
+    assert data['reason']=='leave' and data['history']==[previous]
+    assert 'ticket' not in data and 'members' not in data
     active.click("[data-op=home]")
 
 
@@ -461,6 +492,21 @@ def group_match(pc, mobile):
         (pc, 0, (960,640)), (mobile,1,(390,844)), (pc,0,(812,375)), (mobile,1,(375,667)))]
     a,b,c,d = pages
     try:
+        # One state packet can include two nearly simultaneous releases.
+        # Exercise the spectator clock independently of network jitter.
+        assert d.evaluate("""async () => {
+            const {playback}=await import('/kyudo-range/online-playback.js?v=kyudo20261227');
+            const buffer=playback();
+            const first={at:3100,turn:{id:1,seat:0}}, second={at:3150,turn:{id:2,seat:1}};
+            buffer.push({now:1000});
+            buffer.push({now:3200,last:first,lasts:[first,second]});
+            buffer.sample({},5000);
+            buffer.action('pause',null,5000);
+            return ['prev','prev','next','prev'].map(op=>{
+                buffer.action(op,null,5000);
+                return buffer.sample({},5000).now;
+            });
+        }""") == [2850,2800,2850,2800]
         options(a,battle="team",lanes=2,arrows=1,tieRule="draw")
         a.locator('[data-page=setup] details').first.locator('summary').click()
         options(a,spectators="true",timer="none",autoPrep="true")
@@ -504,8 +550,17 @@ def group_match(pc, mobile):
         d.wait_for_selector("[data-hud=live]:disabled")
         assert d.input_value("[data-hud=pace]") == "1"
         wait_for_state(d, "document.querySelector('[data-hud=count]').textContent.includes('1射')")
+        d.click('[data-hud=pause]')
         d.click('[data-hud=prev]')
+        wait_for_state(d, "document.querySelector('[data-hud=count]').textContent.includes('0射')")
+        capture(d,"before-release")
         d.click('[data-hud=live]')
+        wait_for_state(d, "document.querySelector('[data-hud=count]').textContent.split('1射').length===3")
+        d.select_option('[data-hud=field]', '0')
+        d.select_option('[data-hud=camera]', 'target')
+        d.wait_for_timeout(260)
+        capture(d,"target-after-rewind")
+        d.select_option('[data-hud=field]', '')
         d.click('[data-hud=score]')
         assert '1射' in d.inner_text('[data-part=lines]')
         capture(d,"book")

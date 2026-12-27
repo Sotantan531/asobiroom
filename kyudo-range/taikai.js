@@ -1,6 +1,8 @@
 // A local fixture. No rendering, wall clock, random number or UI dependencies.
 // A field owns at most one in-flight arrow. Only impact consumes its ticket.
 import { compareEnkin, offMat, groundMeasurements } from './sen.js?v=kyudo20261227';
+import { MAX_LANES } from './competition.js?v=kyudo20261227';
+import { presets as forms } from './shooting-profile.js?v=kyudo20261227';
 import { entekiPoints } from './enteki.js?v=kyudo20261227';
 
 export const speeds = [.25,.5,1,1.5,2,4,8,16];
@@ -29,6 +31,41 @@ export const paces = {
   自分の射のみ:['entry','feet','body','nock','cpuPrep','cpu','switch','impact','lower'],
   結果重視:Object.keys(skips),
 };
+// Saved rules are a preference, not a running match. Normalize only known
+// options when copying a file. Never write a repaired file over its source.
+export function restoreRules(saved={}) {
+  const r=structuredClone(defaults);
+  const clampInt=(v,lo,hi,fallback)=>Number.isFinite(v)?Math.min(hi,Math.max(lo,Math.round(v))):fallback;
+  const label=(v,d='')=>typeof v==='string'?v.slice(0,18):d;
+  for(const [k,values] of Object.entries({
+    play:['one','all','both','watch','edit'],target:['standard','star','enteki','entekiKasumi'],
+    order:['independent','alternate','free'],first:[0,1,2,3],teamTie:['pairSingle','pair','single','draw'],
+    soloTie:['line','izume','both'],onLimit:['draw','hits'],time:['none','person','archer','field'],
+    scoreTie:['rings','direct','hits'],pace:Object.keys(paces),
+  }))if(values.includes(saved[k]))r[k]=saved[k];
+  for(const [k,v] of Object.entries(defaults))if(typeof v==='boolean' && typeof saved[k]==='boolean')r[k]=saved[k];
+  for(const [k,[lo,hi]] of Object.entries({lanes:[1,MAX_LANES],arrows:[1,40],change:[0,20],toLine:[1,20],
+    limit:[0,30],seconds:[5,3600]}))r[k]=clampInt(saved[k],lo,hi,r[k]);
+  if(r.target.startsWith('enteki') && r.lanes!==1)r.lanes=3;
+  r.lane=clampInt(saved.lane,0,r.lanes-1,0);
+  r.seed=label(saved.seed);
+  r.skip=Array.isArray(saved.skip)?Object.keys(skips).filter(k=>saved.skip.includes(k)):[...paces[r.pace]];
+  for(const side of [0,1]){
+    r.names[side]=label(saved.names?.[side],r.names[side]);
+    const tempo=saved.tempo?.[side];
+    if([0,.85,1,1.08,1.16].includes(tempo))r.tempo[side]=tempo;
+    const slots=saved.sides?.[side];
+    if(!Array.isArray(slots))continue;
+    r.sides[side]=slots.slice(0,MAX_LANES).map(slot=>({
+      name:label(slot?.name),member:clampInt(slot?.member,-1,MAX_LANES-1,-1),
+      rate:clampInt(slot?.rate,0,97,0),favorite:slot?.favorite===true,
+      form:typeof slot?.form==='string' && Object.hasOwn(forms,slot.form)?slot.form:'auto',
+      human:typeof slot?.human==='boolean'?slot.human:undefined,
+    }));
+  }
+  return r;
+}
+
 export function fixture(rules, teams, id, started=0) {
   const {lanes,arrows,teamTie,soloTie,time,seconds}=rules;
   const alternate=lanes===1 || rules.order==='alternate' || teams.every(t=>t.members.some(m=>m.human));
@@ -128,14 +165,14 @@ export function important(round,{side,lane,row,person}) {
     (last && a.hits===a.shots) || (remain<=n && Math.abs(margin)<=max && b.shots>=a.shots));
 }
 
-export function splitStats(history) {
+export function splitStats(history,goal=4) {
   let hits=0,run=0,longest=0,kai=0,focus=0,aimed=0,focused=0;
   const stands=[],parts=[0,0,0],axis=[0,0];
   for(const s of history) {
     const h=Number(s.hit),i=Math.floor(s.row/4);
     hits+=h;
     stands[i]=(stands[i]||0)+h;
-    parts[s.row%4===0?0:s.row%4===3?2:1]+=h;
+    parts[s.row%4===0?0:s.row%4===3 || s.row===goal-1?2:1]+=h;
     if(s.hit)longest=Math.max(longest,++run);else run=0;
     if(Number.isFinite(s.kai)){kai+=s.kai;aimed++}
     if(Number.isFinite(s.focus)){focus+=s.focus;focused++}

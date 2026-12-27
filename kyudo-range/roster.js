@@ -1,5 +1,5 @@
 import { STRINGS, stringFor } from './bows.js?v=kyudo20261227';
-import { MODELS, bowFor, kgFor, equipmentStats } from './flight.js?v=kyudo20261227';
+import { MODELS, ARROWS, FEATHERS, THREADS, bowFor, kgFor, equipmentStats } from './flight.js?v=kyudo20261227';
 import { MAX_LANES, POSITIONS_BY_SIZE } from './competition.js?v=kyudo20261227';
 import { randomStream } from './athletes.js?v=kyudo20261227';
 
@@ -22,6 +22,10 @@ export function restoreRoster(cfg, saved = {}) {
     const slotId = ids.has(p.slotId)?p.slotId:ids.values().next().value;
     ids.delete(slotId);
     return {
+      ...(Object.hasOwn(ARROWS,p.arrow) ? {
+        arrow:p.arrow,feather:Object.hasOwn(FEATHERS,p.feather)?p.feather:'white',
+        thread:Object.hasOwn(THREADS,p.thread)?p.thread:'red',
+      }:{}),
       slotId, shooting:normalizeForm(p.shooting), name: text(p.name), gender:p.gender === 'female' ? 'female':'male',
       hair:Object.hasOwn(hair,p.hair) ? p.hair : 'auto',
       style:Object.hasOwn(styles,p.style) ? p.style:'shomen',
@@ -47,7 +51,7 @@ export function member(cfg, index, profile, online = false) {
   const f = formFor(p);
   const gender = online || cfg.division === 'separate' ? p.gender : cfg.division;
   const initial = p.name || (p.slotId ? '部員' + (p.slotId+1) : profile);
-  return { ...p, initial, gender, hair:p.hair === 'auto' ? (gender==='female'?'bun':'short') : p.hair,
+  return { arrow:cfg.arrow, feather:cfg.feather, thread:cfg.thread, ...p, initial, gender, hair:p.hair === 'auto' ? (gender==='female'?'bun':'short') : p.hair,
     height:1.68+.14*f.stature, face:p.slotId%4, build:1+.1*f.build, hairColor:palette[p.slotId], weight:p.kg,
     name:online ? initial : cfg.college+'大学 '+initial+'選手', college:cfg.college, human:true, rosterIndex:index };
 }
@@ -124,7 +128,7 @@ export function editRoster(cfg, profile, onChange, uniformFor) {
     const list = el('bowList');
     list.replaceChildren();
     for (const [id,bow] of Object.entries(MODELS)) {
-      const stats=equipmentStats({...cfg,model:id,kg:p.kg});
+      const stats=equipmentStats({...cfg,...p,model:id});
       const b=document.createElement('button');
       b.type='button';
       b.setAttribute('aria-pressed',String(id===p.model));

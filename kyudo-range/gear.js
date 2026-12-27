@@ -1,5 +1,5 @@
 import { T, Batch, TAU, pigment, vec, sequence } from './engine.js?v=kyudo20261227';
-import { THREADS, FEATHERS } from './flight.js?v=kyudo20261227';
+import { ARROWS, THREADS, FEATHERS } from './flight.js?v=kyudo20261227';
 import { makeBow, otherBow } from './stave.js?v=kyudo20261227';
 import { MODELS, STRINGS, visualBow } from './bows.js?v=kyudo20261227';
 
@@ -192,65 +192,93 @@ export function buildGear(scene, soft) {
     m.instanceMatrix.setUsage(T.DynamicDrawUsage);
     batches.push(m);
     scene.add(m);
-    return mat;
+    return m;
   }
   const steel = new Batch(),
     thread = new Batch();
   fittings(steel, false);
   bindings(thread, 0xffffff, 8);
-  const shaftMat = batch(
-    shaftTube(soft?8:14),
-    new T.MeshStandardMaterial({ roughness: 0.5,vertexColors:true }),
-  );
-  const haya = vanes();
-  const featherMat = batch(haya, new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 0.87 }), false);
-  batch(mirror(haya), featherMat, true);
-  const threadMat = batch(thread.geometry(), new T.MeshStandardMaterial({ roughness: 0.73 }));
-  batch(steel.geometry(), new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.44, roughness: 0.39 }));
-  let feather, stock;
+  // The material belongs to the shaft, not to the active camera or the
+  // current shooter. Reuse at most 3 shafts + 6 mirrored pairs of vanes,
+  // independent of the roster size or how often the players change.
+  const shafts = new Map(), plumage = new Map(), finishes = new Map();
+  const threads = Object.fromEntries(Object.entries(THREADS).map(([k,v])=>[k,new T.Color(v.color)]));
+  const haya = vanes(), otoya = mirror(haya);
+  function shaft(stock) {
+    if (!shafts.has(stock)) {
+      const mat = new T.MeshStandardMaterial({
+        vertexColors: true, color: stock==='carbon' ? '#30343a' : stock==='bamboo' ? '#c9955a' : '#bcc6d4',
+        roughness: stock==='dural' ? .26 : stock==='carbon' ? .37 : .62,
+        metalness: stock==='dural' ? .4 : 0,
+      });
+      shafts.set(stock, batch(shaftTube(soft?8:14, stock), mat));
+    }
+    return shafts.get(stock);
+  }
+  function vanesFor(key) {
+    if (!plumage.has(key)) {
+      const mat = new T.MeshStandardMaterial({ side:T.DoubleSide, roughness:.87 });
+      plumage.set(key, [batch(haya,mat,false),batch(otoya,mat,true)]);
+    }
+    return plumage.get(key);
+  }
+  const plain = {shaft:shaft('dural'), vanes:vanesFor('white'), thread:threads.red};
+  const wraps = batch(thread.geometry(), new T.MeshStandardMaterial({roughness:.73}));
+  const hardware = batch(steel.geometry(), new T.MeshStandardMaterial({vertexColors:true,metalness:.44,roughness:.39}));
+  let current = plain;
+  function finishFor(c) {
+    const stock = Object.hasOwn(ARROWS,c.arrow) ? c.arrow : 'dural';
+    const feather = Object.hasOwn(FEATHERS,c.feather) ? c.feather : 'white';
+    const thread = Object.hasOwn(threads,c.thread) ? c.thread : 'red';
+    const id = stock + '/' + feather + '/' + thread;
+    let finish = finishes.get(id);
+    if (!finish) {
+      const body = shaft(stock), pair = vanesFor(feather);
+      if (!body.material.map) {
+        body.material.map = shaftFinish(stock);
+        body.material.needsUpdate = true;
+      }
+      if (!pair[0].material.map) {
+        pair[0].material.map = feathers(feather);
+        pair[0].material.needsUpdate = true;
+      }
+      finish = {shaft:body,vanes:pair,thread:threads[thread]};
+      finishes.set(id,finish);
+    }
+    return finish;
+  }
   function set(c) {
     yumi.set(c);
-    if(stock!==c.arrow){
-      stock=c.arrow;
-      const mesh=batches[0];
-      mesh.geometry.dispose();
-      mesh.geometry=shaftTube(soft?8:14,stock);
-      shaftMat.map?.dispose();
-      shaftMat.map=shaftFinish(stock);
-      shaftMat.roughness=stock==='dural'?.26:stock==='carbon'?.37:.62;
-      shaftMat.needsUpdate=true;
-    }
-    shaftMat.color.set(c.arrow === 'carbon' ? '#30343a' : c.arrow === 'bamboo' ? '#c9955a' : '#bcc6d4');
-    shaftMat.metalness = c.arrow === 'dural' ? 0.4 : 0;
-    threadMat.color.set((THREADS[c.thread] || THREADS.red).color);
-    const key = Object.hasOwn(FEATHERS, c.feather) ? c.feather : 'white';
-    if (key === feather) return;
-    feather = key;
-    const old = featherMat.map;
-    featherMat.map = feathers(feather);
-    if (!old) featherMat.needsUpdate = true;
-    old?.dispose();
+    current = finishFor(c);
   }
-  // Only the vanes split by hand. All other parts share one batch each.
+  // Bind when a pool slot is issued, including releases between two frames.
+  // A preview, spare or reserve arrow defaults to the current equipment.
+  function equip(a,c) {
+    a.finish = c ? finishFor(c) : current;
+  }
   function sync() {
     for (const b of batches) b.count = 0;
-    for (const a of all)
-      if (a.visible && (!reserves.includes(a)||a.owner?.visible)) {
-        a.updateMatrix();
-        for (const b of batches) {
-          const hand = b.userData.otoya;
-          if (hand === undefined || hand === a.otoya) b.setMatrixAt(b.count++, a.matrix);
-        }
-      }
+    for (const a of all) {
+      if (!a.visible || (reserves.includes(a) && !a.owner?.visible)) continue;
+      a.updateMatrix();
+      const f = a.finish || current;
+      const vane = f.vanes[Number(a.otoya)];
+      vane.setMatrixAt(vane.count++, a.matrix);
+      f.shaft.setMatrixAt(f.shaft.count++, a.matrix);
+      wraps.setColorAt(wraps.count, f.thread);
+      wraps.setMatrixAt(wraps.count++, a.matrix);
+      hardware.setMatrixAt(hardware.count++, a.matrix);
+    }
+    if (wraps.count) wraps.instanceColor.needsUpdate = true;
     for (const b of batches) {
       b.visible = b.count > 0;
-      b.instanceMatrix.needsUpdate = b.visible;
+      if (b.visible) b.instanceMatrix.needsUpdate = true;
     }
   }
-  return { ...yumi, arrowPool, npcPool, replayArrow, spareArrow, reserves, set, sync };
+  return { ...yumi, arrowPool, npcPool, replayArrow, spareArrow, reserves, set, equip, sync };
 }
 
-export function supportingGear(soft = true) {
+export function supportingGear(soft = true, split = false) {
   // A scene allocates only combinations actually used by the roster.
   const meshes={};
   function lazy(id,build){
@@ -263,14 +291,27 @@ export function supportingGear(soft = true) {
       lazy('yumi-'+(m.beamId||m.id)+(key==='kise'?'':'-'+key),()=>otherBow(m,soft,string));
     }
   }
+  if(split){
+    // Colour the carried vanes and thread independently without cloning
+    // whole shaft geometries for every possible outfit.
+    lazy('vane-haya',()=>vanes(true));
+    lazy('vane-otoya',()=>mirror(meshes['vane-haya']));
+    lazy('wrapping',()=>{
+      const b = new Batch();
+      bindings(b,0xffffff,6);
+      return b.geometry();
+    });
+  }
   for(const [stock,color] of Object.entries({dural:0x999693,carbon:0x323642,bamboo:0xc9955a})){
     const suffix=stock==='dural'?'':'-'+stock;
     lazy('shaft'+suffix,()=>{
       const arrow = new Batch();
       arrow.add(shaftTube(6,stock),color);
       fittings(arrow,true);
-      arrow.add(vanes(true),0xf5ebce);
-      bindings(arrow,0xc9422b,6);
+      if(!split){
+        arrow.add(vanes(true),0xf5ebce);
+        bindings(arrow,0xc9422b,6);
+      }
       return arrow.geometry();
     });
     lazy('otoya'+suffix,()=>mirror(meshes['shaft'+suffix]));

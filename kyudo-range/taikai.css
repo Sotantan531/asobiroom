@@ -40,12 +40,35 @@
 .scatter{display:flex;gap:10px;align-items:center;font-size:13px}
 .scatter canvas{width:98px;height:98px}
 #reviewTools{display:flex;gap:8px;flex-wrap:wrap;margin-block:10px}
-#tape{inset:auto max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:#0c252af0;color:#fff9e9;border-radius:8px;padding:10px;display:grid;gap:6px}
-#tape output{font-size:13px}
-#tape input{width:100%;accent-color:#deb974}
-#tape div{display:flex;overflow:auto;gap:4px;scrollbar-width:thin}
-#tape :is(select,button){white-space:nowrap;width:auto;flex:none}
-#tapeClose{position:sticky;right:0}
+#tape{inset:auto max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:#0c252af0;color:#fff9e9;border-radius:8px;padding:10px;display:grid;gap:4px;grid-template-columns:minmax(0,1fr) auto;font-variant-numeric:tabular-nums}
+#tape output,#tapeStatus{font-size:13px;line-height:1.4;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tape output{color:#fffbec}
+#tapeStatus{color:#ffdb94}
+#tapeSpot{position:absolute;z-index:6;pointer-events:none;width:19px;height:19px;transform:translate(-50%,-50%);border-radius:50%;border:2px solid #fff7d1;box-shadow:0 0 0 1.5px #812813,inset 0 0 0 1.5px #812813}
+#tape input,#tape div{grid-column:1/-1;min-width:0}
+#tape input{width:100%;margin:0;height:24px;accent-color:#deb974}
+#tape div{display:flex;overflow:auto;gap:4px;scrollbar-width:thin;margin-right:56px;overscroll-behavior:contain}
+#tape :is(select,button){white-space:nowrap;width:auto;flex:none;color:#123435;background:#fffbec;border:1px solid transparent}
+#tape #tapeImpact{background:#f7d392}
+#tape #tapeClose{position:absolute;right:10px;bottom:10px;height:42px;background:#1c4746;color:white;border-color:#85b1aa}
+#tape :is(select,button):hover{border-color:#d49230}
+@media(max-width:900px){
+ #tape{grid-template-columns:minmax(0,1fr)}
+ #tape output,#tapeStatus{font-size:12px}
+ #tapeStatus{min-height:1.4em}
+ #tape :is(button,select){padding-inline:7px}
+ #tapeStep,#tapeRelease{order:1}
+ #tape :is(#tapeStand,#tapeTie,#tapeRate,#tapeAngle,#tapeWho){order:2}
+}
+@media(max-width:390px){
+ #tape output,#tapeStatus{white-space:normal;overflow-wrap:anywhere;font-size:11px}
+ #tape :is(button,select){padding-inline:5px}
+}
+@media(max-height:490px) {
+ #tape{padding:6px;gap:1px}
+ #tape #tapeClose{bottom:6px;right:6px;height:38px}
+ #tape select{min-height:38px}
+}
 @container (aspect-ratio < 91/100){
  #localBar{top:117px;gap:3px}
  #localBar :is(button,select){min-height:34px;font-size:11px;padding:4px 7px}
@@ -62,6 +85,26 @@
 }
 #spectatorPanel.local-watch :is(.cheer-controls,#supportTarget,.spectator-cameras),.spectating:has(.local-watch) #supportMarker{display:none}
 #spectatorPanel.local-watch #battleBoard{white-space:normal}
+#battleBoard .tachi-scroll :is(th,td):nth-child(2){position:sticky;left:0;z-index:1;max-width:clamp(84px,24vw,130px);overflow:hidden;text-overflow:ellipsis}
+#battleBoard .tachi-scroll td:nth-child(2){background:#122b32}
+#battleBoard .tachi-scroll .pulling td:nth-child(2){background:#3d4a3d}
 #localSkip{white-space:nowrap}
 #localDesk,#tachiDialog,#localDesk .desk-start{background:#fcf8ed}
 :root[data-asobi-theme=dark] :is(#localDesk,#tachiDialog,#localDesk .desk-start){background:#1a3035}
+
+/* Keep the two ranges underneath the wind indicator during handovers. */
+#stage:not(.spectating) #localBar{top:calc(var(--edge) + 143px);left:max(clamp(12px,2vw,28px),env(safe-area-inset-left));max-width:min(44%,260px)}
+#stage:not(.spectating) #localTable{max-width:100%;overflow-wrap:anywhere}
+#localBar div:has(#jumpTurn[hidden]){display:none}
+@container (aspect-ratio < 91/100){
+ #stage:not(.spectating) #localBar{top:calc(var(--edge) + 145px);max-width:49%}
+ #stage:not(.spectating) #localBar:not([hidden]) + #replayNow{top:calc(var(--edge) + 194px);min-height:36px}
+}
+@container (height < 490px) and (aspect-ratio >= 91/100) {
+ #stage:not(.spectating) #localBar{top:104px}
+ #stage:not(.spectating) #localBar:not([hidden]) + #replayNow{top:155px;min-height:32px}
+}
+
+@container (aspect-ratio < 91/100) {
+ #stage:has(#localBar:not([hidden])):not(.spectating) #notice{top:auto;bottom:calc(127px + var(--safe-bottom));left:12px;transform:none;max-width:53%;padding:6px 8px;line-height:1.4}
+}

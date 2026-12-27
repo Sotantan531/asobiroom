@@ -95,8 +95,53 @@ export function onlineScene(world) {
     ? entekiLaneX(lane,f,count,!common) : w.laneX(lane,f,mode,count);
   const fieldTurn = (room, f, now) => room.lasts?.[f]?.until > now ? room.lasts[f].turn : room.turns?.[f];
   const poolArrow = (gear,t,count) => (t.seat ? gear.npcPool : gear.arrowPool)[((t.arrow-1)%4) * count + t.slot];
+  const standOf = t => t.stand + '/' + (isEnteki(t.target) ? '' : t.gender);
+  const contacts = new WeakMap();
 
-  function startTurn(w, room, turn, cfg, opening, now) {
+  // Reuse the exact contact calculation for the featured shooter, the
+  // other field and previously seen arrows restored by a spectator seek.
+  // A near target can move when the number of archers in a line changes.
+  function contact(w,last,x) {
+    const old = contacts.get(last);
+    if (old?.x === x) return old;
+    const point = last.shot.contact;
+    dir.set(point.vx,point.vy,point.vz).normalize();
+    const p = vec(point.x+x-last.targetX,point.y,point.z);
+    const tip = last.verdict.hit ? w.range.stick(p,dir,last.turn.target)
+      : last.shot.ground ? p : w.range.backstop(p,dir);
+    const rest = {x,tip};
+    contacts.set(last,rest);
+    return rest;
+  }
+  function targetAt(w,t) {
+    const seat = formation.common ? 0 : t.seat;
+    return isEnteki(t.target) ? entekiTargetX(seat,formation.lanes,!formation.common)
+      : atLane(w,t.slot,seat,'shrine',formation.lanes,formation.common);
+  }
+  function fieldArrow(w,room,last,now) {
+    const t = last.turn;
+    const a = poolArrow(w.gear,t,formation.lanes);
+    const age = (now-last.at)/1000;
+    const x = targetAt(w,t);
+    if (age >= last.shot.contactTime) {
+      const {tip} = contact(w,last,x);
+      if (!tip) { a.visible = false; return; }
+      pos.copy(tip);
+      const point = last.shot.contact;
+      dir.set(point.vx,point.vy,point.vz).normalize();
+    } else {
+      const point = flightAt(last.shot,age);
+      dir.set(point.vx,point.vy,point.vz).normalize();
+      pos.set(point.x+x-last.targetX,point.y,point.z);
+    }
+    a.visible = true;
+    a.otoya = arrowKind(t.arrow-1,t.arrows)==='otoya';
+    w.gear.equip(a,room.players[t.seat].roster[t.lane]);
+    a.position.copy(pos).addScaledVector(dir,-LENGTH);
+    a.quaternion.setFromUnitVectors(FORWARD,dir);
+  }
+
+  function startTurn(w, room, turn, cfg, opening, now, releases, muted) {
     const { range, actors, gear, audio } = w;
     // A handoff can occur on the very frame the preceding shaft
     // arrived. Resolve its final contact before binding the next arrow.
@@ -104,7 +149,7 @@ export function onlineScene(world) {
       const prior=room.lasts?.find(last=>last?.turn.id===current);
       if(prior && now>=prior.until)
         advanceArrow(w,prior,flight.releasedAt+flight.shot.contactTime+.001,0,
-          equipment(room.players[prior.turn.seat].roster[prior.turn.lane],prior.turn.target),false);
+          equipment(room.players[prior.turn.seat].roster[prior.turn.lane],prior.turn.target),muted);
     }
     current = turn.id;
     flight = null;
@@ -112,27 +157,19 @@ export function onlineScene(world) {
     const common = far && room.options.lanes === 1 || turn.kind === 'enkin';
     field = common ? 0 : turn.seat;
     const line = room.players[turn.seat].roster.filter(p => far || p.gender === turn.gender);
-    const otherGender = fieldTurn(room,1-turn.seat,now)?.gender ?? turn.gender;
+    const otherGender = fieldTurn(room,1-turn.seat,now)?.gender ?? room.lasts?.[1-turn.seat]?.turn.gender ?? turn.gender;
     const opposite = room.players[1-turn.seat].roster.filter(p => far || p.gender === otherGender);
     const lanes = common ? 1 : Math.max(line.length,opposite.length);
     const fields = common ? 1 : 3;
     const x = atLane(w,turn.slot,field,cfg.mode,lanes,common);
     const targetX = far ? entekiTargetX(field,lanes,!common) : x;
     TARGET.x = targetX;
-    const key = [turn.kind,turn.no,lanes].join('/');
     const stands = [0,1].map(i=>{
-      const t=turn.seat===i ? turn : fieldTurn(room,i,now);
-      return t ? t.stand+'/'+(far?'':t.gender) : formation?.stands[i];
+      const t=turn.seat===i ? turn : fieldTurn(room,i,now) ?? room.lasts?.[i]?.turn;
+      return t && standOf(t);
     });
-    if (formation?.key !== key || previous > now) {
-      gear.spareArrow.visible = false;
-      for (const a of [...gear.arrowPool, ...gear.npcPool]) a.visible = false;
-    }
-    // The other field can still be partway through its previous stand.
-    for(let i=0;i<2;i++)if(formation?.stands[i]!==stands[i])
-      for(const a of i?gear.npcPool:gear.arrowPool)a.visible=false;
     formation = { line:line.length >= opposite.length ? line : opposite, x, targetX,
-      yaw:entekiYaw(x,targetX),fields,lanes,key,stands,common,otherGender };
+      yaw:entekiYaw(x,targetX),fields,lanes,stands,common };
     gear.set(cfg);
     range.reset(turn.target);
     range.update(fields, common ? 0 : -1, 0, lanes);
@@ -140,6 +177,17 @@ export function onlineScene(world) {
     actors.human.g.position.set(x, 0, 0);
     dress(actors.human, person, () => outfit(person));
     const round = room.round.kind === turn.kind && room.round.no === turn.no ? room.round : room.history.at(-1);
+    // Clear unshot shafts left at the former camera's hand. Only rebuild
+    // arrows known to this snapshot, never those from the viewer's future.
+    gear.spareArrow.visible = false;
+    for (const a of gear.arrowPool) a.visible = false;
+    for (const a of gear.npcPool) a.visible = false;
+    for (const last of releases.values()) {
+      const t=last.turn;
+      if (t.id !== current && t.kind === turn.kind && t.no === turn.no &&
+          stands[t.seat] === standOf(t) && round.rows[t.seat][t.lane].length >= t.arrow &&
+          now >= last.at + last.shot.contactTime*1000) fieldArrow(w,room,last,now);
+    }
     for (const actor of actors.lineup) {
       const seat = actor.field === field ? turn.seat : 1 - turn.seat;
       const roster = actor.field === field ? line : opposite;
@@ -153,6 +201,7 @@ export function onlineScene(world) {
       actor.wait = { phase:'waiting', kind:arrowKind(round.rows[seat][lane].length, round.arrows), lane };
     }
     arrow = poolArrow(gear,turn,lanes);
+    gear.equip(arrow,cfg);
     arrow.otoya = arrowKind(turn.arrow - 1, round.arrows) === 'otoya';
     arrow.visible = true;
     if (opening != null) audio.step();
@@ -198,23 +247,14 @@ export function onlineScene(world) {
     const seat = 1-turn.seat, last = room.lasts?.[seat];
     if (!last || last.verdict.fault || last.until < now && previous>=last.until || last.at > now) return;
     const t = last.turn;
+    if (t.kind!==turn.kind || t.no!==turn.no || standOf(t)!==formation.stands[seat]) return;
     if (!muted && previous != null && now > previous && now - previous < 550) {
       const cfg = audioGear(equipment(room.players[seat].roster[t.lane], t.target),last);
       const contact = last.at + 1000 * last.shot.contactTime;
       if (previous < last.at) w.audio.release(cfg, .75, false);
       if (previous < contact && now >= contact) w.audio.hit(cfg, last.verdict.hit);
     }
-    const a = poolArrow(w.gear,t,formation.lanes);
-    const age = (now-last.at)/1000;
-    const point = flightAt(last.shot,Math.min(age,last.shot.contactTime));
-    const x = isEnteki(t.target) ? entekiTargetX(seat,formation.lanes,true)
-      : atLane(w,t.slot,seat,'shrine',formation.lanes,false);
-    dir.set(point.vx,point.vy,point.vz).normalize();
-    pos.set(point.x+x-last.targetX,point.y,point.z);
-    a.visible = true;
-    a.otoya = arrowKind(t.arrow-1,t.arrows)==='otoya';
-    a.position.copy(pos).addScaledVector(dir,-LENGTH);
-    a.quaternion.setFromUnitVectors(FORWARD,dir);
+    fieldArrow(w,room,last,now);
   }
 
   function advanceArrow(w, last, clock, age, cfg, muted) {
@@ -233,9 +273,7 @@ export function onlineScene(world) {
     if (t >= shot.contactTime) {
       if (!flight.rest) {
         const hit = last.verdict.hit;
-        const tip = hit ? w.range.stick(pos.clone(), dir, last.turn.target)
-          : shot.ground ? pos.clone() : w.range.backstop(pos.clone(), dir);
-        flight.rest = { tip };
+        flight.rest = contact(w,last,shot.target.x);
         if (!muted && age < 0.5) w.audio.hit(audioGear(cfg,last), hit);
       }
       if (!flight.rest.tip) {
@@ -253,21 +291,15 @@ export function onlineScene(world) {
     arrow.quaternion.setFromUnitVectors(FORWARD, dir);
   }
 
-  function render(room, turn, cfg, frame, now, timestamp) {
+  function render(room, turn, cfg, frame, now, timestamp, releases) {
     const w = world();
     const { actors, gear, viewport, camera, windSock, range, audio } = w;
     const { phase, age, last } = frame;
     w.sizeBuffers();
     const opposite = fieldTurn(room,1-turn.seat,now);
-    if (current !== turn.id || previous > now || opposite && formation.otherGender !== opposite.gender) {
-      startTurn(w,room,turn,cfg,frame.opening,now);
-    }
-    if(opposite){
-      const line=opposite.stand+'/'+(isEnteki(opposite.target)?'':opposite.gender);
-      if(formation.stands[opposite.seat]!==line){
-        for(const a of opposite.seat?gear.npcPool:gear.arrowPool)a.visible=false;
-        formation.stands[opposite.seat]=line;
-      }
+    const quietPlayback = frame.playback?.speed > 2;
+    if (current !== turn.id || previous > now || opposite && formation.stands[opposite.seat] !== standOf(opposite)) {
+      startTurn(w,room,turn,cfg,frame.opening,now,releases,quietPlayback);
     }
     const { x, targetX, yaw } = formation;
     const dt = previous == null ? 1 / 60 : Math.max(0, Math.min(0.25, (now - previous) / 1000));
@@ -277,7 +309,6 @@ export function onlineScene(world) {
     const own = room.id === turn.controller;
     const wide = !!frame.playback && (frame.playback.view === 2 || frame.playback.camera !== 'auto' || !!frame.playback.follow);
     if (roof) roof.visible = !wide;
-    const quietPlayback = frame.playback?.speed > 2;
     const blend = !own ? 0 : phase === 'flight' && !last.early ? 1 : intoDraw(phase, age);
     const inspect = !wide && !last?.verdict.fault && phase === 'aftermath' &&
       (own ? frame.inspecting : age < (isEnteki(turn.target) ? 1.15 : 0.55));
@@ -335,10 +366,26 @@ export function onlineScene(world) {
       const full = { mode, teams:[{members:formation.line}] };
       const cameraMode = view === 2 ? 'wide' : frame.playback.camera;
       const picked = follow && actors.lineup.find(o=>o.online && o.field+'-'+o.wait.lane === follow);
-      const selected = picked ? picked.field+'-'+picked.lane : field+'-'+turn.slot;
+      let selected = picked ? picked.field+'-'+picked.lane : field+'-'+turn.slot;
+      let targetShot;
+      if (cameraMode === 'target') {
+        // The new team's turn can begin on the very contact tick. Keep
+        // looking at the old target until a new release or change of stand.
+        const seat = view === 0 || view === 1 ? view : turn.seat;
+        const prior = room.lasts?.[seat], t = prior?.turn;
+        if (t && !prior.verdict.fault && t.kind===turn.kind && t.no===turn.no &&
+            standOf(t)===formation.stands[seat] && (!follow || follow===seat+'-'+t.lane)) {
+          selected = (formation.common ? 0 : seat)+'-'+t.slot;
+          if (now >= prior.at + prior.shot.contactTime*1000) {
+            const x = targetAt(w,t);
+            targetShot = { target:{...prior.shot.target,x}, ground:prior.shot.ground,
+              contact:{...prior.shot.contact, x:prior.shot.contact.x + x - prior.targetX} };
+          }
+        }
+      }
       const flights = phase === 'flight' ? [{field,lane:turn.slot,arrow}] : [];
       watchCamera(camera,full,[actor],[actor,...actors.lineup],now/1000,{...viewport,tray:0},lane,0,flights,false,
-        {camera:cameraMode,selected});
+        {camera:cameraMode,selected,contact:targetShot});
     }
     windSock.rotation.y = turn.wind < 0 ? Math.PI : 0;
     windSock.children[1].rotation.y = Math.sin(now * 0.004) * Math.min(0.2, Math.abs(turn.wind) * 0.1);

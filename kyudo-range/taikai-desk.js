@@ -1,6 +1,6 @@
 // Game-specific room preferences. Never persist a temporary fixture into the equipment save.
 import { POSITIONS_BY_SIZE } from './competition.js?v=kyudo20261227';
-import { defaults,presets,paces,skips,splitStats } from './taikai.js?v=kyudo20261227';
+import { defaults,presets,paces,skips,splitStats,restoreRules } from './taikai.js?v=kyudo20261227';
 import { presets as forms } from './shooting-profile.js?v=kyudo20261227';
 import { enkinPanel,printTarget } from './mato.js?v=kyudo20261227';
 import { distanceLabel } from './sen.js?v=kyudo20261227';
@@ -34,7 +34,7 @@ export function localDesk(start,roster) {
   let r,custom,files=[];
   try {
     const list=JSON.parse(localStorage.getItem(store));
-    if(Array.isArray(list))files=list.filter(p=>p?.rules && Array.isArray(p.rules.sides)).slice(0,8);
+    if(Array.isArray(list))files=list.filter(p=>typeof p?.name==='string' && Array.isArray(p.rules?.sides)).slice(0,8);
   }catch{}
   const fresh=(name='5人立練習試合')=>{
     custom=name;
@@ -61,7 +61,7 @@ export function localDesk(start,roster) {
           typeof obj[key]==='number'?Number(el.value):el.value;
         if(el.type==='number')el.value=val;
         obj[key]=val;
-        if(key==='preset')fresh(val);
+        if(key==='preset'){if(val==='カスタム')custom=val;else fresh(val)}
         else if(key==='pace')r.skip=[...paces[val]];
         else if(key==='play')r.sides.forEach(list=>list.forEach(s=>delete s.human));
         else if(key==='lanes')r.lane=Math.min(r.lane,r.lanes-1);
@@ -97,10 +97,12 @@ export function localDesk(start,roster) {
       const rows=r.sides[side];
       for(let i=0;i<r.lanes;i++){
         const slot=rows[i]??={name:'',member:-1,rate:0,form:'auto',favorite:false};
-        const d=fold(team,POSITIONS_BY_SIZE[r.lanes][i]+'　'+(slot.name||slots[slot.member]?.initial||'おまかせ'));
+        const heading=()=>POSITIONS_BY_SIZE[r.lanes][i]+'　'+(slot.name.trim()||slots[slot.member]?.initial||'おまかせ');
+        const d=fold(team,heading());
         const row=group(d);
         input(row,'member','選手',{'-1':'自動選出',...Object.fromEntries(slots.map((p,j)=>[j,(j+1)+'　'+p.initial]))},false,slot);
         input(row,'name','表示名（任意）',null,false,slot);
+        row.addEventListener('change',()=>{d.firstChild.textContent=heading()});
         if(r.play==='edit'){
           slot.human??=side===0&&i===0;
           input(row,'human','自分で操作',null,false,slot);
@@ -146,7 +148,7 @@ export function localDesk(start,roster) {
       try{localStorage.setItem(store,JSON.stringify(files))}catch{title.value='保存できません';return}
       render();work.lastChild.open=true;
     }),button('初期化',()=>{fresh();render()}));
-    for(const p of files)row.append(button(p.name+' を複製',()=>{r=structuredClone(p.rules);custom='カスタム';render()}));
+    for(const p of files)row.append(button(p.name+' を複製',()=>{r=restoreRules(p.rules);custom='カスタム';render()}));
   }
   $('localOpen').onclick=()=>{render();dialog.showModal();dialog.scrollTop=0};
   $('localClose').onclick=()=>dialog.close();
@@ -207,7 +209,7 @@ export function board(parent,round,final=false) {
       sheet.append(node('p','的中率 '+Math.round(100*f.hits/f.shots)+'%　各立 '+stats.stands.join('・')+'中　前半 '+f.history.slice(0,half).filter(s=>s.hit).length+'中　後半 '+f.history.slice(half).filter(s=>s.hit).length+'中','small-note'));
       const d=fold(sheet,'個人成績と矢所');
       f.team.members.forEach((p,i)=>{
-        const list=f.history.filter(s=>s.lane===i),m=splitStats(list);
+        const list=f.history.filter(s=>s.lane===i),m=splitStats(list,round.goal);
         const c=node('canvas');c.width=c.height=200;
         const ctx=c.getContext('2d');ctx.translate(100,100);
         const radius=TARGETS[round.target].radius;
@@ -215,9 +217,15 @@ export function board(parent,round,final=false) {
         printTarget(ctx,round.target,radius*scale);
         for(const s of list)if(s.distance!=null){
           ctx.fillStyle=s.hit?'#127960':'#b73b2a';
-          ctx.beginPath();ctx.arc(s.x*scale,-s.y*scale,4,0,Math.PI*2);ctx.fill();
+          ctx.strokeStyle='#fffbee';ctx.lineWidth=1.5;
+          ctx.beginPath();ctx.arc(s.x*scale,-s.y*scale,4.5,0,Math.PI*2);ctx.fill();ctx.stroke();
         }
-        const caption=node('p',p.initial+'　最長 '+m.longest+'連中　初矢・中間・留矢 '+m.parts.join('・')+'中'+
+        c.setAttribute('aria-label',p.initial+'の矢所　'+list.filter(s=>s.distance!=null).length+'本');
+        const short=list.filter(s=>s.ground).length,faults=list.filter(s=>s.fault).length;
+        const ends=round.goal===1?'':round.goal===2?'　初矢・留矢 '+m.parts[0]+'・'+m.parts[2]+'中':
+          '　初矢・中間・留矢 '+m.parts.join('・')+'中';
+        const caption=node('p',p.initial+'　最長 '+m.longest+'連中'+ends+
+          (short?'　手前落ち '+short+'本':'')+(faults?'　失 '+faults+'本':'')+
           (m.kai!=null?'　平均会 '+m.kai.toFixed(2)+'秒':'')+(m.focus!=null?'　平均集中 '+Math.round(100*m.focus)+'%':'')+
           (m.centre?'　平均矢所（右・上） '+m.centre.map(v=>v.toFixed(1)).join(' / ')+' cm':''));
         const wrap=node('div',null,'scatter');wrap.append(c,caption);d.append(wrap);

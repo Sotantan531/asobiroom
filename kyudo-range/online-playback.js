@@ -41,12 +41,22 @@ export function playback() {
     }
     if (op === 'prev' || op === 'next') {
       const cursor = position ?? now;
-      const releases = log.filter((entry,i) => entry.last && log[i-1]?.last?.turn.id !== entry.last.turn.id &&
-        (view == null || view === 2 || entry.last.turn.seat === view));
-      const shot = op === 'prev' ? releases.findLast(s=>s.last.at < cursor - 350) : releases.find(s=>s.last.at > cursor + 350);
-      if (shot) position = Math.max(log[0].now,shot.last.at - 300);
+      // Seek between the actual pre-release cues. The two fields can
+      // release milliseconds apart, even in the same snapshot. Their
+      // arrival order need not match the timestamps on the arrows.
+      let cue;
+      for (const entry of log) {
+        for (const shot of entry.lasts || [entry.last]) {
+          if (!shot || (view != null && view !== 2 && shot.turn.seat !== view)) continue;
+          const at = Math.max(log[0].now, shot.at - 300);
+          if (op === 'prev' ? at < cursor && (cue == null || at > cue)
+                            : at > cursor && (cue == null || at < cue)) cue = at;
+        }
+      }
+      if (cue != null) position = cue;
       else if (op === 'prev' && log.length) position = log[0].now;
       else live();
+      last = now;
     }
   }
   return { push, sample, action, live, reset() { log.length = 0; view = null; live(); } };

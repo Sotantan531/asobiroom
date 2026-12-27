@@ -9,7 +9,7 @@ import { formFor, normalizeForm, presets, timingFor } from './shooting-profile.j
 import { launch, setArrow, studioFloor } from './form-stage.js?v=kyudo20261227';
 import { CompatibilityRenderer } from './software.js?v=kyudo20261227';
 import { positionOnLine, ENTRY_TIME } from './footwork.js?v=kyudo20261227';
-import { arrowKind, prepTime, readyAt, nockingCue } from './yatsugae.js?v=kyudo20261227';
+import { arrowKind, prepTime, readyAt, nockingCue, nockingAge } from './yatsugae.js?v=kyudo20261227';
 import { poseShooter } from './shooter.js?v=kyudo20261227';
 import { handLandmarks } from './hands.js?v=kyudo20261227';
 import { toriyumi, hornDepth } from './toriyumi.js?v=kyudo20261227';
@@ -74,7 +74,7 @@ export function motionTimeline(cfg) {
     add('nock','矢番え・全体',pass,prep(pair?11.4:8.8));
     // The two slides have distinct supports. These selectors zoom into
     // the same continuous nock interval without changing its duration.
-    const elapsed=t=>prep(t-(pair?0:2.6));
+    const elapsed=t=>prep(nockingAge(kind,t,cfg.shooting));
     for(const [id,label,from,to] of [
       ['feed1','一段目・篦を送る',9.12,9.59],
       ['switch','筈への持ち替え',9.59,10.08],

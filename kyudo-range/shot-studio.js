@@ -1,4 +1,5 @@
 import { groups, presets, normalizeForm, randomForm, formFor, gloveColors } from './shooting-profile.js?v=kyudo20261227';
+import { distanceLabel, groundMeasurements } from './sen.js?v=kyudo20261227';
 import { createStage, cameras, guides } from './form-stage.js?v=kyudo20261227';
 
 const storageKey='asobiroom-kyudo-shooting-v1';
@@ -37,8 +38,9 @@ const controls=`
   <input id="ssSeek" type="range" min="0" step=".001" aria-label="再生位置">
   <div class="ss-play">
     <button id="ssPlay">再生</button>
-    <button id="ssStep" title="1/60秒進める">コマ送り</button>
-    <select id="ssSpeed" aria-label="再生速度"><option value="1">1倍</option><option value=".5">0.5倍</option><option value=".25">0.25倍</option></select>
+    <button id="ssBack" title="1/60秒戻す" aria-label="コマ戻し">前コマ</button>
+    <button id="ssStep" title="1/60秒進める" aria-label="コマ送り">次コマ</button>
+    <select id="ssSpeed" aria-label="再生速度"><option value="1">1倍</option><option value=".5">0.5倍</option><option value=".25">0.25倍</option><option value=".1">0.1倍</option><option value="2">2倍</option></select>
     <select id="ssArrow" aria-label="甲矢と乙矢"><option value="haya">甲矢</option><option value="otoya">乙矢</option><option value="single">一本矢</option></select>
   </div>
 </div>
@@ -67,7 +69,14 @@ const controls=`
     </details>
     <p>射形はゲーム上の表現です。弽や回内による能力差はありません。操作中はご自身で会の長さを決められます。</p>
   </div>
-  <div id="ssReview"></div>
+  <div id="ssReview">
+    <strong></strong>
+    <div class="ss-shortcuts">
+      <button id="ssRelease">離れ</button>
+      <button id="ssImpact">矢所</button>
+    </div>
+    <p></p>
+  </div>
 </aside>`;
 function options(el,list,selected){
   el.replaceChildren(...Object.entries(list).map(([key,name])=>new Option(name,key)));
@@ -126,7 +135,13 @@ function show(base,uniform,commit,recording) {
   function play(active){
     playing=active;
     $('Play').textContent=playing?'停止':'再生';
-    if(playing&&at>=path.end) move(0);
+    if(playing){
+      jump.value='';
+      if(at>=path.end){
+        if(camera.value==='impact')inspect('upper');
+        move(0);
+      }
+    }
     last=null;
     cancelAnimationFrame(raf);
     if(playing) raf=requestAnimationFrame(advance);
@@ -136,16 +151,30 @@ function show(base,uniform,commit,recording) {
     play(false);
     move(path.marks[mark]);
     jump.value=mark;
+    // Keep a manually chosen angle where possible. The floor and the
+    // target are both outside the default torso framing.
+    if(mark==='着弾')inspect('impact');
+    else if(mark==='持矢を置く'||mark==='持矢を取る'||mark==='足踏み')inspect('floor');
+    else if(['矢番え','取矢','矢送り','筈への持ち替え','筈を送る','取り懸け'].includes(mark)){
+      if(!['leftHand','rightHand'].includes(camera.value))inspect('nock');
+    }else if(['弦返し','執り弓','胴造り','弓を起こす'].includes(mark))inspect('front');
+    else if(['impact','floor','nock'].includes(camera.value))inspect('upper');
   }
   function setup(){
     const old=path;
     path=stage.setup(comparing?before:draft,$('Arrow').value);
     seek.max=path.end;
     const current=jump.value;
-    options(jump,identity(Object.keys(path.marks)),current);
+    const keys=Object.keys(path.marks).sort((a,b)=>path.marks[a]-path.marks[b]);
+    options(jump,{'':'動作に移動',...identity(keys)},current);
+    jump.options[0].disabled=true;
     if(old){
       // Keep the selected pose when a slider changes the duration of
       // earlier movements. Compare both profiles at that same point.
+      if(current&&path.marks[current]!=null&&old.marks[current]===at){
+        move(path.marks[current]);
+        return;
+      }
       const labels=Object.keys(old.marks).filter(k=>path.marks[k]!=null)
         .sort((a,b)=>old.marks[a]-old.marks[b]);
       const i=labels.findIndex(k=>old.marks[k]>at);
@@ -162,16 +191,28 @@ function show(base,uniform,commit,recording) {
     request();
   }
   options(camera,cameras);
-  camera.onchange=()=>inspect(camera.value);
+  camera.onchange=()=>{
+    if(camera.value==='impact'&&at<path.marks['着弾'])jumpTo('着弾');
+    else inspect(camera.value);
+  };
   jump.onchange=()=>jumpTo(jump.value);
-  seek.oninput=()=>{play(false);move(+seek.value)};
+  function scrub(t){
+    play(false);
+    jump.value='';
+    move(t);
+  }
+  seek.oninput=()=>{
+    if(camera.value==='impact'&&Number(seek.value)<path.release)inspect('upper');
+    scrub(+seek.value);
+  };
   $('Arrow').onchange=()=>{
-    const replace=jump.value==='取矢'&&$('Arrow').value!=='haya';
+    const current=jump.value;
     setup();
-    if(replace) jumpTo('矢番え');
+    if(current&&path.marks[current]==null)jumpTo('矢番え');
   };
   $('Play').onclick=()=>play(!playing);
-  $('Step').onclick=()=>{play(false);move(at+1/60)};
+  $('Step').onclick=()=>scrub(at+1/60);
+  $('Back').onclick=()=>scrub(at-1/60);
   $('In').onclick=()=>{stage.magnify(1.21);request()};
   $('Out').onclick=()=>{stage.magnify(1/1.21);request()};
   $('Lines').onclick=()=>{
@@ -278,7 +319,7 @@ function show(base,uniform,commit,recording) {
     const i=category.selectedIndex;
     inspect(angles[i]);
     jumpTo(jumps[i]);
-    if(category.value==='離れ'||category.value==='弓返り') move(path.release+.101);
+    if(category.value==='離れ'||category.value==='弓返り') scrub(path.release+.101);
     render();
   };
   for(const [key,d] of [['Previous',-1],['Next',1]]) $(key).onclick=()=>{
@@ -303,8 +344,14 @@ function show(base,uniform,commit,recording) {
   $('Review').hidden=!recording;
   if(recording){
     const shot=recording.shot;
-    $('Review').textContent=(shot.ground?'矢道に着地':'中心から '+(shot.error*100).toFixed(2)+' cm')
-      +'　'+shot.speed.toFixed(1)+' m/s。離れと飛翔には記録された弾道を使います。離れまでの動作は射形から再現しています。';
+    const {travel}=groundMeasurements(shot);
+    $('Review').querySelector('strong').textContent=shot.ground
+      ?'手前落ち　飛距離 '+travel.toFixed(1)+' m'
+      :'的心から '+distanceLabel(shot.error);
+    $('Review').querySelector('p').textContent=(shot.ground?'着地点の目盛りは25 cm間隔です。':'')+'初速 '+shot.speed.toFixed(1)+' m/s　飛翔 '+shot.contactTime.toFixed(2)+' 秒。離れと飛翔には記録された弾道を使います。離れまでの動作は射形から再現しています。';
+    $('Release').onclick=()=>{inspect('upper');jumpTo('離れ')};
+    $('Impact').onclick=()=>jumpTo('着弾');
+    root.querySelector('aside').prepend($('Review'));
     $('Guide').hidden=false;
     $('Lines').setAttribute('aria-pressed','true');
   } else {

@@ -71,3 +71,31 @@ for (const soft of [true, false]) {
   }
 }
 console.log('Mirrored haya/otoya vanes, supporting shafts, reserve and replay pools OK');
+
+// Equipment belongs to each arrow, including after another archer steps
+// up. Bound GPU batches by shape/colour, independent of the 108 outfits.
+{
+  const { ARROWS, FEATHERS, THREADS } = await import('./flight.js?v=kyudo20261227');
+  const canvas = { fillRect(){}, beginPath(){}, moveTo(){}, lineTo(){}, quadraticCurveTo(){}, fill(){}, stroke(){} };
+  globalThis.document = {createElement:()=>({getContext:()=>canvas})};
+  const scene = new T.Scene(), g = buildGear(scene, false);
+  const [old, current, copy] = g.arrowPool;
+  const chosen = {arrow:'carbon', feather:'blue', thread:'black'};
+  g.equip(old,chosen);
+  const saved = old.finish;
+  old.visible = current.visible = true;
+  current.otoya = true;
+  for(const arrow of Object.keys(ARROWS))for(const feather of Object.keys(FEATHERS))for(const thread of Object.keys(THREADS)){
+    g.equip(current,{ arrow, feather, thread });
+    g.sync();
+    assert.equal(old.finish,saved);
+    assert.equal(saved.shaft.count, arrow===chosen.arrow?2:1);
+    assert.equal(saved.vanes[0].count,1);
+    assert.equal(current.finish.vanes[1].count,1);
+    assert.equal(current.finish.thread.getHexString(),THREADS[thread].color.slice(1));
+  }
+  g.equip(copy,chosen);
+  assert.equal(copy.finish,saved);
+  assert.equal(scene.children.filter(m=>m.userData.arrowBatch).length,17);
+  delete globalThis.document;
+}

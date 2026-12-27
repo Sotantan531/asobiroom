@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { fixture, defaults, speeds, splitStats } from './taikai.js?v=kyudo20261227';
+import { seekTape, tapeShot, tapeCaption } from './viewing.js?v=kyudo20261227';
+import { fixture, defaults, speeds, splitStats, restoreRules } from './taikai.js?v=kyudo20261227';
 import { randomStream, athlete } from './athletes.js?v=kyudo20261227';
 import { meetModel,shotContext,cpuTrajectory } from './team.js?v=kyudo20261227';
 import { timeline } from './pacing.js?v=kyudo20261227';
@@ -63,6 +64,45 @@ for(const teamTie of ['pair','single','draw']) {
   }
   assert.equal(m.winner,-1);
 }
+// Partial stands still have a last arrow. A stale roster or missing
+// preference must never choose an absent archer or create a zero clock.
+assert.deepEqual(splitStats([0,1].map(row=>({row,hit:true})),2).parts,[1,0,1]);
+assert.deepEqual(splitStats([0,1,2,3,4,5].map(row=>({row,hit:true})),6).parts,[2,2,2]);
+{
+  const saved={target:'enteki',lanes:6,lane:5,arrows:0,first:6,names:[null,5],tempo:['bad',0],
+    sides:[[{},null],null],skip:['nock','bad'],pace:'bad',play:'one',order:'broken'};
+  const r=restoreRules(saved);
+  assert.deepEqual([r.lanes,r.lane,r.arrows,r.first,r.tempo,r.skip,r.order],[3,2,1,0,[1,0],['nock'],'independent']);
+  assert.equal(r.sides[0][1].member,-1);
+  assert.deepEqual(r.names,defaults.names);
+  assert.equal(saved.lane,5);
+}
+// Overlapping preparations, an exact simultaneous release, a second
+// stand and a shoot-off must remain navigable in both directions.
+{
+  const shots=[10,10,10.12,12.4,20,25,31].map((release,i)=>({
+    started:i%2?5:4,release,landed:release+.5,side:i%2,lane:0,name:'射手'+i,row:i>=6?0:i>=4?4:i,
+    round:i>=6?1:0,hit:true,distance:.0834,points:10,
+  }));
+  const frozen=JSON.stringify(shots);
+  const t={clip:{rounds:[{index:0,started:0},{index:1,started:30}]},shots,time:0};
+  for(const s of shots){
+    seekTape(t,'next');assert.equal(tapeShot(t),s);
+    seekTape(t,'release');assert.equal(t.time,s.release-.15);
+    seekTape(t,'impact');assert.equal(t.time,s.landed);assert.ok(t.paused);
+  }
+  for(const s of shots.slice(0,-1).reverse()){seekTape(t,'back');assert.equal(tapeShot(t),s)}
+  seekTape(t,'stand');assert.equal(tapeShot(t),shots[4]);
+  seekTape(t,'tie');assert.equal(tapeShot(t),shots[6]);assert.equal(t.time,30);
+  seekTape(t,'back','0-0');assert.equal(tapeShot(t),shots[4]);
+  seekTape(t,'back','0-0');assert.equal(tapeShot(t),shots[2]);
+  assert.equal(JSON.stringify(shots),frozen);
+  const names=[{name:'前'},{name:'後'}],r={index:0,name:'本戦',target:'enteki'};
+  assert.doesNotMatch(tapeCaption(r,names,[],shots[0],10.2).status,/10点|cm|的中/);
+  assert.match(tapeCaption(r,names,shots.slice(0,4),shots[0],14).info,/20点/);
+  const line=tapeCaption({...r,line:true,target:'entekiLine'},names,shots.slice(0,2),shots[0],11);
+  assert.match(line.status,/8.34 cm/);assert.doesNotMatch(line.status+line.info,/射　|中 |点|立/);
+}
 const rng=randomStream('taikai-2026');
 let total=0,hits=0,ties=0,repeated=0,simultaneous=0;
 const hist=[0,0,0,0];
@@ -115,3 +155,14 @@ function advance(rate,skip){
 }
 for(const speed of speeds)assert.deepEqual(advance(speed,false),advance(1,true));
 console.log({matches:3000,total,hits,ties,repeated,simultaneous,hist});
+
+// Simulate a one-second UI stall. The rate drops to 1x for the half-second
+// of an important shot halfway through the frame, then returns to 16x.
+for (const frames of [1, 4, 60, 143]) {
+  let ticks=0;
+  const dynamic = timeline(()=>{ticks++});
+  dynamic.restart(0);
+  const speed=()=>ticks>=480 && ticks<540 ? 1 : 16;
+  for(let i=1;i<=frames;i++)dynamic.advance(1000*i/frames,speed);
+  assert.equal(ticks,1020);
+}

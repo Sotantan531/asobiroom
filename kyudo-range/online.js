@@ -2,7 +2,7 @@ import { arrowKind, prepTime } from './yatsugae.js?v=kyudo20261227';
 import { prepAge } from './interval.js?v=kyudo20261227';
 import { handoff, fieldMove } from './online-interval.js?v=kyudo20261227';
 import { entersOnline, onlineDeparture } from './footwork.js?v=kyudo20261227';
-import { onlineDesk } from './online-desk.js?v=kyudo20261227';
+import { onlineDesk, rounds } from './online-desk.js?v=kyudo20261227';
 import { OnlineConnection, storedSeat } from './online-net.js?v=kyudo20261227';
 import { onlineScene, reviewArrow } from './online-scene.js?v=kyudo20261227';
 import { alignSight } from './lens.js?v=kyudo20261227';
@@ -25,7 +25,7 @@ export function createOnline({ landing, config, roster, profile, world, onOpen, 
   desk.live.append(sight);
   const net = new OnlineConnection({ state: receive, aim: remoteAim, link, lost });
   let playing = false, ended = false, overlay = false;
-  let room, choices, order, ownTurn, held, sending, sentAt, previousFrame;
+  let room, choices, order, ownTurn, held, sending, sentAt, previousFrame, skippedAt;
   let preferences = {};
   const keys = new Map();
   const review = playback();
@@ -102,7 +102,7 @@ export function createOnline({ landing, config, roster, profile, world, onOpen, 
       desk.active(false);
       onClose();
     }
-    ownTurn = previousFrame = null;
+    ownTurn = previousFrame = skippedAt = null;
     sending = false;
   }
   function leave() {
@@ -199,8 +199,9 @@ export function createOnline({ landing, config, roster, profile, world, onOpen, 
       if (!playing || overlay || desk.modal.open || !net.ready || held || sending || !ownTurn ||
           ownTurn.began != null || ownTurn.skipped) return;
       const elapsed = (net.now() - ownTurn.at) / 1000;
-      if (elapsed >= handoff(ownTurn) && elapsed < preparation(ownTurn).duration) {
-        net.send({ type: 'skip', id: ownTurn.id });
+      if (elapsed >= handoff(ownTurn) && elapsed < preparation(ownTurn).duration &&
+          net.send({ type: 'skip', id: ownTurn.id })) {
+        if (data?.detail) skippedAt = {turn:ownTurn.id, x:data.clientX, y:data.clientY};
         desk.live.focus({ preventScroll: true });
       }
       return;
@@ -213,9 +214,9 @@ export function createOnline({ landing, config, roster, profile, world, onOpen, 
       return void reviewArrow(room,releases.get(+data)).catch(() => desk.status('射技の再生を開始できませんでした。'));
     }
     if (op === 'download' && ended) {
-      const { options, history, winner, reason, started, ended, players } = room;
+      const { options, winner, reason, started, ended, players } = room;
       const teams = players.map(p => ({ name:p.name, roster:p.roster.map(m=>m.name) }));
-      const data = { teams, options, history, winner, reason, started, ended };
+      const data = { teams, options, history:rounds(room), winner, reason, started, ended };
       const href = URL.createObjectURL(new Blob([JSON.stringify(data)], {type:'application/json'}));
       const a = document.createElement('a');
       a.download = 'kyudo-' + started + '.json';
@@ -259,7 +260,7 @@ export function createOnline({ landing, config, roster, profile, world, onOpen, 
       return;
     }
     for (const last of s.lasts || []) if (last && !last.verdict.fault) {
-      releases.set(last.turn.id,last);
+      if (!releases.has(last.turn.id)) releases.set(last.turn.id,last);
       if (releases.size > 240) releases.delete(releases.keys().next().value);
     }
     if (s.phase === 'ended' && (!playing || !s.last)) return finish();
@@ -280,6 +281,7 @@ export function createOnline({ landing, config, roster, profile, world, onOpen, 
     if (changed || s.rejected) {
       cancel();
       sending = false;
+      skippedAt = null;
     }
     if (t) {
       review.live();
@@ -400,6 +402,10 @@ export function createOnline({ landing, config, roster, profile, world, onOpen, 
   live.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || e.isPrimary === false || e.target.closest('button:not([data-hud=hold]),select,[data-hud=playback]')) return;
     e.preventDefault();
+    // The hold button replaces Skip in exactly the same place. A second
+    // tap after the server acknowledges Skip must not commit an early shot.
+    if (skippedAt && (skippedAt.shown == null || e.timeStamp - skippedAt.shown < 320) &&
+        Math.hypot(e.clientX-skippedAt.x,e.clientY-skippedAt.y)<28) return;
     if (take(e.pointerId, e.clientX, e.clientY)) {
       try { live.setPointerCapture(e.pointerId); } catch { cancel(); }
     }
@@ -534,8 +540,11 @@ export function createOnline({ landing, config, roster, profile, world, onOpen, 
     }
     if (draw.charge >= 99.5 && previousFrame?.charge < 99.5 && !last) world().audio.full();
     previousFrame = draw;
+    // Start the guard on the first usable frame, not when the request
+    // left this device. The response and painting can each take time.
+    if (skippedAt?.turn === turn.id && draw.phase === 'breathe') skippedAt.shown ??= performance.now();
     desk.draw(state, turn, draw, now, net.ready, sending, !held && !last && !sending && ownTurn?.began != null);
-    scene.render(state, turn, cfg, draw, now, timestamp);
+    scene.render(state, turn, cfg, draw, now, timestamp, releases);
     sight.hidden = !(draw.sightEnabled && draw.phase === 'kai' && turn.controller === state.id);
     if (!sight.hidden) {
       const { viewport, camera } = world();

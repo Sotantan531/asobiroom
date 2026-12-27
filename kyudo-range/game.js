@@ -62,7 +62,7 @@ import { timingFor, presets as styles } from './shooting-profile.js?v=kyudo20261
 import { entekiLaneX,entekiTargetX } from './targets.js?v=kyudo20261227';
 import { enkinPanel } from './mato.js?v=kyudo20261227';
 import { distanceLabel as metric,groundMeasurements } from './sen.js?v=kyudo20261227';
-import { localView, watchCamera, installViewing } from './viewing.js?v=kyudo20261227';
+import { localView, watchCamera, installViewing, tapeCaption, tapeShot } from './viewing.js?v=kyudo20261227';
 
 let local=null, beforeLocal, manual=null, previousFirst=1, localRules, tape=null;
 const skipped=key=>!!local?.rules.skip.includes(key);
@@ -145,7 +145,7 @@ function cpuIdentity(college, index, gender) {
   const names = gender==='female' ? ['葵','澪','結衣','千尋','楓','春香','紬','沙月','美咲','凛','彩','琴音'] : ['悠人','駿','蓮','陸','誠','航','樹','律','拓海','渉','颯太','圭'];
   const code = [...college].reduce((n,c)=>n*31+c.charCodeAt(0),0);
   const initial = family[(code + index*7)%family.length]+' '+names[(code*3+index*5)%names.length];
-  return { key, uid:++cpuSerial, college, initial, name:college+'大学 '+initial, ...appearance(key,gender,cfg.cpuStyle) };
+  return { key, uid:++cpuSerial, college, initial, arrow:cfg.arrow, feather:cfg.feather, thread:cfg.thread, name:college+'大学 '+initial, ...appearance(key,gender,cfg.cpuStyle) };
 }
 function division(index=0) {
   return cfg.division==='separate' ? (index%2 ? 'female':'male') : cfg.division;
@@ -184,8 +184,8 @@ function sharedTargetField() {
 function layerForField(field) {
   return field === playerField() ? 'home' : field === opponentField() ? 'rear' : 'field-' + field;
 }
-function boardPosition(field) {
-  return cfg.mode === 'arena' ? [29, 2.05, -2.05, -29][field] : [11.8, -11.8, 0, 0][field];
+function boardPosition(field, mode=cfg.mode) {
+  return mode === 'arena' ? [29, 2.05, -2.05, -29][field] : [11.8, -11.8, 0, 0][field];
 }
 function personForSlot(field,lane) {
   if(local)return local.teams[field]?.members[lane];
@@ -237,7 +237,7 @@ function dualField() {
 }
 function laneX(lane, field = playerField(), mode = cfg.mode, lanes=cfg.lanes) {
   if (mode === 'enteki') return local ? entekiLaneX(lane,field,lanes,lanes>1) : 0;
-  if(local?.round.line)field=0;
+  if(!tape && local?.round.line)field=0;
   return ((lanes-1)/2-lane)*LANE_SPACING + (mode === 'arena' ? [20.4, 8.4, -8.4, -20.4][field] : field === 0 ? 5.1 : -5.1);
 }
 function faceX(x,field=playerField()){
@@ -255,7 +255,7 @@ function fieldActive(field) {
 }
 
 const outdoors = () => cfg.mode === 'enteki';
-const pointRound = () => outdoors() && cfg.farTarget === 'enteki';
+const pointRound = () => outdoors() && targetType() === 'enteki';
 const farRule = () => pointRound() ? '得点制' : '的中制';
 const rangeLength = () => outdoors() ? ENTEKI.range : 28;
 function targetType() { return local ? local.round.target : outdoors() ? cfg.farTarget : selectTarget(cfg,match); }
@@ -529,7 +529,7 @@ function paintWorld(seconds){
 function splitView(meet,turns,when,at,height,flights,clip=false){
   const {w,h}=viewport,portrait=w/h<.91;
   const tray=localView.hide||clip?0:viewport.tray;
-  const width=Math.max(2,w-(portrait?0:tray)),heightPx=Math.max(2,h-(clip?104:portrait?tray:0));
+  const width=Math.max(2,w-(portrait?0:tray)),heightPx=Math.max(2,h-(clip?$('tape').offsetHeight+10:portrait?tray:0));
   const tileW=portrait?width:Math.floor(width/2),tileH=portrait?Math.floor(heightPx/2):heightPx;
   const fields=meet.teams[0].members.length;
   if(software || fields<2)return false;
@@ -541,6 +541,7 @@ function splitView(meet,turns,when,at,height,flights,clip=false){
       const focus=turns.get(i)?.lane??Math.floor((fields-1)/2);
       const selected=i+'-'+focus;
       watchCamera(pass,meet,turns,lineup,when,{w:tileW,h:tileH,tray:0},at,height,flights,false,{camera:'focus',selected});
+      range.air(when,wind,true,pass);
       actors.sync(pass);gear.sync();
       renderer.setViewport(x,y,tileW,tileH);
       renderer.setScissor(x,y,tileW-Number(!portrait),tileH-Number(portrait));
@@ -744,6 +745,7 @@ function drawPose(human, x, height, replay) {
   if (after && flight.fault) dropArrow(flight.arrow,pose,clock-flight.releasedAt);
   if (!after && ['menu', 'prep', 'breathe', 'uchi', 'hiki', 'kai'].includes(state)) {
     activeArrow = manualArrow();
+    gear.equip(activeArrow);
     activeArrow.otoya = kind === 'otoya';
     activeArrow.visible = true;
     activeArrow.position.copy(nock);
@@ -1189,19 +1191,18 @@ function initBoardBatch() {
     boardBatches.push(b);
   }
 }
-function syncBoardBatch() {
+function syncBoardBatch(enabled=visibleBoards(), lanes=cfg.lanes) {
   if (!scene) return;
-  const enabled = visibleBoards();
-  const mask = cfg.mode + ':' + enabled + ':' + cfg.lanes;
+  const mask = (tape?.clip.mode??cfg.mode) + ':' + enabled + ':' + lanes;
   if (!boardBatchDirty && mask === boardBatchMask) return;
   boardBatchDirty = false;
   boardBatchMask = mask;
-  if (boardStations[0]?.lanes !== cfg.lanes) {
+  if (boardStations[0]?.lanes !== lanes) {
     for (const station of boardStations) {
-      station.lanes=cfg.lanes;
-      station.title.userData.setPositions?.(positions());
+      station.lanes=lanes;
+      station.title.userData.setPositions?.(POSITIONS_BY_SIZE[lanes]);
     }
-    for(const cell of boardCells) cell.g.position.x=((cfg.lanes-1)/2-cell.lane)*.5;
+    for(const cell of boardCells) cell.g.position.x=((lanes-1)/2-cell.lane)*.5;
   }
   for (const station of boardStations) {
     station.g.visible = !!(enabled & (1 << station.field));
@@ -1209,7 +1210,7 @@ function syncBoardBatch() {
   }
   for (const b of boardBatches) {
     let n = 0;
-    for (const o of b.items) if (o.lane<cfg.lanes && (enabled & (1 << o.field))) b.batch.setMatrixAt(n++, o.mesh.matrixWorld);
+    for (const o of b.items) if (o.lane<lanes && (enabled & (1 << o.field))) b.batch.setMatrixAt(n++, o.mesh.matrixWorld);
     b.batch.count = n;
     b.batch.instanceMatrix.needsUpdate = true;
   }
@@ -1388,6 +1389,7 @@ function updateNPC(dt) {
     recover(n.plan,clock,n.timing);
     registerTail(n.field,n.lane,n.plan,n.direction,n.shot);
     n.arrow=cfg.battle==='team'?teamArrow(n.field,n.lane,n.row):npcPool[npcPoolIndex++%npcPool.length];
+    gear.equip(n.arrow,n.equipment);
     n.arrow.otoya=n.kind==='otoya';
     n.arrow.visible=true;
     n.age=0;
@@ -1734,9 +1736,12 @@ function finishShot(verdict, p) {
   if (state !== 'flight') return;
   verdict.ground=flight.shot.ground;
   const recordCfg={...equipment()};
+  const shooter=activePerson();
+  const position=cfg.battle==='team' && cfg.lanes>1 ? positions()[activeLane]+'　' : '';
+  const round=match.phase==='enkin'?'遠近競射':(local?.round.name||phaseName())+' '+(shotRow()+1)+'射目';
   delete recordCfg.roster;
   (session.reviews??=[]).push({cfg:recordCfg,flight:{...flight,kind:match.kind,arrow:{otoya:flight.arrow.otoya}},
-    label:activePerson().initial+'　'+(match.phase==='enkin'?'遠近競射':(records.length+1)+'射目')});
+    label:(local?fieldLabel(playerField())+'　':'')+position+shooter.initial+'　'+round});
   if(session.reviews.length>240)session.reviews.shift();
   if(match.phase==='enkin') verdict.distance = verdict.ground ? Infinity : flight.shot.error;
   verdict.cause = flight.form.drawForm?.cause;
@@ -1744,7 +1749,10 @@ function finishShot(verdict, p) {
   flight.landedAt = clock;
   if (!skipped('impact')) {
     flight.inspection = LANDING_SECONDS;
-    landing.show(flight, clock, records.length + 1);
+    landing.show(flight, clock, records.length + 1, {
+      name: position+shooter.initial,
+      prior: (impactHistory.get(shooter.uid)||[]).slice(0,-1),
+    });
   }
   pushEvent(activeLane, verdict.hit, true, {
     ...verdict,
@@ -1803,7 +1811,7 @@ function startAtDraw() {
   $('notice').classList.remove('show');
 }
 function skipPreparation() {
-  if (!match || paused || held || spectator.active || contextLost) return;
+  if (!match || paused || held || spectator.active || contextLost || landing.current) return;
   if (duringEntry()) {
     match.skipNext = true;
     const stand=match.stands.get(playerField());
@@ -1925,6 +1933,7 @@ function hazukobore(part) {
   };
   letGo();
   arrow.visible = true;
+  gear.equip(arrow);
   arrow.otoya = match.kind === 'otoya';
   flight = {fault:true, form, arrow, releasedAt:clock, verdict};
   manualTail();
@@ -1947,6 +1956,8 @@ function release() {
   form.drawForm = stroke.form ?? drawForm(stroke);
   const s = solveRelease(equipment(), form, aim, wind, charge, kai, sway,manual?.rng??Math.random),
     a = manualArrow();
+  gear.equip(a);
+  a.otoya = match.kind === 'otoya';
   a.visible = true;
   const heldForm = form;
   flight = {
@@ -2002,7 +2013,7 @@ function recordImpact(p, verdict) {
   syncImpactStand();
   const key = activePerson().uid,
     list = impactHistory.get(key) || [];
-  const sample = verdict.fault ? {fault:true,type:verdict.target} : {
+  const sample = verdict.fault ? {fault:true,points:0,type:verdict.target} : {
     x: flight.shot.offset.x,
     y: flight.shot.offset.y,
     z: p.z, points: verdict.points,
@@ -2012,7 +2023,7 @@ function recordImpact(p, verdict) {
   };
   list.push(sample);
   impactHistory.set(key, list.slice(-4));
-  impactReview = flight.rest?.tip ?? null;
+  impactReview = flight?.rest?.tip ?? null;
   renderImpactHistory();
 }
 function renderImpactHistory() {
@@ -2103,7 +2114,8 @@ function updateRecords() {
     const value = pointRound() ? total(records.map(r=>r.points)) + '点' : match.hits[0]+'中';
     label.textContent = Math.min(n,match.goal)+' / '+match.goal+'射　'+value;
   }
-  if(local && !local.round.line)label.textContent=(manual?.person.initial||'')+'　'+local.round.name+(manual?' '+(manual.row+1)+' / '+match.goal+'射':'');
+  if(local && !local.round.line)label.textContent=manual?
+    (manual.side?'後 ':'前 ')+manual.person.initial+'　'+(local.round.index?local.round.name+' ':'')+(manual.row+1)+' / '+match.goal+'射':local.round.name;
   host.append(label);
   if(match.phase==='enkin')return;
   const current = [],
@@ -2113,7 +2125,7 @@ function updateRecords() {
     if (event.matchId !== match.id || event.series !== series) break;
     if (event.uid === activePerson().uid) current.unshift(event);
   }
-  for (let i = 0; i < (['izume', 'enkin'].includes(match.phase) ? 1 : Math.min(4, match.goal)); i++) {
+  for (let i = 0; i < (['izume', 'enkin'].includes(match.phase) ? 1 : Math.min(4, match.goal - series*4)); i++) {
     const icon = document.createElement('i'),
       r = current[i];
     icon.className = r ? (r.hit ? 'hit' : 'miss') : i === current.length ? 'current' : '';
@@ -2991,14 +3003,14 @@ function renderLedger(start) {
         (r.lane + 1) +
         '番 ' +
         (r.hit ? '○' : '×'),
-      r.kai.toFixed(1) + '秒',
-      Math.round(r.charge) + '%',
-      r.fault ? '失・筈こぼれ' : r.ground
+      r.timeout ? '—' : r.kai.toFixed(1) + '秒',
+      r.timeout ? '—' : Math.round(r.charge) + '%',
+      r.timeout ? '時間超過' : r.fault ? '失・筈こぼれ' : r.ground
         ? '手前 ' + (rangeLength() + r.impactZ).toFixed(1) + 'm'
         : r.target === 'fan'
           ? '扇'
           : (r.error * 100).toFixed(1) + 'cm',
-      pointRound() ? r.points+'点' : outdoors() ? (r.hit?'○':'×') : r.points + 'pt',
+      r.phase==='enkin' ? metric(r.distance) : r.target==='enteki' ? r.points+'点' : outdoors() ? (r.hit?'○':'×') : r.points + 'pt',
     ]) {
       const td = document.createElement('td');
       td.textContent = val;
@@ -3016,19 +3028,31 @@ $('laterPage').onclick = () => {
 // distant misses and ground contacts from making the paper unreadable.
 function renderWindChart() {
   const host = $('windRows');
-  $('farReview').hidden = !outdoors();
+  $('farReview').hidden = !outdoors() || !records.length;
   host.replaceChildren();
   if (!outdoors()) return;
-  for (let i=0; i<records.length; i+=4) {
-    const block = records.slice(i,i+4);
+  // Consecutive entries in a team match usually belong to different
+  // archers. Never merge players, stands, or shoot-offs on one paper.
+  const groups = new Map();
+  for(const r of records){
+    const key=[r.matchId,r.uid,r.tachi].join('/');
+    if(!groups.has(key))groups.set(key,[]);
+    groups.get(key).push(r);
+  }
+  for (const block of groups.values()) {
+    const first=block[0], type=first.target, isLine=TARGETS[type].line, scored=type==='enteki';
     const section = document.createElement('section');
     const paper = document.createElement('canvas');
     paper.width = paper.height = 320;
     const c = paper.getContext('2d');
     c.translate(160,160);
-    printTarget(c, cfg.farTarget, 125);
+    const extent=Math.max(TARGETS[type].radius*1.14,...block.filter(r=>!r.fault&&!r.ground).map(r=>r.error));
+    const scale=142/extent;
+    printTarget(c, type, TARGETS[type].radius*scale);
     const title = document.createElement('b');
-    title.textContent = (i/4+1)+'立目　'+total(block.map(r=>r.points))+(pointRound()?'点':'中');
+    const who=local?fieldLabel(first.field)+'　'+local.teams[first.field].members[first.lane].initial+'　':'';
+    const label=first.izume?local.rounds[first.izume].name+'（競射'+first.izume+'回目）':first.tachi+'立目';
+    title.textContent=who+label+(isLine?'':'　'+total(block.map(r=>r.points))+(scored?'点':'中'));
     paper.setAttribute('aria-label',title.textContent+'の矢所');
     section.append(paper,title);
     for (const [j,r] of block.entries()) {
@@ -3036,11 +3060,11 @@ function renderWindChart() {
       const wind = r.shotWind;
       const component = (n, negative, positive) => Math.abs(n)<.0005 ? '0' :
         (n<0?negative:positive)+(Math.abs(n)*100).toFixed(Math.abs(n)<.1?1:0);
-      const offset = r.fault ? '筈こぼれ' : r.ground ? '手前 '+(rangeLength()+r.impactZ).toFixed(1)+'m' :
+      const offset = r.timeout ? '時間超過' : r.fault ? '筈こぼれ' : r.ground ? '手前 '+(rangeLength()+r.impactZ).toFixed(1)+'m' :
         component(r.impactX,'左','右')+'　'+component(r.impactY,'下','上');
-      const value = pointRound() ? r.points+'点' : r.hit ? '○' : '×';
+      const value = isLine ? metric(r.distance) : scored ? r.points+'点' : r.hit ? '○' : '×';
       const speed = wind == null ? '—' : (Math.abs(wind)<.05?'·':wind<0?'←':'→')+' '+Math.abs(wind).toFixed(1);
-      for (const text of [j+1,speed,offset,value]) {
+      for (const text of [isLine?'':j+1,speed,offset,value]) {
         const span = document.createElement('span');
         span.textContent=text;
         line.append(span);
@@ -3048,7 +3072,6 @@ function renderWindChart() {
       if (r.hit) line.className='hit';
       section.append(line);
       if (r.fault || r.ground) continue;
-      const scale = Math.min(250,142/Math.max(0.001,r.error));
       c.save();
       c.translate(r.impactX*scale,-r.impactY*scale);
       c.fillStyle=r.hit?'#114941':'#a53424';
@@ -3059,7 +3082,7 @@ function renderWindChart() {
       c.fill(); c.stroke();
       c.textAlign='center'; c.textBaseline='middle';
       c.font='bold 20px system-ui'; c.fillStyle='#fff';
-      c.fillText(j+1,0,0);
+      if(!isLine)c.fillText(j+1,0,0);
       c.restore();
     }
     host.append(section);
@@ -3086,7 +3109,7 @@ function recordResults() {
             ' cm　・　的中率 ' +
             Math.round((records.filter((v) => v.hit).length / records.length) * 100) +
             ' %'
-        : records.every(r=>r.fault) ? '筈こぼれ。動作ごとに一呼吸おいてみましょう。' : '矢が的の手前に落ちました。充実を待ってから離してみましょう。',
+        : records.some(r=>r.timeout) ? '時間超過あり。持ち時間を確認しましょう。' : records.every(r=>r.fault) ? '筈こぼれ。動作ごとに一呼吸おいてみましょう。' : '矢が的の手前に落ちました。充実を待ってから離してみましょう。',
     );
   }
   stateAge = 0;
@@ -3122,15 +3145,13 @@ function recordResults() {
     ' / ' +
     (cfg.control === 'all' ? '全員操作' : '自分のみ') +
     ' / ' +
-    (cfg.control==='all' ? '個別の弓具' : cfg.kg+'kg '+bowFor(cfg).name) +
-    ' / ' +
-    ARROWS[cfg.arrow].name;
+    (cfg.control==='all' ? '個別の弓具' : cfg.kg+'kg '+bowFor(cfg).name+' / '+ARROWS[cfg.roster[0].arrow||cfg.arrow].name);
   $('resultHits').textContent = hits + ' / ' + shots;
   if (cfg.coach) $('resultStage').textContent = STAGES[cfg.mode].name + ' / 監督モード / ' + cfg.college + '大学';
   $('resultHits').nextElementSibling.textContent = cfg.coach ? 'チームの的中 / 行射数' : '的中 / 操作した射';
   $('resultPoints').parentNode.hidden = $('resultQuality').parentNode.hidden = cfg.coach;
   if (outdoors()) {
-    put('resultStage', '個人記録会　60m　'+TARGETS[targetType()].name+' ／ '+cfg.kg+'kg '+bowFor(cfg).name+' ／ '+ARROWS[cfg.arrow].name);
+    put('resultStage', '個人記録会　60m　'+TARGETS[targetType()].name+' ／ '+cfg.kg+'kg '+bowFor(cfg).name+' ／ '+ARROWS[cfg.roster[0].arrow||cfg.arrow].name);
   }
   put('pointsLabel', pointRound() ? '得点' : outdoors() ? '判定' : '射品');
   put('resultNote', pointRound() ? '中心から10・9・7・5・3点。外れと失は0点です。同点なら的中数でベストを判定します。'
@@ -3186,12 +3207,14 @@ function bestKey() {
 }
 function resetRange() {
   landing.clear();
+  $('replayNow').hidden=true;
   letGo();
   if(local) {
     local=null;manual=null;tape=null;session=null;match=null;
-    $('replayNow').hidden=true;$('chooseLane').hidden=true;
+    $('chooseLane').hidden=true;
     Object.assign(cfg,beforeLocal);
     $('localBar').hidden=true;$('stage').classList.remove('hide-watch');
+    $('stageName').classList.remove('urgent');
     $('result').classList.remove('local-result');
     $('teamResult').replaceChildren();
     $('viewControls').hidden=true;
@@ -3485,6 +3508,19 @@ function setSound() {
 }
 $('closeDrawer').onclick = closeCustom;
 
+function arrowOwner() {
+  const p=cfg.roster[editor.idx()];
+  return p.arrow ? p : cfg;
+}
+$('ownArrows').onchange = e => {
+  const p=cfg.roster[editor.idx()];
+  for(const key of ['arrow','feather','thread']){
+    if(e.target.checked)p[key]=cfg[key];else delete p[key];
+  }
+  persist();
+  editor.render();
+  applyEquipment();
+};
 function refreshEquipmentUI() {
   if (!bow) return;
   redraw();
@@ -3500,13 +3536,15 @@ function refreshEquipmentUI() {
   $('drawWeight').value=String(selected.kg);
   $('bowMaterial').value=selected.model;
   $('finish').value = cfg.finish;
-  $('arrowMaterial').value = cfg.arrow;
+  $('ownArrows').checked = !!cfg.roster[editor?.idx()||0].arrow;
+  put('arrowScope', $('ownArrows').checked ? selected.initial+' の矢' : '専用の矢を使わない選手に共通');
+  $('arrowMaterial').value = selected.arrow;
   $('tsunomi').value = cfg.tsunomi;
   for (const [key, data] of Object.entries({ feather: FEATHERS, thread: THREADS, grip: GRIPS })) {
-    $(key + 'Label').textContent = data[cfg[key]].name;
+    $(key + 'Label').textContent = data[selected[key]].name;
     $(key + 'Choices')
       .querySelectorAll('button')
-      .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.value === cfg[key])));
+      .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.value === selected[key])));
   }
   $('speedStat').textContent = stats.speed.toFixed(1) + ' m/s';
   $('stabilityStat').textContent = Math.round(100 / stats.sway) + '%';
@@ -3514,9 +3552,9 @@ function refreshEquipmentUI() {
   $('stabilityStatBar').style.setProperty('--amount', clamp(100 / stats.sway, 0, 100) + '%');
   $('equipmentNote').textContent =
     bowFor(selected).note +
-    (cfg.arrow === 'bamboo'
+    (selected.arrow === 'bamboo'
       ? ' 竹矢は風の影響を抑え、重い的中音に。'
-      : cfg.arrow === 'carbon'
+      : selected.arrow === 'carbon'
         ? ' カーボン矢は軽く、速い矢飛び。横風には注意。'
         : ' ジュラルミン矢は標準バランス。');
 }
@@ -3536,7 +3574,8 @@ function fillSwatches() {
       b.setAttribute('aria-label', item.name);
       b.setAttribute('aria-pressed', String(cfg[key] === value));
       b.onclick = () => {
-        cfg[key] = value;
+        const dest = key==='grip' ? cfg : arrowOwner();
+        dest[key] = value;
         persist();
         applyEquipment();
       };
@@ -3584,7 +3623,10 @@ function letGo() {
   $('hold').classList.remove('held');
 }
 function setPaused(reason = 'button') {
-  if(tape){$('tapePlay').click();return}
+  if(tape){
+    if(reason==='button'||!tape.paused)$('tapePlay').click();
+    return;
+  }
   if (paused || ['menu', 'result', 'intermission', 'eliminated', 'order'].includes(state)) return;
   paused = true;
   mustRehold = ['uchi', 'hiki', 'kai'].includes(state);
@@ -3717,10 +3759,14 @@ function installInput() {
   // In landscape the next hold/prepare button can be directly under
   // this one. Consume the second tap of a double tap at that spot.
   let lastSkip;
-  $('skipLanding').onclick = e => {
-    if (e.detail) lastSkip = { x:e.clientX, y:e.clientY, at:e.timeStamp };
-    skipLanding();
-  };
+  $('skipLanding').onclick = skipLanding;
+  // Remember the click before the action hides its own button. A second
+  // pointerdown here would otherwise reach the newly exposed canvas.
+  $('stage').addEventListener('click', e => {
+    if (e.detail && e.target.closest?.('#skipLanding,#skipPrep,#advanceCPU,#nextArrow,#localSkip')) {
+      lastSkip = { x:e.clientX, y:e.clientY, at:e.timeStamp };
+    }
+  });
   function guardRepeat(e) {
     if (!lastSkip || e.timeStamp - lastSkip.at > 300 || e.target === $('skipLanding')) return;
     if (Math.hypot(e.clientX-lastSkip.x, e.clientY-lastSkip.y) < 28) {
@@ -3768,7 +3814,11 @@ function installInput() {
     }
     if (e.target.matches?.('input,select,textarea,a,summary,button:not(#hold)')) return;
     if(e.code==='KeyF' && !held){e.preventDefault();(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.())?.catch(()=>{});return}
-    if(local && e.code==='KeyN'){e.preventDefault();fastForward('next');return}
+    if(local && e.code==='KeyN'){
+      e.preventDefault();
+      if(!landing.current)fastForward('next');
+      return;
+    }
     if (e.code === 'KeyS' && !$('skipPrep').hidden) {
       e.preventDefault();
       skipPreparation();
@@ -3916,6 +3966,7 @@ function stepMatch(dt) {
     $('nextArrow').hidden = false;
     put(
       'nextArrow',
+      local?local.round.fields.every(f=>f.ended)?(local.winner===undefined?'競射へ　→':'成績を見る　→'):'試合を続ける　→':
       match.phase === 'normal' && match.cursor >= match.goal * rowSize() - 1 ? '成績を見る　→' :
         match.phase==='normal' && cfg.battle==='individual' ? '次の一射へ　→' : '次の射手へ　→',
     );
@@ -3968,7 +4019,7 @@ function syncTime(now) {
     pacing.restart(now);
     return;
   }
-  pacing.advance(now, spectator.active ? watchRate() : 1, spectator.skipping && state !== 'result');
+  pacing.advance(now, spectator.active ? watchRate : 1, spectator.skipping && state !== 'result');
 }
 function restartClock(now = playClock.performance.now()) {
   last = now;
@@ -4833,7 +4884,9 @@ for (const [id, key] of [
   ['tsunomi', 'tsunomi'],
 ])
   $(id).onchange = () => {
-    cfg[key] = key === 'weight' ? +$(id).value : $(id).value;
+    const dest = key==='arrow' ? arrowOwner() : cfg;
+    dest[key] = $(id).value;
+    if(key==='arrow')editor.render();
     persist();
     applyEquipment();
   };
@@ -5049,7 +5102,7 @@ $('advanceCPU').onclick=()=>{
   let ticks=0;
   session.fast=true;
   try {
-    while(['process','npc'].includes(state) && !spectator.active && ticks++<6000)stepMatch(.05);
+    while(['process','npc'].includes(state) && !spectator.active && ticks++<36000)stepMatch(1/120);
   }finally{
     session.fast=false;
     restartClock();
@@ -5210,7 +5263,6 @@ function startField(f) {
     shotIndex=records.length;
     match.cursor=f.shots;
     prepShot();
-    notify(f.team.name+'　'+person.initial+' の番です');
   }else{
     const n={person,lane,field:side,row,ctx,side:side?'away':'home',done:(hit,sample)=>{
       landLocal(turn,{...sample,hit,kai:sample.hold*n.timing.kai/n.speed,
@@ -5246,10 +5298,13 @@ function landLocal(turn,sample){
   localView.clear();
   if(!session.fast && !spectator.skipping && local.round.line)notify(turn.person.initial+'　'+metric(entry.distance));
 }
+function manualRecord({lane,side,row,person},v){
+  return {...v,matchId:match.id,lane,field:side,row:row%4,series:Math.floor(row/4),tachi:Math.floor(row/4)+1,
+    human:true,phase:match.phase,uid:person.uid,personName:person.name,izume:local.round.index};
+}
 function manualImpact(hit,v){
-  const {lane,side,row,person,ctx}=manual;
-  const e={...v,matchId:match.id,lane,field:side,row:row%4,series:Math.floor(row/4),tachi:Math.floor(row/4)+1,
-    human:true,phase:match.phase,uid:person.uid,personName:person.name,hit,izume:local.round.index};
+  const {person,ctx}=manual;
+  const e=manualRecord(manual,{...v,hit});
   records.push(e);
   session.controlled++;
   const sample={hit,x:e.impactX,y:e.impactY,ground:e.ground,fault:e.fault,type:targetType(),kai:v.kai,focus:v.focus,
@@ -5267,6 +5322,11 @@ function timeoutLocal(f) {
   if(turn===manual){
     letGo();
     mustRehold=false;
+    // Keep the manual ledger, impact map and percentages aligned with
+    // the field ticket, without inventing a launch, focus or impact.
+    const v={hit:false,timeout:true,fault:true,points:0,target:targetType()};
+    recordImpact(null,v);
+    records.push(manualRecord(turn,v));
     session.controlled++;
     afterMental(false);
     $('hold').hidden=true;
@@ -5303,10 +5363,13 @@ function stepLocal(dt){
     if(f.turn){
       const n=actions.get(f.side);
       f.turn.phase=f.turn===manual?state:n?actionAt(n,clock).phase:f.turn.phase;
-      if(local.rules.time!=='none' && n?.releasedAt==null && f.turn.phase!=='flight'){
+      // A shared device cannot accept the next archer's input during a
+      // close-up. Keep preparation and the opposing field running normally.
+      const blocked = f.turn === manual && landing.current;
+      if(!blocked && local.rules.time!=='none' && n?.releasedAt==null && f.turn.phase!=='flight'){
         f.remaining=Math.max(0,f.remaining-dt);
         if(local.rules.time==='archer')f.budgets[f.turn.lane]=f.remaining;
-        if(!f.remaining)timeoutLocal(f);
+        if(f.remaining<1e-8){f.remaining=0;timeoutLocal(f)}
       }
     }else if(!f.ended && !actions.has(f.side) && (!manual || (manual.side!==f.side && !local.alternate))){
       if(local.rules.order==='free' && f.side===0 && !spectator.active && f.picked!==f.shots && f.ready<=clock){
@@ -5318,7 +5381,7 @@ function stepLocal(dt){
       }else startField(f);
     }
   }
-  if(manual || !round.fields.every(f=>f.ended&&f.ready<=clock))return;
+  if(manual || landing.current || !round.fields.every(f=>f.ended&&f.ready<=clock))return;
   if(local.winner===undefined && round.fields.every(f=>f.history.every(s=>s.timeout))) {
     local.doubleTimeout=true;
   }
@@ -5337,11 +5400,25 @@ function renderLocal(){
   const drawing=['uchi','hiki','kai','flight'].includes(state);
   $('localBar').classList.toggle('drawing',drawing);
   $('localTable').disabled=drawing;
-  $('jumpTurn').hidden=drawing||state==='breathe'||state==='prep';
+  $('jumpTurn').hidden=drawing||state==='breathe'||state==='prep'||state==='review'||state==='aftermath';
   $('localSkip').hidden=$('jumpTurn').hidden;
   $('advanceCPU').hidden=true;
   $('replayNow').hidden=state!=='review'||flight?.fault;
-  put('localTable',compact(local));
+  const field=manual && local.round.fields[manual.side];
+  const timed=field && field.turn===manual && state!=='flight' && Number.isFinite(field.remaining);
+  if(timed){
+    put('stageName','残り '+Math.ceil(field.remaining)+' 秒');
+    $('stageName').classList.toggle('urgent',field.remaining<=5);
+  }else{
+    $('stageName').classList.remove('urgent');
+    put('stageName',local.round.line?'遠近競射':outdoors()?'遠的 60m　'+farRule():'近的 28m');
+  }
+  const table=compact(local);
+  put('localTable',spectator.active || local.round.line ? table : local.round.fields.map((f,i)=>
+    (i?'後 ':'前 ')+f.hits+'中 / '+f.shots+'射'+(local.round.target==='enteki'?' '+f.points+'点':'')+(f.ended?' 済':'')
+  ).join('\n'));
+  const description='的中表を開く　'+table;
+  if($('localTable').ariaLabel!==description)$('localTable').ariaLabel=description;
   $('viewControls').hidden=!spectator.active;
   $('stage').classList.toggle('hide-watch',spectator.active&&localView.hide);
   if($('tachiDialog').open)refreshSheet();
@@ -5372,6 +5449,7 @@ function localResult(){
   localView.save(local,session.outcome);
 }
 function watchRate(){
+  if(!spectator.active)return 1;
   if(local && localView.slow && spectator.speed>1) {
     for(const n of actions.values())if(n.hot && (!n.landed || clock-n.releasedAt<n.shot.contactTime+.5) &&
       ['uchi','hiki','kai','flight','zanshin','lower'].includes(actionAt(n,clock).phase))return 1;
@@ -5416,7 +5494,7 @@ function seekAutomatic(){
   }finally{session.fast=false}
 }
 function fastForward(kind){
-  if(!local || session.finished || paused || held || mustRehold || tape || state==='breathe')return;
+  if(!local || session.finished || paused || held || mustRehold || tape || landing.current || state==='breathe')return;
   if(state==='prep'){skipPreparation();return}
   if(state==='review'){nextShot();return}
   if(['uchi','hiki','kai','flight'].includes(state))return;
@@ -5446,7 +5524,23 @@ const startTape=installViewing({
     if(tape||held||!clip.rounds.length)return;
     tape=startTape(clip,last);
     $('tapeAngle').querySelector('[value=dual]').disabled=software||clip.teams[0].members.length===1;
-    tape.pool=[...arrowPool,...npcPool].map(a=>[a.visible,a.position.clone(),a.quaternion.clone(),a.otoya]);
+    tape.pool=[...arrowPool,...npcPool].map(a=>[a.visible,a.position.clone(),a.quaternion.clone(),a.otoya,a.finish]);
+    tape.panels=boardCells.map(c=>c.g.rotation.y);
+    tape.spot=document.createElement('span');
+    tape.spot.id='tapeSpot';
+    tape.spot.hidden=true;
+    tape.spot.setAttribute('aria-hidden','true');
+    $('tape').before(tape.spot);
+    for (const station of boardStations) {
+      station.g.position.x=boardPosition(station.field,clip.mode);
+      if(station.field>1 || clip.mode==='enteki')continue;
+      station.label=null;
+      const old=station.title.material.map;
+      station.title.material.map=namePlate(clip.teams[station.field].name);
+      station.title.material.map.colorSpace=T.SRGBColorSpace;
+      old?.dispose();
+    }
+    windSock.visible=clip.mode!=='enteki';
     $('stage').classList.add('watching-tape');
     $('tape').hidden=false;
     audio.pause(true);
@@ -5456,9 +5550,12 @@ const startTape=installViewing({
   stop(){
     if(!tape)return;
     [...arrowPool,...npcPool].forEach((a,i)=>{
-      const [on,pos,q,otoya]=tape.pool[i];
+      const [on,pos,q,otoya,finish]=tape.pool[i];
+      a.finish=finish;
       a.visible=on;a.position.copy(pos);a.quaternion.copy(q);a.otoya=otoya;
     });
+    tape.spot.remove();
+    boardCells.forEach((c,i)=>{c.g.rotation.y=tape.panels[i]});
     tape=null;
     $('stage').classList.remove('watching-tape');
     $('tape').hidden=true;
@@ -5493,6 +5590,20 @@ function replayMotion(s,now){
   const [from,to]={prep:[s.started,draw],uchi:[draw,start],hiki:[start,kaiAt],kai:[kaiAt,s.release]}[phase];
   return {phase,kind:s.kind,progress:clamp((now-from)/Math.max(.001,to-from),0,1),direction:s.direction};
 }
+// The board presents a frame of the recording. Never expose the final
+// result while rewinding, or write the replay marks into live score data.
+function tapeBoard(t,r,finished,stands,n) {
+  const key=[r.index,finished.length,...stands].join('|');
+  if(t.board===key)return;
+  t.board=key;
+  for(const c of boardCells)c.g.rotation.y=0;
+  for(const s of finished){
+    if(Math.floor(s.row/4)!==stands[s.side])continue;
+    panel(s.side,s.lane,s.row).g.rotation.y=-(s.hit?1:2)*Math.PI*2/3;
+  }
+  boardBatchDirty=true;
+  syncBoardBatch(t.clip.mode==='enteki'?0:3,n);
+}
 function showTape(now) {
   const t=tape;
   if(!t.paused && t.last)t.time=Math.min(t.end,t.time+t.rate*Math.min(1,(now-t.last)/1000));
@@ -5511,6 +5622,11 @@ function showTape(now) {
   for(const a of [...arrowPool,...npcPool])a.visible=false;
   const visible=r.shots.filter(s=>s.started<=time);
   const finished=visible.filter(s=>s.landed<=time);
+  const selected=$('tapeWho').value;
+  const focus=tapeShot(t,selected);
+  const caption=tapeCaption(r,clip.teams,finished,focus,time);
+  put('tapeInfo',caption.info);
+  put('tapeStatus',caption.status);
   // Keep all the personal clocks for this instant, even those that
   // have not yet received a turn. Only released arrows enter the pool.
   // A saved departure is in the future for most seek positions.
@@ -5543,23 +5659,53 @@ function showTape(now) {
     poseOther(o,time,motion);
   }
   const stands=[0,1].map(side=>Math.floor((visible.findLast(s=>s.side===side)?.row??0)/4));
-  for(const s of visible.filter(s=>s.shot&&s.release<=time&&Math.floor(s.row/4)===stands[s.side]).slice(-2*4*MAX_LANES)){
+  tapeBoard(t,r,finished,stands,n);
+  for(const s of visible.filter(s=>!s.fault&&s.shot&&s.release<=time&&Math.floor(s.row/4)===stands[s.side]).slice(-2*4*MAX_LANES)){
     const slot=(s.row%4)*MAX_LANES+s.lane;
     const a=(s.side?npcPool:arrowPool)[slot],shot=s.shot,age=Math.min(time-s.release,shot.contactTime);
-    const p=flightAt(shot,age);
+    const landed=time>=s.landed;
+    const p=flightAt(shot,landed?shot.contactTime:age);
     const dir=vec(p.vx,p.vy,p.vz).normalize(),point=vec(p.x,p.y,p.z);
-    a.visible=true;a.otoya=s.kind==='otoya';plant(a,point,dir);
-    if(time<s.landed)air.push({arrow:a,lane:s.lane,field:s.side});
+    // Sample the same contact surfaces as live play, once per shaft. A
+    // clear miss over the bank must never hang in the air on a replay.
+    if(landed && !t.tips.has(s)){
+      t.tips.set(s,s.hit?range.stick(point,dir,r.target):shot.ground?point:range.backstop(point,dir));
+    }
+    const tip=landed?t.tips.get(s):point;
+    if(!tip)continue;
+    gear.equip(a,clip.teams[s.side].members[s.lane]);
+    a.visible=true;a.otoya=s.kind==='otoya';plant(a,tip,dir);
+    if(!landed){
+      a.rotateZ((a.otoya?-1:1)*age*16);
+      air.push({arrow:a,lane:s.lane,field:s.side});
+    }
   }
   const roof=stageGroups[clip.mode]?.userData.roof;
   if(roof)roof.visible=false;
-  watchCamera(camera,clip,turns,lineup,time,viewport,at,height,air,true);
-  if($('tapeAngle').value!=='dual'||!splitView(clip,turns,time,at,height,air,true)){
-    actors.sync(camera);gear.sync();
-    renderer.render(scene,camera);
+  const current=focus?.round===r.index && (!shared || focus.side===(visible.at(-1)?.side??0));
+  const follow=current?focus.side+'-'+focus.lane:shared?'':selected;
+  const contact=current && time>=focus.landed?focus.shot:null;
+  watchCamera(camera,clip,turns,lineup,time,viewport,at,height,air,true,{selected:follow,contact});
+  // A shared 60 m mat may contain twelve shafts. Identify this impact
+  // on the rendered surface, never a projected point for an airborne shot.
+  t.spot.hidden=true;
+  if(contact && $('tapeAngle').value==='target'){
+    const point=focus.hit?contact.contact:t.tips.get(focus);
+    if(point){
+      const uv=vec().copy(point).project(camera);
+      if(Math.max(Math.abs(uv.x),Math.abs(uv.y),Math.abs(uv.z))<=1){
+        t.spot.style.left=(1+uv.x)*50+'%';
+        t.spot.style.top=(1-uv.y)*50+'%';
+        t.spot.hidden=false;
+      }
+    }
   }
-  const totals=clip.teams.map((team,i)=>team.name+' '+finished.filter(s=>s.side===i&&s.hit).length+'中 / '+finished.filter(s=>s.side===i).length+'射');
-  put('tapeInfo',r.name+'　'+totals.join('　')+'　'+time.toFixed(1)+'秒');
+  if($('tapeAngle').value!=='dual'||!splitView(clip,turns,time,at,height,air,true)){
+    range.air(time,0,true,camera);
+    actors.sync(camera);gear.sync();
+    if(software)renderer.last=-1;
+    renderer.render(scene,camera,now/1000);
+  }
   $('tapeTime').value=time;
   put('tapePlay',t.paused?'再生':'停止');
 }

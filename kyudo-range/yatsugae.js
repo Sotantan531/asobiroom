@@ -32,12 +32,33 @@ export function handOf(kind,row=kind==='otoya'?1:0,goal=kind==='haya'||kind==='o
   return {slot,count,put:slot===0&&count>2,take:slot===2,change:slot%2===1};
 }
 
+// These two personalized curves change when the arrow is held, even
+// though the total preparation interval is fixed. Use the same clock for
+// the fingers, captions and seek positions. Only a seek needs its inverse.
+function adjustedTime(u,f){
+  return u+.115*(f.hookSpeed+.4*f.lower)*arc(over(u,4.45,5.55))
+    +.11*(f.setGrip+.3*f.wait)*arc(over(u,7.1,10.6));
+}
+export function nockingAge(kind,mark,shooting){
+  const f=formFor({shooting});
+  let lo=mark-.17,hi=mark+.17;
+  if(adjustedTime(mark,f)!==mark){
+    for(let i=0;i<26;i++){
+      const mid=(lo+hi)/2;
+      if(adjustedTime(mid,f)<mark)lo=mid;
+      else hi=mid;
+    }
+    mark=(lo+hi)/2;
+  }
+  return mark-(kind==='haya'?0:2.6);
+}
+
 // The phase boundaries are shared by the instructions and pose resolver.
 // A single arrow never acquires a partner, including distance shoot-offs.
 export function nockingCue(kind,t,style,shooting,row,goal){
   const {put,take,change}=handOf(kind,row,goal);
   const short=kind!=='haya';
-  const u=t+(short?2.6:0);
+  const u=adjustedTime(t+(short?2.6:0),formFor({shooting}));
   if(t>=readyAt(kind))return readyCue(t-readyAt(kind),style==='shamen',shooting);
   if(t<.75)return ['執り弓','TORIYUMI','末弭を床へ静かに下ろす。'];
   if(put&&t<4.42)return ['持矢を置く','YONTSUYA','次の一手を射位の床に並べる。'];
@@ -46,8 +67,10 @@ export function nockingCue(kind,t,style,shooting,row,goal){
   if(u<4.45)return ['胴造り','DOZUKURI','弓を安定させ、腰を据える。'];
   if(u<5.6)return ['弦返し','TSURUGAESHI','末弭を床に着け、弓を起こす前に弦を下へ返す。'];
   if(u<7.1)return ['弓を起こす','YUMI','弦と弓を一緒に起こし、体の前に立てる。'];
+  if(kind==='haya'&&u>=8.55&&u<9)return ['取矢','TORIYA','甲矢を弓手で支え、乙矢を馬手の小指に残す。'];
   if(u<9)return ['矢番え','YATSUGAE',kind==='haya'?'甲矢は弓手の人差し指と中指の間へ。乙矢は馬手の小指に残す。':'弓手の人差し指と中指で篦を支える。'];
   if(u<9.59)return ['矢送り','YATSUGAE','弓手の二指で支え、馬手の親指・人差し指・中指で篦を挟んで送る。'];
+  if(u<10.08)return ['筈への持ち替え','YATSUGAE','篦を弓手で支えたまま、馬手を筈の横へ移す。'];
   if(u<10.6)return ['筈を送る','YATSUGAE','筈を横から包んで中仕掛けに合わせる。'];
   if(u<11.4)return ['矢番え','YATSUGAE','筈を押さえ、本弭を左膝頭に置く。'];
   return ['待機','DOZUKURI','本弭を左膝に置き、矢を水平に保って待つ。'];
@@ -95,8 +118,7 @@ export function prepareBow(actor,ready,kind='single',age,x=0,floor=0,context={})
   // Grip speed and familiarity adjust the interior of the clip only.
   const short=kind!=='haya';
   const u=age+(short?2.6:0);
-  const t=u+.115*(f.hookSpeed+.4*f.lower)*arc(over(u,4.45,5.55))
-    +.11*(f.setGrip+.3*f.wait)*arc(over(u,7.1,10.6));
+  const t=adjustedTime(u,f);
   const lift=over(t,5.6,7.1),flip=over(t,4.45,5.55);
   const contact=over(age,.05,.75);
   const place=over(t,7.1,8.6), approach=over(t,6.38,8.55);

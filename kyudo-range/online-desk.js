@@ -22,7 +22,9 @@ const outfit = (p) => [gender(p), p.style === 'shamen' ? '斜面' : '正面',
   MODELS[p.model].brand + ' ' + p.kg + ' kg'].join(' · ');
 const distance = (mm) => distanceLabel(mm == null ? null : mm / 1000);
 const place = (slot, n) => POSITIONS_BY_SIZE[n]?.[slot] ?? (n === 1 ? '単独' : slot === 0 ? '大前' : '落');
-const rounds = (s) => {
+// A timeout or withdrawal ends play before the referee archives the
+// current round. Use the very same ledger for the scorebook and export.
+export const rounds = (s) => {
   if (!s.round) return [];
   const last = s.history.at(-1);
   return last && last.kind === s.round.kind && last.no === s.round.no ? s.history : [...s.history, s.round];
@@ -96,7 +98,7 @@ export function onlineDesk(actions) {
           <label>集中力<select data-key="focus"><option value="true">呼吸に合わせる</option><option value="false">呼吸判定なし</option></select></label>
           <label>緊張<select data-key="pressure"><option value="true">あり</option><option value="false">なし</option></select></label>
         </div>
-        <p>持ち時間には準備と行射を含み、相手の手番・着弾演出中は減りません。競射ごとに回復します。制限時間なしでも通信切断時は猶予後に棄権となります。</p>
+        <p>持ち時間は自分の手番の準備から離れまで。団体は矢所の確認中も次の選手に手番が移ると時計が進みます。競射ごとに回復します。制限時間なしでも通信切断時は猶予後に棄権となります。</p>
         <div class="kn-actions"><button data-op="save">条件を保存</button><button data-op="load">保存条件から複製</button><button data-op="reset">初期化</button></div>
       </details>
       <div data-part="scale" class="kn-scale" hidden>中心から</div>
@@ -570,7 +572,7 @@ export function onlineDesk(actions) {
   const h = Object.fromEntries([...live.querySelectorAll('[data-hud]')].map((el) => [el.dataset.hud, el]));
   for (const key of ['field','pace','choose','camera','follow']) h[key].onchange = () => { actions(key,h[key].value); live.focus({preventScroll:true}); };
   for (const key of ['prev','next','pause','live','slow']) h[key].onclick = () => actions(key);
-  h.skip.addEventListener('click', () => actions('skip'));
+  h.skip.addEventListener('click', e => actions('skip', e));
   h.score.addEventListener('click', () => actions('scores'));
   let shown = false;
   function active(showing) {

@@ -314,7 +314,10 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
           <option value="smoked">煤竹</option>
           <option value="natural">白木</option>
         </select></label
-      ><label for="arrowMaterial"
+      >
+      <label><input type="checkbox" id="ownArrows" aria-describedby="arrowScope"> この選手専用の矢を使う</label>
+      <p id="arrowScope" class="small-note"></p>
+      <label for="arrowMaterial"
         >矢の素材<select id="arrowMaterial">
           <option value="dural">ジュラルミン · 標準</option>
           <option value="carbon">カーボン · 軽量</option>
@@ -344,7 +347,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         <details class="fold" id="farReview" open hidden>
           <summary>一立ごとの矢所 <small>横風 m/s　左右・上下 cm</small></summary>
           <div id="windRows"></div>
-          <p class="small-note">数字は射順。大きく外れた矢は、外れた方向を図の端に示します。</p>
+          <p class="small-note">数字は射順です。的を外れた矢も収まるよう、図ごとに縮尺を変えています。</p>
         </details>
         <section id="finalStandings" hidden>
           <h3>個人戦 最終順位</h3>
@@ -398,10 +401,12 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     <div id="landingView" hidden>
       <canvas width="312" height="312" aria-hidden="true"></canvas>
       <div role="status" aria-atomic="true">
+        <span class="landing-archer"></span>
         <div class="landing-title">矢所 <b class="landing-label"></b></div>
         <strong class="landing-distance"></strong>
         <span class="landing-offset"></span>
       </div>
+      <i class="landing-time" aria-hidden="true"></i>
       <button id="skipLanding" type="button" aria-keyshortcuts="S" aria-label="矢所の確認をスキップ">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5L15 12 4 19ZM19 5V19"/></svg>
         スキップ<kbd>S</kbd>
@@ -459,11 +464,11 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     <button hidden id="replayNow">射形を確認</button>
     <button id="showWatch">操作を表示</button>
     <section id="tape" hidden aria-label="保存した試合の再生">
-      <output id="tapeInfo"></output>
+      <output id="tapeInfo"></output><span id="tapeStatus"></span>
       <input id="tapeTime" type="range" min="0" step="0.01" aria-label="再生位置">
       <div>
         <button id="tapeBack">前の射</button><button id="tapePlay">停止</button><button id="tapeStep">1コマ</button>
-        <button id="tapeNext">次の射</button><button id="tapeRelease">離れ前</button><button id="tapeStand">次の立</button><button id="tapeTie">競射</button>
+        <button id="tapeNext">次の射</button><button id="tapeRelease">離れ前</button><button id="tapeImpact">矢所</button><button id="tapeStand">次の立</button><button id="tapeTie">競射</button>
         <select id="tapeRate" aria-label="再生速度"></select><select id="tapeAngle" aria-label="リプレイカメラ"></select><select id="tapeWho" aria-label="選手の射へ"></select>
         <button id="tapeClose">戻る</button>
       </div>

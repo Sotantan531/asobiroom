@@ -50,7 +50,12 @@
 .ss-transport { grid-area:play; padding:12px var(--pad); }
 .ss-view,.ss-play,.ss-row,.ss-chapter,.ss-library { display:grid; gap:8px; align-items:center; }
 .ss-view { grid-template-columns:1fr 1fr auto; }
-.ss-play { grid-template-columns:auto auto minmax(0,1fr) minmax(0,1fr); }
+.ss-play { grid-template-columns:auto auto auto minmax(0,1fr) minmax(0,1fr); }
+.ss-play:has(#ssArrow[hidden]) { grid-template-columns:auto auto auto minmax(0,1fr); }
+#ssReview strong { font-size:16px; color:var(--ink); font-variant-numeric:tabular-nums; }
+.ss-shortcuts { display:grid; gap:8px; grid-template-columns:1fr 1fr; margin:8px 0; }
+#shotStudio #ssImpact { color:#fffbee; background:#1c5a50; }
+#ssReview { padding-bottom:2px; margin-bottom:14px; border-bottom:1px solid var(--line); }
 #shotStudio #ssSeek { margin:0; height:30px; }
 #shotStudio input[type=range] { accent-color:var(--gold); }
 #shotStudio aside {
@@ -96,6 +101,8 @@
   .ss-transport { padding:6px 10px; }
   .ss-play,.ss-view,.ss-row,.ss-chapter { gap:5px; }
   #shotStudio #ssSeek { height:25px; }
+  #shotStudio .ss-play button { padding-inline:5px; }
+  #shotStudio .ss-play select { padding-inline:3px; }
   #shotStudio #ssGuide { grid-template-columns:1fr; }
 }
 @media(max-width:675px) and (orientation:portrait) {

@@ -126,6 +126,16 @@ with sync_playwright() as p:
     save_shot('equipment-restored')
     page.locator('#editLane').select_option('1')
     assert values() == second, values()
+    # A shooter can opt out of sharing shafts, vanes and thread with the team.
+    page.locator('#custom .fold summary').filter(has_text='手の内').click()
+    assert not page.locator('#ownArrows').is_checked()
+    page.locator('#ownArrows').check()
+    page.locator('#arrowMaterial').select_option('bamboo')
+    page.locator('#featherChoices [data-value="blue"]').click()
+    page.locator('#threadChoices [data-value="black"]').click()
+    second[5] = 'bamboo'
+    assert values() == second, values()
+    save_shot('equipment-personal')
     # Reorder both shooters, then verify ownership across another reload.
     page.locator('#moveUp').click()
     assert values() == ['0', *second[1:]], values()
@@ -134,8 +144,12 @@ with sync_playwright() as p:
     page.reload()
     open_room()
     assert values() == ['0', *second[1:]], values()
+    assert page.locator('#ownArrows').is_checked()
+    for color, value in [('feather', 'blue'), ('thread', 'black')]:
+        assert page.locator('#' + color + 'Choices [aria-pressed=true]').get_attribute('data-value') == value
     page.locator('#editLane').select_option('1')
     assert values() == ['1', *first[1:]], values()
+    assert not page.locator('#ownArrows').is_checked()
     check_bow_layout()
     save_shot('equipment-phone')
     page.set_viewport_size({'width': 810, 'height': 390})

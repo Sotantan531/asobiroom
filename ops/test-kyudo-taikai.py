@@ -13,6 +13,58 @@ gl='--gl' in sys.argv
 errors=[]
 driver="""
 window.tournament={
+  longBoard(rules){
+    if(session)home();
+    startLocal({...rules,seed:'long-sheet',arrows:20});
+    const panel=document.getElementById('battleBoard');
+    const reach=count=>{
+      for(let i=0;i<240000&&!session.finished&&local.round.fields.some(f=>f.shots<count);i++)runUpdate(1/120);
+      if(session.finished)throw Error('late board');
+      localView.clear();
+      localView.display(local,clock);
+      return [...panel.querySelectorAll('.tachi-scroll')];
+    };
+    const visible=s=>{
+      const mark=s.querySelector('.new-mark').getBoundingClientRect();
+      const name=s.querySelector('td:nth-child(2)').getBoundingClientRect();
+      const box=s.getBoundingClientRect();
+      return s.scrollLeft>0&&name.left>=box.left-1&&name.right<=mark.left&&mark.right<=box.right+1;
+    };
+    const tables=reach(66);
+    if(tables.length!==2 || !tables.every(visible))throw Error('latest arrow offscreen');
+    tables[0].scrollLeft=3;
+    panel.scrollTop=36;
+    const y=panel.scrollTop;
+    const [first,second]=reach(81);
+    if(first.scrollLeft!==3||!visible(second)||panel.scrollTop!==y)throw Error('viewer scroll lost');
+    first.scrollLeft=Number(first.dataset.follow);
+    if(!reach(86).every(visible))throw Error('tracking did not resume');
+  },
+  scan(){
+    const t=tape;
+    const marked=()=>boardCells.filter(c=>Math.abs(c.g.rotation.y)>.1).length;
+    const event=id=>document.getElementById(id).click();
+    tapeTime.value=0;
+    tapeTime.dispatchEvent(new Event('input'));
+    showTape(performance.now());
+    if(marked())throw Error('premature score');
+    const shots=t.shots.slice(0,15);
+    for(const s of shots){
+      event('tapeNext');event('tapeRelease');
+      if(t.focus!==s||Math.abs(t.time-s.release+.15)>1e-7)throw Error('release cursor');
+    }
+    for(let i=shots.length-2;i>=0;i--){
+      event('tapeBack');
+      if(t.focus!==shots[i])throw Error('backward cursor');
+    }
+    event('tapeImpact');
+    if(t.time!==shots[0].landed || !t.paused || tapeAngle.value!=='target')throw Error('impact cursor');
+    showTape(performance.now());
+    if(marked()!==t.shots.filter(s=>s.landed<=t.time).length)throw Error('board and landing disagree');
+    if(t.focus.hit && t.spot.hidden)throw Error('impact location outside camera');
+    if(!t.spot.hidden && t.spot.getBoundingClientRect().bottom>document.getElementById('tape').getBoundingClientRect().top)throw Error('controls cover marker');
+    return t.focus.name;
+  },
   status:()=>[state,local?.round.index,manual?.side,manual?.lane,local?.round.fields.map(f=>f.shots),clock],
   run(n){for(let i=0;i<n*120&&!session.finished;i++)runUpdate(1/120);redraw()},
   meet(rules,pace) {
@@ -69,6 +121,11 @@ with sync_playwright() as pw:
     page.route('**/*',intercept)
     page.on('pageerror',lambda e:(print('ERROR',e.stack,flush=True),errors.append(e.stack)))
     page.on('response',lambda r:errors.append(str(r.status)+' '+r.url) if r.status>=400 else None)
+    page.add_init_script('''localStorage.setItem('asobiroom-kyudo-rules-v1',JSON.stringify([
+      {name:'修復検査',rules:{lanes:6,target:'enteki',lane:5,sides:[[],null],tempo:[false,1],skip:{}}}
+    ]));localStorage.setItem('asobiroom-kyudo-replay-v1',JSON.stringify(
+      {mode:'arena',teams:[{},{}],rounds:[{target:'star',shots:[{}]}],v:1}
+    ));''')
     page.goto(base+'kyudo.html',wait_until='domcontentloaded')
     page.wait_for_selector('#localOpen:enabled')
     def capture(name):
@@ -78,6 +135,15 @@ with sync_playwright() as pw:
     click=lambda id:page.click('#'+id)
     def select(name,val):page.select_option('[data-rule="'+name+'"]',val)
     click('localOpen')
+    assert page.locator('#lastMeet').is_hidden()
+    page.locator('#localOptions>details').last.locator('summary').click()
+    page.get_by_text('修復検査 を複製',exact=True).click()
+    assert page.input_value('[data-rule=lanes]')=='3' and page.input_value('[data-rule=lane]')=='2'
+    select('preset','5人立練習試合')
+    select('lane','4')
+    select('lanes','2')
+    assert page.input_value('[data-rule=lane]')=='1'
+    select('preset','5人立練習試合')
     capture('setup')
     select('play','watch')
     click('localBegin')
@@ -100,6 +166,11 @@ with sync_playwright() as pw:
     assert record
     page.click('#reviewTools button')
     page.wait_for_selector('#tape:visible')
+    name=page.evaluate('tournament.scan()')
+    assert name in page.inner_text('#tapeStatus')
+    assert page.evaluate("getComputedStyle(tapeImpact).color!==getComputedStyle(tapeImpact).backgroundColor")
+    capture('replay-impact')
+    page.select_option('#tapeAngle','auto')
     page.select_option('#tapeRate','16')
     click('tapeNext')
     click('tapeRelease')
@@ -115,6 +186,7 @@ with sync_playwright() as pw:
     click('backMenu')
     click('localOpen')
     click('lastMeet')
+    assert page.evaluate('tournament.scan()')==name
     click('tapeClose')
     click('localOpen')
     select('lanes','1')
@@ -154,6 +226,7 @@ with sync_playwright() as pw:
         select('play','watch')
         capture('settings-'+str(w))
         click('localBegin')
+        assert page.input_value('#jumpTurn')=='next'
         page.evaluate('tournament.run(23)')
         capture('watch-'+str(w))
         if gl:
@@ -162,6 +235,12 @@ with sync_playwright() as pw:
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
         click('spectatorSkip')
         page.wait_for_selector('#result:visible')
+        page.click('#reviewTools button')
+        page.wait_for_selector('#tape:visible')
+        name=page.evaluate('tournament.scan()')
+        assert name in page.inner_text('#tapeStatus') and '点' in page.inner_text('#tapeInfo')
+        capture('replay-impact-'+str(w))
+        click('tapeClose')
         click('backMenu')
     if not gl:
         for target in ['standard','enteki']:
@@ -184,6 +263,10 @@ with sync_playwright() as pw:
             moderated=run(16)
             assert moderated[2]>0 and moderated[:2]==regular[:2]
             print(target,opts['lanes'],'PASS full stands at all rates, skip and auto slowdown',moderated[2],flush=True)
+            if target=='standard':
+                page.set_viewport_size({'width':1280,'height':800})
+                page.evaluate('opts=>tournament.longBoard(opts)',opts)
+                capture('long-board')
     assert not errors,errors
     print('PASS local match, replay, rematch, phone viewports',flush=True)
     browser.close()
