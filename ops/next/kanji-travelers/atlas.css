@@ -1,0 +1,910 @@
+/* Travel papers share the blue panel, gold headings and orange primary
+   controls of the original menu. The four main course tiles come first. */
+#menu h1,
+#letter h2 {
+  width: fit-content;
+  max-width: calc(100% - 16px);
+  margin-inline: auto;
+}
+.expeditions,
+.atlas-tabs,
+.press-sizes,
+.clue-buttons {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.expeditions {
+  max-width: 800px;
+  margin: 10px auto 0;
+}
+.expeditions button,
+#atlas button:not(.orange),
+#atlas select,
+#letter button:not(.orange),
+#result #accolades button:not(.orange),
+#review-cmd button,
+#after-list button,
+.study-this,
+.clue-buttons button {
+  border: 1px solid #4173a9;
+  background: #0c2b58;
+  box-shadow:
+    inset 0 1px #bfdfff1f,
+    0 2px #040b21;
+}
+.expeditions button {
+  gap: 12px;
+  min-height: 62px;
+  margin: 0;
+  padding: 8px;
+  text-align: left;
+  line-height: 1.3;
+}
+.expeditions small {
+  display: block;
+  color: #cee4ff;
+  font-weight: 600;
+  font-size: 12px;
+  margin-top: 3px;
+}
+.expeditions svg {
+  width: 32px;
+  fill: currentColor;
+  color: #69edff;
+}
+#to-daily {
+  border-color: #db9c35;
+  background: #4a2f25;
+}
+#to-daily small,
+#to-daily svg {
+  color: #ffdf86;
+}
+#to-gallery svg {
+  color: #9ddfff;
+}
+#to-invite {
+  background: #193a57;
+  border: 1px solid #defc7d;
+  color: #ecffb3;
+  box-shadow: none;
+}
+dialog:has(#atlas:not([hidden])),
+dialog:has(#letter:not([hidden])) {
+  background:
+    radial-gradient(circle at 38% 20%, #9ac4f8a6 0 0.65px, transparent 1px) 0 0/89px 93px,
+    radial-gradient(circle at 57% 17%, #cbeeff8f 0 0.5px, transparent 1px) 0 0/63px 94px,
+    radial-gradient(ellipse 85% 91% at 29% 0, #0d478a, #021339 67%, #010822);
+}
+#atlas,
+#letter {
+  width: min(100%, 928px);
+  padding-block: 5px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#atlas .atlas-head {
+  display: grid;
+  grid-template-columns: 1fr 2fr 1fr;
+  align-items: center;
+}
+#atlas-back,
+#letter > button {
+  width: auto;
+  min-height: 41px;
+  margin: 0;
+  padding: 0 14px;
+  justify-self: start;
+}
+#atlas h2,
+#letter h2 {
+  font-size: clamp(26px, 4vw, 40px);
+  margin: 0 auto 10px;
+}
+#atlas h2:focus {
+  outline: none;
+}
+#atlas-body {
+  border: 1px solid #4a7eaa;
+  border-radius: 15px;
+  background: #041534f8;
+  padding: clamp(12px, 2.5vw, 26px);
+}
+#atlas select,
+#atlas input,
+#atlas button:not(.orange),
+#letter button:not(.orange) {
+  min-width: 0;
+  border-radius: 8px;
+}
+#atlas select,
+#atlas input {
+  font-weight: 600;
+}
+#atlas button:not(.orange)[aria-pressed='true'],
+#letter button[aria-pressed='true']:not(.orange),
+#atlas button[aria-current]:not(.orange) {
+  color: #00183c;
+  background: #8cedff;
+  border-color: #bdffff;
+}
+dialog button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+#atlas .atlas-tabs button {
+  margin: 0;
+  height: 44px;
+}
+#atlas summary {
+  font-size: 16px;
+  color: #a2f5ff;
+}
+#atlas p,
+#letter p {
+  color: #d2e6ff;
+  font-weight: 600;
+}
+.atlas-notice,
+.specimen-tip {
+  display: block;
+  text-align: center;
+  margin: 14px auto 0;
+}
+.atlas-tabs {
+  margin-bottom: 18px;
+}
+.route-sheet {
+  text-align: center;
+  padding: 4px 0 8px;
+}
+.route-sheet h3 {
+  font-size: clamp(18px, 3vw, 27px);
+  margin: 7px 0 14px;
+}
+.route-sheet strong {
+  color: #ffd956;
+  font-variant-numeric: tabular-nums;
+}
+.route-map {
+  list-style: none;
+  margin: 0 auto;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.route-map li {
+  position: relative;
+  text-align: left;
+  isolation: isolate;
+  background: #07235b;
+  border-radius: 10px;
+  border: 1px solid #7ab4e3;
+  padding: 10px;
+  min-height: clamp(136px, 23dvh, 208px);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  text-shadow: 0 1px 3px #001;
+}
+.route-map canvas,
+.route-map li::after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  border-radius: 9px;
+  pointer-events: none;
+}
+.route-map canvas {
+  object-fit: cover;
+  object-position: 50% 30%;
+}
+.route-map li::after {
+  content: '';
+  background: linear-gradient(transparent 31%, #04102b25 43%, #030c2de8 85%, #021136);
+}
+.route-map li + li:before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  border: solid #fff6b1;
+  border-width: 3px 3px 0 0;
+  position: absolute;
+  left: -15px;
+  top: 50%;
+  transform: rotate(45deg);
+  filter: drop-shadow(0 2px 1px #010720);
+}
+.route-map small {
+  margin: 0 auto auto 0;
+  align-self: flex-start;
+  font:
+    italic 900 15px system-ui,
+    sans-serif;
+  color: white;
+  background: #001632cf;
+  border-radius: 4px;
+  padding: 3px 6px;
+}
+.route-map b {
+  font-size: clamp(15px, 2.3vw, 24px);
+}
+.route-map span {
+  color: #8be7ff;
+  font-size: 14px;
+}
+.route-map em {
+  background: #683511;
+  color: #ffe693;
+  border: 2px solid #ffd648;
+  border-radius: 50%;
+  position: absolute;
+  right: 7px;
+  top: 7px;
+  line-height: 26px;
+  width: 30px;
+  text-align: center;
+  font-style: normal;
+  transform: rotate(12deg);
+}
+.route-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  max-width: 592px;
+  text-align: center;
+  margin: 15px auto;
+}
+.route-facts > div {
+  background: #061c40;
+  padding: 8px 3px 10px;
+  border-radius: 9px;
+}
+.route-facts small,
+#letter small,
+#accolades small,
+#study-help small,
+.field-note small {
+  display: block;
+  color: #a3cdf5;
+  font-size: 13px;
+  margin: 0 0 4px;
+  line-height: 1.6;
+  font-weight: 600;
+}
+.route-facts b {
+  font-size: clamp(15px, 2vw, 23px);
+  font-variant-numeric: tabular-nums;
+}
+#launch-route {
+  font-size: 20px;
+  min-height: 50px;
+  letter-spacing: 0.06em;
+  display: block;
+  max-width: 440px;
+  margin: auto;
+}
+.route-sheet p {
+  max-width: 620px;
+  margin: 14px auto 0;
+}
+.route-aside {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  border-top: 1px solid #255481;
+  padding-top: 12px;
+}
+.route-aside button {
+  margin: 0 auto;
+  max-width: 410px;
+  grid-column: 1/-1;
+}
+.route-aside details {
+  margin: 0;
+}
+.route-entry {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid #224976;
+}
+.route-entry button {
+  width: auto;
+  margin: 0 0 0 auto;
+  min-height: 36px;
+  grid-column: 2;
+  grid-row: 2;
+  min-width: 58px;
+}
+.route-entry small,
+.route-entry span {
+  font-size: 13px;
+  color: #a7d6fc;
+}
+.route-entry b {
+  justify-self: end;
+}
+.book-total {
+  margin-top: 0;
+  max-width: none;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.word-form {
+  display: grid;
+  grid-template-columns: 1.65fr 1fr 1fr 1fr;
+  gap: 7px;
+}
+.word-form input {
+  color: white;
+  background: #001332;
+  border: 1px solid #75b6db;
+  padding: 7px 10px;
+  font-size: 16px;
+}
+.word-form input::placeholder {
+  color: #96bdd9;
+  font-size: 13px;
+}
+.word-games,
+.word-tutor,
+.word-pagers,
+.gallery-total {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  justify-content: space-between;
+}
+.word-games {
+  color: #a7d9fd;
+  font-size: 14px;
+  width: max-content;
+  margin: 0 auto;
+}
+.word-games select {
+  width: auto;
+  margin: 0 0 6px;
+  min-height: 38px;
+}
+.word-info,
+.word-info p {
+  margin-block: 5px;
+}
+.word-folio {
+  margin-top: 16px;
+  border-top: 1px solid #34598c;
+}
+.word-row {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  border-bottom: 1px solid #314f80;
+  min-height: 54px;
+}
+.word-row details {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 9px 0;
+}
+#atlas .word-row summary {
+  display: grid;
+  grid-template-columns: 164px minmax(0, 1fr) 92px;
+  align-items: center;
+  min-height: 38px;
+  gap: 9px;
+}
+.word-row summary::-webkit-details-marker {
+  display: none;
+}
+.word-row details small,
+.word-row summary span {
+  display: block;
+  color: #c0d8f5;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.word-row summary b {
+  font-size: 22px;
+  color: white;
+  letter-spacing: 0.03em;
+}
+.word-row summary b::after {
+  content: ' ＋';
+  font-size: 12px;
+  color: #92c5ed;
+}
+.word-row details[open] summary b::after {
+  content: ' ー';
+}
+.word-row summary span {
+  text-align: right;
+  color: #ffe291;
+}
+.word-row > button {
+  width: 78px;
+  flex: 0 0 auto;
+}
+.word-row p {
+  margin: 7px 0;
+}
+.word-pagers {
+  margin-top: 14px;
+  justify-content: center;
+  font-size: 13px;
+}
+.word-pagers button {
+  width: auto;
+  padding: 0 12px;
+  font-size: 14px;
+}
+.kana-map {
+  display: flex;
+  gap: 7px;
+  margin: 12px 0;
+  flex-wrap: wrap;
+}
+.kana-map > div {
+  text-align: center;
+}
+.log .kana-map b,
+.kana-map b {
+  display: block;
+  color: #baf7ff;
+  font-size: 18px;
+  margin: 0 0 3px;
+}
+.kana-map kbd {
+  display: inline-block;
+  color: #effaff;
+  background: #113568;
+  border: 1px solid #457caa;
+  border-bottom-width: 3px;
+  padding: 3px 5px;
+  border-radius: 5px;
+  font: 700 14px system-ui;
+}
+.kana-map kbd + kbd {
+  margin-left: 2px;
+}
+#atlas .specimen {
+  display: grid;
+  grid-template-columns: minmax(0, 1.24fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.gallery-total {
+  justify-content: center;
+  color: #ffe584;
+}
+.gallery-select,
+.model-items,
+.press-page {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.gallery-select {
+  max-width: 645px;
+  margin: 4px auto 10px;
+  grid-template-columns: 1fr 1.5fr;
+}
+.turntable {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: clamp(225px, 39dvh, 405px);
+  border: 1px solid #396597;
+  border-radius: 12px;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  background: #081d47;
+  user-select: none;
+}
+.turntable:active {
+  cursor: grabbing;
+}
+.turntable:focus-visible {
+  outline: 3px solid #ffe491;
+  outline-offset: 2px;
+}
+.turntable p {
+  padding: 24px;
+}
+.specimen-frame h3 {
+  font-size: 21px;
+  margin: 9px 0;
+  text-align: center;
+  color: #ffe28a;
+}
+.model-actions {
+  display: flex;
+  gap: 5px;
+}
+.model-actions button {
+  margin: 0;
+  font-size: 14px;
+  padding: 3px 0;
+}
+.model-items button {
+  margin: 0;
+}
+.field-note {
+  padding-top: 18px;
+}
+.field-note p {
+  min-height: 74px;
+}
+#atlas .field-note b {
+  color: #ffd974;
+}
+#atlas .specimen-tip {
+  color: #8eceff;
+  font-size: 13px;
+}
+#review-cmd,
+#accolades,
+#study-help {
+  text-align: center;
+}
+.study-this {
+  margin: 8px 0 0 auto;
+  min-height: 38px;
+  font-size: 13px;
+  width: auto;
+  padding: 5px 10px;
+}
+.route-score {
+  display: block;
+  font-size: 29px;
+  color: #ffdb69;
+}
+#study-help {
+  padding: 13px 8px;
+  border-bottom: 1px solid #4571a8;
+}
+#options:has(#study-help:not([hidden])) #resume {
+  background: #8bedff;
+  border-color: #bbfeff;
+  color: #031d3a;
+  box-shadow: none;
+  text-shadow: none;
+  margin: 0 0 15px;
+}
+#study-help small {
+  margin-top: 6px;
+}
+#study-help .clue-buttons button {
+  font-size: 14px;
+}
+#stage[data-voyage='study'] #pilot {
+  max-width: 44%;
+  font-size: min(3.6cqw, 4.7cqh);
+}
+.press-page {
+  align-items: center;
+  gap: 24px;
+  max-width: 844px;
+  margin: 20px auto;
+}
+.press-page canvas {
+  display: block;
+  position: static;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 66dvh;
+  margin: auto;
+  object-fit: contain;
+  box-shadow: 0 5px 23px #0007;
+}
+.name-opt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  min-height: 42px;
+}
+.name-opt input {
+  width: 20px;
+  min-height: 22px;
+  accent-color: #6bfffa;
+}
+#letter input[readonly] {
+  user-select: text;
+}
+#letter p {
+  min-height: 24px;
+  margin: 5px auto;
+}
+#letter small {
+  margin-top: 6px;
+}
+@media (hover: hover) {
+  .expeditions button:hover,
+  #atlas button:not(:disabled):hover,
+  #letter button:hover,
+  .study-this:hover {
+    filter: brightness(1.23);
+  }
+}
+@media (min-width: 980px) and (min-aspect-ratio: 6/5) and (max-height: 840px) {
+  #menu .crest {
+    height: 26px;
+    margin-top: 0;
+  }
+  #menu h1 {
+    font-size: 44px;
+  }
+  #menu p {
+    margin-block: 7px;
+  }
+  #menu #courses {
+    margin-block: 13px;
+  }
+  #menu #courses button {
+    height: min(33dvh, 265px);
+    min-height: 186px;
+  }
+}
+@media (max-width: 725px) {
+  .expeditions {
+    gap: 6px;
+    margin-top: 13px;
+  }
+  .expeditions button {
+    padding: 6px 1px;
+    gap: 5px;
+    flex-direction: column;
+    text-align: center;
+    font-size: 14px;
+  }
+  .expeditions svg {
+    width: 25px;
+  }
+  .expeditions small {
+    font-size: 11px;
+  }
+  #atlas .atlas-head {
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  #atlas h2 {
+    margin: 0 5px 0 0;
+  }
+  #atlas-back {
+    font-size: 13px;
+    padding: 0 8px;
+  }
+  .route-aside {
+    display: block;
+  }
+  .route-aside details {
+    margin-block: 12px;
+  }
+  .word-form {
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 6px;
+  }
+  .word-form input {
+    grid-column: 1 / -1;
+    margin-bottom: 0;
+  }
+  .word-form select {
+    font-size: 16px;
+    padding-inline: 3px;
+  }
+  #atlas .word-row summary {
+    grid-template-columns: 1fr auto;
+    gap: 2px 4px;
+  }
+  .word-row summary small {
+    grid-column: 1/-1;
+  }
+  .word-row summary b {
+    font-size: 19px;
+  }
+  .word-row > button {
+    width: 62px;
+  }
+  .word-tutor button {
+    min-height: 52px;
+    font-size: 14px;
+  }
+  .press-page {
+    grid-template-columns: 1fr;
+    gap: 13px;
+  }
+  .press-page canvas {
+    max-height: 46dvh;
+  }
+}
+@media (max-width: 620px) {
+  .route-map {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .route-map li {
+    min-height: clamp(121px, 18dvh, 153px);
+    padding: 8px;
+  }
+  .route-map li + li:before {
+    display: none;
+  }
+  .route-map small {
+    font-size: 12px;
+  }
+  .route-map em {
+    width: 24px;
+    line-height: 20px;
+    font-size: 13px;
+  }
+  .route-map span {
+    font-size: 12px;
+  }
+  .book-total {
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+  }
+  .book-total > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    gap: 2px;
+  }
+  .book-total small {
+    margin: 0;
+    font-size: 12px;
+  }
+  #atlas .specimen {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .turntable {
+    height: clamp(180px, 30dvh, 286px);
+  }
+  .field-note p {
+    min-height: 0;
+    margin: 7px 0;
+  }
+  #atlas .atlas-tabs button {
+    font-size: 14px;
+  }
+  .specimen-frame h3 {
+    font-size: 17px;
+  }
+}
+@media (max-width: 510px) {
+  .word-form {
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+    gap: 6px;
+  }
+  .word-form select,
+  .word-form input {
+    margin: 0;
+    min-height: 44px;
+  }
+  .word-form input {
+    grid-column: 1 / -1;
+  }
+  .word-form select:last-child {
+    grid-column: 1 / -1;
+  }
+  .word-games {
+    margin-top: 8px;
+  }
+}
+@media (max-width: 380px) {
+  dialog {
+    padding-inline: max(9px, env(safe-area-inset-left)) max(9px, env(safe-area-inset-right));
+  }
+  .model-actions button {
+    font-size: 12px;
+  }
+  .route-facts small {
+    font-size: 11px;
+  }
+  .word-pagers {
+    gap: 5px;
+  }
+  .word-pagers button {
+    padding: 0 4px;
+  }
+  .word-row summary b {
+    font-size: 17px;
+  }
+  .word-row summary span {
+    font-size: 11px;
+  }
+  .word-row > button {
+    width: 54px;
+  }
+  .gallery-select select {
+    font-size: 13px;
+  }
+  #atlas .atlas-tabs button {
+    font-size: 13px;
+  }
+  #menu .expeditions small {
+    font-size: 10px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  #menu #courses button {
+    min-height: clamp(124px, 35dvh, 172px);
+    padding-block: 7px;
+    background-position:
+      center,
+      center 23%;
+  }
+  #menu #courses button b {
+    font-size: clamp(13px, 2.31vw, 21px);
+    white-space: nowrap;
+  }
+  #menu #courses button span {
+    font-size: clamp(11px, 2.1vw, 14px);
+  }
+  #menu .separator {
+    margin-block: 6px;
+  }
+  #options:has(#study-help:not([hidden])) h2 {
+    font-size: 21px;
+    margin-block: 0 3px;
+  }
+  #study-help {
+    padding-block: 4px;
+  }
+  .expeditions {
+    gap: 6px;
+  }
+  .expeditions button {
+    flex-direction: row;
+    min-height: 50px;
+  }
+  #menu .expeditions svg {
+    width: 23px;
+  }
+  .turntable {
+    height: clamp(156px, 53dvh, 223px);
+  }
+  #atlas .specimen {
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  #menu .title {
+    margin-top: 4px;
+  }
+  #atlas .model-items button,
+  .model-actions button {
+    font-size: 12px;
+  }
+  .model-actions {
+    gap: 3px;
+  }
+  .route-map {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+  .route-map li {
+    min-height: 108px;
+    padding: 7px;
+  }
+  .route-map em {
+    width: 20px;
+    line-height: 16px;
+    font-size: 10px;
+  }
+  .route-map small {
+    font-size: 12px;
+    padding: 2px;
+  }
+}
