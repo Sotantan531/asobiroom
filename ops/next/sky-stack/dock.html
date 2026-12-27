@@ -1,0 +1,169 @@
+<section id="sk" hidden aria-label="スカイ工務店">
+  <div id="skPort" hidden>
+    <div id="skMap" class="sk-strip">
+      <button id="skRotate">回転</button>
+      <button id="skTime"></button>
+      <button id="skPanorama">街を見る</button>
+      <button id="skPicture" hidden>絵はがき</button>
+    </div>
+    <div id="skDesk" class="sk-card">
+      <div class="sk-head">
+        <h2>スカイ工務店</h2><span id="skCount"></span>
+        <button id="skHow">遊び方</button>
+        <button id="skClose" aria-label="タイトルに戻る">×</button>
+      </div>
+      <div class="sk-line" id="skTabs">
+        <button id="skTab0">街づくり</button><button id="skTab1">月例杯</button>
+        <button id="skTab2">教室</button><button id="skTab3">通信</button>
+      </div>
+      <div id="skBody">
+        <div id="skIncoming" hidden>
+          <p id="skTarget"></p>
+          <button id="skDecline">挑戦状を閉じる</button>
+        </div>
+        <div id="skCity" class="sk-line">
+          <button id="skPrev" aria-label="前の街">‹</button>
+          <select id="skDistrict" aria-label="建てる街"></select>
+          <button id="skNext" aria-label="次の街">›</button>
+        </div>
+        <div id="skSites" class="sk-line"></div>
+        <div id="skStudio" hidden>
+          <div class="sk-line">
+            <label>階数<select id="skGoal"></select></label>
+            <label>風速上限<select id="skWind"></select></label>
+            <label class="sk-check"><input type="checkbox" id="skGuide" checked>落下予測</label>
+          </div>
+          <div class="sk-line"><label for="skSeed">配置</label>
+            <input id="skSeed" inputmode="numeric" type="text" maxlength="10" value="1024" autocomplete="off">
+            <button id="skShuffle">抽選</button>
+          </div>
+        </div>
+        <div id="skRadio" class="sk-line" hidden>
+          <button id="skDuel">同じ現場で競う</button><button id="skCrew">みんなで積む</button>
+        </div>
+        <h3 id="skName"></h3>
+        <div id="skInfo"></div>
+        <p id="skDetails"></p>
+        <div id="skAlert" role="status" hidden></div>
+      </div>
+      <button class="launch" id="skGo"></button>
+    </div>
+    <div id="skPan" class="sk-card" hidden>
+      <p id="skPanTitle"></p>
+      <div class="sk-line">
+        <label>屋根<select id="skRoof"></select></label>
+        <button id="skArchive">保存した建物</button>
+      </div>
+    </div>
+  </div>
+  <div id="skLive" hidden>
+    <div id="skHeader">
+      <div id="skFloor"></div>
+      <div class="sk-vitals"><b id="skScore"></b><span id="skPlace"></span></div>
+      <button id="skStop">戻る</button>
+    </div>
+    <div id="skBottom">
+      <div id="skAssist">
+        <div class="sk-direction"><span id="skWindArrow"></span>
+          <span id="skJudge" aria-live="polite"></span></div>
+        <div id="skGauge" aria-hidden="true"><i></i></div>
+      </div>
+      <div id="skKeys">
+        <button id="skCam" aria-keyshortcuts="C" title="視点を切り替える（C）"></button>
+        <button id="skDrop" class="launch">はなす</button>
+        <button id="skFocus" aria-keyshortcuts="F" title="集中を使う（F）"></button>
+      </div>
+    </div>
+    <div id="skHint" hidden role="status"></div>
+  </div>
+  <div id="skEnd" class="sk-card" hidden>
+    <div class="sk-head">
+      <h2 id="skRank"></h2>
+      <button id="skExit">工務店</button>
+    </div>
+    <div id="skSheet">
+      <h3 id="skAddress"></h3>
+      <div id="skTotal"></div>
+      <button id="skAnalyze" aria-label="1階ごとの着地分析と練習"><span id="skStats"></span><span class="sk-link">分析 ›</span></button>
+      <p id="skBest"></p>
+      <p id="skTip"></p>
+      <div id="skSaveNote" role="status"></div>
+      <div class="sk-line">
+        <button id="skReplay">再生</button>
+        <button id="skPhoto">画像</button>
+        <button id="skSend">挑戦状</button>
+        <button id="skLeague">月間順位</button>
+      </div>
+    </div>
+    <div class="sk-line">
+      <button id="skRetry" class="launch">もう一度</button>
+      <button id="skMoveOn" class="launch">次の現場</button>
+    </div>
+  </div>
+  <div id="skClip" hidden>
+    <div class="sk-strip" id="skClipTop">
+      <button id="skCloseClip">戻る</button>
+      <span id="skStep"></span>
+      <button id="skFilm">縦動画</button>
+    </div>
+    <div id="skTransport">
+      <div id="skNote"></div>
+      <div class="sk-line">
+        <button id="skEarlier" aria-label="前の階へ">‹</button>
+        <input type="range" min="0" max="1000" step="1" id="skPosition" aria-label="再生位置">
+        <button id="skLater" aria-label="次の階へ">›</button>
+        <button id="skHold"></button>
+      </div>
+      <div class="sk-line">
+        <button id="skHit">着地へ</button>
+        <button id="skAngle"></button>
+        <select id="skRate" aria-label="再生速度">
+          <option value="0.25">0.25倍</option><option value="0.5">0.5倍</option>
+          <option value="1" selected>等速</option><option value="2">2倍</option>
+        </select>
+      </div>
+    </div>
+  </div>
+  <div id="skBanner"></div>
+  <div id="skSeat"></div>
+</section>
+<dialog id="skModal" class="sk-card" aria-labelledby="skModalTitle">
+  <div class="sk-head">
+    <h2 id="skModalTitle"></h2>
+    <button id="skDismiss">閉じる</button>
+  </div>
+  <div id="skContents">
+    <div id="skManual" hidden>
+      <ol>
+        <li>クレーンからブロックを放して、目標の階数まで積みましょう。タップかスペースキーで放します。</li>
+        <li>横の速さと風は、落下中も効きます。下のメーターの針が緑の中なら着地、中央の黄色なら PERFECT。最初の2都市と教室の落下予測では着地点も点線で表示します。</li>
+        <li>はみ出した面が削れます。重なりがなくなると終了。PERFECT 5連続で両辺が少し回復します。</li>
+        <li>「集中」で次の1回をゆっくり見極められます。1棟につき2回まで。落下の軌道や得点は同じです。キーボードは F キーで集中、C キーで視点切替。</li>
+      </ol>
+      <p>1階につき100点＋重なった割合×80点、PERFECT は200点。完成で600点です。</p>
+      <p>完成で★1。平均の重なり78％以上かつ屋上の短い辺が7.2m以上で★2です。★3には短い辺の条件に加え、平均90％以上と4分の1以上の階で PERFECT が必要です。</p>
+      <p>街づくりの記録は星、次に得点を比較します。完成した形をそのまま街に残し、4・12・18棟で新しい屋根を使えます。</p>
+      <label class="sk-check" id="skSignal"><input id="skChime" type="checkbox">中心に近づいたら合図音</label>
+      <label id="skHaptics" class="sk-check"><input id="skPulse" type="checkbox">着地時に振動</label>
+    </div>
+    <div id="skAlbum" hidden></div>
+    <div id="skLedger" hidden></div>
+    <div id="skQuitCheck" hidden>
+      <p>今の工事は記録されません。現場選びに戻りますか？</p>
+      <button id="skAbort">記録せず戻る</button>
+    </div>
+    <div id="skPreview" hidden>
+      <canvas id="skCanvas"></canvas>
+      <div class="sk-line">
+        <select id="skRatio" aria-label="画像サイズ">
+          <option value="square">正方形</option>
+          <option value="tall">縦長</option>
+          <option value="wide">横長</option>
+        </select>
+        <a id="skSave" download>画像を保存</a>
+      </div>
+      <div class="sk-line"><button id="skCopy">URLコピー</button><button id="skNative">共有する</button></div>
+      <p id="skFeedback" role="status"></p>
+    </div>
+  </div>
+</dialog>

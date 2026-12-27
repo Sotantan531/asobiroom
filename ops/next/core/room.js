@@ -208,9 +208,10 @@ export function open(options,api) {
       signal(text,2500);
       return;
     }
-    if(msg.type==='retry'&&msg.turn===live&&options.onRetry&&Number.isSafeInteger(msg.seq)){
+    if(msg.type==='retry'&&msg.turn===live&&Number.isSafeInteger(msg.seq)){
       seq=msg.seq;pendingMoves=[];
-      options.onRetry();
+      if(options.onRetry)options.onRetry();
+      else signal('順番を確認してください',2100);
       return;
     }
     if(msg.type==='ack'||msg.type==='move'){

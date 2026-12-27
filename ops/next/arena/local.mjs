@@ -5,18 +5,19 @@ import {readFileSync,writeFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 const require=createRequire(import.meta.url);
 const {Miniflare,convertV4MiniflareOptions=options=>options}=require('miniflare');
-const {buildSync}=require('esbuild');
+import {floorsPlugin} from './floors.mjs';
+const {build}=require('esbuild');
 export const config=JSON.parse(readFileSync(new URL('./wrangler.jsonc',import.meta.url)));
-export const script=buildSync({entryPoints:[fileURLToPath(new URL(config.main,import.meta.url))],
+export const script=(await build({plugins:[floorsPlugin],entryPoints:[fileURLToPath(new URL(config.main,import.meta.url))],
   bundle:true,write:false,platform:'browser',target:'es2022',format:'esm',
-  external:['cloudflare:workers']}).outputFiles[0].text;
+  external:['cloudflare:workers']})).outputFiles[0].text;
 export function createLocal(port=0,input) {
   // Serve the top-level document over the same loopback connection as the
   // socket. A mocked document has no connection address for local network checks.
   const docs={};
   if(input) {
     const all=JSON.parse(readFileSync(input,'utf8'));
-    for(const k of Object.keys(all))if(['bowling/index.html','darts/index.html','crystal-pop/index.html','billiards/index.html','hanger-toss/index.html','homerun-impact.html','gunman.html','gravity-crash/index.html','new-year-jump/index.html','otoshidama-gacha/index.html','choice-ten/play.html','dobon-quiz/index.html'].includes(k))
+    for(const k of Object.keys(all))if(['bowling/index.html','darts/index.html','crystal-pop/index.html','billiards/index.html','hanger-toss/index.html','homerun-impact.html','gunman.html','gravity-crash/index.html','new-year-jump/index.html','otoshidama-gacha/index.html','labs/sky-stack/index.html','choice-ten/play.html','dobon-quiz/index.html'].includes(k))
       docs['/dev/refresh/'+k.replace('index.html','')]=all[k];
   }
   const source=input?script.replace('  async fetch(req, env) {',()=>`  async fetch(req, env) {
