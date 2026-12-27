@@ -95,3 +95,7 @@
 ## 第20段階
 
 - [ASOBI ISLAND](asobi-island/QA.md) の島の郵便局。3地域の空の配達と散策、27通のなぞ解き、70競技の消印と絵はがき。認証済みの既存の島の入口で、新しいビルドの変更分だけを配信する。従来の島のサービスと通信ルームは継続。NEXT_ISLAND_BASE と NEXT_ISLAND_CANDIDATE にそれぞれ変更前後の dist-dev を指定する。
+
+## 第21段階
+
+- [ミッドナイト・ジムカーナ](gymkhana/QA.md) の港湾ツアー。4地区24コース、教習所、7色の車、設計、記録再生、月例、写真と通信。元のエンドレスを残し、検証済みの NEXT_EXTERNAL の HTML と NEXT_VENDOR の Three.js 0.186.1 を使う。

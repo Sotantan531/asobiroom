@@ -22,7 +22,7 @@ export function open(options,api) {
   }
   const session=new AbortController();
   let last=false,seq=0;
-  const fmtScore=n=>fmt(n)+' '+(unit||'pt');
+  const fmtScore=n=>options.format?options.format(n):fmt(n)+' '+(unit||'pt');
   const draw=(parent,rows,mine)=>{
     const list=el('ol',null,parent);
     for(const p of rows) {

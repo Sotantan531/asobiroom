@@ -1,5 +1,6 @@
 import {railRoom} from '../five-bomber/judge.mjs';
 import {studioRoom} from '../trick-shot/referee.mjs';
+import {race as gymRace} from '../gymkhana/physics.js';
 import {clockRoom} from './croon.mjs';
 import {skyRoom} from './sky.mjs';
 import {parcelRoom} from '../otoshidama-gacha/parcel.js';
@@ -20,6 +21,7 @@ function referee(rule){
   if(rule?.sky)return skyRoom;
   if(rule?.rail)return railRoom;
   if(rule?.studio)return studioRoom;
+  if(rule?.gym)return gymRace;
   if(rule?.croon)return clockRoom;
 }
 const shared=r=>r?.cooperative&&Boolean(referee(r));

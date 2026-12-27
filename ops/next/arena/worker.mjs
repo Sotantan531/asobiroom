@@ -3,6 +3,7 @@ import {rule,roll,month,validScore,validToken,digest} from './rules.mjs';
 import {Room,send,expiry,cleanMessage} from './room.mjs';
 import {verifyExpress} from '../gunman/line.js';
 import {railMonthly} from '../five-bomber/judge.mjs';
+import {monthly as gymMonthly} from '../gymkhana/physics.js';
 import {clockMonthly} from './croon.mjs';
 import {monthlySky} from './sky.mjs';
 import {checkLedger} from '../otoshidama-gacha/parcel.js';
@@ -70,7 +71,7 @@ export default {
     const id='league:'+game+'/'+mode+'/'+period;
     const hash=await digest(token+'|'+id);
     const input={game,mode,hash,score,action,period,expires,now};
-    if(r.croon&&action==='submit')input.proof=entry.proof;
+    if((r.croon||r.gym)&&action==='submit')input.proof=entry.proof;
     const result=await env.NEXT_SESSIONS.getByName(id).league(input);
     if(result?.invalid)return error(422);
     return Response.json(result,{headers:security});
@@ -83,10 +84,11 @@ export class NextArena extends DurableObject {
     this.room=null;
   }
   async league(input) {
-    // Replay at most six physical shots in the corresponding database's
-    // Durable Object, before any storage access. Discard the command list.
-    if(input.game==='croon'&&input.action==='submit'){
-      if(!clockMonthly(input.proof,input.score,input.now))return {invalid:true};
+    // Replay at most six shots or 18 seconds of steering at the relevant
+    // Durable Object before storage access. Discard the command list.
+    if(['gymkhana','croon'].includes(input.game)&&input.action==='submit'){
+      const check=input.game==='gymkhana'?gymMonthly:clockMonthly;
+      if(!check(input.proof,input.score,input.now))return {invalid:true};
       delete input.proof;
     }
     const storage=this.ctx.storage;

@@ -1,0 +1,28 @@
+<section id="quay" aria-label="港湾ジムカーナ">
+  <div id="panelPort" tabindex="-1">
+    <div class="wharf-wait" role="status">
+      <span>PORT 07</span>
+      <strong>車庫を開いています</strong>
+      <a href="/dev/home-library/">ゲーム一覧に戻る</a>
+    </div>
+  </div>
+  <div id="telemetry" hidden>
+    <div class="dashboard">
+      <div><small id="raceTitle"></small><strong id="elapsed">0.000</strong><output id="extra"></output></div>
+      <div id="turnBox"><b id="turnName"></b><span id="turnHint"></span></div>
+      <div id="speedDial"><span><b id="velocity">0</b> km/h</span><label id="drifting"></label></div>
+    </div>
+    <div id="signs" aria-hidden="true"></div>
+    <span id="message" role="status"></span>
+    <div id="instruments">
+      <button type="button" id="abort">中断</button>
+      <div id="steering">
+        <div id="meter"><i></i></div>
+        <span id="actionHint">左右にドラッグ</span>
+      </div>
+      <button type="button" id="cameraRoll">視点</button>
+    </div>
+  </div>
+  <div id="noticePort" role="status" aria-live="polite"></div>
+  <div id="pit" hidden></div>
+</section>

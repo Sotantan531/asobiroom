@@ -64,8 +64,10 @@
     const at = Date.now(), month = jst(at).slice(0,7);
     const item = {...brief(d), at, won:d.won === true, highlight:d.highlight === true};
     if (d.id) item.id = d.id;
-    const prev = data.best[item.mode];
-    const better = !prev || (item.better === 'low' ? item.score < prev.score : item.score > prev.score);
+    // A seeded trial may have a different number of gates every day.
+    // Compare it only inside its bounded, layout-specific replay log.
+    const prev = d.historyOnly ? undefined : data.best[item.mode];
+    const better = !d.historyOnly && (!prev || (item.better === 'low' ? item.score < prev.score : item.score > prev.score));
     if (better) data.best[item.mode] = item;
     data.history = [item, ...data.history].slice(0,48);
     data.n++;

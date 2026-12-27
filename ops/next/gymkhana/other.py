@@ -1,0 +1,28 @@
+from lab_browser import check,fixture
+import sys,time
+with fixture(*sys.argv[1:3]) as (url,visits),check(sys.argv[4],sys.argv[3]) as t:
+    path=url+'/dev/refresh/next/gymkhana/index.html'
+    t.size(390,844)
+    t.visit(path)
+    t.wait("!!document.querySelector('#portStart')",65)
+    print('WebGL',t.js("!!document.querySelector('#portEndless')"))
+    time.sleep(.35)
+    t.snap('garage')
+    t.click('#portStart');t.click('#portDrive')
+    t.wait("Number(document.querySelector('#elapsed').textContent)>.3",65)
+    t.click('#abort');t.click('#portResume')
+    t.click('#cameraRoll');t.snap('drive')
+    t.wait("!!document.querySelector('#portFilm')",70)
+    assert t.js("document.querySelector('.port-result').innerText.includes('9.539')")
+    t.snap('finish')
+    t.click('#portFilm');t.click('#portAngle');t.snap('replay')
+    t.size(1366,768)
+    t.visit(path)
+    t.wait("!!document.querySelector('#portHistory')",65)
+    t.click('#portHistory')
+    t.wait("!!document.querySelector('.port-link')")
+    t.snap('book')
+    assert t.js("JSON.parse(localStorage.getItem('asobiroom:gymkhana:harbour:v1')).starts===1")
+    print('missing',[p for p,ok in visits if not ok])
+    assert all(ok for path,ok in visits)
+    print('Start, pause, same time, replay, reload and record PASS')

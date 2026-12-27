@@ -141,7 +141,7 @@ export function open(options,api) {
       const flags=[p.index===host?'ホスト':'',options.teams?(p.index%2?'B組':'A組'):'',!p.online?'切断中':''].filter(Boolean);
       if(flags.length)el('small',flags.join('・'),info);
       el('span',p.out?'退出':hall?(p.ready?'準備完了':'待機中'):p.score==null?'プレイ中':coop&&mode==='monitor'&&p.score===0?'未達':
-        (rank&&!options.cooperative&&!options.teams?rank.rank+'位　':'')+p.score.toLocaleString('ja')+(options.unit||''),li);
+        (rank&&!options.cooperative&&!options.teams?rank.rank+'位　':'')+(options.format?options.format(p.score):p.score.toLocaleString('ja')+(options.unit||'')),li);
       if(mine&&p!==who&&!podium){
         if(p.online)button(li,'任せる',()=>send('host',{index:p.index})).title='ホストを交代';
         else if(!p.out)button(li,'退室',()=>send('remove',{index:p.index}));
@@ -247,7 +247,7 @@ export function open(options,api) {
       if(live!==msg.turn){
         live=msg.turn;seq=msg.seq;pending=null;seen=new Map();pendingMoves=[];
         page.dlg.close();
-        options.onStart?.({...(options.concert?{target:msg.target,skew,trip,score:me?.score}:{}),index:msg.index,count:msg.players.length,seed:msg.seed,turn:live,backlog:msg.backlog||0,resumed:!!msg.resumed||msg.seq>0||me?.score!=null});
+        options.onStart?.({...(options.concert?{target:msg.target,skew,trip,score:me?.score}:{}),index:msg.index,count:msg.players.length,seed:msg.seed,turn:live,confirmed:me?.score,backlog:msg.backlog||0,resumed:!!msg.resumed||msg.seq>0||me?.score!=null});
       }else if(reconnect){
         if(pending)send('post',pending);
         for(const move of pendingMoves)if(move.seq>msg.seq)send('move',move);
