@@ -17,6 +17,7 @@ export async function featureOverlay(req,file,res) {
   const id=/^\/guides\/([a-z0-9-]+)\/(?:index\.html)?$/.exec(file)?.[1];
   // Text and targets are static, independent of query strings or accounts.
   const drills={
+    'otoshidama-gacha':['配達の順を考える','一度届けた品はほかの家に回せません。最初に残りの注文を開き、格と種類を両方満たせる品が一つしかない家の分を先に確保してみましょう。',['delivery','六軒に配る稽古']],
     'new-year-jump':['頂点を重ねる','空中にいるのは0.600秒。0時の0.300秒前に踏み切ると、頂点で新年を迎えられます。目盛りが見える稽古で感覚をつかみ、次は時計を1秒前に消してみましょう。',['apex','0.300秒前に跳ぶ']],
     gunman:['合図を最後まで見る','カラスが横切っても、WAIT! が出ても指は動かしません。FIRE! と鐘の音を確かめてから、指定の印と同じ窓を撃ってみましょう。記録に残らない練習です。',
       ['feint','フェイントを見分ける'],['switch','動く的を追う']],

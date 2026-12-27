@@ -208,6 +208,11 @@ export function open(options,api) {
       signal(text,2500);
       return;
     }
+    if(msg.type==='retry'&&msg.turn===live&&options.onRetry&&Number.isSafeInteger(msg.seq)){
+      seq=msg.seq;pendingMoves=[];
+      options.onRetry();
+      return;
+    }
     if(msg.type==='ack'||msg.type==='move'){
       if(msg.turn!==live)return;
       if(msg.type==='ack'||msg.index===state.index)pendingMoves=pendingMoves.filter(m=>m.seq>msg.seq);

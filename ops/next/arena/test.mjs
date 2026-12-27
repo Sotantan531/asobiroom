@@ -1,3 +1,4 @@
+import {best,market,monthSeed} from '../otoshidama-gacha/parcel.js';
 import CrystalGame from '../../../crystal-pop/engine.js';
 import {expedition,stage} from '../crystal-pop/expedition.js';
 import {contestMonth} from '../new-year-jump/solstice.js';
@@ -289,5 +290,57 @@ try{
     for(const seat of [live,partner])seat.send('post',{turn,score:35});
     assert((await live.read(m=>m.status==='results')).ranks.every(p=>p.score===35));
     console.log(game,'reload and new generation, duplicate signal rejected PASS');
+  }
+  {
+    const game='otoshidama-gacha';
+    const stamp=month(Date.now()).key;
+    const proof={month:stamp,plays:best(market(monthSeed(stamp),10)).sequence};
+    const round={game,mode:'errands',proof};
+    assert.equal((await post(a,990,'submit',round)).status,422);
+    const good=await get(a,1000,'submit',round);
+    assert.equal(good.mine.score,1000);
+    assert.equal((await post(a,1000,'submit',{...round,proof:{month:stamp,plays:Array(6).fill(2)}})).status,422);
+    for(const mode of ['postcards','delivery']){
+      const setup={game,mode,limit:2};
+      const host=await member(a,'new','',setup);
+      const {code}=await host.read(m=>m.type==='state');
+      let guest=await member(b,code,'',setup);
+      await guest.read(m=>m.type==='state');
+      for(const seat of [host,guest])seat.send('ready',{ready:true});
+      await host.read(m=>m.players?.length===2&&m.players.every(p=>p.ready));
+      host.send('start');
+      const {turn,seed}=await host.read(m=>m.status==='play');
+      const stamps=mode==='postcards';
+      const score=stamps?1:1000;
+      host.send('post',{turn,score});await host.read(m=>m.type==='error');
+      const ids=best(market(seed,7)).sequence;
+      const steps=stamps?[
+        {offer:4,rev:0},{offer:99,rev:1},{rev:2,confirm:true},
+        {rev:2,offer:8},{rev:3,confirm:true},{rev:3,confirm:true}]:ids.map((id,n)=>({id,n}));
+      for(const [n,move] of steps.entries()){
+        const packet={turn,seq:1+(n>>1),move};
+        const who=n%2?guest:host;
+        if(n===1){
+          guest.send('move',{...packet,move:steps[0]});
+          assert.equal((await guest.read(m=>m.type==='retry')).seq,0);
+        }
+        if(stamps&&n===4){
+          host.send('post',{turn,score});await host.read(m=>m.type==='error');
+        }
+        who.send('move',packet);
+        for(const seat of [host,guest])assert.deepEqual((await seat.read(m=>m.type==='move')).move,move);
+        if(n===1){
+          who.send('move',packet);await who.read(m=>m.type==='ack');
+          guest=await member(b,code,'',setup);
+          assert.equal((await guest.read(m=>m.status==='play')).backlog,2);
+          for(const e of steps.slice(0,2))assert.deepEqual((await guest.read(m=>m.type==='move')).move,e);
+        }
+      }
+      for(const seat of [host,guest])seat.send('post',{turn,score});
+      const result=await host.read(m=>m.status==='results');
+      assert.deepEqual(result.ranks.map(p=>p.score),[score,score]);
+      host.send('close');
+    }
+    console.log('parcel month proof, cooperative delivery, revocable consent, changing offer, duplicate/old packets & recovery PASS');
   }
 }finally{await mf.dispose();}

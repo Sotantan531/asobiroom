@@ -1,0 +1,15 @@
+#theatre :is(#pass,#replayGift){
+  position:absolute;z-index:8;top:clamp(4px,2cqh,16px);
+  display:grid;gap:1px;align-content:center;line-height:1.25;letter-spacing:.04em;
+  height:auto;min-height:40px;padding:6px 12px;border:1px solid #ffe4a0;
+  box-shadow:0 2px 6px #34102666;background:#862431;color:#fff5cb;
+  border-radius:7px;font-size:clamp(13px,3cqh,16px);font-weight:800;
+}
+#theatre #pass{left:clamp(4px,2cqw,16px)}
+#theatre #pass span{font:600 10px/1.25 system-ui;color:#ffdfaf}
+#theatre #replayGift{right:clamp(4px,2cqw,16px);font-size:12px;background:#42283e}
+#theatre :is(#pass,#replayGift):hover{background:#b8422b}
+@media(max-height:440px),(max-width:340px){
+  #theatre #pass span{display:none}
+  #theatre :is(#pass,#replayGift){padding-inline:9px;min-height:34px;font-size:12px}
+}

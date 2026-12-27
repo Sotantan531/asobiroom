@@ -1,3 +1,4 @@
+import {parcelRoom} from '../otoshidama-gacha/parcel.js';
 import {verify as checkDuel,streamFor,relay as relayDuel} from '../gunman/duel.js';
 import {checkQuiz} from '../quiz/match.js';
 import {checkCrystal} from './crystal.mjs';
@@ -43,7 +44,8 @@ export class Room {
     return {type:'state',game,mode,code,index,limit,host,status,turn,seed,ranks,seq:you?.seq||0,
       ...(rule(game,mode)?.concert?{at:Date.now(),target:this.state.target,
         ...(status==='results'?{leaps:players.map(p=>p.tap)}:{})}:{}),
-      backlog:status==='play'&&rule(game,mode)?.gun?streamFor(this.state.log,index).length:0,
+      backlog:status==='play'&&rule(game,mode)?.gun?streamFor(this.state.log,index).length:
+        status==='play'&&rule(game,mode)?.parcel?this.state.log.length:0,
       resumed:you?.resumedTurn===turn&&status==='play',
       players:players.map(p=>({...copyPlayer(p),online:this.has(p.index)}))};
   }
@@ -151,6 +153,12 @@ export class Room {
         } else {
           if(msg.seq<=player.seq){send(ws,{type:'ack',seq:msg.seq,turn:next.turn});return;}
           ensure(msg.seq===player.seq+1,'再接続して操作を確認してください。');
+          // Concurrent edits never carry a confirmation to a new pair.
+          // Tell the client which sequence was actually accepted.
+          if(r.parcel&&!parcelRoom(next,sender,msg)){
+            send(ws,{type:'retry',turn:next.turn,seq:player.seq});
+            return;
+          }
           if(r.gun)ensure(checkDuel(next,sender,msg,now),'合図と手順を確認してください。');
           if(r.quiz)ensure(checkQuiz(next,sender,msg),'回答と手番を確認してください。');
           if(r.crystal)ensure(await checkCrystal(next,sender,msg)&&this.state===current,'この手は指せません。盤面と手番を確認してください。');
@@ -168,6 +176,7 @@ export class Room {
           return;
         }
         ensure(live && player.score===null && validScore(r,msg.score),'この記録は登録できません。');
+        if(r.parcel)ensure(parcelRoom(next,sender,msg),'手順と結果を確認してください。');
         if(r.concert){
           const tap=msg.proof?.tap;
           ensure(next.target&&now>=next.target-400&&
@@ -211,6 +220,7 @@ export class Room {
         return this.close();
       default: throw Error('操作が無効です。');
     }
+    if(playing&&r.parcel&&next.players.some(p=>p.out))return this.close();
     if(playing && next.players.every(p=>p.score!==null||p.out)){
       next.status='results';
       next.ranks=standings(next.players,r);

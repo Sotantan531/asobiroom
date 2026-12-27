@@ -2,6 +2,9 @@
 // scores, not cheaters. The regular XP and per-game score APIs stay separate.
 const individual = (max,players=4,opts={})=>({max,players,min:0,league:true,...opts});
 const rules = new Map([
+  ['otoshidama-gacha/errands',individual(1000,0,{parcel:true})],
+  ['otoshidama-gacha/postcards',individual(1,2,{league:false,parcel:true,relay:true,cooperative:true})],
+  ['otoshidama-gacha/delivery',individual(1000,4,{league:false,parcel:true,relay:true,cooperative:true})],
   ['new-year-jump/midnights',individual(3000,0,{solstice:true})],
   ['new-year-jump/bell',individual(1000,4,{league:false,concert:true})],
   ['gravity-crash/tower-test',individual(3000,0)],

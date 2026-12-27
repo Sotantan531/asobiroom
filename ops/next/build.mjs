@@ -12,6 +12,7 @@ import {optionals} from './sport/preview.mjs';
 import {seasonOverlay} from './kyudo/apply.mjs';
 
 const notes={
+  'otoshidama-gacha':'福の市。100種を三つの封から引き、飾り棚と十二景、年賀状交換、12街道と日替わり・月間配達、最大4人の通信協力。',
   'baseball-jackpot':'青波カップ。8球団による大会。先発9人の打順や投打の作戦を選んで3試合、立体リプレイと記念写真。',
   'new-year-jump':'四季の夜祭。12か月の舞台、月間三跳、着地の重ね再生、JSTの時報、1台・通信で最大4人の同時ジャンプ。',
   'gravity-crash':'強風・地震・氷・低重力・動く床・巨大タワー・爆発の耐久試験。重心解析、崩壊の再生、2〜4人の交代対戦と協力。',

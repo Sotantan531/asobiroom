@@ -31,16 +31,26 @@ def compare(t):
         if u.startswith('/npm/'):return 0
         raise ValueError(u)
     series={'before':[],'after':[]}
-    for n in range(3):
+    for n in range(int(sys.argv[6]) if len(sys.argv)>6 else 3):
         for label,files in ([('before',original),('after',updated)] if n%2==0 else [('after',updated),('before',original)]):
             t.files=files
             t.visits.clear()
             # External requests fail immediately. A legacy browser can use
             # the game's local fallback. Do not count a failed CDN body.
-            p=t.launch('/dev/refresh/'+url,w=390,h=844,reduce=False)
+            # Measure the enabling mutation in the page. A wall-clock
+            # delay after a Playwright command also includes unrelated load.
+            hook="""(()=>{
+              const observer=new MutationObserver(()=>{
+                if(document.querySelector(%s)){
+                  performance.mark('qa-first-ready');observer.disconnect()
+                }
+              });
+              observer.observe(document,{childList:true,subtree:true,attributes:true,attributeFilter:['disabled']});
+            })()"""%json.dumps(ready)
+            p=t.launch('/dev/refresh/'+url,w=390,h=844,reduce=False,init=hook)
             p.locator(ready).wait_for()
             p.wait_for_timeout(420)
-            ready_ms=p.evaluate('performance.now()')-420
+            ready_ms=p.evaluate("performance.getEntriesByName('qa-first-ready')[0].startTime")
             base=Counter(t.visits)
             requested_bytes=sum(size(u)*c for u,c in base.items())
             if run_game:p.locator(run_game).click()
