@@ -303,7 +303,11 @@ function controls() {
       return
     }
     if (dialog.open || e.metaKey || e.ctrlKey || e.altKey) return
-    if (e.key === 'Escape') return pause()
+    if (e.key === 'Escape') {
+      // The default action would cancel the dialog opened by this same key.
+      e.preventDefault()
+      return pause()
+    }
     if (phase !== 'ask') return
     if (['ArrowLeft', 'KeyA'].includes(e.code)) select(-1, e, true)
     else if (['ArrowRight', 'KeyD'].includes(e.code)) select(1, e, true)

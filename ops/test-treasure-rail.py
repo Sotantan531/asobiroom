@@ -58,6 +58,10 @@ with sync_playwright() as p:
     step(800,'ask')
     before=step(2500,'ask')
     tap('#left')
+    pg.keyboard.press('Escape')
+    assert pg.locator('#break').is_visible() and step()['paused']
+    pg.keyboard.press('Escape')
+    assert not step()['paused']
     tap('#pause')
     pg.locator("#motion").click()
     pg.locator("#motion").click()
