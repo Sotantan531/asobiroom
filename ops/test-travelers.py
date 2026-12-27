@@ -90,8 +90,15 @@ def exercise(page):
     state('play')
     enter('ああああ')
     page.keyboard.press('Enter')
-    tick(499)
+    assert page.locator('.shot').count() == 4
+    tick(249, 'play')
+    click('pause')
+    tick(10000,'pause')
+    click('resume')
+    tick(250,'play')
+    assert page.evaluate("[...document.querySelectorAll('.shot')].every(n=>n.getAnimations()[0].currentTime===499)")
     tick(1, 'play')
+    assert page.locator('.shot.reflected').count() == 4
     assert state()['input'] == ''
     print('PASS sizes, keyboard, touch, kana, pause, reflection', flush=True)
     for course in range(4):
@@ -112,8 +119,12 @@ def exercise(page):
             else:
                 tick(1600, 'intro')
                 tick(4100 if index == 8 else 2100, 'play')
+        assert page.locator('#review > div').count() == 10
+        assert '完全クリア' in page.locator('#result h2').text_content()
+        if course == 3:
+            page.screenshot(path='/tmp/kt-clear.png')
         cdp.send('HeapProfiler.collectGarbage')
-        print('PASS course', course, 'heap', cdp.send('Runtime.getHeapUsage'), flush=True)
+        print('PASS course', course, state()['stats'], 'heap', cdp.send('Runtime.getHeapUsage'), flush=True)
     click('retry')
     page.wait_for_function("kt.state().phase==='intro'")
     tick(2001, 'play')
@@ -134,6 +145,9 @@ def exercise(page):
     assert state()['word'] == s['word']
     tick(16000, 'hit')
     tick(1300, 'result')
+    assert 'GAME OVER' in page.locator('#result h2').text_content()
+    assert page.locator('#team p').count() == 2
+    page.screenshot(path='/tmp/kt-out.png')
     assert not errors, errors
     print('PASS retry, handoff, elimination, browser errors')
 

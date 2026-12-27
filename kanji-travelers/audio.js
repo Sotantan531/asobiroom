@@ -41,7 +41,11 @@ export function unlock() {
   if (!ctx) {
     const AC = window.AudioContext || window.webkitAudioContext
     if (!AC) return
-    ctx = new AC({ latencyHint: 'interactive' })
+    try {
+      ctx = new AC({ latencyHint: 'interactive' })
+    } catch {
+      return
+    }
     const limiter = ctx.createDynamicsCompressor()
     limiter.threshold.value = -8
     limiter.ratio.value = 8
@@ -122,6 +126,13 @@ function environment() {
   return { output, sources }
 }
 
+let bossCue
+async function decodeTrack(id, signal) {
+  const url = new URL('./sound/' + id + '.mp3', import.meta.url)
+  const res = await fetch(url, { signal })
+  if (!res.ok) throw Error('HTTP ' + res.status)
+  return ctx.decodeAudioData(await res.arrayBuffer())
+}
 export async function music(id) {
   if (!ctx || (id === cue && (pending || playing))) return
   pending?.abort()
@@ -130,16 +141,16 @@ export async function music(id) {
   playing = ambient = pending = null
   cue = id
   hush()
+  if (id === 'clear' || id === 'over' || typeof id === 'number') bossCue = null
   if (id == null) return
   if (typeof id === 'number') vehicle = id
   const loop = id !== 'clear' && id !== 'over'
   if (loop) ambient = environment()
   const request = (pending = new AbortController())
   try {
-    const url = new URL('./sound/' + id + '.mp3', import.meta.url)
-    const res = await fetch(url, { signal: request.signal })
-    if (!res.ok) throw Error('HTTP ' + res.status)
-    const buffer = await ctx.decodeAudioData(await res.arrayBuffer())
+    const ready = id === 'boss' && bossCue ? await bossCue : null
+    if (request !== pending) return
+    const buffer = ready || (await decodeTrack(id, request.signal))
     if (request !== pending) return
     const player = ctx.createBufferSource()
     player.buffer = buffer
@@ -234,7 +245,25 @@ export function fx(id) {
         for (let i = 0; i < 12; i++) pop(230 + Math.random() * 630, Math.random())
       }
       break
+    case 'collapse':
+      sample(3)
+      strike('sine', 110, 32, 1.38, 0.64)
+      strike('noise', 5300, 166, 0.89, 0.75)
+      break
+    case 'pulse':
+      sample(2, 1.28)
+      strike('noise', 190, 4400, 0.92, 0.38, 0, 1, 0.4)
+      break
+    case 'thunder':
+      strike('noise', 2800, 105, 0.5, 0.5)
+      strike('noise', 210, 55, 1.77, 0.7, 0.1)
+      break
     case 'roar':
+      sample([0, 1, 2, 0][vehicle], vehicle === 3 ? 0.76 : 1)
+      if (vehicle === 1 || vehicle === 2) {
+        strike('noise', 360, 83, 1.9, 0.54, 0, 1, 0.21)
+        break
+      }
       strike('noise', 360, 83, 1.68, 0.81, 0, 1, 0.21)
       for (const pitch of [98, 126, 151]) {
         strike('sawtooth', pitch, pitch * 0.48, 1.44, 0.081, 0.04, 1, 0.31)
@@ -344,4 +373,43 @@ export function count(n) {
   }
   speech = line
   synth.speak(line)
+}
+
+// Decoded during the preceding area so boss cues do not wait on a network fetch.
+let encounters, loading
+export async function preloadBoss(c) {
+  vehicle = c
+  if (!ctx) return
+  bossCue ??= decodeTrack('boss').catch(() => {
+    bossCue = null
+    return null
+  })
+  if (encounters || loading) return
+  loading = true
+  try {
+    const res = await fetch(new URL('./sound/encounters.mp3', import.meta.url))
+    if (!res.ok) throw Error('HTTP ' + res.status)
+    encounters = await ctx.decodeAudioData(await res.arrayBuffer())
+  } catch (err) {
+    console.warn('演出音の読み込みに失敗しました', err)
+  } finally {
+    loading = false
+  }
+}
+function sample(i, pitch = 1) {
+  if (!encounters) return
+  const [offset, duration] = [
+    [0, 2.3],
+    [3.25, 2.7],
+    [6.97, 1.45],
+    [8.49, 3.4],
+  ][i]
+  const src = ctx.createBufferSource(),
+    gain = ctx.createGain()
+  src.buffer = encounters
+  src.playbackRate.value = pitch
+  gain.gain.setValueAtTime(0.78, T())
+  gain.gain.setTargetAtTime(0, T() + duration / pitch - 0.15, 0.034)
+  src.connect(gain).connect(channels[1])
+  src.start(T(), offset, duration)
 }

@@ -2,13 +2,14 @@
 export class Round {
   constructor(start, answers) {
     this.start = start
+    this.acceptFrom = start
     this.end = start + 16000
     this.answers = answers
     this.shot = null
     this.done = false
   }
   fire(at, word) {
-    if (this.done || !word || at < this.start || at >= this.end || this.shot) return false
+    if (this.done || !word || at < this.acceptFrom || at >= this.end || this.shot) return false
     this.shot = { word, at, impact: at + 500 }
     return true
   }
@@ -23,6 +24,7 @@ export class Round {
         this.done = true
         return [{ type: 'right', at: impact, late: this.end - at <= 1000 }]
       }
+      this.acceptFrom = impact
       events.push({ type: 'wrong', at: impact, word })
     }
     if (now >= this.end) {

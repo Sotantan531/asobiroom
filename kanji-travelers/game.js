@@ -2,7 +2,7 @@ import { overlay } from './effects.js'
 import { Round, rows, mark, roman } from './rules.mjs'
 import { bank, deck } from './questions.mjs'
 import * as audio from './audio.js'
-import { view } from './render.js'
+import { journey, showRecords, complete } from './records.js'
 const $ = (s) => document.querySelector(s),
   ui = $('dialog'),
   output = $('output'),
@@ -17,7 +17,12 @@ const places = [
 ].map((s) => s.split(' '))
 const params = new URLSearchParams(location.search)
 const testing = params.has('test') && ['127.0.0.1', 'localhost'].includes(location.hostname)
-let sequence = '',
+let demo = false,
+  journeyLog,
+  scoreTime = 0,
+  lockedLeft,
+  teamIndex = 0,
+  sequence = '',
   prefix = '',
   finale = false,
   virtual = 0,
@@ -35,10 +40,6 @@ let sequence = '',
   since,
   input = '',
   pending = '',
-  mistakes,
-  wrong,
-  right,
-  started,
   warning,
   lastMiss,
   target = 0.4,
@@ -60,11 +61,14 @@ function save(key, data) {
     } catch {}
 }
 const profile = window.asobiPlayer?.get?.() || get('asobiroom-player-v1', {})
-const history = get('kt.history', []),
-  records = get('kt.records', {})
+const seen = get('kt.history', [])
+const history = Array.isArray(seen) ? seen : []
+const saved = get('kt.records', {})
+const records = typeof saved === 'object' && !Array.isArray(saved) ? saved : {}
+if (!Array.isArray(records.missed)) records.missed = []
 function show(id) {
   ui.open = !!id
-  $("main").inert = !!id
+  $('main').inert = !!id
   for (const node of ui.children) node.hidden = node.id !== id
   ui.scrollTop = 0
 }
@@ -75,14 +79,16 @@ function button(parent, text, action) {
   $(parent).append(b)
   return b
 }
+const localNames = []
 function roster() {
+  document.querySelectorAll('#names input').forEach((f, i) => (localNames[i] = f.value))
   const n = Number($('#mode').value)
   $('#names').replaceChildren()
   for (let i = 0; i < n && n > 1; i++) {
     const field = document.createElement('input')
     field.placeholder = 'プレイヤー' + (i + 1)
     field.maxLength = 10
-    if (!i && !profile.loggedOut) field.value = String(profile.name || '').slice(0, 10)
+    field.value = localNames[i] ?? (!i && !profile.loggedOut ? String(profile.name || '').slice(0, 10) : '')
     $('#names').append(field)
   }
 }
@@ -90,29 +96,50 @@ for (let i = 2; i <= 5; i++) $('#mode').add(new Option('みんなで挑戦　' +
 $('#mode').onchange = roster
 const players = () =>
   $('#mode').value === '1'
-    ? [profile.name || '旅人']
+    ? [(!profile.loggedOut && profile.name) || '旅人']
     : [...document.querySelectorAll('#names input')].map((f) => f.value.trim() || f.placeholder)
 function menu() {
   version++
   phase = 'menu'
+  document.body.classList.remove('paused')
+  demo = false
+  scene?.release()
   clearShot()
   audio.music(null)
   audio.pause(false)
   paused = null
   $('#courses').replaceChildren()
   names.forEach((name, c) => {
-    const b = button('#courses', name, () => start(c, players()))
+    const b = button('#courses', '', () => start(c, players()))
+    const code = document.createElement('i')
+    code.textContent = '0' + (c + 1)
+    const en = document.createElement('b')
+    en.textContent = name
+    b.append(code, en)
     b.style.setProperty('--art', 'url(./course' + c + '.webp)')
     const sub = document.createElement('span')
     sub.textContent =
-      ['世界旅行', '時空旅行', '宇宙上昇', '深海探検'][c] +
-      '編' +
-      (records[c]?.best ? ' ★ ' + records[c].best + '秒' : '')
+      ['世界旅行', '時空旅行', '宇宙上昇', '深海探検'][c] + '編' + (records[c]?.clears ? ' ★' : '')
     b.append(sub)
   })
   show('menu')
 }
 $('#random').onclick = () => start(Math.floor(Math.random() * 4), players())
+$('#journal').onclick = () => {
+  showRecords(records, names, bank)
+  show('book')
+}
+const gentle = $('#gentle')
+gentle.checked = get('kt.gentle', matchMedia('(prefers-reduced-motion: reduce)').matches)
+function applyMotion() {
+  document.body.classList.toggle('gentle', gentle.checked)
+  scene?.motion(gentle.checked)
+}
+gentle.onchange = () => {
+  save('kt.gentle', gentle.checked)
+  applyMotion()
+}
+applyMotion()
 $('#settings').onclick = () => {
   $('#resume').hidden = true
   show('options')
@@ -138,6 +165,11 @@ $('#quality').onchange = (e) => {
 }
 async function start(c, people, ref = false) {
   const request = ++version
+  demo = ref
+  scoreTime = 0
+  teamIndex = 0
+  journeyLog = journey(people)
+  $('#load').textContent = '出発準備中…'
   audio.unlock()
   audio.pause(false)
   audio.music(null)
@@ -146,24 +178,22 @@ async function start(c, people, ref = false) {
   show('load')
   clearShot()
   try {
-    scene ??= await view($('canvas'))
+    scene ??= await (await import('./render.js')).view($('canvas'), testing)
+    applyMotion()
     scene.quality(+$('#quality').value)
-    await scene.load(c)
+    await scene.load(c, ref ? [1, 1, 3, 4][c] : 1)
     if (request !== version) return
     course = c
     crew = people
     lives = crew.length === 1 ? 5 : crew.length
     questions = deck(history)
     index = 0
-    mistakes = new Set()
-    right = wrong = 0
     if (ref) {
       index = [1, 2, 7, 9][c]
       lives = [5, 5, 3, 2][c]
       questions[index] = bank.flat().find((q) => q.text === ['桜', '火山', '隕石', '逆鱗'][c])
     }
-    begin(false)
-    started = now()
+    await begin(false)
     if (ref) {
       since -= index === 9 ? 4000 : 2000
       tick()
@@ -177,7 +207,7 @@ async function start(c, people, ref = false) {
     if (!testing)
       requestAnimationFrame(function loop() {
         if (request !== version || phase === 'result') return
-        tick()
+        if (phase !== 'pause' && phase !== 'ready') tick()
         requestAnimationFrame(loop)
       })
   } catch (e) {
@@ -186,7 +216,26 @@ async function start(c, people, ref = false) {
     button('#load', '再読み込み', () => location.reload())
   }
 }
-function begin(retry) {
+async function begin(retry) {
+  const level = questions[index].level
+  if (!scene.ready(level)) {
+    const current = version
+    phase = 'loading'
+    $('#load').textContent = '次のエリアへ移動中…'
+    show('load')
+    try {
+      await scene.preload(level)
+    } catch {
+      if (current !== version) return
+      $('#load').textContent = '次のエリアを読み込めませんでした。接続を確認してください。'
+      button('#load', 'もう一度読み込む', () => begin(retry))
+      button('#load', 'コース選択へ', menu)
+      return
+    }
+    if (current !== version) return
+  }
+  if (index >= 6) audio.preloadBoss(course)
+  lockedLeft = undefined
   show(null)
   phase = 'intro'
   round = null
@@ -200,24 +249,60 @@ function begin(retry) {
     boss = index === 9
   scene.question(index, q.text, retry)
   if (document.hidden && !testing) queueMicrotask(pause)
-  if (!retry && !params.has('scene')) {
+  if (!retry && !demo) {
+    if (history.length >= 120) history.shift()
     history.push(q.id)
     save('kt.history', history.slice(-120))
   }
   $('#number').textContent = index + 1 + ' / 10'
   $('#level').textContent = boss ? 'FINAL' : 'LEVEL ' + (1 + Math.floor(index / 3))
   $('#life').textContent = lives
-  $('#pilot').textContent = crew.length > 1 ? crew[crew.length - lives] : ''
+  teamIndex = crew.length === 1 ? 0 : crew.length - lives
+  $('#pilot').textContent = crew.length > 1 ? crew[teamIndex] : ''
+  $('#stage').dataset.course = String(course)
+  $('#stage').dataset.boss = String(boss)
+  $('#stage').dataset.transition = String(!retry && index % 3 === 0)
+  stage.dataset.phase = phase
+  if (!retry && index === 3 && course === 2) audio.fx('thunder')
   audio.music(boss ? null : lives === 1 ? 'danger' : course)
   audio.fx(boss ? 'roar' : 'warp')
   since = now()
+  if (!testing) tick()
 }
 function display() {
   output.textContent = input + pending
   output.style.fontSize = 'min(' + Math.min(8, 62 / Math.max(1, output.textContent.length)) + 'cqw,9cqh)'
 }
-function edit(k) {
-  if (phase !== 'play' || round.shot || now() >= round.end) return
+function scheduleImpact() {
+  const shot = round.shot
+  const timer = () => {
+    if (phase !== 'play' || round.shot !== shot) return
+    if (now() >= shot.impact) resolvePending()
+    else setTimeout(timer, Math.ceil(shot.impact - now()))
+  }
+  timer()
+}
+function resolvePending() {
+  if (phase !== 'play' || !round.shot) return
+  const t = now()
+  if (t >= round.shot.impact) {
+    for (const event of round.advance(t)) outcome(event, t)
+    flight(t)
+  }
+}
+// Use one monotonic time base for pointer, Enter and letter events. An event
+// queued while a shot was still flying cannot edit the next attempt.
+function eventTime(e) {
+  if (testing) return now()
+  const stamp = e.timeStamp > 1e12 ? e.timeStamp - performance.timeOrigin : e.timeStamp
+  return stamp - offset
+}
+function accepting(at) {
+  resolvePending()
+  return phase === 'play' && !round.shot && at >= round.acceptFrom && at < round.end
+}
+function edit(k, e) {
+  if (!accepting(eventTime(e))) return
   sequence = ''
   if (k === 'del') {
     if (pending) pending = pending.slice(0, -1)
@@ -234,6 +319,16 @@ function bind(b, fn) {
   b.onpointerdown = (e) => {
     if (e.button === 0) {
       e.preventDefault()
+      if (phase === 'play' && !round.shot) {
+        b.getAnimations().forEach((a) => a.cancel())
+        b.animate(
+          [
+            { filter: 'brightness(2.1)', transform: 'scale(.94)' },
+            { filter: 'brightness(1)', transform: 'none' },
+          ],
+          { duration: 155 },
+        )
+      }
       fn(e)
     }
   }
@@ -248,22 +343,22 @@ for (const c of rows.join('')) {
   }
   const b = button('#keys', c, null)
   if ('ゃゅょっぁぃぅぇぉ'.includes(c)) b.className = 'small'
-  bind(b, () => edit(c))
+  bind(b, (e) => edit(c, e))
 }
 for (const [id, k] of [
   ['dak', '゛'],
   ['han', '゜'],
   ['del', 'del'],
 ])
-  bind($('#' + id), () => edit(k))
+  bind($('#' + id), (e) => edit(k, e))
 function clearShot() {
   for (const s of shots) s.node.remove()
   shots = []
   output.style.visibility = ''
 }
 function fire(e) {
-  if (phase !== 'play' || round.shot) return
-  const at = testing ? now() : e.timeStamp - offset
+  const at = eventTime(e)
+  if (!accepting(at)) return
   if (pending === 'n') {
     input += 'ん'
     pending = ''
@@ -281,25 +376,51 @@ function fire(e) {
     node.textContent = c
     node.style.fontSize = getComputedStyle(output).fontSize
     document.body.append(node)
-    shots.push({ node, at, x: r.left + r.width / 2, y: r.top + r.height / 2, i, n: input.length })
+    const x = r.left + r.width / 2,
+      y = r.top + r.height / 2
+    const bounds = stage.getBoundingClientRect()
+    const nx =
+      bounds.left +
+      bounds.width * 0.5 +
+      (i - (input.length - 1) / 2) * Math.min(r.width * 0.52, (bounds.width * 0.47) / input.length)
+    const ny = bounds.top + bounds.height * target
+    const transform = (x, y, k) =>
+      'translate3d(' + x + 'px,' + y + 'px,0) translate(-50%,-50%) scale(' + k + ')'
+    // Each glyph uses the same document timeline, independent of WebGL frame time.
+    const anim = node.animate([{ transform: transform(x, y, 1) }, { transform: transform(nx, ny, 0.48) }], {
+      duration: 500,
+      fill: 'both',
+    })
+    if (testing) {
+      anim.pause()
+      anim.currentTime = 0
+    } else anim.startTime = at + offset
+    const angle = Math.atan2(nx - x, y - ny)
+    node.style.setProperty('--trail', angle + 'rad')
+    shots.push({ node, anim, at, i, n: input.length })
   })
   output.style.visibility = 'hidden'
+  if (phase === 'play' && !testing) {
+    // Interrupt the normal render interval on impact to unlock retries.
+    scheduleImpact()
+  }
 }
 bind($('#go'), fire)
 addEventListener('keydown', (e) => {
   if (e.isComposing || e.metaKey || e.ctrlKey || e.altKey) return
   if (e.key === 'Escape') {
+    if (e.repeat) return
     if (phase === 'pause') resume()
     else pause()
     return
   }
   if (!['menu', 'pause', 'ready', 'result'].includes(phase) && e.key === 'Enter') e.preventDefault()
-  if (phase !== 'play' || (now() >= round.end && e.key !== 'Enter')) return
+  if (phase !== 'play') return
   if (e.key === 'Enter' || e.key === 'Backspace') e.preventDefault()
-  if (round.shot) return
+  if (!accepting(eventTime(e))) return
   if (e.key === 'Enter') {
     if (!e.repeat) fire(e)
-  } else if (e.key === 'Backspace') edit('del')
+  } else if (e.key === 'Backspace') edit('del', e)
   else if (/^[a-zA-Z']$/.test(e.key) && input.length < 16) {
     if (!sequence) {
       prefix = input
@@ -325,25 +446,44 @@ function flight(t) {
       s.node.remove()
       return false
     }
+    if (f < 1) {
+      if (testing) s.anim.currentTime = f * 500
+      return true
+    }
+    if (s.anim) {
+      s.anim.cancel()
+      s.anim = null
+      s.node.classList.add('reflected')
+    }
     const b = Math.max(0, bounce),
       dx = s.i - (s.n - 1) / 2
     const x =
-      (1 - f) * s.x +
-      f * (r.left + r.width / 2 + dx * Math.min(16, (r.width * 0.5) / s.n)) +
-      b * Math.cos(s.i * 5 + 1) * 260
-    const y = (1 - f) * s.y + f * (r.top + r.height * target) + b * b * 540 - b * 120
+      r.left + r.width / 2 + dx * Math.min(16, (r.width * 0.5) / s.n) + b * Math.cos(s.i * 5 + 1) * 260
+    const y = r.top + r.height * target + b * b * 540 - b * 120
     s.node.style.transform =
-      'translate(-50%,-50%) scale(' + (1 - 0.55 * f + b) + ') rotate(' + b * (s.i % 2 ? -580 : 430) + 'deg)'
-    s.node.style.left = x + 'px'
-    s.node.style.top = y + 'px'
+      'translate3d(' +
+      x +
+      'px,' +
+      y +
+      'px,0) translate(-50%,-50%) scale(' +
+      (0.48 + b) +
+      ') rotate(' +
+      b * (s.i % 2 ? -580 : 430) +
+      'deg)'
     return true
   })
 }
 function pause() {
   if (!['play', 'intro', 'hit', 'win'].includes(phase)) return
   paused = now()
+  for (const s of shots)
+    if (s.anim) {
+      s.anim.pause()
+      s.anim.currentTime = Math.max(0, paused - s.at)
+    }
   prior = phase
   phase = 'pause'
+  document.body.classList.add('paused')
   audio.pause(true)
   $('#resume').hidden = false
   show('options')
@@ -352,7 +492,15 @@ function resume() {
   if (phase !== 'pause') return
   offset = testing ? 0 : performance.now() - paused
   paused = null
+  document.body.classList.remove('paused')
   phase = prior
+  if (!testing)
+    for (const s of shots)
+      if (s.anim) {
+        s.anim.play()
+        s.anim.startTime = s.at + offset
+      }
+  if (!testing && phase === 'play' && round.shot) scheduleImpact()
   audio.pause(false)
   show(null)
 }
@@ -360,6 +508,7 @@ $('#pause').onclick = pause
 $('#resume').onclick = resume
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) pause()
+  audio.pause(document.hidden || phase === 'pause')
 })
 $('#ready').onclick = () => {
   if (phase === 'ready') begin(true)
@@ -367,17 +516,19 @@ $('#ready').onclick = () => {
 $('#retry').onclick = () => start(course, crew)
 function outcome(e, t) {
   audio.fx(e.type)
-  if (e.type !== 'right') mistakes.add(index)
+  journeyLog.log(index, teamIndex, e, round.start)
+  if (e.type !== 'wrong') {
+    lockedLeft = Math.max(0, round.end - e.at)
+    scoreTime += e.type === 'right' ? e.at - round.start - 500 : 16000
+  }
   if (e.type === 'wrong') {
     lastMiss = t
-    wrong++
     for (const s of shots) s.rejected = true
     input = pending = sequence = ''
     output.style.visibility = ''
     display()
   } else {
     if (e.type === 'right') {
-      right++
       phase = 'win'
       late = e.late
     } else {
@@ -393,17 +544,17 @@ function tick() {
   const t = now(),
     boss = index === 9
   let age = t - since
+  if (phase === 'intro' && boss && age >= 2250) audio.music('boss')
   if (phase === 'intro' && age >= (boss ? 4000 : 2000)) {
     const q = questions[index]
     round = new Round(t, [q.reading, ...q.alternatives])
     phase = 'play'
     since = t
     age = 0
-    if (boss) audio.music('boss')
     if (!boss) {
       const i = index
       const prepare = () => {
-        if (index === i && phase === 'play') scene.prepare(questions[i + 1].text)
+        if (index === i && phase === 'play') scene.prepare(questions[i + 1].text, questions[i + 1].level)
       }
       if (!testing) {
         if (window.requestIdleCallback) window.requestIdleCallback(prepare)
@@ -427,17 +578,25 @@ function tick() {
     $('#turn p').textContent = '第' + (index + 1) + '問に再挑戦　♥ × ' + lives
     return
   }
+  if (boss && phase === 'win' && age > 800 && !journeyLog.charged) {
+    journeyLog.charged = true
+    audio.fx('pulse')
+  }
   if (boss && phase === 'win' && age >= 2500 && !finale) {
     finale = true
-    audio.fx('hit')
+    audio.fx('collapse')
   }
-  const left = round ? Math.max(0, round.end - t) : 16000
+  const left = lockedLeft ?? (round ? Math.max(0, round.end - t) : 16000)
   const n = Math.ceil(left / 1000)
+  if (stage.dataset.phase !== phase) stage.dataset.phase = phase
+  const urgent = phase === 'play' && n <= 5
+  if (stage.classList.contains('alert') !== urgent) stage.classList.toggle('alert', urgent)
   if (phase === 'play' && n > 0 && n < warning) {
     warning = n
     audio.count(n)
   }
-  $('#clock strong').textContent = (Math.ceil(left / 100) / 10).toFixed(1)
+  const clockText = (Math.ceil(left / 100) / 10).toFixed(1)
+  if ($('#clock strong').textContent !== clockText) $('#clock strong').textContent = clockText
   $('#bar').style.transform = 'scaleX(' + left / 16000 + ')'
   $('#bar').style.filter = left <= 5000 ? 'hue-rotate(185deg)' : ''
   $('#banner').textContent =
@@ -454,8 +613,9 @@ function tick() {
           : t - lastMiss < 400
             ? 'もう一度！'
             : ''
-  $('#edges').style.boxShadow =
-    phase === 'play' && left <= 4000
+  $('#edges').style.boxShadow = gentle.checked
+    ? ''
+    : phase === 'play' && left <= 4000
       ? 'inset 0 0 ' + (25 + 18 * Math.sin(t * 0.015)) + 'px 7px red'
       : (phase === 'win' || phase === 'hit') && age < 300
         ? 'inset 0 0 110px 20px ' + (phase === 'hit' ? 'orange' : 'white')
@@ -466,72 +626,45 @@ function tick() {
       : (course === 2 ? '高度 ' : '水深 ') +
         Math.floor((index + 1 - left / 16000) ** 2 * (course === 2 ? 8 : 89)) +
         (course === 2 ? ' km' : ' m')
-  $('#beam').style.display = boss && phase === 'win' && age > 1100 && age < 2700 ? 'block' : 'none'
+
   target = scene.draw(t, phase, age, left, t - lastMiss)
-  effects(t / 1000, phase, age / 1000, boss, target, (t - lastMiss) / 1000, course)
+  if (!gentle.checked)
+    effects(t / 1000, phase, age / 1000, boss, target, (t - lastMiss) / 1000, course, index)
   if (shots.length) flight(t)
 }
 function result(win) {
   phase = 'result'
   show('result')
   audio.music(win ? 'clear' : 'over')
-  const seconds = +((now() - started) / 1000).toFixed(2),
-    record = { ...records[course] },
-    best = win && (!record.best || seconds < record.best)
-  if (best) record.best = seconds
-  record.reached = Math.max(record.reached || 0, index + 1)
-  record.clears = (record.clears || 0) + Number(win)
-  if (!params.has('scene')) {
-    records[course] = record
-    save('kt.records', records)
-  }
-  $('#result h2').textContent = win ? '完全クリア！' : 'GAME OVER'
-  $('#result p').textContent =
-    names[course] +
-    '　' +
-    seconds +
-    '秒 ' +
-    (best ? '自己ベスト更新！' : '') +
-    '\n第' +
-    (index + 1) +
-    '問　正解 ' +
-    right +
-    '　不正解 ' +
-    wrong +
-    '　正答率 ' +
-    Math.round((right / Math.max(1, right + wrong + (crew.length === 1 ? 5 : crew.length) - lives)) * 100) +
-    '%\n残り ' +
-    lives +
-    (win && !mistakes.size ? '　ノーミス！' : '') +
-    (win && lives === crew.length && crew.length > 1 ? '　全員生存！' : '') +
-    (win && crew.length === 1 ? '　単独突破！' : '')
-  $('#review').replaceChildren()
-  questions.slice(0, index + 1).forEach((q, i) => {
-    const row = document.createElement('div')
-    row.innerHTML =
-      '<b>' +
-      (mistakes.has(i) ? '復習　' : '') +
-      q.text +
-      '</b>　' +
-      [q.reading, ...q.alternatives].join(' / ') +
-      '<br>' +
-      q.meaning
-    $('#review').append(row)
+  const finished = complete({
+    win,
+    course,
+    questions,
+    index,
+    lives,
+    crew,
+    journeyLog,
+    scoreTime,
+    records,
+    demo,
+    names,
   })
+  if (!demo) save('kt.records', finished)
 }
 menu()
 if (testing)
   window.kt = {
     start,
-    step(ms) {
+    async step(ms) {
       if (phase !== 'pause') virtual += ms
-      tick()
+      await tick()
     },
     state() {
       return {
         phase,
         index,
         lives,
+        stats: scene?.stats(),
         word: questions?.[index].text,
         reading: questions?.[index].reading,
         input,

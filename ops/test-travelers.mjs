@@ -23,7 +23,8 @@ for (const [left, ok, expected] of [
     expected,
   )
   if (expected === 'wrong') {
-    assert(r.fire(t + 501, 'あ'))
+    assert(!r.fire(t + 499, 'あ'))
+    assert(r.fire(t + 500, 'あ'))
     assert.equal(r.advance(t + 20000)[0].type, 'right')
   }
   assert.deepEqual(r.advance(t + 30000), [])
@@ -42,11 +43,13 @@ assert.equal(mark('か', '゛'), 'が')
 assert.equal(mark('あ', '゛'), 'あ')
 import { bank, deck } from '../kanji-travelers/questions.mjs'
 import fs from 'node:fs'
-const font = JSON.parse(fs.readFileSync(new URL('../kanji-travelers/glyphs.json', import.meta.url)))
+const fonts = bank.map((_, i) =>
+  JSON.parse(fs.readFileSync(new URL('../kanji-travelers/glyphs' + (i + 1) + '.json', import.meta.url))),
+)
 const entries = bank.flat()
 assert.equal(entries.length, new Set(entries.map((q) => q.id)).size)
 for (const q of entries) {
-  for (const c of q.text) assert(font[c], c)
+  for (const c of q.text) assert(fonts[q.level - 1][c], c)
   for (const s of [q.reading, ...q.alternatives]) {
     let input = ''
     for (const k of s.normalize('NFD')) {
@@ -68,3 +71,14 @@ console.log(
   'PASS timing, keyboard, glyphs and readings',
   bank.map((pool) => pool.length),
 )
+
+import { registerTravelers, rotateTravelers } from './travelers-portal.mjs'
+const stub = `if(!ok)return page(403);if(u.hostname===RENEWAL_HOST && p.startsWith('/dev/platform/')) {}
+const portalOnly = [];return '<a class="tile" data-id="'`
+const [one, two, three] = ['1', '2', '3'].map((c) => c.repeat(40))
+const original = registerTravelers(stub, one)
+const updated = rotateTravelers(original, one, two)
+assert.throws(() => rotateTravelers(updated, one, three))
+assert.throws(() => rotateTravelers(original.replace('!ok', 'false'), one, two))
+assert(!rotateTravelers(updated, two, three).includes(one))
+assert.equal(updated.split("id:'kanji-travelers'").length, 2)

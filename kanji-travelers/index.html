@@ -9,7 +9,7 @@
   />
   <title>漢字トラベラーズ | asobiroom DEV</title>
   <link rel="icon" href="data:," /><link rel="stylesheet" href="./style.css" />
-  <main>
+  <main aria-label="漢字トラベラーズ">
     <section id="stage">
       <canvas></canvas>
       <div id="edges"></div>
@@ -18,34 +18,64 @@
         ><button id="pause" aria-label="一時停止">Ⅱ</button>
       </header>
       <div id="clock">
-        ◷
+        <svg
+          aria-label="残り時間"
+          viewBox="0 0 24 24"
+          width="1em"
+          fill="none"
+          stroke="currentColor"
+          stroke-linecap="round"
+          stroke-width="2.6"
+        >
+          <circle cx="12" cy="13" r="9" />
+          <path d="M10 1h4M12 5V1M12 8v5l2 1m4-7 2-2" />
+        </svg>
         <div><div id="bar"></div></div>
         <strong></strong>
       </div>
       <div id="banner"></div>
       <small id="distance"></small><small id="pilot"></small>
-      <div id="beam"></div>
+      <div id="warp"></div>
     </section>
     <section id="panel">
-      <div class="line"><output></output><button id="del">一文字消す</button></div>
-      <div class="line"><button id="dak">゛</button><button id="han">゜</button></div>
+      <div class="line">
+        <div class="screen"><output aria-label="入力した読み"></output></div>
+        <button id="del">一文字消す</button>
+      </div>
+      <div class="line">
+        <button aria-label="濁点" id="dak">゛</button><button aria-label="半濁点" id="han">゜</button>
+      </div>
       <div id="keys"></div>
-      <button id="go" class="orange">GO!</button>
+      <button id="go" class="orange" aria-label="GO！ 発射"><span>GO!</span></button>
     </section>
   </main>
   <dialog open>
     <article id="menu">
-      <a href="/dev/#builds">‹ asobiroom　／　ゲーム一覧</a>
-      <h1>漢字<span>トラベラーズ</span></h1>
-      <p>16秒で読みを入力。GO！で迫る漢字を撃ち抜こう。</p>
-      <div class="line">
-        <select id="mode" aria-label="人数">
-          <option value="1">ひとりで挑戦　残機5</option></select
+      <nav>
+        <a href="/dev/#builds">‹　asobiroom</a><button id="journal">冒険の記録</button
         ><button id="settings">音量・画質</button>
+      </nav>
+      <div class="title">
+        <svg class="crest" aria-hidden="true" viewBox="0 0 400 48" fill="currentColor">
+          <path d="M200 0l23 42-23-10-23 10z" />
+          <path
+            d="M76 14h100l-4 6H96zm31 10h62l-4 6h-40zm29 10h26l-4 6zm188-20H224l4 6h76zm-31 10h-62l4 6h40zm-29 10h-26l4 6z"
+          />
+          <path fill="#155bbb" d="M200 12v19l15 5z" />
+        </svg>
+        <h1>漢字<span>トラベラーズ</span></h1>
+      </div>
+      <p>16秒で読みを入力！　迫る漢字を撃ち抜こう</p>
+      <div class="line">
+        <label for="mode">プレイ人数</label>
+        <select id="mode" aria-label="人数">
+          <option value="1">ひとりで挑戦　残機5</option>
+        </select>
       </div>
       <div id="names"></div>
+      <div class="separator">コースを選んで出発</div>
       <div id="courses"></div>
-      <button id="random">↻　ランダムで出発</button>
+      <button id="random" class="orange">ランダムで出発　❯</button>
       <details>
         <summary>遊び方・操作方法</summary>
         <p>
@@ -57,8 +87,17 @@
         </p>
       </details>
     </article>
+    <article id="book" hidden>
+      <button class="back">‹　コース選択へ</button>
+      <h2>冒険の記録</h2>
+      <div id="stamps"></div>
+      <h3>復習リスト</h3>
+      <p>間違えた漢字はここに残ります。次に一度で正解するとリストから消えます。</p>
+      <div id="missed" class="log"></div>
+    </article>
     <article id="options" hidden>
       <h2>音量・画質</h2>
+      <label class="check"><input type="checkbox" id="gentle" />画面の揺れと光を抑える</label>
       <label
         >画質<select id="quality">
           <option value="0">自動</option>
@@ -69,16 +108,20 @@
       <button id="resume">再開</button><button class="back">コース選択へ</button>
     </article>
     <article id="turn" hidden>
+      <div class="separator">RETRY</div>
       <h2></h2>
       <p></p>
       <button id="ready" class="orange">準備完了</button>
     </article>
     <article id="result" hidden>
+      <div id="route"></div>
       <h2></h2>
-      <p></p>
+      <div id="trophies"></div>
+      <div id="metrics"></div>
+      <div id="team"></div>
       <button class="orange" id="retry">もう一度挑戦</button><button class="back">別のコースへ</button>
-      <h3>冒険の記録</h3>
-      <div id="review"></div>
+      <div class="separator">今回の漢字</div>
+      <div id="review" class="log"></div>
     </article>
     <article id="load" hidden>出発準備中…</article>
   </dialog>
