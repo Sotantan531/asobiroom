@@ -357,12 +357,74 @@ option {
 details {
   margin-top: 1em;
 }
+/* The row moves with the projected lower edge of the word. Its centre
+   stays fixed as individual cells enter or leave from either side. */
+#reading {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: max-content;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+  isolation: isolate;
+  white-space: nowrap;
+  line-height: 1;
+  color: white;
+  font-weight: 900;
+  text-shadow:
+    0 0.06em 0 #003773,
+    0 0.09em 0.09em #010d34,
+    0 0 0.19em #007ecc;
+  -webkit-text-stroke: 0.105em #001836;
+  paint-order: stroke fill;
+}
+#reading:empty {
+  display: none;
+}
+#reading::before,
+#reading::after {
+  position: absolute;
+  content: '';
+  z-index: -1;
+}
+#reading::before {
+  inset: -0.1em -0.85em -0.14em;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    #001846d9 0.94em,
+    #00193acf calc(100% - 0.94em),
+    transparent
+  );
+  mask-image: linear-gradient(transparent, black 22%, black 82%, transparent);
+}
+#reading::after {
+  left: -0.45em;
+  right: -0.45em;
+  bottom: -0.09em;
+  height: max(1px, 0.045em);
+  background: linear-gradient(90deg, transparent, #06deff 25%, white, #06deff 75%, transparent);
+  filter: drop-shadow(0 0 0.085em #00eaff);
+}
+#reading > span {
+  display: grid;
+  place-items: center;
+  width: 1.095em;
+  height: 1em;
+}
+#reading > .pending {
+  color: #aeeeff;
+}
 .shot {
   position: fixed;
   top: 0;
   left: 0;
   will-change: transform;
   pointer-events: none;
+  font-weight: 900;
+  -webkit-text-stroke: 0.09em #013267;
+  paint-order: stroke fill;
   color: white;
   text-shadow:
     0 0 3px #003778,

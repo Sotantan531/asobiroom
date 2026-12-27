@@ -110,7 +110,14 @@ assert.throws(() => rotateTravelers(original.replace('!ok', 'false'), one, two))
 assert(!rotateTravelers(updated, two, three).includes(one))
 assert.equal(updated.split("id:'kanji-travelers'").length, 2)
 
-import { approach, startsArea, levelName, travelCover } from '../kanji-travelers/flight.mjs'
+import {
+  approach,
+  lowerEdge,
+  castDepth,
+  startsArea,
+  levelName,
+  travelCover,
+} from '../kanji-travelers/flight.mjs'
 const indexes = Array.from({ length: 10 }, (_, i) => i)
 assert.deepEqual(indexes.filter((i) => startsArea(i, false)).map(levelName), [
   'LEVEL 1',
@@ -126,7 +133,10 @@ for (const aspect of [0.73, 0.87, 1, 1.08, 1.5, 1.94])
   for (const boss of [true, false])
     for (let n = 1; n <= 5; n++) {
       const far = approach(16000, n, boss, aspect)
+      assert(far.distance < castDepth * 0.77)
+      assert(far.size / far.distance > 0.06)
       let prev = Infinity
+      let previousBottom = 0
       for (let left = 16000; left >= 0; left -= 10) {
         const point = approach(left, n, boss, aspect)
         assert.equal(point.size, far.size)
@@ -135,8 +145,17 @@ for (const aspect of [0.73, 0.87, 1, 1.08, 1.5, 1.94])
         assert(factor * (n + 0.045) < aspect)
         assert(point.target - factor * 0.51 > 0.15)
         assert(point.target + factor * 0.51 < 0.68)
+        const bottom = lowerEdge(point)
+        assert(bottom > previousBottom)
+        assert(bottom + 0.018 + 0.072 < 0.74)
+        previousBottom = bottom
         prev = point.distance
       }
-      assert(far.distance / prev > 1.95)
+      assert(far.distance / prev > (n <= 2 ? 4.05 : 2.33))
+      const mid = approach(8000, n, boss, aspect)
+      // Real movement early on and a final surge even on a short screen.
+      assert(far.distance / mid.distance > 1.5)
+      assert(approach(2000, n, boss, aspect).distance / prev > 1.115)
+      assert.deepEqual(approach(-499, n, boss, aspect), approach(0, n, boss, aspect))
     }
 console.log('PASS approach, clipping margins and transition schedule')

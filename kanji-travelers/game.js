@@ -1,4 +1,5 @@
 import { approach, entranceMs, travelMs, levelName, startsArea, clamp, smooth } from './flight.mjs'
+import { createReading } from './reading.js'
 import { overlay } from './effects.js'
 import { Round, rows, mark, roman } from './rules.mjs'
 import { bank, deck } from './questions.mjs'
@@ -12,6 +13,7 @@ const effects = overlay(stage)
 const names = ['WORLD TOUR', 'TIME WARP', 'SPACE ASCENT', 'DEEP DIVE']
 const params = new URLSearchParams(location.search)
 const testing = params.has('test') && ['127.0.0.1', 'localhost'].includes(location.hostname)
+const reading = createReading($('#reading'), testing)
 let demo = false,
   journeyLog,
   scoreTime = 0,
@@ -199,7 +201,7 @@ async function start(c, people, ref = false) {
       } else pin(index, ['桜', '火山', '隕石', '逆鱗'][c])
     }
     await begin(false, ref)
-    if (ref) {
+    if (ref && params.get('scene') !== 'kana') {
       since -= entranceMs(index === 9)
       tick()
       round.start -= params.get('scene') === 'names' ? 0 : [8000, 7000, 10000, 9000][c]
@@ -207,7 +209,7 @@ async function start(c, people, ref = false) {
       round.end = round.start + 16000
       since = round.start
       input = questions[index].reading
-      display()
+      display(null, true)
       tick()
     }
     if (!testing)
@@ -283,7 +285,10 @@ async function begin(retry, skipTrip = false) {
   since = now()
   if (!testing) tick()
 }
-function display() {
+function display(origin, instant = false) {
+  if (input || pending) reading.update(scene.wordBottom(), now())
+  reading.set(input, pending, now(), origin, instant || gentle.checked)
+  if (input || pending) $('#banner').textContent = ''
   output.textContent = input + pending
   output.style.fontSize = 'min(' + Math.min(8, 62 / Math.max(1, output.textContent.length)) + 'cqw,9cqh)'
 }
@@ -326,7 +331,7 @@ function edit(k, e) {
     input += (pending === 'n' ? 'ん' : '') + k
     pending = ''
   }
-  display()
+  display(e.currentTarget instanceof HTMLButtonElement ? e.currentTarget : null)
   audio.fx(k === 'del' ? 'delete' : k === '゛' || k === '゜' ? 'mark' : 'key')
 }
 function bind(b, fn) {
@@ -368,8 +373,39 @@ for (const [id, k] of [
 function clearShot() {
   for (const s of shots) s.node.remove()
   shots = []
+  reading.clear()
   output.style.visibility = ''
 }
+// Project the entire volley into the word's future width. Even a long answer
+// fired just after the cast lands together inside the small, distant target.
+function pathFor(s, bounds, cell) {
+  const { remaining, length, boss, startY } = s.formation
+  const { width, height, left, top } = bounds
+  const goal = approach(remaining, length, boss, width / height)
+  const font = cell?.height ?? Math.min(height * 0.072, width * 0.086, (width * 0.79) / s.n)
+  const step = cell?.width ?? font * 1.095
+  const center = left + width / 2,
+    dx = s.i - (s.n - 1) / 2
+  const x = cell ? cell.left + cell.width / 2 : center + dx * step
+  const y = top + height * startY
+  const projected = (height * length * goal.size) / (1.06342 * goal.distance)
+  s.pitch = Math.min(step * 0.52, (projected * 0.88) / s.n)
+  s.scale = Math.min(0.48, s.pitch / step)
+  s.aim = goal.target
+  const nx = center + dx * s.pitch,
+    ny = top + height * s.aim
+  s.node.style.fontSize = font + 'px'
+  s.node.style.setProperty('--trail', Math.atan2(nx - x, y - ny) + 'rad')
+  const transform = (x, y, k) =>
+    'translate3d(' + x + 'px,' + y + 'px,0) translate(-50%,-50%) scale(' + k + ')'
+  return [{ transform: transform(x, y, 1) }, { transform: transform(nx, ny, s.scale) }]
+}
+// Preserve progress, including a paused shot, through orientation changes.
+new ResizeObserver(() => {
+  if (!shots.length) return
+  const bounds = stage.getBoundingClientRect()
+  for (const s of shots) if (s.anim) s.anim.effect.setKeyframes(pathFor(s, bounds))
+}).observe(stage)
 function fire(e) {
   const at = eventTime(e)
   if (!accepting(at)) return
@@ -380,44 +416,29 @@ function fire(e) {
   }
   if (pending || !round.fire(at, input)) return
   audio.fx('shoot')
-  const aim = approach(
-    round.end - at - 500,
-    Array.from(questions[index].text).length,
-    index === 9,
-    stage.clientWidth / stage.clientHeight,
-  ).target
-  const range = new Range()
+  const bounds = stage.getBoundingClientRect()
+  const cells = reading.launch()
+  const formation = {
+    length: Array.from(questions[index].text).length,
+    boss: index === 9,
+    remaining: round.end - round.shot.impact,
+    startY: (cells[0].top + cells[0].height / 2 - bounds.top) / bounds.height,
+  }
   Array.from(input).forEach((c, i) => {
-    range.setStart(output.firstChild, i)
-    range.setEnd(output.firstChild, i + 1)
-    const r = range.getBoundingClientRect(),
-      node = document.createElement('span')
+    const node = document.createElement('span')
     node.className = 'shot'
+    node.setAttribute('aria-hidden', 'true')
     node.textContent = c
-    node.style.fontSize = getComputedStyle(output).fontSize
     document.body.append(node)
-    const x = r.left + r.width / 2,
-      y = r.top + r.height / 2
-    const bounds = stage.getBoundingClientRect()
-    const nx =
-      bounds.left +
-      bounds.width * 0.5 +
-      (i - (input.length - 1) / 2) * Math.min(r.width * 0.52, (bounds.width * 0.47) / input.length)
-    const ny = bounds.top + bounds.height * aim
-    const transform = (x, y, k) =>
-      'translate3d(' + x + 'px,' + y + 'px,0) translate(-50%,-50%) scale(' + k + ')'
+    const s = { node, at, i, n: input.length, formation }
     // Each glyph uses the same document timeline, independent of WebGL frame time.
-    const anim = node.animate([{ transform: transform(x, y, 1) }, { transform: transform(nx, ny, 0.48) }], {
-      duration: 500,
-      fill: 'both',
-    })
+    const frames = pathFor(s, bounds, cells[i])
+    s.anim = node.animate(frames, { duration: 500, fill: 'both' })
     if (testing) {
-      anim.pause()
-      anim.currentTime = 0
-    } else anim.startTime = at + offset
-    const angle = Math.atan2(nx - x, y - ny)
-    node.style.setProperty('--trail', angle + 'rad')
-    shots.push({ node, anim, at, i, n: input.length })
+      s.anim.pause()
+      s.anim.currentTime = 0
+    } else s.anim.startTime = at + offset
+    shots.push(s)
   })
   output.style.visibility = 'hidden'
   if (phase === 'play' && !testing) {
@@ -477,16 +498,15 @@ function flight(t) {
     }
     const b = Math.max(0, bounce),
       dx = s.i - (s.n - 1) / 2
-    const x =
-      r.left + r.width / 2 + dx * Math.min(16, (r.width * 0.5) / s.n) + b * Math.cos(s.i * 5 + 1) * 260
-    const y = r.top + r.height * target + b * b * 540 - b * 120
+    const x = r.left + r.width / 2 + dx * s.pitch + b * Math.cos(s.i * 5 + 1) * 260
+    const y = r.top + r.height * s.aim + b * b * 540 - b * 120
     s.node.style.transform =
       'translate3d(' +
       x +
       'px,' +
       y +
       'px,0) translate(-50%,-50%) scale(' +
-      (0.48 + b) +
+      (s.scale + b) +
       ') rotate(' +
       b * (s.i % 2 ? -580 : 430) +
       'deg)'
@@ -496,6 +516,7 @@ function flight(t) {
 function pause() {
   if (!['play', 'travel', 'intro', 'hit', 'win'].includes(phase)) return
   paused = now()
+  reading.pause(true, gentle.checked)
   for (const s of shots)
     if (s.anim) {
       s.anim.pause()
@@ -514,6 +535,7 @@ function resume() {
   paused = null
   document.body.classList.remove('paused')
   phase = prior
+  reading.pause(false, gentle.checked)
   if (!testing)
     for (const s of shots)
       if (s.anim) {
@@ -556,6 +578,7 @@ function outcome(e, t) {
       phase = 'hit'
       $('#life').textContent = lives
     }
+    reading.clear()
     since = t
   }
 }
@@ -645,7 +668,7 @@ function tick() {
           : late
             ? 'ギリギリ突破！'
             : '突破！'
-        : t - lastMiss < 400
+        : t - lastMiss < 400 && !input && !pending
           ? 'もう一度！'
           : ''
   $('#edges').style.boxShadow = gentle.checked
@@ -663,6 +686,7 @@ function tick() {
         (course === 2 ? ' km' : ' m')
 
   target = scene.draw(t, phase, age, left, t - lastMiss)
+  if (phase === 'play' && !round.shot && (input || pending)) reading.update(scene.wordBottom(), t)
   if (!gentle.checked)
     effects(t / 1000, phase, age / 1000, boss, target, (t - lastMiss) / 1000, course, index)
   if (shots.length) flight(t)
@@ -710,3 +734,4 @@ if (testing)
   }
 if (/^[0-3]$/.test(params.get('scene'))) start(+params.get('scene'), ['旅人'], true)
 else if (params.get('scene') === 'names') start(1, ['旅人'], true)
+else if (params.get('scene') === 'kana') start(0, ['旅人'], true)

@@ -1,7 +1,7 @@
 import * as T from '../billiards/vendor/three.module.min.js'
 import { vehicle, enemy } from './models.js'
-import { fracture, bullion } from './fracture.js'
-import { approach, entranceMs, travelMs, travelCover, smooth } from './flight.mjs'
+import { fracture, bullion, wake } from './fracture.js'
+import { approach, lowerEdge, castDepth, entranceMs, travelMs, travelCover, smooth } from './flight.mjs'
 import { transit } from './transit.js'
 import { world } from './world.js'
 const { sin, cos, min, max, PI } = Math
@@ -101,6 +101,7 @@ export function letter(paths, complex) {
   const pos = geo.attributes.position
   for (let i = 0; i < pos.count; i++) pos.setY(i, pos.getY(i) - (89 - pos.getZ(i)) * (complex ? 0.154 : 0.36))
   geo.computeVertexNormals()
+  geo.computeBoundingBox()
   const mesh = new T.Mesh(geo, bullion())
   mesh.add(stroke)
   mesh.scale.setScalar(0.001)
@@ -113,6 +114,9 @@ function wordMesh(text, font) {
     mesh.position.x = i - (text.length - 1) / 2
     group.add(mesh)
   })
+  // Record the actual ink extent once. A word like 一 leaves much less
+  // space above the answer than a full-height word like 桜.
+  group.userData.bottom = Math.max(...group.children.map((m) => -m.geometry.boundingBox.min.y * 0.001))
   group.userData.shards = fracture(group)
   group.add(group.userData.shards)
   group.name = text
@@ -199,6 +203,7 @@ export async function view(canvas, manual = false) {
     quality = 0,
     next,
     retrying,
+    bottom = 0.4,
     reduced = false
   const shards = new T.InstancedMesh(
     new T.TetrahedronGeometry(1),
@@ -218,7 +223,8 @@ export async function view(canvas, manual = false) {
     new T.MeshBasicMaterial({ color: 0xffdd77, transparent: true, blending: T.AdditiveBlending }),
   )
   shards.frustumCulled = spark.frustumCulled = false
-  scene.add(shards, spark, wave)
+  const streaks = wake()
+  scene.add(shards, spark, wave, streaks)
   function resize() {
     const w = max(1, canvas.clientWidth),
       h = max(1, canvas.clientHeight)
@@ -304,6 +310,7 @@ export async function view(canvas, manual = false) {
       renderer.renderLists.dispose()
       renderer.clear()
     },
+    wordBottom: () => bottom,
     stats() {
       return {
         ...renderer.info.memory,
@@ -312,17 +319,21 @@ export async function view(canvas, manual = false) {
         farScale,
         area,
         distance: word && -word.position.z,
+        bottom,
       }
     },
     draw(now, phase, age, left, miss) {
       const progress = 1 - left / 16000,
         boss = index === 9
       const width = Array.from(word.name).length
-      const { target, distance, size, y } = approach(left, width, boss, cam.aspect)
+      const pose = approach(left, width, boss, cam.aspect)
+      const { target, distance, size, y } = pose
       const travel = phase === 'travel',
         trip = travel ? clamp(age / travelMs(index)) : 0
       const cover = travel ? travelCover(trip) : 0
       if (busy(phase)) return target
+      const back = word.userData.bottom
+      bottom = lowerEdge(pose, back - 0.022, back)
       if (!travel || trip >= 0.46) switchArea(Math.floor(index / 3))
       const dt = max(0, (now - last) / 1000)
       last = now
@@ -379,7 +390,12 @@ export async function view(canvas, manual = false) {
       const bank = roll * Math.sin(trip * PI * 2)
       const shipHeight = course === 2 ? (boss ? -0.078 : 0.11) : 0
       const dash = win ? (boss ? clamp((a - 2.9) / 1.45) : clamp((a - 0.24) / 1.2)) : 0
-      const shipY = -1.3 + shipHeight + 0.031 * cos(t * 3) - evasion * (course === 2 ? 0.149 : 0.098)
+      // Leave room under the approaching word for the assembled reading.
+      // The rocket has a longer nose than the other vehicles.
+      const room = smooth(0.425, 0.63, bottom)
+      const dive = room * [0.13, 0.145, boss ? 0.008 : 0.235, 0.05][course]
+      const fitLimit = [1.075, 1.02, 0.84, 0.9][course] - [0.19, 0.2, boss ? 0.13 : 0.25, 0.13][course] * room
+      const shipY = -1.3 - dive + shipHeight + 0.031 * cos(t * 3) - evasion * (course === 2 ? 0.149 : 0.098)
       const leave = travel && index > 0 && !reduced ? 1 - smooth(0, 0.32, trip) : 0
       ship.position.set(
         sin(t * 1.7) * 0.077 + bank * 0.8,
@@ -390,7 +406,7 @@ export async function view(canvas, manual = false) {
       ship.rotation.y = -bank * 0.22
       ship.scale.setScalar(
         [0.53, 0.46, boss ? 0.155 : 0.185, boss ? 0.412 : 0.44][course] *
-          fit *
+          min(fit, fitLimit) *
           4.1 *
           (1 - evasion * (course === 2 ? 0.16 : 0.11)),
       )
@@ -406,8 +422,13 @@ export async function view(canvas, manual = false) {
         (boss ? 2.06 : 0.68) + sin(t * 2) * 0.12 + exit * 4,
         -10 - 35 * (1 - entrance) ** 2 - recoil * 0.65,
       )
+      // Move the whole cast to the far plane while keeping its projected
+      // scale. In particular, the opening word cannot fall behind the boss.
+      const depthScale = castDepth / 10
+      foe.position.multiplyScalar(depthScale)
       foe.scale.setScalar(
-        (boss ? (course === 0 || course === 3 ? 9 : 5.8) : 4.8) *
+        depthScale *
+          (boss ? (course === 0 || course === 3 ? 9 : 5.8) : 4.8) *
           fit *
           (1 + (intro ? 0.09 * sin(a * 9) : 0.02 * sin(t * 4))) *
           (win && boss ? clamp((2.8 - a) * 1.6) : 1),
@@ -415,6 +436,8 @@ export async function view(canvas, manual = false) {
       if (foe.visible) foe.userData.update(t, urgency, phase, cast)
       foe.rotation.z = recoil * 0.12 * sin(a * 11) + (boss ? 0 : -0.33 * exit)
       impact.position.set(0, hit ? -1.1 : boss && win && a > 1 ? 2 : 0.18, boss && win && a > 1 ? -6 : -2.2)
+      if (boss && win && a > 1) impact.position.multiplyScalar(depthScale)
+      impact.distance = boss && win && a > 1 ? 12 * depthScale : 12
       impact.color.set(hit ? 0xff3400 : boss && win && a > 1 ? 0x78faff : 0xffba41)
       impact.intensity = reduced
         ? 0
@@ -422,7 +445,7 @@ export async function view(canvas, manual = false) {
           ? 17 * clamp(1 - a)
           : win
             ? boss && a > 1 && a < 2.75
-              ? 52
+              ? 52 * depthScale ** 2
               : 10 * clamp(1 - a * 3)
             : intro
               ? launch * 13
@@ -432,8 +455,13 @@ export async function view(canvas, manual = false) {
       const scale = size / distance
       // The word materializes at the enemy and moves through perspective on
       // the approach curve; only the initial formation scales its mesh.
-      const form = intro ? smooth(0, 1, launch) : 1
-      word.position.set(0, form * y + (1 - form) * (boss ? 1.78 : 0.57), -10 + (10 - distance) * form)
+      const form = intro ? smooth(0, 0.46, launch) : 1
+      const remaining = intro ? (1 - launch) ** 1.45 : 0
+      word.position.set(
+        0,
+        y + remaining * ((boss ? 1.78 : 0.57) * depthScale - y),
+        -distance - remaining * (castDepth - distance),
+      )
       word.scale.setScalar(size * form)
       word.rotation.set(0, 0, 0)
       word.visible = !travel && (!intro || launch > 0) && (!win || a < 1.22) && (!hit || a < 0.16)
@@ -477,7 +505,16 @@ export async function view(canvas, manual = false) {
       wave.position.set(0, hit ? -1.27 : (y * 4) / distance, -4)
       wave.scale.setScalar(0.13 + flash * 6)
       wave.material.opacity = clamp(1 - flash * 2.2)
-      spark.visible = !travel && (word.visible || flash < 0.6)
+      streaks.visible = phase === 'play' && !reduced
+      if (streaks.visible) {
+        streaks.position.copy(word.position)
+        streaks.scale.copy(word.scale)
+        const u = streaks.material.uniforms
+        u.clock.value = a + 1.65 * urgency ** 2
+        u.count.value = width
+        u.heat.value = urgency
+      }
+      spark.visible = !travel && (word.visible || flash < 0.6) && (phase !== 'play' || flash < 0.6)
       for (let i = 0; i < spark.count; i++) {
         const f = (t * 0.64 + i * 0.637) % 1,
           r = flash >= 0 && flash < 0.6 ? flash * 4 : (0.39 + f * 0.36) * scale * 4

@@ -11,20 +11,34 @@ export function smooth(a, b, x) {
 }
 export const travelCover = (p) => smooth(0, 0.32, p) * (1 - smooth(0.64, 1, p))
 
-// 56° vertical field of view. Keep the same physical dimensions from launch
-// to impact. Choose the closest plane using the HUD and cockpit clearances,
-// and project the text centre lower on the screen as impact approaches.
+// 56° vertical field of view. The casting plane is behind even the most
+// distant reading plane. A word keeps the same dimensions until it breaks.
+export const castDepth = 27
+const viewHeight = 1.06342
 export function approach(left, length, boss, aspect = 1) {
   const p = clamp(1 - left / 16000)
-  const extent = Math.min((0.978 * aspect) / length, boss ? 0.409 : length === 1 ? 0.493 : 0.471)
-  const initial = length >= 4 ? 0.51 : length === 3 ? 0.464 : 0.385
-  const fraction = initial + (1 - initial) * (0.77 * p + 0.13 * p * p + 0.1 * p ** 6)
-  const front = 3.61,
-    size = front * extent
+  const extent = Math.min((0.986 * aspect) / length, boss ? 0.4 : 0.46)
+  // Give long names enough pixels even at the start of the clock.
+  const initial = Math.max(0.208, Math.min(0.425, 0.083 / extent))
+  const fraction = initial + (1 - initial) * (0.76 * p + 0.05 * p * p + 0.19 * p ** 6)
+  const front = 3.55
+  const size = front * extent
   const distance = front / fraction
-  const fall = 0.5 * p * p + 0.5 * p ** 5
-  const start = boss ? 0.443 : 0.352
-  const near = Math.min(0.67 - 0.524 * extent, (boss ? 0.48 : 0.43) + Math.min(1, (length - 1) * 0.5) * 0.084)
-  const target = start + (near - start) * fall
-  return { distance, size, target, y: (0.5 - target) * 1.06342 * distance }
+  const start = boss ? 0.398 : 0.312
+  const near = Math.min(0.637 - 0.524 * extent, boss ? 0.526 : 0.52)
+  const target = start + (near - start) * (0.6 * p + 0.4 * p ** 4)
+  const y = (0.5 - target) * viewHeight * distance
+  return { distance, size, target, y }
+}
+
+// The rear of the extrusion recedes slightly downward. Project both edges so
+// the kana follow the silhouette, including short glyphs and long names.
+export function lowerEdge({ distance, size, y }, front = 0.5, back = 0.55) {
+  return (
+    0.5 +
+    Math.max(
+      (front * size - y) / (viewHeight * (distance - 0.089 * size)),
+      (back * size - y) / (viewHeight * (distance + 0.089 * size)),
+    )
+  )
 }

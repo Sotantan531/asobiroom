@@ -166,3 +166,57 @@ export function bullion() {
  }`,
   })
 }
+
+// A single, fixed pool of tapered streaks around the casting plane. Each
+// particle travels in depth behind the extruded word. It grows through
+// perspective as it catches the leading edge and fades past the silhouette.
+export function wake() {
+  const geometry = new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(1, 1))
+  const seeds = []
+  for (let i = 0; i < 54; i++) seeds.push(i * 2.399963, (i * 0.361) % 1, (i * 0.783) % 1)
+  geometry.instanceCount = seeds.length / 3
+  geometry.setAttribute('seed', new T.InstancedBufferAttribute(new Float32Array(seeds), 3))
+  const mesh = new T.Mesh(
+    geometry,
+    new T.ShaderMaterial({
+      transparent: true,
+      blending: T.AdditiveBlending,
+      depthWrite: false,
+      side: T.DoubleSide,
+      forceSinglePass: true,
+      uniforms: { clock: { value: 0 }, count: { value: 1 }, heat: { value: 0 } },
+      vertexShader: `
+      attribute vec3 seed;
+      uniform float clock, count, heat;
+      varying vec2 v;
+      varying float intensity;
+      void main() {
+        v=uv;
+        float f=fract(clock*(.66+.4*seed.z)+seed.y);
+        float a=seed.x+.16*seed.y;
+        vec2 axis=vec2(cos(a),sin(a));
+        float size=(.6+seed.z)*(.8+.4*heat);
+        float head=.48+.30*f*f+.1*seed.y;
+        float tail=(1.-uv.y)*(.08+seed.z*.17+.12*heat);
+        vec2 rim=axis/max(.76,max(abs(axis.x),abs(axis.y)))*vec2(count,1.);
+        vec2 p=rim*head-axis*tail+vec2(-axis.y,axis.x)*position.x*.046*size;
+        float z=-.105-1.42*(1.-f)-tail*2.6;
+        intensity=sin(f*3.14159)*(.5+.55*seed.z+.4*heat);
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,z,1.);
+      }`,
+      fragmentShader: `
+      varying vec2 v;
+      varying float intensity;
+      void main() {
+        vec2 d=vec2(v.x-.5,v.y-.86);
+        float flame=exp(-18.*d.x*d.x-40.*d.y*d.y);
+        float line=exp(-115.*d.x*d.x)*v.y*v.y;
+        float alpha=clamp((flame*.8+line)*intensity,0.,1.);
+        gl_FragColor=vec4(mix(vec3(1.,.34,.015), vec3(1.,.94,.47),v.y), alpha);
+        #include <colorspace_fragment>
+      }`,
+    }),
+  )
+  mesh.frustumCulled = false
+  return mesh
+}

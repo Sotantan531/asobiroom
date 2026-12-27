@@ -50,6 +50,34 @@ def exercise(page):
         page.evaluate("""n=>{for(let i=0;i<n;i++)document.querySelector('#del').click()}""", len(state()['input']))
         assert state()['input'] == ''
 
+    def reading(expected):
+        # Inspect actual glyph positions. In landscape the centre of the stage
+        # is well to the left of the centre of the browser window.
+        row = page.locator('#stage #reading')
+        assert row.text_content() == expected == page.locator('output').text_content()
+        if not expected:
+            assert row.locator('span').count() == 0
+            return
+        assert row.is_visible()
+        stage = page.locator('#stage').bounding_box()
+        clock = page.locator('#clock').bounding_box()
+        cells = page.locator('#reading > span').evaluate_all("""letters => letters.map(el => {
+            const r = el.getBoundingClientRect()
+            return [r.left, r.right, r.top, r.bottom]
+        })""")
+        assert len(cells) == len(expected), (expected, cells)
+        centre = stage['x'] + stage['width'] / 2
+        xs = []
+        for left, right, top, bottom in cells:
+            assert stage['x'] <= left < right <= stage['x'] + stage['width'], (stage, cells)
+            assert clock['y'] + clock['height'] < top < bottom <= stage['y'] + stage['height']
+            assert abs(top - cells[0][2]) < 1, (expected, cells)
+            xs.append((left + right) / 2)
+        assert all(a < b for a, b in zip(xs, xs[1:])), cells
+        assert all(abs((a + b) / 2 - centre) < 1 for a, b in zip(xs, reversed(xs))), (centre, xs)
+        assert all(abs((a + c) / 2 - b) < 1 for a, b, c in zip(xs, xs[1:], xs[2:])), xs
+        return xs
+
     def intro(index, transition):
         level = index // 3
         label = 'FINAL' if level == 3 else 'LEVEL ' + str(level + 1)
@@ -88,15 +116,37 @@ def exercise(page):
     start(0, ['旅人'])
     assert state()['lives'] == 5
     assert ''.join(v.strip() for v in page.locator('#keys button').all_text_contents()) == KANA
+    vowels = 'あいうえお'
+    previous = []
+    for i, letter in enumerate(vowels, 1):
+        page.get_by_role('button', name=letter, exact=True).tap()
+        tick(40, 'play')
+        moving = page.locator('#reading > span').last.bounding_box()
+        first = page.locator('#reading > span').first.bounding_box()
+        tick(220, 'play')
+        xs = reading(vowels[:i])
+        settled = page.locator('#reading > span').last.bounding_box()
+        assert moving['y'] > settled['y'] + 1, (moving, settled)
+        if previous:
+            assert xs[0] < first['x'] + first['width'] / 2 < previous[0], (previous, first, xs)
+        assert all(x < old for x, old in zip(xs, previous)), (previous, xs)
+        previous = xs
+    clear()
+    reading('')
+    long_answer = 'あいうえおかきくけこさしすせそた'
+    enter(long_answer)
+    tick(260, 'play')
     for w, h in SIZES:
         page.set_viewport_size({'width': w, 'height': h})
         tick(1)
+        reading(long_answer)
         outside = page.evaluate("""() => [...document.querySelectorAll('#keys button,#go,#del,#dak,#han,#pause,canvas')].filter(b=>{
             const r=b.getBoundingClientRect()
             return r.x<-.5||r.y<-.5||r.right>innerWidth+.5||r.bottom>innerHeight+.5||!r.width||!r.height
         }).map(b=>b.id||b.outerHTML.slice(0,50))""")
         assert not outside, (w, h, outside)
     page.set_viewport_size({'width': 390, 'height': 844})
+    clear()
     page.locator('#keys button').first.tap()
     assert state()['input'] == 'ゃ'
     click('del')
@@ -105,33 +155,67 @@ def exercise(page):
         clear()
     for word in ['がっこう', 'じゅんび', 'はっぴょう']:
         enter(word)
+        tick(260, 'play')
+        reading(word)
         clear()
     enter('あ')
     click('dak')
     click('han')
     assert state()['input'] == 'あ'
     clear()
+    page.keyboard.type('sh')
+    tick(260, 'play')
+    reading('sh')
+    page.keyboard.type('u')
+    tick(260, 'play')
+    reading('しゅ')
+    clear()
     page.keyboard.type('gakkou')
     assert state()['input'] == 'がっこう', state()
     page.keyboard.press('Backspace')
     assert state()['input'] == 'がっこ'
+    tick(260, 'play')
+    reading('がっこ')
     clear()
     click('pause')
+    page.locator('#gentle').check()
     tick(30000, 'pause')
     click('resume')
     state('play')
-    enter('ああああ')
+    enter('はっぴょう')
+    reading('はっぴょう')
+    clear()
+    click('pause')
+    page.locator('#gentle').uncheck()
+    click('resume')
+    # Fire in the same virtual instant as the final key, before arrival.
+    enter('あいうえ')
     page.keyboard.press('Enter')
-    assert page.locator('.shot').count() == 4
+    assert page.locator('.shot').all_text_contents() == list('あいうえ')
+    assert page.locator('#reading').is_hidden()
     tick(249, 'play')
     click('pause')
     tick(10000,'pause')
+    page.set_viewport_size({'width': 844, 'height': 390})
     click('resume')
     tick(250,'play')
     assert page.evaluate("[...document.querySelectorAll('.shot')].every(n=>n.getAnimations()[0].currentTime===499)")
+    stage = page.locator('#stage').bounding_box()
+    positions = page.locator('.shot').evaluate_all('els=>els.map(el=>{const r=el.getBoundingClientRect();return r.x+r.width/2})')
+    assert positions == sorted(positions)
+    assert abs((positions[0]+positions[-1])/2 - stage['x'] - stage['width']/2) < 1
     tick(1, 'play')
+    page.set_viewport_size({'width': 390, 'height': 844})
     assert page.locator('.shot.reflected').count() == 4
     assert state()['input'] == ''
+    reading('')
+    enter('が')
+    tick(260, 'play')
+    reading('が')
+    assert page.locator('#banner').text_content() == ''
+    assert page.locator('.shot.reflected').count() == 4
+    clear()
+    print('PASS kana arrival, recentering, rotation, editing, reduced motion and immediate retry', flush=True)
     print('PASS sizes, keyboard, touch, kana, pause, reflection', flush=True)
     for course in range(4):
         if course:
@@ -144,6 +228,14 @@ def exercise(page):
                 assert near['stats']['distance'] < .55 * s['stats']['distance']
                 assert near['left'] == 1
             enter(s['reading'])
+            if index == 9:
+                # Keep the same row visible as the word approaches the ship.
+                tick(260, 'play')
+                reading(s['reading'])
+                start_y = page.locator('#reading > span').first.bounding_box()['y']
+                assert tick(15739, 'play')['left'] == 1
+                reading(s['reading'])
+                assert page.locator('#reading > span').first.bounding_box()['y'] > start_y
             click('go')
             page.evaluate("document.querySelector('#go').click()")
             assert tick(499)['phase'] not in ('hit', 'win')
