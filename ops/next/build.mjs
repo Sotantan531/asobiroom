@@ -12,7 +12,11 @@ import {preservePractice} from './hanger-toss/practice.mjs';
 import {optionals} from './sport/preview.mjs';
 import {seasonOverlay} from './kyudo/apply.mjs';
 
+// Dev QA counts the full island client, including unchanged Vite assets
+// still served by its private binding. Symbols never enter the manifest.
+const measured=Symbol('complete client lengths');
 const notes={
+  'asobi-island':'島の郵便局で12の航路と27通の謎解きへ。70競技の消印、3地域の住民からの手紙、絵はがき。',
   'croon':'星時計工房。公転ピン、振り子、双ピストン、噴流、双極磁石、三枚羽根の6機構と、ばね・傾斜・12目盛りで12星座を攻略。108台の試運転、軌跡から再調整、銀玉収集、月例杯と2〜4人の対戦・協力。',
   'trick-shot':'光の輪30問。日替わり三室と最大4人の交代・通信協力、実投の4視点再生、前の軌道との比較、映像保管庫と画像・動画保存。',
   'five-bomber':'星継ぎ鉄道。100駅を走り、ことばの切符で客車をつなぐ。1台と通信で最大5人のリレー、日替わり急行と月例杯。',
@@ -67,6 +71,11 @@ export async function build(original,ids) {
   files['next/core/qr.js']=roomQR();
   for(const id of ids){
     if(!Object.hasOwn(notes,id))throw Error('Document DEV QA revision '+id);
+    if(id==='asobi-island'){
+      const {applyIsland}=await import('./island-bridge/overlay.mjs');
+      (files[measured]??={})[id]=applyIsland(files);
+      continue;
+    }
     if(id==='kyudo'){
       for(const name of ['tour.js','analysis.js','seasons.js','notebook.js','book.css'])
         files['next/kyudo/'+name]=file('kyudo/'+name);
@@ -124,13 +133,14 @@ export function payload(files,previous,ids,rev,now) {
       n+(/\.(png|mp3|webp)$/.test(k)&&!k.startsWith('next/')?Buffer.from(v,'base64').length:Buffer.byteLength(v)),0);
     const club=Object.hasOwn(files,'next/table-room/mount.js')&&(tableIds.has(id)||id==='reversi'||id==='shogi');
     meta[id]={updated:now,changes:notes[id]+(club?' 対局室で観戦、交代、別の卓へ移動、作品別レート。':'')};
-    if(id!=='kyudo' && size>0)meta[id].bytes=size;
+    if(id!=='kyudo' && size>0)meta[id].bytes=files[measured]?.[id]||size;
   }
   const gateway='const revision='+JSON.stringify(rev)+';\n'+[seasonOverlay,nextAsset,featureOverlay,nextArena,nextTable]
     .map(fn=>'export '+fn.toString()).join('\n')+'\n';
   const bundle=pack(statics,rev);
   const tables=Object.hasOwn(files,'next/table-room/mount.js');
-  return {patch:{changes,changes03,meta,revision:rev,gateway,tables},bundle};
+  const island=Object.keys(statics).filter(k=>k.startsWith('next/asobi-island/')).map(k=>k.slice('next/asobi-island/'.length)).sort();
+  return {patch:{changes,changes03,meta,revision:rev,gateway,tables,island},bundle};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
   const [input,out,rev,ids,lastIds='',previous]=process.argv.slice(2);

@@ -167,6 +167,35 @@ export async function integrate(mods,patch,digest) {
     m=one(m,after,after+"\n    if(p.startsWith('/dev/platform/table/'))return nextTable(req,env,u);");
   }
   if(patch.tables&&m.indexOf('return nextTable(req,env,u)')<=m.indexOf('if(!ok)return page'))throw Error('Table guard');
+  if(Object.hasOwn(meta,'asobi-island')){
+    const changed=patch.island;
+    if(!Array.isArray(changed)||!changed.includes('index.html')||changed.length>220||
+       changed.some(k=>!/^(?:index\.html|assets\/[\w.-]+\.(?:js|css|mjs|json))$/.test(k)||k.includes('..')))
+      throw Error('Review island overlay');
+    const hook='  return env.ISLAND_PREVIEW.fetch(';
+    const begin='  // Authenticated island extensions.\n';
+    const end='  // End island extensions.\n';
+    const prefix=m.indexOf(begin);
+    if(prefix>=0){
+      const tail=m.indexOf(end,prefix);
+      if(tail<0)throw Error('Unexpected island extension');
+      m=one(m,m.slice(prefix,tail+end.length),hook);
+    }
+    const auth=m.indexOf('if(!ok)return page');
+    const protect=m.indexOf("function islandPreview(req, env, u, tracker)");
+    const caller="return islandPreview(req,env,u,devTracker);";
+    if(auth<0||protect<0||m.indexOf(caller)<auth||m.split(caller).length!==2||m.indexOf(hook)<protect||!m.includes("const asset = part === '/index.html' ? '/' : part;"))
+      throw Error('Review island guard');
+    const files=JSON.stringify(changed);
+    const call=[
+      '  const candidate = asset === "/" ? "index.html" : asset.slice(1);',
+      '  const updated = !ws && '+files+'.includes(candidate);',
+      '  const serve = request => updated ? nextAsset(request, env,',
+      '    {pathname: "/dev/refresh/next/asobi-island/" + candidate}) : env.ISLAND_PREVIEW.fetch(request);',
+      '  return serve('
+    ].join('\n');
+    m=one(m,hook,begin+call+'\n'+end);
+  }
   updated['next-gateway.mjs']=gateway;
   const start=m.indexOf('"// Embedded only in the authenticated portal.');
   const end=m.indexOf('"+\')()</script>\';',start);
