@@ -158,6 +158,17 @@ def visit(browser, args, mobile):
                 if attempt == 2:
                     capture('crystal' if index == 2 else 'gacha')
             assert page.evaluate('Object.keys(localStorage).sort()') == sorted([KEY,DAILY_KEY])
+    press('#exitDaily')
+    press('#restore')
+    press('#rematch')
+    expect(page.locator('#content')).to_contain_text('テスト非公開 さんの番')
+    press('#back')
+    press('#archives > summary')
+    press('#archives details > summary')
+    expect(page.locator('#archives')).to_contain_text('最終順位')
+    assert 'テスト非公開' not in page.locator('#archives').text_content()
+    assert 'テスト非公開' not in page.evaluate("localStorage.getItem('asobiroom.grand-prix.archive.v1')")
+    capture('archive')
     assert not issues, issues
     context.close()
 

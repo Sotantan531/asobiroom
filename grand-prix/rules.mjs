@@ -16,6 +16,11 @@ export const events = Object.freeze({
     rules: '隣の宝石を順にタップするかスワイプで交換。同色を3つ以上並べよう。全員同じ初期盤面から5手で高得点を狙います。',
     min: 0, max: 100000000, direction: 1, format: value => value.toLocaleString('ja-JP') + ' 点'
   },
+  darts: {
+    title: 'FLIGHTLINE DARTS', mode: '3投勝負', url: 'darts/index.html',
+    rules: '盤の下半分から上へ短くスワイプかドラッグ。PCは矢印で位置を調整し、Spaceで強さを決めて離そう。全員20 gで3投の合計を競います。ブルは内外50点、トリプル20は60点。最高180点です。',
+    min: 0, max: 180, direction: 1, format: value => value + ' 点'
+  },
   'otoshidama-gacha': {
     title: 'お年玉ガチャ', mode: '運試し', url: 'otoshidama-gacha/index.html',
     rules: 'ポチ袋を一度だけ開こう。ゲーム内のレア度が高いほど上位。同じレア度なら同順位。通常の図鑑には登録されません。',
@@ -30,7 +35,10 @@ const own = (obj,k) => Object.prototype.hasOwnProperty.call(obj,k);
 export const nameOK = s => typeof s === 'string' && s.trim() === s && s.length > 0 &&
   s.length <= 16 && !/[\p{Cc}\p{Bidi_Control}<>]/u.test(s);
 const validEvent = id => typeof id === 'string' && own(events, id);
-export const validScore = (id, n) => n === null || (Number.isSafeInteger(n) && n >= events[id].min && n <= events[id].max);
+// Totals unreachable with three singles/doubles/triples, bulls or misses.
+const impossibleVisits = new Set([163,166,169,172,173,175,176,178,179]);
+export const validScore = (id, n) => n === null || (Number.isSafeInteger(n) &&
+  n >= events[id].min && n <= events[id].max && (id!=='darts' || !impossibleVisits.has(n)));
 
 export function drawCourse(count, luck, random = Math.random) {
   const pool = Object.keys(events).filter(id => luck || !events[id].luck);

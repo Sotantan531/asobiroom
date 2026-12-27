@@ -10,6 +10,9 @@ exclude:
   - grand-prix/race.css
   - grand-prix/daily*.mjs
   - grand-prix/race.mjs
+  - grand-prix/darts-frame.html
+  - grand-prix/darts-stage.js
+  - grand-prix/archive.mjs
   - grand-prix/rules.mjs
   - grand-prix/room*.mjs
   - grand-prix/prix.mjs

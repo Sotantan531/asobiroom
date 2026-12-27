@@ -4,3 +4,15 @@
 .brand { pointer-events:none }
 body[data-track="otoshidama-gacha"] .stats { visibility:hidden }
 body[data-track="otoshidama-gacha"] footer { justify-content:center }
+body[data-track="darts"] :is(.gamebuttons,#ranking,#favorite,.brand){display:none!important}
+body[data-track="darts"] header{justify-content:space-between}
+@media(max-width:890px){
+  body[data-track="darts"] .wordmark{display:flex;font-size:clamp(12px,4vw,18px);white-space:nowrap}
+}
+@media(max-height:615px) and (max-aspect-ratio:11/10){
+  body[data-track="darts"] #turn{display:none}
+  body[data-track="darts"] #ammo{display:block;grid-column:1;grid-row:5;width:68px}
+}
+@media(max-width:755px) and (max-height:560px) and (min-aspect-ratio:11/10){
+  body[data-track="darts"] .wordmark{font-size:13px}
+}

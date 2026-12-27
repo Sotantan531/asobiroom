@@ -77,8 +77,15 @@ function connect(code,action) {
         history.replaceState(null,'','#'+m.code);
         break;
       case 'error':
+        if (!data) {
+          // Reset before showing the error. A late close from this socket
+          // must never erase a freshly retyped PIN or a new connection.
+          disconnect();
+          lobby(code);
+          status.textContent = m.message;
+          return;
+        }
         status.textContent = m.message;
-        if (!data) refused = true;
         if (pending) {
           pending = null;
           closeRace();
@@ -210,7 +217,8 @@ function customize(target,course) {
     for (let i=0;i<+count.value;i++) {
       const select = el('select',''), label = el('label','第'+(i+1)+'種目','pick');
       Object.entries(events).forEach(([id,event]) => select.add(new Option(event.title,id)));
-      select.value = course?.[i] ?? Object.keys(events)[i%3];
+      const pool = Object.keys(events).filter(id => !events[id].luck);
+      select.value = course?.[i] ?? pool[i%pool.length];
       label.append(select);
       panel.append(label);
     }

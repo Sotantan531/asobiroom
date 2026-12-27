@@ -2,17 +2,19 @@
 
 python ops/gp-browser.py --prepare ../scratch/gp-assets
 WRANGLER_SEND_METRICS=false wrangler dev --local -c ops/gp-wrangler.jsonc --ip 127.0.0.1 --port 8795 --persist-to ../scratch/gp-state --assets ../scratch/gp-assets --var GP_LOCAL:1 --inspector-port 9895
-python ops/gp-browser.py --port 8795 --screens ../scratch
+python ops/gp-browser.py --port 8795 --screens ../scratch --darts
 """
 from pathlib import Path
 from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright,expect
 import argparse
+from time import time
 
 ROOT=Path(__file__).resolve().parents[1]
 parser=argparse.ArgumentParser()
 parser.add_argument('--port',type=int,default=8795)
 parser.add_argument('--screens',type=Path)
+parser.add_argument('--darts',action='store_true')
 parser.add_argument('--prepare',type=Path)
 parser.add_argument('--browser',default='/usr/bin/chromium')
 args=parser.parse_args()
@@ -57,7 +59,7 @@ def client(browser,code='',touch=False):
 
 def capture(page,name):
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
-    if args.screens: page.screenshot(path=args.screens/f'gp-room-{name}.png',full_page=True)
+    if args.screens: page.screenshot(path=args.screens/f'gp-room-{name}.png',full_page='darts' not in name)
 
 
 def join(page,pin='5432'):
@@ -85,11 +87,70 @@ def exchange(page):
     return initial
 
 
+
+def darts(page,online=False,touch=False):
+    page.click('#netStart' if online else '#start')
+    frame=page.frames[-1]
+    expect(frame.locator('#mode')).to_have_text('COUNT-UP')
+    assert frame.evaluate("kit.weight===20 && solo() && !is01() && !window.asobiPlayer && !window.asobiActivity && !window.AsobiOnline")
+    frame.locator('#help').click()
+    expect(frame.locator('#modal')).to_contain_text('最高180点')
+    frame.locator('#continueGP').click()
+    if touch:
+        cdp=page.context.new_cdp_session(page)
+    for i in range(3):
+        expect(frame.locator('#ammo')).to_have_text('残り'+str(3-i)+'投')
+        if touch:
+            rect=frame.locator('#stage').bounding_box()
+            x,y=rect['x']+rect['width']/2,rect['y']+rect['height']/2
+            # Model a 55ms stroke even when the test runner pauses between CDP calls.
+            when=time()-.08
+            for kind,delta,offset in [('touchStart',.34,0),('touchMove',.12,.05),('touchEnd',None,.055)]:
+                points=[] if delta is None else [dict(x=x,y=y+delta*min(rect['width'],rect['height']))]
+                cdp.send('Input.dispatchTouchEvent',dict(type=kind,touchPoints=points,timestamp=when+offset))
+        else:
+            page.keyboard.press('ArrowRight')
+            page.keyboard.press('Space',delay=370)
+        if i==0:
+            expect(frame.locator('#ammo')).to_have_text('残り2投')
+            frame.locator('#logOpen').click()
+            expect(frame.locator('#modal')).to_contain_text('R1')
+            frame.locator('#continueGP').click()
+            assert frame.evaluate('document.documentElement.scrollWidth<=innerWidth')
+            capture(page,('net-' if online else '')+'darts-'+('touch' if touch else 'pc'))
+    expect(frame.locator('#ammo')).to_have_text('残り0投')
+    return int(frame.locator('#scores strong').text_content())
+
+
+def local_darts(browser):
+    p=client(browser)
+    p.goto(BASE+'grand-prix/')
+    p.evaluate("localStorage.setItem('flightline-kit', JSON.stringify({weight:26}))")
+    p.select_option('#length','2')
+    p.select_option('#selection','manual')
+    p.locator('#picks select').nth(0).select_option('darts')
+    p.click('#create')
+    value=darts(p)
+    expect(p.locator('#content')).to_contain_text('プレイヤー2 さんの番')
+    p.reload()
+    p.click('#restore')
+    expect(p.locator('#content')).to_contain_text('プレイヤー2 さんの番')
+    assert p.evaluate("JSON.parse(localStorage.getItem('asobiroom.grand-prix.v1')).turns[0].score")==value
+    assert p.evaluate("JSON.parse(localStorage.getItem('flightline-kit')).weight")==26
+    assert not errors,errors
+    p.context.close()
+    print('local darts score and restore')
+
+
 with sync_playwright() as pw:
     expect.set_options(timeout=15000)
     browser=pw.chromium.launch(executable_path=args.browser,args=['--disable-webgl'])
+    if args.darts: local_darts(browser)
     a=client(browser)
     a.fill('#pin','5432')
+    if args.darts:
+        a.select_option('#course .count','3')
+        a.locator('#course .options select').nth(2).select_option('darts')
     a.locator('#course .options select').nth(1).select_option('crystal-pop')
     a.click('#openRoom')
     expect(a.locator('#netReady')).to_be_visible()
@@ -141,6 +202,13 @@ with sync_playwright() as pw:
     x=exchange(b)
     y=exchange(a)
     assert x==y
+    if args.darts:
+        a.click('#netNext')
+        first=darts(a,True)
+        second=darts(b,True,True)
+        expect(spectator.locator('.turn')).to_contain_text(str(first)+' 点')
+        expect(spectator.locator('.turn')).to_contain_text(str(second)+' 点')
+        print('online darts scores',first,second)
     expect(spectator.locator('.podium')).to_contain_text('P1 優勝')
     expect(a.locator('.podium')).to_contain_text('P1 優勝')
     expect(b.locator('.podium')).to_contain_text('P1 優勝')

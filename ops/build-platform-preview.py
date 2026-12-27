@@ -18,19 +18,21 @@ def git(*args):
     return subprocess.check_output(['git',*args])
 paths=['icon-192.png','asobi-raster.js','home-theme.js','gunman.js','gunman.html',
        'gunman-scene.js','gunman.css','billiards/vendor/three.module.min.js','billiards/vendor/three.core.min.js']
-typ={'.webm':'video/webm','.js':'text/javascript','.mjs':'text/javascript','.png':'image/png',
+paths.extend('darts/'+f for f in ('index.html','style.css','layout.css','party.js','board.js','workshop.js',
+       'rival.js','flight.js','modes.js','arena.js','sound.js','game.js','audio/arena.mp3'))
+typ={'.mp3':'audio/mpeg','.webm':'video/webm','.js':'text/javascript','.mjs':'text/javascript','.png':'image/png',
      '.svg':'image/svg+xml','.html':'text/plain; charset=utf-8','.css':'text/css','.webp':'image/webp'}
 for name in git('ls-tree','-r','--name-only',rev,'grand-prix','new-year-jump','crystal-pop','otoshidama-gacha','assets/home/previews').decode().splitlines():
     f=Path(name)
     if f.suffix in typ and not f.stem.startswith(('test-', 'release-')):
         paths.append(name)
-for game in ['gunman','new-year-jump','crystal-pop','otoshidama-gacha']:
+for game in ['darts','gunman','new-year-jump','crystal-pop','otoshidama-gacha']:
     paths.append('thumbs/'+game+'-tile.webp')
 files={}
 for name in sorted(paths):
     data=git('show',rev+':'+name)
     mime=typ[Path(name).suffix]
-    if name in ('grand-prix/index.html','grand-prix/race.html'):
+    if name in ('grand-prix/index.html','grand-prix/race.html','grand-prix/darts-frame.html'):
         mime='text/html; charset=utf-8'
         data=data.replace(b'<a href="../">',b'<a href="/dev/#builds">')
         if online and name=='grand-prix/index.html':
@@ -49,7 +51,7 @@ export default {
     if(url.hostname!=='platform-assets.invalid'||!['GET','HEAD'].includes(req.method)||!Object.hasOwn(files,path))
       return new Response(null,{status:404});
     const [type,content]=files[path], video=type==='video/webm';
-    const frame=path==='/grand-prix/race.html';
+    const frame=['/grand-prix/race.html','/grand-prix/darts-frame.html'].includes(path);
     const headers={
       'Content-Type':type, 'X-Preview-Build':revision,'X-Content-Type-Options':'nosniff',
       'Cache-Control':video?'private, max-age=3600':'private, no-store',

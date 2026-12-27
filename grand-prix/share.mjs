@@ -59,7 +59,7 @@ function image(result, assets, format, names, url, dev) {
   text(subtitle,edge,top+(wide?170:tall?272:219),inside,wide?27:35,ice);
   // Use the same gameplay captures as the shelf. Repeated events appear
   // once here and are counted in the race total above.
-  const cols = wide || tall ? 2 : tiles.length;
+  const cols = wide || tall ? tiles.length>4 ? 3 : 2 : tiles.length;
   const rows = Math.ceil(tiles.length/cols);
   const photoWidth = wide ? 385 : tall ? inside : Math.min(inside,cols*306);
   const gap = tall ? 16 : 10;
@@ -68,7 +68,9 @@ function image(result, assets, format, names, url, dev) {
   const ty = wide ? 236+(2-rows)*(th+gap)/2 : tall ? 455+(2-rows)*(th+gap)/2 : 314;
   const tx = wide ? w-edge-photoWidth-40 : (w-photoWidth)/2;
   tiles.forEach((tile,i) => {
-    const x = tx + (i%cols)*(tw+gap) + (i===tiles.length-1 && i%cols===0 && cols===2 ? (tw+gap)/2 : 0);
+    const last = Math.floor(i/cols)===rows-1;
+    const center = last ? (cols*rows-tiles.length)*(tw+gap)/2 : 0;
+    const x = tx + (i%cols)*(tw+gap) + center;
     c.drawImage(tile,x,ty+Math.floor(i/cols)*(th+gap),tw,th);
   });
 

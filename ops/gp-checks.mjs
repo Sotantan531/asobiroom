@@ -1,3 +1,4 @@
+import { verifyVisit } from './gp-darts.mjs';
 import { RARITIES, draw } from '../otoshidama-gacha/items.js';
 import CrystalGame from '../crystal-pop/engine.js';
 import { randomSequence } from '../grand-prix/room-protocol.mjs';
@@ -8,6 +9,7 @@ import { validScore } from '../grand-prix/rules.mjs';
 export async function validAttempt(id, seed, elapsed, score, moves) {
   if (!validScore(id,score) || elapsed < 0) return false;
   if (score === null) return true;
+  if (id==='darts') return verifyVisit(elapsed,score,moves);
   const random = randomSequence(seed);
   if (id === 'gunman') return elapsed + 150 >= 2200 + random()*2800 + score/10;
   if (id === 'new-year-jump') return elapsed + 150 >= Math.max(1000,7700+Math.floor(random()*4001)-score);

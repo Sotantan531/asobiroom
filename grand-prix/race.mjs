@@ -6,6 +6,13 @@ const assets = {
   gunman: { style: 'gunman.css', module: 'gunman.js' },
   'new-year-jump': { style: 'new-year-jump/jump.css', module: 'new-year-jump/jump.js' },
   'otoshidama-gacha': { style: 'otoshidama-gacha/festival.css', module: 'otoshidama-gacha/gacha.js' },
+  darts: {
+    frame:'./darts-frame.html', style:'darts/style.css', layout:'darts/layout.css',
+    scripts:[
+      ...['party','board','workshop','rival','flight','modes','arena','sound'].map(name => 'darts/'+name+'.js'),
+      'grand-prix/darts-stage.js','darts/game.js'
+    ]
+  },
   'crystal-pop': {
     style: 'crystal-pop/style.css',
     scripts: ['engine', 'art', 'sound', 'game'].map(name => 'crystal-pop/' + name + '.js')
@@ -28,7 +35,7 @@ export function prepare(host, id, seed, finished, failed, daily = false) {
   const track = assets[id];
   const frame = document.createElement('iframe');
   frame.title = events[id].title;
-  frame.src = './race.html?v=gp1';
+  frame.src = (track.frame ?? './race.html') + '?v=gp1';
   frame.inert = true;
   const ctrl = new AbortController();
   const signal = ctrl.signal;
@@ -79,7 +86,7 @@ export function prepare(host, id, seed, finished, failed, daily = false) {
     doc.body.replaceChildren(fragment);
     if (id === 'otoshidama-gacha') doc.getElementById('notice').textContent = '大会限定の1回勝負。通常の図鑑には登録されません。';
     win.addEventListener('keydown', e => {
-      if (e.key === 'Escape') e.stopImmediatePropagation();
+      if (id !== 'darts' && e.key === 'Escape') e.stopImmediatePropagation();
     }, { capture:true, signal });
 
     let onReady, value = seed;
@@ -91,15 +98,15 @@ export function prepare(host, id, seed, finished, failed, daily = false) {
         return value / 4294967296;
       },
       ready(start) { onReady(start); },
-      finish(score) {
+      finish(score,proof) {
         if (!active || signal.aborted) return;
         active = false;
         settled = true;
         frame.inert = true;
-        finished(score,moves);
+        finished(score,id==='darts' ? proof : moves);
       }
     });
-    const styles = [track.style, 'grand-prix/race.css'];
+    const styles = [track.style, track.layout, 'grand-prix/race.css'].filter(Boolean);
     // These two stylesheets import public web fonts, which cannot be
     // requested from the isolated race. Keep their declared font fallbacks.
     if (id === 'gunman' || id === 'crystal-pop') {

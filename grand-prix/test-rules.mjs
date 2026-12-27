@@ -100,3 +100,37 @@ test('daily best five are ordered by event rules, failed attempt still earns par
   for (let n=1; n<=100; n++) history = addDaily(history,at+86400000*n,null);
   assert.equal(history.length,90);
 });
+
+import { archive, pastGames } from './archive.mjs';
+
+test('darts is in both shuffled pools and pre-darts snapshots keep their exact state',()=>{
+  for (let i=0;i<20;i++) {
+    assert.equal(new Set(drawCourse(5,true)).size,5);
+    assert.ok(drawCourse(5,false).includes('darts'));
+  }
+  const old = push(game(2),1400,2000);
+  assert.deepEqual(restore(JSON.stringify(old)),old);
+  let round = create(['A','B'],false,['darts','gunman'],3);
+  assert.throws(()=>record(round,0,179));
+  round = push(round,180,150);
+  assert.deepEqual(tally(round),[[0,100,1],[1,75,2]]);
+});
+
+test('completed local GP results archive anonymously, newest first, at most ten',()=>{
+  const finished = push(advance(push(game(2),1500,1600)),500,1000);
+  const names = ['First guest','Second guest'];
+  let raw = null;
+  for (let seed=0;seed<=12;seed++) {
+    const previous = {...finished,seed,names};
+    raw = archive(raw,previous);
+    assert.equal(archive(raw,previous),raw);
+  }
+  assert.ok(!raw.includes('guest'));
+  const games = pastGames(raw);
+  assert.equal(games.length,10);
+  assert.equal(games[0].seed,12);
+  assert.equal(games.at(-1).seed,3);
+  assert.deepEqual(tally(games[0]),tally(finished));
+  assert.throws(()=>archive(raw,game(2)));
+  assert.throws(()=>archive('corrupt',finished));
+});

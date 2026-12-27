@@ -1,4 +1,5 @@
 import { create, events, drawCourse, key, nameOK, standings, advance, record, restore } from './rules.mjs';
+import { pastGames, archiveKey, archive } from './archive.mjs';
 import { prepare } from './race.mjs';
 import { challenge, dailyKey, addDaily, restoreDaily } from './daily.mjs';
 
@@ -37,12 +38,21 @@ function read() {
   catch { blocked = true; return null; }
 }
 function save(next) {
+  const previous = state;
   state = next;
   if (blocked || fatal) return;
   if (read() !== backup || blocked) {
     blocked = true;
     warning('別のタブで大会が進んだため、このタブでは自動保存を停止しました。');
     return;
+  }
+  if (previous && next.turns.length===0 && standings(previous).decided) {
+    try { localStorage.setItem(archiveKey,archive(localStorage.getItem(archiveKey),previous)); }
+    catch {
+      blocked = true;
+      warning('過去の大会を保護するため、新しい大会はこの画面内だけで進行します。');
+      return;
+    }
   }
   const text = JSON.stringify(state);
   try {
@@ -75,6 +85,27 @@ function closeRace() {
   document.querySelector('main').inert = false;
   document.querySelector('.top').inert = false;
 }
+function showArchive() {
+  $('archives')?.remove();
+  let games;
+  try { games = pastGames(localStorage.getItem(archiveKey)); }
+  catch { if (!blocked && !fatal) warning('大会履歴を読み込めません。元の履歴は保持しています。'); return; }
+  if (!games.length) return;
+  const list = node('details');
+  list.id = 'archives';
+  list.append(node('summary','前の大会の結果 ・ '+games.length+'件'),node('p','この端末に名前を伏せて保存した直近10件です。新しい順に表示します。'));
+  for (const game of games) {
+    const panel = node('details');
+    const info = standings(game);
+    panel.append(node('summary',game.names.length+'人 ・ '+game.course.map(id=>events[id].title).join(' → ')),
+      standingsTable(info,game));
+    for (const race of info.races) {
+      panel.append(node('h3',(race.sprint?'決着戦 ・ ':'')+events[race.id].title),raceTable(race,true,game));
+    }
+    list.append(panel);
+  }
+  $('resume').append(list);
+}
 function setup() {
   clearPictures?.();
   clearPictures = null;
@@ -87,6 +118,7 @@ function setup() {
   $('meet').hidden = true;
   $('setup').hidden = false;
   $('resume').hidden = !state;
+  if (state) showArchive();
   if (state) {
     const done = standings(state).decided;
     $('restore').textContent = done ? '最終結果を見る' : '続きを遊ぶ';
@@ -206,7 +238,7 @@ function launch(id, name, seed, start, finish, show, options = {}) {
   $('stage').hidden = false;
   $('stage').style.visibility = 'hidden';
   $('stage').inert = true;
-  $('running').textContent = name + ' ・ ' + events[id].title;
+  $('running').textContent = name + ' ・ ' + (id==='darts' ? 'ダーツ3投' : events[id].title);
   const initial = state;
   const attempt = prepare($('track'), id, seed, (score,moves) => {
     if (initial !== state || race !== attempt) return;
@@ -244,25 +276,25 @@ function launch(id, name, seed, start, finish, show, options = {}) {
   });
 }
 
-function raceTable({id, results}, completed = true) {
+function raceTable({id, results}, completed = true, game = state) {
   const list = node('div');
   for (const {player,rank,score,points,retired} of results) {
     const row = node('div','','score');
-    row.append(node('b',rank ? rank + '位' : '—'), node('strong',member(state,player)),
+    row.append(node('b',rank ? rank + '位' : '—'), node('strong',member(game,player)),
       node('span',retired ? '棄権' : display(id,score)));
     if (completed) row.append(node('b','+' + points + 'pt'));
     list.append(row);
   }
   return list;
 }
-function standingsTable(info) {
+function standingsTable(info, game = state) {
   const list = node('section');
   list.append(node('h3',info.decided ? '最終順位' : '総合順位'));
   for (const group of info.table) {
     const row = node('div','','score');
     const names = info.players.filter(p => p.group === group.i).map(p => p.name).join(' / ');
     const name = node('strong',group.name);
-    if (state.team) name.append(node('small', names));
+    if (game.team) name.append(node('small', names));
     row.append(node('b',group.out ? '棄権' : group.rank + '位'),name,node('b',group.total + ' pt'));
     list.append(row);
   }
@@ -293,6 +325,17 @@ function ceremony(target, info) {
   },'primary'));
   share.append(actions);
   target.append(podium,standingsTable(info));
+  const again = button('同じメンバー・種目で再戦',() => {
+    const next = create(state.names,state.team,state.course,crypto.getRandomValues(new Uint32Array(1))[0]);
+    clearPictures?.();
+    clearPictures = null;
+    save(next);
+    render();
+  },'primary');
+  again.id = 'rematch';
+  const row = node('div','','row');
+  row.append(again);
+  target.append(row,node('small','再戦すると、前の結果は名前を伏せてこの端末の大会履歴に残ります。'));
   const slot = node('div');
   target.append(slot,share);
   import('./share.mjs').then(({mountPictures}) => {
