@@ -13,7 +13,33 @@ function remove(obj) {
     }
   })
 }
-function letter(paths) {
+// A rounded stroke on both the outer contour and counters. The gold
+// front covers the inner half, so the black edge cannot eat thin strokes.
+function contour(path, radius) {
+  const points = [],
+    triangles = []
+  for (const sub of path.subPaths) {
+    const ring = sub.getPoints(5)
+    let prev
+    for (const v of [...ring, ring[0]]) {
+      if (prev && prev.distanceToSquared(v) > 0.01) {
+        const n = new T.Vector2(v.y - prev.y, prev.x - v.x).setLength(radius)
+        const i = points.length / 3
+        for (const p of [prev, v]) points.push(p.x + n.x, p.y + n.y, 0, p.x - n.x, p.y - n.y, 0)
+        triangles.push(i, i + 1, i + 2, i + 1, i + 3, i + 2)
+        for (let j = 0; j < 8; j++)
+          points.push(v.x + radius * cos((j * PI) / 4), v.y + radius * sin((j * PI) / 4), 0)
+        for (let j = 1; j < 7; j++) triangles.push(i + 4, i + 4 + j, i + 5 + j)
+      }
+      prev = v
+    }
+  }
+  const geometry = new T.BufferGeometry()
+  geometry.setAttribute('position', new T.Float32BufferAttribute(points, 3))
+  geometry.setIndex(triangles)
+  return new T.Mesh(geometry, new T.MeshBasicMaterial({ color: 0x0b0712, side: T.DoubleSide, fog: false }))
+}
+function letter(paths, complex) {
   const path = new T.ShapePath()
   for (const [[x, y], ...rest] of paths) {
     path.moveTo(x, y)
@@ -27,7 +53,15 @@ function letter(paths) {
     bevelThickness: 10,
     curveSegments: 5,
   })
+  geo.computeBoundingBox()
+  const center = geo.boundingBox.getCenter(new T.Vector3())
+  const stroke = contour(path, complex ? 12 : 17)
+  stroke.position.set(-center.x, -center.y, geo.boundingBox.max.z - center.z - 8)
   geo.center()
+  // Recede the back edge downward without changing the reading plane.
+  const pos = geo.attributes.position
+  for (let i = 0; i < pos.count; i++) pos.setY(i, pos.getY(i) - (89 - pos.getZ(i)) * (complex ? 0.13 : 0.26))
+  geo.computeVertexNormals()
   const colors = [],
     v = geo.attributes.position,
     n = geo.attributes.normal
@@ -50,13 +84,14 @@ function letter(paths) {
     geo,
     new T.MeshPhongMaterial({ vertexColors: true, shininess: 32, specular: 0x734917, fog: false }),
   )
+  mesh.add(stroke)
   mesh.scale.setScalar(0.001)
   return mesh
 }
 function wordMesh(text, font) {
   const group = new T.Group()
   Array.from(text).forEach((c, i) => {
-    const mesh = letter(font[c])
+    const mesh = letter(font[c], font[c].reduce((n, p) => n + p.length, 0) > 125 || text.length >= 3)
     mesh.position.x = i - (text.length - 1) / 2
     group.add(mesh)
   })
@@ -229,7 +264,7 @@ export async function view(canvas) {
       const y = (boss ? 0.004 : 0.111) - progress ** 5 * 0.066
       word.position.set(0, y * d + (intro ? (1 - launch) * 1.2 : 0), -d - (intro ? (1 - launch) * 2 : 0))
       word.scale.setScalar(scale * d * (intro ? launch : 1))
-      word.rotation.set(-0.31 + 0.035 * cos(t * 2), 0.17 + 0.065 * sin(t * 1.5), 0.04)
+      word.rotation.set(0, 0, 0)
       word.visible = (!intro || launch > 0) && (!win || a < 0.14) && (!hit || a < 0.16)
       if (hit) {
         word.position.y -= a * 9
