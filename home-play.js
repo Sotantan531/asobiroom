@@ -285,6 +285,54 @@
       return wrap;
     }
 
+    // Explicit JST instants keep the campaign independent of the viewer's zone.
+    const boundaries = [
+      '2026-12-31T00:00:00+09:00',
+      '2027-01-01T00:00:00+09:00',
+      '2027-01-04T00:00:00+09:00',
+    ].map(Date.parse);
+    const holiday = document.createElement('section');
+    holiday.className = 'ap-holiday';
+    holiday.setAttribute('aria-label', '年末年始特集');
+    const pair = ['new-year-jump', 'otoshidama-gacha'].map(id => registered.get(id));
+    let phase, wake, showHoliday = false;
+    function syncHoliday() {
+      clearTimeout(wake);
+      const now = Date.now();
+      const next = boundaries.findIndex(time => time > now);
+      if (next >= 0) wake = setTimeout(syncHoliday, Math.min(2147483647, boundaries[next] - now));
+      if (phase === next) return;
+      phase = next;
+      if (phase < 1) {
+        holiday.remove();
+        holiday.replaceChildren();
+        return;
+      }
+      const focused = holiday.querySelector('a:focus')?.dataset.play;
+      holiday.innerHTML = '<h2>' + (phase === 1 ? '大晦日特集' : '新春特集') +
+        '<small>1月3日まで</small></h2>';
+      for (const game of phase === 1 ? pair : [...pair].reverse()) {
+        const link = document.createElement('a');
+        link.href = game.href;
+        link.dataset.play = game.id;
+        link.setAttribute('aria-label', game.title + 'を遊ぶ');
+        const caption = document.createElement('span');
+        caption.textContent = game.id === 'new-year-jump'
+          ? (phase === 1 ? '0時ぴったりに跳べる？' : '年越しに再挑戦')
+          : (phase === 1 ? '今年最後の運試し' : '初ガチャで運試し');
+        link.append(picture(game), caption);
+        holiday.append(link);
+      }
+      holiday.hidden = !showHoliday;
+      feature.before(holiday);
+      if (focused) holiday.querySelector('[data-play="' + focused + '"]')?.focus({preventScroll: true});
+    }
+    if (pair.every(game => game?.href && !game.dev)) {
+      window.addEventListener('pageshow', syncHoliday);
+      document.addEventListener('visibilitychange', syncHoliday);
+      syncHoliday();
+    }
+
     function favorite(g) {
       const on = isFavorite(g.id);
       return `<button type="button" class="ap-favorite" data-lib-fav="${g.id}" aria-label="${esc(labelFor(g, on))}" aria-pressed="${on}">${svg('heart')}</button>`;
@@ -410,6 +458,8 @@
       clear.hidden = !search.value;
       if (!banner.firstElementChild && home) changeSlide(slide, false);
       news.hidden = !home || !lead || genre !== 'すべて';
+      showHoliday = home && genre === 'すべて';
+      holiday.hidden = !showHoliday;
       feature.hidden = !home || !picks.length;
       if (host.spotlight) host.spotlight.hidden = !home || genre !== 'すべて';
       if (host.quickPlay) host.quickPlay.hidden = !home;
