@@ -161,3 +161,13 @@ body[data-lens='open'] #scene:active { cursor: grabbing !important; }
   #studyComment { min-height:calc(3.8em + 8px); padding:4px 7px; line-height:1.25; }
   #studyTitle { font-size:15px; }
 }
+
+#guideBack:not([hidden]){
+  display:inline-flex;align-items:center;justify-content:center;flex:none;
+  min-height:clamp(29px,4.4dvh,44px);font-weight:750;font-size:13px;
+  padding:3px 8px;border:1px solid currentColor;border-radius:9px;
+  color:inherit;text-underline-offset:3px;white-space:nowrap;
+}
+@media(max-height:400px),(max-width:370px){
+  #guideBack:not([hidden]){padding:2px 5px;font-size:12px}
+}

@@ -20,7 +20,7 @@ import {SourceTextModule} from 'node:vm';
 const [folder, labs, ...patches]=process.argv.slice(1)
 const files=Object.assign({},...([folder,labs].filter(Boolean).map(p=>JSON.parse(readFileSync(p, 'utf8')))))
 for(const patch of patches) (await import('./ops/next/'+patch+'/apply.mjs')).apply(files)
-const result=Object.fromEntries(Object.entries(files).filter(([p])=>!p.includes('/') || p.startsWith('billiards/vendor/') || /^(next|reversi|shogi|labs)\//.test(p)))
+const result=Object.fromEntries(Object.entries(files).filter(([p])=>!p.includes('/') || p.startsWith('billiards/vendor/') || p==='bowling/cannon-es.js' || /^(next|reversi|shogi|labs)\//.test(p)))
 for (const [file, source] of Object.entries(result)) {
  if (file.endsWith('.js') && file.startsWith('next/')) new SourceTextModule(source, {identifier:file});
 }

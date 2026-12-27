@@ -12,6 +12,7 @@ const enables = (id, yes) => { $(id).disabled = !yes; };
 export function createStudy({ viewer, audio, page, restore }) {
   const games = archive('reversi', valid);
   const solved = archive('reversi-puzzle', r => Number.isInteger(r.day) && r.day > 0, 180);
+  let guided=false;
   const board = $('scene');
   const graph = chart($('studyGraph'), value => jump(value));
   let caller, startPage, recent, rows = [], main, line, index, fork, values, turns;
@@ -67,6 +68,11 @@ export function createStudy({ viewer, audio, page, restore }) {
     worker?.terminate();
     worker = null;
     board.style.cursor = '';
+    if(guided){
+      guided=false;
+      $('guideBack').hidden=true;
+      if(location.hash==='#study-corner')history.replaceState(history.state,'',location.pathname+location.search);
+    }
     restore(startPage);
     caller?.focus({ preventScroll:true });
     dailyStatus();
@@ -75,7 +81,7 @@ export function createStudy({ viewer, audio, page, restore }) {
     if (isOpen()) return;
     caller = button;
     startPage = document.body.dataset.page;
-    audio.unlock();
+    if(!guided)audio.unlock();
     audio.stop();
     jobs = new WeakMap();
     page('study');
@@ -134,7 +140,7 @@ export function createStudy({ viewer, audio, page, restore }) {
     $('studyScore').textContent = '黒 '+b+'　白 '+w;
     $('studyEval').textContent = advantage(here,values[index]);
     graph.point(index,$('studyPly').textContent);
-    $('studyTitle').textContent = proofLine ? '正解手順' : exercise ? '詰めリバーシ' : fork!==null ? '分岐・'+(fork+1)+'手目から' : '棋譜研究';
+    $('studyTitle').textContent = proofLine ? '正解手順' : guided ? '角を守る' : exercise ? '詰めリバーシ' : fork!==null ? '分岐・'+(fork+1)+'手目から' : '棋譜研究';
     $('recordPicker').hidden = $('studyTools').hidden = $('studyHelp').hidden = !!exercise;
     $('studyTimeline').hidden = isSolving() || line.length<2;
     $('studyNav').hidden = isSolving() || line.length<2;
@@ -144,7 +150,7 @@ export function createStudy({ viewer, audio, page, restore }) {
     $('dailyHint').hidden = !!solution || proofLine;
     $('dailyRetry').hidden = !solution && !proofLine;
     $('dailyReplay').hidden = proofLine;
-    $('dailyNext').hidden = !solution && !proofLine;
+    $('dailyNext').hidden = guided || (!solution && !proofLine);
     if (line.length<2 && !exercise) $('studyHelp').textContent = 'H で候補選択、Enter で着手。左右キーで棋譜を移動します。';
     else $('studyHelp').textContent = here.turn ? sideName(here.turn)+'の番。盤に打つと分岐します。対局・成績には影響しません。' :
       '終局です。戻って盤に打つと、別の手順を研究できます。';
@@ -239,7 +245,11 @@ export function createStudy({ viewer, audio, page, restore }) {
     $('dailyGoal').textContent = '空き'+board.filter(v=>!v).length+'マス。'+sideName(turn)+'が勝てる一手はどこ？';
     setLine([exercise.state]);
     jump(0);
-    tell('金色の印から一つ選んでください。通常の対局記録には残りません。');
+    if(guided){
+      $('dailyStamp').textContent='攻略ガイドの練習・成績対象外';
+      $('dailyGoal').textContent='白の番。相手に下の角を渡さない一手は？';
+      tell('B7、G7に打ったとき、斜めの先の角に黒が置けるかを確かめましょう。');
+    }else tell('金色の印から一つ選んでください。通常の対局記録には残りません。');
   }
   function reveal() {
     proofLine = true;
@@ -262,7 +272,8 @@ export function createStudy({ viewer, audio, page, restore }) {
     audio.phrase('win');
     position(false);
     viewer.marks({ target:i, captured:step(state,i).f, legal:[i] });
-    if (day===currentDay && !seen) {
+    if(guided)tell('正解！ B1なら角を渡さず8石差で勝てます。B7はA8、G7はH8を黒に許します。');
+    if (!guided && day===currentDay && !seen) {
       seen = true;
       const stored = solved.save({ day });
       $('dailyStamp').textContent = jstLabel(day)+(stored.saved?'・達成！':'・達成（端末保存なし）');
@@ -394,5 +405,12 @@ export function createStudy({ viewer, audio, page, restore }) {
   document.addEventListener('asobi:menuopen',pause);
   addEventListener('pagehide',()=>{ stop(); worker?.terminate(); worker=null; });
   dailyStatus();
+  if(location.hash==='#study-corner')queueMicrotask(()=>{
+    if(document.body.dataset.page!=='settings')return;
+    guided=true;
+    $('guideBack').hidden=false;
+    enter($('dailyOpen'));
+    puzzle(27);
+  });
   return { record, close, pause, active:isOpen };
 }

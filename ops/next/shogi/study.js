@@ -18,6 +18,7 @@ const enable=(id,yes)=>{ $(id).disabled=!yes; };
 export function createStudy({ viewer, audio, panel, restore }) {
   const games=archive('shogi',valid);
   const cleared=archive('shogi-mate',item=>Number.isInteger(item.n)&&item.n>=0&&item.n<500,250);
+  let guided=false;
   const host=$('scene');
   const graph=chart($('salonGraph'),n=>jump(n));
   const composer=editor({viewer,note,adopt,cancel:()=>{ editing=false; jump(index); }});
@@ -55,11 +56,11 @@ export function createStudy({ viewer, audio, panel, restore }) {
     panel('salon');
     $('salonTitle').focus({preventScroll:true});
     viewer.view(1,'play');
-    audio.unlock();
+    if(!guided)audio.unlock();
     audio.stop();
     day=jstDay();
     cache=new WeakMap();
-    fillList(nextMode,button.id==='shogiReview'?recent?.id:null);
+    fillList(nextMode,guided?0:button.id==='shogiReview'?recent?.id:null);
     changeSource();
   }
   function close(){
@@ -70,6 +71,11 @@ export function createStudy({ viewer, audio, panel, restore }) {
     worker=null;
     editing=false;
     viewer.update({ target:-1, selected:-1, moves:[] });
+    if(guided){
+      guided=false;
+      $('guideBack').hidden=true;
+      if(location.hash==='#study-mate')history.replaceState(history.state,'',location.pathname+location.search);
+    }
     restore(source);
     caller?.focus({preventScroll:true});
   }
@@ -86,6 +92,12 @@ export function createStudy({ viewer, audio, panel, restore }) {
     }else if(type==='opening'){
       openings.forEach((o,i)=>list.add(new Option(o.name,String(i))));
     }else if(type==='mate'){
+      if(guided){
+        list.add(new Option('ガイド練習　金を打つ1手詰','0'));
+        list.disabled=true;
+        $('salonChoiceName').textContent='問題';
+        return;
+      }
       const done=new Set(cleared.list().map(r=>r.n));
       const daily=day%lessons.length;
       lessons.forEach((l,i)=>list.add(new Option((i===daily?'今日・':'')+
@@ -200,6 +212,7 @@ export function createStudy({ viewer, audio, panel, restore }) {
   function comment() {
     if(auto){note('再生中　'+index+' / '+(line.length-1)+'手');return;}
     if(mode==='mate'){
+      if(guided&&!proof){note('先手番。角の利きを生かし、持駒の金で詰ませましょう。成績の対象外です。');return;}
       if(proof)note(index===line.length-1?'詰み。玉の逃げ道をどの駒が押さえているか確認しましょう。':
         '最長防御の手順です。着手を前後して駒の利きを確かめられます。');
       else note(index?'続けて王手を。残り'+(line.length-index-1)+'手です。':'先手番。王手を続けて'+(line.length-1)+'手で詰ませましょう。');
@@ -231,7 +244,7 @@ export function createStudy({ viewer, audio, panel, restore }) {
     $('salonEval').textContent=solving()?'':advantage(values[index]);
     $('salonAuto').textContent=auto?'停止':'再生';
     $('tsumeHint').hidden=$('tsumeAnswer').hidden=proof;
-    $('tsumeNext').hidden=!proof;
+    $('tsumeNext').hidden=guided||!proof;
     $('tsumeRetry').hidden=!proof&&!index&&!wrong;
     enable('tsumeHint',!locked);
     enable('salonPrev',index>0);
@@ -330,7 +343,7 @@ export function createStudy({ viewer, audio, panel, restore }) {
       render(true);
       audio.phrase('win');
       const already=cleared.list().some(row=>row.n===problem);
-      if(!already) {
+      if(!guided&&!already) {
         const result=cleared.save({n:problem});
         if(result.saved) {
           const item=$('salonList').selectedOptions[0];
@@ -338,6 +351,7 @@ export function createStudy({ viewer, audio, panel, restore }) {
         }
         try{window.AsobiNext?.finish({mode:'puzzle',label:'詰将棋',won:true,score:index,unit:'手詰',id:'mate-'+problem,highlight:true});}catch{}
       }
+      if(guided){note('正解！ ７二金打。６三の角が金を支え、玉は金を取れません。');return;}
       note('正解！ '+index+'手で詰みました。手順を再生して振り返れます。');
     }else{
       locked=true;
@@ -505,5 +519,11 @@ export function createStudy({ viewer, audio, panel, restore }) {
   document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend();});
   document.addEventListener('asobi:pause',suspend);
   addEventListener('pagehide',()=>{suspend();worker?.terminate();worker=null;});
+  if(location.hash==='#study-mate')queueMicrotask(()=>{
+    if($('settings').hidden)return;
+    guided=true;
+    $('guideBack').hidden=false;
+    enter($('shogiTsume'),'mate');
+  });
   return { visible, saveMatch, close };
 }

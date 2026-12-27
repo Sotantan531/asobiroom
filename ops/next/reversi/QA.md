@@ -42,3 +42,10 @@
 - python -B ops/next/reversi/browser.py PRIVATE_REFRESH_JSON PRIVATE_FEATURES_MJS LOCAL_SCREENSHOTS
 
 検証用の非公開ソースマップ、スクリーンショット、ログはリポジトリに含めない。
+
+## ガイドからの練習
+
+/dev/refresh/reversi/#study-corner と /dev/refresh/shogi/#study-mate をそれぞれ攻略ページへ戻れる直接練習に接続した。
+
+- PASS　Chromiumの1366×768、390×844、320×568、568×320で開始、盤上での正解、練習専用表示、装備や追加の棋譜を保存しないこと、ガイドの指定先への復帰または通常の問題選択への復帰を確認。角を渡す2つの誤答には渡す角の座標を表示。
+- 未検証　配信後のガイド本文との往復、実機。検証コマンドは python -B ops/next/table-core/guides.py PRIVATE_REFRESH_JSON PRIVATE_FEATURES_MJS LOCAL_SCREENSHOTS 。

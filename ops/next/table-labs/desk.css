@@ -1,0 +1,234 @@
+:root{--scribe:#e4c992;--board-ink:#223932}
+#play #menu{overscroll-behavior:contain}
+.paper{display:flex;flex-direction:column}
+.paper:after{pointer-events:none}
+.paper .club-fields,#clubLinks,#cpuInfo,#clubRuleWrap,.desk-row,.desk-info{
+ display:flex;align-items:center;gap:7px;min-width:0
+}
+#clubLinks{margin-top:9px}
+#clubLinks button,#clubReview{flex:1;font-size:14px;white-space:nowrap;color:var(--felt);background:#fffdf3;border:1px solid #c7b895;padding:6px 8px}
+#clubLinks button:hover,#clubReview:hover{background:#f5e6c2}
+#clubReview{margin-top:9px;width:100%}
+#clubSaved{margin:4px 0 0;font-size:12px;line-height:1.45;min-height:1.4em}
+#result{overflow:auto}
+.paper .club-fields{gap:15px;flex-wrap:wrap}
+#cpuInfo,#clubRuleWrap{flex:1;display:flex;justify-content:space-between;margin:10px 0 0;color:#3d473c;font-size:14px;font-weight:700;white-space:nowrap}
+#cpuInfo select,#clubRuleWrap select,#sizeWrap select{
+ min-height:38px;background:#fffdf3;color:#273831;color-scheme:light;
+ padding:3px 10px;border-color:#cfc4aa;font-size:14px
+}
+#play:has(#sizeWrap:not([hidden])) .paper{display:grid;grid-template-columns:1fr 1fr;column-gap:12px}
+#play:has(#sizeWrap:not([hidden])) .paper>*{grid-column:1/-1}
+#play:has(#sizeWrap:not([hidden])) .paper #sizeWrap{grid-column:1;margin-top:10px;white-space:nowrap}
+#play:has(#sizeWrap:not([hidden])) .paper .club-fields{grid-column:2}
+#clubRules,#clubMessage{font-size:12px;line-height:1.45;margin:5px 0;color:#825218}
+#clubCoach{color:var(--silk);font-weight:700;border-color:color-mix(in srgb,var(--silk) 42%,transparent)}
+#desk,#coachSheet{
+ --ink:#223b37;--accent:#a94425;--hair:#cfbf9f;--well:#f0e4c9;
+ color:var(--ink);background:#fff8e8;border:1px solid #ead9b8;
+ padding:18px;border-radius:19px;box-shadow:0 8px 32px #0003;
+ font-size:14px;min-width:0;min-height:0;scrollbar-width:thin
+}
+#desk{display:flex;flex-direction:column;gap:9px;overflow:auto}
+#desk button,#desk select,#coachSheet button{
+ font-size:14px;font-weight:700;white-space:nowrap;
+ color:#263830;background:#fffdf4;border:1px solid #d5c5a6;
+ padding:5px 11px;border-radius:10px;min-height:40px
+}
+#desk button:hover:not(:disabled),#coachSheet button:hover:not(:disabled){background:#f7e7bf}
+#desk select{color-scheme:light;flex:1;min-width:0;text-overflow:ellipsis}
+#deskTitle,#coachTitle{font-size:18px;flex:auto;white-space:nowrap;color:#213633}
+#deskMove{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:1}
+.desk-info{font-size:13px;justify-content:space-between}
+#deskEval{font-size:12px;color:var(--accent);font-weight:700}
+#deskChart{flex:none;height:clamp(62px,10dvh,100px)}
+#deskCaption{
+ background:var(--well);border-left:3px solid #ac7132;
+ border-radius:0 10px 10px 0;line-height:1.55;font-size:14px;
+ padding:9px 12px;height:6.05em;flex:none;overflow:auto;text-wrap:pretty;
+ scrollbar-width:thin;overscroll-behavior:contain
+}
+#deskTools button,#deskControl button,#coachSheet .desk-row:not(:first-child) button{flex:1}
+#deskPrev,#deskNext{font:600 22px/1 system-ui!important;padding-block:0!important}
+#desk #deskTry,#desk #deskAuto,#desk #deskHint,#desk #deskMore,#coachSheet #coachUndo{
+ color:#623516;background:#ffe6a2;border-color:#d4ab60
+}
+#coachSheet{width:min(430px,96vw);max-height:90dvh;overscroll-behavior:contain}
+#coachSheet::backdrop{background:#071512ab}
+#coachSheet .desk-row{margin-block:6px}
+#coachBody,#coachMessage,#coachMoves{line-height:1.65;font-size:14px}
+#coachMoves{margin:10px 0;background:var(--well);padding:10px;height:min(30dvh,240px);overflow:auto;border-radius:11px;font-variant-numeric:tabular-nums}
+#coachMoves [aria-current]{font-weight:800;color:#8c3216}
+#coachMessage{color:#79461d;min-height:1em}
+#play.in-study{grid-template-columns:minmax(0,1fr) clamp(338px,32vw,440px);grid-template-rows:auto minmax(0,1fr) auto}
+#play.in-study #stage{grid-area:1/1/4/2;margin:16px 0 16px 17px}
+#play.in-study #hud{grid-area:1/2;max-width:100%;padding-top:22px}
+#play.in-study #desk{grid-area:2/2;align-self:center;max-height:100%;margin:2px 22px 2px 6px}
+#play.in-study #foot{grid-area:3/2;padding:8px 21px 20px 6px;width:auto}
+.in-study .player{min-height:41px;font-size:12px;gap:8px;padding:3px}
+.in-study #turn{font-size:12px}
+.in-study .info{gap:6px}
+.in-study .player b,.in-study .player small{font-size:11px}
+.in-study .player i{width:19px}
+.in-study .notice{font-size:12px}
+.in-study #gameTools{justify-content:center}
+.in-study #viewTools{display:flex}
+.in-study #moves{font-size:12px}
+.in-study #viewTools button,.in-study #moves button,.in-study #moves select{min-height:38px;padding:4px 10px}
+@media (max-height:775px),(max-width:1050px){
+ #desk{gap:6px;padding:11px}
+ #desk button,#desk select{min-height:34px;font-size:13px;padding:4px 8px}
+ #deskTitle{font-size:16px}
+ #deskCaption{height:5.7em;font-size:13px;padding:6px 9px}
+ #deskChart{height:clamp(42px,8.5dvh,68px)}
+ .in-study .player b,.in-study #detail:has(+ #status:not(:empty)){display:none}
+ .in-study .player small{font-size:12px}
+}
+@media (max-width:840px) and (min-height:527px),(max-aspect-ratio:4/5){
+ #play #menu{max-height:64dvh}
+ .paper .club-fields{gap:12px}
+ #play:has(#sizeWrap:not([hidden])) .paper{column-gap:10px}
+ #sizeWrap,#cpuInfo,#clubRuleWrap{font-size:12px;gap:4px;margin-top:6px!important}
+ #cpuInfo select,#clubRuleWrap select,#sizeWrap select{min-height:34px;font-size:12px;padding:2px 6px}
+ #viewTools{gap:5px}
+ #viewTools button{padding-inline:10px}
+ #clubLinks button{min-height:38px}
+ #clubLinks{margin-top:6px;gap:5px}
+ #play.in-study{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto}
+ #play.in-study #stage{grid-area:2/1;margin:0}
+ #play.in-study #hud{grid-area:1/1;padding:7px 0 0;min-height:0}
+ #play.in-study #desk{grid-area:3/1;align-self:stretch;justify-self:center;width:min(calc(100% - 16px),550px);margin:1px 8px;max-height:40dvh}
+ #play.in-study #foot{grid-area:4/1;padding:4px 6px max(7px,env(safe-area-inset-bottom));min-height:0}
+ .in-study .player{min-height:33px;padding:2px 5px;border-radius:8px}
+ .in-study .player b,.in-study #turn:before{display:none}
+ .in-study .notice{min-height:0;gap:0;margin:3px 0 0}
+ .in-study #detail{font-size:11px}
+ .in-study .notice:has(#status:not(:empty)) #detail{display:none}
+ .in-study #gameTools{display:flex;flex-direction:row;gap:5px}
+ #desk{gap:5px;padding:9px}
+ #desk button,#desk select{font-size:13px;min-height:34px;padding:4px 8px}
+ #deskTitle{font-size:16px}
+ #deskChart{height:48px}
+ #deskCaption{font-size:13px;padding:5px 8px;height:4em}
+}
+@media (max-width:385px),(max-height:680px) and (orientation:portrait){
+ #play #menu{max-height:66dvh}
+ #viewTools button{padding-inline:8px;font-size:13px}
+ #zoomIn,#zoomOut{width:39px}
+ #clubLinks{gap:4px}
+ #clubLinks button{font-size:12px;padding:4px;min-height:34px}
+ #clubLevel,#clubRule,#size{max-width:80px}
+ #desk{gap:4px;border-radius:13px;padding:7px}
+ #deskChart{height:31px}
+ #deskCaption{font-size:12px;height:3.8em;line-height:1.5}
+ #desk button,#desk select,.in-study #viewTools button,.in-study #moves button{padding:2px 6px;font-size:12px;min-height:31px}
+ .desk-row{gap:4px}
+ .desk-info{font-size:12px}
+ #play.in-study #desk{max-height:42dvh}
+ #play.in-study #hud{padding-top:4px}
+ .in-study .notice{font-size:11px;line-height:1.3}
+}
+@media (orientation:landscape) and (max-height:526px){
+ .paper h1,.paper.long h1{font-size:21px}
+ #menu .paper{padding:9px 12px}
+ #menu #rules{font-size:11.5px;margin:0 0 4px}
+ #sizeWrap,#cpuInfo,#clubRuleWrap{font-size:11px;gap:4px;margin-top:4px!important}
+ #play:has(#sizeWrap:not([hidden])) .paper{column-gap:6px}
+ #cpuInfo select,#clubRuleWrap select,#sizeWrap select{min-height:29px;font-size:12px;padding:1px 4px}
+ #clubLinks{margin-top:4px;gap:4px}
+ #clubLinks button{font-size:12px;min-height:31px;padding:3px}
+ #clubRules{font-size:11px}
+ #menu .links{font-size:11px;gap:10px}
+ #menu .links>*{min-height:28px}
+ #menu .cta button{min-height:35px}
+ #viewTools{grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+ #top,#zoomIn,#zoomOut{grid-column:span 2}
+ #viewTools #clubCoach,#viewTools #resign{grid-column:span 3}
+ #foot{padding:2px 8px max(7px,env(safe-area-inset-bottom))}
+ #viewTools button,#moves button,#moves select{min-height:32px;padding:2px 4px;font-size:12px}
+ #play.in-study{grid-template-columns:minmax(0,1fr) clamp(246px,39vw,300px);grid-template-rows:auto minmax(0,1fr) auto}
+ #play.in-study #stage{grid-area:1/1/4/2;margin:6px}
+ #play.in-study #desk{grid-area:2/2;align-self:center;margin:2px 8px 2px 0}
+ #play.in-study #hud{padding:6px 8px 0 0}
+ .in-study .info{display:flex;justify-content:space-between}
+ .in-study .player{min-height:27px;flex:1}
+ .in-study .player small,.in-study #turn{font-size:11px}
+ .in-study .player i{width:14px}
+ .in-study .notice{margin:2px 0}
+ .in-study .notice:has(#status:not(:empty)) #detail{display:none}
+ .in-study #turn:before{display:none}
+ #play.in-study #foot{padding:2px 8px 7px 0}
+ .in-study #gameTools{width:100%;gap:3px;display:flex;flex-direction:row}
+ .in-study #viewTools{width:auto;gap:3px}
+ .in-study #viewTools button,.in-study #moves button,.in-study #moves select{min-height:29px;font-size:11px;padding:2px 5px}
+ #desk{padding:7px;gap:4px;border-radius:12px}
+ #deskTitle{font-size:14px}
+ #desk .desk-row,.desk-info{gap:4px}
+ #desk button,#desk select{min-height:29px;font-size:12px;padding:2px 5px;border-radius:8px}
+ #deskCaption{height:3.7em;font-size:12px;line-height:1.47;padding:4px 7px}
+ #deskChart{height:33px}
+ .desk-info{font-size:12px}
+ #clubReview{min-height:33px;margin-top:4px}
+ #clubSaved{font-size:11px}
+}
+@media (orientation:landscape) and (max-height:350px){
+ #play.in-study #hud{padding:1px 8px 0 0}
+ .in-study .info,.in-study .notice:has(#status:empty){display:none}
+ #desk{padding:5px;gap:2px}
+ #deskChart{height:23px}
+ #desk button,#desk select{min-height:26px;font-size:11.5px}
+ #deskCaption{height:3.6em;line-height:1.4}
+}
+@media(prefers-reduced-motion:reduce){#desk *{scroll-behavior:auto!important}}
+#deskPrev,#deskNext{line-height:1!important}
+#coachSheet{max-height:94dvh}
+#coachSheet[open]:has(#coachActions:not([hidden])) #coachMoves{height:min(24dvh,214px)}
+@media(max-height:690px){
+ #coachSheet{padding:10px 12px}
+ #coachSheet #coachMoves{height:min(21dvh,100px);margin:6px 0;padding:6px}
+ #coachSheet button{min-height:34px;padding:3px 8px;font-size:13px}
+ #coachBody,#coachMessage,#coachMoves{font-size:12px;line-height:1.4}
+ #coachTitle{font-size:16px}
+}
+@media(max-height:526px) and (orientation:landscape){
+ #coachSheet[open]:has(#coachActions:not([hidden])){
+  width:min(630px,96vw);display:grid;grid-template-columns:1fr 1.38fr;gap:7px 11px;align-items:center;
+ }
+ #coachSheet[open]:has(#coachActions:not([hidden])) .desk-row{margin:0}
+ #coachSheet[open]:has(#coachActions:not([hidden])) #coachMoves{grid-area:2/1/6/2;height:100%;max-height:65dvh;margin:0}
+ #coachSheet[open]:has(#coachActions:not([hidden])) #coachBody{grid-area:1/2/3/3}
+ #coachSheet[open]:has(#coachActions:not([hidden])) #coachActions{grid-area:3/2}
+ #coachSheet[open]:has(#coachActions:not([hidden])) #coachMessage{grid-area:5/2}
+}
+@media(max-height:350px) and (orientation:landscape){
+ #deskPrev,#deskNext{font-size:18px!important}
+ #menu #rules{margin-bottom:2px}
+ #menu .links{margin:0}
+ #menu .paper{padding:7px 12px}
+}
+@media(max-height:620px) and (orientation:portrait){
+ #play.in-study #desk{max-height:47dvh}
+}
+#odds{min-width:0;width:min(94vw,466px);max-height:min(92dvh,700px);padding:14px 16px;background:#fff8e8;color:#21362d;border-radius:18px}
+#odds::backdrop{background:#061914b3}
+#odds h2{font-size:18px;flex:1}
+#odds p{font-size:13px;line-height:1.6;margin:7px 0}
+#odds button,#odds select{font-size:13px;white-space:nowrap;color:#203529;background:#fffdf3;border-color:#c7b895;padding:4px 8px;border-radius:9px;min-height:37px}
+#oddsGrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#oddsGrid button{white-space:normal}
+#oddsGrid span{display:block;font-weight:500}
+#oddsGrid strong{font-size:20px}
+#oddsGrid [aria-pressed=true],#odds #useDice{color:#573600;background:#ffdf93}
+#oddsTry select{flex:1}
+#oddsPairs{background:#f2e7d0;padding:7px;border-radius:9px}
+@media (orientation:landscape) and (max-height:526px){
+ #odds[open]{width:min(720px,96vw);padding:10px 12px;display:grid;grid-template-columns:1fr 1.1fr;gap:6px 10px;align-items:center}
+ #odds[open] > .desk-row:first-child{grid-area:1/1}
+ #odds[open] #oddsGrid{grid-area:2/1/5/2;align-self:stretch;gap:4px}
+ #odds[open] #oddsExplain{grid-area:1/2}
+ #odds[open] #oddsTry{grid-area:3/2}
+ #odds[open] p{font-size:11.5px;line-height:1.4;margin:0}
+ #odds[open] #oddsPairs{grid-area:2/2;max-height:5.3em;overflow:auto;padding:4px 7px}
+ #odds[open] button,#odds[open] select{min-height:33px;font-size:12px;padding:3px 5px}
+ #odds[open] strong{font-size:16px}
+}

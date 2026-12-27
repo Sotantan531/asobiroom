@@ -11,6 +11,12 @@ import {nextAsset,featureOverlay,nextArena,integrate} from './gateway.mjs';
 import {seasonOverlay} from './kyudo/apply.mjs';
 
 const notes={
+  chess:'立体の駒、戦術32問、上級CPU、候補比較、棋譜研究とPGN出力。',
+  go:'呼吸点・石の連絡、9・13・19路、死石の検討、定石6教材、SGF出力。',
+  gomoku:'自由・黒禁、三三・四四・長連、詰め24問、勝ち筋と棋譜研究。',
+  'connect-four':'支えと同時脅威を読むCPU、詰め24問、落下から分岐までの棋譜研究。',
+  'cube-four':'立体の詰め24問、盤の透過、勝ち筋・空間対角と棋譜研究。',
+  backgammon:'16種の剛体ダイス、36通りの確率、初手7教材、出目指定と両目使用。',
   darts:'3Dダーツバー、空気抵抗・矢の接触、道場とアラウンド・ザ・クロック、通信ダブルス、投球解析・リプレイ。',
   'crystal-pop':'星図300面・12守護獣、星の遠征、星空リレー、15手対戦、同じ初期配置と手順の再生。',
   'sector-02':'全5夜の連夜観測、仮面の来訪者、赤外線監視・非常電源、方向音と字幕、記録と2結末。',
@@ -20,6 +26,7 @@ const notes={
   shogi:'7定跡と詰将棋50問、局面編集、秒読み、棋譜保存と感想戦、強化CPU、駒・駒台。',
   bowling:'100本ピン、世界ツアー、トリック、スプリット練習、投球解析・リプレイ。',
 };
+const tableIds=new Set('chess,go,gomoku,connect-four,cube-four,backgammon'.split(','));
 const file=p=>readFileSync(new URL(p,import.meta.url),'utf8');
 export const inject=(s,id)=>{
   if(!/^[\w-]+$/.test(id)||s.split('</head>').length!==2||s.includes('next/core/start.js'))throw Error('Review '+id);
@@ -27,6 +34,7 @@ export const inject=(s,id)=>{
 };
 export async function build(original,ids) {
   const files={...original};
+  let tablesReady=false;
   for(const name of ['start.js','sheet.css','sheet.js','film.js','room.js','league.js','vault.js'])files['next/core/'+name]=file('core/'+name);
   files['next/core/qr.js']=roomQR();
   for(const id of ids){
@@ -38,8 +46,16 @@ export async function build(original,ids) {
     }
     const entry = [id+'/index.html',id+'.html','labs/'+id+'/index.html'].find(k=>Object.hasOwn(files,k));
     if(!entry)throw Error('Select the game entry for '+id);
-    const lib=await import('./'+id+'/apply.mjs');
-    await lib.apply(files);
+    if(tableIds.has(id)){
+      if(!tablesReady){
+        const {apply}=await import('./table-labs/apply.mjs');
+        await apply(files);
+        tablesReady=true;
+      }
+    }else{
+      const lib=await import('./'+id+'/apply.mjs');
+      await lib.apply(files);
+    }
     files[entry]=inject(files[entry],id);
   }
   if(process.env.NEXT_VENDOR){

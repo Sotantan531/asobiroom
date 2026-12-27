@@ -181,3 +181,13 @@
   #settings { gap:4px; padding-block:7px; }
   #salon { --gap:4px; }
 }
+
+#guideBack:not([hidden]){
+  display:inline-flex;align-items:center;justify-content:center;flex:none;
+  min-height:clamp(29px,4.4dvh,44px);font-weight:750;font-size:13px;
+  padding:3px 8px;border:1px solid currentColor;border-radius:9px;
+  color:inherit;text-underline-offset:3px;white-space:nowrap;
+}
+@media(max-height:400px),(max-width:370px){
+  #guideBack:not([hidden]){padding:2px 5px;font-size:12px}
+}

@@ -1,0 +1,52 @@
+<section id="desk" hidden aria-labelledby="deskTitle">
+  <div class="desk-row">
+    <strong id="deskTitle">棋譜・研究</strong>
+    <button id="deskList" aria-label="手順と形勢の見方">手順</button>
+    <button id="deskExit">戻る</button>
+  </div>
+  <div class="desk-row">
+    <select id="deskSource" aria-label="棋譜または問題"></select>
+    <button id="deskHome" aria-label="開始局面">最初</button>
+    <button id="deskEnd" aria-label="最後の局面">末尾</button>
+  </div>
+  <div class="desk-info">
+    <strong id="deskMove" aria-live="polite"></strong>
+    <span id="deskEval"></span>
+  </div>
+  <div id="deskChart" class="study-graph"></div>
+  <div id="deskControl" class="desk-row">
+    <button id="deskPrev" aria-label="前の手">‹</button>
+    <button id="deskAuto">再生</button>
+    <button id="deskNext" aria-label="次の手">›</button>
+    <button id="deskReset">本譜へ</button>
+    <button id="deskSave">保存</button>
+  </div>
+  <p id="deskCaption" role="status" tabindex="0"></p>
+  <div id="deskTools" class="desk-row">
+    <button id="deskHint">ヒント</button>
+    <button id="deskShow">解答</button>
+    <button id="deskAgain">最初から</button>
+    <button id="deskMore">次の問題</button>
+    <button id="deskTry">候補を試す</button>
+    <button id="deskPoints">目数を数える</button>
+    <button id="deskFile">棋譜出力</button>
+  </div>
+</section>
+<dialog id="coachSheet" aria-labelledby="coachTitle">
+  <div class="desk-row">
+    <h2 id="coachTitle">対局の記録</h2>
+    <button id="coachClose" autofocus>閉じる</button>
+  </div>
+  <p id="coachBody"></p>
+  <div id="coachMoves" tabindex="0"></div>
+  <div class="desk-row" id="coachActions">
+    <button id="coachUndo">待った</button>
+    <button id="coachHint">ヒント</button>
+    <button id="coachSave">保存</button>
+  </div>
+  <div class="desk-row">
+    <button id="coachStudy">この局面を研究</button>
+    <button id="coachCount">目数</button>
+  </div>
+  <p id="coachMessage" role="status"></p>
+</dialog>
