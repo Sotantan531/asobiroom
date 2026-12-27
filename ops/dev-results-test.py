@@ -245,6 +245,8 @@ def exercise(browser, bundle, width, assets, game):
             expect(summary).to_be_visible()
             expect(summary.locator('progress')).to_have_count(1)
             assert summary.evaluate('e=>e.scrollWidth<=e.clientWidth+1')
+            if target:=os.getenv('RECAP_IMAGES'):
+                page.screenshot(path=Path(target)/('recap-'+game+'-'+str(width)+'.png'))
             summary.get_by_role('button', name='閉じる').click()
             expect(summary).to_have_count(0)
         click('.asobi-share-result button[aria-haspopup=dialog]')

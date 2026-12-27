@@ -1,5 +1,5 @@
 """Test the same private home document and packed feature assets against a local isolated social DO."""
-import json,base64,gzip,sys,re
+import json,base64,gzip,sys,re,os
 from pathlib import Path
 from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
@@ -14,7 +14,7 @@ def serve(r):
     if u.netloc!=site:return r.abort()
     p=u.path
     if p.startswith('/dev/platform/social/'):return r.continue_()
-    if p=='/dev/home-library/':return r.fulfill(path=root/'home4.html')
+    if p=='/dev/home-library/':return r.fulfill(path=root/os.getenv('DEV_HOME','home4.html'))
     if p=='/dev/home-library/popularity':return r.fulfill(status=503,body='')
     if p.startswith('/dev/platform/features/'):
         key=p.removeprefix('/dev/platform/features')
