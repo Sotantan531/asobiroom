@@ -2255,3 +2255,41 @@ main > .fallback-links a { display:inline-flex; align-items:center; min-height:4
   .ap-slider .ap-dots button { width: clamp(16px, 5vw, 28px); }
   .ap-slider .ap-dots button[aria-current='true']::before { width: 14px; }
 }
+
+.ap-holiday:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 12px;
+  margin-bottom: 16px;
+  background: #152443;
+  color: white;
+  border-radius: 16px;
+}
+.ap-holiday h2 {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 18px;
+  color: #ffdf95;
+}
+.ap-holiday small { font-size: 12px; }
+.ap-holiday a {
+  display: grid;
+  align-items: center;
+  text-align: center;
+  font-size: clamp(12px, 3.3vw, 16px);
+  font-weight: 700;
+  line-height: 1.5;
+  border-radius: 10px;
+  background: #293b60;
+}
+.ap-holiday a:first-of-type { background: #a82b37; }
+.ap-holiday a:is(:hover, :active) { outline: 2px solid #ffdf95; }
+.ap-holiday .ap-picture { aspect-ratio: 16/9; height: auto; border-radius: 9px; }
+.ap-holiday img { display: block; width: 100%; height: auto; }
+.ap-holiday a span { padding: 7px 2px; }
+@media (min-width: 760px) {
+  .ap-holiday a { grid-template-columns: 46% 1fr; }
+}
