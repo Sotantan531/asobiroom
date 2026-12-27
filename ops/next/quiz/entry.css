@@ -1,0 +1,24 @@
+#studioDoor.studio-entry {
+  width:100%; display:flex; justify-content:space-between; align-items:center;
+  gap:8px; border-radius:12px; color:white; background:#163984;
+  border:1px solid #93adff; min-height:45px; padding:8px 13px;
+  box-shadow:0 3px 0 #0c2458; cursor:pointer; touch-action:manipulation;
+  line-height:1.25; font-family:system-ui,sans-serif;
+}
+#studioDoor::after {content:'›';color:#ffdf8e;font-size:20px}
+#studioDoor:hover { background:#214ca7 }
+#studioDoor strong { font-size:clamp(13px,2.6vmin,17px); letter-spacing:0 }
+#studioDoor small { margin-left:auto;font-size:12px;color:#dbe7ff }
+#menu #studioDoor { margin:13px 0 6px; background:#152950; border-color:#204771; box-shadow:0 3px 0 #060e24 }
+#menu #studioDoor strong { color:#ffedab }
+#dialog .setup #studioDoor { background:#182755; margin-top:7px; flex-wrap:wrap; justify-content:center;gap:3px 7px }
+#dialog .setup #studioDoor strong { color:#85f5ee }
+#dialog .setup #studioDoor small { font-weight:500;font-size:11px;margin:0 }
+@media(max-height:560px) {
+  #dialog .setup #studioDoor { margin-top:3px; min-height:36px; padding:4px }
+  #dialog .setup #studioDoor small { display:none }
+}
+@media(max-width:375px){
+  #menu #studioDoor small {font-size:10px}
+  #menu #studioDoor {padding-inline:6px;gap:3px}
+}

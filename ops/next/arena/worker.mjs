@@ -1,6 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import {rule,roll,month,validScore,validToken,digest} from './rules.mjs';
 import {Room,send,expiry,cleanMessage} from './room.mjs';
+import {verifyMonthly} from '../quiz/match.js';
 import {board} from './league.mjs';
 const origin='https://asobiroom-dev.aza106302.workers.dev';
 const security={'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow, noarchive','X-Content-Type-Options':'nosniff'};
@@ -39,6 +40,7 @@ export default {
     if(!r?.league || !['view','submit','withdraw'].includes(action) ||
        !validToken(token) || (action==='submit' && (last||!validScore(r,score))))return error(422);
     const now=Date.now(),{key:period,expires}=month(now,last===true);
+    if(r.quiz&&action==='submit'&&!verifyMonthly(game,period,entry.proof,score))return error(422);
     const id='league:'+game+'/'+mode+'/'+period;
     const hash=await digest(token+'|'+id);
     const result=await env.NEXT_SESSIONS.getByName(id).league({game,mode,hash,score,action,period,expires,now});

@@ -67,6 +67,7 @@ for(const [range,status,bytes] of [['bytes=0-1',206,'01'],['bytes=7-',206,'789']
 const guide=await featureOverlay({method:'GET'},'/guides/kyudo/index.html',new Response('<main></main>'));
 assert.match(await guide.text(),/study-wind/);
 for(const [slug,hashes] of Object.entries({
+  'choice-ten':['study-quiz'],'dobon-quiz':['study-last-mammals','study-last-primes','study-last-songs'],
   shogi:['study-mate'],reversi:['study-corner'],darts:['study-60','study-21','study-double'],bowling:['study-10','study-split'],
   'crystal-pop':['study-chain'],kyudo:['study-wind','study-far']
 })){

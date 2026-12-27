@@ -17,6 +17,10 @@ export async function featureOverlay(req,file,res) {
   const id=/^\/guides\/([a-z0-9-]+)\/(?:index\.html)?$/.exec(file)?.[1];
   // Text and targets are static, independent of query strings or accounts.
   const drills={
+    'choice-ten':['読み、意味、面積を比べる','このガイドに登場する3問を同じ順番で解きます。言葉の見た目につられたら、今比べているのが読み方か意味かを確かめてみましょう。',
+      ['quiz','この3問に挑戦']],
+    'dobon-quiz':['最後の2択を試す','9個正解したところから始まります。残った2枚のうち、お題に合う方を選びましょう。どの問題も時間制限はありません。',
+      ['last-mammals','哺乳類の2択'],['last-primes','素数の2択'],['last-songs','同名の曲の2択']],
     reversi:['角を渡さずに打つ','白番で、空きは7マス。ひっくり返せる枚数を比べる前に、相手が次に置ける角を確かめます。B7に置くとA8の角を、G7に置くとH8の角を許してしまいます。',
       ['corner','この終盤を解く']],
     shogi:['角で支える金','7一の玉を、持ち駒の金1枚で詰ませます。6三にいる角がどのマスに利いているかを確かめ、打った金を玉に取られない場所を探しましょう。',
@@ -35,7 +39,7 @@ export async function featureOverlay(req,file,res) {
   for(const k of ['Content-Length','Content-Encoding','ETag'])h.delete(k);
   h.set('X-Asobiroom-Next',revision);
   const [title,description,...choices]=drills[id];
-  const path=id==='kyudo'?'/dev/kyudo/':'/dev/refresh/'+id+'/';
+  const path=id==='kyudo'?'/dev/kyudo/':'/dev/refresh/'+id+'/'+(id==='choice-ten'?'play.html':'');
   const links='<section id="quick-practice"><h2>'+title+'</h2><p>'+description+'</p>'+
     '<div style="display:flex;flex-wrap:wrap;gap:10px;margin-block:14px">'+
     choices.map(([hash,caption])=>'<a class="button" href="'+path+'#study-'+hash+'">'+caption+'</a>').join('')+'</div></section>';

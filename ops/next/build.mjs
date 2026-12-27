@@ -11,6 +11,10 @@ import {nextAsset,featureOverlay,nextArena,integrate} from './gateway.mjs';
 import {seasonOverlay} from './kyudo/apply.mjs';
 
 const notes={
+  'sector-03':'最後の放送。中3階の放送室、足音と目線を追う先回り、録音の順番と証拠で4つの結末。',
+  'choice-ten':'全5,393問の校正・解説、ハイパードライブ、連続正解とフィーバー、苦手復習、8人通信。',
+  'dobon-quiz':'改訂246問、最後の選択肢の解説、立体ステージ、3回戦、最後の1人までの対決、通信協力。',
+  billiards:'球の反射と回転・カーブ・ジャンプ、トリックショット100面、配置エディター、月替わり5台戦・最大4人通信、縦動画。',
   chess:'立体の駒、戦術32問、上級CPU、候補比較、棋譜研究とPGN出力。',
   go:'呼吸点・石の連絡、9・13・19路、死石の検討、定石6教材、SGF出力。',
   gomoku:'自由・黒禁、三三・四四・長連、詰め24問、勝ち筋と棋譜研究。',
@@ -44,7 +48,7 @@ export async function build(original,ids) {
         files['next/kyudo/'+name]=file('kyudo/'+name);
       continue;
     }
-    const entry = [id+'/index.html',id+'.html','labs/'+id+'/index.html'].find(k=>Object.hasOwn(files,k));
+    const entry = id==='choice-ten'?'choice-ten/play.html':[id+'/index.html',id+'.html','labs/'+id+'/index.html'].find(k=>Object.hasOwn(files,k));
     if(!entry)throw Error('Select the game entry for '+id);
     if(tableIds.has(id)){
       if(!tablesReady){

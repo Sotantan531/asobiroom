@@ -2,6 +2,11 @@
 // scores, not cheaters. The regular XP and per-game score APIs stay separate.
 const individual = (max,players=4,opts={})=>({max,players,min:0,league:true,...opts});
 const rules = new Map([
+  ...['choice-ten','dobon-quiz'].flatMap(game=>[
+    [game+'/duel',individual(game==='choice-ten'?5000:8400,8,{league:false,quiz:true})],
+    [game+'/relay',individual(game==='choice-ten'?5000:8400,8,{league:false,quiz:true,relay:true,cooperative:true})],
+    [game+'/monthly',individual(game==='choice-ten'?4250:7650,0,{quiz:true,check:n=>n%10===0})]
+  ]),
   ['billiards/cue-cup', individual(5000)],
   ['crystal-pop/relay', individual(90000000,4,{cooperative:true,relay:true,league:false,crystal:true})],
   ['crystal-pop/duel', individual(90000000,4,{league:false,crystal:true})],

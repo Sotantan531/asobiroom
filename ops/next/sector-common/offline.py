@@ -22,7 +22,7 @@ const path=process.argv[2];
 const {apply}=await import('./ops/next/'+path+'/apply.mjs');
 apply(files);
 for(const [key,text] of Object.entries(files)){
-  if((key.startsWith('next/') || key.startsWith(path+'/')) && key.endsWith('.js')) new SourceTextModule(text);
+  if((key.startsWith('next/') || key.startsWith(path+'/') || key.startsWith('labs/'+path+'/')) && key.endsWith('.js')) new SourceTextModule(text);
 }
 process.stdout.write(JSON.stringify(Object.fromEntries(Object.entries(files)
   .filter(([key])=>!key.includes('/') || key.startsWith(path+'/') || key.startsWith('next/')
@@ -52,10 +52,13 @@ def context(browser,files,assets,width,height,touch=False):
         if url.hostname!='localhost' or r.request.method!='GET':
             errors.append((r.request.method,url.hostname,url.path))
             return r.abort()
-        if url.path.startswith('/dev/refresh/'):
-            file=url.path[len('/dev/refresh/'):]
+        if url.path.startswith(('/dev/refresh/','/dev/sector-03/')):
+            prefix='/dev/' if url.path.startswith('/dev/sector-03/') else '/dev/refresh/'
+            file=url.path[len(prefix):]
             if file.endswith('/'):
                 file+='index.html'
+            if file=='sector-03/icon-192.png':
+                file='icon-192.png'
             if file in files:
                 mime=mimetypes.guess_type(file)[0] or 'text/plain'
                 return r.fulfill(body=files[file],content_type=mime+'; charset=utf-8')

@@ -42,7 +42,7 @@ class Trial:
                 p=path.removeprefix('/dev/refresh/')
                 if p.endswith('/'):p+='index.html'
                 if p in self.files:
-                    if r.request.resource_type=='document' and path.endswith('/') and self.origin.startswith('http://127.0.0.1:') and p in ('bowling/index.html','darts/index.html','crystal-pop/index.html','billiards/index.html'):
+                    if r.request.resource_type=='document' and (path.endswith('/') or path.endswith('play.html')) and self.origin.startswith('http://127.0.0.1:') and p in ('bowling/index.html','darts/index.html','crystal-pop/index.html','billiards/index.html','choice-ten/play.html','dobon-quiz/index.html'):
                         return r.continue_()
                     mime=mimetypes.guess_type(p)[0] or 'text/plain'
                     content=self.files[p]

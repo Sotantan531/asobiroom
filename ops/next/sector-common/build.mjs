@@ -18,6 +18,9 @@ export function editChapter(files, chapter, source) {
       for (const name of ['archive.js','records.js',...names])
         include('next/sector-common/' + name, new URL(name, import.meta.url));
     },
+    reuse(chapter,...names) {
+      for (const name of names) include('next/' + chapter + '/' + name, new URL('../'+chapter+'/'+name, import.meta.url));
+    },
     replace(path, from, to) {
       const text = read(path);
       if (typeof text !== 'string' || !from || text.split(from).length !== 2) {

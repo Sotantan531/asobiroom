@@ -1,0 +1,50 @@
+<div id="frame">
+  <header>
+    <button id="return">‹ 戻る</button>
+    <strong id="title" tabindex="-1"></strong>
+    <span id="dock"></span>
+    <button id="guide" hidden>攻略に戻る</button>
+  </header>
+  <div id="field">
+    <div id="art">
+      <div id="stage" aria-hidden="true"><canvas></canvas></div>
+      <div id="marquee">
+        <small id="credit"></small><h1 id="brand"></h1>
+        <p id="slogan"></p>
+      </div>
+      <div id="streak" aria-hidden="true"></div>
+    </div>
+    <main>
+      <section id="select">
+        <div class="rail" role="group" aria-label="遊び方">
+          <button data-tab="solo">ひとり</button>
+          <button data-tab="multi">みんな</button>
+          <button data-tab="study">練習・復習</button>
+        </div>
+        <div id="options"></div>
+        <p class="muted" id="hint"></p>
+      </section>
+      <section id="play" hidden>
+        <div id="hud">
+          <span id="index"></span><span id="turn"></span>
+          <strong id="score"></strong><time id="clock"></time>
+        </div>
+        <div class="meter"><div></div></div>
+        <div id="problem" aria-live="polite" aria-atomic="true">
+          <p id="theme"></p><h2 id="ask"></h2><p id="pair"></p>
+        </div>
+        <div id="answers"></div>
+        <div id="caption">
+        <div id="answerText" role="status"></div>
+        <div id="stepper"><button id="next" hidden>次へ</button></div>
+        </div>
+      </section>
+      <section id="result" aria-label="今回の結果" hidden></section>
+    </main>
+  </div>
+  <dialog id="quit" aria-labelledby="askQuit">
+    <h2 id="askQuit">このプレイをやめますか？</h2>
+    <p>進行中の得点は残りません。</p>
+    <div class="row"><button id="end">やめる</button><button class="primary" id="resume">続ける</button></div>
+  </dialog>
+</div>
