@@ -250,7 +250,7 @@
     catalogHref: '/games.html',
     games,
     catalog: c,
-    grandPrix:'./grand-prix/',
+    grandPrix:['localhost','127.0.0.1'].includes(location.hostname) ? './grand-prix/' : null,
     genre: genreLabel,
     sorts: { ...c.SORTS, name: '名前順' },
     matches: (g, q) => c.matchesSearch({ ...g, genre: g.genre + ' ' + genreLabel(g) }, q),

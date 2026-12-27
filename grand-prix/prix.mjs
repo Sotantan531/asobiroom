@@ -208,9 +208,9 @@ function launch(id, name, seed, start, finish, show, options = {}) {
   $('stage').inert = true;
   $('running').textContent = name + ' ・ ' + events[id].title;
   const initial = state;
-  const attempt = prepare($('track'), id, seed, score => {
+  const attempt = prepare($('track'), id, seed, (score,moves) => {
     if (initial !== state || race !== attempt) return;
-    finish(score);
+    finish(score,moves);
     // Let the last shot or the actual prize remain visible briefly. The
     // confirmed score is already safe if the player reloads or skips.
     $('running').textContent = name + ' ・ ' + display(id,score);
@@ -357,7 +357,7 @@ document.addEventListener('visibilitychange',() => {
 
 
 
-function showDaily(message = '') {
+function showDaily(message = '',automatic) {
   closeRace();
   daily = true;
   document.querySelector('.top span').textContent = 'DAILY　/　SOLO';
@@ -417,23 +417,38 @@ function showDaily(message = '') {
     history.append(badge);
   }
   target.append(history);
-  let started, result = '', training;
-  const label = () => toggle.checked ? '練習スタート' : '記録に挑戦';
+  let started, result = '', training, board, submission;
+  const label = () => toggle.checked ? '練習スタート' : board?.label || '記録に挑戦';
+  if (records && document.querySelector('meta[name="asobi-daily"][content="v1"]')) {
+    const slot = node('section');
+    history.before(slot);
+    import('./daily-board.mjs').then(({mountBoard}) => {
+      if (!slot.isConnected) return;
+      const update = busy => {
+        if (busy) start.setAttribute('aria-disabled','true');
+        else start.removeAttribute('aria-disabled');
+        if (!start.disabled) start.textContent = busy ? '通信中…' : label();
+      };
+      board = mountBoard({slot,day,id,seed,practice:toggle,pocket,update,automatic,start});
+    }).catch(() => { slot.textContent = 'オンライン順位は利用できません。端末内で遊べます。'; });
+  }
   toggle.onchange = () => {
     dailyPreferences.training = toggle.checked;
     if (!start.disabled) start.textContent = label();
   };
-  launch(id,'デイリー大会',seed,start,score => {
+  launch(id,'デイリー大会',seed,start,(score,moves) => {
     result = (training ? '練習' : '大会結果') + ' ・ ' + display(id,score);
     if (!training) {
+      submission = board?.finish(score,moves);
       try {
         const updated = addDaily(restoreDaily(localStorage.getItem(dailyKey)), started, score);
         localStorage.setItem(dailyKey, JSON.stringify({version:1,records:updated}));
       } catch { result += '（保存できませんでした）'; }
     }
-  },() => showDaily(result),{
+  },() => showDaily(result,submission),{
     get label() { return label(); },
     before(attempt) {
+      if (board && !board.ready()) return false;
       started = Date.now();
       if (day !== challenge(started).day) {
         showDaily('日付が変わり、新しい大会になりました。');

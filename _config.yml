@@ -2,6 +2,18 @@
 # Keep the Worker sources, audit records and test programs in Git only.
 exclude:
   - ops
+  # The QR encoder is also imported by ordinary result cards. Only that
+  # module is eligible for Pages. The tournament runs behind DEV login.
+  - grand-prix/index.html
+  - grand-prix/race.html
+  - grand-prix/prix.css
+  - grand-prix/race.css
+  - grand-prix/daily*.mjs
+  - grand-prix/race.mjs
+  - grand-prix/rules.mjs
+  - grand-prix/room*.mjs
+  - grand-prix/prix.mjs
+  - grand-prix/share.mjs
   - scripts
   - dev
   - share-test

@@ -11,7 +11,8 @@ import subprocess
 import sys
 
 online='--rooms' in sys.argv
-rev,target=[a for a in sys.argv[1:] if a!='--rooms']
+daily='--daily' in sys.argv
+rev,target=[a for a in sys.argv[1:] if a not in ('--rooms','--daily')]
 assert re.fullmatch('[0-9a-f]{40}',rev) and not Path(target).resolve().is_relative_to(Path.cwd())
 def git(*args):
     return subprocess.check_output(['git',*args])
@@ -34,6 +35,8 @@ for name in sorted(paths):
         data=data.replace(b'<a href="../">',b'<a href="/dev/#builds">')
         if online and name=='grand-prix/index.html':
             data=data.replace(b'<head>',b'<head><meta name="asobi-room" content="v1">')
+        if daily and name=='grand-prix/index.html':
+            data=data.replace(b'<head>',b'<head><meta name="asobi-daily" content="v1">')
     elif name.endswith('.html'):
         # GP consumes only the inert DOM. Exclude advertising and service URLs.
         data=re.sub(rb'<script\b[^>]*>.*?</script>',b'',data,flags=re.S|re.I)
