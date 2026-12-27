@@ -1,4 +1,7 @@
 'use strict';
+// Only the dedicated lesson document can select the read-only practice rules.
+// Query parameters on the normal game can never change an eligible score.
+const checkoutDrill = document.body.dataset.drill === 'checkout' ? guidePractice : null;
 const gameClock = globalThis.AsobiRoom?.clock ?? globalThis;
 const $ = (id) => document.getElementById(id),
   nums = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5],
@@ -28,7 +31,7 @@ let mode = '501',
 let countedDartsMatch = false;
 let online = null;
 const is01 = () => !isNaN(Number(mode)),
-  cap = () =>
+  cap = () => checkoutDrill ? 1 :
     online?.active && is01()
       ? 15
       : mode === 'balloon'
@@ -158,7 +161,7 @@ function beginLeg() {
   cancelField();
   clearLights();
   stopAudio();
-  rankedThrows = [0, 0];
+  if (!checkoutDrill) rankedThrows = [0, 0];
   impacts = [];
   mode = currentMode();
   round = 1;
@@ -215,11 +218,11 @@ function slot(h, i) {
   return '<span class="slot ' + color + '">' + h.label + '</span>';
 }
 function render() {
-  checkout();
+  checkout(checkoutDrill?.suggest);
   cricketLights();
   const target = round === 8 ? 'ALL' : targets[round - 1] === 25 ? 'BULL' : targets[round - 1];
   const match = matchPlay();
-  const title = match
+  const title = checkoutDrill ? 'ダブルアウト' : match
     ? leg === 1 && mode === 'cr'
       ? 'CRICKET'
       : names[mode]
@@ -228,7 +231,7 @@ function render() {
       : names[mode];
   $('mode').textContent = title;
   $('mode').classList.toggle('long', title.length >= 12);
-  $('round').textContent = (match ? 'LEG ' + (leg + 1) + '  ·  ' : '') + 'R ' + round + ' / ' + cap();
+  $('round').textContent = checkoutDrill ? '練習 · 3投' : (match ? 'LEG ' + (leg + 1) + '  ·  ' : '') + 'R ' + round + ' / ' + cap();
   const current = online?.active ? (online.seat === player ? 'あなた' : '相手') : labelFor(player);
   $('turn').textContent =
     (over ? 'ゲーム終了' : current + 'の番') +
@@ -238,8 +241,8 @@ function render() {
   $('scores').innerHTML = scores
     .slice(0, solo() ? 1 : 2)
     .map((v, p) => {
-      const who = labelFor(p) + (p && rules.opponent === 'cpu' ? ' · ' + levels[effectiveLevel()][0] : '');
-      const code = match
+      const who = checkoutDrill ? '記録対象外' : labelFor(p) + (p && rules.opponent === 'cpu' ? ' · ' + levels[effectiveLevel()][0] : '');
+      const code = checkoutDrill ? '残り点数' : match
         ? legs[p] + ' LEG'
         : rules.opponent === 'local'
           ? p === first
@@ -356,6 +359,7 @@ function reviewPlot(shooter) {
 }
 function end(w) {
   if (over) return;
+  if (checkoutDrill) return checkoutDrill.finish();
   window.asobiPlayer?.record('darts', 'clear');
   over = true;
   busy = false;
@@ -467,9 +471,9 @@ function play(x, y) {
   if (over) return;
   if (!countedDartsMatch) {
     countedDartsMatch = true;
-    window.asobiActivity?.play('darts');
+    if (!checkoutDrill) window.asobiActivity?.play('darts');
   }
-  rankedThrows[player]++;
+  if (!checkoutDrill) rankedThrows[player]++;
   let h = hit(x, y),
     label = h.label,
     bust = false,
@@ -522,7 +526,7 @@ function play(x, y) {
     celebrate(award);
     label += ' · ' + award;
   }
-  if (turnDone && player === 0 && !bust && (is01() || mode === 'cu')) {
+  if (!checkoutDrill && turnDone && player === 0 && !bust && (is01() || mode === 'cu')) {
     window.asobiPlayer?.result?.('darts', {
       bull: darts.filter(d => d.n === 25).length,
       turn: darts.length === 3 ? earned : undefined,
@@ -564,6 +568,7 @@ $('modal').oncancel = (e) => {
   }
 };
 $('settings').onclick = () => {
+  if (checkoutDrill) return checkoutDrill.retry();
   if (online?.started) {
     online.open();
     return;
@@ -597,7 +602,7 @@ function helpPage(i) {
       ')">次へ</button></div><div class="buttons"><button onclick="closeModal()">ゲームに戻る</button></div>',
   );
 }
-$('help').onclick = () => helpPage(0);
+$('help').onclick = () => checkoutDrill ? checkoutDrill.help() : helpPage(0);
 $('logOpen').onclick = () =>
   show(
     '<h2>投球記録</h2>' +
@@ -769,13 +774,13 @@ function refreshPreferences() {
   } catch {}
   const dark = theme === 'dark' || (theme !== 'light' && matchMedia('(prefers-color-scheme:dark)').matches);
   document.documentElement.dataset.asobiTheme = dark ? 'dark' : 'light';
-  repaintFavorite();
+  if (!checkoutDrill) repaintFavorite();
 }
 function repaintFavorite() {
   $('favorite').textContent = savedGames.has('darts') ? '♥' : '♡';
   $('favorite').setAttribute('aria-pressed', String(savedGames.has('darts')));
 }
-$('favorite').onclick = () => {
+if (!checkoutDrill) $('favorite').onclick = () => {
   if (savedGames.has('darts')) savedGames.delete('darts');
   else savedGames.add('darts');
   try {
@@ -783,7 +788,7 @@ $('favorite').onclick = () => {
   } catch {}
   repaintFavorite();
 };
-$('sound').onclick = toggleMute;
+$('sound').onclick = () => toggleMute(!checkoutDrill);
 addEventListener('storage', refreshPreferences);
 matchMedia('(prefers-color-scheme:dark)').addEventListener?.('change', refreshPreferences);
 document.addEventListener('visibilitychange', () => (document.hidden ? pauseGame() : resumeGame()));
@@ -799,7 +804,7 @@ document.addEventListener('keydown', (e) => {
     if (gesture || charging || keyboard.shown) {
       cancelInput();
       hint();
-    } else $('settings').click();
+    } else $(checkoutDrill ? 'help' : 'settings').click();
   }
   if (document.activeElement !== rig() && ['ArrowUp', 'ArrowDown', 'ArrowRight', 'ArrowLeft'].includes(e.key)) {
     rig().focus({ preventScroll: true });
@@ -809,15 +814,16 @@ document.addEventListener('keydown', (e) => {
 refreshPreferences();
 setLevel();
 installThrow();
+if (checkoutDrill) checkoutDrill.configure();
 reset();
-if (window.AsobiOnline) {
+if (!checkoutDrill && window.AsobiOnline) {
   online = connect();
   $('netAnchor').append(online.bar);
   $('onlineButton').onclick = () => {
     unlockSound();
     online.open();
   };
-} else {
+} else if (!checkoutDrill) {
   $('onlineButton').disabled = true;
   $('onlineButton').textContent = '対戦サーバー未接続';
 }

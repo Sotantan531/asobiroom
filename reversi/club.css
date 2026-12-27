@@ -1064,3 +1064,11 @@ dialog::backdrop {
 #flat {
   filter: drop-shadow(0 8px 6px #02110eb0);
 }
+
+#hud.training .eyebrow { display:flex; }
+#hud.training a { color:inherit; text-decoration:underline; text-underline-offset:3px; padding:8px 2px; }
+@media (max-height:620px) {
+  #hud.training .eyebrow { font-size:11px; gap:4px; }
+  #hud.training .eyebrow i { display:none; }
+  #hud.training { gap:4px; padding:6px 8px; }
+}

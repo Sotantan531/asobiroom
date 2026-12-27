@@ -24,7 +24,7 @@ function question(opening, prompt, hint, options) {
   return { path, start, choices, prompt, hint };
 }
 
-const opening = 'D3 C3 C4 E3 D2 C2';
+import { firstLine as opening, secondLine } from '../../reversi/corners.js?v=lesson1';
 export const questions = [
   question(
     opening,
@@ -36,7 +36,7 @@ export const questions = [
     ],
   ),
   question(
-    opening + ' F5 C1',
+    secondLine,
     '黒F5でE5が黒に、白C1でD2が白になりました。今度はB2に置いても大丈夫？',
     'A1から右に見るとC1に白があります。右下の斜めの列は、白に届く前にどこで途切れますか？',
     [

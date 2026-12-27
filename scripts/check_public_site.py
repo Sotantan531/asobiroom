@@ -16,6 +16,10 @@ from urllib.parse import unquote, urljoin, urlsplit
 
 from generate_sitemap import ROOT, ORIGIN, EXCLUDED, canonical_url, render, sitemap_urls
 
+# Only these client-side modules are needed for public result images.
+# All other tournament assets belong to the authenticated DEV deployment.
+RESULT_MODULES = {"asobi-result.mjs", "grand-prix/qr.mjs"}
+
 # These anchors are registered after the home app starts.
 APP_ROUTES = {"arcadeProfile", "arcadeRankings", "favorites", "shelf", "arcadeFeed", "arcadeMissions",
               "arcadeAchievements", "arcadeCommunityPublish"}
@@ -69,6 +73,8 @@ def check(root, built):
     paths = [p for p in files.decode().split("\0") if p and not EXCLUDED.match(p)]
     pages = {}
     for name in paths:
+        if built and name.startswith("grand-prix/"):
+            continue
         file = root / name
         if not file.is_file():
             issues.append(f"Missing page: {name}")
@@ -160,6 +166,7 @@ def check(root, built):
     if not cards or len(cards) != len(set(item[0] for item in cards)):
         issues.append("Game registry empty or has duplicate IDs")
     practices = set()
+    clips = set()
     for game, play in cards:
         guide = "/choice-ten/" if game == "choice-ten" else f"/guides/{game}/"
         for source in (home, catalog):
@@ -171,6 +178,23 @@ def check(root, built):
         # practice module marks an interactive lesson in the public catalog.
         script = root / guide.lstrip("/") / "practice.js"
         lesson = pages.get(ORIGIN + guide)
+        if lesson:
+            videos = lesson.tags["video"]
+            path = f"/assets/home/previews/{game}.webm"
+            if len(videos) != 1 or urlsplit(videos[0].get("src") or "").path != path:
+                issues.append(f"{guide}: expected one gameplay clip for {game}")
+            else:
+                video = videos[0]
+                clips.add(path)
+                if (video.get("preload") != "none" or "autoplay" in video or "loop" in video
+                        or not {"controls", "muted", "playsinline"} <= video.keys()
+                        or not video.get("poster") or not video.get("aria-labelledby")
+                        or not video.get("aria-describedby") or not lesson.tags["figcaption"]):
+                    issues.append(f"{guide}: check manual video controls, poster and accessible caption")
+                for key in ("aria-labelledby", "aria-describedby"):
+                    for target_id in (video.get(key) or "").split():
+                        if target_id not in lesson.ids:
+                            issues.append(f"{guide}: missing {key} target {target_id}")
         if not lesson or not script.is_file():
             continue
         practices.add(guide + "#practice")
@@ -199,10 +223,17 @@ def check(root, built):
         for path in ("ops", "scripts", "dev", "AGENTS.md", "AGENTS.html", "gunman-worker.mjs"):
             if (root / path).exists():
                 issues.append(f"Internal file in Pages build: {path}")
+        for path in RESULT_MODULES:
+            if not (root / path).is_file():
+                issues.append(f"Missing public result image module: {path}")
+        for file in (root / "grand-prix").rglob("*"):
+            if file.is_file() and file.relative_to(root).as_posix() not in RESULT_MODULES:
+                issues.append(f"DEV tournament asset in Pages build: {file}")
         for ext in ("*.mjs", "*.cjs", "*.sql"):
-            if any(root.rglob(ext)):
-                issues.append(f"Internal file in Pages build: {ext}")
-    print(f"Checked {len(pages)} pages, {len(public)} sitemap URLs, {len(cards)} games, {len(practices)} practices, "
+            for file in root.rglob(ext):
+                if file.relative_to(root).as_posix() not in RESULT_MODULES:
+                    issues.append(f"Internal file in Pages build: {file}")
+    print(f"Checked {len(pages)} pages, {len(public)} sitemap URLs, {len(cards)} games, {len(practices)} practices, {len(clips)} video guides, "
           f"{len(targets)} distinct local targets and the home AdSense ID.")
     for issue in issues:
         print(issue, file=sys.stderr)

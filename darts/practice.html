@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <title>ダブルアウトの実戦練習｜FLIGHTLINE DARTS｜asobiroom</title>
+  <link rel="icon" href="/icon-192.png">
+  <link rel="help" href="/guides/darts/#practice" title="攻略ガイドに戻る">
+  <link rel="stylesheet" href="style.css?v=orbit1">
+  <link rel="stylesheet" href="layout.css?v=20261220">
+  <link rel="stylesheet" href="/asobi-brand.css?v=45282e8502f0">
+  <link rel="stylesheet" href="/asobi-stage.css?v=recover1">
+  <style>
+    nav a { color:#ffcc9e; font-weight:750; padding:9px 4px; font-size:clamp(11px,2.6vw,14px); white-space:nowrap }
+    #mode { font-style:normal; font-size:clamp(17px,2vw,25px) }
+    #content .drillLine { margin:.4rem 0; text-align:center; font-weight:800; color:var(--ice) }
+    #content .drillFoot { display:flex; justify-content:space-between; gap:12px; font-size:13px }
+    #content .drillFoot a { padding:10px 0 }
+    #content .review { margin-block:8px }
+    #content #summary b { color:var(--ink) }
+    @media (max-height:560px) and (min-aspect-ratio:11/10) and (max-width:920px) {
+      nav a span { display:none }
+    }
+    @media (max-width:365px) { header .brand.asobi-unified-brand .asobi-brand-tagline { display:none!important } }
+    @media (max-height:530px) and (min-aspect-ratio:11/10) {
+      #modal[data-kind='result'] #content>*:not(.review) { grid-column:2 }
+      #content .buttons { margin-top:4px }
+      #content p { margin-block:3px; font-size:12px }
+    }
+  </style>
+  <script data-check-entry src="/asobi-runtime.js?v=recover1" data-game="darts"></script>
+</head>
+<body data-drill="checkout">
+  <header>
+    <a class="brand" href="/" aria-label="asobiroom ホームへ戻る"><img src="/icon-192.png" alt="" width="32" height="32"><span>asobiroom</span></a>
+    <h1 class="wordmark">FLIGHTLINE <i>DARTS</i></h1>
+    <nav>
+      <a href="/guides/darts/#practice" aria-label="ガイドに戻る">ガイド<span>に戻る</span></a>
+      <button id="help">遊び方</button>
+      <button id="sound" aria-pressed="true">音 ON</button>
+    </nav>
+  </header>
+  <main>
+    <section class="arena" aria-label="投球エリア">
+      <div id="stage" tabindex="0" role="group" aria-label="ダーツボード" aria-describedby="instructions">
+        <div id="partyBackdrop" hidden aria-hidden="true"></div>
+        <canvas id="cabinet" aria-hidden="true"></canvas>
+        <div id="face">
+          <svg id="board" viewBox="-213 -213 426 426" aria-hidden="true"></svg>
+          <canvas id="sockets" aria-hidden="true"></canvas>
+          <svg id="texture" viewBox="-213 -213 426 426" aria-hidden="true"></svg>
+          <canvas id="shadows" aria-hidden="true"></canvas>
+        </div>
+        <canvas id="pins" aria-hidden="true"></canvas>
+        <canvas id="moving" aria-hidden="true"></canvas>
+        <div id="award" role="status"></div>
+        <div id="burst" aria-hidden="true"></div>
+        <div class="sr" id="instructions">狙う方向へスワイプかドラッグ。離す直前の速さと位置で飛び方が決まります。矢印キーで放す位置を調整し、スペースを押して離しても投球できます。</div>
+      </div>
+    </section>
+    <aside>
+      <section class="match">
+        <div class="heading"><h2 id="mode"></h2><span id="round"></span></div>
+        <div id="scores"></div>
+        <div id="marks" hidden></div>
+        <div id="partyHUD" hidden aria-live="polite"></div>
+        <div class="turnrow">
+          <strong id="turn"></strong><span id="ammo"></span>
+          <button id="logOpen">投球記録</button>
+        </div>
+        <div id="lane" aria-label="このターンの投球"></div>
+        <div class="guideRail">
+          <div id="out"></div>
+          <div id="flash" role="status"></div>
+        </div>
+      </section>
+      <div class="how">
+        <div class="speed"><span id="swipeHint" aria-live="polite"></span><span id="speedText" aria-hidden="true">20 g</span></div>
+        <div class="gauge" aria-hidden="true"><i id="power"></i></div>
+      </div>
+      <section id="recent"><h3>直近の投球</h3><div id="history"></div></section>
+      <div class="gamebuttons">
+        <button id="otherDrill">課題を変更</button>
+        <button class="primary" id="settings">やり直す</button>
+      </div>
+    </aside>
+  </main>
+  <dialog id="modal" aria-labelledby="modalTitle"><div id="content"></div></dialog>
+  <!-- Local checkout only. Never load identity, activity, pending rankings or multiplayer here. -->
+  <script data-asobi-required src="party.js?v=orbit1"></script>
+  <script data-asobi-required src="board.js?v=checkout1"></script>
+  <script data-asobi-required src="workshop.js?v=orbit1"></script>
+  <script data-asobi-required src="rival.js?v=20261220"></script>
+  <script data-asobi-required src="flight.js?v=orbit1"></script>
+  <script data-asobi-required src="modes.js?v=20261220"></script>
+  <script data-asobi-required src="arena.js?v=orbit1"></script>
+  <script data-asobi-required src="sound.js?v=checkout1"></script>
+  <script data-asobi-required src="practice.js?v=checkout1"></script>
+  <script data-asobi-required src="game.js?v=checkout1"></script>
+<script defer src="/asobi-brand.js?v=d18a04d970ac"></script>
+  <noscript>練習にはJavaScriptが必要です。<a href="/guides/darts/#practice">攻略ガイドに戻る</a></noscript>
+</body>
+</html>

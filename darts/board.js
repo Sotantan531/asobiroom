@@ -140,9 +140,9 @@ function hit(x, y) {
   const [key, , , m] = r === boardSize.doubleIn ? bands[2] : bands.find((b) => r < b[2]) || bands[3];
   return { n, m, v: n * m, label: ['', 'S', 'D', 'T'][m] + n, key: key + n };
 }
-function checkout() {
+function checkout(suggest = checkoutRoute) {
   document.querySelectorAll('.checkout').forEach((el) => el.classList.remove('checkout'));
-  const path = is01() && !over ? checkoutRoute(scores[player], 3 - darts.length) : [];
+  const path = is01() && !over ? suggest(scores[player], 3 - darts.length) : [];
   if (path.length) {
     const t = path[0],
       keys =

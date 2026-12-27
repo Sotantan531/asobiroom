@@ -8,10 +8,11 @@
   <link rel="canonical" href="https://asobiroom.net/guides/reversi/">
   <link rel="icon" href="/icon-192.png">
   <link rel="stylesheet" href="/info.css?v=20261222">
+  <link rel="stylesheet" href="/guides/clip.css?v=play1">
   <link rel="stylesheet" href="/official-links.css?v=channels1">
   <link rel="stylesheet" href="/guides/reversi/practice.css?v=practice1">
   <script defer src="/asobi-theme.js?v=20261117pocket"></script>
-  <script type="module" src="/guides/reversi/practice.js?v=practice1"></script>
+  <script type="module" src="/guides/reversi/practice.js?v=corner1"></script>
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="asobiroom">
   <meta property="og:title" content="3Dリバーシの遊び方｜最初の4手を図解・盤面で試す角の守り方｜asobiroom">
@@ -75,6 +76,16 @@
       <p>自分の石と今から置く石で、相手の石をすき間なく挟めるマスに置きます。縦、横、斜めの全方向が対象です。置ける場所がないときは自動でパス。両者とも置けなくなった時点で終了し、石の多い方が勝ち、同数なら引き分けです。</p>
       <p>「印 ON」なら置けるマスに金色の印が出ます。スマホでは印を押したままにすると、返せる枚数が分かります。そのまま離せば着手。やめたいときは指をマスの外までずらして離します。</p>
       <p>PCならマウスを合わせて確認し、クリックで着手。矢印キーで移動し、Enterかスペースキーでも置けます。印がオンならHキーで次の候補に移れます。</p>
+      <figure class="guide-clip">
+        <video width="480" height="270" controls muted playsinline preload="none"
+          src="/assets/home/previews/reversi.webm?v=play1" poster="/thumbs/reversi-tile.webp"
+          aria-labelledby="clip-title" aria-describedby="clip-type clip-note">動画の内容は下の文章で確認できます。</video>
+        <figcaption>
+          <small id="clip-type">プレイ動画 · 約4秒 · 音声なし</small>
+          <strong id="clip-title">黒D3で返る白石を探す</strong>
+          <span id="clip-note">黒がD3に置くと、同じ列のD5との間にある白いD4が黒に変わります。右の枚数は黒4、白1。次の手でも、置くマスから縦、横、斜めに自分の石があるか探しましょう。</span>
+        </figcaption>
+      </figure>
     </section>
 
     <section class="content-card" id="opening">
@@ -148,7 +159,9 @@
         </ol>
         <p>比べたのは、次の手で白が角を取れるかどうかです。「2人対戦」で黒B2、白A1と打ったら「待った」を2回押すと、白C2の直後に戻れます。ほかの候補も試してみましょう。</p>
       </details>
-      <a href="/reversi/" class="button">3Dリバーシで試す</a>
+      <p>3D盤で黒を打つと、取れる場合は白が次にA1を取ります。「待った」で黒の手をやり直せます。練習は成績に入りません。</p>
+      <a href="/reversi/?practice=corner-1" class="button">白C2のあとを練習</a>
+      <a href="/reversi/?practice=corner-2" class="button">白C1のあとを練習</a>
     </section>
 
     <section class="content-card" id="corners">

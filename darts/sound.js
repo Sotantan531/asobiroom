@@ -217,14 +217,14 @@ function startMusic() {
   loop.start();
   musicLoop = loop;
 }
-function toggleMute() {
+function toggleMute(persist = true) {
   quiet = kit.volume ? !quiet : false;
   if (!kit.volume) {
     kit.volume = 0.5;
-    storeKit();
+    if (persist) storeKit();
   }
   try {
-    localStorage.setItem('flightline-muted', quiet ? '1' : '0');
+    if (persist) localStorage.setItem('flightline-muted', quiet ? '1' : '0');
   } catch {}
   setLevel();
   unlockSound();

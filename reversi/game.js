@@ -3,6 +3,7 @@ import { initial, legal, flips, move, counts, levelLabel, choose } from './rules
 import { coord, sideName, sequence } from './motion.js?v=20261220';
 import { createViewer } from './viewer.js?v=20261220room';
 import { createSound } from './sound.js?v=20261220room';
+import { cornerPosition } from './corners.js?v=lesson1';
 import { online } from './online.js?v=20261220';
 
 const $ = (id) => document.getElementById(id);
@@ -11,6 +12,8 @@ const reduced = matchMedia('(prefers-reduced-motion:reduce)');
 const touch = matchMedia('(pointer:coarse)');
 const audio = createSound($('sound'));
 const host = $('scene');
+const training = cornerPosition(new URLSearchParams(location.search).get('practice'));
+const guide = '/guides/reversi/#practice';
 let board = initial(),
   turn = 1,
   player = 1,
@@ -58,7 +61,7 @@ function page(id) {
   if (replaying) stopReplay();
   for (const name of ['play', 'settings', 'netPanel', 'result']) $(name).hidden = id !== name;
   $('menu').hidden = id !== 'play';
-  $('menu').textContent = mode === 'online' ? '退出' : '設定';
+  $('menu').textContent = training ? 'ガイド' : mode === 'online' ? '退出' : '設定';
   $('resume').hidden = !running;
   host.tabIndex = id === 'play' ? 0 : -1;
   document.body.dataset.page = id;
@@ -113,6 +116,12 @@ function update() {
     : '黒が先手';
   $('matchText').textContent =
     mode === 'cpu' ? 'CPU 対戦  ·  Lv.' + level : mode === 'local' ? '2人対戦' : 'オンライン';
+  if (training) {
+    const back=document.createElement('a');
+    back.href=guide;
+    back.textContent='ガイドに戻る';
+    $('matchText').replaceChildren('角の練習・記録なし　',back);
+  }
   $('undo').disabled = mode === 'online' || !running || busy || !history.length;
   $('undo').hidden = mode === 'online';
   $('view').disabled = busy;
@@ -137,6 +146,10 @@ function update() {
         : mine + 'の番' + (hints ? '　' + options.length + 'か所に置けます' : '　石を挟みましょう'));
   if (pass && !busy && !networkStatus)
     latest = pass + '。' + (show ? mine : mode === 'cpu' ? 'CPU' : '相手') + 'の番です';
+  if (training && !busy && show) {
+    if (!history.length) latest = '黒の番。白に A1 を渡さない一手は？';
+    else if (history.length===2) latest = board[0]===-1 ? '白が A1 を確保。「待った」で再挑戦' : 'A1 を守れました。続けて黒の番です';
+  }
   $('status').textContent = latest;
   target = -1;
   pointer = null;
@@ -160,6 +173,10 @@ function think() {
   const valid = () => epoch === id && active() && !busy && mode === 'cpu' && turn !== player && !document.hidden;
   timer = playClock.setTimeout(() => {
     if (!valid()) return;
+    if (training && history.length===1 && valid() && flips(board,0,turn).length) {
+      place(0);
+      return;
+    }
     const sync = () => {
       if (!valid()) return;
       const m = choose(board, turn, level);
@@ -207,15 +224,16 @@ function clearGame() {
   viewer.view('title');
 }
 function start(modeChoice, side, cpuLevel = Number($('difficulty').value)) {
-  audio.unlock();
+  if (!training) audio.unlock();
   audio.stop();
-  audio.phrase('start');
+  if (!training) audio.phrase('start');
   cancelThink();
   history = [];
   last = null;
   biggest = 0;
   networkStatus = pass = '';
-  board = initial();
+  board = training ? training.board.slice() : initial();
+  if (training) last = training.last;
   player = side;
   level = cpuLevel;
   turn = 1;
@@ -225,7 +243,7 @@ function start(modeChoice, side, cpuLevel = Number($('difficulty').value)) {
   running = true;
   busy = false;
   try {
-    window.asobiActivity?.play('reversi');
+    if (!training) window.asobiActivity?.play('reversi');
   } catch {}
   page('play');
   viewer.reset(board);
@@ -258,7 +276,7 @@ function finish(winner, reason = '') {
   $('finalWhite').textContent = w;
   const local = mode === 'local',
     won = winner && (local || winner === player);
-  if (mode === 'cpu' && won) window.asobiPlayer?.result?.('reversi', {
+  if (!training && mode === 'cpu' && won) window.asobiPlayer?.result?.('reversi', {
     level, stones: player === 1 ? b : w, clear: 1,
   });
   $('winner').textContent = !winner
@@ -266,10 +284,10 @@ function finish(winner, reason = '') {
     : (local ? sideName(winner) : winner === player ? 'あなた' : mode === 'cpu' ? 'CPU' : '相手') + 'の勝利！';
   review = (reason && reason !== '対局終了' ? reason + '　' : '') + moveNo() + '手で終局';
   showReview();
-  window.asobiShare?.mount($('resultScore'), 'reversi', [
+  if (!training) window.asobiShare?.mount($('resultScore'), 'reversi', [
     $('winner').textContent, '黒 '+b+' 石　白 '+w+' 石', moveNo()+' 手で終局',
   ]);
-  $('retry').textContent = mode === 'online' ? '相手を探す' : 'もう一局';
+  $('retry').textContent = training ? '同じ局面でもう一度' : mode === 'online' ? '相手を探す' : 'もう一局';
   viewer.marks({ legal: [], target: -1, last: last?.i ?? -1 });
   afterMove = false;
   page('result');
@@ -563,6 +581,7 @@ document.addEventListener('keydown', keyboard);
 
 let afterMove = false;
 function openSettings() {
+  if (training) {location.assign(guide);return;}
   if (!running) return;
   if (mode === 'online') {
     if (!$('leave').open) {
@@ -617,6 +636,7 @@ $('retry').onclick = () => {
   start(mode, resolveSide(), level);
 };
 $('back').onclick = () => {
+  if (training) {location.assign(guide);return;}
   stopReplay();
   clearGame();
   page('settings');
@@ -730,6 +750,16 @@ addEventListener('pagehide', (e) => {
 preferences();
 refreshMode();
 $('start').disabled = false;
+if (training) {
+  $('hud').classList.add('training');
+  $('back').textContent='ガイドに戻る';
+  const link=document.querySelector('header .guide');
+  link.href=guide;
+  link.removeAttribute('target');
+  link.style.display='none';
+  $('menu').setAttribute('aria-label','ガイドに戻る');
+  start('cpu',1,6);
+}
 
 globalThis.AsobiRoom?.connect({
   active: () => running || replaying,
