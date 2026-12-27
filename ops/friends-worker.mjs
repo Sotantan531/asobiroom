@@ -15,7 +15,7 @@ const response=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Con
 const fail=(error,status=400)=>response({error},status);
 const signed='EXISTS (SELECT 1 FROM player_sessions WHERE player_id=? AND session_hash=?)';
 const names=/https?:|www\.|@|(?:\d[\s()-]?){9,}|死ね|しね|シネ|殺す|ころす|コロス|自殺しろ|killyourself|kys|fuck|nigg/iu;
-function visibleName(name) {
+export function visibleName(name) {
   const n=String(name||'').normalize('NFKC').trim();
   return n && n.length<=16 && !/[\p{Cc}\p{Cf}<>]/u.test(n) && !names.test(n.replace(/\s/g,''))?n:'非公開ユーザー';
 }
@@ -143,6 +143,13 @@ async function handle(db,d) {
   return snapshot(db,me,auth,now);
 }
 
+// Same validated handler for the private service binding and local D1 fixture.
+export async function friendsEndpoint(db,d){
+  if(!valid(d))return fail('input');
+  try{return await handle(db,d);}
+  catch(e){return e.status===401?fail('session',401):fail('unavailable',503);}
+}
+
 // Bounded, indexed maintenance. Invoke from the isolated instance only.
 // Expired items are never rendered, including before this job runs.
 export async function cleanupFriends(db,now=Date.now()){
@@ -179,9 +186,7 @@ export default {
         size+=value.byteLength;
       }
       d=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(data.subarray(0,size)));
-      if(!valid(d))return fail('input');
     }catch{return fail('input');}
-    try{return await handle(env.FRIENDS_DEV_DB,d);}
-    catch(e){return e.status===401?fail('session',401):fail('unavailable',503);}
+    return friendsEndpoint(env.FRIENDS_DEV_DB,d);
   }
 };
