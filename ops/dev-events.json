@@ -1,0 +1,102 @@
+[
+  [
+    "billiards/game.js",
+    "  if (!remote) {\n",
+    "  if (!remote) {\n    if (winner === 0 && selection.opponent === 'cpu')\n      window.asobiPlayer?.result?.('billiards', { cpu: 1, [rules.mode === '8' ? 'eight' : 'nine']: 1 });\n"
+  ],
+  [
+    "bowling/results.js",
+    "    window.asobiPlayer?.record('bowling', 'clear');\n",
+    "    if (!multi && !match.usedBumpers) window.asobiPlayer?.result?.('bowling', {\n      score: cards[0].total, strikes: match.stats[0].strikes, streak: match.stats[0].longest,\n    });\n    window.asobiPlayer?.record('bowling', 'clear');\n"
+  ],
+  [
+    "choice-ten/game.js",
+    "  const dialog=$('dialog');\n",
+    "  const dialog=$('dialog');\n  window.asobiPlayer?.result?.('choice-ten', {correct:n, left:ok?Math.floor(remainingMs/1000):0});\n"
+  ],
+  [
+    "crystal-pop/game.js",
+    "  draw(time());\n",
+    "  draw(time());\n  window.asobiPlayer?.result?.('crystal-pop', {combo:maxCombo, hard:+(game.won && game.mode==='hard')});\n"
+  ],
+  [
+    "darts/game.js",
+    "  remember(x, y, h, label, award);\n",
+    "  if (turnDone && player === 0 && !bust && (is01() || mode === 'cu')) {\n    window.asobiPlayer?.result?.('darts', {\n      bull: darts.filter(d => d.n === 25).length,\n      turn: darts.length === 3 ? earned : undefined,\n      out: is01() && win ? earned : undefined,\n    });\n  }\n  remember(x, y, h, label, award);\n"
+  ],
+  [
+    "dobon-quiz/game.js",
+    "  if (won) window.asobiPlayer?.record('dobon-quiz','clear');\n",
+    "  window.asobiPlayer?.result?.('dobon-quiz', {correct:count});\n  if (won) window.asobiPlayer?.record('dobon-quiz','clear');\n"
+  ],
+  [
+    "gravity-crash/game.js",
+    "  function recap(won) {\n",
+    "  function recap(won) {\n    if (started && !finished && won && mode === 'cpu')\n      window.asobiPlayer?.result?.('gravity-crash', { cpu: 1, removed: posts.filter(p => p.gone).length });\n"
+  ],
+  [
+    "gunman.js",
+    "  if (valid.length === 5) phrase(true);\n",
+    "  window.asobiPlayer?.result?.('gunman', {\n    valid: valid.length, speed: valid.length === 5 ? Math.max(0,600 - Math.round(avg)) : undefined,\n  });\n  if (valid.length === 5) phrase(true);\n"
+  ],
+  [
+    "gunman.js",
+    "      showResult('旅は、ここまで。', streak + ' 連勝', reason, 'もう一度挑む', () => start('survival'));\n",
+    "      showResult('旅は、ここまで。', streak + ' 連勝', reason, 'もう一度挑む', () => start('survival'));\n      window.asobiPlayer?.result?.('gunman', { survival: streak });\n"
+  ],
+  [
+    "gunman.js",
+    "    if (completed) window.asobiPlayer?.record('gunman', 'clear');\n",
+    "    window.asobiPlayer?.result?.('gunman', { cpu: level + 1 });\n    if (completed) window.asobiPlayer?.record('gunman', 'clear');\n"
+  ],
+  [
+    "hanger-toss/records.js",
+    "    if (attempt !== account) return report('プロフィールが切り替わったため端末のみに記録しました。');\n",
+    "    if (attempt !== account) return report('プロフィールが切り替わったため端末のみに記録しました。');\n    window.asobiPlayer?.result?.('hanger-toss', { stage: level, single: +(throws === 1) });\n"
+  ],
+  [
+    "kyudo-range/game.js",
+    "  window.asobiPlayer?.record?.('kyudo', 'clear');\n",
+    "  if (!cfg.coach && shots > 0) {\n    let run = 0, streak = 0;\n    for (const r of records) {\n      run = r.hit ? run + 1 : 0;\n      streak = Math.max(streak, run);\n    }\n    window.asobiPlayer?.result?.('kyudo', {\n      hits, streak, four: shots === 4 ? hits : 0, perfect: hits === shots ? hits : 0,\n      far: typeof pointRound === 'function' && pointRound() ? points : 0, rate: shots >= 4 ? Math.round(100 * hits / shots) : undefined,\n    });\n  }\n  window.asobiPlayer?.record?.('kyudo', 'clear');\n"
+  ],
+  [
+    "new-year-jump/jump.js",
+    "    const pb = result.ok && (data.best === null || result.ms < data.best);\n",
+    "    const pb = result.ok && (data.best === null || result.ms < data.best);\n    if (result.ok) window.asobiPlayer?.result?.('new-year-jump', { success: 1, precision: 1000 - result.ms });\n"
+  ],
+  [
+    "otoshidama-gacha/gacha.js",
+    "  save();\n",
+    "  save();\n  window.asobiPlayer?.result?.('otoshidama-gacha', { found: discovered() });\n"
+  ],
+  [
+    "reversi/game.js",
+    "    won = winner && (local || winner === player);\n",
+    "    won = winner && (local || winner === player);\n  if (mode === 'cpu' && won) window.asobiPlayer?.result?.('reversi', {\n    level, stones: player === 1 ? b : w, clear: 1,\n  });\n"
+  ],
+  [
+    "sector-01/game.js",
+    "      record = saveBest(g.level, g.clock);\n",
+    "      record = saveBest(g.level, g.clock);\n      window.asobiPlayer?.result?.(activityId, {\n        difficulty: { easy: 1, normal: 2, hard: 3 }[g.level], swift: +(g.clock <= 180),\n      });\n"
+  ],
+  [
+    "sector-02/game.js",
+    "      const result = record(s);\n",
+    "      const result = record(s);\n      if (s.success) window.asobiPlayer?.result?.('sector-02', {\n        difficulty: { easy: 1, normal: 2, hard: 3 }[s.level], clean: +(s.misses === 0),\n      });\n"
+  ],
+  [
+    "shogi/game.js",
+    "  playing = paused = busy = false;\n",
+    "  playing = paused = busy = false;\n  if (mode === 'cpu' && winner === near) window.asobiPlayer?.result?.('shogi', { level, clear: 1 });\n"
+  ],
+  [
+    "zero-dive/index.html",
+    "    else oceanBgm.stop();\n",
+    "    else oceanBgm.stop();\n    window.asobiPlayer?.result?.('zero-dive', {correct});\n"
+  ],
+  [
+    "homerun/game.js",
+    "  window.asobiPlayer?.record('homerun-impact', 'clear');",
+    "  window.asobiPlayer?.result?.('homerun-impact', {\n    hrs, distance: Math.floor(maxDistance), hard: runMode === 'hard' ? hrs : 0,\n  });\n  window.asobiPlayer?.record('homerun-impact', 'clear');"
+  ]
+]

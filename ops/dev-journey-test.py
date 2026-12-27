@@ -1,0 +1,68 @@
+"""Test the same private home document and packed feature assets against a local isolated social DO."""
+import json,base64,gzip,sys,re
+from pathlib import Path
+from urllib.parse import urlsplit
+from playwright.sync_api import sync_playwright
+
+root=Path(sys.argv[1])
+url='http://127.0.0.1:8798/dev/home-library/'
+pack=json.loads((root/sys.argv[2]).read_text().splitlines()[1][13:-1])
+def serve(r):
+    u=urlsplit(r.request.url)
+    if u.netloc!='127.0.0.1:8798':return r.abort()
+    p=u.path
+    if p.startswith('/dev/platform/social/'):return r.continue_()
+    if p=='/dev/home-library/':return r.fulfill(path=root/'home4.html')
+    if p=='/dev/home-library/popularity':return r.fulfill(status=503,body='')
+    if p.startswith('/dev/platform/features/'):
+        key=p.removeprefix('/dev/platform/features')
+        mime,data=pack[key]
+        return r.fulfill(content_type=mime,body=gzip.decompress(base64.b64decode(data)))
+    r.abort()
+with sync_playwright() as pw:
+    b=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
+    for w,h in [(390,844),(1440,900),(320,568),(375,667),(393,852),(430,932),(568,320),(667,375),(844,390),(852,393),(932,430),(1920,1080),(1366,768),(768,1024),(1024,768)]:
+        errors=[]
+        page=b.new_page(viewport=dict(width=w,height=h),has_touch=min(w,h)<768,service_workers='block')
+        page.on('pageerror',lambda e:errors.append(str(e)))
+        page.on('console',lambda msg:print('error',msg.text[:260]) if msg.type=='error' and 'Failed to load' not in msg.text else None)
+        page.on('response',lambda res:print('social',res.status,urlsplit(res.url).path) if '/social/' in res.url else None)
+        page.route('**/*',serve)
+        page.set_default_timeout(4500)
+        page.goto(url)
+        page.locator('[data-lib-tab=profile]').first.evaluate('e=>e.click()')
+        page.locator('#journeyEntry button').first.click()
+        page.locator('#devJourney[open]').wait_for()
+        page.wait_for_timeout(200)
+        assert page.evaluate("asobiPlayer.achievements().length")>=80
+        assert page.locator("#arcadeAchievements li").count()>0
+        def clickTab(i):
+            tab=page.locator('#devJourney nav button').nth(i)
+            if w in (390,1440,320):tab.click()
+            else:tab.evaluate('e=>e.click()')
+            wid=page.locator('#devJourney .scroll').evaluate('el=>el.scrollWidth-el.clientWidth')
+            assert wid<=1,(w,i,wid,page.locator('#devJourney .scroll').evaluate("""e=>Array.from(e.querySelectorAll('*')).filter(k=>k.getBoundingClientRect().right>e.getBoundingClientRect().right+2 && k.getBoundingClientRect().width>0).map(k=>k.outerHTML.slice(0,130)).slice(0,3)"""))
+        for i in range(6):clickTab(i)
+        clickTab(0)
+        if w in (390,1440,320):
+            page.screenshot(path=root/f'journey-{w}.png')
+            page.locator('.sync button').click()
+            page.locator('.sync button',has_text='再同期').wait_for(timeout=10000)
+            clickTab(4)
+            page.locator('#arcadeFriends').wait_for()
+            page.screenshot(path=root/f'friends-{w}.png')
+            clickTab(5)
+            page.locator('.social-board .sb-consent button').first.wait_for()
+            page.screenshot(path=root/f'board-integrated-{w}.png')
+            clickTab(2)
+            page.screenshot(path=root/f'achieve-{w}.png')
+            clickTab(0)
+            page.locator('.arcade-backup summary').click()
+            page.locator('#arcadeBackupCreate').click()
+            page.locator('#arcadeBackupKey').wait_for()
+            assert len(page.locator('#arcadeBackupKey').input_value())>10
+        page.keyboard.press('Escape')
+        assert not page.locator('#devJourney').is_visible()
+        assert not errors,errors
+        page.close()
+        print('PASS',w,h,flush=True)

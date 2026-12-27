@@ -1,0 +1,26 @@
+:host{display:flex;flex-direction:column;height:90vh;height:90dvh;max-height:960px;font:15px/1.55 system-ui,sans-serif;color:#eaf6ff;--as-text:#eefaff;--as-muted:#bed2e8;--as-line:#436078;--as-soft:#122d45;--as-chip-text:#82efd2;color-scheme:dark}
+[hidden],.arcade-hub [hidden]{display:none!important}
+header,.sync,.lessons a{display:flex;gap:10px;align-items:center;justify-content:space-between}
+header{padding:10px 16px 6px;font-size:1.08em}nav{display:grid;grid-template-columns:repeat(6,1fr);padding:6px 12px 10px;gap:5px}
+button{border:1px solid #476078;background:#1b354d;color:inherit;border-radius:10px;cursor:pointer;font:700 13px system-ui;min-height:44px;padding:6px}
+header button,.sync button{padding-inline:14px}
+button:disabled{cursor:default;opacity:.68}
+nav button[aria-pressed=true],.sync button{background:#92f0d6;color:#103b38}
+.scroll{overflow:auto;overscroll-behavior:contain;padding:0 12px 20px}
+.sync{background:#183149;color:#c8dcef;padding:12px;border-radius:12px;flex-wrap:wrap;font-size:13px;margin-bottom:8px}
+.sync span{flex:1 1 290px}
+.arcade-hub{margin:0;padding:0;border:none;box-shadow:none;background:none}
+.arcade-hub .arcade-grid{display:block}
+.arcade-hub .arcade-card{min-width:0;padding:clamp(10px,3vw,22px);box-shadow:none}
+.arcade-hub .arcade-achievements,.arcade-hub #arcadeGameHistory{max-height:none}
+.arcade-hub .lessons a{border-top:1px solid #40536a;padding:14px 0;color:#eaf6ff;text-decoration:none;font-weight:650}
+.lessons small{color:#90efd8;flex-shrink:0}
+.arcade-hub .arcade-badge-copy,.arcade-hub .arcade-identity-meta{min-width:0;overflow-wrap:anywhere}
+@media(max-width:690px){nav{grid-template-columns:repeat(3,1fr);padding:4px 6px 8px}nav button{font-size:12px;padding:3px}.scroll{padding-inline:6px}.arcade-hub .arcade-card-top{flex-wrap:wrap}.arcade-hub .arcade-card{font-size:13px}}
+@media(max-height:500px){header{padding-block:2px}nav{grid-template-columns:repeat(6,1fr);padding-block:0 4px}nav button{font-size:11px}}
+:host{--as-surface:#18334a;--as-red:#92f0d6}
+.arcade-hub .arcade-frames,.arcade-hub .arcade-avatars{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:8px}
+.arcade-hub #arcadeProfile .arcade-avatar-option,.arcade-hub #arcadeProfile .arcade-frame-option{width:100%;height:auto;min-height:76px;display:grid;place-items:center;align-content:center;gap:6px}
+.arcade-hub #arcadeProfile button small{font-size:10px;white-space:normal;overflow-wrap:anywhere}
+.arcade-hub .arcade-avatar-option[aria-pressed=true]{outline:2px solid #92f0d6}
+#arcadeFriends .journey-actions{flex-wrap:wrap}

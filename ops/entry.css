@@ -1,0 +1,6 @@
+#journeyEntry{display:flex;gap:7px;flex-wrap:wrap;margin:16px 0}
+#journeyEntry button{font:700 .83rem/1.4 system-ui;padding:9px 12px;min-height:44px;background:transparent;color:inherit;border:1px solid #76928b;border-radius:10px;cursor:pointer}
+#journeyEntry button:first-child,#journeyEntry button:hover{color:#fff;background:#09695c;border-color:#09695c}
+#devJourney{padding:0;background:#0e1e34;color:#e5f3ff;border:1px solid #506881;border-radius:18px;width:min(850px,96vw);max-width:none;max-height:98dvh;overflow:hidden;margin:auto}
+#devJourney::backdrop{background:rgb(5 15 29/.74)}
+body:has(#devJourney[open]){overflow:hidden}
