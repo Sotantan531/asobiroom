@@ -11,11 +11,11 @@ function field(container,label,limit,secret=false){
   Object.assign(input,{inputMode:'numeric',type:secret?'password':'text',maxLength:limit,autocomplete:'off'});
   return input;
 }
-function beacon(open,top,mount) {
+function beacon(open,top,mount,title) {
   const host=el('div',null,document.body);
   host.setAttribute('data-next-room','');
   const root=host.attachShadow({mode:'open'});
-  const b=button(root,'対戦室',open);
+  const b=button(root,title,open);
   b.style.cssText='position:fixed;z-index:16000;top:'+top+';left:50%;transform:translateX(-50%);display:block;max-width:80vw;white-space:nowrap;font:600 12px/1.3 system-ui;border:1px solid #fff8;padding:6px 12px;border-radius:20px;background:#103544ed;color:white;cursor:pointer;touch-action:manipulation';
   const base=b.style.cssText;
   // An open game dialog makes the body inert. Mount in the native top layer
@@ -49,6 +49,8 @@ export function open(options,api) {
   if(current?.game===api.game && current?.mode===options.mode){current.show();return;}
   current?.leave();
   const {game}=api,{mode,label,maxPlayers=2}=options;
+  const coop=options.cooperative;
+  const title=coop?'協力室':'対戦室';
   const key='asobiroom:next:seat:v1:'+game+':'+mode;
   const saved=()=>{
     try {
@@ -63,7 +65,7 @@ export function open(options,api) {
   const lifetime=new AbortController();
   const show=()=>{
     if(!page?.dlg.open){
-      page=panel(label||'対戦室','ASOBIROOM　／　非公開ルーム');
+      page=panel(label||title,'ASOBIROOM　／　非公開ルーム');
       page.dlg.addEventListener('close',()=>{
         if(!state&&!connected)leave();
       },{once:true});
@@ -83,11 +85,12 @@ export function open(options,api) {
     if(time)toast=setTimeout(badge,time);
   }
   const badge=()=>signal(!connected?'再接続中…':state?.status==='results'?'結果を見る':state?.status==='play'?
-    (state.players.find(p=>p.index===state.index)?.score!=null?'対戦相手を待っています':'対戦室 '+state.code):'対戦室 '+state?.code);
+    (state.players.find(p=>p.index===state.index)?.score!=null?(coop?'仲間を待っています':'対戦相手を待っています'):title+' '+state.code):title+' '+state?.code);
   function intro(){
     const {body,log}=page;
     body.replaceChildren();
-    el('p','同じ種目と条件で対戦します。端末ごとに1人、途中で離れても同じタブで復帰できます。',body);
+    const purpose=!coop?'同じ種目と条件で対戦します。':mode==='monitor'?'一人は現場、もう一人は監視盤を担当し、力を合わせて脱出を目指します。':'同じチームで協力して目標の達成を目指します。';
+    el('p',purpose+'端末ごとに1人、途中で離れても同じタブで復帰できます。',body);
     const code=field(body,'参加する部屋番号',6);
     code.value=inviteCode||back?.code||'';
     const pin=field(body,'暗証番号（任意・数字4〜8桁）',8,true);
@@ -103,12 +106,16 @@ export function open(options,api) {
     el('small','番号と暗証番号を知る人だけが参加できます。暗証番号はリンクには含みません。',body);
     const row=el('div',null,body,'row');
     button(row,'新しい部屋を作る（'+(options.teams?'4人':'最大'+maxPlayers+'人')+'）',()=>access('new'));
-    el('small','プロフィールや名前は送信しません。対戦記録は30分間の操作がないと消えます。',body);
+    el('small','プロフィールや名前は送信しません。部屋の記録は30分間の操作がないと消えます。',body);
+    if(options.random)import('./match.js').then(({queue})=>{
+      if(done||!row.isConnected)return;
+      queue({api,page,mode,options,join:(target,token)=>{sid=token;dial(target);},abort:leave,cancel:intro});
+    }).catch(()=>{if(row.isConnected)log.textContent='ランダム対戦に接続できません。';});
   }
   function confirmExit(){
     const {body}=page;
     body.replaceChildren();
-    el('p','この対戦から退出しますか？',body);
+    el('p','この部屋から退出しますか？',body);
     const cmds=el('div',null,body,'row');
     button(cmds,'戻る',draw);
     button(cmds,'退出する',leave);
@@ -124,7 +131,7 @@ export function open(options,api) {
     body.replaceChildren();
     log.textContent=connected?'':'再接続中…';
     el('small','部屋番号　'+code+'　・　'+players.length+' / '+limit+'人',body);
-    el('strong',hall?'準備を確認':podium?'対戦結果':'対戦中',body,'score');
+    el('strong',hall?'準備を確認':podium?(coop?'協力結果':'対戦結果'):(coop?'協力中':'対戦中'),body,'score');
     const list=el('ol',null,body);
     for(const p of players) {
       const rank=ranks?.find(e=>e.index===p.index);
@@ -133,7 +140,7 @@ export function open(options,api) {
       el('b',indexName(index,p.index),info);
       const flags=[p.index===host?'ホスト':'',options.teams?(p.index%2?'B組':'A組'):'',!p.online?'切断中':''].filter(Boolean);
       if(flags.length)el('small',flags.join('・'),info);
-      el('span',p.out?'退出':hall?(p.ready?'準備完了':'待機中'):p.score==null?'プレイ中':
+      el('span',p.out?'退出':hall?(p.ready?'準備完了':'待機中'):p.score==null?'プレイ中':coop&&mode==='monitor'&&p.score===0?'未達':
         (rank&&!options.cooperative&&!options.teams?rank.rank+'位　':'')+p.score.toLocaleString('ja')+(options.unit||''),li);
       if(mine&&p!==who&&!podium){
         if(p.online)button(li,'任せる',()=>send('host',{index:p.index})).title='ホストを交代';
@@ -164,7 +171,7 @@ export function open(options,api) {
         canvas.setAttribute('aria-label','対戦室への招待QR');
       }
     }else if(podium&&mine){
-      button(cmds,'同じメンバーで再戦',()=>send('again'),'primary');
+      button(cmds,coop?'同じメンバーで再挑戦':'同じメンバーで再戦',()=>send('again'),'primary');
     }else if(!podium)button(cmds,'ゲームに戻る',()=>page.dlg.close(),'primary');
     if(!connected)button(cmds,'再接続',()=>dial(route));
     const messages=el('div',null,body,'row');
@@ -206,7 +213,7 @@ export function open(options,api) {
     connected=true;attempt=0;
     route=msg.code;
     try{sessionStorage.setItem(key,JSON.stringify({code:route,token:sid,at:Date.now()}));}catch{}
-    if(!buttonBar)buttonBar=beacon(show,options.top||'max(4px, env(safe-area-inset-top))',options.mount);
+    if(!buttonBar)buttonBar=beacon(show,options.top||'max(4px, env(safe-area-inset-top))',options.mount,title);
     badge();
     const me=state.players.find(p=>p.index===state.index);
     if(me?.score!=null)pending=null;
@@ -214,7 +221,7 @@ export function open(options,api) {
       if(live!==msg.turn){
         live=msg.turn;seq=msg.seq;pending=null;seen=new Map();pendingMoves=[];
         page.dlg.close();
-        options.onStart?.({index:msg.index,count:msg.players.length,seed:msg.seed,turn:live,resumed:!!msg.resumed||msg.seq>0||me?.score!=null});
+        options.onStart?.({index:msg.index,count:msg.players.length,seed:msg.seed,turn:live,backlog:msg.backlog||0,resumed:!!msg.resumed||msg.seq>0||me?.score!=null});
       }else if(reconnect){
         if(pending)send('post',pending);
         for(const move of pendingMoves)if(move.seq>msg.seq)send('move',move);

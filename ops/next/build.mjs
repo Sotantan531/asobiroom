@@ -8,9 +8,11 @@ import {localModules,offlineFirst} from './dependencies.mjs';
 import {roomQR} from './core/qr.mjs';
 import {pack,sha} from './assets.mjs';
 import {nextAsset,featureOverlay,nextArena,nextTable,integrate} from './gateway.mjs';
+import {optionals} from './sport/preview.mjs';
 import {seasonOverlay} from './kyudo/apply.mjs';
 
 const notes={
+  gunman:'夕映え急行の6駅と列車の立体射的、再生・早撃ち稽古、2本先取の通信対戦と月間リーグ。',
   'homerun-impact':'球場別の月間飛距離、オンライン2人で投打を交代する3打席勝負。',
   'sector-04':'逆送試験、暗闇で音と視線をたどる追手、3種類の制御盤と3つの結末、5段階画質、行動リプレイ。',
   'hanger-toss':'旅する洗濯ツアー27面、服やハンガー同士の衝突と揺れ、風・重力・動くラックの配置作成、3面戦・4人通信・追尾リプレイ。',
@@ -50,7 +52,7 @@ export const inject=(s,id)=>{
 export async function build(original,ids) {
   const files={...original};
   let tablesReady=false;
-  for(const name of ['start.js','sheet.css','sheet.js','film.js','room.js','league.js','vault.js'])files['next/core/'+name]=file('core/'+name);
+  for(const name of ['start.js','sheet.css','sheet.js','film.js','room.js','league.js','vault.js','mesh.js','match.js'])files['next/core/'+name]=file('core/'+name);
   files['next/core/qr.js']=roomQR();
   for(const id of ids){
     if(!Object.hasOwn(notes,id))throw Error('Document DEV QA revision '+id);
@@ -77,6 +79,7 @@ export async function build(original,ids) {
     const club=await import('./table-room/apply.mjs');
     club.apply(files);
   }
+  if(ids.includes('bowling')&&ids.includes('homerun-impact'))optionals(files,original);
   if(process.env.NEXT_VENDOR){
     Object.assign(files,localModules(process.env.NEXT_VENDOR));
     offlineFirst(files,ids);
@@ -111,7 +114,10 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).hr
   const [input,out,rev,ids,lastIds='',previous]=process.argv.slice(2);
   const list=s=>s.split(',').filter(Boolean);
   const original=JSON.parse(readFileSync(input,'utf8'));
-  const before=previous?JSON.parse(readFileSync(previous,'utf8')):original;
+  // The source map can grow as unchanged, hash-verified game dependencies
+  // become available for the first time. Existing delivered versions always
+  // take precedence over the original input when calculating a patch.
+  const before=previous?{...original,...JSON.parse(readFileSync(previous,'utf8'))}:original;
   const files=await build(original,list(ids));
   const changed=list(ids).filter(id=>!list(lastIds).includes(id));
   const {patch,bundle}=payload(files,before,changed,rev,new Date().toISOString());

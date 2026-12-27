@@ -1,3 +1,4 @@
+import {verify as checkDuel,streamFor,relay as relayDuel} from '../gunman/duel.js';
 import {checkQuiz} from '../quiz/match.js';
 import {checkCrystal} from './crystal.mjs';
 import {roll,rule,standings,validMove,validScore} from './rules.mjs';
@@ -39,6 +40,7 @@ export class Room {
     const {game,mode,code,players,limit,host,status,turn,seed,ranks}=this.state;
     const you=players.find(p=>p.index===index);
     return {type:'state',game,mode,code,index,limit,host,status,turn,seed,ranks,seq:you?.seq||0,
+      backlog:status==='play'&&rule(game,mode)?.gun?streamFor(this.state.log,index).length:0,
       resumed:you?.resumedTurn===turn&&status==='play',
       players:players.map(p=>({...copyPlayer(p),online:this.has(p.index)}))};
   }
@@ -85,7 +87,8 @@ export class Room {
     this.save(next,now);
     this.notify();
     if(next.status==='play') {
-      for(const message of next.log)send(ws,message);
+      const visible=r.gun?streamFor(next.log,who.index):next.log;
+      for(const message of visible)send(ws,message);
       for(const message of this.signals.values())send(ws,message);
     }
   }
@@ -137,13 +140,15 @@ export class Room {
         } else {
           if(msg.seq<=player.seq){send(ws,{type:'ack',seq:msg.seq,turn:next.turn});return;}
           ensure(msg.seq===player.seq+1,'再接続して操作を確認してください。');
+          if(r.gun)ensure(checkDuel(next,sender,msg,now),'合図と手順を確認してください。');
           if(r.quiz)ensure(checkQuiz(next,sender,msg),'回答と手番を確認してください。');
           if(r.crystal)ensure(await checkCrystal(next,sender,msg)&&this.state===current,'この手は指せません。盤面と手番を確認してください。');
           next.log=[...next.log,packet].slice(-80);
           player.seq=msg.seq;
           this.save(next,now);
         }
-        for(const client of this.sockets())send(client,packet);
+        if(r.gun)relayDuel(this,packet,send);
+        else for(const client of this.sockets())send(client,packet);
         return;
       }
       case 'post':
@@ -152,6 +157,7 @@ export class Room {
           return;
         }
         ensure(live && player.score===null && validScore(r,msg.score),'この記録は登録できません。');
+        if(r.gun)ensure(checkDuel(next,sender,msg,now),'勝敗と得点が一致しません。');
         if(r.quiz)ensure(checkQuiz(next,sender,msg),'回答と得点が一致しません。');
         if(r.crystal)ensure(await checkCrystal(next,sender,msg)&&this.state===current,'盤面と記録が一致しません。');
         player.score=msg.score;

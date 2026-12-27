@@ -143,6 +143,9 @@ def verify(suite,browser,slug,out,size,complete,cpu=False):
         snap('result')
         tap('#clubReview')
         expect(p.locator('#deskCaption')).not_to_contain_text('比較しています')
+        if slug in ('checkers','diamond-game'):
+            expect(p.locator('#deskMove')).to_contain_text(str(len(line))+'操作目')
+            expect(p.locator('#deskChart input')).to_have_attribute('aria-label','棋譜の操作数を選ぶ')
         snap('review')
         tap('#deskHome')
         assert data(p)==DATA[slug]['home']

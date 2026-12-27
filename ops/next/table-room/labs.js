@@ -1,6 +1,7 @@
 import {mount} from './mount.js';
 import {describeOptions,history} from '../table-labs/record.js';
 import {equal} from '../table-labs/position.js';
+import {actionUnit} from '../table-core/records.js';
 
 const $=id=>document.getElementById(id);
 const reasons={resign:'投了',left:'退室',offline:'切断',draw:'合意',limit:'手数上限',abandoned:'無効局'};
@@ -51,7 +52,7 @@ export function install({spec,state,journal,reset,hud,update,status,end,audio}){
       state.over=false;
       end(summary,{...recap?.options,table:true,archive:save,winner:m.win});
       $('resultTag').textContent=!c.seat?'観戦終了':!m.win?'引き分け':m.win===c.seat?'勝利':'敗北';
-      $('recap').textContent=[spec.name,m.rated?'レート対戦':'対局室',m.index+'手',recap?.options?.note].filter(Boolean).join('　·　');
+      $('recap').textContent=[spec.name,m.rated?'レート対戦':'対局室',m.index+actionUnit(spec.slug),recap?.options?.note].filter(Boolean).join('　·　');
       if(save&&m.reason==='finish'&&m.index){
         const won=m.win===c.seat;
         window.AsobiNext?.finish({mode:'online',label:'対局室',won,score:won?1:0,unit:'勝',highlight:won});

@@ -2,6 +2,7 @@ import {panel,button,el,invite as shareInvite} from '../core/sheet.js';
 import {names,player,phrase,entry,ruleNote,rankDetails,variant,className} from './common.js';
 import {recall} from './keys.js';
 import {stone} from './icons.js';
+import {actionUnit} from '../table-core/records.js';
 
 const labels={
   home:'対局室',create:'部屋を作る',join:'部屋に入る',resume:'席に戻る',
@@ -252,7 +253,7 @@ export function lobby({game,context,wire,send,invite}){
       const result=el('div',null,body,'room-result');
       const outcome=active?player(m.seats[m.turn-1])+' の手番':
         (m.win?player(m.seats[m.win-1])+' の勝ち':m.reason==='limit'||m.reason==='abandoned'?'無効局':'引き分け');
-      el('small','第'+m.round+'局　'+m.index+'手・'+(m.rated?'レート対戦':'フリー対戦'),result);
+      el('small','第'+m.round+'局　'+m.index+actionUnit(r.game)+'・'+(m.rated?'レート対戦':'フリー対戦'),result);
       el('strong',outcome,result);
       if(!active){
         el('small',outcomes[m.reason]||'終局',result);

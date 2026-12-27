@@ -1,5 +1,6 @@
 import CrystalGame from '../../../crystal-pop/engine.js';
 import {expedition,stage} from '../crystal-pop/expedition.js';
+import {cadence} from '../gunman/duel.js';
 import {createLocal} from './local.mjs';
 import {rule,standings,validScore,month} from './rules.mjs';
 import assert from 'node:assert/strict';
@@ -65,6 +66,22 @@ try{
   assert.equal((await get(a,null,'withdraw')).total,2);
   assert.equal((await get(a,null,'view')).mine,undefined);
   console.log('league: month boundaries, rules, privacy, best, ties, target, withdraw PASS');
+  {
+    const legacy={game:'bowling',mode:'standard',proof:[...Array.from({length:9},()=>[10]),[10,10,10]]};
+    assert.equal((await post(a,299,'submit',legacy)).status,422);
+    assert((await get(a,300,'submit',legacy)).improved);
+    assert.equal((await post(a,300,'submit',{...legacy,proof:[[11],...legacy.proof.slice(1)]})).status,422);
+    const deck=[0,0,0,0,0,1,1,1,2,3];
+    const proof=deck.map(x=>[x,130,4]);
+    const score=deck.reduce((s,n,i)=>s+(630+(i+1)*30)*(n+1),0);
+    for(const mode of ['normal','hard']){
+      const hr={game:'homerun-impact',mode,proof};
+      assert.equal((await post(a,score+1,'submit',hr)).status,422);
+      assert.equal((await post(a,score,'submit',{...hr,proof:proof.slice(1)})).status,422);
+      assert((await get(a,score,'submit',hr)).improved);
+    }
+    console.log('legacy ranked bowling and 2 fixed batting rules reject wrong scores and deck PASS');
+  }
   const x=await member(a,'new','0527');
   const start=await x.read(m=>m.type==='state');
   const {code}=start;
@@ -139,6 +156,90 @@ try{
     assert(done.ranks.every(p=>p.rank===1&&p.score===g.score));
     A.send('close');
     console.log('crystal-pop',mode,'recomputed',g.actions.length,'moves, rejected invalid scores, tie PASS');
+  }
+  {
+    const alt='https://asobiroom-test.aza106302.workers.dev';
+    const gateway='https://next-arena.invalid/dev/platform/next/';
+    const headers={Origin:alt,Upgrade:'websocket'};
+    assert.equal((await mf.dispatchFetch(gateway+'rooms/pair',{headers})).status,403);
+    assert.equal((await mf.dispatchFetch(gateway+'league',{method:'POST',headers:{Origin:alt}})).status,403);
+    for(const game of ['gunman','sector-01','sector-11']){
+      const {webSocket:ws}=await mf.dispatchFetch(gateway+'rooms/new',{headers});
+      const ack=new Promise((resolve,reject)=>{
+        const timer=setTimeout(()=>reject(Error('Service gate timeout')),3000);
+        ws.addEventListener('message',e=>{clearTimeout(timer);resolve(JSON.parse(e.data).game);});
+        ws.addEventListener('close',()=>{clearTimeout(timer);resolve('rejected');});
+        ws.accept();
+      });
+      ws.send(JSON.stringify({type:'enter',token:a,pin:'',game,mode:game==='gunman'?'quickdraw':'monitor',limit:2}));
+      assert.equal(await ack,game==='sector-11'?game:'rejected');
+      ws.close();
+    }
+    console.log('separate Sector 11 origin and room gate PASS');
+  }
+  {
+    const g={game:'gunman',mode:'quickdraw'};
+    const pair=async()=>{
+      const resp=await mf.dispatchFetch(base+'rooms/pair',{headers:{Origin:origin,Upgrade:'websocket'}});
+      assert.equal(resp.status,101);
+      const ws=resp.webSocket;
+      const found=new Promise((resolve,reject)=>{
+        const timer=setTimeout(()=>reject(Error('Pair timeout')),5000);
+        ws.addEventListener('message',e=>{clearTimeout(timer);resolve(JSON.parse(e.data));});
+        ws.accept();
+      });
+      ws.send(JSON.stringify(g));
+      return found;
+    };
+    const seats=await Promise.all([pair(),pair()]);
+    const {code}=seats[0];
+    assert.equal(code,seats[1].code);
+    assert.notEqual(seats[0].seat,seats[1].seat);
+    const foreign=await member(a,code,'',g);
+    await foreign.read(m=>m.type==='error');
+    const peers=await Promise.all(seats.map(s=>member(s.seat,code,'',g)));
+    let first;
+    for(const p of peers){
+      const state=await p.read(m=>m.type==='state');
+      if(!state.index)first=p;
+      p.send('ready',{ready:true});
+    }
+    const second=peers.find(q=>q!==first);
+    const other=peers.indexOf(second);
+    await first.read(m=>m.players?.every(p=>p.ready));
+    first.send('start');
+    const {turn,seed}=await first.read(m=>m.status==='play');
+    let b=second;
+    first.send('post',{turn,score:1});
+    await first.read(m=>m.type==='error');
+    for(let round=0;round<2;round++){
+      const seq=2*round+1;
+      const send=(p,ms=0,n=seq)=>p.send('move',{turn,move:{round,ms},seq:n});
+      for(const p of [first,b])send(p);
+      for(const p of [first,b])for(let i=0;i<2;i++)await p.read(m=>m.type==='move'&&m.seq===seq);
+      send(first,120,seq+1);
+      await first.read(m=>m.type==='error');
+      send(b,-1,seq+1);
+      await b.read(m=>m.type==='move'&&m.seq===seq+1);
+      send(b,-1,seq+1);
+      await b.read(m=>m.type==='ack');
+      first.send('stamp',{stamp:0});
+      const response=await first.read(m=>m.type==='stamp'||m.type==='move');
+      assert.equal(response.type,'stamp');
+      if(round===0){
+        b=await member(seats[other].seat,code,'',g);
+        await b.read(m=>m.move?.ms===-1&&m.index===1);
+      }
+      await new Promise(r=>setTimeout(r,cadence(seed,round,2).delay+150));
+      send(first,123,seq+1);
+      assert.equal((await first.read(m=>m.type==='move'&&m.index===1)).move.ms,-1);
+      for(const p of [first,b])assert.equal((await p.read(m=>m.type==='move'&&m.index===0)).move.ms,123);
+    }
+    b.send('post',{turn,score:1});await b.read(m=>m.type==='error');
+    first.send('post',{turn,score:2});b.send('post',{turn,score:0});
+    assert.deepEqual((await first.read(m=>m.status==='results')).ranks.map(p=>p.score),[2,0]);
+    first.send('close');
+    console.log('random reserved seats, early report & duplicate rejected, first shot withheld, reconnect, fair tally PASS');
   }
   for(const game of ['sector-01','sector-11']){
     const setup={game,mode:'monitor',limit:2};

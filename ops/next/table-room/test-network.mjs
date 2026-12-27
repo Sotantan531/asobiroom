@@ -13,6 +13,10 @@ const WS=createRequire(import.meta.url)('ws');
 const fixture=JSON.parse(readFileSync(process.argv[2],'utf8'));
 const reversi=await import('data:text/javascript;base64,'+Buffer.from(fixture['reversi/rules.js']).toString('base64'));
 const token=()=>randomBytes(16).toString('hex');
+const threads=Math.max(1,Math.trunc(Number(process.env.PARALLEL)||1));
+if(process.env.METER==='1'&&(threads!==1||process.env.CONTROLS!=='0')){
+  throw Error('Capture METER=1 with CONTROLS=0 and PARALLEL=1 only');
+}
 const mf=await local(fixture);
 const origin=(await mf.ready).origin;
 const count={http:0,upgrade:0,tx:0,rx:0,sent:0,received:0};
@@ -205,7 +209,8 @@ async function gameFlow(game){
   assert.equal(a.room.members[2].games,0);
   a.send(command(a,'close'));
   await Promise.all([a.leave(),b.leave(),w.leave()]);
-  const delta=Object.fromEntries(Object.keys(count).map(k=>[k,count[k]-before[k]]));
+  // Concurrent games share a meter, so only print deltas for serial runs.
+  const delta=threads===1?Object.fromEntries(Object.keys(count).map(k=>[k,count[k]-before[k]])):null;
   console.log('PASS workerd',game,trace.length,'winner',till.win,'ms',Date.now()-time,JSON.stringify(delta));
 }
 
@@ -274,7 +279,6 @@ async function controls(){
 try{
   if(process.env.CONTROLS!=='0')await controls();
   const slugs=process.env.GAMES?.split(',')||Object.keys(names);
-  const threads=Math.max(1,Number(process.env.PARALLEL)||1);
   for(let i=0;i<slugs.length;i+=threads)await Promise.all(slugs.slice(i,i+threads).map(gameFlow));
   console.log('PASS wire totals',JSON.stringify(count));
 }finally{

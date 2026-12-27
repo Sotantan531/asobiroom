@@ -7,6 +7,22 @@ const require=createRequire(import.meta.url);
 const {Miniflare,convertV4MiniflareOptions=opts=>opts}=require('miniflare');
 export async function local(input,docs=null,port=0){
   let script=await compose(input);
+  if(!docs&&process.env.METER==='1'){
+    // Local-only, after bundling. Drain each result cursor exactly once
+    // before reading the counters. Only aggregate counts leave workerd.
+    const marker=/\b((?:this\.ctx\.)?(?:storage\.)?sql)\.exec\(/g;
+    if(Array.from(script.matchAll(marker)).length!==14)throw Error('Inspect SQL sites before measuring');
+    script=script.replace(marker,'__testMeasure($1,');
+    script+=`
+      function __testMeasure(sql,text,...args){
+        const cursor=sql.exec(text,...args);
+        const rows=cursor.toArray();
+        const size=text.includes('INSERT INTO live(')?new TextEncoder().encode(args[0]).length:0;
+        console.log('TABLE-METER',cursor.rowsRead,cursor.rowsWritten,sql.databaseSize,size);
+        return {toArray:()=>rows};
+      }
+    `;
+  }
   if(docs){
     // Keep browser loopback requests same-origin. Serve HTML only; all JS
     // and model assets are intercepted by the test fixture allowlist.

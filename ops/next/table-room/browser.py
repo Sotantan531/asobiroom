@@ -329,6 +329,8 @@ def verify(suite,browser,host,game,out):
         for p in tabs:
             wait(p,"m.done&&m.match?.rating?.status==='ok'")
             expect(p.locator('#result')).to_be_visible()
+            if game in ('checkers','diamond-game','backgammon'):
+                expect(p.locator('#recap')).to_contain_text(str(n)+'操作')
             shot(p,game,'result')
             data=p.evaluate('k=>localStorage.getItem(k)',key)
             book=p.evaluate("k=>localStorage.getItem('asobiroom:next:v1:'+k)",game)

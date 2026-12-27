@@ -2,6 +2,14 @@
 // scores, not cheaters. The regular XP and per-game score APIs stay separate.
 const individual = (max,players=4,opts={})=>({max,players,min:0,league:true,...opts});
 const rules = new Map([
+  ...['normal','hard'].map(m=>['homerun-impact/'+m,individual(19260,0,{sport:true})]),
+  ['bowling/standard',individual(300,0,{sport:true})],
+  ['gunman/quickdraw',individual(2,2,{gun:true,relay:true,league:false,random:true})],
+  ['gunman/reaction',individual(5000,0,{low:true,min:100})],
+  ['gunman/survival',individual(120,0,{min:1})],
+  ['gunman/express',individual(5000,0,{express:true})],
+  ...['classic','dome','bay'].map(ground=>['homerun-impact/yard-'+ground,individual(300,0)]),
+  ['homerun-impact/plate-battle',individual(12,2,{league:false,relay:true,random:true})],
   ...['choice-ten','dobon-quiz'].flatMap(game=>[
     [game+'/duel',individual(game==='choice-ten'?5000:8400,8,{league:false,quiz:true})],
     [game+'/relay',individual(game==='choice-ten'?5000:8400,8,{league:false,quiz:true,relay:true,cooperative:true})],

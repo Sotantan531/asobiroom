@@ -67,7 +67,7 @@ export function open(options,api) {
       if(!last&&Number.isSafeInteger(score)) {
         el('p','今回の記録　'+fmtScore(score),body);
         el('small','登録すると順位と得点、今月だけの選手番号がDEV参加者に表示されます。',body);
-        if(options.proof)el('small','回答した番号を得点の照合に使用します。回答履歴はサーバーに保存しません。',body);
+        if(options.proof)el('small',options.proofLabel||'回答した番号を得点の照合に使用します。回答履歴はサーバーに保存しません。',body);
         const row=el('div',null,body,'row');
         button(row,mine?'今回の記録で更新':'この得点で参加する',()=>load('submit'),'primary');
       }

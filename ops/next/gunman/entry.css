@@ -1,0 +1,29 @@
+
+#expressStart{
+  display:flex;align-items:center;justify-content:center;gap:14px;width:100%;min-height:56px;
+  padding:9px 10px;margin:0 0 10px;background:#144643;color:#fff3d4;border:1px solid #6db4a6;
+}
+#expressStart svg{width:39px;height:36px}
+#expressStart span{text-align:left;line-height:1.22;font-size:18px;letter-spacing:.08em}
+#expressStart small{display:block;color:#aae3d9;font-size:12px;letter-spacing:0;margin-top:3px}
+#expressStart::after{content:'›';font-size:25px;margin-left:auto;margin-right:5px;color:#f1d392}
+#expressStart:hover{background:#1b5e56}
+#submitArea:not([hidden]){display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding:12px 0}
+#submitStatus{max-width:26em}
+#timing:empty{display:none}
+#timing{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;text-align:center;align-items:end;margin-top:10px}
+#timing>div{display:flex;height:36px;align-items:flex-end;justify-content:center}
+#timing i{display:block;width:70%;border-radius:5px 5px 0 0}
+#timing p{grid-column:1/-1;font-size:12px}
+@media(max-height:660px),(max-width:480px){
+  #expressStart{min-height:46px;padding:6px 8px;gap:9px;margin-bottom:6px}
+  #expressStart svg{width:34px;height:28px}
+  #expressStart span{font-size:15px}
+  #expressStart small{font-size:11px}
+}
+@media(max-height:405px) and (orientation:landscape){
+  #expressStart{min-height:38px;padding:3px 6px}
+  #expressStart small{display:inline;padding-left:7px;font-size:10px}
+  #expressStart span{font-size:13px}
+  #expressStart svg{width:26px}
+}

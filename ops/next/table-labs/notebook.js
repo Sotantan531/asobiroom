@@ -1,4 +1,4 @@
-import {$,archive,chart,clock as appClock,download,jstDay,stamp} from '../table-core/records.js';
+import {$,actionUnit,archive,chart,clock as appClock,download,jstDay,stamp} from '../table-core/records.js';
 import {controls,openRules,lessons,aids} from './library.js';
 import {history,replay,valid,textFile,accepts,describeOptions} from './record.js';
 import {equal} from './position.js';
@@ -52,7 +52,8 @@ export async function createJournal({spec,state,reset,restore,update,status,soun
   const kept=game.restoreFrames?8:24;
   const store=archive('table.'+slug,valid,kept);
   const search=computation(slug);
-  const graph=chart($('deskChart'),seek);
+  const unit=actionUnit(slug);
+  const graph=chart($('deskChart'),seek,unit);
   const seenDays=new Set();
   let chancePanel=null;
   const player=n=>players[n-1]?.[1]||'';
@@ -184,7 +185,7 @@ export async function createJournal({spec,state,reset,restore,update,status,soun
     }else{
       const items=store.list();
       if(heading==='対局の分析')list.add(new Option('いまの対局','current'));
-      for(const row of items)list.add(new Option(stamp(row.at)+' '+labelMode[row.mode]+'・'+row.moves.length+'手',row.id));
+      for(const row of items)list.add(new Option(stamp(row.at)+' '+labelMode[row.mode]+'・'+row.moves.length+unit,row.id));
       list.add(new Option('新しい研究譜','empty'));
       const item=items.find(x=>x.moves.length===doc.max&&x.moves.every((m,i)=>equal(m,doc.path[i+1].last)));
       if(heading!=='対局の分析')list.value=item?.id||'empty';
@@ -400,7 +401,7 @@ export async function createJournal({spec,state,reset,restore,update,status,soun
     $('deskAuto').disabled=!doc.max;
     $('deskPrev').disabled=$('deskHome').disabled=!doc.at;
     $('deskNext').disabled=$('deskEnd').disabled=doc.at===doc.max;
-    set('deskMove',(doc.at?doc.at+'手目　':'')+friendly(p));
+    set('deskMove',doc.at?doc.at+unit+'目　'+friendly(p):'開始局面');
     if(trial){
       set('deskEval',solved?'正解':player(p.turn)+(waiting?'の応手':'の番'));
       caption(solved?'正解！ '+(hinted?'ヒントを使って解きました。':'手順を読み切りました。'):
@@ -478,7 +479,9 @@ export async function createJournal({spec,state,reset,restore,update,status,soun
     }
     if(!rows.length)set('coachMoves','まだ手がありません。');
     set('coachTitle',study()?'棋譜と形勢':'対局の記録');
-    set('coachBody',game.method+' 上が'+player(1)+'、下が'+player(2)+'の目安。拡大中はShift＋ドラッグか2本指で移動します。');
+    const count=unit==='手'?'':slug==='backgammon'?'出目と駒の移動を別々の操作として記録します。':
+      '連続ジャンプの途中も1操作ずつ記録します。';
+    set('coachBody',count+game.method+' 上が'+player(1)+'、下が'+player(2)+'の目安。拡大中はShift＋ドラッグか2本指で移動します。');
     show('coachActions',!study());
     show('coachCount',!study()&&!!game.count);
     show('coachStudy',!study());
@@ -537,7 +540,7 @@ export async function createJournal({spec,state,reset,restore,update,status,soun
       if(!doc.at||study())return;
       doc.undo(state.mode);
       $('coachSheet').close();
-      restore(current());status('一手戻しました。');
+      restore(current());status('一つ前に戻しました。');
     };
     $('coachSave').onclick=()=>set('coachMessage',save().reason);
     $('coachStudy').onclick=()=>{$('coachSheet').close();enter('review');};

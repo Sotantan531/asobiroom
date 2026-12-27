@@ -17,6 +17,8 @@ export async function featureOverlay(req,file,res) {
   const id=/^\/guides\/([a-z0-9-]+)\/(?:index\.html)?$/.exec(file)?.[1];
   // Text and targets are static, independent of query strings or accounts.
   const drills={
+    gunman:['合図を最後まで見る','カラスが横切っても、WAIT! が出ても指は動かしません。FIRE! と鐘の音を確かめてから、指定の印と同じ窓を撃ってみましょう。記録に残らない練習です。',
+      ['feint','フェイントを見分ける'],['switch','動く的を追う']],
     'zero-dive':['単位を変えて桁を読む','1週間は何分か、光が1秒で進む距離は何kmかを考えます。同じ距離をmで答えるとき、0の数がどう変わるか試しましょう。復習では、この端末で間違えた問題を出します。',
       ['units','単位の3問に挑戦'],['revisit','間違えた問題を復習']],
     'choice-ten':['読み、意味、面積を比べる','このガイドに登場する3問を同じ順番で解きます。言葉の見た目につられたら、今比べているのが読み方か意味かを確かめてみましょう。',
@@ -41,11 +43,15 @@ export async function featureOverlay(req,file,res) {
   for(const k of ['Content-Length','Content-Encoding','ETag'])h.delete(k);
   h.set('X-Asobiroom-Next',revision);
   const [title,description,...choices]=drills[id];
-  const path=id==='kyudo'?'/dev/kyudo/':'/dev/refresh/'+id+'/'+(id==='choice-ten'?'play.html':'');
+  const path=id==='gunman'?'/dev/refresh/gunman.html':id==='kyudo'?'/dev/kyudo/':'/dev/refresh/'+id+'/'+(id==='choice-ten'?'play.html':'');
   const links='<section id="quick-practice"><h2>'+title+'</h2><p>'+description+'</p>'+
     '<div style="display:flex;flex-wrap:wrap;gap:10px;margin-block:14px">'+
     choices.map(([hash,caption])=>'<a class="button" href="'+path+'#study-'+hash+'">'+caption+'</a>').join('')+'</div></section>';
-  const html=await res.text();
+  let html=await res.text();
+  if(id==='gunman')html=html
+    .replace('自己ベスト更新時にプロフィール名と記録が自動送信されるので、公開してよい名前で始めてください。Bot戦・モック戦は対象外です。','DEV版では結果画面で参加を選んだときに限り、月間リーグに記録を送ります。名前は送りません。CPU戦は対象外です。')
+    .replace('「モック」は操作を試せるBot戦です。','DEVでは「CPUと予行演習」で試せます。')
+    .replaceAll('4桁','6桁');
   const first=html.match(/<h2\b[^>]*>/);
   const at=first?html.lastIndexOf('<section',first.index):-1;
   const target=at>html.indexOf('<main')?at:html.lastIndexOf('</main>');
@@ -58,7 +64,7 @@ export function nextArena(req,env,u) {
   const deny=status=>new Response(null,{status,headers:h});
   if(u.protocol!=='https:'||u.search||req.headers.get('Origin')!==u.origin)return deny(403);
   const target='https://next-arena.invalid'+u.pathname;
-  if(req.method==='GET' && /^\/dev\/platform\/next\/rooms\/(new|\d{6})$/.test(u.pathname)&&
+  if(req.method==='GET' && /^\/dev\/platform\/next\/rooms\/(new|pair|\d{6})$/.test(u.pathname)&&
       req.headers.get('Upgrade')?.toLowerCase()==='websocket')
     return env.NEXT_ARENA.fetch(target,{headers:{Origin:u.origin,Upgrade:'websocket'}});
   if(req.method==='POST' && u.pathname==='/dev/platform/next/league'&&

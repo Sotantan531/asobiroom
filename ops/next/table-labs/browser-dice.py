@@ -21,6 +21,7 @@ def exercise(suite,browser,size,out):
         tap('#deskNext')
         tap('#deskNext')
         expect(p.locator('#deskMove')).to_contain_text('8 → 5')
+        expect(p.locator('#deskMove')).to_contain_text('2操作目')
         snap('lesson')
         tap('#deskHome')
         tap('#chances')

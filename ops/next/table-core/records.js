@@ -1,6 +1,8 @@
 // Anonymous, bounded, device-only game records. Never change the site's
 // profile, legacy saves, network identity, personal best or result counters.
 export const $ = id => document.getElementById(id);
+// Rolls and chained jumps are separate replay steps within the same turn.
+export const actionUnit = game => ['backgammon','checkers','diamond-game'].includes(game) ? '操作' : '手';
 export const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
 export const clock = () => globalThis.AsobiRoom?.clock ?? globalThis;
 export const reduceMotion = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -61,7 +63,7 @@ export function download(filename, contents, type = 'text/plain') {
 
 // The SVG is visual feedback only. The range input is the actual control,
 // so arrow keys, screen readers and touch scrubbing all follow one cursor.
-export function chart(host, seek) {
+export function chart(host, seek, unit='手') {
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
   svg.setAttribute('viewBox', '0 0 300 88');
@@ -83,7 +85,7 @@ export function chart(host, seek) {
   input.type = 'range';
   input.min = 0;
   input.step = 1;
-  input.setAttribute('aria-label','棋譜の手数を選ぶ');
+  input.setAttribute('aria-label','棋譜の'+unit+'数を選ぶ');
   input.oninput = () => seek(+input.value);
   host.append(svg,input);
   let ys = [], x;

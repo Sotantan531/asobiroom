@@ -1,0 +1,43 @@
+<div id="line" data-page="menu">
+  <div id="panorama"></div>
+  <div class="rail">
+    <button id="leave" type="button">‹ 決闘を選ぶ</button>
+    <span id="mount"></span>
+    <div id="location" tabindex="-1">夕映え急行</div>
+    <button id="quality" type="button"></button>
+    <button id="audio" type="button"></button>
+  </div>
+  <section id="lounge">
+    <div class="brand"><small>SUNSET &amp; WESTERN　／　No. 09</small>
+      <h1>夕映え急行</h1>
+      <p>鐘が鳴ったら、窓の印を撃ち抜け。</p>
+    </div>
+    <div id="desk"><div id="panel"></div></div>
+  </section>
+  <section id="range" hidden aria-label="射的">
+    <div id="stat"><span id="progress"></span><b id="score"></b></div>
+    <div id="sign" aria-live="polite" data-hold="true">
+      <strong id="cue"></strong><small id="hint"></small>
+    </div>
+    <div id="pads" tabindex="-1">
+      <button type="button"><span><kbd>F</kbd><b></b></span></button>
+      <button type="button"><span><kbd>G</kbd><b></b></span></button>
+      <button type="button"><span><kbd>H</kbd><b></b></span></button>
+    </div>
+    <div id="action">
+      <span id="hintpad">同じ印の窓かキーを押す</span>
+      <div id="timer"><i></i></div>
+      <button id="advance" class="main" type="button" hidden></button>
+    </div>
+    <div id="screening" hidden>
+      <div id="project">
+        <button type="button" id="freeze">一時停止</button>
+        <input type="range" id="seek" min="0" step="1" aria-label="合図と命中を再生">
+        <button type="button" id="angle">寄って見る</button>
+        <button type="button" id="movie">動画にする</button>
+      </div>
+      <div id="takes"></div>
+    </div>
+  </section>
+  <div id="warning" hidden role="status"></div>
+</div>
