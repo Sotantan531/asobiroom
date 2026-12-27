@@ -69,6 +69,30 @@ export function nextArena(req,env,u) {
   return deny(404);
 }
 
+// Only a ticket or a single WS upgrade can reach the private table service.
+// The signed-in browser's Cookie, Authorization and Referer stay at the gate.
+export function nextTable(req,env,u){
+  const deny=status=>new Response(null,{status,headers:{
+    'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow, noarchive'
+  }});
+  if(u.origin!=='https://asobiroom-dev.aza106302.workers.dev'||u.search||
+    req.headers.get('Origin')!==u.origin)return deny(403);
+  const dst='https://table.invalid'+u.pathname;
+  if(req.method==='POST'&&u.pathname==='/dev/platform/table/ticket'&&req.body&&
+    req.headers.get('Content-Type')?.split(';')[0]?.trim().toLowerCase()==='application/json'){
+    if(Number(req.headers.get('Content-Length'))>800)return deny(413);
+    return env.NEXT_TABLE.fetch(dst,{method:'POST',body:req.body,
+      headers:{'Content-Type':'application/json',Origin:u.origin}});
+  }
+  if(req.method==='GET'&&/^\/dev\/platform\/table\/\d{6}$/.test(u.pathname)&&
+    req.headers.get('Upgrade')?.toLowerCase()==='websocket'){
+    const offered=req.headers.get('Sec-WebSocket-Protocol')||'';
+    if(!/^asobi\.table\.v1,\s*tt\.[\da-f]{32}$/.test(offered))return deny(403);
+    return env.NEXT_TABLE.fetch(dst,{headers:{Origin:u.origin,Upgrade:'websocket','Sec-WebSocket-Protocol':offered}});
+  }
+  return deny(404);
+}
+
 // Evaluated with already loaded module texts inside the authenticated release
 // tool. Guards cover both versions of each edited game. A changed path stops
 // the whole candidate, leaving the live deployment intact.
@@ -116,6 +140,12 @@ export async function integrate(mods,patch,digest) {
     updated['refresh-gateway.mjs']=one(mods['refresh-gateway.mjs'],"connect-src 'self';","connect-src 'self' wss://asobiroom-dev.aza106302.workers.dev;");
   }
   if(m.indexOf('return nextArena(req,env,u)')<=m.indexOf('if(!ok)return page'))throw Error('Arena guard');
+  if(patch.tables&&!m.includes('return nextTable(req,env,u)')){
+    m=one(m,'{nextAsset,nextArena,seasonOverlay,featureOverlay}','{nextAsset,nextArena,nextTable,seasonOverlay,featureOverlay}');
+    const after="if(p.startsWith('/dev/platform/next/'))return nextArena(req,env,u);";
+    m=one(m,after,after+"\n    if(p.startsWith('/dev/platform/table/'))return nextTable(req,env,u);");
+  }
+  if(patch.tables&&m.indexOf('return nextTable(req,env,u)')<=m.indexOf('if(!ok)return page'))throw Error('Table guard');
   updated['next-gateway.mjs']=gateway;
   const start=m.indexOf('"// Embedded only in the authenticated portal.');
   const end=m.indexOf('"+\')()</script>\';',start);

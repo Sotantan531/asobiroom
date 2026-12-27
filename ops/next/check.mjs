@@ -13,7 +13,7 @@ const files=await build(orig,ids);
 const {patch,bundle}=payload(files,orig,ids,rev,'2026-12-27T16:00:00Z');
 const load=async source=>(await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64')));
 const service=(await load(bundle.source)).default;
-const {nextAsset,featureOverlay,nextArena}=await load(patch.gateway);
+const {nextAsset,featureOverlay,nextArena,nextTable}=await load(patch.gateway);
 const origin='https://asobiroom-dev.aza106302.workers.dev';
 const env={NEXT_ASSETS:{
   fetch(url,opts){
@@ -57,6 +57,27 @@ assert.equal((await post({},'league?unexpected=1')).status,403);
 assert.equal((await post({},'rooms/100000')).status,404);
 assert.equal((await post({'Content-Type':'text/plain'})).status,404);
 assert.equal((await post({'Content-Length':'801'})).status,413);
+async function privateTable(socket=false,overrides={},search=''){
+  const url=new URL('/dev/platform/table/'+(socket?'123456':'ticket')+search,origin);
+  const protocol='asobi.table.v1, tt.'+'f'.repeat(32);
+  const expected=socket?{Origin:origin,Upgrade:'websocket','Sec-WebSocket-Protocol':protocol}:
+    {Origin:origin,'Content-Type':'application/json'};
+  const req=new Request(url,{method:socket?'GET':'POST',body:socket?undefined:'{}',
+    headers:{Cookie:'do-not-send',Referer:'private',Authorization:'do-not-send',...expected,...overrides}});
+  return nextTable(req,{NEXT_TABLE:{fetch:async(dst,params)=>{
+    assert.equal(dst,'https://table.invalid'+url.pathname);
+    assert.deepEqual(params.headers,expected);
+    if(!socket)assert.equal(await new Response(params.body).text(),'{}');
+    return new Response('OK');
+  }}},url);
+}
+for(const ws of [false,true]){
+  assert.equal((await privateTable(ws)).status,200);
+  assert.equal((await privateTable(ws,{Origin:'https://wrong.invalid'})).status,403);
+  assert.equal((await privateTable(ws,{},'?x=1')).status,403);
+}
+assert.equal((await privateTable(false,{'Content-Length':'801'})).status,413);
+assert.equal((await privateTable(true,{'Sec-WebSocket-Protocol':'asobi.table.v1'})).status,403);
 const tiny=pack({'next/audio/clip.mp3':Buffer.from('0123456789')},rev);
 const sound=(await load(tiny.source)).default;
 for(const [range,status,bytes] of [['bytes=0-1',206,'01'],['bytes=7-',206,'789'],['bytes=-2',206,'89'],['bytes=11-14',416,'']]){
@@ -67,7 +88,7 @@ for(const [range,status,bytes] of [['bytes=0-1',206,'01'],['bytes=7-',206,'789']
 const guide=await featureOverlay({method:'GET'},'/guides/kyudo/index.html',new Response('<main></main>'));
 assert.match(await guide.text(),/study-wind/);
 for(const [slug,hashes] of Object.entries({
-  'choice-ten':['study-quiz'],'dobon-quiz':['study-last-mammals','study-last-primes','study-last-songs'],
+  'zero-dive':['study-units','study-revisit'],'choice-ten':['study-quiz'],'dobon-quiz':['study-last-mammals','study-last-primes','study-last-songs'],
   shogi:['study-mate'],reversi:['study-corner'],darts:['study-60','study-21','study-double'],bowling:['study-10','study-split'],
   'crystal-pop':['study-chain'],kyudo:['study-wind','study-far']
 })){

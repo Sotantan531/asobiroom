@@ -1,0 +1,17 @@
+#play #clubLinks button{min-width:0}
+#play #clubLinks #clubRoom{background:#135545;color:#fffde9;border-color:#175841}
+#play #clubLinks #clubRoom:hover{background:#1d705c}
+#play #clubLinks #clubRoom:disabled{opacity:.6}
+#tableInfo{margin:10px 0;font-size:14px;line-height:1.55}
+#mode.choice label{min-width:0}
+#clubRoom,#tableInfo{touch-action:manipulation}
+@media(max-width:435px),(orientation:landscape) and (max-height:526px){
+ #play #clubLinks button{font-size:12px;padding-inline:3px}
+ #play #clubLinks #clubRoom{flex:.76}
+ #play #clubLinks #clubDrill{flex:1.16}
+ #tableInfo{margin:6px 0;font-size:12px}
+}
+@media(max-width:350px),(orientation:landscape) and (max-height:350px){
+ #mode.choice label{font-size:12px}
+ #play #clubLinks button{padding-inline:1px}
+}

@@ -7,10 +7,11 @@ import {pathToFileURL} from 'node:url';
 import {localModules,offlineFirst} from './dependencies.mjs';
 import {roomQR} from './core/qr.mjs';
 import {pack,sha} from './assets.mjs';
-import {nextAsset,featureOverlay,nextArena,integrate} from './gateway.mjs';
+import {nextAsset,featureOverlay,nextArena,nextTable,integrate} from './gateway.mjs';
 import {seasonOverlay} from './kyudo/apply.mjs';
 
 const notes={
+  'homerun-impact':'球場別の月間飛距離、オンライン2人で投打を交代する3打席勝負。',
   'sector-04':'逆送試験、暗闇で音と視線をたどる追手、3種類の制御盤と3つの結末、5段階画質、行動リプレイ。',
   'hanger-toss':'旅する洗濯ツアー27面、服やハンガー同士の衝突と揺れ、風・重力・動くラックの配置作成、3面戦・4人通信・追尾リプレイ。',
   'zero-dive':'11の立体海域、生き物22種の撮影と観察図鑑、調査艇3隻、今日の航路、単位練習と弱点復習。',
@@ -72,6 +73,10 @@ export async function build(original,ids) {
     }
     files[entry]=inject(files[entry],id);
   }
+  if(tablesReady&&['reversi','shogi',...tableIds].every(id=>ids.includes(id))){
+    const club=await import('./table-room/apply.mjs');
+    club.apply(files);
+  }
   if(process.env.NEXT_VENDOR){
     Object.assign(files,localModules(process.env.NEXT_VENDOR));
     offlineFirst(files,ids);
@@ -92,13 +97,15 @@ export function payload(files,previous,ids,rev,now) {
     const size=Object.entries(files).filter(([k])=>k.startsWith('next/'+id+'/')||k.startsWith(id+'/')||
       k.startsWith('labs/'+id+'/')||k===id+'.html').reduce((n,[k,v])=>
       n+(/\.(png|mp3|webp)$/.test(k)&&!k.startsWith('next/')?Buffer.from(v,'base64').length:Buffer.byteLength(v)),0);
-    meta[id]={updated:now,changes:notes[id]};
+    const club=Object.hasOwn(files,'next/table-room/mount.js')&&(tableIds.has(id)||id==='reversi'||id==='shogi');
+    meta[id]={updated:now,changes:notes[id]+(club?' 対局室で観戦、交代、別の卓へ移動、作品別レート。':'')};
     if(id!=='kyudo' && size>0)meta[id].bytes=size;
   }
-  const gateway='const revision='+JSON.stringify(rev)+';\n'+[seasonOverlay,nextAsset,featureOverlay,nextArena]
+  const gateway='const revision='+JSON.stringify(rev)+';\n'+[seasonOverlay,nextAsset,featureOverlay,nextArena,nextTable]
     .map(fn=>'export '+fn.toString()).join('\n')+'\n';
   const bundle=pack(statics,rev);
-  return {patch:{changes,changes03,meta,revision:rev,gateway},bundle};
+  const tables=Object.hasOwn(files,'next/table-room/mount.js');
+  return {patch:{changes,changes03,meta,revision:rev,gateway,tables},bundle};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
   const [input,out,rev,ids,lastIds='',previous]=process.argv.slice(2);
