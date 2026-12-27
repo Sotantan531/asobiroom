@@ -1,0 +1,192 @@
+#spireRoom,#spireGear{
+  --sp-bg:#13172a;--sp-paper:#f9f3df;--sp-line:#394257;--sp-muted:#b5c0d7;
+  --sp-gold:#ffdb86;--sp-mint:#88edda;--sp-rose:#ffa2ad;--sp-panel:#1d2238;
+  font:700 clamp(14px,1.17vw,17px)/1.55 'Hiragino Kaku Gothic ProN','Yu Gothic',Meiryo,sans-serif;
+  font-variant-numeric:tabular-nums;color:var(--sp-paper);background:var(--sp-bg);color-scheme:dark;
+}
+#spireRoom::backdrop,#spireGear::backdrop{background:#050719e8}
+#spireRoom{width:min(100vw,1476px);height:min(100dvh,902px);max-width:100vw;max-height:100dvh;border:0;border-radius:14px}
+#spireRoom[open]{display:block}
+#spireShell{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#spireNav{display:flex;gap:10px;align-items:center;border-bottom:1px solid #948260;padding:9px 16px;min-width:0;background:#101324}
+#spireNav b{color:var(--sp-gold);font:900 1.4em/1.2 Georgia,'Yu Mincho',serif;letter-spacing:.11em;white-space:nowrap}
+#spireLocation{font-size:.83em;color:var(--sp-muted);flex:1;text-align:left}
+#spireColumns{display:grid;grid-template-columns:minmax(0,1.68fr) minmax(384px,1fr);min-width:0;min-height:0}
+#spireScene{position:relative;background:#111733;overflow:hidden;isolation:isolate}
+#spireModel{position:absolute;inset:0}
+#spireShell[data-page=route] #spireModel{cursor:pointer;touch-action:manipulation}
+#spireModel:empty::after{content:'塔を準備中…';display:grid;place-items:center;position:absolute;inset:0}
+#spireHUD{position:absolute;display:flex;gap:8px;align-items:flex-start;justify-content:space-between;top:14px;left:14px;right:14px;pointer-events:none}
+.spCard{border:1px solid #656581;background:#0f1228dc;border-radius:8px;box-shadow:0 3px 10px #0002;padding:7px 11px;line-height:1.45;display:grid;gap:5px;min-width:28%;max-width:55%;font-size:clamp(13px,1.26vw,17px)}
+.spCard strong{display:flex;justify-content:space-between;align-items:baseline;gap:14px}
+.spCard small{color:var(--sp-muted);font-size:.85em}
+.spCard i{position:relative;height:6px;background:#414053;border-radius:3px;overflow:hidden}
+.spCard i:before{position:absolute;content:'';inset:0 auto 0 0;background:var(--sp-mint);width:var(--hp)}
+.spCard.low i:before,.spCard.spRival i:before{background:var(--sp-rose)}
+.spRival strong{color:#ffb9bd}
+#spireMark,#spireCaption{position:absolute;left:50%;transform:translateX(-50%);background:#0b1025d9;border:1px solid #9c906c;border-radius:7px;width:max-content;max-width:calc(100% - 22px);padding:6px 15px;color:var(--sp-gold);text-align:center;letter-spacing:.043em;font-size:clamp(13px,1.35vw,19px);text-wrap:balance;pointer-events:none}
+#spireCaption{bottom:15px;color:#fffaf0;border-color:#746f82;line-height:1.35}
+#spireMark{top:12%;font:900 clamp(24px,3vw,39px)/1.3 'Yu Mincho',serif;color:#fff2c9;background:none;border:none;text-shadow:0 2px 3px #060618,0 0 14px #60427d}
+#spireGateLabels{display:flex;gap:4%;position:absolute;left:7%;right:7%;top:17%;align-items:center;justify-content:space-around;pointer-events:none}
+#spireGateLabels b{font-size:.88em;color:var(--sp-color);background:#111426e6;border:1px solid currentColor;border-radius:6px;display:flex;align-items:center;gap:6px;padding:6px 11px}
+#spireCaption:empty,#spireMark:empty,#spireHUD:empty,#spireGateLabels:empty,#spireLead:empty,#spireKicker:empty{display:none}
+#spireSide{display:grid;grid-template-rows:minmax(0,1fr) auto auto;background:var(--sp-bg);min-width:0;min-height:0;border-left:1px solid var(--sp-line)}
+#spireScroll,#spirePrefs{overflow:auto;overscroll-behavior:contain;scrollbar-color:#71748d #15172a;min-height:0;padding:clamp(16px,2vw,27px)}
+#spireIntro{display:grid;gap:7px;margin-bottom:16px}
+#spireKicker{color:var(--sp-mint);font-size:.86em;letter-spacing:.07em}
+#spireTitle{font:900 clamp(24px,2.1vw,32px)/1.32 'Yu Mincho','Hiragino Mincho ProN',serif;outline:0;text-wrap:pretty}
+#spireLead{color:#d4dcf0;font-size:.95em;text-wrap:pretty}
+#spirePanel{display:grid;gap:12px}
+#spirePanel>*{min-width:0}
+#spireAlert{grid-row:2;font-size:14px;color:#101222;background:#fdd775;padding:6px 12px;text-align:center}
+#spireFoot{grid-row:3;display:flex;gap:7px;flex-wrap:wrap;border-top:1px solid var(--sp-line);padding:13px 16px;background:#101324}
+:is(#spireRoom,#spireGear) :is(button,select,input){font:inherit;min-width:0;max-width:100%;border-radius:8px;line-height:1.38;min-height:44px;padding:.66em .75em;color:var(--sp-paper);border:1px solid #525e75;background:#212a41;box-shadow:none;text-shadow:none;transition:background .14s,border-color .14s,transform .09s}
+:is(#spireRoom,#spireGear) :is(button,select,input):focus-visible{outline:3px solid #fff1a4;outline-offset:1px}
+:is(#spireRoom,#spireGear) select{max-width:62%;cursor:pointer}
+#spireRoom input{flex:1;width:100%;min-width:0;font-size:16px}
+#spireRoom button:disabled{opacity:.66;background:#141a2a;border-color:#394057;color:#b1b9d0}
+#spireRoom button[aria-pressed=true]{border-color:var(--sp-mint);color:#b2fff0;background:#163c43;box-shadow:inset 0 0 0 1px #65c9b6}
+:is(#spireRoom,#spireGear) button.spNext{color:#1a1831;background:#f7d384;border-color:#f7d384;box-shadow:0 3px 0 #805c2b;font-weight:900}
+#spireRoom button.spWarn{color:#ffc5b8;background:#50222b;border-color:#c3605d}
+#spireRoom #spireNav button{padding:6px 12px;min-height:38px;font-size:.83em;background:#1b2237}
+#spireFoot button,.spRow>button{flex:1}
+#spireFoot button.spNext{flex:1.29}
+#spireGear{max-height:90dvh;padding:18px}
+#spirePrefs{display:grid;gap:12px;padding:14px 0}
+.spRow,.spSelect{display:flex;gap:7px;min-width:0}
+#spireRoom .spRow button,#spireRoom .spRow select{font-size:.9em;padding:.56em .39em}
+.spSelect{justify-content:space-between;align-items:center;color:var(--sp-muted)}
+.spNote{font-weight:600;line-height:1.55;color:var(--sp-muted);font-size:.88em}
+.spBlock{display:grid;gap:6px;border-left:3px solid var(--sp-color,var(--sp-gold));padding:6px 8px 7px 14px}
+.spBlock h3{font-size:1.03em;color:var(--sp-paper)}
+.spFacts,.spStats,.spReels{display:flex;gap:6px}
+.spFacts>div,.spStats>div,.spReels>div{flex:1;display:grid;align-content:center;text-align:center;gap:3px;background:#1a2136;border-radius:7px;padding:10px 2px}
+.spFacts small,.spStats small,.spReels small{color:var(--sp-muted);font-size:.81em}
+.spFacts b,.spStats b,.spReels b{font-size:1.21em}
+.spStats>div{padding:6px 1px}
+.spStats b{font-size:1.04em}
+.spStats small{font-size:.75em}
+.spStats,.spReels{gap:4px}
+.spTitleRow{display:flex;align-items:baseline;justify-content:space-between;gap:9px;line-height:1.34}
+#spireRoom .spChoice{display:flex;align-items:center;text-align:left;gap:13px;padding:12px 14px;background:var(--sp-panel);border:1px solid var(--sp-line)}
+.spChoice>svg{color:var(--sp-color,var(--sp-gold));width:1.61em;height:1.61em}
+.spChoice>div{display:grid;gap:4px;flex:1}
+.spChoice small{font-size:.84em;color:#b9c3dc}
+.spChoice em,.spTitleRow em{font-style:normal;color:var(--sp-color,var(--sp-mint));font-size:.86em}
+.spChoice b{font-size:1.02em}
+.spTag{display:inline-block;background:#3d3141;border:1px solid #665055;color:#ffdc89;font-size:.8em;padding:1px 7px;border-radius:5px}
+.spMeter{color:var(--sp-muted);font-size:.91em}
+.spBonus{color:var(--sp-gold)}
+.spUrgent{color:var(--sp-rose)}
+.spSafe{color:var(--sp-mint)}
+.spReels>div{padding:13px 2px;border:1px solid var(--sp-line)}
+.spReels b{font:900 clamp(17px,2.15vw,30px)/1.35 Georgia,serif}
+.spReels .up{border-color:#5eaba4}
+.spReels .big{color:var(--sp-gold);background:#3c2837}
+.spReels .rare{color:#f7f9ff;background:#64317d;border-color:#d5aee9}
+.spBurst{display:flex;gap:6px;justify-content:center;font:900 1.16em/1.34 Georgia;letter-spacing:.13em;color:#59617d}
+.spBurst .on{color:var(--sp-gold);text-shadow:0 0 12px #fdac68}
+.spDanger{display:grid;gap:4px;background:#312137;border:1px solid #734d66;border-radius:8px;padding:9px 12px;font-size:.94em}
+.spMoves{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#spireRoom .spMoves button{display:grid;gap:5px;text-align:left;padding:.63em .71em;background:var(--sp-panel);border-color:#404e6a}
+#spireRoom .spMoves button:disabled{opacity:.65}
+#spireRoom .spMoves button:last-child{grid-column:1/-1}
+#spireRoom .spMoves button.wide{border-color:var(--sp-gold);background:#442f38}
+.spMoves b{display:flex;align-items:center;gap:6px}
+.spMoves svg{color:var(--sp-color)}
+.spMoves small{color:#ced6ec;font-size:.84em}
+.spMoves strong{font-size:.9em;color:var(--sp-mint)}
+.spTree{display:block;width:100%;height:auto;max-height:79dvh}
+#spireRoom details{border:1px solid var(--sp-line);border-radius:8px;padding:7px 12px;font-size:.93em}
+#spireRoom summary{padding:5px 0;cursor:pointer;color:var(--sp-gold)}
+#spireRoom :is(#spireSeek,#spireSlow){accent-color:var(--sp-gold);cursor:pointer}
+#spireRoom #spireSeek{border:0;background:none;padding:4px}
+#spireRoom .spMapKey{display:flex;gap:10px;justify-content:space-between;align-items:center}
+#spireRoom .spThumb{width:min(100%,410px);height:auto;justify-self:center;border:1px solid var(--sp-line)}
+@media(hover:hover){#spireRoom .spChoice:hover:enabled,#spireRoom .spMoves button:hover:enabled{border-color:var(--sp-color,var(--sp-mint))}}
+@media(max-width:1476px),(max-height:902px){#spireRoom{border-radius:0}}
+@media(max-width:900px) and (orientation:portrait),(max-width:550px) and (min-height:470px){
+  #spireColumns{grid-template-columns:1fr;grid-template-rows:clamp(157px,36dvh,408px) minmax(0,1fr)}
+  #spireSide{border-left:0;border-top:1px solid var(--sp-line)}
+  #spireRoom{font-size:15px}
+  #spireRoom #spireNav{gap:7px;padding:6px 9px}
+  #spireRoom #spireNav button{font-size:12px;min-height:35px;padding:5px 9px}
+  #spireNav b{font-size:17px;letter-spacing:.065em}
+  #spireScroll{padding:14px 16px}
+  #spireIntro{margin-bottom:12px;gap:5px}
+  #spireTitle{font-size:24px}
+  #spirePanel{gap:9px}
+  #spireHUD{top:8px;left:9px;right:9px}
+  .spCard{padding:6px 8px;font-size:12px;gap:4px}
+  .spCard strong{gap:8px}
+  #spireFoot{padding:10px 11px}
+  #spireCaption{bottom:8px;font-size:13px;padding:5px 10px}
+  #spireMark{top:7%;font-size:24px}
+  #spireRoom .spChoice{padding:9px 11px;gap:11px}
+  .spReels b{font-size:21px}
+  #spireGateLabels{top:23%;left:6%;right:6%}
+  #spireGateLabels b{font-size:12px;padding:4px 6px}
+  #spireShell[data-page=duel] #spireColumns{grid-template-rows:32dvh minmax(0,1fr)}
+  #spireRoom .spMoves button{padding:8px 11px}
+}
+@media(max-width:380px),(max-height:700px) and (orientation:portrait){
+  #spireRoom{font-size:13px}
+  #spireNav b{font-size:15px;letter-spacing:0}
+  #spireRoom #spireNav{padding:5px 6px;gap:5px}
+  #spireRoom #spireNav button{padding:4px 7px}
+  #spireColumns,#spireShell[data-page=duel] #spireColumns{grid-template-rows:30dvh minmax(0,1fr)}
+  #spireScroll{padding:11px 12px}
+  #spireTitle{font-size:20px}
+  #spireIntro{margin-bottom:9px;gap:4px}
+  #spirePanel{gap:7px}
+  #spireRoom .spChoice{padding:8px 10px;gap:9px}
+  #spireFoot{padding:8px}
+  #spireRoom #spireFoot button{min-height:40px;padding:7px 4px}
+  #spireCaption{bottom:6px;font-size:12px;padding:4px 7px}
+  #spireMark{font-size:19px}
+  .spCard{font-size:11px;padding:4px 6px;gap:3px}
+  .spCard strong{gap:5px}
+  .spCard small{font-size:10px}
+  #spireGateLabels{top:27%}
+  #spireGateLabels b{font-size:11px;gap:4px;padding:2px 4px}
+  #spireRoom .spMoves button{padding:6px 8px}
+}
+@media(max-width:920px) and (orientation:landscape),(max-height:545px) and (orientation:landscape){
+  #spireColumns{grid-template-columns:minmax(0,1fr) max(256px,44%);grid-template-rows:minmax(0,1fr)}
+  #spireRoom{font-size:13px}
+  #spireRoom #spireNav{gap:7px;padding:3px 9px}
+  #spireRoom #spireNav button{min-height:33px;padding:5px 9px;font-size:12px}
+  #spireHUD{top:7px;left:6px;right:6px}
+  .spCard{font-size:11px;padding:5px 6px}
+  .spCard strong{gap:6px}
+  .spCard small{font-size:10px}
+  #spireCaption{bottom:6px;font-size:12px;line-height:1.36;padding:4px 8px}
+  #spireMark{font-size:20px}
+  #spireScroll{padding:10px 12px}
+  #spireIntro{margin-bottom:8px;gap:3px}
+  #spireTitle{font-size:19px}
+  #spirePanel{gap:7px}
+  #spireFoot{padding:7px;gap:5px}
+  #spireRoom #spireFoot button{min-height:38px;padding:6px 4px;font-size:12px}
+  #spireRoom .spChoice{gap:7px;padding:7px 8px}
+  #spireGateLabels{top:25%}
+  #spireGateLabels b{font-size:11px;gap:4px;padding:4px}
+  #spireRoom .spMoves button{padding:6px 7px;gap:3px}
+  #spireRoom .spMoves b{gap:3px;font-size:12px}
+  .spMoves small{font-size:11px}
+  .spStats,.spReels{gap:3px}
+  .spStats small,.spReels small{font-size:10px}
+}
+@media(max-width:590px){.spCard small{letter-spacing:-.025em}.spCard strong{white-space:normal}}
+@media(max-width:380px),(max-height:700px) and (orientation:portrait){
+  #spireShell[data-page=duel] #spireIntro{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;gap:3px}
+  #spireShell[data-page=duel] #spireTitle{font-size:13px;line-height:1.2;white-space:nowrap}
+  #spireShell[data-page=duel] #spireKicker{font-size:11px;letter-spacing:0}
+  #spireGateLabels{top:max(64px,31%)}
+  #spireShell[data-page=duel] #spireScroll{padding:7px 9px}
+  #spireShell[data-page=duel] .spDanger{font-size:12px;gap:2px;padding:6px 8px}
+  #spireShell[data-page=duel] .spMoves{gap:5px}
+  #spireShell[data-page=duel] .spMoves button{gap:2px;padding:5px 8px}
+  #spireShell[data-page=duel] .spMoves button:last-child{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between}
+}
+@media(prefers-reduced-motion:reduce){#spireRoom button,#spireGear button{transition:none}}

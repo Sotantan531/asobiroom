@@ -1,0 +1,36 @@
+    <dialog id="spireRoom" aria-labelledby="spireTitle">
+      <div id="spireShell">
+        <nav id="spireNav">
+          <b>逆さの塔</b><span id="spireLocation"></span>
+          <button id="spireAudio">音あり</button>
+          <button id="spireSettings">設定</button>
+          <button id="spireClose">閉じる</button>
+        </nav>
+        <div id="spireColumns">
+          <div id="spireScene">
+            <div id="spireModel"></div>
+            <div id="spireHUD"></div>
+            <div id="spireMark"></div>
+            <div id="spireGateLabels"></div>
+            <p id="spireCaption" role="status"></p>
+          </div>
+          <div id="spireSide">
+            <div id="spireScroll" data-scroll>
+              <div id="spireIntro">
+                <div id="spireKicker"></div>
+                <h2 id="spireTitle" tabindex="-1"></h2>
+                <p id="spireLead"></p>
+              </div>
+              <div id="spirePanel"></div>
+            </div>
+            <div id="spireAlert" role="status" hidden></div>
+            <div id="spireFoot"></div>
+          </div>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="spireGear" aria-labelledby="spirePause">
+      <h2 id="spirePause">一時停止</h2>
+      <div data-scroll id="spirePrefs"></div>
+      <button id="spireReturn" class="spNext">塔に戻る</button>
+    </dialog>

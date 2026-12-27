@@ -8,10 +8,12 @@ import {localModules,offlineFirst} from './dependencies.mjs';
 import {roomQR} from './core/qr.mjs';
 import {pack,sha} from './assets.mjs';
 import {nextAsset,featureOverlay,nextArena,nextTable,integrate} from './gateway.mjs';
+import {preservePractice} from './hanger-toss/practice.mjs';
 import {optionals} from './sport/preview.mjs';
 import {seasonOverlay} from './kyudo/apply.mjs';
 
 const notes={
+  'dungeon-jackpot':'逆さの塔。3職業と18種の装備、分岐する全12階で3体の守護者と戦う。灯の精の救出で変わる5つの結末と手順再生・途中練習。',
   'otoshidama-gacha':'福の市。100種を三つの封から引き、飾り棚と十二景、年賀状交換、12街道と日替わり・月間配達、最大4人の通信協力。',
   'baseball-jackpot':'青波カップ。8球団による大会。先発9人の打順や投打の作戦を選んで3試合、立体リプレイと記念写真。',
   'new-year-jump':'四季の夜祭。12か月の舞台、月間三跳、着地の重ね再生、JSTの時報、1台・通信で最大4人の同時ジャンプ。',
@@ -66,7 +68,7 @@ export async function build(original,ids) {
         files['next/kyudo/'+name]=file('kyudo/'+name);
       continue;
     }
-    const entry = id==='choice-ten'?'choice-ten/play.html':[id+'/index.html',id+'.html','labs/'+id+'/index.html'].find(k=>Object.hasOwn(files,k));
+    const entry = id==='trick-shot'?'labs/trick-shot-room/index.html':id==='choice-ten'?'choice-ten/play.html':[id+'/index.html',id+'.html','labs/'+id+'/index.html'].find(k=>Object.hasOwn(files,k));
     if(!entry)throw Error('Select the game entry for '+id);
     if(tableIds.has(id)){
       if(!tablesReady){
@@ -76,7 +78,8 @@ export async function build(original,ids) {
       }
     }else{
       const lib=await import('./'+id+'/apply.mjs');
-      await lib.apply(files);
+      if(id==='trick-shot')await lib.apply(files,original);
+      else await lib.apply(files);
     }
     files[entry]=inject(files[entry],id);
   }
@@ -84,10 +87,12 @@ export async function build(original,ids) {
     const club=await import('./table-room/apply.mjs');
     club.apply(files);
   }
+  const practice=ids.includes('hanger-toss')&&!ids.includes('trick-shot');
+  if(practice)preservePractice(files,original);
   if(ids.includes('bowling')&&ids.includes('homerun-impact'))optionals(files,original);
   if(process.env.NEXT_VENDOR){
     Object.assign(files,localModules(process.env.NEXT_VENDOR));
-    offlineFirst(files,ids);
+    offlineFirst(files,practice?[...ids,'trick-shot']:ids);
   }
   return files;
 }
@@ -103,7 +108,7 @@ export function payload(files,previous,ids,rev,now) {
   for(const k of Object.keys(previous))if(!k.startsWith('next/')&&!Object.hasOwn(files,k))throw Error('Removed '+k);
   for(const id of ids){
     const size=Object.entries(files).filter(([k])=>k.startsWith('next/'+id+'/')||k.startsWith(id+'/')||
-      k.startsWith('labs/'+id+'/')||k===id+'.html').reduce((n,[k,v])=>
+      k.startsWith('labs/'+(id==='trick-shot'?'trick-shot-room':id)+'/')||k===id+'.html').reduce((n,[k,v])=>
       n+(/\.(png|mp3|webp)$/.test(k)&&!k.startsWith('next/')?Buffer.from(v,'base64').length:Buffer.byteLength(v)),0);
     const club=Object.hasOwn(files,'next/table-room/mount.js')&&(tableIds.has(id)||id==='reversi'||id==='shogi');
     meta[id]={updated:now,changes:notes[id]+(club?' 対局室で観戦、交代、別の卓へ移動、作品別レート。':'')};
