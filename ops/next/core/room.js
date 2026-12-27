@@ -11,7 +11,7 @@ function field(container,label,limit,secret=false){
   Object.assign(input,{inputMode:'numeric',type:secret?'password':'text',maxLength:limit,autocomplete:'off'});
   return input;
 }
-function beacon(open,top) {
+function beacon(open,top,mount) {
   const host=el('div',null,document.body);
   host.setAttribute('data-next-room','');
   const root=host.attachShadow({mode:'open'});
@@ -22,10 +22,11 @@ function beacon(open,top) {
   // so the room remains reachable on a scorecard or during a rematch.
   const place=()=>{
     const topLayer=[...document.querySelectorAll('dialog[open]')].at(-1);
-    const parent=topLayer?.querySelector('#recordActions')||topLayer||document.fullscreenElement||document.body;
+    const target=typeof mount==='function'?mount():mount;
+    const parent=topLayer?.querySelector('#recordActions')||topLayer||(target?.isConnected?target:null)||document.fullscreenElement||document.body;
     if(host.parentNode===parent) return;
     b.style.cssText=base;
-    if(topLayer) {
+    if(topLayer||parent===target) {
       b.style.position='static';
       b.style.transform='none';
       b.style.minHeight='38px';
@@ -198,7 +199,7 @@ export function open(options,api) {
     connected=true;attempt=0;
     route=msg.code;
     try{sessionStorage.setItem(key,JSON.stringify({code:route,token:sid,at:Date.now()}));}catch{}
-    if(!buttonBar)buttonBar=beacon(show,options.top||'max(4px, env(safe-area-inset-top))');
+    if(!buttonBar)buttonBar=beacon(show,options.top||'max(4px, env(safe-area-inset-top))',options.mount);
     badge();
     const me=state.players.find(p=>p.index===state.index);
     if(me?.score!=null)pending=null;
@@ -217,6 +218,7 @@ export function open(options,api) {
       show();
       options.onResults?.(msg);
     }else if(msg.status==='wait'&&finished&&!page.dlg.open)show();
+    options.onState?.(msg);
     if(page.dlg.open)draw();
   }
   function dial(code,pin=''){
@@ -269,9 +271,9 @@ export function open(options,api) {
     if(!done&&!document.hidden&&!connected&&route&&ws?.readyState===3)dial(route);
   },{signal:lifetime.signal});
   current={game,mode,show,leave,active:()=>!done&&state?.status==='play',
-    post(score){
+    post(score,proof){
       if(!this.active()||!Number.isSafeInteger(score)||pending||state.players.find(p=>p.index===state.index)?.score!=null)return false;
-      pending={score,turn:live};
+      pending={score,turn:live,proof};
       if(connected)send('post',pending);
       return true;
     },

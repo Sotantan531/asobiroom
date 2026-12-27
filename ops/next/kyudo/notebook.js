@@ -102,6 +102,8 @@ export function notebook({start,flightAt,targets}) {
     for(const n of [-20,0,20]) btn(group,n===0?'無風':windLabel(n/10),()=>{slider.value=n;set();});
     btn(frm,'稽古を始める',()=>launch(training(items[+select.value],+slider.value)),'ss-main');
     node(frm,'small','個人記録とXPの対象外。直近の矢所はこの端末で確認できます。');
+    if(/^#study-(wind|far)$/.test(location.hash))
+      btn(frm,'攻略ガイドへ戻る',()=>{location.href='/dev/platform/features/guides/kyudo/index.html#quick-practice';});
   }
   function book(active) {
     flip('射の記録','book');

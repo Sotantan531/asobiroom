@@ -2,6 +2,11 @@
 // scores, not cheaters. The regular XP and per-game score APIs stay separate.
 const individual = (max,players=4,opts={})=>({max,players,min:0,league:true,...opts});
 const rules = new Map([
+  ['billiards/cue-cup', individual(5000)],
+  ['crystal-pop/relay', individual(90000000,4,{cooperative:true,relay:true,league:false,crystal:true})],
+  ['crystal-pop/duel', individual(90000000,4,{league:false,crystal:true})],
+  ['crystal-pop/monthly', individual(90000000,0)],
+  ['crystal-pop/endless', individual(500000000,0)],
   ['bowling/hundred', individual(100,4,{fixed:1})],
   ['bowling/trick', individual(5,4,{fixed:1})],
   ['bowling/tour', individual(900,0)],

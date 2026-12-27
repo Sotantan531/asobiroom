@@ -57,3 +57,9 @@ python -B ops/next/bowling/perf-test.py "$REFRESH_JSON" "$FEATURES_FILE" "$SCREE
 |ゲーム一式のgzip容量|235,888 B|257,543 B|
 
 同時実行負荷やGCで値は変動する。実機の改善率や30/60/120 FPS達成は判断できない。PCの100本テストでは当初ソフトウェア描画中に50秒の制限を超過した。ミニピンの描画と読み込みを見直し、試験の待ち時間を150秒まで許容して終了と再生を再確認した。端末での追加計測が必要。
+
+## 攻略ガイドからの練習
+
+`#study-10` は10番ピン1本、`#study-split` は7番・10番の2本を道場で選択する。投球は自動で始めない。タイトルと結果から `/dev/platform/features/guides/bowling/index.html` に戻れる。練習時の初期選択によって普段の道場の配置やツアーの中断記録を変更しない。
+
+`python -B ops/next/bowling/lesson-test.py "$INPUT" "$FEATURES" "$OUT"` はChromiumのCanvas描画を使い、320×568、390×844、568×320、1440×900で各入口の選択、手動開始、ピン配列を確認した。390幅では実際の物理時計を進めて各5投を完了し、元の配置、途中スコア、ツアーベストの保持と結果から攻略ページへの遷移を確認した。証跡例は `bowling-study-split-320.png` と `bowling-practice-10.png`。

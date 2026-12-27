@@ -1,0 +1,85 @@
+.gamebuttons #clubButton {
+  background:#112d3c; color:#93fff3; border-color:#275d73; font-weight:800;
+  box-shadow:inset 0 -3px 0 #31b7b0; letter-spacing:.015em;
+}
+.gamebuttons button { padding-inline:4px; min-width:0 }
+#dartVenue { position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;pointer-events:none;opacity:.83 }
+.dart-club #dartVenue { display:block }
+.dart-club #stage::after { box-shadow:0 0 30px #62ebeb88 }
+.dart-club #mode { color:var(--ice) }
+#modal[data-kind=lounge] { width:min(94vw,686px); overflow-x:hidden }
+#modal[data-kind=lounge] #content { padding:0 }
+.lounge-window { position:relative; background:#081422;overflow:hidden }
+#lounge { display:block;width:100%;height:auto;aspect-ratio:1000/436 }
+.club-ribbon { display:flex; align-items:center; gap:10px; padding:11px 20px; color:#ffe5c5;
+  background:linear-gradient(0deg,#061624f5,#081825b6 62%,transparent); position:absolute; inset:auto 0 0 }
+.club-ribbon span { font:900 17px/1.4 var(--sport); color:#061624; border-radius:3px; padding:.05em .45em; background:#79f8e1 }
+#content .club-ribbon h2 { margin:0; font:900 italic clamp(18px,4vw,25px)/1.1 var(--sport); letter-spacing:.035em }
+.club-ribbon button { margin-left:auto; background:#122432e3; color:#fff; border-color:#77c5cd; min-height:36px; padding-inline:15px }
+.dart-setup { padding:15px 22px 18px }
+#content .dart-options { display:flex;gap:10px }
+#content .dart-options label { flex:1; margin-top:8px }
+#content #flightHint { font-size:13px; line-height:1.5; margin:9px 0; min-height:2.8em }
+#content #flightChallenge { color:var(--warm); font-weight:800; font-size:14px; margin:6px 0 }
+#content .dart-setup .buttons { margin:9px 0 14px }
+#content .dart-legal { font-size:11px; line-height:1.54; margin:10px 0 0 }
+#goalQuick { display:flex; gap:4px; margin:8px 0 }
+#goalQuick button { flex:1; min-width:0; padding:5px 0; min-height:35px; border-radius:7px; color:var(--ice) }
+.dart-details { border-top:1px solid var(--edge); margin:0; padding-block:11px }
+.dart-details summary { cursor:pointer; color:var(--ice); font-size:14px; font-weight:760 }
+#content .dart-details p { line-height:1.6; font-size:12px; margin:8px 0 4px }
+.dart-prefs { display:flex; flex-wrap:wrap; gap:8px 18px; margin:12px 0 }
+#content .dart-prefs label { display:flex; align-items:center; gap:6px; font-size:13px }
+#content .dart-prefs input { min-height:18px; width:18px; height:18px; margin:0; accent-color:var(--ice) }
+.dart-report dl { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; margin:10px 0 }
+.dart-report dl div { background:var(--tile); border-radius:8px; border:1px solid var(--edge); padding:7px 8px }
+.dart-report dt { color:var(--sub); font-size:11px }
+.dart-report dd { color:var(--ice); font-size:17px; font-weight:800; margin:0 }
+.dart-report h3 { font-size:13px; margin-top:12px }
+.dart-report ol { display:grid; grid-template-columns:repeat(21,1fr); list-style:none; margin:6px 0; padding:5px 3px;
+  border-radius:8px; background:var(--tile); font-size:11px; gap:2px }
+.dart-report li { display:grid; grid-template-rows:17px 66px 16px; align-items:end; justify-items:center; min-width:0 }
+.dart-report small { color:var(--sub); font-size:9px }
+.dart-report li i { border-radius:2px 2px 0 0; width:84%; height:max(var(--dart-bar),1px); background:var(--ice) }
+.dart-report li:last-child i { background:var(--warm) }
+#dartExtras { display:flex; flex-wrap:wrap; gap:5px; margin:10px 0 }
+#dartExtras button { flex:auto; color:var(--ice); font-size:12px; padding:6px; min-height:36px }
+#content #dartExtras p { flex-basis:100%; font-size:13px; font-weight:740; margin:0; color:var(--warm) }
+#flightFilm { width:100%; display:block; background:#051122; aspect-ratio:4/3; border-radius:10px }
+#content #flightSpeed { flex:0 0 28% }
+#content #flightScrub { margin:6px 0 }
+@media (max-width:440px),(max-height:475px) {
+  .gamebuttons { gap:4px }
+  .gamebuttons button { font-size:11px; padding-inline:2px }
+  .gamebuttons #onlineButton { flex:1.23 }
+  .dart-setup { padding:11px }
+  .club-ribbon { padding:8px 10px; gap:7px }
+  #content .dart-setup select { font-size:13px }
+  .dart-report ol { font-size:9px; gap:1px }
+  .dart-report dl { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .dart-report li small { font-size:8px }
+}
+@media(orientation:landscape) and (max-height:520px) {
+  #modal[data-kind=lounge] { width:min(96vw,760px) }
+  #modal[data-kind=lounge] #content { display:grid;grid-template-columns:minmax(0,1fr) minmax(290px,1.13fr) }
+  .lounge-window { position:sticky;top:0; height:94dvh; display:grid;place-items:center }
+  #lounge { width:100%;height:100%;object-fit:cover }
+  #content .club-ribbon h2 { font-size:14px }
+  .club-ribbon span { display:none }
+  #content .dart-setup { padding:10px }
+  #content .dart-options label { margin-top:4px }
+}
+.dart-linked :is(#onlineButton,#settings,#modal[data-kind=result] button[onclick="setup()"]) { display:none }
+.dart-club #dartVenue[hidden] { display:none }
+.dart-club #turn { white-space:nowrap }
+@media(max-width:520px) {
+  .dart-report ol { grid-template-columns:repeat(11,minmax(0,1fr)); row-gap:10px }
+  .dart-report li { grid-template-rows:14px 45px 14px }
+  .dart-report li i { width:64% }
+  .dart-club #turn {font-size:12px}
+}
+
+.dart-setup .flight-guide {
+  display:inline-flex;align-items:center;color:var(--ice);font-size:13px;font-weight:700;
+  min-height:38px;margin:0 0 9px;text-underline-offset:3px
+}

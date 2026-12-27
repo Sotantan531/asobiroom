@@ -94,7 +94,7 @@ export class NextArena extends DurableObject {
         info.stamp=now;
         ws.serializeAttachment(info);
       }
-      this.session().handle(ws,msg,now);
+      await this.session().handle(ws,msg,now);
     }catch(e){
       send(ws,{type:'error',text:cleanMessage(e)});
       if(!Number.isInteger(info.index))ws.close(4003,'Unable to join');

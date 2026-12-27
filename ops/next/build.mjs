@@ -11,6 +11,9 @@ import {nextAsset,featureOverlay,nextArena,integrate} from './gateway.mjs';
 import {seasonOverlay} from './kyudo/apply.mjs';
 
 const notes={
+  darts:'3Dダーツバー、空気抵抗・矢の接触、道場とアラウンド・ザ・クロック、通信ダブルス、投球解析・リプレイ。',
+  'crystal-pop':'星図300面・12守護獣、星の遠征、星空リレー、15手対戦、同じ初期配置と手順の再生。',
+  'sector-02':'全5夜の連夜観測、仮面の来訪者、赤外線監視・非常電源、方向音と字幕、記録と2結末。',
   kyudo:'弓道専用配信 7294acf を維持。四季の射会12戦、横風の稽古、実測の矢所と弾道、挑戦状。',
   reversi:'詰めリバーシ128問、上級CPU、棋譜の保存・分岐・形勢グラフ、盤と視点。',
   'sector-01':'庭園の蝋管、方向表示、事件簿と探索の軌跡、地下揚水棟の新章・監視盤・3結末。',
@@ -24,7 +27,7 @@ export const inject=(s,id)=>{
 };
 export async function build(original,ids) {
   const files={...original};
-  for(const name of ['start.js','sheet.css','sheet.js','film.js','room.js','league.js'])files['next/core/'+name]=file('core/'+name);
+  for(const name of ['start.js','sheet.css','sheet.js','film.js','room.js','league.js','vault.js'])files['next/core/'+name]=file('core/'+name);
   files['next/core/qr.js']=roomQR();
   for(const id of ids){
     if(!Object.hasOwn(notes,id))throw Error('Document DEV QA revision '+id);

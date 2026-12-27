@@ -118,7 +118,7 @@
       return v && v[2]===mode?v[1]:null;
     },
     room: options => show('room', {...options, setClient:c => {client=c;}}),
-    post: score => client?.post(score) || false,
+    post: (score,proof) => client?.post(score,proof) || false,
     move: move => client?.move(move) || false,
     roomActive: () => !!client?.active(),
     closeRoom: () => client?.leave(),

@@ -1,3 +1,4 @@
+import {checkCrystal} from './crystal.mjs';
 import {roll,rule,standings,validMove,validScore} from './rules.mjs';
 
 export const expiry=30*60_000;
@@ -80,7 +81,7 @@ export class Room {
       for(const message of this.signals.values())send(ws,message);
     }
   }
-  handle(ws,msg,now) {
+  async handle(ws,msg,now) {
     const sender=ws.deserializeAttachment()?.index;
     const current=this.state;
     ensure(current,'部屋が見つかりません。');
@@ -125,6 +126,7 @@ export class Room {
         } else {
           if(msg.seq<=player.seq){send(ws,{type:'ack',seq:msg.seq,turn:next.turn});return;}
           ensure(msg.seq===player.seq+1,'再接続して操作を確認してください。');
+          if(r.crystal)ensure(await checkCrystal(next,sender,msg)&&this.state===current,'この手は指せません。盤面と手番を確認してください。');
           next.log=[...next.log,packet].slice(-80);
           player.seq=msg.seq;
           this.save(next,now);
@@ -138,6 +140,7 @@ export class Room {
           return;
         }
         ensure(live && player.score===null && validScore(r,msg.score),'この記録は登録できません。');
+        if(r.crystal)ensure(await checkCrystal(next,sender,msg)&&this.state===current,'盤面と記録が一致しません。');
         player.score=msg.score;
         break;
       case 'again':

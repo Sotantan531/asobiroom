@@ -1,0 +1,38 @@
+<dialog id="orbit" aria-labelledby="orbitTitle">
+  <div class="c-sky">
+    <canvas width="1000" height="680" aria-hidden="true"></canvas>
+    <div class="c-space">
+      <div class="c-head"><div><small>CRYSTAL POP　／　STORY</small><h2 id="orbitTitle">星の航路</h2></div>
+        <button id="orbitClose" type="button">閉じる</button>
+      </div>
+      <nav aria-label="星の航路">
+        <button data-tab="story">星図</button><button data-tab="play">遠征・練習</button>
+        <button data-tab="party">対戦・協力</button><button data-tab="journal">記録</button>
+      </nav>
+      <div class="c-scene" data-pane="story">
+        <div class="c-chapter">
+          <button id="orbitPrev" aria-label="前の章">‹</button>
+          <select id="orbitSelect" aria-label="章を選ぶ"></select>
+          <button id="orbitAfter" aria-label="次の章">›</button>
+        </div>
+        <div id="orbitNodes"></div>
+        <div id="orbitFocus">
+          <div id="orbitCreature"></div>
+          <div id="orbitMission">
+            <small id="orbitNo"></small>
+            <h3 id="orbitTarget"></h3>
+            <p id="orbitInfo"></p>
+          </div>
+        </div>
+        <div class="c-depart">
+          <button id="orbitGo" class="primary">出発する</button>
+          <button id="orbitContinue" hidden>続きから</button>
+        </div>
+      </div>
+      <div class="c-options" data-pane="play" hidden></div>
+      <div class="c-options" data-pane="party" hidden></div>
+      <div class="c-options" data-pane="journal" hidden></div>
+      <p id="orbitMessage" role="status"></p>
+    </div>
+  </div>
+</dialog>

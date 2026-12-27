@@ -66,6 +66,20 @@ for(const [range,status,bytes] of [['bytes=0-1',206,'01'],['bytes=7-',206,'789']
 }
 const guide=await featureOverlay({method:'GET'},'/guides/kyudo/index.html',new Response('<main></main>'));
 assert.match(await guide.text(),/study-wind/);
+for(const [slug,hashes] of Object.entries({
+  darts:['study-60','study-21','study-double'],bowling:['study-10','study-split'],
+  'crystal-pop':['study-chain'],kyudo:['study-wind','study-far']
+})){
+  for(const doc of ['index.html','']){
+    const marker='<section class="prior"><h2>もとの教材</h2></section>';
+    const src='<main>'+marker+'</main>';
+    const r=await featureOverlay({method:'GET'},'/guides/'+slug+'/'+doc,new Response(src));
+    assert.equal(r.headers.get('X-Asobiroom-Next'),rev);
+    const text=await r.text();
+    assert(text.includes(marker));
+    for(const h of hashes)assert(text.includes('#'+h+'"'));
+  }
+}
 assert.equal(circuit.length,12);
 assert.equal(merit({best:Object.fromEntries(circuit.map(s=>[s.id,{score:s.max}]))}).level,'皆伝');
 assert.equal(training('standard',31),undefined);

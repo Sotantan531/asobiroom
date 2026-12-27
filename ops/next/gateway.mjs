@@ -14,12 +14,32 @@ export async function nextAsset(req,env,u) {
 }
 
 export async function featureOverlay(req,file,res) {
-  if(req.method!=='GET'||file!=='/guides/kyudo/index.html')return new Response(res.body,{headers:res.headers});
+  const id=/^\/guides\/([a-z0-9-]+)\/(?:index\.html)?$/.exec(file)?.[1];
+  // Text and targets are static, independent of query strings or accounts.
+  const drills={
+    kyudo:['矢道の風を読む','同じ横風で四射。矢所がまとまったら、風上に少しだけ狙いを戻します。次に同じ風速で遠的へ移り、飛翔時間と左右のずれを比べましょう。',
+      ['wind','近的で横風を試す'],['far','遠的で比べる']],
+    bowling:['右端の1本と、離れた2本','10番だけのときは左に立ち、右手前の板を目印にしてみましょう。7・10番が残ったときは、片方の外側に薄く当て、奥の反射板で跳ね返す角度を探します。反射板はこの練習専用です。',
+      ['10','10番ピンを狙う'],['split','7・10番を残して試す']],
+    darts:['残りを偶数に整える','ダブルアウトで60点ならシングル20からダブル20へ。21点ならシングル1で20点を残してダブル10へ。外したときは、次の1投で偶数を残せる区画を探しましょう。',
+      ['60','残り60点から'],['21','残り21点から'],['double','ダブル20の練習']],
+    'crystal-pop':['落ちてくる宝石で3連鎖','上から3段目と4段目の中央を入れ替えると、3回連続で消える配置です。最初の列が消えたあと、どの色が落ちてくるでしょう。手本のボタンで同じ一手を試せます。',
+      ['chain','この盤面で練習する']]
+  };
+  if(req.method!=='GET'||!Object.hasOwn(drills,id))return new Response(res.body,{headers:res.headers});
   const h=new Headers(res.headers);
   for(const k of ['Content-Length','Content-Encoding','ETag'])h.delete(k);
   h.set('X-Asobiroom-Next',revision);
-  const links='<section><h2>矢道の風を読む</h2><p>同じ横風で四射。矢所がまとまったら、風上に少しだけ狙いを戻します。次に同じ風速で遠的へ移り、飛翔時間と左右のずれを比べましょう。</p><p><a class="button" href="/dev/kyudo/#study-wind">近的で横風を試す</a>　<a class="button" href="/dev/kyudo/#study-far">遠的で比べる</a></p></section>';
-  return new Response((await res.text()).replace('</main>',()=>links+'</main>'),{headers:h});
+  const [title,description,...choices]=drills[id];
+  const path=id==='kyudo'?'/dev/kyudo/':'/dev/refresh/'+id+'/';
+  const links='<section id="quick-practice"><h2>'+title+'</h2><p>'+description+'</p>'+
+    '<div style="display:flex;flex-wrap:wrap;gap:10px;margin-block:14px">'+
+    choices.map(([hash,caption])=>'<a class="button" href="'+path+'#study-'+hash+'">'+caption+'</a>').join('')+'</div></section>';
+  const html=await res.text();
+  const first=html.match(/<h2\b[^>]*>/);
+  const at=first?html.lastIndexOf('<section',first.index):-1;
+  const target=at>html.indexOf('<main')?at:html.lastIndexOf('</main>');
+  return new Response(target<0?html:html.slice(0,target)+links+html.slice(target),{headers:h});
 }
 
 // No passthrough of authentication cookies, device headers or referrers.

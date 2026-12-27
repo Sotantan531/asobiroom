@@ -1,3 +1,5 @@
+import CrystalGame from '../../../crystal-pop/engine.js';
+import {expedition,stage} from '../crystal-pop/expedition.js';
 import {createLocal} from './local.mjs';
 import {rule,standings,validScore,month} from './rules.mjs';
 import assert from 'node:assert/strict';
@@ -99,4 +101,43 @@ try{
   await back.read(m=>m.status==='wait');
   y.send('close');
   console.log('rooms: pin, ready, shared start, invalid score, host transfer, recovery, replay protection, results and rematch PASS');
+  const Engine=expedition(CrystalGame);
+  for(const mode of ['relay','duel']){
+    const info={game:'crystal-pop',mode};
+    const A=await member(a,'new','',info);
+    const first=await A.read(m=>m.type==='state');
+    const B=await member(b,first.code,'',info);
+    await B.read(m=>m.type==='state');
+    for(const p of [A,B])p.send('ready',{ready:true});
+    await A.read(m=>m.players?.length===2&&m.players.every(p=>p.ready));
+    A.send('start');
+    const {seed,turn}=await A.read(m=>m.status==='play');
+    const g=new Engine(stage(mode==='duel'?20:25*(1+seed%12),seed,mode));
+    A.send('post',{turn,score:8});
+    await A.read(m=>m.type==='error');
+    if(mode==='relay'){
+      for(const [who,move] of [[B,{a:0,b:1,ply:0}],[A,{a:0,b:7,ply:0}],[A,{a:0,b:1,ply:9}]]){
+        who.send('move',{turn,seq:1,move});
+        await who.read(m=>m.type==='error');
+      }
+    }
+    while(!g.dead){
+      const [i,j]=g.possible(),ply=g.actions.length;
+      if(mode==='relay'){
+        const seat=ply%2?B:A;
+        seat.send('move',{turn,seq:Math.floor(ply/2)+1,move:{a:i,b:j,ply}});
+        const packet=await seat.read(m=>m.type==='move'&&m.move.ply===ply);
+        assert.equal(packet.index,ply%2);
+      }
+      assert(await g.play(i,j));
+    }
+    const proof=mode==='duel'?g.actions:undefined;
+    A.send('post',{turn,score:g.score+1,proof});
+    await A.read(m=>m.type==='error');
+    for(const who of [A,B])who.send('post',{turn,score:g.score,proof});
+    const done=await A.read(m=>m.status==='results');
+    assert(done.ranks.every(p=>p.rank===1&&p.score===g.score));
+    A.send('close');
+    console.log('crystal-pop',mode,'recomputed',g.actions.length,'moves, rejected invalid scores, tie PASS');
+  }
 }finally{await mf.dispose();}

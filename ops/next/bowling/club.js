@@ -5,6 +5,8 @@ import {describeShot,drawMap,verticalReplay} from './overlay.js';
 const $ = id=>document.getElementById(id);
 const nth = (list,index) => Number.isSafeInteger(index) && index>=0 && index<list.length;
 const next = window.AsobiNext;
+const guideURL='/dev/platform/features/guides/bowling/index.html';
+const lesson=new Map([['#study-10','10'],['#study-split','7,10']]).get(location.hash);
 
 export class BowlingClub {
   locker = new Locker();
@@ -51,6 +53,15 @@ export class BowlingClub {
       this.invite=null;
       this.preview();
     });
+    if(lesson) {
+      const index=splits.findIndex(s=>s.pins.join(',')===lesson);
+      if(index>=0) {
+        // Preselect only. Do not write the visitor's normal split choice.
+        option.value=String(index);
+        $('modeSetting').value='split';
+        $('modeSetting').dispatchEvent(new Event('change'));
+      }
+    }
     for(const mode of Object.keys(modes)) {
       if(next?.roomInvite?.(mode)&&['hundred','trick'].includes(mode)) {
         $('modeSetting').value=mode;
@@ -94,6 +105,12 @@ export class BowlingClub {
     $('clubNote').hidden=!config;
     $('clubNote').textContent=(duel?'挑戦記録 '+duel.score+config.unit+' ｜ ':'')+
       (mode==='tour' && stage?'続きから ｜ ':'')+(info||'');
+    if(lesson && mode==='split') {
+      const back=document.createElement('a');
+      back.href=guideURL;back.textContent='攻略ガイドに戻る';
+      back.style.cssText='display:inline-block;color:var(--mint);font-weight:750;text-underline-offset:3px;white-space:nowrap;padding:3px 6px';
+      $('clubNote').append(back);
+    }
     $('newGame').firstChild.textContent=mode==='tour' && stage ? '第'+(stage+1)+'戦を始める ' : 'ゲーム開始 ';
     if(config) $('preview').hidden=true;
     if(mode==='practice') $('preview').textContent='投球でオイルが変化。「分析・回転」で回転数や軸角を指定できます。';
@@ -319,6 +336,7 @@ export class BowlingClub {
     next?.finish?.(result);
     if(this.inRoom && next?.roomActive?.()) next.post(result.score);
     this.inRoom=false;
+    if(lesson && match.mode==='split') add('攻略ガイドに戻る',()=>location.assign(guideURL));
     if(next?.share) add('挑戦状を送る',()=>next.share(result));
     if(next?.league && match.mode!=='split')
       add('月間リーグ',()=>next.league({...result,limit:this.special.limit}));
