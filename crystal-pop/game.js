@@ -409,7 +409,7 @@ function finish() {
   playClock.clearTimeout(wakeTimer);
   draw(time());
   if (grandPrix) return grandPrix.finish(game.score);
-  window.asobiPlayer?.result?.('crystal-pop', {combo:maxCombo, hard:+(game.won && game.mode==='hard')});
+  window.asobiPlayer?.result?.('crystal-pop', {combo:maxCombo, hard:+(!!game.won && game.mode==='hard')});
   if (game.won) window.asobiPlayer?.record('crystal-pop','clear');
   showPanel('result');
   $('#resultKicker').textContent=game.won?'BRILLIANT!':'ONE MORE SPARK';

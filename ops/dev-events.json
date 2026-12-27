@@ -17,7 +17,7 @@
   [
     "crystal-pop/game.js",
     "  draw(time());\n",
-    "  draw(time());\n  window.asobiPlayer?.result?.('crystal-pop', {combo:maxCombo, hard:+(game.won && game.mode==='hard')});\n"
+    "  draw(time());\n  window.asobiPlayer?.result?.('crystal-pop', {combo:maxCombo, hard:+(!!game.won && game.mode==='hard')});\n"
   ],
   [
     "darts/game.js",
