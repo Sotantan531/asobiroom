@@ -117,8 +117,57 @@ def ready(a, b):
     b.tap("[data-op=ready]")
     for p in (a, b):
         p.wait_for_selector("#kyudoLive")
+        # Record the visibility changes in the page, so that slow rendering
+        # or a screenshot cannot hide a too-short confirmation.
+        p.eval_on_selector("#landingView", """view => {
+            window.landings = [];
+            new MutationObserver(() => {
+                const open = landings.at(-1);
+                if (open && open.end == null) {
+                    if (!view.hidden && view.dataset.turn === open.turn) return;
+                    open.end = performance.now();
+                }
+                if (view.hidden) return;
+                landings.push({
+                    turn: view.dataset.turn, start: performance.now(), wall: Date.now(),
+                    label: view.querySelector('.landing-label').innerText,
+                    distance: view.querySelector('.landing-distance').innerText,
+                    width: view.getBoundingClientRect().width,
+                    paper: !!view.querySelector('canvas').getBoundingClientRect().width
+                });
+            }).observe(view, {attributeFilter: ['hidden', 'data-turn']});
+        }""")
     assert a.evaluate("matchState.players") == b.evaluate("matchState.players")
     assert a.evaluate("matchState.options") == b.evaluate("matchState.options")
+
+
+def check_landing(shooter, opponent, result, name):
+    serial = result["turn"]["id"]
+    seen = f"landings.filter(l => l.turn === '{serial}')"
+    wait_for_state(shooter, seen + ".length > 0")
+    row = shooter.evaluate(seen + "[0]")
+    assert row["label"] and row["width"] > 0, row
+    if result["shot"]["ground"]:
+        assert not row["paper"] and "手前" in row["label"], row
+    else:
+        assert row["paper"] and row["distance"].endswith(" cm"), row
+        cm = float(row["distance"].split()[-2])
+        assert abs(cm - result["distance"] / 10) < .051, (row, result["distance"])
+        if result["turn"]["target"] == "enteki":
+            assert row["label"] == str(result["verdict"]["points"]) + "点"
+    # Local workerd and Chromium share the system clock. Allow for the
+    # client's clock estimation when comparing against the public packet.
+    impact = result["at"] + result["shot"]["contactTime"] * 1000
+    assert row["wall"] >= impact - 100, (row, impact)
+    if result["turn"].get("next"):
+        seat = result["turn"]["seat"]
+        assert shooter.evaluate(f"matchState.turns[{seat}].id !== {serial}")
+    capture(shooter, name)
+    wait_for_state(shooter, seen + "[0].end != null")
+    [row] = shooter.evaluate(seen)
+    assert 2700 <= row["end"] - row["start"] < 4500, row
+    assert not opponent.evaluate(seen), "opponent saw the shooter's personal landing panel"
+    print(name, row["label"], row["distance"], round(row["end"]-row["start"]), "ms", flush=True)
 
 
 def shoot(pages, serial, target):
@@ -191,6 +240,8 @@ def shoot(pages, serial, target):
         assert abs(result["turn"]["aim"]["y"]) < 0.0001
     else:
         assert result["shot"]["ground"]
+    if full or p.evaluate("matchState.phase === 'ended'"):
+        check_landing(p, other, result, f"landing-{target}-{serial}")
     if far:
         assert result["shot"]["target"]["z"] == -60
         assert result["verdict"]["hit"] == full
@@ -353,6 +404,7 @@ def team(a, b, far):
             assert last["turn"]["slot"] == slot
             assert last["shot"]["target"]["x"] == turn["targetX"]
             assert abs(last["shot"]["origin"]["x"] - last["turn"]["shooterX"]) < .3
+            check_landing(active, other, last, f"landing-team-{slot}")
         previous = other.evaluate("matchState.round")
         assert previous["count"] == [3,0]
     other.reload(wait_until="domcontentloaded")
@@ -450,6 +502,7 @@ def run(browsers, case):
             p.wait_for_selector("#menu")
             assert p.locator("#onlineOpen").is_enabled()
             assert p.locator("#onlineSight i").is_hidden()
+            assert p.locator("#landingView").is_hidden()
             assert p.evaluate("sessionStorage.getItem('asobiroom-kyudo-room-v1') === null")
             if case.startswith("enteki"):
                 expected = "enteki" if case == "enteki" and not i else "school"

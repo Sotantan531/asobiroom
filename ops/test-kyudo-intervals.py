@@ -101,7 +101,7 @@ window.lineCheck={
   test(control,n,goal,skip){
     this.start(control,n,goal);
     const seen=[],tails=new Map();
-    let rearmed=0, waiting=0, transferred=0, last=null;
+    let rearmed=0, waiting=0, transferred=0, last=null, firstContact=null;
     for(let i=0;i<120*900&&!session.finished;i++){
       if(skip && state==='prep') {skipPreparation();skipPreparation()}
       if(state==='breathe'){
@@ -120,6 +120,14 @@ window.lineCheck={
       }
       if(state==='review')nextShot();
       runUpdate(1/120);
+      if(control==='all' && !skip && records.length<2){
+        if(records.length)firstContact??=clock;
+        const showing=firstContact!=null && clock-firstContact<3-1e-8;
+        verify($('landingView').hidden!==showing,'personal impact duration');
+        if(showing && clock-firstContact>1)
+          verify(activeLane===1 && $('landingView').dataset.turn==='1','handoff lost the previous arrow');
+      }
+      if(control==='coach')verify($('landingView').hidden,'CPU shot took over personal view');
       if(i%3)continue;
       for(const [k,{plan:p}] of match.tails){
         if(tails.get(k)===p)continue;

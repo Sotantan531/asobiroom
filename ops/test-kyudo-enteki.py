@@ -108,11 +108,17 @@ with sync_playwright() as pw:
         assert run(100,'hold')[0]=='hiki'
         assert run(815)[0]=='kai'
         snap('kai'+str(number))
-        assert run(74,'shoot',dist)[0]=='flight'
+        assert run(74,'shoot',dist)[0]=='flight' and page.is_hidden('#landingView')
         snap('flight'+str(number))
         assert run(106)[0]=='aftermath'
+        assert page.is_visible('#landingView') and page.is_visible('#landingView canvas')
+        assert page.inner_text('.landing-label') == str([10,9,5][number])+'点'
         snap('hit'+str(number))
-        status=run(404)
+        # Keep the target camera for 3 seconds after contact, then allow
+        # the original 2.2 seconds for zanshin and lowering.
+        assert run(230)[0]=='aftermath' and page.is_visible('#stage.impact-inspect #landingView')
+        assert run(140)[0]=='aftermath' and not page.is_visible('#landingView')
+        status=run(245)
         assert status[0]=='review' and status[2]==[10,9,5][:number+1],status
         snap('review'+str(number))
         if number==1:
@@ -124,7 +130,8 @@ with sync_playwright() as pw:
         assert nextup[0]=='prep' and nextup[1]==('haya' if number==1 else 'otoya'),nextup
         page.keyboard.press('s')
         assert run()[5]
-    assert run(720,'drop')[:3]==['review','otoya',[10,9,5,0]]
+    assert run(25,'drop')[0]=='aftermath' and page.is_hidden('#landingView')
+    assert run(695)[:3]==['review','otoya',[10,9,5,0]]
     click('nextArrow')
     assert run(450)[0]=='result'
     assert page.inner_text('#resultPoints')=='24 / 40'

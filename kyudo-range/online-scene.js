@@ -279,7 +279,8 @@ export function onlineScene(world) {
     if (roof) roof.visible = !wide;
     const quietPlayback = frame.playback?.speed > 2;
     const blend = !own ? 0 : phase === 'flight' && !last.early ? 1 : intoDraw(phase, age);
-    const inspect = !wide && !last?.verdict.fault && phase === 'aftermath' && age < (isEnteki(turn.target) ? 1.15 : 0.55);
+    const inspect = !wide && !last?.verdict.fault && phase === 'aftermath' &&
+      (own || age < (isEnteki(turn.target) ? 1.15 : 0.55));
     const hide = inspect || (!wide && phase === 'flight' && !last.early && clock - flight?.releasedAt > 0.1);
     const leaving = phase === 'exit';
     const moving = frame.lineMove;

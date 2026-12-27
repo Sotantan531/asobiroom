@@ -17,7 +17,7 @@ const PREF = 'asobiroom-kyudo-match-v1';
 
 // The shared game owns the WebGL context and audio graph. This adapter takes
 // over the frame only while an authenticated real-time match is in progress.
-export function createOnline({ config, roster, profile, world, onOpen, onClose }) {
+export function createOnline({ landing, config, roster, profile, world, onOpen, onClose }) {
   const desk = onlineDesk(action);
   const scene = onlineScene(world);
   const sight = document.getElementById('sight').cloneNode(true);
@@ -93,6 +93,7 @@ export function createOnline({ config, roster, profile, world, onOpen, onClose }
     }, profile(), storedSeat());
   }
   function detach() {
+    landing.clear();
     cancel();
     if (playing) {
       playing = false;
@@ -261,7 +262,7 @@ export function createOnline({ config, roster, profile, world, onOpen, onClose }
       releases.set(last.turn.id,last);
       if (releases.size > 240) releases.delete(releases.keys().next().value);
     }
-    if (s.phase === 'ended' && (!playing || !s.last || (net.now() >= s.last.until && !onlineDeparture(s, net.now())))) return finish();
+    if (s.phase === 'ended' && (!playing || !s.last)) return finish();
     if (!playing) {
       playing = true;
       desk.active(true);
@@ -475,9 +476,17 @@ export function createOnline({ config, roster, profile, world, onOpen, onClose }
       preferred : 1 - preferred;
     const tail = state.phase === 'ended' || state.options.progress === 'alternate' ? state.last : state.lasts?.[field];
     const last = tail && (tail.until > now || leaving) ? tail : null;
-    if (state.phase === 'ended' && !last) return finish();
+    if (state.phase === 'ended' && !last) {
+      // Tie limits can go straight to results without an exit animation.
+      // Hold only this client's final frame, never the referee's clock.
+      if (['draw','hits'].includes(state.reason) && landing.online(room, clock)) return;
+      return finish();
+    }
     const turn = last?.turn || ownTurn || state.turns?.[field] || state.turn;
-    if (!turn) return;
+    if (!turn) {
+      landing.online(room, clock);
+      return;
+    }
     const cfg = equipment(room.players[turn.seat].roster[turn.lane], turn.target);
     if (held && ownTurn && net.ready && !held.sentKai) {
       advanceStroke(ownTurn,now);
@@ -530,6 +539,8 @@ export function createOnline({ config, roster, profile, world, onOpen, onClose }
     previousFrame = draw;
     desk.draw(state, turn, draw, now, net.ready, sending, !held && !last && !sending && ownTurn?.began != null);
     scene.render(state, turn, cfg, draw, now, timestamp);
+    // Measure the reading interval after rendering the contact frame.
+    landing.online(room, clock);
     sight.hidden = !(draw.sightEnabled && draw.phase === 'kai' && turn.controller === state.id);
     if (!sight.hidden) {
       const { viewport, camera } = world();

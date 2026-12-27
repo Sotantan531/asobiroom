@@ -47,6 +47,7 @@ import { poseShooter } from './shooter.js?v=kyudo20261227';
 import { replayFrame, slowEnd } from './replay.js?v=kyudo20261227';
 import { shootingForm, atMewari } from './form.js?v=kyudo20261227';
 import { soundscape } from './sound.js?v=kyudo20261227';
+import { LANDING_SECONDS, landingView } from './landing.js?v=kyudo20261227';
 import { makeInk } from './ink.js?v=kyudo20261227';
 import { stationFrame, namePlate } from './signs.js?v=kyudo20261227';
 import { disposeModel } from '../asobi-mesh.js?v=20261220';
@@ -67,6 +68,7 @@ let local=null, beforeLocal, manual=null, previousFirst=1, localRules, tape=null
 const skipped=key=>!!local?.rules.skip.includes(key);
 const activeSide=()=>manual?.side??0;
 const $ = (id) => document.getElementById(id);
+const landing = landingView($('landingView'));
 const systemTheme = matchMedia('(prefers-color-scheme:dark)');
 function matchTheme() {
   let option;
@@ -714,7 +716,7 @@ function setReplay(play) {
   $('formReplay').setAttribute('aria-pressed', String(play));
 }
 // Keep the arms extended on screen for a full beat after the close-up.
-const inspectTime = () => flight?.fault || !impactReview ? 0 : outdoors() ? 1.15 : 0.55;
+const inspectTime = () => flight?.fault || !impactReview || skipped('impact') ? 0 : LANDING_SECONDS;
 function drawPose(human, x, height, replay) {
   const after = flight && ['flight', 'aftermath', 'review'].includes(state);
   const atHome = state === 'menu' || state === 'result';
@@ -1012,7 +1014,7 @@ function pose(dt) {
     customYaw,
     inspect: inspector,
     flight,
-    impact: impactReview,
+    impact: inspecting ? impactReview : null,
     board: board ? boardStations[f].g.position.x : null,
     spectator: watch ? spectator.camera : null,
     slot: { x: spot, impact: c?.impact },
@@ -1728,6 +1730,7 @@ function finishShot(verdict, p) {
   if(match.phase==='enkin') verdict.distance = verdict.ground ? Infinity : flight.shot.error;
   verdict.cause = flight.form.drawForm?.cause;
   recordImpact(p, verdict);
+  if (!skipped('impact')) landing.show(flight.shot, verdict, clock, records.length + 1);
   pushEvent(activeLane, verdict.hit, true, {
     ...verdict,
     impactX: flight.shot.offset.x,
@@ -3167,6 +3170,7 @@ function bestKey() {
   );
 }
 function resetRange() {
+  landing.clear();
   letGo();
   if(local) {
     local=null;manual=null;tape=null;session=null;match=null;
@@ -3787,6 +3791,7 @@ function installInput() {
 function stepMatch(dt) {
   if (paused || mustRehold || tape) return;
   clock += dt;
+  landing.tick(clock);
   stateAge += dt;
   aimSpeed *= Math.exp(-dt * 9);
   const breeze = Math.sin(clock * 0.45 + 0.9) * 0.65 + Math.sin(clock * 0.19 + 2) * 0.35;
@@ -3842,12 +3847,14 @@ function stepMatch(dt) {
         // The featured solo archer is still being inspected; its lowering
         // starts later than that of a team-mate still visible on the line.
         const plan=match.personal;
-        plan.lower=clock+(skipped('impact')?0:inspectTime())+(skipped('hold')?0:1.05);
+        const inspection=inspectTime();
+        popTimer+=inspection; // The score popup is hidden by the target view.
+        plan.lower=clock+inspection+(skipped('hold')?0:1.05);
         plan.end=plan.lower+(skipped('lower')?0:1.05);
       }
     }
   }
-  else if (state === 'aftermath' && stateAge + 1e-9 >= (skipped('hold')?0:1.05)+(skipped('lower')?0:1.15)+(skipped('impact')?0:inspectTime())) {
+  else if (state === 'aftermath' && stateAge + 1e-9 >= (skipped('hold')?0:1.05)+(skipped('lower')?0:1.15)+inspectTime()) {
     state = 'review';
     stateAge = 0;
     impactReview = null;
@@ -3967,7 +3974,7 @@ function frame(now) {
   if (now >= last) last = now;
   syncTime(now);
   if(local?.allCPU && !still && !session.finished && !spectator.skipping && !skipped('cpu'))seekAutomatic();
-  if(local && skipped('cpu') && $('chooseLane').hidden && !manual && !session.finished && !paused && !$('tachiDialog').open && !spectator.skipping)fastForward('mine');
+  if(local && skipped('cpu') && $('landingView').hidden && $('chooseLane').hidden && !manual && !session.finished && !paused && !$('tachiDialog').open && !spectator.skipping)fastForward('mine');
   if (spectator.skipping && state !== 'result') {
     renderSpectator();
     return;
@@ -4056,6 +4063,7 @@ function liveHomeTeam() {
   return session?.watchHome || session?.homeTeam;
 }
 function newRound() {
+  landing.clear();
   Object.assign(spectator, {
     active: local?local.teams.every(t=>t.members.every(p=>!p.human)):!!cfg.coach,
     speed: 1,
@@ -4584,6 +4592,7 @@ function runUpdate(dt) {
 }
 function finishRound() {
   if (session?.finished) return;
+  landing.clear();
   recordResults();
   updateSpectatorVisibility();
   const placed = session.individualRanks?.find((p) => p.college === cfg.college && spectator.supported.has(p.uid));
@@ -4964,6 +4973,7 @@ $('onlineOpen').onclick=async ()=>{
     if(!online){
       const {createOnline}=await import('./online.js?v=kyudo20261227');
       online=createOnline({
+        landing,
         config:()=>cfg,profile:profilePlayerName,
         roster:()=>cfg.roster.map((_,i)=>({...cfg,...member(cfg,i,profilePlayerName(),true),patch:collegePatch(cfg.college)})),
         world:()=>({scene,camera,renderer,software,range,gear,actors,compose,ink,windSock,boardStations,viewport,audio,laneX,sizeBuffers,measureRate,paintWorld}),

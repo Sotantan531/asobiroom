@@ -218,3 +218,33 @@ body[data-venue="enteki"] #hud .shot-records i{font-size:12px}
   #menu #customOpen{white-space:nowrap;font-size:12px}
   #menu #customOpen svg{width:14px}
 }
+
+/* Personal impact stays readable when a different lane takes over the camera. */
+#landingView{
+  position:absolute;z-index:8;pointer-events:none;
+  right:max(16px,var(--safe-right));top:50%;transform:translateY(-50%);
+  width:clamp(146px,16cqw,196px);padding:12px;box-sizing:border-box;
+  background:#102e30f5;border:1px solid #ead4a96b;border-radius:10px;
+  color:#fffcf4;box-shadow:0 4px 16px #0c1c2140;
+  font:500 clamp(12px,1.2cqw,14px)/1.55 system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;text-align:center;
+}
+#landingView canvas{display:block;width:100%;height:auto;border-radius:5px;margin-bottom:8px}
+#landingView .landing-title{display:flex;gap:.65em;align-items:baseline;justify-content:center;color:#eed5a7}
+#landingView b{color:#fff8e7;font:700 1.35em/1.55 var(--mincho);letter-spacing:.06em}
+#landingView strong,#landingView span{display:block}
+#landingView span{color:#bee0d6;font-size:.92em}
+#stage:has(#landingView:not([hidden])) .impact-history{visibility:hidden}
+.watching-tape #landingView,.hide-watch #landingView{visibility:hidden}
+@container (aspect-ratio < 1/1) {
+  #landingView{width:max-content;max-width:96%;display:flex;gap:10px;align-items:center;
+    right:50%;top:auto;bottom:calc(var(--safe-bottom) + 124px);transform:translateX(50%);padding:7px 11px}
+  #landingView canvas{width:clamp(60px,12cqh,96px);margin:0}
+  #stage:has(#skipPrep:not([hidden])) #landingView,
+  #stage.short-start #landingView{bottom:calc(var(--safe-bottom) + 154px)}
+  #stage.impact-inspect #landingView{bottom:max(var(--safe-bottom),4cqh)}
+}
+@container (height < 510px) and (aspect-ratio >= 1/1) {
+  #landingView{width:122px;right:var(--safe-right);padding:6px;top:48%;font-size:11px}
+  #landingView canvas{width:clamp(50px,24cqh,90px);margin:0 auto 2px}
+}
