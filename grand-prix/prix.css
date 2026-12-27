@@ -129,3 +129,17 @@ input::placeholder{color:var(--text);opacity:1}
 #archives summary{overflow-wrap:anywhere}
 #archives details{padding:12px;background:var(--bg);border-radius:10px}
 #content .row+small{margin-top:10px}
+.gp-highlights{margin-top:18px;border-top:1px solid var(--line)}
+.gp-highlights>div{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.gp-highlights button{flex:1 1 145px;font-size:.94rem;color:var(--focus)}
+.gp-highlights button small{font-size:.8rem;margin-top:2px}
+.gp-replay{margin:auto;border:none;border-radius:14px;padding:0;background:#10223a;color:white;
+  width:min(800px,96vw);max-width:none;height:min(860px,95dvh);max-height:none}
+.gp-replay[open]{display:flex;flex-direction:column}
+.gp-replay::backdrop{background:#030d1de0}
+.gp-replay header,.gp-replay footer{display:flex;align-items:center;justify-content:space-between;padding:6px 12px;gap:8px}
+.gp-replay header{font-size:clamp(13px,3.7vw,16px)}
+.gp-replay button{background:#233d5d;border:none;flex:none}
+.gp-replay footer{color:#ffda7a;font-size:1rem;font-weight:800;min-height:58px}
+.replay-track{position:relative;flex:1;background:#0c141c}
+.replay-track iframe{pointer-events:none}

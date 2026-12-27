@@ -1,5 +1,6 @@
 import { create, events, drawCourse, key, nameOK, standings, advance, record, restore } from './rules.mjs';
 import { pastGames, archiveKey, archive } from './archive.mjs';
+import { dartHighlights } from './replay.mjs';
 import { prepare } from './race.mjs';
 import { challenge, dailyKey, addDaily, restoreDaily } from './daily.mjs';
 
@@ -24,6 +25,7 @@ const cover = id => {
 const display = (id,score) => score === null ? '記録なし' : events[id].format(score);
 const brief = (s) => s.round < s.course.length ? '第' + (s.round + 1) + '種目' : '決着戦';
 const member = (s,p) => s.team ? 'AB'[p.group] + ' ・ ' + p.name : p.name;
+const highlights = dartHighlights();
 let clearPictures;
 let state, race, blocked = false, backup = null, fatal = false;
 let daily = false, activeId;
@@ -38,6 +40,7 @@ function read() {
   catch { blocked = true; return null; }
 }
 function save(next) {
+  if (!next.turns.length) highlights.reset();
   const previous = state;
   state = next;
   if (blocked || fatal) return;
@@ -228,7 +231,10 @@ function handoff(target, info) {
   target.append(panel,row);
 
   launch(id,next.name,(state.seed + Math.imul(state.round, 2654435761)) >>> 0, start,
-    score => save(record(state, next.i, score)), () => render());
+    (score,_moves,clips) => {
+      save(record(state,next.i,score));
+      if (id==='darts') highlights.remember(clips,state.round+1,next.i+1);
+    }, () => render());
 }
 
 function launch(id, name, seed, start, finish, show, options = {}) {
@@ -240,9 +246,9 @@ function launch(id, name, seed, start, finish, show, options = {}) {
   $('stage').inert = true;
   $('running').textContent = name + ' ・ ' + (id==='darts' ? 'ダーツ3投' : events[id].title);
   const initial = state;
-  const attempt = prepare($('track'), id, seed, (score,moves) => {
+  const attempt = prepare($('track'), id, seed, (score,moves,clips) => {
     if (initial !== state || race !== attempt) return;
-    finish(score,moves);
+    finish(score,moves,clips);
     // Let the last shot or the actual prize remain visible briefly. The
     // confirmed score is already safe if the player reloads or skips.
     $('running').textContent = name + ' ・ ' + display(id,score);
@@ -381,6 +387,7 @@ function render(message = '') {
     target.append(node('h2',brief(state) + ' ・ ' + events[info.id].title),raceTable(info),
       standingsTable(info),row);
   }
+  highlights.append(target);
   for (const [i,r] of info.races.entries()) {
     if (!info.decided && !info.next && i === state.round) continue;
     const details = node('details');

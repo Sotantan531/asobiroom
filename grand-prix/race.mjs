@@ -9,8 +9,8 @@ const assets = {
   darts: {
     frame:'./darts-frame.html', style:'darts/style.css', layout:'darts/layout.css',
     scripts:[
-      ...['party','board','workshop','rival','flight','modes','arena','sound'].map(name => 'darts/'+name+'.js'),
-      'grand-prix/darts-stage.js','darts/game.js'
+      ...['party','board','workshop','rival','flight','modes','arena'].map(name => 'darts/'+name+'.js'),
+      'grand-prix/darts-stage.js','darts/sound.js','darts/game.js'
     ]
   },
   'crystal-pop': {
@@ -31,7 +31,7 @@ function addAsset(doc, tag, attrs) {
   });
 }
 
-export function prepare(host, id, seed, finished, failed, daily = false) {
+export function prepare(host, id, seed, finished, failed, daily = false, replay = null) {
   const track = assets[id];
   const frame = document.createElement('iframe');
   frame.title = events[id].title;
@@ -83,6 +83,7 @@ export function prepare(host, id, seed, finished, failed, daily = false) {
       else img.remove();
     });
     doc.body.dataset.track = id;
+    if (replay) doc.body.dataset.replay = 'true';
     doc.body.replaceChildren(fragment);
     if (id === 'otoshidama-gacha') doc.getElementById('notice').textContent = '大会限定の1回勝負。通常の図鑑には登録されません。';
     win.addEventListener('keydown', e => {
@@ -92,18 +93,18 @@ export function prepare(host, id, seed, finished, failed, daily = false) {
     let onReady, value = seed;
     const boot = new Promise(resolve => { onReady = resolve; });
     win.AsobiGrandPrix = Object.freeze({
-      seed, daily,
+      seed, daily, replay,
       random() {
         value = (Math.imul(value, 1664525) + 1013904223) >>> 0;
         return value / 4294967296;
       },
       ready(start) { onReady(start); },
-      finish(score,proof) {
-        if (!active || signal.aborted) return;
+      finish(score,proof,clips) {
+        if (replay || !active || signal.aborted) return;
         active = false;
         settled = true;
         frame.inert = true;
-        finished(score,id==='darts' ? proof : moves);
+        finished(score,id==='darts' ? proof : moves,clips);
       }
     });
     const styles = [track.style, track.layout, 'grand-prix/race.css'].filter(Boolean);
@@ -144,8 +145,10 @@ export function prepare(host, id, seed, finished, failed, daily = false) {
     return () => {
       if (active || settled || signal.aborted) return;
       active = true;
-      frame.inert = false;
-      win.focus();
+      if (!replay) {
+        frame.inert = false;
+        win.focus();
+      }
       try { begin(); } catch { error(); }
     };
   }

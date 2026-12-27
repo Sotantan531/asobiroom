@@ -3,15 +3,40 @@
 // never its normal career, ranking or online clients. Keep its release,
 // parabola, segment tests, effects and replay of landed darts unchanged.
 document.body.dataset.drill = 'checkout';
+// Replay is silent and never needs to fetch/decode the effects bank.
+if (AsobiGrandPrix.replay) kit.volume = 0;
 const guidePractice = (() => {
-  const releases = [];
+  const releases = [], clips = [];
+  function replay({clip,rate,landed}) {
+    // Keep the renderer and the real parabola, but remove all scoring,
+    // progression and user input. Slow only the flight clock.
+    const step = stepFlight;
+    stepFlight = (canvas,now) => step(canvas,flight.began+(now-flight.began)*rate);
+    play = (x,y) => {
+      const result = hit(x,y);
+      presentHit(x,y,result);
+      if (motionOK() && stuck.length) reviewAt = arenaClock.performance.now()+350;
+      landed(result);
+    };
+    AsobiGrandPrix.ready(()=>{
+      over = true;
+      stuck = clip.pins.map(pin=>({...pin,mesh:playerMesh}));
+      paintPins();
+      launch(clip.start,clip.velocity,clip.seconds,false);
+    });
+  }
   function configure() {
     rules = {entry:'cu',opponent:'solo',out:'open',bull:'fat',bonus:[0,0]};
     kit.weight = 20;
+    if (AsobiGrandPrix.replay) return replay(AsobiGrandPrix.replay);
     const throwDart = swipeFlight;
     swipeFlight = (start,vx,vy) => {
       releases.push([start[0],start[1],vx,vy]);
       throwDart(start,vx,vy);
+      const {velocity,seconds,last} = flight;
+      const {label,v:score} = hit(last.pos[0],last.pos[1]);
+      clips.push({start,velocity,seconds,label,score,index:releases.length,
+        pins:stuck.map(({x,y,dir,roll})=>({x,y,dir,roll}))});
     };
     const renderMatch = render;
     render = () => {
@@ -48,7 +73,7 @@ const guidePractice = (() => {
     over = true;
     clearWait();
     stopAudio();
-    AsobiGrandPrix.finish(scores[0],releases);
+    AsobiGrandPrix.finish(scores[0],releases,clips);
   }
   return {configure,help,finish};
 })();
