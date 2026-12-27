@@ -63,7 +63,16 @@ export function route(request,env){
 export async function integrateChapel(mods,update,digest){
   if(!/^[a-f0-9]{40}$/.test(update.revision))throw Error('Revision');
   const page=JSON.parse(mods['standard.js'].slice(15).trim().replace(/;$/,''));
-  if(await digest(page)!==update.input)throw Error('The independent preview changed');
+  if(update.previous){
+    // Rebuild from the reviewed original. Only replace a completed install
+    // if the deployed page, route and assets still match the previous build.
+    if(!/^[a-f0-9]{40}$/.test(update.previous.revision))throw Error('Previous revision');
+    for(const key of ['standard.js','chapel-bridge.js','chapel-assets.js']){
+      if(!Object.hasOwn(mods,key)||await digest(mods[key])!==update.previous[key])
+        throw Error('Previous XI preview differs: '+key);
+    }
+  }else if(await digest(page)!==update.input||mods['chapel-bridge.js'])
+    throw Error('The independent preview changed');
   let main=mods['worker.js'];
   if(!mods['chapel-bridge.js']){
     if(mods['chapel-assets.js'])throw Error('Resource collision');

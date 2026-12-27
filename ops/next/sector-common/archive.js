@@ -1,4 +1,4 @@
-import { has, stamp, transient } from './records.js';
+import { has, stamp, grant, transient } from './records.js';
 import { passport } from './passport.js';
 
 export const episodes = [
@@ -71,6 +71,12 @@ export const reports = [
    '鷺沢研究所の扉の向こうで母が笑った。近づくと、同じ長さで途切れる、同じ笑い声が繰り返された。'],
   ['11.reply', '結末 Ⅲ　妹の声', '手掛かり・照合ミス・地点再開なしで記録を送って玄関を出る',
    '「お姉ちゃん」。走り出す前から足音が聞こえる。妹の声に重なって、母が止水栓を回す音がした。'],
+  ['00.relay', '水時計の保守記録', '零号室で五つの管の水圧をそろえる',
+   '23時14分。各棟の記録を重ねた。九人目は水を止めようとして、管の中に声を残した。何度録音を巻き戻しても、そのすぐ後を歩く小さな靴音だけが写らない。'],
+  ['00.ending', '終幕 Ⅰ　雨上がり', '零号室で止水する',
+   '五つの針が重なる。庭の像から水が引き、屋敷の電話が鳴りやんだ。門まで歩く音はひとり分。\n家に着くと、玄関に小さな濡れた靴がそろえてあった。'],
+  ['00.voice', '終幕 Ⅱ　九人目の名前', '五つの資料の数字を零号室の弁に刻み、妹を呼ぶ',
+   '母が名簿から消したのは、妹の名前だった。もう誰にも、あの子の声を試料にさせないために。\n録音にない足音が私を追い越す。扉の先で振り返った妹が、私の名前を呼んだ。'],
 ];
 
 const paper = `
@@ -109,6 +115,10 @@ const paper = `
   .portable button:disabled { opacity:.52 }
   .passport p.copy { color:#9edcc9; padding-top:4px }
   .passport .copy:empty { padding-bottom:0 }
+  .annex {border:1px solid #4d6866;margin-top:14px;padding:12px;background:#0a191c}
+  .annex strong {font-size:16px;font-family:serif;letter-spacing:.09em}
+  .annex p {margin-top:4px;color:#cad9d3;font-size:13px}
+  .annex button {width:100%;margin-top:11px;background:#f1cf94;color:#231b12;border-color:#ffe2b3;font-weight:700}
 `;
 export function openArchive(episode,notice='') {
   if (document.querySelector('aside[data-sector-research]')) return;
@@ -134,10 +144,38 @@ export function openArchive(episode,notice='') {
   if(notice)add('strong',notice).setAttribute('role','status');
   let refresh='';
   passport(body,add,message=>{refresh=message;dialog.close();});
-  for (const [id, title] of [...episodes].sort(([a],[b]) => Number(b===episode) - Number(a===episode))) {
+  const shelf=[...episodes].sort(([a],[b]) => Number(b===episode) - Number(a===episode));
+  const annex=add('section','',body,'annex');
+  add('strong','00　零号室　水時計',annex);
+  if(cleared===5){
+    shelf.unshift(['00','零号室']);
+    add('p','五つの脱出印で扉が開きました。管に残る足音をたどって、最後のひとりを探してください。',annex);
+    const enter=add('button','零号室に入る',annex);
+    enter.dataset.waterclock='';
+    enter.onclick=async()=>{
+      if(enter.disabled)return;
+      enter.disabled=true;
+      const url=new URL('./chamber.js',import.meta.url);
+      try{
+        const lab=await import(url.href);
+        if(!dialog.open||!holder.isConnected)return;
+        lab.enter(dialog,{has,grant,reports,close(){
+          if(dialog.open){refresh='零号室の記録を確認できます。';dialog.close();}
+        }});
+      }catch{
+        if(dialog.open&&!annex.querySelector('[role=alert]'))
+          add('p','零号室を開けません。通信を確認し、もう一度お試しください。',annex).setAttribute('role','alert');
+      }finally{enter.disabled=false;}
+    };
+  }else{
+    const missing=episodes.filter(([id])=>!has('clear.'+id)).map(([id])=>id);
+    add('p','あと'+missing.length+'区画を脱出すると解放。残る区画は '+missing.join('、')+'。',annex);
+  }
+  for (const [id, title] of shelf) {
     const row = add('h3','');
     add('b',id,row); row.append(title);
-    add('span',has('clear.' + id) ? '脱出済' : '記録なし', row);
+    const complete=id==='00'?has('00.ending')||has('00.voice'):has('clear.'+id);
+    add('span',complete ? '脱出済' : '記録なし', row);
     for (const [key,name,where,copy] of reports) {
       if (!key.startsWith(id + '.')) continue;
       if (!has(key)) { add('p','未回収　' + where,body,'hint'); continue; }

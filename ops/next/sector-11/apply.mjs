@@ -50,6 +50,8 @@ export function apply(files) {
   // request for the study and one for its style sheet on the private Worker.
   bundle('study.js',compile('entry.js'));
   bundle('study.css',file('study.css'));
+  bundle('chamber.js',compile('../sector-common/chamber.js'));
+  bundle('zero/mesh.js',file('../../../asobi-mesh.js'));
 
   insert('</head>',`<meta name="robots" content="noindex,nofollow,noarchive"><link rel="stylesheet" href="/${root}study.css">`);
   change('PRIVATE TEST BUILD · 0.2','ECHO SURVEY　／　DEV');

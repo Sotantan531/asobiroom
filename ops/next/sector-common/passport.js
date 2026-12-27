@@ -43,7 +43,7 @@ export function merge(input) {
 
 export function passport(body,add,reload) {
   const panel=add('details','',body,'passport');
-  add('summary','11・別の端末と資料を持ち寄る',panel);
+  add('summary','隔離区画11や別の端末と資料を持ち寄る',panel);
   add('p','11の開発版は保存場所が別です。こちらの資料コードをコピーし、もう一方の事件簿に入力すると、未回収の資料と脱出印だけを追加できます。',panel);
   add('p','含まれるのはこのシリーズの収集状況だけです。名前や得点、取得日時は含みません。サーバーには送信しません。',panel);
   const send=add('div','',panel,'portable');

@@ -15,7 +15,11 @@ export function editChapter(files, chapter, source) {
       for (const name of names) include('next/' + chapter + '/' + name, new URL(name, source));
     },
     common(...names) {
-      for (const name of ['archive.js','records.js','passport.js',...names])
+      // All chapters expose the same optional epilogue after five escapes.
+      // Its scripts, detail geometry and engine load only on explicit entry.
+      const room=['art','case','depth','hand','hardware','ink','style','surface'].map(x=>'zero/'+x+'.js');
+      include('next/sector-common/zero/mesh.js',new URL('../../../asobi-mesh.js',import.meta.url));
+      for (const name of ['archive.js','records.js','passport.js','chamber.js',...room,...names])
         include('next/sector-common/' + name, new URL(name, import.meta.url));
     },
     reuse(chapter,...names) {
