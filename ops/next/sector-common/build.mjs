@@ -15,7 +15,7 @@ export function editChapter(files, chapter, source) {
       for (const name of names) include('next/' + chapter + '/' + name, new URL(name, source));
     },
     common(...names) {
-      for (const name of ['archive.js','records.js',...names])
+      for (const name of ['archive.js','records.js','passport.js',...names])
         include('next/sector-common/' + name, new URL(name, import.meta.url));
     },
     reuse(chapter,...names) {

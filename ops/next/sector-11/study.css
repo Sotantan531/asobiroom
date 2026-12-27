@@ -1,0 +1,195 @@
+/* The brass plates match the gauges in the hall. Keep touch surfaces
+   and scrollable briefing/settings independent of the pointer-lock HUD. */
+body { color-scheme:dark }
+#menu { align-items:flex-start; padding-top:max(70px, calc(env(safe-area-inset-top) + 56px)) }
+#menu .hero { margin-block:auto; min-width:0 }
+#menu button,#modal button,#xi-desk button { touch-action:manipulation }
+#menu .tools button { min-height:41px; padding-inline:4px }
+#menu .hero p { text-shadow:0 1px 4px #100817 }
+#menu .hero #levelNote { font-size:12px; min-height:1.5em }
+#menu .hero h1,#menu .hero .subtitle { text-shadow:0 2px 12px #0f0818 }
+.xi-modes { display:grid;grid-template-columns:1fr 1fr; gap:6px; margin:6px 0 }
+.xi-modes button { margin:0; padding:14px 4px; min-height:53px; font-size:clamp(14px,1.35vw,17px) }
+#xi-survey { color:#17131b; background:#dcb882; border-color:#efce9d;
+  font-weight:750; letter-spacing:.08em; box-shadow:inset 0 0 0 3px #dcb882,inset 0 0 0 4px #826741 }
+#xi-save-error { margin:4px auto; color:#fbb9ac }
+#modal .terminal { padding:clamp(15px,3vw,22px); max-height:96%; overscroll-behavior:contain }
+.terminal input[type=checkbox] { width:21px;height:21px; accent-color:#8e4556 }
+.terminal label { min-height:33px }
+.terminal .xi-wide { font-size:14px; margin-block:6px }
+#hud { --xi-safe:max(10px,env(safe-area-inset-top));--xi-x:max(12px,env(safe-area-inset-left)) }
+#xi-nav { position:absolute; display:flex; flex-direction:column; align-items:stretch;
+  top:calc(var(--xi-safe) + 116px); left:var(--xi-x); gap:5px; width:153px; z-index:1 }
+#hud.left .controls { left:var(--xi-x) }
+#xi-nav button { background:#1a1220e0; padding:4px 8px; font-size:13px; font-weight:620; box-shadow:0 2px 10px #0e070d26;
+  color:#f7e4c0; border-color:#b99d71a8; min-height:40px }
+#xi-guide { display:grid; grid-template-columns:35px 1fr; align-items:center; min-height:51px; gap:1px 6px; text-align:left }
+#xi-nav #xi-flash { color:#a7e1e0; border-color:#629ca2a8 }
+#xi-nav #xi-flash:disabled { opacity:.8; color:#d5c9b7 }
+#xi-arrow { grid-row:span 2; align-self:center; margin:auto; border:1px solid #e8be7b; border-radius:50%; width:34px; height:34px;
+  font:25px/31px system-ui,sans-serif; display:block; color:#fed998; text-align:center }
+#xi-direction { font-size:12px; line-height:1.25; text-wrap:balance }
+#xi-metre { color:#f4d698; font:12px/1.25 ui-monospace,monospace }
+#xi-status { position:absolute; top:calc(var(--xi-safe) + 52px); left:50%; transform:translateX(-50%);
+  pointer-events:none; white-space:nowrap; z-index:1 }
+#xi-warning { display:block; padding:5px 10px; background:#17131ee6; color:#ffecc5; font-size:13px;
+  border:1px solid var(--line); border-radius:4px }
+#xi-warning.xi-critical { background:#562036; border-color:#e67a6e }
+#message { width:clamp(180px,45%,460px); font-size:14px; white-space:normal; letter-spacing:.02em; }
+#message.show { padding:6px 8px; border-radius:4px; background:#161220b0 }
+#pause { min-width:46px; min-height:40px }
+#xi-desk { --edge:clamp(12px,3vw,27px); color:#efe6da;
+  background:#16121b; border:1px solid #957452; border-radius:9px; margin:auto;
+  box-shadow:0 12px 60px #0009, inset 0 0 0 4px #1f1621, inset 0 0 0 5px #b99c6926;
+  padding:0; width:min(780px,96vw); max-width:calc(100% - 16px - env(safe-area-inset-left) - env(safe-area-inset-right));
+  max-height:calc(100% - 18px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow:auto; overscroll-behavior:contain; touch-action:pan-y; font-size:15px; line-height:1.6; outline-offset:2px }
+#xi-desk::backdrop { background:#080711b3 }
+#xi-desk:is([data-screen=brief],[data-screen=operator-wait],[data-screen=operator-result],[data-screen=seal]) { width:min(540px,96vw) }
+#xi-desk>section { padding:var(--edge) }
+#xi-desk:has([data-next-room])>section { padding-bottom:3px }
+#xi-desk .xi-head { position:static; display:block; margin-bottom:12px; border-bottom:1px solid var(--line) }
+#xi-desk .xi-head small { display:block; font-size:12px; line-height:1.6; letter-spacing:.12em; color:#d6b580 }
+#xi-desk h2 { margin:3px 0 9px; color:#fff0dd; font:600 clamp(22px,4vw,31px)/1.3 Georgia,'Yu Mincho',serif; letter-spacing:.06em }
+#xi-desk p { margin:8px 0 }
+#xi-desk button { min-width:0; padding:8px 6px; min-height:43px; font-size:14px; border-color:#94775c99; background:#271e2b }
+#xi-desk .primary { padding-inline:4px; margin:4px 0; border-color:#b58c60; color:#fff5e4; background:#722b43 }
+#xi-desk .primary:disabled { background:#412634; opacity:.65 }
+#xi-desk .xi-link { background:transparent; color:#dcbd87; border:0; text-decoration:underline; text-underline-offset:.3em; font-size:13px }
+#xi-desk .xi-repeat { width:100%; min-height:39px; margin-top:8px; font-size:13px; color:#a7e1e0; border-color:#a7e1e088 }
+#xi-desk .xi-clue { color:#fae0ae }
+#xi-desk .xi-notice { color:#9fe0d4; font-size:14px }
+#xi-desk .xi-status { color:#a7e1e0; font-size:14px }
+#xi-desk .xi-help { color:#cabec0; font-size:13px; line-height:1.6 }
+#xi-desk .xi-story { color:#e7d8d3; font-size:14px; line-height:1.75 }
+#xi-desk .xi-row { display:flex; align-items:stretch; gap:6px; margin:8px auto }
+#xi-desk .xi-row>button { flex:1 1 0; margin:0 }
+#xi-desk .xi-row>button[aria-pressed=true] { background:#d6b786; color:#1e171d; font-weight:bold; border-color:#f0dcb0 }
+#xi-desk .xi-order { padding:0; margin:16px auto; counter-reset:order; list-style:none; font-size:13px; line-height:1.68 }
+#xi-desk .xi-order li { counter-increment:order; display:grid; grid-template-columns:73px 1fr; gap:10px; align-items:baseline;
+  border-top:1px solid var(--line); padding:8px 0; color:#e5d8ce }
+#xi-desk .xi-order b { color:#edc588 }
+#xi-desk .xi-order b::before { content:counter(order,decimal-leading-zero); margin-right:6px; color:#a48067; font:12px ui-monospace,monospace }
+.xi-wide { display:block; width:100%; margin:6px auto 0 }
+.xi-map-row,.xi-examination,.xi-meter {
+  display:grid; grid-template-columns:minmax(0,1.25fr) minmax(230px,1fr); gap:16px; align-items:start }
+.xi-map-row { grid-template-columns:minmax(0,1.52fr) minmax(210px,1fr) }
+.xi-map-row input { width:100%; accent-color:#d6b786; min-height:32px; touch-action:pan-x }
+#xi-desk canvas { width:100%; height:auto; display:block; border-radius:5px; overflow:hidden }
+.xi-photo,.xi-scope,.xi-plan,.xi-stamp { border:1px solid #986f4c86 }
+.xi-stamp { max-width:330px; margin:0 auto }
+.xi-photo { object-fit:cover }
+.xi-energy { display:flex; gap:12px; align-items:center; margin-block:7px }
+.xi-energy b { color:#94d6d0; font:600 13px/1.6 ui-monospace,monospace }
+.xi-energy meter { flex:1; min-width:0; width:0; accent-color:#93dfd6 }
+.xi-band { display:flex; justify-content:space-between; align-items:center; gap:6px }
+.xi-band button { width:26%; font-size:20px }
+.xi-band strong { color:#f6daab; padding-block:4px; font-size:16px; letter-spacing:.15em }
+@media (hover:hover) {
+  #menu button:hover,#xi-desk button:hover:not(:disabled),#modal button:hover:not(:disabled) { border-color:#f0c687; filter:brightness(1.1) }
+}
+@media (max-width:779px) and (min-height:491px) {
+  #menu .hero { max-width:min(450px,91vw); margin-top:auto; margin-bottom:0 }
+  #menu { padding:68px max(16px,env(safe-area-inset-left)) max(34px,env(safe-area-inset-bottom));
+    background:linear-gradient(0deg,#0a0811fb 2%,#0d0a12eb 33%,#0d091422 76%) }
+  #menu .hero h1 { font-size:clamp(44px,14vw,76px) }
+  #menu .hero .eyebrow { margin-top:6px }
+  .plate { display:none }
+  #menu .foot { font-size:8px; letter-spacing:.4px; bottom:max(10px,env(safe-area-inset-bottom)) }
+  #menu #sound { min-height:38px; padding:7px; font-size:13px }
+  #menu .tools button { font-size:12px; letter-spacing:0 }
+  #menu .modes button { min-height:42px }
+  #menu .hero p { margin-block:9px; line-height:1.57 }
+  #hud .hudleft .brand,#hud .hudleft small:first-of-type { display:none }
+  #hud .hudleft { width:min(33%,142px); padding:3px; }
+  .hudleft strong { font-size:14px }
+  #room { font-size:10px; letter-spacing:0; line-height:1.24 }
+  #xi-nav { top:calc(var(--xi-safe) + 61px); width:133px }
+  #xi-nav #xi-guide { padding:4px 6px }
+  #xi-direction { font-size:11px }
+  #hud .radarWrap { top:calc(var(--xi-safe) + 52px); width:106px; font-size:0 }
+  .radarWrap small { display:none }
+  #xi-status { top:calc(var(--xi-safe) + 172px) }
+  #xi-warning { font-size:12px }
+  #message { top:calc(var(--xi-safe) + 210px); width:min(88%,430px); font-size:13px }
+  #hint { top:56%; font-size:12px }
+  .keys { display:none }
+}
+@media (max-width:619px) {
+  #xi-desk .xi-head { margin-bottom:7px }
+  #xi-desk h2 { margin-block:2px 5px; letter-spacing:.02em }
+  #xi-desk .xi-head small { font-size:11px; letter-spacing:.06em }
+  #xi-desk .xi-examination,#xi-desk .xi-meter,#xi-desk .xi-map-row { display:block }
+  #xi-desk .xi-photo { height:clamp(94px,20vh,210px) }
+  #xi-desk .xi-plan { width:min(100%,41vh); margin:0 auto }
+  #xi-desk .xi-scope { max-width:385px; margin:0 auto }
+  #xi-desk p { margin-block:5px }
+  #xi-desk .xi-order { margin:8px auto }
+  #xi-desk .xi-order li { padding-block:6px; gap:4px }
+  #xi-desk .xi-row { margin:5px auto; gap:4px }
+  #xi-desk .xi-row>button { padding-inline:4px; letter-spacing:.02em }
+}
+@media (max-height:675px) {
+  #menu .hero h1 { margin:4px 0; font-size:clamp(41px,10vw,58px) }
+  #menu .hero .subtitle { font-size:17px }
+  #menu .hero .eyebrow { display:none }
+  #menu .hero .modes { margin:7px 0 }
+  #menu .hero p { margin:5px 0; font-size:12px }
+  #menu .hero #levelNote { font-size:11px }
+  #menu .xi-modes button { padding:9px 4px; min-height:44px }
+}
+@media (max-height:490px) and (orientation:landscape) {
+  #menu { padding:49px 18px 12px max(18px,env(safe-area-inset-left)); background:linear-gradient(90deg,#0c0812fa,#100b16c7 50%,#100b1604 73%) }
+  #menu .hero { max-width:min(56vw,445px); margin-block:auto }
+  #menu #sound { min-height:32px; font-size:12px; padding:5px 10px }
+  #menu .hero .modes button,#menu .tools button { padding:5px 3px; min-height:36px }
+  #menu .hero .modes legend { display:none }
+  #menu .hero p:not(#levelNote,#xi-save-error) { display:none }
+  #menu .hero .modes { margin:4px 0 }
+  #menu .hero #levelNote { margin-block:0; min-height:1em; line-height:1.4; font-size:11px }
+  #menu .hero h1 { margin:4px 0; font-size:39px }
+  #menu .plate { display:none }
+  #hud .hudleft .brand,#hud .hudleft small:first-of-type,.keys,.radarWrap small { display:none }
+  #hud .hudleft small { letter-spacing:0 }
+  #hud .hudleft { width:135px; line-height:1.2 }
+  #hud .radarWrap { width:84px; top:calc(var(--xi-safe) + 44px); font-size:0 }
+  #xi-nav { top:calc(var(--xi-safe) + 41px); width:126px; gap:4px }
+  #xi-nav button { padding:4px 6px; font-size:12px; min-height:37px }
+  #xi-nav #xi-direction { font-size:10px }
+  #xi-nav #xi-guide { grid-template-columns:31px 1fr; gap:0 4px }
+  #xi-arrow { height:31px; width:31px; font-size:21px; line-height:28px }
+  #xi-status { top:calc(var(--xi-safe) + 40px) }
+  #xi-warning { font-size:12px; padding:4px 9px }
+  #message { top:calc(var(--xi-safe) + 76px); width:47%; font-size:12px }
+  #hud .statusbar { bottom:max(6px,env(safe-area-inset-bottom)) }
+  #hud #stick { bottom:43px }
+  #hud .controls { bottom:44px }
+  #xi-desk .xi-head h2 { font-size:20px }
+  #xi-desk .xi-head small { font-size:11px }
+  #xi-desk .xi-meter,#xi-desk .xi-examination,#xi-desk .xi-map-row { display:grid; gap:12px }
+}
+@media (max-height:400px) and (orientation:landscape) {
+  #xi-desk { --edge:11px }
+  #xi-desk .xi-head { display:flex; align-items:center; justify-content:flex-start; gap:12px; margin-bottom:4px; min-height:31px }
+  #xi-desk .xi-head small { letter-spacing:.04em; line-height:1.35 }
+  #xi-desk .xi-head h2 { margin:0; font-size:18px }
+  #xi-desk p { margin:4px 0 }
+  #xi-desk .xi-help { line-height:1.4 }
+  #xi-desk .xi-meter { gap:9px }
+  #xi-desk .xi-energy { margin:2px 0 }
+  #xi-desk .xi-row { margin:4px auto }
+  #xi-desk button { min-height:39px; padding:5px; }
+  #xi-desk button.xi-link { min-height:32px; }
+  #xi-desk .xi-repeat { margin-top:3px; min-height:33px }
+  #xi-desk :is(.xi-photo,.xi-plan) { object-fit:contain; max-height:185px }
+  #xi-desk .xi-photo { height:auto }
+  #xi-desk :is(.xi-scope,.xi-stamp) { max-height:92px; object-fit:contain }
+  #xi-desk[data-screen=inspect] #xi-back,#xi-desk[data-screen=measure] .xi-wide {
+    position:absolute; width:auto; top:5px; right:12px; padding:4px 8px; margin:0; min-height:34px; font-size:12px
+  }
+  #xi-desk:is([data-screen=inspect],[data-screen=measure]) .xi-head { padding-right:106px }
+}
+@media (prefers-reduced-motion:reduce) {
+  #message,#damage { transition:none }
+  button:active { transform:none }
+}

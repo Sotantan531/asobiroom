@@ -1,0 +1,33 @@
+      <dialog id="harbor" aria-labelledby="portHeading">
+        <div class="portFrame">
+          <header>
+            <div class="portKnot" aria-hidden="true"></div>
+            <strong>灯台通り編</strong>
+            <span id="portAge"></span>
+            <button id="portMute" aria-label="音を切り替える"></button>
+            <button id="portClose">閉じる</button>
+          </header>
+          <div id="portLeft">
+            <div id="portScene">
+              <div id="portSlot"></div>
+              <div id="portViewButtons">
+                <button id="portHour">夕方へ</button>
+                <button id="portMinus" aria-label="縮小">−</button>
+                <button id="portPlus" aria-label="拡大">＋</button>
+                <button id="portReset">全景</button>
+              </div>
+              <p id="portTip" role="status"></p>
+            </div>
+            <div id="portLights"></div>
+          </div>
+          <div id="portBody">
+            <div id="portScroll" data-scroll>
+              <div id="portLead"></div>
+              <h2 id="portHeading" tabindex="-1"></h2>
+              <p id="portStory"></p>
+              <div id="portActions"></div>
+            </div>
+            <footer id="portFoot"></footer>
+          </div>
+        </div>
+      </dialog>

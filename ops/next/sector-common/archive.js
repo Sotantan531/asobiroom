@@ -1,4 +1,5 @@
 import { has, stamp, transient } from './records.js';
+import { passport } from './passport.js';
 
 export const episodes = [
   ['01','石像の庭園'], ['02','呪われた屋敷'], ['03','消灯当番'], ['04','消灯区画'], ['11','古びた洋館と礼拝堂']
@@ -54,6 +55,22 @@ export const reports = [
    '屋敷の電話が鳴る。受話器を取った人は、いつまでも自分の声に聞き入っていた。'],
   ['04.chapel', '結末 Ⅲ　礼拝堂からの返事', '今回の逆送試験で資料3枚を回収し、礼拝堂へ送って脱出する',
    '「ここにいるよ」。名前を呼んだ覚えはない。それでも、小さな返事が鐘と一緒に届いた。'],
+  ['11.bell', '試料 Ⅰ　逆鐘の録音', '残響調査で集音器の反応を記録する',
+   '鐘は最初に余韻が届いて、最後に槌の音がする。音を後ろからたどると、七体の石像が口をそろえて「逃げて」と言っていた。'],
+  ['11.frost', '試料 Ⅱ　凍る蝋', '残響調査で熱画像の反応を記録する',
+   '水は止まっているのに、燭台だけが氷点下に下がる。蝋に閉じ込められていた空気の粒が、上へと吸い込まれていく。天井に誰かが息をしている。'],
+  ['11.palm', '試料 Ⅲ　濡れた手', '残響調査で紫外線の反応を記録する',
+   '礼拝堂のガラスで見つけた小さな手の跡と、屋敷の交換台に残っていた跡は、指の節まで同じだった。'],
+  ['11.pipe', '五番弁　聖歌隊の名簿', '残響調査で礼拝堂の試料を採取する',
+   '名簿の裏に細い字がある。「五番。最後の目盛りは六。零号室の扉を開けたら、録音にない私の足音を見つけて」'],
+  ['11.twin', '二人の調査票', '協力調査で測定係の試料を一つ以上採用し、玄関へ戻る',
+   '当直の調査票に二人分の署名。位置の異なる二台の受信機から、同じ高さの声が同時に届いた。'],
+  ['11.ashes', '結末 Ⅰ　灰色の雪', '残響調査で最後の記録を焼却し、玄関を出る',
+   '玄関の外に白い灰が降っていた。焼却炉に入れた紙よりもはるかに多い。名前を呼ぶ声はもう聞こえない。'],
+  ['11.echo', '結末 Ⅱ　残響', '手掛かりを使うか測定をやり直し、記録を送って玄関を出る',
+   '鷺沢研究所の扉の向こうで母が笑った。近づくと、同じ長さで途切れる、同じ笑い声が繰り返された。'],
+  ['11.reply', '結末 Ⅲ　妹の声', '手掛かり・照合ミス・地点再開なしで記録を送って玄関を出る',
+   '「お姉ちゃん」。走り出す前から足音が聞こえる。妹の声に重なって、母が止水栓を回す音がした。'],
 ];
 
 const paper = `
@@ -83,8 +100,17 @@ const paper = `
   time { display:block;color:#9dbdba;font-size:12px;padding:0 18px 7px }
   .hint { padding:10px;color:#bdd0cf;border-bottom:1px solid #304446;font-size:13px }
   .info { color:#bccbcc;font-size:12px;margin-top:14px }
+  .passport { margin-top:14px }
+  .passport p { font-size:13px; line-height:1.7; padding:0 12px 9px }
+  .portable { display:flex;gap:5px; padding:4px 9px;align-items:center }
+  .portable input { min-width:0;flex:1; font:16px/1.25 ui-monospace,monospace; user-select:text; -webkit-user-select:text;
+    background:#101b22; color:#fff0bf; border:1px solid #647470; border-radius:4px;padding:10px 6px }
+  .portable button { padding-inline:9px; font-size:13px }
+  .portable button:disabled { opacity:.52 }
+  .passport p.copy { color:#9edcc9; padding-top:4px }
+  .passport .copy:empty { padding-bottom:0 }
 `;
-export function openArchive(episode) {
+export function openArchive(episode,notice='') {
   if (document.querySelector('aside[data-sector-research]')) return;
   const holder = document.createElement('aside');
   holder.dataset.sectorResearch = '';
@@ -105,6 +131,9 @@ export function openArchive(episode) {
   };
   add('strong', '区画脱出　' + cleared + ' / 5　　 資料　' + collected + ' / ' + reports.length);
   add('p','五つの区画で同じ夜に起きた失踪事件。各作品の探索で集めた手掛かりを、この端末の事件簿に記録します。',body,'info');
+  if(notice)add('strong',notice).setAttribute('role','status');
+  let refresh='';
+  passport(body,add,message=>{refresh=message;dialog.close();});
   for (const [id, title] of [...episodes].sort(([a],[b]) => Number(b===episode) - Number(a===episode))) {
     const row = add('h3','');
     add('b',id,row); row.append(title);
@@ -120,7 +149,10 @@ export function openArchive(episode) {
   }
   if (transient()) add('p','端末に保存できない記録があります。ページを閉じると失われる場合があります。',body,'info');
   root.querySelector('button').onclick = () => dialog.close();
-  dialog.onclose = () => holder.remove();
+  dialog.onclose = () => {
+    holder.remove();
+    if(refresh)openArchive(episode,refresh);
+  };
   document.body.append(holder);
   dialog.showModal();
 }
