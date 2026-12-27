@@ -19,6 +19,7 @@ exclude:
   - bowling/package.json
   - otoshidama-gacha/release-audit.json
   - otoshidama-gacha/release-stats-patch.mjs
+  - "**/test-*.py"
   - "**/test-*.cjs"
   - "**/test-*.mjs"
   - "**/verify-*.mjs"

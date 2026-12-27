@@ -41,9 +41,10 @@
       } catch {}
     </script>
   <link rel="stylesheet" href="/asobi-stage.css?v=room1">
+<script defer src="/asobi-share.js?v=poster1"></script>
 <script src="/asobi-runtime.js?v=room1" data-game="hanger-toss"></script>
 <script defer src="/asobi-guides.js?v=read1"></script>
-<script defer src="/asobi-controls.js?v=read1"></script>
+<script defer src="/asobi-controls.js?v=fullscreen1"></script>
 <link rel="help" href="/guides/hanger-toss/#adjust" title="前の一投を微調整する">
 <noscript><link rel="stylesheet" href="/launch-help.css?v=read1"></noscript>
 </head>
@@ -294,7 +295,7 @@
       const slow = setTimeout(failed, 25000);
       try {
         const [{ game }, T, C] = await Promise.all([
-          import('./game.js?v=20261222quick'),
+          import('./game.js?v=poster1'),
           import('https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js').catch(
             () => import('../billiards/vendor/three.module.min.js'),
           ),

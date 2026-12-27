@@ -630,6 +630,9 @@ function finish(winner, reason) {
   if (mode === 'cpu' && winner === near) window.asobiPlayer?.result?.('shogi', { level, clear: 1 });
   $('winner').textContent = winner === 0 ? '引き分け' : human(winner) + 'の勝利';
   $('resultReason').textContent = reason + ' · ' + ply() + '手';
+  window.asobiShare?.mount($('review'), 'shogi', [
+    $('winner').textContent, $('resultReason').textContent, mode === 'cpu' ? 'CPU Lv.' + level : '2人対戦',
+  ]);
   $('cursor').max = String(ply());
   $('cursor').value = String(ply());
   $('cursor').disabled = ply() === 0;

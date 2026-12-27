@@ -29,6 +29,7 @@
     spark: '<path d="m13.5 3-9 10H11l-.6 8 9-11H13Z"/>',
     music:
       '<path d="M9 17V5l12-2v12M9 9l12-2"/><ellipse cx="6" cy="17.5" rx="3" ry="2.5"/><ellipse cx="18" cy="15.5" rx="3" ry="2.5"/>',
+    full: '<path d="M3 9V3h6M15 3h6v6M3 15v6h6M21 15v6h-6"/>',
     leave: '<path d="M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5"/>',
   };
   const icon = (name) => `<svg aria-hidden="true" viewBox="0 0 24 24">${icons[name]}</svg>`;
@@ -221,6 +222,8 @@
       html = `<div class="pairs">${button('help', 'help', '遊び方', 'soft')}${button('audio', 'audio', '音量', 'soft')}</div>${shortcuts()}${button('home', 'home', 'ホームに戻る')}`;
     } else if (kind === 'more') {
       html = shortcuts() + button('favorite', 'favorite', 'お気に入り') + button('home', 'home', 'ホームに戻る');
+      if (document.fullscreenEnabled && document.documentElement.requestFullscreen && document.exitFullscreen)
+        html += button('fullscreen', 'full', document.fullscreenElement ? '全画面を終了' : '全画面で遊ぶ', 'soft');
       if (!room.experimental) {
         const feedback = new URL('feedback.html', room.root);
         feedback.hash = 'game=' + room.game;
@@ -317,6 +320,18 @@
       if (action === 'close') close();
       if (action === 'parent') back();
       if (action === 'favorite') favorite();
+      if (action === 'fullscreen') {
+        btn.disabled = true;
+        const fail = () => {
+          btn.disabled = false;
+          find('.notice').hidden = false;
+          find('.notice').textContent = 'この画面では全画面を切り替えられません。';
+        };
+        try {
+          const change = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+          Promise.resolve(change).then(() => { btn.disabled=false; },fail);
+        } catch { fail(); }
+      }
       if (['home', 'help', 'audio'].includes(action)) {
         parent = page;
         render(action);
@@ -343,6 +358,10 @@
   });
   ui.addEventListener('change', (e) => {
     if (e.target.type === 'range') listen(e.target.name);
+  });
+  document.addEventListener('fullscreenchange', () => {
+    const btn = find('[data-action="fullscreen"]');
+    if (btn) btn.innerHTML = icon('full') + (document.fullscreenElement ? '全画面を終了' : '全画面で遊ぶ');
   });
   // No menu gestures, taps or hotkeys should reach a game's full-screen handlers.
   for (const name of [

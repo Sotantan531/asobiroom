@@ -2821,9 +2821,10 @@ function recordResults() {
   $('resultPoints').textContent = pointRound() ? points+' / '+shots*10 : outdoors() ? Math.round(100*hits/shots)+'%' : points;
   $('resultQuality').textContent = perfect + '射';
   window.asobiShare?.mount($('resultStage'), 'kyudo', [
-    session.outcome,
+    // A tournament recap may append a competitor's name. Share placement only.
+    String(session.outcome).split(' / 優勝 ')[0],
     hits + '/' + shots + '中',
-    cfg.coach ? cfg.college + '大学 / 監督モード' : pointRound() ? points + '点' : outdoors() ? '遠的 60m' : points + ' pt',
+    cfg.coach ? '監督モード' : pointRound() ? points + '点' : outdoors() ? '遠的 60m' : points + ' pt',
   ]);
   renderLedger(0);
   renderWindChart();

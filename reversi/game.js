@@ -266,6 +266,9 @@ function finish(winner, reason = '') {
     : (local ? sideName(winner) : winner === player ? 'あなた' : mode === 'cpu' ? 'CPU' : '相手') + 'の勝利！';
   review = (reason && reason !== '対局終了' ? reason + '　' : '') + moveNo() + '手で終局';
   showReview();
+  window.asobiShare?.mount($('resultScore'), 'reversi', [
+    $('winner').textContent, '黒 '+b+' 石　白 '+w+' 石', moveNo()+' 手で終局',
+  ]);
   $('retry').textContent = mode === 'online' ? '相手を探す' : 'もう一局';
   viewer.marks({ legal: [], target: -1, last: last?.i ?? -1 });
   afterMove = false;

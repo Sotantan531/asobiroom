@@ -426,7 +426,7 @@ function finish() {
     localStorage.setItem('crystal-pop-best-'+game.mode,best);
   } catch {}
   $('#best').textContent=game.mode.toUpperCase()+' BEST  '+best.toLocaleString();
-  window.asobiShare?.mount($('#resultText'),'crystal-pop',[game.won?'ステージクリア！':'チャレンジ終了',game.score.toLocaleString()+' pt']);
+  window.asobiShare?.mount($('#resultText'),'crystal-pop',[game.score.toLocaleString()+' pt',game.won?'ステージクリア！':'チャレンジ終了',game.mode.toUpperCase()+' ・ 最大 '+maxCombo+' 連鎖'],{best:game.mode.toUpperCase()+' '+best.toLocaleString()+' pt'});
   crystalAudio.fanfare(game.won);
   $('#retry').focus({preventScroll:true});
 }

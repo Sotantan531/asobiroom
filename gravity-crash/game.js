@@ -146,6 +146,9 @@ export function game(T, C) {
     const count = posts.filter((p) => !p.gone).length;
     $('#removed').textContent = hits;
     $('#left').textContent = count;
+    window.asobiShare?.mount($('#reason'), 'gravity-crash', [
+      $('#winner').textContent, '沈めた支柱 '+hits+' 本', '残り '+count+' 本',
+    ]);
     if (fpMode) setFP(false);
     show('result');
     $('#retry').focus({ preventScroll: true });

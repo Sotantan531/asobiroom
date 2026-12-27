@@ -439,6 +439,9 @@ try {
     $('mark').setAttribute('cx', String(16 + 288 * pos));
     $('mark').setAttribute('cy', String(58 - 196 * pos * (1 - pos)));
     $('trail').setAttribute('stroke-dasharray', pos * 100 + ' 100');
+    window.asobiShare?.mount($('copyText'), 'new-year-jump', [
+      result.title, STAGES[stageId], result.error === null ? $('direction').textContent : '誤差 '+$('errorTime').textContent,
+    ], { imageOnly:true, best:data.best === null ? '' : data.best+' ms' });
     $('resultCard').classList.toggle('success', result.ok);
     show('end');
     $('retry').focus({ preventScroll: true });

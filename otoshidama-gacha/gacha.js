@@ -209,6 +209,7 @@ function cancelMotion() {
 }
 function screen(next) {
   stage.dataset.phase = phase = next;
+  window.asobiShare?.remove($('award'));
   const opening = phase === 'opening';
   const skip = opening && pending.special;
   const busy = opening || !!batch;
@@ -433,6 +434,9 @@ function reveal() {
   const award = batch ? '' : commit([entry]);
   if (!batch) stats();
   present(entry, award);
+  if (!batch) window.asobiShare?.mount($('award'), 'otoshidama-gacha', [
+    entry.item.name, entry.item.rarity, '図鑑 '+discovered()+' / 100', 'ゲーム内限定・換金不可',
+  ], {imageOnly:true});
   if (batch) {
     const current = batch;
     const hold = motion.matches ? 40 : entry.special ? 450 : current.entries.length === 100 ? 55 : 90;
@@ -562,6 +566,9 @@ function finishTen(skip = false) {
   spotlight.style.setProperty('--c', colors[best.item.rarity]);
   spotlight.querySelector('strong').textContent = best.item.rarity + '　' + best.item.name;
   spotlight.onclick = () => inspect(best.item, dialog, spotlight);
+  window.asobiShare?.mount($('ten-summary'), 'otoshidama-gacha', [
+    lastBatchSize+'連　'+best.item.rarity, best.item.name, '図鑑 '+discovered()+' / 100', 'ゲーム内限定・換金不可',
+  ], {imageOnly:true});
   entries.forEach(({ item, first }, index) => {
     total += item.amount;
     if (first) firstCount++;

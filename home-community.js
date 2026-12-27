@@ -248,7 +248,12 @@
   const ledger=window.asobiProgress;
   const journey=ledger && player.get().journey ? profileView(ledger) : null;
   if(!journey) hub.querySelectorAll('.journey-panel,.journey-actions,[aria-label="進み具合"]').forEach(el=>el.hidden=true);
+  // Avoid building dozens of achievement rows while only the feed is visible.
+  const profileSection=$('#arcadeProfile');
+  let profilePending=true;
   function render() {
+    if(document.readyState==='loading'||hub.hidden||profileSection.hidden){profilePending=true;return;}
+    profilePending=false;
     const me=player.get();$('#arcadeSessionStatus').textContent=me.loggedOut?'ほかの端末へ引き継がれたためログアウトしました。キーで復元するか、新しいゲストで始めてください。':'この端末で接続中 · プロフィールは自動保存';$('#arcadeBackupCreate').disabled=!!me.loggedOut;$('#arcadeStartGuest').hidden=!me.loggedOut;$('#arcadeProfileForm button').disabled=!!me.loggedOut;
     $('#arcadeCommunityPublish').checked=player.publishCommunity?.()??true;$('#arcadeCommunityPublish').disabled=!!me.loggedOut;
     if(me.storageWarning) $('#arcadeSessionStatus').textContent='保存データの読み書きに問題があります。ブラウザの保存設定を確認し、引き継ぎキーを保管してください。';
@@ -547,6 +552,15 @@
   addEventListener('storage',event=>{if(event.key==='asobiroom-player-v1')render();});
   render();
   function observePanels() {
+    if(profilePending) render();
+    if(window.MutationObserver) {
+      const visible=new MutationObserver(()=>{
+        if(profilePending&&!hub.hidden&&!profileSection.hidden) render();
+      });
+      for(const el of [hub,profileSection]) visible.observe(el,{attributes:true,attributeFilter:['hidden']});
+    } else {
+      addEventListener('hashchange',()=>setTimeout(render,0));
+    }
     if(window.MutationObserver) {
       const observer=new MutationObserver(()=>{
         if((rankVisible() && ranksDue(Date.now())) || !feedLoaded || Date.now()-lastRefresh>=20000) {
@@ -579,5 +593,24 @@
   }
   addEventListener('asobi:community-sent', refreshAfterSave);
   addEventListener('asobi:appearance-saved', refreshAfterSave);
+  // This optional panel requires both a dedicated DEV endpoint and a
+  // confirmed same-origin session. Ordinary and offline profiles stay intact.
+  if (window.ASOBIROOM_FRIENDS_DEV===true &&
+      (['localhost','127.0.0.1'].includes(location.hostname) || location.origin==='https://asobiroom-dev.aza106302.workers.dev') &&
+      new URL(window.asobiApi?.('/api/player')||'/api/player',location.href).origin===location.origin) {
+    const invite=/^#friend=([A-F0-9]{20})$/.exec(location.hash)?.[1];
+    if(invite) history.replaceState(history.state,'','#arcadeProfile');
+    let loadingFriends=false;
+    function loadFriends(){
+      if(loadingFriends || location.hash!=='#arcadeProfile' || !player.confirmedName?.())return;
+      loadingFriends=true;
+      import('./home-friends.js').then(({mountFriends})=>{
+        mountFriends(player,$('#arcadeProfile'),publicAvatar,invite);
+      }).catch(()=>{loadingFriends=false;});
+    }
+    addEventListener('hashchange',loadFriends);
+    addEventListener('asobi:player-updated',loadFriends);
+    loadFriends();
+  }
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/service-worker.js',{updateViaCache:'none'}).catch(() => {});
 })();

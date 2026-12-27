@@ -324,6 +324,12 @@ function finish(winner, reason) {
       window.asobiPlayer?.result?.('billiards', { cpu: 1, [rules.mode === '8' ? 'eight' : 'nine']: 1 });
     if (winner === 0) window.asobiPlayer?.record('billiards', 'clear');
     window.asobiShare?.mount($('endDetail'), 'billiards', [headline, reason]);
+  } else {
+    // The server's free-form description and headline may include a name.
+    window.asobiShare?.mount($('endDetail'), 'billiards', [
+      winner < 0 ? '試合終了' : winner === online.seat ? 'あなたの勝利！' : '相手の勝利',
+      rules.mode + '-BALL', rules.moves + ' ショット',
+    ]);
   }
   if ((!remote && selection.opponent !== 'cpu') || winner === (remote ? online.seat : 0)) audio.win();
   else audio.foul();

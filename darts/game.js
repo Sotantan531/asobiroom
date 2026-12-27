@@ -399,11 +399,12 @@ function end(w) {
         '</button></div>',
       'result',
     );
-    window.asobiShare?.mount($('rankStatus'), 'darts', [
-      title,
-      names[mode],
-      String(result).replace(/<[^>]*>/g, ''),
-    ]);
+    // The online scoreboard contains both profile names. Export only the
+    // game rule, scores and anonymous sides, even for text-only sharing.
+    const summary = rules.opponent === 'online'
+      ? [names[mode], 'P1 '+scores[0]+'　対　P2 '+scores[1], round+' ラウンド']
+      : [title, names[mode], String(result).replace(/<[^>]*>/g, '')];
+    window.asobiShare?.mount($('rankStatus'), 'darts', summary);
     updateRankStatus();
     for (const button of document.querySelectorAll('[data-shooter]'))
       button.onclick = () => reviewPlot(+button.dataset.shooter);
@@ -734,6 +735,9 @@ function connect() {
             ' 相手</p><div class="buttons"><button id="soloBack">ローカルに戻る</button><button class="primary" id="onlineAgain">オンライン対戦へ</button></div>',
           'result',
         );
+        window.asobiShare?.mount($('onlineAgain').parentElement, 'darts', [
+          title, names[mode], 'あなた '+scores[online.seat]+'　対　'+scores[1-online.seat]+' 相手',
+        ]);
         $('onlineAgain').onclick = () => {
           closeModal();
           online.leave();

@@ -259,6 +259,8 @@ export function game(T, C, training = null) {
       const saved = saveClear(level, ms, sim.throws);
       panelsUI.result(ms, sim.throws, sim.winner.shot, saved);
       board.finish(level, ms, sim.throws);
+      window.asobiShare?.mount($('rankStatus'), 'hanger-toss',
+        ['LEVEL '+level+' CLEAR', fmt(ms), sim.throws+' 投'], { imageOnly:true, best:fmt(saved.record.best) });
     }
     text('time', fmt(ms));
     const clip = sim.winner.clip;
