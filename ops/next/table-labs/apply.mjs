@@ -1,11 +1,16 @@
 import {dice} from './dice.mjs';
+import {duels} from './duels.mjs';
+import {towerBoard} from './tower.mjs';
 import {woodwork,optics} from './woodwork.mjs';
 import {patch} from '../table-core/patch.mjs';
 import {core} from '../table-core/assets.mjs';
 import {alignments,go,chess} from './adapters.mjs';
 
-const active=['backgammon','chess','go','gomoku','connect-four','cube-four'];
+const active=['backgammon','chess','go','gomoku','connect-four','cube-four',
+  'checkers','diamond-game','marble-push','kingdom-wars','labyrinth-duel','gravity-balance','balance-tower'];
 const assets=['finish.js','backgammon.js','dice.js','dice-paths.js','odds.js','chance-worker.js','position.js','library.js','notebook.js','record.js','thinker.js','desk.css',
+  'race.js','hex-grid.js','duel-art.js','tactic-book.js','tactics.js','checkers.js','diamond.js','marble.js','kingdom.js','labyrinth.js','gravity.js',
+  'tower.js','tower-book.js','tower-state.js','tower-stream.js','tower-kernel.js','tower-worker.js',
   'lines.js','line-book.js','chess.js','chess-v1.js','chess-book.js','go.js','go-book.js'];
 
 function stage({edit,read}) {
@@ -90,5 +95,7 @@ export function apply(files) {
   chess(edits.edit);
   go(edits.edit);
   dice(files,edits.edit);
+  duels(edits.edit);
+  towerBoard(files,edits.edit);
   edits.commit();
 }

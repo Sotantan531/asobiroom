@@ -1,5 +1,5 @@
 import {$,archive,chart,clock as appClock,download,jstDay,stamp} from '../table-core/records.js';
-import {controls,openRules,lessons} from './library.js';
+import {controls,openRules,lessons,aids} from './library.js';
 import {history,replay,valid,textFile,accepts,describeOptions} from './record.js';
 import {equal} from './position.js';
 
@@ -49,7 +49,8 @@ export async function createJournal({spec,state,reset,restore,update,status,soun
   const {slug,players,name}=spec;
   const game=await openRules(slug);
   const clock=appClock();
-  const store=archive('table.'+slug,valid,24);
+  const kept=game.restoreFrames?8:24;
+  const store=archive('table.'+slug,valid,kept);
   const search=computation(slug);
   const graph=chart($('deskChart'),seek);
   const seenDays=new Set();
@@ -140,7 +141,8 @@ export async function createJournal({spec,state,reset,restore,update,status,soun
       heading=kind==='review'?'対局の分析':'棋譜・研究';
       if(kind==='review'){
         options=prefs;
-        next=history(game,prefs,doc.path[0],doc.record('study').moves);
+        const row=doc.record('study');
+        next=history(game,prefs,doc.path[0],row.moves,row.frames);
         next.seek(next.max);
       }else if(items.length){
         try{next=replay(game,items[0]);options=describeOptions(items[0]);}catch{}
@@ -184,7 +186,7 @@ export async function createJournal({spec,state,reset,restore,update,status,soun
     if(!bank[i]||locked())return;
     problem=i;drill=bank[i];
     const options=describeOptions({size:drill.size});
-    const path=history(game,options,drill.init(),drill.notes?drill.proof:[]);
+    const path=history(game,options,drill.init(),drill.notes?drill.proof:[],drill.frames);
     heading=controls[slug];
     await switchTo({mode:'study',prefs:options,doc:path});
   }
@@ -195,7 +197,8 @@ export async function createJournal({spec,state,reset,restore,update,status,soun
     let options=prefs,next;
     if(key==='current'){
       options=back.prefs;
-      next=history(game,options,back.doc.path[0],back.doc.record('study').moves);
+      const row=back.doc.record('study');
+      next=history(game,options,back.doc.path[0],row.moves,row.frames);
       next.seek(next.max);
     }else if(key==='empty'){
       next=history(game,options);
@@ -226,10 +229,11 @@ export async function createJournal({spec,state,reset,restore,update,status,soun
     const expected=drill.proof[doc.at];
     if(waiting||solved||expected===undefined)return false;
     const last=doc.at===drill.proof.length-1;
-    if(accepts(game,current(),q,expected,last))return true;
+    if(drill.strict?equal(q,expected):accepts(game,current(),q,expected,last))return true;
     const after=game.play(current(),q);
     if(!after)return false;
     let reason='別の手を試しましょう。';
+    if(drill.retry)reason=drill.retry(current(),q,after);
     if(slug==='chess')reason=after.check?'そのチェックでは詰みが延びるか、キングが逃げられます。':'連続チェックで詰める手を探しましょう。';
     else if(game.geometry){
       const threat=game.actions(after).find(m=>game.judge(after,m)==='five');
@@ -250,7 +254,7 @@ export async function createJournal({spec,state,reset,restore,update,status,soun
       sound('win');
       return;
     }
-    if(doc.at%2===0)return;
+    if(current().turn===doc.path[0].turn)return;
     waiting=true;
     const ticket=state.epoch,m=drill.proof[doc.at];
     replyTimer=clock.setTimeout(()=>{
@@ -260,7 +264,7 @@ export async function createJournal({spec,state,reset,restore,update,status,soun
       update();
     },615);
   }
-  function move(q){
+  function move(q,frame=null){
     const p=current();
     if(!canMove()||p.turn!==state.turn||!challenge(q))return null;
     const next=doc.put(q,study()&&!puzzle());
@@ -268,6 +272,7 @@ export async function createJournal({spec,state,reset,restore,update,status,soun
       status(game.rejected?.(p,q)||'その手は選べません。');
       sound('deny');return null;
     }
+    if(frame&&game.restoreFrames)next.frame=frame;
     invalidate();
     if(trying())puzzleReply();
     return next;
@@ -308,6 +313,7 @@ export async function createJournal({spec,state,reset,restore,update,status,soun
     playingTimer=clock.setTimeout(advance,930);
   }
   function toggleAuto(){
+    if(locked())return;
     if(playingTimer){stopAuto();rendered=null;render();return;}
     if(doc.at===doc.max)seek(0);
     set('deskAuto','停止');
@@ -329,7 +335,7 @@ export async function createJournal({spec,state,reset,restore,update,status,soun
     const outcome=winner??current().win;
     if(doc.max){
       const rec=save(state.mode,outcome);
-      set('clubSaved',rec.saved?'棋譜を保存しました・直近24局':rec.reason);
+      set('clubSaved',rec.saved?'棋譜を保存しました・直近'+kept+'局':rec.reason);
       if(state.mode==='cpu'&&current().win!==null){
         const won=outcome===1;
         window.AsobiNext?.finish({mode:'cpu',label:'CPU対戦',score:won?1:0,unit:'勝',won,highlight:won});
@@ -475,8 +481,13 @@ export async function createJournal({spec,state,reset,restore,update,status,soun
     $('coachMoves').scrollTop=$('coachMoves').scrollHeight;
   }
   function install() {
-    show('clubRuleWrap',slug==='gomoku'||slug==='backgammon');
+    show('clubRuleWrap',slug==='gomoku'||slug==='backgammon'||!!aids[slug]);
     const rule=$('clubRule');
+    if(aids[slug]){
+      $('clubRuleWrap').firstChild.textContent='補助';
+      rule.options[1].text='あり';
+      set('clubRules',aids[slug]);
+    }
     if(slug==='backgammon'){
       $('clubRuleWrap').firstChild.textContent='出目';
       rule.options[0].text='自由';rule.options[1].text='両方優先';
@@ -496,7 +507,7 @@ export async function createJournal({spec,state,reset,restore,update,status,soun
     $('deskPrev').onclick=()=>seek(doc.at-1);
     $('deskNext').onclick=()=>seek(doc.at+1);
     $('deskAuto').onclick=toggleAuto;
-    $('deskReset').onclick=()=>{doc.revert();seek(doc.at);};
+    $('deskReset').onclick=()=>{if(!locked()){doc.revert();seek(doc.at);}};
     $('deskSave').onclick=saveStudy;
     $('deskFile').onclick=()=>{
       const [ext,text]=game.file?.(doc.path)??textFile(game,name,players,doc.path);
@@ -546,6 +557,8 @@ export async function createJournal({spec,state,reset,restore,update,status,soun
   }
   install();
   return {move,cpu,game,current,configure,attach,canMove,inspect,finish,render,halt,
+    coaching:()=>!!aids[slug]&&!trying()&&(study()||prefs.restricted),
+    drillTarget:()=>trying()?drill?.target:undefined,
     studying:study,settings:()=>prefs,
     counted:()=>counting?{dead,score:game.count(current(),dead)}:null,
   };

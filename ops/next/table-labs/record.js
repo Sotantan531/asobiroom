@@ -10,18 +10,21 @@ function shape(m) {
 export function valid(row){
   return !!row&&modes.includes(row.mode)&&[9,13,19].includes(row.size)&&typeof row.restricted==='boolean'&&
       [0,1,2].includes(row.level)&&Array.isArray(row.moves)&&row.moves.length<=limit&&row.moves.every(shape)&&
-      [0,1,2,null].includes(row.winner);
+      [0,1,2,null].includes(row.winner)&&
+      (row.frames===undefined||Array.isArray(row.frames)&&row.frames.length===row.moves.length&&
+        row.frames.every(x=>typeof x==='string'&&x.length<=4097&&/^a[A-Za-z0-9+/]+=*$/.test(x)));
 }
 export function describeOptions({size,restricted,level}={}){
   return {size:[9,13,19].includes(+size)?+size:9,restricted:restricted===true,level:[0,1,2].includes(+level)?+level:1};
 }
-export function history(model,options,origin=model.initial(options),moves=[]) {
+export function history(model,options,origin=model.initial(options),moves=[],frames=[]) {
   let path=[origin],i=0,source=null;
   for(const q of moves){
     const next=model.play(path.at(-1),q);
     if(!next)throw Error('Illegal replay');
     path.push(next);
   }
+  model.restoreFrames?.(path,frames);
   function put(q,branch=false){
     const next=model.play(path[i],q);
     if(!next)return null;
@@ -37,7 +40,9 @@ export function history(model,options,origin=model.initial(options),moves=[]) {
     source=null;
   }
   function record(mode,winner=null) {
-    return {...describeOptions(options),mode,winner,moves:path.slice(1).map(p=>p.last)};
+    const row={...describeOptions(options),mode,winner,moves:path.slice(1).map(p=>p.last)};
+    if(model.restoreFrames)row.frames=path.slice(1).map(p=>p.frame);
+    return row;
   }
   function undo(mode){
     if(i===0)return;
@@ -54,7 +59,7 @@ export function history(model,options,origin=model.initial(options),moves=[]) {
 }
 export function replay(model,row){
   if(!valid(row))throw Error('Invalid record');
-  const doc=history(model,row,model.initial(row),row.moves);
+  const doc=history(model,row,model.initial(row),row.moves,row.frames);
   const win=doc.path.at(-1).win;
   if(win!==null&&row.winner!==null&&win!==row.winner)throw Error('Wrong outcome');
   return doc;

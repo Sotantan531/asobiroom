@@ -11,6 +11,13 @@ import {nextAsset,featureOverlay,nextArena,integrate} from './gateway.mjs';
 import {seasonOverlay} from './kyudo/apply.mjs';
 
 const notes={
+  checkers:'連続取り・キング昇格を読む24問、跳び越す経路の分析、上級CPU、棋譜研究。',
+  'diamond-game':'連続ジャンプ経路と到達距離、24問、上級CPU、棋譜研究。',
+  'marble-push':'盤端の危険と味方の連結、押し出しを狙う24問、上級CPU、棋譜研究。',
+  'kingdom-wars':'騎兵と砲台の射程、城を巡る戦術24問、上級CPU、棋譜研究。',
+  'labyrinth-duel':'壁と最短距離を比べる24問、上級CPU、棋譜研究。',
+  'gravity-balance':'重さと支点からの距離、負荷の計算と安全な手の分析24問、上級CPU、棋譜研究。',
+  'balance-tower':'54本の姿勢を記録、120Hzで抜き取りと再積載の物理判定、崩れる瞬間の再生と4教材。',
   'sector-03':'最後の放送。中3階の放送室、足音と目線を追う先回り、録音の順番と証拠で4つの結末。',
   'choice-ten':'全5,393問の校正・解説、ハイパードライブ、連続正解とフィーバー、苦手復習、8人通信。',
   'dobon-quiz':'改訂246問、最後の選択肢の解説、立体ステージ、3回戦、最後の1人までの対決、通信協力。',
@@ -30,7 +37,7 @@ const notes={
   shogi:'7定跡と詰将棋50問、局面編集、秒読み、棋譜保存と感想戦、強化CPU、駒・駒台。',
   bowling:'100本ピン、世界ツアー、トリック、スプリット練習、投球解析・リプレイ。',
 };
-const tableIds=new Set('chess,go,gomoku,connect-four,cube-four,backgammon'.split(','));
+const tableIds=new Set('chess,go,gomoku,connect-four,cube-four,backgammon,checkers,diamond-game,marble-push,kingdom-wars,labyrinth-duel,gravity-balance,balance-tower'.split(','));
 const file=p=>readFileSync(new URL(p,import.meta.url),'utf8');
 export const inject=(s,id)=>{
   if(!/^[\w-]+$/.test(id)||s.split('</head>').length!==2||s.includes('next/core/start.js'))throw Error('Review '+id);
