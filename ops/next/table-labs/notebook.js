@@ -110,8 +110,16 @@ export async function createJournal({spec,state,reset,restore,update,status,soun
   }
   async function switchTo(plan,start=true) {
     if(locked())return;
+    // A newly populated lesson selector can become visible while the game
+    // is still rebuilding its physics. Do not accept a second lesson yet.
     pending=true;
-    try{await reset(start,plan);}finally{pending=false;}
+    $('deskSource').disabled=true;
+    $('desk').inert=true;
+    try{await reset(start,plan);}finally{
+      pending=false;
+      $('deskSource').disabled=false;
+      $('desk').inert=false;
+    }
   }
   function returnTicket(){
     return {doc,prefs,mode:state.mode,over:state.over,result:!$('result').hidden,

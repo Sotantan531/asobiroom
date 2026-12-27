@@ -11,6 +11,9 @@ import {nextAsset,featureOverlay,nextArena,integrate} from './gateway.mjs';
 import {seasonOverlay} from './kyudo/apply.mjs';
 
 const notes={
+  'sector-04':'逆送試験、暗闇で音と視線をたどる追手、3種類の制御盤と3つの結末、5段階画質、行動リプレイ。',
+  'hanger-toss':'旅する洗濯ツアー27面、服やハンガー同士の衝突と揺れ、風・重力・動くラックの配置作成、3面戦・4人通信・追尾リプレイ。',
+  'zero-dive':'11の立体海域、生き物22種の撮影と観察図鑑、調査艇3隻、今日の航路、単位練習と弱点復習。',
   checkers:'連続取り・キング昇格を読む24問、跳び越す経路の分析、上級CPU、棋譜研究。',
   'diamond-game':'連続ジャンプ経路と到達距離、24問、上級CPU、棋譜研究。',
   'marble-push':'盤端の危険と味方の連結、押し出しを狙う24問、上級CPU、棋譜研究。',

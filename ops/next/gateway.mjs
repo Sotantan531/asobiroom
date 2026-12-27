@@ -17,6 +17,8 @@ export async function featureOverlay(req,file,res) {
   const id=/^\/guides\/([a-z0-9-]+)\/(?:index\.html)?$/.exec(file)?.[1];
   // Text and targets are static, independent of query strings or accounts.
   const drills={
+    'zero-dive':['単位を変えて桁を読む','1週間は何分か、光が1秒で進む距離は何kmかを考えます。同じ距離をmで答えるとき、0の数がどう変わるか試しましょう。復習では、この端末で間違えた問題を出します。',
+      ['units','単位の3問に挑戦'],['revisit','間違えた問題を復習']],
     'choice-ten':['読み、意味、面積を比べる','このガイドに登場する3問を同じ順番で解きます。言葉の見た目につられたら、今比べているのが読み方か意味かを確かめてみましょう。',
       ['quiz','この3問に挑戦']],
     'dobon-quiz':['最後の2択を試す','9個正解したところから始まります。残った2枚のうち、お題に合う方を選びましょう。どの問題も時間制限はありません。',

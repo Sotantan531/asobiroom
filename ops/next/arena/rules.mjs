@@ -8,6 +8,7 @@ const rules = new Map([
     [game+'/monthly',individual(game==='choice-ten'?4250:7650,0,{quiz:true,check:n=>n%10===0})]
   ]),
   ['billiards/cue-cup', individual(5000)],
+  ['hanger-toss/rack-rally', individual(3000)],
   ['crystal-pop/relay', individual(90000000,4,{cooperative:true,relay:true,league:false,crystal:true})],
   ['crystal-pop/duel', individual(90000000,4,{league:false,crystal:true})],
   ['crystal-pop/monthly', individual(90000000,0)],
@@ -18,6 +19,7 @@ const rules = new Map([
   ['darts/club-count', individual(1440)],
   ['darts/club-clock', individual(36)],
   ['darts/club-team', individual(1440,4,{teams:true})],
+  ['sector-11/monitor', individual(86400,2,{league:false,cooperative:true,relay:true,low:true,volatile:true})],
   ['sector-01/monitor', individual(86400,2,{league:false,cooperative:true,relay:true,low:true,volatile:true})],
 ]);
 export const rule=(game,mode)=>typeof game==='string'&&typeof mode==='string'&&

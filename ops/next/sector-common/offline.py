@@ -26,7 +26,8 @@ for(const [key,text] of Object.entries(files)){
 }
 process.stdout.write(JSON.stringify(Object.fromEntries(Object.entries(files)
   .filter(([key])=>!key.includes('/') || key.startsWith(path+'/') || key.startsWith('next/')
-    || key.startsWith('billiards/vendor/') || key.startsWith('labs/'+path+'/')))));
+    || key.startsWith('billiards/vendor/') || key.startsWith('labs/'+path+'/')
+    || path==='sector-04'&&['labs/arcade/hall.js','labs/jackpot/band.js'].includes(key)))));
 """
 
 def bundle(source, worker, chapter):

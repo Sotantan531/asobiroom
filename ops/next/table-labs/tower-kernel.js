@@ -1,3 +1,4 @@
+import {accelerate} from './tower-solver.js';
 import {tower,allowed} from './tower.js';
 import {restoreBodies,sample} from './tower-state.js';
 
@@ -6,9 +7,10 @@ import {restoreBodies,sample} from './tower-state.js';
 // world at a turn boundary so replay, undo and the DEV arbiter do not depend
 // on a previous user's framerate or Cannon's transient contact cache.
 export const dt=1/120, airborne=132, settling=300;
-export function stack(C,p,index=null,contact=null) {
+export function stack(C,p,index=null,contact=null,fast=true) {
   if(index!==null&&!allowed(p,index))throw Error('Cannot pull that block');
   const world=new C.World({gravity:new C.Vec3(0,-9.82,0)});
+  if(fast)accelerate(C,world);
   world.solver.iterations=24;
   world.defaultContactMaterial.friction=.58;
   world.defaultContactMaterial.restitution=.02;

@@ -39,6 +39,7 @@ export class Room {
     const {game,mode,code,players,limit,host,status,turn,seed,ranks}=this.state;
     const you=players.find(p=>p.index===index);
     return {type:'state',game,mode,code,index,limit,host,status,turn,seed,ranks,seq:you?.seq||0,
+      resumed:you?.resumedTurn===turn&&status==='play',
       players:players.map(p=>({...copyPlayer(p),online:this.has(p.index)}))};
   }
   notify(){
@@ -68,6 +69,12 @@ export class Room {
       who=clear({hash,index});
       next.players.push(who);
       next.players.sort((a,b)=>a.index-b.index);
+    }
+    // Sensor streams deliberately do not persist every change. A sender
+    // generation is committed with the existing join write instead.
+    if(r.volatile){
+      who.generation=(who.generation||0)+1;
+      if(next.status==='play')who.resumedTurn=next.turn;
     }
     const old=this.sockets().find(s=>s.deserializeAttachment().index===who.index);
     if(old) {
@@ -123,7 +130,10 @@ export class Room {
         if(r.volatile){
           // Non-critical changing sensor data do not create SQLite writes.
           ensure([1,2,3,4].includes(msg.move.n));
-          this.signals.set(sender+'-'+msg.move.n,packet);
+          packet.generation=player.generation||1;
+          const key=sender+'-'+msg.move.n,latest=this.signals.get(key);
+          if(latest?.generation===packet.generation&&latest.seq>=packet.seq)return;
+          this.signals.set(key,packet);
         } else {
           if(msg.seq<=player.seq){send(ws,{type:'ack',seq:msg.seq,turn:next.turn});return;}
           ensure(msg.seq===player.seq+1,'再接続して操作を確認してください。');

@@ -16,7 +16,7 @@ export function createLocal(port=0,input) {
   const docs={};
   if(input) {
     const all=JSON.parse(readFileSync(input,'utf8'));
-    for(const k of Object.keys(all))if(['bowling/index.html','darts/index.html','crystal-pop/index.html','billiards/index.html','choice-ten/play.html','dobon-quiz/index.html'].includes(k))
+    for(const k of Object.keys(all))if(['bowling/index.html','darts/index.html','crystal-pop/index.html','billiards/index.html','hanger-toss/index.html','choice-ten/play.html','dobon-quiz/index.html'].includes(k))
       docs['/dev/refresh/'+k.replace('index.html','')]=all[k];
   }
   const source=input?script.replace('  async fetch(req, env) {',()=>`  async fetch(req, env) {

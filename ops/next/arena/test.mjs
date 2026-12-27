@@ -140,4 +140,29 @@ try{
     A.send('close');
     console.log('crystal-pop',mode,'recomputed',g.actions.length,'moves, rejected invalid scores, tie PASS');
   }
+  for(const game of ['sector-01','sector-11']){
+    const setup={game,mode:'monitor',limit:2};
+    const host=await member(a,'new','',setup);
+    const {code}=await host.read(m=>m.type==='state');
+    const partner=await member(b,code,'',setup);
+    await partner.read(m=>m.type==='state');
+    for(const seat of [host,partner])seat.send('ready',{ready:true});
+    await host.read(m=>m.players?.length===2&&m.players.every(p=>p.ready));
+    host.send('start');
+    const {turn}=await host.read(m=>m.status==='play');
+    host.send('move',{turn,seq:91,move:{n:1,x:8}});
+    const old=await partner.read(m=>m.type==='move');
+    const live=await member(a,code,'',setup);
+    assert((await live.read(m=>m.status==='play')).resumed);
+    live.send('move',{turn,seq:1,move:{n:1,x:9}});
+    const fresh=await partner.read(m=>m.type==='move');
+    assert.equal(fresh.generation,old.generation+1);
+    assert.equal(fresh.move.x,9);
+    live.send('move',{turn,seq:1,move:{n:1,x:7}});
+    live.send('move',{turn,seq:2,move:{n:2,x:6}});
+    assert.equal((await partner.read(m=>m.type==='move')).move.x,6);
+    for(const seat of [live,partner])seat.send('post',{turn,score:35});
+    assert((await live.read(m=>m.status==='results')).ranks.every(p=>p.score===35));
+    console.log(game,'reload and new generation, duplicate signal rejected PASS');
+  }
 }finally{await mf.dispose();}

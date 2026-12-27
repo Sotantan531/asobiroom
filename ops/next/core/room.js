@@ -188,8 +188,15 @@ export function open(options,api) {
     if(msg.type==='ack'||msg.type==='move'){
       if(msg.turn!==live)return;
       if(msg.type==='ack'||msg.index===state.index)pendingMoves=pendingMoves.filter(m=>m.seq>msg.seq);
-      if(msg.type==='ack'||(seen.get(msg.index)||0)>=msg.seq)return;
-      seen.set(msg.index,msg.seq);
+      if(msg.type==='ack')return;
+      // Volatile sensors are independent. A full reload starts a new
+      // sequence, while an ordinary reconnect can resend the last values.
+      const sensor=mode==='monitor'&&Number.isSafeInteger(msg.generation);
+      const stream=sensor?msg.index+'-'+msg.move.n:msg.index;
+      const previous=seen.get(stream),generation=sensor?msg.generation:0;
+      if(previous&&(previous.generation>generation||
+         previous.generation===generation&&previous.seq>=msg.seq))return;
+      seen.set(stream,{generation,seq:msg.seq});
       options.onMove?.(msg);
       return;
     }
@@ -207,7 +214,7 @@ export function open(options,api) {
       if(live!==msg.turn){
         live=msg.turn;seq=msg.seq;pending=null;seen=new Map();pendingMoves=[];
         page.dlg.close();
-        options.onStart?.({index:msg.index,count:msg.players.length,seed:msg.seed,turn:live,resumed:msg.seq>0||me?.score!=null});
+        options.onStart?.({index:msg.index,count:msg.players.length,seed:msg.seed,turn:live,resumed:!!msg.resumed||msg.seq>0||me?.score!=null});
       }else if(reconnect){
         if(pending)send('post',pending);
         for(const move of pendingMoves)if(move.seq>msg.seq)send('move',move);
