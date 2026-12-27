@@ -9,6 +9,7 @@ assert not Path(directory).resolve().is_relative_to(Path.cwd())
 assert not Path(target).resolve().is_relative_to(Path.cwd())
 clips={}
 for path in sorted(Path(directory).glob('*.webm')):
+    if path.name.startswith('.'):continue
     assert re.fullmatch('[a-z0-9-]+',path.stem)
     meta=json.loads(subprocess.check_output(['ffprobe','-v','error','-of','json','-show_format','-show_streams',str(path)]))
     video,=meta['streams']

@@ -88,11 +88,12 @@
       add(dialog,'b',best);
       if(score!==undefined && !['difficulty','cpu'].includes(field)){
         const delta=n=>{const d=(score-n)*(field==='precision'?-1:1);return (d>0?'+':'')+d+unit;};
-        const text=[label+' '+(field==='precision'?1000-score:score)+unit];
+        const text=[];
+        if(score!==me.journey.best[id+'.'+field])text.push('今回の'+label+' '+(field==='precision'?1000-score:score)+unit);
         if(current.prior!==null)text.push('前回比 '+delta(current.prior));
         if(current.best!==undefined)text.push('過去最高比 '+delta(current.best));
-        add(dialog,'p',text.join('　'));
-        add(dialog,'small','前回比はこの端末の直前の対象プレイと比較します。');
+        if(text.length)add(dialog,'p',text.join('　'));
+        if(current.prior!==null)add(dialog,'small','前回比はこの端末の直前の対象プレイと比較します。');
       }
     }
     const badges=player.achievements();
@@ -104,7 +105,13 @@
       for(const m of done)add(dialog,'p','ミッション　'+m.title);
     }
     const goal=badges.find(b=>!b.earned && !b.hidden && b.game===id);
-    if(goal){add(dialog,'h3','次の目標');add(dialog,'p',goal.hint+'　'+goal.current+' / '+goal.target);}
+    if(goal){
+      add(dialog,'h3','次の目標');
+      // Timing and difficulty values are normalized internally. Show the
+      // actual goal in the game's own units instead of a normalized score.
+      const shown=goal.target>1 && !['new-year-jump','gunman','sector-09','sector-02'].includes(id);
+      add(dialog,'p',goal.hint+(shown?'　'+goal.current+' / '+goal.target:''));
+    }
     add(dialog,'a','攻略ガイドとプレイ動画 →').href='/dev/platform/features/guides/'+slug+'/';
     add(dialog,'a','実績・ミッションと報酬 →').href='/dev/home-library/#journey';
     dialog.showModal();
