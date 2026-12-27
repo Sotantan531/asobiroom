@@ -32,13 +32,15 @@ function paint(canvas, type, { x, y }) {
 
 // Independent of the active shooter. An immediate handoff can replace the
 // entire flight object in the very same simulation step that records it.
-export function landingView(node) {
+export function landingView(node, onDismiss) {
+  const stage = node.closest('#stage');
   const paper = node.querySelector('canvas');
   const label = node.querySelector('.landing-label');
   const distance = node.querySelector('.landing-distance');
   const detail = node.querySelector('.landing-offset');
-  let until = 0;
-  function show(shot, verdict, now, id) {
+  let current = null, until = 0;
+  function show(event, now, id) {
+    const { shot, verdict } = event;
     if (verdict.fault) return;
     node.dataset.turn = String(id);
     const type = verdict.target;
@@ -59,17 +61,27 @@ export function landingView(node) {
       const directions = [axis(x,'右','左'), axis(y,'上','下')].filter(Boolean);
       detail.textContent = directions.length ? directions.join('　') + ' cm' : '的心';
     }
+    current = event;
     until = now + LANDING_SECONDS;
+    stage.classList.add('impact-inspect');
     node.hidden = false;
   }
-  function clear() {
+  function dismiss() {
+    if (current) onDismiss();
+    current = null;
+    stage.classList.remove('impact-inspect');
     node.hidden = true;
     until = 0;
+  }
+  function clear() {
+    dismiss();
     delete node.dataset.turn;
   }
   function tick(now) {
-    if (!node.hidden && now + 1e-8 >= until) node.hidden = true;
-    return !node.hidden;
+    // Keep the turn id after dismissal. Repeated state packets for the
+    // same shot must never reopen a skipped close-up.
+    if (current && now + 1e-8 >= until) dismiss();
+    return current;
   }
   function online(room, serverTime) {
     const now = performance.now() / 1000;
@@ -79,9 +91,9 @@ export function landingView(node) {
     if (!room.spectator && last && last.turn.controller === room.id &&
         String(last.turn.id) !== node.dataset.turn && !last.verdict.fault) {
       const age = serverTime - (last.at + 1000 * last.shot.contactTime);
-      if (age >= 0 && age < LANDING_SECONDS * 1000) show(last.shot, last.verdict, now, last.turn.id);
+      if (age >= 0 && age < LANDING_SECONDS * 1000) show(last, now, last.turn.id);
     }
     return tick(now);
   }
-  return { show, tick, online, clear };
+  return { show, tick, online, dismiss, clear, get current() { return current; } };
 }

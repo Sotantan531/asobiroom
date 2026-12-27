@@ -141,7 +141,7 @@ def ready(a, b):
     assert a.evaluate("matchState.options") == b.evaluate("matchState.options")
 
 
-def check_landing(shooter, opponent, result, name):
+def check_landing(shooter, opponent, result, name, dismiss=None):
     serial = result["turn"]["id"]
     seen = f"landings.filter(l => l.turn === '{serial}')"
     wait_for_state(shooter, seen + ".length > 0")
@@ -162,12 +162,38 @@ def check_landing(shooter, opponent, result, name):
     if result["turn"].get("next"):
         seat = result["turn"]["seat"]
         assert shooter.evaluate(f"matchState.turns[{seat}].id !== {serial}")
+    shooter.wait_for_selector("#stage.impact-inspect #skipLanding", timeout=2500)
+    shooter.evaluate("new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))")
     capture(shooter, name)
+    if dismiss:
+        # Skipping the camera must not skip preparation or send a begin
+        # command to the next archer, even if the controller is unchanged.
+        before = shooter.evaluate("[matchState.turns, matchState.round]")
+        assert all(t["began"] is None for t in before[0])
+        if dismiss == "key":
+            shooter.keyboard.down("s")
+            shooter.keyboard.down("s")  # auto-repeat
+            shooter.keyboard.up("s")
+        elif dismiss == "touch":
+            shooter.tap("#skipLanding", timeout=2000)
+        else:
+            shooter.click("#skipLanding", timeout=2000)
+        shooter.wait_for_selector("#landingView", state="hidden", timeout=1200)
+        shooter.wait_for_selector("#stage.impact-inspect", state="detached", timeout=1200)
+        shooter.wait_for_timeout(350)
+        for page in (shooter, opponent):
+            assert page.evaluate("[matchState.turns, matchState.round]") == before
+        capture(shooter, name + "-return")
     wait_for_state(shooter, seen + "[0].end != null")
     [row] = shooter.evaluate(seen)
-    assert 2700 <= row["end"] - row["start"] < 4500, row
+    duration = row["end"] - row["start"]
+    if dismiss:
+        assert duration < 2700, row
+    else:
+        assert 2700 <= duration < 4500, row
+    assert shooter.is_hidden("#skipLanding") and not shooter.locator("#stage.impact-inspect").count()
     assert not opponent.evaluate(seen), "opponent saw the shooter's personal landing panel"
-    print(name, row["label"], row["distance"], round(row["end"]-row["start"]), "ms", flush=True)
+    print(name, row["label"], row["distance"], dismiss or "auto", round(duration), "ms", flush=True)
 
 
 def shoot(pages, serial, target):
@@ -380,33 +406,41 @@ def team(a, b, far):
     assert other.evaluate("matchState.turn.seat") == 1 - turn["seat"]
     assert other.evaluate("matchState.round.cursor") == 1
     previous = other.evaluate("matchState.round")
+    check_landing(active, other, other.evaluate("matchState.last"), prefix + "opening", "click")
     if far:
         assert other.evaluate("matchState.last.shot.target.z") == -60
         assert previous["scores"][turn["seat"]][0] == [0]
-        # Real keyboard gestures from centre and rear to the same mat.
-        for slot in (1,2):
-            # An archer who completed torikake during the previous
-            # person's draw need not skip the same preparation twice.
-            active.wait_for_selector("[data-hud=skip]:visible,[data-hud=hold][aria-disabled=false]:visible")
-            if active.is_visible("[data-hud=skip]"):
-                active.click("[data-hud=skip]")
-            active.wait_for_selector("[data-hud=hold][aria-disabled=false]")
-            active.keyboard.down("Space")
-            for key,ms in (("ArrowUp",1550),("ArrowLeft",970),("ArrowDown",1900)):
-                active.keyboard.press(key,delay=ms)
-            wait_for_state(active,"document.querySelector('[data-hud=phase]').textContent.startsWith('会')")
-            capture(active,"enteki-position-"+str(slot))
-            active.keyboard.press("ArrowLeft",delay=2700)
-            active.keyboard.up("Space")
-            wait_for_state(other, f"matchState.round.cursor==={slot+1}")
-            last = other.evaluate('matchState.last')
-            assert not last["early"]
-            assert last["turn"]["slot"] == slot
+    # At 28 m the camera must stay at the outgoing archer's target.
+    # At 60 m the centre and rear shoot at the same mat.
+    for slot in ((1,2) if far else (1,)):
+        active.wait_for_selector("[data-hud=skip]:visible,[data-hud=hold][aria-disabled=false]:visible")
+        if active.is_visible("[data-hud=skip]"):
+            active.click("[data-hud=skip]")
+        active.wait_for_selector("[data-hud=hold][aria-disabled=false]")
+        active.keyboard.down("Space")
+        for key,ms in (("ArrowUp",1550),("ArrowLeft",970),("ArrowDown",1900)):
+            active.keyboard.press(key,delay=ms)
+        wait_for_state(active,"document.querySelector('[data-hud=phase]').textContent.startsWith('会')")
+        capture(active,prefix+"position-"+str(slot))
+        # Aim about the centre using the keyboard's normal 0.4 mrad
+        # increments, with 160 ms before the first repeat at 30 Hz.
+        current = active.evaluate("matchState.turns[matchState.seat]")
+        initial = current["initial"]
+        drift = current["wind"] * (0.0068 if far else 0.002)
+        for key, offset in (("ArrowLeft", initial["x"] + drift), ("ArrowUp", -initial["y"])):
+            active.keyboard.press(key, delay=round(160 + (offset / .0004 - 1) * 1000 / 30))
+        wait_for_state(active, "document.querySelector('[data-hud=help]').textContent.includes('100%')")
+        active.keyboard.up("Space")
+        wait_for_state(other, f"matchState.round.cursor==={slot+1}")
+        last = other.evaluate('matchState.last')
+        assert not last["early"] and not last["shot"]["ground"]
+        assert last["turn"]["slot"] == slot
+        if far:
             assert last["shot"]["target"]["x"] == turn["targetX"]
             assert abs(last["shot"]["origin"]["x"] - last["turn"]["shooterX"]) < .3
-            check_landing(active, other, last, f"landing-team-{slot}")
-        previous = other.evaluate("matchState.round")
-        assert previous["count"] == [3,0]
+        check_landing(active, other, last, prefix + f"landing-team-{slot}", None if far else "key")
+    previous = other.evaluate("matchState.round")
+    assert previous["count"] == [3 if far else 2,0]
     other.reload(wait_until="domcontentloaded")
     other.click("#onlineOpen:enabled")
     other.click("[data-op=resume]")
@@ -464,6 +498,8 @@ def group_match(pc, mobile):
         assert c.evaluate('matchState.turns[0].controller') == c.evaluate('matchState.id')
         assert d.inner_text('[data-hud=count]').count('0射') == 2
         capture(d,"viewer")
+        check_landing(b, a, b.evaluate("matchState.lasts[1]"), "mobile-skip", "touch")
+        assert c.is_hidden("#skipLanding") and d.is_hidden("#skipLanding")
         d.select_option("[data-hud=pace]","16")
         d.wait_for_selector("[data-hud=live]:disabled")
         assert d.input_value("[data-hud=pace]") == "1"

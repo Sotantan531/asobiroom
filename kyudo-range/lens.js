@@ -83,7 +83,28 @@ export function cameraRig(camera) {
     eye.set(x + RIGHT_EYE.x, height + RIGHT_EYE.y, RIGHT_EYE.z);
     // The raised arena floor lifts the shooter, not the target.
     bull.set(r.targetX ?? x, TARGET.y, TARGET.z);
-    if (custom) {
+    const closeShot = r.landing || (impact && state === 'aftermath' ? flight : null);
+    if (closeShot) {
+      // The line can already be nocking the next arrow. Frame the original
+      // target in world coordinates, never the next archer's station.
+      const { shot, rest } = closeShot;
+      const point = rest?.tip ?? shot.contact;
+      const far = mode === 'enteki';
+      const spread = shot.ground ? 0 : Math.hypot(point.x-shot.target.x, point.y-shot.target.y);
+      if (shot.ground) look.copy(point);
+      else look.copy(shot.target).lerp(point, 0.5);
+      // Pull back on a wide miss to keep the face and shaft together.
+      const span = Math.max(far ? 1.62 : .71, spread + (far ? 1.22 : .48));
+      const pull = span / (far ? 1.62 : .71);
+      if (far) destination.set(.29,.66,2.3);
+      else destination.set(.355,.195,1.42);
+      destination.multiplyScalar(pull).add(look);
+      const portrait = aspect < 1;
+      cx = portrait ? .5 : .5 - Math.min(.13, 100/w);
+      cy = portrait ? .43 : .5;
+      fov = angle(Math.max(span, (span + .08) / (aspect * (portrait ? 1 : 2*cx))), destination.distanceTo(look));
+      key = 'inspect';
+    } else if (custom) {
       const close = inspect === 'grip',
         uniform = inspect === 'uniform';
       const radius = close ? 0.77 : uniform ? 2.59 : 3.35;
@@ -198,14 +219,6 @@ export function cameraRig(camera) {
       look.set(viewX + (enter ? 0.02 : 0.16), height + (narrow ? 1.14 : 0.86), enter ? 0.12 : 0.35);
       fov = angle(Math.max(narrow ? 4.75 : 3.48, (enter ? 2.95 : 3.35) / aspect), 3.38);
       key = 'procession-' + side;
-    } else if (impact && state === 'aftermath') {
-      look.set(impact.x, impact.y, impact.z);
-      if (mode === 'enteki' && !flight.shot.ground && flight.shot.error < 0.72) {
-        look.copy(bull).lerp(impact,0.23);
-        destination.set(0.29,0.66,2.3).add(look);
-      } else destination.set(0.355, 0.195, 1.42).add(look);
-      fov = mode === 'enteki' ? angle(Math.max(1.62,1.52/aspect),destination.distanceTo(look)) : Math.max(27, angle(0.796 / aspect, 1.42));
-      key = 'inspect';
     } else if (board != null) {
       look.set(board, 1.5, -24.3);
       destination.set(board, 1.53, -19.38);

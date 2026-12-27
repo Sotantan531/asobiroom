@@ -68,7 +68,13 @@ let local=null, beforeLocal, manual=null, previousFirst=1, localRules, tape=null
 const skipped=key=>!!local?.rules.skip.includes(key);
 const activeSide=()=>manual?.side??0;
 const $ = (id) => document.getElementById(id);
-const landing = landingView($('landingView'));
+// When entry is skipped, the next stand can start before the previous
+// anchor's close-up ends. Keep those shafts on the mat until the cut.
+const awaitingRetrieval = new Set();
+const landing = landingView($('landingView'), () => {
+  for (const arrow of awaitingRetrieval) arrow.visible = false;
+  awaitingRetrieval.clear();
+});
 const systemTheme = matchMedia('(prefers-color-scheme:dark)');
 function matchTheme() {
   let option;
@@ -716,7 +722,7 @@ function setReplay(play) {
   $('formReplay').setAttribute('aria-pressed', String(play));
 }
 // Keep the arms extended on screen for a full beat after the close-up.
-const inspectTime = () => flight?.fault || !impactReview || skipped('impact') ? 0 : LANDING_SECONDS;
+const inspectTime = () => flight?.inspection ?? 0;
 function drawPose(human, x, height, replay) {
   const after = flight && ['flight', 'aftermath', 'review'].includes(state);
   const atHome = state === 'menu' || state === 'result';
@@ -821,7 +827,11 @@ function playerMove(){
 }
 function clearField(field){
   for(const c of boardCells)if(c.field===field)turnPanel(c,null,true);
-  for(const a of [...npcPool,...arrowPool])if(a.localSide===field)a.visible=false;
+  const keep = landing.current?.arrow?.localSide === field;
+  for(const a of [...npcPool,...arrowPool])if(a.localSide===field){
+    if (keep && a.visible) awaitingRetrieval.add(a);
+    else a.visible=false;
+  }
   if(local){
     boardLayers['field-'+field]=Array(cfg.lanes*4).fill(null);
     return;
@@ -837,6 +847,7 @@ function clearField(field){
 function teamArrow(field,lane,row){
   const slot=(row%4)*MAX_LANES+lane;
   const a=field===0?arrowPool[slot]:npcPool[((field-1)*4*MAX_LANES+slot)%npcPool.length];
+  awaitingRetrieval.delete(a);
   a.localSide=field;
   return a;
 }
@@ -928,9 +939,8 @@ function pose(dt) {
   const atHome = state === 'menu' || state === 'result';
   const chase = state === 'flight' && !flight.early;
   firstBlend = chase ? 1 : intoDraw(state, stateAge);
-  const inspecting = state === 'aftermath' && stateAge < inspectTime();
+  const inspecting = !!landing.current;
   const board = boardView;
-  $('stage').classList.toggle('impact-inspect', inspecting);
   $('stage').classList.toggle('board-focus', board && !watch);
   if (!atHome) $('stage').classList.toggle('board-open', boardView);
   const behind = inspecting || board || (state === 'flight' && !flight.early && flight.age > 0.1);
@@ -942,13 +952,14 @@ function pose(dt) {
   const replay = replayStarted != null && state === 'review' && !board && flight
     ? replayFrame(flight, clock - replayStarted, gear.replayArrow) : null;
   if (!replay && replayStarted != null) setReplay(false);
-  if (active) drawPose(actors.human, x, height, replay);
+  if (active && !inspecting) drawPose(actors.human, x, height, replay);
   else gear.spareArrow.visible = false;
-  if (state === 'aftermath' && flight?.rest) {
+  const landed = landing.current || (state === 'aftermath' ? flight : null);
+  if (landed?.rest) {
     // Flex around the contact. If this was a fan, the paper and the shaft
     // follow the same pivot throughout the fall and recovery.
-    const { dir, tip, mount, offset } = flight.rest,
-      t = stateAge;
+    const { dir, tip, mount, offset } = landed.rest,
+      t = clock - landed.landedAt;
     const flex = dir.clone();
     if (mount) {
       tip.copy(offset).applyQuaternion(mount.quaternion).add(mount.position);
@@ -958,7 +969,7 @@ function pose(dt) {
       flex.x += Math.sin(81 * t) * Math.exp(-10 * t) * 0.026;
       flex.y += Math.sin(97 * t) * Math.exp(-13 * t) * 0.017;
     }
-    plant(flight.arrow, tip, flex.normalize());
+    plant(landed.arrow, tip, flex.normalize());
   }
   // The frontal close-up looks straight down the line. A neighbour's
   // feathers and feet would otherwise overlap the featured archer.
@@ -1014,7 +1025,7 @@ function pose(dt) {
     customYaw,
     inspect: inspector,
     flight,
-    impact: inspecting ? impactReview : null,
+    landing: landing.current,
     board: board ? boardStations[f].g.position.x : null,
     spectator: watch ? spectator.camera : null,
     slot: { x: spot, impact: c?.impact },
@@ -1024,8 +1035,8 @@ function pose(dt) {
     tray,
     poster,
   });
-  if(watch && local)watchCamera(camera,local,actions,lineup,clock,viewport,laneX,floorHeight(),npcFlights);
-  else if(watch && spectator.camera==='wide' && cfg.battle==='team'){
+  if(!inspecting && watch && local)watchCamera(camera,local,actions,lineup,clock,viewport,laneX,floorHeight(),npcFlights);
+  else if(!inspecting && watch && spectator.camera==='wide' && cfg.battle==='team'){
     // Frame the actual shooting line. The former fixed overview looked
     // into the roof on a single-field practice and cropped both feet.
     const fields=Array.from({length:collegeFieldCount()},(_,i)=>i).filter(fieldActive);
@@ -1730,7 +1741,11 @@ function finishShot(verdict, p) {
   if(match.phase==='enkin') verdict.distance = verdict.ground ? Infinity : flight.shot.error;
   verdict.cause = flight.form.drawForm?.cause;
   recordImpact(p, verdict);
-  if (!skipped('impact')) landing.show(flight.shot, verdict, clock, records.length + 1);
+  flight.landedAt = clock;
+  if (!skipped('impact')) {
+    flight.inspection = LANDING_SECONDS;
+    landing.show(flight, clock, records.length + 1);
+  }
   pushEvent(activeLane, verdict.hit, true, {
     ...verdict,
     impactX: flight.shot.offset.x,
@@ -3595,7 +3610,7 @@ function resume() {
   redraw();
 }
 function take(id, x = 0, y = 0) {
-  if (held || paused || contextLost) return false;
+  if (held || paused || contextLost || landing.current) return false;
   if (mustRehold && ['uchi', 'hiki', 'kai'].includes(state)) {
     held = { id, x, y };
     if (state !== 'kai') {
@@ -3683,7 +3698,47 @@ function bindSurface(el) {
     }
   });
 }
+function skipLanding() {
+  if (!landing.current || paused || tape || document.querySelector('dialog[open]')) return;
+  // Only a featured solo/final shot defers its own lowering. In a team
+  // handoff the new archer is already progressing on a different plan.
+  if (!online?.playing && flight === landing.current && state === 'aftermath') {
+    const remaining = Math.max(0, inspectTime() - stateAge);
+    flight.inspection -= remaining;
+    match.personal.lower -= remaining;
+    match.personal.end -= remaining;
+    popTimer -= remaining;
+  }
+  landing.dismiss();
+  $(online?.playing ? 'kyudoLive' : 'world').focus({preventScroll:true});
+  redraw();
+}
 function installInput() {
+  // In landscape the next hold/prepare button can be directly under
+  // this one. Consume the second tap of a double tap at that spot.
+  let lastSkip;
+  $('skipLanding').onclick = e => {
+    if (e.detail) lastSkip = { x:e.clientX, y:e.clientY, at:e.timeStamp };
+    skipLanding();
+  };
+  function guardRepeat(e) {
+    if (!lastSkip || e.timeStamp - lastSkip.at > 300 || e.target === $('skipLanding')) return;
+    if (Math.hypot(e.clientX-lastSkip.x, e.clientY-lastSkip.y) < 28) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }
+  $('stage').addEventListener('pointerdown', guardRepeat, true);
+  $('stage').addEventListener('click', guardRepeat, true);
+  // Capture before the preparation shortcuts of either mode. One key
+  // press may dismiss the view, never skip the next player's nocking.
+  window.addEventListener('keydown', e => {
+    if (e.code !== 'KeyS' || !landing.current || e.isComposing || e.altKey || e.ctrlKey || e.metaKey ||
+        e.target.matches?.('input,select,textarea') || document.querySelector('dialog[open]')) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (!e.repeat) skipLanding();
+  }, true);
   bindSurface($('world'));
   bindSurface($('hold'));
   window.addEventListener('pointermove', pointerMove);
@@ -3986,11 +4041,13 @@ function frame(now) {
   pose(Math.min(0.25, elapsed) || 1 / 60);
   renderHUD();
   if (forcePaint && software) renderer.last = -1;
-  const painted = (local && spectator.active && localView.camera==='dual' && splitView(local,actions,clock,laneX,floorHeight(),npcFlights)) || paintWorld(now / 1000);
+  const painted = (!landing.current && local && spectator.active && localView.camera==='dual' && splitView(local,actions,clock,laneX,floorHeight(),npcFlights)) || paintWorld(now / 1000);
   if (flash > 0 || $('flash').style.opacity !== '0')
     $('flash').style.opacity = reduced ? '0' : String(flash * 0.7);
   if (painted !== false) {
-    ink.draw(camera, state, stateAge, flight, impactReview);
+    const shot = landing.current;
+    if (shot) ink.draw(camera, 'aftermath', clock-shot.landedAt, shot, shot.rest?.tip);
+    else ink.draw(camera, state, stateAge, flight, impactReview);
     measureRate(now);
   }
   forcePaint = false;

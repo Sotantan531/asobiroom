@@ -328,7 +328,7 @@ export function createOnline({ landing, config, roster, profile, world, onOpen, 
     if (typeof id === 'number' && desk.live.hasPointerCapture(id)) desk.live.releasePointerCapture(id);
   }
   function take(id, x = 0, y = 0) {
-    if (!canShoot() || held) return false;
+    if (landing.current || !canShoot() || held) return false;
     const t = ownTurn;
     const at = Math.max(net.now(),t.stroke?.stamp || 0);
     const { w, h } = world().viewport;
@@ -454,6 +454,10 @@ export function createOnline({ landing, config, roster, profile, world, onOpen, 
   window.addEventListener('blur', cancel);
   function frame(timestamp) {
     const clock = net.now();
+    // The referee can transfer a team turn on the exact contact tick.
+    // Keep rendering the confirmed shot on its own lane, without delaying
+    // receipt of the new turn, changing a deadline or sending a skip.
+    const inspection = landing.online(room, clock);
     const watcher = observing(room);
     const slowed = watcher && slow && visible && [0,1].some(i=>{
       const prior = visible.state, t = prior.turns?.[i];
@@ -463,11 +467,11 @@ export function createOnline({ landing, config, roster, profile, world, onOpen, 
     });
     const playback = review.sample(room,clock,slowed);
 
-    const state = watcher ? playback.room : room;
-    const now = watcher ? playback.now : clock;
+    const state = watcher && !inspection ? playback.room : room;
+    const now = watcher && !inspection ? playback.now : clock;
     visible = {state,now,playback};
     if (desk.modal.open && desk.page === 'scores' && scoreStamp !== scoreKey(state,now)) showScores();
-    const leaving = onlineDeparture(state,now);
+    const leaving = !inspection && onlineDeparture(state,now);
     const freeView = !ownTurn && !held && !sending;
     const selected = freeView ? playback.view : null;
     const preferred = selected === 0 || selected === 1 ? selected :
@@ -475,18 +479,10 @@ export function createOnline({ landing, config, roster, profile, world, onOpen, 
     const field = state.turns?.[preferred] || state.lasts?.[preferred]?.until > now ?
       preferred : 1 - preferred;
     const tail = state.phase === 'ended' || state.options.progress === 'alternate' ? state.last : state.lasts?.[field];
-    const last = tail && (tail.until > now || leaving) ? tail : null;
-    if (state.phase === 'ended' && !last) {
-      // Tie limits can go straight to results without an exit animation.
-      // Hold only this client's final frame, never the referee's clock.
-      if (['draw','hits'].includes(state.reason) && landing.online(room, clock)) return;
-      return finish();
-    }
+    const last = inspection || (tail && (tail.until > now || leaving) ? tail : null);
+    if (state.phase === 'ended' && !last) return finish();
     const turn = last?.turn || ownTurn || state.turns?.[field] || state.turn;
-    if (!turn) {
-      landing.online(room, clock);
-      return;
-    }
+    if (!turn) return;
     const cfg = equipment(room.players[turn.seat].roster[turn.lane], turn.target);
     if (held && ownTurn && net.ready && !held.sentKai) {
       advanceStroke(ownTurn,now);
@@ -521,7 +517,8 @@ export function createOnline({ landing, config, roster, profile, world, onOpen, 
       draw.cue = drawCue(turn.stroke);
       draw.pace = paceCue(turn.stroke);
     }
-    draw.playback = freeView ? {...playback, watcher, camera, follow, slow, slowed} : null;
+    draw.inspecting = !!inspection;
+    draw.playback = freeView && !inspection ? {...playback, watcher, camera, follow, slow, slowed} : null;
     draw.kind = kind;
     draw.sightEnabled = isEnteki(turn.target) && config().sightEnabled;
     // Both clients can reconstruct the handoff from an existing turn
@@ -539,8 +536,6 @@ export function createOnline({ landing, config, roster, profile, world, onOpen, 
     previousFrame = draw;
     desk.draw(state, turn, draw, now, net.ready, sending, !held && !last && !sending && ownTurn?.began != null);
     scene.render(state, turn, cfg, draw, now, timestamp);
-    // Measure the reading interval after rendering the contact frame.
-    landing.online(room, clock);
     sight.hidden = !(draw.sightEnabled && draw.phase === 'kai' && turn.controller === state.id);
     if (!sight.hidden) {
       const { viewport, camera } = world();
