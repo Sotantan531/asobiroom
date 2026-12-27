@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ja">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="robots" content="noindex,nofollow" />
+  <meta
+    name="description"
+    content="四つの世界を旅して、迫る立体漢字をひらがなで撃ち抜こう。1〜5人で遊ぶ読みの冒険。"
+  />
+  <title>漢字トラベラーズ | asobiroom DEV</title>
+  <link rel="icon" href="data:," /><link rel="stylesheet" href="./style.css" />
+  <main>
+    <section id="stage">
+      <canvas></canvas>
+      <div id="edges"></div>
+      <header>
+        <b id="level"></b><b id="number"></b><b><i>♥</i> × <span id="life"></span></b
+        ><button id="pause" aria-label="一時停止">Ⅱ</button>
+      </header>
+      <div id="clock">
+        ◷
+        <div><div id="bar"></div></div>
+        <strong></strong>
+      </div>
+      <div id="banner"></div>
+      <small id="distance"></small><small id="pilot"></small>
+      <div id="beam"></div>
+    </section>
+    <section id="panel">
+      <div class="line"><output></output><button id="del">一文字消す</button></div>
+      <div class="line"><button id="dak">゛</button><button id="han">゜</button></div>
+      <div id="keys"></div>
+      <button id="go" class="orange">GO!</button>
+    </section>
+  </main>
+  <dialog open>
+    <article id="menu">
+      <a href="/dev/#builds">‹ asobiroom　／　ゲーム一覧</a>
+      <h1>漢字<span>トラベラーズ</span></h1>
+      <p>16秒で読みを入力。GO！で迫る漢字を撃ち抜こう。</p>
+      <div class="line">
+        <select id="mode" aria-label="人数">
+          <option value="1">ひとりで挑戦　残機5</option></select
+        ><button id="settings">音量・画質</button>
+      </div>
+      <div id="names"></div>
+      <div id="courses"></div>
+      <button id="random">↻　ランダムで出発</button>
+      <details>
+        <summary>遊び方・操作方法</summary>
+        <p>
+          3問ずつ難しくなり、第10問はボス戦。正解した人が続けて挑戦します。時間切れで残機が減り、みんなで遊ぶときは次の人に交代。同じ問題から再開します。
+        </p>
+        <p>
+          「学校」なら か → ゛ → っ → こ → う。PCではローマ字、Backspace、Enter
+          が使えます。間違えても何度でも発射できます。締切前に発射すれば、飛行中に0秒になっても有効です。
+        </p>
+      </details>
+    </article>
+    <article id="options" hidden>
+      <h2>音量・画質</h2>
+      <label
+        >画質<select id="quality">
+          <option value="0">自動</option>
+          <option value="1">標準</option>
+          <option value="2">高精細</option>
+        </select></label
+      >
+      <button id="resume">再開</button><button class="back">コース選択へ</button>
+    </article>
+    <article id="turn" hidden>
+      <h2></h2>
+      <p></p>
+      <button id="ready" class="orange">準備完了</button>
+    </article>
+    <article id="result" hidden>
+      <h2></h2>
+      <p></p>
+      <button class="orange" id="retry">もう一度挑戦</button><button class="back">別のコースへ</button>
+      <h3>冒険の記録</h3>
+      <div id="review"></div>
+    </article>
+    <article id="load" hidden>出発準備中…</article>
+  </dialog>
+  <script type="module" src="./game.js"></script>
+</html>
