@@ -1,4 +1,6 @@
-# Asobiroom 更新状況と検証記録
+# Asobiroom 更新状況と検証記録（初回）
+
+> 追補後の最新の反映範囲と検証結果は [共有DEVへの追加統合と検証](DEV-INTEGRATION.md) に記載。以下は f5aab18 時点の履歴。冒頭のGitHub候補のうち、プロフィール・結果・ガイド・フレンドなどはその後DEVへ統合済み。
 
 2026年12月27日、作業ブランチ [dev/platform-quality-20261227](https://github.com/Sotantan531/asobiroom/tree/dev/platform-quality-20261227)。本番公開はしていない。全要件については**一部完了**。以下では実装した場所と、ブラウザで実際に検証した範囲を分けた。
 

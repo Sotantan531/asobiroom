@@ -6,7 +6,9 @@ from playwright.sync_api import sync_playwright
 
 root=Path(sys.argv[1])
 mode=sys.argv[3] if len(sys.argv)>3 else 'view'
-site='127.0.0.1:'+('8797' if mode=='friends' else '8798')
+port=int(os.getenv('DEV_SOCIAL_PORT', '8797' if mode=='friends' else '8798'))
+if not 1 <= port <= 65535:raise ValueError('Invalid loopback port')
+site='127.0.0.1:'+str(port)
 url='http://'+site+'/dev/home-library/'
 pack=json.loads((root/sys.argv[2]).read_text().splitlines()[1][13:-1])
 def serve(r):
