@@ -60,3 +60,7 @@
 - Chromium以外の隔離試験でも、[ループバックのテスト環境](lab_browser.py) に一時プロファイルで接続。Firefox ESR 153.5.1 は WebDriver BiDi、WebKitGTK 2.52.6 は MiniBrowser で検証。インストール先が作業フォルダのためWebKitGTKの補助プロセス参照先2か所のみその場所に合わせた。実装や判定を試験時に差し替えない。Firefoxの描画系の起動警告と通信遮断時のブラウザ側の警告がある。
 - [年越しジャンプの追加試験](new-year-jump/other.py)。第11段階の保存済みパッケージで実施。通常から夜祭、稽古、誤差の判定、画面の変更、夏祭りの選択、端末の保存を確認。両エンジンで対象ファイルの不足なし。縦は Firefox が390×844、WebKitGTK はウィンドウの下限で447×844。横は両方1366×768。Safari・iPhone実機は未検証。
 - 再現にはテスト用の `FIREFOX_BIN` または `WEBKIT_BROWSER` と任意の `WEBKIT_DRIVER` を設定し、`PYTHONPATH=ops/next python -B ops/next/new-year-jump/other.py CANDIDATE FEATURES OUTPUT firefox` を使う。WebKitGTKは末尾を `webkit` に変更し、仮想画面などで実行する。
+
+## 第13段階
+
+- [Gravity Crash](gravity-crash/QA.md) に8分野24試験の耐久ラボ、重心と支持域の表示、試験条件の作成、月例、通信での交代対戦・協力、4視点の再生と縦動画を追加。軽量描画を選択可能。問題を全問解き、従来のCPU戦・2人交代・物理試験と各種設定の復元、4人の12手・2人の協力7手で復帰後にも同じ結果になることを確認。
