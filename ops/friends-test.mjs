@@ -1,0 +1,127 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {randomUUID,randomBytes} from 'node:crypto';
+import {fixture} from './friends-fixture.mjs';
+import {cleanupFriends} from './friends-worker.mjs';
+
+test('isolated friends API, real identity sessions and SQLite',async t=>{
+  const {sql,DB,dispatch,plans}=fixture();
+  let now=Date.now();
+  t.mock.method(Date,'now',()=>now);
+  t.after(()=>sql.close());
+  const step=(seconds=11)=>{now+=seconds*1000;};
+  const guest=()=>({playerId:randomUUID(),sessionToken:randomBytes(32).toString('hex')});
+  const [a,b,c]=[guest(),guest(),guest()];
+  async function login(account,action,values={}){
+    const r=await dispatch('/api/player',{...account,action,...values});
+    assert.equal(r.status,200);
+    return r.json();
+  }
+  async function send(account,action='state',values={},status=200,source,env){
+    const r=await dispatch('/api/friends',{...account,action,...values},source,env);
+    assert.equal(r.status,status,action);
+    assert.equal(r.headers.get('Cache-Control'),'private, no-store');
+    const body=await r.text();
+    for(const who of [a,b,c]){
+      assert(!body.includes(who.playerId));
+      assert(!body.includes(who.sessionToken));
+    }
+    return JSON.parse(body);
+  }
+  await send(a,'state',{},404,undefined,{DB});
+  await send(a,'state',{},403,'https://other.invalid');
+  await send(a,'create',{},401);
+  assert.equal(sql.prepare('SELECT COUNT(*) n FROM player_profiles').get().n,0);
+  for(const [i,user] of [a,b,c].entries()){
+    await login(user,'sync',{name:'試遊'+i});
+    assert.deepEqual(await send(user),{version:1,enabled:false});
+  }
+  await send({...a,sessionToken:b.sessionToken},'create',{},401);
+  const first=await send(a,'create');
+  const {code}=await send(b,'create');
+  await send(c,'create');
+  assert.equal((await send(a,'create')).code,first.code);
+  assert.deepEqual(first.settings,{requests:true,invites:false,scores:false,activity:false});
+  await send(b,'request',{code},409);
+  await send(a,'request',{code:'short'},400);
+  const req=await send(a,'request',{code});
+  assert(!JSON.stringify(req).includes(code));
+  const {ref,status}=req.people[0];
+  assert.equal(status,'outgoing');
+  await send(a,'request',{code},429);
+  step();
+  await send(b,'request',{code:first.code},409);
+  assert.equal((await send(b)).people[0].status,'incoming');
+  for(const who of [a,c])await send(who,'approve',{ref},409);
+  await send(c,'block',{ref},409);
+  await send(b,'reject',{ref});
+  await send(a,'request',{code},409);
+  step(86401); // The next request can reopen the pair before scheduled cleanup.
+  const [{ref:r}]=(await send(a,'request',{code})).people;
+  await send(b,'approve',{ref},409);
+  await send(b,'approve',{ref:r});
+  await send(b,'approve',{ref:r},409);
+  assert.equal((await send(a)).people[0].status,'accepted');
+  const invite={ref:r,room:'0123ABCD',game:'darts'};
+  step();
+  await send(a,'invite',invite,409);
+  step();
+  const prefs={requests:false,activity:true,scores:true,invites:true};
+  await send(b,'settings',prefs);
+  sql.prepare("INSERT INTO sports_bests(board,player_id,name,score,created) VALUES('bowling-standard-v1',?,'試遊1',201,?)").run(b.playerId,now);
+  assert.equal((await send(a)).people[0].bowling,undefined);
+  assert.equal((await send(a,'settings',prefs)).people[0].bowling,201);
+  await send(c,'request',{code},409);
+  step();
+  await send(c,'invite',invite,409);
+  await send(a,'invite',{...invite,room:'notaroom'},400);
+  await send(a,'invite',invite);
+  await send(a,'stamp',{ref:r,stamp:2},429);
+  step();
+  await send(a,'stamp',{ref:r,stamp:7},400);
+  await send(a,'stamp',{ref:r,stamp:2,chat:'自由入力'},400);
+  await send(a,'stamp',{ref:r,stamp:2});
+  const row=(await send(b)).people[0];
+  assert.equal(row.stamp.index,2);
+  assert.equal(row.invite.room,invite.room);
+  assert.equal(row.recentUntil>now,true);
+  step(181);
+  assert.equal((await send(b)).people[0].stamp,undefined);
+  assert.equal((await send(b)).people[0].recentUntil,undefined);
+  await send(b,'settings',{...prefs,invites:false});
+  assert.equal(sql.prepare('SELECT COUNT(*) n FROM friend_inbox_v1').get().n,0);
+  const backup=await login(a,'backup');
+  const moved={sessionToken:guest().sessionToken};
+  const restored=await login(moved,'restore',{key:backup.key});
+  moved.playerId=restored.id;
+  await send(a,'state',{},401);
+  assert.equal((await send(moved)).people[0].ref,r);
+  await send(b,'settings',prefs);
+  await send(moved,'invite',invite);
+  await send(b,'block',{ref:r});
+  assert.equal(sql.prepare('SELECT COUNT(*) n FROM friend_inbox_v1').get().n,0);
+  assert.deepEqual((await send(moved)).people,[]);
+  await send(moved,'unblock',{ref:r},409);
+  await send(b,'unblock',{ref:r});
+  assert.deepEqual((await send(b)).people,[]);
+  const rotated=await send(b,'rotate');
+  assert.notEqual(rotated.code,code);
+  await send(b,'settings',first.settings);
+  step();
+  await send(moved,'request',{code},409);
+  step();
+  const [{ref:newRef}]=(await send(moved,'request',{code:rotated.code})).people;
+  await send(moved,'remove',{ref:newRef});
+  assert.deepEqual((await send(b)).people,[]);
+  step();
+  const [{ref:last}]=(await send(c,'request',{code:rotated.code})).people;
+  step(7*86400);
+  await send(b,'approve',{ref:last},409);
+  await cleanupFriends(DB,now);
+  assert.equal(sql.prepare('SELECT COUNT(*) n FROM friend_pairs_v1').get().n,0);
+  assert.deepEqual(sql.prepare('PRAGMA foreign_key_check').all(),[]);
+  const plan=[...plans].join('\n');
+  assert.match(plan,/SEARCH friend_pairs_v1 USING PRIMARY KEY/);
+  assert.match(plan,/SEARCH friend_pairs_v1 USING INDEX friend_hi_v1/);
+  assert.doesNotMatch(plan,/SCAN /);
+});
