@@ -14,6 +14,7 @@ KANA = ("ゃぁわらやまはなたさかあゅぃりみひにちしきいょ�
 
 def exercise(page):
     errors = []
+    page.on('console', lambda msg: errors.append(msg.text[:260]) if msg.type == 'error' else None)
     page.on('pageerror', lambda err: errors.append(str(err)))
     page.on('response', lambda res: errors.append((res.url, res.status)) if res.status >= 400 else None)
     page.route("**/*", lambda req: req.continue_() if req.request.url.startswith(ORIGIN) else req.abort())
@@ -49,9 +50,40 @@ def exercise(page):
         page.evaluate("""n=>{for(let i=0;i<n;i++)document.querySelector('#del').click()}""", len(state()['input']))
         assert state()['input'] == ''
 
+    def intro(index, transition):
+        level = index // 3
+        label = 'FINAL' if level == 3 else 'LEVEL ' + str(level + 1)
+        assert page.locator('#level').text_content() == label
+        if transition:
+            duration = 1650 if index == 0 else 2450
+            before = tick(0, 'travel')
+            assert before['stats']['area'] == max(0, level - 1), before
+            s = tick(duration // 2, 'travel')
+            assert s['stats']['area'] == level and s['left'] is None, s
+            assert page.locator('#arrival b').inner_text() == label
+            assert page.locator('#arrival').is_visible()
+            page.keyboard.press('a')
+            assert not state()['input']
+            if index == 3:
+                click('pause')
+                tick(31000, 'pause')
+                click('resume')
+                state('travel')
+            tick(duration // 2, 'intro')
+        assert state('intro')['left'] is None
+        s = tick(1400, 'intro')
+        assert page.locator('#arrival').is_hidden()
+        assert page.locator('#banner').text_content() == ''
+        assert s['left'] is None
+        s = tick(2600 if index == 9 else 1000, 'play')
+        assert s['left'] == 16000 and s['stats']['area'] == level
+        expected = s['category'] if s['category'] in ['人物名', '地名'] else ''
+        assert page.locator('#kind').text_content() == expected
+        assert page.locator('#kind').is_visible() == bool(expected)
+
     def start(course, names):
         page.evaluate('([c,n])=>kt.start(c,n)', [course, names])
-        tick(2001, 'play')
+        intro(0, True)
 
     start(0, ['旅人'])
     assert state()['lives'] == 5
@@ -108,7 +140,9 @@ def exercise(page):
             s = state('play')
             assert s['index'] == index, s
             if index == 2:
-                tick(15999, 'play')
+                near = tick(15999, 'play')
+                assert near['stats']['distance'] < .55 * s['stats']['distance']
+                assert near['left'] == 1
             enter(s['reading'])
             click('go')
             page.evaluate("document.querySelector('#go').click()")
@@ -117,8 +151,9 @@ def exercise(page):
             if index == 9:
                 tick(4600, 'result')
             else:
-                tick(1600, 'intro')
-                tick(4100 if index == 8 else 2100, 'play')
+                transition = index in (2,5,8)
+                tick(1600, 'travel' if transition else 'intro')
+                intro(index+1, transition)
         assert page.locator('#review > div').count() == 10
         assert '完全クリア' in page.locator('#result h2').text_content()
         if course == 3:
@@ -126,8 +161,8 @@ def exercise(page):
         cdp.send('HeapProfiler.collectGarbage')
         print('PASS course', course, state()['stats'], 'heap', cdp.send('Runtime.getHeapUsage'), flush=True)
     click('retry')
-    page.wait_for_function("kt.state().phase==='intro'")
-    tick(2001, 'play')
+    page.wait_for_function("kt.state().phase==='travel'")
+    intro(0, True)
     assert state()['index'] == 0 and state()['lives'] == 5
     start(3, ['旅人A', '旅人B'])
     s = state()
@@ -141,7 +176,7 @@ def exercise(page):
     click('ready')
     page.wait_for_function("['play','intro'].includes(kt.state().phase)")
     if state()['phase'] == 'intro':
-        tick(2001, 'play')
+        intro(0,False)
     assert state()['word'] == s['word']
     tick(16000, 'hit')
     tick(1300, 'result')

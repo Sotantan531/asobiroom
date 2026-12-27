@@ -133,7 +133,7 @@ export function overlay(stage) {
     const win = phase === 'win',
       hit = phase === 'hit',
       intro = phase === 'intro',
-      warp = win && (!boss || a > 2.6)
+      warp = phase === 'travel' || (win && (!boss || a > 2.6))
     const source = [gold, blue, violet, blue][course]
     g.save()
     g.translate(w * 0.5, h * 0.5)
@@ -153,16 +153,9 @@ export function overlay(stage) {
     }
     g.globalAlpha = 1
     if (intro) {
-      const chargeTime = a - (boss ? 2.78 : 0.88)
+      const chargeTime = a - (boss ? 2.78 : 1.19)
       if (chargeTime >= 0 && chargeTime < 0.75)
         charge(boss ? gold : source, h, h * (boss ? -0.166 : -0.05), chargeTime / 0.75)
-      if (course === 1 && index % 3 === 0 && a < 1.24)
-        for (let j = 0; j < 8; j++) {
-          const p = (a + j * 0.125) % 1
-          g.globalAlpha = (1 - a / 1.24) * p
-          ring(0, 0, h * p * p, '#70f8ff', 4 * p)
-          ring(0, 0, h * p * p * 0.95, '#fff7ac')
-        }
     }
     if (win && boss) finisher(source, a, h)
     if (hit || win || miss < 0.45) {

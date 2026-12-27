@@ -1,6 +1,8 @@
 import * as T from '../billiards/vendor/three.module.min.js'
 import { vehicle, enemy } from './models.js'
 import { fracture, bullion } from './fracture.js'
+import { approach, entranceMs, travelMs, travelCover, smooth } from './flight.mjs'
+import { transit } from './transit.js'
 import { world } from './world.js'
 const { sin, cos, min, max, PI } = Math
 const clamp = (x) => min(1, max(0, x))
@@ -97,7 +99,7 @@ export function letter(paths, complex) {
   geo.center()
   // Recede the back edge downward without changing the reading plane.
   const pos = geo.attributes.position
-  for (let i = 0; i < pos.count; i++) pos.setY(i, pos.getY(i) - (89 - pos.getZ(i)) * (complex ? 0.13 : 0.26))
+  for (let i = 0; i < pos.count; i++) pos.setY(i, pos.getY(i) - (89 - pos.getZ(i)) * (complex ? 0.154 : 0.36))
   geo.computeVertexNormals()
   const mesh = new T.Mesh(geo, bullion())
   mesh.add(stroke)
@@ -237,6 +239,14 @@ export async function view(canvas, manual = false) {
     next = wordMesh(text, font)
     next.name = text
   }
+  let tunnel
+  function switchArea(stage) {
+    if (area === stage) return
+    env?.dispose()
+    env = world(background, course, stage)
+    area = stage
+    if (stage < 3) preload(stage + 2).catch(() => {})
+  }
   return {
     motion(flag) {
       reduced = flag
@@ -255,17 +265,13 @@ export async function view(canvas, manual = false) {
       course = c
       area = -1
     },
-    question(i, text, retry) {
+    question(i, text, retry, travel) {
       index = i
       retrying = retry
       const stage = Math.floor(i / 3)
-      if (area !== stage) {
-        env?.dispose()
-        env = world(background, course, stage)
-        area = stage
-
-        if (stage < 3) preload(stage + 2).catch(() => {})
-      }
+      if (travel) tunnel ??= transit()
+      // Keep the outgoing area during the approach to the portal.
+      if (!travel || area < 0) switchArea(stage)
       if (!retry || !foe) {
         remove(foe)
         foe = enemy(course, i)
@@ -285,6 +291,9 @@ export async function view(canvas, manual = false) {
     release() {
       env?.dispose()
       env = null
+      tunnel?.dispose()
+      tunnel = null
+      area = -1
       for (const obj of [next, word, foe, ship]) remove(obj)
       next = word = foe = ship = null
       if (fence) {
@@ -296,14 +305,25 @@ export async function view(canvas, manual = false) {
       renderer.clear()
     },
     stats() {
-      return { ...renderer.info.memory, programs: renderer.info.programs.length, draws, farScale }
+      return {
+        ...renderer.info.memory,
+        programs: renderer.info.programs.length,
+        draws,
+        farScale,
+        area,
+        distance: word && -word.position.z,
+      }
     },
     draw(now, phase, age, left, miss) {
       const progress = 1 - left / 16000,
         boss = index === 9
-      const y = (boss ? 0.012 : 0.109) - progress ** 5 * (boss ? 0.011 : 0.062)
-      const target = 0.5 - y / 1.063
+      const width = Array.from(word.name).length
+      const { target, distance, size, y } = approach(left, width, boss, cam.aspect)
+      const travel = phase === 'travel',
+        trip = travel ? clamp(age / travelMs(index)) : 0
+      const cover = travel ? travelCover(trip) : 0
       if (busy(phase)) return target
+      if (!travel || trip >= 0.46) switchArea(Math.floor(index / 3))
       const dt = max(0, (now - last) / 1000)
       last = now
       const step = min(dt, 0.26)
@@ -331,10 +351,19 @@ export async function view(canvas, manual = false) {
         urgency = clamp(1 - left / 5000)
       const t = time,
         fit = min(cam.aspect, 1.08),
-        launch = clamp((a - (boss ? 3.55 : 1.55)) / 0.45)
+        launch = clamp((age - entranceMs(boss) + 450) / 450)
+      const cast = intro ? smooth(entranceMs(boss) - 1150, entranceMs(boss) - 450, age) * (1 - launch) : 0
       const slow = boss && win && a > 1.4 && a < 2.6
-      const boost = win ? (slow ? 0.24 : 1 + 4 * clamp((a - 0.13) * 2)) : 1 + urgency
-      env.update(t, step, boost, (index % 3) + progress, cam.aspect, quality ? 1 : farScale)
+      const boost =
+        travel && !reduced ? 1 + cover * 4 : win ? (slow ? 0.24 : 1 + 4 * clamp((a - 0.13) * 2)) : 1 + urgency
+      env.update(
+        t,
+        step,
+        boost,
+        area < Math.floor(index / 3) ? 3 : (index % 3) + progress,
+        cam.aspect,
+        quality ? 1 : farScale,
+      )
       const shake = reduced
         ? 0
         : hit
@@ -345,34 +374,46 @@ export async function view(canvas, manual = false) {
               ? 0.012
               : urgency ** 3 * 0.006
       cam.position.set(shake * sin(t * 91), shake * sin(t * 76), 0)
-      const evasion = boss ? progress ** 3 : 0
+      const evasion = (boss ? 1 : 0.92) * progress ** 2.65
+      const roll = travel && !reduced ? Math.sin(trip * PI) : 0
+      const bank = roll * Math.sin(trip * PI * 2)
       const shipHeight = course === 2 ? (boss ? -0.078 : 0.11) : 0
       const dash = win ? (boss ? clamp((a - 2.9) / 1.45) : clamp((a - 0.24) / 1.2)) : 0
-      const shipY = -1.3 + shipHeight + 0.031 * cos(t * 3) - evasion * 0.09
-      ship.position.set(sin(t * 1.7) * 0.077, shipY, -4.15 - dash * 1.18)
-      ship.scale.setScalar(
-        [0.53, 0.46, boss ? 0.155 : 0.185, boss ? 0.412 : 0.44][course] * fit * 4.1 * (1 - evasion * 0.08),
+      const shipY = -1.3 + shipHeight + 0.031 * cos(t * 3) - evasion * (course === 2 ? 0.149 : 0.098)
+      const leave = travel && index > 0 && !reduced ? 1 - smooth(0, 0.32, trip) : 0
+      ship.position.set(
+        sin(t * 1.7) * 0.077 + bank * 0.8,
+        shipY - 0.28 * roll,
+        -4.15 - (dash + leave) * 1.18 - roll * 1.54,
       )
-      ship.rotation.z = 0.042 * sin(t * 2) + (hit ? 0.35 * sin(a * 13) : 0)
-      ship.userData.update(t, win ? 1 : urgency)
+      ship.rotation.x = roll * [0.07, -0.11, -0.21, 0.17][course]
+      ship.rotation.y = -bank * 0.22
+      ship.scale.setScalar(
+        [0.53, 0.46, boss ? 0.155 : 0.185, boss ? 0.412 : 0.44][course] *
+          fit *
+          4.1 *
+          (1 - evasion * (course === 2 ? 0.16 : 0.11)),
+      )
+      ship.rotation.z = -bank * 0.57 + 0.042 * sin(t * 2) + (hit ? 0.35 * sin(a * 13) : 0)
+      ship.userData.update(t, win || travel ? 1 : urgency)
       const entrance = intro && !(boss && retrying) ? clamp(a / (boss ? 2.2 : 1)) : 1
       // The cast finishes before input unlocks. The boss stays through retries.
       const exit = boss ? 0 : intro ? clamp((launch - 0.15) / 0.85) : 1
       const recoil = win && boss ? clamp((a - 1.14) * 4) : 0
-      foe.visible = exit < 1 && !(win && boss && a > 2.8)
+      foe.visible = !travel && exit < 1 && !(win && boss && a > 2.8)
       foe.position.set(
         exit * 14 + recoil * 0.2 * sin(a * 51),
         (boss ? 2.06 : 0.68) + sin(t * 2) * 0.12 + exit * 4,
         -10 - 35 * (1 - entrance) ** 2 - recoil * 0.65,
       )
       foe.scale.setScalar(
-        (boss ? (course === 0 || course === 3 ? 9 : 5.8) : 3.6) *
+        (boss ? (course === 0 || course === 3 ? 9 : 5.8) : 4.8) *
           fit *
           (1 + (intro ? 0.09 * sin(a * 9) : 0.02 * sin(t * 4))) *
           (win && boss ? clamp((2.8 - a) * 1.6) : 1),
       )
-      if (foe.visible) foe.userData.update(t, urgency, phase)
-      foe.rotation.z = recoil * 0.12 * sin(a * 11)
+      if (foe.visible) foe.userData.update(t, urgency, phase, cast)
+      foe.rotation.z = recoil * 0.12 * sin(a * 11) + (boss ? 0 : -0.33 * exit)
       impact.position.set(0, hit ? -1.1 : boss && win && a > 1 ? 2 : 0.18, boss && win && a > 1 ? -6 : -2.2)
       impact.color.set(hit ? 0xff3400 : boss && win && a > 1 ? 0x78faff : 0xffba41)
       impact.intensity = reduced
@@ -388,16 +429,14 @@ export async function view(canvas, manual = false) {
               : miss < 250
                 ? 7 * (1 - miss / 250)
                 : 0
-      const width = Array.from(word.name).length,
-        scale =
-          min(width === 1 ? (boss ? 0.32 : 0.39) : 0.324, (0.748 * fit) / width) *
-          (0.7 + 0.29 * progress + 0.24 * progress ** 4)
-      const d = 7.7 - 2.9 * progress - 1.1 * progress ** 4
-
-      word.position.set(0, y * d + (intro ? (1 - launch) * 1.2 : 0), -d - (intro ? (1 - launch) * 2 : 0))
-      word.scale.setScalar(scale * d * (intro ? launch : 1))
+      const scale = size / distance
+      // The word materializes at the enemy and moves through perspective on
+      // the approach curve; only the initial formation scales its mesh.
+      const form = intro ? smooth(0, 1, launch) : 1
+      word.position.set(0, form * y + (1 - form) * (boss ? 1.78 : 0.57), -10 + (10 - distance) * form)
+      word.scale.setScalar(size * form)
       word.rotation.set(0, 0, 0)
-      word.visible = (!intro || launch > 0) && (!win || a < 1.22) && (!hit || a < 0.16)
+      word.visible = !travel && (!intro || launch > 0) && (!win || a < 1.22) && (!hit || a < 0.16)
       const burst = win && a >= 0.158
       const pieces = word.userData.shards
       pieces.visible = burst
@@ -434,15 +473,15 @@ export async function view(canvas, manual = false) {
         shards.instanceMatrix.needsUpdate = true
       }
       const flash = win || hit ? explosion : miss < 500 ? miss / 1000 : intro ? launch * 0.3 - 0.22 : a + 0.08
-      wave.visible = flash >= 0 && flash < 0.46
-      wave.position.set(0, hit ? -1.27 : y * 4, -4)
+      wave.visible = !travel && flash >= 0 && flash < 0.46
+      wave.position.set(0, hit ? -1.27 : (y * 4) / distance, -4)
       wave.scale.setScalar(0.13 + flash * 6)
       wave.material.opacity = clamp(1 - flash * 2.2)
-      spark.visible = word.visible || flash < 0.6
+      spark.visible = !travel && (word.visible || flash < 0.6)
       for (let i = 0; i < spark.count; i++) {
         const f = (t * 0.64 + i * 0.637) % 1,
           r = flash >= 0 && flash < 0.6 ? flash * 4 : (0.39 + f * 0.36) * scale * 4
-        temp.position.set(r * cos(i * 2.4) * min(width, 2), y * 4 + r * sin(i * 2.4), -4)
+        temp.position.set(r * cos(i * 2.4) * min(width, 2), (y * 4) / distance + r * sin(i * 2.4), -4)
         temp.rotation.set(0, 0, i * 2.4)
         temp.scale.set(0.032, 0.008, 0.009).multiplyScalar(sin(f * PI))
         temp.updateMatrix()
@@ -450,13 +489,16 @@ export async function view(canvas, manual = false) {
       }
       spark.instanceMatrix.needsUpdate = true
       const scaleBackground = !quality && farScale < 1
-      if (scaleBackground) renderer.setRenderTarget(farTarget)
-      renderer.clear()
-      renderer.render(background, cam)
-      if (scaleBackground) {
-        renderer.setRenderTarget(null)
-        renderer.render(composite, flat)
-      }
+      if (cover < 1) {
+        if (scaleBackground) renderer.setRenderTarget(farTarget)
+        renderer.clear()
+        renderer.render(background, cam)
+        if (scaleBackground) {
+          renderer.setRenderTarget(null)
+          renderer.render(composite, flat)
+        }
+      } else renderer.clear()
+      if (travel) tunnel.draw(renderer, cam, course, trip, reduced)
       renderer.clearDepth()
       renderer.render(scene, cam)
       draws++

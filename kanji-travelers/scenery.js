@@ -1,3 +1,4 @@
+import { landmarkMaterial } from './landmarks.js'
 import * as T from '../billiards/vendor/three.module.min.js'
 const { sin, cos, PI } = Math
 
@@ -61,7 +62,8 @@ function atmosphere(uniforms, stage) {
       c+=vec3(.22,.86,1.)*pow(caustic,12.)*smoothstep(.16,.5,p.y)*.73;
       c+=vec3(.045,.36,.72)*smoothstep(.42,.81,shaft)*smoothstep(-.3,.4,p.y);
       #if STAGE==14
-        c*=.054;
+        c*=.091;
+        c+=vec3(.003,.037,.148)*exp(-8.*length(p));
       #endif
       #if STAGE==15
         c*=.54;
@@ -83,12 +85,26 @@ function atmosphere(uniforms, stage) {
        if(land<-.01){
          vec2 a=vec2(p.x*32.,sqrt(abs(land))*82.)+seconds*.1;
          float v=mist(a+6.*swirl)+.29*mist(a*6.);
-         c=mix(c,vec3(.075,.35,.17),smoothstep(.6,.8,v)*.68);
+         c=mix(c,vec3(.05,.235,.098),smoothstep(.6,.8,v)*.78);
+         float cyclone=mist(a*2.4+swirl);
+         c+=vec3(.56,.63,.78)*smoothstep(.65,.868,cyclone+.13*sin(a.y*.46));
          c+=vec3(.67,.82,1.)*smoothstep(.76,1.,v);
        }
       #elif STAGE==11
        mask=smoothstep(.24,.28,d);
        c+=vec3(1.,.29,.055)*(2.*exp(-abs(d-.25)*72.)+.19*exp(-abs(p.y-.07-.39*p.x)*32.));
+      #endif
+      #if STAGE==11
+       // Hot, streaked accretion flow, front and strongly lensed rear limb.
+       vec2 acc=mat2(.921,-.389,.389,.921)*offset;
+       float warped=length(vec2(acc.x,acc.y*5.8));
+       float angle=atan(acc.y,acc.x)+seconds*.45;
+       vec2 polar=vec2(warped*110.,3.*sin(angle+warped*6.));
+       float temp=mist(polar+vec2(seconds*3.,0.));
+       float glow=smoothstep(.16,.26,warped)*(1.-smoothstep(.32,.53,warped));
+       glow*=1.-smoothstep(.017,.068,acc.y);
+       c+=vec3(2.8,1.12,.34)*glow*temp*temp;
+       c+=vec3(1.,.3,.065)*exp(-88.*abs(d-.231))*(.82+.37*sin(angle*8.));
       #endif
       c+=mask*tint*dust*dust*(.3+5.*exp(-13.*aurora));
       c+=mask*smoothstep(.91,1.,texture(speckle,p*2.).g)*(.04+.08*ribbons);
@@ -96,7 +112,27 @@ function atmosphere(uniforms, stage) {
       vec2 u=vec2(p.x,1.)*5./max(.08,p.y+.09)+seconds*.04;
       float cl=mist(u)+.22*mist(u*5.);
       c=mix(c,vec3(.89,.96,1.),smoothstep(.67,.91,cl)*smoothstep(-.08,.14,p.y)*.66);
+      #if STAGE==0 || STAGE==4 || STAGE==5 || STAGE==8
+        float ridge=mist(vec2(p.x*12.,1.3))*.27+.068*sin(8.81*p.x)-.056;
+        vec3 farRock=STAGE==5?vec3(.28,.074,.082):vec3(.08,.16,.297);
+        vec3 closeRock=STAGE==5?vec3(.12,.026,.043):vec3(.014,.12,.117);
+        c=mix(c,farRock,.76*(1.-smoothstep(ridge,ridge+.008,p.y)));
+        float cliff=mist(vec2(p.x*25.,2.75))*.27-.096;
+        c=mix(c,closeRock,.71*(1.-smoothstep(cliff,cliff+.008,p.y)));
+      #endif
+      #if STAGE==9 || STAGE==3
+        // Advect the lower cloud layer below the path, with its own
+        // perspective and density rather than extending the sky gradient.
+        float depth=max(.04,-p.y+.022);
+        vec2 base=vec2(p.x,1.)/depth+vec2(.01*seconds,travel*.041);
+        float cumulus=mist(base*1.45)+.26*mist(base*7.);
+        vec3 violet=STAGE==3?vec3(.089,.36,.78):vec3(.3,.055,.23);
+        vec3 peach=STAGE==3?vec3(.97,1.,1.):vec3(1.,.62,.33);
+        vec3 bank=mix(violet,peach,smoothstep(.39,.88,cumulus));
+        c=mix(c,bank,smoothstep(.041,.196,depth));
+      #endif
       #if STAGE==9
+        c=mix(c,c/(.89+c*.63),smoothstep(.044,.21,p.y));
         c+=vec3(.54,.47,1.)*exp(-120.*abs(p.x-.25-.16*p.y-.16*(mist(p*35.)-.5)))*pow(max(0.,sin(seconds*1.8)),23.);
       #endif
     #endif
@@ -143,6 +179,9 @@ function stream(uniforms, stage) {
      c+=vec3(2.6,2.,1.4)*pow(sparkle,222.);
      c+=vec3(.41,.65,.94)*smoothstep(.075,.138,wave.y+f.x*.02);
      c+=vec3(.4,.68,.87)*smoothstep(.74,.88,a.y)*smoothstep(4.,5.,edge);
+     float run=abs(q.x)-.8*(-q.z-4.);
+     float wake=exp(-abs(run+.43*a.x)*1.84)*smoothstep(1.7,3.8,edge);
+     c+=vec3(.42,.74,.95)*wake*(.08+smoothstep(.41,.72,b.y));
      gl_FragColor=vec4(c,1.);
      #include <colorspace_fragment>
    }`,
@@ -169,7 +208,7 @@ function leaves(pink, r) {
       g.stroke()
     }
     g.fillStyle = pink
-      ? 'hsl(' + (330 + r() * 20) + ' 91% ' + (32 + 67 * top) + '%)'
+      ? 'hsl(' + (325 + r() * 25) + ' 89% ' + (49 + 51 * top) + '%)'
       : 'hsl(' + (73 + r() * 53) + ' 83% ' + (12 + 50 * top) + '%)'
     g.beginPath()
     for (let k = 0; k < (pink ? 5 : 2); k++) {
@@ -201,6 +240,27 @@ export function scenery(root, map, stage, r) {
   root.add(atmosphere(uniforms, stage))
   if (stage === 0 || stage === 4) root.add(stream(uniforms, stage))
   function material(geo, lit) {
+    if (geo === 'burn') return sprites(uniforms, 1)
+    if (geo === 'aura') return sprites(uniforms, 2)
+    if (geo === 'falls') return sprites(uniforms, 3)
+    if (geo === 'spray') return sprites(uniforms, 4)
+    if (geo === 'fish') {
+      const fin = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
+      fin.onBeforeCompile = (shader) => {
+        Object.assign(shader.uniforms, uniforms)
+        shader.vertexShader =
+          'uniform float seconds;\n' +
+          shader.vertexShader.replace(
+            '#include <begin_vertex>',
+            `
+          #include <begin_vertex>
+          transformed.z+=pow(max(.0,-position.x),1.7)*.53*sin(seconds*10.1+position.x*7.+instanceMatrix[3].z);
+        `,
+          )
+      }
+      return fin
+    }
+    if (geo.startsWith('land')) return landmarkMaterial(uniforms, stage)
     if (geo === 'leaf') return new T.MeshBasicMaterial({ map: foliage, alphaTest: 0.32, side: T.DoubleSide })
     if (lit) return new T.MeshBasicMaterial()
     const mat = new T.MeshLambertMaterial()
@@ -231,20 +291,64 @@ export function scenery(root, map, stage, r) {
       float occlusion=smoothstep(-4.6,2.,v.y);
       outgoingLight*= (.33+.69*occlusion)*(.35+.72*stains+dot(grit,vec3(.206)));
       outgoingLight+=max(0.,normal.y)*vec3(.026,.031,.051)*occlusion;
+      #if STAGE==0 || STAGE==5
+        // Tiled stone banks, clay tile ridges and warm light near eaves.
+        float roofMask=step(.35,normal.y)*step(-2.,v.y);
+        outgoingLight*=1.-roofMask*.34*smoothstep(.69,.92,sin(33.*(abs(normal.x)>abs(normal.z)?v.z:v.x)));
+        float torch=exp(-abs(v.y+1.)-abs(abs(v.x)-5.1))*pow(.5+.5*cos(v.z*1.571),4.);
+        outgoingLight+=vec3(.84,.144,.041)*torch;
+        #if STAGE==5
+          float blaze=exp(-.41*abs(v.y-1.9)-.51*abs(abs(v.x)-6.7))*(.79+.13*sin(seconds*9.1+v.z));
+          outgoingLight+=vec3(.95,.142,.013)*blaze;
+        #endif
+      #elif STAGE==3
+        float goldEdge=pow(abs(sin(v.y*4.19)),16.);
+        outgoingLight*=.68+.28*goldEdge+.31*stains;
+        outgoingLight+=vec3(.21,.112,.018)*goldEdge;
+      #elif STAGE==6
+        float gloss=.34+.29*grit.b+.21*stains;
+        float track=exp(-abs(abs(v.x)-3.+grit.x*.19)*1.7);
+        outgoingLight+=mix(vec3(0.,.21,.51),vec3(.55,.02,.34),step(.0,v.x))*gloss*track;
+        vec2 cityUV=vec2((abs(normal.x)>.1?v.z:v.x)*2.,v.y*1.94);
+        vec2 panes=abs(fract(cityUV)-.5);
+        float office=step(panes.x,.34)*step(panes.y,.24)*step(.83,texture(speckle,floor(cityUV)*.004).r);
+        outgoingLight+=office*vec3(.12,.4,.69)*(1.-abs(normal.y));
+      #elif STAGE==8
+        float runway=exp(-2.3*abs(abs(v.x)-3.75))*smoothstep(.15,1.,cos(v.z*1.571));
+        outgoingLight+=vec3(.018,.42,.85)*runway;
+      #endif
       #if STAGE>=12
         vec2 waves=uv*.27+seconds*.034;
         float c=1.-abs(mist(waves*13.)*2.-1.);
         outgoingLight*=vec3(.49,.71,.96);
         outgoingLight+=vec3(.045,.32,.52)*pow(c,9.)*max(.1,normal.y)*float(STAGE<14);
+        #if STAGE==14
+          float light=pow(max(0.,sin(v.z*.781+1.1+seconds*.2)),9.);
+          outgoingLight+=vec3(.017,.163,.414)*light*exp(-.6*abs(abs(v.x)-5.)-.56*abs(v.y+3.));
+          outgoingLight+=vec3(.056,.029,.16)*smoothstep(.72,.94,stains)*smoothstep(.1,.9,normal.y);
+        #endif
         #if STAGE==15
+          float melt=sin(v.z*1.51+2.*stains+v.x*2.3)+.31*cos(v.x*3.1+v.z);
+          float fissure=exp(-22.*abs(melt))*(.81+.19*cos(seconds*2.65+v.z));
+          outgoingLight+=vec3(3.,.26,.026)*fissure*smoothstep(2.,4.1,-v.y)*smoothstep(.22,.69,stains);
           float magma=exp(-1.25*abs(abs(v.x)-5.+sin(v.z)+.55*(stains-.5)))*max(0.,-v.y*.35);
           outgoingLight+=vec3(1.5,.093,.008)*magma*(.28+.78*grit.r);
           outgoingLight+=vec3(1.5,.31,.02)*magma*pow(1.-abs(stains*2.-1.),12.);
         #endif
       #elif STAGE==10 || STAGE==11
-        outgoingLight*=.48+stains*stains*1.35;
+        float pock=smoothstep(.48,.56,stains);
+        outgoingLight*=.34+stains*stains*1.08+.42*pock+.18*grit.g;
+        outgoingLight+=vec3(.95,.36,.13)*max(0.,dot(normal,normalize(vec3(-.61,.56,-.24))))*stains;
+
         outgoingLight+=vec3(.32,.27,.48)*pow(1.-abs(dot(normal,normalize(land))),3.);
-      #elif STAGE==1 || STAGE==2 || STAGE==13
+      #elif STAGE==1 || STAGE==2
+        // Running masonry bond with a thin, warm worn edge.
+        vec2 brick=vec2((abs(normal.z)>.6?v.x:v.z)*.69,(abs(normal.y)>.61?v.x:v.y)*1.46);
+        brick.x+=mod(floor(brick.y),2.)*.5;
+        float edge=max(abs(fract(brick.x)-.5),abs(fract(brick.y)-.5));
+        outgoingLight*=1.-smoothstep(.447,.489,edge)*.39*float(STAGE==2||abs(normal.y)<.46);
+        float shadow=pow(.5+.5*cos((v.z-3.8+.54*v.x)*.7854),3.)*smoothstep(1.1,6.7,abs(v.x));
+        outgoingLight*=1.-shadow*.59*step(.74,normal.y);
         outgoingLight+=vec3(.78,.36,.05)*max(0.,normal.x*sign(v.x)*-1.)*pow(max(0.,sin(v.z*.7854)),8.)*.6;
       #endif
       #include <opaque_fragment>
@@ -306,11 +410,13 @@ export function peak(x, z, width, height, snow, random) {
 }
 
 export function eaves() {
-  const geo = new T.CylinderGeometry(0.15, 0.71, 1, 4, 4).rotateY(PI / 4).toNonIndexed()
+  const geo = new T.CylinderGeometry(0.15, 0.71, 1, 16, 3).rotateY(PI / 4).toNonIndexed()
   const p = geo.attributes.position
   for (let i = 0; i < p.count; i++) {
     const radius = Math.hypot(p.getX(i), p.getZ(i))
-    p.setY(i, p.getY(i) + 0.28 * Math.pow(radius / 0.71, 4))
+    const ratio = (0.7071 * radius) / Math.max(0.001, Math.abs(p.getX(i)), Math.abs(p.getZ(i)))
+    const rise = 0.18 * (radius / 0.71) ** 4 + 0.36 * ratio ** 4 * radius
+    p.setXYZ(i, p.getX(i) * ratio, p.getY(i) + rise, p.getZ(i) * ratio)
   }
   geo.computeVertexNormals()
   return geo
@@ -368,11 +474,36 @@ export function fishShape() {
         k = i * 10 + j,
         n = i * 10 + ((j + 1) % 10)
       p.push(x, h * cos(a), h * 0.52 * sin(a))
-      const c = i === 2 || i === 4 ? 0.24 : i === 1 ? 0.54 : 1
+      const c = (i === 2 || i === 4 ? 0.17 : i === 1 ? 0.46 : 1.24) * (0.91 - 0.32 * cos(a))
       colors.push(c, c, c)
       if (i) tri.push(k, k - 10, n, n, k - 10, n - 10)
     }
   }
+  // Fins and eyes share the body buffer so a school stays one draw call.
+  const fin = (a, b, c, light) => {
+    const k = p.length / 3
+    p.push(...a, ...b, ...c)
+    tri.push(k, k + 1, k + 2)
+    colors.push(1, 1, 1, 0.2, 0.2, 0.2, light, light, light)
+  }
+  for (const k of [-1, 1]) {
+    for (const [z, rad, v] of [
+      [0.087, 0.051, 3],
+      [0.095, 0.029, 0.005],
+    ]) {
+      const center = p.length / 3
+      p.push(0.326, 0.053, z * k)
+      colors.push(v, v, v)
+      for (let j = 0; j < 10; j++) {
+        p.push(0.326 + rad * cos(j * 0.6283), 0.053 + rad * sin(j * 0.6283), z * k)
+        colors.push(v, v, v)
+        tri.push(center, center + j + 1, center + ((j + 1) % 10) + 1)
+      }
+    }
+    fin([0.15, 0, k * 0.123], [0.096, -0.083, k * 0.12], [-0.092, -0.14, k * 0.247], 0.35)
+    fin([-0.26, 0, 0], [-0.42, 0.09 * k, 0], [-0.638, 0.291 * k, 0], 0.76)
+  }
+  fin([-0.17, 0.155, 0], [0.183, 0.199, 0], [-0.19, 0.338, 0], 0.31)
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.Float32BufferAttribute(p, 3))
   g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
@@ -410,4 +541,84 @@ export function palm() {
   }
   g.computeVertexNormals()
   return g
+}
+
+// Translucent, animated surfaces share the same coarse-to-fine density field
+// as the sky and river. Depth testing keeps them behind physical railings.
+function sprites(uniforms, kind) {
+  const material = new T.ShaderMaterial({
+    uniforms,
+    defines: { SPRITE: kind },
+    transparent: true,
+    depthWrite: false,
+    side: T.DoubleSide,
+    blending: kind === 1 || kind === 2 ? T.AdditiveBlending : T.NormalBlending,
+    vertexShader: `
+   varying vec2 st;
+   varying float phase;
+   void main(){
+     st=uv;
+     vec4 p=instanceMatrix*vec4(position,1.);
+     phase=instanceMatrix[3].x*.847;
+     gl_Position=projectionMatrix*modelViewMatrix*p;
+   }`,
+    fragmentShader:
+      noise +
+      `
+    varying vec2 st;
+    varying float phase;
+    void main(){
+     vec2 p=st;
+     float t=seconds+.74*phase;
+     float x=(st.x-.5)*2.;
+     #if SPRITE==1
+       vec2 jitter=vec2(3.*p.x+phase,2.*p.y-t*3.);
+       float tex=mist(jitter);
+       float core=clamp((1.-abs(x+.4*(tex-.5)))*(1.-p.y)+tex*.57-.31,0.,1.);
+       vec3 c=mix(vec3(1.,.027,.002),vec3(1.,.86,.07),smoothstep(.32,.81,core));
+       float alpha=smoothstep(.04,.39,core)*smoothstep(0.,.12,p.y)*(1.-smoothstep(.66,1.,p.y))*(1.-smoothstep(.8,.99,abs(x)));
+     #elif SPRITE==2
+       float alpha=exp(-4.*dot((p-.5)*2.,(p-.5)*2.))*(.49+.11*sin(t*4.));
+       vec3 c=vec3(1.,.2,.034);
+     #elif SPRITE==3
+       float foam=mist(vec2(p.x*14.,p.y*3.7+t*4.));
+       float alpha=(.82+foam*.2)*(1.-smoothstep(.47,.94,abs(x)+.34*(foam-.6)))*smoothstep(.0,.064,p.y);
+       vec3 c=mix(vec3(.012,.228,.46),vec3(.81,.99,1.),smoothstep(.19,.73,foam+.15*exp(-6.*p.y)));
+     #else
+       float f=mist(vec2(p.x*5.+phase,p.y*2.7-t*1.3));
+       float alpha=pow(max(0.,1.-length((p-.5)*2.)),1.46)*(.51+f);
+       vec3 c=vec3(.63,.91,1.);
+     #endif
+     gl_FragColor=vec4(c,alpha);
+     #include <colorspace_fragment>
+    }`,
+  })
+  material.forceSinglePass = true
+  return material
+}
+
+// Eroded radial pits with a raised lip, cut into the mineral surface.
+export function meteor() {
+  const geo = new T.IcosahedronGeometry(0.5, 3)
+  const p = geo.attributes.position
+  const sites = [
+    new T.Vector3(0.61, 0.17, 0.69).normalize(),
+    new T.Vector3(-0.73, 0.58, 0.16).normalize(),
+    new T.Vector3(0.28, -0.81, -0.66).normalize(),
+  ]
+  const v = new T.Vector3()
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i).normalize()
+    const { x, y, z } = v
+    let rad =
+      0.46 + 0.034 * sin(x * 16 + z * 7) + 0.036 * cos(y * 9 - z * 13) + 0.054 * sin(4.2 * z + x * 3.1)
+    for (const loc of sites) {
+      const d = v.distanceTo(loc)
+      rad -= 0.121 * Math.exp(-21 * d * d)
+      rad += 0.042 * Math.exp(-85 * (d - 0.31) ** 2)
+    }
+    p.setXYZ(i, x * rad, y * rad, z * rad)
+  }
+  geo.computeVertexNormals()
+  return geo
 }

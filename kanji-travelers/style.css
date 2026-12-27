@@ -504,10 +504,6 @@ dialog button:focus-visible {
 #stage.alert #bar {
   background: linear-gradient(#ecffff, #0fd4ff 45%, #0086d9);
 }
-#stage[data-phase='intro'] #banner {
-  top: 64%;
-  font-size: min(6cqw, 5cqh);
-}
 #stage[data-phase='win'] #banner {
   top: 59%;
   text-shadow:
@@ -515,37 +511,119 @@ dialog button:focus-visible {
     0 0 8px #241049,
     0 0 20px #ff8b10;
 }
-#stage[data-phase='intro'][data-transition='true'] #warp {
+#arrival {
+  --accent: #59efff;
+  --deep: #0140a2;
   position: absolute;
-  inset: 0;
+  left: 50%;
+  top: 43%;
+  width: min(97cqw, 110cqh);
+  transform: translate(-50%, -50%);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  font:
+    italic 1000 min(11.6cqw, 13cqh) / 1 Arial,
+    sans-serif;
+  white-space: nowrap;
+  isolation: isolate;
   pointer-events: none;
-  background: radial-gradient(circle at center, transparent 8%, var(--transit, #d4fcff) 70%);
-  animation: pass 1.2s ease-out both;
-  mix-blend-mode: screen;
 }
-#stage[data-course='1'] {
-  --transit: #17efff;
+#stage[data-phase='travel'] #arrival {
+  display: flex;
 }
-#stage[data-course='2'] {
-  --transit: #edb8ff;
+#stage[data-phase='travel'] #clock,
+#stage[data-phase='travel'] header b {
+  visibility: hidden;
 }
-#stage[data-course='3'] {
-  --transit: #157ad5;
+#arrival::before {
+  content: '';
+  position: absolute;
+  width: 145%;
+  height: 200%;
+  z-index: -1;
+  background: radial-gradient(ellipse at center, #000c36f0 0 20%, #000c36ad 43%, transparent 71%);
 }
-@keyframes pass {
-  from {
-    opacity: 1;
-    transform: scale(1);
-  }
-  to {
-    opacity: 0;
-    transform: scale(3);
-  }
+#stage[data-boss='true'] #arrival {
+  --accent: #ffad23;
+  --deep: #a2220d;
 }
-.paused #warp {
-  animation-play-state: paused !important;
+#arrival b {
+  position: relative;
+  padding: 0.09em 0.18em;
+  letter-spacing: 0.01em;
+  color: transparent;
+  transform: skew(-6deg);
+  background:
+    linear-gradient(
+      109deg,
+      transparent calc(var(--glint) - 15%),
+      #fff var(--glint),
+      transparent calc(var(--glint) + 15%)
+    ),
+    linear-gradient(#fff 22%, #fbfdff 46%, var(--accent) 51%, #fff 92%);
+  background-clip: text;
+  -webkit-text-stroke: 0.019em white;
+  filter: drop-shadow(0 0.056em var(--deep)) drop-shadow(0 0.04em 0.005em #010622)
+    drop-shadow(0 0 0.18em var(--accent));
 }
-.gentle #warp,
+.wing {
+  display: grid;
+  justify-items: end;
+  gap: 0.08em;
+  width: 16%;
+  transform: skew(24deg);
+}
+.wing:nth-of-type(2) {
+  transform: scaleX(-1) skew(24deg);
+}
+.wing i {
+  width: 100%;
+  height: 0.092em;
+  background: linear-gradient(90deg, transparent, var(--accent), white);
+  box-shadow: 0 0.027em 0 var(--deep);
+}
+.wing i:nth-child(2) {
+  width: 80%;
+}
+.wing i:nth-child(3) {
+  width: 57%;
+}
+#routeMarks {
+  position: absolute;
+  top: 109%;
+  display: flex;
+  align-items: center;
+  gap: 0.17em;
+  transform: skew(-21deg);
+}
+#routeMarks i {
+  width: 0.48em;
+  height: 0.1em;
+  background: #061633;
+  box-shadow: 0 0 0.05em #010412;
+  border: 1px solid #c4e6ff;
+}
+#routeMarks .passed {
+  background: linear-gradient(white, var(--accent));
+  box-shadow: 0 0 0.13em var(--accent);
+}
+#stage #kind {
+  display: none;
+  left: 2%;
+  bottom: auto;
+  top: 16.7%;
+  background: linear-gradient(#092c57, #031530);
+  border: 1px solid #8bdfff;
+  line-height: 1.25;
+  color: #e4ffff;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  box-shadow: 0 2px 7px #01062a77;
+}
+#stage[data-phase='play'] #kind:not(:empty) {
+  display: block;
+}
 .gentle .effects {
   display: none;
 }

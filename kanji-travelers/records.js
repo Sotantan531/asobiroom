@@ -37,7 +37,8 @@ function review(parent, q, info) {
   const row = add(parent, 'div', '')
   add(row, 'b', q.text)
   add(row, 'span', [q.reading, ...q.alternatives].join('・'))
-  add(row, 'small', q.meaning + (q.note ? '　' + q.note : ''))
+  const kind = ['人物名', '地名'].includes(q.category) ? '【' + q.category + '】' : ''
+  add(row, 'small', kind + q.meaning + (q.note ? '　' + q.note : ''))
   if (!info) return
   if (info.wrong.length || info.losses) {
     row.classList.add('miss')

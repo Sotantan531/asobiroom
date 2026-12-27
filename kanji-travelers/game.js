@@ -1,3 +1,4 @@
+import { approach, entranceMs, travelMs, levelName, startsArea, clamp, smooth } from './flight.mjs'
 import { overlay } from './effects.js'
 import { Round, rows, mark, roman } from './rules.mjs'
 import { bank, deck } from './questions.mjs'
@@ -9,12 +10,6 @@ const $ = (s) => document.querySelector(s),
   stage = $('#stage')
 const effects = overlay(stage)
 const names = ['WORLD TOUR', 'TIME WARP', 'SPACE ASCENT', 'DEEP DIVE']
-const places = [
-  '日本 エジプト ヨーロッパ 天空の古代都市',
-  '恐竜時代 戦国時代 近未来都市 時空の狭間',
-  '地上 上空 宇宙 ブラックホール',
-  'サンゴ礁 沈没船・海底遺跡 深海 海底火山',
-].map((s) => s.split(' '))
 const params = new URLSearchParams(location.search)
 const testing = params.has('test') && ['127.0.0.1', 'localhost'].includes(location.hostname)
 let demo = false,
@@ -191,13 +186,24 @@ async function start(c, people, ref = false) {
     if (ref) {
       index = [1, 2, 7, 9][c]
       lives = [5, 5, 3, 2][c]
-      questions[index] = bank.flat().find((q) => q.text === ['桜', '火山', '隕石', '逆鱗'][c])
+      // Preview links share the full game logic and never save scores or history.
+      const pin = (slot, word) => {
+        const sample = bank[questions[slot].level - 1].find((q) => q.text === word)
+        const other = questions.indexOf(sample)
+        if (other >= 0) questions[other] = questions[slot]
+        questions[slot] = sample
+      }
+      if (params.get('scene') === 'names') {
+        pin(index, '織田信長')
+        pin(index + 1, '琵琶湖')
+      } else pin(index, ['桜', '火山', '隕石', '逆鱗'][c])
     }
-    await begin(false)
+    await begin(false, ref)
     if (ref) {
-      since -= index === 9 ? 4000 : 2000
+      since -= entranceMs(index === 9)
       tick()
-      round.start -= [8000, 7000, 10000, 9000][c]
+      round.start -= params.get('scene') === 'names' ? 0 : [8000, 7000, 10000, 9000][c]
+      round.acceptFrom = round.start
       round.end = round.start + 16000
       since = round.start
       input = questions[index].reading
@@ -212,11 +218,13 @@ async function start(c, people, ref = false) {
       })
   } catch (e) {
     console.error(e)
+    phase = 'loading'
+    show('load')
     $('#load').textContent = '読み込めませんでした。WebGL 2と接続を確認してください。'
     button('#load', '再読み込み', () => location.reload())
   }
 }
-async function begin(retry) {
+async function begin(retry, skipTrip = false) {
   const level = questions[index].level
   if (!scene.ready(level)) {
     const current = version
@@ -228,7 +236,7 @@ async function begin(retry) {
     } catch {
       if (current !== version) return
       $('#load').textContent = '次のエリアを読み込めませんでした。接続を確認してください。'
-      button('#load', 'もう一度読み込む', () => begin(retry))
+      button('#load', 'もう一度読み込む', () => begin(retry, skipTrip))
       button('#load', 'コース選択へ', menu)
       return
     }
@@ -237,7 +245,8 @@ async function begin(retry) {
   if (index >= 6) audio.preloadBoss(course)
   lockedLeft = undefined
   show(null)
-  phase = 'intro'
+  const travel = !skipTrip && startsArea(index, retry)
+  phase = travel ? 'travel' : 'intro'
   round = null
   input = pending = sequence = ''
   display()
@@ -247,7 +256,7 @@ async function begin(retry) {
   finale = false
   const q = questions[index],
     boss = index === 9
-  scene.question(index, q.text, retry)
+  scene.question(index, q.text, retry, travel)
   if (document.hidden && !testing) queueMicrotask(pause)
   if (!retry && !demo) {
     if (history.length >= 120) history.shift()
@@ -255,17 +264,22 @@ async function begin(retry) {
     save('kt.history', history.slice(-120))
   }
   $('#number').textContent = index + 1 + ' / 10'
-  $('#level').textContent = boss ? 'FINAL' : 'LEVEL ' + (1 + Math.floor(index / 3))
+  $('#level').textContent = levelName(index)
+  $('#kind').textContent = ['人物名', '地名'].includes(q.category) ? q.category : ''
+  $('#banner').textContent = ''
+  $('#arrival b').textContent = levelName(index)
+  $('#arrival').style.opacity = '0'
+  for (const [n, dot] of [...document.querySelectorAll('#routeMarks i')].entries())
+    dot.classList.toggle('passed', n < q.level)
   $('#life').textContent = lives
   teamIndex = crew.length === 1 ? 0 : crew.length - lives
   $('#pilot').textContent = crew.length > 1 ? crew[teamIndex] : ''
   $('#stage').dataset.course = String(course)
   $('#stage').dataset.boss = String(boss)
-  $('#stage').dataset.transition = String(!retry && index % 3 === 0)
   stage.dataset.phase = phase
-  if (!retry && index === 3 && course === 2) audio.fx('thunder')
   audio.music(boss ? null : lives === 1 ? 'danger' : course)
-  audio.fx(boss ? 'roar' : 'warp')
+  if (travel) audio.fx('travel')
+  else audio.fx(boss ? 'roar' : 'warp')
   since = now()
   if (!testing) tick()
 }
@@ -366,6 +380,12 @@ function fire(e) {
   }
   if (pending || !round.fire(at, input)) return
   audio.fx('shoot')
+  const aim = approach(
+    round.end - at - 500,
+    Array.from(questions[index].text).length,
+    index === 9,
+    stage.clientWidth / stage.clientHeight,
+  ).target
   const range = new Range()
   Array.from(input).forEach((c, i) => {
     range.setStart(output.firstChild, i)
@@ -383,7 +403,7 @@ function fire(e) {
       bounds.left +
       bounds.width * 0.5 +
       (i - (input.length - 1) / 2) * Math.min(r.width * 0.52, (bounds.width * 0.47) / input.length)
-    const ny = bounds.top + bounds.height * target
+    const ny = bounds.top + bounds.height * aim
     const transform = (x, y, k) =>
       'translate3d(' + x + 'px,' + y + 'px,0) translate(-50%,-50%) scale(' + k + ')'
     // Each glyph uses the same document timeline, independent of WebGL frame time.
@@ -474,7 +494,7 @@ function flight(t) {
   })
 }
 function pause() {
-  if (!['play', 'intro', 'hit', 'win'].includes(phase)) return
+  if (!['play', 'travel', 'intro', 'hit', 'win'].includes(phase)) return
   paused = now()
   for (const s of shots)
     if (s.anim) {
@@ -540,12 +560,29 @@ function outcome(e, t) {
   }
 }
 function tick() {
-  if (!['play', 'intro', 'win', 'hit'].includes(phase)) return
+  if (!['play', 'travel', 'intro', 'win', 'hit'].includes(phase)) return
   const t = now(),
     boss = index === 9
   let age = t - since
+  if (phase === 'travel') {
+    const f = clamp(age / travelMs(index))
+    const badge = $('#arrival')
+    badge.style.opacity = String(smooth(0.08, 0.26, f) * (1 - smooth(0.77, 0.95, f)))
+    const zoom = gentle.checked
+      ? 1
+      : 0.58 + 0.44 * smooth(0.05, 0.31, f) + 0.04 * f + 0.25 * smooth(0.78, 1, f)
+    badge.style.transform = 'translate(-50%, -50%) scale(' + zoom + ')'
+    badge.style.setProperty('--glint', (gentle.checked ? 140 : (f - 0.27) * 380) + '%')
+    if (f >= 1) {
+      phase = 'intro'
+      since = t
+      age = 0
+      if (boss) audio.fx('roar')
+      if (course === 2 && index === 3) audio.fx('thunder')
+    }
+  }
   if (phase === 'intro' && boss && age >= 2250) audio.music('boss')
-  if (phase === 'intro' && age >= (boss ? 4000 : 2000)) {
+  if (phase === 'intro' && age >= entranceMs(boss)) {
     const q = questions[index]
     round = new Round(t, [q.reading, ...q.alternatives])
     phase = 'play'
@@ -600,19 +637,17 @@ function tick() {
   $('#bar').style.transform = 'scaleX(' + left / 16000 + ')'
   $('#bar').style.filter = left <= 5000 ? 'hue-rotate(185deg)' : ''
   $('#banner').textContent =
-    phase === 'intro'
-      ? (boss ? 'FINAL STAGE\n' : '') + places[course][Math.floor(index / 3)]
-      : phase === 'hit'
-        ? '被弾！'
-        : phase === 'win'
-          ? boss
-            ? 'FINAL BREAK'
-            : late
-              ? 'ギリギリ突破！'
-              : '突破！'
-          : t - lastMiss < 400
-            ? 'もう一度！'
-            : ''
+    phase === 'hit'
+      ? '被弾！'
+      : phase === 'win'
+        ? boss
+          ? 'FINAL BREAK'
+          : late
+            ? 'ギリギリ突破！'
+            : '突破！'
+        : t - lastMiss < 400
+          ? 'もう一度！'
+          : ''
   $('#edges').style.boxShadow = gentle.checked
     ? ''
     : phase === 'play' && left <= 4000
@@ -665,6 +700,8 @@ if (testing)
         index,
         lives,
         stats: scene?.stats(),
+        category: questions?.[index].category,
+        left: round ? Math.max(0, round.end - now()) : null,
         word: questions?.[index].text,
         reading: questions?.[index].reading,
         input,
@@ -672,3 +709,4 @@ if (testing)
     },
   }
 if (/^[0-3]$/.test(params.get('scene'))) start(+params.get('scene'), ['旅人'], true)
+else if (params.get('scene') === 'names') start(1, ['旅人'], true)

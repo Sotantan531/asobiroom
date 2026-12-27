@@ -1,4 +1,5 @@
-import { scenery, peak, eaves, vapor, fishShape, neck, palm } from './scenery.js'
+import { landmarks } from './landmarks.js'
+import { scenery, peak, eaves, vapor, fishShape, neck, palm, meteor } from './scenery.js'
 import * as T from '../billiards/vendor/three.module.min.js'
 
 // One palette per destination, from zenith to horizon and back into haze.
@@ -196,6 +197,10 @@ export function world(scene, course, level) {
   const cloud = [4, 9, 15].includes(s) ? vapor(s, r) : null
   const geos = {
     plume: new T.PlaneGeometry(),
+    burn: new T.PlaneGeometry(),
+    aura: new T.PlaneGeometry(),
+    spray: new T.PlaneGeometry(),
+    falls: new T.PlaneGeometry(),
     facade: new T.BoxGeometry(),
     palm: palm(),
     neck: neck(),
@@ -205,8 +210,9 @@ export function world(scene, course, level) {
     cube: new T.BoxGeometry(),
     ground: new T.BoxGeometry(1, 1, 1, 4, 1, 24),
     ball: new T.IcosahedronGeometry(0.5, 1),
-    stone: new T.DodecahedronGeometry(0.5),
+    stone: s === 10 || s === 11 ? meteor() : new T.DodecahedronGeometry(0.5),
     cone: new T.CylinderGeometry(0.07, 0.5, 1, 11),
+    pyramid: new T.CylinderGeometry(0.008, 0.707, 1, 4).rotateY(PI / 4),
     roof: new T.CylinderGeometry(0.14, 0.7, 1, 4).rotateY(PI / 4),
     pole: new T.CylinderGeometry(0.5, 0.5, 1, 10),
     ring: new T.TorusGeometry(0.5, 0.014, 6, 48),
@@ -239,7 +245,7 @@ export function world(scene, course, level) {
     }
   }
   if (s === 0 || s === 4) mountain(s === 0 ? 0 : 6, -66, 60, s === 0 ? 10 : 11, s === 0)
-  if (s === 1) for (const sign of [-1, 1]) put('roof', 0xd29044, sign * 25, 8, -53, 41, 26, 40, 0, 0.33)
+  if (s === 1) for (const sign of [-1, 1]) put('pyramid', 0xd29044, sign * 22, 8, -53, 32, 26, 32, 0, 0.33)
   if (s === 2) {
     for (let i = -3; i <= 3; i++) {
       const h = i === 0 ? 23 : 13 + r() * 6
@@ -250,6 +256,12 @@ export function world(scene, course, level) {
   }
   if (s === 15) for (const sign of [-1, 1]) mountain(sign * 11, -35, 17, 6, false)
   fixed = false
+  landmarks(s, geos, put)
+  if (s === 2) {
+    fixed = true
+    put('landdial', 0xffffff, 0, 14, -52.81, 2.24, 2.24, 2.24)
+    fixed = false
+  }
   const gold = 0xf6ae3c
   function tower(x, z, count, red) {
     for (let i = 0; i < count; i++) {
@@ -271,7 +283,7 @@ export function world(scene, course, level) {
     }
     put('cone', gold, x, count * 2.4 - 1.12, z, 0.43, 3)
   }
-  function tree(x, z, pink) {
+  function tree(x, z) {
     const y = r() * 2 - 1.5
     if (s === 4) {
       const h = 5 + r() * 5
@@ -335,6 +347,8 @@ export function world(scene, course, level) {
   }
   if (s === 8) {
     box(0x252436, 0, -4.4, -40, 9, 0.22, 80)
+    for (const k of [-1, 1])
+      for (let j = 0; j < 20; j++) box(-0x72f6ff, k * 3.76, -4.21, -j * 4, 0.27, 0.12, 0.88)
     for (let i = 0; i < 20; i++) box(0xffffff, 0, -4.26, -4 * i - 1, 0.21, 0.03, 2)
     for (const side of [-1, 1]) box(-0xffba44, side * 4, -4.26, -40, 0.12, 0.05, 80)
   }
@@ -356,6 +370,16 @@ export function world(scene, course, level) {
                   : 0x081029
       if (s === 2) box(tint, x, -4.45, z, 1.36, 0.12, 0.6)
       else rock(tint, x, -4.56, z, 1 + r() * 3, 0.11 + r() * 0.23, 1.55, 0, r())
+    }
+  }
+  if (s === 4) {
+    for (const k of [-1, 1]) {
+      const z = k < 0 ? -17 : -55
+      put('falls', 0xffffff, k * 5.26, -0.76, z, 7, 6.49, 1, 0, -k * 0.88)
+      for (let i = 0; i < 4; i++)
+        put('spray', 0xffffff, k * (3.36 + i * 0.42), -3.8, z + i * 0.37, 3.3, 2.19, 1)
+      for (let i = -2; i <= 2; i++)
+        rock(0x423626, k * (6.03 + 0.56 * i), -1.3, z + 0.78 * i - 0.71, 2.45, 7.7, 2.3, 0.19)
     }
   }
   if (s === 4 || s === 7) clock(0, -2, -52, 17)
@@ -402,25 +426,16 @@ export function world(scene, course, level) {
           tower(sign * 9, z, i % 3 === (sign > 0 ? 0 : 2) ? 5 : 2 + (i % 2), s === 0)
           box(0x504457, sign * 8, -4, z, 6, 2, 8)
           if (s === 0) {
-            tree(sign * 6, z, true)
-            tree(sign * 7, z - 4, true)
+            tree(sign * 6, z)
+            for (const dz of [-2, 2])
+              put('aura', 0xffffff, sign * 4.99, -1.37, z + dz + 0.15, 1.89, 1.89, 1, 0, -sign * 0.78)
+            tree(sign * 7, z - 4)
           } else {
-            put('pole', 0x231122, x, 0, z, 0.13, 9)
-            box(0xc42011, x, 0.8, z, 0.25, 5, 1.9)
-            for (let k = 0; k < 10; k++)
-              put(
-                'cone',
-                k % 2 ? -0xff5d09 : -0xffc337,
-                x + r() * 2,
-                1 + r(),
-                z + r() * 2,
-                1,
-                r() * 5 + 1,
-                1,
-                0,
-                0,
-                r() - 0.5,
-              )
+            if (i % 3 !== 1) {
+              put('burn', 0xffffff, sign * 6.21, 3.7, z, 5.6, 6.4, 1, 0, -sign * 0.96)
+              put('burn', 0xffffff, sign * 6.31, 2.5, z + 1, 3.71, 5.02)
+              put('aura', 0xffffff, sign * 6.12, 3.3, z, 6.21, 4.64, 1, 0, -sign * 0.96)
+            }
           }
           break
         case 1:
@@ -435,10 +450,6 @@ export function world(scene, course, level) {
             put('cone', 0x897d8e, x, -9, z, 6, 9, 6, 0, 0, PI)
             box(gold, x, -4, z, 7, 0.6, 8)
             put('roof', gold, x, 9, z, 6, 4, 8)
-          } else if (s === 13 && i % 3 === 0) {
-            put('cone', 0x351f21, x, -2, z + 3, 3, 3, 11, 0, 0, 2.9)
-            box(0x2b1214, x, 1, z + 3, 0.3, 10, 0.25, 0, 0, 0.3)
-            box(0xb49882, x - 0.7, 2, z + 3, 0.12, 3, 5, 0, 0, 0.3)
           }
           break
         }
@@ -449,7 +460,8 @@ export function world(scene, course, level) {
           box(cyber ? 0x110a3d : 0xbc876d, x, h / 2 - 4, z, 5, h, 7)
           put('roof', cyber ? -0x00feff : 0x50223e, x, h - 3, z, 5.6, cyber ? 0.25 : 2.36, 7.8)
           for (let j = 0; j < h - 5; j += 2)
-            for (let k = -2; k <= 2; k += 2)
+            for (let k = -2; k <= 2; k += 2) {
+              if (!cyber) put('landfacade', 0xffffff, x - sign * 2.62, j - 2, z + k, 0.96)
               box(
                 cyber ? (j % 4 ? -0xff1784 : -0x39bfff) : -0xffb34a,
                 x - sign * 2.51,
@@ -459,18 +471,15 @@ export function world(scene, course, level) {
                 1,
                 cyber ? 1.9 : 0.75,
               )
+            }
           if (cyber) box(-0x247fff, 4 * sign, -3, z, 0.25, 0.2, 8)
           break
         }
         case 4:
         case 8:
-          tree(x, z, false)
-          tree(x + sign * 4, z - 3, false)
-          if (s === 8 && i % 3 === 0) {
-            box(0xbdbcc4, x, 2, z, 2, 13, 2)
-            for (let k = -3; k < 10; k += 2) box(0xcb3712, x, k, z, 2.1, 0.9, 2.1)
-            box(0xee6821, x - sign * 2, 8, z, 6, 0.5, 0.9)
-          } else if (s === 4 && i % 3 === (sign > 0 ? 0 : 1)) {
+          tree(x, z)
+          tree(x + sign * 4, z - 3)
+          if (s === 4 && i % 3 === (sign > 0 ? 2 : 1)) {
             // Long-necked herbivore standing on the river bank
             const dx = 5.72 * sign
             put('ball', 0x827741, dx, -1.52, z, 1.94, 2.5, 4.7)
@@ -519,33 +528,9 @@ export function world(scene, course, level) {
               r() * 0.5,
               r() * 0.4,
             )
-            if (s === 15) {
-              if (j > 1) continue
-              put(
-                'cone',
-                j % 2 ? -0xff3907 : -0xff9915,
-                x - sign * 2,
-                -3,
-                z + r() * 2,
-                0.88,
-                h * 0.21,
-                0.42,
-                0,
-                0,
-                r() - 0.5,
-              )
-              box(-0xff4209, x * 0.57, -4, z + r() * 4, 0.27, 0.5, 5, 0, r() - 0.5)
-            } else {
+            if (s === 15 || s === 14) continue
+            else {
               const coral = s === 12 ? [0xff401a, 0xffbd1e, 0xee0069][j % 3] : -0x26deff
-              if (s === 14) {
-                if (j < 6) {
-                  const y = r() * 3 - 4
-                  put('ball', j % 2 ? -0x18abea : -0x864fff, x - sign * 3, y, z + j, 0.63, 0.92, 0.68)
-                  for (let k = -1; k < 2; k++)
-                    put('cone', -0x119cdd, x - sign * 3 + k * 0.14, y - 0.65, z + j, 0.022, 1.36)
-                }
-                continue
-              }
               if (j % 2) continue
               const base = sign * (4 + r() * 2),
                 depth = z + r() * 4
@@ -570,6 +555,7 @@ export function world(scene, course, level) {
             }
           }
       }
+      if (s === 2) put('aura', 0xffffff, sign * 4.21, -2.11, z + 1.3, 1.94, 1.94, 1, 0, -sign * 0.76)
       if (s === 6) {
         box(0x180025, x, -1, z, 7, 0.6, 8)
         box(-0x00ffff, x - sign * 3.5, -1, z, 0.21, 0.16, 8)
@@ -602,6 +588,7 @@ export function world(scene, course, level) {
       mesh.setColorAt(i, c)
     })
     if (geo === 'facade') interior.push(mesh)
+    if (geo.startsWith('land')) mesh.userData.motionMargin = 2.42
     if (fixed) root.add(mesh)
     else {
       // Wrap each item independently instead of drawing a full duplicate city.
@@ -659,11 +646,7 @@ export function world(scene, course, level) {
   root.add(streaks)
   let swim
   if (sea) {
-    swim = new T.InstancedMesh(
-      geos.fish,
-      new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }),
-      36,
-    )
+    swim = new T.InstancedMesh(geos.fish, surface.material('fish'), 36)
     for (let j = 0; j < 36; j++)
       swim.setColorAt(j, new T.Color(s === 12 ? (j % 4 < 2 ? 0xff9e00 : 0xffee00) : 0x23c3d9))
     swim.frustumCulled = false
@@ -686,7 +669,7 @@ export function world(scene, course, level) {
           const depth = ((start + travel + length * 2 - 9) % length) - length + 9
           if (detail) {
             const sphere = bounds[i],
-              R = sphere.radius + 0.11,
+              R = sphere.radius + (mesh.userData.motionMargin || 0.11),
               Z = start - depth - sphere.center.z
             if (
               Z + R <= 0 ||
@@ -707,7 +690,7 @@ export function world(scene, course, level) {
       for (const m of interior) {
         const offset = Math.max(0, Math.min(1, (2 - progress) * 2.6))
         m.visible = offset < 1
-        m.position.y = offset * 22
+        m.position.y = offset * offset * (3 - 2 * offset) * 44
       }
       surface.update(t, travel)
       for (let i = 0; i < n; i++) {

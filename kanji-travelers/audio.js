@@ -238,6 +238,23 @@ export function fx(id) {
     case 'alarm':
       strike('triangle', 980, 932, 0.16, 0.18)
       break
+    case 'travel':
+      // Contrasting air rush, clock escapement, booster and diving sonar.
+      strike('noise', 140, vehicle === 3 ? 910 : 4900, 1.54, 0.29, 0, 1, 0.46)
+      strike('sine', 63, vehicle === 3 ? 29 : 202, 1.33, 0.27, 0, 1, 0.18)
+      if (vehicle === 1)
+        for (let i = 0; i < 9; i++) {
+          strike('noise', i % 2 ? 2700 : 4700, 580, 0.068, 0.24, 0.12 + i * 0.121)
+          strike('sine', 1510 - i * 51, 1411 - i * 51, 0.095, 0.096, 0.12 + i * 0.121)
+        }
+      if (vehicle === 2) strike('noise', 2400, 55, 1.65, 0.6, 0.2, 1, 0.08)
+      if (vehicle === 3) {
+        strike('sine', 899, 847, 0.98, 0.16, 0.3)
+        strike('sine', 899, 847, 0.74, 0.072, 0.58)
+        for (let i = 0; i < 18; i++) pop(160 + Math.random() * 550, Math.random() * 1.27)
+      }
+      if (vehicle === 0) strike('triangle', 180, 790, 1.16, 0.14, 0, 1, 0.38)
+      break
     case 'warp':
       strike('noise', 225, 6100, 1.3, 0.34, 0, 1, 0.41)
       strike('triangle', 81, 960, 1.06, 0.21, 0, 1, 0.29)

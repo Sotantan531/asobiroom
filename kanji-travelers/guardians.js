@@ -25,15 +25,15 @@ export function polished(material, strength = 0.36) {
   }
   return material
 }
-function joint(parent, x = 0, y = 0, z = 0) {
+export function joint(parent, x = 0, y = 0, z = 0) {
   const group = new T.Group()
   group.position.set(x, y, z)
   parent.add(group)
   return group
 }
-function studio(root) {
+export function studio(root, metalness = 0.34, roughness = 0.32) {
   const steel = polished(
-    new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.34, side: T.DoubleSide }),
+    new T.MeshStandardMaterial({ vertexColors: true, roughness, metalness, side: T.DoubleSide }),
     0.22,
   )
   const flux = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })
@@ -110,7 +110,7 @@ function studio(root) {
     const box = new T.Box3().setFromObject(root, true)
     root.scale.setScalar(1 / (box.max.x - box.min.x))
   }
-  return { sweep, oval, detail, ring, finish }
+  return { sweep, oval, detail, ring, finish, flux }
 }
 
 function wyrm(root, sea) {
@@ -409,8 +409,8 @@ function wyrm(root, sea) {
     }
   }
   finish()
-  root.userData.update = (t, u, act) => {
-    const charge = act === 'intro' ? 0.75 : act === 'hit' ? 1 : u
+  root.userData.update = (t, u, act, cast = 0) => {
+    const charge = act === 'intro' ? 0.26 + 0.76 * cast : act === 'hit' ? 1 : u
     const recoil = act === 'win' ? 1 : 0
     head.rotation.set(
       0.048 * sin(t * 2.4) - 0.17 * charge - 0.21 * recoil,
@@ -433,7 +433,7 @@ function sentinel(root, space) {
   const frame = joint(root),
     torso = joint(frame),
     halo = joint(frame, 0, 0, -0.53),
-    dial = joint(torso, 0, -0.34, 0.56)
+    dial = joint(torso, 0, space ? -0.423 : -0.365, 0.56)
   const { sweep, oval, detail, ring, finish } = studio(frame)
   const fire = space ? 0xff2ad5 : 0x00f5ff,
     cold = space ? 0x6c3af2 : 0x152952,
@@ -554,7 +554,9 @@ function sentinel(root, space) {
       false,
       6,
     )
-    oval(torso, s * 0.196, 0.41, 0.361, 0.189, 0.077, 0.066, fire, s * 0.52, true)
+    oval(torso, s * 0.213, 0.436, 0.404, 0.213, 0.11, 0.067, black, s * 0.52)
+    oval(torso, s * 0.213, 0.453, 0.478, 0.185, 0.08, 0.064, fire, s * 0.52, true)
+    oval(torso, s * 0.203, 0.454, 0.537, 0.026, 0.066, 0.014, white, 0, true)
     sweep(
       torso,
       [
@@ -582,6 +584,36 @@ function sentinel(root, space) {
   oval(dial, 0, 0, -0.26, 0.67, 0.67, 0.23, space ? 0x010103 : cold)
   ring(dial, 0.68, 0.084, 0, trim)
   ring(dial, 0.599, 0.024, 0.03, fire, true)
+  ring(dial, 0.707, 0.011, 0.082, space ? fire : bone, true)
+  for (let i = 0; i < 24; i++) {
+    const a = (tau * i) / 24
+    if (space) {
+      const r = 0.753 + (i % 2 ? 0.018 : 0.071) * (1 - Math.max(0, sin(a)))
+      sweep(
+        dial,
+        [
+          [0.66 * cos(a), 0.66 * sin(a), 0.051, 0.027],
+          [r * cos(a + 0.072), r * sin(a + 0.072), 0.042, 0.005],
+        ],
+        trim,
+        false,
+        5,
+      )
+    } else {
+      oval(
+        dial,
+        0.658 * cos(a),
+        0.658 * sin(a),
+        0.082,
+        0.02,
+        0.02,
+        0.016,
+        i % 2 ? black : fire,
+        0,
+        i % 2 === 0,
+      )
+    }
+  }
   const hand = joint(dial)
   for (let i = 0; i < 12; i++) {
     const a = (i * PI) / 6
@@ -613,8 +645,8 @@ function sentinel(root, space) {
     oval(dial, 0, 0, 0.042, 0.285, 0.285, 0.186, 0x000001)
   }
   finish()
-  root.userData.update = (t, u, action) => {
-    const attack = action === 'intro' || action === 'hit' ? 1 : u
+  root.userData.update = (t, u, action, cast = 0) => {
+    const attack = action === 'intro' ? 0.42 + 0.58 * cast : action === 'hit' ? 1 : u
     halo.rotation.z = t * (space ? 0.73 : -0.28)
     hand.rotation.z = space ? -t * 1.6 : -t * 0.62
     torso.rotation.y = 0.15 * sin(t * 1.92)
