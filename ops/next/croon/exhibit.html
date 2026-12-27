@@ -1,0 +1,140 @@
+<section id="cr" aria-label="星時計工房" hidden>
+  <header id="crHead">
+    <h2 id="crHeading">星時計工房</h2>
+    <span id="crTally"></span>
+    <div id="crSeat"></div>
+    <button id="crHelp" aria-label="星時計工房の遊び方と設定">遊び方</button>
+    <button id="crBack">戻る</button>
+  </header>
+  <div id="crView">
+    <div id="crTools">
+      <span id="crTag"></span>
+      <select id="crCamera" aria-label="視点">
+        <option value="plate">立体</option>
+        <option value="top">真上</option>
+        <option value="close">追跡</option>
+        <option value="all">全体</option>
+      </select>
+      <select id="crSpeed" aria-label="速度">
+        <option value=".5">0.5倍</option><option value="1" selected>等速</option>
+        <option value="2">2倍</option><option value="4">4倍</option>
+      </select>
+    </div>
+    <div id="crWindow"></div>
+    <div id="crMeters">
+      <span id="crMark"></span>
+      <span id="crDiagnostic"></span>
+    </div>
+  </div>
+  <div id="crDeck">
+    <section id="crIntro">
+      <div id="crChoices" class="cr-row">
+        <button id="crTab0">星座</button><button id="crTab1">月例杯</button>
+        <button id="crTab2">試運転</button><button id="crTab3">通信</button>
+      </div>
+      <div id="crInvited" class="cr-row" hidden><span id="crTarget"></span><button id="crDecline">挑戦状を閉じる</button></div>
+      <div id="crSigns"></div>
+      <div id="crBench" class="cr-row" hidden>
+        <label>仕掛け<select id="crMachine"></select></label>
+        <label>皿<select id="crPlate"></select></label>
+        <label>速度<select id="crRate"></select></label>
+        <label>向き<select id="crDirection"><option value="1">正</option><option value="-1">逆</option></select></label>
+      </div>
+      <div id="crRadio" class="cr-row" hidden>
+        <button id="crRace">同じ台で競う</button><button id="crRelay">1球ごとに交代</button>
+      </div>
+      <div class="cr-row cr-name">
+        <h3 id="crName"></h3>
+        <button id="crPaint">銀玉を選ぶ</button>
+      </div>
+      <p id="crStory"></p>
+      <p id="crNote" role="status"></p>
+      <div class="cr-row">
+        <button id="crArchive">前の軌跡</button><button id="crGo" class="red"></button>
+      </div>
+    </section>
+    <section id="crLive" hidden>
+      <div class="cr-row cr-readout">
+        <b id="crLeft"></b><b id="crStage"></b><b id="crScore"></b>
+      </div>
+      <div class="cr-row cr-sliders">
+        <label><span>ばね <output for="crPower" id="crEnergy"></output></span>
+          <input type="range" id="crPower" min="1" max="6" value="3" step="1">
+        </label>
+        <label><span>傾斜 <output for="crTilt" id="crGradient"></output></span>
+          <input type="range" id="crTilt" min="-4" max="4" value="0" step="1">
+        </label>
+      </div>
+      <div class="cr-row cr-gear-label"><b>歯車の位置</b><span>赤穴への接近　◆ 金　◇ 水色</span></div>
+      <div id="crTeeth" aria-label="歯車の位置を選択"></div>
+      <p id="crMessage" role="status"></p>
+      <div class="cr-row">
+        <button id="crGhost">前の跡</button>
+        <button id="crFire" class="red" aria-keyshortcuts="Space">発射</button>
+      </div>
+    </section>
+    <section id="crResult" hidden>
+      <div class="cr-row cr-name"><h3 id="crGrade"></h3><strong id="crTotal"></strong></div>
+      <p id="crRecord"></p>
+      <p id="crBreakdown"></p>
+      <p id="crSaved"></p>
+      <div class="cr-row">
+        <button id="crReview">軌跡</button><button id="crImage">画像</button>
+        <button id="crSend">挑戦状</button><button id="crLeague">月間順位</button>
+      </div>
+      <div class="cr-row" id="crContinue">
+        <button id="crRetry" class="red">もう一度</button><button id="crNext">次の星座</button>
+      </div>
+    </section>
+    <section id="crReplay" hidden>
+      <div id="crShots" class="cr-row" aria-label="再生する銀玉"></div>
+      <div class="cr-row cr-name"><h3 id="crShot"></h3><span id="crTime"></span></div>
+      <p id="crRead"></p>
+      <div class="cr-row">
+        <button id="crPlay">再生</button>
+        <input type="range" id="crPosition" min="0" max="1000" step="1" value="0" aria-label="再生位置">
+      </div>
+      <div class="cr-row">
+        <button id="crNearest">最接近</button><button id="crTouch">仕掛け</button>
+        <button id="crFilm">動画保存</button>
+      </div>
+      <button id="crTrain" class="red">この1球を練習する</button>
+    </section>
+  </div>
+</section>
+<dialog id="crPopup" aria-labelledby="crDialogName">
+  <header class="cr-row"><h2 id="crDialogName"></h2><button id="crDismiss">閉じる</button></header>
+  <div id="crContents">
+    <div id="crGuide" hidden>
+      <ol>
+        <li>赤い穴を狙い、必要な段をすべて突破しましょう。3段目の赤い穴は奥、ほかは手前です。</li>
+        <li>ばねを強くすると長い坂から加速します。傾斜は正面から見て＋が手前下がり、−が奥下がりです。</li>
+        <li>歯車の位置を12個の目盛りから選べます。仕掛けは銀玉が皿に着いた瞬間から動きます。</li>
+        <li>赤穴の近くで減速する軌道に◆ 金、少し離れた候補に◇ 水色の印。どちらも入賞を保証する印ではありません。印がなければ、ばねか傾きを動かしてみましょう。</li>
+        <li>発射後は変更できません。白い穴に入るか、皿の上を12秒転がると回収。残球があれば同じ段から続けられます。</li>
+      </ol>
+      <p>突破ごとに600点。2秒以内なら300点、以降は1秒に30点ずつ減る速度ボーナス。全段突破で残球1個につき300点です。</p>
+      <p>全段突破で★1、失敗が1回以内なら★2、失敗なしで★3です。星座の保存は星、次に点数を優先します。再生画面から1球だけ試せます。</p>
+      <p>「前の跡」で直前の球、「保存の跡」で達成済みの星座と見比べられます。</p>
+      <p>ドラッグで視点変更。スペースで発射、左右キーで歯車、上下キーで傾斜、AとDでばね、Cで視点変更。速度を変えても物理演算は同じです。</p>
+      <label id="crVibrate"><input type="checkbox" id="crPulse"> 接触と入賞で振動</label>
+      <label><input type="checkbox" id="crTrail" checked> 飛び出しの点線を表示</label>
+    </div>
+    <div id="crCollection" hidden></div>
+    <div id="crLeave" hidden>
+      <p>今の挑戦を中止しますか？　これまでの記録は残ります。</p>
+      <button id="crAbort">中止して工房へ</button>
+    </div>
+    <div id="crPicture" hidden>
+      <canvas id="crCanvas" aria-label="星時計工房の結果画像"></canvas>
+      <div class="cr-row">
+        <select id="crRatio" aria-label="画像の形">
+          <option value="square">正方形</option><option value="tall">縦長</option><option value="wide">横長</option>
+        </select>
+        <a id="crSave" hidden>保存</a>
+      </div>
+      <div class="cr-row"><button id="crCopy">URLコピー</button><button id="crShare" hidden>画像共有</button></div>
+      <p id="crFeedback" role="status"></p>
+    </div>
+  </div>
+</dialog>

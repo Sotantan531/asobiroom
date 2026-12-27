@@ -3,6 +3,7 @@ import {rule,roll,month,validScore,validToken,digest} from './rules.mjs';
 import {Room,send,expiry,cleanMessage} from './room.mjs';
 import {verifyExpress} from '../gunman/line.js';
 import {railMonthly} from '../five-bomber/judge.mjs';
+import {clockMonthly} from './croon.mjs';
 import {monthlySky} from './sky.mjs';
 import {checkLedger} from '../otoshidama-gacha/parcel.js';
 import {proofValid} from '../new-year-jump/solstice.js';
@@ -68,7 +69,10 @@ export default {
     if(r.quiz&&action==='submit'&&!verifyMonthly(game,period,entry.proof,score))return error(422);
     const id='league:'+game+'/'+mode+'/'+period;
     const hash=await digest(token+'|'+id);
-    const result=await env.NEXT_SESSIONS.getByName(id).league({game,mode,hash,score,action,period,expires,now});
+    const input={game,mode,hash,score,action,period,expires,now};
+    if(r.croon&&action==='submit')input.proof=entry.proof;
+    const result=await env.NEXT_SESSIONS.getByName(id).league(input);
+    if(result?.invalid)return error(422);
     return Response.json(result,{headers:security});
   }
 };
@@ -79,6 +83,12 @@ export class NextArena extends DurableObject {
     this.room=null;
   }
   async league(input) {
+    // Replay at most six physical shots in the corresponding database's
+    // Durable Object, before any storage access. Discard the command list.
+    if(input.game==='croon'&&input.action==='submit'){
+      if(!clockMonthly(input.proof,input.score,input.now))return {invalid:true};
+      delete input.proof;
+    }
     const storage=this.ctx.storage;
     if(await storage.getAlarm()===null)await storage.setAlarm(input.expires);
     return storage.transactionSync(()=>board(storage.sql,input));

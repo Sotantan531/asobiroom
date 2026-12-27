@@ -1,0 +1,363 @@
+/* The original time attack and analysis graph retain their own layout. */
+#tsDoor {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin: 1px auto 14px;
+  border: 0;
+  padding: 10px 16px;
+  border-radius: 15px;
+  text-align: left;
+  color: #fff;
+  background: #0b4354;
+  box-shadow: 0 3px #087c76;
+}
+#app #tsDoor svg { width: 54px; height: 40px; flex: none; }
+#tsDoor span { font-size: clamp(16px,2.8vw,21px); font-weight: 850; }
+#tsDoorLine { display: block; color: #a8f4db; font-size: 12px; font-weight: 700; }
+#tsDoor b { margin-left: auto; font: 700 26px/1 system-ui; color: #ffdd83; }
+#tsDoor[aria-busy=true], #tsFocus[aria-busy=true] { opacity: .65; cursor: progress; }
+#tsNotice { font-size: 13px; margin-bottom: 8px; }
+#tsIssue { position: absolute; bottom: 30px; left: 12px; padding: 6px; color: #fff; background: #932b35; }
+#study #tsFocus {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 5px 12px;
+  background: #fff0ba;
+  color: #143940;
+  min-height: 36px;
+}
+#study #dragHelp { top: 52px; right: 10px; }
+#tsPause { font: 900 16px/1 system-ui; min-width: 44px; padding: 8px; }
+#app #hud .dial .tsStep {
+  width: auto;
+  min-height: 28px;
+  padding: 3px 7px;
+  border: 1px solid #93ffdd60;
+  border-radius: 8px;
+  font: 700 12px/1.12 system-ui;
+  letter-spacing: 0;
+  background: #1b5254;
+  color: #c5ffed;
+  white-space: nowrap;
+}
+#hud .dial button:not(.tsStep) { touch-action: none; -webkit-touch-callout: none; }
+.tsPrecision :is(#challenge,.timebox,.attemptbox) { display: none !important; }
+#tsShot {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  color: #f7fef9;
+  background: #092f40ee;
+  padding: 8px 14px;
+  border-radius: 13px;
+  font-size: 13px;
+  line-height: 1.28;
+}
+#tsShot b { font-size: 15px; color: #ffdc80; }
+#tsBeacon {
+  position: absolute;
+  top: var(--asobi-bar,50px);
+  z-index: 11;
+  right: var(--safe-x);
+  pointer-events: auto;
+}
+#tsBeacon:empty { display: none; }
+#app:has(#tsBeacon:not(:empty)) { --ts-offset: 45px; }
+#app:has(#tsBeacon:not(:empty)):is([data-page='tsDesk'], [data-page='tsLens'])::before {
+  content: '';
+  position: absolute;
+  top: var(--asobi-bar,50px);
+  left: 0;
+  right: 0;
+  height: 48px;
+  background: #092f40;
+  z-index: 5;
+}
+#tsDesk, #tsLens {
+  position: absolute;
+  inset: calc(var(--asobi-bar, 50px) + var(--ts-offset, 0px)) 0 0;
+  z-index: 6;
+}
+#tsDesk {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable both-edges;
+  padding: clamp(10px,3vh,34px) max(12px,env(safe-area-inset-left),env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom));
+  background: #072939d4;
+}
+.tsPanel {
+  width: min(824px,100%);
+  margin: 0 auto;
+  border-radius: 20px;
+  color: var(--ink);
+  background: var(--paper);
+  padding: clamp(15px,2vw,26px);
+  box-shadow: 0 12px 40px #04253c4d;
+  line-height: 1.48;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 980px) and (max-height: 820px) {
+  #tsDesk { padding-block: 12px max(12px,env(safe-area-inset-bottom)); }
+  #tsDesk .tsPanel { padding: 20px; }
+}
+.tsPanel :is(h2,h3,p,small) { margin: 0; }
+.tsPanel h2 { font-size: clamp(21px,4.9vw,29px); letter-spacing: .02em; }
+.tsPanel h3 { font-size: clamp(18px,3vw,22px); }
+.tsPanel p { color: var(--text); font-size: 14px; line-height: 1.6; }
+.tsPanel small { color: var(--text); font-size: 12px; display: block; }
+.tsPanel button, .tsPanel select, #tsDownload {
+  font: 760 14px/1.3 system-ui;
+  letter-spacing: 0;
+  min-height: 44px;
+  border: 1px solid var(--edge);
+  border-radius: 11px;
+  background: var(--tile);
+  color: var(--ink);
+  padding: 9px 13px;
+}
+.tsPanel button, #tsDownload { box-shadow: 0 2px 0 var(--edge); }
+.tsPanel select { min-width: 0; max-width: 100%; cursor: pointer; }
+.tsPanel :is(.tsPlay,#tsDownload) { background: #ffcf6a; border-color: #bd8134; color: #1b3435; }
+.tsPanel .tsGo { background: #b5f8e7; color: #0b393c; border-color: #70cbb6; }
+.tsPanel .tsFull { display: block; width: 100%; background: #fbe8d5; color: #83302a; }
+.tsPanel .tsWide { display: block; width: 100%; }
+@media (hover:hover) {
+  #app .tsPanel :is(button,select,a):hover { border-color: #109c99; }
+  #app #tsDoor:hover { background: #075464; }
+  #study #tsFocus:hover { background: #ffde94; }
+}
+#tsHead,.tsRow,.tsIntro,.tsParty,.tsCardHead,.tsHero,.tsFilters,.tsSum {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+#tsHead { margin-bottom: 16px; }
+#tsHead button { min-height: 40px; }
+#tsBrand { font: 850 13px/1.1 system-ui; letter-spacing: .16em; color: var(--accent); }
+#tsBody, #tsDContent { display: grid; grid-template-columns: minmax(0,1fr); gap: 14px; }
+.tsHero {
+  background: #0c3546;
+  border-radius: 14px;
+  padding-left: clamp(18px,3vw,32px);
+  overflow: hidden;
+  color: #fff;
+}
+.tsCopy { padding: 20px 0; }
+.tsHero .tsCopy h2 { font: 900 clamp(28px,6vw,42px)/1.36 system-ui; }
+.tsCopy small { color: #8df3d9; letter-spacing: .075em; font: 800 12px/1.2 system-ui; }
+.tsCopy p { color: #ebfbfc; font-size: 14px; }
+.tsArt { width: 42%; flex: none; margin-right: 6px; }
+.tsArt svg { display: block; width: 100%; }
+.tsRow > *, .tsFilters > * { flex: 1 1 0; min-width: 0; }
+.tsGrid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.tsCard {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  grid-template-rows: auto auto 1fr auto;
+  gap: 5px;
+  padding: 17px;
+  background: var(--tile);
+  border: 1px solid var(--edge);
+  border-radius: 15px;
+}
+.tsCard > small { color: var(--accent); font: 800 12px/1.25 system-ui; letter-spacing: .04em; }
+.tsCard > button { margin-top: 6px; }
+.tsCard > p { font-size: 13px; }
+.tsParty select { min-height: 35px; padding: 4px 9px; }
+.tsPanel .tsResume { font-size: 16px; border: 1px solid var(--accent); color: var(--accent); }
+.tsResume small { margin-top: 4px; }
+.tsMatrix,.tsSummary,.tsOwners,.tsBars,.tsMeta { display: grid; gap: 7px; min-width: 0; }
+.tsLine, .tsMatrix details {
+  padding: 10px;
+  background: var(--tile);
+  border: 1px solid var(--edge);
+  border-radius: 13px;
+}
+.tsMatrix summary { cursor: pointer; padding: 8px; }
+.tsMatrix .tsSummary { margin: 10px auto; }
+.tsLine { display: grid; align-items: center; grid-template-columns: minmax(0,1fr) minmax(0,3.2fr); gap: 6px; }
+.tsLine > span { font-size: 14px; font-weight: 820; padding-left: 4px; }
+.tsPicks,.tsFour { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 7px; }
+.tsPicks > button { padding: 8px 5px; font-size: 14px; background: var(--muted); }
+.tsPanel [data-grade='金'] { background: #ffdf8d; color: #713a12; }
+.tsPanel [data-grade='銀'] { background: #dae6ec; color: #334651; }
+.tsPanel [data-grade='銅'] { background: #f7d6bd; color: #7e3a1d; }
+.tsPicks small { color: inherit; font-size: 11px; font-weight: 620; margin-top: 4px; }
+.tsTake { grid-template-columns: minmax(0,1fr) auto auto; }
+.tsMeta { gap: 1px; }
+.tsInfo,#tsNote { padding: 9px 14px; background: var(--muted); border-left: 4px solid var(--accent); border-radius: 6px; }
+#tsNote { margin-top: 14px; }
+.tsPoints { text-align: right; white-space: nowrap; }
+.tsPoints small { color: var(--accent); font-weight: 850; font-size: 14px; }
+.tsPoints strong { font: 900 clamp(28px,5.4vw,42px)/1.08 system-ui; color: var(--accent); }
+.tsPoints span { font-size: 13px; }
+.tsCardHead { border-bottom: 1px solid var(--edge); padding-bottom: 14px; }
+.tsColumns {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(0,1.1fr);
+  gap: 19px;
+  align-items: start;
+}
+.tsFirst, .tsReport { display: grid; grid-template-columns: minmax(0,1fr); gap: 11px; }
+.tsReport { background: var(--tile); border-radius: 15px; border: 1px solid var(--edge); padding: 16px; gap: 6px; }
+.tsReport > p { font-size: 13px; }
+.tsReport .tsHint { padding: 8px 10px; border-radius: 8px; color: var(--accent); background: var(--muted); }
+.tsCheck { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.tsCheck input { width: 21px; height: 21px; margin: 1px; accent-color: var(--accent); }
+.tsFirst .tsPlay { font-size: 16px; min-height: 50px; }
+.tsSum { font-size: 13px; gap: 6px; padding-bottom: 5px; border-bottom: 1px solid var(--edge); }
+.tsSum strong { margin-left: auto; white-space: nowrap; }
+.tsSum span { font-size: 11px; text-align: center; border-radius: 6px; padding: 2px 4px; }
+.tsSum span:empty { display: none; }
+#tsDesk .tsMedal {
+  width: 142px;
+  max-width: 50%;
+  margin: 0 auto;
+  background: transparent;
+}
+.tsMedal svg { display: block; width: 100%; }
+.tsMedal + small { text-align: center; }
+.tsOwners { margin-top: 4px; font-size: 14px; }
+.tsFour { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 5px; }
+.tsMetricBest { padding: 5px 1px; background: var(--muted); text-align: center; border-radius: 9px; }
+.tsMetricBest strong { display: block; font-size: 18px; }
+.tsMetricBest small { font-size: 11px; }
+.tsMetric {
+  display: grid;
+  grid-template-columns: 52px minmax(0,1.8fr) minmax(42px,1fr) 28px;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+}
+.tsMetric meter { width: 100%; height: 12px; }
+.tsMetric strong { text-align: right; }
+.tsReport>small { font-size: 11px; }
+#tsDialog { border: 0; background: none; padding: 0; width: min(480px,96vw); max-width: none; margin: auto; }
+#tsDialog::backdrop { background: #061723bb; }
+#tsDialog .tsPanel { max-height: 90dvh; overflow: auto; }
+#tsDTitle { font-size: 21px; margin: 0 0 14px; }
+#tsDContent { gap: 10px; }
+#tsDContent b { font-size: 15px; margin-bottom: -6px; }
+#tsClose { width: 100%; margin-top: 14px; }
+#tsPreview { max-width: 100%; max-height: 47dvh; justify-self: center; border-radius: 12px; }
+#tsDownload { display: grid; place-items: center; text-align: center; text-decoration: none; }
+#tsPhotoNote { font-size: 13px; text-align: center; }
+#tsDContent input { display: block; width: 100%; max-width: 100%; user-select: all; -webkit-user-select: all; }
+#tsDContent .tsRow > * { padding-inline: 5px; }
+.tsShareNote { line-height: 1.45; }
+@media (max-width: 690px) {
+  #tsDesk { scrollbar-gutter: auto; }
+  .tsPanel { border-radius: 15px; padding: 14px; }
+  #tsBrand { font-size: 11px; letter-spacing: .06em; }
+  .tsHero { padding: 0 0 0 14px; gap: 0; }
+  .tsCopy { padding-block: 13px; }
+  .tsCopy small { font-size: 10px; letter-spacing: 0; }
+  .tsCopy p { font-size: 12px; }
+  .tsArt { width: 38%; margin-right: 0; }
+  .tsGrid { gap: 9px; }
+  .tsCard { padding: 12px; }
+  .tsRow { gap: 6px; }
+  .tsRow button { padding-inline: 6px; }
+  .tsColumns { grid-template-columns: minmax(0,1fr); gap: 12px; }
+  .tsFirst { gap: 9px; }
+  .tsReport { padding: 12px; }
+  .tsCardHead h2 { font-size: 18px; }
+  .tsPoints span { display: block; font-size: 11px; }
+  .tsIntro { justify-content: start; flex-wrap: wrap; gap: 4px 12px; }
+  .tsLine:not(.tsTake) { display: grid; grid-template-columns: minmax(0,1fr); }
+  .tsMatrix summary { padding: 7px 3px; font-size: 13px; }
+}
+@media (max-width: 540px) {
+  #tsDoor { margin-bottom: 12px; padding: 7px 10px; gap: 9px; }
+  #app #tsDoor svg { width: 44px; height: 32px; }
+  #tsDoorLine { font-size: 11px; }
+  #hud .foot { gap: 5px; }
+  #hud .foot button:not(#tsPause) { min-width: 0; padding: 7px 9px; font-size: 13px; }
+  #app #hud .dial .tsStep { padding: 3px 6px; min-height: 24px; font-size: 11px; }
+  .tsGrid { grid-template-columns: minmax(0,1fr); }
+  .tsCard { grid-template-columns: minmax(0,1fr) minmax(0,1fr); grid-template-rows: auto auto auto; align-items: center; gap: 4px; }
+  .tsCard > small { grid-column: 1 / -1; font-size: 11px; }
+  .tsCard > p { grid-column: 1 / -1; font-size: 12px; }
+  .tsCard > .tsWide { grid-column: 2; grid-row: 2; font-size: 13px; padding: 7px; margin: 0; }
+  .tsCard h3 { font-size: 15px; }
+  .tsParty { gap: 4px; justify-content: start; flex-wrap: wrap; }
+  .tsParty select { padding: 3px; font-size: 13px; min-height: 33px; }
+  #tsBody, #tsDContent { gap: 10px; }
+  .tsPicks { gap: 4px; }
+  .tsPicks > button { font-size: 13px; padding-inline: 2px; }
+  .tsTake { padding: 9px 6px; }
+  .tsMeta b { font-size: 14px; }
+  .tsTake button { padding-inline: 9px; }
+  .tsCardHead { padding-bottom: 9px; }
+}
+@media (max-width: 365px) {
+  #tsBrand { font-size: 10px; letter-spacing: 0; }
+  #tsHead { gap: 3px; }
+  #tsHead button { padding-inline: 8px; }
+  #tsDesk { padding: 7px 6px max(8px,env(safe-area-inset-bottom)); }
+  .tsPanel { padding: 11px; }
+  .tsCard { padding: 9px; }
+  .tsFilters button, .tsRow button { padding-inline: 5px; font-size: 13px; }
+  .tsHero { padding-left: 10px; }
+  .tsCard h3 { font-size: 14px; }
+  .tsCopy small { font-size: 9px; }
+  .tsCopy p { font-size: 11px; }
+  .tsCopy { padding-block: 9px; }
+  .tsCard > .tsWide { font-size: 12px; padding-inline: 4px; }
+  .tsParty select { width: 45px; }
+  #study #tsFocus { font-size: 11px; padding: 4px 7px; min-height: 31px; }
+  #tsShot { padding: 6px 10px; font-size: 11px; }
+}
+@media (max-height: 610px) and (min-width: 520px) {
+  #app #hud .dial .tsStep { font-size: 11px; padding: 2px 4px; min-height: 23px; margin-bottom: 3px; }
+  #hud .foot button { min-height: 34px; }
+  #hud .foot #tsPause { position: absolute; right: 0; bottom: calc(100% + 5px); min-height: 33px; }
+  #tsShot { font-size: 11px; line-height: 1.16; padding: 6px 9px; }
+  #tsShot b { font-size: 13px; }
+  #tsDesk { scrollbar-gutter: auto; padding-block: 7px; }
+  #tsDesk .tsPanel { padding: 12px; }
+  #tsHead { margin-bottom: 10px; }
+  #tsBody { gap: 10px; }
+}
+@media (max-height: 400px) and (min-width: 520px) {
+  #hud .foot { gap: 4px; }
+  #hud .foot button { min-height: 32px; }
+  #tsDialog .tsPanel { padding: 12px; }
+  #study #tsFocus { min-height: 31px; font-size: 12px; padding-block: 4px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tsMedal[data-grade='金'] { animation: tsRise .44s cubic-bezier(.3,1.4,.45,1); }
+  @keyframes tsRise { from { transform: translateY(12px) scale(.8); opacity: .45; } }
+}
+#tsInput {
+  border-radius: 13px;
+  border: 1px solid var(--edge);
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 4px 9px;
+  margin: 14px 0;
+  padding: 10px;
+  font-size: 13px;
+}
+#tsInput legend { font-weight: 850; padding: 0 7px; }
+#tsInput label { display: flex; align-items: center; gap: 5px; min-height: 36px; line-height: 1.25; }
+#tsInput input { width: 19px; height: 19px; margin: 0; flex: none; accent-color: var(--accent); }
+#tsInput :is(small,#tsScaleRow) { grid-column: 1 / -1; }
+#tsScaleRow { justify-content: space-between; }
+#tsScale { font: inherit; padding: 6px; border-radius: 8px; border: 1px solid var(--edge); background: var(--tile); color: var(--ink); }
+#app.tsLeft #cast { order: -1; }
+#app.tsLeft .foot { flex-direction: row-reverse; }
+#app.tsContrast #tsShot { border: 2px solid #fff; }
+#app.tsContrast .filmplot { border: 3px solid #8ef9dc; }
+#app.tsReduce :is(.tsMedal,button) { animation: none; transition: none; }
+@media (max-height:610px) and (min-width:520px) {
+  #app.tsLeft .foot { flex-direction: column; left: var(--safe-x); right: auto; }
+  #app.tsLeft .power { right: var(--safe-x); left: auto; }
+}
+@media (max-width:365px) {
+  #tsInput { grid-template-columns: minmax(0,1fr); }
+}

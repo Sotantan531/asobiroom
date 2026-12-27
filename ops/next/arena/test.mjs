@@ -1,3 +1,5 @@
+import {testStudio} from './studio-test.mjs';
+import {testClock} from './croon-test.mjs';
 import {testRail} from './rail-test.mjs';
 import {testSky} from './sky-test.mjs';
 import {best,market,monthSeed} from '../otoshidama-gacha/parcel.js';
@@ -347,4 +349,6 @@ try{
   }
   await testSky({a,b,get,member,post});
   await testRail({a,b,get,member,post});
+  await testClock({a,b,get,member,post});
+  await testStudio({a,b,c,member});
 }finally{await mf.dispose();}
