@@ -1,0 +1,3 @@
+# Local workerd state and Python test caches
+/ops/.wrangler/
+__pycache__/
