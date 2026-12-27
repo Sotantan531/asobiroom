@@ -1,0 +1,11 @@
+{
+  "name": "asobiroom-gp-room-dev",
+  "main": "gp-worker.mjs",
+  "compatibility_date": "2026-12-24",
+  "workers_dev": false,
+  "preview_urls": false,
+  "durable_objects": { "bindings": [
+    { "name":"GP_ROOMS", "class_name":"GrandPrixRoom" }
+  ] },
+  "migrations": [{"tag":"gp-v1","new_sqlite_classes":["GrandPrixRoom"]}]
+}

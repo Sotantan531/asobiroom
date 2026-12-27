@@ -33,6 +33,7 @@ export function prepare(host, id, seed, finished, failed, daily = false) {
   const ctrl = new AbortController();
   const signal = ctrl.signal;
   let active = false, settled = false;
+  const moves = [];
 
   function dispose() {
     active = false;
@@ -95,7 +96,7 @@ export function prepare(host, id, seed, finished, failed, daily = false) {
         active = false;
         settled = true;
         frame.inert = true;
-        finished(score);
+        finished(score,moves);
       }
     });
     const styles = [track.style, 'grand-prix/race.css'];
@@ -110,7 +111,25 @@ export function prepare(host, id, seed, finished, failed, daily = false) {
     }
     await Promise.all(styles.map(path => addAsset(doc, 'link', { rel:'stylesheet', href:source(path) })));
     if (track.module) await addAsset(doc, 'script', { type:'module', src:source(track.module) });
-    else for (const path of track.scripts) await addAsset(doc, 'script', { src:source(path) });
+    else for (const path of track.scripts) {
+      await addAsset(doc, 'script', { src:source(path) });
+      if (path === 'crystal-pop/engine.js') {
+        // Keep treasure points but not the normal mode's +2 move bonus.
+        // Every GP board ends after exactly five legal exchanges.
+        win.CrystalGame = class extends win.CrystalGame {
+          gravity() {
+            const before = this.moves;
+            super.gravity();
+            this.moves = before;
+          }
+          async play(a,b,...rest) {
+            const applied = await super.play(a,b,...rest);
+            if (applied) moves.push([a,b]);
+            return applied;
+          }
+        };
+      }
+    }
     if (signal.aborted) return;
     const begin = await boot;
     if (typeof begin !== 'function') throw Error('大会モードに対応していません。');

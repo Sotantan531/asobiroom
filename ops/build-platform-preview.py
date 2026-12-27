@@ -10,7 +10,8 @@ import re
 import subprocess
 import sys
 
-rev,target=sys.argv[1:]
+online='--rooms' in sys.argv
+rev,target=[a for a in sys.argv[1:] if a!='--rooms']
 assert re.fullmatch('[0-9a-f]{40}',rev) and not Path(target).resolve().is_relative_to(Path.cwd())
 def git(*args):
     return subprocess.check_output(['git',*args])
@@ -31,6 +32,8 @@ for name in sorted(paths):
     if name in ('grand-prix/index.html','grand-prix/race.html'):
         mime='text/html; charset=utf-8'
         data=data.replace(b'<a href="../">',b'<a href="/dev/#builds">')
+        if online and name=='grand-prix/index.html':
+            data=data.replace(b'<head>',b'<head><meta name="asobi-room" content="v1">')
     elif name.endswith('.html'):
         # GP consumes only the inert DOM. Exclude advertising and service URLs.
         data=re.sub(rb'<script\b[^>]*>.*?</script>',b'',data,flags=re.S|re.I)
@@ -61,5 +64,7 @@ export default {
   }
 };
 '''
+if online:
+    src=src.replace("connect-src 'self';","connect-src 'self' wss://asobiroom-dev.aza106302.workers.dev;")
 Path(target).write_text(src)
 print(len(files),len(src),len(gzip.compress(src.encode())),hashlib.sha256(src.encode()).hexdigest())

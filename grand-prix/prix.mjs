@@ -455,3 +455,11 @@ seats();
 choices();
 if (location.hash === '#daily') showDaily();
 else setup();
+
+// The authenticated DEV portal opts in only when the same-origin WebSocket
+// service is bound. Never probe another environment or touch local GP saves.
+if (document.querySelector('meta[name="asobi-room"][content="v1"]') && window.WebSocket) {
+  import('./room.mjs').then(({install}) => install()).catch(() => {
+    warning('オンライン機能を読み込めません。端末内の大会はそのまま遊べます。');
+  });
+}

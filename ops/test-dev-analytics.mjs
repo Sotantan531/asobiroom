@@ -130,3 +130,20 @@ test('initial HTML needs no second fetch, unchanged overview skips refresh and m
   await timer();
   assert.equal(urls.length,before);
 });
+
+test('new titles, circulation, repeat percentage and CSV share the indexed overview read',async t=>{
+ const {usage,event,calls,report}=fixture(t);
+ for(const [id,b,g] of [['a','firstPrivate','shogi'],['b','firstPrivate','shogi'],['c','firstPrivate','reversi'],['d','secondPrivate','shogi']])usage(id,b,'play',g);
+ event('f',{shogi_play:3,reversi_play:1,gravity_crash_play:5,hanger_toss_play:2,new_year_jump_play:4},midnight);
+ const html=await report('period=today');
+ assert.equal(calls.length,5);
+ assert.match(html,/延べプレイ数<\/span><strong>15</);
+ assert.match(html,/回遊率<\/span><strong>50.0%</);
+ assert.match(html,/平均プレイ作品数<\/span><strong>1.50</);
+ assert.match(html,/再プレイ率 <strong>50.0%</);
+ assert.match(html,/from=2026-09-28&amp;to=2026-12-26">過去90日/);
+ const csv=decodeURIComponent(html.match(/data:text\/csv;charset=utf-8,([^"]+)/)[1]);
+ assert.equal(csv.split('\r\n').length,19);
+ assert.match(csv,/3D将棋,3,2,1,0,0/);
+ assert.doesNotMatch(csv,/Private/);
+});

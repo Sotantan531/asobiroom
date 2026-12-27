@@ -1,6 +1,6 @@
 import { historyView } from './play-history.mjs';
 
-const GAMES={'otoshidama-gacha':'お年玉ガチャ','kyudo':'弓道','zero-dive':'深海ゼロダイブ',darts:'FLIGHTLINE DARTS','dobon-quiz':'ドボンクイズ','sector-09':'隔離区画 01','sector-02':'隔離区画 02',billiards:'ビリヤード',bowling:'ボウリング','crystal-pop':'クリスタルポップ','homerun-impact':'ホームランインパクト',gunman:'ガンマン','choice-ten':'2択ラッシュ'};
+const GAMES={'new-year-jump':'年越しジャンプ 2027','gravity-crash':'GRAVITY CRASH',shogi:'3D将棋',reversi:'3Dリバーシ','hanger-toss':'ハンガートス','otoshidama-gacha':'お年玉ガチャ','kyudo':'弓道','zero-dive':'深海ゼロダイブ',darts:'FLIGHTLINE DARTS','dobon-quiz':'ドボンクイズ','sector-09':'隔離区画 01','sector-02':'隔離区画 02',billiards:'ビリヤード',bowling:'ボウリング','crystal-pop':'クリスタルポップ','homerun-impact':'ホームランインパクト',gunman:'ガンマン','choice-ten':'2択ラッシュ'};
 const H={'Cache-Control':'private, no-store, max-age=0','X-Robots-Tag':'noindex, nofollow, noarchive','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>Number(n||0).toLocaleString('ja-JP');
@@ -28,7 +28,13 @@ function shell(req,mode,title,desc,body){
 }
 const periods=[['today','今日'],['yesterday','昨日'],['week','今週'],['month','今月'],['all','全期間'],['custom','指定期間']];
 function filterBox(path,period,from,to,fields='',other={}){
- const quick=periods.map(([v,l])=>'<a href="'+path+'?'+esc(new URLSearchParams({...other,period:v}).toString())+'"'+(period===v&&!from&&!to?' aria-current="page"':'')+'>'+l+'</a>').join('');
+ const now=Date.now();
+ const ranges=path===BASE+'overview/'?[7,30,90].map(n=>{
+   const params={...other,period:'custom',from:dateKey(now-(n-1)*86400000),to:dateKey(now)};
+   const selected=period==='custom'&&from===params.from&&to===params.to;
+   return '<a href="'+path+'?'+esc(new URLSearchParams(params).toString())+'"'+(selected?' aria-current="page"':'')+'>過去'+n+'日</a>';
+ }).join(''):'';
+ const quick=ranges+periods.map(([v,l])=>'<a href="'+path+'?'+esc(new URLSearchParams({...other,period:v}).toString())+'"'+(period===v&&!from&&!to?' aria-current="page"':'')+'>'+l+'</a>').join('');
  return box('期間・絞り込み','<div class="quick">'+quick+'</div><form method="get" action="'+path+'" class="filters"><label>集計期間<select name="period">'+opts(periods,period)+'</select></label><label>開始日<input type="date" name="from" value="'+esc(from)+'"></label><label>終了日<input type="date" name="to" value="'+esc(to)+'"></label>'+fields+'<div class="filteractions"><button class="primary" type="submit">適用</button><a class="btn" href="'+path+'">リセット</a></div></form>');
 }
 export function history(req,env){
@@ -98,17 +104,21 @@ async function readCounts(db,lo,hi,c,window,keyMap) {
 // Group once by browser, without returning IDs. A play of an unlisted game
 // still contributes to the overall player count. Game keys are bound parameters.
 async function browserReport(db,lo,hi,games) {
- const flags=games.map((_,i)=>`MAX(kind='play' AND game=?) AS g${i}`);
- const columns=games.map((_,i)=>`COUNT(*) FILTER(WHERE g${i}) AS p${i},
+ const breadth=games.map((_,i)=>`(g${i}>0)`).join('+');
+ const flags=games.map((_,i)=>`SUM(kind='play' AND game=?) AS g${i}`);
+ const columns=games.map((_,i)=>`COUNT(*) FILTER(WHERE g${i}) AS p${i}, COUNT(*) FILTER(WHERE g${i}>1) AS repeat${i},
    COUNT(*) FILTER(WHERE g${i} AND visited) AS m${i}`);
  const row=await db.prepare(`WITH browsers AS (
    SELECT MAX(kind='visit') AS visited, MAX(kind='play') AS played,${flags.join(',')}
    FROM dev_usage_events WHERE created>=? AND created<? GROUP BY browser_id
  ) SELECT COUNT(*) FILTER(WHERE visited) AS visits,
    COUNT(*) FILTER(WHERE played) AS players,
+   COUNT(*) FILTER(WHERE ${breadth}>0) AS known,
+   COUNT(*) FILTER(WHERE ${breadth}>1) AS multiple,
+   SUM(${breadth}) AS titles,
    COUNT(*) FILTER(WHERE visited AND played) AS matched,${columns.join(',')}
    FROM browsers`).bind(...games,lo,hi).first();
- const browserGames=Object.fromEntries(games.map((game,i)=>[game,{players:row['p'+i],matched:row['m'+i]}]));
+ const browserGames=Object.fromEntries(games.map((game,i)=>[game,{players:row['p'+i],repeat:row['repeat'+i],matched:row['m'+i]}]));
  return {anonymous:row,browserGames};
 }
 
@@ -154,7 +164,7 @@ export async function overview(req,env){
  const period=['today','week','month','all','yesterday','custom'].includes(q.get('period'))?q.get('period'):'today';
  const now=Date.now(),j=new Date(now+32400000),today=Math.floor((now+32400000)/86400000)*86400000-32400000;
  const since=period==='yesterday'?today-86400000:period==='today'?today:period==='week'?today-((j.getUTCDay()+6)%7)*86400000:period==='month'?Date.UTC(j.getUTCFullYear(),j.getUTCMonth(),1)-32400000:0;
- const keyMap={otoshidama_gacha_play:'otoshidama-gacha',plays:'zero-dive',kyudo_play:'kyudo',darts_play:'darts',dobon_play:'dobon-quiz',sector_play:'sector-09',sector02_play:'sector-02',billiards_play:'billiards',bowling_play:'bowling',crystal_pop_play:'crystal-pop',homerun_impact_play:'homerun-impact',gunman_play:'gunman',choice_ten_play:'choice-ten'};
+ const keyMap={new_year_jump_play:'new-year-jump',gravity_crash_play:'gravity-crash',shogi_play:'shogi',reversi_play:'reversi',hanger_toss_play:'hanger-toss',otoshidama_gacha_play:'otoshidama-gacha',plays:'zero-dive',kyudo_play:'kyudo',darts_play:'darts',dobon_play:'dobon-quiz',sector_play:'sector-09',sector02_play:'sector-02',billiards_play:'billiards',bowling_play:'bowling',crystal_pop_play:'crystal-pop',homerun_impact_play:'homerun-impact',gunman_play:'gunman',choice_ten_play:'choice-ten'};
  const lo=Math.max(since,Number.isFinite(day(from))?day(from):0),hi=Math.min(period==='yesterday'?today:now+1,Number.isFinite(day(to))?day(to)+86400000:Infinity);
  if(req.method==='HEAD')return new Response(null,{headers:{...H,'Content-Type':'text/html; charset=utf-8'}});
  const cfg=graphConfig(q,period,lo,hi);
@@ -174,9 +184,18 @@ export async function overview(req,env){
  const playTotal=Object.keys(keyMap).reduce((n,k)=>n+Number(totals[k]||0),0),visits=Number(totals.site_visit||0);
 
  const max=Math.max(1,...Object.keys(keyMap).map(k=>Number(totals[k]||0)));
- const gameCards=Object.entries(keyMap).sort((a,b)=>(totals[b[0]]||0)-(totals[a[0]]||0)).map(([k,g])=>'<div class="game"><b>'+esc(GAMES[g]||g)+'</b><div class="value">'+fmt(totals[k])+' <small>回</small></div>'+bar(totals[k]||0,max)+'<div class="meta"><span>プレイブラウザ <strong>'+esc(hasCoverage?fmt(browserGames[g]?.players):'—')+'</strong></span><span>利用率 <strong>'+esc(hasCoverage?percent(browserGames[g]?.matched||0,anonymous.visits):'—')+'</strong></span><span>記録のあるプレイヤー <strong>'+fmt(people[g]?.players)+'</strong></span><span>クリア <strong>'+fmt(people[g]?.clears)+'</strong></span></div></div>').join('');
+ // Export only registry labels and aggregates. Never include profile fields, browser IDs or URL parameters.
+ const csv=[['ゲーム','プレイ回数','プレイブラウザ','再プレイブラウザ','開始記録','クリア記録'],
+   ...Object.entries(keyMap).map(([k,g])=>[GAMES[g],Number(totals[k]||0),
+     hasCoverage?Number(browserGames[g].players):'',hasCoverage?Number(browserGames[g].repeat):'',
+     Number(people[g]?.starts||0),Number(people[g]?.clears||0)])];
+ const download='<a class="btn" download="asobiroom-'+dateKey(now)+'.csv" href="data:text/csv;charset=utf-8,'+
+   encodeURIComponent('\ufeff'+csv.map(row=>row.join(',')).join('\r\n'))+'">CSV保存</a>';
+ const usage=kpi('回遊率',hasCoverage?percent(anonymous.multiple,anonymous.known):'—','2作品以上の割合','green')+
+   kpi('平均プレイ作品数',hasCoverage&&anonymous.known?(anonymous.titles/anonymous.known).toFixed(2):'—','計測対象のプレイブラウザあたり');
+ const gameCards=Object.entries(keyMap).sort((a,b)=>(totals[b[0]]||0)-(totals[a[0]]||0)).map(([k,g])=>'<div class="game"><b>'+esc(GAMES[g]||g)+'</b><div class="value">'+fmt(totals[k])+' <small>回</small></div>'+bar(totals[k]||0,max)+'<div class="meta"><span>プレイブラウザ <strong>'+esc(hasCoverage?fmt(browserGames[g]?.players):'—')+'</strong></span><span>利用率 <strong>'+esc(hasCoverage?percent(browserGames[g]?.matched||0,anonymous.visits):'—')+'</strong></span><span>再プレイ率 <strong>'+esc(hasCoverage?percent(browserGames[g].repeat,browserGames[g].players):'—')+'</strong></span><span>記録のあるプレイヤー <strong>'+fmt(people[g]?.players)+'</strong></span><span>クリア <strong>'+fmt(people[g]?.clears)+'</strong></span></div></div>').join('');
  const graph=await trendGraph(env,cfg,hi,window,points,coverage);
- const content='<div class="kpis">'+kpi('延べ訪問数',fmt(visits),'従来の訪問記録','blue')+kpi('延べプレイ数',fmt(playTotal),'従来のプレイ記録')+kpi('訪問ブラウザ数',hasCoverage?fmt(anonymous.visits):'—','匿名・重複除外','blue')+kpi('プレイブラウザ数',hasCoverage?fmt(anonymous.players):'—','匿名・重複除外')+kpi('訪問→ゲーム利用率',hasCoverage?percent(anonymous.matched,anonymous.visits):'—','同一期間の匿名計測','green')+'</div><p class="note">'+esc(coverageNote)+'　匿名計測と従来の回数は別の集計です。ブラウザ数は実人数ではありません。</p>'+graph+box('ゲーム別ランキング',gameCards,'<span class="sub">プレイ回数順</span>');
+ const content='<div class="kpis">'+kpi('延べ訪問数',fmt(visits),'従来の訪問記録','blue')+kpi('延べプレイ数',fmt(playTotal),'従来のプレイ記録')+kpi('訪問ブラウザ数',hasCoverage?fmt(anonymous.visits):'—','匿名・重複除外','blue')+kpi('プレイブラウザ数',hasCoverage?fmt(anonymous.players):'—','匿名・重複除外')+kpi('訪問→ゲーム利用率',hasCoverage?percent(anonymous.matched,anonymous.visits):'—','同一期間の匿名計測','green')+usage+'</div><p class="note">'+esc(coverageNote)+'　匿名計測と従来の回数は別の集計です。ブラウザ数は実人数ではありません。回遊率と平均は対象作品の利用ブラウザが分母です。再プレイ率は期間中に同じ作品のプレイを2回以上記録したブラウザの割合です。</p>'+graph+box('ゲーム別ランキング',gameCards,'<span class="sub">プレイ回数順</span>'+download);
  return shell(req,'overview','利用分析','期間ごとの利用状況と、ゲームの人気を確認。',filterBox(BASE+'overview/',period,from,to,hiddenFields(graphParams(cfg)),graphParams(cfg))+graphForm(cfg,period,from,to)+'<div id="page-data" data-version="'+esc(version+'|'+dateKey(now))+'">'+content+'</div>');
  }catch(e){console.error('DEV analytics query failed',e?.message);return new Response('統計の取得に失敗しました。再読み込みしてください。',{status:500,headers:H});}
 }
