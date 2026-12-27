@@ -196,6 +196,40 @@ export async function integrate(mods,patch,digest) {
     ].join('\n');
     m=one(m,hook,begin+call+'\n'+end);
   }
+  // Two portal-only titles use separate, read-only preview sources. Patch
+  // named text assets after the existing host, login, path and method checks.
+  for(const [id,old,sha] of [
+    ['treasure-rail',"    const res=await railPreview.fetch(new Request('https://rail-assets.invalid'+path,{method:req.method}));",'5e6b91e12929bd77aa3e2621cfeec3b29f20baf1'],
+    ['kanji-travelers',"    const res=await env.KANJI_PREVIEW.fetch('https://kanji-assets.invalid'+path,{method:req.method});",'ab8263033012c64add820238f8272aeb0966962e']
+  ]){
+    if(!Object.hasOwn(meta,id))continue;
+    const paths=patch.portal?.[id];
+    if(!Array.isArray(paths)||!paths.includes('index.html')||paths.length>110||
+      paths.some(k=>typeof k!=='string'||!/^[\w-]+\.(?:html|css|js|mjs)$/.test(k)))
+      throw Error('Review preview changes '+id);
+    const base="if(u.hostname===RENEWAL_HOST && p.startsWith('/dev/"+id+"/')){";
+    const guard=m.indexOf('if(!ok)return page'),route=m.indexOf(base);
+    const head='    // Begin preview '+id+'\n',tail='    // End preview '+id+'\n';
+    const a=m.indexOf(head);
+    if(a>=0){
+      const b=m.indexOf(tail,a);
+      if(a<=route||b<0||b+tail.length!==m.indexOf(old))throw Error('Unexpected portal code '+id);
+      m=one(m,m.slice(a,b+tail.length),'');
+    }
+    const offset=m.indexOf(old);
+    if(guard<0||route<guard||offset<=route||!m.slice(offset,offset+400).includes(sha)||
+       !m.slice(route,offset).includes("if(!['GET','HEAD'].includes(req.method))")||
+       !m.slice(route,offset).includes("const path=p.slice('/dev/"+id+"'.length);"))
+      throw Error('Review auth and upstream preview '+id);
+    const pick=[
+      '    const file=path==="/"?"index.html":path.slice(1);',
+      '    if('+JSON.stringify(paths)+'.includes(file)){',
+      '      const safe=new Request("https://client.invalid/",{method:req.method});',
+      '      return nextAsset(safe,env,{pathname:"/dev/refresh/next/'+id+'/"+file});',
+      '    }'
+    ].join('\n');
+    m=one(m,old,head+pick+'\n'+tail+old);
+  }
   updated['next-gateway.mjs']=gateway;
   const start=m.indexOf('"// Embedded only in the authenticated portal.');
   const end=m.indexOf('"+\')()</script>\';',start);

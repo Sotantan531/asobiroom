@@ -1,0 +1,85 @@
+"""Native loopback checks on WebKitGTK and Firefox. DOM activation, no mock input."""
+from harness import *
+sys.path.insert(0,str(folder.parent))
+from lab_browser import fixture,check
+source=bundle or sys.argv[3]
+with fixture(source,sys.argv[4],custom=files) as (origin,visits),check(sys.argv[5],out) as t:
+    url=origin+path+'?test=1'
+    def capture(name):
+        t.wait("!document.getAnimations().some(a=>a.playState==='running'&&Number.isFinite(a.effect?.getTiming().iterations))")
+        t.snap(name)
+    def phase(name):t.wait("document.getElementById('app')?.dataset.scene==="+json.dumps(name),50)
+    def desk(name):t.wait("document.getElementById('skyStation')?.dataset.screen==="+json.dumps(name),50)
+    def step(ms,name):
+        actual=t.js("rail.step("+str(ms)+").phase")
+        assert name==actual,(name,actual)
+    def answer(hit=True):
+        side=t.js('rail.state().right')*(1 if hit else -1)
+        cell='#right' if side==1 else '#left'
+        t.click(cell);t.click(cell);phase('rush')
+    def play(i,bad=False):
+        t.click('#skyRoute'+str(i%2));step(1700,'ask')
+        step(2100,'ask')
+        if i==0:capture('co-op')
+        answer(not bad)
+        step(2970,'fail' if bad else 'got')
+        if i==4:
+            step(2420,'finish')
+            step(1370,'finish');capture('prize')
+            step(1930,'station')
+        else:step(2420,'station')
+        desk('yard' if bad else 'result' if i==4 else 'branch')
+    t.size(390,844);t.visit(url);t.wait('!!window.rail',65);phase('home')
+    capture('menu')
+    print('rendering',t.js('rail.state().stats'))
+    t.click('#skyDoor');desk('home')
+    t.js("(()=>{const a=document.querySelector('#skySeats');a.value='3';a.dispatchEvent(new Event('change'));return true})()")
+    t.click('#skyDaily');desk('branch');capture('map')
+    play(0)
+    play(1,True)
+    capture('repair')
+    t.click('#skyClue')
+    assert t.js("!!document.querySelector('.stPieces .hint')")
+    t.visit(url+'&return=1');t.wait('!!window.rail',65)
+    t.click('#skyDoor');desk('home')
+    t.click('#skyResume');desk('yard')
+    for _ in range(16):
+        if t.js("document.querySelector('#skyStation').dataset.screen!=='yard'"):break
+        t.click('#skyClue');t.click('.stPieces .hint')
+    desk('branch')
+    for i in [2,3,4]:play(i)
+    capture('result')
+    t.click('#skyWatch');phase('film')
+    t.click('#skyAngle');t.click('#skyMinus');capture('film')
+    t.click('#skyPhoto')
+    t.wait("!!document.getElementById('skyDownload')?.download",35)
+    capture('print');t.click('#skyDone')
+    t.click('#skyReturn');desk('result')
+    t.click('#skyStationHome');desk('home')
+    t.click('#skySet');desk('friends');t.click('#skyCompanion0');desk('preview')
+    t.click('#skyEquip');capture('friend')
+    t.js("(()=>{addEventListener('error',()=>sessionStorage.setItem('rail-pagehide-error','1'));return true})()")
+    t.size(1366,768)
+    t.visit(url+'&return=2');t.wait('!!window.rail',65);phase('home')
+    t.click('#skyDoor');desk('home')
+    assert not t.js("sessionStorage.getItem('rail-pagehide-error')==='1'")
+    t.click('#skyJourneys');desk('records')
+    t.click('#skyRecord0');desk('result');capture('restored')
+    t.click('#skyWatch');phase('film');capture('movie')
+    t.click('#skyReturn');desk('result')
+    t.click('#skyStationHome');desk('home')
+    t.click('#skyBack');phase('home')
+    stored=t.js("JSON.parse(localStorage.getItem('asobiroom.dev.treasure-rail.express.v1'))")
+    assert stored['escort']==0 and stored['wins']==[0,1,0] and stored['runs'][0]['seats']==3
+    assert t.js("localStorage.getItem('asobiroom.dev.treasure-rail.v1')===null")
+    t.click('#start');step(1680,'ask')
+    t.click('#pause');assert t.js("rail.state().paused")
+    t.click('#skyClose')
+    step(2400,'ask')
+    answer(False)
+    step(2970,'fail');step(2410,'result')
+    capture('classic');t.click('#retry');step(1670,'ask')
+    assert t.js("rail.state().until")==10000
+    print('missing',[p for p,b in visits if not b])
+    assert all(found for name,found in visits)
+    print('PASS 3-seat daily journey, rescue, reload, result, lens, photo, companion, replay, classic, retry')

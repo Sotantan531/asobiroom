@@ -16,6 +16,8 @@ import {seasonOverlay} from './kyudo/apply.mjs';
 // still served by its private binding. Symbols never enter the manifest.
 const measured=Symbol('complete client lengths');
 const notes={
+  'treasure-rail':'星図の特急で路線を選び、橋が崩れたら線路をつなごう。5匹の星の仲間と日替わり問題や交代リレー。',
+  'kanji-travelers':'漢字トラベラーズ。世界をつなぐ航路、漢字の図鑑、日替わりと復習の旅。',
   'steel-ball':'精密鋳造所。動く鋳型に鉄球を運んで誤差と時間を競う。月例、個人通信戦と2対2のチーム戦。',
   'gymkhana':'港の4地区・24コース。車庫と教習、走行比較、コース設計、日替わりと月例、通信スプリント。操舵後のタップと繰り返し中断を修正。',
   'asobi-island':'島の郵便局で12の航路と27通の謎解きへ。70競技の消印、3地域の住民からの手紙、絵はがき。',
@@ -73,6 +75,12 @@ export async function build(original,ids) {
   files['next/core/qr.js']=roomQR();
   for(const id of ids){
     if(!Object.hasOwn(notes,id))throw Error('Document DEV QA revision '+id);
+    if(['treasure-rail','kanji-travelers'].includes(id)){
+      const {portal}=await import('./portal/overlay.mjs');
+      const {apply}=await import('./'+id+'/apply.mjs');
+      (files[measured]??={})[id]=await portal(files,id,apply,inject);
+      continue;
+    }
     if(id==='asobi-island'){
       const {applyIsland}=await import('./island-bridge/overlay.mjs');
       (files[measured]??={})[id]=applyIsland(files);
@@ -142,7 +150,12 @@ export function payload(files,previous,ids,rev,now) {
   const bundle=pack(statics,rev);
   const tables=Object.hasOwn(files,'next/table-room/mount.js');
   const island=Object.keys(statics).filter(k=>k.startsWith('next/asobi-island/')).map(k=>k.slice('next/asobi-island/'.length)).sort();
-  return {patch:{changes,changes03,meta,revision:rev,gateway,tables,island},bundle};
+  const portal={};
+  for(const id of ['treasure-rail','kanji-travelers']){
+    const base='next/'+id+'/';
+    if(Object.hasOwn(meta,id))portal[id]=Object.keys(statics).filter(k=>k.startsWith(base)).map(k=>k.slice(base.length)).sort();
+  }
+  return {patch:{changes,changes03,meta,revision:rev,gateway,tables,island,portal},bundle};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
   const [input,out,rev,ids,lastIds='',previous]=process.argv.slice(2);
