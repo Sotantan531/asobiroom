@@ -1,0 +1,98 @@
+import { has, stamp, transient } from './records.js';
+
+export const episodes = [
+  ['01','石像の庭園'], ['02','呪われた屋敷'], ['03','消灯当番'], ['04','消灯区画'], ['11','古びた洋館と礼拝堂']
+];
+// The collected fragments reconstruct a single night in different buildings.
+// Secret contents stay out of the DOM until recovered.
+export const reports = [
+  ['01.wax', '庭師が残した蝋管', '庭園に落ちている小さな蓄音機を拾う',
+   '23時14分。水道を止めたのに、像の目から水が流れ続ける。立ち会った技師の顔が、翌朝には胸像になっていた。目を離してはいけない。私の声まで石に残る前に。'],
+  ['01.log', '水位計の裏の走り書き', '地下揚水棟で保守日誌を回収する',
+   '庭園で流した水は旧邸の地下へ戻る。鷺沢研究所の実験で水が覚えた「歩き方」だけが、今も廊下を行き来している。止水操作は必ず計器室から行うこと。'],
+  ['01.tape', '送水試験の原音', '地下揚水棟で磁気テープを回収する',
+   '「一番、聞こえるか。庭から屋敷まで、五つの棟を同じ配管でつないだ。最初の弁を合わせる。指針は七。続きは屋敷の受話器に残す」'],
+  ['01.lone', '結末 Ⅰ　乾いた朝', '記録を送信せずに揚水棟の西口から脱出する',
+   '乾いた芝を踏んで門を抜けた。駅の手洗い場で、自分の掌からではない水音を聞いた。'],
+  ['01.broadcast', '結末 Ⅱ　告発', '記録を送信して揚水棟の西口から脱出する',
+   '屋敷の交換台で誰かが原音を録音している。「受け取りました」。一拍おいて、同じ声が排水溝から答えた。'],
+  ['01.still', '結末 Ⅲ　静水', '庭師の蝋管を入手し、記録を送信後に止水して脱出する',
+   '水が引いた貯水槽の底に、五つの棟の職員証が眠っていた。どの顔写真にも同じ人が写っている。裏面には零号室の刻印。'],
+  ['02.log', '電話交換手の日誌', '連夜観測の第1夜を生還する',
+   '停電中も電話が鳴った。天井裏を左へ、右へ。水圧計に合わせて私の歩いた順に音をなぞる。ときどき杖の音が混じる。杖を使ったのは、入院した母だけだ。'],
+  ['02.receiver', '交換台の通話録', '一晩のうちに監視カメラで二人の客を撮影する',
+   '「二番。水を抜く間は局線を四番につないで。水が覚えている声と、こっち側の声が入れ替わる。次は百貨店の館内放送で」'],
+  ['02.morning', '結末 Ⅰ　朝の電話', '連夜観測の第5夜を通常の手順で生還する',
+   '朝、外灯が消えた時刻に一度だけ受話器が鳴った。屋敷には誰も残っていない。それでも母の杖が、外からこちらへ近づいてくる。'],
+  ['02.silent', '結末 Ⅱ　先回り', '第5夜に非常電源を使わず二人を撮影し、生還する',
+   '交換台の影にもう一台の受話器があった。耳に当てると、自分の声で呼び出しがかかる。「次は、三階で待ってる」。紙テープは明日の日付で止まった。'],
+];
+
+const paper = `
+  :host { color-scheme:dark; font:14px/1.65 system-ui,sans-serif; }
+  * { box-sizing:border-box }
+  dialog { width:min(700px,96vw); max-width:none; max-height:90dvh; overscroll-behavior:contain;
+    padding:0; color:#ece8d6; background:#101c21; border:1px solid #62726c; border-radius:6px;
+    box-shadow:0 24px 70px #000c; -webkit-user-select:text; user-select:text }
+  dialog::backdrop { background:#040b10d9 }
+  .top { position:sticky;top:0;background:#102229;border-bottom:1px solid #3c5557;display:flex;
+    align-items:center;justify-content:space-between;padding:12px 18px;gap:8px }
+  button { min-height:44px; min-width:52px; padding:6px 12px; border:1px solid #607678; color:inherit;
+    background:#172b31;border-radius:3px;cursor:pointer;font:inherit }
+  button:hover,summary:hover { color:#fff8d3;background:#243c40 }
+  :focus-visible { outline:2px solid #ffc973; outline-offset:-3px }
+  .body { padding:clamp(12px,4vw,28px) }
+  h2,h3,p { margin:0 }
+  h2 {font:700 clamp(18px,4vw,25px)/1.4 'Yu Mincho',serif;letter-spacing:.08em}
+  h3 { display:flex;align-items:center;gap:9px;font:700 16px/1.5 system-ui;margin:22px 0 6px }
+  h3 span { margin-left:auto; font:13px system-ui; color:#a2c8c9 }
+  strong { color:#f2ca87 }
+  small { display:block;color:#9fc8c9;letter-spacing:.09em;font:11px/1.6 monospace }
+  b { color:#eac086; font:700 20px/1.25 Georgia,serif; }
+  summary { padding:12px 10px; cursor:pointer; color:#f3d698 }
+  details { background:#17282e;margin:3px 0 }
+  details p { padding:0 18px 16px; line-height:1.95 }
+  time { display:block;color:#9dbdba;font-size:12px;padding:0 18px 7px }
+  .hint { padding:10px;color:#bdd0cf;border-bottom:1px solid #304446;font-size:13px }
+  .info { color:#bccbcc;font-size:12px;margin-top:14px }
+`;
+export function openArchive(episode) {
+  if (document.querySelector('aside[data-sector-research]')) return;
+  const holder = document.createElement('aside');
+  holder.dataset.sectorResearch = '';
+  const root = holder.attachShadow({ mode:'open' });
+  root.innerHTML = '<style>' + paper + '</style>' +
+    '<dialog aria-labelledby="casebook-title"><div class="top"><div><small>SAGISAWA / INCIDENT  07</small>' +
+    '<h2 id="casebook-title">鷺沢研究所　事件簿</h2></div><button>閉じる</button></div><div class="body"></div></dialog>';
+  const dialog = root.querySelector('dialog');
+  const body = root.querySelector('.body');
+  const cleared = episodes.filter(([id]) => has('clear.' + id)).length;
+  const collected = reports.filter(([id]) => has(id)).length;
+  const add = (tag, text, parent = body, cls) => {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    node.textContent = text;
+    parent.append(node);
+    return node;
+  };
+  add('strong', '区画脱出　' + cleared + ' / 5　　 資料　' + collected + ' / ' + reports.length);
+  add('p','五つの区画で同じ夜に起きた失踪事件。各作品の探索で集めた手掛かりを、この端末の事件簿に記録します。',body,'info');
+  for (const [id, title] of [...episodes].sort(([a],[b]) => Number(b===episode) - Number(a===episode))) {
+    const row = add('h3','');
+    add('b',id,row); row.append(title);
+    add('span',has('clear.' + id) ? '脱出済' : '記録なし', row);
+    for (const [key,name,where,copy] of reports) {
+      if (!key.startsWith(id + '.')) continue;
+      if (!has(key)) { add('p','未回収　' + where,body,'hint'); continue; }
+      const d = add('details','');
+      add('summary',name,d);
+      if (stamp(key)) add('time',new Date(stamp(key)).toLocaleString('ja-JP'),d);
+      add('p',copy,d);
+    }
+  }
+  if (transient()) add('p','端末に保存できない記録があります。ページを閉じると失われる場合があります。',body,'info');
+  root.querySelector('button').onclick = () => dialog.close();
+  dialog.onclose = () => holder.remove();
+  document.body.append(holder);
+  dialog.showModal();
+}

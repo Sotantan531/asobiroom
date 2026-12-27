@@ -13,7 +13,7 @@ const files=await build(orig,ids);
 const {patch,bundle}=payload(files,orig,ids,rev,'2026-12-27T16:00:00Z');
 const load=async source=>(await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64')));
 const service=(await load(bundle.source)).default;
-const {nextAsset,featureOverlay}=await load(patch.gateway);
+const {nextAsset,featureOverlay,nextArena}=await load(patch.gateway);
 const origin='https://asobiroom-dev.aza106302.workers.dev';
 const env={NEXT_ASSETS:{
   fetch(url,opts){
@@ -40,6 +40,23 @@ for(const [k,v] of Object.entries(files)) {
 }
 assert.equal((await get('next/x/unknown.js')).status,404);
 assert.equal((await get('next/core/start.js','POST')).status,405);
+const post=async(headers={},suffix='league')=>{
+  const url=new URL('/dev/platform/next/'+suffix,origin);
+  const req=new Request(url,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json',
+    Cookie:'not-for-arena',Referer:origin+'/',...headers},body:'{}'});
+  return nextArena(req,{NEXT_ARENA:{fetch:async(dst,opts)=>{
+    assert.equal(dst,'https://next-arena.invalid/dev/platform/next/league');
+    assert.deepEqual(opts.headers,{Origin:origin,'Content-Type':'application/json'});
+    assert.equal(await new Response(opts.body).text(),'{}');
+    return new Response('OK');
+  }}},url);
+};
+assert.equal((await post()).status,200);
+assert.equal((await post({Origin:'https://wrong.invalid'})).status,403);
+assert.equal((await post({},'league?unexpected=1')).status,403);
+assert.equal((await post({},'rooms/100000')).status,404);
+assert.equal((await post({'Content-Type':'text/plain'})).status,404);
+assert.equal((await post({'Content-Length':'801'})).status,413);
 const tiny=pack({'next/audio/clip.mp3':Buffer.from('0123456789')},rev);
 const sound=(await load(tiny.source)).default;
 for(const [range,status,bytes] of [['bytes=0-1',206,'01'],['bytes=7-',206,'789'],['bytes=-2',206,'89'],['bytes=11-14',416,'']]){

@@ -1,0 +1,106 @@
+#setup { justify-content: safe center }
+#clubNote { color:var(--text); font-size:13px; margin:0; line-height:1.55; text-wrap:pretty }
+#clubStart { gap:6px }
+#clubStart #newGame { flex:2 }
+#clubStart #clubDuel { flex:1; background:var(--well); color:var(--mint) }
+#setup .duo:last-child { gap:5px }
+#setup .duo:last-child button { font-size:13px; padding-inline:2px; letter-spacing:-.02em }
+#setup #clubLocker { color:var(--mint); font-variant-numeric:tabular-nums }
+#clubFeature { position:absolute; left:3cqw; bottom:3cqw; display:flex; flex-direction:column; align-items:start;
+  border-left:4px solid #61f5ed; background:#08172fee; padding:.55em .84em; color:#fff9e9; text-align:left;
+  border-radius:2px 9px 9px 2px; font-size:clamp(10px,min(3.2cqw,4.8cqh),18px) }
+#clubFeature span { color:#80fff1; margin-top:2px; font:850 .86em/1.4 system-ui; letter-spacing:.04em }
+#reviewBar { display:flex; flex-wrap:wrap; align-items:center; gap:6px }
+#reviewBar select { width:68px; background:var(--well); min-height:38px }
+#reviewBar input { order:2; flex:1 0 100%; width:100%; height:28px; padding-inline:6px; background:#091730cf;
+  border-radius:10px; --panel:#0b1832; --edge:#7ec7cf; --action:#fead60 }
+#reviewBar button { padding-inline:10px }
+#shotMetrics { color:#fffbeb; min-height:37px; font-weight:700; line-height:1.12 }
+#shotMetrics:disabled { opacity:1 }
+#shotMetrics:enabled { border-color:#86ffeb6e }
+#shotMetrics:enabled:hover { background:#1b3054 }
+#recordActions { flex-wrap:wrap }
+#recordActions > * { flex-basis:auto }
+.ballShelf { display:grid; gap:7px; margin-block:14px }
+.ballShelf button { background:var(--well); display:grid; grid-template-columns:44px 1fr auto; text-align:left;
+  align-items:center; gap:10px; padding:9px 11px; min-height:62px; width:100% }
+.ballShelf button[aria-pressed=true] { border-color:var(--mint); box-shadow:inset 0 0 0 1px var(--mint) }
+.ballShelf small { display:block; color:var(--text); font-weight:550; margin-top:2px }
+.ballShelf strong { color:var(--mint); font-size:12px }
+.ballShelf button:disabled { opacity:1; cursor:default }
+.ballShelf button:disabled strong { color:var(--text) }
+.ballShelf i { width:43px; height:43px; border-radius:50%;
+  background:radial-gradient(circle at 36% 25%,#fffffff0,transparent 13%),
+             radial-gradient(circle at 64% 28%,#071735 5%,transparent 7%),
+             radial-gradient(circle at 78% 40%,#071735 5%,transparent 7%),
+             radial-gradient(circle at 48% 58%,#071735 7%,transparent 10%),
+             radial-gradient(circle at 36% 25%,transparent 45%,#02183e65 75%,#01153a 108%),
+             repeating-linear-gradient(156deg,var(--light) 3%,var(--deep) 30%,var(--light) 47%);
+  box-shadow:0 4px 6px #04162b36,inset 2px 0 2px #ffffff56 }
+.ballWon { color:var(--accent); font-weight:800 }
+.shotReport dl { display:grid; grid-template-columns:repeat(3,1fr); gap:4px; font-variant-numeric:tabular-nums; margin:8px 0 }
+.shotReport dl div { border-radius:7px; padding:7px 8px; background:var(--well) }
+.shotReport dd { margin:0; color:var(--mint); font-size:15px }
+.shotReport dt,.shotReport p,.laneReport p { font-size:12px; line-height:1.55; margin-block:4px }
+.shotReport h3,.laneReport h3 { font-size:14px; margin:14px 0 5px }
+.laneReport canvas { width:100%; display:block; border-radius:9px }
+@container (width < 540px) {
+  #reviewBar b { display:none }
+  #reviewBar { gap:3px }
+  #reviewBar button,#reviewBar select { font-size:11px; min-height:34px; padding-inline:6px; flex:1 }
+  #reviewBar #stopReplay { flex:1.3 }
+  #shotMetrics { padding:5px 4px; font-size:10px; gap:5px }
+}
+@media(max-width:420px) {
+  #setup .duo:last-child button { font-size:11px; padding-inline:1px }
+  #clubNote { font-size:12px }
+  .shotReport dl { grid-template-columns:1fr 1fr }
+  .ballShelf button { grid-template-columns:36px 1fr auto; gap:7px; font-size:13px }
+  .ballShelf i { width:36px; height:36px }
+}
+@media(max-height:625px) {
+  #clubNote { font-size:11px; line-height:1.3 }
+}
+@media(orientation:landscape) and (max-height:510px) {
+  #setup .duo:last-child button { font-size:11px }
+  #setup { overflow-y:auto }
+  #reviewBar input { height:24px }
+  #clubNote { line-height:1.22; font-size:11px }
+}
+@media(prefers-reduced-motion:no-preference) {
+  #clubFeature { animation:club-panel .24s ease-out }
+  @keyframes club-panel { from { opacity:0; transform:translateX(-7px) } }
+}
+#clubFeature { bottom:auto; top:35%; font-size:clamp(11px,min(3.2cqw,3.1cqh),17px) }
+#clubQuick { position:absolute; pointer-events:auto; bottom:2cqh; left:50%; transform:translateX(-50%);
+  width:min(95cqw,670px); display:flex; flex-wrap:nowrap; justify-content:center; gap:clamp(4px,1.3cqw,12px) }
+#clubQuick button { flex:1; border:1px solid #93d6eb6b; background:#091a32f2; color:#fff8e7;
+  font-size:clamp(10px,min(3cqw,2.8cqh),15px); line-height:1.28; padding:.56em .12em;
+  display:flex; justify-content:center; align-items:center; gap:.48em; font-weight:750;
+  border-radius:.76em; box-shadow:0 3px 8px #030e2544; min-height:42px; letter-spacing:0 }
+#clubQuick button svg { color:#82faed; width:clamp(18px,6cqw,30px); height:auto }
+#clubQuick button[data-club=trick] svg { color:#ff986a }
+#clubQuick button[data-club=tour] svg { color:#ffcd60 }
+#clubQuick button[aria-pressed=true] { color:#082238; background:#8ef8ed; border-color:#e4fff9 }
+#clubQuick button[aria-pressed=true] svg { color:#082238 }
+@media(hover:hover) {
+  #clubQuick button[aria-pressed=false]:hover { background:#143858; border-color:#98eee8 }
+}
+@container (width < 500px) {
+  #clubFeature { top:34%; font-size:10px }
+  #clubQuick button { flex-direction:column; gap:3px; border-radius:9px; padding:5px 1px }
+}
+@container (height < 335px) {
+  #clubFeature { display:none }
+  #clubQuick button { flex-direction:row; font-size:10px; gap:2px; min-height:34px }
+  #clubQuick button svg { width:16px }
+}
+@container (width < 330px) and (height < 335px) {
+  #clubQuick button svg { display:none }
+}
+.rpmLab { background:var(--well); border:1px solid var(--edge); border-radius:10px; padding:10px; margin:12px 0 }
+.rpmLab legend { color:var(--mint); padding-inline:6px }
+.rpmLab label { display:flex; justify-content:flex-start; font-size:13px; gap:8px }
+.rpmLab input[type=range] { flex:1; width:80px; min-height:32px }
+.rpmLab output { font-variant-numeric:tabular-nums; text-align:right; width:65px }
+.rpmLab p { margin:4px 0; line-height:1.5; font-size:12px }

@@ -113,6 +113,10 @@
     },
     share: data => show('share', data),
     league: data => show('league', data),
+    roomInvite(mode) {
+      const v=/^#nr=(\d{6})\.([a-z][a-z0-9-]{0,44})$/.exec(location.hash);
+      return v && v[2]===mode?v[1]:null;
+    },
     room: options => show('room', {...options, setClient:c => {client=c;}}),
     post: score => client?.post(score) || false,
     move: move => client?.move(move) || false,

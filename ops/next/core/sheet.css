@@ -25,3 +25,8 @@ ol{list-style:none;padding:0}
 li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px;border-bottom:1px solid #dae4e4;font-variant-numeric:tabular-nums}
 .me{background:#e7f6ed;color:#006358;font-weight:bold}
 @media(prefers-color-scheme:dark){dialog{color-scheme:dark;background:#16252e;color:#eef7f7}header{background:#1c333f;border-color:#34515c}small{color:#bfcfdc}.score,header small,.log{color:#81e4c1}li{border-color:#334854}input,select,button,a{color:#ebf5fc;background:#2c414e;border-color:#537080}button:hover,a:hover{background:#405b6e}}
+label{display:block;margin:6px 0;font-size:13px;font-weight:bold}
+label input{margin:4px 0}
+summary{cursor:pointer;font-weight:700;padding-block:10px}
+details input{margin:4px 0}
+li button{font-size:13px;padding:6px 10px}

@@ -22,6 +22,23 @@ export async function featureOverlay(req,file,res) {
   return new Response((await res.text()).replace('</main>',()=>links+'</main>'),{headers:h});
 }
 
+// No passthrough of authentication cookies, device headers or referrers.
+export function nextArena(req,env,u) {
+  const h={'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow, noarchive'};
+  const deny=status=>new Response(null,{status,headers:h});
+  if(u.protocol!=='https:'||u.search||req.headers.get('Origin')!==u.origin)return deny(403);
+  const target='https://next-arena.invalid'+u.pathname;
+  if(req.method==='GET' && /^\/dev\/platform\/next\/rooms\/(new|\d{6})$/.test(u.pathname)&&
+      req.headers.get('Upgrade')?.toLowerCase()==='websocket')
+    return env.NEXT_ARENA.fetch(target,{headers:{Origin:u.origin,Upgrade:'websocket'}});
+  if(req.method==='POST' && u.pathname==='/dev/platform/next/league'&&
+      req.headers.get('Content-Type')==='application/json'&&req.body){
+    if(Number(req.headers.get('Content-Length'))>800)return deny(413);
+    return env.NEXT_ARENA.fetch(target,{method:'POST',headers:{Origin:u.origin,'Content-Type':'application/json'},body:req.body});
+  }
+  return deny(404);
+}
+
 // Evaluated with already loaded module texts inside the authenticated release
 // tool. Guards cover both versions of each edited game. A changed path stops
 // the whole candidate, leaving the live deployment intact.
@@ -62,6 +79,13 @@ export async function integrate(mods,patch,digest) {
   }
   if(m.indexOf('return nextAsset(req,env,u)')<=m.indexOf('if(!ok)return page')||m.indexOf('if(!ok)return page')<0)
     throw Error('DEV guard');
+  if(!m.includes('return nextArena(req,env,u)')){
+    m=one(m,'{nextAsset,seasonOverlay,featureOverlay}', '{nextAsset,nextArena,seasonOverlay,featureOverlay}');
+    const platform="if(u.hostname===RENEWAL_HOST && p.startsWith('/dev/platform/')){";
+    m=one(m,platform,platform+"\n    if(p.startsWith('/dev/platform/next/'))return nextArena(req,env,u);");
+    updated['refresh-gateway.mjs']=one(mods['refresh-gateway.mjs'],"connect-src 'self';","connect-src 'self' wss://asobiroom-dev.aza106302.workers.dev;");
+  }
+  if(m.indexOf('return nextArena(req,env,u)')<=m.indexOf('if(!ok)return page'))throw Error('Arena guard');
   updated['next-gateway.mjs']=gateway;
   const start=m.indexOf('"// Embedded only in the authenticated portal.');
   const end=m.indexOf('"+\')()</script>\';',start);

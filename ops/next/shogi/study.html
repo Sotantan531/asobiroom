@@ -1,0 +1,102 @@
+<section class="panel" id="salon" aria-label="将棋の研究" hidden>
+  <div class="salon-row" id="salonHead">
+    <h2 tabindex="-1" id="salonTitle">棋譜研究</h2>
+    <button id="salonFile">棋譜</button>
+    <button id="salonExit">戻る</button>
+  </div>
+  <div class="salon-row" id="salonChoice">
+    <label id="salonChoiceName" for="salonList">記録</label>
+    <select id="salonList"></select>
+    <button id="salonEdit">局面編集</button>
+  </div>
+  <div id="salonEditor" hidden>
+    <div class="salon-row">
+      <label for="editSide">駒</label>
+      <select id="editSide">
+        <option value="1">先手</option>
+        <option value="-1">後手</option>
+      </select>
+      <select id="editPiece" aria-label="配置する駒"></select>
+      <button id="editErase">消す</button>
+    </div>
+    <div class="salon-row">
+      <label for="editTurn">手番</label>
+      <select id="editTurn">
+        <option value="1">先手</option>
+        <option value="-1">後手</option>
+      </select>
+      <button id="editRemove" aria-label="持駒を一枚減らす">持駒 −</button>
+      <button id="editAdd" aria-label="持駒を一枚追加">持駒 ＋</button>
+    </div>
+    <p id="editHands"></p>
+    <div class="salon-row">
+      <button id="editClear">玉だけ</button>
+      <button id="editReset">平手</button>
+      <button id="editSFEN">SFEN入出力</button>
+    </div>
+  </div>
+  <div id="salonView">
+    <div class="salon-row" id="salonPosition">
+      <strong id="salonPly"></strong>
+      <span id="salonEval"></span>
+    </div>
+    <div class="study-graph" id="salonGraph"></div>
+    <div class="salon-row" id="salonNav">
+      <button id="salonBegin">最初</button>
+      <button id="salonPrev" aria-label="一手戻す">〈</button>
+      <button id="salonAuto">再生</button>
+      <button id="salonNext" aria-label="一手進める">〉</button>
+      <button id="salonEnd">末尾</button>
+    </div>
+    <div id="salonRack">
+      <div class="salon-row">
+        <b id="salonTurn"></b>
+        <span id="salonOther"></span>
+      </div>
+      <div class="study-hand" id="salonHand"></div>
+    </div>
+  </div>
+  <p id="salonComment" role="status"></p>
+  <div id="salonTools" class="salon-row">
+    <button id="salonTry">候補を試す</button>
+    <button id="salonRevert">本譜へ</button>
+    <button id="salonSave">保存</button>
+  </div>
+  <div id="editorTools" class="salon-row" hidden>
+    <button id="editBack">取消</button>
+    <button id="editApply" class="primary">この局面で研究</button>
+  </div>
+  <div id="tsumeTools" class="salon-row" hidden>
+    <button id="tsumeHint">ヒント</button>
+    <button id="tsumeAnswer">解答手順</button>
+    <button id="tsumeRetry">初めから</button>
+    <button id="tsumeNext">次の問題</button>
+  </div>
+</section>
+<dialog id="salonSheet" aria-label="研究棋譜">
+  <div class="salon-row"><h2>研究棋譜</h2><button id="salonSheetClose">閉じる</button></div>
+  <div id="salonMoves"></div>
+  <p>記録はこの端末に直近30局まで。グラフの上が先手、下が後手です。駒の価値、玉の守りや敵陣への利きによる形勢の目安です。</p>
+  <div class="salon-row">
+    <button id="salonDownload">棋譜を出力</button>
+    <button id="salonImport">棋譜を読み込む</button>
+  </div>
+</dialog>
+<dialog id="salonPromote" aria-label="研究中の成り">
+  <h2>駒を成りますか？</h2>
+  <div class="salon-row">
+    <button id="salonYes" class="primary">成る</button>
+    <button id="salonNo">成らない</button>
+    <button id="salonCancel">取消</button>
+  </div>
+</dialog>
+<dialog id="salonText" aria-labelledby="salonTextTitle">
+  <h2 id="salonTextTitle">局面の読み書き</h2>
+  <textarea id="salonTextArea" aria-label="SFEN局面またはUSI棋譜" maxlength="6000" rows="5" spellcheck="false" autocapitalize="off"></textarea>
+  <p id="salonTextStatus" role="status"></p>
+  <div class="salon-row">
+    <button id="salonTextClose">取消</button>
+    <button id="salonTextSave">出力</button>
+    <button id="salonTextApply" class="primary">読み込む</button>
+  </div>
+</dialog>

@@ -4,13 +4,17 @@
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {resolve,join} from 'node:path';
 import {pathToFileURL} from 'node:url';
+import {localModules,offlineFirst} from './dependencies.mjs';
+import {roomQR} from './core/qr.mjs';
 import {pack,sha} from './assets.mjs';
-import {nextAsset,featureOverlay,integrate} from './gateway.mjs';
+import {nextAsset,featureOverlay,nextArena,integrate} from './gateway.mjs';
 import {seasonOverlay} from './kyudo/apply.mjs';
 
 const notes={
   kyudo:'弓道専用配信 7294acf を維持。四季の射会12戦、横風の稽古、実測の矢所と弾道、挑戦状。',
   reversi:'詰めリバーシ128問、上級CPU、棋譜の保存・分岐・形勢グラフ、盤と視点。',
+  'sector-01':'庭園の蝋管、方向表示、事件簿と探索の軌跡、地下揚水棟の新章・監視盤・3結末。',
+  shogi:'7定跡と詰将棋50問、局面編集、秒読み、棋譜保存と感想戦、強化CPU、駒・駒台。',
   bowling:'100本ピン、世界ツアー、トリック、スプリット練習、投球解析・リプレイ。',
 };
 const file=p=>readFileSync(new URL(p,import.meta.url),'utf8');
@@ -20,7 +24,8 @@ export const inject=(s,id)=>{
 };
 export async function build(original,ids) {
   const files={...original};
-  for(const name of ['start.js','sheet.css','sheet.js','film.js'])files['next/core/'+name]=file('core/'+name);
+  for(const name of ['start.js','sheet.css','sheet.js','film.js','room.js','league.js'])files['next/core/'+name]=file('core/'+name);
+  files['next/core/qr.js']=roomQR();
   for(const id of ids){
     if(!Object.hasOwn(notes,id))throw Error('Document DEV QA revision '+id);
     if(id==='kyudo'){
@@ -33,6 +38,10 @@ export async function build(original,ids) {
     const lib=await import('./'+id+'/apply.mjs');
     await lib.apply(files);
     files[entry]=inject(files[entry],id);
+  }
+  if(process.env.NEXT_VENDOR){
+    Object.assign(files,localModules(process.env.NEXT_VENDOR));
+    offlineFirst(files,ids);
   }
   return files;
 }
@@ -53,7 +62,7 @@ export function payload(files,previous,ids,rev,now) {
     meta[id]={updated:now,changes:notes[id]};
     if(id!=='kyudo' && size>0)meta[id].bytes=size;
   }
-  const gateway='const revision='+JSON.stringify(rev)+';\n'+[seasonOverlay,nextAsset,featureOverlay]
+  const gateway='const revision='+JSON.stringify(rev)+';\n'+[seasonOverlay,nextAsset,featureOverlay,nextArena]
     .map(fn=>'export '+fn.toString()).join('\n')+'\n';
   const bundle=pack(statics,rev);
   return {patch:{changes,changes03,meta,revision:rev,gateway},bundle};

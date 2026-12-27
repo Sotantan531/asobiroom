@@ -41,6 +41,7 @@ async function asset(req) {
   if(!['GET','HEAD'].includes(req.method))return new Response(null,{status:405,headers});
   const [type,hash,b64]=data[url.pathname];
   headers['Content-Type']=type;
+  if(url.pathname.startsWith('/next/vendor/'))headers['Cache-Control']='private, no-cache, must-revalidate';
   headers.ETag='"'+hash+'"';
   if(req.headers.get('If-None-Match')===headers.ETag)return new Response(null,{status:304,headers});
   if(req.method==='HEAD')return new Response(null,{headers});
