@@ -1,0 +1,35 @@
+<section id="camera" class="panel" aria-label="視点と盤の設定" hidden>
+  <div class="desk-row">
+    <h2>盤と視点</h2>
+    <button id="cameraClose">完了</button>
+  </div>
+  <div class="desk-row">
+    <label for="zoom">拡大</label>
+    <input id="zoom" type="range" min="85" max="180" step="1">
+    <output for="zoom" id="zoomText"></output>
+  </div>
+  <div class="desk-row">
+    <label for="angle">回転</label>
+    <input id="angle" type="range" min="-180" max="180" step="1">
+    <output for="angle" id="angleText"></output>
+  </div>
+  <div class="desk-row">
+    <label for="elevate">高さ</label>
+    <input id="elevate" type="range" min="39" max="90" step="1">
+    <output for="elevate" id="elevateText"></output>
+  </div>
+  <div class="desk-row">
+    <button id="cameraFlip">反転</button>
+    <button id="cameraTop">真上</button>
+    <button id="cameraReset">標準に戻す</button>
+  </div>
+  <div class="desk-row">
+    <label for="woodChoice">盤の仕上げ</label>
+    <select id="woodChoice">
+      <option value="walnut">胡桃と翡翠</option>
+      <option value="ebony">黒檀と群青</option>
+      <option value="rose">紫檀と葡萄</option>
+    </select>
+  </div>
+  <p>拡大時はドラッグか矢印キーで移動。</p>
+</section>

@@ -1,0 +1,61 @@
+<section class="panel" id="study" hidden aria-label="リバーシ研究室">
+  <div class="desk-row" id="studyBar">
+    <h2 id="studyTitle" tabindex="-1">棋譜研究</h2>
+    <button id="studyCamera">視点</button>
+    <button id="studyClose">戻る</button>
+  </div>
+  <div class="desk-row" id="recordPicker">
+    <label for="studyRecords">棋譜</label>
+    <select id="studyRecords"></select>
+    <button id="studyFiles" aria-label="着手一覧・保存">一覧</button>
+  </div>
+  <div id="dailyIntro" hidden>
+    <b id="dailyStamp"></b>
+    <p id="dailyGoal"></p>
+  </div>
+  <div class="desk-row" id="studyStatus">
+    <b id="studyPly"></b>
+    <span id="studyScore"></span>
+  </div>
+  <div id="studyTimeline">
+    <div class="desk-row" id="studyAssessment">
+      <span>形勢の目安　黒↑ 白↓</span>
+      <strong id="studyEval"></strong>
+    </div>
+    <div id="studyGraph" class="study-graph"></div>
+  </div>
+  <div class="desk-row" id="studyNav">
+    <button id="studyBegin" aria-label="最初の局面">初手前</button>
+    <button id="studyPrev" aria-label="1手戻す">〈</button>
+    <button id="studyAuto" aria-label="棋譜を自動再生">再生</button>
+    <button id="studyNext" aria-label="1手進める">〉</button>
+    <button id="studyEnd" aria-label="最後の局面">末尾</button>
+  </div>
+  <div class="desk-row" id="studyTools">
+    <button id="studySwing">転機へ</button>
+    <button id="studySuggest">別案を試す</button>
+    <button id="studyRevert">本譜に戻る</button>
+  </div>
+  <p id="studyComment" role="status"></p>
+  <p id="studyHelp">盤に打つと、その手から分岐します。対局や成績には影響しません。</p>
+  <div id="dailyTools" class="desk-row" hidden>
+    <button id="dailyHint">ヒント</button>
+    <button id="dailyReplay">答えを再生</button>
+    <button id="dailyRetry">再挑戦</button>
+    <button id="dailyNext">次の練習</button>
+  </div>
+</section>
+<dialog id="recordSheet" aria-label="着手一覧">
+  <div class="desk-row">
+    <h2>着手一覧</h2>
+    <button id="sheetClose">閉じる</button>
+  </div>
+  <p id="recordTitle"></p>
+  <div id="recordMoves"></div>
+  <div class="desk-row">
+    <button id="recordSave">研究譜を保存</button>
+    <button id="recordExport">テキスト出力</button>
+  </div>
+  <p id="recordNote" role="status"></p>
+  <p>この端末に直近30局を保存。形勢は角、確定石、着手可能数などで計算する目安です。勝率ではありません。</p>
+</dialog>

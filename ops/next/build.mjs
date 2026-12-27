@@ -1,0 +1,79 @@
+// node ops/next/build.mjs INPUT OUTDIR REVISION ID,ID... [LAST_IDS] [LAST_FILES]
+// INPUT contains only permitted DEV game assets. All outputs are private
+// deployment artifacts. The script never contacts a server.
+import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
+import {resolve,join} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {pack,sha} from './assets.mjs';
+import {nextAsset,featureOverlay,integrate} from './gateway.mjs';
+import {seasonOverlay} from './kyudo/apply.mjs';
+
+const notes={
+  kyudo:'弓道専用配信 7294acf を維持。四季の射会12戦、横風の稽古、実測の矢所と弾道、挑戦状。',
+  reversi:'詰めリバーシ128問、上級CPU、棋譜の保存・分岐・形勢グラフ、盤と視点。',
+  bowling:'100本ピン、世界ツアー、トリック、スプリット練習、投球解析・リプレイ。',
+};
+const file=p=>readFileSync(new URL(p,import.meta.url),'utf8');
+export const inject=(s,id)=>{
+  if(!/^[\w-]+$/.test(id)||s.split('</head>').length!==2||s.includes('next/core/start.js'))throw Error('Review '+id);
+  return s.replace('</head>',()=>'<script data-game="'+id+'" src="/dev/refresh/next/core/start.js"></script></head>');
+};
+export async function build(original,ids) {
+  const files={...original};
+  for(const name of ['start.js','sheet.css','sheet.js','film.js'])files['next/core/'+name]=file('core/'+name);
+  for(const id of ids){
+    if(!Object.hasOwn(notes,id))throw Error('Document DEV QA revision '+id);
+    if(id==='kyudo'){
+      for(const name of ['tour.js','analysis.js','seasons.js','notebook.js','book.css'])
+        files['next/kyudo/'+name]=file('kyudo/'+name);
+      continue;
+    }
+    const entry = [id+'/index.html',id+'.html','labs/'+id+'/index.html'].find(k=>Object.hasOwn(files,k));
+    if(!entry)throw Error('Select the game entry for '+id);
+    const lib=await import('./'+id+'/apply.mjs');
+    await lib.apply(files);
+    files[entry]=inject(files[entry],id);
+  }
+  return files;
+}
+export function payload(files,previous,ids,rev,now) {
+  const statics={},changes={},changes03={},meta={};
+  for(const [k,v] of Object.entries(files)){
+    if(k.startsWith('next/')) {statics[k]=v;continue;}
+    if(v===previous[k])continue;
+    if(!Object.hasOwn(previous,k))throw Error('New files belong to next/: '+k);
+    const dst=k.startsWith('sector-03/')?changes03:changes;
+    dst[k.replace(/^sector-03\//,'')]=[sha(previous[k]),v];
+  }
+  for(const k of Object.keys(previous))if(!k.startsWith('next/')&&!Object.hasOwn(files,k))throw Error('Removed '+k);
+  for(const id of ids){
+    const size=Object.entries(files).filter(([k])=>k.startsWith('next/'+id+'/')||k.startsWith(id+'/')||
+      k.startsWith('labs/'+id+'/')||k===id+'.html').reduce((n,[k,v])=>
+      n+(/\.(png|mp3|webp)$/.test(k)&&!k.startsWith('next/')?Buffer.from(v,'base64').length:Buffer.byteLength(v)),0);
+    meta[id]={updated:now,changes:notes[id]};
+    if(id!=='kyudo' && size>0)meta[id].bytes=size;
+  }
+  const gateway='const revision='+JSON.stringify(rev)+';\n'+[seasonOverlay,nextAsset,featureOverlay]
+    .map(fn=>'export '+fn.toString()).join('\n')+'\n';
+  const bundle=pack(statics,rev);
+  return {patch:{changes,changes03,meta,revision:rev,gateway},bundle};
+}
+if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
+  const [input,out,rev,ids,lastIds='',previous]=process.argv.slice(2);
+  const list=s=>s.split(',').filter(Boolean);
+  const original=JSON.parse(readFileSync(input,'utf8'));
+  const before=previous?JSON.parse(readFileSync(previous,'utf8')):original;
+  const files=await build(original,list(ids));
+  const changed=list(ids).filter(id=>!list(lastIds).includes(id));
+  const {patch,bundle}=payload(files,before,changed,rev,new Date().toISOString());
+  mkdirSync(out,{recursive:true});
+  const write=(k,v)=>writeFileSync(join(out,k),typeof v==='string'?v:JSON.stringify(v));
+  write('candidate.json',files);
+  write('patch.json',patch);
+  write('assets.mjs',bundle.source);
+  write('next-gateway.mjs',patch.gateway);
+  write('integrate.js',integrate.toString());
+  const {source,...report}=bundle;
+  write('report.json',{...report,ids,rev,assets:Object.keys(patch.changes),meta:patch.meta});
+  console.log(ids,rev.slice(0,8),'static',bundle.files,bundle.bytes,'bytes compressed, changed',Object.keys(patch.changes).length,'files');
+}

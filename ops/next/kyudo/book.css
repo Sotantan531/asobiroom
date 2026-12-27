@@ -1,0 +1,74 @@
+#menu .other-actions #seasonOpen{color:#973725;font-weight:800}
+:root[data-asobi-theme=dark] #menu .other-actions #seasonOpen{color:#ffbda0}
+#menu .other-actions{align-items:center}
+#seasonBook,#seasonResult{--paper:#fbf9f1;--paper2:#efece1;--rule:#c9c7b9;--ink:#153439;--muted:#576966;--lacquer:#943b2a;--stamp:#154744;color:var(--ink);text-align:left;font:14px/1.55 system-ui,sans-serif;letter-spacing:.01em}
+#seasonBook{width:min(760px,95vw);height:fit-content;max-height:min(91dvh,860px);box-sizing:border-box;background:var(--paper);border:1px solid var(--rule);border-radius:8px;box-shadow:0 24px 96px #05191755;overflow:auto;padding:0;margin:auto;overscroll-behavior:contain}
+#seasonBook::backdrop{background:#071b20ac}
+#seasonBook *{box-sizing:border-box;min-width:0}
+#seasonBook .ss-head{position:sticky;top:0;background:var(--paper);z-index:2;padding:14px 18px 0;border-bottom:1px solid var(--rule)}
+#seasonBook h2,#seasonBook h3{font:800 23px/1.35 var(--mincho,serif);letter-spacing:.045em;margin:2px 0 8px;color:var(--ink)}
+#seasonBook h2:before{display:none}
+#seasonBook h3{font-size:21px;margin:2px 0 5px}
+#seasonBook p{margin:5px 0 10px;font:inherit;color:inherit}
+#seasonBook small,#seasonResult small{display:block;color:var(--muted);line-height:1.55;font-size:12px;letter-spacing:.04em}
+#seasonBook button,#seasonResult button,#seasonBook select{font:650 14px/1.45 system-ui,sans-serif;min-height:42px;color:var(--ink);padding:7px 14px;letter-spacing:.01em;cursor:pointer;border-radius:5px;border:1px solid var(--rule);background:var(--paper);touch-action:manipulation}
+#seasonBook button:focus-visible,#seasonBook select:focus-visible,#seasonResult button:focus-visible{outline:3px solid #27999d;outline-offset:2px}
+#seasonBook #seasonClose{float:right}
+#seasonBook .ss-switch{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+#seasonBook .ss-switch button{flex:1;padding-inline:6px}
+#seasonBook .ss-head button[data-page]{border-width:0 0 3px;border-radius:0;border-color:transparent}
+#seasonBook button:hover,#seasonResult button:hover{background:var(--paper2)}
+#seasonBook .ss-head button[data-page][aria-pressed=true]{border-color:var(--lacquer);color:var(--lacquer)}
+#seasonBook button.ss-main,#seasonResult button.ss-main,#seasonBook .ss-columns button[aria-pressed=true]{color:white;background:var(--stamp);border-color:transparent}
+#seasonBook button.ss-main:hover,#seasonResult button.ss-main:hover{filter:brightness(1.22)}
+#seasonBook button.ss-letter{color:var(--lacquer);width:100%;margin-bottom:10px}
+#seasonBody{padding:14px 18px 20px}
+#seasonBook .ss-progress{display:flex;justify-content:space-between;gap:10px;margin-bottom:10px}
+#seasonBook .ss-progress b{color:var(--lacquer)}
+#seasonBook article.ss-card{display:grid;align-items:center;grid-template-columns:1fr auto;gap:10px;padding:12px 16px;margin:0 0 12px;border-inline-start:5px solid var(--sky);background:var(--paper2);border-radius:4px}
+#seasonBook [data-sky=sakura]{--sky:#d7808f}
+#seasonBook [data-sky=rain]{--sky:#289286}
+#seasonBook [data-sky=maple]{--sky:#d26931}
+#seasonBook [data-sky=snow]{--sky:#5a91b3}
+#seasonBook [data-sky=final]{--sky:#b7883b}
+#seasonBook .ss-atlas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-bottom:12px}
+#seasonBook .ss-atlas button{display:grid;text-align:left;gap:0;border-inline-start:4px solid var(--sky);padding:7px 12px}
+#seasonBook .ss-atlas button[aria-pressed=true]{background:var(--paper2);box-shadow:inset 0 0 0 1.5px var(--ink)}
+#seasonBook .ss-atlas b{font:800 17px var(--mincho,serif)}
+#seasonBook .ss-atlas span{font-weight:500;color:var(--muted);font-size:12px}
+#seasonBook select{width:100%;margin-bottom:12px}
+#seasonBook .ss-columns{display:grid;grid-template-columns:1.16fr 1fr;gap:18px;align-items:start}
+#seasonBook canvas{display:block;border-radius:6px;width:100%;height:auto;margin:10px 0}
+#seasonBook .ss-seek button{flex:none;white-space:nowrap}
+#seasonBook .ss-seek{display:flex;gap:8px;align-items:center}
+#seasonBook .ss-seek[hidden],#seasonBook label[hidden],#seasonResult[hidden]{display:none}
+#seasonBook .ss-lesson{padding:12px 16px;background:var(--paper2);border-radius:6px}
+#seasonBook input{accent-color:var(--lacquer)}
+#seasonBook input[type=range]{display:block;width:100%;height:30px;margin:10px 0}
+#seasonBook label{color:var(--ink);font:inherit}
+#seasonBook label b{color:var(--lacquer);margin-left:12px}
+#seasonBook .ss-lesson .ss-main{width:100%;margin:12px auto}
+#seasonBook .ss-columns+small{margin-top:14px}
+#seasonResult{display:flex;align-items:center;flex-wrap:wrap;gap:7px;padding:10px 0}
+#seasonResult b{flex:1 1 100%;color:var(--lacquer)}
+#seasonBack{margin-top:10px;color:var(--ink);text-decoration:underline}
+:root[data-asobi-theme=dark] :is(#seasonBook,#seasonResult){--paper:#15272a;--paper2:#21393b;--rule:#455d5b;--ink:#fffbef;--muted:#bed0cd;--lacquer:#ffb499;--stamp:#216c68}
+@media(max-width:550px){
+  #seasonBook .ss-columns,#seasonBook article.ss-card{grid-template-columns:1fr;gap:8px}
+  #seasonBook .ss-atlas{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #seasonBook .ss-atlas button{padding:7px}
+  #seasonBook .ss-atlas b{font-size:15px}
+  #seasonBook .ss-head,#seasonBody{padding:10px 11px}
+  #seasonBook .ss-head{padding-bottom:0}
+  #seasonBook button,#seasonResult button{font-size:13px;padding:6px 9px}
+  #seasonBook h2{font-size:20px}
+  #seasonBook canvas{max-height:31dvh;object-fit:contain}
+  #seasonBook .ss-atlas button:last-child{white-space:normal}
+}
+@media(max-height:410px){#seasonBook .ss-head{position:static}}
+#menu .other-actions button:not(#seasonOpen)::before{display:none}
+#menu .other-actions button{white-space:nowrap;min-height:38px}
+@media(max-width:580px){
+  #menu .other-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:6px}
+  #menu .other-actions #seasonOpen{grid-column:span 2;background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:6px}
+}

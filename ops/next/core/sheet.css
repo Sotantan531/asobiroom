@@ -1,0 +1,27 @@
+:host{all:initial}dialog{position:fixed;box-sizing:border-box;background:#fafbf9;color:#192c37;border:none;padding:0;border-radius:20px;max-height:min(90dvh,780px);width:min(448px,94vw);box-shadow:0 24px 84px #07162150;overflow:auto;overscroll-behavior:contain;font:15px/1.6 system-ui,"Yu Gothic",sans-serif;text-align:left;color-scheme:light}
+dialog::backdrop{background:#051924a8}
+header{padding:20px 20px 14px;background:#e5f2ee;border-bottom:1px solid #cadaD7}
+h2{margin:0;font-size:22px;letter-spacing:.01em}
+small{display:block;font-size:12px;color:#425f69}
+header small{font-weight:700;color:#076259;letter-spacing:.1em}
+button,a{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:44px;border:1px solid #b2c7c6;background:#fff;color:#1a3e44;cursor:pointer;font:inherit;font-weight:650;padding:8px 14px;border-radius:10px;text-decoration:none;touch-action:manipulation}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #327ab8;outline-offset:2px}
+button:hover,a:hover{background:#e4ede9}
+button.primary,a.primary{background:#00685b;border-color:#00685b;color:#fff}
+button.primary:hover,a.primary:hover{background:#00544a}
+button.close{float:right;font-size:13px;margin-left:10px}
+button:disabled{opacity:.55;cursor:default}
+section{padding:16px 20px}
+input,select{box-sizing:border-box;width:100%;background:white;color:inherit;padding:10px;font:16px system-ui;border:1px solid #93acae;border-radius:8px}
+input[type=checkbox]{width:1.3em;height:1.3em;vertical-align:middle;accent-color:#00685b}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.row>*{flex:1 1 auto}
+p{margin:0 0 12px;text-wrap:pretty}
+.log{margin:0;padding:0 20px 20px;color:#006651;font-weight:bold}
+.log:empty{display:none}
+.score{font:750 32px/1.3 system-ui;color:#006753;font-variant-numeric:tabular-nums}
+canvas,video{display:block;max-width:100%;height:auto;margin:12px auto;max-height:47dvh}
+ol{list-style:none;padding:0}
+li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px;border-bottom:1px solid #dae4e4;font-variant-numeric:tabular-nums}
+.me{background:#e7f6ed;color:#006358;font-weight:bold}
+@media(prefers-color-scheme:dark){dialog{color-scheme:dark;background:#16252e;color:#eef7f7}header{background:#1c333f;border-color:#34515c}small{color:#bfcfdc}.score,header small,.log{color:#81e4c1}li{border-color:#334854}input,select,button,a{color:#ebf5fc;background:#2c414e;border-color:#537080}button:hover,a:hover{background:#405b6e}}

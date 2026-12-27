@@ -1,0 +1,85 @@
+// node --experimental-vm-modules ops/next/check.mjs PRIVATE_GAME_MAP
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {SourceTextModule,runInNewContext} from 'node:vm';
+import {build,payload} from './build.mjs';
+import {sha,pack} from './assets.mjs';
+import {circuit,merit,training,challengeRoute} from './kyudo/tour.js';
+
+const orig=JSON.parse(readFileSync(process.argv[2],'utf8'));
+const ids=(process.argv[3]||'kyudo,reversi').split(',');
+const rev='a'.repeat(40);
+const files=await build(orig,ids);
+const {patch,bundle}=payload(files,orig,ids,rev,'2026-12-27T16:00:00Z');
+const load=async source=>(await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64')));
+const service=(await load(bundle.source)).default;
+const {nextAsset,featureOverlay}=await load(patch.gateway);
+const origin='https://asobiroom-dev.aza106302.workers.dev';
+const env={NEXT_ASSETS:{
+  fetch(url,opts){
+    assert(!opts.headers.has('cookie'));
+    return service.fetch(new Request(url,opts));
+  },
+}};
+async function get(path,method='GET',headers={}) {
+  const url=new URL('/dev/refresh/'+path,origin);
+  return nextAsset(new Request(url,{method,headers:{cookie:'sample',...headers}}),env,url);
+}
+for(const [k,v] of Object.entries(files)) {
+  if(!k.startsWith('next/')&&!patch.changes[k]) continue;
+  if(/\.m?js$/.test(k)) new SourceTextModule(v);
+  if(!k.startsWith('next/'))continue;
+  const res=await get(k);
+  assert.equal(res.status,200,k);
+  assert.equal(res.headers.get('X-Preview-Build'),rev);
+  assert.match(res.headers.get('X-Robots-Tag'),/noindex/);
+  assert.equal(sha(new Uint8Array(await res.arrayBuffer())),sha(v));
+  assert.equal((await get(k,'HEAD')).body,null);
+  assert.equal((await get(k,'GET',{'If-None-Match':res.headers.get('ETag')})).status,304);
+  assert.equal((await service.fetch(new Request(origin+'/'+k))).status,404);
+}
+assert.equal((await get('next/x/unknown.js')).status,404);
+assert.equal((await get('next/core/start.js','POST')).status,405);
+const tiny=pack({'next/audio/clip.mp3':Buffer.from('0123456789')},rev);
+const sound=(await load(tiny.source)).default;
+for(const [range,status,bytes] of [['bytes=0-1',206,'01'],['bytes=7-',206,'789'],['bytes=-2',206,'89'],['bytes=11-14',416,'']]){
+  const r=await sound.fetch(new Request('https://next-assets.invalid/next/audio/clip.mp3',{headers:{range}}));
+  assert.equal(r.status,status);
+  assert.equal(await r.text(),bytes);
+}
+const guide=await featureOverlay({method:'GET'},'/guides/kyudo/index.html',new Response('<main></main>'));
+assert.match(await guide.text(),/study-wind/);
+assert.equal(circuit.length,12);
+assert.equal(merit({best:Object.fromEntries(circuit.map(s=>[s.id,{score:s.max}]))}).level,'皆伝');
+assert.equal(training('standard',31),undefined);
+assert.equal(challengeRoute(null),undefined);
+
+// Storage and URL boundary with no identifying account state.
+const data=new Map();
+const app={window:{},document:{
+  currentScript:{dataset:{game:'kyudo'},src:origin+'/dev/refresh/next/core/start.js'},
+  dispatchEvent(){}},CustomEvent:class {},navigator:{},location:new URL(origin+'/kyudo.html?login=private'),
+  localStorage:{getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)},
+  URL,Uint8Array,TextEncoder,TextDecoder,atob,btoa};
+runInNewContext(files['next/core/start.js'],app);
+const api=app.window.AsobiNext;
+const base={mode:'tour-1',score:3,unit:'中',label:'春の会',params:{stage:1},seed:circuit[0].seed};
+const url=api.challengeURL({...base,name:'private'});
+assert(url.startsWith(origin+'/dev/kyudo/#ch=')&&!url.includes('login'));
+app.location=new URL(url);
+assert.equal(challengeRoute(api.challenge()).id,1);
+assert.equal(api.challenge().name,undefined);
+assert.equal(api.challenge('tour-2'),null);
+for(const params of [{x:[]},{type:{event:'send'}},{constructor:3},{secret:'z'.repeat(51)}])
+  assert.equal(api.challengeURL({...base,params}),null);
+await api.finish({...base,id:'same'});
+await api.finish({...base,id:'same'});
+assert.equal(api.book().n,1);
+for(let i=0;i<60;i++)await api.finish({...base,score:i%5});
+assert.equal(api.book().history.length,48);
+assert.equal(api.book().best['tour-1'].score,4);
+const key=[...data.keys()][0];
+data.set(key,'damaged');
+assert.equal(await api.finish(base),null);
+assert.equal(data.get(key),'damaged');
+console.log('PASS',ids.join(','),bundle.files,'static assets and responses, module syntax, playback ranges, tour, save, challenge');

@@ -1,0 +1,81 @@
+// Authentication and noindex remain owned by the existing DEV router.
+// Only GET/HEAD of explicitly packaged files reaches the private binding.
+export async function nextAsset(req,env,u) {
+  const path=u.pathname.slice('/dev/refresh'.length);
+  const headers={'X-Robots-Tag':'noindex, nofollow, noarchive','Cache-Control':'private, no-store'};
+  if(!['GET','HEAD'].includes(req.method)) return new Response(null,{status:405,headers});
+  if(!/^\/next\/[\w.-]+(?:\/[\w.-]+)+$/.test(path)||path.includes('..'))
+    return new Response(null,{status:404,headers});
+  const pass=new Headers();
+  for(const k of ['If-None-Match','Range'])if(req.headers.has(k))pass.set(k,req.headers.get(k));
+  const res=await env.NEXT_ASSETS.fetch('https://next-assets.invalid'+path,{method:req.method,headers:pass});
+  if(res.headers.get('X-Preview-Build')!==revision)return new Response(null,{status:502,headers});
+  return new Response(res.body,{status:res.status,headers:res.headers});
+}
+
+export async function featureOverlay(req,file,res) {
+  if(req.method!=='GET'||file!=='/guides/kyudo/index.html')return new Response(res.body,{headers:res.headers});
+  const h=new Headers(res.headers);
+  for(const k of ['Content-Length','Content-Encoding','ETag'])h.delete(k);
+  h.set('X-Asobiroom-Next',revision);
+  const links='<section><h2>矢道の風を読む</h2><p>同じ横風で四射。矢所がまとまったら、風上に少しだけ狙いを戻します。次に同じ風速で遠的へ移り、飛翔時間と左右のずれを比べましょう。</p><p><a class="button" href="/dev/kyudo/#study-wind">近的で横風を試す</a>　<a class="button" href="/dev/kyudo/#study-far">遠的で比べる</a></p></section>';
+  return new Response((await res.text()).replace('</main>',()=>links+'</main>'),{headers:h});
+}
+
+// Evaluated with already loaded module texts inside the authenticated release
+// tool. Guards cover both versions of each edited game. A changed path stops
+// the whole candidate, leaving the live deployment intact.
+export async function integrate(mods,patch,digest) {
+  const {changes,changes03,meta,revision,gateway}=patch;
+  if(!/^[a-f0-9]{40}$/.test(revision))throw Error('Revision');
+  const parse=s=>JSON.parse(s.slice(15).trim().replace(/;$/,''));
+  const one=(src,a,b)=>{
+    if(src.split(a).length!==2)throw Error('Review DEV anchor '+a.slice(0,40));
+    return src.replace(a,()=>b);
+  };
+  const updated={...mods};
+  for(const [module,edits] of [['refresh-assets.mjs',changes],['sector03-assets.mjs',changes03]]){
+    if(!Object.keys(edits).length)continue;
+    const data=parse(mods[module]);
+    const files=module.startsWith('sector03')?data.files:data;
+    for(const [k,[before,after]] of Object.entries(edits)){
+      if(!/^[\w./-]+$/.test(k)||k.includes('..')||!/\.(?:css|html|js|mjs|json|webp|mp3)$/.test(k))
+        throw Error('Path: '+k);
+      if(!Object.hasOwn(files,k)||await digest(files[k])!==before)throw Error('Changed DEV file: '+k);
+      files[k]=after;
+    }
+    if(module.startsWith('sector03'))data.revision=revision;
+    updated[module]='export default '+JSON.stringify(data)+';\n';
+  }
+  let m=mods['worker.js'];
+  if(!mods['next-gateway.mjs']) {
+    const hook="if(u.hostname===RENEWAL_HOST && p.startsWith('/dev/platform/')){";
+    if(m.indexOf(hook)<m.indexOf('if(!ok)return page')||!m.includes("const revision='7294acf3c17e9a0ed12aea802d80fe39587a583a';"))
+      throw Error('Review auth guard and archery preview');
+    m="import {nextAsset,seasonOverlay,featureOverlay} from './next-gateway.mjs';\n"+m;
+    m=one(m,hook,"if(u.hostname===RENEWAL_HOST && p.startsWith('/dev/refresh/next/'))return nextAsset(req,env,u);\n  "+hook);
+    const base='kyudoOverlay(u.pathname,await res.text(),event)';
+    if(m.split(base).length!==3)throw Error('Kyudo responses');
+    m=m.replaceAll(base,'seasonOverlay(u.pathname,'+base+')');
+    m=one(m,"      return new Response(result.body,{headers:result.headers});\n    }\n  \n    if(p==='/dev/platform/grand-prix/daily')",
+      "      return featureOverlay(req,file,result);\n    }\n  \n    if(p==='/dev/platform/grand-prix/daily')");
+  }
+  if(m.indexOf('return nextAsset(req,env,u)')<=m.indexOf('if(!ok)return page')||m.indexOf('if(!ok)return page')<0)
+    throw Error('DEV guard');
+  updated['next-gateway.mjs']=gateway;
+  const start=m.indexOf('"// Embedded only in the authenticated portal.');
+  const end=m.indexOf('"+\')()</script>\';',start);
+  if(start<0||end<start||!m.slice(start,end).includes('function platformQA()'))throw Error('Review QA');
+  const qa=JSON.parse(m.slice(start,end+1));
+  const builds=/const builds = (\{.*?\});\n/.exec(qa)?.[1];
+  if(!builds)throw Error('Review QA manifest');
+  const info=JSON.parse(builds);
+  for(const [id,entry] of Object.entries(meta)){
+    if(!/^[a-z][a-z\d-]+$/.test(id))throw Error('Game id');
+    info[id]={...info[id],...entry,revision};
+  }
+  const revised=one(qa,builds,JSON.stringify(info).replaceAll('<','\\u003c'));
+  if(revised.includes('</script>'))throw Error('QA markup');
+  updated['worker.js']=m.slice(0,start)+JSON.stringify(revised)+m.slice(end+1);
+  return updated;
+}
