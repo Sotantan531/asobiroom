@@ -2,6 +2,7 @@ import { DurableObject } from 'cloudflare:workers';
 import {rule,roll,month,validScore,validToken,digest} from './rules.mjs';
 import {Room,send,expiry,cleanMessage} from './room.mjs';
 import {verifyExpress} from '../gunman/line.js';
+import {proofValid} from '../new-year-jump/solstice.js';
 import {verifySport} from '../sport/check.mjs';
 import {verifyMonthly} from '../quiz/match.js';
 import {getPair,pair,occupy,sweep} from './pair.mjs';
@@ -55,6 +56,7 @@ export default {
     if(!r?.league || !['view','submit','withdraw'].includes(action) ||
        !validToken(token) || (action==='submit' && (last||!validScore(r,score))))return error(422);
     const now=Date.now(),{key:period,expires}=month(now,last===true);
+    if(r.solstice&&action==='submit'&&!proofValid(entry.proof,score,now))return error(422);
     if(r.sport&&action==='submit'&&!verifySport(game,mode,entry.proof,score))return error(422);
     if(r.express&&action==='submit'&&!verifyExpress(period,entry.proof,score))return error(422);
     if(r.quiz&&action==='submit'&&!verifyMonthly(game,period,entry.proof,score))return error(422);

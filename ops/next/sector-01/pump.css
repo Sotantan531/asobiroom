@@ -102,6 +102,72 @@
 #pump-room :is(.stamps,.pulses) {display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
 #pump-room .console button {padding:6px 0;font-size:14px;flex-wrap:wrap;gap:4px}
 #pump-room .console span {font-size:13px;color:var(--lamp)}
+#pump-room.field-terminal .console {display:none}
+#pump-room .field-relay, #pump-room .field-relay [data-way],#pump-room .terminal-top,#pump-room .terminal-line {
+  display:flex;align-items:center;gap:7px
+}
+#pump-room .field-relay {position:absolute;left:var(--L);right:var(--R);top:calc(var(--T) + 45px);
+  font:600 12px/1.45 var(--sans);pointer-events:none}
+#pump-room .field-relay [data-seat-01] {pointer-events:auto}
+#pump-room .field-relay [data-connected] {color:#b9e5df;text-shadow:0 1px 3px #000}
+#pump-room .field-relay [data-connected].waiting {color:#ffc28b}
+#pump-room .field-relay [data-way] {margin-left:auto;background:#0c222ad9;color:#8feddb;padding:3px 7px;border:1px solid #82ead780}
+#pump-room .field-relay [data-way][hidden] {display:none}
+#pump-room .field-relay [data-way] i {font:600 20px/1.1 var(--sans);display:block}
+#pump-room.field-terminal .notice {top:calc(var(--T) + 94px)}
+#pump-room.monitor-01 {background:#041218;overflow:auto;overscroll-behavior:contain;padding:var(--T) var(--R) var(--B) var(--L);container-type:size;
+  touch-action:pan-y}
+#pump-room .terminal01 {width:min(1100px,100%);display:grid;grid-template-columns:minmax(0,1.4fr) minmax(290px,1fr);
+  align-items:center;margin:auto;gap:clamp(12px,3vw,36px);border:1px solid #4c7073;
+  background:#0b2128;box-shadow:inset 0 0 0 4px #06161b;padding:clamp(12px,2vw,26px)}
+#pump-room .terminal-top, #pump-room .terminal-line {justify-content:space-between;min-width:0}
+#pump-room .terminal-line {color:#d0deda;font:600 clamp(12px,1.7vw,15px)/1.45 var(--sans)}
+#pump-room .terminal-line time {font-family:monospace;color:#eca}
+#pump-room .terminal-top strong {font-size:clamp(15px,2.2vw,26px);letter-spacing:.07em}
+#pump-room .terminal01 canvas {display:block;width:100%;height:auto;border:1px solid #315055}
+#pump-room .chart01 canvas {cursor:crosshair;touch-action:manipulation;width:min(100%,84dvh);margin:5px auto 8px}
+#pump-room .chart01 canvas:focus-visible {outline:2px solid #98f6df}
+#pump-room .terminal01 .fine {line-height:1.5;font-size:clamp(12px,1.7vw,14px)}
+#pump-room .chart01 .fine {margin-top:4px}
+#pump-room .terminal-tools {display:grid;gap:clamp(6px,1vw,13px)}
+#pump-room .terminal-tools [data-readout] {font-weight:700;line-height:1.45;color:#9cf4d7}
+#pump-room .terminal-tools [data-readout].critical {color:#ffa780}
+#pump-room .terminal-tools [data-release] {color:var(--lamp)}
+#pump-room .terminal-tools .terminal-line {margin-top:8px}
+#pump-room .terminal-actions {display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+#pump-room .terminal-actions button {padding:5px 0;letter-spacing:0}
+#pump-room .terminal-actions button[data-stamp]:enabled {background:#194841;border-color:#84cab9;color:#a4f4d5}
+#pump-room.monitor-01>.paper01 {margin:auto}
+@media (max-aspect-ratio: 1/1), (max-width:600px) and (min-height:526px) {
+  #pump-room .terminal01 {width:min(100%,545px);grid-template-columns:1fr;gap:13px}
+  #pump-room .chart01 canvas {width:min(100%,43dvh)}
+  #pump-room .terminal-tools .serial {display:none}
+  #pump-room .terminal-tools {gap:6px}
+}
+@media(max-height:735px) and (orientation:portrait) {
+  #pump-room.monitor-01 {padding-block:4px}
+  #pump-room .terminal01 {padding:7px;gap:6px}
+  #pump-room .chart01 canvas {width:clamp(192px,calc(113cqh - 383px),100%);margin:0 auto 3px}
+  #pump-room .terminal-tools canvas {max-height:34px}
+  #pump-room .terminal-tools {gap:4px}
+  #pump-room .terminal-tools .terminal-line {margin-top:2px}
+  #pump-room .terminal01 .fine {font-size:11px;line-height:1.35}
+  #pump-room .terminal-tools button {min-height:39px;padding-block:4px;font-size:13px}
+  #pump-room .terminal-tools [data-readout] {font-size:13px}
+}
+@media(max-height:530px) and (orientation:landscape) {
+  #pump-room.monitor-01 {padding-block:3px}
+  #pump-room .terminal01 {padding:6px 8px;gap:9px;grid-template-columns:minmax(0,1fr) minmax(245px,1fr)}
+  #pump-room .terminal-tools .serial {display:none}
+  #pump-room .chart01 canvas {width:clamp(174px,calc(110cqh - 106px),100%);margin:0 auto 3px}
+  #pump-room .terminal-tools {gap:4px}
+  #pump-room .terminal-tools canvas {max-height:clamp(24px,calc(100cqh - 238px),55px)}
+  #pump-room .terminal-tools .terminal-line {margin-top:4px}
+  #pump-room .terminal-tools button {min-height:40px;padding-block:3px;font-size:13px}
+  #pump-room .terminal-tools [data-readout] {font-size:13px}
+  #pump-room .terminal01 .fine {font-size:11px;line-height:1.35}
+  #pump-room.field-terminal .notice {top:calc(var(--T) + 85px)}
+}
 @media(hover:hover) {
   #pump-room button:not(:disabled):hover {filter:brightness(1.19);border-color:#e8ce87}
 }

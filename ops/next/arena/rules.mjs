@@ -2,6 +2,11 @@
 // scores, not cheaters. The regular XP and per-game score APIs stay separate.
 const individual = (max,players=4,opts={})=>({max,players,min:0,league:true,...opts});
 const rules = new Map([
+  ['new-year-jump/midnights',individual(3000,0,{solstice:true})],
+  ['new-year-jump/bell',individual(1000,4,{league:false,concert:true})],
+  ['gravity-crash/tower-test',individual(3000,0)],
+  ['gravity-crash/tower-duel',individual(1000,4,{league:false,relay:true})],
+  ['gravity-crash/tower-crew',individual(3000,4,{league:false,relay:true,cooperative:true})],
   ...['normal','hard'].map(m=>['homerun-impact/'+m,individual(19260,0,{sport:true})]),
   ['bowling/standard',individual(300,0,{sport:true})],
   ['gunman/quickdraw',individual(2,2,{gun:true,relay:true,league:false,random:true})],

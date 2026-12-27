@@ -5,6 +5,9 @@ import { apply } from './apply.mjs';
 import { newShift } from './shift.js';
 import { arc,cell,createPlant,fits,gap,heading,line,nodes,pitch,route,start } from './corridor.js';
 import { inspector } from './inspector.js';
+import { sweep,scan,order,checkpoint,resume,keep,recover,validPoint,finalMessage,verdict,decode,tile } from './pump-radio.js';
+import { rule,validMove } from '../arena/rules.mjs';
+import { cadence,output,profiles,validQuality } from './pump-video.js';
 
 if(process.argv[2]){
   const files=JSON.parse(readFileSync(process.argv[2],'utf8'));
@@ -26,6 +29,30 @@ for(const p of nodes){
   assert.ok(gap(path.at(-1),p)<.01);
 }
 const layouts=new Set();
+for(const [mode,spec] of Object.entries(profiles)){
+  assert.ok(validQuality(mode));
+  const timing=cadence(mode);
+  for(const hz of [30,50,60,90,120,144,240]){
+    timing.reset();
+    let count=0;
+    for(let frame=0;frame<10*hz;frame++)if(timing.ready(frame*1000/hz))count++;
+    assert.ok(Math.abs(count-10*Math.min(hz,spec.fps))<=1,mode+' '+hz+' '+count);
+  }
+  const buffer=output(mode);
+  for(const [w,h,dpr] of [[320,518,1],[390,794,3],[1366,716,2],[1920,1024,2],[3840,2100,1]]){
+    const top=buffer.size(w,h,dpr);
+    assert.ok(top<=spec.dpr&&top<=dpr&&w*h*top*top<=spec.pixels+.001);
+    let min=top,t=2;
+    for(let i=0;i<120;i++)min=buffer.update(t+=220);
+    if(mode==='auto'&&top>.84)assert.ok(min<top&&min>=.52);
+    else if(mode!=='auto')assert.equal(min,top);
+    for(let i=0;i<1900;i++)buffer.update(t+=12);
+    assert.equal(buffer.update(t+16),top);
+  }
+}
+assert.equal(validQuality('__proto__'),false);
+assert.equal(validQuality('constructor'),false);
+console.log('PASS five presets, seven display rates, pixel limits and automatic recovery');
 for(let i=1;i<=300;i++) {
   const {g}=newShift({seed:i*5743});
   const slots=g.objects.filter(o=>o.kind==='fuse');
@@ -148,4 +175,73 @@ console.log('PASS real door gap, pursuit, last sighting, search, hearing, decoy,
   assert.equal(r.fastest('pump.time'),61.21);
   assert.equal(r.setTime('pump.time',NaN),false);
   console.log('PASS legacy + malformed records preserved, no invented historical date, best times idempotent');
+}
+
+{
+  const store=new Map();
+  Object.defineProperty(globalThis,'sessionStorage',{configurable:true,value:{
+    getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)
+  }});
+  const bounds=rule('sector-01','monitor');
+  assert.ok(bounds.volatile&&bounds.cooperative);
+  for(const p of nodes)assert.deepEqual(decode(tile(p)),{x:p.x,z:p.z});
+  let count=0;
+  for(const mode of ['field','red','time'])for(let seed=411;seed<911;seed++){
+    const sim=newShift({mode,seed,pair:true,linked:true,wax:true}),g=sim.g;
+    const target=nodes[seed%nodes.length];
+    sim.act('light');
+    const m=sweep(g,42,true,{until:12,id:tile(target)});
+    assert.ok(validMove(bounds,m));
+    const first=scan(m,seed);
+    assert.equal(tile(first.target),tile(target));
+    assert.equal(first.garden.mode,mode);
+    assert.equal(first.garden.objects.at(-1).code,g.objects.at(-1).code);
+    assert.equal(sim.operator('door',2),true);
+    assert.equal(sim.operator('door',2),false);
+    assert.equal(sim.operator('door',3),false);
+    const fuse=g.objects.at(-1);
+    wait(sim,12);
+    Object.assign(g.player,decode(tile(fuse)),{yaw:heading(decode(tile(fuse)),fuse)});
+    sim.act('use');
+    const sample=sweep(g,42,true,null),second=scan(sample,seed,first);
+    assert.ok(validMove(bounds,sample));
+    assert.equal(second.a,2);assert.equal(second.s,1);assert.equal(second.fuse.code,fuse.code);
+    assert.equal(scan(m,seed,second),undefined);
+    for(const bad of [{t:-1},{p:3.14},{y:700},{g:0},{d:4},{s:0},{b:13},{r:192},{u:4},{a:3},{h:-1}]){
+      assert.equal(scan({...sample,...bad},seed),undefined);
+    }
+    const payload={n:2,e:42,k:0,i:second.fuse.code,s:1,t:second.t};
+    assert.ok(validMove(bounds,payload));
+    for(const bad of [{e:1},{t:g.tick+1},{s:2},{k:3},{i:-1},{i:4},{n:4}]){
+      assert.equal(order({...payload,...bad},g,42),undefined);
+    }
+    assert.equal(sim.operator(...order(payload,g,42)),true);
+    assert.equal(order(payload,g,42),undefined);
+    assert.equal(g.pending,null);assert.equal(fuse.done,true);
+    const saved=checkpoint(seed,g);
+    assert.ok(keep(saved));assert.deepEqual(resume(seed),saved);
+    assert.equal(resume(seed+1),undefined);
+    const rerun=newShift({mode,seed,pair:true,linked:true}).g;
+    assert.equal(recover(rerun,saved),true);
+    assert.equal(rerun.objects.at(-1).done,true);
+    assert.equal(rerun.resumed,true);
+    assert.equal(rerun.wax,true);
+    assert.equal(rerun.tick,g.tick);
+    assert.equal(rerun.light,g.light);
+    for(const broken of [{v:2},{mode:'tour'},{seed:0},{c:0},{d:47},{light:'false'},{done:{}}]){
+      assert.equal(validPoint({...saved,...broken}),false);
+      assert.equal(keep({...saved,...broken}),false);
+    }
+    g.outcome='caught';
+    const end=finalMessage(g);
+    assert.equal(verdict(end).score,0);
+    assert.equal(verdict({...end,score:1}),undefined);
+    assert.equal(verdict({...end,score:1,w:1}),undefined);
+    assert.ok(keep(checkpoint(seed,g)));
+    count++;
+  }
+  const entry=[...store.keys()][0],point=resume(910);
+  store.set(entry,'damaged');
+  assert.equal(keep(point),false);assert.equal(store.get(entry),'damaged');
+  console.log('PASS',count,'two-terminal sensor sweeps, fuses, remote doors, command expiry, checkpoint validation');
 }

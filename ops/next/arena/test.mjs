@@ -1,5 +1,6 @@
 import CrystalGame from '../../../crystal-pop/engine.js';
 import {expedition,stage} from '../crystal-pop/expedition.js';
+import {contestMonth} from '../new-year-jump/solstice.js';
 import {cadence} from '../gunman/duel.js';
 import {createLocal} from './local.mjs';
 import {rule,standings,validScore,month} from './rules.mjs';
@@ -81,6 +82,29 @@ try{
       assert((await get(a,score,'submit',hr)).improved);
     }
     console.log('legacy ranked bowling and 2 fixed batting rules reject wrong scores and deck PASS');
+  }
+  {
+    const game='new-year-jump',mode='midnights',proof={month:contestMonth(Date.now()),taps:[-200,-300,-400]};
+    const result={game,mode,proof};
+    assert.equal((await post(a,2450,'submit',result)).status,422);
+    assert.equal((await post(a,2400,'submit',{game,mode})).status,422);
+    assert.equal((await post(a,2400,'submit',{game,mode,proof:{...proof,month:proof.month-1}})).status,422);
+    assert((await get(a,2400,'submit',result)).improved);
+    const first=await member(a,'new','',{game,mode:'bell'});
+    const {code}=await first.read(m=>m.type==='state');
+    const peer=await member(b,code,'',{game,mode:'bell'});
+    await peer.read(m=>m.type==='state');
+    first.send('sync',{probe:1});
+    assert((await first.read(m=>m.type==='synced')).at<=Date.now()+1000);
+    for(const p of [first,peer])p.send('ready',{ready:true});
+    await first.read(m=>m.type==='state'&&m.players.every(p=>p.ready));
+    first.send('start');
+    const match=await first.read(m=>m.status==='play'),remote=await peer.read(m=>m.status==='play');
+    assert(match.target>Date.now()+9000&&match.target===remote.target&&!match.leaps);
+    first.send('post',{turn:match.turn,score:1000,proof:{tap:-300}});
+    assert((await first.read(m=>m.type==='error')).text);
+    first.send('close');
+    console.log('New Year Jump proof validation, shared target, time probe and early posting PASS');
   }
   const x=await member(a,'new','0527');
   const start=await x.read(m=>m.type==='state');

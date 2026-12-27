@@ -8,12 +8,12 @@ export const outcomes = {
   broadcast:['告発','記録は屋敷へ届いた。庭師の蝋管には、水を止める方法が残っている。'],
   still:['静水','送水停止。庭から消えた職員の手掛かりは零号室へ続いている。'],
 };
-export function newShift({mode='field',pair=false,wax=false,seed=0},receive=()=>{}) {
+export function newShift({mode='field',pair=false,wax=false,seed=0,linked=false},receive=()=>{}) {
   const state = mode==='time' ? 10711 : (seed || Math.floor(Math.random()*2**32));
   let n=state;
   const random=()=>((n=Math.imul(1664525,n)+1013904223>>>0)/2**32);
   const g = {
-    ...createPlant(random),mode,pair,seed:state,wax,
+    ...createPlant(random),mode,pair,seed:state,wax,linked,serial:0,doorAt:0,
     player:{...start,yaw:0,pitch:-.04},tick:0,time:0,light:true,hidden:null,armed:false,
     stamina:1,runLock:0,coins:mode==='red'?2:3,walk:0,chases:0,wrong:0,log:false,tape:false,
     sent:false,drained:false,pending:null,outcome:null,pulse:null,flash:null,availableAt:0,
@@ -41,7 +41,7 @@ export function newShift({mode='field',pair=false,wax=false,seed=0},receive=()=>
       case 'door':return '防水扉を開ける';
       case 'log':return '保守日誌を読む';
       case 'tape':return '磁気テープを拾う';
-      case 'fuse':return g.pending===o ? '２Ｐに「'+sigils[o.code]+'」を伝える' : 'ヒューズ '+o.tag+(pair?' を照合':' を回収');
+      case 'fuse':return g.pending===o ? (g.linked?'送信中「'+sigils[o.code]+'」':'２Ｐに「'+sigils[o.code]+'」を伝える') : 'ヒューズ '+o.tag+(pair?' を照合':' を回収');
       case 'panel':return !g.armed ? '排水ポンプを始動' : !g.sent ? '記録を送信' : '操作済み';
       case 'valve':return '元栓を閉める';
       case 'exit':return g.armed?'西口から脱出':'西口の鍵を確認';
@@ -96,7 +96,10 @@ export function newShift({mode='field',pair=false,wax=false,seed=0},receive=()=>
       }
       case 'fuse':
         if(!pair) collect(o);
-        else { g.pending=o;emit('tip','２Ｐの監視盤で同じ印を選んでください'); }
+        else if(!g.linked||g.pending!==o) {
+          g.pending=o;g.serial++;
+          emit('tip',g.linked?'監視盤へ送信。照合中はここで待とう':'２Ｐの監視盤で同じ印を選んでください');
+        }
         break;
       case 'log':
       case 'tape':
@@ -160,6 +163,15 @@ export function newShift({mode='field',pair=false,wax=false,seed=0},receive=()=>
       emit('alarm',q);
       const heard=guard.hear(q,75,true);
       emit('tip',q.name+'のベルを鳴らした'+(heard?'':'。追跡中は反応しにくい'));
+      return true;
+    }
+    if(g.linked && action==='door' && g.time>=g.doorAt){
+      const door=g.doors[index];
+      if(!door||gap(g.player,door)>8||door.until>g.time)return false;
+      g.doorAt=g.time+8;
+      door.until=g.time+4.5;
+      confirm('door',door,8);
+      emit('tip','２Ｐが防水扉を開いた。通るなら今だ');
       return true;
     }
     return false;

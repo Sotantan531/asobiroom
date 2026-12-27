@@ -29,6 +29,8 @@ patch('sector-01/game.js','  game = simulation.g;',"""
 """)
 patch('next/sector-01/pump.js','    input=bindInput',"""
     window.__shift=sim;
+    window.__readRadio=()=>field?.refresh(true);
+    window.__drawAt=t=>view.draw(g,t);
     window.__step=(steps,draw=false)=>{
       for(let i=0;i<steps && active;i++)sim.step(input.read());
       refresh(); if(draw)view.draw(g,g.time*1000);
@@ -210,9 +212,10 @@ def exercise(browser,w,h,phone):
     finally:
         ctx.close()
 
-with sync_playwright() as pw:
-    browser=launch(pw)
-    try:
-        if os.getenv('SECTOR_DEVICE')!='phone':exercise(browser,1366,768,False)
-        if os.getenv('SECTOR_DEVICE')!='pc':exercise(browser,390,844,True)
-    finally: browser.close()
+if __name__=='__main__':
+    with sync_playwright() as pw:
+        browser=launch(pw)
+        try:
+            if os.getenv('SECTOR_DEVICE')!='phone':exercise(browser,1366,768,False)
+            if os.getenv('SECTOR_DEVICE')!='pc':exercise(browser,390,844,True)
+        finally: browser.close()

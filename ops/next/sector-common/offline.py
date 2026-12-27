@@ -10,6 +10,7 @@ import gzip
 import json
 import mimetypes
 import os
+import re
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -44,15 +45,19 @@ def launch(pw):
         args=['--enable-unsafe-swiftshader','--disable-background-networking'])
 
 
-def context(browser,files,assets,width,height,touch=False):
+def context(browser,files,assets,width,height,touch=False,*,loopback=None):
+    if loopback is not None and not re.fullmatch(r'http://127\.0\.0\.1:\d+',loopback):
+        raise ValueError('The optional room harness is local only')
     ctx=browser.new_context(viewport={'width':width,'height':height},locale='ja-JP',
                             has_touch=touch,is_mobile=touch,reduced_motion='reduce',service_workers='block')
     errors=[]
     def route(r):
         url=urlsplit(r.request.url)
-        if url.hostname!='localhost' or r.request.method!='GET':
+        if not r.request.url.startswith((loopback or ORIGIN)+'/') or r.request.method!='GET':
             errors.append((r.request.method,url.hostname,url.path))
             return r.abort()
+        if loopback and url.path=='/dev/refresh/sector-01/':
+            return r.continue_()
         if url.path.startswith(('/dev/refresh/','/dev/sector-03/')):
             prefix='/dev/' if url.path.startswith('/dev/sector-03/') else '/dev/refresh/'
             file=url.path[len(prefix):]
@@ -74,7 +79,9 @@ def context(browser,files,assets,width,height,touch=False):
         errors.append(('missing',url.path))
         return r.abort()
     ctx.route('**/*',route)
-    ctx.route_web_socket('**/*',lambda ws:ws.close())
+    forbidden='**/*' if not loopback else re.compile(
+        '^(?!'+re.escape(loopback.replace('http:','ws:')+'/dev/platform/next/rooms/')+'(?:new|[0-9]{6})$)')
+    ctx.route_web_socket(forbidden,lambda ws:ws.close())
     page=ctx.new_page()
     page.on('pageerror',lambda e:errors.append(str(e)))
     def console(msg):

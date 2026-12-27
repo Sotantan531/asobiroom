@@ -17,6 +17,7 @@ export async function featureOverlay(req,file,res) {
   const id=/^\/guides\/([a-z0-9-]+)\/(?:index\.html)?$/.exec(file)?.[1];
   // Text and targets are static, independent of query strings or accounts.
   const drills={
+    'new-year-jump':['頂点を重ねる','空中にいるのは0.600秒。0時の0.300秒前に踏み切ると、頂点で新年を迎えられます。目盛りが見える稽古で感覚をつかみ、次は時計を1秒前に消してみましょう。',['apex','0.300秒前に跳ぶ']],
     gunman:['合図を最後まで見る','カラスが横切っても、WAIT! が出ても指は動かしません。FIRE! と鐘の音を確かめてから、指定の印と同じ窓を撃ってみましょう。記録に残らない練習です。',
       ['feint','フェイントを見分ける'],['switch','動く的を追う']],
     'zero-dive':['単位を変えて桁を読む','1週間は何分か、光が1秒で進む距離は何kmかを考えます。同じ距離をmで答えるとき、0の数がどう変わるか試しましょう。復習では、この端末で間違えた問題を出します。',

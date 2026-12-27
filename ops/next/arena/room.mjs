@@ -3,11 +3,12 @@ import {checkQuiz} from '../quiz/match.js';
 import {checkCrystal} from './crystal.mjs';
 import {roll,rule,standings,validMove,validScore} from './rules.mjs';
 
+import {measure,schedule,quantize} from '../new-year-jump/solstice.js';
 export const expiry=30*60_000;
 export const send=(ws,message)=>{try{ws.send(JSON.stringify(message));}catch{}};
 const ensure=(ok,error='この操作はできません。')=>{if(!ok)throw Error(error);};
 const seed=()=>1+(roll()%2147483646);
-const clear=p=>Object.assign(p,{ready:false,seq:0,score:null,out:false});
+const clear=p=>Object.assign(p,{ready:false,seq:0,score:null,out:false,tap:null});
 const connected=(ws)=>ws.readyState===1;
 const copyPlayer=({index,score,ready,out})=>({index,score,ready,out});
 export function cleanMessage(err){
@@ -40,6 +41,8 @@ export class Room {
     const {game,mode,code,players,limit,host,status,turn,seed,ranks}=this.state;
     const you=players.find(p=>p.index===index);
     return {type:'state',game,mode,code,index,limit,host,status,turn,seed,ranks,seq:you?.seq||0,
+      ...(rule(game,mode)?.concert?{at:Date.now(),target:this.state.target,
+        ...(status==='results'?{leaps:players.map(p=>p.tap)}:{})}:{}),
       backlog:status==='play'&&rule(game,mode)?.gun?streamFor(this.state.log,index).length:0,
       resumed:you?.resumedTurn===turn&&status==='play',
       players:players.map(p=>({...copyPlayer(p),online:this.has(p.index)}))};
@@ -97,6 +100,11 @@ export class Room {
     const current=this.state;
     ensure(current,'部屋が見つかりません。');
     const r=rule(current.game,current.mode);
+    if(msg.type==='sync'&&r.concert){
+      ensure(Number.isInteger(msg.probe)&&msg.probe>=1&&msg.probe<=3);
+      send(ws,{type:'synced',at:now,probe:msg.probe});
+      return;
+    }
     const next=structuredClone(current);
     const player=next.players.find(p=>p.index===sender);
     ensure(player);
@@ -121,6 +129,9 @@ export class Room {
         ensure(next.players.every((p,i)=>p.index===i),'空席を埋めてから開始してください。');
         next.status='play';
         next.seed=r.fixed??seed();
+        // Use a single deadline for all seats. Never derive a score
+        // from arrival order or send an opponent's timing during play.
+        if(r.concert)next.target=now+5000+schedule(next.seed).length;
         next.turn++;
         next.log=[];
         this.signals.clear();
@@ -157,6 +168,13 @@ export class Room {
           return;
         }
         ensure(live && player.score===null && validScore(r,msg.score),'この記録は登録できません。');
+        if(r.concert){
+          const tap=msg.proof?.tap;
+          ensure(next.target&&now>=next.target-400&&
+            (tap===null||Number.isFinite(tap)&&tap===quantize(tap)&&tap>=-schedule(next.seed).length&&tap<=1300)&&
+            measure(tap).value===msg.score,'ジャンプと結果を確認してください。');
+          player.tap=tap;
+        }
         if(r.gun)ensure(checkDuel(next,sender,msg,now),'勝敗と得点が一致しません。');
         if(r.quiz)ensure(checkQuiz(next,sender,msg),'回答と得点が一致しません。');
         if(r.crystal)ensure(await checkCrystal(next,sender,msg)&&this.state===current,'盤面と記録が一致しません。');

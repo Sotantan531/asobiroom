@@ -1,0 +1,5 @@
+.book-links:has(#seasonOpen){grid-template-columns:1.13fr 1fr 1fr;gap:6px}
+.book-links:has(#seasonOpen) button{padding-inline:3px;font-size:clamp(12px,3vw,15px);line-height:1.35}
+#seasonOpen{background:#8e2936;border-color:#ffaf86}
+#seasonOpen small{color:#fff0b7}
+[data-phase=festival] #stage{display:none}

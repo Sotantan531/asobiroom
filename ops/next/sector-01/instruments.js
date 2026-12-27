@@ -1,4 +1,5 @@
 import {gap,label,pitch,plan,sigils} from './corridor.js';
+import {touchGuard,fastTouch} from '../sector-common/gesture.js';
 const pi=Math.PI;
 const routes={
   eye:'M2 12Q12-3 22 12Q12 27 2 12Zm13 0a3 3 0 1 0-6 0a3 3 0 1 0 6 0Z',
@@ -40,13 +41,13 @@ export function controls(pair) {
   </div>`+pad;
 }
 
-export function chart(canvas,g,operator=false) {
+export function chart(canvas,g,operator=false,scale=1) {
   const c=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
   const unit=Math.min((w-5)/13,(h-6)/11);
   const x0=(w-unit*12)/2,z0=(h-unit*10)/2;
   const X=v=>x0+v/pitch*unit,Y=v=>z0+v/pitch*unit;
   c.fillStyle='#07151a';c.fillRect(0,0,w,h);
-  c.textAlign='center';c.textBaseline='middle';c.font='600 17px monospace';
+  c.textAlign='center';c.textBaseline='middle';c.font='600 '+Math.round(17*scale)+'px monospace';
   for(let r=0;r<plan.length;r++) for(let i=0;i<plan[0].length;i++) {
     if((!r && i && i<12)||(!i&&r&&r<10)) {
       c.fillStyle='#93aeb5';c.fillText(i?String.fromCharCode(i+64):String(r),x0+i*unit,z0+r*unit);
@@ -62,7 +63,7 @@ export function chart(canvas,g,operator=false) {
     if(o.done) continue;
     const a=X(o.x),b=Y(o.z);
     c.fillStyle=o.kind==='locker'?'#9cb1b7':o.kind==='exit'?'#70f5bb':o.kind==='fuse'?'#ffc55a':'#f1e4be';
-    c.font='700 '+(o.kind==='locker'?15:20)+'px system-ui';
+    c.font='700 '+Math.round((o.kind==='locker'?15:20)*scale)+'px system-ui';
     c.fillText(({locker:'隠',exit:'出',fuse:o.tag,log:'誌',tape:'録',valve:'弁',panel:'盤'})[o.kind],a,b);
   }
   const p=g.player;
@@ -80,25 +81,12 @@ export function chart(canvas,g,operator=false) {
     }
   }
 }
-// A browser can suppress synthetic clicks while another finger is steering.
-// Fire on a touch press and keep keyboard/assistive click activation distinct.
-function press(button,action,signal) {
-  let timestamp=-Infinity;
-  button.addEventListener('pointerdown',event=>{
-    if(button.disabled || event.button!==0 || event.pointerType!=='touch')return;
-    timestamp=event.timeStamp;
-    event.preventDefault();
-    action();
-  },{signal});
-  button.addEventListener('click',event=>{
-    if(!button.disabled && (!event.detail || event.timeStamp-timestamp>650)) action();
-  },{signal});
-}
 export function relayControls(el,sim,signal) {
   const g=sim.g;
   if(!g.pair) return ()=>{};
-  for(const b of el.querySelectorAll('[data-stamp]')) press(b,()=>sim.operator('stamp',Number(b.dataset.stamp)),signal);
-  for(const b of el.querySelectorAll('[data-pulse]')) press(b,()=>sim.operator('pulse',Number(b.dataset.pulse)),signal);
+  for(const key of ['stamp','pulse'])for(const b of el.querySelectorAll('[data-'+key+']')){
+    b.addEventListener('click',()=>{if(!g.linked)sim.operator(key,Number(b.dataset[key]));},{signal});
+  }
   let at=0,last=null,remaining=-1;
   return ()=>{
     if(g.time>=at) {
@@ -120,9 +108,12 @@ export function relayControls(el,sim,signal) {
 }
 
 export function bindInput(el,sim,settings,stop,signal) {
+  const protect=touchGuard(signal);
+  for(const b of el.querySelectorAll('[data-pulse],[data-stamp]'))fastTouch(b,signal,protect);
   const keys=new Set(),move=el.querySelector('.pad'),nub=move.querySelector('i'),view=el.querySelector('.hall');
   let thumb,swipe,runId,dx=0,dy=0;
-  const live=()=>!signal.aborted && !sim.g.outcome && !el.querySelector('.overlay') && !window.AsobiRoom?.clock?.paused;
+  const live=()=>!signal.aborted && !sim.g.outcome && !el.querySelector('.overlay') && !window.AsobiRoom?.clock?.paused &&
+    !(sim.g.linked&&document.querySelector('[data-next-modal]'));
   const reset=()=>{keys.clear();thumb=swipe=runId=null;dx=dy=0;nub.style.transform='';};
   const on=(target,type,fn)=>target.addEventListener(type,fn,{signal});
   const cmd=(key)=>{
@@ -136,7 +127,7 @@ export function bindInput(el,sim,settings,stop,signal) {
     if(!live() || e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return;
     if(motion.has(e.code)) { e.preventDefault();keys.add(e.code); }
     else if(mapped[e.code]) { e.preventDefault();if(!e.repeat)cmd(mapped[e.code]); }
-    else if(sim.g.pair && /^Digit[1-8]$/.test(e.code)) {
+    else if(sim.g.pair && !sim.g.linked && /^Digit[1-8]$/.test(e.code)) {
       e.preventDefault();
       const n=Number(e.code.at(-1))-1;
       if(!e.repeat) sim.operator(n<4?'stamp':'pulse',n%4);
@@ -172,7 +163,10 @@ export function bindInput(el,sim,settings,stop,signal) {
         if(!live()||e.button!==0) return;
         b.setPointerCapture(e.pointerId);runId=e.pointerId;
       });
-    } else press(b,()=>cmd(action),signal);
+    } else {
+      fastTouch(b,signal,protect);
+      on(b,'click',()=>cmd(action));
+    }
   }
   on(el,'contextmenu',e=>e.preventDefault());
   on(el,'pointermove',drag);

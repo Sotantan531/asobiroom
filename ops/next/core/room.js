@@ -179,8 +179,24 @@ export function open(options,api) {
     const actions=el('div',null,body,'row');
     button(actions,'退出・終了',confirmExit);
   }
+  // Measure up to three WebSocket round trips only on entry. Keep the
+  // shortest trip to reduce bias from queueing. No recurring polling.
+  let skew=0,trip=Infinity,probe=0,sent;
+  function sync(){
+    sent=performance.now();
+    if(probe<3)send('sync',{probe:++probe});
+  }
   function receive(data){
     const msg=JSON.parse(data);
+    if(msg.type==='synced'&&options.concert&&msg.probe===probe){
+      const now=performance.now(),delay=now-sent;
+      if(delay<trip){
+        skew=msg.at-(sent+now)/2;trip=delay;
+        options.onSync?.({skew,trip});
+      }
+      if(probe<3)sync();
+      return;
+    }
     if(msg.type==='error') {
       if(!page.dlg.open)show();
       page.log.textContent=msg.text;
@@ -209,6 +225,10 @@ export function open(options,api) {
     }
     if(msg.type!=='state'||msg.mode!==mode||msg.game!==game)return;
     const reconnect=!connected;
+    if(options.concert&&reconnect){
+      trip=Infinity;probe=0;skew=msg.at-performance.now();
+      sync();
+    }
     state=msg;
     connected=true;attempt=0;
     route=msg.code;
@@ -221,7 +241,7 @@ export function open(options,api) {
       if(live!==msg.turn){
         live=msg.turn;seq=msg.seq;pending=null;seen=new Map();pendingMoves=[];
         page.dlg.close();
-        options.onStart?.({index:msg.index,count:msg.players.length,seed:msg.seed,turn:live,backlog:msg.backlog||0,resumed:!!msg.resumed||msg.seq>0||me?.score!=null});
+        options.onStart?.({...(options.concert?{target:msg.target,skew,trip,score:me?.score}:{}),index:msg.index,count:msg.players.length,seed:msg.seed,turn:live,backlog:msg.backlog||0,resumed:!!msg.resumed||msg.seq>0||me?.score!=null});
       }else if(reconnect){
         if(pending)send('post',pending);
         for(const move of pendingMoves)if(move.seq>msg.seq)send('move',move);

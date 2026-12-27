@@ -5,7 +5,8 @@ export function apply(files) {
   const patch = (name, from, to) => kit.replace('sector-01/' + name, from, to);
   const link = '/dev/refresh/next/sector-01/';
   const extras = link + 'garden-extras.js';
-  kit.common('spatial.js');
+  kit.common('spatial.js','gesture.js');
+  kit.asset('pump-wire.js','pump-radio.js','pump-terminal.js','pump-video.js');
   kit.asset('garden.css','garden-extras.js','pump.js','pump.css','plant.js','plant-art.js','shift.js','instruments.js','facility.js','foundry.js','inspector.js','corridor.js','watchman.js');
   patch('index.html','</head>',`<link rel="stylesheet" href="${link}garden.css">
 </head>`);
@@ -66,10 +67,12 @@ export function coverFrame(aspect) {`);
   patch('game.js',"const activityId = 'sector-09';",`const activityId = 'sector-09';
 import { captions } from '${extras}';
 import { openArchive } from '/dev/refresh/next/sector-common/archive.js';
-import { clearCase } from '/dev/refresh/next/sector-common/records.js';
+import { clearCase, has as hasRecord } from '/dev/refresh/next/sector-common/records.js';
 import { best as gardenTime } from './settings.js?v=20261223garden';
 const stoneCaptions = captions($('#stone-caption'));
-if (['easy','normal','hard'].some(level => gardenTime(level) !== null)) clearCase('01', true);
+if (['easy','normal','hard'].some(level => gardenTime(level) !== null) ||
+    ['01.lone','01.broadcast','01.still'].some(hasRecord)) clearCase('01', true);
+if (window.AsobiNext?.roomInvite?.('monitor')) $('#to-plant').innerHTML='<small>01-B</small>協力室の招待';
 $('#sector-archive').onclick = () => openArchive('01');
 $('#after-plant').onclick = () => { modal.close(); home(); openPlant(); };
 $('#to-plant').onclick = openPlant;

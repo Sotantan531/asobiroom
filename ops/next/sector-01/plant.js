@@ -3,6 +3,7 @@ import {gap,cell,arc,heading,pitch} from './corridor.js';
 import {surfaces} from './plant-art.js';
 import {facility} from './facility.js';
 import {watchman} from './watchman.js';
+import {profiles,output} from './pump-video.js';
 
 const pi=Math.PI;
 const axisY=new T.Vector3(0,1,0);
@@ -70,17 +71,17 @@ function reflection(renderer,scene,material,point,normal,index) {
   };
 }
 export function createScene(canvas,g,settings,lost) {
-  const context=canvas.getContext('webgl2',{alpha:false,antialias:settings.quality==='high',powerPreference:'high-performance'});
+  const low=settings.quality==='eco';
+  const high=settings.quality==='high'||settings.quality==='ultra';
+  const profile=profiles[settings.quality],budget=output(settings.quality);
+  const context=canvas.getContext('webgl2',{alpha:false,antialias:high,powerPreference:low?'low-power':'high-performance'});
   if(!context) throw Error('webgl2');
-  const renderer=new T.WebGLRenderer({canvas,context,alpha:false,antialias:settings.quality==='high'});
+  const renderer=new T.WebGLRenderer({canvas,context,alpha:false,antialias:high});
   const sky=0x101e22;
   renderer.setClearColor(sky);
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(72,1,.052,35);
   scene.fog=new T.FogExp2(sky,.068);
   const m=surfaces(T);
-  const low=settings.quality==='eco';
-  const high=settings.quality==='high';
-  const automatic=!high && !low;
   const reduced=settings.reduced;
   const hemi=new T.HemisphereLight(0xa9c3d6,0x688b84,.94);
   scene.add(hemi);
@@ -89,7 +90,7 @@ export function createScene(canvas,g,settings,lost) {
   renderer.shadowMap.enabled=!low;
   renderer.shadowMap.autoUpdate=false;
   renderer.shadowMap.type=T.PCFShadowMap;
-  spot.shadow.mapSize.set(high?1024:512,high?1024:512);
+  if(!low)spot.shadow.mapSize.set(profile.shadow,profile.shadow);
   spot.shadow.bias=-.0004;spot.shadow.normalBias=.018;spot.shadow.radius=2.1;
   spot.shadow.camera.near=.18;spot.shadow.camera.far=20;
   scene.add(spot,spot.target);
@@ -116,11 +117,10 @@ export function createScene(canvas,g,settings,lost) {
   const dust=new T.Points(motes,new T.PointsMaterial({size:.012,color:0xc3d1c8,transparent:true,opacity:.3,depthWrite:false}));
   scene.add(dust);
   const origin=new T.Vector3(),forward=new T.Vector3(),hand=new T.Vector3();
-  let prev=-1,width=1,height=1,ratio=1,spent=0,count=0,disposed=false;
+  let width=1,height=1,ratio=1,disposed=false;
   function size() {
     width=Math.max(1,canvas.clientWidth);height=Math.max(1,canvas.clientHeight);
-    const target=high?2150000:low?415000:985000;
-    ratio=Math.min(window.devicePixelRatio||1,high?2:low?1:1.54,Math.sqrt(target/(width*height)));
+    ratio=budget.size(width,height,window.devicePixelRatio);
     renderer.setSize(Math.round(width*ratio),Math.round(height*ratio),false);
     camera.aspect=width/height;
     camera.fov=clamp(72+Math.max(0,1-camera.aspect)*34,68,92);
@@ -128,6 +128,13 @@ export function createScene(canvas,g,settings,lost) {
   }
   function draw(g,now) {
     if(disposed || context.isContextLost()) return;
+    // Changing canvas dimensions clears its drawing buffer. Do so before
+    // the reflective passes and the final draw, never after presentation.
+    const next=budget.update(now);
+    if(next!==ratio){
+      ratio=next;
+      renderer.setSize(Math.round(width*ratio),Math.round(height*ratio),false);
+    }
     const t=g.time,p=g.player;
     const motion=reduced?0:settings.bob*(g.hidden?.1:g.moving?1:.11);
     const phase=g.walk*pi/.79;
@@ -162,23 +169,6 @@ export function createScene(canvas,g,settings,lost) {
       pool.opacity.value=pool.ready?1:0;mirror.opacity.value=mirror.ready?1:0;
     }
     renderer.render(scene,camera);
-    if(automatic && prev>0 && now>prev && now-prev<3000) {
-      // Back off on sustained software rendering without downgrading a
-      // device solely because its first shader compile took a long time.
-      if(now-prev>180 && count>2 && ratio>.49) {
-        ratio=Math.max(.48,ratio*.76);
-        renderer.setSize(Math.round(width*ratio),Math.round(height*ratio),false);
-      }
-      spent+=now-prev;count++;
-      if(count>=75){
-        if(spent/count>26 && ratio>.63) {
-          ratio=Math.max(.63,ratio*.85);
-          renderer.setSize(Math.round(width*ratio),Math.round(height*ratio),false);
-        }
-        spent=count=0;
-      }
-    }
-    prev=now;
   }
   const loss=e=>{ e.preventDefault(); lost(); };
   canvas.addEventListener('webglcontextlost',loss);
