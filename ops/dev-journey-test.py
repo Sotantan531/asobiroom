@@ -5,11 +5,13 @@ from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
 
 root=Path(sys.argv[1])
-url='http://127.0.0.1:8798/dev/home-library/'
+mode=sys.argv[3] if len(sys.argv)>3 else 'view'
+site='127.0.0.1:'+('8797' if mode=='friends' else '8798')
+url='http://'+site+'/dev/home-library/'
 pack=json.loads((root/sys.argv[2]).read_text().splitlines()[1][13:-1])
 def serve(r):
     u=urlsplit(r.request.url)
-    if u.netloc!='127.0.0.1:8798':return r.abort()
+    if u.netloc!=site:return r.abort()
     p=u.path
     if p.startswith('/dev/platform/social/'):return r.continue_()
     if p=='/dev/home-library/':return r.fulfill(path=root/'home4.html')
@@ -21,6 +23,50 @@ def serve(r):
     r.abort()
 with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
+    if mode=='friends':
+        from playwright.sync_api import expect
+        errors=[]
+        def join(width,fragment):
+            p=b.new_page(viewport={'width':width,'height':844},has_touch=width<600)
+            p.route('**/*',serve)
+            p.set_default_timeout(6000)
+            p.on('pageerror',lambda e:errors.append(str(e)))
+            p.goto(url+fragment)
+            p.locator('#devJourney nav button').nth(4).click()
+            p.locator('.sync button').click()
+            panel=p.locator('#arcadeFriends')
+            panel.get_by_text('利用を始める',exact=True).click()
+            panel.get_by_text('受信と公開設定',exact=True).click()
+            panel.locator('input[type=checkbox]').nth(1).check()
+            panel.get_by_text('設定を保存',exact=True).click()
+            expect(panel.get_by_text('受信と公開設定',exact=True).locator('..')).not_to_have_attribute('open','')
+            return p,panel
+        first,a=join(390,'#journey')
+        a.get_by_text('自分のコード・招待URL').click()
+        code=a.locator('code').first.inner_text()
+        a.get_by_text('QRコード',exact=True).click()
+        expect(a.locator('canvas')).to_be_visible()
+        fragment='#f'+base64.urlsafe_b64encode(bytes.fromhex(code)).decode().rstrip('=')
+        assert len('https://asobiroom-dev.aza106302.workers.dev/dev/home-library/'+fragment)<=78
+        second,c=join(1440,fragment)
+        expect(c.get_by_placeholder('フレンドコード20文字')).to_have_value(code)
+        c.get_by_text('申請する',exact=True).click()
+        expect(c.get_by_text('申請取消',exact=True)).to_be_attached()
+        a.get_by_text('一覧を更新',exact=True).click()
+        a.get_by_text('承認',exact=True).click()
+        a.get_by_text('対戦に招待・スタンプ',exact=True).click()
+        a.get_by_placeholder('GP 6桁・弓道 8文字').fill('012345')
+        a.get_by_text('招待を送る',exact=True).click()
+        expect(a.get_by_text('対戦に招待・スタンプ').locator('..')).not_to_have_attribute('open','')
+        c.get_by_text('一覧を更新',exact=True).click()
+        expect(c.get_by_text('グランプリを開く')).to_have_attribute('href','/dev/platform/grand-prix/#012345')
+        second.screenshot(path=root/'gp-invite.png')
+        for p in [first,second]:
+            assert p.locator('#devJourney .scroll').evaluate('e=>e.scrollWidth<=e.clientWidth+1')
+        assert not errors,errors
+        print('PASS friend profile, QR, invitation code, approval, private GP invite')
+        b.close()
+        sys.exit()
     for w,h in [(390,844),(1440,900),(320,568),(375,667),(393,852),(430,932),(568,320),(667,375),(844,390),(852,393),(932,430),(1920,1080),(1366,768),(768,1024),(1024,768)]:
         errors=[]
         page=b.new_page(viewport=dict(width=w,height=h),has_touch=min(w,h)<768,service_workers='block')

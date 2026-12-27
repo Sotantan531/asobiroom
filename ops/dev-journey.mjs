@@ -23,7 +23,7 @@ export function devPlayer(read) {
     .replace(between(src,"    if (!localOnly && GAMES[game]) devTelemetry", "    if(state.loggedOut)return;"),"    localOnly=true;\n")
     .replace(/href: '(\/[^']+)'/g,(_,href)=>"href: '"+(href==='/kyudo.html'?'/dev/kyudo/':'/dev/refresh'+href)+"'");
   if(/analytics\.|devTelemetry\.|presence\.|\/api\/|credentials:'omit'/.test(src))throw Error('Unexpected transport');
-  return read('asobi-progress.js').toString()+'\n;\n'+src;
+  return read('asobi-progress.js').toString().replace('bestLabel,style,goals','bestLabel,style,goals,records')+'\n;\n'+src+'\n;\n'+read('ops/dev-recap.js');
 }
 export function devView(read) {
   const s=read('home-community.js').toString();
@@ -47,7 +47,14 @@ export function devFriends(read) {
   return read('home-friends.js').toString().replace("'/api/friends'","'/dev/platform/social/friends'")
     .replace("credentials:'omit'","credentials:'same-origin'").replace(" || location.hash!=='#arcadeProfile'",'')
     .replace('document.head.append(style);','profile.getRootNode().append(style);')
-    .replace("location.origin+'/#friend='","location.origin+'/dev/home-library/#friend='")
+    .replace("location.origin+'/#friend='+code","location.origin+'/dev/home-library/#f'+btoa(String.fromCharCode(...code.match(/../g).map(b=>parseInt(b,16)))).replaceAll('+','-').replaceAll('/','_').slice(0,14)")
+    .replace(/const games=.*;/,"const games={'grand-prix':'グランプリ',kyudo:'弓道'};")
+    .replace('link.href=player.GAMES[message.game].href;', "link.href=message.game==='grand-prix'?'/dev/platform/grand-prix/#'+message.room:player.GAMES[message.game].href;")
+    .replace("room=input('ルーム番号8文字',8)", "room=input('GP 6桁・弓道 8文字',8)")
+    .replace(":/^[0-9A-F]{8}$/).test(code)",":/^[0-9]{6}$/).test(code)")
+    .replace('作品に合ったルーム番号を8文字で入力してください。','グランプリは数字6桁、弓道は英数字8文字です。')
+    .replace("ボウリングの公開自己ベスト","ボウリングの通常自己ベスト")
+    .replace("通常ルールの公開自己ベスト","同期した通常ルールの自己ベスト")
     .replace('if(invite){root.open=true;root.scrollIntoView({block:\'start\'});}','root.open=true;')
     .replace("if(!root.isConnected){forget();return;}","if(!root.isConnected){forget();profile.querySelector('.arcade-game-history').textContent='フレンドを読み込めません。再同期してください。';return;}");
 }

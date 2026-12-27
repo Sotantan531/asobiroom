@@ -29,6 +29,7 @@ function valid(d) {
   if(d.action==='settings')return fields.every(k=>typeof d[k]==='boolean');
   if(d.action==='stamp')return Number.isInteger(d.stamp)&&d.stamp>=0&&d.stamp<6;
   if(d.action==='invite'){
+    if(d.game==='grand-prix')return typeof d.room==='string' && /^[0-9]{6}$/.test(d.room);
     if(!['darts','kyudo','billiards'].includes(d.game) || typeof d.room!=='string')return false;
     return d.game==='kyudo'?/^[A-HJ-NP-Z2-9]{8}$/.test(d.room):/^[0-9A-F]{8}$/.test(d.room);
   }
@@ -67,7 +68,10 @@ async function snapshot(db,owner,auth,now) {
     item.canInvite=!!row.invites;
     if(row.activity && row.seen>0 && row.seen>now-2*MIN)item.recentUntil=row.seen+2*MIN;
     if(prefs.scores && row.scores && row.score!=null)item.bowling=row.score;
-    if(prefs.invites && row.room_end>now)item.invite={game:row.game,room:row.room,expires:row.room_end};
+    // A six-digit cross-game room has no individual game. Keep v1's
+    // nullable game column and its CHECK for all single-game rooms.
+    if(prefs.invites && row.room_end>now && (row.game || /^[0-9]{6}$/.test(row.room)))
+      item.invite={game:row.game??'grand-prix',room:row.room,expires:row.room_end};
     if(prefs.invites && row.stamp_end>now)item.stamp={index:row.stamp,expires:row.stamp_end};
     return item;
   });
@@ -121,7 +125,7 @@ async function handle(db,d) {
         SELECT p.ref,f.owner,?,?,?,?,? FROM friend_pairs_v1 p JOIN friend_settings_v1 f ON f.owner=CASE WHEN p.lo=? THEN p.hi ELSE p.lo END
         WHERE p.ref=? AND ? IN (p.lo,p.hi) AND p.state='accepted' AND f.invites=1 AND ${signed}
         ON CONFLICT(pair,receiver,kind) DO UPDATE SET game=excluded.game,room=excluded.room,stamp=excluded.stamp,expires=excluded.expires`,
-        room?'room':'stamp',d.game??null,d.room??null,d.stamp??null,now+(room?10:3)*MIN,me,d.ref,me);
+        room?'room':'stamp',d.game==='grand-prix'?null:d.game??null,d.room??null,d.stamp??null,now+(room?10:3)*MIN,me,d.ref,me);
       if(!push.meta.changes)return fail('unavailable',409);
     }
   } else {

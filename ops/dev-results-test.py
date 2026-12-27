@@ -238,6 +238,15 @@ def exercise(browser, bundle, width, assets, game):
             saved = page.evaluate('window.asobiPlayer.get().journey.best')
             for field, value in facts.items():
                 assert saved.get(key + '.' + field) == value, (key, field, value, saved)
+        if assets is not None and page.evaluate('!!window.devRoundDetails'):
+            recap = find('.asobi-share-result').get_by_role('button',name='成績・XP')
+            recap.click()
+            summary = page.get_by_role('dialog',name='プレイ記録')
+            expect(summary).to_be_visible()
+            expect(summary.locator('progress')).to_have_count(1)
+            assert summary.evaluate('e=>e.scrollWidth<=e.clientWidth+1')
+            summary.get_by_role('button', name='閉じる').click()
+            expect(summary).to_have_count(0)
         click('.asobi-share-result button[aria-haspopup=dialog]')
         save = 'dialog a[download]'
         expect(find(save)).to_have_attribute('download', 'asobiroom-' + game + '-square.png')

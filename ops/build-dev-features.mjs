@@ -16,6 +16,8 @@ const files={
 };
 for(const path of ['journey-launch.js','entry.css','social-dev-board.js'])files[path]=read('ops/'+path);
 for(const path of ['icon-192.png','home-friends.css','asobi-share.js','asobi-result.mjs','grand-prix/qr.mjs'])files[path]=read(path);
+files['asobi-share.js']=String(files['asobi-share.js']).replace('    wrap.append(status);',
+  "    if(window.devRoundDetails && !window.asobiPlayer.get().loggedOut && window.HTMLDialogElement?.prototype.showModal)button('成績・XP',()=>window.devRoundDetails(id));\n    wrap.append(status);");
 for(const id of ['billiards','bowling','crystal-pop','homerun-impact','kyudo','sector-02','zero-dive']){
   const key='assets/home/play/'+id+'.webp';
   files[key]=read(key);

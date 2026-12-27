@@ -83,6 +83,13 @@ test('private social binding · isolated SQLite workerd',async t=>{
   const invite=(await send(a)).people[0].invite;
   assert.equal(invite.room,'1234ABCD');
   await send(b,'stamp',{ref,stamp:2},429);
+  await send(a,'invite',{ref,room:'1234ABCD',game:'grand-prix'},400);
+  await send(a,'invite',{ref,room:'012345',game:'grand-prix'},429);
+  await new Promise(resolve=>setTimeout(resolve,5100));
+  await send(b,'invite',{ref,room:'012345',game:'grand-prix'});
+  const gp=(await send(a)).people[0].invite;
+  assert.equal(gp.room,'012345');
+  assert.equal(gp.game,'grand-prix');
   const {key}=await login(a,'backup');
   const moved={sessionToken:guest().sessionToken};
   const restored=await login(moved,'restore',{key});

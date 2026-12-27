@@ -1,6 +1,11 @@
 (() => {
   const base='/dev/platform/features/';
-  const invite=location.hash.match(/^#friend=([A-F0-9]{20})$/)?.[1];
+  // The short fragment keeps the whole DEV URL under QR v4-L's 78 byte
+  // payload limit. It never travels to the server in an HTTP request.
+  const short=location.hash.match(/^#f([A-Za-z0-9_-]{14})$/)?.[1];
+  const invite=short?Array.from(atob(short.replaceAll('-','+').replaceAll('_','/')),
+    c=>c.charCodeAt(0).toString(16).padStart(2,'0')).join('').toUpperCase()
+    :location.hash.match(/^#friend=([A-F0-9]{20})$/)?.[1];
   const labels=['プロフィール','ミッション','実績','攻略・練習','フレンド','XP順位'];
   let dialog,shadow,ready,sections,view,connected=false,friendMounted=false;
   function link(parent,tag,content,cls){
