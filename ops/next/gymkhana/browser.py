@@ -205,8 +205,14 @@ def interaction(t):
     assert p.locator('#elapsed').text_content()==old
     p.evaluate('AsobiRoom.resume()')
     p.wait_for_function("last=>document.querySelector('#elapsed').textContent!==last",arg=old)
+    for _ in range(3):
+        tap(p,'#abort')
+        wait(p,'#portResume',3000)
+        assert p.locator('#pit button').count()==3
+        tap(p,'#portResume')
+        assert not p.locator('#pit button').count()
+        p.wait_for_timeout(180)
     tap(p,'#abort');tap(p,p.locator('#pit button').last)
-    before=client.send('Performance.getMetrics')
     assert not saved(p)
     client.send('HeapProfiler.collectGarbage')
     blocks=[]

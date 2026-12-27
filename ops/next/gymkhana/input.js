@@ -46,3 +46,39 @@ export function steering(zone,clock,active,reverse,shortcut){
   }
   return {read,clear};
 }
+
+// On some mobile browsers the first tap after a captured steering drag
+// and viewport rotation sends a full pointer sequence, but no click.
+// Never claim a swipe, a cancelled contact, or a different race's controls.
+export function instrument(button,available) {
+  let down,late,timer;
+  const reset=()=>{clearTimeout(timer);down=late=null;};
+  button.addEventListener('pointerdown',e=>{
+    reset();
+    if(e.pointerType==='touch'&&e.button===0&&available())
+      down={id:e.pointerId,x:e.clientX,y:e.clientY,action:button.onclick};
+  });
+  const inside=e=>down?.id===e.pointerId&&Math.hypot(down.x-e.clientX,down.y-e.clientY)<12;
+  button.addEventListener('pointermove',e=>{if(!inside(e))reset();});
+  button.addEventListener('pointercancel',reset);
+  button.addEventListener('contextmenu',reset);
+  button.addEventListener('pointerup',e=>{
+    const tap=down;
+    if(!inside(e)||document.elementFromPoint(e.clientX,e.clientY)!==button)return reset();
+    down=null;
+    timer=setTimeout(()=>{
+      if(button.hidden||button.disabled||!available()||button.onclick!==tap.action||!button.getClientRects().length)return;
+      late=tap.id;
+      button.click();
+    },72);
+  });
+  button.addEventListener('click',e=>{
+    clearTimeout(timer);
+    if(e.isTrusted&&late!=null&&e.detail>0&&(e.pointerId===late||e.sourceCapabilities?.firesTouchEvents)){
+      e.preventDefault();e.stopImmediatePropagation();late=null;
+    }
+  },true);
+  document.addEventListener('asobi:pause',reset);
+  document.addEventListener('visibilitychange',reset);
+  addEventListener('blur',reset);
+}

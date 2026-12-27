@@ -1,3 +1,4 @@
+import {testMolds} from './steel-test.mjs';
 import {testWharf} from './wharf-test.mjs';
 import {testStudio} from './studio-test.mjs';
 import {testClock} from './croon-test.mjs';
@@ -350,6 +351,7 @@ try{
   }
   await testSky({a,b,get,member,post});
   await testRail({a,b,get,member,post});
+  await testMolds({a,b,c,get,member,post});
   await testWharf({a,b,c,get,member,post});
   await testClock({a,b,get,member,post});
   await testStudio({a,b,c,member});

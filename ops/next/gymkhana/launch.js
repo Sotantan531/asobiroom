@@ -1,7 +1,7 @@
 import {el,add,button,link,two,choose,check,slogan,note,pad,stars} from './ui.js';
 import {port,career,cup,sun,custom,home,duet,date,format,zones} from './port.js';
 import {cars,read,save,marks,createBook,comparison,presets} from './logbook.js';
-import {steering} from './input.js';
+import {steering,instrument} from './input.js';
 import {Trial} from './trial.js';
 import {openView} from './view.js';
 import {ready,proof} from './physics.js';
@@ -38,6 +38,8 @@ class Garage{
         if(key==='KeyR')this.retry(this.run);
       }
     });
+    for(const id of ['abort','cameraRoll'])
+      instrument(el(id),()=>this.live()&&!this.interrupt&&!clock.paused);
     el('yardBack').onclick=()=>this.home();
     room.connect({active:()=>this.live()||!!this.view.base?.classicActive(),
       online:()=>api.roomActive(),notice:()=>api.roomActive()?'通信相手の走行は続きます。':''});
@@ -231,12 +233,14 @@ class Garage{
     else this.home();
   }
   pit(run){
+    if(this.interrupt||this.run!==run)return;
+    el('pit').replaceChildren();
     this.halt();this.interrupt=clock.performance.now();
     el('telemetry').hidden=true;el('pit').hidden=false;
     const card=add(el('pit'),'div','','dossier');
     add(card,'h2','走行を中断中');
     button(card,'再開',()=>{
-      el('pit').hidden=true;el('telemetry').hidden=false;
+      el('pit').hidden=true;el('pit').replaceChildren();el('telemetry').hidden=false;
       this.interrupt=null;run.time=null;this.view.base?.trialSound(true);
       this.animate(now=>run.update(now),true);
     },'go','portResume');

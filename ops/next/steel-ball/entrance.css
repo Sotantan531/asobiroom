@@ -1,0 +1,30 @@
+#smOpen{
+  display:flex;align-items:center;gap:.58em;
+  min-height:clamp(41px,5.74cqh,54px);
+  background:linear-gradient(180deg,#292c2e,#2b211b);color:#ffda99;border:1px solid #db9e58;
+}
+#smOpen small{font-size:.81em;color:#fff2d5}
+#smOpen i{
+  width:1.4em;height:1.4em;position:relative;
+  background:repeating-conic-gradient(#ffb453 0 16deg,#0000 16deg 36deg);border-radius:50%;
+}
+#smOpen i::after{
+  content:"";position:absolute;inset:14%;border-radius:50%;
+  background:radial-gradient(circle at 40% 30%,white,#fec672 27%,#8b3214 56%,#fbb058);
+  outline:1px solid #46280c;
+}
+#case[data-state="intro"] #launcher{gap:clamp(9px,1.27cqh,12px)}
+#case[data-state="intro"] .pair button{min-height:clamp(36px,5.3cqh,52px)}
+#smOldFilm{font-size:clamp(12px,2.14cqh,16px);min-height:36px;padding-inline:.52em}
+#smOldSave{color:#ffdaab;font-size:.87em;font-weight:700}
+#smOldSave:empty{display:none}
+@container case (aspect-ratio < 1.1){
+  #case[data-state="intro"] #window{bottom:calc(max(28%,208px) + var(--foot))}
+}
+@container case (aspect-ratio >= 1.1) and (height < 360px){
+  #case[data-state="intro"] #launcher{gap:7px}
+  #case[data-state="intro"] #note{display:none}
+  #case[data-state="intro"] .pair button,#smOpen{min-height:34px}
+  #smOpen{font-size:13px}
+  #smOldFilm{min-height:31px}
+}

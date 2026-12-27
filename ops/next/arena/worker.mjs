@@ -3,6 +3,7 @@ import {rule,roll,month,validScore,validToken,digest} from './rules.mjs';
 import {Room,send,expiry,cleanMessage} from './room.mjs';
 import {verifyExpress} from '../gunman/line.js';
 import {railMonthly} from '../five-bomber/judge.mjs';
+import {month as moldMonth,verify as moldScore} from '../steel-ball/gauge.js';
 import {monthly as gymMonthly} from '../gymkhana/physics.js';
 import {clockMonthly} from './croon.mjs';
 import {monthlySky} from './sky.mjs';
@@ -61,6 +62,7 @@ export default {
     if(!r?.league || !['view','submit','withdraw'].includes(action) ||
        !validToken(token) || (action==='submit' && (last||!validScore(r,score))))return error(422);
     const now=Date.now(),{key:period,expires}=month(now,last===true);
+    if(r.steel&&action==='submit'&&!moldScore(mode,moldMonth(now),entry.proof,score))return error(422);
     if(r.rail&&action==='submit'&&!railMonthly(entry.proof,score,now))return error(422);
     if(r.sky&&action==='submit'&&!monthlySky(entry.proof,score,now))return error(422);
     if(r.parcel&&action==='submit'&&!checkLedger(period,entry.proof,score))return error(422);

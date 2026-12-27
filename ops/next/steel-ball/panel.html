@@ -1,0 +1,162 @@
+<section id="smMill" aria-label="精密鋳造所" hidden>
+  <header id="smHeader">
+    <h2 id="smHeading">精密鋳造所</h2>
+    <span id="smBadge"></span>
+    <div id="smSeats"></div>
+    <button id="smHow" aria-label="精密鋳造所の遊び方と設定">遊び方</button>
+    <button id="smLeave">戻る</button>
+  </header>
+  <div id="smScene">
+    <div id="smTools">
+      <span id="smType"></span>
+      <button id="smSwap" hidden aria-label="2台の表示を切替">Bを見る</button>
+      <select id="smLens" aria-label="カメラ">
+        <option value="front">正面</option><option value="side">斜め</option>
+        <option value="top">真上</option><option value="ball">鉄球</option><option value="socket">金型</option>
+      </select>
+      <select id="smRate" aria-label="速度">
+        <option value=".25">¼倍</option><option value=".5">½倍</option><option value="1" selected>等速</option>
+        <option value="2">2倍</option>
+      </select>
+    </div>
+    <div id="smWindow"></div>
+    <div id="smMeters">
+      <span id="smMark"></span><span id="smClock"></span>
+    </div>
+  </div>
+  <div id="smDeck">
+    <section id="smHome">
+      <nav id="smTabs" aria-label="操業の種類"></nav>
+      <div id="smPlates"></div>
+      <div id="smPairs" hidden></div>
+      <div class="sm-row" id="smMatch" hidden>
+        <button id="smDuel">個人戦</button><button id="smTeam">2対2</button>
+      </div>
+      <div class="sm-row" id="smSupply" hidden>
+        <label for="smPlayers">1台で交代</label>
+        <select id="smPlayers" aria-label="交代戦の参加人数">
+          <option value="2">2人</option><option value="3">3人</option><option value="4">4人</option>
+        </select>
+        <button id="smResume" hidden>続きから</button>
+      </div>
+      <div class="sm-row">
+        <h3 id="smSpec"></h3>
+        <button id="smMetal"></button>
+      </div>
+      <p id="smStory"></p>
+      <p id="smWarning" role="status"></p>
+      <div class="sm-row">
+        <button id="smArchive" hidden>保存の球</button>
+        <button id="smIgnore" hidden>通常の台</button>
+        <button class="hot" id="smStart">調整へ</button>
+      </div>
+    </section>
+    <section id="smReady" hidden>
+      <div class="sm-row">
+        <div id="smGears" hidden><strong id="smNorth"></strong><i aria-hidden="true"></i><strong id="smSouth"></strong></div>
+        <div id="smMode">
+          <button id="smScheduled">予約</button><button id="smLive">手動</button>
+        </div>
+        <button id="smShadow" hidden>前の跡</button>
+        <button id="smRevert">初期値</button>
+      </div>
+      <div class="sm-row" id="smSelectors">
+        <label for="smPush">閉</label>
+        <select id="smPush"><option value="206">標準</option><option value="205">強め</option></select>
+        <label for="smBias">開</label>
+        <select id="smBias">
+          <option value="-4">左が先</option><option value="0" selected>両方</option><option value="4">右が先</option>
+        </select>
+      </div>
+      <div class="sm-track" id="smSpreadLine">
+        <label for="smSpread">開く時刻 <output id="smOpening" for="smSpread"></output></label>
+        <button id="smSoon" aria-label="1刻早く">−</button>
+        <input type="range" id="smSpread" min="305" max="405" value="350">
+        <button id="smLater" aria-label="1刻遅く">＋</button>
+      </div>
+      <div class="sm-track">
+        <label for="smPhase">始点 <output id="smNotch" for="smPhase"></output></label>
+        <button id="smPrior" aria-label="1目盛り戻す">−</button>
+        <input type="range" id="smPhase" min="0" max="23" value="6">
+        <button id="smPost" aria-label="1目盛り進める">＋</button>
+      </div>
+      <p id="smTip" role="status"></p>
+      <button class="hot" id="smRun">投入</button>
+    </section>
+    <section id="smFlying" hidden>
+      <div class="sm-row"><b id="smStep"></b><span id="smExtent"></span></div>
+      <canvas id="smPlot" width="800" height="188" aria-label="レールと球の位置"></canvas>
+      <p id="smCall" role="status"></p>
+      <button class="hot" id="smAct">閉じる</button>
+    </section>
+    <section id="smResult" hidden>
+      <div class="sm-row">
+        <h3 id="smGrade"></h3>
+        <strong id="smTotal"></strong>
+      </div>
+      <div id="smTable" hidden></div>
+      <div id="smNumbers"></div>
+      <p id="smReport"></p>
+      <p id="smChange" role="status"></p>
+      <div class="sm-row">
+        <button id="smReview">再生</button>
+        <button id="smNext">次の台</button>
+        <button id="smAgain" class="hot">再調整</button>
+      </div>
+      <div class="sm-row" id="smPublish">
+        <button id="smPhoto">画像</button><button id="smSend">挑戦状</button><button id="smLeague">月間に参加</button>
+      </div>
+    </section>
+    <section id="smReplay" hidden>
+      <div id="smCards"></div>
+      <div class="sm-row"><b id="smMoment"></b><span id="smSpeed"></span></div>
+      <canvas id="smCurve" width="800" height="188" aria-label="レールと軌道"></canvas>
+      <input type="range" id="smTime" aria-label="再生位置" min="0" max="1440">
+      <div class="sm-row">
+        <button id="smShut">閉じる</button><button id="smLift">開く</button>
+        <button id="smDrop">着地</button><button id="smPause">再生</button>
+      </div>
+      <p id="smReading"></p>
+      <div class="sm-row">
+        <button id="smMovie">録画</button><button id="smEdit" class="hot">この時刻で開く</button>
+      </div>
+    </section>
+  </div>
+</section>
+<dialog id="smPopup" aria-labelledby="smBoxTitle">
+  <header class="sm-row"><h2 id="smBoxTitle"></h2><button id="smDismiss">閉じる</button></header>
+  <div id="smBody">
+    <section id="smManual" hidden>
+      <p>2本の棒を閉じて山を越え、再び開いて動く青い金型に鉄球を落としましょう。</p>
+      <ol>
+        <li>「予約」では閉じる力と、次に開く時刻をセット。「強め」は標準より1刻早く閉じます。1刻は1/180秒です。</li>
+        <li>開くのを遅らせると手前寄りに落ちます。左右差をつけると先に開く側の棒が4刻先行。山やレールの継ぎ目で変化も起きます。</li>
+        <li>始点は金型が動き始める位置です。着地を測ったら「再調整」で同じ球の着地点と金型の予想位置を比べられます。前の球を点線で表示します。</li>
+        <li>「手動」は計器の金の線で閉じ、水色の線を目安に開きます。鋳型や始点が変われば、開く時刻も調整しましょう。操作を助ける減速や速度の変更で物理演算や採点は変わりません。</li>
+        <li>金型に対して0.18秒を超えて静止すると完成。8秒で回収します。完成で600点。球の底が初めて金型上端を通過する時の中心との距離で最大300点。中心から1 mmごとに2点減ります。時間は2.75秒まで100点、以降1刻につき1点減ります。各加点の下限は0点です。</li>
+      </ol>
+      <p>完成すれば★1。中心から115 mm以内で★2、48 mm以内で★3です。工場では星、次に得点を優先して1球を保存。完了した台の数や星で鉄球の仕上げを追加できます。</p>
+      <p>「連動」は1つのレバーで2台同時に鋳造します。開閉は共通で、Aの始点を変えるとBの始点も歯車比で動きます。「Bを見る」で表示を切替。投入中は2つの計器でも球を追えます。2台とも完成で合格。★は少ない側の数です。6組すべて合格で特別な仕上げを獲得できます。</p>
+      <p>月例と対戦は3台で1球ずつ、得点の合計で競います。自己申告制で、到達時刻、金型の位置、得点の整合を確認します。オンラインで再読込した場合は最後に完了した球から復帰を試みます。</p>
+      <p>カメラは「鉄球」で追跡、「金型」で落ちる位置を拡大。台はドラッグで回せます。スペースで投入・操作・再生。左右キーで始点、上下キーで開く時刻。Cで視点を変えられます。</p>
+      <label><input id="smBrake" type="checkbox"> 手動で合図の前に減速</label>
+      <label><input id="smPath" type="checkbox"> 軌跡と着地点を表示</label>
+      <label id="smPulseLabel"><input id="smPulse" type="checkbox"> 金型への接触と完成で振動</label>
+    </section>
+    <section id="smCatalog" hidden></section>
+    <section id="smAbort" hidden>
+      <p id="smExitText"></p><button id="smConfirm">作業を中止</button>
+    </section>
+    <section id="smImage" hidden>
+      <canvas id="smPicture" aria-label="検査票"></canvas>
+      <div class="sm-row">
+        <select id="smSize" aria-label="画像の形">
+          <option value="square">正方形</option><option value="tall">縦</option><option value="wide">横</option>
+        </select>
+        <a id="smSave" hidden>保存</a>
+      </div>
+      <div class="sm-row"><button id="smCopy">URLをコピー</button><button id="smShare" hidden>共有</button></div>
+      <p id="smFeedback" role="status"></p>
+    </section>
+  </div>
+</dialog>

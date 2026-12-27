@@ -1,5 +1,6 @@
 import {railRoom} from '../five-bomber/judge.mjs';
 import {studioRoom} from '../trick-shot/referee.mjs';
+import {verify as moldScore} from '../steel-ball/gauge.js';
 import {race as gymRace} from '../gymkhana/physics.js';
 import {clockRoom} from './croon.mjs';
 import {skyRoom} from './sky.mjs';
@@ -21,6 +22,7 @@ function referee(rule){
   if(rule?.sky)return skyRoom;
   if(rule?.rail)return railRoom;
   if(rule?.studio)return studioRoom;
+  if(rule?.steel)return (state,_,packet)=>packet.type==='post'&&moldScore(state.mode,state.seed,packet.proof,packet.score);
   if(rule?.gym)return gymRace;
   if(rule?.croon)return clockRoom;
 }

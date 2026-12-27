@@ -16,7 +16,8 @@ import {seasonOverlay} from './kyudo/apply.mjs';
 // still served by its private binding. Symbols never enter the manifest.
 const measured=Symbol('complete client lengths');
 const notes={
-  'gymkhana':'港の4地区・24コース。車庫と教習、走行比較、コース設計、日替わりと月例、通信スプリント。',
+  'steel-ball':'精密鋳造所。動く鋳型に鉄球を運んで誤差と時間を競う。月例、個人通信戦と2対2のチーム戦。',
+  'gymkhana':'港の4地区・24コース。車庫と教習、走行比較、コース設計、日替わりと月例、通信スプリント。操舵後のタップと繰り返し中断を修正。',
   'asobi-island':'島の郵便局で12の航路と27通の謎解きへ。70競技の消印、3地域の住民からの手紙、絵はがき。',
   'croon':'星時計工房。公転ピン、振り子、双ピストン、噴流、双極磁石、三枚羽根の6機構と、ばね・傾斜・12目盛りで12星座を攻略。108台の試運転、軌跡から再調整、銀玉収集、月例杯と2〜4人の対戦・協力。',
   'trick-shot':'光の輪30問。日替わり三室と最大4人の交代・通信協力、実投の4視点再生、前の軌道との比較、映像保管庫と画像・動画保存。',
