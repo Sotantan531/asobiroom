@@ -63,3 +63,26 @@ export function mediaRoute(revision){
     }
   `;
 }
+
+// Incremental update: keep all known videos and the original public revision.
+// Never infer the existence of a video from a directory or catalogue entry.
+export function updateLibraryClips(html,ids,previous,revision){
+  if(![previous,revision].every(x=>/^[a-f0-9]{40}$/.test(x)))throw Error('Review clip version');
+  const catalogue=JSON.parse(/startLibrary\(module.exports, (\[.*?\]), \{/.exec(html)[1]);
+  const bucket='const clips = new Set([';
+  const prior=html.split(bucket)[1]?.split('])')[0];
+  const url=tag=>"'/dev/platform/dev-clips/'+g.id+'.webm?v="+tag.slice(0,10)+"'";
+  if(!prior||!ids.length||new Set(ids).size!==ids.length||html.split(bucket).length!==2||
+     html.split(url(previous)).length!==2)throw Error('Review previous clip code');
+  const additional=[];
+  for(const {id,dev} of catalogue){
+    if(!dev)continue;
+    const known=prior.includes(JSON.stringify(id));
+    if(known&&!ids.includes(id))throw Error('Missing prior clip');
+    if(!known&&ids.includes(id)){
+      if(!/^[a-z0-9-]+$/.test(id))throw Error('Invalid game');
+      additional.push(JSON.stringify(id)+',');
+    }
+  }
+  return html.replace(bucket,bucket+additional.join('')).replace(url(previous),url(revision));
+}
