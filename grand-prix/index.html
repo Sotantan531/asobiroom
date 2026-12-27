@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#13243b">
+  <title>ASOBI GRAND PRIX | 1台で遊ぶパーティー大会</title>
+  <link rel="icon" href="../icon-192.png">
+  <link rel="stylesheet" href="./prix.css?v=gp1">
+  <script src="../home-theme.js?v=20261222"></script>
+  <script type="module" src="./prix.mjs?v=gp1"></script>
+</head>
+<body>
+  <div class="top"><a href="../"><img src="../icon-192.png" alt="" width="26" height="26">asobiroom</a>
+    <span>LOCAL &nbsp; / &nbsp; 2–4 PLAYERS</span>
+  </div>
+  <main>
+    <header class="banner">
+      <div>
+        <h1><span>ASOBI</span> GRAND PRIX</h1>
+        <p>1台を交代で遊んで、総合優勝を目指そう。</p>
+      </div>
+      <svg viewBox="0 0 124 118" fill="none" stroke="currentColor" stroke-width="5" aria-hidden="true">
+        <path d="M32 19 9 19Q8 60 42 61M92 19 115 19Q116 60 82 61"/>
+        <path d="M31 10H93L90 43Q88 67 68 73L68 85Q68 93 81 94H84V106H40V94H43Q56 93 56 85L56 73Q36 67 34 43Z" fill="currentColor"/>
+        <path d="M43 18 45 43Q46 57 56 62" stroke="#fff3ab" stroke-linecap="round"/>
+        <path d="M63 24 68 35 80 37 71 45 73 57 63 51 53 57 55 45 46 37 58 35Z" fill="#142941" stroke="none"/>
+        <path d="M41 94H83" stroke="#b88616" stroke-width="3"/>
+      </svg>
+    </header>
+    <p role="alert" id="warning" hidden></p>
+    <section id="resume" hidden>
+      <h2>前回の大会</h2>
+      <p id="summary"></p>
+      <button id="restore" class="primary">続きを遊ぶ</button>
+    </section>
+    <button type="button" id="dailyLink">デイリー大会へ ・ ひとりで挑戦</button>
+    <section id="daily" hidden>
+      <div id="dailyContent"></div>
+      <button type="button" id="exitDaily" class="subtle">グランプリへ戻る</button>
+    </section>
+    <form id="setup">
+      <fieldset>
+        <legend>参加者</legend>
+        <label>対戦形式
+          <select id="mode">
+            <option value="2">2人・個人戦</option>
+            <option value="3">3人・個人戦</option>
+            <option value="4">4人・個人戦</option>
+            <option value="team">4人・チーム戦</option>
+          </select>
+        </label>
+        <div id="names"></div>
+        <small>名前はこの端末だけに保存されます。本名は使わず、呼び名を決めよう。</small>
+      </fieldset>
+      <fieldset>
+        <legend>コース</legend>
+        <div class="pair">
+          <label>長さ
+            <select id="length">
+              <option value="2">短時間・2種目</option>
+              <option value="3" selected>通常・3種目</option>
+              <option value="5">長時間・5種目</option>
+            </select>
+          </label>
+          <label>種目の選び方
+            <select id="selection">
+              <option value="random">抽選</option>
+              <option value="manual">自分で指定</option>
+            </select>
+          </label>
+        </div>
+        <label class="tick"><input type="checkbox" id="luck">運試しの「お年玉ガチャ」を候補に含める</label>
+        <div id="picks"></div>
+        <div id="pool"></div>
+      </fieldset>
+      <div class="full">
+        <details>
+          <summary>得点と決着戦のルール</summary>
+          <p>1位から順に100、75、50、30pt。同記録は同順位で同じ得点、2人が1位なら次は3位です。失格とパスは0pt。チーム戦は2人分の合計で競います。</p>
+          <p>総合首位が並んだら早撃ちガンマンの決着戦。首位だけが参加し、決着戦の得点で順位を決めます。再び並べば同時優勝です。</p>
+          <p>1人の記録ごとに自動保存。途中で閉じた場合は未確定の手番から再開します。通常のランキング・XP・自己ベストには反映されません。</p>
+        </details>
+        <button class="primary" id="create" type="submit">種目を抽選して開幕</button>
+      </div>
+    </form>
+    <div id="meet" hidden>
+      <div id="content" tabindex="-1"></div>
+      <button id="back" class="subtle">大会設定へ戻る</button>
+    </div>
+  </main>
+  <div id="stage" hidden>
+    <div id="bar"><strong id="running"></strong><button id="interrupt">中断</button></div>
+    <div id="track"></div>
+  </div>
+</body>
+</html>

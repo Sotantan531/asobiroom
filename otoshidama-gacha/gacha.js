@@ -7,6 +7,7 @@ const $ = (id) => document.getElementById(id);
 const stage = $('stage'),
   host = $('scene');
 const colors = { N: '#ffebc5', R: '#9ff3aa', SR: '#95d4ff', SSR: '#e4b0ff', UR: '#ffdc7d', SECRET: '#ffadcb' };
+const grandPrix = globalThis.AsobiGrandPrix;
 const key = 'asobiroom.otoshidama.dev.v1';
 const TEN_UNLOCK = 50,
   HUNDRED_UNLOCK = 75;
@@ -33,7 +34,7 @@ let canAnimate = false,
   lastAngles = 0,
   hiddenAt = 0;
 try {
-  const v = JSON.parse(localStorage.getItem(key));
+  const v = !grandPrix && JSON.parse(localStorage.getItem(key));
   if (
     v &&
     Number.isSafeInteger(v.pulls) &&
@@ -104,6 +105,7 @@ function commit(entries) {
   const before = discovered();
   for (const { item } of entries) updateCount(item);
   save();
+  window.asobiPlayer?.result?.('otoshidama-gacha', { found: discovered() });
   markCollection(before);
   const after = discovered();
   if (before < 100 && after === 100) return '祝！ 全100種類をコンプリート';
@@ -335,7 +337,7 @@ function start() {
     return;
   music.resume();
   markStart();
-  beginPull({ item: draw() });
+  beginPull({ item: draw(grandPrix?.daily ? grandPrix.random : Math.random) });
 }
 function beginPull(entry) {
   cancelMotion();
@@ -423,6 +425,11 @@ function reveal() {
   const entry = pending;
   prepare(entry);
   pending = null;
+  if (grandPrix) {
+    present(entry);
+    grandPrix.finish(RARITIES.indexOf(entry.item.rarity));
+    return;
+  }
   const award = batch ? '' : commit([entry]);
   if (!batch) stats();
   present(entry, award);
@@ -910,6 +917,7 @@ try {
   if (phase === 'loading') ready();
 }
 
+grandPrix?.ready(start);
 globalThis.AsobiRoom?.connect({ active: () => phase === 'opening' || !!batch });
 document.addEventListener('asobi:pause', () => {
   drag = null;

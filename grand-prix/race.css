@@ -1,0 +1,6 @@
+/* The GP header owns navigation. A race cannot switch modes or send scores. */
+#rankOpen, #home, #menuBtn, #backMenu, #fav, #rules, #book, #shelf, #ten, #hundred,
+#open, #new, #hint, .asobi-guide-link { display:none!important }
+.brand { pointer-events:none }
+body[data-track="otoshidama-gacha"] .stats { visibility:hidden }
+body[data-track="otoshidama-gacha"] footer { justify-content:center }

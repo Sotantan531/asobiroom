@@ -3,6 +3,7 @@ import { frontier } from './gunman-scene.js?v=drawroom';
 const $ = (id) => document.getElementById(id),
   API = 'https://asobiroom-gunman.aza106302.workers.dev',
   WSS = API.replace('https:', 'wss:');
+const grandPrix = globalThis.AsobiGrandPrix;
 const store = {
   get(k, d) {
     try {
@@ -12,6 +13,7 @@ const store = {
     }
   },
   set(k, v) {
+    if (grandPrix && k !== 'mute') return;
     try {
       localStorage.setItem('gunman-' + k, JSON.stringify(v));
     } catch {}
@@ -351,7 +353,7 @@ function start(m) {
   arena.dataset.mode = m;
   $('result').hidden = true;
   $('playHint').hidden = false;
-  $('modeLabel').textContent = names[m];
+  $('modeLabel').textContent = grandPrix ? '一発勝負' : names[m];
   $('localPads').hidden = m !== 'local';
   onlineCounted = false;
   if (m !== 'online') window.asobiActivity?.play('gunman');
@@ -367,7 +369,7 @@ function start(m) {
     $('networkStatus').textContent = '同じ4桁を入力すると友だちと対戦できます。';
     return;
   }
-  if (m === 'practice' || m === 'survival') {
+  if (!grandPrix && (m === 'practice' || m === 'survival')) {
     const serial = roundSerial;
     request('/runs', { client, mode: m === 'practice' ? 'reaction' : 'survival' })
       .then((r) => {
@@ -406,7 +408,7 @@ function newRound(plan = null) {
   shots = [null, null];
   cueAt = 0;
   flash = 0;
-  const delay = plan?.delay ?? 2200 + Math.random() * 2800;
+  const delay = plan?.delay ?? 2200 + (grandPrix?.daily ? grandPrix.random() : Math.random()) * 2800;
   goAt = playClock.performance.now() + delay;
   let hard = mode === 'cpu' ? level : mode === 'survival' ? Math.min(6, streak / 2) : mode === 'online' ? 2 : 0;
   feints =
@@ -445,7 +447,7 @@ function newRound(plan = null) {
           : '';
   $('roundLabel').textContent =
     mode === 'practice' || mode === 'aim'
-      ? `${count + 1} / 5`
+      ? grandPrix ? '1 / 1' : `${count + 1} / 5`
       : mode === 'survival'
         ? `${streak} 連勝`
         : `${wins[0]} — ${wins[1]} / BO3`;
@@ -590,6 +592,12 @@ $('next').onclick = () => {
   action();
 };
 function endAttempt(ms, title) {
+  if (grandPrix) {
+    phase = 'result';
+    stopPhrase();
+    grandPrix.finish(ms >= 100 && ms < 5000 ? Math.round(ms * 10) : null);
+    return;
+  }
   count++;
   attempts.push(ms);
   if (ms !== null && ms >= 100) samples.push(ms);
@@ -622,6 +630,9 @@ function endAttempt(ms, title) {
     $('times').append(el);
   }
   window.asobiPlayer?.record('gunman', 'clear');
+  window.asobiPlayer?.result?.('gunman', {
+    valid: valid.length, speed: valid.length === 5 ? Math.max(0,600 - Math.round(avg)) : undefined,
+  });
   if (valid.length === 5) phrase(true);
   if (mode === 'practice' && valid.length === 5) offerRecord('reaction', best, valid);
 }
@@ -645,6 +656,7 @@ function duel(winner, reason) {
       showResult('賞金首を撃破', streak + ' 連勝', difference, '次の賞金首', newRound);
     } else {
       showResult('旅は、ここまで。', streak + ' 連勝', reason, 'もう一度挑む', () => start('survival'));
+      window.asobiPlayer?.result?.('gunman', { survival: streak });
       if (samples.length === streak && streak > 0) offerRecord('survival', streak, samples);
       window.asobiPlayer?.record('gunman', 'clear');
     }
@@ -667,6 +679,7 @@ function duel(winner, reason) {
         }
       },
     );
+    window.asobiPlayer?.result?.('gunman', { cpu: level + 1 });
     if (completed) window.asobiPlayer?.record('gunman', 'clear');
   } else if (wins.some((x) => x >= 2)) {
     showResult(
@@ -1114,6 +1127,7 @@ const sizes = new ResizeObserver(resize);
 for (const part of [arena, ...$('menu').children]) sizes.observe(part);
 motion.addEventListener('change', refresh);
 menu();
+grandPrix?.ready(() => start('practice'));
 
 // A cue the player saw before pausing cannot measure reaction time.
 // Re-arm only that cue, retaining the run, opponent, stage, attempts and

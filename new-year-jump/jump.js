@@ -26,6 +26,7 @@ try {
     reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
   const audio = createSound($('sound'));
+  const grandPrix = globalThis.AsobiGrandPrix;
   const data = loadProgress();
   let state = 'menu',
     lastStage = -1,
@@ -321,7 +322,7 @@ try {
     $('clock').removeAttribute('aria-hidden');
     $('share').textContent = '結果をコピー';
     $('copyText').textContent = '';
-    stageId = lastStage = chooseStage(lastStage);
+    stageId = lastStage = grandPrix ? grandPrix.seed % STAGES.length : chooseStage(lastStage);
     $('stage').textContent = 'STAGE ' + String(stageId + 1).padStart(2, '0') + ' / ' + STAGES[stageId];
     show('');
     stage.build(stageId);
@@ -341,7 +342,7 @@ try {
     startAt = playClock.performance.now();
     nextSnow = 0;
     if (!snow.hidden) snowfall(0);
-    zeroAt = startAt + 8000 + Math.floor(Math.random() * 4001);
+    zeroAt = startAt + 8000 + Math.floor((grandPrix?.daily ? grandPrix.random() : Math.random()) * 4001);
     display(startAt - zeroAt);
     audio.intro();
     window.asobiActivity?.play('new-year-jump');
@@ -402,8 +403,10 @@ try {
     effects.clear();
     $('flag').textContent = '';
     $('watch').hidden = jumped === null;
+    if (grandPrix) return grandPrix.finish(result.timeout ? null : result.ms);
     const before = data.titles.length;
     const pb = result.ok && (data.best === null || result.ms < data.best);
+    if (result.ok) window.asobiPlayer?.result?.('new-year-jump', { success: 1, precision: 1000 - result.ms });
     register(data, result, stageId, jumped);
     try {
       localStorage.setItem('new-year-jump-v1', JSON.stringify(data));
@@ -735,6 +738,7 @@ try {
   resize();
   $('start').disabled = false;
   $('start').textContent = '年越しスタート';
+  grandPrix?.ready(start);
 } catch (e) {
   console.error(e);
   document.getElementById('error').hidden = false;

@@ -1,5 +1,6 @@
 'use strict';
 const playClock = globalThis.AsobiRoom?.clock ?? globalThis;
+const grandPrix = globalThis.AsobiGrandPrix;
 const $ = selector => document.querySelector(selector);
 const canvas = $('#board'), ctx = canvas.getContext('2d');
 const { palette, jewel } = crystalArt;
@@ -74,6 +75,13 @@ function hud() {
   $('#score').textContent = game.score.toLocaleString();
   $('#target').textContent = game.target.toLocaleString();
   $('#moves').textContent = game.moves;
+  if (grandPrix && playing) {
+    $('#target').textContent = 'GP';
+    $('#objectiveStatus').textContent = '5手で最高スコアを狙おう';
+    $('#obstacles').textContent = game.moves + '手';
+    $('#progress').style.width = (5 - game.moves) * 20 + '%';
+    return;
+  }
   $('#obstacles').textContent = left;
   const goal = game.mode === 'easy' ? '宝箱を最下段へ' : '障害物をすべて消そう';
   $('#objectiveStatus').textContent = left ? (game.score < game.target ? '目標スコア ＋ ' : '') + goal : game.score >= game.target ? '目標達成！' : '障害物クリア！ あとは目標スコアへ';
@@ -382,7 +390,8 @@ function showPanel(id) {
 }
 function start(mode) {
   resetEffects();
-  game = new CrystalGame(mode);
+  game = new CrystalGame(mode, grandPrix?.random);
+  if (grandPrix) { game.moves = 5; game.target = Infinity; }
   window.asobiActivity?.play('crystal-pop');
   playing=true; paused=false; clockStart=playClock.performance.now();
   showPanel('');
@@ -399,6 +408,8 @@ function finish() {
   playClock.clearTimeout(deadlineTimer);
   playClock.clearTimeout(wakeTimer);
   draw(time());
+  if (grandPrix) return grandPrix.finish(game.score);
+  window.asobiPlayer?.result?.('crystal-pop', {combo:maxCombo, hard:+(game.won && game.mode==='hard')});
   if (game.won) window.asobiPlayer?.record('crystal-pop','clear');
   showPanel('result');
   $('#resultKicker').textContent=game.won?'BRILLIANT!':'ONE MORE SPARK';
@@ -535,5 +546,6 @@ document.addEventListener('visibilitychange',()=>{
   }
 });
 toMenu();
+grandPrix?.ready(() => start('easy'));
 
 globalThis.AsobiRoom?.connect({ active: () => playing });
