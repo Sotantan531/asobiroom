@@ -119,6 +119,7 @@ export function ranking(report, display) {
   function finish(level, time_ms, throws) {
     refresh();
     if (attempt !== account) return report('プロフィールが切り替わったため端末のみに記録しました。');
+    window.asobiPlayer?.result?.('hanger-toss', { stage: level, single: +(throws === 1) });
     if (productionRankingHost) window.asobiPlayer?.record('hanger-toss', 'clear');
     if (!rankAllowed())
       return report(

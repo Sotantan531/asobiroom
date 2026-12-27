@@ -978,6 +978,9 @@ function finish() {
   }
   $('best').textContent = '自己ベスト ' + saveBest.score.toLocaleString() + ' pt';
   $('again').focus({ preventScroll: true });
+  window.asobiPlayer?.result?.('homerun-impact', {
+    hrs, distance: Math.floor(maxDistance), hard: runMode === 'hard' ? hrs : 0,
+  });
   window.asobiPlayer?.record('homerun-impact', 'clear');
 }
 function guides() {

@@ -127,6 +127,9 @@ export function results(match, opts, { show, again, title, replay, rankedId, sig
       write(bestKey, Math.max(cards[0].total, best));
       bestLabel();
     }
+    if (!multi && !match.usedBumpers) window.asobiPlayer?.result?.('bowling', {
+      score: cards[0].total, strikes: match.stats[0].strikes, streak: match.stats[0].longest,
+    });
     window.asobiPlayer?.record('bowling', 'clear');
     header = multi
       ? cards[0].total === cards[1].total

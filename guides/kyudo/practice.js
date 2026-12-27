@@ -136,6 +136,12 @@ el('kyudoReset').addEventListener('click', event => {
   render();
   if (event.detail === 0) choices[0].focus({ preventScroll: true });
 });
-render();
+if (new URLSearchParams(location.search).get('lesson') === 'target') {
+  // Invert the windless 28 m trajectory for the first arrow in the quiz.
+  // solveShot still determines the impact and the verdict on each target.
+  lessons.target.shots[0] = [13.786625, 0.005038];
+  lessons.target.hint = '1射目は的心の真右15cm。八寸的に替えて「そのまま」で射直してみよう。';
+  document.querySelector('.kyudo-scenes [value="target"]').click();
+} else render();
 el('kyudoAnswers').open = false;
 el('kyudoLab').hidden = false;

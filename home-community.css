@@ -36,7 +36,7 @@
 .arcade-history-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:42px;padding:8px 2px;border-bottom:1px solid #71859a55;color:inherit;font-size:12px;text-decoration:none}
 .arcade-history-row strong{white-space:nowrap;font-variant-numeric:tabular-nums}
 .arcade-history-row:focus-visible{outline:2px solid currentColor;outline-offset:2px}
-/* The home profile displays the same seven awards as the player service. */
+/* Profile awards share the same source as missions and equipment. */
 #asobiCommunity .arcade-collection { scroll-margin-top: 90px; }
 #arcadeAchievementCount { font-size: 12px; }
 #arcadeAchievements {
@@ -70,3 +70,161 @@
   white-space: nowrap;
 }
 #arcadeAchievements .earned .arcade-badge-state { color: var(--as-chip-text); }
+
+/* Shared palette for the profile, collection and chart. */
+#asobiCommunity .journey-panel {
+  margin: 8px 0;
+  border: 1px solid var(--as-line);
+  border-radius: 12px;
+  padding: 0 12px;
+  color: var(--as-text);
+}
+.journey-panel summary {
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1.6;
+  font-weight: 800;
+  padding: 12px 0;
+}
+.journey-panel summary span { margin-left: 8px; font-size: 12px; color: var(--as-muted); }
+.journey-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 750;
+  gap: 5px;
+  margin: 8px 0;
+}
+#asobiCommunity .journey-actions :is(button,select) {
+  background: var(--as-soft);
+  color: var(--as-text);
+  border: 1px solid var(--as-line);
+  border-radius: 9px;
+  min-height: 42px;
+  padding: 7px 10px;
+  font: inherit;
+  max-width: 100%;
+  cursor: pointer;
+}
+#asobiCommunity .journey-actions button:disabled { opacity: .58; cursor: default; }
+#asobiCommunity .journey-actions button[aria-pressed=true],
+#asobiCommunity .journey-actions #journeyClaim:enabled {
+  background: #0a6357;
+  color: #fff;
+  border-color: #0a6357;
+}
+#asobiCommunity .journey-actions button:hover:enabled { border-color: currentColor; }
+#journeyGame { flex: 1 1 150px; min-width: 0; }
+#journeyStatus { flex: 1 0 auto; }
+#journeyPreview { position: sticky; top: 80px; z-index: 1; }
+.journey-item { border-top: 1px solid var(--as-line); padding: 12px 0; }
+.journey-item strong { font-size: 15px; }
+.journey-item small,.arcade-history-row small { display: block; margin-top: 4px; color: var(--as-muted); font-size: 12px; }
+.journey-method { font-size: 12px; line-height: 1.7; }
+.journey-method ul { padding-left: 1.4em; }
+.journey-method li { margin-block: 6px; }
+#journeyChart { font: 12px system-ui; width: 100%; max-width: 340px; margin: 0 auto; display: block; }
+#journeySuggest a,.journey-go { color: inherit; font-size: 13px; font-weight: 700; display: inline-block; padding: 10px 0; }
+#asobiCommunity .journey-title { font-size: 12px; color: #ffdf9f; }
+.journey-title:empty { display: none; }
+#asobiCommunity [data-color-reward=turquoise] .arcade-identity-meta strong { color: #86f8db; }
+#asobiCommunity [data-frame-reward=marksman] .arcade-avatar {
+  border-radius: 50% !important;
+  border: 6px double #ffdb82 !important;
+  background: radial-gradient(circle,#273345 52%,#f7cb64 53% 57%,#262634 58%) !important;
+}
+#asobiCommunity [data-frame-reward=spectrum] .arcade-avatar {
+  border-radius: 50% !important;
+  border: 5px solid transparent !important;
+  background: linear-gradient(#13293d,#13293d) padding-box,
+    conic-gradient(#ffcf65,#65fbea,#97abff,#ff96ab,#ffcf65) border-box !important;
+}
+#asobiCommunity .arcade-avatar svg { width: 87%; height: 87%; }
+#asobiCommunity [data-background-reward=fog] {
+  background: linear-gradient(95deg,#081821 20%,#08182185), repeating-linear-gradient(95deg,#537c7c 0 12px,#224a4a 14px 17px,#081821 18px 43px);
+}
+#asobiCommunity [data-background-reward=plum] {
+  background: radial-gradient(circle at 87% 35%,#e8ad53 1%,#df8a8f 1.5% 4%,transparent 4.5%),
+    radial-gradient(circle at 92% 75%,#fef4bb 1%,#eeb4c8 1.5% 4%,transparent 4.5%), #641f3b;
+}
+#asobiCommunity [data-background-reward=cosmos] {
+  background: radial-gradient(ellipse at 95% 120%,#7e48b9,transparent 54%), #151b44;
+}
+[data-effect-reward=stars] .arcade-avatar { position: relative; }
+[data-effect-reward=stars] .arcade-avatar::after {
+  position: absolute;
+  content: '✦';
+  top: -12px;
+  right: -10px;
+  color: #fff5ad;
+  font-size: 23px;
+  text-shadow: 0 0 9px #ffc862,2px 15px 0 #f8c456;
+}
+@media (prefers-reduced-motion:no-preference) {
+  [data-effect-reward=stars] .arcade-avatar::after { animation: journey-star 2s ease-in-out infinite alternate; }
+}
+@keyframes journey-star { to { transform: scale(.72); opacity: .5; } }
+#arcadeAchievements .arcade-badge[data-rarity] { border-inline-start: 4px solid var(--as-line); }
+#arcadeAchievements .earned[data-rarity=ブロンズ] { border-inline-start-color: #b87144; }
+#arcadeAchievements .earned[data-rarity=シルバー] { border-inline-start-color: #95a5ba; }
+#arcadeAchievements .earned[data-rarity=ゴールド] { border-inline-start-color: #efb335; }
+#arcadeAchievements .earned[data-rarity=プラチナ] { border-inline-start-color: #61c7cb; }
+#arcadeAchievements .earned[data-rarity=レジェンド] { border-inline-start-color: #aa83df; }
+#arcadeAchievements .earned[data-rarity=シークレット] { border-inline-start-color: #ec6996; }
+@media(max-width: 410px) {
+  #asobiCommunity .arcade-identity { gap: 10px; padding: 10px; }
+  #asobiCommunity .arcade-identity .arcade-avatar { width: 60px; height: 60px; font-size: 32px; }
+  #asobiCommunity .arcade-mission-icon { display: none; }
+  #arcadeAchievements .arcade-badge { grid-template-columns: 26px 1fr; }
+  #arcadeAchievements .arcade-badge-state { grid-column: 2; }
+}
+@media(max-height: 540px) { #journeyPreview { position: static; } }
+
+#asobiCommunity .arcade-profile-metrics small { color: var(--as-muted); font-size: 11px; }
+.theater-avatar svg { width: 94%; height: 94%; }
+.theater-avatar[data-frame-reward=marksman] { border: 3px double #ffdb82 !important; background: #262634 !important; }
+.theater-avatar[data-frame-reward=spectrum] { border: 2px solid transparent !important; background: linear-gradient(#13293d,#13293d) padding-box, conic-gradient(#ffcf65,#65fbea,#97abff,#ff96ab,#ffcf65) border-box !important; }
+#arcadeMyRank:not([hidden]) {
+  position: sticky;
+  top: 85px;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: space-between;
+  align-items: center;
+  background: #163c47;
+  color: white;
+  border-radius: 11px;
+  padding: 12px;
+  margin: 12px 0;
+  box-shadow: 0 4px 10px #11253424;
+}
+#arcadeMyRank strong { font-size: 16px; }
+#arcadeMyRank small,#arcadeLeaderboard .arcade-rank-name small:not(.asobi-admin-badge) {
+  display: block;
+  margin-top: 3px;
+  font-weight: 600;
+  font-size: 12px;
+  line-height: 1.6;
+}
+#arcadeMyRank button {
+  min-height: 42px;
+  background: #fff;
+  color: #163c47;
+  border-radius: 8px;
+  border: 0;
+  padding: 8px 12px;
+  font-weight: 800;
+  font-size: 12px;
+}
+#arcadeLeaderboard [data-mine=true] { outline: 2px solid #259788; border-radius: 8px; }
+#arcadeLeaderboard .arcade-rank-pos { font-size: 12px; white-space: nowrap; }
+#arcadeLeaderboard [data-medal] { border-radius: 5px; color: #352102; padding-block: 4px; }
+#arcadeLeaderboard [data-medal="1"] { background: #ffda71; }
+#arcadeLeaderboard [data-medal="2"] { background: #d2dce6; }
+#arcadeLeaderboard [data-medal="3"] { background: #f2be8d; }
+#arcadeLeaderboard .arcade-rank-avatar svg { width: 94%; height: 94%; }
+@media(max-height: 540px) { #arcadeMyRank:not([hidden]) { position: static; } }

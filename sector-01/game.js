@@ -110,6 +110,9 @@ function event(kind, data, g) {
     overlay.hidden = true;
     if (data === 'escape') {
       record = saveBest(g.level, g.clock);
+      window.asobiPlayer?.result?.(activityId, {
+        difficulty: { easy: 1, normal: 2, hard: 3 }[g.level], swift: +(g.clock <= 180),
+      });
       window.asobiPlayer?.record(activityId, 'clear');
     }
     return;

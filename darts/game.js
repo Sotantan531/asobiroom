@@ -521,6 +521,13 @@ function play(x, y) {
     celebrate(award);
     label += ' · ' + award;
   }
+  if (turnDone && player === 0 && !bust && (is01() || mode === 'cu')) {
+    window.asobiPlayer?.result?.('darts', {
+      bull: darts.filter(d => d.n === 25).length,
+      turn: darts.length === 3 ? earned : undefined,
+      out: is01() && win ? earned : undefined,
+    });
+  }
   remember(x, y, h, label, award);
   $('flash').textContent = award ? label.slice(0, -(' · ' + award).length) : label;
   render();

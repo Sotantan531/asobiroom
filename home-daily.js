@@ -67,6 +67,12 @@
     </div>`;
   const get = selector => body.querySelector(selector);
   const selector = get('.daily-select');
+  // Only link to a lesson that covers this exact question. The guide runs
+  // in isolation, with no score submission or game-start telemetry.
+  const practice = new Map([
+    ['crystal-pop', 't-shape'], ['kyudo', 'target'], ['new-year-jump', 'apex'],
+    ['darts', 'double21'], ['zero-dive', 'pool'],
+  ]);
   const buttons = [...body.querySelectorAll('.daily-answers button')];
   const image = get('img');
   const response = get('.daily-response');
@@ -120,6 +126,18 @@
     const why = round.explanation.cloneNode(true);
     why.prepend(verdict);
     response.replaceChildren(why);
+    const lesson = practice.get(round.id);
+    if (lesson && !links.querySelector('.daily-practice')) {
+      const link = round.guide.cloneNode(false);
+      const url = new URL(link.href);
+      url.searchParams.set('lesson', lesson);
+      url.hash = 'practice';
+      link.href = url.href;
+      link.className = 'daily-practice';
+      link.textContent = 'この状況で練習する';
+      link.setAttribute('aria-label', round.name + 'のガイドでこの状況を練習する');
+      links.prepend(link);
+    }
     // A short screen should still show the reason, without moving the active button off screen.
     const bottom = response.getBoundingClientRect().bottom;
     const available = innerHeight - (matchMedia('(max-width: 860px)').matches ? 74 : 12);

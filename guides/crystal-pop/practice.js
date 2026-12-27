@@ -361,7 +361,7 @@
   }
 
   cells.forEach(cell => { cell.tabIndex = -1; });
-  choose(0);
+  choose(new URLSearchParams(location.search).get('lesson') === 't-shape' ? 1 : 0);
   root.hidden = false;
   document.querySelector('.gem-print').hidden = true;
 })();

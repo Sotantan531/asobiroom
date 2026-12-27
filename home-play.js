@@ -131,6 +131,7 @@
     const lead = latest[0];
     const shortDate = (date) => Number(date.slice(5, 7)) + '/' + Number(date.slice(8));
     const sorts = { recommended: 'おすすめ順', ...host.sorts };
+    if (host.catalog) sorts.related='未プレイ優先';
     const deck = document.createElement('section');
     deck.className = 'ap-deck';
     const dialog = document.createElement('dialog');
@@ -221,6 +222,14 @@
       <div class="ap-grid" id="apGames"></div>
       <div class="ap-empty" hidden></div>
       <section class="ap-dev" hidden><h2>開発中のゲーム</h2><div class="ap-grid"></div></section>`;
+    const discovery = host.catalog && window.createAsobiDiscovery?.({host,deck,search,refresh,filterSearch,reset});
+    if (host.grandPrix) {
+      const a=document.createElement('a');
+      a.className='ap-prix';
+      a.href=host.grandPrix;
+      a.innerHTML=svg('trophy')+'<b>ASOBI GRAND PRIX</b>1台で2〜4人'+svg('next');
+      $('.ap-tools').before(a);
+    }
     const news = $('.ap-news');
     if (lead) {
       const game = registered.get(lead.id);
@@ -350,6 +359,13 @@
         <span class="ap-about">${svg('info')}<span>遊び方</span></span>
       </button>`;
       el.querySelector('a').prepend(picture(g));
+      window.asobiPreview?.(el.querySelector('.ap-image'),g,host.preview?.(g));
+      el.querySelector('.ap-image').append(el.querySelector('.ap-count'));
+      if (!update && !g.dev) {
+        const badge=document.createElement('span');
+        badge.className='ap-updated ap-trend';
+        el.querySelector('.ap-cover').append(badge);
+      }
       cards.set(g.id, el);
       return el;
     }
@@ -385,6 +401,13 @@
         const el = card(g),
           ref = container.children[i];
         if (ref !== el) container.insertBefore(el, ref || null);
+        const badge=el.querySelector('.ap-trend');
+        if (badge) {
+          const hot=state.loaded && state.period==='week' && counts && state.counts[g.id]>=20 &&
+            released.filter(x=>state.counts[x.id]>=state.counts[g.id]).length<=3;
+          badge.textContent=host.catalog?.isNew(g)?'NEW':hot?'HOT':'';
+          badge.hidden=!badge.textContent;
+        }
         const count = el.querySelector('.ap-count');
         const text = countText(g, counts);
         const note = text ? period + 'のプレイ回数 ' + text : '';
@@ -403,7 +426,9 @@
       const favsOnly = tab === 'favorites';
       const inLibrary = tab === 'library';
       const hasRecent = games.some((g) => state.recent[g.id]);
-      const home = tab === 'home' && !q;
+      const filtered = !!discovery?.keys.size;
+      const home = tab === 'home' && !q && !filtered;
+      if ($('.ap-prix')) $('.ap-prix').hidden=!home || genre !== 'すべて';
       historyChip.hidden = !hasRecent;
       $('.ap-tools').classList.toggle('has-history', hasRecent);
       if (!hasRecent && genre === '最近遊んだ') genre = 'すべて';
@@ -415,7 +440,8 @@
       if (host.quickPlay) host.quickPlay.hidden = !home;
       const list = entries.filter((g) => {
         if (favsOnly && !isFavorite(g.id)) return false;
-        if (g.dev && !(inLibrary || favsOnly || q || genre !== 'すべて')) return false;
+        if (filtered && !host.catalog.accepts(g, discovery.keys, state)) return false;
+        if (g.dev && !(filtered || inLibrary || favsOnly || q || genre !== 'すべて')) return false;
         if (genre === '最近遊んだ' && !state.recent[g.id]) return false;
         if (genre !== 'すべて' && genre !== '最近遊んだ' && gameGenre(g) !== genre) return false;
         return !q || host.matches(g, q);
@@ -423,6 +449,11 @@
       const mode = genre === '最近遊んだ' ? 'recent' : sort;
       current =
         mode === 'recommended' || (mode === 'popular' && !state.loaded) ? list : host.sorted(list, mode, state);
+      if (mode === 'related') {
+        const last = entries.filter(g=>state.recent[g.id]>0).sort((a,b)=>state.recent[b.id]-state.recent[a.id])[0];
+        const score = g => Number(!host.catalog.played(g,state))*2 + Number(last && gameGenre(g)===gameGenre(last));
+        current = list.slice().sort((a,b)=>score(b)-score(a));
+      }
       if (favsOnly && mode === 'recommended')
         current.sort((a, b) => state.favorites.indexOf(a.id) - state.favorites.indexOf(b.id));
       const showHeading = !home;
@@ -456,12 +487,13 @@
           ? `${svg('heart')}<h2>お気に入りはまだありません</h2><p>ゲームのハートを押すと、ここに追加できます。</p><button type="button" data-browse>ゲームを探す</button>`
           : `${svg('search')}<h2>ゲームが見つかりません</h2><p>別のキーワードやジャンルでお試しください。</p><button type="button" data-reset>絞り込みを解除</button>${host.catalogHref ? '<div class="ap-other-modes"><a href="/games.html#local">1台で2人</a><a href="/games.html#online">オンライン</a><a href="/games.html#practice">練習する</a></div>' : ''}`;
       }
+      discovery?.update(current,state);
       reconcile(grid, current, mode === 'popular');
       const showDev = dev.length && home && genre === 'すべて';
       $('.ap-dev').hidden = !showDev;
       if (showDev) reconcile($('.ap-dev .ap-grid'), dev);
       syncHearts(deck);
-      host.onFilter?.(!!q || genre !== 'すべて');
+      host.onFilter?.(filtered || !!q || genre !== 'すべて');
     }
 
     const choices = () => (deck.isConnected && current.length ? current : released);
@@ -515,6 +547,8 @@
       clear.hidden = true;
     }
     function reset() {
+      discovery?.clear();
+      sort='recommended';
       genre = 'すべて';
       clearSearch();
       $('.ap-filters').scrollLeft = 0;
@@ -548,7 +582,7 @@
         go(d.libTab);
         return;
       }
-      if (d.play) host.played?.(d.play);
+      if (d.play) { discovery?.remember(); host.played?.(d.play); }
       if (d.libFav) {
         const index = current.findIndex((g) => g.id === d.libFav);
         host.toggle(d.libFav);

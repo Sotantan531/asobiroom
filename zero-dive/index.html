@@ -197,7 +197,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 </dialog>
 <a class="asobi-home-link" href="/" aria-label="asobiroom ホームへ戻る">⌂ ホームへ</a>
 <script src="../asobi-config.js?v=a87cac02b74a"></script>
-<script src="../asobi-player.js?v=perf20261208"></script>
+<script src="../asobi-progress.js?v=20261227"></script><script src="../asobi-player.js?v=journey20261227"></script>
 <script>
 // A single IndexedDB transaction imports pre-online history once per browser.
 // New events receive independent IDs so concurrent tabs and retries are additive.
@@ -1628,6 +1628,7 @@ function setupArchive(questions, scenes, getStats, showArea) {
     $('.frame').inert=true;
     if(correct===10) finaleTimer = playClock.setTimeout(() => oceanBgm.stop(), 6500);
     else oceanBgm.stop();
+    window.asobiPlayer?.result?.('zero-dive', {correct});
     if(correct===10)window.asobiPlayer?.record('zero-dive','clear');
     stats.finished++;if(correct===10)stats.wins++;stats.best=Math.max(stats.best,correct);for(let i=0;i<correct;i++)stats.stageCounts[i]=(stats.stageCounts[i]||0)+1;saveStats();renderHeader();renderStats();
     const scene = sceneData[correct];

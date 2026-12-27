@@ -16,6 +16,22 @@ const lessons = [...examples.children].map((section) => ({
   hint: section.querySelector('p').textContent,
   reason: section.querySelector('details p').textContent,
 }));
+if (new URLSearchParams(location.search).get('lesson') === 'pool') {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = '今日の一問';
+  const label = document.createElement('b');
+  label.textContent = 'プール';
+  button.append(label);
+  find('.dive-steps').prepend(button);
+  steps.unshift(button);
+  lessons.unshift({
+    title: '競泳の長水路プールを片道泳ぐと何cm？',
+    hint: '片道は50m。1mは100cmなので、50の右に0を2個足しましょう。',
+    base: '5', zeros: 3, unit: 'cm', count: 0, start: 0, revealed: false,
+    reason: '50 × 100 ＝ 5,000cm。最初の数字は5なので、追加する0は3個です。',
+  });
+}
 const more = find('.dive-more');
 const less = find('.dive-less');
 const check = find('.dive-check');
@@ -91,7 +107,7 @@ function select(index) {
   find('.dive-prompt p').textContent = lesson.hint;
   find('.dive-reading').setAttribute('aria-label', '最初の数字は' + lesson.base);
   answer.textContent = lesson.reason;
-  next.textContent = active === lessons.length - 1 ? '第1問に戻る' : '次の問題へ';
+  next.textContent = active === lessons.length - 1 ? (steps.length === 4 ? '今日の一問に戻る' : '第1問に戻る') : '次の問題へ';
   update();
 }
 

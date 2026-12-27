@@ -129,6 +129,15 @@
     impactHard: ['ホームラン · ハード', '/api/sports-ranks?board=impact-hard-v1'],
     zero: ['深海ゼロダイブ', '/api/zero-ranking'],
   };
+  const scoreRules = {
+    bowling: 'ランキング戦の自己ベスト。13ポンド、ハウス、補助・バンパーなし。10フレームのピン数から再計算します。',
+    impact: '通常の自己ベスト。ミートS・パワーSで10球。得点、本塁打数、最大飛距離の順で比較します。',
+    impactHard: 'ハードの自己ベスト。ミートE・パワーEで10球。得点、本塁打数、最大飛距離の順で比較します。',
+    zero: '深海ゼロダイブで登録した記録を得点順に表示します。同じ名前で複数の記録が入ることがあります。',
+  };
+  function scoreRank(row) {
+    return rankData.findIndex(r=>r.score===row.score && r.hrs===row.hrs && r.maxDistance===row.maxDistance)+1;
+  }
   function rankHtml(s) {
     const buttons =
       '<div class="lib-chips">' +
@@ -153,15 +162,16 @@
         '</div><p class="lib-note">' +
         esc(s.status) +
         '</p>' +
+        (s.loaded ? window.asobiTrends?.render(games,s.periods,s.at,esc,'data-lib-open') || '' : '') +
         (s.loaded
           ? '<div class="lib-panel">' +
             ranked(s)
               .map(
-                (g, i) =>
+                (g, i, rows) =>
                   '<button type="button" class="lib-rank-row" data-lib-open="' +
                   esc(g.id) +
                   '"><b>' +
-                  (i + 1) +
+                  (s.counts[g.id]>0 ? rows.findIndex(x=>s.counts[x.id]===s.counts[g.id])+1 : '—') +
                   '</b><span>' +
                   esc(g.title) +
                   '</span><small>' +
@@ -183,7 +193,7 @@
         )
         .join('') +
       '</select></div><p class="lib-note">' +
-      esc(rankStatus) +
+      esc(scoreRules[rankBoard]) + ' 同じ成績は同順位。' + esc(rankStatus) +
       '</p>' +
       (rankData
         ? '<div class="lib-panel">' +
@@ -192,7 +202,7 @@
                 .map(
                   (r, i) =>
                     '<div class="lib-rank-row"><b>' +
-                    (i + 1) +
+                    scoreRank(r) +
                     '</b><span>' +
                     esc(p.publicName(r.name)) +
                     '</span><small>' +
@@ -221,7 +231,7 @@
       if (n !== rankSeq) return;
       if (!Array.isArray(a)) throw Error();
       rankData = a.filter((x) => x && typeof x.name === 'string' && Number.isFinite(x.score)).slice(0, 20);
-      rankStatus = '上位20件';
+      rankStatus = '上位20件まで。取得した記録は'+rankData.length+'件です。';
     } catch {
       if (n !== rankSeq) return;
       rankStatus = 'ランキングを取得できませんでした。';
@@ -239,6 +249,8 @@
     quickPlay,
     catalogHref: '/games.html',
     games,
+    catalog: c,
+    grandPrix:'./grand-prix/',
     genre: genreLabel,
     sorts: { ...c.SORTS, name: '名前順' },
     matches: (g, q) => c.matchesSearch({ ...g, genre: g.genre + ' ' + genreLabel(g) }, q),
@@ -284,7 +296,13 @@
               ? ![profileCard, missionCard, achCard, pwaCard].includes(x)
               : true;
     if (tab === 'ranking' && rankMode !== 'xp') hub.hidden = true;
-    for (const e of p.get().recent || [])
+    const player=p.get();
+    s.plays=player.games;
+    s.clears=games.filter(g=>{
+      const id=g.id==='sector-01'?'sector-09':g.id;
+      return player.journey?.best?.[id+'.clear']>0 || player.recent?.some(e=>e.game===id && e.action==='clear');
+    }).map(g=>g.id);
+    for (const e of player.recent || [])
       if (e.action === 'start') {
         const id = e.game === 'sector-09' ? 'sector-01' : e.game;
         s.recent[id] = Math.max(s.recent[id] || 0, e.time || 0);

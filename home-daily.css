@@ -179,6 +179,7 @@
   #dailyPlay .daily-answers span { width: 22px; height: 22px; }
   #dailyPlay .daily-links { display: grid; grid-template-columns: auto auto; gap: 7px; justify-content: stretch; }
   #dailyPlay .daily-links a { padding-inline: 6px; font-size: 13px; }
+  #dailyPlay .daily-links .daily-practice { grid-column: 1 / -1; }
 }
 @media (max-width: 360px) {
   #quickPlay { --link-space: 115px; }

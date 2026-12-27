@@ -55,8 +55,53 @@
   const shared = new Set(['gunman', 'reversi', 'darts', 'billiards', 'gravity-crash', 'shogi', 'bowling']);
   const casual = new Set(['new-year-jump', 'gunman', 'otoshidama-gacha', 'crystal-pop', 'reversi', 'shogi']);
   const guided = new Set(['bowling', 'reversi', 'new-year-jump', 'darts', 'crystal-pop', 'sector-02', 'zero-dive', 'kyudo']);
+  // Verified score submission routes (not the shared XP board).
+  const ranked = new Set(['bowling','darts','gunman','hanger-toss','homerun-impact','zero-dive']);
+  const known = new Set(games.map(g => g.id));
+  const readings = {
+    'otoshidama-gacha':'おとしだまがちゃ', 'new-year-jump':'としこしじゃんぷ',
+    'gravity-crash':'ぐらびてぃくらっしゅ', 'hanger-toss':'はんがーとす',
+    'choice-ten':'にたくらっしゅ', 'sector-01':'かくりくかく せきぞうのていえん',
+    'sector-02':'かくりくかく のろわれたやしき', 'gunman':'はやうちがんまん',
+    'zero-dive':'しんかいぜろだいぶ', darts:'ふらいとらいんだーつ',
+    billiards:'びりやーどくらぶ', bowling:'ぽけっとぼうりんぐ', kyudo:'いっしゃのま'
+  };
+  function modes(game) {
+    const id = game.id;
+    const result = [];
+    if (known.has(id)) result.push('solo');
+    if (online.has(id)) result.push('online');
+    if (shared.has(id)) result.push('local');
+    if (online.has(id) || shared.has(id)) result.push('multi');
+    if (ranked.has(id)) result.push('ranked');
+    if (game.weight === 2) result.push('3d');
+    if (game.weight === 0) result.push('light');
+    return result;
+  }
+  function played(g, state) {
+    const id = g.id === 'sector-01' ? 'sector-09' : g.id;
+    return state.recent?.[g.id] > 0 || state.plays?.[id] > 0;
+  }
+  function accepts(g, keys, state) {
+    if (!keys.size) return true;
+    const modesForGame = modes(g);
+    for (const key of keys) {
+      switch (key) {
+        case 'favorite': if (!state.favorites.includes(g.id)) return false; break;
+        case 'unplayed': if (played(g,state)) return false; break;
+        case 'cleared': if (!state.clears?.includes(g.id)) return false; break;
+        case '1': case '3': case '5': if (!(g.minutes > 0 && g.minutes <= Number(key))) return false; break;
+        case 'long': if (!(g.minutes > 5)) return false; break;
+        default: if (!modesForGame.includes(key)) return false;
+      }
+    }
+    return true;
+  }
   function playTerms(id) {
     return [
+      known.has(id) && 'ひとり 一人 1人 ソロ',
+      (shared.has(id) || online.has(id)) && '複数人 マルチ',
+      ranked.has(id) && 'ランキング',
       online.has(id) && 'オンライン対戦 通信対戦 ネット対戦 別々の端末 離れた友達 友だち ともだち',
       shared.has(id) && '1台で2人 1台でふたり 二人対戦 2人対戦 ふたり対戦 2人プレイ 二人プレイ 同じ端末 ローカル対戦 友達 友だち ともだち',
       casual.has(id) && 'ミニゲーム',
@@ -68,8 +113,31 @@
   }
   function matchesSearch(game, query) {
     const words = normalizeSearch(query).split(/\s+/).filter(Boolean);
-    const haystack = normalizeSearch([game.title,game.id,game.genre,game.description,game.cue,SEARCH_ALIASES[game.id],playTerms(game.id)].filter(Boolean).join(' '));
-    return words.every(word=>haystack.includes(word));
+    const haystack = normalizeSearch([game.title,game.id,game.genre,game.description,game.cue,readings[game.id],SEARCH_ALIASES[game.id],playTerms(game.id)].filter(Boolean).join(' '));
+    const compact = s => s.replace(/[・ ._ー—-]/g,'');
+    return words.every(word => haystack.includes(word) ||
+      (compact(word).length >= 2 && compact(haystack).includes(compact(word))));
+  }
+  // Suggest corrections separately. Never relax genre or mode restrictions silently.
+  function corrections(items, query) {
+    const q = normalizeSearch(query);
+    if (q.length < 3 || q.length > 35) return [];
+    function distance(word) {
+      if (Math.abs(word.length - q.length) > 2) return Infinity;
+      let row = Array.from({length:q.length+1}, (_,i)=>i);
+      for (const c of word) {
+        const next = [row[0]+1];
+        for (let j=0; j<q.length; j++)
+          next.push(Math.min(next[j]+1,row[j+1]+1,row[j]+Number(c!==q[j])));
+        row = next;
+      }
+      return row[q.length];
+    }
+    return items.map(game => {
+      const terms = [game.id,game.title,readings[game.id],SEARCH_ALIASES[game.id]].filter(Boolean);
+      const d = Math.min(...normalizeSearch(terms.join(' ')).split(/[ ・—]+/).filter(Boolean).map(distance));
+      return {game,d};
+    }).filter(x=>x.d<=(q.length>5?2:1)).sort((a,b)=>a.d-b.d).map(x=>x.game);
   }
   function selectGames(items, state) {
     const tags = state.tags instanceof Set ? state.tags : new Set(state.tags || []);
@@ -94,7 +162,7 @@
       return (Number.isNaN(order) ? 0 : order) || a.recommended - b.recommended;
     });
   }
-  const api = { games, GENRES, SORTS, WEIGHTS, isNew, selectGames, matchesSearch };
+  const api = { games, GENRES, SORTS, WEIGHTS, isNew, selectGames, matchesSearch, modes, accepts, played, corrections };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (!root.document) return;
   const document = root.document, shelf = document.querySelector('#shelf');
@@ -320,7 +388,7 @@
     return game;
   }
   controls.querySelector('#catalogRandom').addEventListener('click', pick);
-  root.asobiCatalog = { ...api, pick, getVisible: () => [...visible], snapshot:()=>({favorites:[...state.favorites],recent:{...state.recent},counts:{...state.counts},totalCounts:{...state.totalCounts},period:state.period,loaded:!!loadedPeriod,status:countStatus}),toggleFavorite:id=>cards.get(id)?.querySelector('.catalog-favorite')?.click(),setPeriod:p=>{if(!['day','week','month','all'].includes(p)||p===state.period)return;state.period=p;period.value=p;void refreshPopularity()} };
+  root.asobiCatalog = { ...api, pick, getVisible: () => [...visible], snapshot:()=>({periods:popularity?.periods,at:popularity?.at,favorites:[...state.favorites],recent:{...state.recent},counts:{...state.counts},totalCounts:{...state.totalCounts},period:state.period,loaded:!!loadedPeriod,status:countStatus}),toggleFavorite:id=>cards.get(id)?.querySelector('.catalog-favorite')?.click(),setPeriod:p=>{if(!['day','week','month','all'].includes(p)||p===state.period)return;state.period=p;period.value=p;void refreshPopularity()} };
   const headingCount = document.querySelector('.asobi-games-heading small');
   if (headingCount) headingCount.textContent = cards.size + '本のゲームから、お気に入りを見つけよう。';
   render();

@@ -252,6 +252,7 @@ function review() {
 function end(message,won,kind) {
   if (phase==='end') return;
   stopRound();
+  window.asobiPlayer?.result?.('dobon-quiz', {correct:count});
   if (won) window.asobiPlayer?.record('dobon-quiz','clear');
   phase='end';
   document.body.dataset.screen='end';

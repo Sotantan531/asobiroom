@@ -16,7 +16,7 @@ const peak = jumpHeight(APEX_MS / 1000);
 const countdown = 3000;
 let midnight = null;
 let frame = 0;
-let last = -APEX_MS;
+let last = new URLSearchParams(location.search).get('lesson') === 'apex' ? -180 : -APEX_MS;
 
 function say(title, text) {
   const strong = document.createElement('strong');

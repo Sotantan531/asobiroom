@@ -320,6 +320,8 @@ function finish(winner, reason) {
   $('endReplay').hidden = remote || !film.highlight();
   $('rematchButton').textContent = remote ? 'オンラインで再戦' : 'もう一戦 →';
   if (!remote) {
+    if (winner === 0 && selection.opponent === 'cpu')
+      window.asobiPlayer?.result?.('billiards', { cpu: 1, [rules.mode === '8' ? 'eight' : 'nine']: 1 });
     if (winner === 0) window.asobiPlayer?.record('billiards', 'clear');
     window.asobiShare?.mount($('endDetail'), 'billiards', [headline, reason]);
   }

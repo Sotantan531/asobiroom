@@ -258,6 +258,9 @@ function finish(winner, reason = '') {
   $('finalWhite').textContent = w;
   const local = mode === 'local',
     won = winner && (local || winner === player);
+  if (mode === 'cpu' && won) window.asobiPlayer?.result?.('reversi', {
+    level, stones: player === 1 ? b : w, clear: 1,
+  });
   $('winner').textContent = !winner
     ? '引き分け'
     : (local ? sideName(winner) : winner === player ? 'あなた' : mode === 'cpu' ? 'CPU' : '相手') + 'の勝利！';

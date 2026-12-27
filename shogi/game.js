@@ -627,6 +627,7 @@ function finish(winner, reason) {
   release();
   clear();
   playing = paused = busy = false;
+  if (mode === 'cpu' && winner === near) window.asobiPlayer?.result?.('shogi', { level, clear: 1 });
   $('winner').textContent = winner === 0 ? '引き分け' : human(winner) + 'の勝利';
   $('resultReason').textContent = reason + ' · ' + ply() + '手';
   $('cursor').max = String(ply());

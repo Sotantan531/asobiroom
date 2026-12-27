@@ -75,6 +75,9 @@ function event(type, data) {
     case 'win':
     case 'lose': {
       const result = record(s);
+      if (s.success) window.asobiPlayer?.result?.('sector-02', {
+        difficulty: { easy: 1, normal: 2, hard: 3 }[s.level], clean: +(s.misses === 0),
+      });
       if (s.success) window.asobiPlayer?.record('sector-02', 'clear');
       phase();
       results(result);

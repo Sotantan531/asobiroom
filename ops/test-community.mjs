@@ -178,6 +178,7 @@ function browser({ send }, localStorage = storage(), privacy = { globalPrivacyCo
     },
   };
   sandbox.window = sandbox;
+  runInNewContext(readFileSync(new URL('../asobi-progress.js',import.meta.url),'utf8'), sandbox, {filename:'asobi-progress.js'});
   runInNewContext(playerSource, sandbox, { filename: 'asobi-player.js' });
   return {
     player: sandbox.asobiPlayer, connection, traffic, localStorage,
@@ -386,4 +387,73 @@ test('anonymous measurements exclude profile data and respect browser and site o
   }
   assert.equal(db.sql.prepare("SELECT COUNT(*) n FROM dev_usage_events WHERE kind='play' AND game='darts'").get().n, 1);
   assert.equal(db.sql.prepare('SELECT COUNT(*) n FROM community_events').get().n, 0);
+});
+
+test('journey awards, time scopes, opt-out, migration and one-time restore in two clients', async t=>{
+  const db=fixture(t);
+  const tab=browser(db), p=tab.player;
+  await p.ready();
+  p.setCommunityPublish(false);
+  const badges=p.achievements();
+  assert.equal(badges.length,88);
+  assert.equal(new Set(badges.map(x=>x.id)).size,badges.length);
+  for (const game of Object.keys(p.GAMES)) {
+    const n=badges.filter(x=>x.game===game).length;
+    assert.ok(n>=3 && n<=5,game);
+  }
+  assert.equal(p.chooseReward('blaze'),false);
+  p.record('bowling');
+  p.result('bowling',{score:220,streak:3,strikes:7});
+  assert.equal(p.chooseReward('blaze'),true);
+  assert.equal(p.chooseReward('blaze',true),true);
+  const saved=p.get();
+  assert.equal(saved.journey.outfit.icon,'blaze');
+  assert.equal(saved.journey.earned['bowling.score.200'],now);
+  assert.equal(saved.journey.earned['bowling.score.300'],undefined);
+  p.result('bowling',{score:220});
+  assert.equal(p.get().xp,saved.xp);
+  assert.equal(p.get().journey.daily['bowling.improved'],undefined);
+  p.result('bowling',{score:222});
+  assert.equal(p.get().journey.daily['bowling.improved'],1);
+  p.record('kyudo');p.record('gunman');
+  assert.equal(p.missions().find(x=>x.id==='weekly').current,3);
+  assert.ok(p.claimAll()>0);
+  assert.equal(p.claimAll(),0);
+  assert.equal(p.missions('2026-12-18').find(x=>x.id==='best').current,0);
+  assert.equal(p.missions('2026-12-18').find(x=>x.id==='weekly').claimed,true);
+  assert.equal(p.missions('2026-12-21').find(x=>x.id==='weekly').claimed,false);
+  const backup=await p.createBackup();
+  const writes=()=>db.sql.prepare('SELECT total_changes() n').get().n;
+  const before=writes();
+  await p.ready();await p.ready();
+  assert.equal(writes(),before,'unchanged profile polls skip writes');
+  const restored=browser(db).player;
+  await restored.ready();
+  const me=await restored.restoreBackup(backup.key);
+  assert.equal(me.journey.best['bowling.score'],222);
+  assert.equal(me.journey.earned['bowling.score.200'],now);
+  assert.equal(me.journey.outfit.icon,'blaze');
+  assert.equal(me.journey.favorites.blaze,true);
+  assert.equal(restored.claimAll(),0);
+  assert.equal(tab.localStorage.getItem(publishKey),'off');
+  assert.equal(db.sql.prepare('SELECT COUNT(*) n FROM community_events').get().n,0);
+});
+
+test('older saves retain XP and milestones without inventing past unlock dates', async t=>{
+  const db=fixture(t), local=storage();
+  const old={id:randomUUID(),games:{kyudo:5},starts:5,clears:1,xp:75,claimed:{},recent:[{game:'kyudo',action:'clear',time:now}]};
+  local.setItem('asobiroom-player-v1',JSON.stringify(old));
+  local.setItem(publishKey,'off');
+  const p=browser(db,local).player;
+  const me=await p.ready();
+  assert.equal(me.xp,75);
+  assert.equal(me.level,2);
+  assert.equal(me.journey.earned.first,0);
+  assert.equal(me.journey.best['kyudo.clear'],1);
+  assert.equal(me.journey.best['kyudo.hits'],undefined);
+  assert.equal(p.publishCommunity(),false);
+  const corrupt=storage();
+  corrupt.setItem('asobiroom-player-v1','{"xp":65');
+  await browser(db,corrupt).player.ready();
+  assert.equal(corrupt.getItem('asobiroom-player-v1-recovery'),'{"xp":65');
 });

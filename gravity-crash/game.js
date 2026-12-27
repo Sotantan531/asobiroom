@@ -137,6 +137,8 @@ export function game(T, C) {
     window.asobiActivity?.play('gravity-crash');
   }
   function recap(won) {
+    if (started && !finished && won && mode === 'cpu')
+      window.asobiPlayer?.result?.('gravity-crash', { cpu: 1, removed: posts.filter(p => p.gone).length });
     if (started && !finished && won) window.asobiPlayer?.record('gravity-crash', 'clear');
     finished = true;
     $('#banner').hidden = true;

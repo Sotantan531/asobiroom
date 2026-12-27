@@ -2840,6 +2840,17 @@ function recordResults() {
     if (shots > 0 && improved)
       localStorage.setItem(key, JSON.stringify({ hits, total: shots, points, date: new Date().toISOString() }));
   } catch {}
+  if (!cfg.coach && shots > 0) {
+    let run = 0, streak = 0;
+    for (const r of records) {
+      run = r.hit ? run + 1 : 0;
+      streak = Math.max(streak, run);
+    }
+    window.asobiPlayer?.result?.('kyudo', {
+      hits, streak, four: shots === 4 ? hits : 0, perfect: hits === shots ? hits : 0,
+      far: pointRound() ? points : 0, rate: shots >= 4 ? Math.round(100 * hits / shots) : undefined,
+    });
+  }
   window.asobiPlayer?.record?.('kyudo', 'clear');
   audio.win();
   updateBest();

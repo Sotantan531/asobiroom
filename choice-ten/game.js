@@ -395,6 +395,7 @@ function finish(ok,kind=ok?'clear':'timeout') {
   renderNav();
   const n=solved.filter(Boolean).length;
   const dialog=$('dialog');
+  window.asobiPlayer?.result?.('choice-ten', {correct:n, left:ok?Math.floor(remainingMs/1000):0});
   dialog.className='dialog result';
   dialog.dataset.kind=kind;
   dialog.innerHTML='<h1 id="heading"></h1><p class="result-count"></p>'+

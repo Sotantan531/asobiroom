@@ -64,6 +64,7 @@
     if (!me) return;
     profile.querySelector('.theater-avatar').textContent = me.avatar;
     profile.querySelector('.theater-avatar').dataset.frame = me.frame || 'classic';
+    window.asobiPlayer?.applyIcon?.(profile.querySelector('.theater-avatar'),me);
     profile.querySelector('strong').textContent = me.name;
     const summary = 'Lv. ' + me.level + ' · ' + me.xp.toLocaleString('ja-JP') + ' XP';
     profile.querySelector('small').textContent = summary;
@@ -74,7 +75,7 @@
       rail.querySelector('.theater-rail-player small').textContent = summary;
       rail.querySelector('.theater-rail-avatar').textContent = me.avatar;
       rail.querySelector('.theater-rail-avatar').dataset.frame = me.frame || 'classic';
-      const missions = window.asobiPlayer.missions();
+      const missions = window.asobiPlayer.missions().filter(m=>!m.period);
       rail.querySelector('.theater-mission-count').textContent = missions.filter(m => m.current >= m.target).length + ' / ' + missions.length;
     }
   }
@@ -132,6 +133,7 @@
     </nav>`;
   hero.append(rail);
   hub.querySelector('.arcade-grid').prepend(
+    hub.querySelector('#arcadeProfile'),
     hub.querySelector('#arcadeMissions').closest('.arcade-card'),
     hub.querySelector('#arcadeRankings'),
     hub.querySelector('#arcadeFeed').closest('.arcade-card'),
