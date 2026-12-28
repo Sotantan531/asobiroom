@@ -44,6 +44,15 @@ def contest(browser,data):
         assert events.count('flight')==10
         assert 0<events.count('replay')==sum('ホームラン' in row for row in history)<10
         screen(p,'scorecard')
+        p.tap('#legacyReplay-1')
+        p.wait_for_selector('#stage[data-phase="studio"]')
+        p.tap('#nightHit')
+        for lens in ('bench','infield'):
+            p.select_option('#nightLens',lens)
+            assert p.input_value('#nightLens')==lens
+            screen(p,lens)
+        p.tap('#nightEnd')
+        p.wait_for_selector('#again')
         p.tap('#again')
         p.wait_for_selector('#dmStyle')
         assert p.inner_text('#left')=='10'

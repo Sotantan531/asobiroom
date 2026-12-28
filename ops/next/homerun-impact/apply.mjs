@@ -3,7 +3,7 @@ import {autoscale} from './autoscale.mjs';
 import {visual} from './visual.mjs';
 import {connect} from './connect.mjs';
 import {diamond} from './diamond.mjs';
-const scripts=['motion.js','athlete.js','receiver.js','pitch-control.js','innings.js','diamond-field.js','mechanics.js','match.js','mound.js','season.js','flood.js','grandstand.js','battery.js','diagrams.js','dugout.js','reel.js','league.js','night.css'];
+const scripts=['stadium.js','motion.js','athlete.js','receiver.js','pitch-control.js','innings.js','diamond-field.js','mechanics.js','match.js','mound.js','season.js','flood.js','grandstand.js','battery.js','diagrams.js','dugout.js','reel.js','league.js','night.css'];
 export function apply(files){
   const changes={};
   const edit=(k,a,b)=>{

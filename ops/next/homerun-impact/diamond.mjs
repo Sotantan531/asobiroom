@@ -215,6 +215,42 @@ mode();`);
   const receive=state==='pitch'?clamp((clock-pitch.start-pitch.duration+.05)/.17,0,1):0;
   club.receiving(league.match.wasPitching,catchTarget,receive);`);
   game("league.watch?'投手視点・打撃を再現中'", "league.watch?league.match.release||'投球を再現中'");
+  // Keep a single measured footprint for side seating, foul ground,
+  // collision and the team boxes. Do not render the old intersecting banks.
+  const park='homerun/park.js',gallery='homerun/gallery.js';
+  edit(park,"import {backstop,seesBack} from '../next/homerun-impact/grandstand.js';",
+    "import {along,infieldBowl} from '../next/homerun-impact/stadium.js';");
+  span(park,'  // Short-cut grass','  strip(\n    turf,',
+    `  for(const side of [-1,1]){
+    const pole=side<0?dim.left:dim.right;
+    polygon([[0,0],along(side,0,18.3),along(side,40,18.3),along(side,pole,0)],turf,-.009);
+  }
+  const apron=add(new T.CircleGeometry(18.3,48,Math.PI*1.25,Math.PI*.5),turf,0,-.012,0);
+  apron.rotation.x=-Math.PI/2;
+  const plateDirt=add(new T.CircleGeometry(3.96,64),soil,0,.031,0);
+  plateDirt.rotation.x=-Math.PI/2;
+`);
+  span(park,'  const infield = [[0, 3]];', '  polygon(infield, soil, 0.018);',
+    `  const infield=[[0,0]],radius=28.96;
+  const arc=A+Math.asin(18.44*Math.sin(A)/radius);
+  for(let i=0;i<=64;i++){
+    const a=arc*(2*i/64-1);
+    infield.push([Math.sin(a)*radius,-18.44-Math.cos(a)*radius]);
+  }
+`);
+  edit(park,'      [0, -2],','      [0, -3.94],');
+  edit(park,'    0.023,','    0.028,');
+  edit(park,'    const cut = add(new T.CircleGeometry(2, 28), soil, x, 0.028, z);',
+    '    const cut = add(new T.CircleGeometry(2, 28), soil, x, .031, z);');
+  span(park,'  for (const side of [-1, 1]) {\n    const frame = new T.Group();','  function sign(text,','');
+  edit(park,'  let behind;',`  const showInfield=infieldBowl(T,Batch,G,v,dim,stadiumCollision,sign,paint);`);
+  span(park,'      if(!behind&&seesBack(camera))','      decor.update(camera, age);',`      const near=Math.min(2,Math.max(.16,camera.position.y*.074));
+      if(camera.near!==near){camera.near=near;camera.updateProjectionMatrix()}
+      showInfield(camera);\n`);
+  span(gallery,'  // Side stands sit on the original','  metal.space();','');
+  span(gallery,'      // The side grandstands sit','    },\n  };','');
+  edit('homerun-impact.html','            <option value="upper">俯瞰</option>',
+    '            <option value="upper">俯瞰</option>\n            <option value="infield">内野全景</option>\n            <option value="bench">ベンチ</option>');
   playerDetail(edit,span);
   game("  if (menu) { lens.closeup();", "  if (menu) { league.match.wasPitching=false;lens.closeup();");
 }

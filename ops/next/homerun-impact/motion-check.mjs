@@ -5,6 +5,25 @@ import assert from 'node:assert/strict';
 export async function verifyMotion(){
   const T=await import('dev:/billiards/vendor/three.module.min.js');
   const {createClub}=await import('dev:/homerun/club.js');
+  const {seatingPlan,along}=await import('dev:/next/homerun-impact/stadium.js');
+  const {dimensions}=await import('dev:/homerun/park.js?v=20261220c');
+  for(const venue of ['classic','bay','dome']){
+    const sizes=dimensions(venue,true),plan=seatingPlan(sizes);
+    for(const side of [1,-1]){
+      const row=plan.find(s=>s.kind==='bench'&&s.side===side);
+      const [x,z]=along(side,24,18.288);
+      assert.ok(Math.hypot(row.x-x,row.z-z)<1e-7);
+      assert.ok(Math.abs(row.length-24)<1e-7);
+      const wing=plan.find(s=>s.kind==='line'&&s.side===side);
+      const [px,pz]=along(side,side===1?sizes.right:sizes.left,0);
+      assert.ok(Math.hypot(wing.x+side*wing.length/2*Math.cos(wing.yaw)-px,
+        wing.z-side*wing.length/2*Math.sin(wing.yaw)-pz)<1e-6);
+    }
+    for(const row of plan.filter(s=>s.kind==='home')){
+      assert.ok(Math.abs(Math.hypot(row.x,row.z)-18.288)<.085);
+    }
+  }
+  console.log('Foul poles, dugout offsets and backstop clearances OK in 3 parks');
   const {releasePhase,releasePoint,pitchedFrame}=await import('dev:/next/homerun-impact/mound.js');
   const noop=()=>{};
   globalThis.document={createElement:()=>({getContext:()=>({scale:noop,fillText:noop,strokeText:noop,

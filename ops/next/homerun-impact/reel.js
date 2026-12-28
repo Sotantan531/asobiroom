@@ -62,6 +62,18 @@ function direct(camera,p,clip,mode){
     eye=[hand*1.69,1.16,-1.84];
     fov=clamp(30/w,47,82);
     at=[spot.x*.45-hand*.332,.38+spot.y*.62,.05];
+  }else if(mode==='infield'){
+    // View from above centre field back towards the home-plate bowl.
+    const chase=smooth((age-.05)/.69);
+    const depth=clamp(58/Math.sqrt(w),58,84);
+    eye=[-3.6+chase*x,depth*.496+chase*Math.max(0,y-6),-depth+chase*z];
+    at=[chase*x,chase*y,-5.6+chase*z];
+    fov=clamp(76/w,51,88);
+  }else if(mode==='bench'){
+    const s=hand*Math.SQRT1_2,pan=smooth(age/.32);
+    eye=[s*(14.3+18.74),1.69,(18.74-14.3)*Math.SQRT1_2];
+    at=[x*pan,1+(y-1)*pan,z*pan];
+    fov=clamp(5.66/w,8,16)+10*pan;
   }else if(mode==='upper'){
     eye=[13,46,18];at=[0,0,-23];
     if(age>0){
@@ -181,7 +193,7 @@ export class Review{
     if(!windup)club.ball.position.set(p.x,p.y,p.z);
     club.ball.rotation.set(p.t*25,p.t*(c.pitch.bx||0)*14,0);
     club.updateBatter(c.s,c.swing?clamp(p.age+DELAY,0,.34):0,c.s.hand,false,c.pitch.duration-p.t);
-    club.update(!c.count||p.age<.45||['broadcast','wall'].includes($('nightLens').value),false);
+    club.update(!c.count||p.age<.45||['broadcast','wall','bench','infield'].includes($('nightLens').value),false);
     if(c.field){
       if(p.age>=0)club.liveDefense(c.field,p.age);
       else club.resetDefense();
