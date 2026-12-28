@@ -1,9 +1,9 @@
 // The foreground and the other archers share fitting patterns. Foreground
 // folds have finer meshes. Team colours are applied after cutting each piece.
-import { Batch, lerp, smooth } from './engine.js?v=kyudo20261227';
-import { knit, weave, sweep, skin, cut, deform } from './tailoring.js?v=kyudo20261227';
-import { portraits } from './heads.js?v=kyudo20261227';
-import { hands } from './hands.js?v=kyudo20261227';
+import { Batch, lerp, smooth } from './engine.js?v=kyudo20261229';
+import { knit, weave, sweep, skin, cut, deform } from './tailoring.js?v=kyudo20261229';
+import { portraits } from './heads.js?v=kyudo20261229';
+import { hands } from './hands.js?v=kyudo20261229';
 
 // The shirt faces -X in the pattern, +X after fitting. Tables follow the
 // waist and rib cage upwards. Bias seams join the shoulder and collar.
@@ -101,6 +101,26 @@ function jacket(female, detail) {
   return female ? cut({ topF: top, innerF: inner, guard }) : cut({ top, inner });
 }
 
+// The split legs fold at the knees while the soles stay planted. The
+// waistband translates with the pelvis. A second morph is independent of
+// the narrow walking pose, so closing the feet never triggers kneeling.
+function foldKnees(g,patch=false) {
+  const k=patch?-1:1;
+  const folded=deform(g.clone(),(x,y,z)=>{
+    const thigh=smooth((y-.16)/.32)*(1-smooth((y-.45)/.41));
+    const waist=smooth((y-.39)/.5);
+    const front=k*x<0?1:.44;
+    // Keep adjacent rows ordered as the knee projects and the pleats
+    // compress, with the lower hem staying at the ankles.
+    const drop=.474*smooth((y-.085)/.89)-.028*thigh;
+    return [x+k*(.074*waist-.222*thigh*front),
+            y-drop+.105*k*x*waist,
+            z*(1+.19*thigh)-k*.021*waist];
+  });
+  for(const key of ['position','normal'])g.morphAttributes[key].push(folded.morphAttributes[key][0]);
+  return g;
+}
+
 function hakama(female, detail) {
   const pants = new Batch();
   const waist = female ? 1.113 : 0.953;
@@ -155,10 +175,10 @@ function hakama(female, detail) {
   }
   pants.add(knit([[y - 0.068, 0.011, 0.015, -0.175], [y - 0.06, 0.015, 0.016, -0.175],
     [y - 0.033, 0.014, 0.019, -0.174], [y - 0.026, 0.003, 0.016, -0.174]], 8));
-  return deform(pants.geometry(), (x, y, z) => {
+  return foldKnees(deform(pants.geometry(), (x, y, z) => {
     const t = smooth((0.914 - y) / 0.79);
     return [x, y - 0.014 * t, z * (1 - 0.47 * t)];
-  });
+  }));
 }
 
 function socks(detail) {
@@ -173,7 +193,7 @@ function socks(detail) {
       [0.004, 0.036, w * 0.87, -0.145, dz], [0.012, l, w, -0.145, dz],
       [0.032, l, w, -0.145, dz], [0.051, 0.031, w * 0.93, -0.14, dz],
       [0.057, 0.018, 0.004, -0.127, dz],
-    ], detail ? 14 : 5), 0xfffef9);
+    ], detail ? 14 : 6), 0xfffef9);
   }
   sock.add(knit([[0, 0.115, 0.042, -0.048], [0.004, 0.128, 0.051, -0.055],
     [0.013, 0.127, 0.052, -0.055]], detail ? 20 : 6), 0xe8e3d9);
@@ -233,9 +253,12 @@ export function tailor(detail) {
   const patches = cut({ patch, patchRim });
   for (const part of Object.values(patches)) deform(part, (x, y, z) =>
     [x, y, z * (1 - 0.47 * smooth((0.914 - y) / 0.79))]);
+  for(const part of Object.values(patches))foldKnees(part,true);
+  const gloves = hands(detail);
   return {
     ...patches, ...cut({ exposure, neck }), ...jacket(false, detail), ...jacket(true, detail),
     pants: hakama(false, detail), pantsF: hakama(true, detail), foot, rightFoot,
-    ...limbs(detail), ...hands(detail), ...portraits(detail),
+    ...limbs(detail), ...portraits(detail), hand:gloves.hand, drawHand:gloves.drawHand,
+    get drawHand4(){return gloves.drawHand4},
   };
 }

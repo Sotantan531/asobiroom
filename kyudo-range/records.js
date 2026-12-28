@@ -1,7 +1,7 @@
 // Only local, aggregate competition history persists. Names, locations of
 // individual arrows and online opponent information stay out of the archive.
-import { TARGETS, bowFor } from './flight.js?v=kyudo20261227';
-import { printTarget } from './mato.js?v=kyudo20261227';
+import { TARGETS, bowFor } from './flight.js?v=kyudo20261229';
+import { printTarget } from './mato.js?v=kyudo20261229';
 
 const STORE = 'asobiroom-kyudo-athletes-v1';
 const create = (tag,text) => {

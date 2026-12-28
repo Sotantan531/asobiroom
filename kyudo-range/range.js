@@ -1,26 +1,22 @@
-import { T, Batch, pigment, smooth } from './engine.js?v=kyudo20261227';
-import { TARGETS, TARGET, survey, bankDepth, HONZA, FAN } from './targets.js?v=kyudo20261227';
-import { MAX_LANES } from './competition.js?v=kyudo20261227';
-import { makeTarget, instances } from './mato.js?v=kyudo20261227';
-import { buildDojo, windPetals } from './dojo.js?v=kyudo20261227';
-import { buildEnteki } from './enteki-field.js?v=kyudo20261227';
-import { buildArena } from './arena.js?v=kyudo20261227';
+import { T, Batch, pigment, smooth } from './engine.js?v=kyudo20261229';
+import { TARGETS, TARGET, survey, bankDepth, HONZA, FAN, ENTEKI_HONZA, ENTEKI_LANES, entekiLaneX, entekiTargetX } from './targets.js?v=kyudo20261229';
+import { MAX_LANES } from './competition.js?v=kyudo20261229';
+import { makeTarget, instances } from './mato.js?v=kyudo20261229';
+import { buildDojo, windPetals } from './dojo.js?v=kyudo20261229';
+import { buildEnteki } from './enteki-field.js?v=kyudo20261229';
+import { buildArena } from './arena.js?v=kyudo20261229';
 
-export { printTarget } from './mato.js?v=kyudo20261227';
+export { printTarget } from './mato.js?v=kyudo20261229';
 
-function stationMarks() {
+function stationMarks(honza) {
   const tape = new Batch();
-  for (const z of [0, HONZA]) {
+  for (const z of [0, honza]) {
     tape.box(0xf2e4bf, [0, 0, z], [z ? 0.18 : 0.27, 0.001, 0.018]);
     tape.box(0x926b45, [0, 0.0007, z], [0.012, 0.0007, 0.019]);
     for (const side of [-1, 1])
       tape.box(0x633928, [side * (z ? 0.085 : 0.13), 0.0007, z], [0.006, 0.0007, 0.019]);
   }
-  return instances(
-    tape.geometry(),
-    new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.84 }),
-    'shai-honza',
-  );
+  return tape.geometry();
 }
 function targetShadows() {
   const map = pigment(96, 96, (c) => {
@@ -42,7 +38,13 @@ function targetShadows() {
 export function createRange(scene, soft, laneX) {
   const stages = {};
   const faces = {};
-  const tape = stationMarks();
+  const nearMarks = stationMarks(HONZA);
+  const farMarks = stationMarks(ENTEKI_HONZA);
+  const tape = instances(
+    nearMarks,
+    new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.84 }),
+    'shai-honza',
+  );
   const shadows = targetShadows();
   const anchor = new T.Object3D();
   const frustum = new T.Frustum();
@@ -103,6 +105,7 @@ export function createRange(scene, soft, laneX) {
   }
   function switchTo(key) {
     mode = key;
+    tape.geometry = mode === 'enteki' ? farMarks : nearMarks;
     const field = survey(mode);
     TARGET.y = field.height;
     TARGET.z = -field.range;
@@ -144,7 +147,7 @@ export function createRange(scene, soft, laneX) {
   }
   function reset(type) {
     if (!venue) return;
-    const longFace = type === 'enteki' || type === 'entekiKasumi';
+    const longFace = TARGETS[type]?.range === TARGETS.enteki.range;
     if (mode === 'enteki' && !longFace) type = 'enteki';
     if (mode !== 'enteki' && longFace) type = 'standard';
     TARGET.radius = TARGETS[type].radius;
@@ -170,11 +173,13 @@ export function createRange(scene, soft, laneX) {
   }
   function update(fields, single, dt, lanes = MAX_LANES) {
     if (!selected) return;
-    if (mode === 'enteki') {
+    const far = mode === 'enteki';
+    if (far && single >= 0) {
       fields = fields ? 1 : 0;
       single = 0;
       lanes = 1;
-    }
+    } else if (far) lanes = Math.min(lanes, ENTEKI_LANES);
+    const dual = far && single < 0 && (lanes > 1 || fields > 1);
     let moving = false;
     if (form === 'fan')
       for (const m of venue.userData.targets) {
@@ -201,19 +206,23 @@ export function createRange(scene, soft, laneX) {
     if (layout) scene.userData.rangeLayout = mode + ':' + form + ':' + key;
     const floor = survey(mode);
     const radius = TARGETS[form].radius;
-    let n = 0;
+    let n = 0, marks = 0;
     for (const m of venue.userData.targets) {
       const { field, lane } = m.userData;
       if (lane >= lanes || !(fields & (1 << field)) || (single >= 0 && (lane !== 0 || field !== single)))
         continue;
       if (layout) {
-        const x = mode === 'enteki' ? 0 : laneX(lane, field, mode, lanes);
+        const station = far ? entekiLaneX(lane, field, lanes, dual) : laneX(lane, field, mode, lanes);
+        const x = far ? entekiTargetX(field, lanes, dual) : station;
         m.position.x = x;
-        anchor.position.set(x, floor.deck + 0.001, 0);
+        anchor.position.set(station, floor.deck + 0.001, 0);
         anchor.rotation.set(0, 0, 0);
         anchor.scale.setScalar(1);
         anchor.updateMatrix();
-        tape.setMatrixAt(n, anchor.matrix);
+        tape.setMatrixAt(marks++, anchor.matrix);
+        // Each shooter gets a floor mark. The three far-range positions
+        // point to one surface; do not draw coincident skins or mats.
+        if (far && lane > 0) continue;
         const y = TARGET.y - 0.022;
         anchor.position.set(x + 0.025, y, bankDepth(y, mode) + 0.009);
         anchor.rotation.x = -floor.tilt;
@@ -227,12 +236,14 @@ export function createRange(scene, soft, laneX) {
       selected.rim.setMatrixAt(n, m.matrix);
       selected.skin.setMatrixAt(n++, m.matrix);
     }
+    // Move the backstops to the centres of the active paper instances.
+    if (far && layout) venue.userData.placeStands(selected.skin.instanceMatrix.array, n);
     nearRims = farRims = -1;
     if (selected.distant) selected.distant.visible = false;
     for (const b of [selected.rim, selected.skin, shadows, tape]) {
       if (!layout && (b === shadows || b === tape)) continue;
-      b.count = n;
-      b.visible = n > 0 && !(b === shadows && mode === 'enteki');
+      b.count = b === tape ? marks : n;
+      b.visible = b.count > 0 && !(b === shadows && far);
       b.instanceMatrix.needsUpdate = true;
     }
   }

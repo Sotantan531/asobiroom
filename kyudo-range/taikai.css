@@ -1,0 +1,110 @@
+#menu .other-actions{flex-wrap:wrap;gap:2px 5px}
+#menu .other-actions button{letter-spacing:0;font-size:clamp(11px,1.2vw,13px)}
+#menu .other-actions button::before{margin-right:4px}
+#localDesk,#tachiDialog{width:min(96vw,690px);max-width:none;max-height:92dvh;padding:clamp(16px,3vw,30px);overscroll-behavior:contain;scrollbar-gutter:stable}
+#localDesk h2{margin:4px 0 16px}
+#localDesk .pair-grid,.mix-levels{display:grid;gap:10px 16px;grid-template-columns:repeat(2,minmax(0,1fr));margin:12px 0}
+#localDesk label,.mix-levels label{display:flex;flex-direction:column;justify-content:space-between;gap:5px;font-size:12px;line-height:1.45;min-width:0}
+#localDesk :is(select,input:not([type=checkbox])),#localDesk .pair-grid button,#viewControls select,#tape select{width:100%;min-width:0;min-height:42px;padding:7px;border-radius:5px;color:var(--ink);border:1px solid var(--line);background:var(--paper);font-size:14px}
+#localDesk label:has(input[type=checkbox]){flex-direction:row-reverse;align-items:center;justify-content:flex-end;min-height:34px}
+#localDesk input[type=checkbox],#viewControls input{width:18px;height:18px;accent-color:#11605b;margin:0 3px 0 0}
+#localDesk details details{padding:6px 10px;margin:3px 0}
+#localDesk summary{padding:8px 0;cursor:pointer;list-style-position:inside}
+#localDesk .desk-start{position:sticky;bottom:-14px;padding:12px 0;display:flex;gap:10px;background:var(--card,var(--paper));border-top:1px solid var(--line);z-index:2}
+.desk-start button{min-height:46px;flex:1}
+#viewControls{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:4px;font-size:12px}
+#viewControls label{display:flex;align-items:center}
+#viewControls select{font-size:12px}
+#localBar,#showWatch,#replayNow,#tape{position:absolute;z-index:7}
+#localBar{left:max(12px,env(safe-area-inset-left));top:158px;display:flex;flex-direction:column;gap:6px;align-items:flex-start;max-width:min(94%,490px);pointer-events:none}
+#localBar :is(button,select),#showWatch,#replayNow,#tape :is(button,select){min-height:38px;font:600 12px/1.5 system-ui;padding:6px 11px;pointer-events:auto;letter-spacing:.01em;border-radius:5px}
+#localBar #localTable{color:#fcf5df;background:#102e30ec;text-align:left;white-space:pre-wrap;font-variant-numeric:tabular-nums;border:1px solid #fffa}
+#localBar.drawing{visibility:hidden}
+.spectating #localBar{top:10px}
+#localBar div{display:flex;gap:3px}
+#replayNow{left:14px;top:252px}
+#showWatch{display:none;top:10px;right:12px;opacity:.65}
+.hide-watch #showWatch{display:block}
+.hide-watch :is(#localBar,#spectatorPanel,#hud,#supportMarker,#notice),.watching-tape :is(#menu,#result,#localBar,#spectatorPanel,#hud,#popup,#supportMarker,#notice,#replayNow,#ink){visibility:hidden!important}
+.tachi-sheet{font-variant-numeric:tabular-nums;line-height:1.5;text-align:left}
+.tachi-sheet h3{font-family:var(--mincho);margin:18px 0 6px}
+.tachi-sheet h4{margin:12px 0 4px;font-size:14px}
+.tachi-scroll{overflow:auto;max-width:100%}
+.tachi-scroll table{border-collapse:collapse;font-size:13px;width:100%;white-space:nowrap}
+.tachi-scroll :is(th,td){padding:6px 5px;border-bottom:1px solid var(--line);text-align:center}
+.tachi-scroll th{font-weight:600;color:var(--paper);background:#1e4141}
+.tachi-scroll .end-stand{border-right:1px solid var(--line)}
+.tachi-scroll .pulling{background:#cbaf613b}
+.tachi-scroll .new-mark{animation:stamp .5s ease-out}
+@keyframes stamp{from{background:#ba6c33;color:white}}
+.scatter{display:flex;gap:10px;align-items:center;font-size:13px}
+.scatter canvas{width:98px;height:98px}
+#reviewTools{display:flex;gap:8px;flex-wrap:wrap;margin-block:10px}
+#tape{inset:auto max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:#0c252af0;color:#fff9e9;border-radius:8px;padding:10px;display:grid;gap:4px;grid-template-columns:minmax(0,1fr) auto;font-variant-numeric:tabular-nums}
+#tape output,#tapeStatus{font-size:13px;line-height:1.4;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tape output{color:#fffbec}
+#tapeStatus{color:#ffdb94}
+#tapeSpot{position:absolute;z-index:6;pointer-events:none;width:19px;height:19px;transform:translate(-50%,-50%);border-radius:50%;border:2px solid #fff7d1;box-shadow:0 0 0 1.5px #812813,inset 0 0 0 1.5px #812813}
+#tape input,#tape div{grid-column:1/-1;min-width:0}
+#tape input{width:100%;margin:0;height:24px;accent-color:#deb974}
+#tape div{display:flex;overflow:auto;gap:4px;scrollbar-width:thin;margin-right:56px;overscroll-behavior:contain}
+#tape :is(select,button){white-space:nowrap;width:auto;flex:none;color:#123435;background:#fffbec;border:1px solid transparent}
+#tape #tapeImpact{background:#f7d392}
+#tape #tapeClose{position:absolute;right:10px;bottom:10px;height:42px;background:#1c4746;color:white;border-color:#85b1aa}
+#tape :is(select,button):hover{border-color:#d49230}
+@media(max-width:900px){
+ #tape{grid-template-columns:minmax(0,1fr)}
+ #tape output,#tapeStatus{font-size:12px}
+ #tapeStatus{min-height:1.4em}
+ #tape :is(button,select){padding-inline:7px}
+ #tapeStep,#tapeRelease{order:1}
+ #tape :is(#tapeStand,#tapeTie,#tapeRate,#tapeAngle,#tapeWho){order:2}
+}
+@media(max-width:390px){
+ #tape output,#tapeStatus{white-space:normal;overflow-wrap:anywhere;font-size:11px}
+ #tape :is(button,select){padding-inline:5px}
+}
+@media(max-height:490px) {
+ #tape{padding:6px;gap:1px}
+ #tape #tapeClose{bottom:6px;right:6px;height:38px}
+ #tape select{min-height:38px}
+}
+@container (aspect-ratio < 91/100){
+ #localBar{top:117px;gap:3px}
+ #localBar :is(button,select){min-height:34px;font-size:11px;padding:4px 7px}
+ #replayNow{top:202px}
+}
+@media(max-width:390px){
+ #localDesk .pair-grid{gap:8px}
+ #localDesk :is(select,input:not([type=checkbox])){font-size:13px}
+}
+@media(max-height:490px){
+ #localBar{top:108px}
+ #localBar :is(button,select){min-height:30px;padding:4px}
+ #replayNow{top:185px}
+}
+#spectatorPanel.local-watch :is(.cheer-controls,#supportTarget,.spectator-cameras),.spectating:has(.local-watch) #supportMarker{display:none}
+#spectatorPanel.local-watch #battleBoard{white-space:normal}
+#battleBoard .tachi-scroll :is(th,td):nth-child(2){position:sticky;left:0;z-index:1;max-width:clamp(84px,24vw,130px);overflow:hidden;text-overflow:ellipsis}
+#battleBoard .tachi-scroll td:nth-child(2){background:#122b32}
+#battleBoard .tachi-scroll .pulling td:nth-child(2){background:#3d4a3d}
+#localSkip{white-space:nowrap}
+#localDesk,#tachiDialog,#localDesk .desk-start{background:#fcf8ed}
+:root[data-asobi-theme=dark] :is(#localDesk,#tachiDialog,#localDesk .desk-start){background:#1a3035}
+
+/* Keep the two ranges underneath the wind indicator during handovers. */
+#stage:not(.spectating) #localBar{top:calc(var(--edge) + 143px);left:max(clamp(12px,2vw,28px),env(safe-area-inset-left));max-width:min(44%,260px)}
+#stage:not(.spectating) #localTable{max-width:100%;overflow-wrap:anywhere}
+#localBar div:has(#jumpTurn[hidden]){display:none}
+@container (aspect-ratio < 91/100){
+ #stage:not(.spectating) #localBar{top:calc(var(--edge) + 145px);max-width:49%}
+ #stage:not(.spectating) #localBar:not([hidden]) + #replayNow{top:calc(var(--edge) + 194px);min-height:36px}
+}
+@container (height < 490px) and (aspect-ratio >= 91/100) {
+ #stage:not(.spectating) #localBar{top:104px}
+ #stage:not(.spectating) #localBar:not([hidden]) + #replayNow{top:155px;min-height:32px}
+}
+
+@container (aspect-ratio < 91/100) {
+ #stage:has(#localBar:not([hidden])):not(.spectating) #notice{top:auto;bottom:calc(127px + var(--safe-bottom));left:12px;transform:none;max-width:53%;padding:6px 8px;line-height:1.4}
+}

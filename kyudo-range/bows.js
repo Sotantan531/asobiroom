@@ -181,3 +181,20 @@ export function launchStats(c, arrow, draw = 1) {
     damping: model.damping,
   };
 }
+
+// The game keeps the same marked draw weight and working travel for both
+// lengths. Extra material belongs to the limbs, not the grip or the horns.
+const longModels=Object.fromEntries(Object.entries(MODELS).map(([k,m])=>[k,
+  Object.freeze({...m,materialLength:2.27,beamId:k+'-nobi'})]));
+export function visualBow(c={}) {
+  const m=bowFor(c);
+  return c.bowSize==='nobi'?longModels[m.id]:m;
+}
+export const STRINGS=Object.freeze({
+  kise:{name:'黄瀬',finish:'黄・くすねなし',color:0xe8b432,radius:.00082,rough:.76},
+  yuki:{name:'雪輪',finish:'白・ループ弦',color:0xfffef8,radius:.00094,rough:.58},
+  kohaku:{name:'琥珀',finish:'茶・くすね厚塗り',color:0x844321,radius:.00104,rough:.34},
+});
+export function stringFor(c) {
+  return Object.hasOwn(STRINGS,c?.bowString)?STRINGS[c.bowString]:STRINGS.kise;
+}

@@ -3,12 +3,14 @@ import {
   createRoom, joinRoom, presence, referee, publicRoom, nextEvent, expireRoom, releaseShot,
 } from './kyudo-referee.mjs';
 import {
-  matchOptions, onlineRoster, displayName, equipment, sampleDraw, REJOIN_MS, TURN_MS, WAIT_MS, HYBRID_END,
-} from '../kyudo-range/online-rules.js?v=kyudo20261227';
-import { TEMPO, MODELS, TARGET, flightAt, targetContains } from '../kyudo-range/flight.js?v=kyudo20261227';
+  matchOptions as optionsFor, onlineRoster, displayName, equipment, sampleDraw, REJOIN_MS, TURN_MS, WAIT_MS, HYBRID_END,
+} from '../kyudo-range/online-rules.js?v=kyudo20261229';
+import { TEMPO, MODELS, TARGET, flightAt, targetContains } from '../kyudo-range/flight.js?v=kyudo20261229';
+// Existing fixtures pin the v2 contract for rooms surviving a rolling upgrade.
+const matchOptions = o => optionsFor(o, 2);
 const fixed = () => 0.5;
 const identities = [0, 1].map((seat) => ({ name: '射手' + seat, ticket: crypto.randomUUID(), kind: 'private' }));
-const fresh = (options) => createRoom({ code: 'KKYY2233', ...identities[0], options }, 0);
+const fresh = (options) => createRoom({ code: 'KKYY2233', protocol: 2, ...identities[0], options }, 0);
 const send = (r, seat, type, now, fields = {}) => referee(r, seat, { type, ...fields }, now, fixed);
 
 function play(options = {}, genders = [], rng = fixed) {

@@ -3,8 +3,8 @@
 // along each limb to obtain its angular compliance, then solve independently
 // for the two inextensible halves of the string. Lengths are in metres.
 // These are game profiles, not digitised commercial bows or measured data.
-import { BRACE, POWER_STROKE, MODELS } from './bows.js?v=kyudo20261227';
-import { NOCK_X, NOCK_Y } from './anchor.js?v=kyudo20261227';
+import { BRACE, POWER_STROKE, MODELS } from './bows.js?v=kyudo20261229';
+import { NOCK_X, NOCK_Y } from './anchor.js?v=kyudo20261229';
 
 export const UPPER = 1.453;
 export const LOWER = 0.723;
@@ -22,7 +22,9 @@ function section(profile, f) {
 
 function limb(model, sign) {
   const n = sign > 0 ? 64 : 32;
-  const ds = (sign > 0 ? UPPER : LOWER) / n;
+  const limbLength=sign>0?UPPER:LOWER;
+  const extra=(model.materialLength??2.21)-2.21;
+  const ds=(limbLength+extra*(sign>0?2/3:1/3))/n;
   const rest = new Float64Array(n);
   const compliance = new Float64Array(n);
   let angle = 0;
@@ -91,8 +93,9 @@ function bend(ref, mid) {
 }
 
 export function yumiPath(model = MODELS.shiranagi, draw = 0, snap = 0, nocked = 1) {
-  if (!profiles.has(model.id)) profiles.set(model.id, [limb(model, 1), limb(model, -1)]);
-  const [up, down] = profiles.get(model.id);
+  const key=model.beamId??model.id;
+  if (!profiles.has(key)) profiles.set(key, [limb(model, 1), limb(model, -1)]);
+  const [up, down] = profiles.get(key);
   const mid = { x: NOCK_X * nocked + snap, y: NOCK_Y, z: BRACE + POWER_STROKE * draw + snap * 0.5 };
   return { upper: bend(up, mid), lower: bend(down, mid), mid };
 }
@@ -101,8 +104,13 @@ export function yumiPath(model = MODELS.shiranagi, draw = 0, snap = 0, nocked = 
 // node moves and rotates with the stave. Extrapolate the short horn past it.
 export function crossSection(path, station, out = {}) {
   const p = station < 0 ? path.lower : path.upper;
-  const i = Math.min(Math.floor(Math.abs(station) / p.ds), p.n - 1);
-  const t = Math.abs(station) / p.ds - i;
+  // All editable fittings use namisun material coordinates. Leave the
+  // grip, rattan above it and end fittings at their actual dimensions.
+  const s=Math.abs(station),limb=station<0?LOWER:UPPER;
+  const extra=p.n*p.ds-limb;
+  const distance=s+extra*Math.min(1,Math.max(0,(s-.24)/(limb-.34)));
+  const i=Math.min(Math.floor(distance/p.ds),p.n-1);
+  const t=distance/p.ds-i;
   out.y = p.y[i] + (p.y[i + 1] - p.y[i]) * t;
   out.z = p.z[i] + (p.z[i + 1] - p.z[i]) * t;
   const j = Math.min(i + 1, p.n - 1);
@@ -111,4 +119,16 @@ export function crossSection(path, station, out = {}) {
   out.c = 0.5 * (p.c[i] + p.c[k] * (1 - u) + p.c[j] * u);
   out.s = 0.5 * (p.s[i] + p.s[k] * (1 - u) + p.s[j] * u);
   return out;
+}
+
+// The collision support and both mesh resolutions use the same horn stations.
+// Keep the penultimate ring: at an oblique angle it touches before the cap.
+const hornRings = [
+  [-.037,.010,.0065],[-.034,.0105,.0074],[-.009,.0098,.0091],[-.002,.009,.0102],
+  [.002,.0089,.0098],[.004,.0098,.0106],[.012,.009,.0098],[.016,.007,.0076],[HORN,.0002,.0002],
+];
+export function hornRows(sign, fine=true) {
+  const end = sign > 0 ? UPPER : -LOWER;
+  const rings = fine ? hornRings : [hornRings[0],hornRings[4],...hornRings.slice(-3)];
+  return rings.map(([s,x,z])=>[end+sign*s,x,z]);
 }

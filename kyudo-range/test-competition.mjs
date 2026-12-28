@@ -1,9 +1,9 @@
-import { prepTime } from './yatsugae.js?v=kyudo20261227';
+import { prepTime } from './yatsugae.js?v=kyudo20261229';
 import assert from 'node:assert/strict';
-import { placeRoster, leagueDraw, rankedGroups, splitCutoff, distanceGroups, selectTarget, POSITIONS_BY_SIZE } from './competition.js?v=kyudo20261227';
-import { leagueController } from './league.js?v=kyudo20261227';
-import { randomStream } from './athletes.js?v=kyudo20261227';
-import { actionAt } from './sequence.js?v=kyudo20261227';
+import { placeRoster, leagueDraw, rankedGroups, splitCutoff, distanceGroups, selectTarget, POSITIONS_BY_SIZE } from './competition.js?v=kyudo20261229';
+import { leagueController } from './league.js?v=kyudo20261229';
+import { randomStream } from './athletes.js?v=kyudo20261229';
+import { actionAt } from './sequence.js?v=kyudo20261229';
 for (const lanes of [3,4,5,6]) {
   assert.equal(POSITIONS_BY_SIZE[lanes].length,lanes);
   for (const fields of [[0,1],[0,1,2,3],[1]]) {
@@ -22,11 +22,11 @@ for (const lanes of [3,4,5,6]) {
 for(const target of ['standard','star'])for(const izumeSmallAt of [0,4,5,6,9]){
   const cfg={target,izumeSmallAt};
   for(const phase of ['qualifier','team','league','leagueTie','izume','enkin','rankRace']){
-    for(let izume=1;izume<12;izume++)assert.equal(selectTarget(cfg,{phase,izume}),phase==='izume'&&izumeSmallAt&&izume>=izumeSmallAt?'small':target);
+    for(let izume=1;izume<12;izume++)assert.equal(selectTarget(cfg,{phase,izume}),phase==='enkin'?'line':phase==='izume'&&izumeSmallAt&&izume>=izumeSmallAt?'small':target);
   }
 }
 const ranks=distanceGroups([.2005,.1454,Infinity,.1451,Infinity,.21,.001].map(distance=>({distance})));
-assert.deepEqual(ranks.map(g=>g.length),[1,2,1,1,2]);
+assert.deepEqual(ranks.map(g=>g.length),[1,1,1,1,1,2]);
 assert.equal(ranks.at(-1)[0].distance,Infinity);
 const split=splitCutoff([5,4,4,3,1,2,2,2,2,1,3].map(score=>({score})),8);
 assert.equal(split.above.length,5);

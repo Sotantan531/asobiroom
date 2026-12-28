@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { startDraw, dragDraw, tickDraw, drawCue } from './draw-control.js?v=kyudo20261227';
+import { startDraw, dragDraw, tickDraw, drawCue } from './draw-control.js?v=kyudo20261229';
 const idle = new Set();
 const run = (g,t,held=idle) => {
   let r;

@@ -22,10 +22,10 @@ import {
   shotVerdict,
   swayAt,
   targetContains,
-} from './flight.js?v=kyudo20261227';
-import { GRAVITY, POWER_STROKE, drawLoad } from './bows.js?v=kyudo20261227';
-import { TILT, KASUMI } from './targets.js?v=kyudo20261227';
-import { STEP, timeline } from './pacing.js?v=kyudo20261227';
+} from './flight.js?v=kyudo20261229';
+import { GRAVITY, POWER_STROKE, drawLoad } from './bows.js?v=kyudo20261229';
+import { TILT, KASUMI } from './targets.js?v=kyudo20261229';
+import { STEP, timeline } from './pacing.js?v=kyudo20261229';
 
 function close(a, b, tol = 1e-9) {
   assert.ok(Math.abs(a - b) < tol, `${a} ≠ ${b}`);
@@ -303,7 +303,7 @@ spectator.restart(0);
 spectator.advance(100, 4);
 assert.equal(count, 48);
 spectator.advance(105, 4, true);
-assert.equal(count, 648);
+assert.equal(count, 48 + 30 / STEP); // The same 30 seconds, now at the fixed physics tick.
 let seen = 0;
 const modal = timeline(() => ++seen < 3);
 modal.restart(100);

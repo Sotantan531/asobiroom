@@ -1,13 +1,13 @@
 // Run with Node. No canvas or WebGL needed. Intersect the real bow wrapping
 // with the viewing plane at the centre of the paper to test the sight picture.
 import assert from 'node:assert/strict';
-import { T, vec } from './engine.js?v=kyudo20261227';
-import { DEFAULTS, MODELS, ARROWS, solveShot } from './flight.js?v=kyudo20261227';
-import { TARGET, survey } from './targets.js?v=kyudo20261227';
-import { cameraRig, aimAngle } from './lens.js?v=kyudo20261227';
-import { anchorAt } from './anchor.js?v=kyudo20261227';
-import { CompatibilityRenderer } from './software.js?v=kyudo20261227';
-import { makeBow } from './stave.js?v=kyudo20261227';
+import { T, vec } from './engine.js?v=kyudo20261229';
+import { DEFAULTS, MODELS, ARROWS, solveShot } from './flight.js?v=kyudo20261229';
+import { TARGET, survey } from './targets.js?v=kyudo20261229';
+import { cameraRig, aimAngle } from './lens.js?v=kyudo20261229';
+import { anchorAt } from './anchor.js?v=kyudo20261229';
+import { CompatibilityRenderer } from './software.js?v=kyudo20261229';
+import { makeBow } from './stave.js?v=kyudo20261229';
 
 const zero = { x: 0, y: 0 };
 const forward = vec(0, 0, -1);

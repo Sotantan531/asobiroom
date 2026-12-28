@@ -1,13 +1,13 @@
-import { arrowKind, prepTime } from './yatsugae.js?v=kyudo20261227';
+import { arrowKind, prepTime } from './yatsugae.js?v=kyudo20261229';
 // The actual Three.js body and bow, sampled in world space with the lane
 // offsets applied. Run with node kyudo-range/test-footwork.mjs.
 import assert from 'node:assert/strict';
-import { T, vec } from './engine.js?v=kyudo20261227';
-import { buildArchers, dress, poseOther } from './archers.js?v=kyudo20261227';
-import { DEFAULTS, TEMPO, COLLEGE_PRESETS } from './flight.js?v=kyudo20261227';
-import { shootingForm } from './form.js?v=kyudo20261227';
-import { poseShooter } from './shooter.js?v=kyudo20261227';
-import { ENTRY_TIME, LINE_TIME, SALUTE_TIME, SET_FEET, lineMotion, positionOnLine, entersOnline, onlineDeparture } from './footwork.js?v=kyudo20261227';
+import { T, vec } from './engine.js?v=kyudo20261229';
+import { buildArchers, dress, poseOther } from './archers.js?v=kyudo20261229';
+import { DEFAULTS, TEMPO, COLLEGE_PRESETS } from './flight.js?v=kyudo20261229';
+import { shootingForm } from './form.js?v=kyudo20261229';
+import { poseShooter } from './shooter.js?v=kyudo20261229';
+import { ENTRY_TIME, LINE_TIME, SALUTE_TIME, SET_FEET, lineMotion, positionOnLine, entersOnline, onlineDeparture } from './footwork.js?v=kyudo20261229';
 
 const { human, lineup } = buildArchers(new T.Scene(), true, 3, 1);
 const gear = {bow:new T.Group(), draw(){}, fade(){}};

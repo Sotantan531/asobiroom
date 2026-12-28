@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { T } from './engine.js?v=kyudo20261227';
-import { buildGear, supportingGear, LENGTH } from './gear.js?v=kyudo20261227';
+import { T } from './engine.js?v=kyudo20261229';
+import { buildGear, supportingGear, LENGTH } from './gear.js?v=kyudo20261229';
 
 function checkPair(haya, otoya) {
   const a = haya.attributes, b = otoya.attributes;
@@ -48,8 +48,9 @@ for (const soft of [true, false]) {
   }
   assert.deepEqual(faces, new Set([-1, 1]));
 
-  const pool = [...gear.arrowPool, ...gear.npcPool, gear.replayArrow, gear.spareArrow];
-  assert.equal(new Set(pool).size, 50);
+  const pool = [...gear.arrowPool, ...gear.npcPool, gear.replayArrow, gear.spareArrow,...gear.reserves];
+  for(const reserve of gear.reserves)reserve.owner={visible:true};
+  assert.equal(new Set(pool).size, 100);
   assert.ok(pool.every((a) => !a.visible && a.otoya === (a === gear.spareArrow)));
   // Distinct translations expose any off-by-one errors during compaction.
   pool.forEach((a, i) => { a.position.x = i + 1; });
@@ -70,3 +71,31 @@ for (const soft of [true, false]) {
   }
 }
 console.log('Mirrored haya/otoya vanes, supporting shafts, reserve and replay pools OK');
+
+// Equipment belongs to each arrow, including after another archer steps
+// up. Bound GPU batches by shape/colour, independent of the 108 outfits.
+{
+  const { ARROWS, FEATHERS, THREADS } = await import('./flight.js?v=kyudo20261229');
+  const canvas = { fillRect(){}, beginPath(){}, moveTo(){}, lineTo(){}, quadraticCurveTo(){}, fill(){}, stroke(){} };
+  globalThis.document = {createElement:()=>({getContext:()=>canvas})};
+  const scene = new T.Scene(), g = buildGear(scene, false);
+  const [old, current, copy] = g.arrowPool;
+  const chosen = {arrow:'carbon', feather:'blue', thread:'black'};
+  g.equip(old,chosen);
+  const saved = old.finish;
+  old.visible = current.visible = true;
+  current.otoya = true;
+  for(const arrow of Object.keys(ARROWS))for(const feather of Object.keys(FEATHERS))for(const thread of Object.keys(THREADS)){
+    g.equip(current,{ arrow, feather, thread });
+    g.sync();
+    assert.equal(old.finish,saved);
+    assert.equal(saved.shaft.count, arrow===chosen.arrow?2:1);
+    assert.equal(saved.vanes[0].count,1);
+    assert.equal(current.finish.vanes[1].count,1);
+    assert.equal(current.finish.thread.getHexString(),THREADS[thread].color.slice(1));
+  }
+  g.equip(copy,chosen);
+  assert.equal(copy.finish,saved);
+  assert.equal(scene.children.filter(m=>m.userData.arrowBatch).length,17);
+  delete globalThis.document;
+}

@@ -278,3 +278,40 @@
   #kyudoNet .kn-grid { grid-template-columns: repeat(3,minmax(0,1fr)) }
   #kyudoNet h2 { font-size: 18px }
 }
+#kyudoNet .kn-more { margin-top: 14px; border-block: 1px solid var(--line); padding: 10px 0 }
+#kyudoNet .kn-more summary { cursor:pointer; font-weight:650; padding:6px 0 }
+#kyudoNet .kn-more[open] summary { margin-bottom:10px }
+#kyudoNet [data-part="team"] label.kn-control { grid-template-columns: 2em minmax(0,1fr) minmax(4em,28%); gap:4px }
+#kyudoNet td small { display:block; color:var(--mute); font-size:11px; font-weight:500 }
+#kyudoNet .kn-stand { display:flex; align-items:center; justify-content:flex-end; gap:2px; margin:3px 0; font-size:17px }
+#kyudoNet .kn-stand .kn-mark + .kn-mark { margin-left:0 }
+#kyudoNet .kn-current { box-shadow:inset 3px 0 var(--red) }
+#kyudoNet .kn-points :is(th,td):last-child { width:50%; white-space:normal }
+#kyudoLive [data-hud="playback"], #kyudoLive [data-hud="choose"] {
+  position:absolute; display:flex; flex-wrap:wrap; gap:4px;
+  left:var(--safe-left); top:calc(var(--edge) + 76px); max-width:calc(100% - var(--safe-left) - var(--safe-right));
+}
+#kyudoLive [data-hud="playback"] :is(button,select), #kyudoLive [data-hud="choose"] {
+  font-size:12px; line-height:1.3; border-radius:5px; border:1px solid #fff5;
+  color:white; min-height:38px; padding:5px 8px; background:#112c32ed;
+}
+#kyudoLive [data-hud="playback"] select { width:auto; margin:0 }
+#kyudoLive [data-hud="playback"] button:disabled { color:#ffd589 }
+#kyudoLive [data-hud="hold"] { font-size:clamp(14px,2.5cqmin,20px) }
+#kyudoLive [data-hud="score"] { max-width:54%; min-width:0; white-space:normal }
+#kyudoLive [data-hud="count"] { white-space:pre-line; overflow-wrap:anywhere }
+#kyudoLive [data-hud="choose"] { top:auto; bottom:calc(var(--safe-bottom) + 126px); width:auto }
+@container (width < 500px) {
+  #kyudoLive [data-hud="count"] { max-width:100%; font-size:11px }
+  #kyudoLive [data-hud="playback"] :is(button,select) { padding:4px; font-size:11px }
+  #kyudoLive [data-hud="playback"] { top: calc(var(--edge) + 98px) }
+}
+
+#kyudoLive [data-hud="round"] { text-wrap:balance; word-break:keep-all }
+#kyudoLive [data-hud="verb"] { text-wrap:balance; font-size:13px }
+#kyudoNet .kn-stand small { white-space:nowrap }
+#kyudoNet table :is(th,td):last-child { white-space:normal }
+
+#kyudoLive [data-hud="playback"] select { max-width:110px }
+#kyudoLive [data-hud="playback"] [aria-pressed="true"] { background:#f5ddad; color:#142d28 }
+#kyudoLive [data-hud="playback"] { max-width:min(680px,calc(100% - var(--safe-left) - var(--safe-right))) }
