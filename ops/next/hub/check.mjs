@@ -70,12 +70,14 @@ for(const g of items){
 }
 exact('１台で５人 協力',[],['kanji-travelers','five-bomber']);
 exact('クイズ',['local','5'],['choice-ten','dobon-quiz']);
-exact('ホラー',['coop'],['sector-01','sector-11']);
+exact('ホラー',['coop'],['sector-11']);
 exact('ホラー',['coop','unplayed'],['sector-11']);
 exact('',['cleared'],['gymkhana','bowling']);
 exact('４人 ﾀﾞｰﾂ',['favorite','online'],['darts']);
 exact('ぼーりんぐ',['ranked','3d'],['bowling']);
-exact('1台で2人協力 ホラー',[],['sector-01','sector-11']);
+exact('1台で2人協力 ホラー',[],['sector-11']);
+exact('無音倉庫',[],['sector-03']);
+for(const term of ['揚水棟','連夜観測','消灯当番'])exact(term,[],[]);
 exact('車 港湾',[],['gymkhana']);
 exact('6人対戦',[],['choice-ten','dobon-quiz']);
 exact('9人',[],[]);

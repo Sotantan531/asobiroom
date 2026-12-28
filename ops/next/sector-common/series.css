@@ -100,11 +100,8 @@ body #menu:not([hidden]) {
   font:700 1.32em/1 var(--series-serif);letter-spacing:.16em;
 }
 #menu .series-hero #start svg {position:absolute;right:1em;color:inherit}
-#menu .series-tools {display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;margin-top:10px}
+#menu .series-tools {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
 #menu .series-hero .series-tools button {white-space:nowrap;gap:.38em;letter-spacing:0}
-@container (max-width:365px), (max-height:490px) and (orientation:landscape) {
-  #menu .series-hero .series-tools:has(button:nth-child(3)) svg {display:none}
-}
 #menu .series-hero .series-warning {
   display:flex;align-items:center;justify-content:center;gap:.45em;color:#bebcb9;
   margin-top:var(--space);font-size:clamp(10px,.8em,14px);line-height:1.5;

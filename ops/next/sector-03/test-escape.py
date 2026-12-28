@@ -133,7 +133,8 @@ def exercise(browser, w, h, phone):
     try:
         page.goto(url)
         expect(page.locator('#start')).to_be_enabled(timeout=60000)
-        expect(page.locator('[data-level=hard]')).to_have_attribute('aria-pressed', 'true')
+        expect(page.locator('[data-level=normal]')).to_have_attribute('aria-pressed', 'true')
+        expect(page.locator('#best')).to_be_hidden()
         click('[data-level=normal]')
         shot('title')
         check_layout(page)

@@ -87,15 +87,6 @@ measure = """sel=>{
 }"""
 
 
-def shared_menu(chapter, width):
-    result = measurements[f'{chapter}-{width}-menu'].copy()
-    # Two buttons share the row in 03, three in 01 and 02.
-    for selector in ('#guide', '#settings'):
-        button = result[selector]
-        result[selector] = {**button, 'rect': button['rect'][1::2]}  # y and height
-    return result
-
-
 def exercise(browser, chapter, phone):
     width, height = (390, 844) if phone else (1366, 768)
     ctx, page, errors = context(browser, files, assets, width, height, phone)
@@ -103,11 +94,37 @@ def exercise(browser, chapter, phone):
     root = '/dev/' if chapter == '03' else '/dev/refresh/'
     guide = {'01': '#panel', '02': '#manual', '03': '#guideDialog'}[chapter]
     tools = ['#guide', '#settings']
-    if chapter != '03':
-        tools.append({'01': '#to-plant', '02': '#duty-select'}[chapter])
+    legacy = {
+        '01': ['sector-archive', 'to-plant', 'after-plant'],
+        '02': ['duty-archive', 'duty-select'],
+        '03': [],
+    }
+    removed = ', '.join('#' + name for ids in legacy.values() for name in ids) + ', #read-case'
     panel = '#panel' if chapter == '01' else '#terminal'
     level = 'data-level' if chapter == '03' else 'data-difficulty'
     click = page.tap if phone else page.click
+
+    def check_menu():
+        menu = page.locator('#menu')
+        expect(menu.locator(removed)).to_have_count(0)
+        expect(page.locator('a[href*="broadcast.html"]')).to_have_count(0)
+        labels = menu.text_content()
+        assert not any(label in labels for label in
+                       ('事件簿', '旧作', '消灯当番', '揚水棟', '協力室の招待', '連夜観測'))
+        # Some game scripts still access these IDs, including after a garden win.
+        # Even if the script clears hidden, a template is never an action.
+        for name in legacy[chapter]:
+            expect(page.locator('template#' + name)).to_have_count(1)
+        assert page.locator(removed).evaluate_all(
+            'els=>els.every(e=>e instanceof HTMLTemplateElement && e.tabIndex<0 && !e.getClientRects().length)')
+        if chapter == '01':
+            assert '揚水棟' not in page.locator('#panel').text_content()
+        buttons = menu.locator('.series-tools > *')
+        assert buttons.evaluate_all("els=>els.map(e=>e.localName+'#'+e.id)") == ['button' + s for s in tools]
+        expect(buttons).to_have_text(['操作ガイド', '探索設定'])
+        for selector in ['#start', *tools]:
+            expect(page.locator('#menu .hero ' + selector)).to_be_visible()
+            expect(page.locator('#menu .hero ' + selector)).to_be_enabled()
 
     def capture(name, selector=None):
         key = f"{chapter}-{page.viewport_size['width']}-{name}"
@@ -122,19 +139,7 @@ def exercise(browser, chapter, phone):
         expect(page.locator('#start')).to_be_enabled(timeout=45000)
         expect(page.locator('#menu .hero h1')).to_contain_text(chapter)
         expect(page.locator('#menu .hero [' + level + ']')).to_have_count(3)
-        menu = page.locator('#menu')
-        removed = '#sector-archive, #duty-archive, #read-case, a[href*="broadcast.html"]'
-        expect(menu.locator(removed)).to_have_count(0)
-        labels = menu.text_content()
-        assert not any(label in labels for label in ('事件簿', '旧作', '消灯当番'))
-        # Legacy script targets outside the menu must not be interactive.
-        assert page.locator(removed).evaluate_all(
-            'els=>els.every(e=>e.tabIndex<0 && !e.getClientRects().length)')
-        buttons = menu.locator('.series-tools button, .series-tools a')
-        assert buttons.evaluate_all("els=>els.map(e=>'#'+e.id)") == tools
-        for selector in ['#start', *tools]:
-            expect(page.locator('#menu .hero ' + selector)).to_be_visible()
-            expect(page.locator('#menu .hero ' + selector)).to_be_enabled()
+        check_menu()
         expect(page.locator('asobi-controls [data-panel=home]')).to_be_visible()
         capture('menu', '#menu .hero')
         if phone:
@@ -149,16 +154,6 @@ def exercise(browser, chapter, phone):
         page.keyboard.press('Tab')
         assert not page.locator('#menu .hero :focus, #menu .hero:focus').count()
         assert not page.locator(removed).evaluate_all('els=>els.includes(document.activeElement)')
-        if chapter == '01':
-            click('#to-plant')
-            expect(page.locator('#pump-room [data-start]')).to_be_visible()
-            click('#pump-room [data-back]')
-            expect(page.locator('#pump-room')).to_be_hidden()
-        elif chapter == '02':
-            click('#duty-select')
-            expect(page.locator('#night-order #night-begin')).to_be_visible()
-            click('#night-order .night-header button')
-            expect(page.locator('#night-order')).to_be_hidden()
         expect(page.locator('#start')).to_be_enabled()
         for choice in ('hard', 'easy'):
             selection = '[' + level + '=' + choice + ']'
@@ -199,7 +194,7 @@ def exercise(browser, chapter, phone):
         click('#back')
         expect(page.locator('#menu')).to_be_visible()
         expect(page.locator('#start')).to_be_enabled()
-        expect(menu.locator(removed)).to_have_count(0)
+        check_menu()
         assert not errors, errors
         print('PASS', chapter, width, 'titles, levels, guide, settings, start, pause, home', flush=True)
     finally:
@@ -224,7 +219,7 @@ with sync_playwright() as pw:
         (shots / 'layout.json').write_text(json.dumps(measurements, indent=2))
     assert not failures, failures
     for width in [1366, 390, 320, 568, 844]:
-        first = shared_menu(chapters[0], width)
+        first = measurements[f'{chapters[0]}-{width}-menu']
         for chapter in chapters[1:]:
-            actual = shared_menu(chapter, width)
+            actual = measurements[f'{chapter}-{width}-menu']
             assert actual == first, ('menu geometry', width, chapters[0], chapter, first, actual)

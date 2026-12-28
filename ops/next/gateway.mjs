@@ -1,4 +1,5 @@
 import {worldPath} from './assets.mjs';
+import {retired03,retireStoreClip} from './sector-03/retired.mjs';
 import {applyLibrary} from './hub/apply.mjs';
 
 // Only the nominated document itself may opt into same-origin framing.
@@ -26,6 +27,9 @@ export async function nextAsset(req,env,u) {
   if(path.startsWith('/next/discovery/')&&typeof nextDiscovery==='function')return nextDiscovery(req,env,u);
   const headers={'X-Robots-Tag':'noindex, nofollow, noarchive','Cache-Control':'private, no-store'};
   if(!['GET','HEAD'].includes(req.method)) return new Response(null,{status:405,headers});
+  // Older shared bundles still contain the retired broadcast overlay.
+  if(/^\/next\/sector-03\/(?:(?:patrol|studio-floor|booth|cassette|service|arrival|shift-view|shift-desk)\.js|duty\.css)$/.test(path))
+    return new Response(null,{status:404,headers});
   if(!/^\/next\/[\w.-]+(?:\/[\w.-]+)+$/.test(path)||path.includes('..'))
     return new Response(null,{status:404,headers});
   const pass=new Headers();
@@ -160,10 +164,16 @@ export async function integrate(mods,patch,digest) {
     const data=parse(mods[module]);
     const files=module.startsWith('sector03')?data.files:data;
     for(const [k,[before,after]] of Object.entries(edits)){
+      if(after===null){
+        if(module!=='sector03-assets.mjs'||!retired03(k)||!Object.hasOwn(files,k)||await digest(files[k])!==before)
+          throw Error('Unexpected removal: '+k);
+        delete files[k];
+        continue;
+      }
       if(!/^[\w./-]+$/.test(k)||k.includes('..')||!/\.(?:css|html|js|mjs|json|webp|mp3)$/.test(k))
         throw Error('Path: '+k);
       const create=module==='sector03-assets.mjs'&&before===null&&
-        /^(?:broadcast\.html|escape\.css|(?:escape(?:-input|-guide|-scene)?|warehouse|figures|pursuit)\.js)$/.test(k);
+        /^(?:escape\.css|(?:escape(?:-input|-guide|-scene)?|warehouse|figures|pursuit)\.js)$/.test(k);
       if(create?Object.hasOwn(files,k):!Object.hasOwn(files,k)||await digest(files[k])!==before)
         throw Error('Changed DEV file: '+k);
       files[k]=after;
@@ -172,6 +182,7 @@ export async function integrate(mods,patch,digest) {
     updated[module]='export default '+JSON.stringify(data)+';\n';
   }
   let m=mods['worker.js'];
+  if(Object.hasOwn(meta,'sector-03'))m=retireStoreClip(m);
   if(!mods['next-gateway.mjs']) {
     const hook="if(u.hostname===RENEWAL_HOST && p.startsWith('/dev/platform/')){";
     if(m.indexOf(hook)<m.indexOf('if(!ok)return page')||!m.includes("const revision='7294acf3c17e9a0ed12aea802d80fe39587a583a';"))

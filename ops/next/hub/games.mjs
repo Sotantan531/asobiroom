@@ -2,11 +2,11 @@
 // Player counts are people using controls, not CPU seats or spectators.
 // "seats" includes a waiting rotation. Always label the active seats.
 export const games={
-  'sector-01':{alias:'かくりくかく1 石像の庭園 揚水棟 監視盤',shared:2,network:2,coop:true,mode:'庭園',rich:true},
+  'sector-01':{alias:'かくりくかく1 石像の庭園',mode:'庭園',rich:true},
   'zero-dive':{alias:'しんかい ぜろだいぶ 海域図鑑 生物 0 ゼロ 単位換算',mode:'通常10問',ranked:true},
   bowling:{alias:'ぼーりんぐ ポケット ボーリング 百ピン 100ピン 回転 スペア',local:2,online:4,mode:'通常ゲーム',ranked:true,rich:true},
   darts:{alias:'ふらいとらいん だーつ ダブルアウト ダブルス 3投 ブル 投げる',local:4,online:4,mode:'01',ranked:true,rich:true},
-  'sector-02':{alias:'かくりくかく2 屋敷 5夜 足音 逃げる 脱出',mode:'1夜',rich:true},
+  'sector-02':{alias:'かくりくかく2 屋敷 足音 逃げる 脱出',mode:'1夜',rich:true},
   billiards:{alias:'びりやーど キュー 8ボール 9ボール ポケット 球を突く',local:2,online:4,mode:'通常対局',ranked:true,rich:true},
   'homerun-impact':{alias:'ほーむらん いんぱくと 野球 バッター ホームラン 打撃 投手 ナイトリーグ',online:2,mode:'10球',ranked:true,rich:true},
   kyudo:{alias:'きゅうどう いっしゃのま 弓と矢 和弓 当てる 四季 射会 近的 遠的',online:2,mode:'四ツ矢',rich:true},
@@ -46,7 +46,7 @@ export const games={
   'trick-shot':{alias:'とりっくしょっと はんがー とす 光の輪 録画 投げる 交代リレー',time:2,mode:'撮影室1室',shared:4,network:4,coop:true,rich:true},
   'asobi-island':{alias:'あそび あいらんど すごろく 島 飛行艇 飛行機 郵便局 配達 散歩 サイコロ ミニゲーム',time:20,mode:'すごろく',local:4,online:4,coop:true,shared:2,rich:true},
   'sector-11':{alias:'かくりくかく11 石像 礼拝堂 監視 塔 西洋館 脱出',time:8,mode:'洋館から脱出',shared:2,network:2,rich:true,coop:true},
-  'sector-03':{alias:'かくりくかく3 無音倉庫 むおんそうこ マネキン 脱出 消灯当番 放送室',time:5,mode:'1回の探索',rich:true},
+  'sector-03':{alias:'かくりくかく3 無音倉庫 むおんそうこ マネキン 脱出',time:5,mode:'1回の探索',rich:true},
   'grand-prix':{alias:'あそび ぐらんぷり 大会 総合 パーティー チーム リレー',time:6,mode:'短いコース',local:4,online:4,ranked:true,solo:'デイリー大会'},
   'treasure-rail':{alias:'とろっこ らっしゅ 特急 5駅 分岐 救助 線路をつなぐ 2択',time:2,mode:'5駅',shared:4,coop:true,rich:true},
   'kanji-travelers':{alias:'かんじ とらべらーず 読み 国語 変換 入力 早打ち',time:3,mode:'10問の旅',shared:5,rich:true,coop:true}

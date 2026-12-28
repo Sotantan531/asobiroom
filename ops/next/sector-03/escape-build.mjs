@@ -1,8 +1,9 @@
-// Build against the authenticated Sector 03 file map AFTER the broadcast
-// overlay. Never package the Worker, its bindings or other games.
+// Accept either the original private map or the old broadcast overlay as input.
+// Only the warehouse is playable in the output.
 import {readFileSync,writeFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import {series} from '../sector-common/series.mjs';
+import {retired03} from './retired.mjs';
 const read=name=>readFileSync(new URL(name,import.meta.url),'utf8');
 function replace(source,from,to){
   if(source.split(from).length!==2)throw Error('Review Sector 03 anchor: '+from);
@@ -14,27 +15,42 @@ function between(src,start,end,body){
   return replace(src,src.slice(before,after),body);
 }
 export function buildEscape(base){
-  const out={...base};
-  if(base['broadcast.html'])throw Error('Already applied');
+  const out=Object.fromEntries(Object.entries(base).filter(([name])=>!retired03(name)));
   for(const name of ['escape.js','escape-scene.js','warehouse.js','figures.js','pursuit.js','escape.css']){
     if(Object.hasOwn(base,name))throw Error('Review existing '+name);
     out[name]=read(name);
   }
   const html=base['index.html'];
-  out['broadcast.html']=replace(html,'<div class="kicker">','<a class="kicker" href="./">← 無音倉庫に戻る</a><div hidden>');
+  out['style.css']=replace(base['style.css'],"#071010 url('covers/play.webp') 70% center / cover no-repeat",
+    'radial-gradient(ellipse at 72% 40%,#283230,#071010 68%)');
+  // Keep the collision footprints but drop the store directory, light-based
+  // pathfinding and texture atlas. The warehouse has its own navigation.
+  const floor=between(base['floor.js'],'export const shops =','export const obstacles=',`export const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+const posts=[[1.45,10],[-10,8.5],[-8.5,0],[-10,-8.5],[1.5,-10],[10,-8.5],[8.5,0],[10,8.5]];
+`);
+  const parts=floor.split('// A reverse flood');
+  if(parts.length!==2)throw Error('Review Sector 03 navigation');
+  out['floor.js']=replace(parts[0],
+    "for (const {i,panel} of shops) fixture('switch',panel.x,panel.z,.68,.68,2.2,i);",
+    "posts.forEach(([x,z],i)=>fixture('switch',x,z,.68,.68,2.2,i));");
+  out['prints.js']=replace(between(base['prints.js'],'const serif=', 'export function grain()', ''),
+    'import {shops,obstacles}', 'import {obstacles}');
   let page=between(html,'  <title>','  <meta property="og:type"',`  <title>隔離区画03｜無音倉庫 - asobiroom</title>
   <meta name="description" content="無数のマネキンが並ぶ保管倉庫。音もなく追ってくる個体を振り返って止め、鍵を3本集めて脱出する一人称3Dホラー。">
   <meta property="og:title" content="隔離区画03｜無音倉庫">
   <meta property="og:description" content="振り返ると、そこにいる。">
   `);
   page=between(page,'  <meta property="og:image"','  <link rel="icon"','');
-  page=between(page,'  <link rel="stylesheet" href="/dev/refresh/next/sector-03/duty.css"', '</head>',
-    '  <link rel="stylesheet" href="escape.css">\n<script data-game="sector-03" src="/dev/refresh/next/core/start.js"></script>');
+  if(page.includes('id="transfer"')){
+    page=between(page,'  <link rel="stylesheet" href="/dev/refresh/next/sector-03/duty.css"', '</head>','');
+    page=between(page,'  <div id="transfer"','  <div id="cinema"','');
+    page=replace(page,'<p id="late-ledger" hidden></p>\n  ','');
+  }
+  page=replace(page,'</head>','  <link rel="stylesheet" href="escape.css">\n<script data-game="sector-03" src="/dev/refresh/next/core/start.js"></script></head>');
   page=between(page,'  <symbol id="i-lamp"','  <symbol id="i-go"',`  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="16" cy="8" r="5"/><path d="M12.5 11.5 3 21m2-2 3 3m0-6 3 3"/></symbol>
 `);
   page=series(page,'03');
   page=between(page,'      <button id="lamp"','    </div>\n    <div id="keys"','');
-  page=between(page,'  <div id="transfer"','  <div id="cinema"','');
   page=between(page,'<dialog id="logBook"','<dialog id="guideDialog">','');
   page=between(page,'    <small>03　 /　 NIGHT DUTY','    <button class="primary">閉じる',`    <small class="series-tag">FIELD GUIDE</small><h2>操作ガイド</h2>
     <div class="steps">
@@ -59,7 +75,7 @@ export function buildEscape(base){
     ['    <label>音の手がかりを表示<input type="checkbox" name="captions"></label>',''],
     ['<small>03　 /　 SETTINGS','<small class="series-tag">SECTOR 03　 /　 SETTINGS'],
     ['<small>03　 /　 GINREI','<small class="series-tag">SILENT WAREHOUSE'],
-    ['GINREI　 /　 3F','GINREI　 /　 B1'],['<p id="late-ledger" hidden></p>',''],
+    ['GINREI　 /　 3F','GINREI　 /　 B1'],
     ['◆ スイッチ</span>　● 消灯済み　▰ 出口','◆ 鍵</span>　▰ 搬出口'],['巡回に戻る','倉庫に戻る'],
     ['src="game.js"','src="escape.js"']
   ])page=replace(page,a,b);

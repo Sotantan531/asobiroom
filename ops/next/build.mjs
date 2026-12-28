@@ -14,6 +14,7 @@ import {summarySource} from './discovery/pack.mjs';
 import {nextAsset,lobbyHeaders,featureOverlay,nextArena,nextTable,integrate} from './gateway.mjs';
 import {preservePractice} from './hanger-toss/practice.mjs';
 import {optionals} from './sport/preview.mjs';
+import {retired03,retireStoreClip} from './sector-03/retired.mjs';
 import {seasonOverlay} from './kyudo/apply.mjs';
 
 // Dev QA counts the full island client, including unchanged Vite assets
@@ -49,7 +50,7 @@ const notes={
   'labyrinth-duel':'壁と最短距離を比べる24問、上級CPU、棋譜研究。',
   'gravity-balance':'重さと支点からの距離、負荷の計算と安全な手の分析24問、上級CPU、棋譜研究。',
   'balance-tower':'54本の姿勢を記録、120Hzで抜き取りと再積載の物理判定、崩れる瞬間の再生と4教材。',
-  'sector-03':'無音倉庫のタイトルを整理。開始ボタンの下に操作ガイドと探索設定を配置。',
+  'sector-03':'無音倉庫。ゲーム開始の下を「操作ガイド」と「探索設定」の2つに統一。',
   'choice-ten':'全5,393問の校正・解説、ハイパードライブ、連続正解とフィーバー、苦手復習、8人通信。',
   'dobon-quiz':'改訂246問、最後の選択肢の解説、立体ステージ、3回戦、最後の1人までの対決、通信協力。',
   billiards:'球の反射と回転・カーブ・ジャンプ、トリックショット100面、配置エディター、月替わり5台戦・最大4人通信、縦動画。',
@@ -61,10 +62,10 @@ const notes={
   backgammon:'16種の剛体ダイス、36通りの確率、初手7教材、出目指定と両目使用。',
   darts:'3Dダーツバー、空気抵抗・矢の接触、道場とアラウンド・ザ・クロック、通信ダブルス、投球解析・リプレイ。',
   'crystal-pop':'星図300面・12守護獣、星の遠征、星空リレー、15手対戦、同じ初期配置と手順の再生。',
-  'sector-02':'タイトルの操作を1行に整理。全5夜の連夜観測、仮面の来訪者、赤外線監視・非常電源、方向音と字幕、記録と2結末。',
+  'sector-02':'呪われた屋敷。ゲーム開始の下を「操作ガイド」と「探索設定」の2つに統一。',
   kyudo:'弓道専用配信 7294acf を維持。四季の射会12戦、横風の稽古、実測の矢所と弾道、挑戦状。',
   reversi:'詰めリバーシ128問、上級CPU、棋譜の保存・分岐・形勢グラフ、盤と視点。',
-  'sector-01':'タイトルの操作を1行に整理。地下揚水棟。2台の通信協力で地図・ベル・解錠・信号の照合、途中復帰と1台への移行。端末ごとに記録を保存。',
+  'sector-01':'石像の庭園。ゲーム開始の下を「操作ガイド」と「探索設定」の2つに統一。',
   shogi:'7定跡と詰将棋50問、局面編集、秒読み、棋譜保存と感想戦、強化CPU、駒・駒台。',
   bowling:'100本ピン、世界ツアー、トリック、スプリット練習、投球解析・リプレイ。',
 };
@@ -115,6 +116,16 @@ export async function build(original,ids) {
       files[entry]=inject(files[entry],id);
       continue;
     }
+    if(id==='sector-03'){
+      const {buildEscape}=await import('./sector-03/escape-build.mjs');
+      const base=Object.fromEntries(Object.entries(files).filter(([k])=>k.startsWith('sector-03/'))
+        .map(([k,v])=>[k.slice('sector-03/'.length),v]));
+      const active=buildEscape(base);
+      for(const k of Object.keys(base))if(retired03(k))delete files['sector-03/'+k];
+      for(const [k,v] of Object.entries(active))files['sector-03/'+k]=v;
+      files['next/sector-common/records.js']=file('sector-common/records.js');
+      continue;
+    }
     const entry = id==='trick-shot'?'labs/trick-shot-room/index.html':id==='choice-ten'?'choice-ten/play.html':[id+'/index.html',id+'.html','labs/'+id+'/index.html'].find(k=>Object.hasOwn(files,k));
     if(!entry)throw Error('Select the game entry for '+id);
     if(tableIds.has(id)){
@@ -132,12 +143,6 @@ export async function build(original,ids) {
     if(id==='sector-01'||id==='sector-02'){
       const {series}=await import('./sector-common/series.mjs');
       files[entry]=series(files[entry],id.slice(-2));
-    }
-    if(id==='sector-03'){
-      const {buildEscape}=await import('./sector-03/escape-build.mjs');
-      const base=Object.fromEntries(Object.entries(files).filter(([k])=>k.startsWith('sector-03/'))
-        .map(([k,v])=>[k.slice('sector-03/'.length),v]));
-      for(const [k,v] of Object.entries(buildEscape(base)))files['sector-03/'+k]=v;
     }
   }
   if(tablesReady&&['reversi','shogi',...tableIds].every(id=>ids.includes(id))){
@@ -179,8 +184,8 @@ export function payload(files,previous,ids,rev,now) {
     if(v===previous[k])continue;
     if(!Object.hasOwn(previous,k)){
       // Sector 03 is a standalone authenticated asset map. Its relative
-      // URLs (including the archived entry point) must stay on that route.
-      if(!/^sector-03\/(?:broadcast\.html|escape\.css|(?:escape(?:-input|-guide|-scene)?|warehouse|figures|pursuit)\.js)$/.test(k))
+      // URLs must stay on that route.
+      if(!/^sector-03\/(?:escape\.css|(?:escape(?:-input|-guide|-scene)?|warehouse|figures|pursuit)\.js)$/.test(k))
         throw Error('New files belong to next/: '+k);
       changes03[k.slice('sector-03/'.length)]=[null,v];
       continue;
@@ -188,7 +193,12 @@ export function payload(files,previous,ids,rev,now) {
     const dst=k.startsWith('sector-03/')?changes03:changes;
     dst[k.replace(/^sector-03\//,'')]=[sha(previous[k]),v];
   }
-  for(const k of Object.keys(previous))if(!k.startsWith('next/')&&!Object.hasOwn(files,k))throw Error('Removed '+k);
+  for(const k of Object.keys(previous)){
+    if(k.startsWith('next/')||Object.hasOwn(files,k))continue;
+    const name=k.slice('sector-03/'.length);
+    if(!ids.includes('sector-03')||!k.startsWith('sector-03/')||!retired03(name))throw Error('Removed '+k);
+    changes03[name]=[sha(previous[k]),null];
+  }
   for(const id of ids){
     const size=Object.entries(files).filter(([k])=>k.startsWith('next/'+id+'/')||k.startsWith(id+'/')||
       k.startsWith('labs/'+(id==='trick-shot'?'trick-shot-room':id)+'/')||k===id+'.html').reduce((n,[k,v])=>
@@ -242,9 +252,19 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).hr
   // The source map can grow as unchanged, hash-verified game dependencies
   // become available for the first time. Existing delivered versions always
   // take precedence over the original input when calculating a patch.
-  const before=previous?{...original,...JSON.parse(readFileSync(previous,'utf8'))}:original;
+  const prior=previous?JSON.parse(readFileSync(previous,'utf8')):null;
+  const before=prior?{...original,...prior}:original;
+  // An already migrated build must not attempt to delete the same files again.
+  if(prior?.['sector-03/escape.js']){
+    for(const k of Object.keys(original)){
+      if(k.startsWith('sector-03/')&&retired03(k.slice('sector-03/'.length))&&!Object.hasOwn(prior,k))
+        delete before[k];
+    }
+  }
   const files=await build(original,list(ids));
   const changed=list(ids).filter(id=>!list(lastIds).includes(id));
+  if(list(ids).includes('sector-03')&&!changed.includes('sector-03')&&Object.hasOwn(before,'sector-03/game.js'))
+    changed.push('sector-03');
   const {patch,bundle,world}=payload(files,before,changed,rev,new Date().toISOString());
   mkdirSync(out,{recursive:true});
   const write=(k,v)=>writeFileSync(join(out,k),typeof v==='string'?v:JSON.stringify(v));
@@ -252,7 +272,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).hr
   write('patch.json',patch);
   write('assets.mjs',bundle.source);
   write('next-gateway.mjs',patch.gateway);
-  write('integrate.js',integrate.toString()+'\n'+applyLibrary.toString());
+  write('integrate.js',[integrate,retired03,retireStoreClip,applyLibrary].join('\n'));
   if(world){
     const {source,...manifest}=world;
     write('world.mjs',source);
@@ -260,6 +280,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).hr
     console.log('Private world',world.files,world.bytes,'bytes compressed');
   }
   const {source,...report}=bundle;
-  write('report.json',{...report,ids,rev,assets:Object.keys(patch.changes),meta:patch.meta});
-  console.log(ids,rev.slice(0,8),'static',bundle.files,bundle.bytes,'bytes compressed, changed',Object.keys(patch.changes).length,'files');
+  const assets=Object.keys(patch.changes),assets03=Object.keys(patch.changes03);
+  write('report.json',{...report,ids,rev,assets,assets03,meta:patch.meta});
+  console.log(ids,rev.slice(0,8),'static',bundle.files,bundle.bytes,'bytes compressed, changed',assets.length+assets03.length,'files');
 }

@@ -16,9 +16,7 @@ const prefs={level:'normal',sensitivity:1,bob:.5,brightness:1,quality:'auto',
 const storage='asobi.sector-03.warehouse.v1';
 let settings={},writable=true;
 try{
-  // Carry over accessibility and display settings, keeping the two leaderboards separate.
-  const saved=localStorage.getItem(storage);
-  settings=JSON.parse(saved??localStorage.getItem('asobi.sector-03.v1')??'{}');
+  settings=JSON.parse(localStorage.getItem(storage)??'{}');
   if(!settings||Array.isArray(settings)||typeof settings!=='object')throw Error();
   if(Object.hasOwn(LEVELS,settings.level))prefs.level=settings.level;
   if([0,.5,1].includes(settings.bob))prefs.bob=settings.bob;
@@ -26,8 +24,6 @@ try{
   for(const k of ['reduce','route'])if(typeof settings[k]==='boolean')prefs[k]=settings[k];
   for(const [k,min,max] of [['sensitivity',.45,1.8],['brightness',.75,1.6]])
     if(Number.isFinite(settings[k]))prefs[k]=clamp(settings[k],min,max);
-  if(settings.best&&Object.keys(LEVELS).some(k=>Number.isFinite(settings.best[k])&&settings.best[k]>0))clearCase('03',true);
-  if(saved===null)settings={};
 }catch{writable=false;}
 let renderer,raf,held=false,last=null,dirty=true,t=0,noticeUntil=0;
 const active=()=>!held&&!timeline.paused&&s.phase==='play';
