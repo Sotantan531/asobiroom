@@ -201,9 +201,13 @@ async function throwDice(power: number, seed = randomSeed(), authority?: Game) {
   if (speed() <= 4) sound.settle()
   const yacht = game.dice.every((n) => n === game.dice[0])
   if (yacht) {
-    if (game.players[game.turn].card[11] === null)
+    if (game.players[game.turn].card[11] === null) {
+      // Reveal the settled hand and its offer together, keeping input locked.
+      refresh()
+      el('hint').textContent = 'ヨット成立！'
+      el('confirm').textContent = 'ヨットを選ぶと 50点'
       await effects.play(studio, game.dice, 11, 50, false, speed(), true)
-    else toast('5個同じ目！ ヨットは記入済みです')
+    } else toast('5個同じ目！ ヨットは記入済みです')
   }
   if (session !== s) return
   busy = false

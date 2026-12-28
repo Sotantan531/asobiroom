@@ -31,10 +31,11 @@ with sync_playwright() as pw:
  until(p, "document.querySelector('#award').textContent.includes('YACHT!')")
  until(p, "document.querySelector('#award').style.opacity > .5")
  p.evaluate("AsobiRoom.pause()")
+ assert p.inner_text('#cat11 .active')=='50' and p.is_disabled('#confirm')
  p.screenshot(path=out/'yacht.png')
  p.evaluate('AsobiRoom.resume()')
  if p.is_visible('#skip'):p.evaluate("document.getElementById('skip').click()")
- p.wait_for_selector('#cat11 .active')
+ p.wait_for_selector('#cat11 .values:enabled')
  assert p.inner_text('#points')=='0点'
  assert p.evaluate("()=>{let c=document.getElementById('spark');return !c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(Boolean)}")
  assert p.inner_text('#cat11 .active')=='50'
