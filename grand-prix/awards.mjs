@@ -92,7 +92,8 @@ function fanfare(){
 
 let announced;
 function announce(game,info,local,spectator){
-  if(!info.decided||announced===game)return;
+  // One-off challenges issue only their own signed-in room receipt.
+  if(game.single===true||!info.decided||announced===game)return;
   const id=tournamentID(game.tournament)?game.tournament:undefined;
   if(id&&announced===id)return;
   announced=id||game;

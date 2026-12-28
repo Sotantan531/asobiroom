@@ -1,6 +1,24 @@
 import {worldPath} from './assets.mjs';
 import {applyLibrary} from './hub/apply.mjs';
 
+// Only the nominated document itself may opt into same-origin framing.
+// Keep every other directive, the portal login and the private cache mode.
+// The stringified gateway contains the list compiled from the GP catalogue.
+export function lobbyHeaders(req,u,raw){
+  if(!['GET','HEAD'].includes(req.method)||u.search!=='?gpview=1'||
+    u.origin!=='https://asobiroom-dev.aza106302.workers.dev'||
+    typeof lobbyPaths==='undefined'||!lobbyPaths.has(u.pathname)||new URL(req.url).href!==u.href)return {};
+  const dest=req.headers.get('Sec-Fetch-Dest'),site=req.headers.get('Sec-Fetch-Site');
+  if(dest&&dest!=='iframe'||site&&site!=='same-origin')return {};
+  const h=new Headers(raw),csp=h.get('Content-Security-Policy')||'';
+  const directive="frame-ancestors 'none'";
+  if(!/^text\/html(?:;|$)/i.test(h.get('Content-Type')||'')||
+    h.get('X-Frame-Options')!=='DENY'||csp.split('frame-ancestors').length!==2||
+    !csp.split(';').some(d=>d.trim()===directive))return {};
+  return {'X-Frame-Options':'SAMEORIGIN',
+    'Content-Security-Policy':csp.replace(directive,"frame-ancestors 'self'")};
+}
+
 // Authentication and noindex remain owned by the existing DEV router.
 // Only GET/HEAD of explicitly packaged files reaches the private binding.
 export async function nextAsset(req,env,u) {
@@ -11,11 +29,16 @@ export async function nextAsset(req,env,u) {
     return new Response(null,{status:404,headers});
   const pass=new Headers();
   for(const k of ['If-None-Match','Range'])if(req.headers.has(k))pass.set(k,req.headers.get(k));
+  if(u.search==='?gpview=1'&&path.endsWith('.html'))pass.delete('If-None-Match');
   const target=worldPath(path)?env.NEXT_WORLD:env.NEXT_ASSETS;
   if(!target)return new Response(null,{status:404,headers});
   const res=await target.fetch('https://next-assets.invalid'+path,{method:req.method,headers:pass});
   if(res.headers.get('X-Preview-Build')!==revision)return new Response(null,{status:502,headers});
-  return new Response(res.body,{status:res.status,headers:res.headers});
+  const out=new Response(res.body,{status:res.status,headers:res.headers});
+  if(res.status===200&&u.search==='?gpview=1'){
+    for(const [k,v] of Object.entries(lobbyHeaders(req,u,out.headers)))out.headers.set(k,v);
+  }
+  return out;
 }
 
 export async function featureOverlay(req,file,res) {
@@ -172,6 +195,23 @@ export async function integrate(mods,patch,digest) {
     m=one(m,after,after+"\n    if(p.startsWith('/dev/platform/table/'))return nextTable(req,env,u);");
   }
   if(patch.tables&&m.indexOf('return nextTable(req,env,u)')<=m.indexOf('if(!ok)return page'))throw Error('Table guard');
+  const refresh='refresh-gateway.mjs';
+  const frameImport="import {lobbyHeaders} from './next-gateway.mjs';\n";
+  if(patch.lobby){
+    const hook="  const meta={...headers,'Content-Type':types[ext]};";
+    const use="  if(ext==='html')Object.assign(meta,lobbyHeaders(req,u,meta));";
+    const src=updated[refresh];
+    if(!src||!gateway.includes('export function lobbyHeaders(')||
+       !src.includes("frame-ancestors 'none'")||!src.includes("'X-Frame-Options':'DENY'")||
+       !src.includes('export function refreshGames(req,u,tracker){')||
+       src.indexOf(hook)<src.indexOf('export function refreshGames(')||
+       src.indexOf(hook)>src.indexOf("if(req.method==='HEAD')return new Response(null,{headers:meta});"))
+      throw Error('Review DEV game frame policy');
+    if(src.includes('lobbyHeaders')){
+      if(!src.startsWith(frameImport)||!src.includes(hook+'\n'+use)||src.split('lobbyHeaders').length!==3)
+        throw Error('Changed DEV game frame guard');
+    }else updated[refresh]=frameImport+one(src,hook,hook+'\n'+use);
+  }else if(updated[refresh]?.includes('lobbyHeaders'))throw Error('Missing lobby policy');
   if(patch.lounge?.length){
     const names=patch.lounge;
     if(!names.includes('/dev-player.js')||names.some(k=>!/^\/[a-z0-9-]+\.(?:mjs|js|css)$/.test(k))||

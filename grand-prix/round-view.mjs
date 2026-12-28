@@ -123,12 +123,12 @@ export function rounds(tools){
     }
     const panel=el('div','','turn');
     const event=events[info.id];
-    const current=info.sprint?'決着戦':'第'+(game.round+1)+'種目';
+    const current=info.sprint?'決着戦':game.single?'1種目勝負':'第'+(game.round+1)+'種目';
     if(info.decided){
       const spectator=!!data.members.find(p=>p.id===data.you)?.watch;
       disposeAward=celebrate(panel,game,info,final!==key,{local:false,spectator});
       final=key;
-      if(data.host===data.you){
+      if(data.host===data.you&&!game.single){
         season??=nextSeason(data,tools.send,tools.status);
         panel.append(season);
       }

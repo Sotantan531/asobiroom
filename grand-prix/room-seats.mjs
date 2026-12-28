@@ -29,6 +29,10 @@ export function roster(data,info,send,goHome){
   const leader=host===you;
   const players=members.filter(p=>!p.watch),watchers=members.filter(p=>p.watch);
   const me=members.find(p=>p.id===you);
+  const pair=data.hall?.selection.seats;
+  const included=p=>!pair||pair.includes(p.slot);
+  const expected=pair?2:limit;
+  const readyCount=players.filter(p=>included(p)&&p.online&&p.ready).length;
   const retired=name=>info?.players.find(row=>row.name===name)?.retired;
   const exchange=!info||!info.next&&!info.decided;
   const box=el('div','','net-roster');
@@ -40,19 +44,20 @@ export function roster(data,info,send,goHome){
     const ready=button(me.ready?'準備を取り消す':'準備完了',()=>send({type:'ready',ready:!me.ready}),me.ready?'':'primary');
     ready.id='netReady';
     ready.setAttribute('aria-pressed',me.ready);
-    row.append(ready);
+    if(included(me))row.append(ready);
+    else row.append(el('small','今回は観戦です。次の対局で交代できます。'));
     if(leader){
-      const start=button('開幕',()=>send({type:'start'}),'primary');
+      const start=button(pair?'対局開始':data.hall?.selection.key&&data.hall.selection.key!=='series'?'スタート':'開幕',()=>send({type:'start'}),'primary');
       start.id='netOpen';
-      start.disabled=players.length!==limit||!players.every(p=>p.online&&p.ready);
+      start.disabled=readyCount!==expected;
       row.append(start);
     }
     box.append(row);
   }
   if(!game){
-    const count=players.filter(p=>p.online&&p.ready).length;
-    const caption=count===limit?(leader?'全員が揃いました。開幕できます。':'ホストの開幕を待っています。'):
-      '準備完了　'+count+' / '+limit+' 人　・　観戦　'+watchers.length+' / 4 人';
+    const count=readyCount;
+    const caption=count===expected?(leader?'全員が揃いました。開始できます。':'ホストの開始を待っています。'):
+      '準備完了　'+count+' / '+expected+' 人　・　観戦　'+watchers.length+' / 4 人';
     box.append(el('small',caption,'seat-count'));
   }
   for(const p of names){
@@ -64,9 +69,9 @@ export function roster(data,info,send,goHome){
     const badge=el('strong',p.name,'net-seat');
     const group=el('div','','seat-info');
     const title=[p.id===you?'あなた':'',p.id===host?'ホスト':'',
-      row.dataset.team?'チーム'+row.dataset.team:''].filter(Boolean).join(' ・ ');
+      row.dataset.team?'チーム'+row.dataset.team:'',!p.watch&&pair&&included(p)?(pair.indexOf(p.slot)?'後手':'先手'):''].filter(Boolean).join(' ・ ');
     if(title)group.append(el('b',title));
-    const state=!p.online?'離席中':p.watch?'観戦中':!game?p.ready?'準備完了':'準備中':
+    const state=!p.online?'離席中':p.watch?'観戦中':!included(p)?'観戦・交代待ち':!game?p.ready?'準備完了':'準備中':
       retired(p.name)?'棄権':info.next?.name===p.name?'プレイ中':'接続中';
     group.append(el('small',state));
     const actions=el('div','','seat-actions');

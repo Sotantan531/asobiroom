@@ -49,7 +49,7 @@ export function compare(sql,owner,profile,d){
 // own GP room. It cannot authorize a room action. No match logs on server.
 export function seats(storage,owner,d,now){
   if(Object.keys(d).length!==6||!ref(d.party)||typeof d.code!=='string'||!/^\d{6}$/.test(d.code)||
-     !Number.isSafeInteger(d.slot)||d.slot<0||d.slot>10000)return fail();
+     !Number.isSafeInteger(d.slot)||d.slot<1||d.slot>10000)return fail();
   const sql=storage.sql;
   if(!readOptions(sql,owner).matches)return fail(409);
   storage.transactionSync(()=>{

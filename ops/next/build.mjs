@@ -9,7 +9,8 @@ import {prixAsset} from './prix/serve.mjs';
 import {roomQR} from './core/qr.mjs';
 import {pack,sha,worldPath} from './assets.mjs';
 import {plan as shelfPlan,applyLibrary,reconcile} from './hub/apply.mjs';
-import {nextAsset,featureOverlay,nextArena,nextTable,integrate} from './gateway.mjs';
+import {children} from './lobby/pack.mjs';
+import {nextAsset,lobbyHeaders,featureOverlay,nextArena,nextTable,integrate} from './gateway.mjs';
 import {preservePractice} from './hanger-toss/practice.mjs';
 import {optionals} from './sport/preview.mjs';
 import {seasonOverlay} from './kyudo/apply.mjs';
@@ -18,7 +19,7 @@ import {seasonOverlay} from './kyudo/apply.mjs';
 // still served by its private binding. Symbols never enter the manifest.
 const measured=Symbol('complete client lengths'),shelfDelta=Symbol('DEV library delta');
 const notes={
-  'grand-prix':'8競技の大会に弓道、ボウリング、ビリヤードが参加。コース、チーム、観戦、決着戦と表彰。',
+  'grand-prix':'同じメンバーで8競技の大会、単独競技、15卓、クイズや協力ゲームを横断。交代、観戦、復帰と部屋の通算成績。',
   'medal-pusher':'メダル遊園地で記念メダルを集めよう。ナイトパレードで照明ゲートを狙う月例、通信個人戦、協力戦。',
   'treasure-rail':'星図の特急で路線を選び、橋が崩れたら線路をつなごう。5匹の星の仲間と日替わり問題や交代リレー。',
   'kanji-travelers':'漢字トラベラーズ。世界をつなぐ航路、漢字の図鑑、日替わりと復習の旅。',
@@ -90,7 +91,8 @@ export async function build(original,ids) {
       const {smallPicks}=await import('./prix/tiles.mjs');
       const {entrance}=await import('./prix/entrance.mjs');
       const {patchQuiz}=await import('../../grand-prix/test-daily-assets.mjs');
-      (files[measured]??={})[id]=prixAssets(files)+await smallPicks(files)+await entrance(files);
+      const {lobbyAssets}=await import('./lobby/pack.mjs');
+      (files[measured]??={})[id]=prixAssets(files)+lobbyAssets(files)+await smallPicks(files)+await entrance(files);
       files['dev-quiz.js']=patchQuiz(files['dev-quiz.js']);
       continue;
     }
@@ -146,6 +148,10 @@ export async function build(original,ids) {
     const {attractions}=await import('./world/pack.mjs');
     attractions(files,process.env.NEXT_SHELF_SOURCE,process.env.NEXT_WORLD_THEME);
   }
+  if(ids.includes('grand-prix')){
+    const {apply}=await import('./lobby/pack.mjs');
+    apply(files);
+  }
   const practice=ids.includes('hanger-toss')&&!ids.includes('trick-shot');
   if(practice)preservePractice(files,original);
   if(ids.includes('bowling')&&ids.includes('homerun-impact'))optionals(files,original);
@@ -171,11 +177,22 @@ export function payload(files,previous,ids,rev,now) {
       n+(/\.(png|mp3|webp)$/.test(k)&&!k.startsWith('next/')?Buffer.from(v,'base64').length:Buffer.byteLength(v)),0);
     const club=Object.hasOwn(files,'next/table-room/mount.js')&&(tableIds.has(id)||id==='reversi'||id==='shogi');
     meta[id]={updated:now,changes:notes[id]+(club?' 対局室で観戦、交代、別の卓へ移動、作品別レート。':'')};
+    if(statics['next/grand-prix/grand-prix/lobby.mjs']&&
+       (club||['choice-ten','dobon-quiz','five-bomber','trick-shot'].includes(id)))
+      meta[id].changes+=' GPの共通ロビーから同じ仲間で参加可能。';
     if(statics['next/awards/dev-player.js'])meta[id].changes+=' ラウンジで作品別実績と記録を確認。';
     if(id!=='kyudo' && size>0)meta[id].bytes=files[measured]?.[id]||size;
   }
   const prix=Object.keys(statics).filter(k=>k.startsWith('next/grand-prix/')).map(k=>k.slice('next/grand-prix'.length)).sort();
-  const gateway='const revision='+JSON.stringify(rev)+';\n'+[worldPath,seasonOverlay,nextAsset,featureOverlay,nextArena,nextTable]
+  const lobby=!!statics['next/grand-prix/grand-prix/lobby.mjs'];
+  const frames=lobby?children:[];
+  for(const url of frames){
+    if(!/^\/dev\/refresh\/(?:[a-z0-9-]+\/){1,2}(?:index|play)\.html$/.test(url)||
+      !Object.hasOwn(files,url.slice('/dev/refresh/'.length)))throw Error('Review frame source '+url);
+  }
+  const gateway='const revision='+JSON.stringify(rev)+';\n'+
+    'const lobbyPaths=new Set('+JSON.stringify(frames)+');\n'+
+    [worldPath,seasonOverlay,lobbyHeaders,nextAsset,featureOverlay,nextArena,nextTable]
     .map(fn=>'export '+fn.toString()).join('\n')+'\n'+(prix.length?[
       'const prixPaths=new Set('+JSON.stringify(prix)+');',
       prixAsset.toString(),
@@ -196,7 +213,7 @@ export function payload(files,previous,ids,rev,now) {
   const shelf=files[shelfDelta]||null;
   const lounge=Object.keys(statics).filter(k=>k.startsWith('next/awards/')&&k!=='next/awards/listen.js')
     .map(k=>k.slice('next/awards'.length)).sort();
-  return {patch:{changes,changes03,meta,revision:rev,gateway,tables,island,portal,shelf,prix:prix.length,lounge,
+  return {patch:{changes,changes03,meta,revision:rev,gateway,tables,island,portal,shelf,prix:prix.length,lounge,lobby,
     world:world?.digest||null},bundle,world};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){

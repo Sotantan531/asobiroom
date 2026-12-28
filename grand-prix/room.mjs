@@ -3,6 +3,7 @@ import { phrases } from './room-protocol.mjs';
 import { sport } from './sport-shared.mjs';
 import { prepare } from './race.mjs';
 import { paintQR } from './qr.mjs';
+import {installLobby} from './lobby.mjs';
 import { channel } from './room-channel.mjs';
 import { entry } from './room-menu.mjs';
 import { roster, exits } from './room-seats.mjs';
@@ -30,6 +31,7 @@ const album=photoRoll();
 function status(text){
   clearTimeout(messageTimer);
   log.textContent=text;
+  if(text)hall.note(text);
   if(text)messageTimer=setTimeout(()=>{log.textContent='';},8000);
 }
 function slow(){
@@ -44,12 +46,15 @@ function signal(m){
   status(message);
   led.signal(message);
 }
-const link=channel({status,slow,signal,lobby,state,abort:closeRace,action:m=>led.action(m)});
-const send=m=>link.send(m);
+const link=channel({status,slow,signal,lobby,state,abort:closeRace,action:m=>led.action(m),
+  lost:()=>hall.lost(),declined:m=>hall.declined(m)});
+const send=m=>link.send({rev:data?.hall?.revision,...m});
+const hall=installLobby(link,{home:goHome,list:goList,send,stamps:signalPanel,invite});
 const roundsView=rounds({get pending(){return link.pending;},start:play,send,pass,status,withdraw,photos:album.photos});
 
 function teardown(){
   clearInterval(interval);
+  hall.exit();
   invitation=null;
   roundsView.clear();
   album.reset();
@@ -57,6 +62,11 @@ function teardown(){
   closeRace();
   data=null;
   network.hidden=true;
+}
+function goList(){
+  link.reset();
+  teardown();
+  location.assign('/dev/#builds');
 }
 function goHome(){
   link.reset();
@@ -67,14 +77,16 @@ function lobby(code,message=''){
   teardown();
   arena('room');
   document.querySelector('.top span').textContent='ONLINE　/　2–4 PLAYERS';
-  document.querySelector('.banner p').textContent='同じメンバーで複数の種目を遊ぼう。';
+  document.querySelector('.banner p').textContent='集まった仲間と、対戦も協力も同じルームで。';
   for(const id of ['daily','setup','resume','meet'])$(id).hidden=true;
   document.querySelector('main').append(room);
-  body.replaceChildren(entry(link,code,status,goHome));
+  const menu=entry(link,code,status,goHome);
+  hall.entry(menu);
+  body.replaceChildren(menu);
   status(message);
   window.scrollTo(0,0);
 }
-function state(m){
+function state(m,fresh=false){
   const changed=data?.turn?.key!==m.turn?.key||data?.game?.round!==m.game?.round;
   if(!m.game)album.reset();
   if(data?.turn&&data.turn.key!==m.turn?.key){
@@ -85,6 +97,13 @@ function state(m){
   network.hidden=true;
   if($('rejoinGP'))$('rejoinGP').hidden=true;
   if(!log.textContent.includes('！'))status('');
+  if(!hall.active&&(m.hall?.table||m.hall?.arena)){
+    clearInterval(interval);
+    roundsView.clear();
+    led.clear();
+    closeRace();
+  }
+  if(hall.receive(m,fresh))return;
   if(playing&&playing===m.turn?.key){clock();return;}
   closeRace();
   render();
@@ -124,7 +143,8 @@ function render(){
   const identity=members.find(p=>p.id===you);
   const heading=el('header','','net-title');
   heading.append(el('h2','ルーム '+code),el('b',identity.name+'（あなた）'+(you===host?' ・ ホスト':'')),
-    el('small',team?'チーム戦 ・ P1とP3 対 P2とP4':'個人戦 ・ '+limit+'人'));
+    el('small',data.hall?.selection.key&&data.hall.selection.key!=='series'?
+      '選手 '+members.filter(p=>!p.watch).length+'/'+limit+' ・ 観戦 '+members.filter(p=>p.watch).length+'/4':team?'チーム戦 ・ P1とP3 対 P2とP4':'個人戦 ・ '+limit+'人'));
   const aside=el('div','','net-side');
   const main=el('div','','net-main');
   const grid=el('div','','net-grid');
@@ -145,7 +165,7 @@ function render(){
     roundsView.clear();
     led.clear();
     main.append(roster(data,info,send,goHome),stamps);
-    aside.append(inviteDialog,el('h3','今日のコース'));
+    aside.append(inviteDialog);
   }
   const itinerary=el('ol','','net-route');
   for(const [i,id] of course.entries()){
@@ -161,8 +181,10 @@ function render(){
     if(game?.round===i)item.setAttribute('aria-current','step');
     itinerary.append(item);
   }
-  if(game)aside.append(el('h3','今日のコース'));
-  aside.append(itinerary);
+  if(game||!data.hall||data.hall.selection.key==='series'){
+    aside.append(el('h3',game?.single?'今回の種目':'今日のコース'),itinerary);
+  }
+  hall.card(main,info);
   grid.append(main,aside);
   body.replaceChildren(heading,grid);
   for(const d of body.querySelectorAll('details[data-net]'))d.open=open.includes(d.dataset.net);

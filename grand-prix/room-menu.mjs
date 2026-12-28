@@ -1,3 +1,4 @@
+import {catalogue,series} from './lobby-games.mjs';
 import { championship, events } from './rules.mjs';
 import { courseOK } from './room-protocol.mjs';
 import { mountBook } from './course-book.mjs';
@@ -86,7 +87,7 @@ export function entry(port,code,notify,goHome){
   menu.innerHTML=`
     <div class="lobby-title">
       <h2>オンラインロビー</h2>
-      <small>DEVにログインした仲間とだけ遊べる非公開ルームです。選手は2〜4人、観戦は4人まで。途中で選手を交代できます。</small>
+      <small>DEV限定の非公開ルーム。2〜4人で競技やボード、協力リレーを遊べます。観戦は4人まで。</small>
     </div>
     <div class="lock">
       <label>合言葉を決めて集合
@@ -97,6 +98,7 @@ export function entry(port,code,notify,goHome){
     </div>
     <details id="createRoom">
       <summary>新しいルームを作る</summary>
+      <label>最初に遊ぶゲーム<select id="opening"></select></label>
       <label>対戦形式<select id="capacity">
         <option value="2">2人・個人戦</option><option value="3">3人・個人戦</option>
         <option value="4">4人・個人戦</option><option value="team">4人・チーム戦（P1とP3、P2とP4）</option>
@@ -111,13 +113,29 @@ export function entry(port,code,notify,goHome){
       <div class="row"><button id="joinRoom" class="primary">参加する</button></div>
     </div>
     <div class="net-note">
-      <small>各選手の持ち時間は4分。ゲーム中の時間計測は端末に依存します。公式記録やXPへの加算はありません。操作が15分間途絶えると解散します。</small>
+      <small>グランプリは1手番4分。ボードは2人ずつ交代できます。終了結果は端末内に最大60件。公式ランキングやレートには加算しません。操作が15分間途絶えると解散します。</small>
     </div>`;
   const $=id=>menu.querySelector('#'+id);
   const numeric=/^\d{6}$/.test(code);
   $('roomNumber').value=numeric?code:'';
   $('createRoom').open=!numeric;
   const choice=customize($('course'));
+  const opening=$('opening'),capacity=$('capacity');
+  for(const [kind,title] of Object.entries({series:'複数種目',single:'1種目勝負',table:'ボード ・ 2人ずつ',match:'いっせいに対戦',coop:'協力リレー'})){
+    const group=el('optgroup');
+    group.label=title;
+    for(const row of catalogue.filter(r=>r.kind===kind)){
+      const suffix=kind==='match'?' ・ 対戦':kind==='coop'?' ・ 協力':'';
+      group.append(new Option(row.title+suffix,row.key));
+    }
+    opening.append(group);
+  }
+  opening.onchange=()=>{
+    const custom=opening.value!==series;
+    $('course').hidden=custom;
+    if(custom&&capacity.value==='team')capacity.value='4';
+    capacity.querySelector('[value=team]').disabled=custom;
+  };
   function enter(create){
     const pin=$('pin').value,number=$('roomNumber').value;
     if(!/^\d{4,8}$/.test(pin)){
@@ -126,7 +144,7 @@ export function entry(port,code,notify,goHome){
     if(!create&&!/^\d{6}$/.test(number)){
       $('roomNumber').focus();notify('ルーム番号は数字6桁です。');return;
     }
-    const plan=create?choice():null;
+    const plan=create?(opening.value===series?choice():{luck:false,course:['darts','gunman']}):null;
     if(create&&!courseOK(plan.course)){notify('異なる種目を2つ以上選んでください。');return;}
     if(port.code===number&&!create){
       port.resume();return;
@@ -134,7 +152,7 @@ export function entry(port,code,notify,goHome){
     if(port.code&&!confirm('入室すると、このタブからルーム '+port.code+' へは復帰できなくなります。続けますか？'))return;
     const team=$('capacity').value==='team';
     port.enter(create?'new':number,create?
-      {type:'create',pin,team,limit:team?4:+$('capacity').value,...plan}:
+      {type:'create',pin,team,opening:opening.value,limit:team?4:+$('capacity').value,...plan}:
       {type:'join',pin,watch:$('watchRoom').checked});
     $('pin').value='';
   }

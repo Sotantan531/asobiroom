@@ -1,0 +1,40 @@
+// Recreate just the reviewed lounge changes against a local overlay.
+// An integrated candidate may also be passed directly to browser.py.
+import {readFileSync,writeFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {strict as assert} from 'node:assert';
+import {gzipSync} from 'node:zlib';
+import {prixAssets} from '../prix/pack.mjs';
+import {smallPicks} from '../prix/tiles.mjs';
+import {entrance} from '../prix/entrance.mjs';
+import {lobbyAssets,apply,children} from './pack.mjs';
+
+const [,,previous,preview,dest]=process.argv;
+const base=readFileSync(previous);
+const files=JSON.parse(base.toString('utf8'));
+const root='next/grand-prix/';
+const home=root+'grand-prix/index.html';
+const old=files[home];
+const gp=()=>Object.fromEntries(Object.entries(files).filter(([k])=>k.startsWith(root)));
+const bytes=()=>Object.values(gp()).reduce((n,v)=>n+gzipSync(v.data?Buffer.from(v.data):v).length,0);
+const before=bytes();
+for(const name of Object.keys(gp()))delete files[name];
+prixAssets(files,preview);
+lobbyAssets(files);
+await smallPicks(files,preview);
+await entrance(files);
+const extra='<script src="/dev/refresh/next/awards/listen.js" data-game="grand-prix"></script>';
+assert(old.includes(extra));
+files[home]=files[home].replace('</body>',extra+'\n</body>');
+const saved={...files};
+apply(files);
+assert.throws(()=>apply(files));
+for(const path of children)assert(files[path.slice('/dev/refresh/'.length)],path);
+const broken={...saved,'next/core/room.js':saved['next/core/room.js']+'XXX'};
+assert.throws(()=>apply(broken));
+assert.equal(broken['next/table-room/session.js'],saved['next/table-room/session.js']);
+assert(!Object.keys(gp()).some(k=>k.includes('test-')||k.includes('worker')||k.includes('referee')));
+const diff=Object.keys(files).filter(n=>files[n]!==saved[n]);
+const pretty={sha:createHash('sha256').update(base).digest('hex'),before,after:bytes(),diff};
+console.log(pretty);
+writeFileSync(dest,JSON.stringify(files),{mode:0o600});

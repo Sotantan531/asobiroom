@@ -156,6 +156,7 @@ test('two consents, titles held, invitations, seat checks and exercise of revoca
   assert.deepEqual(together.pairs.find(x=>x.game==='kyudo'),{game:'kyudo',mine:4,friend:2});
   await friends(c,'compare',{ref},409);
   const stamp={code:'003501',party:randomUUID(),slot:1};
+  await friends(a,'seats',{...stamp,slot:0},400);
   assert.deepEqual((await friends(a,'seats',stamp)).people,[]);
   await friends(b,'settings',{requests:true,invites:true,activity:false,scores:false});
   await friends(a,'settings',{requests:true,invites:true,activity:false,scores:false});

@@ -1,6 +1,7 @@
 // A turn has at most one unacknowledged command. Keep it in this tab
 // alongside its resume token, never with the invitation URL or in a profile.
 // On reconnect, the room's durable ledger always wins over local memory.
+import {version} from './lobby-games.mjs';
 const key='asobiroom.gp.room.session.v1';
 const pendingOK=m=>typeof m?.key==='string'&&(
   m.type==='finish'&&(m.score===null||Number.isSafeInteger(m.score))||
@@ -78,7 +79,7 @@ export function channel(view){
     submit();
     return true;
   }
-  function state(m){
+  function state(m,fresh){
     current=m;
     retries=0;
     if(delivery){
@@ -96,7 +97,7 @@ export function channel(view){
         }
       }else submit();
     }
-    view.state(m);
+    view.state(m,fresh);
   }
   function ack(m){
     if(!delivery||delivery.type!=='stroke'||delivery.key!==m.key||
@@ -121,7 +122,7 @@ export function channel(view){
     status(resume?'復帰しています…':'接続しています…');
     ws.onopen=()=>{
       if(socket!==ws)return;
-      ws.send(JSON.stringify(action));
+      ws.send(JSON.stringify({...action,protocol:version}));
       action=null;
     };
     ws.onmessage=event=>{
@@ -138,8 +139,8 @@ export function channel(view){
           break;
         case 'state':
           clearTimeout(greeting);
+          state(m,!ready);
           ready=true;
-          state(m);
           break;
         case 'error':
           if(!ready){
@@ -155,6 +156,7 @@ export function channel(view){
           }
           status(m.message);
           break;
+        case 'declined':view.declined?.(m);break;
         case 'signal':view.signal(m);break;
         case 'action':
           if(m.key===current?.turn?.key)view.action(m);
@@ -170,6 +172,7 @@ export function channel(view){
       clearTimeout(greeting);
       if(ws!==socket)return;
       socket=resent=null;
+      view.lost?.();
       if(event.code===4001||event.code===1008){
         reset(session?.code===code&&event.code===4001);
         view.lobby(code,event.code===4001?'別のタブで復帰しました。':'少し待ってから再接続してください。');
@@ -194,6 +197,7 @@ export function channel(view){
     const previous=socket;
     socket=resent=null;
     previous?.close();
+    view.lost?.();
     retries=0;
     lag=false;
     connect(session.code,{type:'resume',token:session.token});

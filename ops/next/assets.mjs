@@ -13,7 +13,7 @@ const mime = {
 };
 // Keep public URLs, service routing and the build partition in agreement.
 export function worldPath(path) {
-  return /^\/?next\/(?:hub|world|grand-prix|lounge|journey|medal-pusher|controls|guides|awards|social|daily)\//.test(path);
+  return /^\/?next\/(?:hub|world|grand-prix|lounge|journey|medal-pusher|controls|guides|awards|social|daily|lobby)\//.test(path);
 }
 export function pack(files,revision) {
   if(!/^[a-f0-9]{40}$/.test(revision)) throw Error('Revision');
