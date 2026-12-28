@@ -147,6 +147,7 @@ export function operations({state,mode,difficulty,ledger,start,stop,continueAt,c
     reset();
     route=track();route.put(g);
     if(!g.shift)return;
+    window.AsobiNext?.activity?.('start');
     ward.dataset.trial='';
     if(prefs.sound)fx.start(false);
   }

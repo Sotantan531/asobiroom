@@ -141,6 +141,7 @@ export class Town{
     this.session=session;
     if(!session)this.api?.closeRoom();
     this.run=session?.run||create(spec);
+    this.api?.activity?.(this.run.done?'cancel':'start');
     this.studio.removeSnapshot();
     this.ended=false;
     const {music}=this.host;

@@ -31,6 +31,13 @@ export function award(meta: EventSource) {
   if (!stamp) return '';
   const old = marks.game(stamp.id);
   if (!marks.stamp(stamp)) return '';
+  if (typeof document !== 'undefined' && typeof globalThis.crypto?.randomUUID === 'function') {
+    document.dispatchEvent(
+      new CustomEvent('asobi:airmail', {
+        detail: { id: crypto.randomUUID(), game: stamp.id, won: stamp.won, remote: stamp.remote },
+      }),
+    );
+  }
   rememberStation();
   const name =
     stamp.pair && !old.pair

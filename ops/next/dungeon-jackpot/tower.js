@@ -133,11 +133,13 @@ export function tower({audio,clock,room},link,title){
     const run=begin(seed,order,trial);
     if(!store.save(run))return changed();
     practice=false;returnTo=null;
+    window.AsobiNext?.activity?.('start');
     s=run;audio.effect('enter');navigate();
   }
   function resume(){
     store.read();
     if(!store.data.active)return home();
+    window.AsobiNext?.activity?.('start');
     s=restore(store.data.active);practice=false;returnTo=null;navigate();
   }
   function train(run,back){

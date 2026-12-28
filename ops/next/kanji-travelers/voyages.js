@@ -201,6 +201,7 @@ export function voyages({
     links('#missed')
   }
   function question(slot) {
+    if (slot === 0) access?.activity?.(study() || replay() ? 'cancel' : 'start')
     const stage = $('#stage')
     stage.dataset.voyage = study() ? 'study' : replay() ? 'shared' : route() ? 'route' : ''
     if (study()) {

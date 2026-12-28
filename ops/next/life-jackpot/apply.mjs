@@ -49,12 +49,14 @@ import {harbor} from '${path}opening.js';`);
   saveSettings:()=>store.saveSettings(),begin:fresh,resume,record:nextState=>{state=nextState;return save();}});
 function top() {
   port.top();`);
-  main('function fresh() {','function fresh(portSeed) {');
+  main('function fresh() {',`function fresh(portSeed) {
+  if(!test)window.AsobiNext?.activity?.('start');`);
   main("  state = { ...create(seed), runId: Date.now() + '-' + seed };",
        "  state = Number.isSafeInteger(portSeed)&&!test?port.nextRun(portSeed):{ ...create(seed), runId: Date.now() + '-' + seed };");
   main('  if (store.checkpoint(state)) return true;',`  if (state.coast?port.save(state,outcome):store.checkpoint(state)) return true;`);
   main('function resume() {\n  const s = store.restore();',`function resume(saved) {
-  const s = saved?.coast?saved:store.restore();`);
+  const s = saved?.coast?saved:store.restore();
+  if(s&&!test)window.AsobiNext?.activity?.('start');`);
   main("    if (viewing) return top();\n    ready();",`    if (viewing) return top();
     if(port.pending(state)){
       phaseTo('harbor');

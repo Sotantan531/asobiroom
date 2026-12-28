@@ -172,6 +172,21 @@ export async function integrate(mods,patch,digest) {
     m=one(m,after,after+"\n    if(p.startsWith('/dev/platform/table/'))return nextTable(req,env,u);");
   }
   if(patch.tables&&m.indexOf('return nextTable(req,env,u)')<=m.indexOf('if(!ok)return page'))throw Error('Table guard');
+  if(patch.lounge?.length){
+    const names=patch.lounge;
+    if(!names.includes('/dev-player.js')||names.some(k=>!/^\/[a-z0-9-]+\.(?:mjs|js|css)$/.test(k))||
+      !m.includes('d7e2a2c63832b551318bb7d4ea0b6d639ef797d3'))throw Error('Review existing DEV features');
+    const hook="      const result=await env.FEATURES.fetch('https://features.invalid'+file,{method:req.method});";
+    const start='      // Start lounge client.\n',end='      // End lounge client.\n';
+    const piece=start+'      if('+JSON.stringify(names)+'.includes(file))return nextAsset(req,env,{pathname:"/dev/refresh/next/awards"+file});\n'+end;
+    const auth=m.indexOf("if(p.startsWith('/dev/platform/features/')){");
+    if(auth<m.indexOf('if(!ok)return page')||m.indexOf(hook)<auth)throw Error('Lounge guard');
+    if(m.includes(start)){
+      const a=m.indexOf(start),b=m.indexOf(end)+end.length;
+      if(a<auth||a>b||b!==m.indexOf(hook))throw Error('Changed DEV lounge route');
+      m=one(m,m.slice(a,b),piece);
+    }else m=one(m,hook,piece+hook);
+  }else if(m.includes('// Start lounge client.'))throw Error('Missing DEV lounge overlay');
   if(patch.prix){
     const before="const res=await env.PLATFORM_PREVIEW.fetch('https://platform-assets.invalid'+path,{method:req.method});";
     const hook="const expanded=await nextPrix(req,env,path);";

@@ -59,6 +59,7 @@ export class Trial{
       this.finishing=true;app.waiting(this,seat.confirmed);return;
     }
     if(state.done){this.end();return;}
+    if(!this.school&&!this.visitor)app.api?.activity?.('start');
     app.animate((now)=>this.update(now),true);
   }
   changeCamera(){

@@ -92,6 +92,7 @@ export async function createJournal({spec,state,reset,restore,update,status,soun
     prefs=plan?.prefs||plain();
     state.size=String(prefs.size);
     $('size').value=state.size;
+    window.AsobiNext?.activity?.('cancel');
     counting=solved=hinted=answered=recorded=false;
     dead.clear();graphPath=null;
     doc=plan?.doc??history(game,prefs);
@@ -281,6 +282,7 @@ export async function createJournal({spec,state,reset,restore,update,status,soun
       status(game.rejected?.(p,q)||'その手は選べません。');
       sound('deny');return null;
     }
+    if(doc.at===1&&(state.mode==='cpu'||trying()))window.AsobiNext?.activity?.('start');
     if(frame&&game.restoreFrames)next.frame=frame;
     invalidate();
     if(trying())puzzleReply();
@@ -347,7 +349,7 @@ export async function createJournal({spec,state,reset,restore,update,status,soun
       set('clubSaved',rec.saved?'棋譜を保存しました・直近'+kept+'局':rec.reason);
       if(state.mode==='cpu'&&current().win!==null){
         const won=outcome===1;
-        window.AsobiNext?.finish({mode:'cpu',label:'CPU対戦',score:won?1:0,unit:'勝',won,highlight:won});
+        window.AsobiNext?.finish({mode:'cpu',label:'CPU対戦',score:won?1:0,unit:'勝',won,highlight:won,difficulty:prefs.level+1});
       }
     }else set('clubSaved','着手前の終局は記録しません');
     return false;

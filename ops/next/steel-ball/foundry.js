@@ -105,6 +105,7 @@ export class Foundry{
     if($('smPopup').open)$('smPopup').close();
     this.save=save;
     this.run=save?.run||assemble(spec);
+    this.api?.activity?.(this.run.done?'cancel':'start');
     this.media.reset();
     this.host.audio.unlock();this.host.audio.effect('in');
     if(this.run.done){

@@ -103,6 +103,7 @@ class Express {
     this.clear();
     if(spec.mode!==crew&&spec.mode!==duel)this.api.closeRoom();
     this.trip=new Trip(this,spec,seat);
+    this.api?.activity?.('start');
     this.trip.start();
   }
   break(){

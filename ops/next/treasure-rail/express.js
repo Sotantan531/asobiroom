@@ -38,6 +38,7 @@ export function express(api){
     const at=Date.now()
     audio.unlock()
     run=boarding({kind,seats,at,seed,invite:inv})
+    next?.activity?.(kind===2?'cancel':'start')
     state=readRun(run)
     fresh={high:e.high[kind],badges:{...e.badges}}
     diary.save(run)
@@ -64,6 +65,7 @@ export function express(api){
   function resume(){
     if(!e.active)return desk.home()
     run=e.active;state=readRun(run)
+    next?.activity?.(run.kind===2?'cancel':'start')
     fresh={high:e.high[run.kind],badges:{...e.badges}}
     arrive()
   }

@@ -236,12 +236,14 @@ class Garage{
     if(this.interrupt||this.run!==run)return;
     el('pit').replaceChildren();
     this.halt();this.interrupt=clock.performance.now();
+    api?.activity?.('hold');
     el('telemetry').hidden=true;el('pit').hidden=false;
     const card=add(el('pit'),'div','','dossier');
     add(card,'h2','走行を中断中');
     button(card,'再開',()=>{
       el('pit').hidden=true;el('pit').replaceChildren();el('telemetry').hidden=false;
       this.interrupt=null;run.time=null;this.view.base?.trialSound(true);
+      api?.activity?.('resume');
       this.animate(now=>run.update(now),true);
     },'go','portResume');
     button(card,'初めから',()=>this.retry(run),'','portReset');

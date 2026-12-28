@@ -74,6 +74,7 @@ export function studio(api,study,next,signal){
     const old=!!data.log;
     const run=old?data:newRun(data.kind,data.seed,data.count);
     match=new Course(run);
+    globalThis.AsobiNext?.activity?.(match.ended?'cancel':'start');
     if(!old)book.save(run);
     card();
   }

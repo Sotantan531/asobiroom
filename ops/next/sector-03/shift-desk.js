@@ -118,6 +118,7 @@ export function staff({s,prefs,signal,start,journal,best,panel,meter,plan,audio}
     if(type==='start'){
       reset();
       if(!q)return;
+      window.AsobiNext?.activity?.('start');
       document.body.dataset.late='sale';
       ears.start(false);
       meter.say(matchMedia('(pointer:coarse)').matches

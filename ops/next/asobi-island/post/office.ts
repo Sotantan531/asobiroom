@@ -502,6 +502,11 @@ export class Office {
     if (run.done) {
       const old = this.p.level;
       this.fresh = letters.deliver(run);
+      if (typeof globalThis.crypto?.randomUUID === 'function') {
+        document.dispatchEvent(
+          new CustomEvent('asobi:airmail', { detail: { id: crypto.randomUUID(), stars: grade(run).stars } }),
+        );
+      }
       this.refresh();
       this.advanced = this.p.level > old;
       this.app.mixer.sound(this.advanced ? 'unlock' : grade(run).clear ? 'award' : 'finish');

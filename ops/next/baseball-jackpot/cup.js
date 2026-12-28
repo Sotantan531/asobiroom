@@ -215,6 +215,7 @@ export function cup(api,link,title){
       store.read();
       s=store.data.active?restore(store.data.active):begin(target?.seed||seed(),target?.alum||alum);
       if(!store.data.active&&!store.save(s)){home();notice('最新の大会を確認してください。');return;}
+      window.AsobiNext?.activity?.('start');
       audio.chord('rank');navigate();
     },true);
   }

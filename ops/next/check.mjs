@@ -46,6 +46,18 @@ for(const [k,v] of Object.entries(files)) {
 }
 assert.equal((await get('next/x/unknown.js')).status,404);
 assert.equal((await get('next/core/start.js','POST')).status,405);
+if(files['next/awards/dev-player.js']){
+  const base='next/awards/';
+  const name='dev-player.js';
+  for(const k of [name,'journey-launch.js','dev-view.mjs','journey.css','listen.js']){
+    const source=files[base+k];
+    assert.ok(source,base+k);
+    assert.doesNotMatch(source,/https:\/\/asobiroom.net\/api\/|\/api\/player|analytics\.send/);
+  }
+  for(const path of ['next/asobi-island/index.html','next/grand-prix/grand-prix/index.html'])
+    if(files[path])assert.equal(files[path].split('next/awards/listen.js').length,2);
+  assert.equal(files['next/core/start.js'].split("new CustomEvent('asobi:ledger'").length,2);
+}
 if(ids.includes('grand-prix')){
   const client=(p,method='GET')=>nextPrix(new Request(origin+'/dev/platform'+p,
     {method,headers:{Cookie:'sample',Authorization:'sample'}}),env,p);
@@ -157,6 +169,31 @@ assert.equal(api.book().n,1);
 for(let i=0;i<60;i++)await api.finish({...base,score:i%5});
 assert.equal(api.book().history.length,48);
 assert.equal(api.book().best['tour-1'].score,4);
+// Foreground time is sampled only when a real round signals its boundaries.
+// Exercise overlapping stop reasons, page unload and impossible time jumps.
+const handlers=new Map();
+const listen=(k,fn)=>{assert(!handlers.has(k));handlers.set(k,fn);};
+let now=200;
+app.performance={now:()=>now};
+app.document.addEventListener=app.window.addEventListener=listen;
+assert.equal(handlers.size,0);
+api.activity('start');
+now+=2100;app.document.hidden=true;handlers.get('visibilitychange')();
+now+=700;api.activity('hold');
+now+=20000;app.document.hidden=false;handlers.get('visibilitychange')();
+now+=12000;handlers.get('asobi:pause')();
+now+=2000;api.activity('resume');
+now+=4000;handlers.get('asobi:resume')();
+now+=6300;
+assert.equal((await api.finish({...base,seconds:55555})).item.seconds,8);
+assert.equal((await api.finish({...base,seconds:123})).item.seconds,undefined);
+api.activity('start');
+now+=9000;handlers.get('pagehide')();
+assert.equal((await api.finish(base)).item.seconds,undefined);
+api.activity('start');
+now+=604800000;
+assert.equal((await api.finish(base)).item.seconds,undefined);
+assert.equal(handlers.size,4);
 const key=[...data.keys()][0];
 data.set(key,'damaged');
 assert.equal(await api.finish(base),null);

@@ -64,6 +64,9 @@
     const at = Date.now(), month = jst(at).slice(0,7);
     const item = {...brief(d), at, won:d.won === true, highlight:d.highlight === true};
     if (d.id) item.id = d.id;
+    if (d.seconds) item.seconds = d.seconds;
+    if (item.mode === 'cpu' && Number.isInteger(d.difficulty) && d.difficulty >= 1 && d.difficulty <= 3)
+      item.difficulty = d.difficulty;
     // A seeded trial may have a different number of gates every day.
     // Compare it only inside its bounded, layout-specific replay log.
     const prev = d.historyOnly ? undefined : data.best[item.mode];
@@ -103,12 +106,45 @@
       setTimeout(() => error.remove(), 5200);
     });
   }
+  // Read the foreground clock only on transitions, never per frame. A game
+  // owns the start point. Menus, watches, relaunches and history import add
+  // nothing. Stop before waiting for a Web Lock for the result book.
+  let round = null, roomHeld = false, tracking = false;
+  function watch() {
+    if (!round) return;
+    const t = performance.now();
+    if (round.since != null) round.ms += Math.max(0, t - round.since);
+    round.since = document.hidden || roomHeld || round.held ? null : t;
+  }
+  function activity(action) {
+    if (action === 'start') {
+      if (!tracking) {
+        tracking = true;
+        document.addEventListener('visibilitychange', watch);
+        document.addEventListener('asobi:pause', () => { roomHeld = true; watch(); });
+        document.addEventListener('asobi:resume', () => { roomHeld = false; watch(); });
+        window.addEventListener('pagehide', () => { round = null; roomHeld = false; });
+      }
+      round = {ms:0, since:null, held:false};
+    } else if (!round) return;
+    else if (action === 'cancel') { round = null; return; }
+    else if (action === 'hold') round.held = true;
+    else if (action === 'resume') round.held = false;
+    watch();
+  }
+  function elapsed() {
+    watch();
+    const seconds = Math.floor((round?.ms || 0) / 1000);
+    round = null;
+    // Drop impossible observations rather than turning them into a score.
+    return seconds > 0 && seconds <= 21600 ? seconds : 0;
+  }
   let client = null;
   window.AsobiNext = Object.freeze({
-    game, root, jst, book, challenge, challengeURL,
+    game, root, jst, book, challenge, challengeURL, activity,
     finish(d) {
       if (!valid(d)) return Promise.resolve(null);
-      const snapshot = {...d};
+      const snapshot = {...d, seconds:elapsed()};
       return navigator.locks?.request
         ? navigator.locks.request(key, () => record(snapshot)).catch(() => null)
         : Promise.resolve(record(snapshot));

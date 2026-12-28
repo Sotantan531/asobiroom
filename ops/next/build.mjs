@@ -137,6 +137,10 @@ export async function build(original,ids) {
     }
     const previous=process.env.NEXT_SHELF_PREVIOUS;
     files[shelfDelta]=reconcile(patch,previous?JSON.parse(readFileSync(previous,'utf8')).shelf:null);
+    if(ids.includes('grand-prix')){
+      const {packLounge}=await import('./awards/pack.mjs');
+      packLounge(files);
+    }
     const {attractions}=await import('./world/pack.mjs');
     attractions(files,process.env.NEXT_SHELF_SOURCE,process.env.NEXT_WORLD_THEME);
   }
@@ -165,6 +169,7 @@ export function payload(files,previous,ids,rev,now) {
       n+(/\.(png|mp3|webp)$/.test(k)&&!k.startsWith('next/')?Buffer.from(v,'base64').length:Buffer.byteLength(v)),0);
     const club=Object.hasOwn(files,'next/table-room/mount.js')&&(tableIds.has(id)||id==='reversi'||id==='shogi');
     meta[id]={updated:now,changes:notes[id]+(club?' 対局室で観戦、交代、別の卓へ移動、作品別レート。':'')};
+    if(statics['next/awards/dev-player.js'])meta[id].changes+=' ラウンジで作品別実績と記録を確認。';
     if(id!=='kyudo' && size>0)meta[id].bytes=files[measured]?.[id]||size;
   }
   const prix=Object.keys(statics).filter(k=>k.startsWith('next/grand-prix/')).map(k=>k.slice('next/grand-prix'.length)).sort();
@@ -187,7 +192,9 @@ export function payload(files,previous,ids,rev,now) {
     if(Object.hasOwn(meta,id))portal[id]=Object.keys(statics).filter(k=>k.startsWith(base)).map(k=>k.slice(base.length)).sort();
   }
   const shelf=files[shelfDelta]||null;
-  return {patch:{changes,changes03,meta,revision:rev,gateway,tables,island,portal,shelf,prix:prix.length,
+  const lounge=Object.keys(statics).filter(k=>k.startsWith('next/awards/')&&k!=='next/awards/listen.js')
+    .map(k=>k.slice('next/awards'.length)).sort();
+  return {patch:{changes,changes03,meta,revision:rev,gateway,tables,island,portal,shelf,prix:prix.length,lounge,
     world:world?.digest||null},bundle,world};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){

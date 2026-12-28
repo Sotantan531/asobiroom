@@ -66,10 +66,11 @@ export function fair(host){
       if(started){sim.stop();started=false}
       return false;
     }
-    if(!started){projector.clearPhoto();sim.start();started=true}
+    if(!started){window.AsobiNext?.activity?.('start');projector.clearPhoto();sim.start();started=true}
     return true;
   }
   function end(){
+    window.AsobiNext?.activity?.('hold');
     started=false;park.flush();projector.ready();
     if(!night.run){score.standard();return false}
     const focus=score.finishDay(night.run,picture().frame.parade);

@@ -116,6 +116,7 @@ export class Workshop{
     this.session=session;
     if(!session)this.api?.closeRoom();
     this.run=session?.run||build(spec);
+    this.api?.activity?.(this.run.done?'cancel':'start');
     this.media.reset();this.flight=null;this.drill=null;
     const {music}=this.host;
     music.unlock();music.scene('intro');music.effect('begin');
