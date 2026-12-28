@@ -49,7 +49,7 @@ const notes={
   'labyrinth-duel':'壁と最短距離を比べる24問、上級CPU、棋譜研究。',
   'gravity-balance':'重さと支点からの距離、負荷の計算と安全な手の分析24問、上級CPU、棋譜研究。',
   'balance-tower':'54本の姿勢を記録、120Hzで抜き取りと再積載の物理判定、崩れる瞬間の再生と4教材。',
-  'sector-03':'最後の放送。中3階の放送室、足音と目線を追う先回り、録音の順番と証拠で4つの結末。',
+  'sector-03':'無音倉庫。56体のマネキンに紛れた追手を振り返って止め、鍵を3本集めて脱出。',
   'choice-ten':'全5,393問の校正・解説、ハイパードライブ、連続正解とフィーバー、苦手復習、8人通信。',
   'dobon-quiz':'改訂246問、最後の選択肢の解説、立体ステージ、3回戦、最後の1人までの対決、通信協力。',
   billiards:'球の反射と回転・カーブ・ジャンプ、トリックショット100面、配置エディター、月替わり5台戦・最大4人通信、縦動画。',
@@ -129,6 +129,12 @@ export async function build(original,ids) {
       else await lib.apply(files);
     }
     files[entry]=inject(files[entry],id);
+    if(id==='sector-03'){
+      const {buildEscape}=await import('./sector-03/escape-build.mjs');
+      const base=Object.fromEntries(Object.entries(files).filter(([k])=>k.startsWith('sector-03/'))
+        .map(([k,v])=>[k.slice('sector-03/'.length),v]));
+      for(const [k,v] of Object.entries(buildEscape(base)))files['sector-03/'+k]=v;
+    }
   }
   if(tablesReady&&['reversi','shogi',...tableIds].every(id=>ids.includes(id))){
     const club=await import('./table-room/apply.mjs');
@@ -167,7 +173,14 @@ export function payload(files,previous,ids,rev,now) {
   for(const [k,v] of Object.entries(files)){
     if(k.startsWith('next/')) {statics[k]=v;continue;}
     if(v===previous[k])continue;
-    if(!Object.hasOwn(previous,k))throw Error('New files belong to next/: '+k);
+    if(!Object.hasOwn(previous,k)){
+      // Sector 03 is a standalone authenticated asset map. Its relative
+      // URLs (including the archived entry point) must stay on that route.
+      if(!/^sector-03\/(?:broadcast\.html|escape\.css|(?:escape(?:-input|-guide|-scene)?|warehouse|figures|pursuit)\.js)$/.test(k))
+        throw Error('New files belong to next/: '+k);
+      changes03[k.slice('sector-03/'.length)]=[null,v];
+      continue;
+    }
     const dst=k.startsWith('sector-03/')?changes03:changes;
     dst[k.replace(/^sector-03\//,'')]=[sha(previous[k]),v];
   }

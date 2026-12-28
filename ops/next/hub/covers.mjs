@@ -33,7 +33,8 @@ export function strips({covers,unique},replacements={},root) {
   const files={},screens={},raw={...covers};
   for(const [id,file] of Object.entries(replacements)){
     if(!unique.includes(id)||file!==id+'.webp')throw Error('Cover path '+file);
-    raw[id]=webp(readFileSync(resolve(root,file)),id);
+    const source=id==='sector-03'?new URL('../sector-03/sector-03.webp',import.meta.url):resolve(root,file);
+    raw[id]=webp(readFileSync(source),id);
   }
   for(let i=0;i<unique.length;i+=4) {
     const strip={};

@@ -45,7 +45,7 @@ export function plan(input,art,overrides={}) {
     ['      if (screenshot) img.src = screenshot;','      if (screenshot) host.paintShelf(g.id,img,screenshot,priority);'],
     ['      [\'スロット\', \'reel\'],',"      ['スロット', 'reel'],\n      ['パーティー', 'trophy'],"],
     ['        g.timeLabel,','        g.timeLabel,\n        g.party,'],
-    ['const clips = new Set(["gymkhana"','const clips = new Set(["sector-03","grand-prix","kanji-travelers","gymkhana"'],
+    ['const clips = new Set(["gymkhana"','const clips = new Set(["grand-prix","kanji-travelers","gymkhana"'],
     ['弓道の遠的60mでオンライン対戦ができます','弓道の遠的60mに通信対戦を追加'],
     ['開発中の作品にはDEVの映像を使用しています','開発中はDEV映像、公開中は公開版の映像です']
   ];

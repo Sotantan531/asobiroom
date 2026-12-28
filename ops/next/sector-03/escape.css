@@ -1,0 +1,20 @@
+.title-block nav {display:flex;align-items:center;justify-content:space-between;margin-top:7px;font-size:13px}
+.title-block nav button,.title-block nav a {min-height:34px;padding:5px 0;background:none;border:0;color:var(--muted);text-decoration:underline;text-underline-offset:4px}
+.title-block nav a {display:flex;align-items:center;font-size:12px}
+.warning{margin-top:4px}
+#trail {display:flex;align-items:center;gap:5px;left:50%;top:calc(var(--top) + 80px)}
+#trail i {width:24px;height:24px;line-height:22px;border:1px solid #ffc8719c;border-radius:50%;background:#07151be0}
+.actions{display:flex;width:auto}
+#run{min-height:53px;padding:.6em .95em;border-radius:4px}
+#run svg{color:var(--gold)}
+@media(pointer:coarse),(max-width:980px){
+  #run{min-height:64px;min-width:100px;flex-direction:column;gap:3px}
+  #run svg{width:23px;height:23px}
+  .actions{bottom:calc(var(--bottom) + 13px)}
+  #trail{top:calc(var(--top) + 65px);font-size:12px}
+}
+@container (max-height:430px) and (orientation:landscape){
+  .title-block nav{margin:0}
+  .title-block nav button,.title-block nav a{font-size:11px;min-height:27px}
+  .warning{margin-top:0}
+}

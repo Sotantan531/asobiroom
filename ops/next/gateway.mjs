@@ -162,7 +162,10 @@ export async function integrate(mods,patch,digest) {
     for(const [k,[before,after]] of Object.entries(edits)){
       if(!/^[\w./-]+$/.test(k)||k.includes('..')||!/\.(?:css|html|js|mjs|json|webp|mp3)$/.test(k))
         throw Error('Path: '+k);
-      if(!Object.hasOwn(files,k)||await digest(files[k])!==before)throw Error('Changed DEV file: '+k);
+      const create=module==='sector03-assets.mjs'&&before===null&&
+        /^(?:broadcast\.html|escape\.css|(?:escape(?:-input|-guide|-scene)?|warehouse|figures|pursuit)\.js)$/.test(k);
+      if(create?Object.hasOwn(files,k):!Object.hasOwn(files,k)||await digest(files[k])!==before)
+        throw Error('Changed DEV file: '+k);
       files[k]=after;
     }
     if(module.startsWith('sector03'))data.revision=revision;
