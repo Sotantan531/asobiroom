@@ -19,16 +19,15 @@ import {train}`);
   club('    r.shoe.rotation.y = yaw;', '    r.shoe.rotation.set(0,yaw,0);');
   club('twoLink(start, end, pole, 0.342, 0.328)','twoLink(start, end, pole, .359, .365)');
   club('twoLink(hip, ankle, pole, 0.41, 0.4)','twoLink(hip, ankle, pole, .459, .447)');
-  kit("import {dressFace} from '../next/homerun-impact/flood.js';",
-      "import {sculpt,fieldKit} from '../next/homerun-impact/athlete.js';");
-  span('homerun/kits.js','    head.add(\n      shape(', '    head.mesh(g, cloth);',
-    '    sculpt(head,shape,round,skin,hair,crease);\n');
+  // Retain the original rounded face, eyes and cheek marks on the new rig.
+  kit('import {dressFace}',"import {fieldKit} from '../next/homerun-impact/athlete.js';\nimport {dressFace}");
+  kit('          [-0.074, 0.113, 0.106],','          [-.049,.076,.073],');
   span('homerun/kits.js','    const body = new Batch(),','  return { player, rig, gloveGeo',
     `    return fieldKit(T,scene,positions,runner,{Batch,shape,trunk,round,cloth,gloveGeo,skin,cream,navy,blue,grey,red});
   }
 `);
   kit('    face(head, helmet);',`    face(head, helmet);
-    head.scale.set(.806,.88,.865);
+    head.scale.setScalar(.89);
     trunk.scale.set(.895,1,.896);`);
   kit('          [-0.05, 0.083, 0.086],',`          [-.181,.086,.089],
           [-.131,.081,.085],
@@ -36,6 +35,7 @@ import {train}`);
           [.036,.088,.091],
           [.132,.099,.097],
           [.188,.097,.096],`);
+  kit('[[-.053,.0789,.0789],[.053,.081,.082]]','[[-.053,.079,.079],[.053,.0867,.0888]]');
   kit('          [-0.34, 0.094, 0.088],',`          [-.469,.085,.079],
           [-.408,.091,.085],
           [-.39,.087,.082],
