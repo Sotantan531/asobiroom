@@ -32,8 +32,10 @@ class Screen(Trial):
         self.media.clear()
         self.fail.clear()
         p=self.launch(HOME,w=w,h=h,init=init,reduce=quiet)
-        n=len(json.loads((self.pack/'data.json').read_text()))
-        expect(p.locator('#apGames .ap-card')).to_have_count(48)
+        assets=json.loads((self.pack/'data.json').read_text())
+        n=len(set(assets)-{'grand-prix'})
+        assert n==47 and 'grand-prix' in assets
+        expect(p.locator('#apGames .ap-card')).to_have_count(n)
         expect(p.locator('#apGames .ap-preview')).to_have_count(n)
         p.wait_for_function("!!document.querySelector('#apGames img')?.naturalWidth")
         assert not self.media

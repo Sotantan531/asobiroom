@@ -1,4 +1,5 @@
 // node --experimental-vm-modules ops/next/check.mjs PRIVATE_GAME_MAP
+import {homeEntries} from './hub/focus.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {SourceTextModule,runInNewContext} from 'node:vm';
@@ -63,7 +64,9 @@ if(ids.includes('grand-prix')){
     {method,headers:{Cookie:'sample',Authorization:'sample'}}),env,p);
   for(const path of ['daily-screen.mjs','daily-sync.mjs','daily.css','daily-puzzle.mjs','daily-puzzle.css','daily-diagram.mjs'])
     assert.equal((await client('/grand-prix/'+path)).status,200);
-  assert.match(files['dev-quiz.js'],/gpQuizToggle/);
+  assert.equal(files['dev-quiz.js'].includes('gpQuizToggle'),homeEntries.daily);
+  assert.equal(files['dev-quiz.js'].includes('/grand-prix/'),homeEntries.daily);
+  assert.equal(files['dev-quiz.js'].includes('デイリー大会へ'),homeEntries.daily);
   assert.doesNotMatch(files['dev-quiz.js'],/https:\/\/asobiroom.net\/api\//);
   const index=await client('/grand-prix/');
   assert.equal(index.status,200);

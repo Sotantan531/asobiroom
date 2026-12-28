@@ -1,4 +1,4 @@
-"""Integrated 48-title shelf. Network is intercepted before navigation.
+"""Integrated 47-title shelf. Network is intercepted before navigation.
 Only isolated.mjs creates counts, in memory, for visual regression tests.
 """
 from pathlib import Path
@@ -35,7 +35,7 @@ def rankings(t,w,h,extra):
     p=t.page(w=w,h=h)
     if w in (320,393,1024,1440):p.emulate_media(color_scheme='dark')
     p.goto(t.origin+HOME,wait_until='domcontentloaded')
-    expect(p.locator('#apGames .ap-card')).to_have_count(48)
+    expect(p.locator('#apGames .ap-card')).to_have_count(47)
     expect(p.locator('#apGames [data-game-id=bowling] .ap-count')).to_contain_text('54')
     assert p.locator('#apGames [data-news-mark=hot]').count()>0
     collisions=p.locator('.ap-image').evaluate_all("""images=>images.flatMap(el=>{

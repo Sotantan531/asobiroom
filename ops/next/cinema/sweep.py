@@ -1,4 +1,4 @@
-"""Checks on the actual 48-card UI, using the generated gateway and assets.
+"""Checks on the actual 47-card UI, using the generated gateway and assets.
 No remote request, autoplay bypass, synthetic video or fake code path.
 """
 from pathlib import Path
@@ -9,7 +9,7 @@ from qa import matrix
 
 def collection(t):
     p=t.visit(1440,3600,quiet=True)
-    p.wait_for_function("""()=>[...document.querySelectorAll('#apGames .ap-cover img')].length===48&&
+    p.wait_for_function("""()=>[...document.querySelectorAll('#apGames .ap-cover img')].length===47&&
       [...document.querySelectorAll('#apGames .ap-cover img')].every(i=>i.complete&&i.naturalWidth>0)""")
     node=p.locator('#apGames')
     assert not t.media
@@ -25,11 +25,11 @@ def collection(t):
       return [s.closest('article').dataset.gameId,s.textContent,Math.round(s.clientWidth),
         Number.parseFloat(style.fontSize),Math.round(s.clientHeight),s.scrollWidth>s.clientWidth+1];
     })""")
-    assert len(widths)==48 and not any(row[-1] for row in widths),widths
+    assert len(widths)==47 and not any(row[-1] for row in widths),widths
     assert not t.media
     (t.output/'covers.json').write_text(json.dumps(widths,ensure_ascii=False))
     p.context.close()
-    print('PASS all 48 game titles, covers and zero media requests')
+    print('PASS all 47 game titles, covers and zero media requests')
 
 def visible(t):
     p=t.visit(390,844,quiet=True)
@@ -50,7 +50,7 @@ def visible(t):
             [[c.dataset.gameId,p?.toJSON(),r?.toJSON(),t?.toJSON(),g.toJSON()]]:[];
         })""")
         assert not info,(w,h,info[:3])
-        expect(p.locator('#apGames .ap-preview')).to_have_count(48)
+        expect(p.locator('#apGames .ap-preview')).to_have_count(47)
         assert not t.media
         assert p.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
         if w in (320,390,1366):t.snap(p,'idle-'+str(w))
@@ -62,7 +62,7 @@ def play_all(t,card,playing,stopped):
     p=t.visit(390,844)
     p.set_default_timeout(20000)
     ids=p.locator('#apGames .ap-card').evaluate_all('a=>a.map(e=>e.dataset.gameId)')
-    assert len(ids)==48 and sorted(ids)==sorted(index)
+    assert len(ids)==47 and sorted(ids)==sorted(set(index)-{'grand-prix'})
     session=p.context.new_cdp_session(p)
     def counts():
         session.send('HeapProfiler.collectGarbage')
@@ -82,7 +82,7 @@ def play_all(t,card,playing,stopped):
         assert abs(duration-index[key]['ms']/1000)<.06 and loop and mute,key
         assert '/'+key+'.'+index[key][codec][1][:24]+'.'+codec in url,key
         v=a.locator('video').element_handle()
-        if i<48 and key in ['trick-shot','kyudo','asobi-island','sector-11','medal-pusher','grand-prix']:
+        if i<47 and key in ['trick-shot','kyudo','asobi-island','sector-11','medal-pusher']:
             p.wait_for_function('v=>v.currentTime>=0.7',arg=v)
             t.snap(p,'play-'+key)
         a.locator('button.ap-preview').tap()
@@ -95,10 +95,10 @@ def play_all(t,card,playing,stopped):
             print('PASS decode + release',i+1,'frames',sample)
             checks.append(sample)
     assert not p.locator('video').count()
-    assert len(set(t.media))==48
+    assert len(set(t.media))==47
     assert checks[-1]['documents']<=before['documents']+1
     (t.output/'decoder.json').write_text(json.dumps({'before':before,'after':checks,'delays':times,
         'requests':len(t.media)},indent=2))
     session.detach()
     p.context.close()
-    print('PASS 48 unique paths and five returning visits')
+    print('PASS 47 unique paths and five returning visits')

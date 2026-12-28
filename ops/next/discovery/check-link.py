@@ -5,7 +5,7 @@ from social.browser import push, settled
 def show(t,w,h):
     t.visits.clear()
     p=t.launch(shelf,w=w,h=h)
-    expect(p.locator('#apGames .ap-card')).to_have_count(48)
+    expect(p.locator('#apGames .ap-card')).to_have_count(47)
     def select():
         btn=p.locator('[data-player-rank]')
         expect(btn).to_be_visible()

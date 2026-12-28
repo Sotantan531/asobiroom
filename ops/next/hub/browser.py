@@ -28,7 +28,7 @@ def visit(t,kind='after',width=390,height=844,init=None,reduce=True):
     configure(t,kind)
     t.visits.clear()
     p=t.launch(page,w=width,h=height,init=init,reduce=reduce)
-    p.wait_for_function("n=>document.querySelectorAll('#apGames .ap-card').length===n",arg=48 if kind=='after' else 44)
+    p.wait_for_function("n=>document.querySelectorAll('#apGames .ap-card').length===n",arg=47 if kind=='after' else 44)
     p.wait_for_function("!document.querySelector('.ap-feature').offsetHeight || !!document.querySelector('.ap-banner img')?.naturalWidth")
     p.wait_for_function("!!document.querySelector('#apGames .ap-cover img')?.naturalWidth")
     return p
@@ -77,7 +77,7 @@ def explore(t):
     assert set(titles(p))>={'treasure-rail','crystal-pop','kanji-travelers','choice-ten'}
     t.snap(p,'filters-390')
     tap(p,'#apConditions div button:first-child')
-    assert len(titles(p))==48
+    assert len(titles(p))==47
     search(p,'１台で５人 協力')
     assert set(titles(p))=={'kanji-travelers','five-bomber'}
     p.locator('#libSearch').press('Enter')
@@ -108,8 +108,8 @@ def layout(t):
         p.wait_for_function("""()=>Array.from(document.querySelectorAll('#apGames .ap-cover img'))
           .filter(i=>i.getBoundingClientRect().top<innerHeight-25).every(i=>i.naturalWidth>0)""")
         basket=p.locator('.ap-prix')
-        assert basket.locator('a').last.get_attribute('href')=='/dev/refresh/next/world/index.html'
-        assert basket.evaluate("e=>e.offsetHeight<=50"),(w,h,'shelf tabs')
+        assert not basket.locator('a').count() and 'grand-prix' not in titles(p)
+        assert p.locator('.ap-quick').evaluate("e=>e.offsetHeight<=50"),(w,h,'shelf tabs')
         assert not any('/next/world/' in k for k in t.visits)
         t.snap(p,'home-'+str(w))
         edge=p.evaluate("""()=>{
@@ -151,7 +151,7 @@ def all_images(t):
     p.locator('#libSort').select_option('popular')
     assert sum(k.startswith(cover) for k in t.visits)==12
     p.context.close()
-    print('All 48 covers loaded, requests coalesced, sorting PASS')
+    print('All 47 covers loaded, requests coalesced, sorting PASS')
 
 def nav(t):
     p=visit(t,'after',1200,816)
@@ -163,14 +163,14 @@ def nav(t):
     click.click()
     p.wait_for_function('document.querySelector(".ap-filters").scrollLeft>1')
     t.snap(p,'genre-final')
-    p.locator('[data-lib-genre="パーティー"]').click()
-    assert 'grand-prix' in titles(p)
+    p.locator('[data-lib-genre="スロット"]').click()
+    assert 'life-jackpot' in titles(p) and 'grand-prix' not in titles(p)
     p.keyboard.press('ArrowRight')
     assert p.evaluate('document.activeElement.dataset.libGenre')=='その他'
     p.keyboard.press('ArrowRight')
     assert p.evaluate('document.activeElement.dataset.libGenre')=='すべて'
     p.keyboard.press('Enter')
-    assert len(titles(p))==48
+    assert len(titles(p))==47
     p.context.close()
     print('Mouse reaches last genre, keyboard wraps and selects PASS')
 
@@ -199,5 +199,17 @@ def bench(t):
                 p.context.close()
     (root/'perf.json').write_text(json.dumps(rows))
 
-cases={'nav':nav,'explore':explore,'covers':all_images,'layout':layout,'bench':bench}
+def views(t):
+    for w,h in [(390,844),(1366,768),(320,568),(568,320),(768,1024),(1440,900)]:
+        p=visit(t,'after',w,h)
+        p.wait_for_timeout(290)
+        t.snap(p,'home-'+str(w))
+        tap(p,'[data-quick=local]')
+        t.snap(p,'local-'+str(w))
+        tap(p,'.ap-refine')
+        t.snap(p,'advanced-'+str(w))
+        p.context.close()
+        print('PASS home controls',w)
+from focus_test import focus
+cases={'focus':lambda t:focus(t,visit,tap,search,titles),'views':views,'nav':nav,'explore':explore,'covers':all_images,'layout':layout,'bench':bench}
 with run() as t:cases[task](t)

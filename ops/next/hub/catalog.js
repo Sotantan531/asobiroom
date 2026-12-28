@@ -97,9 +97,21 @@ export function extend(base,items,info,linked,screens,get) {
   }
   const modes=g=>modesByID.get(g.id)||base.modes(g);
   const played=(g,s)=>base.played(g,s)||Boolean(s.recent?.[g.id])||get(g.id).played;
+  // Only seats that participate in a round count. A six-person board
+  // room still has two competitors. The search term 交代 remains available.
+  function capacity(g,keys){
+    const seat=seats.get(g.id);
+    if(!seat)return 1;
+    const caps=[];
+    if(keys.has('local'))caps.push(seat.local);
+    if(keys.has('online'))caps.push(seat.board?2:seat.online);
+    if(keys.has('coop'))caps.push(Math.max(seat.relay,seat.together));
+    return caps.length?Math.min(...caps):seat.board?2:seat.count;
+  }
   function accepts(g,keys,s){
     for(const key of keys) {
-      if(key==='unplayed'){ if(played(g,s))return false; }
+      if(/^seats:[2-8]$/.test(key)){ if(capacity(g,keys)<Number(key.slice(6)))return false; }
+      else if(key==='unplayed'){ if(played(g,s))return false; }
       else if(key==='cleared'){ if(!s.clears?.includes(g.id)&&!get(g.id).cleared)return false; }
       else if(['favorite','1','3','5','long'].includes(key)){
         if(!base.accepts(g,new Set([key]),s))return false;
@@ -107,7 +119,7 @@ export function extend(base,items,info,linked,screens,get) {
     }
     return true;
   }
-  return {...base,games:items,modes,played,matchesSearch,accepts,
+  return {...base,games:items,modes,played,matchesSearch,accepts,capacity,
     selectGames(list,state) {
       const filtered=state.query?list.filter(g=>matchesSearch(g,state.query)):list;
       return base.selectGames(filtered,{...state,query:''});

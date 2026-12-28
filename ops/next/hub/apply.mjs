@@ -1,6 +1,7 @@
 // Extract only the existing controls and artwork from the reviewed library.
 // Patching the encoded module avoids even reading the login or player state.
 import {readFileSync} from 'node:fs';
+import {homeEntries,entrances,browseOrder} from './focus.mjs';
 import {library,first,anchor,strips} from './covers.mjs';
 import {games} from './games.mjs';
 import {linked} from './linked.mjs';
@@ -15,37 +16,31 @@ import {mediaEdits} from '../cinema/shelf.mjs';
 import {posterNames} from '../cinema/posters.mjs';
 const safe=input=>JSON.stringify(input).replaceAll('<','\\u003c');
 const encode=input=>JSON.stringify(input).slice(1,-1);
-export function plan(input,art) {
+export function plan(input,art,flags=homeEntries) {
   const d=library(input);
-  const {files,screens}=strips(d,posterNames(art),art);
+  const {files,screens}=strips({...d,unique:browseOrder(d.unique)},posterNames(art),art);
   const bootstrap=[
     'const seenInGame=('+progress.toString()+')('+evidence.toString()+');',
     'const paintShelf=('+thumbnails.toString()+')();',
-    'sharedCatalog=('+extend.toString()+')(sharedCatalog,games,'+safe(games)+','+safe(linked)+',screens,seenInGame);'
+    'sharedCatalog=('+extend.toString()+')(sharedCatalog,games,'+safe(games)+','+safe(linked)+',screens,seenInGame);',
+    flags.grandPrix?'':'games=games.filter(g=>g.id!=="grand-prix");'
   ].join('\n  ');
   const start='function startLibrary(sharedCatalog, games, screens) {';
   const changes=[
     ...updates(d.html),
+    ...entrances(d,flags),
     ['  render();\n  load();\n}',`  render();
   // A session cache hit can resolve in the same task and rebuild all
-  // 48 cards a second time. Keep the first screen interactive during it.
+  // registered cards a second time. Keep the first screen interactive during it.
   if(tab==='home'&&!document.hidden){
     requestAnimationFrame(()=>setTimeout(()=>{if(!seq)load();},0));
   }else load();
 }`],
-    ['  </style><script>',readFileSync(new URL('./shelf.css',import.meta.url),'utf8')+'  </style><script>'],
+    ['  </style><script>',readFileSync(new URL('./shelf.css',import.meta.url),'utf8')+readFileSync(new URL('./focus.css',import.meta.url),'utf8')+'  </style><script>'],
     [start,start+'\n  '+bootstrap],
-    ["    const news = $('.ap-news');",`    const news = $('.ap-news');
-    const lowView=matchMedia('(max-height:410px) and (orientation:landscape)');
-    const placeNews=()=>lowView.matches?deck.append(news):deck.prepend(news);
-    lowView.addEventListener?.('change',placeNews);
-    placeNews();`],
     ["    chips[0].after(historyChip);","    chips[0].after(historyChip); ("+genreViewport.toString()+")($('.ap-filters'),svg);"],
-    ['</svg>ASOBI GRAND PRIX</a>','</svg><span class="wide-prix">ASOBI GRAND PRIX</span><span class="small-prix">グランプリ</span></a>'],
-    ['今日の一問</button><small>','今日の一問</button><a href="/dev/refresh/next/world/index.html" aria-label="ASOBI WORLD　遊園地を歩く"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12H21"/></svg>ワールド</a><small>'],
     ['    catalog:sharedCatalog,','    catalog:sharedCatalog,\n    paintShelf,'],
     ['      if (screenshot) img.src = screenshot;','      if (screenshot) host.paintShelf(g.id,img,screenshot,priority);'],
-    ['      [\'スロット\', \'reel\'],',"      ['スロット', 'reel'],\n      ['パーティー', 'trophy'],"],
     ['        g.timeLabel,','        g.timeLabel,\n        g.party,'],
     ...mediaEdits(d.html),
     ['弓道の遠的60mでオンライン対戦ができます','弓道の遠的60mに通信対戦を追加']

@@ -8,6 +8,7 @@ import {localModules,offlineFirst} from './dependencies.mjs';
 import {prixAsset} from './prix/serve.mjs';
 import {roomQR} from './core/qr.mjs';
 import {pack,sha,worldPath} from './assets.mjs';
+import {quizForHome} from './hub/focus.mjs';
 import {plan as shelfPlan,applyLibrary,reconcile} from './hub/apply.mjs';
 import {children} from './lobby/pack.mjs';
 import {summarySource} from './discovery/pack.mjs';
@@ -96,7 +97,7 @@ export async function build(original,ids) {
       const {patchQuiz}=await import('../../grand-prix/test-daily-assets.mjs');
       const {lobbyAssets}=await import('./lobby/pack.mjs');
       (files[measured]??={})[id]=prixAssets(files)+lobbyAssets(files)+await smallPicks(files)+await entrance(files);
-      files['dev-quiz.js']=patchQuiz(files['dev-quiz.js']);
+      files['dev-quiz.js']=quizForHome(files['dev-quiz.js'],patchQuiz);
       continue;
     }
     if(id==='asobi-island'){

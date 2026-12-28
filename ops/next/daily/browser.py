@@ -44,7 +44,8 @@ def voyage(t,i):
     def press(s):
         target=p.locator(s).first
         target.tap() if w<=1024 else target.click()
-    p.wait_for_function("document.querySelectorAll('#apGames .ap-card').length===48")
+    enabled=os.environ.get('TEST_DAILY_ENTRANCE')=='1'
+    expect(p.locator('#apGames .ap-card')).to_have_count(48 if os.environ.get('TEST_GP_ENTRANCE')=='1' else 47)
     quiz='[data-dev-quiz]:visible'
     assert not any('/grand-prix/' in path or path.endswith('dev-quiz.js') for path in t.visits)
     press(quiz)
@@ -54,6 +55,15 @@ def voyage(t,i):
         p.select_option('#devQuiz .daily-select','2')
         press('#devQuiz .daily-answers button')
         expect(p.locator('#devQuiz .daily-response')).not_to_be_empty()
+    if not enabled:
+        expect(p.locator('#gpQuizToggle, #gpQuizPanel, #devQuiz a[href*="grand-prix"]')).to_have_count(0)
+        press('#devQuiz .quiz-header button')
+        expect(p.locator('#devQuiz')).to_be_hidden()
+        assert not any('/grand-prix/' in path for path in t.visits)
+        print('PASS',day,w,h,'quiz works independently')
+        assert not t.errors,t.errors
+        p.context.close()
+        return
     press('#gpQuizToggle')
     host=p.locator('#gpQuizPanel')
     expect(host.locator('.gp-options button')).to_have_count(2)

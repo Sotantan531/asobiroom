@@ -5,6 +5,7 @@ import {resolve} from 'node:path';
 import {gzipSync} from 'node:zlib';
 import {Script} from 'node:vm';
 import {sha,pack} from '../assets.mjs';
+import {homeEntries} from './focus.mjs';
 import {plan,applyLibrary,reconcile} from './apply.mjs';
 import {library} from './covers.mjs';
 import {games} from './games.mjs';
@@ -36,6 +37,21 @@ const decode=s=>JSON.parse(s.slice(s.indexOf('"'),s.lastIndexOf('"')+1)
 const after=decode(output),before=decode(d.source);
 for(const [,body] of after.matchAll(/<script>([\s\S]*?)<\/script>/g))new Script(body);
 assert(after.includes('<script>'+script+'</script>'));
+// Changing the build-time switch must work in both directions against
+// the actual review fixture, including its quiz and dynamic catalog.
+for(const entry of ['world','grandPrix','daily']){
+  const next={...homeEntries,[entry]:!homeEntries[entry]};
+  const trial=plan(input,art,next);
+  const copy=await applyLibrary(output,reconcile(trial.patch,patch),sha);
+  assert.equal(copy,trial.output);
+  assert.equal(await applyLibrary(copy,reconcile(patch,trial.patch),sha),output);
+  const page=decode(copy);
+  assert.equal(page.includes('href="/dev/refresh/next/world/index.html"'),next.world);
+  assert.equal(page.includes('href="/dev/platform/grand-prix/"'),next.grandPrix);
+  assert.equal(page.includes('href="/dev/platform/grand-prix/#daily"'),next.daily);
+  assert.equal(page.includes('games=games.filter(g=>g.id!=="grand-prix");'),!next.grandPrix);
+  assert(page.includes('data-dev-quiz aria-haspopup'));
+}
 const gamesIn=s=>JSON.parse(/startLibrary\(module.exports, (\[.*?\]), \{/.exec(s)[1]);
 assert.deepEqual(gamesIn(before),gamesIn(after));
 assert.equal(Object.keys(files).length,12);
@@ -83,6 +99,11 @@ exact('1台で2人協力 ホラー',[],['sector-01','sector-11']);
 exact('車 港湾',[],['gymkhana']);
 exact('6人対戦',[],['choice-ten','dobon-quiz']);
 exact('9人',[],[]);
+exact('',['seats:8','local'],['choice-ten','dobon-quiz']);
+exact('',['seats:5','coop'],['choice-ten','dobon-quiz','five-bomber','kanji-travelers']);
+exact('',['seats:6','online'],['choice-ten','dobon-quiz']);
+exact('',['seats:3','online','local','3'],['choice-ten','dobon-quiz','new-year-jump','steel-ball']);
+assert(!c.accepts(items.find(g=>g.id==='chess'),new Set(['seats:3']),state));
 assert.equal(c.corrections(items,'じむかーね')[0]?.id,'gymkhana');
 assert.equal(c.selectGames(items,{query:'漢字とらべらーず',sort:'quick'})[0].id,'kanji-travelers');
 const p=pack(files,'2'.repeat(40));
