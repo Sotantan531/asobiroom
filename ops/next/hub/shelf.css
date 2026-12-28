@@ -1,0 +1,104 @@
+/* Keep the first playable row in view, even above a phone's bottom rail.
+   No action moves from the header into the animated artwork. */
+@media (max-width:700px), (max-height:500px) and (orientation:landscape) {
+  html[data-play-home] body>main {padding-top:5px}
+  .ap-deck .ap-news:not([hidden]){
+    display:flex;align-items:center;gap:7px;margin:0 0 5px;
+    padding:0 2px;box-shadow:none;border:0;background:transparent;
+  }
+  .ap-deck .ap-news>span{font-size:0;gap:0;flex:none}
+  .ap-deck .ap-news time{display:none}
+  .ap-deck .ap-news a:first-of-type{
+    display:block;min-height:36px;line-height:36px;overflow:hidden;
+    text-overflow:ellipsis;white-space:nowrap;font-size:12px;
+  }
+  .ap-deck .ap-news a:last-child{min-height:36px;gap:2px;font-size:12px}
+  .ap-deck .ap-news a:last-child svg{width:12px}
+  .ap-deck .ap-feature{min-height:0;height:clamp(136px,38vw,188px);margin-bottom:9px}
+  .ap-feature .ap-copy{width:60%;padding-left:4%}
+  .ap-feature .ap-copy h2{font-size:clamp(21px,5.9vw,32px);line-height:1.12}
+  .ap-feature .ap-copy .ap-pickup{margin-bottom:5px;font-size:11px}
+  .ap-feature .ap-copy .ap-cta{margin-top:9px;gap:8px}
+  .ap-feature .ap-copy .ap-play{height:39px;min-width:110px;padding-inline:12px;font-size:13px}
+  .ap-feature .ap-copy .ap-favorite{width:39px;height:39px}
+  .ap-deck .ap-feature .ap-slider{bottom:6px;right:8px}
+  .ap-deck .ap-prix{gap:6px;margin-bottom:7px}
+  .ap-deck .ap-prix :is(a,button){min-height:40px}
+  .ap-tools .ap-filters{padding-top:0}
+  .ap-deck .ap-tools{row-gap:6px;margin-bottom:7px}
+  .ap-heading h1{font-size:22px}
+}
+@media (max-width:344px) {
+  .ap-deck .ap-feature{height:129px}
+  .ap-feature .ap-copy .ap-pickup{font-size:10px}
+  .ap-feature .ap-copy .ap-cta{gap:5px;margin-top:7px}
+  .ap-feature .ap-copy .ap-play{min-width:104px;padding-inline:9px}
+  .ap-deck .ap-news a:first-of-type{font-size:11.5px}
+}
+@media (max-height:500px) and (orientation:landscape) {
+  .ap-deck .ap-feature{display:none}
+  .ap-deck .ap-prix small{display:none}
+  .ap-deck .ap-prix{width:100%;justify-content:flex-start}
+  .ap-deck .ap-prix :is(a,button){min-height:36px;font-size:12px}
+  .ap-deck .ap-news:not([hidden]){margin-bottom:2px}
+  .ap-deck .ap-tools{flex-flow:row nowrap;align-items:center;gap:12px}
+  .ap-deck .ap-tools .ap-arrange{order:1;flex:none;width:auto;gap:6px}
+  .ap-deck .ap-tools .ap-arrange :is(strong,.ap-shuffle span){display:none}
+  .ap-deck .ap-tools .ap-arrange .ap-shuffle{margin-left:0}
+  .ap-deck .ap-tools .ap-filters{padding:4px;margin:-4px;min-width:0;max-width:none;flex:1}
+  .ap-deck .ap-tools .ap-filters button{height:38px;padding-inline:11px}
+}
+@media (max-height:410px) and (orientation:landscape) {
+  .ap-deck .ap-news:not([hidden]){margin:14px 0 0}
+  .ap-deck .ap-prix{margin-bottom:4px}
+  .ap-deck .ap-tools{margin-bottom:6px}
+}
+/* At desktop widths the arrows appear only if the shelf really overflows. */
+.ap-deck .ap-tools .ap-genre-view {position:relative;min-width:0;flex:auto}
+.ap-deck .ap-tools .ap-genre-view .ap-filters {margin-inline:0;padding-inline:0;scroll-padding-inline:40px}
+.ap-deck .ap-genre-view :is(.ap-gen-next,.ap-gen-back) {display:none}
+@media (any-pointer:fine) {
+  .ap-deck .ap-genre-view:not(:focus-within) :is(.ap-gen-next,.ap-gen-back):not([hidden]),
+  .ap-deck .ap-genre-view:has(:is(.ap-gen-next,.ap-gen-back):focus) :is(.ap-gen-next,.ap-gen-back):not([hidden]),
+  .ap-deck .ap-genre-view:hover :is(.ap-gen-next,.ap-gen-back):not([hidden]) {
+    position:absolute;top:50%;transform:translateY(-50%);z-index:1;
+    width:34px;height:36px;border:1px solid var(--ap-edge);border-radius:12px;
+    display:grid;place-items:center;color:var(--ap-brand);background:var(--ap-top);box-shadow:0 2px 6px #10275020;
+  }
+  .ap-deck .ap-genre-view .ap-gen-back{left:0}
+  .ap-deck .ap-genre-view .ap-gen-next{right:0}
+}
+@media (min-width:931px) and (max-width:1459px) {
+  .ap-deck .ap-tools .ap-filters {gap:6px}
+  .ap-deck .ap-tools .ap-filters button {padding-inline:8px;gap:4px;font-size:13px}
+}
+@media (max-width:1299px), (max-height:500px) and (orientation:landscape) {
+  .ap-tools .ap-genre-view.ap-gen-tail .ap-filters:not(:focus-within) {
+    mask-image:linear-gradient(90deg,black calc(100% - 15px),transparent);
+    padding-right:17px;
+  }
+}
+@media (min-width:701px) and (min-height:501px) and (max-height:840px) {
+  html[data-play-home] body>main {padding-top:14px}
+  .ap-deck .ap-news:not([hidden]){margin-bottom:12px}
+  .ap-deck .ap-feature{max-height:clamp(200px,34vh,265px);margin-bottom:17px}
+  .ap-feature .ap-copy h2{font-size:min(3.7vw,46px)}
+  .ap-feature .ap-copy .ap-cta{margin-top:16px}
+  .ap-deck .ap-tools{margin-bottom:13px}
+}
+@media (prefers-reduced-motion:reduce) {
+  .ap-deck *, .ap-detail * {scroll-behavior:auto!important;transition:none!important;animation:none!important}
+}
+.ap-deck .ap-prix .small-prix {display:none}
+@media (max-width:900px){
+  .ap-deck .ap-prix small {display:none}
+  .ap-deck .ap-prix :is(a,button){flex:1 1 auto;white-space:nowrap;padding-inline:6px;gap:4px}
+}
+@media (max-width:540px){
+  .ap-deck .ap-prix .wide-prix,.ap-deck .ap-prix svg {display:none}
+  .ap-deck .ap-prix .small-prix {display:inline}
+  .ap-deck .ap-prix {gap:5px}
+}
+@media (max-width:355px) {
+  .ap-deck .ap-prix :is(a,button){padding-inline:3px;font-size:11px;letter-spacing:-.01em}
+}

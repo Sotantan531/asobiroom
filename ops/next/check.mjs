@@ -10,9 +10,11 @@ const orig=JSON.parse(readFileSync(process.argv[2],'utf8'));
 const ids=(process.argv[3]||'kyudo,reversi').split(',');
 const rev='a'.repeat(40);
 const files=await build(orig,ids);
-const {patch,bundle}=payload(files,orig,ids,rev,'2026-12-27T16:00:00Z');
+const {patch,bundle,world}=payload(files,orig,ids,rev,'2026-12-27T16:00:00Z');
+assert.equal(patch.world,world?.digest||null);
 const load=async source=>(await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64')));
 const service=(await load(bundle.source)).default;
+const other=world?(await load(world.source)).default:null;
 const {nextAsset,featureOverlay,nextArena,nextTable}=await load(patch.gateway);
 const origin='https://asobiroom-dev.aza106302.workers.dev';
 const env={NEXT_ASSETS:{
@@ -20,6 +22,10 @@ const env={NEXT_ASSETS:{
     assert(!opts.headers.has('cookie'));
     return service.fetch(new Request(url,opts));
   },
+}};
+if(other)env.NEXT_WORLD={fetch(url,opts){
+  assert(!opts.headers.has('cookie'));assert(!opts.headers.has('authorization'));
+  return other.fetch(new Request(url,opts));
 }};
 async function get(path,method='GET',headers={}) {
   const url=new URL('/dev/refresh/'+path,origin);
@@ -135,4 +141,4 @@ const key=[...data.keys()][0];
 data.set(key,'damaged');
 assert.equal(await api.finish(base),null);
 assert.equal(data.get(key),'damaged');
-console.log('PASS',ids.join(','),bundle.files,'static assets and responses, module syntax, playback ranges, tour, save, challenge');
+console.log('PASS',ids.join(','),bundle.files+(world?.files||0),'static assets and responses, module syntax, playback ranges, tour, save, challenge');

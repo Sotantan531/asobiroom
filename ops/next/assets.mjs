@@ -11,6 +11,10 @@ const mime = {
   webp:'image/webp',png:'image/png',webm:'video/webm',glb:'model/gltf-binary',
   woff2:'font/woff2',wasm:'application/wasm',ogg:'audio/ogg',jpg:'image/jpeg'
 };
+// Keep public URLs, service routing and the build partition in agreement.
+export function worldPath(path) {
+  return /^\/?next\/(?:hub|world|grand-prix|lounge|journey|medal-pusher|controls|guides|awards|social|daily)\//.test(path);
+}
 export function pack(files,revision) {
   if(!/^[a-f0-9]{40}$/.test(revision)) throw Error('Revision');
   const data = {};
@@ -41,7 +45,8 @@ async function asset(req) {
   if(!['GET','HEAD'].includes(req.method))return new Response(null,{status:405,headers});
   const [type,hash,b64]=data[url.pathname];
   headers['Content-Type']=type;
-  if(url.pathname.startsWith('/next/vendor/'))headers['Cache-Control']='private, no-cache, must-revalidate';
+  if(url.pathname.startsWith('/next/vendor/')||url.pathname.startsWith('/next/hub/covers/'))
+    headers['Cache-Control']='private, no-cache, must-revalidate';
   headers.ETag='"'+hash+'"';
   if(req.headers.get('If-None-Match')===headers.ETag)return new Response(null,{status:304,headers});
   if(req.method==='HEAD')return new Response(null,{headers});

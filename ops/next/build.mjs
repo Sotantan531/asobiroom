@@ -6,7 +6,8 @@ import {resolve,join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {localModules,offlineFirst} from './dependencies.mjs';
 import {roomQR} from './core/qr.mjs';
-import {pack,sha} from './assets.mjs';
+import {pack,sha,worldPath} from './assets.mjs';
+import {plan as shelfPlan,applyLibrary,reconcile} from './hub/apply.mjs';
 import {nextAsset,featureOverlay,nextArena,nextTable,integrate} from './gateway.mjs';
 import {preservePractice} from './hanger-toss/practice.mjs';
 import {optionals} from './sport/preview.mjs';
@@ -14,7 +15,7 @@ import {seasonOverlay} from './kyudo/apply.mjs';
 
 // Dev QA counts the full island client, including unchanged Vite assets
 // still served by its private binding. Symbols never enter the manifest.
-const measured=Symbol('complete client lengths');
+const measured=Symbol('complete client lengths'),shelfDelta=Symbol('DEV library delta');
 const notes={
   'treasure-rail':'星図の特急で路線を選び、橋が崩れたら線路をつなごう。5匹の星の仲間と日替わり問題や交代リレー。',
   'kanji-travelers':'漢字トラベラーズ。世界をつなぐ航路、漢字の図鑑、日替わりと復習の旅。',
@@ -118,6 +119,17 @@ export async function build(original,ids) {
     const club=await import('./table-room/apply.mjs');
     club.apply(files);
   }
+  if(process.env.NEXT_SHELF_SOURCE) {
+    const {files:rows,patch}=shelfPlan(process.env.NEXT_SHELF_SOURCE,process.env.NEXT_SHOT_DIR);
+    for(const [name,data] of Object.entries(rows)){
+      if(!name.startsWith('next/hub/')||Object.hasOwn(files,name))throw Error('Review home overlay '+name);
+      files[name]=data;
+    }
+    const previous=process.env.NEXT_SHELF_PREVIOUS;
+    files[shelfDelta]=reconcile(patch,previous?JSON.parse(readFileSync(previous,'utf8')).shelf:null);
+    const {attractions}=await import('./world/pack.mjs');
+    attractions(files,process.env.NEXT_SHELF_SOURCE,process.env.NEXT_WORLD_THEME);
+  }
   const practice=ids.includes('hanger-toss')&&!ids.includes('trick-shot');
   if(practice)preservePractice(files,original);
   if(ids.includes('bowling')&&ids.includes('homerun-impact'))optionals(files,original);
@@ -145,9 +157,12 @@ export function payload(files,previous,ids,rev,now) {
     meta[id]={updated:now,changes:notes[id]+(club?' 対局室で観戦、交代、別の卓へ移動、作品別レート。':'')};
     if(id!=='kyudo' && size>0)meta[id].bytes=files[measured]?.[id]||size;
   }
-  const gateway='const revision='+JSON.stringify(rev)+';\n'+[seasonOverlay,nextAsset,featureOverlay,nextArena,nextTable]
+  const gateway='const revision='+JSON.stringify(rev)+';\n'+[worldPath,seasonOverlay,nextAsset,featureOverlay,nextArena,nextTable]
     .map(fn=>'export '+fn.toString()).join('\n')+'\n';
-  const bundle=pack(statics,rev);
+  const split=Object.keys(statics).some(worldPath);
+  const part=world=>Object.fromEntries(Object.entries(statics).filter(([key])=>worldPath(key)===world));
+  const bundle=pack(split?part(false):statics,rev);
+  const world=split?pack(part(true),rev):null;
   const tables=Object.hasOwn(files,'next/table-room/mount.js');
   const island=Object.keys(statics).filter(k=>k.startsWith('next/asobi-island/')).map(k=>k.slice('next/asobi-island/'.length)).sort();
   const portal={};
@@ -155,7 +170,9 @@ export function payload(files,previous,ids,rev,now) {
     const base='next/'+id+'/';
     if(Object.hasOwn(meta,id))portal[id]=Object.keys(statics).filter(k=>k.startsWith(base)).map(k=>k.slice(base.length)).sort();
   }
-  return {patch:{changes,changes03,meta,revision:rev,gateway,tables,island,portal},bundle};
+  const shelf=files[shelfDelta]||null;
+  return {patch:{changes,changes03,meta,revision:rev,gateway,tables,island,portal,shelf,
+    world:world?.digest||null},bundle,world};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
   const [input,out,rev,ids,lastIds='',previous]=process.argv.slice(2);
@@ -167,14 +184,20 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).hr
   const before=previous?{...original,...JSON.parse(readFileSync(previous,'utf8'))}:original;
   const files=await build(original,list(ids));
   const changed=list(ids).filter(id=>!list(lastIds).includes(id));
-  const {patch,bundle}=payload(files,before,changed,rev,new Date().toISOString());
+  const {patch,bundle,world}=payload(files,before,changed,rev,new Date().toISOString());
   mkdirSync(out,{recursive:true});
   const write=(k,v)=>writeFileSync(join(out,k),typeof v==='string'?v:JSON.stringify(v));
   write('candidate.json',files);
   write('patch.json',patch);
   write('assets.mjs',bundle.source);
   write('next-gateway.mjs',patch.gateway);
-  write('integrate.js',integrate.toString());
+  write('integrate.js',integrate.toString()+'\n'+applyLibrary.toString());
+  if(world){
+    const {source,...manifest}=world;
+    write('world.mjs',source);
+    write('world-report.json',{...manifest,rev});
+    console.log('Private world',world.files,world.bytes,'bytes compressed');
+  }
   const {source,...report}=bundle;
   write('report.json',{...report,ids,rev,assets:Object.keys(patch.changes),meta:patch.meta});
   console.log(ids,rev.slice(0,8),'static',bundle.files,bundle.bytes,'bytes compressed, changed',Object.keys(patch.changes).length,'files');

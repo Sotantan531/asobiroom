@@ -1,3 +1,6 @@
+import {worldPath} from './assets.mjs';
+import {applyLibrary} from './hub/apply.mjs';
+
 // Authentication and noindex remain owned by the existing DEV router.
 // Only GET/HEAD of explicitly packaged files reaches the private binding.
 export async function nextAsset(req,env,u) {
@@ -8,7 +11,9 @@ export async function nextAsset(req,env,u) {
     return new Response(null,{status:404,headers});
   const pass=new Headers();
   for(const k of ['If-None-Match','Range'])if(req.headers.has(k))pass.set(k,req.headers.get(k));
-  const res=await env.NEXT_ASSETS.fetch('https://next-assets.invalid'+path,{method:req.method,headers:pass});
+  const target=worldPath(path)?env.NEXT_WORLD:env.NEXT_ASSETS;
+  if(!target)return new Response(null,{status:404,headers});
+  const res=await target.fetch('https://next-assets.invalid'+path,{method:req.method,headers:pass});
   if(res.headers.get('X-Preview-Build')!==revision)return new Response(null,{status:502,headers});
   return new Response(res.body,{status:res.status,headers:res.headers});
 }
@@ -230,6 +235,8 @@ export async function integrate(mods,patch,digest) {
     ].join('\n');
     m=one(m,old,head+pick+'\n'+tail+old);
   }
+  if(patch.shelf)
+    updated['home-library.mjs']=await applyLibrary(updated['home-library.mjs'],patch.shelf,digest);
   updated['next-gateway.mjs']=gateway;
   const start=m.indexOf('"// Embedded only in the authenticated portal.');
   const end=m.indexOf('"+\')()</script>\';',start);

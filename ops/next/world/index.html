@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="theme-color" content="#166fbe">
+  <title>ASOBI WORLD　8つの島を歩こう | Asobiroom DEV</title>
+  <link rel="icon" href="/dev/platform/icon-192.png">
+  <link rel="stylesheet" href="./world.css">
+</head>
+<body>
+  <header>
+    <a class="home" href="/dev/home-library/" aria-label="ゲーム一覧に戻る"><svg viewBox="0 0 24 24"><path d="m14 5-7 7 7 7"/></svg><img width="30" height="30" alt="" src="/dev/platform/icon-192.png"><span>ゲーム一覧</span></a>
+    <h1>ASOBI <i>WORLD</i></h1>
+    <nav aria-label="島の道具">
+      <button id="openBook" aria-label="旅の手帳" title="旅の手帳"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="15" height="18" rx="3"/><path d="M3 7h4M3 12h4M3 17h4m5-9h4m-4 4h3"/></svg><span>旅の手帳</span></button>
+      <button id="take" aria-label="絵はがきを撮る" title="絵はがきを撮る" hidden><svg viewBox="0 0 24 24"><path d="M4 7h4l2-3h4l2 3h4q2 0 2 2v9q0 2-2 2H4q-2 0-2-2V9q0-2 2-2Z"/><circle cx="12" cy="13" r="4"/></svg></button>
+      <button id="openSettings" aria-label="遊園地の設定" title="遊園地の設定"><svg viewBox="0 0 24 24"><path d="M3 6h3m5 0h10M3 18h10m5 0h3"/><circle cx="8.5" cy="6" r="2.5"/><circle cx="15.5" cy="18" r="2.5"/></svg></button>
+    </nav>
+  </header>
+  <main>
+    <section id="park" aria-label="遊園地の地図">
+      <canvas id="world" aria-hidden="true"></canvas>
+      <svg id="chart" viewBox="-18 -16 36 32" role="img" aria-label="8つの島の案内図"></svg>
+      <div id="markers" role="group" aria-label="行き先"></div>
+      <div id="stick" hidden><div></div></div>
+      <div id="viewButtons">
+        <button id="zoom" title="歩く" hidden><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M10 7v6m-3-3h6"/></svg><span>歩く</span></button>
+        <button id="warp" hidden>すぐに着く</button>
+        <button id="reset" hidden>中央へ</button>
+      </div>
+    </section>
+    <aside aria-label="案内所">
+      <output id="notice" hidden aria-live="polite"></output>
+      <div id="side"></div>
+      <p id="warning" role="alert" hidden>手帳を保存できません。保存済みのデータはそのままで、今回だけの散策になります。</p>
+      <details id="help"><summary>遊園地の歩き方</summary>
+        <p>島の名前を押すと移動します。各島には6つのゲームがあります。行きたい場所を選び直したり、移動を省略したりできます。</p>
+        <p>3Dの地図では画面を押したまま行きたい方へ動かすか、矢印キーや WASD で歩きます。数字の1〜8で島に移動、0で中央に戻ります。</p>
+        <p>島ごとのゲーム記録と、遊園地の散策は別に保存します。散策で各ゲームの記録やXP、公開設定が変わることはありません。</p>
+      </details>
+    </aside>
+  </main>
+  <dialog id="options" aria-labelledby="settingTitle">
+    <div class="head"><h2 id="settingTitle">遊園地の設定</h2><button data-close>閉じる</button></div>
+    <label>時刻<select id="time"></select></label>
+    <label>表示<select id="view"><option value="full">3Dで散策</option><option value="flat">案内図</option></select></label>
+    <label>画質<select id="quality">
+      <option value="auto">自動</option><option value="low">省電力</option><option value="normal">標準</option>
+      <option value="high">高画質</option><option value="ultra">最高画質</option></select></label>
+    <label><input type="checkbox" id="fx"> 海と遊具を動かす</label>
+    <label><input type="checkbox" id="music"> 音楽を流す</label>
+    <label>音量<input id="volume" type="range" min="0" max="100" step="1"></label>
+    <p id="diag"></p>
+    <p id="musicInfo"></p>
+    <p>端末の「視差効果を減らす」設定を優先します。自動の時刻は日本時間に合わせて変わります。</p>
+  </dialog>
+  <dialog id="journal" aria-labelledby="bookTitle">
+    <div class="head"><h2 id="bookTitle">旅の手帳</h2><button data-close>閉じる</button></div>
+    <div id="stamps"></div>
+  </dialog>
+  <dialog id="picture" aria-labelledby="photoTitle">
+    <div class="head"><h2 id="photoTitle">旅の絵はがき</h2><button data-close>閉じる</button></div>
+    <p>日付と島の名前が入ります。名前やプロフィールは写りません。</p>
+    <div id="print"></div>
+  </dialog>
+  <noscript>遊園地の地図にはJavaScriptが必要です。ゲーム一覧から各作品を選べます。</noscript>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
