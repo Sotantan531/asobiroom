@@ -49,7 +49,7 @@ assert.equal((await get('next/core/start.js','POST')).status,405);
 if(files['next/awards/dev-player.js']){
   const base='next/awards/';
   const name='dev-player.js';
-  for(const k of [name,'journey-launch.js','dev-view.mjs','journey.css','listen.js']){
+  for(const k of [name,'journey-launch.js','dev-view.mjs','journey.css','listen.js','lounge-social.mjs','social-dev-board.js','home-friends.js']){
     const source=files[base+k];
     assert.ok(source,base+k);
     assert.doesNotMatch(source,/https:\/\/asobiroom.net\/api\/|\/api\/player|analytics\.send/);

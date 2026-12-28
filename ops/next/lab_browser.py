@@ -24,7 +24,7 @@ from urllib.parse import unquote, urlsplit
 
 
 @contextmanager
-def fixture(candidate, component_file, custom=None):
+def fixture(candidate, component_file, custom=None, *, post=None):
     files=json.loads(Path(candidate).read_text())
     features=json.loads(Path(component_file).read_text().splitlines()[1][13:-1])
     custom=custom or {}
@@ -32,6 +32,24 @@ def fixture(candidate, component_file, custom=None):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self,*args):
             pass
+        def do_POST(self):
+            # Explicit opt-in per fixture. Only local test data from this
+            # context reaches a handler. No cookies or ambient credentials.
+            if post is None or self.headers.get('Host')!=authority or self.headers.get('Origin')!='http://'+authority:
+                return self.send_error(403)
+            if self.headers.get('Content-Type')!='application/json' or self.headers.get('Transfer-Encoding'):
+                return self.send_error(415)
+            length=self.headers.get('Content-Length','')
+            if not length.isdigit() or not 0<int(length)<=131072:
+                return self.send_error(413)
+            status,content=post(self.path,self.rfile.read(int(length)))
+            visits.append((self.path,status<400))
+            self.send_response(status)
+            self.send_header('Content-Type','application/json')
+            self.send_header('Content-Length',str(len(content)))
+            self.send_header('Cache-Control','no-store')
+            self.end_headers()
+            self.wfile.write(content)
         def do_GET(self):
             path=unquote(urlsplit(self.path).path)
             if '..' in path or self.headers.get('Host')!=authority:

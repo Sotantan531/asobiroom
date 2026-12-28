@@ -6,6 +6,7 @@ import {fileURLToPath,pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
 import {sha} from '../assets.mjs';
 import {goals} from './goals.js';
+import {hooks,sourceHash,xpBadge} from '../social/adapt.mjs';
 import {combine,mergeDates} from './merge.js';
 const require=createRequire(import.meta.url);
 const {build}=require('esbuild');
@@ -42,6 +43,7 @@ export const identity=()=>combine.toString()+'\n'+mergeDates.toString()+'\n'+str
 // pair must be present, ordered, budgeted and for the same game.
 export const board=()=>strict(file('social-dev-leaderboard.mjs'),
   'a72c582a3078dabbec15cc2d5de6af74ebe8208cf82ea1dca1837d950c2a09cf',[
+    ...xpBadge,
     ['const games = new Set([','const games = new Set([\n  ...'+JSON.stringify(Object.keys(goals))+','],
     ['  for (const event of progress.recent) {','  let paired=null;\n  for (const event of progress.recent) {'],
     ['    if (!Number.isSafeInteger(time) || time<=high ||',`    const matching=time===high&&time>member.seen&&paired===game&&action==='clear';
@@ -51,6 +53,7 @@ export const board=()=>strict(file('social-dev-leaderboard.mjs'),
   ]);
 
 const replacements=new Map([
+  [fileURLToPath(file(config.main)),()=>strict(file(config.main),sourceHash,hooks)],
   [fileURLToPath(file('player-identity.mjs')),identity],
   [fileURLToPath(file('social-dev-leaderboard.mjs')),board]
 ]);
@@ -60,7 +63,7 @@ const {outputFiles}=await build({
   platform:'browser',target:'es2022',format:'esm',
   external:['cloudflare:workers'],loader:{'.sql':'text'},
   plugins:[{name:'private-progress-limits',setup(build){
-    build.onLoad({filter:/\/(?:player-identity|social-dev-leaderboard)\.mjs$/},args=>{
+    build.onLoad({filter:/\/(?:player-identity|social-dev-leaderboard|social-dev-worker)\.mjs$/},args=>{
       const make=replacements.get(args.path);
       if(!make)throw Error('Unexpected module');
       seen.add(args.path);

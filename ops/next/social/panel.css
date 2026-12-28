@@ -1,0 +1,68 @@
+/* Use the lounge's existing mint focus and row styles. The disclosure
+   contains the scope selector; opening a list never publishes an entry. */
+.lr-tabs,.lr-pick,.lr-choices{display:grid;gap:8px;min-width:0}
+.lr-tabs{grid-template-columns:1fr 1fr;margin-bottom:16px;padding:4px;border-radius:14px;background:#0c2032}
+.lr-tabs button{border:0;background:transparent}
+.lr-tabs button[aria-pressed=true],.lr-options div>button,.lr-choices>button{background:#91efda;color:#103933;border-color:#91efda}
+.lr-pick{grid-template-columns:minmax(130px,1fr) minmax(94px,.42fr)}
+.lr-pick select,.lr-share select{box-sizing:border-box;appearance:auto;font:700 14px/1.4 system-ui;border:1px solid #58758e;background:#0e253a;color:#f5fbff;padding:7px 10px;min-height:44px;min-width:0;width:100%;border-radius:10px}
+.lr-records .sb-controls{margin:0}
+.lr-records .sb-row{min-height:49px}
+.lr-records .sb-summary{box-shadow:0 5px 9px #001d291f}
+.lr-records .sb-summary p{margin:2px 0}
+.lr-terms{color:#bed9ee}
+.lr-share{min-width:0;box-sizing:border-box;padding:0 12px;background:#102b41;border:1px solid #36566f;border-radius:12px;color:#e6f6ff}
+.lr-share summary,.lr-share button,.lr-tabs button{cursor:pointer;font:700 14px/1.55 system-ui}
+.lr-share summary{padding:12px 1px;color:#a1f4e1;overflow-wrap:anywhere}
+.lr-share[open]{padding-bottom:12px}
+.lr-share p,.social-board .lr-share p{font:13px/1.7 system-ui;color:#ccdeed;margin:6px 0 10px}
+.lr-share p[role=status]{color:#ffe09a}
+.lr-options{margin:12px 0}
+.lr-today{display:block}
+.lr-choices{grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));margin:12px 0}
+.lr-badge{display:flex;flex-wrap:wrap;align-items:center;gap:10px;min-height:44px;font-weight:700}
+.lr-badge select{width:auto;flex:1 1 140px;min-width:0}
+.lr-check{display:flex;align-items:center;gap:8px;font:700 14px/1.5 system-ui;min-height:44px;cursor:pointer}
+.lr-check input{width:20px;height:20px;flex:none;accent-color:#8ce9d2}
+.lr-compare,.lr-history{width:100%}
+.lr-versus{table-layout:fixed;width:100%;border-collapse:collapse;font-size:13px}
+.lr-versus th,.lr-versus td{word-break:normal;overflow-wrap:anywhere;padding:12px 4px;text-align:right;border-bottom:1px solid #2d4a64}
+.lr-versus th:first-child{text-align:left;width:40%}
+.lr-versus small{display:block;color:#a2bed2;font-size:11px;font-weight:500}
+.lr-versus td{font-variant-numeric:tabular-nums}
+.lr-ahead{color:#92f0d6;font-weight:850}
+.lr-scores{list-style:none;display:grid;gap:6px;padding:0}
+.lr-scores li{display:flex;justify-content:space-between;gap:5px;flex-wrap:wrap;font-size:13px}
+.lr-scores b{color:#92f0d6}
+.lr-avatar svg{width:100%;height:100%}
+.lr-avatar[data-scene]{background:#122d49}
+.lr-avatar:is([data-scene=coast],[data-scene=plum]){background:#633449}
+.lr-avatar:is([data-scene=fog],[data-scene=blackout]){background:#202634}
+.lr-avatar[data-frame-reward=marksman]{border-color:#ffd259;outline:1px solid #99591c}
+.lr-avatar[data-frame-reward=spectrum]{border-color:#88f4da #ffd674 #ff99af #87b3ff}
+.lr-title{display:block;color:#ffdd95;font-size:11px;line-height:1.38;margin-top:3px;overflow-wrap:anywhere}
+.sb-row .sb-name .lr-title{color:#ffe29e;white-space:normal}
+[data-ink=turquoise]{color:#90f4db}
+[data-ink=tangerine]{color:#ffbc93}
+.lr-avatar[data-effect]{position:relative}
+.lr-avatar[data-effect]::after{content:"";position:absolute;top:-3px;right:-5px;width:10px;aspect-ratio:1;background:#ffe184;clip-path:polygon(50% 0,65% 36%,100% 50%,65% 64%,50% 100%,35% 64%,0 50%,35% 36%)}
+@media(prefers-reduced-motion:no-preference){
+  .lr-avatar[data-effect]::after{animation:lr-star 2.6s ease-in-out 2}
+  @keyframes lr-star{50%{opacity:.5;transform:scale(.6) rotate(90deg)}}
+}
+@media(max-width:420px){
+  .lr-share{padding-inline:9px}
+  .lr-pick{gap:5px;grid-template-columns:minmax(90px,1fr) minmax(92px,38%)}
+  .lr-pick select{padding-inline:5px;font-size:13px}
+  .lr-versus th,.lr-versus td{padding-inline:2px;font-size:12px}
+}
+@media(max-height:460px){.lr-records .sb-summary{position:static}}
+.lr-records .sb-controls{margin-block:6px 12px}
+.lr-pick select{text-overflow:ellipsis}
+.arcade-hub .lr-records h3.lr-game-name{font-size:16px;color:#eaf6ff;line-height:1.3;margin:0 0 4px;overflow-wrap:anywhere}
+.lr-visibility{margin-block:8px}
+.lr-records .sb-state{font-variant-numeric:tabular-nums}
+.social-board .sb-body{overscroll-behavior:auto}
+.lr-share input,.lr-share select{accent-color:#91efd9}
+.lr-versus .lr-ahead::before{content:"▲";font-size:.7em;vertical-align:1px;margin-right:3px}
+@media(max-height:460px){.social-board .sb-body{max-height:none}}

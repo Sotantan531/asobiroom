@@ -11,6 +11,8 @@ import {roster} from '../world/pack.mjs';
 import {parks} from '../world/atlas.js';
 import {goals} from './goals.js';
 import {listen} from './entry.js';
+import {placeNotice} from './notice.js';
+import {social} from '../social/pack.mjs';
 const {buildSync}=createRequire(import.meta.url)('esbuild');
 const at=name=>readFileSync(new URL(name,import.meta.url),'utf8');
 const root=name=>at('../../../'+name);
@@ -45,6 +47,10 @@ export function awardsClient(input){
   const source=devPlayer(root);
   const originalRecords='Object.keys(goals).filter(g=>me.games[g]>0).length';
   const apply=change(source,[
+    ['  let toast, timer;',placeNotice.toString()+'\n  let toast, timer,restoreNotice;'],
+    ['    timer=setTimeout(()=>toast.remove(),2450);',`    restoreNotice?.();
+    restoreNotice=placeNotice(toast);
+    timer=setTimeout(()=>{restoreNotice();toast.remove();},2450);`],
     // Old achievements remain permanent, with the original group of 18.
     ['  const records = {',`  const classics=Object.keys(goals);
   Object.assign(goals,festivalKit.goals);
@@ -187,4 +193,5 @@ export function packLounge(files,input=process.env.NEXT_SHELF_SOURCE,previous=pr
     const script='<script src="/dev/refresh/next/awards/listen.js" data-game="'+game+'"></script>';
     files[path]=change(files[path],[['</head>',script+'\n</head>']]);
   }
+  social(files,put,originals,change);
 }
