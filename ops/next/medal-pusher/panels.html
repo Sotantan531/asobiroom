@@ -1,0 +1,101 @@
+      <section id="parade" class="night" hidden aria-labelledby="nightTitle">
+        <div class="pavilion">
+          <div class="head">
+            <div><small id="monthName"></small><h2 id="nightTitle">ナイトパレード</h2></div>
+            <button id="daytime">戻る</button>
+          </div>
+          <p>18枚で光のショーに挑戦！<br />左右の目標角は3秒ごとに変わります。</p>
+          <div class="scoreboard" id="lineup"></div>
+          <p id="planInfo"></p>
+          <div class="launchpad">
+            <button id="startNight" class="go">今月の台で遊ぶ</button>
+            <button id="challengeNight" hidden></button>
+            <button id="lastSeason" hidden>今月の最高点でリーグへ</button>
+          </div>
+          <div id="party">
+            <p>2〜4人で同じ台に挑戦</p>
+            <div class="buttons"><button id="soloRoom">個人戦</button><button id="teamRoom">協力戦</button></div>
+          </div>
+          <p id="quoted" role="status"></p>
+          <details id="rules"><summary>遊び方と採点</summary>
+            <p>左と右のスライダーで角度を合わせ、ボタンか A / D キーで投入。長押しで連射。角度は投入の約0.62秒後、メダルが飛び出す瞬間に決まります。</p>
+            <p>3秒 × 6区間。各区間の左右の最高点を採用します。目標の±3°以内で160点、±9°以内で80点。両方160点ならさらに120点。予備のメダルが1枚落ちます。</p>
+            <p>水色の穴に入れると区間ごとに1回120点。銀12・金60・球180点、回収分は最大1,400点。最初の射出前は加点されません。18秒の射出と最後の6秒の落下で最大5,000点。</p>
+            <p>協力戦では全員の合計で人数 × 2,600点をめざします。通信では試合終了時に得点と発射・入賞の記録を部屋へ送ります。途中で接続が切れても同じタブで再参加できます。</p>
+            <p>月間の条件は日本時間の月初に更新。台と抽選の乱数の初期値は共通です。端末や投入によって物理結果は変化します。自己申告制で投入・入賞時刻と採点を検査。通常台、挑戦状、通信の記録は別です。</p>
+          </details>
+          <div id="nightRoom"></div>
+        </div>
+      </section>
+      <section id="collection" class="night" hidden aria-labelledby="parkTitle">
+        <div class="pavilion">
+          <div class="head">
+            <div><small id="gathered"></small><h2 id="parkTitle">メダル遊園地</h2></div>
+            <button id="backDoor">戻る</button>
+          </div>
+          <button id="visitPark" class="parkpass">
+            <span><b>遊具を見に行く</b><small id="opened"></small></span>
+            <svg viewBox="0 0 24 24"><path d="M8 4L16 12L8 20" /></svg>
+          </button>
+          <div id="chapters" role="group" aria-label="記念メダルの種類"></div>
+          <div class="shelf">
+            <div id="discs" role="group" aria-label="刻印を選ぶ"></div>
+            <div class="medallion">
+              <canvas width="240" height="240" id="enamel" aria-hidden="true"></canvas>
+              <div>
+                <small id="awardMode"></small>
+                <h3 id="awardName"></h3>
+                <p id="criteria"></p>
+                <progress id="advance"></progress>
+                <p id="attained"></p>
+              </div>
+            </div>
+          </div>
+          <div class="buttons"><button id="equip">この刻印を使う</button><button id="restore">初期の刻印に戻す</button></div>
+          <p id="wearing" role="status"></p>
+          <div class="buttons"><button id="decoration" aria-pressed="true"></button><button id="buzz" hidden aria-pressed="false"></button></div>
+          <p class="muted">通常台は投入後の出来事を集計します。時間を置かずに手前に落とすと連続記録に。夜の港は今月の台を最後まで遊ぶと集計します。</p>
+          <p id="protection" role="status"></p>
+        </div>
+      </section>
+      <section id="models" class="window" hidden>
+        <div class="head">
+          <div><small id="previewStamp"></small><h2 id="stopName">遊園地全景</h2></div>
+          <button id="exitTour">戻る</button>
+        </div>
+        <div class="viewbar">
+          <p id="unlockGuide"></p>
+          <div class="buttons">
+            <button id="prevRide">前の遊具</button><button id="still">停止</button><button id="nextRide">次の遊具</button>
+          </div>
+          <div class="buttons">
+            <button id="toLeft" aria-label="左から見る">左</button><button id="centerLook">正面</button><button id="toRight" aria-label="右から見る">右</button>
+            <button id="exhibit" aria-pressed="false">完成見本</button>
+          </div>
+        </div>
+      </section>
+      <section id="replay" class="window" hidden>
+        <div class="head">
+          <div><small id="elapsed"></small><h2 id="playerTitle">リプレイ</h2></div>
+          <button id="closeFilm">戻る</button>
+        </div>
+        <div class="viewbar">
+          <input id="seek" type="range" aria-label="再生位置" min="0" max="1000" value="0" />
+          <div class="buttons">
+            <button id="playFilm">停止</button><button id="rate">等速</button><button id="aspect">視点</button><button id="export" hidden>動画保存</button>
+          </div>
+          <p id="filmNote" role="status"></p>
+        </div>
+      </section>
+      <section id="poster" class="night" hidden>
+        <div class="pavilion">
+          <div class="head"><h2>記念写真</h2><button id="closePlate">戻る</button></div>
+          <div class="buttons"><button id="square">正方形</button><button id="wide">横長</button><button id="tall">縦長</button></div>
+          <canvas id="paper" aria-label="記念写真のプレビュー"></canvas>
+          <div class="buttons"><button id="png">画像保存</button><button id="other" hidden>共有</button><button id="copyLink">URLコピー</button></div>
+          <label class="alias">写真に載せる表示名<input id="nickname" type="text" autocomplete="off" maxlength="16" placeholder="空欄なら非表示" /></label>
+          <p id="noteCopy" role="status">個人名を載せずに作ります。</p>
+          <input id="linkOut" readonly hidden aria-label="このゲームのURL" />
+        </div>
+      </section>
+      <div id="inRoom"></div>

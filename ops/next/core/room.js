@@ -147,6 +147,10 @@ export function open(options,api) {
         else if(!p.out)button(li,'退室',()=>send('remove',{index:p.index}));
       }
     }
+    if(podium&&coop&&mode==='parade-crew'&&ranks?.length){
+      const total=ranks.reduce((n,x)=>n+x.score,0);
+      el('p','みんなの合計　'+total.toLocaleString('ja')+(options.unit||' pt'),body);
+    }
     if(podium&&options.teams) {
       for(const side of [0,1]){
         const v=ranks?.find(x=>x.team===side);

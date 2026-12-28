@@ -1,0 +1,115 @@
+/* Keep the original free cabinet and gold start button at the first level. */
+#game[data-mode=menu] #stage{
+  inset:28cqh 0 calc(clamp(155px,24cqh,236px) + var(--foot));
+}
+#game[data-mode=menu]:has(.record:not([hidden])) #stage{
+  bottom:calc(clamp(179px,27cqh,262px) + var(--foot));
+}
+#menu h1{width:min(93cqw,48cqh)}
+.startBox{gap:clamp(8px,1.3cqh,16px)}
+.night-actions{display:flex;gap:9px;width:min(90cqw,355px);margin-top:3px}
+.night-actions button{
+  min-width:0;flex:1;display:flex;align-items:center;justify-content:center;gap:.34em;
+  padding:.6em .35em;color:#fff5db;font-size:clamp(13px,2.14cqh,17px);border-color:#f3bc72;
+}
+#paradeGate{background:#582765}
+#parkGate{background:#125269}
+#parkGate svg{stroke:#9cfcf7}
+#medalOwned{font-size:.82em;color:#9cfcf7}
+#loadMessage{font-size:max(11px,.85em)}
+@container game (max-height:600px){
+  #menu h1{width:min(83cqw,41cqh)}
+  #game[data-mode=menu] #stage{inset:23cqh 0 calc(154px + var(--foot))}
+  #game[data-mode=menu]:has(.record:not([hidden])) #stage{bottom:calc(176px + var(--foot))}
+  .startBox{gap:5px}
+  .night-actions button{min-height:39px}
+  .record{position:static;font-size:.85em}
+}
+@container game (min-aspect-ratio:21/20){
+  #game[data-mode=menu] #stage,#game[data-mode=menu]:has(.record:not([hidden])) #stage{inset:3% 1.4% 3% 45%}
+  #menu h1{width:min(94%,70cqh,610px)}
+  .night-actions{width:min(41cqw,388px)}
+  #menu .startBox{gap:clamp(7px,1.6cqh,17px)}
+}
+@container game (min-aspect-ratio:21/20) and (max-height:435px){
+  #menu h1{width:min(93%,70cqh)}
+  .night-actions button{padding:.33em;min-height:36px;font-size:12px}
+  #menu .startBox{gap:4px}
+  .startBox p:first-child,#medalOwned{display:none}
+  #loadMessage{margin-top:0}
+  .night-actions{gap:5px}
+}
+@container game (min-aspect-ratio:21/20) and (max-height:309px){
+  #menu h1{width:min(93%,59cqh)}
+  .night-actions svg{width:1.25em;height:1.25em}
+  #menu{gap:2px}
+}
+
+/* Illumination marks are rendered beside the moving angle, never on
+   the shooter or the checker opening. */
+.arc{position:relative;display:block;width:100%}
+.arc input{position:relative}
+.arc>i{
+  display:block;pointer-events:none;position:absolute;top:7%;bottom:7%;
+  left:calc(13px + (100% - 26px)*var(--beam));
+  width:max(9px,8%);transform:translateX(-50%);background:#fff1be66;
+  border-block:solid 4px #ffffc6;border-radius:3px;
+}
+.litRail{color:#fff5c7;white-space:nowrap}
+.rail[data-aim=exact] .litRail{color:#87ffca}
+.rail[data-aim=near] .litRail{color:#ffcf76}
+.rail[data-aim=exact] .arc>i{border-color:#97ffc3;background:#4ce28777}
+.rail[data-earned=full] .litRail:before{content:'✓ ';color:#9fffd5}
+.rail[data-earned=half] .litRail:before{content:'＋ ';color:#ffd576}
+#game[data-night] .rail label{font-size:clamp(11px,3.22cqw,16px)}
+#game[data-night] .rail output{min-width:2.55em;text-align:right}
+#game[data-night] .counter{justify-content:space-evenly}
+#game[data-night] .field.earned .badge{display:none}
+#game[data-night] .rail button:disabled{opacity:.82}
+#game[data-night] .rail[data-done] button{color:#b9b8d0;filter:none;box-shadow:none}
+#game[data-night] .rail[data-done] .badge,#game[data-night] .rail[data-done] kbd{display:none}
+#game[data-night] #status{display:none}
+#checkpoint{
+  position:absolute;display:flex;align-items:center;justify-content:center;gap:.6em;
+  color:#fff1bd;background:#120e24e8;padding:.42em .91em;border-radius:16px;
+  font-size:clamp(11px,3.2cqw,16px);white-space:nowrap;
+  top:calc(var(--top) + clamp(53px,7cqh,70px) + 6px);left:50%;transform:translateX(-50%);
+}
+#hole{color:#96faff}
+#timeLeft{width:max(52px,min(23cqw,160px));height:8px;background:#494060;border-radius:5px;overflow:hidden}
+#timeLeft i{display:block;background:#ffe28c;width:100%;height:100%;transform-origin:left}
+#notice,#starter{
+  position:absolute;z-index:2;top:28%;left:50%;transform:translateX(-50%);
+  max-width:95%;padding:.45em .93em;text-align:center;font-size:clamp(12px,2.2cqh,18px);
+  border:1px solid #ebc177;border-radius:16px;background:#1f1639ec;pointer-events:none;
+}
+#notice{white-space:nowrap;top:21%;font-size:clamp(11px,3.1cqw,16px)}
+#starter{top:44%;font-size:clamp(15px,3cqh,30px);width:max-content;color:#ffeba2}
+#inRoom{position:absolute;display:grid;justify-items:center;top:4px;left:50%;transform:translateX(-50%)}
+#inRoom:empty,#atRoom:empty,#nightRoom:empty{display:none}
+#game[data-multiplayer][data-mode=play] #stage{top:145px}
+#game[data-multiplayer][data-mode=play] #inRoom{top:calc(clamp(53px,7cqh,70px) + 44px)}
+#game[data-multiplayer] #drawView{top:calc(clamp(53px,7cqh,70px) + 84px)}
+@container game (min-aspect-ratio:21/20){
+  #game[data-night] .counter{display:flex;flex-wrap:wrap;gap:8px 13px}
+  #game[data-night] .field{min-width:33%}
+  #game[data-night] .rail label{font-size:clamp(12px,1.3cqw,17px)}
+  #checkpoint{top:auto;bottom:.36cqh;font-size:clamp(11px,min(2.1cqh,1.65cqw),17px)}
+  #game[data-multiplayer][data-mode=play] #stage{top:5px}
+  #game[data-multiplayer][data-mode=play] #inRoom{
+    left:auto;right:var(--pad);top:calc(clamp(6px,8cqh,132px) + 80px);transform:none;
+  }
+  #game[data-multiplayer] #drawView{top:calc(var(--py) + 127px)}
+}
+@container game (min-aspect-ratio:21/20) and (max-height:600px){
+  #game[data-night] .counter{gap:6px}
+  #game[data-night] .field{min-width:27%}
+  #game[data-multiplayer][data-mode=play] #inRoom{top:61px}
+  #game[data-multiplayer] #drawView{top:100px}
+  #game[data-night] .rail label{font-size:12px}
+  #game[data-night] .rail button{font-size:13px}
+  #timeLeft{width:10cqw}
+}
+@container game (max-height:309px){
+  #game[data-multiplayer] #drawView{width:min(24cqw,32cqh);top:100px}
+}

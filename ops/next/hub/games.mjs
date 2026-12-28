@@ -24,7 +24,7 @@ export const games={
   'baseball-jackpot':{alias:'べーすぼーる じゃっくぽっと 野球 打順 育成 練習 球団',time:5,mode:'青波カップの1試合',rich:true},
   'dungeon-jackpot':{alias:'だんじょん じゃっくぽっと RPG 迷宮 冒険 逆さの塔 育成 魔竜',time:15,mode:'迷宮12階',rich:true},
   'sky-stack':{alias:'すかい すたっく 高く 積む 建設 落とす ブロック クレーン 工務店',time:2,mode:'工務店1棟',online:4,coop:true,relay:4,ranked:true},
-  'medal-pusher':{alias:'めだる ぷっしゃー コイン 押し出す ゲームセンター 抽選',time:5,mode:'通常台で一区切り',rich:true},
+  'medal-pusher':{alias:'めだる ぷっしゃー コイン 押し出す ゲームセンター 抽選 遊園地 ナイトパレード 協力戦',time:1,mode:'ナイトパレード24秒',online:4,relay:4,coop:true,ranked:true,rich:true},
   'sector-04':{alias:'かくりくかく4 消灯 暗闇 安全室 走る 逆送 逃げる',time:5,mode:'通常の脱出',rich:true},
   croon:{alias:'さんだん くるーん 銀玉 穴 星時計 工房 時計 星座',time:1,mode:'1回の発射',rich:true,ranked:true,online:4,coop:true,relay:4},
   'steel-ball':{alias:'てっきゅう しれん スチールボール 精密鋳造所 金属棒 調整 鋳型',time:1,mode:'試練1球',rich:true,ranked:true,local:4,online:4},

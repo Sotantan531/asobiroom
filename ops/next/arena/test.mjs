@@ -1,3 +1,4 @@
+import {testParade} from './medal-test.mjs';
 import {testMolds} from './steel-test.mjs';
 import {testWharf} from './wharf-test.mjs';
 import {testStudio} from './studio-test.mjs';
@@ -351,6 +352,7 @@ try{
   }
   await testSky({a,b,get,member,post});
   await testRail({a,b,get,member,post});
+  await testParade({a,b,c,get,member,post});
   await testMolds({a,b,c,get,member,post});
   await testWharf({a,b,c,get,member,post});
   await testClock({a,b,get,member,post});

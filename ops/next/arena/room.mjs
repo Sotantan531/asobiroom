@@ -1,5 +1,6 @@
 import {railRoom} from '../five-bomber/judge.mjs';
 import {studioRoom} from '../trick-shot/referee.mjs';
+import {verify as parade} from '../medal-pusher/signals.js';
 import {verify as moldScore} from '../steel-ball/gauge.js';
 import {race as gymRace} from '../gymkhana/physics.js';
 import {clockRoom} from './croon.mjs';
@@ -22,11 +23,12 @@ function referee(rule){
   if(rule?.sky)return skyRoom;
   if(rule?.rail)return railRoom;
   if(rule?.studio)return studioRoom;
+  if(rule?.medal)return (state,_,packet)=>packet.type==='post'&&parade(state.mode,state.seed,packet.proof,packet.score);
   if(rule?.steel)return (state,_,packet)=>packet.type==='post'&&moldScore(state.mode,state.seed,packet.proof,packet.score);
   if(rule?.gym)return gymRace;
   if(rule?.croon)return clockRoom;
 }
-const shared=r=>r?.cooperative&&Boolean(referee(r));
+const shared=r=>r?.cooperative&&r.relay&&Boolean(referee(r));
 const seed=()=>1+(roll()%2147483646);
 const clear=p=>Object.assign(p,{ready:false,seq:0,score:null,out:false,tap:null});
 const connected=(ws)=>ws.readyState===1;

@@ -12,6 +12,19 @@ function identity() {
 }
 const fmt=n=>n.toLocaleString('ja-JP');
 
+// Submission sends only this game's selected inputs, never the full save.
+export function proofNotice(game) {
+  const what={
+    'choice-ten':'回答した番号',
+    'dobon-quiz':'回答した番号',
+    'five-bomber':'回答番号と、切符や車掌の助けを使ったかどうか',
+    'sky-stack':'各階を置いたタイミングと集中の使用状況',
+    'steel-ball':'3台の操作時刻、鉄球の位置や速度、停止状況',
+    'croon':'各台で球を放したタイミング'
+  };
+  const input=Object.hasOwn(what,game)?what[game]:'この回の操作や判定の記録';
+  return input+'を得点の照合に使用します。照合用の履歴はサーバーに保存しません。';
+}
 export function open(options,api) {
   const {mode,unit,label,score}=options;
   const {body,dlg,log}=panel(label,'月間リーグ　／　自己申告・日本時間');
@@ -67,7 +80,7 @@ export function open(options,api) {
       if(!last&&Number.isSafeInteger(score)) {
         el('p','今回の記録　'+fmtScore(score),body);
         el('small','登録すると順位と得点、今月だけの選手番号がDEV参加者に表示されます。',body);
-        if(options.proof)el('small',options.proofLabel||'回答した番号を得点の照合に使用します。回答履歴はサーバーに保存しません。',body);
+        if(options.proof)el('small',options.proofLabel||proofNotice(api.game),body);
         const row=el('div',null,body,'row');
         button(row,mine?'今回の記録で更新':'この得点で参加する',()=>load('submit'),'primary');
       }

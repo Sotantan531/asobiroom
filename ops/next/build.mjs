@@ -17,6 +17,7 @@ import {seasonOverlay} from './kyudo/apply.mjs';
 // still served by its private binding. Symbols never enter the manifest.
 const measured=Symbol('complete client lengths'),shelfDelta=Symbol('DEV library delta');
 const notes={
+  'medal-pusher':'メダル遊園地で記念メダルを集めよう。ナイトパレードで照明ゲートを狙う月例、通信個人戦、協力戦。',
   'treasure-rail':'星図の特急で路線を選び、橋が崩れたら線路をつなごう。5匹の星の仲間と日替わり問題や交代リレー。',
   'kanji-travelers':'漢字トラベラーズ。世界をつなぐ航路、漢字の図鑑、日替わりと復習の旅。',
   'steel-ball':'精密鋳造所。動く鋳型に鉄球を運んで誤差と時間を競う。月例、個人通信戦と2対2のチーム戦。',

@@ -6,6 +6,8 @@ const rules = new Map([
   ['five-bomber/rail-race',individual(1800,5,{league:false,rail:true})],
   ['five-bomber/rail-cup',individual(1800,0,{rail:true})],
   ['trick-shot/studio-crew',individual(3000,4,{league:false,relay:true,cooperative:true,studio:true})],
+  ['medal-pusher/parade-cup',individual(5000,4,{medal:true})],
+  ['medal-pusher/parade-crew',individual(5000,4,{medal:true,cooperative:true,league:false})],
   ['steel-ball/forge-shift',individual(3000,4,{steel:true})],
   ['steel-ball/forge-team',individual(3000,4,{steel:true,teams:true,league:false})],
   ['gymkhana/wharf-cup',individual(99998,0,{low:true,min:1,gym:true})],
