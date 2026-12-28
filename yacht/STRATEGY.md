@@ -43,7 +43,7 @@ node build.mjs --server && node --test test/server.mjs
 
 ## ブラウザで再現する
 
-`npm run build` の後に `PORT=3390 node serve.mjs` を起動し、別端末から `python test/modes.py` を実行する。Python 3.10 以降、Playwright、`/usr/bin/chromium` を使用する。必要に応じて環境変数 `MODE` で `cpu`、`online`、`four` の各ケースを個別に選べる。ローカルの Worker に限って接続し、本番データは扱わない。
+`npm run build` の後に `PORT=3391 node test/gateway.mjs --serve` を起動し、別端末から `python test/modes.py` を実行する。Python 3.10 以降、Playwright、`/usr/bin/chromium` を使用する。必要に応じて環境変数 `MODE` で `cpu`、`online`、`four` の各ケースを個別に選べる。ローカルの Worker に限って接続し、本番データは扱わない。
 
 - Chromium 156.0.8078.79 ヘッドレス、SwiftShader、390 × 844、DPR 1、軽量、短縮演出。端末上の動作や速度の保証は含まない。テストは Web Worker と WebSocket の受信データを記録する。出目やサーバーの返答は変更しない。
 - 達人 1 人との 12 ターン、CPU 演出のスキップ、最終得点表の検算、対戦記録、再戦を確認。4 人ローカルと CPU 3 人の対戦は 1 巡目を完走し、一覧と手番、CPU の速度 4 段階を確認する。
