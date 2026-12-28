@@ -218,3 +218,74 @@ body[data-venue="enteki"] #hud .shot-records i{font-size:12px}
   #menu #customOpen{white-space:nowrap;font-size:12px}
   #menu #customOpen svg{width:14px}
 }
+
+/* The confirmation belongs to the shot, even after an immediate handoff. */
+#landingView{
+  position:absolute;z-index:8;pointer-events:none;
+  right:max(16px,var(--safe-right));top:50%;transform:translateY(-50%);
+  width:clamp(146px,16cqw,196px);padding:12px;box-sizing:border-box;
+  background:#102e30f5;border:1px solid #ead4a96b;border-radius:10px;
+  color:#fffcf4;box-shadow:0 4px 16px #0c1c2140;
+  font:500 clamp(12px,1.2cqw,14px)/1.55 system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;text-align:center;
+}
+#landingView canvas{display:block;width:100%;height:auto;border-radius:5px;margin-bottom:8px}
+#landingView .landing-title{display:flex;gap:.65em;align-items:baseline;justify-content:center;color:#eed5a7}
+#landingView b{color:#fff8e7;font:700 1.35em/1.55 var(--mincho);letter-spacing:.06em}
+#landingView strong,#landingView span{display:block}
+#landingView span{color:#bee0d6;font-size:.92em}
+#skipLanding{
+  display:flex;gap:5px;align-items:center;justify-content:center;pointer-events:auto;
+  width:100%;min-height:44px;margin-top:10px;padding:6px 4px;
+  color:#132f30;background:#f7d28b;border:1px solid #fce4af;border-radius:6px;
+  font:700 13px/1.3 system-ui,sans-serif;letter-spacing:.02em;touch-action:manipulation;
+}
+#skipLanding svg{width:16px;stroke:currentColor;stroke-width:2;fill:none}
+#skipLanding kbd{font:600 11px system-ui;border:1px solid #203f4488;border-radius:3px;padding:1px 4px}
+#skipLanding:active{transform:translateY(1px);background:#ffdfaa}
+@media (pointer:coarse){#skipLanding kbd{display:none}}
+#stage.impact-inspect :is(#hud,#localBar,#replayNow,#spectatorPanel,#notice,#supportMarker),
+#stage.impact-inspect #kyudoLive :is(.kn-south,[data-hud=playback],[data-hud=choose]),
+.watching-tape #landingView{visibility:hidden}
+@container (aspect-ratio < 1/1) {
+  #landingView{width:max-content;max-width:96%;display:grid;gap:6px 14px;align-items:center;
+    right:50%;top:auto;bottom:max(var(--safe-bottom),4cqh);transform:translateX(50%);padding:8px 12px}
+  #landingView canvas:not([hidden]) ~ *{grid-column:2}
+  #landingView canvas{grid-area:1/1/3/2;width:clamp(78px,16cqh,118px);margin:0}
+  #skipLanding{margin:0;min-width:119px}
+}
+@container (height < 510px) and (aspect-ratio >= 1/1) {
+  #landingView{width:126px;right:var(--safe-right);padding:6px;top:auto;bottom:var(--safe-bottom);transform:none;font-size:11px}
+  #landingView canvas{width:clamp(50px,24cqh,90px);margin:0 auto 2px}
+  #skipLanding{margin-top:4px}
+  #skipLanding kbd{display:none}
+}
+/* The archer's identity and the countdown belong to the inspected shot.
+   The next ticket may already be in a different field. */
+#landingView{overflow:hidden}
+#landingView [role=status]{min-width:0}
+#landingView .landing-archer{color:#f2e2ba;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:600}
+#landingView .landing-time{position:absolute;bottom:0;left:0;right:0;height:3px;transform-origin:left;background:#e9c47c}
+#stage #hud .stage-name.urgent{background:#8a3326;border-color:#f6c39e;color:white;font-weight:bold}
+#stage #hud .shot-records{min-width:0}
+#stage #hud .shot-records small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#stage #hud .shot-records i{flex:none}
+#windRows section b{overflow-wrap:anywhere}
+#windRows section div span{min-width:0}
+@container (aspect-ratio < 1/1) {
+  #landingView{grid-template-columns:auto minmax(0,1fr)}
+  #landingView:has(canvas[hidden]){grid-template-columns:minmax(0,1fr)}
+  #landingView .landing-archer{max-width:46cqw}
+}
+@container (height < 330px) and (aspect-ratio >= 1/1) {
+  #landingView{font-size:10px;line-height:1.35}
+  #landingView canvas{width:min(21cqh,66px)}
+}
+
+@container (height < 490px) and (aspect-ratio >= 91/100) {
+  #stage.short-start[data-phase=breathe] .impact-history{max-height:calc(100% - 166px - 14cqh);overflow:auto}
+  #stage[data-phase=breathe]:not(.short-start) .impact-history{max-height:calc(100% - 226px);overflow:auto}
+}
+@container (width < 370px) {
+  #stage #hud .phase-name small{display:none}
+}

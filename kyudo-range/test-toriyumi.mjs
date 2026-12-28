@@ -1,16 +1,17 @@
-import { prepTime } from './yatsugae.js?v=kyudo20261227';
+import { hornDepth,toriyumi } from './toriyumi.js?v=kyudo20261229';
+import { prepTime } from './yatsugae.js?v=kyudo20261229';
 // Exercise the same meshes, arrow pivots and camera transforms as the game.
 import assert from 'node:assert/strict';
-import { T, vec } from './engine.js?v=kyudo20261227';
-import { buildArchers, dress, poseOther } from './archers.js?v=kyudo20261227';
-import { MODELS } from './bows.js?v=kyudo20261227';
-import { COLLEGE_PRESETS, DEFAULTS } from './flight.js?v=kyudo20261227';
-import { LENGTH } from './anchor.js?v=kyudo20261227';
-import { UPPER, LOWER, HORN, crossSection, yumiPath } from './yumi.js?v=kyudo20261227';
-import { positionOnLine, ENTRY_TIME, LINE_TIME } from './footwork.js?v=kyudo20261227';
-import { cameraRig } from './lens.js?v=kyudo20261227';
-import { shootingForm } from './form.js?v=kyudo20261227';
-import { poseShooter } from './shooter.js?v=kyudo20261227';
+import { T, vec } from './engine.js?v=kyudo20261229';
+import { buildArchers, dress, poseOther } from './archers.js?v=kyudo20261229';
+import { MODELS } from './bows.js?v=kyudo20261229';
+import { COLLEGE_PRESETS, DEFAULTS } from './flight.js?v=kyudo20261229';
+import { LENGTH } from './anchor.js?v=kyudo20261229';
+import { UPPER, LOWER, HORN, crossSection, yumiPath } from './yumi.js?v=kyudo20261229';
+import { positionOnLine, ENTRY_TIME, LINE_TIME } from './footwork.js?v=kyudo20261229';
+import { cameraRig } from './lens.js?v=kyudo20261229';
+import { shootingForm } from './form.js?v=kyudo20261229';
+import { poseShooter } from './shooter.js?v=kyudo20261229';
 
 const { human, lineup: [a] } = buildArchers(new T.Scene(), true, 1, 1);
 const x = 4.38, floor = 0.16, zero = { x: 0, y: 0 };
@@ -57,7 +58,7 @@ for (const model of Object.values(MODELS)) {
         if (a.shaft.visible) {
           checkArrow();
           near(along(a.shaft).dot(tip.clone().sub(a.handR).normalize()),1);
-          near(a.handR.distanceTo(a.shaft.position),LENGTH - 0.095);
+          near(tip.distanceTo(a.shaft.position),tip.distanceTo(end(path,-LOWER-HORN)));
         }
         if (motion.salute === 1) assert.ok(a.body.rotation.z < -0.14 && a.head.position.x > -0.06);
         if (motion.step > 0.2 && motion.step < 0.35 && phase === 'enter') assert.ok(along(a.head).z < -0.96);
@@ -71,9 +72,11 @@ for (const model of Object.values(MODELS)) {
       poseOther(a,age,{phase:'prep',age});
       // Both hands touch the shaft during the first transfer. The bow
       // hand then holds it alone while the glove returns to the hip.
-      checkArrow(age <= 4.65 || (age >= 6.5 && age <= 7.28) ||
-        (age >= 7.9 && age <= 8.68) || age >= prepTime('single') - 0.79);
-      assert.ok(Math.min(end(path,UPPER+HORN).y,end(path,-LOWER-HORN).y) > 0.09);
+      checkArrow(age<=6 || (age>=6.52&&age<=6.99) || (age>=7.48&&age<=8.8) ||
+        age>=prepTime('single')-.79);
+      const gap=end(path,UPPER+HORN).y-hornDepth(toriyumi(a).upper,a.yumi.quaternion);
+      assert.ok(gap>=-1e-7 && end(path,-LOWER-HORN).y>.09);
+      if(age>=.75 && age<=3)near(gap,0);
     }
     near(a.handR.distanceTo(a.shaft.position),0);
     poseOther(a,4,{phase:'waiting',hasArrow:false});

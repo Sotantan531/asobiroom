@@ -1,5 +1,5 @@
-import { T, vec } from './engine.js?v=kyudo20261227';
-import { MeshRaster } from '../asobi-raster.js?v=kyudo20261227';
+import { T, vec } from './engine.js?v=kyudo20261229';
+import { MeshRaster } from '../asobi-raster.js?v=kyudo20261229';
 
 export class CompatibilityRenderer extends MeshRaster {
   constructor(canvas) {

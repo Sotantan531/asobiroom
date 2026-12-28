@@ -1,6 +1,8 @@
 // One movement clock per line, independent of the shooting clock. +X is
 // the chest direction in shai, -Z faces the target. Distances in metres.
-import { smooth, clamp } from './engine.js?v=kyudo20261227';
+import { smooth, clamp } from './engine.js?v=kyudo20261229';
+
+export { entekiYaw } from './anchor.js?v=kyudo20261229';
 
 export const LINE_TIME = 2.6;
 export const SALUTE_TIME = 1.4;
@@ -53,10 +55,10 @@ function glide(t) {
 // then open towards the target followed by the right foot. For departure,
 // close in reverse order before turning toward the rear of the range.
 // 'step' measures the opening of the feet in the range 0 to 1.
-export function positionOnLine(actor, motion, x, floor) {
+export function positionOnLine(actor, motion, x, floor, aimYaw=0) {
   const root = actor.g;
   root.position.set(x, floor, 0);
-  root.rotation.y = 0;
+  root.rotation.y = aimYaw;
   if (!motion || !['enter', 'exit'].includes(motion.phase)) return;
   const enter = motion.phase === 'enter';
   const facing = enter ? 1 : -1;
@@ -72,9 +74,11 @@ export function positionOnLine(actor, motion, x, floor) {
   const yaw = facing * Math.PI / 2 * (1 - pivot);
   const px = hipX(actor) + 0.004, pz = -facing * CLOSED;
   const travel = STEP * actor.scale;
-  root.rotation.y = yaw;
-  root.position.x += px * (1 - Math.cos(yaw)) - pz * Math.sin(yaw);
-  root.position.z = pz * (1 - Math.cos(yaw)) + px * Math.sin(yaw) + travel * (1 - (lead + trail) / 2);
+  root.rotation.y = yaw+aimYaw;
+  const dx=px * (1 - Math.cos(yaw)) - pz * Math.sin(yaw);
+  const dz=pz * (1 - Math.cos(yaw)) + px * Math.sin(yaw) + travel * (1 - (lead + trail) / 2);
+  root.position.x += dx*Math.cos(aimYaw)+dz*Math.sin(aimYaw);
+  root.position.z = dz*Math.cos(aimYaw)-dx*Math.sin(aimYaw);
   motion.stride = (lead - trail) * travel / 2;
   motion.leftLift = Math.sin(Math.PI * (enter ? lead : trail));
   motion.rightLift = Math.sin(Math.PI * (enter ? trail : lead));

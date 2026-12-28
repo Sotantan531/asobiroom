@@ -1,8 +1,8 @@
 // Units are metres, seconds, radians and kilograms. The 28 m and 60 m
 // ranges use the same equations. Display animation never feeds back into
 // the shot, including when rendering with the compatibility renderer.
-import { BOWS, MODELS, bowFor, kgFor, GRAVITY, launchStats } from './bows.js?v=kyudo20261227';
-import { ENTEKI, entekiPoints } from './enteki.js?v=kyudo20261227';
+import { BOWS, MODELS, bowFor, kgFor, GRAVITY, launchStats } from './bows.js?v=kyudo20261229';
+import { ENTEKI, entekiPoints } from './enteki.js?v=kyudo20261229';
 import {
   TARGETS,
   TARGET,
@@ -11,7 +11,7 @@ import {
   targetOffset,
   targetContains,
   survey,
-} from './targets.js?v=kyudo20261227';
+} from './targets.js?v=kyudo20261229';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // CORE_BEGIN — deterministic game physics, independent of rendering.
 const DEFAULTS = {
@@ -239,7 +239,7 @@ function windLoad(wind, p, speed) {
 function shotTarget(c, target) {
   const type = target.type ?? c.target;
   if (c.mode !== 'enteki' && !longFace(type)) return target;
-  return { x: target.x, y: ENTEKI.height, z: -ENTEKI.range, type: type === 'entekiKasumi' ? type : 'enteki' };
+  return { x: target.x, y: ENTEKI.height, z: -ENTEKI.range, type: longFace(type) ? type : 'enteki' };
 }
 
 function solveShot(
@@ -346,7 +346,7 @@ function shotVerdict(s, kai, charge, focus, c, early, ground, type, mental) {
     ideal = !early && kai >= 3 && kai <= 9,
     perfect = ideal && charge >= 99.5;
   let points;
-  if (type === 'entekiKasumi') points = Number(hit);
+  if (type === 'entekiKasumi' || type === 'entekiLine') points = Number(hit);
   else if (type === 'enteki') points = hit ? entekiPoints(s.error) : 0;
   else {
     const style = Math.round(

@@ -32,6 +32,12 @@ with sync_playwright() as playwright:
     page.goto(host+"kyudo.html",wait_until="domcontentloaded")
     page.wait_for_function("typeof window.playMeet==='function'",timeout=60000)
     assert page.locator("#start").inner_text().startswith('行射')
+    # The seasonal preview is separate from first-four guidance and the 100-shot option.
+    assert not page.locator('#seasonOpen, #seasonBook, #seasonResult, #motion-lab').count()
+    assert '四季の射会' not in page.content()
+    assert page.locator('#ruleArrows option[value="100"]').count()==1
+    for action in ('firstFourOpen','localOpen','onlineOpen','coachStart'):
+        assert page.locator('#'+action).is_enabled(), action
     cases = [
         ['individual','normal','solo',6,'male'],
         ['team','normal','all',3,'separate'],

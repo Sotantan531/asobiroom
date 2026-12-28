@@ -1,4 +1,4 @@
-import { PROTOCOL, REJOIN_MS } from './online-rules.js?v=kyudo20261227';
+import { PROTOCOL, REJOIN_MS } from './online-rules.js?v=kyudo20261229';
 
 const SESSION = 'asobiroom-kyudo-room-v1';
 const resolveOrigin = () => {
@@ -99,6 +99,7 @@ export class OnlineConnection {
     this.backoff = 500;
     this.lastOK = performance.now();
     this.revision = 0;
+    this.rosters = null;
     this.connect();
   }
 
@@ -140,7 +141,7 @@ export class OnlineConnection {
         return;
       }
       if (packet.type === 'aim') {
-        if (this.ready) this.events.aim(packet.turn);
+        if (this.ready) this.events.aim(packet.turn, packet.now);
         return;
       }
       if (packet.type !== 'state' || packet.protocol !== PROTOCOL ||
@@ -162,8 +163,13 @@ export class OnlineConnection {
           }
         }, 10_000);
       }
+      if (packet.reuseRoster) {
+        if (!this.rosters) return this.connect();
+        packet.players.forEach((p,i) => p.roster = this.rosters[i]);
+      } else this.rosters = packet.players.map(p => p.roster);
       this.revision = packet.rev;
-      this.seat.expires = Date.now() + Math.max(10_000, packet.expires - packet.now);
+      this.grace = (packet.options.reconnect ?? 45) * 1000;
+      this.seat.expires = Date.now() + Math.max(10_000, this.grace, packet.expires - packet.now);
       this.persist();
       this.events.state(packet);
     };
@@ -183,7 +189,7 @@ export class OnlineConnection {
 
   disconnected() {
     if (!this.seat) return;
-    if (performance.now() - this.lastOK > REJOIN_MS || this.seat.expires < Date.now()) {
+    if (performance.now() - this.lastOK > (this.grace ?? REJOIN_MS) || this.seat.expires < Date.now()) {
       this.fail('対戦への再接続に失敗しました。');
       return;
     }

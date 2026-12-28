@@ -1,7 +1,7 @@
 // World coordinates use metres: shooting line z=0, arrows travel along -Z.
 // Keep the target-space radius, paint, visible plane and the scoring plane
 // in one place. Plane offsets are measured on the paper, not in a screenshot.
-import { ENTEKI, entekiPoints } from './enteki.js?v=kyudo20261227';
+import { ENTEKI, entekiPoints } from './enteki.js?v=kyudo20261229';
 export { ENTEKI, entekiPoints };
 
 export const RANGE = 28;
@@ -21,16 +21,35 @@ export const TARGETS = Object.freeze({
   standard: { name: '尺二・霞的', radius: 0.18, tilt: TILT, bonus: 0 },
   star: { name: '尺二・星的', radius: 0.18, black: 0.06, tilt: TILT, bonus: 0 },
   small: { name: '八寸・星的', radius: 0.12, black: 0.04, tilt: TILT, bonus: 30 },
+  line: { name: '尺二・線的', radius: 0.18, tilt: TILT, line: true, bonus: 0 },
+  // The 60 m zoom uses the same millimetre rulings on a full-size butt.
+  entekiLine: {
+    name: '遠的・線的', range: ENTEKI.range, height: ENTEKI.height,
+    radius: ENTEKI.radius, tilt: ENTEKI.tilt, line: true, bonus: 0,
+  },
   // Older saved practice targets stay playable. They are never selected
   // automatically in a competition.
-  line: { name: '線的 / 遠近計測', radius: 0.18, tilt: TILT, bonus: 0 },
   gold: { name: '金的', radius: 0.045, tilt: 0, bonus: 300 },
   fan: { name: '扇的', radius: 0.32, tilt: 0, bonus: 100 },
 });
 export const TARGET = { x: 8.85, y: CENTRE_HEIGHT, z: -RANGE, radius: TARGETS.standard.radius };
 
+// At 60 m all three athletes in a field shoot at a single mat. A split
+// line with just one active athlete still uses that team's original mat.
+export const ENTEKI_LANES = 3;
+export const ENTEKI_SPACING = 1.6;
+export const ENTEKI_HONZA = 1.1;
+export function entekiTargetX(field, lanes = ENTEKI_LANES, dual = true) {
+  return dual && lanes > 0 ? (field === 0 ? 5.1 : -5.1) : 0;
+}
+
+export function entekiLaneX(lane, field, lanes = ENTEKI_LANES, team = lanes > 1) {
+  const centre = entekiTargetX(field, lanes, team);
+  return team ? centre + ((lanes - 1) / 2 - lane) * ENTEKI_SPACING : centre;
+}
+
 export function containsOffset(type, dx, dy) {
-  if (type === 'enteki' || type === 'entekiKasumi') return entekiPoints(Math.hypot(dx, dy)) > 0;
+  if (TARGETS[type]?.range === ENTEKI.range) return entekiPoints(Math.hypot(dx, dy)) > 0;
   const r = TARGETS[type].radius;
   if (type === 'fan') {
     const py = dy + FAN.pivot;

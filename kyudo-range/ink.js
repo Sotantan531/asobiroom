@@ -1,5 +1,5 @@
-import { TAU, vec, sequence } from './engine.js?v=kyudo20261227';
-import { GRAVITY } from './bows.js?v=kyudo20261227';
+import { TAU, vec, sequence } from './engine.js?v=kyudo20261229';
+import { GRAVITY } from './bows.js?v=kyudo20261229';
 
 // Quiet paper fibres on a hit, grain and dust on a miss. Project real-world
 // sizes after contact only. No reticle, hit forecast or screen-space flash.

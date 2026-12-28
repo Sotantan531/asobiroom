@@ -1,7 +1,8 @@
-import { T, Batch, TAU, pigment, sequence } from './engine.js?v=kyudo20261227';
-import { TARGETS, KASUMI, FAN, FRAME_DEPTH, FRAME_WALL } from './targets.js?v=kyudo20261227';
+import { T, Batch, TAU, pigment, sequence } from './engine.js?v=kyudo20261229';
+import { TARGETS, KASUMI, FAN, FRAME_DEPTH, FRAME_WALL } from './targets.js?v=kyudo20261229';
 
-import { MAX_LANES } from './competition.js?v=kyudo20261227';
+import { linePaper, compareMetres, compareEnkin, offMat, distanceLabel, gapLabel, measurable, SEN } from './sen.js?v=kyudo20261229';
+import { MAX_LANES } from './competition.js?v=kyudo20261229';
 
 const paperInk = '#121620';
 const paperGround = '#fffdf2';
@@ -18,7 +19,9 @@ export function printTarget(c, type, r) {
   };
   c.fillStyle = paperGround;
   c.strokeStyle = paperInk;
-  if (type === 'enteki') {
+  if (TARGETS[type].line) {
+    linePaper(c, TARGETS[type].radius, r);
+  } else if (type === 'enteki') {
     // The same widths and colours are used in the field and in the shot log.
     const { radius, rings } = TARGETS.enteki;
     for (let i = rings.length - 1; i >= 0; --i) {
@@ -84,21 +87,20 @@ export function printTarget(c, type, r) {
       c.fillStyle = paperInk;
       arc((r * TARGETS[type].black) / TARGETS[type].radius, true);
     }
-    if (type === 'line') {
-      c.lineWidth = Math.max(0.63, r * 0.006);
-      for (let j = 1; j <= 18; j++) arc((j * r) / 18);
-      c.fillStyle = '#10202c';
-      arc(0.02 * r, true);
-    }
   }
   c.restore();
 }
 
 export function makeTarget(type) {
   const fan = type === 'fan',
-    longFace = type === 'enteki' || type === 'entekiKasumi',
+    longFace = TARGETS[type].range === TARGETS.enteki.range,
     r = TARGETS[type].radius;
-  const map = pigment(512, 512, (c, w, h) => {
+  // A 1 mm ruling needs at least a texel on a 1 m face. Only generate
+  // this larger texture for a long-range shoot-off that actually uses it.
+  const size = type === 'entekiLine' ? 1024 : 512;
+  const map = pigment(size, size, (c) => {
+    const w = 512, h = 512;
+    if (size !== w) c.scale(size / w, size / h);
     c.fillStyle = fan ? '#d1ad65' : paperGround;
     c.fillRect(0, 0, w, h);
     c.save();
@@ -273,4 +275,116 @@ export function instances(geometry, material, name) {
   mesh.frustumCulled = false;
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
   return mesh;
+}
+
+// Replay the measured points without feeding screen coordinates or rounded
+// labels back into the ranking. Works for one pair and for a larger final.
+export function enkinPanel(rows, target = 'line') {
+  const figure = document.createElement('figure');
+  figure.className = 'enkin-plot';
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 720;
+  const caption = document.createElement('figcaption');
+  const heading = document.createElement('strong');
+  const type = TARGETS[target]?.line ? target : 'line';
+  const { radius } = TARGETS[type];
+  heading.textContent = '遠近競射　矢所';
+  caption.append(heading);
+  figure.append(canvas, caption);
+  const far = type === 'entekiLine';
+  const ordered = [...rows].sort((a,b) => compareEnkin(a,b,far));
+  const visible = ordered.filter(({ x, y, distance, fault, ground }) =>
+    !fault && !ground && measurable(distance) && Number.isFinite(x) && Number.isFinite(y));
+  const extent = Math.max(radius, ...visible.map(({x, y}) => Math.max(Math.abs(x), Math.abs(y))));
+  const colours = ['#006e70', '#ba432a', '#533f86', '#9f650a', '#205696', '#9f386d', '#276332', '#484342'];
+  const buttons = [];
+  const colour = (i) => colours[i % colours.length];
+  const mark = (ctx, x, y, size, ink, fill) => {
+    ctx.beginPath();
+    ctx.arc(x, y, size, 0, TAU);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = ink;
+    if (fill) {
+      ctx.fillStyle = fill;
+      ctx.fill();
+    }
+    ctx.stroke();
+  };
+
+  // Selecting one name magnifies the area from the centre to that arrow.
+  // This also makes points that overlap on the full target distinguishable.
+  let selected;
+  function draw(row) {
+    selected = row;
+    for (const [item, button] of buttons) button.setAttribute('aria-pressed', String(row === item));
+    const c = canvas.getContext('2d');
+    if (!c) return;
+    const scale = 324 / (row ? Math.max(0.025, row.distance + SEN.shaft) : extent);
+    c.save();
+    c.fillStyle = '#dfd8c8';
+    c.fillRect(0, 0, 720, 720);
+    c.translate(360, 360);
+    printTarget(c, type, scale * radius);
+    c.setLineDash([10, 8]);
+    for (const arrow of visible) {
+      if (row && row !== arrow) continue;
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.lineTo(arrow.x * scale, -arrow.y * scale);
+      c.lineWidth = 4;
+      c.strokeStyle = colour(ordered.indexOf(arrow));
+      c.stroke();
+    }
+    c.setLineDash([]);
+    for (const arrow of visible) {
+      if (row && row !== arrow) continue;
+      const ink = colour(ordered.indexOf(arrow));
+      const x = arrow.x * scale, y = -arrow.y * scale;
+      const r = Math.max(10, scale * SEN.shaft);
+      mark(c, x, y, r, ink, ink + 'c9');
+      mark(c, x, y, 3, '#fffcf3', ink);
+    }
+    c.restore();
+    canvas.setAttribute('aria-label', row
+      ? row.name + 'の矢所　' + distanceLabel(row.distance)
+      : TARGETS[type].name + 'と矢所　' + visible.map(a => a.name + ' ' + distanceLabel(a.distance)).join('、'));
+  }
+
+  for (const [i, arrow] of ordered.entries()) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.style.setProperty('--mark', colour(i));
+    button.disabled = !visible.includes(arrow);
+    const name = document.createElement('span');
+    name.textContent = arrow.name;
+    const reading = document.createElement('b');
+    const close = ordered.some(other => compareMetres(arrow.distance,other.distance)
+      && distanceLabel(arrow.distance) === distanceLabel(other.distance));
+    reading.textContent = arrow.fault ? '失' : arrow.ground ? '手前落ち' :
+      offMat(arrow, far) ? '畳外' : distanceLabel(arrow.distance, close ? 4 : 2);
+    button.append(name, reading);
+    button.addEventListener('click', () => draw(selected === arrow ? null : arrow));
+    buttons.push([arrow, button]);
+    caption.append(button);
+  }
+  if (ordered.length === 2) {
+    const gap = document.createElement('strong');
+    if (ordered.some(arrow => offMat(arrow, far)) && visible.length === 2)
+      gap.textContent = '的受マット外のため距離判定なし';
+    else if (ordered.every(arrow => arrow.ground && !arrow.fault)) {
+      const [a,b] = ordered;
+      if (far && measurable(a.travel) && measurable(b.travel))
+        gap.textContent = '飛距離の' + gapLabel(a.travel, b.travel).replace('同距離', '差なし');
+      else if (!far && measurable(a.groundDistance) && measurable(b.groundDistance))
+        gap.textContent = '的心までの' + gapLabel(a.groundDistance, b.groundDistance).replace('同距離', '差なし');
+    } else if (visible.length === 2) gap.textContent = gapLabel(ordered[0].distance, ordered[1].distance);
+    if (gap.textContent) caption.append(gap);
+  }
+  if (visible.length) {
+    const hint = document.createElement('small');
+    hint.textContent = '名前を押すと拡大、もう一度で全体へ';
+    caption.append(hint);
+  }
+  draw(null);
+  return figure;
 }

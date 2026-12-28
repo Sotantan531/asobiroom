@@ -1,12 +1,12 @@
 // Resolve a previously scheduled tachi state to a pose. No archer infers a
 // turn from a neighbour, or advances its own draw while waiting off screen.
-import { vec, smooth, clamp } from './engine.js?v=kyudo20261227';
-import { ARROWS, TEMPO } from './flight.js?v=kyudo20261227';
-import { anchorAlong } from './anchor.js?v=kyudo20261227';
-import { launchStats } from './bows.js?v=kyudo20261227';
-import { toriyumi } from './toriyumi.js?v=kyudo20261227';
-import { prepareBow, prepTime } from './yatsugae.js?v=kyudo20261227';
-import { drawPath, releaseForm } from './form.js?v=kyudo20261227';
+import { vec, smooth, clamp } from './engine.js?v=kyudo20261229';
+import { ARROWS, TEMPO } from './flight.js?v=kyudo20261229';
+import { anchorAlong } from './anchor.js?v=kyudo20261229';
+import { launchStats } from './bows.js?v=kyudo20261229';
+import { toriyumi, residual, carryRoll } from './toriyumi.js?v=kyudo20261229';
+import { prepareBow, prepTime } from './yatsugae.js?v=kyudo20261229';
+import { drawPath, releaseForm } from './form.js?v=kyudo20261229';
 
 function fromFraction(progress) {
   if (progress <= 0) return { phase: 'waiting', progress: 0 };
@@ -28,7 +28,9 @@ export function poseFromMotion(actor, t, state) {
   const { phase = 'waiting', direction, sway } = motion || {};
   if (['waiting', 'enter', 'exit', 'done'].includes(phase)) {
     const arrow = (phase === 'enter' || phase === 'waiting') && motion?.kind !== 'empty' && motion?.hasArrow !== false;
-    return { ...toriyumi(actor), motion: { ...motion, carry: 1 }, step: motion?.step ?? 1, arrow };
+    const rest=toriyumi(actor);
+    const angle=motion.row%4?residual(actor.person,motion.priorTurn):0;
+    return { ...rest, rotation:angle?carryRoll(rest,angle):rest.rotation, motion: { ...motion, carry: 1 }, step: motion?.step ?? 1, arrow };
   }
   const span = phase === 'prep' ? prepTime(motion.kind) : TEMPO[phase] || 1;
   const progress = clamp(motion?.progress ?? (motion?.age || 0) / span, 0, 1);
@@ -39,6 +41,9 @@ export function poseFromMotion(actor, t, state) {
   let anchor;
   if (phase === 'hiki' || phase === 'kai' || after) {
     const dir = vec(direction?.x || 0, direction?.y ?? 0.008, direction?.z ?? -1);
+    // Shot directions are in world space but the actor group already
+    // turns from its lane toward the common target.
+    if (direction && actor.g.rotation.y) dir.applyAxisAngle(vec(0,1,0),-actor.g.rotation.y);
     dir.x += sway?.x || 0;
     dir.y += sway?.y || 0;
     anchor = anchorAlong(dir.normalize(), 0, 0, scale);
@@ -55,7 +60,7 @@ export function poseFromMotion(actor, t, state) {
     return { ...p, lower, arrow: false, step: 1, turn: 1, motion: { ...motion, since, carry: lower } };
   }
   if (phase === 'prep') {
-    const p = prepareBow(actor, pose, motion.kind, age);
+    const p = prepareBow(actor, pose, motion.kind, age,0,0,motion);
     return { ...p, arrow: true, lower: 0, step: 1, motion: { ...motion, ...p.hands } };
   }
   return {

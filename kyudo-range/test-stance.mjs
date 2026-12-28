@@ -1,10 +1,10 @@
 // Run with Node. Uses the real actor hierarchy and perspective camera.
 import assert from 'node:assert/strict';
-import { T, vec } from './engine.js?v=kyudo20261227';
-import { DEFAULTS, TARGET, TEMPO } from './flight.js?v=kyudo20261227';
-import { buildArchers, poseHuman, poseOther } from './archers.js?v=kyudo20261227';
-import { shootingForm, carryForm } from './form.js?v=kyudo20261227';
-import { cameraRig } from './lens.js?v=kyudo20261227';
+import { T, vec } from './engine.js?v=kyudo20261229';
+import { DEFAULTS, TARGET, TEMPO } from './flight.js?v=kyudo20261229';
+import { buildArchers, poseHuman, poseOther } from './archers.js?v=kyudo20261229';
+import { shootingForm, carryForm } from './form.js?v=kyudo20261229';
+import { cameraRig } from './lens.js?v=kyudo20261229';
 
 const { human, lineup } = buildArchers(new T.Scene(), true);
 const x = TARGET.x;

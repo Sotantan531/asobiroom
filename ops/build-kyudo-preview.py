@@ -51,6 +51,13 @@ with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
             name = 'kyudo-range/site/' + name
         elif ext == '.html':
             html = data.decode().replace('data-game="kyudo"', 'data-game="kyudo" data-experimental')
+            if name == 'kyudo.html':
+                # The laboratory is only reachable from this private build.
+                game = "import('/kyudo-range/game.js?v=kyudo20261229')"
+                if html.count(game) != 1:
+                    raise ValueError('Review the game bootstrap before deploying')
+                html = html.replace(game, "new URLSearchParams(location.search).get('motion')==='1'"
+                    " ? import('/kyudo-range/motion-lab.js').then(m=>m.openMotionLab()) : " + game)
             html = re.sub(r'<script\b[^>]*src="/asobi-(?:player|activity)\.js[^"]*"></script>', '', html)
             html = re.sub(r'(href|src)="https://asobiroom\.net/', r'\1="/', html)
             for path in site:

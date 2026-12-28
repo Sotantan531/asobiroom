@@ -1,4 +1,4 @@
-import { leagueDraw, rankedGroups, recordLeague } from './competition.js?v=kyudo20261227';
+import { tieSize, leagueDraw, rankedGroups, recordLeague } from './competition.js?v=kyudo20261229';
 
 // Adapter for the existing match/coach/spectator flows. A match is suspended
 // until the caller returns actual scores via finish(); no future scores are
@@ -34,7 +34,7 @@ export function leagueController(session, cfg, api) {
         const ties=[];
         let u=x,v=y;
         while (u===v) {
-          [u,v]=simulate(a,b,tieArrows,'leagueTie');
+          [u,v]=simulate(a,b,tieSize(cfg,ties.length),'leagueTie');
           ties.push([u,v]);
         }
         record(a,b,x,y,ties);
@@ -63,7 +63,8 @@ export function leagueController(session, cfg, api) {
     if (fixture.regular) ties.push([x,y]);
     else fixture.regular=[x,y];
     if (x===y) {
-      intermission('同中競射 '+(ties.length+1)+'回目', x+'対'+y+'。各自'+tieArrows+'射で決着まで続行します。',()=>
+      const tieArrows=tieSize(cfg,ties.length);
+      intermission('同中競射 '+(ties.length+1)+'回目', x+'対'+y+'。各自'+tieArrows+'射を行います。',()=>
         start('leagueTie',tieArrows,a,b,label()+' 同中競射'));
       return;
     }

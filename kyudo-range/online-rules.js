@@ -2,10 +2,12 @@
 // identity tokens and any persistent Asobiroom profile data.
 import {
   ARROWS, BOWS, MODELS, DEFAULTS, FEATHERS, GRIPS, THREADS, TSUNOMI, TEMPO, TARGETS, chargeStep, swayAt,
-} from './flight.js?v=kyudo20261227';
+} from './flight.js?v=kyudo20261229';
 
-export const PROTOCOL = 2;
-export const isEnteki = (target) => target === 'enteki' || target === 'entekiKasumi';
+import { ENTEKI_LANES } from './targets.js?v=kyudo20261229';
+import { normalizeForm } from './shooting-profile.js?v=kyudo20261229';
+export const PROTOCOL = 3;
+export const isEnteki = (target) => target === 'enteki' || target === 'entekiKasumi' || target === 'entekiLine';
 export const ENTEKI_AIM_LIMIT = 0.046;
 export const WAIT_MS = 180_000;
 export const REJOIN_MS = 45_000;
@@ -33,19 +35,37 @@ export function displayName(name, fallback = 'ゲスト') {
 
 // Canonical order is also the random-pairing key. Exclude settings irrelevant
 // to the selected competition so compatible players share one queue.
-export function matchOptions(o = {}) {
+export function matchOptions(o = {}, version = PROTOCOL) {
   const team = o?.battle === 'team';
   const target = pick(o?.target, ['standard', 'star', 'enteki', 'entekiKasumi'], 'standard');
   const far = isEnteki(target);
-  const tie = far ? 'enteki' : team ? 'team' : pick(o?.tie, ['izume', 'hybrid', 'enkin'], 'hybrid');
+  const legacy = version < 3;
+  const tie = team && !legacy ? 'team' : far && !legacy ? pick(o?.tie, ['enteki','enkin'], 'enteki') : far ? 'enteki' : team ? 'team' : pick(o?.tie, ['izume', 'hybrid', 'enkin'], 'hybrid');
   const small = pick(o?.izumeSmallAt, [0, 4, 5, 6, 9], 5);
+  const integer = (v, a, b, fallback) => Number.isInteger(v) && v >= a && v <= b ? v : fallback;
+  const progress = team ? pick(o?.progress, ['independent','alternate','free'], 'independent') : 'alternate';
+  const first = progress === 'alternate' ? pick(o?.first, ['host','guest','specified','swap'], 'random') : 'host';
+  const pointTie = target === 'enteki' ? pick(o?.pointTie,['hits','shoot','rank'],'rank') : 'rank';
+  const tieRule = pick(o?.tieRule, team ? ['draw','repeat','single','pair'] : ['draw'],
+    team ? target === 'enteki' && pointTie === 'rank' ? 'single' : 'pair' : 'play');
+  const timer = pick(o?.timer, ['none','shot','archer','field'], 'shot');
   return {
+    ...(!legacy && {
+      progress, first, designated: ['specified','swap'].includes(first) && o?.designated === 1 ? 1 : 0,
+      tieRule, tieLimit: tieRule === 'draw' ? 0 : integer(o?.tieLimit, 0, 50, 0),
+      tieEnd: o?.tieEnd === 'hits' ? 'hits' : 'draw',
+      pointTie,
+      timer, seconds: timer === 'none' ? 0 : integer(o?.seconds, 12, 7200, timer === 'shot' ? 65 : 600),
+      reconnect: integer(o?.reconnect, 0, 180, 45), spectators: o?.spectators === true,
+      wind: o?.wind !== false, focus: o?.focus !== false, pressure: o?.pressure !== false,
+      autoPrep: o?.autoPrep === true, cpuSkill: integer(o?.cpuSkill, 10, 95, 65),
+    }),
     battle: team ? 'team' : 'individual',
-    lanes: team ? pick(o?.lanes, [3, 4, 5, 6], 3) : 1,
-    arrows: pick(o?.arrows, [2, 4], team ? 2 : 4),
+    lanes: !team ? 1 : far && !legacy ? ENTEKI_LANES : integer(o?.lanes, legacy ? 3 : 2, 6, 3),
+    arrows: legacy ? pick(o?.arrows, [2, 4], team ? 2 : 4) : integer(o?.arrows, 1, 40, team ? 2 : 4),
     target,
     division: pick(o?.division, ['male', 'female', 'separate'], 'male'),
-    tieArrows: !far && team && o?.tieArrows === 2 ? 2 : 1,
+    tieArrows: legacy ? (!far && team && o?.tieArrows === 2 ? 2 : 1) : team && ['pair','repeat'].includes(tieRule) ? 2 : 1,
     tie,
     izumeSmallAt: far || team || tie === 'enkin' || (tie === 'hybrid' && small > HYBRID_END) ? 0 : small,
   };
@@ -53,14 +73,31 @@ export function matchOptions(o = {}) {
 
 export function matchLabel(o) {
   const team = o.battle === 'team';
-  const gender = { male: '男子', female: '女子', separate: '男女別立ち' }[o.division];
+  const gender = { male: '男子', female: '女子', separate: team && isEnteki(o.target) ? '男女混成' : '男女別立ち' }[o.division];
   const face = isEnteki(o.target) ? TARGETS[o.target].name + '（60m）' : TARGETS[o.target].name;
-  const tie = o.target === 'enteki' ? '同点は的中数、同中は各1射で競射' :
-    o.target === 'entekiKasumi' ? '的中制・同中は各1射で競射' :
-    team ? '同中は各' + o.tieArrows + '射' :
-    o.tie === 'enkin' ? '同中は遠近' : o.tie === 'hybrid' ? '射詰' + HYBRID_END + '本後に遠近' : '射詰';
+  const method = o.tieRule === 'draw' ? '同中は引き分け' :
+    team ? ({ pair: '一手の後は一本競射', repeat: '一手競射', single: '一本競射' }[o.tieRule] || '同中は各' + o.tieArrows + '射') :
+    o.tie === 'enteki' ? '一本競射' : o.tie === 'enkin' ? '遠近競射' : o.tie === 'hybrid' ? '射詰' + HYBRID_END + '本後に遠近' : '射詰';
+  const tie = (o.target === 'enteki' && o.pointTie === 'rank' ? '同点は的中数と高得点の本数、' :
+    o.target === 'enteki' && o.pointTie !== 'shoot' ? '同点は的中数、' : o.target === 'entekiKasumi' ? '的中制・' : '') + method;
   const small = o.izumeSmallAt ? '（' + o.izumeSmallAt + '本目から八寸）' : '';
-  return [gender, team ? o.lanes + '人団体' : '個人', '各' + o.arrows + '射', face, tie + small].join(' ／ ');
+  return [gender, team ? o.lanes + (isEnteki(o.target) ? '人立・各射場1的' : '人団体') : '個人', '各' + o.arrows + '射', face, tie + small, {independent:'両射場独立',alternate:'一射交代',free:'自由練習'}[o.progress]].filter(Boolean).join(' ／ ');
+}
+
+// Negative means the front field leads. Compare every band from
+// highest to lowest only after total score and hits are both tied.
+export function scoreOrder(round, options) {
+  const hits = round.hits[1] - round.hits[0];
+  if (options.target !== 'enteki') return hits;
+  const points = round.points[1] - round.points[0];
+  if (points || options.pointTie === 'shoot') return points;
+  if (hits || options.pointTie !== 'rank') return hits;
+  const scores = round.scores.map(rows => rows.flat());
+  for (const value of [10,9,7,5,3]) {
+    const [front, back] = scores.map(list => list.filter(x => x === value).length);
+    if (front !== back) return back - front;
+  }
+  return 0;
 }
 
 export function onlineRoster(list, o, owner) {
@@ -74,10 +111,13 @@ export function onlineRoster(list, o, owner) {
     const name = displayName(p.name, o.lanes === 1 ? owner : displayName(owner + ' ' + (i + 1), '部員' + (i + 1)));
     members.push({
       name, gender, kg, weight: kg,
+      ...(p.shooting ? {shooting: normalizeForm(p.shooting)} : {}),
       college: typeof p.college === 'string' && /^[A-Z]$/.test(p.college) ? p.college : 'A',
       style: p.style === 'shamen' ? 'shamen' : 'shomen',
       model: pick(p.model, MODEL_IDS, 'shiranagi'),
       bow: key(p.bow, BOWS, 'glass'),
+      bowSize: pick(p.bowSize, ['nami','nobi'], 'nami'),
+      bowString: pick(p.bowString, ['kise','yuki','kohaku'], 'kise'),
       finish: pick(p.finish, ['urushi', 'smoked', 'natural'], 'urushi'),
       arrow: key(p.arrow, ARROWS, 'dural'),
       feather: key(p.feather, FEATHERS, 'white'),
@@ -103,7 +143,11 @@ export function onlineRoster(list, o, owner) {
 // The roster index remains stable in the scorebook even when a mixed club
 // takes its male and female lines separately. Everyone in the current line
 // shoots exactly once before its following arrow.
-export function lineAt(roster, arrows, index) {
+export function lineAt(roster, arrows, index, together = false) {
+  if (together) {
+    const lane = index % roster.length;
+    return { gender:roster[lane].gender, slot:lane, lane, arrow:Math.floor(index/roster.length)+1 };
+  }
   for (const gender of ['male', 'female']) {
     const members = roster.map((p, i) => p.gender === gender ? i : -1).filter((i) => i >= 0);
     if (index < members.length * arrows) {
@@ -120,15 +164,20 @@ export function equipment(p, target = 'standard') {
 }
 
 export function eventTarget(o, round) {
+  if (round.kind === 'enkin' && o.progress) return isEnteki(o.target) ? 'entekiLine' : 'line';
   return round.kind === 'izume' && o.izumeSmallAt > 0 && round.no >= o.izumeSmallAt ? 'small' : o.target;
 }
 
 export function roundLabel(round) {
   if (round.kind === 'regular') return '本戦';
+  if (round.kind === 'enkin') return '遠近競射';
+  if (round.kind === 'team') return (round.no > 1 ? '再競射　' : '同中　') +
+    (round.arrows === 2 ? '一手競射' : '一本競射') + '　第' + round.no + '回';
   return { team: '団体競射', izume: '射詰', enkin: '遠近', enteki: '遠的競射' }[round.kind] + ' ' + round.no + '回目';
 }
 
 export function anchorTime(turn) {
+  if (turn.stroke) return turn.kaiAt ?? Infinity;
   return turn.began + (TEMPO.uchi + TEMPO.hiki) * 1000;
 }
 
@@ -137,9 +186,17 @@ export function anchorTime(turn) {
 export function sampleDraw(turn, cfg, now) {
   const t = Math.max(0, (now - turn.at) / 1000);
   let phase, age, kai = 0;
-  if (turn.began == null) {
-    phase = t < TEMPO.prep ? 'prep' : 'breathe';
+  if (turn.began == null || now < turn.began) {
+    phase = t < (turn.plan && turn.continuing ? 0 : TEMPO.prep) ? 'prep' : 'breathe';
     age = phase === 'prep' ? t : t - TEMPO.prep;
+  } else if (turn.stroke) {
+    if (turn.kaiAt != null && now >= turn.kaiAt) {
+      phase = 'kai';
+      age = kai = (now - turn.kaiAt) / 1000;
+    } else {
+      phase = turn.stroke.pose < TEMPO.uchi ? 'uchi' : 'hiki';
+      age = turn.stroke.pose - (phase === 'hiki' ? TEMPO.uchi : 0);
+    }
   } else {
     age = Math.max(0, (now - turn.began) / 1000);
     if (age < TEMPO.uchi) {
@@ -152,9 +209,10 @@ export function sampleDraw(turn, cfg, now) {
       age = kai = Math.max(0, (now - anchorTime(turn)) / 1000);
     }
   }
+  if (phase === 'breathe' && turn.readyAt) age = (now - turn.readyAt) / 1000;
   const charge = phase === 'kai' ? integrateCharge(turn, cfg, now).charge : 0;
-  const focus = turn.focus ?? (phase === 'breathe' ? 1 - Math.abs(Math.cos(age * 2 * Math.PI / 2.6)) : 0);
-  const sway = phase === 'kai' ? swayAt(cfg, t, kai, focus, SERVER_MIND) : { x: 0, y: 0 };
+  const focus = turn.focus ?? (turn.focusEnabled === false ? 1 : phase === 'breathe' ? 1 - Math.abs(Math.cos(age * 2 * Math.PI / 2.6)) : 0);
+  const sway = phase === 'kai' ? swayAt(cfg, t, kai, focus, turn.mind || SERVER_MIND) : { x: 0, y: 0 };
   return { phase, age, kai, focus, charge, sway, t };
 }
 
@@ -187,7 +245,9 @@ function integrateCharge(turn, cfg, now) {
   }
   while (tick < ticks) {
     speed *= decay;
-    charge = chargeStep(charge, step, speed, age + ++tick * step, SERVER_MIND, cfg);
+    const elapsed = age + ++tick * step;
+    const settling = 1 - .72 * (turn.stroke?.penalty || 0) * clamp(1 - elapsed / 4, 0, 1);
+    charge = chargeStep(charge, step * settling, speed, elapsed, turn.mind || SERVER_MIND, cfg);
   }
   chargeCache.set(turn, {
     movedAt, start, bow, initialSpeed: turn.speed, initialCharge: turn.charge, tick, speed, charge,
@@ -195,7 +255,7 @@ function integrateCharge(turn, cfg, now) {
   const tail = dt - ticks * step;
   if (tail > 1e-9) {
     speed *= Math.exp(-tail * 9);
-    charge = chargeStep(charge, tail, speed, age + dt, SERVER_MIND, cfg);
+    charge = chargeStep(charge, tail, speed, age + dt, turn.mind || SERVER_MIND, cfg);
   }
   return { charge, speed };
 }
