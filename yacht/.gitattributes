@@ -1,0 +1,4 @@
+# Generated, minified browser bundles include third-party GLSL, Rapier and the
+# precomputed CPU strategy. Review the corresponding src/ and build.mjs diffs.
+compiled/*.js linguist-generated=true -diff
+compiled/*.wasm linguist-generated=true
