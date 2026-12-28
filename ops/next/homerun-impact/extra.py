@@ -28,9 +28,7 @@ def legacy(browser,assets):
     with client(browser,assets,(390,844),flat=True,init=setup) as p:
         ready(p)
         assert '8,250' in p.inner_text('#best')
-        p.tap('#nightOpen')
-        assert p.is_visible('.nlError')
-        p.tap('#nightClose')
+        assert not p.locator('#nightOpen').count()
         p.select_option('#mode','practice')
         p.select_option('#stadiumSelect','dome')
         p.select_option('#hand','-1')
@@ -82,7 +80,7 @@ def legacy(browser,assets):
         options(p)
         p.tap('#leave')
         p.tap('#leave')
-        p.wait_for_selector('#nightOpen')
+        p.wait_for_selector('#diamondOpen')
         p.reload()
         ready(p)
         assert get(p,BEST)==LEGACY and get(p,CARD)=='{"v":99}'
@@ -178,5 +176,5 @@ def rush(browser,assets):
 if __name__=='__main__':
     assets=candidate()
     with engine() as b:
-        for fn in sys.argv[4:] or ['legacy','rookie','rush']:
+        for fn in sys.argv[4:] or ['legacy']:
             globals()[fn](b,assets)

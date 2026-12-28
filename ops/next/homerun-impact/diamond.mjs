@@ -1,4 +1,5 @@
 // Adapt the DEV game at verified anchors without modifying the public game.
+import {playerDetail} from './player-detail.mjs';
 export function diamond(edit,changes,files){
   const game=(a,b)=>edit('homerun/game.js',a,b);
   const club=(a,b)=>edit('homerun/club.js',a,b);
@@ -141,14 +142,40 @@ import {League}`);
   game('function drawIndicators() {',`function drawIndicators() {
   if(league.diamond)return;`);
   game('  const index = shots % 10;', '  const index = league.diamond?shots:shots % 10;');
-  game('  phase(\'flight\');',`  phase('flight');
+  game('  phase(\'flight\');',`  const shortResult=!league.active&&!!(flight.livePlay||flight.foul);
+  if(!shortResult)phase('flight');
   league.match.field(flight);`);
+  // Contest scores use the same interception and base race as a match.
+  // Keep the follow-through on screen and skip all non-HR field playback.
+  game("  $('target').hidden = true;\n  hud();",`  $('target').hidden = true;
+  if(shortResult){
+    const f=flight,play=f.livePlay;
+    f.landed=true;
+    f.distance=play?.distance??(play?Math.hypot(play.path.at(-1).x,play.path.at(-1).z):0);
+    f.verdict=play?.verdict;f.out=!!f.verdict?.out;
+    // Retain the existing on-demand review. No camera playback or live
+    // defender updates are run in the contest itself.
+    if(play){
+      for(let tick=4;tick<=Math.ceil(play.finish*120);tick+=4){
+        const time=tick/120;
+        f.replayPath.push(snapshot(time,ballAt(play,time),fielders[f.defense.index]));
+      }
+    }
+    if(!f.out&&!f.foul)total+=f.distance;
+    settleShot(f,f.rating);
+    returnToBox();
+    if(shots<10||runMode==='practice')write('pitchLabel','次の打席へ');
+  }
+  hud();`);
+  game("    !['replay', 'flight', 'returning'].includes(state) ||",`    !['replay', 'flight', 'returning'].includes(state) ||
+    (!league.active&&state==='returning'&&!lastShot?.hr)||`);
+  game('      waitTime = 2.2;', '      waitTime = !league.active&&!lastShot?.hr?1.12:2.2;');
   game('function returnToBox() {',`function returnToBox() {
   league.match.hide();`);
   game('if(league.battle&&league.echoAt','if(league.echoAt&&league.watch');
   game('if (!league.battle && flight?.hr', 'if (!league.diamond && !league.battle && flight?.hr');
   game('if (league.active ? league.finished : runMode !== \'practice\' && shots === 10)', 'if (league.active ? league.finished&&!league.battle : runMode !== \'practice\' && shots === 10)');
-  game('league.desk.ready();','league.desk.ready();league.match.ready();');
+  game('league.desk.ready();','league.match.ready();');
   club('    16,\n  );','    22,\n  );');
   game('league.runners.update(league.session?.inning,league.session?.inning?.runners,flight);',`if(flight?.livePlay)league.runners.field(flight.livePlay,flight.age);
   else league.runners.update(league.session?.inning,league.session?.inning?.runners,flight);`);
@@ -160,8 +187,65 @@ import {League}`);
       <h2>狙って、離して、飛ばす。</h2>`);
   edit('homerun-impact.html','<div id="nightPanel" hidden>',`<div id="dmThrowTo" hidden role="group" aria-label="送球先"></div>
       <div id="nightPanel" hidden>`);
-  edit('homerun-impact.html','            <button id="nightOpen" disabled>',`            <div class="diamondTabs">
-              <button id="diamondOpen" disabled><b>野球の試合</b><span>CPU・オンライン</span></button>
-              <button id="nightOpen" disabled>`);
-  edit('homerun-impact.html','<div class="bar"><strong>打席を選ぶ','</div><div class="bar"><strong>打席を選ぶ');
+  span('homerun-impact.html','            <button id="nightOpen" disabled>','<div class="bar"><strong>打席を選ぶ',`
+            <div class="diamondTabs">
+              <div class="dmContest"><b>ホームランコンテスト</b><span>10球・練習</span></div>
+              <button id="diamondOpen" disabled><b>野球の試合　›</b><span>CPU・オンライン</span></button>
+            </div>`);
+  edit('homerun-impact.html','<div class="bar"><strong>打席を選ぶ','<div class="bar"><strong>打席の設定');
+  edit('homerun-impact.html','<button id="train" hidden>',`<button id="dmStyle" hidden type="button" aria-keyshortcuts="KeyX"></button>
+        <button id="train" hidden>`);
+  edit('homerun-impact.html','守備は球種、球速と打者から見たコースを選択。外枠はボール球です。','守備は投手側から狙います。球種と球速を選び、タッチまたは矢印でコースを決めます。投球開始を長押しし、輪が重なる瞬間に離します。2回タップやスペース2回でも投げられます。早いと高め、遅いと低めに外れ、球速も落ちます。');
+  edit('homerun-impact.html','フィールドのどこでもドラッグすると、指の移動量に合わせて紫のバット型カーソルと白い二重丸が動きます。バットの大きさは能力ランクで変わらず、白い円と内側の真芯だけがミートランクで変わります。','スマホでは画面の下側でもドラッグしてミートカーソルを動かせます。PCではゾーンにマウスを合わせてクリック。内側の円がバットの芯です。打席の切替ボタンかXキーでミートと強振を切り替えられます。');
+  game('function pause() {',`function pause() {
+  league.match.pad?.cancel();`);
+  game('function dialog(node) {',`function dialog(node) {
+  league.match.pad?.cancel();`);
+  game('function styleUI() {',`function styleUI() {
+  const strong=style==='strong',mode=$('dmStyle');
+  mode.textContent=strong?'強振':'ミート';mode.setAttribute('aria-pressed',strong);
+  mode.setAttribute('aria-label',strong?'強振中。ミートに変更':'ミート中。強振に変更');`);
+  game('function move(e) {',`function pointBat(e){
+  if(e.pointerType!=='mouse'||!ready()||$('zone').hidden)return false;
+  const rect=$('zone').getBoundingClientRect();
+  if(!rect.width||!rect.height)return false;
+  const x=(e.clientX-rect.left)/rect.width,y=(e.clientY-rect.top)/rect.height;
+  aim.x=clamp((x-.5)*.9,-.85,.85);aim.y=clamp(1.55-y*1.05,.25,1.95);
+  return true;
+}
+function move(e) {
+  if(pointBat(e))return;`);
+  game('  drag = { id: e.pointerId, x: e.clientX, y: e.clientY };',`  pointBat(e);
+  drag = { id: e.pointerId, x: e.clientX, y: e.clientY };`);
+  game('  if (e.code === \'Space\' && state === \'replay\') {',`  if(e.code==='KeyX'&&!e.repeat&&ready()){
+    e.preventDefault();$('dmStyle').click();return;
+  }
+  if (e.code === 'Space' && state === 'replay') {`);
+  game('  const visible = [\'waiting\', \'pitch\', \'windup\'].includes(state);',`  const visible = ['waiting', 'pitch', 'windup'].includes(state);
+  $('dmStyle').hidden=!visible||league.watch||league.pending||swingAt!==null;`);
+  game('styleUI();\nmode();',`$('dmStyle').onclick=()=>{
+    if(!ready())return;
+    style=style==='strong'?'contact':'strong';styleUI();sound('tick',.4);
+    input.focus({preventScroll:true});
+  };
+  styleUI();
+mode();`);
+  game('  const menu = state === \'menu\';',`  const menu = state === 'menu';
+  if(league.match.wasPitching&&!['windup','pitch','waiting'].includes(state)){
+    lens.batting();league.match.wasPitching=false;
+  }`);
+  game("  write('hint', 'ドラッグで狙い、輪が重なるときに離そう');", `  write('hint',matchMedia('(pointer:fine)').matches?'マウスで狙ってクリック　Xで強振切替':'ドラッグで狙い、輪が重なるときに離そう');`);
+  game("league.watch?'相手の打撃を再生'", "league.watch?'投球モーション'");
+  game('  club.update(showHitter, menu);',`  club.update(showHitter, menu);
+  if(!menu){
+    const fromMound=league.match.viewpoint(camera,width,height,state);
+    if(!fromMound&&league.match.wasPitching)lens.batting();
+    league.match.wasPitching=fromMound;
+  }
+  const catchTarget=state==='waiting'?league.match.call:pitch;
+  const receive=state==='pitch'?clamp((clock-pitch.start-pitch.duration+.05)/.17,0,1):0;
+  club.receiving(league.match.wasPitching,catchTarget,receive);`);
+  game("league.watch?'投手視点・打撃を再現中'", "league.watch?league.match.release||'投球を再現中'");
+  playerDetail(edit);
+  game("  if (menu) { lens.closeup();", "  if (menu) { league.match.wasPitching=false;lens.closeup();");
 }

@@ -82,7 +82,7 @@ export class League{
     this.board();
   }
   reset(){
-    this.match.hide();this.desk.dismissPoster();
+    this.match.hide();this.match.stop();this.desk.dismissPoster();
     this.session=null;this.echo=null;this.echoAt=null;this.gate=null;this.remote=null;
     clearTimeout(this.rejoin);
     delete $('stage').dataset.night;
@@ -135,6 +135,7 @@ export class League{
     });
   }
   gatePanel(msg){
+    this.match.stop();
     this.desk.dismissPoster();
     const shell=$('nightPanel');
     shell.hidden=false;shell.replaceChildren();

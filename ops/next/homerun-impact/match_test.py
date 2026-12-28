@@ -4,6 +4,18 @@ from pathlib import Path
 from check import candidate,client,engine,ready,screen,automate
 from room_test import room,action
 
+def cast(p,kind=0,spot=12):
+    p.click('#dmKind'+str(kind))
+    zone=p.locator('.dmPlate').bounding_box()
+    x=zone['x']+zone['width']*(.5-(spot%5-2)*.275/.9)
+    y=zone['y']+zone['height']*(.5+(spot//5-2)*.298/1.05)
+    p.mouse.click(x,y)
+    p.evaluate("""async()=>{const b=document.querySelector('#dmThrow');
+      b.click();const dt=880-(+document.querySelector('#dmSpeed').value-100)*2.6-
+        (document.querySelector('#dmKind6').getAttribute('aria-pressed')==='true'?65:0);
+      await new Promise(resolve=>setTimeout(resolve,Math.round(dt)));b.click();
+    }""")
+
 def enter(p):
     ready(p)
     p.click('#diamondOpen')
@@ -11,6 +23,7 @@ def enter(p):
 
 def inside(p):
     assert p.evaluate("""()=>[...document.querySelectorAll('.diamondBox button,.diamondBox select,.diamondBox input')].every(el=>{
+        if(el.scrollWidth>el.clientWidth+2&&el.tagName==='BUTTON')return false;
         const r=el.getBoundingClientRect();const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
         return (el===hit||el.contains(hit))&&r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight;
     })"""),p.inner_text('#nightPanel')
@@ -51,11 +64,8 @@ def cpu(browser,data):
                 p.wait_for_selector('#dmTitle',timeout=175000)
                 break
             print('pitch',i,p.inner_text('#nightPanel').splitlines()[:2])
-            p.select_option('#dmKind',str(i%7))
             p.select_option('#dmShift',str(i%2))
-            p.click('#dmSpot'+str(0 if i<4 else [6,8,16,18,12][i%5]))
-            if not i:screen(p,'picks')
-            p.click('#dmThrow')
+            cast(p,i%7,0 if i<4 else [6,8,16,18,12][i%5])
             p.wait_for_selector('#dmThrow',state='hidden')
             p.wait_for_function("()=>['flight','returning'].includes(document.querySelector('#stage').dataset.phase)",timeout=30000)
             if p.get_attribute('#stage','data-phase')=='flight':
@@ -85,8 +95,7 @@ def dive(browser,data):
         for n in range(5):
             p.wait_for_selector('#dmThrow')
             print('pitch',n,p.inner_text('#nightPanel').splitlines()[:2])
-            p.tap('#dmSpot12' if n==4 else '#dmSpot0')
-            p.tap('#dmThrow')
+            cast(p,0,12 if n==4 else 0)
             p.wait_for_selector('#dmThrow',state='hidden')
         p.wait_for_selector('#dmBag2')
         p.keyboard.press('1')
@@ -130,7 +139,7 @@ def network(browser,data,swings=False):
             if arm.is_visible('#dmRoom'):break
             print('pitch',n,arm.inner_text('#nightPanel').splitlines()[:2])
             if n==2 and not swings:
-                arm.reload(wait_until='domcontentloaded');arm.wait_for_selector('#nightOpen:enabled',state='attached')
+                arm.reload(wait_until='domcontentloaded');arm.wait_for_selector('#diamondOpen:enabled',state='attached')
                 if not arm.is_visible('#dmOnline'):arm.click('#diamondOpen')
                 arm.click('#dmOnline')
                 action(arm,'この部屋に復帰').click()
@@ -140,9 +149,7 @@ def network(browser,data,swings=False):
             if n in (0,split):
                 screen(arm,'online')
                 inside(arm)
-            arm.select_option('#dmKind','0' if swings else str(n%7))
-            arm.click('#dmSpot'+str(6 if n%2 and not swings else 12))
-            arm.click('#dmThrow')
+            cast(arm,0 if swings else n%7,6 if n%2 and not swings else 12)
             arm.wait_for_selector('#dmThrow',state='hidden')
             if swings:
                 bat.wait_for_selector('#stage[data-phase="flight"]',timeout=30000)

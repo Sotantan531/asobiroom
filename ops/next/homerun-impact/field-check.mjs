@@ -3,8 +3,31 @@ import assert from 'node:assert/strict';
 
 export async function verifyGame(field,bat){
   const {fieldPlay,resolve,ballAt,runnerAt,moveFielders}=await import('dev:/next/homerun-impact/diamond-field.js');
-  const {Innings,Rival}=await import('dev:/next/homerun-impact/innings.js');
-  const {pitchAt}=await import('dev:/next/homerun-impact/mound.js');
+  const {Innings,Rival,legal}=await import('dev:/next/homerun-impact/innings.js');
+  const {pitchAt,arsenal}=await import('dev:/next/homerun-impact/mound.js');
+  const {delivery,duration}=await import('dev:/next/homerun-impact/pitch-control.js');
+  const client=new Innings(478,1,1);
+  for(const [kind,[,lo,hi]] of arsenal.entries()){
+    for(const speed of [lo,hi]){
+      const aim={x:.224,y:1.144,kind,speed,target:0,shift:0};
+      const release=duration(aim);
+      const cast=t=>delivery(aim,release+t,478,7).packet;
+      const ideal=cast(0);
+      assert.equal(ideal.px,224);assert.equal(ideal.py,1144);
+      assert.equal(ideal.speed,speed);
+      assert.ok(cast(-226).py>ideal.py&&cast(226).py<ideal.py);
+      if(speed>lo)assert.ok(cast(226).speed<speed);
+      client.offer=ideal;
+      assert.equal(client.pitch(7).x,aim.x);assert.equal(client.pitch(7).y,aim.y);
+      for(const dt of [-800,-222,-48,0,48,85,255,495]){
+        assert.ok(legal(cast(dt)));assert.deepEqual(cast(dt),cast(dt));
+      }
+      assert.ok(!legal({...ideal,py:1741})&&!legal({...ideal,px:2.25}));
+      const {px,py,...old}=ideal;
+      assert.ok(legal(old)&&!legal({...old,px}));
+    }
+  }
+  console.log('112 deterministic release cases and legacy packet checks passed');
   field.setFieldConfig({});
   function play(yaw,speed,launch,opts={}){
     const a=yaw*Math.PI/180,e=launch*Math.PI/180;

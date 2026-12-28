@@ -226,6 +226,11 @@ def monthly(p):
 if __name__=='__main__':
     assets=candidate()
     with engine() as browser:
+        if len(sys.argv)==4:
+            from match_test import contact_game,network
+            contact_game(browser,assets)
+            network(browser,assets)
+            sys.exit(0)
         with room(browser,assets) as hub:
             if 'random' in sys.argv:matched(hub)
             elif 'only-month' in sys.argv:
@@ -234,5 +239,4 @@ if __name__=='__main__':
                 a,b=join(hub)
                 battle(hub,a,b)
                 if 'only-room' not in sys.argv:monthly(a)
-        if len(sys.argv)==4:
-            with room(browser,assets) as hub:matched(hub)
+        # Historical fixture options above exercise the archived league.

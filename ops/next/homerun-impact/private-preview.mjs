@@ -36,7 +36,7 @@ diamond((k,a,b)=>{
 const folder='next/homerun-impact/';
 const moduleText=k=>readFileSync(new URL(k,import.meta.url),'utf8');
 for(const k of ['mound.js','season.js','grandstand.js','battery.js','reel.js','league.js',
-  'diamond-field.js','mechanics.js','innings.js','match.js'])edits[folder+k]=moduleText(k);
+  'diamond-field.js','mechanics.js','innings.js','match.js','dugout.js','receiver.js','pitch-control.js'])edits[folder+k]=moduleText(k);
 const game={...old,...edits};
 const compiled=await build({
   entryPoints:['homerun/game.js'],bundle:true,write:false,format:'esm',platform:'browser',
@@ -59,11 +59,13 @@ const compiled=await build({
 });
 const js=compiled.outputFiles[0].text,css=moduleText('night.css');
 const web='/dev/refresh/';
-const dir=folder+'match-'+gameRevision.slice(0,10)+'/';
+// Keep existing shared DEV links and invitations working on refresh.
+const dir=folder+'match-acae4a1a9a/';
+const version='?v='+gameRevision.slice(0,10);
 const page=dir+'index.html';
 const html=game['homerun-impact.html']
-  .replace(web+'homerun/game.js?v=20261220room',web+dir+'game.js')
-  .replace(web+folder+'night.css',web+dir+'night.css')
+  .replace(web+'homerun/game.js?v=20261220room',web+dir+'game.js'+version)
+  .replace(web+folder+'night.css',web+dir+'night.css'+version)
   .replace('</head>','<meta name="asobi-baseball-build" content="'+gameRevision+'"></head>');
 for(const marker of [web+dir+'game.js',web+dir+'night.css','id="diamondOpen"','noindex',
   '月間リーグ','_isolate.js','data-game="homerun-impact"','/next/core/start.js'])assert.ok(html.includes(marker),marker);

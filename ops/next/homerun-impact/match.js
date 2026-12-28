@@ -1,6 +1,6 @@
 import {resolve} from './diamond-field.js';
 import {Innings,mode,Rival} from './innings.js';
-import {arsenal} from './mound.js';
+import {mountPitch} from './pitch-control.js';
 import {$,press,put,select} from './dugout.js';
 
 const bases=['自動','一塁','二塁','三塁','本塁'];
@@ -10,7 +10,7 @@ const traffic=u=>['一','二','三'].filter((_,i)=>u.runners&(1<<i)).join('・')
 export class Match{
   constructor(owner){
     this.owner=owner;
-    this.picks={kind:0,speed:152,col:2,row:2,shift:0,target:0};
+    this.picks={kind:0,speed:152,x:0,y:1.025,shift:0,target:0};
     this.length=3;this.side=0;
   }
   hide(){
@@ -60,7 +60,7 @@ export class Match{
     const body=put(box,'div',null,'dmChoices');
     select(body,'イニング',['1回','3回','9回'],[1,3,9].indexOf(this.length),'dmLength',v=>this.length=[1,3,9][v]);
     select(body,'あなたのチーム',['先攻','後攻'],this.side,'dmSide',v=>this.side=v);
-    put(box,'small','攻撃は狙って離す。守備は配球・守備位置・送球先を選び、捕球と走塁は自動。3アウトで交代、同点は引き分け。');
+    put(box,'small','先攻は打撃、後攻は投球から。打つときは狙って離し、投げるときは輪を合わせます。3アウトで交代。');
     press(box,'CPUと試合開始',()=>this.cpu(),'dmStart','primary');
     if(l.api?.room)press(box,'オンライン対戦　1回勝負',()=>l.online(true),'dmOnline','dmOnline');
     press(box,'戻る',()=>l.host.title(),'dmBack');
@@ -75,6 +75,7 @@ export class Match{
   }
   start(r){
     const l=this.owner;
+    this.call=null;this.release='';
     l.begin(r,r.duel);
     if(!r.duel)this.next();
   }
@@ -85,61 +86,47 @@ export class Match{
       r.offer=r.computerPitch();this.queue(null,1.14);
     }else this.choose();
   }
+  stop(){
+    this.pad?.stop();
+    this.pad=null;
+  }
   choose(){
     const l=this.owner,r=l.session,u=r.inning;
     const box=this.panel(info(r));
-    const p={...this.picks};
-    if(p.target>1&&((u.runners&((1<<(p.target-1))-1))!==((1<<(p.target-1))-1)))p.target=0;
     put(box,'small','守備　'+count(u)+'　'+(traffic(u)||'走者なし')+(traffic(u)?'塁':''));
-    const grid=put(box,'div',null,'nlPitcher');
-    const left=put(grid,'div');
-    const zone=put(grid,'div',null,'dmZone');
-    const buttons=[];
-    function pick(i){
-      p.col=i%5;p.row=Math.floor(i/5);
-      buttons.forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
-    }
-    for(let i=0;i<25;i++){
-      const x=i%5,y=Math.floor(i/5),inside=x>0&&x<4&&y>0&&y<4;
-      const b=press(zone,inside?String((y-1)*3+x):'·',()=>pick(i),'dmSpot'+i,inside?'strike':'');
-      b.setAttribute('aria-label',['左ボール','左','中央','右','右ボール'][x]+' '+['高めボール','高め','中央','低め','低めボール'][y]);
-      buttons.push(b);
-    }
-    pick(p.row*5+p.col);
-    const speed=(i,reset)=>{
-      p.kind=i;
-      const [,min,max]=arsenal[i];range.min=min;range.max=max;
-      range.value=reset?Math.round((min+max)/2):p.speed;
-      range.oninput();
-    };
-    select(left,'球種',arsenal.map(a=>a[0]),p.kind,'dmKind',i=>speed(i,true));
-    const text=put(left,'label');text.htmlFor='dmSpeed';
-    const range=put(left,'input');range.type='range';range.id='dmSpeed';
-    range.oninput=()=>{p.speed=+range.value;text.textContent=p.speed+' km/h'};
-    speed(p.kind,false);
-    const opts=put(box,'div',null,'dmChoices');
-    select(opts,'内野守備',['定位置','前進守備'],p.shift,'dmShift',v=>p.shift=v);
-    const target=select(opts,'ゴロの送球先',bases,p.target,'dmTarget',v=>p.target=v);
-    for(let i=2;i<=4;i++){
-      const mask=(1<<(i-1))-1;
-      target.options[i].disabled=(u.runners&mask)!==mask;
-    }
-    put(box,'small',!r.duel&&(u.runners&1)?'外枠はボール球。ゴロは捕球までボタンか数字キーで送球先を変更できます。':'打者から見たコース。外枠はボール球。フォースがない塁は選べません。');
-    press(box,'投げる',()=>{
-      this.picks=p;
+    this.pad=mountPitch(this,box,r,({packet,grade})=>{
+      this.call={x:packet.px/1000,y:packet.py/1000};
+      this.release=grade+'　'+packet.speed+' km/h';
+      this.stop();
       if(r.duel){
-        if(r.duel.serve(p))for(const b of box.querySelectorAll('input,select,button'))b.disabled=true;
+        if(!r.duel.serve(packet))this.panel('投球を送信できませんでした。部屋に入り直してください');
       }else{
-        r.offer=p;this.queue(r.computerBat(),.32);
+        r.offer=packet;this.queue(r.computerBat(),.24);
       }
-    },'dmThrow','primary');
+    });
+    l.host.schedule();
+  }
+  viewpoint(camera,w,h,state){
+    // The selection reticle is projected on the actual home plate plane.
+    // Reframe a little wider for the stride and throw.
+    const l=this.owner;
+    if(!l.diamond||!['waiting','windup','pitch'].includes(state)||(!this.pad&&!l.watch))return false;
+    const frame=this.pad?.frame()??{x:w*.55,y:h*.46,scale:Math.min(h/4.1,w/3.45)};
+    const d=32;
+    camera.position.set(-.78,2.5,-d);
+    camera.lookAt(0,1.025,0);
+    camera.fov=360*Math.atan(h/(2*d*frame.scale))/Math.PI;
+    camera.setViewOffset(w,h,w/2-frame.x,h/2-frame.y,w,h);
+    camera.updateProjectionMatrix();
+    return true;
   }
   queue(echo,wait){
     const l=this.owner;
     l.echo=echo;
     $('nightPanel').hidden=true;
+    $('nightPanel').replaceChildren();
     l.host.refresh();l.host.restart(wait);
-    l.host.write('hint',echo?'打撃と守備を再生中':'水色の輪が重なったら離す。ボール球は見送ろう');
+    l.host.write('hint',echo?this.release||'投球を再現中':'水色の輪が重なったら離す。ボール球は見送ろう');
   }
   sync(d,r){
     const l=this.owner;
@@ -164,7 +151,7 @@ export class Match{
     l.gate=n+status;l.echo=null;l.host.refresh();
     if(status==='pitch')this.panel(info(r)+'　相手の投球待ち');
     else if(status==='pick')this.choose();
-    else if(status==='watch')this.panel('投球を送りました。相手の打撃待ち');
+    else if(status==='watch')this.panel((this.release||'投球を送りました')+'　相手の打撃待ち');
     else if(status==='bat'&&d.restorePending())this.panel('打撃を復元中');
     else{
       r.offer=row.pitch;

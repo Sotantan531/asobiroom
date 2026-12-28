@@ -4,8 +4,11 @@ import {swingOK} from './battery.js';
 
 export const mode='inning-duel';
 export const zone=(col,row)=>({x:(col-2)*.275,y:1.025+(2-row)*.298});
+// Coordinates travel as integral millimetres. A previous saved turn may
+// contain just the coarse row and column, in which case use its old centre.
+const precise=m=>int(m.px,-730,730)&&int(m.py,310,1740);
 export const legal=m=>int(m?.kind,0,6)&&int(m.col,0,4)&&int(m.row,0,4)&&int(m.target,0,4)
-  &&int(m.shift,0,1)&&int(m.speed,arsenal[m.kind][1],arsenal[m.kind][2]);
+  &&((m.px===undefined&&m.py===undefined)||precise(m))&&int(m.shift,0,1)&&int(m.speed,arsenal[m.kind][1],arsenal[m.kind][2]);
 function advance(mask,d){
   const moved=((mask<<1)|1)<<(d-1);
   return [moved&7,(moved>>3).toString(2).split('1').length-1];
@@ -24,7 +27,8 @@ export class Innings{
   ability(strong){return settingsFor('A','A',strong)}
   pitch(n){
     const {kind,col,row,speed}=this.offer;
-    return {kind,speed,...zone(col,row),flutter:randomFor(this.seed,n+99)()*6.28};
+    const spot=precise(this.offer)?{x:this.offer.px/1000,y:this.offer.py/1000}:zone(col,row);
+    return {kind,speed,...spot,flutter:randomFor(this.seed,n+99)()*6.28};
   }
   computerPitch(){
     const rng=randomFor(this.seed,this.rows.length+1);

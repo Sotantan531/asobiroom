@@ -38,7 +38,7 @@ def ready(p):
     p.set_default_timeout(55000)
     p.wait_for_function("""()=>document.querySelector('#start:enabled')!=null""")
     assert not p.is_visible('#error'),p.inner_text('#error')
-    p.wait_for_selector('#nightOpen:enabled')
+    p.wait_for_selector('#diamondOpen:enabled',state='attached')
 
 def smoke(browser,data):
     for w,h in ((390,844),(320,568),(568,320),(1440,900)):
@@ -47,29 +47,17 @@ def smoke(browser,data):
             ready(p)
             p.wait_for_timeout(1650 if w==390 else 150)
             screen(p,'title')
-            p.click('#nightOpen')
-            screen(p,'derby')
-            p.click('#night-rookie')
-            screen(p,'rookie')
-            p.click('#night-lab')
-            p.select_option('#nightKind','6')
-            p.select_option('#nightRate','0')
-            screen(p,'clinic')
-            p.click('#nightGo')
-            p.wait_for_function("['waiting','windup','pitch'].includes(document.querySelector('#stage').dataset.phase)")
-            screen(p,'night')
-            p.wait_for_selector('#target')
-            screen(p,'swing')
-            p.wait_for_selector('#nightAgain')
-            screen(p,'result')
-            p.click('#nightReplay-0')
-            p.click('#nightHit')
-            screen(p,'cut')
-            p.click('#nightEnd')
-            p.wait_for_selector('#nightBack')
-            p.click('#nightBack')
-            p.click('#nightClose')
-            p.wait_for_selector('#nightOpen')
+            assert not p.locator('#nightOpen').count()
+            p.click('#diamondOpen')
+            p.select_option('#dmSide','1')
+            p.click('#dmStart')
+            p.wait_for_selector('#dmThrow')
+            screen(p,'mound')
+            p.click('#dmThrow')
+            p.wait_for_selector('[data-aiming]')
+            p.click('#dmThrow')
+            p.wait_for_selector('#stage[data-phase="windup"]')
+            screen(p,'pitch')
             print('smoke OK',w)
 
 def automate(p,enabled=True,**kw):
@@ -162,5 +150,5 @@ def slug(browser,data):
 if __name__=='__main__':
     assets=candidate()
     with engine() as browser:
-        for name in sys.argv[4:] or ['smoke','slug']:
+        for name in sys.argv[4:] or ['smoke']:
             globals()[name](browser,assets)

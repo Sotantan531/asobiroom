@@ -1,7 +1,6 @@
 import {arsenal,parks,venue,atMonth,windFor} from './mound.js';
-import {games,tour,careerName,grade,points,fresh,incoming,config,windLine} from './season.js';
+import {games,tour,careerName,grade,points,fresh,config,windLine} from './season.js';
 import {diagram,diamond,parkCard,chartPitch} from './diagrams.js';
-import {battle} from './battery.js';
 
 export const $=id=>document.getElementById(id);
 export function put(parent,tag,text,cls){
@@ -41,23 +40,11 @@ export class Dugout{
     this.api=manager.api;
     this.dialog=$('nightBox');this.body=$('nightBody');this.tabs=$('nightTabs');
     this.state=fresh('yard',0,this.card.v);
-    $('nightOpen').onclick=()=>this.open();
     $('nightClose').onclick=()=>this.close();
     this.dialog.oncancel=e=>{e.preventDefault();this.close()};
     this.dialog.addEventListener('keydown',e=>e.stopPropagation());
     this.dialog.addEventListener('close',()=>{if(!this.dialog.open)manager.host.resume()});
     this.dialog.addEventListener('click',e=>{if(e.target===this.dialog)this.close()});
-    const a=incoming(this.api);
-    if(a||this.api?.roomInvite?.(battle)){
-      this.pending={...fresh(a?.name||'battle',a?.park||2,this.card.v),...a};
-    }
-  }
-  ready(){
-    $('nightOpen').disabled=false;
-    if(this.pending){
-      this.state=this.pending;
-      this.open(true);this.pending=null;
-    }
   }
   close(){
     if(this.dialog.open)this.dialog.close();
