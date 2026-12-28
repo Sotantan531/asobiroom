@@ -127,6 +127,7 @@
     <meta property="og:image:alt" content="隔離区画02 呪われた屋敷のカバー" />
     <meta name="twitter:card" content="summary_large_image" />
   <link rel="stylesheet" href="/asobi-stage.css?v=room1">
+  <link rel="stylesheet" href="/sector-03/series.css?v=sector0320261228">
 <script src="/asobi-runtime.js?v=room1" data-game="sector-02"></script>
 <script defer src="/asobi-guides.js?v=read1"></script>
 <script defer src="/asobi-controls.js?v=read1"></script>
@@ -214,45 +215,30 @@
           >
         </nav>
       </header>
-      <div class="plate" aria-hidden="true"><i></i><span>NIGHT SURVEY &nbsp; / &nbsp; 02</span></div>
-      <section class="hero">
-        <h1>
-          <span class="archive" lang="en" aria-hidden="true">CURSED MANOR ARCHIVE</span>
-          <span class="title">隔離区画<b>02</b></span>
-          <span class="series">呪われた屋敷</span>
-        </h1>
-        <p class="story">出口は、目の前にある。<br />鍵を開け続けろ。足音は、突然近づく。<br />光を焚くまで、その姿は見えない。</p>
-        <fieldset class="difficulty">
-          <legend>難易度を選ぶ</legend>
-          <div class="levels">
+      <section class="hero series-hero" aria-labelledby="series-title">
+        <div class="series-mark" lang="en">CURSED MANOR</div>
+        <h1 id="series-title">隔離区画<span>02</span></h1>
+        <div class="series-name">呪われた屋敷</div>
+        <p class="series-mission">足音が近づいたら、光で追い払え。<br>鍵を開けて、屋敷を脱出しろ。</p>
+        <fieldset class="series-difficulty">
+          <legend>難易度</legend>
+          <div class="series-levels">
             <button type="button" data-difficulty="easy" aria-pressed="false">やさしい</button>
             <button type="button" data-difficulty="normal" aria-pressed="true">ふつう</button>
             <button type="button" data-difficulty="hard" aria-pressed="false">むずかしい</button>
           </div>
-          <p id="difficultyNote" aria-live="polite"></p>
+          <p class="series-detail" id="difficultyNote" aria-live="polite"></p>
         </fieldset>
-        <button id="start" class="primary" type="button" disabled>
-          <svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-key" /></svg
-          ><span>ゲーム開始</span
-          ><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-right" /></svg>
-        </button>
-        <div class="tools">
-          <button type="button" id="guide" class="secondary">
-            <svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-guide" /></svg>操作ガイド
-          </button>
-          <button type="button" id="settings" class="secondary">
-            <svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-gear" /></svg>設定
-          </button>
+        <button type="button" id="start" class="primary" disabled><span>ゲーム開始</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
+        <div class="series-tools">
+          <button id="guide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></svg>操作ガイド</button>
+          <button id="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m5 0h10M3 17h10m5 0h3M6 5h5v4H6zm7 10h5v4h-5z"/></svg>探索設定</button>
         </div>
         <p id="best"></p>
-        <p class="caution">
-          <svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-warn" /></svg
-          >突然の驚かせる演出、大きな音、光の変化があります。
-        </p>
         <p id="loading" role="status">屋敷を準備中…</p>
-        <div id="bootError" hidden role="alert">
-          読み込みに失敗しました。<button class="secondary" onclick="location.reload()">再読み込み</button>
-        </div>
+        <p class="series-warning"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 1.8 21h20.4L12 3zm0 6v5m0 3v.25"/></svg>突然の演出や大きな音、光の変化があります。</p>
+        <p id="bootError" role="alert" hidden>読み込みに失敗しました。<a href="./">再読み込み</a></p>
+        <noscript>プレイには JavaScript が必要です。</noscript>
       </section>
     </main>
     <section id="hud" aria-label="探索" hidden>
@@ -410,9 +396,9 @@
         </button>
         <div class="tools">
           <button id="pauseSettings" class="secondary">
-            <svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-gear" /></svg>設定
+            <svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-gear" /></svg>探索設定
           </button>
-          <button id="back" class="secondary">タイトルへ</button>
+          <button id="back" class="secondary">タイトルに戻る</button>
         </div>
       </div>
     </dialog>

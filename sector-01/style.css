@@ -701,11 +701,11 @@ h1 span {
   background: conic-gradient(currentColor var(--fill), #191918aa var(--fill));
   mask: radial-gradient(circle closest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
 }
-#run:disabled {
+body #hud #run:disabled {
   color: #c2c7c6;
   border-color: #a1a3a1ad;
 }
-.sprinting #run:disabled,
+body.sprinting #hud #run:disabled,
 #detect {
   color: var(--ice);
   border-color: #95edef;
