@@ -1,0 +1,116 @@
+/* Video previews. Keep the thumbnail link, badge and favorite independent. */
+.ap-image:has(.ap-preview) .ap-hover,
+.ap-image.ap-previewing .ap-updated {
+  display: none;
+}
+.ap-image .ap-preview, .ap-detail-art .ap-preview {
+  position: absolute;
+  z-index: 2;
+  left: 2px;
+  bottom: 1px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 24px;
+  font: 700 12px/1 var(--ap-font, system-ui, sans-serif);
+  color: white;
+  background: transparent;
+  isolation: isolate;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+.ap-card:is([data-game-id='choice-ten'], [data-game-id='dobon-quiz'], [data-game-id='crystal-pop'],
+  [data-game-id='gravity-crash'], [data-game-id='reversi'], [data-game-id='shogi'],
+  [data-game-id='zero-dive'], [data-game-id='homerun-impact'],
+  [data-game-id='darts']) .ap-image .ap-preview {
+  top: 0;
+  bottom: auto;
+}
+@container (min-width: 164px) {
+  .ap-card:is([data-game-id='new-year-jump'], [data-game-id='sector-02'],
+    [data-game-id='sector-01'], [data-game-id='kyudo']) .ap-image .ap-preview {
+    left: auto;
+    right: 0;
+  }
+}
+.ap-card[data-game-id='darts'] .ap-image:has(.ap-updated) .ap-preview {
+  top: calc(50% - 23px);
+}
+.ap-preview::before {
+  content: '';
+  z-index: -1;
+  position: absolute;
+  inset: 7px 6px;
+  background: #09152bdb;
+  border-radius: inherit;
+  box-shadow: 0 1px 5px #02143438, inset 0 0 0 1px #ffffff52;
+}
+.ap-preview svg { height: 13px; width: 13px; fill: currentColor; }
+.ap-image .ap-preview[aria-pressed='true']::before { inset-inline: calc(50% - 15px); }
+.ap-detail-art .ap-preview[aria-pressed='true'] { padding: 0; }
+.ap-preview[aria-pressed='true'] span { visibility: hidden; }
+.ap-preview[aria-pressed='true'] svg { position: absolute; }
+.ap-detail-art .ap-preview[aria-pressed='true'] span, .ap-preview[aria-pressed='true'] path:first-child,
+.ap-preview[aria-pressed='false'] path:last-child { display: none; }
+.ap-preview:focus-visible { outline: 3px solid #41b4ff; outline-offset: -2px; }
+.ap-detail .ap-dismiss { z-index: 3; }
+.ap-detail-art .ap-preview { left: 6px; bottom: 6px; font-size: 13px; }
+.ap-detail-art .ap-preview::before { inset: 4px; }
+.ap-image .ap-clip, .ap-detail-art .ap-clip {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  height: 100%;
+  width: 100%;
+  object-fit: contain;
+  background: #0a1220;
+  border-radius: inherit;
+  opacity: 0;
+}
+.ap-previewing .ap-clip { opacity: 1; }
+.ap-preview-error {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 3;
+  padding: 9px 3px;
+  border-radius: 0 0 var(--r, 0) var(--r, 0);
+  pointer-events: none;
+  background: #0a142de6;
+  color: white;
+  text-align: center;
+  font: 700 12px/1.4 var(--ap-font, system-ui, sans-serif);
+}
+@media (hover: hover) {
+  .ap-preview:hover::before, .ap-preview:focus-visible::before { background: #174aa8; }
+}
+@media (max-width: 520px) {
+  .ap-image .ap-preview { left: 0; bottom: 0; padding: 0 13px; font-size: 11px; gap: 2px; }
+  .ap-image .ap-preview[aria-pressed='true']::before { inset-inline: calc(50% - 14px); }
+  .ap-image .ap-preview::before { inset: 10px 6px 6px; }
+  .ap-image .ap-preview > * { transform: translateY(2px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ap-previewing .ap-clip { transition: opacity .14s ease-out; }
+}
+
+/* On the all-games and genre pages the original link still launches the game. */
+.game-entry .ap-image {
+  position: relative;
+  container-type: inline-size;
+  --ap-font: system-ui, sans-serif;
+  font-family: var(--ap-font);
+}
+.game-entry .ap-image > a { display: block; border-radius: inherit; }
+.game-entry .ap-image > .ap-preview { border: 0; }
+@media (max-width: 640px) {
+  .game-entry .ap-image > .ap-preview { min-width: 40px; min-height: 40px; padding: 0; }
+  .game-entry .ap-preview span { display: none; }
+  .game-entry .ap-preview::before { inset: 6px; }
+}
+@media print { .ap-preview, video.ap-clip { display: none !important; } }

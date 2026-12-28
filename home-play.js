@@ -398,6 +398,7 @@
         <span class="ap-about">${svg('info')}<span>遊び方</span></span>
       </button>`;
       el.querySelector('a').prepend(picture(g));
+      if (!host.art) window.asobiPreview?.(el.querySelector('.ap-image'), g);
       cards.set(g.id, el);
       return el;
     }
@@ -543,6 +544,7 @@
           ${shuffle && choices().length > 1 ? `<button class="ap-again" type="button" data-pick>${svg('dice')}もう一度選ぶ</button>` : ''}
         </div>`;
       dialog.querySelector('.ap-detail-art').append(picture(g, 'landscape'));
+      if (!host.art) window.asobiPreview?.(dialog.querySelector('.ap-detail-art'), g);
       if (!dialog.open) dialog.showModal();
       dialog.querySelector('.ap-detail-body').scrollTop = 0;
       dialog
