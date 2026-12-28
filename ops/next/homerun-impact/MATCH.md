@@ -41,6 +41,14 @@ python -B ops/next/homerun-impact/extra.py "$REFRESH" "$FEATURES" "$OUT" legacy
 
 2人とも各自の端末でDEVの認証を済ませる。[野球の修正版](https://asobiroom-dev.aza106302.workers.dev/dev/refresh/next/homerun-impact/match-acae4a1a9a/index.html)で「野球の試合」→「オンライン対戦　1回勝負」→「新しい部屋を作る」。ホストが「招待リンクとQRコード」で招待する。相手はリンクからオンライン対戦を開き「番号で参加」。2人とも「準備完了」を押してからホストが「対戦開始」。部屋の招待でDEVの閲覧権限は付与されない。
 
+### 2026-12-28 選手・打球追跡・3球場の更新
+
+野球の配信対象は `40a2b29fa2dbbacdc888a3d19a9bdb34dedd9f7a`。同じURLを再読み込みすると新しいHTMLから更新後のゲームを読み込む。10球コンテストの結果から各打球のリプレイを開き、「ベンチ」で踏み込みと腰の回転を、「内野全景」でファウルラインとベンチの位置を確認できる。
+
+- 認証DEV用の素材サービス `asobiroom-next-preview-a` を `3960c144-f767-4368-86a1-df8a1e984bde` から `92b3b457-bd59-42d2-91d0-9c5ab1b35cf2` に更新。配信後に適用率100％、非公開設定、バインド、配信ソースのSHA-256一致を確認した。直前の546件のうち変更は専用URLの game.js と index.html の2件、残る544件は同一。並行作業で更新されたポータル、対戦サーバー、本番環境、データベースには変更を加えていない。
+- 左右各2,500条件でバットと打点の対応を検査。3球場のベンチ位置、ファウルラインと外野ポール、投手の軸と踏み込みを検査した。ローカルのChromiumでWebGL描画、10球すべての打球追跡、ホームラン5本の自動リプレイ、新しい2視点、打点での停止と再挑戦を確認した。
+- 反映後に同一配信ファイルを使ったローカル検査で一覧からの起動、8画面サイズのレイアウト、マウスでの狙い、タッチでの投球・取消、キーボード投球を再確認した。認証後のリモート画面、実機、Safariでのプレイは未確認。
+
 ### 2026-12-28 投打操作の更新
 
 ゲームのリビジョンは `62aae377597b0c82b97d4184b710586b7ab297a7`。既存の招待やブックマークを維持するため、URLのディレクトリ名は初回配信時のまま。HTMLの `asobi-baseball-build` とJS・CSSのバージョンで現在の版を識別できる。対戦サーバー、共通ポータル、データベースは変更していない。
@@ -63,7 +71,7 @@ python -B ops/next/homerun-impact/extra.py "$REFRESH" "$FEATURES" "$OUT" legacy
 以下は配信物の再現と検査専用。保管したP27素材一式と配信前の対戦モジュールを読み、空の出力先に生成する。ネットワークには送らない。
 
 ```sh
-node ops/next/homerun-impact/private-preview.mjs "$P27" "$BUILD" 62aae377597b0c82b97d4184b710586b7ab297a7 "$ARENA_BEFORE"
+node ops/next/homerun-impact/private-preview.mjs "$P27" "$BUILD" 40a2b29fa2dbbacdc888a3d19a9bdb34dedd9f7a "$ARENA_BEFORE"
 python -B ops/next/homerun-impact/preview_test.py "$BUILD/fixture.json" "$FEATURES" "$OUT" links layouts graphics accuracy contest dive legacy contact restore
 ```
 
