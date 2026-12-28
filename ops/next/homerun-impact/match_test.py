@@ -1,0 +1,172 @@
+"""Real DOM controls, isolated local resources, no production API calls."""
+import sys
+from pathlib import Path
+from check import candidate,client,engine,ready,screen,automate
+from room_test import room,action
+
+def enter(p):
+    ready(p)
+    p.click('#diamondOpen')
+    p.wait_for_selector('#dmStart')
+
+def inside(p):
+    assert p.evaluate("""()=>[...document.querySelectorAll('.diamondBox button,.diamondBox select,.diamondBox input')].every(el=>{
+        const r=el.getBoundingClientRect();const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+        return (el===hit||el.contains(hit))&&r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight;
+    })"""),p.inner_text('#nightPanel')
+
+def layouts(browser,data):
+    with client(browser,data,(390,844),flat=True) as p:
+        ready(p)
+        sizes=[(390,844),(320,568),(375,667),(430,932),(568,320),(844,390),(768,1024),(1366,768)]
+        for i in range(2):
+            for w,h in sizes:
+                p.set_viewport_size(dict(width=w,height=h))
+                if i==0:
+                    screen(p,'home')
+                    p.click('#diamondOpen')
+                screen(p,'pitcher' if i else 'match')
+                inside(p)
+                print('layout',i,w,h)
+                if i==0:p.click('#dmBack')
+            if not i:
+                p.click('#diamondOpen')
+                p.select_option('#dmSide','1')
+                p.click('#dmStart')
+                p.wait_for_selector('#dmThrow')
+
+def cpu(browser,data):
+    with client(browser,data,(390,844),flat=True) as p:
+        enter(p)
+        p.select_option('#dmSide','1')
+        p.select_option('#dmLength','0')
+        screen(p,'setup')
+        p.click('#dmStart')
+        for i in range(45):
+            p.wait_for_selector('#dmThrow,#dmTitle,#stage[data-phase="windup"] #target:not([hidden]),#stage[data-phase="pitch"] #target:not([hidden])',timeout=90000)
+            if p.is_visible('#dmTitle'):break
+            if not p.is_visible('#dmThrow'):
+                print('at bat',p.inner_text('#nightReport'))
+                screen(p,'attack')
+                p.wait_for_selector('#dmTitle',timeout=175000)
+                break
+            print('pitch',i,p.inner_text('#nightPanel').splitlines()[:2])
+            p.select_option('#dmKind',str(i%7))
+            p.select_option('#dmShift',str(i%2))
+            p.click('#dmSpot'+str(0 if i<4 else [6,8,16,18,12][i%5]))
+            if not i:screen(p,'picks')
+            p.click('#dmThrow')
+            p.wait_for_selector('#dmThrow',state='hidden')
+            p.wait_for_function("()=>['flight','returning'].includes(document.querySelector('#stage').dataset.phase)",timeout=30000)
+            if p.get_attribute('#stage','data-phase')=='flight':
+                p.wait_for_timeout(1100)
+                screen(p,'field'+str(i))
+        print('result',p.inner_text('#nightPanel'))
+        screen(p,'final')
+        assert p.is_visible('#dmAgain')
+        p.click('#dmAgain');p.wait_for_selector('#dmThrow')
+        print('CPU restart OK')
+
+def dive(browser,data):
+    # Pick a reproducible CPU seed at the start button. All pitching and
+    # throwing goes through DOM input, with the real simulation running.
+    with client(browser,data,(844,390),flat=True) as p:
+        enter(p)
+        p.select_option('#dmSide','1')
+        p.select_option('#dmLength','0')
+        p.evaluate("""()=>{
+            const button=document.getElementById('dmStart');
+            button.addEventListener('click',()=>{
+                const random=Math.random;
+                Math.random=()=>{Math.random=random;return 478.5/2147483646};
+            },{capture:true,once:true});
+        }""")
+        p.tap('#dmStart')
+        for n in range(5):
+            p.wait_for_selector('#dmThrow')
+            print('pitch',n,p.inner_text('#nightPanel').splitlines()[:2])
+            p.tap('#dmSpot12' if n==4 else '#dmSpot0')
+            p.tap('#dmThrow')
+            p.wait_for_selector('#dmThrow',state='hidden')
+        p.wait_for_selector('#dmBag2')
+        p.keyboard.press('1')
+        assert p.get_attribute('#dmBag1','aria-pressed')=='true'
+        p.tap('#dmBag2')
+        assert p.get_attribute('#dmBag2','aria-pressed')=='true'
+        p.wait_for_timeout(550)
+        p.screenshot(path=str(Path(sys.argv[3])/'dive.png'))
+        p.wait_for_function("document.querySelector('#hint').textContent.includes('走者 ')")
+        assert '飛び込み' in p.inner_text('#hint'),p.inner_text('#play')
+        print('race',p.inner_text('#hint'))
+        screen(p,'double')
+        p.wait_for_selector('#dmThrow')
+        assert 'O 2' in p.inner_text('#nightPanel')
+        print('walk, defensive retargeting, diving double play OK')
+
+def network(browser,data,swings=False):
+    with room(browser,data) as hub:
+        a=hub.page((390,844))
+        ready(a)
+        if swings:a.click('#strong')
+        enter(a);a.click('#dmOnline')
+        a.get_by_text('新しい部屋を作る',exact=False).click()
+        a.get_by_text('招待リンクとQRコード',exact=True).click()
+        url=a.locator('[data-next-modal] input[readonly]').input_value()
+        assert url.endswith('.inning-duel')
+        b=hub.page((900,540),url);b.wait_for_selector('#dmOnline');b.click('#dmOnline')
+        action(b,'番号で参加').click()
+        action(b,'準備完了').click()
+        action(a,'準備完了').click()
+        action(a,'対戦開始').click()
+        for p in hub.pages:p.wait_for_function('AsobiNext.roomActive()')
+        print('online ready')
+        if swings:
+            automate(a,aim=-.35,aims=[.32])
+            automate(b,aim=-.35)
+        split=4 if swings else 9
+        for n in range(24):
+            arm,bat=(b,a) if n<split else (a,b)
+            arm.wait_for_selector('#dmThrow,#dmRoom',timeout=95000)
+            if arm.is_visible('#dmRoom'):break
+            print('pitch',n,arm.inner_text('#nightPanel').splitlines()[:2])
+            if n==2 and not swings:
+                arm.reload(wait_until='domcontentloaded');arm.wait_for_selector('#nightOpen:enabled',state='attached')
+                if not arm.is_visible('#dmOnline'):arm.click('#diamondOpen')
+                arm.click('#dmOnline')
+                action(arm,'この部屋に復帰').click()
+                arm.wait_for_selector('#dmThrow')
+                assert 'S 2' in arm.inner_text('#nightPanel')
+                screen(arm,'restored')
+            if n in (0,split):
+                screen(arm,'online')
+                inside(arm)
+            arm.select_option('#dmKind','0' if swings else str(n%7))
+            arm.click('#dmSpot'+str(6 if n%2 and not swings else 12))
+            arm.click('#dmThrow')
+            arm.wait_for_selector('#dmThrow',state='hidden')
+            if swings:
+                bat.wait_for_selector('#stage[data-phase="flight"]',timeout=30000)
+                if n in (1,4):
+                    bat.wait_for_timeout(750)
+                    screen(bat,'grounder')
+                if n>0:
+                    bat.wait_for_function("document.querySelector('#hint').textContent.includes('走者 ')",timeout=12000)
+                    print('race',bat.inner_text('#hint'))
+                    screen(bat,'throw')
+            elif n==0:
+                bat.wait_for_selector('#stage[data-phase="windup"]')
+                bat.keyboard.press('Space')
+        for p in [a,b]:
+            p.wait_for_selector('#dmRoom',state='attached')
+            print('end',p.inner_text('#nightPanel'))
+            assert ('1 − 0' if swings else '引き分け') in p.inner_text('#nightPanel')
+        print('two-way game OK')
+
+def contact_game(browser,data):
+    network(browser,data,True)
+
+if __name__=='__main__':
+    data=candidate()
+    with engine() as browser:
+        for test in sys.argv[4:] or ['layouts','cpu','dive','network','contact_game']:
+            globals()[test](browser,data)

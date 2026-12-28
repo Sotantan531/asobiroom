@@ -38,6 +38,7 @@ const {dimensions}=await import('dev:/homerun/park.js?v=20261220c');
 const {Take,snapshot}=await import('dev:/next/homerun-impact/reel.js');
 const {Series,Card,Inning,bookKey,decode,points,incoming,config,fresh,summarize}=await import('dev:/next/homerun-impact/season.js');
 const {arsenal,plan,randomFor,parks,pitchAt,windFor,atMonth}=await import('dev:/next/homerun-impact/mound.js');
+const {fieldPlay}=await import('dev:/next/homerun-impact/diamond-field.js');
 const {Battery,swingPacket,action}=await import('dev:/next/homerun-impact/battery.js');
 const close=(a,b,d=1e-9)=>assert.ok(Math.abs(a-b)<=d,String(a)+' vs '+b);
 const types=['normal','silver','gold','diamond'];
@@ -47,8 +48,8 @@ const launch=(hit)=>({
   angle:hit.angle,speed:hit.speed*3.6,spin:hit.spin,
   timing:hit.timing,offset:hit.offset,
 });
-// Legacy normal/hard/practice are identical for fractional speeds,
-// rarities, both hands, power, meet and strong-swing settings.
+// Preserve random pitch selection, course, difficulty and scoring inputs.
+ // Travel time, bat efficiency and contact tolerances now use the live game model.
 let contacts=0;
 for(let i=0;i<192;i++){
   const name=parks[i%3],pr=!!(i&1);
@@ -63,7 +64,16 @@ for(let i=0;i<192;i++){
     return [p,host.contact(p,at,aim,host.settingsFor(...cfg),(i&8)?1:-1)];
   };
   const now=run(bat),prev=run(legacy);
-  assert.deepEqual(now,prev);
+  const {duration,kind,rpm,flutter,...p}=now[0];
+  const {duration:oldDuration,...oldPitch}=prev[0];
+  assert.deepEqual(p,oldPitch);
+  close(duration,oldDuration*1.041*17.79/18.44);
+  assert.equal(kind,[0,2,3,1][bat.types.findIndex(r=>r.name===p.name)]);
+  assert.ok(rpm>0);
+  assert.deepEqual(now,run(bat));
+  const cross=bat.pitchPosition(now[0],1);
+  close(cross.x,p.x);close(cross.y,p.y);close(cross.z,0);
+  assert.ok(now[1].miss||Number.isFinite(now[1].speed)&&now[1].speed>0);
   if(!now[1].miss){
     const f=launch(now[1]);
     assert.deepEqual(field.planDefense(f),original.planDefense(f));
@@ -80,7 +90,7 @@ const card=new Card();
 const duel={count:0,index:0};
 const series=(name,park=0,modify={})=>new Series(config(card.v,{...fresh(name,park,card.v),...modify}),name==='battle'?duel:null);
 const makeHit=(s,p,t=0,d=.27,strong=true,hand=1)=>{
-  const hit=bat.pitchPosition(p,1+t/p.duration),cfg=s.ability(strong);
+  const hit=bat.pitchPosition(p,1+t*.16/p.duration),cfg=s.ability(strong);
   const aim={x:hit.x,y:hit.y-cfg.radius*d,hand,strong,cfg};
   const at=p.start+p.duration+t;
   const r=bat.contact(p,at,aim,cfg,hand);
@@ -96,6 +106,7 @@ const makeHit=(s,p,t=0,d=.27,strong=true,hand=1)=>{
 function run(s,p,t,d,strong,hand){
   const {f,aim}=makeHit(s,p,t,d,strong,hand);
   const q=f.defense;
+  const actual=fieldPlay(f);
   const defense=field.POSITIONS.map(([x,z])=>({x,z}));
   const actor=defense[q.index];
   const spy={position:actor,rotation:{y:0}};
@@ -117,7 +128,7 @@ function run(s,p,t,d,strong,hand){
     if(f.pos.y<=.075){
       f.distance=Math.hypot(f.pos.x,f.pos.z);
       close(f.pos.x,q.landing.x);close(f.pos.z,q.landing.z);close(f.age,q.landing.t);
-      f.verdict=f.hr?{bases:4,label:'ホームラン'}:field.groundResult(f,defense);
+      if(f.hr)f.verdict={bases:4,label:'ホームラン'};
       break;
     }
     const moving=Math.max(0,f.age-q.reaction),dest=q.catchable?q.catchPoint:q.destination;
@@ -134,6 +145,11 @@ function run(s,p,t,d,strong,hand){
   assert.equal(!!f.hr,q.homeRun);
   if(f.out)assert.ok(q.catchable&&(q.wallPoint?.t??Infinity)>f.age);else assert.equal(!!f.wall,q.wall);
   assert.ok(f.distance>0&&f.distance<300);
+  if(actual?.foul)f.foul=true;
+  else if(actual){
+    f.livePlay=actual;f.out=actual.verdict.out;f.verdict=actual.verdict;
+    f.domeHit=actual.dome;
+  }
   const row=summarize(p,f,hand);
   const reel=new Take(p,f,aim,hand,row);
   close(reel.pose(reel.contact).x,aim.x);
@@ -155,7 +171,7 @@ for(let k=0;k<3;k++){
     const end=bat.pitchPosition(p,1);
     close(end.x,p.x);close(end.y,p.y);close(end.z,0);
     const begin=bat.pitchPosition(p,0);
-    close(begin.x,0);close(begin.y,1.75);close(begin.z,-18.44);
+    close(begin.x,0);close(begin.y,1.75);close(begin.z,-17.79);
     const r=run(circuit,p,0,.27,true,1);
     circuit.take(r,p);
     order.add(p.kind);
@@ -186,10 +202,10 @@ for(let k=0;k<3;k++){
 console.log({newForecasts:nForecasts,max,marks:card.v.marks});
 const lofted=series('rush',2);
 const high=pitchAt(plan(lofted,0),0,0);
-const deflected=run(lofted,high,0,.78,true,1);
+const deflected=run(lofted,high,0,.94,true,1);
 assert.ok(deflected.domeHit);
 const normal=series('rush',0);
-const unobstructed=run(normal,high,0,.78,true,1);
+const unobstructed=run(normal,high,0,.94,true,1);
 assert.equal(unobstructed.domeHit,false);
 assert.notEqual(deflected.distance,unobstructed.distance);
 console.log({roof:deflected.distance,open:unobstructed.distance});
@@ -207,7 +223,7 @@ for(let i=0;i<11;i++){
       const p=pitchAt(plan(s,n),0,n);
       // A late swing near the line can also find a gap in the outfield.
       const t=[2,3,4].includes(i)?.039:0;
-      const row=run(s,p,t,.27,i>=4,hand);
+      const row=run(s,p,t,i===1?.05:i===4?.08:.27,i>=4,hand);
       s.take(row,p);
       results.push(row.bases);
       assert.equal(s.take(row,p),undefined);
@@ -281,3 +297,6 @@ first.receive({index:0,move:{k:3,n:0,code:3,d:0}});
 assert.ok(first.conflict);
 assert.equal(first.count,0);
 console.log('PASSED legacy, lab, seeded courses, career, clutch, protected storage and two-client protocol');
+
+import {verifyGame} from './field-check.mjs';
+await verifyGame(field,bat);

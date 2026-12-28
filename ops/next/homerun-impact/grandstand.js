@@ -64,7 +64,23 @@ export function backstop(T,parent,palette){
 const base=[[0,0],[19.36,-19.36],[0,-38.72],[-19.36,-19.36],[0,0]];
 // Reuse the field crew's instancing and stride. This keeps the additional
 // work at three draw calls, even in a bases-loaded scenario.
+import {runnerAt} from './diamond-field.js';
 export class Runners{
+  field(play,t){
+    if(!this.group)this.update(true,0,null);
+    this.group.visible=true;
+    for(const [i,b] of this.team.players.entries()){
+      const r=play.runs.find(r=>r.n===(i+1)%4);
+      const p=r&&runnerAt(r,t);
+      if(!p||!r.n&&t<.425){
+        b.position.y=-42;this.team.pose(b,0);continue;
+      }
+      b.position.set(p.x,p.run?.07*Math.abs(Math.cos(t*14+i)):0,p.z);
+      b.rotation.set(p.run?.147:0,p.yaw,0,'YXZ');
+      this.team.pose(b,t*14+i,p.run?1:0);
+    }
+    this.team.sync();
+  }
   constructor(T,scene){
     this.T=T;this.scene=scene;
     this.mask=0;
@@ -77,7 +93,7 @@ export class Runners{
     if(!this.group){
       this.group=new this.T.Group();
       this.scene.add(this.group);
-      this.team=uniformKit(this.T).defense(this.group,base.slice(1,4),true);
+      this.team=uniformKit(this.T).defense(this.group,base.slice(1,5),true);
     }
     if(!flight||replay)this.mask=mask;
     this.group.visible=!!this.mask;
@@ -87,7 +103,7 @@ export class Runners{
       const n=i+1;
       const max=flight?.foul||flight?.out||flight?.verdict?.out?0:flight?.verdict?.bases||4;
       const gain=Math.min(max,Math.max(0,age-.18)/3.93);
-      if(!(this.mask&(1<<i))||n+gain>=4){
+      if(i===3||!(this.mask&(1<<i))||n+gain>=4){
         b.position.y=-42;
         this.team.pose(b,0);
         continue;

@@ -14,7 +14,7 @@ export function swingPacket(n,pitch,at,aim){
     t:clamp(Math.round((at-(pitch.start+pitch.duration))*1e4),-1750,1750),
     heavy:Number(!!aim.strong),h:aim.hand};
 }
-const swingOK=m=>m.play===0||m.play===1&&int(m.x,-8500,8500)&&int(m.y,2500,19500)&&
+export const swingOK=m=>m.play===0||m.play===1&&int(m.x,-8500,8500)&&int(m.y,2500,19500)&&
   int(m.t,-1750,1750)&&(m.h===1||m.h===-1)&&int(m.heavy,0,1);
 export function action(m,series,pitch){
   if(!m?.play)return null;

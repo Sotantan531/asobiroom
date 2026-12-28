@@ -22,7 +22,7 @@
       const travel=Math.min(98,Math.max(42,scale*.48));
       const u=(parseFloat(target.width)-mark)/travel;
       const speed=Number($('pitchLabel').textContent.match(/(\d+) km/)[1]);
-      const duration=18.44/(speed/3.6)*(stage.dataset.night?1.041:1);
+      const duration=17.79/(speed/3.6)*1.041;
       const rate=stage.dataset.night==='lab'?Number($('nightStat').textContent.match(/\d+/)[0])/100:1;
       const shift=audit.deltas[audit.cursor]??audit.shift;
       const offset=(u*duration+shift)/rate;

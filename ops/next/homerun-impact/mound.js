@@ -48,10 +48,13 @@ export function withWind(integrator,p,v,spin,legacy,dt){
   v.x+=x;v.z+=z;
   p.x+=x*dt;p.z+=z*dt;
 }
+// The rubber is 18.44 m away. The arm releases .65 m in front of it.
+export const releaseDistance=18.44-.65;
+export const pitchDuration=speed=>releaseDistance*1.041/(speed/3.6);
 export function pitchAt(spec,clock,index){
   const {kind,speed,x,y,flutter}=spec;
   const [name,,,bx,by,rpm]=arsenal[kind];
-  const duration=18.44*1.041/(speed/3.6);
+  const duration=pitchDuration(speed);
   return {kind,speed,x,y,flutter,duration,index,name,bx,by,rpm,
     start:clock+.9,rarity:'normal',inZone:Math.abs(x)<=.45&&y>=.5&&y<=1.55};
 }
@@ -69,8 +72,18 @@ export function path(p,q){
     x:p.x*u+p.bx*bend+seam*Math.sin(12*u+p.flutter),
     y:1.75+(p.y-1.75)*u+bow*(4.905*p.duration**2*(p.kind===0?.36:.6)+lift)+
       p.by*bend+seam*.72*Math.cos(9*u-p.flutter),
-    z:-18.44*(1-u),
+    z:-releaseDistance*(1-u),
   };
+}
+// During the short assisted swing, approach impact along the pitch curve.
+// A late swing cannot pull a passed ball back from behind the plate.
+export function pitchedFrame(p,seconds,delta){
+  if(delta==null||delta>.07||seconds<=p.duration+delta-.07)return path(p,seconds/p.duration);
+  const s=clamp(1+(seconds-p.duration-delta)/.07,0,1);
+  const adjust=delta*s;
+  const centre=path(p,(seconds-adjust)/p.duration);
+  const edge=path(p,(seconds-.84*adjust)/p.duration);
+  return {x:edge.x,y:edge.y,z:centre.z};
 }
 export function plan(match,n){
   const {name,seed}=match;

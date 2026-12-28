@@ -160,7 +160,7 @@ export function summarize(pitch,f,hand){
   return {kind:pitch.kind,speed:Math.round(f.speed||0),timing:f.timing??null,hand,bases,label,
     offset:Number.isFinite(f.offset)?Math.round(f.offset*1000):null,
     angle:Number.isFinite(f.angle)?Math.round(f.angle):null,miss:!!f.miss,foul:!!f.foul,spin:f.spin||null,
-    x:f.pos?.x||0,z:f.pos?.z||0,distance:Math.round(f.distance||0),deck:f.stadiumHit||null,domeHit:!!f.domeHit};
+    x:f.livePlay?.point?.x??f.pos?.x??0,z:f.livePlay?.point?.z??f.pos?.z??0,distance:Math.round(f.distance||0),deck:f.stadiumHit||null,domeHit:!!f.domeHit};
 }
 export class Series{
   constructor(cfg,duel=null){

@@ -143,7 +143,7 @@ def rush(browser,assets):
         ready(p)
         p.select_option('#hand','-1')
         p.click('#strong')
-        automate(p,aims=[.78])
+        automate(p,aims=[.94])
         p.click('#nightOpen')
         p.click('#night-rush')
         p.select_option('#nightPark','2')

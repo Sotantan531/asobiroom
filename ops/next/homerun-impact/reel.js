@@ -1,5 +1,6 @@
 import {fenceDistance} from '../../homerun-fielding.js?v=stands20261211';
-import {clamp,DELAY,pitchPosition} from '../../homerun/atbat.js?v=20261220';
+import {pitchedFrame} from './mound.js';
+import {clamp,DELAY} from '../../homerun/atbat.js?v=20261220';
 import {BALL_TYPES} from '../../homerun-records.js?v=20261118sports';
 import {$,press} from './dugout.js';
 
@@ -8,7 +9,7 @@ export function snapshot(t,pos,defender){
 }
 export class Take{
   constructor(pitch,f,swing,hand,row,mask){
-    this.mask=mask;
+    this.mask=mask;this.field=f.livePlay;
     this.run={out:!!f.out,foul:!!f.foul,verdict:f.verdict};
     this.pitch={...pitch};this.s=swing?{...swing,hand}:{x:0,y:1,hand};
     this.trackAngle=f.defense?
@@ -29,10 +30,7 @@ export class Take{
     const age=time-this.contact;
     const t=age+this.pitch.duration+(this.timing||0);
     if(age<0||this.count===0){
-      const p=pitchPosition(this.pitch,t/this.pitch.duration);
-      if(this.swing&&age<0){
-        const k=clamp(1+age/DELAY,0,1);p.z*=1-k*k;
-      }
+      const p=pitchedFrame(this.pitch,t,this.timing);
       return {age,t,...p};
     }
     const a=this.frames;
@@ -185,7 +183,10 @@ export class Review{
     const charge=clamp(1-p.t/c.pitch.duration,.1,1);
     club.updateBatter(c.s,c.swing?clamp(p.age+DELAY,0,.34):0,c.s.hand,charge);
     club.update(!c.count||p.age<.45||['broadcast','wall'].includes($('nightLens').value),false);
-    if(c.fielder!=null)club.playDefense(c.fielder,p);
+    if(c.field){
+      if(p.age>=0)club.liveDefense(c.field,p.age);
+      else club.resetDefense();
+    }else if(c.fielder!=null)club.playDefense(c.fielder,p);
     const view=windup?{...p,...club.ball.position}:p;
     direct(camera,view,c,$('nightLens').value);
     return true;

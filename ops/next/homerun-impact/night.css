@@ -282,3 +282,64 @@
 @media(max-width:375px){
   .nlPitcher select{font-size:11px;padding:4px}
 }
+
+/* A second way to play on the same ticket. */
+.ticket .diamondTabs{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:10px}
+.ticket .diamondTabs :is(#nightOpen,#diamondOpen){
+  position:static;display:grid;align-content:center;justify-content:center;text-align:center;
+  gap:2px;margin:0;width:100%;height:auto;padding:5px 3px;min-height:48px;
+  background:#132e53;border:1px solid #43669b;color:#fff;
+}
+.ticket .diamondTabs #diamondOpen{background:#00665b;border-color:#187f70}
+.diamondTabs #nightOpen :is(svg,i){display:none}
+.ticket .diamondTabs :is(#nightOpen,#diamondOpen) b{font-size:14px;font-weight:900}
+.ticket .diamondTabs :is(#nightOpen,#diamondOpen) span{grid-column:auto;font-size:10px;margin:auto;color:#ffdb73}
+.ticket .diamondTabs button:hover{filter:brightness(1.19)}
+#stage[data-night=diamond] .scorebug :is(strong small,.meter,span:has(>b)){display:none}
+#stage[data-night=diamond] .scorebug{display:flex;justify-content:space-between}
+#stage[data-night=diamond] #ballIndicator{display:block;text-align:center;font-size:11px;color:#fffbec;padding:5px 7px;background:#122942e0}
+#stage:has(.diamondBox):has(#nightPanel:not([hidden])) .tracker{visibility:hidden}
+#nightPanel:has(.diamondBox){padding:48px var(--safe-x) var(--safe-b);z-index:4}
+.diamondBox{background:#0a2039f7;color:#fff;gap:11px;border-top-color:#41d0a6;width:min(100%,385px);font-size:14px}
+.diamondBox small{line-height:1.55}
+.diamondBox button{font-size:14px;min-height:38px;cursor:pointer}
+.diamondBox .dmOnline{background:#116556;color:#fff;border:1px solid #3ebca2}
+.dmZone{display:grid;grid-template-columns:repeat(5,1fr);gap:2px;aspect-ratio:1}
+.dmZone button{min-height:0;padding:0;background:#102844;color:#b8d0e9;border:1px solid #38546e;border-radius:5px}
+.dmZone .strike{background:#254f72;color:#fff}
+.dmZone button[aria-pressed=true]{background:#ffda73;color:#16254a;border-color:#ffda73}
+.dmChoices{display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:left}
+.diamondBox .nlField{display:grid;gap:3px;font-size:12px;text-align:left;color:#bad6ea}
+.diamondBox select{width:100%;min-width:0;color:white;background:#183959;border:1px solid #487295;font-size:14px;padding:7px}
+.diamondBox #dmSpeed{height:28px}
+.diamondBox .nlPitcher{grid-template-columns:1fr 51%;gap:10px}
+.dmLines{border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:12px}
+.dmLines td{padding:7px 0;border-bottom:1px solid #335273}
+.dmLines tr:first-child,.dmLines td:nth-last-child(2){color:#ffd772}
+@media(max-width:380px),(max-height:680px){
+  .ticket .diamondTabs{margin-bottom:6px}
+  .ticket .diamondTabs :is(#nightOpen,#diamondOpen){min-height:38px;padding:2px;gap:0}
+  .ticket .diamondTabs :is(#nightOpen,#diamondOpen) b{font-size:12px}
+  .diamondBox{gap:7px;padding:11px}
+}
+@media(orientation:landscape) and (max-height:500px){
+  .ticket .diamondTabs{position:fixed;inset:auto max(var(--safe-x),3%) max(var(--safe-b),4%) auto;width:34vw;gap:4px}
+  .ticket .diamondTabs :is(#nightOpen,#diamondOpen) span{display:none}
+  #nightPanel:has(.diamondBox){padding:6px 85px 6px var(--safe-x)}
+  .diamondBox{gap:5px}
+  .diamondBox:has(#dmThrow){width:min(100%,520px);grid-template-columns:1fr 1fr}
+  .diamondBox:has(#dmThrow) .nlPitcher{grid-column:1/3;grid-row:2/4;width:62%}
+  .diamondBox:has(#dmThrow) .dmChoices{grid-column:2;grid-row:2;grid-template-columns:1fr;margin-left:30%}
+  .diamondBox:has(#dmThrow) small:last-of-type{grid-column:1/3}
+  .diamondBox:has(#dmThrow) #dmThrow{grid-column:2;grid-row:3;margin-left:30%}
+}
+
+#dmThrowTo{
+  position:absolute;z-index:3;display:flex;align-items:center;gap:5px;
+  left:50%;transform:translateX(-50%);bottom:max(12%,calc(var(--safe-b) + 56px));
+  background:#0b2039ec;padding:6px 8px;border-radius:10px;
+  color:#fff;white-space:nowrap;font-size:12px;
+}
+#dmThrowTo button{min-width:48px;padding:7px;min-height:42px;color:#fff;background:#26506e;font-size:14px}
+#dmThrowTo button[aria-pressed=true]{color:#112946;background:#ffda73}
+#stage:has(#dmThrowTo:not([hidden])) #telemetry{visibility:hidden}

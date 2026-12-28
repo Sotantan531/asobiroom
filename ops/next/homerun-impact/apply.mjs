@@ -2,7 +2,8 @@ import {readFileSync} from 'node:fs';
 import {autoscale} from './autoscale.mjs';
 import {visual} from './visual.mjs';
 import {connect} from './connect.mjs';
-const scripts=['mound.js','season.js','flood.js','grandstand.js','battery.js','diagrams.js','dugout.js','reel.js','league.js','night.css'];
+import {diamond} from './diamond.mjs';
+const scripts=['innings.js','diamond-field.js','mechanics.js','match.js','mound.js','season.js','flood.js','grandstand.js','battery.js','diagrams.js','dugout.js','reel.js','league.js','night.css'];
 export function apply(files){
   const changes={};
   const edit=(k,a,b)=>{
@@ -98,5 +99,6 @@ export function pitchPosition(pitch, p) {
   visual(edit);
   autoscale(edit);
   connect((a,b)=>edit('homerun/game.js',a,b));
+  diamond(edit,changes,files);
   Object.assign(files,changes);
 }

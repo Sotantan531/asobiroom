@@ -31,6 +31,7 @@ const rules = new Map([
   ['gunman/survival',individual(120,0,{min:1})],
   ['gunman/express',individual(5000,0,{express:true})],
   ...['classic','dome','bay'].map(ground=>['homerun-impact/yard-'+ground,individual(300,0)]),
+  ['homerun-impact/inning-duel',individual(999,2,{league:false,relay:true,random:true})],
   ['homerun-impact/plate-battle',individual(12,2,{league:false,relay:true,random:true})],
   ...['choice-ten','dobon-quiz'].flatMap(game=>[
     [game+'/duel',individual(game==='choice-ten'?5000:8400,8,{league:false,quiz:true})],

@@ -1,5 +1,7 @@
 import {arsenal,plan,pitchAt,parks,venue,ceilingAt} from './mound.js';
 import {Card,Series,summarize,windLine,config,fresh} from './season.js';
+import {Match} from './match.js';
+import {mode as inningMode} from './innings.js';
 import {Battery,swingPacket,action,battle} from './battery.js';
 import {Dugout,$,press,put,select} from './dugout.js';
 import {Review,Take} from './reel.js';
@@ -9,7 +11,7 @@ import {Airshow,dress} from './flood.js';
 export class League{
   constructor(host){
     this.api=window.AsobiNext;this.host=host;this.session=null;
-    this.card=new Card();
+    this.card=new Card();this.match=new Match(this);
     this.desk=new Dugout(this);
     this.review=new Review(host,this.api);
     this.air=new Airshow(host.T,$('nightAir'));
@@ -25,13 +27,22 @@ export class League{
     };
     $('menu').addEventListener('pointerdown',()=>{this.intro=false;host.schedule()});
   }
+  get diamond(){return this.session?.name==='diamond'}
+  get fieldOptions(){
+    if(!this.diamond)return this.session?.inning?{runners:this.session.inning.runners,outs:2}:{};
+    const {target,shift}=this.session.offer;
+    return {...this.session.inning,target,shift};
+  }
   get active(){return !!this.session}
   get battle(){return this.session?.duel}
   get home(){return parks[this.session?.park]}
   get wind(){return this.session?.wind}
   get scale(){return this.session?.rate||1}
   get watch(){return !!this.echo||!!this.battle&&!this.battle.attack}
-  get finished(){return this.session?.done}
+  get finished(){
+    const r=this.session;
+    return r?.done&&(!this.diamond||!r.duel||r.rows.length===r.duel.count);
+  }
   pulse(n){
     if(this.card.v.taps&&!document.hidden)navigator.vibrate?.(n);
   }
@@ -49,7 +60,7 @@ export class League{
   begin(cfg,duel=null){
     this.desk.dismissPoster();
     if(this.desk.dialog.open)this.desk.dialog.close();
-    this.session=new Series(cfg,duel);
+    this.session=cfg.name==='diamond'?cfg:new Series(cfg,duel);
 
     this.echo=null;this.ended=false;this.gate=null;
     this.intro=false;
@@ -71,8 +82,8 @@ export class League{
     this.board();
   }
   reset(){
-    this.desk.dismissPoster();
-    this.session=null;this.echo=null;this.gate=null;this.remote=null;
+    this.match.hide();this.desk.dismissPoster();
+    this.session=null;this.echo=null;this.echoAt=null;this.gate=null;this.remote=null;
     clearTimeout(this.rejoin);
     delete $('stage').dataset.night;
     $('nightPanel').hidden=$('nightReport').hidden=true;
@@ -80,15 +91,21 @@ export class League{
     $('score').nextElementSibling.textContent=' PT';
     $('ballIndicator').setAttribute('aria-label','10球の投球結果');
   }
-  online(){
+  online(match=false){
     this.host.unlock();
-    this.api.room({mode:battle,maxPlayers:2,random:true,label:'投手 vs 打者',unit:'塁打',
+    this.api.room({mode:match?inningMode:battle,maxPlayers:2,random:true,label:match?'野球 1回勝負':'投手 vs 打者',unit:match?'点':'塁打',
       mount:()=>$('nightBeacon'),
       onStart:seat=>{
         clearTimeout(this.rejoin);
         this.waiting=false;
         this.host.readyRoom();
         $('pause').disabled=true;
+        if(match){
+          const launch=this.match.remote(seat);
+          if(seat.resumed)this.rejoin=setTimeout(launch,380);
+          else launch();
+          return;
+        }
         const duel=this.remote=new Battery(this.api,seat,()=>this.sync());
         const start=()=>{
           const state=fresh('battle',2,this.card.v);
@@ -105,7 +122,7 @@ export class League{
           if(this.host.state()==='studio')this.host.back();
           $('menu').hidden=true;
           const stage=this.gatePanel(msg.status==='wait'?'ルームで準備中':'対戦終了');
-          press(stage,'通信ルームに戻る',()=>this.online(),'nightJoin','primary');
+          press(stage,'通信ルームに戻る',()=>this.online(match),'nightJoin','primary');
         }
       },
       onLeave:()=>{
@@ -123,7 +140,7 @@ export class League{
     shell.hidden=false;shell.replaceChildren();
     const box=put(shell,'div',null,'nlSignal');
     put(box,'b',msg);
-    if(this.battle){
+    if(this.battle&&!this.diamond){
       const r=this.session;
       put(box,'small','1P '+r.total(0)+' − '+r.total(1)+' 2P','nlScore');
     }
@@ -170,6 +187,7 @@ export class League{
     if(d.conflict){
       this.gatePanel('端末間の判定が一致しません。記録せず退出してください。');return;
     }
+    if(this.diamond)return this.match.sync(d,r);
     // After a reload the relay supplies complete, independently judged
     // plate appearances first. Never re-send an old result as a new hit.
     while(r.rows.length<d.count){
@@ -212,10 +230,11 @@ export class League{
   between(){
     this.echo=null;
     if(this.battle)this.sync();
+    else if(this.diamond)this.match.next();
   }
-  get pending(){return !!this.battle&&!$('nightPanel').hidden}
+  get pending(){return (!!this.battle||this.diamond)&&!$('nightPanel').hidden}
   throwAt(clock,n){
-    const cast=pitchAt(plan(this.session,n),clock,n);
+    const cast=pitchAt(this.diamond?this.session.pitch(n):plan(this.session,n),clock,n);
     this.lastPitch=cast;
     this.echoAt=action(this.echo,this.session,cast);
     return cast;
@@ -250,13 +269,15 @@ export class League{
     }
     const mask=r.inning?.runners;
     if(this.battle&&!this.echo&&row.timing===null)this.battle.swing(swingPacket(pitch.index,pitch,null,null));
-    r.take(row,pitch);
+    r.take(row,pitch,f.livePlay);
+    if(this.diamond){this.board(row);return row}
     row.reel=new Take(pitch,f,swing,row.hand,row,mask);
     this.board(row);
     return row;
   }
   hud(){
     const r=this.session,write=this.host.write;
+    if(this.diamond)return this.match.hud(r,write);
     const n=r.rows.length,u=r.inning;
     write('score',r.score);
     write('left',Math.max(0,r.limit-n));
@@ -285,7 +306,7 @@ export class League{
     const detail=row?.bases?row.distance+' m  /  '+row.speed+' km/h':null;
     this.host.board({
       hr:row?.bases===4,
-      club:venue(r.park)+'    /    NIGHT LEAGUE',
+      club:this.diamond?r.detail[0]:venue(r.park)+'    /    NIGHT LEAGUE',
       headline:row?.bases===4?'HOME RUN!':row?.label||r.detail[0],
       stat:detail||(r.rows.length+' / '+r.limit+'   ·   '+r.score+' '+r.unit),
     });
@@ -310,6 +331,7 @@ export class League{
     const r=this.session;
     if(this.ended||!r.done)return;
     this.ended=true;
+    if(this.diamond)return this.match.finish(r);
     this.card.save(r);
     if(r.name!=='lab'){
       const item=r.data;
