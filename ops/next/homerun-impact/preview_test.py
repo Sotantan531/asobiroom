@@ -3,7 +3,7 @@ from pathlib import Path
 import json
 import sys
 from check import engine,ready,screen,package,client,automate
-from match_test import contact_game,network,layouts,cpu,dive
+from match_test import contact_game,network,layouts,cpu,dive,runthrough
 from room_test import room
 from extra import legacy
 
@@ -69,14 +69,40 @@ def graphics(browser,data):
         screen(p,'pitcher')
         print('WebGL selected',p.is_hidden('#projection'),'errors',errors)
         assert not errors
-        button=p.locator('#dmThrow').bounding_box()
-        p.mouse.move(button['x']+button['width']/2,button['y']+button['height']/2)
+        p.click('#dmKind2')
+        zone=p.locator('.dmPlate').bounding_box()
+        x=zone['x']+zone['width']*.5;y=zone['y']+zone['height']*.5
+        p.mouse.move(x,y)
         p.mouse.down()
-        p.wait_for_timeout(710)
+        p.mouse.move(x+42,y-35,steps=6)
+        assert not p.locator('[data-aiming]').count()
         p.mouse.up()
+        p.wait_for_selector('[data-aiming]')
+        screen(p,'meter')
+        p.mouse.click(x,y)
         p.wait_for_selector('#stage[data-phase="windup"]')
         p.wait_for_selector('#dmThrow',timeout=65000)
-        print('hold/release pitch completed')
+        print('drag, release, click pitch completed')
+
+def pitch_timeout(browser,data):
+    with client(browser,data,(320,568),flat=True) as p:
+        ready(p)
+        p.tap('#diamondOpen');p.select_option('#dmSide','1');p.tap('#dmStart')
+        p.wait_for_selector('#dmThrow')
+        p.tap('#dmKind6')
+        p.tap('#dmAim')
+        p.wait_for_selector('[data-aiming]')
+        p.set_viewport_size(dict(width=568,height=320))
+        p.wait_for_selector('[data-aiming]',state='detached')
+        p.wait_for_timeout(1200)
+        assert p.is_visible('#dmThrow')
+        p.tap('#dmAim')
+        p.wait_for_selector('#stage[data-phase="windup"] #dmLocation')
+        assert '遅い 320ms' in p.text_content('#hint'),p.text_content('#hint')
+        assert p.evaluate("""()=>{const [a,b]=document.querySelectorAll('#dmLocation circle');
+          return +a.getAttribute('cy')<+b.getAttribute('cy')}""")
+        screen(p,'late')
+        print('Rotation cancels meter, timeout releases low OK')
 
 def accuracy(browser,data):
     with client(browser,data,(1366,768),flat=True) as p:
@@ -96,15 +122,24 @@ def accuracy(browser,data):
         p.wait_for_selector('#dmThrow')
         p.tap('#dmKind3')
         p.tap('.dmPlate',position={'x':14,'y':18})
-        assert '高め' in p.inner_text('.dmCourse')
-        p.tap('#dmThrow')
-        assert p.inner_text('#dmThrow')=='リリース'
+        assert p.inner_text('#dmThrow')=='投げる'
         p.keyboard.press('Escape')
-        assert p.inner_text('#dmThrow')=='投球開始'
-        p.tap('#dmThrow')
-        p.wait_for_timeout(180)
+        assert p.inner_text('#dmThrow')=='狙い決定'
+        assert '高め' in p.inner_text('.dmCourse')
+        area=p.locator('.dmPlate').bounding_box()
+        touch=p.context.new_cdp_session(p)
+        for kind,fraction in [('touchStart',.53),('touchMove',.35),('touchMove',.25),('touchEnd',0)]:
+            touch.send('Input.dispatchTouchEvent',{'type':kind,'touchPoints':[] if not fraction else [{
+              'x':area['x']+area['width']*fraction,'y':area['y']+area['height']*fraction}]})
+            if fraction:assert not p.locator('[data-aiming]').count()
+        assert '白い輪' in p.inner_text('.dmCourse')
+        assert p.locator('[data-aiming]').count()==1
         screen(p,'release')
-        p.tap('#dmThrow')
+        p.tap('#dmAim')
+        p.wait_for_selector('#stage[data-phase="windup"] #dmLocation')
+        assert '早い' in p.text_content('#hint') and 'cm' in p.text_content('#hint'),p.text_content('#hint')
+        assert p.evaluate("""()=>{const [a,b]=document.querySelectorAll('#dmLocation circle');
+          return +a.getAttribute('cy')>+b.getAttribute('cy')&&+a.getAttribute('cx')!==+b.getAttribute('cx')}""")
         p.wait_for_selector('#stage[data-phase="windup"]')
         screen(p,'stride')
         p.wait_for_selector('#dmThrow',timeout=60000)
@@ -140,9 +175,11 @@ if __name__=='__main__':
             elif test=='legacy':legacy(browser,data)
             elif test=='contest':contest(browser,data)
             elif test=='graphics':graphics(browser,data)
+            elif test=='pitch_timeout':pitch_timeout(browser,data)
             elif test=='accuracy':accuracy(browser,data)
             elif test=='layouts':layouts(browser,data)
             elif test=='cpu':cpu(browser,data)
+            elif test=='runthrough':runthrough(browser,data)
             elif test=='dive':dive(browser,data)
             elif test=='contact':
                 contact_game(browser,data)

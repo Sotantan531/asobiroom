@@ -1,7 +1,7 @@
 // Metres and seconds. A single fixed-step trace is used for the score,
 // runner races, throw decisions, animation and both clients of a match.
 import {POSITIONS,integrateBall,fenceCrossing,reboundAtFence} from '../../homerun-fielding.js?v=stands20261211';
-import {bags,touch,runnersFor,sendRunners} from './running.js';
+import {bags,touch,runnersFor,sendRunners,exitTime} from './running.js';
 export {bags,runnerAt} from './running.js';
 const HZ=120;
 export const names=['三塁手','一塁手','遊撃手','二塁手','左翼手','中堅手','右翼手','投手','捕手'];
@@ -92,15 +92,24 @@ function defense({point,start,index,t,dive,wall}){
   function route(bag,last){
     const from=last?.to??index,a=last?.b??point,b={...bags[bag],y:1.02};
     const to=closest(covers[bag],b,from);
-    if(last)return [leg(from,to,a,b,last.at+.39,bag)];
+    if(last){
+      // Middle infielders can start a pivot before receiving the feed.
+      const pivot=last.bag===2?.31:.40;
+      return [leg(from,to,a,b,last.at+pivot,bag)];
+    }
     const range=dist(a,b),chase=dist(start[from],a);
-    let exchange=dive?1.06:a.y<.65?.59:.42;
+    const u=start[from];
+    const turn=((a.x-u.x)*(a.x-b.x)+(a.z-u.z)*(a.z-b.z))/Math.max(1,chase*range);
+    const turnCost=clamp(chase/6)*clamp(.5+.5*turn);
+    // Glove to hand, plant the throwing foot, then turn into the throw.
+    // A short underhand feed needs less of a wind-up than a long throw.
+    const pickup=clamp((.86-a.y)/.8);
+    let exchange=.315+.105*pickup+.16*clamp(range/30)+.12*turnCost;
+    if(dive)exchange=.94+.12*clamp(range/20)+.10*turnCost;
     if(outfielder(from)){
       // A retreating fielder needs to brake, turn and plant before
       // throwing. A charge toward the infield already has momentum.
-      const u=start[from];
-      const turn=((a.x-u.x)*(a.x-b.x)+(a.z-u.z)*(a.z-b.z))/Math.max(1,chase*range);
-      exchange+=clamp(chase/13)*(.41+.39*turn)+(wall?.36:0);
+      exchange=(dive?1.06:.42+.17*pickup)+clamp(chase/13)*(.41+.39*turn)+(wall?.36:0);
     }
     const ready=t+exchange;
     if(range>74&&outfielder(from)){
@@ -132,7 +141,7 @@ export function resolve(trace,{runners=0,outs=0,target=0}={}){
       s.deadline=touch(runner,bag);
       s.tag=tag;
       s.out=s.at+tag<s.deadline;
-      if(s.out){runner.out=s.at+tag;killed++}
+      if(s.out){runner.out=s.at+tag;runner.forcedOut=!tag;killed++}
     }
     throws.push(...steps);
   }
@@ -141,7 +150,7 @@ export function resolve(trace,{runners=0,outs=0,target=0}={}){
     label=dive?'ダイビングキャッチ':far<44?'内野フライ':'外野フライ';
     const third=runs.find(r=>r.n===3);
     if(third&&outs<2&&far>82){
-      third.start=t;third.duration=3.62;third.end=4;
+      third.start=t;third.tagUp=true;third.duration=3.62;third.end=4;
       send(4,third,.16);
       label=third.out?'タッチアップ阻止':'犠牲フライ';
     }
@@ -174,7 +183,10 @@ export function resolve(trace,{runners=0,outs=0,target=0}={}){
   const last=throws.at(-1);
   const stop=last?last.at+(last.tag||0):t;
   const finish=outs+killed>=3?stop:Math.max(stop,...runs.map(r=>r.out||touch(r)));
-  return {...trace,runs,throws,finish,outs:killed,split,verdict:{label,bases,out:!!runs[0].out}};
+  // Keep adjudication independent of how long the shot stays on screen.
+  runs[0].through=!catchFly&&runs[0].end===1;
+  const showUntil=Math.max(finish+.99,...runs.map(exitTime));
+  return {...trace,runs,throws,finish,showUntil,outs:killed,split,verdict:{label,bases,out:!!runs[0].out}};
 }
 export function fieldPlay(f,options={}){
   if(f.foul||f.defense.homeRun)return null;
@@ -209,10 +221,21 @@ export function moveFielders(play,t,players,pose){
     const travelled=Math.min(goal,reach(i,t)),q=travelled/Math.max(.001,d);
     const moving=throwing?.carry&&t>=throwing.release;
     const run=moving?t<throwing.at:travelled<goal&&t>stats[i][0];
-    const wind=throwing&&!throwing.carry?clamp(1-Math.abs(throwing.release-t-.09)/.26):0;
-    const yaw=throwing&&t>throwing.release-.31?Math.atan2(throwing.b.x-b.x,throwing.b.z-b.z):
-      cover&&t>=cover.at-.2?Math.atan2(cover.a.x-b.x,cover.a.z-b.z):Math.atan2(b.x-a.x,b.z-a.z);
-    const lean=dive*1.49+(1-dive)*(scoop+(run?.15:0));
+    const arm=throwing&&!throwing.carry;
+    const follow=arm?clamp(1-Math.abs(t-throwing.release-.12)/.17):0;
+    const wind=arm?clamp(1-Math.abs(throwing.release-t-.09)/.20):0;
+    let yaw=Math.atan2(b.x-a.x,b.z-a.z);
+    function face(goal,f){
+      const da=Math.atan2(goal.x-b.x,goal.z-b.z)-yaw;
+      yaw+=Math.atan2(Math.sin(da),Math.cos(da))*f*f*(3-2*f);
+    }
+    if(cover)face(cover.a,clamp((t-cover.at+.36)/.32));
+    if(throwing){
+      const begin=Math.max(cover?.at??play.t,throwing.release-.44);
+      face(throwing.b,throwing.carry?clamp((t-throwing.release+.19)/.19):
+        clamp((t-begin)/Math.max(.08,throwing.release-begin-.04)));
+    }
+    const lean=dive*1.49+(1-dive)*(scoop+(run?.15:0)+follow*.28);
     g.rotation.set(lean,yaw,0,'YXZ');
     g.position.set(mix(a.x,b.x,q),.16*dive+jump+(run?.065*Math.abs(Math.sin(t*14)):0)-scoop*(1-dive)*.52,mix(a.z,b.z,q));
     if(moving){
@@ -220,7 +243,14 @@ export function moveFielders(play,t,players,pose){
       g.position.x=mix(b.x,throwing.b.x,progress);
       g.position.z=mix(b.z,throwing.b.z,progress);
     }
+    // Cover the inside edge rather than occupying the runner's lane.
+    const first=throwing?.carry?throwing:cover;
+    if(first?.bag===1){
+      const plant=clamp((t-first.at+.52)/.52);
+      g.position.x-=.34*plant;g.position.z-=.34*plant;
+    }
     g.userData.wind=wind;
+    g.userData.follow=follow;
     g.userData.extension=dive;
     g.userData.scoop=scoop*(1-dive);
     pose(g,t*(i<4?16:14),run?(1-dive)*.96:0,main&&Math.abs(dt)<.27&&b.y>1.45||!!cover&&Math.abs(t-cover.at)<.21);

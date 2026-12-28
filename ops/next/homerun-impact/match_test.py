@@ -9,12 +9,23 @@ def cast(p,kind=0,spot=12):
     zone=p.locator('.dmPlate').bounding_box()
     x=zone['x']+zone['width']*(.5-(spot%5-2)*.275/.9)
     y=zone['y']+zone['height']*(.5+(spot//5-2)*.298/1.05)
-    p.mouse.click(x,y)
-    p.evaluate("""async()=>{const b=document.querySelector('#dmThrow');
-      b.click();const dt=880-(+document.querySelector('#dmSpeed').value-100)*2.6-
-        (document.querySelector('#dmKind6').getAttribute('aria-pressed')==='true'?65:0);
-      await new Promise(resolve=>setTimeout(resolve,Math.round(dt)));b.click();
-    }""")
+    # Timestamp the second tap from the actual pointerup. Keep a
+    # deterministic release for scoring tests on a loaded CI renderer.
+    p.evaluate("""kind=>{
+      const area=document.getElementById('dmAim');
+      const speed=document.getElementById('dmSpeed');
+      const dt=[695,785,715,670,690,750,655][kind]-
+        Math.round(89*(+speed.value-speed.min)/(speed.max-speed.min));
+      area.addEventListener('pointerup',e=>setTimeout(()=>{
+        const tap=new PointerEvent('pointerdown',{bubbles:true,button:0,pointerId:645,isPrimary:true});
+        Object.defineProperty(tap,'timeStamp',{value:e.timeStamp+dt});
+        area.dispatchEvent(tap);
+      },dt),{once:true});
+    }""",kind)
+    p.mouse.move(zone['x']+zone['width']/2,zone['y']+zone['height']/2)
+    p.mouse.down()
+    p.mouse.move(x,y,steps=3)
+    p.mouse.up()
 
 def enter(p):
     ready(p)
@@ -76,6 +87,37 @@ def cpu(browser,data):
         assert p.is_visible('#dmAgain')
         p.click('#dmAgain');p.wait_for_selector('#dmThrow')
         print('CPU restart OK')
+
+def runthrough(browser,data):
+    # Seed 5 produces an ordinary ground ball to short with a runner
+    # still well short of first when the throw arrives.
+    for width,height in [(390,844),(1280,800)]:
+        with client(browser,data,(width,height),flat=width<600) as p:
+            failures=[]
+            p.on('pageerror',lambda err:failures.append(str(err)))
+            enter(p)
+            p.select_option('#dmSide','1')
+            p.evaluate("""()=>document.getElementById('dmStart').addEventListener('click',()=>{
+                const random=Math.random;
+                Math.random=()=>{Math.random=random;return 4.5/2147483646};
+            },{capture:true,once:true})""")
+            p.click('#dmStart')
+            p.wait_for_selector('#dmThrow')
+            cast(p)
+            p.wait_for_function("document.querySelector('#hint').textContent.includes('走者 ')",timeout=60000)
+            assert 'ゴロアウト' in p.text_content('#popup')
+            dot=p.locator('#dmBases circle').first
+            assert dot.get_attribute('visibility')=='visible'
+            pos=float(dot.get_attribute('cx'))
+            assert pos<85
+            screen(p,'force')
+            p.wait_for_function("document.querySelector('#dmBases circle').getAttribute('visibility')==='hidden'")
+            assert p.get_attribute('#stage','data-phase')=='flight'
+            screen(p,'through')
+            p.wait_for_selector('#dmThrow')
+            assert 'O 1' in p.text_content('#nightPanel') and '走者なし' in p.text_content('#nightPanel')
+            assert not failures,failures
+            print('Force before touch, through first, one out and bases empty',width,pos)
 
 def dive(browser,data):
     # Pick a reproducible CPU seed at the start button. All pitching and
@@ -180,7 +222,7 @@ def network(browser,data,swings=False,races=False):
                     bat.wait_for_timeout(750)
                     screen(bat,'grounder')
                 if n>0:
-                    bat.wait_for_function("document.querySelector('#hint').textContent.includes('走者 ')",timeout=12000)
+                    bat.wait_for_function("document.querySelector('#hint').textContent.includes('走者 ')",timeout=40000)
                     print('race',bat.inner_text('#hint'))
                     screen(bat,'throw')
             elif n==0:

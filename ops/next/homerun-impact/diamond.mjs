@@ -43,7 +43,7 @@ const clamp =`);
     club.updateBatter(spot,elapsed,spot.hand??hand(),menu,until,idle);
 `);
   club('defense(scene, POSITIONS);','defense(scene, POSITIONS.concat([[0,-18.2],[0,1.35]]));');
-  club('      g.position.set(POSITIONS[i][0], 0, POSITIONS[i][1]);',`      g.userData.wind=g.userData.extension=g.userData.scoop=0;
+  club('      g.position.set(POSITIONS[i][0], 0, POSITIONS[i][1]);',`      g.userData.wind=g.userData.follow=g.userData.extension=g.userData.scoop=0;
       if(i>=7)g.position.set(0,-42,0);
       else g.position.set(POSITIONS[i][0], 0, POSITIONS[i][1]);`);
   club('    stationary=true;','    stationary=true;pitcher.visible=pitcherRig.group.visible=true;');
@@ -87,6 +87,10 @@ import {League}`);
     const t=contest?Math.min(f.age,end):f.age;
     if(league.diamond)league.match.track(play,t);
     f.pos.copy(ballAt(play,t));ball.position.copy(f.pos);
+    if(league.diamond&&!play.automatic){
+      // Once caught, the ball is inside a glove until the next release.
+      ball.visible=t<play.t||play.throws.some(s=>!s.carry&&t>=s.release&&t<s.at);
+    }
     if(!league.diamond&&t-f.replayPath.at(-1).t>=1/30&&f.replayPath.length<650)
       f.replayPath.push(snapshot(t,f.pos,fielders[f.defense.index]));
     if(play.wall&&t>=play.wall&&!f.wall){f.wall=true;sound('wall')}
@@ -114,10 +118,13 @@ import {League}`);
         write('hint',names[play.index]+(play.dive?' 飛び込み':'')+'　送球 '+(race.at+(race.tag||0)).toFixed(2)+'秒 / 走者 '+race.deadline.toFixed(2)+'秒');
       }
     }
-    if(f.age>end+(contest?.44:.99))returnToBox();
+    if(f.age>(contest?end+.44:play.showUntil??end+.99))returnToBox();
     return;
   }
   if (f.out)`);
+  game('      const p = track ? screen(ball.position.x, ball.position.y, ball.position.z) : null;',
+    '      const p = track && ball.visible ? screen(ball.position.x, ball.position.y, ball.position.z) : null;');
+  game("      const active = Boolean(flight && !flight.landed)", "      const active = Boolean(flight && !flight.landed && ball.visible)");
   game('    lens.chase(flight, dt, shake);',`    if(flight.livePlay)club.liveDefense(flight.livePlay,league.active?flight.age:Math.min(flight.age,flight.livePlay.t));
     lens.chase(flight, dt, shake);
     // Pick up wide drives before they leave the narrower portrait frustum.
@@ -133,6 +140,7 @@ import {League}`);
       camera.position.z+=q*(p.z+12-5.5*Math.abs(inside)-camera.position.z);
       camera.lookAt(p.x,p.y+focus,p.z);camera.fov+=q*((camera.aspect<1?55:43)-camera.fov);
       camera.updateProjectionMatrix();
+      if(league.diamond)league.match.firstBase(camera,flight);
     }`);
   game('    const distance = flight.distance ?? Math.hypot(flight.pos.x, flight.pos.z);',`    const distance = flight.distance ?? (flight.livePlay&&flight.age>=(flight.livePlay.ground?.t??flight.livePlay.t)?flight.livePlay.distance:null) ?? Math.hypot(flight.pos.x, flight.pos.z);`);
   game('    league.runners.update(clip.mask!=null,clip.mask,{age:stamp,...clip.run},true);',`    if(clip.field&&stamp>=0)league.runners.field(clip.field,stamp);
@@ -165,7 +173,14 @@ import {League}`);
       <p>一塁に走者がいたら二塁送球で併殺を狙えます。満塁なら本塁送球で失点を防ぐ選択も。前進守備は送球が近くなる分、強い打球が抜けやすくなります。CPU戦では捕球前にボタンまたは数字キーで送球先を変更できます。指定した塁に走者が向かわない場合、送球先は自動で決まります。</p>
       <p class="dmNetworkHelp">オンラインは2人で1回勝負。投手が配球と送球先を決めてから、打者がバットを振るか見送ります。両画面で結果が確定すると次の投球に進みます。</p>
       <h2>狙って、離して、飛ばす。</h2>`);
-  edit('homerun-impact.html','<div id="nightPanel" hidden>',`<div id="dmBases" hidden aria-hidden="true">
+  edit('homerun-impact.html','<div id="nightPanel" hidden>',`<div id="dmLocation" hidden aria-hidden="true">
+        <svg>
+          <line stroke="#fff" stroke-dasharray="3 3" stroke-width="2"/>
+          <circle r="12" stroke="#fff" stroke-width="2" fill="#0b294355"/>
+          <circle r="5" fill="#ffce49" stroke="#39230a" stroke-width="1.5"/>
+        </svg>
+      </div>
+      <div id="dmBases" hidden aria-hidden="true">
         <svg viewBox="0 0 100 100">
           <path d="M50 13L87 50L50 87L13 50Z" fill="#205048" stroke="#e1e9ef" stroke-width="2"/>
           <path fill="#fff" d="M44 13l6 -6 6 6-6 6zM81 50l6 -6 6 6-6 6zM7 50l6 -6 6 6-6 6zM44 82h12v6l-6 5-6-5z"/>
@@ -184,7 +199,7 @@ import {League}`);
   edit('homerun-impact.html','<div class="bar"><strong>打席を選ぶ','<div class="bar"><strong>打席の設定');
   edit('homerun-impact.html','<button id="train" hidden>',`<button id="dmStyle" hidden type="button" aria-keyshortcuts="KeyX"></button>
         <button id="train" hidden>`);
-  edit('homerun-impact.html','守備は球種、球速と打者から見たコースを選択。外枠はボール球です。','守備は投手側から狙います。球種と球速を選び、タッチまたは矢印でコースを決めます。投球開始を長押しし、輪が重なる瞬間に離します。2回タップやスペース2回でも投げられます。早いと高め、遅いと低めに外れ、球速も落ちます。');
+  edit('homerun-impact.html','守備は球種、球速と打者から見たコースを選択。外枠はボール球です。','球種と球速を選び、投手側からドラッグで狙います。指を離すと水色の輪が縮みます。白い輪に重なった瞬間にもう一度タップかクリック。押さずにいると遅れて自動で投げます。早いと高め、遅いと低めに外れ、差が大きいほど横にもそれて球速が落ちます。投球時は白い輪が狙い、黄色の点が実際のコースです。キーボードは1〜7で球種、矢印でコース、スペースで開始とリリース。');
   edit('homerun-impact.html','フィールドのどこでもドラッグすると、指の移動量に合わせて紫のバット型カーソルと白い二重丸が動きます。バットの大きさは能力ランクで変わらず、白い円と内側の真芯だけがミートランクで変わります。','スマホでは画面の下側でもドラッグしてミートカーソルを動かせます。PCではゾーンにマウスを合わせてクリック。内側の円がバットの芯です。打席の切替ボタンかXキーでミートと強振を切り替えられます。');
   game('function pause() {',`function pause() {
   league.match.pad?.cancel();`);

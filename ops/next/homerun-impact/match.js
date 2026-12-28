@@ -18,6 +18,27 @@ export class Match{
     const box=$('dmThrowTo');
     box.hidden=true;box.replaceChildren();
   }
+  // Finish a ground ball from across the line. Keep the bag and the
+  // approaching batter in frame after the ball stops in the glove.
+  firstBase(camera,flight){
+    const play=flight.livePlay,last=play.throws.at(-1);
+    if(!play.runs[0].through||last?.bag!==1)return;
+    const t=flight.age,begin=Math.max(play.t,last.release-.09);
+    if(t<=begin)return;
+    const raw=Math.min(1,(t-begin)/Math.max(.49,last.at-begin));
+    const blend=raw*raw*(3-2*raw),b=bags[1],runner=runnerAt(play.runs[0],t);
+    const gap=Math.max(-8.4,Math.min(4,runner.x-b.x)),portrait=camera.aspect<1;
+    const x=b.x+gap*.49,z=b.z-gap*.49;
+    const offset=Math.min(11.55,(portrait?8.15:6.6)+(portrait?.46:.3)*Math.abs(gap));
+    const eye=camera.position,p=flight.pos;
+    eye.x+=blend*(x+offset-eye.x);
+    eye.y+=blend*(4.4+.22*Math.abs(gap)-eye.y);
+    eye.z+=blend*(z+offset-eye.z);
+    camera.lookAt(p.x+(x-p.x)*blend,(1-blend)*(p.y+.4)+blend*1.12,p.z+(z-p.z)*blend);
+    const wide=portrait?53+Math.abs(gap)*2.6:39;
+    camera.fov+=blend*(wide-camera.fov);
+    camera.updateProjectionMatrix();
+  }
   splitText(play){
     const {defense,batter}=play.split;
     return '二塁予測　打者 '+batter.toFixed(2)+'秒 / 守備 '+defense.toFixed(2)+'秒';
@@ -26,11 +47,11 @@ export class Match{
   // follows the ball deep into the outfield. First base is on the right.
   track(play,t){
     if(!this.map)return;
-    if(this.drawn===play&&(this.drawTime>=play.finish||t-this.drawTime<1/30&&t<play.finish))return;
+    if(this.drawn===play&&(this.drawTime>=play.showUntil||t-this.drawTime<1/30&&t<play.showUntil))return;
     this.drawn=play;this.drawTime=t;
     for(const r of play.runs){
       const dot=this.dots[r.n],pos=runnerAt(r,t);
-      if(!pos||t>=r.out){
+      if(!pos||t>=r.out&&(!r.forcedOut||t>=r.start+r.duration)){
         dot.setAttribute('visibility','hidden');
         continue;
       }
@@ -91,7 +112,7 @@ export class Match{
     const body=put(box,'div',null,'dmChoices');
     select(body,'イニング',['1回','3回','9回'],[1,3,9].indexOf(this.length),'dmLength',v=>this.length=[1,3,9][v]);
     select(body,'あなたのチーム',['先攻','後攻'],this.side,'dmSide',v=>this.side=v);
-    put(box,'small','先攻は打撃、後攻は投球から。打つときは狙って離し、投げるときは輪を合わせます。3アウトで交代。');
+    put(box,'small','先攻は打撃、後攻は投球から。投球はドラッグで狙い、離したら輪が重なる瞬間にタップ。3アウトで交代。');
     press(box,'CPUと試合開始',()=>this.cpu(),'dmStart','primary');
     if(l.api?.room)press(box,'オンライン対戦　1回勝負',()=>l.online(true),'dmOnline','dmOnline');
     press(box,'戻る',()=>l.host.title(),'dmBack');
@@ -106,7 +127,7 @@ export class Match{
   }
   start(r){
     const l=this.owner;
-    this.call=null;this.release='';
+    this.call=null;this.release='';this.showPitch=false;
     l.begin(r,r.duel);
     if(!r.duel)this.next();
   }
@@ -123,11 +144,13 @@ export class Match{
   }
   choose(){
     const l=this.owner,r=l.session,u=r.inning;
+    this.showPitch=false;
     const box=this.panel(info(r));
     put(box,'small','守備　'+count(u)+'　'+(traffic(u)||'走者なし')+(traffic(u)?'塁':''));
-    this.pad=mountPitch(this,box,r,({packet,grade})=>{
+    this.pad=mountPitch(this,box,r,({packet,grade,cm})=>{
       this.call={x:packet.px/1000,y:packet.py/1000};
-      this.release=grade+'　'+packet.speed+' km/h';
+      this.release=grade+'　'+(cm?cm+'cmずれ　':'')+packet.speed+' km/h';
+      this.showPitch=true;
       this.stop();
       if(r.duel){
         if(!r.duel.serve(packet))this.panel('投球を送信できませんでした。部屋に入り直してください');
@@ -140,9 +163,25 @@ export class Match{
   viewpoint(camera,w,h,state){
     // The selection reticle is projected on the actual home plate plane.
     // Reframe a little wider for the stride and throw.
-    const l=this.owner;
-    if(!l.diamond||!['waiting','windup','pitch'].includes(state)||(!this.pad&&!l.watch))return false;
+    const l=this.owner,location=$('dmLocation');
+    const active=l.diamond&&['waiting','windup','pitch'].includes(state)&&(this.pad||l.watch);
+    const show=!!(active&&l.watch&&this.showPitch&&state!=='waiting');
+    if(location.hidden===show)location.hidden=!show;
+    if(!active)return false;
     const frame=this.pad?.frame()??{x:w*.55,y:h*.46,scale:Math.min(h/4.1,w/3.45)};
+    if(show){
+      const {x,y,scale}=frame;
+      const ax=x-this.picks.x*scale,ay=y+(1.025-this.picks.y)*scale;
+      const bx=x-this.call.x*scale,by=y+(1.025-this.call.y)*scale;
+      const key=[ax,ay,bx,by].join(',');
+      if(this.marker!==key){
+        this.marker=key;
+        const [line,origin,actual]=location.firstElementChild.children;
+        const attrs=(el,obj)=>{for(const [k,v] of Object.entries(obj))el.setAttribute(k,v)};
+        attrs(line,{x1:ax,y1:ay,x2:bx,y2:by});
+        attrs(origin,{cx:ax,cy:ay});attrs(actual,{cx:bx,cy:by});
+      }
+    }
     const d=32;
     camera.position.set(-.78,2.5,-d);
     camera.lookAt(0,1.025,0);

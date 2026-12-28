@@ -5,7 +5,8 @@ export async function verifyGame(field,bat){
   const {fieldPlay,resolve,ballAt,runnerAt,moveFielders}=await import('dev:/next/homerun-impact/diamond-field.js');
   const {Innings,Rival,legal}=await import('dev:/next/homerun-impact/innings.js');
   const {pitchAt,arsenal}=await import('dev:/next/homerun-impact/mound.js');
-  const {delivery,duration}=await import('dev:/next/homerun-impact/pitch-control.js');
+  const {delivery,duration,perfect,lateLimit}=await import('dev:/next/homerun-impact/pitch-control.js');
+  let samples=0;
   const client=new Innings(478,1,1);
   for(const [kind,[,lo,hi]] of arsenal.entries()){
     for(const speed of [lo,hi]){
@@ -17,6 +18,20 @@ export async function verifyGame(field,bat){
       assert.equal(ideal.speed,speed);
       assert.ok(cast(-226).py>ideal.py&&cast(226).py<ideal.py);
       if(speed>lo)assert.ok(cast(226).speed<speed);
+      assert.ok(perfect(aim)>=16&&perfect(aim)<=21);
+      assert.deepEqual(cast(perfect(aim)),ideal);
+      assert.deepEqual(cast(-perfect(aim)),ideal);
+      for(const x of [-.62,0,.62])for(const y of [.365,1.025,1.685])for(const direction of [-1,1]){
+        let previous=0;
+        const bound=direction<0?release:lateLimit;
+        for(let ms=perfect(aim)+1;ms<=bound;ms+=8){
+          const shot=delivery({...aim,x,y},release+ms*direction,478,7);
+          const distance=Math.hypot(shot.packet.px-x*1000,shot.packet.py-y*1000);
+          assert.ok(legal(shot.packet)&&distance>previous);
+          assert.ok((shot.packet.py-y*1000)*direction<0);
+          previous=distance;samples++;
+        }
+      }
       client.offer=ideal;
       assert.equal(client.pitch(7).x,aim.x);assert.equal(client.pitch(7).y,aim.y);
       for(const dt of [-800,-222,-48,0,48,85,255,495]){
@@ -27,7 +42,7 @@ export async function verifyGame(field,bat){
       assert.ok(legal(old)&&!legal({...old,px}));
     }
   }
-  console.log('112 deterministic release cases and legacy packet checks passed');
+  console.log('112 deterministic releases and legacy checks plus',samples,'increasing course deviations passed');
   field.setFieldConfig({});
   function play(yaw,speed,launch,opts={}){
     const a=yaw*Math.PI/180,e=launch*Math.PI/180;
@@ -69,6 +84,27 @@ export async function verifyGame(field,bat){
   assert.deepEqual(ends(gap),[2,4,4]);
   assert.deepEqual(ends(triple),[3,4,4]);
   const {touch}=await import('dev:/next/homerun-impact/running.js');
+  const chopper=play(0,50,-9,{outs:2});
+  const sprint=chopper.runs[0],cross=touch(sprint);
+  assert.ok(sprint.out+1<cross&&chopper.showUntil>=cross+.7);
+  const {bags}=await import('dev:/next/homerun-impact/running.js');
+  const point=runnerAt(sprint,cross),beyond=runnerAt(sprint,cross+.45);
+  assert.ok(Math.hypot(point.x-bags[1].x,point.z-bags[1].z)<1e-6);
+  assert.ok(point.run&&beyond.x>point.x&&beyond.z<point.z&&beyond.speed<point.speed);
+  assert.ok(runnerAt(sprint,.44).speed<runnerAt(sprint,1.8).speed);
+  for(const rate of [30,60,120]){
+    let previous=-1;
+    for(let i=0;i<rate*chopper.showUntil;i++){
+      const pos=runnerAt(sprint,i/rate);
+      assert.ok(pos.x>=previous&&pos.speed<9.6);
+      previous=pos.x;
+    }
+  }
+  assert.ok(hard.runs[1].out<touch(hard.runs[1]));
+  assert.ok(runnerAt(hard.runs[1],hard.runs[1].out+.04).run);
+  assert.equal(runnerAt(dive.runs[0],dive.t+1),null);
+  assert.ok(ground.throws[0].release-ground.t>hard.throws[0].release-hard.t);
+  console.log('Force outs, run-through, dive recovery and 30/60/120 Hz paths passed');
   const first=advance.runs[1];
   assert.ok(runnerAt(first,touch(first,2)+.12).x<0);
   assert.equal(runnerAt(advance.runs[2],advance.finish+.01),null);
@@ -84,7 +120,9 @@ export async function verifyGame(field,bat){
   };
   checkRuns(advance,3,0,1,5);
   checkRuns(gap,3,0,2,2);
-  const tagged=play(-38,44,15,{runners:6,outs:2});
+  const held=play(-38,44,15,{runners:6,outs:2});
+  assert.deepEqual(ends(held),[1,3,4]);
+  const tagged=play(-39,42,17,{runners:6,outs:2});
   assert.equal(tagged.outs,1);assert.ok(tagged.runs[1].out);
   checkRuns(tagged,6,2,1,0);
   const award=resolve({automatic:true,t:4.7},{runners:3});

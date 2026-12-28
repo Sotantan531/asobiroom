@@ -375,7 +375,7 @@
  font-weight:850;font-size:14px;line-height:1.3;border-radius:9px 9px 0 0}
 #nightPanel .dmMound>small{font-size:12px;padding:0 7px 6px;color:#ffdd80;border-radius:0 0 9px 9px}
 .dmAim{width:100%;height:100%;position:relative;touch-action:none;cursor:crosshair;user-select:none}
-.dmAim:focus-visible{outline:2px solid #50ffe5;outline-offset:-4px}
+@media(pointer:fine){.dmAim:focus-visible{outline:2px solid #50ffe5;outline-offset:-4px}}
 .dmPlate{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background-color:#16355426}
 .dmMitt,.dmMitt i,.dmMitt::before{border-radius:50%;position:absolute;transform:translate(-50%,-50%);pointer-events:none}
 .dmMitt{width:42px;height:42px;border:2px solid #fff;box-shadow:0 0 0 2px #122952a6,inset 0 0 0 1px #0c3d658a;
@@ -383,7 +383,25 @@
 .dmMitt i,.dmMitt::before{left:50%;top:50%}
 .dmMitt::before{content:'';width:13px;height:13px;background:#ffdb57;border:2px solid #fff;box-shadow:0 0 0 2px #382e36aa}
 .dmMitt i{display:none}
-[data-aiming] .dmMitt i{display:block;border:3px solid #4afff1;box-shadow:0 0 8px #031332,inset 0 0 4px #001931}
+[data-aiming] .dmMitt i{display:block;box-sizing:border-box;border:3px solid #4afff1;
+ box-shadow:0 0 0 1px #07213bcc,inset 0 0 0 1px #07213bcc,0 0 10px #16ffd988}
+.dmMound[data-aiming]{cursor:pointer;touch-action:none;user-select:none}
+.dmMound[data-aiming] .dmAim{cursor:pointer}
+.dmMound[data-aiming] .dmPad :disabled{opacity:.46;pointer-events:none}
+.dmMound[data-aiming] .dmCourse,.dmMound[data-drag] .dmCourse{background:#012a39ed;color:#aaffea}
+.dmMound[data-aiming] .dmMitt{background:#0635548a}
+.dmMound[data-drag] .dmMitt{border-color:#ffdc63}
+.dmMound[data-drag] .dmPlate{background-color:#00264552}
+.dmMound .dmMitt{box-sizing:border-box}
+.dmMound[data-aiming=just] .dmMitt{box-shadow:0 0 0 2px #07172c,0 0 13px 4px #fff58795}
+#dmAim .dmMitt i::before,#dmAim .dmMitt i::after{
+ content:'';display:block;height:3px;width:10px;position:absolute;top:calc(50% - 1.5px);
+ background:currentColor;box-shadow:0 0 2px #07172c;border-radius:2px
+}
+#dmAim .dmMitt i{color:#4afff1}
+[data-aiming=late] #dmAim .dmMitt i{color:#ff704d}
+#dmAim .dmMitt i::before{left:-10px}
+#dmAim .dmMitt i::after{right:-10px}
 [data-aiming=just] .dmMitt{background:#ffce4bdf}
 [data-aiming=late] .dmMitt i{border-color:#ff704d}
 .dmCourse{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);color:white;
@@ -408,6 +426,9 @@
 #nightPanel .dmPad select{padding:4px;min-height:34px;font-size:13px}
 .dmNote{color:#c6def3;font-weight:700;font-size:12px;line-height:1.4}
 [data-aiming] .dmNote{color:#feeb9f}
+#dmLocation{position:absolute;inset:0;pointer-events:none;z-index:2}
+#dmLocation svg{display:block;width:100%;height:100%}
+#stage:not([data-phase=windup]):not([data-phase=pitch]) #dmLocation{display:none}
 #stage:has(#nightPanel:not([hidden]) .dmMound) #play{visibility:hidden}
 #stage:has(.dmMound) #nightBeacon{top:12%;right:5px}
 @media(max-width:480px),(max-height:480px){

@@ -15,9 +15,10 @@ export class Runners{
       if(!p||!r.n&&t<.425){
         b.position.y=-42;this.team.pose(b,0);continue;
       }
-      b.position.set(p.x,p.run?.07*Math.abs(Math.cos(t*14+i)):0,p.z);
-      b.rotation.set(p.run?.147:0,p.yaw,0,'YXZ');
-      this.team.pose(b,t*14+i,p.run?1:0);
+      const strength=Math.min(1,p.speed/7.8),phase=p.phase+i;
+      b.position.set(p.x,.058*strength*Math.abs(Math.cos(phase)),p.z);
+      b.rotation.set(strength*.14,p.yaw,0,'YXZ');
+      this.team.pose(b,phase,strength);
     }
     this.team.sync();
   }

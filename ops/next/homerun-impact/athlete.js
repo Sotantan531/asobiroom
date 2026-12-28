@@ -54,8 +54,8 @@ export function fieldKit(T,scene,positions,runner,{Batch,shape,trunk,round,cloth
     return to.multiplyMatrices(parent,part.matrix);
   }
   function pose(g,phase,strength=0,catching=false){
-    const {index,extension=0,scoop=0,wind=0}=g.userData;
-    const stride=Math.sin(phase)*strength,turn=.184*stride;
+    const {index,extension=0,scoop=0,wind=0,follow=0}=g.userData;
+    const stride=Math.sin(phase)*strength,turn=.184*stride+.43*wind-.34*follow;
     g.updateMatrix();
     place(torso,g.matrix,0,.112-.02*strength,0,0,turn);
     torsos.setMatrixAt(index,torso);
@@ -70,7 +70,7 @@ export function fieldKit(T,scene,positions,runner,{Batch,shape,trunk,round,cloth
       place(tip,joint,0,-.435,0,knee);
       calves.setMatrixAt(slot,tip);
       const up=i?extension:wind,grab=i&&catching;
-      const push=grab?-2.34:i&&scoop?-.75:-.73*cycle-.179+.694*strength;
+      const push=grab?-2.34:i&&scoop?-.75:-.73*cycle-.179+.694*strength-(i?.2:1.25)*follow;
       place(joint,torso,side*.204,1.289,0,push*(1-up)+(i?-2.976:-2.531)*up,0,side*.154);
       upper.setMatrixAt(slot,joint);
       const curl=grab?.412:.315+strength*1.04;
