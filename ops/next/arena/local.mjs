@@ -17,7 +17,7 @@ export function createLocal(port=0,input) {
   const docs={};
   if(input) {
     const all=JSON.parse(readFileSync(input,'utf8'));
-    for(const k of Object.keys(all))if(['bowling/index.html','darts/index.html','crystal-pop/index.html','billiards/index.html','hanger-toss/index.html','homerun-impact.html','gunman.html','gravity-crash/index.html','new-year-jump/index.html','otoshidama-gacha/index.html','labs/sky-stack/index.html','labs/croon/index.html','labs/trick-shot-room/index.html','next/five-bomber/index.html','next/gymkhana/index.html','labs/steel-ball/index.html','labs/medal-pusher/index.html','choice-ten/play.html','dobon-quiz/index.html'].includes(k))
+    for(const k of Object.keys(all))if(/^next\/homerun-impact\/match-[a-f0-9]{10}\/index\.html$/.test(k)||['bowling/index.html','darts/index.html','crystal-pop/index.html','billiards/index.html','hanger-toss/index.html','homerun-impact.html','gunman.html','gravity-crash/index.html','new-year-jump/index.html','otoshidama-gacha/index.html','labs/sky-stack/index.html','labs/croon/index.html','labs/trick-shot-room/index.html','next/five-bomber/index.html','next/gymkhana/index.html','labs/steel-ball/index.html','labs/medal-pusher/index.html','choice-ten/play.html','dobon-quiz/index.html'].includes(k))
       docs['/dev/refresh/'+(k.startsWith('next/')?k:k.replace('index.html',''))]=all[k];
   }
   const source=input?script.replace('  async fetch(req, env) {',()=>`  async fetch(req, env) {

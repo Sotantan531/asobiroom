@@ -17,13 +17,21 @@ def room(browser,assets):
     key=GAME+'.html'
     with tempfile.TemporaryDirectory() as work:
         fixture=Path(work,'fixture.json')
-        fixture.write_text(json.dumps({key:assets[0][key]}))
+        # Chromium checks the address space of the document initiating a
+        # socket. Serve both the catalog URL and the versioned game via HTTP.
+        scoped={k:v for k,v in assets[0].items() if re.fullmatch(r'next/homerun-impact/match-[a-f0-9]{10}/index\.html',k)}
+        fixture.write_text(json.dumps({key:assets[0][key],**scoped}))
         proc=subprocess.Popen(['node','ops/next/arena/local.mjs','0',str(fixture)],cwd=ROOT,
             env={**os.environ,'WRANGLER_SEND_METRICS':'false'},stdout=subprocess.PIPE,text=True)
         try:
             origin=proc.stdout.readline().strip()
             assert re.fullmatch(r'http://127\.0\.0\.1:\d+',origin)
-            hub=LocalRoom(browser,GAME,origin,assets)
+            class BaseballRoom(LocalRoom):
+                def serve(self,r):
+                    if any(r.request.url.split('?')[0]==origin+'/dev/refresh/'+k for k in scoped):
+                        return r.continue_()
+                    return super().serve(r)
+            hub=BaseballRoom(browser,GAME,origin,assets)
             hub.game_path='/dev/refresh/'+key
             hub.home=origin+hub.game_path
             try:
