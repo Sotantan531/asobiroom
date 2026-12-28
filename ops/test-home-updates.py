@@ -6,7 +6,6 @@ import argparse
 from datetime import datetime
 import os
 from pathlib import Path
-import re
 from urllib.parse import urlsplit
 
 from playwright.sync_api import expect, sync_playwright
@@ -50,7 +49,7 @@ def check(browser, origin, width, height, mobile):
     p.on("console", lambda msg: errors.append(msg.text) if msg.type == "error" else None)
     p.on("response", lambda r: errors.append((r.status, r.url)) if r.status >= 400 else None)
     # JST is one day ahead of the browser's local calendar at this instant.
-    p.clock.set_fixed_time(datetime.fromisoformat("2026-12-27T01:00:00+09:00"))
+    p.clock.set_fixed_time(datetime.fromisoformat("2026-12-28T01:00:00+09:00"))
     find = p.locator
     press = p.tap if mobile else p.click
     news = find(".ap-news")
@@ -67,22 +66,24 @@ def check(browser, origin, width, height, mobile):
     try:
         p.goto(origin + "/")
         expect(news).to_be_visible()
-        expect(news).to_contain_text(re.compile(r"60\s*m", re.I))
-        for path in ("/kyudo.html", "/updates.html"):
+        expect(news).to_contain_text("隔離区画 03｜無音倉庫")
+        for path in ("/sector-03/", "/updates.html"):
             link = news.locator(f'a[href="{path}"]')
             expect(link).to_be_visible()
             link.click(trial=True)
         expect(find("#libSort")).to_have_value("recommended")
         recommended = ids()
-        recent = {"kyudo", "darts", "sector-01"}
-        assert recommended[0] == "kyudo" and recent <= set(recommended[:6]), recommended
+        dates = {"sector-03": "2026-12-28", "kyudo": "2026-12-27", "darts": "2026-12-24"}
+        recent = set(dates)
+        assert recommended[0] == "sector-03" and recent <= set(recommended[:6]), recommended
         assert sorted(recommended) == p.evaluate("asobiCatalog.games.map(g => g.id).sort()")
         assert len(set(recommended)) == len(recommended)
         for game in recent:
             badge = find(f'#apGames [data-game-id="{game}"] .ap-updated')
             expect(badge).to_be_visible()
-            expect(badge).to_have_attribute("datetime", "2026-12-27" if game == "kyudo" else "2026-12-24")
-        expect(feature).to_have_attribute("data-id", "kyudo")
+            expect(badge).to_have_attribute("datetime", dates[game])
+            expect(badge).to_contain_text("NEW" if game == "sector-03" else "更新")
+        expect(feature).to_have_attribute("data-id", "sector-03")
         slides = []
         for i in range(feature.locator("[data-index]").count()):
             press(f'.ap-dots [data-index="{i}"]')
@@ -104,22 +105,33 @@ def check(browser, origin, width, height, mobile):
                 p.screenshot(path=folder / f"home-{width}-{game}.png")
         assert len(slides) == len(set(slides)) and len(recent.intersection(slides)) >= 2, slides
         press('.ap-dots [data-index="0"]')
-        press('.ap-banner [data-lib-fav="kyudo"]')
-        expect(find('#apGames [data-lib-fav="kyudo"]')).to_have_attribute("aria-pressed", "true")
+        press('.ap-banner [data-lib-fav="sector-03"]')
+        expect(find('#apGames [data-lib-fav="sector-03"]')).to_have_attribute("aria-pressed", "true")
         press('[data-lib-tab="favorites"]')
         expect(cards).to_have_count(1)
-        assert ids() == ["kyudo"]
+        assert ids() == ["sector-03"]
         expect(news).to_be_hidden()
         press('[data-lib-tab="home"]')
         expect(news).to_be_visible()
         p.select_option("#libSort", "popular")
         expect(cards.first).to_have_attribute("data-game-id", "shogi")
         p.select_option("#libSort", "newest")
-        expect(cards.first).to_have_attribute("data-game-id", "otoshidama-gacha")
+        expect(cards.first).to_have_attribute("data-game-id", "sector-03")
         p.select_option("#libSort", "recommended")
         assert ids() == recommended
         if not find("#libSearch").is_visible():
             press(".ap-mobile-search")
+        p.fill("#libSearch", "ホラー マネキン")
+        expect(cards).to_have_count(1)
+        assert ids() == ["sector-03"]
+        press('[data-lib-open="sector-03"]')
+        detail = find("#libGameDialog")
+        expect(detail.locator("h2")).to_have_text("隔離区画 03｜無音倉庫")
+        expect(detail.locator(".ap-meta")).to_contain_text("ホラー")
+        expect(detail.locator(".ap-meta")).to_contain_text("約5分")
+        expect(detail.locator('a[href="/guides/sector-03/"]')).to_be_visible()
+        detail.locator(".ap-detail-art img").evaluate("image => image.decode()")
+        press("#libGameDialog .ap-dismiss")
         p.fill("#libSearch", "遠的 オンライン")
         expect(cards).to_have_count(1)
         assert ids() == ["kyudo"]
@@ -131,6 +143,10 @@ def check(browser, origin, width, height, mobile):
         fit()
         press('.ap-news a[href="/updates.html"]')
         expect(p).to_have_url(origin + "/updates.html")
+        release = find('article:has(time[datetime="2026-12-28"])')
+        expect(release.locator("h2")).to_contain_text("無音倉庫")
+        expect(release.locator('a[href="/sector-03/"]')).to_be_visible()
+        expect(release.locator('a[href="/guides/sector-03/"]')).to_be_visible()
         update = find('article:has(time[datetime="2026-12-27"])')
         expect(update.locator("h2")).to_contain_text("遠的60m")
         expect(update.locator('a[href="/kyudo.html"]')).to_be_visible()

@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+    <style id="asobi-first-paint">
+      html[data-asobi-boot] {
+        background: #071222;
+        color: #e5effb;
+      }
+      html[data-asobi-boot] body {
+        visibility: hidden !important;
+        opacity: 0 !important;
+        pointer-events: none !important;
+      }
+      html[data-asobi-boot]::before {
+        content: 'asobiroom · 読み込み中';
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        font:
+          700 14px system-ui,
+          sans-serif;
+        letter-spacing: 0.08em;
+        pointer-events: none;
+        z-index: 2147483647;
+      }
+    </style>
+    <script>
+      (() => {
+        const root = document.documentElement;
+        root.setAttribute('data-asobi-boot', '');
+        let ready = false,
+          pending = 0,
+          finished = false;
+        const release = () => {
+          if (finished) return;
+          finished = true;
+          root.removeAttribute('data-asobi-boot');
+          clearTimeout(deadline);
+        };
+        const check = () => {
+          if (ready && !pending) release();
+        };
+        const deadline = setTimeout(release, 4500);
+        window.asobiBootWait = (promise) => {
+          if (finished) return promise;
+          pending++;
+          Promise.resolve(promise).then(
+            () => {
+              pending--;
+              check();
+            },
+            () => {
+              pending--;
+              check();
+            },
+          );
+          return promise;
+        };
+        const onReady = () => {
+          setTimeout(() => {
+            ready = true;
+            check();
+          }, 0);
+        };
+        if (document.readyState === 'loading')
+          document.addEventListener('DOMContentLoaded', onReady, { once: true });
+        else onReady();
+      })();
+    </script>
+
+    <meta name="theme-color" content="#0a1010">
+    <link rel="icon" href="/icon-192.png">
+    <link rel="canonical" href="https://asobiroom.net/sector-03/">
+    <title>隔離区画03 無音倉庫｜無料3Dホラー脱出ゲーム - asobiroom</title>
+    <meta name="description" content="56体のマネキンが並ぶ倉庫で鍵を3本集め、南の搬出口から脱出しよう。音もなく迫る追手を振り返って止める、一人称視点の無料3Dホラーゲーム。">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="asobiroom">
+    <meta property="og:title" content="隔離区画03｜無音倉庫">
+    <meta property="og:description" content="通り過ぎたはずのマネキンが、振り返るとすぐそこに。3本の鍵を集めて倉庫から脱出しよう。">
+    <meta property="og:url" content="https://asobiroom.net/sector-03/">
+    <meta property="og:image" content="https://asobiroom.net/assets/home/sector-03.webp">
+    <meta property="og:image:alt" content="隔離区画03 無音倉庫のカバー">
+    <meta name="twitter:card" content="summary_large_image">
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "VideoGame",
+        "name": "隔離区画03 無音倉庫",
+        "url": "https://asobiroom.net/sector-03/",
+        "image": "https://asobiroom.net/assets/home/sector-03.webp",
+        "description": "56体のマネキンが並ぶ倉庫で3本の鍵を集め、追手を振り返って止める一人称視点のホラー脱出ゲーム。",
+        "gamePlatform": "Web browser",
+        "playMode": "SinglePlayer",
+        "isAccessibleForFree": true,
+        "inLanguage": "ja"
+      }
+    </script>
+    <link rel="stylesheet" href="/asobi-stage.css?v=room1">
+    <link rel="stylesheet" href="/asobi-brand.css?v=45282e8502f0">
+    <link rel="stylesheet" href="style.css?v=sector0320261228">
+    <link rel="stylesheet" href="escape.css?v=sector0320261228">
+    <link rel="stylesheet" href="series.css?v=sector0320261228">
+    <link rel="help" href="/guides/sector-03/#turn" title="振り返って追手を止める">
+    <noscript><link rel="stylesheet" href="/launch-help.css?v=read1"></noscript>
+    <script src="/asobi-runtime.js?v=room1" data-game="sector-03"></script>
+    <script defer src="/asobi-guides.js?v=sector0320261228"></script>
+    <script defer src="/asobi-controls.js?v=read1"></script>
+    <script defer src="/asobi-brand.js?v=sector0320261228"></script>
+    <script defer src="/asobi-next-game.js?v=sector0320261228" data-game="sector-03"></script>
+</head>
+<body data-phase="menu">
+<svg aria-hidden="true" class="defs" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="16" cy="8" r="5"/><path d="M12.5 11.5 3 21m2-2 3 3m0-6 3 3"/></symbol>
+  <symbol id="i-go" viewBox="0 0 24 24"><path d="M2 12h19m-7-7 7 7-7 7"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M2 4q6-2 10 1 4-3 10-1v15q-6-2-10 1-4-3-10-1Zm10 1v15"/></symbol>
+  <symbol id="i-set" viewBox="0 0 24 24"><path d="M3 6h5m4 0h9M3 18h9m4 0h5M3 12h11m4 0h3"/><circle cx="10" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="14" cy="18" r="2"/></symbol>
+  <symbol id="i-run" viewBox="0 0 24 24"><circle cx="15.5" cy="4" r="2"/><path d="m4 12 3-4 5.5-.5L16 12h5m-9-4-3 6 5 2 1 6m-6-8-2 4H2"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="m12 3 10 18H2ZM12 10v4m0 3v.4"/></symbol>
+  <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 17c0-3-4-4-4-8a7 7 0 0 1 14 0c0 4-4 5-4 8Zm0 3h6m-4 2h2M10 9l2 2 2-2m-2 2v6"/></symbol>
+  <symbol id="i-exit" viewBox="0 0 24 24"><path d="M12 4H4v16h8M9 12h12m-5-5 5 5-5 5"/></symbol>
+</svg>
+<div class="fallback"><a href="/"><img src="/icon-192.png" alt=""> asobiroom</a><button id="sound" aria-pressed="true">音あり</button></div>
+<div id="stage">
+  <canvas id="world" tabindex="0" aria-label="銀嶺保管倉庫"></canvas>
+  <div id="shade"></div><div id="noise"></div><div id="shock"></div>
+  <main id="menu">
+    <section class="hero series-hero" aria-labelledby="series-title">
+      <div class="series-mark" lang="en">SILENT WAREHOUSE</div>
+      <h1 id="series-title">隔離区画<span>03</span></h1>
+      <div class="series-name">無音倉庫</div>
+      <p class="series-mission">音もなく追う人形を、振り返って止めろ。<br>鍵を３本集めて、南の搬出口へ。</p>
+      <fieldset class="series-difficulty" id="levels">
+        <legend>難易度</legend>
+        <div class="series-levels"><button type="button" data-level="easy" aria-pressed="false">やさしい</button><button type="button" data-level="normal" aria-pressed="true">ふつう</button><button type="button" data-level="hard" aria-pressed="false">むずかしい</button></div>
+        <p class="series-detail" id="levelNote" aria-live="polite"></p>
+      </fieldset>
+      <button type="button" id="start" class="primary" disabled><span>ゲーム開始</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
+      <div class="series-tools">
+        <button id="guide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></svg>操作ガイド</button>
+        <button id="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m5 0h10M3 17h10m5 0h3M6 5h5v4H6zm7 10h5v4h-5z"/></svg>探索設定</button>
+      </div>
+      <p id="best"></p><p id="loading" role="status">倉庫を準備中…</p>
+      <p class="series-warning"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 1.8 21h20.4L12 3zm0 6v5m0 3v.25"/></svg>突然の演出や大きな音、光の変化があります。</p>
+
+      <noscript>プレイには JavaScript が必要です。</noscript>
+    </section>
+  </main>
+  <section id="hud" hidden aria-label="プレイ画面">
+    <button id="directory" aria-label="フロア案内を開く"><canvas id="map" width="320" height="320"></canvas><span id="area">倉庫地図</span></button>
+    <div class="mission">
+      <div><svg><use href="#i-key"/></svg><span id="objective">鍵を探す</span><b id="count">0 / 3</b></div>
+      <div id="ticks"><i></i><i></i><i></i></div>
+    </div>
+    <div class="info"><span id="timer">00:00</span><button id="pause" aria-label="一時停止">Ⅱ</button></div>
+    <div id="reticle"></div>
+    <div id="trail" hidden><i>↑</i><b></b></div>
+
+    <div class="notice"><span id="note" role="status"></span></div>
+    <div id="stick" aria-label="移動スティック"><i></i></div>
+    <div class="actions">
+      <button id="run"><svg><use href="#i-run"/></svg><span>ダッシュ</span><kbd>Shift</kbd></button>
+    </div>
+    <div id="keys"><kbd>WASD</kbd> 移動　<kbd>← →</kbd> / マウス 視点　<kbd>M</kbd> 案内図　<kbd>Esc</kbd> 中断</div>
+  </section>
+  <div id="cinema" hidden><span></span></div>
+  <div id="lost" hidden role="alert"><p></p><button onclick="location.reload()">再読み込み</button><a href="/">ホームに戻る</a></div>
+</div>
+<dialog id="guideDialog">
+  <form method="dialog">
+    <small class="series-tag">FIELD GUIDE</small><h2>操作ガイド</h2>
+    <div class="steps">
+      <h3>鍵を３本集める</h3>
+      <p>地図の金色の印は中央・北西・北東の鍵。近づくと自動で拾う。全部揃ったら、南の緑の搬出口に戻ろう。</p>
+      <h3>通り過ぎたら、振り返る</h3>
+      <p>白い顔のマネキンの中には、すれ違った後や目を離した隙に顔が変わり、走り出すものがいる。足音はしない。ダッシュでも追いつかれる。</p>
+      <p>追ってきた個体を一度でも見れば、もう動かない。動き出す前に見ただけでは安心できない。捕まったら即ゲームオーバー。</p>
+    </div>
+    <p class="instructions">スマホは左スティックで移動、画面をドラッグして視点を操作。「ダッシュ」を長押ししたままドラッグしても振り向ける。地図をタップすると中断して拡大。</p>
+    <p class="instructions">PCは WASD で移動、画面をクリックしてマウスで視点操作（ドラッグや ← → も可）、Shift でダッシュ、M で地図、Esc で中断。</p>
+    <button class="primary">閉じる</button>
+  </form>
+</dialog>
+<dialog id="options">
+  <form method="dialog">
+    <small class="series-tag">SECTOR 03　 /　 SETTINGS</small><h2>探索設定</h2>
+    <label>難易度<select name="level"><option value="easy">やさしい</option><option value="normal">ふつう</option><option value="hard">むずかしい</option></select></label>
+    <label>視点感度 <output id="sensitivityValue"></output><input type="range" name="sensitivity" min="45" max="180" step="5"></label>
+    <label>明るさ <output id="brightnessValue"></output><input type="range" name="brightness" min="75" max="160" step="5"></label>
+    <label>画質<select name="quality"><option value="auto">標準</option><option value="high">高画質</option><option value="low">軽量</option></select></label>
+    <label>歩行時の揺れ<select name="bob"><option value="0">なし</option><option value="0.5">弱</option><option value="1">標準</option></select></label>
+    <label>驚かし・光の変化を軽減<input type="checkbox" name="reduce"></label>
+    <label>進む方向の目印<input type="checkbox" name="route"></label>
+
+    <button class="primary">設定を閉じる</button>
+  </form>
+</dialog>
+<dialog id="terminal">
+  <small class="series-tag">SILENT WAREHOUSE</small><h2 id="result"></h2>
+  <div id="report"></div>
+  <button id="confirm" class="primary"></button>
+  <div class="pair"><button id="pauseSettings">探索設定</button><button id="back">タイトルに戻る</button></div>
+</dialog>
+<dialog id="floorPlan"><form method="dialog">
+  <small>GINREI　 /　 B1</small><h2>フロア案内</h2>
+  <canvas width="760" height="760" id="largeMap"></canvas>
+  <p class="legend">▲ 現在地　<span>◆ 鍵</span>　▰ 搬出口</p>
+  <button class="primary">倉庫に戻る</button>
+</form></dialog>
+<script src="/asobi-config.js?v=a87cac02b74a"></script>
+<script src="/asobi-player.js?v=sector0320261228"></script>
+<script src="/asobi-activity.js?v=sector0320261228"></script>
+<script src="/asobi-share.js?v=sector0320261228"></script>
+<script type="module" src="escape.js?v=sector0320261228" onerror="document.querySelector('#lost p').textContent='読み込みに失敗しました。接続を確認してください。';document.getElementById('lost').hidden=false"></script>
+<noscript>
+  <section id="asobi-start-help" aria-label="隔離区画 03｜無音倉庫">
+    <div>
+      <a class="start-home" href="/"><img alt="" src="/icon-192.png" width="28" height="28">asobiroom</a>
+      <img class="start-cover" alt="" src="/thumbs/sector-03-tile.webp" width="640" height="360">
+      <strong role="heading" aria-level="1">隔離区画 03｜無音倉庫</strong>
+      <p>ゲームを始めるには、JavaScriptを有効にしてからページを再読み込みしてください。</p>
+      <p>倉庫で3本の鍵を集め、南の搬出口を目指します。追ってきたマネキンは振り返って見ると動かなくなります。</p>
+      <a class="start-read" href="/guides/sector-03/">遊び方と攻略を読む</a>
+      <a href="/games.html">ほかのゲームを探す</a>
+    </div>
+  </section>
+</noscript>
+</body>
+</html>

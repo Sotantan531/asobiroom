@@ -27,13 +27,13 @@
     opacity,
     length,
   });
-  const series = (label, sub, ink, fill, accent, focus) => {
+  const series = (label, sub, ink, fill, accent, focus, wide = crop(0.69, 0.49, 1.12)) => {
     const name = [[label, fill]],
       suffix = [[sub, accent]];
     return {
       style: { font: serif, ink, stroke: 0.04, tracking: 0.026 },
       landscape: layout(
-        crop(0.69, 0.49, 1.12),
+        wide,
         shade('left', ink, 0.92, 0.68),
         line(name, 0.3, 0.46, 0.49, 0.215),
         line(suffix, 0.3, 0.658, 0.37, 0.103, { tracking: 0.17 }),
@@ -346,6 +346,15 @@
       '#fcf9ff',
       '#efd5ff|#b494da',
       crop(0.732, 0.42, 1.215),
+    ),
+    'sector-03': series(
+      '隔離区画 03',
+      '無音倉庫',
+      '#030d17',
+      paper,
+      '#fff0c8|#e9bf74',
+      crop(0.714, 0.42, 1.11),
+      crop(),
     ),
     shogi: {
       style: { font: serif, ink: '#281103', stroke: 0.055, tracking: 0.03 },

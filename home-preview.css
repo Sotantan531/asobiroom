@@ -38,6 +38,25 @@
     right: 0;
   }
 }
+/* Keep the warehouse subtitle clear on narrow two-column shelves.
+   Split the right edge between the favorite and the preview. */
+.ap-card[data-game-id='sector-03'] .ap-image .ap-preview {
+  left: auto;
+  right: 0;
+  bottom: 0;
+}
+@container (width < 164px) {
+  .ap-card[data-game-id='sector-03'] .ap-image :is(.ap-preview, .ap-favorite) {
+    height: min(44px, 50%);
+    min-height: 0;
+  }
+  .ap-card[data-game-id='sector-03'] .ap-image .ap-favorite { top: 0; }
+  .ap-card[data-game-id='sector-03'] .ap-image .ap-preview {
+    width: 44px;
+    padding: 0;
+  }
+  .ap-card[data-game-id='sector-03'] .ap-image .ap-preview span { display: none; }
+}
 .ap-card[data-game-id='darts'] .ap-image:has(.ap-updated) .ap-preview {
   top: calc(50% - 23px);
 }

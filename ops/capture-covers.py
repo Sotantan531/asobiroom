@@ -71,6 +71,7 @@ SCENES = {
     'reversi': Scene('#scene', '#settings', settle=1100),
     'sector-01': Scene('#world', '#menu', settle=1150),
     'sector-02': Scene('#world', '#menu', settle=1150),
+    'sector-03': Scene('#world', '#menu', settle=1150),
     'shogi': Scene('#scene', '#settings', settle=1100),
     'zero-dive': Scene(
         '.startSea', '.startBrand,.depthStrip,#startSound', '#startBtn',
@@ -81,7 +82,7 @@ SCENES = {
         portrait_css='#startModal #ship {width:42%;margin-bottom:185px}',
     ),
 }
-FEATURES = {'bowling', 'crystal-pop', 'zero-dive', 'homerun-impact', 'kyudo', 'sector-02', 'billiards'}
+FEATURES = {'bowling', 'crystal-pop', 'zero-dive', 'homerun-impact', 'kyudo', 'sector-02', 'sector-03', 'billiards'}
 
 
 def guard(context, base, cache):

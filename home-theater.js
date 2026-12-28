@@ -5,6 +5,7 @@
   if (!catalog) return;
 
   const features = [
+    { id: 'sector-03', headline: '隔離区画 03\n無音倉庫', guide: '/guides/sector-03/' },
     { id: 'bowling', headline: 'ポケット・\nボウリング', guide: '/guides/bowling/' },
     { id: 'billiards', headline: 'BILLIARDS\nCLUB', guide: '/guides/billiards/' },
     { id: 'kyudo', headline: '弓道\n一射の間', guide: '/guides/kyudo/' },
@@ -35,7 +36,7 @@
     image.fetchPriority = selected === 0 ? 'high' : 'auto';
     image.src = '/assets/home/play/' + game.id + '.webp?v=scene1';
     feature.querySelector('h1').textContent = game.headline;
-    feature.querySelector('.theater-kicker span').textContent = game.genre;
+    feature.querySelector('.theater-kicker span').textContent = game.id.startsWith('sector-') ? 'ホラー' : game.genre;
     feature.querySelector('.theater-description').textContent = game.description;
     feature.querySelector('.theater-play').href = game.href;
     feature.querySelector('.theater-play').setAttribute('aria-label', game.title + 'をプレイする');

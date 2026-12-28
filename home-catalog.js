@@ -8,6 +8,7 @@
   const WEIGHTS = ['⚡ 超軽量', '⚙️ 標準', '🔥 3D・リッチ'];
   const SORTS = { popular: '人気順', favorites: 'お気に入り優先', recent: '最近遊んだ順', recommended: 'おすすめ順', newest: '新着順', light: '動作が軽い順', rich: 'リッチ・3D順', quick: 'サクッと遊べる順' };
   const games = [
+    { id: 'sector-03', title: '隔離区画 03｜無音倉庫', href: '/sector-03/', cue: '振り返って追手を止める', genre: 'アクション・反射神経', description: '背後から音もなく迫るマネキンを、振り返って止めよう。倉庫で鍵を3本集め、南の搬出口へ。', weight: 2, oneHand: false, minutes: 5, timeLabel: '約5分', publishedAt: '2026-12-28T00:00:00+09:00' },
     { id: 'otoshidama-gacha', title: 'お年玉ガチャ', href: '/otoshidama-gacha/', cue: 'ポチ袋で図鑑を埋める', genre: 'シミュレーション・その他', description: '正月の和室でポチ袋を開封。100種類の図鑑を集め、10連・100連を解放。無料・回数無制限。', weight: 2, oneHand: true, minutes: 1, timeLabel: '1回から自由に', publishedAt: '2026-12-10T08:38:21.523Z' },
     { id: 'new-year-jump', title: '年越しジャンプ 2027', href: '/new-year-jump/', cue: '0時の瞬間に空中へ', genre: 'アクション・反射神経', description: '時計が消えたら体内時計でジャンプ。10会場・称号図鑑・自己ベストに挑戦。', weight: 2, oneHand: true, minutes: 0.25, timeLabel: '約10〜17秒', publishedAt: '2026-12-10T16:00:00+09:00' },
     { id: 'gravity-crash', title: 'GRAVITY CRASH', href: '/gravity-crash/', cue: '倒さずに支柱を沈める', genre: 'スポーツ・体感', description: 'クラッシュくんを支えるブロックをDOWN。全40ステージ・1人称視点・オンライン対戦。', weight: 2, oneHand: false, minutes: 5, timeLabel: '約3〜10分', publishedAt: '2026-12-08T15:50:00+09:00' },
@@ -45,6 +46,7 @@
     'choice-ten':'2択 二択 クイズ 知識 漢字 英語 雑学', kyudo:'弓道 きゅうどう 和弓 近的 遠的 えんてき 60m 28m 射法 皆中 大会 個人戦 団体戦 リーグ 監督',
     'sector-01':'隔離区画 01 ホラー 石像 脱出 庭園',
     'sector-02':'隔離区画 02 ホラー 洋館 脱出',
+    'sector-03':'隔離区画 03 隔離区画03 ホラー 脱出 無音倉庫 マネキン 人形 鍵 一人称 1人プレイ',
     gunman:'早撃ち ガンマン 反射神経', 'homerun-impact':'ホームラン 野球 打撃 バッティング',
     'zero-dive':'深海 潜水 雑学 クイズ 数字 桁 計算', darts:'ダーツ 501 クリケット',
     'dobon-quiz':'ドボン 雑学 クイズ', billiards:'ビリヤード 8ボール 9ボール',

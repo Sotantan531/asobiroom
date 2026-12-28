@@ -1,0 +1,22 @@
+#stage #menu[hidden],body:not([data-phase="menu"]) #stage #menu {display:none!important;pointer-events:none}
+#world {cursor:grab}
+#world:active {cursor:grabbing}
+#terminal {text-align:center}
+#terminal dl {text-align:left}
+#terminal .pair {display:flex}
+#options label input[type=range] {width:44%;min-height:30px}
+#options label output {margin-right:auto}
+#options label {min-height:48px}
+#options label select {margin-left:auto}
+#trail {display:flex;align-items:center;gap:5px;left:50%;top:calc(var(--top) + 80px)}
+#trail i {width:24px;height:24px;line-height:22px;border:1px solid #ffc8719c;border-radius:50%;background:#07151be0}
+.actions{display:flex;width:auto}
+#run{min-width:94px;min-height:94px;flex-direction:column;gap:3px;padding:5px;border-radius:50%;font-size:13px}
+#run svg{color:var(--gold);width:26px;height:26px}
+#run kbd{font-size:10px;padding:0 3px}
+@media(pointer:coarse),(max-width:980px){
+  #run{min-height:88px;min-width:88px;flex-direction:column;gap:3px}
+  #run svg{width:23px;height:23px}
+  .actions{bottom:calc(var(--bottom) + 13px)}
+  #trail{top:calc(var(--top) + 65px);font-size:12px}
+}

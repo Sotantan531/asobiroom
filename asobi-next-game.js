@@ -11,6 +11,7 @@
     'hanger-toss': {name:'HANGER TOSS', short:'HANGER TOSS', tip:'投げてラックに掛ける', href:'/hanger-toss/'},
     'choice-ten': {name:'2択ラッシュ', short:'2択ラッシュ', tip:'120秒で10問突破', href:'/choice-ten/play.html'},
     'kyudo': {name:'弓道 — 一射の間', short:'弓道', tip:'28mと60mの的を狙う', href:'/kyudo.html'},
+    'sector-03': {name:'隔離区画 03｜無音倉庫', short:'隔離区画 03', tip:'追手を振り返って止める', href:'/sector-03/'},
     'sector-02': {name:'隔離区画 02｜呪われた屋敷', short:'隔離区画 02', tip:'足音を聞き分けて脱出', href:'/sector-02/'},
     'gunman': {name:'早撃ちガンマン', short:'早撃ちガンマン', tip:'合図が出たら早撃ち', href:'/gunman.html'},
     'homerun-impact': {name:'ホームラン・インパクト', short:'ホームラン・インパクト', tip:'10球で何本打てる？', href:'/homerun-impact.html'},
@@ -32,13 +33,14 @@
     'hanger-toss': 'bowling darts gravity-crash',
     'choice-ten': 'dobon-quiz zero-dive crystal-pop',
     'kyudo': 'darts hanger-toss bowling',
-    'sector-02': 'sector-01 gunman new-year-jump',
+    'sector-03': 'sector-01 sector-02 gunman',
+    'sector-02': 'sector-03 sector-01 gunman',
     'gunman': 'homerun-impact new-year-jump kyudo',
     'homerun-impact': 'gunman bowling new-year-jump',
     'zero-dive': 'choice-ten dobon-quiz crystal-pop',
     'darts': 'kyudo bowling billiards',
     'dobon-quiz': 'choice-ten zero-dive crystal-pop',
-    'sector-01': 'sector-02 gunman gravity-crash',
+    'sector-01': 'sector-03 sector-02 gunman',
     'billiards': 'darts bowling hanger-toss',
     'bowling': 'billiards darts hanger-toss',
     'crystal-pop': 'reversi zero-dive choice-ten',
@@ -453,6 +455,15 @@ footer .again{background:#ffd740;color:#11234b}
     readResult=()=>{
       const retry=q('#panel[open] #confirm');
       if(label(retry)==='もう一度挑戦')return pick(retry.parentElement,retry);
+    };
+    break;
+  case 'sector-03':
+    watch('#terminal','open');
+    watch('#pauseSettings');
+    readResult=()=>{
+      const retry=q('#terminal[open] #confirm');
+      if(q('#pauseSettings')?.hidden && label(retry)==='もう一度挑戦')
+        return pick(q('#terminal'),retry);
     };
     break;
   case 'sector-02':

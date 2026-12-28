@@ -5,7 +5,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const path = require('node:path');
-const { games, matchesSearch } = require('../home-catalog.js');
+const { games, matchesSearch, isNew, selectGames } = require('../home-catalog.js');
 
 const html = readFileSync(path.join(__dirname, '../games.html'), 'utf8');
 const cards = [...html.matchAll(/<article class="game-entry" id="([^"]+)">([\s\S]*?)<\/article>/g)];
@@ -37,4 +37,23 @@ test('casual games match their own section and combined terms work', () => {
   assert.deepEqual(results('練習 ボーリング'), ['bowling']);
   assert.deepEqual(results('ビリヤード　オンライン'), ['billiards']);
   assert.deepEqual(results('しょうぎ 通信対戦'), []);
+});
+
+test('the silent warehouse is a solo horror game with a guide and a dated release', () => {
+  const horror = html.match(/<section id="horror">([\s\S]*?)<\/section>/)[1];
+  const ids = [...horror.matchAll(/<article class="game-entry" id="([^"]+)">/g)].map(([, id]) => id);
+  assert.deepEqual(results('ホラー'), ids.sort());
+  assert.deepEqual(results('ホラー まねきん'), ['sector-03']);
+  assert.deepEqual(results('無音倉庫 友達'), []);
+  assert.deepEqual(results('隔離区画03 １人プレイ'), ['sector-03']);
+  const warehouse = games.find(game => game.id === 'sector-03');
+  assert.equal(warehouse.title, '隔離区画 03｜無音倉庫');
+  assert.equal(warehouse.href, '/sector-03/');
+  assert.equal(warehouse.minutes, 5);
+  assert.ok(horror.includes('href="/guides/sector-03/"'));
+  const released = Date.parse('2026-12-28T00:00:00+09:00');
+  assert.equal(isNew(warehouse, released - 1), false);
+  assert.equal(isNew(warehouse, released), true);
+  assert.equal(isNew(warehouse, released + 14 * 86400000), false);
+  assert.equal(selectGames(games, {sort: 'newest'})[0], warehouse);
 });

@@ -62,13 +62,13 @@ def visit(browser, root, width, height, touch):
 
     try:
         page.goto(ORIGIN + "/games.html")
-        expect(locate(".game-entry:visible")).to_have_count(18)
+        expect(locate(".game-entry:visible")).to_have_count(19)
         mode("local", LOCAL)
         expect(locate(".start-pair p.local:visible")).to_have_count(len(LOCAL))
         mode("online", ONLINE)
         expect(locate(".start-pair p.online:visible")).to_have_count(len(ONLINE))
         press('.guide-index a[href="#quiz"]')
-        expect(locate(".game-entry:visible")).to_have_count(18)
+        expect(locate(".game-entry:visible")).to_have_count(19)
         mode("practice", LESSONS)
         expect(locate(".try-it:visible")).to_have_count(len(LESSONS))
         before = ctx.storage_state()

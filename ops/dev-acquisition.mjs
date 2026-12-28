@@ -6,7 +6,7 @@ const DAY=86400000;
 const games={
   '':'ホーム','otoshidama-gacha':'お年玉ガチャ','new-year-jump':'年越しジャンプ 2027',
   'gravity-crash':'GRAVITY CRASH',shogi:'3D将棋',reversi:'3Dリバーシ',
-  kyudo:'弓道','zero-dive':'深海ゼロダイブ',darts:'ダーツ','dobon-quiz':'ドボンクイズ','sector-09':'隔離区画01','sector-01':'隔離区画01','sector-02':'隔離区画02',
+  kyudo:'弓道','zero-dive':'深海ゼロダイブ',darts:'ダーツ','dobon-quiz':'ドボンクイズ','sector-09':'隔離区画01','sector-01':'隔離区画01','sector-02':'隔離区画02','sector-03':'隔離区画03｜無音倉庫',
   billiards:'ビリヤード',bowling:'ボウリング','crystal-pop':'クリスタル・ポップ','homerun-impact':'ホームラン',gunman:'早撃ちガンマン','choice-ten':'2択ラッシュ','hanger-toss':'HANGER TOSS'
 };
 const label=g=>games[g]||g;

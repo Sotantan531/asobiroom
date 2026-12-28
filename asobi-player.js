@@ -16,6 +16,7 @@
     'choice-ten': { name: '2択ラッシュ', icon: '🔤', href: '/choice-ten/play.html' },
     kyudo: { name: '弓道 — 一射の間', icon: '🏹', href: '/kyudo.html' },
     'sector-02': { name: '隔離区画02｜呪われた屋敷', icon: '🕯️', href: '/sector-02/' },
+    'sector-03': { name: '隔離区画03｜無音倉庫', icon: '🔑', href: '/sector-03/' },
     gunman: { name: '早撃ちガンマン', icon: '🤠', href: '/gunman.html' },
     'homerun-impact': { name: 'ホームラン・インパクト', icon: '⚾', href: '/homerun-impact.html' },
     'zero-dive': { name: '深海ゼロダイブ', icon: '🌊', href: '/zero-dive/' },
@@ -199,7 +200,7 @@
         await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({browserId,game,playing:!!game&&started&&Date.now()-lastInput<120000}),credentials:'omit',cache:'no-store',keepalive:true});
       }catch{}finally{busy=false;if(again){again=false;void beat();}}
     }
-    function mark(g,action){if(!game||g!==game)return;if(action==='start'){started=true;lastInput=Date.now();}else if(action==='clear')started=false;void beat();}
+    function mark(g,action){if(!game||g!==game)return;if(action==='start'){started=true;lastInput=Date.now();}else if(action==='clear'||action==='end')started=false;void beat();}
     addEventListener('online',beat);addEventListener('focus',beat);document.addEventListener('visibilitychange',()=>{if(!document.hidden)void beat();});
     setInterval(()=>{if(!document.hidden)void beat();},30000);
     void beat();
@@ -222,7 +223,12 @@
     let visible=0,visibleStart=document.hidden?0:performance.now(),play=null,errors=0;
     function elapsed(){return visible+(visibleStart?performance.now()-visibleStart:0);}
     function endPlay(){if(play){const value=Math.round((elapsed()-play.at)/1000);if(value>0)emit('play_duration',play.game,value);play=null;}}
-    function mark(g,a){if(a==='start'){endPlay();play={game:g,at:elapsed()};emit('start',g);}else if(a==='clear'){emit('clear',g);if(play?.game===g)endPlay();}}
+    function mark(g,a){
+      if(a==='start'){endPlay();play={game:g,at:elapsed()};emit('start',g);}
+      if(a==='clear')emit('clear',g);
+      // An unsuccessful run ends the session without a clear or XP.
+      if((a==='clear'||a==='end')&&play?.game===g)endPlay();
+    }
     function error(type){if(errors>=8||!enabled())return;errors++;emit('error',game,0,type);}
     if(prod){
       emit('page');

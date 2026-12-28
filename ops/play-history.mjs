@@ -48,6 +48,7 @@ export const HISTORY_GAMES = {
   'choice-ten': '2択ラッシュ',
   kyudo: '弓道 — 一射の間',
   'sector-02': '隔離区画 02｜呪われた屋敷',
+  'sector-03': '隔離区画03｜無音倉庫',
   gunman: '早撃ちガンマン',
   'homerun-impact': 'ホームラン・インパクト',
   'zero-dive': '深海ゼロダイブ',

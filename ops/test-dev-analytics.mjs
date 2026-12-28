@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { runInNewContext } from 'node:vm';
 const read = name => readFileSync(new URL(name,import.meta.url),'utf8');
-import {overview,live,liveScript} from './analytics.mjs';
+import {overview,live,liveScript,history} from './analytics.mjs';
 const now=Date.parse('2026-12-26T12:34:56+09:00');
 const day=86400000;
 const midnight=Date.parse('2026-12-26T00:00:00+09:00');
@@ -129,4 +129,27 @@ test('initial HTML needs no second fetch, unchanged overview skips refresh and m
   const before=urls.length;
   await timer();
   assert.equal(urls.length,before);
+});
+
+
+test('Sector 03 is distinct in live, overview and filtered history',async t=>{
+  const {event,usage,report,DB,sql}=fixture(t);
+  event('one',{sector_play:7,sector02_play:5,sector03_play:3},midnight);
+  usage('start','visitor','play','sector-03');
+  sql.prepare("INSERT INTO dev_presence VALUES('visitor','sector-03',1,?)").run(now);
+  for(const id of ['sector-02','sector-03']){
+    sql.prepare("INSERT INTO community_events VALUES(?,?,'捕獲試験','🐣',?,'start',10,?)").run(id,id,id,midnight);
+  }
+  const html=await report('period=today&grain=day&chartGame=sector-03');
+  assert.match(html,/2026-12-26<\/span><b>0<\/b><b>3<\/b>/);
+  assert.match(html,/隔離区画03｜無音倉庫<\/b><div class="value">3 /);
+  const {html:feed}=await (await live(request('live'),{DB})).json();
+  assert.match(feed,/隔離区画03｜無音倉庫<\/b><div class="value">1 /);
+  assert.match(feed,/<small>隔離区画03｜無音倉庫<\/small>/);
+  const page=await history(request('history/?period=today&game=sector-03'),{DB});
+  assert.equal(page.status,200);
+  const list=await page.text();
+  assert.match(list,/<option value="sector-03" selected>隔離区画03｜無音倉庫<\/option>/);
+  assert.match(list,/<span class="record-game">隔離区画03｜無音倉庫<\/span>/);
+  assert.equal(list.match(/class="record-game"/g).length,1);
 });

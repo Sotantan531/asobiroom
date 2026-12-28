@@ -64,6 +64,7 @@
   // One entry per game in the release log. Keep original publication dates
   // separate so updating a game never gives it a new-game badge.
   const updates = [
+    { id: 'sector-03', date: '2026-12-28', headline: '新作ホラー「隔離区画 03｜無音倉庫」を公開', line: '足音はしない。振り返ってマネキンを止めよう。' },
     { id: 'kyudo', date: '2026-12-27', headline: '弓道の遠的60mでオンライン対戦ができます', line: '横風を読んで、60m先の金色を狙おう。' },
     { id: 'darts', date: '2026-12-24', headline: 'ダーツの着弾音とリプレイを更新しました', line: '赤と黒のブル。音の違いを聴き比べよう。' },
     { id: 'sector-01', date: '2026-12-24', headline: '隔離区画01の庭園に時計塔と噴水が登場', line: '石像から目を離さず、夜の庭園を脱出しよう。' },
@@ -91,6 +92,7 @@
     'bowling',
     'choice-ten',
     'sector-02',
+    'sector-03',
     'reversi',
     'otoshidama-gacha',
     'new-year-jump',
@@ -249,7 +251,7 @@
       const url = (shape) => {
         if (host.art) return host.art(g.id, shape);
         if (shape === 'feature') {
-          if (g.id === 'kyudo' || features.some(([id]) => id === g.id)) return '/assets/home/play/' + g.id + '.webp?v=scene1';
+          if (g.id === 'kyudo' || g.id === 'sector-03' || features.some(([id]) => id === g.id)) return '/assets/home/play/' + g.id + '.webp?v=scene1';
           shape = 'tile';
         }
         return '/thumbs/' + g.id + '-' + shape + (shape === 'tile' ? '.webp' : '.svg') + '?v=scene1';
@@ -353,15 +355,17 @@
         ? `<a class="ap-topic" href="${esc(href)}">${svg('book')}<strong>${details.practice ? '練習' : '攻略'}</strong>${esc(title)}${svg('next')}</a>`
         : '';
       $('.ap-pocket-tip').innerHTML = tip;
-      const lines = id === 'kyudo' ? g.title.split(' — ') : id === 'darts' ? g.title.split(' ') : g.title.split('・');
-      const separator = id === 'kyudo' ? ' — ' : id === 'darts' ? ' ' : id === 'zero-dive' ? '' : '・';
+      const split = id === 'kyudo' ? ' — ' : id === 'darts' ? ' ' : id.startsWith('sector-') ? '｜' : '・';
+      const lines = g.title.split(split);
+      const separator = id === 'zero-dive' ? '' : split;
       if (id === 'zero-dive') lines.splice(0, 1, '深海', 'ゼロダイブ');
       const wordmark = lines
         .map(esc)
         .join('<span class="ap-break">' + separator + '</span><wbr>');
       feature.dataset.id = id;
+      const pickup = window.asobiCatalog?.isNew?.(g) ? '新作ゲーム' : recent.has(id) ? '最新アップデート' : 'PICK UP';
       banner.innerHTML = `<div class="ap-copy" aria-live="polite" aria-atomic="true">
-        <div class="ap-pickup">${svg('star')}${recent.has(id) ? '最新アップデート' : 'PICK UP'}</div>
+        <div class="ap-pickup">${svg('star')}${pickup}</div>
         <h2 aria-label="${esc(g.title)}">${wordmark}</h2><p>${tip || esc(line)}</p>
         <div class="ap-cta">${play(g)}${favorite(g)}</div></div>`;
       const art = picture(g, 'feature');
@@ -386,9 +390,10 @@
       el.className = 'ap-card';
       el.dataset.gameId = g.id;
       const update = recent.get(g.id);
+      const badge = window.asobiCatalog?.isNew?.(g) ? 'NEW' : '更新';
       el.innerHTML = `<div class="ap-image">
         <a class="ap-cover" href="${esc(g.href)}" data-play="${g.id}" aria-label="${esc(g.title)}を遊ぶ">
-          ${update ? `<time class="ap-updated" datetime="${update.date}">${shortDate(update.date)} 更新</time>` : ''}
+          ${update ? `<time class="ap-updated" datetime="${update.date}">${shortDate(update.date)} ${badge}</time>` : ''}
           <span class="ap-hover" aria-hidden="true">${svg('play')}</span>
         </a>${favorite(g)}
       </div>

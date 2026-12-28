@@ -151,14 +151,14 @@ function storage() {
 
 // Each VM runs the shipped player script. Pass the same localStorage to simulate
 // tabs on one device. Browser requests go directly to the in-process Worker.
-function browser({ send }, localStorage = storage(), privacy = { globalPrivacyControl: true }) {
+function browser({ send }, localStorage = storage(), privacy = { globalPrivacyControl: true }, path='/darts/', clock=performance) {
   const events = new EventTarget();
   const traffic = [];
   const connection = { onLine: true, ...privacy };
   const sandbox = {
-    crypto: webcrypto, location: new URL('/darts/', origin), navigator: connection,
+    crypto: webcrypto, location: new URL(path, origin), navigator: connection,
     localStorage, sessionStorage: storage(), document: new EventTarget(),
-    Date, URL, performance, AbortController, CustomEvent, setTimeout, clearTimeout,
+    Date, URL, performance: clock, AbortController, CustomEvent, setTimeout, clearTimeout,
     setInterval() {}, // No background polling between test cases.
     addEventListener: events.addEventListener.bind(events),
     dispatchEvent: events.dispatchEvent.bind(events),
@@ -179,8 +179,10 @@ function browser({ send }, localStorage = storage(), privacy = { globalPrivacyCo
   };
   sandbox.window = sandbox;
   runInNewContext(playerSource, sandbox, { filename: 'asobi-player.js' });
+  const activity = readFileSync(new URL('../asobi-activity.js', import.meta.url), 'utf8');
+  runInNewContext(activity, sandbox, { filename: 'asobi-activity.js' });
   return {
-    player: sandbox.asobiPlayer, connection, traffic, localStorage,
+    activity: sandbox.asobiActivity, player: sandbox.asobiPlayer, connection, traffic, localStorage,
     pending: () => JSON.parse(localStorage.getItem(queueKey) || '[]'),
     storageEvent: key => events.dispatchEvent(Object.assign(new Event('storage'), { key })),
   };
@@ -386,4 +388,52 @@ test('anonymous measurements exclude profile data and respect browser and site o
   }
   assert.equal(db.sql.prepare("SELECT COUNT(*) n FROM dev_usage_events WHERE kind='play' AND game='darts'").get().n, 1);
   assert.equal(db.sql.prepare('SELECT COUNT(*) n FROM community_events').get().n, 0);
+});
+
+
+test('Sector 03 runs share profile, feed and usage without awarding a clear on capture', async t => {
+  const db = fixture(t);
+  const id = 'sector-03';
+  let elapsed = 50;
+  const clock = { now: () => elapsed };
+  const { player, activity, traffic, localStorage, pending } = browser(db, storage(), {}, '/sector-03/', clock);
+  async function settled() {
+    // Session validation uses Web Crypto on a separate thread.
+    for (let attempt = 0; attempt < 1000; attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 2));
+      if (!pending().length && traffic.every(call => call.status)) return;
+    }
+    assert.fail('In-memory requests did not settle');
+  }
+  await player.ready();
+  assert.equal(player.GAMES[id].name, '隔離区画03｜無音倉庫');
+  assert.equal(player.GAMES[id].href, '/sector-03/');
+  for (const [end, seconds] of [['end', 8], ['clear', 47]]) {
+    activity.play(id);
+    await settled();
+    assert.equal(db.sql.prepare('SELECT playing FROM dev_presence WHERE game=?').get(id).playing, 1);
+    elapsed += seconds * 1000;
+    player.record(id, end);
+    await settled();
+    assert.equal(db.sql.prepare('SELECT playing FROM dev_presence WHERE game=?').get(id).playing, 0);
+    if (end === 'end') {
+      assert.equal(player.get().clears, 0);
+      assert.equal(player.get().xp, 10);
+    }
+    elapsed += 5000; // Time spent on the result screen must not count.
+  }
+  assert.equal(player.get().games[id], 2);
+  assert.equal(player.get().clears, 1);
+  assert.equal(player.get().xp, 45);
+  assert.equal(JSON.parse(localStorage.getItem('asobiroom.catalog.recent.v1'))[id], now);
+  const { feed, leaderboard } = await player.community();
+  assert.deepEqual(feed.map(row => [row.game, row.action]), [[id, 'start'], [id, 'start']]);
+  assert.equal(leaderboard[0].xp, 45);
+  assert.equal((await activity.summary()).games[id], 2);
+  assert.equal((await db.request('popularity')).periods.today.games[id], 2);
+  const events = traffic.filter(row => row.route === '/api/dev-telemetry');
+  assert.ok(events.every(row => row.data.game === id));
+  assert.deepEqual(events.map(row => row.data.kind), ['page','start','play_duration','start','clear','play_duration']);
+  assert.deepEqual(events.filter(row => row.data.kind === 'play_duration').map(row => row.data.value), [8, 47]);
+  assert.ok(traffic.every(row => row.status === 200));
 });

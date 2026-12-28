@@ -11,6 +11,7 @@
     'hanger-toss': ['06fabe5d2b5a','22089bc9c685'],
     'choice-ten': ['52c27e7ab290','567c34de724c'],
     'kyudo': ['b298ca8c45b5','9e71105ec1df'],
+    'sector-03': ['21e57cd9463e','ebb564ec5b82'],
     'sector-02': ['b2267daa50e4','ce862c35d7e4'],
     'gunman': ['58174ade3def','0b098e3378cc'],
     'homerun-impact': ['207ffd7ab6e2','9fbf2e169586'],
