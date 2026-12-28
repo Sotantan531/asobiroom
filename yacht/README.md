@@ -1,0 +1,27 @@
+# YACHT ／ ヨット
+
+認証付き Asobiroom DEV の「開発中」用。ゲームIDは `yacht`。1〜4人の12ターン制。スコアを早く確保するか、キープして上段63点や大きな役に挑むかを、同じ盤面と得点表で判断できるようにした。
+
+## 起動
+
+Node 24 でこのディレクトリから `npm ci`、`npm run check`、`npm run build`。ビルドはここから実行する。共通ナビ、時計、音量、アイコンは親ディレクトリから読み込む。静的資産は dist/public、サービス本体は dist/worker.js と dist/rapier.wasm に分離している。リポジトリ全体をアップロードしない。
+
+- `node serve.mjs` で 127.0.0.1 のポート3377に Miniflare を起動。ローカルの対戦とランキングは停止時に消える。
+- `python -m http.server 3378 -d dist/public --bind 127.0.0.1` はオフラインモードの試験用。別プロセスで `python test/browser.py` と `python test/browser.py bench`。画像の保存先は CAPTURES で指定。
+- `npm test`、`node --test test/server.mjs`、`node test/gateway.mjs`、`python test/physics-browser.py`。確率の監査とCPUの再計算は [物理検証](test/physics.md) と [戦略](STRATEGY.md) を参照。
+- `PORT=3391 node test/gateway.mjs --serve` で認証通過後のルートのみローカルに模擬。別プロセスから `python test/bonus.py`、`python test/modes.py`。前者は試験用のセーブを使う。後者は実際に投球する。Python 版 Playwright と Chromium を使う。
+
+## 3D と音
+
+- Blender で art/ivory.py を実行して models/ivory.glb を生成。ノーマルと頂点色を保持した凹面。art/textiles.py で独自の革・木・フェルトなどを作る。トレイ、卓、カップと照明は src/workshop.ts と src/light.ts。art/covers.py で実際のカメラとロゴから表紙を撮影。紙地はアイボリー色に微量のガウスノイズを加えた WebP。
+- オリジナル楽曲、ファンファーレ、衝突素材は Sound で制作。Web Audio で衝突位置、素材、強さに合わせて再生。革擦れと共鳴音は合成。既存の効果音や外部楽曲は使用しない。
+- Three.js は MIT、Rapier は Apache-2.0。ビルドで licenses.txt を同梱。クライアントとサーバーで同一の Rapier バイナリを使用。esbuild はコンパイル時のみ使用する。
+
+## DEV の経路
+
+公開カタログ、サイトマップ、本番 Worker は対象外。現行の asobiroom-dev に対し server/gateway.mjs の registerYacht で認証後の /dev/yacht/ と既存一覧、進捗IDのみを追加する。単独ゲーム用サービス asobiroom-yacht-dev を YACHT_DEV で参照する。サービスに公開経路を設定しない。外部ホストからの直接起動を拒否する。セッションCookieをサービスへ転送しない。
+
+- クライアントは共通の AsobiRoom、devArcade、DEV端末のプロフィール、お気に入りと履歴を利用。開始と完了を記録する。公開人気集計、公開XP、公開ランキング、広告への送信は行わない。対戦時のプレイ記録は本人分、交代制では1人目を記録する。
+- 既存の GameRoom の8文字コード、トークン、手番検証、部屋ごとの Durable Object という構成を踏襲。既存クライアントは退室・人数や投球状態が異なるため専用 WebSocket を使用。ハイバネーション対応。2時間の無操作で部屋消去。タブを再読み込みした場合は同じコードで「参加」すると同一タブの参加証を再利用する。明示退室すると試合を中断し、残りの人は待機画面へ戻る。
+- 投球の検証はサーバーで実行。全座標を送らず投球条件から再生する。攻撃的なクライアントが申告した合計点は使わない。ソロの任意参加ランキングは既存のスポーツ記録と同様のカジュアルな個人ベスト方式で、DEV専用のストレージに分離。12役の確定出目から再計算するが、ローカル投球の真正性まで保証しない。
+- デプロイ時は共有ポータルの現在の100%配信版、全モジュール、設定を読み直す。新規バージョンは既存バインディングの継承と1個のサービス追加。直前版が変わった場合は再確認。ポータルを戻す場合は後続の変更がなければ記録した旧バージョンを再指定する。変更があれば現在のモジュールに対しこのゲームの差分だけを逆適用する。対戦データは削除しない。

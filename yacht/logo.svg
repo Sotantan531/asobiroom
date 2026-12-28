@@ -1,0 +1,14 @@
+<svg viewBox="0 0 472 244" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="YACHT ヨット">
+<defs>
+ <linearGradient id="foil" x2="0" y2="1"><stop stop-color="#fff9d3"/><stop offset=".37" stop-color="#f2cf8d"/><stop offset=".67" stop-color="#fbe9b6"/><stop offset="1" stop-color="#c28a43"/></linearGradient>
+ <path id="title" fill-rule="evenodd" d="M9 108h44v4l-10 1 21 35 19-35-10-1v-4h30v4l-10 2-26 43v29l13 2v4H34v-4l13-2v-29-1l-26-42-12-2Z M85 192v-4l10-2 35-80h6l36 80 9 2v4h-43v-4l12-2-9-21h-30l-8 21 12 2v4Zm29-34h24l-12-29Z M256 111l1 25h-4q-6-24-26-24-26 0-26 38 0 38 27 38 20 0 28-25h4l-3 24q-13 7-32 7-46 0-46-44 0-44 47-44 16 0 30 5Z M274 108h42v4l-11 2v31h35v-31l-11-2v-4h42v4l-11 2v72l11 2v4h-42v-4l11-2v-34h-35v34l11 2v4h-42v-4l11-2v-72l-11-2Z M383 108h80l2 24h-4q-5-19-17-18h-11v72l13 2v4h-46v-4l13-2v-72h-11q-12 0-17 18h-4Z"/>
+</defs>
+<g fill="url(#foil)">
+ <path d="M234 5q-4 40 0 66-21-5-46 0 33-25 46-66Zm6 13 1 53q18-7 43-5-31-17-44-48ZM181 75q39 5 112-4l-19 13q-32-5-62 3-15-1-31-12Zm9 16q20 3 44-2 29-7 52 0-16-2-42 4-34 7-54-2Z"/>
+ <path d="m160 68 6 6-6 6-6-6Zm152 0 6 6-6 6-6-6Z"/>
+ <path d="m20 74 127-1v2Zm432 0-127-1v2ZM43 224l135-1v2Zm386 0-135-1v2Z"/>
+</g>
+<use href="#title" y="3" fill="#704224"/>
+<use href="#title" fill="url(#foil)" stroke="#ffedba" stroke-width=".7"/>
+<text x="241" y="232" fill="#ffe9b9" font-family="serif" font-size="21" font-weight="bold" letter-spacing="10" text-anchor="middle">ヨット</text>
+</svg>

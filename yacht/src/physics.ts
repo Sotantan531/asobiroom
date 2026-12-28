@@ -1,0 +1,356 @@
+import R from '@dimforge/rapier3d-compat'
+import { SPEC, upward } from './dimensions.ts'
+export { SPEC, upward }
+
+export type Vector = { x: number; y: number; z: number }
+export type Rotation = Vector & { w: number }
+export type Pose = { position: Vector; rotation: Rotation }
+export type Frame = { time: number; dice: Pose[]; cup: Pose }
+export type Impact = { time: number; kind: 'die' | 'felt' | 'wood' | 'cup'; speed: number; x: number }
+export type Fault = 'escape' | 'tilt' | 'stack' | 'wall' | 'timeout'
+export type Recovery = { time: number; index: number; reason: Fault }
+export type Throw = {
+  faces: number[]
+  frames: Frame[]
+  impacts: Impact[]
+  retries: number
+  corrections: Recovery[]
+  duration: number
+}
+
+let ready: Promise<void> | undefined
+export function initPhysics(): Promise<void> {
+  return (ready ??= R.init())
+}
+
+const { half, bevel, width, depth, mass, hz } = SPEC
+// Rapier narrow phase is more robust near unit-sized dice. Everything
+// outside these conversions (including the entire renderer) remains SI.
+const scale = 1 / (2 * half)
+const internal = ({ x, y, z }: Vector) => ({ x: x * scale, y: y * scale, z: z * scale })
+const metric = ({ x, y, z }: Vector) => ({ x: x / scale, y: y / scale, z: z / scale })
+const panel = (w: number, h: number, d: number, x: number, y: number, z: number) =>
+  R.ColliderDesc.cuboid(w * scale, h * scale, d * scale).setTranslation(x * scale, y * scale, z * scale)
+const zero = { x: 0, y: 0, z: 0 },
+  identity = { ...zero, w: 1 }
+const magnitude2 = ({ x, y, z }: Vector) => x * x + y * y + z * z
+const clamp = (x: number) => Math.max(0, Math.min(1, x))
+function smooth(t: number) {
+  const s = clamp(t)
+  return s * s * (3 - 2 * s)
+}
+
+// All randomness comes from one per-throw seed. Avoid transcendental Math APIs in
+// the replay path: even 1 ulp of input variation can change a chaotic trajectory.
+function generator(seed: number) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+    t ^= t + Math.imul(t ^ (t >>> 7), 61 | t)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+const PI = Math.PI
+function sin(t: number) {
+  let x = t - 2 * PI * Math.round(t / (2 * PI))
+  if (x > PI / 2) x = PI - x
+  if (x < -PI / 2) x = -PI - x
+  const y = x * x
+  return (
+    x *
+    (1 -
+      y * (1 / 6 - y * (1 / 120 - y * (1 / 5040 - y * (1 / 362880 - y * (1 / 39916800 - y / 6227020800))))))
+  )
+}
+const cos = (x: number) => sin(x + PI / 2)
+
+// Uniform on S³, including arbitrary yaw. A uniform Euler-angle triple biases
+// individual faces and is particularly problematic on very short pours.
+function randomRotation(r: () => number): Rotation {
+  const u = r(),
+    a = r() * 2 * PI,
+    b = r() * 2 * PI
+  const s = Math.sqrt(1 - u),
+    t = Math.sqrt(u)
+  return { x: s * sin(a), y: s * cos(a), z: t * sin(b), w: t * cos(b) }
+}
+
+function tray(world: R.World) {
+  const { rail, flare, radius } = SPEC
+  const felt = world.createCollider(
+    panel(width / 2 + 0.008, 0.006, depth / 2 + 0.008, 0, -0.006, 0)
+      .setFriction(0.49)
+      .setRestitution(0.29),
+  )
+  function wall(x: number, z: number, ang: number, span: number) {
+    const s = sin(ang / 2),
+      t = cos(ang / 2)
+    const slope = flare / rail,
+      tilt = -slope / 2
+    const offset = 0.005 + flare / 2
+    world.createCollider(
+      panel(0.005, rail / 2 + 0.00008, span / 2, x + offset * cos(ang), rail / 2, z - offset * sin(ang))
+        .setRotation({ x: s * sin(tilt), y: s * cos(tilt), z: t * sin(tilt), w: t * cos(tilt) })
+        .setFriction(0.42)
+        .setRestitution(0.37),
+    )
+  }
+  for (const sign of [-1, 1]) {
+    wall((sign * width) / 2, 0, sign > 0 ? 0 : PI, depth)
+    wall(0, (-sign * depth) / 2, (sign * PI) / 2, width)
+    for (const other of [-1, 1]) {
+      // A tangent across each corner closely follows the 12 mm inner fillet.
+      const d = radius * (1 - Math.SQRT1_2)
+      wall(
+        sign * (width / 2 - d),
+        -other * (depth / 2 - d),
+        ((sign > 0 ? 1 : 3) * other * PI) / 4,
+        2 * radius,
+      )
+    }
+  }
+  // Catch missed pours on the walnut below the tray rather than letting a
+  // lost die accelerate indefinitely while the other dice come to rest.
+  world.createCollider(panel(0.5, 0.015, 0.375, 0, -0.024, 0).setFriction(0.56).setRestitution(0.22))
+  return felt.handle
+}
+
+function cup(world: R.World) {
+  const { cupHeight: h, cupRadius: radius, cupFlare: f, leather, cupBase } = SPEC
+  const b = world.createRigidBody(
+    R.RigidBodyDesc.kinematicPositionBased().setTranslation(-0.055 * scale, 0.002 * scale, 0),
+  )
+  // Tangential staves and a floor form a hollow, open kinematic vessel.
+  const add = (shape: R.ColliderDesc) =>
+    world.createCollider(shape.setFriction(0.38).setRestitution(0.24), b)
+  add(
+    R.ColliderDesc.cylinder((cupBase * scale) / 2, (radius + leather) * scale).setTranslation(
+      0,
+      (cupBase * scale) / 2,
+      0,
+    ),
+  )
+  const count = 12,
+    slope = -f / (2 * h),
+    d = radius + (leather + f) / 2
+  const span = ((radius + leather + f) * sin(PI / count)) / cos(PI / count)
+  for (let i = 0; i < count; i++) {
+    const a = (i * 2 * PI) / count,
+      s = sin(a / 2),
+      t = cos(a / 2)
+    add(
+      panel(leather / 2, h / 2, span, d * cos(a), h / 2, -d * sin(a)).setRotation({
+        x: s * sin(slope),
+        y: s * cos(slope),
+        z: t * sin(slope),
+        w: t * cos(slope),
+      }),
+    )
+  }
+  return b
+}
+
+// Lift and shake, then pour by pivoting over the left rail. The dice are free
+// bodies throughout. No placement, face adjustment or release-frame impulse.
+function motion(r: () => number, strength: number) {
+  const phase = 2 * PI * r(),
+    amp = 0.82 + strength * 0.36,
+    sideways = (r() - 0.5) * 0.036
+  return (time: number): Pose => {
+    const lift = smooth(time / 0.27),
+      tilt = smooth((time - 0.3) / 0.33),
+      pour = smooth((time - 0.56) / 0.2)
+    const back = smooth((time - 0.808) / 0.34),
+      shake = smooth(time / 0.1) * (1 - smooth((time - 0.31) / 0.21)) * amp
+    const wobble = time * 10 * PI + phase
+    const x =
+      -0.055 - 0.08 * tilt + (0.03 + 0.024 * strength) * pour - 0.2 * back + 0.005 * shake * sin(wobble)
+    const y =
+      0.002 + 0.034 * lift + 0.086 * tilt + 0.002 * pour + 0.04 * back + 0.005 * shake * sin(wobble + 0.55)
+    const z = 0.011 * shake * cos(wobble) + sideways * tilt
+    const a = (-2.29 * tilt - 0.08 * pour + 0.08 * shake * sin(wobble - 0.8) + 0.45 * back) * 0.5
+    const b = (0.09 * shake * cos(wobble) - sideways * tilt * 4) * 0.5
+    return {
+      position: { x, y, z },
+      rotation: { x: sin(b) * cos(a), y: -sin(b) * sin(a), z: sin(a) * cos(b), w: cos(a) * cos(b) },
+    }
+  }
+}
+
+function load(world: R.World, r: () => number, count: number, strength: number) {
+  // Rapier derives round-cuboid inertia from its small *core*. Give every
+  // die the same centred, isotropic approximation of the full resin body.
+  const inertia = (mass * ((2 * half - 0.0005) * scale) ** 2) / 6
+  const k = (half - bevel) * scale
+  const shape = R.ColliderDesc.roundCuboid(k, k, k, bevel * scale)
+    .setMassProperties(mass, zero, { x: inertia, y: inertia, z: inertia }, identity)
+    .setRestitution(0.54)
+    .setFriction(0.31)
+    .setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS)
+    .setContactForceEventThreshold(0.26 * scale)
+  const phase = r() * 2 * PI,
+    spin = () => (r() - 0.5) * (34 + strength * 30)
+  return Array.from({ length: count }, (_, i) => {
+    const a = phase + (2 * PI * i) / 3 + (i > 2 ? PI / 3 : 0),
+      radius = count === 1 ? 0.014 * r() : 0.0193
+    const b = world.createRigidBody(
+      R.RigidBodyDesc.dynamic()
+        .setTranslation(
+          (-0.055 + radius * cos(a)) * scale,
+          (0.024 + 0.033 * (i > 2 ? 1 : 0)) * scale,
+          radius * sin(a) * scale,
+        )
+        .setRotation(randomRotation(r))
+        .setLinvel((r() - 0.5) * 0.25 * scale, r() * 0.15 * scale, (r() - 0.5) * 0.25 * scale)
+        .setAngvel({ x: spin(), y: spin(), z: spin() })
+        .setAngularDamping(1.1)
+        .setLinearDamping(0.12)
+        .setCcdEnabled(true)
+        .setSoftCcdPrediction(0.005 * scale),
+    )
+    world.createCollider(shape, b)
+    return b
+  })
+}
+
+function pose(body: R.RigidBody): Pose {
+  return { position: metric(body.translation()), rotation: body.rotation() }
+}
+
+// The dwell interval guards against a valid-looking apex, edge and spinning
+// dice. Being flat alone is insufficient: a die may rest on a rail or another die.
+export function rest(pose: Pose, quiet: number, elapsed: number): number | Fault | null {
+  const { position: p, rotation } = pose
+  if (p.y < -0.005 || Math.abs(p.x) > width / 2 + 0.013 || Math.abs(p.z) > depth / 2 + 0.013)
+    return 'escape'
+  if (quiet < SPEC.settleTicks) return elapsed >= 2.4 ? 'timeout' : null
+  if (Math.abs(p.x) > width / 2 - half + 0.002 || Math.abs(p.z) > depth / 2 - half + 0.002) return 'wall'
+  if (p.y > 2 * half) return 'stack'
+  const top = upward(rotation)
+  if (!(top.dot >= SPEC.minUp && Math.abs(p.y - half) < 0.0008)) return 'tilt'
+  return top.face
+}
+
+function relaunch(b: R.RigidBody, r: () => number, reason: Fault) {
+  // Give a cocked die a small upward toss with a lateral component away from
+  // the nearest rail. Only a die already outside the box is collected and
+  // reintroduced above the adjacent edge. Never select or correct its face.
+  let p = metric(b.translation())
+  if (reason === 'escape' && (p.y < -0.005 || Math.abs(p.x) > 0.2 || Math.abs(p.z) > 0.16)) {
+    p = { x: Math.max(-0.1, Math.min(0.1, p.x)), y: 0.051, z: Math.max(-0.06, Math.min(0.06, p.z)) }
+    b.setTranslation(internal(p), true)
+  }
+  const vy = reason === 'escape' ? 0.94 : 0.64 + 0.12 * r()
+  const flight = (vy + Math.sqrt(vy * vy + 2 * SPEC.gravity * Math.max(0, p.y - half))) / SPEC.gravity
+  const toward = (start: number, span: number) =>
+    Math.max(-0.75, Math.min(0.75, ((r() - 0.5) * span - start) / flight))
+  b.setLinvel(internal({ x: toward(p.x, 0.097), y: vy, z: toward(p.z, 0.06) }), true)
+  b.setAngvel({ x: (r() - 0.5) * 65, y: (r() - 0.5) * 50, z: (r() - 0.5) * 65 }, true)
+}
+
+export function simulate(seed: number, count: number, strength = 0.5, capture = true): Throw {
+  if (
+    !Number.isSafeInteger(seed) ||
+    !Number.isInteger(count) ||
+    count < 1 ||
+    count > 5 ||
+    !Number.isFinite(strength)
+  )
+    throw new RangeError('Invalid throw')
+  strength = clamp(strength)
+  const r = generator(seed)
+  const world = new R.World({ x: 0, y: -SPEC.gravity * scale, z: 0 })
+  const events = capture ? new R.EventQueue(true) : undefined
+  world.timestep = 1 / hz
+  world.lengthUnit = 2 * half * scale
+  world.maxCcdSubsteps = 2
+  world.numSolverIterations = 3
+  world.integrationParameters.contact_natural_frequency = 52
+  const frames: Frame[] = [],
+    impacts: Impact[] = [],
+    corrections: Recovery[] = []
+  try {
+    const felt = tray(world),
+      vessel = cup(world),
+      path = motion(r, strength)
+    const bodies = load(world, r, count, strength)
+    const map = new Map(bodies.map((b) => [b.collider(0).handle, b]))
+    const cupParts = new Set(
+      Array.from({ length: vessel.numColliders() }, (_, i) => vessel.collider(i).handle),
+    )
+    const stable = bodies.map(() => 0),
+      since = bodies.map(() => 0),
+      faces = bodies.map(() => 0)
+    let recovery = -100
+    if (capture) frames.push({ time: 0, cup: pose(vessel), dice: bodies.map(pose) })
+    for (let tick = 1; tick <= hz * 10; tick++) {
+      const time = tick / hz
+      // Always sample at 120 Hz. Subdivide shaking and impacts in two on both
+      // client and server. Speculative CCD protects thin moving cup walls,
+      // then relaxes as the dice leave to preserve bounce on felt.
+      if (tick === 83) for (const b of bodies) b.setSoftCcdPrediction(0.0028 * scale)
+      const parts = time < 0.97 || (tick - recovery >= 12 && tick - recovery <= 26) ? 2 : 1
+      world.timestep = 1 / (hz * parts)
+      for (let j = 1; j <= parts; j++) {
+        if (time <= 1.16) {
+          const next = path(time - (parts - j) / (hz * parts))
+          vessel.setNextKinematicTranslation(internal(next.position))
+          vessel.setNextKinematicRotation(next.rotation)
+        }
+        world.step(events)
+        events?.drainContactForceEvents((e) => {
+          const a = e.collider1(),
+            b = e.collider2()
+          const da = map.get(a),
+            db = map.get(b)
+          const die = da ?? db
+          if (!die) return
+          const other = da ? b : a
+          const kind = da && db ? 'die' : other === felt ? 'felt' : cupParts.has(other) ? 'cup' : 'wood'
+          const x = (da && db ? (da.translation().x + db.translation().x) / 2 : die.translation().x) / scale
+          // Integrate force over the substep, then divide by nominal die
+          // mass to give the mixer an impulse-equivalent speed in m/s.
+          const speed = e.totalForceMagnitude() / (mass * hz * parts * scale)
+          impacts.push({ time, kind, x, speed })
+        })
+      }
+      if (capture) frames.push({ time, cup: pose(vessel), dice: bodies.map(pose) })
+      if (time < 0.9) continue
+      const results = bodies.map((b, i) => {
+        if (faces[i]) return faces[i]
+        // Let an auto-toss clear the rim before checking bounds again. A die
+        // outside the box must not receive a fresh impulse on every tick.
+        if (since[i] > 0 && tick - since[i] < hz / 5) return null
+        const slow =
+          magnitude2(b.linvel()) < (SPEC.maxSlide * scale) ** 2 &&
+          magnitude2(b.angvel()) < SPEC.maxSpin ** 2
+        stable[i] = slow ? stable[i] + 1 : 0
+        return rest(pose(b), stable[i], (tick - since[i]) / hz)
+      })
+      if (results.includes(null)) continue
+      // Wait for the whole set before recovery so early contacts remain real.
+      // Accepted dice stay as passive obstacles and cannot be scored twice.
+      for (const [i, result] of results.entries()) {
+        if (faces[i] || result === null) continue
+        if (typeof result === 'number') {
+          faces[i] = result
+          bodies[i].sleep()
+        } else {
+          corrections.push({ time, index: i, reason: result })
+          stable[i] = 0
+          since[i] = tick
+          relaunch(bodies[i], r, result)
+        }
+      }
+      if (faces.every(Boolean))
+        return { faces, frames, impacts, retries: corrections.length, corrections, duration: time }
+      for (const [i, b] of bodies.entries()) if (faces[i]) b.setBodyType(R.RigidBodyType.Fixed, false)
+      recovery = tick
+    }
+    throw new Error('Unstable throw')
+  } finally {
+    events?.free()
+    world.free()
+  }
+}

@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="theme-color" content="#102c26" />
+    <title>ヨット | YACHT — asobiroom DEV</title>
+    <meta
+      name="description"
+      content="5つのサイコロを振って、最高の組み合わせを狙え！残すか、振り直すか。運と戦略が勝負を決める、本格3Dダイスゲーム。"
+    />
+    <link rel="icon" href="./icon-192.png" />
+    <link rel="stylesheet" href="./asobi-stage.css" />
+    <link rel="stylesheet" href="./style.css" />
+    <script
+      data-check-entry
+      data-home="/dev/"
+      data-experimental
+      data-game="yacht"
+      data-favorite-key="asobiroom.library.dev.favorites.v1"
+      data-theme-key="asobiroom.library.dev.theme.v1"
+      src="./asobi-runtime.js"
+    ></script>
+    <script defer src="./guide.js"></script>
+    <script defer src="./asobi-controls.js"></script>
+    <script type="module" data-asobi-required src="./main.js"></script>
+  </head>
+  <body>
+    <header><a href="/dev/">asobiroom</a></header>
+    <script defer src="./progress.js"></script>
+    <main id="app" class="title">
+      <div id="table">
+        <div id="hud">
+          <button id="menuBtn" aria-label="ゲームメニュー">
+            <svg viewBox="0 0 24 24" class="icon"><path d="M3 5h18M3 12h18M3 19h18" /></svg>
+          </button>
+          <span id="playerName"></span> <strong id="points"></strong>
+          <div id="round"></div>
+          <div id="left"></div>
+        </div>
+        <div id="scene">
+          <canvas id="board" aria-label="サイコロをタップでキープ・解除。数字キー1から5でも選べます"></canvas>
+          <canvas id="spark"></canvas>
+          <div id="award"></div>
+          <button hidden id="skip">演出をスキップ »</button>
+        </div>
+        <div id="actions">
+          <span id="hint"></span>
+          <button id="roll" class="gold"></button>
+          <button id="speed" hidden></button>
+          <div id="coach" hidden><span></span><button id="dismiss">スキップ</button></div>
+        </div>
+      </div>
+      <section id="sheet" aria-label="得点表">
+        <div class="paperhead">
+          <h2>得点表</h2>
+          <button id="compare">一覧を見る ⤢</button>
+        </div>
+        <div id="names"></div>
+        <div id="scores"></div>
+        <div id="bonus"></div>
+        <div id="foot"><button id="confirm"></button></div>
+      </section>
+      <section id="menu">
+        <div id="mark"><img src="./logo.svg" alt="YACHT ヨット" /></div>
+        <div id="choices">
+          <button id="resume" class="gold" hidden>つづきから</button>
+          <button id="solo" class="primary">ひとりで遊ぶ</button>
+          <button id="cpu">CPUと対戦</button>
+          <button id="local">みんなで遊ぶ</button>
+          <button id="online">オンライン対戦</button>
+        </div>
+        <div id="extras">
+          <button id="help">遊び方</button><button id="records">プレイ記録</button
+          ><button id="settings">設定</button>
+        </div>
+      </section>
+      <div id="loading"><img src="./logo.svg" alt="YACHT" />テーブルを準備中…</div>
+      <dialog id="dialog"></dialog>
+      <div role="status" id="toast" hidden></div>
+    </main>
+  </body>
+</html>
