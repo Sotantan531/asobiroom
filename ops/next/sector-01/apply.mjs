@@ -52,7 +52,7 @@ export function coverFrame(aspect) {`);
       glow(camera,eye,game.hunters,c,.75,gold,reduce ? .3 : .35+.09*Math.cos(time*2.5));
     const d = game.detector;`);
   patch('hud.js',"      case 'picked':",`      case 'wax':
-        say(game, '庭師の蝋管を回収　タイトルの事件簿で再生記録を確認', 3.5);
+        say(game, '庭師の蝋管を回収', 3.5);
         break;
       case 'picked':`);
   patch('hud.js','    panel.showModal();',`    $('#film-tools').hidden = guide || paused;

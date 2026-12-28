@@ -4,7 +4,6 @@ import {createScene} from './escape-scene.js';
 import {createAudio} from './audio.js';
 import {controls} from './escape-input.js';
 import {clearCase,fastest,setTime,timeText} from '/dev/refresh/next/sector-common/records.js';
-import {openArchive} from '/dev/refresh/next/sector-common/archive.js';
 
 const room=window.AsobiRoom,timeline=room?.clock||window;
 const $=id=>document.getElementById(id);
@@ -201,7 +200,6 @@ on($('directory'),'pointerup',e=>{
 });
 on(plan,'close',resume);
 on($('guide'),'click',()=>$('guideDialog').showModal());
-on($('read-case'),'click',()=>openArchive('03'));
 for(const id of ['settings','pauseSettings'])on($(id),'click',()=>{
   $('options').querySelector('[name=level]').disabled=s.phase==='play';
   $('options').showModal();

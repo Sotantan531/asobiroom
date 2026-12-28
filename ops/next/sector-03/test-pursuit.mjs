@@ -13,6 +13,8 @@ assert.throws(()=>buildEscape(files));
 assert(!/消灯する|ライト|id="(use|lamp|lives|cue)"/.test(files['index.html']));
 assert(!/game\.(use|lamp)|Key[EF]/.test(files['escape-input.js']));
 assert(files['broadcast.html'].includes('id="play-late"'));
+assert(!/事件簿|旧作|broadcast\.html|read-case/.test(files['index.html']));
+assert(!/read-case|openArchive|archive\.js/.test(files['escape.js']));
 const skin=e=>[e.x,e.z,e.yaw,e.pose,e.stride];
 for(const l of Object.values(LEVELS))assert(l.speed>DASH);
 const pools=new Set();

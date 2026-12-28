@@ -56,6 +56,15 @@ measure = """sel=>{
     const start=document.querySelector('#start').getBoundingClientRect();
     if(start.y<0||start.bottom>innerHeight+.5)bad.push(['start off screen',start.toJSON()]);
     if(Math.abs(start.width-r.width)>2)bad.push(['start width',start.width,r.width]);
+    const row=[...root.querySelectorAll('.series-tools button')].map(e=>e.getBoundingClientRect());
+    if(Math.abs(row[0].left-start.left)>2||Math.abs(row.at(-1).right-start.right)>2)
+      bad.push(['tools do not span start',row]);
+    for(const [i,box] of row.entries()){
+      if(box.width<=0||box.height<=0||Math.abs(box.width-row[0].width)>1||
+         box.top<start.bottom||Math.abs(box.top-row[0].top)>1||
+         Math.abs(box.bottom-row[0].bottom)>1||(i&&box.left<row[i-1].right))
+        bad.push(['tools not in one row below start',i,box.toJSON()]);
+    }
     for(const svg of root.querySelectorAll('button svg,a svg')){
       const icon=svg.getBoundingClientRect();
       if(icon.width>40||icon.height>40)bad.push(['oversize icon',name(svg.parentElement)]);
@@ -78,14 +87,24 @@ measure = """sel=>{
 }"""
 
 
+def shared_menu(chapter, width):
+    result = measurements[f'{chapter}-{width}-menu'].copy()
+    # Two buttons share the row in 03, three in 01 and 02.
+    for selector in ('#guide', '#settings'):
+        button = result[selector]
+        result[selector] = {**button, 'rect': button['rect'][1::2]}  # y and height
+    return result
+
+
 def exercise(browser, chapter, phone):
     width, height = (390, 844) if phone else (1366, 768)
     ctx, page, errors = context(browser, files, assets, width, height, phone)
     expect.set_options(timeout=45000)
     root = '/dev/' if chapter == '03' else '/dev/refresh/'
     guide = {'01': '#panel', '02': '#manual', '03': '#guideDialog'}[chapter]
-    archive = {'01': '#sector-archive', '02': '#duty-archive', '03': '#read-case'}[chapter]
-    episode = {'01': '#to-plant', '02': '#duty-select', '03': 'a[href="broadcast.html"]'}[chapter]
+    tools = ['#guide', '#settings']
+    if chapter != '03':
+        tools.append({'01': '#to-plant', '02': '#duty-select'}[chapter])
     panel = '#panel' if chapter == '01' else '#terminal'
     level = 'data-level' if chapter == '03' else 'data-difficulty'
     click = page.tap if phone else page.click
@@ -103,7 +122,17 @@ def exercise(browser, chapter, phone):
         expect(page.locator('#start')).to_be_enabled(timeout=45000)
         expect(page.locator('#menu .hero h1')).to_contain_text(chapter)
         expect(page.locator('#menu .hero [' + level + ']')).to_have_count(3)
-        for selector in ('#start', '#guide', '#settings', episode, archive):
+        menu = page.locator('#menu')
+        removed = '#sector-archive, #duty-archive, #read-case, a[href*="broadcast.html"]'
+        expect(menu.locator(removed)).to_have_count(0)
+        labels = menu.text_content()
+        assert not any(label in labels for label in ('事件簿', '旧作', '消灯当番'))
+        # Legacy script targets outside the menu must not be interactive.
+        assert page.locator(removed).evaluate_all(
+            'els=>els.every(e=>e.tabIndex<0 && !e.getClientRects().length)')
+        buttons = menu.locator('.series-tools button, .series-tools a')
+        assert buttons.evaluate_all("els=>els.map(e=>'#'+e.id)") == tools
+        for selector in ['#start', *tools]:
             expect(page.locator('#menu .hero ' + selector)).to_be_visible()
             expect(page.locator('#menu .hero ' + selector)).to_be_enabled()
         expect(page.locator('asobi-controls [data-panel=home]')).to_be_visible()
@@ -113,14 +142,29 @@ def exercise(browser, chapter, phone):
                 page.set_viewport_size({'width': w, 'height': h})
                 capture('menu', '#menu .hero')
             page.set_viewport_size({'width': width, 'height': height})
+        page.locator('#start').focus()
+        for selector in tools:
+            page.keyboard.press('Tab')
+            expect(page.locator(selector)).to_be_focused()
+        page.keyboard.press('Tab')
+        assert not page.locator('#menu .hero :focus, #menu .hero:focus').count()
+        assert not page.locator(removed).evaluate_all('els=>els.includes(document.activeElement)')
+        if chapter == '01':
+            click('#to-plant')
+            expect(page.locator('#pump-room [data-start]')).to_be_visible()
+            click('#pump-room [data-back]')
+            expect(page.locator('#pump-room')).to_be_hidden()
+        elif chapter == '02':
+            click('#duty-select')
+            expect(page.locator('#night-order #night-begin')).to_be_visible()
+            click('#night-order .night-header button')
+            expect(page.locator('#night-order')).to_be_hidden()
+        expect(page.locator('#start')).to_be_enabled()
         for choice in ('hard', 'easy'):
             selection = '[' + level + '=' + choice + ']'
             click(selection)
             expect(page.locator(selection)).to_have_attribute('aria-pressed', 'true')
             expect(page.locator('[' + level + '][aria-pressed=true]')).to_have_count(1)
-        click(archive)
-        expect(page.locator('aside[data-sector-research] dialog')).to_be_visible()
-        click('aside[data-sector-research] .top button')
         click('#guide')
         expect(page.locator(guide)).to_be_visible()
         expect(page.locator(guide + ' h2')).to_have_text('操作ガイド')
@@ -155,6 +199,7 @@ def exercise(browser, chapter, phone):
         click('#back')
         expect(page.locator('#menu')).to_be_visible()
         expect(page.locator('#start')).to_be_enabled()
+        expect(menu.locator(removed)).to_have_count(0)
         assert not errors, errors
         print('PASS', chapter, width, 'titles, levels, guide, settings, start, pause, home', flush=True)
     finally:
@@ -179,7 +224,7 @@ with sync_playwright() as pw:
         (shots / 'layout.json').write_text(json.dumps(measurements, indent=2))
     assert not failures, failures
     for width in [1366, 390, 320, 568, 844]:
-        first = measurements[f'{chapters[0]}-{width}-menu']
+        first = shared_menu(chapters[0], width)
         for chapter in chapters[1:]:
-            actual = measurements[f'{chapter}-{width}-menu']
+            actual = shared_menu(chapter, width)
             assert actual == first, ('menu geometry', width, chapters[0], chapter, first, actual)
