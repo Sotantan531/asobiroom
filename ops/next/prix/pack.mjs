@@ -13,6 +13,7 @@ export const original=[
   'replay.mjs','room-protocol.mjs','room.mjs','rules.mjs','share.mjs'
 ];
 export const added=[
+  'daily-screen.mjs','daily-sync.mjs','daily.css','daily-puzzle.mjs','daily-puzzle.css','daily-diagram.mjs',
   'awards.mjs','billiards-court.mjs','billiards-round.mjs','bowling-court.mjs',
   'bowling-round.mjs','cast-classics.mjs','cast-crystal.mjs','cast-pen.mjs','cast-sport.mjs',
   'course-book.mjs','dart-round.mjs','grandstand.mjs','kyudo-court.mjs','kyudo-hall.mjs',

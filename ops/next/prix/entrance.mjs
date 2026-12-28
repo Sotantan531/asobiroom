@@ -6,7 +6,7 @@ import {basename} from 'node:path';
 import {root} from './pack.mjs';
 const {build}=createRequire(import.meta.url)('esbuild');
 const base=root+'/grand-prix/';
-const deferred=['./cast-sport.mjs','./cast-classics.mjs','./dart-round.mjs'];
+const deferred=['./cast-sport.mjs','./cast-classics.mjs','./dart-round.mjs','./daily-puzzle.mjs'];
 export async function entrance(files){
   const staged={};
   const inputSizes={};

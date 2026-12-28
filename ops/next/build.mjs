@@ -89,7 +89,9 @@ export async function build(original,ids) {
       const {prixAssets}=await import('./prix/pack.mjs');
       const {smallPicks}=await import('./prix/tiles.mjs');
       const {entrance}=await import('./prix/entrance.mjs');
+      const {patchQuiz}=await import('../../grand-prix/test-daily-assets.mjs');
       (files[measured]??={})[id]=prixAssets(files)+await smallPicks(files)+await entrance(files);
+      files['dev-quiz.js']=patchQuiz(files['dev-quiz.js']);
       continue;
     }
     if(id==='asobi-island'){

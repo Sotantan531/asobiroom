@@ -8,10 +8,9 @@ import { photoRoll } from './photo-roll.mjs';
 import { pastGames, archiveKey, archive } from './archive.mjs';
 import { dartHighlights, stadiumHighlights } from './replay.mjs';
 import { prepare } from './race.mjs';
-import { challenge, dailyKey, addDaily, restoreDaily } from './daily.mjs';
 
 const $ = id => document.getElementById(id);
-const program=recipe();
+let program;
 installFull();
 const display = (id,score) => score === null ? '記録なし' : events[id].format(score);
 const brief = (s) => s.round < s.course.length ? '第' + (s.round + 1) + '種目' : '決着戦';
@@ -23,7 +22,7 @@ let clearPictures,endCelebration;
 let transient=null;
 let state, race, blocked = false, backup = null, fatal = false;
 let daily = false, activeId;
-let dailyPreferences = {};
+const dailyPreferences = {};
 const warning = text => {
   $('warning').textContent = text;
   $('warning').hidden = !text;
@@ -118,6 +117,8 @@ function showArchive() {
   $('resume').append(list);
 }
 function setup() {
+  // A direct daily link needs only today's cover, not the eight GP tiles.
+  program??=recipe();
   arena('local');
   clearPictures?.();
   clearPictures = null;
@@ -195,7 +196,7 @@ $('restore').onclick = () => render();
 
 function interrupt() {
   if (!race) return;
-  if (daily) return showDaily('中断しました。もう一度挑戦できます。');
+  if (daily) return showDaily('競技を中断しました。');
   render(sport(activeId)?'手番を中断しました。確定した操作から再開します。':'手番を中断しました。もう一度スタートできます。');
 }
 function leave(retired) {
@@ -463,119 +464,52 @@ document.addEventListener('visibilitychange',() => {
 
 
 
-function showDaily(message = '',automatic) {
+async function showDaily(message='',automatic,requested) {
   arena('daily');
   closeRace();
-  daily = true;
-  document.querySelector('.top span').textContent = 'DAILY　/　SOLO';
-  document.querySelector('.banner p').textContent = 'みんなと同じ条件で、今日の1種目に挑戦。';
-  $('setup').hidden = $('dailyLink').hidden = $('resume').hidden = true;
-  $('daily').hidden = false;
-  const target = $('dailyContent');
-  const {day,id,seed} = challenge();
-  const event = events[id];
-  if (dailyPreferences.day !== day) dailyPreferences = {day,training:false,envelope:'0'};
-  const details = node('div','','brief');
-  const copy = node('div');
-  copy.append(node('span',day + ' ・ 日本時間 0時更新','tag'),node('h2','デイリー大会'),
-    node('h3',event.title + ' ・ ' + event.mode),node('p',event.rules));
-  details.append(cover(id),copy);
-  target.replaceChildren(details);
-  let records;
-  try { records = restoreDaily(localStorage.getItem(dailyKey)); }
-  catch { warning('大会履歴の読み込みに失敗しました。保存内容の保護のため練習のみ利用できます。'); }
-  const today = records?.find(row => row.day === day);
-  if (message) {
-    const result = node('p',message,'tag');
-    result.role = 'status';
-    target.append(result);
+  daily=true;
+  document.querySelector('.top span').textContent='デイリー大会　/　1人';
+  document.querySelector('.banner p').textContent='みんなと同じ条件で、今日の1種目に挑戦。';
+  $('setup').hidden=$('dailyLink').hidden=$('resume').hidden=true;
+  $('daily').hidden=false;
+  const target=$('dailyContent');
+  const mark=node('p','今日の競技を準備しています…');
+  target.replaceChildren(mark);
+  if(!document.getElementById('dailySheet')){
+    const sheet=document.createElement('link');
+    sheet.rel='stylesheet';sheet.href='./daily.css?v=gp3';sheet.id='dailySheet';
+    sheet.onerror=()=>sheet.remove();
+    document.head.append(sheet);
   }
-  if (today) target.append(node('p',day + '　参加バッジ獲得','medal'));
-  const practice = node('label','','tick'), toggle = node('input');
-  toggle.type = 'checkbox';
-  toggle.disabled = !records;
-  toggle.checked = !records || dailyPreferences.training;
-  toggle.id = 'practice';
-  practice.append(toggle,'練習する（記録・バッジなし）');
-  const pocket = node('select');
-  if (event.luck) {
-    const label = node('label','今日のポチ袋を選ぶ。中身は全員共通です。');
-    ['梅','竹','松'].forEach((s,i) => pocket.add(new Option(s,i)));
-    pocket.value = dailyPreferences.envelope;
-    pocket.onchange = () => { dailyPreferences.envelope = pocket.value; };
-    label.append(pocket);
-    target.append(label);
+  if(/^#daily-practice=\d{4}-\d{2}-\d{2}$/.test(location.hash)){
+    try{history.replaceState(history.state,'','#daily');}catch{}
   }
-  const row = node('div','','row'), start = button('準備中…',null,'primary');
-  start.id = 'startDaily';
-  start.disabled = true;
-  row.append(start);
-  target.append(practice,row,node('small','何度でも再挑戦できます。この端末の記録のみ、直近90大会を保存します。'));
-  if (today?.scores.length) {
-    target.append(node('h3','本日の記録 TOP 5 ・ この端末'));
-    today.scores.forEach(n => target.append(node('p',(today.scores.indexOf(n)+1) + '位　' + display(id,n))));
-  }
-  const history = node('details');
-  history.append(node('summary','大会履歴と参加バッジ'));
-  if (!records?.length) history.append(node('p','参加記録はまだありません。'));
-  for (const item of records ?? []) {
-    const badge = node('p',item.day + ' ・ ' + events[item.id].title,'medal');
-    badge.append(node('small',item.scores.length ? display(item.id,item.scores[0]) : '参加済み'));
-    history.append(badge);
-  }
-  target.append(history);
-  let started, result = '', training, board, submission;
-  const label = () => toggle.checked ? '練習スタート' : board?.label || '記録に挑戦';
-  if (records && document.querySelector('meta[name="asobi-daily"][content="v1"]')) {
-    const slot = node('section');
-    history.before(slot);
-    import('./daily-board.mjs').then(({mountBoard}) => {
-      if (!slot.isConnected) return;
-      const update = busy => {
-        if (busy) start.setAttribute('aria-disabled','true');
-        else start.removeAttribute('aria-disabled');
-        if (!start.disabled) start.textContent = busy ? '通信中…' : label();
-      };
-      board = mountBoard({slot,day,id,seed,practice:toggle,pocket,update,automatic,start});
-    }).catch(() => { slot.textContent = 'オンライン順位は利用できません。端末内で遊べます。'; });
-  }
-  toggle.onchange = () => {
-    dailyPreferences.training = toggle.checked;
-    if (!start.disabled) start.textContent = label();
-  };
-  launch(id,'デイリー大会',seed,start,(score,moves) => {
-    result = (training ? '練習' : '大会結果') + ' ・ ' + display(id,score);
-    if (!training) {
-      submission = board?.finish(score,moves);
-      try {
-        const updated = addDaily(restoreDaily(localStorage.getItem(dailyKey)), started, score);
-        localStorage.setItem(dailyKey, JSON.stringify({version:1,records:updated}));
-      } catch { result += '（保存できませんでした）'; }
-    }
-  },() => showDaily(result,submission),{
-    get label() { return label(); },
-    before(attempt,relay) {
-      if (board && !board.ready()) return false;
-      started = Date.now();
-      if (day !== challenge(started).day) {
-        showDaily('日付が変わり、新しい大会になりました。');
-        return false;
-      }
-      training = toggle.checked;
-      if(!training&&sport(id))Object.assign(relay,board?.sport?.()||{});
-      if (event.luck) {
-        attempt.choose(Number(pocket.value));
-      }
-      return true;
-    }
-  });
   window.scrollTo(0,0);
+  try{
+    const {screen}=await import('./daily-screen.mjs');
+    if(mark.isConnected)screen({target,preferences:dailyPreferences,warning,launch,again:showDaily,
+      message,automatic,requested});
+  }catch{
+    if(!mark.isConnected)return;
+    mark.textContent='大会を読み込めませんでした。通信状態を確認してください。';
+    target.append(button('読み込みを再試行',()=>{
+      // A failed ESM import can be cached for the current document.
+      // Keep the entry path, saved input receipt and result for the retry.
+      if(!location.hash)try{history.replaceState(history.state,'','#daily');}catch{}
+      location.reload();
+    }));
+  }
 }
-
-$('dailyLink').onclick = () => showDaily();
-$('exitDaily').onclick = setup;
+$('dailyLink').onclick=()=>showDaily();
+$('exitDaily').onclick=()=>{
+  if(location.hash==='#daily'){
+    try{history.replaceState(history.state,'',location.pathname+location.search);}catch{}
+  }
+  setup();
+};
 seats();
-if (location.hash === '#daily') showDaily();
+const requested=/^#daily-practice=(\d{4}-\d{2}-\d{2})$/.exec(location.hash);
+if(location.hash==='#daily'||requested)showDaily('',undefined,requested?.[1]);
 else setup();
 
 // The authenticated DEV portal opts in only when the same-origin WebSocket

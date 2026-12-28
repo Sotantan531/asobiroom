@@ -1,0 +1,134 @@
+/* The quiz and the rankings are opt-in. Keep the game controls first. */
+body[data-arena="daily"] .banner p {display:none}
+body[data-arena="daily"] .banner {min-height:70px;padding-block:12px}
+body[data-arena="daily"] .banner .gold-cup {max-width:80px}
+#daily .daily-main {
+  display:grid;
+  grid-template-columns:minmax(0,1.25fr) minmax(316px,1fr);
+  align-items:start;
+  gap:16px clamp(18px,3vw,34px);
+  overflow-wrap:anywhere;
+}
+#daily .daily-intro {
+  display:flex;align-items:center;gap:18px;
+}
+#daily .daily-intro img {
+  width:37%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;
+}
+#daily .day-label {
+  display:block;font-weight:800;color:var(--text);font-size:.84rem;
+}
+#daily .daily-intro h2 {
+  line-height:1.3;font-size:clamp(1.32rem,2.3vw,1.62rem);margin-top:4px;
+  letter-spacing:.01em;
+}
+#daily .daily-intro h3 {font-size:1rem;margin-top:2px;color:var(--secondary)}
+#daily .day-instructions {margin-top:16px;line-height:1.75}
+#daily .tick {margin:8px 0 4px;min-height:42px}
+#daily #startDaily {width:100%}
+#daily #startDaily[aria-disabled] {opacity:.72;cursor:progress}
+#daily .day-hint {margin:8px 0 0}
+#daily #exitDaily {margin-top:12px}
+#daily .day-outcome {
+  color:var(--secondary);font-size:1.1rem;font-weight:800;
+  margin:14px 0 6px;
+}
+#daily .daily-best:not(:empty) {
+  display:flex;align-items:flex-start;gap:10px;margin:12px 0;
+  padding:12px 14px;border-radius:12px;background:var(--bg);
+}
+#daily .daily-best svg {width:53px;flex-shrink:0}
+#daily .daily-best span {display:block;color:var(--secondary);font-weight:750}
+#daily .daily-best details {margin-top:4px}
+#daily .daily-best summary {font-size:.88rem;padding:4px 0}
+#daily .daily-best p {margin:4px 0 0}
+#daily .daily-card {
+  padding:17px;border-radius:13px;border:1px solid var(--line);background:var(--bg);
+}
+#daily .daily-card h3 {display:flex;align-items:center;justify-content:space-between;gap:5px 10px;flex-wrap:wrap;margin:0}
+#daily .daily-card h3 small {
+  color:var(--secondary);font-size:.78rem;font-weight:800;margin:0;
+}
+#daily .daily-card summary {padding:0;font-size:.86rem}
+#daily .daily-card small,#daily .daily-card p,#daily .daily-card details {margin:7px 0 0}
+#daily .daily-card details p {font-weight:500}
+#daily .daily-actions {display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 0}
+#daily .daily-actions button {flex:1 0 auto;font-size:.9rem;padding:9px}
+#dailyEnter,#dailyResume,#dailyRetry {background:var(--secondary);color:var(--paper);border-color:var(--secondary)}
+#daily #dailyNotice {font-size:.89rem;font-weight:600;color:var(--text)}
+#daily #dailyNotice:empty,#daily #dailyResults:empty {display:none}
+#daily #dailyResults {margin:12px 0 0;border-top:1px solid var(--line)}
+#daily #dailyResults p {font-size:.87rem;color:var(--text)}
+#daily .day-own {
+  padding:9px 12px;margin:8px 0 0;background:var(--paper);
+  border-radius:8px;border-left:4px solid var(--mint);
+}
+#daily .day-own small {margin:1px 0 0}
+#daily .day-place {
+  display:flex;justify-content:space-between;gap:8px;
+  align-items:center;padding:7px 0;
+  border-bottom:1px solid var(--line);
+  font-variant-numeric:tabular-nums;
+}
+#daily .day-place:last-child {border-bottom:none;padding-bottom:0}
+#daily .day-place span {color:var(--text);font-weight:700;flex-shrink:0}
+#daily #dailyQuizOpen {
+  width:100%;margin-top:12px;font-size:.95rem;color:var(--secondary);
+}
+#daily .day-expansion {font-weight:700;color:var(--secondary);line-height:1.6}
+#daily .daily-board>details {margin:10px 0 0;border-top:1px solid var(--line)}
+#daily .daily-board>details>summary {min-height:42px;padding:12px 0 4px}
+#daily .daily-week ol {list-style:none;padding:0;margin:0}
+#daily .daily-week li {
+  display:flex;justify-content:space-between;align-items:center;
+  flex-wrap:wrap;gap:5px;font-weight:700;font-size:.91rem;padding:5px 0;
+}
+#daily .daily-week li small {margin:0;font-variant-numeric:tabular-nums}
+#daily .day-record {
+  display:grid;grid-template-columns:35px minmax(0,1fr) auto;align-items:center;
+  gap:9px;padding:8px 0;border-bottom:1px solid var(--line);
+}
+#daily .day-record svg {width:100%}
+#daily .day-record small {margin:0;font-size:.8rem}
+#daily .day-record span {
+  color:var(--secondary);font-size:.92rem;font-weight:700;
+  max-width:13em;overflow-wrap:anywhere;
+}
+#dailyRecovery {
+  width:min(414px,94vw);max-height:89dvh;padding:20px;border-radius:16px;background:var(--paper);
+  color:var(--ink);border:1px solid var(--line);font-size:1rem;
+}
+#dailyRecovery::backdrop {background:#04172bc7}
+#dailyRecovery p {margin:8px 0 12px;color:var(--text)}
+#dailyRecovery button {width:100%;margin-top:8px}
+#dailyRecovery button:first-of-type {background:var(--action);color:white;border-color:var(--action)}
+@media(max-width:826px) {
+  #daily .daily-main {grid-template-columns:minmax(0,1fr)}
+  #daily .daily-intro img {max-width:208px}
+  #daily .daily-intro {gap:13px}
+  #daily .day-instructions {line-height:1.6;font-size:.95rem;margin-top:12px}
+}
+@media(max-width:510px) {
+  body[data-arena="daily"] .banner {min-height:58px;padding:11px 14px}
+  body[data-arena="daily"] .banner .gold-cup {max-width:55px}
+  #daily .daily-main {gap:12px}
+  #daily .day-label {font-size:.71rem}
+  #daily .daily-intro h2 {font-size:1.16rem}
+  #daily .daily-intro h3 {font-size:.88rem}
+  #daily .daily-card {padding:12px}
+  #daily .daily-best:not(:empty) {padding:10px}
+  #daily .daily-best svg {width:43px}
+  #daily .daily-best strong {font-size:.92rem}
+  #daily .day-record {grid-template-columns:31px minmax(0,1fr);gap:1px 9px}
+  #daily .day-record svg {grid-row:1 / 3}
+  #daily .day-record span {grid-column:2}
+}
+@media(max-width:375px) {
+  #daily .daily-intro {gap:9px}
+  #daily .daily-intro img {width:34%}
+  #daily .daily-actions button {font-size:.86rem}
+  #daily .day-label {font-size:.7rem}
+  #daily .daily-card h3 small {font-size:.73rem}
+  #daily .daily-best:not(:empty) {gap:7px}
+  #daily .daily-best strong {font-size:.84rem}
+}

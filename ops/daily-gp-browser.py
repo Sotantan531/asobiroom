@@ -6,13 +6,16 @@ python ops/daily-gp-browser.py --screens ../scratch
 """
 import argparse
 import json
+import runpy
 from pathlib import Path
 from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright,expect
 
 ROOT=Path(__file__).resolve().parents[1]
+ACTIONS=runpy.run_path(str(ROOT/'grand-prix/test-daily-browser.py'))
 parser=argparse.ArgumentParser()
 parser.add_argument('--prepare',type=Path)
+parser.add_argument('--inline-page',action='store_true')
 parser.add_argument('--screens',type=Path)
 parser.add_argument('--browser',default='/usr/bin/chromium')
 parser.add_argument('--port',type=int,default=8796)
@@ -35,10 +38,13 @@ def visit(browser,touch=False,offline=False):
         file=(ROOT/asset).resolve()
         if url.startswith(BASE):
             if asset=='grand-prix/' and offline: return route.fulfill(path=file/'index.html')
+            if asset=='grand-prix/' and args.inline_page:
+                html=(file/'index.html').read_text().replace('<head>','<head><meta name="asobi-daily" content="v1">')
+                return route.fulfill(body=html,content_type='text/html;charset=utf-8')
             if asset=='grand-prix/': return route.continue_()
             if asset=='grand-prix/daily' and route.request.method=='POST' and not path.query:
                 m=route.request.post_data_json
-                assert set(m.keys()) <= {'action','day','token','ticket','score','envelope','moves'}
+                assert set(m.keys()) <= {'action','day','id','token','ticket','score','envelope','moves','index','move'}
                 log.append(m)
                 if touch and m['action']=='submit' and sum(x['action']=='submit' for x in log)==1:
                     # The server accepts it but the client loses the response.
@@ -46,6 +52,12 @@ def visit(browser,touch=False,offline=False):
                     assert response.ok
                     return route.fulfill(status=200,content_type='application/json',body='{')
                 return route.continue_()
+            if file==ROOT/'new-year-jump/jump.js':
+                # Same private path as in the reviewed GP preview.
+                source=file.read_text().replace(
+                    'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js',
+                    '../billiards/vendor/three.module.min.js')
+                return route.fulfill(body=source,content_type='text/javascript')
             if file.is_relative_to(ROOT) and file.is_file(): return route.fulfill(path=file)
         errors.append(url)
         route.abort()
@@ -65,6 +77,16 @@ def visit(browser,touch=False,offline=False):
 def play(page,event):
     page.click('#startDaily')
     frame=page.frames[-1]
+    if event in ACTIONS['SPORTS'] or event=='darts':
+        initial=ACTIONS['game_before'](frame,event)
+        if event=='darts':
+            ACTIONS['play_simple'](page,frame,event,False)
+        else:
+            for index in range(4 if event=='kyudo' else 3):
+                ACTIONS['play_sport'](page,frame,event,index)
+                expect(frame.locator('#award')).to_be_visible()
+                frame.locator('#proceed').click()
+        return initial
     if event=='crystal-pop':
         expect(frame.locator('#moves')).to_have_text('5')
         initial=frame.evaluate('game.board.map(p=>p.c)')

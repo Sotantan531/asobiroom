@@ -41,7 +41,7 @@ document.body.innerHTML=`
 $('eventMode').textContent=event.mode;
 $('howTitle').textContent=event.title;
 $('howText').textContent=event.rules;
-$('timerHint').textContent=gp.online?'オンラインの手番は1人4分。説明中も残り時間は進みます。':
+$('timerHint').textContent=gp.daily?'デイリー大会は日本時間の0時更新です。説明や設定を開いている間は競技を一時停止します。':gp.online?'オンラインの手番は1人4分。説明中も残り時間は進みます。':
   '他のゲームの記録やプロフィールには影響しません。';
 $('gameCanvas').setAttribute('aria-label',event.mode+'の競技画面');
 const rows=[];
@@ -53,6 +53,7 @@ const signal=new AbortController();
 let index=0,phase='opening',raf=0,previous=0,alive=true,active=false,dirty=true;
 let court,local,receipt,captured=false,messageTimer=0;
 const replay=gp.replay?.clip;
+const timed=()=>gp.online&&!gp.daily;
 const total=()=>rows.reduce((s,v)=>s+v.points,0);
 const overlay=()=>document.querySelector('dialog[open]');
 const ctx={
@@ -117,7 +118,7 @@ function wake(){
 }
 function frame(now){
   raf=0;
-  if(!alive||!active||document.hidden||(!gp.online&&overlay())){
+  if(!alive||!active||document.hidden||(!timed()&&overlay())){
     previous=0;return;
   }
   const elapsed=previous?now-previous:0;
@@ -186,8 +187,8 @@ function finishStroke(){
   rows.push({move,points:score});
   const corrected=score!==local.points;
   const [headline,body]=court.describe(local);
-  $('sportResult').textContent=(corrected?'対戦の記録':headline)+'　+'+score+'点';
-  $('sportReason').textContent=corrected?'端末の表示と異なったためルームの判定を採用しました。':body;
+  $('sportResult').textContent=(corrected?(gp.daily?'大会記録':'対戦の記録'):headline)+'　+'+score+'点';
+  $('sportReason').textContent=corrected?'端末の表示と異なったため'+(gp.daily?'大会':'ルーム')+'の判定を採用しました。':body;
   show();
 }
 function show(){
@@ -213,20 +214,20 @@ $('spotlight').onclick=()=>{if(phase==='result')watch(rows[index]);};
 function help(dialog){
   if(!active||replay||overlay())return;
   court.cancel?.();
-  if(!gp.online)previous=0;
+  if(!timed())previous=0;
   dialog.showModal();
 }
 $('sportSetup').onclick=()=>help($('sportOptions'));
 $('sportHelp').onclick=()=>help($('how'));
 for(const d of document.querySelectorAll('dialog'))d.onclose=()=>{
-  if(!gp.online)previous=0;
+  if(!timed())previous=0;
   wake();
 };
 document.addEventListener('visibilitychange',()=>{
   previous=0;
   if(document.hidden){
     court?.cancel?.();
-    if(!gp.online&&!replay)help($('sportOptions'));
+    if(!timed()&&!replay)help($('sportOptions'));
   }else wake();
 },{signal:ctx.signal});
 for(const e of ['pointerdown','keydown'])document.addEventListener(e,()=>ctx.sound.wake(),
@@ -267,7 +268,7 @@ async function init(){
     if(replay)return watch(replay);
     // A daily challenge can opt in to a board only when Start is tapped.
     // Delay resolving the ledger until the host has confirmed that choice.
-    $('venueClock').textContent=ctx.online?'オンラインの制限時間は進みます。':'競技を一時停止しています。';
+    $('venueClock').textContent=timed()?'オンラインの制限時間は進みます。':'競技を一時停止しています。';
     for(const old of gp.prior||[]){
       if(rows.length>=event.attempts||!court.valid(old.move))throw Error('Invalid checkpoint');
       const points=gp.online?old.points:court.resolve(gp.seed,rows.length,old.move).points;

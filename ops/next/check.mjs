@@ -61,6 +61,10 @@ if(files['next/awards/dev-player.js']){
 if(ids.includes('grand-prix')){
   const client=(p,method='GET')=>nextPrix(new Request(origin+'/dev/platform'+p,
     {method,headers:{Cookie:'sample',Authorization:'sample'}}),env,p);
+  for(const path of ['daily-screen.mjs','daily-sync.mjs','daily.css','daily-puzzle.mjs','daily-puzzle.css','daily-diagram.mjs'])
+    assert.equal((await client('/grand-prix/'+path)).status,200);
+  assert.match(files['dev-quiz.js'],/gpQuizToggle/);
+  assert.doesNotMatch(files['dev-quiz.js'],/https:\/\/asobiroom.net\/api\//);
   const index=await client('/grand-prix/');
   assert.equal(index.status,200);
   assert.equal(index.headers.get('X-Frame-Options'),'DENY');

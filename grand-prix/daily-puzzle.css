@@ -1,0 +1,48 @@
+/* One question is available in the authenticated library and GP. */
+.gp-puzzle {
+  --question-card:var(--ap-top,var(--paper,#fff));
+  --question-edge:var(--ap-edge,var(--line,#cbd6e7));
+  --question-mark:var(--ap-brand,var(--focus,#125eaf));
+  --question-ink:var(--ap-ink,var(--ink,#15283c));
+  --question-text:var(--ap-faint,var(--text,#52647b));
+  display:grid;grid-template-columns:minmax(0,1fr);align-items:center;
+  gap:12px;padding-top:12px;color:var(--question-ink);line-height:1.55;
+  overflow-wrap:anywhere;
+}
+.gp-puzzle * {box-sizing:border-box}
+.gp-puzzle svg {display:block;max-width:min(100%,354px);width:100%;height:auto;margin:auto}
+.gp-puzzle text {font-family:system-ui,sans-serif}
+.gp-puzzle .gp-prompt {min-width:0}
+.gp-puzzle .gp-prompt small {margin:0;color:var(--question-text);font-size:.84rem;font-weight:700}
+.gp-puzzle .gp-prompt h3 {font-size:1rem;line-height:1.6;margin:5px 0 10px;color:inherit}
+.gp-puzzle .gp-options {display:flex;flex-flow:column;gap:7px}
+.gp-puzzle .gp-options button,.gp-puzzle .gp-practice {
+  color:var(--question-ink);background:var(--question-card);
+  border:1px solid var(--question-edge);border-radius:10px;
+  min-height:46px;display:flex;align-items:center;gap:10px;
+  text-align:left;cursor:pointer;padding:9px 11px;
+  font:inherit;font-size:.93rem;font-weight:720;line-height:1.35;
+  text-decoration:none;touch-action:manipulation;
+}
+.gp-puzzle .gp-options button:is(:hover,:focus-visible),.gp-puzzle .gp-practice:focus-visible {
+  outline:2px solid var(--question-mark);outline-offset:1px;
+}
+.gp-puzzle .gp-options button span {
+  display:grid;place-items:center;color:#63ecdb;background:#102c47;
+  font:bold 15px system-ui,sans-serif;border-radius:6px;width:28px;height:28px;flex-shrink:0;
+}
+.gp-puzzle .gp-options button:nth-child(2) span {color:#ffe28c}
+.gp-puzzle .gp-options button[data-outcome="good"] {color:#054d38;background:#d6f6e9;border-color:#299674}
+.gp-puzzle .gp-options button[aria-pressed="true"][data-outcome="miss"] {color:#732735;background:#ffe6de;border-color:#cb675a}
+.gp-puzzle .gp-reason p {font-size:.93rem;font-weight:550;margin:12px 0;color:inherit}
+.gp-puzzle .gp-practice {
+  justify-content:center;text-align:center;width:100%;min-height:48px;
+  background:#105db7;color:#fff;border-color:#105db7;margin-top:10px;
+}
+#devQuiz .gp-puzzle {padding-top:0}
+@media(min-width:670px) {
+  #devQuiz .gp-puzzle {grid-template-columns:minmax(0,.9fr) minmax(0,1fr);gap:20px}
+}
+@media(max-width:550px) {
+  .gp-puzzle .gp-prompt h3 {font-size:.95rem}
+}
