@@ -146,6 +146,7 @@ if __name__=='__main__':
             elif test=='dive':dive(browser,data)
             elif test=='contact':
                 contact_game(browser,data)
+            elif test=='races':network(browser,data,swings=True,races=True)
             elif test=='restore':
                 network(browser,data)
             else:raise KeyError(test)

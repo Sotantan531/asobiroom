@@ -85,6 +85,7 @@ import {League}`);
   if(f.livePlay){
     const play=f.livePlay,contest=!league.active,end=contest?play.t:play.finish;
     const t=contest?Math.min(f.age,end):f.age;
+    if(league.diamond)league.match.track(play,t);
     f.pos.copy(ballAt(play,t));ball.position.copy(f.pos);
     if(!league.diamond&&t-f.replayPath.at(-1).t>=1/30&&f.replayPath.length<650)
       f.replayPath.push(snapshot(t,f.pos,fielders[f.defense.index]));
@@ -95,7 +96,7 @@ import {League}`);
     if(!f.landed&&t>=play.t&&!f.collected){
       league.match.hide();f.collected=true;sound('mitt',.8);
       if(!contest&&!play.automatic)write('hint',names[play.index]+(play.dive?' 飛び込み！':' 捕球')+
-        (play.throws.length?' → '+play.throws.map(s=>['','一塁','二塁','三塁','本塁'][s.bag]).join(' → '):''));
+        (play.throws.length?' → '+play.throws.map(s=>['中継','一塁','二塁','三塁','本塁'][s.bag]).join(' → '):''));
     }
     if(t>=end&&!f.landed){
       f.landed=true;f.landAge=t;f.distance=play.distance??Math.hypot(f.pos.x,f.pos.z);
@@ -103,8 +104,14 @@ import {League}`);
       if(!f.out)total+=f.distance;
       settleShot(f,f.rating);hud();
       const race=play.throws.at(-1);
-      if(!contest&&Number.isFinite(race?.deadline)){
-        write('hint',names[play.index]+(play.dive?' 飛び込み':'')+'　送球 '+race.at.toFixed(2)+'秒 / 走者 '+race.deadline.toFixed(2)+'秒');
+      if(!contest&&play.split){
+        const moves=play.runs.filter(r=>r.n&&r.end-r.n>=2).map(r=>
+          ['','一','二','三'][r.n]+'走 → '+(r.out?'本塁アウト':r.end===4?'生還':'三塁'));
+        if(moves.length)write('hint',moves.join('　'));
+        else write('hint',league.match.splitText(play));
+      }else if(play.split)write('hint',league.match.splitText(play));
+      else if(!contest&&Number.isFinite(race?.deadline)){
+        write('hint',names[play.index]+(play.dive?' 飛び込み':'')+'　送球 '+(race.at+(race.tag||0)).toFixed(2)+'秒 / 走者 '+race.deadline.toFixed(2)+'秒');
       }
     }
     if(f.age>end+(contest?.44:.99))returnToBox();
@@ -139,7 +146,10 @@ import {League}`);
   league.match.field(flight);`);
   game("    clean,\n    0.95,", "    clean,\n    .42,");
   game('      waitTime = 2.2;', '      waitTime = !league.active&&!lastShot?.hr?1.12:2.2;');
+  game("  write('hint', lastShot ? advice(lastShot) : '照準を調整できます');",
+    "  if(!keepRace)write('hint', lastShot ? advice(lastShot) : '照準を調整できます');");
   game('function returnToBox() {',`function returnToBox() {
+  const keepRace=!!flight?.livePlay?.split;
   league.match.hide();`);
   game('if(league.battle&&league.echoAt','if(league.echoAt&&league.watch');
   game('if (!league.battle && flight?.hr', 'if (!league.diamond && !league.battle && flight?.hr');
@@ -151,10 +161,20 @@ import {League}`);
   edit('homerun-impact.html','<h2>狙って、離して、飛ばす。</h2>',`<h2>野球の試合</h2>
       <p>CPU戦は1・3・9回から選びます。先攻は打撃から、後攻は投球から。3アウトで攻守交代、最終回で同点なら引き分けです。走塁と捕球は自動です。</p>
       <p>守備は球種、球速と打者から見たコースを選択。外枠はボール球です。4ボールで四球、3ストライクで三振。2ストライク後のファウルでは三振になりません。</p>
-      <p>一塁に走者がいたら二塁送球で併殺を狙えます。満塁なら本塁送球で失点を防ぐ選択も。前進守備は送球が近くなる分、強い打球が抜けやすくなります。CPU戦では捕球前にボタンまたは数字キーで送球先を変更できます。</p>
+      <p>打者は水色、塁上の走者は黄色の点です。外野の捕球位置や中継の時間に応じて、単打でも一塁から三塁、二塁から本塁を狙います。2アウトでは打った瞬間にスタートします。</p>
+      <p>一塁に走者がいたら二塁送球で併殺を狙えます。満塁なら本塁送球で失点を防ぐ選択も。前進守備は送球が近くなる分、強い打球が抜けやすくなります。CPU戦では捕球前にボタンまたは数字キーで送球先を変更できます。指定した塁に走者が向かわない場合、送球先は自動で決まります。</p>
       <p class="dmNetworkHelp">オンラインは2人で1回勝負。投手が配球と送球先を決めてから、打者がバットを振るか見送ります。両画面で結果が確定すると次の投球に進みます。</p>
       <h2>狙って、離して、飛ばす。</h2>`);
-  edit('homerun-impact.html','<div id="nightPanel" hidden>',`<div id="dmThrowTo" hidden role="group" aria-label="送球先"></div>
+  edit('homerun-impact.html','<div id="nightPanel" hidden>',`<div id="dmBases" hidden aria-hidden="true">
+        <svg viewBox="0 0 100 100">
+          <path d="M50 13L87 50L50 87L13 50Z" fill="#205048" stroke="#e1e9ef" stroke-width="2"/>
+          <path fill="#fff" d="M44 13l6 -6 6 6-6 6zM81 50l6 -6 6 6-6 6zM7 50l6 -6 6 6-6 6zM44 82h12v6l-6 5-6-5z"/>
+          <g stroke="#071e3a" stroke-width="2" fill="#ffcf48">
+            <circle r="7" fill="#62e4ff"/><circle r="7"/><circle r="7"/><circle r="7"/>
+          </g>
+        </svg>
+      </div>
+      <div id="dmThrowTo" hidden role="group" aria-label="送球先"></div>
       <div id="nightPanel" hidden>`);
   span('homerun-impact.html','            <button id="nightOpen" disabled>','<div class="bar"><strong>打席を選ぶ',`
             <div class="diamondTabs">

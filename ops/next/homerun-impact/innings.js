@@ -1,5 +1,6 @@
 import {arsenal,randomFor,int} from './mound.js';
 import {settingsFor} from '../../homerun/atbat.js?v=20261220';
+import {touch} from './running.js';
 import {swingOK} from './battery.js';
 
 export const mode='inning-duel';
@@ -76,14 +77,18 @@ export class Innings{
       end=true;
       if(play){
         u.outs+=play.outs;
+        // A third out tagging a runner taking an extra base is a time
+        // play. Preserve earlier runs, never a run on a third force out.
+        const last=play.throws.at(-1);
+        const cutoff=u.outs<3?Infinity:last?.out&&last.tag?last.at+last.tag:0;
         u.runners=0;
         for(const r of play.runs){
           if(r.out)continue;
           if(r.end===4){
-            if(u.outs<3)scored++;
+            if(touch(r)<cutoff)scored++;
           }else u.runners|=1<<(r.end-1);
         }
-        if(!play.outs)this.hits[s]++;
+        if(play.verdict.bases)this.hits[s]++;
       }else if(row.bases){
         [u.runners,scored]=advance(u.runners,row.bases);
         this.hits[s]++;

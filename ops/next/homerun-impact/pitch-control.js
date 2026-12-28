@@ -28,8 +28,8 @@ export function delivery(p,elapsed,seed,turn){
 const vectors=['↑','↘','←','↓','↘','↓','↝'];
 export function mountPitch(match,box,r,send){
   const p={...match.picks},u=r.inning;
-  const forced=i=>(((1<<(i-1))-1)&u.runners)===((1<<(i-1))-1);
-  if(p.target>1&&!forced(p.target))p.target=0;
+  const canTarget=i=>i===1||!!u.runners;
+  if(p.target>1&&!canTarget(p.target))p.target=0;
   box.classList.add('dmMound');
   const area=put(box,'div',null,'dmAim');
   area.tabIndex=0;area.id='dmAim';
@@ -56,7 +56,7 @@ export function mountPitch(match,box,r,send){
   const opts=put(pad,'div',null,'dmChoices');
   select(opts,'守備',['定位置','前進守備'],p.shift,'dmShift',v=>p.shift=v);
   const base=select(opts,'送球',locations,p.target,'dmTarget',v=>p.target=v);
-  for(let i=2;i<=4;i++)base.options[i].disabled=!forced(i);
+  for(let i=2;i<=4;i++)base.options[i].disabled=!canTarget(i);
   const trigger=press(buttons,'投球開始',()=>{},'dmThrow');
   const instruction=put(pad,'div','コースを狙う → 投球開始 → 輪が重なったらタップ','dmNote');
   const controller=new AbortController(),listen=(obj,key,fn)=>obj.addEventListener(key,fn,{signal:controller.signal});

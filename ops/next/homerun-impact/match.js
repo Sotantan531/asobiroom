@@ -1,3 +1,4 @@
+import {runnerAt,bags} from './running.js';
 import {resolve} from './diamond-field.js';
 import {Innings,mode,Rival} from './innings.js';
 import {mountPitch} from './pitch-control.js';
@@ -17,19 +18,49 @@ export class Match{
     const box=$('dmThrowTo');
     box.hidden=true;box.replaceChildren();
   }
+  splitText(play){
+    const {defense,batter}=play.split;
+    return '二塁予測　打者 '+batter.toFixed(2)+'秒 / 守備 '+defense.toFixed(2)+'秒';
+  }
+  // A separate runner display stays in view while the main camera
+  // follows the ball deep into the outfield. First base is on the right.
+  track(play,t){
+    if(!this.map)return;
+    if(this.drawn===play&&(this.drawTime>=play.finish||t-this.drawTime<1/30&&t<play.finish))return;
+    this.drawn=play;this.drawTime=t;
+    for(const r of play.runs){
+      const dot=this.dots[r.n],pos=runnerAt(r,t);
+      if(!pos||t>=r.out){
+        dot.setAttribute('visibility','hidden');
+        continue;
+      }
+      const scale=37/bags[1].x;
+      dot.setAttribute('cx',(50+pos.x*scale).toFixed(1));
+      dot.setAttribute('cy',(87+pos.z*scale).toFixed(1));
+    }
+  }
   field(f){
     const l=this.owner,r=l.session,play=f.livePlay;
-    if(!l.diamond||r.duel||r.attack||!play||play.catchFly||play.automatic||
-       !(r.inning.runners&1)||play.throws.length===0||!Number.isFinite(play.throws[0].deadline))return;
+    const map=$('dmBases');
+    this.map=l.diamond&&play&&!play.automatic?map:null;
+    map.hidden=!this.map;
+    if(this.map){
+      this.dots=map.querySelectorAll('circle');
+      for(let n=0;n<4;n++)this.dots[n].setAttribute('visibility',play.runs.some(r=>r.n===n)?'visible':'hidden');
+      this.track(play,0);
+    }
+    if(!this.map||r.duel||r.attack||play.catchFly||!r.inning.runners)return;
+    const choices=play.split?new Set(play.runs.filter(r=>r.end>r.n&&r.end>=2).map(r=>r.end)):null;
+    if(choices ? choices.size<2 : !(r.inning.runners&1))return;
     const box=$('dmThrowTo');
     box.hidden=false;
     put(box,'span','送球');
     const describe=()=>{
-      for(const b of box.querySelectorAll('button'))b.setAttribute('aria-pressed',+b.value===f.livePlay.throws[0].bag);
+      for(const b of box.querySelectorAll('button'))b.setAttribute('aria-pressed',+b.value===(f.livePlay.split?f.livePlay.throws.at(-1):f.livePlay.throws[0]).bag);
     };
     for(let target=1;target<=4;target++){
       const mask=(1<<(target-1))-1;
-      if((r.inning.runners&mask)!==mask)break;
+      if(choices ? !choices.has(target) : (r.inning.runners&mask)!==mask)continue;
       const b=press(box,bases[target],()=>{
         if(f.age>=play.t||l.host.state()!=='flight')return;
         f.livePlay=resolve(play,{...r.inning,target});describe();

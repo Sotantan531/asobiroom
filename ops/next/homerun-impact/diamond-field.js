@@ -1,8 +1,9 @@
 // Metres and seconds. A single fixed-step trace is used for the score,
 // runner races, throw decisions, animation and both clients of a match.
 import {POSITIONS,integrateBall,fenceCrossing,reboundAtFence} from '../../homerun-fielding.js?v=stands20261211';
-const HZ=120, D=27.432/Math.SQRT2;
-export const bags=[[0,0],[D,-D],[0,-2*D],[-D,-D],[0,0]].map(([x,z])=>({x,z}));
+import {bags,touch,runnersFor,sendRunners} from './running.js';
+export {bags,runnerAt} from './running.js';
+const HZ=120;
 export const names=['三塁手','一塁手','遊撃手','二塁手','左翼手','中堅手','右翼手','投手','捕手'];
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const clamp=x=>Math.min(1,Math.max(0,x));
@@ -67,69 +68,113 @@ export function intercept(f,shift=0){
   }
   throw Error('No fielder reached ball');
 }
-const runTime=(n)=>n?3.62:4.24;
-const present=(mask,n)=>n===0||!!(mask&(1<<(n-1)));
+const outfielder=i=>i>=4&&i<=6;
+const covers=[[],[1,3,7],[3,2],[0,2],[8,7]];
+
+// Plan an actual route, including the receiver's arrival. Long throws
+// use a cut-off man if he can get in line in time. The race evaluator
+// and visible flight use the same legs, never a separate distance rule.
+function defense({point,start,index,t,dive,wall}){
+  const closest=(pool,b,from)=>pool.filter(i=>i!==from)
+    .sort((i,j)=>dist(start[i],b)-dist(start[j],b))[0];
+  const flight=(a,b)=>{
+    const d=dist(a,b);
+    return outfielder(index)?d/33.6*(1+.00225*d):d/32.8;
+  };
+  const leg=(from,to,a,b,available,bag,allowCarry=false)=>{
+    const duration=flight(a,b);
+    const release=Math.max(available,arrival(to,dist(start[to],b))-duration);
+    const carryTime=available+dist(a,b)/6.5;
+    const carry=allowCarry&&carryTime<release+duration&&dist(a,b)<8;
+    return {from,to:carry?from:to,a,b,release:carry?available:release,at:carry?carryTime:release+duration,
+      bag,deadline:Infinity,out:false,carry};
+  };
+  function route(bag,last){
+    const from=last?.to??index,a=last?.b??point,b={...bags[bag],y:1.02};
+    const to=closest(covers[bag],b,from);
+    if(last)return [leg(from,to,a,b,last.at+.39,bag)];
+    const range=dist(a,b),chase=dist(start[from],a);
+    let exchange=dive?1.06:a.y<.65?.59:.42;
+    if(outfielder(from)){
+      // A retreating fielder needs to brake, turn and plant before
+      // throwing. A charge toward the infield already has momentum.
+      const u=start[from];
+      const turn=((a.x-u.x)*(a.x-b.x)+(a.z-u.z)*(a.z-b.z))/Math.max(1,chase*range);
+      exchange+=clamp(chase/13)*(.41+.39*turn)+(wall?.36:0);
+    }
+    const ready=t+exchange;
+    if(range>74&&outfielder(from)){
+      const mid={x:mix(a.x,b.x,.52),z:mix(a.z,b.z,.52),y:1.31};
+      const cut=closest([2,3,0,1],mid,to);
+      const first=leg(from,cut,a,mid,ready,0);
+      if(first.release<=ready+.18)return [first,leg(cut,to,mid,b,first.at+.38,bag)];
+    }
+    return [leg(from,to,a,b,ready,bag,true)];
+  }
+  const paths=[null,...[1,2,3,4].map(b=>route(b))];
+  return {paths,returns:paths.map(path=>path?.at(-1)),route};
+}
+
 export function resolve(trace,{runners=0,outs=0,target=0}={}){
-  const {point,index,t,dive,catchFly,start}=trace;
-  const throws=[],runs=[];
-  for(let n=0;n<=3;n++)if(present(runners,n))runs.push({n,end:n,start:0,duration:runTime(n)});
+  const {point,index,t,dive,catchFly}=trace;
+  const throws=[],runs=runnersFor(runners,outs,trace);
   if(trace.automatic){
     for(const r of runs)r.end=Math.min(4,r.n+2);
     return {...trace,runs,throws,finish:t,verdict:{label:'エンタイトル二塁打',bases:2,out:false},outs:0};
   }
   const far=dist(point,bags[0]);
-  const transfer=dive?1.06:point.y<.65?.59:.42;
-  const ready=t+transfer;
-  const flightTime=(a,b)=>dist(a,b)/32.8;
-  const covers=[[],[1,3,7],[3,2],[0,2],[8,7]];
-  const receiver=(bag,from)=>covers[bag].filter(i=>i!==from).sort((i,j)=>dist(start[i],bags[bag])-dist(start[j],bags[bag]))[0];
-  let killed=0;
-  function send(bag,runner){
-    const last=throws.at(-1);
-    const from=last?.to??index,a=last?.b??point,b={...bags[bag],y:1.02},to=receiver(bag,from);
-    const available=last?last.at+.39:ready;
-    // Hold the ball until a teammate can cover. A late defender cannot
-    // slow down the actual throw or make a throw hang over the bag.
-    const duration=flightTime(a,b);
-    const release=Math.max(available,arrival(to,dist(start[to],b))-duration);
-    const carryTime=available+dist(a,b)/6.5;
-    const carry=!last&&carryTime<release+duration&&dist(a,b)<8;
-    const at=carry?carryTime:release+duration;
-    const deadline=runner?runner.start+runner.duration:Infinity;
-    const out=!!runner&&at<deadline;
-    throws.push({from,to:carry?from:to,a,b,release:carry?available:release,at,bag,deadline,out,carry});
-    if(out){runner.out=at;killed++}
+  const {paths,returns,route}=defense(trace);
+  let killed=0,bases=0,label,split=null;
+  function send(bag,runner,tag=0){
+    const steps=throws.length?route(bag,throws.at(-1)):paths[bag];
+    const s=steps.at(-1);
+    if(runner){
+      s.deadline=touch(runner,bag);
+      s.tag=tag;
+      s.out=s.at+tag<s.deadline;
+      if(s.out){runner.out=s.at+tag;killed++}
+    }
+    throws.push(...steps);
   }
-  let bases=0,label;
   if(catchFly){
     killed++;runs[0].out=t;runs[0].end=1;
     label=dive?'ダイビングキャッチ':far<44?'内野フライ':'外野フライ';
     const third=runs.find(r=>r.n===3);
     if(third&&outs<2&&far>82){
-      third.start=t;third.end=4;
-      send(4,third);
+      third.start=t;third.duration=3.62;third.end=4;
+      send(4,third,.16);
       label=third.out?'タッチアップ阻止':'犠牲フライ';
     }
   }else{
-    // A runner is forced only if every bag behind them is occupied.
     let force=1;
-    while(force<4&&present(runners,force))force++;
-    const deep=ready+flightTime(point,bags[2]);
-    const extra=far>55&&deep>8.05?(ready+flightTime(point,bags[3])>11.8?3:2):1;
-    for(const r of runs){
-      if(r.n<force||far>43||extra>1)r.end=Math.min(4,r.n+extra);
+    while(force<4&&(runners&(1<<(force-1))))force++;
+    const canForce=bag=>returns[bag].at<touch(runs[bag-1],bag);
+    const priority=outs===2?[1,2,3,4]:force===4?[4,2,1,3]:[2,1,3,4];
+    const possible=priority.find(b=>b<=force&&canForce(b));
+    if(!outfielder(index)||possible){
+      const bag=target&&target<=force?target:outfielder(index)?possible:priority.find(b=>b<=force);
+      for(const r of runs)if(r.n<force)r.end++;
+      send(bag,runs[bag-1]);
+      if(bag!==1&&throws.at(-1).out&&outs+killed<3)send(1,runs[0]);
+      bases=killed?0:1;
+      label=killed===2?'ダブルプレー':runs[0].out?'ゴロアウト':killed?'フォースアウト':'内野安打';
+    }else{
+      const races=sendRunners(runs,returns,outs,force);
+      bases=runs[0].end;
+      split={defense:returns[2].at+.16,batter:touch(runs[0],2)};
+      // Prefer a close play on the lead runner. If there is no play,
+      // keep the batter at first by returning the ball to second.
+      races.sort((a,b)=>a.margin-b.margin);
+      const race=races.find(x=>x.bag===target)??races.find(x=>x.margin<1.05)??races.find(x=>!x.r.n);
+      if(race)send(race.bag,race.r,race.tag);else send(2,null);
+      label=['','単打','二塁打','三塁打'][bases];
+      if(killed)label+='・本塁タッチアウト';
     }
-    let bag=target&&target<=force?target:outs===2?1:force===4?4:force>=2?2:1;
-    if(extra>1)bag=extra;
-    const runner=extra>1?null:runs[bag-1];
-    send(bag,runner);
-    if(bag!==1&&throws[0].out&&outs+killed<3)send(1,runs[0]);
-    bases=runs[0].out?0:extra;
-    label=killed===2?'ダブルプレー':runs[0].out?'ゴロアウト':killed?'フォースアウト':
-      extra===3?'三塁打':extra===2?'二塁打':far<40?'内野安打':'単打';
   }
-  return {...trace,runs,throws,finish:throws.at(-1)?.at??t,outs:killed,
-    verdict:{label,bases,out:!!runs[0].out}};
+  const last=throws.at(-1);
+  const stop=last?last.at+(last.tag||0):t;
+  const finish=outs+killed>=3?stop:Math.max(stop,...runs.map(r=>r.out||touch(r)));
+  return {...trace,runs,throws,finish,outs:killed,split,verdict:{label,bases,out:!!runs[0].out}};
 }
 export function fieldPlay(f,options={}){
   if(f.foul||f.defense.homeRun)return null;
@@ -148,15 +193,6 @@ export function ballAt(play,t){
     p=s.b;time=s.at;
   }
   return p;
-}
-export function runnerAt(r,t){
-  if(r.out&&t>r.out+.84)return null;
-  const dt=Math.max(0,t-r.start);
-  const step=dt<=r.duration?Math.pow(dt/r.duration,r.n?1.1:1.27):1+(dt-r.duration)/3.68;
-  const s=Math.min(r.end,r.n+step);
-  if(s>=4)return null;
-  const i=Math.floor(s),a=bags[i],b=bags[i+1];
-  return {x:mix(a.x,b.x,s-i),z:mix(a.z,b.z,s-i),yaw:Math.atan2(b.x-a.x,b.z-a.z),run:s<r.end&&dt>0};
 }
 export function moveFielders(play,t,players,pose){
   if(play.automatic)return;

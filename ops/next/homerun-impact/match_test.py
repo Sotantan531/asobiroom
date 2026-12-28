@@ -112,7 +112,7 @@ def dive(browser,data):
         assert 'O 2' in p.inner_text('#nightPanel')
         print('walk, defensive retargeting, diving double play OK')
 
-def network(browser,data,swings=False):
+def network(browser,data,swings=False,races=False):
     with room(browser,data) as hub:
         a=hub.page((390,844))
         ready(a)
@@ -129,6 +129,29 @@ def network(browser,data,swings=False):
         action(a,'対戦開始').click()
         for p in hub.pages:p.wait_for_function('AsobiNext.roomActive()')
         print('online ready')
+        if races:
+            # Send four real contacts through the two-client room. The
+            # swing helper operates the DOM, never the result or the bases.
+            automate(a,aims=[-.06,-.02,-.06,-.02],deltas=[.002,.022,-.031,.022])
+            for n,(bases,runs) in enumerate([('一塁',0),('一・三塁',0),('二塁',2),('一塁',3)]):
+                b.wait_for_selector('#dmThrow',timeout=90000)
+                cast(b)
+                a.wait_for_selector('#stage[data-phase="flight"] #dmBases',timeout=30000)
+                if n==1:
+                    a.wait_for_function("document.querySelector('#dmBases circle:nth-child(2)').getAttribute('cx')*1<36",timeout=55000)
+                    screen(a,'advance')
+                    screen(b,'advance')
+                for p in [a,b]:
+                    p.wait_for_selector('#stage[data-phase="returning"],#stage[data-phase="waiting"] #nightPanel:not([hidden])',timeout=110000)
+                b.wait_for_selector('#dmThrow',timeout=90000)
+                status=b.inner_text('#nightPanel').splitlines()[:2]
+                print('runner play',n,status)
+                assert status[1].endswith('　'+bases) and str(runs)+' − 0' in status[0]
+                for p in [a,b]:
+                    assert p.text_content('#nightDetail').startswith(bases),(p.text_content('#nightDetail'),status)
+                    assert p.text_content('#score')==str(runs)+' − 0'
+            print('Shared score, first to third, first to home and second to home OK')
+            return
         if swings:
             automate(a,aim=-.35,aims=[.32])
             automate(b,aim=-.35)

@@ -125,6 +125,12 @@ export class Review{
   buttons(){
     const rows=$('shotResults').children;
     for(const [n,c] of this.legacy.entries()){
+      if(c?.field?.split&&rows[n]){
+        const {defense,batter}=c.field.split;
+        const info=document.createElement('small');
+        info.textContent='二塁到達の予測　打者 '+batter.toFixed(2)+'秒 / タッチ '+defense.toFixed(2)+'秒';
+        rows[n].append(info);
+      }
       if(c&&rows[n])press(rows[n],'リプレイ',()=>this.port.review(c),'legacyReplay-'+n,'nightLegacy');
     }
   }

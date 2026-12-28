@@ -47,6 +47,61 @@ export async function verifyGame(field,bat){
   const ground=play(-14,20,-8,{runners:1});
   assert.ok(ground.dive&&ground.ground&&!ground.throws[0].out);
   assert.equal(ground.verdict.label,'内野安打');
+  // Same field, initial velocity in m/s, angles in degrees. Wall balls
+  // can be fielded cleanly or require a long chase and relay.
+  const wall=play(0,52,27,{runners:3});
+  const quick=play(40,55,18,{runners:3});
+  assert.ok(wall.wall&&quick.wall);
+  assert.equal(wall.verdict.bases,2);assert.equal(quick.verdict.bases,1);
+  assert.ok(wall.split.defense>wall.split.batter&&quick.split.defense<quick.split.batter);
+  assert.equal(wall.throws.length,2);
+  assert.equal(wall.throws[0].to,wall.throws[1].from);
+  assert.deepEqual(wall.throws[0].b,wall.throws[1].a);
+  assert.ok(wall.throws[0].at<wall.throws[1].release);
+  const advance=play(22,46,15,{runners:3});
+  const short=play(0,28,30,{runners:3});
+  const gap=play(16,43,21,{runners:3});
+  const triple=play(16,43,24,{runners:3});
+  const ends=p=>p.runs.map(r=>r.end);
+  assert.deepEqual(ends(short),[1,2,3]);
+  assert.deepEqual(ends(resolve(short,{runners:3,outs:2})),[1,2,4]);
+  assert.deepEqual(ends(advance),[1,3,4]);
+  assert.deepEqual(ends(gap),[2,4,4]);
+  assert.deepEqual(ends(triple),[3,4,4]);
+  const {touch}=await import('dev:/next/homerun-impact/running.js');
+  const first=advance.runs[1];
+  assert.ok(runnerAt(first,touch(first,2)+.12).x<0);
+  assert.equal(runnerAt(advance.runs[2],advance.finish+.01),null);
+  const checkRuns=(p,runners,outs,score,mask)=>{
+    const home=new Innings(113,1),visitor=new Innings(113,1,1);
+    Object.assign(home.inning,{runners,outs});
+    home.take({...p.verdict},{},p);
+    assert.equal(home.runs[0],score);
+    assert.equal(home.hits[0],1);
+    assert.equal(home.inning.runners,mask);
+    visitor.restore(1,home.checkpoint());
+    assert.deepEqual(home.checkpoint(),visitor.checkpoint());
+  };
+  checkRuns(advance,3,0,1,5);
+  checkRuns(gap,3,0,2,2);
+  const tagged=play(-38,44,15,{runners:6,outs:2});
+  assert.equal(tagged.outs,1);assert.ok(tagged.runs[1].out);
+  checkRuns(tagged,6,2,1,0);
+  const award=resolve({automatic:true,t:4.7},{runners:3});
+  assert.deepEqual(ends(award),[2,3,4]);checkRuns(award,3,0,1,6);
+  let cases=0;
+  for(const trace of [short,advance,gap,triple,wall,quick,tagged,slow,hard,dive,ground]){
+    for(let runners=0;runners<8;runners++)for(let outs=0;outs<3;outs++)for(let target=0;target<=4;target++){
+      const p=resolve(trace,{runners,outs,target});
+      const safe=p.runs.filter(r=>!r.out);
+      assert.ok(safe.every((r,i)=>r.end>=Math.max(1,r.n)&&r.end<=4&&(!i||r.end===4||safe[i-1].end<r.end)));
+      assert.ok(p.outs+outs<=3);
+      if(p.outs+outs<3)assert.ok(safe.every(r=>touch(r)<=p.finish));
+      assert.equal(p.throws.filter(s=>s.out).length+Number(p.catchFly),p.outs);
+      cases++;
+    }
+  }
+  console.log('Advance, hold, relay, timing play, checkpoint and',cases,'base/out/throw combinations passed');
   const players=Array.from({length:9},()=>({position:{set(x,y,z){Object.assign(this,{x,y,z})}},
     rotation:{set(x,y,z){Object.assign(this,{x,y,z})}},userData:{}}));
   moveFielders(dive,dive.t,players,()=>{});
@@ -63,7 +118,7 @@ export async function verifyGame(field,bat){
     if(p.dive)diving++;
     for(const s of p.throws){
       assert.ok(s.at>=s.release&&s.release>=p.t);
-      if(Number.isFinite(s.deadline))assert.equal(s.out,s.at<s.deadline);
+      if(Number.isFinite(s.deadline))assert.equal(s.out,s.at+(s.tag||0)<s.deadline);
     }
     for(const t of [0,p.t/2,p.t,p.finish-.01,p.finish,p.finish+.4]){
       const q=ballAt(p,t);
