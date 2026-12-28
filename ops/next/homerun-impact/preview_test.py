@@ -181,6 +181,7 @@ if __name__=='__main__':
             elif test=='cpu':cpu(browser,data)
             elif test=='runthrough':runthrough(browser,data)
             elif test=='dive':dive(browser,data)
+            elif test=='lamps':network(browser,data,lamps=True)
             elif test=='contact':
                 contact_game(browser,data)
             elif test=='races':network(browser,data,swings=True,races=True)

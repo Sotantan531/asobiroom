@@ -295,6 +295,33 @@
 .ticket .diamondTabs :is(#nightOpen,#diamondOpen) b{font-size:14px;font-weight:900}
 .ticket .diamondTabs :is(#nightOpen,#diamondOpen) span{grid-column:auto;font-size:10px;margin:auto;color:#ffdb73}
 .ticket .diamondTabs button:hover{filter:brightness(1.19)}
+/* A single fixed-length strip keeps the strike zone clear. Lit lenses
+   are solid, empty lenses stay hollow even without colour. */
+#stage[data-night=diamond] #nightReport,.dmStatus{align-items:center;white-space:nowrap}
+#nightPanel .dmStatus{display:flex;justify-content:center;gap:10px;font-size:12px;color:#ffdd80}
+.dmCount,.dmCount>span{display:inline-flex;align-items:center;vertical-align:middle}
+.dmCount{gap:12px;color:#fff;font:900 13px/1 system-ui,sans-serif;letter-spacing:0}
+.dmCount>span{gap:3px}
+.dmCount [data-count=B]{--lamp:#39eb96}
+.dmCount [data-count=S]{--lamp:#ffdb42}
+.dmCount [data-count=O]{--lamp:#ff574f}
+.dmCount i{
+  box-sizing:border-box;display:block;width:1em;height:1em;border-radius:50%;
+  background:#031122;border:1px solid #7b91a8;
+}
+.dmCount i.lit{
+  background:var(--lamp);border-color:var(--lamp);
+  box-shadow:inset 0 1px 1px #ffffffa6,0 0 6px color-mix(in srgb,var(--lamp) 44%,transparent);
+}
+@media(max-width:350px),(max-height:505px){
+  .dmCount{gap:8px;font-size:11px}
+  .dmCount>span{gap:2px}
+  #nightPanel .dmStatus{gap:6px;font-size:11px}
+}
+@media(forced-colors:active){
+  .dmCount i{background:Canvas;border-color:CanvasText;forced-color-adjust:none}
+  .dmCount i.lit{background:CanvasText;border-color:CanvasText}
+}
 #stage[data-night=diamond] .scorebug :is(strong small,.meter,span:has(>b)){display:none}
 #stage[data-night=diamond] .scorebug{display:flex;justify-content:space-between}
 #stage[data-night=diamond] #ballIndicator{display:block;text-align:center;font-size:11px;color:#fffbec;padding:5px 7px;background:#122942e0}
@@ -371,7 +398,7 @@
  display:grid;grid-template-columns:1fr;grid-template-rows:auto auto minmax(0,1fr) auto;gap:0;
  width:100%;height:100%;min-height:0;max-height:none;overflow:hidden;border:none;border-radius:0;
  box-shadow:none;background:transparent;padding:9px var(--safe-x) var(--safe-b);justify-items:center}
-#nightPanel .dmMound>b,#nightPanel .dmMound>small{background:#041936ea;color:#fff;padding:6px 14px;min-width:min(276px,85vw);
+#nightPanel .dmMound>b,#nightPanel .dmMound>small{background:#041936ea;color:#fff;padding:6px 14px;width:min(310px,100%);
  font-weight:850;font-size:14px;line-height:1.3;border-radius:9px 9px 0 0}
 #nightPanel .dmMound>small{font-size:12px;padding:0 7px 6px;color:#ffdd80;border-radius:0 0 9px 9px}
 .dmAim{width:100%;height:100%;position:relative;touch-action:none;cursor:crosshair;user-select:none}
@@ -444,7 +471,7 @@
  .ticket .diamondTabs #diamondOpen{grid-column:1/-1}
  #dmStyle{bottom:8%;min-height:35px;font-size:12px}
  #nightPanel .dmMound{grid-template-columns:minmax(0,1fr) min(52%,415px);grid-template-rows:auto auto minmax(0,1fr);gap:0 4px;padding:4px 7px}
- #nightPanel .dmMound>b,#nightPanel .dmMound>small{grid-column:1;min-width:min(100%,211px);font-size:11px;padding:4px}
+ #nightPanel .dmMound>b,#nightPanel .dmMound>small{grid-column:1;width:min(100%,262px);font-size:11px;padding:4px}
  .dmPad{grid-column:2;grid-row:1/4;align-self:center}
  .dmAim{grid-column:1;grid-row:3}
  #nightPanel .dmPitches button{font-size:10px;min-height:39px}

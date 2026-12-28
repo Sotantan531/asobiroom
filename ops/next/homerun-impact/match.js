@@ -6,7 +6,22 @@ import {$,press,put,select} from './dugout.js';
 
 const bases=['自動','一塁','二塁','三塁','本塁'];
 const info=r=>r.caption+'　'+r.runs.join(' − ')+'　'+(r.order[r.side]+1)+'番打者';
-const count=u=>'B '+u.balls+'　S '+u.strikes+'　O '+u.outs;
+// The mound, field and online waiting panel use the same inning state.
+function countLights(slot,{balls,strikes,outs}){
+  const label=balls+'ボール、'+strikes+'ストライク、'+outs+'アウト';
+  if(slot.firstElementChild?.getAttribute('aria-label')===label)return;
+  slot.replaceChildren();
+  if(outs>=3){slot.textContent='3アウト';return}
+  const strip=put(slot,'span',null,'dmCount');
+  strip.setAttribute('role','img');
+  strip.setAttribute('aria-label',label);
+  for(const [key,total,value] of [['B',3,balls],['S',2,strikes],['O',2,outs]]){
+    const group=put(strip,'span',key);
+    group.dataset.count=key;
+    group.setAttribute('aria-hidden','true');
+    for(let i=0;i<total;i++)put(group,'i',null,i<value?'lit':'');
+  }
+}
 const traffic=u=>['一','二','三'].filter((_,i)=>u.runners&(1<<i)).join('・');
 export class Match{
   constructor(owner){
@@ -142,11 +157,18 @@ export class Match{
     this.pad?.stop();
     this.pad=null;
   }
+  panelCount(box,r){
+    const line=put(box,'small',null,'dmStatus');
+    put(line,'span',r.attack?'攻撃':'守備');
+    countLights(put(line,'span'),r.inning);
+    const occupied=traffic(r.inning);
+    put(line,'span',occupied?occupied+'塁':'走者なし','dmTraffic');
+  }
   choose(){
-    const l=this.owner,r=l.session,u=r.inning;
+    const l=this.owner,r=l.session;
     this.showPitch=false;
     const box=this.panel(info(r));
-    put(box,'small','守備　'+count(u)+'　'+(traffic(u)||'走者なし')+(traffic(u)?'塁':''));
+    this.panelCount(box,r);
     this.pad=mountPitch(this,box,r,({packet,grade,cm})=>{
       this.call={x:packet.px/1000,y:packet.py/1000};
       this.release=grade+'　'+(cm?cm+'cmずれ　':'')+packet.speed+' km/h';
@@ -219,9 +241,9 @@ export class Match{
     const status=!row.pitch?(d.attack?'pitch':'pick'):!row.swing?(d.attack?'bat':'watch'):'repeat';
     if(l.gate===n+status)return;
     l.gate=n+status;l.echo=null;l.host.refresh();
-    if(status==='pitch')this.panel(info(r)+'　相手の投球待ち');
+    if(status==='pitch')this.panelCount(this.panel(info(r)+'　相手の投球待ち'),r);
     else if(status==='pick')this.choose();
-    else if(status==='watch')this.panel((this.release||'投球を送りました')+'　相手の打撃待ち');
+    else if(status==='watch')this.panelCount(this.panel((this.release||'投球を送りました')+'　相手の打撃待ち'),r);
     else if(status==='bat'&&d.restorePending())this.panel('打撃を復元中');
     else{
       r.offer=row.pitch;
@@ -233,7 +255,7 @@ export class Match{
     write('modeLabel',r.caption);
     write('score',r.runs.join(' − '));
     write('chain',r.attack?'攻撃':'守備');
-    write('nightStat',count(u));
+    countLights($('nightStat'),u);
     write('nightDetail',(traffic(u)?traffic(u)+'塁':'走者なし')+'　'+(r.order[r.side]+1)+'番');
     write('ballIndicator',(r.player?'後攻':'先攻')+' ・ '+(r.attack?'あなたの打席':'あなたの守備')+'　'+r.length+'回制');
     $('ballIndicator').removeAttribute('aria-label');

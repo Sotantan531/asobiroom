@@ -39,6 +39,27 @@ def inside(p):
         return (el===hit||el.contains(hit))&&r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight;
     })"""),p.inner_text('#nightPanel')
 
+def check_lamps(p,balls,strikes,outs,root='#nightPanel'):
+    strip=p.locator(root+' .dmCount')
+    strip.wait_for(state='visible')
+    expected=f'{balls}ボール、{strikes}ストライク、{outs}アウト'
+    assert strip.get_attribute('aria-label')==expected,strip.get_attribute('aria-label')
+    actual=strip.evaluate("""el=>{
+      const rect=el.getBoundingClientRect(),row=el.closest('.dmStatus,#nightReport');
+      const line=row.getBoundingClientRect();
+      if(row.scrollWidth>row.clientWidth+1||rect.left<0||rect.right>innerWidth||
+          rect.top<0||rect.bottom>innerHeight||rect.left<line.left||rect.right>line.right)return null;
+      return Array.from(el.children,g=>[g.dataset.count,...Array.from(g.children,i=>{
+        const r=i.getBoundingClientRect(),s=getComputedStyle(i);
+        if(r.width<10||r.height<10||Math.abs(r.width-r.height)>1)return null;
+        return s.backgroundColor;
+      })]);
+    }""")
+    dark='rgb(3, 17, 34)'
+    assert actual==[['B']+['rgb(57, 235, 150)']*balls+[dark]*(3-balls),
+                    ['S']+['rgb(255, 219, 66)']*strikes+[dark]*(2-strikes),
+                    ['O']+['rgb(255, 87, 79)']*outs+[dark]*(2-outs)],actual
+
 def layouts(browser,data):
     with client(browser,data,(390,844),flat=True) as p:
         ready(p)
@@ -51,6 +72,7 @@ def layouts(browser,data):
                     p.click('#diamondOpen')
                 screen(p,'pitcher' if i else 'match')
                 inside(p)
+                if i:check_lamps(p,0,0,0)
                 print('layout',i,w,h)
                 if i==0:p.click('#dmBack')
             if not i:
@@ -115,7 +137,9 @@ def runthrough(browser,data):
             assert p.get_attribute('#stage','data-phase')=='flight'
             screen(p,'through')
             p.wait_for_selector('#dmThrow')
-            assert 'O 1' in p.text_content('#nightPanel') and '走者なし' in p.text_content('#nightPanel')
+            check_lamps(p,0,0,1)
+            assert '走者なし' in p.text_content('#nightPanel')
+            screen(p,'one-out')
             assert not failures,failures
             print('Force before touch, through first, one out and bases empty',width,pos)
 
@@ -137,6 +161,8 @@ def dive(browser,data):
         for n in range(5):
             p.wait_for_selector('#dmThrow')
             print('pitch',n,p.inner_text('#nightPanel').splitlines()[:2])
+            check_lamps(p,n%4,0,0)
+            if n==3:screen(p,'three-balls')
             cast(p,0,12 if n==4 else 0)
             p.wait_for_selector('#dmThrow',state='hidden')
         p.wait_for_selector('#dmBag2')
@@ -151,10 +177,11 @@ def dive(browser,data):
         print('race',p.inner_text('#hint'))
         screen(p,'double')
         p.wait_for_selector('#dmThrow')
-        assert 'O 2' in p.inner_text('#nightPanel')
+        check_lamps(p,0,0,2)
+        screen(p,'two-outs')
         print('walk, defensive retargeting, diving double play OK')
 
-def network(browser,data,swings=False,races=False):
+def network(browser,data,swings=False,races=False,lamps=False):
     with room(browser,data) as hub:
         a=hub.page((390,844))
         ready(a)
@@ -171,6 +198,32 @@ def network(browser,data,swings=False,races=False):
         action(a,'対戦開始').click()
         for p in hub.pages:p.wait_for_function('AsobiNext.roomActive()')
         print('online ready')
+        if lamps:
+            # Two strikeouts then take three balls and three strikes.
+            # Verify both sides of a real room, including the change of ends.
+            for n in range(13):
+                arm,bat=(b,a) if n<12 else (a,b)
+                arm.wait_for_selector('#dmThrow',timeout=90000)
+                if n==12:counts=(0,0,0)
+                elif n<6:counts=(0,n%3,n//3)
+                else:counts=(min(3,n-6),max(0,n-9),2)
+                for p in (arm,bat):
+                    check_lamps(p,*counts)
+                print('count',n,counts)
+                if n==12:
+                    assert '1回裏' in arm.inner_text('#nightPanel')
+                    break
+                if n in [10,11]:
+                    screen(arm,'mound-'+str(n))
+                    screen(bat,'wait-'+str(n))
+                cast(arm,0,0 if 6<=n<=8 else 12)
+                bat.wait_for_selector('#stage[data-phase="windup"]',timeout=45000)
+                check_lamps(bat,*counts,root='#nightStat')
+                if n in [10,11]:screen(bat,'bat-'+str(n))
+                arm.wait_for_selector('#stage[data-phase="windup"],#stage[data-phase="pitch"]',timeout=45000)
+                check_lamps(arm,*counts,root='#nightStat')
+            print('Both count strips, full count, strikeouts and side change OK')
+            return
         if races:
             # Send four real contacts through the two-client room. The
             # swing helper operates the DOM, never the result or the bases.
@@ -188,7 +241,7 @@ def network(browser,data,swings=False,races=False):
                 b.wait_for_selector('#dmThrow',timeout=90000)
                 status=b.inner_text('#nightPanel').splitlines()[:2]
                 print('runner play',n,status)
-                assert status[1].endswith('　'+bases) and str(runs)+' − 0' in status[0]
+                assert b.inner_text('.dmTraffic')==bases and str(runs)+' − 0' in status[0]
                 for p in [a,b]:
                     assert p.text_content('#nightDetail').startswith(bases),(p.text_content('#nightDetail'),status)
                     assert p.text_content('#score')==str(runs)+' − 0'
@@ -209,7 +262,7 @@ def network(browser,data,swings=False,races=False):
                 arm.click('#dmOnline')
                 action(arm,'この部屋に復帰').click()
                 arm.wait_for_selector('#dmThrow')
-                assert 'S 2' in arm.inner_text('#nightPanel')
+                check_lamps(arm,0,2,0)
                 screen(arm,'restored')
             if n in (0,split):
                 screen(arm,'online')
