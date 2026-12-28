@@ -55,40 +55,100 @@ function clearPlane(id) {
 // orbits during a skippable turn review. Throw coordinates always stay frontal.
 let reviewAt = null, yaw = 0, camera = null;
 let shadedPins, shadedCount;
+// Keep the input surface and the simulation in close-up board units. Only
+// the optical frame moves. A swipe retains its release velocity through zoom.
+let focusAmount = 0, lensMove = null, pullback = null;
+let viewScale = 1, viewShift = 0;
+function frameScene() {
+  if (!fieldWidth || !fieldHeight) return;
+  // The marquee is at -424, the plinth at +780. Leave a margin below the feet.
+  const wide = Math.min(unit, fieldHeight / 1296, fieldWidth / 644);
+  const scale = wide + (unit - wide) * focusAmount;
+  viewScale = scale / unit;
+  const wideShift = -178 * wide;
+  viewShift = wideShift * (1 - focusAmount);
+  // Subpixel perforations shimmer at the wide end. Fade only the dimple
+  // layer as holes become smaller than a pair of device pixels.
+  $('sockets').style.opacity = String(.22 + .78*focusAmount);
+  $('cabinetView').style.transform = focusAmount === 1 ? '' :
+    `translateY(${viewShift}px) scale(${viewScale})`;
+  // With fixed orientation a focal length change is an exact crop about
+  // the principal point. Keep the WebGL surface still until the orbit.
+  const room = $('lounge');
+  const roomScale = Math.min(unit,wide*1.34);
+  const focal = 1 + (unit/roomScale - 1) * focusAmount;
+  const center = wideShift * .45;
+  const translate = center * (1-focusAmount-focal);
+  room.style.transform = yaw || !focusAmount ? '' :
+    `translateY(${translate}px) scale(${focal})`;
+  room.drawView?.(fieldWidth,fieldHeight,yaw ? scale : roomScale,yaw,camera,yaw ? viewShift : center);
+}
+function setFocus(goal) {
+  if (!fieldWidth) return;
+  if (pullback !== null) {
+    arenaClock.clearTimeout(pullback);
+    pullback = null;
+  }
+  if (lensMove?.goal === goal) return;
+  lensMove = null;
+  if (focusAmount === goal) return;
+  if (!motionOK()) {
+    focusAmount = goal;
+    frameScene();
+    return;
+  }
+  lensMove = { began: arenaClock.performance.now(), from: focusAmount, goal,
+    duration: (goal ? 185 : 455) * Math.sqrt(Math.abs(goal-focusAmount)) };
+  requestDraw();
+}
+function stepLens(now) {
+  const {began, from, goal, duration} = lensMove;
+  const t = motionOK() ? clamp((now-began)/duration,0,1) : 1;
+  // A quick start to meet a short swipe, a gentler return after the score.
+  const ease = goal ? 1 - (1-t)**3 : t*t*(3-2*t);
+  focusAmount = t === 1 ? goal : from + (goal-from)*ease;
+  if (t === 1) lensMove = null;
+  frameScene();
+}
+function linger(ms) {
+  if (!fieldWidth) return;
+  if (pullback !== null) arenaClock.clearTimeout(pullback);
+  pullback = arenaClock.setTimeout(() => {
+    pullback = null;
+    if (!flight && !charging && !gesture && !keyboard.shown && !yaw && reviewAt === null)
+      setFocus(0);
+  }, ms);
+}
 function setView(angle) {
   yaw = angle;
   const face = $('face');
-  // Load the room independently. Missing graphics support must never block input.
-  const room = $('lounge');
   if (!angle) {
     camera = null;
     face.style.transform = '';
     $('machine').style.transform = '';
     rig().classList.remove('inspection');
-    room?.drawView?.(fieldWidth, fieldHeight, unit, angle, null);
+    frameScene();
     return;
   }
   const t = angle / .79;
   const distance = depth / (1 + t * 2.45);
   const zoom = 1 - .066 * t;
-  const tilt = -.095 * t;
   const pan = 15 * t;
-  camera = { sin: Math.sin(angle), cos: Math.cos(angle), distance, zoom, pan,
-    rollX: Math.cos(tilt), rollY: Math.sin(tilt) };
-  face.style.transform = `translateX(${pan * unit}px) scale(${zoom}) perspective(${distance * unit}px) rotateZ(${tilt}rad) rotateY(${angle}rad)`;
+  camera = { sin: Math.sin(angle), cos: Math.cos(angle), distance, zoom, pan };
+  face.style.transform = `translateX(${pan * unit}px) scale(${zoom}) perspective(${distance * unit}px) rotateY(${angle}rad)`;
   // The rear plate sits behind the full depth of the projecting rim.
   $('machine').style.transform = face.style.transform + ` translateZ(${-38 * unit}px)`;
   rig().classList.add('inspection');
-  room?.drawView?.(fieldWidth, fieldHeight, unit, angle, camera);
+  frameScene();
 }
 // z is distance OUT of the board. Return positive camera depth for sorting.
 function projectPoint(out, x, y, z, view) {
-  const {sin, cos, distance, zoom, pan, rollX, rollY} = view;
+  const {sin, cos, distance, zoom, pan} = view;
   const u = x * cos + z * sin;
   out.z = distance + x * sin - z * cos;
   const scale = zoom * distance / out.z;
-  out.x = pan + (u * rollX - y * rollY) * scale;
-  out.y = (u * rollY + y * rollX) * scale;
+  out.x = pan + u * scale;
+  out.y = y * scale;
   return out;
 }
 // Turned shell with a rear gasket, shallow grip channels and a satin rim.
@@ -139,11 +199,15 @@ function paintPins() {
   const pins = [...stuck].sort((p, q) => camera ? q.x - p.x : p.y - q.y);
   for (const pin of pins) {
     const { seat, dir, mesh, roll, wobble = 0 } = pin;
-    drawMesh(a, mesh, [seat.x, seat.y, depth], dir, roll, camera, wobble, true);
+    drawMesh(a, mesh, [seat.x, seat.y, depth], dir, roll, camera, wobble, true, pin.offset);
   }
 }
-function resetPins() {
+function resetPins(changingPlayer = false) {
   reviewAt = null;
+  // A quick next turn (including the CPU's 450 ms wind-up) should not
+  // start a pullback just to interrupt it a fraction of a second later.
+  if (changingPlayer && motionOK()) linger(720);
+  else setFocus(0);
   setView(0);
   stuck = [];
   paintPins();
@@ -157,19 +221,19 @@ function syncPins(hits, other) {
       next.push(same);
       continue;
     }
-    // The referee supplies only the impact. Reconstruct a neutral arc
-    // from the same release point used by cpuFlight for remote throws.
-    const t = .32;
-    const pose = landingPose(x, y,
-      [x - 12, y - 48 + gravity * t * t / 2, depth - handDepth], next);
+    const pose = landingPose(x, y, next);
     if (pose) next.push({ x, y, ...pose, mesh, moving: true, began: arenaClock.performance.now() });
   }
   stuck = next;
-  if (stuck.some((p) => p.moving)) requestDraw();
+  if (stuck.some((p) => p.moving)) {
+    setFocus(1);
+    linger(1800);
+    requestDraw();
+  }
   paintPins();
 }
-function shadow(a, {seat, dir}) {
-  const dx = -dir[0] / dir[2] * 96 + 12, dy = -dir[1] / dir[2] * 96 + 43;
+function shadow(a, {seat, offset}) {
+  const dx = offset.x, dy = offset.y + 29;
   a.save();
   a.translate(seat.x, seat.y);
   a.fillStyle = '#040711d9';
@@ -212,6 +276,7 @@ function freezeField(pause) {
       if (anim) anim.began += now - Math.max(stoppedAt, anim.began);
     };
     if (reviewAt !== null) reviewAt += now - stoppedAt;
+    resume(lensMove);
     resume(flight);
     resume(effect);
     for (const pin of stuck) if (pin.moving) resume(pin);
@@ -465,6 +530,7 @@ function resonance(a, e, elapsed) {
 function paintField(now) {
   paintJob = 0;
   if (stoppedAt !== null || document.hidden) return;
+  if (lensMove) stepLens(now);
   const a = clearPlane('moving');
   if (gesture || charging || keyboard.shown) paintHold(a, now);
   if (flight) stepFlight(a, now);
@@ -496,5 +562,5 @@ function paintField(now) {
       $('burst').hidden = true;
     } else resonance(a, effect, dt);
   }
-  if (reviewAt !== null || flight || charging || effect || stuck.some((p) => p.moving)) requestDraw();
+  if (lensMove || reviewAt !== null || flight || charging || effect || stuck.some((p) => p.moving)) requestDraw();
 }

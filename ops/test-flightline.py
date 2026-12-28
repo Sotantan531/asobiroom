@@ -69,6 +69,10 @@ def count_up(page, session, touch):
         except Exception:
             print(page.evaluate("[mode,player,round,impacts.length,busy,$('swipeHint').textContent]"))
             raise
+        if index == 0:
+            assert page.evaluate("""focusAmount === 1 && stuck.length===1 &&
+              stuck[0].dir.join(',')==='0,0,1' && stuck[0].offset.x===0 && stuck[0].offset.y===0""")
+            page.wait_for_function("focusAmount === 0 && canThrow()")
         assert page.evaluate("""scores[0] === impacts.reduce((sum, i) => sum + i.h.v, 0)
             && +$('scores').querySelector('strong').textContent === scores[0]""")
         if index % 3 == 2:
@@ -124,6 +128,21 @@ def check_device(browser, width, height, dpr):
           && box.bottom <= innerHeight + 1 && box.right <= innerWidth + 1;
       });
     }"""), 'toolbar overlaps play area or HUD clipped'
+    # The complete machine fits before input, including the marquee and feet.
+    assert page.evaluate("""() => {
+      const r = rig().getBoundingClientRect(), frame = $('machine').getBoundingClientRect();
+      const mid = frame.y+frame.height/2, px = frame.height/1600;
+      return focusAmount === 0 && mid-424*px >= r.top && mid+782*px <= r.bottom
+          && frame.left >= r.left && frame.right <= r.right;
+    }""")
+    page.locator('#stage').focus()
+    page.keyboard.press('ArrowRight')
+    page.wait_for_function("focusAmount === 1")
+    assert page.evaluate("""Math.abs($('board').getBoundingClientRect().width - unit*426) < 1""")
+    page.keyboard.press('ArrowLeft')
+    page.keyboard.press('Escape')
+    page.wait_for_function("focusAmount === 0 && canThrow()")
+    assert page.evaluate("!impacts.length && !stuck.length")
     # The CSS perspective and pinhole projection must agree at the tip.
     assert page.evaluate("""() => {
       for (const yaw of [.12, .42, .79]) {

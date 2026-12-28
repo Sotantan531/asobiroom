@@ -224,7 +224,6 @@ function tests() {
   );
   // Group on the exact same point, including both sides of every wire.
   // Seating and small deflections may move the mesh, never the segment.
-  const tangent = [313, 546, 8320];
   for (const edge of [0, ...Object.values(boardSize), 194.999]) {
     for (const delta of [-1e-6, 1e-6]) {
       for (let sector = 0; sector < 20; sector++) {
@@ -232,12 +231,13 @@ function tests() {
           const [x,y] = polar(Math.max(0, edge + delta), (sector + fraction) * rad);
           const pins = [];
           for (let n=0; n<3; n++) {
-            const pose = landingPose(x, y, tangent, pins);
+            const pose = landingPose(x, y, pins);
             assert(pose, 'No socket at ' + [x,y,n]);
             const {seat,dir} = pose;
             assert.equal(hit(seat.x,seat.y).key,hit(x,y).key);
             assert(seat.offset <= 64 && (!n ? seat.offset < 20 : true));
-            if (!n) assert(Math.hypot(...dir.map((v,i)=>v-norm(tangent)[i]))<1e-8);
+            assert.deepEqual(dir,[0,0,1]);
+            assert(Math.hypot(pose.offset.x,pose.offset.y)<=3.40001);
             assert(pins.every(pin=>pin.seat.x !== seat.x || pin.seat.y !== seat.y));
             pins.push(pose);
           }
@@ -245,8 +245,8 @@ function tests() {
       }
     }
   }
-  assert.equal(landingPose(195,0,tangent,[]),null);
-  assert.equal(landingPose(90,-300,tangent,[]),null);
+  assert.equal(landingPose(195,0,[]),null);
+  assert.equal(landingPose(90,-300,[]),null);
   let previous = -Infinity;
   for (let weight = 14; weight <= 26; weight++) {
     kit.weight = weight;

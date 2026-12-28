@@ -55,7 +55,7 @@ export function softwareView(canvas) {
     }
     const frame=ctx.createImageData(w,h), depth=new Float32Array(w*h);
     project(frame,depth.fill(1),interior,room);
-    project(frame,depth.fill(1),housing,shell);
+    if (shell) project(frame,depth.fill(1),housing,shell);
     ctx.putImageData(frame,0,0);
     if(room.position.x===0) front=frame;
   };

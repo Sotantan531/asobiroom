@@ -190,7 +190,7 @@ function hint() {
         : aiTurn()
           ? 'CPUが投球中'
           : matchMedia('(pointer:coarse)').matches
-            ? '下から上に短くスワイプ'
+            ? 'タップで拡大 · 上にスワイプ'
             : '上へ素早くドラッグ · 矢印＋Space';
   $('swipeHint').textContent = s;
 }
@@ -287,6 +287,9 @@ function render() {
   $('stage').dataset.seat = String(player);
   $('activeSeat').textContent = 'P' + (player + 1);
   $('activeScore').textContent = scores[player];
+  $('cabinetTurn').textContent = 'PLAYER ' + (player + 1);
+  $('cabinetScore').textContent = scores[player];
+  $('cabinetRound').textContent = 'ROUND ' + round + ' / ' + cap();
   $('lastSegment').textContent = darts.at(-1)?.label || 'R' + round;
   const flash = $('flash');
   if (!$('out').textContent && !flash.textContent) flash.textContent = ruleHint();
@@ -445,7 +448,7 @@ function advance() {
   startScore = scores[player];
   darts = [];
   busy = false;
-  resetPins();
+  resetPins(true);
   $('flash').textContent = '';
   render();
   if (aiTurn()) schedule(cpu, 450);

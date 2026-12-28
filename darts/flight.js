@@ -193,17 +193,13 @@ const rivalMesh = dartMesh({
   shaftColor: '#476276',
   tipColor: '#575f65',
 });
-function drawMesh(a, mesh, pos, direction, roll = 0, view = null, flex = 0, seated = false, follow = 0) {
+function drawMesh(a, mesh, pos, direction, roll = 0, view = null, flex = 0, seated = false, offset = null) {
   const axis = norm(direction),
     right = norm(cross([0, 1, 0], axis)),
     up = cross(axis, right);
   const cs = Math.cos(roll),
     sn = Math.sin(roll);
   const { vertices, surfaces } = mesh;
-  // Off-axis view from just below and left of the target. This is a
-  // projection, not a change to the dart's angle. The tip stays on its
-  // original camera ray. Ease out the offset as the review camera orbits.
-  const sight = seated ? 1 - yaw / .79 : follow;
   for (const v of vertices) {
     const x = v.a * cs - v.b * sn,
       y = v.a * sn + v.b * cs;
@@ -214,11 +210,16 @@ function drawMesh(a, mesh, pos, direction, roll = 0, view = null, flex = 0, seat
 
     // Flex starts behind the grip. The tip and metal barrel stay seated.
     const bend = Math.max(0, (v.s - mesh.neck) / 60) ** 2 * flex;
-    const parallax = (pos[2] - v.z) * sight;
-    const wx = bend * 1.8 + pos[0] + right[0] * x + up[0] * y - axis[0] * reach + parallax * .145;
-    const wy = bend * 3.2 + pos[1] + right[1] * x + up[1] * y - axis[1] * reach - parallax * .16;
+    // In a group, only the short plastic tip yields. The rest of the
+    // dart remains parallel to the socket axis, right through the flight.
+    const yieldAtTip = offset ? Math.min(1, v.s / mesh.tipEnd) : 0;
+    const wx = pos[0] + right[0]*x + up[0]*y - axis[0]*reach + (offset ? offset.x*yieldAtTip : 0);
+    const wy = pos[1] + right[1]*x + up[1]*y - axis[1]*reach + (offset ? offset.y*yieldAtTip : 0) + bend*1.5;
     if (view) projectPoint(v, wx, wy, depth - v.z, view);
-    else {
+    else if (seated) {
+      v.x = wx;
+      v.y = wy;
+    } else {
       v.x = wx * depth / v.z;
       v.y = wy * depth / v.z;
     }
@@ -252,9 +253,22 @@ function drawMesh(a, mesh, pos, direction, roll = 0, view = null, flex = 0, seat
       paint.addColorStop(1, '#58b6ff91');
     }
     a.fillStyle = paint;
-    a.strokeStyle = f.stripes ? '#bcf1ffdb' : paint;
     a.fill();
-    a.stroke();
+    if (f.stripes && seated) {
+      // The fins are seen edge-on from the oche. Give their foil edges
+      // a legible minimum width instead of skewing the entire dart.
+      const rim = Math.max(0,1-yaw/.36);
+      a.lineWidth = .33 + rim*3.3;
+      a.strokeStyle = '#071120df';
+      a.stroke();
+      a.lineWidth = .33 + rim*1.8;
+      a.strokeStyle = '#b4eeff';
+      a.stroke();
+      a.lineWidth = .33;
+    } else {
+      a.strokeStyle = f.stripes ? '#bcf1ffdb' : paint;
+      a.stroke();
+    }
   }
   for (const f of surfaces) {
     face(f);
@@ -296,54 +310,39 @@ function atTime(shot, t) {
     direction: [v[0], v[1] + gravity * t, v[2]],
   };
 }
-// Seat soft tips near the measured impact. The flight tangent, not the
-// dart number, sets the pitch and yaw. A tight group can deflect a new
-// barrel a few degrees. Scoring, replays of the score and network messages
-// always use the original, unrounded plane crossing.
-function landingPose(x, y, velocity, pins) {
+// A soft board guides the tip into a perpendicular socket. Keep the
+// incoming velocity for the trajectory and the unrounded crossing for score.
+function landingPose(x, y, pins) {
   const holes = nearbySockets(x, y);
-  if (!holes.length) return null;
-  const [vx, vy, vz] = velocity;
-  const dx = vx / vz, dy = vy / vz;
   const roll = .42 + Math.sin(x * .37 + y * .71 + pins.length * 2.4) * .65;
   let best = null, cost = Infinity;
-  function consider(seat, sx, sy, penalty) {
-    let error = seat.offset + penalty;
-    if (error >= cost) return;
-    for (const pin of pins) {
-      const u = seat.x - pin.seat.x, v = seat.y - pin.seat.y;
-      if (u === 0 && v === 0) return;
-      const ax = sx - pin.dir[0] / pin.dir[2], ay = sy - pin.dir[1] / pin.dir[2];
-      // Soft tip, widest barrel section, shaft and flexible fins.
-      for (const [z, gap, weight] of [[10, 4, 12], [26, 8, 9], [48, 5, 4], [91, 17, 1]]) {
-        const overlap = gap - Math.hypot(u - z * ax, v - z * ay);
-        if (overlap > 0) error += weight * overlap * overlap;
-      }
-      if (error >= cost) return;
-    }
-    best = { seat, dir: norm([sx, sy, 1]), roll };
-    cost = error;
-  }
   for (const seat of holes) {
     if (seat.offset >= cost) break;
-    consider(seat, dx, dy, 0);
-    if (!pins.length || cost === seat.offset) break;
-    for (let i = 1; i <= 4; i++) {
-      const penalty = (2 * i) ** 2;
-      if (seat.offset + penalty >= cost) break;
-      for (let j = 0; j < 12; j++) {
-        const turn = j * tau / 12;
-        consider(seat, dx + .045 * i * Math.cos(turn), dy + .045 * i * Math.sin(turn), penalty);
-      }
+    if (pins.some(p => p.seat.x === seat.x && p.seat.y === seat.y)) continue;
+    // Prefer room for a 9 mm barrel. For tightly packed bulls spread the
+    // barrels just beyond the tip rather than fanning out the shafts.
+    let dx=0, dy=0, error=seat.offset;
+    for (const p of pins) {
+      const u=seat.x-p.seat.x-p.offset.x, v=seat.y-p.seat.y-p.offset.y;
+      const distance=Math.hypot(u,v);
+      const gap=Math.max(0,9-distance);
+      dx+=u*gap/Math.max(.01,distance);
+      dy+=v*gap/Math.max(.01,distance);
+      error+=gap*gap*12;
     }
+    if (error >= cost) continue;
+    const scale=Math.min(1,3.4/Math.max(.01,Math.hypot(dx,dy)));
+    best={seat,dir:[0,0,1],roll,offset:{x:dx*scale,y:dy*scale}};
+    cost=error;
   }
   return best;
 }
 function launch(start, velocity, seconds, cpuDart) {
+  setFocus(1);
   busy = true;
   flight = { start, velocity, seconds, cpuDart, began: flightClock.performance.now(), mesh: cpuDart ? rivalMesh : playerMesh };
   flight.last = atTime(flight, seconds);
-  flight.pose = landingPose(flight.last.pos[0], flight.last.pos[1], flight.last.direction, stuck);
+  flight.pose = landingPose(flight.last.pos[0], flight.last.pos[1], stuck);
   const landed = hit(flight.last.pos[0], flight.last.pos[1]);
   // Stretch only the final 18% of a premium throw. Every frame still
   // samples the same parabola and the exact endpoint at the same mass.
@@ -365,6 +364,7 @@ function stepFlight(a, now) {
     }
     busy = false;
     play(pos[0], pos[1]);
+    if (reviewAt === null) linger(1800);
     return;
   }
   const { pos, direction } = atTime(shot, u * seconds);
@@ -400,12 +400,13 @@ function stepFlight(a, now) {
   }
   const tangent = norm(direction);
   const flutter = motionOK() ? Math.sin(u * 16) * (1 - u) * u : 0;
+  const guide = shot.pose ? clamp((u-.82)/.18,0,1) : 0;
   const axis = tangent.map((v, i) => {
     const release = cpuDart ? v : v + (gripAxis[i] - v) * (1 - u) ** 6;
-    return settle ? release + (shot.pose.dir[i] - release) * settle : release;
+    return guide ? release + (shot.pose.dir[i] - release) * guide : release;
   });
   drawMesh(a, mesh, pos, axis, (shot.pose?.roll ?? .42) * u + flutter * .45,
-    null, flutter, false, u * u * (3 - 2 * u));
+    null, flutter);
 }
 function swipeFlight(start, vx, vy) {
   const speed = Math.hypot(vx, vy);
@@ -474,6 +475,11 @@ function paintHold(a, now) {
   showStrength(Math.max(0, speed));
   a.save();
   if (gesture || charging) {
+    // The hand follows the pointer in screen space while the camera moves.
+    if (gesture && focusAmount < 1) {
+      a.scale(1/viewScale,1/viewScale);
+      a.translate(0,-viewShift/unit);
+    }
     drawMesh(a, playerMesh, hold(p), gripAxis);
     // A fixed release mark and centreline stay visible beyond the fingertip.
     a.save();
@@ -523,6 +529,7 @@ function addSample(e) {
 }
 function cancelInput() {
   const g = gesture;
+  if (g || keyboard.shown) linger(600);
   gesture = null;
   charging = null;
   keyboard.shown = false;
@@ -532,6 +539,7 @@ function cancelInput() {
   requestDraw();
 }
 function beginThrow() {
+  setFocus(1);
   document.body.classList.add('aiming');
   clearLights();
   unlockSound();
@@ -542,7 +550,9 @@ function beginThrow() {
 function attempt(p, vx, vy, length) {
   cancelInput();
   if (length < 8 || Math.hypot(vx, vy) < 0.45) {
-    $('swipeHint').textContent = '投球せず · もう少し速く払おう';
+    hint();
+    $('swipeHint').textContent = length < 8 ? '上にスワイプで投球' : '投球せず · もう少し速く払おう';
+    linger(length < 8 ? 4500 : 1600);
     return;
   }
   $('swipeHint').textContent = '投球中';
@@ -596,12 +606,14 @@ function installThrow() {
     if (e.key === 'Escape' && keyboard.shown) {
       e.preventDefault();
       cancelInput();
+      setFocus(0);
       hint();
       return;
     }
     if (!move && e.code !== 'Space') return;
     e.preventDefault();
     const d = e.shiftKey ? 2 : 9;
+    setFocus(1);
     keyboard.shown = true;
     if (move) {
       if (effect) {

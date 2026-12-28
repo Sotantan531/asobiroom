@@ -1,9 +1,9 @@
 // The front panel and score stay live DOM. Everything behind its glass
 // is projected from meshes, including the other lanes, shelves and lamps.
 import * as T from '../billiards/vendor/three.module.min.js';
-import { interior, housing, lamps, tables } from './lounge-model.js?v=bar1';
-import { vertexShader, fragmentShader } from './lounge-light.js?v=bar1';
-import { softwareView } from './lounge-software.js?v=bar1';
+import { interior, housing, lamps, tables } from './lounge-model.js?v=cam2';
+import { vertexShader, fragmentShader } from './lounge-light.js?v=cam2';
+import { softwareView } from './lounge-software.js?v=cam2';
 
 function graphics(canvas) {
   const gl=canvas.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'low-power'});
@@ -58,14 +58,14 @@ function layer(geometry,cabinet) {
 }
 // A compressed perspective for the distant scenery keeps both sides of the
 // room visible in portrait. Match the existing pinhole exactly at the cabinet.
-function viewpoint(w,h,scale,angle,view,room) {
+function viewpoint(w,h,scale,angle,view,room,shift) {
   const d=room ? 635 : view?.distance ?? 2400;
   const zoom=room ? 1 : view?.zoom ?? 1;
   const pan=(view?.pan ?? 0)*scale;
   const fov=2*Math.atan(h/(2*d*zoom*scale))*180/Math.PI;
   const camera=new T.PerspectiveCamera(fov,w/h,10,4600);
-  camera.setViewOffset(w,h,-pan,0,w,h);
-  camera.rotation.set(0,-angle,-angle*.095/.79,'YXZ');
+  camera.setViewOffset(w,h,-pan,-shift,w,h);
+  camera.rotation.set(0,-angle,0,'YXZ');
   camera.position.set(0,0,d).applyQuaternion(camera.quaternion);
   camera.updateMatrixWorld();
   return camera;
@@ -77,17 +77,19 @@ function attach(canvas) {
   if(renderer) bar.scene.add(lampHalos());
   const drawStatic=renderer ? null : softwareView(canvas);
   let previous='';
-  function draw(w,h,scale,angle,view) {
+  function draw(w,h,scale,angle,view,shift) {
     if (!w||!h) return;
     // A software-only browser uses the same meshes at rest. Avoid blocking
     // throws with CPU rasterization during a camera sweep.
     if (!renderer && angle && angle<.79) return;
-    const ratio=renderer ? Math.min(devicePixelRatio,1.5,1620/w,1440/h) : Math.min(1,920/w);
-    const key=[w,h,scale,angle,ratio].join('/');
+    const ratio=renderer ? Math.min(Math.max(1.35,devicePixelRatio),1.55,1620/w,1440/h) : Math.min(1,920/w);
+    const key=[w,h,scale,angle,ratio,shift].join('/');
     if (previous===key) return;
     previous=key;
     const width=Math.round(w*ratio), height=Math.round(h*ratio);
-    const a=viewpoint(w,h,scale,angle,view,true), b=viewpoint(w,h,scale,angle,view,false);
+    const a=viewpoint(w,h,scale,angle,view,true,shift);
+    // From directly in front the glass fully covers the side panels.
+    const b=angle ? viewpoint(w,h,scale,angle,view,false,shift) : null;
     if (!renderer) {
       drawStatic(width,height,bar.geometry,a,shell.geometry,b);
       return;
@@ -95,8 +97,10 @@ function attach(canvas) {
     if (canvas.width!==width || canvas.height!==height) renderer.setSize(width,height,false);
     renderer.clear();
     renderer.render(bar.scene,a);
-    renderer.clearDepth();
-    renderer.render(shell.scene,b);
+    if (b) {
+      renderer.clearDepth();
+      renderer.render(shell.scene,b);
+    }
   }
   function update(...args) {
     try {
@@ -113,7 +117,7 @@ function attach(canvas) {
     previous='';
     canvas.drawView=update;
     canvas.dataset.view=renderer?'webgl2':'software';
-    update(fieldWidth,fieldHeight,unit,yaw,camera);
+    frameScene();
   };
   canvas.addEventListener('webglcontextrestored',refresh);
   window.addEventListener('pageshow',refresh);

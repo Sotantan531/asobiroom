@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="-238 -450 476 900">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="-238 -800 476 1600">
   <title>FLIGHTLINE — electronic dart cabinet</title>
   <defs>
     <linearGradient id="body" x2=".25" y2="1">
@@ -92,6 +92,17 @@
       <path d="M-214-214H-90L-137-201H-214Z" fill="url(#polish)" opacity=".39"/>
     </g>
   </defs>
+  <!-- Raised crown and the two-part, illuminated marquee. -->
+  <path d="M-221-277V-389L-197-422H197L221-389V-277Z" fill="url(#body)" stroke="url(#lip)" stroke-width="5"/>
+  <path d="M-207-303V-381L-188-409H188L207-381V-303Z" fill="#030714" stroke="#415570" stroke-width="2"/>
+  <path d="M-201-306V-378L-183-403H183L201-378V-306Z" fill="url(#polish)"/>
+  <path d="M-212-340V-386L-192-413H192L212-386V-340" stroke="#66eeff" fill="none" stroke-width="3"/>
+  <g fill="#62edff" transform="translate(-160,-375) skewX(-22)">
+    <path d="M0 0H16V36H0ZM23 0H32V36H23Z"/>
+  </g>
+  <text x="23" y="-339" font-family="Arial,sans-serif" font-weight="900" font-style="italic" font-size="43" text-anchor="middle" letter-spacing="1" fill="#eeffff">FLIGHTLINE</text>
+  <path d="M-164-323H164" stroke="#285577" stroke-width="4"/>
+  <path d="M-103-323H103" stroke="#64d6fe" stroke-width="3"/>
   <!-- Portrait housing, mirrored aluminium channels, glass display. -->
   <rect x="-218" y="-314" width="436" height="704" rx="21" fill="url(#body)" stroke="#03050b" stroke-width="4"/>
   <rect x="-219" y="-271" width="438" height="569" rx="6" fill="#030709" stroke="#344556" stroke-width="2"/>
@@ -131,5 +142,21 @@
   <path d="M-220 296H220L230 317H-230Z" fill="url(#ledge)" stroke="#000310" stroke-width="3"/>
   <path d="M-224 318H224L210 349H-210Z" fill="url(#glass)"/>
   <rect x="-186" y="324" width="372" height="17" rx="4" fill="url(#vents)"/>
-  <rect x="-177" y="355" width="354" height="120" rx="10" fill="#02050b" stroke="#465168"/>
+  <!-- Scoring glass, return opening and fluted aluminium pedestal. -->
+  <path d="M-204 347H204L193 391V746H-193V391Z" fill="url(#body)" stroke="url(#lip)" stroke-width="5"/>
+  <rect x="-179" y="347" width="358" height="197" rx="10" stroke="url(#steel)" stroke-width="4" fill="#02050b"/>
+  <rect x="-168" y="356" width="336" height="177" rx="6" fill="#091836" stroke="#274b75" stroke-width="2"/>
+  <path d="M-167 357H0L-167 507ZM166 532H0L166 382Z" fill="#183c69"/>
+  <path d="M-167 357H-61L-167 449ZM166 532H61L166 440Z" fill="#116aa0"/>
+  <path d="M-165 459L-47 356M165 430L47 533" stroke="#3ac8f7" stroke-width="3"/>
+  <path d="M-191 556H191V573H-191Z" fill="url(#ledge)"/>
+  <rect x="-162" y="586" width="324" height="76" rx="11" fill="url(#glass)" stroke="#38465b" stroke-width="4"/>
+  <rect x="-143" y="595" width="286" height="52" rx="7" fill="#00030a"/>
+  <path d="M-143 647L-122 625H122L143 647" fill="url(#lip)" opacity=".65"/>
+  <path d="M-129 599H129" stroke="#5ce7ff" stroke-width="3"/>
+  <rect x="-158" y="678" width="316" height="44" rx="5" fill="url(#vents)"/>
+  <path d="M-182 401V712L-157 739H157L182 712V401" fill="none" stroke="#299cc4" stroke-width="4"/>
+  <path d="M-188 737H188L226 753V773H-226V753Z" fill="url(#ledge)" stroke="#05080c" stroke-width="4"/>
+  <path d="M-221 759H221" stroke="#84eaff" stroke-width="3"/>
+  <path d="M-194 778H-116M116 778H194" stroke="#06060b" stroke-width="8"/>
 </svg>

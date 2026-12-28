@@ -178,6 +178,13 @@ function lanes(m) {
 export function interior() {
   const m=new Batch();
   m.box(0,-490,-70,3400,20,1640,0x281926,.31);
+  // The wider sightline reaches the left wall and the throw lane.
+  m.box(-1503,30,-40,40,1100,1700,0x271e29);
+  for (let z=-720;z<650;z+=95) m.box(-1473,30,z,25,990,80,0x462a27);
+  for (const x of [-180,180]) {
+    m.box(x,-478,47,8,2,1060,0x24556a,.35);
+    m.box(x,-476,47,2,2,1060,0x45bdd9,lit);
+  }
   m.box(0,555,-60,3500,30,1600,0x221921);
   for (let z=-732; z<640; z+=189) {
     m.box(0,489,z,3400,43,35,iron);
@@ -211,6 +218,9 @@ export function housing() {
     for(let j=0;j<12;j++) m.box(s*227,218-j*7,-116,4,3,46,0x060913);
     m.box(s*201,14,-170,10,538,22,iron,.56);
   }
+  m.box(0,350,-99,421,100,110,iron,.44);
+  m.box(0,406,-99,379,24,104,0x253a57,.56);
+  m.box(0,-752,-103,445,38,142,iron,.42);
   m.box(0,-316,-100,456,19,129,0x304054,.62);
   m.box(0,284,-105,457,14,123,0x473f4b,.61);
   return m.geometry();
