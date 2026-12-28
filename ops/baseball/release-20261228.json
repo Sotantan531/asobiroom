@@ -1,0 +1,100 @@
+{
+  "game": "homerun-impact",
+  "kind": "scoped update",
+  "target": "https://asobiroom.net/homerun-impact.html",
+  "authorization": "Publish the baseball revision and create one dedicated free-tier Worker with SQLite Durable Objects. No existing production Worker or D1 changes.",
+  "base": "851e1dd64b45f26ced566ef357ddaabbc74d8b6b",
+  "testedFrontend": "60ef38de25c7f6003a320f5e2663472353b2c1f6",
+  "dev": {
+    "rev": "59e03b6b71d6e6608f39cf752557dc01734b5223",
+    "assets": "0c627132-a86b-4fde-b7e3-719c9f2a60ae",
+    "audio": "035ae801-3cd3-4b5f-babb-1a63a2458af0"
+  },
+  "server": {
+    "name": "asobiroom-baseball",
+    "deployment": "8fbabfc3-3e14-47ba-a4b4-d5394e3354a9",
+    "versions": [
+      {
+        "version_id": "3205478c-6459-4fa4-a13e-a5772f74c21b",
+        "percentage": 100
+      }
+    ],
+    "bindings": [
+      [
+        "NEXT_SESSIONS",
+        "durable_object_namespace",
+        "BaseballRoom"
+      ]
+    ],
+    "compat": "2026-12-24",
+    "sub": {
+      "enabled": true,
+      "previews_enabled": false
+    },
+    "hash": "ec22dfcf766aea2f9e84bb806e4557f6be5ce746ea63f30fd91b272ac84cd900",
+    "bytes": 19711
+  },
+  "verification": {
+    "commands": [
+      "node homerun/test-atbat.mjs",
+      "node --test --test-isolation=none ops/baseball/test-room.mjs ops/test-catalog-modes.cjs",
+      "python -B ops/baseball/audit.py <dev-revision>/ops/next/homerun-impact <output> saved pair audio gpu play layouts lamps cpu contact restore",
+      "node ops/baseball/local.mjs bundle <out.mjs>"
+    ],
+    "setup": "Python Playwright Chromium with Node, esbuild and Miniflare in NODE_PATH. NEXT_VENDOR points at the directory containing the upstream three-0.170.0.tgz for WebGL. The production services and ranking APIs were not used for the test games.",
+    "checks": [
+      [
+        "PASS",
+        "Physics and scoring",
+        "192 timing variations, three stadiums, 10 playbacks, normal and hard ranking validation. Adjusted legacy release point for 0.65 m extension and recorded new fixed flight distance including drag."
+      ],
+      [
+        "PASS",
+        "Chromium gameplay",
+        "10 flights, 5 HR automatic replays, manual replay camera changes and restart. CPU 26 pitches, side switch and restart. No visible night league. Local testing with instrumentation."
+      ],
+      [
+        "PASS",
+        "Input and layout",
+        "320x568, 375x667, 390x844, 430x932, 568x320, 844x390, 768x1024, 1366x768, and 1280x800 WebGL slider drag/release/timing. Offline GPU rerun supplied the actual pinned Three package after the test harness initially blocked it."
+      ],
+      [
+        "PASS",
+        "Sound and visuals",
+        "Original Sound-generated music and stadium recordings mixed into six MP3 assets. No MP3 on title. Confirmed BGM/bed loop start, bat and cheer decoded playback, master mute, music toggle, shared pause suspends context, local pause removes sources, resume, reduced motion and muted practice. Inspected impact, home run and BSO captures."
+      ],
+      [
+        "PASS",
+        "Network match against local Worker",
+        "Independent clients, invitation link, random matchmaking, full count, side switch, scoring 1-0, reconnect and finish 0-0 after 18 pitches. Server tests include PIN, duplicate/out-of-turn moves, early result, seat replacement and disband."
+      ],
+      [
+        "PASS",
+        "Save and discovery",
+        "Prior best, favorites including Yacht, volume and mute survived reload. Catalog search, mode chips and Yacht regression passed. Game ID, player and telemetry keys retained. Existing cover, tile, previews, canonical and sitemap route preserved. PWA catalog URL aligned."
+      ],
+      [
+        "PASS",
+        "DEV and production relay control planes",
+        "Verified two private DEV asset source hashes against local outputs. Verified dedicated production Worker hash, SQLite migration baseball-v1, single BaseballRoom binding and workers.dev enabled. No transfer of player names to the relay."
+      ],
+      [
+        "NOT VERIFIED",
+        "Physical phones, native Safari, Firefox, speaker balance",
+        "Browser emulation and direct preview of audio assets only. Nonblocking."
+      ],
+      [
+        "NOT VERIFIED",
+        "Live public domain and WebSockets",
+        "Cloud proxy rejected both hosts on CONNECT. Adding the two domains was outside this instance's published policy. Check GitHub Pages build commit and Worker deployment separately. Direct gameplay tested on isolated production files and relay."
+      ],
+      [
+        "N/A",
+        "Writing production ranking records for tests",
+        "Avoid production pollution. Contest ranking rules tested locally. No match scores go to the contest board."
+      ]
+    ]
+  },
+  "release_blockers": [],
+  "rollback": "Revert this scoped release's commits from current main, preserving other games. If a shared file conflicts, undo only baseball hunks and refresh the shell version. Keep the dedicated endpoint available to existing rooms while clients leave. No existing Worker, D1, or player data rollback."
+}
