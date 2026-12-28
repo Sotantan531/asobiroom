@@ -43,6 +43,11 @@ export function view(source,change){
 export function launch(source,change,classic){
   return change(source,[
     ['18作品のプレイヤーズラウンジ','48作品のプレイヤーズラウンジ'],
+    ['  function install(){',`  document.addEventListener('dev:open-rank',event=>{
+    event.preventDefault();
+    show(5);
+  });
+  function install(){`],
     ['18作品の記録・装備','48作品の記録・装備'],
     ['18作品の端末記録です。DEV共通プロフィールとは別に保存します。名前・装備・成績をDEV専用サーバーに同期すると、引き継ぎ、フレンド、順位が使えます。公開は個別に選べます。','全48作品の端末記録。引き継ぎやフレンドには名前・装備・成績のDEV同期が必要です。公開範囲は個別に選べます。'],
     ['    for(const [id,g] of Object.entries(player.GAMES)){',

@@ -1,0 +1,92 @@
+/* Leave the public XP and score tables and game detail view untouched. */
+#main:has(.ap-charts){max-width:1060px;margin-inline:auto}
+#main:has(.ap-charts) :is(.intro,.ranktabs){padding-inline:0}
+#main:has(.ap-charts) .ranktabs .chip{min-height:42px}
+.ap-charts{display:grid;grid-template-columns:230px minmax(0,1fr);gap:28px;margin-block:10px 30px;color:var(--ap-ink)}
+.ap-methods{align-self:start;display:flex;flex-direction:column;gap:8px;position:sticky;top:calc(var(--ap-height) + 16px)}
+.ap-methods label:first-child{display:none}
+.ap-methods label{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--ap-faint);font-size:13px;font-weight:700}
+.ap-methods select,.ap-report footer button{
+  background:var(--ap-top);color:var(--ap-ink);cursor:pointer;
+  min-height:44px;min-width:0;padding:6px 12px;border:1px solid var(--ap-edge);border-radius:10px;
+  font:700 14px/1.4 var(--ap-font);text-overflow:ellipsis
+}
+.ap-methods select{min-width:104px}
+.ap-methods label:last-of-type{padding-left:12px;order:1}
+.ap-methods>div{display:grid;gap:4px;border-bottom:1px solid var(--ap-edge);padding-bottom:10px}
+.ap-methods button{
+  display:flex;align-items:center;justify-content:space-between;min-height:46px;
+  background:none;color:inherit;border:none;border-radius:10px;
+  padding:6px 14px;font-size:15px;font-weight:650;text-align:left;cursor:pointer
+}
+.ap-methods button[aria-pressed=true]{color:#fff;background:#2653b7}
+.ap-methods button[aria-pressed=true]::after{
+  content:"";width:7px;height:7px;transform:rotate(45deg);
+  border:2px solid currentColor;border-width:2px 2px 0 0
+}
+.ap-reports{min-width:0}
+.ap-reports h2{font-size:21px;line-height:1.3;margin:6px 0}
+.ap-reports>p,.ap-report .empty{font-size:14px;line-height:1.65;color:var(--ap-faint);margin:0 0 14px}
+.ap-report .ranklist{background:var(--ap-top);margin:0;gap:0;border:1px solid var(--ap-edge);border-radius:15px;overflow:hidden}
+.ap-report .rankrow{
+  display:grid;grid-template-columns:2.5ch auto minmax(0,1fr) auto;align-items:center;gap:14px;
+  padding:12px 18px;border:0;border-radius:0;background:none;color:inherit;
+  font:650 16px/1.4 var(--ap-font);cursor:pointer;min-width:0
+}
+.ap-report .rankrow+.rankrow{border-top:1px solid var(--ap-edge)}
+.ap-report .rankrow>span{overflow-wrap:anywhere}
+.ap-report .rankrow img{background:var(--ap-wash);border-radius:7px;width:76px;height:46px;object-fit:cover}
+.ap-report .rankrow strong{font-variant-numeric:tabular-nums;min-width:0;text-align:center;color:var(--ap-brand);font-size:17px}
+.ap-report .rankrow small{font:550 14px/1.4 var(--ap-font);font-variant-numeric:tabular-nums;color:var(--ap-faint);text-align:right}
+.ap-report footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 8px;margin-top:10px}
+.ap-report footer small{max-width:100%;font-size:12px;color:var(--ap-faint)}
+.ap-methods button[aria-pressed=false]:hover,.ap-report button:hover{background:var(--ap-wash)}
+.ap-charts :is(button,select):focus-visible{outline:2px solid var(--ap-brand);outline-offset:-2px}
+@media(max-width:920px),(max-height:565px){
+  .ap-charts{grid-template-columns:minmax(0,1fr);gap:9px;margin-top:3px}
+  .ap-methods{position:static;display:flex;flex-direction:row;align-items:end;gap:10px}
+  .ap-methods>div,.ap-reports h2{display:none}
+  .ap-methods label,.ap-methods label:first-child{display:flex;flex-direction:column;align-items:start;gap:4px;padding:0}
+  .ap-methods label:first-child{flex:1}
+  .ap-methods label:last-of-type{padding-left:0}
+  .ap-methods label select{width:100%;font-size:16px}
+  .ap-reports>p{font-size:13px;margin-bottom:9px}
+}
+@media(max-width:720px){
+  .ap-report .rankrow{grid-template-columns:2.5ch auto minmax(0,1fr);padding:11px 12px;gap:2px 10px;font-size:15px}
+  .ap-report .rankrow img{grid-row:1/3;grid-column:2;width:62px;height:44px}
+  .ap-report .rankrow strong{grid-row:1/3;font-size:16px}
+  .ap-report .rankrow small{grid-column:3;overflow-wrap:anywhere;text-align:left;font-size:13px}
+}
+@media(max-width:420px){
+  #main:has(.ap-charts) .ranktabs .chip{padding-inline:10px}
+  .ap-methods label:first-child{min-width:0}
+  .ap-methods label select{padding-inline:8px}
+  .ap-methods #period{min-width:84px;width:86px}
+  .ap-report .rankrow{gap:3px 8px;padding-inline:8px;font-size:14px}
+  .ap-report .rankrow img{width:52px;height:38px}
+}
+.ap-image .ap-news-mark{
+  letter-spacing:.02em;line-height:1.3;background:#1953be;color:white;
+  font:800 11px/1.2 system-ui,sans-serif;border-radius:5px;left:8px;top:9px;
+  padding:4px 7px;box-shadow:0 1px 4px #06112936
+}
+.ap-image .ap-news-mark[data-news-mark=new]{background:#00634c}
+.ap-image .ap-news-mark[data-news-mark=hot]{background:#ad2d22}
+.ap-image.ap-previewing .ap-news-mark{visibility:hidden}
+@media(max-width:430px){
+  .ap-image .ap-news-mark{left:5px;top:9px;font-size:10px;padding:3px 5px}
+}
+.ranktabs .ap-player-link{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;order:2;
+  margin-left:auto;background:transparent;color:var(--ap-brand);
+  min-height:42px;padding:4px 8px;border:0;font-size:13px;font-weight:750;cursor:pointer
+}
+.ranktabs .ap-player-link::after{
+  content:"";border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(45deg);width:6px;height:6px
+}
+.ranktabs .ap-player-link:hover{text-decoration:underline;text-underline-offset:4px}
+@media(max-width:490px){
+  #main:has(.ap-charts) .ranktabs{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  #main:has(.ap-charts) .ranktabs .ap-player-link{margin:0;padding-inline:4px}
+}

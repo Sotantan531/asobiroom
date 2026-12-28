@@ -10,6 +10,7 @@ import {evidence} from './evidence.js';
 import {genreViewport} from './genres.js';
 import {thumbnails} from './thumbnails.js';
 import {sha} from '../assets.mjs';
+import {updates} from '../discovery/pack.mjs';
 const safe=input=>JSON.stringify(input).replaceAll('<','\\u003c');
 const encode=input=>JSON.stringify(input).slice(1,-1);
 export function plan(input,art,overrides={}) {
@@ -22,6 +23,7 @@ export function plan(input,art,overrides={}) {
   ].join('\n  ');
   const start='function startLibrary(sharedCatalog, games, screens) {';
   const changes=[
+    ...updates(d.html),
     ['  render();\n  load();\n}',`  render();
   // A session cache hit can resolve in the same task and rebuild all
   // 48 cards a second time. Keep the first screen interactive during it.

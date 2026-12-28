@@ -23,6 +23,7 @@ export function lobbyHeaders(req,u,raw){
 // Only GET/HEAD of explicitly packaged files reaches the private binding.
 export async function nextAsset(req,env,u) {
   const path=u.pathname.slice('/dev/refresh'.length);
+  if(path.startsWith('/next/discovery/')&&typeof nextDiscovery==='function')return nextDiscovery(req,env,u);
   const headers={'X-Robots-Tag':'noindex, nofollow, noarchive','Cache-Control':'private, no-store'};
   if(!['GET','HEAD'].includes(req.method)) return new Response(null,{status:405,headers});
   if(!/^\/next\/[\w.-]+(?:\/[\w.-]+)+$/.test(path)||path.includes('..'))
