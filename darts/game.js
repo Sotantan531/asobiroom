@@ -282,6 +282,12 @@ function render() {
     : '';
   partyRender();
   $('lane').innerHTML = Array.from({ length }, (_, i) => slot(darts[i], i)).join('');
+  $('stage').dataset.used = String(darts.length);
+  $('stage').dataset.capacity = String(length);
+  $('stage').dataset.seat = String(player);
+  $('activeSeat').textContent = 'P' + (player + 1);
+  $('activeScore').textContent = scores[player];
+  $('lastSegment').textContent = darts.at(-1)?.label || 'R' + round;
   const flash = $('flash');
   if (!$('out').textContent && !flash.textContent) flash.textContent = ruleHint();
   $('out').hidden = !$('out').textContent;

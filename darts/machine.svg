@@ -1,0 +1,135 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="-238 -450 476 900">
+  <title>FLIGHTLINE — electronic dart cabinet</title>
+  <defs>
+    <linearGradient id="body" x2=".25" y2="1">
+      <stop stop-color="#253443"/><stop offset=".25" stop-color="#0a0e18"/>
+      <stop offset=".65" stop-color="#141c26"/><stop offset="1" stop-color="#04050a"/>
+    </linearGradient>
+    <linearGradient id="lip">
+      <stop stop-color="#d69b6d"/><stop offset=".07" stop-color="#566475"/>
+      <stop offset=".19" stop-color="#252934"/><stop offset=".61" stop-color="#435775"/>
+      <stop offset=".82" stop-color="#131b2a"/><stop offset="1" stop-color="#99c2d8"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0" x2="0" y2="1">
+      <stop stop-color="#667484"/><stop offset=".06" stop-color="#1f2a39"/>
+      <stop offset=".55" stop-color="#111929"/><stop offset=".57" stop-color="#060917"/>
+      <stop offset="1" stop-color="#0f1922"/>
+    </linearGradient>
+    <linearGradient id="steel" x1=".17" x2=".81" y2="1">
+      <stop stop-color="#04060c"/><stop offset=".13" stop-color="#b7d7eb"/>
+      <stop offset=".18" stop-color="#354556"/><stop offset=".37" stop-color="#0f1823"/>
+      <stop offset=".7" stop-color="#04060b"/><stop offset=".85" stop-color="#516577"/>
+      <stop offset="1" stop-color="#162030"/>
+    </linearGradient>
+    <linearGradient id="ledge" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#04080d"/><stop offset=".25" stop-color="#435264"/>
+      <stop offset=".4" stop-color="#1d2935"/><stop offset=".82" stop-color="#090f19"/>
+      <stop offset=".87" stop-color="#67768a"/><stop offset=".99" stop-color="#161d27"/>
+    </linearGradient>
+    <linearGradient id="strip" x1="0" x2="0" y2="1">
+      <stop stop-color="#447ca9"/><stop offset=".12" stop-color="#7afbff"/>
+      <stop offset=".37" stop-color="#e4ffff"/><stop offset=".8" stop-color="#50eafa"/>
+      <stop offset="1" stop-color="#2681cc"/>
+    </linearGradient>
+    <radialGradient id="lamp" r=".5">
+      <stop stop-color="#d7ffff"/><stop offset=".32" stop-color="#68ebff" stop-opacity=".8"/>
+      <stop offset="1" stop-color="#25bdff" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="holes" width="5" height="4" patternUnits="userSpaceOnUse">
+      <rect width="5" height="4" fill="#27303b"/>
+      <path d="M1 1.2h.1M3.5 3.2h.1" stroke="#596575" stroke-width="1.9" stroke-linecap="round"/>
+      <path d="M1 .9h.1M3.5 2.9h.1" stroke="#01030a" stroke-width="1.9" stroke-linecap="round"/>
+    </pattern>
+    <pattern id="weave" width="4" height="4" patternUnits="userSpaceOnUse">
+      <path d="M0 1H2M2 3H4" stroke="#39435a" stroke-width="1.6"/>
+    </pattern>
+    <pattern id="vents" width="6" height="18" patternUnits="userSpaceOnUse">
+      <rect x="1" y="1" width="3.8" height="16" rx="1.8" fill="#010207" stroke="#414d57" stroke-width=".6"/>
+    </pattern>
+    <g id="screw">
+      <circle r="3.2" fill="#07090c" stroke="#536775" stroke-width=".5"/>
+      <circle r="2.25" fill="url(#steel)"/><path stroke="#0b1218" d="M-1.6 0H1.6M0-1.5V1.5"/>
+    </g>
+    <radialGradient id="screen" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="307">
+      <stop offset=".59" stop-color="#045fa6"/><stop offset=".705" stop-color="#37daf5"/>
+      <stop offset=".715" stop-color="#036bad"/><stop offset=".78" stop-color="#113361"/>
+      <stop offset=".87" stop-color="#0b1d37"/><stop offset="1" stop-color="#060d1d"/>
+    </radialGradient>
+    <linearGradient id="polish" x1="0" y1="0" x2=".22" y2="1">
+      <stop stop-color="#495671"/><stop offset=".29" stop-color="#0a1a2c"/>
+      <stop offset=".291" stop-color="#b2d0ff" stop-opacity=".11"/>
+      <stop offset=".47" stop-color="#91c8ff" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="optic" cx=".4" cy=".41">
+      <stop stop-color="#070512"/><stop offset=".4" stop-color="#0b1734"/>
+      <stop offset=".59" stop-color="#7454c7"/><stop offset=".64" stop-color="#020a1d"/>
+      <stop offset=".89" stop-color="#1e3962"/><stop offset="1" stop-color="#030508"/>
+    </radialGradient>
+    <g id="lens">
+      <circle r="8" fill="#03050a" stroke="#536170" stroke-width=".8"/>
+      <circle r="5.5" fill="url(#optic)"/><circle cx="-2" cy="-2" r="1.4" fill="#a8e4ff" opacity=".85"/>
+      <circle cx="1.8" cy=".5" r=".87" fill="#e4dbaa"/>
+    </g>
+    <g id="wing">
+      <path d="M-227-302H-205V390H-218L-227 302Z" stroke="#010309" stroke-width="3" fill="url(#lip)"/>
+      <path d="M-226-295L-217-263V254L-226 288Z" fill="#091420"/>
+      <path d="M-225-245L-222-232V239L-225 244Z" fill="url(#strip)"/>
+      <path d="M-232-290Q-236-292-236-270V-211L-228-168V-255Z" fill="url(#steel)"/>
+      <path d="M-235-216L-230-184V184L-235 213Z" fill="#28303d" stroke="#121722"/>
+      <path d="M-229-174L-229 177" stroke="#02090d" stroke-width="1.6"/>
+      <use xlink:href="#screw" x="-222" y="-255"/><use xlink:href="#screw" x="-222" y="255"/>
+      <path d="M-216-221V221" stroke="#edfaff" opacity=".27"/>
+      <path d="M-218 288V362L-200 387V450H-174V290Z" fill="url(#steel)" stroke="#02091a" stroke-width="3"/>
+      <path d="M-208 303V360L-190 384V449" stroke="#60e5ff" stroke-width="2" fill="none"/>
+    </g>
+    <g id="corner">
+      <path d="M-210-61A219 219 0 0 1 -60-211" fill="none" stroke="#7df2ff" stroke-width="1.4"/>
+      <path d="M-210-87A228 228 0 0 1 -88-210" fill="none" stroke="#5aa6eb" stroke-width="5" stroke-dasharray="1.4 3"/>
+      <path d="M-213-95A233 233 0 0 1 -95-213" fill="none" stroke="#449bdb" stroke-width=".7"/>
+      <path d="M-215-124A248 248 0 0 1 -124-215" fill="none" stroke="#3cbcef" stroke-width="1" stroke-dasharray="12 5" opacity=".52"/>
+      <path d="M-214-180L-180-214M-215-167L-168-214M-215-154L-155-214" fill="none" stroke="#3771b4" stroke-width="1" opacity=".44"/>
+      <path d="M-213-197L-197-213H-170L-214-169Z" fill="#476490" opacity=".23"/>
+      <path d="M-214-214H-90L-137-201H-214Z" fill="url(#polish)" opacity=".39"/>
+    </g>
+  </defs>
+  <!-- Portrait housing, mirrored aluminium channels, glass display. -->
+  <rect x="-218" y="-314" width="436" height="704" rx="21" fill="url(#body)" stroke="#03050b" stroke-width="4"/>
+  <rect x="-219" y="-271" width="438" height="569" rx="6" fill="#030709" stroke="#344556" stroke-width="2"/>
+  <rect x="-215" y="-220" width="430" height="516" rx="4" fill="url(#screen)"/>
+  <rect x="-215" y="-220" width="430" height="516" fill="url(#weave)" opacity=".12"/>
+  <use xlink:href="#corner"/>
+  <use xlink:href="#corner" transform="scale(-1 1)"/>
+  <use xlink:href="#corner" transform="scale(1 -1)"/>
+  <use xlink:href="#corner" transform="scale(-1 -1)"/>
+  <rect x="-215" y="-220" width="430" height="430" fill="url(#polish)" opacity=".21"/>
+  <use xlink:href="#wing"/><use xlink:href="#wing" transform="scale(-1 1)"/>
+  <!-- Raised canopy with two linear diffusers and a recessed optical assembly. -->
+  <path d="M-230-288H230L226-248L210-218H-210L-226-248Z" fill="url(#ledge)" stroke="#52606a"/>
+  <path d="M-226-254H226L212-219H-212Z" fill="#04070c"/>
+  <path d="M-214-241H214L208-222H-208Z" fill="url(#holes)" stroke="#253241"/>
+  <path d="M-186-242H186L180-220H-180Z" fill="url(#glass)"/>
+  <g stroke-linecap="round">
+    <path d="M-164-230H-36M36-230H164" stroke="#365773" stroke-width="10"/>
+    <path d="M-164-230H-36M36-230H164" stroke="#bdf3ff" stroke-width="6"/>
+    <path d="M-164-230H-36M36-230H164" stroke="white" stroke-width="3"/>
+  </g>
+  <ellipse cx="-100" cy="-230" rx="89" ry="13" fill="url(#lamp)" opacity=".58"/>
+  <ellipse cx="100" cy="-230" rx="89" ry="13" fill="url(#lamp)" opacity=".58"/>
+  <path d="M-30-244H30L16-216H-16Z" fill="#06080c" stroke="url(#steel)"/>
+  <use xlink:href="#lens" y="-231"/>
+  <rect x="-184" y="-277" width="368" height="17" rx="6" fill="url(#vents)"/>
+  <path d="M-208-252H208" stroke="#bdefff" opacity=".4"/>
+  <circle r="216" fill="#03060a" stroke="#091321" stroke-width="2"/>
+  <circle r="214" fill="none" stroke="url(#steel)" stroke-width="6"/>
+  <circle r="212" fill="none" stroke="#d6fdff" stroke-width="2"/>
+  <circle r="210.7" fill="none" stroke="#1ca9e0" stroke-width="1.5"/>
+  <path d="M-215 217H215V293H-215Z" fill="#03060c"/>
+  <path d="M-211 218H211V292H-211Z" fill="url(#glass)" stroke="#3c556a" stroke-width=".8"/>
+  <rect x="-201" y="220" width="402" height="68" fill="#061226"/>
+  <rect x="-185" y="258" width="370" height="22" rx="4" fill="url(#holes)"/>
+  <path d="M-203 253H203" stroke="#195196"/>
+  <path d="M-220 296H220L230 317H-230Z" fill="url(#ledge)" stroke="#000310" stroke-width="3"/>
+  <path d="M-224 318H224L210 349H-210Z" fill="url(#glass)"/>
+  <rect x="-186" y="324" width="372" height="17" rx="4" fill="url(#vents)"/>
+  <rect x="-177" y="355" width="354" height="120" rx="10" fill="#02050b" stroke="#465168"/>
+</svg>

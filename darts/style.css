@@ -214,44 +214,107 @@ main {
   display: grid;
   grid-template-columns: minmax(0, 1fr) clamp(355px, 33%, 520px);
   grid-template-rows: minmax(0, 1fr);
-  background: var(--paper);
+  background: #0d131e;
 }
 .arena {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  background-color: #0c141c;
-  background-image:
-    linear-gradient(90deg, #091420de, transparent 17% 83%, #091420de),
-    radial-gradient(ellipse at center, transparent 34%, #09142093 98%),
-    radial-gradient(circle at 46% 12%, #2b4456, transparent 65%),
-    repeating-linear-gradient(125deg, #26354115 0 4px, #2e546417 4px 8px);
+  background: #0c101b;
 }
-.arena::before,
-.arena::after {
-  content: '';
+#lounge {
+  /* Keep the focus on the playable target, including during the orbit. */
+  filter: blur(clamp(.65px, .12vw, 1.75px));
   position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   pointer-events: none;
 }
-.arena::before {
-  inset: 0;
-  background:
-    radial-gradient(circle at 3px 3px, #0005 1.35px, transparent 1.8px) 0 0/7px 7px,
-    radial-gradient(circle at 3px 4px, #d9f0fc15 1.55px, transparent 1.8px) 0 0/7px 7px;
-  mask-image: linear-gradient(90deg, #000b, transparent 38% 62%, #000b);
+#machine {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--board-unit) * 476);
+  height: calc(var(--board-unit) * 900);
+  margin: calc(var(--board-unit) * -450) 0 0 calc(var(--board-unit) * -238);
+  background: url('machine.svg?v=lounge1') center/contain no-repeat;
+  pointer-events: none;
+  /* Light falls off away from the playing surface. */
+  filter: drop-shadow(0 8px 13px #000b);
 }
-.arena::after {
-  inset: 0 0 0 auto;
-  width: 4px;
-  background: linear-gradient(
-    180deg,
-    #f35832 0 43%,
-    transparent 43% 44%,
-    #6de4cf 44% 49%,
-    transparent 49% 50%,
-    #344d5f 50%
-  );
+.cabinetGlow {
+  position: absolute;
+  top: calc(var(--board-unit) * 233);
+  height: calc(var(--board-unit) * 434);
+  width: calc(var(--board-unit) * 432);
+  left: calc(var(--board-unit) * 22);
+  background: radial-gradient(circle closest-side,transparent 96%,#75dfff66 99%,transparent 114%);
+  border-inline: calc(var(--board-unit) * 1.5) solid #66f6ff;
+  box-shadow: inset 0 0 calc(var(--board-unit) * 21) #05649466;
 }
+#stage:has(.struck) .cabinetGlow {
+  background: radial-gradient(circle closest-side,transparent 95%,var(--impact-color) 99%,transparent 128%);
+  color: var(--impact-color);
+  border-color: currentColor;
+  box-shadow: inset 0 0 calc(var(--board-unit) * 20) currentColor;
+  opacity: .72;
+}
+.cabinetPanel {
+  position: absolute;
+  top: calc(50% + var(--board-unit) * 219);
+  left: calc(var(--board-unit) * 33);
+  width: calc(var(--board-unit) * 410);
+  height: calc(var(--board-unit) * 29);
+  display: grid;
+  grid-template-columns: 1.45fr 1.18fr 1.14fr 1fr;
+  align-items: center;
+  justify-items: center;
+  color: #e4faff;
+  font: 800 italic calc(var(--board-unit) * 14)/1 Arial,sans-serif;
+  text-shadow: 0 0 8px #4885c566;
+  --side: #ff9d7a;
+  background: linear-gradient(112deg,#102043 26%,#113166 26.5%,#040b1d 68%,#09203c 70%);
+  border-top: 1px solid #769acb88;
+}
+#stage[data-seat="1"] .cabinetPanel {--side:#86edff}
+.machineLogo {letter-spacing:.085em}
+.machineLogo::before {
+  content:'';
+  display:inline-block;
+  width:.5em;
+  height:.8em;
+  margin-right:.45em;
+  transform:skew(-30deg);
+  border-inline: .2em solid #63f4ff;
+}
+.machineScore {
+  display:flex;
+  gap:.4em;
+  align-items:center;
+  color:var(--side);
+}
+.machineScore b {font-size:1.45em;font-style:normal}
+#lastSegment {font-size:1.1em}
+.throwLights {
+  display:flex;
+  justify-content:center;
+  gap:calc(var(--board-unit) * 4);
+}
+.throwLights i {
+  width: calc(var(--board-unit) * 18);
+  height: calc(var(--board-unit) * 5);
+  border-radius: calc(var(--board-unit) * 2);
+  background: #cbfaff;
+  box-shadow: 0 0 5px #37dbff, 0 0 12px #15a4ff;
+}
+#stage[data-used="1"] .throwLights i:first-child,
+#stage[data-used="2"] .throwLights i:nth-child(-n+2),
+#stage[data-used="3"] .throwLights i {
+  background: #263244;
+  box-shadow: none;
+}
+#stage[data-capacity="1"] .throwLights i:not(:first-child) {display:none}
 #stage {
   position: absolute;
   inset: 0;
@@ -266,34 +329,6 @@ main {
 #stage:focus-visible {
   outline: 2px solid #e9c275;
   outline-offset: -2px;
-}
-#stage::before,
-#stage::after {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-  border-radius: 50%;
-  z-index: -1;
-}
-#stage::before {
-  width: 116cqmin;
-  height: 116cqmin;
-  opacity: 0.38;
-  background: repeating-conic-gradient(from 0deg, #abcdec76 0 0.31deg, transparent 0.31deg 3deg);
-  mask-image: radial-gradient(closest-side, transparent 88%, #000 88.3% 91.5%, transparent 92%);
-}
-#stage::after {
-  width: 102cqmin;
-  height: 102cqmin;
-  border: 1px solid #89b2bc4f;
-  box-shadow:
-    0 7px 17px #020910cb,
-    0 0 0 3.1cqmin #5bd7dc08,
-    0 0 0 3.2cqmin #a3c7eb12,
-    0 0 40px #5ba4ab14;
 }
 #face,
 #partyBackdrop,
@@ -810,7 +845,6 @@ aside > * {
 #stage:not(.inspection) #cabinet { display: none }
 #stage.inspection { background: radial-gradient(ellipse at 35% 20%, #26415b66, #010714a1) }
 #cabinet { pointer-events: none }
-.inspection::before, .inspection::after { opacity: 0 !important }
 .aiming #pins { opacity: .46 }
 .gauge { position: relative }
 .gauge::after {
@@ -828,12 +862,39 @@ aside > * {
   /* The shared toolbar spans both columns. Reserve its row on the left too. */
   [data-asobi-room='darts'] .arena { grid-row: 2 }
 }
-#sockets {
+#board, #texture, #sockets {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 100cqmin;
-  height: 100cqmin;
+  width: calc(var(--board-unit) * 426);
+  height: calc(var(--board-unit) * 426);
   pointer-events: none;
   transform: translate3d(-50%, -50%, 0);
 }
+
+/* A dark score display beside the illuminated cabinet. Dialogs and site
+   navigation keep the selected site theme. */
+aside {
+  --ink: #f4f8ff;
+  --paper: #10151f;
+  --tile: #1c2535;
+  --sub: #b7c6d8;
+  --edge: #354155;
+  --warm: #ff9f73;
+  --ice: #74eeff;
+  --active: #342328;
+  --cool: #173440;
+  --faint: #202b3b;
+  color: var(--ink);
+  border-inline-start: 1px solid #425068;
+  background: linear-gradient(163deg, #182132, #0c111b 66%);
+}
+aside #mode {color: #d7faff; text-shadow: 0 0 16px #59c9ff35}
+aside .score.active strong {color: var(--team); text-shadow: 0 0 18px color-mix(in srgb, var(--team) 23%, transparent)}
+aside .score {background-image: repeating-linear-gradient(transparent 0 2px, #04081221 2px 3px)}
+aside .score.active {box-shadow: inset 0 3px var(--team),0 3px 16px #02030b61}
+aside #turn {color: var(--ink)}
+aside button.primary {background: #ffac71; color:#201409; border-color:#ffcfa6; box-shadow:inset 0 -2px #d77640}
+aside button.primary:hover {background:#ffc398}
+aside .gauge {background:#334257}
+@media (forced-colors: active) { aside button.primary {color:ButtonText} }

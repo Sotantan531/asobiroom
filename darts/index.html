@@ -12,8 +12,10 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <link rel="icon" type="image/png" href="/icon-192.png">
   <link rel="canonical" href="https://asobiroom.net/darts/"><meta name="description" content="スワイプでダーツを投げ、01・クリケット・カウントアップなどのルールで得点を競おう。 ブラウザで無料プレイ。"><title>FLIGHTLINE DARTS｜無料ダーツゲーム - asobiroom</title>
-  <link rel="stylesheet" href="style.css?v=orbit1">
-  <link rel="stylesheet" href="layout.css?v=20261220">
+  <link rel="stylesheet" href="style.css?v=lounge1">
+  <link rel="modulepreload" href="../billiards/vendor/three.module.min.js">
+  <link rel="modulepreload" href="../billiards/vendor/three.core.min.js">
+  <link rel="stylesheet" href="layout.css?v=lounge1">
 
 <link rel="stylesheet" href="/asobi-brand.css?v=45282e8502f0"><script src="/asobi-share.js?v=2a17de9af978"></script><meta property="og:type" content="website"><meta property="og:site_name" content="asobiroom"><meta property="og:image" content="https://asobiroom.net/thumbs/darts-tile.webp">
 <meta property="og:image:alt" content="FLIGHTLINE DARTSのゲーム画面とタイトル">
@@ -40,6 +42,16 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   <main>
     <section class="arena" aria-label="投球エリア">
       <div id="stage" tabindex="0" role="group" aria-label="ダーツボード" aria-describedby="instructions">
+        <canvas id="lounge" aria-hidden="true"></canvas>
+        <div id="machine" aria-hidden="true">
+          <div class="cabinetGlow"></div>
+          <div class="cabinetPanel">
+            <span class="machineLogo">FLIGHTLINE</span>
+            <span class="machineScore"><span id="activeSeat"></span><b id="activeScore"></b></span>
+            <span id="lastSegment"></span>
+            <div class="throwLights"><i></i><i></i><i></i></div>
+          </div>
+        </div>
         <div id="partyBackdrop" hidden aria-hidden="true"></div>
         <canvas id="cabinet" aria-hidden="true"></canvas>
         <div id="face">
@@ -88,16 +100,17 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   <script src="../asobi-player.js?v=perf20261208"></script>
   <script src="../asobi-activity.js?v=perf20261208"></script>
   <script data-asobi-required src="party.js?v=orbit1"></script>
-  <script data-asobi-required src="board.js?v=orbit1"></script>
+  <script data-asobi-required src="board.js?v=lounge1"></script>
   <script data-asobi-required src="workshop.js?v=orbit1"></script>
   <script data-asobi-required src="rival.js?v=20261220"></script>
-  <script data-asobi-required src="flight.js?v=orbit1"></script>
+  <script data-asobi-required src="flight.js?v=lounge1"></script>
   <script data-asobi-required src="modes.js?v=20261220"></script>
   <script src="ranking.js?v=20261220"></script>
   <script src="/online.js?v=20261220"></script>
-  <script data-asobi-required src="arena.js?v=orbit1"></script>
+  <script data-asobi-required src="arena.js?v=lounge1"></script>
   <script data-asobi-required src="sound.js?v=orbit1"></script>
-  <script data-asobi-required src="game.js?v=orbit1"></script>
+  <script data-asobi-required src="game.js?v=lounge1"></script>
+  <script type="module" async src="lounge.js?v=bar1"></script>
 <script defer src="/asobi-brand.js?v=d18a04d970ac"></script>
 <noscript>
   <section id="asobi-start-help" aria-label="FLIGHTLINE DARTS">

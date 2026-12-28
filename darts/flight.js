@@ -179,7 +179,7 @@ function dartMesh(spec) {
     return { ids, normal: face.normal, ramp, color: 'rgba(' + color.join(',') + (face.stripes ? ',.86)' : ')'), z: 0, stripes: face.stripes?.map(pack) };
   }
   const surfaces = faces.map(pack);
-  return { vertices, surfaces, neck: 53 + offset };
+  return { vertices, surfaces, neck: 53 + offset, tipEnd };
 }
 let playerMesh = dartMesh(kit);
 const rivalMesh = dartMesh({
@@ -193,22 +193,30 @@ const rivalMesh = dartMesh({
   shaftColor: '#476276',
   tipColor: '#575f65',
 });
-function drawMesh(a, mesh, pos, direction, roll = 0, view = null, flex = 0) {
+function drawMesh(a, mesh, pos, direction, roll = 0, view = null, flex = 0, seated = false, follow = 0) {
   const axis = norm(direction),
     right = norm(cross([0, 1, 0], axis)),
     up = cross(axis, right);
   const cs = Math.cos(roll),
     sn = Math.sin(roll);
   const { vertices, surfaces } = mesh;
+  // Off-axis view from just below and left of the target. This is a
+  // projection, not a change to the dart's angle. The tip stays on its
+  // original camera ray. Ease out the offset as the review camera orbits.
+  const sight = seated ? 1 - yaw / .79 : follow;
   for (const v of vertices) {
     const x = v.a * cs - v.b * sn,
       y = v.a * sn + v.b * cs;
-    v.z = pos[2] + right[2] * x + up[2] * y - axis[2] * v.s;
+    // The first few millimetres of the plastic point are inside the
+    // socket. Shorten only the exposed tip; the barrel stays rigid.
+    const reach = seated ? v.s - Math.min(v.s / mesh.tipEnd, 1) * 4.6 : v.s;
+    v.z = pos[2] + right[2] * x + up[2] * y - axis[2] * reach;
 
     // Flex starts behind the grip. The tip and metal barrel stay seated.
     const bend = Math.max(0, (v.s - mesh.neck) / 60) ** 2 * flex;
-    const wx = bend * 6 + pos[0] + right[0] * x + up[0] * y - axis[0] * v.s;
-    const wy = bend * 9 + pos[1] + right[1] * x + up[1] * y - axis[1] * v.s;
+    const parallax = (pos[2] - v.z) * sight;
+    const wx = bend * 1.8 + pos[0] + right[0] * x + up[0] * y - axis[0] * reach + parallax * .145;
+    const wy = bend * 3.2 + pos[1] + right[1] * x + up[1] * y - axis[1] * reach - parallax * .16;
     if (view) projectPoint(v, wx, wy, depth - v.z, view);
     else {
       v.x = wx * depth / v.z;
@@ -288,18 +296,54 @@ function atTime(shot, t) {
     direction: [v[0], v[1] + gravity * t, v[2]],
   };
 }
-// Small differences in the resting pitch and roll separate closely
-// grouped flights. Never feed the render pose back into the trajectory.
-function landingPose(direction, index) {
-  const [x, y, z] = direction;
-  return { dir: norm([x / z - [0.265, 0.13, 0.34][index % 3],
-    y / z + [0.13, 0.255, 0.015][index % 3], 1]), roll: .43 + index * .78 };
+// Seat soft tips near the measured impact. The flight tangent, not the
+// dart number, sets the pitch and yaw. A tight group can deflect a new
+// barrel a few degrees. Scoring, replays of the score and network messages
+// always use the original, unrounded plane crossing.
+function landingPose(x, y, velocity, pins) {
+  const holes = nearbySockets(x, y);
+  if (!holes.length) return null;
+  const [vx, vy, vz] = velocity;
+  const dx = vx / vz, dy = vy / vz;
+  const roll = .42 + Math.sin(x * .37 + y * .71 + pins.length * 2.4) * .65;
+  let best = null, cost = Infinity;
+  function consider(seat, sx, sy, penalty) {
+    let error = seat.offset + penalty;
+    if (error >= cost) return;
+    for (const pin of pins) {
+      const u = seat.x - pin.seat.x, v = seat.y - pin.seat.y;
+      if (u === 0 && v === 0) return;
+      const ax = sx - pin.dir[0] / pin.dir[2], ay = sy - pin.dir[1] / pin.dir[2];
+      // Soft tip, widest barrel section, shaft and flexible fins.
+      for (const [z, gap, weight] of [[10, 4, 12], [26, 8, 9], [48, 5, 4], [91, 17, 1]]) {
+        const overlap = gap - Math.hypot(u - z * ax, v - z * ay);
+        if (overlap > 0) error += weight * overlap * overlap;
+      }
+      if (error >= cost) return;
+    }
+    best = { seat, dir: norm([sx, sy, 1]), roll };
+    cost = error;
+  }
+  for (const seat of holes) {
+    if (seat.offset >= cost) break;
+    consider(seat, dx, dy, 0);
+    if (!pins.length || cost === seat.offset) break;
+    for (let i = 1; i <= 4; i++) {
+      const penalty = (2 * i) ** 2;
+      if (seat.offset + penalty >= cost) break;
+      for (let j = 0; j < 12; j++) {
+        const turn = j * tau / 12;
+        consider(seat, dx + .045 * i * Math.cos(turn), dy + .045 * i * Math.sin(turn), penalty);
+      }
+    }
+  }
+  return best;
 }
 function launch(start, velocity, seconds, cpuDart) {
   busy = true;
   flight = { start, velocity, seconds, cpuDart, began: flightClock.performance.now(), mesh: cpuDart ? rivalMesh : playerMesh };
   flight.last = atTime(flight, seconds);
-  flight.pose = landingPose(flight.last.direction, stuck.length);
+  flight.pose = landingPose(flight.last.pos[0], flight.last.pos[1], flight.last.direction, stuck);
   const landed = hit(flight.last.pos[0], flight.last.pos[1]);
   // Stretch only the final 18% of a premium throw. Every frame still
   // samples the same parabola and the exact endpoint at the same mass.
@@ -316,7 +360,7 @@ function stepFlight(a, now) {
   if (dt >= normal + stretch) {
     const { pos } = shot.last;
     flight = null;
-    if (Math.hypot(pos[0], pos[1]) < 204) {
+    if (shot.pose) {
       stuck.push({ x: pos[0], y: pos[1], ...shot.pose, mesh, moving: true, began: now });
     }
     busy = false;
@@ -346,14 +390,22 @@ function stepFlight(a, now) {
     }
     a.restore();
   }
-  const settle = u * u * (3 - 2 * u);
+  // Follow the parabola right up to the board. Only the last few
+  // centimetres guide the point onto the bevel of an available socket.
+  const near = clamp(1 - (depth - pos[2]) / 65, 0, 1);
+  const settle = shot.pose ? near * near * (3 - 2 * near) : 0;
+  if (settle) {
+    pos[0] += (shot.pose.seat.x - shot.last.pos[0]) * settle;
+    pos[1] += (shot.pose.seat.y - shot.last.pos[1]) * settle;
+  }
   const tangent = norm(direction);
   const flutter = motionOK() ? Math.sin(u * 16) * (1 - u) * u : 0;
   const axis = tangent.map((v, i) => {
     const release = cpuDart ? v : v + (gripAxis[i] - v) * (1 - u) ** 6;
-    return release + (shot.pose.dir[i] - release) * settle;
+    return settle ? release + (shot.pose.dir[i] - release) * settle : release;
   });
-  drawMesh(a, mesh, pos, axis, shot.pose.roll * u + flutter * .45, 0, flutter);
+  drawMesh(a, mesh, pos, axis, (shot.pose?.roll ?? .42) * u + flutter * .45,
+    null, flutter, false, u * u * (3 - 2 * u));
 }
 function swipeFlight(start, vx, vy) {
   const speed = Math.hypot(vx, vy);

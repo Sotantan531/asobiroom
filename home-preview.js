@@ -16,7 +16,7 @@
     'gunman': ['58174ade3def','0b098e3378cc'],
     'homerun-impact': ['207ffd7ab6e2','9fbf2e169586'],
     'zero-dive': ['eab521bc8a61','57ea47f72fc0'],
-    'darts': ['d4b28de282c1','7d2c520b4d7e'],
+    'darts': ['ce94aa609585','ebf312ad2cec'],
     'dobon-quiz': ['a9a790b5b07a','d78628b94b50'],
     'sector-01': ['545237e64364','1eb2e91fa57f'],
     'billiards': ['b5e3fcde8645','7d5ac9014670'],

@@ -27,7 +27,9 @@ function resizeField() {
   cancelInput();
   fieldWidth = w;
   fieldHeight = h;
-  unit = Math.min(w, h) / fieldSpan;
+  // The machine and both drawing APIs use the same units as the hit test.
+  unit = Math.min(w / 499, h / (h < 400 ? 500 : 518));
+  rig().style.setProperty('--board-unit', unit + 'px');
   for (const key of ['cabinet', 'shadows', 'pins', 'moving']) {
     const c = $(key);
     c.width = Math.round(w * r);
@@ -56,10 +58,14 @@ let shadedPins, shadedCount;
 function setView(angle) {
   yaw = angle;
   const face = $('face');
+  // Load the room independently. Missing graphics support must never block input.
+  const room = $('lounge');
   if (!angle) {
     camera = null;
     face.style.transform = '';
+    $('machine').style.transform = '';
     rig().classList.remove('inspection');
+    room?.drawView?.(fieldWidth, fieldHeight, unit, angle, null);
     return;
   }
   const t = angle / .79;
@@ -70,7 +76,10 @@ function setView(angle) {
   camera = { sin: Math.sin(angle), cos: Math.cos(angle), distance, zoom, pan,
     rollX: Math.cos(tilt), rollY: Math.sin(tilt) };
   face.style.transform = `translateX(${pan * unit}px) scale(${zoom}) perspective(${distance * unit}px) rotateZ(${tilt}rad) rotateY(${angle}rad)`;
+  // The rear plate sits behind the full depth of the projecting rim.
+  $('machine').style.transform = face.style.transform + ` translateZ(${-38 * unit}px)`;
   rig().classList.add('inspection');
+  room?.drawView?.(fieldWidth, fieldHeight, unit, angle, camera);
 }
 // z is distance OUT of the board. Return positive camera depth for sorting.
 function projectPoint(out, x, y, z, view) {
@@ -129,8 +138,8 @@ function paintPins() {
   if (camera) drawHousing(clearPlane('cabinet'));
   const pins = [...stuck].sort((p, q) => camera ? q.x - p.x : p.y - q.y);
   for (const pin of pins) {
-    const { x, y, dir, mesh, roll, wobble = 0 } = pin;
-    drawMesh(a, mesh, [x, y, depth], dir, roll, camera, wobble);
+    const { seat, dir, mesh, roll, wobble = 0 } = pin;
+    drawMesh(a, mesh, [seat.x, seat.y, depth], dir, roll, camera, wobble, true);
   }
 }
 function resetPins() {
@@ -141,21 +150,28 @@ function resetPins() {
 }
 function syncPins(hits, other) {
   const mesh = other ? rivalMesh : playerMesh;
-  stuck = hits
-    .filter((h) => Math.hypot(h.x, h.y) < 204)
-    .map((h, i) => {
-      const same = stuck[i];
-      if (same?.mesh === mesh && Math.hypot(h.x - same.x, h.y - same.y) < 0.01) return same;
-      const { dir, roll } = landingPose([105, 525, 5250], i);
-      return { x: h.x, y: h.y, dir, roll, mesh, moving: true, began: arenaClock.performance.now() };
-    });
+  const next = [];
+  for (const { x, y } of hits) {
+    const same = stuck[next.length];
+    if (same?.mesh === mesh && Math.hypot(x - same.x, y - same.y) < .01) {
+      next.push(same);
+      continue;
+    }
+    // The referee supplies only the impact. Reconstruct a neutral arc
+    // from the same release point used by cpuFlight for remote throws.
+    const t = .32;
+    const pose = landingPose(x, y,
+      [x - 12, y - 48 + gravity * t * t / 2, depth - handDepth], next);
+    if (pose) next.push({ x, y, ...pose, mesh, moving: true, began: arenaClock.performance.now() });
+  }
+  stuck = next;
   if (stuck.some((p) => p.moving)) requestDraw();
   paintPins();
 }
-function shadow(a, {x, y, dir}) {
-  const dx = -dir[0] / dir[2] * 96 + 14, dy = -dir[1] / dir[2] * 96 + 27;
+function shadow(a, {seat, dir}) {
+  const dx = -dir[0] / dir[2] * 96 + 12, dy = -dir[1] / dir[2] * 96 + 43;
   a.save();
-  a.translate(x, y);
+  a.translate(seat.x, seat.y);
   a.fillStyle = '#040711d9';
   a.beginPath();
   a.ellipse(0, 0, 1.65, 1.4, 0, 0, tau);
@@ -243,6 +259,7 @@ function presentHit(x, y, h, bust = false, win = false) {
   effect = { began: now, strong, bull: bull && !bust, h, pos, color, duration: motion && strong ? 630 : 380 };
   const label = bust ? 'BUST' : win ? 'CHECK OUT' : h.label;
   const tag = $('burst');
+  rig().style.setProperty('--impact-color', color);
   tag.style.setProperty('--hit', color);
   tag.textContent = label;
   tag.hidden = false;
@@ -467,7 +484,7 @@ function paintField(now) {
       pin.moving = false;
       pin.wobble = 0;
     } else {
-      pin.wobble = Math.sin(time * 0.094) * Math.exp(-time * 0.018);
+      pin.wobble = Math.sin(time * 0.086) * Math.exp(-time * 0.021);
     }
   }
   if (repaint) paintPins();

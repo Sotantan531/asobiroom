@@ -16,6 +16,41 @@ const bands = [
 let boardKey = '',
   regions = [],
   lastLight = null;
+// Generate both the embossed holes and the attachment points from one
+// polar layout. A wire hit can only seat in the segment awarded by hit().
+function eachSocket(key, sector, visit) {
+  const bull = key === 'DB' || key === 'SB';
+  const guard = key === '';
+  const [lo, hi, pitch] = key === 'DB' ? [1.6, boardSize.innerBull, 3]
+    : key === 'SB' ? [boardSize.innerBull, boardSize.bull, 2.95]
+    : guard ? [boardSize.edge + 1, 195, 2.62]
+    : [...bands.find(([band]) => band === key).slice(1, 3), 3.08];
+  if (key === 'DB') visit(0, 0);
+  const count = Math.max(1, Math.floor((hi - lo - 1.4) / pitch));
+  for (let j = 0; j < count; j++) {
+    const r = lo + .7 + (hi - lo - 1.4) * (j + .5) / count;
+    const arc = bull ? tau : rad - 1.5 / r;
+    const holes = Math.max(1, Math.round(r * arc / pitch));
+    for (let k = 0; k < holes; k++) {
+      const angle = sector * rad + arc * ((k + .5) / holes - .5);
+      visit(r * Math.sin(angle), -r * Math.cos(angle));
+    }
+  }
+}
+
+function nearbySockets(x, y) {
+  // The numbered catch ring ends at 195. The light rail and metal
+  // chassis do not hold soft tips, even though the throw is still a miss.
+  if (Math.hypot(x, y) >= 195) return [];
+  const { key, n } = hit(x, y);
+  const sector = n === 25 ? 0 : n ? nums.indexOf(n) : Math.round(Math.atan2(x, -y) / rad);
+  const candidates = [];
+  eachSocket(n === 25 ? key : key.charAt(0), sector, (sx, sy) => {
+    const offset = (sx - x) ** 2 + (sy - y) ** 2;
+    if (offset <= 8 ** 2) candidates.push({ x: sx, y: sy, offset });
+  });
+  return candidates.sort((a, b) => a.offset - b.offset);
+}
 // Bake the static perforations at resize only. A changing segment or camera
 // must not ask the SVG renderer to stroke 13,000 individual recesses.
 function paintSockets(scale) {
@@ -41,27 +76,13 @@ function paintSockets(scale) {
   const face = socket('#ffffff56', '#03040a50', '#01020856');
   const bull = socket('#ffffff55', '#060611a0', '#0004');
   const guard = socket('#54616e', '#06090f', '#040509');
-  function rows(lo, hi, stamp, pitch) {
-    const count = Math.max(1, Math.floor((hi - lo - 1.4) / pitch));
-    const sectors = stamp === bull ? 1 : nums.length;
-    const width = stamp === guard ? 2.93 : 3.34;
-    for (let j = 0; j < count; j++) {
-      const r = lo + 0.7 + (hi - lo - 1.4) * (j + 0.5) / count;
-      const arc = sectors === 1 ? tau : rad - 1.5 / r;
-      const holes = Math.max(1, Math.round(r * arc / pitch));
-      for (let i = 0; i < sectors; i++) {
-        for (let k = 0; k < holes; k++) {
-          const [x, y] = polar(r, i * rad + arc * ((k + 0.5) / holes - 0.5));
-          a.drawImage(stamp, x - width / 2, y - width / 2, width, width);
-        }
-      }
-    }
+  const stamp = (image, size) => (x, y) => a.drawImage(image, x - size / 2, y - size / 2, size, size);
+  const scoreHole = stamp(face, 3.34), missHole = stamp(guard, 2.93);
+  for (let i = 0; i < nums.length; i++) {
+    for (const [key] of bands) eachSocket(key, i, scoreHole);
+    eachSocket('', i, missHole);
   }
-  for (const [, lo, hi] of bands) rows(lo, hi, face, 3.08);
-  a.drawImage(bull, -1.67, -1.67, 3.34, 3.34);
-  rows(1.6, boardSize.innerBull, bull, 3);
-  rows(boardSize.innerBull, boardSize.bull, bull, 2.95);
-  rows(boardSize.edge + 1, 195, guard, 2.62);
+  for (const key of ['DB', 'SB']) eachSocket(key, 0, stamp(bull, 3.34));
 }
 function drawBoard() {
   if (boardKey === boardTheme && $('led-DB')) return;

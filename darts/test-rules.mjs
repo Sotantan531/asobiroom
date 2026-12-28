@@ -222,6 +222,31 @@ function tests() {
     ]),
     [0.5, 0],
   );
+  // Group on the exact same point, including both sides of every wire.
+  // Seating and small deflections may move the mesh, never the segment.
+  const tangent = [313, 546, 8320];
+  for (const edge of [0, ...Object.values(boardSize), 194.999]) {
+    for (const delta of [-1e-6, 1e-6]) {
+      for (let sector = 0; sector < 20; sector++) {
+        for (const fraction of [-.499999, 0, .499999]) {
+          const [x,y] = polar(Math.max(0, edge + delta), (sector + fraction) * rad);
+          const pins = [];
+          for (let n=0; n<3; n++) {
+            const pose = landingPose(x, y, tangent, pins);
+            assert(pose, 'No socket at ' + [x,y,n]);
+            const {seat,dir} = pose;
+            assert.equal(hit(seat.x,seat.y).key,hit(x,y).key);
+            assert(seat.offset <= 64 && (!n ? seat.offset < 20 : true));
+            if (!n) assert(Math.hypot(...dir.map((v,i)=>v-norm(tangent)[i]))<1e-8);
+            assert(pins.every(pin=>pin.seat.x !== seat.x || pin.seat.y !== seat.y));
+            pins.push(pose);
+          }
+        }
+      }
+    }
+  }
+  assert.equal(landingPose(195,0,tangent,[]),null);
+  assert.equal(landingPose(90,-300,tangent,[]),null);
   let previous = -Infinity;
   for (let weight = 14; weight <= 26; weight++) {
     kit.weight = weight;
