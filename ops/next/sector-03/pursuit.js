@@ -1,6 +1,6 @@
 // Warehouse coordinates are in metres. Use the same obstacle footprints as
-// the scenery. The legacy floor's navigation mask 255 opens every sector.
-import {EXIT,obstacles,distance,slide,sight,navigation,blocked} from './floor.js';
+// the scenery, including low crates that block feet but not sightlines.
+import {HALF,EXIT,obstacles,distance,slide,sight,blocked} from './floor.js';
 
 export const LEVELS={
   easy:{name:'やさしい',hunters:10,speed:5.6,delay:1.32,interval:2.45},
@@ -48,28 +48,28 @@ function populate(level,random) {
   return all;
 }
 
-// Test the head and torso in the renderer's perspective frustum, including
+// Test the head, torso and legs in the renderer's perspective frustum, including
 // pitch and portrait screens. Tall racks hide a runner even if it is centred.
 export function visible(p,e,aspect) {
   const dx=e.x-p.x,dz=e.z-p.z;
   const x=dx*Math.cos(p.yaw)+dz*Math.sin(p.yaw);
   const forward=dx*Math.sin(p.yaw)-dz*Math.cos(p.yaw);
   const tangent=Math.tan(fov(aspect)*Math.PI/360);
-  for(const y of [.04,-.36,-.7]){
+  for(const y of [.04,-.32,-.7,-1.34]){
     const depth=forward*Math.cos(p.pitch)+y*Math.sin(p.pitch);
     const height=y*Math.cos(p.pitch)-forward*Math.sin(p.pitch);
-    if(depth>.035&&Math.abs(x)<=depth*tangent*aspect+.12&&Math.abs(height)<=depth*tangent+.08)
-      return sight(p,e);
+    if(depth>.025&&Math.abs(x)<=depth*tangent*aspect+.12&&Math.abs(height)<=depth*tangent+.08
+      &&clearPath(p,e,0,y))return true;
   }
   return false;
 }
 
-// Sweep a body, not a sight ray. Low crates hide neither face nor torso,
-// but still force a detour and prevent a catch through the obstacle.
-export function clearPath(a,b,r=.29) {
+// A downward view can show only the legs. Clip each sample ray to the
+// actual box height; body sweeps use the full footprint at every height.
+export function clearPath(a,b,r=.29,eyeOffset=null) {
+  const dx=b.x-a.x,dz=b.z-a.z;
   for(const o of obstacles){
     let lo=0,hi=1;
-    const dx=b.x-a.x,dz=b.z-a.z;
     if(!dx){if(a.x<=o.left-r||a.x>=o.right+r)continue;}
     else{
       const t=(o.left-r-a.x)/dx,u=(o.right+r-a.x)/dx;
@@ -81,13 +81,83 @@ export function clearPath(a,b,r=.29) {
       const t=(o.near-r-a.z)/dz,u=(o.far+r-a.z)/dz;
       lo=Math.max(lo,Math.min(t,u));hi=Math.min(hi,Math.max(t,u));
     }
-    if(lo<=hi)return false;
+    if(lo<=hi&&(eyeOffset===null||1.575+eyeOffset*(eyeOffset<0?hi:lo)<=o.h))return false;
   }
   return true;
 }
 
+// Sweep the runner's shoulders against all other figures, including those
+// stopped in mid-stride. A clear sightline is not necessarily a walking route.
+const spacing=.45, reach=.62;
+function free(e,target,crowd){
+  if(!clearPath(e,target))return false;
+  const dx=target.x-e.x,dz=target.z-e.z;
+  const len=dx*dx+dz*dz;
+  for(const other of crowd){
+    if(other===e)continue;
+    const x=other.x-e.x,z=other.z-e.z;
+    const t=len?clamp((x*dx+z*dz)/len):0;
+    if((x-dx*t)**2+(z-dz*t)**2<spacing**2)return false;
+  }
+  return true;
+}
+
+// The old floor grid routes through stopped mannequins. Cache the static
+// footprints at 25 cm and overlay the current crowd only when a detour is
+// needed. Flood from the runner, stopping within grabbing range. Corners
+// are cut only after sweeping the entire intervening segment.
+const unit=.25,N=1+HALF*2/unit;
+const grid=x=>Math.round((x+HALF)/unit);
+const point=i=>({x:i%N*unit-HALF,z:Math.floor(i/N)*unit-HALF});
+const walls=Int16Array.from({length:N*N},(_,i)=>{
+  const {x,z}=point(i);
+  return blocked(x,z)?-1:0;
+});
+const steps=[1,-1,N,-N];
+function navigator(){
+  const from=new Int16Array(N*N),queue=new Int16Array(N*N);
+  return function detour(e,p,crowd){
+    if(e.target&&distance(e.target,p)<.65&&distance(e,e.goal)>.01&&free(e,e.goal,crowd))
+      return e.goal;
+    e.target=null;
+    from.set(walls);
+    for(const other of crowd){
+      if(other===e)continue;
+      const col=grid(other.x),row=grid(other.z);
+      for(let i=col-2;i<=col+2;i++)for(let j=row-2;j<=row+2;j++){
+        // A quarter-metre edge between two free cells must also be clear.
+        if((i*unit-HALF-other.x)**2+(j*unit-HALF-other.z)**2<spacing**2+(unit/2)**2)
+          from[j*N+i]=-1;
+      }
+    }
+    let count=0;
+    const start=grid(e.z)*N+grid(e.x);
+    for(let x=-1;x<=1;x++)for(let z=-1;z<=1;z++){
+      const i=start+x+N*z;
+      if(!from[i]&&free(e,point(i),crowd)){from[i]=-1;queue[count++]=i;}
+    }
+    for(let j=0;j<count;j++){
+      let i=queue[j];
+      if((i%N*unit-HALF-p.x)**2+(Math.floor(i/N)*unit-HALF-p.z)**2<=reach**2){
+        while(i>0){
+          const waypoint=point(i);
+          if(free(e,waypoint,crowd)){
+            e.target={x:p.x,z:p.z};
+            e.goal=waypoint;return waypoint;
+          }
+          i=from[i];
+        }
+      }
+      for(const delta of steps){
+        const k=i+delta;
+        if(from[k]===0){from[k]=i;queue[count++]=k;}
+      }
+    }
+  };
+}
+
 export function createGame(emit=()=>{},random=Math.random) {
-  const nav=navigation(),s={phase:'menu',enemies:[],keys:[],aspect:16/9};
+  const detour=navigator(),s={phase:'menu',enemies:[],keys:[],aspect:16/9};
   let level,acc=0,next=0;
   function start(name='normal'){
     const id=Object.hasOwn(LEVELS,name)?name:'normal';
@@ -156,29 +226,27 @@ export function createGame(emit=()=>{},random=Math.random) {
     }
     if(!e.armed)return;
     e.delay-=STEP;
-    if(e.delay>0||s.time<next||visible(p,e,s.aspect)||!sight(p,e))return;
-    // Don't spring on top of someone brushing past, or stack several
-    // simultaneous attacks from a single group.
-    if(d<1.7||d>10)return;
+    if(d>10||visible(p,e,s.aspect)||!sight(p,e)){e.hidden=0;return;}
+    // Include travel time in the grace period. A close figure can still
+    // attack, but looking away after a long stare never causes instant death.
+    e.hidden=(e.hidden||0)+STEP;
+    const arrival=e.hidden+Math.max(0,d-reach)/level.speed;
+    if(e.delay>0||s.time<next||arrival<Math.min(.8,level.delay))return;
     e.mode='chasing';next=s.time+level.interval;
   }
   function chase(e,d){
     const p=s.player;
     if(observe(e))return;
-    const direct=clearPath(e,p);
-    if(direct&&d<=.62){
+    if(d<=reach&&clearPath(e,p,0)){
       s.killer=e;s.phase='scare';s.age=0;emit('caught');return;
     }
-    if(!direct){
-      nav.update(p,255);
-      if(!nav.steer(e,e.goal))return;
-    }
-    const goal=direct?p:e.goal;
+    const goal=free(e,p,s.enemies)?p:detour(e,p,s.enemies);
+    if(!goal)return;
     const speed=Math.min(level.speed*STEP,distance(e,goal));
-    const x=e.x,z=e.z;
     e.yaw=bearing(e,goal);
-    slide(e,Math.sin(e.yaw)*speed,-Math.cos(e.yaw)*speed);
-    e.stride+=Math.hypot(e.x-x,e.z-z);
+    e.x+=Math.sin(e.yaw)*speed;
+    e.z-=Math.cos(e.yaw)*speed;
+    e.stride+=speed;
     observe(e);
   }
   function tick(input){

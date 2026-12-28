@@ -92,6 +92,54 @@ function fixture(){
   assert(visible(o,r,1.8)&&!visible(o,r,.48));
   assert(!visible({...o,pitch:.95},{x:0,z:7},1.8));
 }
+{
+  // A downwards camera can see the shins even when the hips are offscreen.
+  // A low crate blocks that sightline, but not an eye-level look.
+  const p={x:0,z:-4.8,pitch:-.96,yaw:0},e={x:0,z:-8.4};
+  assert(visible(p,e,1.8));
+  p.x=e.x=11.45;
+  assert(!blocked(p.x,p.z)&&!blocked(e.x,e.z));
+  assert(!visible(p,e,1.8));
+  assert(visible({...p,pitch:0},e,1.8));
+}
+for(const gap of [.5,1.25,1.71,2.25]){
+  // Looking at a dormant ambusher for several seconds used to consume
+  // the entire delay, followed by either an instant hit or a permanent stall.
+  const {game,s,e}=fixture();
+  Object.assign(e,{z:10-gap,mode:'waiting',stride:0,trigger:0,delay:.9,armed:false});
+  for(let i=0;i<6;i++)game.update(.5);
+  assert.equal(e.mode,'waiting');
+  game.look(Math.PI,0);game.update(.5);game.update(.22);
+  assert.equal(s.phase,'play');
+  game.update(.5);
+  assert.equal(s.phase,'scare');
+}
+{
+  const {game,s,e}=fixture();
+  // The chaser must run around an already frozen mannequin in its path.
+  const statue=s.enemies[1];
+  Object.assign(statue,{x:0,z:11.5,mode:'frozen',stride:1.5});
+  const before=skin(statue);
+  for(let i=0;i<120&&s.phase==='play';i++){
+    game.update(STEP);
+    assert(distance(e,statue)>=.45-1e-8);
+    assert(!blocked(e.x,e.z,.28999));
+  }
+  assert.deepEqual(skin(statue),before);
+  assert.equal(s.phase,'scare');
+}
+{
+  // Cross-warehouse detours, including the narrow corner by the south shelf.
+  const {game,s,p,e}=fixture();
+  Object.assign(p,{x:-13.1210543,z:14.16850285});
+  for(let i=0;i<700&&s.phase==='play';i++){
+    p.yaw=bearing(e,p);
+    game.update(STEP);
+    assert(!blocked(e.x,e.z,.28999));
+    assert(s.enemies.every(other=>other===e||distance(other,e)>=.45-1e-8));
+  }
+  assert.equal(s.phase,'scare');
+}
 function route(seed,level,period){
   const game=createGame(undefined,rng(seed)),s=game.start(level),p=s.player;
   let glance=period;

@@ -34,10 +34,18 @@ let renderer,raf,held=false,last=null,dirty=true,t=0,noticeUntil=0;
 const active=()=>!held&&!timeline.paused&&s.phase==='play';
 const input=controls({active,game,prefs,pause,map:mapOpen,signal});
 room?.connect({active:()=>['play','scare','escape'].includes(s.phase)});
+// The shared DEV runtime can be updated independently of this game. A
+// missing hook or unavailable progress store must never hold input hostage.
+function notify(service,method,...args){
+  try{
+    service?.[method]?.(...args)?.catch?.(error=>console.warn('記録を保存できません',error));
+  }catch(error){console.warn('記録を保存できません',error);}
+}
 const category=()=> 'warehouse.'+prefs.level;
 function levelInfo(){
   for(const button of document.querySelectorAll('[data-level]'))
     button.setAttribute('aria-pressed',String(prefs.level===button.dataset.level));
+  $('options').querySelector('[name=level]').value=prefs.level;
   $('levelNote').textContent='動く個体 '+LEVELS[prefs.level].hunters+' / 56　　捕まれば即終了';
   const best=fastest(category());
   $('best').hidden=!best;$('best').textContent='最速脱出　'+timeText(best);
@@ -58,6 +66,7 @@ function bind(){
     on(field,'input',()=>{
       prefs[key]=box?field.checked:range?field.value/100:key==='bob'?Number(field.value):field.value;
       if(range)$(key+'Value').textContent=field.value+'%';
+      if(key==='level')levelInfo();
       save();
     });
   }
@@ -104,7 +113,9 @@ function hud(){
 }
 function sync(){
   document.body.dataset.phase=s.phase;
-  $('menu').hidden=s.phase!=='menu';$('hud').hidden=s.phase!=='play';
+  $('menu').hidden=s.phase!=='menu';
+  $('menu').inert=s.phase!=='menu';
+  $('hud').hidden=s.phase!=='play';
   $('cinema').hidden=s.phase!=='escape';world.style.opacity=s.phase==='end'?'0':'';
   $('shock').style.opacity=0;dirty=true;
 }
@@ -116,20 +127,19 @@ function handle(type,key){
     $('note').textContent=key?(s.count===3?'鍵が揃った。南の搬出口へ':key.name+'の鍵を拾った'):'追ってきたら、振り返って見ろ。';
     noticeUntil=s.time+(key?1.7:3.6);
     if(key){audio.play('ui');return;}
-    window.devArcade?.record('sector-03','start');window.AsobiNext?.activity('start');
   }
   sync();
   if(type==='caught'||type==='door'){
-    input.reset();audio.play(type==='caught'&&prefs.reduce?'hit':type);
+    unlock();input.reset();audio.play(type==='caught'&&prefs.reduce?'hit':type);
   }
   if(type==='result'){
     audio.active(false);
     const fresh=s.success&&setTime(category(),s.time);
     if(s.success){
-      clearCase('03');levelInfo();window.devArcade?.record('sector-03','clear');
-      window.AsobiNext?.finish({mode:'warehouse-'+s.level,label:'無音倉庫',score:Math.ceil(s.time),unit:'秒',
+      clearCase('03');levelInfo();notify(window.devArcade,'record','sector-03','clear');
+      notify(window.AsobiNext,'finish',{mode:'warehouse-'+s.level,label:'無音倉庫',score:Math.ceil(s.time),unit:'秒',
         better:'low',won:true,highlight:fresh});
-    }else window.AsobiNext?.activity('cancel');
+    }else notify(window.AsobiNext,'activity','cancel');
     $('result').textContent=s.success?'脱出成功':'ゲームオーバー';
     $('report').innerHTML='<p>'+(s.success?'扉が閉まる。その隙間に、もう一人いた。':
       'マネキンに捕まった。通り過ぎたら、振り返って背後を確かめよう。')+
@@ -141,11 +151,18 @@ function handle(type,key){
 }
 function start(){
   if(!renderer||$('start').disabled||!['menu','end'].includes(s.phase))return;
-  audio.unlock();audio.active(true);input.reset();last=null;
-  game.start(prefs.level);world.focus({preventScroll:true});
+  input.reset();held=false;last=null;
+  game.start(prefs.level);
+  world.focus({preventScroll:true});
+  // Commit the playable view in the start event, including on low frame
+  // rates. Neither audio initialization nor optional stats owns this switch.
+  renderer.draw(s,t,prefs);
+  notify(window.devArcade,'record','sector-03','start');
+  notify(window.AsobiNext,'activity','start');
+  audio.unlock();audio.active(true);
 }
 function interrupt(){
-  held=true;last=null;input.reset();
+  held=true;last=null;unlock();input.reset();
   if(room)room.pause();else audio.active(false);
 }
 function resume(){
@@ -158,20 +175,37 @@ function pause(){
   interrupt();
   $('result').textContent='一時停止';
   $('report').textContent=LEVELS[s.level].name+'　／　鍵 '+s.count+' / 3　／　'+timeText(s.time);
-  $('pauseSettings').hidden=false;$('confirm').textContent='倉庫に戻る';panel.showModal();
+  $('pauseSettings').hidden=false;$('confirm').textContent='探索を再開';panel.showModal();
 }
 function mapOpen(){
   if(!active())return;
   interrupt();directory(true);plan.showModal();
 }
 function back(){
-  panel.close();window.AsobiNext?.activity('cancel');audio.active(false);input.reset();game.home();sync();resume();
+  panel.close();notify(window.AsobiNext,'activity','cancel');audio.active(false);input.reset();game.home();sync();resume();
   $('start').focus({preventScroll:true});
 }
+// After a quick swipe some touch browsers omit the next synthesized
+// click. Only accept a fresh, stationary tap that began on the map.
+// The normal button click remains available to keyboard and mouse users.
+let mapPress;
+on($('directory'),'pointerdown',e=>{
+  if(active()&&e.pointerType==='touch')mapPress={id:e.pointerId,x:e.clientX,y:e.clientY};
+});
+on($('directory'),'pointercancel',()=>{mapPress=null;});
+on($('directory'),'pointerup',e=>{
+  if(e.pointerId!==mapPress?.id)return;
+  const {x,y}=mapPress;
+  mapPress=null;
+  if(Math.hypot(e.clientX-x,e.clientY-y)<12)mapOpen();
+});
 on(plan,'close',resume);
 on($('guide'),'click',()=>$('guideDialog').showModal());
 on($('read-case'),'click',()=>openArchive('03'));
-for(const id of ['settings','pauseSettings'])on($(id),'click',()=>$('options').showModal());
+for(const id of ['settings','pauseSettings'])on($(id),'click',()=>{
+  $('options').querySelector('[name=level]').disabled=s.phase==='play';
+  $('options').showModal();
+});
 on($('start'),'click',start);
 on($('back'),'click',back);
 on($('confirm'),'click',()=>{panel.close();if(s.phase==='end')start();else resume();});
@@ -180,6 +214,36 @@ on(document,'asobi:resume',()=>{last=null;dirty=true;});
 on(document,'visibilitychange',()=>{last=null;if(document.hidden&&active())pause();});
 on(window,'blur',()=>{input.reset();if(active())pause();});
 on(window,'resize',()=>{dirty=true;});
+// Mouse-look like Sector 01. A click enables continuous movement, a drag
+// works without requesting a browser lock (including embedded browsers).
+let clickOrigin,locked=false;
+on(world,'pointerdown',e=>{
+  clickOrigin=active()&&e.pointerType==='mouse'&&e.button===0?[e.clientX,e.clientY]:null;
+});
+on(world,'pointerup',e=>{
+  if(!clickOrigin||e.pointerType!=='mouse')return;
+  const [x,y]=clickOrigin;
+  clickOrigin=null;
+  if(!active()||document.pointerLockElement||Math.hypot(e.clientX-x,e.clientY-y)>3)return;
+  try{world.requestPointerLock?.()?.catch(()=>{});}catch{}
+});
+on(document,'mousemove',e=>{
+  if(!active()||document.pointerLockElement!==world)return;
+  const scale=.007*prefs.sensitivity;
+  game.look(e.movementX*scale,-e.movementY*scale*.61);
+});
+function unlock(){
+  locked=false;clickOrigin=null;
+  if(document.pointerLockElement===world)document.exitPointerLock();
+}
+on(document,'pointerlockchange',()=>{
+  if(document.pointerLockElement===world){
+    if(!active())unlock();
+    else locked=true;
+  }else if(locked){locked=false;pause();}
+});
+on(document,'asobi:pause',unlock);
+on(document,'asobi:menuopen',unlock);
 function fail(){
   timeline.cancelAnimationFrame(raf);audio.active(false);$('start').disabled=true;
   $('lost').hidden=false;$('lost').querySelector('p').textContent='3D画面を表示できません。WebGL 2を有効にして再読み込みしてください。';

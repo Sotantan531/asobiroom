@@ -2,16 +2,16 @@ import * as T from '/dev/refresh/billiards/vendor/three.module.min.js';
 
 const {sin,cos,PI,abs,max,min}=Math;
 const tau=PI*2;
-const ivory=0xf2e8d8, seam=0x998d79, knit=0x93928a, wool=0x575755, trim=0x363531;
+const ivory=0xffffff, seam=0x998d79, knit=0x93928a, wool=0x575755, trim=0x363531;
 const V=T.Vector3;
 
-// Printed features on a neutral, closed-mouth display head. Coordinates in
-// mm relative to the eye line, also used for sculpting the face below.
-function enamel(){
+// Only a moving figure ever samples the centre of this map. All dimensions
+// are millimetres relative to the eye line, including the relief below.
+function enamel(eyesOnly=false){
   const canvas=document.createElement('canvas');
   canvas.width=canvas.height=768;
   const c=canvas.getContext('2d');
-  c.fillStyle='#fff';c.fillRect(0,0,768,768);
+  c.fillStyle=eyesOnly?'#000':'#fff';c.fillRect(0,0,768,768);
   c.setTransform(3,0,0,-3,384,384);
   function brush(color,path,width=0){
     const p=new Path2D(path);
@@ -22,7 +22,7 @@ function enamel(){
   function wash(x,y,w,h,color){
     c.save();c.translate(x,y);c.scale(w,h);
     const grad=c.createRadialGradient(0,0,0,0,0,1);
-    grad.addColorStop(0,color);grad.addColorStop(1,'#ffffff00');
+    grad.addColorStop(0,color);grad.addColorStop(1,eyesOnly?'#0000':'#ffffff00');
     c.fillStyle=grad;c.fillRect(-1,-1,2,2);c.restore();
   }
   function disk(x,y,r,col){
@@ -30,40 +30,70 @@ function enamel(){
   }
   for(const side of [-1,1]){
     c.save();c.scale(side,1);
-    wash(44,-24,28,23,'#cd756744');
-    wash(30,5,26,17,'#79594377');
-    wash(15,-26,7,11,'#7959434f');
-    wash(9,-34,5,2.3,'#5d3e2fcc');
-    brush('#665145','M12 16 Q13 21 23 22 Q39 28 54 15 C36 26 27 18 12 16');
-    brush('#99765c','M16 6 Q29 17 46 5',.6);
-    const outline='M15 -1 Q28 11 46 2 Q32 -9 15 -1';
-    const eye=brush('#fffdfb',outline);
-    c.save();c.clip(eye);
-    disk(30.5,1,6.7,'#2f2b29');disk(30.5,1,5.8,'#735645');
-    for(let i=0;i<36;i++){
-      const t=tau*i/36;
-      disk(30.5+4.6*sin(t),1+4.6*cos(t),.58,i%2?'#ab825b':'#443228');
+    if(eyesOnly){
+      disk(31,2,2.7,'#fff');
+      wash(31,2,6.5,6.5,'#dfffffc0');
+    }else{
+      wash(33,3,35,32,'#242633');
+      wash(34,3,30,26,'#14151a');
+      wash(39,-7,22,23,'#222330c0');
+      brush('#352e30','M10 1 C12 25 48 29 56 6 C58 -17 18 -26 10 1');
+      brush('#050609','M11 2 C15 24 50 26 55 6 C56 -16 19 -24 11 2');
+      brush('#000105','M14 3 C17 23 48 23 53 6 C52 -15 20 -20 14 3');
+      brush('#4e4947','M10 0 Q8 17 27 22 M43 -11 L51 -10 L55 -6',.52);
+      // Tiny hairline fractures run out from the sockets into the glaze.
+      brush('#504c50',side>0?'M41 18 l4 9 -1 8 5 6 -1 3 7 12 M51 48 l9 3 3 6':
+        'M48 16 l6 11 4 2 3 7 M14 8 l-3 7 1 9 -5 9',.57);
+      brush('#585052',side>0?'M23 -12 l-1 -7 3 -5 -2 -4':'M38 -13 l-5 -7 1 -8 -3 -2',.37);
+      brush('#7f6d6c','M55 -24 Q44 -41 27 -44',1.2);
+      wash(49,-35,13,19,'#302c32be');
+      wash(18,-63,39,32,'#312c33be');
     }
-    disk(30.5,1,3.9,'#181515');disk(30.5+side*2,3,1.18,'#fff');
-    disk(30.5-side*2,-2,.48,'#ecd9b6');c.restore();
-    brush('#795d54',outline,.52);
-    brush('#342722','M15 -1 Q27 11 46 2 L51 4 Q48 0 43 1 Q29 8 15 -1');
-    for(let i=0;i<6;i++)brush('#342722','M'+(34+2*i)+' '+(5-.43*i)+'l2 2',.43);
     c.restore();
   }
-  wash(0,-68,21,7,'#77524a5a');
-  brush('#a45f59','M-23 -54 C-7 -52 -9 -48 0 -51 C9 -48 7 -52 23 -54 Q0 -62 -23 -54');
-  brush('#be807a','M-23 -54 Q0 -60 23 -54 Q0 -70 -23 -54');
-  brush('#653b3a','M-23 -54 Q0 -58 23 -54',.8);
-  wash(0,-59,10,1.6,'#fff9');
+  if(!eyesOnly){
+    const grin='M-59 -22 C-43 -50 34 -61 59 -19 C48 -49 32 -81 -1 -81 C-30 -81 -49 -50 -59 -22';
+    const split=brush('#08070a',grin);
+    brush('#44363b',grin,.74);
+    brush('#58484b','M-52 -39 l-8 9 -1 6 -5 5 M50 -39 l5 4 1 4 7 6',.58);
+    c.save();c.clip(split);
+    // Uneven porcelain teeth follow both lips into the dark cavity.
+    for(let i=-8;i<=8;i++){
+      const x=6*i, top=-47+.007*x*x, low=-81+.014*x*x;
+      const depth=10+1.8*sin(9*i);
+      const paint=c.createLinearGradient(0,top,0,top-depth);
+      paint.addColorStop(0,'#2e2426');paint.addColorStop(.55,'#d3c9ba');paint.addColorStop(1,'#f6edda');
+      brush(paint,'M'+(x-2.8)+' '+(top+3)+' l5.6 0 -.3 '+(-depth)+' q-2 -3 -4.4 -2 Z');
+      brush('#948884','M'+(x-2.7)+' '+(low-3)+' l5.2 0 -.5 -1 -1 '+(10+sin(i))+' q-2 1 -3 -1 Z');
+    }
+    c.restore();
+  }
   const map=new T.CanvasTexture(canvas);
   map.colorSpace=T.SRGBColorSpace;
   return map;
 }
 
+// A smooth cubic spline traces the entire unbroken shell from the chin
+// to the crown. No separate jaw, eye sockets, lips or ears at rest.
+const profile=[];
+const shell=[
+  [-111,0,0,57],[-108,23,19,50],[-90,53,55,25],[-58,69,79,5],
+  [-20,78,88,0],[12,79,96,-2],[56,85,101,-6],
+  [95,69,82,-11],[117,40,47,-13],[122,0,0,-13]
+];
+for(let i=0;i<shell.length-1;i++){
+  const a=shell[max(i-1,0)],b=shell[i],c=shell[i+1],d=shell[min(i+2,shell.length-1)];
+  for(let j=0;j<5;j++){
+    const t=j/5;
+    profile.push(b.map((v,k)=>
+      ((1-t)**3*a[k]+(4-6*t*t+3*t**3)*v+(1+3*t+3*t*t-3*t**3)*c[k]+t**3*d[k])/6));
+  }
+}
+profile.push([122,3,4,-13]);
+
 // A single indexed mesh per pose. Bake rigid transforms once, then instance
 // the poses, including the exact stride at which an approaching figure froze.
-function sculpt(pose,phase){
+function sculpt(pose,phase,awake){
   const vertices=[],colors=[],uv=[],indices=[];
   function joint(parent,x,y,z,pitch=0,yaw=0,roll=0){
     const m=new T.Matrix4().makeRotationFromEuler(new T.Euler(pitch,yaw,roll,'YXZ'));
@@ -80,10 +110,13 @@ function sculpt(pose,phase){
         let a=tau*j/n;
         if(detail)a-=.55*sin(a);
         p.set(x+sin(a)*w,y,z+cos(a)*d);
-        const paint=detail&&cos(a)>.1;
-        const shade=paint?detail(p):1;
-        if(paint)uv.push(.5+p.x/256,.5+p.y/256);
-        else uv.push(.01,.01);
+        const shade=detail&&cos(a)>.1?detail(p):1;
+        // Route UVs around the edge of the portrait before switching to
+        // the unpainted patch. No eyes can bleed onto the rear of the head.
+        if(!detail||cos(a)<-.56)uv.push(.01,.01);
+        else if(cos(a)<-.32)uv.push(sin(a)>0?.99:.01,.01);
+        else if(cos(a)<.1)uv.push(sin(a)>0?.99:.01,.5+p.y/256);
+        else uv.push(.5+p.x/256,.5+p.y/256);
         p.applyMatrix4(m).multiplyScalar(.001);
         vertices.push(p.x,p.y,p.z);
         colors.push(color.r*shade,color.g*shade,color.b*shade);
@@ -118,31 +151,19 @@ function sculpt(pose,phase){
   const torso=joint(hip,0,0,0,run?.18:0,run?-.14*beat:-stance*.002,run?0:stance*.0014);
   const head=joint(torso,0,705,12,run?-.17:[0,.03,.1,-.06,.12,.02,-.08,0][pose],
     run?.12*beat:[0,.63,-.33,.08,-.67,-.09,.39,-.43][pose],run?0:[0,.03,-.1,.16,0,-.2,.14,-.08][pose]);
-  loft(head,[
-    [-109,12,16,54],[-105,28,28,43],[-98,41,38,35],[-87,51,51,26],
-    [-77,58,62,18],[-68,63,69,12],[-62,66,73,9],[-58,67,74,8],
-    [-54,69,75,7],[-50,70,76,6],[-45,72,78,5],[-39,73,80,4],
-    [-35,74,82,3],[-31,75,84,2],[-27,76,86,1],[-22,77,87,1],
-    [-16,78,88,1],[-10,78,89,0],[-5,78,90,0],[0,78,90,0],
-    [5,78,91,0],[11,79,92,0],[18,79,94,-1],[26,80,96,-2],
-    [38,81,98,-4],[53,81,98,-6],[69,78,93,-8],[84,72,85,-10],
-    [99,61,71,-11],[110,47,55,-12],[117,29,35,-13],[121,10,13,-13]
-  ],ivory,48,p=>{
+  loft(head,profile,ivory,awake?64:48,awake?p=>{
     const x=abs(p.x),y=p.y;
     const g=(u,v,w,h)=>Math.exp(-(((x-u)/w)**2+((y-v)/h)**2));
-    const orbit=g(32,1,20,11);
-    p.z+=15*g(0,-11,9,26)+12*g(0,-28,9,8)+8*g(10,-31,6,5)
-      +5*g(46,-23,22,14)+5*g(34,17,24,10)-8*orbit+4*g(31,0,14,6)
-      +6*g(0,-56,23,7)+8*g(0,-91,30,12)-3*g(54,-51,12,22);
-    return 1-.11*orbit-.17*g(8,-35,12,4)-.09*g(0,-68,20,6);
-  });
-  for(const s of [-1,1]){
-    oval(head,78*s,-15,-4,10,27,14,ivory);
-    oval(head,83*s,-15,0,6,17,9,0xd7c9b7);
-  }
+    const orbit=g(33,3,21,17);
+    const mouth=g(0,-61+.011*x*x,51,12);
+    p.z+=-22*orbit-18*mouth+4*g(34,22,24,8)+5*g(41,-23,24,13)
+      +3*g(0,-83,29,7)-4*g(54,-39,10,17);
+    return 1-.55*orbit-.64*mouth;
+  }:null);
   loft(torso,[[487,62,51],[530,48,44],[575,42,42],[615,41,43,3],[667,49,51]],ivory,16);
   loft(torso,[[533,48,45],[536,48,45]],seam,16);
-  loft(torso,[[31,157,112],[79,138,101],[140,119,94],[190,125,96],[274,146,111,6],
+  // Tuck into the waistband in pelvis space even when the chest pitches.
+  loft(torso,[[84,123,83,run?-17:0],[109,125,90,run?-15:0],[140,119,94],[190,125,96],[274,146,111,6],
     [330,162,123,13],[374,167,117,10],[430,174,101,4],[463,184,91],[485,163,76],
     [502,113,62],[511,66,54]],knit,22);
   loft(torso,[[506,70,57],[520,54,49],[527,52,47]],wool,16);
@@ -216,7 +237,8 @@ function contact(){
   return new T.CanvasTexture(canvas);
 }
 export function figures(scene){
-  const material=new T.MeshStandardMaterial({map:enamel(),vertexColors:true,roughness:.45});
+  const material=new T.MeshStandardMaterial({map:enamel(),vertexColors:true,roughness:.45,
+    emissive:0xffffff,emissiveMap:enamel(true)});
   const shade=new T.MeshBasicMaterial({map:contact(),transparent:true,depthWrite:false});
   const batches=new Map();
   const root=new T.Object3D();
@@ -231,10 +253,14 @@ export function figures(scene){
   function draw(actors){
     for(const m of batches.values())m.count=0;
     shadow.count=0;
-    for(const {x,z,yaw,pose,stride} of actors){
+    for(const {x,z,yaw,pose,stride,awake} of actors){
       const frame=stride>0?Math.floor(stride/1.8*16)%16:-1;
-      const id=frame<0?pose:8+frame;
-      if(!batches.has(id))batches.set(id,batch(sculpt(frame<0?pose:0,frame<0?null:frame/16),material));
+      const changed=frame>=0||awake===true;
+      const id=frame<0?pose+(changed?24:0):8+frame;
+      if(!batches.has(id)){
+        const mesh=sculpt(frame<0?pose:0,frame<0?null:frame/16,changed);
+        batches.set(id,batch(mesh,material));
+      }
       const m=batches.get(id);
       root.position.set(x,0,z);
       root.rotation.y=PI-yaw;
@@ -254,6 +280,7 @@ export function figures(scene){
     for(const m of [shadow,...batches.values()]){
       scene.remove(m);m.geometry.dispose();m.dispose();
     }
+    material.emissiveMap.dispose();
     for(const m of [shade,material]){m.map.dispose();m.dispose();}
     batches.clear();
   }

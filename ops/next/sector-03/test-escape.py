@@ -28,18 +28,34 @@ for folder in ('sector-common', 'sector-03', 'core'):
 
 def smoke(browser):
     """Start the unmodified candidate with its real animation clock."""
-    ctx, page, errors = context(browser, files, {}, 1280, 720)
+    ctx, page, errors = context(browser, files, {}, 900, 600)
+    # A host with finish() but no activity() used to leave the title on
+    # top of a live game. Also exercise a throwing progress storage hook.
+    page.add_init_script("""
+      localStorage.setItem('asobi.sector-03.warehouse.v1','{"quality":"low"}');
+      window.AsobiNext = { finish(){} };
+      window.devArcade = { record(){ throw Error('test: storage unavailable'); } };
+    """)
     try:
         page.goto(url)
-        page.click('#start', timeout=30000)
+        page.click('#start', timeout=60000)
         expect(page.locator('#hud')).to_be_visible()
+        expect(page.locator('#menu')).to_be_hidden()
+        assert page.evaluate("document.elementFromPoint(600,355).id==='world'")
+        page.mouse.click(600,355)
+        page.wait_for_function("document.pointerLockElement?.id==='world'", timeout=90000)
+        page.mouse.move(780,355)
+        page.keyboard.press('m')
+        page.wait_for_function("!document.pointerLockElement && document.querySelector('#floorPlan').open")
+        page.click('#floorPlan .primary')
+        page.wait_for_function('!AsobiRoom.clock.paused')
         page.wait_for_function("document.querySelector('#timer').textContent !== '00:00'")
         page.keyboard.press('Escape')
         expect(page.locator('#terminal')).to_be_visible()
         page.click('#back')
         expect(page.locator('#start')).to_be_visible()
         assert not errors, errors
-        print('PASS startup, timer, pause, title', flush=True)
+        print('PASS partial host, pointer lock, map, timer, pause, title', flush=True)
     finally:
         if errors:
             print(errors)
@@ -116,7 +132,7 @@ def exercise(browser, w, h, phone):
 
     try:
         page.goto(url)
-        expect(page.locator('#start')).to_be_enabled(timeout=30000)
+        expect(page.locator('#start')).to_be_enabled(timeout=60000)
         expect(page.locator('[data-level=hard]')).to_have_attribute('aria-pressed', 'true')
         click('[data-level=normal]')
         shot('title')
@@ -125,11 +141,29 @@ def exercise(browser, w, h, phone):
         expect(page.locator('#guideDialog')).to_be_visible()
         click('#guideDialog .primary')
         click('#start')
+        expect(page.locator('#menu')).to_be_hidden()
+        assert page.evaluate("document.elementFromPoint(innerWidth*.5,innerHeight*.5).id==='world'")
         step(.05)
         shot('aisle')
         check_layout(page)
         assert not page.locator('#lamp:visible, #use:visible, #lives:visible').count()
         assert run('return s.count===0 && s.enemies.length>=36 && s.keys.length===3')
+        if not phone:
+            page.mouse.move(w/2,h/2)
+            page.mouse.down()
+            page.mouse.move(w/2+100,h/2)
+            page.mouse.up()
+            assert run('return p.yaw>.5')
+            run('p.yaw=0')
+        else:
+            driver = ctx.new_cdp_session(page)
+            look = {'id': 4, 'x': w/2, 'y': h/2}
+            driver.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [look]})
+            look['x'] += 95
+            driver.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [look]})
+            driver.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+            assert run('return p.yaw>1')
+            run('p.yaw=0')
         click('#directory')
         expect(page.locator('#floorPlan')).to_be_visible()
         assert page.evaluate('AsobiRoom.clock.paused')
@@ -138,7 +172,6 @@ def exercise(browser, w, h, phone):
         page.wait_for_function('!AsobiRoom.clock.paused')
         before = run('return p.z')
         if phone:
-            driver = ctx.new_cdp_session(page)
             def touch(target, y, ident):
                 r = page.locator(target).bounding_box()
                 return {'id': ident, 'x': r['x']+r['width']*.5, 'y': r['y']+r['height']*y}
@@ -147,7 +180,7 @@ def exercise(browser, w, h, phone):
             driver.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': points})
             step(.32)
             driver.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
-            look = touch('#world', .48, 3)
+            look = touch('#run', .48, 3)
             driver.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [look]})
             look['x'] += 95
             driver.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [look]})

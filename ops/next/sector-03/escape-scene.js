@@ -46,6 +46,7 @@ export function createScene(canvas,quality){
   let scale=1,frames=0,elapsed=0;
   function draw(s,t,prefs,dt=0){
     const menu=s.phase==='menu',scare=s.phase==='scare',escape=s.phase==='escape';
+    close.awake=scare;
     const w=canvas.clientWidth||1,h=canvas.clientHeight||1,aspect=w/h,phone=aspect<=1;
     if(prefs.quality!=='auto'||menu){scale=1;elapsed=frames=0;}
     else if(dt>0){
@@ -67,7 +68,7 @@ export function createScene(canvas,quality){
       c.set(0,1.51,13.61);
       camera.rotation.set(0,0,0);
       camera.setViewOffset(w,h,-w*(phone?.1:.215),h*(phone?.238:0),w,h);
-      Object.assign(close,{x:0,z:c.z-(phone?.69:.61),yaw:Math.PI+.24});
+      Object.assign(close,{x:0,z:c.z-(phone?.69:.655),yaw:Math.PI+.24});
     }else if(scare){
       const impulse=prefs.reduce?0:(1-clamp(s.age/.55))**2;
       const d=prefs.reduce?.55:.254+.82*(1-clamp(s.age/.21))**3;
@@ -107,11 +108,11 @@ export function createScene(canvas,quality){
         k.rotation.set(0,Math.atan2(c.x-target.x,c.z-target.z),.38);
       }
     });
-    fill.intensity=b*(menu?.21:.54);sun.intensity=b*(scare?1.2:menu?.64:.5);
+    fill.intensity=b*(menu?.29:.56);sun.intensity=b*(scare?1.2:menu?.64:.5);
     rim.intensity=b*(menu?2.2:.87);
     portrait.position.set(-.26,scare?1.39:1.87,c.z-.19);
-    portrait.color.setHex(scare?0xff8052:0xffd7aa);
-    portrait.intensity=b*(scare?.43:menu?.34:0);
+    portrait.color.setHex(scare?0xff8052:0xe8f4ff);
+    portrait.intensity=b*(scare?.43:menu?.62:0);
     for(const f of fixtures)f.d=(f.x-c.x)**2+(f.z-c.z)**2;
     fixtures.sort((a,b)=>a.d-b.d);
     pool.forEach((l,i)=>{
