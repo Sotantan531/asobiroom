@@ -95,7 +95,7 @@
   const genreLabel = (g) =>
     g.id.startsWith('sector-')
       ? 'ホラー'
-      : ['crystal-pop', 'shogi', 'reversi'].includes(g.id)
+      : ['crystal-pop', 'shogi', 'reversi', 'yacht'].includes(g.id)
         ? 'パズル'
         : g.genre === 'パズル・脳トレ'
           ? 'クイズ'
@@ -128,6 +128,7 @@
     impact: ['ホームラン · 通常', '/api/sports-ranks?board=impact-normal-v1'],
     impactHard: ['ホームラン · ハード', '/api/sports-ranks?board=impact-hard-v1'],
     zero: ['深海ゼロダイブ', '/api/zero-ranking'],
+    yacht: ['ヨット · ひとりで遊ぶ', '/api/sports-ranks?board=yacht-solo-v1'],
   };
   function rankHtml(s) {
     const buttons =
@@ -257,7 +258,7 @@
         tip: steps?.[2],
         guide,
         practice: exercises.has(guide + '#practice') ? guide + '#practice' : null,
-        board: { bowling: 'bowling', 'homerun-impact': 'impact', 'zero-dive': 'zero' }[g.id],
+        board: { yacht: 'yacht', bowling: 'bowling', 'homerun-impact': 'impact', 'zero-dive': 'zero' }[g.id],
       };
     },
     link(board) {

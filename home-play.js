@@ -64,6 +64,7 @@
   // One entry per game in the release log. Keep original publication dates
   // separate so updating a game never gives it a new-game badge.
   const updates = [
+    { id: 'yacht', date: '2026-12-28', headline: '新作「ヨット」を公開。5つのサイコロで勝負！', line: '何を残す？　あと2投で役を狙おう。' },
     { id: 'sector-03', date: '2026-12-28', headline: '新作ホラー「隔離区画 03｜無音倉庫」を公開', line: '足音はしない。振り返ってマネキンを止めよう。' },
     { id: 'kyudo', date: '2026-12-27', headline: '弓道の遠的60mでオンライン対戦ができます', line: '横風を読んで、60m先の金色を狙おう。' },
     { id: 'darts', date: '2026-12-24', headline: 'ダーツの着弾音とリプレイを更新しました', line: '赤と黒のブル。音の違いを聴き比べよう。' },
@@ -94,6 +95,7 @@
     'sector-02',
     'sector-03',
     'reversi',
+    'yacht',
     'otoshidama-gacha',
     'new-year-jump',
   ];
@@ -251,7 +253,7 @@
       const url = (shape) => {
         if (host.art) return host.art(g.id, shape);
         if (shape === 'feature') {
-          if (g.id === 'kyudo' || g.id === 'sector-03' || features.some(([id]) => id === g.id)) return '/assets/home/play/' + g.id + '.webp?v=scene1';
+          if (g.id === 'yacht' || g.id === 'kyudo' || g.id === 'sector-03' || features.some(([id]) => id === g.id)) return '/assets/home/play/' + g.id + '.webp?v=scene1';
           shape = 'tile';
         }
         return '/thumbs/' + g.id + '-' + shape + (shape === 'tile' ? '.webp' : '.svg') + '?v=scene1';

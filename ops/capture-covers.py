@@ -3,7 +3,10 @@
 import argparse
 import base64
 import html
+import os
 import re
+import subprocess
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -82,7 +85,7 @@ SCENES = {
         portrait_css='#startModal #ship {width:42%;margin-bottom:185px}',
     ),
 }
-FEATURES = {'bowling', 'crystal-pop', 'zero-dive', 'homerun-impact', 'kyudo', 'sector-02', 'sector-03', 'billiards'}
+FEATURES = {'bowling', 'crystal-pop', 'zero-dive', 'homerun-impact', 'kyudo', 'sector-02', 'sector-03', 'billiards', 'yacht'}
 
 
 def guard(context, base, cache):
@@ -166,26 +169,45 @@ def export(browser, src, out, gid):
             'id': gid, 'image': 'data:image/png;base64,' + png, 'title': title,
             'feature': gid in FEATURES, 'vertical': 'data:image/png;base64,' + vertical if vertical else '',
         })
-        for shape, w, h in [('landscape', 1280, 720), ('portrait', 600, 800)]:
-            target = out / 'thumbs' / f'{gid}-{shape}.svg'
-            target.parent.mkdir(exist_ok=True, parents=True)
-            target.write_text(svg(title, data[shape], w, h))
-        (out / 'thumbs' / f'{gid}-tile.webp').write_bytes(base64.b64decode(data['tile']))
-        if gid in FEATURES:
-            target = out / 'assets/home/play' / f'{gid}.webp'
-            target.parent.mkdir(exist_ok=True, parents=True)
-            target.write_bytes(base64.b64decode(data['feature']))
-        if (ROOT / 'assets/home' / f'{gid}.webp').exists():
-            target = out / 'assets/home' / f'{gid}.webp'
-            target.parent.mkdir(exist_ok=True, parents=True)
-            target.write_bytes(base64.b64decode(data['landscape']))
-        if (ROOT / gid / 'cover.svg').exists():
-            target = out / gid / 'cover.svg'
-            target.parent.mkdir(exist_ok=True, parents=True)
-            target.write_text(svg(title, data['landscape'], 1280, 720))
-        print(gid, 'landscape', len(data['landscape']) * 3 // 4, 'bytes', flush=True)
+        write_covers(out, gid, data)
     finally:
         page.close()
+
+
+def write_covers(out, gid, data):
+    title = CATALOG[gid][0]
+    for shape, w, h in [('landscape', 1280, 720), ('portrait', 600, 800)]:
+        target = out / 'thumbs' / f'{gid}-{shape}.svg'
+        target.parent.mkdir(exist_ok=True, parents=True)
+        target.write_text(svg(title, data[shape], w, h))
+    (out / 'thumbs' / f'{gid}-tile.webp').write_bytes(base64.b64decode(data['tile']))
+    if gid in FEATURES:
+        target = out / 'assets/home/play' / f'{gid}.webp'
+        target.parent.mkdir(exist_ok=True, parents=True)
+        target.write_bytes(base64.b64decode(data['feature']))
+    if (ROOT / 'assets/home' / f'{gid}.webp').exists():
+        target = out / 'assets/home' / f'{gid}.webp'
+        target.parent.mkdir(exist_ok=True, parents=True)
+        target.write_bytes(base64.b64decode(data['landscape']))
+    if (ROOT / gid / 'cover.svg').exists():
+        target = out / gid / 'cover.svg'
+        target.parent.mkdir(exist_ok=True, parents=True)
+        target.write_text(svg(title, data['landscape'], 1280, 720))
+    print(gid, 'landscape', len(data['landscape']) * 3 // 4, 'bytes', flush=True)
+
+
+def yacht_covers(folder, args, chromium):
+    # The WebGL scene has its own camera, compositor and vector logo.
+    shots = folder / 'yacht'
+    if args.only != 'export':
+        subprocess.run([sys.executable, str(ROOT / 'yacht/art/covers.py')], check=True,
+                       env={**os.environ, 'CHROMIUM': chromium, 'YACHT_COVERS': str(shots.resolve())})
+    if args.only != 'capture':
+        data = {shape: re.search(r'base64,([^"]+)', (shots / f'{shape}.svg').read_text())[1]
+                for shape in ('landscape', 'portrait')}
+        for key, name in [('tile', 'tile'), ('feature', 'play')]:
+            data[key] = base64.b64encode((shots / f'{name}.webp').read_bytes()).decode('ascii')
+        write_covers(args.output, 'yacht', data)
 
 
 def main():
@@ -198,8 +220,9 @@ def main():
     parser.add_argument('--output', type=Path, default=ROOT, help='Output site root')
     parser.add_argument('--only', choices=['capture', 'export'])
     args = parser.parse_args()
-    games = args.games or list(SCENES)
-    if (set(games) - SCENES.keys()) or (set(CATALOG) != set(SCENES)):
+    known = [*SCENES, 'yacht']
+    games = args.games or known
+    if (set(games) - set(known)) or (set(CATALOG) != set(known)):
         parser.error('Catalog and scenes differ or an unknown id was supplied')
     if args.only and not args.scenes:
         parser.error('--only needs --scenes')
@@ -210,6 +233,9 @@ def main():
             '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-dev-shm-usage',
         ])
         for gid in games:
+            if gid == 'yacht':
+                yacht_covers(folder, args, args.browser or pw.chromium.executable_path)
+                continue
             src = folder / f'{gid}.png'
             if args.only != 'export':
                 capture(browser, f'http://127.0.0.1:{args.port}', args.cache and args.cache.resolve(),

@@ -1,0 +1,24 @@
+{
+  "name": "asobiroom-yacht",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "0.19.3",
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "4.20260702.1",
+    "@types/node": "24.19.5",
+    "@types/three": "0.180.0",
+    "esbuild": "0.25.12",
+    "miniflare": "4.20260730.0",
+    "prettier": "3.6.2",
+    "typescript": "5.9.3",
+    "ws": "8.23.4"
+  },
+  "scripts": {
+    "check": "tsc && tsc -p server",
+    "build": "node build.mjs",
+    "test": "node --test test/*.test.ts"
+  }
+}

@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no" />
+    <meta name="theme-color" content="#102c26" />
+    <title>ヨット（YACHT）｜無料3Dサイコロゲーム・1〜4人対戦｜asobiroom</title>
+    <meta name="description" content="5つのサイコロを振って、最高の組み合わせを狙え！残すか、振り直すか。運と戦略が勝負を決める、本格3Dダイスゲーム。ソロランキング、CPU対戦、友だちとの対戦に対応。" />
+    <link rel="canonical" href="https://asobiroom.net/yacht/" />
+    <meta property="og:url" content="https://asobiroom.net/yacht/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="asobiroom" />
+    <meta property="og:title" content="ヨット（YACHT）｜5つのサイコロで遊ぶ3Dボードゲーム" />
+    <meta property="og:description" content="どの目をキープする？ 12の役で最高点を狙おう。ひとりでも友だちとオンラインでも遊べます。" />
+    <meta property="og:image" content="https://asobiroom.net/assets/home/yacht.webp" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {"@context":"https://schema.org","@type":"VideoGame","name":"ヨット","alternateName":"YACHT","url":"https://asobiroom.net/yacht/","image":"https://asobiroom.net/assets/home/yacht.webp","description":"5個のサイコロを振り、12の役で合計得点を競う3Dボードゲーム。","inLanguage":"ja","gamePlatform":"Web browser","genre":"ボードゲーム","isAccessibleForFree":true,"numberOfPlayers":{"@type":"QuantitativeValue","minValue":1,"maxValue":4}}
+    </script>
+    <link rel="icon" href="/icon-192.png" />
+    <link rel="help" href="/guides/yacht/" title="ヨットの遊び方と得点のコツ" />
+    <link rel="stylesheet" href="/asobi-brand.css?v=yacht20261228" />
+    <link rel="stylesheet" href="/asobi-stage.css?v=yacht20261228" />
+    <link rel="stylesheet" href="./style.css?v=yacht20261228" />
+    <script data-check-entry src="/asobi-runtime.js?v=recover1" data-game="yacht"></script>
+    <script defer src="/asobi-guides.js?v=yacht20261228"></script>
+    <script defer src="/asobi-controls.js?v=read1"></script>
+    <script defer src="/asobi-brand.js?v=yacht20261228"></script>
+    <script defer src="/asobi-next-game.js?v=yacht20261228" data-game="yacht"></script>
+    <script defer src="/asobi-config.js?v=a87cac02b74a"></script>
+    <script defer src="/asobi-player.js?v=yacht20261228"></script>
+    <script defer src="/asobi-activity.js?v=yacht20261228"></script>
+    <script type="module" data-asobi-required src="./compiled/main.js?v=yacht20261228"></script>
+  </head>
+  <body>
+    <header><a class="brand" href="/">asobiroom</a></header>
+    <noscript>
+      <p>ヨットは5個のサイコロで12役を競うゲームです。JavaScript と WebGL 2 を有効にして遊べます。</p>
+      <a href="/guides/yacht/">遊び方と役一覧</a>
+    </noscript>
+    <main id="app" class="title">
+      <div id="table">
+        <div id="hud">
+          <button id="menuBtn" aria-label="ゲームメニュー">
+            <svg viewBox="0 0 24 24" class="icon"><path d="M3 5h18M3 12h18M3 19h18" /></svg>
+          </button>
+          <span id="playerName"></span> <strong id="points"></strong>
+          <div id="round"></div>
+          <div id="left"></div>
+        </div>
+        <div id="scene">
+          <canvas id="board" aria-label="サイコロをタップでキープ・解除。数字キー1から5でも選べます"></canvas>
+          <canvas id="spark"></canvas>
+          <div id="award"></div>
+          <button hidden id="skip">演出をスキップ »</button>
+        </div>
+        <div id="actions">
+          <span id="hint"></span>
+          <button id="roll" class="gold"></button>
+          <button id="speed" hidden></button>
+          <div id="coach" hidden><span></span><button id="dismiss">スキップ</button></div>
+        </div>
+      </div>
+      <section id="sheet" aria-label="得点表">
+        <div class="paperhead">
+          <h2>得点表</h2>
+          <div class="legend"><span>候補</span><span>記入済</span></div>
+          <button id="compare">一覧を開く ⤢</button>
+        </div>
+        <div id="names"></div>
+        <div id="scores"></div>
+        <div id="bonus"></div>
+        <div id="sums" aria-label="合計点"></div>
+        <div id="foot"><button id="confirm"></button></div>
+      </section>
+      <section id="menu">
+        <h1 id="mark" style="margin-top:0;margin-inline:0"><img src="./logo.svg" alt="YACHT ヨット" /></h1>
+        <div id="choices">
+          <button id="resume" class="gold" hidden>つづきから</button>
+          <button id="solo" class="primary">ひとりで遊ぶ</button>
+          <button id="cpu">CPUと対戦</button>
+          <button id="local">みんなで遊ぶ</button>
+          <button id="online">オンライン対戦</button>
+        </div>
+        <div id="extras">
+          <button id="ranks" aria-haspopup="dialog">ランキング</button>
+          <button id="records">プレイ記録</button>
+          <button id="help">遊び方</button>
+          <button id="settings">設定</button>
+        </div>
+      </section>
+      <div id="loading"><img src="./logo.svg" alt="YACHT" />テーブルを準備中…</div>
+      <dialog id="dialog"></dialog>
+      <div role="status" id="toast" hidden></div>
+    </main>
+  </body>
+</html>

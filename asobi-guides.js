@@ -1,6 +1,16 @@
 /* One guide per playable entry. Each action reuses a game's own handler.
  * Title, three first moves, optional [button id, label] shortcuts and in-game help. */
 window.AsobiGuides = {
+  yacht: [
+    'ヨット',
+    [
+      '「振る」を押して、残したいサイコロをタップ。もう一度タップするとキープを解除できます。',
+      '最大3投で、得点表から空いている役を選んで確定。12ターンの合計点を競います。',
+      '上段は各数字を3個ずつそろえると合計63点。上段で63点以上取ると35点のボーナスです。',
+    ],
+    [['ranks', 'ランキング'], ['records', 'プレイ記録']],
+    'help',
+  ],
   'otoshidama-gacha': [
     'お年玉ガチャ',
     [

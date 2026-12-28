@@ -7,6 +7,7 @@
   // A stalled connection must not permanently lock identity or community delivery.
   async function boundedFetch(url,options={},ms=8000){const ctl=new AbortController();const timer=setTimeout(()=>ctl.abort(),ms);try{return await fetch(url,{...options,signal:ctl.signal});}finally{clearTimeout(timer);}}
   const GAMES = Object.freeze({
+    yacht: { name: 'ヨット', icon: '🎲', href: '/yacht/' },
     'otoshidama-gacha': { name: 'お年玉ガチャ', icon: '🧧', href: '/otoshidama-gacha/' },
     'new-year-jump': { name: '年越しジャンプ 2027', icon: '🎉', href: '/new-year-jump/' },
     'gravity-crash': { name: 'GRAVITY CRASH', icon: '🧱', href: '/gravity-crash/' },
@@ -64,7 +65,14 @@
   // Refresh the persisted queue before every mutation; a stale tab must not overwrite another tab’s pending events.
   function readPending(){try{const q=JSON.parse(localStorage.getItem(QUEUE)||'[]');if(Array.isArray(q))return q.filter(e=>e&&typeof e.id==='string'&&e.playerId===state.id).slice(-120);}catch{}return pending.filter(e=>e.playerId===state.id);}
   function changePending(fn){pending=fn(readPending()).slice(-120);try{localStorage.setItem(QUEUE,JSON.stringify(pending));}catch{}return pending;}
-  function clearPending(){pending=[];try{localStorage.setItem(QUEUE,'[]');}catch{}}
+  function clearPending(){
+    pending=[];
+    try {
+      localStorage.setItem(QUEUE,'[]');
+      // Yacht follows this setting even if its ranking module isn't loaded.
+      localStorage.removeItem('asobiroom-yacht-pending-v1');
+    } catch {}
+  }
   function removePending(id){changePending(q=>q.filter(e=>e.id!==id));}
   const PUBLICATION_KEY='asobiroom-community-publish-v1';
   function communityPublishEnabled(){try{return localStorage.getItem(PUBLICATION_KEY)!=='off'}catch{return true}}

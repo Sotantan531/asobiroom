@@ -16,6 +16,7 @@ def check(browser, origin, width, height, mobile):
     counts = {"games": {"shogi": 130, "kyudo": 7}}
     mocks = {
         "/api/player": {"name": "テスト", "avatar": "🐣", "role": "player", "frame": "classic"},
+        "/api/sports-ranks": [{"name": "ヨット検証", "score": 217}],
         "/api/community": {"leaderboard": [], "feed": []},
         "/api/activity": {"visits": 1, "games": {}},
         "/api/popularity": {"periods": dict.fromkeys(("today", "week", "month", "all"), counts)},
@@ -26,6 +27,8 @@ def check(browser, origin, width, height, mobile):
         url = urlsplit(r.url)
         cors = {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*",
                 "Access-Control-Allow-Methods": "GET, POST, OPTIONS"}
+        if url.path == "/api/sports-ranks" and url.query != "board=yacht-solo-v1":
+            errors.append(f"Wrong score board {r.url}")
         if url.path in mocks:
             if r.method == "OPTIONS":
                 return route.fulfill(status=204, headers=cors)
@@ -66,24 +69,24 @@ def check(browser, origin, width, height, mobile):
     try:
         p.goto(origin + "/")
         expect(news).to_be_visible()
-        expect(news).to_contain_text("隔離区画 03｜無音倉庫")
-        for path in ("/sector-03/", "/updates.html"):
+        expect(news).to_contain_text("ヨット")
+        for path in ("/yacht/", "/updates.html"):
             link = news.locator(f'a[href="{path}"]')
             expect(link).to_be_visible()
             link.click(trial=True)
         expect(find("#libSort")).to_have_value("recommended")
         recommended = ids()
-        dates = {"sector-03": "2026-12-28", "kyudo": "2026-12-27", "darts": "2026-12-24"}
+        dates = {"yacht": "2026-12-28", "sector-03": "2026-12-28", "kyudo": "2026-12-27"}
         recent = set(dates)
-        assert recommended[0] == "sector-03" and recent <= set(recommended[:6]), recommended
+        assert recommended[0] == "yacht" and recent <= set(recommended[:6]), recommended
         assert sorted(recommended) == p.evaluate("asobiCatalog.games.map(g => g.id).sort()")
         assert len(set(recommended)) == len(recommended)
         for game in recent:
             badge = find(f'#apGames [data-game-id="{game}"] .ap-updated')
             expect(badge).to_be_visible()
             expect(badge).to_have_attribute("datetime", dates[game])
-            expect(badge).to_contain_text("NEW" if game == "sector-03" else "更新")
-        expect(feature).to_have_attribute("data-id", "sector-03")
+            expect(badge).to_contain_text("NEW" if game in {"sector-03", "yacht"} else "更新")
+        expect(feature).to_have_attribute("data-id", "yacht")
         slides = []
         for i in range(feature.locator("[data-index]").count()):
             press(f'.ap-dots [data-index="{i}"]')
@@ -105,20 +108,36 @@ def check(browser, origin, width, height, mobile):
                 p.screenshot(path=folder / f"home-{width}-{game}.png")
         assert len(slides) == len(set(slides)) and len(recent.intersection(slides)) >= 2, slides
         press('.ap-dots [data-index="0"]')
-        press('.ap-banner [data-lib-fav="sector-03"]')
-        expect(find('#apGames [data-lib-fav="sector-03"]')).to_have_attribute("aria-pressed", "true")
+        press('.ap-banner [data-lib-fav="yacht"]')
+        expect(find('#apGames [data-lib-fav="yacht"]')).to_have_attribute("aria-pressed", "true")
         press('[data-lib-tab="favorites"]')
         expect(cards).to_have_count(1)
-        assert ids() == ["sector-03"]
+        assert ids() == ["yacht"]
         expect(news).to_be_hidden()
         press('[data-lib-tab="home"]')
         expect(news).to_be_visible()
         p.select_option("#libSort", "popular")
         expect(cards.first).to_have_attribute("data-game-id", "shogi")
         p.select_option("#libSort", "newest")
-        expect(cards.first).to_have_attribute("data-game-id", "sector-03")
+        expect(cards.first).to_have_attribute("data-game-id", "yacht")
         p.select_option("#libSort", "recommended")
         assert ids() == recommended
+        if not find("#libSearch").is_visible():
+            press(".ap-mobile-search")
+        p.fill("#libSearch", "ヨット オンライン")
+        expect(cards).to_have_count(1)
+        assert ids() == ["yacht"]
+        press('[data-lib-open="yacht"]')
+        detail = find("#libGameDialog")
+        expect(detail.locator("h2")).to_have_text("ヨット")
+        expect(detail.locator('a[href="/guides/yacht/"]')).to_be_visible()
+        expect(detail.locator('a[href="/yacht/"]')).to_be_visible()
+        detail.locator(".ap-detail-art img").evaluate("image => image.decode()")
+        press('#libGameDialog [data-board="yacht"]')
+        expect(find('#libBoard')).to_have_value("yacht")
+        expect(find('.lib-rank-row').first).to_contain_text("ヨット検証")
+        expect(find('.lib-rank-row').first).to_contain_text("217")
+        press('[data-lib-tab="home"]')
         if not find("#libSearch").is_visible():
             press(".ap-mobile-search")
         p.fill("#libSearch", "ホラー マネキン")
@@ -143,7 +162,10 @@ def check(browser, origin, width, height, mobile):
         fit()
         press('.ap-news a[href="/updates.html"]')
         expect(p).to_have_url(origin + "/updates.html")
-        release = find('article:has(time[datetime="2026-12-28"])')
+        release = find('article:has(time[datetime="2026-12-28"]):has(a[href="/yacht/"])')
+        expect(release.locator("h2")).to_contain_text("ヨット")
+        expect(release.locator('a[href="/guides/yacht/"]')).to_be_visible()
+        release = find('article:has(time[datetime="2026-12-28"]):has(a[href="/sector-03/"])')
         expect(release.locator("h2")).to_contain_text("無音倉庫")
         expect(release.locator('a[href="/sector-03/"]')).to_be_visible()
         expect(release.locator('a[href="/guides/sector-03/"]')).to_be_visible()

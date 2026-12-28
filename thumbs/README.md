@@ -30,6 +30,7 @@ node ops/test-covers.mjs
 ```
 
 - ゲームIDを省くと全作品を更新します。Playwright管理のChromiumを使う場合は `--browser` を省けます。`--port` でポートを変更できます。
+- ヨットは専用の構図とロゴを使うため、事前に `yacht/` で `npm ci` を実行してください。共通コマンドから `yacht/art/covers.py` を呼び出し、指定した撮影先の `yacht/` に保存します。
 - 再撮影の回数を抑えるには `--scenes /tmp/asobi-scenes --only capture` で元画面を保存し、同じフォルダを指定して `--only export` で書き出します。`--output /tmp/asobi-review` で確認用の出力先を変更できます。生のキャプチャはコミットしません。
 - 既存のCDNのローカルミラーを使う場合は、`three@0.170.0/build/` などがある親ディレクトリを `--cache` で指定します。撮影用タブはAPIへの送信とソケット接続を止めています。
 - 新作では `home-catalog.js`、静的な一覧、`ops/capture-covers.py` の撮影範囲と `ops/cover-titles.js` の構図を更新します。おすすめに加える場合は `FEATURES` と表示側も揃えます。差し替え時は画像のキャッシュ用クエリも更新します。
