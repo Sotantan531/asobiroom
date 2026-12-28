@@ -16,6 +16,15 @@ const fail = (status = 400) => new Response(null, { status })
 export default {
   async fetch(req: Request, env: Env) {
     const { hostname, pathname: path } = new URL(req.url)
+    if (__YACHT_PUBLIC__) {
+      // Production only serves the room protocol. Static content lives on
+      // GitHub Pages and solo records go through the shared sports API.
+      if (req.method !== 'GET' || !/^\/room\/[A-Z0-9]{8}$/.test(path)) return fail(404)
+      if (req.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return fail(426)
+      const origin = req.headers.get('Origin')
+      if (origin !== 'https://asobiroom.net' && origin !== 'https://www.asobiroom.net') return fail(403)
+      return env.ROOMS.getByName(path.slice(-8)).fetch(req)
+    }
     if (!['yacht.internal', 'localhost', '127.0.0.1'].includes(hostname)) return fail(404)
     if (path === '/standings' && ['POST', 'GET'].includes(req.method))
       return env.ROOMS.getByName('yacht-solo-v1').fetch(req)
@@ -41,7 +50,7 @@ export class YachtRoom extends DurableObject<Env> {
     ctx.blockConcurrencyWhile(initPhysics)
   }
   async fetch(req: Request) {
-    if (new URL(req.url).pathname === '/standings') return this.ranks(req)
+    if (!__YACHT_PUBLIC__ && new URL(req.url).pathname === '/standings') return this.ranks(req)
     if (this.ctx.getWebSockets().length >= 16) return fail(429)
     const [client, ws] = Object.values(new WebSocketPair())
     this.ctx.acceptWebSocket(ws)

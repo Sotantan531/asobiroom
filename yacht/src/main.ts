@@ -8,6 +8,7 @@ import {
   el,
   esc,
   profile,
+  player,
   randomSeed,
   prefs,
   room,
@@ -27,7 +28,8 @@ import { controls } from './input.ts'
 import { physics, cpu } from './tasks.ts'
 import { Effects, focus } from './effects.ts'
 import { draw, drawBonus, initSheet, roles, summary } from './sheet.ts'
-import { close, guide, panel, option, settings, setup, results, records } from './panels.ts'
+import { close, guide, panel, option, settings, setup, results, records, ranks } from './panels.ts'
+import { initRankings } from './rankings.ts'
 
 const effects = new Effects()
 let stopThinking: (() => void) | undefined
@@ -386,13 +388,17 @@ function finish(playSound = true) {
         button('again').textContent = '全員の再戦希望を待っています'
         return
       }
-      start({ names, mode, level })
+      start({ names: mode === 'solo' ? [profile()] : names, mode, level })
     },
     home,
     seat,
   )
 }
+function endSession() {
+  if (session && !session.game.over && seat >= 0) track('end')
+}
 function home() {
+  endSession()
   net?.stop()
   net = undefined
   lastSeq = -1
@@ -434,7 +440,13 @@ function start(config: Setup, resume?: Session) {
     return
   }
   seat = 0
-  const s = resume ?? { ...config, game: create(config.names), hands: [], id: crypto.randomUUID() }
+  const s = resume ?? {
+    ...config,
+    game: create(config.names),
+    hands: [],
+    id: crypto.randomUUID(),
+    owner: player()?.get().id,
+  }
   seatPlayers(s)
   saveState()
   if (!resume) track('start')
@@ -452,6 +464,7 @@ async function receive(next: Snapshot) {
   }
   const g = next.game
   if (!g) {
+    endSession()
     session = null
     lastSeq = next.seq
     interrupt()
@@ -523,7 +536,7 @@ function menu() {
   if (game.over) return finish(false)
   panel(
     'ゲームメニュー',
-    (lastPerformance ? '<p id="fps">' + lastPerformance + '</p>' : '') +
+    (!__YACHT_PUBLIC__ && lastPerformance ? '<p id="fps">' + lastPerformance + '</p>' : '') +
       (net
         ? '<p>ルーム ' +
           esc(net.state?.names.join(' / ') ?? '') +
@@ -606,6 +619,8 @@ async function boot() {
   el('local').onclick = () => setup(false, start)
   el('online').onclick = () => online()
   el('records').onclick = records
+  el('ranks').onclick = () => ranks()
+  initRankings()
   el('help').onclick = () => guide()
   el('settings').onclick = () => settings(quality)
   el('menuBtn').onclick = menu

@@ -4,6 +4,7 @@ const fmt=v=>v==null?'—':Number(v).toLocaleString('ja-JP');
 const pct=(n,d)=>d>0?(100*n/d).toFixed(2)+'%':'—';
 const DAY=86400000;
 const games={
+  yacht:'ヨット',
   '':'ホーム','otoshidama-gacha':'お年玉ガチャ','new-year-jump':'年越しジャンプ 2027',
   'gravity-crash':'GRAVITY CRASH',shogi:'3D将棋',reversi:'3Dリバーシ',
   kyudo:'弓道','zero-dive':'深海ゼロダイブ',darts:'ダーツ','dobon-quiz':'ドボンクイズ','sector-09':'隔離区画01','sector-01':'隔離区画01','sector-02':'隔離区画02','sector-03':'隔離区画03｜無音倉庫',

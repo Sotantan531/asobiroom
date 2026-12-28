@@ -153,3 +153,26 @@ test('Sector 03 is distinct in live, overview and filtered history',async t=>{
   assert.match(list,/<span class="record-game">隔離区画03｜無音倉庫<\/span>/);
   assert.equal(list.match(/class="record-game"/g).length,1);
 });
+
+test('Yacht counts, online players, live feed and history resolve the same game',async t=>{
+  const {event,usage,report,DB,sql}=fixture(t);
+  event('play',{yacht_play:4,bowling_play:8},midnight);
+  usage('user-play','visitor','play','yacht');
+  sql.prepare("INSERT INTO dev_presence VALUES('visitor','yacht',1,?)").run(now);
+  for(const [id,game,action] of [['1','yacht','start'],['2','yacht','clear'],['3','bowling','start']]){
+    sql.prepare("INSERT INTO community_events VALUES(?,'visitor','試験','🐣',?,?,10,?)")
+      .run(id,game,action,midnight);
+  }
+  const html=await report('period=today&grain=day&chartGame=yacht');
+  assert.match(html,/2026-12-26<\/span><b>0<\/b><b>4<\/b>/);
+  assert.match(html,/ヨット<\/b><div class="value">4 /);
+  const {html:feed}=await (await live(request('live'),{DB})).json();
+  assert.match(feed,/ヨット<\/b><div class="value">1 /);
+  assert.match(feed,/<small>ヨット<\/small>/);
+  const page=await history(request('history/?period=today&game=yacht'),{DB});
+  assert.equal(page.status,200);
+  const list=await page.text();
+  assert.match(list,/<option value="yacht" selected>ヨット<\/option>/);
+  assert.equal(list.match(/<span class="record-game">ヨット<\/span>/g).length,2);
+  assert.equal(list.match(/class="record-game"/g).length,2);
+});

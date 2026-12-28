@@ -4,7 +4,7 @@ import { Miniflare } from 'miniflare'
 import { fileURLToPath } from 'node:url'
 import { existsSync } from 'node:fs'
 
-export function localOptions(port = 0) {
+export function localOptions(port = 0, release = false) {
   const root = fileURLToPath(new URL('./dist/', import.meta.url))
   return {
     host: '127.0.0.1',
@@ -12,13 +12,13 @@ export function localOptions(port = 0) {
     compatibilityDate: '2026-06-01',
     modulesRoot: root,
     modules: [
-      { type: 'ESModule', path: root + 'worker.js' },
+      { type: 'ESModule', path: root + (release ? 'rooms.js' : 'worker.js') },
       { type: 'CompiledWasm', path: root + 'rapier.wasm' },
     ],
     durableObjects: { ROOMS: { className: 'YachtRoom', useSQLite: true } },
     durableObjectsPersist: false,
     outboundService: () => new Response(null, { status: 403 }),
-    ...(existsSync(root + 'public/index.html')
+    ...(!release && existsSync(root + 'public/index.html')
       ? {
           assets: {
             directory: root + 'public',

@@ -22,3 +22,18 @@ exclude:
   - "**/test-*.cjs"
   - "**/test-*.mjs"
   - "**/verify-*.mjs"
+  - yacht/art
+  - yacht/server
+  - yacht/test
+  - yacht/src
+  - yacht/covers
+  - yacht/build.mjs
+  - yacht/build-policy.ts
+  - yacht/preview.head
+  - yacht/guide.js
+  - yacht/serve.mjs
+  - yacht/package.json
+  - yacht/package-lock.json
+  - yacht/tsconfig.json
+  - yacht/RAPIER-LICENSE.txt
+  - "yacht/*.md"

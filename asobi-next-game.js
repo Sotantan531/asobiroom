@@ -3,6 +3,7 @@
   'use strict';
   const game = document.currentScript?.dataset.game;
   const titles = {
+    'yacht': {name:'ヨット', short:'ヨット', tip:'5つの出目で役を作る', href:'/yacht/'},
     'otoshidama-gacha': {name:'お年玉ガチャ', short:'お年玉ガチャ', tip:'ポチ袋で図鑑を埋める', href:'/otoshidama-gacha/'},
     'new-year-jump': {name:'年越しジャンプ 2027', short:'年越しジャンプ', tip:'0時の瞬間に空中へ', href:'/new-year-jump/'},
     'gravity-crash': {name:'GRAVITY CRASH', short:'GRAVITY CRASH', tip:'倒さずに支柱を沈める', href:'/gravity-crash/'},
@@ -25,6 +26,7 @@
   };
   if (!Object.prototype.hasOwnProperty.call(titles,game) || !window.HTMLDialogElement?.prototype.showModal || !Element.prototype.attachShadow) return;
   const related = {
+    'yacht': 'reversi shogi billiards',
     'otoshidama-gacha': 'new-year-jump crystal-pop choice-ten',
     'new-year-jump': 'gunman otoshidama-gacha homerun-impact',
     'gravity-crash': 'hanger-toss billiards bowling',
@@ -47,7 +49,7 @@
   };
   const fast = 'new-year-jump otoshidama-gacha choice-ten dobon-quiz gunman crystal-pop hanger-toss homerun-impact'.split(' ');
   // All of these support two people on one device (home-catalog.js shared).
-  const pair = 'gunman reversi darts billiards gravity-crash shogi bowling'.split(' ');
+  const pair = 'gunman reversi darts billiards gravity-crash shogi bowling yacht'.split(' ');
   function choose(recent, sequence = 0, previous = []) {
     const picked = [];
     const last = id => Number.isSafeInteger(recent[id]) && recent[id] > 0 ? recent[id] : 0;
@@ -325,6 +327,10 @@ footer .again{background:#ffd740;color:#11234b}
     document.head.append(style);
   }
   switch(game){
+  case 'yacht':
+    watch('#dialog','open',true);
+    readResult=()=>pick(q('#dialog[open] .win')?.parentElement,q('#dialog #again'),null,true);
+    break;
   case 'bowling':
     watch('#modal','open');
     watch('#modalContent','',true);

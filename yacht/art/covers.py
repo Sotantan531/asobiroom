@@ -1,4 +1,4 @@
-"""Render the DEV-only covers with the game's real WebGL scene and logo.
+"""Render the covers with the game's real WebGL scene and logo.
 
 Run from yacht with python art/covers.py after npm ci. Requires Playwright for
 Python and a Chromium executable (set CHROMIUM to override). No remote requests.
@@ -10,7 +10,7 @@ from subprocess import run
 from playwright.sync_api import sync_playwright
 
 root = Path(__file__).resolve().parents[1]
-target = root / 'covers'
+target = Path(environ.get('YACHT_COVERS', root / 'covers'))
 target.mkdir(exist_ok=True)
 bundle = run([
     str(root / 'node_modules/.bin/esbuild'), '--bundle', '--format=iife',

@@ -8,6 +8,7 @@
   const WEIGHTS = ['⚡ 超軽量', '⚙️ 標準', '🔥 3D・リッチ'];
   const SORTS = { popular: '人気順', favorites: 'お気に入り優先', recent: '最近遊んだ順', recommended: 'おすすめ順', newest: '新着順', light: '動作が軽い順', rich: 'リッチ・3D順', quick: 'サクッと遊べる順' };
   const games = [
+    { id: 'yacht', title: 'ヨット', href: '/yacht/', cue: '残すか、振り直すか', genre: 'パズル・脳トレ', description: '5つのサイコロを振って、最高の組み合わせを狙え！残すか、振り直すか。運と戦略が勝負を決める、本格3Dダイスゲーム。', weight: 2, oneHand: true, minutes: 5, timeLabel: 'ひとりで約5分', publishedAt: '2026-12-28T00:00:00+09:00' },
     { id: 'sector-03', title: '隔離区画 03｜無音倉庫', href: '/sector-03/', cue: '振り返って追手を止める', genre: 'アクション・反射神経', description: '背後から音もなく迫るマネキンを、振り返って止めよう。倉庫で鍵を3本集め、南の搬出口へ。', weight: 2, oneHand: false, minutes: 5, timeLabel: '約5分', publishedAt: '2026-12-28T00:00:00+09:00' },
     { id: 'otoshidama-gacha', title: 'お年玉ガチャ', href: '/otoshidama-gacha/', cue: 'ポチ袋で図鑑を埋める', genre: 'シミュレーション・その他', description: '正月の和室でポチ袋を開封。100種類の図鑑を集め、10連・100連を解放。無料・回数無制限。', weight: 2, oneHand: true, minutes: 1, timeLabel: '1回から自由に', publishedAt: '2026-12-10T08:38:21.523Z' },
     { id: 'new-year-jump', title: '年越しジャンプ 2027', href: '/new-year-jump/', cue: '0時の瞬間に空中へ', genre: 'アクション・反射神経', description: '時計が消えたら体内時計でジャンプ。10会場・称号図鑑・自己ベストに挑戦。', weight: 2, oneHand: true, minutes: 0.25, timeLabel: '約10〜17秒', publishedAt: '2026-12-10T16:00:00+09:00' },
@@ -37,6 +38,7 @@
     return age >= 0 && age < 14 * 86400000;
   }
   const SEARCH_ALIASES = Object.freeze({
+    yacht:'ヨット YACHT ダイス さいころ サイコロ ボードゲーム 戦略 運 対戦 CPU ひとり 1人 2人 3人 4人 1台で4人 ランキング スコアアタック 攻略ガイド',
     'otoshidama-gacha':'正月 お正月 お年玉 ガチャ ポチ袋 図鑑 コレクション',
     'new-year-jump':'年越し 大晦日 正月 カウントダウン ジャンプ 体内時計 2027',
     'gravity-crash':'グラビティ クラッシュ クラッシュくん バランス 物理 支柱 ブロック 対戦',
@@ -53,9 +55,9 @@
     bowling:'ボウリング ボーリング ストライク スペア', 'crystal-pop':'クリスタル 宝石 マッチ3 パズル'
   });
   // Only advertise modes that can be started from the corresponding catalog instructions.
-  const online = new Set(['kyudo', 'gunman', 'reversi', 'darts', 'billiards', 'gravity-crash']);
-  const shared = new Set(['gunman', 'reversi', 'darts', 'billiards', 'gravity-crash', 'shogi', 'bowling']);
-  const casual = new Set(['new-year-jump', 'gunman', 'otoshidama-gacha', 'crystal-pop', 'reversi', 'shogi']);
+  const online = new Set(['yacht', 'kyudo', 'gunman', 'reversi', 'darts', 'billiards', 'gravity-crash']);
+  const shared = new Set(['yacht', 'gunman', 'reversi', 'darts', 'billiards', 'gravity-crash', 'shogi', 'bowling']);
+  const casual = new Set(['yacht', 'new-year-jump', 'gunman', 'otoshidama-gacha', 'crystal-pop', 'reversi', 'shogi']);
   const guided = new Set(['bowling', 'reversi', 'new-year-jump', 'darts', 'crystal-pop', 'sector-02', 'zero-dive', 'kyudo']);
   function playTerms(id) {
     return [

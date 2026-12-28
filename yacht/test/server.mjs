@@ -8,7 +8,8 @@ import { localServer, localOptions } from '../serve.mjs'
 import { initPhysics, simulate } from '../src/physics.ts'
 import { create, roll, commit, toggle, validate } from '../src/rules.ts'
 
-const mf = localServer()
+const release = process.env.YACHT_TEST_PUBLIC === '1'
+const mf = release ? new Miniflare(localOptions(0, true)) : localServer()
 const base = (await mf.ready).href
 const sockets = new Set()
 const code = 'YACHT123'
@@ -16,7 +17,10 @@ const tokens = Array.from({ length: 6 }, () => crypto.randomUUID())
 let sample
 
 async function connect(room = code, url = base) {
-  const ws = new WebSocket(url.replace('http:', 'ws:') + 'room/' + room)
+  const ws = new WebSocket(
+    url.replace('http:', 'ws:') + 'room/' + room,
+    release ? { origin: 'https://asobiroom.net' } : {},
+  )
   sockets.add(ws)
   const messages = on(ws, 'message')
   ws.on('message', (bytes) => {
@@ -68,39 +72,53 @@ const meter = () => ({ sent: 0, received: 0, upload: 0, download: 0 })
 
 try {
   await initPhysics()
-  await test('Miniflare • solo validation, isolation, deduplication, upgrades and sorted personal bests', async () => {
-    const path = base + 'standings'
-    const read = async () => (await fetch(path)).json()
-    const post = async (record, status = 200) => {
-      const response = await fetch(path, { method: 'POST', body: JSON.stringify(record) })
-      assert.equal(response.status, status)
-      if (status === 200) return response.json()
-    }
-    assert.deepEqual(await read(), [])
-    const same = (n) => Array(5).fill(n)
-    const record = (samples) => samples.map((dice, index) => [index, dice]).reverse()
-    const a = { id: tokens[0], name: 'P0', hands: record(Array(12).fill(same(1))), score: 999999 }
-    const b = { ...a, id: tokens[1], name: 'P1', hands: record(Array(12).fill(same(6))) }
-    await post({ ...a, hands: [] }, 400)
-    await post({ ...a, hands: [...a.hands.slice(1), [11, same(7)]] }, 400)
-    await post({ ...a, hands: [...a.hands.slice(1), a.hands[1]] }, 400)
-    await post({ ...a, id: 'no-id' }, 400)
-    await post({ ...a, name: ' '.repeat(2000) }, 413)
-    assert.deepEqual(await read(), [])
-    const first = [{ name: 'P0', score: 70 }]
-    assert.deepEqual(await post(a), first)
-    assert.deepEqual(await post(a), first)
-    assert.deepEqual(await post(b), [{ name: 'P1', score: 170 }, ...first])
-    const perfect = [1, 2, 3, 4, 5, 6, 6, 6, 6, 1, 1, 6].map(same)
-    perfect[9] = perfect[10] = [1, 2, 3, 4, 5]
-    const result = [
-      { name: 'New', score: 325 },
-      { name: 'P1', score: 170 },
-    ]
-    assert.deepEqual(await post({ ...a, name: 'New', hands: record(perfect) }), result)
-    assert.deepEqual(await post(a), result)
-    assert.deepEqual(await read(), result)
-  })
+  if (release) {
+    await test('Rooms only • require the site origin and a WebSocket', async () => {
+      for (const route of ['standings', '', 'room/xyz', 'room/ABCDEFGH/extra']) {
+        assert.equal((await fetch(base + route)).status, 404)
+      }
+      assert.equal((await fetch(base + 'room/' + code)).status, 426)
+      for (const origin of ['https://example.org', 'https://asobiroom-dev.aza106302.workers.dev', '']) {
+        const ws = new WebSocket(base.replace('http:', 'ws:') + 'room/' + code, { origin })
+        const [, response] = await once(ws, 'unexpected-response')
+        assert.equal(response.statusCode, 403)
+        response.resume()
+      }
+    })
+  } else
+    await test('Miniflare • solo validation, isolation, deduplication, upgrades and sorted personal bests', async () => {
+      const path = base + 'standings'
+      const read = async () => (await fetch(path)).json()
+      const post = async (record, status = 200) => {
+        const response = await fetch(path, { method: 'POST', body: JSON.stringify(record) })
+        assert.equal(response.status, status)
+        if (status === 200) return response.json()
+      }
+      assert.deepEqual(await read(), [])
+      const same = (n) => Array(5).fill(n)
+      const record = (samples) => samples.map((dice, index) => [index, dice]).reverse()
+      const a = { id: tokens[0], name: 'P0', hands: record(Array(12).fill(same(1))), score: 999999 }
+      const b = { ...a, id: tokens[1], name: 'P1', hands: record(Array(12).fill(same(6))) }
+      await post({ ...a, hands: [] }, 400)
+      await post({ ...a, hands: [...a.hands.slice(1), [11, same(7)]] }, 400)
+      await post({ ...a, hands: [...a.hands.slice(1), a.hands[1]] }, 400)
+      await post({ ...a, id: 'no-id' }, 400)
+      await post({ ...a, name: ' '.repeat(2000) }, 413)
+      assert.deepEqual(await read(), [])
+      const first = [{ name: 'P0', score: 70 }]
+      assert.deepEqual(await post(a), first)
+      assert.deepEqual(await post(a), first)
+      assert.deepEqual(await post(b), [{ name: 'P1', score: 170 }, ...first])
+      const perfect = [1, 2, 3, 4, 5, 6, 6, 6, 6, 1, 1, 6].map(same)
+      perfect[9] = perfect[10] = [1, 2, 3, 4, 5]
+      const result = [
+        { name: 'New', score: 325 },
+        { name: 'P1', score: 170 },
+      ]
+      assert.deepEqual(await post({ ...a, name: 'New', hands: record(perfect) }), result)
+      assert.deepEqual(await post(a), result)
+      assert.deepEqual(await read(), result)
+    })
 
   for (const count of [2, 3, 4]) {
     await test(
@@ -310,13 +328,14 @@ try {
   // Test-only subclass brings the alarm forward; lifetime, fetch and alarm
   // logic in the packaged worker remain unchanged. An early alarm must re-arm.
   await test('Miniflare • instrumented short deadline, expiry and cleanup', { timeout: 10000 }, async () => {
-    const opts = localOptions()
+    const opts = localOptions(0, release)
+    const worker = release ? 'rooms.js' : 'worker.js'
     opts.modules.unshift({
       type: 'ESModule',
       path: opts.modulesRoot + 'expiry-test.js',
       contents: `
-        import { YachtRoom as Original } from './worker.js'
-        export { default } from './worker.js'
+        import { YachtRoom as Original } from './${worker}'
+        export { default } from './${worker}'
         export class YachtRoom extends Original {
           save(event) {
             super.save(event)

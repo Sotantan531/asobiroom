@@ -1,0 +1,26 @@
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="theme-color" content="#102c26" />
+    <title>ヨット | YACHT — asobiroom DEV</title>
+    <meta
+      name="description"
+      content="5つのサイコロを振って、最高の組み合わせを狙え！残すか、振り直すか。運と戦略が勝負を決める、本格3Dダイスゲーム。"
+    />
+    <link rel="icon" href="./icon-192.png" />
+    <link rel="stylesheet" href="./asobi-stage.css" />
+    <link rel="stylesheet" href="./style.css" />
+    <script
+      data-check-entry
+      data-home="/dev/"
+      data-experimental
+      data-game="yacht"
+      data-favorite-key="asobiroom.library.dev.favorites.v1"
+      data-theme-key="asobiroom.library.dev.theme.v1"
+      src="./asobi-runtime.js"
+    ></script>
+    <script defer src="./guide.js"></script>
+    <script defer src="./asobi-controls.js"></script>
+    <script type="module" data-asobi-required src="./main.js"></script>
+  </head>
+  <body>
+    <header><a href="/dev/">asobiroom</a></header>
+    <script defer src="./progress.js"></script>

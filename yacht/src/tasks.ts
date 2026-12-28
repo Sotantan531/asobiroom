@@ -37,5 +37,7 @@ class Task<T> {
     this.waiting.clear()
   }
 }
-export const physics = new Task<Throw>('./thrower.js')
-export const cpu = new Task<Decision>('./brain.js')
+export const physics = new Task<Throw>(
+  __YACHT_PUBLIC__ ? './compiled/thrower.js?v=' + __REV__ : './thrower.js',
+)
+export const cpu = new Task<Decision>(__YACHT_PUBLIC__ ? './compiled/brain.js?v=' + __REV__ : './brain.js')

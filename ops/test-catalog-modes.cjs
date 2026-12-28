@@ -55,5 +55,20 @@ test('the silent warehouse is a solo horror game with a guide and a dated releas
   assert.equal(isNew(warehouse, released - 1), false);
   assert.equal(isNew(warehouse, released), true);
   assert.equal(isNew(warehouse, released + 14 * 86400000), false);
-  assert.equal(selectGames(games, {sort: 'newest'})[0], warehouse);
+  // Yacht was added later on the same day and wins the stable tie.
+  assert.equal(selectGames(games, {sort: 'newest'})[1], warehouse);
+});
+
+test('Yacht is a new 1–4 player release with truly local and remote instructions', () => {
+  const yacht = games.find(game => game.id === 'yacht');
+  assert.equal(yacht.title, 'ヨット');
+  assert.equal(yacht.href, '/yacht/');
+  assert.equal(selectGames(games, {sort: 'newest'})[0], yacht);
+  assert(isNew(yacht, Date.parse('2026-12-28T00:00:00+09:00')));
+  for (const query of ['ヨット 4人', 'ボードゲーム ダイス', 'yacht オンライン', 'サイコロ 1台'])
+    assert.deepEqual(results(query), ['yacht'], query);
+  const body = cards.find(([, id]) => id === 'yacht')[2];
+  assert.match(body, /class="local".*みんなで遊ぶ/);
+  assert.match(body, /class="online".*8文字.*コードで参加/);
+  assert.match(body, /href="\/guides\/yacht\/"/);
 });

@@ -182,7 +182,7 @@ function browser({ send }, localStorage = storage(), privacy = { globalPrivacyCo
   const activity = readFileSync(new URL('../asobi-activity.js', import.meta.url), 'utf8');
   runInNewContext(activity, sandbox, { filename: 'asobi-activity.js' });
   return {
-    activity: sandbox.asobiActivity, player: sandbox.asobiPlayer, connection, traffic, localStorage,
+    sandbox, activity: sandbox.asobiActivity, player: sandbox.asobiPlayer, connection, traffic, localStorage,
     pending: () => JSON.parse(localStorage.getItem(queueKey) || '[]'),
     storageEvent: key => events.dispatchEvent(Object.assign(new Event('storage'), { key })),
   };
@@ -391,12 +391,12 @@ test('anonymous measurements exclude profile data and respect browser and site o
 });
 
 
-test('Sector 03 runs share profile, feed and usage without awarding a clear on capture', async t => {
+for (const [id,title] of [['sector-03','隔離区画03｜無音倉庫'], ['yacht','ヨット']])
+test(id + ' shares profile, feed and usage without awarding a clear for abandonment', async t => {
   const db = fixture(t);
-  const id = 'sector-03';
   let elapsed = 50;
   const clock = { now: () => elapsed };
-  const { player, activity, traffic, localStorage, pending } = browser(db, storage(), {}, '/sector-03/', clock);
+  const { player, activity, traffic, localStorage, pending } = browser(db, storage(), {}, '/'+id+'/', clock);
   async function settled() {
     // Session validation uses Web Crypto on a separate thread.
     for (let attempt = 0; attempt < 1000; attempt++) {
@@ -406,8 +406,8 @@ test('Sector 03 runs share profile, feed and usage without awarding a clear on c
     assert.fail('In-memory requests did not settle');
   }
   await player.ready();
-  assert.equal(player.GAMES[id].name, '隔離区画03｜無音倉庫');
-  assert.equal(player.GAMES[id].href, '/sector-03/');
+  assert.equal(player.GAMES[id].name, title);
+  assert.equal(player.GAMES[id].href, '/'+id+'/');
   for (const [end, seconds] of [['end', 8], ['clear', 47]]) {
     activity.play(id);
     await settled();
@@ -436,4 +436,77 @@ test('Sector 03 runs share profile, feed and usage without awarding a clear on c
   assert.deepEqual(events.map(row => row.data.kind), ['page','start','play_duration','start','clear','play_duration']);
   assert.deepEqual(events.filter(row => row.data.kind === 'play_duration').map(row => row.data.value), [8, 47]);
   assert.ok(traffic.every(row => row.status === 200));
+});
+
+test('Yacht solo ranks use one authenticated best, reject malformed cards and redact private data', async t => {
+  const {sql,request} = fixture(t);
+  const owner = guest(), other = guest();
+  const board = 'yacht-solo-v1';
+  const ranks = () => request('sports-ranks?board=' + board);
+  const hands = Array.from({length:12}, (_,i) => [i,[1,2,3,4,5]]);
+  const entry = {id:randomUUID(), ...owner, name:'偽の申告名', board, mode:'solo', hands, score:75, publish:true};
+  await request('player', {...owner, name:'マリン'});
+  await request('player', {...other, name:'ヨット'});
+  assert.deepEqual(await ranks(), []);
+  for (const invalid of [
+    {score:76}, {score:'75'}, {score:326}, {mode:'cpu'}, {publish:false}, {sessionToken:null},
+    {hands:hands.slice(1)}, {hands:hands.with(1,hands[0])}, {hands:hands.with(1,[12,hands[1][1]])},
+    {hands:hands.with(1,['1',hands[1][1]])}, {hands:hands.with(1,[1,[2]])},
+    ...[0,7,2.5,'2',null].map(v=>({hands:hands.with(1,[1,[v,2,3,4,5]])})),
+  ]) await request('sports-ranks', {...entry,...invalid}, 400);
+  assert.deepEqual(await ranks(), []);
+  assert.deepEqual(await request('sports-ranks', entry), {saved:true});
+  assert.deepEqual(await request('sports-ranks', entry), {saved:true,duplicate:true});
+  await request('sports-ranks', {...entry,...other}, 409);
+  assert.equal(sql.prepare('SELECT COUNT(*) n FROM sports_attempts').get().n, 1);
+  assert.equal((await ranks())[0].name, 'マリン');
+  const best = {...entry, id:randomUUID(), hands:hands.with(11,[11,[6,6,6,6,6]]), score:125};
+  await request('sports-ranks', {...entry,...other,id:randomUUID()});
+  await request('sports-ranks', best);
+  await request('sports-ranks', {...entry,id:randomUUID()});
+  await request('player', {...owner, action:'rename', name:'新しい名前'});
+  const result = name => ({name,score:75,hrs:0,maxDistance:0,created:now,role:'player'});
+  assert.deepEqual(await ranks(), [{...result('新しい名前'),score:125},result('ヨット')]);
+  const stored = sql.prepare('SELECT data_json FROM sports_attempts').all();
+  assert.equal(stored.length, 4);
+  assert.ok(stored.every(row=>!row.data_json.includes('hands') && !row.data_json.includes('sessionToken')));
+  assert.deepEqual(await request('sports-ranks?board=bowling-standard-v1'), []);
+});
+
+test('Yacht uploads survive offline play and stop on opt-out, leaving bowling enabled', async t => {
+  const db = fixture(t);
+  const {sandbox,player,connection,traffic,localStorage} = browser(db);
+  await player.ready();
+  const adapter = readFileSync(new URL('../sports-ranking.js',import.meta.url),'utf8');
+  const {submitSports,flushSports,getSportsRankings,pendingCount} = runInNewContext(
+    adapter.replace(/^export /gm,'')+'\n;({submitSports,flushSports,getSportsRankings,pendingCount})',
+    sandbox, {filename:'sports-ranking.js'});
+  const board = 'yacht-solo-v1';
+  const hands = Array.from({length:12}, (_,i) => [i,[1,2,3,4,5]]);
+  const record = {board,mode:'solo',id:randomUUID(),hands,score:75};
+  connection.onLine = false;
+  assert.equal((await submitSports(record)).queued, true);
+  assert.equal((await submitSports(record)).queued, true);
+  assert.equal(pendingCount(), 1);
+  assert.ok(!localStorage.getItem('asobiroom-yacht-pending-v1').includes('sessionToken'));
+  await assert.rejects(getSportsRankings(board), /offline/);
+  connection.onLine = true;
+  await flushSports();
+  assert.equal(pendingCount(), 0);
+  assert.equal((await getSportsRankings(board))[0].name, player.get().name);
+  await assert.rejects(submitSports({...record,id:randomUUID(),score:999}), /登録/);
+  connection.onLine = false;
+  await submitSports({...record,id:randomUUID()});
+  const bowling = {id:randomUUID(), board:'bowling-standard-v1', mode:'ranked', weight:13, oil:'house',
+    assist:false,bumpers:false,frames:Array(10).fill([5,0]),score:50};
+  await submitSports(bowling);
+  assert.equal(pendingCount(), 2);
+  connection.onLine = true;
+  const sending = flushSports();
+  player.setCommunityPublish(false);
+  await sending;
+  assert.equal((await submitSports({...record,id:randomUUID()})).private, true);
+  assert.equal(pendingCount(), 0);
+  assert.equal((await getSportsRankings(bowling.board))[0].score, 50);
+  assert.equal(traffic.filter(call => call.data?.board===board && call.status===200).length,1);
 });

@@ -1269,3 +1269,125 @@ dialog:has(.ledger) h2,
     font-size: 10px;
   }
 }
+
+/* Keep all four secondary actions on one row, including the narrow title. */
+#extras {
+  width: min(97%, 53vh, 570px);
+}
+#extras button {
+  flex: 1 1 auto;
+  padding: 0.45em 0.3em;
+  font-size: clamp(11px, min(1.85vh, 1.8vw), 19px);
+}
+#extras #ranks {
+  color: #ffe1a3;
+}
+@media (max-aspect-ratio: 1/1) {
+  #extras {
+    width: min(94%, 43vh);
+  }
+  #extras button {
+    padding: 0.5em 0.22em;
+    font-size: clamp(12px, min(1.72vh, 3.6vw), 19px);
+  }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  #extras {
+    width: 98%;
+  }
+  #extras button {
+    padding: 0.32em 0.1em;
+    font-size: clamp(9px, 1.8vw, 12px);
+  }
+}
+
+.rankSummary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  text-align: center;
+  margin-top: 0.8em;
+  padding: 12px 0;
+  border: 1px solid #e6bd784d;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #ffffff05, #01261e80);
+}
+.rankSummary > div + div {
+  border-left: 1px solid #e6bd784d;
+}
+.rankSummary small {
+  display: block;
+  margin-bottom: 0.35em;
+  color: #ebdfc4;
+  font-size: 12px;
+}
+.rankSummary b {
+  color: #ffdb97;
+  font: bold clamp(15px, 4.5vw, 21px) var(--serif);
+}
+#rankStatus, #rankRows[role] {
+  color: #eee0c4;
+  font-size: 13px;
+  line-height: 1.6;
+  padding-top: 0.65em;
+}
+#rankStatus:empty {
+  display: none;
+}
+.rankAction {
+  color: #ffdb97;
+  padding: 0.43em 0.6em;
+  margin: 0.4em 0 0 0.2em;
+  border: 1px solid #d0ae75;
+  border-radius: 7px;
+}
+ol#rankRows {
+  padding: 0;
+  margin: 0.7em auto;
+  list-style: none;
+  overflow-y: auto;
+  max-height: clamp(135px, min(42dvh, calc(var(--h) - 320px)), 395px);
+  scrollbar-width: thin;
+}
+#rankRows li {
+  display: grid;
+  grid-template-columns: 3.3em 1fr auto;
+  gap: 0.45em;
+  align-items: center;
+  padding: 0.65em 0.4em 0.65em 0;
+  border-bottom: 1px solid #edd2a32e;
+  color: #fff8e5;
+}
+#rankRows bdi {
+  overflow-wrap: anywhere;
+}
+#rankRows b {
+  color: #f6d59a;
+}
+#rankRows .rankNumber {
+  text-align: center;
+  color: #c8c4ad;
+  font-weight: 700;
+}
+#rankRows li:is([data-place="1"], [data-place="2"], [data-place="3"]) .rankNumber {
+  border-radius: 6px;
+  padding: 0.2em 0;
+  background: #f8dea3;
+  color: #553a16;
+}
+#rankRows li[data-place="2"] .rankNumber {
+  background: #d9e3e4;
+  color: #324248;
+}
+#rankRows li[data-place="3"] .rankNumber {
+  background: #e7b78d;
+}
+#rankRows li.mine {
+  background: #f9ce821c;
+  box-shadow: inset 3px 0 #f6d59a;
+  font-weight: 700;
+}
+#rankRows li.mine bdi::after {
+  content: ' あなた';
+  color: #ffdb97;
+  font-size: 0.78em;
+}

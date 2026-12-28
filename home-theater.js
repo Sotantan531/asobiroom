@@ -5,6 +5,7 @@
   if (!catalog) return;
 
   const features = [
+    { id: 'yacht', headline: 'ヨット', guide: '/guides/yacht/' },
     { id: 'sector-03', headline: '隔離区画 03\n無音倉庫', guide: '/guides/sector-03/' },
     { id: 'bowling', headline: 'ポケット・\nボウリング', guide: '/guides/bowling/' },
     { id: 'billiards', headline: 'BILLIARDS\nCLUB', guide: '/guides/billiards/' },

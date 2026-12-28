@@ -1,6 +1,6 @@
 # YACHT ／ ヨット
 
-認証付き Asobiroom DEV の「開発中」用。ゲームIDは `yacht`。1〜4人の12ターン制。スコアを早く確保するか、キープして上段63点や大きな役に挑むかを、同じ盤面と得点表で判断できるようにした。
+[本番ゲーム](https://asobiroom.net/yacht/) と [認証付き DEV](https://asobiroom-dev.aza106302.workers.dev/dev/yacht/) の共通ソース。ゲームIDは `yacht`。1〜4人の12ターン制。スコアを早く確保するか、キープして上段63点や大きな役に挑むかを、同じ盤面と得点表で判断できるようにした。
 
 ## 起動
 
@@ -22,6 +22,13 @@ Node 24 でこのディレクトリから `npm ci`、`npm run check`、`npm run 
 - Blender で art/ivory.py を実行して models/ivory.glb を生成。ノーマルと頂点色を保持した凹面。art/textiles.py で独自の革・木・フェルトなどを作る。トレイ、卓、カップと照明は src/workshop.ts と src/light.ts。art/covers.py で実際のカメラとロゴから表紙を撮影。紙地はアイボリー色に微量のガウスノイズを加えた WebP。
 - オリジナル楽曲、ファンファーレ、衝突素材は Sound で制作。Web Audio で衝突位置、素材、強さに合わせて再生。革擦れと共鳴音は合成。既存の効果音や外部楽曲は使用しない。
 - Three.js は MIT、Rapier は Apache-2.0。ビルドで licenses.txt を同梱。クライアントとサーバーで同一の Rapier バイナリを使用。esbuild はコンパイル時のみ使用する。
+
+## 本番ビルドとランキング
+
+- GitHub Pages は `main` のルートから配信する。ゲームのソース変更をコミットし、`yacht/` から `node build.mjs --release` を実行して `compiled/` の配信用ファイルを次のコミットに含める。再生成は `YACHT_REV` にソースの短縮コミットIDを指定できる。開発専用ファイルは `_config.yml` で除外する。DEV は `node build.mjs` で別途生成し、認証済みのポータル経由に限定する。
+- ソロの12ターン完走時だけ、プロフィールの公開設定に従い `sports-ranking.js` に記録を渡す。12役の出目、試合ID、合計点を送信し、既存の統計サービスが検算して同一人物の自己ベストだけを上位20人に表示する。同点は同順位。詳しくは [共有ランキング](../ops/SPORTS-RANKINGS.md) を参照。DEVの任意参加データは移行しない。
+- 本番の対戦は `dist/rooms.js` と `dist/rapier.wasm` を専用 Worker `asobiroom-yacht` に配信する。初回に SQLite Durable Object `YachtRoom` を `ROOMS` としてバインドし、後続では同じ名前空間を保持する。公開の機能は自サイトからの `/room/<8文字>` WebSocket だけ。共有の統計やDEVのDBへのバインディングを持たせない。
+- `python test/public.py` は実際の公開用ファイルとメモリ上のSQLiteでソロ完走・順位・再戦・エラー復帰を試す。全ブラウザHTTP通信をローカルに限定する。`YACHT_TEST_PUBLIC=1 node --test test/server.mjs` で公開用の対戦バンドルもローカル検査する。本番の記録やプロフィールへ試験データを送らない。
 
 ## DEV の経路
 

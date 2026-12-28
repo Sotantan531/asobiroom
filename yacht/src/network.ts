@@ -13,7 +13,7 @@ export function lobby(enter: (id: string, op: Join) => void, problem = '') {
   }
   panel(
     'オンライン対戦',
-    `<p>2〜4人で対戦。招待相手にもDEVのログインが必要です。</p>
+    `<p>2〜4人で対戦。${__YACHT_PUBLIC__ ? 'コードや招待URLを友だちに送って遊べます。' : '招待相手にもDEVのログインが必要です。'}</p>
  <p id="problem">${esc(problem)}</p>` +
       option('make', 'ルーム作成', 'gold') +
       `<label>ルームコード<input id="code" maxlength="8" autocapitalize="characters" placeholder="8文字" value="${esc(invite.slice(0, 8))}"></label>` +
@@ -41,7 +41,7 @@ export class Connection {
     this.onFail = fail
     let token = crypto.randomUUID() as string
     try {
-      const key = 'yacht.room.' + id
+      const key = (__YACHT_PUBLIC__ ? 'asobiroom.yacht.room.' : 'yacht.room.') + id
       token = sessionStorage.getItem(key) || token
       sessionStorage.setItem(key, token)
     } catch {}
@@ -50,8 +50,10 @@ export class Connection {
   }
   open() {
     if (this.stopped) return
-    const url = new URL('./room/' + this.code, location.href)
-    url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
+    const url = __YACHT_PUBLIC__
+      ? new URL('wss://asobiroom-yacht.aza106302.workers.dev/room/' + this.code)
+      : new URL('./room/' + this.code, location.href)
+    if (!__YACHT_PUBLIC__) url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
     const ws = (this.socket = new WebSocket(url))
     const timer = setTimeout(() => {
       if (ws.readyState === 0) ws.close()

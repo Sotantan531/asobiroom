@@ -34,15 +34,26 @@ export function save(key: string, value: unknown) {
     toast('ブラウザの保存領域を確認してください')
   }
 }
-export const key = 'asobiroom.dev.yacht.v1.'
+type SharedPlayer = {
+  get(): { id: string; name: string; loggedOut?: boolean }
+  publishCommunity(): boolean
+  record(game: string, action: 'start' | 'clear' | 'end'): void
+}
+type Site = Window & {
+  asobiPlayer?: SharedPlayer
+  asobiActivity?: { play(game: string): void }
+  devArcade?: { record(game: string, action: 'start' | 'clear'): void }
+}
+const site = window as Site
+export const player = () => (__YACHT_PUBLIC__ ? site.asobiPlayer : undefined)
+export const key = __YACHT_PUBLIC__ ? 'asobiroom.yacht.v1.' : 'asobiroom.dev.yacht.v1.'
 export const profile = () =>
   String(
-    read('asobiroom.dev.profile.v2', { name: '' }).name ||
-      read('asobiroom-player-v1', { name: '' }).name ||
+    (__YACHT_PUBLIC__ ? player()?.get().name : read('asobiroom.dev.profile.v2', { name: '' }).name) ||
       'プレイヤー',
   )
     .trim()
-    .slice(0, 14) || 'プレイヤー'
+    .slice(0, 16) || 'プレイヤー'
 export const prefs = {
   quality: 'auto' as 'auto' | 'ultra' | 'high' | 'standard' | 'low',
   speed: 1,
@@ -52,8 +63,15 @@ export const prefs = {
   ...read(key + 'settings', {}),
 }
 export const update = () => save(key + 'settings', prefs)
-export function track(action: 'start' | 'clear') {
-  ;(window as any).devArcade?.record('yacht', action)
+export function track(action: 'start' | 'clear' | 'end') {
+  if (__YACHT_PUBLIC__) {
+    // play() already updates the profile, recent games and live activity.
+    if (action === 'start' && site.asobiActivity) site.asobiActivity.play('yacht')
+    else player()?.record('yacht', action)
+    return
+  }
+  if (action === 'end') return
+  site.devArcade?.record('yacht', action)
   if (action === 'start') {
     const k = 'asobiroom.library.dev.recent.v1'
     save(k, { ...read(k, {}), yacht: Date.now() })

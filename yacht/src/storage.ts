@@ -1,10 +1,12 @@
 import { type Game, validate, totals, winners } from './rules.ts'
-import { read, save, key, track, prefs, toast } from './common.ts'
+import { read, save, key, track, player } from './common.ts'
+import { submitSolo } from './rankings.ts'
 export type Mode = 'solo' | 'cpu' | 'local' | 'online'
 export type Setup = { mode: Mode; names: string[]; level: number }
 export type Session = Setup & {
   game: Game
   id: string
+  owner?: string
   hands: [number, number[]][]
   pending?: { seed: number; strength: number }
 }
@@ -56,20 +58,7 @@ export function record(s: Session, seat: number) {
   stat.yachts += p.yachts
   stat.ids = [s.id, ...stat.ids.slice(0, 127)]
   save(key + 'stats', stat)
-  track('clear')
-  if (s.mode === 'solo' && prefs.share) {
-    const id = read(key + 'id', crypto.randomUUID())
-    save(key + 'id', id)
-    fetch('./standings', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id, name: p.name, hands: s.hands }),
-      signal: AbortSignal.timeout(8000),
-    })
-      .then((r) => {
-        if (!r.ok) throw Error()
-      })
-      .catch(() => toast('DEVランキングへ送信できませんでした'))
-  }
+  track(s.owner && s.owner !== player()?.get().id ? 'end' : 'clear')
+  if (s.mode === 'solo') submitSolo(s, t.total)
   return improved
 }

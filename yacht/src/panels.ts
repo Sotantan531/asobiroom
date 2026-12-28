@@ -2,7 +2,8 @@ import { el, esc, room, prefs, update, button, profile } from './common.ts'
 import { roles, rule, summary } from './sheet.ts'
 import { getStats, type Setup } from './storage.ts'
 import { totals, type Game, winners } from './rules.ts'
-import type { Standing } from './protocol.ts'
+import { boardTitle } from './rankings.ts'
+import { renderRanks } from './rankView.ts'
 declare const __REV__: string
 const d = el<HTMLDialogElement>('dialog')
 type Fn = () => void
@@ -58,8 +59,8 @@ export function settings(quality: () => void) {
     '設定',
     `<label>画質<select id="quality">${['自動', '最高', '高', '標準', '軽量'].map((v, i) => `<option value="${['auto', 'ultra', 'high', 'standard', 'low'][i]}">${v}</option>`).join('')}</select></label>
  ${range('music', 'BGM')}${range('effects', '効果音')}${check('haptic', '振動（対応端末）', prefs.haptic)}
- ${check('reduced', '演出を短くする', prefs.reduced)}${check('share', 'DEVランキングに参加', prefs.share)}
- <p>参加すると、ひとりで遊んだ結果の名前・端末別ID・記入した出目が認証付きDEVに送信されます。</p><p>YACHT　DEV ${__REV__}</p>` +
+ ${check('reduced', '演出を短くする', prefs.reduced)}
+ ${__YACHT_PUBLIC__ ? '<p>公開設定がオンのときは、ソロの自己ベストをプロフィール名で自動登録します。ホームのマイページで変更できます。</p>' : check('share', 'DEVランキングに参加', prefs.share) + '<p>参加すると、ひとりで遊んだ結果の名前・端末別ID・記入した出目が認証付きDEVに送信されます。</p><p>YACHT　DEV ' + __REV__ + '</p>'}` +
       option('done', '閉じる', 'gold'),
     { done: close },
   )
@@ -69,11 +70,13 @@ export function settings(quality: () => void) {
     quality()
     update()
   }
-  for (const k of ['haptic', 'reduced', 'share'] as const)
+  for (const k of ['haptic', 'reduced', 'share'] as const) {
+    if (!el(k)) continue
     el(k).onchange = () => {
       prefs[k] = el<HTMLInputElement>(k).checked
       update()
     }
+  }
   for (const k of ['music', 'effects'])
     el(k).oninput = () => {
       room.setVolume('muted', false)
@@ -94,7 +97,11 @@ export function setup(cpu: boolean, run: (s: Setup) => void) {
             el<HTMLInputElement>('name' + i)?.value.trim() ||
             (cpu && i ? 'CPU ' + i : 'プレイヤー' + (i + 1)),
         )
-        run({ names, mode: cpu ? 'cpu' : 'local', level: el<HTMLSelectElement>('level')?.selectedIndex ?? 0 })
+        run({
+          names,
+          mode: cpu ? 'cpu' : 'local',
+          level: el<HTMLSelectElement>('level')?.selectedIndex ?? 0,
+        })
       },
     },
   )
@@ -108,6 +115,16 @@ export function setup(cpu: boolean, run: (s: Setup) => void) {
   el('count').onchange = show
   show()
 }
+export function ranks(back: Fn = close) {
+  panel(
+    boardTitle,
+    `<p class="rankNote">「ひとりで遊ぶ」の合計点を競います。<br>自己ベストの上位20人を表示します。</p>
+    <div id="rankView" data-full="true"></div>` + option('rankBack', '戻る', 'gold'),
+    { rankBack: back },
+    back,
+  )
+  renderRanks()
+}
 export function records() {
   const s = getStats()
   const row = (k: string, v: string | number) => `<div class="rule"><b>${k}<span>${v}</span></b></div>`
@@ -119,31 +136,10 @@ export function records() {
       row('対戦勝利数・勝率', s.wins + '勝　' + Math.round((100 * s.wins) / (s.matches || 1)) + '%') +
       row('ヨット成立', s.yachts + '回') +
       row('上段ボーナス獲得率', Math.round((100 * s.bonus) / (s.played || 1)) + '%') +
-      option('ranking', 'ソロ DEVランキング') +
+      option('ranking', boardTitle) +
       '<p>各役の最高得点</p>' +
       roles.map((r, i) => row(r, s.highest[i])).join(''),
-    {
-      ranking: async () => {
-        const b = button('ranking')
-        b.disabled = true
-        try {
-          const res = await fetch('./standings', { signal: AbortSignal.timeout(8000) })
-          if (!res.ok) throw Error()
-          const top: Standing[] = await res.json()
-          if (b.isConnected)
-            panel(
-              'DEVランキング',
-              top.map((v, i) => row(i + 1 + '　' + esc(v.name), v.score)).join('') ||
-                '<p>登録はまだありません。</p>',
-              {},
-              records,
-            )
-        } catch {
-          b.textContent = '通信に失敗しました。再試行'
-          b.disabled = false
-        }
-      },
-    },
+    { ranking: () => ranks(records) },
   )
 }
 export function results(g: Game, best: boolean, replay: Fn, home: Fn, seat: number) {
@@ -157,13 +153,17 @@ export function results(g: Game, best: boolean, replay: Fn, home: Fn, seat: numb
   panel(
     'リザルト',
     `<div class="win">${title}</div>${best ? '<p>◆ 自己ベスト更新！</p>' : ''}` +
-      list
-        .map(
-          (m) =>
-            `<div class="rule"><b>${1 + list.findIndex((l) => l.score === m.score)}位　${esc(m.name)}<span>${m.score}点</span></b></div>`,
-        )
-        .join('') +
-      (seat >= 0 ? option('again', list.length === 1 ? 'もう一度遊ぶ' : '同じメンバーで再戦', 'gold') : '') +
+      (list.length === 1
+        ? '<div id="rankView"></div>' + option('resultRanks', boardTitle)
+        : list
+            .map(
+              (m) =>
+                `<div class="rule"><b>${1 + list.findIndex((l) => l.score === m.score)}位　${esc(m.name)}<span>${m.score}点</span></b></div>`,
+            )
+            .join('')) +
+      (seat >= 0
+        ? option('again', list.length === 1 ? 'もう一度遊ぶ' : '同じメンバーで再戦', 'gold')
+        : '') +
       (seat >= 0
         ? '<p>上段 ' +
           totals(g.players[seat].card).upper +
@@ -173,15 +173,17 @@ export function results(g: Game, best: boolean, replay: Fn, home: Fn, seat: numb
           totals(g.players[seat].card).lower +
           '点<br>ヨット成立 ' +
           g.players[seat].yachts +
-          '回　首位との差 ' +
-          (list[0].score - totals(g.players[seat].card).total) +
-          '点</p>'
+          (list.length === 1
+            ? '回'
+            : '回　首位との差 ' + (list[0].score - totals(g.players[seat].card).total) + '点') +
+          '</p>'
         : '') +
       option('details', '得点表を確認') +
       option('shareResult', '結果をシェア') +
       option('toTitle', 'タイトルに戻る'),
     {
       again: replay,
+      resultRanks: () => ranks(again),
       details: () => panel('最終得点表', summary(g), {}, again),
       toTitle: home,
       async shareResult() {
@@ -200,4 +202,5 @@ export function results(g: Game, best: boolean, replay: Fn, home: Fn, seat: numb
     home,
     false, // Game over. Keep the audio clock running for the victory cue.
   )
+  if (list.length === 1) renderRanks()
 }
