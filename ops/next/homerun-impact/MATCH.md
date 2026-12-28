@@ -42,6 +42,13 @@ python -B ops/next/homerun-impact/extra.py "$REFRESH" "$FEATURES" "$OUT" legacy
 
 2人とも各自の端末でDEVの認証を済ませる。[野球の修正版](https://asobiroom-dev.aza106302.workers.dev/dev/refresh/next/homerun-impact/match-acae4a1a9a/index.html)で「野球の試合」→「オンライン対戦　1回勝負」→「新しい部屋を作る」。ホストが「招待リンクとQRコード」で招待する。相手はリンクからオンライン対戦を開き「番号で参加」。2人とも「準備完了」を押してからホストが「対戦開始」。部屋の招待でDEVの閲覧権限は付与されない。
 
+### 2026-12-28 B・S・Oのランプ表示
+
+投球のコース選択、打席・守備、オンラインの投球待ちと打撃待ちで同じカウントを表示する。Bは緑3灯、Sは黄2灯、Oは赤2灯。消灯した場所は中抜きにし、読み上げ用に日本語で各数値を付ける。打席・攻守交代と再接続時は既存の試合状態から表示を作る。試合の判定、通信、セーブ形式は変更しない。
+
+- 認証DEVの野球は `34aad55684807f7387ad187a533559d163a0792a`。素材 `asobiroom-next-preview-a` の適用版は `4687e366-9851-45d1-9e26-4f5c9e6f7e24`、直前は `001fcb82-7435-4708-9a46-bf8d98b9fa5e`。適用率100％、非公開設定維持、配信ソースと専用URLの3件のハッシュ一致を確認。ほかの543件、共通ポータルと対戦サーバーは変更なし。
+- Chromiumの8画面サイズで投球時の表示範囲、PCのWebGLと操作、スマホ相当のタッチ、ゴロアウト、四球からの併殺を検査。Miniflareと独立した2画面で2アウト・フルカウントからの三振、攻守交代で消灯するまで、両端末の点灯色と数、読み上げ用ラベルを検査。反映後、配信内容と一致するローカル環境で一覧からの起動と四球後の併殺を再確認した。認証後の実サイトでのプレイ、実機、Safariは未検証。
+
 ### 2026-12-28 ドラッグ投球と一塁の駆け抜け
 
 野球のリビジョンは `5fd27f910165e59b4a01d199b34dc568f2f317e0`。同じURLを再読み込みしてからプレイする。認証DEVの素材 `asobiroom-next-preview-a` を `25bb91c3-81c1-48a0-9d6d-cb16a8cb3971` から `001fcb82-7435-4708-9a46-bf8d98b9fa5e` に更新。反映後に適用率100％、非公開設定、配信ソースのSHA-256と変更した3件のハッシュ一致を確認した。変更は専用URLの game.js、index.html、night.css のみ。残り543件、共通ポータル、対戦サーバーは維持した。
@@ -88,8 +95,8 @@ python -B ops/next/homerun-impact/extra.py "$REFRESH" "$FEATURES" "$OUT" legacy
 以下は配信物の再現と検査専用。保管したP27素材一式と配信前の対戦モジュールを読み、空の出力先に生成する。ネットワークには送らない。
 
 ```sh
-node ops/next/homerun-impact/private-preview.mjs "$P27" "$BUILD" 5fd27f910165e59b4a01d199b34dc568f2f317e0 "$ARENA_BEFORE"
-python -B ops/next/homerun-impact/preview_test.py "$BUILD/fixture.json" "$FEATURES" "$OUT" links layouts graphics accuracy pitch_timeout runthrough contest dive legacy contact restore races
+node ops/next/homerun-impact/private-preview.mjs "$P27" "$BUILD" 34aad55684807f7387ad187a533559d163a0792a "$ARENA_BEFORE"
+python -B ops/next/homerun-impact/preview_test.py "$BUILD/fixture.json" "$FEATURES" "$OUT" links layouts graphics accuracy pitch_timeout runthrough contest dive lamps legacy contact restore races
 ```
 
 次の更新や切り戻しでは必ず現行の各サービスのバージョンと内容を再照合する。並行作業や後続の変更を古い一式で上書きしない。次の統合版には diamond.mjs の組み込みと対戦ルールの両方を含める。
