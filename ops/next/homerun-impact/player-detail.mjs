@@ -1,10 +1,10 @@
 // Refine the existing kit meshes and the two-link animation rigs in place.
 // The bat and ball share their contact frame with the physics integrator.
-export function playerDetail(edit){
+export function playerDetail(edit,span){
   const club=(a,b)=>edit('homerun/club.js',a,b);
   const kit=(a,b)=>edit('homerun/kits.js',a,b);
-  club('import {sampleKeys,barrel}',`import {receiver} from '../next/homerun-impact/receiver.js';
-import {sampleKeys,barrel}`);
+  club('import {train}',`import {receiver} from '../next/homerun-impact/receiver.js';
+import {train}`);
   club('  const pitcherGlove = mesh(',`  let catcher;
   function receiving(active,call,reach){
     if(!active){if(catcher)catcher.group.visible=false;return}
@@ -14,36 +14,40 @@ import {sampleKeys,barrel}`);
   }
   const pitcherGlove = mesh(`);
   club('    pitcherRig,','    pitcherRig,receiving,');
-  // A planted lead leg, trailing heel lift and a delayed shoulder turn.
+  // Allow for the taller pose in the menu close-up only.
+  club('      offense.position.y = 0;','      offense.position.y = -.078;');
   club('    r.shoe.rotation.y = yaw;', '    r.shoe.rotation.set(0,yaw,0);');
-  club('    const low = clamp(1 - spot.y',`    const plant=smooth(.42,.98,charge)*(1-step)+step;
-    const low = clamp(1 - spot.y`);
-  club('0.14 + 0.108 * load, -0.301 - 0.162 * step',
-    '0.14+.093*Math.sin(Math.PI*plant), -.305-.158*plant');
-  club('0.14 + strike * (0.084 * reach','0.14 + turn*.043 + strike * (0.084 * reach');
-  club('    const grip0 = V(-hand * (0.84 + 0.023 * load), 1.291 + 0.048 * load, 0.396 + 0.02 * load);',
-    `    const grip0=V(-hand*(.84+.046*load),1.261+.087*load,.381+.072*load);`);
-  club('    const end = V(-hand * 0.8, 1.344, -0.361);',
-    '    const end = V(-hand*(.811+.065*turn),1.422+.061*high-.101*low,-.329);');
-  club('      if (hand < 0) arm.hand.rotateY(Math.PI);',
-    `      if (hand < 0) arm.hand.rotateY(Math.PI);
-      arm.hand.rotateY((i?-.51:.38)*hand);`);
-  club('    pitcherGlove.rotation.set(-0.25, yaw, -0.3);',
-    `    const tuck=smooth(-.179,.025,t)*(1-smooth(.14,.49,t));
-    pitcherGlove.rotation.set(-.26+.42*tuck,yaw-.75*tuck,-.34+.84*tuck);
-    pitcherRig.limbs[0].hand.rotateX(.77*smooth(-.045,.049,t)*(1-smooth(.13,.38,t)));`);
-  club('      poseLeg(pitcherRig.legs[i], hip, ankle, hip.clone().add(V(0, -0.2, 0.65)), yaw);',
-    `      const plant=smooth(-.23,-.048,t);
-      const kick=smooth(-.12,.12,t)*(1-smooth(.18,.51,t));
-      poseLeg(pitcherRig.legs[i],hip,ankle,hip.clone().add(V(i?.27*(1-plant):-.13,-.2,.65)),
-        i?yaw*(1-plant):yaw-.61*kick);
-      pitcherRig.legs[i].shoe.rotateX(i?-.32*Math.sin(Math.PI*plant):.95*kick);`);
-  club('        [-0.2, -0.04, -0.24, 0.72, 0.02],',
-    `        [-.245,-.011,-.29,.89,.002],
-        [-.141,-.057,-.211,.47,-.029],
-        [-.052,-.09,-.095,.035,-.063],`);
-  club('    pitcher.userData.head.rotation.y = -yaw;',
-    '    pitcher.userData.head.rotation.set(-.045+.245*follow,-yaw,.046*yaw);');
+  club('twoLink(start, end, pole, 0.342, 0.328)','twoLink(start, end, pole, .359, .365)');
+  club('twoLink(hip, ankle, pole, 0.41, 0.4)','twoLink(hip, ankle, pole, .459, .447)');
+  kit("import {dressFace} from '../next/homerun-impact/flood.js';",
+      "import {sculpt,fieldKit} from '../next/homerun-impact/athlete.js';");
+  span('homerun/kits.js','    head.add(\n      shape(', '    head.mesh(g, cloth);',
+    '    sculpt(head,shape,round,skin,hair,crease);\n');
+  span('homerun/kits.js','    const body = new Batch(),','  return { player, rig, gloveGeo',
+    `    return fieldKit(T,scene,positions,runner,{Batch,shape,trunk,round,cloth,gloveGeo,skin,cream,navy,blue,grey,red});
+  }
+`);
+  kit('    face(head, helmet);',`    face(head, helmet);
+    head.scale.set(.806,.88,.865);
+    trunk.scale.set(.895,1,.896);`);
+  kit('          [-0.05, 0.083, 0.086],',`          [-.181,.086,.089],
+          [-.131,.081,.085],
+          [-.084,.085,.087],
+          [.036,.088,.091],
+          [.132,.099,.097],
+          [.188,.097,.096],`);
+  kit('          [-0.34, 0.094, 0.088],',`          [-.469,.085,.079],
+          [-.408,.091,.085],
+          [-.39,.087,.082],
+          [-.326,.095,.09],
+          [-.222,.099,.093],`);
+  kit('    const [upper, lower, quad, calf, cleat] = list;',`    const [upper, lower, quad, calf, cleat] = list;
+    upper.scale(.8,1,.82);lower.scale(.82,1,.81);
+    quad.scale(.908,1,.936);calf.scale(.883,1,.9);
+    cleat.scale(.88,.94,.91);`);
+  kit('      palm,','      palm:palm.scale(.849,.85,.849),');
+  kit('0.065, 0.064, 0.063','.053,.053,.052');
+  kit('0.09, 0.089, 0.089','.079,.076,.079');
   // Custom contoured base jersey, folds around the waist and sleeve seams.
   kit('  function shape(rings, segments = 20) {','  function shape(rings, segments = 20, tailored=false) {');
   kit('        p.push(cx + Math.cos(a) * rx, y, cz + Math.sin(a) * rz);',

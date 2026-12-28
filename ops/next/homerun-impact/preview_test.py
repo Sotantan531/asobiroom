@@ -27,21 +27,27 @@ def contest(browser,data):
         automate(p,aim=-.35,aims=[-.35,.27,.32,-.35,.32,-.35,.30,.30,-.35,-.35])
         screen(p,'bat')
         p.wait_for_function("()=>document.getElementById('left').textContent==='9'",timeout=45000)
-        screen(p,'quick')
+        p.wait_for_selector('#stage[data-phase="flight"]')
+        screen(p,'flight')
+        p.wait_for_selector('#stage[data-phase="returning"]',timeout=18000)
         initial=p.evaluate('phases')
-        assert 'flight' not in initial and 'replay' not in initial,initial
+        assert 'flight' in initial and 'replay' not in initial,initial
+        p.wait_for_selector('#stage[data-phase="flight"]',timeout=22000)
+        p.wait_for_function("()=>parseFloat(document.querySelector('#liveDistance')?.textContent)>55 || document.querySelector('#stage').dataset.phase!=='flight'",timeout=20000)
+        screen(p,'drive')
         p.wait_for_selector('#again',timeout=200000)
         history=p.locator('#shotResults li').all_inner_texts()
         print('contest',history)
         assert len(history)==10
         events=p.evaluate('phases')
         print('flight states',events.count('flight'),'replays',events.count('replay'))
-        assert events.count('flight')==events.count('replay') and events.count('replay')>0
+        assert events.count('flight')==10
+        assert 0<events.count('replay')==sum('ホームラン' in row for row in history)<10
         screen(p,'scorecard')
         p.tap('#again')
         p.wait_for_selector('#dmStyle')
         assert p.inner_text('#left')=='10'
-        print('contest, immediate field results, HR replay and restart OK')
+        print('contest, tracking all contacts, HR replay and restart OK')
 
 def graphics(browser,data):
     with client(browser,data,(1280,800),flat=False) as p:

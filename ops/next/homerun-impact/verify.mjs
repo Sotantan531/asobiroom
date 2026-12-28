@@ -300,3 +300,5 @@ console.log('PASSED legacy, lab, seeded courses, career, clutch, protected stora
 
 import {verifyGame} from './field-check.mjs';
 await verifyGame(field,bat);
+import {verifyMotion} from './motion-check.mjs';
+await verifyMotion();

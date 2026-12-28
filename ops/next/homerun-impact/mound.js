@@ -50,6 +50,10 @@ export function withWind(integrator,p,v,spin,legacy,dt){
 }
 // The rubber is 18.44 m away. The arm releases .65 m in front of it.
 export const releaseDistance=18.44-.65;
+// Preserve pitch duration and the last part of the break. During the
+// first few frames the ball is still being carried towards the plate.
+export const releasePhase=.060;
+export const releasePoint={x:-.416,y:1.896,z:-releaseDistance*(1-releasePhase*(1+.041*(1-releasePhase)))};
 export const pitchDuration=speed=>releaseDistance*1.041/(speed/3.6);
 export function pitchAt(spec,clock,index){
   const {kind,speed,x,y,flutter}=spec;
@@ -78,6 +82,11 @@ export function path(p,q){
 // During the short assisted swing, approach impact along the pitch curve.
 // A late swing cannot pull a passed ball back from behind the plate.
 export function pitchedFrame(p,seconds,delta){
+  if(seconds>=0&&seconds<p.duration*.62){
+    const q=Math.max(releasePhase,seconds/p.duration);
+    const a=path(p,q),begin=path(p,releasePhase),w=((.62-q)/(.62-releasePhase))**2;
+    return {...a,x:a.x+(releasePoint.x-begin.x)*w,y:a.y+(releasePoint.y-begin.y)*w};
+  }
   if(delta==null||delta>.07||seconds<=p.duration+delta-.07)return path(p,seconds/p.duration);
   const s=clamp(1+(seconds-p.duration-delta)/.07,0,1);
   const adjust=delta*s;

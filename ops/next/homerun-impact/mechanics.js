@@ -19,10 +19,10 @@ export function barrel(V,hand,t,load,tilt,grip0,gripHit,end,speed,face=0){
   const [x,y,z,angle,elev]=sampleKeys([
     [0,grip0.x,grip0.y,grip0.z,1.95,1.1-.16*load],
     [.032,.46*grip0.x+.54*gripHit.x,gripHit.y*.54+grip0.y*.46,.286,1.35,.49+tilt*.55],
-    [.07,gripHit.x,gripHit.y,0,0,tilt],
-    [.113,.75*gripHit.x+.25*end.x,gripHit.y+.094,-.307,-1.5,tilt*.68+.245],
-    [.20,end.x-.07*hand,1.33,-.454,-2.55,.41],
-    [.34,end.x,1.39,-.29,-3.24,.62],
+    [.07,gripHit.x,gripHit.y,gripHit.z,0,tilt],
+    [.113,.862*gripHit.x+.138*end.x+.071*hand,gripHit.y+.094,-.447,-1.5,tilt*.68+.245],
+    [.20,end.x+.062*hand,end.y-.144,end.z-.098,-2.55,.41],
+    [.34,end.x,end.y,end.z+.163,-3.8,.58],
   ],t);
   const dt=t-.07;
   const rad=angle+face*Math.max(0,1-(dt/.069)**2)**2-dt*Math.max(0,1-(dt/.037)**2)**2*((speed-7.4)/.65-35.2);

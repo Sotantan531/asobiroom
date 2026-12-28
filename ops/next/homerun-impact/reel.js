@@ -1,5 +1,5 @@
 import {fenceDistance} from '../../homerun-fielding.js?v=stands20261211';
-import {pitchedFrame} from './mound.js';
+import {pitchedFrame,releasePhase} from './mound.js';
 import {clamp,DELAY} from '../../homerun/atbat.js?v=20261220';
 import {BALL_TYPES} from '../../homerun-records.js?v=20261118sports';
 import {$,press} from './dugout.js';
@@ -175,13 +175,12 @@ export class Review{
     $('nightClock').textContent=(p.age<0?'−':'+')+Math.abs(p.age).toFixed(2)+' s';
     const {camera,club}=this.port;
     const moment=c.pitch.start+p.t;
-    const windup=p.t<0;
+    const windup=p.t<c.pitch.duration*releasePhase;
     club.updatePitcher(c.pitch,moment,windup?'windup':'pitch',null);
     club.ball.visible=p.age<=0||!c.miss||p.age<.085;
     if(!windup)club.ball.position.set(p.x,p.y,p.z);
     club.ball.rotation.set(p.t*25,p.t*(c.pitch.bx||0)*14,0);
-    const charge=clamp(1-p.t/c.pitch.duration,.1,1);
-    club.updateBatter(c.s,c.swing?clamp(p.age+DELAY,0,.34):0,c.s.hand,charge);
+    club.updateBatter(c.s,c.swing?clamp(p.age+DELAY,0,.34):0,c.s.hand,false,c.pitch.duration-p.t);
     club.update(!c.count||p.age<.45||['broadcast','wall'].includes($('nightLens').value),false);
     if(c.field){
       if(p.age>=0)club.liveDefense(c.field,p.age);
