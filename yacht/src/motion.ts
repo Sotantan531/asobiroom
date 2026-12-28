@@ -71,3 +71,94 @@ export function movingDie(source: T.BufferGeometry) {
   mesh.setIndex(triangles)
   return mesh
 }
+
+// A pip is recessed entirely inside the plane of its face. From the
+// opposite side it is hidden even if a point on its inner wall faces us.
+// Group the visible patches for each local camera octant. Vertices on a
+// bevel are included from both adjacent directions. GPU attributes stay
+// shared, including the normals and every triangle that can be seen.
+export function dieViews(source: T.BufferGeometry) {
+  const p = source.getAttribute('position')
+  const visible = new Uint8Array(p.count)
+  const sides = [0xaa, 0xcc, 0xf0]
+  for (let i = 0; i < p.count; i++) {
+    visible[i] = 255
+    for (let j = 0; j < 3; j++) {
+      const u = p.getComponent(i, j)
+      if (
+        Math.abs(u) > 0.00937 &&
+        Math.abs(p.getComponent(i, (j + 1) % 3)) <= 0.007201 &&
+        Math.abs(p.getComponent(i, (j + 2) % 3)) <= 0.007201
+      )
+        visible[i] = u > 0 ? sides[j] : ~sides[j]
+    }
+  }
+  const indices = source.getIndex()!.array
+  const views = Array.from({ length: 8 }, () => [] as number[])
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = indices[i],
+      b = indices[i + 1],
+      c = indices[i + 2]
+    const mask = visible[a] | visible[b] | visible[c]
+    for (let j = 0; j < 8; j++) if (mask & (1 << j)) views[j].push(a, b, c)
+  }
+  source.computeBoundingSphere()
+  return views.map((triangles) => {
+    const mesh = new T.BufferGeometry()
+    for (const [name, attribute] of Object.entries(source.attributes)) mesh.setAttribute(name, attribute)
+    mesh.setIndex(triangles)
+    mesh.boundingSphere = source.boundingSphere
+    return mesh
+  })
+}
+
+// All five contact patches and their five projected shadows share one
+// texture. Pack the transformed corners and opacities into one draw call.
+export class CastBatch extends T.Mesh<T.BufferGeometry, T.MeshBasicMaterial> {
+  private corner = new T.Vector3()
+  constructor(map: T.Texture) {
+    const g = new T.BufferGeometry()
+    const indices: number[] = []
+    const uv: number[] = []
+    for (let n = 0; n < 40; n += 4) {
+      indices.push(n, n + 2, n + 1, n + 2, n + 3, n + 1)
+      uv.push(0, 1, 1, 1, 0, 0, 1, 0)
+    }
+    g.setIndex(indices)
+    g.setAttribute('position', new T.BufferAttribute(new Float32Array(120), 3).setUsage(T.DynamicDrawUsage))
+    g.setAttribute('color', new T.BufferAttribute(new Float32Array(160), 4).setUsage(T.DynamicDrawUsage))
+    g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+    super(
+      g,
+      new T.MeshBasicMaterial({
+        map,
+        vertexColors: true,
+        transparent: true,
+        depthWrite: false,
+        toneMapped: false,
+      }),
+    )
+    this.visible = false
+    this.frustumCulled = false
+  }
+
+  pack(patches: T.Mesh<T.PlaneGeometry, T.MeshBasicMaterial>[]) {
+    const position = this.geometry.getAttribute('position')
+    const color = this.geometry.getAttribute('color')
+    let n = 0
+    for (const shade of patches) {
+      if (!shade.visible) continue
+      shade.updateMatrix()
+      const corners = shade.geometry.getAttribute('position')
+      for (let j = 0; j < 4; j++) {
+        const p = this.corner.fromBufferAttribute(corners, j).applyMatrix4(shade.matrix)
+        position.setXYZ(n, p.x, p.y, p.z)
+        color.setXYZW(n++, 0, 0, 0, shade.material.opacity)
+      }
+      shade.visible = false
+    }
+    position.needsUpdate = color.needsUpdate = true
+    this.geometry.setDrawRange(0, (n / 4) * 6)
+    this.visible = n > 0
+  }
+}

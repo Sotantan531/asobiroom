@@ -1,4 +1,6 @@
-import { contacts, effectTime, throwTime } from './playback.ts'
+import { frameStep, revealTime, throwTime } from './playback.ts'
+import { contacts } from './contacts.ts'
+import { ThrowMixer } from './mixer.ts'
 import { Studio } from './studio.ts'
 import {
   clock,
@@ -23,11 +25,20 @@ import { Connection, invite, lobby } from './network.ts'
 import * as sound from './audio.ts'
 import { controls } from './input.ts'
 import { physics, cpu } from './tasks.ts'
-import { Effects, focus, sleep } from './effects.ts'
+import { Effects, focus } from './effects.ts'
 import { draw, drawBonus, initSheet, roles, summary } from './sheet.ts'
 import { close, guide, panel, option, settings, setup, results, records } from './panels.ts'
 
 const effects = new Effects()
+let stopThinking: (() => void) | undefined
+let cancelReplay: (() => void) | undefined
+function interrupt() {
+  stopThinking?.()
+  cancelReplay?.()
+  effects.clear()
+  sound.endThrow()
+  sound.endAward()
+}
 let studio: Studio,
   game: Game,
   session: Session | null = null
@@ -144,7 +155,7 @@ function applyHold(next: Game, i: number) {
   const owner = session,
     on = game.held[i]
   studio.keep(i, on, () => {
-    if (session === owner && speed() < 5 && !session?.pending) sound.keep(on)
+    if (session === owner && speed() < 5 && !session?.pending && !effects.advance) sound.keep(on)
   })
   saveState()
   refresh()
@@ -160,6 +171,7 @@ async function throwDice(power: number, seed = randomSeed(), authority?: Game) {
   if (!s) return
   busy = true
   chosen = -1
+  sound.endAward()
   studio.highlight([])
   s.pending = { seed, strength: power }
   saveState()
@@ -175,14 +187,20 @@ async function throwDice(power: number, seed = randomSeed(), authority?: Game) {
     studio.throwStart(shot)
     const reduced = prefs.reduced
     const hits = contacts(shot.impacts, reduced)
+    const mixer = new ThrowMixer(hits)
+    const lastHit = hits.at(-1)?.time ?? 0
+    const reveal = revealTime(shot.duration, reduced ? lastHit : throwTime(lastHit))
     let recovered = false,
       played = 0,
       last = 0,
       start = 0,
       frames = 0,
-      measured = speed() === 1 && !document.hidden,
-      impact = 0
+      measured = speed() === 1 && !document.hidden
     await new Promise<void>((resolve) => {
+      cancelReplay = () => {
+        cancelReplay = advanceThrow = undefined
+        resolve()
+      }
       // Advance on the very frame that will draw the pose. A second rAF
       // would let the soundtrack run one frame ahead of the visible throw.
       advanceThrow = (now: number) => {
@@ -195,28 +213,19 @@ async function throwDice(power: number, seed = randomSeed(), authority?: Game) {
           if (speed() <= 4) sound.leather()
         }
         if (speed() !== 1 || document.hidden || now - last > 1000) measured = false
-        played += (Math.max(0, now - last) * speed()) / 1000
+        const rate = speed()
+        const step = frameStep((now - last) / 1000, played)
+        played += step * rate
         last = now
-        const elapsed = speed() > 4 ? shot.duration : reduced ? played : throwTime(played)
-        studio.throwAt(elapsed)
+        const elapsed = rate > 4 ? shot.duration : reduced ? played : throwTime(played)
+        studio.throwAt(elapsed >= reveal ? shot.duration : elapsed)
         if (shot.retries && !recovered && elapsed >= shot.corrections[0].time && speed() <= 4) {
           toast('不安定なダイスを再投球（回数はそのまま）', 1150)
           recovered = true
         }
-        const lead = sound.advance()
-        const rate = speed()
-        // Web Audio continues during a slow GPU frame. Fill enough of the
-        // upcoming beat to preserve distinct contacts, rather than batching
-        // the previous frame's entire collision list at the current instant.
-        const horizon = rate === 1 ? 0.14 : 0.045
-        while (impact < hits.length && hits[impact].time <= played + (lead + horizon) * rate) {
-          const hit = hits[impact++]
-          const until = (hit.time - played) / rate
-          if (rate <= 4 && until >= -0.055 && elapsed < shot.duration)
-            sound.impact(hit, Math.max(0, until - lead))
-        }
-        if (elapsed >= shot.duration) {
-          advanceThrow = undefined
+        mixer.update(played, step, rate)
+        if (elapsed >= reveal) {
+          cancelReplay = advanceThrow = undefined
           if (measured && frames > 2 && now > start) {
             const fps = ((frames - 1) * 1000) / (now - start)
             lastPerformance = '直前の等速投球　' + fps.toFixed(1) + ' FPS'
@@ -270,29 +279,38 @@ async function bank(i: number, authority?: Game) {
   if (!net && first) finishGuide()
   refresh()
   drawBonus(after)
-  const duration = effectTime(i, earned, bonus, false, prefs.reduced)
-  const current = el('points'),
-    sum = el('sum' + turn),
-    start = clock.performance.now()
-  const counter = (t: number) => {
-    if (session !== s || old !== game) return
-    const x = Math.max(0, Math.min(1, ((t - start) * rate) / (duration * 0.75)))
-    const value = String(Math.round(before.total + (after.total - before.total) * x))
+  const label = el('confirm')
+  label.textContent = roles[i] + '　' + earned + '点を記入' + (bonus ? '　＋35' : '')
+  label.className = ''
+  const ink = el('cat' + i).querySelector<HTMLElement>('.values .now')
+  if (ink) {
+    ink.className = 'used now'
+    if (!prefs.reduced && rate <= 2)
+      ink.animate(
+        [
+          { transform: 'scale(1.18)', opacity: 0.65 },
+          { transform: 'none', opacity: 1 },
+        ],
+        { duration: 170 / rate },
+      )
+  }
+  const counter = (progress: number) => {
+    const x = Math.min(1, progress / (bonus ? 0.82 : 0.68))
+    const value = String(Math.round(before.total + (after.total - before.total) * (1 - (1 - x) ** 2)))
+    const sum = el('sum' + turn)
     if (sum.textContent !== value) {
-      current.textContent = value + '点'
+      el('points').textContent = value + '点'
       sum.textContent = value
     }
-    if (x < 1) clock.requestAnimationFrame(counter)
   }
-  clock.requestAnimationFrame(counter)
   if (bonus && rate <= 4 && !prefs.reduced) {
     el('bonus').animate([{ background: '#ffd567' }, { background: '#fff3be' }], {
-      duration: duration / (2 * rate),
+      duration: 360 / rate,
       iterations: 2,
     })
   }
   if (next.over) lastBest = record(s, seat)
-  await effects.play(studio, old.dice, i, earned, bonus, rate)
+  await effects.play(studio, old.dice, i, earned, bonus, rate, false, counter, next.over)
   if (session !== s) return
   game = next
   busy = false
@@ -313,29 +331,47 @@ function confirm() {
   if (net) send('commit', { index: chosen })
   else void bank(chosen)
 }
+// React to a CPU skip immediately, including during its thinking pause.
+function thought(ms: number) {
+  if (speed() > 4) return Promise.resolve()
+  return new Promise<void>((done) => {
+    const timer = clock.setTimeout(finish, ms / speed())
+    function finish() {
+      clock.clearTimeout(timer)
+      stopThinking = undefined
+      done()
+    }
+    stopThinking = finish
+  })
+}
 async function think() {
   const s = session
   if (!s || busy || !isCPU() || game.over) return
   busy = true
   refresh()
-  await sleep(460 / speed())
+  await thought(game.rolls ? 270 : 300)
   if (session !== s) return
   if (game.rolls) {
     const { category, held } = await cpu.run({ game, level: s.level })
+    if (clock.paused)
+      await new Promise<void>((resolve) =>
+        document.addEventListener('asobi:resume', () => resolve(), { once: true }),
+      )
     if (session !== s) return
     if (category !== null) return bank(category)
+    const moved = held.some((v, i) => v !== game.held[i])
     held.forEach((v, i) => {
       if (game.held[i] !== v) applyHold(toggle(game, i), i)
     })
-    await sleep(440 / speed())
+    if (moved) await thought(355)
     if (session !== s) return
   }
   return throwDice(0.5)
 }
-function finish() {
+function finish(playSound = true) {
   if (!session) return
   const { mode, names, level } = session
-  sound.success(12)
+  if (playSound) sound.success(12)
   results(
     game,
     lastBest,
@@ -356,8 +392,7 @@ function home() {
   net = undefined
   lastSeq = -1
   session = null
-  effects.clear()
-  sound.endAward()
+  interrupt()
   close()
   studio.title()
   el('app').className = 'title'
@@ -366,7 +401,7 @@ function home() {
   if (location.search) history.replaceState(null, '', location.pathname)
 }
 function seatPlayers(s: Session) {
-  sound.endAward()
+  interrupt()
   close()
   session = s
   game = s.game
@@ -414,7 +449,7 @@ async function receive(next: Snapshot) {
   if (!g) {
     session = null
     lastSeq = next.seq
-    effects.clear()
+    interrupt()
     studio.title()
     el('app').className = 'title'
     conn.waiting(home)
@@ -458,7 +493,12 @@ function online(problem = '') {
       (next) => {
         queue = queue
           .then(async () => {
-            if (net === c) await receive(next)
+            if (net !== c) return
+            // An older turn may have finished while this tab was throttled.
+            // Let receive reconcile the newest authoritative snapshot instead
+            // of replaying a queue of obsolete throws and score sounds.
+            if (next.game && !next.game.over && c.state && c.state.seq > next.seq) return
+            await receive(next)
           })
           .catch(() => {
             if (net === c) {
@@ -479,7 +519,7 @@ function online(problem = '') {
 }
 function menu() {
   if (!session) return
-  if (game.over) return finish()
+  if (game.over) return finish(false)
   panel(
     'ゲームメニュー',
     (lastPerformance ? '<p id="fps">' + lastPerformance + '</p>' : '') +
@@ -534,9 +574,10 @@ async function boot() {
     queued = true
     clock.requestAnimationFrame((t) => {
       advanceThrow?.(t)
+      effects.advance?.()
       studio.render(t)
       queued = false
-      if (studio.moving || advanceThrow) wake()
+      if (studio.moving || advanceThrow || effects.advance) wake()
     })
   }
   studio.invalidate = wake
@@ -573,7 +614,12 @@ async function boot() {
   el('speed').onclick = () => {
     prefs.speed = speeds[(speeds.indexOf(prefs.speed) + 1) % 4]
     update()
-    refresh()
+    if (speed() > 4) {
+      stopThinking?.()
+      sound.endThrow()
+      effects.clear()
+    }
+    el('speed').textContent = speedLabels[speeds.indexOf(prefs.speed)] + ' »'
   }
   el('resume').onclick = () => {
     const s = restore()

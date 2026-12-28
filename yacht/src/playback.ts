@@ -25,28 +25,19 @@ export function presentationTime(contact: number) {
   return (low + high) / 2
 }
 
-import type { Impact } from './physics.ts'
-export function contacts(all: Impact[], reduced: boolean) {
-  const result: Impact[] = []
-  const latest = new Map<Impact['kind'], Impact>()
-  // Ignore the initial conditions inside the cup, while the visible dice
-  // are still being gathered. Collapse substep noise before reaching Web Audio.
-  for (const hit of all) {
-    if (hit.time < 0.18 || hit.speed < 0.23) continue
-    const previous = latest.get(hit.kind)
-    if (previous && hit.time - previous.time < (hit.kind === 'cup' ? 0.046 : 0.026)) {
-      if (hit.speed > previous.speed) {
-        previous.speed = hit.speed
-        previous.x = hit.x
-      }
-      continue
-    }
-    const item = { ...hit }
-    latest.set(hit.kind, item)
-    result.push(item)
-  }
-  if (!reduced) for (const hit of result) hit.time = presentationTime(hit.time)
-  return result
+// Preserve the release and first bounce even if a shader compilation or
+// GC stall would skip over them. The simulation and scoring never use this.
+export const frameStep = (seconds: number, played = 0.6) => {
+  // Keep the full cadence through the cup shake. Only limit long stalls
+  // tightly near the release, where a single jump could hide the landing.
+  const limit = played < 0.43 || played > 0.95 ? 0.21 : 0.12
+  return Math.max(0, Math.min(limit, seconds))
+}
+
+// A short readout after the last visible wobble still lets the solver
+// verify the full rest interval. No extra impact plays on confirmation.
+export function revealTime(duration: number, lastImpact: number) {
+  return Math.min(duration, Math.max(duration - 0.065, lastImpact + 0.04))
 }
 
 export const effectTime = (
@@ -55,5 +46,11 @@ export const effectTime = (
   bonus: boolean,
   yacht: boolean,
   reduced: boolean,
-) =>
-  reduced ? 155 : yacht ? 1900 : bonus ? 940 : !pts ? 145 : category === 11 ? 370 : category >= 7 ? 690 : 310
+) => {
+  if (!pts) return 90
+  if (reduced) return 140
+  if (yacht) return 1650
+  if (bonus) return 810
+  // The five-of-a-kind reveal has already happened before confirmation.
+  return [510, 545, 565, 675, 260][category - 7] ?? 245
+}

@@ -6,7 +6,14 @@ export type Vector = { x: number; y: number; z: number }
 export type Rotation = Vector & { w: number }
 export type Pose = { position: Vector; rotation: Rotation }
 export type Frame = { time: number; dice: Pose[]; cup: Pose }
-export type Impact = { time: number; kind: 'die' | 'felt' | 'wood' | 'cup'; speed: number; x: number }
+export type Impact = {
+  time: number
+  kind: 'die' | 'felt' | 'wood' | 'cup'
+  speed: number
+  x: number
+  muffled?: boolean
+  soft?: boolean
+}
 export type Fault = 'escape' | 'tilt' | 'stack' | 'wall' | 'timeout'
 export type Recovery = { time: number; index: number; reason: Fault }
 export type Throw = {
@@ -16,6 +23,8 @@ export type Throw = {
   retries: number
   corrections: Recovery[]
   duration: number
+  /** Captured throws only. Earliest safe visual retreat in simulation seconds. */
+  release?: number
 }
 
 let ready: Promise<void> | undefined
@@ -234,6 +243,52 @@ function pose(body: R.RigidBody): Pose {
   return { position: metric(body.translation()), rotation: body.rotation() }
 }
 
+// Project onto rotated local +Y to measure distance from the base.
+function cupAxis(q: Rotation, x: number, y: number, z: number) {
+  return (
+    2 * (q.x * q.y - q.w * q.z) * x +
+    (1 - 2 * (q.x * q.x + q.z * q.z)) * y +
+    2 * (q.y * q.z + q.w * q.x) * z
+  )
+}
+
+// Presentation marker only. Never move the simulated vessel or influence
+// any die. A trailing corner can still hit the rim after its centre exits.
+function releaseTime(frames: Frame[], impacts: Impact[]) {
+  let lastCup = 0
+  for (let i = impacts.length - 1; i >= 0; i--) {
+    if (impacts[i].kind === 'cup') {
+      lastCup = impacts[i].time
+      break
+    }
+  }
+  for (let i = Math.ceil(0.49 * hz); i < frames.length; i++) {
+    const { dice, cup, time } = frames[i]
+    const p = cup.position
+    if (
+      dice.every(
+        ({ position: d }) => cupAxis(cup.rotation, d.x - p.x, d.y - p.y, d.z - p.z) >= SPEC.cupHeight,
+      )
+    )
+      return Math.max(time, lastCup)
+  }
+  return frames[frames.length - 1].time
+}
+
+// Audio only. Test the midpoint of two contacting dice against the moving
+// cup's inner volume, including its taper. All coordinates here are Rapier's.
+function insideCup(a: Vector, b: Vector, vessel: R.RigidBody) {
+  const p = vessel.translation(),
+    q = vessel.rotation()
+  const x = (a.x + b.x) / 2 - p.x,
+    y = (a.y + b.y) / 2 - p.y,
+    z = (a.z + b.z) / 2 - p.z
+  const h = cupAxis(q, x, y, z)
+  if (h < SPEC.cupBase * scale || h > SPEC.cupHeight * scale) return false
+  const radius = SPEC.cupRadius * scale + (h * SPEC.cupFlare) / SPEC.cupHeight
+  return x * x + y * y + z * z - h * h <= radius * radius
+}
+
 // The dwell interval guards against a valid-looking apex, edge and spinning
 // dice. Being flat alone is insufficient: a die may rest on a rail or another die.
 export function rest(pose: Pose, quiet: number, elapsed: number): number | Fault | null {
@@ -326,11 +381,16 @@ export function simulate(seed: number, count: number, strength = 0.5, capture = 
           if (!die) return
           const other = da ? b : a
           const kind = da && db ? 'die' : other === felt ? 'felt' : cupParts.has(other) ? 'cup' : 'wood'
-          const x = (da && db ? (da.translation().x + db.translation().x) / 2 : die.translation().x) / scale
+          const p = die.translation(),
+            q = da && db ? db.translation() : undefined
+          const x = (q ? (p.x + q.x) / 2 : p.x) / scale
           // Integrate force over the substep, then divide by nominal die
           // mass to give the mixer an impulse-equivalent speed in m/s.
           const speed = e.totalForceMagnitude() / (mass * hz * parts * scale)
-          impacts.push({ time, kind, x, speed })
+          // Use the actual substep endpoint, not the next 120 Hz pose.
+          const hit: Impact = { time: ((tick - 1) * parts + j) / (hz * parts), kind, x, speed }
+          if (q && insideCup(p, q, vessel)) hit.muffled = true
+          impacts.push(hit)
         })
       }
       if (capture) frames.push({ time, cup: pose(vessel), dice: bodies.map(pose) })
@@ -361,8 +421,18 @@ export function simulate(seed: number, count: number, strength = 0.5, capture = 
           relaunch(bodies[i], r, result)
         }
       }
-      if (faces.every(Boolean))
-        return { faces, frames, impacts, retries: corrections.length, corrections, duration: time }
+      if (faces.every(Boolean)) {
+        const result: Throw = {
+          faces,
+          frames,
+          impacts,
+          retries: corrections.length,
+          corrections,
+          duration: time,
+        }
+        if (capture) result.release = releaseTime(frames, impacts)
+        return result
+      }
       for (const [i, b] of bodies.entries()) if (faces[i]) b.setBodyType(R.RigidBodyType.Fixed, false)
       recovery = tick
     }
