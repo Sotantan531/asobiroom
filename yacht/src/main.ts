@@ -56,7 +56,12 @@ let lastPerformance = ''
 const speedLabels = ['通常', '2倍速', '4倍速', 'スキップ']
 const speeds = [1, 2, 4, 1000]
 const isCPU = () => session?.mode === 'cpu' && game.turn !== 0
-const speed = () => (isCPU() ? prefs.speed : 1)
+// A slow peer may already have the next authoritative update. Skip the
+// outdated audiovisual playback, but still verify every throw in order.
+const speed = () => {
+  if (net?.state && net.state.seq > lastSeq) return 1000
+  return isCPU() ? prefs.speed : 1
+}
 const human = () => session && !game.over && !isCPU() && (!net || seat === game.turn)
 const allowed = () => !!human() && !busy && !locked && !clock.paused && !el('dialog').hasAttribute('open')
 const canRoll = () => allowed() && game.rolls < 3 && game.held.includes(false)
@@ -494,10 +499,6 @@ function online(problem = '') {
         queue = queue
           .then(async () => {
             if (net !== c) return
-            // An older turn may have finished while this tab was throttled.
-            // Let receive reconcile the newest authoritative snapshot instead
-            // of replaying a queue of obsolete throws and score sounds.
-            if (next.game && !next.game.over && c.state && c.state.seq > next.seq) return
             await receive(next)
           })
           .catch(() => {
