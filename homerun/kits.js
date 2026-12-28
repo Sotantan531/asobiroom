@@ -1,7 +1,9 @@
-import { meshTools } from '../asobi-mesh.js?v=20261220';
+import { meshTools } from '../asobi-mesh.js?v=stadium1228a';
 
 // Cut each garment along horizontal profiles [height, width, depth, x, z].
 // The same profiles also anchor piping, button plackets, soles and decals.
+import {fieldKit} from './diamond/athlete.js?v=stadium1228a';
+import {dressFace} from './diamond/flood.js?v=stadium1228a';
 export function uniformKit(T) {
   const Batch = meshTools(T);
   const cloth = new T.MeshStandardMaterial({ roughness: 0.87, vertexColors: true });
@@ -18,7 +20,7 @@ export function uniformKit(T) {
     grey = 0xd5dce8;
   const round = new T.SphereGeometry(1, 10, 7);
   const elbow = new T.SphereGeometry(1, 12, 8);
-  function shape(rings, segments = 20) {
+  function shape(rings, segments = 20, tailored=false) {
     const p = [],
       u = [],
       ix = [];
@@ -26,7 +28,9 @@ export function uniformKit(T) {
       const [y, rx, rz, cx = 0, cz = 0] = rings[j];
       for (let i = 0; i < segments; i++) {
         const a = (i / segments) * Math.PI * 2;
-        p.push(cx + Math.cos(a) * rx, y, cz + Math.sin(a) * rz);
+        const fold=tailored&&y>.06&&y<.48?
+          (.0054*Math.sin(7*a+11*y)+.0037*Math.sin(12*a-24*y))*Math.sin((y-.06)*Math.PI/.42):0;
+        p.push(cx+Math.cos(a)*(rx+fold),y,cz+Math.sin(a)*(rz+fold));
         u.push(i / segments, j / (rings.length - 1));
         if (j < rings.length - 1) {
           const k = j * segments + i,
@@ -49,8 +53,9 @@ export function uniformKit(T) {
     head.add(
       shape(
         [
-          [-0.065, 0.078, 0.075],
-          [0.062, 0.079, 0.078],
+          [-.049,.076,.073],
+          [-0.004, 0.08, 0.081],
+          [0.062, 0.071, 0.073],
           [0.095, 0.071, 0.069],
           [0.11, 0.063, 0.065],
         ],
@@ -127,8 +132,15 @@ export function uniformKit(T) {
       5,
       6,
     );
+    dressFace(head,round);
     head.mesh(g, cloth);
     const crown = hitter ? blue : navy;
+    for(const s of [-1,1]){
+      shell.tube(hitter?0x2c60a1:0x223863,[[s*.081,.195,-.122],[s*.081,.253,-.113],[s*.042,.303,-.088],[0,.328,-.019]],.0028,5,11);
+      for(const a of [.42,1.01]){
+        shell.add(round,0x091931,[s*.126*Math.cos(a),.242,-.014-.137*Math.sin(a)],[0,0,0],[.008,.006,.008]);
+      }
+    }
     shell.add(
       shape(
         [
@@ -155,11 +167,9 @@ export function uniformKit(T) {
     shell.tube(
       gold,
       [
-        [-0.114, 0.206, 0.159],
-        [-0.087, 0.207, 0.209],
-        [0, 0.206, 0.229],
-        [0.087, 0.207, 0.209],
-        [0.114, 0.206, 0.159],
+        [-.117,.211,.159],[-.108,.210,.183],[-.090,.209,.211],
+        [-.045,.208,.227],[0,.208,.232],[.045,.208,.227],
+        [.090,.209,.211],[.108,.210,.183],[.117,.211,.159],
       ],
       0.0035,
       5,
@@ -221,14 +231,29 @@ export function uniformKit(T) {
     const b = new Batch(),
       top = hitter ? blue : cream,
       mid = hitter ? cream : navy;
-    b.add(shape(trunk, 24), top);
+    b.add(shape(trunk, 40, true), top);
+    for(const s of [-1,1]){
+      b.tube(hitter?0x0e3776:0xd7d0be,[[s*.182,.134,.064],[s*.156,.158,.093],[s*.1,.173,.123]],.004,5,7);
+      b.tube(mid,[[s*.085,.643,-.087],[s*.149,.601,-.091],[s*.219,.548,-.075]],.005,5,6);
+      b.tube(hitter?gold:red,[[s*.087,.633,-.091],[s*.154,.591,-.092],[s*.22,.538,-.076]],.003,5,6);
+    }
+    // Double piping and the folded inner collar.
+    for(const side of [-1,1]) {
+      b.tube(hitter?0x39669b:0xd4d1c4,
+        [[side*.208,.227,.016],[side*.218,.343,.024],[side*.24,.442,.032],[side*.22,.545,.073]],
+        .004,5,8);
+      b.tube(hitter?0xe7a745:0xb34433,
+        [[side*.092,.649,-.035],[side*.101,.645,.046],[side*.084,.631,.084],[side*.045,.594,.119]],
+        .0047,5,8);
+    }
     b.add(
       shape([
-        [0.598, 0.11, 0.106],
-        [0.641, 0.118, 0.113],
-        [0.663, 0.093, 0.095],
-        [0.667, 0.074, 0.075],
-      ]),
+        [0.624,0.162,0.113],
+        [0.634,0.149,0.115],
+        [0.645,0.128,0.111],
+        [0.665,0.095,0.093],
+        [0.669,0.083,0.082],
+      ],24),
       navy,
     );
     for (const s of [-1, 1]) {
@@ -297,15 +322,19 @@ export function uniformKit(T) {
     );
     b.mesh(g, cloth);
     const digits = document.createElement('canvas');
-    digits.width = digits.height = 128;
+    digits.width = digits.height = 256;
     const c = digits.getContext('2d');
-    c.font = '900 90px sans-serif';
+    c.scale(2,2);
+    c.font = '900 18px sans-serif';
+    c.textAlign='center';c.fillStyle=hitter?'#fff9e8':'#162b48';
+    c.fillText(hitter?'ASOBI':'PARK',64,20);
+    c.font = '900 85px sans-serif';
     c.textAlign = 'center';
     c.strokeStyle = hitter ? '#0c1f42' : '#ddd';
     c.fillStyle = hitter ? '#fff3dc' : '#132c51';
     c.lineWidth = 7;
-    c.strokeText('18', 64, 106);
-    c.fillText('18', 64, 106);
+    c.strokeText(hitter?'18':'11',64,104);
+    c.fillText(hitter?'18':'11',64,104);
     const map = new T.CanvasTexture(digits);
     map.colorSpace = T.SRGBColorSpace;
     const patch = new T.Mesh(
@@ -331,7 +360,12 @@ export function uniformKit(T) {
           [-0.56, 0.05, 0.05],
           [-0.5, 0.065, 0.065],
           [-0.32, 0.077, 0.077],
-          [-0.05, 0.083, 0.086],
+          [-.181,.086,.089],
+          [-.131,.081,.085],
+          [-.084,.085,.087],
+          [.036,.088,.091],
+          [.132,.099,.097],
+          [.188,.097,.096],
           [0.27, 0.103, 0.105],
           [0.5, 0.104, 0.107],
           [0.65, 0.085, 0.084],
@@ -341,8 +375,8 @@ export function uniformKit(T) {
       ),
       hitter ? blue : cream,
     );
-    sleeve.add(new T.CylinderGeometry(0.08, 0.079, 0.105, 14), stripe, [0, -0.275, 0]);
-    sleeve.add(new T.CylinderGeometry(0.074, 0.073, 0.036, 14), navy, [0, -0.392, 0]);
+    sleeve.add(shape([[-.053,.079,.079],[.053,.0867,.0888]],14), stripe, [0, -0.275, 0]);
+    sleeve.add(shape([[-.018,.0727,.0727],[.018,.0753,.0753]],14), navy, [0, -0.392, 0]);
     fore.add(
       shape(
         [
@@ -357,12 +391,16 @@ export function uniformKit(T) {
       ),
       hitter ? navy : skin,
     );
-    fore.add(new T.CylinderGeometry(0.052, 0.05, 0.16, 14), stripe, [0, -0.39, 0]);
+    fore.add(shape([[-.08,.042,.042],[-.052,.046,.046],[.08,.052,.052]],14), stripe, [0, -0.39, 0]);
     thigh.add(
       shape(
         [
           [-0.54, 0.08, 0.078],
-          [-0.34, 0.094, 0.088],
+          [-.469,.085,.079],
+          [-.408,.091,.085],
+          [-.39,.087,.082],
+          [-.326,.095,.09],
+          [-.222,.099,.093],
           [0.06, 0.109, 0.104],
           [0.38, 0.113, 0.117],
           [0.59, 0.083, 0.093],
@@ -399,7 +437,7 @@ export function uniformKit(T) {
       ),
       grey,
     );
-    for (const y of [-0.125, -0.193]) shin.add(new T.CylinderGeometry(0.076, 0.073, 0.037, 14), stripe, [0, y, 0]);
+    for (const y of [-0.125, -0.193]) shin.add(shape([[-.0185,.075,.076],[.0185,.077,.079]],14), stripe, [0, y, 0]);
     shoe.add(
       shape(
         [
@@ -444,6 +482,9 @@ export function uniformKit(T) {
     }
     const list = [sleeve, fore, thigh, shin, shoe].map((v) => v.geometry());
     const [upper, lower, quad, calf, cleat] = list;
+    upper.scale(.8,1,.82);lower.scale(.82,1,.81);
+    quad.scale(.908,1,.936);calf.scale(.883,1,.9);
+    cleat.scale(.88,.94,.91);
     const wrist = new Batch();
     wrist.add(round, hitter ? cream : skin, [0, 0, 0], [0, 0, 0], [0.059, 0.062, 0.058]);
     if (hitter) {
@@ -453,6 +494,13 @@ export function uniformKit(T) {
         wrist.add(round, 0xece1d1, [0.04, (k - 1.5) * 0.023, 0], [0, 0, 0], [0.024, 0.012, 0.043]);
       }
     }
+    // Opposing thumb, glove pads and curved knuckles around the handle.
+    wrist.tube(hitter?0xfdf3dc:skin,[[-.047,-.019,.018],[-.05,.012,.034],[-.03,.039,.032],[-.01,.043,.023]],.017,7,9);
+    for(let n=0;n<4;n++){
+      const y=(n-1.5)*.022;
+      wrist.tube(hitter?0xd0dae7:skin,[[.026,y,.028],[.047,y,.009],[.041,y,-.026],[.022,y,-.038]],.011,6,9);
+      if(hitter)wrist.tube(0x254476,[[.047,y,.022],[.05,y,.011],[.05,y,.003]],.003,5,4);
+    }
     const palm = wrist.geometry();
     const joint = (color, x, y, z) => new Batch().add(elbow, color, [0, 0, 0], [0, 0, 0], [x, y, z]).geometry();
     return {
@@ -461,9 +509,9 @@ export function uniformKit(T) {
       quad,
       calf,
       cleat,
-      palm,
-      armJoint: joint(hitter ? navy : skin, 0.065, 0.064, 0.063),
-      knee: joint(grey, 0.09, 0.089, 0.089),
+      palm:palm.scale(.849,.85,.849),
+      armJoint: joint(hitter ? navy : skin, .053,.053,.052),
+      knee: joint(grey, .079,.076,.079),
     };
   }
   const glove = new Batch();
@@ -485,6 +533,10 @@ export function uniformKit(T) {
       [0.029, 0.078, 0.007],
     );
   }
+  for(const s of [-1,1]){
+    glove.tube(0xd38948,[[s*.041,-.116,.04],[s*.126,-.041,.036],[s*.128,.061,.026],[s*.093,.128,.038]],.008,6,12);
+    for(let k=0;k<4;k++)glove.box(0x41271c,[s*.102,.039*k-.043,.046],[.036,.009,.016],[0,0,-s*.21]);
+  }
   const gloveGeo = glove.geometry();
   function player(parent, { helmet = false } = {}) {
     const trunk = new T.Group(),
@@ -494,6 +546,8 @@ export function uniformKit(T) {
     parent.add(trunk, head);
     shirt(trunk, helmet);
     face(head, helmet);
+    head.scale.setScalar(.89);
+    trunk.scale.set(.895,1,.896);
     parent.userData = { trunk, head, helmet };
   }
   function rig(g) {
@@ -524,95 +578,8 @@ export function uniformKit(T) {
 
   // Shared silhouettes, separate pivots for run cycle and glove reach.
   // One instanced mesh per moving part for the entire infield and outfield.
-  function defense(scene, positions) {
-    const body = new Batch(),
-      leg = new Batch(),
-      arm = new Batch(),
-      glove = new Batch();
-    body.add(shape(trunk, 10), cream, [0, 0.76, 0]);
-    body.add(new T.CylinderGeometry(0.187, 0.18, 0.046, 10), navy, [0, 0.777, 0], [0, 0, 0], [1, 1, 0.84]);
-    body.add(new T.SphereGeometry(1, 8, 6), skin, [0, 1.537, 0], [0, 0, 0], [0.123, 0.17, 0.12]);
-    body.add(
-      new T.SphereGeometry(1, 8, 4, 0, Math.PI * 2, 0, Math.PI * 0.53),
-      navy,
-      [0, 1.609, 0],
-      [0, 0, 0],
-      [0.14, 0.124, 0.138],
-    );
-    body.box(blue, [0, 1.611, 0.127], [0.192, 0.022, 0.164]);
-    for (const s of [-1, 1]) {
-      body.box(navy, [s * 0.05, 1.56, 0.111], [0.028, 0.012, 0.01]);
-      body.box(blue, [s * 0.093, 1.12, -0.145], [0.012, 0.48, 0.012]);
-    }
-    leg.add(
-      shape(
-        [
-          [-0.67, 0.062, 0.067],
-          [-0.45, 0.085, 0.09],
-          [-0.25, 0.095, 0.11],
-          [0.04, 0.108, 0.112],
-        ],
-        9,
-      ),
-      grey,
-    );
-    leg.add(new T.CylinderGeometry(0.081, 0.073, 0.235, 9), navy, [0, -0.582, 0]);
-    leg.add(new T.SphereGeometry(1, 8, 4), navy, [0, -0.699, 0.062], [0, 0, 0], [0.086, 0.06, 0.15]);
-    arm.add(new T.CylinderGeometry(0.092, 0.078, 0.34, 9), cream, [0, -0.108, 0]);
-    arm.add(new T.CylinderGeometry(0.085, 0.084, 0.036, 9), red, [0, -0.25, 0]);
-    arm.add(new T.CylinderGeometry(0.061, 0.048, 0.28, 8), skin, [0, -0.345, 0.06], [-0.51, 0, 0]);
-    arm.add(new T.SphereGeometry(0.062, 8, 4), skin, [0, -0.49, 0.129]);
-    glove.add(gloveGeo, 0xffffff, [0, -0.46, 0.13], [0, 0, -0.13]);
-    const count = positions.length;
-    function section(batch, n) {
-      const mesh = new T.InstancedMesh(batch.geometry(), cloth, n);
-      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
-      mesh.frustumCulled = false;
-      scene.add(mesh);
-      return mesh;
-    }
-    const torsos = section(body, count),
-      legs = section(leg, count * 2),
-      arms = section(arm, count * 2),
-      gloves = section(glove, count);
-    const temp = new T.Object3D(),
-      m = new T.Matrix4();
-    let dirty = true;
-    const players = positions.map(([x, z], i) => {
-      const g = new T.Group();
-      g.position.set(x, 0, z);
-      g.userData.index = i;
-      g.userData.mitt = new T.Vector3();
-      return g;
-    });
-    function pose(g, phase, strength = 0, catching = false) {
-      const index = g.userData.index,
-        k = Math.sin(phase) * strength;
-      g.updateMatrix();
-      torsos.setMatrixAt(index, g.matrix);
-      for (let i = 0; i < 2; i++) {
-        const side = i ? 1 : -1;
-        temp.position.set(side * 0.113, 0.755, 0);
-        temp.rotation.set(side * k * 0.68, 0, side * 0.045);
-        temp.updateMatrix();
-        legs.setMatrixAt(index * 2 + i, m.multiplyMatrices(g.matrix, temp.matrix));
-        temp.position.set(side * 0.235, 1.323, 0);
-        temp.rotation.set(catching && i === 1 ? -2.45 : -side * k * 0.85 - 0.24, 0, side * 0.19);
-        temp.updateMatrix();
-        arms.setMatrixAt(index * 2 + i, m.multiplyMatrices(g.matrix, temp.matrix));
-        if (i === 1) {
-          gloves.setMatrixAt(index, m);
-          g.userData.mitt.set(0, -0.46, 0.13).applyMatrix4(m);
-        }
-      }
-      dirty = true;
-    }
-    function sync() {
-      if (!dirty) return;
-      for (const mesh of [torsos, legs, arms, gloves]) mesh.instanceMatrix.needsUpdate = true;
-      dirty = false;
-    }
-    return { players, pose, sync };
+  function defense(scene, positions, runner=false) {
+    return fieldKit(T,scene,positions,runner,{Batch,shape,trunk,round,cloth,gloveGeo,skin,cream,navy,blue,grey,red});
   }
   return { player, rig, gloveGeo, gloveMat: cloth, defense };
 }

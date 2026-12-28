@@ -74,7 +74,7 @@
     <link rel="canonical" href="https://asobiroom.net/homerun-impact.html" />
     <meta
       name="description"
-      content="4つの球種を見極める10球勝負の3Dホームラン競争。タイミングを合わせて飛距離を伸ばそう。 ブラウザで無料プレイ。"
+      content="10球のホームラン競争と、投打を交代する3D野球。CPU戦や友達とのオンライン対戦で、7球種の配球とスイングを楽しもう。"
     />
     <style>
       .asobi-guide-link {
@@ -108,7 +108,7 @@
     <meta property="og:title" content="ホームラン・インパクト｜無料野球・バッティングゲーム - asobiroom" />
     <meta
       property="og:description"
-      content="4つの球種を見極める10球勝負の3Dホームラン競争。タイミングを合わせて飛距離を伸ばそう。 ブラウザで無料プレイ。"
+      content="10球のホームラン競争と、投打を交代する3D野球。CPU戦や友達とのオンライン対戦で、7球種の配球とスイングを楽しもう。"
     />
     <meta property="og:url" content="https://asobiroom.net/homerun-impact.html" />
     <script type="application/ld+json">
@@ -117,7 +117,7 @@
         "@type": "VideoGame",
         "name": "ホームラン・インパクト",
         "url": "https://asobiroom.net/homerun-impact.html",
-        "description": "4つの球種を見極める10球勝負の3Dホームラン競争。タイミングを合わせて飛距離を伸ばそう。 ブラウザで無料プレイ。",
+        "description": "10球のホームラン競争と、投打を交代する3D野球。CPU戦や友達とのオンライン対戦で、7球種の配球とスイングを楽しもう。",
         "gamePlatform": "Web browser",
         "inLanguage": "ja"
       }
@@ -137,7 +137,9 @@
 <link rel="help" href="/guides/homerun-impact/#height" title="打つ高さと角度を比べる">
 <noscript><link rel="stylesheet" href="/launch-help.css?v=read1"></noscript>
 <script defer src="/asobi-next-game.js?v=next1" data-game="homerun-impact"></script>
-</head>
+  <link rel="stylesheet" href="/homerun/diamond/night.css?v=stadium1228a">
+    <meta name="asobi-baseball-build" content="stadium1228a">
+  </head>
   <body>
     <header>
       <a class="brand" href="/" aria-label="asobiroom ホームへ戻る"
@@ -170,6 +172,7 @@
         tabindex="0"
       ></canvas>
       <canvas id="projection" hidden aria-hidden="true"></canvas>
+      <canvas id="nightAir" aria-hidden="true"></canvas>
       <canvas id="show" aria-hidden="true"></canvas>
       <div id="engine" hidden aria-label="WebGLを使わない3D描画">互換</div>
       <div id="play" hidden>
@@ -181,6 +184,7 @@
             <span><small>残り</small> <b id="left">10</b></span>
             <div class="meter"><i id="progress"></i></div>
           </div>
+          <div id="nightReport" hidden><b id="nightStat"></b><span id="nightDetail"></span></div>
           <div id="ballIndicator" class="ballIndicator" aria-label="10球の投球結果"></div>
         </div>
         <div class="pitchPanel"><b id="pitchLabel"></b><span id="chain"></span></div>
@@ -227,7 +231,53 @@
             >直前 <b id="lastDistance">—</b>　合計 <b id="distance">0m</b>　最速 <b id="maxSpeed">0 km/h</b></small
           >
         </div>
+        <button id="dmStyle" hidden type="button" aria-keyshortcuts="KeyX"></button>
         <button id="train" hidden>練習設定</button>
+      </div>
+      <div id="nightBeacon"></div>
+      <div id="dmLocation" hidden aria-hidden="true">
+        <svg>
+          <line stroke="#fff" stroke-dasharray="3 3" stroke-width="2"/>
+          <circle r="12" stroke="#fff" stroke-width="2" fill="#0b294355"/>
+          <circle r="5" fill="#ffce49" stroke="#39230a" stroke-width="1.5"/>
+        </svg>
+      </div>
+      <div id="dmBases" hidden aria-hidden="true">
+        <svg viewBox="0 0 100 100">
+          <path d="M50 13L87 50L50 87L13 50Z" fill="#205048" stroke="#e1e9ef" stroke-width="2"/>
+          <path fill="#fff" d="M44 13l6 -6 6 6-6 6zM81 50l6 -6 6 6-6 6zM7 50l6 -6 6 6-6 6zM44 82h12v6l-6 5-6-5z"/>
+          <g stroke="#071e3a" stroke-width="2" fill="#ffcf48">
+            <circle r="7" fill="#62e4ff"/><circle r="7"/><circle r="7"/><circle r="7"/>
+          </g>
+        </svg>
+      </div>
+      <div id="dmThrowTo" hidden role="group" aria-label="送球先"></div>
+      <div id="nightPanel" hidden></div>
+      <div id="nightStamp" hidden></div>
+      <div id="nightCut" hidden>
+        <div class="nlTime">
+          <output id="nightClock"></output>
+          <input type="range" id="nightSeek" aria-label="再生位置" min="0" max="1000" value="0">
+        </div>
+        <div class="nlLenses">
+          <button id="nightPause">停止</button>
+          <button id="nightHit">打点</button>
+          <select id="nightLens" aria-label="カメラ">
+            <option value="follow">追走</option>
+            <option value="barrel">打撃</option>
+            <option value="broadcast">塁側</option>
+            <option value="upper">俯瞰</option>
+            <option value="infield">内野全景</option>
+            <option value="bench">ベンチ</option>
+            <option value="wall">スタンド</option>
+          </select>
+          <select id="nightRateReplay" aria-label="再生速度">
+            <option value=".25">¼倍</option><option value=".5">½倍</option>
+            <option value="1" selected>1倍</option><option value="2">2倍</option>
+          </select>
+          <button id="nightFilm" hidden>縦動画</button>
+          <button id="nightEnd">戻る</button>
+        </div>
       </div>
       <div id="menu" class="overlay">
         <div class="intro">
@@ -297,7 +347,11 @@
             </svg>
           </h1>
           <section class="ticket" aria-label="打席の設定">
-            <div class="bar"><strong>打席を選ぶ</strong><span id="best">自己ベスト —</span></div>
+
+            <div class="diamondTabs">
+              <div class="dmContest"><b>ホームランコンテスト</b><span>10球・練習</span></div>
+              <button id="diamondOpen" disabled><b>野球の試合　›</b><span>CPU・オンライン</span></button>
+            </div><div class="bar"><strong>打席の設定</strong><span id="best">自己ベスト —</span></div>
             <div class="duo">
               <label
                 >モード<select id="mode">
@@ -389,6 +443,15 @@
         </div>
       </section>
     </main>
+    <dialog id="nightBox" aria-labelledby="nightHeading">
+      <div class="nlShell">
+        <div class="nlTop">
+          <div><span id="nightCaption"></span><h2 id="nightHeading"></h2></div>
+          <button id="nightClose" aria-label="閉じる">閉じる</button>
+        </div>
+        <div id="nightTabs"></div><div id="nightBody"></div><div id="nightAction"></div>
+      </div>
+    </dialog>
     <dialog id="options">
       <span class="kicker">CLUBHOUSE</span>
       <h2 id="optionsTitle">設定</h2>
@@ -398,6 +461,7 @@
       ></label>
       <label class="row">球場のオルガン BGM <input id="music" type="checkbox" /></label>
       <label class="row">画面の揺れ・光を控える <input id="gentle" type="checkbox" /></label>
+      <label class="row" id="nightFeel">打球の振動<input type="checkbox" id="nightVibrate"></label>
       <label class="row">フレームレートを表示 <input id="showFps" type="checkbox" /></label>
       <button class="primary" id="resume">戻る</button>
       <button id="leavePractice" hidden>練習を終了する</button>
@@ -407,9 +471,15 @@
     <span id="fps" hidden></span>
 
     <dialog id="guide">
+      <h2>野球の試合</h2>
+      <p>CPU戦は1・3・9回から選びます。先攻は打撃から、後攻は投球から。3アウトで攻守交代、最終回で同点なら引き分けです。走塁と捕球は自動です。</p>
+      <p>球種と球速を選び、投手側からドラッグで狙います。指を離すと水色の輪が縮みます。白い輪に重なった瞬間にもう一度タップかクリック。押さずにいると遅れて自動で投げます。早いと高め、遅いと低めに外れ、差が大きいほど横にもそれて球速が落ちます。投球時は白い輪が狙い、黄色の点が実際のコースです。キーボードは1〜7で球種、矢印でコース、スペースで開始とリリース。4ボールで四球、3ストライクで三振。2ストライク後のファウルでは三振になりません。</p>
+      <p>打者は水色、塁上の走者は黄色の点です。外野の捕球位置や中継の時間に応じて、単打でも一塁から三塁、二塁から本塁を狙います。2アウトでは打った瞬間にスタートします。</p>
+      <p>一塁に走者がいたら二塁送球で併殺を狙えます。満塁なら本塁送球で失点を防ぐ選択も。前進守備は送球が近くなる分、強い打球が抜けやすくなります。CPU戦では捕球前にボタンまたは数字キーで送球先を変更できます。指定した塁に走者が向かわない場合、送球先は自動で決まります。</p>
+      <p class="dmNetworkHelp">オンラインは2人で1回勝負。投手が配球と送球先を決めてから、打者がバットを振るか見送ります。両画面で結果が確定すると次の投球に進みます。</p>
       <h2>狙って、離して、飛ばす。</h2>
       <p>
-        フィールドのどこでもドラッグすると、指の移動量に合わせて紫のバット型カーソルと白い二重丸が動きます。バットの大きさは能力ランクで変わらず、白い円と内側の真芯だけがミートランクで変わります。指を離すとスイング開始。枠にボールが届く少し前に離すのがコツです。
+        スマホでは画面の下側でもドラッグしてミートカーソルを動かせます。PCではゾーンにマウスを合わせてクリック。内側の円がバットの芯です。打席の切替ボタンかXキーでミートと強振を切り替えられます。指を離すとスイング開始。枠にボールが届く少し前に離すのがコツです。
       </p>
       <p>
         水色のリングは到達予測地点。縮む輪が内側の輪に重なった瞬間に指を離すと、その70ミリ秒後にバットの芯が照準を通ります。カーソル中心をボールより少し下に合わせると上向きの打球に。
@@ -450,7 +520,7 @@
     <script src="/asobi-player.js?v=perf20261208"></script>
     <script src="/asobi-activity.js?v=perf20261208"></script>
     <script type="module">
-      import('/homerun/game.js?v=20261220room').catch(() => {
+      import('/homerun/game.js?v=stadium1228a').catch(() => {
         const message = document.getElementById('error');
         message.hidden = false;
         message.textContent = '読み込みが完了しませんでした。接続を確認して、ページを再読み込みしてください。';

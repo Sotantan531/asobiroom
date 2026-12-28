@@ -1,6 +1,6 @@
 // Existing league specifications. Input, timing aids and scoring agree on
 // the same home-plate plane, pitch clock and seven hundredths of swing time.
-import { contactBall } from '../homerun-fielding.js?v=stands20261211';
+import { contactBall } from '../homerun-fielding.js?v=stadium1228a';
 export const DELAY = 0.07,
   STEP = 1 / 120;
 export const ranks = ['S', 'A', 'B', 'C', 'D', 'E'];
@@ -29,9 +29,9 @@ export function drawPitch(clock, index, rarity, random = Math.random) {
   const type = types[Math.floor(random() * types.length)],
     speed = type.lo + random() * (type.hi - type.lo);
   return {
-    ...type,
+    ...type,flutter:0,kind:[0,2,3,1][types.indexOf(type)],rpm:[2260,2420,1060,2520][types.indexOf(type)],
     speed,
-    duration: 18.44 / (speed / 3.6),
+    duration: pitchDuration(speed),
     start: clock + 0.9,
     x: (random() - 0.5) * 0.62,
     y: 0.65 + random() * 0.7,
@@ -39,18 +39,9 @@ export function drawPitch(clock, index, rarity, random = Math.random) {
     rarity,
   };
 }
+import {path,pitchDuration} from './diamond/mound.js?v=stadium1228a';
 export function pitchPosition(pitch, p) {
-  const q = clamp(p, 0, 1.3),
-    bend = Math.pow(q, pitch.pow);
-  return {
-    x: pitch.x * q + pitch.bx * (bend - q),
-    y:
-      1.75 +
-      (pitch.y - 1.75) * q +
-      pitch.by * (bend - q) +
-      (pitch.name === 'カーブ' ? 0.6 * Math.sin(Math.PI * Math.min(q, 1)) : 0),
-    z: -18.44 * (1 - q),
-  };
+  return path(pitch,p);
 }
 export function releaseTime(clock, stamp, last) {
   // Some WebKit versions use epoch timestamps. Ignore synthetic/incompatible
@@ -59,21 +50,22 @@ export function releaseTime(clock, stamp, last) {
   return clock + (Number.isFinite(offset) && offset >= -0.12 && offset <= 0.6 ? offset : 0) + DELAY;
 }
 export function contact(pitch, at, aim, cfg, hand) {
-  const timing = at - (pitch.start + pitch.duration);
-  const p = (at - pitch.start) / pitch.duration,
+  const timing = Math.round((at - (pitch.start + pitch.duration))*1e7)/1e7;
+  const p = 1 + clamp(timing,-.14,.14)*.16/pitch.duration,
     hit = pitchPosition(pitch, p);
   const dx = hit.x - aim.x,
     dy = hit.y - aim.y,
     offset = Math.hypot(dx, dy);
   const rating = Math.abs(timing) < 0.045 ? 'JUST!' : timing < 0 ? '早い' : '遅い';
-  const miss = Math.abs(timing) > 0.16 || offset > cfg.radius + 0.05;
+  const miss = timing > .07 || Math.abs(timing) > .138 * 140 / Math.max(128,pitch.speed) || offset > cfg.radius + 0.05;
   const info = { hit, offset, dx, dy, timing, rating, miss };
   if (miss) return info;
   const a = pitchPosition(pitch, p - 0.001),
     b = pitchPosition(pitch, p + 0.001);
   const pitchVy = (b.y - a.y) / (0.002 * pitch.duration);
   const model = contactBall({
-    pitchSpeed: pitch.speed,
+    pitchSpeed: (b.z-a.z)*3.6/(.002*pitch.duration),
+    pitchVx:(b.x-a.x)/(.002*pitch.duration),
     head: cfg.head,
     dx,
     dy,

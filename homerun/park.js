@@ -1,11 +1,11 @@
-import { meshTools, disposeModel } from '../asobi-mesh.js?v=20261220';
+import { meshTools, disposeModel } from '../asobi-mesh.js?v=stadium1228a';
 import {
   setFieldConfig,
   fenceHeight,
   fenceDistance,
   makeStadiumCollision,
-} from '../homerun-fielding.js?v=stands20261211';
-import { createGallery, addBallparkDetails, fieldSurfaces, textureCanvas } from './gallery.js?v=20261220c';
+} from '../homerun-fielding.js?v=stadium1228a';
+import { createGallery, addBallparkDetails, fieldSurfaces, textureCanvas } from './gallery.js?v=stadium1228a';
 // Each venue uses the same analytical fence curve for meshes and ball simulation.
 export const VENUES = {
   classic: {
@@ -93,7 +93,9 @@ function batchStadium(T, Batch, root) {
   for (const { batch, mat } of batches.values()) batch.mesh(root, mat);
 }
 
-export function openPark(T, scene, renderer, skyLight, sun, id, practice) {
+import {skyColor} from './diamond/flood.js?v=stadium1228a';
+import {along,infieldBowl} from './diamond/stadium.js?v=stadium1228a';
+export function openPark(T, scene, renderer, skyLight, sun, id, practice, night = null) {
   const v = VENUES[id],
     dim = dimensions(id, practice);
   const Batch = meshTools(T);
@@ -102,6 +104,7 @@ export function openPark(T, scene, renderer, skyLight, sun, id, practice) {
   setFieldConfig(dim);
   scene.add(stadiumGroup);
   const G = stadiumGroup;
+  G.userData.air = night;
   scene.background.setHex(v.sky);
   scene.fog.color.setHex(v.sky);
   scene.fog.near = id === 'dome' ? 200 : 160;
@@ -178,20 +181,14 @@ export function openPark(T, scene, renderer, skyLight, sun, id, practice) {
   }
   const ground = add(new T.PlaneGeometry(520, 520), makeMat(v.ground), 0, -0.06, -80);
   ground.rotation.x = -Math.PI / 2;
-  // Short-cut grass outside the chalk (the concourse and sea stay separate).
-  for (const side of [-1, 1]) {
-    polygon(
-      [
-        [0, 2.91],
-        [side * 3.1, 3.2],
-        [side * 96, -68],
-        [side * 73, -71],
-        [0, -2],
-      ],
-      turf,
-      -0.018,
-    );
+  for(const side of [-1,1]){
+    const pole=side<0?dim.left:dim.right;
+    polygon([[0,0],along(side,0,18.3),along(side,40,18.3),along(side,pole,0)],turf,-.009);
   }
+  const apron=add(new T.CircleGeometry(18.3,48,Math.PI*1.25,Math.PI*.5),turf,0,-.012,0);
+  apron.rotation.x=-Math.PI/2;
+  const plateDirt=add(new T.CircleGeometry(3.96,64),soil,0,.031,0);
+  plateDirt.rotation.x=-Math.PI/2;
   strip(
     turf,
     -A,
@@ -217,28 +214,29 @@ export function openPark(T, scene, renderer, skyLight, sun, id, practice) {
     (a) => point(a, rad(a, -3.4), 0.012),
     (a) => point(a, rad(a), 0.012),
   );
-  const infield = [[0, 3]];
-  for (let i = 0; i <= 48; i++) {
-    const a = -A + (i * 2 * A) / 48;
-    infield.push([Math.sin(a) * 43, -Math.cos(a) * 43]);
+  const infield=[[0,0]],radius=28.96;
+  const arc=A+Math.asin(18.44*Math.sin(A)/radius);
+  for(let i=0;i<=64;i++){
+    const a=arc*(2*i/64-1);
+    infield.push([Math.sin(a)*radius,-18.44-Math.cos(a)*radius]);
   }
   polygon(infield, soil, 0.018);
   polygon(
     [
-      [0, -2],
+      [0, -3.94],
       [17.4, -19.4],
       [0, -36.8],
       [-17.4, -19.4],
     ],
     turf,
-    0.023,
+    0.028,
   );
   for (const [x, z] of [
     [19.4, -19.4],
     [-19.4, -19.4],
     [0, -38.8],
   ]) {
-    const cut = add(new T.CircleGeometry(2, 28), soil, x, 0.028, z);
+    const cut = add(new T.CircleGeometry(2, 28), soil, x, .031, z);
     cut.rotation.x = -Math.PI / 2;
     const b = cube(0.45, 0.075, 0.45, x, 0.055, z, chalk);
     b.rotation.y = A;
@@ -348,21 +346,6 @@ export function openPark(T, scene, renderer, skyLight, sun, id, practice) {
     (a) => point(a, rad(a, 5 + rows * 1.5), 1.8 + rows * 0.8),
     (a) => point(a, rad(a, 6 + rows * 1.5), 1.8 + rows * 0.8),
   );
-  for (const side of [-1, 1]) {
-    const frame = new T.Group();
-    G.add(frame);
-    frame.position.set(side * 25, 0, -10);
-    frame.rotation.y = side * A;
-    mesh(new T.BoxGeometry(13, 0.25, 4.3), trim, 0, 2.5, 0, frame);
-    mesh(new T.BoxGeometry(13, 2.5, 0.25), padding, 0, 1.25, -2, frame);
-    mesh(new T.BoxGeometry(12, 0.18, 0.65), concrete, 0, 0.65, -1, frame);
-    for (const x of [-6.3, 0, 6.3]) mesh(new T.BoxGeometry(0.14, 2.5, 0.14), steel, x, 1.25, 1.9, frame);
-    for (let j = 0; j < 7; j++) {
-      const st = cube(57, 0.65 + j * 0.8, 3, side * (31 + j * 2.3), (0.65 + j * 0.8) / 2, -27 + j * 2.3, concrete);
-      st.rotation.y = side * A;
-      stadiumCollision.addBox(st.position.x, st.position.y, st.position.z, 57, 0.65 + j * 0.8, 3, st.rotation.y);
-    }
-  }
   function sign(text, w, h, x, y, z, rot = 0) {
     const ctx = textureCanvas(768, 192);
     ctx.fillStyle = '#14242d';
@@ -590,15 +573,20 @@ export function openPark(T, scene, renderer, skyLight, sun, id, practice) {
   }
 
   batchStadium(T, Batch, G);
+  const showInfield=infieldBowl(T,Batch,G,v,dim,stadiumCollision,sign,paint);
   const decor = addBallparkDetails(T, Batch, G, { id, v, dim, rad, A, boardZ, rows, H });
   return {
     group: G,
+    lamps: night ? skyColor(T,G,skyLight,sun,scene,id,dim,rows) : null,
     scorePanel: decor.scorePanel,
     crowdAge: gallery.age,
     collision: stadiumCollision,
     id,
     dim,
     update(camera, age) {
+      const near=Math.min(2,Math.max(.16,camera.position.y*.074));
+      if(camera.near!==near){camera.near=near;camera.updateProjectionMatrix()}
+      showInfield(camera);
       decor.update(camera, age);
       gallery.update(camera, age);
     },

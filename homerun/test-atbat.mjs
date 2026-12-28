@@ -11,8 +11,8 @@ import {
   settingsFor,
   contact,
   playbackRate,
-} from './atbat.js';
-import { dimensions } from './park.js';
+} from './atbat.js?v=stadium1228a';
+import { dimensions } from './park.js?v=stadium1228a';
 import { createBallDeck, scoreShot } from '../homerun-records.js';
 import { validateSports } from '../ops/sports-ranks.mjs';
 import {
@@ -25,7 +25,7 @@ import {
   makeStadiumCollision,
   reboundAtFence,
   reboundAtStadium,
-} from '../homerun-fielding.js';
+} from '../homerun-fielding.js?v=stadium1228a';
 const near = (a, b, tol = 1e-10) => assert.ok(Math.abs(a - b) < tol, `${a} != ${b}`);
 
 assert.equal(DELAY, 0.07);
@@ -35,7 +35,7 @@ for (const [index, t] of types.entries()) {
   const pitch = drawPitch(2.2, 0, 'normal', () => (index + 0.5) / 4);
   assert.equal(pitch.name, t.name);
   assert.ok(pitch.speed >= t.lo && pitch.speed <= t.hi);
-  assert.deepEqual(pitchPosition(pitch, 0), { x: 0, y: 1.75, z: -18.44 });
+  assert.deepEqual(pitchPosition(pitch, 0), { x: 0, y: 1.75, z: -(18.44 - 0.65) });
   near(pitchPosition(pitch, 1).x, pitch.x);
   near(pitchPosition(pitch, 1).y, pitch.y);
   for (const hand of [1, -1])
@@ -95,7 +95,7 @@ for (const id of ['classic', 'dome', 'bay']) {
   assert.equal(proxy.sweep(at(6.31, 2.3), at(6.31, 1.65)).material, 'concrete');
 }
 setFieldConfig(normal);
-const pitch = { ...types[0], speed: 150, duration: 18.44 / (150 / 3.6), x: 0, y: 1.114, start: 3.1 };
+const pitch = { ...types[0], kind: 0, flutter: 0, speed: 150, duration: (18.44 - .65) * 1.041 / (150 / 3.6), x: 0, y: 1.114, start: 3.1 };
 const at = pitch.start + pitch.duration;
 const cfg = settingsFor('S', 'S', false);
 const model = contact(pitch, at, { x: 0, y: 1 }, cfg, 1);
@@ -105,7 +105,7 @@ assert.equal(contact(pitch, at, { x: 0.381, y: pitch.y }, cfg, 1).miss, false);
 const start = { x: 0, y: pitch.y, z: 0 };
 const defense = planDefense({ pos: start, vel: model.velocity, spin: model.spin, angle: model.angle });
 assert.equal(defense.homeRun, true);
-near(Math.hypot(defense.landing.x, defense.landing.z), 126.04114879750003, 1e-7);
+near(Math.hypot(defense.landing.x, defense.landing.z), 129.68360909596643, 1e-7);
 // Different display clocks, identical fixed simulation states at first landing.
 for (const gentle of [false, true])
   for (const fps of [15, 30, 60, 90, 120]) {
