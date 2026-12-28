@@ -1,0 +1,132 @@
+{
+  "sector-03": {
+    "frame": null,
+    "bytes": 75720,
+    "sha": "57fdec6d0651c01d6f6887cecdf9c44a80ff39977cea58b8a730bb53fc1e32b6"
+  },
+  "grand-prix": {
+    "frame": null,
+    "bytes": 88026,
+    "sha": "2b5594a2bf778559e76a81c4ccabed4bacd2323fcbc086454b918bd40796859e"
+  },
+  "treasure-rail": {
+    "frame": null,
+    "bytes": 66242,
+    "sha": "49802c30a8b065cccd6a3520af566274be04268ab5618f37d4b4434e86508b33"
+  },
+  "kanji-travelers": {
+    "frame": null,
+    "bytes": 94554,
+    "sha": "bd44b2e6b808eb936004379486d3b69c588275fa55f2b61542248eeacc1580ca"
+  },
+  "sector-02": {
+    "frame": 53,
+    "bytes": 11724,
+    "sha": "a9115d41bf09e2eaaa91f7076e1f4db31f8752550d030aa563b72b8bb857c491"
+  },
+  "sector-11": {
+    "frame": 61,
+    "bytes": 12350,
+    "sha": "c40661cf743e83daa82244c4575b1851706164e1644377933fd5277a25c6f8b6"
+  },
+  "hanger-toss": {
+    "frame": 57,
+    "bytes": 12442,
+    "sha": "79d2a6b3a501169a62f646f7666e05c1c31b7e822dc29e4c02a03d91131be625"
+  },
+  "trick-shot": {
+    "frame": 34,
+    "bytes": 14572,
+    "sha": "12653020cc0645eee8b46fb798c21e8723d633718bed9b144639020bfcb012b8"
+  },
+  "gymkhana": {
+    "frame": 46,
+    "bytes": 17830,
+    "sha": "6547248de5d7b7b09429cee22abc57dd297da6d7eba5f8982d339c37f8010a90"
+  },
+  "sky-stack": {
+    "frame": 67,
+    "bytes": 30762,
+    "sha": "00428459109c5fedd9479389308b26d642da11a68cdea6a7070239a498ef7bcd"
+  },
+  "steel-ball": {
+    "frame": 55,
+    "bytes": 27580,
+    "sha": "4e07b58d0c0d5b12c034b204e37c06bef65257b32894855e2686e695ba06b8ef"
+  },
+  "croon": {
+    "frame": 62,
+    "bytes": 40338,
+    "sha": "7b93a1d49819df1e20a241ba4794784413319d0e989d619b38266081eddfb1c2"
+  },
+  "choice-ten": {
+    "frame": 51,
+    "bytes": 8386,
+    "sha": "2b1ed63bcc844ad72faed5b46030d6d2369bbc68b0c428f01f64512b259c88d3"
+  },
+  "dobon-quiz": {
+    "frame": 69,
+    "bytes": 12696,
+    "sha": "6f5764fca1764c2f963246253463ea28e20998bbe362381e482f204c0d34b18f"
+  },
+  "five-bomber": {
+    "frame": 82,
+    "bytes": 7122,
+    "sha": "e93e54cdd5cb2301343915e03cf2d0d92e4f87d133ecef1ff5cdaa112c6f9e73"
+  },
+  "dungeon-jackpot": {
+    "frame": 31,
+    "bytes": 14162,
+    "sha": "58b415f83a152afbf5ca2c3e6eb5fa8c9978139c445c4fe2ead1d8a14b6c73df"
+  },
+  "baseball-jackpot": {
+    "frame": 28,
+    "bytes": 27588,
+    "sha": "b51bfada41e57bc132e9ce99c9267b546d9d4093a246ad3b3119c9401df7d1a3"
+  },
+  "medal-pusher": {
+    "frame": 25,
+    "bytes": 28892,
+    "sha": "d42e83a3cc6fa0b578a739352812f877331dba712a832b1237163e7da7af60ce"
+  },
+  "balance-tower": {
+    "frame": 64,
+    "bytes": 10526,
+    "sha": "7f43f0aea538ac27ed8d086f361cbd70b7fb651d365ac95d32195214aa10d655"
+  },
+  "gravity-balance": {
+    "frame": 62,
+    "bytes": 12216,
+    "sha": "d4dd1d19d647fc7091d7bfc0c08d91eb8eea49365127cd6d61647335a3bd2363"
+  },
+  "labyrinth-duel": {
+    "frame": 65,
+    "bytes": 15150,
+    "sha": "bc561b8a8ef128fbef3cf7ef39989d8f20b1091ad050273afc91085351a18e52"
+  },
+  "chess": {
+    "frame": 98,
+    "bytes": 15792,
+    "sha": "f752ed6116cfa99813eca6e67f47f0bedb81b267b5003473df461e89e4e20944"
+  },
+  "checkers": {
+    "frame": 68,
+    "bytes": 17122,
+    "sha": "f6ba1b5dda9dbe4706ae0eb26435235754980128bb1d5e0f8739f26ceaa8d226"
+  },
+  "diamond-game": {
+    "frame": 72,
+    "bytes": 25854,
+    "sha": "f17116c951b70df4b92ff69575f9bee8a592bacdb12dd6e572f8ceea2a45ac0f"
+  },
+  "connect-four": {
+    "frame": 84,
+    "bytes": 13058,
+    "sha": "873e9da58846ea1fefe299a67cf89f09741e48d00909eb9d771057825f8cf943"
+  },
+  "kingdom-wars": {
+    "frame": 82,
+    "bytes": 14616,
+    "sha": "e7e773f12324f9554cd95ca2e42aa23260c1ca6157a879f32b6e0942277f6e76"
+  }
+}

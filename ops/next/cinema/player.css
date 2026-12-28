@@ -1,0 +1,32 @@
+/* Keep edge targets, HUD and both lanes in the frame on 1.44 covers. */
+.ap-image video.ap-clip,.ap-detail-art video.ap-clip{
+  object-fit:contain;
+  background:#0c1424;
+}
+.ap-image.ap-previewing .ap-count{visibility:hidden}
+.ap-image .ap-preview[aria-pressed=true]:not(:focus-visible){color:white}
+.ap-image .ap-preview[aria-pressed=true]:not(:focus-visible)::before{background:#0a1227b5}
+.ap-image .ap-preview[aria-pressed=true] svg{width:14px;height:14px}
+.ap-detail .ap-dismiss{z-index:3}
+.ap-detail-art .ap-preview{
+  position:absolute;left:12px;bottom:12px;z-index:2;
+  display:inline-flex;align-items:center;gap:6px;
+  border:1px solid #ffffff69;border-radius:20px;
+  font:700 13px/1 system-ui,sans-serif;letter-spacing:.01em;
+  background:#0a1227d9;color:white;
+  min-height:38px;padding:6px 11px;cursor:pointer;
+  touch-action:manipulation
+}
+.ap-detail-art .ap-preview:focus-visible{outline:3px solid #88dafa;outline-offset:2px}
+.ap-detail-art .ap-preview:hover{background:#1c3454}
+.ap-detail-art .ap-preview svg{width:14px;height:14px}
+.ap-detail-art .ap-preview-error{z-index:2}
+.ap-card .ap-image:not(:has(.ap-updated,.ap-trend,.ap-new)) .ap-preview{left:0;right:auto;top:0}
+.ap-detail-art .ap-preview[aria-pressed=true] span{display:none}
+.ap-detail-art .ap-preview[aria-pressed=true]{width:40px;min-height:40px;padding:0;justify-content:center}
+.ap-detail-art.ap-previewing .ap-picture{opacity:0}
+@media (max-width:460px){
+  .ap-detail-art .ap-preview{left:6px;bottom:6px}
+  .ap-card .ap-image:not(:has(.ap-updated,.ap-trend,.ap-new)) .ap-preview{width:44px;height:44px}
+  .ap-card .ap-image:not(:has(.ap-updated,.ap-trend,.ap-new)) .ap-preview::before{inset:7px}
+}

@@ -10,6 +10,7 @@ import {library} from './covers.mjs';
 import {games} from './games.mjs';
 import {linked} from './linked.mjs';
 import {extend} from './catalog.js';
+import {moments} from '../cinema/posters.mjs';
 
 const [input,tracker,art,dir]=process.argv.slice(2);
 const read=path=>readFileSync(path,'utf8');
@@ -43,7 +44,10 @@ assert(!Object.values(files).some(row=>Object.hasOwn(JSON.parse(row),'kyudo')));
 for(const [name,data] of Object.entries(files)) {
   assert(name.endsWith('/row-'+sha(data).slice(0,20)+'.json'));
   for(const [id,webp] of Object.entries(JSON.parse(data))) {
-    if(d.covers[id])assert.equal(webp,d.covers[id]);
+    if(Object.hasOwn(moments,id)||linked.some(g=>g.id===id)){
+      const expected=readFileSync(resolve(art,id+'.webp'));
+      assert.equal(sha(Buffer.from(webp.split(',')[1],'base64')),sha(expected),id);
+    }else assert.equal(sha(webp),sha(d.covers[id]),id);
   }
 }
 // Reuse the reviewed, existing kana/genre/sort implementation.

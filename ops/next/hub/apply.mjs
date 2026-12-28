@@ -11,11 +11,13 @@ import {genreViewport} from './genres.js';
 import {thumbnails} from './thumbnails.js';
 import {sha} from '../assets.mjs';
 import {updates} from '../discovery/pack.mjs';
+import {mediaEdits} from '../cinema/shelf.mjs';
+import {posterNames} from '../cinema/posters.mjs';
 const safe=input=>JSON.stringify(input).replaceAll('<','\\u003c');
 const encode=input=>JSON.stringify(input).slice(1,-1);
-export function plan(input,art,overrides={}) {
+export function plan(input,art) {
   const d=library(input);
-  const {files,screens}=strips(d,{...Object.fromEntries(linked.map(g=>[g.id,g.id+'.webp'])),...overrides},art);
+  const {files,screens}=strips(d,posterNames(art),art);
   const bootstrap=[
     'const seenInGame=('+progress.toString()+')('+evidence.toString()+');',
     'const paintShelf=('+thumbnails.toString()+')();',
@@ -45,9 +47,8 @@ export function plan(input,art,overrides={}) {
     ['      if (screenshot) img.src = screenshot;','      if (screenshot) host.paintShelf(g.id,img,screenshot,priority);'],
     ['      [\'スロット\', \'reel\'],',"      ['スロット', 'reel'],\n      ['パーティー', 'trophy'],"],
     ['        g.timeLabel,','        g.timeLabel,\n        g.party,'],
-    ['const clips = new Set(["gymkhana"','const clips = new Set(["sector-03","grand-prix","kanji-travelers","gymkhana"'],
-    ['弓道の遠的60mでオンライン対戦ができます','弓道の遠的60mに通信対戦を追加'],
-    ['開発中の作品にはDEVの映像を使用しています','開発中はDEV映像、公開中は公開版の映像です']
+    ...mediaEdits(d.html),
+    ['弓道の遠的60mでオンライン対戦ができます','弓道の遠的60mに通信対戦を追加']
   ];
   const edits=changes.map(([a,b])=>{
     if(a===b||d.html.split(a).length!==2||b.includes('</script'))throw Error('Home library anchor '+a.slice(0,43));

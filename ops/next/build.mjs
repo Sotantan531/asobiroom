@@ -11,6 +11,8 @@ import {pack,sha,worldPath} from './assets.mjs';
 import {plan as shelfPlan,applyLibrary,reconcile} from './hub/apply.mjs';
 import {children} from './lobby/pack.mjs';
 import {summarySource} from './discovery/pack.mjs';
+import {reel} from './cinema/serve.mjs';
+import {approved} from './cinema/shelf.mjs';
 import {nextAsset,lobbyHeaders,featureOverlay,nextArena,nextTable,integrate} from './gateway.mjs';
 import {preservePractice} from './hanger-toss/practice.mjs';
 import {optionals} from './sport/preview.mjs';
@@ -194,7 +196,8 @@ export function payload(files,previous,ids,rev,now) {
   const gateway='const revision='+JSON.stringify(rev)+';\n'+
     'const lobbyPaths=new Set('+JSON.stringify(frames)+');\n'+
     (files[shelfDelta]?summarySource(process.env.NEXT_SHELF_SOURCE):'')+
-    [worldPath,seasonOverlay,lobbyHeaders,nextAsset,featureOverlay,nextArena,nextTable]
+    (files[shelfDelta]?'const reelIndex='+JSON.stringify(approved())+';\n':'')+
+    [worldPath,seasonOverlay,lobbyHeaders,nextAsset,featureOverlay,nextArena,nextTable,reel]
     .map(fn=>'export '+fn.toString()).join('\n')+'\n'+(prix.length?[
       'const prixPaths=new Set('+JSON.stringify(prix)+');',
       prixAsset.toString(),

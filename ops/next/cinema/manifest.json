@@ -1,0 +1,626 @@
+{
+  "asobi-island": {
+    "width": 576,
+    "height": 324,
+    "ms": 3459,
+    "webm": [
+      256367,
+      "6706717984ccd548045e0c153a0ab6ba9cbde6c0b1f820673ab0d0bd18b74c97"
+    ],
+    "mp4": [
+      313028,
+      "41972cb21e623c25117beccc1179c8a8bd5dbc40e98e5952599772099ed47dbe"
+    ]
+  },
+  "backgammon": {
+    "width": 640,
+    "height": 360,
+    "ms": 3667,
+    "webm": [
+      140874,
+      "58877c79e092a2366d7b06aeb8ada6bd7e5c2a3b392b817b1e3633fdd1f07572"
+    ],
+    "mp4": [
+      172584,
+      "5df8c81c7419a3eaaae27c46872fe65f7779cb16fca7d7de79b207cf0128fd96"
+    ]
+  },
+  "balance-tower": {
+    "width": 640,
+    "height": 360,
+    "ms": 3875,
+    "webm": [
+      153140,
+      "46bb5d1b47f1e2de0894b650079165a567336d8ba24d560474efb0034b59266c"
+    ],
+    "mp4": [
+      186640,
+      "a67ee55967e9eac7731bd532099008eeb3a847c5191dac536a5c1b0801508e9a"
+    ]
+  },
+  "baseball-jackpot": {
+    "width": 544,
+    "height": 306,
+    "ms": 3042,
+    "webm": [
+      237036,
+      "4d45cecf7a0b2f0d28d47239aeba022a4504cc2b2615c13b461b659565b7f650"
+    ],
+    "mp4": [
+      292673,
+      "bfa918244b26b368d4ecb09a8dbcca3b315d973b256bf8596052a3392e7cfb6a"
+    ]
+  },
+  "billiards": {
+    "width": 640,
+    "height": 360,
+    "ms": 3667,
+    "webm": [
+      141488,
+      "69fecee3dfba26c9edc54cbb3832e8d66220f65d952b814d957ce13e1371d5a1"
+    ],
+    "mp4": [
+      178712,
+      "a2641c0d9df8c0ac8a1e8b7e4c8e9f812769322733b1a29aa1fb3e7cebf897c1"
+    ]
+  },
+  "bowling": {
+    "width": 640,
+    "height": 360,
+    "ms": 3042,
+    "webm": [
+      156951,
+      "9fb1f9f1850d3b071e8e5b61e9e27d6f86cd765603eedf03185bc08d0f03650c"
+    ],
+    "mp4": [
+      189718,
+      "a76f7a2b2100f0cd6389e0162b1aa0ba906684e62893dc7120a4e8576591c7d2"
+    ]
+  },
+  "checkers": {
+    "width": 640,
+    "height": 360,
+    "ms": 3500,
+    "webm": [
+      145430,
+      "cdb618b8af5855dce9101f5c82bd73f2947e78dd7d80d54f35ce34f7d1d656b6"
+    ],
+    "mp4": [
+      179811,
+      "68426ec3c50a976cf3d4164bcd05c2fcc5921bfc8fc9177746d51f9a2df9f9ca"
+    ]
+  },
+  "chess": {
+    "width": 544,
+    "height": 306,
+    "ms": 4667,
+    "webm": [
+      142924,
+      "6b11d6fcd8a440e36fd56be8474435d99ecbc88b70734e07983a3b34c809b717"
+    ],
+    "mp4": [
+      177533,
+      "f80beecf961c1de4f725962798dbe91f756f579d557bf38ac6d3724607d435c6"
+    ]
+  },
+  "choice-ten": {
+    "width": 640,
+    "height": 360,
+    "ms": 4167,
+    "webm": [
+      184402,
+      "c16f700e91b4fccf2e8135afd5132d869344dd55e32f418c08ea646d67b860e3"
+    ],
+    "mp4": [
+      229853,
+      "6857c193fcc1927deb329e4b7bfe1193c906174e61158eb0420fe7fa266155f3"
+    ]
+  },
+  "connect-four": {
+    "width": 640,
+    "height": 360,
+    "ms": 3875,
+    "webm": [
+      150133,
+      "32728143d76ee99dc86d1626dd52800c0ce92b98e8ed4cdf1c093518804eb780"
+    ],
+    "mp4": [
+      189334,
+      "c0cbb9bde7707a3cb1e5bfc919b5ebfd988913cec110022ef7858f498482ba5e"
+    ]
+  },
+  "croon": {
+    "width": 640,
+    "height": 360,
+    "ms": 4292,
+    "webm": [
+      150032,
+      "b5c9cfffc5540fe8b1f660ac2419ea12281e66135769ae7f648b334efc9418df"
+    ],
+    "mp4": [
+      190114,
+      "66ae4377a8b979619461c965af0f7071bd539481a0a7fa036d99c87f930e5b6d"
+    ]
+  },
+  "crystal-pop": {
+    "width": 640,
+    "height": 360,
+    "ms": 5167,
+    "webm": [
+      200926,
+      "1ecc3edf4407131648366b35d777507bf4f75b9a1bb77140c8cbcd57d3cb58a4"
+    ],
+    "mp4": [
+      252777,
+      "c60cf1e5e94ecb10a9ba317f64d212b26d838b73f966611424183cc212731783"
+    ]
+  },
+  "cube-four": {
+    "width": 704,
+    "height": 396,
+    "ms": 4667,
+    "webm": [
+      155880,
+      "31fb9748a9a43d96672eb0b0e527ed3408ca2de8e6493a0f01625684686c4749"
+    ],
+    "mp4": [
+      193693,
+      "351ed67a71649dd10ebf51c8abf5ddfa9a4281f9e157f1d1b62eaefe14866f1e"
+    ]
+  },
+  "darts": {
+    "width": 608,
+    "height": 342,
+    "ms": 3500,
+    "webm": [
+      221577,
+      "70c8c3710bf7a87b812cf2eb5e7581fc8746123b926e5808b9ea27d6467183df"
+    ],
+    "mp4": [
+      277842,
+      "25b83bf23c44285c7ed53e3896accea511bfbd2489141d875a23a408d02a848e"
+    ]
+  },
+  "diamond-game": {
+    "width": 640,
+    "height": 360,
+    "ms": 4542,
+    "webm": [
+      133486,
+      "8e2b98917e54d55a6f93b31b7473764768a3cf0b2d86bd35ec18ae603d213790"
+    ],
+    "mp4": [
+      167054,
+      "09e49ffe7ac0686f2d5d5384ce7e39ed9d130c0c9dca5b3d5a3e4588bfc72a82"
+    ]
+  },
+  "dobon-quiz": {
+    "width": 672,
+    "height": 378,
+    "ms": 4000,
+    "webm": [
+      169286,
+      "401493f218477b64853c747515799f35ae4d13a52dd1dd6907262e7040bf21c0"
+    ],
+    "mp4": [
+      210642,
+      "dc2ce4495101e74bc69893787907ae83e0736f9672b297233037968ef1673b53"
+    ]
+  },
+  "dungeon-jackpot": {
+    "width": 640,
+    "height": 360,
+    "ms": 4084,
+    "webm": [
+      176586,
+      "37abd5dcb9aa1bb01263fd971f3f105bf3bc6a9eb7f6bcd5e8487121b01b665d"
+    ],
+    "mp4": [
+      221497,
+      "28d2388e29a7d60fbec42a5807c33c0b0ce5d35e6534a69e7f4cc590339d803b"
+    ]
+  },
+  "five-bomber": {
+    "width": 640,
+    "height": 360,
+    "ms": 4834,
+    "webm": [
+      179617,
+      "af46ec7180a034a9000d53b29b1e2d2d80bbd32b4ed5b02ffe8e57eaf9bcc901"
+    ],
+    "mp4": [
+      227978,
+      "8ab92c0ffaf886f407a2d691ce7727b2f974bd49b1aa6e8ccf1fe7b60b3f95f8"
+    ]
+  },
+  "go": {
+    "width": 576,
+    "height": 324,
+    "ms": 3792,
+    "webm": [
+      165062,
+      "cb44cef2215378d589533db8877057a75ea28d91585d64d9039e94fa270a4b07"
+    ],
+    "mp4": [
+      202864,
+      "7f6213506cda1fa53382127c9ea91d9e08d108f23168d054a331b96243047880"
+    ]
+  },
+  "gomoku": {
+    "width": 480,
+    "height": 270,
+    "ms": 3917,
+    "webm": [
+      238884,
+      "c663cee41168992a92443517d96badb84d8ec8f0f8a92783b9467e859bfebbb1"
+    ],
+    "mp4": [
+      289003,
+      "9fdafd30f4c9551175e25cf9f158643393fa6db2ee4215bea42bc88a8c5b06bd"
+    ]
+  },
+  "grand-prix": {
+    "width": 640,
+    "height": 360,
+    "ms": 4792,
+    "webm": [
+      207718,
+      "e755816f47bc9b7402b899c15c10dc19dff3c3b177df2473cbb6c1ed2fbe0ef5"
+    ],
+    "mp4": [
+      264289,
+      "a127d062b96ca1539d10514e5e2704e9ce72454ace3e55246f29c8914cc041b9"
+    ]
+  },
+  "gravity-balance": {
+    "width": 544,
+    "height": 306,
+    "ms": 3417,
+    "webm": [
+      203939,
+      "2570f2053d4385cd68c253923a0c145861073c38b51e711f60dfc0f0e67ffbdf"
+    ],
+    "mp4": [
+      251929,
+      "01e2438612c0e3365ac37a0bdfe145f6b975243036cc0754417072f79cba969f"
+    ]
+  },
+  "gravity-crash": {
+    "width": 640,
+    "height": 360,
+    "ms": 3750,
+    "webm": [
+      164117,
+      "c60a6d76db1567d24fe97ba08db5c43d69a7f06031a21919ec0878d715bdae4e"
+    ],
+    "mp4": [
+      204362,
+      "0f1a96bb2648c24f1f5ba5bc6222906dca47fd6ce3713f91225da5b7f2cfdbc9"
+    ]
+  },
+  "gunman": {
+    "width": 544,
+    "height": 306,
+    "ms": 3125,
+    "webm": [
+      249756,
+      "1f8252d166d96c7ed7676a8f401594dc7acdd72b44bc0cdfe41c6f319fae215d"
+    ],
+    "mp4": [
+      289297,
+      "3e9e42ae0fd8c8b8aabe664c765792f554bbbd0b093cdd118940c5c3c188031f"
+    ]
+  },
+  "gymkhana": {
+    "width": 544,
+    "height": 306,
+    "ms": 3000,
+    "webm": [
+      162019,
+      "6412bb55a35c29d738324192d92d4d8620fd03c6201aaafc70f3e5edf3bec340"
+    ],
+    "mp4": [
+      202343,
+      "45d73a799f2246ae1d67e20592de6c9da99693bfb45b85807734c5b203f0742a"
+    ]
+  },
+  "hanger-toss": {
+    "width": 576,
+    "height": 324,
+    "ms": 3459,
+    "webm": [
+      129066,
+      "da0b7954afc272bfdb0b51a23abea516cdd495e961699e387a93fc0f55992a39"
+    ],
+    "mp4": [
+      160070,
+      "e97cae0857bf26cc173a3b146d400a0391ac9b9be4edebeab59089b7d6d4560b"
+    ]
+  },
+  "homerun-impact": {
+    "width": 512,
+    "height": 288,
+    "ms": 3125,
+    "webm": [
+      269356,
+      "178ea33d90830034e2a5539d03a68a58745ee94363208561d1b276442742dc0a"
+    ],
+    "mp4": [
+      307350,
+      "4bdeb6e3bcdf2e91bef69dc3fd6167bfaee7a5286f998af7777a4e0433f803f0"
+    ]
+  },
+  "kanji-travelers": {
+    "width": 480,
+    "height": 270,
+    "ms": 3250,
+    "webm": [
+      236208,
+      "2ceb03b2757b6b3d6774954064bf4231c378db8ab5391a03803077a6968d4002"
+    ],
+    "mp4": [
+      299771,
+      "c3cbe1325e08044b14f4d1734280e121f65cacc4a2d7bc0a2c93d64dd62cd479"
+    ]
+  },
+  "kingdom-wars": {
+    "width": 608,
+    "height": 342,
+    "ms": 4084,
+    "webm": [
+      155898,
+      "68f0cf909bca37877855d05c57b07ce34c28856fc42265fadce46cd50bcf2df3"
+    ],
+    "mp4": [
+      194395,
+      "8996a30cee3628c8ce42230986649bebf361b644739e1c9d0d25e8b6c5516047"
+    ]
+  },
+  "kyudo": {
+    "width": 576,
+    "height": 324,
+    "ms": 4000,
+    "webm": [
+      178893,
+      "4e6641a2100e4639919d56c1bf33f1cd6b5d2399770cacaa3c730c95af899d03"
+    ],
+    "mp4": [
+      232715,
+      "a36f8fc4b3fde91a88daecf57a54be98ef9311e71a616d380ac61e70d05d4848"
+    ]
+  },
+  "labyrinth-duel": {
+    "width": 640,
+    "height": 360,
+    "ms": 4417,
+    "webm": [
+      202771,
+      "b9063bb12dc3b82e7072a6b71d1274f48426d2baa57f05d29167032d08d184e7"
+    ],
+    "mp4": [
+      251717,
+      "baad47750d2861e6f34700a83bf295ba023b21985c6be54c1e07e70cb18c23c0"
+    ]
+  },
+  "life-jackpot": {
+    "width": 512,
+    "height": 288,
+    "ms": 3334,
+    "webm": [
+      208034,
+      "eb81091c3e7b49047362afbd3abb60e790da471a9bbaebcf1874c5409d9d24fb"
+    ],
+    "mp4": [
+      256352,
+      "c30b3827c737b47310912784ac3a95728dbdd508cd338290e5ddf83fd5b579c9"
+    ]
+  },
+  "marble-push": {
+    "width": 608,
+    "height": 342,
+    "ms": 4042,
+    "webm": [
+      156267,
+      "02fc383e9e2f9ded391add6b2d4cb593f3fcaa07121114142d5cfedef0c786f1"
+    ],
+    "mp4": [
+      195396,
+      "d0db4bbc525a3c99deb67afcd7d3120d420f00b24abc9ec1890a4356bc7aa90c"
+    ]
+  },
+  "medal-pusher": {
+    "width": 480,
+    "height": 270,
+    "ms": 4167,
+    "webm": [
+      310635,
+      "76a4a72d59ec68c9c3698d1a3d13fec487196116dc6e3ea745455cf5334a65e7"
+    ],
+    "mp4": [
+      309934,
+      "44a9841e922b81131de7faa6088a305bd0738850c480e223eebc85d584f68ae9"
+    ]
+  },
+  "new-year-jump": {
+    "width": 608,
+    "height": 342,
+    "ms": 3084,
+    "webm": [
+      152216,
+      "4593d95a5cc8c311e0dad40e68eded444230d7ed00b7ef817b163343f3e722ac"
+    ],
+    "mp4": [
+      193596,
+      "727ee2e5a7c64a3bb86b9f8628a61b6d42d2356c6af69f3dcacddac56a1d4ca9"
+    ]
+  },
+  "otoshidama-gacha": {
+    "width": 640,
+    "height": 360,
+    "ms": 3042,
+    "webm": [
+      177464,
+      "3bf3654d1a1312f997083ee9e95b042cf2995479b9294c93b30ad68903aab7e6"
+    ],
+    "mp4": [
+      223621,
+      "865ac71b610e956332395a7327ee7e9da799b8e8cd51ce48d9829f39dfc83872"
+    ]
+  },
+  "reversi": {
+    "width": 704,
+    "height": 396,
+    "ms": 4084,
+    "webm": [
+      159205,
+      "ea127d0cced22e0736a156d68c1bd07e5b7d8c9aab317a60b8fca17f7ace6c79"
+    ],
+    "mp4": [
+      193674,
+      "b1b005c25b37863cb0c3e760f7b0efbdb054ffb56b4ea3fb34168c53b5d51a3d"
+    ]
+  },
+  "sector-01": {
+    "width": 576,
+    "height": 324,
+    "ms": 4000,
+    "webm": [
+      127863,
+      "8ece6da5eab3efe34f82b3806e5fef7236d79afed354e952087c7611bb71cffe"
+    ],
+    "mp4": [
+      158883,
+      "a6bdabd93b919a3c123b3c2341568246c6280b9efd38d8de15a61af749a8aabf"
+    ]
+  },
+  "sector-02": {
+    "width": 608,
+    "height": 342,
+    "ms": 3709,
+    "webm": [
+      151825,
+      "e69e900bbe40e223a8af19e039eb926d42d0088eae9e8839e17fdc53470728a7"
+    ],
+    "mp4": [
+      185960,
+      "b0046f9eac573c8f569b8e082f592d5dbf67670da5843979fbe9b89d332066ed"
+    ]
+  },
+  "sector-03": {
+    "width": 576,
+    "height": 324,
+    "ms": 3500,
+    "webm": [
+      145609,
+      "a7709ad2b3d5043ba1727098ac5055b83b2e16a87c7071cf464810445a3dcfff"
+    ],
+    "mp4": [
+      183677,
+      "96085cbac6181d4640966ea93dd1190b039d8afcdd889e9ca347cafaf45ce47d"
+    ]
+  },
+  "sector-04": {
+    "width": 576,
+    "height": 324,
+    "ms": 3334,
+    "webm": [
+      141047,
+      "c5b38ccc9cf0f43f81de0b5b3a6f09f5262f30148d1790fa3ab62b968bc4a14c"
+    ],
+    "mp4": [
+      174880,
+      "b6473b1834411d6449f839299be489614ca1aab5958327b740a0ddd05019b3e7"
+    ]
+  },
+  "sector-11": {
+    "width": 576,
+    "height": 324,
+    "ms": 3375,
+    "webm": [
+      144321,
+      "1fc173bf6a15dc53f27dec253d00f497b54ce997d389067be0181853fdda4bb4"
+    ],
+    "mp4": [
+      178798,
+      "ebafc2ba6eb4748099e2fc6bc8fad36a6b3df12ae9383ca0443e50dd6f4838ea"
+    ]
+  },
+  "shogi": {
+    "width": 544,
+    "height": 306,
+    "ms": 4500,
+    "webm": [
+      139910,
+      "7b2cf3d2205f51ef877fabdbf0dc55d1e01fc0adea775da40a0abf5e2a8c91a7"
+    ],
+    "mp4": [
+      177997,
+      "6c29c662ef11fdb6bc7ab1db65fa3775609e9c0d6faeb85163ff3553efc5c644"
+    ]
+  },
+  "sky-stack": {
+    "width": 640,
+    "height": 360,
+    "ms": 4542,
+    "webm": [
+      144552,
+      "6a7c74e78bb6e0769733a1cbcf01ebf0864d1f791429acb71d253e24388c04e5"
+    ],
+    "mp4": [
+      183294,
+      "b7783f3188c082e5476e101548926736409c538134113dcb798347fefba4aec6"
+    ]
+  },
+  "steel-ball": {
+    "width": 640,
+    "height": 360,
+    "ms": 3834,
+    "webm": [
+      151056,
+      "32bf2cfd655d7fb05e128e270aaee8a08e7cd8db3f96b7dbfc3e646fd73efae4"
+    ],
+    "mp4": [
+      192271,
+      "b6d7fa8b1b2a3614154deaf82e7feceedef2c97020efd1310fdd15d3e6004f5a"
+    ]
+  },
+  "treasure-rail": {
+    "width": 480,
+    "height": 270,
+    "ms": 3959,
+    "webm": [
+      191618,
+      "41ae141adb78a0a3fd687e8ab353a359dac8897169596809b11b3f40dcf1eb5c"
+    ],
+    "mp4": [
+      238751,
+      "3b99e14c1630a9896735e4b5e5915c563770b56d5f13903b531c0a4893ee94f3"
+    ]
+  },
+  "trick-shot": {
+    "width": 544,
+    "height": 306,
+    "ms": 4459,
+    "webm": [
+      230648,
+      "a36e370243af1ea2075bdece2fa9b438c2c837d2ca7876ffa8580ddfe09d471a"
+    ],
+    "mp4": [
+      281708,
+      "1f7b23f3febea242d4de7d76a7e261530e9089a213ae365665d2d7e8ac8ea76f"
+    ]
+  },
+  "zero-dive": {
+    "width": 640,
+    "height": 360,
+    "ms": 4250,
+    "webm": [
+      136782,
+      "71c1f9d7807fb73a8f4432a929dc2d8f16bfac8bc0693beffeb053d6192d10e9"
+    ],
+    "mp4": [
+      176198,
+      "ae3ab75c4a94e7ddf7d4b0bee84b13545b43bbbbbf1c996e4f1ba444df6d6f2b"
+    ]
+  }
+}
