@@ -2,7 +2,7 @@
 The first two arguments are the matching DEV tests directory and output directory.
 No production API, score or WebSocket requests are made.
 """
-import sys,subprocess,re,mimetypes,os
+import sys,subprocess,re,os,tarfile
 from pathlib import Path
 from urllib.parse import urlsplit
 from contextlib import contextmanager
@@ -29,7 +29,12 @@ class Park:
                 return r.fulfill(path=f)
             self.errors.append(url.path)
             return r.abort()
-        if url.hostname=='cdn.jsdelivr.net':return r.abort()
+        if r.request.url=='https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js':
+            # Offline fixture, same release as the game. Omit NEXT_VENDOR to test the local fallback.
+            if not os.environ.get('NEXT_VENDOR'):return r.abort()
+            with tarfile.open(Path(os.environ['NEXT_VENDOR'])/'three-0.170.0.tgz') as archive:
+                return r.fulfill(body=archive.extractfile('package/build/three.module.js').read(),
+                    content_type='text/javascript',headers={'Access-Control-Allow-Origin':'*'})
         return r.fulfill(status=200,json={'ok':True,'rows':[],'rankings':[]},headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*'})
     def page(self,size,url=None,flat=True,reduced=False,init='',**kwargs):
         w,h=size
@@ -39,7 +44,7 @@ class Park:
         ctx.add_init_script("""window.WebSocket=class extends WebSocket{
           constructor(url,...rest){super(String(url).replace('wss://asobiroom-baseball.aza106302.workers.dev','ws://'+location.host),...rest)}
         };
-        Object.defineProperty(window,'AsobiNext',{get:()=>({roomActive:()=>!!document.querySelector('[data-next-room]')})});""")
+        window.addEventListener('DOMContentLoaded',async()=>{window.AsobiNext=(await import('/homerun/online/client.js?v=stadium1228a')).duels});""")
         if init:ctx.add_init_script(init)
         if flat:ctx.add_init_script("""const get=HTMLCanvasElement.prototype.getContext;
         HTMLCanvasElement.prototype.getContext=function(type,...args){return type.includes('webgl')?null:get.call(this,type,...args)};""")
@@ -109,8 +114,40 @@ def audio(browser,data):
         p.wait_for_function("activeBeds.size===1")
         p.evaluate("document.querySelector('#music').click()")
         p.wait_for_function("activeBeds.size===2")
-        p.keyboard.press('p');p.wait_for_function('activeBeds.size===0')
+        p.keyboard.press('p')
+        p.wait_for_function("activeBeds.size===2&&[...activeBeds].every(node=>node.context.state==='suspended')")
+        p.keyboard.press('p')
+        p.wait_for_function("activeBeds.size===2&&[...activeBeds].every(node=>node.context.state==='running')")
+        p.evaluate("document.querySelector('#pause').click()")
+        p.wait_for_function("activeBeds.size===0")
+        p.click('#resume')
+        p.wait_for_function("activeBeds.size===2")
         print('Music, effects, pause and mute OK')
+
+def saved(browser,data):
+    init="""if(!sessionStorage.seeded){
+      localStorage.setItem("asobiroom-impact-best-v2",JSON.stringify({score:8732,hrs:9}));
+      localStorage.setItem("asobiroom-impact-settings",JSON.stringify({muted:true,music:false,volume:.35}));
+      localStorage.setItem("asobiroom.catalog.favorites.v1",JSON.stringify(['homerun-impact','yacht']));
+      sessionStorage.seeded='1';
+    }"""
+    with client(browser,data,(375,667),flat=True,reduced=True,init=init) as p:
+        ready(p)
+        def check():
+            assert '8,732' in p.inner_text('#best')
+            assert p.get_attribute('#favorite','aria-pressed')=='true'
+            assert p.evaluate("JSON.parse(localStorage.getItem('asobiroom.catalog.favorites.v1')).includes('yacht')")
+            assert not p.is_checked('#music') and p.input_value('#volume')=='35'
+            assert p.is_checked('#gentle')
+        check()
+        p.select_option('#mode','practice')
+        p.tap('#start')
+        p.wait_for_selector('#stage[data-phase="pitch"]')
+        assert not p.evaluate("performance.getEntriesByType('resource').some(e=>e.name.includes('.mp3'))")
+        p.reload(wait_until='domcontentloaded')
+        ready(p)
+        check()
+        print('Legacy best, favorites, muted practice, reduce motion and reload OK')
 
 def pair(browser,data):
     with room(browser,data) as hub:
@@ -134,7 +171,7 @@ if __name__=='__main__':
             for job in jobs:
                 print('START',job)
                 {'lamps':lambda b,d:match_test.network(b,d,lamps=True),'restore':match_test.network,
-                 'pair':pair,'audio':audio,'contact':match_test.contact_game,'layouts':match_test.layouts,
+                 'pair':pair,'saved':saved,'audio':audio,'contact':match_test.contact_game,'layouts':match_test.layouts,
                  'play':preview_test.contest,'cpu':match_test.cpu,'gpu':preview_test.graphics,
                  'force':match_test.runthrough,'dive':match_test.dive,'aim':preview_test.accuracy}[job](browser,base)
                 print('PASS',job)
