@@ -1,4 +1,4 @@
-import { MeshRaster } from '../asobi-raster.js?v=3';
+import { MeshRaster } from '../asobi-raster.js?v=stadium1228a';
 // Project the actual Three scene, including the hand and the sweet spot.
 // No parallel pitch clock or camera interpolation on the compatibility path.
 export class FieldView extends MeshRaster {
@@ -12,7 +12,7 @@ export class FieldView extends MeshRaster {
     this.point = new T.Vector4();
   }
   resize(w, h, r) {
-    const k = Math.min(r, 1280 / w, 1150 / h, Math.sqrt(750000 / (w * h)));
+    const k = Math.min(r, 1280 / w, 1150 / h, Math.sqrt((this.reduced?320000:750000) / (w * h)));
     this.ratio = k;
     if (this.width !== Math.round(w * k) || this.height !== Math.round(h * k)) this.resizeSurface(w, h, k);
   }
@@ -176,9 +176,10 @@ export class FieldView extends MeshRaster {
     // A fixed home-run camera can still see the crowd rise and settle.
     const age = park.crowdAge.value;
     const key = age > 0 && age < 4 ? park.group.id + '/' + age : park.group.id;
-    if (this.background(scene, key)) {
+    const resting=team.resting;
+    if (this.background(scene, resting ? key + '/ready' : key)) {
       this.light =
-        park.id === 'bay'
+        park.lamps ? {x:-.48,y:.72,z:.50,ambient:.68,strength:.85} : park.id === 'bay'
           ? { x: 0.59, y: 0.74, z: 0.32, ambient: 0.88, strength: 0.55 }
           : { x: -0.46, y: 0.79, z: 0.39, ambient: 0.97, strength: 0.58 };
       let sky;
@@ -188,6 +189,10 @@ export class FieldView extends MeshRaster {
         else if (o !== park.scorePanel) this.object(o.userData.surge ? this.crowd(o) : o);
       });
       if (sky) drawSky(this, camera, sky);
+      if(resting){
+        this.light = { x: -0.41, y: 0.65, z: 0.64, ambient: 0.68, strength: 0.96 };
+        for(const mesh of resting)if(mesh.visible)this.object(mesh);
+      }
       this.saveBackground();
     }
     // Keep the live scoreboard out of the cached plate.
@@ -201,7 +206,7 @@ export class FieldView extends MeshRaster {
       if (o.material.transparent) transparent.push(o);
       else this.object(o);
     };
-    for (const k of scene.children) if (k !== park.group) k.traverseVisible(draw);
+    for (const k of scene.children) if (k !== park.group && !resting?.includes(k)) k.traverseVisible(draw);
 
     for (const m of transparent) this.object(m);
 
@@ -219,15 +224,15 @@ const size = 512,
   skies = [];
 function cloudLayer(source) {
   const uniforms = source.material.uniforms;
-  const sunset = uniforms.sunset.value;
+  const sunset = uniforms.sunset.value, night = uniforms.night.value;
   const { data, width: n } = uniforms.noiseTex.value.image;
   const pixels = new Uint32Array(size * 4 * rows);
   const sx = sunset ? 0.32 : -0.45,
     sy = sunset ? 0.18 : 0.45,
     sl = 1 / Math.hypot(sx, sy, 1);
-  const high = sunset ? [0.37, 0.32, 0.64] : [0.065, 0.43, 0.76];
-  const low = sunset ? [1, 0.75, 0.42] : [0.94, 0.99, 1];
-  const edge = sunset ? [1, 0.73, 0.62] : [0.95, 0.98, 1];
+  const high = night?[.016,.049,.15]:sunset ? [0.37, 0.32, 0.64] : [0.065, 0.43, 0.76];
+  const low = night?(sunset?[.62,.30,.46]:[.16,.31,.52]):sunset ? [1, 0.75, 0.42] : [0.94, 0.99, 1];
+  const edge = night?[.23,.29,.46]:sunset ? [1, 0.73, 0.62] : [0.95, 0.98, 1];
   const glow = [0.95, 0.7, 0.45];
   const smooth = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
   function mist(x, y) {
@@ -264,9 +269,9 @@ function cloudLayer(source) {
       py = (z / Math.max(0.055, y)) * 0.02;
     const cloud = mist(px, py) * 0.59 + mist(px * 2.1, py * 2.1) * 0.26 + mist(px * 5.7, py * 5.7) * 0.15;
     const cutoff = (sunset ? 0.54 : 0.48) + ch * 0.105;
-    const cover = smooth((cloud - cutoff) / 0.12) * (0.92 - ch * 0.18) * smooth((ch - 0.08) / 0.16);
+    const cover = smooth((cloud - cutoff) / 0.12) * (night?.39:0.92 - ch * 0.18) * smooth((ch - 0.08) / 0.16);
     const light = Math.max(0, (sx * x + sy * y - z) * sl);
-    const shine = 0.43 * light ** 30 + 0.6 * light ** 220 + smooth((light - 0.9992) / 0.00025);
+    const shine = night?0:0.43 * light ** 30 + 0.6 * light ** 220 + smooth((light - 0.9992) / 0.00025);
     let color = 0xff000000;
     for (let j = 0; j < 3; j++) {
       const channel = (low[j] + (high[j] - low[j]) * ch ** 0.65) * (1 - cover) + edge[j] * cover + glow[j] * shine;
@@ -283,7 +288,7 @@ function cloudLayer(source) {
 }
 
 function drawSky(raster, camera, source) {
-  const key = source.material.uniforms.sunset.value;
+  const key = source.material.uniforms.sunset.value+source.material.uniforms.night.value*2;
   const { pixels, sample } = (skies[key] ??= cloudLayer(source));
   const { width, height, depth, rgb32 } = raster;
   const p = camera.projectionMatrix.elements,

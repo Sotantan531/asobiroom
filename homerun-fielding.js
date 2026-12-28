@@ -16,19 +16,14 @@ export function fenceCrossing(a,b){
  return {point:q,fraction:t,fair:Math.abs(angle)<=Math.PI/4+1e-8,over:q.y-BALL_RADIUS>fenceHeight()};
 }
 export function reboundAtFence(p,v,cross){const r=Math.hypot(cross.point.x,cross.point.z),nx=cross.point.x/r,nz=cross.point.z/r,dot=v.x*nx+v.z*nz;p.x=cross.point.x-nx*.12;p.z=cross.point.z-nz*.12;p.y=cross.point.y;v.x-=1.38*dot*nx;v.z-=1.38*dot*nz;v.y*=.8;}
-export function contactBall({pitchSpeed,head,dx,dy,radius,sweet,timing,hand=1,height=1,pitchVy=0}){
- const nx=dx/(radius+.037),ny=dy/(radius+.037),nt=clamp(timing/.16,-1,1);
- const quality=clamp(1-.72*(nx*nx+ny*ny)-.48*nt*nt,.03,1);
- const incoming=pitchSpeed/3.6;
- const speed=(head*(.64+.38*quality)+incoming*(.10+.14*quality))*(1-.20*nt*nt);
- const attack=8+(1.1-height)*4;
- const incomingAngle=Math.atan2(pitchVy,incoming)*180/Math.PI;
- const angle=clamp(attack+Math.asin(clamp(dy/(radius*.90),-.98,.98))*180/Math.PI-incomingAngle*.18-Math.abs(nx)*4,-55,84);
- const spray=clamp((timing*6.0+nx*.23)*hand,-1.4,1.4),rad=angle*Math.PI/180;
- const spin={back:clamp((dy/(radius*.9)*280+attack*3-pitchVy*1.3)*(.55+.45*quality),-230,390),side:clamp((-nx*135-timing*350)*hand,-210,210)};
- return {speed,angle,spray,spin,quality,sweetHit:Math.hypot(dx,dy)<=sweet,velocity:{x:Math.sin(spray)*Math.cos(rad)*speed,y:Math.sin(rad)*speed,z:-Math.cos(spray)*Math.cos(rad)*speed}};
-}
+export {collision as contactBall} from './homerun/diamond/mechanics.js?v=stadium1228a';
+import {withWind,underDome} from './homerun/diamond/mound.js?v=stadium1228a';
 export function integrateBall(p,v,spin,_legacyArtist,dt){
+ if(spin?.dome)return underDome(freeBall,p,v,spin,_legacyArtist,dt);
+ if(spin?.air&&(spin.air.x||spin.air.z))return withWind(freeBall,p,v,spin,_legacyArtist,dt);
+ return freeBall(p,v,spin,_legacyArtist,dt);
+}
+function freeBall(p,v,spin,_legacyArtist,dt){
  const speed=Math.hypot(v.x,v.y,v.z);if(speed<1e-8){v.y-=9.81*dt;p.y+=v.y*dt;return;}
  const back=typeof spin==='number'?spin:spin?.back||0,side=typeof spin==='number'?0:spin?.side||0,horizontal=Math.max(.001,Math.hypot(v.x,v.z));
  const wx=-v.z/horizontal*back,wy=side,wz=v.x/horizontal*back;
@@ -56,7 +51,6 @@ export function planDefense(f){
  return {...forecast,...best,destination,catchable,high:f.angle>=25&&dest.t>1.5};
 }
 export function canCatch(f,defender){return Boolean(!f.hr&&!f.wall&&!f.foul&&!f.landed&&f.defense?.catchable&&f.age>=f.defense.catchPoint.t&&insideField(f.pos,.12)&&insideField(defender,.7)&&f.pos.y<=2.15&&f.pos.y>BALL_RADIUS&&Math.hypot(defender.x-f.pos.x,defender.z-f.pos.z)<1.05);}
-export function groundResult(f,positions){const d=Math.hypot(f.pos.x,f.pos.z);let pickup=Infinity;positions.forEach((p,i)=>{const chase=arrivalTime(Math.hypot(f.pos.x-p.x,f.pos.z-p.z),fielderProfile(i)),throwTime=Math.hypot(f.pos.x-19.4,f.pos.z+19.4)/28+.45;pickup=Math.min(pickup,chase+throwTime);});if(f.angle<8&&f.speed<175&&f.age+pickup<4.5)return {label:'ゴロアウト',out:true,bases:0};const returnTime=pickup+f.age,bases=d>95&&returnTime>10?3:d>55&&returnTime>7?2:1;return {label:bases===3?'三塁打':bases===2?'二塁打':'単打',out:false,bases};}
 export const SWEET_OFFSET=.65;
 export function swingPose(aim,elapsed,hand=1){if(elapsed<=0){const axis={x:hand*.32,y:.94,z:.12},n=Math.hypot(.32,.94,.12);for(const k of ['x','y','z'])axis[k]/=n;return {axis,grip:{x:-hand*.68,y:1.18,z:.35}};}const tilt=Math.max(-.12,Math.min(.12,(aim.y-1)*.1)),norm=Math.hypot(1,tilt),impact={x:hand/norm,y:tilt/norm,z:0},theta=(elapsed-.07)*22,axis={x:impact.x*Math.cos(theta),y:impact.y,z:Math.sin(theta)/norm};return {axis,grip:{x:aim.x-impact.x*SWEET_OFFSET,y:aim.y-impact.y*SWEET_OFFSET,z:0},contact:{x:aim.x,y:aim.y,z:0}};}
 

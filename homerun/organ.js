@@ -1,8 +1,9 @@
+import {broadcast} from './diamond/broadcast.js?v=stadium1228a';
 const playClock = globalThis.AsobiRoom?.clock ?? globalThis;
 // Bat, ball, organ and stands. All short voices share one audio clock;
 // only the active game schedules music. A pause cancels queued notes too.
 export function ballparkAudio(options) {
-  let context,
+  let bank,context,
     main,
     organ,
     air,
@@ -26,6 +27,7 @@ export function ballparkAudio(options) {
         limiter.ratio.value = 5;
         main.connect(limiter).connect((globalThis.AsobiRoom?.output(ctx, 'master') ?? ctx.destination));
         organ.connect(globalThis.AsobiRoom?.output(ctx, 'music', main) ?? main);
+        bank=broadcast(ctx,organ,globalThis.AsobiRoom?.output(ctx,'effects',main)??main,options,setup);
         keys = ctx.createPeriodicWave(
           new Float32Array(9),
           Float32Array.from([0, 0.85, 0.41, 0.23, 0.38, 0.12, 0.08, 0.03, 0.1]),
@@ -61,7 +63,8 @@ export function ballparkAudio(options) {
     organ.gain.setTargetAtTime(options.music ? 0.85 : 0, context.currentTime, 0.025);
     if (options.muted || !options.volume) stop();
     if (!options.music) stop('music');
-    if (running && options.music && options.volume && !options.muted) {
+    bank.gate(running);
+    if (bank.fallback && running && options.music && options.volume && !options.muted) {
       if (!timer) {
         next = context.currentTime + 0.035;
         timer = playClock.setInterval(schedule, 64);
@@ -157,7 +160,20 @@ export function ballparkAudio(options) {
           }
       });
     };
+    const played=bank.cue(name,power,pan);
+    if(played&&name==='hit'){
+      tone(at,159,61,.139,.21*power,'triangle',pan);
+      noise(at+.019,1200,.14,.092*power,.62,.002,-pan,450);
+      return;
+    }
+    if(played&&name!=='hr')return;
     switch (name) {
+      case 'relay':
+        noise(at,790,.155,.66,.55,.002,pan,270);return;
+      case 'throw':
+        noise(at,620,.125,.33,.79,.024,pan,2370);return;
+      case 'strikeout':
+        noise(at,510,.74,.26,.66,.07,pan,1400);return;
       case 'hit':
         noise(at, 3450, 0.081, power * 1.4, 0.7, 0.001, pan);
         noise(at + 0.005, 770, 0.22, 0.46, 0.9, 0.003, pan, 365);
@@ -179,6 +195,13 @@ export function ballparkAudio(options) {
         noise(at, 510, 0.16, 0.77, 0.64);
         tone(at, 175, 62, 0.13, 0.28, 'triangle');
         return;
+      case 'stands': {
+        const p=Math.max(.17,Math.min(.82,power));
+        noise(at,1100,.15,.43*p,.72,.002,pan,340);
+        noise(at+.024,2350,.049,.28*p,.78,.001,pan);
+        for(let j=0;j<4;j++)noise(at+.055+.039*j,568+360*j,.91,.27*p,.55,.04,pan+(j-1.5)*.16,739);
+        return;
+      }
       case 'wall':
         noise(at, 430, 0.26, 0.76 * power, 0.7, 0.004, pan);
         tone(at, 146, 48, 0.33, 0.33 * power, 'triangle', pan);
@@ -194,6 +217,11 @@ export function ballparkAudio(options) {
         noise(at, 225, 0.27, 0.33, 0.7, 0.088, pan, 1290);
         return;
       case 'hr':
+        if(played){
+          tone(at,104,39,.36,.26,'triangle');
+          noise(at+.08,1920,.31,.26,.7,.04,pan,510);
+          return;
+        }
         for (const s of [-1, 1]) {
           noise(at, 931 + s * 203, 1.86, 0.64, 0.41, 0.19, s * 0.81, 1400);
           noise(at + 0.26, 710, 1.64, 0.47, 0.79, 0.24, s * 0.41, 440);
@@ -225,12 +253,15 @@ export function ballparkAudio(options) {
     play,
     setup,
     gate,
+    phase(next){bank?.phase(next)},
     reset() {
+      bank?.reset();
       gate(false);
       step = 0;
     },
     dispose() {
       gate(false);
+      bank?.dispose();
       context?.close()?.catch(() => {});
     },
   };

@@ -128,6 +128,16 @@ export function createGallery(T, Batch, G, { v, id, rows, sections, span, rad, A
   audience.fill();
   audience.fillStyle = '#152c45';
   audience.fillRect(11, 2, 26, 9);
+  audience.fillRect(7,9,31,3);
+  audience.fillRect(17,14,3,3);
+  audience.fillRect(28,14,3,3);
+  for(const x of [4,37]){
+    audience.fillStyle='#fcf4da';
+    audience.fillRect(x,33,7,9);
+    audience.fillStyle='#edb895';
+    audience.fillRect(x,42,7,12);
+  }
+  audience.fillStyle='#172942';
   for (const x of [8, 28]) audience.fillRect(x, 71, 12, 24);
   const figures = [new T.PlaneGeometry(0.51, 1.12).translate(0, 0.56, 0.08), fans.geometry()];
   const age = { value: -1 };
@@ -148,6 +158,10 @@ export function createGallery(T, Batch, G, { v, id, rows, sections, span, rad, A
           `
         #include <begin_vertex>
         float tick=surge-abs(instanceMatrix[3].x)*.008;
+        if(tick>0. && tick<3.) {
+          float lean=.055*sin(9.*tick+instanceMatrix[3].x*3.)*sin(1.047*tick);
+          transformed.x+=lean*smoothstep(.45,1.,position.y);
+        }
         if(tick>0. && tick<3.) {
           float up=smoothstep(0.,.24,tick)*(1.-smoothstep(1.6,2.9,tick));
           transformed.y+=smoothstep(0.,.35,position.y)*up*(.29+.1*sin(tick*13.+instanceMatrix[3].z));
@@ -228,6 +242,7 @@ export function createGallery(T, Batch, G, { v, id, rows, sections, span, rad, A
 
 // Distant cloud layer on a sky dome. Sample one noise tile at three scales,
 // leaving the skyline, towers and roofs as real geometry in front of it.
+import {pennants} from './diamond/flood.js?v=stadium1228a';
 function atmosphere(T, G, bay) {
   const random = sequence(8191),
     n = 128,
@@ -240,11 +255,12 @@ function atmosphere(T, G, bay) {
   const dome = new T.Mesh(
     new T.SphereGeometry(340, 32, 16),
     new T.ShaderMaterial({
-      uniforms: { noiseTex: { value: texture }, sunset: { value: bay ? 1 : 0 } },
+      uniforms: { night: { value: G.userData.air ? 1 : 0 }, noiseTex: { value: texture }, sunset: { value: bay ? 1 : 0 } },
       vertexShader: `varying vec3 vDir; void main(){vDir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
       fragmentShader: `
       varying vec3 vDir;
       uniform float sunset;
+      uniform float night;
       uniform sampler2D noiseTex;
       float mist(vec2 p){return texture2D(noiseTex,p).r;}
       void main(){
@@ -261,6 +277,15 @@ function atmosphere(T, G, bay) {
         float cutoff=mix(.48,.54,sunset)+ch*.105;
         sky=mix(sky,shade,smoothstep(cutoff,cutoff+.12,cloud)*(.92-ch*.18)*smoothstep(.08,.24,ch));
         sky+=vec3(.95,.7,.45)*(.43*pow(light,30.)+.6*pow(light,220.)+smoothstep(.9992,.99945,light));
+        if(night>.5){
+          vec3 horizon=mix(vec3(.16,.31,.52),vec3(.62,.30,.46),sunset);
+          sky=mix(horizon,vec3(.016,.049,.15),pow(ch,.87));
+          float cloudCover=smoothstep(cutoff,cutoff+.12,cloud)*smoothstep(.15,.28,ch);
+          sky=mix(sky,vec3(.23,.29,.46),cloudCover*.39);
+          vec3 grid=d*167.;
+          float star=fract(sin(dot(floor(grid),vec3(39.3,85.4,28.7)))*6132.46);
+          sky+=smoothstep(.992,.998,star)*(1.-smoothstep(.08,.42,length(fract(grid)-.5)))*.64*ch*(1.-cloudCover);
+        }
         gl_FragColor=vec4(sky,1.);
       }`,
       side: T.BackSide,
@@ -283,7 +308,7 @@ function addScoreboard(T, G, z, name) {
   G.add(panel);
   panel.position.set(0, 15, z + 0.574);
   const gold = '#ffcd4b';
-  function paint({ hr = false, shots = 0, hrs = 0, score = 0, headline } = {}) {
+  function paint({ hr = false, shots = 0, hrs = 0, score = 0, headline, stat, club } = {}) {
     const g = c.createLinearGradient(0, 0, 768, 270);
     g.addColorStop(0, hr ? '#b7341e' : '#091634');
     g.addColorStop(0.7, hr ? '#f3631e' : '#154071');
@@ -303,7 +328,7 @@ function addScoreboard(T, G, z, name) {
     c.fillRect(0, 311, 768, 9);
     c.textAlign = 'center';
     c.font = 'bold 38px sans-serif';
-    c.fillText('★   A S O B I R O O M   ★', 384, 69);
+    c.fillText(club || '★   A S O B I R O O M   ★', 384, 69, 720);
     c.fillStyle = '#fffbee';
     c.font = 'italic 1000 114px sans-serif';
     c.fillText(headline || (hr ? 'HOME RUN!' : name), 384, 195, 730);
@@ -311,7 +336,7 @@ function addScoreboard(T, G, z, name) {
     c.fillRect(0, 235, 768, 72);
     c.fillStyle = '#e9fcff';
     c.font = 'bold 40px monospace';
-    c.fillText('BALL ' + String(shots).padStart(2, '0') + '    HR ' + hrs + '   ' + score + ' PT', 384, 283, 730);
+    c.fillText(stat || 'BALL ' + String(shots).padStart(2, '0') + '    HR ' + hrs + '   ' + score + ' PT', 384, 283, 730);
     for (let i = 0; i < 320; i += 5) {
       c.fillStyle = '#0002';
       c.fillRect(0, i, 768, 1);
@@ -410,52 +435,6 @@ export function addBallparkDetails(T, Batch, G, { id, v, rad, A, boardZ, rows, H
       [angle.x, angle.y, angle.z],
     );
   }
-  // Side stands sit on the original swept boxes. The long dimension
-  // follows the foul line. Wrap the caps, seats, barriers and access stairs
-  // in the same frame instead of using a second stadium coordinate system.
-  const coat = new T.CylinderGeometry(0.23, 0.193, 0.54, 6, 1, true);
-  const face = new T.IcosahedronGeometry(0.152, 0);
-  const cap = new T.CylinderGeometry(0.148, 0.173, 0.125, 6);
-  const galleryMaterial = new T.MeshLambertMaterial({ vertexColors: true });
-  const edges = [];
-  for (const side of [-1, 1]) {
-    const edge = new Batch();
-    for (let j = 0; j < 7; j++) {
-      const floor = 0.65 + j * 0.8;
-      edge.space([side * (31 + j * 2.3), floor, -27 + j * 2.3], [0, side * A, 0]);
-      edge.box(v.wall, [0, -0.35, -1.52], [57, 0.69, 0.086]);
-      edge.box(v.wall, [-28.53 * side, -floor / 2, 0], [0.082, floor, 3]);
-      edge.box(0x263c52, [0, 0.016, 0], [56.95, 0.032, 2.97]);
-      edge.box(trim, [0, -0.046, -1.558], [57.2, 0.09, 0.08]);
-      edge.box(trim, [-28.55 * side, -0.046, 0], [0.13, 0.09, 3]);
-      if (j === 0 || j === 6) {
-        for (let k = -28; k <= 28; k += 4) edge.box(light, [k, 0.457, -1.28], [0.066, 0.92, 0.063]);
-        edge.box(light, [0, 0.925, -1.28], [56, 0.075, 0.08]);
-        edge.box(light, [0, 0.55, -1.28], [56, 0.052, 0.063]);
-        edge.box(deep, [-28 * side, 0.55, -0.71], [0.14, 0.99, 1.28]);
-        edge.box(trim, [-28 * side, 1.06, -0.71], [0.17, 0.05, 1.31]);
-      }
-      for (let i = -26; i < 27; i += 2) {
-        if ((i + 26) % 12 === 4) {
-          edge.box(light, [i, 0.055, 0.05], [1.66, 0.11, 2.48]);
-          continue;
-        }
-        const chair = (i + j) % 3 ? 0x236489 : 0x184564;
-        edge.box(chair, [i, 0.32, 0.05], [1.38, 0.23, 1.32]);
-        edge.box(chair, [i, 0.62, 0.62], [1.39, 1, 0.21]);
-        if ((i + j) % 4) {
-          const shirt = [0x316795, 0xe25a37, 0xffd456, 0xf9f4df, 0x35a196][(i + j * 3 + 31) % 5];
-          for (const offset of [-0.33, 0.33]) {
-            const y = offset < 0 ? 0.017 * j : 0;
-            edge.add(coat, shirt, [i + offset, 0.706 + y, -0.062]);
-            edge.add(face, 0xd99c77, [i + offset, 1.08 + y, -0.094]);
-            edge.add(cap, deep, [i + offset, 1.182 + y, -0.094]);
-          }
-        }
-      }
-    }
-    edges.push(edge.mesh(G, galleryMaterial));
-  }
   metal.space();
   for (let i = 0; i < 96; i++) {
     const a = -A + i * step,
@@ -484,7 +463,7 @@ export function addBallparkDetails(T, Batch, G, { id, v, rad, A, boardZ, rows, H
   }
   if (id !== 'dome') {
     for (const side of [-1, 1]) {
-      for (const edge of [0.31, 0.63]) {
+      for (const edge of (G.userData.air?[.179,.31,.63]:[.31,.63])) {
         const a = edge * side,
           ctr = pt(a, 8 + rows * 1.5, 0);
         metal.space(ctr, [0, -a, 0]);
@@ -531,7 +510,9 @@ export function addBallparkDetails(T, Batch, G, { id, v, rad, A, boardZ, rows, H
   metal.box(light, [0, 20.24, boardZ], [24.5, 0.42, 1.35]);
   metal.mesh(G, new T.MeshStandardMaterial({ roughness: 0.65, metalness: 0.18 }));
   lit.mesh(G, new T.MeshBasicMaterial({ toneMapped: false }));
-  flags.mesh(G, new T.MeshLambertMaterial({ side: T.DoubleSide }));
+  const fabric=new T.MeshLambertMaterial({ side: T.DoubleSide });
+  flags.mesh(G, fabric);
+  const beat=pennants(fabric,G.userData.air);
   decals(T, G, id, rad, H);
   const sky = id !== 'dome' && atmosphere(T, G, id === 'bay');
   const board = addScoreboard(T, G, boardZ, v.name);
@@ -539,10 +520,8 @@ export function addBallparkDetails(T, Batch, G, { id, v, rad, A, boardZ, rows, H
     board: board.paint,
     scorePanel: board.panel,
     update(camera) {
+      if(beat)beat.value=document.documentElement.dataset.gentle==='true'?0:performance.now()*.006;
       if (sky) sky.position.copy(camera.position);
-      // The side grandstands sit wholly outside a narrow home-plate camera.
-      const skip = camera.position.z === 5.5 && camera.aspect < 1.53;
-      for (const edge of edges) edge.visible = !skip;
     },
   };
 }

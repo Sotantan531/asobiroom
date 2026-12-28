@@ -1,15 +1,18 @@
+import {pitchedFrame} from './diamond/mound.js?v=stadium1228a';
+import {fieldPlay,ballAt,names} from './diamond/diamond-field.js?v=stadium1228a';
+import {League} from './diamond/league.js?v=stadium1228a';
+import {snapshot} from './diamond/reel.js?v=stadium1228a';
 const playClock = globalThis.AsobiRoom?.clock ?? globalThis;
-import { createImpactFX } from '../homerun-fx.js?v=20261220c';
-import { BALL_TYPES, createBallDeck, scoreShot } from '../homerun-records.js?v=20261118sports';
+import { createImpactFX } from '../homerun-fx.js?v=stadium1228a';
+import { BALL_TYPES, createBallDeck, scoreShot } from '../homerun-records.js?v=stadium1228a';
 import {
   planDefense,
-  groundResult,
   integrateBall,
   fenceCrossing,
   reboundAtFence,
   canCatch,
   reboundAtStadium,
-} from '../homerun-fielding.js?v=stands20261211';
+} from '../homerun-fielding.js?v=stadium1228a';
 import {
   DELAY,
   STEP,
@@ -17,19 +20,18 @@ import {
   clamp,
   drawPitch,
   settingsFor,
-  pitchPosition,
   releaseTime,
   contact,
   playbackRate,
   advice,
-} from './atbat.js?v=20261220';
-import { openPark, VENUES, dimensions } from './park.js?v=20261220c';
-import { createClub } from './club.js?v=20261220';
-import { display } from './display.js?v=20261220c';
-import { director } from './lens.js?v=20261220';
-import { ballparkAudio } from './organ.js?v=20261220room';
-import { highlights } from './highlights.js?v=20261220';
-import { scorebook, drawShotReview, contactFeedback } from './scorebook.js?v=20261220';
+} from './atbat.js?v=stadium1228a';
+import { openPark, VENUES, dimensions } from './park.js?v=stadium1228a';
+import { createClub } from './club.js?v=stadium1228a';
+import { display } from './display.js?v=stadium1228a';
+import { director } from './lens.js?v=stadium1228a';
+import { ballparkAudio } from './organ.js?v=stadium1228a';
+import { highlights } from './highlights.js?v=stadium1228a';
+import { scorebook, drawShotReview, contactFeedback } from './scorebook.js?v=stadium1228a';
 // Prefer the game's original Three build. The site's vendored Three copy
 // can run the same scene if that module is unavailable.
 const T = await import('https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js').catch(
@@ -108,6 +110,7 @@ if (prefs.hand === '-1') $('hand').value = prefs.hand;
 if (Object.hasOwn(VENUES, prefs.stadium)) $('stadiumSelect').value = prefs.stadium;
 const hand = () => (Number($('hand').value) === -1 ? -1 : 1);
 function settings() {
+  if (league.active) return league.session.ability(style==='strong');
   return settingsFor($('meet').value, $('power').value, style === 'strong');
 }
 function save() {
@@ -161,6 +164,7 @@ function live() {
 }
 function phase(next) {
   state = stage.dataset.phase = next;
+  soundtrack.phase(next);
 }
 function schedule() {
   if (!raf && !document.hidden && !paused) raf = playClock.requestAnimationFrame(frame);
@@ -170,6 +174,7 @@ function releaseDrag() {
   drag = null;
 }
 function pause() {
+  league.match.pad?.cancel();
   paused = true;
   if (raf) {
     playClock.cancelAnimationFrame(raf);
@@ -190,7 +195,8 @@ function resume() {
 }
 const records = scorebook(pause, resume);
 function dialog(node) {
-  pause();
+  league.match.pad?.cancel();
+  if(!league.battle||!league.api?.roomActive())pause();
   node.showModal();
   node.scrollTop = 0;
 }
@@ -227,9 +233,11 @@ $('leave').onclick = () => {
     return;
   }
   $('options').close();
+  if (league.battle) { league.api.closeRoom(); return; }
   title();
 };
 function interrupt() {
+  if(league.battle&&league.api?.roomActive()){pause();return}
   if (live() && !playClock.paused && !document.querySelector('dialog[open]')) openOptions();
   else pause();
 }
@@ -315,12 +323,12 @@ const fx = createImpactFX(T, scene, camera, options),
 const club = createClub(T, scene, fx);
 const { ball, ballMaterial, fielders, resetDefense, updateDefense } = club;
 function applyStadium() {
-  const id = $('stadiumSelect').value,
-    practice = $('mode').value === 'practice';
-  const k = id + ':' + practice;
+  const id = league.home || $('stadiumSelect').value,
+    practice = league.active || $('mode').value === 'practice';
+  const k=id+':'+practice+(league.active?':night:'+league.wind.x+':'+league.wind.z:'');
   if (k === parkKey) return;
   park?.close();
-  park = openPark(T, scene, renderer, skyLight, sun, id, practice);
+  park = openPark(T, scene, renderer, skyLight, sun, id, practice, league.wind);
   const { left, right, center, height } = dimensions(id, practice);
   const side = left === right ? '両翼' + left : '左' + left + ' / 右' + right;
   $('stadiumNote').textContent = side + 'm・中堅' + center + 'm・高さ' + height + 'm';
@@ -333,6 +341,8 @@ function resize() {
   height = Math.max(1, stage.clientHeight);
   renderer.resize(width, height, pixelRatio);
   lens.resize(width, height);
+  league.air.resize(width,height);
+  if(state==='studio')league.review.wake();
   highlightsFX.resize(width, height, Math.min(devicePixelRatio || 1, 1.7));
   releaseDrag();
   if (state === 'menu') lens.closeup();
@@ -344,6 +354,7 @@ new ResizeObserver(() => {
   if (width !== stage.clientWidth || height !== stage.clientHeight) resize();
 }).observe(stage);
 function mode() {
+  if(league.active){applyStadium();return}
   const m = $('mode').value,
     practice = m === 'practice',
     hard = m === 'hard';
@@ -363,6 +374,9 @@ function mode() {
   applyStadium();
 }
 function styleUI() {
+  const strong=style==='strong',mode=$('dmStyle');
+  mode.textContent=strong?'強振':'ミート';mode.setAttribute('aria-pressed',strong);
+  mode.setAttribute('aria-label',strong?'強振中。ミートに変更':'ミート中。強振に変更');
   for (const id of ['contact', 'strong']) $(id).setAttribute('aria-pressed', String(style === id));
   $('cursor').classList.toggle('strongSwing', style === 'strong');
 }
@@ -400,6 +414,7 @@ function lock(on) {
   $('train').hidden = !on || runMode !== 'practice';
 }
 function drawIndicators() {
+  if(league.diamond)return;
   const host = $('ballIndicator');
   host.replaceChildren();
   deck.forEach((rarity, i) => {
@@ -436,6 +451,7 @@ function hud() {
   write('maxSpeed', Math.round(maxSpeed) + ' km/h');
   write('chain', combo > 1 ? combo + ' 連続ヒット' : '');
   $('progress').style.width = (runMode === 'practice' ? (shots % 10) * 10 : shots * 10) + '%';
+  if(league.active)league.hud();
 }
 function announce(title, detail = '', rating = '', win = false, lifetime = 1.34) {
   const o = $('popup');
@@ -451,6 +467,7 @@ function hidePop() {
   $('popup').classList.remove('show');
 }
 function clearRound() {
+  league.review.reset();
   soundtrack.reset();
   fx.reset();
   highlightsFX.reset();
@@ -477,6 +494,7 @@ function clearRound() {
   records.reset();
 }
 function title() {
+  league.reset();
   clearRound();
   phase('menu');
   lock(false);
@@ -490,9 +508,9 @@ function begin() {
   if (live() || document.querySelector('dialog[open]')) return;
   clearRound();
   mode();
-  save();
-  runMode = $('mode').value;
-  deck = createBallDeck();
+  if(!league.active)save();
+  runMode=league.active?'night':$('mode').value;
+  deck=league.active?Array(league.session.limit).fill('normal'):createBallDeck();
   $('menu').hidden = true;
   $('play').hidden = false;
   $('target').hidden = true;
@@ -504,8 +522,9 @@ function begin() {
   hud();
   soundtrack.unlock();
   sound('start');
-  write('hint', 'ドラッグで狙い、輪が重なるときに離そう');
+  write('hint',matchMedia('(pointer:fine)').matches?'マウスで狙ってクリック　Xで強振切替':'ドラッグで狙い、輪が重なるときに離そう');
   write('pitchLabel', '投球まで 2.2秒');
+  if(league.active&&!league.diamond||league.battle?.resuming){ resume(); return; }
   if (window.asobiActivity?.play) window.asobiActivity.play('homerun-impact');
   else window.asobiPlayer?.record('homerun-impact', 'start');
   resume();
@@ -513,7 +532,7 @@ function begin() {
 $('start').onclick = $('again').onclick = begin;
 $('settings').onclick = title;
 function nextPitch() {
-  if (runMode !== 'practice' && shots >= 10) {
+  if (league.active ? league.finished : runMode !== 'practice' && shots >= 10) {
     finish();
     return;
   }
@@ -526,8 +545,8 @@ function nextPitch() {
   highlightsFX.reset();
   hidePop();
   $('timing').hidden = true;
-  const index = shots % 10;
-  pitch = drawPitch(clock, index, deck[index]);
+  const index = league.diamond?shots:shots % 10;
+  pitch=league.active?league.throwAt(clock,index):drawPitch(clock,index,deck[index]);
   const rarity = BALL_TYPES[pitch.rarity];
   ballMaterial.color.setHex(rarity.color);
   ballMaterial.metalness = pitch.rarity === 'normal' ? 0 : 0.45;
@@ -535,16 +554,22 @@ function nextPitch() {
   ballMaterial.emissive.setHex(pitch.rarity === 'diamond' ? 0x16788c : pitch.rarity === 'gold' ? 0x664000 : 0);
   fx.rarity(pitch.rarity);
   phase('windup');
+  if(league.diamond)club.shiftInfield(league.fieldOptions.shift);
   swingAim = swingAt = flight = null;
   if (rarity.multiplier > 1) sound('bonus');
-  write('pitchLabel', rarity.name + ' ×' + rarity.multiplier + ' · 投球準備');
-  write('hint', '水色の輪が点線に重なったら離す');
+  write('pitchLabel', league.active ? (league.watch?'投球モーション':'投球準備') : rarity.name + ' ×' + rarity.multiplier + ' · 投球準備');
+  write('hint',league.watch?league.match.release||'投球を再現中':league.session?.inning?'ゾーンを外れる球は見送ろう':'水色の輪が点線に重なったら離す');
   drawIndicators();
 }
 function swing(stamp) {
-  if (!['pitch', 'windup'].includes(state) || swingAt !== null || paused) return;
+  if (!['pitch', 'windup'].includes(state) || swingAt !== null || paused || league.watch) return;
   swingAim = { ...aim, cfg: settings(), hand: hand(), strong: style === 'strong' };
-  swingAt = releaseTime(clock, stamp, last);
+  swingAt = releaseTime(clock, league.scale===1?stamp:last+(stamp-last)*league.scale, last);
+  if(league.battle){
+    const input=league.swing(pitch,swingAt,swingAim);
+    swingAt=input.at;swingAim=input.aim;
+  }
+  swingAim.delta=swingAt-pitch.start-pitch.duration;
   fx.swing(swingAim.strong);
   sound('swing', 1, -swingAim.hand * 0.47);
 }
@@ -552,7 +577,7 @@ function adjust(x, y) {
   aim.x = clamp(aim.x + x, -0.85, 0.85);
   aim.y = clamp(aim.y + y, 0.25, 1.95);
 }
-const ready = () => ['returning', 'waiting', 'windup', 'pitch'].includes(state) && !paused && swingAt === null;
+const ready = () => !league.pending && !league.watch && ['returning', 'waiting', 'windup', 'pitch'].includes(state) && !paused && swingAt === null;
 input.addEventListener('pointerdown', (e) => {
   if (!ready() || drag || e.button !== 0 || e.isPrimary === false) return;
   e.preventDefault();
@@ -560,11 +585,21 @@ input.addEventListener('pointerdown', (e) => {
   try {
     input.setPointerCapture(e.pointerId);
   } catch {}
+  pointBat(e);
   drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
   soundtrack.unlock();
   sound('tick', 0.39);
 });
+function pointBat(e){
+  if(e.pointerType!=='mouse'||!ready()||$('zone').hidden)return false;
+  const rect=$('zone').getBoundingClientRect();
+  if(!rect.width||!rect.height)return false;
+  const x=(e.clientX-rect.left)/rect.width,y=(e.clientY-rect.top)/rect.height;
+  aim.x=clamp((x-.5)*.9,-.85,.85);aim.y=clamp(1.55-y*1.05,.25,1.95);
+  return true;
+}
 function move(e) {
+  if(pointBat(e))return;
   if (e.pointerId !== drag?.id || !ready()) return;
   const scale = ((2 * Math.tan((camera.fov * Math.PI) / 360) * 5.5) / height) * 1.35;
   adjust((e.clientX - drag.x) * scale, -(e.clientY - drag.y) * scale);
@@ -591,12 +626,18 @@ $('favorite').addEventListener('click', () => {
 });
 document.addEventListener('keydown', (e) => {
   if (e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
+  if(state==='studio'&&e.code==='Escape'&&!document.querySelector('dialog[open]')){
+    e.preventDefault();$('nightEnd').click();return;
+  }
   if (e.code === 'KeyP' && !e.repeat && live()) {
     if ($('options').open) $('options').close();
     else if (!paused) openOptions();
     return;
   }
   if (paused || !live() || e.target.closest('button,input,select,a,summary')) return;
+  if(e.code==='KeyX'&&!e.repeat&&ready()){
+    e.preventDefault();$('dmStyle').click();return;
+  }
   if (e.code === 'Space' && state === 'replay') {
     e.preventDefault();
     if (!e.repeat) returnToBox();
@@ -626,6 +667,7 @@ function miss(rating, timing = null, info = {}) {
 }
 function impact() {
   const info = contact(pitch, swingAt, swingAim, swingAim.cfg, swingAim.hand);
+  league.track(info);
   const { hit, speed, angle, spray, spin, rating, timing, offset, sweetHit, velocity, dx, dy } = info;
   if (info.miss) {
     miss(rating, timing, info);
@@ -655,16 +697,22 @@ function impact() {
     clean,
     golden: estimated >= 110 || (sweetHit && speed * 3.6 >= 160),
   };
-  flight.replayPath = [{ t: 0, x: flight.pos.x, y: flight.pos.y, z: flight.pos.z }];
+
   flightAccumulator = 0;
   flight.defense = planDefense(flight);
+  flight.livePlay=fieldPlay(flight,league.fieldOptions);
+  if(flight.livePlay?.foul){flight.foul=true;flight.livePlay=null}
+  if(flight.livePlay&&!flight.livePlay.automatic)flight.defense.index=flight.livePlay.index;
+  flight.replayPath=[snapshot(0,flight.pos,fielders[flight.defense.index])];
   resetDefense();
   shots++;
   phase('flight');
+  league.match.field(flight);
   maxSpeed = Math.max(maxSpeed, flight.speed);
   ball.visible = true;
   ball.position.copy(flight.pos);
-  sound('hit', sweetHit ? 1 : 0.61, hit.x * 0.6);
+  sound('hit',sweetHit?1:clamp(flight.speed/193,.48,.89),hit.x*.6);
+  flight.spark=sweetHit||rating==='JUST!';
   hitStop = clean ? 0.082 : 0.028;
   shake = clean ? 0.2 : 0.06;
   fx.hit(flight.pos, sweetHit, rating === 'JUST!', flight.golden);
@@ -676,7 +724,7 @@ function impact() {
     Math.round(flight.speed) + ' km/h · ' + Math.round(angle) + '°',
     rating,
     clean,
-    0.95,
+    .42,
   );
   $('telemetry').hidden = false;
   write('speed', Math.round(flight.speed) + ' km/h');
@@ -686,7 +734,9 @@ function impact() {
   hud();
 }
 function returnToBox() {
-  if (flight?.hr && flight.replayPath.length > 3) {
+  const keepRace=!!flight?.livePlay?.split;
+  league.match.hide();
+  if (!league.diamond && !league.battle && flight?.hr && flight.replayPath.length > 3) {
     replay = { frames: flight.replayPath, elapsed: 0, index: 1, first: true };
     flight = null;
     phase('replay');
@@ -714,8 +764,8 @@ function returnToBox() {
   returnClock = 0;
   if (swingAt === null || clock - swingAt > 0.27) swingAt = null;
   releaseDrag();
-  write('pitchLabel', shots >= 10 && runMode !== 'practice' ? '集計中' : '打席へ戻ります');
-  write('hint', lastShot ? advice(lastShot) : '照準を調整できます');
+  write('pitchLabel', (league.active ? league.finished : shots >= 10 && runMode !== 'practice') ? '集計中' : '打席へ戻ります');
+  if(!keepRace)write('hint', lastShot ? advice(lastShot) : '照準を調整できます');
   if (lastShot?.miss && lastShot.timing === null) write('lastDistance', '—');
 }
 $('skipReplay').onclick = () => {
@@ -771,6 +821,7 @@ function settleShot(f, rating = '') {
     offset: Number.isFinite(f.offset) ? Math.round(f.offset * 100) : null,
     angle: Number.isFinite(f.angle) ? Math.round(f.angle) : null,
   };
+  const plate=league.take(f,pitch,swingAim,hand());
   combo = result.combo;
   score += result.points;
   if (result.points > 0) maxDistance = Math.max(maxDistance, f.distance || 0);
@@ -793,13 +844,18 @@ function settleShot(f, rating = '') {
     : '+0pt · コンボリセット';
 
   const shortName = f.miss || f.foul || out ? contactFeedback(f) + ' · +0pt' : breakdown;
-  announce(name, shortName, rating, !!f.hr, f.hr ? 2.1 : 1.62);
+  if(league.active){
+    const detail=plate.speed?plate.speed+' km/h  ·  '+plate.angle+'°  ·  '+plate.distance+' m':contactFeedback(f);
+    announce(plate.label,detail,rating,!!f.hr, f.hr ? 2.1 : 1.23);
+    if(f.stadiumHit)sound('stands',.85,clamp(f.pos.x/110,-.7,.7));
+  }else announce(name, shortName, rating, !!f.hr, f.hr ? 2.1 : 1.62);
   lastShot = { miss: !!f.miss, hr: !!f.hr, angle: f.angle, timing: f.timing, dx: f.dx, dy: f.dy };
   write('lastContact', contactFeedback(f));
   write('lastDistance', f.distance ? Math.round(f.distance) + 'm' : '—');
   write('hint', advice(lastShot));
   if (!f.hr && result.points) sound('hitScore', combo);
-  else if (!f.miss && !f.hr) sound('mitt', 0.67);
+  else if (!f.miss && !f.hr && !f.livePlay) sound('mitt', 0.67);
+  if(league.diamond&&plate.label.includes('三振'))sound('strikeout');
   if (Number.isFinite(f.timing)) {
     $('timing').querySelector('i').style.left = clamp(50 + (f.timing * 50) / 0.16, 1, 99) + '%';
   }
@@ -810,7 +866,7 @@ function settleShot(f, rating = '') {
     shake = 0.35;
     sound('large');
   }
-  park.board({ hr: !!f.hr, shots, hrs, score });
+  if(!league.active)park.board({ hr: !!f.hr, shots, hrs, score });
 }
 function registerLanding(f, distance) {
   if (f.landed) return;
@@ -819,16 +875,12 @@ function registerLanding(f, distance) {
   }
   f.landed = true;
   f.landAge = f.age;
+  f.landing={x:f.pos.x,z:f.pos.z};
   f.distance = distance;
   if (f.hr && f.distance < 130) fx.celebrate(f.pos);
-  if (!f.foul && !f.out) {
-    f.verdict = f.hr
-      ? { label: 'ホームラン', out: false, bases: 4 }
-      : groundResult(
-          f,
-          fielders.map((g) => g.position),
-        );
-    if (!f.verdict.out) total += distance;
+  if(f.hr&&!f.foul){
+    f.verdict={label:'ホームラン',out:false,bases:4};
+    total+=distance;
   }
   $('lastDistance').textContent = Math.round(distance) + 'm';
   settleShot(f, f.rating);
@@ -837,8 +889,57 @@ function registerLanding(f, distance) {
 function flightStep(dt) {
   const f = flight;
   f.age += dt;
+  if(f.livePlay){
+    const play=f.livePlay,contest=!league.active,end=contest?play.t:play.finish;
+    const t=contest?Math.min(f.age,end):f.age;
+    if(league.diamond){
+      league.match.track(play,t);
+      for(const leg of play.throws){
+        if(leg.carry)continue;
+        if(t>=leg.release&&t-dt<leg.release)sound('throw',1,clamp(leg.a.x/38,-.75,.75));
+        if(t>=leg.at&&t-dt<leg.at)sound('relay',leg.out?1:.74,clamp(leg.b.x/38,-.75,.75));
+      }
+    }
+    f.pos.copy(ballAt(play,t));ball.position.copy(f.pos);
+    if(league.diamond&&!play.automatic){
+      // Once caught, the ball is inside a glove until the next release.
+      ball.visible=t<play.t||play.throws.some(s=>!s.carry&&t>=s.release&&t<s.at);
+    }
+    if(!league.diamond&&t-f.replayPath.at(-1).t>=1/30&&f.replayPath.length<650)
+      f.replayPath.push(snapshot(t,f.pos,fielders[f.defense.index]));
+    if(play.wall&&t>=play.wall&&!f.wall){f.wall=true;sound('wall')}
+    if(play.dome&&t>=play.dome&&!f.domeHit){
+      f.domeHit=t;sound('wall');announce('天井に直撃！','落下地点に注目',f.rating,false,1.2);
+    }
+    if(!f.landed&&t>=play.t&&!f.collected){
+      league.match.hide();f.collected=true;sound('mitt',.8);
+      if(!contest&&!play.automatic)write('hint',names[play.index]+(play.dive?' 飛び込み！':' 捕球')+
+        (play.throws.length?' → '+play.throws.map(s=>['中継','一塁','二塁','三塁','本塁'][s.bag]).join(' → '):''));
+    }
+    if(t>=end&&!f.landed){
+      f.landed=true;f.landAge=t;f.distance=play.distance??Math.hypot(f.pos.x,f.pos.z);
+      f.verdict=play.verdict;f.out=f.verdict.out;
+      if(!f.out)total+=f.distance;
+      settleShot(f,f.rating);hud();
+      const race=play.throws.at(-1);
+      if(!contest&&play.split){
+        const moves=play.runs.filter(r=>r.n&&r.end-r.n>=2).map(r=>
+          ['','一','二','三'][r.n]+'走 → '+(r.out?'本塁アウト':r.end===4?'生還':'三塁'));
+        if(moves.length)write('hint',moves.join('　'));
+        else write('hint',league.match.splitText(play));
+      }else if(play.split)write('hint',league.match.splitText(play));
+      else if(!contest&&Number.isFinite(race?.deadline)){
+        write('hint',names[play.index]+(play.dive?' 飛び込み':'')+'　送球 '+(race.at+(race.tag||0)).toFixed(2)+'秒 / 走者 '+race.deadline.toFixed(2)+'秒');
+      }
+    }
+    if(f.age>(contest?end+.44:play.showUntil??end+.99))returnToBox();
+    return;
+  }
   if (f.out) {
-    ball.position.lerp(fielders[f.defense.index].userData.mitt, 0.37);
+    const defender=fielders[f.defense.index];
+    ball.position.lerp(defender.userData.mitt,.37);
+    if(f.replayPath&&f.age-f.replayPath.at(-1).t>=1/30&&f.replayPath.length<650)
+      f.replayPath.push(snapshot(f.age,ball.position,defender));
     if (f.age - f.landAge > 1.3) returnToBox();
     return;
   }
@@ -847,7 +948,13 @@ function flightStep(dt) {
     sound('rise', 1, f.pos.x / 100);
   }
   f.prev.copy(f.pos);
-  if (!f.landed) integrateBall(f.pos, f.vel, f.spin, false, dt);
+  if(!f.landed){
+    if(integrateBall(f.pos,f.vel,f.spin,false,dt)&&!f.domeHit){
+      f.domeHit=f.age;
+      sound('wall',.78,clamp(f.pos.x/100,-.8,.8));
+      announce('天井に直撃！','落下地点に注目',f.rating,false,1.2);
+    }
+  }
   else {
     f.vel.y -= 9.81 * dt;
     f.vel.x *= Math.exp(-1.15 * dt);
@@ -858,10 +965,11 @@ function flightStep(dt) {
   if (!f.landed && !f.wall && !f.hr) {
     const crossing = fenceCrossing(f.prev, f.pos);
     if (crossing) {
-      f.foul = !crossing.fair;
-      if (crossing.fair) {
+      f.foul ||= !crossing.fair;
+      if (crossing.fair&&!f.foul) {
         if (crossing.over) {
           f.hr = true;
+          f.burstAt=f.age;
           f.defense.catchable = false;
           hrs++;
           sound('hr');
@@ -869,7 +977,8 @@ function flightStep(dt) {
           shake = 0.264;
           highlightsFX.celebration();
           fx.celebrate(f.pos);
-          park.board({ hr: true, shots, hrs, score });
+          if(league.active)park.board({hr:true,headline:'HOME RUN!',stat:Math.round(f.speed)+' KM/H'});
+          else park.board({ hr: true, shots, hrs, score });
           hud();
 
           announce('HOMERUN!', Math.round(distance) + 'm / ' + Math.round(f.speed) + 'km/h', f.rating, true, 1.84);
@@ -934,7 +1043,7 @@ function flightStep(dt) {
   ball.position.copy(f.pos);
   ball.rotation.x += dt * 25;
   if (f.replayPath && f.age - f.replayPath[f.replayPath.length - 1].t >= 1 / 30 && f.replayPath.length < 650)
-    f.replayPath.push({ t: f.age, x: f.pos.x, y: f.pos.y, z: f.pos.z });
+    f.replayPath.push(snapshot(f.age,f.pos,fielders[f.defense.index]));
   if ((f.landed && f.age - f.landAge > (f.hr ? 2.4 : 1.3)) || f.age > 18) {
     if (!ballResults[f.index]) settleShot({ ...f, out: true }, f.rating);
     returnToBox();
@@ -950,6 +1059,13 @@ function finish() {
   fx.reset();
   highlightsFX.reset();
   $('play').hidden = true;
+  if(league.active){
+    soundtrack.gate(false);
+    const r=league.session;
+    sound('finish',league.diamond?Number(r.score>r.runs[1-r.player]):hrs);
+    if(league.diamond)window.asobiPlayer?.record('homerun-impact','clear');
+    league.finish();return;
+  }
   $('result').hidden = false;
   $('result').scrollTop = 0;
   soundtrack.gate(false);
@@ -962,6 +1078,7 @@ function finish() {
   );
   records.save({ runMode, score, hrs, maxDistance, ballResults });
   drawShotReview(shotHistory);
+  league.review.buttons();
   $('newBest').hidden = score <= saveBest.score;
   window.asobiShare?.mount($('shareTarget'), 'homerun-impact', [
     score.toLocaleString() + ' pt',
@@ -982,8 +1099,13 @@ function finish() {
 }
 function guides() {
   const visible = ['waiting', 'pitch', 'windup'].includes(state);
+  $('dmStyle').hidden=!visible||league.watch||league.pending||swingAt!==null;
   $('zone').hidden = $('cursor').hidden = !visible;
-  $('target').hidden = state !== 'pitch' || swingAt !== null;
+  $('target').hidden = (state !== 'pitch' && !(state==='windup'&&league.session?.name==='lab')) || swingAt !== null;
+  if(league.watch || league.pending){
+    $('zone').hidden=$('cursor').hidden=$('target').hidden=true;
+    return;
+  }
   if (!visible) return;
   const a = screen(-0.45, 1.55),
     b = screen(0.45, 0.5),
@@ -1035,6 +1157,8 @@ function playReplay(dt) {
 }
 function advance(dt) {
   if (!live()) return 0;
+  if(state==='studio')return dt;
+  if((state==='windup'||state==='pitch')&&league.active)dt*=league.scale;
   if (hitStop > 0) {
     const hold = Math.min(dt, hitStop);
     hitStop -= hold;
@@ -1048,17 +1172,23 @@ function advance(dt) {
     if (lens.returning(returnClock)) {
       resetDefense();
       swingAt = swingAim = null;
-      if (runMode !== 'practice' && shots === 10) {
+      if (league.active ? league.finished&&!league.battle : runMode !== 'practice' && shots === 10) {
         finish();
         return 0;
       }
       phase('waiting');
-      waitTime = 2.2;
-      park.board({ shots, score, hrs });
+      waitTime = !league.active&&!lastShot?.hr?1.12:2.2;
+      if (league.active){
+        league.board();
+        league.between();
+        if(league.finished){finish();return 0}
+      }else park.board({ shots, score, hrs });
       $('timing').hidden = !Number.isFinite(lastShot?.timing);
     }
   }
   if (state === 'waiting') {
+    if(league.finished){finish();return 0}
+    if(league.pending)return dt;
     waitTime -= dt;
     write('pitchLabel', '投球まで ' + Math.max(0, waitTime).toFixed(1) + '秒');
     if (waitTime <= 0) nextPitch();
@@ -1069,10 +1199,15 @@ function advance(dt) {
     const r = BALL_TYPES[pitch.rarity];
     write(
       'pitchLabel',
-      r.name + ' ×' + r.multiplier + ' · ' + pitch.name + ' ' + Math.round(pitch.speed) + ' km/h',
+      (league.active?'':r.name + ' ×' + r.multiplier + ' · ') + pitch.name + ' ' + Math.round(pitch.speed) + ' km/h',
     );
   }
   if (state === 'pitch' || state === 'windup') {
+    if(league.echoAt&&league.watch&&swingAt===null&&clock>=league.echoAt.at-DELAY){
+      swingAim=league.echoAt.aim;swingAt=league.echoAt.at;
+      swingAim.delta=swingAt-pitch.start-pitch.duration;
+      fx.swing(swingAim.strong);sound('swing',1,-swingAim.hand*.47);
+    }
     if (swingAt !== null && clock >= swingAt) {
       // Present the actual instant of contact. Never advance the ball a
       // second time by the pitch frame that just ended.
@@ -1082,14 +1217,10 @@ function advance(dt) {
     }
     if (state === 'pitch') {
       const progress = (clock - pitch.start) / pitch.duration;
-      const pos = pitchPosition(pitch, progress);
-      if (swingAt !== null) {
-        const k = clamp((clock - swingAt + DELAY) / DELAY, 0, 1);
-        pos.z *= 1 - k * k;
-      }
+      const pos=pitchedFrame(pitch,clock-pitch.start,swingAim?.delta);
       ball.visible = true;
       ball.position.set(pos.x, pos.y, pos.z);
-      ball.rotation.x -= dt * 29;
+      ball.rotation.x -= dt * (pitch.rpm ? pitch.rpm * Math.PI / 30 : 29);
       ball.rotation.y += dt * pitch.bx * 14;
       if (progress > 1 + 0.18 / pitch.duration) miss('見送り');
     }
@@ -1106,10 +1237,43 @@ function advance(dt) {
 }
 function render(dt, visual) {
   const menu = state === 'menu';
-  if (menu) lens.closeup();
+  if(league.match.wasPitching&&!['windup','pitch','waiting'].includes(state)){
+    lens.batting();league.match.wasPitching=false;
+  }
+  if(!live())renderer.adapt(0,false,false);
+  if(state==='studio'){
+    if(!league.review.tick(dt))return;
+    const clip=league.review.clip,stamp=league.review.time-clip.contact;
+    if(clip.field&&stamp>=0)league.runners.field(clip.field,stamp);
+    else league.runners.update(clip.mask!=null,clip.mask,{age:stamp,...clip.run},true);
+    league.roof(camera,ball);
+    park.update(camera,clip.hr?stamp-clip.cross:-1);
+    renderer.render(park,club,fx.layers);
+    league.air.draw(park,camera,null,options.gentle);
+    league.review.copy();return;
+  }
+  if(league.active&&flight?.livePlay)league.runners.field(flight.livePlay,flight.age);
+  else league.runners.update(league.session?.inning,league.session?.inning?.runners,flight);
+  if (menu) { league.match.wasPitching=false;lens.closeup();league.pan(camera,options.gentle) }
   else if (flight) {
+    if(flight.livePlay)club.liveDefense(flight.livePlay,league.active?flight.age:Math.min(flight.age,flight.livePlay.t));
     lens.chase(flight, dt, shake);
-    const distance = flight.distance ?? Math.hypot(flight.pos.x, flight.pos.z);
+    // Pick up wide drives before they leave the narrower portrait frustum.
+    if(flight.age<=.18||!flight.livePlay){
+      const p=flight.pos,u=clamp(flight.age/.18,0,1),k=u*u*(3-2*u);
+      camera.lookAt(k*p.x,1+(p.y-1)*k,-13+(p.z+13)*k);
+    }
+    if(flight.livePlay&&flight.age>.18){
+      const p=flight.pos,q=clamp((flight.age-.18)/.48,0,1),high=Math.max(0,p.y-2);
+      const inside=clamp(p.x/18,-1,1),focus=flight.age>=flight.livePlay.t?.5:.27;
+      camera.position.x+=q*(p.x-inside*8.4-camera.position.x);
+      camera.position.y+=q*(7.8+high-camera.position.y);
+      camera.position.z+=q*(p.z+12-5.5*Math.abs(inside)-camera.position.z);
+      camera.lookAt(p.x,p.y+focus,p.z);camera.fov+=q*((camera.aspect<1?55:43)-camera.fov);
+      camera.updateProjectionMatrix();
+      if(league.diamond)league.match.firstBase(camera,flight);
+    }
+    const distance = flight.distance ?? (flight.livePlay&&flight.age>=(flight.livePlay.ground?.t??flight.livePlay.t)?flight.livePlay.distance:null) ?? Math.hypot(flight.pos.x, flight.pos.z);
     write('liveDistance', Math.round(distance) + ' m');
   }
   fill.intensity = menu ? 1.68 : 0.58;
@@ -1122,24 +1286,27 @@ function render(dt, visual) {
   if (showHitter) {
     const elapsed = swingAt === null ? 0 : clamp(clock - swingAt + DELAY, 0, 0.34);
     const spot = swingAt !== null && swingAim ? swingAim : aim;
-    const load = menu
-      ? 0.36
-      : state === 'windup'
-        ? clamp((clock - pitch.start + 0.9) * 1.42, 0, 1)
-        : state === 'pitch'
-          ? clamp(1 - (clock - pitch.start) / pitch.duration, 0.1, 1)
-          : 0;
-    club.updateBatter(spot, elapsed, spot.hand ?? hand(), load, menu);
+    const until=pitch&&['windup','pitch','flight','returning'].includes(state)?pitch.start+pitch.duration-clock:null;
+    const idle=until==null&&!options.gentle&&!menu?Math.sin(3.8*clock):0;
+    club.updateBatter(spot,elapsed,spot.hand??hand(),menu,until,idle);
   }
   club.update(showHitter, menu);
+  if(!menu){
+    const fromMound=league.match.viewpoint(camera,width,height,state);
+    if(!fromMound&&league.match.wasPitching)lens.batting();
+    league.match.wasPitching=fromMound;
+  }
+  const catchTarget=state==='waiting'?league.match.call:pitch;
+  const receive=state==='pitch'?clamp((clock-pitch.start-pitch.duration+.05)/.17,0,1):0;
+  club.receiving(league.match.wasPitching,catchTarget,receive);
   camera.updateMatrixWorld();
   if (live()) {
     guides();
     if (state === 'flight' || state === 'windup' || state === 'pitch' || state === 'replay') {
-      const active = Boolean(flight && !flight.landed) || state === 'pitch' || state === 'replay';
+      const active = Boolean(flight && !flight.landed && ball.visible) || state === 'pitch' || state === 'replay';
       fx.update(dt, ball.position, active, style === 'strong', visual);
       const track = active || (flight?.landed && flight.age - flight.landAge < 1.15);
-      const p = track ? screen(ball.position.x, ball.position.y, ball.position.z) : null;
+      const p = track && ball.visible ? screen(ball.position.x, ball.position.y, ball.position.z) : null;
       highlightsFX.update(
         visual,
         p,
@@ -1148,8 +1315,12 @@ function render(dt, visual) {
       );
     }
   }
+  league.roof(camera,ball);
   park.update(camera, celebration);
-  renderer.render(park, club, fx.layers);
+  {
+    renderer.render(park, club, fx.layers);
+    league.air.draw(park,camera,flight,options.gentle);
+  }
 }
 let fpsTime = 0,
   frameCount = 0,
@@ -1184,17 +1355,63 @@ function frame(t) {
   // camera work without discarding simulation steps on an ordinary frame.
   const real = Math.min(elapsed, state === 'pitch' || state === 'windup' ? 0.6 : 0.16);
   const dt = advance(real);
+  renderer.adapt(elapsed,live(),state==='flight'||state==='replay'||state==='studio'||state==='returning');
   render(dt, Math.min(real, 0.095));
   sample(elapsed);
-  if (live()) schedule();
+  if (live()&&!league.pending&&(state!=='studio'||!league.review.hold))schedule();
 }
-styleUI();
+function startReview(c){
+  if(!c||state!=='result')return;
+  if(league.desk.dialog.open)league.desk.dialog.close();
+  $('result').hidden=true;$('play').hidden=true;
+  fx.reset();highlightsFX.reset();
+  phase('studio');league.review.open(c);resume();
+}
+function endReview(){
+  if(state!=='studio')return;
+  phase('result');league.review.close();
+  fx.reset();highlightsFX.reset();resetDefense();
+  ball.visible=false;lens.batting();
+  if(league.battle)league.matchReview();
+  else if(league.active)league.desk.end();
+  else{
+    $('result').hidden=false;
+    $('again').focus({preventScroll:true});
+  }
+  render(0,0);
+}
+const league=new League({
+  scene,camera,T,club,write,resume,schedule,review:startReview,back:endReview,
+  title,start:begin,state:()=>state,board:x=>park.board(x),refresh:hud,
+  unlock:()=>soundtrack.unlock(),
+  readyRoom(){
+    globalThis.AsobiRoom?.close?.();
+    for(const k of ['options','guide','rankDialog'])if($(k).open)$(k).close();
+    if(state==='studio')endReview();
+  },
+  modal:el=>{if(!el.open)dialog(el)},
+  restart:t=>{aim={x:0,y:1};waitTime=t;last=0;resume()},
+  restore:(i,row)=>{
+    shots=i+1;
+    if(row.bases===4)hrs++;
+    ballResults[i]={code:['×','H','2B','3B','HR'][row.bases]};
+  },
+});
+$('dmStyle').onclick=()=>{
+    if(!ready())return;
+    style=style==='strong'?'contact':'strong';styleUI();sound('tick',.4);
+    input.focus({preventScroll:true});
+  };
+  styleUI();
 mode();
 syncAudio();
 resetDefense();
 resize();
 $('start').disabled = false;
 write('start', '打席に立つ');
+league.match.ready();
 
-globalThis.AsobiRoom?.connect({ active: live });
+globalThis.AsobiRoom?.connect({
+  active:live,online:()=>!!league.battle&&!!league.api?.roomActive(),
+});
 document.addEventListener('asobi:pause', releaseDrag);

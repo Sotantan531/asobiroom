@@ -1,5 +1,5 @@
 /* Network-first PWA cache; never touches localStorage, IndexedDB or remote records. */
-const CACHE = 'asobiroom-shell-v38';
+const CACHE = 'asobiroom-shell-v39';
 // Use the same URLs as the HTML. A versioned request must never fall
 // back to an unrelated script from an earlier release.
 const SHELL = [
@@ -28,7 +28,7 @@ const SHELL = [
   '/home-dashboard.js?v=case1',
   '/home-community.js?v=d1prep20261226',
   '/home-theme.js?v=20261222',
-  '/home-catalog.js?v=yacht20261228',
+  '/home-catalog.js?v=stadium1228a',
   '/home-theater.js?v=yacht20261228',
   '/asobi-guides.js?v=yacht20261228',
   '/home-preview.js?v=yacht20261228',

@@ -20,7 +20,7 @@
     { id: 'kyudo', title: '弓道 — 一射の間', href: '/kyudo.html', cue: '28mと60mの的を狙う', genre: 'スポーツ・体感', description: '28mの近的と60mの遠的で、個人戦や3〜6人の団体戦をオンラインでも。遠的は五色的の得点制と霞的の的中制から選べます。', weight: 2, oneHand: true, minutes: 3, timeLabel: '2射〜100射', publishedAt: '2026-11-18T23:00:00+09:00' },
     { id: 'sector-02', title: '隔離区画 02｜呪われた屋敷', href: '/sector-02/', cue: '足音を聞き分けて脱出', genre: 'アクション・反射神経', description: '左右の足音を聞き分け、光で化け物を追い返す。針を合わせて南京錠を開けよう。', weight: 2, oneHand: true, minutes: 3, timeLabel: '約2〜5分', publishedAt: '2026-11-18T04:15:00+09:00' },
     { id: 'gunman', title: '早撃ちガンマン', href: '/gunman.html', cue: '合図が出たら早撃ち', genre: 'アクション・反射神経', description: '鐘が鳴るまで撃つな。6つの決闘モードとオンライン対戦で荒野の名手へ。', weight: 0, oneHand: true, minutes: 2, timeLabel: '約1〜3分', publishedAt: '2026-11-17T17:00:00+09:00' },
-    { id: 'homerun-impact', title: 'ホームラン・インパクト', href: '/homerun-impact.html', cue: '10球で何本打てる？', genre: 'スポーツ・体感', description: '狙って、離して、かっ飛ばす。4つの球種に挑む10球のホームラン競争。', weight: 2, oneHand: true, minutes: 3, timeLabel: '約3分', publishedAt: '2026-11-17T15:40:00+09:00' },
+    { id: 'homerun-impact', title: 'ホームラン・インパクト', href: '/homerun-impact.html', cue: '10球勝負・野球の試合', genre: 'スポーツ・体感', description: '10球のホームラン競争と投打を交代する野球の試合。CPU戦と友達とのオンライン対戦に対応。', weight: 2, oneHand: true, minutes: 3, timeLabel: '約3分', publishedAt: '2026-11-17T15:40:00+09:00' },
     { id: 'zero-dive', title: '深海ゼロダイブ', href: '/zero-dive/', cue: '答えの0はいくつ？', genre: 'パズル・脳トレ', description: '0の数を見極めて潜航。10問のクイズで深海の奥へ。', weight: 1, oneHand: true, minutes: 3, timeLabel: '約3〜5分', publishedAt: null },
     { id: 'darts', title: 'FLIGHTLINE DARTS', href: '/darts/', cue: '持ち点をぴったり0に', genre: 'スポーツ・体感', description: '狙いを定めてスワイプ。多彩なルールでダーツ対戦。', weight: 1, oneHand: true, minutes: 5, timeLabel: '約5〜10分', publishedAt: null },
     { id: 'dobon-quiz', title: 'ドボンクイズ', href: '/dobon-quiz/', cue: '11個の中にハズレ1つ', genre: 'パズル・脳トレ', description: '制限時間は80秒。たった1つのドボンを避けよう。', weight: 0, oneHand: true, minutes: 80 / 60, timeLabel: '約80秒', publishedAt: null },
@@ -55,7 +55,7 @@
     bowling:'ボウリング ボーリング ストライク スペア', 'crystal-pop':'クリスタル 宝石 マッチ3 パズル'
   });
   // Only advertise modes that can be started from the corresponding catalog instructions.
-  const online = new Set(['yacht', 'kyudo', 'gunman', 'reversi', 'darts', 'billiards', 'gravity-crash']);
+  const online = new Set(['homerun-impact', 'yacht', 'kyudo', 'gunman', 'reversi', 'darts', 'billiards', 'gravity-crash']);
   const shared = new Set(['yacht', 'gunman', 'reversi', 'darts', 'billiards', 'gravity-crash', 'shogi', 'bowling']);
   const casual = new Set(['yacht', 'new-year-jump', 'gunman', 'otoshidama-gacha', 'crystal-pop', 'reversi', 'shogi']);
   const guided = new Set(['bowling', 'reversi', 'new-year-jump', 'darts', 'crystal-pop', 'sector-02', 'zero-dive', 'kyudo']);

@@ -1,0 +1,487 @@
+#nightAir{z-index:1;pointer-events:none;user-select:none}
+.ticket #nightOpen{
+  width:100%;display:flex;align-items:center;justify-content:flex-start;gap:11px;
+  margin:0 0 13px;min-height:47px;padding:5px 13px;color:#fffbec;background:#122e5b;
+  border:1px solid #43669b;box-shadow:0 2px 0 #0a2244;
+}
+#nightOpen svg{width:31px;height:31px;flex-shrink:0;transform:rotate(-20deg)}
+#nightOpen b{font-weight:950;font-size:16px;letter-spacing:.02em}
+#nightOpen span{margin-left:auto;font-size:12px;color:#fdd673}
+#nightOpen i{font-size:25px;line-height:1;font-style:normal}
+#stage[data-night] #play{--shade:#0b1932ef}
+#stage[data-night] #modeLabel{background-color:#a43227}
+#stage[data-night] .scorebug strong{font-size:1.24em}
+#stage[data-night] #pitchLabel,#stage[data-night] #chain{letter-spacing:0}
+#stage[data-night] #ballIndicator{gap:4px}
+#stage[data-night] #nightReport+#ballIndicator{padding-top:4px}
+#nightReport{
+  display:flex;justify-content:space-between;gap:9px;padding:6px 10px;
+  font-size:12px;background:var(--shade);line-height:1.4;font-weight:750;
+}
+#nightDetail{color:#ffdb73;font-weight:850}
+#nightPanel,#nightCut,#nightStamp,#nightBeacon{position:absolute;z-index:3}
+#nightPanel{
+  inset:0;display:grid;place-items:safe center;overflow:auto;overscroll-behavior:contain;
+  padding:calc(var(--safe-b) + 50px) var(--safe-x) var(--safe-b);
+  background-color:#06183654;align-content:safe center;
+}
+#nightBeacon{right:var(--safe-x);top:22%;z-index:6}
+#nightBeacon:empty{display:none}
+.nlSignal{
+  display:grid;gap:12px;width:min(100%,369px);padding:18px;
+  background:#091a35eb;border-top:4px solid #e95439;box-shadow:0 8px 25px #0711274a;
+  border-radius:12px;text-align:center;
+}
+.nlSignal b{font-size:16px;font-weight:900;color:#ffdb73}
+.nlSignal small{color:#bed0ee}
+.nlPitcher{
+  display:grid;text-align:left;grid-template-columns:minmax(0,1fr) 43%;align-items:center;gap:13px
+}
+.nlPitcher select,.nlPitcher input{width:100%;display:block;min-width:0}
+.nlPitcher select{margin-bottom:6px;background:#203d71;color:#fff8e6;font-size:13px}
+.nlPitcher input{accent-color:#ffce4b}
+.nlNine{display:grid;gap:3px;grid-template-columns:repeat(3,1fr);aspect-ratio:1/1}
+.nlNine button{padding:0;background:#23385b;border:1px solid #567498;min-height:34px;font-size:14px}
+.nlNine button[aria-pressed=true]{background:#ffce4b;color:#122b50;outline:2px solid #fff3e8;outline-offset:-4px}
+#nightStamp{
+  top:max(10px,env(safe-area-inset-top));left:var(--safe-x);
+  width:fit-content;max-width:calc(100% - var(--safe-x) * 2);
+  padding:8px 11px;background:#0d1e39e8;color:#ffebc8;
+  border-radius:6px;border-left:3px solid #ffb047;font-size:13px;font-weight:820;
+}
+#nightCut{
+  bottom:var(--safe-b);left:50%;transform:translateX(-50%);width:min(595px,100% - var(--safe-x) * 2);
+  padding:8px 10px 11px;display:grid;gap:5px;align-items:center;
+  background:#06172ff2;border-radius:12px;box-shadow:0 7px 18px #0b17373a;
+}
+.nlTime,.nlLenses{display:flex;align-items:center;gap:7px}
+.nlTime output{width:64px;font-size:12px;font-weight:750;color:#ffd553;text-align:center}
+.nlTime input{flex:1;min-width:0;height:22px;accent-color:#ffca48}
+.nlLenses button,.nlLenses select{flex:1;padding:0 5px;min-width:0;min-height:38px;font-size:13px;background:#263f62;color:#fff}
+.nlLenses select{flex:1.2}
+#nightEnd{background:#ffce4b;color:#0d1e39}
+.nightLegacy{font-size:12px;min-height:32px;margin-top:5px}
+#nightBox{
+  padding:0;border:0;overflow:hidden;
+  width:min(685px,100vw - 2 * var(--safe-x));max-width:none;
+  max-height:none;box-shadow:0 22px 70px #040f2461;
+}
+#nightBox::backdrop{background:#031027aa;backdrop-filter:blur(4px)}
+.nlShell{
+  max-height:calc(100svh - max(25px,env(safe-area-inset-top)) - var(--safe-b));
+  display:flex;flex-direction:column;min-height:0;
+}
+.nlTop{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:17px 22px 15px;background:#11274c;color:#fff9e9;border-bottom:4px solid #f65a39;
+}
+.nlTop span{color:#ffd453;font-weight:820;font-size:11px;letter-spacing:.066em}
+#nightHeading{margin:3px 0 0;font-size:23px;font-weight:950;line-height:1.25}
+#nightClose{background:#29476f;border:1px solid #8297b5;color:#fff;font-size:13px}
+#nightTabs{
+  display:grid;grid-template-columns:repeat(6,minmax(0,1fr));
+  padding:13px 18px 0;gap:4px;
+}
+#nightTabs button{
+  display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;
+  padding:7px 0;background:transparent;color:var(--muted);border-color:transparent;
+  font-weight:850;font-size:13px;
+}
+#nightTabs i{
+  font-style:normal;font-size:10px;line-height:1.12;
+  font-weight:760;letter-spacing:.055em
+}
+#nightTabs button[aria-pressed=true]{color:#fff6e0;background:#18457e;border-color:#1b568d}
+#nightTabs button[aria-pressed=true] i{color:#ffdf94}
+#nightTabs button:hover:not([aria-pressed=true]){background:var(--mist)}
+#nightBody{
+  overflow:auto;min-height:0;overscroll-behavior:contain;
+  padding:13px 22px 20px;
+}
+#nightBody h3,#nightBody h4,#nightBody p{margin:0}
+#nightBody h3{font-size:21px;line-height:1.35;font-weight:920}
+#nightBody h4{font-weight:900;font-size:16px}
+.nlHeadline,.nlIncoming,.nlStats,.nlPreferences,.nlRows li{
+  display:flex;align-items:center;gap:10px;justify-content:space-between;
+}
+.nlHeadline{margin:0 0 7px}
+.nlHeadline>span{font-size:13px;font-weight:850;color:var(--accent)}
+.nlIncoming{
+  margin:12px 0;padding:7px 12px;border-radius:8px;background:var(--mist);
+  font-weight:850;color:var(--accent);
+}
+.nlIncoming button{font-size:12px;padding-inline:9px;min-height:34px;color:var(--ink)}
+#nightBody p{font-size:13px;font-weight:600;color:var(--muted);line-height:1.63}
+.nlSplit{margin-block:15px 11px;display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.nlSplit>div{min-width:0;display:flex;flex-direction:column;gap:9px}
+.nlData{background:var(--mist);border-radius:10px;padding:15px;justify-content:center}
+.nlData button,.nlData select{background:var(--paper)}
+.nlStats{gap:7px}
+.nlStats button{flex:1;min-width:0;font-size:13px;padding:0 6px}
+.nlData small{font-size:11px;font-weight:700;color:var(--muted)}
+.nlData span,.nlVenue{font-size:14px;font-weight:790}
+#nightBody .nlCondition{color:var(--accent);font-weight:860}
+.nlField{font-weight:720;font-size:12px;display:flex;align-items:center;gap:10px}
+.nlField select{flex:1;min-width:0;width:100%;font-size:13px;min-height:38px}
+.nlSlider{
+  display:grid;grid-template-columns:auto 1fr;align-items:center;color:var(--ink);
+}
+.nlSlider span{font-weight:750;font-size:13px}
+.nlSlider b{text-align:right;font-size:13px}
+.nlSlider input{grid-column:1 / -1;width:100%;height:21px;margin:1px 0 0;accent-color:#db502b}
+.plateMap{display:block;width:100%;border-radius:8px;overflow:hidden}
+#nightBody .nlWind{font-size:13px;font-weight:820;line-height:1.2;color:var(--ink)}
+.nlPB{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.nlPB span{font-size:13px}
+.nlPB strong{font-style:italic;color:var(--accent);font-size:23px;font-weight:950}
+#nightBody .nlError{color:var(--accent);margin-block:9px;font-weight:780}
+.nlPreferences{margin:8px 0;font-size:12px;font-weight:700;color:var(--muted)}
+#nightGo{display:block;width:100%;margin-top:12px}
+.nlSummary{
+  display:grid;grid-template-columns:42% minmax(0,1fr);gap:15px;align-items:center;
+  background:#0b1d38;color:#fff5e3;padding:8px 18px 8px 5px;border-radius:9px;
+}
+.nlSummary span{font-weight:730;font-size:14px}
+.nlSummary strong{font-weight:950;font-size:36px;display:block;font-style:italic;color:#ffce46}
+.nlActions{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.nlActions button{font-size:14px;flex:auto;padding:0 10px}
+.nlRows{list-style:none;margin:8px 0;padding:0}
+.nlRows li{padding:10px 3px;border-bottom:1px solid var(--border)}
+.nlRows span{display:block;font-size:12px;line-height:1.5;color:var(--muted)}
+.nlRows b{display:block;font-size:14px;margin-bottom:4px}
+.nlRows .nlHR b{color:var(--accent)}
+@media(max-width:640px){
+  .nlTop{padding:13px 14px}
+  #nightHeading{font-size:20px}
+  #nightBody{padding:10px 14px 16px}
+  #nightTabs{padding:8px 10px 0;gap:2px}
+  #nightTabs i{display:none}
+  #nightTabs button{font-size:12px}
+  #nightBody h3{font-size:17px}
+  .nlSplit{grid-template-columns:1fr;margin:10px 0;gap:11px}
+  .nlSplit>div{gap:6px}
+  .nlData{padding:11px}
+  .nlSummary{padding:7px;gap:7px}
+  .nlSummary span{font-size:12px}
+  .nlSummary strong{font-size:27px}
+  .nlRows span{font-size:11px}
+  .nlActions button{font-size:13px;min-height:39px}
+  #nightClose{min-height:37px;padding:0 9px}
+  .ticket #nightOpen{min-height:40px;gap:8px;margin-bottom:9px;padding:4px 10px}
+  #nightOpen svg{width:24px;height:24px}
+  #nightOpen b{font-size:14px}
+  #nightOpen span{font-size:11px}
+  #stage[data-night] .pitchPanel{top:106px;text-align:left;gap:4px}
+  #nightReport{font-size:11px}
+  #nightStamp{font-size:11px}
+  #nightCut{padding:6px}
+  .nlLenses{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+  .nlLenses button,.nlLenses select{padding:0;min-height:34px;text-align:center}
+}
+@media(max-width:405px){
+  #nightTabs{grid-template-columns:repeat(3,minmax(0,1fr));padding:7px 8px 0;gap:4px}
+  #nightTabs button{border-color:var(--border);min-height:34px;font-size:12px}
+  #nightBody{padding:9px 11px 15px}
+  .nlTop{padding:9px 11px}
+  .nlTop span{font-size:10px}
+  #nightHeading{font-size:18px}
+  .nlPreferences{font-size:11px}
+  .nlRows button{padding:0 10px}
+  .nlSignal{padding:13px}
+  #nightPanel{padding:var(--safe-b) var(--safe-x)}
+  #stage[data-night] .scorebug>*{padding-inline:6px}
+  #stage[data-night] .ballIndicator{gap:3px;padding-inline:6px}
+  #nightReport{padding-inline:8px}
+}
+@media(max-width:350px){
+  #nightOpen span{font-size:10px}
+  #nightOpen b{font-size:13px;letter-spacing:0}
+  .ticket #nightOpen{padding:3px 7px;gap:6px;min-height:35px;margin-bottom:6px}
+  #nightBody p{font-size:12px;line-height:1.48}
+  .nlPB strong{font-size:19px}
+  .nlSummary span{font-size:11px}
+  #stage[data-night] .pitchPanel #chain{font-size:10px}
+}
+@media(max-height:505px) and (min-width:501px){
+  .ticket #nightOpen{position:fixed;inset:auto max(var(--safe-x),4%) max(var(--safe-b),6%) auto;width:31vw;display:grid;grid-template-columns:23px 1fr 10px;gap:2px 4px;padding:6px 8px;margin:0}
+  #nightOpen b{font-size:13px}
+  #nightOpen span{grid-column:2;color:#ffcf64;font-size:10px;margin:auto}
+  #nightOpen svg{grid-row:1/3;width:22px;height:22px}
+  #nightOpen i{grid-row:1/3;grid-column:3}
+  #nightBox .nlTop{padding:7px 12px}
+  #nightHeading{font-size:16px}
+  #nightCaption{display:none}
+  #nightClose{min-height:30px}
+  #nightTabs{padding-top:5px}
+  #nightTabs button{min-height:34px;padding:4px 0}
+  #nightTabs i{display:none}
+  #nightBody{padding-top:8px}
+  .nlSplit{grid-template-columns:1fr 1fr}
+  .nlSignal{padding:8px 12px;gap:5px;width:min(100%,405px)}
+  .nlSignal b{font-size:13px}
+  #nightPanel{padding:6px var(--safe-x)}
+  .nlNine{aspect-ratio:auto}
+  .nlNine button{min-height:30px}
+  .nlLenses{display:flex}
+  #nightBeacon{top:auto;bottom:10%}
+  #stage[data-night] .pitchPanel{top:var(--gap);left:auto;display:grid;grid-template-columns:auto;justify-items:end}
+  #nightReport{font-size:10px;padding:3px 8px;gap:3px}
+  #stage[data-night] #plateBar{width:75%}
+}
+#stage[data-phase=menu] #engine{top:8px;bottom:auto;right:8px}
+#nightBox .primary{position:static;margin:0}
+#nightBox .nlActions .primary{width:auto}
+#nightAction{padding:10px 20px 18px;background:var(--paper);border-top:1px solid var(--border)}
+#nightAction:empty{display:none}
+.nlSlider b{grid-column:2;grid-row:1}
+@media(max-width:640px){
+  #nightAction{padding:10px 13px 13px}
+}
+@media(max-height:505px) and (min-width:501px){
+  #nightAction{padding:7px 12px 11px}
+  #nightAction .primary{min-height:34px;font-size:14px}
+}
+@media(max-height:505px) and (min-width:501px){
+  #stage .tracker{right:auto;width:min(258px,49vw)}
+  #stage .scorebug{justify-content:space-between}
+  #stage #replayHud{max-width:45vw}
+  #stage #replayHud b{font-size:10px;white-space:nowrap}
+  #stage #replayHud button{padding-inline:6px}
+}
+@media(max-height:505px) and (max-width:636px) and (min-width:501px){
+  #stage .intro h1{left:66%;width:25%}
+  #stage .pitchPanel{max-width:44vw}
+}
+#stage:has(#nightPanel:not([hidden])) :is(#hint,#timing,#engine,.pitchPanel),
+#stage[data-phase=studio] #engine{visibility:hidden}
+#stage[data-night=battle] #chain{display:none}
+.nlMatch{display:grid;gap:5px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.nlMatch span,.nlMatch button{
+  min-width:0;font-size:12px;line-height:1.37;padding:5px 4px;display:grid;place-items:center;
+}
+.nlMatch button{background:#1a3962;border:1px solid #7395bf;color:white}
+#nightPanel .primary{position:static}
+@media(max-width:640px) and (min-height:506px){
+  #nightBeacon{top:100px}
+  #stage[data-night=battle] .pitchPanel{width:calc(100% - 140px)}
+}
+@media(max-height:505px) and (min-width:501px) and (max-width:690px){
+  #nightPanel{padding-right:124px}
+  #nightBeacon{bottom:12%}
+  .nlMatch button{min-height:29px}
+}
+@media(max-height:650px) and (max-width:405px){
+  #nightPanel{padding-top:135px}
+  .nlSignal{gap:8px}
+}
+#nightPanel .nlScore{display:none}
+@media(max-height:505px) and (min-width:501px) and (max-width:690px){
+  #stage:has(#nightPanel:not([hidden])) .tracker{visibility:hidden}
+  #nightPanel .nlScore{display:block;font-weight:800}
+}
+@media(max-width:375px){
+  .nlPitcher select{font-size:11px;padding:4px}
+}
+
+/* A second way to play on the same ticket. */
+.ticket .diamondTabs{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:10px}
+.ticket .diamondTabs :is(#nightOpen,#diamondOpen){
+  position:static;display:grid;align-content:center;justify-content:center;text-align:center;
+  gap:2px;margin:0;width:100%;height:auto;padding:5px 3px;min-height:48px;
+  background:#132e53;border:1px solid #43669b;color:#fff;
+}
+.ticket .diamondTabs #diamondOpen{background:#00665b;border-color:#187f70}
+.diamondTabs #nightOpen :is(svg,i){display:none}
+.ticket .diamondTabs :is(#nightOpen,#diamondOpen) b{font-size:14px;font-weight:900}
+.ticket .diamondTabs :is(#nightOpen,#diamondOpen) span{grid-column:auto;font-size:10px;margin:auto;color:#ffdb73}
+.ticket .diamondTabs button:hover{filter:brightness(1.19)}
+/* A single fixed-length strip keeps the strike zone clear. Lit lenses
+   are solid, empty lenses stay hollow even without colour. */
+#stage[data-night=diamond] #nightReport,.dmStatus{align-items:center;white-space:nowrap}
+#nightPanel .dmStatus{display:flex;justify-content:center;gap:10px;font-size:12px;color:#ffdd80}
+.dmCount,.dmCount>span{display:inline-flex;align-items:center;vertical-align:middle}
+.dmCount{gap:12px;color:#fff;font:900 13px/1 system-ui,sans-serif;letter-spacing:0}
+.dmCount>span{gap:3px}
+.dmCount [data-count=B]{--lamp:#39eb96}
+.dmCount [data-count=S]{--lamp:#ffdb42}
+.dmCount [data-count=O]{--lamp:#ff574f}
+.dmCount i{
+  box-sizing:border-box;display:block;width:1em;height:1em;border-radius:50%;
+  background:#031122;border:1px solid #7b91a8;
+}
+.dmCount i.lit{
+  background:var(--lamp);border-color:var(--lamp);
+  box-shadow:inset 0 1px 1px #ffffffa6,0 0 6px color-mix(in srgb,var(--lamp) 44%,transparent);
+}
+@media(max-width:350px),(max-height:505px){
+  .dmCount{gap:8px;font-size:11px}
+  .dmCount>span{gap:2px}
+  #nightPanel .dmStatus{gap:6px;font-size:11px}
+}
+@media(forced-colors:active){
+  .dmCount i{background:Canvas;border-color:CanvasText;forced-color-adjust:none}
+  .dmCount i.lit{background:CanvasText;border-color:CanvasText}
+}
+#stage[data-night=diamond] .scorebug :is(strong small,.meter,span:has(>b)){display:none}
+#stage[data-night=diamond] .scorebug{display:flex;justify-content:space-between}
+#stage[data-night=diamond] #ballIndicator{display:block;text-align:center;font-size:11px;color:#fffbec;padding:5px 7px;background:#122942e0}
+#stage:has(.diamondBox):has(#nightPanel:not([hidden])) .tracker{visibility:hidden}
+#nightPanel:has(.diamondBox){padding:48px var(--safe-x) var(--safe-b);z-index:4}
+.diamondBox{background:#0a2039f7;color:#fff;gap:11px;border-top-color:#41d0a6;width:min(100%,385px);font-size:14px}
+.diamondBox small{line-height:1.55}
+.diamondBox button{font-size:14px;min-height:38px;cursor:pointer}
+.diamondBox .dmOnline{background:#116556;color:#fff;border:1px solid #3ebca2}
+.dmZone{display:grid;grid-template-columns:repeat(5,1fr);gap:2px;aspect-ratio:1}
+.dmZone button{min-height:0;padding:0;background:#102844;color:#b8d0e9;border:1px solid #38546e;border-radius:5px}
+.dmZone .strike{background:#254f72;color:#fff}
+.dmZone button[aria-pressed=true]{background:#ffda73;color:#16254a;border-color:#ffda73}
+.dmChoices{display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:left}
+.diamondBox .nlField{display:grid;gap:3px;font-size:12px;text-align:left;color:#bad6ea}
+.diamondBox select{width:100%;min-width:0;color:white;background:#183959;border:1px solid #487295;font-size:14px;padding:7px}
+.diamondBox #dmSpeed{height:28px}
+.diamondBox .nlPitcher{grid-template-columns:1fr 51%;gap:10px}
+.dmLines{border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:12px}
+.dmLines td{padding:7px 0;border-bottom:1px solid #335273}
+.dmLines tr:first-child,.dmLines td:nth-last-child(2){color:#ffd772}
+@media(max-width:380px),(max-height:680px){
+  .ticket .diamondTabs{margin-bottom:6px}
+  .ticket .diamondTabs :is(#nightOpen,#diamondOpen){min-height:38px;padding:2px;gap:0}
+  .ticket .diamondTabs :is(#nightOpen,#diamondOpen) b{font-size:12px}
+  .diamondBox{gap:7px;padding:11px}
+}
+@media(orientation:landscape) and (max-height:500px){
+  .ticket .diamondTabs{position:fixed;inset:auto max(var(--safe-x),3%) max(var(--safe-b),4%) auto;width:34vw;gap:4px}
+  .ticket .diamondTabs :is(#nightOpen,#diamondOpen) span{display:none}
+  #nightPanel:has(.diamondBox){padding:6px 85px 6px var(--safe-x)}
+  .diamondBox{gap:5px}
+
+}
+
+#dmBases{
+  position:absolute;z-index:2;left:var(--safe-x);bottom:max(24%,calc(var(--safe-b) + 136px));
+  width:clamp(72px,11vh,102px);aspect-ratio:1;border-radius:14px;
+  background:#081c38dc;box-shadow:0 1px 3px #0003;pointer-events:none;
+}
+#dmBases svg{display:block;width:100%;height:100%}
+#stage:not([data-phase=flight]) #dmBases{display:none}
+@media(max-height:505px){
+  #dmBases{width:62px;bottom:max(26%,calc(var(--safe-b) + 74px))}
+}
+#dmThrowTo{
+  position:absolute;z-index:3;display:flex;align-items:center;gap:5px;
+  left:50%;transform:translateX(-50%);bottom:max(12%,calc(var(--safe-b) + 56px));
+  background:#0b2039ec;padding:6px 8px;border-radius:10px;
+  color:#fff;white-space:nowrap;font-size:12px;
+}
+#dmThrowTo button{min-width:48px;padding:7px;min-height:42px;color:#fff;background:#26506e;font-size:14px}
+#dmThrowTo button[aria-pressed=true]{color:#112946;background:#ffda73}
+#stage:has(#dmThrowTo:not([hidden])) #telemetry{visibility:hidden}
+/* Two entrances. The cream ticket below is the contest setup. */
+.ticket .diamondTabs{grid-template-columns:1.12fr 1fr;align-items:stretch}
+.ticket .dmContest{display:grid;align-content:center;text-align:left;gap:3px;border-left:4px solid #ef4b27;padding-left:8px;color:#0d2749}
+.ticket .dmContest b{font-size:clamp(12px,3.4vw,16px);line-height:1.3}
+.ticket .dmContest span{font-size:11px;color:#43536a;font-weight:750}
+.ticket .diamondTabs #diamondOpen{background:#083e51;border:1px solid #386273}
+#dmStyle{position:absolute;left:var(--safe-x);bottom:27%;padding:10px 12px;min-height:42px;
+ font-size:13px;font-weight:900;border-radius:22px;color:#fff;border:2px solid #69fbd8;background:#083744eb;
+ box-shadow:0 2px 6px #061d4170;pointer-events:auto;cursor:pointer}
+#dmStyle[aria-pressed=true]{color:#ffdc75;border-color:#ffb947;background:#451f16e6}
+#stage .cursor .batSilhouette{opacity:.53}
+#stage .cursor i{outline:2px solid #cffff5;box-shadow:0 0 0 2px #061d45b0,inset 0 0 0 1px #02333b91;background:#19e9d42e}
+#stage .cursor i::before{outline:2px solid #fff;outline-offset:-2px;background:#28e5bc47}
+#stage .cursor.strongSwing i{background:#ffbb243b;outline-color:#ffce50}
+#stage .cursor.strongSwing i::before{background:#ffaf2863}
+#stage .cursor i::after{box-shadow:0 0 0 1.5px #041b2b}
+#stage .zone{box-shadow:0 0 0 1px #183550a6,inset 0 0 12px #0b183775}
+#nightPanel:has(.dmMound){padding:0;z-index:4;background:transparent;display:block;overflow:hidden}
+#nightPanel .dmMound{
+ display:grid;grid-template-columns:1fr;grid-template-rows:auto auto minmax(0,1fr) auto;gap:0;
+ width:100%;height:100%;min-height:0;max-height:none;overflow:hidden;border:none;border-radius:0;
+ box-shadow:none;background:transparent;padding:9px var(--safe-x) var(--safe-b);justify-items:center}
+#nightPanel .dmMound>b,#nightPanel .dmMound>small{background:#041936ea;color:#fff;padding:6px 14px;width:min(310px,100%);
+ font-weight:850;font-size:14px;line-height:1.3;border-radius:9px 9px 0 0}
+#nightPanel .dmMound>small{font-size:12px;padding:0 7px 6px;color:#ffdd80;border-radius:0 0 9px 9px}
+.dmAim{width:100%;height:100%;position:relative;touch-action:none;cursor:crosshair;user-select:none}
+@media(pointer:fine){.dmAim:focus-visible{outline:2px solid #50ffe5;outline-offset:-4px}}
+.dmPlate{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background-color:#16355426}
+.dmMitt,.dmMitt i,.dmMitt::before{border-radius:50%;position:absolute;transform:translate(-50%,-50%);pointer-events:none}
+.dmMitt{width:42px;height:42px;border:2px solid #fff;box-shadow:0 0 0 2px #122952a6,inset 0 0 0 1px #0c3d658a;
+ background:#093c6870}
+.dmMitt i,.dmMitt::before{left:50%;top:50%}
+.dmMitt::before{content:'';width:13px;height:13px;background:#ffdb57;border:2px solid #fff;box-shadow:0 0 0 2px #382e36aa}
+.dmMitt i{display:none}
+[data-aiming] .dmMitt i{display:block;box-sizing:border-box;border:3px solid #4afff1;
+ box-shadow:0 0 0 1px #07213bcc,inset 0 0 0 1px #07213bcc,0 0 10px #16ffd988}
+.dmMound[data-aiming]{cursor:pointer;touch-action:none;user-select:none}
+.dmMound[data-aiming] .dmAim{cursor:pointer}
+.dmMound[data-aiming] .dmPad :disabled{opacity:.46;pointer-events:none}
+.dmMound[data-aiming] .dmCourse,.dmMound[data-drag] .dmCourse{background:#012a39ed;color:#aaffea}
+.dmMound[data-aiming] .dmMitt{background:#0635548a}
+.dmMound[data-drag] .dmMitt{border-color:#ffdc63}
+.dmMound[data-drag] .dmPlate{background-color:#00264552}
+.dmMound .dmMitt{box-sizing:border-box}
+.dmMound[data-aiming=just] .dmMitt{box-shadow:0 0 0 2px #07172c,0 0 13px 4px #fff58795}
+#dmAim .dmMitt i::before,#dmAim .dmMitt i::after{
+ content:'';display:block;height:3px;width:10px;position:absolute;top:calc(50% - 1.5px);
+ background:currentColor;box-shadow:0 0 2px #07172c;border-radius:2px
+}
+#dmAim .dmMitt i{color:#4afff1}
+[data-aiming=late] #dmAim .dmMitt i{color:#ff704d}
+#dmAim .dmMitt i::before{left:-10px}
+#dmAim .dmMitt i::after{right:-10px}
+[data-aiming=just] .dmMitt{background:#ffce4bdf}
+[data-aiming=late] .dmMitt i{border-color:#ff704d}
+.dmCourse{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);color:white;
+ padding:4px 10px;font-weight:750;background:#061931dc;border-radius:12px;font-size:12px;white-space:nowrap}
+.dmPad{width:min(600px,100%);padding:9px 11px 7px;background:#071d36f5;border:1px solid #40749b;
+ box-shadow:0 4px 10px #00152a59;border-radius:14px;display:grid;gap:7px;align-items:center}
+.dmCall{display:grid;grid-template-columns:auto 1fr auto;gap:9px;align-items:center;color:#f9fbff}
+.dmCall label,.dmCall span{font-weight:800;font-size:13px;white-space:nowrap}
+.dmCall label{color:#ffda7a;font-variant-numeric:tabular-nums}
+.dmCall input{width:100%;min-width:0;accent-color:#ffd064;margin:0;cursor:pointer}
+.dmPitches{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+#nightPanel .dmPitches button{font-size:13px;font-weight:850;padding:4px 0;min-width:0;min-height:47px;border:1px solid #396080;
+ display:flex;flex-direction:column-reverse;justify-content:center;gap:2px;align-items:center;
+ line-height:1.22;background:#102f4d;color:#edf8ff;border-radius:8px;white-space:nowrap}
+.dmPitches button{-webkit-touch-callout:none}
+.dmPitches i{font:800 16px/1 sans-serif;color:#8bbfe8}
+#nightPanel .dmPitches button[aria-pressed=true]{border-color:#63f0d4;color:#d4fff9;background:#045d58}
+#nightPanel .dmPitches button[aria-pressed=true] i{color:#9affdb}
+#nightPanel .dmPitches #dmThrow{font-size:15px;color:#1c283e;background:#ffd265;border-color:#ffe293;touch-action:none;user-select:none}
+#nightPanel [data-aiming] .dmPitches #dmThrow{background:#65ffdf;border-color:#88fff3}
+#nightPanel .dmPad .nlField{display:flex;align-items:center;gap:6px;white-space:nowrap}
+#nightPanel .dmPad select{padding:4px;min-height:34px;font-size:13px}
+.dmNote{color:#c6def3;font-weight:700;font-size:12px;line-height:1.4}
+[data-aiming] .dmNote{color:#feeb9f}
+#dmLocation{position:absolute;inset:0;pointer-events:none;z-index:2}
+#dmLocation svg{display:block;width:100%;height:100%}
+#stage:not([data-phase=windup]):not([data-phase=pitch]) #dmLocation{display:none}
+#stage:has(#nightPanel:not([hidden]) .dmMound) #play{visibility:hidden}
+#stage:has(.dmMound) #nightBeacon{top:12%;right:5px}
+@media(max-width:480px),(max-height:480px){
+ #nightPanel .dmPitches button{font-size:clamp(10px,2.85vw,12px);min-height:42px}
+ #nightPanel .dmPitches #dmThrow{font-size:13px}
+ .dmPitches{gap:4px}
+ .dmNote{font-size:11px}
+ .dmPad{gap:5px;padding:6px}
+}
+@media(max-height:490px) and (orientation:landscape){
+ .ticket .diamondTabs{width:36vw}
+ .ticket .dmContest{display:none}
+ .ticket .diamondTabs #diamondOpen{grid-column:1/-1}
+ #dmStyle{bottom:8%;min-height:35px;font-size:12px}
+ #nightPanel .dmMound{grid-template-columns:minmax(0,1fr) min(52%,415px);grid-template-rows:auto auto minmax(0,1fr);gap:0 4px;padding:4px 7px}
+ #nightPanel .dmMound>b,#nightPanel .dmMound>small{grid-column:1;width:min(100%,262px);font-size:11px;padding:4px}
+ .dmPad{grid-column:2;grid-row:1/4;align-self:center}
+ .dmAim{grid-column:1;grid-row:3}
+ #nightPanel .dmPitches button{font-size:10px;min-height:39px}
+ #nightPanel .dmPitches #dmThrow{font-size:12px}
+ .dmCourse{font-size:10px;padding:3px 6px;bottom:1px}
+ #stage:has(.dmMound) #nightBeacon{top:auto;bottom:3px;right:4px}
+}
+@media(max-width:355px),(max-height:305px){
+ .dmPad{padding:4px;gap:3px}
+ .dmNote{font-size:10px}
+ #nightPanel .dmPitches button{font-size:9px}
+ .dmPitches i{font-size:14px}
+}
