@@ -1,4 +1,5 @@
 // Adapt the DEV game at verified anchors without modifying the public game.
+import {presentation} from './presentation.mjs';
 import {playerDetail} from './player-detail.mjs';
 export function diamond(edit,changes,files){
   const game=(a,b)=>edit('homerun/game.js',a,b);
@@ -287,5 +288,6 @@ mode();`);
   edit('homerun-impact.html','            <option value="upper">俯瞰</option>',
     '            <option value="upper">俯瞰</option>\n            <option value="infield">内野全景</option>\n            <option value="bench">ベンチ</option>');
   playerDetail(edit,span);
+  presentation(edit);
   game("  if (menu) { lens.closeup();", "  if (menu) { league.match.wasPitching=false;lens.closeup();");
 }

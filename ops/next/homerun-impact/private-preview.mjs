@@ -35,7 +35,7 @@ diamond((k,a,b)=>{
 },edits,old);
 const folder='next/homerun-impact/';
 const moduleText=k=>readFileSync(new URL(k,import.meta.url),'utf8');
-for(const k of ['mound.js','season.js','grandstand.js','battery.js','reel.js','league.js',
+for(const k of ['broadcast.js','flood.js','mound.js','season.js','grandstand.js','battery.js','reel.js','league.js',
   'diamond-field.js','running.js','mechanics.js','innings.js','match.js','dugout.js','stadium.js','motion.js','athlete.js','receiver.js','pitch-control.js'])edits[folder+k]=moduleText(k);
 const game={...old,...edits};
 const compiled=await build({

@@ -153,6 +153,8 @@ def accuracy(browser,data):
 if __name__=='__main__':
     files,features=package('homerun-impact',True)
     report=json.loads(Path(sys.argv[1]).with_name('report.json').read_text())
+    for clip in Path(__file__).with_name('audio').glob('*.mp3'):
+        files['next/controls/homerun-impact/'+clip.name]=clip.read_bytes()
     data=(files,features)
     with engine() as browser:
         for test in sys.argv[4:] or ['links','contact','restore']:

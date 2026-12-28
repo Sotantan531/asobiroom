@@ -103,14 +103,58 @@ export class Airshow{
     p.x=(1+p.x/p.w)*.5*this.w;p.y=(1-p.y/p.w)*.5*this.h;
     return p;
   }
+  // Short-lived streaks radiate from the ball in screen space. Firework
+  // embers follow ballistic arcs above the stands and keep the centre clear.
+  accents(f){
+    const c=this.ctx;
+    c.save();
+    c.lineCap='round';
+    c.globalCompositeOperation='lighter';
+    if(f.spark&&f.age<.235){
+      const p=this.mark(f.pos.x,f.pos.y,f.pos.z);
+      if(p){
+        const q=f.age/.235,scale=Math.min(this.w,this.h)*.19;
+        c.globalAlpha=(1-q)*.78;
+        for(const [x,z,h,tint] of this.bits){
+          const a=(x+.5)*Math.PI*2;
+          const dx=Math.cos(a)*scale,dy=Math.sin(a)*scale*.74;
+          const r=(.15+q*.75)*(.55+h);
+          c.lineWidth=1+tint*1.6;
+          c.strokeStyle=tint<.5?'#ffae22':'#fff5a6';
+          c.beginPath();c.moveTo(p.x+dx*r,p.y+dy*r);
+          c.lineTo(p.x+dx*(r+.24*(1-q)),p.y+dy*(r+.24*(1-q)));c.stroke();
+        }
+      }
+    }
+    if(f.burstAt!=null){
+      const radius=Math.min(this.w*.19,this.h*.24);
+      for(let k=0;k<3;k++){
+        const t=f.age-f.burstAt-k*.27;
+        if(t<0||t>1.3)continue;
+        const cx=this.w*[.19,.8,.28][k],cy=this.h*[.28,.23,.18][k];
+        const v=radius*2.3*Math.exp(-2.3*t),r=radius-v/2.3;
+        for(const [x,z,h,tint] of this.bits){
+          const angle=2*Math.PI*x,dx=Math.cos(angle)*(.7+tint*.41),dy=Math.sin(angle)*(.7+tint*.41);
+          const px=cx+dx*r,py=cy+dy*r+radius*t*t*.46;
+          c.globalAlpha=clamp(1.3-t,0,1)*(.78+.22*Math.sin(t*24+z*9));
+          c.strokeStyle=h>.65?'#fff9d1':k===1?'#47eaff':'#ffae23';
+          c.lineWidth=1.3+tint*1.4;
+          c.beginPath();c.moveTo(px,py);
+          c.lineTo(px-dx*v*.083,py-(dy*v+radius*t)*.083);c.stroke();
+        }
+      }
+    }
+    c.restore();
+  }
   draw(park,camera,flight,low){
     const lamps=park.lamps;
     const dirt=!low&&flight?.landed&&!flight.stadiumHit&&!flight.out&&flight.age-flight.landAge<.75;
-    if(!dirt&&(!lamps||camera.position.z===5.5)&&this.last===park)return;
+    const fx=!low&&flight&&((flight.spark&&flight.age<.235)||(flight.burstAt!=null&&flight.age-flight.burstAt<1.9));
+    if(!fx&&!dirt&&(!lamps||camera.position.z===5.5)&&this.last===park)return;
     const ctx=this.ctx;
     ctx.clearRect(0,0,this.w,this.h);
-    this.last=!dirt&&(!lamps||camera.position.z===5.5)?park:null;
-    if(!lamps&&!dirt)return;
+    this.last=!fx&&!dirt&&(!lamps||camera.position.z===5.5)?park:null;
+    if(!lamps&&!dirt&&!fx)return;
     this.m.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
     const scale=this.h*camera.projectionMatrix.elements[5]/2;
     if(lamps){
@@ -126,6 +170,7 @@ export class Airshow{
       }
       ctx.globalCompositeOperation='source-over';
     }
+    if(fx)this.accents(flight);
     if(dirt){
       const t=flight.age-flight.landAge,root=flight.landing||flight.pos;
       const grass=Math.hypot(root.x,root.z)>39;
