@@ -1,4 +1,6 @@
 import { events } from './rules.mjs';
+import { sport } from './sport-shared.mjs';
+import { cues } from './track-feed.mjs';
 
 // Only the game logic and its renderer/audio run inside race.html. No site
 // shell, save bridge, player, submissions, ad scripts or activity tracker.
@@ -31,8 +33,12 @@ function addAsset(doc, tag, attrs) {
   });
 }
 
-export function prepare(host, id, seed, finished, failed, daily = false, replay = null) {
-  const track = assets[id];
+export function prepare(host,id,seed,finished,failed,daily=false,replay=null,options={}) {
+  const independent=sport(id);
+  const track=independent?
+    {module:'grand-prix/sport-stage.mjs',style:'grand-prix/sport.css'}:assets[id];
+  const cleanups=new Set();
+  const clone=v=>JSON.parse(JSON.stringify(v));
   const frame = document.createElement('iframe');
   frame.title = events[id].title;
   frame.src = (track.frame ?? './race.html') + '?v=gp1';
@@ -43,7 +49,10 @@ export function prepare(host, id, seed, finished, failed, daily = false, replay 
   const moves = [];
 
   function dispose() {
+    if(signal.aborted)return;
     active = false;
+    for(const cleanup of cleanups){try{cleanup();}catch{}}
+    cleanups.clear();
     ctrl.abort();
     clearTimeout(timeout);
     frame.remove();
@@ -54,10 +63,10 @@ export function prepare(host, id, seed, finished, failed, daily = false, replay 
     dispose();
     failed();
   }
-  const timeout = setTimeout(error, 30000);
+  const timeout = setTimeout(error, independent?60000:30000);
   async function load() {
     const [html] = await Promise.all([
-      fetch(source(events[id].url), {signal, redirect:'error'}).then(response => {
+      independent?'':fetch(source(events[id].url), {signal, redirect:'error'}).then(response => {
         if (!response.ok) throw Error('読み込み失敗');
         return response.text();
       }),
@@ -91,9 +100,23 @@ export function prepare(host, id, seed, finished, failed, daily = false, replay 
     }, { capture:true, signal });
 
     let onReady, value = seed;
+    const cast=(tag,index,move)=>{
+      if(signal.aborted||!active||replay||!options.feed)return;
+      options.feed({tag,index,move:move===undefined?undefined:clone(move)});
+    };
+    const meta=options.feed?cues(win,id,seed,cast,signal):()=>({});
     const boot = new Promise(resolve => { onReady = resolve; });
     win.AsobiGrandPrix = Object.freeze({
-      seed, daily, replay,
+      seed, daily, replay, cast,
+      get online(){return !!options.online;},
+      get prior(){return options.prior||[];},
+      cleanup(fn){if(!signal.aborted&&typeof fn==='function')cleanups.add(fn);},
+      failed:error,
+      still:options.still,
+      commit(index,move){
+        if(!independent||replay||!active||signal.aborted)return;
+        return options.commit?.(index,clone(move));
+      },
       random() {
         value = (Math.imul(value, 1664525) + 1013904223) >>> 0;
         return value / 4294967296;
@@ -104,7 +127,8 @@ export function prepare(host, id, seed, finished, failed, daily = false, replay 
         active = false;
         settled = true;
         frame.inert = true;
-        finished(score,id==='darts' ? proof : moves,clips);
+        finished(score,independent?clone(proof):id==='darts' ? proof : moves,
+          independent?clone(clips):clips,meta());
       }
     });
     const styles = [track.style, track.layout, 'grand-prix/race.css'].filter(Boolean);
@@ -131,6 +155,7 @@ export function prepare(host, id, seed, finished, failed, daily = false, replay 
             this.moves = before;
           }
           async play(a,b,...rest) {
+            if(options.feed&&!this.dead&&!this.busy&&this.legal(a,b))cast('swap',moves.length,[a,b]);
             const applied = await super.play(a,b,...rest);
             if (applied) moves.push([a,b]);
             return applied;
@@ -149,7 +174,7 @@ export function prepare(host, id, seed, finished, failed, daily = false, replay 
         frame.inert = false;
         win.focus();
       }
-      try { begin(); } catch { error(); }
+      try { cast('start');begin(); } catch { error(); }
     };
   }
   function choose(index) {

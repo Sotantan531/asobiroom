@@ -172,6 +172,19 @@ export async function integrate(mods,patch,digest) {
     m=one(m,after,after+"\n    if(p.startsWith('/dev/platform/table/'))return nextTable(req,env,u);");
   }
   if(patch.tables&&m.indexOf('return nextTable(req,env,u)')<=m.indexOf('if(!ok)return page'))throw Error('Table guard');
+  if(patch.prix){
+    const before="const res=await env.PLATFORM_PREVIEW.fetch('https://platform-assets.invalid'+path,{method:req.method});";
+    const hook="const expanded=await nextPrix(req,env,path);";
+    if(!m.includes(hook)){
+      m=one(m,"{nextAsset,nextArena,nextTable,seasonOverlay,featureOverlay}",
+        "{nextAsset,nextArena,nextTable,nextPrix,seasonOverlay,featureOverlay}");
+      m=one(m,before,hook+"\n    if(expanded)return expanded;\n    "+before);
+    }
+    const rooms=m.indexOf("return env.GP_ROOM_SERVICE.fetch(");
+    if(rooms<=m.indexOf("if(!ok)return page")||m.indexOf(hook)<rooms||m.indexOf(hook)>m.indexOf(before)||
+      !gateway.includes('export function nextPrix(')||!m.includes("30cf61dbfa5cb5a5efd8cda9b5b746ce972be2bb"))
+      throw Error('Review GP client origin');
+  }else if(m.includes('await nextPrix('))throw Error('Cannot remove GP client');
   if(Object.hasOwn(meta,'asobi-island')){
     const changed=patch.island;
     if(!Array.isArray(changed)||!changed.includes('index.html')||changed.length>220||

@@ -5,13 +5,15 @@
   <meta name="robots" content="noindex,nofollow">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#13243b">
-  <title>ASOBI GRAND PRIX | 1台で遊ぶパーティー大会</title>
+  <title>ASOBI GRAND PRIX | 8種目のパーティー大会</title>
+  <meta name="description" content="弓道、ダーツ、ボウリング、ビリヤードなど8つのゲームからコースを組んで総合優勝を目指す、2～4人のパーティー大会。">
   <link rel="icon" href="../icon-192.png">
   <link rel="stylesheet" href="./prix.css?v=gp1">
+  <link rel="stylesheet" href="./stadium.css?v=gp2">
   <script src="../home-theme.js?v=20261222"></script>
-  <script type="module" src="./prix.mjs?v=gp1"></script>
+  <script type="module" src="./prix.mjs?v=gp2"></script>
 </head>
-<body>
+<body data-arena="local">
   <div class="top"><a href="../"><img src="../icon-192.png" alt="" width="26" height="26">asobiroom</a>
     <span>LOCAL &nbsp; / &nbsp; 2–4 PLAYERS</span>
   </div>
@@ -19,14 +21,29 @@
     <header class="banner">
       <div>
         <h1><span>ASOBI</span> GRAND PRIX</h1>
-        <p>1台を交代で遊んで、総合優勝を目指そう。</p>
+        <p>8種目から選んで総合優勝を目指そう。</p>
       </div>
-      <svg viewBox="0 0 124 118" fill="none" stroke="currentColor" stroke-width="5" aria-hidden="true">
-        <path d="M32 19 9 19Q8 60 42 61M92 19 115 19Q116 60 82 61"/>
-        <path d="M31 10H93L90 43Q88 67 68 73L68 85Q68 93 81 94H84V106H40V94H43Q56 93 56 85L56 73Q36 67 34 43Z" fill="currentColor"/>
-        <path d="M43 18 45 43Q46 57 56 62" stroke="#fff3ab" stroke-linecap="round"/>
-        <path d="M63 24 68 35 80 37 71 45 73 57 63 51 53 57 55 45 46 37 58 35Z" fill="#142941" stroke="none"/>
-        <path d="M41 94H83" stroke="#b88616" stroke-width="3"/>
+      <svg viewBox="0 0 184 150" aria-hidden="true" class="gold-cup">
+        <defs>
+          <linearGradient id="gpCupGold">
+            <stop stop-color="#e68120"/><stop offset=".24" stop-color="#ffda59"/>
+            <stop offset=".34" stop-color="#fff4ad"/><stop offset=".49" stop-color="#ffe16e"/>
+            <stop offset=".8" stop-color="#ffbc34"/><stop offset="1" stop-color="#be521c"/>
+          </linearGradient>
+        </defs>
+        <g fill="none" stroke="url(#gpCupGold)" stroke-width="7" stroke-linejoin="round">
+          <path d="M59 29 27 24 Q25 76 76 73M125 29 157 24 Q159 76 108 73"/>
+        </g>
+        <path fill="#4ce0d2" d="M33 26C11 42 25 61 3 68L14 71 16 82C39 62 21 43 39 32Z"/>
+        <path fill="#ff7356" d="M151 26C173 42 159 61 181 68L170 71 168 82C145 62 163 43 145 32Z"/>
+        <path fill="url(#gpCupGold)" d="M46 15H138L135 44Q131 77 101 87L100 98Q101 110 122 111L123 120H61L62 111Q83 110 84 98L83 87Q53 77 49 44Z"/>
+        <path fill="#fff4ae" d="M44 10H140Q144 10 144 14T140 18H44Q40 18 40 14T44 10Z"/>
+        <path fill="#fff9df" d="M53 22H63Q61 55 77 72Q55 59 53 22Z"/>
+        <path fill="#82401b" d="M92 28 98 40 112 42 102 52 105 66 92 59 79 66 82 52 72 42 86 40Z"/>
+        <path fill="#fff0a7" d="M92 32 97 42 108 44 99 51 101 61 92 56 83 61 85 51 76 44 87 42Z"/>
+        <path fill="#1f405a" stroke="#f4bd4e" stroke-width="2" d="M55 118H129L133 138H51Z"/>
+        <path fill="url(#gpCupGold)" d="M47 136H137V142H47ZM70 122H114V132H70Z"/>
+        <path fill="#fff9db" d="M31 1 33 8 41 10 33 12 31 20 29 12 21 10 29 8ZM144 72 147 81 156 84 147 87 144 96 141 87 132 84 141 81Z"/>
       </svg>
     </header>
     <p role="alert" id="warning" hidden></p>
@@ -35,14 +52,20 @@
       <p id="summary"></p>
       <button id="restore" class="primary">続きを遊ぶ</button>
     </section>
-    <button type="button" id="dailyLink">デイリー大会へ ・ ひとりで挑戦</button>
+    <nav id="arenaNav" aria-label="遊び方を選択">
+      <strong aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M10 18h4"/></svg>1台で対戦</strong>
+      <button type="button" id="dailyLink">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="17" rx="3"/><path d="M7 2v5M17 2v5M2 10h20m-14 5 3 3 5-5"/></svg>
+        デイリー大会
+      </button>
+    </nav>
     <section id="daily" hidden>
       <div id="dailyContent"></div>
       <button type="button" id="exitDaily" class="subtle">グランプリへ戻る</button>
     </section>
     <form id="setup">
-      <fieldset>
-        <legend>参加者</legend>
+      <fieldset class="players">
+        <legend><span>01</span>参加者</legend>
         <label>対戦形式
           <select id="mode">
             <option value="2">2人・個人戦</option>
@@ -52,10 +75,11 @@
           </select>
         </label>
         <div id="names"></div>
-        <small>名前はこの端末だけに保存されます。本名は使わず、呼び名を決めよう。</small>
+        <small>名前は端末内だけに保存。本名は使わないでね。</small>
+        <p id="seatNote" hidden>チームAは1人目と3人目、チームBは2人目と4人目です。</p>
       </fieldset>
-      <fieldset>
-        <legend>コース</legend>
+      <fieldset class="course">
+        <legend><span>02</span>コース</legend>
         <div class="pair">
           <label>長さ
             <select id="length">
@@ -74,13 +98,14 @@
         <label class="tick"><input type="checkbox" id="luck">運試しの「お年玉ガチャ」を候補に含める</label>
         <div id="picks"></div>
         <div id="pool"></div>
+        <div id="shelfLocal"></div>
       </fieldset>
       <div class="full">
         <details>
           <summary>得点と決着戦のルール</summary>
           <p>1位から順に100、75、50、30pt。同記録は同順位で同じ得点、2人が1位なら次は3位です。失格とパスは0pt。チーム戦は2人分の合計で競います。</p>
           <p>総合首位が並んだら早撃ちガンマンの決着戦。首位だけが参加し、決着戦の得点で順位を決めます。再び並べば同時優勝です。</p>
-          <p>1人の記録ごとに自動保存。途中で閉じた場合は未確定の手番から再開します。通常のランキング・XP・自己ベストには反映されません。</p>
+          <p>各手番の記録を自動保存。弓道・ボウリング・ビリヤードは放った1回ごとに保存し、途中の手番から再開できます。通常のランキング・XP・自己ベストには反映されません。</p>
         </details>
         <button class="primary" id="create" type="submit">種目を抽選して開幕</button>
       </div>
@@ -91,7 +116,12 @@
     </div>
   </main>
   <div id="stage" hidden>
-    <div id="bar"><strong id="running"></strong><button id="interrupt">中断</button></div>
+    <div id="bar"><strong id="running"></strong><span id="clockLine" hidden></span>
+      <button id="fullArena" type="button" hidden aria-label="全画面表示">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg>
+      </button>
+      <button id="interrupt">中断</button>
+    </div>
     <div id="track"></div>
   </div>
 </body>

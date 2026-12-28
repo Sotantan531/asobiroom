@@ -5,7 +5,7 @@ import {gzipSync} from 'node:zlib';
 import {createHash} from 'node:crypto';
 export const sha = input=>createHash('sha256').update(input).digest('hex');
 const mime = {
-  js:'text/javascript; charset=utf-8',mjs:'text/javascript; charset=utf-8',
+  txt:'text/plain; charset=utf-8',js:'text/javascript; charset=utf-8',mjs:'text/javascript; charset=utf-8',
   css:'text/css; charset=utf-8',json:'application/json; charset=utf-8',
   html:'text/html; charset=utf-8',svg:'image/svg+xml',mp3:'audio/mpeg',
   webp:'image/webp',png:'image/png',webm:'video/webm',glb:'model/gltf-binary',

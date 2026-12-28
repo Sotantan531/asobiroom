@@ -33,6 +33,7 @@ const guidePractice = (() => {
     swipeFlight = (start,vx,vy) => {
       releases.push([start[0],start[1],vx,vy]);
       throwDart(start,vx,vy);
+      AsobiGrandPrix.cast?.('dart',releases.length-1,releases.at(-1));
       const {velocity,seconds,last} = flight;
       const {label,v:score} = hit(last.pos[0],last.pos[1]);
       clips.push({start,velocity,seconds,label,score,index:releases.length,

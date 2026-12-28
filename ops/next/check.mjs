@@ -15,7 +15,7 @@ assert.equal(patch.world,world?.digest||null);
 const load=async source=>(await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64')));
 const service=(await load(bundle.source)).default;
 const other=world?(await load(world.source)).default:null;
-const {nextAsset,featureOverlay,nextArena,nextTable}=await load(patch.gateway);
+const {nextAsset,featureOverlay,nextArena,nextTable,nextPrix}=await load(patch.gateway);
 const origin='https://asobiroom-dev.aza106302.workers.dev';
 const env={NEXT_ASSETS:{
   fetch(url,opts){
@@ -46,6 +46,26 @@ for(const [k,v] of Object.entries(files)) {
 }
 assert.equal((await get('next/x/unknown.js')).status,404);
 assert.equal((await get('next/core/start.js','POST')).status,405);
+if(ids.includes('grand-prix')){
+  const client=(p,method='GET')=>nextPrix(new Request(origin+'/dev/platform'+p,
+    {method,headers:{Cookie:'sample',Authorization:'sample'}}),env,p);
+  const index=await client('/grand-prix/');
+  assert.equal(index.status,200);
+  assert.equal(index.headers.get('X-Frame-Options'),'DENY');
+  const markup=await index.text();
+  assert.match(markup,/asobi-room/);assert.match(markup,/asobi-daily/);assert.match(markup,/href="\/dev\/#builds"/);
+  for(const p of ['/grand-prix/darts-frame.html','/grand-prix/race.html']){
+    const frame=await client(p,'HEAD');
+    assert.equal(frame.body,null);
+    assert.equal(frame.headers.get('X-Frame-Options'),'SAMEORIGIN');
+    assert.match(frame.headers.get('Content-Security-Policy'),/frame-ancestors 'self'/);
+  }
+  for(const p of ['/grand-prix/rooms/123456','/grand-prix/daily','/grand-prix/test-assets.mjs',
+    '/grand-prix/../README.md','/ops/gp-worker.mjs','/other.js','/billiards/game.js'])
+    assert.equal(await client(p),null);
+  assert.equal(await client('/grand-prix/prix.mjs','POST'),null);
+  assert.equal((await client('/grand-prix/bowling-court.mjs')).status,200);
+}
 const post=async(headers={},suffix='league')=>{
   const url=new URL('/dev/platform/next/'+suffix,origin);
   const req=new Request(url,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json',

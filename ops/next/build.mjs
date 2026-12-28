@@ -5,6 +5,7 @@ import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {resolve,join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {localModules,offlineFirst} from './dependencies.mjs';
+import {prixAsset} from './prix/serve.mjs';
 import {roomQR} from './core/qr.mjs';
 import {pack,sha,worldPath} from './assets.mjs';
 import {plan as shelfPlan,applyLibrary,reconcile} from './hub/apply.mjs';
@@ -17,6 +18,7 @@ import {seasonOverlay} from './kyudo/apply.mjs';
 // still served by its private binding. Symbols never enter the manifest.
 const measured=Symbol('complete client lengths'),shelfDelta=Symbol('DEV library delta');
 const notes={
+  'grand-prix':'8競技の大会に弓道、ボウリング、ビリヤードが参加。コース、チーム、観戦、決着戦と表彰。',
   'medal-pusher':'メダル遊園地で記念メダルを集めよう。ナイトパレードで照明ゲートを狙う月例、通信個人戦、協力戦。',
   'treasure-rail':'星図の特急で路線を選び、橋が崩れたら線路をつなごう。5匹の星の仲間と日替わり問題や交代リレー。',
   'kanji-travelers':'漢字トラベラーズ。世界をつなぐ航路、漢字の図鑑、日替わりと復習の旅。',
@@ -81,6 +83,13 @@ export async function build(original,ids) {
       const {portal}=await import('./portal/overlay.mjs');
       const {apply}=await import('./'+id+'/apply.mjs');
       (files[measured]??={})[id]=await portal(files,id,apply,inject);
+      continue;
+    }
+    if(id==='grand-prix'){
+      const {prixAssets}=await import('./prix/pack.mjs');
+      const {smallPicks}=await import('./prix/tiles.mjs');
+      const {entrance}=await import('./prix/entrance.mjs');
+      (files[measured]??={})[id]=prixAssets(files)+await smallPicks(files)+await entrance(files);
       continue;
     }
     if(id==='asobi-island'){
@@ -158,8 +167,14 @@ export function payload(files,previous,ids,rev,now) {
     meta[id]={updated:now,changes:notes[id]+(club?' 対局室で観戦、交代、別の卓へ移動、作品別レート。':'')};
     if(id!=='kyudo' && size>0)meta[id].bytes=files[measured]?.[id]||size;
   }
+  const prix=Object.keys(statics).filter(k=>k.startsWith('next/grand-prix/')).map(k=>k.slice('next/grand-prix'.length)).sort();
   const gateway='const revision='+JSON.stringify(rev)+';\n'+[worldPath,seasonOverlay,nextAsset,featureOverlay,nextArena,nextTable]
-    .map(fn=>'export '+fn.toString()).join('\n')+'\n';
+    .map(fn=>'export '+fn.toString()).join('\n')+'\n'+(prix.length?[
+      'const prixPaths=new Set('+JSON.stringify(prix)+');',
+      prixAsset.toString(),
+      'export function nextPrix(req,env,path){return prixAsset(req,env,path,prixPaths,nextAsset);}',
+      ''
+    ].join('\n'):'');
   const split=Object.keys(statics).some(worldPath);
   const part=world=>Object.fromEntries(Object.entries(statics).filter(([key])=>worldPath(key)===world));
   const bundle=pack(split?part(false):statics,rev);
@@ -172,7 +187,7 @@ export function payload(files,previous,ids,rev,now) {
     if(Object.hasOwn(meta,id))portal[id]=Object.keys(statics).filter(k=>k.startsWith(base)).map(k=>k.slice(base.length)).sort();
   }
   const shelf=files[shelfDelta]||null;
-  return {patch:{changes,changes03,meta,revision:rev,gateway,tables,island,portal,shelf,
+  return {patch:{changes,changes03,meta,revision:rev,gateway,tables,island,portal,shelf,prix:prix.length,
     world:world?.digest||null},bundle,world};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){

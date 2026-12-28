@@ -1,5 +1,6 @@
 // A tournament stores inputs only. Scores, ties and the next seat are always
 // derived from completed turns, including after restoring a local save.
+import { disciplines, sport, sportScore } from './sport-shared.mjs';
 export const events = Object.freeze({
   gunman: {
     title: '早撃ちガンマン', mode: '一発勝負', url: 'gunman.html',
@@ -25,7 +26,8 @@ export const events = Object.freeze({
     title: 'お年玉ガチャ', mode: '運試し', url: 'otoshidama-gacha/index.html',
     rules: 'ポチ袋を一度だけ開こう。ゲーム内のレア度が高いほど上位。同じレア度なら同順位。通常の図鑑には登録されません。',
     min: 0, max: 5, direction: 1, format: value => ['N', 'R', 'SR', 'SSR', 'UR', 'SECRET'][value], luck: true
-  }
+  },
+  ...disciplines
 });
 
 export const payouts = [100, 75, 50, 30];
@@ -37,11 +39,15 @@ export const nameOK = s => typeof s === 'string' && s.trim() === s && s.length >
 const validEvent = id => typeof id === 'string' && own(events, id);
 // Totals unreachable with three singles/doubles/triples, bulls or misses.
 const impossibleVisits = new Set([163,166,169,172,173,175,176,178,179]);
-export const validScore = (id, n) => n === null || (Number.isSafeInteger(n) &&
-  n >= events[id].min && n <= events[id].max && (id!=='darts' || !impossibleVisits.has(n)));
+export const validScore = (id,n) => validEvent(id) && (n===null || (Number.isSafeInteger(n) &&
+  n>=events[id].min && n<=events[id].max && (id!=='darts' || !impossibleVisits.has(n)) &&
+  (!sport(id) || sportScore(id,n))));
 
-export function drawCourse(count, luck, random = Math.random) {
-  const pool = Object.keys(events).filter(id => luck || !events[id].luck);
+// Legacy callers have a five-title draw. The championship foyer selects
+// the whole pool, with the same without-replacement and no-repeat rules.
+export const championship = (count,luck,random=Math.random) => drawCourse(count,luck,random,true);
+export function drawCourse(count, luck, random = Math.random, full = false) {
+  const pool = Object.keys(events).filter(id => (full||!sport(id)) && (luck||!events[id].luck));
   const order = [];
   let bag = [];
   for (let i = 0; i < count; i++) {
@@ -53,6 +59,9 @@ export function drawCourse(count, luck, random = Math.random) {
   }
   return order;
 }
+
+export const tournamentID=value=>typeof value==='string'&&
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 
 export function create(names, team, course, seed) {
   if (!Array.isArray(names) || !names.every(nameOK) || ![2,3,4].includes(names.length) ||
@@ -131,6 +140,8 @@ export function restore(raw) {
   const save = JSON.parse(raw);
   if (save.version !== 1 || !Array.isArray(save.turns) || save.turns.length > 24) throw Error('保存形式が異なります。');
   let state = create(save.names, save.team, save.course, save.seed);
+  if(tournamentID(save.tournament))state.tournament=save.tournament;
+  if(save.luck===true)state.luck=true;
   for (const turn of save.turns) {
     if (!standings(state).next) state = advance(state);
     state = record(state, turn.i, turn.score, turn.retired);

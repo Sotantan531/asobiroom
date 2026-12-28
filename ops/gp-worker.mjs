@@ -2,6 +2,12 @@ import { DurableObject } from 'cloudflare:workers';
 import { advance, create, standings, record } from '../grand-prix/rules.mjs';
 import { phrases, courseOK } from '../grand-prix/room-protocol.mjs';
 import { validAttempt } from './gp-checks.mjs';
+import { releaseScore } from './gp-darts.mjs';
+import { sport } from '../grand-prix/sport-shared.mjs';
+import { complete, stroke, releases } from '../grand-prix/sport-referee.mjs';
+import {
+  seating, resetChoice, liveOffer, vote, ballots, nextGame, luck
+} from '../grand-prix/room-actions.mjs';
 
 // Internal service only. DEV must authenticate the request before forwarding
 // the Upgrade, and preserve Origin. No public route or production binding.
@@ -58,6 +64,30 @@ export class GrandPrixRoom extends DurableObject {
     return new Response(null,{status:101,webSocket:pair[0]});
   }
 
+  snapshot(sockets) {
+    const r=this.room, current=r.turn;
+    const connected=new Set(sockets.filter(ws=>ws.readyState===1)
+      .map(ws=>ws.deserializeAttachment()?.id));
+    const members=r.members.map(({id,name,ready,watch})=>({id,name,ready,watch,online:connected.has(id)}));
+    const track=current&&standings(r.game).id;
+    const turn=current&&{
+      key:current.key,until:current.until,
+      layout:sport(track)?current.seed:undefined,
+      accepted:sport(track)?releases(current):undefined
+    };
+    return {type:'state',code:r.code,host:r.host,limit:r.limit,team:r.team,
+      members,course:r.course,game:r.game,turn,luck:luck(r),server:Date.now(),
+      offer:liveOffer(r),votes:ballots(r),last:r.recent?.visible??r.recent?.clip};
+  }
+
+  report(ws,publicView) {
+    const r=this.room, id=ws.deserializeAttachment()?.id;
+    if(!r?.members.some(p=>p.id===id))return;
+    const view=publicView??this.snapshot(this.ctx.getWebSockets());
+    const turn=view.turn&&{...view.turn,seed:r.turn.player===id?r.turn.seed:undefined};
+    send(ws,{...view,you:id,turn,vote:r.votes?.[id]});
+  }
+
   async publish() {
     const r = this.room;
     r.updated = Date.now();
@@ -65,16 +95,17 @@ export class GrandPrixRoom extends DurableObject {
     const when = Math.min(r.updated+idle,r.turn?.until ?? Infinity);
     const alarm = await this.ctx.storage.getAlarm();
     if (!alarm || alarm > when) await this.ctx.storage.setAlarm(when);
-    const list = r.members.map(({id,name,ready,watch}) => ({id,name,ready,watch,online:this.online(id)}));
-    for (const ws of this.ctx.getWebSockets()) {
-      const id = ws.deserializeAttachment()?.id;
-      if (!list.some(p => p.id===id)) continue;
-      const turn = r.turn && {
-        key:r.turn.key, until:r.turn.until,
-        seed:r.turn.player===id ? r.turn.seed : undefined
-      };
-      send(ws,{type:'state',code:r.code,you:id,host:r.host,limit:r.limit,team:r.team,
-        members:list,course:r.course,game:r.game,turn});
+    const sockets=this.ctx.getWebSockets();
+    const view=this.snapshot(sockets);
+    for(const ws of sockets)this.report(ws,view);
+  }
+
+  relay(p,payload) {
+    const {turn,game}=this.room;
+    const event={type:'action',key:turn.key,id:standings(game).id,seat:p.name,...payload};
+    for(const ws of this.ctx.getWebSockets()){
+      const id=ws.deserializeAttachment()?.id;
+      if(id&&id!==p.id)send(ws,event);
     }
   }
 
@@ -92,7 +123,12 @@ export class GrandPrixRoom extends DurableObject {
     const r = this.room;
     if (!r || r.updated+idle<=Date.now()) return this.end();
     if (r.turn && r.turn.until<=Date.now()) {
-      this.score(null,true);
+      // A lost final-response click cannot discard a completed, fully
+      // verified sporting turn. No command is accepted beyond its deadline.
+      const id=standings(r.game).id;
+      const total=sport(id)?releases(r.turn).reduce((s,v)=>s+v.points,0):null;
+      if(total!==null&&complete(id,r.turn,total))this.score(total);
+      else this.score(null,true);
       return this.publish();
     }
     await this.ctx.storage.setAlarm(Math.min(r.updated+idle,r.turn?.until ?? Infinity));
@@ -106,7 +142,7 @@ export class GrandPrixRoom extends DurableObject {
       ensure([2,3,4].includes(m.limit) && (!m.team || m.limit===4) && courseOK(m.course));
       const salt = crypto.randomUUID();
       r = { code:a.code,limit:m.limit,team:!!m.team,course:m.course,members:[],
-        salt,pin:await digest(salt,m.pin),game:null,turn:null };
+        salt,pin:await digest(salt,m.pin),game:null,turn:null,luck:m.luck===true };
       this.room = r;
     } else {
       ensure(r && r.updated+idle>now,'ルームが見つかりません。');
@@ -159,16 +195,77 @@ export class GrandPrixRoom extends DurableObject {
     r.turn = null;
     if (!info.next) return;
     const player = r.members.find(m=>m.name===info.next.name);
-    const seed = info.id==='crystal-pop' || info.id==='new-year-jump'
-      ? (r.game.seed + Math.imul(r.game.round,2654435761))>>>0 : integer();
+    const shared=(r.game.seed+Math.imul(r.game.round,2654435761))>>>0;
+    // The same hidden clock for every jumper. In-flight rooms created by
+    // v1 keep their original clock until that round has been completed.
+    if(info.id==='new-year-jump'&&!info.results.length)r.jumpSeed=integer();
+    const seed=sport(info.id)||info.id==='crystal-pop'?shared:
+      info.id==='new-year-jump'?r.jumpSeed??shared:integer();
     const now = Date.now();
     r.turn = {player:player.id,seed,key:crypto.randomUUID(),since:now,until:now+limit};
   }
 
-  score(value, retired = false) {
-    const r = this.room;
-    r.game = record(r.game,standings(r.game).next.i,value,retired);
+  score(value, retired = false, message={}) {
+    const r = this.room, t=r.turn;
+    const {id,next}=standings(r.game);
+    const clip={id,key:t.key,seat:next.name,score:value,round:r.game.round+1};
+    if(value!==null){
+      if(id==='new-year-jump')clip.stage=t.seed%10;
+      else if(id!=='gunman')clip.seed=t.seed;
+      if(sport(id))clip.accepted=releases(t);
+      else if(id==='darts'||id==='crystal-pop')clip.moves=message.moves;
+      else if(id==='new-year-jump'&&[1,-1].includes(message.side))clip.side=message.side;
+    }
+    const past=r.recent?.visible??r.recent?.clip;
+    // Passing a turn must never publish a partial command history or
+    // replace the spectator's last verified replay with an empty one.
+    const visible=value===null&&Number.isInteger(past?.score)?past:undefined;
+    r.recent={player:t.player,retired,clip,visible};
+    r.game = record(r.game,next.i,value,retired);
     this.next();
+  }
+
+  active(p,key) {
+    const t=this.room.turn;
+    ensure(t&&t.player===p.id&&t.key===key&&Date.now()<t.until,'この手番は終了しています。');
+    return t;
+  }
+
+  // Old races keep their end-of-turn verifier. Their optional live cues
+  // are advisory, not authoritative. Only discrete public actions cross
+  // the socket. No frame sampling, asset uploads or spectator polling.
+  feed(p,m) {
+    const turn=this.active(p,m.key),id=standings(this.room.game).id;
+    const tag=m.tag;
+    if(tag==='start'){
+      this.relay(p,{tag,layout:(sport(id)||id==='crystal-pop')?turn.seed:undefined});
+      return;
+    }
+    if(id==='gunman'&&tag==='go'||id==='new-year-jump'&&tag==='jump'){
+      this.relay(p,{tag});return;
+    }
+    const {move,index}=m;
+    if(id==='darts'&&tag==='dart'&&[0,1,2].includes(index)&&releaseScore(move)!==null){
+      this.relay(p,{tag,move,index});return;
+    }
+    if(id==='crystal-pop'&&tag==='swap'&&[0,1,2,3,4].includes(index)&&
+        Array.isArray(move)&&move.length===2&&move.every(n=>Number.isInteger(n)&&n>=0&&n<49)){
+      this.relay(p,{tag,move,index,layout:turn.seed});return;
+    }
+    throw Error('Invalid live action');
+  }
+
+  async throwOnce(ws,p,m) {
+    const r=this.room, turn=this.active(p,m.key), id=standings(r.game).id;
+    const {stroke:entry,changed}=stroke(id,turn,m.index,m.move,Date.now()-turn.since);
+    if(changed){
+      // At most four writes per player in a sporting event. An hibernation
+      // or a lost acknowledgement never triggers another physics run.
+      r.updated=Date.now();
+      await this.ctx.storage.put('room',r);
+      this.relay(p,{tag:'stroke',layout:turn.seed,index:m.index,move:entry.move,points:entry.points});
+    }
+    send(ws,{type:'receipt',key:turn.key,index:m.index,points:entry.points});
   }
 
   async handle(ws,m,a) {
@@ -185,6 +282,20 @@ export class GrandPrixRoom extends DurableObject {
           send(peer,{type:'signal',from:p.name,index:m.index});
         return;
       }
+      case 'feed':
+        return this.feed(p,m);
+      case 'stroke':
+        return this.throwOnce(ws,p,m);
+      case 'role':
+      case 'offer':
+      case 'answer':
+        seating(r,p,m,id=>this.online(id));
+        break;
+      case 'vote':
+        ensure(Date.now()-(a.voted||0)>=900,'投票の変更は少しお待ちください。');
+        if(!vote(r,p,m))return;
+        ws.serializeAttachment({...a,voted:Date.now()});
+        break;
       case 'disband':
         ensure(host);
         return this.end();
@@ -201,40 +312,64 @@ export class GrandPrixRoom extends DurableObject {
         const group = r.members.filter(row => !row.watch).sort((a,b) => a.name.localeCompare(b.name));
         ensure(host && !r.game && group.length===r.limit &&
           group.every(row => row.ready && this.online(row.id)),'全員の準備をお待ちください。');
+        resetChoice(r);
+        r.recent=null;
         r.game = create(group.map(row => row.name),r.team,r.course,integer());
+        r.game.tournament=crypto.randomUUID();
         this.next();
         break;
       }
       case 'finish': {
-        const t = r.turn;
-        ensure(t && t.player===p.id && t.key===m.key && Date.now()<t.until,'この手番は終了しています。');
-        ensure(await validAttempt(standings(r.game).id,t.seed,Date.now()-t.since,m.score,m.moves),
-          '条件に合わない記録です。この手番をやり直してください。');
-        this.score(m.score);
+        if(r.recent&&r.recent.player===p.id&&r.recent.clip.key===m.key){
+          ensure(m.score===r.recent.clip.score&&(m.withdraw===true)===!!r.recent.retired,
+            'この手番は別の結果で確定しています。');
+          return this.report(ws);
+        }
+        const t=this.active(p,m.key), id=standings(r.game).id;
+        const checked=sport(id)&&m.score!==null
+          ?complete(id,t,m.score)
+          :await validAttempt(id,t.seed,Date.now()-t.since,m.score,m.moves);
+        ensure(checked,'条件に合わない記録です。手番の同期をお試しください。');
+        ensure(m.withdraw===undefined||m.withdraw===true&&m.score===null);
+        this.score(m.score,m.withdraw===true,m);
         break;
       }
-      case 'advance':
-        ensure(host && r.game && m.round===r.game.round);
-        r.game = advance(r.game);
+      case 'advance': {
+        ensure(host);
+        const next=advance(nextGame(r,m));
+        r.game=next;
+        r.course=next.course;
+        resetChoice(r);
         this.next();
         break;
+      }
       case 'rematch':
-        ensure(host && r.game && standings(r.game).decided && courseOK(m.course));
-        r.game = null;
-        r.course = m.course;
-        for (const member of r.members) member.ready = false;
+        ensure(host&&r.game&&standings(r.game).decided&&courseOK(m.course)&&
+          (m.match===undefined||m.match===r.game.seed));
+        ensure(m.team===undefined||typeof m.team==='boolean'&&(!m.team||r.limit===4));
+        r.team=m.team??r.team;
+        r.game=null;
+        r.recent=null;
+        r.luck=m.luck===true;
+        r.course=m.course;
+        resetChoice(r);
+        for(const member of r.members)member.ready=false;
         break;
       case 'remove':
         ensure(host && !r.game && !this.online(m.id) && m.id!==r.host);
         r.members = r.members.filter(row=>row.id!==m.id);
+        if(r.offer?.from===m.id||r.offer?.to===m.id)r.offer=null;
         break;
       case 'leave':
         ensure(!r.game || p.watch || standings(r.game).decided,'対戦中は一時退出を使ってください。');
         if (r.game && !p.watch) {
           r.game = null;
+          r.recent=null;
+          resetChoice(r);
           for (const member of r.members) member.ready = false;
         }
         r.members = r.members.filter(row=>row.id!==p.id);
+        if(r.offer?.from===p.id||r.offer?.to===p.id)r.offer=null;
         ws.serializeAttachment({});
         ws.close(1000,'left');
         if (host) r.host = r.members.find(row=>!row.watch && this.online(row.id))?.id;
@@ -248,14 +383,19 @@ export class GrandPrixRoom extends DurableObject {
   webSocketMessage(ws,data) {
     return this.ctx.blockConcurrencyWhile(async () => {
       const a = ws.deserializeAttachment();
+      let command;
       try {
         ensure(a?.code && typeof data==='string' && data.length<1600);
         if (Date.now()-a.at>10000) { a.at=Date.now(); a.count=0; }
         if (++a.count>24) return ws.close(1008,'rate');
         ws.serializeAttachment(a);
-        await this.handle(ws,JSON.parse(data),a);
+        command=JSON.parse(data);
+        await this.handle(ws,command,a);
       } catch(e) {
-        send(ws,{type:'error',message:e.message?.match(/^[ぁ-龯ァ-ヶ]/u) ? e.message : '操作できません。'});
+        const result=command?.type==='stroke'||command?.type==='finish';
+        send(ws,{type:'error',message:e.message?.match(/^[ぁ-龯ァ-ヶ]/u) ? e.message : '操作できません。',
+          reply:result?command.type:undefined,key:result&&typeof command.key==='string'?command.key.slice(0,36):undefined});
+        if(result&&a?.id)this.report(ws);
         if (!a?.id) ws.close(1008,'refused');
       }
     });
@@ -266,6 +406,7 @@ export class GrandPrixRoom extends DurableObject {
       const r = this.room, id = ws.deserializeAttachment()?.id;
       if (!r || !id) return;
       ws.serializeAttachment({});
+      if(r.offer?.from===id||r.offer?.to===id)r.offer=null;
       if (r.host===id) {
         const next = r.members.find(row=>!row.watch && this.online(row.id));
         if (next) r.host = next.id;

@@ -1,32 +1,26 @@
-import { create, events, drawCourse, key, nameOK, standings, advance, record, restore } from './rules.mjs';
+import { create, events, championship, key, nameOK, standings, advance, record, restore } from './rules.mjs';
+import { arena, installFull, closeFull, recipe, nextPicker, cover, el as node, button } from './venue.mjs';
+import { sport } from './sport-shared.mjs';
+import { checkpoint } from './course-book.mjs';
+import { withChoice } from './room-protocol.mjs';
+import { celebrate, appendChart } from './awards.mjs';
+import { photoRoll } from './photo-roll.mjs';
 import { pastGames, archiveKey, archive } from './archive.mjs';
-import { dartHighlights } from './replay.mjs';
+import { dartHighlights, stadiumHighlights } from './replay.mjs';
 import { prepare } from './race.mjs';
 import { challenge, dailyKey, addDaily, restoreDaily } from './daily.mjs';
 
 const $ = id => document.getElementById(id);
-const node = (tag,text,cls) => {
-  const el = document.createElement(tag);
-  if (text !== undefined) el.textContent = text;
-  if (cls) el.className = cls;
-  return el;
-};
-const button = (title, action, cls = '') => {
-  const el = node('button',title,cls);
-  el.onclick = action;
-  return el;
-};
-const cover = id => {
-  const img = node('img');
-  img.alt = events[id].title;
-  img.src = '../thumbs/' + id + '-tile.webp';
-  return img;
-};
+const program=recipe();
+installFull();
 const display = (id,score) => score === null ? '記録なし' : events[id].format(score);
 const brief = (s) => s.round < s.course.length ? '第' + (s.round + 1) + '種目' : '決着戦';
 const member = (s,p) => s.team ? 'AB'[p.group] + ' ・ ' + p.name : p.name;
 const highlights = dartHighlights();
-let clearPictures;
+const memories=stadiumHighlights();
+const album=photoRoll();
+let clearPictures,endCelebration;
+let transient=null;
 let state, race, blocked = false, backup = null, fatal = false;
 let daily = false, activeId;
 let dailyPreferences = {};
@@ -40,7 +34,12 @@ function read() {
   catch { blocked = true; return null; }
 }
 function save(next) {
-  if (!next.turns.length) highlights.reset();
+  if (!next.turns.length) {
+    highlights.reset();
+    memories.reset();
+    album.reset();
+    transient=null;
+  }
   const previous = state;
   state = next;
   if (blocked || fatal) return;
@@ -77,8 +76,17 @@ if (backup !== null) {
 if (blocked) warning('この端末では自動保存できません。大会終了までこの画面を閉じずに遊んでください。');
 
 function closeRace() {
+  closeFull();
+  endCelebration?.();endCelebration=null;
   race?.dispose();
   race = null;
+  // A preloaded Start handler closes over the old frame's document.
+  // Release it even if the player left before using that button.
+  for(const id of ['start','startDaily']){
+    const old=$(id);
+    if(old)old.onclick=null;
+  }
+  $('running').textContent='';
   $('stage').hidden = true;
   $('stage').style.visibility = '';
   $('stage').inert = false;
@@ -110,12 +118,15 @@ function showArchive() {
   $('resume').append(list);
 }
 function setup() {
+  arena('local');
   clearPictures?.();
   clearPictures = null;
   closeRace();
+  $('content').replaceChildren();
+  $('dailyContent').replaceChildren();
   daily = false;
   document.querySelector('.top span').textContent = 'LOCAL　/　2–4 PLAYERS';
-  document.querySelector('.banner p').textContent = '1台を交代で遊んで、総合優勝を目指そう。';
+  document.querySelector('.banner p').textContent = '8種目から選んで総合優勝を目指そう。';
   $('daily').hidden = true;
   $('dailyLink').hidden = false;
   $('meet').hidden = true;
@@ -132,9 +143,11 @@ function setup() {
 function seats() {
   const team = $('mode').value === 'team';
   const count = team ? 4 : Number($('mode').value);
+  $('seatNote').hidden=!team;
   for (let i = 0; i < 4; i++) {
     const label = $('names').children[i];
     label.firstChild.textContent = (team ? 'AB'[i % 2] : 'P') + (i + 1);
+    label.dataset.team=team?'AB'[i%2]:'';
     label.hidden = label.lastChild.disabled = i >= count;
   }
 }
@@ -149,26 +162,7 @@ for (let i = 0; i < 4; i++) {
   label.append(node('span'),input);
   $('names').append(label);
 }
-function choices() {
-  const auto = $('selection').value === 'random';
-  const pool = Object.keys(events).filter(id => $('luck').checked || !events[id].luck);
-  const last = [...$('picks').querySelectorAll('select')].map(el => el.value);
-  $('pool').replaceChildren(...pool.map(cover));
-  $('picks').replaceChildren();
-  $('pool').hidden = !auto;
-  $('picks').hidden = auto;
-  $('create').textContent = auto ? '種目を抽選して開幕' : 'この種目で開幕';
-  if (auto) return;
-  for (let i = 0; i < Number($('length').value); i++) {
-    const label = node('label','','pick'), select = node('select');
-    pool.forEach(id => select.add(new Option(events[id].title,id)));
-    select.value = pool.includes(last[i]) ? last[i] : pool[i % pool.length];
-    label.append(node('span','0' + (i + 1)),select);
-    $('picks').append(label);
-  }
-}
 $('mode').onchange = seats;
-for (const id of ['length','selection','luck']) $(id).onchange = choices;
 $('setup').onsubmit = e => {
   e.preventDefault();
   const names = [];
@@ -181,19 +175,19 @@ $('setup').onsubmit = e => {
     }
     names.push(value);
   }
-  const course = $('selection').value === 'random'
-    ? drawCourse(Number($('length').value),$('luck').checked)
-    : [...$('picks').querySelectorAll('select')].map(el => el.value);
+  const course=program.selected();
   if (!course.some(id => id !== course[0])) {
     const selector = $('picks').querySelector('select');
     selector.setCustomValidity('異なるゲームを2つ以上選んでください。');
     selector.reportValidity();
-    $('picks').onchange = () => selector.setCustomValidity('');
     return;
   }
   if (state && !confirm('この端末の前回の大会を新しい大会に置き換えますか？')) return;
   if (!blocked && !fatal) warning('');
-  save(create(names,$('mode').value === 'team',course,crypto.getRandomValues(new Uint32Array(1))[0]));
+  const game=create(names,$('mode').value==='team',course,crypto.getRandomValues(new Uint32Array(1))[0]);
+  if(crypto.randomUUID)game.tournament=crypto.randomUUID();
+  if($('luck').checked)game.luck=true;
+  save(game);
   render();
 };
 $('back').onclick = setup;
@@ -202,7 +196,7 @@ $('restore').onclick = () => render();
 function interrupt() {
   if (!race) return;
   if (daily) return showDaily('中断しました。もう一度挑戦できます。');
-  render('手番を中断しました。もう一度スタートできます。');
+  render(sport(activeId)?'手番を中断しました。確定した操作から再開します。':'手番を中断しました。もう一度スタートできます。');
 }
 function leave(retired) {
   const {next} = standings(state);
@@ -210,9 +204,33 @@ function leave(retired) {
   const question = retired ? '以降の種目も棄権します。' : 'この種目のみ0点になります。';
   if (!confirm(next.name + ' さんは' + question + 'よろしいですか？')) return;
   save(record(state,next.i,null,retired));
+  transient?.clear();
   render();
 }
 
+function ledger(id,seat){
+  if(!sport(id))return null;
+  const here=state;
+  if(transient?.game===here)return transient;
+  const log=checkpoint(here,id,seat);
+  const prior=log.prior.map(move=>({move}));
+  const safe=()=>!blocked&&!fatal&&read()===backup&&!blocked;
+  const tracker={game:here,prior,issue:log.issue,still:album.capture(id,here),
+    commit(index,move){
+      if(state!==here||index!==prior.length)return;
+      prior.push({move});
+      if(safe()&&log.keep(prior.map(row=>row.move)))return;
+      tracker.issue=log.issue||'端末への保存ができません。このタブ内でのみ続けられます。';
+      return {issue:tracker.issue};
+    },
+    clear(){
+      if(safe())log.clear();
+      transient=null;
+    }
+  };
+  transient=tracker;
+  return tracker;
+}
 function handoff(target, info) {
   const { id, next, sprint } = info;
   const panel = node('section','','brief'), copy = node('div');
@@ -223,6 +241,9 @@ function handoff(target, info) {
     node('p', events[id].rules)
   );
   if (sprint) copy.append(node('p','同点の首位で優勝決定戦。再び同点なら同時優勝です。'));
+  const log=ledger(id,next.i);
+  if(log?.prior.length)copy.append(node('p',log.prior.length+events[id].unit+'の操作を復元します。','tag'));
+  if(log?.issue)copy.append(node('small',log.issue));
   panel.append(cover(id),copy);
   const row = node('div','','row'), start = button('準備中…',null,'primary');
   start.id = 'start';
@@ -230,11 +251,16 @@ function handoff(target, info) {
   row.append(start,button('パス',() => leave(false)),button('大会を棄権',() => leave(true),'subtle'));
   target.append(panel,row);
 
-  launch(id,next.name,(state.seed + Math.imul(state.round, 2654435761)) >>> 0, start,
-    (score,_moves,clips) => {
-      save(record(state,next.i,score));
-      if (id==='darts') highlights.remember(clips,state.round+1,next.i+1);
-    }, () => render());
+  const seed=(state.seed + Math.imul(state.round,2654435761))>>>0;
+  launch(id,next.name,seed,start,(score,_moves,clips)=>{
+    save(record(state,next.i,score));
+    log?.clear();
+    if(id==='darts')highlights.remember(clips,state.round+1,next.i+1);
+    if(log){
+      memories.remember(id,clips,state.round+1,next.i+1,seed);
+      album.finish(log.game,clips);
+    }
+  },()=>render('',true),{ledger:log,label:log?.prior.length?'続きからスタート':null});
 }
 
 function launch(id, name, seed, start, finish, show, options = {}) {
@@ -246,6 +272,7 @@ function launch(id, name, seed, start, finish, show, options = {}) {
   $('stage').inert = true;
   $('running').textContent = name + ' ・ ' + (id==='darts' ? 'ダーツ3投' : events[id].title);
   const initial = state;
+  const relay=options.ledger?{commit:options.ledger.commit,prior:options.ledger.prior,still:options.ledger.still}:{};
   const attempt = prepare($('track'), id, seed, (score,moves,clips) => {
     if (initial !== state || race !== attempt) return;
     finish(score,moves,clips);
@@ -263,7 +290,7 @@ function launch(id, name, seed, start, finish, show, options = {}) {
     start.textContent = '読み込みを再試行';
     start.onclick = show;
     warning('種目を読み込めませんでした。通信状態を確認してもう一度お試しください。');
-  },daily);
+  },daily,null,relay);
   race = attempt;
   attempt.ready.then(begin => {
     if (race !== attempt || !begin) return;
@@ -271,8 +298,9 @@ function launch(id, name, seed, start, finish, show, options = {}) {
     start.textContent = options.label || (events[id].luck ? 'ポチ袋を開く' : 'スタート');
     start.onclick = () => {
       if (initial !== state || race !== attempt) return;
-      if (options.before && !options.before(attempt)) return;
+      if (options.before && !options.before(attempt,relay)) return;
       start.disabled = true;
+      start.onclick = null;
       document.querySelector('main').inert = true;
       document.querySelector('.top').inert = true;
       $('stage').style.visibility = '';
@@ -307,14 +335,12 @@ function standingsTable(info, game = state) {
   return list;
 }
 
-function ceremony(target, info) {
-  const winners = info.table.filter(g => g.rank === 1);
-  const podium = node('section','','podium');
-  podium.append(node('span','ASOBI GRAND PRIX　/　FINAL','tag'),
-    node('h2', winners.length ? winners.map(g => g.name).join(' ・ ') + (winners.length > 1 ? ' 同時優勝！' : ' 優勝！') : '全員棄権で終了'));
+function ceremony(target,info,animate){
+  endCelebration=celebrate(target,state,info,animate);
   const actions = node('div','','row');
   const text = ['ASOBI GRAND PRIX',...info.table.map(g =>
-    (g.out ? '棄権' : g.rank + '位') + '　' + (state.team ? g.name : 'P' + (g.i + 1)) + '　' + g.total + 'pt'
+    (g.out ? '棄権' : g.rank + '位') + '　' + (state.team ? g.name : 'P' + (g.i + 1)) + '　' + g.total + 'pt' +
+      (g.sprint===undefined?'':'　決着戦 '+g.sprint+'pt')
   ),...info.races.map((r,i) => (r.sprint ? '決着戦' : i + 1 + '.') + ' ' + events[r.id].title)].join('\n');
   const share = node('details');
   const preview = node('pre',text);
@@ -330,27 +356,45 @@ function ceremony(target, info) {
     catch (error) { if (error.name !== 'AbortError') warning('共有できません。結果をコピーしてお使いください。'); }
   },'primary'));
   share.append(actions);
-  target.append(podium,standingsTable(info));
-  const again = button('同じメンバー・種目で再戦',() => {
-    const next = create(state.names,state.team,state.course,crypto.getRandomValues(new Uint32Array(1))[0]);
-    clearPictures?.();
-    clearPictures = null;
+  target.append(standingsTable(info));
+  appendChart(target,info);
+  function againWith(course){
+    const next=create(state.names,state.team,course,crypto.getRandomValues(new Uint32Array(1))[0]);
+    if(crypto.randomUUID)next.tournament=crypto.randomUUID();
+    if(state.luck)next.luck=true;
+    clearPictures?.();clearPictures=null;
     save(next);
     render();
-  },'primary');
-  again.id = 'rematch';
-  const row = node('div','','row');
-  row.append(again);
+  }
+  const again=button('同じメンバー・種目で再戦',()=>againWith(state.course),'primary');
+  again.id='rematch';
+  const row=node('div','','row');
+  const shuffled=button('メンバーを残して再抽選',()=>againWith(championship(
+    state.course.length,state.luck||state.course.some(k=>events[k].luck))));
+  shuffled.id='shuffle';
+  const edit=button('種目を組み直す',()=>{
+    $('mode').value=state.team?'team':String(state.names.length);
+    seats();
+    [...$('names').querySelectorAll('input')].forEach((name,i)=>{
+      name.value=state.names[i]||'';
+      name.setCustomValidity('');
+    });
+    program.fill(state.course);
+    setup();
+    $('selection').focus();
+  });
+  row.append(again,shuffled,edit);
   target.append(row,node('small','再戦すると、前の結果は名前を伏せてこの端末の大会履歴に残ります。'));
   const slot = node('div');
   target.append(slot,share);
   import('./share.mjs').then(({mountPictures}) => {
-    if (slot.isConnected && !$('meet').hidden) clearPictures = mountPictures(slot,info);
+    if (slot.isConnected && !$('meet').hidden) clearPictures = mountPictures(slot,info,album.photos);
   }).catch(() => {
     slot.textContent = '画像共有を読み込めません。結果の文章をコピーできます。';
   });
 }
-function render(message = '') {
+function render(message = '',animate=false) {
+  arena('meet');
   closeRace();
   const info = standings(state), target = $('content');
   $('dailyLink').hidden = $('resume').hidden = $('setup').hidden = true;
@@ -375,19 +419,31 @@ function render(message = '') {
     if (info.results.length) target.append(node('h3','この種目の記録'),raceTable(info,false));
     if (info.races.length) target.append(standingsTable(info));
   } else if (info.decided) {
-    ceremony(target,info);
+    ceremony(target,info,animate);
   } else {
     const next = state.round + 1;
-    const buttonText = next >= state.course.length ? '決着戦へ' : '次の種目へ ・ ' + events[state.course[next]].title;
-    const row = node('div','','row');
-    row.append(button(buttonText,() => {
-      save(advance(state));
+    const row=node('div','','row');
+    const sprint=next>=state.course.length;
+    let selected=state.course[next];
+    const luck=!!state.luck||state.course.some(id=>events[id].luck);
+    const nextLabel=()=>sprint?'決着戦へ':'次の種目へ ・ '+events[selected].title;
+    const go=button(nextLabel(),()=>{
+      const course=sprint?state.course:withChoice(state,selected,luck);
+      if(!course)return;
+      save(advance({...state,course}));
       render();
-    },'primary'));
-    target.append(node('h2',brief(state) + ' ・ ' + events[info.id].title),raceTable(info),
-      standingsTable(info),row);
+    },'primary');
+    row.append(go);
+    target.append(node('h2',brief(state)+' ・ '+events[info.id].title),raceTable(info),standingsTable(info));
+    if(!sprint)target.append(nextPicker(state,luck,selected,id=>{
+      selected=id;
+      go.textContent=nextLabel();
+    },{title:'第'+(next+1)+'種目を選ぶ'}));
+    target.append(row);
+    appendChart(target,info);
   }
   highlights.append(target);
+  memories.append(target);
   for (const [i,r] of info.races.entries()) {
     if (!info.decided && !info.next && i === state.round) continue;
     const details = node('details');
@@ -408,6 +464,7 @@ document.addEventListener('visibilitychange',() => {
 
 
 function showDaily(message = '',automatic) {
+  arena('daily');
   closeRace();
   daily = true;
   document.querySelector('.top span').textContent = 'DAILY　/　SOLO';
@@ -497,7 +554,7 @@ function showDaily(message = '',automatic) {
     }
   },() => showDaily(result,submission),{
     get label() { return label(); },
-    before(attempt) {
+    before(attempt,relay) {
       if (board && !board.ready()) return false;
       started = Date.now();
       if (day !== challenge(started).day) {
@@ -505,6 +562,7 @@ function showDaily(message = '',automatic) {
         return false;
       }
       training = toggle.checked;
+      if(!training&&sport(id))Object.assign(relay,board?.sport?.()||{});
       if (event.luck) {
         attempt.choose(Number(pocket.value));
       }
@@ -517,14 +575,48 @@ function showDaily(message = '',automatic) {
 $('dailyLink').onclick = () => showDaily();
 $('exitDaily').onclick = setup;
 seats();
-choices();
 if (location.hash === '#daily') showDaily();
 else setup();
 
 // The authenticated DEV portal opts in only when the same-origin WebSocket
 // service is bound. Never probe another environment or touch local GP saves.
 if (document.querySelector('meta[name="asobi-room"][content="v1"]') && window.WebSocket) {
-  import('./room.mjs').then(({install}) => install()).catch(() => {
-    warning('オンライン機能を読み込めません。端末内の大会はそのまま遊べます。');
-  });
+  const menu=button('オンライン',open);
+  menu.id='room-entry';
+  menu.setAttribute('aria-label','オンライン対戦 ・ ルームを開く');
+  menu.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20"/></svg>');
+  $('dailyLink').before(menu);
+  // Only a deliberate entry or a link from another participant should
+  // load the online referee's UI and spectator renderers. Slow network
+  // responses must not take the user away from a local race or daily.
+  let style;
+  function styles(){
+    if(!style)style=new Promise((resolve,reject)=>{
+      const css=document.createElement('link');
+      css.rel='stylesheet';css.href='./telecast.css?v=gp2';
+      css.onload=resolve;
+      css.onerror=()=>{css.remove();style=null;reject();};
+      document.head.append(css);
+    });
+    return style;
+  }
+  async function open(){
+    if(menu.disabled||document.body.dataset.arena!=='local')return;
+    menu.disabled=true;
+    menu.setAttribute('aria-busy','true');
+    menu.lastChild.textContent='準備中…';
+    try{
+      const [{install}]=await Promise.all([import('./room.mjs'),styles()]);
+      if(document.body.dataset.arena==='local')install();
+    }catch{
+      if(document.body.dataset.arena==='local'&&!blocked&&!fatal){
+        warning('オンライン機能を読み込めません。端末内の大会はそのまま遊べます。');
+      }
+    }finally{
+      menu.lastChild.textContent='オンライン';
+      menu.disabled=false;
+      menu.removeAttribute('aria-busy');
+    }
+  }
+  if(/^#\d{6}$/.test(location.hash))open();
 }

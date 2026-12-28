@@ -88,7 +88,10 @@ function image(result, assets, format, names, url, dev) {
     rect(first ? '#213e56' : '#162f4b',edge,y,tableW,rowH-7);
     rect(first ? gold : '#53789d',edge,y,7,rowH-7);
     text(label,edge+23,mid,wide?72:103,wide?27:tall?45:34,color);
-    text(name,edge+(wide?108:155),mid,tableW-(wide?288:374),wide?31:tall?52:39);
+    const nameX=edge+(wide?108:155),nameWidth=tableW-(wide?288:374);
+    const tiebreak=Number.isInteger(entry.sprint);
+    text(name,nameX,mid-(tiebreak?rowH*.16:0),nameWidth,tiebreak?(wide?25:tall?39:30):(wide?31:tall?52:39));
+    if(tiebreak)text('決着戦 '+entry.sprint+' pt',nameX,mid+rowH*.2,nameWidth,wide?19:tall?30:22,ice);
     text(entry.total+' pt',edge+tableW-22,mid,wide?152:210,wide?34:tall?49:39,color,'right');
   });
   const scale = wide ? 3 : tall ? 6 : 4;
@@ -105,7 +108,7 @@ function image(result, assets, format, names, url, dev) {
 
 // Same privacy contract as asobi-share.js. Generate locally, request the
 // native share sheet only on a direct click, leave a download fallback.
-export function mountPictures(host, result) {
+export function mountPictures(host, result, photos) {
   const dev = !['asobiroom.net','www.asobiroom.net'].includes(location.hostname);
   // Never include query strings, room identifiers or fragments in the QR.
   const url = new URL('./',location.href).href;
@@ -135,6 +138,20 @@ export function mountPictures(host, result) {
     : 'QRコードとURLは大会設定を開きます。結果は送信されません。';
   let token = 0, imgUrl, sources, downloadable;
   const tiles = [...new Set(result.races.map(r => r.id))];
+  let live = tiles.some(id=>photos?.has(id));
+  if(live){
+    const shot=document.createElement('button');
+    shot.type='button';shot.className='live-picture';
+    const text=()=>{
+      shot.textContent=live?'この端末の試合場面を使用中':'全てカバー画像を使用中';
+      shot.setAttribute('aria-pressed',live);
+    };
+    shot.onclick=()=>{live=!live;text();refresh();};
+    text();
+    const hint=document.createElement('small');
+    hint.textContent='弓道・ボウリング・ビリヤードの画像を、カバーとこのタブで撮った好記録の1枚で切り替えられます。';
+    get('.destination').before(shot,hint);
+  }
   function clear() {
     token++;
     if (imgUrl) URL.revokeObjectURL(imgUrl);
@@ -152,7 +169,8 @@ export function mountPictures(host, result) {
       sources ??= Promise.all([load('../icon-192.png'),...tiles.map(id=>load('../thumbs/'+id+'-tile.webp'))]);
       const assets = await sources;
       if (token !== current || !panel.isConnected) return;
-      const blob = await image(result,assets,select.value,check.checked,url,dev);
+      const pictures=live?[assets[0],...tiles.map((id,i)=>photos?.get(id)?.canvas||assets[i+1])]:assets;
+      const blob = await image(result,pictures,select.value,check.checked,url,dev);
       if (token !== current || !panel.isConnected) return;
       imgUrl = URL.createObjectURL(blob);
       preview.src = save.href = imgUrl;
