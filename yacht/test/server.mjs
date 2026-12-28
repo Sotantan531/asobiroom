@@ -118,15 +118,16 @@ try {
           const results = await Promise.all(
             members.map((client, i) => (i === skip ? null : client.read((s) => predicate(s) || s.error))),
           )
+          const first = results.find(Boolean)
           for (let i = 0; i < results.length; i++) {
             if (i === skip) continue
             const response = results[i]
             assert.ok(response.joined)
             assert.ok(!response.error, response.error)
             assert.equal(response.seat, i === watcher ? -1 : i)
-            assert.deepEqual(response, { ...results[0], seat: response.seat })
+            assert.deepEqual(response, { ...first, seat: response.seat })
           }
-          latest = results[0]
+          latest = first
         }
         async function blocked(actor, message) {
           members[actor].send({ seq: latest.seq, ...message })
@@ -202,21 +203,27 @@ try {
         await blocked(0, { op: 'throw', strength: 0.7 })
         await action(0, { op: 'toggle', index: 2 })
 
-        await members[1].drop()
-        await sync((s) => !s.connected[1], 1)
-        const saved = latest
-        members[1] = await connect(id)
-        members[1].send(identity(1, 'join'))
-        await sync((s) => s.connected[1])
-        assert.equal(latest.seq, saved.seq)
-        assert.deepEqual(latest.game, saved.game)
-        assert.equal(latest.match, match)
+        // Reconnect both the active and inactive seats. Held dice and
+        // remaining rolls must survive even when the host connection drops.
+        for (const seat of [0, 1]) {
+          const saved = latest
+          await members[seat].drop()
+          await sync((s) => !s.connected[seat], seat)
+          members[seat] = await connect(id)
+          members[seat].send(identity(seat, 'join'))
+          await sync((s) => s.connected[seat])
+          assert.equal(latest.seq, saved.seq)
+          assert.deepEqual(latest.game, saved.game)
+          assert.equal(latest.match, match)
+        }
 
         await action(0, { op: 'throw', strength: 1 })
         await action(0, { op: 'throw', strength: 0 })
         await blocked(0, { op: 'throw', strength: 0.6 })
         await blocked(0, { op: 'toggle', index: 1 })
-        await action(0, { op: 'commit', index: 0, score: 999 })
+        const zero = new Set(latest.game.dice).size === 1 ? 10 : 11
+        await action(0, { op: 'commit', index: zero, score: 999 }, true)
+        assert.equal(latest.game.players[0].card[zero], 0)
         await blocked(0, { op: 'commit', index: 0 })
         await blocked(1, { op: 'throw', strength: 0.3, seq: latest.seq - 1 })
         for (let i = 1; i < count; i++) {
@@ -224,32 +231,60 @@ try {
           await action(i, { op: 'commit', index: 0 })
         }
         await action(0, { op: 'throw', strength: 0.2 })
-        await blocked(0, { op: 'commit', index: 0 })
-        await action(0, { op: 'commit', index: 1 })
-        if (count === 2 || count === 4) {
-          // Measure a complete clean rematch below, apart from lobby and errors.
-          while (!latest.game.over) {
-            const { turn, round } = latest.game
-            await action(turn, { op: 'throw', strength: 0.5 })
-            await action(turn, { op: 'commit', index: round - 1 })
-          }
-          await blocked(0, { op: 'throw', strength: 0.2 })
-          for (let i = 0; i < count; i++) await action(i, { op: 'rematch' })
-          assert.notEqual(latest.match, match)
-          assert.deepEqual(latest.game, create(names))
-          sample = meter()
-          while (!latest.game.over) {
-            const { turn, round } = latest.game
-            await action(turn, { op: 'throw', strength: 0.5 })
-            await action(turn, { op: 'toggle', index: 1 })
-            await action(turn, { op: 'throw', strength: 0.8 })
-            await action(turn, { op: 'commit', index: round - 1 })
-          }
-          assert.equal(sample.sent, 48 * count)
-          assert.equal(sample.received, sample.sent * (count + 1))
-          t.diagnostic(JSON.stringify({ clients: count + 1, ...sample }))
-          sample = undefined
+        await blocked(0, { op: 'commit', index: zero })
+        await action(0, { op: 'commit', index: 0 })
+        while (!latest.game.over) {
+          const { turn, players } = latest.game
+          await action(turn, { op: 'throw', strength: 0.5 })
+          await action(turn, { op: 'commit', index: players[turn].card.indexOf(null) })
         }
+        await blocked(0, { op: 'throw', strength: 0.2 })
+        await blocked(watcher, { op: 'rematch', match })
+        await blocked(0, { op: 'rematch', match: crypto.randomUUID() })
+        await blocked(0, { op: 'rematch', match, seq: latest.seq + 1 })
+        // Every client saw the same result. Submit votes concurrently, before
+        // reading any updates. Even the last voter must not have to retry.
+        const ballot = { op: 'rematch', seq: latest.seq, match }
+        for (let i = 0; i < count; i++) members[i].send(ballot)
+        for (let votes = 1; votes <= count; votes++) {
+          await sync((s) => s.seq > latest.seq)
+          assert.equal(latest.seq, ballot.seq + votes)
+          if (votes < count) {
+            assert.equal(latest.match, match)
+            assert.equal(latest.game.over, true)
+            assert.equal(latest.ready.filter(Boolean).length, votes)
+          }
+        }
+        expected = create(names)
+        assert.notEqual(latest.match, match)
+        assert.deepEqual(latest.game, create(names))
+        assert.deepEqual(
+          latest.ready,
+          names.map(() => false),
+        )
+        // Measure a full rematch, excluding lobby and deliberately invalid requests.
+        sample = meter()
+        while (!latest.game.over) {
+          const { turn, round } = latest.game
+          await action(turn, { op: 'throw', strength: 0.5 })
+          await action(turn, { op: 'toggle', index: 1 })
+          await action(turn, { op: 'throw', strength: 0.8 })
+          await action(turn, { op: 'commit', index: round - 1 })
+        }
+        assert.equal(sample.sent, 48 * count)
+        assert.equal(sample.received, sample.sent * (count + 1))
+        t.diagnostic(JSON.stringify({ clients: count + 1, ...sample }))
+        sample = undefined
+        // A retry for the just-finished game is idempotent. Older matches,
+        // turns before game over, stale anonymous votes and non-votes fail.
+        const retry = { op: 'rematch', seq: latest.seq, match: latest.match }
+        await action(0, retry)
+        members[0].send(retry)
+        assert.deepEqual(await members[0].read(), latest)
+        await blocked(1, { ...retry, match })
+        await blocked(1, { ...retry, seq: retry.seq - 1 })
+        await blocked(1, { ...retry, match: undefined })
+        await blocked(1, { ...retry, op: 'throw', strength: 0.5 })
         latency.sort((a, b) => a - b)
         t.diagnostic(
           JSON.stringify({

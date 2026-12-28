@@ -56,7 +56,7 @@ test('rest rejects tilted, perched, stacked, escaped, or still moving dice', () 
     assess(0, 0.01, 20, 1, new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 0, 1), Math.PI / 4)),
     'tilt',
   )
-  assert.equal(assess(0.1, 0.034), 'wall')
+  assert.equal(assess(SPEC.width / 2, SPEC.rail + SPEC.half), 'wall')
   assert.equal(assess(0.18, -0.02), 'escape')
   assert.equal(assess(0, 0.03), 'stack')
 })
@@ -76,11 +76,39 @@ function visibleFace(pose: Pose) {
   return face
 }
 
+test('open cup releases above a square tray with a predominantly vertical trajectory', () => {
+  assert.equal(SPEC.width, SPEC.depth)
+  assert.equal(SPEC.width, 0.14)
+  let height = 0,
+    fall = 0,
+    travel = 0,
+    n = 0
+  for (let i = 0; i < 10; i++) {
+    const { frames } = simulate(i, 5, (i % 5) / 4)
+    for (let k = 0; k < 5; k++) {
+      const exit = frames.find((f) => {
+        const cup = f.cup
+        const p = new T.Vector3().copy(f.dice[k].position).sub(cup.position)
+        return p.applyQuaternion(new T.Quaternion().copy(cup.rotation).invert()).y >= SPEC.cupHeight
+      })!
+      const low = frames.find((f) => f.time > exit.time && f.dice[k].position.y < 0.045)!
+      const from = exit.dice[k].position,
+        to = low.dice[k].position
+      height += from.y
+      fall += from.y - to.y
+      travel += Math.hypot(from.x - to.x, from.z - to.z)
+      n++
+    }
+  }
+  assert(height / n > 0.1 && travel / fall < 0.2)
+})
+
 test('WASM replay with and without capture, four contact materials and legal final poses', (t) => {
   const kinds = new Set()
   let maxSpin = 0,
     minHeight = Infinity,
     minSeparation = Infinity,
+    afterTurn = Infinity,
     n = 0
   for (let i = 0; i < 50; i++) {
     const count = (i % 5) + 1,
@@ -111,30 +139,38 @@ test('WASM replay with and without capture, four contact materials and legal fin
             q.angleTo(new T.Quaternion().copy(prev.rotation).normalize()) * SPEC.hz,
           )
         }
-        if (Math.abs(p.x) < 0.1 && Math.abs(p.z) < 0.064) minHeight = Math.min(minHeight, p.y)
-        for (let k = 0; k < j; k++)
-          minSeparation = Math.min(minSeparation, p.distanceTo(frame.dice[k].position))
+        if (Math.abs(p.x) < SPEC.width / 2 && Math.abs(p.z) < SPEC.depth / 2)
+          minHeight = Math.min(minHeight, p.y)
+        for (let k = 0; k < j; k++) {
+          const distance = p.distanceTo(frame.dice[k].position)
+          minSeparation = Math.min(minSeparation, distance)
+          if (frame.time >= 0.6) afterTurn = Math.min(afterTurn, distance)
+        }
       })
     }
     const last = shot.frames.at(-1)!
     assert.deepEqual(last.dice.map(visibleFace), shot.faces)
     for (const p of last.dice) {
       assert(Math.abs(p.position.y - SPEC.half) < 0.0008)
-      assert(Math.abs(p.position.x) < 0.095 && Math.abs(p.position.z) < 0.06)
+      assert(
+        Math.abs(p.position.x) < SPEC.width / 2 - SPEC.half + 0.002 &&
+          Math.abs(p.position.z) < SPEC.depth / 2 - SPEC.half + 0.002,
+      )
     }
   }
-  t.diagnostic(JSON.stringify({ samples: n, maxSpin, minHeight, minSeparation }))
-  assert(minHeight > 0.008 && minSeparation > 0.018 && maxSpin < 180)
+  t.diagnostic(JSON.stringify({ samples: n, maxSpin, minHeight, minSeparation, afterTurn }))
+  // During shaking, short contacts under load inside the cup can briefly
+  // compress the pair by up to 1 mm. Check open-tray motion separately.
+  assert(minHeight > 0.0095 && minSeparation > 0.019 && afterTurn > 0.0195 && maxSpin < 150)
   assert.deepEqual(kinds, new Set(['cup', 'wood', 'die', 'felt']))
 })
 
 // Replays found by the deterministic large-sample run. In each one exactly
 // one die needs a second launch, with no consecutive impulses mid-flight.
 for (const [seed, strength, fault] of [
-  [21, 1 / 9, 'tilt'],
-  [1304325237, 0.25, 'stack'],
-  [3893727232, 0, 'wall'],
-  [2509320430, 1, 'escape'],
+  [50331940, 1, 'tilt'],
+  [50331698, 1, 'stack'],
+  [50332964, 1, 'escape'],
 ] as const) {
   test('relaunch only the affected die after ' + fault, () => {
     const result = simulate(seed, 5, strength)

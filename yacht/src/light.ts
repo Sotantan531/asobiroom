@@ -65,7 +65,7 @@ export function floorBounce(shader: T.WebGLProgramParametersWithUniforms) {
     shader.fragmentShader.replace(
       '#include <opaque_fragment>',
       `
-    float floorY=step(.077,atCloth.z)*.004;
+    float floorY=step(.083,max(atCloth.x,atCloth.z))*.004;
     float contact=smoothstep(.0,.007,max(0.,atCloth.y-floorY));
     outgoingLight*=mix(vec3(.21,.33,.26),vec3(1.),contact);
     // Keep dark pips legible even at the peak of an award highlight.

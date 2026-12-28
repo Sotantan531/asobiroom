@@ -1,0 +1,38 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { throwTime } from '../src/playback.ts'
+
+test('fall slows gently without freezing, replay stays in sync across refresh rates', () => {
+  assert.equal(throwTime(0.4), 0.4)
+  assert.ok(throwTime(0.85) > 0.7 && throwTime(0.85) < 0.76)
+  assert.ok(throwTime(1.55) > 1.19 && throwTime(1.55) < 1.24)
+  for (const hz of [24, 30, 60, 90, 120]) {
+    for (let frame = 1; frame <= 3 * hz; frame++) {
+      const delta = hz * (throwTime(frame / hz) - throwTime((frame - 1) / hz))
+      assert.ok(delta >= 0.639 && delta <= 1.001)
+    }
+    assert.equal(throwTime((3 * hz) / hz), throwTime(3))
+  }
+})
+
+import { presentationTime, contacts, effectTime } from '../src/playback.ts'
+test('same clock for audio and motion, substeps merge and no false cup strikes', () => {
+  for (let frame = 0; frame < 1200; frame++) {
+    const time = frame / 120
+    assert.ok(Math.abs(throwTime(presentationTime(time)) - time) < 0.0001)
+  }
+  const impacts = [0.02, 0.7, 0.701, 0.73].map((time, i) => ({
+    time,
+    speed: i + 1,
+    kind: 'felt' as const,
+    x: 0,
+  }))
+  const merged = contacts(impacts, false)
+  assert.equal(merged.length, 2)
+  assert.equal(merged[0].speed, 3)
+  assert.equal(impacts[1].speed, 2)
+  assert.ok(Math.abs(throwTime(merged[0].time) - 0.7) < 0.0001)
+  assert.equal(contacts(impacts, true)[0].time, 0.7)
+  assert.ok(effectTime(11, 50, false, false, false) < effectTime(11, 50, false, true, false))
+  assert.ok(effectTime(11, 0, false, false, false) < 200)
+})

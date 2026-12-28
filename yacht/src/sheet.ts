@@ -40,12 +40,23 @@ export function rule(i: number) {
   const d = samples[i]
   return `<div class="rule"><b>${roles[i]}<span>${d.map(icon).join('')}</span></b><p>${descriptions[i]} この例は${scores(d)[i]}点。</p></div>`
 }
+// Six ink motifs printed in the left margin of the lower section.
+const marks = [
+  'M12 2l2.8 6.5 7 .8-5.2 4.9 1.4 7-6-3.6-6 3.6 1.4-7-5.2-4.9 7-.8Z',
+  'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
+  'M2 11 12 2l10 9M5 9v12h5v-7h4v7h5V9',
+  'M2 20h20M3 20v-6h6V9h6V4h6v16',
+  'M2 20h20M3 20v-4h4v-4h5V8h5V3h4v17',
+  'M2 17q8 1 20-1l-3 4H6z M13 2v12H4q6-5 9-12ZM16 6v7l5-1Z',
+]
+const mark = (i: number) =>
+  `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="${marks[i - 6]}"/></svg>`
 const row = (i: number) => el('cat' + i)
 export function initSheet(choose: (i: number) => void, detail: (i: number) => void) {
   el('scores').innerHTML = roles
     .map(
       (r, i) =>
-        `<div id="cat${i}" class="row"><button class="info" aria-label="${r}の説明">${i < 6 ? icon(i + 1) : '<em>i</em>'}</button><button class="values"></button></div>`,
+        `<div id="cat${i}" class="row"><button class="info" title="${r}の説明" aria-label="${r}の説明">${i < 6 ? icon(i + 1) : mark(i)}</button><button class="values"><b>${r}</b></button></div>`,
     )
     .join('')
   roles.forEach((_, i) => {
@@ -68,13 +79,28 @@ export function initSheet(choose: (i: number) => void, detail: (i: number) => vo
     }
   })
 }
-export function draw(g: Game, chosen: number, blocked: boolean) {
+function write(node: HTMLElement, text: string) {
+  if (node.textContent !== text) node.textContent = text
+}
+export function drawBonus(t: ReturnType<typeof totals>) {
+  const node = el('bonus')
+  node.className = t.bonus ? 'won' : ''
+  const gauge = `<b>上段 ${t.upper} / 63</b><meter aria-label="上段ボーナス進捗" min="0" max="63" value="${t.upper}"></meter><strong>${t.bonus ? '獲得 +35' : 'あと' + (63 - t.upper) + '点で +35'}</strong><b>下段 ${t.lower}</b>`
+  if (node.dataset.key !== gauge) {
+    node.innerHTML = gauge
+    node.dataset.key = gauge
+  }
+}
+export function draw(g: Game, chosen: number, blocked: boolean, rolling = false) {
   const p = g.players[g.turn],
-    t = totals(p.card),
-    points = g.rolls ? scores(g.dice) : null
-  el('sheet').style.setProperty('--col', [0, 24, 19, 16, 13][g.players.length] + '%')
-  el('playerName').textContent = p.name
-  el('points').textContent = t.total + '点'
+    ts = g.players.map((m) => totals(m.card)),
+    t = ts[g.turn],
+    points = g.rolls && !rolling ? scores(g.dice) : null
+  const sheet = el('sheet')
+  sheet.style.setProperty('--col', [0, 24, 19, 16, 13][g.players.length] + '%')
+  sheet.dataset.count = String(g.players.length)
+  write(el('playerName'), p.name)
+  write(el('points'), t.total + '点')
   el('round').innerHTML = `<b>${g.round}</b>/12 ターン`
   el('left').innerHTML =
     `残り <b>${3 - g.rolls}</b>投 ` +
@@ -84,9 +110,10 @@ export function draw(g: Game, chosen: number, blocked: boolean) {
     g.players
       .map(
         (m, i) =>
-          `<span title="${esc(m.name)}">${i === g.turn ? '▸ ' : ''}${g.players.length === 1 ? '得点' : esc(m.name)}</span>`,
+          `<span class="${i === g.turn ? 'now' : ''}" title="${esc(m.name)}">${g.players.length === 1 ? '得点' : esc(m.name)}</span>`,
       )
       .join('')
+  // Keep the ink and the paper as stable nodes, including during rapid keeps.
   roles.forEach((r, i) => {
     const node = row(i),
       b = node.lastElementChild as HTMLButtonElement
@@ -104,32 +131,49 @@ export function draw(g: Game, chosen: number, blocked: boolean) {
               ? 'possible'
               : '')
     b.disabled = blocked || used || !points
-    b.innerHTML =
-      '<b>' +
-      r +
-      '</b>' +
-      g.players
-        .map((m, j) => {
-          const v = m.card[i],
-            show = g.turn === j && points && v === null
-          return `<span class="${j === g.turn ? 'now ' : ''}${show ? (value ? 'active' : 'zero') : v !== null ? 'used' : 'open'}">${show ? value : (v ?? '–')}</span>`
-        })
-        .join('')
+    b.setAttribute('aria-pressed', String(i === chosen))
+    b.setAttribute(
+      'aria-label',
+      r + (used ? ' 記入済 ' + p.card[i] + '点' : points ? ' 候補 ' + value + '点' : ' 未記入'),
+    )
+    while (b.childElementCount > g.players.length + 1) b.lastElementChild!.remove()
+    g.players.forEach((m, j) => {
+      const v = m.card[i],
+        show = g.turn === j && points && v === null
+      const cell = (b.children[j + 1] ?? b.appendChild(document.createElement('span'))) as HTMLElement
+      cell.className =
+        (j === g.turn ? 'now ' : '') + (show ? (value ? 'active' : 'zero') : v !== null ? 'used' : 'open')
+      write(cell, String(show ? value : (v ?? '–')))
+    })
   })
-  el('bonus').className = t.bonus ? 'won' : ''
-  el('bonus').innerHTML =
-    `<b>上段 ${t.upper} / 63</b><meter min="0" max="63" value="${t.upper}"></meter><strong>${t.bonus ? '獲得 +35' : 'あと' + (63 - t.upper) + '点で +35'}</strong>`
+  drawBonus(t)
+  const amount = chosen >= 0 ? points?.[chosen] : undefined
+  const upcoming = amount !== undefined && !t.bonus && chosen < 6 && t.upper + amount >= 63
+  const preview = amount !== undefined && !blocked ? t.total + amount + (upcoming ? 35 : 0) : null
+  const solo = g.players.length === 1
+  el('sums').innerHTML =
+    '<strong>合計</strong>' +
+    g.players
+      .map(
+        (m, i) =>
+          `<div class="${i === g.turn ? 'now' : ''}" title="${esc(m.name)}　${ts[i].total}点"><small>${esc(m.name)}</small><b id="sum${i}">${ts[i].total}</b>${solo ? '<span>点</span>' : ''}</div>`,
+      )
+      .join('')
   const c = button('confirm')
-  c.disabled = blocked || chosen < 0 || !points
-  c.className = chosen >= 0 && points?.[chosen] === 0 ? 'danger' : ''
+  c.disabled = blocked || amount === undefined
+  c.className = amount === 0 ? 'danger' : ''
   c.textContent =
-    chosen >= 0 && points
-      ? `${roles[chosen]}　${points[chosen]}点で確定`
-      : !points
-        ? '振ると得点候補が表示されます'
-        : blocked
-          ? '手番を待っています'
-          : '役を選んでください'
+    preview !== null
+      ? `${roles[chosen]}　${amount}点で確定`
+      : rolling
+        ? '投球中…'
+        : !points
+          ? '振ると得点候補が表示されます'
+          : blocked
+            ? '手番を待っています'
+            : '役を選んでください'
+  if (preview !== null)
+    c.insertAdjacentHTML('beforeend', `<span>${upcoming ? '＋35　' : ''}合計 ${preview}点</span>`)
 }
 export function summary(g: Game) {
   const ts = g.players.map((m) => totals(m.card))
@@ -137,7 +181,7 @@ export function summary(g: Game) {
   const tr = (label: string, vs: (string | number)[]) =>
     '<tr><td>' + label + '</td>' + vs.map((v) => '<td>' + v + '</td>').join('') + '</tr>'
   return (
-    `<table><tr><th>役</th>${g.players.map((m) => '<th>' + esc(m.name) + '</th>').join('')}</tr>` +
+    `<table class="ledger"><tr><th>役</th>${g.players.map((m) => '<th>' + esc(m.name) + '</th>').join('')}</tr>` +
     roles
       .map((r, i) =>
         tr(

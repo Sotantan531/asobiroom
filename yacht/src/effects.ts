@@ -1,6 +1,7 @@
 import type { Studio } from './studio.ts'
 import { el, clock, prefs, button } from './common.ts'
 import { roles } from './sheet.ts'
+import { effectTime } from './playback.ts'
 import * as sound from './audio.ts'
 export const sleep = (ms: number) => new Promise<void>((r) => clock.setTimeout(r, ms))
 function groups(dice: number[], i: number) {
@@ -40,21 +41,23 @@ export class Effects {
     this.clear()
     const yacht = preview && i === 11,
       special = i >= 7 && !!pts
-    const duration = prefs.reduced ? 240 : yacht ? 2460 : bonus ? 1240 : special ? 890 : 410
+    const duration = effectTime(i, pts, bonus, yacht, prefs.reduced)
     if (speed > 4) return Promise.resolve()
-    const started = clock.performance.now(),
-      { ids, pair } = groups(dice, i)
+    let started = clock.performance.now()
+    const { ids, pair } = groups(dice, i)
     const canvas = el<HTMLCanvasElement>('spark'),
       c = canvas.getContext('2d')!
     const award = el('award')
     award.className = yacht ? 'hero' : ''
     award.innerHTML = yacht
       ? 'YACHT!<small>ヨット　50点を選べます</small>'
-      : bonus
-        ? 'BONUS +35'
-        : (special ? roles[i] + ' ' : '') + '+' + pts
+      : !pts
+        ? ''
+        : bonus
+          ? 'BONUS +35'
+          : (special ? roles[i] + ' ' : '') + '+' + pts
     const skip = button('skip')
-    skip.hidden = duration < 800
+    skip.hidden = duration / speed < 800
     const colors = ['#ffe393', '#c59542', '#fff8cd', '#f7bc44']
     const bits = Array.from({ length: yacht ? 95 : 33 }, (_, j) => ({
       x: Math.random() - 0.5,
@@ -62,11 +65,15 @@ export class Effects {
       spin: Math.random() * 18 + 3,
       color: colors[j % 4],
     }))
-    let played = false,
+    let revealed = false,
+      played = false,
+      sounded = 0,
       raf = 0
     return new Promise<void>((resolve) => {
       const finish = (this.stop = () => {
         this.stop = undefined
+        sound.endAward()
+        skip.onclick = null
         clock.cancelAnimationFrame(raf)
         skip.hidden = true
         award.innerHTML = ''
@@ -78,27 +85,43 @@ export class Effects {
       })
       skip.onclick = finish
       const frame = () => {
-        const t = ((clock.performance.now() - started) * speed) / duration
+        const now = clock.performance.now()
+        let t = ((now - started) * speed) / duration
+        // When shader warmup stalls for a whole beat, preserve the reveal
+        // instead of jumping straight to the tail or replaying lost cues.
+        if (yacht && !prefs.reduced && !revealed && t >= 0.42) {
+          revealed = true
+          if (t > 0.62) {
+            t = 0.48
+            started = now - (duration * t) / speed
+          }
+        }
         if (t >= 1) return finish()
-        if (!played && (!yacht || t > 0.53 || prefs.reduced)) {
+        // Cue the fanfare on the same beat as the lettering. A confirmation
+        // after the Yacht preview gets only the short score sound.
+        if (!played && (!yacht || t >= 0.32 || prefs.reduced)) {
           played = true
-          if (yacht || bonus || i !== 11) sound.success(pts ? (bonus ? 10 : i) : 0)
-          else sound.settle()
+          if (pts && (speed <= 2 || yacht)) {
+            sound.success(bonus ? 10 : i === 11 && !preview ? 0 : i, (duration * (1 - t)) / (1000 * speed))
+          } else if (!pts && speed === 1) sound.click()
         }
         const fade = Math.min(1, (1 - t) * 5)
-        const pop = yacht && !prefs.reduced ? Math.max(0, (t - 0.37) * 10) : 1
+        const pop = yacht && !prefs.reduced ? Math.max(0, (t - 0.32) * 10) : 1
         award.style.opacity = String(Math.min(fade, pop))
         award.style.transform =
           'scale(' + (pop < 1 ? 0.75 + 0.3 * pop : 1 + Math.sin(Math.max(0, 2 - pop) * Math.PI) * 0.05) + ')'
         const sequence = yacht || i === 9 || i === 10
-        if (pts)
-          studio.highlight(
-            ids.slice(0, sequence ? Math.max(0, Math.ceil((t - (yacht ? 0.07 : 0)) * 12)) : 5),
-            0xffbf49,
-            t > 0.18 ? pair : [],
-          )
+        const lit = sequence
+          ? Math.max(0, Math.min(ids.length, Math.ceil((t - (yacht ? 0.04 : 0)) * (yacht ? 16 : 10))))
+          : 5
+        if (pts && speed === 1 && !prefs.reduced && (sequence || i === 8)) {
+          const beat = sequence ? lit : t > 0.18 ? 2 : 1
+          if (beat > sounded && beat > 1 && (!yacht || !played)) sound.accent(beat - 1)
+          sounded = beat
+        }
+        if (pts) studio.highlight(ids.slice(0, lit), 0xffbf49, t > 0.18 ? pair : [])
         if (!prefs.reduced && (yacht || i === 10)) studio.focus(Math.min(1, t * 4, fade) * (yacht ? 1 : 0.32))
-        if ((bonus || special) && !prefs.reduced) {
+        if (!prefs.reduced && (bonus || yacht || (special && i !== 11))) {
           const w = canvas.clientWidth,
             h = canvas.clientHeight
           if (canvas.width !== w || canvas.height !== h) {
@@ -115,7 +138,7 @@ export class Effects {
             c.lineWidth = 2
             c.shadowBlur = 7
             c.shadowColor = c.strokeStyle = '#ffe281'
-            for (let n = 0; n < Math.min(ids.length, t * 12); n++) {
+            for (let n = 0; n < lit; n++) {
               const q = p[ids[n]]
               if (q) c.lineTo(q.x, q.y)
             }

@@ -126,7 +126,7 @@ export class YachtRoom extends DurableObject<Env> {
       g = room.game
     try {
       if (typeof data !== 'string' || data.length > 512) throw Error()
-      const { op, seq, index, strength, token, name } = JSON.parse(data)
+      const { op, seq, index, strength, token, name, match } = JSON.parse(data)
       if (!ws.deserializeAttachment()) {
         if (!validToken(token) || !clean(name) || !['join', 'watch', 'create'].includes(op)) throw Error()
         const i = members.findIndex((m) => m.token === token)
@@ -159,7 +159,18 @@ export class YachtRoom extends DurableObject<Env> {
         }
         return
       }
-      if (i < 0 || seq !== room.seq) throw Error()
+      if (i < 0) throw Error()
+      if (op === 'rematch' && g?.over) {
+        // Multiple players can vote against the same result snapshot.
+        // Only first votes advance seq after completion. Never accept a
+        // stale vote from before the result, or from a different match.
+        const resultSeq = room.seq - members.filter((m) => m.ready).length
+        const sameResult =
+          match === room.match && Number.isInteger(seq) && seq >= resultSeq && seq <= room.seq
+        // Older open tabs have no match field and still need the exact seq.
+        if (!sameResult && !(match === undefined && seq === room.seq)) throw Error()
+        if (members[i].ready) return this.send(ws)
+      } else if (seq !== room.seq) throw Error()
       if (op === 'start' && !g && i === 0 && members.length >= 2) {
         const live = this.sockets()
         if (!members.every((_, n) => live.some((s) => this.seat(s) === n))) throw Error()

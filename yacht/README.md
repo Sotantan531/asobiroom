@@ -7,9 +7,15 @@
 Node 24 でこのディレクトリから `npm ci`、`npm run check`、`npm run build`。ビルドはここから実行する。共通ナビ、時計、音量、アイコンは親ディレクトリから読み込む。静的資産は dist/public、サービス本体は dist/worker.js と dist/rapier.wasm に分離している。リポジトリ全体をアップロードしない。
 
 - `node serve.mjs` で 127.0.0.1 のポート3377に Miniflare を起動。ローカルの対戦とランキングは停止時に消える。
-- `python -m http.server 3378 -d dist/public --bind 127.0.0.1` はオフラインモードの試験用。別プロセスで `python test/browser.py` と `python test/browser.py bench`。画像の保存先は CAPTURES で指定。
+- `python -m http.server 3378 -d dist/public --bind 127.0.0.1` はオフラインモードの試験用。別プロセスで `python test/browser.py` と `python test/browser.py bench`。画像の保存先は CAPTURES で指定。bench は 390 × 844 と 1366 × 768 を DPR 1、390 × 844 を DPR 2 でも測る。初投を除き、2・3投目の描画間隔を集計する。
 - `npm test`、`node --test test/server.mjs`、`node test/gateway.mjs`、`python test/physics-browser.py`。確率の監査とCPUの再計算は [物理検証](test/physics.md) と [戦略](STRATEGY.md) を参照。
-- `PORT=3391 node test/gateway.mjs --serve` で認証通過後のルートのみローカルに模擬。別プロセスから `python test/bonus.py`、`python test/modes.py`。前者は試験用のセーブを使う。後者は実際に投球する。Python 版 Playwright と Chromium を使う。
+- `PORT=3391 node test/gateway.mjs --serve` で認証通過後のルートのみローカルに模擬。別プロセスから `python test/bonus.py`、`python test/timing.py`、`python test/modes.py`。最初の試験は試験用のセーブを使う。ほかは実際に投球する。Python 版 Playwright と Chromium を使う。
+
+## 投球と得点
+
+- 通常の投球ではカップを振り終えるころから徐々に再生を遅くし、落下と最初の跳ね返りを64%の速さで見せる。減速する時間と同じ曲線で接触音の時刻を計算する。短縮演出では減速しない。キープ音は移動が終わった時に一度だけ鳴る。
+- 罫線入りの得点表で、緑が候補、青が記入した得点。役を選ぶとボーナス込みの合計を確認できる。0点も通常の確定ボタンで記入する。全員の上段・下段とボーナスは「一覧を開く」で比較できる。
+- 自動・標準・軽量ではカメラ静止中の背景を再利用し、動く小さなダイスは元の頂点と法線を使って描画する三角形を絞る。静止時は高精細に戻す。画質は物理演算に影響しない。左上のゲームメニューで直前の等速投球の FPS を端末内で確認できる。計測結果は送信しない。
 
 ## 3D と音
 

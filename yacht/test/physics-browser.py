@@ -17,11 +17,11 @@ CORPUS = [
     dict(seed=(0xA592F8ED * i) % (2**32), count=1 + i % 5, strength=(i // 5) / 7)
     for i in range(40)
 ] + [
-    dict(seed=21, count=5, strength=1/9),
+    dict(seed=50331940, count=5, strength=1),
     dict(seed=2**32-1, count=5, strength=.5),
-    dict(seed=2509320430, count=5, strength=1),
-    dict(seed=1304325237, count=5, strength=.25),
-    dict(seed=3893727232, count=5, strength=0),
+    dict(seed=50332964, count=5, strength=1),
+    dict(seed=50331698, count=5, strength=1),
+    dict(seed=50332710, count=5, strength=1),
 ]
 
 # Compare multiple mid-flight ring samples, the complete impact count, final

@@ -12,8 +12,8 @@ def view(p,w,h):
  p.wait_for_timeout(400)
 def screenshot(p,name):
  p.screenshot(path=out/(name+'.png'),timeout=60000)
-def game(browser,size,fast=False):
- p=browser.new_page(viewport={'width':size[0],'height':size[1]},has_touch=size[0]<760)
+def game(browser,size,fast=False,dpr=1):
+ p=browser.new_page(viewport={'width':size[0],'height':size[1]},has_touch=size[0]<760,device_scale_factor=dpr)
  p.on('pageerror',lambda e:issues.append(str(e)))
  p.on('response',lambda r:issues.append(r.url) if r.status>=400 else None)
  p.set_default_timeout(60000)
@@ -71,7 +71,7 @@ def run(browser):
  assert p.is_disabled('#roll')
  p.locator('.row .values:has(.zero)').first.tap()
  p.tap('#confirm')
- p.tap('#zero')
+ assert not p.locator('#dialog[open]').count()
  p.wait_for_function("document.querySelector('#round b').textContent==='2'")
  assert saved()['game']['players'][0]['card'].count(0)==1
  for i in range(11):
@@ -80,7 +80,7 @@ def run(browser):
   p.evaluate("""() => {
     let best=[...document.querySelectorAll('.values:enabled')].sort((a,b)=>Number(b.lastChild.textContent)-Number(a.lastChild.textContent))[0]
     best.click(); document.querySelector('#confirm').click()
-    document.querySelector('#zero')?.click()
+    if(document.querySelector('#dialog[open]')) throw Error('Unexpected score confirmation')
   }""")
   if i<10:p.wait_for_function("n=>+document.querySelector('#round b').textContent===n",arg=i+3)
  p.wait_for_selector('#again')
@@ -90,8 +90,8 @@ def run(browser):
  p.wait_for_function("document.querySelector('#round b').textContent==='1'")
  print('full game, third throw, pause, reload, repeated holds, zero and replay ok',flush=True)
  p.close()
-def bench(browser,w,h):
- p=game(browser,(w,h))
+def bench(browser,w,h,dpr):
+ p=game(browser,(w,h),dpr=dpr)
  p.click('#solo')
  p.click('#dismiss')
  p.wait_for_timeout(1200)
@@ -119,7 +119,7 @@ with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox','--enable-unsafe-swiftshader'])
  print(b.version,flush=True)
  if 'bench' in sys.argv:
-  for wh in [(390,844),(1366,768)]:bench(b,*wh)
+  for spec in [(390,844,1),(1366,768,1),(390,844,2)]:bench(b,*spec)
  else:run(b)
  b.close()
 assert not issues,issues

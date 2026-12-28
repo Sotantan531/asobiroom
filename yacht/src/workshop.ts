@@ -8,6 +8,8 @@ import { SPEC } from './dimensions.ts'
 type Profile = [number, number][]
 const tau = Math.PI * 2
 const mm = 0.001
+export const RACK = Object.freeze({ width: 0.152, depth: 0.034, pitch: 0.026, first: -0.046, center: 0.104 })
+export const SLOT = (index: number) => RACK.first + index * RACK.pitch
 
 export async function materials() {
   const loader = new T.TextureLoader()
@@ -235,7 +237,7 @@ function cloth(w: number, d: number, depth: number, rail = false) {
     g.stroke()
     if (rail) {
       for (let i = 0; i < 5; i++) {
-        const x = w / 2 + (i - 2) * 31
+        const x = w / 2 + SLOT(i) / mm
         g.beginPath()
         g.roundRect(x - 11.9, d / 2 - 11.9, 23.8, 23.8, 4.6)
         g.fillStyle = 'rgba(3,11,8,.23)'
@@ -244,20 +246,16 @@ function cloth(w: number, d: number, depth: number, rail = false) {
         g.lineWidth = 0.42
         g.stroke()
       }
-      for (const [side, text] of [
-        [-1, 'KEEP'],
-        [1, 'YACHT'],
-      ] as const) {
-        g.save()
-        g.translate(w / 2 + side * 88.5, d / 2)
-        g.font = 'bold 4.1px serif'
-        g.letterSpacing = '.1px'
-        g.textBaseline = 'middle'
-        g.textAlign = 'center'
-        g.fillStyle = '#f9d99c'
-        g.fillText(text, 0, 0)
-        g.restore()
-      }
+      g.save()
+      g.translate(w / 2 - 67, d / 2)
+      g.rotate(-Math.PI / 2)
+      g.font = 'bold 5.8px serif'
+      g.letterSpacing = '.3px'
+      g.textBaseline = 'middle'
+      g.textAlign = 'center'
+      g.fillStyle = '#f9d99c'
+      g.fillText('KEEP', 0, 0)
+      g.restore()
     } else {
       g.globalAlpha = 0.16
       g.translate(w / 2 - 21, d / 2 - 21)
@@ -283,9 +281,9 @@ export function table(scene: T.Object3D, m: Finishes, shadow: T.Texture) {
   tabletop.bumpMap = tabletop.map
   tabletop.roughness = 0.45
   put(base, new RoundedBoxGeometry(1, 0.03, 0.75, 3, 0.008).translate(0, -0.024, 0), tabletop)
-  plane(base, 0.308, 0.265, -0.00896, shade(shadow, 0.76), 0.016)
+  plane(base, w + 0.088, d + 0.088, -0.00896, shade(shadow, 0.76))
   const rail = (p: Profile) => moulding(w / mm, d / mm, r, p)
-  put(
+  const lip = put(
     base,
     rail([
       [0, -8.9],
@@ -350,13 +348,16 @@ export function table(scene: T.Object3D, m: Finishes, shadow: T.Texture) {
   joins.forEach((g) => g.dispose())
   const felt = m.baize.clone()
   felt.map = m.baize.map!.clone()
-  felt.map.repeat.set(2.25, 1.48)
+  felt.map.repeat.set(w * 10.8, d * 10.8)
   felt.bumpMap = felt.map
   plane(base, w + 0.001, d + 0.001, 0, felt)
   plane(base, w, d, 0.00004, matPrint(cloth(w / mm, d / mm, 16)))
-  const keepRail = (p: Profile) => moulding(206, 34, 7, p).translate(0, 0, 0.096)
+  const rack = new T.Group()
+  scene.add(rack)
+  plane(rack, 0.229, 0.061, -0.00896, shade(shadow, 0.77))
+  const keepRail = (p: Profile) => moulding(RACK.width / mm, RACK.depth / mm, 7, p)
   put(
-    base,
+    rack,
     keepRail([
       [0, -8.96],
       [0, 5],
@@ -374,7 +375,7 @@ export function table(scene: T.Object3D, m: Finishes, shadow: T.Texture) {
     true,
   )
   put(
-    base,
+    rack,
     keepRail([
       [1.5, 6.04],
       [1.62, 6.11],
@@ -386,11 +387,12 @@ export function table(scene: T.Object3D, m: Finishes, shadow: T.Texture) {
   const keeper = m.baize.clone()
   keeper.color.setHex(0xdce3df)
   keeper.map = m.baize.map!.clone()
-  keeper.map.repeat.set(2.25, 0.37)
+  keeper.map.repeat.set(RACK.width * 10.8, 0.37)
   keeper.bumpMap = keeper.map
   for (const mat of [keeper, felt, m.wood, tabletop]) mat.onBeforeCompile = lamp
-  plane(base, 0.207, 0.035, 0.004, keeper, 0.096)
-  plane(base, 0.206, 0.034, 0.00404, matPrint(cloth(206, 34, 10, true)), 0.096)
+  plane(rack, RACK.width + 0.001, RACK.depth + 0.001, 0.004, keeper)
+  plane(rack, RACK.width, RACK.depth, 0.00404, matPrint(cloth(RACK.width / mm, RACK.depth / mm, 10, true)))
+  return { rack, rail: lip.geometry }
 }
 
 // Turned profiles use Y up and are dimensioned from the foot of the cup.
@@ -523,6 +525,18 @@ export function cup(scene: T.Object3D, m: Finishes) {
   })
   put(vessel, new T.CylinderGeometry(0.04165, 0.0407, 0.034, 32, 1, true, -0.414, 0.828), foil).position.y =
     0.037
+  // The inverted cup exposes the burnished sole, its sealed seam and mark.
+  turned(
+    [
+      [34.2, 0.03],
+      [34.35, -0.15],
+      [34.85, -0.15],
+      [35.05, 0.03],
+    ],
+    m.gold,
+  )
+  const stamp = put(vessel, new T.PlaneGeometry(0.044, 0.044).rotateX(Math.PI / 2), foil)
+  stamp.position.y = -0.00013
   scene.add(vessel)
   return vessel
 }

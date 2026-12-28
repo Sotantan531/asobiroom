@@ -89,7 +89,8 @@ export class Connection {
   }
   send(op: string, details = {}) {
     if (this.socket?.readyState !== 1) return false
-    this.socket.send(JSON.stringify({ op, seq: this.state?.seq, ...details }))
+    const match = op === 'rematch' ? this.state?.match : undefined
+    this.socket.send(JSON.stringify({ op, seq: this.state?.seq, ...details, match }))
     return true
   }
   stop(leave = true) {

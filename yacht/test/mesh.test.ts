@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import * as T from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { movingDie } from '../src/motion.ts'
 import { Studio } from '../src/studio.ts'
 import { SPEC, upward } from '../src/dimensions.ts'
 
@@ -10,7 +11,16 @@ test('exported die is closed, oriented, normalised and centred on its collider',
   const file = await readFile(new URL('../models/ivory.glb', import.meta.url))
   const { scene } = await new GLTFLoader().parseAsync(Uint8Array.from(file).buffer, '')
   const mesh = scene.children[0] as T.Mesh
-  const g = mesh.geometry
+  const full = mesh.geometry
+  const moving = movingDie(full)
+  assert(moving.getIndex()!.count < full.getIndex()!.count * 0.5)
+  for (const [key, attribute] of Object.entries(full.attributes))
+    assert.equal(moving.getAttribute(key), attribute)
+  checkMesh(full)
+  checkMesh(moving)
+})
+
+function checkMesh(g: T.BufferGeometry) {
   const pos = g.getAttribute('position'),
     norm = g.getAttribute('normal')
   const color = g.getAttribute('color'),
@@ -24,7 +34,8 @@ test('exported die is closed, oriented, normalised and centred on its collider',
     assert(Math.abs(g.boundingBox!.min.getComponent(axis) + SPEC.half) < 1e-8)
   }
   const n = new T.Vector3()
-  for (let i = 0; i < pos.count; i++) {
+  const used = new Set(faces)
+  for (const i of used) {
     assert(Math.abs(n.fromBufferAttribute(norm, i).length() - 1) < 0.0001)
     if (color.getY(i) < 0.02 && color.getX(i) > 0.2) {
       assert(pos.getY(i) > 0.0093)
@@ -48,8 +59,8 @@ test('exported die is closed, oriented, normalised and centred on its collider',
     }
   }
   for (const k of edges) assert(edges.has((k % pos.count) * pos.count + Math.floor(k / pos.count)))
-  assert.equal(pos.count - edges.size / 2 + faces.length / 3, 2)
-})
+  assert.equal(used.size - edges.size / 2 + faces.length / 3, 2)
+}
 
 test('interrupting keeps and releasing after a reroll leaves no overlaps or changed faces', () => {
   const dice = Array.from({ length: 5 }, () => new T.Object3D())

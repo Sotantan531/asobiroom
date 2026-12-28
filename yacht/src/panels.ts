@@ -18,8 +18,14 @@ export function close() {
 export function option(id: string, name: string, cls = 'option') {
   return `<button class="${cls}" id="${id}">${name}</button>`
 }
-export function panel(title: string, body: string, actions: Record<string, Fn> = {}, onBack?: Fn) {
-  if (!d.open && !room.clock.paused) owned = room.pause()
+export function panel(
+  title: string,
+  body: string,
+  actions: Record<string, Fn> = {},
+  onBack?: Fn,
+  pause = true,
+) {
+  if (pause && !d.open && !room.clock.paused) owned = room.pause()
   back = onBack
   d.innerHTML = `<h2>${title}<button aria-label="閉じる" id="x">×</button></h2>${body}`
   if (!d.open) d.showModal()
@@ -192,5 +198,6 @@ export function results(g: Game, best: boolean, replay: Fn, home: Fn, seat: numb
       },
     },
     home,
+    false, // Game over. Keep the audio clock running for the victory cue.
   )
 }

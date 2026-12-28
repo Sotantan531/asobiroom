@@ -1,7 +1,8 @@
 import * as T from 'three'
 import type { Pose, Throw } from './physics.ts'
+import { movingDie } from './motion.ts'
 import { SPEC } from './dimensions.ts'
-import { cup, materials, shade, shadeMap, table } from './workshop.ts'
+import { cup, materials, shade, shadeMap, table, RACK, SLOT } from './workshop.ts'
 import { floorBounce, lightStage } from './light.ts'
 
 export type Quality = 'auto' | 'ultra' | 'high' | 'standard' | 'low'
@@ -31,8 +32,12 @@ function pose(m: T.Object3D): Pose {
 function resting(x: number, z: number, face: number, yaw: number, y = HALF): Pose {
   return { position: { x, y, z }, rotation: faceUp(face, yaw) }
 }
-function slot(i: number, face: number) {
-  return resting((i - 2) * 0.0293, 0.096, face, 0, 0.014)
+function slot(i: number, face: number, side: boolean) {
+  const u = SLOT(i)
+  // Account for parallax between felt and the top of the 20 mm cube.
+  return side
+    ? resting(RACK.center - 0.002, u * 0.982 + 0.0036, face, 0, 0.014)
+    : resting(u * 0.976, RACK.center + 0.003, face, 0, 0.014)
 }
 const tempRotation = new T.Quaternion()
 function blend(obj: T.Object3D, a: Pose, b: Pose, t: number) {
@@ -41,7 +46,7 @@ function blend(obj: T.Object3D, a: Pose, b: Pose, t: number) {
 }
 type Piece = T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>
 type Foot = T.Mesh<T.PlaneGeometry, T.MeshBasicMaterial>
-type Move = { from: Pose; to: Pose; start: number }
+type Move = { from: Pose; to: Pose; start: number; land?: () => void }
 
 export class Studio {
   readonly ready: Promise<void>
@@ -49,19 +54,46 @@ export class Studio {
   private scene = new T.Scene()
   private deck = new T.Group()
   private actors = new T.Group()
+  private rack!: T.Group
+  private lip!: T.Mesh
+  private side = false
   private backdrop?: T.Mesh<T.PlaneGeometry, T.ShaderMaterial>
-  private cached = false
+  private cached = true
+  private original!: T.BufferGeometry
+  private movingGeometry!: T.BufferGeometry
+  private cupToLocal = new T.Matrix4()
+  private local = new T.Vector3()
+  private shadowDirty = true
   private slowFrames = 0
-  private fastFrames = 0
   private eye = new T.PerspectiveCamera(35, 1, 0.007, 1.4)
   private key: T.DirectionalLight
   private ray = new T.Raycaster()
   private dice: Piece[] = []
   private cup!: T.Group
   private occlusion: Foot[] = []
+  private projected: Foot[] = []
   private halos: Foot[] = []
   private loaded = false
-  private dirty = true
+  invalidate?: () => void
+  now?: () => number
+  private _dirty = true
+  private get dirty() {
+    return this._dirty
+  }
+  private set dirty(value: boolean) {
+    this._dirty = value
+    if (value) this.invalidate?.()
+  }
+  get moving() {
+    return (
+      this.mode === 'title' ||
+      !!this.cameraFrom ||
+      !!this.toss ||
+      this.charging !== null ||
+      this.moves.some(Boolean) ||
+      this.dirty
+    )
+  }
   private mode: 'title' | 'cover' | 'play' = 'title'
   private width = 0
   private height = 0
@@ -103,18 +135,29 @@ export class Studio {
     this.web.toneMapping = T.ACESFilmicToneMapping
     this.web.toneMappingExposure = 0.86
     this.web.shadowMap.enabled = true
+    this.web.shadowMap.autoUpdate = false
     this.web.shadowMap.type = T.PCFShadowMap
     this.key = lightStage(this.scene)
     this.ready = materials().then((m) => {
+      this.original = m.die
+      this.movingGeometry = movingDie(m.die)
       const contact = shadeMap()
       this.scene.add(this.deck, this.actors)
-      table(this.deck, m, contact)
+      const { rack, rail } = table(this.deck, m, contact)
+      this.rack = rack
+      // Retain the exact depth edge when the walnut appearance is cached.
+      this.lip = new T.Mesh(rail, new T.MeshBasicMaterial({ colorWrite: false }))
+      this.lip.visible = false
+      this.actors.add(this.lip)
       this.cup = cup(this.actors, m)
       const square = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)
       for (let i = 0; i < 6; i++) {
         const foot = new T.Mesh(square, shade(i < 5 ? contact : shadeMap(true)))
         this.actors.add(foot)
         this.occlusion.push(foot)
+        const shadow = new T.Mesh(square, shade(foot.material.map!))
+        this.actors.add(shadow)
+        this.projected.push(shadow)
         if (i === 5) break
         const halo = new T.Mesh(square, shade(contact))
         halo.material.blending = T.AdditiveBlending
@@ -137,12 +180,15 @@ export class Studio {
 
   private recover = () => {
     this.discardBackdrop()
+    this.shadowDirty = true
     this.dirty = true
   }
   setQuality(value: Quality) {
     this.quality = value
-    this.cached = value === 'low'
-    this.slowFrames = this.fastFrames = 0
+    this.cached = value !== 'ultra' && value !== 'high'
+    this.slowFrames = 0
+    this.samples = 0
+    this.ms = 16
     this.scale = 1
     this.resize()
     this.dirty = true
@@ -166,7 +212,10 @@ export class Studio {
       this.key.shadow.map?.dispose()
       this.key.shadow.map = null
     }
-    if (this.loaded && this.mode !== 'play') this.layoutTitle()
+    if (this.loaded) {
+      if (this.mode !== 'play') this.layoutTitle()
+      else this.placeRack()
+    }
     this.dirty = true
   }
 
@@ -183,15 +232,35 @@ export class Studio {
     if (this.loaded) this.layoutTitle()
   }
 
+  private placeRack() {
+    if (!this.rack) return
+    this.rack.visible = this.mode === 'play'
+    const side = this.eye.aspect > 1.01
+    this.rack.rotation.y = side ? -Math.PI / 2 : 0
+    this.rack.position.set(side ? RACK.center : 0, 0, side ? 0 : RACK.center)
+    if (side !== this.side) {
+      this.side = side
+      this.held.forEach((h, i) => {
+        if (!h) return
+        const target = slot(i, this.faces[i], side)
+        const move = this.moves[i]
+        if (move) move.to = target
+        else this.dice[i].position.copy(target.position)
+      })
+    }
+  }
+
   private layoutTitle() {
+    this.shadowDirty = true
+    this.placeRack()
     const cover = this.mode === 'cover'
     const locations = cover
       ? [
-          [-0.061, 0.016, -0.29],
-          [-0.031, 0.008, 0.27],
+          [-0.054, 0.016, -0.29],
+          [-0.027, 0.008, 0.27],
           [0, 0.019, -0.06],
-          [0.029, 0.012, 0.19],
-          [0.058, 0.022, -0.24],
+          [0.027, 0.012, 0.19],
+          [0.054, 0.022, -0.24],
         ]
       : [
           [-0.011, 0.011, -0.38],
@@ -203,44 +272,47 @@ export class Studio {
     this.faces = cover ? [6, 6, 6, 6, 6] : [5, 2, 1, 6, 4]
     this.dice.forEach((m, i) => {
       const [x, z, yaw] = locations[i]
-      m.position.set(x, HALF, z)
+      m.position.set(cover ? x : x - 0.034, HALF, z)
       m.quaternion.copy(faceUp(this.faces[i], yaw))
     })
     this.cup.visible = !cover
-    this.cup.position.set(0.061, 0, -0.026)
+    this.cup.position.set(0.027, 0, -0.026)
     this.cup.rotation.set(0, -0.1, 0)
     this.dirty = true
   }
 
   reset(values: number[] = [], held: boolean[] = []) {
-    if (!values.length) values = [1, 2, 3, 4, 5]
+    const empty = !values.length
+    if (empty) values = [1, 2, 3, 4, 5]
     if (this.mode === 'title') {
-      this.animStart = this.clock
+      this.animStart = this.now?.() ?? this.clock
       this.cameraFrom = { position: this.eye.position.clone(), rotation: this.eye.quaternion.clone() }
     }
     this.mode = 'play'
+    this.placeRack()
     this.pullBack = 0
     this.toss = undefined
     this.moves = []
     this.charging = null
     this.faces = values.slice()
+    this.accents = []
     this.held = this.faces.map((_, i) => Boolean(held[i]))
     this.highlight([])
     this.focus(0)
-    this.cup.visible = !this.held.some(Boolean)
+    this.cup.visible = empty && !this.held.some(Boolean)
     this.cup.rotation.set(0, 0, 0)
-    this.cup.position.set(-0.055, 0, 0)
+    this.cup.position.set(-0.025, 0, 0)
     const pattern = [
-      [0.008, -0.024, -0.22],
-      [0.041, -0.03, 0.15],
-      [0.072, -0.009, -0.33],
-      [0.021, 0.014, 0.36],
-      [0.054, 0.027, -0.23],
+      [0.014, -0.045, -0.22],
+      [0.045, -0.035, 0.15],
+      [0.031, -0.004, -0.33],
+      [0.05, 0.024, 0.36],
+      [0.017, 0.04, -0.23],
     ]
     this.home = this.dice.map((m, i) => {
       const [x, z, yaw] = pattern[i]
       const p = resting(x, z, values[i], yaw)
-      const to = this.held[i] ? slot(i, values[i]) : p
+      const to = this.held[i] ? slot(i, values[i], this.side) : p
       m.position.copy(to.position)
       m.quaternion.copy(to.rotation)
       return p
@@ -248,14 +320,15 @@ export class Studio {
     this.dirty = true
   }
 
-  keep(index: number, held: boolean) {
+  keep(index: number, held: boolean, land?: () => void) {
     if (!this.dice[index] || this.held[index] === held) return
     if (!held && this.held[index]) this.reserveHome(index)
     this.held[index] = held
     this.moves[index] = {
       from: pose(this.dice[index]),
-      to: held ? slot(index, this.faces[index]) : this.home[index],
-      start: this.clock,
+      to: held ? slot(index, this.faces[index], this.side) : this.home[index],
+      start: this.now?.() ?? this.clock,
+      land,
     }
     this.dirty = true
   }
@@ -271,7 +344,7 @@ export class Studio {
       )
     if (safe(x, z)) return
     let best = Infinity
-    for (let j = -5; j <= 5; j++)
+    for (let j = -3; j <= 3; j++)
       for (let k = -3; k <= 3; k++) {
         const a = j * 0.017,
           b = k * 0.017,
@@ -288,13 +361,13 @@ export class Studio {
     if (strength !== null && this.charging === null) {
       this.grab = this.dice.map(pose)
       this.insertCup = !this.cup.visible
-      this.pressedAt = this.clock
+      this.pressedAt = this.now?.() ?? this.clock
     }
     if (strength === null && this.charging !== null && !this.toss) {
       this.cup.visible = false
       this.dice.forEach((m, i) => {
         if (!this.held[i]) {
-          this.moves[i] = { from: pose(m), to: this.home[i], start: this.clock }
+          this.moves[i] = { from: pose(m), to: this.home[i], start: this.now?.() ?? this.clock }
         }
       })
     }
@@ -327,8 +400,9 @@ export class Studio {
   throwStart(result: Throw) {
     this.toss = result
     this.insertCup = !this.cup.visible
-    this.loadedFromHold = this.charging !== null && this.clock - this.pressedAt > GRAB * 1000
-    this.cupStart = this.loadedFromHold ? pose(this.cup) : undefined
+    this.loadedFromHold =
+      this.charging !== null && (this.now?.() ?? this.clock) - this.pressedAt > GRAB * 1000
+    this.cupStart = this.cup.visible ? pose(this.cup) : undefined
     this.grab = this.dice.map(pose)
     this.charging = null
     this.cup.visible = true
@@ -372,7 +446,7 @@ export class Studio {
     const sway = (0.5 + strength * 0.5) * lift
     this.cup.visible = true
     this.cup.position.set(
-      -0.055 + 0.011 * sway * Math.sin(u) + this.drag.x * lift,
+      -0.025 * (1 - lift) + 0.011 * sway * Math.sin(u) + this.drag.x * lift,
       0.016 * lift,
       0.009 * sway * Math.sin(u + 0.67) + this.drag.y * lift,
     )
@@ -392,11 +466,17 @@ export class Studio {
   }
 
   highlight(indices: number[], color = 0xffb733, group2: number[] = []) {
-    this.accents = this.dice.map((_, i) => (group2.includes(i) ? 0x34d6c0 : indices.includes(i) ? color : 0))
-    this.dirty = true
+    for (let i = 0; i < this.dice.length; i++) {
+      const next = group2.includes(i) ? 0x34d6c0 : indices.includes(i) ? color : 0
+      if (this.accents[i] !== next) {
+        this.accents[i] = next
+        this.dirty = true
+      }
+    }
   }
 
   focus(amount: number) {
+    if (this.cameraZoom === amount) return
     this.cameraZoom = amount
     this.web.toneMappingExposure = 0.86 - 0.22 * amount
     this.dirty = true
@@ -445,9 +525,13 @@ export class Studio {
     const e = this.eye,
       aspect = e.aspect
     const portrait = aspect < 1
+    if (this.mode !== 'play' && e.zoom !== 1) {
+      e.zoom = 1
+      e.updateProjectionMatrix()
+    }
     if (this.mode === 'title') {
       const pan = Math.sin(now * 0.00029)
-      const cx = portrait ? 0.032 : 0.029 - 0.024 * aspect
+      const cx = (portrait ? 0.032 : 0.029 - 0.024 * aspect) - 0.034
       const cy = portrait ? 0.011 : 0.012
       const cz = portrait ? 0.03 + 0.036 / aspect : 0.023
       const range = portrait ? 0.118 / aspect : Math.max(0.124, 0.18 / aspect)
@@ -461,34 +545,42 @@ export class Studio {
       return
     }
     if (this.mode === 'cover') {
-      const d = Math.max(0.112, 0.187 / aspect) / (2 * Math.tan((e.fov * Math.PI) / 360))
+      const d = Math.max(0.107, 0.168 / aspect) / (2 * Math.tan((e.fov * Math.PI) / 360))
       e.position.set(0, 0.74 * d, -0.007 + 0.67 * d)
       e.lookAt(0, 0.008, -0.007)
       return
     }
-    const range = Math.max(0.211, 0.258 / aspect)
+    // A longer lens lets the lifted cup pass above the tray without
+    // filling the frame or hiding the landing. Keep the resting faces large.
+    const range = this.side ? Math.max(0.174, 0.22 / aspect) : Math.max(0.212, 0.182 / aspect)
+    const lens = 1.95
     const d =
-      (range / (2 * Math.tan((e.fov * Math.PI) / 360))) *
-      (1 + 0.086 * this.pullBack - 0.115 * this.cameraZoom)
-    const center = 0.021 + (this.held.some(Boolean) ? 0.005 : -0.006) * this.cameraZoom - 0.01 * this.pullBack
-    const pan = -0.011 * this.pullBack
-    e.position.set(pan, 0.009 + 0.959 * d, center + 0.283 * d)
-    e.lookAt(pan, 0.009, center)
+      ((range * lens) / (2 * Math.tan((e.fov * Math.PI) / 360))) *
+      (1 + 0.057 * this.pullBack - 0.089 * this.cameraZoom)
+    const cx = this.side ? 0.021 : 0,
+      cz = (this.side ? 0.002 : 0.022) - 0.006 * this.pullBack
+    e.position.set(cx, 0.009 + 0.96 * d, cz + 0.28 * d)
+    e.lookAt(cx, 0.009, cz)
+    const t = this.cameraFrom ? 1 - smooth((now - this.animStart) / 550) : 0
     if (this.cameraFrom) {
-      const s = 1 - smooth((now - this.animStart) / 550)
-      e.position.lerp(this.cameraFrom.position, s)
-      e.quaternion.slerp(this.cameraFrom.rotation, s)
-      if (!s) this.cameraFrom = undefined
+      e.position.lerp(this.cameraFrom.position, t)
+      e.quaternion.slerp(this.cameraFrom.rotation, t)
+      if (!t) this.cameraFrom = undefined
+    }
+    const zoom = lerp(lens, 1, t)
+    if (e.zoom !== zoom) {
+      e.zoom = zoom
+      e.updateProjectionMatrix()
     }
   }
 
-  private shadows() {
+  private shadows(motion: boolean) {
     this.dice.forEach((m, i) => {
       const foot = this.occlusion[i]
-      const floor = m.position.z > 0.077 ? 0.004 : 0
+      const floor = (this.side ? m.position.x : m.position.z) > 0.083 ? 0.004 : 0
       const height = Math.max(0, m.position.y - HALF - floor)
       foot.position.set(m.position.x, floor + 0.00009, m.position.z)
-      foot.visible = height < 0.04 && Math.abs(m.position.x) < 0.104
+      foot.visible = height < 0.04 && Math.abs(m.position.x) < 0.126
       foot.scale.setScalar(0.034 + height * 0.9)
       foot.material.opacity = 0.86 / (1 + height * 400)
       foot.rotation.y = m.rotation.y
@@ -517,6 +609,24 @@ export class Studio {
     shadow.position.set(c.x, 0.00009, c.z)
     shadow.scale.setScalar(0.118 + c.y)
     shadow.material.opacity = 0.69 / (1 + 200 * c.y)
+    // Preserve a soft cast shadow in cached views without rerendering the
+    // table's PBR materials or a full PCF map for every physical substep.
+    const light = this.key.position
+    this.projected.forEach((shade, i) => {
+      const die = i < 5,
+        contact = this.occlusion[i]
+      const actor = die ? this.dice[i] : this.cup
+      const height = actor.position.y - contact.position.y
+      shade.visible = motion && actor.visible && height < 0.09
+      if (!shade.visible) return
+      const y = height + (die ? 0.004 : 0.034)
+      shade.position.copy(contact.position)
+      shade.position.x -= (y * light.x) / light.y
+      shade.position.z -= (y * light.z) / light.y
+      shade.rotation.y = contact.rotation.y
+      shade.scale.setScalar(die ? 0.033 + height * 0.22 : 0.124 + y * 0.15)
+      shade.material.opacity = (die ? 0.41 : 0.36) * (1 - smooth(height / 0.09))
+    })
   }
 
   private animateKeeps(now: number) {
@@ -526,7 +636,10 @@ export class Studio {
       const obj = this.dice[i]
       blend(obj, m.from, m.to, t)
       obj.position.y = lerp(obj.position.y, 0.052, Math.sin(Math.PI * t) ** 0.58)
-      if (t >= 1) this.moves[i] = null
+      if (t >= 1) {
+        this.moves[i] = null
+        m.land?.()
+      }
     })
   }
 
@@ -539,12 +652,13 @@ export class Studio {
     this.backdrop = undefined
   }
 
-  // Reuse the exact PBR deck only on sustained slow runs and only when the
-  // camera stays fixed. The cup, moving dice and soft contact shadows remain
-  // live meshes. Resting frames and award camera moves always use full PBR.
+  // During fixed-camera motion, the only full-screen shader is a copy of
+  // the cached PBR table. Lighting and contact change only on live meshes.
+  // At rest or during an award zoom restore full PBR and cast shadows.
   private motionFrame() {
     if (!this.backdrop) {
       this.actors.visible = false
+      this.web.shadowMap.needsUpdate = true
       this.web.render(this.scene, this.eye)
       // The default framebuffer contains display-encoded RGBA8 already.
       // Copy the bytes without an incompatible SRGB8 conversion on ANGLE.
@@ -570,8 +684,28 @@ export class Studio {
     this.web.shadowMap.enabled = false
     this.backdrop.visible = true
     this.deck.visible = false
+    this.lip.visible = true
+    // Dice fully inside an inverted cup are occluded by leather. Avoid
+    // submitting them until either the rim or the camera can reveal them.
+    let inverted = false
+    if (this.cup.visible) {
+      this.cup.updateMatrix()
+      this.cupToLocal.copy(this.cup.matrix).invert()
+      inverted = this.local.copy(this.eye.position).applyMatrix4(this.cupToLocal).y < 0.075
+    }
+    const compact = (this.canvas.height * 0.02) / (this.side ? 0.174 : 0.212) < 92
+    this.dice.forEach((m, i) => {
+      const p = this.local.copy(m.position).applyMatrix4(this.cupToLocal)
+      m.visible = !inverted || p.y < 0 || p.y > 0.057 || p.x * p.x + p.z * p.z > 0.0009
+      if (compact && !this.held[i]) m.geometry = this.movingGeometry
+    })
     this.web.render(this.scene, this.eye)
+    for (const m of this.dice) {
+      m.visible = true
+      m.geometry = this.original
+    }
     this.deck.visible = true
+    this.lip.visible = false
     this.backdrop.visible = false
     this.web.shadowMap.enabled = shadows
   }
@@ -582,33 +716,25 @@ export class Studio {
     if (this.canvas.clientWidth !== this.width || this.canvas.clientHeight !== this.height) this.resize()
     const delta = now - this.lastDraw
     if (!this.dirty && !this.cameraFrom && this.charging === null && !this.moves.some(Boolean)) {
-      if (this.mode !== 'title' || delta < (this.cached ? 180 : 1000 / 32)) return
+      if (this.mode !== 'title' || delta < (this.slowFrames >= 5 ? 180 : 1000 / 32)) return
     }
-    if (
-      this.quality === 'auto' &&
-      delta > 0 &&
-      delta < 1400 &&
-      (this.toss || this.mode === 'title' || this.charging !== null)
-    ) {
+    if (this.quality === 'auto' && this.mode === 'title') {
       this.slowFrames = delta > 55 ? this.slowFrames + 1 : 0
-      this.fastFrames = delta < 28 ? this.fastFrames + 1 : 0
-      if (this.slowFrames >= 5) this.cached = true
-      if (this.cached && this.fastFrames >= 100) {
-        this.cached = false
-        this.discardBackdrop()
-      }
     }
-    if (!this.cached && this.quality === 'auto' && this.toss && delta > 0 && delta < 150) {
+    // Keep a stable backing store throughout each throw. If the device
+    // missed several frames, adjust supersampling only between throws.
+    if (this.quality === 'auto' && this.toss && delta > 0 && delta < 150) {
       this.ms += 0.09 * (delta - this.ms)
-      if (++this.samples > 40) {
-        const target = this.ms > 24 ? 0.84 : this.ms < 18 ? 1.08 : 1
-        const next = Math.min(1, Math.max(0.69, this.scale * target))
-        if (this.scale !== next) {
-          this.scale = next
-          this.resize()
-        }
-        this.samples = 0
+      this.samples++
+    }
+    if (!this.toss && this.samples > 40) {
+      const target = this.ms > 22 ? 0.84 : this.ms < 18 ? 1.08 : 1
+      const next = Math.min(1, Math.max(0.69, 1 / devicePixelRatio, this.scale * target))
+      if (this.scale !== next) {
+        this.scale = next
+        this.resize()
       }
+      this.samples = 0
     }
     this.lastDraw = now
     this.animateKeeps(now)
@@ -621,15 +747,19 @@ export class Studio {
       (this.toss || this.charging !== null || this.moves.some(Boolean))
     if (motion) this.pullBack = 0
     this.camera(now)
-    this.shadows()
+    this.shadows(!!motion)
     if (motion) this.motionFrame()
-    else this.web.render(this.scene, this.eye)
+    else {
+      this.web.shadowMap.needsUpdate = this.shadowDirty || this.mode === 'play'
+      this.web.render(this.scene, this.eye)
+      this.shadowDirty = false
+    }
     this.dirty = false
   }
 
   private release() {
     this.discardBackdrop()
-    const resources = new Set<T.Material | T.BufferGeometry | T.Texture>()
+    const resources = new Set<T.Material | T.BufferGeometry | T.Texture>([this.movingGeometry])
     this.scene.traverse((obj) => {
       if (obj instanceof T.InstancedMesh) obj.dispose()
       if (!(obj instanceof T.Mesh)) return

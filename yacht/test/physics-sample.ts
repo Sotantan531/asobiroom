@@ -2,6 +2,7 @@
  * Repeatable distribution audit. Run separately from short CI checks:
  * node test/physics-sample.ts [fullThrows=10000] [partialThrowsEach=1000]
  * node test/physics-sample.ts --single (independent follow-up, 10,000 more seeds)
+ * node test/physics-sample.ts --control (second follow-up, next 10,000 seeds)
  *
  * One row for each possible number of unheld dice. No score evaluation,
  * face-conditioned resampling or failed throws excluded from the sample.
@@ -11,8 +12,9 @@ import { initPhysics, simulate } from '../src/physics.ts'
 
 const seed0 = 0x71ceadf9
 let seed = seed0
-const single = process.argv[2] === '--single'
-if (single) seed = (seed0 + 14000 * 0x9e3779b9) >>> 0
+const offset = process.argv[2] === '--single' ? 14000 : process.argv[2] === '--control' ? 24000 : 0
+const single = offset > 0
+if (single) seed = (seed0 + offset * 0x9e3779b9) >>> 0
 const full = single ? 10000 : Number(process.argv[2] ?? 10000)
 const partial = Number(process.argv[3] ?? Math.floor(full / 10))
 assert(Number.isSafeInteger(full) && full > 0 && Number.isSafeInteger(partial) && partial > 0)
@@ -103,7 +105,7 @@ for (let i = 0; i < 20; i++) simulate(i, 5, 0.5, false)
 const samples = single
   ? [summarize(1, full)]
   : [5, 4, 3, 2, 1].map((count) => summarize(count, count === 5 ? full : partial))
-console.log(JSON.stringify({ node: process.version, seed0, offset: single ? 14000 : 0, samples }, null, 2))
+console.log(JSON.stringify({ node: process.version, seed0, offset, samples }, null, 2))
 // Broad regression alarms, not a certificate of randomness.
 for (const s of samples) {
   if (s.n < 1000) continue
