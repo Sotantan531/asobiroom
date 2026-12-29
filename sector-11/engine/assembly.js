@@ -1,3 +1,4 @@
+import {lining} from '../scene/lining.js';
 import {markers} from '../scene/inscriptions.js';
 import {brocade} from '../scene/brocade.js';
 import {lapidary} from '../scene/lapidary.js';
@@ -30,6 +31,8 @@ export function* assemble(yard,map,maps,u,secret){
   markers(yard,map);
   yield .67;
   brocade(yard,props.others);
+  yield .68;
+  lining(yard,props.others);
   yield .69;
   yield* court(yard,props.others);
   yield .76;

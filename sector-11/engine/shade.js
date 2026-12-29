@@ -52,7 +52,7 @@ int textureIndex(int i){
   if(i==13||i==19)return 0;
   if(i==18)return 4;
   if(i==21||i==28)return 5;
-  if(i==29||i==27||i==11||i==12||i==24||i==25)return 6;
+  if(i==32||i==29||i==27||i==11||i==12||i==24||i==25)return 6;
   return 2;
 }
 void main(){
@@ -73,6 +73,7 @@ void main(){
   vec2 tiled=vUV;
   if(id==29)tiled*=vec2(2.,4.);
   if(id==28)tiled*=vec2(4.,5.);
+  if(id==32)tiled*=vec2(11.7,8.43);
   int k=textureIndex(id);
   vec3 base=texture(uLayer,vec3(tiled,float(k))).rgb;
   vec3 nr=texture(uLayer,vec3(tiled,float(k+8))).rgb;
@@ -167,6 +168,12 @@ void main(){
   }
   if(id==16||paper||id==17||id==15){relief=.37;rough=.49;}
   if(id==12){relief=.3;rough=.397;}
+  if(id==32){
+    float engraving=smoothstep(.032,.523,texture(uType,vUV).r);
+    albedo*=mix(vec3(1.23,1.19,1.16),vec3(.063,.041,.032),engraving);
+    rough=.83;
+    relief=.17;
+  }
   if(id==28){
     float leaf=texture(uType,vUV).r;
     albedo=base*base*mix(vec3(.077,.038,.022),vec3(.953,.737,.42),leaf);

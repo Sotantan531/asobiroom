@@ -1,5 +1,6 @@
 import * as T from '../engine/three.js';
 import {PI,circle} from '../engine/mason.js';
+import {drawing,impress,prints} from './charter.js';
 import {foil} from './tracery.js';
 
 const cols=4,width=512,height=144;
@@ -7,7 +8,7 @@ export async function lettering(map) {
   const rows=Math.ceil(map.glyphs.length/cols);
   const plate=document.createElement('canvas');
   plate.width=cols*width;
-  plate.height=rows*height;
+  plate.height=rows*height+drawing.height;
   const c=plate.getContext('2d',{willReadFrequently:true});
   c.textBaseline='middle';
   c.textAlign='center';
@@ -21,6 +22,7 @@ export async function lettering(map) {
     c.font='32px Liturgy, Georgia, serif';
     c.fillText(small.split('').join(' '),u,v+111,width-28);
   }
+  impress(c,map,rows*height);
   const data=c.getImageData(0,0,plate.width,plate.height).data;
   const mask=new Uint8Array(plate.width*plate.height);
   for(let i=0;i<mask.length;i++)mask[i]=data[i*4+3];
@@ -33,6 +35,8 @@ export async function lettering(map) {
 }
 export function markers(yard,map) {
   const rows=Math.ceil(map.glyphs.length/cols);
+  const fullHeight=rows*height+drawing.height;
+  prints(yard,map,rows*height,fullHeight,width*cols);
   const id=yard.design('cartouche',m=>{
     // A short wrought standoff ties the plate to the masonry or casework.
     // Some locations straddle a rib, so the perimeter is deliberately open.
@@ -57,8 +61,8 @@ export function markers(yard,map) {
   for(let i=0;i<map.glyphs.length;i++){
     const p=map.glyphs[i];
     yard.put(id,p,{shadow:false,limit:26});
-    const u=(i%cols)/cols,v=Math.floor(i/cols)/rows;
-    const b=u+1/cols,d=v+1/rows;
+    const u=(i%cols)/cols,v=Math.floor(i/cols)*height/fullHeight;
+    const b=u+1/cols,d=v+height/fullHeight;
     yard.static(p,m=>{
       const x=.54,y=.153,z=.079;
       m.paint('letter').face([-x,-y,z],[x,-y,z],[x,y,z],[-x,y,z],[[u,d],[b,d],[b,v],[u,v]]);

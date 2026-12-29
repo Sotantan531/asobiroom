@@ -9,6 +9,7 @@ import {fileURLToPath} from 'node:url';
 import * as T from '../../../sector-11/engine/three.js';
 import {architecture,assemble} from '../../../sector-11/engine/assembly.js';
 import {Yard} from '../../../sector-11/engine/yard.js';
+import {palette} from '../../../sector-11/engine/surface.js';
 import {materials} from '../../../sector-11/engine/shade.js';
 import {emitters} from '../../../sector-11/scene/lamps.js';
 import {workshop} from '../../../sector-11/scene/workshop.js';
@@ -45,6 +46,7 @@ export async function makeScene(){
   return {map,maps,u,scene,yard,geometry,imported,times,...item.value};
 }
 
+const validLayers = new Set(Object.values(palette).map(material=>material.id));
 function inspect(id,g){
   const {position:p,normal:n,uv,finish}=g.attributes,index=g.index.array;
   assert.ok(p.count>0&&p.count===n.count&&p.count===uv.count&&p.count===finish.count,id);
@@ -59,7 +61,7 @@ function inspect(id,g){
     if(!Number.isFinite(p.getX(i)+p.getY(i)+p.getZ(i)+uv.getX(i)+uv.getY(i)+l))rows.invalid++;
     if(l<.001)rows.zeroNormal++;
     else if(l<.955||l>1.045)rows.unscaled++;
-    if(finish.array[4*i+3]>31)rows.invalid++;
+    if(!validLayers.has(finish.array[4*i+3]))rows.invalid++;
   }
   const reasons={};
   let sample;

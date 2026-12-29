@@ -21,6 +21,34 @@ function curtain(m,w,h,hanging=false){
     if(!m.far)for(let k=0;k<13;k++)m.at(w*(k/13-.455),y,0,PI/2,()=>m.paint('brass').tube(circle(0,0,0,.044,10),.007,5));
   }
 }
+// The finished top is 76.3 cm deep. Begin the overhang on its
+// front lip and roll the threads around the arris before they hang free.
+function runner(m){
+  const n=m.far?14:34, bend=m.far?2:5;
+  function point(u,t){
+    const a=.5*PI*Math.min(1,Math.max(0,t/.03));
+    const d=Math.max(0,t-.03);
+    const pleat=sin(27.61*u+4.*t)+.48*sin(62.37*u-3.68*t);
+    const fold=.004+.007*(1.+.65*pleat);
+    const x=.49*(u-.5)+d*.012*sin(u*17.)+.008*t;
+    const y=fold*cos(a)-.015*(1.-cos(a))-d*(1.+.014*pleat);
+    const z=Math.min(0,t)+(.015+fold)*sin(a)+d*(.047+.056*pleat);
+    return [x,y,z];
+  }
+  const cuts=[...span(-.67,0,m.far?3:8),...span(0,.03,bend).slice(1),...span(.03,.494,m.far?4:9).slice(1)];
+  m.paint('linen',.92);
+  for(let j=1;j<cuts.length;j++)for(let i=0;i<n;i++){
+    const a=cuts[j-1],b=cuts[j],x=i/n,y=(i+1)/n;
+    m.face(point(x,b),point(y,b),point(y,a),point(x,a),[[x,b],[y,b],[y,a],[x,a]]);
+  }
+  for(const t of [.411,.426,.469]){
+    m.paint('velvet',.749).tube(span(0,1,n).map(u=>add(point(u,t),[0,0,.004])),.004,4);
+  }
+  if(!m.far)for(const u of span(.014,.986,28)){
+    const p=point(u,.494);
+    m.paint('linen',.784).tube([p,add(p,[.002,-.014+.007*sin(69.*u),.002])],.0022,4);
+  }
+}
 function sheet(m){
   const point=(u,t)=>{
     const k=u-.5;
@@ -38,25 +66,6 @@ function sheet(m){
   }
   for(const v of [.913,.955])m.paint('velvet').tube(span(0,1,n).map(u=>add(point(u,v),[0,0,.006])),.009,4);
 }
-function plan(m){
-  m.paint('paper').box(0,.01,0,.657,.005,.44);
-  const stroke=(x,z,u,v,r=.0019)=>m.paint('ink').tube([[x,.018,z],[u,.018,v]],r,4);
-  function block(x,z,w,h){
-    stroke(x,z,x+w,z);stroke(x+w,z,x+w,z+h);stroke(x+w,z+h,x,z+h);stroke(x,z+h,x,z);
-  }
-  block(-.301,-.2,.604,.4);
-  block(-.291,-.186,.583,.372);
-  block(-.237,-.139,.473,.282);
-  block(-.064,-.139,.127,.282);
-  block(-.197,-.093,.086,.191);
-  block(.117,-.093,.097,.156);
-  for(const side of [-1,1])for(let i=-3;i<=3;i++){
-    const x=.048*side,z=.032*i;
-    m.paint('ink').box(x,.017,z,.009,.004,.009);
-  }
-  for(let i=-7;i<=6;i++)stroke(.123,.011*i,.181,.011*i,.001);
-  m.at(-.161,.021,.006,0,()=>m.paint('velvet').tube(circle(0,0,0,.024,16),.002,5),PI/2);
-}
 export function brocade(yard,others){
   monastic(yard,others);
   for(const p of others){
@@ -66,9 +75,8 @@ export function brocade(yard,others){
       yard.put(id,p,{near:10});
     }
     if(p.id==='cloth'){
-      yard.put(yard.design('shroud',sheet),p);
+      yard.put(p.hem?yard.design('linen runner',runner):yard.design('shroud',sheet),p);
     }
     if(p.id==='paper')yard.put(yard.design('dry ink',m=>script(m,.264,.187,false),false),p,{limit:13,shadow:false});
-    if(p.id==='plan')yard.put(yard.design('abbey drawing',plan,false),p,{limit:15,shadow:false});
   }
 }

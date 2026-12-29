@@ -45,6 +45,7 @@ const definitions = {
   window:   [22,'c9d4fb',1,1],
   hunter:   [23,'f3edde',1.23,1.23],
   ink:      [24,'321f18',1,1],
+  chart:    [32,'e5c493',1,1],
   vellum:   [25,'fed7a0',1,1],
 };
 export const linear = hex => {
