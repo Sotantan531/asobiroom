@@ -49,6 +49,18 @@ export function pursuit(map, s, space, nav, machine, geometry, emit, finish) {
     }
   }
   function waypoint(h, m, camera) {
+    const leaf = machine.yielding(h);
+    if (leaf) {
+      // Approach the end of the swinging leaf from the hinge side.
+      // This is only a steering target. advance() still checks motion,
+      // pose, the actual door, the other two bodies and every sightline.
+      m.pending = false;
+      m.route.length = 0;
+      m.at = m.next = 0;
+      const u = -STATUE.r - 0.22, v = -Math.sign(leaf.target) * (leaf.w + STATUE.r + 0.32);
+      const a = Math.cos(leaf.rot || 0), b = Math.sin(leaf.rot || 0);
+      return { x:leaf.x + a*u + b*v, y:h.y, z:leaf.z - b*u + a*v };
+    }
     const goal = m.goal;
     if (h.mode === 'wait' || !goal) return null;
     const gap = distance(h, goal);

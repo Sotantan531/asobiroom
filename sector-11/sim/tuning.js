@@ -14,6 +14,7 @@ export const LEVELS = Object.freeze({
 });
 export const MECHANISM = Object.freeze({
   swing: Math.PI / 2, crack: 0.24, speed: 2.35, acceleration: 13,
+  jam: 0.16, yieldTime: 0.65,
   lever: 2.4, altar: 3.25, seal: 3.8, click: 0.51, bell: 40, lure: 14,
 });
 export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));

@@ -11,7 +11,7 @@ function duration(gate) {
 
 export function mechanisms(map, state, space, nav, emit) {
   const { dynamic } = space;
-  const bodies = new Map(), bars = new Map();
+  const bodies = new Map(), bars = new Map(), pressure = new WeakMap();
   let revision = false, opticalRevision = 0;
   state.doors = (map.doors || []).map(d => ({
     ...d, angle: d.angle || 0, target: d.angle || 0, locked: !!d.lock,
@@ -101,10 +101,20 @@ export function mechanisms(map, state, space, nav, emit) {
       door.target : clamp(door.angle + change, -M.swing, M.swing);
     const o = bodies.get(door);
     doorShape(door, angle, o);
-    if (blocked(o)) {
+    const occupant = blocked(o);
+    if (occupant) {
       doorShape(door, door.angle, o);
       door.velocity = 0;
       door.stalled += DT;
+      if (occupant !== state.player && Math.abs(door.target) > 1 && door.stalled >= M.jam) {
+        // Store only the physical contact. The AI can take a normal step
+        // away from the hinge after the player loses sight of the statue.
+        let q = pressure.get(occupant);
+        if (!q) pressure.set(occupant, q = {});
+        q.door = door;
+        q.sign = Math.sign(door.target);
+        q.until = state.time + M.yieldTime;
+      }
       // A breeze cannot trap someone in a jamb. A hunter can retry from
       // the other side after a blocked pull, but cannot push a statue.
       if (door.stalled > 0.75 && door.target === 0 && door.by !== 'player')
@@ -168,7 +178,16 @@ export function mechanisms(map, state, space, nav, emit) {
       revision = false;
     }
   }
-  return { request, activate, tick, wind, body: device => bodies.get(device),
+  function yielding(h) {
+    const q = pressure.get(h);
+    if (!q) return null;
+    if (state.time > q.until || q.door.target * q.sign < 1 || q.door.angle === q.door.target) {
+      pressure.delete(h);
+      return null;
+    }
+    return q.door;
+  }
+  return { request, activate, tick, wind, yielding, body: device => bodies.get(device),
     get opticalRevision() { return opticalRevision; },
   };
 }

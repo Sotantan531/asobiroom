@@ -8,6 +8,8 @@ import { assignRoles } from '../../../sector-11/sim/tactics.js';
 import { reachable, verifySites } from '../../../sector-11/sim/placement.js';
 import { DT, PLAYER, STATUE, LEVELS, MECHANISM, distance, enemySpeed } from '../../../sector-11/sim/tuning.js';
 import { geometry } from './sculpture.mjs';
+import { doorShape } from '../../../sector-11/sim/shapes.js';
+import { obstructs } from '../../../sector-11/sim/bodies.js';
 
 const point = (x,z,y=0) => ({ x, y, z });
 const room = 'hall';
@@ -243,3 +245,40 @@ space.move(statue,0,2,STATUE);
 wait(5);
 assert.equal(slab.progress,1);
 console.log('PASS locked, unlocked, peek, push, pull, invisible enemy, wind, slab interlock, iron grille transparency');
+
+// Library leaf held partway open by a hunter behind it. The timber must
+// stop against the statue, then give it time to walk clear under ordinary
+// steering. Nothing gets displaced while watched, even after a long jam.
+for(const sign of [-1,1])for(const [u,v] of [[.192,1.028],[.104,1.684]]){
+  const x=-.9+u;
+  const pin={
+    ...oneHall,boxes:hardware.boxes,
+    spawn:{...point(x,-sign*5.7),yaw:sign===1?Math.PI:0},
+    doors:[{...hardware.doors[0],lock:null}],
+    hunters:[point(x,-sign*v),point(-12,-12),point(12,-12)],
+  };
+  const sim=createSimulation(pin,options),s=sim.state;
+  const h=s.hunters[0],start={...h},d=s.doors[0];
+  d.target=sign*MECHANISM.swing;
+  d.by='player';
+  for(let i=0;i<110;i++){
+    sim.step();
+    assert(h.visible&&h.frozen);
+    assert.equal(distance(h,start),0);
+    assert.equal(h.pose,start.pose);
+    assert.equal(h.yaw,start.yaw);
+    assert(!obstructs(doorShape(d),h));
+  }
+  assert(d.stalled>.5&&Math.abs(d.angle)>.42&&Math.abs(d.angle)<MECHANISM.swing);
+  sim.look(Math.PI/.004,0);
+  for(let i=0;i<120&&d.angle!==d.target;i++){
+    const before={...h};
+    sim.step();
+    assert(distance(before,h)<=DT*LEVELS.normal.far+1e-6);
+    assert(!obstructs(doorShape(d),h));
+    if(i<LEVELS.normal.releaseTicks-1)assert.equal(distance(h,start),0);
+  }
+  assert.equal(d.angle,sign*MECHANISM.swing);
+  assert(distance(h,start)>.3);
+}
+console.log('PASS jammed hinge held on sight, cleared on foot from both sides');
