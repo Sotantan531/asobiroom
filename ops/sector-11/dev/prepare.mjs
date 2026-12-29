@@ -104,8 +104,10 @@ for(const line of sums){
 }
 // The phone masonry is built directly from the full-detail workshop.
 // Already meshopt-compressed, so never run the desktop packer over it.
-const portable='art/handheld/cloister.glb';
-add('/'+portable+'.gz',gzipSync(readFileSync(game+'/'+portable),{level:9}));
+for(const file of ['cloister','furnishings']){
+  const portable='art/handheld/'+file+'.glb';
+  add('/'+portable+'.gz',gzipSync(readFileSync(game+'/'+portable),{level:9}));
+}
 for(const f of ['tile.webp','portrait.webp','landscape.webp','feature.webp','clip.webm']){
   const name='/covers/'+f;
   if(!local||existsSync(game+name))copy(name);

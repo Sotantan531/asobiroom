@@ -142,8 +142,9 @@ def run(args):
             log({k:v for k,v in info.items() if k!='files'})
             phone=args.quality=='low' or (args.touch and args.quality in ('auto','medium'))
             models=[v['path'] for v in info['files'] if v['path'].endswith('.glb')]
-            assert len(models)==(6 if phone else 17),models
-            assert any(path.endswith('/handheld/cloister.glb') for path in models)==phone
+            assert len(models)==(7 if phone else 17),models
+            for name in ['cloister','furnishings']:
+                assert any(path.endswith('/handheld/'+name+'.glb') for path in models)==phone
             assert all(v['path'].startswith('/dev/sector-11/') for v in info['files'])
             capture('menu')
         if args.quality!='auto':

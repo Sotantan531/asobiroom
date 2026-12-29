@@ -10,7 +10,7 @@ const ranges={pew:6.2,chandelier:12,lantern:5.1,candlestand:6.3,hanging:7.1,orga
   candles:5.6,candle:3.6,reliquary:6.2,reredos:18,altar:12,tomb:8.4,bones:8.3,bones2:8.3};
 export async function workshop(yard,progress,signal){
   const shapes={};
-  const queue=yard.handheld?['handheld/cloister',...packs.filter(n=>n.startsWith('mourner'))]:packs.slice();
+  const queue=yard.handheld?['handheld/cloister','handheld/furnishings',...packs.filter(n=>n.startsWith('mourner'))]:packs.slice();
   const total=queue.length;
   let count=0;
   async function load(){
@@ -20,7 +20,7 @@ export async function workshop(yard,progress,signal){
       if(signal?.aborted)throw signal.reason;
       const enemy=name.startsWith('mourner');
       for(const [id,model] of Object.entries(models)){
-        if(name==='handheld/cloister'){
+        if(name.startsWith('handheld/')){
           const bank=model.carved?yard.prefabricated:yard.templates;
           bank.set(id,{g:model.parts[0].geometry,wicks:model.wicks});
           continue;

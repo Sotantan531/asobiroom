@@ -121,16 +121,26 @@ function pack(id,g,wicks,carved){
 }
 await Promise.all([encoder.ready,opt.ready]);
 const {yard,imported}=await makeScene();
-let source=0,output=0;
-for(const {a,b} of yard.batches){
-  if(/^(pose|head)[0-3]$/.test(a.name))continue;
-  const g=(b||a).geometry;
-  source+=g.index.count/3;
-  output+=pack(a.name,g,yard.templates.get(a.name).wicks,!imported.has(a.name));
+// Keep each transfer and decode small. No mesh is split at this boundary.
+const masonry=/^(#|floor|jamb|rail|pillar|bay|garden|gate|window|rose|door|helical|rib|collapse|ironrail|climbing)/;
+let source=0,output=0,total=0;
+for(const name of ['cloister','furnishings']){
+  chunks.length=views.length=accessors.length=meshes.length=nodes.length=0;
+  input=dest=0;
+  for(const {a,b} of yard.batches){
+    if(/^(pose|head)[0-3]$/.test(a.name)||masonry.test(a.name)!==(name==='cloister'))continue;
+    const g=(b||a).geometry;
+    source+=g.index.count/3;
+    output+=pack(a.name,g,yard.templates.get(a.name).wicks,!imported.has(a.name));
+  }
+  const bytes=glb(),file=new URL(name+'.glb',folder);
+  const gzip=gzipSync(bytes,{level:9}).length;
+  console.log({name,templates:nodes.length,dest,bytes:bytes.length,gzip});
+  total+=dest;
+  assert(gzip<2300000);
+  if(process.argv.includes('--check'))assert(bytes.equals(readFileSync(file)),'Rebuild mobile kit');
+  else {mkdirSync(folder,{recursive:true});writeFileSync(file,bytes);}
 }
 yard.dispose();
-const bytes=glb(),file=new URL('cloister.glb',folder);
-console.log({templates:nodes.length,source,output,dest,bytes:bytes.length,gzip:gzipSync(bytes).length});
-assert(dest<=25*1024*1024);
-if(process.argv.includes('--check'))assert(bytes.equals(readFileSync(file)),'Rebuild mobile kit');
-else {mkdirSync(folder,{recursive:true});writeFileSync(file,bytes);}
+console.log({source,output,total});
+assert(total<=25*1024*1024);

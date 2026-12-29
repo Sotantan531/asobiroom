@@ -129,7 +129,7 @@ export function unpack(bytes, kit=false) {
 }
 
 export async function loadPack(name, signal) {
-  const kit=name==='handheld/cloister';
+  const kit=name==='handheld/cloister'||name==='handheld/furnishings';
   if (!kit&&!/^[a-zA-Z0-9]+$/.test(name)) throw Error('Invalid workshop pack');
   const res = await fetch(new URL('./' + name + '.glb', import.meta.url), {signal});
   if (!res.ok) throw Error(name + '.glb (' + res.status + ')');

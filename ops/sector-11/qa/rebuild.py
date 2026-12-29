@@ -34,7 +34,10 @@ def run(out, port):
             page.select_option('#options select[name=quality]', q)
             print('selected', q, flush=True)
             page.wait_for_function('()=>!document.querySelector("#restoring").open')
-            page.wait_for_timeout(300)
+            page.wait_for_function("""([lo,hi])=>{
+                const w=document.getElementById('world').width;
+                return w>=lo&&w<=hi;
+            }""",arg=expect, timeout=20000)
             inspect(q, phase)
             size = report(page)['buffer']
             assert expect[0] <= size[0] <= expect[1], (q, size)
