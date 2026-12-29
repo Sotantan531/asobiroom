@@ -297,8 +297,9 @@ void main(){
     if(inside){
       sunlight=lancet(P)*vec3(1.33,2.25,4.08)*(id==7?.54:1.);
       sunlight+=vec3(.071,.128,.259)*(.18+min(sky,1.3));
-    }else if(P.x>19.21&&P.x<34.&&P.z>-14.95&&P.z<1.56){
-      sunlight=libraryLight(P)*vec3(.31,.529,1.062);
+    }else if(P.x>19.21&&P.x<34.&&P.z>-14.95&&P.z<3.){
+      L=normalize(vec3(-1.,.76,-.22));
+      sunlight=libraryLight(P)*vec3(.241,.424,.815);
     }else if(P.x<-11.&&P.x>-36.&&P.z>-17.&&P.z<19.){
       vec3 d=vec3(-1.,.687,-.63);
       L=normalize(d);
@@ -321,16 +322,16 @@ void main(){
     // A narrow pool of cool light behind the stone pier. Edge reflections
     // on the damp treads and jamb come from the same sloping iron grate.
     bool fork=P.z< -8.89&&P.x>12.77;
-    vec3 well=(fork?vec3(${crossing.x},-1.063,${crossing.z}):vec3(7.,-1.063,10.57))-P;
+    vec3 well=shaftCenter(fork)-P;
     float focus=exp(-dot(well.xz,well.xz)*.079);
-    vec3 rays=normalize(fork?vec3(-.658,1.,-.283):vec3(.247,1.,.453));
-    vec2 landed=well.y*rays.xz/rays.y-well.xz;
-    if(fork)landed=landed.yx;
+    vec3 rays=normalize(shaftRay(fork));
+    vec3 target=shaftImpact(fork,well);
+    vec2 landed=target.xy;
     float shape=windowShadow(landed.x,landed.y,2.1,1.44);
     vec2 bars=abs(fract(landed/vec2(.225,.215)+.5)-.5);
     float spread=.053+well.y*.021;
     float gap=smoothstep(.11-spread,.136+spread,min(bars.x,bars.y));
-    float ray=shape*gap*(P.y<-1.22?1.:0.);
+    float ray=shape*gap*(target.z>0.?1.:0.);
     vec3 lunar=vec3(.512,1.079,2.243)*moon;
     if(fork)lunar*=1.5;
     color+=shading(lambert,F,rough,normalize(well),V,n,length(well),.218)*lunar*focus*1.35;
@@ -339,7 +340,7 @@ void main(){
       // Reflect only directions which see the actual aperture. The slope
       // changes which iron ribs can be seen from a wet patch. A constant
       // blue term here would turn the whole puddle into a luminous disc.
-      vec2 slope=fork?vec2(-.31374,0.):vec2(0.,.31374);
+      vec2 slope=shaftSlope(fork);
       float rt=(well.y-dot(well.xz,slope))/max(.03,R.y-dot(R.xz,slope));
       vec2 image=R.xz*rt-well.xz;
       if(fork)image=image.yx;
@@ -472,7 +473,7 @@ void main(){
 export function materials(maps) {
   const obj={uLayer:maps.layers,uVolume:maps.bake,uGrid:maps.index,uLamps:maps.lights,
     uPools:maps.pools,uImpacts:Array.from({length:6},()=>new T.Vector4(0,0,0,100)),
-    uGlass:maps.glass,uLancet:maps.leadlight,uType:maps.type,uContact:maps.contact,uShadow:null,uMovingShadow:null,uSun:new T.Matrix4(),
+    apertures:maps.apertures,uGlass:maps.glass,uLancet:maps.leadlight,uType:maps.type,uContact:maps.contact,uShadow:null,uMovingShadow:null,uSun:new T.Matrix4(),
     uHalf:false,uTime:0,uThunder:0,uMoon:1,uSeal:0,uSwell:0,uShadowEnable:0,uShadowTexel:new T.Vector2(),
     uActors:[new T.Vector4(),new T.Vector4(),new T.Vector4()],uRelic:new T.Vector4()};
   const uniforms=Object.fromEntries(Object.entries(obj).map(([k,value])=>[k,{value}]));

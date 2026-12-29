@@ -61,8 +61,11 @@ async function prepare(canvas,map,options,pool){
     build(architecture(yard,map)),
   ]);
   check();
-  film.u.apertures.value=own(apertures(map,maps.leadlight));
+  maps.apertures=film.u.apertures.value=own(apertures(map,maps.leadlight));
   const {solid,glazing,uniforms:u}=materials(maps);
+  // Both shading and in-scattered light see the same cached shell and
+  // moving silhouettes, including on the first frame after restoration.
+  for(const k of ['uShadow','uMovingShadow','uSun','uShadowEnable'])film.u[k]=u[k];
   own(solid);own(glazing);
   yard.material=solid;yard.translucent=glazing;
   const {events,updateMachines,updateHunters,updateDoors,updateSites}=await build(assemble(yard,map,maps,u,secret));

@@ -7,3 +7,14 @@ export const beam={sill:7.35,span:4.15,height:7.65,rise:2.91,wall:-10.73,fall:1.
 // relative to the one over the burial walk. The last vent is in the wall.
 export const crossing={x:17.77,y:-.84,z:-12.41};
 export const vent={x:21,y:-2.118,z:-6.26,w:2.48,h:.983,rise:.55};
+
+// The left bank of the reading room faces a narrow open light well. The
+// short southern aperture is below the walk. The two northern lancets
+// rise behind it, so the balcony intercepts part of their light.
+export const reading={wall:19.25,sill:.84,fall:.76,drift:.22,run:13,
+  panes:[
+    {z:-2.91,w:3.85,h:2.93,rise:1.82},
+    {z:-7.44,w:3.65,h:7.75,rise:2.23},
+    {z:-12.14,w:3.65,h:7.75,rise:2.23},
+  ]};
+export const burial={x:7,y:-.84,z:10.57};

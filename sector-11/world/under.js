@@ -1,5 +1,5 @@
 import {cryptMemorials} from './memorial.js';
-import {crossing,vent} from './moon.js';
+import {crossing,vent,burial} from './moon.js';
 import {arch,door,grille,windowBay,E,W,S,N} from './plan.js';
 
 export function catacombs(b) {
@@ -135,13 +135,12 @@ export function catacombs(b) {
   prop('skull',.13,-2.954,4.617,N-.41,.936);
   // The grille is at the very top of an angled light shaft. It lights the
   // landing without cutting through the walkable floor above.
-  prop('well',7,-.84,10.57,N);
+  prop('well',burial.x,burial.y,burial.z,N);
   prop('lantern',4.802,-2.42,11.71,E,.91);
   prop('candles',3.594,-4,14.121,S,1.051);
   prop('candle',3.441,-3.28,13.888,S,.927);
   prop('candles',3.92,-4,12.18,S,.887);
   prop('candles',8.81,-4,12.09,S,1.03);
-  m.shafts.push({room:'ossuary',x:6.87,y:-.852,z:11.24,w:2.01,h:1.42,depth:6.31,fall:1.34,drift:.16,rot:E});
   for(const [x,z,rot] of [[-3.03,11.71,E],[-3.02,6.08,E],[-3.04,-.09,E],[3.14,-.09,W],[8.88,6.08,W],
     [10.69,12.54,W],[4.3,17.84,S],[4.31,22.39,N]]){
     prop('lantern',x,-2.35,z,rot);

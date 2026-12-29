@@ -1,4 +1,6 @@
-import {beam,crossing,vent} from '../world/moon.js';
+import {transmittance} from './transfer.js';
+import {beam,vent} from '../world/moon.js';
+import {REACH} from './volumes.js';
 // Integrate only the portion of each beam between the eye and the nearest
 // fragment. West windows share the projection used by the PBR material.
 // Every sample lives in the 3-D nave, never in a billboard or sky image.
@@ -7,7 +9,9 @@ uniform sampler2D shafts;
 uniform float clock,moon;
 uniform vec4 volumeA[9];
 uniform vec4 volumeB[9];
-uniform int location;
+uniform int areas;
+uniform vec4 boundsLo[5];
+uniform vec3 boundsHi[5];
 
 float slit(float d,float scale){
   float a=abs(fract(d/scale)-.5);
@@ -16,11 +20,16 @@ float slit(float d,float scale){
 float opening(vec2 q){
   return (1.-smoothstep(.361,.505,abs(q.x)))*(1.-smoothstep(.27,.517,abs(q.y)));
 }
-uniform highp sampler2DArray apertures;
-vec3 leaded(int i,vec2 uv,float dist){
-  if(max(abs(uv.x-.5),abs(uv.y-.5))>.5)return vec3(0.);
-  float defocus=clamp(.39+dist*.147,.29,2.85);
-  return textureLod(apertures,vec3(uv,float(i)),defocus).rgb*3.49;
+${transmittance}
+uniform sampler2D uShadow,uMovingShadow;
+uniform mat4 uSun;
+uniform float uShadowEnable;
+float visibility(vec3 p){
+  if(uShadowEnable<.5)return 1.;
+  vec3 q=(uSun*vec4(p,1.)).xyz*.5+.5;
+  if(max(abs(q.x-.5),abs(q.y-.5))>.498||q.z>1.||q.z<0.)return 1.;
+  float z=min(textureLod(uShadow,q.xy,0.).r,textureLod(uMovingShadow,q.xy,0.).r);
+  return .132+.868*smoothstep(q.z-.00199,q.z+.00042,z);
 }
 vec3 scatter(vec3 p,int site){
   float res=0.;
@@ -37,32 +46,18 @@ vec3 scatter(vec3 p,int site){
     }
     vec2 uv=vec2(.5+(z-a.z)/a.w,(p.y+dx*b.z-a.y+b.x*.5)/(b.x+${beam.rise}));
     float fade=(1.-smoothstep(4.98,13.74,dx))*(.234+.766*smoothstep(1.1,4.3,p.y));
-    return leaded(i,uv,dx)*fade;
+    if(max(abs(uv.x-.5),abs(uv.y-.5))>.5)return vec3(0.);
+    return leaded(i,uv,dx)*fade*visibility(p);
   }else if(site==2){
-    if(p.y<0.||p.z< -17.||p.z>8.)return vec3(0.);
-    for(int i=6;i<8;i++){
-      vec4 a=volumeA[i],b=volumeB[i];
-      float x=p.x-a.x;
-      if(x>0.&&x<b.y){
-        vec2 off=vec2(p.z-a.z-x*b.w,p.y-a.y+x*b.z);
-        if(abs(off.x)<.5*a.w)return leaded(i,off/vec2(a.w,b.x)+.5,x)*(1.-smoothstep(.19,1.,x/b.y));
-      }
-    }
-  }else if(site==3){
-    vec4 a=volumeA[8],b=volumeB[8];
-    float t=a.z-p.z;
-    if(t<0.||t>b.y||p.y>-.36)return vec3(0.);
-    vec2 off=vec2(p.x-a.x-t*b.w,p.y-a.y+t*b.z);
-    res=1.29*opening(off/vec2(a.w,b.x))*slit(off.x,.34)*slit(off.y,.48);
-  }else if(site==5){
-    if(p.y>-.7||p.y< -4.1||p.x<16.78||p.x>27.||p.z< -13.95||p.z> -2.14)return vec3(0.);
-    if(p.z< -9.18){
-      vec3 d=p-vec3(${crossing.x},-1.063,${crossing.z});
-      if(d.y>=0.)return vec3(0.);
-      vec2 q=d.zx+d.y*vec2(.283,.658);
-      float streak=slit(q.x-.112,.225)*slit(q.y-.107,.215);
-      float glow=opening(q/vec2(2.01,1.42));
-      res=glow*(.425+2.35*streak)*(.34+.66*smoothstep(-3.12,.0,d.y));
+    return libraryLight(p)*(.67+.189*smoothstep(.9,3.2,p.y));
+  }else if(site==3||site==5){
+    if(site==3||p.z< -9.18){
+      bool fork=site==5;
+      vec3 q=shaftImpact(fork,shaftCenter(fork)-p);
+      if(q.z<=0.)return vec3(0.);
+      float streak=slit(q.x-.1125,.225)*slit(q.y-.1075,.215);
+      float glow=opening(q.xy/vec2(2.01,1.42));
+      res=glow*(.425+2.35*streak)*(.34+.66*(1.-smoothstep(0.,fork?3.12:4.56,q.z)));
     }else if(p.x>21.){
       vec3 d=p-vec3(21.,-1.536,${vent.z});
       vec2 q=d.zy-d.x*vec2(.169,-.456);
@@ -71,8 +66,8 @@ vec3 scatter(vec3 p,int site){
   }else if(site==4){
     float t=p.x+16.87;
     if(t<0.||t>6.||p.z< -17.||p.z>19.||p.y<.08)return vec3(0.);
-    float v=p.y+.61*t;
-    float h=mod(p.z-.75*t+17.,4.)-2.;
+    float v=p.y+.687*t;
+    float h=mod(p.z-.63*t+17.,4.)-2.;
     res=.135*opening(vec2(h/3.51,(v-3.16)/4.53))*smoothstep(.12,1.5,v);
     res*=.63+.29*cos(v*3.+h*3.53)+.17*cos(h*12.56);
   }
@@ -80,22 +75,42 @@ vec3 scatter(vec3 p,int site){
 }
 void main(){
   vec3 d=attitude*positionAt(tc);
-  float farPlane=min(36.,length(d));
-  if(location==0||farPlane<.16){gl_FragColor=vec4(0.);return;}
+  float farPlane=min(${REACH}.,length(d));
+  if(areas==0||farPlane<.035){gl_FragColor=vec4(0.);return;}
   vec3 dir=normalize(d);
+  // The finite inverse also covers a ray parallel to a face. Intersect
+  // each shaft with both the frustum ray and the nearest opaque fragment.
+  vec3 inv=(step(vec3(0.),dir)*2.-1.)/max(abs(dir),vec3(.0000001));
   float jitter=random(gl_FragCoord.xy);
   vec3 fog=vec3(0.);
-  int count=quality==0?18:(quality==1?29:49);
-  float stride=farPlane/float(count);
-  vec3 delta=dir*stride;
-  vec3 p=eye+jitter*delta;
-  for(int k=0;k<49;k++){
-    if(k>=count)break;
-    fog+=scatter(p,location);
-    p+=delta;
+  float minStep=quality==0?.535:(quality==1?.337:.205);
+  float samples=quality==0?18.:(quality==1?29.:49.);
+  for(int i=0;i<5;i++){
+    if(i>=areas)break;
+    vec4 lower=boundsLo[i];
+    vec3 a=(lower.xyz-eye)*inv,b=(boundsHi[i]-eye)*inv;
+    vec3 nearHit=min(a,b),farHit=max(a,b);
+    float first=max(0.,max(max(nearHit.x,nearHit.y),nearHit.z));
+    float last=min(farPlane,min(min(farHit.x,farHit.y),farHit.z));
+    if(first>=last)continue;
+    int site=int(lower.w);
+    float ds=max(minStep,(last-first)/samples);
+    // Integrate the partial final cell at its actual length. Small changes
+    // in a doorway's apparent width do not re-distribute earlier samples.
+    float t=first;
+    vec3 integral=vec3(0.);
+    for(int k=0;k<49;k++){
+      float stride=min(ds,last-t);
+      if(stride<=.00001)break;
+      integral+=stride*scatter(eye+dir*(t+jitter*stride),site);
+      t+=ds;
+    }
+    vec3 toward=site==3?shaftRay(false):site==4?vec3(-1.,.687,-.63):
+      site==5?shaftRay(true):site==2?vec3(-1.,.76,-.22):vec3(-1.,${beam.fall},-${beam.drift});
+    float phase=1.+.63*pow5(max(0.,dot(dir,normalize(toward))));
+    fog+=integral*phase;
   }
-  float phase=1.+.63*pow5(max(0.,dot(dir,normalize(vec3(-1.,${beam.fall},-${beam.drift})))));
-  vec3 c=fog*stride*vec3(.0173,.035,.075)*moon*phase;
+  vec3 c=fog*vec3(.0173,.035,.075)*moon;
   gl_FragColor=vec4(c,1.);
 }
 `;

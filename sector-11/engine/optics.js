@@ -1,6 +1,7 @@
 // Direct lighting parts of the surface shader. Linear radiance throughout.
 // Measured distances in metres and a normalized Trowbridge-Reitz lobe.
 import {leaks,impact} from './drips.js';
+import {transmittance} from './transfer.js';
 import {beam} from '../world/moon.js';
 export const optics = `
 uniform highp sampler2DArray uLayer;
@@ -123,7 +124,8 @@ vec3 lancet(vec3 P){
   float v=P.y+t*${beam.fall}-sill;
   float z=P.z-t*${beam.drift};
   float a=mod(z,6.)-3.;
-  float arch=sqrt(max(.0,1.-pow(abs(a)*2./span,1.47)));
+  float kArch=cos(1.203)+abs(a)*2./span*(1.-cos(1.203));
+  float arch=sqrt(max(.0,1.-kArch*kArch))/sin(1.203);
   float edge=(1.-smoothstep(span*.45,span*.506,abs(a)))*smoothstep(-.05,.214,v)
            *(1.-smoothstep(height-.29,height+.07,v-arch*${beam.rise}));
   float mask=smoothstep(0.,.53,t)*smoothstep(-.19,-.015,P.y);
@@ -133,7 +135,7 @@ vec3 lancet(vec3 P){
   float intercept=P.x-(P.y-6.)/-${beam.fall};
   float across=P.z-(6.-P.y)*(${beam.drift}/${beam.fall});
   if(P.y<6.)mask*=1.-windowShadow(intercept+6.055,across-9.,1.69,4.96);
-  vec2 q=vec2(2.-a*(4./span),v/1.28*(4./span));
+  vec2 q=vec2(2.+a*(4./span),v/1.28*(4./span));
   float l=windowLOD(q);
   if(edge*mask<.001)return vec3(0.);
   // Defocus with distance from the pane. The projected roundels, tracery
@@ -149,15 +151,7 @@ vec3 lancet(vec3 P){
   vec3 k=textureLod(uLancet,clerestory(q),max(clamp(l,0.,5.1),spread)).rgb;
   return edge*mask*(.021+lead*spoke*mix(.289,1.,center)*1.87)*transmit(k);
 }
-vec3 libraryLight(vec3 P){
-  float t=P.x-19.25;
-  float z=P.z-t*.22;
-  float h=P.y+.76*t;
-  float m=windowShadow(z+2.91,h-2.61,3.85,3.43)+windowShadow(z+7.44,h-5.21,3.65,8.74)
-    +windowShadow(z+12.14,h-5.21,3.65,8.74);
-  float lead=smoothstep(.02,.09,abs(fract(z*.83)-.5));
-  return m*(.26+.89*lead)*vec3(.46,.63,1.);
-}
+${transmittance}
 float footprint(vec3 p,vec3 n){
   vec3 masks=texture(uContact,p.xz/80.+.5).rgb;
   vec3 inPlane=1.-smoothstep(vec3(.012),vec3(.49),abs(p.y-vec3(-4.,0.,6.)));

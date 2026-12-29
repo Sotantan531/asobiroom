@@ -1,3 +1,4 @@
+import {reading} from './moon.js';
 import {arch,door,windowBay,E,W,S,N,PI} from './plan.js';
 
 // Rigid ladder with rolling feet. Keep the movement volume separate from
@@ -76,8 +77,9 @@ export function abbey(b) {
   floor(16,-19,19,-14.95);
   floor(16,1.5,19,7);
   // A narrow, open light well separates the library glazing and the east walk.
-  across(19,-14.95,-5.1,0,13.38,[windowBay(-12.14,3.65,.84,7.75,2.23),windowBay(-7.44,3.65,.84,7.75,2.23)]);
-  across(19,-5.1,1.5,0,5.75,[windowBay(-2.91,3.85,.84,2.93,1.82)]);
+  const [lower,tall,north]=reading.panes.map(p=>windowBay(p.z,p.w,reading.sill,p.h,p.rise));
+  across(19,-14.95,-5.1,0,13.38,[north,tall]);
+  across(19,-5.1,1.5,0,5.75,[lower]);
   across(19,-5.1,1.5,5.75,13.38,[{...arch(-3,3.49,null,2.98),y:6}]);
   along(-14.95,16,19,0,12.43);
   along(1.5,16,19,0,12.43);
@@ -149,8 +151,8 @@ export function abbey(b) {
   prop('candlestand',28.42,0,-12.75);
   prop('hanging',17.48,3.25,4.2,0,.89,{chain:2.42});
   prop('hanging',17.48,3.25,-16.66,0,.89,{chain:2.42});
-  m.shafts.push({room:'library',x:19.25,y:5.55,z:-1.58,w:3.44,h:6.7,depth:13,fall:.72,drift:.26},
-    {room:'library',x:19.25,y:7.12,z:-6.57,w:3.44,h:5.32,depth:13,fall:.8,drift:.17});
+  for(const p of reading.panes)m.shafts.push({...p,room:'library',x:reading.wall,
+    y:reading.sill+p.h*.5,depth:reading.run,fall:reading.fall,drift:reading.drift});
   event('book',28.51,2.23,-4.875);
   event('book',21.6,3.56,-7.418);
   event('rain',19.29,4.96,-1.54);

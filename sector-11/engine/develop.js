@@ -1,4 +1,5 @@
 import {scattering,shaftsSample} from './scattering.js';
+import {Volumes} from './volumes.js';
 import * as T from './three.js';
 import {decode} from './reflect.js';
 
@@ -165,7 +166,9 @@ export class Film{
     this.shafts=buffer();this.bloom=buffer();this.spread=buffer();this.reflection=buffer();
     this.pass=new T.Scene();
     this.camera=new T.OrthographicCamera(-1,1,1,-1,0,2);
-    const parameters={uHalf:hdr,location:0,apertures:null,clock:0,moon:1,shafts:this.shafts.texture,
+    const volumes=this.volumes=new Volumes(map);
+    const parameters={uHalf:hdr,areas:0,boundsLo:volumes.low,boundsHi:volumes.high,
+      apertures:null,clock:0,moon:1,shafts:this.shafts.texture,
       volumeA:map.shafts.map(v=>new T.Vector4(v.x,v.y,v.z,v.w)),
       volumeB:map.shafts.map(v=>new T.Vector4(v.h,v.depth,v.fall,v.drift)),field:null,glow:this.bloom.texture,reflected:this.reflection.texture,px:new T.Vector2(),
       exposure:1,zBuffer:this.sceneTarget.depthTexture,quality:2,clip:new T.Matrix4(),
@@ -200,9 +203,7 @@ export class Film{
     const {sceneTarget:target,u}=this;
     u.exposure.value=exposure;
     u.moon.value=moon;u.clock.value=time;
-    const {x,y,z}=camera.position;
-    u.location.value=y<-.29? (x> -7&&z< -7.92||x>17.4&&z<6?5:x>-7&&x<17&&z>-7&&z<24?3:0):
-      x< -11.14?4:x>17.6?2:1;
+    u.areas.value=this.volumes.select(camera);
     u.clip.value.copy(camera.projectionMatrix);
     u.invClip.value.copy(camera.projectionMatrixInverse);
     u.attitude.value.setFromMatrix4(camera.matrixWorld);
