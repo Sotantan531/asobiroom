@@ -13,7 +13,8 @@ export function envelopes(map){
     library.union(limits(x,0,z-w*.5,x+depth,y+h*.5+rise,z+w*.5+depth*drift));
   }
   return [
-    limits(beam.wall,.032,-18,beam.wall+14,beam.sill+beam.height+beam.rise,19.7),
+    limits(beam.wall,.032,-18+Math.min(0,14*beam.drift),
+      beam.wall+14,beam.sill+beam.height+beam.rise,18+Math.max(0,14*beam.drift)),
     library,
     limits(burial.x-2.58,-6.3,burial.z-3.51,burial.x+1.24,-.69,burial.z+.94),
     limits(-16.87,.08,-17,-10.87,5.51,19),

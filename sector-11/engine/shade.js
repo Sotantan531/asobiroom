@@ -1,6 +1,7 @@
 import {beam,crossing,vent,reading,cloisterMoon} from '../world/moon.js';
 import * as T from './three.js';
 import {optics} from './optics.js';
+import {skyLight} from './skyLight.js';
 import {encode} from './reflect.js';
 import {raster} from './raster.js';
 
@@ -47,7 +48,7 @@ varying vec3 vNormal;
 varying vec2 vUV;
 varying vec3 vPigment;
 flat varying int vLayer;
-`+optics+encode+`
+`+optics+skyLight+encode+`
 int textureIndex(int i){
   if(i<8)return i;
   if(i==13||i==19)return 0;
@@ -305,15 +306,22 @@ void main(){
   float tilt=pow5(.5+.5*R.y);
   vec3 environment=(ambient+2.18*bounce)*(.33+1.21*tilt);
   color+=environment*fSchlick(F,sat(dot(n,V)))*(1.-rough*.82)*ao;
+  if(abs(P.x)<10.74&&P.z> -21.3&&P.z<21.4&&P.y>-.13&&P.y<8.51&&
+    (coping||id==0||id==4||id==5)&&rough<.693){
+    float clear=1.-smoothstep(.21,.693,rough);
+    vec3 tint=glassReturn(P,R,rough);
+    vec3 sheen=fSchlick(F,sat(dot(n,V)));
+    color+=tint*moon*mix(.45,1.,ao)*sheen*clear*(coping?1.35:id==0?.426:.623);
+  }
   if(floorStone)color+=puddle*(ambient*.31+bounce*.38)*(.24+film*film);
   if(P.y>-.12){
-    vec3 L=normalize(vec3(-1.,${beam.fall},-${beam.drift}));
+    vec3 L=normalize(vec3(-1.,${beam.fall},${-beam.drift}));
     vec3 sunlight=vec3(0.);
     vec3 lifted=P+n0*.024;
     float shadow=1.;
-    if(P.x>-10.66&&P.x<10.9&&P.z>-21.&&P.z<19.){
+    if(P.x>-10.66&&P.x<10.9&&P.z>-23.74&&P.z<19.){
       shadow=occlusion(lifted);
-      sunlight=lancet(P)*vec3(1.33,2.25,4.08)*(id==7?.54:1.);
+      sunlight=lancet(P)*vec3(1.52,2.43,4.398)*(id==7?.521:1.);
       sunlight+=vec3(.071,.128,.259)*(.18+min(sky,1.3));
     }else if(P.x>19.21&&P.x<34.&&P.z>-14.95&&P.z<3.){
       L=normalize(vec3(-1.,${reading.fall},-${reading.drift}));

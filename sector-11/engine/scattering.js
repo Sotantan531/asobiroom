@@ -37,7 +37,7 @@ vec3 scatter(vec3 p,int site){
   float res=0.;
   if(site==1){
     float dx=p.x-(${beam.wall});
-    if(dx<0.||dx>14.||abs(p.z)>19.7||p.y<.032)return vec3(0.);
+    if(dx<0.||dx>14.||abs(p.z)>23.74||p.y<.032)return vec3(0.);
     float z=p.z-dx*${beam.drift};
     int i=int(clamp(floor((z+18.)/6.),0.,5.));
     vec4 a=volumeA[i],b=volumeB[i];
@@ -109,7 +109,7 @@ void main(){
       t+=ds;
     }
     vec3 toward=site==3?shaftRay(false):site==4?vec3(-1.,${cloisterMoon.fall},-${cloisterMoon.drift}):
-      site==5?shaftRay(true):site==2?vec3(-1.,${reading.fall},-${reading.drift}):vec3(-1.,${beam.fall},-${beam.drift});
+      site==5?shaftRay(true):site==2?vec3(-1.,${reading.fall},-${reading.drift}):vec3(-1.,${beam.fall},${-beam.drift});
     float phase=1.+.63*pow5(max(0.,dot(dir,normalize(toward))));
     fog+=integral*phase;
   }

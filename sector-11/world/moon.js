@@ -1,6 +1,6 @@
 // Directional transmittance of the west clerestory, in metres per metre.
 // Shared by the stone, shadow camera, air, suspended dust and floor glass.
-export const beam={sill:7.35,span:4.15,height:7.65,rise:2.91,wall:-10.73,fall:1.242,drift:.188};
+export const beam={sill:7.35,span:4.15,height:7.65,rise:2.91,wall:-10.73,fall:1.226,drift:-.398};
 
 // The vaulted cross-passage runs exactly under the open air gap between
 // the west library glazing and the east aisle. Its grate is turned 90°

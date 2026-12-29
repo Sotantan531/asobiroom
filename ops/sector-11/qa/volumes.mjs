@@ -17,6 +17,14 @@ for(const p of map.shafts){
   close(p.h,glass.h);
   close(p.rise??beam.rise,glass.rise);
   close(Math.sin(glass.rot),-1);
+  // A beam tilted toward the sanctuary crosses the north end of its
+  // source bay before hitting stone. Both outer corners must stay in it.
+  if(p.room==='nave'){
+    for(const dz of [-p.w/2,p.w/2])for(const dx of [0,4,8,12,13.64]){
+      const end=new T.Vector3(p.x+dx,p.y+p.h/2+beam.rise-dx*p.fall,p.z+dz+dx*p.drift);
+      if(end.y>.032)assert(v.extents[0].containsPoint(end),end.toArray().join(','));
+    }
+  }
 }
 const c=new T.PerspectiveCamera(68,1.778,.035,120),ray=new T.Ray();
 const t=new T.Vector3(),p=new T.Vector3();

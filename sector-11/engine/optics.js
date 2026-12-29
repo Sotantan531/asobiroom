@@ -149,9 +149,9 @@ vec3 lancet(vec3 P){
   float spoke=smoothstep(.008,.049+blur,abs(length(vec2(a,v-height-1.415))-.649));
   // The apparent width of the moon spreads each lead edge over the
   // receiving surface. The glazing itself keeps its full-resolution detail.
-  float spread=clamp(log2(max(1.,t*1.67)),.52,4.98);
+  float spread=clamp(log2(max(1.,t*1.021)),.52,4.42);
   vec3 k=textureLod(uLancet,clerestory(q),max(clamp(l,0.,5.1),spread)).rgb;
-  return edge*mask*(.021+lead*spoke*mix(.289,1.,center)*1.87)*transmit(k);
+  return edge*mask*(.021+lead*spoke*mix(.24,1.,center)*2.70)*transmit(k);
 }
 ${transmittance}
 float footprint(vec3 p,vec3 n){
