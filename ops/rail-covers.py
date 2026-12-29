@@ -12,9 +12,14 @@ with sync_playwright() as p:
         pg=b.new_page(viewport=dict(width=w,height=h),device_scale_factor=1)
         pg.goto(url)
         pg.wait_for_function('!!window.rail')
-        pg.add_style_tag(content="""header,#menu{display:none!important}#home{top:0;bottom:0;justify-content:center;width:49%;left:0}h1{animation:none;width:98%}#vignette{background:radial-gradient(ellipse at center,transparent 55%,#0c102558)!important}
-            @media(orientation:portrait){#home{width:100%;justify-content:start;top:1.5%} #world{height:125%;top:0} h1{width:94%}}""")
-        pg.wait_for_timeout(520)
+        pg.add_style_tag(content="""
+            header,#menu{display:none!important}
+            #home{padding:3vh 0 0;justify-content:flex-start}
+            h1{width:83%;flex:0 0 auto;max-height:unset}
+            h1 img{display:block;height:auto}
+            @media(orientation:portrait){h1{width:100%}}
+        """)
+        pg.evaluate("document.querySelector('h1 img').decode()")
         pg.evaluate("rail.step(660)")
         im=Image.open(BytesIO(pg.screenshot())).convert('RGB')
         pg.close()

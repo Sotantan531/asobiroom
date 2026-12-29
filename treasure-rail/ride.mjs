@@ -1,43 +1,40 @@
-export const zones = ['翡翠の峡谷', '夕映えの神殿', '群青の晶洞', '紅蓮の火口', '天空の聖域']
-export const gems = ['#41fbac', '#ffb83d', '#74dcff', '#ff6458', '#dc92ff']
-export const fork = 54
+export { choose } from './quiz.mjs'
+export const zones = ['灼熱の溶岩洞窟', '崩れゆく鉱山', '大瀑布の密林', '天空の遺跡', '太陽の黄金神殿']
+export const tuning = {
+  intro: 1.6,
+  run: 0.8,
+  board: 0.95,
+  answer: 8,
+  practice: 15,
+  lock: 1.05,
+  suspense: 1.3,
+  finalSuspense: 2.4,
+  fake: 2,
+  correct: 1.4,
+  transition: 3.8,
+  wrong: 2.65,
+  finish: 2.5,
+  eye: 1.43,
+  fov: 57,
+  cruise: 62,
+  rush: 74,
+  dive: 82,
+  bounce: 0.013,
+  gauge: 1.5,
+  tie: 0.745,
+}
 export const clamp = (n, k = 1) => Math.min(k, Math.max(0, n))
 export function smooth(x) {
   const u = clamp(x)
   return u * u * (3 - 2 * u)
 }
-// Same centre line and tangent are used by the swept rails, axles and chase camera.
-export function line(d, side, zone) {
-  const p = clamp((d - fork) / 23)
-  const wave = clamp((fork - d) / 16)
-  const bend = Math.sin(d * 0.115) * Math.sin(d * 0.051) * wave ** 2
-  const rise = Math.sin(d * 0.149) * Math.sin(d * 0.058) * wave ** 2
-  return {
-    x: side * 7 * smooth(p) + bend * (zone % 2 ? -1.04 : 1.04),
-    y: rise * 0.48 + 0.52 * Math.sin(Math.PI * p) ** 2,
-  }
-}
-export function sample(d, side, z) {
-  const p = line(d, side, z),
-    before = line(d - 0.16, side, z),
-    after = line(d + 0.16, side, z)
-  const dx = (after.x - before.x) / 0.32,
-    dy = (after.y - before.y) / 0.32
-  return { ...p, d, yaw: -Math.atan(dx), pitch: Math.atan(dy / Math.hypot(1, dx)) }
-}
-export function choose(pool, recent, random = Math.random) {
-  let pick = pool.filter((q) => !recent.includes(q.id))
-  if (!pick.length) pick = pool
-  const q = pick[Math.floor(random() * pick.length)]
-  const right = random() < 0.5 ? -1 : 1
-  return { ...q, right, options: right === 1 ? [q.wrong, q.correct] : [q.correct, q.wrong] }
-}
+export const mix = (a, b, k) => a + (b - a) * k
 export class Round {
   constructor(question, zone, start, practice = false) {
     this.question = question
     this.zone = zone
     this.start = start
-    this.duration = practice ? 15000 : 10000
+    this.duration = 1000 * (practice ? tuning.practice : question.seconds || tuning.answer)
     this.end = start + this.duration
     this.side = 0
     this.locked = false
@@ -48,23 +45,250 @@ export class Round {
       this.locked ||
       time < this.start ||
       time >= this.end ||
-      ![-1, 1].includes(side)
+      (side !== -1 && side !== 1) ||
+      time < this.selected ||
+      this.side === side
     )
       return false
     this.side = side
+    this.selected = time
     return true
   }
   lock(time) {
-    if (!Number.isFinite(time) || this.locked || time < this.start || (!this.side && time < this.end))
-      return false
-    this.at = Math.min(time, this.end)
+    if (this.locked || !Number.isFinite(time) || time < this.end) return false
     this.locked = true
+    this.at = this.end
     this.ok = this.side === this.question.right
-    this.points = this.ok ? 1000 + Math.floor((this.end - this.at) / 10) : 0
+    // Same 1000 + up to 1000 scale, using the last change before the deadline.
+    this.points = this.ok ? 1000 + Math.floor((1000 * (this.end - this.selected)) / this.duration) : 0
     return true
   }
-  distance(time) {
-    const p = clamp((time - this.start) / this.duration)
-    return 6 + (fork - 6) * (0.78 * p + 0.22 * p * p)
+}
+// Continuous integral of a cubic speed ramp. Distances in metres and time in seconds.
+function travel(keys, time) {
+  let distance = 0,
+    speed = keys[0][1]
+  for (let i = 1; i < keys.length; i++) {
+    const [at, v] = keys[i - 1],
+      [until, w] = keys[i],
+      dt = until - at,
+      k = clamp((time - at) / dt)
+    distance += dt * (v * k + (w - v) * k ** 3 * (1 - 0.5 * k))
+    speed = mix(v, w, smooth(k))
+    if (time <= until) break
+  }
+  return { distance, speed }
+}
+const t = tuning,
+  approach = t.run + t.board,
+  exit = t.correct + t.transition
+export const legs = []
+for (let i = 0; i < 5; i++) {
+  const prev = legs[i - 1],
+    final = i === 4,
+    pace = final ? 6.8 : 10
+  const entry = [
+    [0, i ? 16 : 14],
+    [t.run, 14],
+    [approach, pace],
+  ]
+  const opening = prev ? prev.end : 11.2,
+    ask = opening + travel(entry, approach).distance
+  const hold = final ? t.finalSuspense : t.suspense
+  const windup = [
+    [0, pace],
+    [t.lock, final ? 11 : 17],
+    [t.lock + hold, final ? 8 : 12],
+  ]
+  const lock = ask + t.answer * pace,
+    verdict = lock + travel(windup, t.lock + hold).distance
+  const takeoff = verdict + (i === 3 ? 20 : 0)
+  const sprint = final
+    ? [
+        [0, 8],
+        [0.4, 16],
+        [1, 41],
+        [2.5, 39],
+        [3.5, 9],
+        [4.25, 0],
+      ]
+    : [
+        [0, 12],
+        [0.48, 30],
+        [1.6, i === 1 ? 38 : 32],
+        [3.65, i === 2 ? 33 : 29],
+        [exit, 16],
+      ]
+  legs.push({
+    opening,
+    entry,
+    ask,
+    pace,
+    hold,
+    lock,
+    windup,
+    verdict,
+    takeoff,
+    sprint,
+    end: takeoff + travel(sprint, exit).distance,
+  })
+}
+export const gate = legs[4].verdict + 12
+export function pose(stage, phase, age, duration = t.answer) {
+  const l = legs[stage],
+    m = (from, keys, dt) => {
+      const v = travel(keys, dt)
+      return { d: from + v.distance, speed: v.speed }
+    }
+  switch (phase) {
+    case 'HOME':
+      return { d: 0, speed: 0 }
+    case 'INTRO':
+      return m(
+        0,
+        [
+          [0, 0],
+          [t.intro, 14],
+        ],
+        age,
+      )
+    case 'RUNNING':
+    case 'QUESTION_INTRO':
+      return m(l.opening, l.entry, age + (phase === 'RUNNING' ? 0 : t.run))
+    case 'ANSWERING':
+      return { d: mix(l.ask, l.lock, clamp(age / duration)), speed: (l.lock - l.ask) / duration }
+    case 'ANSWER_LOCKED':
+    case 'SUSPENSE':
+      return m(l.lock, l.windup, age + (phase === 'SUSPENSE' ? t.lock : 0))
+    case 'FAKE_OUT':
+      return { d: l.verdict + age * 10, speed: 10 }
+    case 'WRONG':
+      return {
+        d: l.takeoff + Math.min(1.55, age) * (stage === 4 ? 5 : 9),
+        speed: 12 * (1 - smooth(age / 1.6)),
+      }
+    case 'CORRECT':
+    case 'TRANSITION':
+      return m(l.takeoff, l.sprint, age + (phase === 'CORRECT' ? 0 : t.correct))
+    default:
+      return { d: l.end, speed: 0 }
+  }
+}
+export class Journey {
+  constructor(onChange = () => {}, chooseQuestion = () => {}) {
+    this.onChange = onChange
+    this.chooseQuestion = chooseQuestion
+    this.phase = 'HOME'
+    this.stage = 0
+    this.since = 0
+    this.score = 0
+  }
+  enter(phase, time) {
+    this.since = time
+    this.phase = phase
+    this.onChange(phase)
+  }
+  start(time, i = 0, practice = false, pattern = Math.floor(Math.random() * 3)) {
+    this.practice = practice
+    this.pattern = pattern
+    this.stage = i
+    this.history = []
+    this.score = 0
+    this.round = null
+    this.q = null
+    this.enter(i ? 'RUNNING' : 'INTRO', time)
+  }
+  next(time) {
+    const p = this.phase,
+      r = this.round
+    if (p === 'INTRO' || (p === 'TRANSITION' && this.stage < 4)) {
+      if (p === 'TRANSITION') {
+        if (this.practice) return this.enter('RESULT', time)
+        this.stage++
+        this.round = this.q = null
+      }
+      return this.enter('RUNNING', time)
+    }
+    if (p === 'RUNNING') {
+      this.q = this.chooseQuestion(this.stage)
+      return this.enter('QUESTION_INTRO', time)
+    }
+    if (p === 'QUESTION_INTRO') {
+      this.round = new Round(this.q, this.stage, time, this.practice)
+      return this.enter('ANSWERING', time)
+    }
+    if (p === 'ANSWERING') {
+      r.lock(time)
+      return this.enter('ANSWER_LOCKED', time)
+    }
+    if (p === 'ANSWER_LOCKED') return this.enter('SUSPENSE', time)
+    if (p === 'SUSPENSE' && this.stage === 3) return this.enter('FAKE_OUT', time)
+    if (p === 'SUSPENSE' || p === 'FAKE_OUT') {
+      this.history.push({ ...r.question, side: r.side, ok: r.ok })
+      this.score += r.points
+      return this.enter(r.ok ? 'CORRECT' : 'WRONG', time)
+    }
+    if (p === 'CORRECT') return this.enter('TRANSITION', time)
+    if (p === 'TRANSITION' && !this.practice) return this.enter('FINISH', time)
+    this.enter('RESULT', time)
+  }
+  limit() {
+    switch (this.phase) {
+      case 'INTRO':
+        return t.intro
+      case 'RUNNING':
+        return t.run
+      case 'QUESTION_INTRO':
+        return t.board
+      case 'ANSWERING':
+        return this.round.duration / 1000
+      case 'ANSWER_LOCKED':
+        return t.lock
+      case 'SUSPENSE':
+        return legs[this.stage].hold
+      case 'FAKE_OUT':
+        return t.fake
+      case 'CORRECT':
+        return t.correct
+      case 'TRANSITION':
+        return this.stage === 4 ? 2.85 : t.transition
+      case 'WRONG':
+        return t.wrong
+      case 'FINISH':
+        return t.finish
+      default:
+        return Infinity
+    }
+  }
+  tick(time, realtime = false) {
+    for (let i = 0; i < 80; i++) {
+      const next = this.since + this.limit() * 1000
+      if (time < next) break
+      // Paint the board and give the full answering interval even after a slow frame.
+      const protect = realtime && ['RUNNING', 'QUESTION_INTRO', 'ANSWERING'].includes(this.phase)
+      this.next(protect ? time : next)
+    }
+  }
+  frame(time) {
+    const { phase, stage, round, pattern } = this,
+      age = Math.max(0, time - this.since) * 0.001
+    const duration = round?.duration / 1000 || t.answer
+    const remaining = phase === 'ANSWERING' ? Math.max(0, (round.end - time) * 0.001) : 0
+    return {
+      rescue: phase === 'FAKE_OUT' && round?.ok,
+      phase,
+      stage,
+      age,
+      pattern,
+      time: time * 0.001,
+      remaining,
+      remain: remaining,
+      side: round?.side || 0,
+      practice: this.practice,
+      score: this.score,
+      q: this.q,
+      win: !!this.history?.[stage - (this.practice ? stage : 0)]?.ok,
+      ...pose(stage, phase, age, duration),
+    }
   }
 }

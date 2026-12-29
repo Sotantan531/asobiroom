@@ -1,0 +1,7 @@
+#wind {
+ background:repeating-conic-gradient(from 2deg,transparent 0deg 3deg,#fff8de66 3.05deg,transparent 3.42deg 7deg,#fdebca4d 7.08deg,transparent 7.15deg 11.4deg);
+ mask-image:radial-gradient(ellipse closest-side,transparent 46%,#000 130%);
+}
+#vignette {
+ background:radial-gradient(ellipse at 50% 51%,transparent 51%,#17060020 76%,#06010780 113%);
+}

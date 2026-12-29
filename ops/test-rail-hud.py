@@ -1,0 +1,98 @@
+"""Chromium DOM checks for the HUD, with WebGL and gameplay intentionally isolated.
+Serve the checkout at 127.0.0.1:3022. Use test-treasure-rail.py to test the full game.
+"""
+from playwright.sync_api import sync_playwright
+
+URL = 'http://127.0.0.1:3022/treasure-rail/'
+SIZES = [(1920,1080), (1366,768), (844,390), (390,844), (667,375), (375,667),
+         (768,1024), (1024,768), (320,568)]
+
+# The real DOM, stylesheet, HUD, bank and image paths. Avoid GPU load
+# so that every possible prompt can be checked in every viewport.
+HARNESS = """
+import {createHud} from './hud.js'
+import {bank,choose} from './quiz.mjs'
+import {zones} from './ride.mjs'
+window.hud = createHud(zones)
+window.all = bank.flat().map(q => choose([q]))
+window.s = {phase:'HOME', best:8531, q:all[0], stage:0, age:3.6, remain:4.4, side:0}
+window.display = input => { Object.assign(s,input); hud.draw(s) }
+display({})
+"""
+
+CHECK = """
+async () => {
+  const bad = []
+  function check(test, tag) {
+    if (!test) bad.push(tag)
+  }
+  function bounds(selector) {
+    const node = document.querySelector(selector)
+    const r = node.getBoundingClientRect()
+    check(r.width > 0 && r.left >= -1 && r.top >= -1 &&
+          r.bottom <= innerHeight+1 && r.right <= innerWidth+1, selector)
+    return r
+  }
+  display({phase:'HOME'})
+  for(const el of document.querySelectorAll('header > *, #menu button, #menu p, h1')) {
+    const r = el.getBoundingClientRect()
+    check(r.width > 0 && r.left >= -1 && r.top >= -1 &&
+          r.bottom <= innerHeight+1 && r.right <= innerWidth+1, el.id || el.tagName)
+  }
+  display({phase:'ANSWERING', side:0})
+  const items = ['#prompt','#left','#right','#timer','#pause','#progress']
+  const boxes = items.map(bounds)
+  boxes.forEach((a,i)=>boxes.forEach((b,j)=>{
+    if(i < j) check(a.right <= b.left || b.right <= a.left || a.bottom <= b.top ||
+                    b.bottom <= a.top, [items[i],items[j]])
+  }))
+  const imgs = [...document.querySelectorAll('.face img')]
+  const elements = [...document.querySelectorAll('#question,.face,.face b')]
+  for (const q of all) {
+    display({q})
+    if (q.images) await Promise.all(imgs.map(img => img.decode()))
+    for (const el of elements) {
+      check(el.scrollWidth <= el.clientWidth+1 && el.scrollHeight <= el.clientHeight+1, [q.id,el.className])
+    }
+    check(imgs.every(img=>img.hidden===!q.images), q.id + ' images')
+  }
+  for(const side of [-1,1]) {
+    display({phase:'ANSWERING', side})
+    display({phase:'ANSWER_LOCKED', age:.52})
+    const selected = bounds(side===1?'#right':'#left')
+    check(Math.abs(selected.x+selected.width/2-innerWidth/2) < 1, 'selected centre')
+    check(getComputedStyle(document.querySelector(side===1?'#left':'#right')).opacity==='0','other')
+    display({phase:'SUSPENSE'})
+    check(document.querySelector('#controls').hidden, 'controls remain')
+    display({phase:'FAKE_OUT'})
+    check(document.querySelector('#reveal').hidden,'early reveal')
+  }
+  for (const kind of ['settings','break','training','guide','ranks','result']) {
+    if (kind==='result') hud.result({name:'探検家',practice:false,stage:4,score:8544,best:8544,
+      clears:1,history:all.slice(0,5).map(x=>({...x,ok:true,side:1}))})
+    else hud.open(kind)
+    bounds('#overlay')
+    const dialog = document.querySelector('#overlay')
+    check(dialog.scrollWidth <= dialog.clientWidth+1, kind + ' too wide')
+    hud.close()
+  }
+  check(document.documentElement.scrollHeight===innerHeight, 'vertical scroll')
+  return {questions: all.length, bad}
+}
+"""
+
+with sync_playwright() as playwright:
+    browser = playwright.chromium.launch(executable_path='/usr/bin/chromium')
+    page = browser.new_page(has_touch=True)
+    errors = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.on('response', lambda r: errors.append(r.url) if r.status >= 400 else None)
+    page.route(URL+'game.js', lambda r: r.fulfill(content_type='text/javascript', body=HARNESS))
+    page.goto(URL)
+    for w,h in SIZES:
+        page.set_viewport_size({'width': w,'height': h})
+        result = page.evaluate(CHECK)
+        assert not result['bad'], (w,h,result['bad'])
+        print(f"{w}x{h} {result['questions']} questions OK",flush=True)
+    assert not errors, errors
+    browser.close()

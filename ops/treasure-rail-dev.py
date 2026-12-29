@@ -1,15 +1,17 @@
 """Pack a single isolated module for the authenticated DEV portal. Writes to stdout."""
 from pathlib import Path
 from base64 import b64encode
-import gzip,json,sys
+import gzip,json,sys,re
 from mimetypes import guess_type
 root=Path(__file__).resolve().parents[1]
 base=root/'treasure-rail'
+if not re.fullmatch('[0-9a-f]{40}',sys.argv[1]):raise ValueError('expected 40-character build id')
 assets={}
 def add(name,p):
     data=p.read_bytes()
     if p.suffix=='.html':
         data=data.replace(b'../asobi-runtime.js',b'./asobi-runtime.js')
+        data=data.replace(b'</head>',b'<script data-game="treasure-rail" src="/dev/refresh/next/core/start.js"></script></head>')
     if p.suffix=='.js':
         data=data.replace(b'../billiards/vendor/',b'./vendor/')
     if p.suffix in ('.js','.mjs','.css','.html','.json','.txt','.glb','.svg'):
@@ -31,7 +33,7 @@ print("""
 export default {
   async fetch(req) {
     const url=new URL(req.url);
-    const item=files[url.pathname==='/'?'/index.html':url.pathname];
+    const item=files[url.pathname.endsWith('/')?url.pathname+'index.html':url.pathname];
     if(url.hostname!=='rail-assets.invalid'||!item||!['HEAD','GET'].includes(req.method))
       return new Response(null,{status:404});
     const [mime,zipped,data]=item;

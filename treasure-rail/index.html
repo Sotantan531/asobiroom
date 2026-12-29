@@ -6,14 +6,21 @@
     <meta name="robots" content="noindex,nofollow" />
     <meta
       name="description"
-      content="左右どちらの線路が正解？ レッサーパンダの探検家と５つの分かれ道を駆け抜け、天空の秘宝を手に入れよう。"
+      content="溶岩洞窟から黄金神殿へ、トロッコで駆け抜ける二択クイズ。５問連続正解で宝物庫の扉を開こう。"
     />
-    <title>トロッコラッシュ！ | asobiroom DEV</title>
+    <title>トロッコアドベンチャー | asobiroom DEV</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="./style.css" />
+    <link rel="stylesheet" href="./effects.css" />
+    <link rel="preload" as="image" href="./ui/logo.webp" />
+    <link rel="preload" as="image" href="./ui/question.webp" />
+    <link rel="preload" as="image" href="./ui/answer.webp" />
+    <link rel="preload" as="image" href="./ui/chain.webp" />
+    <link rel="preload" as="image" href="./ui/timer.webp" />
+    <link rel="preload" as="image" href="./ui/correct.webp" />
   </head>
   <body>
-    <svg width="0" height="0" style="position: absolute" xmlns="http://www.w3.org/2000/svg">
+    <svg id="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
       <defs>
         <symbol id="sound" viewBox="0 0 24 24">
           <path d="M3 9H7L13 4V20L7 15H3Z" fill="currentColor" />
@@ -24,7 +31,7 @@
           <path d="M17 10L22 15M17 15L22 10" />
         </symbol>
         <symbol id="chevron" viewBox="0 0 24 24">
-          <path d="M4 4L12 12L4 20M13 4L21 12L13 20" stroke-width="4" />
+          <path d="M4 4L12 12L4 20M13 4L21 12L13 20" stroke-width="3.5" />
         </symbol>
         <symbol id="cup" viewBox="0 0 24 24">
           <path d="M6 3H18V7Q18 14 12 16Q6 14 6 7ZM6 5H2Q2 12 7 12M18 5H22Q22 12 17 12M12 15V20M7 21H17" />
@@ -35,119 +42,166 @@
         <symbol id="book" viewBox="0 0 24 24">
           <path d="M2 5Q7 2 12 6Q17 2 22 5V20Q17 17 12 21Q7 17 2 20ZM12 6V20" />
         </symbol>
-        <symbol id="pauseMark" viewBox="0 0 24 24"><path d="M8 5V19M16 5V19" stroke-width="5" /></symbol>
+        <symbol id="star" viewBox="0 0 24 24">
+          <path d="M12 1L15 9L23 12L15 15L12 23L9 15L1 12L9 9Z" />
+          <path d="M17 5L19 3M19 19L17 17M5 5L7 7M5 19L7 17" />
+        </symbol>
+        <symbol id="gear" viewBox="0 0 24 24">
+          <path
+            d="M14 2H10L9 5L7 6L4 5L2 9L4 11V13L2 15L4 19L7 18L9 19L10 22H14L15 19L17 18L20 19L22 15L20 13V11L22 9L20 5L17 6L15 5Z"
+          />
+          <circle cx="12" cy="12" r="3.5" />
+        </symbol>
+        <symbol id="pauseMark" viewBox="0 0 24 24">
+          <path d="M7 3V21M17 3V21" stroke-width="5" stroke-linecap="butt" />
+        </symbol>
       </defs>
     </svg>
-    <main id="app" data-scene="loading">
+    <main id="app" data-scene="LOADING">
       <canvas id="world" aria-hidden="true"></canvas>
       <div id="wind"></div>
       <div id="vignette"></div>
-      <header>
-        <a id="back" href="/dev/#builds"
+      <div id="wipe"></div>
+      <header hidden>
+        <a id="back" href="/dev/#builds" aria-label="asobiroom ホームへ戻る"
           ><svg viewBox="0 0 24 24"><path d="M14 5L7 12L14 19" stroke-width="4" /></svg>asobiroom</a
         >
-        <div id="hud" hidden>
-          <b id="zone"></b>
-          <div class="gems" id="progress"></div>
-          <span id="points"></span>
-        </div>
-        <div class="tools">
-          <button id="mute" aria-label="消音">
-            <svg><use href="#sound" /></svg>
-          </button>
-          <button id="pause" aria-label="一時停止" hidden>
-            <svg><use href="#pauseMark" /></svg>
-          </button>
-        </div>
+        <button id="mute" aria-label="消音">
+          <svg><use href="#sound" /></svg>
+        </button>
+        <button id="settingsBtn">
+          <svg><use href="#gear" /></svg>設定
+        </button>
       </header>
       <section id="home" hidden>
-        <h1><img src="./logo.svg" alt="トロッコラッシュ！" /></h1>
+        <h1><img src="./ui/logo.webp" alt="トロッコアドベンチャー" /></h1>
         <div id="menu">
-          <p>５つの分かれ道を越えて、天空の秘宝へ！</p>
+          <p>５問連続正解で、黄金の宝物庫へ</p>
           <button id="start" class="gold">
-            出発する<svg><use href="#chevron" /></svg>
+            スタート<svg><use href="#chevron" /></svg>
           </button>
-          <div class="row">
-            <button id="practice">
-              <svg><use href="#map" /></svg>れんしゅう</button
-            ><button id="help">
+          <nav>
+            <button id="help">
               <svg><use href="#book" /></svg>遊び方
             </button>
-          </div>
-          <div class="record">
-            <svg><use href="#cup" /></svg>ベスト <b id="best"></b>
-          </div>
+            <button id="practice">
+              <svg><use href="#map" /></svg>練習
+            </button>
+            <button id="express">
+              <svg><use href="#star" /></svg>星図の特急
+            </button>
+            <button id="ranksBtn" data-ranks>
+              <svg><use href="#cup" /></svg>ランキング
+            </button>
+          </nav>
+          <div class="record">自己ベスト <b id="best"></b></div>
         </div>
       </section>
       <section id="game" aria-label="二択クイズ" hidden>
-        <div id="intro" hidden><i class="gem"></i><small></small><strong></strong></div>
+        <div id="hud">
+          <div id="progress" aria-label="問題進捗"></div>
+          <span id="practiceTag" hidden>練習</span>
+        </div>
+        <button id="pause" aria-label="一時停止">
+          <svg><use href="#pauseMark" /></svg>
+        </button>
+        <button id="skip" hidden>
+          スキップ<svg><use href="#chevron" /></svg>
+        </button>
+        <div id="intro" hidden><small></small><strong></strong></div>
         <div id="prompt" hidden>
-          <div id="card">
-            <span id="category"></span>
-            <div id="question" aria-live="polite"></div>
-            <div id="timer">
-              <div><i></i></div>
-              <b></b>
-            </div>
-          </div>
+          <div id="card"><div id="question" aria-live="polite"></div></div>
         </div>
         <div id="controls" hidden>
-          <b id="hint"></b>
-          <button id="left">
-            <svg><use href="#chevron" /></svg><span></span>
+          <button id="left" aria-pressed="false">
+            <span class="face"><b></b><img alt="" /></span>
           </button>
-          <button id="right">
-            <span></span><svg><use href="#chevron" /></svg>
+          <button id="right" aria-pressed="false">
+            <span class="face"><b></b><img alt="" /></span>
           </button>
         </div>
-        <div id="reveal" hidden><strong></strong><span></span></div>
+        <div id="timer" role="timer" hidden></div>
+        <div id="reveal" aria-live="polite" hidden>
+          <img id="stamp" src="./ui/correct.webp" alt="正解" hidden />
+          <strong></strong>
+          <span></span>
+        </div>
       </section>
-      <div id="wipe"></div>
-      <div id="loading">冒険の準備中…</div>
+      <div id="loading" role="status">冒険の準備中…</div>
     </main>
     <dialog id="overlay">
       <section id="guide" hidden>
         <h2>遊び方</h2>
-        <p>左右の答えをタップして進路を選ぼう。分岐までの<b>10秒間</b>は選び直せるよ。</p>
-        <p>もう一度同じ答えを押すと、進路が決まって一気に加速！ 早く正解するほど高得点。</p>
-        <p>正解で宝石を１つ獲得。５問連続正解で秘宝をゲット！ 誤答か未選択で冒険終了。</p>
-        <p>キーボードでも操作できるよ。<br />← → で選択　Enter で決定　Esc で休憩</p>
-        <button class="gold" data-close>わかった！</button>
+        <p>
+          溶岩洞窟から黄金神殿へ。<b>５問連続正解</b>で宝物庫の扉が開きます。１問でも間違えるか、答えを選ばず時間切れになると冒険終了です。
+        </p>
+        <p>
+          左右の答えをタップ、または左右にスワイプして選択。<b>残り０秒で確定</b>するまで何度でも選び直せます。
+        </p>
+        <p>
+          制限時間は１問８秒。正解で1,000点。最後に選んだときの残り時間に応じて、最大1,000点を加算します。
+        </p>
+        <p>
+          <kbd>←</kbd> <kbd>→</kbd> または <kbd>A</kbd> <kbd>D</kbd> で選択<br /><kbd>Esc</kbd>
+          で一時停止・再開
+        </p>
+        <button class="gold" data-close>戻る</button>
       </section>
       <section id="training" hidden>
-        <h2>れんしゅう</h2>
-        <p>好きな場所で１問ずつ挑戦！<br />制限時間は15秒。記録には残りません。</p>
+        <h2>練習</h2>
+        <p>好きな場所で１問ずつ挑戦できます。<br />制限時間は15秒。記録には残りません。</p>
         <div id="stages"></div>
-        <button data-close>もどる</button>
+        <button data-close>戻る</button>
       </section>
       <section id="break" hidden>
-        <h2>ひとやすみ</h2>
-        <label>BGM<input id="music" type="range" min="0" max="100" /></label>
-        <label>効果音<input id="effects" type="range" min="0" max="100" /></label>
-        <label>画面の揺れを減らす<input id="motion" type="checkbox" /></label>
-        <label
-          >画質<select id="quality">
-            <option value="0">自動</option>
-            <option value="1">軽量</option>
-            <option value="1.5">標準</option>
-            <option value="2">高画質</option>
-          </select></label
-        >
-        <button class="gold" data-close>続ける</button><button data-home>タイトルに戻る</button>
+        <h2></h2>
+        <div id="settings">
+          <label>消音<input id="muteSetting" type="checkbox" /></label>
+          <label>BGM<input id="music" type="range" min="0" max="100" /></label>
+          <label>効果音<input id="effects" type="range" min="0" max="100" /></label>
+          <label>振動<input id="vibration" type="checkbox" /></label>
+          <label>画面の揺れを減らす<input id="motion" type="checkbox" /></label>
+          <label>ブラーを減らす<input id="blur" type="checkbox" /></label>
+          <label>カメラ酔いを軽減<input id="comfort" type="checkbox" /></label>
+          <label
+            >画質<select id="quality">
+              <option value="0">自動</option>
+              <option value="1">軽量</option>
+              <option value="1.5">標準</option>
+              <option value="2">高画質</option>
+              <option value="2.5">最高画質</option>
+            </select></label
+          >
+          <button id="fullscreen">全画面表示</button>
+        </div>
+        <div class="row">
+          <button class="gold" data-close>続ける</button><button data-home>タイトルへ</button>
+        </div>
       </section>
       <section id="result" hidden>
         <div id="player"></div>
         <h2></h2>
-        <div id="won" class="gems"></div>
         <p id="summary"></p>
-        <div id="log"></div>
+        <p id="record"></p>
+        <div id="log" tabindex="0" aria-label="問題と解説"></div>
         <button class="gold" id="retry">もう一度挑戦</button>
-        <div class="row"><button id="review">場所を選ぶ</button><button data-home>タイトルへ</button></div>
+        <div class="row">
+          <button id="review">場所を選ぶ</button>
+          <button data-ranks>ランキング</button>
+          <button data-home>タイトルへ</button>
+        </div>
+      </section>
+      <section id="ranks" hidden>
+        <h2>ランキング</h2>
+        <p>この端末の冒険記録</p>
+        <ol id="ranklist"></ol>
+        <button data-close>戻る</button>
       </section>
     </dialog>
     <script
       data-game="treasure-rail"
       data-experimental
+      data-check-entry
       data-home="/dev/#builds"
       src="../asobi-runtime.js"
     ></script>

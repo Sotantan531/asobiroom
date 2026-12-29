@@ -1,9 +1,82 @@
 // One pool per leg of the journey. IDs stay stable when a row is moved.
-// Keep both signs short. Put the explanation in the reveal, not in the prompt.
 const item = (id, category, q, correct, wrong, note) => ({ id, category, q, correct, wrong, note })
+
+// Each pair is keyed by the answer text. Order is assigned only after the draw.
+const illustrations = {
+  river: { 信濃川: 'shinano', 利根川: 'tone' },
+  oak: { どんぐり: 'acorn', 松ぼっくり: 'pine-cone' },
+  whale: { シロナガスクジラ: 'blue-whale', アフリカゾウ: 'elephant' },
+  ruby: { サファイア: 'sapphire', エメラルド: 'emerald' },
+  dust: { 水星: 'mercury', 金星: 'venus' },
+  planet: { 水星: 'mercury', 金星: 'venus' },
+  flute: { フルート: 'flute', ホルン: 'horn' },
+  circles: { 三角形: 'triangle.svg', 円: 'circle.svg' },
+  crystal: { 六角形: 'hexagon.svg', 八角形: 'octagon.svg' },
+  signal: { 逆三角形: 'yield.svg', ひし形: 'diamond.svg' },
+  ice: { 浮く: 'float.svg', 沈む: 'sink.svg' },
+  time: { '８時５０分': 'clock-8.svg', '９時１０分': 'clock-9.svg' },
+  compass: { 北: 'north.svg', 南: 'south.svg' },
+  treasure: { '１２個': 'gem-12.svg', '７個': 'gem-7.svg' },
+  map: { 南東: 'south-east.svg', 南西: 'south-west.svg' },
+  palette: { 緑色: 'green.svg', 紫色: 'purple.svg' },
+  rainbow: { 赤: 'red.svg', 紫: 'purple.svg' },
+  degree: { '９０度': 'angle-90.svg', '６０度': 'angle-60.svg' },
+  clock: { '７５度': 'angle-75.svg', '９０度': 'angle-90.svg' },
+  weather: { 反時計回り: 'counterclockwise.svg', 時計回り: 'clockwise.svg' },
+  'coin-flip': { '２分の１': 'fraction-2.svg', '３分の１': 'fraction-3.svg' },
+  blue: { 赤い光: 'red.svg', 青い光: 'blue.svg' },
+}
+const debutIds = ['river', 'oak', 'whale', 'ruby', 'dust']
+function imageFor(row, label) {
+  const file = illustrations[row.id][label]
+  return './answers/' + file + (file.endsWith('.svg') ? '' : '.webp')
+}
+
+function firstQuestion(pool, recent) {
+  return !pool.some((row) => recent.includes(row.id)) && pool.find((row) => debutIds.includes(row.id))
+}
+
+// Only preload pairs about to be shown. Keep decoded images across retries.
+const pictures = new Map()
+export function warmAnswers(pool, recent = []) {
+  const row = firstQuestion(pool, recent)
+  if (!row || typeof Image === 'undefined') return
+  for (const label of [row.correct, row.wrong]) {
+    const src = imageFor(row, label)
+    if (pictures.has(src)) continue
+    const img = new Image()
+    pictures.set(src, img)
+    img.onerror = () => pictures.delete(src)
+    img.src = src
+  }
+}
+
+export function choose(pool, recent = [], random = Math.random, debut = true) {
+  const first = debut && firstQuestion(pool, recent)
+  let candidates = first ? [first] : pool.filter((q) => !recent.includes(q.id))
+  // A player repeating the same practice leg can exhaust an entire pool.
+  if (!candidates.length) {
+    candidates = [...pool]
+      .sort((a, b) => recent.lastIndexOf(a.id) - recent.lastIndexOf(b.id))
+      .slice(0, Math.max(1, Math.floor(pool.length / 4)))
+  }
+  const q = candidates[Math.floor(random() * candidates.length)]
+  const right = random() < 0.5 ? -1 : 1
+  const options = right === 1 ? [q.wrong, q.correct] : [q.correct, q.wrong]
+  const images = illustrations[q.id] && options.map((label) => imageFor(q, label))
+  return { ...q, right, options, images }
+}
 
 export const bank = [
   [
+    item(
+      'river',
+      '地理',
+      '日本で一番長い川は？',
+      '信濃川',
+      '利根川',
+      '長野県では千曲川と呼ばれ、全長は３６７ｋｍ。流域面積は利根川が日本一です。',
+    ),
     item(
       'panda-tail',
       '生き物',
@@ -247,6 +320,14 @@ export const bank = [
   ],
   [
     item(
+      'kana-spelling',
+      '正しい表記',
+      '「続く」を現代仮名遣いで書くと？',
+      'つづく',
+      'つずく',
+      '「つ」が続いて後ろが濁るため、同じ行の「づ」で書きます。',
+    ),
+    item(
       'map',
       '探検',
       '北を上にした地図。右下の方角は？',
@@ -489,6 +570,22 @@ export const bank = [
   ],
   [
     item(
+      'whale',
+      '動物',
+      '地球で一番大きい動物は？',
+      'シロナガスクジラ',
+      'アフリカゾウ',
+      'シロナガスクジラは全長が３０ｍを超えることもあります。陸上最大はアフリカゾウです。',
+    ),
+    item(
+      'strokes',
+      '漢字',
+      '常用漢字で画数が多いのは？',
+      '議',
+      '曜',
+      '「議」は言偏７画と義１３画で２０画。「曜」は１８画です。',
+    ),
+    item(
       'crystal',
       '鉱物',
       '水晶の柱を真上から見ると基本の形は？',
@@ -511,14 +608,6 @@ export const bank = [
       '逆向き',
       '同じ向き',
       '歯が押し合うので、片方が右回りならもう片方は左回りです。',
-    ),
-    item(
-      'dust',
-      '宇宙',
-      '太陽に一番近い惑星は？',
-      '水星',
-      '金星',
-      '水星の１年は地球の約８８日。金星は約２２５日です。',
     ),
     item(
       'harvest',
@@ -972,6 +1061,14 @@ export const bank = [
     ),
   ],
   [
+    item(
+      'dust',
+      '宇宙',
+      '太陽に一番近い惑星は？',
+      '水星',
+      '金星',
+      '太陽に近い順に水星、金星、地球。水星の１年は地球の約８８日、金星は約２２５日です。',
+    ),
     item(
       'sky',
       '宇宙',

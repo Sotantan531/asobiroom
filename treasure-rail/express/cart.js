@@ -1,6 +1,6 @@
 // In metres, facing -Z. The two wheelsets rotate independently of the
 // suspended carriage. Each moving joint batches its own indexed surfaces.
-import * as T from '../billiards/vendor/three.module.min.js'
+import * as T from '../../billiards/vendor/three.module.min.js'
 
 const { sin, cos, PI, min, max, abs } = Math
 const pair = [-1, 1]
@@ -740,7 +740,7 @@ export function createCart() {
     turn = 0,
     leaning = 0,
     lift = 0
-  function update(t, speed = 0, lean = 0, mood = 'ride') {
+  function update(t, speed = 0, lean = 0, mood = 'ride', distance=null) {
     const dt = prev == null || prev > t ? 1 : min(0.35, t - prev)
     prev = t
     const rush = min(1, abs(speed) / 19)
@@ -754,7 +754,13 @@ export function createCart() {
     leaning += (lean - leaning) * (1 - Math.exp(-dt * 13))
     turn += ((mood === 'ride' ? 1 : 0) - turn) * (1 - Math.exp(-dt * 9))
     lift += ((raise ? 1 : 0) - lift) * (1 - Math.exp(-dt * 9))
-    for (const wheel of shafts) wheel.rotation.x = (wheel.rotation.x - (speed * dt) / 0.234) % (2 * PI)
+    if(distance!==null) {
+      leaning=lean
+      turn=mood==='ride'?1:0
+      lift=raise?1:0
+    }
+    for (const wheel of shafts)
+      wheel.rotation.x = (distance===null ? wheel.rotation.x-speed*dt/.234 : -distance/.234) % (2*PI)
     bed.rotation.z = 0.007 * wave - 0.026 * leaning
     bed.position.y = 0.005 * rush * sin(t * 34) + 0.003 * cos(t * 14)
     rider.rotation.y = PI * turn - 0.057 * sway + 0.19 * leaning

@@ -25,8 +25,16 @@ for (const name of Object.keys(files)) {
   )
   const content = name.endsWith('.js')
     ? Buffer.from(ref.toString().replaceAll('../billiards/vendor/', './vendor/'))
-    : name === '/index.html'
-      ? Buffer.from(ref.toString().replace('../asobi-runtime.js', './asobi-runtime.js'))
+    : name.endsWith('.html')
+      ? Buffer.from(
+          ref
+            .toString()
+            .replace('../asobi-runtime.js', './asobi-runtime.js')
+            .replace(
+              '</head>',
+              '<script data-game="treasure-rail" src="/dev/refresh/next/core/start.js"></script></head>',
+            ),
+        )
       : ref
   assert(data.equals(content), name)
   if (target) {
@@ -43,6 +51,7 @@ for (const req of [
   assert.equal((await worker.fetch(req)).status, 404)
 }
 const root = await worker.fetch(new Request(base))
-assert((await root.text()).includes('トロッコラッシュ！'))
+assert((await root.text()).includes('トロッコアドベンチャー'))
+assert((await (await worker.fetch(new Request(base + '/express/'))).text()).includes('星図の特急'))
 assert.equal((await worker.fetch(new Request(base, { method: 'HEAD' }))).body, null)
 console.log(Object.keys(files).length, 'items ok, HEAD, root, denial, private/no-store/noindex')

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 500 300">
+  <defs>
+    <linearGradient id="gold" x2=".25" y2="1">
+      <stop stop-color="#fff6b2"/><stop offset=".5" stop-color="#ffc849"/><stop offset="1" stop-color="#b76a1a"/>
+    </linearGradient>
+    <pattern id="grid" width="25" height="25" patternUnits="userSpaceOnUse">
+      <rect width="25" height="25" fill="#142d3e" stroke="#274659"/>
+    </pattern>
+    <g id="tick"><path d="M0 -111v12" fill="none" stroke="#ffcd76" stroke-width="4"/><g transform="rotate(6)"><path d="M0 -111v4" fill="none" stroke="#ebe5b3" stroke-width="1.3"/></g><g transform="rotate(12)"><path d="M0 -111v4" fill="none" stroke="#ebe5b3" stroke-width="1.3"/></g><g transform="rotate(18)"><path d="M0 -111v4" fill="none" stroke="#ebe5b3" stroke-width="1.3"/></g><g transform="rotate(24)"><path d="M0 -111v4" fill="none" stroke="#ebe5b3" stroke-width="1.3"/></g></g>
+  </defs>
+  <rect height="300" width="500" fill="url(#grid)"/>
+  <g transform="translate(250 150)" stroke-linejoin="round" stroke-linecap="round"><circle r="135" fill="url(#gold)" stroke="#ffe59d" stroke-width="3"/><circle r="125" fill="#102235" stroke="#744122" stroke-width="4"/><circle r="116" fill="none" stroke="#c7994b" stroke-width="1.5"/><use xlink:href="#tick" transform="translate(0 0) rotate(0)"/><use xlink:href="#tick" transform="translate(0 0) rotate(30)"/><use xlink:href="#tick" transform="translate(0 0) rotate(60)"/><use xlink:href="#tick" transform="translate(0 0) rotate(90)"/><use xlink:href="#tick" transform="translate(0 0) rotate(120)"/><use xlink:href="#tick" transform="translate(0 0) rotate(150)"/><use xlink:href="#tick" transform="translate(0 0) rotate(180)"/><use xlink:href="#tick" transform="translate(0 0) rotate(210)"/><use xlink:href="#tick" transform="translate(0 0) rotate(240)"/><use xlink:href="#tick" transform="translate(0 0) rotate(270)"/><use xlink:href="#tick" transform="translate(0 0) rotate(300)"/><use xlink:href="#tick" transform="translate(0 0) rotate(330)"/><path d="M0 0V-87A87 87 0 0 1 87,0Z" fill="#00a393" stroke="#22f5dc" stroke-width="4"/><path d="M0 -108V0L108,0" fill="none" stroke="#ffcf64" stroke-width="8"/><circle r="8" fill="url(#gold)" stroke="#ffe59d" stroke-width="3"/></g>
+</svg>

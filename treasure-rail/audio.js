@@ -1,273 +1,367 @@
-// Local score recordings. All mechanical and interface sounds use the audio clock.
-const rate = 24000
-const rand = () => Math.random() * 2 - 1
+import { jointSpeed, makeEffects, makeRails } from './sound-fx.js'
+import { clamp, smooth, tuning } from './ride.mjs'
 
-// 16 metres of rail at 8 m/s. Two axles 1.44 m apart pass a joint every
-// four metres. The filtered grit is independent on the two sides.
-function makeRails(ctx) {
-  const loop = ctx.createBuffer(2, 2 * rate, rate)
-  for (let side = 0; side < 2; side++) {
-    const wave = loop.getChannelData(side)
-    let low = 0,
-      mid = 0
-    for (let i = 0; i < wave.length; i++) {
-      const n = rand()
-      low += 0.024 * (n - low)
-      mid += 0.19 * (n - mid)
-      wave[i] = (0.49 * low + 0.084 * mid) * Math.min(1, i / 270, (wave.length - i) / 270)
-    }
-    for (let joint = 0; joint < 4; joint++) {
-      for (const axle of [0, 1]) {
-        const k = Math.round((0.04 + joint * 0.5 + axle * 0.18 + 0.006 * side) * rate)
-        const force = (0.82 + 0.12 * rand()) * (axle ? 0.71 : 1)
-        for (let i = 0; i < 0.2 * rate; i++) {
-          const t = i / rate
-          const knock = 0.29 * Math.sin(820 * t) + 0.14 * Math.sin(1363 * t)
-          const rim = 0.072 * Math.sin((5420 + side * 41) * t)
-          wave[k + i] +=
-            force * (knock * Math.exp(-40 * t) + rim * Math.exp(-23 * t) + 0.28 * rand() * Math.exp(-143 * t))
-        }
+// Offsets inside the four recordings, in seconds. Use the same AudioBuffer across
+// transitions. Keep one-shot effects off the looping portions of each recording.
+const loops = {
+  title: ['overture', 0, 10.8, 0.04],
+  clatter: ['cavern', 0.13, 2.77, 0.13],
+  magma: ['cavern', 3.24, 5.86, 0.15],
+  river: ['forest', 5.61, 9.89, 0.25],
+  birds: ['forest', 1.1, 4.83, 0.24],
+  flames: ['forest', 10.39, 13.94, 0.2],
+  axles: ['steel', 0, 2, 0],
+  wind: ['noise', 0, 2, 0],
+  flange: ['noise', 0, 2, 0],
+}
+for (let i = 0; i < 5; i++) loops['leg' + i] = ['expedition', 12 * i + 0.2, 12 * (i + 1) - 0.1, 0.16]
+
+const samples = {
+  brake: ['cavern', 21.16, 23.67, 1.36],
+  debris: ['cavern', 12.23, 15.69, 0.61],
+  stone: ['cavern', 13.4, 15.74, 0.62],
+  gate: ['cavern', 15.81, 17.96, 0.85],
+  plunge: ['cavern', 17.99, 20.97, 0.61],
+  spray: ['forest', 4.96, 5.6, 0.31],
+  burst: ['cavern', 3.27, 4.31, 0.64],
+  answer: ['win', 0, 3.7, 0.64],
+  loss: ['overture', 11.92, 17.72, 0.4],
+  victory: ['overture', 17.92, 25.36, 0.58],
+}
+const contactTime = [1.17, 1.51, 1.05, 1.5, 1.51]
+
+// Crossfade each loop's tail into its leading edge at decode time, once.
+// Advance the actual loop start past the overlap to keep the seam continuous.
+function blendLoops(key, buffer) {
+  const rate = buffer.sampleRate
+  for (const [name, start, end, overlap] of Object.values(loops)) {
+    if (key !== name || !overlap) continue
+    const head = Math.round(start * rate)
+    const length = Math.round(overlap * rate)
+    const tail = Math.round(end * rate) - length
+    for (let ch = 0; ch < buffer.numberOfChannels; ch++) {
+      const data = buffer.getChannelData(ch)
+      for (let i = 0; i < length; i++) {
+        const x = smooth(i / length)
+        data[tail + i] = data[tail + i] * (1 - x) + data[head + i] * x
       }
     }
   }
-  return loop
 }
 
 export function createAudio() {
+  const room = globalThis.AsobiRoom
   const tracks = new Map()
-  const pending = new AbortController()
-  let ctx, score, effects, rails, noise, playing, rolling
-  let disposed = false,
-    wanted = 'off',
-    lastSpeed = 0
-
-  function syncMusic() {
-    if (!ctx || disposed || playing?.key === wanted) return
-    const now = ctx.currentTime
-    if (playing) {
-      const { source, gain } = playing
-      gain.gain.setTargetAtTime(0, now, 0.032)
-      source.stop(now + 0.17)
-      playing = null
-    }
-    const buffer = tracks.get(wanted)
-    if (!buffer) return
-    const source = ctx.createBufferSource()
-    source.buffer = buffer
-    source.loop = wanted === 'ride'
-    const gain = ctx.createGain()
-    gain.gain.setValueAtTime(0, now)
-    gain.gain.setTargetAtTime(source.loop ? 0.46 : 0.82, now, 0.014)
-    source.connect(gain).connect(score)
-    playing = { source, gain, key: wanted }
-    source.onended = () => {
-      source.disconnect()
-      gain.disconnect()
-      // An old fade-out must never cancel a later cue.
-      if (playing?.source === source) {
-        playing = null
-        wanted = 'off'
-      }
-    }
-    source.start()
-  }
+  const layers = new Map()
+  const shots = new Set()
+  const controller = new AbortController()
+  const { signal } = controller
+  let ctx, decoder, music, effects, synth, echo, echoSend
+  let last = null,
+    background = false
+  let stageMusic = '',
+    lastSwitch = -1
 
   async function load(key) {
-    // Reserve the entry while decoding to coalesce repeated input gestures.
     tracks.set(key, null)
     try {
-      const response = await fetch(new URL('./' + key + '.mp3', import.meta.url), { signal: pending.signal })
-      if (!response.ok) throw new Error('Unavailable recording')
-      const buffer = await ctx.decodeAudioData(await response.arrayBuffer())
-      if (disposed) return
+      const res = await fetch(new URL('./' + key + '.mp3', import.meta.url), { signal })
+      if (!res.ok) throw new Error('Recording unavailable')
+      const buffer = await decoder.decodeAudioData(await res.arrayBuffer())
+      if (signal.aborted) return
+      blendLoops(key, buffer)
       tracks.set(key, buffer)
-      if (wanted === key) syncMusic()
     } catch {
-      // A missing optional recording must leave the other bus usable.
+      // Optional recording failures cannot take down the mechanical or UI bus.
       tracks.delete(key)
     }
   }
 
-  function unlock() {
-    const room = globalThis.AsobiRoom
+  function build() {
     const Context = globalThis.AudioContext || globalThis.webkitAudioContext
-    if (disposed || !Context || !room?.output || room.clock?.paused || document.hidden) return
+    if (!Context || !room?.output) return
+    ctx = new Context({ latencyHint: 'interactive' })
+    // Avoid upsampling all the source files to a high-rate system output.
     try {
-      if (!ctx) {
-        ctx = new Context({ latencyHint: 'interactive' })
-        score = room.output(ctx, 'music')
-        effects = room.output(ctx, 'effects')
-        noise = ctx.createBuffer(1, rate * 2, rate)
-        const data = noise.getChannelData(0)
-        for (let i = 0; i < data.length; i++) data[i] = rand()
-        rails = makeRails(ctx)
-      }
+      decoder = new OfflineAudioContext(2, 1, 32000)
+    } catch {
+      decoder = ctx
+    }
+    const master = room.output(ctx)
+    const compressor = ctx.createDynamicsCompressor()
+    compressor.threshold.value = -9
+    compressor.knee.value = 10
+    compressor.ratio.value = 12
+    compressor.attack.value = 0.002
+    compressor.release.value = 0.17
+    compressor.connect(master)
+    music = room.output(ctx, 'music', compressor)
+    effects = room.output(ctx, 'effects', compressor)
+    echo = ctx.createDelay(0.36)
+    echo.delayTime.value = 0.117
+    const damping = ctx.createBiquadFilter()
+    damping.frequency.value = 2470
+    const feedback = ctx.createGain()
+    feedback.gain.value = 0.33
+    echoSend = ctx.createGain()
+    echoSend.gain.value = 0
+    echo.connect(damping).connect(feedback).connect(echo)
+    damping.connect(echoSend).connect(effects)
+    const dry = ctx.createGain()
+    dry.connect(echo)
+    dry.connect(effects)
+    effects = dry
+    const noise = ctx.createBuffer(1, 48000, 24000)
+    const data = noise.getChannelData(0)
+    for (let i = 0; i < data.length; i++) data[i] = 2 * Math.random() - 1
+    tracks.set('steel', makeRails(ctx))
+    tracks.set('noise', noise)
+    synth = makeEffects(ctx, noise, effects)
+  }
+
+  function unlock() {
+    if (signal.aborted || document.hidden || room?.clock.paused) return
+    try {
+      if (!ctx) build()
+      if (!ctx) return
       if (ctx.state !== 'running') ctx.resume().catch(() => {})
-      for (const key of ['ride', 'win']) if (!tracks.has(key)) load(key)
+      for (const key of ['expedition', 'overture', 'cavern', 'win', 'forest']) {
+        if (!tracks.has(key)) load(key)
+      }
     } catch {
       dispose()
     }
   }
 
-  function music(key) {
-    wanted = key === 'ride' || key === 'win' ? key : 'off'
-    syncMusic()
+  // The shared pause clock already holds registered contexts during a ride.
+  // Title/results can lose focus without a gameplay pause.
+  function hide() {
+    if (!ctx || signal.aborted) return
+    background = true
+    if (!room.clock.paused) ctx.suspend().catch(() => {})
+  }
+  function focus() {
+    // A blur can suspend the context just before the game's pause handler.
+    // Keep ownership of that suspension until the explicit resume gesture.
+    if (!ctx || !background || document.hidden || signal.aborted || room.clock.paused) return
+    background = false
+    if (ctx.state !== 'running') ctx.resume().catch(() => {})
+  }
+  addEventListener('blur', hide, { signal })
+  addEventListener('focus', focus, { signal })
+  document.addEventListener('visibilitychange', () => (document.hidden ? hide() : focus()), { signal })
+  document.addEventListener('asobi:resume', focus, { signal })
+
+  function endLayer(track, fade) {
+    const now = ctx.currentTime
+    track.gain.gain.setTargetAtTime(0, now, fade)
+    track.source.stop(now + fade * 6)
   }
 
-  // No scheduling on idle frames. Smooth changes in playback speed prevent
-  // frame rate jitter becoming audible, including on a low power phone.
-  function run(speed) {
-    if (!ctx || disposed) return
-    const v = Math.max(0, Math.min(22, speed || 0))
-    if (v === lastSpeed || (v && lastSpeed && Math.abs(v - lastSpeed) < 0.07)) return
-    lastSpeed = v
+  function layer(key, volume, speed = 1, filterHz = 0, fade = 0.09) {
+    const [file, start, end, overlap] = loops[key]
+    const buffer = tracks.get(file)
+    if (!buffer) return
     const now = ctx.currentTime
-    if (!v) {
-      rolling.gain.gain.setTargetAtTime(0, now, 0.025)
-      rolling.source.stop(now + 0.14)
-      rolling = null
+    let track = layers.get(key)
+    if (volume <= 0) {
+      if (track) {
+        endLayer(track, fade)
+        layers.delete(key)
+      }
       return
     }
-    if (!rolling) {
+    if (!track) {
       const source = ctx.createBufferSource()
-      source.buffer = rails
+      source.buffer = buffer
       source.loop = true
-      source.playbackRate.value = Math.max(0.3, v / 8)
+      source.loopStart = start + overlap
+      source.loopEnd = end
+      source.playbackRate.value = speed
       const gain = ctx.createGain()
       gain.gain.value = 0
-      source.connect(gain).connect(effects)
+      let filter
+      if (filterHz) {
+        filter = ctx.createBiquadFilter()
+        filter.type = key === 'flange' ? 'bandpass' : 'lowpass'
+        filter.frequency.value = filterHz
+        filter.Q.value = key === 'flange' ? 22 : 0.57
+        source.connect(filter).connect(gain)
+      } else source.connect(gain)
+      gain.connect(file === 'expedition' || key === 'title' ? music : effects)
       source.onended = () => {
         source.disconnect()
+        filter?.disconnect()
         gain.disconnect()
       }
-      source.start()
-      rolling = { source, gain }
+      source.start(now, start)
+      track = { source, gain, filter, speed, filterHz }
+      layers.set(key, track)
     }
-    rolling.source.playbackRate.setTargetAtTime(Math.max(0.3, v / 8), now, 0.055)
-    rolling.gain.gain.setTargetAtTime(0.065 + 0.23 * Math.sqrt(v / 22), now, 0.039)
+    if (track.volume !== volume) {
+      track.gain.gain.setTargetAtTime(volume, now, fade)
+      track.volume = volume
+    }
+    if (Math.abs(track.speed - speed) > 0.003) {
+      track.source.playbackRate.setTargetAtTime(speed, now, 0.041)
+      track.speed = speed
+    }
+    if (track.filter && Math.abs(track.filterHz - filterHz) > 14) {
+      track.filter.frequency.setTargetAtTime(filterHz, now, 0.035)
+      track.filterHz = filterHz
+    }
   }
 
-  function play(key) {
-    const room = globalThis.AsobiRoom
-    if (!ctx || disposed || document.hidden || room?.clock?.paused || room?.levels?.muted) return
-    const at = ctx.currentTime
-    const pitch = 1 + 0.028 * rand()
-    // Short resonances and moving bands of noise share an attack/decay
-    // envelope and stereo placement. The band centre can sweep independently.
-    function voice(delay, duration, from, to, volume, pan = 0, endPan = pan, band = 0, attack = 0.003) {
-      const start = at + delay,
-        end = start + duration
-      const source = band ? ctx.createBufferSource() : ctx.createOscillator()
-      const gain = ctx.createGain()
-      const spatial = ctx.createStereoPanner?.()
-      let node = source
-      if (band) {
-        source.buffer = noise
-        node = ctx.createBiquadFilter()
-        node.type = 'bandpass'
-        node.Q.value = band
-        source.connect(node)
-      }
-      node.frequency.setValueAtTime(from * pitch, start)
-      node.frequency.exponentialRampToValueAtTime(to * pitch, end)
-      gain.gain.setValueAtTime(0, start)
-      gain.gain.linearRampToValueAtTime(volume, start + attack)
-      gain.gain.exponentialRampToValueAtTime(0.0001, end)
-      node.connect(gain)
-      if (spatial) {
-        spatial.pan.setValueAtTime(pan, start)
-        spatial.pan.linearRampToValueAtTime(endPan, end)
-        gain.connect(spatial).connect(effects)
-      } else gain.connect(effects)
-      source.onended = () => {
-        source.disconnect()
-        if (band) node.disconnect()
-        gain.disconnect()
-        spatial?.disconnect()
-      }
-      source.start(start)
-      source.stop(end + 0.005)
+  function play(key, side = 0) {
+    if (!ctx || signal.aborted || background || document.hidden || room.clock.paused) return
+    const now = ctx.currentTime
+    if (key === 'switch') {
+      if (now - lastSwitch < 0.116) return
+      lastSwitch = now
     }
-    const latch = (d, p) => {
-      voice(d, 0.098, 322, 175, 0.12, p)
-      voice(d, 0.155, 1140, 1001, 0.044, p)
-      voice(d, 0.095, 5100, 1210, 0.115, p, p, 1.1)
+    if (!samples[key]) return synth(key, side)
+    const [file, start, end, volume] = samples[key]
+    const buffer = tracks.get(file)
+    if (!buffer) return
+    const source = ctx.createBufferSource()
+    source.buffer = buffer
+    const gain = ctx.createGain()
+    gain.gain.setValueAtTime(0, now)
+    gain.gain.linearRampToValueAtTime(volume, now + 0.004)
+    gain.gain.setTargetAtTime(0, now + end - start - 0.16, 0.025)
+    source.connect(gain).connect(file === 'overture' ? music : effects)
+    const shot = { source, gain }
+    shots.add(shot)
+    source.onended = () => {
+      shots.delete(shot)
+      gain.disconnect()
+      source.disconnect()
     }
-    switch (key) {
-      case 'tap':
-        voice(0, 0.105, 730, 381, 0.091)
-        voice(0, 0.055, 3150, 2222, 0.076, 0, 0, 0.85)
-        break
-      case 'tick':
-        voice(0, 0.088, 1516, 1371, 0.097)
-        voice(0.006, 0.059, 5840, 2931, 0.082, 0, 0, 1.4)
-        break
-      case 'start':
-        latch(0, -0.22)
-        voice(0.034, 0.42, 1100, 236, 0.173, 0.16, -0.14, 1.3, 0.042)
-        voice(0.064, 0.62, 971, 955, 0.071)
-        voice(0.065, 0.41, 2459, 2432, 0.037)
-        break
-      case 'switch': {
-        const p = 0.48 * rand()
-        latch(0, p)
-        voice(0.012, 0.181, 630, 3421, 0.158, p, -p, 1, 0.041)
-        latch(0.084, -p)
-        break
-      }
-      case 'rush':
-        voice(0, 0.65, 163, 1135, 0.31, -0.79, 0.8, 1, 0.145)
-        voice(0.033, 0.66, 1554, 422, 0.18, 0.71, -0.68, 1.4, 0.162)
-        voice(0.124, 0.38, 120, 43, 0.139)
-        break
-      case 'break':
-        voice(0, 0.73, 149, 35, 0.225)
-        voice(0.007, 0.75, 1600, 129, 0.48, 0, 0, 0.62)
-        for (let i = 0; i < 9; i++) {
-          const pan = 0.86 * rand()
-          const f = 422 + 221 * rand()
-          voice(0.021 + i * i * 0.007, 0.163, f, f * 0.51, 0.107, pan)
-          voice(0.023 + i * i * 0.007, 0.15, f * 7, f * 2, 0.118, pan, pan, 1.4)
+    source.start(now, start, end - start)
+  }
+
+  function events(frame) {
+    const { phase, age, stage, remaining, pattern } = frame
+    const enter = phase !== last?.phase || last?.stage !== stage || age < last.age
+    const crossed = (t) => age >= t && (enter || last.age < t)
+    if (enter) {
+      if (phase === 'HOME' || phase === 'INTRO' || (phase === 'RUNNING' && last?.phase === 'RESULT')) {
+        for (const shot of shots) {
+          shot.gain.gain.cancelScheduledValues(ctx.currentTime)
+          endLayer(shot, 0.03)
         }
-        break
-      case 'gem':
-        // A glassy strike, its inharmonic partials and a short stereo echo.
-        voice(0, 0.56, 1254, 1231, 0.112, -0.23)
-        voice(0.001, 0.36, 3091, 3080, 0.044, 0.23)
-        voice(0.052, 0.37, 1243, 1231, 0.039, 0.53)
-        voice(0.018, 0.33, 7200, 2712, 0.096, -0.3, 0.74, 1.9, 0.044)
-        break
-      case 'warp':
-        voice(0, 0.93, 192, 4212, 0.246, -0.94, 0.89, 1.2, 0.4)
-        voice(0.05, 1.12, 311, 5140, 0.242, 0.94, -0.86, 0.96, 0.43)
-        voice(0.26, 0.48, 144, 1342, 0.064, 0, 0, 0, 0.18)
-        voice(0.48, 0.46, 155, 45, 0.193)
-        break
-      case 'open':
-        latch(0, 0.14)
-        voice(0.036, 0.7, 753, 123, 0.23, 0.32, -0.21, 2.5, 0.069)
-        voice(0.07, 0.42, 274, 718, 0.048)
-        voice(0.33, 0.58, 2272, 6992, 0.181, -0.66, 0.69, 1.1, 0.12)
-        voice(0.36, 0.92, 1612, 1600, 0.062)
-        voice(0.364, 0.76, 3983, 3970, 0.027)
-        break
-      case 'stop':
-        voice(0, 0.47, 2785, 233, 0.211, -0.28, 0.28, 2.5, 0.043)
-        voice(0.012, 0.39, 798, 181, 0.061, 0.21)
-        voice(0.207, 0.32, 166, 59, 0.14)
-        latch(0.217, -0.11)
-        break
+      }
+      if (phase === 'INTRO' || (phase === 'RUNNING' && !['TRANSITION', 'INTRO'].includes(last?.phase))) {
+        play('start')
+        play('brake')
+      }
+      if (phase === 'QUESTION_INTRO') {
+        play('chain')
+        if (stage === 4) play('open')
+      }
+      if (phase === 'ANSWER_LOCKED') play('lock')
+      if (phase === 'FAKE_OUT') {
+        play(['rush', 'debris', 'stone'][pattern])
+        if (pattern === 2) play('stop')
+      }
+      if (phase === 'CORRECT') {
+        play(stage === 3 ? 'impact' : 'gem')
+        play('warp')
+        if (stage === 4) {
+          play('gate')
+          play('victory')
+        } else play('answer')
+      }
+      if (phase === 'WRONG') {
+        play('brake')
+        play('stop')
+        play('break')
+      }
+      if (phase === 'FINISH') play('open')
     }
+    if (phase === 'QUESTION_INTRO' && crossed(0.38)) play('panels')
+    if (
+      phase === 'ANSWERING' &&
+      remaining > 0 &&
+      remaining <= 5 &&
+      (enter || Math.ceil(remaining) !== Math.ceil(last.remaining))
+    )
+      play('tick')
+    if (phase === 'SUSPENSE') {
+      if (crossed(0.03) || crossed(0.63) || (stage === 4 && crossed(1.36))) play('heart')
+      if (stage === 4 && crossed(0.43)) play('stone')
+    }
+    if (phase === 'FAKE_OUT' && frame.rescue && crossed(1.1)) play(pattern === 0 ? 'rush' : 'gate')
+    if (phase === 'WRONG') {
+      if (crossed(contactTime[stage])) {
+        play(['burst', 'stone', 'plunge', 'spray', 'gate'][stage])
+        if (stage === 0 || stage === 4) play('impact')
+        if (stage === 3) play('plunge')
+      }
+      if (crossed(1.62)) play('loss')
+    }
+    if (phase === 'CORRECT' && crossed(0.68) && stage < 3) play(['burst', 'debris', 'spray'][stage])
+    if (phase === 'TRANSITION') {
+      if (stage === 1 && crossed(2.6)) play('rush')
+      if (stage === 2 && crossed(2.36)) play('impact')
+      if (stage === 3 && crossed(2.17)) play('gate')
+    }
+  }
+
+  function update(frame) {
+    if (!ctx || signal.aborted || background || document.hidden || frame.paused || room.clock.paused) return
+    events(frame)
+    const { phase, stage, age, speed, remaining, curve = 0 } = frame
+    const title = phase === 'HOME',
+      end = phase === 'RESULT' || phase === 'FINISH'
+    const wrong = phase === 'WRONG',
+      fake = phase === 'FAKE_OUT'
+    const sprint = phase === 'CORRECT' || phase === 'TRANSITION'
+    const crossing = phase === 'TRANSITION' && age >= 2.85
+    const hold = phase === 'SUSPENSE'
+    const lock = phase === 'ANSWER_LOCKED'
+    const quiet = hold
+      ? 1 - smooth((age - (stage === 4 ? tuning.finalSuspense : tuning.suspense) + 0.54) / 0.3)
+      : 1
+    const airborne = fake || wrong
+    const volume = end ? 0 : quiet * (airborne ? 0.12 : hold ? 0.52 : 1)
+    const env = crossing && stage < 4 ? stage + 1 : stage
+    const urgency = phase === 'ANSWERING' ? smooth(1 - remaining / 5) : 0
+    const cue = title ? 'title' : end || airborne || hold || (stage === 4 && sprint) ? '' : 'leg' + stage
+    if (stageMusic && cue !== stageMusic) layer(stageMusic, 0, 1, 0, hold ? 0.06 : 0.13)
+    stageMusic = cue
+    if (cue) {
+      const intensity = title ? 0.26 : lock ? 0.092 : sprint ? 0.56 : 0.39 + urgency * 0.07
+      layer(cue, intensity, 1, 0, sprint && age < 0.42 ? 0.18 : 0.09)
+    }
+    layer('magma', env <= 1 ? 0.105 * volume : 0, env ? 0.74 : 0.89, 1380, 0.14)
+    layer('river', env === 2 ? 0.16 * volume : env === 3 ? 0.048 * volume : 0, 1, 2490, 0.15)
+    layer('birds', env === 2 ? 2.18 * volume : 0, 1, 0, 0.15)
+    layer('flames', env === 0 || env === 4 ? 0.15 * volume : 0, env ? 0.92 : 0.68, 4300, 0.15)
+    const v = clamp(speed / 40)
+    const roll = speed > 0 && !airborne ? volume : 0
+    layer('axles', (0.12 + 0.25 * v) * roll, Math.max(0.34, speed / jointSpeed), 0, 0.035)
+    layer('clatter', (0.08 + v * 0.15) * roll, 0.61 + v, 880 + 3030 * v, 0.054)
+    const bend = clamp(Math.abs(curve))
+    layer('flange', bend > 0.035 ? bend * 0.16 * roll : 0, 1, 1200 + 930 * v + 340 * bend, 0.08)
+    const gust = airborne
+      ? (wrong ? 0.24 * smooth((contactTime[stage] - age) / 0.16) : 0.19) * smooth(age)
+      : v * v * volume * 0.25
+    layer('wind', gust, 1, 240 + 1050 * (airborne ? smooth(age) : v), 0.052)
+    if (!last || last.stage !== stage || last.phase !== phase) {
+      echoSend.gain.setTargetAtTime((stage < 2 || stage === 4) && !hold ? 0.24 : 0.06, ctx.currentTime, 0.071)
+    }
+    last = frame
   }
 
   function dispose() {
-    if (disposed) return
-    disposed = true
-    pending.abort()
+    controller.abort()
+    shots.clear()
+    layers.clear()
     tracks.clear()
     if (ctx && ctx.state !== 'closed') ctx.close().catch(() => {})
-    ctx = score = effects = rails = noise = playing = rolling = null
+    ctx = decoder = synth = music = effects = echo = echoSend = last = null
   }
 
-  return { unlock, music, play, run, dispose }
+  return { unlock, play, update, dispose }
 }

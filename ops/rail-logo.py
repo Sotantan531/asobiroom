@@ -1,4 +1,4 @@
-"""Outline the original wordmark using the system Noto Sans CJK JP Bold (OFL)."""
+"""Outline the legacy 星図の特急 wordmark. For the new title use rail-hud.py."""
 from fontTools.ttLib import TTFont
 from fontTools.pens.svgPathPen import SVGPathPen
 from pathlib import Path
@@ -39,4 +39,4 @@ out.append('''<path transform="translate(624 76) rotate(13)" d="M0-61L18-25L60-1
 <path transform="translate(624 76) rotate(13)" d="M0-49L15-20L49-13L24 13L31 47L0 32L-31 47L-24 13L-49-13L-15-20Z" fill="none" stroke="white" stroke-width="5"/>
 <use xlink:href="#spark" x="602" y="61"/><use xlink:href="#spark" x="157" y="91"/><use xlink:href="#spark" x="490" y="260"/><use xlink:href="#spark" transform="translate(58 278) scale(.68)"/>
 </g></svg>''')
-Path('treasure-rail/logo.svg').write_text('\n'.join(out))
+Path('treasure-rail/express/logo.svg').write_text('\n'.join(out))

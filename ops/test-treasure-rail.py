@@ -1,137 +1,256 @@
-"""Local Chromium smoke, UI and journey regression. Start a static server at the repo root.
-python ops/test-treasure-rail.py http://127.0.0.1:3022/treasure-rail/ /tmp/rail
+"""Local Chromium regression, with deterministic game time and actual player inputs.
+Start a static server at the repo root. Only use the loopback address.
+  python ops/test-treasure-rail.py http://127.0.0.1:3022/treasure-rail/ /tmp/rail
+Add --dom for the same tests with only the WebGL renderer stubbed out.
 """
-from playwright.sync_api import sync_playwright
+import argparse
 from pathlib import Path
 from urllib.parse import urlsplit
-import sys
 
-url,folder=sys.argv[1:3]
-assert urlsplit(url).hostname in ('localhost','127.0.0.1')
-dest=Path(folder)
+from playwright.sync_api import sync_playwright
+
+parser = argparse.ArgumentParser()
+parser.add_argument('url')
+parser.add_argument('folder',type=Path)
+parser.add_argument('--dom',action='store_true')
+args = parser.parse_args()
+url = args.url.rstrip('/')+'/'
+origin = urlsplit(url)
+assert origin.hostname in ('localhost','127.0.0.1')
+dest = args.folder
 dest.mkdir(parents=True,exist_ok=True)
+errors = []
+print('DOM-only' if args.dom else 'WebGL 2',url,flush=True)
+
 with sync_playwright() as p:
-    b=p.chromium.launch(executable_path='/usr/bin/chromium', args=['--enable-unsafe-swiftshader'])
-    pg=b.new_page(viewport=dict(width=390,height=844),has_touch=True)
-    errors=[]
+    b = p.chromium.launch(executable_path='/usr/bin/chromium',args=['--enable-unsafe-swiftshader'])
+    pg = b.new_page(viewport=dict(width=667,height=375),has_touch=True,locale='ja-JP')
+    pg.set_default_timeout(18000)
+    cdp = pg.context.new_cdp_session(pg)
+
+    def guard(route):
+        target = urlsplit(route.request.url)
+        if target.netloc != origin.netloc or route.request.method!='GET':
+            errors.append('non-local request: ' + route.request.url)
+            return route.abort()
+        if args.dom and route.request.url == url+'view.js':
+            return route.fulfill(content_type='text/javascript',body="""
+              export async function createView() {
+                return { draw(){}, quality(){}, stats(){return {}}, still(){}, dispose(){} }
+              }
+            """)
+        route.continue_()
+
+    pg.route('**/*',guard)
     pg.on('pageerror',lambda e: errors.append(str(e)))
     pg.on('console',lambda e:errors.append(e.text) if e.type=='error' else None)
-    pg.on('request',lambda r:errors.append(r.url) if not r.url.startswith(urlsplit(url).scheme+'://'+urlsplit(url).netloc+'/') else None)
-    pg.on('response',lambda r: errors.append(r.url) if r.status>=400 else None)
+    pg.on('response',lambda r:errors.append(r.url) if r.status>=400 else None)
+    pg.add_init_script("""
+      localStorage.setItem('asobiroom.dev.treasure-rail.v1',JSON.stringify({quality:1}))
+      window.audioContexts=[]
+      window.AudioContext=class extends AudioContext {
+        constructor(...params){ super(...params); audioContexts.push(this) }
+      }
+    """)
     pg.goto(url+'?test=1')
-    pg.wait_for_function('!!window.rail')
+    pg.wait_for_function('!!window.rail',timeout=60000)
+
+    def state():
+        return pg.evaluate('rail.state()')
+
     def step(ms=0,phase=None):
-        state=pg.evaluate('ms=>rail.step(ms)',ms)
-        if phase:assert phase==state['phase'],state
-        return state
+        assert ms >= 0, (ms,state())
+        s = pg.evaluate('ms=>rail.step(ms)',ms)
+        if phase:
+            assert phase==s['phase'],(phase,s,errors)
+        return s
+
+    def finish_phase(duration,next_phase):
+        return step(duration-round(state()['age']*1000),next_phase)
+
     def snap(key):
-        pg.wait_for_timeout(540)
-        pg.screenshot(path=dest/(key+'.png'))
-    def resize(w,h):
-        pg.set_viewport_size(dict(width=w,height=h))
-        pg.wait_for_timeout(100)
-        step()
+        if not args.dom:
+            pg.evaluate('Promise.all([...document.images].filter(i=>i.src&&!i.hidden).map(i=>i.decode()))')
+            pg.screenshot(path=dest/(key+'.png'))
+
     def tap(sel):
         pg.locator(sel).tap()
-    def check():
-        assert pg.evaluate("""()=>[...document.querySelectorAll('button,#card,#menu p,#hint,#hud')].every(b=>{
-          if(b.closest('dialog'))return true
-          const r=b.getBoundingClientRect()
-          if(!r.width)return true
-          return r.top>=-1&&r.bottom<=innerHeight+1&&r.x>=-1&&r.right<=innerWidth+1&&b.scrollWidth<=b.offsetWidth+1
-        })"""),pg.evaluate('()=>[innerWidth,innerHeight]')
-    step(550)
+
+    def press(side):
+        pg.keyboard.press('ArrowRight' if side==1 else 'ArrowLeft')
+
+    def swipe_right():
+        for event,x in [('touchStart',134),('touchMove',350),('touchMove',403),('touchEnd',None)]:
+            cdp.send('Input.dispatchTouchEvent',{
+                'type':event,'touchPoints':[] if x is None else [dict(x=x,y=310,id=21)]
+            })
+
+    def ask(stage,practice=False):
+        if state()['phase']=='INTRO':
+            finish_phase(1600,'RUNNING')
+        finish_phase(800,'QUESTION_INTRO')
+        step(860,'QUESTION_INTRO')
+        assert pg.locator('#left').is_visible() and pg.locator('#timer').is_hidden()
+        s = finish_phase(950,'ANSWERING')
+        assert s['stage']==stage and s['practice']==practice, s
+        assert s['until']==(15000 if practice else 8000),s
+        assert pg.locator('#timer').is_visible()
+        return s
+
+    def reveal(stage,success,pattern=None):
+        s = state()
+        selected = s['side']
+        step(s['until'],'ANSWER_LOCKED')
+        # Attempts to switch during the lock cannot affect score or UI.
+        press(-selected if selected else 1)
+        assert step(570,'ANSWER_LOCKED')['side']==selected
+        if selected:
+            panel = pg.locator('#left' if selected==-1 else '#right').bounding_box()
+            assert abs(panel['x']+panel['width']/2-pg.viewport_size['width']/2)<1
+        else:
+            assert '時間切れ' in pg.locator('#reveal').inner_text()
+        finish_phase(1050,'SUSPENSE')
+        assert pg.locator('#reveal').is_hidden() and pg.locator('#controls').is_hidden()
+        if stage==3:
+            finish_phase(1300,'FAKE_OUT')
+            fake = step(1400,'FAKE_OUT')
+            assert pg.locator('#reveal').is_hidden()
+            if pattern is not None:
+                assert fake['pattern']==pattern,fake
+                snap('fake-'+str(pattern))
+        finish_phase(2000 if stage==3 else 2400 if stage==4 else 1300,
+                     'CORRECT' if success else 'WRONG')
+        if success:
+            step(460,'CORRECT')
+            assert pg.locator('#stamp').is_visible()
+            finish_phase(1400,'TRANSITION')
+            if stage==4:
+                finish_phase(2850,'FINISH')
+                step(900,'FINISH')
+                snap('finish')
+                finish_phase(2500,'RESULT')
+            else:
+                finish_phase(3800,'RESULT' if s['practice'] else 'RUNNING')
+        else:
+            step(1110,'WRONG')
+            assert pg.locator('#reveal').is_hidden()
+            snap('fall-'+str(stage+1))
+            step(690,'WRONG')
+            assert 'GAME OVER' in pg.locator('#reveal').inner_text()
+            finish_phase(2650,'RESULT')
+            assert pg.locator('#log .miss').count()==1
+
+    step(400,'HOME')
     snap('title')
     tap('#mute')
     assert pg.evaluate('AsobiRoom.levels.muted')
     tap('#mute')
     tap('#help')
     tap('#guide button')
-    sizes=[(375,667),(390,844),(430,932),(768,1024),(844,390),(1440,900),(1920,1080)]
-    for w,h in sizes:
-        resize(w,h)
-        check()
-        if w in (375,844,1440,768):snap(f'menu-{w}')
-    resize(390,844)
-    tap('#start')
-    step(910,'launch')
-    step(800,'ask')
-    before=step(2500,'ask')
-    tap('#left')
-    pg.keyboard.press('Escape')
-    assert pg.locator('#break').is_visible() and step()['paused']
-    pg.keyboard.press('Escape')
-    assert not step()['paused']
-    tap('#pause')
-    pg.locator("#motion").click()
-    pg.locator("#motion").click()
-    assert step(60000)['until']==before['until']
+    tap('#settingsBtn')
+    for option in ['#motion','#comfort','#blur']:
+        tap(option)
+        tap(option)
+    pg.locator('#quality').select_option('1')
     tap('#break [data-close]')
-    assert not step()['paused']
-    tap('#right')
-    assert step(1500)['side']==1
-    for w,h in sizes:
-        resize(w,h)
-        check()
-        if w in (375,844,1440,768):snap(f'question-{w}')
-    resize(390,844)
-    for stage in range(5):
-        if stage:
-            step(1650,'ask')
-            step(4900)
-        state=step(2250,'ask')
-        assert stage==state['stage']
-        snap('area'+str(stage+1))
-        print(stage,state['stats'],flush=True)
-        key='ArrowRight' if state['right']==1 else 'ArrowLeft'
-        pg.keyboard.press(key)
-        pg.keyboard.press('Enter')
-        step(125,'rush')
-        step(1050,'fork')
-        if stage==0:snap('gate')
-        step(940,'got')
-        if stage==1:snap('jewel')
-        step(1100,'got')
-        if stage==2:snap('cheer')
-        step(1400,'launch' if stage<4 else 'finish')
-    step(1520,'finish')
-    snap('finish')
-    state=step(1900,'result')
+    pg.evaluate('rail.pattern(0)')
+    tap('#start')
+    pg.wait_for_function('audioContexts.some(c => c.state==="running")')
+    assert state()['phase']=='INTRO'
+    for i in range(5):
+        start = ask(i)
+        step(3440,'ANSWERING')
+        assert pg.locator('#timer').inner_text()=='5'
+        snap('area'+str(i+1))
+        if i==0:
+            tap('#left')
+            assert state()['side']==-1
+            swipe_right()
+            assert state()['side']==1
+            pg.touchscreen.tap(80,276)
+            assert state()['side']==-1
+            pg.locator('#right').click()
+            assert state()['side']==1
+            pg.keyboard.press('a')
+            assert state()['side']==-1
+            pg.keyboard.press('d')
+            assert state()['side']==1
+            before = state()
+            pg.keyboard.press('Escape')
+            assert pg.locator('#break').is_visible() and state()['paused']
+            pg.wait_for_function('audioContexts.every(c=>c.state==="suspended")')
+            assert step(60000)['until']==before['until']
+            pg.keyboard.press('Escape')
+            assert not state()['paused']
+            pg.wait_for_function('audioContexts.some(c=>c.state==="running")')
+            # Simulate a visibility transition without relying on the OS scheduler.
+            pg.evaluate("""() => {
+              Object.defineProperty(document,'hidden',{value:true,configurable:true})
+              document.dispatchEvent(new Event('visibilitychange'))
+              delete document.hidden
+              document.dispatchEvent(new Event('visibilitychange'))
+            }""")
+            assert state()['paused']
+            pg.set_viewport_size(dict(width=390,height=844))
+            tap('#break [data-close]')
+            assert step()['until']==before['until'] and state()['side']==1
+            snap('rotation')
+            pg.set_viewport_size(dict(width=667,height=375))
+            if state()['paused']:
+                tap('#break [data-close]')
+            press(-start['right'])
+            step(state()['until']-1,'ANSWERING')
+            pg.keyboard.press('Enter')
+            assert state()['phase']=='ANSWERING'
+        press(start['right'])
+        assert state()['side']==start['right']
+        reveal(i,True,0 if i==3 else None)
+        print('Stage',i+1,state()['stats'],flush=True)
+
+    finished = state()
+    assert 5000<=finished['score']<=10000
+    assert pg.locator('#log article').count()==5
+    assert '完全クリア' in pg.locator('#result h2').inner_text()
     snap('score')
-    assert state['score']>=5000
+    tap('#result [data-ranks]')
+    assert pg.locator('#ranklist li').count()==1
+    tap('#ranks [data-close]')
     tap('#retry')
-    assert step(1700,'ask')['score']==0
-    assert step(9999,'ask')['until']==1
-    step(1,'fork')
-    step(750,'fail')
-    step(1500,'result')
+    assert state()['score']==0
+    ask(0)
+    reveal(0,False)
     assert '未選択' in pg.locator('#log').inner_text()
     tap('#result [data-home]')
-    step(500,'home')
-    tap('#practice')
-    tap('#stages button:nth-child(4)')
-    state=step(1700,'ask')
-    assert state['stage']==3 and state['until']==15000
-    miss='#left' if state['right']==1 else '#right'
-    tap(miss)
-    step(15000,'fork')
-    step(1950,'fail')
-    snap('fall')
-    step(1600,'result')
-    tap('#retry')
-    state=step(1750,'ask')
-    win='#right' if state['right']==1 else '#left'
-    tap(win)
-    tap(win)
-    pg.keyboard.press('Enter')
-    step(510,'rush')
-    step(2400,'got')
-    step(2600,'result')
-    assert pg.locator('#result h2').inner_text()=='正解！'
-    tap('#result [data-home]')
-    step(1000,'home')
-    assert int(pg.locator('#best').inner_text().replace(',','').split()[0])>=5000
-    print('after cycle',step()['stats'])
+    assert state()['phase']=='HOME'
+    best = pg.locator('#best').inner_text()
+    assert int(best.replace(',','').split()[0])==finished['score']
+    # Each location has its own wrong-answer transition, including the final door.
+    for i in range(5):
+        tap('#practice')
+        tap(f'#stages [data-stage="{i}"]')
+        s = ask(i,True)
+        press(-s['right'])
+        reveal(i,False)
+        assert '未選択' not in pg.locator('#log').inner_text()
+        tap('#result [data-home]')
+        assert pg.locator('#best').inner_text()==best
+    for pattern in [1,2]:
+        pg.evaluate('pattern=>rail.pattern(pattern)',pattern)
+        tap('#practice')
+        tap('#stages [data-stage="3"]')
+        s = ask(3,True)
+        press(s['right'])
+        press(s['right'])
+        assert state()['phase']=='ANSWERING'
+        reveal(3,True,pattern)
+        assert pg.locator('#result h2').inner_text()=='正解！'
+        tap('#result [data-home]')
+    tap('#start')
+    ask(0)
+    tap('#pause')
+    tap('#break [data-home]')
+    step(500,'HOME')
+    assert not state()['paused'] and pg.locator('#best').inner_text()==best
     assert not errors,errors
-    print('PASS')
     b.close()
+    print('PASS')

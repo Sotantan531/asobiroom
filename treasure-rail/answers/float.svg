@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 500 300">
+  <defs>
+    <linearGradient id="gold" x2=".25" y2="1">
+      <stop stop-color="#fff6b2"/><stop offset=".5" stop-color="#ffc849"/><stop offset="1" stop-color="#b76a1a"/>
+    </linearGradient>
+    <pattern id="grid" width="25" height="25" patternUnits="userSpaceOnUse">
+      <rect width="25" height="25" fill="#142d3e" stroke="#274659"/>
+    </pattern>
+
+  </defs>
+  <rect height="300" width="500" fill="url(#grid)"/>
+  <g transform="translate(250 150)" stroke-linejoin="round" stroke-linecap="round"><path d="M-124 -133L-106 127Q-105 132 -98 132H98Q105 132 106 127L124 -133" fill="#abd1f71c" stroke="#d6ffff" stroke-width="7"/><g transform="translate(0 -4)"><path d="M-49 -49H49V49H-49Z" fill="#b6f5fa" stroke="#eaffff" stroke-width="6"/><path d="M-34 -35H27L-33 25Z" fill="#f9ffff" stroke="none" stroke-width="4"/><path d="M-33 28L21 -34M-6 25L26 -12" fill="none" stroke="#ecffff" stroke-width="4"/></g><path d="M-117 -41 Q-81 -50 -40 -41 T42 -41 T117 -41L106 125H-106Z" fill="#179df77a" stroke="#6feafa" stroke-width="3"/></g>
+</svg>
