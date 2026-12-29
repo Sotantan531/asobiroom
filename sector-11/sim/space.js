@@ -85,12 +85,22 @@ export function createSpace(map, dynamic = []) {
     let x = p.x + dx, z = p.z + dz;
     for (let i = 0; i <= (slide ? 3 : 0); i++) {
       if (!support(p, x, z, profile.r, out)) return false;
-      if (!collision(x, out.y, z, profile, contact, moving)) return true;
+      const hit = collision(x, out.y, z, profile, contact, moving);
+      if (!hit) return true;
       x += contact.x;
       z += contact.z;
       // A secondary contact can slide along a wall, never grant free travel.
       const u = x - p.x, v = z - p.z;
-      if (u * u + v * v > limit + 1e-8 || u * dx + v * dz < 0) return false;
+      if (u * dx + v * dz < 0) return false;
+      if (u*u + v*v > limit + 1e-8) {
+        // The rounded side of a first step turns into a vertical face
+        // within a stride. Shorten and recheck the new contact against
+        // the current budget, including at that change of tangent.
+        if (hit.surface?.kind !== 'ramp') return false;
+        const k = Math.sqrt(limit / (u*u + v*v));
+        x = p.x + k*u;
+        z = p.z + k*v;
+      }
     }
     return false;
   }

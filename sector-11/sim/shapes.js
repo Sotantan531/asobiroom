@@ -136,7 +136,9 @@ export function overlaps(o, x, y, z, r, height, out) {
     // on the last riser, but collide with its underside from the floor below.
     const du = o.rise * clamp(u, -o.u, o.u);
     high += du;
-    if (high <= y + (o.surface.kind === 'ramp' ? 0.025 : 0.28)) return false;
+    // Slopes are continuous. A flat dead zone before the toe would
+    // suddenly introduce a full side contact once the threshold is met.
+    if (high <= y + (o.surface.kind === 'ramp' ? 1e-6 : 0.28)) return false;
     if (o.surface.kind === 'floor' && high <= y + r + 0.12 &&
         (x < o.x0 || x > o.x1 || z < o.z0 || z > o.z1)) return false;
     if (o.surface.kind === 'spiral' && high <= y + 0.28 + Math.abs(o.rise) * r) {
@@ -165,7 +167,18 @@ export function overlaps(o, x, y, z, r, height, out) {
   const d2 = dx * dx + dz * dz;
   if (d2 + 1e-12 >= limit2) return false;
   if (out) {
-    if (d2 > 1e-18) {
+    if (o.surface?.kind === 'ramp' && !dx && dz && dy > 0 && high < y + r) {
+      // A rounded foot can brush the sloping side of the first riser.
+      // In a level approach the clearance boundary is the concave arc
+      // |dz| = sqrt(r² - (y + r - high(u))²). Project onto its tangent
+      // in both axes. A purely lateral correction adds distance and the
+      // sliding solver would reject travel parallel to the stair.
+      const width = Math.sqrt(radius2), slope = o.rise * dy / width;
+      const sep = (width - Math.abs(dz) + 1e-6) / (1 + slope*slope);
+      const du = -slope * sep, dv = Math.sign(dz) * sep;
+      out.x = du * o.c + dv * o.s;
+      out.z = dv * o.c - du * o.s;
+    } else if (d2 > 1e-18) {
       const t = (Math.sqrt(limit2) + 1e-6) / Math.sqrt(d2) - 1;
       out.x = (dx * o.c + dz * o.s) * t;
       out.z = (dz * o.c - dx * o.s) * t;

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {createSpace} from '../../../sector-11/sim/space.js';
 import {createNavigation} from '../../../sector-11/sim/navigation.js';
 import {searcher} from '../../../sector-11/sim/search.js';
-import {STATUE, PLAYER} from '../../../sector-11/sim/tuning.js';
+import {STATUE, PLAYER, WALK, DASH, HZ} from '../../../sector-11/sim/tuning.js';
 import { buildMap } from '../../../sector-11/world/map.js';
 import { gateShape, shape } from '../../../sector-11/sim/shapes.js';
 import { LIMBS } from '../../../sector-11/sim/bodies.js';
@@ -129,3 +129,49 @@ for (const profile of [PLAYER, STATUE]) {
   assert(glass.collision(2,0,1,profile,null,[low]));
 }
 console.log('PASS thin partition, glass and low ceiling');
+
+// On the level floor beside the returning chapel stair, motion parallel to
+// the stairs has to slide laterally as well. The first rounded contact must
+// neither block the aisle nor add free movement to the step.
+const sideWalk = createSpace(buildMap());
+for (const profile of [PLAYER, STATUE]) for (const speed of [WALK, DASH]) {
+  const p = sideWalk.ground({ x:profile===PLAYER ? 6.66591 : 6.728, y:-6, z:2.4968 }, profile);
+  const step = speed/HZ;
+  for (let i=0; i<24; i++) {
+    const x=p.x, z=p.z;
+    sideWalk.move(p,0,-step,profile);
+    assert(Math.hypot(p.x-x,p.z-z)<=step+1e-6);
+    assert(p.z<z-.21*step);
+    assert.equal(p.y,-6);
+    assert(!sideWalk.collision(p.x,p.y,p.z,profile));
+  }
+}
+console.log('PASS level walk and sprint along the descending chapel flight');
+
+let approaches=0;
+// Start just outside the circular section of the toe. Test the left and
+// right sides of both ascending and descending stairs at oblique angles.
+for (const reverse of [false,true]) for (const yaw of [-2.1,-Math.PI/2,0,.721,Math.PI/2]) {
+  const ax=Math.cos(yaw), az=Math.sin(yaw);
+  const from=reverse ? {x1:5*ax,z1:5*az,y1:2,x2:0,z2:0,y2:0}
+                     : {x2:5*ax,z2:5*az,y2:2,x1:0,z1:0,y1:0};
+  const t=createSpace({floors:[{x:0,z:0,y:0,w:14,d:14,room:'level'}],
+    ramps:[{...from,w:2,room:'stair'}]});
+  for (const profile of [PLAYER,STATUE]) for (const speed of [WALK,DASH])
+    for (const dir of [-1,1]) for (const depth of [.042,.083,.185,.55,.948]) {
+      const side=dir*(1+profile.r*Math.sqrt(1-(1-depth)**2)+1e-4);
+      const run=profile.r*depth/.4, step=speed/HZ;
+      const p=t.ground({x:run*ax-side*az,y:0,z:run*az+side*ax},profile);
+      for(let j=0;j<30;j++) {
+        const x=p.x,z=p.z;
+        t.move(p,step*ax,step*az,profile);
+        assert(Math.hypot(p.x-x,p.z-z)<=step+1e-6);
+        assert(!t.collision(p.x,p.y,p.z,profile));
+        assert.equal(p.y,0);
+        assert((p.x-x)*ax+(p.z-z)*az>0, [yaw,reverse,dir,depth,profile.r,j]);
+      }
+      assert((p.x*ax+p.z*az-run)>step*24);
+      approaches++;
+    }
+}
+console.log('PASS',approaches,'riser contact sweeps at varying depths and azimuths');
