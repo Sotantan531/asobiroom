@@ -1,4 +1,5 @@
 import {arch,door,windowBay,E,W,N,S} from './plan.js';
+import {naveMemorials} from './memorial.js';
 import {beam} from './moon.js';
 
 export function cathedral(b) {
@@ -128,6 +129,7 @@ export function cathedral(b) {
     event('dust',s*2,12,5.65);
     event('rain',s*10.68,8,-8.2);
   }
+  naveMemorials(b);
   event('thunder',-9,11,1.8);
   event('candle',-6.15,1.54,.9);
   m.shafts.push(...[-15,-9,-3,3,9,15].map(z=>({room:'nave',x:beam.wall,y:beam.sill+beam.height*.5,z,w:beam.span,h:beam.height,depth:16,fall:beam.fall,drift:beam.drift})));
@@ -142,8 +144,8 @@ export function cathedral(b) {
     windowBay(-6.8,1.55,8.26,4.5,1.6),windowBay(0,10.3,8.42,10.3,0,'rose'),
     windowBay(6.8,1.55,8.26,4.5,1.6),
   ],.61);
-  plaque(-10.72,1.61,5.85,E,'聖像廊　／　中庭','CLAUSTRUM');
-  plaque(10.72,1.61,5.86,W,'書庫　／　食堂','BIBLIOTHECA');
+  plaque(-10.424,1.61,6,E,'聖像廊　／　中庭','CLAUSTRUM');
+  plaque(10.424,1.61,6,W,'書庫　／　食堂','BIBLIOTHECA');
 
   zone('altar','主祭壇',[-6.25,-24,6.25,-12.5,0,21],'nave');
   ramp(0,0,-12.5,0,.6,-14.3,12.5,'stone','none',4);
@@ -229,6 +231,7 @@ export function cathedral(b) {
   ceiling(-17,-29,16,-24,5.59);
   along(-29,-17,16,0,5.86,[-12,-6,0,6,12].map(t=>windowBay(t,2,1.39,2.7,1.22)));
   for(const x of [-14.35,-8.5,-2.85,2.85,8.5,13.45])prop('hanging',x,4.02,-26.4,0,1,{chain:1.4});
+  plaque(15.776,1.62,-24.815,W,'禁書庫','INTERDICTUM');
   note('letter','封蝋の残った手紙','庭園の噴水は、あちら側でも鳴っている。',1.04,.054,-27.48,.38);
   event('drip',-4.76,0,-26.63);
 }

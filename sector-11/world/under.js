@@ -1,3 +1,4 @@
+import {cryptMemorials} from './memorial.js';
 import {crossing,vent} from './moon.js';
 import {arch,door,grille,windowBay,E,W,S,N} from './plan.js';
 
@@ -63,7 +64,7 @@ export function catacombs(b) {
   box(16.69,-4,13.616,1.166,.269,.813,0,{kind:'optical',solid:false,source:'winch'});
   box(16.69,-3.713,13.049,.997,1.106,.124,0,{kind:'optical',solid:false,source:'winch'});
   site('lever','winch',16.49,-2.92,13.46);
-  plaque(11.25,-2.54,17.32,E,'納骨堂','OSSUARIUM');
+  plaque(11.244,-2.54,17.32,E,'納骨堂','OSSUARIUM');
   event('machine',16.42,-2,21.89);
   event('chain',17.53,-2,12.73);
   note('winchLog','巻上機の記録','地上の鍵は院長に。予備の歯車は禁書庫へ。',18.07,-3.94,13.93,.2);
@@ -148,7 +149,7 @@ export function catacombs(b) {
   pool(7.01,-4,14.57,4.08,3.74);
   shard(4,0,.05,-4,18.71,N);
   shard(4,1,-4.94,-4,-5.76);
-  plaque(10.74,-2.6,17.11,W,'歯車室','MACHINA');
+  plaque(10.756,-2.6,17.11,W,'歯車室','MACHINA');
   event('drip',7.07,-4,13.85);
   event('pebble',1.74,-1.1,6.77);
   event('tremor',-2.13,-4,19.7);
@@ -216,9 +217,11 @@ export function catacombs(b) {
   prop('bone',-13.487,-3.997,4.2,.949,.946);
   prop('bone',-13.609,-3.997,4.16,-.145,1.07);
   for (const x of [-23.28,-19.93,-16.79]){
-    furniture('pedestal',x,-4,-6.31,S,.97,.97,.63);
-    prop('urn',x,-3.36,-6.31);
-    prop('candles',x+.38,-4,-5.6);
+    // Keep a continuous pursuit lane behind all three plinths even with
+    // the projecting base and clustered shafts of the memorial wall.
+    furniture('pedestal',x,-4,-6.016,S,.97,.97,.63);
+    prop('urn',x,-3.36,-6.016);
+    prop('candles',x+.38,-4,-5.306);
   }
   across(-7,-25,-8,-4,0,[],.48,'damp');
   // The old funeral procession used the east gallery below the apse.
@@ -249,6 +252,7 @@ export function catacombs(b) {
   event('drip',-3.12,-4,-12.21);
   pool(-30.06,-4,2.13,3.6,2.61);
   pool(-3.12,-4,-12.21,4.09,3.4);
+  cryptMemorials(b);
   finalPassage(b);
 }
 

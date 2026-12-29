@@ -68,9 +68,8 @@ export function abbey(b) {
   ramp(12.81,0,-15.38,12.81,6,-5.1,2.53);
   portal('reading',12.81,4.67,-5.1,2.56,5.22);
   event('wind',12.4,2.8,8.79);
-  plaque(15.69,1.62,-18.72,W,'図書室　／　院長室 ↑','BIBLIOTHECA');
-  plaque(15.7,1.62,12.96,W,'食堂　／　厨房','REFECTORIUM');
-  plaque(15.7,1.62,-24.82,W,'禁書庫','INTERDICTUM');
+  plaque(15.346,1.62,-19.41,W,'図書室　／　院長室 ↑','BIBLIOTHECA');
+  plaque(15.776,1.62,12.96,W,'食堂　／　厨房','REFECTORIUM');
 
   zone('library','修道院図書室',[16,-19,34,7,0,13.9],'nave');
   floor(19,-19,34,7,0);
@@ -209,8 +208,9 @@ export function abbey(b) {
   event('book',33.11,8.7,-2.6);
   event('page',31.42,6.03,-9.17);
   event('creak',28.58,6,4.03);
-  plaque(19.78,7.64,-18.71,S,'院長室','ABBAS');
-  plaque(28.36,7.63,6.74,N,'修道士の居室','DORMITORIUM');
+  plaque(19.692,7.64,-18.704,S,'院長室','ABBAS',.788);
+  // The label is bolted to the first fluted upright, clear of the books.
+  plaque(29.265,7.63,6.126,N,'修道士の居室','DORMITORIUM');
   ceiling(11,-5.1,19,-.9,10.94,'wood');
 
   archive(b);
@@ -272,7 +272,7 @@ function archive(b) {
   rug(29,6,-23.91,4.87,7.98);
   event('page',28.42,6.84,-24.54);
   event('book',33.17,8,-25.74);
-  plaque(24.24,7.78,-19.87,W,'院長室','ABBAS');
+  plaque(24.276,7.78,-19.87,W,'院長室','ABBAS');
 }
 
 function kitchens(b) {
@@ -343,7 +343,7 @@ function kitchens(b) {
   prop('lantern',26.23,2,12.47,E);
   prop('hanging',29.01,3.44,10.21,0,1,{chain:2.26});
   prop('hanging',29.52,4.1,19.97,0,1,{chain:1.61});
-  plaque(31.51,1.47,23.77,N,'地下倉庫　／　歯車室','MACHINA');
+  plaque(31.51,1.47,23.776,N,'地下倉庫　／　歯車室','MACHINA');
   event('drip',29.31,0,14.64);
   zone('cells','修道士の居住区',[16,7,34,31,6,12]);
   floor(16,7,34,19,6,'wood');

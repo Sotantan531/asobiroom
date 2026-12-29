@@ -6,7 +6,7 @@ export function plan() {
   const m = {
     rooms: [], floors: [], rugs: [], water: [], boxes: [], cylinders: [], ramps: [], spirals: [],
     doors: [], gates: [], sites: [], events: [], props: [], walls: [], rails: [], piers: [],
-    portals: [], glyphs: [], ceilings: [], benches: [], stacks: [], arcades: [], shafts: [],
+    portals: [], glyphs: [], ceilings: [], benches: [], stacks: [], arcades: [], shafts: [], memorials: [],
   };
   let room;
   function zone(id, name, volume, sound = 'room') {
@@ -153,7 +153,7 @@ export function plan() {
     prop('candle',x+Math.cos(rot)*.21,y+.86,z-Math.sin(rot)*.21,rot,.8);
   }
   function note(id,label,text,x,y,z,rot=0){site('record',id,x,y,z,{label,text,rot});}
-  function plaque(x,y,z,rot,text,small=''){m.glyphs.push({room,x,y,z,rot,text,small});}
+  function plaque(x,y,z,rot,text,small='',scale=1){m.glyphs.push({room,x,y,z,rot,text,small,scale});}
   return {m,zone,floor,ceiling,box,post,pier,arcade,gate,portal,along,across,rail,ramp,prop,furniture,
     bench,stack,rug,pool,event,site,shard,note,plaque};
 }

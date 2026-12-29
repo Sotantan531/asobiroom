@@ -4,6 +4,7 @@ import {pointed,archMesh,piers,foil} from './tracery.js';
 import {window} from './glass.js';
 import {vaults} from './vault.js';
 import {chancel} from './chancel.js';
+import {memorials} from './memorial.js';
 import {oakWall} from './cells.js';
 
 function paving(m,p){
@@ -232,6 +233,7 @@ export function* masonry(yard,map){
       yard.static(q,m=>m.paint('course').box(0,0,0,q.w,q.h,q.d));
     }
   }
+  memorials(yard,map);
   yield .392;
   chancel(yard);
   yield .4;

@@ -33,7 +33,7 @@ export function cloister(b) {
     if(k%2)pool(-14,0,z+2,3.5,2.37);
     if(k!==2&&k!==7)prop('vine',-16.76,4.96,z+.48,E,.94);
   }
-  plaque(-11.28,1.72,-13.67,W,'彫像展示回廊','PROCESSIO');
+  plaque(-11.28,1.72,-15.519,W,'彫像展示回廊','PROCESSIO');
   shard(0,1,-15.88,0,2.08,E);
   event('candle',-12.51,.28,-9.16);
   event('wind',-16.5,1.89,9.35);
@@ -110,7 +110,7 @@ export function cloister(b) {
   }
   box(-34.74,0,-6.44,1.81,1.47,3.48,.09,{kind:'collapse'});
   prop('collapse',-34.74,0,-6.44,.09);
-  plaque(-35.68,1.43,14.16,E,'地下搬入路','CRYPTA');
+  plaque(-35.685,1.43,14.16,E,'地下搬入路','CRYPTA');
   event('pebble',-34.48,3.9,-6.26);
   event('drip',-32.17,2,2.38);
 
@@ -121,7 +121,7 @@ export function cloister(b) {
   prop('candlestand',-12.17,0,-22.27);
   prop('candles',-12.34,0,-22.68,N);
   rug(-14,0,-20.76,2.2,6.3);
-  plaque(-11.3,1.61,-18.32,W,'鐘楼','CAMPANA');
+  plaque(-11.284,1.61,-18.32,W,'鐘楼','CAMPANA');
 
   zone('tower','鐘楼下の広間',[-36,-29,-17,-17,0,15],'tower');
   floor(-36,-29,-17,-17);

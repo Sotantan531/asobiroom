@@ -34,6 +34,13 @@ export async function lettering(map) {
 export function markers(yard,map) {
   const rows=Math.ceil(map.glyphs.length/cols);
   const id=yard.design('cartouche',m=>{
+    // A short wrought standoff ties the plate to the masonry or casework.
+    // Some locations straddle a rib, so the perimeter is deliberately open.
+    m.paint('iron',.76).box(0,-.061,-.073,.107,.122,.125,.009);
+    m.paint('iron',.88).box(0,-.122,-.124,.193,.244,.032,.012);
+    for(const sign of [-1,1]){
+      m.paint('iron').tube([[0,0,-.082],[.145*sign,0,-.058],[.22*sign,0,-.021]],.018,6);
+    }
     m.paint('iron',.63).box(0,-.22,.006,1.363,.44,.068,.017);
     m.paint('brass',.54).box(0,-.208,.048,1.345,.416,.027,.008);
     m.paint('heart').box(0,-.184,.067,1.301,.368,.022,.004);
