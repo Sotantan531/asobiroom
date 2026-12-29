@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 987 190" role="img" aria-label="BRAIN LIFT">
+<defs>
+ <linearGradient id="ice" x2="0" y2="1">
+  <stop stop-color="#fff"/><stop offset=".38" stop-color="#f4fcff"/><stop offset=".56" stop-color="#d5eaff"/><stop offset=".59" stop-color="#b1d0ef"/><stop offset="1" stop-color="#fff"/>
+ </linearGradient>
+ <linearGradient id="beam" x2="0" y2="1">
+  <stop stop-color="#fffda0"/><stop offset=".36" stop-color="#f6ff37"/><stop offset="1" stop-color="#c5f600"/>
+ </linearGradient>
+ <g id="letters" fill-rule="evenodd">
+  <path d="M0 0H80L97 15V50L84 61 98 71V109L80 126H0Z M32 26V50H63L66 46V30L62 26Z M32 75V99H62L66 95V79L62 75Z"/>
+  <path transform="translate(108)" d="M0 0H82L99 16V67L82 83 103 126H66L47 86H32V126H0Z M32 27V59H61L66 54V31L62 27Z"/>
+  <path transform="translate(211)" d="M0 126L33 0H89L119 126H84L80 104H39L34 126Z M45 78H74L64 27H57Z"/>
+  <path d="M337 0H371V126H337Z M384 126V0H418L458 67V0H490V126H457L416 59V126Z"/>
+ </g>
+ <g id="up">
+  <path d="M0 10L52 -23 104 10V43L52 11 0 43Z M0 56L52 24 104 56V88L52 57 0 88Z M0 101L52 70 104 101V132L52 101 0 132Z"/>
+ </g>
+ <g id="lift">
+  <path d="M0 0H34V97H88V126H0Z M97 0H131V126H97Z M144 0H234V29H177V52H226V80H177V126H144Z M242 0H340V30H308V126H274V30H242Z"/>
+ </g>
+ <g id="all"><use xlink:href="#letters"/><use x="506" xlink:href="#up"/><use x="626" xlink:href="#lift"/></g>
+</defs>
+<g transform="translate(41 36) skewX(-12) scale(.963 1)">
+ <use xlink:href="#all" y="6" stroke="#041224" stroke-width="13" stroke-linejoin="round" fill="#07182b"/>
+ <use xlink:href="#all" y="7" fill="#1c466b" stroke="#3581a9" stroke-width="2"/>
+ <use xlink:href="#letters" fill="url(#ice)" stroke="#fff" stroke-width="2"/>
+ <use x="506" xlink:href="#up" fill="url(#beam)" stroke="#fcffb4" stroke-width="2"/>
+ <use x="626" xlink:href="#lift" fill="url(#beam)" stroke="#fcffb4" stroke-width="2"/>
+</g></svg>

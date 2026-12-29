@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1100" height="390" viewBox="0 0 1100 390">
+ <title>ブレインリフト　BRAIN LIFT</title>
+ <defs>
+  <linearGradient id="alloy" x2="0" y2="1">
+   <stop stop-color="#f8fbff"/><stop offset=".05" stop-color="#adb1ba"/><stop offset=".28" stop-color="#e8e9eb"/><stop offset=".43" stop-color="#fff"/><stop offset=".51" stop-color="#cfd8e2"/><stop offset=".53" stop-color="#777e89"/><stop offset=".69" stop-color="#b4bac0"/><stop offset=".92" stop-color="#fff"/><stop offset="1" stop-color="#9ca0aa"/>
+  </linearGradient>
+  <linearGradient id="bevel" x2="0" y2="1">
+   <stop stop-color="#fff"/><stop offset=".16" stop-color="#e1e6ea"/><stop offset=".36" stop-color="#525761"/><stop offset=".49" stop-color="#fafbff"/><stop offset=".66" stop-color="#303239"/><stop offset=".84" stop-color="#f9f9fc"/><stop offset="1" stop-color="#646975"/>
+  </linearGradient>
+  <linearGradient id="depth" x2=".95" y2=".25">
+   <stop stop-color="#20252b"/><stop offset=".17" stop-color="#7b8594"/><stop offset=".42" stop-color="#272d38"/><stop offset=".58" stop-color="#686f78"/><stop offset=".74" stop-color="#12151b"/><stop offset="1" stop-color="#727888"/>
+  </linearGradient>
+  <linearGradient id="ruby" x2="0" y2="1">
+   <stop stop-color="#fff4a2"/><stop offset=".08" stop-color="#ffb241"/><stop offset=".31" stop-color="#ff5724"/><stop offset=".45" stop-color="#ff3f14"/><stop offset=".49" stop-color="#ff4b0f"/><stop offset=".5" stop-color="#c81d06"/><stop offset=".64" stop-color="#e82605"/><stop offset=".88" stop-color="#fc430b"/><stop offset="1" stop-color="#ff8a1b"/>
+  </linearGradient>
+  <linearGradient id="rim" x2="0" y2="1">
+   <stop stop-color="#ffe979"/><stop offset=".31" stop-color="#ffbc2b"/><stop offset=".52" stop-color="#8c1400"/><stop offset=".77" stop-color="#b21100"/><stop offset="1" stop-color="#7a0705"/>
+  </linearGradient>
+  <filter id="shadow" x="-12%" y="-30%" width="130%" height="180%"><feGaussianBlur stdDeviation="6"/></filter>
+  <!-- Drawn as individual silhouettes, with identical geometry on every platform. -->
+  <g id="kana">
+   <path d="M0 15H69L76 32H111C108 81 80 114 29 122L14 94Q66 89 76 45H0ZM77 4L90 1L98 22L84 24ZM100 2L114 0L122 21L108 23Z"/>
+   <path transform="translate(142)" d="M0 8H33V81Q66 69 85 30L109 51Q80 109 12 120L0 108Z"/>
+   <path transform="translate(267)" d="M2 58Q60 39 91 0L119 18Q99 42 80 54V121H47V75Q26 85 11 89Z"/>
+   <path transform="translate(404)" d="M1 32L16 6Q39 13 60 29L43 56Q24 41 1 32ZM5 88Q69 83 89 23L117 43Q94 110 13 120Z"/>
+   <path transform="translate(545)" d="M0 7H32V72H0ZM70 4H102V52Q102 111 36 122L20 95Q70 88 70 49Z"/>
+   <path transform="translate(675)" d="M0 11H113Q111 103 27 121L11 92Q67 81 75 42H0Z"/>
+   <path transform="translate(818)" d="M0 3H33V36Q72 45 100 60L86 91Q60 76 33 68V122H0Z"/>
+  </g>
+  <g id="latin" fill-rule="evenodd">
+   <path d="M0 0H68Q103 0 103 36V61Q103 79 86 86Q106 91 106 112V144Q106 179 72 179H0V154H9V25H0ZM45 29V71H57Q67 71 67 60V39Q67 29 57 29ZM45 101V150H59Q69 150 69 139V112Q69 101 57 101Z"/>
+   <path transform="translate(120)" d="M0 0H71Q104 0 104 34V71Q104 96 84 102L106 154H115V179H71L47 109H45V154H52V179H0V154H9V25H0ZM45 29V78H57Q68 78 68 67V40Q68 29 58 29Z"/>
+   <path transform="translate(247)" d="M0 179V154H9L34 0H87L113 154H122V179H65V154H76L73 132H45L42 154H53V179ZM49 104H69L59 33Z"/>
+   <path transform="translate(381)" d="M0 0H62V25H50V154H62V179H0V154H12V25H0Z"/>
+   <path transform="translate(458)" d="M0 0H47L83 95V25H74V0H125V25H116V179H78L41 84V154H51V179H0V154H9V25H0Z"/>
+   <path transform="translate(628)" d="M0 0H62V25H47V148H69V118H101V179H0V154H9V25H0Z"/>
+   <path transform="translate(744)" d="M0 0H62V25H50V154H62V179H0V154H12V25H0Z"/>
+   <path transform="translate(821)" d="M0 0H101V55H71V31H47V76H83V106H47V154H62V179H0V154H9V25H0Z"/>
+   <path transform="translate(936)" d="M0 0H113V59H86V30H75V154H87V179H26V154H38V30H27V59H0Z"/>
+  </g>
+ </defs>
+ <g transform="translate(25.5 161)" stroke-linejoin="round">
+  <use xlink:href="#latin" y="28" stroke="#090b0f" stroke-width="18" filter="url(#shadow)" opacity=".8"/>
+  <use xlink:href="#latin" y="24" stroke="#090909" stroke-width="15"/>
+  <use xlink:href="#latin" y="21" fill="url(#depth)" stroke="url(#depth)" stroke-width="12"/>
+  <use xlink:href="#latin" y="15" fill="url(#depth)" stroke="url(#depth)" stroke-width="12"/>
+  <use xlink:href="#latin" y="9" fill="url(#depth)" stroke="url(#depth)" stroke-width="12"/>
+  <use xlink:href="#latin" y="2" fill="#222631" stroke="#070809" stroke-width="14"/>
+  <use xlink:href="#latin" stroke="url(#bevel)" stroke-width="11"/>
+  <use xlink:href="#latin" stroke="#545965" stroke-width="4"/>
+  <use xlink:href="#latin" y="-2" stroke="#f8fdff" stroke-width="2" fill="url(#alloy)"/>
+ </g>
+ <g transform="translate(91 13) scale(1 .936)" stroke-linejoin="round">
+  <use xlink:href="#kana" y="19" stroke="#080b10" stroke-width="20" filter="url(#shadow)"/>
+  <use xlink:href="#kana" y="15" stroke="#15171c" stroke-width="22"/>
+  <use xlink:href="#kana" y="12" stroke="url(#depth)" stroke-width="19"/>
+  <use xlink:href="#kana" y="7" stroke="url(#depth)" stroke-width="19"/>
+  <use xlink:href="#kana" y="2" stroke="#181820" stroke-width="23"/>
+  <use xlink:href="#kana" stroke="url(#bevel)" stroke-width="19"/>
+  <use xlink:href="#kana" stroke="#640903" stroke-width="9"/>
+  <use xlink:href="#kana" stroke="url(#rim)" stroke-width="6"/>
+  <use xlink:href="#kana" y="-1.5" stroke="#ffd255" stroke-width="1.8" fill="url(#ruby)"/>
+ </g>
+</svg>

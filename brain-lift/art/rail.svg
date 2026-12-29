@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 850 130" preserveAspectRatio="none">
+<defs>
+ <linearGradient id="steel" x2="0" y2="1">
+ <stop stop-color="#ffec69"/><stop offset=".18" stop-color="#ffc224"/><stop offset=".66" stop-color="#ffae00"/><stop offset=".95" stop-color="#df7a00"/><stop offset="1" stop-color="#b45300"/>
+ </linearGradient>
+ <linearGradient id="post"><stop stop-color="#ffcc17"/><stop offset=".6" stop-color="#ffb100"/><stop offset=".8" stop-color="#e08900"/><stop offset="1" stop-color="#ffc515"/></linearGradient>
+ <pattern id="cross" width="158" height="120" patternUnits="userSpaceOnUse" x="30" y="39">
+  <path d="M0 1 158 132M0 132 158 1" stroke="#af5900" stroke-width="11"/>
+  <path d="M0 0 158 131M0 131 158 0" stroke="#ffa90b" stroke-width="10"/>
+  <path d="M0 -4 158 127M0 127 158 -4" stroke="#ffd034" stroke-width="2"/>
+  <path fill="url(#post)" d="M0 0H6V120H0ZM152 0H158V120H152Z"/>
+  <circle cx="79" cy="66" r="16" fill="#c36900"/><circle cx="79" cy="64" r="16" fill="url(#steel)"/><circle cx="79" cy="64" r="5" fill="#fab617" stroke="#d58700"/>
+ </pattern>
+ <g id="side">
+  <path d="M3 130V25L48 0V100L3 124Z" fill="#d78300"/>
+  <path d="M14 130V26L53 0V103L14 119Z" fill="#ffb70b"/>
+  <rect x="21" y="24" width="19" height="118" rx="3" fill="url(#post)"/>
+ </g>
+</defs>
+<use href="#side"/><use href="#side" transform="translate(850) scale(-1 1)"/>
+<path fill="url(#cross)" d="M29 30H821V130H29Z"/>
+<path fill="url(#steel)" d="M18 31H832L823 61H28Z" stroke="#ed8800"/>
+<path d="M32 32H818" stroke="#ffee86" stroke-width="2"/>
+</svg>

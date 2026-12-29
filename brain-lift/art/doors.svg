@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="675" viewBox="0 0 1200 675" preserveAspectRatio="none">
+ <title>ブレインリフト　昇降シャフトの防護扉</title>
+ <defs>
+  <linearGradient id="steel" x2="0" y2="1">
+   <stop stop-color="#41454a"/><stop offset=".08" stop-color="#80858b"/><stop offset=".24" stop-color="#aaaeb2"/><stop offset=".38" stop-color="#999da1"/><stop offset=".52" stop-color="#cacdce"/><stop offset=".77" stop-color="#92979b"/><stop offset=".92" stop-color="#bbc0c1"/><stop offset="1" stop-color="#5b6165"/>
+  </linearGradient>
+  <linearGradient id="satin" x1="0" x2=".95" y1=".02" y2=".68">
+   <stop stop-color="#11151b" stop-opacity=".38"/><stop offset=".24" stop-color="#fff" stop-opacity=".22"/><stop offset=".5" stop-color="#24272b" stop-opacity=".15"/><stop offset=".63" stop-color="#fff" stop-opacity=".04"/><stop offset=".73" stop-color="#fff" stop-opacity=".28"/><stop offset="1" stop-color="#292c30" stop-opacity=".34"/>
+  </linearGradient>
+  <linearGradient id="wall" x2="0" y2="1">
+   <stop stop-color="#403e41"/><stop offset=".28" stop-color="#72767a"/><stop offset=".65" stop-color="#898c91"/><stop offset="1" stop-color="#64676b"/>
+  </linearGradient>
+  <linearGradient id="rim" x2="0" y2="1">
+   <stop stop-color="#282c33"/><stop offset=".06" stop-color="#5b5d61"/><stop offset=".42" stop-color="#bec0be"/><stop offset=".89" stop-color="#e0e1df"/><stop offset="1" stop-color="#83888c"/>
+  </linearGradient>
+  <linearGradient id="trim">
+   <stop stop-color="#43484c"/><stop offset=".07" stop-color="#f9fafb"/><stop offset=".22" stop-color="#cfd2d6"/><stop offset=".79" stop-color="#86898e"/><stop offset=".86" stop-color="#55595c"/><stop offset=".95" stop-color="#d4d7d9"/><stop offset="1" stop-color="#565760"/>
+  </linearGradient>
+  <linearGradient id="rail">
+   <stop stop-color="#e0e4e6"/><stop offset=".18" stop-color="#7c8184"/><stop offset=".47" stop-color="#e7e9eb"/><stop offset=".51" stop-color="#b9bcbf"/><stop offset=".82" stop-color="#51575e"/><stop offset=".91" stop-color="#44494e"/><stop offset="1" stop-color="#b9bec5"/>
+  </linearGradient>
+  <linearGradient id="strut">
+   <stop stop-color="#919498"/><stop offset=".12" stop-color="#dadbdb"/><stop offset=".45" stop-color="#eef1f3"/><stop offset=".72" stop-color="#a2a6ab"/><stop offset="1" stop-color="#c5c8cb"/>
+  </linearGradient>
+  <linearGradient id="cap" x2="0" y2="1">
+   <stop stop-color="#3b3e44"/><stop offset=".13" stop-color="#fbffff"/><stop offset=".32" stop-color="#cbcccc"/><stop offset=".39" stop-color="#8f9093"/><stop offset=".85" stop-color="#54565b"/><stop offset="1" stop-color="#80858a"/>
+  </linearGradient>
+  <linearGradient id="blue" x2="0" y2="1">
+   <stop stop-color="#020c38"/><stop offset=".07" stop-color="#041a63"/><stop offset=".17" stop-color="#154493"/><stop offset=".44" stop-color="#2254b4"/><stop offset=".45" stop-color="#113790"/><stop offset=".92" stop-color="#0a2977"/><stop offset="1" stop-color="#001243"/>
+  </linearGradient>
+  <radialGradient id="screw" cx=".35" cy=".25" r=".7">
+   <stop stop-color="#fff"/><stop offset=".44" stop-color="#bfc3c6"/><stop offset=".83" stop-color="#6e7277"/><stop offset="1" stop-color="#43464a"/>
+  </radialGradient>
+  <radialGradient id="shade" r=".69">
+   <stop offset=".47" stop-color="#101721" stop-opacity="0"/><stop offset="1" stop-color="#101721" stop-opacity=".4"/>
+  </radialGradient>
+  <pattern id="grain" patternUnits="userSpaceOnUse" width="650" height="37">
+   <path d="M0 1H400M0 14H650M60 17H600M0 23H380M100 27H650M0 28H650M0 34H480" stroke="white" stroke-opacity=".064" stroke-width=".8"/>
+   <path d="M190 3H650M0 7H540M0 11H650M130 15H650M0 20H650M110 26H600M0 31H460M50 36H650" stroke="#1c2226" stroke-opacity=".075" stroke-width=".8"/>
+  </pattern>
+  <pattern id="slats" patternUnits="userSpaceOnUse" width="26" height="6">
+   <rect width="26" height="6" fill="#2b2d30"/><path d="M0 0H26V3H0Z" fill="url(#cap)"/>
+  </pattern>
+  <filter id="shadow" x="-30%" y="-40%" width="160%" height="180%"><feGaussianBlur stdDeviation="5"/></filter>
+  <g id="bolt">
+   <circle cy=".8" r="5.7" fill="#eff1f2"/>
+   <circle r="5" fill="url(#screw)" stroke="#373c43" stroke-width="1.25"/>
+   <path d="M-1.7 0l.9-1.5H.9L1.7 0 .9 1.5H-.8Z" fill="#262a31"/>
+  </g>
+  <g id="pin">
+   <rect x="-10" y="495" width="20" height="83" fill="#292f38" opacity=".45" filter="url(#shadow)"/>
+   <rect x="-4" y="487" width="8" height="78" rx="2" fill="url(#trim)"/>
+   <rect x="-8" y="496" width="16" height="82" rx="2" stroke="#505456" fill="url(#trim)"/>
+   <path d="M-7 498H7V540H-7Z" fill="#fff" opacity=".29"/>
+   <rect x="-10" y="570" width="20" height="8" rx="1" fill="url(#cap)"/>
+  </g>
+  <g id="panel">
+   <path d="M0 0H600V675H0Z" fill="url(#steel)"/>
+   <path d="M0 0H600V675H0Z" fill="url(#satin)"/>
+   <!-- Outer frame, lintel and recessed ceiling light. -->
+   <path d="M10 675V41Q10 14 29 14H578L600 0V27H36Q23 27 23 46V675Z" fill="url(#wall)"/>
+   <path d="M22 675V46Q22 30 35 30H572V43H42Q35 43 35 53V675Z" fill="#292d32" opacity=".57" filter="url(#shadow)"/>
+   <path d="M4 673V40Q4 6 29 6H584" fill="none" stroke="#f1f2f4" opacity=".35" stroke-width="3"/>
+   <path d="M24 54Q24 40 36 40H568V80H24Z" fill="url(#rim)"/>
+   <rect x="35" y="44" width="513" height="5" fill="#e9f3fb" opacity=".57"/>
+   <path d="M24 80H568M24 196H323" stroke="#2d3136" stroke-width="3"/>
+   <path d="M24 83H568M24 199H323" stroke="#e2e4e6" stroke-width="2" opacity=".62"/>
+   <path d="M51 174V127Q51 115 66 118L145 149Q151 152 158 152H184V176Q184 183 177 183H60Q51 183 51 174Z" fill="url(#wall)" opacity=".8"/>
+   <path d="M51 174Q51 183 60 183H177Q184 183 184 176" fill="none" stroke="#d5d8d9" stroke-width="2"/>
+   <path d="M569 79V33L599 1V364H570Z" fill="url(#rail)"/>
+   <path d="M568 31L598 1V358" fill="none" stroke="#3a3f46" stroke-width="3"/>
+   <!-- Main door leaf, rebate and vertical bronze-grey gasket. -->
+   <path d="M321 446V188Q321 135 361 135H597V469H321Z" fill="url(#steel)" stroke="#1f2329" stroke-width="4"/>
+   <path d="M324 435V189Q324 139 364 139H597V472H324Z" fill="url(#satin)"/>
+   <path d="M325 453V190Q325 140 364 140H596" fill="none" stroke="#f2f6f9" stroke-width="3" opacity=".84"/>
+   <rect x="571" y="139" width="26" height="323" fill="url(#rail)" opacity=".43"/>
+   <path d="M597 0V675" stroke="#404349" stroke-width="3"/>
+   <path d="M594 0V675" stroke="#e4e6e7" stroke-width="2"/>
+   <!-- Stamped recesses and removable louver cover. -->
+   <rect x="36" y="220" width="169" height="338" rx="20" fill="#272b31" opacity=".46" filter="url(#shadow)"/>
+   <rect x="41" y="224" width="160" height="326" rx="17" fill="url(#rim)" stroke="#777c80" stroke-width="2"/>
+   <g fill="url(#wall)" stroke="#484b50" stroke-width="2.4">
+    <path d="M46 243Q46 230 59 230H112Q119 230 119 238V395Q119 402 115 405L57 450Q46 457 46 446Z"/>
+    <path d="M125 239Q125 230 134 230H182Q196 230 196 244V445Q196 457 187 451L130 406Q125 402 125 396Z"/>
+    <path d="M46 477Q46 464 55 458L112 415Q122 408 132 415L187 458Q196 464 196 477V531Q196 544 184 544H58Q46 544 46 531Z"/>
+   </g>
+   <rect x="54" y="268" width="48" height="164" fill="#16181e" filter="url(#shadow)" opacity=".78"/>
+   <rect x="60" y="262" width="43" height="164" rx="2" fill="url(#steel)" stroke="#3c4045" stroke-width="2"/>
+   <path d="M103 263H61V425" fill="none" stroke="#f0f4f5" stroke-width="2"/>
+   <rect x="69" y="279" width="26" height="115" rx="1" fill="url(#slats)" stroke="#373e41"/>
+   <use xlink:href="#bolt" transform="translate(81 414) scale(.74)"/>
+   <use xlink:href="#bolt" transform="translate(81 271) scale(.74)"/>
+   <!-- Deep blue central plate and mechanical cooling slots. -->
+   <path d="M304 466L434 358H599V466Z" fill="#1a1e25" filter="url(#shadow)"/>
+   <path d="M316 462L428 366H598V462Z" fill="url(#blue)" stroke="#111934" stroke-width="2"/>
+   <path d="M325 459H596" stroke="#4466bb" stroke-width="1.7"/>
+   <path d="M450 383V454M494 383V454M538 383V454M577 382V454" stroke="#4c68bb" stroke-width="11"/>
+   <path d="M449 381V452M493 381V452M537 381V452M576 380V452" stroke="#071338" stroke-width="10"/>
+   <path d="M447 382V451M491 382V451M535 382V451M574 381V451" stroke="#010514" stroke-width="4"/>
+   <!-- Diagonal load brace with separate front flange, web and bevels. -->
+   <path d="M0 671L426 322H597V380H440L66 675H0Z" fill="#282b30" opacity=".74" filter="url(#shadow)"/>
+   <path d="M0 673V635L420 314H599V372H440L59 675H0Z" fill="url(#strut)"/>
+   <path d="M0 659L424 326H598V357H436L38 675H0Z" fill="url(#wall)"/>
+   <path d="M2 659L424 326H598" fill="none" stroke="#4e5257" stroke-width="3"/>
+   <path d="M2 670L429 340H598" fill="none" stroke="#eef3f5" stroke-width="4"/>
+   <path d="M4 675L431 344H598V357H436L38 675Z" fill="#85898d" opacity=".83"/>
+   <path d="M58 675L440 372H598" fill="none" stroke="#5f646a" stroke-width="3"/>
+   <path d="M0 636L420 314H598" fill="none" stroke="#f1f4f4" stroke-width="3"/>
+   <use xlink:href="#bolt" x="96" y="591"/>
+   <use xlink:href="#bolt" x="312" y="423"/>
+   <use xlink:href="#bolt" x="451" y="333"/>
+   <path d="M176 578H599V571H185Z" fill="url(#cap)"/>
+   <use xlink:href="#pin" x="405"/>
+   <rect width="598" height="675" fill="url(#grain)"/>
+  </g>
+ </defs>
+ <rect width="1200" height="675" fill="#242833"/>
+ <use xlink:href="#panel"/>
+ <use xlink:href="#panel" transform="translate(1200 0) scale(-1 1)"/>
+ <use xlink:href="#pin" x="600"/>
+ <rect width="1200" height="675" fill="url(#shade)"/>
+</svg>

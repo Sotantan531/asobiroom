@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
+    />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="theme-color" content="#030817" />
+    <title>BRAIN LIFT（ブレインリフト）｜超高速エレベータークイズ｜asobiroom DEV</title>
+    <meta
+      name="description"
+      content="60秒で10階を突破しよう。正解で1階上昇、ミスで1階まで急降下。ひとりでも、5人で交代しても遊べる3Dクイズ。"
+    />
+    <link rel="icon" href="../icon-192.png" />
+    <link rel="help" href="./guide.html" title="ブレインリフトの遊び方" />
+    <link rel="stylesheet" href="./lift.css" />
+    <link rel="stylesheet" href="./day.css" />
+    <script
+      src="../asobi-runtime.js"
+      data-game="brain-lift"
+      data-home="/dev/#builds"
+      data-experimental
+    ></script>
+    <script type="module" src="./game.js" data-asobi-required></script>
+  </head>
+  <body>
+    <main id="app" data-day="true">
+      <canvas id="world" aria-hidden="true"></canvas>
+      <div class="vignette"></div>
+      <div id="home">
+        <header>
+          <a class="brand" aria-label="asobiroom ゲーム一覧へ" href="/dev/#builds"
+            ><img src="../icon-192.png" width="30" height="30" alt="" />asobiroom</a
+          >
+          <nav>
+            <button
+              class="icon"
+              id="favorite"
+              aria-label="お気に入り"
+              title="お気に入り"
+              data-icon="heart"
+            ></button>
+            <button class="icon" id="mute" aria-label="消音" title="消音" data-icon="volume"></button>
+            <button class="icon" id="settings" aria-label="設定" title="設定" data-icon="gear"></button>
+          </nav>
+        </header>
+        <h1>
+          <img class="dayTitle" src="./art/day-title.svg" alt="ブレインリフト BRAIN LIFT" /><img
+            class="nightTitle"
+            src="./logo.svg"
+            alt="BRAIN LIFT"
+          /><span>超高速エレベータークイズ</span>
+        </h1>
+        <section class="launch">
+          <div class="selectors"><button id="mode"></button><button id="input"></button></div>
+          <button id="start" class="primary" disabled>読み込み中</button>
+        </section>
+        <footer>
+          <button id="ranking" data-icon="cup">ランキング</button
+          ><button id="guide" data-icon="book">遊び方</button>
+        </footer>
+      </div>
+      <div id="play" hidden>
+        <div id="landing" aria-hidden="true" hidden>
+          <div></div>
+          <div></div>
+        </div>
+        <div id="truss" aria-hidden="true"></div>
+        <header class="hud">
+          <div id="clock">
+            <span data-icon="timer">残り時間</span><b id="time">60.0</b><i id="dial" aria-hidden="true"></i
+            ><em id="point" aria-hidden="true"></em>
+          </div>
+          <div class="floor">
+            <i id="arrow" data-icon="rise"></i><b id="floor">01</b><span id="unit">F</span>
+          </div>
+          <button id="pause" class="icon" aria-label="一時停止" data-icon="pause"></button>
+        </header>
+        <aside id="shaft" aria-label="現在の階"></aside>
+        <div id="display" hidden>
+          <div id="monitor">
+            <div class="displayGlass">
+              <div class="prompt"><span id="genre"></span><span id="prompt"></span></div>
+              <div id="clue"></div>
+              <div class="limit">
+                <div><div id="bar"></div></div>
+                <b id="seconds"></b>
+              </div>
+            </div>
+            <i class="stud"></i><i class="stud"></i><i class="stud"></i><i class="stud"></i>
+          </div>
+          <div id="answerMark" hidden></div>
+        </div>
+        <div id="solution" hidden></div>
+        <div id="announcement" role="status"></div>
+        <div id="controls" hidden>
+          <div id="player"></div>
+          <div id="choices"></div>
+          <form id="entry" hidden>
+            <input
+              id="answer"
+              maxlength="60"
+              placeholder="答えを入力"
+              enterkeyhint="send"
+              aria-label="答え"
+              autocapitalize="off"
+              autocomplete="off"
+              autocorrect="off"
+              spellcheck="false"
+            />
+            <button class="primary" id="confirm">回答</button>
+          </form>
+          <div id="pad" hidden></div>
+          <div id="speech" hidden>
+            <span role="status" id="hearing"></span><button id="repeat" data-icon="mic">再認識</button>
+          </div>
+        </div>
+        <button id="skip" hidden>スキップ</button>
+      </div>
+      <dialog id="popup" aria-labelledby="heading">
+        <div id="overlay">
+          <div class="panelHead">
+            <h2 id="heading"></h2>
+            <button id="close" class="icon" data-icon="close" aria-label="閉じる"></button>
+          </div>
+          <section id="panel"></section>
+        </div>
+      </dialog>
+      <noscript>プレイするにはJavaScriptが必要です。</noscript>
+    </main>
+  </body>
+</html>
