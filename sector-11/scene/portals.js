@@ -1,0 +1,85 @@
+// Perspective-conservative visibility through the real apertures. A whole
+// bounding box must lie behind one slab and project entirely onto masonry.
+// The proxy portal is the rectangular *outer* bound of a pointed arch.
+// Uncertain cases cost a draw. They cannot make an actor mobile.
+const min=Math.min,max=Math.max,abs=Math.abs;
+function portalPlane(axis,h,u1,u2,v1,v2,openings=[]){
+  return {axis,h,u1:u1+.008,u2:u2-.008,v1:v1+.008,v2:v2-.008,openings,
+    score:0,offset:0,eye:0,u:0,v:0,size:Math.sqrt((u2-u1)*(v2-v1))};
+}
+function behind(w,lo,hi,a,b,c,d) {
+  const q=w.offset;
+  if(q>0){
+    if(lo<=w.h+.011)return false;
+  }else if(hi>=w.h-.011)return false;
+  const x=q/(lo-w.eye),y=q/(hi-w.eye);
+  const n=min(x,y),f=max(x,y);
+  const l=(a-w.u)*(a<w.u?f:n)+w.u;
+  if(l<w.u1)return false;
+  const r=(b-w.u)*(b<w.u?n:f)+w.u;
+  if(r>w.u2)return false;
+  const bottom=(c-w.v)*(c<w.v?f:n)+w.v;
+  if(bottom<w.v1)return false;
+  const top=(d-w.v)*(d<w.v?n:f)+w.v;
+  if(top>w.v2)return false;
+  for(const p of w.openings)if(r>=p.a&&l<=p.b&&top>=p.start&&bottom<=p.end)return false;
+  return true;
+}
+function occult(w,a,b){
+  if(!w || abs(w.offset)<.04)return false;
+  if(w.axis===0)return behind(w,a.x,b.x,a.z,b.z,a.y,b.y);
+  if(w.axis===1)return behind(w,a.y,b.y,a.x,b.x,a.z,b.z);
+  return behind(w,a.z,b.z,a.x,b.x,a.y,b.y);
+}
+export function portals(map){
+  const walls=[], doors=[];
+  const indices=new Map(map.doors.map((p,i)=>[p.id,i]));
+  for(const w of map.walls){
+    const openings=w.cuts.map(p=>{
+      const hole={a:p.at-.5*p.w-.012,b:p.at+.5*p.w+.012,start:p.y-.01,end:p.y+p.h+p.rise+.01};
+      if(p.type==='door')doors.push({index:indices.get(p.id),hole,bottom:p.y-.01,top:p.y+p.h-.024});
+      return hole;
+    });
+    walls.push(portalPlane(w.axis==='z'?0:2,w.fix,w.lo,w.hi,w.y,w.top,openings));
+  }
+  for(const p of map.floors)walls.push(portalPlane(1,p.y-.069,p.x-.5*p.w,p.x+.5*p.w,p.z-.5*p.d,p.z+.5*p.d));
+  const active=[];
+  function prepare(camera,state) {
+    const pos=camera.position;
+    for(const {index,hole,bottom,top} of doors){
+      const q=state.doors[index];
+      hole.start=q&&abs(q.angle)<1e-4?top:bottom;
+    }
+    active.length=0;
+    for(const w of walls){
+      w.eye=w.axis===0?pos.x:w.axis===1?pos.y:pos.z;
+      w.u=w.axis===0?pos.z:pos.x;
+      w.v=w.axis===1?pos.z:pos.y;
+      w.offset=w.h-w.eye;
+      const l=abs(w.offset);
+      if(l<.04)continue;
+      const du=max(0,w.u1-w.u,w.u-w.u2),dv=max(0,w.v1-w.v,w.v-w.v2);
+      // Order by apparent solid angle. Back rooms with little projected
+      // area can be safely dropped from the occluder list, never the scene.
+      w.score=l*w.size/(l*l+du*du+dv*dv);
+      if(w.score>.083)active.push(w);
+    }
+    active.sort((a,b)=>b.score-a.score);
+    if(active.length>28)active.length=28;
+  }
+  function hidden(item) {
+    const {min:a,max:b}=item.box;
+    const last=item.obstruction;
+    if(last&&occult(last,a,b))return true;
+    for(let i=0;i<active.length;i++){
+      const w=active[i];
+      if(w!==last&&occult(w,a,b)){
+        item.obstruction=w;
+        return true;
+      }
+    }
+    item.obstruction=null;
+    return false;
+  }
+  return {prepare,hidden};
+}

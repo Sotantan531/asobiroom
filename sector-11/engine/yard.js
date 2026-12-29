@@ -1,0 +1,152 @@
+import * as T from './three.js';
+import {Mason,packModel} from './mason.js';
+
+const identity=new T.Matrix4(), position=new T.Vector3(), scale=new T.Vector3();
+const rotation=new T.Euler(0,0,0,'YXZ'), quat=new T.Quaternion();
+export function orient(matrix,x,y,z,yaw=0,size=1,tilt=0,roll=0) {
+  position.set(x,y,z); scale.setScalar(size);
+  quat.setFromEuler(rotation.set(tilt,yaw,roll));
+  return matrix.compose(position,quat,scale);
+}
+function makeMesh(geo,mat,count) {
+  const a=count===1 ? new T.Mesh(geo,mat) : new T.InstancedMesh(geo,mat,count);
+  if(count>1)a.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  a.frustumCulled=false;
+  a.matrixAutoUpdate=false;
+  a.visible=false;
+  return a;
+}
+
+// A placement only has a local transform, a bounding volume and a reference
+// to a shared template. Culling works per placement, before instancing. No
+// simulation data is stored on scene nodes or mutated by drawing.
+export class Yard{
+  constructor(scene,material) {
+    this.scene=scene;
+    this.material=material;
+    this.translucent=material;
+    this.templates=new Map();
+    this.pending=new Map();
+    this.batches=[];
+    this.wicks=[];
+    this.visibleWicks=[];
+    this.frustum=new T.Frustum();
+    this.vp=new T.Matrix4();
+    this.roomSet=null;
+    this.matrix=new T.Matrix4();
+    this.counter=0;
+    this.special=[];
+  }
+  model(id,model,enemy=false){
+    const g=packModel(model,enemy);
+    g.name=id;
+    this.templates.set(id,{g,wicks:model.wicks});
+    return g;
+  }
+  // Build once for all bays of the same design.
+  design(id,make,lod=true){
+    if(this.templates.has(id))return id;
+    for(const far of lod?[false,true]:[false]){
+      const m=new Mason(far);
+      make(m,far);
+      if(!m.i.length)continue;
+      const key=id+(far?'Far':'');
+      const g=m.bake();g.name=key;
+      this.templates.set(key,{g});
+    }
+    return id;
+  }
+  // Frusta and mesh bounds are transformed independently of the actor's
+  // sight tests. Dynamic objects always set a fresh matrix before culling.
+  put(id,p,settings={}) {
+    const matrix=orient(new T.Matrix4(),p.x,p.y,p.z,p.rot,p.scale,p.tilt,p.roll);
+    const handle={matrix,room:p.room,active:true,near:settings.near??9,limit:settings.limit??135,
+      shadow:settings.shadow!==false,transparent:!!settings.transparent, dynamic:!!settings.dynamic, always:!!settings.always,
+      sphere:new T.Sphere(),box:new T.Box3(),obstruction:null,lamps:[],p};
+    const list=this.pending.get(id)||[];
+    list.push(handle);
+    this.pending.set(id,list);
+    return handle;
+  }
+  static(p,make,settings={}) {
+    const key=this.design('#'+this.counter++,make,false);
+    return this.templates.has(key)?this.put(key,p,settings):null;
+  }
+  updateBounds(t,g) {
+    t.sphere.copy(g.boundingSphere).applyMatrix4(t.matrix);
+    t.box.copy(g.boundingBox).applyMatrix4(t.matrix);
+  }
+  commit(){
+    for(const [id,items] of this.pending){
+      const template=this.templates.get(id);
+      if(!template)throw Error('Missing geometry '+id);
+      const close=template.g,distant=this.templates.get(id+'Far')?.g;
+      const create=g=>{
+        if(!g)return null;
+        const mesh=makeMesh(g,items[0].transparent?this.translucent:this.material,items.length);
+        mesh.name=g.name;
+        this.scene.add(mesh);
+        return mesh;
+      };
+      const a=create(close),b=create(distant);
+      for(const t of items){
+        this.updateBounds(t,close);
+        for(const p of template.wicks||[]){
+          const v=new T.Vector3(...p);
+          const wick={local:v,world:v.clone().applyMatrix4(t.matrix),t,enabled:1,kind:id};
+          t.lamps.push(wick);
+          this.wicks.push(wick);
+        }
+      }
+      this.batches.push({items,a,b,geo:close});
+    }
+    this.pending.clear();
+  }
+  select(cam,detail=1,shadow=false,rooms=null) {
+    this.frustum.setFromProjectionMatrix(this.vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
+    const f=this.frustum, pos=cam.position;
+    this.visibleWicks.length=0;
+    const set=(m,n)=>{
+      if(!m)return;
+      m.visible=n>0;
+      if(!n)return;
+      if(m.isInstancedMesh){
+        m.count=n;
+        m.instanceMatrix.needsUpdate=true;
+      }else m.matrixWorldNeedsUpdate=true;
+    };
+    for(const {items,a,b,geo} of this.batches){
+      let ac=0,bc=0;
+      for(const t of items){
+        if(!t.active||(shadow&&!t.shadow)||(shadow&&!t.always&&rooms&&!rooms.has(t.room)))continue;
+        if(t.dynamic)this.updateBounds(t,geo);
+        if(!f.intersectsSphere(t.sphere)||!f.intersectsBox(t.box))continue;
+        if(!t.always&&rooms&&!shadow){
+          if(rooms.admits?!rooms.admits(t):!rooms.has(t.room))continue;
+          if(rooms.occluded?.(t))continue;
+        }
+        const dist=t.box.distanceToPoint(pos);
+        if(!shadow&&dist>t.limit)continue;
+        const far=b&&(shadow||dist>t.near*detail);
+        const o=far?b:a;
+        const k=far?bc++:ac++;
+        if(o.isInstancedMesh)o.setMatrixAt(k,t.matrix);
+        else o.matrix.copy(t.matrix);
+        if(!shadow&&dist<64)for(const wick of t.lamps){
+          if(t.dynamic)wick.world.copy(wick.local).applyMatrix4(t.matrix);
+          if(wick.enabled>0)this.visibleWicks.push(wick);
+        }
+      }
+      set(a,ac);set(b,bc);
+    }
+  }
+  dispose(){
+    for(const {a,b} of this.batches)for(const m of [a,b])if(m){
+      this.scene.remove(m);m.dispose?.();
+    }
+    for(const {g} of this.templates.values())g.dispose();
+    this.batches.length=0;
+    this.templates.clear();this.wicks.length=0;this.visibleWicks.length=0;
+  }
+}
+export function base(room){return {x:0,y:0,z:0,room};}

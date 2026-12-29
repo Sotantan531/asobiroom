@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 480 244" fill="none">
+  <title>隔離区画 11</title>
+  <defs>
+    <linearGradient id="gold" x1=".17" y1="0" x2=".8" y2="1">
+      <stop stop-color="#927349"/><stop offset=".14" stop-color="#dbc697"/>
+      <stop offset=".33" stop-color="#f6ebc4"/><stop offset=".46" stop-color="#c1a26e"/>
+      <stop offset=".56" stop-color="#dcc591"/><stop offset=".83" stop-color="#927047"/>
+      <stop offset=".92" stop-color="#c1a576"/><stop offset="1" stop-color="#88704a"/>
+    </linearGradient>
+    <linearGradient id="rim" x2=".18" y2="1">
+      <stop stop-color="#e2c18a"/><stop offset=".32" stop-color="#fff8df"/>
+      <stop offset=".77" stop-color="#8e704c"/><stop offset="1" stop-color="#dfca99"/>
+    </linearGradient>
+    <linearGradient id="rule">
+      <stop stop-color="#a98556" stop-opacity="0"/><stop offset=".55" stop-color="#b79562"/>
+      <stop offset="1" stop-color="#ecd699"/>
+    </linearGradient>
+    <filter id="hammer" color-interpolation-filters="sRGB" x="-10%" y="-6%" width="120%" height="112%">
+      <feTurbulence type="fractalNoise" baseFrequency=".2 .38" numOctaves="4" seed="11" result="n"/>
+      <feColorMatrix in="n" type="saturate" values="0" result="grey"/>
+      <feComponentTransfer in="grey">
+        <feFuncR type="linear" slope="2.15" intercept="-.12"/>
+        <feFuncG type="linear" slope="2.15" intercept="-.12"/>
+        <feFuncB type="linear" slope="2.15" intercept="-.12"/>
+        <feFuncA type="linear" slope="0" intercept="1"/>
+      </feComponentTransfer>
+      <feComposite in2="SourceGraphic" operator="in"/>
+      <feBlend in2="SourceGraphic" mode="multiply"/>
+    </filter>
+    <path id="one" d="M-35 202v-3c20-2 26-4 26-18V80c0-7-3-9-9-9l-20 1v-2c18-7 35-16 52-31l4-1-1 58v8l-2 2 2 4v42l-1 1 1 3v24c0 14 3 17 24 19v3Z"/>
+    <g id="tower">
+      <use xlink:href="#one" stroke="#2b2018" stroke-width="5"/>
+      <use xlink:href="#one" fill="url(#gold)" filter="url(#hammer)"/>
+      <use xlink:href="#one" stroke="url(#rim)" stroke-width="1"/>
+      <path d="M-33 199h68l-22-5-6-5V65L-23 69l25 4v97c0 22-9 26-35 29Z" fill="#371e11" opacity=".19"/>
+      <path d="M-34 70c16-1 26-4 28 4v107c0 10-5 14-13 16m30-143 3-6-1 38M15 174v8Q15 196 30 198" stroke="#fff6d5" stroke-width="1.15" opacity=".72"/>
+      <path d="M-8 189q4-6 4-26V72l10-4M12 54l-1 71m0 7v32m0 6q-1 26 13 28" stroke="#5a432e" opacity=".65" stroke-width=".9"/>
+      <path d="M4 74v103m-2-91v61m5-67v66m-8 18v11m0 2v8" stroke="#f6d3a3" opacity=".35" stroke-width=".6"/>
+    </g>
+    <path id="crack" d="m0 0-4 6-2 .5-1 4-4 2-7 8 4-8-2-1 5-2.5L-8 7l1-4Z" fill="#281e14"/>
+    <g id="blade" stroke="#c8a570">
+      <path d="M240 4l3 17-3 7-3-7Z" fill="#d9b782"/>
+      <path d="M240 32l2.5 16-2.5 6-2.5-6Zm0 26v30" stroke-width=".85"/>
+      <path d="M231 21l5 4m8 0 5-4M236 34l4 10 4-10" stroke-width=".9"/>
+    </g>
+    <g id="side">
+      <path d="M2 122h144" stroke="url(#rule)" stroke-width="1.25"/>
+      <path d="M74 118h44l11-6m-43 14h32l11 6" stroke="url(#rule)" stroke-width=".82"/>
+      <path d="M63 122l7-3 7 3-7 3ZM128 122l19-5 5 5-5 5Z" fill="#c4a06e"/>
+      <path d="M134 122l12-11 12 11-12 11ZM150 122l11-5 11 5-11 5Z" stroke="#d0b284" stroke-width="1"/>
+      <path d="M140 116q-7-10-8-18c6 5 7 8 8 18Zm0 12q-6 7-8 18c6-5 7-8 8-18Z" fill="#c7aa79"/>
+      <path d="M120 122q16-7 9-15c-4-4-11 1-6 5 3 2 4-2 2-3m-5 13q16 7 9 15c-4 4-11-1-6-5 3-2 4 2 2 3" stroke="#b59760" stroke-width=".95"/>
+    </g>
+    <g id="petal">
+      <path d="M240 123q-24-49 0-86 24 37 0 86Z" stroke="#b59365" stroke-width="1"/>
+      <path d="m240 116-2-38 2-16 2 16Z" fill="#e6c080"/>
+      <path d="M244 44q4-10 12-14l1 8 13 2 4-7 11 5 1 11-6 6" stroke="#baa274"/>
+    </g>
+  </defs>
+  <g opacity=".62">
+    <circle cx="240" cy="122" r="102" stroke="#937e57" stroke-width=".8"/>
+    <circle cx="240" cy="122" r="98" stroke="#ceb985" stroke-width="1.15"/>
+    <circle cx="240" cy="122" r="94" stroke="#e6c489" stroke-width="4.5" stroke-dasharray=".62 3.07"/>
+    <circle cx="240" cy="122" r="90" stroke="#b7a278"/>
+  </g>
+  <g opacity=".35">
+    <g id="quadrant"><use xlink:href="#petal"/><use xlink:href="#petal" transform="rotate(45 240 122)"/></g>
+    <use xlink:href="#quadrant" transform="rotate(90 240 122)"/>
+    <use xlink:href="#quadrant" transform="rotate(180 240 122)"/>
+    <use xlink:href="#quadrant" transform="rotate(270 240 122)"/>
+  </g>
+  <use xlink:href="#side"/><use xlink:href="#side" transform="translate(480) scale(-1 1)"/>
+  <use xlink:href="#blade"/><use xlink:href="#blade" transform="rotate(180 240 122)"/>
+  <path d="M240 99l3 19 7 4-7 4-3 19-3-19-7-4 7-4Z" fill="#ddc89e"/>
+  <use xlink:href="#tower" x="198"/><use xlink:href="#tower" x="282"/>
+  <g opacity=".76">
+    <use xlink:href="#crack" x="216" y="38"/>
+    <use xlink:href="#crack" x="214" y="102"/>
+    <use xlink:href="#crack" transform="translate(189 154) rotate(180) scale(.8)"/>
+    <use xlink:href="#crack" transform="translate(273 95) rotate(177)"/>
+    <use xlink:href="#crack" transform="translate(299 144) scale(1.1)"/>
+    <use xlink:href="#crack" transform="translate(276 198) rotate(180) scale(.48)"/>
+    <path d="m211 109-6 3-4 6-4 1-3 10m7-11-3 9m13-18-6-19 4-5-2-8 5-9m62 24 11 7 2 7-1 2 3 11m1 36-12 19 4 8m-6-18 14-9" stroke="#231d17" stroke-width=".76"/>
+  </g>
+</svg>

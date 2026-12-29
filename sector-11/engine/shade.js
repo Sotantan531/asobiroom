@@ -1,0 +1,285 @@
+import * as T from './three.js';
+import {optics} from './optics.js';
+
+const vertexShader=`
+attribute vec4 finish;
+uniform float uTime,uSwell;
+varying vec3 vPoint;
+varying vec3 vNormal;
+varying vec2 vUV;
+varying vec3 vPigment;
+flat varying int vLayer;
+void main(){
+  mat4 world=modelMatrix;
+  #ifdef USE_INSTANCING
+    world*=instanceMatrix;
+  #endif
+  vec4 p=world*vec4(position,1.);
+  if(int(finish.a*255.+.5)==29){
+    float loose=(1.-uv.y)*(1.-uv.y);
+    float air=(.016+.184*uSwell)*loose;
+    p.z+=air*(sin(uTime*2.74+p.x*4.+p.y*1.56)+.37*cos(p.y*8.+uTime*3.12));
+    p.x+=air*.47*sin(uTime*1.76+p.z*5.);
+  }
+  vPoint=p.xyz;
+  vNormal=normalize(mat3(world)*normal);
+  vUV=uv;
+  vPigment=finish.rgb;
+  vLayer=int(finish.a*255.+.5);
+  gl_Position=projectionMatrix*viewMatrix*p;
+}
+`;
+const fragmentShader=`
+varying vec3 vPoint;
+varying vec3 vNormal;
+varying vec2 vUV;
+varying vec3 vPigment;
+flat varying int vLayer;
+`+optics+`
+int textureIndex(int i){
+  if(i<8)return i;
+  if(i==13||i==19)return 0;
+  if(i==18)return 4;
+  if(i==21||i==28)return 5;
+  if(i==29||i==27||i==11||i==12||i==24||i==25)return 6;
+  return 2;
+}
+void main(){
+  vec3 P=vPoint;
+  vec3 n0=normalize(vNormal)*(gl_FrontFacing?1.:-1.);
+  vec3 V=cameraPosition-P;
+  float dist=length(V);
+  V=normalize(V);
+  int id=vLayer;
+  vec2 tiled=vUV;
+  if(id==29)tiled*=vec2(2.,4.);
+  if(id==28)tiled*=vec2(4.,5.);
+  int k=textureIndex(id);
+  vec3 base=texture(uLayer,vec3(tiled,float(k))).rgb;
+  vec3 nr=texture(uLayer,vec3(tiled,float(k+8))).rgb;
+  vec3 albedo=base*base*vPigment;
+  float rough=clamp(nr.b,.107,.94);
+  float metal=id==5||id==21?.83:0.;
+  float relief=1.52;
+  float mirror=0.,puddle=0.;
+  float transparency=1.;
+  float slow=weather(P.xz*.316+vec2(P.y*.391,P.y*.152));
+  vec3 volume=texture(uVolume,((P+n0*.157).xzy+vec3(40.,37.,8.))/vec3(80.,74.,32.)).rgb;
+  float ao=clamp(volume.x,.24,1.);
+  float warm=volume.y*volume.y*4.6;
+  float sky=volume.z*volume.z*3.52;
+  float skyLevel=clamp(.122+sky*.73,.081,1.03);
+  float above=smoothstep(-1.47,.17,P.y);
+  float cloud=1.+uThunder;
+  float moon=cloud*uMoon;
+  bool floorStone=id==0||id==3||id==13;
+  bool paper=id==11||id==25;
+  if(floorStone){
+    vec2 water=texture(uPools,P.xz/80.+.5).rg;
+    float basin=(abs(P.y+4.)<.06?water.r:abs(P.y)<.064?water.g:0.);
+    float noise=weather(P.xz*1.973)*.68+weather(P.zx*6.73)*.32;
+    float wet=smoothstep(.27,.77,slow*.72+.28*noise);
+    if(id==13)wet=.56+.44*wet;
+    if(id==3)wet=.37+.63*wet;
+    puddle=smoothstep(.32,.432,basin+noise*.41-.153+(base.r-.61)*.27)*sat(n0.y);
+    wet=max(wet,puddle);
+    relief=mix(1.03+.34*(1.-wet),.146,puddle);
+    albedo*=mix(1.06,.583,wet);
+    rough=mix(rough,max(.127,rough*.495),wet);
+    rough=mix(rough,.091+.044*noise,puddle);
+    mirror=mix(.45+.55*wet,1.56,puddle);
+  }
+  if(id==4){
+    rough*=.84;
+    relief=.68;
+    mirror=.128;
+  }
+  if(id==1||id==2||id==14||id==23){
+    float runoff=weather(P.xz*2.92+vec2(P.y*.27));
+    float streak=weather(vec2((P.x+P.z)*9.36+slow*.33,P.y*.591));
+    float aging=slow*.421+runoff*.32+streak*.259;
+    float grime=smoothstep(.498,.82,aging)*(1.-sat(n0.y));
+    if(id<3){
+      float moss=smoothstep(.564,.779,aging+.114*(.573-base.r));
+      float f=abs(P.y+4.)<.87||abs(P.y)<.67||abs(P.y-6.)<.67?.826:.367;
+      albedo*=mix(vec3(1.),vec3(.365,.392,.264),moss*f);
+      albedo*=mix(1.058,.739,smoothstep(.22,.72,streak));
+      relief=id==1?1.97:1.53;
+    }
+    albedo*=mix(vec3(1.),vec3(.379,.373,.261),grime);
+    rough*=mix(1.,.481,grime);
+    if(id==14||id==23){
+      relief=.944;rough=max(.297,.84*rough);
+    }
+  }
+  if(id==16||paper||id==17||id==15){relief=.37;rough=.49;}
+  if(id==12){relief=.3;rough=.397;}
+  if(id==28){
+    float leaf=texture(uType,vUV).r;
+    albedo=base*base*mix(vec3(.077,.038,.022),vec3(.953,.737,.42),leaf);
+    metal=.414*leaf;
+    relief=.41;
+    rough=.52-.172*leaf;
+  }
+  if(id==29){
+    float trim=max(1.-smoothstep(.002,.006,abs(abs(vUV.x-.5)-.447)),1.-smoothstep(.003,.008,abs(vUV.y-.058)));
+    float embroidery=1.-smoothstep(.004,.01,abs(abs(vUV.x-.5)+abs(vUV.y-.442)*1.4-.251));
+    float stitch=max(trim,.79*embroidery);
+    albedo=mix(albedo,vec3(.358,.212,.062),stitch);
+    rough=.6;relief=.61;
+  }
+  if(id==27){
+    float volume=floor((vUV.x+.002)*.5);
+    float s=fract(volume*.4019);
+    vec2 f=vec2(vUV.x-volume*2.,vUV.y);
+    vec2 w=max(fwidth(vUV)*.61,vec2(.007,.0017));
+    float x=abs(f.x-.5),y=f.y;
+    float dy=abs(y-.5);
+    float band=min(min(abs(dy-.448),abs(dy-.394)),abs(dy-(.217+s*.088)));
+    float margin=1.-smoothstep(.019,.035+w.x,abs(x-.394));
+    float gold=1.-smoothstep(.004,.007+w.y,band);
+    float line=abs(fract((y+.037*s)*47.)-.5);
+    float letters=(1.-smoothstep(.11,.24,line))*step(.53,y)*step(y,.714)*step(x,.311);
+    float emblem=abs(x+abs(y-.321)*4.21-.308);
+    float gilding=max(gold,max(margin*.47,max(.71*letters,1.-smoothstep(.033,.049+w.x,emblem))));
+    float age=weather(vUV*vec2(12.,39.));
+    albedo=mix(albedo*mix(.87,1.51,age),vec3(.692,.392,.131),gilding*(.52+.46*age));
+    albedo*=.52+.53*exp(-x*x*4.);
+    rough=.522-.2*gilding;
+    metal=.27*gilding;
+    relief=.42;
+  }
+  if(id==7)relief=.53;
+  if(id==19){
+    tiled+=vec2(.03,.018)*uTime;
+    nr.xy=vec2(.5)+.078*sin(vec2(tiled.x*219.+tiled.y*74.,tiled.y*98.+tiled.x*135.)+uTime*2.16);
+    rough=.105;mirror=.94;relief=.42;
+  }
+  vec3 n=normalFromMap(n0,P,vUV,(nr.xy*2.-1.)*relief);
+  if(puddle>.025&&dist<14.)n=normalize(n+vec3(rings(P),0.).xzy*puddle);
+  vec3 F=mix(vec3(.039),albedo,metal);
+  vec3 lambert=albedo*(1.-metal);
+  float film=sat(1.-dot(n,V));
+  float distanceFade=1.-smoothstep(13.,44.,dist);
+  float contact=footprint(P,n0);
+  // Hemispheres represent the unlit stone and the diffuse cool skylight.
+  // Their contribution is modulated by the baked volume, never the viewer.
+  float cut=sat(.46+.52*n.y-.21*n.x+.074*n.z);
+  vec3 night=mix(vec3(.019,.021,.026),vec3(.026,.033,.048),above);
+  vec3 skyTint=vec3(.131,.222,.417)*(.26+.74*cut);
+  vec3 ambient=night+skyTint*skyLevel*moon*mix(.18,1.,above);
+  ambient+=vec3(.014,.014,.015)*(1.-above);
+  float flicker;
+  vec3 illumination=lightCluster(P,n,V,lambert,F,rough,ao,warm,mirror,flicker);
+  vec3 bounce=vec3(.161,.076,.032)*sqrt(warm)*mix(.699,1.,flicker);
+  vec3 color=illumination+lambert*(ambient+bounce)*ao;
+  if(id==1||id==2||id==5||id==4||floorStone||id==14||id==23){
+    vec2 fuv=vec2(tiled.x+tiled.y*.302,tiled.y-.188*tiled.x)*4.54;
+    vec3 worn=texture(uLayer,vec3(fuv,2.)).rgb;
+    float scratch=weather(fuv*17.);
+    vec3 grit=clamp(.974+1.74*(worn-.711)+(scratch-.49)*.34,.416,1.63);
+    color*=mix(vec3(.941),grit,smoothstep(.04,.68,distanceFade));
+  }
+  color*=mix(1.,.49,smoothstep(8.,19.2,P.y));
+  vec3 R=reflect(-V,n);
+  float tilt=pow5(.5+.5*R.y);
+  vec3 environment=(ambient+2.18*bounce)*(.33+1.21*tilt);
+  color+=environment*fSchlick(F,sat(dot(n,V)))*(1.-rough*.82)*ao;
+  if(floorStone)color+=puddle*(ambient*.31+bounce*.38)*(.24+film*film);
+  if(P.y>-.12){
+    vec3 L=normalize(vec3(-1.,.865,-.31));
+    vec3 sunlight=vec3(0.);
+    bool inside=P.x>-10.66&&P.x<10.9&&P.z>-21.&&P.z<19.;
+    if(inside){
+      sunlight=lancet(P)*vec3(1.33,2.25,4.08);
+      sunlight+=vec3(.071,.128,.259)*(.18+min(sky,1.3));
+    }else if(P.x>19.21&&P.x<34.&&P.z>-14.95&&P.z<1.56){
+      sunlight=libraryLight(P)*vec3(.59,1.,1.74);
+    }else if(P.x<-11.&&P.x>-36.&&P.z>-17.&&P.z<19.){
+      vec3 d=vec3(-1.,.687,-.63);
+      L=normalize(d);
+      float bead=mod(P.z-(P.x+16.9)*.63+17.,4.)-2.;
+      float window=1.-smoothstep(1.39,1.84,abs(bead));
+      float range=1.-smoothstep(4.21,5.64,P.y+(P.x+16.9)*.687);
+      float light=P.x<-16.9?.8:window*range;
+      if(P.x<-31.)light=.164;
+      sunlight=vec3(.293,.48,.935)*light;
+    }
+    float shadow=inside?occlusion(P+n0*.024):1.;
+    color+=shading(lambert,F,rough,L,V,n,25.,.079)*moon*sunlight*shadow*2.58;
+    // Local caustic at the consecrated mensa, brightening with the last stone.
+    vec3 delta=(P-vec3(0.,1.,-16.1))*vec3(.253,.31,.37);
+    color+=uSeal*exp(-dot(delta,delta))*vec3(.165,.215,.398)*albedo;
+    vec3 screen=(P-vec3(0.,4.68,-17.81))*vec3(.233,.38,.932);
+    float wax=exp(-dot(screen,screen))*clamp(.46+n.z*.72,.226,1.);
+    color+=wax*albedo*vec3(.721,.438,.216);
+  }else {
+    vec3 well=vec3(6.9,-.33,11.38)-P;
+    float focus=exp(-dot(well.xz,well.xz)*.112);
+    color+=shading(lambert,F,rough,normalize(well),V,n,length(well),.88)*vec3(.56,1.09,2.03)*focus*moon;
+  }
+  if(id==23){
+    // Pale stone receives slightly more diffuse interreflection. No emissive
+    // component: under the archivolts the occlusion on the face is retained.
+    color+=lambert*(ambient+bounce)*.62*ao;
+  }
+  if(id==20||id==21||paper||id==5){
+    float reach=1.-smoothstep(.17,.62,length(P-uRelic.xyz));
+    float sheen=reach*uRelic.w*(.8+.2*sin(uTime*3.38));
+    color+=albedo*vec3(.21,.14,.058)*sheen;
+  }
+  if(id==28)color+=albedo*.218;
+  if(id==16)color+=albedo*min(.74,warm*.19)*vec3(.74,.42,.18);
+  if(id==8||id==22||id==10){
+    vec3 g=texture(uGlass,vUV).rgb;
+    float lead=smoothstep(.115,.43,max(g.b,g.r));
+    vec3 lit=g*g*vec3(.93,1.238,1.87);
+    if(id==22){
+      float inset=smoothstep(.059,.185,abs(fract(vUV.x)-.5));
+      lit=mix(lit,lit*.86+vec3(.05,.08,.159),inset*lead);
+    }
+    float fogged=.71+.33*slow;
+    if(id==10){
+      float clear=smoothstep(.07,.203,abs(fract(vUV.x)-.5));
+      lit=mix(lit*vec3(.46,.524,.728),vec3(.18,.27,.463),clear);
+      transparency=mix(.82,.43,clear);
+    }else transparency=id==22?.875:.975;
+    color=lit*(.32+.68*moon)*fogged+.023*illumination;
+  }
+  if(id==9)color=vec3(1.,.432,.124)*(2.87+.29*sin(uTime*6.31+P.x+P.z));
+  if(id==30)color=vec3(.47,.824,1.67)*(.217+.783*moon)*(.72+.26*slow);
+  if(id==19){
+    vec3 skySpec=vec3(.113,.186,.36)*(.244+.624*sat(R.y*.89+.35));
+    float foam=weather(P.xz*12.+vec2(P.y*28.+uTime*7.13,P.y*32.+uTime*6.34));
+    color+=skySpec*(.72+1.56*foam)*(.25+.75*moon);
+    if(n0.y<.74)color+=vec3(.116,.159,.238)*foam;
+  }
+  if(id==26){color=ambient*1.54+illumination;transparency=.15+film*.49;}
+  if(id==24)color=albedo*(ambient+.51*bounce);
+  color*=mix(contact,1.,.22);
+  float haze=1.-exp(-dist*mix(.019,.0102,above));
+  vec3 mist=mix(vec3(.014,.015,.023),vec3(.017,.027,.049)*(.28+.72*moon),above);
+  color=mix(color,mist,haze);
+  #ifdef TRANSLUCENT
+    gl_FragColor=vec4(color,transparency);
+  #else
+    gl_FragColor=vec4(color,mirror*sat(n0.y)*(1.-rough));
+  #endif
+}
+`;
+
+export function materials(maps) {
+  const obj={uLayer:maps.layers,uVolume:maps.bake,uGrid:maps.index,uLamps:maps.lights,
+    uPools:maps.pools,uImpacts:Array.from({length:6},()=>new T.Vector4(0,0,0,100)),
+    uGlass:maps.glass,uType:maps.type,uContact:maps.contact,uShadow:null,uSun:new T.Matrix4(),
+    uTime:0,uThunder:0,uMoon:1,uSeal:0,uSwell:0,uShadowEnable:0,uShadowTexel:new T.Vector2(),
+    uActors:[new T.Vector4(),new T.Vector4(),new T.Vector4()],uRelic:new T.Vector4()};
+  const uniforms=Object.fromEntries(Object.entries(obj).map(([k,value])=>[k,{value}]));
+  const props={vertexShader,fragmentShader,uniforms,side:T.DoubleSide};
+  const solid=new T.ShaderMaterial(props);
+  const glazing=new T.ShaderMaterial({...props,defines:{TRANSLUCENT:1},transparent:true,depthWrite:false});
+  glazing.forceSinglePass=true;
+  glazing.blendSrcAlpha=T.ZeroFactor;
+  glazing.blendDstAlpha=T.OneFactor;
+  return {solid,glazing,uniforms};
+}
