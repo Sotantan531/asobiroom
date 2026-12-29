@@ -1,3 +1,4 @@
+import {beam} from '../world/moon.js';
 import * as T from './three.js';
 
 const vertexShader=`
@@ -14,13 +15,13 @@ void main(){
 const fragmentShader=`
 varying vec3 pt;
 void main(){
-  if(pt.x< -10.714||pt.x>11.||pt.y<-.22||pt.y>18.2)discard;
+  if(pt.x< ${beam.wall+.016}||pt.x>11.||pt.y<-.22||pt.y>18.2)discard;
   gl_FragColor=vec4(1.);
 }`;
 export function sun(r,scene,yard,u){
   const cam=new T.OrthographicCamera(-24,24,15,-15,.3,69);
   const at=new T.Vector3(0,6,0);
-  const delta=new T.Vector3(-1,.865,-.31).normalize();
+  const delta=new T.Vector3(-1,beam.fall,-beam.drift).normalize();
   cam.position.copy(at).addScaledVector(delta,32);
   cam.lookAt(at);cam.updateMatrixWorld();
   u.uSun.value.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);

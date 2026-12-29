@@ -59,10 +59,10 @@ function collapse(m){
 // A splayed reveal, shallow grille, light diffuser and damp rim share it.
 function well(m){
   m.at(0,-.26,0,0,()=>{
-    m.paint('daylight').box(0,.29,0,2.01,.008,1.42);
+    m.paint('daylight').box(0,.128,0,2.01,.012,1.42);
     for(const s of [-1,1]){
-      m.paint('shade').box(s*1.048,-.006,0,.152,.397,1.71,.017);
-      m.paint('shade').box(0,-.006,s*.76,2.13,.397,.136,.019);
+      m.paint('shade').box(s*1.048,-.006,0,.152,1.26,1.71,.017);
+      m.paint('shade').box(0,-.006,s*.76,2.13,1.26,.136,.019);
       m.paint('mould').box(s*1.086,-.042,0,.152,.145,1.79,.025);
       m.paint('mould').box(0,-.042,s*.823,2.3,.145,.143,.022);
     }
@@ -78,7 +78,7 @@ function well(m){
       const x=(dice()-.5)*2,z=(i%2?1:-1)*.719,h=dice()**2*.497+.036;
       m.paint('moss',.43+dice()*.175).tube([[x,0,z],[x+.014,-h*.35,z+.023],[x-.073,-h,z]],[.031,.018,.002],4);
     }
-  });
+  },.304);
 }
 function crucifix(m){
   m.paint('iron').lathe(0,.134,0,[[0,.44],[.12,.412],[.176,.353],[.229,.189],[.278,.137]],12);

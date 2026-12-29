@@ -79,6 +79,15 @@ export function abbey(b) {
     stack(29.04,0,z,3.2,3.08,W,7,true);
     stack(33.48,0,z+.54,3.08,5.54,W,12);
   }
+  for(const z of [-10.16,-4.04,.24]){
+    // Groups of candles on the lip of the end panels.
+    prop('candles',28.953,3.08,z+1.26,.14,.991);
+    prop('candles',28.65,0,z+1.773,-.38,.799);
+  }
+  prop('candles',21.12,1.21,-1.457,E,.746);
+  prop('candles',22.69,0,-5.31,.63,1.183);
+  prop('candles',27.91,0,-8.37,-.319,1.104);
+  prop('candlestand',24.08,0,-11.073,E,.989);
   for(const z of [-11.91,-6.28])stack(21.1,0,z,3.54,4.75,E,11,true);
   // A waist-high catalogue cabinet leaves the western light well visible.
   stack(21.1,0,-.38,3.54,1.212,E,2,true);
@@ -296,12 +305,28 @@ function kitchens(b) {
     const x=s===-1?22.47:28.03, wallX=s===-1?17:34;
     across(x,7,24,6,12,[10.69,16.88,21.81].map((z,i)=>({...door(z,'cell'+s+'-'+i,null),y:6})),.22,'oak');
     for(const z of [13.08,19,24])along(z,Math.min(x,wallX),Math.max(x,wallX),6,11.88,[],.24,'oak');
-    for(const z of [8.53,14.64,20.39]){
+    for(const [i,z] of [8.53,14.64,20.39].entries()){
       const offset=s===1?.38:z>20?-.22:0;
       furniture('bed',x+s*3.92+offset,6,z+.47,s*W,1.05,2.18,1.07);
       furniture('wardrobe',x+s*1.33,6,z-(z>20?.77:.69),S,1.48,.60,2.23);
       prop('cloth',x+s*3.37+offset,6.54,z+.47,S);
       prop('lantern',x+s*.151,7.76,z,s*E,.88);
+      // The lower side of each cell has room for devotion or study.
+      const end=[13.08,19,24][i],u=x+s*(s<0?3.388:3.792);
+      const tint=(i+(s<0?1:0))%3;
+      prop('habit',x+s*2.906,6,[7.206,13.206,19.126][i],S,1,{tint});
+      prop('wallShrine',u,6,end-.129,N,1,{tint});
+      if(i!==1||s>0){
+        furniture('desk',u,6,end-.64,N,1.8,.86,.8);
+        prop('candle',u-s*.601,6.802,end-.744,S,1.24);
+        prop('paper',u-s*.024,6.804,end-.799,N-.17*s);
+        prop(i===2?'bookpile':'book',u+s*.486,6.804,end-.558,N+.194*s);
+        if(i===1)prop('quill',u+s*.284,6.802,end-.681,N);
+      }else{
+        prop('candlestand',u,6,end-.523);
+        prop('candles',u-.382,6,end-.646);
+      }
+      prop('candle',x+s*1.77,8.236,z-(z>20?.77:.69),N,.939);
     }
   }
   for (const z of [10.24,15.77,21.87,26.35])prop('hanging',25.08,9.12,z,0,1,{chain:2.62});

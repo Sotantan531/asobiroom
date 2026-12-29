@@ -10,6 +10,16 @@ from scipy.ndimage import gaussian_filter
 from PIL import Image
 here=Path(__file__).resolve().parent
 dest=here.parents[2]/'sector-11'/'surfaces'
+def publish(pixels,name):
+    # A live local preview may still be streaming the previous bake.
+    with tempfile.TemporaryDirectory(dir=dest) as tmp:
+        path=Path(tmp)/name
+        Image.fromarray((pixels*255+.5).astype('uint8')).save(path,lossless=True,method=5)
+        with Image.open(path) as check:
+            check.load()
+            assert check.size == (pixels.shape[1],pixels.shape[0])
+        path.replace(dest/name)
+
 data=json.loads(subprocess.check_output(['node',here/'survey.mjs']))
 nx,ny,nz=240,96,222
 occ=np.empty((ny*2,nz*2,nx*2),dtype=np.uint8)
@@ -52,7 +62,7 @@ def box(a):
         contact[sz,sx,i]*=1-amp*(.49*np.exp(-g*2.98)+.51*np.exp(-g*16.84))
 for item in data['geometry']:box(item)
 contact=np.clip(contact,.15,1)
-Image.fromarray((contact*255+.5).astype('uint8')).save(dest/'contact.webp',lossless=True,method=5)
+publish(contact,'contact.webp')
 print('footprints',len(data['geometry']),flush=True)
 density=occ.reshape(ny,2,nz,2,nx,2).mean(axis=(1,3,5),dtype=np.float32)
 ao=np.exp(-1.43*gaussian_filter(density,1.17)-.81*gaussian_filter(density,4.1))
@@ -85,5 +95,5 @@ b=gaussian_filter(b,.99)*.86+gaussian_filter(b,3.12)*.14
 # The square-root encoding retains penumbrae and the dark end of the scale.
 light=np.stack((ao,np.sqrt(a/4.6),np.sqrt(b/3.52)),axis=-1).clip(0,1)
 atlas=light.reshape(8,12,nz,nx,3).transpose(0,2,1,3,4).reshape(8*nz,12*nx,3)
-Image.fromarray((atlas*255+.5).astype('uint8')).save(dest/'irradiance.webp',lossless=True,method=5)
+publish(atlas,'irradiance.webp')
 print('grids',ao.shape,'bytes',[(n,(dest/n).stat().st_size) for n in ['irradiance.webp','contact.webp']])

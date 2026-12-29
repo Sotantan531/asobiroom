@@ -1,6 +1,7 @@
 import {PI,TAU,span,hypot,sin,cos,rand,unit,circle,add,abs} from '../engine/mason.js';
 import {foil} from './tracery.js';
 import {script} from './relics.js';
+import {monastic} from './cells.js';
 
 function curtain(m,w,h,hanging=false){
   const n=m.far?30:62;
@@ -57,6 +58,7 @@ function plan(m){
   m.at(-.161,.021,.006,0,()=>m.paint('velvet').tube(circle(0,0,0,.024,16),.002,5),PI/2);
 }
 export function brocade(yard,others){
+  monastic(yard,others);
   for(const p of others){
     if(p.id==='curtain'||p.id==='tapestry'){
       const wall=p.id==='tapestry';

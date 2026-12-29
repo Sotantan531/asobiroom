@@ -24,11 +24,14 @@ export function local(p,u,v,w=0){
 }
 export function makeGeometry(position,normal,uv,finish,index) {
   const g=new T.BufferGeometry();
-  g.setAttribute('position',new T.Float32BufferAttribute(position,3));
-  g.setAttribute('normal',new T.Int8BufferAttribute(normal,3,true));
-  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
-  g.setAttribute('finish',new T.Uint8BufferAttribute(finish,4,true));
-  g.setIndex(position.length/3<65535?new T.Uint16BufferAttribute(index,1):new T.Uint32BufferAttribute(index,1));
+  // GLB packing already owns tightly packed storage. BufferAttribute can
+  // retain that storage. The typed Three constructors copy every vertex.
+  const attr=(Type,a,stride,scale=false)=>new T.BufferAttribute(a instanceof Type?a:new Type(a),stride,scale);
+  g.setAttribute('position',attr(Float32Array,position,3));
+  g.setAttribute('normal',attr(Int8Array,normal,3,true));
+  g.setAttribute('uv',attr(Float32Array,uv,2));
+  g.setAttribute('finish',attr(Uint8Array,finish,4,true));
+  g.setIndex(attr(position.length/3<65535?Uint16Array:Uint32Array,index,1));
   g.computeBoundingBox();
   g.computeBoundingSphere();
   return g;

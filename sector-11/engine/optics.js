@@ -1,5 +1,6 @@
 // Direct lighting parts of the surface shader. Linear radiance throughout.
 // Measured distances in metres and a normalized Trowbridge-Reitz lobe.
+import {beam} from '../world/moon.js';
 export const optics = `
 uniform highp sampler2DArray uLayer;
 uniform highp sampler3D uVolume;
@@ -95,21 +96,33 @@ float windowShadow(float x,float y,float w,float h){
 // Analytic projection from the fixed west window wall. The glass pattern's
 // phase, mullions and light direction are common to the floor and furniture.
 vec3 lancet(vec3 P){
-  float t=P.x+10.68;
-  float v=P.y+t*.865-11.1;
-  float z=P.z-t*.31;
+  const float wall=${beam.wall},span=${beam.span},sill=${beam.sill},height=${beam.height};
+  float t=P.x-wall;
+  float v=P.y+t*${beam.fall}-sill;
+  float z=P.z-t*${beam.drift};
   float a=mod(z,6.)-3.;
-  float edge=windowShadow(a,v,4.15,7.65);
+  float arch=sqrt(max(.0,1.-pow(abs(a)*2./span,1.47)));
+  float edge=(1.-smoothstep(span*.45,span*.506,abs(a)))*smoothstep(-.05,.214,v)
+           *(1.-smoothstep(height-.29,height+.07,v-arch*${beam.rise}));
   float mask=smoothstep(0.,.53,t)*smoothstep(-.19,-.015,P.y);
   mask*=1.-smoothstep(17.69,18.05,abs(z));
-  // The gallery intercepts low grazing rays.
-  if(P.x>-6.9)mask*=smoothstep(5.74,6.36,P.y+(P.x+6.9)*.865);
+  // Floor slabs do not cast into the shadow map. Test their upper lip here.
+  if(P.x>-6.9)mask*=smoothstep(5.81,6.19,P.y+(P.x+6.9)*${beam.fall});
+  float intercept=P.x-(P.y-6.)/-${beam.fall};
+  float across=P.z-(6.-P.y)*(${beam.drift}/${beam.fall});
+  if(P.y<6.)mask*=1.-windowShadow(intercept+6.055,across-9.,1.69,4.96);
+  vec2 q=vec2(a,v/1.28)*(4./span);
+  float l=log2(max(.001,length(fwidth(q))*863.));
   if(edge*mask<.001)return vec3(0.);
-  vec2 q=vec2(a+.0,v/1.28);
-  float lead=smoothstep(.034,.086,abs(fract(q.x+.5)-.5));
-  lead*=smoothstep(.015,.057,abs(fract(q.y*1.47+.5)-.5));
-  vec3 k=textureLod(uGlass,q+vec2(.042,.19),2.1).rgb;
-  return edge*mask*(.074+lead*1.4)*k*k;
+  // Defocus with distance from the pane. The projected roundels, tracery
+  // and transverse saddle bars follow the same subdivisions as the bay.
+  vec2 f=vec2(abs(fract(q.x+.5)-.5),abs(fract(v/((height-span*.1125)/8.)+.5)-.5));
+  float blur=clamp(t*.0032,.003,.053);
+  float lead=smoothstep(.034-blur,.065+blur,f.x)*smoothstep(.001,.037+blur,f.y);
+  float center=smoothstep(.0,.056+blur,.5-f.x);
+  float spoke=smoothstep(.008,.049+blur,abs(length(vec2(a,v-height-1.415))-.649));
+  vec3 k=textureLod(uGlass,q,max(clamp(l,0.,5.41),1.06+t*.195)).rgb;
+  return edge*mask*(.042+lead*spoke*mix(.32,1.,center)*1.66)*k*k;
 }
 vec3 libraryLight(vec3 P){
   float t=P.x-19.25;

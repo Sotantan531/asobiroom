@@ -1,3 +1,4 @@
+import {beam} from '../world/moon.js';
 // Integrate only the portion of each beam between the eye and the nearest
 // fragment. West windows share the projection used by the PBR material.
 // Every sample lives in the 3-D nave, never in a billboard or sky image.
@@ -18,9 +19,9 @@ float opening(vec2 q){
 float scatter(vec3 p,int site){
   float res=0.;
   if(site==1){
-    float dx=p.x+10.68;
+    float dx=p.x-(${beam.wall});
     if(dx<0.||dx>18.||abs(p.z)>19.7||p.y<.032)return 0.;
-    float z=p.z-dx*.31;
+    float z=p.z-dx*${beam.drift};
     int i=int(clamp(floor((z+18.)/6.),0.,5.));
     vec4 a=volumeA[i],b=volumeB[i];
     float y=p.y+dx*b.z;
@@ -28,12 +29,16 @@ float scatter(vec3 p,int site){
     float bay=opening(off/vec2(a.w,b.x));
     if(bay<=0.)return 0.;
     if(p.x>-6.9&&p.y+(p.x+6.9)*b.z<6.02)return 0.;
+    if(p.y<6.){
+      float delta=(6.-p.y)/b.z;
+      if(abs(p.x-delta+6.055)<.845&&abs(p.z-delta*b.w-9.)<2.48)return 0.;
+    }
     float pendulum=sin(a.z*.29+clock*.091)*.04;
     float bars=slit(z,1.031)*slit(y+pendulum,1.457);
     float beam=.68+.21*sin(z*17.86+y*3.4)+.121*cos(y*24.8);
     float focus=.39+.68*max(0.,cos(z*.479+.83));
     res=bay*(.087+.95*bars)*beam*(1.-smoothstep(.59,1.,dx/b.y))*focus;
-    res*=.365*(1.-smoothstep(5.13,12.86,dx))*(.32+.68*smoothstep(1.8,4.3,p.y));
+    res*=.489*(1.-smoothstep(5.93,13.76,dx))*(.32+.68*smoothstep(1.8,4.3,p.y));
   }else if(site==2){
     if(p.y<0.||p.z< -17.||p.z>8.)return 0.;
     for(int i=6;i<8;i++){
@@ -76,7 +81,7 @@ void main(){
     fog+=scatter(p,location);
     p+=delta;
   }
-  float phase=1.+.63*pow5(max(0.,dot(dir,normalize(vec3(-1.,.86,-.31)))));
+  float phase=1.+.63*pow5(max(0.,dot(dir,normalize(vec3(-1.,${beam.fall},-${beam.drift})))));
   vec3 c=fog*stride*vec3(.0173,.035,.075)*moon*phase;
   gl_FragColor=vec4(c,1.);
 }

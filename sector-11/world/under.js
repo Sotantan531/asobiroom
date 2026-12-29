@@ -42,6 +42,11 @@ export function catacombs(b) {
     }
     arcade(14.14,z,18.91,z,-1.63,1.22,.14,'timber');
   }
+  // Protected sconces fixed into the side stiles, out of the teeth.
+  for(const s of [-1,1]){
+    prop('lantern',16.49+s*2.816,-2.07,12.97,S,.82);
+    prop('lantern',16.51+s*2.478,-2.197,21.508,N,.82);
+  }
   prop('gears',16.49,-4,12.43,S,1,{moving:'mill'});
   box(16.49,-4,12.43,5.97,3.56,1.53,0,{kind:'mill'});
   prop('gears',16.51,-4,21.99,N,.88,{moving:'mill'});
@@ -65,6 +70,10 @@ export function catacombs(b) {
   portal('chapel',6.98,-6,4,3.68,3.26);
   rail(5.13,4,5.13,12,-4,'stone',.57);
   rail(8.83,4,8.83,12,-4,'stone',.67);
+  box(4.57,-6,8,1.14,1.76,8,0,{kind:'retaining'});
+  box(9.91,-6,8,2.18,1.76,8,0,{kind:'retaining'});
+  prop('lantern',5.278,-4.525,5.82,E,.811);
+  prop('lantern',8.68,-4.00,7.88,W,.828);
   along(4,4,11,-6,0,[arch(6.98,3.68,'chapel',2.22,1.24)],.41,'damp');
   across(-7,-8,24,-4,0,[grille(2.41,2.73,'ossuaryWest','undercroft','lever',2.72)],.48,'damp');
   across(4,-8,4,-6,0,[{...arch(-3.64,2.65,'chapel',2.44,1.19),y:-4}],.42,'damp');
@@ -84,8 +93,8 @@ export function catacombs(b) {
     pier(3.59,-4,z,.41,2.31,'crypt');
     arcade(-3.48,z,3.59,z,-1.76,1.37,.151,'crypt');
   }
-  for(const [x,z,rot] of [[-.78,13.57,E],[-1.08,20.3,N],[-5.61,9.36,0],[1.52,-4.83,E],
-    [.33,3.58,S],[7.91,21.36,E],[2.15,8.43,0]]){
+  for(const [x,z,rot] of [[2.35,13.57,E],[-1.08,20.3,N],[-5.61,9.36,0],[1.52,-4.83,E],
+    [-1.48,2.64,S],[7.91,21.36,E],[1.273,3.05,E]]){
     furniture('tomb',x,-4,z,rot,1.02,2.45,1.04);
     prop('candles',x-.74,-4,z+.94);
   }
@@ -99,10 +108,24 @@ export function catacombs(b) {
     box(-6.48,-4,z,.53,2.93,3.47,0,{kind:'bones'});
     prop('lantern',-6.23,-2.21,z+1.56,E);
   }
+  // Double-sided charnel screens divide the burial ambulatory. Both
+  // ends are open. You can watch the upper aisle OR the stair in a fork.
+  for(const z of [6.498,9.97]){
+    box(.13,-4,z,1.074,2.93,3.47,0,{kind:'bones'});
+    for(const s of [-1,1]){
+      prop('bones',.13+s*.009,-4,z,s>0?E:W);
+      prop('lantern',.13+s*.548,-2.18,z+1.506,s>0?E:W,.942);
+    }
+  }
   // The grille is at the very top of an angled light shaft. It lights the
   // landing without cutting through the walkable floor above.
-  prop('well',7,-.51,10.57,N);
-  m.shafts.push({room:'ossuary',x:6.87,y:-.53,z:11.24,w:2.01,h:1.42,depth:6.31,fall:1.34,drift:.16,rot:E});
+  prop('well',7,-.84,10.57,N);
+  prop('lantern',4.802,-2.42,11.71,E,.91);
+  prop('candles',3.594,-4,14.121,S,1.051);
+  prop('candle',3.441,-3.28,13.888,S,.927);
+  prop('candles',3.92,-4,12.18,S,.887);
+  prop('candles',8.81,-4,12.09,S,1.03);
+  m.shafts.push({room:'ossuary',x:6.87,y:-.852,z:11.24,w:2.01,h:1.42,depth:6.31,fall:1.34,drift:.16,rot:E});
   for(const [x,z,rot] of [[-3.03,11.71,E],[-3.02,6.08,E],[-3.04,-.09,E],[3.14,-.09,W],[8.88,6.08,W],
     [10.69,12.54,W],[4.3,17.84,S],[4.31,22.39,N]]){
     prop('lantern',x,-2.35,z,rot);
@@ -215,6 +238,10 @@ function finalPassage(b) {
   site('dial','wheel',0,-2.55,-32.83);
   box(0,-4,-33.39,3.42,3.06,.9,0,{kind:'dial'});
   prop('wheel',0,-2.55,-33.03);
+  for(const s of [-1,1]){
+    prop('lantern',s*1.559,-2.16,-32.879,S,.824);
+    prop('candles',s*1.296,-4,-32.414,S,1.065);
+  }
   for(const x of [-4.54,4.54]){
     prop('gears',x,-4,-32.86,0,.88,{moving:'seal'});
     box(x,-4,-32.86,5.32,3.2,1.42,0,{kind:'mill'});

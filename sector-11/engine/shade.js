@@ -1,3 +1,4 @@
+import {beam} from '../world/moon.js';
 import * as T from './three.js';
 import {optics} from './optics.js';
 
@@ -187,7 +188,7 @@ void main(){
   color+=environment*fSchlick(F,sat(dot(n,V)))*(1.-rough*.82)*ao;
   if(floorStone)color+=puddle*(ambient*.31+bounce*.38)*(.24+film*film);
   if(P.y>-.12){
-    vec3 L=normalize(vec3(-1.,.865,-.31));
+    vec3 L=normalize(vec3(-1.,${beam.fall},-${beam.drift}));
     vec3 sunlight=vec3(0.);
     bool inside=P.x>-10.66&&P.x<10.9&&P.z>-21.&&P.z<19.;
     if(inside){
@@ -240,9 +241,22 @@ void main(){
     }
     float fogged=.71+.33*slow;
     if(id==10){
-      float clear=smoothstep(.07,.203,abs(fract(vUV.x)-.5));
-      lit=mix(lit*vec3(.46,.524,.728),vec3(.18,.27,.463),clear);
-      transparency=mix(.82,.43,clear);
+      // Hand-blown diamond quarries set in a diagonal lead came.
+      // Most of the centre is clear, the cloudy perimeter catches sky.
+      vec2 pane=vUV*vec2(2.96,2.54);
+      vec2 skew=vec2(pane.x+pane.y,pane.x-pane.y);
+      vec2 lozenge=abs(fract(skew)-.5);
+      vec2 seams=smoothstep(vec2(.466)-fwidth(skew)*.39,vec2(.488)+fwidth(skew)*.39,lozenge);
+      float leadLine=max(seams.x,seams.y);
+      float thickness=.53+.62*hash12(floor(skew));
+      float clear=smoothstep(.068,.177,abs(fract(vUV.x)-.5));
+      float caustic=weather(vUV*7.);
+      float haze=weather(vUV*vec2(33.,1.721)+vec2(caustic*.29,uTime*.076));
+      float dirt=smoothstep(.396,.864,.24*slow+.37*haze+.31*caustic+max(lozenge.x,lozenge.y)*.214);
+      vec3 grey=vec3(.048,.097,.215)*thickness*(.71+.56*dirt);
+      lit=mix(lit*vec3(.296,.415,.638),grey,clear);
+      lit=mix(lit,vec3(.0057,.009,.015),leadLine*.94);
+      transparency=max(leadLine*.931,mix(.816,.269+dirt*.36,clear));
     }else transparency=id==22?.875:.975;
     color=lit*(.32+.68*moon)*fogged+.023*illumination;
   }

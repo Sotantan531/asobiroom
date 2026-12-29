@@ -1,4 +1,5 @@
 import {arch,door,windowBay,E,W,N,S} from './plan.js';
+import {beam} from './moon.js';
 
 export function cathedral(b) {
   const {m,zone,floor,ceiling,along,across,rail,ramp,box,gate,portal,prop,bench,pier,arcade,rug,site,
@@ -74,7 +75,7 @@ export function cathedral(b) {
       arch(21.5,3.1,'entry',3.18),
     ];
     across(s*11,-24,24,0,5.76,cuts,.52);
-    const upper=bays.filter(z=>west||z!==-3).map(z=>windowBay(z,4.15,7.35,7.65,2.91));
+    const upper=bays.filter(z=>west||z!==-3).map(z=>windowBay(z,beam.span,beam.sill,beam.height,beam.rise));
     upper.push({...arch(21.5,3.1,'entry',3.18),y:6});
     if(west)upper.push({...arch(-21,2.87,'belfry',3.1),y:6});
     else upper.push({...arch(-3,2.9,'reading',3.22),y:6});
@@ -99,9 +100,16 @@ export function cathedral(b) {
     for(const z of [-9.65,-7.61,-5.57,-3.53,-1.49,1.63,3.67,5.71,7.75,9.79,11.83,13.87]){
       bench(s*3.95,0,z,N);
     }
-    for (const z of [-7.3,4.85,16.22]){
-      prop('chandelier',s*3.83,8.32,z,0,1,{chain:11.3});
-      event('chandelier',s*3.83,6.62,z);
+    // Burnt offerings at three pew ends. Wax pools live against the
+    // carved cheek, clear of the central runner and the crossing.
+    for(const z of [-9.65,-1.49,7.75,13.87]){
+      prop('candles',s*2.039,0,z+.14,west?.63:-.374,west?.871:1.024);
+      prop('waxspill',s*2.051,.002,z+.239,0,.81);
+    }
+    for(const z of [-5.57,3.67,11.83])prop('candles',s*5.881,0,z-.044,0,1.08);
+    for (const z of [-8.62,2.11,13.25]){
+      prop('chandelier',s*3.83,7.492,z,0,.936,{chain:13.598});
+      event('chandelier',s*3.83,6.158,z);
     }
     for (const z of [-20.5,-5.28,6.72,17.79])prop('lantern',s*10.73,2.1,z,west?E:W);
     prop('candlestand',s*2.74,0,16.38);
@@ -111,7 +119,7 @@ export function cathedral(b) {
   }
   event('thunder',-9,11,1.8);
   event('candle',-6.15,1.54,.9);
-  m.shafts.push(...[-15,-9,-3,3,9,15].map(z=>({room:'nave',x:-10.68,y:11.1,z,w:3.94,h:7.48,depth:18,fall:.865,drift:.31})));
+  m.shafts.push(...[-15,-9,-3,3,9,15].map(z=>({room:'nave',x:beam.wall,y:beam.sill+beam.height*.5,z,w:beam.span,h:beam.height,depth:16,fall:beam.fall,drift:beam.drift})));
   along(24,-11,11,5.76,21,[],.53);
   // One rear wall: the radial stone tracery and the pointed lights have
   // independent physical apertures, with actual clear space in front.
@@ -166,7 +174,15 @@ export function cathedral(b) {
     zone(west?'westLoft':'eastLoft',west?'西の高廊':'東の高廊',west?[-11,-24,-6.9,18,6,21]:[6.9,-24,11,18,6,21],'nave');
     floor(west?-11:6.9,-24,west?-6.9:11,18,6);
     for(let k=-18;k<=12;k+=6){
-      rail(s*6.94,k+.36,s*6.94,k+5.64,6);
+      if(west&&k===6){
+        // Cantor's projecting gallery. A walkable landing at the height of
+        // the chandelier, with a continuous stone curb on three edges.
+        floor(-6.9,6.52,-5.21,11.48,6);
+        rail(-6.94,6.58,-5.27,6.58,6);
+        rail(-5.27,6.58,-5.27,11.42,6);
+        rail(-5.27,11.42,-6.94,11.42,6);
+        prop('candles',-5.61,6,6.88,S,.926);
+      }else rail(s*6.94,k+.36,s*6.94,k+5.64,6);
       if(k%12===0) {
         prop('candlestand',s*7.78,6,k-1.07);
         event('wind',s*8,6.92,k);

@@ -1,3 +1,4 @@
+import {beam} from '../world/moon.js';
 import * as T from '../engine/three.js';
 import {rand} from '../engine/mason.js';
 
@@ -41,7 +42,7 @@ function firmament(uniforms){
       uniform float uTime, uMoon, uThunder;
       void main(){
         vec3 v=normalize(ray);
-        vec3 moon=normalize(vec3(-.614,.438,-1.));
+        vec3 moon=normalize(vec3(-.91,.538,-1.));
         vec3 relative=v-moon;
         float d=length(relative);
         vec2 st=v.xz*2.6/(v.y+.52)+vec2(uTime*.0097,0.);
@@ -87,9 +88,9 @@ function motes(uniforms){
         vec3 world=d+cameraPosition;
         float r=length(d);
         float brightness=(.044+.133*max(0.,sin(age*1.431)))*(.68+.32*cos(age*2.1));
-        float west=world.x+10.68;
-        float h=world.y+west*.865;
-        float ray=1.-smoothstep(.68,2.18,abs(mod(world.z-west*.31,6.)-3.));
+        float west=world.x-(${beam.wall});
+        float h=world.y+west*${beam.fall};
+        float ray=1.-smoothstep(.68,2.18,abs(mod(world.z-west*${beam.drift},6.)-3.));
         ray*=smoothstep(7.46,10.54,h)*(1.-smoothstep(12.8,15.,h));
         ray*=step(0.,west)*(1.-smoothstep(.0,4.19,world.x))*step(-.023,world.y);
         vec3 c=mix(vec3(.496,.395,.275),vec3(.937,1.021,1.22),ray);

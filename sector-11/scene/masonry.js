@@ -3,6 +3,8 @@ import {base} from '../engine/yard.js';
 import {pointed,archMesh,piers,foil} from './tracery.js';
 import {window} from './glass.js';
 import {vaults} from './vault.js';
+import {chancel} from './chancel.js';
+import {oakWall} from './cells.js';
 
 function paving(m,p){
   const {x,y,z,w,d,material,tiles,thickness}=p;
@@ -59,6 +61,7 @@ function carpet(m,p){
 }
 function blocks(m,o){
   const {axis,fix,y,top,lo,hi,d,pieces,finish}=o, mat=finish==='damp'?'damp':'course';
+  if(finish==='oak')return oakWall(m,o);
   if(finish==='wood'){
     m.paint('wood');
     for(const a of pieces)m.box(axis==='x'?a.x:a.z,a.y,0,a.w,a.h,a.d);
@@ -154,13 +157,13 @@ function balustrade(m,w,h,n,style) {
         for(const s of [-1,1])m.paint('shade').tube(pointed(x+step*.5,.14+v*.69,s*.048,step,.262*v,6),.018,5);
       }
     }
-    if((i===0||i===n||i%6===0)&&h>.9){
+    if((i===0||i===n||(w>5.1&&i%6===0))&&h>.9){
       m.paint(mat).box(x,0,0,.172,h+.104,.224,.014);
       m.paint(trim).box(x,h+.072,0,.226,.053,.258,.009);
       if(timber)m.paint('oak').ball(x,h+.201,0,.084,.085,.084,8,5);
       else{
-        m.paint('shade').tube(foil(x,h+.289,0,.151,4,m.far?16:32,.383),.04,m.far?5:8);
-        if(!m.far)m.paint('mould').tube(foil(x,h+.288,.03,.14,4,32,.35),.024,6);
+        m.paint('shade').tube(foil(x,h+.241,0,.121,4,m.far?16:32,.339),.032,m.far?5:8);
+        if(!m.far)m.paint('mould').tube(foil(x,h+.241,.021,.117,4,32,.35),.019,6);
       }
     }
   }
@@ -208,5 +211,6 @@ export function masonry(yard,map){
       yard.static(q,m=>m.paint('course').box(0,0,0,q.w,q.h,q.d));
     }
   }
+  chancel(yard);
   vaults(yard,map);
 }

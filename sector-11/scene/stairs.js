@@ -28,13 +28,18 @@ function stair(m,o){
   const len=hypot(x2-x1,z2-z1),height=y2-y1;
   const h=height/steps, run=len/steps,wood=style==='wood';
   const rnd=rand(Math.round(len*731));
-  const cloth=o.room==='altar';
-  const side=wood?'wood':'stone',top=wood?'oak':'stair';
+  const cloth=o.room==='altar',crypt=o.room==='ossuary';
+  const side=wood?'wood':crypt?'damp':'stone',top=wood?'oak':crypt?'wet':'stair';
   for(let j=0;j<steps;j++){
     const t=j*h, z=run*(j+.5);
     m.paint(side,.76+rnd()*.12).box(0,t-.168,z,w,h+.129,run+.004,.009);
     m.paint(top,.87+rnd()*.16).box(0,t+h-.054,z-.015,w+.028,.053,run+.032,.009);
     m.paint(wood?'oak':'mould',.91).box(0,t+h-.046,z-run*.5-.038,w+.013,.028,.031,.007);
+    if(crypt){
+      // Light catches a broken, brighter arris along each wet tread.
+      m.paint('stone',1.25).box(0,t+h-.004,z-run*.5+.045,w-.12,.006,.036);
+      for(const s of [-1,1])m.paint('shade',.94).box(s*(w*.5-.096),t-.036,z,.189,h+.132,run+.004,.012);
+    }
     if(cloth){
       const a=t+h+.008,b=z-run*.5-.055,c=z+run*.5-.055,f=1.175;
       const u=j*(h+run)/2.35,q=u+h/2.35,v=q+run/2.35;
@@ -42,6 +47,15 @@ function stair(m,o){
       m.face([f,a-h,b],[-f,a-h,b],[-f,a,b],[f,a,b],[[1,u],[0,u],[0,q],[1,q]]);
       m.face([-f,a,c],[f,a,c],[f,a,b],[-f,a,b],[[0,v],[1,v],[1,q],[0,q]]);
       m.paint('brass').tube([[-f-.063,a-h+.02,b-.024],[f+.063,a-h+.02,b-.024]],.016,6,true);
+    }
+  }
+  if(crypt){
+    // The two lamp brackets tie into the balustrade above the treads.
+    for(const [s,t] of [[-1,1.82],[1,3.88]]){
+      const x=s*(w*.5-.069);
+      m.paint('iron').lathe(x,.25*t,t,[[0,.073],[.977,.066],[1.009,.091],[1.43,.086],
+        [1.49,.096],[1.517,.072]],8);
+      m.paint('brass').lathe(x,.25*t,t,[[1.449,.093],[1.477,.095]],8);
     }
   }
   // A continuous underside stops pinholes between treads when viewed below.
