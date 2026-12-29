@@ -229,6 +229,9 @@ export function* masonry(yard,map){
     yard.put(yard.design(id,m=>balustrade(m,p.w,p.h,p.n,p.style)),p,{near:8});
   }
   for(const q of map.boxes){
+    if(q.kind==='spine'){
+      yard.static(q,m=>m.paint('basalt').box(0,0,0,q.w,q.h,q.d));
+    }
     if(['wellSide','wellEnd','apseBase','retaining'].includes(q.kind)){
       yard.static(q,m=>m.paint('course').box(0,0,0,q.w,q.h,q.d));
     }

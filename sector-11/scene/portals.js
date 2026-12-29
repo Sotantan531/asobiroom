@@ -2,10 +2,12 @@
 // bounding box must lie behind one slab and project entirely onto masonry.
 // The proxy portal is the rectangular *outer* bound of a pointed arch.
 // Uncertain cases cost a draw. They cannot make an actor mobile.
+import {directions} from './intervals.js';
 import {sheets} from './coverage.js';
 const min=Math.min,max=Math.max,abs=Math.abs;
 function portalPlane(axis,h,u1,u2,v1,v2,openings=[]){
   return {axis,h,u1:u1+.008,u2:u2-.008,v1:v1+.008,v2:v2-.008,openings,
+    ports:openings.map(()=>({x:0,y:0,z:0,t:0})),depth:0,left:0,right:0,low:0,high:0,
     score:0,offset:0,eye:0,u:0,v:0,size:Math.sqrt((u2-u1)*(v2-v1))};
 }
 function behind(w,lo,hi,a,b,c,d) {
@@ -58,12 +60,28 @@ export function portals(map){
     const u=along?x:z,fix=along?z+back*Math.cos(rot):x+back*Math.sin(rot);
     walls.push(portalPlane(along?2:0,fix,u-w/2,u+w/2,y+.073,y+h-.065));
   }
-  const active=[];
+  for(const p of map.boxes)if(p.kind==='spine'){
+    for(const k of [-.43,.43])walls.push(portalPlane(0,p.x+k*p.w,p.z-p.d/2,p.z+p.d/2,p.y,p.y+p.h));
+  }
+  // The sealing slab is opaque at any point of its travel. Keep its
+  // projected depth synchronized with the actual progression of the lock.
+  const moving=[];
+  for(const [i,p] of map.gates.entries()){
+    if(p.style!=='stone'||abs(p.rot)>.001||p.dy!==0||p.dz!==0)continue;
+    const w=portalPlane(2,p.z,p.x-p.w/2,p.x+p.w/2,p.y,p.y+p.h);
+    walls.push(w);
+    moving.push({w,i,x1:w.u1,x2:w.u2,dx:p.dx});
+  }
+  const active=[],field=directions();
   function prepare(camera,state) {
     const pos=camera.position;
     for(const {index,hole,bottom,top} of doors){
       const q=state.doors[index];
       hole.start=q&&abs(q.angle)<1e-4?top:bottom;
+    }
+    for(const m of moving){
+      const dx=m.dx*state.gates[m.i].progress;
+      m.w.u1=m.x1+dx;m.w.u2=m.x2+dx;
     }
     active.length=0;
     for(const w of walls){
@@ -80,6 +98,7 @@ export function portals(map){
       if(w.score>.083)active.push(w);
     }
     active.sort((a,b)=>b.score-a.score);
+    field.prepare(pos,active);
     if(active.length>32)active.length=32;
   }
   function hidden(item) {
@@ -94,7 +113,7 @@ export function portals(map){
       }
     }
     item.obstruction=null;
-    return false;
+    return field.hidden(item);
   }
   return {prepare,hidden};
 }

@@ -125,6 +125,9 @@ export function catacombs(b) {
       prop('lantern',.13+s*.548,-2.18,z+1.651,s>0?E:W,.942);
     }
   }
+  // A continuous marble spine seals the hairline seam between the four
+  // separately carved racks. Both their edges and the coping are visible.
+  box(.13,-4,8.234,.164,2.944,7.031,0,{kind:'spine',solid:false});
   // A pair of memorial niches close the free ends of the screen.
   prop('lantern',.13,-2.19,11.801,S,.782);
   prop('candles',.394,-4,11.979,S,.83);
