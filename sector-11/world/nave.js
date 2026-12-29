@@ -207,6 +207,8 @@ export function cathedral(b) {
   for (const s of [-1,1]){
     bench(s*5.9,6,22.44,N,.94);
     prop('candlestand',s*3.9,6,21.79);
+    prop('tablelight',s*1.548,7.286,21.922,0,.861);
+    prop('lantern',s*2.487,9.447,22.049,N,.846);
     prop('candles',s*4.56,6,18.43);
     prop('lantern',s*8.5,8,23.67,N);
   }

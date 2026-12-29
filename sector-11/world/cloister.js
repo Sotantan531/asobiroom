@@ -63,8 +63,23 @@ export function cloister(b) {
   event('drip',-24,2,.34);
   pool(-21,0,3.2,4.7,5.33);
   along(19,-31,-17,0,5.82,[door(-24,'courtSouth','confession'),windowBay(-20.5,1.95,1,2.8),windowBay(-27.45,1.95,1,2.8)]);
-  along(-17,-31,-17,0,15.41,[arch(-24,2.61,'tower',3.18),windowBay(-20.4,2.47,1.36,3.1),
-    windowBay(-27.67,2.47,1.36,3.1),windowBay(-29.66,1.05,7.49,3.65)]);
+  // A separate upper register leaves the bell stair completely open.
+  // The lancets remain real apertures from both the landing and the court.
+  along(-17,-31,-17,0,6.31,[arch(-24,2.61,'tower',3.18),windowBay(-19.255,2.461,1.36,3.1),
+    windowBay(-28.745,2.461,1.36,3.1)]);
+  along(-17,-31,-17,6.31,15.41,[
+    ...[-29.719,-27.817,-20.183,-18.281].map(x=>windowBay(x,1.332,7.47,4.65,1.156)),
+    windowBay(-24,4.836,8.392,4.836,0,'rose')]);
+  for(const x of [-30.715,-26.909,-21.091,-17.285]){
+    box(x,0,-16.549,.751,5.93,.576,0,{kind:'buttress',opaque:false});
+    // The weatherings project at the foot. The shaft above them steps
+    // back with every course, leaving a narrow view around the buttress.
+    for(const [y,h,w,d] of [[0,.22,.838,.451],[.22,5.71,.663,.543],
+      [5.93,3.87,.523,.398],[9.8,5.69,.441,.277]]){
+      box(x,y,-16.839+d*.5,w,h,d,0,{kind:'optical',solid:false,source:'buttress'});
+    }
+  }
+  for(const x of [-25.904,-22.096])post(x,0,-16.578,.128,3.2,{kind:'respond'});
 
   zone('cloister','西回廊',[-36,-17,-31,19,-4,6]);
   floor(-36,-17,-31,5);

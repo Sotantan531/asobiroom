@@ -89,22 +89,41 @@ function flowers(m,seed){
   }
 }
 
-function stream(m) {
+function reservoir(m) {
   const pool=(y,r)=>{
     const edge=span(0,TAU,48).slice(0,-1).map(a=>[r*sin(a),y,r*cos(a)]);
     m.paint('water').cap(edge,[0,y,0],true);
   };
-  pool(.02,1.593);
-  pool(1.156,.822);
+  pool(.009,1.593);
+  pool(1.153,.818);
+}
+function stream(m){
+  const dice=rand(19547);
+  const n=m.far?7:17;
   for(let i=0;i<16;i++){
-    const a=i*TAU/16,n=m.far?5:11;
-    const drops=span(0,1,n).map(t=>{
-      const r=.851+.238*t+.027*sin(7*a)*t;
-      return [r*sin(a),1.174+.125*t-1.283*t*t,r*cos(a)];
+    const a=i*TAU/16,k=dice(),flow=dice();
+    // Fixed ballistic paths. A few broken lips are barely flowing.
+    const end=.268+.198*k, initial=.027+flow*.134;
+    const arc=span(0,1,n).map(t=>{
+      const r=.853+end*t+t*t*.023;
+      return [r*sin(a),1.184+initial*t-(1.182+initial)*t*t,r*cos(a)];
     });
-    const q=span(0,1,n).map(t=>[sin(a)*(.174+t*.565),1.604+.474*t-.91*t*t,cos(a)*(.174+t*.565)]);
-    if(!m.far||!(i%2))m.paint('water',1.92).tube(q,.009,4);
-    m.paint('water',1.49).tube(drops,span(0,1,n).map(t=>.025-.018*t),5);
+    const q=span(0,1,n).map(t=>[sin(a)*(.19+t*.516),1.627+.397*t-.891*t*t,cos(a)*(.19+t*.516)]);
+    m.paint('spray',.86+.28*flow);
+    if(!(i%2))m.tube(q,span(0,1,n).map(t=>.011-.005*t),m.far?4:7);
+    if(i===3||i===8||i===12)continue;
+    m.tube(arc,span(0,1,n).map(t=>(.012+.013*k)*(.226+.783/(1.+2.53*t))),m.far?4:7);
+    if(!m.far&&k>.451){
+      m.tube(arc.map(([x,y,z],i)=>{
+        const u=i/n;
+        return [x+.047*u*u,y+.033*u*(1.-u),z+.044*u];
+      }),.0042,4);
+    }
+    const [x,y,z]=arc[n];
+    for(let j=0;j<(m.far?2:13);j++){
+      const a=6.28*dice(),r=.064*dice(),y=.014+dice()**2*.073,v=.0017+dice()*.0062;
+      m.ball(x+r*sin(a),y,z+r*cos(a),v,v*1.27,v,4,3);
+    }
   }
 }
 
@@ -153,10 +172,11 @@ function skyline(yard) {
 }
 export function court(yard,objects){
   let number=0;
-  const unique={tree:winter,bedflowers:flowers,vine:ivy,jet:stream};
+  const unique={tree:winter,bedflowers:flowers,vine:ivy,jet:reservoir};
   for(const p of objects){
     const build=unique[p.id];
     if(!build)continue;
+    if(p.id==='jet')yard.put(yard.design('overflow',stream),p,{transparent:true,near:11,shadow:false});
     const seed=9134+(number++%4)*26;
     const id='garden '+p.id+' '+seed;
     yard.put(yard.design(id,m=>build(m,seed)),p,{near:p.id==='tree'?15:8,shadow:false});

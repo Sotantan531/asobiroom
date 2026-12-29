@@ -16,6 +16,15 @@ void main(){
     world*=instanceMatrix;
   #endif
   vec4 p=world*vec4(position,1.);
+  if(int(finish.a*255.+.5)==31){
+    float run=smoothstep(.463,1.38,p.y)*(1.-smoothstep(1.39,1.58,p.y));
+    float scatter=1.-smoothstep(.431,.517,p.y);
+    float phase=78.51*p.x+39.17*p.z;
+    float t=fract(uTime*3.1+phase);
+    p.x+=.0043*run*sin(uTime*9.2+p.y*19.5+phase);
+    p.z+=.0032*run*cos(uTime*7.3+p.y*14.2+phase);
+    p.y+=scatter*max(.0,p.y-.41)*(4.*t*(1.-t)-.57);
+  }
   if(int(finish.a*255.+.5)==29){
     float loose=(1.-uv.y)*(1.-uv.y);
     float air=(.016+.184*uSwell)*loose;
@@ -159,10 +168,28 @@ void main(){
     relief=.42;
   }
   if(id==7)relief=.53;
+  float turbulence=0.;
   if(id==19){
-    tiled+=vec2(.03,.018)*uTime;
-    nr.xy=vec2(.5)+.078*sin(vec2(tiled.x*219.+tiled.y*74.,tiled.y*98.+tiled.x*135.)+uTime*2.16);
-    rough=.105;mirror=.94;relief=.42;
+    // Intersecting rings around the nearest drip and soft waves from wind.
+    // Use the fountain's world-space axes so ripples cross triangle seams.
+    vec2 d=P.xz-vec2(-24.,.34);
+    float r=length(d);
+    float phase=atan(d.x,d.y);
+    bool lower=P.y<1.;
+    float unit=lower?.39269908:.78539816;
+    float i=round(phase/unit);
+    float angle=i*unit;
+    float radial=lower?1.233+.087*sin(angle*5.):.706;
+    vec2 spread=d-radial*vec2(sin(angle),cos(angle));
+    float radius=length(spread);
+    float micro=weather(43.*P.xz+vec2(uTime*2.83,uTime*3.4));
+    turbulence=exp(-13.1*radius)*(.36+.87*micro);
+    vec2 waves=spread/max(radius,.015)*.12*sin(103.*radius-11.3*uTime+micro)*exp(-5.7*radius);
+    waves+=.022*vec2(cos(dot(P.xz,vec2(3.,19.))+uTime*2.71),
+                     sin(dot(P.xz,vec2(22.,-11.))+uTime*3.79))+.026*(micro-.5);
+    n0=normalize(vec3(waves.x,1.,waves.y));
+    rough=.084;mirror=1.52;relief=0.;
+    albedo=vec3(.031,.071,.079);
   }
   vec3 n=normalFromMap(n0,P,vUV,(nr.xy*2.-1.)*relief);
   if(puddle>.025&&dist<14.)n=normalize(n+vec3(rings(P),0.).xzy*puddle);
@@ -274,14 +301,24 @@ void main(){
   if(id==9)color=vec3(1.,.432,.124)*(2.87+.29*sin(uTime*6.31+P.x+P.z));
   if(id==30)color=vec3(.47,.824,1.67)*(.217+.783*moon)*(.72+.26*slow);
   if(id==19){
-    vec3 skySpec=vec3(.168,.211,.304)*(.244+.624*sat(R.y*.89+.35));
-    float foam=weather(P.xz*12.+vec2(P.y*28.+uTime*7.13,P.y*32.+uTime*6.34));
-    color+=skySpec*(.72+1.56*foam)*(.25+.75*moon);
-    if(n0.y<.74){
-      float strand=.5+.5*sin(69.*P.y+uTime*13.9+4.*foam);
-      float silver=pow5(abs(dot(n,V)))+.384+.466*strand;
-      color+=vec3(.379,.417,.482)*silver*foam;
-    }
+    // The dark stone beneath the water shows through between grazing
+    // reflections. Fine foam is restricted to the impact sites.
+    float fresnel=.025+.941*pow5(1.-sat(dot(V,n)));
+    vec3 skySpec=vec3(.121,.207,.316)*(.237+.84*sat(R.y+.17));
+    float wall=1.-smoothstep(.163,.912,R.y);
+    float caustic=weather(P.xz*7.+n.xz*3.);
+    color=color*.52+vec3(.006,.014,.022)*(.492+.97*caustic);
+    color+=skySpec*(1.-.79*wall)*fresnel*moon;
+    color+=turbulence*vec3(.117,.15,.193);
+  }
+  if(id==31){
+    float flow=weather(vec2(P.x*.32+P.z*36.,P.y*32.+uTime*13.2));
+    float wave=sin(91.*P.y+uTime*23.21+4.*flow)*.5+.5;
+    float fresnel=pow5(1.-abs(dot(n,V)));
+    float glint=pow5(wave)*(.21+fresnel)*flow;
+    color=vec3(.108,.176,.259)*(.219+.614*flow+fresnel)*moon;
+    color+=vec3(.741,.867,.989)*(glint+.12*wave*flow+.067*moon);
+    transparency=sat(.193+.41*flow+.328*fresnel+.297*glint);
   }
   if(id==26){color=ambient*1.54+illumination;transparency=.15+film*.49;}
   if(id==24)color=albedo*(ambient+.51*bounce);

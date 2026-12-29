@@ -156,8 +156,9 @@ export function window(yard,cut){
   const p={x,y,z,rot,room};
   if(type==='rose'){
     p.y+=h*.5;
-    yard.put(yard.design('rose',m=>roseStone(m,w*.5,d)),p,{near:26});
-    yard.put(yard.design('rose stained',m=>roseGlass(m,w*.5),false),p,{shadow:false});
+    const id='rose/'+w+'/'+d;
+    yard.put(yard.design(id,m=>roseStone(m,w*.5,d)),p,{near:w>6?26:17});
+    yard.put(yard.design(id+' stained',m=>roseGlass(m,w*.5),false),p,{shadow:false});
     return;
   }
   if(type==='grille'){

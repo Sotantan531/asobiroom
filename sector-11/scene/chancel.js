@@ -98,6 +98,13 @@ export function chancel(yard){
   yard.put(yard.design('cantor rack',musicRest),{room:'choir',x:0,y:7.198,z:21.852,rot:PI,tilt:.982},{near:5});
   yard.static({room:'choir',x:0,y:6,z:22.68,rot:PI},m=>{
     for(const s of [-1,1]){
+      // Carved candle brackets above the two end stops.
+      m.paint('oak').box(s*1.548,1.232,.754,.591,.052,.492,.009);
+      m.paint('brass').box(s*1.548,1.228,.769,.613,.012,.488,.004);
+      for(const a of [-1,1]){
+        const x=s*1.548+a*.195;
+        m.paint('wood').tube([[x,.891,.483],[x,1.053,.548],[x,1.174,.761],[x,1.236,.951]],.042,7,true);
+      }
       m.paint('brass').tube([[s*.246,1.08,.58],[s*.246,1.081,.813],[s*.246,1.166,.801],
         [s*.246,1.246,.747],[s*.246,1.278,.676],[s*.246,1.26,.619]],.021,9,true);
       m.paint('iron').box(s*.246,1.123,.659,.057,.095,.148,.009);

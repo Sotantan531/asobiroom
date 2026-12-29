@@ -65,7 +65,7 @@ function coreBoxes(id){
 
 export function occlusion(map){
   const mesh=new Set([...Object.keys(cores),'mill','figure','barrel','jet','fountain','tree',
-    'pier','foot','cap','collapse']);
+    'pier','foot','cap','collapse','altarSide','canopy','dial']);
   for(const o of [...map.boxes,...map.cylinders])if(mesh.has(o.kind))o.opaque=false;
   for(const p of map.piers)colonnade(map,p);
   let bones=0;
@@ -76,7 +76,20 @@ export function occlusion(map){
       for(const b of coreBoxes(id))box(...b);
     }else if(id==='gears')mill(parts(map,p));
     else if(id==='fountain')fountain(parts(map,p));
-    else if(id==='barrel')parts(map,p).post(0,0,0,.258,.93);
+    else if(id==='reredos'){
+      const {box}=parts(map,p);
+      // The hidden stair is flanked by a pair of projecting jambs. The
+      // shell must not close the gap between each jamb and the sliding slab.
+      for(const s of [-1,1]){
+        box(s*1.62,0,.301,.382,2.681,1.842);
+        box(s*1.62,.007,.301,.45,.219,1.85);
+      }
+      box(0,2.652,.26,6.701,.47,1.774);
+    }else if(id==='wheel'){
+      const {box,post}=parts(map,p);
+      box(0,-1.426,-.516,3.214,2.972,.746);
+      for(const s of [-1,1])post(s*1.562,-1.45,0,.151,3.);
+    }else if(id==='barrel')parts(map,p).post(0,0,0,.258,.93);
     else if(id==='tree'){
       // Raised bark, roots and a tapered bole shared by both tree LODs.
       const {post}=parts(map,p);

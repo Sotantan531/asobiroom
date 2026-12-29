@@ -6,7 +6,7 @@ import { overlap } from './interference.mjs';
 
 const map = buildMap();
 const fixed = [...map.boxes,...map.cylinders].filter(b=>b.solid!==false);
-const architecture = new Set(['wall','jamb','glass','window','rose','grille','entry','pier','cap','foot','rail',
+const architecture = new Set(['wall','jamb','glass','window','rose','grille','entry','pier','cap','foot','rail','buttress','respond',
   'panel','screen','velvet','canopy','apseBase','altarSide','wellSide','wellEnd','retaining']);
 const furniture = fixed.filter(q=>!architecture.has(q.kind));
 const overlaps = new Map();

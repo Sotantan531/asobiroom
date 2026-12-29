@@ -2,6 +2,7 @@ import {markers} from '../scene/inscriptions.js';
 import {brocade} from '../scene/brocade.js';
 import {lapidary} from '../scene/lapidary.js';
 import {echoes} from '../scene/echoes.js';
+import {precinct} from '../scene/precinct.js';
 import {court} from '../scene/court.js';
 import {doors} from '../scene/joinery.js';
 import {machinery} from '../scene/machinery.js';
@@ -29,6 +30,7 @@ export function* assemble(yard,map,maps,u,secret){
   brocade(yard,props.others);
   yield .68;
   court(yard,props.others);
+  precinct(yard,map);
   lapidary(yard,map,props.others);
   yield .81;
   const events=echoes(yard,map,props,maps,u);
