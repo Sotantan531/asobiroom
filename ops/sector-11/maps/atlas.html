@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; img-src data: blob:">
+<title>隔離区画11｜沈黙の聖堂　設計図集</title>
+<style id="lettering">@font-face{font-family:Survey;src:url(data:font/woff2;base64,@@FONT@@) format("woff2");font-weight:400}</style>
+<style>
+:root{color-scheme:dark;font-family:Survey,"Noto Serif CJK JP","Hiragino Mincho ProN",serif;background:#050e15;color:#ede1c5}
+*{box-sizing:border-box}
+body{margin:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr auto;height:100vh;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+header,footer{background:#0d1c24;padding:10px max(10px,2vw);display:flex;align-items:center;gap:12px 20px;flex-wrap:wrap;border-bottom:1px solid #465155}
+header{justify-content:space-between}
+h1{font-size:17px;letter-spacing:.12em;white-space:nowrap;margin:0;font-weight:400}
+h1 b{font-family:Georgia,serif;color:#e6bd7b;font-size:26px;vertical-align:middle;font-weight:400;margin:0 .5em 0 0}
+nav,.actions,.layers{display:flex;gap:6px;align-items:center}
+button,label{cursor:pointer;font-size:14px;letter-spacing:.05em;font-family:inherit;color:#bbcbcf;background:none;padding:7px 12px;border:1px solid transparent;white-space:nowrap}
+button{min-width:42px;min-height:39px}
+button:hover,button:focus-visible,label:hover{border-color:#798680;color:#f1d09e}
+button[aria-pressed=true]{border-color:#b29765;color:#e8c687;background:#233136}
+button:focus-visible,input:focus-visible{outline:2px solid #a4e4eb}
+input{accent-color:#dfbf88;vertical-align:-1px;margin:0 .45em 0 0}
+.actions button{padding-inline:8px}
+#zoom{font-family:Georgia,serif;color:#8eb0b8;font-size:15px;text-align:center;width:4em;letter-spacing:.05em}
+#viewport{overflow:auto;min-width:0;min-height:0;position:relative;overscroll-behavior:contain;touch-action:pan-x pan-y pinch-zoom;scrollbar-color:#455960 #0b1921}
+#viewport.movable{cursor:grab}
+#viewport.dragging{cursor:grabbing}
+#drawing{width:max-content;min-width:100%;min-height:100%;display:grid;align-content:center;justify-content:center;padding:12px}
+svg{display:block;user-select:none;-webkit-user-select:none}
+svg [data-point],svg [data-node],svg [data-room],svg [data-flight],svg [data-axon-room]{cursor:help}
+svg [data-point]:hover,svg [data-axon-room]:hover,svg [data-room]:hover,svg [data-node]:hover{filter:brightness(1.35)}
+#drawing.noSites :is(.sites,.siteKey),#drawing.noRoutes .routes{display:none}
+#drawing.showHunters .hunters{display:inline!important}
+footer{padding-block:5px;min-height:49px;border-bottom:0;border-top:1px solid #465155;font-size:13px;line-height:1.6;color:#a5c2c6}
+.layers label{font-size:13px;padding:6px}
+[hidden]{display:none!important}
+#status{flex:1;min-width:150px}
+#status:empty{display:none}
+#cursor{font-family:"Liberation Mono",monospace;color:#d2b580;white-space:nowrap;letter-spacing:.03em}
+#download{border-left:1px solid #776950}
+aside{position:absolute;top:50%;transform:translateY(-50%);font-size:14px;color:#b5c0bd}
+aside h2{font-size:14px;color:#cead72;font-weight:400;letter-spacing:.11em;margin:13px 0 6px;border-bottom:1px solid #45483e;padding:0 0 8px}
+aside button{display:block;padding:3px 0;min-height:26px;text-align:left;width:100%;font-size:14px;letter-spacing:.06em;color:#c4cbc3}
+aside button span{color:#d9b980;font-family:Georgia,serif;display:inline-block;min-width:38px;letter-spacing:.04em}
+aside button:hover{border-color:transparent;background:#172e38}
+svg .marked{filter:brightness(1.5) drop-shadow(0 0 9px #ffaf51)}
+svg .marked ellipse{fill:#6b3b13;stroke:#ffe8bc;stroke-width:3.4}
+@media(max-width:1110px){header{gap:5px}h1{display:none}}
+@media(max-width:765px){header,footer{gap:3px;padding:4px}button,.actions button{font-size:13px;min-width:30px;min-height:34px;padding:5px 7px}nav,.actions{gap:2px}#cursor{display:none}footer{font-size:12px;min-height:35px}.layers{gap:0}.layers label{font-size:12px;padding-inline:3px}#status{padding:0 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+@media(max-width:570px){header,footer{justify-content:center}#status{flex-basis:100%;text-align:center}#drawing{padding:5px}}
+@media print{body,#viewport,#drawing{display:block;overflow:visible;padding:0;margin:0;width:100%;height:auto;min-width:0}header,footer,aside{display:none}svg{width:100%!important;height:auto!important;print-color-adjust:exact}}
+</style>
+<body>
+<header>
+  <h1><b>11</b>沈黙の聖堂　設計図集</h1>
+  <nav aria-label="図面の選択">@@NAV@@</nav>
+  <div class="actions" aria-label="図面の表示">
+    <button data-zoom="-1" aria-label="縮小">−</button>
+    <output id="zoom" aria-label="倍率"></output>
+    <button data-zoom="1" aria-label="拡大">＋</button>
+    <button id="fit">全体</button><button id="wide">幅に合わせる</button>
+    <button id="download" title="現在の表示内容を SVG 形式で保存">図を保存</button>
+  </div>
+</header>
+<main id="viewport" tabindex="0" aria-label="設計図。拡大時はドラッグで移動できます。">
+  <div id="drawing" class="noSites"></div>
+  <aside id="groundIndex" hidden></aside>
+  <aside id="otherIndex" hidden></aside>
+</main>
+<footer>
+  <div class="layers" hidden>
+    <label><input type="checkbox" id="routes" checked>回遊路</label>
+    <label><input type="checkbox" id="sites">欠片・仕掛け</label>
+    <label id="hunterToggle"><input type="checkbox" id="hunters">石像の初期位置</label>
+  </div>
+  <div id="status"></div><output id="cursor"></output>
+</footer>
+@@PAGES@@
+<template id="ofl">@@LICENSE@@</template>
+<script>
+'use strict';
+const $=q=>document.querySelector(q);
+const pages=[...document.querySelectorAll('template[data-file]')];
+const tabs=[...document.querySelectorAll('nav button')];
+const rooms=@@ROOMS@@;
+const main=$('#viewport'),drawing=$('#drawing'),statusText=$('#status'),cursorText=$('#cursor');
+const notices=[
+  '全30室の分解図。平面図で欠片や石像の初期位置を表示できます。',
+  '地点の表示には攻略情報を含みます。', '地点の表示には攻略情報を含みます。',
+  '地点の表示には攻略情報を含みます。',
+  '線の交差点では経路を移れません。階段の英字は各図共通です。'
+];
+let page=0,svg,w,h,factor=1,mode='fit',scan=null;
+function markRoom(id) {
+  svg?.querySelector('.marked')?.classList.remove('marked');
+  if(!id)return;
+  const room=rooms.find(r=>r.id===id);
+  const el=svg.querySelector('[data-axon-room="'+id+'"],[data-room="'+id+'"],[data-node="'+id+'"]');
+  el?.classList.add('marked');
+  statusText.textContent=room.code+'　'+room.name+'　／　'+room.role;
+  return el;
+}
+function jump(r) {
+  openPlate(r.level===-1?3:r.level===0?1:2);
+  const el=markRoom(r.id);
+  if(!el)return;
+  const b=main.getBoundingClientRect();
+  mode='manual';
+  draw(Math.max(.78,factor*1.4),{
+    u:(@@X@@+r.label[0]*@@UNIT@@)/w,v:(@@Z@@+r.label[1]*@@UNIT@@)/h,
+    x:b.left+b.width/2,y:b.top+b.height/2
+  });
+}
+function roster(container,level,header) {
+  const title=document.createElement('h2');
+  title.textContent=header;
+  container.append(title);
+  for(const r of rooms.filter(r=>r.level===level)) {
+    const btn=document.createElement('button'),code=document.createElement('span');
+    code.textContent=r.code;
+    btn.append(code,document.createTextNode(r.name));
+    btn.addEventListener('pointerenter',()=>markRoom(r.id));
+    btn.addEventListener('focus',()=>markRoom(r.id));
+    btn.addEventListener('pointerleave',()=>{if(page===0)markRoom()});
+    btn.title=r.role+'。平面図で見る';
+    btn.onclick=()=>jump(r);
+    container.append(btn);
+  }
+}
+roster($('#groundIndex'),0,'1F　大聖堂と修道院');
+roster($('#otherIndex'),1,'2F　高廊と聖歌隊席');
+roster($('#otherIndex'),-1,'B1　地下の区画');
+function draw(scale,center) {
+  const width=main.clientWidth,height=main.clientHeight;
+  const margin=innerWidth<571?12:26;
+  const fit=Math.min((width-margin)/w,(height-margin)/h);
+  if(mode==='fit')factor=fit;
+  else if(mode==='wide')factor=(width-margin)/w;
+  else factor=Math.max(fit,Math.min(2,scale));
+  svg.style.width=w*factor+'px';
+  svg.style.height=h*factor+'px';
+  const gap=(width-w*factor)/2;
+  for(const [i,list] of [$('#groundIndex'),$('#otherIndex')].entries()){
+    list.hidden=page!==0||mode!=='fit'||gap<267||height<585;
+    if(!list.hidden){
+      list.style.width=Math.min(249,gap-72)+'px';
+      list.style[i?'right':'left']=(gap-parseFloat(list.style.width))/2+'px';
+    }
+  }
+  main.classList.toggle('movable',main.scrollWidth>width||main.scrollHeight>height);
+  $('#zoom').textContent=Math.round(factor*100)+'%';
+  if(center){
+    const b=svg.getBoundingClientRect();
+    main.scrollBy({left:b.left+b.width*center.u-center.x,top:b.top+b.height*center.v-center.y});
+  } else main.scrollTo(0,0);
+}
+function resize() { if(mode!=='manual')draw(1); }
+function zoom(direction,point) {
+  const b=main.getBoundingClientRect(),p=svg.getBoundingClientRect();
+  const x=point?.clientX??(b.x+b.width/2),y=point?.clientY??(b.y+b.height/2);
+  const target={x,y,u:(x-p.x)/p.width,v:(y-p.y)/p.height};
+  mode='manual';
+  draw(factor*(direction>0?1.4:1/1.4),target);
+}
+function layers() {
+  drawing.classList.toggle('noSites',!$('#sites').checked);
+  drawing.classList.toggle('noRoutes',!$('#routes').checked);
+  drawing.classList.toggle('showHunters',$('#hunters').checked);
+}
+function openPlate(i) {
+  page=(i+pages.length)%pages.length;
+  const item=pages[page];
+  drawing.replaceChildren(item.content.cloneNode(true));
+  svg=drawing.querySelector('svg');
+  w=+svg.getAttribute('width');h=+svg.getAttribute('height');
+  tabs.forEach((t,k)=>t.setAttribute('aria-pressed',String(page===k)));
+  $('.layers').hidden=!item.hasAttribute('data-level');
+  $('#hunterToggle').hidden=!svg.querySelector('.hunters');
+  statusText.textContent=notices[page];
+  cursorText.textContent='';
+  mode='fit';scan=null;
+  layers();draw(1);
+}
+tabs.forEach((b,i)=>b.addEventListener('click',()=>openPlate(i)));
+document.querySelectorAll('[data-zoom]').forEach(b=>b.onclick=()=>zoom(+b.dataset.zoom));
+$('#fit').onclick=()=>{mode='fit';draw(1)};
+$('#wide').onclick=()=>{mode='wide';draw(1)};
+document.querySelectorAll('input').forEach(el=>el.onchange=layers);
+main.addEventListener('dblclick',e=>zoom(1,e));
+main.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='touch'||e.button!==0||!main.classList.contains('movable'))return;
+  scan={id:e.pointerId,x:e.clientX,y:e.clientY,left:main.scrollLeft,top:main.scrollTop};
+  main.classList.add('dragging');
+  main.setPointerCapture(scan.id);
+});
+main.addEventListener('lostpointercapture',()=>{scan=null;main.classList.remove('dragging')});
+main.addEventListener('pointerleave',()=>{statusText.textContent=notices[page];cursorText.textContent=''});
+main.addEventListener('pointermove',e=>{
+  if(e.target.closest('aside'))return;
+  if(scan&&e.pointerId===scan.id){
+    main.scrollTo(scan.left+scan.x-e.clientX,scan.top+scan.y-e.clientY);
+    return;
+  }
+  const subject=e.target.closest('[data-point],[data-room],[data-axon-room],[data-node],[data-stair],[data-flight],[data-door],[data-gate],[data-edge],[data-loop]');
+  statusText.textContent=subject?.querySelector('title')?.textContent||notices[page];
+  if(!pages[page].hasAttribute('data-level'))return;
+  const b=svg.getBoundingClientRect(),x=(e.clientX-b.left)/factor,y=(e.clientY-b.top)/factor;
+  cursorText.textContent=x>=88&&x<1700&&y>=193&&y<1661?
+    'X '+((x-@@X@@)/@@UNIT@@).toFixed(2)+'   Z '+((y-@@Z@@)/@@UNIT@@).toFixed(2)+' m':'';
+});
+addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.altKey||e.metaKey)return;
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();openPlate(page+(e.key==='ArrowLeft'?-1:1));}
+  if(e.key==='0')$('#fit').click();
+  if(e.key==='+'||e.key==='=')zoom(1);
+  if(e.key==='-')zoom(-1);
+});
+$('#download').onclick=()=>{
+  const root=svg.cloneNode(true);
+  root.removeAttribute('style');
+  root.querySelector('style').textContent+=$('#lettering').textContent;
+  const meta=document.createElementNS(root.namespaceURI,'metadata');
+  meta.textContent=$('#ofl').content.textContent;
+  root.append(meta);
+  if(!$('#sites').checked)root.querySelectorAll('.sites,.siteKey').forEach(el=>el.remove());
+  if(!$('#routes').checked)root.querySelectorAll('.routes').forEach(el=>el.remove());
+  if($('#hunters').checked)root.querySelectorAll('.hunters').forEach(el=>el.removeAttribute('style'));
+  else root.querySelectorAll('.hunters').forEach(el=>el.remove());
+  const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(root)],{type:'image/svg+xml;charset=utf-8'}));
+  const a=document.createElement('a');
+  a.href=url;a.download=pages[page].dataset.file+'.svg';a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),2000);
+};
+addEventListener('resize',resize);
+openPlate(0);
+</script>
+</body>
+</html>

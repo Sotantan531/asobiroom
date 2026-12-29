@@ -4,6 +4,7 @@ import {DurableObject} from 'cloudflare:workers';
 import {proof,profileName,from,uuid,seedOK,periods,modes,activeLength,ticksToSeconds} from './score.mjs';
 
 const game='sector-11';
+const build=typeof __S11_BUILD__==='string'?__S11_BUILD__:'local';
 const version='cathedral-v1';
 const table=`
 CREATE TABLE IF NOT EXISTS attempts(
@@ -125,6 +126,14 @@ export default {
       return response({ok:status===201||status===200},status);
     }
     if(!['GET','HEAD'].includes(request.method)||!env.ASSETS)return fail(404);
-    return env.ASSETS.fetch(request);
+    if(fn.endsWith('.gz'))return fail(404);
+    const target=new URL('https://cathedral.invalid'+fn);
+    if(fn.endsWith('.glb'))target.pathname+='.gz';
+    const headers=new Headers(request.headers);
+    if(fn.endsWith('.glb'))headers.delete('Range');
+    const fileResponse=await env.ASSETS.fetch(target.href,{method:request.method,headers,redirect:'manual'});
+    const output=new Headers(fileResponse.headers);
+    output.set('X-Preview-Build',build);
+    return new Response(fileResponse.body,{headers:output,status:fileResponse.status});
   },
 };
