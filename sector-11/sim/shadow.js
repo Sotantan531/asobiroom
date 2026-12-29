@@ -74,7 +74,7 @@ export function projector() {
           return 0;
         }
         const localX = x * c + z * s, localZ = z * c - x * s;
-        if (eye.y >= o.y && eye.y <= o.y1 &&
+        if (!o.facets && eye.y >= o.y && eye.y <= o.y1 &&
             actor.y + bounds.y - bounds.h >= o.y && actor.y + bounds.y + bounds.h <= o.y1 &&
             minimum(localX, 0, localZ, a * x + b * z - chord, bounds) >= 0) return out.length;
         out.length = 0;
@@ -82,7 +82,11 @@ export function projector() {
     }
     put(-o.rise * o.c, 1, o.rise * o.s, 0);
     put(o.rise * o.c, -1, -o.rise * o.s, o.h);
-    if (o.r) round(o, eye);
+    if (o.facets) {
+      const span=o.r*o.facets.span;
+      for (const n of o.facets.planes)
+        put(-o.c*n.x-o.s*n.z,0,o.s*n.x-o.c*n.z,span);
+    } else if (o.r) round(o, eye);
     else {
       put(o.c, 0, -o.s, o.u);
       put(-o.c, 0, o.s, o.u);

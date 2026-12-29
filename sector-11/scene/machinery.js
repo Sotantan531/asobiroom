@@ -3,6 +3,7 @@ import {suspension} from './suspension.js';
 import {orient} from '../engine/yard.js';
 import {Matrix4} from '../engine/three.js';
 import {pitch,guide,crankX,guideZ,upper,lower,gearPlane,links as count,linkPitch,roll,hoist,follower} from './train.js';
+import {trestle,axleY,axleZ,journals} from '../world/mill.js';
 import {pointed,foil} from './tracery.js';
 import {clamp,smooth} from '../sim/tuning.js';
 
@@ -13,27 +14,14 @@ const q=(p,x,y,z,s=1,rot=0)=>{
 const at=(t,p,tilt=0,roll=0)=>orient(t.matrix,p.x,p.y,p.z,p.rot,p.scale,tilt,roll);
 
 function beam(m,p){
-  const timber=p.moving==='mill'?'wood':'heart';
-  m.paint('basalt').box(0,0,0,5.92,.196,1.46,.036);
-  m.paint('iron').box(0,.17,0,5.72,.182,1.37,.024);
-  for(const x of [-2.776,2.776]){
-    m.paint(timber).box(x,.32,-.16,.24,2.87,.86,.031);
-    for(const y of [.49,1.33,2.62]){
-      m.paint('iron').box(x,y,-.16,.304,.193,.912,.016);
-      m.paint('steel').ball(x,y+.09,.288,.057);
-    }
-  }
-  m.paint(timber).box(0,3.06,-.08,5.92,.35,.91,.044);
-  m.paint('iron').box(0,1.376,-.29,5.86,.581,.53,.025);
-  // Bearing blocks and through-shafts, not a gear glued on a wall.
-  for(let i=-1;i<=1;i++){
-    const x=i*pitch;
-    m.paint('wood').box(x,.248,-.48,.38,2.91,.245,.03);
-    m.paint('iron').box(x,1.33,-.61,.739,.658,.201,.05);
-    m.at(x,1.657,-.57,0,()=>{
-      m.paint('steel').lathe(0,0,0,[[0,.197],[.57,.197],[.67,.082],[1.05,.082],[1.07,.154],[1.113,.154]],12);
+  trestle(p,(mat,...args)=>m.paint(mat).box(...args));
+  for(const x of [-2.776,2.776])for(const y of [.49,1.33,2.62])
+    m.paint('steel').ball(x,y+.09,.288,.057);
+  for(const x of [-pitch,0,pitch]){
+    m.at(x,axleY,axleZ,0,()=>{
+      m.paint('steel').lathe(0,0,0,journals,12);
     },PI/2);
-    m.paint('brass').tube(circle(x,1.657,.523,.177,17),.025,6);
+    m.paint('brass').tube(circle(x,axleY,.523,.177,17),.025,6);
   }
 }
 function headstock(m){
@@ -103,7 +91,7 @@ function loop(yard,p,sign){
 }
 function mill(yard,p){
   yard.put(yard.design('trestle-'+p.moving,m=>beam(m,p)),p);
-  const gears=[-1,0,1].map(i=>yard.put('gear',q(p,i*pitch,1.657,gearPlane),{dynamic:true,near:8}));
+  const gears=[-1,0,1].map(i=>yard.put('gear',q(p,i*pitch,axleY,gearPlane),{dynamic:true,near:8}));
   const lifts=[loop(yard,p,-1),loop(yard,p,1)];
   return (s,pulse)=>{
     const age=s.time-(p.moving==='mill'?s.leverAt:s.escapeAt);

@@ -176,12 +176,12 @@ export function piers(m,r,h,style){
   }else band(shaft0,[[0,radius,.87],[shaft1-shaft0,radius,.91]],main,n);
   for(const [i,member] of members.entries()){
     const {a,x,z,ratio:rad}=member;
-    const profile=m.far?[[shaft0,r*rad],[shaft1,r*rad]]:[
+    const profile=m.far?[[footH*.29,r*rad],[shaft1+capH*.62,r*rad]]:[
       [footH*.29,r*rad*1.34,.71],[footH*.43,r*rad*1.39,.8],[footH*.49,r*rad*1.08,.71],
       [footH*.58,r*rad*1.21],[footH*.63,r*rad*1.3],[footH*.69,r*rad*1.15],
       [shaft0,r*rad,.78],[shaft1,r*rad,.82],[shaft1+capH*.15,r*rad*1.32],[shaft1+capH*.24,r*rad*1.12,.63],
       [shaft1+capH*.58,r*rad*1.59,.76],[h-.08,r*rad*1.36,.82]];
-    m.paint(light,i%2?.89:1).lathe(x,0,z,profile,memberSides,false);
+    m.paint(light,i%2?.89:1).lathe(x,0,z,profile,memberSides,true);
     if(!m.far){
       const initial=shaft1+capH*.16;
       m.at(0,0,0,a,()=>{

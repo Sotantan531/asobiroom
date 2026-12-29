@@ -21,11 +21,28 @@ export function place(o, x, y, z, rot = 0) {
   o.y1 = y + o.h + ry;
   return o;
 }
+// Faceted optical shafts are extruded along +Y, starting with a vertex
+// on local +Z, just like the turned moulding. Share the same normals for
+// the fast segment test and the projection over the sculpture's triangles.
+const profiles=new Map();
+function profile(n){
+  if(!n)return null;
+  if(!profiles.has(n)){
+    const planes=[];
+    for(let i=0;i<n;i++){
+      const a=(2*i+1)*Math.PI/n;
+      planes.push({x:Math.sin(a),z:Math.cos(a)});
+    }
+    profiles.set(n,{planes,span:Math.cos(Math.PI/n)});
+  }
+  return profiles.get(n);
+}
+
 export function shape(def) {
   return place({
     u: (def.w || 0) / 2, v: (def.d || 0) / 2, r: def.r || 0, h: def.h,
     rise: def.rise || 0, flare: def.flare || 0, solid: def.solid !== false, opaque: def.opaque !== false,
-    surface: def.surface || null, id: def.id,
+    surface: def.surface || null, id: def.id, facets:profile(def.sides),
   }, def.x, def.y, def.z, def.rot);
 }
 
@@ -49,6 +66,20 @@ export function intersection(o, a, b) {
       lo = Math.max(lo, (-c - d) / l);
       hi = Math.min(hi, (-c + d) / l);
       if (lo > hi) return Infinity;
+    }
+    if (o.facets) {
+      // The circle was a bound only. Clip the remaining interval against
+      // each of the planes forming the actual polygon on this shaft.
+      const u=x*o.c-z*o.s, v=x*o.s+z*o.c;
+      const du=dx*o.c-dz*o.s, dv=dx*o.s+dz*o.c;
+      const span=o.r*o.facets.span;
+      for (const n of o.facets.planes) {
+        const dist=span-u*n.x-v*n.z, rate=du*n.x+dv*n.z;
+        if (rate>1e-12) hi=Math.min(hi,dist/rate);
+        else if (rate< -1e-12) lo=Math.max(lo,dist/rate);
+        else if (dist<0) return Infinity;
+        if (lo>hi) return Infinity;
+      }
     }
   } else {
     const u = x * o.c - z * o.s, du = dx * o.c - dz * o.s;

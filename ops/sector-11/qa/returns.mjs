@@ -71,13 +71,13 @@ function check(templates,data){
   seen.add(templates[0]);
   const m={walls:[],boxes:[],cylinders:[],piers:[],props:[],gates:[],...data};
   occlusion(m);
-  assert(m.cylinders.length>0);
+  assert(m.cylinders.length+m.boxes.length>0);
   for(const suffix of ['','Far']){
     const covers=coverage(templates.map(id=>yard.templates.get(id+suffix).g));
     for(const p of [...m.boxes,...m.cylinders]){
       solids++;
       const nv=Math.max(8,Math.ceil(p.h/.009));
-      const nu=p.r?48:Math.max(12,Math.ceil(p.w/.009));
+      const nu=p.sides?p.sides*5:p.r?48:Math.max(12,Math.ceil(p.w/.009));
       const test=(x,y,z)=>{
         probes++;
         if(!covers(x,y,z)){
@@ -90,7 +90,14 @@ function check(templates,data){
         const y=p.y+.000004+(p.h-.000008)*i/nv;
         if(p.r){
           for(let k=0;k<nu;k++){
-            const a=k*2*Math.PI/nu,r=p.r-.000004;
+            const a=k*2*Math.PI/nu;
+            let r=p.r-.000004;
+            if(p.sides){
+              // Include the polygon corners themselves, plus four probes
+              // along each edge. The bounding circle lies outside the mesh.
+              const sector=2*Math.PI/p.sides;
+              r*=Math.cos(.5*sector)/Math.cos(a%sector-.5*sector);
+            }
             test(p.x+r*Math.sin(a),y,p.z+r*Math.cos(a));
           }
         }else{
@@ -114,8 +121,10 @@ for(const w of map.walls)for(const c of w.cuts){
   check(ids,{walls:[{cuts:[{...c,...origin}]}]});
 }
 for(let j=0;j<4;j++)check(['garden tree '+(9134+26*j)],{props:[{...origin,id:'tree'}]});
+for(const moving of ['mill','seal'])
+  check(['trestle-'+moving],{props:[{...origin,id:'gears',moving}]});
 yard.dispose();
 if(Object.keys(issues).length)console.log(JSON.stringify(issues));
 console.log({designs:seen.size,solids,probes});
 assert.deepEqual(Object.keys(issues),[]);
-console.log('PASS both levels of detail for all returns, mullions, columns and tree boles');
+console.log('PASS both levels of detail for all returns, mullions, columns, tree boles and mill frames');

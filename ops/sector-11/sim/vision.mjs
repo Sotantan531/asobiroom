@@ -174,3 +174,41 @@ for(let i=0;i<1300;i++){
   }
 }
 console.log('PASS',treadRays,'trapezoidal tread rays');
+
+// An inscribed cylinder loses the arris and a circumscribed cylinder
+// hides gaps alongside the flats. Check both, including turned shafts.
+let facetedRays=0;
+for(const sides of [10,12]){
+  for(const rot of [0,.731,-2.13]){
+    const o=shape({x:0,y:0,z:0,r:1,h:3,sides,rot});
+    const cut=(a,r)=>{
+      const normal=a+rot,u=Math.sin(normal),v=Math.cos(normal);
+      const at=t=>({x:r*u+v*t,y:1,z:r*v-u*t});
+      return intersection(o,at(-2),at(2))<Infinity;
+    };
+    assert(cut(0,.99999));
+    assert(!cut(0,1.00001));
+    const a=Math.PI/sides;
+    assert(cut(a,Math.cos(a)-.00001));
+    assert(!cut(a,Math.cos(a)+.00001));
+  }
+  for(let i=0;i<1250;i++){
+    const actor=point(),e=point(),yaw=R(),c=Math.cos(yaw),s=Math.sin(yaw),v=rng();
+    const o=shape({
+      x:e.x+(actor.x-e.x)*v+R()*.26,z:e.z+(actor.z-e.z)*v+R()*.26,
+      y:i%2?-6:R(),r:.02+rng()*.98,h:i%2?12:.3+6*rng(),rot:R(),sides,
+    });
+    if(intersection(o,e,e)===0)continue;
+    project(planes,o,e,actor,c,s,i%4<2?bound:undefined);
+    for(let j=0;j<48;j++){
+      const x=R()*bound.w/4,y=bound.y+R()*bound.h/4,z=R()*bound.d/4;
+      const target={x:actor.x+x*c-z*s,y:actor.y+y,z:actor.z+z*c+x*s};
+      let masked=planes.length>0;
+      for(let k=0;masked&&k<planes.length;k+=4)
+        masked=planes[k]*x+planes[k+1]*y+planes[k+2]*z+planes[k+3]>=0;
+      assert.equal(masked,intersection(o,e,target)<Infinity,'polygon silhouette');
+      facetedRays++;
+    }
+  }
+}
+console.log('PASS',facetedRays,'turned polygon shafts with and without bounds');

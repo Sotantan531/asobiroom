@@ -1,5 +1,6 @@
 import {cores} from './cores.js';
 import {order,rootstock} from './orders.js';
+import {trestle,pitch,axleY,axleZ,journals} from './mill.js';
 import {reveals} from './reveals.js';
 
 // Capsule clearance stays independent of sight. The shoulder of a figure,
@@ -12,8 +13,8 @@ function parts(map,p){
     map.boxes.push({...common,x:p.x+c*x+s*z,y:p.y+y*size,z:p.z+c*z-s*x,
       rot:p.rot??0,w:w*size,h:h*size,d:d*size});
   }
-  function post(x,y,z,r,h){
-    map.cylinders.push({...common,x:p.x+c*x+s*z,y:p.y+y*size,z:p.z+c*z-s*x,r:r*size,h:h*size});
+  function post(x,y,z,r,h,sides){
+    map.cylinders.push({...common,x:p.x+c*x+s*z,y:p.y+y*size,z:p.z+c*z-s*x,r:r*size,h:h*size,sides});
   }
   return {box,post};
 }
@@ -22,13 +23,15 @@ function colonnade(map,p){
   const {post}=parts(map,p);
   const {r,h}=p;
   const {foot,capital,members,radius,shaftSides,drumSides,memberSides,collars}=order(r,h,p.style);
-  const x=foot-.078,y=h-capital+.018;
+  const x=foot*.29+.002,y=h-capital*.38+.018;
   // Common inradius across the coarser distant shaft and the recessed
   // joints of each near drum. Treat the attached shafts separately.
   const drum=(radius-.018)*Math.cos(Math.PI/drumSides);
   const distant=radius*Math.cos(Math.PI/shaftSides);
   post(0,0,0,r*Math.min(drum,distant)-.0002,h);
-  for(const a of members)post(a.x,x,a.z,r*a.ratio*Math.cos(Math.PI/memberSides)-.0002,y-x);
+  // Both levels of the small shafts have the same facets. Preserve the
+  // few millimetres at each corner outside the old inscribed circle.
+  for(const a of members)post(a.x,x,a.z,r*a.ratio-.0002,y-x,memberSides);
   for(const y of collars){
     post(0,y+.002,0,r*.737,.209);
     post(0,y+.065,0,r*.854,.132);
@@ -40,17 +43,23 @@ function colonnade(map,p){
   post(0,h-capital*.49,0,r*.75,capital*.49);
   post(0,h-capital*.14,0,r*.88,capital*.14);
 }
-function mill({box}){
-  // The rotating teeth and interrupted spokes are see-through. Only the
-  // fixed members in scene/machinery.js block the intervening gaps.
-  box(0,0,0,5.69,.349,1.31);
-  box(0,3.07,-.08,5.82,.33,.824);
-  box(0,1.397,-.29,5.81,.536,.501);
-  for(const x of [-2.776,2.776])box(x,.322,-.16,.179,2.86,.833);
-  for(const x of [-1.84,0,1.84]){
-    box(x,.283,-.48,.332,2.84,.21);
-    box(x,1.373,-.61,.635,.571,.186);
-    box(x,1.591,-.54,.131,.131,1.053);
+function mill({box},p){
+  // The rotating teeth and interrupted spokes stay open. At a chamfer
+  // two crossing boxes reach the flats without crossing the bevel.
+  trestle(p,(_,x,y,z,w,h,d,e)=>{
+    const t=e+.0002;
+    box(x,y+t,z,w-2*t,h-2*t,d-.0004);
+    box(x,y+t,z,w-.0004,h-2*t,d-2*t);
+    box(x,y+.0002,z,w-2*t,h-.0004,d-2*t);
+  });
+  for(const x of [-pitch,0,pitch]){
+    for(let i=1;i<journals.length;i++){
+      const [z0,r0]=journals[i-1],[z1,r1]=journals[i];
+      // A square inside the smaller inscribed circle, including at the
+      // waist of the 12-sided journal underneath the hollow bronze boss.
+      const w=Math.min(r0,r1)*Math.SQRT2*Math.cos(Math.PI/12)-.0004;
+      box(x,axleY-w/2,axleZ+(z1+z0)/2,w,w,z1-z0-.0004);
+    }
   }
 }
 function fountain({post}){
@@ -82,7 +91,7 @@ export function occlusion(map){
     if(id in cores){
       const {box}=parts(map,p);
       for(const b of coreBoxes(id))box(...b);
-    }else if(id==='gears')mill(parts(map,p));
+    }else if(id==='gears')mill(parts(map,p),p);
     else if(id==='fountain')fountain(parts(map,p));
     else if(id==='reredos'){
       const {box}=parts(map,p);

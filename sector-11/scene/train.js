@@ -1,7 +1,8 @@
 // Local XY coordinates at the headstocks. Both gear centres and link
 // pitch are defined here for the animation and the section tests.
 const {PI,sin,cos}=Math;
-export const pitch=1.84, teeth=24, gearPlane=.362;
+export {pitch} from '../world/mill.js';
+export const teeth=24, gearPlane=.362;
 export const crankX=2.147, guideZ=.607, lower=.682, upper=2.866;
 export const guide=.253, links=68;
 const h=upper-lower,arc=PI*guide;
