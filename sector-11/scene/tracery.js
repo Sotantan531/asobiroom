@@ -45,6 +45,24 @@ export function rib(m,path,r,mat='mould',subtle='shade',fine=true){
     m.paint(mat,1.05).tube(path.map(p=>add(p,[0,-r*.34,s*r*1.16])),r*.37,7);
   }
 }
+// Carved drops over the freestanding arches. Keep the contact ring in
+// the distant version so both sides of an open cusp read as one piece.
+function pendant(m,x,y,r){
+  const n=m.far?6:10;
+  m.paint('shade',.871).lathe(x,y,0,(m.far?
+    [[-2.27,.09],[-1.67,.51],[-1.37,.49],[-.71,.882],[-.33,.83],[.174,.92]]:
+    [[-2.27,.07],[-1.948,.299],[-1.809,.309],[-1.693,.537],[-1.463,.493],
+      [-1.358,.452],[-1.203,.432],[-.939,.744],[-.641,.906],[-.442,.868],
+      [-.328,.755],[-.194,.984],[.157,.893]]).map(([a,b])=>[a*r,b*r]),n);
+  if(m.far)return;
+  m.paint('mould',1.05).lathe(x,y,0,[[-1.36*r,.48*r],[-1.256*r,.583*r],[-1.14*r,.52*r]],n);
+  for(let j=0;j<6;j++)m.at(x,y,0,j*PI/3,()=>{
+    m.paint('mould',j%2?.979:.916);
+    leaf(m,0,-1.138*r,.539*r,.774*r,.813*r,.53*r);
+    m.paint('shade',.88).ball(0,-.474*r,.901*r,.198*r,.181*r,.136*r,5,4);
+  });
+}
+
 export function archMesh(m,w,h,r,style){
   const timber=['oak','timber'].includes(style);
   const mat=timber?'oak':style==='crypt'?'stone':'mould';
@@ -69,6 +87,15 @@ export function archMesh(m,w,h,r,style){
       },0,a);
     }
   }
+  const crown=(style==='arch'&&w>5.5&&h>2.2)||style==='open';
+  if(crown&&r>.129){
+    if(m.far)m.paint('stone').box(0,h-1.35*r,0,1.891*r,2.91*r,3.11*r);
+    pendant(m,0,h-1.038*r,r*1.129);
+    if(!m.far)for(const sign of [-1,1]){
+      m.paint('shade',.789).tube(foil(0,h+.18*r,1.641*r*sign,.913*r,4,24,.41),r*.134,6);
+      m.paint('mould',1.127).ball(0,h+.18*r,1.652*r*sign,.397*r,.437*r,.238*r,8,5);
+    }
+  }
   if(style==='open'){
     // Closed spandrel and fitted traceries. The soffit begins on the
     // abacus and branches towards each oculus, never ending in mid-air.
@@ -89,7 +116,17 @@ export function archMesh(m,w,h,r,style){
         return [s*w*(.5-.269*u),h*(.247*v-.114*u**4),0];
       });
       m.paint('mould').tube(path,.082,m.far?5:8);
-      if(!m.far)m.paint('shade').ball(s*w*.231,h*.131,0,.096,.101,.112,9,6);
+      pendant(m,s*w*.231,h*.167,.111);
+      if(!m.far){
+        for(const sign of [-1,1]){
+          m.paint('mould',.856).tube(circle(x,b,.044*sign,a*1.09,26),.024,5);
+          m.paint('shade',.9).tube(path.map(([x,y])=>[x,y-.02,.069*sign]),.034,5);
+        }
+        // Twin rolled cusps from the outer ring to the pendent bud.
+        const curve=span(0,1,12).map(t=>[
+          s*w*(.233+.037*t-.023*sin(PI*t)),h*(.148+.218*t),0]);
+        m.paint('mould',.811).tube(curve,.041,6);
+      }
     }
     rib(m,pointed(0,h*.142,0,w*.462,h*.77,m.far?7:13),.079,'mould','shade',!m.far);
   }

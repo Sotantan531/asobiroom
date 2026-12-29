@@ -111,18 +111,62 @@ function niche(m){
     m.paint('brass',.481).tube(pointed(s*.217,1.948,.082,.387,.452,9),.017,5);
   }
 }
+const stations=Array.from({length:10},(_,k)=>k===0?-16.621:k===9?18.62:k*4-17);
 function pentice(m){
-  // Slates below the great windows. The low edge runs over the open arches.
+  // The weathering of the coping slopes out beyond the wall. Each length
+  // is bedded between the actual stones over the heads of the pier shafts.
   m.paint('basalt').face([0,5.889,-17],[0,5.889,19],[5.985,7.234,19],[5.985,7.234,-17]);
-  m.paint('shade').box(.14,5.591,1,.429,.286,36,.023);
-  for(let k=0;k<10;k++){
-    const z=k===0?-16.621:k===9?18.62:k*4-17;
+  m.paint('shade').box(.14,5.586,1,.429,.292,36,.023);
+  for(const [i,z] of stations.entries()){
     m.paint('shade').tube([[0,5.917,z],[6.01,7.266,z]],.082,7,true);
-    m.paint('mould').box(.111,5.334,z,.589,.527,.669,.025);
-    m.paint('stone').lathe(.114,5.817,z,[[0,.247],[.114,.286],[.187,.221],[.754,.194],[.873,.231],[1.72,.02]],8);
-    if(k!==9)for(let j=0;j<4;j++){
-      m.paint('mould',.579).box(.086,5.768,z+.43+j*1.031,.413,.174,.276,.016);
+    if(i===9)break;
+    const w=stations[i+1]-z,t=z+w*.5;
+    for(const [y,h,d,mat] of [[5.588,.068,.486,'mould'],[5.677,.087,.52,'damp'],
+      [5.758,.044,.593,'stone'],[5.803,.029,.551,'shade']]){
+      m.paint(mat,.795).box(.087,y,t,d,h,w,.011);
     }
+    for(let j=1;j<8;j++){
+      const a=z+w*j/8;
+      m.paint('mould',.77).box(.043,5.798,a,.42,.127,.242,.017);
+      if(!m.far){
+        m.paint('stone',.75).box(.037,5.539,a,.419,.132,.133,.011);
+        m.paint('damp',.71).ball(-.147,5.544,a,.063,.069,.057,6,4);
+      }
+    }
+  }
+}
+
+// A miniature tabernacle over an inverted foliate bell. The drip at the
+// foot clears the voussoirs and returns the water to the courtyard.
+function spire(m){
+  const n=m.far?8:12;
+  m.paint('shade',.75).lathe(0,4.911,0,[[0,.041],[.077,.071],[.147,.058],
+    [.233,.148],[.329,.208],[.382,.211],[.432,.267],[.477,.307],[.516,.35]],n);
+  for(const [y,w,h,mat] of [[5.406,.543,.192,'damp'],[5.473,.628,.045,'shade'],
+    [5.536,.654,.083,'stone'],[5.62,.629,.212,'course'],[5.777,.706,.057,'shade'],
+    [5.828,.744,.11,'mould'],[5.932,.612,.081,'damp']]){
+    m.paint(mat,.839).box(0,y,0,w,h,w,.012);
+  }
+  m.paint('stone').lathe(0,5.996,0,[[0,.314],[.096,.319],[.162,.236],
+    [.741,.218],[.77,.284],[.821,.291],[.926,.211],[1.862,.024]],8,true,PI/8);
+  m.paint('shade').lathe(0,6.765,0,[[0,.28],[.044,.317],[.089,.279]],8);
+  m.paint('mould',.911).lathe(0,7.769,0,[[0,.032],[.051,.056],[.073,.051],
+    [.091,.047],[.14,.083],[.176,.077],[.269,.02]],8);
+  if(m.far)return;
+  for(let j=0;j<4;j++){
+    m.at(0,0,0,j*PI/2,()=>{
+      m.paint('shade',.693).tube(foil(0,5.692,.312,.111,4,22),.022,5);
+      m.paint('mould',.82).ball(0,5.69,.315,.047,.041,.019,7,5);
+      for(const s of [-1,1]){
+        m.paint('mould',.911).lathe(s*.124,6.084,.191,
+          [[0,.047],[.087,.036],[.459,.029],[.523,.049],[.581,.041]],6);
+        m.paint('mould',.834);
+        leaf(m,s*.064,5.104,.119,.171,.281,.153,s*.031);
+      }
+      m.paint('shade').tube(pointed(0,6.601,.19,.246,.153,6),.036,6);
+      m.paint('mould',.879).tube(pointed(0,6.588,.227,.233,.138,6),.016,5);
+      for(let i=0;i<4;i++)leaf(m,0,6.93+.209*i,.181-.041*i,.094,.106,.096-.01*i);
+    });
   }
 }
 export function precinct(yard,map){
@@ -131,6 +175,7 @@ export function precinct(yard,map){
   for(const x of map.boxes)if(x.kind==='buttress')mount('buttress',pier,x.x,0,-16.395);
   mount('gable',gable,-24,0,-16.686);
   mount('pentice',pentice,-17.118,0,0);
+  for(const z of stations)mount('rainwater head',spire,-17.06,0,z);
   yard.static({room:court,x:-24,y:0,z:-16.772},m=>{
     for(const [y,h,d,t] of [[5.719,.347,.32,'shade'],[5.985,.154,.451,'mould'],
       [6.112,.242,.372,'stone'],[14.795,.49,.231,'stone'],[15.24,.199,.516,'mould']]){
