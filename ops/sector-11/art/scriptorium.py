@@ -1,5 +1,5 @@
 """Joinery and study furniture of the two-storey library."""
-from math import pi
+from math import cos, pi, sin, tau
 from atelier import O
 from instruments import armillary, globe, hourglass
 from manuscripts import book, openbook, bookpile, quill
@@ -31,16 +31,54 @@ def pull(m,xyz,w=.057):
             m.egg((0,.006,.022),(.011,.011,.007),GOLD,.931,8,5)
 
 
+def marquetry(m):
+    """Pair of stringers and compass inlays let into the oak writing board."""
+    # The insert top is .800. The surrounding board finishes at .794.
+    # Each incised line has its own shoulder rather than a floating decal.
+    for x,z,r,y,material,tone in [
+            (.867,.398,.0027,.7937,WOOD,.423),(.858,.389,.0019,.7942,GOLD,.579),
+            (.821,.352,.0031,.7934,WOOD,.483),(.812,.343,.0017,.7941,GOLD,.694),
+            (.635,.262,.0021,.79855,GOLD,.662),(.626,.253,.0011,.79954,GOLD,.635)]:
+        corners=[(-x+.027,-z),(x-.027,-z),(x,-z+.027),(x,z-.027),
+                 (x-.027,z),(-x+.027,z),(-x,z-.027),(-x,-z+.027)]
+        m.sweep([(a,y,b) for a,b in corners],r,material,tone,6,True)
+    for i in (-1,1):
+        for j in (-1,1):
+            with m.at((i*.743,.794,j*.301),rx=-pi/2):
+                m.hoop((0,0,.0005),.046,.0028,WOOD,.539,24,5)
+                m.hoop((0,0,.0006),.039,.0015,GOLD,.496,24,4)
+                foil(m,(0,0,.001),.032,.0018,GOLD,.837,4,24)
+                for k in range(8):
+                    a=k*tau/8.
+                    def lozenge(u,v,p,q):
+                        t=(u-.5)*.011*sin(pi*v)
+                        r=.029*v+.005
+                        return r*cos(a)-t*sin(a),r*sin(a)+t*cos(a),.0005+.0008*sin(u*pi)
+                    m.grid(2,2,lozenge,GOLD if k%2 else WOOD,.728,wrap=False,flip=True)
+                m.egg((0,0,.0004),(.007,.007,.0023),GOLD,.812,8,5)
+            for k in range(6):
+                m.egg((i*(.581-k*.039),.79899,j*.262),(.003,.0017,.003),GOLD,.758,6,4)
+        # Mortises, alternating burl diamonds, and two pins on the end edge.
+        for j in range(-4,5):
+            h=j*.053
+            m.grid(2,2,lambda u,v,p,q: (
+                .746*i+(u-.5)*sin(pi*v)*.036,.7944+.001*sin(u*pi),
+                h+.023-.046*v),WOOD if j%2 else GOLD,.548,wrap=False)
+        for j in (-1,1):
+            m.egg((i*.867,.794,j*.297),(.006,.0028,.006),GOLD,.641,8,4)
+
+
 def desk(m):
     # The top is a continuous writing plane, height .8 including the inset.
     m.box((0,.767,0),(1.8,.054,.86),OAK,.97,.011,2)
-    m.box((0,.798,0),(1.315,.004,.562),'leather',(.276,.471,.255),.002)
+    m.box((0,.797,0),(1.315,.006,.562),'leather',(.276,.471,.255),.002)
     band(m,(0,.726,0),1.718,.768,[(0,-.063),(.014,-.042),(.017,-.018),
          (.033,.003),(.034,.021),(.02,.033)],WOOD,.781)
     m.box((0,.659,.318),(1.637,.106,.081),WOOD,.814,.009)
     m.box((0,.458,-.289),(1.549,.465,.091),WOOD,.744,.009)
     if not m.far:
-        with m.at((0,.796,0),rx=-pi*.5):
+        marquetry(m)
+        with m.at((0,.79669,0),rx=-pi*.5):
             m.sweep([(-.661,-.282,0),(.661,-.282,0),(.661,.282,0),(-.661,.282,0)],
                     .004,GOLD,.814,6,True)
         panel(m,(0,.662,.359),.691,.113,.016,OAK,.968,.646)

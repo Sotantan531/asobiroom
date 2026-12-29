@@ -1,5 +1,5 @@
 """Hand-bound manuscripts, a curved vellum spread and feathered desk quill."""
-from math import cos, pi, sin
+from math import cos, pi, sin, tau
 from random import Random
 from atelier import O, X, spline
 from ornament import foil, rosette
@@ -146,13 +146,23 @@ def openbook(m):
 def quill(m):
     m.turn(O,[(0,0),(.044,0),(.057,.012),(.056,.051),(.041,.072),
            (.03,.078),(.028,.091),(.036,.095),(.035,.103),(.023,.103),
-           (.021,.084),(0,.084)],'ceramic',(.119,.172,.21),14,7,.14)
+           (.021,.084),(0,.084)],'ceramic',(.107,.169,.198),26,7,.14)
+    if not m.far:
+        # A repoussé brass collar above the fluted ink reservoir.
+        m.turn(O,[(.039,.067),(.039,.072),(.035,.076),(.03,.078)],
+               GOLD,.782,28,7,.066)
+        for i in range(7):
+            a=tau*(i+.25)/7
+            with m.at(ry=a):
+                m.sweep([(0,.016,.06),(0,.025,.063),(0,.048,.063),(0,.063,.055)],
+                        [.0029,.002,.0022,.003],GOLD,.732,5)
+                m.egg((0,.036,.063),(.005,.008,.0019),GOLD,.944,8,5)
     for y,r in ((.013,.059),(.093,.0375)):
         m.turn((0,y,0),[(r-.009,-.005),(r,.0),(r,.006),(r-.009,.009)],GOLD,.894,14)
     m.turn((0,.087,0),[(0,0),(.021,0),(.021,.003),(0,.004)],'iron',.16,12)
     path=[(.0,.078,.0),(-.024,.149,-.012),(-.059,.237,-.015),
           (-.082,.311,-.007),(-.089,.376,.0),(-.118,.449,.018)]
-    n=m.steps(6,3)
+    n=m.steps(11,4)
     shaft=spline(path,n)
     m.sweep(shaft,[.0046-.0038*(i/(len(shaft)-1)) for i in range(len(shaft))],
             PAPER,.914,6,ref=X)
@@ -161,14 +171,18 @@ def quill(m):
     for side in (-1,1):
         def vane(u,v,i,j):
             x,y,z=shaft[start+j]
-            width=(.042+.009*side)*sin(v*pi)**.716*(.947+.054*cos(5*j+side))
-            split=.007 if j in (4,9,13,17) else 0.
-            return (x+side*width*u,y+(.024*side+.022)*u*sin(pi*v)-split*u,
-                    z+.009*(u-u*u)-.0018*u)
-        for back in (False,True):
-            m.grid(m.steps(3),end-start,vane,PAPER,wrap=False,flip=(side<0)!=back,
-                   tint=lambda u,v,i,j:.844+.117*sin(j*2.543+u))
+            width=(.044+.008*side)*sin(v*pi)**.714*(.951+.046*cos(5*j+side))
+            if j in ((6,18,33,36) if side<0 else (9,13,21,29,38)):
+                width*=.45+.2*cos(2.34*j)
+            tip=(.031+.007*side)*u*sin(pi*v)
+            return (x+side*width*u-.31*tip,y+tip,
+                    z+(.009*sin(pi*u)+.003*side*u-.007*u*u)*sin(pi*v))
+        # One two-sided vane. Coincident opposing polygons would shadow
+        # each other during the AO bake and flicker when seen edge-on.
+        m.grid(m.steps(5),end-start,vane,PAPER,wrap=False,flip=side<0,
+               tint=lambda u,v,i,j:(.95+.025*sin(j*2.543+u),.965-.061*u,.951-.13*u))
         if not m.far:
             for j in range(1,end-start-1):
-                line=[vane(i/3,j/(end-start),i,j) for i in range(4)]
-                m.sweep(line,[.0013,.001,.0007,.00018],PAPER,.921,4)
+                line=[vane(i/5,j/(end-start),i,j) for i in range(6)]
+                m.sweep(line,[.00063,.00069,.00047,.0004,.00032,.00015],
+                        PAPER,.927 if j%4 else .665,4)

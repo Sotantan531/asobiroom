@@ -3,12 +3,12 @@ import * as T from '../../../sector-11/engine/three.js';
 import {createSimulation} from '../../../sector-11/sim/index.js';
 import {makeScene} from './model.mjs';
 
-export async function probes(){
+export async function probes({allSites=false}={}){
   const {geometry,map,yard,updateHunters,updateDoors,updateSites,updateMachines}=await makeScene();
   const s=createSimulation(map,{geometry,seed:61}).state;
   updateHunters(s);
   updateDoors(s,{});
-  updateSites(s);
+  updateSites(allSites?{...s,sites:map.sites}:s);
   updateMachines(s,0,{});
   const entries=[], material=new T.MeshBasicMaterial({side:T.DoubleSide});
   for(const batch of yard.batches){

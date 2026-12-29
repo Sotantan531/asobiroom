@@ -37,6 +37,22 @@ for(const e of entries){
     const d=cast(e,point,up,25,obj=>obj===chain||obj.t.dynamic);
     fit(p,Math.ceil((d+.118)*1000));
     record(e,'chain',y+.07+d-(chain?.t.box.max.y??NaN));
+  }else if(id==='waxspill'){
+    // A drip's lowest vertex should hang over the edge. Test the actual
+    // wax bed and require contact along its length on a single desk.
+    const desk=entries.filter(o=>o.p.id==='desk'&&o.p.room===p.room);
+    const v=e.mesh.geometry.attributes.position;
+    const strip=[[],[],[]];
+    for(let j=0;j<v.count;j++){
+      point.fromBufferAttribute(v,j);
+      if(point.z>-.055||point.y>.004)continue;
+      const part=point.x<-.044?0:point.x>.044?2:1;
+      point.applyMatrix4(t.matrix);
+      strip[part].push(cast(e,point.addScaledVector(up,.025),down,.056,o=>!desk.includes(o))-.025);
+    }
+    const worst=Math.max(...strip.map(group=>Math.min(...group.map(Math.abs))));
+    if(worst>.005)throw Error('Unsupported wax bed '+[p.room,x,z,worst]);
+    record(e,'wax',worst);
   }else if(id==='cloth'){
     // Test the horizontal portion of the sheet, not the hanging edge.
     const v=e.mesh.geometry.attributes.position;

@@ -30,16 +30,24 @@ function writingDesk(b,x,y,z,rot=0,reading=false) {
   const place=(id,u,v,h=y+.801,a=0,scale=1)=>prop(id,x+u*c+v*s,h,z+v*c-u*s,rot+a,scale);
   furniture('desk',x,y,z,rot,1.8,.86,.8);
   furniture('chair',x+s*.83,y,z+c*.83,rot+PI+.24,.53,.56,1.15);
-  place('bookpile',-.55,-.14);
-  place('quill',.49,.05);
-  place('paper',-.24,.18,y+.803,-.46);
+  // Keep the ink, loose leaves, and the moving page in separate areas.
+  // The southern desk faces the aisle. Present the quill to both approaches.
   if(reading){
-    const p=place('openbook',.03,.14,y+.813,-.12);
+    place('bookpile',.471,-.076,y+.8007,-.126);
+    place('quill',.393,.213,y+.8006,z>0?-.955:-.316,1.105);
+    place('paper',-.199,-.192,y+.8004,.03,.785);
+    const p=place('openbook',.022,.078,y+.8006,.092);
     event('page',p.x,p.y+.055,p.z);
-    place('book',.28,-.2,y+.81,.32);
+    place('book',-.428,.101,y+.8008,.246,.869);
+    place('tablelight',-.716,-.198,y+.799,.727);
+    place('waxspill',-.667,-.432,y+.792,PI,.881);
+  }else{
+    place('bookpile',-.559,-.102);
+    place('quill',.532,.118,y+.801,-.24);
+    place('paper',.599,-.145,y+.801,.124,.82);
+    place('tablelight',-.726,.216,y+.798,.18);
+    place('waxspill',-.657,.432,y+.792);
   }
-  place('tablelight',-.72,.18);
-  place('waxspill',-.64,.437);
 }
 
 export function abbey(b) {
@@ -255,14 +263,14 @@ function archive(b) {
   across(24.5,-29,-19,6,12,[{...arch(-22.15,2.88,null,3),y:6}]);
   for(const x of [18.73,23.9,25.12,33.52])stack(x,6,-25.97,4.1,4.64,x===23.9||x>32?W:E,10);
   writingDesk(b,28.41,6,-24.71,S);
-  prop('plan',28.39,6.808,-24.59,.2);
+  prop('plan',28.43,6.7915,-24.682,.083);
   furniture('desk',30.218,6,-28.216,S,1.8,.86,.8);
   prop('scrolls',29.793,6.803,-28.271,S,.918);
   prop('quill',30.5,6.803,-28.163,-.35,.912);
-  prop('paper',30.106,6.804,-28.037,.07);
+  prop('paper',30.225,6.801,-28.03,-.14,.833);
   prop('book',30.256,6.807,-28.342,-.321,.86);
   prop('tablelight',30.952,6.803,-28.326,-.16,1.162);
-  prop('waxspill',30.903,6.803,-27.779);
+  prop('waxspill',30.903,6.792,-27.779);
   prop('armillary',26.03,6.803,-26.68);
   prop('scrolls',26.01,6.803,-26.128,W,.874);
   prop('hourglass',26.164,6.803,-27.343,W-.29,1.19);
@@ -393,7 +401,7 @@ function kitchens(b) {
         prop('candle',u-s*.601,6.802,end-.744,S,1.24);
         prop('paper',u-s*.024,6.804,end-.799,N-.17*s);
         prop(i===2?'bookpile':'book',u+s*.486,6.804,end-.558,N+.194*s);
-        if(i===1)prop('quill',u+s*.284,6.802,end-.681,N);
+        if(i===1)prop('quill',u+s*.234,6.801,end-.837,N-.241);
       }else{
         prop('candlestand',u,6,end-.523);
         prop('candles',u-.382,6,end-.646);

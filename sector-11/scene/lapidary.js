@@ -57,7 +57,22 @@ function collapse(m){
   },1.375);
 }
 function crucifix(m){
-  m.paint('iron').lathe(0,.134,0,[[0,.44],[.12,.412],[.176,.353],[.229,.189],[.278,.137]],12);
+  // Socket and stepped escutcheon. Register the lower course directly on
+  // the altar slab so that a loose letter cannot become its support.
+  m.paint('iron').lathe(0,.1,0,[[0,.44],[.009,.458],[.027,.459],[.038,.435],
+    [.046,.438],[.053,.42],[.143,.404],[.153,.409],[.172,.409],[.181,.39],
+    [.216,.346],[.238,.337],[.256,.237],[.288,.18],[.304,.149],[.332,.141]],16);
+  m.paint('brass').lathe(0,.127,0,[[0,.46],[.012,.462],[.016,.439]],16,false);
+  m.paint('brass',.8).lathe(0,.246,0,[[0,.407],[.007,.415],[.019,.415],[.024,.407]],16,false);
+  if(!m.far)for(let i=0;i<16;i++){
+    m.at(0,.143,0,(i+.5)*TAU/16,()=>{
+      m.paint('brass',.72).ball(0,.054,.406,.017,.018,.011,7,5);
+      for(const s of [-1,1]){
+        m.paint('brass',.79).tube([[s*.071,.014,.416],[s*.047,.038,.413],
+          [s*.035,.071,.406],[s*.012,.096,.398]],.005,5);
+      }
+    });
+  }
   for(const [material,k,z] of [['iron',1,0],['brass',.83,.052],['wood',.67,.093]]){
     m.paint(material).box(0,.348,z,.149*k,1.799,.091,.017);
     m.box(0,1.579-.067*k,z,1.276,.134*k,.09,.014);

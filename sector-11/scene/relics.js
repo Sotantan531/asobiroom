@@ -69,13 +69,40 @@ export function script(m,length=.33,width=.256,record=true){
     m.at(w*.48,.015,d*.58,0,()=>m.paint('brass').tube(foil(0,0,0,.016,5,20),.0016,5),-PI*.5);
   }
 }
+const shardLean=-.151,shardFoot=.0286;
 function tray(m){
   m.paint('brass').box(0,0,0,.324,.026,.129,.009);
   for(const s of [-1,1]){
     m.paint('iron').tube([[s*.149,.008,0],[s*.107,.053,.032],[s*.071,.104,.043]],.008,6,true);
     m.paint('brass').ball(s*.071,.104,.043,.013);
   }
-  m.paint('iron').box(0,.021,-.031,.024,.135,.026,.003);
+  // The backplate follows the fractured slab. The two lips on its face
+  // sit 0.4 mm behind the flush back so that the support never pierces it.
+  m.at(0,shardFoot,0,0,()=>{
+    m.paint('iron').box(0,-.001,-.0435,.027,.142,.021,.0032);
+    for(const y of [.024,.112])m.paint('brass').box(0,y,-.035,.045,.014,.0092,.0026);
+  },shardLean);
+}
+// The spare wheel hangs by its bored hub. A fork meant for fragments
+// would cut across the fine teeth or leave the shaft suspended in space.
+const wheelTilt=-.132;
+function axle(m){
+  m.paint('brass',.65).box(0,0,-.049,.305,.018,.246,.006);
+  m.paint('iron').box(0,.018,-.049,.269,.012,.219,.004);
+  m.paint('brass',.79).lathe(0,.028,-.101,[[0,.069],[.012,.071],[.018,.06],[.026,.058],
+    [.053,.035],[.137,.023],[.168,.024],[.192,.035],[.199,.032],[.217,.029],[.264,.034]],16);
+  for(const side of [-1,1]){
+    const brace=span(0,1,8).map(t=>[side*(.117-.113*t),.034+.192*t*t,-.104]);
+    m.paint('iron').tube(brace,.011,7);
+    m.paint('brass').ball(.109*side,.033,.021,.01,.006,.01,9,5);
+    m.paint('brass').ball(.112*side,.033,-.114,.012,.008,.012,9,5);
+  }
+  m.at(0,.31,0,0,()=>{
+    m.paint('iron').lathe(0,-.133,0,[[0,.035],[.004,.049],[.016,.056],
+      [.052,.055],[.061,.051],[.069,.039],[.071,.027]],16);
+    m.paint('brass').lathe(0,-.073,0,[[0,.032],[.032,.032],[.036,.0216],
+      [.118,.0216],[.123,.019],[.126,.012]],18);
+  },PI*.5+wheelTilt);
 }
 function lockBook(m){
   m.paint('wood').box(-.021,-.34,-.151,.53,.72,.279,.016);
@@ -91,6 +118,7 @@ function lockBook(m){
 
 export function relics(yard,map,u){
   const placed=[],insets=[],stand=yard.design('shard cradles',m=>tray(m),false);
+  const support=yard.design('spare wheel axle',axle,false);
   const plate=map.gates.find(g=>g.style==='altar');
   for(let j=0;j<5;j++){
     const id=yard.design('fragment'+j,m=>insignia(m,j),false);
@@ -104,19 +132,20 @@ export function relics(yard,map,u){
     if(p.type==='shard'){
       const b={...p,y:p.y-.215};
       yard.put(stand,b);
-      t=yard.put('fragment'+p.group,{...p,y:b.y+.027,tilt:-.151});
+      t=yard.put('fragment'+p.group,{...p,y:b.y+shardFoot,tilt:shardLean});
     }
     if(p.type==='key'){
-      t=yard.put('key',{...p,tilt:-PI/2,rot:-.32,y:p.y-.032,scale:1.41});
+      t=yard.put('key',{...p,tilt:-PI/2,rot:-.32,y:p.y-.04745,scale:1.41});
     }
     if(p.type==='gear'){
-      t=yard.put('gear',{...p,scale:.258,tilt:-.132});
-      yard.put(stand,{...p,y:p.y-.31});
+      t=yard.put('gear',{...p,scale:.258,tilt:wheelTilt});
+      yard.put(support,{...p,y:p.y-.31});
     }
     if(p.type==='record'){
-      const q={...p,y:Math.floor((p.y+.16)*.5)*2+.018};
-      if(p.id==='fountain')q.y=.497;
-      if(p.id==='epitaph')q.y=-4.806;
+      const q={...p,y:Math.floor((p.y+.16)*.5)*2+.0002};
+      if(p.id==='sketch')q.y=6.0134; // runner in the abbot's office
+      if(p.id==='fountain')q.y=.493;
+      if(p.id==='epitaph')q.y=-4.821;
       t=yard.put(note,q);
     }
     if(p.type==='secret')t=yard.put(secret,p);
