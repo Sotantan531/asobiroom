@@ -138,6 +138,41 @@ def layout(browser):
     p.close()
 
 
+def coaching(browser):
+    p = new_page(browser)
+    checks = p.evaluate("""()=>{
+      const s=test.expose(), first=s.hunters[0];
+      const log=[];
+      const check=props=>{
+        test.set(props);
+        const q=document.querySelector('#message');
+        log.push(q.classList.contains('active') ? q.textContent : null);
+      };
+      test.show('play');
+      Object.assign(first,{room:'nave',z:2,visible:true});
+      check({time:5});
+      first.visible=false;
+      check({time:6,level:'easy'});
+      first.visible=true;
+      check({time:7,focus:{label:'扉を開ける',available:true}});
+      first.z=12;
+      check({time:8,focus:null});
+      first.z=2;
+      check({time:9});
+      test.show('paused');
+      test.show('play');
+      check({time:9.6});
+      check({time:12.2});
+      test.show('menu');
+      test.show('play');
+      check({time:5});
+      return log;
+    }""")
+    assert checks==[None]*4+['石像を見たまま、横へ逃げる']*2+[None,None],checks
+    p.close()
+    print('EASY one-time sidestep tip, sight, distance, prompt and pause checks passed',flush=True)
+
+
 def desktop(browser):
     p = new_page(browser)
     q=p.locator
@@ -480,7 +515,7 @@ if __name__=='__main__':
     with sync_playwright() as pp:
         b=pp.chromium.launch(executable_path=os.getenv('CHROMIUM','/usr/bin/chromium'))
         print('Chromium',b.version,flush=True)
-        for case in [layout,desktop,storage,touch,acoustics,simulation,events]:
+        for case in [layout,coaching,desktop,storage,touch,acoustics,simulation,events]:
             if len(sys.argv)==1 or case.__name__ in sys.argv[1:]:
                 case(b)
         b.close()

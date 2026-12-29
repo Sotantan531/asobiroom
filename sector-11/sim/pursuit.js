@@ -129,7 +129,8 @@ export function pursuit(map, s, space, nav, machine, geometry, emit, finish) {
       h.visible = false;
       // A brief exit hysteresis only delays movement, never the freeze.
       // It suppresses repeated impacts from the same narrow baluster.
-      if (h.frozen && ++m.hidden >= 5) h.frozen = false;
+      // EASY adds nine invisible ticks to complete the turn on touch.
+      if (h.frozen && ++m.hidden >= level.releaseTicks) h.frozen = false;
     }
   }
   function gesture(h, m, v, target) {

@@ -12,6 +12,7 @@ export function display(prefs,blocked) {
   const subtitles = captions(hud.querySelector('#stoneSound'),prefs,blocked);
   let aim = '', progress = -1, remaining = -1, shards = -1, active = false;
   let until = 0, priority = 0;
+  let coached = false; // Once per visit, including retries and returns from the chart.
 
   function announce(s, text, seconds, level = 1) {
     if (!text || (priority > level && s.time < until)) return;
@@ -64,6 +65,18 @@ export function display(prefs,blocked) {
     if (s.time >= until && priority) {
       message.classList.remove('active');
       priority = 0;
+    }
+    // Teach the useful counter-move while there is still room to try
+    // it. This never reveals an unseen pursuer or interrupts an action.
+    if (!coached && s.level === 'easy' && s.time > 2.4 && s.time < 45 &&
+        !priority && !s.focus && !s.found && s.player.room === 'nave' &&
+        s.hunters.some(h => {
+          if (!h.visible || h.room !== s.player.room) return false;
+          const d = Math.hypot(h.x-s.player.x,h.z-s.player.z);
+          return d > 6 && d < 18;
+        })) {
+      coached = true;
+      announce(s,'石像を見たまま、横へ逃げる',3.1);
     }
     if (s.found !== shards) {
       shards = s.found;
