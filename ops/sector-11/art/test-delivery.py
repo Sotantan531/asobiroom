@@ -13,7 +13,8 @@ from playwright.sync_api import sync_playwright
 ROOT = Path(__file__).resolve().parents[3]
 ART = ROOT / 'sector-11/art'
 MODULES = [
-    'sector-11/scene/workshop.js', 'sector-11/art/load.js', 'sector-11/art/meshopt.js',
+    'sector-11/scene/workshop.js', 'sector-11/world/anchors.js',
+    'sector-11/art/load.js', 'sector-11/art/meshopt.js',
     'sector-11/engine/yard.js', 'sector-11/engine/mason.js', 'sector-11/engine/surface.js',
     'sector-11/engine/three.js', 'billiards/vendor/three.core.min.js', 'billiards/vendor/three.module.min.js',
 ]
@@ -80,6 +81,7 @@ def run(browser, server, size, encoded):
     page = browser.new_page()
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
+    page.on('response', lambda r: errors.append(f'{r.status} {r.url}') if r.status >= 400 else None)
     cdp = page.context.new_cdp_session(page)
     cdp.send('Performance.enable', {'timeDomain': 'threadTicks'})
     page.goto('http://127.0.0.1:%s/' % server.server_port)

@@ -1,6 +1,8 @@
 import {PI,TAU,cos,sin,min,max,abs,span,circle,local} from '../engine/mason.js';
 import {fitting} from '../world/anchors.js';
 import {orient} from '../engine/yard.js';
+import {Matrix4} from '../engine/three.js';
+import {pitch,guide,crankX,guideZ,upper,lower,gearPlane,links as count,linkPitch,roll,hoist,follower} from './train.js';
 import {pointed,foil} from './tracery.js';
 import {clamp,smooth} from '../sim/tuning.js';
 
@@ -39,58 +41,89 @@ function beam(m,p){
   m.paint('iron').box(0,1.376,-.29,5.86,.581,.53,.025);
   // Bearing blocks and through-shafts, not a gear glued on a wall.
   for(let i=-1;i<=1;i++){
-    const x=i*1.84;
+    const x=i*pitch;
     m.paint('wood').box(x,.248,-.48,.38,2.91,.245,.03);
     m.paint('iron').box(x,1.33,-.61,.739,.658,.201,.05);
     m.at(x,1.657,-.57,0,()=>{
-      m.paint('steel').lathe(0,0,0,[[0,.197],[.57,.197],[.67,.096],[1.05,.096],[1.07,.154],[1.113,.154]],12);
+      m.paint('steel').lathe(0,0,0,[[0,.197],[.57,.197],[.67,.082],[1.05,.082],[1.07,.154],[1.113,.154]],12);
     },PI/2);
     m.paint('brass').tube(circle(x,1.657,.523,.177,17),.025,6);
   }
 }
-function mill(yard,p){
-  const list=[];
-  yard.put(yard.design('trestle-'+p.moving,m=>beam(m,p)),p);
-  const gears=[];
-  for(let i=-1;i<=1;i++){
-    const u=q(p,i*1.84,1.657,.22);
-    gears.push(yard.put('gear',u,{dynamic:true,near:8}));
-  }
-  for(const s of [-1,1]){
-    const x=s*2.157;
-    const wp=q(p,x,2.869,.393);
-    const pulley=yard.put('pulley',wp,{dynamic:true});
-    const weight=yard.put(yard.design('counterweight',m=>{
-      m.paint('stone').box(0,-.257,0,.31,.516,.237,.038);
-      for(const y of [-.205,.115])m.paint('iron').box(0,y,0,.341,.08,.277,.012);
-      m.paint('iron').tube(circle(0,.269,0,.057,10,1.4),.019,5);
-      m.paint('brass').tube(foil(0,0,.132,.091,4,16),.014,5);
-    }),q(p,x+s*.204,.911,.534),{dynamic:true});
-    const chains=[];
-    for(const sign of [-1,1]){
-      const t=yard.put(yard.design('winch run',m=>links(m,2.752,.846)),q(p,x+sign*.214,.175,.441),{dynamic:true,near:7});
-      chains.push(t);
+function headstock(m){
+  for(const y of [lower,upper]){
+    const low=y===lower;
+    m.paint('wood').box(0,low?.246:y-.085,.057,.314,low?.54:.521,.405,.012);
+    m.paint('iron').box(0,y-.113,.273,.339,.23,.082,.012);
+    m.at(0,y,.286,0,()=>{
+      m.paint('steel').lathe(0,0,0,[[0,.093],[.145,.093],[.172,.034],
+        [.446,.034],[.464,.071],[.473,.065]],10);
+    },PI*.5);
+    for(const x of [-.129,.129]){
+      m.paint('brass',.75).ball(x,y,.318,.018,.018,.016,6,4);
     }
-    list.push({pulley,weight,s,chains});
   }
+}
+function balance(m){
+  // Two halves bolted on either side of a channel for the chain.
+  for(const s of [-1,1]){
+    m.paint('damp',.864).box(.104*s,-.242,0,.117,.484,.189,.016);
+    m.paint('stone',.685).box(0,-.242,.071*s,.114,.484,.05,.006);
+  }
+  for(const y of [-.234,-.159,.111,.201]){
+    m.paint('iron').box(0,y,.105,.345,.047,.033,.006);
+    for(const s of [-1,1]){
+      m.box(.163*s,y,0,.026,.047,.206,.006);
+      m.paint('brass').ball(.137*s,y+.023,.122,.012,.012,.012,5,3);
+    }
+  }
+  m.paint('brass').tube(foil(0,0,.101,.091,4,16),.014,5);
+  m.paint('steel').tube([[0,0,-.116],[0,0,.132]],.011,6,true);
+  m.paint('brass').ball(0,0,.134,.021,.021,.016,6,4);
+}
+const twist=new Matrix4().makeRotationY(PI*.5);
+function loop(yard,p,sign){
+  const x=sign*crankX;
+  yard.put(yard.design('headstock',headstock),q(p,x,0,0));
+  const rear=yard.put('pulley',q(p,x,upper,guideZ),{dynamic:true});
+  const front=yard.put('pulley',q(p,x,lower,guideZ),{dynamic:true});
+  const weight=yard.put(yard.design('counterweight',balance),q(p,x+sign*guide,0,guideZ),{dynamic:true});
+  const scale=p.scale*linkPitch/.103;
+  const u=q(p,x,0,guideZ);
+  const a=cos(p.rot)*p.scale,b=sin(p.rot)*p.scale;
+  const chain=Array.from({length:count},(_,i)=>{
+    const [dx,dy]=follower(i,0,sign);
+    return yard.put('link',{x:u.x+a*dx,y:u.y+p.scale*dy,z:u.z-b*dx,room:u.room,scale,rot:p.rot},
+      {near:4.9,shadow:false});
+  });
+  const geometry=yard.templates.get('link').g;
+  let last=null;
+  return lift=>{
+    if(lift===last)return;
+    last=lift;
+    at(rear,rear.p,0,sign*lift/guide);
+    at(front,front.p,0,sign*lift/guide);
+    at(weight,{...weight.p,y:u.y+p.scale*follower(4,lift,sign)[1]});
+    for(let i=0;i<count;i++){
+      const [dx,dy,angle]=follower(i,lift,sign);
+      const link=chain[i];
+      orient(link.matrix,u.x+a*dx,u.y+p.scale*dy,u.z-b*dx,p.rot,scale,0,angle);
+      if(i%2)link.matrix.multiply(twist);
+      // Reuse the bounds between winding strokes. Culling still acts on
+      // every link independently, even while the machine is stationary.
+      yard.updateBounds(link,geometry);
+    }
+  };
+}
+function mill(yard,p){
+  yard.put(yard.design('trestle-'+p.moving,m=>beam(m,p)),p);
+  const gears=[-1,0,1].map(i=>yard.put('gear',q(p,i*pitch,1.657,gearPlane),{dynamic:true,near:8}));
+  const lifts=[loop(yard,p,-1),loop(yard,p,1)];
   return (s,pulse)=>{
     const age=s.time-(p.moving==='mill'?s.leverAt:s.escapeAt);
-    const driving=Number.isFinite(age)?max(0,age):0;
-    const run=driving<.56?driving*driving/.56:2*driving-.56;
-    const turn=min(12,run)*.65+.071*max(0,run-12)+pulse;
-    for(let i=0;i<gears.length;i++){
-      const t=gears[i];
-      at(t,t.p,0,i===1?turn+PI/24:-turn);
-    }
-    for(const {pulley,weight,chains,s:sign} of list){
-      at(pulley,pulley.p,0,sign*turn*2.9);
-      const dy=(.5-.5*cos(turn*.82))*1.29*p.scale;
-      at(weight,{...weight.p,y:weight.p.y+dy});
-      for(let k=0;k<2;k++){
-        const t=chains[k],offset=sign*(k?1:-1)*(turn*5%.164)*p.scale;
-        at(t,{...t.p,y:t.p.y+offset});
-      }
-    }
+    const {turn,lift}=hoist(age,pulse);
+    for(let i=0;i<gears.length;i++)at(gears[i],gears[i].p,0,roll(i,turn));
+    for(const drive of lifts)drive(lift);
   };
 }
 function wheel(m){
@@ -169,18 +202,47 @@ function bellFrame(yard,p){
     at(rope,{...rope.p,y:rope.p.y-.205*clamp(tilt+.11,0,1)});
   };
 }
+function cabinet(m){
+  // Axle posts bolted straight through the shared stone base.
+  m.paint('basalt').box(.2,-1.08,.39,1.24,.193,1.02,.026);
+  m.paint('iron').box(.2,-.91,.39,1.208,.124,1.031,.019);
+  for(const s of [-1,1]){
+    m.paint('wood').box(.2+s*.443,-.784,-.135,.141,1.107,.257,.012);
+    m.paint('brass').box(.2+s*.443,-.416,.009,.155,.069,.029,.004);
+    m.paint('iron').box(.2+s*.443,-.799,.059,.19,.166,.494,.016);
+    m.at(.2+s*.443,-.773,.313,0,()=>{
+      m.paint('iron').box(0,0,0,.087,.552,.077,.01);
+    },-.595);
+    for(const y of [-.693,.17])m.paint('steel').ball(.2+.443*s,y,.02,.026,.026,.026,7,4);
+  }
+  m.paint('heart').box(.2,-.779,-.071,1.058,1.116,.144,.012);
+  m.paint('brass').box(.2,.312,-.032,1.121,.041,.179,.007);
+  for(const y of [-.666,-.575])m.paint('iron').box(.2,y,.017,.979,.048,.087);
+  // The empty bearing is also the outline of the missing gear.
+  const x=.444,y=.127;
+  m.paint('iron').tube(circle(x,y,.011,.249,29),.026,6);
+  m.paint('brass').tube(circle(x,y,.017,.167,25),.009,6);
+  for(let i=0;i<12;i++){
+    const a=i*PI/6;
+    m.paint('brass').ball(x+.249*sin(a),y+.249*cos(a),.034,.012,.012,.012,6,3);
+  }
+  m.at(x,y,0,0,()=>{
+    m.paint('iron').lathe(0,0,0,[[0,.071],[.048,.056],[.067,.022],[.126,.022]],12);
+  },PI/2);
+}
 function ratchet(yard,map){
   const p=map.sites.find(s=>s.type==='lever');
-  const a={room:p.room,x:p.x,y:p.y,z:p.z-.226};
+  const a={room:p.room,x:p.x,y:p.y,z:p.z-.338};
+  yard.static(a,cabinet);
   const b={...a,z:a.z+.195};
   yard.put('leverbase',a);
   const pull=yard.put('lever',b,{dynamic:true});
-  const spare=yard.put('gear',{...b,x:p.x+.444,y:p.y+.283,scale:.258});
+  const spare=yard.put('gear',{...a,x:p.x+.444,y:p.y+.127,z:a.z+.089,scale:.258},{dynamic:true});
   return s=>{
     const turn=smooth(clamp((s.time-s.leverAt)/.63));
     at(pull,b,.53+1.843*turn);
     spare.active=s.lever;
-    at(spare,spare.p,0,s.lever?-(s.time-s.leverAt)*1.18:0);
+    if(spare.active)at(spare,spare.p,0,hoist(s.time-s.leverAt).turn*3.88);
   };
 }
 export function machinery(yard,map,props){

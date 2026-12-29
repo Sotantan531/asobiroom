@@ -4,7 +4,7 @@ Bell rotates about the yoke, gear and pulley spin about local +Z, the lever
 swings about +X and each chain link can be turned through 90 degrees about Y.
 """
 from contextlib import contextmanager
-from math import atan2, cos, pi, sin, tan, tau
+from math import acos, atan2, cos, pi, sin, tan, tau
 from mathutils import Vector
 from atelier import O, X, Z, shade
 from ornament import almond, arch, foil, rosette
@@ -105,10 +105,25 @@ def bell(m):
            (.087,-.122),(.104,-.097),(0,-.083)],IRON,.966,16)
 
 
+def spur(far):
+    """24 involute teeth. The two axes are 1.84 m apart. Leave 4 mm
+    backlash at pitch and space above the 851 mm root of the next wheel."""
+    angle = pi/9
+    pitch = .92
+    base = pitch*cos(angle)
+    half = pi/48-.002/pitch+tan(angle)-angle
+    side = []
+    count = 4 if far else 9
+    for r in [.826, .851] + [base+(.975-base)*j/count for j in range(count+1)]:
+        alpha = acos(min(1., base/r))
+        theta = half - (tan(alpha)-alpha)
+        side.append((r*sin(theta), r*cos(theta)))
+    return [(-x,y) for x,y in side] + [(0,.975)] + list(reversed(side))
+
+
 def gear(m):
-    # 24 spur teeth on a .92m pitch radius and .84m root radius. Each tooth
-    # is thinner than its mating gap at the pitch circle. The root chamfers
-    # continue behind the flanges, without flat caps across the spoke voids.
+    # The root chamfers continue behind the flanges, without flat caps
+    # across the spoke voids.
     with m.at(rx=pi/2):
         m.turn(O,[(.688,-.067),(.718,-.08),(.837,-.08),(.851,-.066),
                (.851,.066),(.837,.08),(.718,.08),(.688,.067),(.688,-.067)],
@@ -124,11 +139,10 @@ def gear(m):
                         m.turn((0,y,0),[(r-.018,-.008),(r+.009,-.005),
                                (r+.004,.008),(r-.012,.008),(r-.019,-.006)],
                                GOLD,.763,48 if r>.2 else 24)
+    tooth = spur(m.far)
     for i in range(24):
         with m.at(rz=i*tau/24):
-            m.cut(O,[(-.087,.826),(-.081,.871),(-.058,.931),(-.043,.994),
-                  (-.033,.999),(.033,.999),(.043,.994),(.058,.931),
-                  (.081,.871),(.087,.826)],.122,IRON,.72+.112*sin(i*23),.004,1)
+            m.cut(O,tooth,.122,IRON,.72+.112*sin(i*23),.0028,1)
             if not m.far:
                 for s in (-1,1):
                     m.spindle((0,.765,.075*s),(0,.765,.094*s),.022,

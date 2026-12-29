@@ -55,6 +55,12 @@ export function catacombs(b) {
   prop('hanging',16.64,-1.26,15.84,0,1,{chain:.91});
   prop('candles',15.46,-4,13.62);
   prop('candles',17.85,-4,13.64);
+  // Reserve the handle's sweep above the low step. Sight can pass
+  // above the iron plate and between the opposing bearing cheeks.
+  box(16.69,-4,13.315,1.221,1.431,.236,0,{kind:'winch',opaque:false});
+  box(16.69,-4,13.737,1.221,.296,.608,0,{kind:'winchFoot',opaque:false});
+  box(16.69,-4,13.616,1.166,.269,.813,0,{kind:'optical',solid:false,source:'winch'});
+  box(16.69,-3.713,13.049,.997,1.106,.124,0,{kind:'optical',solid:false,source:'winch'});
   site('lever','winch',16.49,-2.92,13.46);
   plaque(11.25,-2.54,17.32,E,'納骨堂','OSSUARIUM');
   event('machine',16.42,-2,21.89);
