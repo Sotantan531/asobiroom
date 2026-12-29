@@ -33,6 +33,8 @@ export function sun(r,scene,yard,u){
     depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)});
   const masonry=depth(),moving=depth();
   const rooms=new Set(['nave','westLoft','eastLoft','entry','choir','altar']);
+  // Mirror the caster shader's world-space clip volume before submission.
+  rooms.misses=box=>box.max.x<beam.wall||box.min.x>11.01||box.max.y<-.23||box.min.y>18.21;
   let last=-100,n=0,dirty=true,run;
   function invalidate(){dirty=true;last=-100;run=null;}
   function draw(target,dynamic){

@@ -49,7 +49,7 @@ export class Yard{
     for(const far of lod?[false,true]:[false]){
       const m=new Mason(far);
       make(m,far);
-      if(!m.i.length)continue;
+      if(!m.indexCount){m.release();continue;}
       const key=id+(far?'Far':'');
       const g=m.bake();g.name=key;
       this.templates.set(key,{g});
@@ -77,10 +77,15 @@ export class Yard{
     t.box.copy(g.boundingBox).applyMatrix4(t.matrix);
   }
   commit(){
+    Mason.clear();
     for(const [id,items] of this.pending){
       const template=this.templates.get(id);
       if(!template)throw Error('Missing geometry '+id);
       const close=template.g,distant=this.templates.get(id+'Far')?.g;
+      if(distant){
+        close.boundingBox.union(distant.boundingBox);
+        close.boundingSphere.union(distant.boundingSphere);
+      }
       const create=g=>{
         if(!g)return null;
         const mesh=makeMesh(g,items[0].transparent?this.translucent:this.material,items.length);
@@ -121,8 +126,11 @@ export class Yard{
         if((dynamic!==null&&t.dynamic!==dynamic)||!t.active||(shadow&&!t.shadow)||(shadow&&!t.always&&rooms&&!rooms.has(t.room)))continue;
         if(t.dynamic)this.updateBounds(t,geo);
         if(!f.intersectsSphere(t.sphere)||!f.intersectsBox(t.box))continue;
-        if(!t.always&&rooms&&!shadow){
-          if(rooms.admits?!rooms.admits(t):!rooms.has(t.room))continue;
+        if(shadow&&rooms?.misses?.(t.box))continue;
+        if(rooms&&!shadow){
+          // Actors can straddle any pair of rooms, so never filter them
+          // by room ID. Solid occluders enclose their entire bounding box.
+          if(!t.always&&(rooms.admits?!rooms.admits(t):!rooms.has(t.room)))continue;
           if(rooms.occluded?.(t))continue;
         }
         const dist=t.box.distanceToPoint(pos);

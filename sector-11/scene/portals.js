@@ -2,6 +2,7 @@
 // bounding box must lie behind one slab and project entirely onto masonry.
 // The proxy portal is the rectangular *outer* bound of a pointed arch.
 // Uncertain cases cost a draw. They cannot make an actor mobile.
+import {sheets} from './coverage.js';
 const min=Math.min,max=Math.max,abs=Math.abs;
 function portalPlane(axis,h,u1,u2,v1,v2,openings=[]){
   return {axis,h,u1:u1+.008,u2:u2-.008,v1:v1+.008,v2:v2-.008,openings,
@@ -32,7 +33,10 @@ function occult(w,a,b){
   return behind(w,a.z,b.z,a.x,b.x,a.y,b.y);
 }
 export function portals(map){
-  const walls=[], doors=[];
+  const panels=[], doors=[];
+  function add(axis,h,u1,u2,v1,v2,openings=[]){
+    panels.push({axis,h,u1,u2,v1,v2,openings});
+  }
   const indices=new Map(map.doors.map((p,i)=>[p.id,i]));
   for(const w of map.walls){
     const openings=w.cuts.map(p=>{
@@ -40,9 +44,20 @@ export function portals(map){
       if(p.type==='door')doors.push({index:indices.get(p.id),hole,bottom:p.y-.01,top:p.y+p.h-.024});
       return hole;
     });
-    walls.push(portalPlane(w.axis==='z'?0:2,w.fix,w.lo,w.hi,w.y,w.top,openings));
+    add(w.axis==='z'?0:2,w.fix,w.lo,w.hi,w.y,w.top,openings);
   }
-  for(const p of map.floors)walls.push(portalPlane(1,p.y-.069,p.x-.5*p.w,p.x+.5*p.w,p.z-.5*p.d,p.z+.5*p.d));
+  for(const p of map.floors)add(1,p.y-.069,p.x-.5*p.w,p.x+.5*p.w,p.z-.5*p.d,p.z+.5*p.d);
+  const walls=sheets(panels).map(p=>portalPlane(p.axis,p.h,p.u1,p.u2,p.v1,p.v2,p.openings));
+  // The book spines have gaps. Only the actual continuous wooden backs
+  // can hide a remote aisle. Their centres follow lectern() in library.js.
+  for(const shelf of map.stacks){
+    const {rot,x,y,z,w,h,d,double}=shelf;
+    if(abs(Math.sin(2*rot))>1e-7)continue;
+    const back=double?0:-d/2+.042;
+    const along=abs(Math.cos(rot))>.99;
+    const u=along?x:z,fix=along?z+back*Math.cos(rot):x+back*Math.sin(rot);
+    walls.push(portalPlane(along?2:0,fix,u-w/2,u+w/2,y+.073,y+h-.065));
+  }
   const active=[];
   function prepare(camera,state) {
     const pos=camera.position;
@@ -65,7 +80,7 @@ export function portals(map){
       if(w.score>.083)active.push(w);
     }
     active.sort((a,b)=>b.score-a.score);
-    if(active.length>28)active.length=28;
+    if(active.length>32)active.length=32;
   }
   function hidden(item) {
     const {min:a,max:b}=item.box;

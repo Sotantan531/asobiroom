@@ -12,14 +12,14 @@ function book(m,x,y,z,w,h,d,tilt,tone,series,far) {
   const faces=far?1:3;
   const radii=far?[0,0]:[-.007,.003,.003,-.007];
   m.paint('binding',tone);
-  const start=m.p.length/3;
+  const start=m.count;
   for(let i=0;i<=faces;i++){
     const a=i/faces,b=(a-.5)*1.1;
     const nx=far?0:sin(b),nz=far?1:cos(b);
     m.vert(l+w*a,y,z+radii[i],nx,0,nz,u+a,0,.64);
     m.vert(l+w*a+tilt,t,z+radii[i],nx,0,nz,u+a,1,.78);
     const j=start+2*i;
-    if(i)m.i.push(j-2,j,j+1,j-2,j+1,j-1);
+    if(i){m.triangle(j-2,j,j+1);m.triangle(j-2,j+1,j-1);}
   }
   m.paint('leather',tone);
   m.face([l,y,back],[l,y,z-.006],[l+tilt,t,z-.006],[l+tilt,t,back]);

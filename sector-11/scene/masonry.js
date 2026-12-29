@@ -12,7 +12,7 @@ function paving(m,p){
   const mat=tiles==='check'?'check':material==='wet'?'wet':'flags';
   const rnd=rand(Math.round(7+abs(x*z)*301));
   if(timber){
-    m.paint('heart').box(x,y-thickness,z,w,thickness-.03,d);
+    m.paint('heart').box(x,y-thickness,z,w,thickness-(m.far?.003:.03),d);
     const n=Math.max(1,Math.round(w/.274)), width=w/n;
     for(let k=0;k<n;k++){
       const n2=Math.floor(d/3)+1, depth=d/n2;
@@ -20,7 +20,18 @@ function paving(m,p){
       for(let j=0;j<n2;j++){
         const a=j?b+depth*j+offset:b;
         const c=j+1===n2?f:b+depth*(j+1)+offset;
-        m.paint('wood',.76+rnd()*.41).box(l+(k+.5)*width,y-.043,(a+c)/2,width-.002,.043,c-a-.002,.004);
+        m.paint('wood',.76+rnd()*.41);
+        const mid=l+(k+.5)*width;
+        // The underside of a board sits in the joist. At a distance
+        // keep its individual grain, length, tone and dark joint. The
+        // bevel is a few millimetres wide and lies on the top edge.
+        if(!m.far)m.box(mid,y-.043,(a+c)/2,width-.002,.043,c-a-.002,.004,true);
+        else{
+          const left=mid-width/2+.002,right=mid+width/2-.002;
+          const front=c-.002,back=a+.002;
+          m.face([left,y,front],[right,y,front],[right,y,back],[left,y,back],
+            [[left,front],[right,front],[right,back],[left,back]],[0,1,0]);
+        }
       }
     }
     return;
@@ -175,10 +186,12 @@ export function* masonry(yard,map){
   const groups={};
   for(const f of map.floors)(groups[f.room]??=[]).push(f);
   for(const [room,fl] of Object.entries(groups)){
-    yard.static(base(room),m=>{
+    const deck=fl.some(p=>p.material==='wood');
+    const id=yard.design('floor/'+room,m=>{
       for(const p of fl)paving(m,p);
       for(const p of map.rugs)if(room===p.room)carpet(m,p);
-    },{shadow:false});
+    },deck);
+    yard.put(id,base(room),{shadow:false,near:6.9});
     yield .035;
   }
   for(const wall of map.walls){
