@@ -21,7 +21,6 @@ let simulated = 0,
   controls,
   at,
   deck,
-  started = false,
   lastFrame
 const now = (e) => (manual ? simulated : e ? clock.stamp(e.timeStamp) : clock.performance.now())
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -69,7 +68,7 @@ function home() {
   warmAnswers(bank[0], data.recent)
   tick(true)
 }
-function start(stage = 0, practice = false) {
+function start(stage = 0, practice = false, retry = false) {
   dismiss()
   audio.unlock()
   at = Date.now()
@@ -82,8 +81,7 @@ function start(stage = 0, practice = false) {
     })
   }
   journey.start(now(), stage, practice)
-  if (started && !stage) journey.next(now())
-  started = true
+  if (!stage && (retry || practice)) journey.next(now())
   tick(true)
 }
 function skip() {
@@ -154,7 +152,7 @@ async function init() {
     home,
     close,
     answering,
-    retry: () => start(journey.practice ? journey.stage : 0, journey.practice),
+    retry: () => start(journey.practice ? journey.stage : 0, journey.practice, true),
     rank: () => ui.ranking(ranks),
     unlock: () => {
       if (journey.phase === 'HOME') audio.unlock()

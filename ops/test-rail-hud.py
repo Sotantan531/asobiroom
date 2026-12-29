@@ -59,8 +59,33 @@ async () => {
               'progress '+stage)
       }
     }
-    display({phase:'QUESTION_INTRO',stage:0,age:.86,side:0,practice})
-    check(timer.hidden, 'timer before panel arrival')
+    const chains = document.querySelector('#chains')
+    const card = document.querySelector('#card')
+    const question = document.querySelector('#question')
+    const controls = document.querySelector('#controls')
+    const left = document.querySelector('#left')
+    display({phase:'QUESTION_INTRO',stage:0,age:.21,side:0,practice,reduced:practice})
+    const rows = [...chains.querySelectorAll('i')].map(el=>el.getBoundingClientRect())
+    check(rows.length===2 && rows[0].bottom<rows[1].top, 'two horizontal chains')
+    check(rows.every(r=>r.width>=innerWidth-1 && r.height>1),'chain width')
+    check(card.hidden && question.hidden && controls.hidden && timer.hidden, 'chains first')
+    if (!practice) check(Math.abs(parseFloat(chains.style.getPropertyValue('--feed'))+50)<.01,'chain feed')
+    display({age:.52})
+    check(!card.hidden && question.hidden && controls.hidden, 'timber swing')
+    if (!practice) check(card.style.transform.includes('rotateX'), 'hinge motion')
+    display({age:.64})
+    check(!card.hidden && question.hidden && timer.hidden, 'slam first')
+    display({age:.82})
+    check(!question.hidden && question.textContent===s.q.q, 'question text')
+    display({age:2.319})
+    check(controls.hidden && timer.hidden, 'reading interval')
+    display({age:2.45})
+    const early = left.getBoundingClientRect()
+    check(!controls.hidden && left.disabled && timer.hidden,'approaching panels')
+    display({age:2.849})
+    const late = left.getBoundingClientRect()
+    if (!practice) check(early.width<late.width*.5 && early.left>late.left, 'perspective expansion')
+    check(left.disabled && left.style.opacity==='1' && timer.hidden, 'settled before countdown')
     for (let i=0; i<5; i++) {
       for (const fraction of [0,.999]) {
         display({phase:'ANSWERING',age:i+fraction,remain:5-i-fraction})
@@ -69,9 +94,16 @@ async () => {
       }
     }
   }
-  display({phase:'ANSWERING', practice:false, age:.4, remain:4.6, side:0})
+  display({phase:'ANSWERING', practice:false, reduced:false, age:.4, remain:4.6, side:0})
   const items = ['#prompt','#left','#right','#timer','#pause','#progress']
   const boxes = items.map(bounds)
+  const [upper,lower] = [...document.querySelectorAll('#chains i')].map(el=>el.getBoundingClientRect())
+  const [,panel,otherPanel,digit,pause] = boxes
+  const centerY=(digit.top+digit.bottom)/2
+  check(panel.right <= digit.left && digit.right <= otherPanel.left &&
+        centerY > panel.top && centerY < panel.bottom, 'digit between panels')
+  check(upper.top>=0 && lower.bottom<=Math.min(panel.top,digit.top),'chain bounds')
+  check((pause.bottom<=upper.top || pause.top>=upper.bottom) && pause.bottom<=lower.top,'pause over chain')
   boxes.forEach((a,i)=>boxes.forEach((b,j)=>{
     if(i < j) check(a.right <= b.left || b.right <= a.left || a.bottom <= b.top ||
                     b.bottom <= a.top, [items[i],items[j]])

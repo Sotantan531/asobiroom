@@ -1,39 +1,42 @@
 import * as T from '../billiards/vendor/three.module.min.js'
-import { station, forest, shrine, mine, ruins, pit, junctionAt, routeKey } from './course.js'
+import { station, forest, shrine, mine, pit, junctionAt, routeKey } from './course.js'
 import { Batch, seed } from './surface.js'
 import { boulder, garden, landmark, bores, blade, passage } from './landmarks.js'
-import { legs, tuning, smooth, mix } from './ride.mjs'
+import { entrance } from './entrance.js'
+import { legs, tuning, smooth, mix, mouth, crest, valley } from './ride.mjs'
 const { sin, cos, PI } = Math
 const [cave, quarry, falls] = legs.map((l) => l.takeoff)
 export const veil = falls + 38
 function envelope(d) {
-  const tunnel = d < mine || (d > quarry + 31 && d < forest) || (d > falls + 32 && d < ruins - 2)
-  const tropical = d >= forest,
-    cliff = d > ruins
-  const base = tunnel ? 3.88 + sin(d * 0.14) * 0.53 : d < mine ? 4 : cliff ? 30 : tropical ? 11 : 13
+  const tunnel = d < forest,
+    tropical = !tunnel
+  const narrow = smooth((d - mouth - 3) / 8)
+  const base = tunnel ? mix(3.95, 3.26 + sin(d * 0.14) * 0.28, narrow) : 6.8
   const turn = junctionAt(d, 12, 17)
   const widen =
     turn && d < forest
       ? 9 * smooth((d - turn.fork + 6) / 14) * (1 - smooth((d - turn.fork - tuning.forkMouth) / 12))
       : 0
-  const height = tunnel ? (tropical ? 6.34 : 4.95) + sin(d * 0.21) * 0.51 : 20
-  const level = tropical ? (cliff ? -33 : -1.28) : d > mine && d < quarry + 32 ? -11 : -2.95
-  return { tunnel, tropical, cliff, base: base + widen, height, level }
+  const height = tunnel ? mix(4.95, 4.72 + sin(d * 0.21) * 0.3, narrow) : 12
+  const level = tropical
+    ? -1.28
+    : -2.95 - 8.05 * smooth((d - mine) / 32) * (1 - smooth((d - quarry - 32) / 24))
+  return { tunnel, tropical, cliff: false, base: base + widen, height, level }
 }
-// Keep the same jungle, river and opposing wall for both answers. Only
-// the rail can change at the verdict, even in a chunk spanning the lip.
-const overRiver = (s) => s >= falls + 5 && s <= falls + 32
+// The two jungle precipices open onto the same river. The second gap
+// extends beneath the entire dive, even if the rider timed out.
+const overRiver = (s) => (s >= falls + 5 && s <= falls + 32) || (s >= pit + 4 && s <= pit + 80)
 function terrain(batch, s0, s1, rand) {
   // Adjacent chunks share the same rings. A second scattering of fractured
   // buttresses hides repetition of the continuous tunnel lining.
   let prev, prevBed
   for (let s = s0; s <= s1; s++) {
     const lower = overRiver(s)
-    const { at } = station(s)
+    const { at, origin } = station(s)
     const { tunnel, tropical, cliff, base, height, level } = lower
       ? { tunnel: false, tropical: true, cliff: true, base: 17, height: 15, level: -33 }
       : envelope(s)
-    const dark = (s > quarry + 36 && s < forest - 4) || (s > cave + 6 && s < cave + 29)
+    const dark = s < crest + 7 || (s > quarry + 36 && s < forest - 4) || (s > cave + 6 && s < cave + 29)
     const count = 30
     const row = []
     for (let i = 0; i <= count; i++) {
@@ -50,6 +53,12 @@ function terrain(batch, s0, s1, rand) {
             : sin(a)),
         y = Math.max(0, cos(a)) * (height + noise * 0.41) + Math.min(0, cos(a)) * (-level * 2.3 + 6)
       const p = at(x, y)
+      // The drop crosses a shaft. Its floor is level and its lower
+      // walls are plumb, while the upper arch bends with the tracks.
+      if (s < valley && cos(a) < 0) {
+        p.z = origin.z
+        p.y = origin.y + cos(a) * (origin.y + 13)
+      }
       const warm = dark ? 0.075 : Math.max(0.06, 1.16 - 0.24 * y)
       row.push(
         batch.vertex(
@@ -69,7 +78,12 @@ function terrain(batch, s0, s1, rand) {
     for (let j = 0; j <= 14; j++) {
       const x = (j - 7) * (cliff ? 4 : Math.max(base / 5.2, tunnel ? 1.52 : 2.14))
       const y = level + 0.11 * sin(1.83 * s + x * 0.8) + 0.046 * cos(4 * x - s * 0.38)
-      const i = batch.vertex(at(x, y), x * 0.14, s * 0.122, tropical ? 6 : 5)
+      const i = batch.vertex(
+        origin.y ? new T.Vector3(x, y, origin.z) : at(x, y),
+        x * 0.14,
+        s * 0.122,
+        tropical ? 6 : 5,
+      )
       bed.push(i)
       if (j && prevBed) batch.quad(prevBed[j - 1], prevBed[j], i, bed[j - 1])
     }
@@ -101,8 +115,9 @@ function terrain(batch, s0, s1, rand) {
       continue
     }
     for (let k of [-1, 1]) {
-      if (tunnel || s < forest) {
-        const r = 0.48 + rand() * (tunnel ? 0.88 : 3.2)
+      if (tunnel) {
+        if (s < mouth + 5) continue
+        const r = 0.48 + rand() * 0.88
         boulder(
           batch,
           at(k * (base * 0.98 + r * 0.42), 0.65 + rand() * 3.1),
@@ -112,22 +127,13 @@ function terrain(batch, s0, s1, rand) {
           rand,
           dark ? 0.08 : 0.96,
         )
-        if (tunnel && !junctionAt(s, 0, 17)) {
+        if (s > crest + 9 && !junctionAt(s, 0, 17)) {
           const tip = at(k * rand() * 2.7, height - 0.61 + rand() * 0.67)
           boulder(batch, tip, 0.32 + rand() * 0.91, rand() * 1.4 + 1, 0, rand, dark ? 0.08 : 0.52)
           if (rand() > 0.54) boulder(batch, tip, 0.264, -0.65 - rand() * 0.62, 0, rand, 0.33)
         }
-      } else if (cliff && s % 4 === 0) {
-        boulder(
-          batch,
-          at(k * ((k === -1 && s > pit + 10 && s < pit + 50 ? 32 : 24) + rand() * 17), -17),
-          6 + rand() * 5,
-          20 + rand() * 28,
-          7,
-          rand,
-        )
-      } else if (tropical && !cliff && !junctionAt(s, 0, 17)) {
-        boulder(batch, at(k * (6.7 + rand() * 4), rand() * 2), 1.3 + rand() * 2, 3 + rand() * 6, 7, rand)
+      } else if (!junctionAt(s, 0, 17)) {
+        boulder(batch, at(k * (4.6 + rand() * 2), rand() * 2), 1.15 + rand() * 1.6, 3 + rand() * 5, 7, rand)
         boulder(
           batch,
           at(k * (1.74 + rand() * 3.7), -1.7),
@@ -166,29 +172,43 @@ function chunk(a, b, material) {
   const group = new T.Group(),
     rand = seed(79 + a),
     batch = new Batch()
+  a = Math.max(a, Math.floor(mouth))
   terrain(batch, a, b, rand)
   for (let s = a; s < b; s++) {
-    if (overRiver(s)) continue
+    if (s < crest + 3 || overRiver(s)) continue
+    if (s < valley) {
+      // Spaced vertical trestles give the incline a gravity reference.
+      const { at, origin } = station(s)
+      for (const k of [-1, 1]) {
+        const post = at(k * 1.85)
+        const foot = post.clone()
+        foot.y = -3
+        if (s % 5 === 0) {
+          batch.beam(foot, post.clone().setY(origin.y + 1.25), 0.23, 0.25, 1, 0.84)
+          for (const h of [0.05, 1.1])
+            batch.beam(post.clone().setY(origin.y + h), post.clone().setY(origin.y + h + 0.12), 0.31, 0.31, 3)
+          batch.beam(post.clone().setY(origin.y + 1.25), post.clone().setY(origin.y + 1.48), 0.16, 0.16, 11)
+        }
+        const end = station(s + 1).at(k * 1.85)
+        for (const h of [0.34, 0.92])
+          batch.beam(post.clone().setY(origin.y + h), end.clone().setY(end.y + h), 0.051, 0.051, 3, 1.35)
+      }
+      if (s % 13 === 0) landmark(batch, s, rand)
+      continue
+    }
     const turn = junctionAt(s, 9, 18)
     if (turn) {
       if (s === Math.ceil(turn.fork + 10)) {
         bores(batch, turn, seed(581 + s))
         group.userData.lastRing = turn.straight + 13
       }
-      if (s > forest && s < ruins && s % 3 === 0 && (s < turn.fork + 3 || s > turn.straight + 6))
-        garden(batch, s, rand)
+      if (s > forest && s % 3 === 0 && (s < turn.fork + 3 || s > turn.straight + 6)) garden(batch, s, rand)
       continue
     }
-    const jungle = s > forest - 2 && s < ruins
-    if (s % 15 === 0 && !jungle && Math.abs(s - forest) > 5 && Math.abs(s - mine) > 5)
-      landmark(batch, s, rand)
-    if (jungle && s % 3 === 0 && (s < veil - 7 || s > ruins - 9)) garden(batch, s, rand)
-    if (
-      (jungle && s < veil - 10 && s % 19 === 0) ||
-      (s < mine && s % 19 === 0) ||
-      (s > mine && s < quarry && s % 19 === 0)
-    )
-      curtain(batch, s)
+    const jungle = s > forest - 2
+    if (s % 12 === 0 && !jungle && s < forest - 5) landmark(batch, s, rand)
+    if (jungle && s % 3 === 0 && Math.abs(s - veil) > 5) garden(batch, s, rand)
+    if (s % 19 === 0 && Math.abs(s - veil) > 10 && s < pit) curtain(batch, s)
   }
   const feature = Math.floor(legs[2].ask + 17) | 1
   if (a <= feature && feature < b) curtain(batch, feature)
@@ -196,21 +216,19 @@ function chunk(a, b, material) {
     curtain(batch, veil, true, -1)
     curtain(batch, veil, true, 1)
   }
-  for (const [s, theme] of [
-    [mine, 'shaft'],
-    [quarry + 31, 'shaft'],
-    [forest, 'daylight'],
-    [ruins, 'aqueduct'],
-  ]) {
-    if (a <= s && s < b) passage(batch, s, theme, seed(Math.round(s * 711)))
-  }
+  if (a <= forest && forest < b) passage(batch, forest, seed(Math.round(forest * 711)))
   group.add(batch.build(material))
   return group
 }
 export function createWorld(group, material) {
   const chunks = new Map()
+  const portal = new Batch()
+  entrance(portal, station(mouth).at)
+  const cliff = portal.build(material)
+  group.add(cliff)
   return (frame, range) => {
     const { d, stage, skippedDistance = 0 } = frame
+    cliff.visible = d < crest + 9
     const stop = Math.min(shrine, d + range + 18)
     for (const [s, g] of chunks) g.visible = g.userData.lastRing >= d && s < stop
     function place(s, b, offset) {
@@ -237,7 +255,7 @@ export function createWorld(group, material) {
     // unchanged, joining the new section at a ring beyond the lit track.
     const grid = (s) => Math.floor(s / 18) * 18
     const { lock, fork } = legs[stage]
-    let start = grid(d - 12)
+    let start = Math.max(grid(mouth), grid(d - 12))
     if (stage < 4 && skippedDistance > 0 && d < fork + 5) {
       const cut = grid(lock - skippedDistance + 32)
       const offset = station(lock).f.multiplyScalar(skippedDistance)

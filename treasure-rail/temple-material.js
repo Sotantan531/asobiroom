@@ -76,6 +76,7 @@ export function gilt(uniforms) {
         float porch=p.z-hallEntrance;
         bool cellar=p.y<-.9 && porch< -8.;
         bool gallery=aisle.y>.01;
+        bool narrow=!gallery && p.z>16. && porch<0.;
         // Local dominant-axis UVs at two scales, preserving the relief on bevels.
         vec3 axis=abs(N);
         bool vertical=axis.y>max(axis.z,axis.x);
@@ -114,8 +115,11 @@ export function gilt(uniforms) {
           ao*=mix(.096,1.,smoothstep(.001,.028,edge))*(.77+.31*variation);
           // Contact darkening under the sleepers, plinth and fire bowl.
           float lamp=length(vec2(ax-2.85,gallery ? 16. : repeatZ(p.z-6.32)));
-          float plinth=max(abs(ax-5.06),abs(repeatZ(p.z-6.58)));
-          ao*=mix(.038,1.,smoothstep(.46,.91,lamp)*(gallery ? 1. : smoothstep(1.19,1.93,plinth)));
+          float plinth=narrow ? max(abs(ax-2.986)*1.45,abs(repeatZ(p.z-2.19))*1.16)
+                              : max(abs(ax-5.06),abs(repeatZ(p.z-6.58)));
+          float plinthAO=smoothstep(1.19,narrow?1.59:1.93,plinth);
+          ao*=mix(.038,1.,smoothstep(.46,.91,lamp)*(gallery ? 1. : plinthAO));
+          if(narrow) ao*=mix(.24,1.,smoothstep(.71,1.28,length(vec2(ax-3.19,mod(p.z+1.81,4.)-2.))));
           ao*=mix(.326,1.,smoothstep(.52,2.73,lamp));
           ao*=mix(.093,1.,smoothstep(0.,1.43,abs(p.z)));
           // Follow the fan of the turnout instead of projecting straight
@@ -152,6 +156,7 @@ export function gilt(uniforms) {
         float shininess=max(.071,rough*rough);
         // Occlusion and direct sun pools repeat at each eight-metre bay.
         float slit=abs(repeatZ(gallery?aisle.y*1.272-p.y*.14:p.z-6.7-(10.-p.y)*.247));
+        if(narrow) slit=abs(mod(p.z-.19-(4.76-p.y)*.22,4.)-2.)*1.96;
         float key=1.-smoothstep(.26,2.71,slit);
         key*=1.-smoothstep(3.,7.7,gallery ? abs(aisle.x) : ax);
         vec3 L=normalize(vec3(-sign(p.x)*.541,.824,-.201));
@@ -160,8 +165,9 @@ export function gilt(uniforms) {
           vec2 local=vec2(ax-5.06,repeatZ(p.z-6.58));
           ao*=.031+.969*smoothstep(.591,1.412,length(local));
         }
-        float z=gallery ? repeatZ(aisle.y*1.37) : repeatZ(6.32-p.z);
-        vec3 local=gallery?vec3(-sign(p.x)*.83,3.48-p.y,z):vec3(sign(p.x)*2.85-p.x,1.15-p.y,z);
+        float z=gallery ? mod(aisle.y+3.28,6.56)-3.28 : repeatZ(6.32-p.z);
+        vec3 local=gallery ? vec3(sign(p.x)*(sign(aisle.x)*2.106-aisle.x),1.77-p.y,z)
+                           : vec3(sign(p.x)*2.85-p.x,1.15-p.y,z);
         float flicker=.94+.052*sin(clock*20.+p.x*2.)+.063*sin(clock*13.4+p.x);
         vec3 fire=vec3(1.,.448,.113)*flicker*4.47/(.56+dot(local,local));
         float medal=1.-smoothstep(3.7,5.1,length(vec2(p.x,p.y-5.)));
@@ -242,6 +248,13 @@ export function gilt(uniforms) {
         float treasure=smoothstep(103.,108.,-p.z)*smoothstep(80.,97.,ride);
         vec3 shaded=inPassage(gl_FragColor.rgb,mat3(templeWorld)*viewRay,reflected);
         gl_FragColor.rgb=mix(shaded,gl_FragColor.rgb,.85*treasure);
+        // The portico extends into the submerged passage. The submerged
+        // stone and the near arch share the same underwater vanishing point.
+        if(outsideEye>4.){
+          vec3 tint=mix(vec3(.012,.083,.14),vec3(.027,.39,.46),smoothstep(-.74,.75,-V.y));
+          vec3 submerged=mix(gl_FragColor.rgb*vec3(.44,.87,1.03),tint,.13+.87*smoothstep(1.,16.,dist));
+          gl_FragColor.rgb=mix(gl_FragColor.rgb,submerged,smoothstep(4.,18.,outsideEye));
+        }
       }`,
   })
 }
@@ -308,7 +321,7 @@ export function lightSheets(uniforms) {
   })
 }
 
-export function sheets(gate = false, outside = false) {
+export function sheets(gate = false, outside = false, narrow = false, sconces = null) {
   const pts = [],
     uv = [],
     effects = [],
@@ -333,7 +346,21 @@ export function sheets(gate = false, outside = false) {
     effects.push(fx, fx, fx, fx)
     index.push(i, i + 1, i + 2, i, i + 2, i + 3)
   }
-  if (outside) {
+  if (sconces) {
+    for (const { origin, right, toward } of sconces) {
+      // Face each flame across its own track tangent, not the entrance.
+      const first = pts.length
+      patch(0, 0, 0, 0.392, 0.955, 0)
+      patch(0, -0.721, 0.11, 1.152, 2.32, 1)
+      for (let i = first; i < pts.length; i += 3) {
+        const x = pts[i],
+          z = pts[i + 2]
+        pts[i] = origin[0] + right[0] * x + toward[0] * z
+        pts[i + 1] += origin[1]
+        pts[i + 2] = origin[2] + right[1] * x + toward[1] * z
+      }
+    }
+  } else if (outside) {
     for (const s of [-1, 1])
       for (const [x, z] of [
         [3.32, 8.61],
@@ -347,7 +374,9 @@ export function sheets(gate = false, outside = false) {
     for (const s of [-1, 1]) {
       patch(2.85 * s, 0.48, 2.32, 0.846, 1.847, 0)
       patch(2.85 * s, -1.58, 2.53, 2.53, 5.16, 1)
-      patch(s * 0.78, -0.23, 5.17, 2.14, 10.712, 2, 3.15 * s, -2.47, 0.513)
+      if (narrow) {
+        for (const z of [-1.81, 2.19]) patch(s * 0.34, -0.23, z + 1.11, 1.27, 4.98, 2, 1.55 * s, -1.11, 0.48)
+      } else patch(s * 0.78, -0.23, 5.17, 2.14, 10.712, 2, 3.15 * s, -2.47, 0.513)
     }
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.Float32BufferAttribute(pts, 3))

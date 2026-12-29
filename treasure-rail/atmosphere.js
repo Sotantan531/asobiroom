@@ -2,15 +2,15 @@ import * as T from '../billiards/vendor/three.module.min.js'
 import { seed, passageLight } from './surface.js'
 import { station, forest, shrine, riverContact } from './course.js'
 import { veil } from './world.js'
-import { smooth, clamp } from './ride.mjs'
+import { smooth, clamp, tuning, crest } from './ride.mjs'
 
-const plunge = (f) => f.phase === 'WRONG' && (f.stage === 2 || f.stage === 3)
+const plunge = (f) => f.phase === 'PLUNGE' || (f.phase === 'WRONG' && (f.stage === 2 || f.stage === 3))
 
 // A travelling sheet of aerated water crosses the lens at impact. The
 // crest is opaque before the camera would pass through the river surface.
 // Independent scales of buoyant air pockets stay round in either orientation.
 function spray(scene) {
-  const uniforms = { elapsed: { value: 0 }, motion: { value: 1 } }
+  const uniforms = { elapsed: { value: 0 }, opacity: { value: 1 }, motion: { value: 1 } }
   const mat = new T.ShaderMaterial({
     uniforms,
     depthTest: false,
@@ -26,7 +26,7 @@ function spray(scene) {
         gl_Position=elapsed<-.086 ? vec4(2.,2.,2.,1.) : vec4(position.xy,0.,1.);
       }`,
     fragmentShader: `
-      uniform float elapsed,motion;
+      uniform float elapsed,motion,opacity;
       varying vec2 v;
       varying float aspect;
 
@@ -70,7 +70,7 @@ function spray(scene) {
         float air=bubbles(p*9.,t,5.)+.89*bubbles(p*21.+.83,t,9.)+.72*bubbles(p*57.,t,18.);
         c+=vec3(.91,1.,1.)*(air*(.93-.33*surge)+.09*noise(adv*210.)*surge);
         c*=1.-.29*smoothstep(.26,.69,elapsed);
-        gl_FragColor=vec4(c,alpha);
+        gl_FragColor=vec4(c,alpha*opacity);
       }`,
   })
   const sheet = new T.Mesh(new T.PlaneGeometry(2, 2), mat)
@@ -78,11 +78,15 @@ function spray(scene) {
   sheet.frustumCulled = false
   scene.add(sheet)
   return (f) => {
-    const elapsed = f.age - riverContact
+    const wet = f.stage === 3 && (f.phase === 'CORRECT' || f.phase === 'WRONG')
+    const elapsed = f.age - riverContact + (wet ? tuning.plunge : 0)
+    uniforms.opacity.value = f.phase === 'CORRECT' ? 1 - smooth((elapsed - 0.26) / 0.45) : 1
     // Compile at takeoff. Until the spray reaches the lens the two
     // triangles are entirely clipped, with no full-screen shading cost.
-    sheet.visible = plunge(f)
-    uniforms.elapsed.value = elapsed
+    const escape = f.stage === 3 && f.phase === 'TRANSITION' && Math.abs(f.d - shrine + 12) < 8
+    if (escape) uniforms.opacity.value = 0.57 * (1 - smooth(Math.abs(f.d - shrine + 12) / 7))
+    sheet.visible = plunge(f) || (wet && uniforms.opacity.value > 0) || escape
+    uniforms.elapsed.value = escape ? 0.28 + (f.d - shrine + 12) / 32 : elapsed
     uniforms.motion.value = f.reduced || f.comfort ? 0.35 : 1
   }
 }
@@ -101,6 +105,7 @@ export function particles(scene) {
     power: { value: 0 },
     scale: { value: 1 },
     mist: { value: 0 },
+    dive: { value: 0 },
   }
   const mat = new T.ShaderMaterial({
     uniforms,
@@ -108,24 +113,35 @@ export function particles(scene) {
     blending: T.AdditiveBlending,
     depthWrite: false,
     vertexShader: `
- uniform float clock,water,power,scale,mist;
+ uniform float clock,water,power,scale,mist,dive;
  varying vec4 tint;
  void main(){
   float k=fract(position.z+clock*(.13+.37*position.x));
   vec3 p=vec3((position.x-.5)*12.+.41*sin(k*6.),-2.1+k*(6.+2.*position.x),-position.y*33.+2.);
-  if(water>.5)p.y-=2.;
+  if(dive>.0){
+    p.x*=.51;
+    p.z=-position.y*17.;
+    p.y=5.6*k-1.2;
+  }else if(water>.5)p.y-=2.;
   vec4 eye=modelViewMatrix*vec4(p,1.);
   gl_Position=projectionMatrix*eye;
   float puff=step(.9,position.z);
   gl_PointSize=clamp((.005+.03*position.y+.88*puff)*scale/max(.1,-eye.z),1.,136.);
+  if(dive>0.)gl_PointSize=clamp((.012+.038*pow(position.z,5.))*scale/max(.2,-eye.z),1.,52.);
   vec3 light=mix(vec3(1.,.29,.016),vec3(.79,.94,1.),water);
   tint=vec4(light, (.67-.55*puff)*sin(k*3.14159)*power*(1.+mist*2.)*(1.-smoothstep(6.,15.,-eye.z)));
  }`,
     fragmentShader: `
  varying vec4 tint;
+ uniform float dive;
  void main(){
  vec2 uv=gl_PointCoord*2.-1.;
- gl_FragColor=vec4(tint.rgb,tint.a*exp(-dot(uv,uv)*4.));
+ float alpha=exp(-dot(uv,uv)*4.);
+ if(dive>0.){
+   float edge=1.-smoothstep(.03,.20,abs(length(uv)-.74));
+   alpha=.09*alpha+.62*edge+exp(-23.*dot(uv+.32,uv+.32));
+ }
+ gl_FragColor=vec4(tint.rgb,tint.a*alpha);
  }`,
   })
   const pts = new T.Points(g, mat)
@@ -137,9 +153,11 @@ export function particles(scene) {
       s = station(Math.floor(d / 8) * 8)
     pts.position.copy(s.origin)
     pts.quaternion.copy(s.q)
-    pts.visible = d < shrine
+    pts.visible = d < shrine && d > crest
+    uniforms.dive.value = frame.immersion
     uniforms.clock.value = time
-    uniforms.power.value = d < forest ? 1 : 0.53
+    uniforms.power.value =
+      d < forest ? smooth((d - crest) / 23) : frame.immersion ? 1.22 * frame.immersion : 0.53
     uniforms.water.value = Number(d > forest)
     uniforms.scale.value = h
     uniforms.mist.value = 1 - smooth(Math.abs(d - veil) / 10)
@@ -155,6 +173,7 @@ export function streaks() {
     lava: { value: 0 },
     amount: { value: 0 },
     light: { value: 0 },
+    water: { value: 0 },
     texel: { value: new T.Vector2() },
   }
   const quad = new T.Mesh(
@@ -166,13 +185,14 @@ export function streaks() {
       vertexShader: `varying vec2 v; void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`,
       fragmentShader: `
  varying vec2 v;uniform sampler2D buffer;
- uniform float amount,lava,clock,light;
+ uniform float amount,lava,clock,light,water;
  uniform vec2 texel;
  void main(){
   vec2 u=v-.5;
   float k=smoothstep(.15,.65,length(u));
   vec2 pixel=v;
   pixel.x+=.00041*lava*sin(clock*5.+155.*v.y+sin(v.x*51.+4.*clock))*(1.-smoothstep(.06,.37,v.y));
+  if(water>0.)pixel+=water*k*.0025*vec2(sin(17.*v.y+clock*6.),sin(23.*v.x+clock*4.));
   vec2 trail=u*amount*k;
   vec3 c=texture2D(buffer,pixel).rgb;
   vec3 a=texture2D(buffer,pixel-texel).rgb;
@@ -181,6 +201,11 @@ export function streaks() {
   for(int i=1;i<6;i++)c+=texture2D(buffer,pixel-trail*float(i)*.2).rgb;
   c/=6.;
   c+=light*smoothstep(.69,1.,c.r)*vec3(.095,.038,.006);
+  if(water>0.){
+    float x=v.x+.19*v.y+.01*sin(2.*clock+v.x*13.);
+    float ray=.67*sin(52.*x+.87*clock)+.29*sin(161.*x-clock)+.17*cos(358.*x+clock);
+    c+=vec3(.45,.93,1.)*(.04+.13*max(0.,ray))*water*v.y*v.y;
+  }
   gl_FragColor=vec4(c,1.);
  }`,
     }),
@@ -189,9 +214,10 @@ export function streaks() {
   return {
     draw(renderer, scene, cam, f, w, h) {
       uniforms.clock.value = f.time
-      uniforms.lava.value = f.d < forest && !f.comfort ? 1 : 0
+      uniforms.water.value = f.immersion
+      uniforms.lava.value = f.d > crest && f.d < forest && !f.comfort ? 1 : 0
       uniforms.light.value = f.d < forest ? 1 : 0
-      uniforms.amount.value = f.blur || f.comfort ? 0 : clamp(f.speed / 10) * 0.027 + f.boost * 0.12
+      uniforms.amount.value = f.blur || f.comfort ? 0 : clamp(f.speed / 10) * 0.027 + f.boost * 0.052
       uniforms.texel.value.set(0.72 / w, 0.72 / h)
       target.setSize(w, h)
       renderer.setRenderTarget(target)
@@ -210,8 +236,8 @@ export function effects(f) {
   const { phase, d, stage, age, reduced, boost } = f
   const wind = document.getElementById('wind'),
     wipe = document.getElementById('wipe')
-  const flare = phase === 'CORRECT' ? 1 - smooth(age / 0.44) : 0
-  const splash = 1 - smooth(Math.abs(d - veil) / 8)
+  const flare = phase === 'CORRECT' && stage !== 3 ? 1 - smooth(age / 0.44) : 0
+  const splash = 1 - smooth(Math.abs(d - veil) / 8) + 1.36 * (1 - smooth(Math.abs(d - shrine + 12) / 6))
   const day = 1 - smooth(Math.abs(d - forest) / 9)
   const crash = phase === 'WRONG' && !plunge(f) ? smooth((age - 1.21) / 0.31) : 0
   wind.style.opacity = f.comfort || reduced ? 0 : boost * 0.32
@@ -227,11 +253,11 @@ export function effects(f) {
 
 // The sky fills only the gaps in the geometry. It matches the distant
 // cliffs at the horizon and preserves daylight directly above a tunnel.
-export function skyDome(scene, haze) {
+export function skyDome(scene, { haze, immersion }) {
   const sky = new T.Mesh(
     new T.PlaneGeometry(2, 2),
     new T.ShaderMaterial({
-      uniforms: { haze },
+      uniforms: { haze, immersion },
       depthWrite: false,
       vertexShader: `
       varying vec3 ray;
@@ -242,11 +268,13 @@ export function skyDome(scene, haze) {
       }`,
       fragmentShader: `
       uniform vec3 haze;
+      uniform float immersion;
       ${passageLight}
       varying vec3 ray;
       void main(){
         float sky=mix(.14,1.,smoothstep(-.14,.28,normalize(ray).y));
-        gl_FragColor=vec4(inPassage(haze*sky,-ray*120.,.45),1.);
+        vec3 sea=mix(vec3(.012,.083,.14),vec3(.027,.39,.46),smoothstep(-.74,.75,normalize(ray).y));
+        gl_FragColor=vec4(mix(inPassage(haze*sky,-ray*120.,.45),sea,immersion),1.);
       }
     `,
     }),

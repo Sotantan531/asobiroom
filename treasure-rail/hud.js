@@ -1,4 +1,4 @@
-import { panelTime } from './ride.mjs'
+import { cues, panelTime, tuning } from './ride.mjs'
 // All ride choreography uses the game's own clock, including a pause or a dropped frame.
 const $ = (id) => document.getElementById(id)
 const show = (id, on) => {
@@ -71,25 +71,40 @@ function answers(q) {
   }
 }
 
+function drawBoard(intro, age, reduced) {
+  // Use the same cues as the audio, including the exact instant of impact.
+  const t = intro ? age : tuning.board
+  const chain = smooth((t - cues.chain) / (cues.board - cues.chain))
+  const hinged = unit((t - cues.board) / (cues.slam - cues.board))
+  const recoil = unit((t - cues.slam) / (cues.text - cues.slam))
+  const bounce = Math.sin(recoil * Math.PI) * (1 - recoil)
+  const rattle = (1 - chain) * Math.sin(t * 95) + bounce * Math.sin(t * 63)
+  const links = $('chains').style
+  links.setProperty('--feed', (reduced ? 0 : 100 * (chain - 1)) + '%')
+  links.setProperty('--rattle', (reduced ? 0 : 12 * rattle) + '%')
+  links.opacity = reduced ? chain : 1
+  show('card', t >= cues.board)
+  const card = $('card').style
+  const angle = 84 * (hinged * hinged - 1) - 14 * bounce
+  card.transform = reduced || t >= cues.text ? '' : 'perspective(120dvh) rotateX(' + angle + 'deg)'
+  card.opacity = reduced ? hinged : 1
+  card.filter = reduced || t < cues.slam || t >= cues.text ? '' : 'brightness(' + (1.55 - recoil * 0.55) + ')'
+  show('question', t >= cues.text)
+  const pop = 1 - smooth((t - cues.text) / 0.15)
+  $('question').style.transform = reduced || !pop ? '' : 'scale(' + (1 + 0.045 * pop) + ')'
+}
+
 function drawChoice(phase, side, age, reduced) {
   const intro = phase === 'QUESTION_INTRO'
   const locked = phase === 'ANSWER_LOCKED'
-  // Expose the hanging links first. The wood settles before the lettering,
-  // then both choices advance from the vanishing point and rest for 80 ms.
-  const chain = intro ? smooth(age / 0.22) : 1
-  const timber = intro ? smooth((age - 0.105) / 0.19) : 1
-  const title = intro ? smooth((age - 0.24) / 0.17) : 1
-  const arrive = intro ? smooth((age - 0.38) / 0.49) : 1
+  drawBoard(intro, age, reduced)
+  show('controls', !intro || age >= cues.choices)
+  // Let both panels settle before the countdown and input become active.
+  const arrive = intro ? smooth((age - cues.choices) / (tuning.board - cues.choices - 0.06)) : 1
   const depart = locked ? smooth(age / 0.34) : 0
   const fade = locked ? smooth((age - panelTime(side) + 0.17) / 0.17) : 0
   const depth = reduced ? 0 : 1 - arrive
-  const swing = intro && !reduced ? (1 - smooth(age / 0.65)) * Math.sin(age * 15) : 0
-  const board = $('prompt').style
-  board.transform = reduced ? '' : 'translateY(' + -83 * (1 - chain) + '%) rotate(' + swing * 1.8 + 'deg)'
-  board.opacity = chain * (1 - fade)
-  $('card').style.opacity = timber
-  $('question').style.opacity = title
-  $('question').style.transform = reduced ? '' : 'scale(' + (0.89 + title * 0.11) + ')'
+  $('prompt').style.opacity = 1 - fade
 
   for (const [i, id] of answerIds.entries()) {
     const picked = locked && side === i * 2 - 1
@@ -102,7 +117,7 @@ function drawChoice(phase, side, age, reduced) {
     const sign = i * 2 - 1
     button.style.setProperty('--shift', sign * amount * (1 - depth * 0.825))
     button.style.opacity = arrive * (1 - (picked ? fade : depart))
-    // Drop the selected image a little as it grows to clear the hanging sign.
+    // Drop the selected image a little as it grows to clear the lower chain.
     const zoom = 1 - 0.86 * depth + (picked ? 0.027 + depart * 0.11 : 0) - fade * 0.18
     const drop = depth * 14 + (picked ? depart * 8 : 0)
     button.style.transform = reduced
@@ -251,7 +266,7 @@ export function createHud(zones) {
       document.querySelector('header').hidden = !home
       show('game', playing)
       show('prompt', panels)
-      show('controls', panels)
+      if (!panels) show('controls', false)
       show('timer', phase === 'ANSWERING')
       show('practiceTag', practice)
       show('reveal', false)

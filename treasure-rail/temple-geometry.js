@@ -169,7 +169,8 @@ function brazier(g, x, z, near) {
   }
 }
 
-function pillar(g, x, z, near) {
+function pillar(g, x, z, near, compact = false) {
+  const start = g.position.length
   g.block(x, 5.7, z, 1.86, 11.7, 1.86, stone, 0.12, 0.8)
   for (const [y, w, h, m] of [
     [0.09, 2.61, 0.65, stone],
@@ -205,6 +206,82 @@ function pillar(g, x, z, near) {
       strip(0, 0, 0.24, 0.24, bronze)
     }
   }
+  if (compact) {
+    // The pilasters are built to the same order as the monumental columns.
+    // Seat them on the floor, then scale about their own axis.
+    for (let i = start; i < g.position.length; i += 3) {
+      g.position[i] = x + (g.position[i] - x) * 0.51
+      g.position[i + 1] = (g.position[i + 1] + 0.23) * 0.458 - 0.23
+      g.position[i + 2] = z + (g.position[i + 2] - z) * 0.51
+    }
+  }
+}
+
+// Two short spans share a single eight-metre draw. Recessed lions alternate
+// with fire bowls, leaving a clear sight line between the paired pilasters.
+export function corridor(near) {
+  const g = new Carving()
+  const bevel = near ? 0.035 : 0
+  g.block(0, -0.589, 0, 7.5, 0.718, 8, pavement, 0)
+  g.block(0, 5.09, 0, 7.59, 0.66, 8, stone, 0, 0.58)
+  for (const z of [-3.81, 0.19]) {
+    g.block(0, 4.55, z, 7.36, 0.436, 0.69, bronze, bevel)
+    g.block(0, 4.323, z, 6.25, 0.076, 0.59, gold, 0)
+  }
+  for (const s of [-1, 1]) {
+    g.block(3.9 * s, 2.25, 0, 0.68, 5.12, 8, stone, 0, 0.77)
+    for (const [y, h, m, w] of [
+      [0.09, 0.66, bronze, 0.4],
+      [0.432, 0.084, gold, 0.48],
+      [0.641, 0.046, gold, 0.16],
+      [3.27, 0.062, gold, 0.16],
+      [3.77, 0.331, bronze, 0.32],
+      [3.952, 0.072, gold, 0.42],
+      [4.162, 0.325, stone, 0.68],
+      [4.336, 0.074, gold, 0.92],
+    ])
+      g.block(3.56 * s, y, 0, w, h, 8, m, 0)
+    for (const z of [-3.81, 0.19]) {
+      pillar(g, 3.19 * s, z, near, true)
+      // Three recessed clerestory slots, with an inset slab between ribs.
+      for (const k of [-1, 0, 1])
+        g.block((1.886 + k * 0.313) * s, 4.756, z + 2, 0.171, 0.105, 1.56, light, 0)
+      g.block(0.521 * s, 4.71, z + 2, 0.979, 0.15, 3.037, bronze, bevel)
+      g.block(0.963 * s, 4.618, z + 2, 0.068, 0.074, 3.041, gold, 0)
+      for (const side of [-1, 1]) {
+        g.block(3.505 * s, 1.963, z + 2 + side * 1.115, 0.192, 2.524, 0.086, gold, 0)
+        g.block(3.506 * s, 1.963 + side * 1.164, z + 2, 0.178, 0.091, 2.171, gold, 0)
+      }
+    }
+    // Sunburst relief on the wall behind the brazier, facing into the aisle.
+    if (near) {
+      const from = g.position.length
+      g.sun(0, 2.091, 0, 0.971, 0, 16)
+      for (let i = from; i < g.position.length; i += 3) {
+        const x = g.position[i]
+        g.position[i] = s * (3.546 - g.position[i + 2])
+        g.position[i + 2] = 2.19 + s * x
+      }
+    }
+    g.block(2.986 * s, 0.074, -1.81, 1.669, 0.608, 2.134, stone, bevel, 0.78)
+    g.block(2.986 * s, 0.406, -1.81, 1.719, 0.081, 2.179, gold, bevel)
+    g.block(2.986 * s, 0.496, -1.81, 1.653, 0.105, 2.121, stone, bevel, 0.71)
+    brazier(g, 2.85 * s, 2.32, near)
+  }
+  return g.geometry()
+}
+
+// Hide the width change behind a solid lintel as the sanctuary opens.
+export function threshold() {
+  const g = new Carving()
+  for (const s of [-1, 1]) {
+    g.block(s * 5.727, 2.17, 0, 4.99, 5.17, 0.65, stone, 0.048)
+    g.block(s * 3.208, 2.1, 0, 0.23, 4.731, 0.807, gold)
+  }
+  g.block(0, 7.614, 0, 16.7, 6.32, 0.65, stone, 0.048)
+  g.block(0, 4.414, 0, 7.17, 0.31, 0.93, bronze)
+  g.block(0, 4.248, 0, 6.81, 0.056, 0.795, gold)
+  return g.geometry()
 }
 
 // Each repeat is eight metres long. The four exposed tiles across the central
@@ -415,15 +492,16 @@ export function terminus() {
 // the two clearances stop overlapping, leaving a solid wedge between routes.
 export function crossing({ entry, start, run, end, turn, pose }) {
   const g = new Carving()
-  const width = 2.12,
+  const width = 2.67,
     ceiling = 4.46
+  const sconces = []
   function frame(t) {
     const { x, z, yaw } = pose(t)
     const c = cos(yaw),
       s = sin(yaw)
     const a = x,
       b = start - t + z
-    const w = width + 1.68 * Math.max(0, t / (start - entry)) ** 2
+    const w = width + (3.56 - width) * Math.max(0, t / (start - entry)) ** 2
     const left = Math.max(-w, -a / c)
     return {
       x: a,
@@ -474,7 +552,8 @@ export function crossing({ entry, start, run, end, turn, pose }) {
         for (let i = 0; i < line.length - 1; i++) {
           const j = i + 1
           const step = i % 2 ? 0.117 : 0
-          const at = (i, d, h) => p(a * (line[i][0] + step * h), b * (line[i][1] + (step ? 0 : 0.117) * h), d)
+          const at = (i, d, h) =>
+            p(a * (line[i][0] + step * h), b * (line[i][1] + (step ? 0 : 0.117) * h), d)
           g.face([at(i, 0.106, 0), at(j, 0.106, 0), at(j, 0.106, 1), at(i, 0.106, 1)], gold)
           g.face([at(i, 0.106, 0), at(j, 0.106, 0), at(j, 0.027, 0), at(i, 0.027, 0)], bronze, 0.62)
         }
@@ -497,7 +576,8 @@ export function crossing({ entry, start, run, end, turn, pose }) {
       const A = path[i - 1],
         B = path[i]
       const edge = (q, h, wall) => q.at(side, wall > 0 ? q.w : q.left, h)
-      const deck = (h, m, ao) => g.face([edge(A, h, -1), edge(B, h, -1), edge(B, h, 1), edge(A, h, 1)], m, ao)
+      const deck = (h, m, ao) =>
+        g.face([edge(A, h, -1), edge(B, h, -1), edge(B, h, 1), edge(A, h, 1)], m, ao)
       deck(-0.23, pavement, 0.84)
       deck(ceiling, stone, 0.52)
       for (const wall of [-1, 1]) {
@@ -514,7 +594,8 @@ export function crossing({ entry, start, run, end, turn, pose }) {
         trim(1.54, 1.61, gold, 0.024, 0.78)
       }
     }
-    for (let t = 1 - Math.floor(-first / 3.28) * 3.28; t < last - 0.8; t += 3.28) {
+    for (let k = -Math.floor(-first / 3.28); 1 + k * 3.28 < last - 0.8; k++) {
+      const t = 1 + k * 3.28
       const f = frame(t)
       // A series of mitred brass ribs crosses each vault. Inlaid bosses
       // and lamp slots are attached in the local frame of each rib.
@@ -530,6 +611,28 @@ export function crossing({ entry, start, run, end, turn, pose }) {
         for (const y of [1.08, 2.06, 3.04]) {
           g.block(x - 0.239 * wall, y, 0, 0.136, 0.417, 0.41, bronze)
           g.block(x - 0.312 * wall, y, 0, 0.062, 0.234, 0.24, pale, 0.019)
+        }
+        if (k >= 0 && k % 2 === 0) {
+          const centre = x - 0.564 * wall
+          g.block(x - 0.38 * wall, 1.17, 0, 0.52, 0.115, 0.209, bronze, 0)
+          g.lathe(
+            centre,
+            0,
+            [
+              [1.147, 0.078],
+              [1.236, 0.141, gold],
+              [1.414, 0.232, bronze],
+              [1.483, 0.245, gold],
+              [1.502, 0.183, pale],
+              [1.49, 0.001, light],
+            ],
+            10,
+          )
+          sconces.push({
+            origin: f.at(side, centre, 1.49),
+            right: [side * f.c, f.s],
+            toward: [-side * f.s, f.c],
+          })
         }
       }
       g.block(left + w * 0.5, 4.334, 0, w, 0.324, 0.516, bronze)
@@ -575,10 +678,13 @@ export function crossing({ entry, start, run, end, turn, pose }) {
     }
     const dx = x - near.x,
       dz = z - near.z
-    uv.push(dx * near.c + dz * near.s, 1 - first + near.t + dx * near.s - dz * near.c)
+    // The first pair of lamps sits at t = 1. Add two lamp periods so
+    // even the approach retains a positive gallery marker in the shader.
+    uv.push(dx * near.c + dz * near.s, 12.12 + near.t + dx * near.s - dz * near.c)
   }
   const geometry = g.geometry()
   geometry.userData.arms = arms
+  geometry.userData.sconces = sconces
   geometry.userData.clear = hi + 3.9
   geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
   return geometry
@@ -590,7 +696,10 @@ export function crossing({ entry, start, run, end, turn, pose }) {
 export function screen(moving) {
   const g = new Carving()
   if (moving) {
-    g.block(0, 2.248, 0, 4.4, 4.474, 0.276, dark, 0.021)
+    // The track top is at zero, but the stone floor is at -0.23 m.
+    // The closed screen must occlude the far hall below the sleepers too.
+    g.block(0, 2.1, 0, 4.4, 4.77, 0.276, dark, 0.021)
+    g.block(0, -0.108, 0.127, 4.38, 0.263, 0.163, bronze, 0.021)
     for (let i = 0; i < 7; i++) {
       const y = 0.329 + i * 0.651
       g.block(0, y, 0.14, 4.379, 0.611, 0.143, bronze)

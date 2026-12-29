@@ -2,6 +2,8 @@ import * as T from '../billiards/vendor/three.module.min.js'
 import {
   jewel,
   bay,
+  corridor,
+  threshold,
   terminus,
   portico,
   crossing,
@@ -19,7 +21,7 @@ import { tuning, gate, legs } from './ride.mjs'
 
 const ease = (u) => T.MathUtils.smoothstep(u, 0, 1)
 const sides = [-1, 1]
-// The outdoor terrain overlaps the entrance to the nave. Align that join
+// The submerged passage overlaps the entrance to the nave. Align that join
 // with complete eight-metre bays, measured back from the treasure gate.
 const hallEntrance = 8 * Math.round((gate - shrine + 6) / 8)
 const turnStart = gate - legs[4].fork
@@ -27,6 +29,7 @@ const turnStart = gate - legs[4].fork
 const exitRun = gate - legs[4].straight
 const entry = Math.ceil((turnStart + 4) / 8) * 8
 const end = Math.floor((exitRun - 9) / 8) * 8
+const sanctuary = 16
 const gateFrame = forkPose(turnStart)
 
 // Map the exit local coordinates into the incoming track frame. The whole
@@ -56,6 +59,11 @@ export function createTemple() {
   const near = bay(true),
     far = bay(false),
     trap = bay(true, true)
+  const aisle = corridor(true),
+    distantAisle = corridor(false),
+    lamps = sheets(false, false, true)
+  geometries.add(far)
+  geometries.add(distantAisle)
   const fire = sheets(),
     hoard = treasury(false)
   const cells = []
@@ -74,12 +82,14 @@ export function createTemple() {
     const bays = []
     const bayAt = (z) => {
       const pitBay = z === 4 || z === 12
+      const narrow = z > sanctuary
       const cell = {
         z,
         mesh,
-        hall: mesh(pitBay ? trap : near, 0, 0, z),
+        narrow,
+        hall: mesh(narrow ? aisle : pitBay ? trap : near, 0, 0, z),
         pitBay,
-        fx: mesh(fire, 0, 0, z, light),
+        fx: mesh(narrow ? lamps : fire, 0, 0, z, light),
         guards: [],
         loot: z < -6 && z > -106 ? mesh(hoard, 0, 0, z - 0.407) : null,
       }
@@ -97,6 +107,13 @@ export function createTemple() {
   const chamber = nave.mesh(
     crossing({ entry, start: turnStart, run: exitRun, end, turn: tuning.turn, pose: forkPose }),
   )
+  const torchesInBend = nave.mesh(
+    sheets(false, false, false, chamber.geometry.userData.sconces),
+    0,
+    0,
+    0,
+    light,
+  )
   const lintel = screen(false),
     grille = screen(true)
   const screens = sides.map((side) => {
@@ -113,6 +130,7 @@ export function createTemple() {
   // in which case the unbroken original straight reaches the doors.
   const arm = area()
   for (let z = 4; z < end; z += 8) arm.bayAt(z)
+  arm.mesh(threshold(), 0, 0, sanctuary)
   const surround = arm.mesh(frame())
   const leaves = sides.map((side) => arm.mesh(portal(side), side * 5))
   const vault = area()
@@ -143,7 +161,10 @@ export function createTemple() {
     for (const section of cells) {
       if (section.z < 0) continue
       for (const side of sides) {
-        const beast = section.mesh(g, side * 5.06, 0.61, section.z + 2.58)
+        const beast = section.narrow
+          ? section.mesh(g, side * 2.986, 0.549, section.z - 1.81)
+          : section.mesh(g, side * 5.06, 0.61, section.z + 2.58)
+        if (section.narrow) beast.scale.setScalar(0.508)
         beast.rotation.y = -side * 0.97
         beast.userData.near = g
         beast.userData.far = lod
@@ -185,6 +206,7 @@ export function createTemple() {
     align(vault.node, forkSide)
     const path = forkPose(advance)
     const theta = forkSide * path.yaw
+    motes.visible = -s - hallEntrance < 9
     motes.rotation.y = -theta
     motes.position.set(
       forkSide * path.x - s * Math.sin(theta),
@@ -208,6 +230,7 @@ export function createTemple() {
     vault.node.visible = opening > 0 || stroke > 0 || drop > 0
     nave.node.visible = s < -end + 3
     chamber.visible = branched
+    torchesInBend.visible = branched && advance > -22
     // After the divider is behind the camera, the other gallery cannot
     // be seen. Restrict the shared buffer to this bank of the bend.
     const { arms, clear } = chamber.geometry.userData
@@ -240,7 +263,15 @@ export function createTemple() {
           !(a === nave && branched && cell.z < entry)
         // Falling tiles outlive the original, stationary floor's bounds.
         if (cell.pitBay) cell.hall.frustumCulled = !drop
-        cell.hall.geometry = cell.pitBay && ahead < 21 ? trap : ahead < 21 ? near : far
+        cell.hall.geometry = cell.narrow
+          ? ahead < 17
+            ? aisle
+            : distantAisle
+          : cell.pitBay && ahead < 21
+            ? trap
+            : ahead < 21
+              ? near
+              : far
         cell.fx.visible = cell.hall.visible && ahead < 50 && drop < 0.714
         if (cell.loot) cell.loot.visible = cell.hall.visible && ahead < 42
         for (const o of cell.guards) {

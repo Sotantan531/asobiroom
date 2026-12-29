@@ -10,7 +10,7 @@ void main(){
  tex=uv; f=finish;
  vec3 p=position;
  if(f.x==4.) p.x+=.046*tex.y*sin(clock*2.1+p.z*3.+p.x*.6);
- if(f.x==5.||f.x==6.)p.y+=.064*sin(p.z*2.7+clock*3.+p.x)*cos(p.x*3.-clock);
+ if(f.x==5.||f.x==6.||f.x==12.)p.y+=.064*sin(p.z*2.7+clock*3.+p.x)*cos(p.x*3.-clock);
  pos=p;
  N=mat3(modelMatrix)*normal;
  gl_Position=projectionMatrix*modelViewMatrix*vec4(pos,1.);
@@ -39,7 +39,8 @@ export const passageLight = `
 const fragmentShader = `
 uniform sampler2D rock,flow,wood;
 uniform mat4 modelMatrix;
-uniform float clock,air,range,sight;
+uniform float clock,air,range,sight,immersion;
+uniform vec2 slope;
 uniform vec3 haze;
 ${passageLight}
 varying vec3 pos,N,f;
@@ -102,6 +103,10 @@ void main(){
   col=hue*(.70+vein+.31*key)*(.54+.74*sun)*f.y+vec3(.044,.093,.047);
   col+=pow(max(0.,dot(n,normalize(L+V))),12.)*.38*sun;
   if(f.z>1.5)col=vec3(1.,.125,.026)*(.64+key);
+ }else if(materialId==12.){
+   vec2 wave=texture2D(flow,pos.xz*.087+vec2(.04,-.027)*t).rg;
+   float glint=texture2D(flow,pos.xz*.25+.36*wave+.041*t).g;
+   col=mix(vec3(.06,.35,.52),vec3(.78,1.,1.),smoothstep(.28,.72,.47*glint+.53*wave.x));
  }else if(materialId==11.){
   col=vec3(1.56, .94, .59)*(.9+.12*sin(clock*11.+pos.z));
  }else{
@@ -134,10 +139,26 @@ void main(){
  col=mix(col,horizon,fog);
  float bounce=(.08+.23*fleck)*smoothstep(8.,19.,dist);
  if(materialId==11.)bounce+=.21;
- vec3 exposed=inPassage(col,D,rail?0.:bounce);
+ // Shift the light cone with the first descent, without tilting
+ // the horizon on either of the free falls.
+ vec3 local=vec3(D.x,D.y*slope.x-D.z*slope.y,D.z*slope.x+D.y*slope.y);
+ vec3 exposed=inPassage(col,local,rail?0.:bounce);
  // Both arms of a switch can leave the headlamp beam sideways.
  // Darken the metal and timber without punching holes in either.
- if(rail)exposed=mix(exposed,shadeColour,smoothstep(sight-6.,sight-1.,length(D.xz)));
+ if(rail)exposed=mix(exposed,shadeColour,smoothstep(sight-6.,sight-1.,length(local.xz)));
+ if(immersion>0.){
+   // Intersecting ripples refract the daylight onto the submerged walls.
+   vec2 xy=pos.xz+vec2(.32,.18)*pos.y;
+   float a=texture2D(flow,xy*.117+vec2(.065,-.033)*t).r;
+   float b=texture2D(flow,xy*.184+vec2(-.057,.013)*t+a*.07).g;
+   float caustic=pow(max(0.,1.-abs(a+b-1.)*2.7),4.);
+   vec3 seaLight=vec3(.22,.94,1.21)*(.93+caustic*.84);
+   float luma=dot(exposed,vec3(.3,.56,.14));
+   vec3 tint=mix(vec3(.012,.083,.14),vec3(.027,.39,.46),smoothstep(-.74,.75,-V.y));
+   vec3 blue=mix(mix(exposed,vec3(luma),.76)*seaLight,tint,.14+.86*smoothstep(1.,14.5,dist));
+   if(materialId==12.)blue=mix(blue,col,.56*(1.-smoothstep(10.,22.,dist)));
+   exposed=mix(exposed,blue,immersion);
+ }
  gl_FragColor=vec4(exposed,1.);
 }`
 export async function surfaces() {
@@ -157,6 +178,8 @@ export async function surfaces() {
       wood,
       clock: 0,
       air: 0,
+      slope: new T.Vector2(1, 0),
+      immersion: 0,
       range: 54,
       sight: 16,
       haze: new T.Vector3(),

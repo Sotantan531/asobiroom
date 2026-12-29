@@ -1,7 +1,6 @@
 import { Vector3 } from '../billiards/vendor/three.module.min.js'
-import { station, forest, mine, ruins, shrine, pit } from './course.js'
-import { Batch } from './surface.js'
-import { legs, tuning } from './ride.mjs'
+import { station, forest } from './course.js'
+import { tuning } from './ride.mjs'
 const { sin, cos, PI } = Math
 const tau = 2 * PI
 // Polygonal loft with profile changes, twisted axes and per-ring ambient occlusion.
@@ -45,80 +44,6 @@ export function boulder(batch, center, size, h, type, rand, heat = 1) {
     heat,
   )
 }
-function column(batch, c, rand, h = 12) {
-  const r = 1.25
-  const rows = [
-    [-37, 2.6],
-    [0.15, 1.9],
-    [0.17, 1.66],
-    [0.46, 1.65],
-    [0.5, r],
-    [0.68, r],
-    [0.73, 1.34],
-    [0.98, 1.34],
-    [1.01, r],
-  ]
-  for (let i = 2; i < h; i += 1.38) rows.push([i - 0.08, r], [i, 1.16], [i + 0.07, r])
-  rows.push([h + 0.13, r], [h + 0.23, r * 1.29], [h + 0.48, r * 1.29], [h + 0.5, 0.01])
-  loft(batch, c, rows, 10, 8, rand, 0.024)
-}
-export function wheel(batch, at, x, y, r, rand) {
-  for (let i = 0; i < 24; i++) {
-    const p = (k, l) => at(x, y + r * cos((k * tau) / 24) * l, r * sin((k * tau) / 24) * l)
-    batch.beam(p(i, 1), p(i + 1, 1), 0.22, 0.29, 3, 1.3)
-    batch.beam(p(i, 1.05), p(i, 1.17), 0.2, 0.15, 2, 0.72)
-    if (i % 3 === 0) batch.beam(at(x, y), p(i, 1), 0.16, 0.14, 3, 1.65)
-  }
-  batch.beam(at(x - 0.36, y), at(x + 0.36, y), r * 0.23, r * 0.23, 2)
-}
-export function mineWorks(batch, s, rand) {
-  const { at, u } = station(s),
-    side = Math.floor(s / 15) % 2 ? 1 : -1
-  for (const k of [-1, 1]) {
-    const x = k * (4.7 + rand() * 2)
-    for (let j = 0; j < 3; j++) {
-      const z = j * 5
-      batch.beam(at(x, -18, z), at(x + 0.4, 12, z), 0.35, 0.39, 3, 1.18)
-      for (let y = -9; y < 12; y += 5) {
-        batch.beam(at(x, y, z), at(x, y + 4.9, z + 5), 0.19, 0.19, 3, 1.05)
-        batch.beam(at(x, y, z), at(x, y, z + 5), 0.23, 0.32, 1, 1.4)
-      }
-    }
-    if (side === k) {
-      wheel(batch, at, x - k * 1.1, 2.6, 1.72, rand)
-      batch.beam(at(x, 5), at(0, 7), 0.53, 0.48, 1)
-      for (let y = 6; y >= -0.7; y -= 0.35) {
-        const link = (t) => at(k * 3.1 + 0.09 * sin(t), y + 0.23 * cos(t))
-        for (let n = 0; n < 6; n++)
-          batch.beam(link((n * PI) / 3), link(((n + 1) * PI) / 3), 0.043, 0.044, 2, 0.61)
-      }
-    } else {
-      // Broken haulage siding and a flared, braced ore hopper.
-      for (const a of [-0.63, 0.63]) batch.beam(at(x + a, 0.93, -6), at(x + a, 1.1, 5), 0.16, 0.14, 2, 0.66)
-      for (let i = -5; i < 5; i++) batch.beam(at(x - 1, 0.77, i), at(x + 1, 0.77, i), 0.23, 0.18, 1)
-      for (const sign of [-1, 1]) {
-        batch.face(
-          at(x + sign * 0.68, 1.37, -0.97),
-          at(x + sign * 0.68, 1.37, 0.97),
-          at(x + sign * 1, 2.5, 1.25),
-          at(x + sign * 1, 2.5, -1.25),
-          3,
-          1.52,
-        )
-        batch.face(
-          at(x - 0.68, 1.37, sign * 0.97),
-          at(x + 0.68, 1.37, sign * 0.97),
-          at(x + 1, 2.5, sign * 1.25),
-          at(x - 1, 2.5, sign * 1.25),
-          1,
-        )
-        batch.beam(at(x + sign, 2.5, -1.25), at(x + sign, 2.5, 1.25), 0.13, 0.13, 2)
-      }
-    }
-  }
-}
-// A ribbed blade curves along its spine. Broad leaves have staggered
-// splits, palm fronds are built up from narrow, separate leaflets.
 export function blade(batch, p, a, len, rise, w, color, rand, palm = false) {
   const f = new Vector3(sin(a), 0, cos(a)),
     r = new Vector3(cos(a), 0, -sin(a))
@@ -161,7 +86,7 @@ export function blade(batch, p, a, len, rise, w, color, rand, palm = false) {
 export function garden(batch, s, rand) {
   const { at } = station(s)
   for (const k of [-1, 1]) {
-    const x = k * (2.95 + rand() * 2.65),
+    const x = k * (2.74 + rand() * 1.34),
       y = -0.6 + rand() * 1.8
     const root = at(x, y)
     boulder(batch, at(x, -1.16), 0.94 + rand(), y + 1.25, 7, rand)
@@ -191,7 +116,7 @@ export function garden(batch, s, rand) {
           2,
           rand,
         )
-    const trunk = at(k * (6 + rand() * 4), -2),
+    const trunk = at(k * (4.28 + rand() * 2), -2),
       h = 10 + rand() * 9
     loft(
       batch,
@@ -210,15 +135,15 @@ export function garden(batch, s, rand) {
       0.67,
       0,
     )
-    const high = at(k * (3.3 + rand() * 1.9), 4.4 + rand() * 2.6)
+    const high = at(k * (2.87 + rand() * 1.55), 4.34 + rand() * 1.58)
     batch.beam(trunk.clone().add(new Vector3(0, h * 0.86, 0)), high, 0.44, 0.44, 1, 0.55, 0)
     for (let j = 0; j < 11; j++)
       blade(
         batch,
         high,
         (j * tau) / 11,
-        2.5 + rand() * 3.9,
-        rand() * 4 - 2,
+        2.25 + rand() * 2.65,
+        rand() * 3.2 - 1.3,
         0.76 + rand() * 0.56,
         rand(),
         rand,
@@ -236,37 +161,22 @@ export function garden(batch, s, rand) {
 }
 export function landmark(batch, s, rand) {
   const { at } = station(s)
-  if (s < mine || (s > legs[1].takeoff + 31 && s < forest)) {
-    for (const k of [-1, 1]) {
-      const w = 2.36 + rand() * 0.16
-      batch.beam(at(k * w, -3.1), at(k * (w - 0.22), 3.57), 0.31, 0.34, 1, 0.78)
-      batch.beam(at(k * w, 2.25), at(k * 1.2, 3.57), 0.24, 0.28, 1, 0.82)
-      if (k === (s % 2 ? -1 : 1)) lamp(batch, at, k * (w - 0.11), 1.72)
-      for (const h of [0.5, 0.84, 2.5])
-        batch.beam(at(k * (w - 0.11), h), at(k * (w - 0.11), h + 0.12), 0.44, 0.42, 3)
-    }
-    batch.beam(at(-2.7, 3.48), at(2.7, 3.6), 0.38, 0.37, 1, 0.89)
-  } else if (s < forest) mineWorks(batch, s, rand)
-  else if (s > ruins - 15 && s < shrine - 24) {
-    for (const k of [-1, 1]) {
-      if (s > pit && s < pit + 63) continue
-      const x = k * (4.5 + rand() * 3)
-      column(batch, at(x, -3), rand, rand() < 0.35 ? 3 : 13)
-      column(batch, at(k * 15, -13), rand, 19)
-      batch.beam(at(x, -2.5), at(k * 16, -2.5), 3.4, 1.6, 8)
-    }
-    if (s % 45 === 0 && (s < pit + 12 || s > pit + 46)) {
-      for (const side of [-1, 1]) column(batch, at(side * 8.5, -3), rand, 11)
-      batch.beam(at(-9.4, 8.8), at(9.4, 8.8), 2.7, 1.18, 8)
-    }
+
+  for (const k of [-1, 1]) {
+    const w = 2.36 + rand() * 0.16
+    batch.beam(at(k * w, -3.1), at(k * (w - 0.22), 3.57), 0.31, 0.34, 1, 0.78)
+    batch.beam(at(k * w, 2.25), at(k * 1.2, 3.57), 0.24, 0.28, 1, 0.82)
+    if (k === (s % 24 ? -1 : 1)) lamp(batch, at, k * (w - 0.11), 1.72)
+    for (const h of [0.5, 0.84, 2.5])
+      batch.beam(at(k * (w - 0.11), h), at(k * (w - 0.11), h + 0.12), 0.44, 0.42, 3)
   }
+  batch.beam(at(-2.7, 3.48), at(2.7, 3.6), 0.38, 0.37, 1, 0.89)
 }
 // The two bores begin where the centre lines have enough clearance.
 // Sweep the rock and mine frames along each rail so the occlusion is
 // symmetric before the cart turns. No signs or indication of the answer.
 export function bores(batch, leg, rand) {
-  const jungle = leg.fork > forest && leg.fork < ruins
-  const sky = leg.fork >= ruins
+  const jungle = leg.fork > forest
   const fork = station(leg.fork)
   // The divider stays on the incoming bearing. It should never swing into
   // the chosen track when that track begins carrying the world with it.
@@ -274,26 +184,16 @@ export function bores(batch, leg, rand) {
   // separated far enough to accommodate the inner wall and its lights.
   const mouth = tuning.forkMouth
   const ridge = fork.at(0, -1.8, mouth + 6)
-  if (sky) {
-    column(batch, ridge, rand, 11)
-  } else {
-    boulder(batch, ridge, 3.3, 9, jungle ? 7 : 0, rand)
-    boulder(batch, fork.at(0, -1.1, mouth + 12), 6, 11, jungle ? 7 : 0, rand)
-  }
+  boulder(batch, ridge, 3.3, 9, jungle ? 7 : 0, rand)
+  boulder(batch, fork.at(0, -1.1, mouth + 12), 6, 11, jungle ? 7 : 0, rand)
   for (const branch of [-1, 1]) {
     const side = Math.sign(station(leg.straight, branch).f.dot(fork.r))
-    if (jungle || sky) {
+    if (jungle) {
       for (let n = 6; n <= tuning.turn + 10; n += 3) {
         const { at } = station(leg.fork + n, branch)
         for (const k of [side, -side]) {
           if (k === -side && n < mouth + 1) continue
           const x = k * (3.55 + rand() * 0.58)
-          if (sky) {
-            const pillar = at(x, -1.6)
-            column(batch, pillar, rand, 6 + rand() * 6)
-            if (n % 6 === 0) batch.beam(at(x, 6), at(x * 1.8, 6), 1.7, 1.8, 8)
-            continue
-          }
           const h = 4.6 + rand() * 5
           boulder(batch, at(x * 1.14, -1.6), 1.91, h, 7, rand)
           const root = at(x, n % 2 ? -0.16 : 3.85)
@@ -358,15 +258,13 @@ function lamp(batch, at, x, y) {
 
 // A rider sees the next space through the opening for several seconds.
 // The voussoirs have depth, tapered sides, and an unbroken inner reveal.
-export function passage(batch, s, setting, rand) {
+export function passage(batch, s, rand) {
   const { at } = station(s)
-  const wild = setting === 'daylight'
-  const ruin = setting === 'aqueduct'
-  const r = ruin ? 3.34 : 2.78,
-    y = ruin ? 2.65 : 1.63
-  const type = ruin ? 8 : 0
-  const heat = ruin || wild ? 0.04 : 0.94
-  const n = ruin ? 17 : 13
+  const r = 2.78,
+    y = 1.63,
+    type = 0,
+    heat = 0.04,
+    n = 13
   function wedge(a, b, inner, outer, front, back, light, m) {
     const point = (angle, radius, z) => at(Math.sin(angle) * radius, y + Math.cos(angle) * radius, z)
     const corners = (z) => [point(a, inner, z), point(b, inner, z), point(b, outer, z), point(a, outer, z)]
@@ -383,41 +281,25 @@ export function passage(batch, s, setting, rand) {
     const a = (i / n - 0.5) * PI
     const b = a + PI / n
     const key = i === (n - 1) / 2
-    const radius = r - (key ? 0.28 : 0) - (wild ? rand() * 0.36 : 0)
+    const radius = r - (key ? 0.28 : 0) - rand() * 0.36
     const front = -0.67 - rand() * 0.23
     wedge(a + 0.003, b - 0.003, radius, r + 1.6 + rand() * 0.67, front, 1.18, 1.02 + rand() * 0.4, type)
-    if (ruin) wedge(a + 0.005, b - 0.005, radius + 0.16, r + 0.33, front - 0.13, front, 1.6, 8)
-    if (wild) {
-      const x = Math.sin(a) * r,
-        h = y + Math.cos(a) * r
-      for (let j = 0; j < 8; j++)
-        blade(batch, at(x, h + 0.25, 1.05), j * 0.785, 1 + rand() * 1.44, -rand() * 0.9, 0.43, rand(), rand)
-      if (Math.abs(x) > 1.73 || i % 2) {
-        const len = Math.min(h - 0.32, 0.41 + rand() * (Math.abs(x) < 1.73 ? 0.8 : 3.6))
-        let last = at(x, h, 0.5)
-        for (let j = 1; j <= 6; j++) {
-          const tip = at(x + 0.15 * sin(j), h - (len * j) / 6, 0.57 + 0.11 * cos(j))
-          batch.beam(last, tip, 0.035, 0.05, 4, 0.61, 0.24)
-          if (j % 2) blade(batch, tip, j, 0.45, -0.22, 0.165, rand(), rand)
-          last = tip
-        }
+    const x = Math.sin(a) * r,
+      h = y + Math.cos(a) * r
+    for (let j = 0; j < 8; j++)
+      blade(batch, at(x, h + 0.25, 1.05), j * 0.785, 1 + rand() * 1.44, -rand() * 0.9, 0.43, rand(), rand)
+    if (Math.abs(x) > 1.73 || i % 2) {
+      const len = Math.min(h - 0.32, 0.41 + rand() * (Math.abs(x) < 1.73 ? 0.8 : 3.6))
+      let last = at(x, h, 0.5)
+      for (let j = 1; j <= 6; j++) {
+        const tip = at(x + 0.15 * sin(j), h - (len * j) / 6, 0.57 + 0.11 * cos(j))
+        batch.beam(last, tip, 0.035, 0.05, 4, 0.61, 0.24)
+        if (j % 2) blade(batch, tip, j, 0.45, -0.22, 0.165, rand(), rand)
+        last = tip
       }
     }
   }
-  for (const k of [-1, 1]) {
-    if (ruin) {
-      column(batch, at(k * (r + 1.12), -5, 0), rand, 6.45)
-      for (let j = 0; j < 4; j++) column(batch, at(k * (5.55 + j * 2.45), -25, 0), rand, 33 - j * 0.65)
-      batch.beam(at(k * 4, 6.8), at(k * 14, 6.8), 2.1, 1, 8, 1.44, 0)
-    } else {
-      for (let i = 0; i < 4; i++)
-        boulder(batch, at(k * (4.2 + rand()), -1.45 + 1.18 * i, 0.6), 1.9, 3.56, 0, rand, heat)
-      if (!wild) {
-        const x = k * 2.5
-        batch.beam(at(x, -4, -1.24), at(x, 3.11, -1.24), 0.39, 0.54, 1, 1.43)
-        batch.beam(at(x, 2.4, -1.24), at(x * 0.55, 3.77, -1.24), 0.33, 0.52, 1, 1.54)
-        lamp(batch, (a, b, c) => at(a, b, c - 1.3), x, 1.72)
-      }
-    }
-  }
+  for (const k of [-1, 1])
+    for (let i = 0; i < 4; i++)
+      boulder(batch, at(k * (4.2 + rand()), -1.45 + 1.18 * i, 0.6), 1.9, 3.56, 0, rand, heat)
 }

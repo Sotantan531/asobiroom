@@ -12,6 +12,8 @@ from playwright.sync_api import sync_playwright
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--wav', type=Path)
+parser.add_argument('--opening', type=Path, help='Export the first 14 seconds from departure as stereo WAV')
+parser.add_argument('--dive', type=Path, help='Export the fourth practice dive as 9 seconds of stereo WAV')
 parser.add_argument('--port', type=int, default=3022)
 parser.add_argument('--route', default='LRLRL', help='Five correct sides, in order (L or R)')
 args = parser.parse_args()
@@ -49,6 +51,11 @@ start = '''async () => {
     return connect.call(this,target,...args)
   }
   AudioBufferSourceNode.prototype.start=function(when=0,offset=0) {
+    if(window.openingLoops && this.loop) {
+      openingLoops.set(offset,this)
+      this.addEventListener('ended',()=>openingLoops.delete(offset))
+    }
+    if(window.eventsPlayed) eventsPlayed.push({when,offset,loop:this.loop,duration:this.buffer?.duration})
     if(this.buffer && this.buffer===window.wheelBuffer) {
       const shot={when,offset,playback:this.playbackRate.value,gain:gains.get(this),levels:[]}
       wheelShots.push(shot)
@@ -114,6 +121,8 @@ prepare = '''({mode,duration}) => {
   window.clips = []
   window.wheelBuffer=null
   window.wheelShots=[]
+  window.openingLoops=mode==='opening'?new Map():null
+  window.eventsPlayed=[]
   window.rate = 32000
   window.AudioContext = class extends OfflineAudioContext {
     constructor() {
@@ -135,23 +144,25 @@ mix = '''async ({mode,route}) => {
   const failure=new Promise((_, reject)=>{rejectTest=reject})
   const {Journey,lens,routeFrame,PerspectiveCamera,tuning,legs}=game
   const camera=lens(new PerspectiveCamera(59,16/9,.063,166))
-  const cliff=mode==='extend'||mode==='drop'
-  const choice=i=>route[i]==='L'?-1:1
+  const cliff=mode==='underwater'||mode==='drop'
+  const choice=i=>cliff?1:route[i]==='L'?-1:1
   const journey = new Journey(undefined,i=>({right:(mode==='drop'?-1:1)*choice(i)}))
   let lost=0, last='', repeats=0
   let ticks=0, previousSecond=0
   const switches=[]
+  const opening=[]
   function advance() {
     const {currentTime:time}=engine
-    if ((time>1 && journey.phase==='HOME') || (mode==='loss' && journey.phase==='RESULT' && lost<5)) {
-      journey.start(time*1000,mode==='loss'?lost++:cliff?3:0)
+    if (((mode==='opening'||time>1) && journey.phase==='HOME') || (mode==='loss' && journey.phase==='RESULT' && lost<5)) {
+      journey.start(time*1000,mode==='loss'?lost++:cliff?3:0,cliff)
     }
+    if(mode==='skip' && journey.phase==='INTRO' && time>2) journey.next(time*1000)
     journey.tick(time*1000)
     // Exercise all five countdown tones in both full routes, but answer on
     // the very first frame in rapid mode. Like game.js, drive the sound from
     // the new phase, without an extra "switch" event on the input itself.
     const wait=mode==='clear'||mode==='loss'?4.2:mode==='rapid'?0:.3
-    if (journey.phase==='ANSWERING' && mode!=='timeout' && time*1000-journey.since>=wait*1000) {
+    if (journey.phase==='ANSWERING' && !['timeout','opening','skip'].includes(mode) && time*1000-journey.since>=wait*1000) {
       const answer=(mode==='loss'?-1:1)*choice(journey.stage)
       if(!journey.select(answer,time*1000) || journey.phase!=='ANSWER_LOCKED')
         throw Error('First input did not commit')
@@ -180,13 +191,18 @@ mix = '''async ({mode,route}) => {
     const stalled=frame.phase==='SUSPENSE' && frame.age<1.7 &&
       (mode==='late' || (mode==='sparse' && frame.age>.3))
     if(!stalled) sound.update(frame)
+    if(mode==='opening' && time>=[1.6,2.8,4.4,6.5,11.3][opening.length]) {
+      // Inspect the actual wheel-clatter source at its offset in cavern.mp3.
+      opening.push({time,speed:frame.speed,clatter:openingLoops.get(.13)?.playbackRate.value,
+                    birds:openingLoops.has(1.1),lava:openingLoops.has(3.24)})
+    }
     const shot=wheelShots.at(-1)
     if(shot && time>=shot.when && time<shot.end) shot.levels.push([time-shot.when,shot.gain.value])
     if(frame.phase!==last) {
       timeline.push({phase:frame.phase,stage:frame.stage,time,onset:time-frame.age})
       last=frame.phase
     }
-    const next=time+.05
+    const next=time+(mode==='opening'||cliff ? .015 : .05)
     if(next<engine.length/engine.sampleRate-.01) {
       engine.suspend(next).then(()=>{
         advance()
@@ -212,17 +228,51 @@ mix = '''async ({mode,route}) => {
     }
   }
   const turns=switches.map(({time,side})=>({time,side,peak:peak(time,time+.35)}))
+  const signs=[]
+  for (const {onset} of timeline.filter(p=>p.phase==='QUESTION_INTRO')) {
+    const clips=eventsPlayed.filter(e=>!e.loop && e.when>=onset && e.when<onset+2.85 && e.duration<1)
+    if(clips.length!==5) throw Error('Missing or duplicate question cue '+JSON.stringify(clips))
+    const offsets=clips.map(e=>e.when-e.offset-onset)
+    for(const [i,t] of [0,.42,.64,.82,2.32].entries()) {
+      if(Math.abs(offsets[i]-t)>1/rate) throw Error('Question cue timing '+offsets)
+    }
+    signs.push(offsets)
+  }
+  if(mode==='opening') {
+    for (const point of opening) {
+      let energy=0
+      const start=Math.round((point.time-.2)*rate)
+      for (const sample of output.getChannelData(0).subarray(start,start+.4*rate)) energy+=sample*sample
+      point.rms=Math.sqrt(energy/(.4*rate))
+    }
+  }
+  let water
   if (cliff) {
-    const edge=timeline.find(p=>p.phase==='FAKE_OUT').onset+tuning.bridge
+    const start=timeline.find(p=>p.phase==='PLUNGE').onset
+    const verdict=timeline.find(p=>p.phase==='CORRECT'||p.phase==='WRONG').onset
+    if(Math.abs(verdict-start-1.6)>1e-6 || Math.abs(start-timeline.find(p=>p.phase==='SUSPENSE').onset-6)>1e-6)
+      throw Error('Fourth question must fall after the full straight and turn')
+    const cues=(offset)=>eventsPlayed.filter(e=>e.when>=start && e.offset===offset).map(e=>e.when)
+    const splashes=cues(17.99), bubbles=cues(6.46), rails=cues(.13)
+    if(splashes.length!==1 || Math.abs(splashes[0]-(start+1.34))>.052 ||
+       bubbles.length!==1 || bubbles[0]!==splashes[0] || cues(21.16).length)
+      throw Error('Expected a single water impact and no second brake')
+    water={start,splashes,bubbles,verdict,rails}
+    if(mode==='underwater') {
+      if(rails.length!==1 || rails[0]<verdict || rails[0]>verdict+.053 || !cues(10.39).length)
+        throw Error('Submerged wheels must resume at the verdict, then enter the shrine')
+    } else if(rails.length || cues(11.92).length!==1)
+      throw Error('Underwater loss should not restart the wheels')
     for (let ch=0;ch<2;ch++) {
       const samples=output.getChannelData(ch)
-      if(mode==='extend') {
+      if(mode==='underwater') {
         if(!ch)window.cliffControl=[]
         cliffControl.push(samples.slice())
       } else {
         // Allow sub-audible variation from Web Audio's floating-point summing.
         const first=samples.findIndex((v,i)=>Math.abs(v-cliffControl[ch][i])>.001)/rate
-        if(first<edge||first>edge+.16) throw Error('Rescue sound timing '+first+' vs '+edge)
+        if(first<verdict||first>verdict+.16) throw Error('Underwater verdict timing '+first+' vs '+verdict)
+        water.firstDifference=first
       }
     }
   }
@@ -256,20 +306,22 @@ mix = '''async ({mode,route}) => {
       throw Error('Wheel fade '+JSON.stringify(fade))
     return {side:switches[i].side,when,end,offset,playback,peakGain:Math.max(...sustain),last:fade.at(-1)}
   })
-  return {peak:peak(0,output.duration),phases:timeline.map(x=>x.phase),peaks,turns,ticks,timeline,repeats,wheel}
+  return {peak:peak(0,output.duration),phases:timeline.map(x=>x.phase),peaks,turns,ticks,timeline,repeats,wheel,opening,water,signs}
 }'''
 
 
-def save_mix(page, path, duration):
+def save_mix(page, path, duration, start_time=0):
     path.parent.mkdir(exist_ok=True, parents=True)
     with wave.open(str(path), 'wb') as stream:
         stream.setparams((2, 2, 32000, 0, 'NONE', 'NONE'))
         for sec in range(0, duration, 4):
-            raw = page.evaluate('''t=>{
+            raw = page.evaluate('''([t,length])=>{
               const l=output.getChannelData(0),r=output.getChannelData(1)
-              const samples=new Int16Array(2*Math.min(rate*4,l.length-rate*t))
+              const samples=new Int16Array(2*rate*length)
+              const begin=Math.round(t*rate)
+              if(begin<0 || begin+length*rate>l.length) throw Error('Invalid export duration')
               for(let i=0;i<samples.length/2;i++) {
-                const k=t*rate+i
+                const k=begin+i
                 samples[2*i]=Math.round(l[k]*32767)
                 samples[2*i+1]=Math.round(r[k]*32767)
               }
@@ -277,7 +329,7 @@ def save_mix(page, path, duration):
               let s=''
               for(let i=0;i<bytes.length;i+=4096)s+=String.fromCharCode(...bytes.subarray(i,i+4096))
               return btoa(s)
-            }''', sec)
+            }''', [start_time+sec, min(4, duration-sec)])
             stream.writeframes(base64.b64decode(raw))
 
 
@@ -296,19 +348,40 @@ with sync_playwright() as pw:
     print(result)
     for actual, expected in zip(sorted(result['clips']), (4.4, 5.5, 15, 24, 26, 60), strict=True):
         assert abs(actual - expected) < 0.1, result
-    for mode, seconds in [('clear', 119), ('loss', 106), ('timeout', 20), ('extend', 20),
-                          ('drop', 20), ('rapid', 16), ('sparse', 16), ('late', 16),
-                          ('mute', 16), ('zero', 16)]:
+    for mode, seconds in [('opening', 14), ('skip', 7), ('underwater', 23), ('drop', 23),
+                          ('clear', 136), ('loss', 124), ('timeout', 28), ('rapid', 24),
+                          ('sparse', 24), ('late', 24), ('mute', 24), ('zero', 24)]:
         page.evaluate(prepare, dict(mode=mode, duration=seconds))
         page.wait_for_function('clips.length===6')
         result = page.evaluate(mix, dict(mode=mode, route=args.route))
         print(mode, result['peak'], result['peaks'], 'wheel', result['wheel'], flush=True)
+        if result.get('water'):
+            print('Fourth question', result['water'], flush=True)
+        if mode == 'underwater' and args.dive:
+            suspense = next(t['onset'] for t in result['timeline'] if t['phase'] == 'SUSPENSE')
+            save_mix(page, args.dive, 9, suspense+3.75)
         if mode in ('mute', 'zero'):
             assert result['peak'] == 0
         else:
             assert 0.05 < result['peak'] < 1
-        expected = 0 if mode == 'timeout' else 5 if mode in ('clear', 'loss') else 1
+        expected = 0 if mode in ('opening', 'skip', 'timeout') else 5 if mode in ('clear', 'loss') else 1
         assert len(result['wheel']) == expected, result
+        if mode == 'opening':
+            print('Intro monitoring', result['opening'], flush=True)
+            assert result['phases'] == ['INTRO', 'RUNNING', 'QUESTION_INTRO', 'ANSWERING']
+            print('Question cues', result['signs'], flush=True)
+            for event, onset in zip(result['timeline'], (0, 7.4, 8.2, 11.05), strict=True):
+                assert abs(event['onset'] - onset) < 1e-6, event
+            outside, mouth, descent, tunnel, quiz = result['opening']
+            assert outside['birds'] and not outside['lava'] and mouth['lava'] and not descent['birds']
+            assert outside['clatter'] < descent['clatter'] < tunnel['clatter']
+            assert tunnel['clatter'] > quiz['clatter']
+            assert 0 < outside['rms'] < tunnel['rms']
+            if args.opening:
+                save_mix(page, args.opening, seconds)
+        if mode == 'skip':
+            assert result['phases'] == ['HOME', 'INTRO', 'RUNNING', 'QUESTION_INTRO', 'ANSWERING']
+            assert result['timeline'][-1]['onset'] < 6
         if mode == 'clear':
             assert result['phases'].count('FINISH') == 1
             assert len(result['peaks']) == 5

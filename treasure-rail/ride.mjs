@@ -1,13 +1,14 @@
 export { choose } from './quiz.mjs'
-export const zones = ['灼熱の溶岩洞窟', '崩れゆく鉱山', '大瀑布の密林', '天空の遺跡', '太陽の黄金神殿']
+export const zones = ['洞窟 1', '洞窟 2', '密林 1', '密林 2', '神殿']
+export const cues = { chain: 0, board: 0.42, slam: 0.64, text: 0.82, choices: 2.32 }
 const rollIn = 1,
   arcTime = 3.5,
   holdStraight = 1.5,
   rolling = 22
 export const tuning = {
-  intro: 1.6,
+  intro: 7.4,
   run: 0.8,
-  board: 0.95,
+  board: 2.85,
   answer: 5,
   practice: 5,
   lock: 4,
@@ -16,11 +17,10 @@ export const tuning = {
   arcTime,
   holdStraight,
   suspense: rollIn + arcTime + holdStraight,
-  fake: 1.5,
+  plunge: 1.6,
   rolling,
   turn: rolling * arcTime,
   forkMouth: 26,
-  bridge: 0.72,
   riverContact: 1.34,
   correct: 1.4,
   transition: 3.8,
@@ -83,28 +83,45 @@ function travel(keys, time) {
 const t = tuning,
   approach = t.run + t.board,
   exit = t.correct + t.transition
+// Count the approach backwards from the original first question, so
+// adding the mountainside does not move the seeded world or any forks.
+const launch = [
+  [0, 0],
+  [1.2, 4.25],
+  [2.6, 4.75],
+  [3.25, 6.5],
+  [4.4, 15.5],
+  [5.55, 25.5],
+  [6.1, 28.5],
+  [t.intro, 28.5],
+]
+const cruiseIn = launch.at(-1)[1]
+const runAt = 25.6 - (t.run * (cruiseIn + rolling)) / 2
+export const startLine = runAt - travel(launch, t.intro).distance
+export const mouth = startLine + 7.25
+export const crest = mouth + 3.5
+export const valley = startLine + travel(launch, 6.1).distance
 export const legs = []
 for (let i = 0; i < 5; i++) {
   const prev = legs[i - 1],
     final = i === 4,
     pace = t.rolling
   const entry = [
-    [0, i ? 16 : 14],
+    [0, i ? 16 : cruiseIn],
     [t.run, pace],
     [approach, pace],
   ]
-  const opening = prev ? prev.end : 11.2,
+  const opening = prev ? prev.end : runAt,
     ask = opening + travel(entry, approach).distance
-  // On the fourth pass the apparent drop is part of the straight wait.
-  // The rail locks into place at the same instant as every other verdict.
-  const hold = t.suspense - (i === 3 ? t.bridge : 0)
+  // Both routes stay indistinguishable until the fourth splash has covered the lens.
+  const hold = t.suspense
   const turnStart = t.lock + t.rollIn
   // One speed for the countdown, the switch and the straight beyond it.
   const lock = ask + t.answer * pace,
     fork = lock + pace * turnStart,
     straight = fork + t.turn,
     verdict = lock + pace * (t.lock + hold)
-  const takeoff = verdict + (i === 3 ? pace * t.fake : 0)
+  const takeoff = verdict + (i === 3 ? pace * t.plunge : 0)
   // The gate is 12 m ahead. Keep rolling through the opening, then
   // accelerate in the vault and stop at the same treasure alcove.
   const sprint = final
@@ -147,16 +164,9 @@ export function pose(stage, phase, age, duration = t.answer) {
     }
   switch (phase) {
     case 'HOME':
-      return { d: 0, speed: 0 }
+      return { d: startLine, speed: 0 }
     case 'INTRO':
-      return m(
-        0,
-        [
-          [0, 0],
-          [t.intro, 14],
-        ],
-        age,
-      )
+      return m(startLine, launch, age)
     case 'RUNNING':
     case 'QUESTION_INTRO':
       return m(l.opening, l.entry, age + (phase === 'RUNNING' ? 0 : t.run))
@@ -165,7 +175,7 @@ export function pose(stage, phase, age, duration = t.answer) {
     case 'ANSWER_LOCKED':
     case 'SUSPENSE':
       return { d: l.lock + l.pace * (age + (phase === 'SUSPENSE' ? t.lock : 0)), speed: l.pace }
-    case 'FAKE_OUT':
+    case 'PLUNGE':
       return { d: l.verdict + age * l.pace, speed: l.pace }
     case 'WRONG': {
       const v = l.pace
@@ -255,8 +265,8 @@ export class Journey {
     }
     if (p === 'ANSWERING') return this.#lock(0, time)
     if (p === 'ANSWER_LOCKED') return this.enter('SUSPENSE', time)
-    if (p === 'SUSPENSE' && this.stage === 3) return this.enter('FAKE_OUT', time)
-    if (p === 'SUSPENSE' || p === 'FAKE_OUT') {
+    if (p === 'SUSPENSE' && this.stage === 3) return this.enter('PLUNGE', time)
+    if (p === 'SUSPENSE' || p === 'PLUNGE') {
       this.history.push({ ...r.question, side: r.side, ok: r.ok })
       this.score += r.points
       return this.enter(r.ok ? 'CORRECT' : 'WRONG', time)
@@ -279,8 +289,8 @@ export class Journey {
         return panelTime(this.round.side)
       case 'SUSPENSE':
         return legs[this.stage].hold
-      case 'FAKE_OUT':
-        return t.fake
+      case 'PLUNGE':
+        return t.plunge
       case 'CORRECT':
         return t.correct
       case 'TRANSITION':
@@ -312,8 +322,7 @@ export class Journey {
     const rideAge = phase === 'ANSWER_LOCKED' ? age + advance : age
     const remaining = phase === 'ANSWERING' ? Math.max(0, (round.end - time) * 0.001) : 0
     return {
-      rescue: phase === 'FAKE_OUT' && round?.ok,
-      cliff: phase === 'WRONG' || (phase === 'FAKE_OUT' && age < t.bridge),
+      cliff: phase === 'WRONG' || phase === 'PLUNGE',
       phase,
       stage,
       age,

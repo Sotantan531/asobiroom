@@ -1,4 +1,4 @@
-import { station, end, forest, shrine, mine, routeFrame, routeKey } from './course.js'
+import { station, end, forest, shrine, routeFrame, routeKey } from './course.js'
 import { tuning, legs, smooth, panelTime } from './ride.mjs'
 import { Batch, seed } from './surface.js'
 import { loft } from './landmarks.js'
@@ -20,11 +20,11 @@ const profile = [
   [0.093, -0.13],
   [0.093, -0.155],
 ]
-const ends = legs.map((l, i) => l.takeoff + [5, 5, 5, 4, 2][i])
+const ends = legs.map((l, i) => (i === 3 ? l.verdict : l.takeoff) + [5, 5, 5, 4, 2][i])
 function rails(a, b, mat, high, branch = 1, warm = +(a < forest), supports = a < shrine) {
   const batch = new Batch(),
     rand = seed(Math.floor(a * 411))
-  const n = Math.ceil((b - a) / 0.88)
+  const n = Math.ceil((b - a) / (a < 0 ? 0.36 : 0.88))
   const width = tuning.gauge * 0.5
   for (let j = 0; j <= n; j++) {
     const d = a + ((b - a) * j) / n,
@@ -78,13 +78,12 @@ function rails(a, b, mat, high, branch = 1, warm = +(a < forest), supports = a <
     if (i % 7 === 0 && supports) {
       batch.beam(at(-1.35, -0.46), at(1.35, -0.46), 0.29, 0.33, 1, 0.52, warm, s.u)
       for (const side of [-1, 1]) {
-        batch.beam(at(side * 0.96, -0.48), at(side * 1.3, -36), 0.25, 0.29, 1, 0.55, warm)
+        batch.beam(at(side * 0.96, -0.48), at(side * 1.3, a < 0 ? -4 : -36), 0.25, 0.29, 1, 0.55, warm)
         batch.beam(at(side * 1.16, -0.5), at(-side * 1.08, -4.5), 0.14, 0.22, 3, 0.77, warm)
       }
     }
   }
-  // Mark all rail pieces, including ties and bridge supports. Clip the
-  // complete structure at the same depth, never individual parts of it.
+  // Mark the whole structure for the same opaque lighting falloff.
   for (let i = 0; i < batch.finishes.length; i += 3) batch.finishes[i] += 16
   return batch.build(mat)
 }
@@ -212,18 +211,18 @@ export function trackKit(material) {
   const parts = new Map(),
     shelves = []
   return function update(group, frame) {
-    const { phase, d, stage, age, routes = [] } = frame
+    const { phase, d, stage, routes = [] } = frame
     routeFrame(routes)
     const reach = sightline(frame)
     if (material.uniforms?.sight) material.uniforms.sight.value = reach
-    const straight = ['HOME', 'INTRO', 'RUNNING', 'QUESTION_INTRO', 'ANSWERING', 'ANSWER_LOCKED'].includes(
-      phase,
-    )
+    const straight =
+      d >= 0 && ['HOME', 'INTRO', 'RUNNING', 'QUESTION_INTRO', 'ANSWERING', 'ANSWER_LOCKED'].includes(phase)
     loop(group, frame, straight, reach)
     const leg = legs[stage]
-    const gap = phase === 'WRONG' || (phase === 'FAKE_OUT' && (!frame.rescue || age < tuning.bridge))
+    const plunge = stage === 3 && (phase === 'PLUNGE' || phase === 'SUSPENSE')
+    const gap = phase === 'WRONG' || plunge
     for (const o of shelves) if (o) o.visible = false
-    if (stage < 4 && (gap || (stage === 3 && (phase === 'FAKE_OUT' || phase === 'CORRECT')))) {
+    if ((stage < 3 && gap) || (plunge && d + reach + 2 > ends[stage])) {
       if (!shelves[stage]) {
         shelves[stage] = precipice(material, stage)
         group.add(shelves[stage])
@@ -251,23 +250,18 @@ export function trackKit(material) {
         parts.set(key, mesh)
         group.add(mesh)
       }
-      mesh.position.y = a > mine && b < forest && frame.speed > 24 && b < d ? -0.32 * (d - b) ** 2 : 0
     }
     if (!straight) {
       const start = d - 2
-      // Assemble the bridge at the sound cue, even if its far end is
-      // still in darkness. Its material keeps the ordinary sight limit.
-      const stop =
-        phase === 'FAKE_OUT'
-          ? Math.min(limit, Math.max(d + reach, ends[stage] + 6))
-          : Math.min(limit, d + reach)
+      const stop = Math.min(limit, d + reach)
       // Anchor the grid at the switch. No partial segment changes length
       // from frame to frame, even at the moving edge of the visible range.
-      const first = Math.floor((start - leg.fork) / span)
-      const last = Math.ceil((stop - leg.fork) / span)
+      const anchor = d < 0 ? 0 : leg.fork
+      const first = Math.floor((start - anchor) / span)
+      const last = Math.ceil((stop - anchor) / span)
       for (let k = first; k < last; k++) {
-        const a = leg.fork + k * span
-        const b = Math.min(limit, leg.fork + (k + 1) * span)
+        const a = anchor + k * span
+        const b = Math.min(limit, anchor + (k + 1) * span)
         if (b - a < 1e-6) continue
         show(a, b)
         // Keep the opposite branch until the divider blocks the view.

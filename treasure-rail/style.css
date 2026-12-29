@@ -334,7 +334,7 @@ nav svg,
 #pause {
   position: absolute;
   z-index: 2;
-  top: 1.3%;
+  top: calc(9.35% - var(--pause-size) * 0.5);
   right: 1%;
   height: var(--pause-size);
   width: var(--pause-size);
@@ -423,36 +423,48 @@ nav svg,
   width: var(--board);
   height: 13.8%;
   pointer-events: none;
-  transform-origin: 50% -20%;
   filter: drop-shadow(0 0.5dvh 0.45dvh #000c);
 }
-#prompt::before,
-#prompt::after {
+/* Each chain feeds in from both edges and meets at a single centre link. */
+#chains {
+  position: absolute;
+  top: -7%;
+  left: 50%;
+  translate: -50%;
+  width: 100vw;
+  height: 114%;
+  filter: drop-shadow(0 0.15dvh 0.15dvh #1b0a00);
+}
+#chains i {
+  position: absolute;
+  top: 0;
+  translate: 0 -50%;
+  width: 100%;
+  height: 16%;
+  transform: translateY(var(--rattle));
+}
+#chains i + i {
+  top: 100%;
+  transform: translateY(calc(-1 * var(--rattle)));
+}
+#chains i::before,
+#chains i::after {
   content: '';
   position: absolute;
-  right: 99.65%;
-  bottom: 20%;
-  height: 126%;
-  aspect-ratio: 3/4;
-  background: url(./ui/chain.webp) center / contain no-repeat;
+  inset: 0 50% 0 0;
+  background: url(./ui/links.webp) right center / auto 100% repeat-x;
+  transform: translateX(var(--feed));
 }
-#prompt::after {
-  left: 99.65%;
-  right: auto;
-  scale: -1 1;
-}
-@media (min-aspect-ratio: 1101/1000) {
-  #prompt::before,
-  #prompt::after {
-    width: min(13cqh, max(16px, calc(48cqw - 50% - var(--pause-size))));
-    background-size: 100% 100%;
-  }
+#chains i::after {
+  inset: 0 0 0 50%;
+  transform: scaleX(-1) translateX(var(--feed));
 }
 #card {
   position: absolute;
   inset: 0;
   background: url(./ui/question.webp) center / 100% 100%;
   container-type: size;
+  transform-origin: 50% 0;
 }
 #question {
   position: absolute;
@@ -746,8 +758,8 @@ nav svg,
 }
 @media (max-aspect-ratio: 11/10) {
   #game {
-    --panel: 45.5%;
-    --separation: 24.4%;
+    --panel: 40.5%;
+    --separation: 28.8%;
     --board: 96%;
     --tiles: clamp(33px, min(10.1vw, 6dvh), 64px);
   }
@@ -760,22 +772,10 @@ nav svg,
     left: 3%;
   }
   #prompt {
-    top: max(49px, 10%);
-    height: min(12.5%, calc(23% - 49px));
+    --plate-top: max(9%, calc(var(--pause-size) + 3.65%));
+    top: var(--plate-top);
+    height: calc(21.5% - var(--plate-top));
     container-type: size;
-  }
-  #prompt::before,
-  #prompt::after {
-    width: min(5%, 2.4dvh);
-    height: calc(124% + var(--top));
-    bottom: 93%;
-    background: url(./ui/sling.webp) center bottom / 100% 100% no-repeat;
-  }
-  #prompt::before {
-    right: 79%;
-  }
-  #prompt::after {
-    left: 79%;
   }
   #card {
     container-type: normal;
@@ -788,13 +788,13 @@ nav svg,
     font-size: min(55cqh, calc(86cqw / var(--length)));
   }
   #controls {
-    top: 36%;
-    height: min(40vw, 36%);
+    top: 34%;
+    height: min(38vw, 34%);
   }
   #timer {
-    top: 29%;
-    height: min(20cqw, 11cqh);
-    width: min(17cqw, 9.6cqh);
+    top: calc(34% + min(19vw, 17%));
+    height: 18.2cqw;
+    width: 16cqw;
     font-size: min(13vw, 7.6dvh);
   }
   #timer.gold-digit {

@@ -1,7 +1,7 @@
 // Patch this game's existing authenticated row and accepted revision only.
 // All other resources come from the current asobiroom-dev deployment.
 export function updateRail(source, build, bytes, updated) {
-  const previous = 'ed61ccd34f126f90d889700917ac51770ff860d6'
+  const previous = '2359fa642ea614198f7d0276787ed2c005604a9d'
   if (
     !/^[0-9a-f]{40}$/.test(build) ||
     !Number.isSafeInteger(bytes) ||
@@ -30,9 +30,9 @@ export function updateRail(source, build, bytes, updated) {
       JSON.stringify({ 'treasure-rail': { updated: date, changes, bytes: size, revision } }),
     ).slice(2, -2)
   const old = info(
-    '2026-12-29T17:47:46.675Z',
-    '選んだ答えを4秒表示。選択した瞬間からカーブを抜けるまで、車輪とレールがこすれる金属音が響きます。',
-    3738214,
+    '2026-12-29T18:07:51.912Z',
+    '列車のブレーキのような金属音がカーブ中だけ響きます。奥のレールの透けを直し、問題番号とエリア名のテロップを外しました。',
+    3649218,
     previous,
   )
   for (const key of [row, cover, old]) once(source, key)
@@ -43,7 +43,7 @@ export function updateRail(source, build, bytes, updated) {
       old,
       info(
         updated,
-        '列車のブレーキのような金属音がカーブ中だけ響きます。奥のレールの透けを直し、問題番号とエリア名のテロップを外しました。',
+        '鎖と板の効果音に続いて問題文が出ます。洞窟の急降下から密林へ。第4問は必ず落下し、正解すると水中のレールで神殿へ進みます。',
         bytes,
         build,
       ),

@@ -135,10 +135,10 @@ def bezel(name,w,h,rim,brass=False,small=False):
     save(name,rgb,alpha,.5 if small else 1,79)
 
 
-def chain(vertical=False):
+def chain(vertical=False, horizontal=False):
     """Interlocking oval links. Twist the alternate links about the chain axis."""
-    source=np.random.default_rng(1408) if vertical else rng
-    x,y=grid(60,356) if vertical else grid(248,332)
+    source=np.random.default_rng(1408) if vertical or horizontal else rng
+    x,y=grid(336,54) if horizontal else grid(60,356) if vertical else grid(248,332)
     rgb=np.zeros((*x.shape,3))
     alpha=np.zeros(x.shape)
     for i in range(10):
@@ -147,6 +147,10 @@ def chain(vertical=False):
         cy=41+205*np.cos(a)
         if vertical:
             cx,cy,a=30,42*i-8,math.pi/2
+        if horizontal:
+            # Eight links per tile, continuing on the opposite side.
+            # Mirror the two runs at a wide link in the middle of the board.
+            cx,cy,a=42*i,27,0
         dx,dy=x-cx,y-cy
         s=dx*np.cos(a)+dy*np.sin(a)
         v=-dx*np.sin(a)+dy*np.cos(a)
@@ -159,12 +163,20 @@ def chain(vertical=False):
         lum=75 + 130*light + np.exp(-((light-.58)*4.6)**2)*152
         lum+=np.sin(s*.2)*28 + source.standard_normal(x.shape,dtype='f')*9
         color=lum[...,None]*[1.34,1,.67] + np.maximum(0,lum-126)[...,None]*.55
+        if horizontal:
+            color=ramp(lum,[-60,3,72,154,255,332],
+                       (24,8,2),(65,23,4),(176,87,7),(247,166,27),
+                       (255,227,94),(255,255,238))
+            color+=np.exp(-((d+.62)*8)**2)[...,None]*[58,38,17]
         inside=np.clip((1-np.abs(d))*6.2+.5,0,1)
         if i:
             inside*=np.where((s<-9)&((v<0)==bool(thin))&(alpha>.5),0,1)
         rgb=mix(rgb,color,inside)
         alpha=np.maximum(alpha,inside)
-    save('sling' if vertical else 'chain',rgb,alpha,.7 if vertical else .6)
+    if horizontal:
+        save('links',rgb,alpha,quality=96)
+    else:
+        save('sling' if vertical else 'chain',rgb,alpha,.7 if vertical else .6)
 
 
 def mask(width,height):
@@ -283,3 +295,4 @@ if __name__=='__main__':
     crest()
     numerals()
     chain(vertical=True)
+    chain(horizontal=True)

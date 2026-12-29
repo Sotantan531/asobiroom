@@ -1,7 +1,8 @@
 import * as T from '../billiards/vendor/three.module.min.js'
-import { lens, forest, shrine, ruins, mine, station, routeFrame, forkX, forkShortening } from './course.js'
-import { gate, legs, panelTime, smooth } from './ride.mjs'
+import { lens, forest, shrine, mine, station, routeFrame, forkX, forkShortening } from './course.js'
+import { gate, legs, mouth, panelTime, smooth } from './ride.mjs'
 import { trackKit } from './track.js'
+import { submerged } from './underwater.js'
 import { createWorld } from './world.js'
 import { surfaces } from './surface.js'
 import { createTemple } from './temple.js'
@@ -24,15 +25,18 @@ export async function createView(canvas, manual) {
     camera = lens(cam)
   const temple = createTemple(),
     surface = await surfaces()
-  const kit = new T.Group()
+  const kit = new T.Group(),
+    land = new T.Group()
+  const riverbed = submerged(surface.material)
+  kit.add(land, riverbed)
   const route = trackKit(surface.material),
-    scenery = createWorld(kit, surface.material),
+    scenery = createWorld(land, surface.material),
     smoke = particles(kit),
     post = streaks()
   const { uniforms } = surface
 
   scene.add(kit, temple.group)
-  skyDome(kit, uniforms.haze)
+  skyDome(kit, uniforms)
   const sky = new T.Color()
   let quality = 0,
     cap = Math.min(devicePixelRatio, 1.54),
@@ -85,25 +89,44 @@ export async function createView(canvas, manual) {
     prev = time
     routeFrame(f.routes)
     camera(f, manual || force)
-    const daylight = smooth((d - forest + 48) / 43)
-    const height = smooth((d - ruins + 30) / 38)
-    const golden = smooth((d - shrine + 37) / 54)
+    const outside = 1 - smooth((d - mouth + 2) / 8)
+    const daylight = Math.max(outside, smooth((d - forest + 23) / 26))
+    const below = f.stage === 3 && ['CORRECT', 'TRANSITION'].includes(f.phase)
+    f.immersion = below ? 1 - smooth((d - shrine + 17) / 9) : 0
+    const golden = smooth((d - shrine + 19) / 18)
     sky
       .set(0x160b11)
-      .lerp(new T.Color(0x753419), smooth((d - mine + 40) / 46))
+      .lerp(new T.Color(0x56241b), smooth((d - mine + 40) / 46))
       .lerp(new T.Color(0xc1efe8), daylight)
-      .lerp(new T.Color(0xffedc6), height)
+      .lerp(new T.Color(0x08618a), f.immersion)
       .lerp(new T.Color(0xe2a461), golden)
     sky.convertLinearToSRGB()
     uniforms.haze.value.set(sky.r, sky.g, sky.b)
     uniforms.air.value = daylight
-    uniforms.range.value =
-      43 + 22 * smooth((d - mine + 33) / 35) - 16 * smooth((d - forest + 10) / 29) + 55 * height
+    uniforms.range.value = 43 + 9 * daylight
+    // Aim the shadow down the length of track still visible from the
+    // current sleeper. At the bottom of the ramp the tangent alone
+    // points beneath the oncoming rails.
+    const lamp =
+      d < 0
+        ? station(d + 14)
+            .origin.sub(station(d).origin)
+            .normalize()
+        : null
+    uniforms.slope.value.set(lamp ? -lamp.z : 1, lamp ? -lamp.y : 0)
+    uniforms.immersion.value = f.immersion
     uniforms.clock.value = time
-    scenery(f, uniforms.range.value)
+    riverbed.visible = below
+    if (below) {
+      const start = station(legs[3].takeoff)
+      riverbed.position.copy(start.origin)
+      riverbed.quaternion.copy(start.q)
+    }
+    land.visible = f.stage < 4 && !below
+    if (land.visible) scenery(f, uniforms.range.value)
     route(kit, f)
     smoke(f, canvas.height)
-    temple.group.visible = d > shrine - 120
+    temple.group.visible = d > shrine - 39 && (below || f.stage === 4)
     if (temple.group.visible) {
       const forkSide = f.routes[4] || 0
       const entry = station(legs[4].fork)
