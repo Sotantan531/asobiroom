@@ -1,26 +1,23 @@
 import {mix,cos,sin,hypot,PI,span,rand} from '../engine/mason.js';
-import {base} from '../engine/yard.js';
+import {plainSpindle,carvedSpindle,stairNewel,rails as levels,railGauge,railFacets,shaftCount} from '../world/banisters.js';
 
 // The slab planes belong to collision and visibility. A stone lip and a
 // separate riser per step make the visible run, including at the helix.
 function handrail(m,track,count,wood,spiral){
-  const r=spiral?.059:.044;
   const stile=wood?'oak':'iron',bar=wood?'wood':'iron';
   const path=span(0,1,count*(spiral?3:1)).map(t=>track(t));
   for(let i=0;i<=count;i++){
     const [x,y,z]=track(i/count);
     const finial=i===0||i===count;
     if(finial){
-      m.paint(stile).lathe(x,y-.04,z,[[0,.109],[.126,.103],[.144,.082],[.311,.084],
-        [.346,.062],[.918,.063],[.967,.084],[1.014,.074],[1.07,.095],[1.102,.083]],8);
+      m.paint(stile).lathe(x,y-.04,z,stairNewel,8);
       m.paint('brass').ball(x,y+1.148,z,.071,.091,.071,9,6);
     }else if(spiral&&!m.far){
-      m.paint(stile).lathe(x,y-.08,z,[[0,.052],[.226,.05],[.256,.063],[.324,.051],[.411,.026],
-        [.68,.036],[.714,.054],[.759,.051],[.85,.037],[1.07,.044]],7);
-    }else m.paint(stile).lathe(x,y-.08,z,[[0,.033],[1.06,.033]],6);
+      m.paint(stile).lathe(x,y-.08,z,carvedSpindle,7);
+    }else m.paint(stile).lathe(x,y-.08,z,plainSpindle,6);
   }
-  for(const dy of [.069,.938,1.007]){
-    m.paint(dy===.938&&wood?'brass':bar).tube(path.map(([x,y,z])=>[x,y+dy,z]),dy===.938?r*.45:r,spiral?9:7,true);
+  for(const dy of levels){
+    m.paint(dy===.938&&wood?'brass':bar).tube(path.map(([x,y,z])=>[x,y+dy,z]),railGauge(dy,spiral),railFacets(spiral),true);
   }
 }
 function stair(m,o){
@@ -69,7 +66,7 @@ function stair(m,o){
   if(rails==='both')for(const s of [-1,1]){
     const x=s*(w*.5-.068);
     const track=t=>[x,mix(h*.39,height,t),len*t];
-    handrail(m,track,Math.ceil(len/.51),wood,false);
+    handrail(m,track,shaftCount(len),wood,false);
   }
 }
 function circular(m,o){
