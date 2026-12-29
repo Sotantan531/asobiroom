@@ -90,6 +90,7 @@ export function vaults(yard,map){
   slab('library',16,-19,19,-14.95,5.78);
   slab('library',16,1.5,19,7,5.77);
   rows('refectory',16,7,10,17,2,3,3.9,1.77,.105,.86,'wood');
+  rows('abbot',11.14,-23.896,4.72,4.792,1,1,9.25,2.48,.127,.878);
   rows('archive',16,-29,8.5,10,1,2,3.83,1.84,.125,.92);
   rows('scriptorium',24.5,-29,9.5,10,1,2,3.93,1.81);
   // The lower passages have actual slab soffits. Keep the four open stair

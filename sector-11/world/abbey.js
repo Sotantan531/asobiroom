@@ -1,4 +1,5 @@
 import {reading} from './moon.js';
+import {abbatialScreens} from './memorial.js';
 import {arch,door,windowBay,E,W,S,N,PI} from './plan.js';
 
 // Rigid ladder with rolling feet. Keep the movement volume separate from
@@ -256,10 +257,25 @@ function archive(b) {
   prop('lantern',33.72,2.12,-20.47,W);
   shard(3,0,26.36,0,-20.28,N);
   event('book',25.4,3.54,-26.91);
-  zone('abbot','院長室',[16,-29,34,-19,6,12]);
+  zone('abbot','院長室',[11,-29,34,-19,6,12]);
   floor(16,-29,34,-19,6,'wood');
   ceiling(16,-29,34,-19,11.9,'wood');
-  across(16,-29,-19,6,12);
+  // Northern vestibule. A second way off the eastern high walk
+  // bridges the ground-floor arcade, directly above its last vault.
+  floor(11,-24,16,-19,6);
+  along(-24,11,16,6,12);
+  along(-19,11,16,6,12);
+  ceiling(11,-24,16,-19,11.87);
+  for(const x of [11.315,15.689])for(const z of [-23.736,-19.276])
+    b.pier(x,6,z,.328,3.28,'respond');
+  abbatialScreens(b);
+  rug(13.5,6,-21.46,4.98,2.324);
+  prop('hanging',13.5,9.42,-21.5,S,1.133,{chain:2.09});
+  prop('candles',13.009,6,-23.361,S,1.22);
+  prop('candles',14.21,6,-19.638,N,.991);
+  prop('book',14.415,6.006,-23.331,W-.155,.971);
+  prop('paper',14.147,6.005,-23.133,S+.561,.963);
+  across(16,-29,-19,6,12,[{...arch(-21.46,2.56,null,3.13),y:6}]);
   across(24.5,-29,-19,6,12,[{...arch(-22.15,2.88,null,3),y:6}]);
   for(const x of [18.73,23.9,25.12,33.52])stack(x,6,-25.97,4.1,4.64,x===23.9||x>32?W:E,10);
   writingDesk(b,28.41,6,-24.71,S);

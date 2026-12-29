@@ -86,7 +86,7 @@ export function cathedral(b) {
     const upper=bays.filter(z=>west||z!==-3).map(z=>windowBay(z,beam.span,beam.sill,beam.height,beam.rise));
     upper.push({...arch(21.5,3.1,'entry',3.18),y:6});
     if(west)upper.push({...arch(-21,2.87,'belfry',3.1),y:6});
-    else upper.push({...arch(-3,2.9,'reading',3.22),y:6});
+    else upper.push({...arch(-21.46,2.83,'abbot',3.04),from:loft,y:6},{...arch(-3,2.9,'reading',3.22),y:6});
     across(s*11,-24,24,5.76,21,upper,.52);
     portal(loft,s*6.9,6,0,36,14,W);
     for(let j=0;j<=6;j++){
@@ -206,7 +206,10 @@ export function cathedral(b) {
     rail(s*6.94,-24,s*6.94,-18.22,6);
     prop('lantern',s*9.26,8.12,-23.69,S);
     portal('choir',s*8.9,6,18,4,9);
-    if(!west)shard(1,2,8.42,6,-21.79);
+    if(!west){
+      shard(1,2,8.42,6,-21.79);
+      plaque(10.684,7.66,-19.463,W,'院長室','ABBAS',.717);
+    }
     else note('vigil','夜番の楽譜','休符の上だけ、墨が乾かない。',-8.34,6.035,4.17,.21);
   }
   zone('choir','聖歌隊席',[-11,18,11,25.56,6,21],'nave');

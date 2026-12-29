@@ -16,6 +16,8 @@
 
 `seating.mjs` は全候補地を同時に有効化し、欠片15個、専用の受け金具と軸台16台、記録10件、古い鍵、予備歯車を調べる。下端から24mm以内の頂点のうち最大351か所から支持面までの最短距離を測る。基準は−0.1〜3mm。歯車には専用の検査を使う。歯先と軸台には24〜32mmを空け、穴の手前、中央、奥の3断面でそれぞれ144方向の放射状レイを投じ、軸との隙間が0.45〜1.45mmであることを確認する。両試験の `facets.mjs` は両側の辺と相手の三角形の交差を調べる。端点のみの接触と厚み0.01mm未満の重なりは許容する。
 
+`thresholds.mjs` は通り抜けられる開口部の断面を横に約14cmずつ移動し、足元から頭までの視線を近景・遠景の静止物に当てる。腰壁などが通路を塞いで見える場合を検出する。階段では傾斜と踏面の差を見込み、扉や鉄格子の可動部は別に検査する。`../sim/high-walk.mjs` で東の高廊と院長室の2経路、上下の見通し、両方向の通行を検査する。
+
 `soffits.mjs` は地下区画の固定物、外側廊の下屋、各階の調度品について、上階の床面を貫く頂点を近景・遠景の両方で調べる。床内部の接合部、複数階にまたがる階段、構造柱や窓枠は除く。投影範囲の境界に2mm、床の表面に7mmの許容差を置く。
 
 内側のプリズムや灯具の位置を変更したときは、リポジトリのルートで下記の順に再生成する。
@@ -33,6 +35,8 @@ node ops/sector-11/qa/model.mjs
 node ops/sector-11/qa/seating.mjs
 node ops/sector-11/qa/desks.mjs
 node ops/sector-11/qa/soffits.mjs
+node ops/sector-11/qa/thresholds.mjs
+node ops/sector-11/sim/high-walk.mjs
 node ops/sector-11/qa/guard.mjs
 node ops/sector-11/qa/seams.mjs
 node ops/sector-11/qa/engagement.mjs

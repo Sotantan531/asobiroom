@@ -63,7 +63,8 @@ export function lining(yard,others){
   const office=lowerWalls(yard,'abbot',6,.934);
   for(const [a,b] of [[16.23,24.28],[24.72,33.776]])office(null,-28.8,S,a,b);
   for(const [a,b] of [[16.23,20.04],[22.886,24.226],[24.74,29.45],[32.05,33.722]])office(null,-19.2,N,a,b);
-  office(16.2,null,E,-28.735,-19.241);
+  office(16.2,null,E,-28.735,-22.903);
+  office(16.2,null,E,-20.016,-19.241);
   office(33.8,null,W,-23.758,-19.253);
   office(24.7,null,E,-20.549,-19.229);
   office(24.3,null,W,-20.549,-19.229);

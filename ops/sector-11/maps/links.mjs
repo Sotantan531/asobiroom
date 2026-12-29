@@ -40,6 +40,7 @@ const bends={
   'cells/reading':[[2012,401]],
   'court/procession':[[648,964]],
   'eastLoft/reading':[],
+  'abbot/eastLoft':[[2023,193],[1510,193]],
   'entry/procession':[[834,1026]],
   'apse/nave':[],
   'junction/north':[[1802,1697],[1067,1697]],

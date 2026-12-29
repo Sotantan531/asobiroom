@@ -12,7 +12,7 @@ const roman={
 
 function date(m,y,number){
   const size=.079;
-  const text=['MCCLX','MCCLXV','MCCLXXI','MCCLXXXI'][number];
+  const text=['MCCLX','MCCLXV','MCCLXXI','MCCLXXXI','MCCLXXXV'][number];
   const start=-(text.length*.5-.5)*size;
   m.paint('iron').box(0,y-.088,.063,1.012,.215,.043,.015);
   if(m.far)return;
@@ -117,6 +117,27 @@ function bell(m,y){
   m.ball(0,y-.266,z,.043,.051,.042,7,4);
 }
 
+function wardKey(m,y){
+  // Eroded bit with individual wards, a turned barrel and quatrefoil bow.
+  // It is fixed to the plaque by straps and never has an item highlight.
+  m.at(0,y,.113,0,()=>{
+    const n=m.far?6:13;
+    m.paint('brass',1.086).lathe(0,-.438,0,[
+      [0,.031],[.019,.034],[.036,.026],[.255,.026],[.268,.041],[.281,.042],
+      [.29,.031],[.511,.027],[.521,.044],[.539,.044],[.561,.034],[.588,.036]],n);
+    m.paint('brass',.911).box(-.082,-.341,-.019,.136,.073,.039,.006);
+    for(const [x,h] of [[-.047,.041],[-.097,.066],[-.145,.048]]){
+      m.paint('gild',.776).box(x-.017,-.341-h,-.016,.032,h+.056,.034,.003);
+    }
+    m.paint('brass',.81).tube(circle(0,.286,0,.147,m.far?12:28),.025,n);
+    m.paint('gild',.928).tube(foil(0,.286,.009,.144,4,m.far?16:32,.404),.014,m.far?4:7);
+    if(!m.far){
+      m.paint('brass',.775).tube(circle(0,.286,.01,.047,18),.012,6);
+      for(const t of [-.218,.049])m.paint('steel',.79).box(-.06,t,-.012,.12,.031,.046,.003);
+    }
+  },0,-.386);
+}
+
 function emblem(m,id,y){
   m.paint('basalt',.89).box(0,y-.586,.043,1.054,1.177,.058,.024);
   if(!m.far)for(const s of [-1,1]){
@@ -128,6 +149,7 @@ function emblem(m,id,y){
   if(id===1)steel(m,y);
   if(id===2)paten(m,y);
   if(id===3)bell(m,y);
+  if(id===4)wardKey(m,y);
 }
 
 function crown(m,p){
