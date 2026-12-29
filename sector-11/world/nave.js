@@ -95,7 +95,10 @@ export function cathedral(b) {
         prop('candlestand',s*6.15,0,z+.9,S,.96);
         if(j!==6)prop('candles',s*7.6,0,z-.55,S,.95);
       }
-      if(j%2)prop('lantern',s*10.71,2,z+.69,west?E:W);
+      if(j%2){
+        const hinge=j===1;
+        prop('lantern',s*(hinge?10.377:10.71),2,z+(hinge?0:.69),west?E:W);
+      }
     }
     for(const z of [-9.65,-7.61,-5.57,-3.53,-1.49,1.63,3.67,5.71,7.75,9.79,11.83,13.87]){
       bench(s*3.95,0,z,N);
@@ -111,7 +114,7 @@ export function cathedral(b) {
       prop('chandelier',s*3.83,7.492,z,0,.936,{chain:13.598});
       event('chandelier',s*3.83,6.158,z);
     }
-    for (const z of [-20.5,-5.28,6.72,17.79])prop('lantern',s*10.73,2.1,z,west?E:W);
+    for (const z of [-19.083,-5.28,6.72,17.79])prop('lantern',s*10.73,2.1,z,west?E:W);
     prop('candlestand',s*2.74,0,16.38);
     pool(s*5.94,0,15.2,2.68,2.31);
     event('dust',s*2,12,5.65);
@@ -200,7 +203,7 @@ export function cathedral(b) {
   rail(-14,25.51,14,25.51,6);
   furniture('organ',0,6,22.68,N,6.8,1.8,6.8);
   furniture('stool',0,6,20.63,N,1,.42,.52);
-  prop('openbook',.28,7.29,21.72,N);
+  prop('openbook',0,7.198,21.852,N,1,{tilt:.982});
   for (const s of [-1,1]){
     bench(s*5.9,6,22.44,N,.94);
     prop('candlestand',s*3.9,6,21.79);

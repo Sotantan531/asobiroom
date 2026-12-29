@@ -79,7 +79,30 @@ function gallery(m){
     m.paint('mould').tube(foil(1.553,5.304,z,.16,5,40,.231).map(([x,y])=>[1.553,y,z+x-1.553]),.025,6);
   }
 }
+function musicRest(m){
+  // An oak and brass rack rising from the two organ manuals. The stop lip
+  // and the open antiphonal share the inclination of the back board.
+  m.paint('wood').box(0,-.037,0,.723,.036,.378,.006);
+  m.paint('heart').box(0,-.024,.181,.742,.073,.021,.006);
+  m.paint('brass').box(0,.008,.173,.732,.012,.016,.004);
+  for(const s of [-1,1]){
+    m.paint('oak').box(s*.337,-.012,0,.038,.024,.384,.006);
+    m.paint('brass').tube([[s*.316,-.076,-.161],[s*.316,-.093,.121],[s*.316,-.026,.135]],.012,6,true);
+    if(!m.far){
+      m.paint('gild',.76).box(s*.304,-.003,0,.01,.006,.344);
+      for(const z of [-.157,.153])m.paint('brass').ball(.336*s,.012,z,.016,.013,.016,7,5);
+    }
+  }
+}
 export function chancel(yard){
+  yard.put(yard.design('cantor rack',musicRest),{room:'choir',x:0,y:7.198,z:21.852,rot:PI,tilt:.982},{near:5});
+  yard.static({room:'choir',x:0,y:6,z:22.68,rot:PI},m=>{
+    for(const s of [-1,1]){
+      m.paint('brass').tube([[s*.246,1.08,.58],[s*.246,1.081,.813],[s*.246,1.166,.801],
+        [s*.246,1.246,.747],[s*.246,1.278,.676],[s*.246,1.26,.619]],.021,9,true);
+      m.paint('iron').box(s*.246,1.123,.659,.057,.095,.148,.009);
+    }
+  });
   yard.put(yard.design('cantor gallery',gallery,false),{room:'westLoft',x:-6.9,y:0,z:9},{near:10});
   yard.put(yard.design('retable consoles',corbels),{room:'altar',x:0,y:.60,z:-18.53},{near:14});
   yard.put(yard.design('blind ambulatory',dais),{room:'altar',x:0,y:.60,z:-22.19},{near:9});

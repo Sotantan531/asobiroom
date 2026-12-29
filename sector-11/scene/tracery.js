@@ -1,3 +1,4 @@
+import {order} from '../world/orders.js';
 import {PI,TAU,add,mul,unit,sub,cos,sin,hypot,span,circle,mix,rand,min,max} from '../engine/mason.js';
 
 // Pointed arch. Each half starts vertical at the impost and ends at the
@@ -97,9 +98,7 @@ export function piers(m,r,h,style){
   const nave=style==='nave', timber=style==='timber', wood=timber||style==='library';
   const main=wood?'wood':'stone', light=wood?'oak':'mould', deep=wood?'heart':'shade';
   const n=m.far?8:timber?8:nave?20:14;
-  const step=nave?8:timber?4:6;
-  const capH=min(h*.25,nave?1.01:.59);
-  const footH=min(h*.26,nave?1.04:.54);
+  const {capital:capH,foot:footH,members,radius}=order(r,h,style);
   const shaft0=footH-.08, shaft1=h-capH+.02;
   const band=(base,profile,mat=main,sides=n,scale=1)=>{
     m.paint(mat).lathe(0,base,0,profile.map(([y,k,c])=>[y,k*r*scale,c]),sides,true,PI/sides);
@@ -129,7 +128,6 @@ export function piers(m,r,h,style){
     }
   }
   // Each segment is a dressed drum with its own recessed horizontal joint.
-  const radius=timber?.69:.65;
   if(!m.far){
     const layers=Math.ceil((shaft1-shaft0)/(nave?.96:.82));
     const dice=rand(131+Math.floor(h*56));
@@ -139,17 +137,14 @@ export function piers(m,r,h,style){
         [.012,r*radius,.96],[sub-.012,r*radius,.86],[sub,r*(radius-.018),.47]],n,false,PI/n);
     }
   }else band(shaft0,[[0,radius,.87],[shaft1-shaft0,radius,.91]],main,8);
-  for(let i=0;i<step;i++){
-    const a=i*TAU/step;
-    const rad=timber?.14:.169+(i%2===0?.034:0);
-    const off=r*(.807-rad);
-    const x=off*sin(a),z=off*cos(a);
+  for(const [i,member] of members.entries()){
+    const {a,x,z,ratio:rad}=member;
     const profile=m.far?[[shaft0,r*rad],[shaft1,r*rad]]:[
       [footH*.29,r*rad*1.34,.71],[footH*.43,r*rad*1.39,.8],[footH*.49,r*rad*1.08,.71],
       [footH*.58,r*rad*1.21],[footH*.63,r*rad*1.3],[footH*.69,r*rad*1.15],
       [shaft0,r*rad,.78],[shaft1,r*rad,.82],[shaft1+capH*.15,r*rad*1.32],[shaft1+capH*.24,r*rad*1.12,.63],
       [shaft1+capH*.58,r*rad*1.59,.76],[h-.08,r*rad*1.36,.82]];
-    m.paint(light,i%2?.89:1).lathe(x,0,z,profile,m.far?5:nave?12:9,false);
+    m.paint(light,i%2?.89:1).lathe(x,0,z,profile,m.far?8:nave?12:9,false);
     if(!m.far){
       const initial=shaft1+capH*.16;
       m.at(0,0,0,a,()=>{

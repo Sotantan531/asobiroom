@@ -1,3 +1,4 @@
+import {occlusion} from './occlusion.js';
 import {plan} from './plan.js';
 import {cathedral} from './nave.js';
 import {cloister} from './cloister.js';
@@ -10,5 +11,6 @@ export function buildMap() {
   cloister(b);
   abbey(b);
   catacombs(b);
+  occlusion(b.m);
   return b.m;
 }

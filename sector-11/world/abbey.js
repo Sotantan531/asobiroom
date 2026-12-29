@@ -58,7 +58,7 @@ export function abbey(b) {
   along(-15.58,11,16,5.68,11);
   along(-.9,11,16,5.68,11);
   for(const z of [-23.62,-19.41,-14.96,-9.41,-5.13,-.64,5.87,11.53,18.59]){
-    prop('lantern',15.72,1.85,z-.57,W);
+    prop('lantern',15.72,1.85,z===-14.96?-14.498:z===5.87?6.433:z-.57,W);
     if(z<-15||z>-.2){
       pier(15.62,0,z,.354,3.06,'respond');
       pier(11.34,0,z,.37,3.06,'respond');
@@ -143,7 +143,7 @@ export function abbey(b) {
   for(const z of [-8.12,.14]){
     prop('chandelier',26.55,7.57,z,0,.91,{chain:5.15});
     prop('candlestand',22.81,0,z);
-    prop('lantern',21.578,3.07,z<0?-7.961:-4.618,E,.68);
+    prop('lantern',21.31,3.07,z<0?-7.961:-4.618,E,.68);
     event('chandelier',26.55,6.02,z);
   }
   for(const z of [-15.7,-7.46,.76,4.66])prop('lantern',33.73,1.86,z,W);
@@ -200,8 +200,8 @@ export function abbey(b) {
   prop('candlestand',30.12,6,3.64);
   prop('lantern',19.71,8,-9.46,E);
   prop('lantern',15.42,8,-1.17,N);
-  prop('lantern',23.22,8.13,-18.03);
-  prop('lantern',33.73,8,-7.56,W);
+  prop('lantern',23.22,8.13,-18.167);
+  prop('lantern',33.73,8,-8.212,W);
   prop('lantern',31.98,8,-18.72);
   shard(2,1,32.62,6,-16.59);
   shard(2,2,31.89,6,1.67,N);
@@ -227,7 +227,7 @@ function archive(b) {
   for (const x of [18.47,21.83])stack(x,0,-23.98,4.3,3.65,W,8,true);
   stack(19.54,0,-19.54,1.61,4.74,N,10);
   stack(23.86,0,-25.72,3.4,4.43,W,10);
-  prop('lantern',16.28,1.79,-21.65,E);
+  prop('lantern',16.28,1.79,-20.053,E);
   prop('lantern',24.21,1.93,-23.82,W);
   prop('hanging',20.14,3.79,-24.41,0,1,{chain:1.73});
   furniture('reliquary',20.04,0,-27.81,0,.58,.58,.86);
@@ -260,7 +260,7 @@ function archive(b) {
   note('sketch','院長の覚書','鐘の重りが上がれば、二つの門が同時に開く。',27.01,6.032,-24.44,.14);
   prop('hanging',29.15,9.42,-24.37,0,1,{chain:2.37});
   prop('lantern',16.2,8,-23.16,E);
-  prop('lantern',23.89,8,-20.42,W);
+  prop('lantern',24.216,8,-20.42,W);
   prop('lantern',33.72,8,-22.1,W);
   prop('candles',30.93,6,-27.21);
   rug(29,6,-23.91,4.87,7.98);
@@ -338,7 +338,7 @@ function kitchens(b) {
       const offset=s===1?.38:z>20?-.22:0;
       furniture('bed',x+s*3.92+offset,6,z+.47,s*W,1.05,2.18,1.07);
       furniture('wardrobe',x+s*1.33,6,z-(z>20?.77:.69),S,1.48,.60,2.23);
-      prop('cloth',x+s*3.37+offset,6.54,z+.47,S);
+      prop('cloth',x+s*3.37+offset,6.54,z+.47,x<24?E:W);
       prop('lantern',x+s*.151,7.76,z,s*E,.88);
       // The lower side of each cell has room for devotion or study.
       const end=[13.08,19,24][i],u=x+s*(s<0?3.388:3.792);

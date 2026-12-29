@@ -20,10 +20,10 @@ function pull(m,x,y,z,R,k){
 export function leafDoor(m,w,h,d,double=false){
   const rnd=rand(42+Math.floor(h*1836));
   const n=Math.ceil(w/.168);
-  m.paint('heart',.38).box(w*.5,.006,0,w,h-.006,d*.62);
+  m.paint('heart',.38).box(w*.5,0,0,w,h,d);
   for(let j=0;j<n;j++){
     const t=(j+.5)/n;
-    m.paint(j%3?'wood':'oak',.781+.19*rnd()).box(w*t,.011,0,w/n-.004,h-.014,d*.974,.006);
+    m.paint(j%3?'wood':'oak',.781+.19*rnd()).box(w*t,.011,0,w/n-.004,h-.014,d*1.063,.006);
   }
   const R=double?1.73:1;
   for(const s of [-1,1]){
@@ -65,7 +65,7 @@ function ironGate(m,g){
   const r=g.barRadius||.025;
   for(let i=1;i<=n;i++){
     const x=w*(i/(n+1)-.5);
-    m.paint('iron').lathe(x,0,0,[[0,r],[h-.133,r],[h-.087,r*1.59],[h,r]],m.far?5:8);
+    m.paint('iron').lathe(x,0,0,[[0,r],[h-.133,r],[h-.087,r*1.59],[h,r]],8);
     if(!m.far){
       for(const f of [.24,.73])m.paint('brass',.48).lathe(x,h*f,0,[[0,.043],[.019,.05],[.033,.043]],7);
     }

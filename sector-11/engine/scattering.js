@@ -42,10 +42,10 @@ float scatter(vec3 p,int site){
     float local=off.y+.103*off.x+.032*sin(z*2.93+pendulum);
     float frost=.76+.14*sin(z*12.8+local*3.4)+.112*cos(local*32.8);
     float thread=pow5(.5+.5*sin(local*7.45+.217*sin(local*3.41)+.364));
-    float focus=.506+.72*max(0.,cos(z*.479+.83));
+    float focus=.419+.621*max(0.,cos(z*.479+.83));
     float gap=.21+.89*smoothstep(.089,.718,.5+.5*sin(local*4.48-.182*z));
-    res=bay*(.081+1.315*bars)*frost*gap*(.273+2.871*thread)*focus;
-    res*=1.034*(1.-smoothstep(5.61,14.22,dx))*(.234+.766*smoothstep(1.1,4.3,p.y));
+    res=bay*(.059+1.181*bars)*frost*gap*(.243+2.373*thread)*focus;
+    res*=.712*(1.-smoothstep(4.98,13.74,dx))*(.234+.766*smoothstep(1.1,4.3,p.y));
   }else if(site==2){
     if(p.y<0.||p.z< -17.||p.z>8.)return 0.;
     for(int i=6;i<8;i++){
@@ -54,7 +54,7 @@ float scatter(vec3 p,int site){
       if(x>0.&&x<b.y){
         vec2 off=vec2(p.z-a.z-x*b.w,p.y-a.y+x*b.z);
         float streak=.392+1.451*pow5(.5+.5*cos(off.y*9.2+.093*off.x));
-        res+=.412*streak*opening(off/vec2(a.w,b.x))*slit(off.y,1.74)*slit(off.x,.867)*(1.-smoothstep(.19,1.,x/b.y));
+        res+=.35*streak*opening(off/vec2(a.w,b.x))*slit(off.y,1.74)*slit(off.x,.867)*(1.-smoothstep(.19,1.,x/b.y));
       }
     }
   }else if(site==3){

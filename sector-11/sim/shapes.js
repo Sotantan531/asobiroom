@@ -163,17 +163,22 @@ export function gateShape(gate, progress = gate.progress || 0, out = shape(gate)
 // each spindle, side and crossbar follows the actual moving ironwork.
 export function grilleShapes(gate) {
   const pieces = [];
+  if (gate.cores) {
+    for (const [x,y,z,w,h,d] of gate.cores) bar(x,y,{w,h,d},z);
+    return pieces;
+  }
   if (gate.opaque !== false || !gate.bars) return pieces;
-  function bar(u, y, dimensions) {
+  function bar(u, y, dimensions, depth=0) {
     const part = shape({ x:0, y:0, z:0, solid:false, ...dimensions });
     part.offset = u;
+    part.depth = depth;
     part.floor = y;
     part.rot = gate.rot || 0;
     pieces.push(part);
   }
   for (let i = 0; i < gate.bars; i++) {
     const u = gate.w * ((i + 1) / (gate.bars + 1) - 0.5);
-    bar(u, 0, { r:gate.barRadius || 0.025, h:gate.h });
+    bar(u, 0, { r:(gate.barRadius || 0.025)*0.92, h:gate.h });
   }
   for (const center of [0.056, gate.h * 0.24, gate.h * 0.73, gate.h - 0.104])
     bar(0, center - 0.036, { w:gate.w, h:0.072, d:0.075 });
@@ -184,6 +189,7 @@ export function grilleShapes(gate) {
 
 export function alignGrille(pieces, body) {
   for (const p of pieces)
-    place(p, body.x + p.offset * body.c, body.y + p.floor, body.z - p.offset * body.s, p.rot);
+    place(p, body.x + p.offset * body.c + p.depth * body.s, body.y + p.floor,
+      body.z - p.offset * body.s + p.depth * body.c, p.rot);
   return pieces;
 }

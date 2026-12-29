@@ -66,8 +66,7 @@ export function brocade(yard,others){
       yard.put(id,p,{near:10});
     }
     if(p.id==='cloth'){
-      const q=p.room==='cellar'?p:{...p,rot:p.x<24?PI/2:-PI/2};
-      yard.put(yard.design('shroud',sheet),q);
+      yard.put(yard.design('shroud',sheet),p);
     }
     if(p.id==='paper')yard.put(yard.design('dry ink',m=>script(m,.264,.187,false),false),p,{limit:13,shadow:false});
     if(p.id==='plan')yard.put(yard.design('abbey drawing',plan,false),p,{limit:15,shadow:false});

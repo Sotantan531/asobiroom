@@ -20,7 +20,7 @@ export function catacombs(b) {
   for(const z of [9.26,16.53,22.07])pier(29.48,-4,z,.35,2.28,'timber');
   prop('cart',25.3,-4,15.89,S);
   box(25.3,-4,15.89,2.04,1.05,1.09,0,{kind:'cart'});
-  prop('cloth',24.06,-2.36,13.49,0,1.48);
+  prop('cloth',24.052,-2.383,13.249,0,1.39);
   prop('lantern',33.69,-2.42,10.68,W);
   prop('lantern',22.27,-2.32,14.86,E);
   prop('lantern',25.16,-2.31,23.68,N);
@@ -100,8 +100,8 @@ export function catacombs(b) {
   }
   for(const [x,z,a] of [[.685,13.79,.83],[-5.7,13.74,1.55],[.98,8.72,-1.24],[-5.66,-1.96,1.19],[-5.84,18.23,.87]]){
     prop('skull',x,-3.998,z,a,.94);
-    prop('bone',x+.141,-3.983,z+.109,a+.61,.89);
-    prop('bone',x-.158,-3.968,z+.122,a-1.18,.74);
+    prop('bone',x+.141,-3.995,z+.109,a+.61,.89);
+    prop('bone',x-.158,-3.992,z+.122,a-1.18,.74);
   }
   for(const z of [-5.33,-1.61,6.57,10.38,14.14,17.98,21.83]){
     prop('bones',-6.73,-4,z,E);
@@ -114,7 +114,7 @@ export function catacombs(b) {
     box(.13,-4,z,1.074,2.93,3.47,0,{kind:'bones'});
     for(const s of [-1,1]){
       prop('bones',.13+s*.009,-4,z,s>0?E:W);
-      prop('lantern',.13+s*.548,-2.18,z+1.506,s>0?E:W,.942);
+      prop('lantern',.13+s*.548,-2.18,z+1.651,s>0?E:W,.942);
     }
   }
   // The grille is at the very top of an angled light shaft. It lights the
@@ -245,7 +245,7 @@ function finalPassage(b) {
   for(const x of [-4.54,4.54]){
     prop('gears',x,-4,-32.86,0,.88,{moving:'seal'});
     box(x,-4,-32.86,5.32,3.2,1.42,0,{kind:'mill'});
-    prop('lantern',x,-2.18,-31.96);
+    prop('lantern',x+Math.sign(x)*2.443,-2.18,-32.45);
   }
   prop('lantern',8.71,-2.36,-31.57,W);
   prop('lantern',-8.71,-2.36,-31.57,E);

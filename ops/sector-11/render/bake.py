@@ -26,6 +26,9 @@ occ=np.empty((ny*2,nz*2,nx*2),dtype=np.uint8)
 occ.fill(0)
 N=1792
 contact=np.ones((N,N,3),np.float32)
+# Hundreds of column members and close fitting prisms are a union. Repeated
+# contact multiplication at one joint would build a false halo of darkness.
+cores=np.ones_like(contact)
 def box(a):
     x,y,z=a['x'],a['y'],a['z']
     r=a.get('r',0)
@@ -59,9 +62,11 @@ def box(a):
         g=np.maximum(0,dist)
         a0=np.clip((y-height)/.72,0,1)
         amp=(1-.68*a0)*min(1,h*4)*(.93 if kind in ['wall','pier','shelf','foot'] else .81)
-        contact[sz,sx,i]*=1-amp*(.49*np.exp(-g*2.98)+.51*np.exp(-g*16.84))
+        k=1-amp*(.49*np.exp(-g*2.98)+.51*np.exp(-g*16.84))
+        if kind=='optical':np.minimum(cores[sz,sx,i],k,out=cores[sz,sx,i])
+        else:contact[sz,sx,i]*=k
 for item in data['geometry']:box(item)
-contact=np.clip(contact,.15,1)
+contact=np.clip(contact*cores,.15,1)
 publish(contact,'contact.webp')
 print('footprints',len(data['geometry']),flush=True)
 density=occ.reshape(ny,2,nz,2,nx,2).mean(axis=(1,3,5),dtype=np.float32)

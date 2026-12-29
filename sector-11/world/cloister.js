@@ -118,7 +118,7 @@ export function cloister(b) {
     pier(x,0,-23.19,.44,6,'timber');
     prop('lantern',x,2.04,-23.64,N);
   }
-  prop('hanging',-33.3,4.42,-19.53,0,1,{chain:9.22});
+  prop('hanging',-33.3,4.42,-19.53,0,1,{chain:10.317});
   prop('lantern',-17.24,2.07,-24.18,W);
   furniture('barrel',-35.14,0,-26.93,0,.63,.63,.94);
   furniture('crate',-35.02,0,-25.98,.24,.81,.81,.81);

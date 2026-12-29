@@ -1,3 +1,4 @@
+import {fitting} from '../world/anchors.js';
 import {loadPack} from '../art/load.js';
 import {orient} from '../engine/yard.js';
 
@@ -37,6 +38,20 @@ export async function workshop(yard,progress){
   return key=>shapes[key];
 }
 
+// A chased iron neck connects the lamp's mounting plate to the nearest
+// real wall, pier, wooden side board or stationary winch support.
+function seat(m,depth){
+  const k=depth*.001;
+  m.paint('iron').box(0,.182,-k*.5,.066,.305,k+.006,.005);
+  m.paint('brass',.71).box(0,.14,-.012,.083,.397,.024,.008);
+  if(k>.064){
+    m.paint('iron').box(0,.138,-k+.018,.115,.399,.04,.009);
+    for(const y of [.225,.443]){
+      m.paint('brass',.63).box(0,y,-k*.51,.088,.025,k,.004);
+      if(!m.far)for(const s of [-1,1])m.paint('steel').ball(.043*s,y+.012,-k*.245,.007,.011,.011,6,4);
+    }
+  }
+}
 export function furnishing(yard,map){
   const hanging=[], lights=new Map(),others=[];
   let ossuary=0;
@@ -45,6 +60,11 @@ export function furnishing(yard,map){
     if(!yard.templates.has(id)){others.push(p);continue;}
     const swings=['hanging','chandelier','bell'].includes(id);
     const t=yard.put(id,p,{near:ranges[id]??8,dynamic:swings});
+    if(id==='lantern'){
+      const depth=fitting(p)??100;
+      if(depth>0)yard.put(yard.design('corbel/'+depth,m=>seat(m,depth)),
+        {...p,y:p.y+.334*(p.scale-1),scale:1},{near:4});
+    }
     if(swings)hanging.push(t);
     lights.set(p,t);
     if(yard.templates.has(id+'Clear'))yard.put(id+'Clear',p,{transparent:true,shadow:false,near:10,limit:18});

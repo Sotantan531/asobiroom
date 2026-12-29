@@ -1,0 +1,167 @@
+// Loopback-only independent pixel oracle. A pixel is a sufficient witness of
+// visibility. Zero pixels (aliasing, LOD, geometry deliberately ignored by
+// optics) is NOT evidence that a statue should move. No readback in the game.
+import * as T from './engine/three.js';
+import {stage} from './engine/stage.js';
+import {buildMap} from './world/map.js';
+import {createSimulation,prewarm} from './sim/index.js';
+import {createSpace} from './sim/space.js';
+import {createNavigation} from './sim/navigation.js';
+import {createVision} from './sim/vision.js';
+import {doorShape,gateShape,grilleShapes,alignGrille} from './sim/shapes.js';
+import {facing,horizontal,distance,randomStream,PLAYER,STATUE} from './sim/tuning.js';
+import {palette} from './engine/surface.js';
+
+const map=buildMap(),view=await stage(document.querySelector('canvas'),map,{compact:true});
+for(const _ of prewarm(map,view.geometry)){}
+const {yard,scene,visible,prepare,renderer,camera}=view.qa;
+const sim=createSimulation(map,{geometry:view.geometry,seed:571});
+const s=sim.state,space=createSpace(map),nav=createNavigation(map,space);
+const sight=createVision(space,view.geometry);
+const candidates=nav.points.filter(p=>nav.home[p.id]>=0);
+const pass=new T.ShaderMaterial({
+  vertexShader:`
+    attribute vec4 finish;
+    varying float id;
+    varying float depth;
+    void main(){
+      id=finish.w*255.;
+      mat4 w=modelMatrix;
+      #ifdef USE_INSTANCING
+        w*=instanceMatrix;
+      #endif
+      vec4 p=viewMatrix*w*vec4(position,1.);
+      depth = -p.z;
+      gl_Position=projectionMatrix*p;
+    }`,
+  fragmentShader:`
+    varying float id;
+    varying float depth;
+    void main(){
+      float z=floor(depth*512.+.5);
+      gl_FragColor=vec4(abs(id-${palette.hunter.id}.0)<.25?1.:0.,floor(z/256.)/255.,mod(z,256.)/255.,1.);
+    }`, side:T.DoubleSide,
+});
+const W=innerWidth,H=innerHeight,aspect=W/H;
+const target=new T.WebGLRenderTarget(W,H);
+const output=new Uint8Array(W*H*4);
+scene.overrideMaterial=pass;
+renderer.setRenderTarget(target);
+renderer.setClearColor(0,0);
+camera.layers.set(0);
+camera.aspect=aspect;
+const auxiliaries=[];
+for(const b of yard.batches)for(const t of b.items)
+  if(t.p===map.hunters[1]||t.p===map.hunters[2])auxiliaries.push(t);
+if(auxiliaries.length!==16)throw Error('Invalid control sample');
+const doors=s.doors.map(d=>doorShape(d)),gates=s.gates.map(g=>gateShape(g));
+const bars=s.gates.map(g=>grilleShapes(g));
+space.dynamic.push(...doors,...gates,...bars.flat());
+function devices(angles,progress){
+  for(const [i,d] of s.doors.entries())doorShape(d,d.angle=angles[i],doors[i]);
+  for(const [i,g] of s.gates.entries())alignGrille(bars[i],gateShape(g,g.progress=progress[i],gates[i]));
+}
+const ray=new T.Vector3();
+function check({eye,h,angles,progress,level}){
+  Object.assign(s.hunters[0],h);
+  devices(angles,progress);
+  sight.setCamera(eye,aspect);
+  const frozen=sight.visible(h);
+  camera.fov=eye.fov;
+  camera.updateProjectionMatrix();
+  camera.position.set(eye.x,eye.y,eye.z);
+  camera.rotation.set(eye.pitch,-eye.yaw,0,'YXZ');
+  camera.updateMatrixWorld();
+  prepare(s,eye);
+  for(const handle of auxiliaries)handle.active=false;
+  const region=visible(eye.room,camera,s);
+  // Keep the same frustum, room and occlusion culling and near/far choices
+  // as the shipped scene. Glass, rain and flame are not opaque occluders.
+  yard.select(camera,[.54,.77,1,1.36][level],false,region);
+  for(const o of scene.children)if(o.material?.transparent)o.visible=false;
+  renderer.info.reset();
+  renderer.render(scene,camera);
+  renderer.readRenderTargetPixels(target,0,0,W,H,output);
+  let pixels=0,blockers=[];
+  for(let j=0;j<output.length;j+=4){
+    if(output[j]!==255)continue;
+    pixels++;
+    if(!frozen&&blockers.length<5){
+      const i=j/4,px=i%W,py=Math.floor(i/W);
+      const depth=(output[j+1]*256+output[j+2])/512;
+      ray.set((px+.5)*2/W-1,(py+.5)*2/H-1,.2).applyMatrix4(camera.projectionMatrixInverse);
+      ray.multiplyScalar(-depth/ray.z).applyMatrix4(camera.matrixWorld);
+      const b=space.hit(eye,ray);
+      if(!blockers.some(t=>t.block===b))blockers.push({px,py,y:ray.y,block:b});
+    }
+  }
+  return {frozen,pixels,blockers,triangles:renderer.info.render.triangles};
+}
+let random,focus;
+const screens=[
+  ...map.piers,...map.doors,...map.gates,...map.stacks,...map.rails,...map.benches,
+  ...map.props.filter(p=>['fountain','hearth','gears','tree','booth','tomb','bones','chair','table','organ','wardrobe',
+    'desk','pedestal','crate','collapse','ladder','wheel'].includes(p.id)),
+];
+const choose=a=>a[Math.floor(random()*a.length)];
+function valid(type){
+  for(let i=0;i<1000;i++){
+    const p=choose(candidates);
+    if(!space.collision(p.x,p.y,p.z,type))return space.describe({...p});
+  }
+  throw Error('No reachable point');
+}
+// Aim through the corners of actual piers, furniture, stalls and doors,
+// with controls on both sides of their projected contour.
+function around(o){
+  const r=o.rot??0;
+  const center=o.angle!=null||map.doors.includes(o)?o.w*.5:0;
+  const near=(a,t,u,h,profile)=>{
+    const x=o.x+Math.cos(r)*center+Math.cos(a)*t+Math.sin(a)*u;
+    const z=o.z-Math.sin(r)*center-Math.sin(a)*t+Math.cos(a)*u;
+    const p=nav.points[nav.cell({x,y:o.y+h,z},true)];
+    if(!p||Math.hypot(x-p.x,z-p.z)>1.57||space.collision(p.x,p.y,p.z,profile))return null;
+    return space.describe({...p});
+  };
+  for(let i=0;i<16;i++){
+    const a=r+(random()-.5)*Math.PI*.97;
+    const t=(o.r??(o.w??1.2)*.5)*(random()*2.22-1.11);
+    const s=random()<.5?-1:1;
+    const high=choose([0,0,0,0,0,0,0,0,6,-6,4,-4]);
+    const p=near(a,t,s*(1+random()*4.75),high,PLAYER);
+    if(!p)continue;
+    const q=near(a,t+(random()-.5)*.86,-s*(1+random()*5.63),0,STATUE);
+    if(q&&horizontal(p,q)>1.06)return [p,q];
+  }
+}
+function generate(k){
+  const angles=doors.map(()=>choose([0,0,.12,-.063,.35,-.71,1.4,Math.PI/2,-Math.PI/2]));
+  const progress=gates.map(()=>choose([0,0,.31,.6,1]));
+  devices(angles,progress);
+  let p,q;
+  const o=focus?screens[k%screens.length]:null;
+  if(o)[p,q]=around(o)??[];
+  if(!p){
+    p=valid(PLAYER);
+    const range=choose([6,10,16,19,20,29]);
+    do{q=valid(STATUE);}while(horizontal(p,q)<1||distance(p,q)>range);
+  }
+  const h={x:q.x,y:q.y,z:q.z,room:q.room,pose:k%4,expression:(k>>2)%4,yaw:random()*Math.PI*2};
+  const fov=choose([68,68,70.4,81]);
+  const edge=Math.atan(Math.tan(fov*Math.PI/360)*aspect);
+  const yaw=facing(p,q)+(k%5===0?(random()<.5?-1:1)*(edge+random()*.1-.05):(random()-.5)*.72);
+  const pitch=Math.atan2(q.y+1.1-p.y-PLAYER.eye,horizontal(p,q))+(random()-.5)*.22;
+  const eye={x:p.x,y:p.y+PLAYER.eye,z:p.z,room:p.room,yaw,pitch,fov,near:.035,far:120};
+  return {eye,h,angles,progress,level:(k>>4)%4,focus:o?.id??o?.style};
+}
+window.reset=([seed,targeted])=>{random=randomStream(seed);focus=targeted;return candidates.length;};
+window.replay=check;
+window.batch=(start,count)=>{
+  const records=[];
+  for(let j=start;j<start+count;j++){
+    const input=generate(j),result=check(input);
+    records.push({j,...result,...input});
+  }
+  return records;
+};
+window.ready=true;

@@ -42,22 +42,22 @@ function firmament(uniforms){
       uniform float uTime, uMoon, uThunder;
       void main(){
         vec3 v=normalize(ray);
-        vec3 moon=normalize(vec3(-.91,.538,-1.));
+        vec3 moon=normalize(vec3(-.786,.529,-1.));
         vec3 relative=v-moon;
         float d=length(relative);
         vec2 st=v.xz*2.6/(v.y+.52)+vec2(uTime*.0097,0.);
         float s=curl(st+vec2(.054,uTime*.0027));
         float lower=curl(st*2.18-vec2(uTime*.0173,0.));
         float density=smoothstep(.377,.747,s*.691+lower*.462);
-        float silver=exp(-d*8.16)*1.16;
-        vec3 cloud=mix(vec3(.015,.025,.051),vec3(.103,.206,.383),s*s);
-        vec3 sky=mix(vec3(.036,.067,.143),vec3(.0039,.011,.028),smoothstep(.2,.88,v.y));
+        float silver=exp(-d*9.62)*.792;
+        vec3 cloud=mix(vec3(.011,.021,.038),vec3(.083,.149,.266),s*s);
+        vec3 sky=mix(vec3(.021,.049,.087),vec3(.0039,.011,.028),smoothstep(.2,.88,v.y));
         sky=mix(sky,cloud,density);
         sky+=vec3(.31,.486,.901)*silver*(.334+.777*density)*(1.-.88*smoothstep(.54,1.,s));
         vec2 q=vec2(dot(relative,normalize(cross(moon,vec3(0,1,0)))),relative.y)/.028;
         float stone=.19+.82*curl(q*1.92+vec2(3.,.8))+.162*curl(q*4.7);
         float disc=1.-smoothstep(.026,.028,d);
-        sky+=vec3(1.76,2.07,2.36)*disc*(.89-.815*smoothstep(.319,.779,lower))*stone;
+        sky+=vec3(1.53,1.89,2.35)*disc*(1.32-.436*smoothstep(.319,.778,lower))*stone;
         sky+=vec3(.071,.21,.417)*uThunder;
         sky*=.34+.66*uMoon;
         sky=mix(vec3(.009,.014,.023),sky,smoothstep(.012,.226,v.y));

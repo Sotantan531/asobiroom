@@ -274,10 +274,14 @@ void main(){
   if(id==9)color=vec3(1.,.432,.124)*(2.87+.29*sin(uTime*6.31+P.x+P.z));
   if(id==30)color=vec3(.47,.824,1.67)*(.217+.783*moon)*(.72+.26*slow);
   if(id==19){
-    vec3 skySpec=vec3(.113,.186,.36)*(.244+.624*sat(R.y*.89+.35));
+    vec3 skySpec=vec3(.168,.211,.304)*(.244+.624*sat(R.y*.89+.35));
     float foam=weather(P.xz*12.+vec2(P.y*28.+uTime*7.13,P.y*32.+uTime*6.34));
     color+=skySpec*(.72+1.56*foam)*(.25+.75*moon);
-    if(n0.y<.74)color+=vec3(.116,.159,.238)*foam;
+    if(n0.y<.74){
+      float strand=.5+.5*sin(69.*P.y+uTime*13.9+4.*foam);
+      float silver=pow5(abs(dot(n,V)))+.384+.466*strand;
+      color+=vec3(.379,.417,.482)*silver*foam;
+    }
   }
   if(id==26){color=ambient*1.54+illumination;transparency=.15+film*.49;}
   if(id==24)color=albedo*(ambient+.51*bounce);

@@ -1,4 +1,5 @@
 import {PI,TAU,cos,sin,min,max,abs,span,circle,local} from '../engine/mason.js';
+import {fitting} from '../world/anchors.js';
 import {orient} from '../engine/yard.js';
 import {pointed,foil} from './tracery.js';
 import {clamp,smooth} from '../sim/tuning.js';
@@ -209,10 +210,8 @@ export function machinery(yard,map,props){
   for(const h of props.hanging){
     const p=h.p;
     if(p.id==='bell')continue;
-    const ceiling=p.room==='nave'?21.09:p.room==='library'?13.36:
-      p.room==='entry'?10.98:p.room==='procession'?5.82:p.y+(p.chain??2.64)+.342;
-    const height=ceiling-p.y;
-    if(height>.069)yard.put(yard.design('chain/'+height.toFixed(2),m=>links(m,height,p.id==='chandelier'?1.08:.68)),
+    const height=(fitting(p)??((p.chain??2.64)+.342)*1000)*.001;
+    if(height>.069)yard.put(yard.design('chain/'+p.id+'/'+height.toFixed(3),m=>links(m,height,p.id==='chandelier'?1.08:.68)),
       {...p,scale:1},{near:p.id==='chandelier'?8:5});
   }
   return (s,time,fx)=>{

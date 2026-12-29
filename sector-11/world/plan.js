@@ -91,8 +91,8 @@ export function plan() {
         // Five symmetric voussoir sections approximate the small arch heads
         // for sight rays. The visual archivolts use the continuous profile.
         for(let j=0;j<10;j++){
-          const t0=Math.min(1,Math.abs(j-4.5)/5);
-          const hh=cut.rise*(1-Math.sqrt(Math.max(0,1-t0**1.4)));
+          const t0=(Math.abs(j-4.5)-.5)/5, k=Math.cos(1.203)+(1-Math.cos(1.203))*t0;
+          const hh=cut.rise*(1-Math.sqrt(1-k*k)/Math.sin(1.203));
           const [bx,bz]=coords(start+w*(j+.5)/10);
           if(hh>.01)box(bx,cap-hh,bz,w/10,hh,d,rot,{kind:'spandrel',solid:false});
         }
@@ -110,10 +110,10 @@ export function plan() {
     const n=Math.max(1,Math.round(w/(style==='wood'?.24:.53)));
     m.rails.push({room,x,y,z,w,rot,h,style,n});
     box(x,y,z,w,h,.17,rot,{opaque:false,kind:'rail'});
-    box(x,y,z,w,.15,.17,rot,{solid:false,kind:'sill'});
+    box(x,y+.005,z,w,.13,.166,rot,{solid:false,kind:'sill'});
     box(x,y+h-.13,z,w,.13,.18,rot,{solid:false,kind:'coping'});
     for(let i=0;i<=n;i++){
-      post(x1+(x2-x1)*i/n,y,z1+(z2-z1)*i/n,style==='wood'?.032:.058,h,{solid:false,kind:'baluster'});
+      post(x1+(x2-x1)*i/n,y,z1+(z2-z1)*i/n,style==='wood'?.022:.038,h,{solid:false,kind:'baluster'});
     }
   }
   function ramp(x1,y1,z1,x2,y2,z2,w,style='stone',rails='both',steps=Math.round((y2-y1)/.175)) {
@@ -135,18 +135,6 @@ export function plan() {
     m.benches.push({x,y,z,rot,room,scale});
     const w=3.5*scale;
     box(x,y,z,w,1.03*scale,.62*scale,rot,{opaque:false,kind:'pew'});
-    const plank=(a,b,w,d,dy,h)=>box(x+Math.cos(rot)*a+Math.sin(rot)*b,y+dy*scale,
-      z-Math.sin(rot)*a+Math.cos(rot)*b,w,h*scale,d,rot,{solid:false,kind:'plank'});
-    plank(0,.04*scale,w,.56*scale,.4,.06);
-    plank(0,-.193*scale,w,.09*scale,.45,.224);
-    plank(0,-.252*scale,w,.099*scale,.67,.282);
-    plank(0,.185*scale,w,.054*scale,.25,.16);
-    plank(0,-.117*scale,w,.078*scale,.053,.104);
-    plank(0,0,.084*scale,.48*scale,.094,.311);
-    for(const sign of [-1,1]){
-      plank(sign*1.68*scale,0,.085*scale,.6*scale,0,.55);
-      plank(sign*1.68*scale,-.2*scale,.085*scale,.18*scale,.55,.45);
-    }
   }
   function stack(x,y,z,w,h,rot=0,rows=6,double=false) {
     const d=double?.9:.52;

@@ -1,0 +1,98 @@
+import {cores} from './cores.js';
+import {order} from './orders.js';
+
+// Capsule clearance stays independent of sight. The shoulder of a figure,
+// trestle or plinth can stop a body but leave a clear line past its edge.
+// Every optical part is placed in the same local axes as the visible mesh.
+function parts(map,p){
+  const size=p.scale??1,s=Math.sin(p.rot||0)*size,c=Math.cos(p.rot||0)*size;
+  const common={room:p.room,solid:false,kind:'optical',source:p.id??p.style};
+  function box(x,y,z,w,h,d){
+    map.boxes.push({...common,x:p.x+c*x+s*z,y:p.y+y*size,z:p.z+c*z-s*x,
+      rot:p.rot??0,w:w*size,h:h*size,d:d*size});
+  }
+  function post(x,y,z,r,h){
+    map.cylinders.push({...common,x:p.x+c*x+s*z,y:p.y+y*size,z:p.z+c*z-s*x,r:r*size,h:h*size});
+  }
+  return {box,post};
+}
+
+function colonnade(map,p){
+  const {post}=parts(map,p);
+  const {r,h}=p;
+  const {foot,capital,members,radius}=order(r,h,p.style);
+  const x=foot-.078,y=h-capital+.018;
+  // Inset from both the octagonal distant section and the recessed
+  // drum joints. The attached members cast independent silhouettes.
+  post(0,0,0,r*radius*.922,h);
+  for(const a of members)post(a.x,x,a.z,r*a.ratio*.92,y-x);
+  post(0,0,0,r*.791,foot*.434);
+  post(0,0,0,r*.702,foot*.68);
+  post(0,0,0,r*.664,foot);
+  post(0,h-capital,0,r*.654,capital);
+  post(0,h-capital*.49,0,r*.75,capital*.49);
+  post(0,h-capital*.14,0,r*.88,capital*.14);
+}
+function mill({box}){
+  // The rotating teeth and interrupted spokes are see-through. Only the
+  // fixed members in scene/machinery.js block the intervening gaps.
+  box(0,0,0,5.69,.349,1.31);
+  box(0,3.07,-.08,5.82,.33,.824);
+  box(0,1.397,-.29,5.81,.536,.501);
+  for(const x of [-2.776,2.776])box(x,.322,-.16,.179,2.86,.833);
+  for(const x of [-1.84,0,1.84]){
+    box(x,.283,-.48,.332,2.84,.21);
+    box(x,1.373,-.61,.635,.571,.186);
+    box(x,1.591,-.54,.131,.131,1.053);
+  }
+}
+function fountain({post}){
+  // Water is transparent for sight. The stone coping crosses the sight
+  // line at the lips of both bowls. The urn above is much narrower.
+  post(0,0,0,1.699,.491);
+  post(0,.48,0,.506,.149);
+  post(0,.6,0,.344,.18);
+  post(0,.742,0,.217,.47);
+  post(0,1.22,0,.41,.264);
+  post(0,1.324,0,.657,.195);
+  post(0,1.453,0,.795,.106);
+  post(0,1.48,0,.107,.658);
+}
+
+function coreBoxes(id){
+  return cores[id].map(([a,b,c,x,y,z])=>[(a+x)/2000,b/1000,(c+z)/2000,(x-a)/1000,(y-b)/1000,(z-c)/1000]);
+}
+
+export function occlusion(map){
+  const mesh=new Set([...Object.keys(cores),'mill','figure','barrel','jet','fountain','tree',
+    'pier','foot','cap','collapse']);
+  for(const o of [...map.boxes,...map.cylinders])if(mesh.has(o.kind))o.opaque=false;
+  for(const p of map.piers)colonnade(map,p);
+  let bones=0;
+  for(const p of map.props){
+    const id=p.id==='bones'&&bones++%2?'bones2':p.id;
+    if(id in cores){
+      const {box}=parts(map,p);
+      for(const b of coreBoxes(id))box(...b);
+    }else if(id==='gears')mill(parts(map,p));
+    else if(id==='fountain')fountain(parts(map,p));
+    else if(id==='barrel')parts(map,p).post(0,0,0,.258,.93);
+    else if(id==='tree'){
+      // Raised bark, roots and a tapered bole shared by both tree LODs.
+      const {post}=parts(map,p);
+      post(0,0,0,.046,.059);
+      post(0,.058,0,.033,.153);
+      post(0,.21,0,.025,.084);
+    }else if(id==='collapse')parts(map,p).box(0,0,0,1.37,.465,3.18);
+  }
+  for(const g of map.gates){
+    // Moving members are registered and aligned by the mechanisms system.
+    if(g.style==='altar')g.cores=coreBoxes('altar');
+    if(g.style==='books')g.cores=[
+      [0,0,0,g.w-.11,g.h-.003,.08],
+      ...[-1,1].map(s=>[s*(g.w-.107)*.5,.017,0,.084,g.h-.038,g.d]),
+      [0,0,0,g.w-.07,.207,g.d-.01],[0,g.h-.2,0,g.w-.082,.192,g.d-.012],
+    ];
+    if(g.cores)g.opaque=false;
+  }
+}
