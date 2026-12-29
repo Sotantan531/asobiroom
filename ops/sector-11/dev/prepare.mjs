@@ -65,7 +65,7 @@ async function compile(entry,worker=false,instrument=false){
         const qa=read(here+'/../qa/campaign.js');
         return {contents:start+'\n'+qa,resolveDir:dirname(args.path),loader:'js'};
       });
-      b.onLoad({filter:/\/sector-11\/(art\/load|engine\/textures)\.js$/},args=>({
+      b.onLoad({filter:/\/sector-11\/(art\/load|engine\/source)\.js$/},args=>({
         contents:source(read(args.path)),resolveDir:dirname(args.path),loader:'js'
       }));
     }}]

@@ -75,6 +75,7 @@ async function prepare(canvas,map,options,pool){
   const atmosphere=own(air(scene,camera,u));
   const key=own(sun(renderer,scene,yard,u));
   const candles=own(fire(scene,yard));
+  pool.watchLoss(canvas,scene,key,film);
   let level=2,width=0,height=0;
   progress(2,1);
   function resize(w,h,quality){
@@ -107,5 +108,9 @@ async function prepare(canvas,map,options,pool){
     candles.draw(time,height,sparks);
     film.draw(scene,camera,fx.brightness??1,time,u.uMoon.value*(1+u.uThunder.value));
   }
-  return {resize,render,dispose,geometry,renderer,camera,event:events.event,restore:key.invalidate};
+  function restore(){
+    key.invalidate();
+    return maps.restore();
+  }
+  return {resize,render,dispose,geometry,renderer,camera,event:events.event,restore};
 }

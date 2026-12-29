@@ -25,7 +25,7 @@ function snapshot(s) {
 }
 
 export function recordCampaign({
-  seed=1, level='normal', width=1280, height=720, walk=false, survey=false, verify=false, bob=1,
+  seed=1, level='normal', width=1280, height=720, walk=false, survey=false, full=false, verify=false, bob=1,
 } = {}) {
   const map = buildMap();
   const aspect = width / height;
@@ -57,7 +57,7 @@ export function recordCampaign({
       frames.push(frame);
       game.step(input,ratio);
     },
-  }, { aspect, noDash:walk, survey });
+  }, { aspect, noDash:walk, survey:survey||full, full, turn:full?.10:undefined });
   while (!s.outcome && s.tick < 60*900) {
     frame = [null,null,[]];
     if (!driver.decide()) break;
@@ -66,6 +66,9 @@ export function recordCampaign({
     if (driver.status().stuck > 600) break;
   }
   assert.equal(s.outcome,'escape','No complete run at seed ' + seed + ': ' + JSON.stringify(driver.status()));
+  if(walk)assert.equal(s.dashCount,0);
+  if(survey||full)assert.equal(s.records.size,map.sites.filter(p=>p.type==='record').length);
+  if(full)assert.equal(s.visited.size,map.rooms.length);
   const tape = { options,aspect,frames,checkpoints,marks,outcome:s.outcome };
   if (verify) {
     const decoded = JSON.parse(JSON.stringify(tape));
@@ -87,7 +90,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const tape = recordCampaign({
     seed:Number(seed), level, width:Number(width), height:Number(height),
     verify:process.argv.includes('--verify'), walk:process.argv.includes('--walk'),
-    survey:process.argv.includes('--survey'),
+    survey:process.argv.includes('--survey'), full:process.argv.includes('--full'),
   });
   process.stdout.write(JSON.stringify(tape));
 }

@@ -3,7 +3,7 @@ from local import HERE, website, chrome, new_page
 
 
 def instrument(source):
-    needle = 'return {resize,render,dispose,geometry,renderer,camera,event:events.event,restore:key.invalidate};'
+    needle = 'return {resize,render,dispose,geometry,renderer,camera,event:events.event,restore};'
     assert source.count(needle) == 1
     return source.replace(needle, """
       function prep(state){

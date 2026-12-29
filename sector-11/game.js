@@ -191,7 +191,8 @@ async function restored(ticket) {
   const current=()=>!signal.aborted&&ticket===generation&&phase!=='failed';
   if(!current())return;
   size.reset();
-  view?.restore?.();
+  await view?.restore?.();
+  if(!current())return;
   if(phase==='paused'){
     // Submit a complete frame with the exact pose we froze on. A user
     // can press resume as soon as the modal closes, even on a slow GPU.

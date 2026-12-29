@@ -73,6 +73,8 @@ def run(out, modes):
             page.add_init_script(INIT.replace('__QUALITY__',os.environ.get('QUALITY','medium')))
             errors, logs = [], []
             page.on('pageerror',lambda e: errors.append(str(e)))
+            page.on('console',lambda m:errors.append(m.text[:192]) if m.type=='warning' and
+                    ('INVALID_' in m.text or 'Resource cleanup failed' in m.text) else None)
             page.on('console',lambda m: logs.append(m.text[:170]) if m.type=='error' else None)
             page.goto(url+'#'+mode,wait_until='domcontentloaded')
             if mode in ('net','damaged','image'):
@@ -113,6 +115,7 @@ def run(out, modes):
                     document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)===t;
                 }""")
                 page.screenshot(path=out/'restoring.png')
+                page.context.set_offline(True)
                 page.evaluate('ext.restoreContext()')
                 page.wait_for_function("!inspectRun().lost && inspectRun().geometry>0")
                 assert page.locator('#pauseMenu').is_visible()

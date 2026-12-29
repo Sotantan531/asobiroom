@@ -62,3 +62,14 @@ python3 -B ops/sector-11/qa/retina.py "$tmp/edges" --focus --seed 782142 --width
 node ops/sector-11/qa/shadows.mjs
 python3 -B ops/sector-11/qa/lightfield.py
 ```
+
+## 読込後のメモリと画面の復元
+
+`texels.py` では、読み込んだ20枚の WebP のデコード結果、Three.js の転送直後の各データ長、開発者ツールの `Runtime.getHeapUsage.backingStorageSize`、実際のサンプラーで異なる層と縮小段階を描いたフレームを検査する。ネットワークをオフにし、`WEBGL_lose_context` で2回続けて復元する。再取得、同時に要求された復元の二重処理、古いコンテキストに属するリソースの操作、GPU出力の変化を検出する。画像の展開に createImageBitmap と HTMLImageElement の両方を試す。数値にGPUメモリやブラウザ全体のメモリは含まれない。
+
+`recovery.py` ではゲーム本体を起動する。読込失敗と中断、ゲーム中に画面が消えた際のメニュー遷移、オフライン復旧前後のシミュレーション時刻と3体の位置の一致、入力の再開、離脱時のイベントと画像の解放を調べる。
+
+```sh
+python3 -B ops/sector-11/qa/texels.py
+python3 -B ops/sector-11/qa/recovery.py "$tmp/restore"
+```

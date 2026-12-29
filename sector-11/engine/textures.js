@@ -1,22 +1,11 @@
 import * as T from './three.js';
+import {sourceBank} from './source.js';
 import {yieldTask} from './resources.js';
 import {lettering} from '../scene/inscriptions.js';
 import {puddles} from '../scene/seepage.js';
 import {stones} from './surface.js';
 import {clusters,emitters} from '../scene/lamps.js';
 
-async function bitmap(name,{signal,check}){
-  check();
-  const res=await fetch(new URL('../surfaces/'+name+'.webp',import.meta.url),{signal});
-  if(!res.ok)throw Error(name+' '+res.status);
-  const blob=await res.blob();
-  check();
-  if(typeof createImageBitmap==='function')return createImageBitmap(blob);
-  const url=URL.createObjectURL(blob),img=new Image();
-  img.src=url;
-  try { await img.decode(); } finally { URL.revokeObjectURL(url); }
-  return img;
-}
 function surface(w,h=w){
   const el=document.createElement('canvas');
   el.width=w;el.height=h;
@@ -31,7 +20,7 @@ function tile(t){
   t.needsUpdate=true;
   return t;
 }
-async function arrays(n,advance,pool){
+async function arrays(n,advance,pool,bitmap){
   const ctx=surface(n);
   const size=n*n*4;
   const data=new Uint8Array(size*stones.length*2);
@@ -41,7 +30,7 @@ async function arrays(n,advance,pool){
   let next=0,last=performance.now();
   async function load(){
     while(next<names.length){
-      const k=next++,image=await bitmap(names[k],pool);
+      const k=next++,image=await bitmap(names[k]);
       try {
         pool.check();
         ctx.drawImage(image,0,0,n,n);
@@ -57,24 +46,23 @@ async function arrays(n,advance,pool){
   await Promise.all(Array.from({length:n===512?2:3},load));
   pool.check();
   ctx.canvas.width=ctx.canvas.height=1;
-  const t=pool.own(tile(new T.DataArrayTexture(data,n,n,names.length)));
+  return data;
+}
+function layerStack(data,n){
+  const t=tile(new T.DataArrayTexture(data,n,n,stones.length*2));
   t.anisotropy=4;
   return t;
 }
-function closeTexture(t){
-  t.dispose();
-  t.image?.close?.();
-}
-async function texture(name,pool){
-  const img=await bitmap(name,pool);
-  const t=pool.own(tile(new T.Texture(img)),closeTexture);
+async function texture(name,bank){
+  const read=()=>bank.bitmap(name);
+  const t=bank.track(tile(new T.Texture(await read())),read);
   t.anisotropy=4;
   return t;
 }
-async function irradiance(pool){
+async function irradiance(pool,bitmap){
   const x=240,z=222,y=96,ctx=surface(x,z);
   const bytes=new Uint8Array(x*z*y*4);
-  const img=await bitmap('irradiance',pool);
+  const img=await bitmap('irradiance');
   try {
     let last=performance.now();
     for(let j=0;j<y;j++){
@@ -88,7 +76,10 @@ async function irradiance(pool){
     }
     pool.check();
   } finally { img.close?.(); }
-  const t=pool.own(new T.Data3DTexture(bytes,x,z,y));
+  return bytes;
+}
+function volume(bytes){
+  const t=new T.Data3DTexture(bytes,240,222,96);
   t.minFilter=t.magFilter=T.LinearFilter;
   t.needsUpdate=true;
   return t;
@@ -111,15 +102,20 @@ export async function textures(map,compact,progress,pool){
   let loaded=0;
   const advance=()=>progress?.(++loaded/(stones.length*2+5));
   const resolved=t=>{advance();return t;};
+  const bank=sourceBank(pool),n=compact?512:1024;
+  const recoverLayers=()=>arrays(n,()=>{},pool,bank.bitmap);
+  const recoverLight=()=>irradiance(pool,bank.bitmap);
   const [layers,glass,bake,contact,type,leadlight]=await Promise.all([
-    arrays(compact?512:1024,advance,pool),texture('glass',pool).then(resolved),
-    irradiance(pool).then(resolved),texture('contact',pool).then(resolved),
+    arrays(n,advance,pool,bank.bitmap).then(bytes=>bank.track(layerStack(bytes,n),recoverLayers)),
+    texture('glass',bank).then(resolved),
+    recoverLight().then(bytes=>bank.track(volume(bytes),recoverLight)).then(resolved),
+    texture('contact',bank).then(resolved),
     lettering(map).then(t=>pool.own(t)).then(resolved),
-    texture('leadlight',pool).then(resolved),
+    texture('leadlight',bank).then(resolved),
   ]);
   pool.check();
   const pools=pool.own(puddles(map));
-  return {layers,glass,bake,index,lights,contact,type,leadlight,lamps,pools,
+  return {layers,glass,bake,index,lights,contact,type,leadlight,lamps,pools,restore:bank.restore,
     setLevel(i,k){
       const l=lamps[i];
       lightArray[i*4+7]=l.power*k;
