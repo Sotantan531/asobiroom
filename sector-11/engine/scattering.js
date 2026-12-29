@@ -1,5 +1,6 @@
 import {transmittance} from './transfer.js';
-import {beam,vent} from '../world/moon.js';
+import {wingShadows} from './wingShadows.js';
+import {beam,vent,reading,cloisterMoon} from '../world/moon.js';
 import {REACH} from './volumes.js';
 // Integrate only the portion of each beam between the eye and the nearest
 // fragment. West windows share the projection used by the PBR material.
@@ -21,6 +22,7 @@ float opening(vec2 q){
   return (1.-smoothstep(.361,.505,abs(q.x)))*(1.-smoothstep(.27,.517,abs(q.y)));
 }
 ${transmittance}
+${wingShadows}
 uniform sampler2D uShadow,uMovingShadow;
 uniform mat4 uSun;
 uniform float uShadowEnable;
@@ -49,7 +51,7 @@ vec3 scatter(vec3 p,int site){
     if(max(abs(uv.x-.5),abs(uv.y-.5))>.5)return vec3(0.);
     return leaded(i,uv,dx)*fade*visibility(p);
   }else if(site==2){
-    return libraryLight(p)*(.67+.189*smoothstep(.9,3.2,p.y));
+    return libraryLight(p)*wingLight(p,false,true)*(.67+.189*smoothstep(.9,3.2,p.y));
   }else if(site==3||site==5){
     if(site==3||p.z< -9.18){
       bool fork=site==5;
@@ -64,12 +66,13 @@ vec3 scatter(vec3 p,int site){
       res=1.33*opening(q/vec2(${vent.w},1.23))*slit(q.x,.165333)*slit(q.y,.43);
     }
   }else if(site==4){
-    float t=p.x+16.87;
+    float t=p.x-(${cloisterMoon.wall});
     if(t<0.||t>6.||p.z< -17.||p.z>19.||p.y<.08)return vec3(0.);
-    float v=p.y+.687*t;
-    float h=mod(p.z-.63*t+17.,4.)-2.;
+    float v=p.y+${cloisterMoon.fall}*t;
+    float h=mod(p.z-${cloisterMoon.drift}*t+17.,4.)-2.;
     res=.135*opening(vec2(h/3.51,(v-3.16)/4.53))*smoothstep(.12,1.5,v);
     res*=.63+.29*cos(v*3.+h*3.53)+.17*cos(h*12.56);
+    res*=wingLight(p,true,true);
   }
   return vec3(res);
 }
@@ -105,8 +108,8 @@ void main(){
       integral+=stride*scatter(eye+dir*(t+jitter*stride),site);
       t+=ds;
     }
-    vec3 toward=site==3?shaftRay(false):site==4?vec3(-1.,.687,-.63):
-      site==5?shaftRay(true):site==2?vec3(-1.,.76,-.22):vec3(-1.,${beam.fall},-${beam.drift});
+    vec3 toward=site==3?shaftRay(false):site==4?vec3(-1.,${cloisterMoon.fall},-${cloisterMoon.drift}):
+      site==5?shaftRay(true):site==2?vec3(-1.,${reading.fall},-${reading.drift}):vec3(-1.,${beam.fall},-${beam.drift});
     float phase=1.+.63*pow5(max(0.,dot(dir,normalize(toward))));
     fog+=integral*phase;
   }

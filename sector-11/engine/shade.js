@@ -1,4 +1,4 @@
-import {beam,crossing,vent} from '../world/moon.js';
+import {beam,crossing,vent,reading,cloisterMoon} from '../world/moon.js';
 import * as T from './three.js';
 import {optics} from './optics.js';
 import {encode} from './reflect.js';
@@ -134,6 +134,7 @@ void main(){
     relief=.68;
     mirror=.128;
   }
+  bool cloisterStone=id==14&&P.x< -11.&&P.x> -17.&&P.z<19.&&P.z> -17.;
   if(id==1||id==2||id==14||id==23){
     float runoff=weather(P.xz*2.92+vec2(P.y*.27));
     float streak=weather(vec2((P.x+P.z)*9.36+slow*.33,P.y*.591));
@@ -177,6 +178,20 @@ void main(){
     rough*=mix(1.,.481,grime);
     if(id==14||id==23){
       relief=.944;rough=max(.297,.84*rough);
+      if(cloisterStone){
+        // Water from the open bays darkens the plinth, the shallow
+        // grooves in the robes and the underside of the cornice.
+        float mottles=weather(P.xz*16.71+P.y*vec2(4.46,8.78));
+        float run=weather(vec2(P.x*24.27+P.z*20.62+runoff*1.44,P.y*2.81));
+        float rain=1.-smoothstep(-16.1,-12.4,P.x);
+        float damp=1.-smoothstep(.684,1.18,P.y);
+        float patina=smoothstep(.51,.75,aging*.47+mottles*.26+run*.27+.156*damp+.037*rain);
+        float polish=smoothstep(.19,.75,n0.y+.13*rain);
+        albedo*=mix(vec3(1.024,1.147,1.296),vec3(.34,.399,.236),patina);
+        albedo*=.931+.22*run;
+        rough=mix(rough,.203+.139*patina+.127*(1.-polish),.4+.25*rain+.32*polish);
+        relief=1.263+patina*.77;
+      }
     }
   }
   if(id==16||paper||id==17||id==15){relief=.37;rough=.49;}
@@ -293,24 +308,28 @@ void main(){
   if(P.y>-.12){
     vec3 L=normalize(vec3(-1.,${beam.fall},-${beam.drift}));
     vec3 sunlight=vec3(0.);
-    bool inside=P.x>-10.66&&P.x<10.9&&P.z>-21.&&P.z<19.;
-    if(inside){
+    vec3 lifted=P+n0*.024;
+    float shadow=1.;
+    if(P.x>-10.66&&P.x<10.9&&P.z>-21.&&P.z<19.){
+      shadow=occlusion(lifted);
       sunlight=lancet(P)*vec3(1.33,2.25,4.08)*(id==7?.54:1.);
       sunlight+=vec3(.071,.128,.259)*(.18+min(sky,1.3));
     }else if(P.x>19.21&&P.x<34.&&P.z>-14.95&&P.z<3.){
-      L=normalize(vec3(-1.,.76,-.22));
+      L=normalize(vec3(-1.,${reading.fall},-${reading.drift}));
+      shadow=wingLight(lifted,false,false);
       sunlight=libraryLight(P)*vec3(.241,.424,.815);
     }else if(P.x<-11.&&P.x>-36.&&P.z>-17.&&P.z<19.){
-      vec3 d=vec3(-1.,.687,-.63);
+      vec3 d=vec3(-1.,${cloisterMoon.fall},-${cloisterMoon.drift});
+      float t=P.x-(${cloisterMoon.wall});
+      if(P.x> -31.)shadow=wingLight(lifted,true,false);
       L=normalize(d);
-      float bead=mod(P.z-(P.x+16.9)*.63+17.,4.)-2.;
+      float bead=mod(P.z-t*${cloisterMoon.drift}+17.,4.)-2.;
       float window=1.-smoothstep(1.39,1.84,abs(bead));
-      float range=1.-smoothstep(4.21,5.64,P.y+(P.x+16.9)*.687);
-      float light=P.x<-16.9?.8:window*range;
+      float range=1.-smoothstep(4.21,5.64,P.y+t*${cloisterMoon.fall});
+      float light=t<0.?.8:window*range;
       if(P.x<-31.)light=.164;
       sunlight=vec3(.293,.48,.935)*light;
     }
-    float shadow=inside?occlusion(P+n0*.024):1.;
     color+=shading(lambert,F,rough,L,V,n,25.,.079)*moon*sunlight*shadow*2.58;
     // Local caustic at the consecrated mensa, brightening with the last stone.
     vec3 delta=(P-vec3(0.,1.,-16.1))*vec3(.253,.31,.37);
@@ -370,6 +389,13 @@ void main(){
         color+=blue*(.005+pane*(.045+.194*rib))*(.12+film*film)*nearDrain*puddle;
       }
     }
+  }
+  if(cloisterStone){
+    // Broad sky reflection from the nine open bays. The viewer sees
+    // the cool stone edges against the pools of warm candlelight.
+    float arch=smoothstep(-.26,.96,-n.x+.26*n.y);
+    float wetRim=pow5(1.-sat(dot(n,V)))*(.8+.24*n.y);
+    color+=moon*skyLevel*ao*(.38+1.08*arch)*(.86*lambert+vec3(.41*wetRim))*vec3(.133,.224,.431);
   }
   if(id==23){
     // Pale stone receives slightly more diffuse interreflection. No emissive
@@ -474,6 +500,7 @@ export function materials(maps) {
   const obj={uLayer:maps.layers,uVolume:maps.bake,uGrid:maps.index,uLamps:maps.lights,
     uPools:maps.pools,uImpacts:Array.from({length:6},()=>new T.Vector4(0,0,0,100)),
     apertures:maps.apertures,uGlass:maps.glass,uLancet:maps.leadlight,uType:maps.type,uContact:maps.contact,uShadow:null,uMovingShadow:null,uSun:new T.Matrix4(),
+    uCourtSun:new T.Matrix4(),uShelfSun:new T.Matrix4(),uFixedWing:null,uLiveWing:null,uWingOn:new T.Vector2(),uWingTexel:new T.Vector2(),
     uHalf:false,uTime:0,uThunder:0,uMoon:1,uSeal:0,uSwell:0,uShadowEnable:0,uShadowTexel:new T.Vector2(),
     uActors:[new T.Vector4(),new T.Vector4(),new T.Vector4()],uRelic:new T.Vector4()};
   const uniforms=Object.fromEntries(Object.entries(obj).map(([k,value])=>[k,{value}]));

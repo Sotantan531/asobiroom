@@ -18,3 +18,5 @@ export const reading={wall:19.25,sill:.84,fall:.76,drift:.22,run:13,
     {z:-12.14,w:3.65,h:7.75,rise:2.23},
   ]};
 export const burial={x:7,y:-.84,z:10.57};
+
+export const cloisterMoon={wall:-16.87,fall:.687,drift:.63};

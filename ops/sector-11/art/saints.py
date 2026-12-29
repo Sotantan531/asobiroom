@@ -9,6 +9,7 @@ from drapery import Drapery
 from habits import arm, armour
 from regalia import orb, palm, scapular, staff, sword, tome, wings
 from ornament import rosette
+from socle import mount
 
 # covering, hand gestures (left/right in model X), face inclination, age,
 # scale and the identifying attribute. Heads pivot at the base of the neck.
@@ -161,6 +162,15 @@ def saint(m, seed, reclined=False):
             posture(m,seed,start,accessories)
 
 
+def gallery(m, seed):
+    # This procedure is for full-height figures standing on a pedestal.
+    # The small reredos and the recumbent knight retain their own supports.
+    if not m.far:
+        m.smoothing=1.058
+    saint(m,seed)
+    mount(m,seed)
+
+
 def pieces(name):
     start=(ord(name[-1])-ord('A'))*6
-    return [('saint'+str(i),partial(saint,seed=i),True) for i in range(start,start+6)]
+    return [('saint'+str(i),partial(gallery,seed=i),True) for i in range(start,start+6)]

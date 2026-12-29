@@ -6,6 +6,7 @@ import {materials} from './shade.js';
 import {Film} from './develop.js';
 import {Yard} from './yard.js';
 import {sun} from './sun.js';
+import {wingUniforms} from './wingShadows.js';
 import {architecture,assemble} from './assembly.js';
 import {air} from '../scene/air.js';
 import {workshop} from '../scene/workshop.js';
@@ -65,7 +66,7 @@ async function prepare(canvas,map,options,pool){
   const {solid,glazing,uniforms:u}=materials(maps);
   // Both shading and in-scattered light see the same cached shell and
   // moving silhouettes, including on the first frame after restoration.
-  for(const k of ['uShadow','uMovingShadow','uSun','uShadowEnable'])film.u[k]=u[k];
+  for(const k of ['uShadow','uMovingShadow','uSun','uShadowEnable',...wingUniforms])film.u[k]=u[k];
   own(solid);own(glazing);
   yard.material=solid;yard.translucent=glazing;
   const {events,updateMachines,updateHunters,updateDoors,updateSites}=await build(assemble(yard,map,maps,u,secret));

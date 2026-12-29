@@ -5,6 +5,7 @@ from atelier import O, Z, smooth, spline
 from faces import MARBLE, FLESH, HEM, gauss
 from drapery import CLERGY, COURT, FRIARS, SLENDER, VEILED
 from ornament import rosette
+from hands import finger, palm_or_thumb
 
 
 def armour(m, seed=2, broken=False):
@@ -102,7 +103,7 @@ def hand(m, wrist, palm, axis, curl, seed, side, gesture,garment):
                              (p.z-.34)*sin(.39))/cos(.39)
             p.y+=(underside-.024+.014*smooth(.061,.138,d)-p.y)*smooth(.003,.087,d)
         return p
-    m.sweep([at(-.025,0,0),at(.008,0,0),at(.041,.002,0),at(.078,0,.004),
+    palm_or_thumb(m,[at(-.025,0,0),at(.008,0,0),at(.041,.002,0),at(.078,0,.004),
              at(.097,0,.009),at(.102,0,.012)],
             [.027,.033,.044,.046,.033,.004],MARBLE,FLESH,9,ref=across,flatten=.563)
     for i in range(4 if not m.far else 2):
@@ -119,24 +120,27 @@ def hand(m, wrist, palm, axis, curl, seed, side, gesture,garment):
             z+=sin(a)*span
             w+=(1.5-j)*(.0005 if grip else .0013)
             points.append(at(d,w,z))
-        m.sweep(points,[width*t for t in (1.097,1.021,.94,.862,.753,.418)],
-                MARBLE,FLESH,6,ref=across,flatten=.81 if m.far else 1.)
+        radii=[width*t for t in (1.097,1.021,.94,.862,.753,.418)]
+        if not m.far and m.name.startswith('saint'):
+            finger(m,points,radii,across,side)
+        else:
+            m.sweep(points,radii,MARBLE,FLESH,6,ref=across,flatten=.81 if m.far else 1.)
     if m.far:
         return
     if gesture=='prayer':
-        m.sweep([at(.015,-.021,.004),at(.033,-.04,.011),at(.057,-.056,.014),
+        palm_or_thumb(m,[at(.015,-.021,.004),at(.033,-.04,.011),at(.057,-.056,.014),
                  at(.084,-.059,.016),at(.095,-.054,.018)],
                 [.018,.016,.013,.011,.003],MARBLE,FLESH,7)
     elif gesture=='heart':
-        m.sweep([at(.012,-.017,0),at(.026,-.033,0),at(.041,-.046,.004),
+        palm_or_thumb(m,[at(.012,-.017,0),at(.026,-.033,0),at(.041,-.046,.004),
                  at(.065,-.057,.01),at(.087,-.056,.019)],
                 [.018,.016,.013,.011,.004],MARBLE,FLESH,7)
     elif gesture=='book':
-        m.sweep([origin,(side*.237,1.127,.306),(side*.239,1.15,.312),
+        palm_or_thumb(m,[origin,(side*.237,1.127,.306),(side*.239,1.15,.312),
                  (side*.231,1.18,.321),(side*.216,1.193,.322)],
                 [.019,.017,.016,.012,.005],MARBLE,FLESH,7)
     else:
-        m.sweep([at(.016,.019,0),at(.028,.039,.012),at(.052,.047,.029),
+        palm_or_thumb(m,[at(.016,.019,0),at(.028,.039,.012),at(.052,.047,.029),
                  at(.079,.042,.042),at(.086,.031,.047)],
                 [.019,.016,.013,.011,.003],MARBLE,FLESH,7)
 

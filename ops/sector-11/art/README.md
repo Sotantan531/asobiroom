@@ -54,7 +54,7 @@ S11_PATINA=1 python3 -B ops/sector-11/art/review.py /tmp/sector11-study processi
 | パック | 原稿と用途 |
 | --- | --- |
 | `mourner0` 〜 `mourner3`、`mourners` | `carvings.mjs`、`mourners.py`。旧作の石像の頭部と胴体 |
-| `processionA` 〜 `processionC` | `saints.py`、`faces.py`、`drapery.py`、`habits.py`、`regalia.py`。回廊の静止像18体 |
+| `processionA` 〜 `processionC` | `saints.py`、`faces.py`、`drapery.py`、`habits.py`、`regalia.py`、`hands.py`、`socle.py`。回廊の静止像18体、表情、指と持物、彫刻下の厚みのある敷石 |
 | `choir`、`vestry`、`reredos` | 長椅子、祭壇、オルガン、燭台、ランタン、シャンデリア、祭壇背面の尖塔群 |
 | `crypt`、`ossuary` | `anatomy.py` の骨格造形、石棺、納骨棚、台座、噴水、樽、木箱 |
 | `scriptorium` | `manuscripts.py`、`instruments.py`、書斎家具、写本、天球儀、地球儀、砂時計 |

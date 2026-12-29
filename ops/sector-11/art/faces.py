@@ -98,7 +98,8 @@ def portrait(m, seed, age=0., feminine=False):
             tone=.82
         return (x,y,z),tone
 
-    n=49 if not m.far else 18
+    detail=not m.far and m.name.startswith('saint')
+    n=64 if detail else 49 if not m.far else 18
     def angle(u):
         a=pi*(2*u-1)
         return a-.663*sin(a)
@@ -135,6 +136,17 @@ def portrait(m, seed, age=0., feminine=False):
             line.append((x,y,skin(x,y)))
             radii.append(.00023+.0021*sin(pi*t)**.727)
         m.sweep(line,radii,MARBLE,.721,6,ref=Y)
+        if detail:
+            # Upper border of the eyelid and fold at the orbital rim.
+            # The join follows the cheek rather than a separate eyeball.
+            lashes=[]
+            for i in range(17):
+                t=i/16
+                x=eye*side+(t-.5)*.039
+                y=.0034*side*(t-.5)+.0088*sin(t*pi)**.77
+                lashes.append((x,y,skin(x,y)+.00034))
+            m.sweep(lashes,[.00018+.00075*sin(i*pi/16) for i in range(17)],
+                    MARBLE,.608,6,ref=Y)
         # Ear helix is pulled close to the jaw and partially covered by hair.
         with m.at((side*.092*breadth,-.025,-.003),rz=-.2*side):
             m.egg(O,(.014,.035,.019),MARBLE,.86,8,6)
@@ -253,13 +265,19 @@ def veil(m, seed, hood):
         drape=fold*(1-v)**.74+.004*edge*(.6-v)
         return (sin(theta)*(w+drape),y-.023*edge*(1-v),
                 cos(theta)*(d+drape+.026*edge)-.018*(1-edge))
-    n=m.steps(36,12)
+    detail=not m.far and m.name.startswith('saint')
+    n=57 if detail else m.steps(36,12)
     m.grid(n,len(rows)-1,cloth,MARBLE,.92,wrap=False,
            tint=lambda u,v,i,j:.852+.103*cos(14*tau*u+.2*j))
     if not m.far:
         for u in (0,1):
-            pts=[cloth(u,j/7,0,j) for j in range(8)]
-            m.sweep(pts,.009 if hood else .006,MARBLE,HEM,6)
+            pts=[cloth(u,j/(9 if detail else 7),0,j) for j in range(8)]
+            m.sweep(spline(pts,2) if detail else pts,.009 if hood else .006,MARBLE,HEM,8 if detail else 6)
+            if detail:
+                ridge=[cloth(.017+.966*u,j/9,0,j) for j in range(8)]
+                m.sweep(spline(ridge,2),.0035,MARBLE,.57,7)
+        if detail and seed in (1,7,11):
+            wimple(m,seed)
     # Turn the cloth back under itself. The interior is visible through
     # the eye opening and briefly in profile when passing a statue.
     def lining(u,v,i,j):
@@ -271,6 +289,28 @@ def veil(m, seed, hood):
             return (lining if i else cloth)(u,v,0,j)
         m.grid(1,9,lip,MARBLE,.61,wrap=False,flip=(u==0))
     m.grid(n,1,lambda u,v,i,j:(lining if j else cloth)(u,0,i,0),MARBLE,.663,wrap=False,flip=True)
+
+
+def wimple(m,seed):
+    """Nuns' tucked inner linen. A narrow fillet frames the brow and ears."""
+    # These controls follow one side of the skull in the same coordinate
+    # system as the individual portrait, from the centre front to the nape.
+    line=[(0,.084,.088),(.029,.081,.085),(.055,.069,.079),
+          (.078,.037,.065),(.083,-.003,.055),(.078,-.043,.061),
+          (.069,-.076,.065),(.055,-.109,.066),(.022,-.14,.062),(0,-.146,.064)]
+    inner=spline(line,3)
+    outer=spline([(0,.127,.064),(.046,.114,.067),(.083,.096,.056),
+                  (.102,.041,.037),(.105,.003,.027),(.099,-.04,.025),
+                  (.089,-.087,.038),(.078,-.133,.041),(.036,-.174,.051),(0,-.18,.051)],3)
+    for side in (-1,1):
+        def pleat(u,v,i,j):
+            p=inner[i].lerp(outer[i],v)
+            p.z+=.0032*sin(pi*v)*(.68+sin(29*u+seed+9*v))+.001
+            return side*p.x,p.y,p.z
+        m.grid(len(inner)-1,5,pleat,MARBLE,.824,wrap=False,flip=side<0,
+               tint=lambda u,v,i,j:.87-.26*v+.044*cos(33*u+13*v))
+        m.sweep([pleat(i/27,0,i,0) for i in range(28)],.0038,MARBLE,.974,7)
+        m.sweep([pleat(i/27,.216,i,0) for i in range(28)],.0017,MARBLE,.547,6)
 
 
 def crown(m, seed, queen=False):

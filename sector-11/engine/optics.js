@@ -1,6 +1,7 @@
 // Direct lighting parts of the surface shader. Linear radiance throughout.
 // Measured distances in metres and a normalized Trowbridge-Reitz lobe.
 import {leaks,impact} from './drips.js';
+import {wingShadows} from './wingShadows.js';
 import {transmittance} from './transfer.js';
 import {beam} from '../world/moon.js';
 export const optics = `
@@ -70,6 +71,7 @@ vec2 rings(vec3 p){
   }
   return r;
 }
+${wingShadows}
 float occlusion(vec3 p){
   if(uShadowEnable<.5) return 1.;
   vec3 q=(uSun*vec4(p,1.)).xyz*.5+.5;
