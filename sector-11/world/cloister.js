@@ -94,6 +94,13 @@ export function cloister(b) {
   floor(-36,13,-31,19);
   ramp(-33.5,-4,5,-33.5,0,13,2.8);
   portal('undercroft',-33.5,-4,5,2.8,3.7);
+  // This flight cuts through solid earth. The vault to the north stops
+  // at the entrance arch. Both retaining walls meet its stone returns,
+  // the tread edges and the pavement above.
+  across(-35.13,5.021,13.073,-4.062,-.232,[],.46,'damp');
+  across(-31.87,5.021,13.073,-4.062,-.232,[],.46,'damp');
+  prop('lantern',-34.886,-1.382,5.973,E,.854);
+  prop('lantern',-32.114,-.821,7.347,W,.773);
   for(const x of [-34.93,-32.07]){
     rail(x,5,x,13,0);
   }

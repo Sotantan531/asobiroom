@@ -75,8 +75,12 @@ window.probe=(offset=0,custom=null)=>{
   camera.position.set(eye.x,eye.y,eye.z);
   camera.rotation.set(eye.pitch,-eye.yaw-offset,eye.roll??0,'YXZ');
   camera.updateMatrixWorld();
-  prepare(state,eye);
-  const region=visible(room,camera,state);
+  // Floor samples inside the opened sanctuary should not put the eye
+  // inside the closed retable. Keep the walking tape's simulation intact.
+  const snapshot=eye.openAltar?{...state,gates:state.gates.map(g=>
+    g.id==='predella'||g.id==='mensa'?{...g,progress:1}:g)}:state;
+  prepare(snapshot,eye);
+  const region=visible(room,camera,snapshot);
   const full=draw(null,ref);
   const culled=draw(region,rgba);
   const diff=delta(ref,rgba);

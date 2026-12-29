@@ -19,8 +19,8 @@ function rondel(m,x,y,z,r,n=5,small=false){
     }
   }
 }
-function glazier(m,x,y,z,r,n=24,all=false){
-  m.paint('pane');
+function glazier(m,x,y,z,r,n=24,tint=1){
+  m.paint('pane',tint);
   for(let k=0;k<n;k++){
     const u=k*TAU/n,v=u+TAU/n;
     const pt=a=>[x+cos(a)*r,y+sin(a)*r,z];
@@ -41,7 +41,7 @@ function petal(m,r){
     else m.face(...points,points.map(uv));
   }
 }
-function roseStone(m,r,d){
+function roseStone(m,r,d,through){
   const n=m.far?32:80;
   const A=span(0,TAU,n);
   // Cut a circular aperture out of the ashlar and line the reveal.
@@ -80,16 +80,42 @@ function roseStone(m,r,d){
       if(!m.far)m.paint('iron').tube(circle(0,.792*r,.163,.132*r,21),.016,5);
     },0,(j+.5)*TAU/16);
   }
+  if(through){
+    // The back of the belfry window is visible from the bell stair.
+    // Return the lead around each petal on that face as well.
+    for(const [k,w] of [[.17,.023],[.689,.025],[.962,.036]]){
+      m.paint('shade').tube(circle(0,0,-.102,k*r,n),w*r,m.far?5:8);
+    }
+    for(let j=0;j<16;j++){
+      m.at(0,0,0,0,()=>{
+        const left=span(.217,PI,m.far?7:14).map(t=>[
+          r*.138*sin(t)*(.71+.31*t/PI),r*(.115+.593*t/PI),-.088]);
+        m.paint('shade').tube(left,r*.017,m.far?4:7);
+        m.tube(left.map(([x,y,z])=>[-x,y,z]),r*.017,m.far?4:7);
+        m.paint('iron').tube([[0,.174*r,-.088],[0,.685*r,-.088]],.014,5);
+      },0,j*TAU/16);
+      if(!m.far)m.at(0,0,0,0,()=>{
+        m.paint('basalt').tube(foil(0,.798*r,-.092,.12*r,5,30),.028,6);
+      },0,(j+.5)*TAU/16);
+    }
+    m.paint('stone').tube(foil(0,0,-.097,.125*r,8,m.far?26:56),.032,6);
+  }
   rondel(m,0,0,.19,r*.151,8);
   if(!m.far)m.paint('mould').tube(foil(0,0,.16,r*.23,16,96,.252),.046,7);
 }
-function roseGlass(m,r) {
-  // Each pane is its own lens, leaving a dark gap to the lead frame.
+function lenses(m,r) {
   glazier(m,0,0,.045,r*.165,36);
   for(let j=0;j<16;j++){
     m.at(0,0,0,0,()=>petal(m,r),0,j*TAU/16);
     m.at(0,0,0,0,()=>glazier(m,0,.798*r,.043,.138*r,24),0,(j+.5)*TAU/16);
   }
+}
+function roseGlass(m,r,through){
+  // Cobalt quarries bridge the cusps left between the sixteen lenses.
+  // The belfry has playable space on both sides of its leaded window.
+  glazier(m,0,0,0,r*.979,64,[.041,.048,.073]);
+  lenses(m,r);
+  if(through)m.at(0,0,0,PI,()=>lenses(m,r));
 }
 function fan(m,w,h,rise,mat,cols,base=0){
   const n=12;
@@ -156,8 +182,8 @@ export function window(yard,cut){
   if(type==='rose'){
     p.y+=h*.5;
     const id='rose/'+w+'/'+d;
-    yard.put(yard.design(id,m=>roseStone(m,w*.5,d)),p,{near:w>6?26:17});
-    yard.put(yard.design(id+' stained',m=>roseGlass(m,w*.5),false),p,{shadow:false});
+    yard.put(yard.design(id,m=>roseStone(m,w*.5,d,room==='court')),p,{near:w>6?26:17});
+    yard.put(yard.design(id+' stained',m=>roseGlass(m,w*.5,room==='court'),false),p,{shadow:false});
     return;
   }
   if(type==='grille'){

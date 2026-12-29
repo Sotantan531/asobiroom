@@ -270,6 +270,9 @@ function finalPassage(b) {
     prop('lantern',x*.824,-.03,-21.28,x<0?E:W,.81);
   }
   for(const s of [-1,1])rail(s*1.51,-20.8,s*1.51,-19.76,.6,'stone',.94);
+  // Stone lintel under the blind arcade. Keep its underside in the
+  // lower room, continuously visible even beyond the altar portal.
+  box(0,.484,-22.259,3.014,.121,3.458,0,{kind:'wellEnd'});
   box(0,-1.44,-15.88,3.28,2.04,.24,0,{kind:'wellEnd'});
   floor(-9,-34,9,-25,-4,'stone');
   along(-25,-9,9,-4,0,[grille(-4.39,2.68,'refuge','undercroft','altar',2.72),

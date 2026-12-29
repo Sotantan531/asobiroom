@@ -60,12 +60,12 @@ export function roomSelection(map){
   function link(a,b,p){
     const left=byId.get(a),right=byId.get(b);
     if(!left||!right||left===right)return;
-    const id=[left.bit|right.bit,p.x,p.y,p.z,p.w,p.h].join('/');
+    const id=[left.bit|right.bit,p.x,p.y,p.z,p.w,p.h,p.depth].join('/');
     if(source.has(id))return;
     source.add(id);
     const along=abs(p.rot)>.01;
     const opening={x:p.x,y:p.y+p.h*.5,z:p.z,u:along?.32:p.w*.5+.16,
-      v:p.h*.5+.16,w:along?p.w*.5+.16:.32};
+      v:p.h*.5+.16,w:along?p.w*.5+.16:(p.depth??.64)*.5};
     const index=p.type==='door'?doorIndex.get(p.id):undefined;
     opening.door=index??-1;
     opening.base=opening.y;
@@ -88,6 +88,15 @@ export function roomSelection(map){
       if(point(r,p.x+ux*d,max(p.y,r.y1),p.z+uz*d))link(p.from||p.room,r.id,{...p,h:p.h+p.rise});
     }
   }
+  // Navigation ends at the stair's top step. Sight also passes over
+  // the adjoining rail and through its spindles across the full bay.
+  link('east','reading',{x:13.5,y:5.68,z:-5.1,w:5,h:5.32,rot:0});
+  // The open sides of this flight overlook the cellar between each
+  // spindle. Its horizontal portal spans the entire cut through the slab,
+  // including views at a grazing angle from the top kitchen landing.
+  const stairs=map.ramps.find(r=>r.room==='kitchen');
+  if(stairs)link('kitchen','cellar',{x:stairs.x2,y:stairs.y2-.34,z:(stairs.z1+stairs.z2)*.5,
+    w:stairs.w,h:.34,depth:abs(stairs.z2-stairs.z1)+.34,rot:0});
   // The sanctuary stair begins inside the sliding altar, before the
   // horizontal boundary that distinguishes the lower seal room.
   link('altar','seal',{x:0,y:-4,z:-20.5,w:3.8,h:7,rot:0});

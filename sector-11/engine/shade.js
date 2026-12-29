@@ -421,6 +421,7 @@ void main(){
   if(id==8||id==22||id==10){
     vec3 g=texture(uGlass,vUV).rgb;
     vec3 lit=g*g*vec3(1.08,1.474,2.19);
+    if(id==8)lit*=vPigment;
     if(id==22){
       vec3 k=textureLod(uLancet,clerestory(vUV),clamp(windowLOD(vUV)-.36,0.,4.51)).rgb;
       float aperture=smoothstep(.029,.187,abs(fract(vUV.x)-.5));

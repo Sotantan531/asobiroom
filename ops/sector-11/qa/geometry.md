@@ -70,6 +70,25 @@ python3 -B ops/sector-11/qa/retina.py "$tmp/edges" --landing --focus --seed 7821
 
 `sight.py` は、入力記録に沿ってカリングあり・なしの2通りの位置パスを同じ画角で比較する。試験用ページはループバックに限定し、どちらのツールも DEV の資産やランキングに入れない。
 
+階段の途中は、立ち位置と見える範囲が違う。例えば厨房の階段からは、階下への出入口のほかに、手すりの下の開口からも倉庫が見える。東階段からは踏面の両側まで図書室を見通せる。次の試験は横向き、上り、下りを含む11本の階段を対象とする。祭壇裏だけは階段を開いた状態で撮る。比較対象は不透明な位置パスで、照明や透過色の一致までは調べない。
+
+```sh
+node ops/sector-11/qa/landings.mjs > "$tmp/landings.json"
+node ops/sector-11/sim/tape.mjs 3 easy 1280 720 --walk --full --verify > "$tmp/full.json"
+python3 -B ops/sector-11/qa/sight.py "$tmp/full.json" "$tmp/steps" --points "$tmp/landings.json" --step 0 --threshold 0
+python3 -B ops/sector-11/qa/sight.py "$tmp/full.json" "$tmp/walk" --step 139 --turns 4 --threshold 0
+```
+
+## 外壁と採光部
+
+`shell.py` は実際の三角形を各インスタンスの配置に合わせて展開する。室内の扉などの可動物で建物の隙間を隠さないよう、正面玄関の戸を閉め、その他の可動物を除く。床は経路グラフから一定間隔で抽出し、階段は全節点を候補とする。目線の高さから上下左右と球面上にほぼ等間隔に飛ばしたレイのうち、何にも当たらないものが中庭か図書室の吹き抜けの上空へ出るかを確かめる。窓ガラスも面として扱う。これは点と方向を抽出する検査であり、無限に細い継ぎ目の不存在を保証しない。
+
+```sh
+# 検査環境だけに NumPy と embreex 4.4.0.post1 が必要。配布物には含めない。
+python3 -B ops/sector-11/qa/shell.py --lod far
+python3 -B ops/sector-11/qa/shell.py --lod near --directions 1249
+```
+
 ## 月光の影
 
 `shadows.mjs` は身廊、回廊と中庭、図書室で影を投影する向きと領域を検査する。廊下と書架の深度画像は上下に分けた同じテクスチャを使う。固定物と可動物の更新を分け、各領域で視野外から戻った時、画質変更、同じ画面での再挑戦、描画失敗時の後始末を確認する。

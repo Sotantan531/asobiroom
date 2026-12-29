@@ -92,6 +92,7 @@ export function abbey(b) {
   across(19,-5.1,1.5,5.75,13.38,[{...arch(-3,3.49,null,2.98),y:6}]);
   along(-14.95,16,19,0,12.43);
   along(1.5,16,19,0,12.43);
+  across(16,-.9,1.5,5.92,12.43);
   across(34,-19,7,0,13.67,[-15.77,-6.24,3.58].map(t=>windowBay(t,3.22,2.38,7,2.12)),.49);
   along(-19,16,34,0,5.85,[door(21.48,'stacks','archive','key'),door(30.87,'script','scriptorium')]);
   along(7,16,34,0,5.87,[door(23.21,'readingHall','refectory'),arch(30.53,2.54,'kitchen')]);
@@ -178,6 +179,16 @@ export function abbey(b) {
   rail(14.08,-5.1,19,-5.1,6,'wood');
   rail(11,-5.1,11.55,-5.1,6,'wood');
   rail(11,-.9,19,-.9,6,'wood');
+  // Twin traceried openings at the end of the east stair. Their piers
+  // land on the edge joists, just outside the line of the oak railing.
+  for(const z of [-5.14,-.86]){
+    for(const x of [16.218,18.78])pier(x,6,z,.209,2.923,'respond');
+    arcade(16.218,z,18.78,z,8.923,1.724,.139,'open');
+  }
+  prop('vine',16.248,10.974,-5.802,E,.877);
+  prop('vine',18.719,10.876,-5.695,W,.716);
+  prop('vine',16.219,10.852,-.006,E,.863);
+  prop('vine',18.248,9.112,-14.709,S,.83);
   // Keep the two surfaces disjoint at the sky bridge.
   floor(19,-14,22.07,-5.1,6,'wood');
   floor(19,-.9,22.07,3,6,'wood');
@@ -394,7 +405,6 @@ function kitchens(b) {
   ceiling(16,7,34,19,11.85,'wood');
   ceiling(17,19,34,31,11.85,'wood');
   across(16,7,19,6,12,[windowBay(10.1,2.13,7.11,2.44),windowBay(15.92,2.13,7.11,2.44)]);
-  across(17,19,24,6,12);
   across(34,24,31,6,12);
   along(31,17,34,6,12,[windowBay(20.43,2.34,7,2.55),windowBay(30.66,2.34,7,2.55)]);
   for(const s of [-1,1]){

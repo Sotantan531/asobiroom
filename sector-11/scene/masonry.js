@@ -6,6 +6,7 @@ import {coping,crest} from './coping.js';
 import {jambRadius} from '../world/reveals.js';
 import {window} from './glass.js';
 import {vaults} from './vault.js';
+import {lightwell} from './lightwell.js';
 import {chancel} from './chancel.js';
 import {memorials} from './memorial.js';
 import {oakWall} from './cells.js';
@@ -245,12 +246,16 @@ export function* masonry(yard,map){
       yard.static(q,m=>m.paint('basalt').box(0,0,0,q.w,q.h,q.d));
     }
     if(['wellSide','wellEnd','apseBase','retaining'].includes(q.kind)){
-      yard.static(q,m=>m.paint('course').box(0,0,0,q.w,q.h,q.d));
+      // Set the facing of the stair cheeks 9 mm proud of the adjacent
+      // pavement and vault soffit. They used to share a vertical plane.
+      const w=q.kind==='wellSide'?q.w+.018:q.w;
+      yard.static(q,m=>m.paint('course').box(0,0,0,w,q.h,q.d));
     }
   }
   memorials(yard,map);
   yield .392;
   chancel(yard);
+  lightwell(yard);
   yield .4;
   vaults(yard,map);
 }

@@ -29,9 +29,9 @@ export function cathedral(b) {
     floor(west?-17:14,24,west?-14:17,31,6);
     floor(x1,19,x2,24,6);
     floor(west?-14:-11,24,west?-11:14,25.56,6);
-    across(s*17,19,31,0,11,[door(22,west?'penance':'supper',west?'confession':'refectory'),
+    across(s*17,19,31,0,west?11:12,[door(22,west?'penance':'supper',west?'confession':'refectory'),
       ...(!west?[door(26.8,'cells','cells',undefined,1.8,2.55)].map(o=>({...o,y:6})):[])]);
-    along(19,x1,x2,0,11,west?[arch(-14,3,'procession',3.35)]:[arch(13.5,2.8,'east',3.25)]);
+    along(19,x1,x2,0,west?11:12,west?[arch(-14,3,'procession',3.35)]:[arch(13.5,2.8,'east',3.25)]);
     ramp(s*3.5,0,27.6,s*14,6,27.6,2.86);
     rail(s*14,25.56,s*14,26.17,6);
     rail(s*14,29.03,s*14,31,6);
