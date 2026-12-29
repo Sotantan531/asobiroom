@@ -13,7 +13,8 @@ export function directions(){
     for(const list of faces)list.length=0;
     for(const w of active){
       const list=faces[w.axis*2+(w.offset<0?1:0)];
-      if(list.length===14)continue;
+      w.projected=list.length<14;
+      if(!w.projected)continue;
       const d=abs(w.offset), f=1/d;
       w.depth=d+.011;
       w.left=(w.u1-w.u)*f;w.right=(w.u2-w.u)*f;
@@ -29,7 +30,7 @@ export function directions(){
 
   // Coordinates relative to the eye. Ignore a plane that intersects the
   // object. The interval must vanish strictly in front of the nearest point.
-  function covered(side,lo,hi,a,b,c,d){
+  function covered(item,side,lo,hi,a,b,c,d){
     if(lo<=.05&&hi>=-.05)return false;
     const positive=lo>0;
     const list=faces[positive?side:side+1];
@@ -57,7 +58,7 @@ export function directions(){
         if(p.x>r||p.z<l||p.y>top||p.t<bottom)continue;
         x=min(x,p.x);z=max(z,p.z);y=min(y,p.y);t=max(t,p.t);
       }
-      if(x>z)return true;
+      if(x>z){item.obstruction=w;return true;}
       l=max(l,x);r=min(r,z);bottom=max(bottom,y);top=min(top,t);
     }
     return false;
@@ -65,7 +66,7 @@ export function directions(){
   function hidden(item){
     const {min:a,max:b}=item.box;
     const x=a.x-X,u=b.x-X,y=a.y-Y,v=b.y-Y,z=a.z-Z,w=b.z-Z;
-    return covered(2,y,v,x,u,z,w)||covered(0,x,u,z,w,y,v)||covered(4,z,w,x,u,y,v);
+    return covered(item,2,y,v,x,u,z,w)||covered(item,0,x,u,z,w,y,v)||covered(item,4,z,w,x,u,y,v);
   }
   return {prepare,hidden};
 }

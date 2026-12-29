@@ -72,17 +72,29 @@ export function portals(map){
     walls.push(w);
     moving.push({w,i,x1:w.u1,x2:w.u2,dx:p.dx});
   }
-  const active=[],field=directions();
+  // The yard can outlive a selector when changing renderers. Its last
+  // occluder is usable only if this selector updates that panel's pose.
+  const active=[],field=directions(),owner={};
+  for(const w of walls)w.owner=owner;
+  let X,Y,Z,epoch;
   function prepare(camera,state) {
     const pos=camera.position;
+    // Only the origin, the door openings and the stone gates change a
+    // solid's projected shadow. A stationary turn may change the frustum
+    // but cannot change which wall stands between a mesh and this eye.
+    let changed=X!==pos.x||Y!==pos.y||Z!==pos.z;
     for(const {index,hole,bottom,top} of doors){
       const q=state.doors[index];
-      hole.start=q&&abs(q.angle)<1e-4?top:bottom;
+      const start=q&&abs(q.angle)<1e-4?top:bottom;
+      if(hole.start!==start){hole.start=start;changed=true;}
     }
     for(const m of moving){
       const dx=m.dx*state.gates[m.i].progress;
+      if(m.w.u1!==m.x1+dx)changed=true;
       m.w.u1=m.x1+dx;m.w.u2=m.x2+dx;
     }
+    if(!changed)return;
+    epoch={};X=pos.x;Y=pos.y;Z=pos.z;
     active.length=0;
     for(const w of walls){
       w.eye=w.axis===0?pos.x:w.axis===1?pos.y:pos.z;
@@ -99,12 +111,16 @@ export function portals(map){
     }
     active.sort((a,b)=>b.score-a.score);
     field.prepare(pos,active);
-    if(active.length>32)active.length=32;
+    // The slope intervals already test every opening of a projected
+    // panel. The fallback pass is for surplus panels only.
+    let n=0;
+    for(let i=0;i<32&&i<active.length;i++)if(!active[i].projected)active[n++]=active[i];
+    active.length=n;
   }
-  function hidden(item) {
+  function covered(item) {
     const {min:a,max:b}=item.box;
     const last=item.obstruction;
-    if(last&&occult(last,a,b))return true;
+    if(last?.owner===owner&&occult(last,a,b))return true;
     for(let i=0;i<active.length;i++){
       const w=active[i];
       if(w!==last&&occult(w,a,b)){
@@ -114,6 +130,14 @@ export function portals(map){
     }
     item.obstruction=null;
     return field.hidden(item);
+  }
+  function hidden(item){
+    if(item.dynamic)return covered(item);
+    if(item.clipEpoch!==epoch){
+      item.clipped=covered(item);
+      item.clipEpoch=epoch;
+    }
+    return item.clipped;
   }
   return {prepare,hidden};
 }

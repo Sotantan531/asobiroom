@@ -30,7 +30,8 @@ const pass=new T.ShaderMaterial({
   `,
   side:T.DoubleSide
 });
-const W=innerWidth,H=innerHeight,aspect=W/H;
+const W=innerWidth,H=innerHeight;
+let aspect=W/H,checkpoints;
 const buffer=new T.WebGLRenderTarget(W,H);
 const rgba=new Uint8Array(4*W*H);
 const ref=new Uint8Array(4*W*H);
@@ -56,6 +57,10 @@ function delta(a,b){
 let sim;
 window.start=tape=>{
   window.frames=tape.frames;
+  // A scaled target rounds its height. Keep the recorded CSS projection,
+  // just as adaptiveSize does on a real phone with a fractional DPR.
+  aspect=tape.aspect;
+  checkpoints=new Map((tape.checkpoints||[]).map(c=>[c.tick,c]));
   sim=createSimulation(map,{...tape.options,geometry:view.geometry});
   window.state=sim.state;
 };
@@ -65,6 +70,14 @@ window.advance=end=>{
     if(dx!==null)sim.look(dx,dy);
     for(const command of commands)sim.act(command);
     sim.step({x,y,use,direct},aspect);
+    const s=sim.state,c=checkpoints.get(s.tick),p=s.player;
+    if(s.tick!==i+1||c&&(Math.hypot(p.x-c.x,p.y-c.y,p.z-c.z)>.0001||
+        p.room!==c.room||s.found!==c.found||c.hunters.some(([x,y,z],k)=>{
+          const h=s.hunters[k];
+          return Math.hypot(x-h.x,y-h.y,z-h.z)>.0001;
+        }))){
+      throw Error('Recording no longer matches this simulation at '+(i+1)+' in '+p.room);
+    }
   }
 };
 window.probe=(offset=0,custom=null)=>{

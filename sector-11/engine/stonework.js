@@ -1,6 +1,26 @@
 import * as T from './three.js';
 import {makeGeometry} from './mason.js';
 
+// A long floor or a bookcase may be admitted through a tiny corner. A
+// group can only be omitted if every triangle in this exact index range
+// fits behind the same solid or sits outside the projection. No sorting of
+// coincident faces. Never split fabric, spray, actors or moving parts.
+function sections(ix,vertices,finish,group){
+  if(ix.length<group*6)return null;
+  const parts=[],point=new T.Vector3();
+  for(let i=0;i<ix.length;i+=group*3){
+    const indices=ix.subarray(i,i+group*3),box=new T.Box3();
+    for(let j=0;j<indices.length;j++){
+      const k=indices[j],id=finish[k*4+3];
+      if(id===29||id===31)return null;
+      box.expandByPoint(point.fromArray(vertices,k*3));
+    }
+    box.expandByScalar(.003);
+    parts.push({box,indices,obstruction:null,last:false});
+  }
+  return parts;
+}
+
 // Merge stationary placements into 16-bit pages. Unlike a mesh per room,
 // a page still lets a door, window, stair or pillar hide individual pieces.
 // Only the local index list changes when an object crosses a portal.
@@ -21,7 +41,12 @@ function page(scene,material,items,n,f){
     uv.set(a.uv.array,2*lo);paint.set(a.finish.array,4*lo);
     const ix=geo.index.array;
     for(let i=0;i<ix.length;i++)source[start+i]=lo+ix[i];
-    t.slice={indices:source.subarray(start,start+ix.length),last:false,show:false};
+    const indices=source.subarray(start,start+ix.length);
+    // A fine split helps only on long, dense pieces. A row of tiny
+    // candelabra is usually admitted or hidden as a unit.
+    const sectioned=/^(floor|case|#|rose|helical|gable|pentice|trestle|pillar)/.test(geo.name);
+    const parts=sectioned?sections(indices,p,paint,geo.name.startsWith('pillar')?181:95):null;
+    t.slice={indices,parts,last:false,show:false,submitted:0};
     lo+=a.position.count;
     start+=ix.length;
   }
@@ -33,20 +58,34 @@ function page(scene,material,items,n,f){
   mesh.visible=mesh.frustumCulled=mesh.matrixAutoUpdate=false;
   scene.add(mesh);
   const list=items.map(o=>o.t.slice);
-  function submit(){
+  function submit(frustum,rooms){
     let update=false;
     for(let i=0;i<list.length;i++){
       const s=list[i];
       if(s.last!==s.show){s.last=s.show;update=true;}
+      if(s.show&&s.parts){
+        let n=0;
+        for(const part of s.parts){
+          const keep=!rooms||frustum.intersectsBox(part.box)&&!rooms.occluded?.(part);
+          if(part.last!==keep){part.last=keep;update=true;}
+          if(keep)n+=part.indices.length;
+        }
+        s.submitted=n;
+      }else s.submitted=s.show?s.indices.length:0;
       s.show=false;
     }
     if(!update)return;
     let count=0;
     for(let i=0;i<list.length;i++){
       const s=list[i];
-      if(!s.last)continue;
-      used.set(s.indices,count);
-      count+=s.indices.length;
+      if(!s.submitted)continue;
+      if(s.submitted===s.indices.length){
+        used.set(s.indices,count);
+        count+=s.indices.length;
+      }else for(const part of s.parts)if(part.last){
+        used.set(part.indices,count);
+        count+=part.indices.length;
+      }
     }
     mesh.visible=count>0;
     if(count){

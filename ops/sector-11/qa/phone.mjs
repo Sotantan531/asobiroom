@@ -28,7 +28,7 @@ function view([room,x,y,z,yaw,pitch]){
     buckets.set(key,(buckets.get(key)||0)+tri);
   }
   for(const {a,b,items} of yard.batches){
-    for(const t of items)if(t.slice?.last)add(a.name,t.slice.indices.length/3);
+    for(const t of items)if(t.slice?.last)add(a.name,t.slice.submitted/3);
     for(const mesh of [a,b])if(mesh?.visible){
       stats.calls++;const n=mesh.count||1;
       stats.tri+=mesh.geometry.index.count/3*n;
