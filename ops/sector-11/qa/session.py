@@ -60,6 +60,13 @@ def run(args):
         def log(*a):
             print(round(time.monotonic()-start,2),*a,flush=True)
         def capture(name):
+            if name in ('pause','end'):
+                page.evaluate("""async()=> {
+                    const moving=document.getAnimations().filter(a=>
+                      a.playState==='running' && Number.isFinite(a.effect.getComputedTiming().endTime));
+                    await Promise.allSettled(moving.map(a=>a.finished));
+                    await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(1))));
+                }""")
             page.screenshot(path=args.out/(name+'.png'))
             log(name,phase())
         def phase():
@@ -69,7 +76,57 @@ def run(args):
             log('phase',phase())
             assert phase()==name,errors
         def click(key):
-            page.locator('#'+key).click(force=True)
+            target=page.locator('#'+key)
+            if args.touch:
+                target.tap(force=True)
+            else:
+                target.click(force=True)
+
+        def gesture():
+            # A real touch pointer must be used even on the title and
+            # pause buttons. A mouse there switches a hybrid device to PC.
+            cdp=page.context.new_cdp_session(page)
+            def point(name):
+                box=page.locator('#'+name).bounding_box()
+                assert box and box['width']>0,name
+                return box['x']+box['width']/2,box['y']+box['height']/2
+            def send(kind,*pairs):
+                cdp.send('Input.dispatchTouchEvent',dict(type='touch'+kind,touchPoints=[
+                    dict(x=x,y=y,id=i+1) for i,(x,y) in enumerate(pairs)]))
+            if phase()=='paused':
+                click('resume')
+                wait('play')
+            try:
+                x,y=point('stick')
+                stick=(x,y-.086*h)
+                look=(w*.54,h*.46)
+                run=point('run')
+                use=point('use')
+                send('Start',stick,look,run,use)
+                send('Move',(x,y-.12*h),(w*.547,h*.46),run,use)
+                page.wait_for_timeout(4340)
+                send('End')
+                log('multi-touch',phase())
+            finally:
+                cdp.detach()
+        def turn():
+            if not args.touch:
+                page.keyboard.down('ArrowRight')
+                page.wait_for_timeout(1320)
+                page.keyboard.up('ArrowRight')
+                return
+            cdp=page.context.new_cdp_session(page)
+            try:
+                for kind,x in [('Start',.213),('Move',.512),('Move',.869),('End',None)]:
+                    cdp.send('Input.dispatchTouchEvent',dict(type='touch'+kind,touchPoints=
+                        [] if x is None else [dict(x=x*w,y=h*.443,id=1)]))
+                assert page.evaluate("document.body.classList.contains('touch')")
+                if phase()=='paused':
+                    click('resume')
+                    wait('play')
+                page.wait_for_selector('#stick:visible')
+            finally:
+                cdp.detach()
         def pause():
             if phase()=='play':
                 if args.touch:click('pause')
@@ -101,6 +158,15 @@ def run(args):
                 page.wait_for_function("()=>Number(document.getElementById('chapter').style.opacity)>.68")
                 capture('intro')
             wait('play')
+            if args.touch:
+                # On cold software GL, a shader compile on the first
+                # playable frame can trigger the real interruption guard.
+                page.evaluate("()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(1))))")
+                for _ in range(3):
+                    gesture()
+                    if phase()!='paused':break
+                    log('interrupted',page.locator('#elapsed').text_content())
+                assert phase() in ('play','caught','end'),('movement did not finish',phase())
             capture('walk')
             if not args.touch:
                 page.keyboard.down('w')
@@ -108,20 +174,23 @@ def run(args):
                 page.keyboard.press('Shift')
                 page.wait_for_timeout(850)
                 page.keyboard.up('w')
-            pause()
-            capture('pause')
-            click('resume')
-            wait('play')
-            page.keyboard.down('ArrowRight')
-            page.wait_for_timeout(1320)
-            page.keyboard.up('ArrowRight')
-            capture('turn')
+            if phase() in ('play','paused'):
+                pause()
+                capture('pause')
+                log('walked to',page.locator('#roomName').text_content(),page.locator('#elapsed').text_content())
+                click('resume')
+                wait('play')
+                turn()
+                capture('turn')
             for _ in range(140):
                 p=phase()
                 if p=='end':break
                 if p=='failed':raise AssertionError(errors)
-                if p=='paused':click('resume')
+                if p=='paused':
+                    log('auto-paused',_)
+                    click('resume')
                 page.wait_for_timeout(470)
+            assert phase()=='end',('turn did not lead to contact',phase())
             wait('end')
             capture('end')
             click('retry')
