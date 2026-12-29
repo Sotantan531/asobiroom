@@ -55,6 +55,36 @@ assert(deliver()&&pending.size===1);
 pace.reset();
 assert.equal(pending.size,0);
 
+// Starting a run must consume all old menu / end frames. A long GPU
+// queue should fall back to one pose on touch and eventually probe two.
+status=gl.TIMEOUT_EXPIRED;
+assert(deliver()&&deliver()&&!pace.ready(true,true));
+status=gl.ALREADY_SIGNALED;
+assert(pace.ready(true,true));
+assert.equal(pending.size,0);
+pace.mark();
+status=gl.TIMEOUT_EXPIRED;
+assert(!pace.ready(true,true));
+assert.equal(pending.size,1);
+assert(pace.ready(false,true));pace.mark();
+for(let i=0;i<2;i++)assert(!pace.ready(false,true));
+status=gl.CONDITION_SATISFIED;
+for(let i=0;i<16;i++){
+  assert(pace.ready(false,true));
+  pace.mark();
+  assert.equal(pending.size,1);
+}
+assert(pace.ready(false,true));pace.mark();
+assert.equal(pending.size,2);
+// Chromium can withhold the RAF instead of reporting a fence timeout.
+assert(pace.ready(false,true,88));pace.mark();
+assert.equal(pending.size,1);
+for(let i=0;i<29;i++){
+  assert(pace.ready(false,true,88));pace.mark();
+  assert.equal(pending.size,1);
+}
+pace.reset();
+
 globalThis.matchMedia=()=>({matches:true});
 globalThis.devicePixelRatio=3;
 const prefs={quality:'auto'};
@@ -88,4 +118,4 @@ for(const [tier,q] of ['low','medium','high','ultra'].entries()){
   assert.equal(sequence(240,175,true),0);
   assert.deepEqual(size.measure(),before);
 }
-console.log('PASS two pending fences, zero waits, restoration, four fixed budgets, compact automatic overload and recovery');
+console.log('PASS first pose, touch backlog, two pending fences, zero waits, restoration, four fixed budgets, compact automatic overload and recovery');

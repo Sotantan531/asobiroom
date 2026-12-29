@@ -16,6 +16,10 @@ const lifetime=new AbortController();
 const {signal}=lifetime;
 const channel=portal(signal);
 let view,pace,sim,cut,phase='boot',since=0,elapsed=0,lastTime=0;
+// Queue input immediately, but do not advance the chase during the first
+// view's compilation and GPU work. A retry can still have the death scene
+// in the driver's queue when the player presses start.
+let opening=null;
 let request=0,lost=false,suspended=document.hidden,dirty=true,guide=null;
 const now=()=>performance.now();
 const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
@@ -25,7 +29,7 @@ const ux=createExperience({
   start,pause,resume,home,skip,leave:channel.leave,ranks:channel.ranks,achievements:channel.achievements,
   sync(){
     if(dirty)size.measure();
-    if(phase==='play')clock.advance(now());
+    if(phase==='play'&&!opening)clock.advance(now());
   },
   blocked:(a,b)=>sim?.blocked(a,b),
   act(kind){if(phase==='play')sim.act(kind);},
@@ -57,6 +61,9 @@ function newRun() {
 function switchTo(next) {
   const prior=phase;
   phase=next;
+  if(next==='play'){
+    if(prior!=='paused'||opening)opening='pose';
+  }else if(next!=='paused')opening=null;
   since=0;
   lastTime=now();
   const s=sim.state;
@@ -99,16 +106,21 @@ function frame(){
     const time=now(),ms=Math.max(0,time-lastTime);
     const menu=phase==='menu',still=phase==='paused'||phase==='end';
     if(menu&&!dirty&&ms<1000/30-1){queue();return;}
-    if(!pace.ready()){queue();return;}
+    const playing=phase==='play';
+    if(!pace.ready(playing&&!!opening,playing&&handheld,ms)){queue();return;}
+    if(playing&&opening==='submitted'){
+      opening=null;
+      clock.start(time);
+    }
     lastTime=time;
     // Do not fast-forward a film through an entire audio cue on a slow
     // renderer. Gameplay has its own 60 Hz elapsed-time clock.
     const dt=still?0:Math.min(ms/1000,.24);
     since+=dt;
-    elapsed+=phase==='play'?ms/1000:dt;
+    elapsed+=playing&&!opening?ms/1000:dt;
     if(!dirty&&!still&&size.sampleFrame(ms,phase==='play'))dirty=true;
     if(dirty){view.resize(...size.measure());dirty=false;}
-    if(phase==='play')clock.advance(time);
+    if(playing&&!opening)clock.advance(time);
     const s=sim.state,aspect=size.aspect;
     const eye=menu?frontispiece(elapsed,aspect,ux.prefs.reduce):sim.camera(aspect);
     const fx={brightness:ux.prefs.brightness,reduce:ux.prefs.reduce};
@@ -118,6 +130,7 @@ function frame(){
     if(phase!=='end'){
       view.render(s,eye,elapsed,fx);
       pace.mark();
+      if(phase==='play'&&opening==='pose')opening='submitted';
     }
     if(finished)switchTo(phase==='intro'?'play':'end');
     if(!still)queue();
