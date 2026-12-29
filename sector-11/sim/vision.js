@@ -42,18 +42,32 @@ function spatialOrder(vertices, index, stride) {
     offset += size;
   }
   for (let i = 0; i < count; i++) order[bins[keys[i]]++] = i * 3;
-  return order;
+  return {order, keys, bins};
 }
 
 function part(source) {
   const { vertices, index, stride = 7 } = source;
   if (parts.has(vertices)) return parts.get(vertices);
-  const samples = [], extremes = [], order = spatialOrder(vertices, index, stride);
+  const samples = [], extremes = [], sorted = spatialOrder(vertices, index, stride);
+  const order = sorted?.order || null;
+  function partition(start, end) {
+    // Split at the next spatial octant boundary. A median cut can put
+    // opposite sleeves in the same leaf when a Morton run wraps a corner.
+    if (sorted) {
+      const lo = sorted.keys[order[start / 3] / 3];
+      const hi = sorted.keys[order[end / 3 - 1] / 3];
+      if (lo !== hi) {
+        const bit = 31 - Math.clz32(lo ^ hi);
+        return sorted.bins[((hi >> bit) << bit) - 1] * 3;
+      }
+    }
+    return start + 3 * Math.floor((end - start) / 6);
+  }
   function build(start, end) {
     let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
     let a = null, b = null;
     if (end - start > 72) {
-      const cut = start + 3 * Math.floor((end - start) / 6);
+      const cut = partition(start, end);
       a = build(start, cut);
       b = build(cut, end);
       x0 = Math.min(a.x - a.w, b.x - b.w);

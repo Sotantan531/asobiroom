@@ -74,9 +74,17 @@ export function projector() {
           return 0;
         }
         const localX = x * c + z * s, localZ = z * c - x * s;
-        if (!o.facets && eye.y >= o.y && eye.y <= o.y1 &&
-            actor.y + bounds.y - bounds.h >= o.y && actor.y + bounds.y + bounds.h <= o.y1 &&
-            minimum(localX, 0, localZ, a * x + b * z - chord, bounds) >= 0) return out.length;
+        if (!o.facets) {
+          // The tangent points form a chord at t=(L²-r²)/dot(ray,axis).
+          // If the entire subject lies beyond it, and the segment heights
+          // there are between both caps, only the two lateral planes can
+          // matter. This also handles a subject below or above the column.
+          const dot = a * x + b * z, y = (actor.y - eye.y) * chord;
+          const lo = eye.y - o.y, hi = o.y1 - eye.y;
+          if (minimum(localX, 0, localZ, dot - chord, bounds) >= 0 &&
+              minimum(localX * lo, chord, localZ * lo, dot * lo + y, bounds) >= 0 &&
+              minimum(localX * hi, -chord, localZ * hi, dot * hi - y, bounds) >= 0) return out.length;
+        }
         out.length = 0;
       }
     }

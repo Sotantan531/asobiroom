@@ -113,8 +113,11 @@ export function occlusion(map){
       for(let i=1;i<rootstock.length;i++){
         const [y,r]=rootstock[i-1],[top,next]=rootstock[i];
         const k=Math.cos(Math.PI/12)-.002;
-        post(0,y,0,(r+next)*.5*k,(top-y)*.5);
-        post(0,y,0,next*k,top-y);
+        // Each narrower section runs to the foot. The union of occupied
+        // points is unchanged, but rays behind the taper can now be
+        // proved hidden by a single cylinder across several bark seams.
+        post(0,0,0,(r+next)*.5*k,(top+y)*.5);
+        post(0,0,0,next*k,top);
       }
     }else if(id==='collapse')parts(map,p).box(0,0,0,1.37,.465,3.18);
   }

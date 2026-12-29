@@ -110,6 +110,27 @@ for (let i = 0; i < 2500; i++) {
 }
 console.log('PASS',pierRays,'curved shadow comparisons');
 
+// The observer and the base of the sculpture can both lie outside a
+// post's height. At halfway the entire silhouette still crosses between
+// caps. Moving the top a little lower should reveal a strip of stone.
+const cutEye={...eye,y:4};
+const chordStone={x:0,y:0,z:-8};
+const middle={x:0,y:1,z:-4,r:0.58,h:2.3};
+project(planes,shape(middle),cutEye,chordStone,1,0,{...bound,d:.08});
+assert.equal(planes.length,8);
+assert(!sight([], [middle], [], [floor], {...cutEye,pitch:-.35},()=>triangle).visible(h));
+assert(sight([], [{...middle,h:1.68}], [], [floor], {...cutEye,pitch:-.35},()=>triangle).visible(h));
+
+// Extreme partitions and repeated Morton codes must never omit the last
+// three vertices or split recursively into a child of the same size.
+for (const k of [1,127,298]) {
+  const vertices=[-1,0,0,1,0,0,0,2,0, -2,0,0,-2,1,0,-1,1,0];
+  const index=Array.from({length:300},(_,i)=>i===k?[0,1,2]:[3,4,5]).flat();
+  const corners=doorway(.0005).map(b=>({...b,x:b.x+.09,d:.0001}));
+  assert(sight(corners,[],[],[floor],eye,()=>({vertices,index,stride:3})).visible(h));
+}
+console.log('PASS chord-height shadows and highly unbalanced sculpture partitions');
+
 const triangleView = sight([],[],[],[floor],eye,()=>triangle);
 const edge = Math.tan(eye.fov * Math.PI / 360) * 16 / 9 * 8;
 for (const dx of [0.999999,1.000001]) for (const side of [1,-1]) {
