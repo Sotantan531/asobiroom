@@ -57,6 +57,9 @@ console.log({
   observedTicks:stats.visible, nearTicks:stats.closeTicks, events:Object.fromEntries(events),
   separation:audit.summary(),
 });
+if (process.env.FILES) for (const {rooms,...row} of stats.fileSegments) {
+  if(row.ticks>=60) console.log('Alignment',JSON.stringify({...row,rooms:[...rooms]}));
+}
 if (stats.overStride) console.log('Excess speed',stats.jumps);
 assert(s.outcome, 'controller stuck ' + JSON.stringify(driver.status()));
 assert.equal(stats.overStride,0);

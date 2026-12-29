@@ -26,11 +26,12 @@ export function monitor(map, sim, geometry, strict = false, aspect = 16/9) {
     packTicks: 0, fileTicks: 0, longestPack: 0, longestFile: 0, nearestPair: Infinity,
     playerStairs: 0, hunterStairs: 0, seenFromAbove: 0, seenFromBelow: 0, oldImageChecks: 0,
     allAtExit: 0, longestWait: 0, longestJam: 0,
+    trainTicks: 0, longestTrain: 0, fileSegments: [],
   };
   const stamp = h => [s.tick, h.id, h.x, h.y, h.z, h.room].join(',');
   const chest = a => ({x:a.x, y:a.y+1.25, z:a.z});
   const exit = s.sites.find(q=>q.type==='exit');
-  let pack = 0, file = 0, jam = 0;
+  let pack = 0, file = 0, jam = 0, train = 0;
   const wait = [0,0,0];
   function inspectStep(a, b, profile) {
     const from = world.surfaces[a.floor], to = world.surfaces[b.floor];
@@ -46,6 +47,21 @@ export function monitor(map, sim, geometry, strict = false, aspect = 16/9) {
   // Quantify clustering with positions, independently of the chosen roles.
   // A file means all three are close in height, no more than 10 m apart,
   // and the third lies within 70 cm of the line through the farthest two.
+  // Separate a geometric alignment from tailing one another. In a
+  // corner or on stairs, counting three stopped bodies as a queue gives
+  // the wrong explanation for a long file. Require every heading to
+  // follow the file's long axis within 40 degrees, in the same direction.
+  function procession(span) {
+    const [a,b,c] = s.hunters;
+    const [u,v] = horizontal(a,b) === span ? [a,b] : horizontal(b,c) === span ? [b,c] : [c,a];
+    const sign = (u.x-prior[u.id].x)*(v.x-u.x)+(u.z-prior[u.id].z)*(v.z-u.z) > 0 ? 1 : -1;
+    return s.hunters.every((h,i) => {
+      const before=prior[i], d=horizontal(h,before);
+      if (d <= 0.2 * DT || h.frozen) return false;
+      return sign*((h.x-before.x)*(v.x-u.x)+(h.z-before.z)*(v.z-u.z)) >
+        d*span*Math.cos(40*Math.PI/180);
+    });
+  }
   function spread(p) {
     const [a,b,c] = s.hunters;
     if (a.room === b.room && a.room === c.room) stats.sameRoomTicks++;
@@ -62,7 +78,17 @@ export function monitor(map, sim, geometry, strict = false, aspect = 16/9) {
     if (dy < 1.5 && span <= 10 && area2 < 0.7*span) {
       stats.fileTicks++;
       stats.longestFile = Math.max(stats.longestFile, ++file);
-    } else file = 0;
+      if (file===1) stats.fileSegments.push({tick:s.tick, ticks:0, fixed:0, moving:0, rooms:new Set()});
+      const segment=stats.fileSegments.at(-1);
+      segment.ticks++;
+      for (const h of s.hunters) segment.rooms.add(h.room);
+      if (s.hunters.some(h=>h.frozen)) segment.fixed++;
+      if (procession(span)) {
+        segment.moving++;
+        stats.trainTicks++;
+        stats.longestTrain = Math.max(stats.longestTrain, ++train);
+      } else train=0;
+    } else train = file = 0;
     if (s.escape && s.hunters.every(h=>distance(h,exit)<3.5)) stats.allAtExit++;
     for(let i=0;i<3;i++) {
       const h=s.hunters[i];
@@ -157,6 +183,7 @@ export function monitor(map, sim, geometry, strict = false, aspect = 16/9) {
       vertical: seconds(stats.verticalTicks), opposing: seconds(stats.opposingTicks),
       pack: seconds(stats.packTicks), longestPack: seconds(stats.longestPack),
       file: seconds(stats.fileTicks), longestFile: seconds(stats.longestFile),
+      movingFile: seconds(stats.trainTicks), longestMovingFile: seconds(stats.longestTrain),
       playerStairs: stats.playerStairs, hunterStairs: stats.hunterStairs,
       allAtExit: seconds(stats.allAtExit), longestWait: seconds(stats.longestWait), longestJam: seconds(stats.longestJam),
       seenFromAbove: stats.seenFromAbove, seenFromBelow: stats.seenFromBelow, oldImageChecks: stats.oldImageChecks,

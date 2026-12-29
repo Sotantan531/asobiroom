@@ -1,36 +1,83 @@
-import {engraving,flourish,needle,marker,path} from './engrave.js';
+import {engraving,flourish,needle,marker,path,guide,latch} from './engrave.js';
 import {initialView,story} from './survey.js';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-function label(g,leaf,o,pin,p){
+// Keep a room's name tied to its own floor. In the dense eastern wing a
+// lock can take most of the available ink. Set those names in the margin
+// with a leader instead of shifting them over an adjacent room.
+export function placeNames(leaf,o,pin,p){
   const {left,top,unit,w,h}=o;
   const X=x=>left+x*unit,Z=z=>top+z*unit;
-  const occupied=[[-8,-8,129,52],[w-64,0,w,72]];
-  const avoid=(point,r)=>occupied.push([X(point.x)-r,Z(point.z)-r,X(point.x)+r,Z(point.z)+r]);
-  if(pin?.n===leaf.n)avoid(pin,9);
-  if(story(p.y)===leaf.n)avoid(p,12);
+  const occupied=[[-8,-8,120,48],[w-63,0,w,72]];
+  if(unit*5<Math.min(w*.23,138)&&w/h>1.38)occupied.push([0,h-34,unit*5+22,h]);
+  const avoid=(point,r,gap=3)=>occupied.push([X(point.x)-r,Z(point.z)-r,X(point.x)+r,Z(point.z)+r,gap]);
+  for(const q of leaf.locks)avoid(q,clamp(unit*.98,7,13)+.5,1.15);
+  if(pin?.n===leaf.n)avoid(pin,clamp(unit*1.21,9,16));
+  if(story(p.y)===leaf.n)avoid(p,clamp(unit*1.44,11,18));
+  const size=clamp(unit*1.69,12,19);
+  const list=[],delayed=[];
+  function offer(id,word,vertical,cx,cy,leader){
+    const len=word.length;
+    const u=(vertical?size:len*size)*.5,v=(vertical?size*len:size)*.55;
+    if(cx<u+2||cx>w-u-2||cy<v+2||cy>h-v-2)return false;
+    if(occupied.some(([a,b,c,d,gap=3])=>cx+u+gap>a&&cx-u-gap<c&&cy+v+gap>b&&cy-v-gap<d))return false;
+    occupied.push([cx-u,cy-v,cx+u,cy+v]);
+    list.push({id,word,vertical,cx,cy,leader,size});
+    return true;
+  }
+  for(const [id,x,z,word,vertical] of leaf.names){
+    const ox=X(x),oy=Z(z);
+    if(ox<0||ox>w||oy<0||oy>h)continue;
+    if(offer(id,word,vertical,ox,oy))continue;
+    const floors=leaf.floor.filter(f=>f.room===id);
+    const fits=dz=>floors.some(f=>Math.abs(x-f.x)<=f.w/2&&Math.abs(z+dz/unit-f.z)<f.d/2-.39);
+    if([-1.45,1.45,2.65,-2.65].some(dy=>fits(dy*size)&&offer(id,word,vertical,ox,oy+dy*size)))continue;
+    delayed.push({id,x,z,ox,oy,word});
+  }
+  for(const {id,x,z,ox,oy,word} of delayed){
+    const reach=word.length*size*.5+7;
+    const options=[];
+    for(const axis of [0,1])for(const sign of [-1,1]){
+      const span=leaf.floor.filter(f=>axis?Math.abs(f.x-x)<=f.w*.5:Math.abs(f.z-z)<=f.d*.5);
+      const edge=Math.max(...span.map(f=>axis?sign*(f.z-z)+f.d*.5:sign*(f.x-x)+f.w*.5));
+      if(edge<.5||edge>11)continue;
+      const shift=sign*edge*unit;
+      const cx=axis?ox:ox+shift+reach*sign;
+      const cy=axis?clamp(oy+shift+size*.91*sign,size*.55+2,h-size*.55-2):oy;
+      if(axis&&(cy-oy-shift)*sign<size*.58)continue;
+      const end=shift+sign*(axis?1.95:3);
+      const start=shift*.42;
+      const l=axis?[ox,oy+start,ox,oy+end]:[ox+start,oy,ox+end,oy];
+      // A leader mustn't be confused with a corridor through another label.
+      const [ax,ay,bx,by]=l;
+      if(occupied.some(([a,b,c,d])=>Math.max(ax,bx)>a&&Math.min(ax,bx)<c&&
+        Math.max(ay,by)>b&&Math.min(ay,by)<d))continue;
+      options.push({cx,cy,l,edge});
+    }
+    options.sort((a,b)=>a.edge-b.edge).some(q=>{
+      const vertical=q.l[0]===q.l[2];
+      return [0,-.52,.52,-.94,.94].some(d=>offer(id,word,false,
+        q.cx+(vertical?size*d:0),q.cy+(vertical?0:6*d),q.l));
+    });
+  }
+  return list;
+}
+function label(g,leaf,o,pin,p){
   g.save();g.lineJoin='round';
   g.textAlign='center';g.textBaseline='middle';
-  const size=clamp(unit*1.69,12,19);
-  g.font=size+'px Liturgy,"Yu Mincho",serif';
-  for(const [id,x,z,word,vertical] of leaf.names){
-    const len=[...word].length;
-    const u=(vertical?size:len*size)*.5,v=(vertical?size*len:size)*.55;
-    const ox=X(x),oy=Z(z);
-    const offsets=vertical?[[0,0],[0,-1.45],[0,1.45],[0,2.75],[0,-2.75]]:[[0,0],[0,-1.55],[0,1.55],[0,-2.68],[0,2.68]];
-    if(unit<4)offsets.length=1;
-    for(const [dx,dz] of offsets){
-      const cx=ox+size*dx,cy=oy+size*dz;
-      if(cx<u||cx>w-u||cy<v||cy>h-v)continue;
-      if(occupied.some(([a,b,c,d])=>cx+u+4>a&&cx-u-4<c&&cy+v+4>b&&cy-v-4<d))continue;
-      occupied.push([cx-u,cy-v,cx+u,cy+v]);
-      g.fillStyle=id===leaf.room?'#fff0bc':leaf.seen.has(id)?'#e9e1d2':'#b1b7b9';
-      g.strokeStyle='#0a0e13e4';g.lineWidth=clamp(size*.205,2.25,3.3);
-      const print=(s,px,py)=>{g.strokeText(s,px,py);g.fillText(s,px,py);};
-      if(vertical)Array.from(word).forEach((s,i)=>print(s,cx,cy+(i-(len-1)/2)*size));
-      else print(word,cx,cy);
-      break;
+  for(const {id,word,vertical,cx,cy,leader,size} of placeNames(leaf,o,pin,p)){
+    g.font=size+'px Liturgy,"Yu Mincho",serif';
+    if(leader){
+      const [ax,ay,bx,by]=leader;
+      g.strokeStyle='#d5c198be';g.lineWidth=1;
+      g.beginPath();g.moveTo(ax,ay);g.lineTo(bx,by);g.stroke();
+      g.fillStyle='#e6ce9f';g.beginPath();g.arc(ax,ay,1.48,0,2*Math.PI);g.fill();
     }
+    g.fillStyle=id===leaf.room?'#fff0bc':leaf.seen.has(id)?'#e9e1d2':'#b1b7b9';
+    g.strokeStyle='#0a0e13e4';g.lineWidth=clamp(size*.205,2.25,3.3);
+    const print=(s,px,py)=>{g.strokeText(s,px,py);g.fillText(s,px,py);};
+    if(vertical)Array.from(word).forEach((s,i)=>print(s,cx,cy+(i-(word.length-1)/2)*size));
+    else print(word,cx,cy);
   }
   g.restore();
 }
@@ -66,6 +113,7 @@ export function folio(canvas,map,memory){
     g.save();g.translate(left,top);g.scale(unit,unit);
     engraving(g,map,leaf);
     path(g,memory.trail,n,unit,story(p.y)===n?p:null);
+    for(const q of leaf.locks)latch(g,q,clamp(unit*.98,7,13)/unit);
     if(pin?.n===n)marker(g,pin.x,pin.z,clamp(unit*1.21,9,16)/unit);
     if(story(p.y)===n)needle(g,p.x,p.z,p.yaw,clamp(unit*1.22,9,15)/unit);
     g.restore();
@@ -118,7 +166,7 @@ export function inset(button,map,memory){
     g.save();g.translate(half,half);g.scale(unit,unit);g.translate(-p.x,-p.z);
     g.drawImage(plate,-39,-36,76,70);
     path(g,memory.trail,n,unit,story(p.y)===n?p:null);
-    if(pin?.n===n)marker(g,pin.x,pin.z,1.34);
+    guide(g,p,pin,n);
     needle(g,p.x,p.z,p.yaw,1.82);
     g.restore();
   }

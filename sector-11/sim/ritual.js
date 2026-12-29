@@ -126,7 +126,8 @@ export function ritual(map, state, space, machine, emit, finish) {
     if (!q) return;
     const blocked = unavailable(q, state);
     if (blocked) {
-      emit('locked', { id: q.id, x: q.x, y: q.y, z: q.z, text: blocked });
+      const needs = q.type === 'door' ? q.lock : q.type === 'lever' ? 'gear' : null;
+      emit('locked', { id: q.id, x: q.x, y: q.y, z: q.z, text: blocked, needs });
       return;
     }
     if (q.type === 'door') machine.request(q, p, kind);

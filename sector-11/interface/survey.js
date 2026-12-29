@@ -1,3 +1,5 @@
+import {doorShape} from '../sim/shapes.js';
+
 // Numbered from the catacombs upward. Choir and nave are a single room
 // visually but separate walking levels. A stair belongs to both leaves.
 export const story = y => y < -1.75 ? 0 : y > 3 ? 2 : 1;
@@ -33,7 +35,19 @@ export function survey(map) {
     floors[n].push(f);
     rooms[n].add(f.room);
   }
-  const trail=[];
+  const trail=[],unfinished=new Map();
+  // Remember only a latch the player tried in person. The map does not
+  // read other doors, what opened them, or coordinates of missing keys.
+  function note(kind,data){
+    if(!state||state.level==='hard'||state.level==='nightmare')return;
+    if(kind==='unlock'||kind==='lever')unfinished.delete(data.id);
+    if(kind!=='locked'||!['key','gear'].includes(data.needs))return;
+    const {id,needs}=data;
+    // The plan records the hinge. Mark the centre of the closed leaf.
+    const d=needs==='key'&&map.doors.find(q=>q.id===id&&q.lock==='key');
+    const {x,y,z}=d?doorShape(d,0):data;
+    unfinished.set(id,{x,z,n:story(y),needs});
+  }
   // Recorded on simulation ticks as well as display updates. Bound the
   // deviation from the true curve to keep a sharp turn around a column
   // even when many simulation ticks share a single video frame.
@@ -46,7 +60,7 @@ export function survey(map) {
     count=0;
   }
   function clear() {
-    begun.clear();
+    begun.clear();unfinished.clear();
     trail.length=0;
     count=0;
     previous=roomAt=null;
@@ -110,12 +124,14 @@ export function survey(map) {
       const y=[-2.91,1.15,7.12][n];
       return y>=w.y&&y<w.top;
     });
+    const locks=[...unfinished.values()].filter(q=>q.n===n&&contains(q.x,q.z,.5))
+      .map(q=>({...q,ready:!!s[q.needs]}));
     const names=titles[n].filter(([id])=>marked(id));
-    return {n,seen,known,marked,contains,walls,floor,steps,coils,names,
+    return {n,seen,known,marked,contains,walls,floor,steps,coils,names,locks,
       archiveOpen:s.sites.some(q=>q.id==='bookSwitch'&&q.taken),
       level:s.level,room:s.player.room,altar:s.altar,escape:s.escape,lever:s.lever};
   }
-  return {trace,leaf,trail,clear};
+  return {trace,leaf,trail,clear,note};
 }
 
 // The route indication is at the scale of a wing, never a hidden object's
@@ -128,6 +144,6 @@ export function clue(s){
   if(s.level==='easy'&&s.lever)return s.hint;
   const names=['西棟','高廊・鐘楼','図書室','東棟','地下'];
   const areas=names.filter((_,i)=>!s.fragments.has(i));
-  const quest=!s.key?'院長室の鍵を探す':!s.gear?'禁書庫で歯車を探す':!s.lever?'歯車室で格子を開く':'';
+  const quest=!s.key?'2階の院長室で鍵を探す':!s.gear?'1階の禁書庫で歯車を探す':!s.lever?'地下の歯車室で格子を開く':'';
   return [quest,'欠片　'+areas.join('、')].filter(Boolean).join('\n');
 }

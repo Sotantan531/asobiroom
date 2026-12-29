@@ -64,6 +64,7 @@ export function createExperience(callbacks) {
     if (signal.aborted) return;
     if (current === 'play') {
       if (kind === 'record') book.keep(data);
+      if (kind === 'locked' || kind === 'unlock' || kind === 'lever') charts.note(kind, data);
       hud.event(kind, data, s);
     }
     audio.event(kind, data, s);

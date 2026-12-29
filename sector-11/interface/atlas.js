@@ -37,6 +37,7 @@ export function atlas({map,prefs,signal,phase,pause,resume,sync}){
     at('more').disabled=page.factor>=4;
   }
   function inform(message=''){
+    for(const tab of tabs)tab.classList.toggle('pinned',pin?.n===+tab.dataset.story);
     at('unpin').hidden=!pin;
     at('pinInfo').textContent=message||(review()?'今回の足跡と印':pin?'目印　'+pageNames[pin.n]:
       document.body.classList.contains('touch')?'床をタップして印をつける':'床をクリックして印をつける');
@@ -50,6 +51,11 @@ export function atlas({map,prefs,signal,phase,pause,resume,sync}){
       button.setAttribute('aria-pressed',String(target===n));
       button.classList.toggle('present',target===story(s.player.y));
     }
+    const reminder=at('lockLegend');
+    reminder.hidden=!leaf.locks.length;
+    const ready=leaf.locks.length>0&&leaf.locks.every(q=>q.ready);
+    reminder.classList.toggle('ready',ready);
+    reminder.querySelector('span').textContent=ready?(leaf.locks[0].needs==='gear'?'作動可':'解錠可'):'未解除';
     at('mapRoom').textContent=pageNames[story(s.player.y)]+'　'+s.area;
     at('mapGoal').textContent=s.found===5?s.objective:'封印の欠片　'+s.found+' / 5';
     const empty=leaf.floor.length===0;
@@ -167,5 +173,5 @@ export function atlas({map,prefs,signal,phase,pause,resume,sync}){
     small.invalidate();
     s=leaf=pin=null;
   }
-  return {update,release,conclude,trace:memory.trace};
+  return {update,release,conclude,trace:memory.trace,note:memory.note};
 }

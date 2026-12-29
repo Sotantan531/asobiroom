@@ -100,6 +100,14 @@
   border-top: 1px solid var(--edge);
 }
 #mapLegend span { display: flex;align-items: center;gap: .45em }
+#mapLegend:has(#lockLegend:not([hidden])) { gap: clamp(.52em,1.2vw,1.5em) }
+#mapLegend:has(#lockLegend:not([hidden])) span { gap: .19em; white-space: nowrap }
+#mapLegend #lockLegend.ready, #mapLegend #lockLegend.ready svg { color: #d6eed3 }
+#mapLegend #lockLegend svg { color: #ebc282 }
+@media(max-width:475px) {
+  #mapLegend:has(#lockLegend:not([hidden])) { gap: .49em; font-size: .756em }
+  #mapLegend:has(#lockLegend:not([hidden])) svg { width: 1.1em }
+}
 #compassLabel { font-weight: inherit }
 #mapLegend svg { color: #e2c590; stroke-width: 1.8 }
 #mapLegend span:first-child svg { color: #c2ecf8 }
@@ -131,6 +139,16 @@
   background: #89704a26;
   color: var(--bright);
   box-shadow: inset 0 -2px var(--brass);
+}
+#floorTabs button.pinned::before {
+  content: "";
+  position: absolute;
+  top: calc(50% - 2.5px);
+  right: 9%;
+  width: 5px;
+  height: 5px;
+  border: 1px solid #ffb68b;
+  transform: rotate(45deg);
 }
 #floorTabs button.present::after {
   content: "";

@@ -68,9 +68,14 @@ def survey(browser, out):
     assert q('#unpin').is_visible()
     q('[data-story="2"]').tap()
     assert q('#pinInfo').text_content()=='目印　1階'
+    assert q('#floorTabs .pinned').get_attribute('data-story') == '1'
+    assert q('#lockLegend').is_hidden()
     q('#chartBack').tap()
+    if out:
+        p.screenshot(path=out/'bearing.png')
     p.keyboard.press('m')
     q('#unpin').tap()
+    assert q('#floorTabs .pinned').count() == 0
     assert q('#unpin').is_hidden()
     p.keyboard.press('Escape')
     assert q('#hud').is_visible()
@@ -92,6 +97,12 @@ def survey(browser, out):
         p.screenshot(path=out/'caption.png')
     p.evaluate("test.set({time:8.12})")
     assert q('#stoneSound').is_hidden()
+    p.evaluate("""async()=>{
+        const {buildMap}=await import('./world/map.js');
+        const m=buildMap();
+        for(const d of m.doors)if(d.lock==='key')test.event('locked',{...d,needs:'key',text:'古い鍵が必要だ'});
+        test.event('locked',{...m.sites.find(q=>q.id==='winch'),needs:'gear',text:'歯車が欠けている'});
+    }""")
     results=[]
     for w,h in SIZES:
         p.set_viewport_size(dict(width=w, height=h))
@@ -108,6 +119,9 @@ def survey(browser, out):
             q('[data-story="%d"]'%level).tap()
             p.evaluate('()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
             assert q('#chartBack').is_visible()
+            assert q('#lockLegend').is_visible() == (level!=2)
+            if level!=2:
+                assert q('#lockLegend span').text_content()=='未解除'
             issues=p.evaluate("""()=>{
               const by=id=>document.getElementById(id);
               const rect=id=>by(id).getBoundingClientRect();
@@ -142,9 +156,22 @@ def survey(browser, out):
         p.keyboard.press('m')
         assert q('#hud').is_visible()
     p.set_viewport_size(dict(width=844,height=390))
+    p.evaluate("test.set({key:true,gear:true})")
+    p.keyboard.press('m')
+    assert q('#lockLegend span').text_content()=='解錠可'
+    q('[data-story="0"]').tap()
+    assert q('#lockLegend span').text_content()=='作動可'
+    p.keyboard.press('m')
+    p.evaluate("""async()=>{
+        const {buildMap}=await import('./world/map.js');
+        for(const d of buildMap().doors)if(d.lock==='key')test.event('unlock',d);
+        test.event('lever',{id:'winch'});
+    }""")
     p.evaluate("test.set({altar:true,lever:true,escape:true,level:'normal',time:63.5})")
     p.keyboard.press('m')
+    assert q('#lockLegend').is_hidden()
     q('[data-story="0"]').tap()
+    assert q('#lockLegend').is_hidden()
     if out:
         p.screenshot(path=out/'complete.png')
     p.keyboard.press('m')

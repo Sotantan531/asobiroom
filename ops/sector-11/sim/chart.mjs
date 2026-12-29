@@ -2,6 +2,7 @@
 // Reading the map must not have access to hidden actors or object locations.
 import assert from 'node:assert/strict';
 import {buildMap} from '../../../sector-11/world/map.js';
+import {placeNames} from '../../../sector-11/interface/folio.js';
 import {clue, story, survey, titles} from '../../../sector-11/interface/survey.js';
 
 const map=buildMap(),memo=survey(map);
@@ -32,6 +33,36 @@ for(const level of ['easy','normal','hard','nightmare']){
   assert.equal(entry.steps.some(f=>f.room==='seal'),false);
   assert.equal(entry.archiveOpen,false);
   assert.equal(clue(s).length===0,hard);
+  assert.equal(entry.locks.length,0);
+  const door=map.doors.find(d=>d.lock==='key');
+  const winch=map.sites.find(q=>q.id==='winch');
+  // Nothing appears until the matching failed action. Notifications
+  // about a hunter, a ringing bell or a sealed altar are not markers.
+  memo.note('door',door);
+  memo.note('locked',{id:'rope',x:0,y:0,z:21.7});
+  assert.equal(memo.leaf(1).locks.length,0);
+  for(let i=0;i<2;i++){
+    memo.note('locked',{...door,needs:'key'});
+    memo.note('locked',{...winch,needs:'gear'});
+  }
+  const count=hard?0:1;
+  for(const n of [0,1]){
+    const {locks}=memo.leaf(n);
+    assert.equal(locks.length,count);
+    assert.ok(!locks.some(q=>q.ready));
+  }
+  assert.equal(memo.leaf(2).locks.length,0);
+  s.key=true;
+  assert.ok(memo.leaf(1).locks.every(q=>q.ready));
+  assert.ok(!memo.leaf(0).locks.some(q=>q.ready));
+  memo.note('unlock',door);
+  assert.equal(memo.leaf(1).locks.length,0);
+  s.gear=true;
+  assert.ok(memo.leaf(0).locks.every(q=>q.ready));
+  memo.note('lever',winch);
+  assert.equal(memo.leaf(0).locks.length,0);
+  s.key=false;s.gear=false;
+  memo.note('locked',{...door,needs:'key'});
   s.player={x:0,y:.6,z:-16.04,room:'altar'};
   s.visited.add('altar');memo.trace(s);
   assert.equal(memo.leaf(1).contains(0,-19.58),true);
@@ -77,6 +108,31 @@ const track=(fps)=>{
   return memo.trail.slice();
 };
 for(const rate of [2,5,10,15,20,30])assert.deepEqual(track(rate),track(60));
+{
+  const s=run('easy');
+  s.player={x:-14,y:0,z:2,room:'procession'};
+  memo.trace(s);
+  for(const d of map.doors)if(d.lock==='key')memo.note('locked',{...d,needs:'key'});
+  const leaf=memo.leaf(1);
+  for(const [w,h] of [[440,180],[426,263],[683,553],[1010,732],[280,410]]){
+    const unit=Math.min((w-(w/h>1.5?96:24))/74,(h-8)/66);
+    const area={w,h,unit,left:w*.5+unit,top:h*.5+1.5*unit};
+    const text=placeNames(leaf,area,null,s.player);
+    const names=new Set(text.map(v=>v.id));
+    assert(names.has('archive'),'identify the locked archive '+w+'x'+h);
+    assert(names.has('nave')&&names.has('library'));
+    assert.equal(text.length,names.size);
+    for(const q of text){
+      const a=q.size*(q.vertical?1:q.word.length)*.5;
+      const b=q.size*(q.vertical?q.word.length:1)*.55;
+      assert(q.cx>=a&&q.cx+a<=w&&q.cy>=b&&q.cy+b<=h);
+      for(const l of leaf.locks){
+        const x=area.left+l.x*unit,z=area.top+l.z*unit;
+        assert(Math.abs(x-q.cx)>a+7||Math.abs(z-q.cy)>b+7);
+      }
+    }
+  }
+}
 memo.clear();
 assert.equal(memo.trail.length,0);
-console.log('PASS chart levels, 30 room names, physical stair, hidden exits, wing clues, no tracking, reset');
+console.log('PASS chart levels, 30 room names, physical stair, hidden exits, wing clues, attempted locks, no tracking, reset');

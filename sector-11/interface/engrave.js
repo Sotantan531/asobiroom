@@ -196,3 +196,37 @@ export function flourish(g,x,y,r){
   g.textAlign='center';g.font='12px Georgia,serif';g.fillText('N',0,-r-3);
   g.restore();
 }
+
+// A reminder of a failed interaction, not an objective marker. Only drawn
+// in the large chart. The brass turns pale when the fitting is in hand.
+export function latch(g,q,r){
+  const c=q.ready?'#d6eed3':'#ebc282';
+  g.save();g.translate(q.x,q.z);g.scale(r,r);
+  g.lineJoin='round';g.lineCap='round';
+  g.fillStyle='#080b0ef5';circle(g,0,0,1,true);
+  g.strokeStyle='#0b1014';g.lineWidth=.22;circle(g,0,0,1);
+  g.strokeStyle=c;g.lineWidth=.07;circle(g,0,0,1);
+  g.lineWidth=.14;g.beginPath();g.moveTo(-.32,-.09);g.lineTo(-.32,-.35);
+  g.arc(0,-.35,.32,Math.PI,2*Math.PI);g.lineTo(.32,-.09);g.stroke();
+  g.fillStyle=c;g.fillRect(-.5,-.13,1,.65);
+  g.fillStyle='#192329';circle(g,0,.13,.113,true);g.fillRect(-.056,.1,.112,.268);
+  g.restore();
+}
+
+// Keep a player's own mark legible beyond the 12.5 m radius of the small
+// chart. A curved edge appears in the matching bearing on this floor only.
+export function guide(g,p,pin,n){
+  if(pin?.n!==n)return;
+  const dx=pin.x-p.x,dz=pin.z-p.z;
+  if(Math.hypot(dx,dz)<10.86)return marker(g,pin.x,pin.z,1.34);
+  g.save();g.translate(p.x,p.z);g.rotate(Math.atan2(dx,-dz));
+  for(let j=0;j<2;j++){
+    g.lineWidth=j?.46:.94;
+    g.lineJoin='round';g.lineCap='round';
+    g.strokeStyle=j?'#ffba89':'#331100';
+    g.beginPath();g.arc(0,0,11.85,Math.PI*1.421,Math.PI*1.579);g.stroke();
+    // Inset far enough to avoid the north inscription.
+    g.beginPath();g.moveTo(-1.02,-7.26);g.lineTo(0,-8.41);g.lineTo(1.02,-7.26);g.stroke();
+  }
+  g.restore();
+}
