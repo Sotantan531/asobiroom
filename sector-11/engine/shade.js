@@ -61,7 +61,8 @@ void main(){
   vec3 V=cameraPosition-P;
   float dist=length(V);
   V=normalize(V);
-  int id=vLayer;
+  bool coping=vLayer==33;
+  int id=coping?2:vLayer;
   // Sector 01 retains its exact index stream. Two steep creases at the
   // temples have smoothed vertex normals that can cross the facet plane.
   // Keep the normal in the illuminated hemisphere even there.
@@ -159,6 +160,18 @@ void main(){
       albedo*=mix(vec3(1.),vec3(.675,.747,.853),humid*(.334+.633*soaked));
       rough=mix(rough,max(.131,rough*.307),humid*soaked);
       relief*=1.+.31*humid;
+      if(coping){
+        // Old rain and wax have darkened the pores. The crown picked
+        // clean by hands is smoother than the green undercut.
+        float pits=weather(P.xz*5.1+P.y*.63);
+        float faded=smoothstep(.377,.686,.415*streak+.267*pits+.171*mineral.r+.147*drip);
+        float patina=smoothstep(.452,.75,.32*aging+.42*pits+.26*(1.-mineral.g));
+        float rubbed=smoothstep(.28,.91,n0.y);
+        albedo*=mix(vec3(1.119,1.168,1.231),vec3(.477,.551,.344),patina);
+        albedo*=.56+.422*faded+.089*rubbed;
+        rough=mix(rough,.14+.197*patina+.183*(1.-faded),.69+.31*rubbed);
+        relief=2.15+.62*patina-.617*rubbed;
+      }
     }
     albedo*=mix(vec3(1.),vec3(.379,.373,.261),grime);
     rough*=mix(1.,.481,grime);

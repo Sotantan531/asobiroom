@@ -1,6 +1,7 @@
 import {PI,TAU,span,cos,sin,hypot,abs,add,min,max,mix,unit,circle,rand} from '../engine/mason.js';
 import {base} from '../engine/yard.js';
-import {pointed,archMesh,piers,foil} from './tracery.js';
+import {pointed,archMesh,piers} from './tracery.js';
+import {coping,crest} from './coping.js';
 import {window} from './glass.js';
 import {vaults} from './vault.js';
 import {chancel} from './chancel.js';
@@ -155,8 +156,10 @@ function balustrade(m,w,h,n,style) {
   m.paint(timber?'wood':'shade').box(0,.005,0,w,.117,.194,.014);
   m.paint(mat).box(0,.117,0,w,.04,.21,.009);
   m.paint(mat).box(0,h-.144,0,w,.043,.186,.009);
-  m.paint(timber?'wood':'stone').box(0,h-.104,0,w,.115,.21,.021);
-  m.paint(trim,.86).box(0,h-.067,0,w,.026,.229,.006);
+  if(timber){
+    m.paint('wood').box(0,h-.104,0,w,.115,.21,.021);
+    m.paint(trim,.86).box(0,h-.067,0,w,.026,.229,.006);
+  }else coping(m,w,h,n);
   const v=h-.264,r=timber?.034:.056;
   for(let i=0;i<=n;i++){
     const x=(i/n-.5)*w;
@@ -173,10 +176,7 @@ function balustrade(m,w,h,n,style) {
       m.paint(mat).box(x,0,0,.172,h+.104,.224,.014);
       m.paint(trim).box(x,h+.072,0,.226,.053,.258,.009);
       if(timber)m.paint('oak').ball(x,h+.201,0,.084,.085,.084,8,5);
-      else{
-        m.paint('shade').tube(foil(x,h+.241,0,.121,4,m.far?16:32,.339),.032,m.far?5:8);
-        if(!m.far)m.paint('mould').tube(foil(x,h+.241,.021,.117,4,32,.35),.019,6);
-      }
+      else crest(m,x,h);
     }
   }
 }

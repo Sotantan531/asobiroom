@@ -165,7 +165,7 @@ export class Film{
     this.shafts=buffer();this.bloom=buffer();this.spread=buffer();this.reflection=buffer();
     this.pass=new T.Scene();
     this.camera=new T.OrthographicCamera(-1,1,1,-1,0,2);
-    const parameters={uHalf:hdr,location:0,clock:0,moon:1,shafts:this.shafts.texture,
+    const parameters={uHalf:hdr,location:0,apertures:null,clock:0,moon:1,shafts:this.shafts.texture,
       volumeA:map.shafts.map(v=>new T.Vector4(v.x,v.y,v.z,v.w)),
       volumeB:map.shafts.map(v=>new T.Vector4(v.h,v.depth,v.fall,v.drift)),field:null,glow:this.bloom.texture,reflected:this.reflection.texture,px:new T.Vector2(),
       exposure:1,zBuffer:this.sceneTarget.depthTexture,quality:2,clip:new T.Matrix4(),

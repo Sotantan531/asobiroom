@@ -15,7 +15,7 @@ def main(args):
         page, errors = new_page(browser, args.width, args.height, show=True)
         page.goto(url)
         page.wait_for_function('window.ready')
-        count = page.evaluate('data=>reset(data)', [args.seed, args.focus])
+        count = page.evaluate('data=>reset(data)', [args.seed, args.focus, args.balcony])
         print('reachable cells', count, flush=True)
         assert count > 50000
         stats, failures = [], []
@@ -41,7 +41,7 @@ def main(args):
         assert not errors, errors
         page.close()
     witnesses = [r for r in stats if r['pixels']]
-    report = dict(seed=args.seed, focused=args.focus, size=[args.width, args.height],
+    report = dict(seed=args.seed, focused=args.focus, balcony=args.balcony, size=[args.width, args.height],
                   samples=len(stats), replay=len(cases),
                   rooms=sorted(set(r['eye']['room'] for r in stats)),
                   frozen=sum(r['frozen'] for r in stats),
@@ -53,6 +53,9 @@ def main(args):
     print(report, flush=True)
     if args.trials >= 1000:
         assert len(witnesses)>50, 'Missing visible control sample'
+    if args.balcony and args.trials>=100:
+        for top in (True, False):
+            assert sum((v['eye']['y']>6)==top for v in witnesses) >= 8, report
     assert not failures, report
 
 
@@ -65,4 +68,5 @@ if __name__ == '__main__':
     parser.add_argument('--trials', type=int, default=1000)
     parser.add_argument('--replay', type=Path)
     parser.add_argument('--focus', action='store_true')
+    parser.add_argument('--balcony', action='store_true')
     main(parser.parse_args())

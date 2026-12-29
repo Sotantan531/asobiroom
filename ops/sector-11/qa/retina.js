@@ -97,7 +97,7 @@ function check({eye,h,angles,progress,level}){
   }
   return {frozen,pixels,blockers,triangles:renderer.info.render.triangles};
 }
-let random,focus;
+let random,focus,balcony;
 const screens=[
   ...map.piers,...map.doors,...map.gates,...map.stacks,...map.rails,...map.benches,
   ...map.props.filter(p=>['fountain','hearth','gears','tree','booth','tomb','bones','chair','table','organ','wardrobe',
@@ -134,13 +134,37 @@ function around(o){
     if(q&&horizontal(p,q)>1.06)return [p,q];
   }
 }
+// Direct the line from upper galleries through a range of slits, posts
+// and coping stones to the nave, then repeat with the actors reversed.
+function crossGallery(k){
+  const below=k%2===0;
+  const stand=(x,y,z,type)=>{
+    const p=nav.points[nav.cell({x,y,z},true)];
+    if(!p||nav.home[p.id]<0||Math.abs(p.y-y)>.35||
+       Math.hypot(p.x-x,p.z-z)>.46||space.collision(p.x,p.y,p.z,type))return null;
+    return space.describe({...p});
+  };
+  for(let i=0;i<128;i++){
+    const side=choose([-1,0,0,1]),d=.49+random()*1.67;
+    const along=(random()-.5)*(side?25:10.3);
+    const r=side===-1&&along>6.58&&along<11.42?5.27:6.94;
+    const a=stand(side?side*(r+d):along,6,side?along:18+d,below?STATUE:PLAYER);
+    if(!a||!['eastLoft','westLoft','choir'].includes(a.room))continue;
+    const x=side?(random()-.5)*3.14:along*.43;
+    const z=side?along+random()*5-2.5:17.-d*(3.22+6*random());
+    const b=stand(x,0,z,below?PLAYER:STATUE);
+    if(b&&b.room==='nave')return below?[b,a]:[a,b];
+  }
+  throw Error('Insufficient gallery controls');
+}
 function generate(k){
   const angles=doors.map(()=>choose([0,0,.12,-.063,.35,-.71,1.4,Math.PI/2,-Math.PI/2]));
   const progress=gates.map(()=>choose([0,0,.31,.6,1]));
   devices(angles,progress);
   let p,q;
   const o=focus?screens[k%screens.length]:null;
-  if(o)[p,q]=around(o)??[];
+  if(balcony)[p,q]=crossGallery(k);
+  else if(o)[p,q]=around(o)??[];
   if(!p){
     p=valid(PLAYER);
     const range=choose([6,10,16,19,20,29]);
@@ -154,7 +178,7 @@ function generate(k){
   const eye={x:p.x,y:p.y+PLAYER.eye,z:p.z,room:p.room,yaw,pitch,fov,near:.035,far:120};
   return {eye,h,angles,progress,level:(k>>4)%4,focus:o?.id??o?.style};
 }
-window.reset=([seed,targeted])=>{random=randomStream(seed);focus=targeted;return candidates.length;};
+window.reset=([seed,targeted,loft])=>{random=randomStream(seed);focus=targeted;balcony=loft;return candidates.length;};
 window.replay=check;
 window.batch=(start,count)=>{
   const records=[];

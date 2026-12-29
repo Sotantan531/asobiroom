@@ -1,5 +1,6 @@
 import * as T from './three.js';
 import {resources,yieldTask} from './resources.js';
+import {apertures} from './apertures.js';
 import {textures} from './textures.js';
 import {materials} from './shade.js';
 import {Film} from './develop.js';
@@ -60,6 +61,7 @@ async function prepare(canvas,map,options,pool){
     build(architecture(yard,map)),
   ]);
   check();
+  film.u.apertures.value=own(apertures(map,maps.leadlight));
   const {solid,glazing,uniforms:u}=materials(maps);
   own(solid);own(glazing);
   yard.material=solid;yard.translucent=glazing;

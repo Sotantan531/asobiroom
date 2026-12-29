@@ -111,7 +111,10 @@ export function plan() {
     m.rails.push({room,x,y,z,w,rot,h,style,n});
     box(x,y,z,w,h,.17,rot,{opaque:false,kind:'rail'});
     box(x,y+.005,z,w,.13,.166,rot,{solid:false,kind:'sill'});
-    box(x,y+h-.13,z,w,.13,.18,rot,{solid:false,kind:'coping'});
+    // Only the continuous inner course is opaque. Neither a bevel nor
+    // the recessed mortar between carved blocks fills the full handrail
+    // envelope when seen at a shallow angle from the gallery.
+    box(x,y+h-.132,z,w-.016,.113,.158,rot,{solid:false,kind:'coping'});
     for(let i=0;i<=n;i++){
       post(x1+(x2-x1)*i/n,y,z1+(z2-z1)*i/n,style==='wood'?.022:.038,h,{solid:false,kind:'baluster'});
     }

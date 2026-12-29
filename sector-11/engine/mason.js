@@ -82,6 +82,39 @@ function buffers(capacity,old){
   if(old)for(const key of ['p','n','u','t'])a[key].set(old[key]);
   return a;
 }
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+// A closed moulding has one shared tangent at the cut. Parallel transport
+// around a spatial loop can accumulate twist. Spread the residual angle
+// over the arc length so that normals and positions meet at the UV seam.
+function closedSweep(points){
+  const frames=[],m=points.length-1;
+  let dist=0,prev;
+  for(let i=0;i<=m;i++){
+    const p=points[i%m],v=sub(points[(i+1)%m],points[(i+m-1)%m]);
+    if(length(v)<1e-10)return null;
+    const t=unit(v);
+    if(i)dist+=length(sub(p,prev.p));
+    let a;
+    if(!i)a=unit(cross(abs(t[0])<.86?right:front,t));
+    else{
+      const d=1+dot(prev.t,t);
+      if(d<1e-7)return null;
+      a=unit(add(prev.A,add(prev.t,t),-dot(prev.A,t)/d));
+    }
+    const b=unit(cross(t,a));
+    prev=frames[i]={p,A:a,B:b,t,dist};
+  }
+  const start=frames[0].A;
+  const turn=atan2(dot(prev.B,start),dot(prev.A,start));
+  for(let i=1;i<m;i++){
+    const frame=frames[i],{A,B}=frame;
+    const phi=frame.dist*turn/dist,c=cos(phi),s=sin(phi);
+    frame.A=add(mul(A,c),B,s);
+    frame.B=add(mul(B,c),A,-s);
+  }
+  frames[m]=frames[0];
+  return frames;
+}
 export class Mason {
   constructor(far=false) {
     this.work=spare??buffers(2048);
@@ -243,15 +276,24 @@ export class Mason {
   // frame avoids sudden roll in curved pipes, vines and rib mouldings.
   tube(points,radius,n=8,extend=false){
     const frames=[],m=points.length-1,ring=section(n);
+    const loop=m>=3&&length(sub(points[0],points[m]))<1e-8&&
+      (typeof radius==='number'||abs(radius[0]-radius[m])<1e-8)&&closedSweep(points);
     let B,dist=0;
     for(let k=0;k<=m;k++){
-      const p=points[k], tangent=unit(sub(points[min(k+1,m)],points[max(k-1,0)]));
-      B??=abs(tangent[0])<.86?right:front;
-      const A=unit(cross(B,tangent));
-      B=unit(cross(tangent,A));
+      const p=loop?loop[k].p:points[k];
+      let A,tangent;
+      if(loop){
+        A=loop[k].A;
+        B=loop[k].B;
+      }else{
+        tangent=unit(sub(points[min(k+1,m)],points[max(k-1,0)]));
+        B??=abs(tangent[0])<.86?right:front;
+        A=unit(cross(B,tangent));
+        B=unit(cross(tangent,A));
+      }
       if(k)dist+=length(sub(p,points[k-1]));
       const r=typeof radius==='number'?radius:radius[k];
-      if(extend&&(k===0||k===m))frames[k]={p,A,B,r,tangent};
+      if(extend&&!loop&&(k===0||k===m))frames[k]={p,A,B,r,tangent};
       for(let i=0;i<=n;i++){
         const u=ring.z[i],v=ring.x[i];
         const x=A[0]*u+B[0]*v,y=A[1]*u+B[1]*v,z=A[2]*u+B[2]*v;
@@ -261,7 +303,7 @@ export class Mason {
         }
       }
     }
-    if(extend)for(const j of [0,m]){
+    if(extend&&!loop)for(const j of [0,m]){
       const {p,A,B,r,tangent}=frames[j];
       const normal=mul(tangent,j?1:-1);
       const base=this.vert(...p,...normal,0,0);
