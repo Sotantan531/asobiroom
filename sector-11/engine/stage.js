@@ -2,21 +2,11 @@ import * as T from './three.js';
 import {textures} from './textures.js';
 import {materials} from './shade.js';
 import {Film} from './develop.js';
-import {Yard,orient} from './yard.js';
+import {Yard} from './yard.js';
 import {sun} from './sun.js';
-import {markers} from '../scene/inscriptions.js';
-import {brocade} from '../scene/brocade.js';
-import {lapidary} from '../scene/lapidary.js';
-import {echoes} from '../scene/echoes.js';
-import {court} from '../scene/court.js';
+import {architecture,assemble} from './assembly.js';
 import {air} from '../scene/air.js';
-import {doors} from '../scene/joinery.js';
-import {machinery} from '../scene/machinery.js';
-import {relics} from '../scene/relics.js';
-import {masonry} from '../scene/masonry.js';
-import {bookcases} from '../scene/library.js';
-import {stairs} from '../scene/stairs.js';
-import {workshop,furnishing,hunters} from '../scene/workshop.js';
+import {workshop} from '../scene/workshop.js';
 import {fire} from '../scene/fire.js';
 import {roomSelection} from '../scene/rooms.js';
 
@@ -27,32 +17,33 @@ export async function stage(canvas,map,options={}){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(68,1,.035,120);
   const yard=new Yard(scene,null);
   const film=new Film(renderer,map);
+  // Interleave masonry with fetch and image decode. The entire shell can be
+  // assembled before the first GLB arrives, with no dependency on materials.
+  async function build(builder){
+    let last=performance.now();
+    for(;;){
+      const chunk=builder.next();
+      if(chunk.done)return chunk.value;
+      if(performance.now()-last<=12)continue;
+      progress(2,chunk.value);
+      if(globalThis.scheduler?.yield)await globalThis.scheduler.yield();
+      else await new Promise(resolve=>setTimeout(resolve,0));
+      last=performance.now();
+    }
+  }
   const loading=[0,0,0],progress=(slot,n)=>{
     loading[slot]=n;
-    options.progress?.(loading[0]*.32+loading[1]*.51+loading[2]*.17);
+    options.progress?.(loading[0]*.24+loading[1]*.37+loading[2]*.39);
   };
-  const [maps,geometry]=await Promise.all([
+  const [maps,geometry,secret]=await Promise.all([
     textures(map,options.compact,x=>progress(0,x)),workshop(yard,x=>progress(1,x)),
+    build(architecture(yard,map)),
   ]);
   const {solid,glazing,uniforms:u}=materials(maps);
   yard.material=solid;yard.translucent=glazing;
-  masonry(yard,map);
-  stairs(yard,map);
-  const secret=bookcases(yard,map);
-  const props=furnishing(yard,map);
-  markers(yard,map);
-  brocade(yard,props.others);
-  court(yard,props.others);
-  lapidary(yard,map,props.others);
-  const events=echoes(yard,map,props,maps,u);
-  const atmosphere=air(scene,camera,u);
-  const updateMachines=machinery(yard,map,props);
-  const updateHunters=hunters(yard,map,u);
-  const mensa=yard.put('altar',map.gates[0],{dynamic:true});
-  const updateDoors=doors(yard,map,secret,mensa);
-  const updateSites=relics(yard,map,u);
+  const {events,updateMachines,updateHunters,updateDoors,updateSites}=await build(assemble(yard,map,maps,u,secret));
   const visible=roomSelection(map);
-  yard.commit();
+  const atmosphere=air(scene,camera,u);
   const key=sun(renderer,scene,yard,u);
   const candles=fire(scene,yard);
   let level=2,width=0,height=0;
@@ -79,8 +70,9 @@ export async function stage(canvas,map,options={}){
     updateDoors(s,fx);
     updateSites(s);
     updateMachines(s,time,fx);
-    key.render(time,level,camera);
-    yard.select(camera,[.54,.77,1,1.36][level],false,visible(eye.room??s.player.room,camera,s));
+    const rooms=visible(eye.room??s.player.room,camera,s);
+    key.render(time,level,camera,rooms,s);
+    yard.select(camera,[.54,.77,1,1.36][level],false,rooms);
     atmosphere.draw(level,height,fx);
     candles.draw(time,height,sparks);
     film.draw(scene,camera,fx.brightness??1,time,u.uMoon.value*(1+u.uThunder.value));
@@ -89,5 +81,5 @@ export async function stage(canvas,map,options={}){
     yard.dispose();maps.dispose();solid.dispose();glazing.dispose();candles.dispose();film.dispose();
     atmosphere.dispose();key.dispose();renderer.dispose();
   }
-  return {resize,render,dispose,geometry,renderer,camera,event:events.event};
+  return {resize,render,dispose,geometry,renderer,camera,event:events.event,restore:key.invalidate};
 }

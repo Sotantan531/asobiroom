@@ -109,12 +109,19 @@ function mullions(m,w,h,rise,d,cols,base=0){
   const step=w/cols;
   const head=min(rise*.92,step*.87);
   const spring=h-(cols>1?step*.45:0);
-  const rad=min(.067,step*.055);
+  const rad=min(.094,step*(cols>=3?.089:.06));
   const n=m.far?5:8;
   for(let i=0;i<cols;i++){
     const x=-w*.5+(i+.5)*step;
     m.paint('shade');
-    if(i)m.lathe(x-step*.5,base,.021,[[0,rad],[spring-base,rad]],n);
+    if(i){
+      m.lathe(x-step*.5,base,.021,[[0,rad*1.42],[.177,rad*1.37],[.228,rad],
+        [spring-base-.115,rad],[spring-base-.074,rad*1.3],[spring-base,rad*1.31]],n);
+      if(!m.far&&cols>=3)m.paint('mould',.69).lathe(x-step*.5,base,.101,
+        [[0,.076],[.189,.076],[.252,.045],[spring-base-.131,.045],
+        [spring-base-.103,.064],[spring-base,.073]],7);
+      m.paint('shade');
+    }
     m.tube(pointed(x,spring,.04,step,head,m.far?5:11),rad,n);
     if(!m.far){
       m.paint('iron').tube(pointed(x,spring-.03,.06,step-rad*2.35,head*.91,12),.016,5);

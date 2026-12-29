@@ -168,7 +168,10 @@ function balustrade(m,w,h,n,style) {
     }
   }
 }
-export function masonry(yard,map){
+export function* masonry(yard,map){
+  let built=0;
+  const total=map.walls.length+map.arcades.length+map.piers.length+map.rails.length;
+  const part=()=>.035+.355*(++built/total);
   const groups={};
   for(const f of map.floors)(groups[f.room]??=[]).push(f);
   for(const [room,fl] of Object.entries(groups)){
@@ -176,6 +179,7 @@ export function masonry(yard,map){
       for(const p of fl)paving(m,p);
       for(const p of map.rugs)if(room===p.room)carpet(m,p);
     },{shadow:false});
+    yield .035;
   }
   for(const wall of map.walls){
     const X=wall.axis==='x';
@@ -186,15 +190,18 @@ export function masonry(yard,map){
       if(c.type!=='rose')yard.put(yard.design(id,m=>jamb(m,c,wall.finish==='damp')),c,{near:11});
       window(yard,c);
     }
+    yield part();
   }
   for(const p of map.piers){
     const id=['pillar',p.style,p.r,p.h].join('/');
     yard.put(yard.design(id,m=>piers(m,p.r,p.h,p.style)),p,{near:p.style==='nave'?14:8});
+    yield part();
   }
   const arcs=new Set();
   for(const a of map.arcades){
     const {x1,z1,x2,z2,room,y,rise,radius,style}=a;
     const key=[x1,z1,x2,z2,y].join(' ');
+    yield part();
     if(arcs.has(key))continue;
     arcs.add(key);
     const w=hypot(x2-x1,z2-z1);
@@ -203,6 +210,7 @@ export function masonry(yard,map){
       {room,x:(x1+x2)/2,y,z:(z1+z2)/2,rot:-Math.atan2(z2-z1,x2-x1)},{near:10});
   }
   for(const p of map.rails){
+    yield part();
     const id=['rail',p.w.toFixed(3),p.h,p.style].join('/');
     yard.put(yard.design(id,m=>balustrade(m,p.w,p.h,p.n,p.style)),p,{near:8});
   }
@@ -211,6 +219,8 @@ export function masonry(yard,map){
       yard.static(q,m=>m.paint('course').box(0,0,0,q.w,q.h,q.d));
     }
   }
+  yield .392;
   chancel(yard);
+  yield .4;
   vaults(yard,map);
 }

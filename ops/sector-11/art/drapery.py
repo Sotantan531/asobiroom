@@ -51,6 +51,8 @@ class Drapery:
         else:
             self.girdle('gilt' if seed==15 else 'braid')
             self.shawl()
+        if seed in (1,3,6,8,11,13,17):
+            self.rosary()
         self.section.cache_clear()
 
     @lru_cache(maxsize=256)
@@ -245,6 +247,36 @@ class Drapery:
                         a=.353*i
                         with m.at(self.at(a,waist(a),.022),ry=a):
                             rosette(m,O,.027 if i else .041,MARBLE,.977,6,False)
+
+    def rosary(self):
+        """Beads follow the outside of the folds. The first and last
+        beads sit over the girdle, one morning cross terminates the tail."""
+        m=self.m
+        s=-self.side
+        a=.68*s+.091*sin(self.phase)
+        h=.983+.025*sin(a+self.phase)
+        w=.324 if self.seed in (1,3,13) else .253
+        height=.194+.041*sin(.94*self.seed)
+        def string(t):
+            theta=a+w*(t-.5)
+            y=h-height*(4*t*(1.-t))**.973
+            return self.at(theta,y,.024+.009*sin(t*pi),True)
+        line=[string(i/26) for i in range(27)]
+        tail=[self.at(a+.029*sin(i*.434),h-height-i*.017,.032,True) for i in range(1,7)]
+        if not m.far:
+            m.sweep(line,.0038,MARBLE,.529,4)
+            m.sweep([line[13]]+tail,.004,MARBLE,.631,4)
+            for i,p in enumerate(line+tail):
+                r=.0113 if i in (0,13,26) else .0078
+                m.egg(p,(r,r*1.07,r),MARBLE,.819 if i%4 else .647,6,4)
+        else:
+            m.sweep(line[::2],.006,MARBLE,.699,4)
+            m.sweep([line[13],tail[-1]],.0048,MARBLE,.723,4)
+        with m.at(tail[-1],ry=a,rz=.166*sin(self.phase)):
+            m.box((0,-.034,0),(.013,.075,.011),MARBLE,.898,.002)
+            m.box((0,-.023,.0006),(.055,.012,.014),MARBLE,.924,.001)
+            if not m.far:
+                m.hoop((0,-.023,.002),.018,.0024,MARBLE,.724,12,4)
 
     def cowl(self):
         # An open, heavy cowl with a soft droop between the two shoulders.

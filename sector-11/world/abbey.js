@@ -1,5 +1,28 @@
 import {arch,door,windowBay,E,W,S,N,PI} from './plan.js';
 
+// Rigid ladder with rolling feet. Keep the movement volume separate from
+// the actual 14 treads and two inclined side stiles seen through the gaps.
+// All four sections have their rail fixed to the shelf face.
+function rollingLadder(b,face,y,z,rot,k){
+  const sign=Math.sin(rot),x=face+sign*.638*k;
+  const h=4.72*k;
+  const {prop,box}=b;
+  prop('ladder',x,y,z,rot,k,{height:h});
+  box(x,y,z,.76*k,h,1.22*k,rot,{kind:'ladder',opaque:false});
+  const timber=(u,v,w,a,d,t)=>box(x+sign*k*w,y+v*k,z-sign*k*u,a*k,d*k,t*k,rot,
+    {kind:'rung',solid:false});
+  for(let j=0;j<14;j++){
+    const t=(j+.832)/14.44;
+    timber(0,.061+4.583*t,.53-1.06*t,.65,.041,.129);
+  }
+  for(const side of [-1,1]){
+    for(let i=0;i<24;i++){
+      const t=(i+.5)/24;
+      timber(.331*side,.081+4.583*i/24,.53-1.06*t,.066,4.583/24,.059);
+    }
+  }
+}
+
 function writingDesk(b,x,y,z,rot=0,reading=false) {
   const {prop,furniture,event}=b;
   const c=Math.cos(rot),s=Math.sin(rot);
@@ -82,6 +105,7 @@ export function abbey(b) {
   for(const z of [-10.16,-4.04,.24]){
     // Groups of candles on the lip of the end panels.
     prop('candles',28.953,3.08,z+1.26,.14,.991);
+    prop('lantern',28.524,1.962,z+1.575,W,.74);
     prop('candles',28.65,0,z+1.773,-.38,.799);
   }
   prop('candles',21.12,1.21,-1.457,E,.746);
@@ -109,14 +133,17 @@ export function abbey(b) {
   prop('bookpile',30.18,.81,5.57,0,.84);
   prop('candlestand',29.92,0,3.46);
   prop('candles',27.68,0,5.43);
-  prop('ladder',22.36,0,-6.64,E,1,{height:4.72});
-  box(22.27,0,-6.64,.99,3.76,.66,0,{kind:'ladder'});
-  prop('ladder',32.32,0,-10.83,W,1,{height:5.21});
-  box(32.32,0,-10.83,1.1,4.5,.71,0,{kind:'ladder'});
+  rollingLadder(b,21.55,0,-6.64,E,.975);
+  rollingLadder(b,33.22,0,-10.65,W,1.11);
+  rollingLadder(b,28.59,0,-3.33,W,.621);
   rug(25.64,0,-4.04,2.04,20.08);
+  pool(23.716,0,-3.055,1.304,2.776);
+  pool(27.502,0,-8.912,2.334,2.404);
+  pool(27.693,0,-.036,1.293,1.103);
   for(const z of [-8.12,.14]){
     prop('chandelier',26.55,7.57,z,0,.91,{chain:5.15});
     prop('candlestand',22.81,0,z);
+    prop('lantern',21.578,3.07,z<0?-7.961:-4.618,E,.68);
     event('chandelier',26.55,6.02,z);
   }
   for(const z of [-15.7,-7.46,.76,4.66])prop('lantern',33.73,1.86,z,W);
@@ -125,8 +152,8 @@ export function abbey(b) {
   prop('hanging',17.48,3.25,-16.66,0,.89,{chain:2.42});
   m.shafts.push({room:'library',x:19.25,y:5.55,z:-1.58,w:3.44,h:6.7,depth:13,fall:.72,drift:.26},
     {room:'library',x:19.25,y:7.12,z:-6.57,w:3.44,h:5.32,depth:13,fall:.8,drift:.17});
-  event('book',28.51,2.23,-3.55);
-  event('book',21.6,3.56,-6.89);
+  event('book',28.51,2.23,-4.875);
+  event('book',21.6,3.56,-7.418);
   event('rain',19.29,4.96,-1.54);
   event('creak',25.6,1,-11.1);
   shard(2,0,27.72,0,-.96,W);
@@ -165,8 +192,10 @@ export function abbey(b) {
   stack(22.61,6,6.51,5.52,4.58,N,10);
   stack(30.64,6,6.5,5.5,4.53,N,10);
   for(const z of [-11.7,-2.65,1.05])stack(33.48,6,z,3.18,4.63,W,10);
-  prop('ladder',32.36,6,-11.43,W,1,{height:4.46});
+  rollingLadder(b,33.22,6,-11.43,W,.949);
   prop('candlestand',26.84,6,-14.79);
+  prop('candles',27.66,6,-14.17,S,.86);
+  prop('candles',21.768,6,-10.387,S,.917);
   prop('candlestand',22.91,6,3.64);
   prop('candlestand',30.12,6,3.64);
   prop('lantern',19.71,8,-9.46,E);

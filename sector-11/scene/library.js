@@ -102,12 +102,33 @@ function lectern(m,w,d,h,n,sides,seed){
     }
   });
 }
-export function bookcases(yard,map){
+// A forged guide, spacers and turned hooks engage the high end of the
+// rolling ladder. The running surface is parallel to the bookcase.
+function guide(m){
+  const h=4.563;
+  m.paint('iron').tube([[-.774,h,-.571],[.774,h,-.571]],.022,8,true);
+  for(const s of [-1,1]){
+    const u=.331*s;
+    m.paint('oak').box(.692*s,h-.102,-.659,.117,.211,.072,.012);
+    m.paint('brass',.65).tube([[.692*s,h,-.65],[.692*s,h,-.559]],.037,8,true);
+    const bow=span(.154,PI*1.168,9).map(t=>[u,h+.052*sin(t),-.576+.055*cos(t)]);
+    m.paint('iron').tube(bow,.017,6);
+    if(!m.far){
+      m.paint('brass',.86).ball(.693*s,h,-.555,.026,.026,.023,7,5);
+      m.paint('brass',.964).tube([[u,4.401,-.452],[u,4.642,-.513]],.021,7);
+    }
+  }
+}
+export function* bookcases(yard,map){
+  for(const p of map.props)if(p.id==='ladder'){
+    yard.put(yard.design('traveller',guide),p,{near:6,limit:16});
+  }
   let i=0;
   for(const p of map.stacks){
     const seed=21538+821*i++;
     const id=['case',p.w,p.h,p.double].join('/');
     yard.put(yard.design(id,m=>lectern(m,p.w,p.d,p.h,p.rows,p.double,seed)),p,{near:5.6});
+    yield .5+.148*i/map.stacks.length;
   }
   const s=map.gates.find(q=>q.style==='books');
   const g=yard.put(yard.design('concealed panel',m=>lectern(m,s.w-.107,s.d,s.h,8,true,702)),

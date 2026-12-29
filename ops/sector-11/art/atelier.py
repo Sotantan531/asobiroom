@@ -325,7 +325,24 @@ class Carving:
             used, local = np.unique(corner[materials==mat], return_inverse=True)
             li = first_uv[used]
             vi = group[li]
-            parts.append(pack.part(str(mat), p[vi], normals[vi], uv[li], colors[vi], local.reshape((-1,3))))
+            positions, shading = p[vi], normals[vi]
+            texels, patina = uv[li], colors[vi]
+            indices = local.reshape((-1, 3))
+            # A tessellated, concave quad on the underside of a sleeve
+            # can cross its own smoothing island. Give that small facet
+            # its own corners instead of lighting it through the fabric.
+            # Preserve surface positions, the index order and the AO seam.
+            plane = unit[materials == mat]
+            score = (plane * shading[indices].sum(axis=1)).sum(axis=1)
+            creases = score < .06
+            if np.any(creases):
+                seam = indices[creases].ravel()
+                indices[creases] = (len(vi) + np.arange(len(seam))).reshape((-1, 3))
+                positions = np.concatenate([positions, positions[seam]])
+                shading = np.concatenate([shading, plane[creases].repeat(3, axis=0)])
+                texels = np.concatenate([texels, texels[seam]])
+                patina = np.concatenate([patina, patina[seam]])
+            parts.append(pack.part(str(mat), positions, shading, texels, patina, indices))
         pack.add(self.name, parts, self.wicks)
         if keep:
             preview_object(mesh, self, colors[group], normals[group])

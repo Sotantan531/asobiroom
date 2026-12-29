@@ -26,7 +26,9 @@ float scatter(vec3 p,int site){
     vec4 a=volumeA[i],b=volumeB[i];
     float y=p.y+dx*b.z;
     vec2 off=vec2(z-a.z,y-a.y);
-    float bay=opening(off/vec2(a.w,b.x));
+    float head=sqrt(max(.0,1.-pow(abs(off.x)*2./a.w,1.47)));
+    float height=b.x+${beam.rise}*head;
+    float bay=opening(vec2(off.x/a.w,(off.y-.5*(height-b.x))/height));
     if(bay<=0.)return 0.;
     if(p.x>-6.9&&p.y+(p.x+6.9)*b.z<6.02)return 0.;
     if(p.y<6.){
@@ -34,11 +36,16 @@ float scatter(vec3 p,int site){
       if(abs(p.x-delta+6.055)<.845&&abs(p.z-delta*b.w-9.)<2.48)return 0.;
     }
     float pendulum=sin(a.z*.29+clock*.091)*.04;
-    float bars=slit(z,1.031)*slit(y+pendulum,1.457);
-    float beam=.68+.21*sin(z*17.86+y*3.4)+.121*cos(y*24.8);
-    float focus=.39+.68*max(0.,cos(z*.479+.83));
-    res=bay*(.087+.95*bars)*beam*(1.-smoothstep(.59,1.,dx/b.y))*focus;
-    res*=.489*(1.-smoothstep(5.93,13.76,dx))*(.32+.68*smoothstep(1.8,4.3,p.y));
+    // Saddle bars and the short, irregular clear seams in the leaded
+    // glass divide the shaft. All variation is fixed in window space.
+    float bars=slit(off.x,a.w*.25)*slit(off.y+pendulum,(b.x-a.w*.1125)/8.);
+    float local=off.y+.103*off.x+.032*sin(z*2.93+pendulum);
+    float frost=.76+.14*sin(z*12.8+local*3.4)+.112*cos(local*32.8);
+    float thread=pow5(.5+.5*sin(local*7.45+.217*sin(local*3.41)+.364));
+    float focus=.506+.72*max(0.,cos(z*.479+.83));
+    float gap=.21+.89*smoothstep(.089,.718,.5+.5*sin(local*4.48-.182*z));
+    res=bay*(.081+1.315*bars)*frost*gap*(.273+2.871*thread)*focus;
+    res*=1.034*(1.-smoothstep(5.61,14.22,dx))*(.234+.766*smoothstep(1.1,4.3,p.y));
   }else if(site==2){
     if(p.y<0.||p.z< -17.||p.z>8.)return 0.;
     for(int i=6;i<8;i++){
@@ -46,7 +53,8 @@ float scatter(vec3 p,int site){
       float x=p.x-a.x;
       if(x>0.&&x<b.y){
         vec2 off=vec2(p.z-a.z-x*b.w,p.y-a.y+x*b.z);
-        res+=.163*opening(off/vec2(a.w,b.x))*slit(off.y,1.74)*slit(off.x,.867)*(1.-smoothstep(.19,1.,x/b.y));
+        float streak=.392+1.451*pow5(.5+.5*cos(off.y*9.2+.093*off.x));
+        res+=.412*streak*opening(off/vec2(a.w,b.x))*slit(off.y,1.74)*slit(off.x,.867)*(1.-smoothstep(.19,1.,x/b.y));
       }
     }
   }else if(site==3){
@@ -60,7 +68,7 @@ float scatter(vec3 p,int site){
     if(t<0.||t>6.||p.z< -17.||p.z>19.||p.y<.08)return 0.;
     float v=p.y+.61*t;
     float h=mod(p.z-.75*t+17.,4.)-2.;
-    res=.024*opening(vec2(h/3.51,(v-3.16)/4.53))*smoothstep(.12,1.5,v);
+    res=.135*opening(vec2(h/3.51,(v-3.16)/4.53))*smoothstep(.12,1.5,v);
     res*=.63+.29*cos(v*3.+h*3.53)+.17*cos(h*12.56);
   }
   return res;

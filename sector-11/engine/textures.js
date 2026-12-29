@@ -80,21 +80,22 @@ export async function textures(map,compact,progress){
   }
   lights.needsUpdate=true;
   let loaded=0;
-  const advance=()=>progress?.(++loaded/20);
+  const advance=()=>progress?.(++loaded/21);
   const resolved=t=>{advance();return t;};
-  const [layers,glass,bake,contact,type]=await Promise.all([
+  const [layers,glass,bake,contact,type,leadlight]=await Promise.all([
     arrays(compact?512:1024,advance),bitmap('glass').then(texture).then(resolved),
     irradiance().then(resolved),bitmap('contact').then(texture).then(resolved),lettering(map).then(resolved),
+    bitmap('leadlight').then(texture).then(resolved),
   ]);
   const pools=puddles(map);
-  return {layers,glass,bake,index,lights,contact,type,lamps,pools,
+  return {layers,glass,bake,index,lights,contact,type,leadlight,lamps,pools,
     setLevel(i,k){
       const l=lamps[i];
       lightArray[i*4+7]=l.power*k;
       lights.needsUpdate=true;
     },
     dispose(){
-      for(const t of [layers,glass,bake,index,lights,contact,type,pools]){
+      for(const t of [layers,glass,bake,index,lights,contact,type,leadlight,pools]){
         t.dispose(); t.image?.close?.();
       }
     }

@@ -26,30 +26,55 @@ export function sun(r,scene,yard,u){
   cam.lookAt(at);cam.updateMatrixWorld();
   u.uSun.value.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
   const cast=new T.ShaderMaterial({vertexShader,fragmentShader,colorWrite:false,side:T.DoubleSide});
-  const target=new T.WebGLRenderTarget(1,1,{depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)});
+  // The building and the moon are fixed. Cache the shell once and only
+  // re-rasterise the doors, altar, actors and moving fittings. A single
+  // unused R8 channel keeps each framebuffer portable on mobile WebGL 2.
+  const depth=()=>new T.WebGLRenderTarget(1,1,{format:T.RedFormat,
+    depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)});
+  const masonry=depth(),moving=depth();
   const rooms=new Set(['nave','westLoft','eastLoft','entry','choir','altar']);
-  let last=-100,n=0;
+  let last=-100,n=0,dirty=true,run;
+  function invalidate(){dirty=true;last=-100;run=null;}
+  function draw(target,dynamic){
+    yard.select(cam,1,true,rooms,dynamic);
+    r.setRenderTarget(target);
+    r.render(scene,cam);
+  }
   return {
-    render(time,quality,camera){
-      const sz=[0,1024,1536,2048][quality];
-      if(n!==sz){
-        n=sz;
-        target.setSize(n||1,n||1);
-        last=-99;
-        u.uShadowTexel.value.set(1/(n||1),1/(n||1));
+    invalidate,
+    render(time,quality,camera,open,state){
+      const size=[0,1024,1536,2048][quality];
+      if(n!==size){
+        n=size;
+        const live=[1,768,1024,1536][quality];
+        masonry.setSize(n||1,n||1);
+        moving.setSize(live,live);
+        u.uShadowTexel.value.set(1/(n||1),1/live);
+        invalidate();
       }
-      const visible=camera.position.y>-.9&&Math.abs(camera.position.x)<21;
+      let visible=!open;
+      if(open)for(const id of rooms)if(open.has(id)){visible=true;break;}
       u.uShadowEnable.value=n&&visible?1:0;
-      if(!n||!visible||(time>=last&&time-last<(quality>=3?.049:quality>1?.11:.23)))return;
-      yard.select(cam,1,true,rooms);
+      if(!n||!visible){last=-100;return;}
+      const due=quality>=3?.037:quality>1?.066:.117;
+      if(run===state&&time>=last&&time-last<due)return;
+      const old=r.getRenderTarget(),prior=scene.overrideMaterial;
       scene.overrideMaterial=cast;
-      const old=r.getRenderTarget();
-      r.setRenderTarget(target);r.render(scene,cam);
-      scene.overrideMaterial=null;
-      r.setRenderTarget(old);
-      u.uShadow.value=target.depthTexture;
-      last=time;
+      try{
+        if(dirty){
+          draw(masonry,false);
+          u.uShadow.value=masonry.depthTexture;
+          dirty=false;
+        }
+        draw(moving,true);
+        u.uMovingShadow.value=moving.depthTexture;
+        last=time;
+        run=state;
+      }finally{
+        scene.overrideMaterial=prior;
+        r.setRenderTarget(old);
+      }
     },
-    dispose(){cast.dispose();target.dispose();}
+    dispose(){cast.dispose();masonry.dispose();moving.dispose();run=null;}
   };
 }

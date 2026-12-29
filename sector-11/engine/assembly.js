@@ -1,0 +1,43 @@
+import {markers} from '../scene/inscriptions.js';
+import {brocade} from '../scene/brocade.js';
+import {lapidary} from '../scene/lapidary.js';
+import {echoes} from '../scene/echoes.js';
+import {court} from '../scene/court.js';
+import {doors} from '../scene/joinery.js';
+import {machinery} from '../scene/machinery.js';
+import {relics} from '../scene/relics.js';
+import {masonry} from '../scene/masonry.js';
+import {bookcases} from '../scene/library.js';
+import {stairs} from '../scene/stairs.js';
+import {furnishing,hunters} from '../scene/workshop.js';
+
+// Shared by the live renderer and the offline topology and clearance audits.
+// Yield at asset boundaries so layout, input and the progress animation keep
+// running during the build on small devices.
+export function* architecture(yard,map){
+  yield* masonry(yard,map);
+  yield .43;
+  stairs(yard,map);
+  yield .5;
+  return yield* bookcases(yard,map);
+}
+
+export function* assemble(yard,map,maps,u,secret){
+  yield .65;
+  const props=furnishing(yard,map);
+  markers(yard,map);
+  brocade(yard,props.others);
+  yield .68;
+  court(yard,props.others);
+  lapidary(yard,map,props.others);
+  yield .81;
+  const events=echoes(yard,map,props,maps,u);
+  const updateMachines=machinery(yard,map,props);
+  const updateHunters=hunters(yard,map,u);
+  const mensa=yard.put('altar',map.gates[0],{dynamic:true});
+  const updateDoors=doors(yard,map,secret,mensa);
+  const updateSites=relics(yard,map,u);
+  yield .92;
+  yard.commit();
+  return {events,updateMachines,updateHunters,updateDoors,updateSites};
+}

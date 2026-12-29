@@ -11,6 +11,7 @@ python3 -B ops/sector-11/art/mourners.py
 blender -b --factory-startup -t 1 --python-exit-code 2 -P ops/sector-11/art/build.py --
 node sector-01/test-sculpture.mjs
 node ops/sector-11/art/check.mjs
+node ops/sector-11/qa/model.mjs
 blender -b --factory-startup -t 1 --python-exit-code 2 -P ops/sector-11/art/reimport.py --
 ```
 
@@ -27,6 +28,8 @@ blender -b --factory-startup -t 1 --python-exit-code 2 -P ops/sector-11/art/buil
 ```
 
 `check.mjs` はゲームの読込コードを使い、全モデル名、インデックス範囲、三角形の面積、法線、UV、頂点色、旧作との全頂点の一致、遠景版の三角形削減と炎の位置を検査する。祭壇背面の階段開口、告解室の格子、歯車の軸穴、机や台座の上面もメッシュから調べる。ゲームの衝突、視認、進行の検証は別途行う。
+
+`qa/model.mjs` は本編と同じ組み立て処理で、全頂点の有限性、法線の長さ、UV の行列式、面積、幾何法線と頂点法線の一致、配置の変換・透明度を検査する。`TRACE=1` で対象モデルと三角形の番号・座標を表示できる。旧作の頭部 `head1` と `head2` の各1面は原作の折り返しを保持する。描画時だけ幾何法線を参照し、光が反対側から入るのを防ぐ。
 
 `reimport.py` は Blender 標準の glTF インポーターで GLB を読み戻す。モデル名、三角形数、各軸の寸法、UV と頂点色の有無を確認する。別の出力先を検査するには末尾の `--` に続けてディレクトリを指定する。
 

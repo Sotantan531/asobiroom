@@ -102,7 +102,7 @@ export class Yard{
     }
     this.pending.clear();
   }
-  select(cam,detail=1,shadow=false,rooms=null) {
+  select(cam,detail=1,shadow=false,rooms=null,dynamic=null) {
     this.frustum.setFromProjectionMatrix(this.vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
     const f=this.frustum, pos=cam.position;
     this.visibleWicks.length=0;
@@ -118,7 +118,7 @@ export class Yard{
     for(const {items,a,b,geo} of this.batches){
       let ac=0,bc=0;
       for(const t of items){
-        if(!t.active||(shadow&&!t.shadow)||(shadow&&!t.always&&rooms&&!rooms.has(t.room)))continue;
+        if((dynamic!==null&&t.dynamic!==dynamic)||!t.active||(shadow&&!t.shadow)||(shadow&&!t.always&&rooms&&!rooms.has(t.room)))continue;
         if(t.dynamic)this.updateBounds(t,geo);
         if(!f.intersectsSphere(t.sphere)||!f.intersectsBox(t.box))continue;
         if(!t.always&&rooms&&!shadow){
@@ -144,7 +144,7 @@ export class Yard{
     for(const {a,b} of this.batches)for(const m of [a,b])if(m){
       this.scene.remove(m);m.dispose?.();
     }
-    for(const {g} of this.templates.values())g.dispose();
+    for(const {g} of new Set(this.templates.values()))g.dispose();
     this.batches.length=0;
     this.templates.clear();this.wicks.length=0;this.visibleWicks.length=0;
   }

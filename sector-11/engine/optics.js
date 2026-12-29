@@ -7,11 +7,13 @@ uniform highp sampler3D uVolume;
 uniform highp usampler3D uGrid;
 uniform sampler2D uLamps;
 uniform sampler2D uGlass;
+uniform sampler2D uLancet;
 uniform sampler2D uType;
 uniform sampler2D uContact;
 uniform sampler2D uPools;
 uniform vec4 uImpacts[6];
 uniform sampler2D uShadow;
+uniform sampler2D uMovingShadow;
 uniform mat4 uSun;
 uniform vec4 uActors[3];
 uniform vec4 uRelic;
@@ -71,8 +73,10 @@ float occlusion(vec3 p){
   float bias=.00039;
   float v=0.;
   for(int j=0;j<4;j++){
-    vec2 delta=(vec2(float(j%2),float(j/2))-.5)*uShadowTexel*1.15;
-    float z=texture(uShadow,q.xy+delta).r;
+    vec2 delta=(vec2(float(j%2),float(j/2))-.5)*1.15;
+    float wall=texture(uShadow,q.xy+delta*uShadowTexel.x).r;
+    float actor=texture(uMovingShadow,q.xy+delta*uShadowTexel.y).r;
+    float z=min(wall,actor);
     v+=smoothstep(q.z-bias-.00054,q.z-bias+.00012,z);
   }
   return v*.25;
@@ -93,6 +97,21 @@ float windowShadow(float x,float y,float w,float h){
   vec2 f=vec2(1.)-smoothstep(vec2(.87),vec2(1.035),q);
   return f.x*f.y;
 }
+// Two full-height lights. Sample inside each 384 px strip even at a
+// minified edge. q is expressed in the same local bay units as fan().
+vec2 clerestory(vec2 q){
+  float col=mod(floor(q.x),4.);
+  float panel=step(1.,col)*(1.-step(3.,col));
+  const float scale=1.28*${beam.span}/4./(${beam.height}+${beam.rise});
+  return vec2((panel+.009+.982*fract(q.x))*.5,clamp(q.y*scale,.001,.999));
+}
+float windowLOD(vec2 q){
+  return log2(max(.001,length(fwidth(q)*vec2(384.,338.))));
+}
+vec3 transmit(vec3 g){
+  vec3 jewel=g*g*(.683+.462*g.b);
+  return jewel*vec3(1.01,1.111,1.272);
+}
 // Analytic projection from the fixed west window wall. The glass pattern's
 // phase, mullions and light direction are common to the floor and furniture.
 vec3 lancet(vec3 P){
@@ -111,8 +130,8 @@ vec3 lancet(vec3 P){
   float intercept=P.x-(P.y-6.)/-${beam.fall};
   float across=P.z-(6.-P.y)*(${beam.drift}/${beam.fall});
   if(P.y<6.)mask*=1.-windowShadow(intercept+6.055,across-9.,1.69,4.96);
-  vec2 q=vec2(a,v/1.28)*(4./span);
-  float l=log2(max(.001,length(fwidth(q))*863.));
+  vec2 q=vec2(2.-a*(4./span),v/1.28*(4./span));
+  float l=windowLOD(q);
   if(edge*mask<.001)return vec3(0.);
   // Defocus with distance from the pane. The projected roundels, tracery
   // and transverse saddle bars follow the same subdivisions as the bay.
@@ -121,8 +140,8 @@ vec3 lancet(vec3 P){
   float lead=smoothstep(.034-blur,.065+blur,f.x)*smoothstep(.001,.037+blur,f.y);
   float center=smoothstep(.0,.056+blur,.5-f.x);
   float spoke=smoothstep(.008,.049+blur,abs(length(vec2(a,v-height-1.415))-.649));
-  vec3 k=textureLod(uGlass,q,max(clamp(l,0.,5.41),1.06+t*.195)).rgb;
-  return edge*mask*(.042+lead*spoke*mix(.32,1.,center)*1.66)*k*k;
+  vec3 k=textureLod(uLancet,clerestory(q),max(clamp(l,0.,4.21),.62+t*.134)).rgb;
+  return edge*mask*(.021+lead*spoke*mix(.289,1.,center)*1.87)*transmit(k);
 }
 vec3 libraryLight(vec3 P){
   float t=P.x-19.25;

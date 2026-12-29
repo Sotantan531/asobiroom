@@ -52,6 +52,14 @@ void main(){
   float dist=length(V);
   V=normalize(V);
   int id=vLayer;
+  // Sector 01 retains its exact index stream. Two steep creases at the
+  // temples have smoothed vertex normals that can cross the facet plane.
+  // Keep the normal in the illuminated hemisphere even there.
+  if(id==23){
+    vec3 face=normalize(cross(dFdx(P),dFdy(P)));
+    float tangent=dot(face,n0);
+    if(tangent<.092)n0=normalize(n0+face*(.092-tangent));
+  }
   vec2 tiled=vUV;
   if(id==29)tiled*=vec2(2.,4.);
   if(id==28)tiled*=vec2(4.,5.);
@@ -144,9 +152,9 @@ void main(){
     float emblem=abs(x+abs(y-.321)*4.21-.308);
     float gilding=max(gold,max(margin*.47,max(.71*letters,1.-smoothstep(.033,.049+w.x,emblem))));
     float age=weather(vUV*vec2(12.,39.));
-    albedo=mix(albedo*mix(.87,1.51,age),vec3(.692,.392,.131),gilding*(.52+.46*age));
+    albedo=mix(albedo*mix(.994,1.951,age),vec3(.741,.469,.194),gilding*(.53+.47*age));
     albedo*=.52+.53*exp(-x*x*4.);
-    rough=.522-.2*gilding;
+    rough=.502-.231*gilding;
     metal=.27*gilding;
     relief=.42;
   }
@@ -195,7 +203,7 @@ void main(){
       sunlight=lancet(P)*vec3(1.33,2.25,4.08);
       sunlight+=vec3(.071,.128,.259)*(.18+min(sky,1.3));
     }else if(P.x>19.21&&P.x<34.&&P.z>-14.95&&P.z<1.56){
-      sunlight=libraryLight(P)*vec3(.59,1.,1.74);
+      sunlight=libraryLight(P)*vec3(.31,.529,1.062);
     }else if(P.x<-11.&&P.x>-36.&&P.z>-17.&&P.z<19.){
       vec3 d=vec3(-1.,.687,-.63);
       L=normalize(d);
@@ -233,11 +241,14 @@ void main(){
   if(id==16)color+=albedo*min(.74,warm*.19)*vec3(.74,.42,.18);
   if(id==8||id==22||id==10){
     vec3 g=texture(uGlass,vUV).rgb;
-    float lead=smoothstep(.115,.43,max(g.b,g.r));
-    vec3 lit=g*g*vec3(.93,1.238,1.87);
+    vec3 lit=g*g*vec3(1.08,1.474,2.19);
     if(id==22){
-      float inset=smoothstep(.059,.185,abs(fract(vUV.x)-.5));
-      lit=mix(lit,lit*.86+vec3(.05,.08,.159),inset*lead);
+      vec3 k=textureLod(uLancet,clerestory(vUV),clamp(windowLOD(vUV)-.36,0.,4.51)).rgb;
+      float aperture=smoothstep(.029,.187,abs(fract(vUV.x)-.5));
+      vec2 ray=vec2((P.z+3.82)*.129,(P.y-10.68)*.133);
+      float western=P.x<0.?.838+.598*exp(-dot(ray,ray)):.652;
+      float silver=western*(.954+.238*weather(P.zy*.389)-.331*aperture);
+      lit=transmit(k)*silver*vec3(1.17,1.481,2.07);
     }
     float fogged=.71+.33*slow;
     if(id==10){
@@ -285,7 +296,7 @@ void main(){
 export function materials(maps) {
   const obj={uLayer:maps.layers,uVolume:maps.bake,uGrid:maps.index,uLamps:maps.lights,
     uPools:maps.pools,uImpacts:Array.from({length:6},()=>new T.Vector4(0,0,0,100)),
-    uGlass:maps.glass,uType:maps.type,uContact:maps.contact,uShadow:null,uSun:new T.Matrix4(),
+    uGlass:maps.glass,uLancet:maps.leadlight,uType:maps.type,uContact:maps.contact,uShadow:null,uMovingShadow:null,uSun:new T.Matrix4(),
     uTime:0,uThunder:0,uMoon:1,uSeal:0,uSwell:0,uShadowEnable:0,uShadowTexel:new T.Vector2(),
     uActors:[new T.Vector4(),new T.Vector4(),new T.Vector4()],uRelic:new T.Vector4()};
   const uniforms=Object.fromEntries(Object.entries(obj).map(([k,value])=>[k,{value}]));

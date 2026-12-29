@@ -6,17 +6,19 @@ import {pointed,foil} from './tracery.js';
 function fabric(m,f,w,h,mat,shade=1){
   m.paint('linen',mat);
   m.grid(w,h,(u,v)=>{
-    const eps=.00042;
-    const du=sub(f(u+eps,v),f(u-eps,v)),dv=sub(f(u,v+eps),f(u,v-eps));
+    // Use derivatives from neighbouring threads in this LOD. Infinitesimal
+    // derivatives follow narrow folds that no longer exist in a coarse grid.
+    const dx=.78/w,dy=.71/h;
+    const du=sub(f(u+dx,v),f(u-dx,v)),dv=sub(f(u,Math.min(1,v+dy)),f(u,Math.max(0,v-dy)));
     const sheen=shade*(.83+.16*cos(41.2*u-2*v));
     m.vert(...f(u,v),...unit(cross(du,dv)),.89*u,v*1.573,sheen);
   });
 }
 function habit(m,version){
-  const wool=['493d36','71655a','4c4e4b'][version];
+  const wool=['756659','94897b','727973'][version];
   const cord=['a69072','836a47','735d40'][version];
   const k=version*.96;
-  const n=m.far?18:54;
+  const n=m.far?46:86;
   m.paint('wood').box(0,1.775,.016,.884,.103,.041,.007);
   for(const x of [-.334,0,.334]){
     m.paint('brass',.557).tube([[x,1.822,.028],[x,1.781,.087],[x,1.789,.134],[x,1.862,.164]],.013,6);
@@ -27,7 +29,7 @@ function habit(m,version){
     const cinch=Math.exp(-((v-.659)**2)*367.);
     const bust=Math.exp(-((v-.902)**2)*205.);
     const width=.288-.153*v+.042*bust-.052*cinch-.089*v**29;
-    const pleat=.8+.17*sin(9*a+v*1.2+k)+.07*sin(13*a-v*2.83)+.048*sin(17*a+4*v);
+    const pleat=.86+.149*sin(9*a+v*1.2+k)+(m.far?.024:.049)*sin(13*a-v*2.83)+(m.far?0:.03*sin(17*a+4*v));
     const wrinkle=1+.12*sin(a*4+v*4.34)+.035*sin(v*11.78+a*2);
     const hem=(.041*sin(5*a-v)+.037*cos(3*a+.18))*(1-v)**4;
     return [sin(a)*width*pleat+.083*(1-v)**2*sin(k)-.017*v,
@@ -35,18 +37,22 @@ function habit(m,version){
       .172+.118*cos(a)*wrinkle*pleat*(1.-cinch*.257)-.038*v];
   }
   fabric(m,cloak,n,m.far?16:35,wool);
-  const rim=span(0,1,n).map(u=>cloak(u,.016));
-  m.paint('linen',cord).tube(rim,.005,4);
+  // A woven hem follows the cloth. A round cord of fixed radius would
+  // turn through itself at the tightest pleats.
+  fabric(m,(u,v)=>{
+    const [x,y,z]=cloak(u,.011+v*.007);
+    return [x+.005*sin(u*TAU),y,z+.004*cos(u*TAU)];
+  },n,1,cord,.93);
   for(const s of [-1,1]){
     function sleeve(u,v){
       const a=u*TAU;
       const width=.082-.017*v+.019*cos(v*6.38);
-      const pleat=.83+.13*sin(4*a+v*1.644)+.13*cos(7*a+v*2.6);
+      const pleat=.83+.13*sin(4*a+v*1.644)+(m.far?.042:.093)*cos(7*a+v*2.6);
       return [s*(.159+.115*sin(v*2.86+.217))+.055*version*(1-v)**2+width*pleat*sin(a),
         .947+v*.721-.056*cos(a+1.803*s)*(1-v)**2,
         .203+(.07-.013*v)*pleat*cos(a)-.064*v+.045*sin(PI*v)];
     }
-    fabric(m,sleeve,m.far?12:32,m.far?7:18,wool,.91);
+    fabric(m,sleeve,m.far?23:44,m.far?9:18,wool,.91);
     m.paint('linen',cord).tube(span(0,1,22).map(u=>sleeve(u,.041)),.006,4);
   }
   const cowl=(u,v)=>{

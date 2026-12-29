@@ -8,7 +8,7 @@ from local import HERE, website, chrome, new_page
 
 
 def instrument(text):
-    needle = 'return {resize,render,dispose,geometry,renderer,camera,event:events.event};'
+    needle = 'return {resize,render,dispose,geometry,renderer,camera,event:events.event,restore:key.invalidate};'
     assert text.count(needle) == 1
     return text.replace(needle, """
       const prepare=(s,eye)=>{

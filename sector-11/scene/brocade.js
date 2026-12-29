@@ -4,14 +4,14 @@ import {script} from './relics.js';
 import {monastic} from './cells.js';
 
 function curtain(m,w,h,hanging=false){
-  const n=m.far?30:62;
+  const n=m.far?48:79;
   // Hem depth varies with the gathered weight of the fabric. UV.y fixes
   // the upper seam to its rod in the wind vertex pass.
   const pattern=(u,v)=>.073*sin(u*44.6+v*.69)+.025*cos(u*87-v*.46)+.021*cos(61*u+v*3);
   const uv=(u,v)=>[(u-.5)*w*(1.-.085*v),v*h+.054+.023*sin(u*13.)-.045*v,pattern(u,v)+.059*(1.-v)**2];
   m.paint('curtain',hanging?'702a2b':'692b34');
   m.grid(n,m.far?6:18,(u,v)=>{
-    const dx=(pattern(u+.001,v)-pattern(u-.001,v))/(w*.002);
+    const dx=(pattern(u+.847/n,v)-pattern(u-.847/n,v))*n/(w*1.694);
     const light=.81+.19*sin(u*45.+.13)*(.57+.43*v);
     m.vert(...uv(u,v),...unit([-dx,0,1]),u,v,light);
   });

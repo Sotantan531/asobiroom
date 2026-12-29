@@ -224,8 +224,8 @@ def sleeve(m,side,shoulder,elbow,wrist,gesture,seed):
     def bend(t):
         return elbow-upper*(.435*(1-t)**2)+fore*(.457*t*t)
     stations=[
-        (shoulder-.177*upper,.0),(shoulder-.137*upper,.056),
-        (shoulder-.011*upper,.089),(shoulder+.214*upper,.097),
+        (shoulder-.177*upper,.0),(shoulder-.137*upper,.047),
+        (shoulder-.068*upper,.073),(shoulder+.079*upper,.089),(shoulder+.264*upper,.094),
         (bend(0),.089),(bend(.224),.081),(bend(.435),.078),
         (bend(.651),.084),(bend(.88),.088),(elbow+fore*(length*.822),.102 if full else .071),
         (elbow+fore*(length*.977),.103 if full else .062),
@@ -257,15 +257,18 @@ def sleeve(m,side,shoulder,elbow,wrist,gesture,seed):
         elbow_fold=gauss(s-.56,.189)
         falls=cos(6*a+1.474*s+.632*sin(2*a+phase)+phase)
         seam=sin(s*9*pi+1.34*cos(a)+phase)*elbow_fold
-        f=1.+.083*falls+.137*seam+.041*cos(11*a-s*5.79)
+        # Extra compression along the inside of the elbow and a finer
+        # secondary roll where the wrist emerges from the heavy cuff.
+        gathered=gauss(s-.813,.223)*cos(4*a-1.43*s+phase)
+        f=1.+.092*falls+.096*seam+.032*cos(11*a-s*5.79)+.043*gathered
         shift=(p*cos(a)+q*sin(a))*r*f
         extra=gravity*max(0,-shift.y/r)**1.44*smooth(.29,.91,s)
         if j==end+2:
             extra=0.
         shift.y-=extra
-        value=(.837+.082*falls+.073*seam)*(.614 if j>end else 1.)
+        value=(.829+.107*falls+.089*seam+.055*gathered)*(.586 if j>end else 1.)
         return Vector(pose[:3])+shift,value
-    n=18 if not m.far else 8
+    n=28 if not m.far else 10
     cloth=[[coord(i/n,j) for i in range(n)] for j in range(end+3)]
     m.grid(n,end+2,lambda u,v,i,j:cloth[j][i][0],MARBLE,
            tint=lambda u,v,i,j:cloth[j][i][1])
