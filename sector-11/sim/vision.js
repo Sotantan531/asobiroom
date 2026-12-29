@@ -154,6 +154,22 @@ export function createVision(space, geometry) {
       local[i + 3] = a * dx + b * dy + d * dz + cameraPlanes[i + 3];
     }
   }
+  // Rays to adjacent folds frequently hit the same wall. Test the last
+  // few convex bodies directly before walking the entire hierarchy. The
+  // actual segment is intersected afresh, even for an adjacent vertex.
+  let first, second, third;
+  function blocker(to) {
+    if (first && intersection(first, eye, to) <= 1) return first;
+    if (second && intersection(second, eye, to) <= 1) return second;
+    if (third && intersection(third, eye, to) <= 1) return third;
+    const hit = space.hit(eye, to);
+    if (hit) {
+      third = second;
+      second = first;
+      first = hit;
+    }
+    return hit;
+  }
   function anyRay(h, mesh, within) {
     const v = mesh.vertices;
     points: for (const j of mesh.samples) {
@@ -164,7 +180,7 @@ export function createVision(space, geometry) {
       ray.x = h.x + x * c - z * s;
       ray.y = h.y + y;
       ray.z = h.z + x * s + z * c;
-      if (!space.hit(eye, ray)) return true;
+      if (!blocker(ray)) return true;
     }
     return false;
   }
@@ -208,7 +224,7 @@ export function createVision(space, geometry) {
     target.x = h.x + b.x * c - b.z * s;
     target.y = h.y + b.y;
     target.z = h.z + b.x * s + b.z * c;
-    const solid = space.hit(eye, target);
+    const solid = blocker(target);
     if (solid && covered(solid, h, b)) return false;
     if (anyRay(h, mesh, side === 1)) return true;
     candidates.length = casters.length = 0;
@@ -228,6 +244,7 @@ export function createVision(space, geometry) {
     return traverse(mesh, b, side === 0, casters, 0);
   }
   function test(h) {
+    first = second = third = null;
     transform(h);
     // Conservatively include the two real LODs near a silhouette. Loading
     // a higher resolution stone must never make a visible statue move.

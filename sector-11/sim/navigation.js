@@ -193,7 +193,8 @@ export function createNavigation(map, space = createSpace(map)) {
       const end = current * 8 + degree[current];
       for (let j = current * 8; j < end; j++) {
         const next = links[j];
-        if (!blocked[next] && dist[next] < 0) {
+        // On eight-way landing grids most neighbours are already queued.
+        if (dist[next] < 0 && !blocked[next]) {
           dist[next] = value;
           queue[n++] = next;
         }

@@ -4,7 +4,7 @@ import {preloadGraph} from './sim/atlas.js';
 import {createExperience} from './interface/experience.js';
 import {portal} from './interface/portal.js';
 import {stage} from './engine/stage.js';
-import {presented} from './engine/presentation.js';
+import {presented,presenter} from './engine/presentation.js';
 import {frontispiece,sequence} from './engine/sequence.js';
 import {adaptiveSize} from './engine/timing.js';
 
@@ -14,7 +14,7 @@ const map=buildMap();
 const lifetime=new AbortController();
 const {signal}=lifetime;
 const channel=portal(signal);
-let view,sim,cut,phase='boot',since=0,elapsed=0,lastTime=0;
+let view,pace,sim,cut,phase='boot',since=0,elapsed=0,lastTime=0;
 let request=0,lost=false,suspended=document.hidden,dirty=true,guide=null;
 const now=()=>performance.now();
 const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
@@ -95,13 +95,14 @@ function frame(){
     const time=now(),ms=Math.max(0,time-lastTime);
     const menu=phase==='menu',still=phase==='paused'||phase==='end';
     if(menu&&!dirty&&ms<1000/30-1){queue();return;}
+    if(!pace.ready()){queue();return;}
     lastTime=time;
     // Do not fast-forward a film through an entire audio cue on a slow
     // renderer. Gameplay has its own 60 Hz elapsed-time clock.
     const dt=still?0:Math.min(ms/1000,.24);
     since+=dt;
     elapsed+=phase==='play'?ms/1000:dt;
-    if(phase==='play'&&size.sampleFrame(ms))dirty=true;
+    if(!dirty&&!still&&size.sampleFrame(ms,phase==='play'))dirty=true;
     if(dirty){view.resize(...size.measure());dirty=false;}
     if(phase==='play')clock.advance(time);
     const s=sim.state,aspect=size.aspect;
@@ -110,7 +111,10 @@ function frame(){
     const finished=cut?.(eye,since,fx);
     eye.aspect=aspect;
     if(phase==='play'||phase==='intro')ux.update(s);
-    if(phase!=='end')view.render(s,eye,elapsed,fx);
+    if(phase!=='end'){
+      view.render(s,eye,elapsed,fx);
+      pace.mark();
+    }
     if(finished)switchTo(phase==='intro'?'play':'end');
     if(!still)queue();
   } catch(e){fail(e);}
@@ -124,8 +128,9 @@ function fail(error) {
   channel.cancel?.();
   restorePanel.close();
   const webgl=/webgl|context/i.test(error.message||'');
+  pace?.reset();
   view?.dispose();
-  view=guide=sim=cut=null;
+  pace=view=guide=sim=cut=null;
   ux.fail(webgl?'3D 表示を開始できません。WebGL 2 に対応したブラウザで開き直してください。':undefined);
 }
 function away(){
@@ -142,11 +147,12 @@ function back(){
 }
 function dispose() {
   if(signal.aborted)return;
+  pace?.reset();
   lifetime.abort();
   cancelAnimationFrame(request);
   channel.cancel?.();
   ux.dispose();
-  view=guide=sim=cut=null;
+  pace=view=guide=sim=cut=null;
 }
 document.addEventListener('visibilitychange',()=>document.hidden?away():back(),{signal});
 document.addEventListener('asobi:pause',away,{signal});
@@ -167,6 +173,7 @@ canvas.addEventListener('webglcontextlost',e=>{
   if(phase==='failed')return;
   const ticket=++generation;
   lost=true;
+  pace?.reset();
   cancelAnimationFrame(request);
   request=0;
   pause();
@@ -219,6 +226,7 @@ async function boot() {
       last=now();
     }
   }
+  pace=presenter(view.renderer);
   guide=sim=newRun();
   view.resize(...size.measure());
   ux.progress(.96);

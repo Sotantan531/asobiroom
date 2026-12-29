@@ -15,11 +15,11 @@ export function adaptiveSize(canvas,prefs) {
   const compact = coarse || (navigator.deviceMemory??8)<=4;
   const initial = compact || (navigator.hardwareConcurrency??8)<6 ? 1 : 2;
   let tier = initial, scale = 1;
-  let warm = 16, good = 0;
+  let warm = 16, good = 0, slow = 0, severe = 0;
   let sample = [], duration = 0;
   let aspect = 16/9;
   const reset = (n=8) => {
-    warm=n;sample.length=duration=good=0;
+    warm=n;sample.length=duration=good=slow=severe=0;
   };
   function measure() {
     const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
@@ -32,8 +32,26 @@ export function adaptiveSize(canvas,prefs) {
     const d = ratioCap*(fixed<0 ? scale : 1);
     return [Math.max(2,Math.round(w*d)), Math.max(2,Math.round(h*d)),level];
   }
-  function sampleFrame(ms) {
-    if(prefs.quality!=='auto'||ms<=0||ms>=3000)return false;
+  function sampleFrame(ms,playing=true) {
+    if(prefs.quality!=='auto'||ms<=0||ms>=3000){
+      slow=severe=0;
+      return false;
+    }
+    // The title is limited to 30 Hz. Only repeated, unmistakably slow
+    // samples there may lower the starting budget. Never promote it and
+    // never treat a single shader compile or resize as a sustained load.
+    slow=ms>72?slow+1:0;
+    severe=ms>135?severe+1:0;
+    if((severe>=3||slow>=6)&&(tier>0||scale>.56)){
+      if(severe>=3){
+        scale=tier>0 ? .72 : .56;
+        tier=0;
+      }else if(tier>0){tier--;scale=.8;}
+      else scale=Math.max(.56,scale-.12);
+      reset(6);
+      return true;
+    }
+    if(!playing)return false;
     if(warm>0){warm--;return false;}
     duration+=ms;
     sample.push(ms);
