@@ -3,13 +3,18 @@
 const motion = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
 const useKey = 'KeyE';
 const holdMs = 320;
+// A deliberate swipe across this part of the viewport should turn the
+// camera exactly halfway round at the default .004 radians per unit.
+const halfTurn = .41, sweepKnee = .12 ** 2;
+const fullGain = Math.PI / (.004 * halfTurn);
+const shape = 1 + sweepKnee / (halfTurn * halfTurn);
 
 export function controls({ signal, state, playing, sync, look, act, pause }) {
   const hud = document.querySelector('#hud');
   const pad = hud.querySelector('#stick'), nub = pad.firstElementChild;
   const buttons = { run: hud.querySelector('#run'), use: hud.querySelector('#use') };
   const clock = globalThis.AsobiRoom?.clock ?? globalThis;
-  const input = {x:0, y:0, keys:{}, use:false};
+  const input = {x:0, y:0, keys:{}, use:false, direct:false};
   const pointers = new Map();
   let stick = null, swipe = null, runningFinger = null, action = null, hadLock = false;
 
@@ -101,8 +106,12 @@ export function controls({ signal, state, playing, sync, look, act, pause }) {
     }
   }
   function beginLook(e) {
-    return {id:e.pointerId, x:e.clientX, y:e.clientY, dx:0, dy:0,
-      span:e.pointerType==='mouse'?0:Math.max(480, innerWidth)};
+    const span=e.pointerType==='mouse'?0:Math.max(480, innerWidth);
+    // Start with the garden's pixel gain on a phone. Limit that gain on
+    // wide touch displays so a longer gesture never becomes less responsive.
+    const fine=Math.min(span,1440);
+    return {id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dy:0,
+      span,fine,boost:(fullGain-fine)*shape,vertical:.72*fine};
   }
   function turn(finger,e,enabled) {
     let dx=e.clientX-finger.x, dy=e.clientY-finger.y;
@@ -111,8 +120,10 @@ export function controls({ signal, state, playing, sync, look, act, pause }) {
       // slow. A deliberate sweep across 41% of the screen turns ~180°,
       // even if a slow browser coalesces a dozen pointer events into one.
       const x=dx/finger.span,y=dy/finger.span;
-      const angle=x*(1030+980*x*x/(x*x+.0144));
-      const tilt=y*1420*(1-.62*x*x/(.004+x*x+3*y*y));
+      // Keep the axes independent. Panning after looking up to a balcony
+      // must preserve pitch, including when returning along the same path.
+      const angle=x*(finger.fine+finger.boost*x*x/(x*x+sweepKnee));
+      const tilt=y*(finger.vertical+(1550-finger.vertical)*y*y/(y*y+.0064));
       dx=angle-finger.dx;
       dy=tilt-finger.dy;
       finger.dx=angle;

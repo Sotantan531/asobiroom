@@ -305,7 +305,7 @@ def desktop(browser):
     p.keyboard.press('Escape')
     phase('paused')
     p.keyboard.up('w')
-    assert keys()==dict(x=0,y=0,keys={},use=False)
+    assert keys()==dict(x=0,y=0,keys={},use=False,direct=False),keys()
     p.wait_for_function("audioContexts[0]?.state==='suspended'")
     q('#pauseSettings').click()
     p.keyboard.press('Escape')
@@ -428,8 +428,24 @@ def touch(browser):
     assert p.evaluate('test.ux.input.direct && test.ux.input.y<-.8')
     touches('End')
     p.wait_for_function('!test.ux.input.y')
+    assert p.evaluate('test.ux.input.direct')  # No inertial step on lift.
     finished=p.evaluate("test.events.filter(e=>e[0]==='look')")
     assert abs(sum(e[1] for e in finished)-sum(e[1] for e in sweep)) < 1.5, finished
+    # Watch the balcony, then pan along its rail without lifting the
+    # finger. Horizontal travel must not pull the gaze back to eye level.
+    p.evaluate("test.events.length=0")
+    touches('Start',[399,251])
+    path=[[399,147],[464,147],[744,147],[410,147],[399,147],[399,251]]
+    for i,point in enumerate(path):
+        touches('Move',point)
+        p.wait_for_function("n=>test.events.filter(e=>e[0]==='look').length>=n",arg=i+1)
+    touches('End')
+    pan=p.evaluate("test.events.filter(e=>e[0]==='look')")
+    assert abs(pan[0][2]*.002)>.23,pan
+    assert all(abs(e[2])<.001 for e in pan[1:5]),pan
+    assert 3.09 < sum(e[1] for e in pan[:3])*.004 < 3.22,pan
+    assert abs(sum(e[1] for e in pan[:4])-11)<.5,pan
+    assert abs(sum(e[1] for e in pan))+abs(sum(e[2] for e in pan))<.001,pan
     p.evaluate("test.set({focus:{type:'door',id:'west',available:true,label:'扉を開ける'}})")
     p.locator('#use').tap()
     assert p.evaluate("test.events.some(e=>e[0]==='use')")
@@ -443,7 +459,25 @@ def touch(browser):
     touches('Move',[stick[0]+25,stick[1]])
     touches('Cancel')
     p.wait_for_function('!test.ux.input.x && !test.ux.input.y')
-    print('touch simultaneous stick, look, dash, action, peek and cancellation passed',flush=True)
+    # Use the same displacement in both directions, with one move event
+    # and with an intermediate sample. The relative turn is width based.
+    for width,height in SIZES[:9]:
+        p.set_viewport_size({'width':width,'height':height})
+        p.wait_for_function('w=>innerWidth===w',arg=width)
+        p.evaluate('()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
+        for sign,steps in [(-1,1),(1,2)]:
+            p.evaluate('test.events.length=0')
+            y=round(.41*height)
+            x=round((.50-sign*.205)*width)
+            touches('Start',[x,y])
+            for i in range(steps):
+                touches('Move',[x+sign*.41*width*(i+1)/steps,y])
+            touches('End')
+            p.wait_for_function("test.events.some(e=>e[0]==='look')")
+            turn=p.evaluate("test.events.filter(e=>e[0]==='look')")
+            assert abs(sum(e[1] for e in turn)*sign*.004-3.141593)<.012,(width,turn)
+            assert sum(abs(e[2]) for e in turn)<.001,(width,turn)
+    print('touch simultaneous stick, look, dash, action, peek, cancellation, balcony pan and 18 half turns passed',flush=True)
     p.close()
 
 
