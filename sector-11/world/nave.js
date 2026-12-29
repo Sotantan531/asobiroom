@@ -119,9 +119,11 @@ export function cathedral(b) {
       prop('drippings',s*2.051,.002,z+.239,0,.81);
     }
     for(const z of [-5.57,3.67,11.83])prop('candles',s*5.881,0,z-.044,0,1.08);
-    for (const z of [-8.62,2.11,13.25]){
-      prop('chandelier',s*3.83,7.492,z,0,.936,{chain:13.598});
-      event('chandelier',s*3.83,6.158,z);
+    // The pair above the chancel step hangs below the gallery ones.
+    // From the central aisle their crowns flank the lantern of the cross.
+    for (const [x,y,z] of [[4.27,6.611,-12.647],[3.83,7.492,2.11],[3.83,7.492,13.25]]){
+      prop('chandelier',s*x,y,z,0,.936,{chain:20.16-y});
+      event('chandelier',s*x,y-1.334,z);
     }
     for (const z of [-19.083,-5.28,6.72,17.79])prop('lantern',s*10.73,2.1,z,west?E:W);
     prop('candlestand',s*2.74,0,16.38);

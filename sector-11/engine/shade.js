@@ -202,7 +202,15 @@ void main(){
     metal=.27*gilding;
     relief=.42;
   }
-  if(id==7)relief=.53;
+  if(id==7){
+    // Raised metallic yarn catches raking light, the rubbed path in the
+    // centre is paler. Keep the pile matte under the western lancets.
+    float wear=weather(P.xz*vec2(3.32,1.78))*.49+.51*slow;
+    float lint=smoothstep(.533,.767,wear)*(.39+.61*sat(1.-abs(vUV.x-.5)*2.));
+    albedo=mix(albedo*1.19,albedo*vec3(1.246,1.463,1.57)+vec3(.033,.023,.016),lint);
+    rough=max(.74,rough);
+    relief=.69;
+  }
   float turbulence=0.;
   if(id==19){
     // Intersecting rings around the nearest drip and soft waves from wind.
@@ -267,7 +275,7 @@ void main(){
     vec3 sunlight=vec3(0.);
     bool inside=P.x>-10.66&&P.x<10.9&&P.z>-21.&&P.z<19.;
     if(inside){
-      sunlight=lancet(P)*vec3(1.33,2.25,4.08);
+      sunlight=lancet(P)*vec3(1.33,2.25,4.08)*(id==7?.54:1.);
       sunlight+=vec3(.071,.128,.259)*(.18+min(sky,1.3));
     }else if(P.x>19.21&&P.x<34.&&P.z>-14.95&&P.z<1.56){
       sunlight=libraryLight(P)*vec3(.31,.529,1.062);

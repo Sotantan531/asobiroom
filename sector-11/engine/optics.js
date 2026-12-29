@@ -139,11 +139,14 @@ vec3 lancet(vec3 P){
   // Defocus with distance from the pane. The projected roundels, tracery
   // and transverse saddle bars follow the same subdivisions as the bay.
   vec2 f=vec2(abs(fract(q.x+.5)-.5),abs(fract(v/((height-span*.1125)/8.)+.5)-.5));
-  float blur=clamp(t*.0032,.003,.053);
+  float blur=clamp(t*.0068,.003,.093);
   float lead=smoothstep(.034-blur,.065+blur,f.x)*smoothstep(.001,.037+blur,f.y);
   float center=smoothstep(.0,.056+blur,.5-f.x);
   float spoke=smoothstep(.008,.049+blur,abs(length(vec2(a,v-height-1.415))-.649));
-  vec3 k=textureLod(uLancet,clerestory(q),max(clamp(l,0.,4.21),.62+t*.134)).rgb;
+  // The apparent width of the moon spreads each lead edge over the
+  // receiving surface. The glazing itself keeps its full-resolution detail.
+  float spread=clamp(log2(max(1.,t*1.67)),.52,4.98);
+  vec3 k=textureLod(uLancet,clerestory(q),max(clamp(l,0.,5.1),spread)).rgb;
   return edge*mask*(.021+lead*spoke*mix(.289,1.,center)*1.87)*transmit(k);
 }
 vec3 libraryLight(vec3 P){
