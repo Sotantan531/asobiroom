@@ -67,9 +67,10 @@ export async function cathedralPreview(req,env,u,devTracker){
     clean.set('Content-Type','application/json');
   }
   const asset=read&&path!=='/'&&!path.startsWith('/api/');
-  if(asset)for(const key of ['range','if-none-match','if-modified-since']){
+  if(asset)for(const key of ['range','if-range','if-none-match','if-modified-since']){
     const value=req.headers.get(key);
-    if(value)clean.set(key,value);
+    if(value)clean.set(key,key==='if-none-match'&&path.endsWith('.glb')?
+      value.replace(/^W\//,''):value);
   }
   const dest=new URL('https://cathedral.invalid'+path);
   if(path==='/api/rank')for(const key of ['period','level']){
@@ -83,7 +84,12 @@ export async function cathedralPreview(req,env,u,devTracker){
     });
   }catch{return empty(502);}
   const status=upstream.status;
-  if(status!==304&&(status<200||status>=300))return empty([400,403,404,405,409,412,413,416,422,429].includes(status)?status:502);
+  if(status===416){
+    const range=upstream.headers.get('Content-Range');
+    if(range)headers.set('Content-Range',range);
+    return empty(416);
+  }
+  if(status!==304&&(status<200||status>=300))return empty([400,403,404,405,409,412,413,422,429].includes(status)?status:502);
   if(asset)headers.set('Cache-Control','private, no-cache, must-revalidate');
   for(const key of ['Content-Type','Content-Range','ETag','Accept-Ranges','Last-Modified','X-Preview-Build']){
     const value=upstream.headers.get(key);
@@ -96,15 +102,18 @@ export async function cathedralPreview(req,env,u,devTracker){
   // Forward a stored GLB gzip stream byte-for-byte to clients supporting
   // gzip. The assets binding serves it as an ordinary opaque binary.
   let body=method==='HEAD'||status===304?null:upstream.body;
-  const packed=asset&&path.endsWith('.glb')&&status===200;
+  const packed=asset&&path.endsWith('.glb');
   let manual=false;
   if(packed){
     headers.set('Content-Type','model/gltf-binary');
     headers.delete('Accept-Ranges');
     const coding=req.cf?.clientAcceptEncoding??req.headers.get('accept-encoding')??'';
-    if(/(?:^|,)\s*gzip\s*(?:,\s*|$)/i.test(coding)){
+    headers.set('Vary','Accept-Encoding');
+    const tag=headers.get('ETag');
+    if(tag?.startsWith('"'))headers.set('ETag','W/'+tag);
+    const gzip=/(?:^|,)\s*gzip\s*(?:;\s*q\s*=\s*(0(?:\.\d{0,3})?|1(?:\.0{0,3})?)\s*)?(?=,|$)/i.exec(coding);
+    if(gzip&&Number(gzip[1]??1)>0){
       headers.set('Content-Encoding','gzip');
-      headers.set('Vary','Accept-Encoding');
       manual=true;
     }else if(body)body=body.pipeThrough(new DecompressionStream('gzip'));
   }

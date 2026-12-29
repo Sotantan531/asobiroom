@@ -100,6 +100,28 @@ async function bodyJSON(request){
   }
   try{return JSON.parse(text+decoder.decode());}catch{return null;}
 }
+// The assets binding may ignore Range. Resolve a single range for
+// the small silent catalog clip in that case. Never buffer models here.
+async function clip(request,file,headers){
+  headers.set('Accept-Ranges','bytes');
+  const buffer=request.method==='GET'&&request.headers.get('Range');
+  const validator=request.headers.get('If-Range');
+  const valid=!validator||(!validator.startsWith('W/')&&
+    (validator===headers.get('ETag')||validator===headers.get('Last-Modified')));
+  const match=valid&&buffer&&/^bytes=(\d*)-(\d*)$/i.exec(buffer.trim());
+  if(!match||!(match[1]||match[2]))return new Response(file.body,{headers});
+  const data=await file.arrayBuffer();
+  const n=data.byteLength;
+  const from=match[1]?Number(match[1]):Math.max(0,n-Number(match[2]));
+  const end=match[1]&&match[2]?Math.min(n-1,Number(match[2])):n-1;
+  headers.delete('Content-Length');
+  if(from>=n||from>end){
+    headers.set('Content-Range','bytes */'+n);
+    return new Response(null,{status:416,headers});
+  }
+  headers.set('Content-Range','bytes '+from+'-'+end+'/'+n);
+  return new Response(data.slice(from,end+1),{status:206,headers});
+}
 export default {
   async fetch(request,env){
     const url=new URL(request.url);
@@ -130,10 +152,14 @@ export default {
     const target=new URL('https://cathedral.invalid'+fn);
     if(fn.endsWith('.glb'))target.pathname+='.gz';
     const headers=new Headers(request.headers);
-    if(fn.endsWith('.glb'))headers.delete('Range');
+    const video=fn==='/covers/clip.webm';
+    // A weak or stale If-Range requires the whole current representation.
+    if(fn.endsWith('.glb')||(video&&headers.has('If-Range')))headers.delete('Range');
+    if(video)headers.delete('If-Range');
     const fileResponse=await env.ASSETS.fetch(target.href,{method:request.method,headers,redirect:'manual'});
     const output=new Headers(fileResponse.headers);
     output.set('X-Preview-Build',build);
+    if(video&&fileResponse.status===200)return clip(request,fileResponse,output);
     return new Response(fileResponse.body,{headers:output,status:fileResponse.status});
   },
 };
