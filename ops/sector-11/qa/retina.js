@@ -19,7 +19,8 @@ for(const _ of prewarm(map,view.geometry)){}
 const {yard,scene,visible,prepare,renderer,camera}=view.qa;
 const sim=createSimulation(map,{geometry:view.geometry,seed:571});
 const s=sim.state,space=createSpace(map),nav=createNavigation(map,space);
-const sight=createVision(space,view.geometry);
+const sight=createVision(space,view.geometry), movingSight=createVision(space,view.geometry);
+let revision=0;
 const candidates=nav.points.filter(p=>nav.home[p.id]>=0);
 const grid=halfGrid(renderer.getContext());
 const pass=new T.ShaderMaterial({
@@ -70,7 +71,9 @@ function check({eye,h,angles,progress,level}){
   Object.assign(s.hunters[0],h);
   devices(angles,progress);
   sight.setCamera(eye,aspect);
-  const frozen=sight.visible(h);
+  movingSight.setCamera(eye,aspect,++revision);
+  const frozen=movingSight.visible(h);
+  if(frozen!==sight.visible(h))throw Error('Cached gaze mismatch '+JSON.stringify({eye,h,angles,progress}));
   camera.fov=eye.fov;
   camera.updateProjectionMatrix();
   camera.position.set(eye.x,eye.y,eye.z);

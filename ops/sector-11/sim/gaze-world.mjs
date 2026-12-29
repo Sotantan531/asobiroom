@@ -24,7 +24,7 @@ const dynamic = [
 ];
 const space = createSpace(map,dynamic);
 const nav = createNavigation(map,space);
-const view = createVision(space,geometry);
+const view = createVision(space,geometry), active=createVision(space,geometry);
 const surfaces = space.bins;
 const solids = [];
 for (let z=surfaces.z0;z<=surfaces.z1;z+=2) for(let x=surfaces.x0;x<=surfaces.x1;x+=2)
@@ -126,7 +126,13 @@ for(let k=0;k<2400;k++){
     pitch: Math.atan2(h.y+1.1-p.y-PLAYER.eye,horizontal(p,h))+(roll()-0.5)*0.25,
     fov, near:0.035, far:120 };
   view.setCamera(eye,aspect);
-  const shown=view.visible(h), actual=witness(eye,aspect,h);
+  active.setCamera(eye,aspect,k);
+  const shown=active.visible({...h,id:k%3}), actual=witness(eye,aspect,h);
+  assert.equal(shown,view.visible(h),'direct / pursuit '+k);
+  for(const t of [.5,1,.75,.875,.8125]) {
+    const test={...h,id:undefined,x:h.x+.058*t,z:h.z-.024*t,yaw:h.yaw+.2*t};
+    assert.equal(active.visible(test),view.visible(test),'bisection '+k+' '+t);
+  }
   if (actual) {
     witnesses++;
     assert(shown,'missed GLB witness ' + JSON.stringify({k,eye,aspect,h,actual}));
