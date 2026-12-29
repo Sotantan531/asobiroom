@@ -10,7 +10,7 @@ attribute vec4 finish;
 uniform float uTime,uSwell;
 varying vec3 vPoint;
 varying vec3 vNormal;
-varying vec2 vUV;
+varying vec3 vGrain;
 varying vec3 vPigment;
 flat varying int vLayer;
 void main(){
@@ -36,16 +36,18 @@ void main(){
   }
   vPoint=p.xyz;
   vNormal=normalize(mat3(world)*normal);
-  vUV=uv;
   vPigment=finish.rgb;
   vLayer=int(finish.a*255.+.5);
+  // Object-space grain stays on the statue as it turns. Reuse the
+  // texture coordinate attribute's interpolator for the other materials.
+  vGrain=vLayer==23?position:vec3(uv,0.);
   gl_Position=projectSurface(p,vLayer);
 }
 `;
 const fragmentShader=`
 varying vec3 vPoint;
 varying vec3 vNormal;
-varying vec2 vUV;
+varying vec3 vGrain;
 varying vec3 vPigment;
 flat varying int vLayer;
 `+optics+skyLight+encode+`
@@ -73,6 +75,7 @@ void main(){
     float tangent=dot(face,n0);
     if(tangent<.092)n0=normalize(n0+face*(.092-tangent));
   }
+  vec2 vUV=id==23?(vGrain.xy+vGrain.z*vec2(.417,.327))*.968:vGrain.xy;
   vec2 tiled=vUV;
   if(id==29)tiled*=vec2(2.,4.);
   if(id==28)tiled*=vec2(4.,5.);
@@ -137,7 +140,7 @@ void main(){
     mirror=.128;
   }
   bool cloisterStone=id==14&&P.x< -11.&&P.x> -17.&&P.z<19.&&P.z> -17.;
-  if(id==1||id==2||id==14||id==23){
+  if(id==1||id==2||id==14){
     float runoff=weather(P.xz*2.92+vec2(P.y*.27));
     float streak=weather(vec2((P.x+P.z)*9.36+slow*.33,P.y*.591));
     float aging=slow*.421+runoff*.32+streak*.259;
@@ -178,7 +181,7 @@ void main(){
     }
     albedo*=mix(vec3(1.),vec3(.379,.373,.261),grime);
     rough*=mix(1.,.481,grime);
-    if(id==14||id==23){
+    if(id==14){
       relief=.944;rough=max(.297,.84*rough);
       if(cloisterStone){
         // Water from the open bays darkens the plinth, the shallow
@@ -195,6 +198,33 @@ void main(){
         relief=1.263+patina*.77;
       }
     }
+  }
+  vec2 fracture=vec2(0.),groove=vec2(0.);
+  if(id==23){
+    // Two oblique projections as in 01. Quartz, fine cracks and mineral
+    // stains follow the stone, not the lighting volume in the room.
+    vec3 q=vGrain;
+    vec2 fault=vec2(q.z-.642*q.x,q.y+.17*q.x);
+    fracture=fault*2.563+vec2(.371,.842);
+    vec3 seams=texture(uLayer,vec3(fracture,2.)).rgb;
+    groove=texture(uLayer,vec3(fracture,10.)).rg*2.-1.;
+    vec3 salt=texture(uLayer,vec3((vUV+.009*base.gr)*11.43,2.)).rgb;
+    float reliefScale=1.-smoothstep(5.6,15.4,dist);
+    float vein=1.-smoothstep(.319,.629,min(base.r,seams.r*1.18));
+    float crystalline=clamp(.515+3.23*(seams.r-.725),.0,1.);
+    float neck=1.-smoothstep(.028,.124,abs(q.y-1.557));
+    float hem=1.-smoothstep(.037,.423,q.y+.19*(salt.g-.697));
+    float flank=weather(fault*9.66+base.r*.47);
+    float runoff=weather(vec2(28.7*(q.x+q.z*.53)+.57*flank,q.y*3.72));
+    float patina=smoothstep(.543,.804,.413*runoff+.291*flank+.296*(1.-crystalline)+hem*.29);
+    float cavities=1.-smoothstep(.261,.794,vPigment.r);
+    float blotch=patina*(.71+.261*hem);
+    albedo*=mix(vec3(1.089,1.057,1.026),vec3(.423,.455,.29),blotch);
+    albedo*=(1.-.36*neck*(1.-smoothstep(.075,.142,length(q.xz))))*(1.-.19*cavities);
+    albedo*=mix(.856,1.134,crystalline)*(1.-.437*vein);
+    albedo*=clamp(1.+(salt.g-.701)*1.71*reliefScale,.527,1.211);
+    rough=clamp(.546+.126*flank+.21*(rough-.484)+.091*vein-.157*blotch,.417,.839);
+    relief=1.287+.635*vein+.39*cavities;
   }
   if(id==16||paper||id==17||id==15){relief=.37;rough=.49;}
   if(id==12){relief=.3;rough=.397;}
@@ -272,6 +302,7 @@ void main(){
     albedo=vec3(.031,.071,.079);
   }
   vec3 n=normalFromMap(n0,P,vUV,(nr.xy*2.-1.)*relief);
+  if(id==23)n=normalFromMap(n,P,fracture,groove*.791);
   if(puddle>.025&&dist<14.){
     vec2 ripple=underWell||forkPool?wetTread(P,forkPool):rings(P);
     n=normalize(n+vec3(ripple,0.).xzy*puddle);
@@ -323,6 +354,10 @@ void main(){
       shadow=occlusion(lifted);
       sunlight=lancet(P)*vec3(1.52,2.43,4.398)*(id==7?.521:1.);
       sunlight+=vec3(.071,.128,.259)*(.18+min(sky,1.3));
+      if(id==23){
+        float milky=dot(sunlight,vec3(.231,.673,.096));
+        sunlight=mix(sunlight,vec3(1.,1.07,1.17)*milky,.41)*.724;
+      }
     }else if(P.x>19.21&&P.x<34.&&P.z>-14.95&&P.z<3.){
       L=normalize(vec3(-1.,${reading.fall},-${reading.drift}));
       shadow=wingLight(lifted,false,false);
