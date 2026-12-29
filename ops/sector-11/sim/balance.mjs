@@ -43,7 +43,7 @@ function local(sim,env,seed,mode){
   };
 }
 function trial(seed,mode){
-  const memory=mode==='familiar'||mode==='silent'||mode==='recall';
+  const memory=['familiar','silent','recall','captions'].includes(mode);
   const plan=memory||mode==='map'||mode==='survey'||mode==='speed';
   const footsteps=[-Infinity,-Infinity,-Infinity],lastSeen=[...footsteps];
   const heardAt=[null,null,null],lastQuiet=[0,0,0];
@@ -78,7 +78,8 @@ function trial(seed,mode){
   const sim=createSimulation(map,{seed,level,geometry,emit});
   const s=sim.state,p=s.player;
   if(!plan)env=senses(map,sim,aspect,mode!=='forward');
-  if(memory)env=recollection(sim,aspect,Number(process.env.DELAY||.22),mode!=='silent');
+  if(memory)env=recollection(sim,aspect,Number(process.env.DELAY||.22),
+    mode==='captions'?mode:mode!=='silent');
   const agent=plan?pilot(map,sim,{aspect,recall:memory?env:null,
     stops:memory&&mode!=='recall'?familiar(map,level,seed):null,
     survey:mode==='survey',turn:

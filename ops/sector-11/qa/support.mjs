@@ -52,7 +52,11 @@ for(const e of entries){
   pset.delete(p);
   const {x,y,z,rot=0,scale:k=1,id}=p;
   const point=new T.Vector3(x,y,z);
-  if(id==='lantern'){
+  if(id==='dresser'||id==='ironrail'){
+    const dir=new T.Vector3(-Math.sin(rot),0,-Math.cos(rot));
+    const depth=cast(e,point.addScaledVector(dir,-.1),dir,1,o=>o.t.dynamic);
+    record(e,'wall',depth-.1);
+  }else if(id==='lantern'){
     const dir=new T.Vector3(-Math.sin(rot),0,-Math.cos(rot));
     point.y+=.334*k;
     const d=cast(e,point.addScaledVector(dir,-.081),dir,2.2,o=>o.t.dynamic||o.id.startsWith('corbel/'))-.081;

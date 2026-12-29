@@ -71,6 +71,11 @@ export function menus({ book, audio, signal, callbacks, phase }) {
     const audible = audio.available && !muted && prefs.sound && prefs.volume > 0;
     const label = !audio.available ? '音を再生できません。設定を開く' :
       muted ? '共通設定で消音中。設定を開く' : audible ? '音を消す' : '音を出す';
+    const cue = $('#quietCaptions');
+    cue.hidden = audible;
+    cue.setAttribute('aria-pressed', String(prefs.captions));
+    cue.querySelector('span').textContent = prefs.captions ? 'オン' : 'オフ';
+    $('#menu div.listening').hidden = !audible;
     sound.setAttribute('aria-pressed', String(audible));
     sound.setAttribute('aria-label', label);
     sound.title = label;
@@ -125,6 +130,7 @@ export function menus({ book, audio, signal, callbacks, phase }) {
     if (['sound','volume'].includes(target.name) && prefs.sound && prefs.volume) audio.unlock();
   }, {signal});
   bind('#sound', toggleSound);
+  bind('#quietCaptions', () => change('captions',!prefs.captions));
   bind('#restoreMix', () => {
     const app = globalThis.AsobiRoom;
     if (!app?.setVolume) return;

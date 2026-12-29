@@ -115,7 +115,7 @@ export function cathedral(b) {
     // carved cheek, clear of the central runner and the crossing.
     for(const z of [-9.65,-1.49,7.75,13.87]){
       prop('candles',s*2.039,0,z+.14,west?.63:-.374,west?.871:1.024);
-      prop('waxspill',s*2.051,.002,z+.239,0,.81);
+      prop('drippings',s*2.051,.002,z+.239,0,.81);
     }
     for(const z of [-5.57,3.67,11.83])prop('candles',s*5.881,0,z-.044,0,1.08);
     for (const z of [-8.62,2.11,13.25]){

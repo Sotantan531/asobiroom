@@ -297,6 +297,20 @@ body:not(.touch) .mobile, body.touch .pc { display: none !important }
   letter-spacing: .14em;
   color: #dddbcdbd;
 }
+#quietCaptions {
+  font-size:clamp(13px, 1.6dvh, 18px);
+  min-height:42px;
+  letter-spacing:.1em;
+  color:var(--ivory);
+  text-shadow:0 1px 6px #000;
+}
+#quietCaptions span {
+  letter-spacing:.06em;
+  color:var(--brass);
+  border-bottom:1px solid currentColor;
+}
+#quietCaptions[aria-pressed=true] span {color:var(--bright)}
+#quietCaptions:hover {color:var(--bright)}
 .notice {
   bottom: max(3dvh, calc(var(--bottom) + .5em));
   color: #cbc7b9b0;

@@ -16,7 +16,7 @@ const props = {
   choir: 'pew altar organ stool',
   crypt: 'tomb pedestal reliquary urn fountain skull bone barrel crate',
   ossuary: 'bones bones2',
-  refectory: 'table bed wardrobe plate goblet cauldron',
+  refectory: 'table bed wardrobe plate goblet cauldron ewer porringer trencher dresser ironrail scrolls',
   reredos: 'reredos',
   scriptorium: 'desk chair globe armillary openbook book bookpile quill hourglass',
   vestry: 'chandelier candlestand lantern hanging candle candles waxspill',

@@ -249,4 +249,5 @@ def cauldron(m):
 
 
 def pieces(_):
-    return [(f.__name__,f,True) for f in (table,bed,wardrobe,plate,goblet,cauldron)]
+    import pantry
+    return [(f.__name__,f,True) for f in (table,bed,wardrobe,plate,goblet,cauldron,*pantry.pieces)]

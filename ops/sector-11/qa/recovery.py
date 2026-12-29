@@ -125,10 +125,11 @@ def run(out, modes):
                   window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyA'}));
                 }""")
                 page.wait_for_function("t=>inspectRun().tick>t && inspectRun().triangles>1000",arg=paused['tick'])
-                page.screenshot(path=out/'recovered.png')
                 live=page.evaluate('inspectRun()')
-                assert live['materials']>0 and live['phase']=='play'
                 print('context',before,paused,after,live,flush=True)
+                assert live['materials']>0 and live['phase']=='play'
+                page.screenshot(path=out/'recovered.png')
+                print('after screenshot',page.evaluate('inspectRun()'),flush=True)
                 assert not logs,logs
                 page.evaluate("window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:false}))")
             else:

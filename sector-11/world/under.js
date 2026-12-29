@@ -205,6 +205,16 @@ export function catacombs(b) {
     arcade(x,-.61,x,4.58,-1.72,1.34,.128,'crypt');
     prop('lantern',x,-2.26,-.246,S);
   }
+  // Low offerings mark the memorial wall on the long way back to the
+  // portcullis. The darkest break is opposite the two reliquary arches.
+  for(const [x,k] of [[-30.24,.947],[-25.647,.806],[-13.951,.911],[-8.21,.763]]){
+    prop('candles',x,-3.996,4.43,N+x*.04,k);
+    prop('drippings',x+.074,-3.998,4.321,N,k);
+  }
+  prop('candle',-29.856,-3.998,4.483,N,.874);
+  prop('skull',-13.605,-3.998,4.386,N+.69,.98);
+  prop('bone',-13.487,-3.997,4.2,.949,.946);
+  prop('bone',-13.609,-3.997,4.16,-.145,1.07);
   for (const x of [-23.28,-19.93,-16.79]){
     furniture('pedestal',x,-4,-6.31,S,.97,.97,.63);
     prop('urn',x,-3.36,-6.31);

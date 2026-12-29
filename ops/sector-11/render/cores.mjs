@@ -8,6 +8,7 @@ import {makeScene} from '../qa/model.mjs';
 const {yard}=await makeScene();
 const groups={
   pew:18,desk:13,chair:12,table:10,benchGarden:14,wardrobe:6,bed:10,stool:7,
+  dresser:11,ironrail:6,scrolls:5,
   pedestal:7,reliquary:6,crate:6,cart:10,tomb:10,altar:8,hearth:12,organ:18,bones:5,bones2:5,
 };
 for(let i=0;i<18;i++)groups['saint'+i]=9;

@@ -14,6 +14,18 @@ def survey(browser, out):
     p.set_viewport_size(dict(width=812, height=375))
     p.evaluate("""()=>{
         document.getElementById('world').style.background='#192535';
+        test.show('menu',test.expose());
+    }""")
+    cue = p.locator('#quietCaptions')
+    assert cue.is_visible()
+    assert cue.get_attribute('aria-pressed')=='false'
+    cue.tap()
+    assert p.evaluate('test.ux.prefs.captions') is True
+    if out:
+        p.screenshot(path=out/'muted.png')
+    cue.tap()
+    assert p.evaluate('test.ux.prefs.captions') is False
+    p.evaluate("""()=>{
         test.play();
         test.set({time:1});
     }""")

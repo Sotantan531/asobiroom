@@ -4,6 +4,7 @@ import {preloadGraph} from './sim/atlas.js';
 import {createExperience} from './interface/experience.js';
 import {portal} from './interface/portal.js';
 import {stage} from './engine/stage.js';
+import {presented} from './engine/presentation.js';
 import {frontispiece,sequence} from './engine/sequence.js';
 import {adaptiveSize} from './engine/timing.js';
 
@@ -166,6 +167,8 @@ canvas.addEventListener('webglcontextlost',e=>{
   if(phase==='failed')return;
   const ticket=++generation;
   lost=true;
+  cancelAnimationFrame(request);
+  request=0;
   pause();
   ux.interrupt(true);
   delayButton.hidden=true;
@@ -174,20 +177,30 @@ canvas.addEventListener('webglcontextlost',e=>{
     if(ticket===generation&&lost&&!signal.aborted)delayButton.hidden=false;
   },12000);
 },{signal});
-canvas.addEventListener('webglcontextrestored',()=>{
-  const ticket=generation;
+async function restored(ticket) {
   // Let WebGLRenderer rebuild its internal state first.
-  requestAnimationFrame(()=>{
-    if(signal.aborted||ticket!==generation||phase==='failed')return;
-    lost=false;
-    restorePanel.close();
-    ux.interrupt(false);
-    lastTime=now();
-    size.reset();
-    view?.restore?.();
-    invalidate();
-  });
-},{signal});
+  await nextFrame();
+  const current=()=>!signal.aborted&&ticket===generation&&phase!=='failed';
+  if(!current())return;
+  size.reset();
+  view?.restore?.();
+  if(phase==='paused'){
+    // Submit a complete frame with the exact pose we froze on. A user
+    // can press resume as soon as the modal closes, even on a slow GPU.
+    view.resize(...size.measure());
+    const eye=sim.camera(size.aspect);
+    view.render(sim.state,{...eye,aspect:size.aspect},elapsed,
+      {brightness:ux.prefs.brightness,reduce:ux.prefs.reduce});
+    await presented(view.renderer,signal);
+    if(!current())return;
+  }
+  lost=false;
+  restorePanel.close();
+  ux.interrupt(false);
+  lastTime=now();
+  if(phase!=='paused'||suspended)invalidate();
+}
+canvas.addEventListener('webglcontextrestored',()=>restored(generation).catch(fail),{signal});
 
 async function boot() {
   await nextFrame();
@@ -213,6 +226,9 @@ async function boot() {
   if(signal.aborted)return;
   const eye=frontispiece(0,size.aspect,ux.prefs.reduce);
   view.render(sim.state,{...eye,aspect:size.aspect},0,{brightness:ux.prefs.brightness});
+  ux.progress(.99);
+  await presented(view.renderer,signal);
+  if(signal.aborted)return;
   ux.progress(1);
   do { await nextFrame(); } while(lost&&!signal.aborted);
   if(!signal.aborted)switchTo('menu');

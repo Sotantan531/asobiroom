@@ -3,6 +3,7 @@
 // are deliberately delayed. The pilot still steers precisely using the nav
 // graph, so these measurements must not be called human completion rates.
 import { distance, facing } from '../../../sector-11/sim/tuning.js';
+import { captions } from '../../../sector-11/interface/captions.js';
 
 export function familiar(map, level, seed) {
   const stand = (...ids) => ids.map(room => {
@@ -29,8 +30,26 @@ export function recollection(sim, aspect, latency = 0.22, hearing = true) {
   const seen=new Map(),queue=[];
   const quanta=Math.PI/4;
   let cue,turn;
+  // The accessibility trial only reads the same words a muted player
+  // sees. No distance, identity, direction from world space or exact
+  // timestamp of an impact enters the policy, even for overlapping steps.
+  const words={hidden:true,textContent:''};
+  const caption=hearing==='captions' && captions(words,{captions:true},sim.blocked);
+  const compass=['正面','右前','右','右後ろ','背後','左後ろ','左','左前'];
+  let previous='';
+  function read(){
+    caption.update(s);
+    const text=words.hidden?'':words.textContent;
+    if(text===previous)return;
+    previous=text;
+    const sector=compass.indexOf(text.split('　')[0].replace(/(上方|下方)$/,''));
+    if(sector<0)return;
+    // Anchor bearing to gaze at reading, not continuously to the footfall.
+    cue??={at:s.time+latency,heading:p.yaw+sector*quanta,near:false};
+  }
   function note(kind,h) {
     if(kind!=='stoneFoot' || !hearing)return;
+    if(caption)return caption.step(p,h,s.time);
     const gap=distance(p,h);
     if(gap>9 || (gap>4 && sim.blocked(sim.camera(aspect),{x:h.x,y:h.y+.2,z:h.z})))return;
     if(cue && (cue.near || gap>=4.8))return;
@@ -38,6 +57,7 @@ export function recollection(sim, aspect, latency = 0.22, hearing = true) {
   }
   function observe(){
     if(s.tick%6===0) {
+      if(caption)read();
       // The only exact positions entering the policy are previously seen
       // bodies. A sighting has a limited lifetime even if we stand still.
       for(const h of s.hunters)if(h.visible){

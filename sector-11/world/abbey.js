@@ -254,11 +254,17 @@ function archive(b) {
   for(const x of [18.73,23.9,25.12,33.52])stack(x,6,-25.97,4.1,4.64,x===23.9||x>32?W:E,10);
   writingDesk(b,28.41,6,-24.71,S);
   prop('plan',28.39,6.808,-24.59,.2);
-  prop('armillary',26.03,6.81,-26.68);
+  prop('armillary',26.03,6.803,-26.68);
+  prop('scrolls',26.01,6.803,-26.128,W,.874);
+  prop('hourglass',26.164,6.803,-27.343,W-.29,1.19);
+  prop('paper',25.974,6.803,-27.069,.321);
+  prop('book',25.856,6.806,-27.296,.23,.86);
   furniture('desk',26.03,6,-26.68,W,1.8,.86,.8);
   site('key','abbotKey',28.46,6.88,-24.58,{label:'禁書庫の鍵'});
   note('sketch','院長の覚書','鐘の重りが上がれば、二つの門が同時に開く。',27.01,6.032,-24.44,.14);
   prop('hanging',29.15,9.42,-24.37,0,1,{chain:2.37});
+  prop('hanging',21.16,9.53,-25.869,0,.929);
+  prop('candle',26.298,6.802,-26.749,S,1.117);
   prop('lantern',16.2,8,-23.16,E);
   prop('lantern',24.216,8,-20.42,W);
   prop('lantern',33.72,8,-22.1,W);
@@ -286,6 +292,13 @@ function kitchens(b) {
       prop('goblet',21-.19*s,.81,z+off+.29);
     }
     prop('tablelight',21,.807,z-.65);
+    prop('ewer',20.995,.802,z+.688,z<14?W+.192:E+.49,z<14?.983:1.139);
+    if(z<14){
+      prop('porringer',21.362,.803,z+.619,W+.21);
+      prop('porringer',20.632,.803,z-.521,E-.673,.976);
+    }else{
+      prop('trencher',21,.802,z-.057,W,.831);
+    }
     prop('chandelier',21,4.65,z,0,.72,{chain:1.02});
   }
   box(24.85,0,15.18,1.91,4.74,3.29,0,{kind:'hearth'});
@@ -309,7 +322,18 @@ function kitchens(b) {
   along(24,26,34,0,6);
   furniture('table',26.95,0,15.14,E,3.8,1.2,.8);
   prop('cauldron',26.94,.803,15.69);
+  prop('trencher',26.997,.803,16.52,S-.061);
+  prop('porringer',27.143,.803,13.791,S+.58);
+  prop('ewer',26.691,.803,13.607,E+.23);
+  prop('ironrail',26.194,2.501,15.421,E);
+  // Mount this above the casks. Neither end protrudes past their existing
+  // collision envelope. The carved brackets carry the weight of the shelves.
+  prop('dresser',28.014,1.386,23.806,N);
+  box(28.014,1.108,23.602,2.132,1.754,.394,N,{kind:'dresser'});
+  box(26.4665,1.631,15.421,2.606,.979,.531,E,{kind:'ironrail',opaque:false});
   prop('plate',26.91,.807,14.79);
+  prop('tablelight',27.247,.802,14.976,.07,.827);
+  prop('lantern',26.217,2.07,17.589,E,.91);
   prop('goblet',26.9,.81,14.28);
   prop('hearth',33.74,0,9.96,W,.89);
   box(32.9,0,9.96,1.69,4.58,3.04,0,{kind:'hearth'});

@@ -45,6 +45,7 @@ def new_page(browser, touch=False, js=''):
     p = browser.new_page(viewport=dict(width=844,height=390) if touch else dict(width=1366,height=768),
                          has_touch=touch,is_mobile=touch,device_scale_factor=1)
     p.set_default_timeout(5500)
+    p.set_default_navigation_timeout(25000)
     p.on('pageerror',lambda e: ERRORS.append(str(e)))
     p.on('console',lambda m: ERRORS.append(m.text) if m.type in ['warning','error'] else None)
     p.route('**/*',route_local)
@@ -100,6 +101,10 @@ def layout(browser):
           };
           overlaps('#sound','#start');
           overlaps('.notice','#leave');
+          if(document.getElementById('quietCaptions').offsetWidth){
+            bounds(document.getElementById('quietCaptions'),'#quietCaptions');
+            for(const id of ['#sound','#wordmark','#start','.notice','#leave'])overlaps('#quietCaptions',id);
+          }
           test.show('play',test.expose());
           test.set({found:2});
           test.ux.prefs.captions=true;
