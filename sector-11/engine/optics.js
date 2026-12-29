@@ -103,7 +103,7 @@ float windowShadow(float x,float y,float w,float h){
   vec2 f=vec2(1.)-smoothstep(vec2(.87),vec2(1.035),q);
   return f.x*f.y;
 }
-// Two full-height lights. Sample inside each 384 px strip even at a
+// Two full-height lights. Sample inside each vertical strip even at a
 // minified edge. q is expressed in the same local bay units as fan().
 vec2 clerestory(vec2 q){
   float col=mod(floor(q.x),4.);
@@ -112,7 +112,8 @@ vec2 clerestory(vec2 q){
   return vec2((panel+.009+.982*fract(q.x))*.5,clamp(q.y*scale,.001,.999));
 }
 float windowLOD(vec2 q){
-  return log2(max(.001,length(fwidth(q)*vec2(384.,338.))));
+  float scale=float(textureSize(uLancet,0).x)/768.;
+  return log2(max(.001,length(fwidth(q)*vec2(384.,338.))*scale));
 }
 vec3 transmit(vec3 g){
   vec3 jewel=g*g*(.683+.462*g.b);

@@ -90,7 +90,11 @@ copy('/bootstrap.js');
 copy('/icon-192.png',repo+'/icon-192.png');
 copy('/THREE-LICENSE.txt');
 for(const name of readdirSync(game+'/interface').sort().filter(n=>/\.(css|svg|woff2|txt)$/.test(n)))copy('/interface/'+name);
-for(const name of readdirSync(game+'/surfaces').sort().filter(n=>n.endsWith('.webp')))copy('/surfaces/'+name);
+for(const directory of ['/surfaces/','/surfaces/handheld/']){
+  const files=readdirSync(game+directory).sort().filter(n=>n.endsWith('.webp'));
+  assert.equal(files.length,directory==='/surfaces/'?20:12,directory+' material count');
+  for(const file of files)copy(directory+file);
+}
 const sums=read(here+'/../art/packed.sha256').trim().split('\n');
 assert.equal(sums.length,17);
 for(const line of sums){

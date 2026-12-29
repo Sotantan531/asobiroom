@@ -7,7 +7,8 @@ import {buildMap} from './world/map.js';
 const pool=resources();
 const renderer=pool.own(new T.WebGLRenderer({canvas:document.querySelector('canvas')}));
 const gl=renderer.getContext(),camera=new T.Camera(),scene=new T.Scene();
-const maps=await textures(buildMap(),innerWidth<640,null,pool);
+const mobile=location.search==='?handheld';
+const maps=await textures(buildMap(),innerWidth<640,null,pool,mobile);
 const w=480,h=360;
 renderer.setSize(w,h,false);
 const names=['layers','glass','bake','contact','leadlight'];
@@ -26,7 +27,7 @@ const mat=pool.own(new T.ShaderMaterial({
   void main(){
     vec2 uv=fract(tc*vec2(6.,4.));
     float zone=floor(tc.x*6.)+floor(tc.y*4.)*6.;
-    if(zone<16.)gl_FragColor=textureLod(layers,vec3(uv,zone),uv.y*3.3);
+    if(zone<16.)gl_FragColor=textureLod(layers,vec3(uv,mod(zone,float(textureSize(layers,0).z))),uv.y*3.3);
     else if(zone<17.)gl_FragColor=textureLod(glass,uv,uv.x*3.);
     else if(zone<18.)gl_FragColor=textureLod(contact,uv,0.);
     else if(zone<19.)gl_FragColor=textureLod(leadlight,uv,1.);

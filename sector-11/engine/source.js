@@ -1,13 +1,13 @@
 // A level's materials are immutable. Retain the downloaded WebPs, not
 // both a full second set of texels and its mipmapped GPU copy. Decoding
 // from the blobs also works after the connection or session has expired.
-export function sourceBank(pool){
+export function sourceBank(pool,mobile=false){
   const blobs=pool.own(new Map(),cache=>cache.clear());
   const layers=[];
   async function bitmap(name){
     pool.check();
     if(!blobs.has(name)){
-      const res=await fetch(new URL('../surfaces/'+name+'.webp',import.meta.url),{signal:pool.signal});
+      const res=await fetch(new URL('../surfaces/'+(mobile?'handheld/':'')+name+'.webp',import.meta.url),{signal:pool.signal});
       if(!res.ok)throw Error(name+' '+res.status);
       const blob=await res.blob();
       pool.check();

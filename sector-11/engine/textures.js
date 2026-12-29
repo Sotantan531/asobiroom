@@ -3,6 +3,7 @@ import {sourceBank} from './source.js';
 import {yieldTask} from './resources.js';
 import {lettering} from '../scene/inscriptions.js';
 import {puddles} from '../scene/seepage.js';
+import {lightGrid,portable} from './material-size.js';
 import {stones} from './surface.js';
 import {clusters,emitters} from '../scene/lamps.js';
 
@@ -59,15 +60,16 @@ async function texture(name,bank){
   t.anisotropy=4;
   return t;
 }
-async function irradiance(pool,bitmap){
-  const x=240,z=222,y=96,ctx=surface(x,z);
+async function irradiance(pool,bitmap,grid){
+  const {x,z,y,cols}=grid,ctx=surface(x,z);
   const bytes=new Uint8Array(x*z*y*4);
   const img=await bitmap('irradiance');
   try {
+    if(img.width!==cols*x||img.height!==y/cols*z)throw Error('Wrong light volume dimensions');
     let last=performance.now();
     for(let j=0;j<y;j++){
       pool.check();
-      ctx.drawImage(img,j%12*x,Math.floor(j/12)*z,x,z,0,0,x,z);
+      ctx.drawImage(img,j%cols*x,Math.floor(j/cols)*z,x,z,0,0,x,z);
       bytes.set(ctx.getImageData(0,0,x,z).data,j*x*z*4);
       if(performance.now()-last>10){
         await yieldTask();
@@ -75,11 +77,11 @@ async function irradiance(pool,bitmap){
       }
     }
     pool.check();
-  } finally { img.close?.(); }
+  } finally { img.close?.();ctx.canvas.width=ctx.canvas.height=1; }
   return bytes;
 }
-function volume(bytes){
-  const t=new T.Data3DTexture(bytes,240,222,96);
+function volume(bytes,{x,y,z}){
+  const t=new T.Data3DTexture(bytes,x,z,y);
   t.minFilter=t.magFilter=T.LinearFilter;
   t.needsUpdate=true;
   return t;
@@ -102,13 +104,14 @@ export async function textures(map,compact,progress,pool,mobile=false){
   let loaded=0;
   const advance=()=>progress?.(++loaded/(stones.length*(mobile?1:2)+5));
   const resolved=t=>{advance();return t;};
-  const bank=sourceBank(pool),n=mobile?384:compact?512:1024;
+  const bank=sourceBank(pool,mobile),n=mobile?portable.tile:compact?512:1024;
+  const grid=lightGrid(mobile);
   const recoverLayers=()=>arrays(n,()=>{},pool,bank.bitmap,mobile);
-  const recoverLight=()=>irradiance(pool,bank.bitmap);
+  const recoverLight=()=>irradiance(pool,bank.bitmap,grid);
   const [layers,glass,bake,contact,type,leadlight]=await Promise.all([
     arrays(n,advance,pool,bank.bitmap,mobile).then(bytes=>bank.track(layerStack(bytes,n),recoverLayers)),
     texture('glass',bank).then(resolved),
-    recoverLight().then(bytes=>bank.track(volume(bytes),recoverLight)).then(resolved),
+    recoverLight().then(bytes=>bank.track(volume(bytes,grid),recoverLight)).then(resolved),
     texture('contact',bank).then(resolved),
     lettering(map).then(t=>pool.own(t)).then(resolved),
     texture('leadlight',bank).then(resolved),
