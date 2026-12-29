@@ -2,11 +2,13 @@ const $ = (id) => document.getElementById(id)
 export function bindControls(api) {
   const { start, ui, room, data, save, view, select, skip, pause, home, close, rank, retry } = api
   const dialog = $('overlay')
+  let touch = null
   const controller = new AbortController(),
     signal = controller.signal
   const on = (el, name, fn) => el.addEventListener(name, fn, { signal })
   const prefs = { motion: 'reduced', comfort: 'comfort', blur: 'blur', vibration: 'vibration' }
   function sync() {
+    if (room.clock.paused) touch = null
     const { muted } = room.levels
     $('muteSetting').checked = muted
     $('mute')
@@ -70,6 +72,12 @@ export function bindControls(api) {
   }
   on(window, 'storage', sync)
   on(document, 'pointerdown', api.unlock)
+  function answer(side, event) {
+    // A key or click can commit while a finger is still down. Do not let the
+    // corresponding release submit another answer, even across questions.
+    touch = null
+    if (api.answering()) select(side, event)
+  }
   on(window, 'keydown', (e) => {
     if (e.repeat || e.metaKey || e.altKey || e.ctrlKey || e.isComposing) return
     api.unlock()
@@ -82,12 +90,11 @@ export function bindControls(api) {
     const side = { ArrowRight: 1, KeyD: 1, ArrowLeft: -1, KeyA: -1 }[e.code]
     if (side) {
       e.preventDefault()
-      select(side, e)
+      answer(side, e)
     }
   })
   // Pointer-up owns direct touch/pen answers, including a drag across a button.
   // Suppress the subsequent compatibility click but preserve keyboard activation.
-  let touch = null
   on($('app'), 'pointerdown', (e) => {
     if (e.pointerType === 'mouse' || !e.isPrimary || !api.answering() || e.target.closest('#pause,#skip'))
       return
@@ -103,14 +110,14 @@ export function bindControls(api) {
       dy = e.clientY - touch.y
     touch = null
     if (Math.abs(dy) > 48 && Math.abs(dy) > Math.abs(dx)) return
-    select((Math.abs(dx) > 32 ? dx : e.clientX - innerWidth / 2) > 0 ? 1 : -1, e)
+    answer((Math.abs(dx) > 32 ? dx : e.clientX - innerWidth / 2) > 0 ? 1 : -1, e)
   })
   for (const [el, side] of [
     [$('left'), -1],
     [$('right'), 1],
   ])
     el.onclick = (e) => {
-      if (!e.detail || !e.pointerType || e.pointerType === 'mouse') select(side, e)
+      if (!e.detail || !e.pointerType || e.pointerType === 'mouse') answer(side, e)
     }
   on(document, 'visibilitychange', () => {
     if (document.hidden) pause()

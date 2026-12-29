@@ -1,6 +1,6 @@
 import * as T from '../billiards/vendor/three.module.min.js'
-import { seed, eddies } from './surface.js'
-import { station, forest, shrine, mine, ruins, riverContact } from './course.js'
+import { seed } from './surface.js'
+import { station, forest, shrine, riverContact } from './course.js'
 import { veil } from './world.js'
 import { smooth, clamp } from './ride.mjs'
 
@@ -119,7 +119,7 @@ export function particles(scene) {
   float puff=step(.9,position.z);
   gl_PointSize=clamp((.005+.03*position.y+.88*puff)*scale/max(.1,-eye.z),1.,136.);
   vec3 light=mix(vec3(1.,.29,.016),vec3(.79,.94,1.),water);
-  tint=vec4(light, (.67-.55*puff)*sin(k*3.14159)*power*(1.+mist*2.));
+  tint=vec4(light, (.67-.55*puff)*sin(k*3.14159)*power*(1.+mist*2.)*(1.-smoothstep(6.,15.,-eye.z)));
  }`,
     fragmentShader: `
  varying vec4 tint;
@@ -225,65 +225,32 @@ export function effects(f) {
     : (splash * 0.18 + day * 0.2 + flare * 0.42) * (reduced ? 0.36 : 1)
 }
 
-// Four depth-tested layers of eddies. Rocks, vines and sleepers break through
-// the near layers independently. The far layer is dense at rail height, with
-// a broken upper edge, so the limit on the track is never a visible cut.
-export function groundMist(scene, uniforms) {
-  const values = {
-    flow: uniforms.flow,
-    clock: uniforms.clock,
-    sight: uniforms.sight,
-    tint: uniforms.tint,
-    strength: uniforms.strength,
-  }
-  const colors = [
-    [0.38, 0.105, 0.049],
-    [0.38, 0.244, 0.144],
-    [0.21, 0.41, 0.285],
-    [0.69, 0.765, 0.79],
-    [0.53, 0.25, 0.06],
-  ]
-  const mat = new T.ShaderMaterial({
-    uniforms: values,
-    transparent: true,
-    depthTest: true,
-    depthWrite: false,
-    vertexShader: `
-    uniform float sight;
-    varying vec3 P;
-    varying float layer;
-    void main(){
-      layer = float(gl_InstanceID)/3.;
-      float depth = sight*(.984-.188*layer);
-      vec3 eye = vec3(position.xy*depth/vec2(projectionMatrix[0][0],projectionMatrix[1][1]),-depth);
-      P = cameraPosition + eye*mat3(viewMatrix);
-      gl_Position = projectionMatrix*vec4(eye,1.);
-    }`,
-    fragmentShader: `
-    uniform sampler2D flow;
-    uniform float strength,clock;
-    uniform vec3 tint;
-    varying vec3 P;
-    varying float layer;
-    ${eddies}
-    void main(){
-      float h=P.y-cameraPosition.y;
-      if (h>2.6) discard;
-      gl_FragColor=vapor(P,layer);
-    }`,
-  })
-  const cloud = new T.InstancedMesh(new T.PlaneGeometry(2, 2), mat, 4)
-  cloud.frustumCulled = false
-  cloud.renderOrder = -2
-  scene.add(cloud)
-  return (f) => {
-    const depth = values.sight.value
-    cloud.visible = depth < 38
-    values.strength.value = 1 - smooth((depth - 16) / 22)
-    const tint = values.tint.value.set(...colors[f.stage])
-    if (f.stage < 4 && !f.cliff && f.phase !== 'WRONG') {
-      const edge = [mine, forest, ruins, shrine][f.stage]
-      tint.lerp(new T.Vector3(...colors[f.stage + 1]), smooth((f.d - edge + 24) / 24))
-    }
-  }
+// The sky fills only the gaps in the geometry. It matches the distant
+// cliffs at the horizon and preserves daylight directly above a tunnel.
+export function skyDome(scene, haze) {
+  const sky = new T.Mesh(
+    new T.PlaneGeometry(2, 2),
+    new T.ShaderMaterial({
+      uniforms: { haze },
+      depthWrite: false,
+      vertexShader: `
+      varying vec3 ray;
+      void main(){
+        vec2 scale = vec2(projectionMatrix[0][0],projectionMatrix[1][1]);
+        ray=vec3(position.xy/scale,-1.)*mat3(viewMatrix);
+        gl_Position=vec4(position.xy,1.,1.);
+      }`,
+      fragmentShader: `
+      uniform vec3 haze;
+      varying vec3 ray;
+      void main(){
+        float sky=mix(.14,1.,smoothstep(-.14,.28,normalize(ray).y));
+        gl_FragColor=vec4(haze*sky,1.);
+      }
+    `,
+    }),
+  )
+  sky.renderOrder = 1
+  sky.frustumCulled = false
+  scene.add(sky)
 }

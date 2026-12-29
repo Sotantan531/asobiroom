@@ -1,5 +1,5 @@
 import { station, end, forest, shrine, mine, routeFrame, routeKey } from './course.js'
-import { tuning, legs, smooth, mix } from './ride.mjs'
+import { tuning, legs, smooth } from './ride.mjs'
 import { Batch, seed } from './surface.js'
 import { loft } from './landmarks.js'
 // Width and elevation of the head, web and flanges in metres. Duplicate
@@ -101,8 +101,10 @@ function straightLoop(material) {
     if (!active) return
     if (!pools.has(id)) pools.set(id, [])
     const pool = pools.get(id)
-    const first = Math.floor((d - 2) / span)
-    const last = Math.ceil((d + reach) / span)
+    const skip = frame.skippedDistance || 0
+    const offset = (skip - span * Math.round(skip / span)) * (1 - smooth(frame.age / tuning.lock))
+    const first = Math.floor((d - offset - 2) / span)
+    const last = Math.ceil((d - offset + reach) / span)
     const base = station(d)
     const count = last - first
     if (!pool.length) {
@@ -119,7 +121,7 @@ function straightLoop(material) {
     for (let n = first; n < last; n++) {
       const mesh = pool[((n % pool.length) + pool.length) % pool.length]
       mesh.visible = true
-      mesh.position.copy(base.at(0, 0, n * span - d))
+      mesh.position.copy(base.at(0, 0, n * span + offset - d))
       mesh.quaternion.copy(base.q)
     }
   }
@@ -199,19 +201,10 @@ function precipice(material, stage) {
   return batch.build(material)
 }
 
-// At a decision, keep the view short enough that the exit cannot give away
-// the answer. Both outcomes get the very same sightline, including Q4.
-export function sightline(frame) {
-  const { phase, stage, age } = frame
-  if (phase === 'HOME' || phase === 'INTRO') return 26
-  if (phase === 'ANSWER_LOCKED' || phase === 'ANSWERING' || phase === 'QUESTION_INTRO') return 15
-  if (phase === 'RUNNING') return mix(26, 15, smooth(age / tuning.run))
-  if (phase === 'SUSPENSE') return mix(15, 11, smooth((age - 1.62) / 1.2))
-  if (phase === 'FAKE_OUT') return 11 + 29 * smooth(age / 0.5) - 6 * smooth((age - tuning.bridge) / 0.48)
-  if ((phase === 'CORRECT' || phase === 'WRONG') && stage !== 3)
-    return 11 + 23 * smooth(age / (phase === 'WRONG' ? 0.18 : 0.59))
-  if (phase === 'TRANSITION' && stage < 4) return 34 - 8 * smooth((age - tuning.transition + 0.8) / 0.8)
-  return 34
+// The same reach at the title, on straightaways and bends, and after a
+// verdict. The lighting has already faded out by this streaming boundary.
+export function sightline() {
+  return 16
 }
 
 export function trackKit(material) {
@@ -223,7 +216,9 @@ export function trackKit(material) {
     routeFrame(routes)
     const reach = sightline(frame)
     if (material.uniforms?.sight) material.uniforms.sight.value = reach
-    const straight = ['HOME', 'INTRO', 'RUNNING', 'QUESTION_INTRO', 'ANSWERING'].includes(phase)
+    const straight = ['HOME', 'INTRO', 'RUNNING', 'QUESTION_INTRO', 'ANSWERING', 'ANSWER_LOCKED'].includes(
+      phase,
+    )
     loop(group, frame, straight, reach)
     const leg = legs[stage]
     const gap = phase === 'WRONG' || (phase === 'FAKE_OUT' && (!frame.rescue || age < tuning.bridge))
@@ -260,7 +255,12 @@ export function trackKit(material) {
     }
     if (!straight) {
       const start = d - 2
-      const stop = Math.min(limit, d + reach)
+      // Assemble the bridge at the sound cue, even if its far end is
+      // still in darkness. Its material keeps the ordinary sight limit.
+      const stop =
+        phase === 'FAKE_OUT'
+          ? Math.min(limit, Math.max(d + reach, ends[stage] + 6))
+          : Math.min(limit, d + reach)
       // Anchor the grid at the switch. No partial segment changes length
       // from frame to frame, even at the moving edge of the visible range.
       const first = Math.floor((start - leg.fork) / span)
@@ -270,7 +270,8 @@ export function trackKit(material) {
         const b = Math.min(limit, leg.fork + (k + 1) * span)
         if (b - a < 1e-6) continue
         show(a, b)
-        if (routes[stage] && k >= 0 && d < leg.fork + 16) show(a, b, -1)
+        // Keep the opposite branch until the divider blocks the view.
+        if (routes[stage] && k >= 0 && d < leg.fork + tuning.forkMouth) show(a, b, -1)
       }
     }
     for (const [key, mesh] of parts)

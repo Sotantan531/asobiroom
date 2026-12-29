@@ -11,34 +11,38 @@ void main(){
  vec3 p=position;
  if(f.x==4.) p.x+=.046*tex.y*sin(clock*2.1+p.z*3.+p.x*.6);
  if(f.x==5.||f.x==6.)p.y+=.064*sin(p.z*2.7+clock*3.+p.x)*cos(p.x*3.-clock);
- pos=(modelMatrix*vec4(p,1.)).xyz;
+ pos=p;
  N=mat3(modelMatrix)*normal;
- gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);
+ gl_Position=projectionMatrix*modelViewMatrix*vec4(pos,1.);
 }`
-export const eddies = `
- vec4 vapor(vec3 P, float layer){
-   float h=P.y-cameraPosition.y;
-   vec2 uv=P.xz*.054+P.y*vec2(.014,.091);
-   vec3 wide=texture2D(flow,uv+vec2(.017,-.065)*clock).rgb;
-   vec3 small=texture2D(flow,2.34*uv+.18*wide.rb+vec2(-.036,.023)*clock).rgb;
-   float v=wide.g*.43+wide.r*.27+small.g*.21+small.b*.09;
-   float edge=1.-smoothstep(-.91, .4+v*1.78,h+layer*1.06);
-   float cloud=layer<.15?1.:clamp((v-.23)*1.15,0.,.51)*(1.-layer*.57);
-   vec3 color=tint*(.46+1.15*v+.13*small.r)*(1.-.2*layer);
-   return vec4(color,edge*cloud*strength);
+// Distance to the rider, in world metres. The floor, the walls and the
+// rail share one falloff. Skylight still reaches the upper canopy, and a
+// steep downward view keeps the river visible below the ledge.
+export const passageLight = `
+ vec3 inPassage(vec3 colour, vec3 toEye) {
+   float path=length(toEye.xz);
+   vec2 right=normalize(vec2(viewMatrix[2].z,-viewMatrix[0].z));
+   // Side openings admit light above and around the rail bed. Work in
+   // world space so the shadow follows the track even while banking.
+   float side=smoothstep(1.35,10.5,abs(dot(toEye.xz,right)));
+   float up=smoothstep(-.5,7.,-toEye.y);
+   float down=smoothstep(3.,12.,toEye.y);
+   float cover=(1.-.82*side)*(1.-.91*up)*(1.-.88*down);
+   float shade=smoothstep(4.,14.8,path)*cover;
+   return mix(colour,vec3(.015,.018,.028),.94*shade);
  }
 `
 const fragmentShader = `
 uniform sampler2D rock,flow,wood;
+uniform mat4 modelMatrix;
 uniform float clock,air,range,sight;
-uniform vec3 haze,tint;
-uniform float strength;
-${eddies}
+uniform vec3 haze;
+${passageLight}
 varying vec3 pos,N,f;
 varying vec2 tex;
 void main(){
  float materialId=floor(f.x+.5);
- vec3 D=cameraPosition-pos;
+ vec3 D=cameraPosition-(modelMatrix*vec4(pos,1.)).xyz;
  float depth=dot(D,vec3(viewMatrix[0].z,viewMatrix[1].z,viewMatrix[2].z));
  bool rail=materialId>=16.;
  if(rail){
@@ -123,13 +127,22 @@ void main(){
     if(fall)col=mix(vec3(.29,.57,.6),vec3(1.1),clamp(field+.19+.13*sin(tex.x*130.+b.r*6.),0.,1.));
   }
  }
- float fog=smoothstep(range*.125,range,dist);
- col=mix(col,haze,fog);
- if(strength>0. && depth>sight*.38 && depth<sight){
-  vec4 mist=vapor(cameraPosition-D*(sight*.984/depth),0.);
-  col=mix(col,mist.rgb,smoothstep(.38,.984,depth/sight)*mist.a);
+ // Atmospheric scatter is dim near the valley floor. The tops of the
+ // cliffs and the canopy are in daylight even when the track is shaded.
+ float fog=smoothstep(range*.18,range,dist);
+ vec3 horizon=haze*mix(.14,1.,smoothstep(-.14,.28,-V.y));
+ col=mix(col,horizon,fog);
+ vec3 exposed=inPassage(col,D);
+ if(rail){
+   float fade=smoothstep(sight-5.,sight-.7,dist);
+   float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
+   if(grain<fade)discard;
+ }else{
+   float bounce=(.08+.23*fleck)*smoothstep(8.,19.,dist);
+   if(materialId==11.)bounce+=.21;
+   exposed=mix(exposed,col,bounce);
  }
- gl_FragColor=vec4(col,1.);
+ gl_FragColor=vec4(exposed,1.);
 }`
 export async function surfaces() {
   const textures = await Promise.all(
@@ -149,9 +162,7 @@ export async function surfaces() {
       clock: 0,
       air: 0,
       range: 54,
-      sight: 112,
-      strength: 0,
-      tint: new T.Vector3(),
+      sight: 16,
       haze: new T.Vector3(),
     }).map(([k, value]) => [k, { value }]),
   )

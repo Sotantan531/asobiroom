@@ -1,7 +1,7 @@
 // Patch this game's existing authenticated row and accepted revision only.
 // All other resources come from the current asobiroom-dev deployment.
 export function updateRail(source, build, bytes, updated) {
-  const previous = 'b535166be5e8a7d6a1cc1e86645eafad988f627f'
+  const previous = 'eb9816b50ca65456f78d47a57defa6b1e82814f5'
   if (
     !/^[0-9a-f]{40}$/.test(build) ||
     !Number.isSafeInteger(bytes) ||
@@ -30,9 +30,9 @@ export function updateRail(source, build, bytes, updated) {
       JSON.stringify({ 'treasure-rail': { updated: date, changes, bytes: size, revision } }),
     ).slice(2, -2)
   const old = info(
-    '2026-12-29T16:10:47.041Z',
-    '5秒で選んだ答えが中央へ。二つの坑口に向かい、カーブの間だけ視点が傾きます。第4問は崖の先に注目。',
-    3552162,
+    '2026-12-29T16:52:09.033Z',
+    '3.5秒かけて曲がり、直線に戻って1.5秒後に判定。正解後はまっすぐ坑口や滝を抜けて次のエリアへ。',
+    3563078,
     previous,
   )
   for (const key of [row, cover, old]) once(source, key)
@@ -43,7 +43,7 @@ export function updateRail(source, build, bytes, updated) {
       old,
       info(
         updated,
-        '3.5秒かけて曲がり、直線に戻って1.5秒後に判定。正解後はまっすぐ坑口や滝を抜けて次のエリアへ。',
+        '最初の選択ですぐ確定。線路の奥はいつも薄暗く、カーブも直線と同じ時速約79kmで3.5秒かけて曲がります。',
         bytes,
         build,
       ),

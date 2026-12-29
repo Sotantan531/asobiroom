@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { afterEach, test } from 'node:test'
 import { bank } from '../treasure-rail/quiz.mjs'
 import { statSync } from 'node:fs'
-import { choose, gate, Journey, legs, pose, Round, tuning, zones } from '../treasure-rail/ride.mjs'
+import { choose, gate, Journey, legs, pose, tuning, zones } from '../treasure-rail/ride.mjs'
 import { readFileSync } from 'node:fs'
 import {
   routeFrame,
@@ -95,84 +95,110 @@ test('repeat journeys avoid recent questions and can restart an exhausted pool',
 })
 
 const start = 12345.25
+// The shader cutoff is constant. Darkness can obscure nearer track.
+const railReach = 16
 for (const [mode, practice, duration] of [
   ['normal', false, 5000],
   ['practice', true, 5000],
 ]) {
   const end = start + duration
-  const fresh = (side = 1) =>
-    new Round(
-      choose(bank[2], [], () => (side === 1 ? 0.75 : 0.25)),
-      2,
-      start,
-      practice,
-    )
-  test(`${mode}: change answers within [start, end) and lock only once`, () => {
+  function fresh(right = 1) {
+    const ride = new Journey(undefined, (stage) => choose(bank[stage], [], () => (right === 1 ? 0.75 : 0.25)))
+    ride.start(start - 3350, 0, practice)
+    assert(!ride.select(-right, start - 3350))
+    ride.tick(start)
+    assert.equal(ride.phase, 'ANSWERING')
+    assert.equal(ride.round.end, end)
+    assert.equal(ride.q.right, right)
+    return ride
+  }
+
+  test(`${mode}: first valid input locks immediately and subsequent inputs cannot change it`, () => {
     for (const side of [-1, 1]) {
-      const round = fresh(side)
-      assert.equal(round.zone, 2)
-      assert.equal(round.end, end)
-      assert.equal(round.side, 0)
-      assert(!round.select(side, start - 0.001))
-      assert(!round.lock(start - 0.001))
-      for (const invalid of [0, 2, -2, '1', true, null]) assert(!round.select(invalid, start))
-      assert(!round.lock(start))
-      assert(round.select(-side, start))
-      assert(round.select(side, end - 0.001))
-      assert(!round.select(-side, end))
-      assert(!round.select(-side, start))
-      assert(round.lock(end))
-      assert(!round.select(-side, end - 0.001))
-      assert(!round.lock(end + 1000))
-      assert(round.ok && round.locked)
-      assert.equal(round.side, side)
-      assert.equal(round.points, 1000)
-      assert.equal(round.at, end)
-    }
-  })
-
-  test(`${mode}: invalid timestamps cannot create a choice, lock a round or poison the score`, () => {
-    const round = fresh()
-    const invalidTimes = [NaN, Infinity, -Infinity, undefined, String(start)]
-    for (const time of invalidTimes) assert(!round.select(-1, time))
-    assert.equal(round.side, 0)
-    assert(round.select(1, start))
-    for (const time of invalidTimes) assert(!round.lock(time))
-    assert(!round.locked)
-    assert(!round.lock(start + 100))
-    assert(round.lock(end))
-    assert.equal(round.points, 2000)
-  })
-
-  test(`${mode}: late frames retain a timely choice, while no choice times out`, () => {
-    for (const lag of [0, 0.001, 60000]) {
-      for (const side of [-1, 0, 1]) {
-        const round = fresh()
-        if (side) assert(round.select(side, end - 1))
-        else assert(!round.lock(end - 0.001))
-        assert(!round.select(1, end + lag))
-        assert(round.lock(end + lag))
-        assert.equal(round.at, end)
-        assert.equal(round.ok, side === 1)
-        assert.equal(round.points, side === 1 ? 1000 : 0)
-        assert(!round.lock(end + lag + 1))
+      for (const time of [start, start + 240, start + 3500, end - 0.001]) {
+        const ride = fresh(side)
+        const before = ride.frame(time)
+        assert.equal(before.side, 0)
+        assert.equal(before.skippedDistance, 0)
+        assert(ride.select(side, time))
+        const locked = ride.frame(time)
+        assert.equal(locked.phase, 'ANSWER_LOCKED')
+        assert.equal(locked.age, 0)
+        assert.equal(locked.remaining, 0)
+        assert.equal(locked.side, side)
+        assert.equal(ride.round.at, time)
+        assert(ride.round.ok && ride.round.locked)
+        assert.deepEqual(before.routes, [])
+        assert.deepEqual(locked.routes, [side])
+        near(locked.d, legs[0].lock)
+        near(locked.skippedDistance, (end - time) * 0.001 * legs[0].pace)
+        near(locked.d - locked.skippedDistance, before.d)
+        for (const next of [time - 1, time, time + 1, end + 1]) {
+          assert(!ride.select(side, next))
+          assert(!ride.select(-side, next))
+        }
+        assert.deepEqual(ride.frame(time), locked)
+        assert.equal(ride.score, 0)
+        assert.equal(ride.history.length, 0)
       }
     }
   })
 
-  test(`${mode}: last genuine change sets the time bonus, no early confirmation`, () => {
+  test(`${mode}: invalid and out-of-window inputs cannot consume a choice`, () => {
+    const ride = fresh()
+    for (const time of [NaN, Infinity, -Infinity, undefined, String(start), start - 0.001, end, end + 1]) {
+      assert(!ride.select(-1, time))
+    }
+    for (const side of [0, 2, -2, '1', true, null, undefined]) assert(!ride.select(side, start))
+    assert.equal(ride.phase, 'ANSWERING')
+    assert.equal(ride.round.side, 0)
+    assert(!ride.round.locked)
+    assert(ride.select(1, start))
+    assert.equal(ride.round.points, 2000)
+  })
+
+  test(`${mode}: a timeout takes exactly five seconds with no invented route or skipped distance`, () => {
+    for (const lag of [0, 0.001, 60000]) {
+      const ride = fresh()
+      ride.tick(end - 0.001)
+      assert.equal(ride.phase, 'ANSWERING')
+      assert(!ride.select(1, end + lag))
+      ride.tick(end + lag, true)
+      const frame = ride.frame(end + lag)
+      assert.equal(frame.phase, 'ANSWER_LOCKED')
+      assert.equal(frame.side, 0)
+      assert.equal(frame.skippedDistance, 0)
+      assert.deepEqual(frame.routes, [0])
+      assert.equal(ride.round.at, end)
+      assert(!ride.round.ok)
+      assert.equal(ride.round.points, 0)
+      assert(!ride.select(1, end - 0.001))
+    }
+  })
+
+  test(`${mode}: only the first press sets the bonus, awarded after the suspense`, () => {
     for (const remaining of [duration, duration / 2, 10, 9.999, 0.001]) {
       for (const correct of [true, false]) {
-        const round = fresh(-1)
+        const ride = fresh(-1)
         const side = correct ? -1 : 1
-        assert(round.select(-side, start))
-        assert(round.select(side, end - remaining))
-        assert(!round.select(side, end - remaining / 2))
-        assert(!round.lock(end - remaining / 2))
-        assert(round.lock(end + 1))
-        assert.equal(round.at, end)
-        assert.equal(round.points, correct ? 1000 + Math.floor((1000 * remaining) / duration) : 0)
-        assert.equal(round.ok, correct)
+        const time = end - remaining
+        assert(ride.select(side, time))
+        assert(!ride.select(-side, time + 0.001))
+        const points = correct ? 1000 + Math.floor((1000 * remaining) / duration) : 0
+        assert.equal(ride.round.points, points)
+        ride.tick(time + 7049)
+        assert.equal(ride.phase, 'SUSPENSE')
+        assert.equal(ride.score, 0)
+        assert.equal(ride.history.length, 0)
+        ride.tick(time + 7050)
+        assert.equal(ride.phase, correct ? 'CORRECT' : 'WRONG')
+        assert.equal(ride.score, points)
+        assert.equal(ride.history[0].side, side)
+        if (correct) {
+          ride.tick(time + 12250)
+          assert.equal(ride.phase, practice ? 'RESULT' : 'RUNNING')
+          if (!practice) assert.equal(ride.frame(time + 12250).skippedDistance, 0)
+        }
       }
     }
   })
@@ -241,10 +267,11 @@ test('slow first render of a question leaves the full answer interval', () => {
   j.tick(start + 40000, true)
   assert.equal(j.phase, 'ANSWERING')
   near(j.frame(start + 40000).remaining, 5)
-  assert(j.round.select(j.q.right, start + 44999))
-  j.tick(start + 60000, true)
+  assert(j.select(j.q.right, start + 44999))
   assert.equal(j.phase, 'ANSWER_LOCKED')
-  assert.equal(j.round.at, start + 45000)
+  assert.equal(j.round.at, start + 44999)
+  j.tick(start + 46049, true)
+  assert.equal(j.phase, 'SUSPENSE')
   assert.equal(j.score, 0)
 })
 
@@ -265,13 +292,22 @@ function journey({ miss = -1, empty = false, practice = -1 }) {
     if (phase === 'ANSWERING') {
       answers++
       expected = stage !== miss
-      if (expected || !empty) assert(round.select(j.q.right * (expected ? 1 : -1), since + duration / 2))
-      assert(!round.lock(t - 0.001))
+      assert.equal(j.frame(since).skippedDistance, 0)
+      if (expected || !empty) {
+        const time = since + duration / 2
+        const before = j.frame(time)
+        assert(j.select(j.q.right * (expected ? 1 : -1), time))
+        const locked = j.frame(time)
+        assert.equal(locked.phase, 'ANSWER_LOCKED')
+        near(locked.d - locked.skippedDistance, before.d)
+        continue
+      }
     }
     if (['ANSWER_LOCKED', 'SUSPENSE', 'FAKE_OUT'].includes(phase)) {
       assert(round.locked)
       assert.equal(round.ok, expected)
-      assert(!round.select(-round.side, since - 1))
+      assert(!j.select(round.side === 1 ? -1 : 1, since + 1))
+      near(j.frame(since).skippedDistance, round.side ? 55 : 0)
       assert.equal(j.score, score)
       assert.equal(j.history.length, answers - 1)
       assert(!j.frame(since).win)
@@ -391,7 +427,7 @@ test('first-person lens stays at rider height, opens on acceleration and looks d
   }
 })
 
-test('straight sections loop without any fork until the 5 second deadline', () => {
+test('straight sections loop without any fork until the first accepted input', () => {
   const group = new Group(),
     mat = new MeshBasicMaterial(),
     track = trackKit(mat)
@@ -403,7 +439,6 @@ test('straight sections loop without any fork until the 5 second deadline', () =
   let front = null
   let advances = 0
   for (let time = 3350; time < 8350; time += 50) {
-    j.round.select(time % 100 ? -1 : 1, time)
     const frame = j.frame(time)
     track(group, frame)
     assert.deepEqual(frame.routes, [])
@@ -417,7 +452,7 @@ test('straight sections loop without any fork until the 5 second deadline', () =
     const { min, max } = straightExtent(group, station(frame.d))
     near(max - min, visible.length * span, 0.02)
     assert(min <= -2 + 0.02 && min >= -2 - span - 0.02, min)
-    assert(max >= 15 - 0.02 && max <= 15 + span + 0.02, max)
+    assert(max >= railReach - 0.02 && max <= railReach + span + 0.02, max)
     const next = frame.d + max
     if (front !== null && Math.abs(next - front) > 0.001) {
       near(next - front, span, 0.001)
@@ -427,10 +462,11 @@ test('straight sections loop without any fork until the 5 second deadline', () =
   }
   assert(advances > 70)
   assert.equal(templates.size, 1, 'straight geometry must be reused')
-  j.round.select(-1, 8349)
+  assert(j.select(-1, 8349))
+  assert.equal(j.phase, 'ANSWER_LOCKED')
   j.tick(8350)
   assert.deepEqual(j.routes, [-1])
-  assert.equal(j.round.select(1, 8351), false)
+  assert.equal(j.select(1, 8351), false)
   track(group, j.frame(8350))
   assert(hasRails(group, station(legs[0].lock + 9)))
   assert(!hasRails(group, station(legs[0].fork)))
@@ -503,6 +539,50 @@ function checkStraight(first, last) {
   }
 }
 
+test('all five rides maintain 22 m/s from the countdown through the turn and the Q4 cliff', () => {
+  for (const [stage, leg] of legs.entries()) {
+    const phases = [
+      ['ANSWERING', 5],
+      ['ANSWER_LOCKED', 1.05],
+      ['SUSPENSE', stage === 3 ? 5.28 : 6],
+    ]
+    if (stage === 3) phases.push(['FAKE_OUT', 1.5])
+    let startD = leg.ask
+    for (const [phase, duration] of phases) {
+      // Check actual distance as well as reported speed, including both
+      // sides of the phase boundaries where speed ramps used to occur.
+      const samples = Math.ceil(duration * 60)
+      for (let i = 0; i <= samples; i++) {
+        const age = (duration * i) / samples
+        const { speed, d } = pose(stage, phase, age)
+        near(speed, 22)
+        near(d, startD + 22 * age)
+      }
+      startD += 22 * duration
+    }
+    near(leg.fork - leg.lock, 22 * (1.05 + 1))
+    near(leg.verdict + (stage === 3 ? 22 * 0.72 : 0) - leg.straight, 33)
+    near(leg.takeoff, startD)
+    if (stage === 3) near(leg.takeoff - leg.verdict, 33)
+    for (const phase of ['CORRECT', 'WRONG']) {
+      const first = pose(stage, phase, 0)
+      near(first.speed, 22)
+      near(first.d, leg.takeoff)
+    }
+  }
+})
+
+test('Q5 accelerates through the opening after the verdict and brakes before a closed gate', () => {
+  for (let i = 0; i <= 60; i++) {
+    const age = i / 60
+    assert(pose(4, 'CORRECT', age).speed >= 22)
+    assert(pose(4, 'WRONG', age).d < gate)
+  }
+  const clear = pose(4, 'CORRECT', 1)
+  assert(clear.speed > 22 && clear.d > gate)
+  near(pose(4, 'WRONG', 1).speed, 0)
+})
+
 test('after lock, every ride turns for 3.5 s then runs straight for 1.5 s before the verdict', () => {
   for (const [stage, leg] of legs.entries()) {
     for (const success of [false, true]) {
@@ -511,8 +591,9 @@ test('after lock, every ride turns for 3.5 s then runs straight for 1.5 s before
       const prompt = start + (stage === 0 ? 1600 : 0) + 800 + 950
       ride.tick(prompt)
       assert.equal(ride.phase, 'ANSWERING')
-      assert(ride.round.select(success ? -1 : 1, prompt))
-      const begin = prompt + 5000 + 1050
+      const choice = prompt + (success ? 0 : 4999)
+      assert(ride.select(success ? -1 : 1, choice))
+      const begin = choice + 1050
       function at(ms, phase) {
         ride.tick(begin + ms)
         const frame = ride.frame(begin + ms)
@@ -530,10 +611,10 @@ test('after lock, every ride turns for 3.5 s then runs straight for 1.5 s before
       assert(at(999, 'SUSPENSE').d < leg.fork)
       for (let ms = 1000; ms <= 4500; ms += 125) {
         const { d, speed } = at(ms, 'SUSPENSE')
-        near(d, leg.fork + (12 * (ms - 1000)) / 1000)
-        near(speed, 12)
+        near(d, leg.fork + (22 * (ms - 1000)) / 1000)
+        near(speed, 22)
       }
-      near(leg.straight, leg.fork + 42)
+      near(leg.straight, leg.fork + 77)
       assert(at(4501, 'SUSPENSE').d > leg.straight)
       const verdict = success ? 'CORRECT' : 'WRONG'
       if (stage === 3) {
@@ -556,8 +637,8 @@ test('after lock, every ride turns for 3.5 s then runs straight for 1.5 s before
   }
 })
 
-test('42 m turn eases in and out, with constant angular speed through the middle 70%', () => {
-  near(tuning.turn, 42)
+test('77 m turn eases in and out, with constant angular speed through the middle 70%', () => {
+  near(tuning.turn, 77)
   near((forkAngle * 180) / Math.PI, 68)
   const { fork, straight } = legs[0]
   const rate = forkAngle / (tuning.turn * 0.85)
@@ -780,9 +861,14 @@ test('both rail heads are continuous after every correct answer, including the f
     // Record both rails in each metre actually crossed by the cart. The
     // transition samples overlap, including the gap formerly at 98–107 m.
     for (const frame of afterCorrect(stage, 0.25)) {
-      assert(sightline(frame) <= 34)
+      assert.equal(sightline(frame), railReach)
       track(group, { ...frame, routes })
       assert(hasRails(group, station(frame.d + 1)), 'missing rail immediately in front of the rider')
+      // The last pair of sleepers can straddle the cutoff. At the vault
+      // the physical end of the ride may be closer than the cutoff.
+      const { max } = straightExtent(group, station(frame.d))
+      const target = Math.min(railReach, end - frame.d)
+      assert(max >= target - 0.02 && max <= target + 2 * tuning.tie + 0.02, max)
       inspectRails(group, (point) => {
         point.sub(axis.origin)
         const metre = Math.floor(point.dot(axis.f))
@@ -817,23 +903,66 @@ test('recycled straight meshes line up with the rider after every prior turn', (
   mat.dispose()
 })
 
-test('short sightline hides distant rails without hinting at the answer', () => {
+test('the rail cutoff stays at 16 m in every stage, phase and outcome', () => {
   for (const stage of zones.keys()) {
-    for (const phase of ['ANSWERING', 'ANSWER_LOCKED', 'SUSPENSE']) {
-      const duration = phase === 'ANSWERING' ? 5 : phase === 'ANSWER_LOCKED' ? 1.05 : legs[stage].hold
-      for (let age = 0; age < duration; age += 0.025) {
-        const frame = { phase, stage, age }
-        const reach = sightline(frame)
-        const miss = sightline({ ...frame, side: -1, rescue: false })
-        near(reach, miss)
-        assert(reach > 0)
-        assert(reach <= 15)
-        if (phase === 'SUSPENSE' && age >= 2.82) near(reach, 11)
+    for (const [phase, duration] of [
+      ['HOME', 4],
+      ['INTRO', tuning.intro],
+      ['RUNNING', tuning.run],
+      ['QUESTION_INTRO', tuning.board],
+      ['ANSWERING', tuning.answer],
+      ['ANSWER_LOCKED', tuning.lock],
+      ['SUSPENSE', legs[stage].hold],
+      ['FAKE_OUT', tuning.fake],
+      ['CORRECT', tuning.correct],
+      ['WRONG', tuning.wrong],
+      ['TRANSITION', stage === 4 ? 2.85 : tuning.transition],
+      ['FINISH', tuning.finish],
+      ['RESULT', 4],
+    ]) {
+      for (const age of [0, duration / 2, duration - 0.001, duration]) {
+        for (const side of [-1, 0, 1]) {
+          for (const right of [-1, 1]) {
+            const ok = side === right
+            const frame = { phase, stage, age, side, win: ok, rescue: phase === 'FAKE_OUT' && ok, cliff: !ok }
+            assert.equal(sightline(frame), railReach, 'Q' + (stage + 1) + ' ' + phase + ' ' + age)
+          }
+        }
       }
     }
-    const open = sightline({ stage, phase: 'CORRECT', age: 0.9 })
-    assert(open > 30 && open <= 34)
   }
+})
+
+test('the shader cutoff uniform stays fixed from the opening through failure or victory', () => {
+  const group = new Group(),
+    mat = new MeshBasicMaterial(),
+    track = trackKit(mat)
+  mat.uniforms = { sight: { value: 0 } }
+  for (const [stage, phase, age] of [
+    [0, 'HOME', 0],
+    [0, 'INTRO', 0.8],
+    [0, 'ANSWERING', 3],
+    [0, 'ANSWER_LOCKED', 0.99],
+    [0, 'SUSPENSE', 2.75],
+    [0, 'WRONG', 0.4],
+    [3, 'FAKE_OUT', 0.72],
+    [3, 'CORRECT', 1.2],
+    [3, 'TRANSITION', 2],
+    [4, 'RUNNING', 0.4],
+    [4, 'QUESTION_INTRO', 0.4],
+    [4, 'FINISH', 1],
+  ]) {
+    const uncommitted = ['HOME', 'INTRO', 'RUNNING', 'QUESTION_INTRO', 'ANSWERING'].includes(phase)
+    const routes = [1, -1, 1, 1, -1].slice(0, uncommitted ? stage : stage + 1)
+    const frame = { stage, phase, age, routes, ...pose(stage, phase, age) }
+    mat.uniforms.sight.value = NaN
+    track(group, frame)
+    assert.equal(mat.uniforms.sight.value, railReach, phase)
+    if (phase !== 'FAKE_OUT')
+      assert(!hasRails(group, station(frame.d + 20)), phase + ' left distant rail geometry')
+  }
+  for (const mesh of group.children) mesh.geometry.dispose()
+  mat.dispose()
 })
 
 test('rendered fork has two local approaches, then only the chosen track and no early exit', () => {
@@ -843,18 +972,29 @@ test('rendered fork has two local approaches, then only the chosen track and no 
   mat.uniforms = { sight: { value: 0 } }
   for (const [stage, leg] of legs.entries()) {
     const routes = [1, 1, -1, 1, -1].slice(0, stage + 1)
-    for (const age of [1, 1.3, 1 + 15.9 / 12, 1 + 16.1 / 12, 2.6, 3.65, 4.5, 5.2, leg.hold - 0.001]) {
+    for (const age of [
+      1,
+      1.3,
+      1 + 16.1 / 22,
+      1 + 25.9 / 22,
+      1 + 26.1 / 22,
+      2.6,
+      3.65,
+      4.5,
+      5.2,
+      leg.hold - 0.001,
+    ]) {
       const frame = { phase: 'SUSPENSE', stage, age, routes, ...pose(stage, 'SUSPENSE', age) }
       track(group, frame)
       near(mat.uniforms.sight.value, sightline(frame))
-      for (const offset of [2, 7, 10]) {
+      for (const offset of [2, 7, 10, 15]) {
         assert(
           hasRails(group, station(frame.d + offset)),
           'Q' + (stage + 1) + ' missing rail at ' + age + ' s, ' + offset + ' m ahead',
         )
       }
       const ahead = frame.d + 7
-      assert.equal(hasRails(group, station(ahead, -1)), frame.d < leg.fork + 16)
+      assert.equal(hasRails(group, station(ahead, -1)), frame.d < leg.fork + 26)
       for (const branch of [-1, 1]) assert(!hasRails(group, station(frame.d + 20, branch)))
     }
   }
@@ -881,19 +1021,27 @@ test('no visible gap until the last millisecond and only a wrong answer drops th
   mat.dispose()
 })
 
-test('Q4 both see the ledge, only the correct track continues at 720 ms', () => {
+test('Q4 assembles the correct bridge at 720 ms without extending the 16 m cutoff', () => {
   const group = new Group(),
     mat = new MeshBasicMaterial(),
     track = trackKit(mat)
+  mat.uniforms = { sight: { value: 0 } }
+  const edge = legs[3].takeoff
   for (const routes of [
     [-1, 1, 1, 1],
     [1, -1, -1, -1],
   ]) {
     for (const rescue of [false, true]) {
-      for (const age of [0.719, 0.72, 1.2]) {
-        track(group, { phase: 'FAKE_OUT', stage: 3, routes, rescue, age, ...pose(3, 'FAKE_OUT', age) })
-        const edge = legs[3].takeoff
+      for (const age of [0, 0.719, 0.72, 0.85, 1, 1.2, 1.49]) {
+        const frame = { phase: 'FAKE_OUT', stage: 3, routes, rescue, age, ...pose(3, 'FAKE_OUT', age) }
+        track(group, frame)
+        assert.equal(mat.uniforms.sight.value, railReach)
         assert(hasRails(group, station(edge)))
+        // The probe is 25.16 m ahead at the verdict. Geometry is prebuilt on
+        // the correct route, then moves inside the same cutoff as we approach.
+        const ahead = edge + 8 - frame.d
+        if (age === 0.72) near(ahead, 25.16)
+        if (age >= 1.2) assert(ahead < railReach)
         assert.equal(hasRails(group, station(edge + 8)), rescue && age >= 0.72)
       }
     }

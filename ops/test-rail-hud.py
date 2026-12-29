@@ -71,13 +71,17 @@ async () => {
     }
     check(imgs.every(img=>img.hidden===!q.images), q.id + ' images')
   }
-  for(const side of [-1,1]) {
-    display({phase:'ANSWERING', stage:3, side:-side})
-    display({phase:'ANSWERING', age:4.999, remain:.001, side})
+  for(const [side,age] of [[-1,0],[1,4.999]]) {
+    display({phase:'ANSWERING', stage:3, age, remain:5-age, side:0})
     const chosen = document.querySelector(side===1?'#right':'#left')
-    check(chosen.getAttribute('aria-pressed')==='true' && !chosen.disabled, 'last choice')
-    display({phase:'ANSWER_LOCKED', age:.52})
-    check(timer.hidden && chosen.disabled, 'locked')
+    const other = document.querySelector(side===1?'#left':'#right')
+    check([chosen,other].every(b=>b.getAttribute('aria-pressed')==='false' && !b.disabled), 'available')
+    display({phase:'ANSWER_LOCKED', age:0, remain:0, side})
+    check(chosen.getAttribute('aria-pressed')==='true' && other.getAttribute('aria-pressed')==='false',
+          'first input')
+    check(timer.hidden && chosen.disabled && other.disabled, 'instant lock')
+    check(document.querySelector('#reveal').hidden, 'result at lock')
+    display({age:.52})
     const selected = bounds(side===1?'#right':'#left')
     check(Math.abs(selected.x+selected.width/2-innerWidth/2) < 1, 'selected centre')
     check(getComputedStyle(document.querySelector(side===1?'#left':'#right')).opacity==='0','other')
@@ -85,6 +89,13 @@ async () => {
     check(document.querySelector('#controls').hidden, 'controls remain')
     check(document.querySelector('#reveal').hidden,'early reveal')
   }
+  display({phase:'ANSWERING',age:4.999,remain:.001,side:0})
+  display({phase:'ANSWER_LOCKED',age:.52,remain:0})
+  check(timer.hidden && document.querySelector('#reveal').innerText.includes('時間切れ'), 'timeout')
+  check(['#left','#right'].every(id=>{
+    const button=document.querySelector(id)
+    return button.disabled && button.getAttribute('aria-pressed')==='false' && button.style.opacity==='0'
+  }), 'no selection on timeout')
   for (const kind of ['settings','break','training','guide','ranks','result']) {
     if (kind==='result') hud.result({name:'探検家',practice:false,stage:4,score:8544,best:8544,
       clears:1,history:all.slice(0,5).map(x=>({...x,ok:true,side:1}))})

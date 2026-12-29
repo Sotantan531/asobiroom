@@ -100,10 +100,10 @@ function answering() {
   return journey.phase === 'ANSWERING' && !clock.paused && !dialog.open
 }
 function select(side, e) {
-  if (!answering() || !journey.round.select(side, now(e))) return
-  audio.play('switch', side)
+  if (!answering() || !journey.select(side, now(e))) return
   vibrate(12)
-  ui.draw(current())
+  // Draw the committed panel and trigger the single lock sound immediately.
+  tick()
 }
 function current() {
   const f = journey.frame(now())

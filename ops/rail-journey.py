@@ -21,6 +21,14 @@ with sync_playwright() as p:
   state=pg.evaluate('t=>rail.step(t)',ms)
   assert state['phase']==phase,state
   return state
+ def choose(state,side):
+  pg.keyboard.press('ArrowLeft' if side==-1 else 'ArrowRight')
+  locked=pg.evaluate('rail.state()')
+  assert locked['phase']=='ANSWER_LOCKED' and locked['age']==0,locked
+  assert locked['side']==side and locked['score']==state['score'],locked
+  pg.keyboard.press('ArrowRight' if side==-1 else 'ArrowLeft')
+  assert pg.evaluate('rail.state().side')==side
+  print('Immediate lock',state['stage']+1,'side',side,'ms left',state['until'],flush=True)
  def shot(name):
   pg.evaluate('Promise.all([...document.images].filter(x=>x.src).map(x=>x.decode()))')
   pg.screenshot(path=out/(name+'.png'),timeout=90000)
@@ -40,8 +48,8 @@ with sync_playwright() as p:
   state=step(805 if not i else 2190,'ANSWERING')
   assert i==state['stage'],state
   shot('q'+str(i+1))
-  pg.keyboard.press('ArrowLeft' if state['right']==-1 else 'ArrowRight')
-  step(5110,'ANSWER_LOCKED')
+  choose(state,state['right'])
+  step(550,'ANSWER_LOCKED')
   if i==0:shot('lock')
   step(500,'SUSPENSE')
   step(300,'SUSPENSE')
@@ -73,8 +81,8 @@ with sync_playwright() as p:
   else:step(3800,'RUNNING')
  pg.locator('#retry').press('Enter')
  s=step(2150,'ANSWERING')
- pg.keyboard.press('ArrowLeft' if s['right']==1 else 'ArrowRight')
- step(11750,'WRONG')
+ choose(s,-s['right'])
+ step(7150,'WRONG')
  shot('edge')
  step(800,'WRONG')
  shot('fall')

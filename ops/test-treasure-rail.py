@@ -116,10 +116,11 @@ with sync_playwright() as p:
     def press(side):
         pg.keyboard.press('ArrowRight' if side==1 else 'ArrowLeft')
 
-    def swipe_right():
+    def swipe(side):
         for event,x in [('touchStart',134),('touchMove',350),('touchMove',403),('touchEnd',None)]:
             cdp.send('Input.dispatchTouchEvent',{
-                'type':event,'touchPoints':[] if x is None else [dict(x=x,y=310,id=21)]
+                'type':event,'touchPoints':[] if x is None else [
+                    dict(x=x if side==1 else 667-x,y=310,id=21)]
             })
 
     def check_straight(s):
@@ -134,21 +135,64 @@ with sync_playwright() as p:
         finish_phase(800,'QUESTION_INTRO')
         step(860,'QUESTION_INTRO')
         assert pg.locator('#left').is_visible() and pg.locator('#timer').is_hidden()
+        press(1)
+        assert state()['phase']=='QUESTION_INTRO' and state()['side']==0
         s = finish_phase(950,'ANSWERING')
         assert s['stage']==stage and s['practice']==practice, s
-        assert s['until']==5000,s
+        assert s['until']==5000 and s['skippedDistance']==0,s
         assert pg.locator('#timer').is_visible() and pg.locator('#timer').inner_text()=='5'
         check_straight(s)
         return s
+
+    def choose(side,method='arrow'):
+        before = state()
+        assert before['phase']=='ANSWERING' and before['side']==0 and before['until']>0,before
+        panel = pg.locator('#right' if side==1 else '#left')
+        if method=='tap':
+            panel.tap()
+        elif method=='swipe':
+            swipe(side)
+        elif method=='screen':
+            pg.touchscreen.tap(587 if side==1 else 80,276)
+        elif method=='click':
+            panel.click()
+        elif method=='key':
+            pg.keyboard.press('d' if side==1 else 'a')
+        else:
+            assert method=='arrow'
+            press(side)
+        # Do not advance the game clock. A subsequent frame or the deadline
+        # must not be needed to acknowledge or finalize the first action.
+        locked = state()
+        assert locked['phase']=='ANSWER_LOCKED' and locked['age']==0,locked
+        assert locked['side']==side and locked['routes'][before['stage']]==side,locked
+        assert locked['score']==before['score'] and locked['until']==0,locked
+        assert abs(locked['skippedDistance']-before['until']*.022)<1e-6,locked
+        assert panel.get_attribute('aria-pressed')=='true' and pg.locator('#timer').is_hidden()
+        assert pg.locator('#left').is_disabled() and pg.locator('#right').is_disabled()
+        assert pg.locator('#reveal').is_hidden() and pg.locator('#stamp').is_hidden()
+        press(-side)
+        pg.keyboard.press('a' if side==1 else 'd')
+        pg.touchscreen.tap(80 if side==1 else 587,276)
+        assert state()['side']==side and state()['age']==0
+        print(method,'first choice',side,'locked with',before['until'],'ms left',flush=True)
 
     def reveal(stage,success):
         s = state()
         selected = s['side']
         direction = {-1:'left',0:'idle',1:'right'}[selected]
         key = 'q'+str(stage+1)+'-'+direction+('-win' if success else '-loss')
-        check_straight(step(s['until']-1,'ANSWERING'))
-        assert pg.locator('#timer').inner_text()=='1'
-        locked = step(1,'ANSWER_LOCKED')
+        if selected:
+            locked = s
+        else:
+            assert s['phase']=='ANSWERING' and s['until']==5000,s
+            check_straight(step(4999,'ANSWERING'))
+            assert pg.locator('#timer').inner_text()=='1'
+            locked = step(1,'ANSWER_LOCKED')
+            assert locked['side']==0 and locked['age']==0 and pg.locator('#timer').is_hidden()
+            assert locked['skippedDistance']==0 and abs(locked['d']-s['d']-110)<1e-6
+            print('No choice at 4999 ms, timeout at 5000 ms',flush=True)
+        assert locked['phase']=='ANSWER_LOCKED' and locked['age']==0,locked
         assert locked['routes'][stage]==selected and locked['score']==s['score'],locked
         # Attempts to switch during the lock cannot affect score or UI.
         press(-selected if selected else 1)
@@ -158,10 +202,14 @@ with sync_playwright() as p:
             board = pg.locator('#prompt').bounding_box()
             assert board and board['y']+board['height'] < panel['y']
             assert abs(panel['x']+panel['width']/2-pg.viewport_size['width']/2)<1
+            swipe(-selected)
+            assert state()['side']==selected and round(state()['age']*1000)==570
         else:
             assert '時間切れ' in pg.locator('#reveal').inner_text()
         finish_phase(1049,'ANSWER_LOCKED')
         step(1,'SUSPENSE')
+        press(-selected if selected else -1)
+        assert state()['side']==selected
         assert pg.locator('#reveal').is_hidden() and pg.locator('#controls').is_hidden()
         if not args.dom:
             view = pg.evaluate('railView')
@@ -262,22 +310,12 @@ with sync_playwright() as p:
         assert pg.locator('#timer').inner_text()=='5'
         snap('area'+str(i+1))
         if i==0:
-            tap('#left')
-            assert state()['side']==-1
-            swipe_right()
-            assert state()['side']==1
-            pg.touchscreen.tap(80,276)
-            assert state()['side']==-1
-            pg.locator('#right').click()
-            assert state()['side']==1
-            pg.keyboard.press('a')
-            assert state()['side']==-1
-            pg.keyboard.press('d')
-            assert state()['side']==1
             before = state()
             pg.keyboard.press('Escape')
             assert pg.locator('#break').is_visible() and state()['paused']
             pg.wait_for_function('audioContexts.every(c=>c.state==="suspended")')
+            press(1)
+            assert state()['side']==0
             assert step(60000)['until']==before['until']
             pg.keyboard.press('Escape')
             assert not state()['paused']
@@ -292,25 +330,25 @@ with sync_playwright() as p:
             assert state()['paused']
             pg.set_viewport_size(dict(width=390,height=844))
             tap('#break [data-close]')
-            assert step()['until']==before['until'] and state()['side']==1
+            assert step()['until']==before['until'] and state()['side']==0
             snap('rotation')
             pg.set_viewport_size(dict(width=667,height=375))
             if state()['paused']:
                 tap('#break [data-close]')
-            press(-start['right'])
             for digit in '4321':
                 check_straight(step(1000,'ANSWERING'))
                 assert pg.locator('#timer').inner_text()==digit
             check_straight(step(state()['until']-1,'ANSWERING'))
             pg.keyboard.press('Enter')
             assert state()['phase']=='ANSWERING'
-        press(start['right'])
-        assert state()['side']==start['right']
+        choose(start['right'],['arrow','tap','swipe','screen','click'][i])
         reveal(i,True)
         print('Stage',i+1,state()['stats'],flush=True)
 
     finished = state()
-    assert 5000<=finished['score']<=10000
+    # One answer with 1 ms left, then four with 4560 ms left. Neither the
+    # attempted changes nor the time spent paused may alter the bonus.
+    assert finished['score']==1000+4*1912,finished
     assert pg.locator('#log article').count()==5
     assert '完全クリア' in pg.locator('#result h2').inner_text()
     snap('score')
@@ -331,7 +369,7 @@ with sync_playwright() as p:
         tap('#practice')
         tap(f'#stages [data-stage="{i}"]')
         s = ask(i,True)
-        press(-s['right'])
+        choose(-s['right'],['tap','click','screen','swipe','arrow'][i])
         reveal(i,False)
         assert '未選択' not in pg.locator('#log').inner_text()
         tap('#result [data-home]')
@@ -341,9 +379,7 @@ with sync_playwright() as p:
         tap('#practice')
         tap('#stages [data-stage="3"]')
         s = ask(3,True)
-        press(-side)
-        press(side)
-        assert state()['phase']=='ANSWERING'
+        choose(side,'key')
         reveal(3,side==s['right'])
         if side==s['right']:
             assert pg.locator('#result h2').inner_text()=='正解！'

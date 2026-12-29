@@ -102,7 +102,7 @@ mix = '''async ({mode,route}) => {
   const cliff=mode==='extend'||mode==='drop'
   const choice=i=>route[i]==='L'?-1:1
   const journey = new Journey(undefined,i=>({right:(mode==='drop'?-1:1)*choice(i)}))
-  let lost=0, last='', side=0
+  let lost=0, last='', repeats=0
   let ticks=0, previousSecond=0
   const switches=[]
   function advance() {
@@ -111,9 +111,19 @@ mix = '''async ({mode,route}) => {
       journey.start(time*1000,mode==='loss'?lost++:cliff?3:0)
     }
     journey.tick(time*1000)
-    if (journey.phase==='ANSWERING' && mode!=='timeout') {
-      const answer = mode==='rapid' ? (++side%2 ? -1 : 1) : (mode==='loss'?-1:1)*choice(journey.stage)
-      if(journey.round.select(answer,time*1000)) sound.play('switch',answer)
+    // Exercise all five countdown tones in both full routes, but answer on
+    // the very first frame in rapid mode. Like game.js, drive the sound from
+    // the new phase, without an extra "switch" event on the input itself.
+    const wait=mode==='clear'||mode==='loss'?4.2:mode==='rapid'?0:.3
+    if (journey.phase==='ANSWERING' && mode!=='timeout' && time*1000-journey.since>=wait*1000) {
+      const answer=(mode==='loss'?-1:1)*choice(journey.stage)
+      if(!journey.select(answer,time*1000) || journey.phase!=='ANSWER_LOCKED')
+        throw Error('First input did not commit')
+    }
+    if (mode==='rapid' && journey.round?.locked) {
+      const first=choice(journey.stage)
+      if(journey.select(++repeats%2?-first:first,time*1000) || journey.round.side!==first)
+        throw Error('A later input replaced the committed answer')
     }
     const frame=journey.frame(time*1000)
     routeFrame(frame.routes)
@@ -174,7 +184,7 @@ mix = '''async ({mode,route}) => {
       }
     }
   }
-  return {peak:peak(0,output.duration),phases:timeline.map(x=>x.phase),peaks,turns,ticks,timeline}
+  return {peak:peak(0,output.duration),phases:timeline.map(x=>x.phase),peaks,turns,ticks,timeline,repeats}
 }'''
 
 
@@ -215,7 +225,7 @@ with sync_playwright() as pw:
     for actual, expected in zip(sorted(result['clips']), (5.5, 15, 24, 26, 60), strict=True):
         assert abs(actual - expected) < 0.1, result
     for mode, seconds in [('clear', 104), ('loss', 91), ('timeout', 20), ('extend', 20),
-                          ('drop', 20), ('rapid', 11), ('mute', 6), ('zero', 6)]:
+                          ('drop', 20), ('rapid', 13), ('mute', 6), ('zero', 6)]:
         page.evaluate(prepare, dict(mode=mode, duration=seconds))
         page.wait_for_function('clips.length===5')
         result = page.evaluate(mix, dict(mode=mode, route=args.route))
@@ -236,7 +246,14 @@ with sync_playwright() as pw:
             for before, after in result['peaks']:
                 assert before < after * .35, result
         if mode == 'timeout':
-            assert result['turns'][0]['side'] == 0 and 'WRONG' in result['phases'], result
+            timeline = {t['phase']: t['onset'] for t in result['timeline']}
+            assert abs(timeline['ANSWER_LOCKED'] - timeline['ANSWERING'] - 5) < 1e-6
+            assert result['ticks'] == 5 and result['turns'][0]['side'] == 0 and 'WRONG' in result['phases'], result
+        if mode == 'rapid':
+            assert result['ticks'] == 0 and result['repeats'] > 100, result
+            assert result['phases'].count('ANSWER_LOCKED') == result['phases'].count('CORRECT') == 1, result
+            assert 'WRONG' not in result['phases'] and len(result['turns']) == 1
+            print('First frame lock, ignored repeat inputs:', result['repeats'], flush=True)
         if mode == 'loss':
             assert result['phases'].count('WRONG') == 5
         if args.wav and mode in ('clear', 'loss'):

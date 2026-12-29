@@ -1,11 +1,11 @@
 import * as T from '../billiards/vendor/three.module.min.js'
 import { lens, forest, shrine, ruins, mine, station, routeFrame, forkX, forkShortening } from './course.js'
-import { gate, legs, smooth, clamp } from './ride.mjs'
+import { gate, legs, tuning, smooth } from './ride.mjs'
 import { trackKit } from './track.js'
 import { createWorld } from './world.js'
 import { surfaces } from './surface.js'
 import { createTemple } from './temple.js'
-import { particles, streaks, effects, groundMist } from './atmosphere.js'
+import { particles, streaks, effects, skyDome } from './atmosphere.js'
 
 export async function createView(canvas, manual) {
   const renderer = new T.WebGLRenderer({
@@ -28,12 +28,11 @@ export async function createView(canvas, manual) {
   const route = trackKit(surface.material),
     scenery = createWorld(kit, surface.material),
     smoke = particles(kit),
-    mist = groundMist(kit, surface.uniforms),
     post = streaks()
   const { uniforms } = surface
 
   scene.add(kit, temple.group)
-  scene.background = new T.Color()
+  skyDome(kit, uniforms.haze)
   const sky = new T.Color()
   let quality = 0,
     cap = Math.min(devicePixelRatio, 1.54),
@@ -95,27 +94,28 @@ export async function createView(canvas, manual) {
       .lerp(new T.Color(0xc1efe8), daylight)
       .lerp(new T.Color(0xffedc6), height)
       .lerp(new T.Color(0xe2a461), golden)
-    scene.background.copy(sky)
     sky.convertLinearToSRGB()
-    // The radial pass samples a linear target containing display-ready shader
-    // colors. Use the same encoding for its clear value and the far fog.
-    if (d < shrine - 32 && quality !== 1) scene.background.copy(sky)
     uniforms.haze.value.set(sky.r, sky.g, sky.b)
     uniforms.air.value = daylight
     uniforms.range.value =
       43 + 22 * smooth((d - mine + 33) / 35) - 16 * smooth((d - forest + 10) / 29) + 55 * height
     uniforms.clock.value = time
-    scenery(d, uniforms.range.value)
+    scenery(f, uniforms.range.value)
     route(kit, f)
-    mist(f)
     smoke(f, canvas.height)
     temple.group.visible = d > shrine - 120
     if (temple.group.visible) {
       const forkSide = f.routes[4] || 0
       const entry = station(legs[4].fork)
-      temple.group.position.copy(entry.at(0, 0, gate - legs[4].fork))
+      // Keep the 8 m hall bays aligned across the shortened straight.
+      const skip = f.skippedDistance || 0
+      const offset =
+        f.stage === 4 && f.phase === 'ANSWER_LOCKED'
+          ? (skip - 8 * Math.round(skip / 8)) * (1 - smooth(f.age / tuning.lock))
+          : 0
+      temple.group.position.copy(entry.at(0, 0, gate - legs[4].fork + offset))
       temple.group.quaternion.copy(entry.q)
-      temple.update({ ...f, s: d - gate, forkSide, forkX, forkShortening })
+      temple.update({ ...f, s: d - gate - offset, forkSide, forkX, forkShortening })
     }
     renderer.info.reset()
     if (d < shrine - 32 && quality !== 1) post.draw(renderer, scene, cam, f, canvas.width, canvas.height)

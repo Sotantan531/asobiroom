@@ -1,7 +1,7 @@
 import { Vector3 } from '../billiards/vendor/three.module.min.js'
 import { station, forest, mine, ruins, shrine, pit } from './course.js'
 import { Batch } from './surface.js'
-import { legs } from './ride.mjs'
+import { legs, tuning } from './ride.mjs'
 const { sin, cos, PI } = Math
 const tau = 2 * PI
 // Polygonal loft with profile changes, twisted axes and per-ring ambient occlusion.
@@ -270,20 +270,23 @@ export function bores(batch, leg, rand) {
   const fork = station(leg.fork)
   // The divider stays on the incoming bearing. It should never swing into
   // the chosen track when that track begins carrying the world with it.
-  const ridge = fork.at(0, -1.8, 22)
+  // The long-radius switch needs room for both tracks until they have
+  // separated far enough to accommodate the inner wall and its lights.
+  const mouth = tuning.forkMouth
+  const ridge = fork.at(0, -1.8, mouth + 6)
   if (sky) {
     column(batch, ridge, rand, 11)
   } else {
     boulder(batch, ridge, 3.3, 9, jungle ? 7 : 0, rand)
-    boulder(batch, fork.at(0, -1.1, 28), 6, 11, jungle ? 7 : 0, rand)
+    boulder(batch, fork.at(0, -1.1, mouth + 12), 6, 11, jungle ? 7 : 0, rand)
   }
   for (const branch of [-1, 1]) {
     const side = Math.sign(station(leg.straight, branch).f.dot(fork.r))
     if (jungle || sky) {
-      for (let n = 6; n <= 52; n += 3) {
+      for (let n = 6; n <= tuning.turn + 10; n += 3) {
         const { at } = station(leg.fork + n, branch)
         for (const k of [side, -side]) {
-          if (k === -side && n < 18) continue
+          if (k === -side && n < mouth + 1) continue
           const x = k * (3.55 + rand() * 0.58)
           if (sky) {
             const pillar = at(x, -1.6)
@@ -314,14 +317,15 @@ export function bores(batch, leg, rand) {
       continue
     }
     let prev
-    for (let i = 0; i <= 36; i++) {
-      const dist = leg.fork + 17 + i
+    const length = tuning.turn + 11 - mouth
+    for (let i = 0; i <= length; i++) {
+      const dist = leg.fork + mouth + i
       const { at } = station(dist, branch)
       const row = []
       // Arch springline 1.4 m. The first ring forms a thick recessed mouth.
       for (let j = 0; j <= 20; j++) {
         const a = ((j - 10) * PI) / 14
-        const f = i === 0 ? 1.35 : i > 33 ? 1 + 0.24 * (i - 33) : 1
+        const f = i === 0 ? 1.35 : 1 + 0.24 * Math.max(0, i - length + 3)
         const radius = (2.81 + 0.23 * sin(i * 0.49 + j) + rand() * 0.29) * f
         const x = radius * Math.sin(Math.max(-PI * 0.5, Math.min(PI * 0.5, a)))
         const y = 1.38 + radius * cos(a) * (Math.abs(a) > PI * 0.5 ? 4.2 : 1)
@@ -330,13 +334,13 @@ export function bores(batch, leg, rand) {
         if (prev && j) batch.quad(prev[j - 1], prev[j], row[j], row[j - 1])
       }
       prev = row
-      if (i === 1 || i === 11 || i === 21 || i === 31) {
+      if (i % 10 === 1) {
         for (const side of [-1, 1]) {
           const x = side * 2.55
           batch.beam(at(x, -3.9), at(x, 3.24), 0.33, 0.4, 1, 1.36)
           batch.beam(at(x, 2.36), at(x * 0.57, 3.64), 0.23, 0.33, 1, 1.18)
           for (const h of [0.54, 0.78, 2.12, 3.04]) batch.beam(at(x, h), at(x, h + 0.13), 0.43, 0.49, 3, 1.26)
-          if (i !== 10) lamp(batch, at, x, 1.76)
+          lamp(batch, at, x, 1.76)
         }
         batch.beam(at(-1.61, 3.66), at(1.61, 3.66), 0.34, 0.35, 1, 1.18)
       }

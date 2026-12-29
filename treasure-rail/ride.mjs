@@ -3,7 +3,7 @@ export const zones = ['灼熱の溶岩洞窟', '崩れゆく鉱山', '大瀑布�
 const rollIn = 1,
   arcTime = 3.5,
   holdStraight = 1.5,
-  turnSpeed = 12
+  rolling = 22
 export const tuning = {
   intro: 1.6,
   run: 0.8,
@@ -14,11 +14,11 @@ export const tuning = {
   rollIn,
   arcTime,
   holdStraight,
-  turnSpeed,
   suspense: rollIn + arcTime + holdStraight,
   fake: 1.5,
-  rolling: 22,
-  turn: turnSpeed * arcTime,
+  rolling,
+  turn: rolling * arcTime,
+  forkMouth: 26,
   bridge: 0.72,
   riverContact: 1.34,
   correct: 1.4,
@@ -50,28 +50,16 @@ export class Round {
     this.side = 0
     this.locked = false
   }
-  select(side, time) {
-    if (
-      !Number.isFinite(time) ||
-      this.locked ||
-      time < this.start ||
-      time >= this.end ||
-      (side !== -1 && side !== 1) ||
-      time < this.selected ||
-      this.side === side
-    )
-      return false
-    this.side = side
-    this.selected = time
-    return true
-  }
-  lock(time) {
-    if (this.locked || !Number.isFinite(time) || time < this.end) return false
+  // Only the deadline can commit a timeout. An actual input is valid on
+  // [start, end), and fixes the choice, verdict and bonus in a single step.
+  lock(time, side = 0) {
+    if (this.locked || !Number.isFinite(time) || time < this.start) return false
+    if (side === 0 ? time < this.end : (side !== -1 && side !== 1) || time >= this.end) return false
     this.locked = true
-    this.at = this.end
-    this.ok = this.side === this.question.right
-    // Same 1000 + up to 1000 scale, using the last change before the deadline.
-    this.points = this.ok ? 1000 + Math.floor((1000 * (this.end - this.selected)) / this.duration) : 0
+    this.side = side
+    this.at = side ? time : this.end
+    this.ok = side !== 0 && side === this.question.right
+    this.points = this.ok ? 1000 + Math.floor((1000 * (this.end - this.at)) / this.duration) : 0
     return true
   }
 }
@@ -109,29 +97,25 @@ for (let i = 0; i < 5; i++) {
   // The rail locks into place at the same instant as every other verdict.
   const hold = t.suspense - (i === 3 ? t.bridge : 0)
   const turnStart = t.lock + t.rollIn
-  const windup = [
-    [0, pace],
-    [t.lock, pace],
-    [turnStart, t.turnSpeed],
-    [turnStart + t.arcTime, t.turnSpeed],
-    [t.lock + hold, final ? 8 : i === 3 ? 16 : pace],
-  ]
+  // One speed for the countdown, the switch and the straight beyond it.
   const lock = ask + t.answer * pace,
-    fork = lock + travel(windup, turnStart).distance,
+    fork = lock + pace * turnStart,
     straight = fork + t.turn,
-    verdict = lock + travel(windup, t.lock + hold).distance
-  const takeoff = verdict + (i === 3 ? 16 * t.fake : 0)
+    verdict = lock + pace * (t.lock + hold)
+  const takeoff = verdict + (i === 3 ? pace * t.fake : 0)
+  // The gate is 12 m ahead. Keep rolling through the opening, then
+  // accelerate in the vault and stop at the same treasure alcove.
   const sprint = final
     ? [
-        [0, 8],
-        [0.4, 16],
-        [1, 41],
-        [2.5, 39],
+        [0, pace],
+        [0.4, pace],
+        [1, 37.5],
+        [2.5, 37.3],
         [3.5, 9],
         [4.25, 0],
       ]
     : [
-        [0, i === 3 ? 16 : pace],
+        [0, pace],
         [0.48, 30],
         [1.6, i === 1 ? 38 : 32],
         [3.65, i === 2 ? 33 : 29],
@@ -146,7 +130,6 @@ for (let i = 0; i < 5; i++) {
     lock,
     fork,
     straight,
-    windup,
     verdict,
     takeoff,
     sprint,
@@ -179,11 +162,21 @@ export function pose(stage, phase, age, duration = t.answer) {
       return { d: mix(l.ask, l.lock, clamp(age / duration)), speed: (l.lock - l.ask) / duration }
     case 'ANSWER_LOCKED':
     case 'SUSPENSE':
-      return m(l.lock, l.windup, age + (phase === 'SUSPENSE' ? t.lock : 0))
+      return { d: l.lock + l.pace * (age + (phase === 'SUSPENSE' ? t.lock : 0)), speed: l.pace }
     case 'FAKE_OUT':
-      return { d: l.verdict + age * 16, speed: 16 }
+      return { d: l.verdict + age * l.pace, speed: l.pace }
     case 'WRONG': {
-      const v = stage === 4 ? 8 : stage === 3 ? 16 : t.rolling
+      const v = l.pace
+      // Stop short of the closed gate as the floor gives way.
+      if (stage === 4)
+        return m(
+          l.takeoff,
+          [
+            [0, v],
+            [0.91, 0],
+          ],
+          age,
+        )
       return m(
         l.takeoff,
         [
@@ -226,6 +219,19 @@ export class Journey {
     this.q = null
     this.enter(i ? 'RUNNING' : 'INTRO', time)
   }
+  select(side, time) {
+    if (this.phase !== 'ANSWERING' || (side !== -1 && side !== 1)) return false
+    return this.#lock(side, time)
+  }
+  #lock(side, time) {
+    if (!this.round.lock(time, side)) return false
+    // A timeout stays on the straight with no invented turn. Never mutate a
+    // previous frame's route array while the renderer is still using it.
+    this.routes = this.routes.slice()
+    this.routes[this.stage] = side
+    this.enter('ANSWER_LOCKED', time)
+    return true
+  }
   next(time) {
     const p = this.phase,
       r = this.round
@@ -245,14 +251,7 @@ export class Journey {
       this.round = new Round(this.q, this.stage, time, this.practice)
       return this.enter('ANSWERING', time)
     }
-    if (p === 'ANSWERING') {
-      r.lock(time)
-      // Only a committed answer can attach a turnout to the streaming straight.
-      // A timeout carries on straight, with no invented player selection.
-      this.routes = this.routes.slice()
-      this.routes[this.stage] = r.side
-      return this.enter('ANSWER_LOCKED', time)
-    }
+    if (p === 'ANSWERING') return this.#lock(0, time)
     if (p === 'ANSWER_LOCKED') return this.enter('SUSPENSE', time)
     if (p === 'SUSPENSE' && this.stage === 3) return this.enter('FAKE_OUT', time)
     if (p === 'SUSPENSE' || p === 'FAKE_OUT') {
@@ -313,6 +312,8 @@ export class Journey {
       stage,
       age,
       routes: this.routes,
+      // pose() enters the fixed approach at leg.lock even for an early choice.
+      skippedDistance: round?.locked ? Math.max(0, round.end - round.at) * 0.001 * legs[stage].pace : 0,
       time: time * 0.001,
       remaining,
       remain: remaining,

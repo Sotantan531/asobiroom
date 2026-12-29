@@ -1,9 +1,11 @@
 import * as T from '../billiards/vendor/three.module.min.js'
 
+import { passageLight } from './surface.js'
+
 const attributes = `
   uniform mat4 inverseTemple, templeWorld;
   uniform float clock, door, strike, drop;
-  uniform float shroud, ride;
+  uniform float ride, hallEntrance;
   uniform sampler2D stone;
   varying vec2 surface, aisle;
   varying vec3 p, n, viewRay;
@@ -48,6 +50,7 @@ export function gilt(uniforms) {
       #ifndef TONE_MAPPING
       #include <tonemapping_pars_fragment>
       #endif
+      ${passageLight}
       float sat(float x){return clamp(x,0.,1.);}
       float sq(float x){return x*x;}
       float repeatZ(float z){return mod(z+4.,8.)-4.;}
@@ -69,7 +72,9 @@ export function gilt(uniforms) {
         float dist=length(viewRay), ax=abs(p.x);
         float m=surface.x;
         bool floorTile=m>5.5 && m<6.5;
-        bool cellar=p.y<-.9 && p.z<190.;
+        float outsideEye=-ride-hallEntrance;
+        float porch=p.z-hallEntrance;
+        bool cellar=p.y<-.9 && porch< -8.;
         bool gallery=aisle.y>.01;
         // Local dominant-axis UVs at two scales, preserving the relief on bevels.
         vec3 axis=abs(N);
@@ -194,17 +199,16 @@ export function gilt(uniforms) {
         }
         float haze=(1.-exp(-dist*dist*.000186))*.57;
         colour=mix(colour,cellar ? vec3(.041,.013,.011) : vec3(.477,.195,.061),haze);
-        colour=mix(colour,vec3(.097,.032,.01),shroud*smoothstep(16.,29.,dist));
         // The cliff face catches raking daylight. Keep the underside of
         // the cornice in shade, with a warm reflected pool in the passage.
-        if(ride< -240.){
-          float day=smoothstep(263.9,270.03,p.z);
+        if(outsideEye> -24.){
+          float day=smoothstep(-.1,6.03,porch);
           vec3 dir=normalize(vec3(-.62,.68,.61));
           float shadow=1.-.83*smoothstep(5.52,5.96,p.y)*(1.-smoothstep(6.,6.29,p.y));
           float edge=smoothstep(1.1,3.,ax);
           if (floorTile){
-            vec2 a=vec2(ax-3.32,p.z-272.61), b=vec2(ax-4.89,p.z-276.5);
-            vec2 c=vec2(ax-9.19,p.z-270.52);
+            vec2 a=vec2(ax-3.32,porch-8.61), b=vec2(ax-4.89,porch-12.5);
+            vec2 c=vec2(ax-9.19,porch-6.52);
             shadow*=mix(.12,1.,smoothstep(.65,1.664,min(length(a),length(b))));
             shadow*=mix(.11,1.,smoothstep(2.54,4.12,length(c)));
             shadow*=mix(.23,1.,smoothstep(.746,1.28,ax));
@@ -218,10 +222,10 @@ export function gilt(uniforms) {
           outside*=vec3(1.,.792,.708)*(.332+.31*metal);
           outside*=.17+.83*smoothstep(-11.,.17,p.y);
           outside=(outside+tint*glow)*ao;
-          float h=smoothstep(258.,279.,-ride);
+          float h=smoothstep(-6.,15.,outsideEye);
           colour*=1.-h*.742;
           colour=mix(colour,outside,day);
-          colour+=vec3(.793,.46,.137)*.24*exp(-.097*sq(p.z-269.51))*edge;
+          colour+=vec3(.793,.46,.137)*.24*exp(-.097*sq(porch-5.51))*edge;
         }
         #ifdef TONE_MAPPING
           gl_FragColor=vec4(colour,1.);
@@ -230,10 +234,14 @@ export function gilt(uniforms) {
         #else
           gl_FragColor=sRGBTransferOETF(vec4(ACESFilmicToneMapping(colour),1.));
         #endif
-        if(ride< -270.){
+        if(outsideEye>6.){
           float mist=smoothstep(34.,105.,dist);
-          gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(1.,.93,.775),mist*smoothstep(270.,318.,-ride));
+          gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(1.,.93,.775),mist*smoothstep(6.,54.,outsideEye));
         }
+        vec3 shaded=inPassage(gl_FragColor.rgb,mat3(templeWorld)*viewRay);
+        float reflected= .055+.18*metal+.075*relief;
+        float treasure=smoothstep(103.,108.,-p.z)*smoothstep(80.,97.,ride);
+        gl_FragColor.rgb=mix(shaded,gl_FragColor.rgb,max(.85*treasure,reflected));
       }`,
   })
 }
@@ -261,7 +269,7 @@ export function lightSheets(uniforms) {
     fragmentShader: `
     varying float fx, distanceToEye, seed;
     varying vec2 coord;
-    uniform float clock, door, strike, shroud, ride;
+    uniform float clock, door, strike, ride, hallEntrance;
     uniform sampler2D stone;
     void main(){
       vec2 v=coord*2.-1.;
@@ -292,11 +300,10 @@ export function lightSheets(uniforms) {
       }
       if(outer) weight*=1.-smoothstep(38.,55.,distanceToEye);
       else {
-        weight*=1.-shroud*smoothstep(16.,29.,distanceToEye);
-        weight*=1.-.91*smoothstep(251.,280.,-ride);
+        weight*=1.-.91*smoothstep(-13.,16.,-ride-hallEntrance);
         weight*=1.-smoothstep(24.,49.,distanceToEye);
       }
-      gl_FragColor=vec4(c,weight*smoothstep(.08,.99,distanceToEye));
+      gl_FragColor=vec4(c,weight*smoothstep(.08,.99,distanceToEye)*(1.-smoothstep(6.,16.,distanceToEye)));
     }`,
   })
 }
@@ -375,7 +382,7 @@ export function dust(uniforms) {
       }
       vec4 v=modelViewMatrix*vec4(p,1.);
       float d=-v.z;
-      gain=smoothstep(.4,4.,d)*(1.-smoothstep(31.,55.,d))*(.69+.29*sin(clock*2.3+p.z));
+      gain=smoothstep(.4,4.,d)*(1.-smoothstep(6.,16.,d))*(.69+.29*sin(clock*2.3+p.z));
       gl_PointSize=clamp(21./max(1.,d),1.16,6.);
       gl_Position=projectionMatrix*v;
     }`,

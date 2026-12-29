@@ -91,7 +91,7 @@ function drawChoice(phase, side, age, reduced) {
   $('question').style.transform = reduced ? '' : 'scale(' + (0.89 + title * 0.11) + ')'
 
   for (const [i, id] of answerIds.entries()) {
-    const picked = side === i * 2 - 1
+    const picked = locked && side === i * 2 - 1
     const button = $(id)
     const active = String(picked)
     if (button.getAttribute('aria-pressed') !== active) button.setAttribute('aria-pressed', active)
@@ -160,7 +160,7 @@ export function createHud(zones) {
     $('progress').append(plate)
     return plate
   })
-  let lastPhase, lastSide, lastStage, lastBest, lastQuestion
+  let lastPhase, lastStage, lastBest, lastQuestion
 
   function open(id) {
     const settings = id === 'settings'
@@ -278,8 +278,7 @@ export function createHud(zones) {
       answers(q)
       lastQuestion = q
     }
-    if (panels && (phase !== 'ANSWERING' || changed || side !== lastSide))
-      drawChoice(phase, side, age, reduced)
+    if (panels && (phase !== 'ANSWERING' || changed)) drawChoice(phase, side, age, reduced)
     if (phase === 'ANSWERING') drawTime(remain, reduced)
     if (phase === 'INTRO' || phase === 'RUNNING') {
       const opacity = phase === 'INTRO' ? smooth(age / 0.22) : 1 - smooth((age - 0.43) / 0.36)
@@ -320,7 +319,6 @@ export function createHud(zones) {
     }
     lastPhase = phase
     lastStage = stage
-    lastSide = side
   }
   return { open, close: () => dialog.close(), draw, result, ranking }
 }

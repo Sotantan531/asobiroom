@@ -5,7 +5,7 @@ export const pit = legs[3].verdict,
   mine = legs[1].opening - 54,
   forest = legs[2].opening - 38,
   ruins = legs[3].opening - 62
-export const shrine = gate - 258,
+export const shrine = gate - 314,
   end = gate + 108
 export const riverContact = tuning.riverContact
 // A turnout is a single turn, with eased curvature at the two joins. The
@@ -129,7 +129,7 @@ export function lens(cam) {
     const lead =
       phase === 'SUSPENSE'
         ? onTurn
-          ? Math.min(4.2 * smooth(turnDistance / 8), leg.straight - d)
+          ? Math.min(speed * 0.35 * smooth(turnDistance / (0.19 * tuning.turn)), leg.straight - d)
           : 0
         : Math.min(speed * 0.26, 7)
     const look = station(wrong ? leg.takeoff : d + lead),
@@ -138,16 +138,13 @@ export function lens(cam) {
     const playing = phase === 'ANSWERING',
       fake = phase === 'FAKE_OUT',
       air = wrong
-    const pre =
-      phase === 'SUSPENSE'
-        ? smooth(age / 0.7) * (1 - smooth((age - tuning.rollIn - tuning.arcTime) / tuning.holdStraight))
-        : 0
     const boost = clamp((speed - 19) / 15)
     const bend = track.r.dot(look.f)
     frame.curve = clamp(Math.abs(bend) * 4)
     // The bank is a compact envelope in arc length, not a selection effect.
     // No damping tail, residual wheel roll or automatic bank during a fall.
-    const lean = smooth(turnDistance / 8) * smooth((leg.straight - d) / 9)
+    const lean =
+      smooth(turnDistance / (0.19 * tuning.turn)) * smooth((leg.straight - d) / (0.21 * tuning.turn))
     const bank = onTurn ? -side * 0.192 * lean * factor : 0
     const idle = phase === 'HOME' && !reduced ? 1 : 0
     const dropTime = wrong ? Math.max(0, age - 0.25) : 0
@@ -178,8 +175,7 @@ export function lens(cam) {
     if (bank) cam.rotateZ(bank)
     frame.bank = bank
     const target =
-      (playing || phase === 'QUESTION_INTRO' ? tuning.fov : tuning.cruise) -
-      pre * 6 +
+      (playing || phase === 'QUESTION_INTRO' ? tuning.fov : tuning.cruise) +
       factor * (boost * (tuning.rush - tuning.cruise) + fall * 11)
     fov = damp(fov, target, 6.7)
     cam.fov = fov + clamp(1 - cam.aspect) * 19

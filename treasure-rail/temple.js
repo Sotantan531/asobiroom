@@ -14,11 +14,14 @@ import {
   pit,
 } from './temple-geometry.js'
 import { gilt, lightSheets, sheets, dust } from './temple-material.js'
-import { forkPose, forkAngle } from './course.js'
+import { forkPose, forkAngle, shrine } from './course.js'
 import { tuning, gate, legs } from './ride.mjs'
 
 const ease = (u) => T.MathUtils.smoothstep(u, 0, 1)
 const sides = [-1, 1]
+// The outdoor terrain ends six metres into the nave. Align that join
+// with complete eight-metre bays, measured back from the treasure gate.
+const hallEntrance = 8 * Math.round((gate - shrine + 6) / 8)
 const turnStart = gate - legs[4].fork
 
 const exitRun = gate - legs[4].straight
@@ -40,11 +43,11 @@ export function createTemple() {
     clock: { value: 0 },
     toneMappingExposure: { value: 1 },
     ride: { value: 0 },
+    hallEntrance: { value: hallEntrance },
     door: { value: 0 },
     strike: { value: 0 },
     drop: { value: 0 },
     stone: { value: null },
-    shroud: { value: 0 },
   }
   const light = lightSheets(uniforms)
   const geometries = new Set()
@@ -86,9 +89,9 @@ export function createTemple() {
     return { node, stone, mesh, bayAt, bays, inverseTemple }
   }
   const nave = area()
-  for (let z = 260; z > end; z -= 8) nave.bayAt(z)
-  const facade = nave.mesh(portico(), 0, 0, 264)
-  const torches = nave.mesh(sheets(false, true), 0, 0, 264, light)
+  for (let z = hallEntrance - 4; z > end; z -= 8) nave.bayAt(z)
+  const facade = nave.mesh(portico(), 0, 0, hallEntrance)
+  const torches = nave.mesh(sheets(false, true), 0, 0, hallEntrance, light)
   const sentinels = []
   const curtain = nave.mesh(terminus())
   const chamber = nave.mesh(
@@ -130,7 +133,7 @@ export function createTemple() {
     }
     geometries.add(lod)
     for (const side of sides) {
-      const beast = nave.mesh(lod, side * 9.19, 1.455, 270.52)
+      const beast = nave.mesh(lod, side * 9.19, 1.455, hallEntrance + 6.52)
       beast.scale.setScalar(2.17)
       beast.rotation.y = -side * 0.49
       beast.userData.near = g
@@ -188,19 +191,20 @@ export function createTemple() {
       0,
       branched ? path.z + s * (Math.cos(theta) - 1) : 0,
     )
-    uniforms.shroud.value = 1 - ease((advance + 34) / 39)
-    // The incoming nave keeps its own dark vanishing point, even when
-    // distant bays have been culled and the world outside is bright sky.
-    facade.visible = s < -261
-    torches.visible = facade.visible && s > -334
+    const outside = -s - hallEntrance
+    facade.visible = outside > -3
+    torches.visible = facade.visible && outside < 70
     for (const beast of sentinels) {
-      beast.visible = s < -266
-      beast.geometry = s < -308 ? beast.userData.far : beast.userData.near
+      beast.visible = outside > 2
+      beast.geometry = outside > 44 ? beast.userData.far : beast.userData.near
     }
-    curtain.visible = uniforms.shroud.value === 1
-    curtain.position.z = Math.min(235, -s - 31)
-    const range = curtain.visible ? Math.max(36, -s - 231) : 128
-    arm.node.visible = s < 6 && (branched ? progress >= 0 : s > -131)
+    // On a timeout keep the dark vanishing point until the entire
+    // straight can be drawn, then reveal the doors on the same frame.
+    const drawDistance = 128
+    curtain.visible = advance <= -34 || (!branched && -s > drawDistance)
+    curtain.position.z = Math.min(hallEntrance - 29, -s - 31)
+    const range = curtain.visible ? Math.max(36, outside + 33) : drawDistance
+    arm.node.visible = s < 6 && (branched ? progress >= 0 : !curtain.visible)
     vault.node.visible = opening > 0 || stroke > 0 || drop > 0
     nave.node.visible = s < -end + 3
     chamber.visible = branched

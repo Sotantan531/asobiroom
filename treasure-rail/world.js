@@ -2,7 +2,7 @@ import * as T from '../billiards/vendor/three.module.min.js'
 import { station, forest, shrine, mine, ruins, pit, junctionAt, routeKey } from './course.js'
 import { Batch, seed } from './surface.js'
 import { boulder, garden, landmark, bores, blade, passage } from './landmarks.js'
-import { legs, smooth, mix } from './ride.mjs'
+import { legs, tuning, smooth, mix } from './ride.mjs'
 const { sin, cos, PI } = Math
 const [cave, quarry, falls] = legs.map((l) => l.takeoff)
 export const veil = falls + 38
@@ -13,7 +13,9 @@ function envelope(d) {
   const base = tunnel ? 3.88 + sin(d * 0.14) * 0.53 : d < mine ? 4 : cliff ? 30 : tropical ? 11 : 13
   const turn = junctionAt(d, 12, 17)
   const widen =
-    turn && d < forest ? 9 * smooth((d - turn.fork + 6) / 14) * (1 - smooth((d - turn.fork - 17) / 12)) : 0
+    turn && d < forest
+      ? 9 * smooth((d - turn.fork + 6) / 14) * (1 - smooth((d - turn.fork - tuning.forkMouth) / 12))
+      : 0
   const height = tunnel ? (tropical ? 6.34 : 4.95) + sin(d * 0.21) * 0.51 : 20
   const level = tropical ? (cliff ? -33 : -1.28) : d > mine && d < quarry + 32 ? -11 : -2.95
   return { tunnel, tropical, cliff, base: base + widen, height, level }
@@ -207,11 +209,11 @@ function chunk(a, b, material) {
 }
 export function createWorld(group, material) {
   const chunks = new Map()
-  return (d, range) => {
-    const start = Math.floor((d - 12) / 18) * 18,
-      stop = Math.min(shrine, d + range + 18)
-    for (const [s, g] of chunks) g.visible = (s >= start || g.userData.lastRing >= d) && s < stop
-    for (let s = start; s < stop; s += 18) {
+  return (frame, range) => {
+    const { d, stage, skippedDistance = 0 } = frame
+    const stop = Math.min(shrine, d + range + 18)
+    for (const [s, g] of chunks) g.visible = g.userData.lastRing >= d && s < stop
+    function place(s, b, offset) {
       const key = routeKey(s + 30)
       const old = chunks.get(s)
       if (old && old.userData.path !== key) {
@@ -220,11 +222,34 @@ export function createWorld(group, material) {
         chunks.delete(s)
       }
       if (!chunks.has(s)) {
-        const g = chunk(s, Math.min(s + 18, Math.ceil(shrine)), material)
+        const g = chunk(s, b, material)
         g.userData.path = key
         group.add(g)
         chunks.set(s, g)
       }
+      const part = chunks.get(s)
+      part.visible = true
+      if (offset) part.position.copy(offset)
+      else part.position.set(0, 0, 0)
+    }
+    // An early answer removes unused straight track *beyond* the rider.
+    // Carry the existing trees, pillars and rock faces into the approach
+    // unchanged, joining the new section at a ring beyond the lit track.
+    const grid = (s) => Math.floor(s / 18) * 18
+    const { lock, fork } = legs[stage]
+    let start = grid(d - 12)
+    if (stage < 4 && skippedDistance > 0 && d < fork + 5) {
+      const cut = grid(lock - skippedDistance + 32)
+      const offset = station(lock).f.multiplyScalar(skippedDistance)
+      for (let s = grid(d - skippedDistance - 12); s < cut; s += 18) place(s, s + 18, offset)
+      const seam = Math.floor(cut + skippedDistance)
+      if (start < seam) {
+        start = grid(seam - 1) + 18
+        if (seam !== start) place(seam, start)
+      }
+    }
+    for (let s = start; s < stop; s += 18) {
+      place(s, Math.min(s + 18, Math.ceil(shrine)))
     }
     // Bounded cache; retain the opening for retries.
     for (const [s, g] of chunks)
