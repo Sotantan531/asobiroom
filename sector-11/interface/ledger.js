@@ -17,7 +17,7 @@ function detail(label, text, best = false) {
   $('#report').append(node('dt', label), dd);
 }
 
-function history(book) {
+function history(book, shared) {
   const times = $('#bestList'), notes = $('#notes'), awards = $('#honours');
   times.replaceChildren();
   for (const level of levels) {
@@ -32,9 +32,8 @@ function history(book) {
     notes.append(details);
   }
   awards.replaceChildren();
-  for (const [key, label, requirement] of honours) {
+  function credit(label, requirement, achieved) {
     const line = node('div'), medal = node('b');
-    const achieved = book.awards.includes(key);
     const icon = document.createElementNS('http://www.w3.org/2000/svg','svg');
     const rose = document.createElementNS(icon.namespaceURI, 'use');
     rose.setAttribute('href', '#i-rose');
@@ -46,9 +45,17 @@ function history(book) {
     line.append(medal, node('span', requirement));
     awards.append(line);
   }
+  for (const [key, label, requirement] of honours) credit(label, requirement, book.awards.includes(key));
+  if (shared?.length) {
+    const count = shared.filter(a => a.earned).length;
+    const heading = node('h3', 'Asobiroom　' + count + ' / ' + shared.length);
+    heading.className = 'portalAwards';
+    awards.append(heading);
+    for (const a of shared) credit(a.title, a.desc + '　' + a.xp + ' XP', a.earned);
+  }
 }
 
-function outcome(book, s) {
+function outcome(book, s, xp) {
   const win = s.outcome === 'escape';
   const badge = book.finish(s);
   const level = s.level.toUpperCase(), time = duration(s.time);
@@ -66,6 +73,7 @@ function outcome(book, s) {
   detail('探索率', s.exploration + ' %');
   detail('難易度', level);
   $('#awarded').replaceChildren(...badge.gained.map(name => node('span',name)));
+  if (xp) $('#awarded').append(node('span','Asobiroom　+' + xp + ' XP'));
   $('#retry').textContent = win ? '再挑戦' : 'リトライ';
   $('#shared').textContent = '';
   $('#end .rankingLink').hidden = !win;
@@ -75,7 +83,7 @@ function outcome(book, s) {
   return win ? ['隔離区画11｜沈黙の聖堂', level + '　' + time + ' で脱出', '手記 ' + found + '　探索率 ' + s.exploration + '%'].join('\n') : '';
 }
 
-export function ledger({ book, ranks, signal, open }) {
+export function ledger({ book, ranks, achievements, signal, open }) {
   const board = $('#ranking'), status = $('#boardStatus'), rows = $('#boardRows');
   const select = $('#boardLevel'), refresh = $('#refreshBoard');
   const period = $('#boardPeriod'), summary = $('#devSummary');
@@ -131,7 +139,7 @@ export function ledger({ book, ranks, signal, open }) {
   board.addEventListener('close', () => { if (!board.open) generation++; }, {signal});
 
   $('#records').addEventListener('click', () => {
-    history(book);
+    history(book, achievements?.list());
     open($('#archive'));
   }, {signal});
   $('#share').addEventListener('click', async () => {
@@ -157,7 +165,7 @@ export function ledger({ book, ranks, signal, open }) {
   }, {signal});
 
   return {
-    finish(s) { shareText = outcome(book, s); },
+    finish(s) { shareText = outcome(book, s, achievements?.gained()); },
     clear() { shareText = ''; },
   };
 }

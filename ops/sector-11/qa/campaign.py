@@ -46,7 +46,7 @@ def run(args):
         def picture(name):
             # End and record sheets ease in over the preceding dark frame.
             # Wait for finite transitions, including the first composite.
-            if name in ('escape', 'times', 'records'):
+            if name in ('escape', 'times', 'records', 'honours'):
                 p.evaluate("""async()=> {
                     const moving=document.getAnimations().filter(a=>
                       a.playState==='running' && Number.isFinite(a.effect.getComputedTiming().endTime));
@@ -62,6 +62,11 @@ def run(args):
         phase('intro')
         click('#skip')
         phase('play')
+        if args.profile:
+            # This is the actual tracker asset, backed only by the fresh
+            # test browser's device profile. Never use a signed-in page.
+            assert p.evaluate("()=>devArcade.summary().games['sector-11'].start===1")
+            assert not p.locator('body > div[role=status]:not([id])').count()
         start=time.monotonic()
         checks=[]
         tick=0
@@ -103,13 +108,25 @@ def run(args):
         data=p.evaluate("""async()=>({
           record:document.querySelector('#report').textContent,
           archive:JSON.parse(localStorage.getItem('asobiroom.sector11.archive.v1')),
-          stats:JSON.parse(localStorage.getItem('fixture.log')),
+          stats:devArcade.list ? devArcade.summary().history
+            .filter(m=>m.game==='sector-11').map(m=>[m.game,m.action]).reverse()
+            : JSON.parse(localStorage.getItem('fixture.log')),
+          earned:devArcade.list?.('sector-11')?.filter(a=>a.earned)??[],
+          awards:document.querySelector('#awarded').textContent,
           level:document.querySelector('#boardLevel').value,
         })""")
         stats=data['archive']['stats'][level]
         assert stats['attempts']==stats['wins']==1
         assert abs(stats['times'][0]-ticks/60)<1e-5
         assert data['stats']==[['sector-11','start'],['sector-11','clear']]
+        if args.profile:
+            xp=sum(a['xp'] for a in data['earned'])
+            assert xp>0 and '+'+str(xp)+' XP' in data['awards'],data['awards']
+            assert not p.locator('body > div[role=status]:not([id])').count()
+            expected={'sector-11:s1','sector-11:c0'}
+            if level=='normal' and ticks<=36000:
+                expected.add('sector-11:c2')
+            assert {a['key'] for a in data['earned']}==expected,data['earned']
         click('#return')
         phase('menu')
         p.evaluate('studies.front()')
@@ -123,6 +140,15 @@ def run(args):
         click('#records')
         p.wait_for_selector('#archive[open]')
         picture('records')
+        if args.profile:
+            click('[data-pane=honours]')
+            p.wait_for_selector('#honours .portalAwards')
+            count=len(data['earned'])
+            assert p.locator('#honours .portalAwards').text_content()=='Asobiroom　'+str(count)+' / 7'
+            for entry in data['earned']:
+                assert entry['title'] in p.locator('#honours').inner_text()
+            p.locator('#honours > div').last.scroll_into_view_if_needed()
+            picture('honours')
         (args.out/'results.json').write_text(json.dumps(dict(
             elapsed=time.monotonic()-start,level=level,quality=args.quality,last=scene,errors=err,results=data,
             samples=len(checks),snapshots=checks,nightmareLocked=locked,
@@ -143,5 +169,6 @@ if __name__=='__main__':
     cli.add_argument('--size',default='1280x720')
     cli.add_argument('--points')
     cli.add_argument('--touch',action='store_true')
+    cli.add_argument('--profile',action='store_true',help='Use the private fixture with S11_TEST_DEV_PROGRESS')
     cli.add_argument('--fast',action='store_true',help='Skip time verification. Use only against a local worker.')
     run(cli.parse_args())

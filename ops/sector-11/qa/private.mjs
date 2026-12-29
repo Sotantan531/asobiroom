@@ -11,7 +11,10 @@ const directory=resolve(process.argv[2]);
 const port=Number(process.argv[3]||8794);
 assert.ok(Number.isInteger(port)&&port>1024&&port<65536);
 const testHost='127.0.0.1:'+port;
-const tracker=`(()=>{
+// Optionally exercise the exact browser-facing progress script from
+// the proposed portal. Only serve it to this private Playwright context.
+const tracker=process.env.S11_TEST_DEV_PROGRESS?
+  readFileSync(resolve(process.env.S11_TEST_DEV_PROGRESS),'utf8'):`(()=>{
   const events=JSON.parse(localStorage.getItem('fixture.log')||'[]');
   window.devArcade={
     record(id,what){events.push([id,what]);localStorage.setItem('fixture.log',JSON.stringify(events));},

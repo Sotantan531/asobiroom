@@ -47,7 +47,7 @@ function pauseSummary(s) {
 
 export function menus({ book, audio, signal, callbacks, phase }) {
   const { prefs } = book;
-  const log = ledger({book, ranks: callbacks.ranks, signal, open});
+  const log = ledger({book, ranks: callbacks.ranks, achievements: callbacks.achievements, signal, open});
   const play = $('#start'), retry = $('#retry'), skip = $('#skip');
   const options = $('#options'), sound = $('#sound'), restore = $('#restoreMix');
   const night = $('[data-level=nightmare]');

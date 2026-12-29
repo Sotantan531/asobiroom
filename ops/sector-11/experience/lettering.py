@@ -15,6 +15,10 @@ assert FONT["name"].getDebugName(1) == "Noto Serif CJK JP"
 
 text = "".join(p.read_text() for p in sorted(GAME.rglob("*"))
                if p.suffix in {".html", ".js"} and "vendor" not in p.parts)
+# DEV-only titles come from the portal. Include the common award labels
+# without importing or publishing any of the other games' modules.
+text += (Path(__file__).resolve().parents[1] / "dev" / "catalog.mjs").read_text()
+text += "はじめの一歩 お気に入りの一作 ベテラン 1回開始 初めてクリア・完了を記録"
 alphabet = set(re.findall(r"[\u3000-\u30ff\u3400-\u9fff\uff01-\uffef]", text))
 alphabet.update(chr(i) for i in range(32, 127))
 alphabet.update("…―・％")

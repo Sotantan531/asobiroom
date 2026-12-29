@@ -280,6 +280,14 @@
   border-bottom: 1px solid var(--edge);
 }
 #archive :is(#notes,#honours) { text-align: left }
+#honours .portalAwards {
+  color: var(--brass);
+  margin: 1.55em 0 .44em;
+  font-size: 1.03em;
+  font-weight: 400;
+  line-height: 1.6;
+  letter-spacing: .09em;
+}
 #honours > div {
   display: grid;
   grid-template-columns: 1fr 1.42fr;

@@ -21,7 +21,7 @@ const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
 
 const ux=createExperience({
   map,organ:{x:0,y:9.2,z:22.2},
-  start,pause,resume,home,skip,leave:channel.leave,ranks:channel.ranks,
+  start,pause,resume,home,skip,leave:channel.leave,ranks:channel.ranks,achievements:channel.achievements,
   sync(){
     if(dirty)size.measure();
     if(phase==='play')clock.advance(now());

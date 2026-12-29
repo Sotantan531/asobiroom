@@ -43,6 +43,20 @@ export function portal(signal){
   byId('periodChoice').hidden=false;
   try{check.checked=localStorage.getItem(privacy)==='yes';}catch{check.checked=false;}
   let current=null,write=Promise.resolve(),failed=false;
+  let gained=0;
+  window.addEventListener('asobi:cathedral-xp',e=>{
+    const {key,xp}=e.detail||{};
+    if(typeof key!=='string'||!key.startsWith(GAME+':')||
+        !Number.isSafeInteger(xp)||xp<=0||xp>10000)return;
+    e.preventDefault();
+    gained+=xp;
+  },{signal});
+  function rewards(){
+    try{
+      const list=tracker()?.list?.(GAME)??[];
+      return list.filter(a=>a.available&&a.key.startsWith(GAME+':'));
+    }catch{return [];}
+  }
   check.addEventListener('change',async()=>{
     try{localStorage.setItem(privacy,check.checked?'yes':'no');}catch{/* This visit only. */}
     if(check.checked){
@@ -63,6 +77,7 @@ export function portal(signal){
 
   function begin(s){
     if(current?.s===s)return;
+    gained=0;
     localRecord('start');
     const run=crypto.randomUUID(),level=s.level;
     const started=request('run',{action:'start',run,level,seed:s.seed}).then(r=>r.ok,()=>false);
@@ -92,5 +107,5 @@ export function portal(signal){
     const board=await request('rank?'+new URLSearchParams({level,period}));
     return {...board,failed};
   }
-  return {begin,event,finish,cancel,ranks,leave};
+  return {begin,event,finish,cancel,ranks,leave,achievements:{list:rewards,gained:()=>gained}};
 }

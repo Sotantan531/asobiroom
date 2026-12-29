@@ -12,6 +12,15 @@ const csp=[
   "base-uri 'none'","object-src 'none'","frame-ancestors 'self'","form-action 'none'"
 ].join('; ');
 
+// The common DEV toast would cover the pause control and survive the
+// blackout. Offer this page its own announcements. A client that does not
+// handle the event keeps the ordinary toast. No other game loads this copy.
+function gameTracker(src){
+  const start='function toast(a){';
+  return src.replace(start,start+
+    "if(a.key.startsWith('sector-11:')&&!window.dispatchEvent(new CustomEvent('asobi:cathedral-xp',"+
+    "{detail:{key:a.key,xp:a.xp},cancelable:true})))return;");
+}
 function id(request){
   for(const pair of (request.headers.get('cookie')||'').split(';')){
     const [key,value]=pair.trim().split('=');
@@ -45,7 +54,7 @@ export async function cathedralPreview(req,env,u,devTracker){
   if(post?method!=='POST':!read)return empty(405);
   if(path==='/dev-progress.js'){
     headers.set('Content-Type','text/javascript; charset=utf-8');
-    return new Response(method==='HEAD'?null:devTracker,{headers});
+    return new Response(method==='HEAD'?null:gameTracker(devTracker),{headers});
   }
   // The child never receives the portal's cookie, secret or session keys.
   // Only a random browser identifier scoped to this one game is forwarded.
