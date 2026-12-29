@@ -86,7 +86,12 @@ export function pilot(map, sim, opts = {}) {
     if (s.tick < next && !refresh) return;
     // Avoid paying for a complete A* flood every few ticks as a raised
     // final gate still leaves no path. Wait and watch the stair instead.
-    if (route.type === 'exit' && s.gates.some(g => g.lock === 'dial' && g.progress < 0.936)) {
+    const waiting = route.type === 'exit' && s.gates.some(g => g.lock === 'dial' && g.progress < 0.936);
+    // A second policy heads for the grille as soon as the dial is free,
+    // using only the conventional walking and aiming controls. It does
+    // not shorten the mechanical cycle or edit the enemy positions.
+    const approach = waiting && opts.withdraw;
+    if (waiting && !approach) {
       path = [];
       at = 0;
       return;
@@ -108,7 +113,7 @@ export function pilot(map, sim, opts = {}) {
       shortest = d;
     });
     if (start < 0) start = nav.cell(p, true);
-    let goal = proof.approaches.get(route.id)?.id;
+    let goal = approach ? nav.cell({x:7.62,y:-4,z:-29.48}, true) : proof.approaches.get(route.id)?.id;
     let best = 2;
     if (goal === undefined || nav.blocked[goal]) {
       goal = -1;
@@ -187,6 +192,8 @@ export function pilot(map, sim, opts = {}) {
       }
     }
     if (!move && !wait && s.tick >= next-18) next = s.tick + 1;
+    if (!face && opts.watch && route.type === 'exit' && p.room==='seal')
+      face={x:-.82,y:-2.59,z:-25};
     if (!face && move) face = eye(move);
     if (face) {
       const yaw = angle(facing(p,face) - p.yaw);

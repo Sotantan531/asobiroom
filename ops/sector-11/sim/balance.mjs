@@ -82,6 +82,7 @@ function trial(seed,mode){
     mode==='captions'?mode:mode!=='silent');
   const agent=plan?pilot(map,sim,{aspect,recall:memory?env:null,
     stops:memory&&mode!=='recall'?familiar(map,level,seed):null,
+    withdraw:process.env.WITHDRAW==='1',watch:process.env.WATCH==='1',
     survey:mode==='survey',turn:
     mode==='speed'?.22:Number(process.env.TURN_DEG||174)*deg/HZ}):local(sim,env,seed,mode);
   const max=Number(process.env.SECONDS_MAX)||(plan?600:180);
@@ -161,7 +162,8 @@ function trial(seed,mode){
     near:fmt(touch),overlap:fmt(multi),crossfire:fmt(split),total:fmt(together),behind:fmt(rear),
     alert:fmt(engaged),noisy:fmt(noisy),wait:fmt(wait),longest:fmt(longest),threats:close.size,
     firstCaption:fmt(firstCaption),captionAgo:age(cues[id]),
-    lastHall:s.escape?{time:age(s.escapeAt),near:fmt(closedIn),rear:fmt(flanked),
+    lastHall:s.escape?{withdraw:process.env.WITHDRAW==='1',watch:process.env.WATCH==='1',
+      time:age(s.escapeAt),near:fmt(closedIn),rear:fmt(flanked),
       firstSight:fmt(firstSeenEscape),firstDanger:fmt(firstCrisis),hunters:inLastHall.size,
       closest:Number.isFinite(lastGap)?fmt(lastGap):null,
       visible:Number.isFinite(lastSight)?fmt(lastSight):null}:null,
