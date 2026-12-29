@@ -123,6 +123,11 @@ export function catacombs(b) {
       prop('lantern',.13+s*.548,-2.18,z+1.651,s>0?E:W,.942);
     }
   }
+  // A pair of memorial niches close the free ends of the screen.
+  prop('lantern',.13,-2.19,11.801,S,.782);
+  prop('candles',.394,-4,11.979,S,.83);
+  prop('skull',.13,-2.954,11.85,.218,.949);
+  prop('skull',.13,-2.954,4.617,N-.41,.936);
   // The grille is at the very top of an angled light shaft. It lights the
   // landing without cutting through the walkable floor above.
   prop('well',7,-.84,10.57,N);
@@ -225,14 +230,16 @@ function finalPassage(b) {
   // The bearing stair goes all the way from the original mensa to the vault.
   ramp(0,-4,-25,0,.6,-16.24,2.76,'stone','none',26);
   for(const x of [-1.62,1.62]){
-    box(x,-4,-20.66,.48,4.55,8.77,0,{kind:'wellSide'});
+    // Step the retaining courses under the apse's floor slab.
+    box(x,-4,-20.136,.48,4.55,7.722,0,{kind:'wellSide'});
+    box(x,-4,-24.521,.48,3.821,1.048,0,{kind:'wellSide'});
     prop('lantern',x*.824,-.03,-21.28,x<0?E:W,.81);
   }
   for(const s of [-1,1])rail(s*1.51,-20.8,s*1.51,-19.76,.6,'stone',.94);
   box(0,-1.44,-15.88,3.28,2.04,.24,0,{kind:'wellEnd'});
   floor(-9,-34,9,-25,-4,'stone');
   along(-25,-9,9,-4,0,[grille(-4.39,2.68,'refuge','undercroft','altar',2.72),
-    {...arch(0,2.76,'altar',2.59,1.21)}],.47,'damp');
+    arch(0,2.76,'altar',2.54,1.096)],.47,'damp');
   along(-34,-9,9,-4,0,[],.54,'damp');
   across(-9,-34,-25,-4,0,[],.51,'damp');
   across(9,-34,-25,-4,0,[grille(-29.48,3.02,'escapeGate','escape','dial',2.73)],.52,'damp');

@@ -113,11 +113,11 @@ function niche(m){
 }
 function pentice(m){
   // Slates below the great windows. The low edge runs over the open arches.
-  m.paint('basalt').face([0,5.889,-17],[0,5.889,19],[6.32,7.234,19],[6.32,7.234,-17]);
+  m.paint('basalt').face([0,5.889,-17],[0,5.889,19],[5.985,7.234,19],[5.985,7.234,-17]);
   m.paint('shade').box(.14,5.591,1,.429,.286,36,.023);
   for(let k=0;k<10;k++){
-    const z=k*4-17;
-    m.paint('shade').tube([[0,5.917,z],[6.347,7.266,z]],.082,7,true);
+    const z=k===0?-16.621:k===9?18.62:k*4-17;
+    m.paint('shade').tube([[0,5.917,z],[6.01,7.266,z]],.082,7,true);
     m.paint('mould').box(.111,5.334,z,.589,.527,.669,.025);
     m.paint('stone').lathe(.114,5.817,z,[[0,.247],[.114,.286],[.187,.221],[.754,.194],[.873,.231],[1.72,.02]],8);
     if(k!==9)for(let j=0;j<4;j++){

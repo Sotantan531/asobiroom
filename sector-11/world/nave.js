@@ -92,7 +92,8 @@ export function cathedral(b) {
         arcade(x,z-6,x,z,13.21,4.76,.214);
       }
       if(j===0||j===2||j===4||j===6){
-        prop('candlestand',s*6.15,0,z+.9,S,.96);
+        // The plinth by the sanctuary must stand clear of the raised dais.
+        prop('candlestand',s*(j===0?6.816:6.15),0,z+(j===0?1.256:.9),S,.96);
         if(j!==6)prop('candles',s*7.6,0,z-.55,S,.95);
       }
       if(j%2){

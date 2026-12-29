@@ -10,6 +10,8 @@
 
 `support.mjs` は実物のメッシュにレイを当てる。壁付灯は回転する扉や歯車などを支持面と見なさず、照明の背面から壁面までの寸法を取る。吊り灯の鎖は直上の天井、梁、床のうち最も近い面まで。床の設置物は底面の複数点のうち最も近い支持点で評価する。カーテンなど壁や梁に直接接合する個別構造はこの床検査の対象外。検査許容差は25mm。
 
+`soffits.mjs` は地下区画の固定物、外側廊の下屋、各階の調度品について、上階の床面を貫く頂点を近景・遠景の両方で調べる。床内部の接合部、複数階にまたがる階段、構造柱や窓枠は除く。投影範囲の境界に2mm、床の表面に7mmの許容差を置く。
+
 内側のプリズムや灯具の位置を変更したときは、リポジトリのルートで下記の順に再生成する。
 
 ```sh
@@ -22,6 +24,8 @@ SURVEY=1 node ops/sector-11/qa/support.mjs > "$tmp/anchors.js"
 cp "$tmp/anchors.js" sector-11/world/anchors.js
 node ops/sector-11/qa/support.mjs
 node ops/sector-11/qa/model.mjs
+node ops/sector-11/qa/soffits.mjs
+node ops/sector-11/qa/engagement.mjs
 python3 -B ops/sector-11/render/bake.py
 ```
 

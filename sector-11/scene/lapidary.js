@@ -1,5 +1,6 @@
 import {PI,TAU,circle,sin,cos,rand,span,mix,hypot} from '../engine/mason.js';
 import {pointed,foil} from './tracery.js';
+import {well,charnel} from './charnel.js';
 import {script} from './relics.js';
 
 export function shard(m,dice,w,h,d) {
@@ -55,31 +56,6 @@ function collapse(m){
     }
   },1.375);
 }
-// At the head of the stair the lightwell runs in the depth of the floor.
-// A splayed reveal, shallow grille, light diffuser and damp rim share it.
-function well(m){
-  m.at(0,-.26,0,0,()=>{
-    m.paint('daylight').box(0,.128,0,2.01,.012,1.42);
-    for(const s of [-1,1]){
-      m.paint('shade').box(s*1.048,-.006,0,.152,1.26,1.71,.017);
-      m.paint('shade').box(0,-.006,s*.76,2.13,1.26,.136,.019);
-      m.paint('mould').box(s*1.086,-.042,0,.152,.145,1.79,.025);
-      m.paint('mould').box(0,-.042,s*.823,2.3,.145,.143,.022);
-    }
-    for(let i=-4;i<=4;i++){
-      m.paint('iron').box(i*.225,.026,0,.053,.065,1.48,.008);
-    }
-    for(let i=-3;i<=3;i++){
-      m.paint('iron').box(0,.057,i*.215,2.07,.059,.057,.008);
-      for(let k=-4;k<=4;k+=2)m.paint('brass',.417).ball(k*.225,.027,i*.215,.031,.021,.031,5,4);
-    }
-    const dice=rand(144);
-    for(let i=0;i<24;i++){
-      const x=(dice()-.5)*2,z=(i%2?1:-1)*.719,h=dice()**2*.478+.079;
-      m.paint('moss',.43+dice()*.175).tube([[x,0,z],[x-.012,-h*.392,z+.026*h],[x-.073,-h,z]],[.027,.011,.002],4);
-    }
-  },.304);
-}
 function crucifix(m){
   m.paint('iron').lathe(0,.134,0,[[0,.44],[.12,.412],[.176,.353],[.229,.189],[.278,.137]],12);
   for(const [material,k,z] of [['iron',1,0],['brass',.83,.052],['wood',.67,.093]]){
@@ -127,6 +103,7 @@ function threshold(m){
 }
 
 export function lapidary(yard,map,others){
+  charnel(yard);
   const special={collapse,well,cross:crucifix,finale:threshold};
   for(const p of others)if(special[p.id])yard.put(yard.design(p.id,special[p.id]),p,{near:11});
   const id=Array.from({length:4},(_,i)=>yard.design('rubble '+i,m=>debris(m,871+i*361)));
