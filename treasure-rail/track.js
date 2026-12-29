@@ -1,5 +1,5 @@
 import { station, end, forest, shrine, mine, routeFrame, routeKey } from './course.js'
-import { tuning, legs, smooth } from './ride.mjs'
+import { tuning, legs, smooth, panelTime } from './ride.mjs'
 import { Batch, seed } from './surface.js'
 import { loft } from './landmarks.js'
 // Width and elevation of the head, web and flanges in metres. Duplicate
@@ -102,7 +102,7 @@ function straightLoop(material) {
     if (!pools.has(id)) pools.set(id, [])
     const pool = pools.get(id)
     const skip = frame.skippedDistance || 0
-    const offset = (skip - span * Math.round(skip / span)) * (1 - smooth(frame.age / tuning.lock))
+    const offset = (skip - span * Math.round(skip / span)) * (1 - smooth(frame.age / panelTime(frame.side)))
     const first = Math.floor((d - offset - 2) / span)
     const last = Math.ceil((d - offset + reach) / span)
     const base = station(d)

@@ -10,7 +10,8 @@ export const tuning = {
   board: 0.95,
   answer: 5,
   practice: 5,
-  lock: 1.05,
+  lock: 4,
+  timeout: 1.05,
   rollIn,
   arcTime,
   holdStraight,
@@ -34,6 +35,7 @@ export const tuning = {
   gauge: 1.5,
   tie: 0.745,
 }
+export const panelTime = (side) => (side ? tuning.lock : tuning.timeout)
 export const clamp = (n, k = 1) => Math.min(k, Math.max(0, n))
 export function smooth(x) {
   const u = clamp(x)
@@ -274,7 +276,7 @@ export class Journey {
       case 'ANSWERING':
         return this.round.duration / 1000
       case 'ANSWER_LOCKED':
-        return t.lock
+        return panelTime(this.round.side)
       case 'SUSPENSE':
         return legs[this.stage].hold
       case 'FAKE_OUT':
@@ -304,6 +306,10 @@ export class Journey {
     const { phase, stage, round } = this,
       age = Math.max(0, time - this.since) * 0.001
     const duration = round?.duration / 1000 || t.answer
+    // No selected panel on timeout. Skip the unused part of the approach
+    // with the same scenery alignment as an early selection.
+    const advance = round?.locked && !round.side ? t.lock - t.timeout : 0
+    const rideAge = phase === 'ANSWER_LOCKED' ? age + advance : age
     const remaining = phase === 'ANSWERING' ? Math.max(0, (round.end - time) * 0.001) : 0
     return {
       rescue: phase === 'FAKE_OUT' && round?.ok,
@@ -313,7 +319,9 @@ export class Journey {
       age,
       routes: this.routes,
       // pose() enters the fixed approach at leg.lock even for an early choice.
-      skippedDistance: round?.locked ? Math.max(0, round.end - round.at) * 0.001 * legs[stage].pace : 0,
+      skippedDistance: round?.locked
+        ? (Math.max(0, round.end - round.at) * 0.001 + advance) * legs[stage].pace
+        : 0,
       time: time * 0.001,
       remaining,
       remain: remaining,
@@ -322,7 +330,7 @@ export class Journey {
       score: this.score,
       q: this.q,
       win: !!this.history?.[stage - (this.practice ? stage : 0)]?.ok,
-      ...pose(stage, phase, age, duration),
+      ...pose(stage, phase, rideAge, duration),
     }
   }
 }

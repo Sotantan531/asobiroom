@@ -190,7 +190,10 @@ with sync_playwright() as p:
             assert pg.locator('#timer').inner_text()=='1'
             locked = step(1,'ANSWER_LOCKED')
             assert locked['side']==0 and locked['age']==0 and pg.locator('#timer').is_hidden()
-            assert locked['skippedDistance']==0 and abs(locked['d']-s['d']-110)<1e-6
+            # No input keeps the short timeout animation. Skip the remaining
+            # 2.95 seconds of straight track to meet the same junction.
+            assert abs(locked['skippedDistance']-64.9)<1e-6,locked
+            assert abs(locked['d']-s['d']-110-64.9)<1e-6,locked
             print('No choice at 4999 ms, timeout at 5000 ms',flush=True)
         assert locked['phase']=='ANSWER_LOCKED' and locked['age']==0,locked
         assert locked['routes'][stage]==selected and locked['score']==s['score'],locked
@@ -204,13 +207,26 @@ with sync_playwright() as p:
             assert abs(panel['x']+panel['width']/2-pg.viewport_size['width']/2)<1
             swipe(-selected)
             assert state()['side']==selected and round(state()['age']*1000)==570
+            held = finish_phase(3800,'ANSWER_LOCKED')
+            assert held['side']==selected and held['score']==s['score'],held
+            assert abs(held['d']-locked['d']-3.8*22)<1e-6,held
+            chosen = pg.locator('#left' if selected==-1 else '#right')
+            assert chosen.is_visible() and chosen.evaluate('el=>getComputedStyle(el).opacity')=='1'
+            assert pg.locator('#prompt').is_visible() and pg.locator('#timer').is_hidden()
+            assert pg.locator('#reveal').is_hidden()
+            assert abs(chosen.evaluate('el=>el.getBoundingClientRect().x+el.getBoundingClientRect().width/2-innerWidth/2'))<1
+            finish_phase(3999,'ANSWER_LOCKED')
+            assert pg.locator('#controls').is_visible()
         else:
             assert '時間切れ' in pg.locator('#reveal').inner_text()
-        finish_phase(1049,'ANSWER_LOCKED')
-        step(1,'SUSPENSE')
+            finish_phase(1049,'ANSWER_LOCKED')
+            assert pg.locator('#reveal').is_visible()
+        approach = step(1,'SUSPENSE')
+        assert approach['age']==0 and abs(approach['d']-locked['d']-(4 if selected else 1.05)*22)<1e-6,approach
         press(-selected if selected else -1)
         assert state()['side']==selected
         assert pg.locator('#reveal').is_hidden() and pg.locator('#controls').is_hidden()
+        assert pg.locator('#prompt').is_hidden()
         if not args.dom:
             view = pg.evaluate('railView')
             assert not view['left'] and not view['right'] and abs(view['yaw'])<.01 and abs(view['bank'])<.001,view

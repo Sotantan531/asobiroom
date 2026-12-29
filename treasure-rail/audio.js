@@ -4,7 +4,7 @@ import { mine, forest, ruins, shrine } from './course.js'
 
 const thresholds = [mine, forest, ruins, shrine - 12]
 
-// Offsets inside the five recordings, in seconds. Use the same AudioBuffer across
+// Offsets inside the recordings, in seconds. Use the same AudioBuffer across
 // transitions. Keep one-shot effects off the looping portions of each recording.
 const loops = {
   title: ['overture', 0, 10.8, 0.04],
@@ -62,8 +62,9 @@ export function createAudio() {
   const shots = new Set()
   const controller = new AbortController()
   const { signal } = controller
-  let ctx, decoder, music, effects, synth, echo, echoSend
+  let ctx, decoder, music, effects, synth, echo, echoSend, wheels
   let last = null,
+    rubbing = false,
     background = false
   let stageMusic = '',
     lastSwitch = -1
@@ -103,6 +104,8 @@ export function createAudio() {
     compressor.connect(master)
     music = room.output(ctx, 'music', compressor)
     effects = room.output(ctx, 'effects', compressor)
+    // Keep rail contact on the SFX bus, clear of the long cave echo.
+    wheels = effects
     echo = ctx.createDelay(0.36)
     echo.delayTime.value = 0.117
     const damping = ctx.createBiquadFilter()
@@ -131,7 +134,7 @@ export function createAudio() {
       if (!ctx) build()
       if (!ctx) return
       if (ctx.state !== 'running') ctx.resume().catch(() => {})
-      for (const key of ['expedition', 'overture', 'cavern', 'win', 'forest']) {
+      for (const key of ['friction', 'expedition', 'overture', 'cavern', 'win', 'forest']) {
         if (!tracks.has(key)) load(key)
       }
     } catch {
@@ -218,6 +221,17 @@ export function createAudio() {
     }
   }
 
+  function startShot(source, gain, now, offset, duration) {
+    const shot = { source, gain }
+    shots.add(shot)
+    source.onended = () => {
+      shots.delete(shot)
+      gain.disconnect()
+      source.disconnect()
+    }
+    source.start(now, offset, duration)
+  }
+
   function play(key, side = 0) {
     if (!ctx || signal.aborted || background || document.hidden || room.clock.paused) return
     const now = ctx.currentTime
@@ -236,14 +250,47 @@ export function createAudio() {
     gain.gain.linearRampToValueAtTime(volume, now + 0.004)
     gain.gain.setTargetAtTime(0, now + end - start - 0.16, 0.025)
     source.connect(gain).connect(file === 'overture' ? music : effects)
-    const shot = { source, gain }
-    shots.add(shot)
-    source.onended = () => {
-      shots.delete(shot)
-      gain.disconnect()
-      source.disconnect()
+    startShot(source, gain, now, start, end - start)
+  }
+
+  // A single continuous recording spans the card, straight and curve.
+  // Schedule on the shared (pausable) audio clock. If decoding finishes
+  // late, join at the current playhead so the sound still ends on the exit.
+  function railContact({ phase, side, age }) {
+    const turn = tuning.lock + tuning.rollIn
+    const exit = turn + tuning.arcTime
+    const offset = phase === 'ANSWER_LOCKED' ? age : phase === 'SUSPENSE' ? tuning.lock + age : exit
+    if (!side || offset >= exit) {
+      rubbing = false
+      return
     }
-    source.start(now, start, end - start)
+    const buffer = tracks.get('friction')
+    if (rubbing || !buffer) return
+    rubbing = true
+    const now = ctx.currentTime
+    const source = ctx.createBufferSource()
+    source.buffer = buffer
+    const gain = ctx.createGain()
+    source.connect(gain).connect(wheels)
+    const levels = [
+      [0, 0],
+      [0.035, 0.23],
+      [turn - 0.05, 0.23],
+      [turn + 0.45, 0.34],
+      [exit - 0.32, 0.34],
+      [exit, 0],
+    ]
+    gain.gain.setValueAtTime(0, now)
+    for (let i = 1; i < levels.length; i++) {
+      const [t, level] = levels[i]
+      if (t <= offset) continue
+      const [prev, from] = levels[i - 1]
+      if (prev < offset && t - offset > 0.015) {
+        gain.gain.linearRampToValueAtTime(mix(from, level, (offset - prev) / (t - prev)), now + 0.012)
+      }
+      gain.gain.linearRampToValueAtTime(level, now + t - offset)
+    }
+    startShot(source, gain, now, offset, exit - offset)
   }
 
   function events(frame) {
@@ -321,6 +368,7 @@ export function createAudio() {
   function update(frame) {
     if (!ctx || signal.aborted || background || document.hidden || frame.paused || room.clock.paused) return
     events(frame)
+    railContact(frame)
     const { phase, stage, age, speed, remaining, curve = 0 } = frame
     const title = phase === 'HOME',
       end = phase === 'RESULT' || phase === 'FINISH'
@@ -373,7 +421,7 @@ export function createAudio() {
     layers.clear()
     tracks.clear()
     if (ctx && ctx.state !== 'closed') ctx.close().catch(() => {})
-    ctx = decoder = synth = music = effects = echo = echoSend = last = null
+    ctx = decoder = synth = music = effects = wheels = echo = echoSend = last = null
   }
 
   return { unlock, play, update, dispose }

@@ -68,27 +68,29 @@ with sync_playwright() as p:
     print(json.dumps(sample),flush=True)
     pg.wait_for_selector('#retry:visible',timeout=60000)
     assert pg.locator('#result h2').inner_text()=='時間切れ'
-    pg.locator('#retry').press('Enter')
-    # Read the state after the game's keydown handler in the same event.
-    # A slow software renderer may take longer than the lock animation to
-    # answer a separate Playwright query.
+    # On a busy software renderer a Playwright round trip can consume
+    # several seconds. Dispatch both inputs as soon as the real HUD enables
+    # the choices, and inspect the resulting DOM in the same browser task.
     pg.evaluate("""()=>{
-        window.keyResults=[]
-        window.addEventListener('keydown',e=>{
-          if(e.code.startsWith('Arrow'))keyResults.push([
-            document.getElementById('app').dataset.scene,
-            document.getElementById('timer').hidden,
-            document.getElementById('left').getAttribute('aria-pressed'),
-            document.getElementById('right').getAttribute('aria-pressed')
-          ])
+        const app=document.getElementById('app')
+        const left=document.getElementById('left'), right=document.getElementById('right')
+        const timer=document.getElementById('timer')
+        const observer=new MutationObserver(()=>{
+          if(app.dataset.scene!=='ANSWERING'||left.disabled||right.disabled)return
+          observer.disconnect()
+          window.keyResults=['ArrowLeft','ArrowRight'].map(code=>{
+            window.dispatchEvent(new KeyboardEvent('keydown',{key:code,code,bubbles:true,cancelable:true}))
+            return [app.dataset.scene,timer.hidden,left.getAttribute('aria-pressed'),
+                    right.getAttribute('aria-pressed')]
+          })
         })
+        observer.observe(app,{attributes:true,attributeFilter:['data-scene']})
     }""")
-    pg.wait_for_selector('#left:enabled',timeout=30000)
-    pg.keyboard.press('ArrowLeft')
-    pg.keyboard.press('ArrowRight')
+    pg.locator('#retry').press('Enter')
+    pg.wait_for_function('!!window.keyResults',timeout=30000)
     left,right=pg.evaluate('window.keyResults')
     assert left==['ANSWER_LOCKED',True,'true','false'],left
-    assert right[1:]==left[1:],right
+    assert right==left,right
     pg.wait_for_function("['CORRECT','WRONG','RESULT','TRANSITION'].includes(document.getElementById('app').dataset.scene)",timeout=30000)
     assert not errors,errors
     print('PASS real-time')

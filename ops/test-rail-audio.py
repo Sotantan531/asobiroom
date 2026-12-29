@@ -21,7 +21,7 @@ base = f'http://127.0.0.1:{args.port}/treasure-rail/'
 shell = '''<!doctype html><html><head><link rel="icon" href="data:,"></head>
 <body><script src="../asobi-runtime.js"></script></body></html>'''
 
-# Exercise the real shared mixer in an isolated page. The five original
+# Exercise the real shared mixer in an isolated page. The six original
 # recordings must decode only once even when several input gestures unlock it.
 start = '''async () => {
   const {createAudio} = await import('./audio.js')
@@ -33,9 +33,26 @@ start = '''async () => {
   window.clips = []
   OfflineAudioContext.prototype.decodeAudioData = async function(bytes) {
     const result = await decode.call(this,bytes)
+    if (Math.abs(result.duration - 8.5)<.1) window.wheelBuffer=result
     clips.push(result.duration)
     return result
   }
+  // Observe the actual wheel source and gain automation without replacing
+  // the buffer, changing its connections or muting the rest of the mix.
+  const connect=AudioBufferSourceNode.prototype.connect
+  const start=AudioBufferSourceNode.prototype.start
+  const gains=new WeakMap()
+  AudioBufferSourceNode.prototype.connect=function(target,...args) {
+    if(target instanceof GainNode) gains.set(this,target.gain)
+    return connect.call(this,target,...args)
+  }
+  AudioBufferSourceNode.prototype.start=function(when=0,offset=0,duration) {
+    if(this.buffer && this.buffer===window.wheelBuffer) {
+      wheelShots.push({when,offset,duration,gain:gains.get(this),levels:[]})
+    }
+    return start.apply(this,arguments)
+  }
+  window.wheelShots=[]
   const Native = AudioContext
   window.AudioContext = class extends Native {
     constructor(opts) { super(opts); window.engine = this }
@@ -78,6 +95,8 @@ prepare = '''({mode,duration}) => {
   let seed=79
   Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223)>>>0)/4294967296
   window.clips = []
+  window.wheelBuffer=null
+  window.wheelShots=[]
   window.rate = 32000
   window.AudioContext = class extends OfflineAudioContext {
     constructor() {
@@ -140,6 +159,8 @@ mix = '''async ({mode,route}) => {
       switches.push({time,side:frame.side,stage:frame.stage})
     }
     sound.update(frame)
+    const shot=wheelShots.at(-1)
+    if (shot && time-shot.when<8.5) shot.levels.push([time-shot.when,shot.gain.value])
     if(frame.phase!==last) {
       timeline.push({phase:frame.phase,stage:frame.stage,time,onset:time-frame.age})
       last=frame.phase
@@ -184,7 +205,28 @@ mix = '''async ({mode,route}) => {
       }
     }
   }
-  return {peak:peak(0,output.duration),phases:timeline.map(x=>x.phase),peaks,turns,ticks,timeline,repeats}
+  const locks=timeline.filter(p=>p.phase==='ANSWER_LOCKED')
+  const approaches=timeline.filter(p=>p.phase==='SUSPENSE')
+  for(const [i,p] of approaches.entries()) {
+    const seconds=p.onset-locks[i].onset
+    if(Math.abs(seconds-(mode==='timeout'?1.05:4))>1e-6) throw Error('Lock duration '+seconds)
+  }
+  const wheel=wheelShots.map(({when,offset,duration,levels},i)=>{
+    if(!locks[i] || Math.abs(when-locks[i].onset)>1/rate || offset!==0 || !Number.isFinite(duration) ||
+       Math.abs(duration-8.5)>1/rate) throw Error('Wheel timing '+JSON.stringify({when,offset,duration}))
+    const span=(a,b)=>levels.filter(([age])=>age>=a&&age<b).map(([,v])=>v)
+    const hold=span(.1,4.95), turn=span(5.5,8.18), fade=span(8.18,8.5)
+    if(approaches[i]) {
+      const exit=approaches[i].onset+tuning.rollIn+tuning.arcTime
+      if(Math.abs(when+duration-exit)>1/rate) throw Error('Wheel not aligned to turn exit')
+      if(!hold.length || !turn.length || Math.min(...hold)<=0 || Math.min(...turn)<=Math.max(...hold))
+        throw Error('Expected sustained wheel gain through approach and stronger gain in turn')
+      if(fade.length<5 || fade.some((v,j)=>j && v>fade[j-1]) || fade.at(-1)>=turn[0]*.25)
+        throw Error('Wheel fade '+JSON.stringify(fade))
+    }
+    return {when,duration,hold:hold[0],turn:turn[0],last:fade.at(-1)}
+  })
+  return {peak:peak(0,output.duration),phases:timeline.map(x=>x.phase),peaks,turns,ticks,timeline,repeats,wheel}
 }'''
 
 
@@ -219,21 +261,23 @@ with sync_playwright() as pw:
     page.route(base+'check', lambda route: route.fulfill(status=200, content_type='text/html', body=shell))
     page.goto(base+'check')
     page.evaluate(start)
-    page.wait_for_function('clips.length===5')
+    page.wait_for_function('clips.length===6')
     result = page.evaluate(lifecycle)
     print(result)
-    for actual, expected in zip(sorted(result['clips']), (5.5, 15, 24, 26, 60), strict=True):
+    for actual, expected in zip(sorted(result['clips']), (5.5, 8.5, 15, 24, 26, 60), strict=True):
         assert abs(actual - expected) < 0.1, result
-    for mode, seconds in [('clear', 104), ('loss', 91), ('timeout', 20), ('extend', 20),
-                          ('drop', 20), ('rapid', 13), ('mute', 6), ('zero', 6)]:
+    for mode, seconds in [('clear', 119), ('loss', 106), ('timeout', 20), ('extend', 20),
+                          ('drop', 20), ('rapid', 16), ('mute', 6), ('zero', 6)]:
         page.evaluate(prepare, dict(mode=mode, duration=seconds))
-        page.wait_for_function('clips.length===5')
+        page.wait_for_function('clips.length===6')
         result = page.evaluate(mix, dict(mode=mode, route=args.route))
-        print(mode, result['peak'], result['peaks'], flush=True)
+        print(mode, result['peak'], result['peaks'], 'wheel', result['wheel'], flush=True)
         if mode in ('mute', 'zero'):
             assert result['peak'] == 0
         else:
             assert 0.05 < result['peak'] < 1
+            expected = 0 if mode == 'timeout' else 5 if mode in ('clear', 'loss') else 1
+            assert len(result['wheel']) == expected, result
         if mode == 'clear':
             assert result['phases'].count('FINISH') == 1
             assert len(result['peaks']) == 5

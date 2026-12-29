@@ -5,7 +5,7 @@ export const pit = legs[3].verdict,
   mine = legs[1].opening - 54,
   forest = legs[2].opening - 38,
   ruins = legs[3].opening - 62
-export const shrine = gate - 314,
+export const shrine = legs[4].opening - 0.8,
   end = gate + 108
 export const riverContact = tuning.riverContact
 // A turnout is a single turn, with eased curvature at the two joins. The

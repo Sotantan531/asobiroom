@@ -140,6 +140,22 @@ for (const [mode, practice, duration] of [
         assert.deepEqual(ride.frame(time), locked)
         assert.equal(ride.score, 0)
         assert.equal(ride.history.length, 0)
+        assert.equal(ride.limit(), 4)
+        for (const ms of [1050, 2000, 3999.999]) {
+          ride.tick(time + ms)
+          const display = ride.frame(time + ms)
+          assert.equal(display.phase, 'ANSWER_LOCKED')
+          assert.equal(display.side, side)
+          near(display.d - display.skippedDistance, before.d + (22 * ms) / 1000)
+          assert(!ride.select(-side, time + ms))
+        }
+        ride.tick(time + 4000)
+        const suspense = ride.frame(time + 4000)
+        assert.equal(suspense.phase, 'SUSPENSE')
+        near(suspense.age, 0)
+        near(suspense.d, legs[0].lock + 88)
+        near(suspense.d - suspense.skippedDistance, before.d + 88)
+        assert.equal(suspense.side, side)
       }
     }
   })
@@ -157,7 +173,7 @@ for (const [mode, practice, duration] of [
     assert.equal(ride.round.points, 2000)
   })
 
-  test(`${mode}: a timeout takes exactly five seconds with no invented route or skipped distance`, () => {
+  test(`${mode}: timeout at five seconds holds the straight for just 1.05 s with no invented turn`, () => {
     for (const lag of [0, 0.001, 60000]) {
       const ride = fresh()
       ride.tick(end - 0.001)
@@ -167,12 +183,32 @@ for (const [mode, practice, duration] of [
       const frame = ride.frame(end + lag)
       assert.equal(frame.phase, 'ANSWER_LOCKED')
       assert.equal(frame.side, 0)
-      assert.equal(frame.skippedDistance, 0)
+      assert.equal(ride.limit(), 1.05)
+      near(frame.skippedDistance, 64.9)
+      near(frame.d - frame.skippedDistance, legs[0].lock)
       assert.deepEqual(frame.routes, [0])
       assert.equal(ride.round.at, end)
       assert(!ride.round.ok)
       assert.equal(ride.round.points, 0)
       assert(!ride.select(1, end - 0.001))
+      const since = end + lag
+      for (const ms of [0, 525, 1049.999]) {
+        ride.tick(since + ms)
+        const timeout = ride.frame(since + ms)
+        assert.equal(timeout.phase, 'ANSWER_LOCKED')
+        near(timeout.skippedDistance, 64.9)
+        near(timeout.d, legs[0].lock + 64.9 + (22 * ms) / 1000)
+      }
+      ride.tick(since + 1050)
+      const suspense = ride.frame(since + 1050)
+      assert.equal(suspense.phase, 'SUSPENSE')
+      near(suspense.age, 0)
+      near(suspense.d, legs[0].lock + 88)
+      ride.tick(since + 7049)
+      assert.equal(ride.phase, 'SUSPENSE')
+      ride.tick(since + 7050)
+      assert.equal(ride.phase, 'WRONG')
+      assert.equal(ride.score, 0)
     }
   })
 
@@ -186,18 +222,18 @@ for (const [mode, practice, duration] of [
         assert(!ride.select(-side, time + 0.001))
         const points = correct ? 1000 + Math.floor((1000 * remaining) / duration) : 0
         assert.equal(ride.round.points, points)
-        ride.tick(time + 7049)
+        ride.tick(time + 9999)
         assert.equal(ride.phase, 'SUSPENSE')
         assert.equal(ride.score, 0)
         assert.equal(ride.history.length, 0)
-        ride.tick(time + 7050)
+        ride.tick(time + 10000)
         assert.equal(ride.phase, correct ? 'CORRECT' : 'WRONG')
         assert.equal(ride.score, points)
         assert.equal(ride.history[0].side, side)
         if (correct) {
-          ride.tick(time + 12250)
+          ride.tick(time + 15200)
           assert.equal(ride.phase, practice ? 'RESULT' : 'RUNNING')
-          if (!practice) assert.equal(ride.frame(time + 12250).skippedDistance, 0)
+          if (!practice) assert.equal(ride.frame(time + 15200).skippedDistance, 0)
         }
       }
     }
@@ -270,7 +306,7 @@ test('slow first render of a question leaves the full answer interval', () => {
   assert(j.select(j.q.right, start + 44999))
   assert.equal(j.phase, 'ANSWER_LOCKED')
   assert.equal(j.round.at, start + 44999)
-  j.tick(start + 46049, true)
+  j.tick(start + 48999, true)
   assert.equal(j.phase, 'SUSPENSE')
   assert.equal(j.score, 0)
 })
@@ -307,7 +343,8 @@ function journey({ miss = -1, empty = false, practice = -1 }) {
       assert(round.locked)
       assert.equal(round.ok, expected)
       assert(!j.select(round.side === 1 ? -1 : 1, since + 1))
-      near(j.frame(since).skippedDistance, round.side ? 55 : 0)
+      near(j.frame(since).skippedDistance, round.side ? 55 : 64.9)
+      if (phase === 'ANSWER_LOCKED') assert.equal(duration, round.side ? 4000 : 1050)
       assert.equal(j.score, score)
       assert.equal(j.history.length, answers - 1)
       assert(!j.frame(since).win)
@@ -337,7 +374,11 @@ function journey({ miss = -1, empty = false, practice = -1 }) {
     const prev = j.frame(t)
     j.tick(t)
     assert.notEqual(j.phase, phase)
-    if (j.phase !== 'RESULT') near(j.frame(t).d, prev.d)
+    if (phase === 'ANSWERING') {
+      // A timeout skips the unused part of the selected-answer straight.
+      const timeout = j.frame(t)
+      near(timeout.d - timeout.skippedDistance, prev.d)
+    } else if (j.phase !== 'RESULT') near(j.frame(t).d, prev.d)
   }
   assert.equal(j.phase, 'RESULT')
   assert.equal(j.score, score)
@@ -376,6 +417,7 @@ for (const stage of zones.keys()) {
     journey({ miss: stage, empty: true })
     journey({ practice: stage })
     journey({ practice: stage, miss: stage })
+    journey({ practice: stage, miss: stage, empty: true })
   })
 }
 
@@ -493,7 +535,7 @@ for (const side of [-1, 1]) {
           peak = 0
         for (const [phase, span] of [
           ['ANSWERING', 5],
-          ['ANSWER_LOCKED', 1.05],
+          ['ANSWER_LOCKED', 4],
           ['SUSPENSE', l.hold],
           ['FAKE_OUT', 1.5],
           ['WRONG', 2.65],
@@ -543,7 +585,7 @@ test('all five rides maintain 22 m/s from the countdown through the turn and the
   for (const [stage, leg] of legs.entries()) {
     const phases = [
       ['ANSWERING', 5],
-      ['ANSWER_LOCKED', 1.05],
+      ['ANSWER_LOCKED', 4],
       ['SUSPENSE', stage === 3 ? 5.28 : 6],
     ]
     if (stage === 3) phases.push(['FAKE_OUT', 1.5])
@@ -560,7 +602,7 @@ test('all five rides maintain 22 m/s from the countdown through the turn and the
       }
       startD += 22 * duration
     }
-    near(leg.fork - leg.lock, 22 * (1.05 + 1))
+    near(leg.fork - leg.lock, 22 * (4 + 1))
     near(leg.verdict + (stage === 3 ? 22 * 0.72 : 0) - leg.straight, 33)
     near(leg.takeoff, startD)
     if (stage === 3) near(leg.takeoff - leg.verdict, 33)
@@ -573,6 +615,7 @@ test('all five rides maintain 22 m/s from the countdown through the turn and the
 })
 
 test('Q5 accelerates through the opening after the verdict and brakes before a closed gate', () => {
+  near(gate - shrine, 378.9)
   for (let i = 0; i <= 60; i++) {
     const age = i / 60
     assert(pose(4, 'CORRECT', age).speed >= 22)
@@ -593,7 +636,7 @@ test('after lock, every ride turns for 3.5 s then runs straight for 1.5 s before
       assert.equal(ride.phase, 'ANSWERING')
       const choice = prompt + (success ? 0 : 4999)
       assert(ride.select(success ? -1 : 1, choice))
-      const begin = choice + 1050
+      const begin = choice + 4000
       function at(ms, phase) {
         ride.tick(begin + ms)
         const frame = ride.frame(begin + ms)

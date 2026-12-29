@@ -1,3 +1,4 @@
+import { panelTime } from './ride.mjs'
 // All ride choreography uses the game's own clock, including a pause or a dropped frame.
 const $ = (id) => document.getElementById(id)
 const show = (id, on) => {
@@ -80,7 +81,7 @@ function drawChoice(phase, side, age, reduced) {
   const title = intro ? smooth((age - 0.24) / 0.17) : 1
   const arrive = intro ? smooth((age - 0.38) / 0.49) : 1
   const depart = locked ? smooth(age / 0.34) : 0
-  const fade = locked ? smooth((age - 0.88) / 0.17) : 0
+  const fade = locked ? smooth((age - panelTime(side) + 0.17) / 0.17) : 0
   const depth = reduced ? 0 : 1 - arrive
   const swing = intro && !reduced ? (1 - smooth(age / 0.65)) * Math.sin(age * 15) : 0
   const board = $('prompt').style

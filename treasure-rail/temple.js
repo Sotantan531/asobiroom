@@ -19,7 +19,7 @@ import { tuning, gate, legs } from './ride.mjs'
 
 const ease = (u) => T.MathUtils.smoothstep(u, 0, 1)
 const sides = [-1, 1]
-// The outdoor terrain ends six metres into the nave. Align that join
+// The outdoor terrain overlaps the entrance to the nave. Align that join
 // with complete eight-metre bays, measured back from the treasure gate.
 const hallEntrance = 8 * Math.round((gate - shrine + 6) / 8)
 const turnStart = gate - legs[4].fork

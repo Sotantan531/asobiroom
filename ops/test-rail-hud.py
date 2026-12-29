@@ -81,12 +81,20 @@ async () => {
           'first input')
     check(timer.hidden && chosen.disabled && other.disabled, 'instant lock')
     check(document.querySelector('#reveal').hidden, 'result at lock')
-    display({age:.52})
-    const selected = bounds(side===1?'#right':'#left')
-    check(Math.abs(selected.x+selected.width/2-innerWidth/2) < 1, 'selected centre')
-    check(getComputedStyle(document.querySelector(side===1?'#left':'#right')).opacity==='0','other')
-    display({phase:'SUSPENSE'})
-    check(document.querySelector('#controls').hidden, 'controls remain')
+    const controls = document.querySelector('#controls')
+    const prompt = document.querySelector('#prompt')
+    for (const t of [.34, 3.8, 3.83]) {
+      display({age:t})
+      const selected = bounds(side===1?'#right':'#left')
+      check(Math.abs(selected.x+selected.width/2-innerWidth/2) < 1, 'selected centre '+t)
+      check(!controls.hidden && !prompt.hidden && getComputedStyle(chosen).opacity==='1' &&
+            getComputedStyle(prompt).opacity==='1','hold '+t)
+      check(getComputedStyle(other).opacity==='0' && timer.hidden,'other '+t)
+    }
+    display({age:3.915})
+    check(Math.abs(Number(getComputedStyle(chosen).opacity)-.5)<.01,'selected fade')
+    display({phase:'SUSPENSE',age:0})
+    check(controls.hidden && prompt.hidden, 'controls remain')
     check(document.querySelector('#reveal').hidden,'early reveal')
   }
   display({phase:'ANSWERING',age:4.999,remain:.001,side:0})
@@ -96,6 +104,10 @@ async () => {
     const button=document.querySelector(id)
     return button.disabled && button.getAttribute('aria-pressed')==='false' && button.style.opacity==='0'
   }), 'no selection on timeout')
+  display({age:.965})
+  check(Math.abs(Number(getComputedStyle(document.querySelector('#prompt')).opacity)-.5)<.01,'timeout fade')
+  display({phase:'SUSPENSE',age:0})
+  check(document.querySelector('#controls').hidden && document.querySelector('#reveal').hidden,'timeout end')
   for (const kind of ['settings','break','training','guide','ranks','result']) {
     if (kind==='result') hud.result({name:'探検家',practice:false,stage:4,score:8544,best:8544,
       clears:1,history:all.slice(0,5).map(x=>({...x,ok:true,side:1}))})

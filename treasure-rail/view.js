@@ -1,6 +1,6 @@
 import * as T from '../billiards/vendor/three.module.min.js'
 import { lens, forest, shrine, ruins, mine, station, routeFrame, forkX, forkShortening } from './course.js'
-import { gate, legs, tuning, smooth } from './ride.mjs'
+import { gate, legs, panelTime, smooth } from './ride.mjs'
 import { trackKit } from './track.js'
 import { createWorld } from './world.js'
 import { surfaces } from './surface.js'
@@ -111,7 +111,7 @@ export async function createView(canvas, manual) {
       const skip = f.skippedDistance || 0
       const offset =
         f.stage === 4 && f.phase === 'ANSWER_LOCKED'
-          ? (skip - 8 * Math.round(skip / 8)) * (1 - smooth(f.age / tuning.lock))
+          ? (skip - 8 * Math.round(skip / 8)) * (1 - smooth(f.age / panelTime(f.side)))
           : 0
       temple.group.position.copy(entry.at(0, 0, gate - legs[4].fork + offset))
       temple.group.quaternion.copy(entry.q)
