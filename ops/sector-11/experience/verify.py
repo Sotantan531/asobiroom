@@ -107,7 +107,7 @@ def layout(browser):
           }
           test.show('play',test.expose());
           test.set({found:2});
-          test.ux.prefs.captions=true;
+          test.ux.prefs.captionMode='on';
           test.ux.prefs.chart='always';
           test.set({time:test.expose().time+.1});
           const hero=test.expose().player;
@@ -198,8 +198,20 @@ def desktop(browser):
     q('select[name=quality]').select_option('low')
     q('#brightness').press('Home')
     q('[data-pane=audioPrefs]').click()
-    assert not q('[name=captions]').is_checked()
-    q('[name=captions]').check()
+    mode=q('[name=captionMode]')
+    assert mode.input_value()=='auto'
+    assert p.evaluate('test.ux.prefs.captions') is False
+    p.evaluate("AsobiRoom.setVolume('muted',true)")
+    assert p.evaluate('test.ux.prefs.captions') is True
+    p.evaluate("AsobiRoom.setVolume('muted',false)")
+    assert p.evaluate('test.ux.prefs.captions') is False
+    q('#volume').press('Home')
+    assert p.evaluate('test.ux.prefs.captions') is True
+    mode.select_option('off')
+    assert p.evaluate('test.ux.prefs.captions') is False
+    q('#volume').press('End')
+    mode.select_option('on')
+    assert p.evaluate('test.ux.prefs.captions') is True
     q('#volume').press('Home')
     assert not p.evaluate('test.ux.prefs.sound')
     q('[name=sound]').check()
@@ -214,7 +226,7 @@ def desktop(browser):
     p.reload()
     p.wait_for_function('!!window.test')
     saved = p.evaluate('test.ux.prefs')
-    assert saved['captions']
+    assert saved['captionMode']=='on' and p.evaluate('test.ux.prefs.captions') is True
     assert (saved['invert'], saved['bob'], saved['quality'], saved['brightness'])==(True,0,'low',.8),saved
     q('#start').click()
     phase('intro')

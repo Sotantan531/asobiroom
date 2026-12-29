@@ -18,7 +18,11 @@ def survey(browser, out):
     }""")
     cue = p.locator('#quietCaptions')
     assert cue.is_visible()
-    assert cue.get_attribute('aria-pressed')=='false'
+    assert cue.get_attribute('aria-pressed')=='true'
+    assert p.evaluate('test.ux.prefs.captionMode')=='auto'
+    assert p.evaluate('test.ux.prefs.captions') is True
+    cue.tap()
+    assert p.evaluate('test.ux.prefs.captions') is False
     cue.tap()
     assert p.evaluate('test.ux.prefs.captions') is True
     if out:
@@ -44,8 +48,9 @@ def survey(browser, out):
     q('[data-pane=picturePrefs]').tap()
     q('select[name=chart]').select_option('always')
     q('[data-pane=audioPrefs]').tap()
-    assert not q('input[name=captions]').is_checked()
-    q('input[name=captions]').tap()
+    assert q('select[name=captionMode]').input_value()=='off'
+    q('select[name=captionMode]').select_option('on')
+    assert p.evaluate('test.ux.prefs.captions') is True
     q('#options [data-close]').tap()
     q('#openAtlas').tap()
     assert q('#chartBack').text_content() == '一時停止へ戻る'
@@ -187,6 +192,7 @@ def survey(browser, out):
     p.reload()
     p.wait_for_function('!!window.test')
     assert p.evaluate('test.ux.prefs.chart')=='always'
+    assert p.evaluate('test.ux.prefs.captionMode')=='on'
     assert p.evaluate('test.ux.prefs.captions') is True
     p.close()
     # A desktop user who was steering with the mouse should have the same

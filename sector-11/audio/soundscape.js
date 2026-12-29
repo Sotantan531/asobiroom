@@ -11,7 +11,7 @@ export function soundscape({ signal, prefs, blocked, organ, map }) {
   const clock = globalThis.AsobiRoom?.clock ?? globalThis;
   const acousticsAt = acoustics(map);
   let cache = prefs.sound && (globalThis.AudioContext || globalThis.webkitAudioContext) ? sampleCache(signal) : null;
-  let ctx, field, steps, fx;
+  let ctx, field, steps, fx, failed = false;
   let phase = 'boot', state = null, environment = '', hush = false;
   let beds = [], chime = null, parked = false, interrupted = false;
   const audible = () => prefs.sound && prefs.volume > 0;
@@ -114,10 +114,12 @@ export function soundscape({ signal, prefs, blocked, organ, map }) {
       field.volume(level());
       steps = actors(ctx,field.play);
       fx = cues(field.play,organ,map);
+      failed = false;
       enter(null);
     } catch (error) {
       ctx?.close().catch(() => {});
       ctx = null;
+      failed = true;
       console.warn('Web Audio を開始できませんでした',error);
     }
   }
@@ -170,6 +172,9 @@ export function soundscape({ signal, prefs, blocked, organ, map }) {
   return {
     unlock, volume, update, event, scene,
     interrupt(value) { interrupted = value; run(); },
+    get unheard() {
+      return failed || (phase === 'play' && ctx?.state !== 'running');
+    },
     get available() { return Boolean(globalThis.AudioContext || globalThis.webkitAudioContext); },
   };
 }

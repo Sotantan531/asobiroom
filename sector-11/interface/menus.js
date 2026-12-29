@@ -59,14 +59,25 @@ export function menus({ book, audio, signal, callbacks, phase }) {
     for (const p of all('.storageWarning')) p.hidden = !book.temporary;
   }
 
+  function sharedMute() {
+    const levels = globalThis.AsobiRoom?.levels;
+    return levels?.muted || levels?.master === 0 || levels?.effects === 0;
+  }
+  // Persist the choice, never the volume or capability of a previous device.
+  // Like a physical step, automatic text is decided at the moment of contact.
+  Object.defineProperty(prefs, 'captions', {
+    get() {
+      if (prefs.captionMode !== 'auto') return prefs.captionMode === 'on';
+      return !audio.available || audio.unheard || sharedMute() || !prefs.sound || prefs.volume === 0;
+    },
+  });
   function mix() {
-    const global = globalThis.AsobiRoom?.levels;
-    const muted = global && (global.muted || global.master === 0 || global.effects === 0);
+    const muted = sharedMute();
     restore.hidden = !muted || !audio.available;
     if (!audio.available) {
-      for (const field of all('#audioPrefs input:not([name=captions])')) field.disabled = true;
+      for (const field of all('#audioPrefs input')) field.disabled = true;
       $('#audioPrefs input[name=sound]').checked = false;
-      $('#audioPrefs p').textContent = 'このブラウザでは音を再生できません。';
+      $('#audioPrefs p').textContent = 'このブラウザでは音を再生できません。「消音時のみ」で石音の方角を表示します。';
     }
     const audible = audio.available && !muted && prefs.sound && prefs.volume > 0;
     const label = !audio.available ? '音を再生できません。設定を開く' :
@@ -123,14 +134,14 @@ export function menus({ book, audio, signal, callbacks, phase }) {
     const name = field.name;
     if (!Object.hasOwn(prefs, name) || name === 'level') return;
     const value = field.type === 'checkbox' ? field.checked :
-      (name === 'quality' || name === 'chart') ? field.value : Number(field.value) / (name === 'brightness' ? 100 : 1);
+      ['quality','chart','captionMode'].includes(name) ? field.value : Number(field.value) / (name === 'brightness' ? 100 : 1);
     change(name, value);
   }, {signal});
   options.addEventListener('change', ({target}) => {
     if (['sound','volume'].includes(target.name) && prefs.sound && prefs.volume) audio.unlock();
   }, {signal});
   bind('#sound', toggleSound);
-  bind('#quietCaptions', () => change('captions',!prefs.captions));
+  bind('#quietCaptions', () => change('captionMode',prefs.captions ? 'off' : 'on'));
   bind('#restoreMix', () => {
     const app = globalThis.AsobiRoom;
     if (!app?.setVolume) return;
