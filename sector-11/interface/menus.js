@@ -148,10 +148,12 @@ export function menus({ book, audio, signal, callbacks, phase }) {
   bind('[data-close]', e => e.currentTarget.closest('dialog').close());
   bind('#guide, #pauseGuide', () => open($('#manual')));
   bind('#settings, #pauseSettings', () => { refresh(); open(options); });
-  bind('#difficulty', () => { refresh(); open($('#levels')); });
+  bind('#difficulty, #nextLevel', () => { refresh(); open($('#levels')); });
   bind('[data-level]', e => {
-    if (e.currentTarget.disabled || phase() !== 'menu') return;
+    if (e.currentTarget.disabled || !['menu','end'].includes(phase())) return;
     change('level', e.currentTarget.dataset.level);
+    // The completed attempt keeps its original level and result.
+    if (phase() === 'end') retry.textContent = prefs.level.toUpperCase() + ' でリトライ';
     $('#levels').close();
   });
   bind('#start, #retry', e => {

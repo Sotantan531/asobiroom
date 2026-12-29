@@ -149,6 +149,41 @@ def survey(browser, out):
     assert q('#pauseMenu').is_visible()
     p.keyboard.press('Escape')
     assert q('#hud').is_visible()
+    # Loss review cannot resume a dead run, change the recorded level,
+    # or transfer a pin to the next randomized attempt.
+    p.evaluate("test.finish(false)")
+    assert q('#end.loss').is_visible() and q('#share').is_hidden()
+    q('#trail').tap()
+    assert q('#atlas[open]').is_visible()
+    assert q('#atlasTitle').text_content()=='最後の足跡'
+    assert q('#compassLabel').text_content()=='終点'
+    assert q('#mapClue').text_content().startswith('逃げ道')
+    q('[data-story="1"]').tap()
+    q('#folio').tap()
+    assert q('#unpin').is_visible()
+    if out:
+        p.screenshot(path=out/'review.png',animations='disabled')
+    q('#chartBack').tap()
+    assert q('#end.loss').is_visible() and q('#pauseMenu').is_hidden()
+    q('#nextLevel').tap()
+    assert q('[data-level=nightmare]').is_disabled()
+    p.keyboard.press('m')
+    assert q('#atlas').is_hidden()
+    q('[data-level=easy]').tap()
+    assert 'NORMAL' in q('#report').inner_text() and 'EASY' in q('#retry').inner_text()
+    if out:
+        p.screenshot(path=out/'next.png',animations='disabled')
+    q('#retry').tap()
+    p.evaluate("test.play()")
+    assert p.evaluate("test.expose().level")=='easy'
+    q('#objective').tap()
+    assert q('#unpin').is_hidden()
+    assert q('#compassLabel').text_content()=='現在地' and q('#atlasTitle').text_content()=='聖堂の地図'
+    q('#chartBack').tap()
+    p.evaluate("test.finish(true)")
+    assert q('#trail').is_hidden() and q('#nextLevel').is_hidden()
+    p.keyboard.press('m')
+    assert q('#atlas').is_hidden() and q('#share').is_visible()
     p.reload()
     p.wait_for_function('!!window.test')
     assert p.evaluate('test.ux.prefs.chart')=='always'

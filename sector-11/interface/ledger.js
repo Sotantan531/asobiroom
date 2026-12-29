@@ -70,6 +70,7 @@ function outcome(book, s) {
   $('#shared').textContent = '';
   $('#end .rankingLink').hidden = !win;
   $('#share').hidden = !win;
+  $('#trail').hidden = $('#nextLevel').hidden = win;
   $('#end').scrollTop = 0;
   return win ? ['隔離区画11｜沈黙の聖堂', level + '　' + time + ' で脱出', '手記 ' + found + '　探索率 ' + s.exploration + '%'].join('\n') : '';
 }

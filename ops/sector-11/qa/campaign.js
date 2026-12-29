@@ -29,6 +29,12 @@ window.studies={
     if(phase!=='menu'||Math.abs(input.aspect-size.aspect)>1e-6)throw Error('Wrong aspect or phase');
     replay=input;
   },
+  front(){
+    if(phase!=='menu')throw Error('Not on the title screen');
+    const fx={brightness:ux.prefs.brightness,reduce:ux.prefs.reduce};
+    const eye=frontispiece(elapsed,size.aspect,fx.reduce);
+    return renderAt({...eye,aspect:size.aspect},sim.state,fx,elapsed);
+  },
   advance(tick,paint=true){
     const s=sim.state;
     if(phase!=='play'||tick>replay.frames.length||tick<s.tick)throw Error('Invalid replay time '+phase+'/'+tick);
@@ -37,6 +43,7 @@ window.studies={
       if(dx!==null)sim.look(dx,dy);
       for(const kind of commands)sim.act(kind);
       sim.step({x,y,use},replay.aspect);
+      ux.trace(s);
       if(s.tick!==i+1)throw Error('Early end at '+s.tick);
       const ck=replay.checkpoints[checked];
       if(ck&&ck.tick===s.tick){verifies(evidence(),ck,'at tick '+s.tick);checked++;}

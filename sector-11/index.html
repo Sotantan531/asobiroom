@@ -136,7 +136,7 @@
           <button id="more" aria-label="拡大">＋</button>
         </div>
         <div id="mapLegend" aria-hidden="true">
-          <span><svg viewBox="0 0 20 20"><path d="M9 1 3 18l6-4 6 4Z" fill="currentColor"/></svg>現在地</span>
+          <span><svg viewBox="0 0 20 20"><path d="M9 1 3 18l6-4 6 4Z" fill="currentColor"/></svg><b id="compassLabel">現在地</b></span>
           <span><svg viewBox="0 0 20 20"><path d="M2 16h5v-5h5V6h5"/></svg>階段</span>
           <span><svg viewBox="0 0 20 20"><path d="M2 10h16M10 2v16"/><circle cx="10" cy="10" r="5"/></svg>目印</span>
         </div>
@@ -286,6 +286,8 @@
         <button id="return">タイトルへ戻る</button>
         <button class="rankingLink">ランキング</button>
         <button id="share">結果シェア</button>
+        <button id="trail" aria-haspopup="dialog" hidden>足跡を見る</button>
+        <button id="nextLevel" aria-haspopup="dialog" hidden>難易度</button>
       </div>
       <p id="shared" role="status"></p>
     </div>

@@ -21,6 +21,15 @@ export function atlas({map,prefs,signal,phase,pause,resume,sync}){
     if(miniature.hidden===visible)miniature.hidden=!visible;
     if(visible)small.draw(s,pin,force);
   }
+  // Archive only the last piece of the player's path until the next
+  // attempt. There is no save, tracking request, or exposure of AI data.
+  function conclude(state){
+    if(state!==s)pin=null;
+    s=state;
+    memory.trace(s);
+    small.invalidate();
+  }
+  const review=()=>phase()==='end'&&s?.outcome==='caught';
   function draw(){
     if(!dialog.open||!leaf)return;
     page.draw(leaf,s.player,pin);
@@ -29,7 +38,7 @@ export function atlas({map,prefs,signal,phase,pause,resume,sync}){
   }
   function inform(message=''){
     at('unpin').hidden=!pin;
-    at('pinInfo').textContent=message||(pin?'目印　'+pageNames[pin.n]:
+    at('pinInfo').textContent=message||(review()?'今回の足跡と印':pin?'目印　'+pageNames[pin.n]:
       document.body.classList.contains('touch')?'床をタップして印をつける':'床をクリックして印をつける');
   }
   function select(n){
@@ -45,18 +54,27 @@ export function atlas({map,prefs,signal,phase,pause,resume,sync}){
     at('mapGoal').textContent=s.found===5?s.objective:'封印の欠片　'+s.found+' / 5';
     const empty=leaf.floor.length===0;
     at('mapGoal').hidden=!empty&&s.found<5&&s.level!=='hard'&&s.level!=='nightmare';
-    at('mapClue').textContent=empty?'この階にはまだ足跡がない。':clue(s);
+    at('mapClue').textContent=empty?'この階にはまだ足跡がない。':review()?reflection(s):clue(s);
     at('itinerary').scrollTop=0;
     inform();page.home();draw();
   }
+  function reflection(s){
+    if(s.level==='hard'||s.level==='nightmare')return '捕まるまでの足跡';
+    if(s.escape)return '逃げ道は一つではない。分岐を覚えておこう。';
+    if(s.time<60&&!s.found)return '石像を見たまま、横や後ろへ逃げよう。';
+    if(s.level==='easy')return '走ると足音が遠くまで響く。';
+    return '石像も扉を開ける。次の曲がり角を探そう。';
+  }
   function show(){
-    if(dialog.open||!s||!['play','paused'].includes(phase()))return;
+    if(dialog.open||!s||(!review()&&!['play','paused'].includes(phase())))return;
     quick=phase()==='play';
     if(quick){sync?.();if(phase()!=='play')return;pause();}
-    if(phase()!=='paused')return;
+    if(!review()&&phase()!=='paused')return;
     memory.trace(s);
+    at('atlasTitle').textContent=review()?'最後の足跡':'聖堂の地図';
+    at('compassLabel').textContent=review()?'終点':'現在地';
     dialog.showModal();
-    at('chartBack').textContent=quick?'探索を再開':'一時停止へ戻る';
+    at('chartBack').textContent=review()?'結果へ戻る':quick?'探索を再開':'一時停止へ戻る';
     select(story(s.player.y));
     at('chartBack').focus({preventScroll:true});
   }
@@ -121,14 +139,14 @@ export function atlas({map,prefs,signal,phase,pause,resume,sync}){
     on(signal,'abort',()=>observer.disconnect());
   }
   for(const el of tabs)on(el,'click',()=>select(+el.dataset.story));
-  for(const id of ['openAtlas','objective','miniature'])click(id,show);
+  for(const id of ['openAtlas','objective','miniature','trail'])click(id,show);
   click('chartBack',back);
   click('unpin',()=>{pin=null;small.invalidate();inform();draw();});
   click('whole',()=>{page.home();draw();});
   click('more',()=>zoom(1.5));click('less',()=>zoom(1/1.5));
   on(window,'keydown',e=>{
     if(e.defaultPrevented||e.isComposing||e.metaKey||e.ctrlKey||e.altKey)return;
-    if(e.code==='KeyM'&&['play','paused'].includes(phase())){
+    if(e.code==='KeyM'&&(review()||['play','paused'].includes(phase()))){
       if(document.querySelector('dialog[open]:not(#pauseMenu):not(#atlas)'))return;
       e.preventDefault();
       if(!e.repeat){if(dialog.open)back();else show();}
@@ -149,5 +167,5 @@ export function atlas({map,prefs,signal,phase,pause,resume,sync}){
     small.invalidate();
     s=leaf=pin=null;
   }
-  return {update,release};
+  return {update,release,conclude,trace:memory.trace};
 }

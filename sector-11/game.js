@@ -38,6 +38,7 @@ const size=adaptiveSize(canvas,ux.prefs);
 const clock=ticker(()=>{
   if(phase!=='play')return false;
   sim.step(ux.input,size.aspect);
+  ux.trace(sim.state);
   if(sim.state.outcome){switchTo(sim.state.outcome);return false;}
   return true;
 },pause);

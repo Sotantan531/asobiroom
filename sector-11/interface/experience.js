@@ -44,7 +44,8 @@ export function createExperience(callbacks) {
     el.end.hidden = phase !== 'end';
     el.curtain.hidden = !['caught','intro','escape'].includes(phase);
     cinematic(phase === 'intro' ? 1 : 0);
-    if (phase === 'menu' || phase === 'end' || phase === 'failed') charts.release();
+    if (phase === 'menu' || phase === 'failed' || (phase === 'end' && s.outcome === 'escape')) charts.release();
+    if (phase === 'end' && s.outcome === 'caught') charts.conclude(s);
     if (phase === 'menu') screens.title();
     if (phase === 'play') {
       book.begin(s);
@@ -77,7 +78,7 @@ export function createExperience(callbacks) {
     audio.update(s);
   }
   return {
-    input: bindings.input, prefs, progress, cinematic, show, event, update,
+    input: bindings.input, trace: charts.trace, prefs, progress, cinematic, show, event, update,
     get seen() { return book.seen; },
     reset: bindings.reset, interrupt: audio.interrupt,
     fail(message) {

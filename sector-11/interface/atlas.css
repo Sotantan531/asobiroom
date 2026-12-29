@@ -100,6 +100,7 @@
   border-top: 1px solid var(--edge);
 }
 #mapLegend span { display: flex;align-items: center;gap: .45em }
+#compassLabel { font-weight: inherit }
 #mapLegend svg { color: #e2c590; stroke-width: 1.8 }
 #mapLegend span:first-child svg { color: #c2ecf8 }
 #mapLegend span:last-child svg { color: #ffb68b }

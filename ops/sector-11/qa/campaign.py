@@ -44,6 +44,15 @@ def run(args):
         def click(key):
             p.locator(key).click(force=True)
         def picture(name):
+            # End and record sheets ease in over the preceding dark frame.
+            # Wait for finite transitions, including the first composite.
+            if name in ('escape', 'times', 'records'):
+                p.evaluate("""async()=> {
+                    const moving=document.getAnimations().filter(a=>
+                      a.playState==='running' && Number.isFinite(a.effect.getComputedTiming().endTime));
+                    await Promise.allSettled(moving.map(a=>a.finished));
+                    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+                }""")
             p.screenshot(path=args.out/(name+'.png'))
         p.goto(url,wait_until='domcontentloaded')
         phase('menu')
@@ -81,6 +90,7 @@ def run(args):
         assert p.locator('#share').is_visible()
         if not args.fast:
             click('#end .rankingLink')
+            p.wait_for_selector('#ranking[open]')
             p.wait_for_function("()=>document.querySelector('#boardStatus').textContent!=='読み込み中'")
             picture('times')
             assert 'DEV版' in p.locator('#boardStatus').inner_text()
@@ -102,12 +112,16 @@ def run(args):
         assert data['stats']==[['sector-11','start'],['sector-11','clear']]
         click('#return')
         phase('menu')
+        p.evaluate('studies.front()')
         click('#difficulty')
+        p.wait_for_selector('#levels[open]')
         locked=p.locator('[data-level="nightmare"]').is_disabled()
         if level=='normal':
             assert not locked
         p.keyboard.press('Escape')
+        p.wait_for_selector('#levels[open]',state='hidden')
         click('#records')
+        p.wait_for_selector('#archive[open]')
         picture('records')
         (args.out/'results.json').write_text(json.dumps(dict(
             elapsed=time.monotonic()-start,level=level,quality=args.quality,last=scene,errors=err,results=data,

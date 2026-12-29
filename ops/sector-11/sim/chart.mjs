@@ -61,6 +61,22 @@ for(const level of ['easy','normal','hard','nightmare']){
   assert.equal(memo.trail[0].x,36*.71);
   secret.taken=false;
 }
+// Simulate a quarter turn and a reversal entirely between repaints.
+const track=(fps)=>{
+  const s=run('normal');
+  const follow=(x,z,t)=>{
+    Object.assign(s.player,{x,z});
+    memo.trace(s);
+    if(t%(60/fps)===0)memo.trace(s);
+  };
+  for(let t=0;t<7;t++) follow(0,18-t*.075,t);
+  for(let t=1;t<=6;t++) follow(t*.075,17.55,6+t);
+  for(let t=1;t<=18;t++) follow((6-t)*.075,17.55,12+t);
+  assert.ok(memo.trail.some(q=>q.x===0&&q.z===17.55));
+  assert.ok(memo.trail.some(q=>q.x>=.44&&q.z===17.55));
+  return memo.trail.slice();
+};
+for(const rate of [2,5,10,15,20,30])assert.deepEqual(track(rate),track(60));
 memo.clear();
 assert.equal(memo.trail.length,0);
 console.log('PASS chart levels, 30 room names, physical stair, hidden exits, wing clues, no tracking, reset');

@@ -65,7 +65,7 @@ export function folio(canvas,map,memory){
     const {unit,left,top}=o;
     g.save();g.translate(left,top);g.scale(unit,unit);
     engraving(g,map,leaf);
-    path(g,memory.trail,n,unit);
+    path(g,memory.trail,n,unit,story(p.y)===n?p:null);
     if(pin?.n===n)marker(g,pin.x,pin.z,clamp(unit*1.21,9,16)/unit);
     if(story(p.y)===n)needle(g,p.x,p.z,p.yaw,clamp(unit*1.22,9,15)/unit);
     g.restore();
@@ -117,7 +117,7 @@ export function inset(button,map,memory){
     g.clearRect(0,0,w,w);
     g.save();g.translate(half,half);g.scale(unit,unit);g.translate(-p.x,-p.z);
     g.drawImage(plate,-39,-36,76,70);
-    path(g,memory.trail,n,unit);
+    path(g,memory.trail,n,unit,story(p.y)===n?p:null);
     if(pin?.n===n)marker(g,pin.x,pin.z,1.34);
     needle(g,p.x,p.z,p.yaw,1.82);
     g.restore();

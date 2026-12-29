@@ -431,6 +431,12 @@ def simulation(browser):
     finish = p.evaluate('simulated.advance(2300)')
     assert finish['outcome']=='caught',finish
     assert p.locator('#end.loss').is_visible()
+    p.keyboard.press('m')
+    assert p.locator('#atlas[open]').is_visible()
+    assert p.locator('#compassLabel').inner_text()=='終点'
+    assert p.locator('#mapClue').inner_text()=='石像を見たまま、横や後ろへ逃げよう。'
+    p.keyboard.press('Escape')
+    assert p.locator('#end.loss').is_visible() and p.locator('#hud').is_hidden()
     p.locator('#retry').click()
     retry = p.evaluate('simulated.advance(1)')
     assert retry['dash']==0 and retry['time']<.1,retry

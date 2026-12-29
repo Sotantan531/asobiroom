@@ -140,9 +140,9 @@ export function engraving(g,map,leaf){
   for(const w of leaf.walls)partition(g,w,leaf);
   g.restore();
 }
-export function path(g,trail,n,unit){
+export function path(g,trail,n,unit,p=null){
   g.lineJoin='round';g.lineCap='round';
-  g.strokeStyle='#b2e3eca6';g.lineWidth=Math.max(.19,1.22/unit);
+  g.strokeStyle='#bdebf3c7';g.lineWidth=Math.max(.19,1.44/unit);
   g.setLineDash([.22,.57]);
   g.beginPath();
   let old;
@@ -152,6 +152,7 @@ export function path(g,trail,n,unit){
     else g.lineTo(p.x,p.z);
     old=p;
   }
+  if(p&&old&&Math.hypot(p.x-old.x,p.z-old.z)<=.61)g.lineTo(p.x,p.z);
   g.stroke();g.setLineDash([]);
 }
 export function needle(g,x,z,yaw,size){

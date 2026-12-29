@@ -34,11 +34,22 @@ export function survey(map) {
     rooms[n].add(f.room);
   }
   const trail=[];
-  let state,previous;
+  // Recorded on simulation ticks as well as display updates. Bound the
+  // deviation from the true curve to keep a sharp turn around a column
+  // even when many simulation ticks share a single video frame.
+  const recent=new Float64Array(64);
+  let state,previous,roomAt,count=0;
+  function mark(x,z,n){
+    previous={x,z,n};
+    if(trail.length>=84)trail.shift();
+    trail.push(previous);
+    count=0;
+  }
   function clear() {
     begun.clear();
     trail.length=0;
-    previous=null;
+    count=0;
+    previous=roomAt=null;
     state=null;
   }
   function trace(s) {
@@ -47,12 +58,23 @@ export function survey(map) {
       state=s;
     }
     const {x,y,z,room}=s.player,n=story(y);
-    begun.add(n+'/'+room);
-    if(!previous||previous.n!==n||Math.hypot(x-previous.x,z-previous.z)>.6){
-      previous={x,z,n};
-      if(trail.length>=84)trail.shift();
-      trail.push(previous);
+    if(!previous||previous.n!==n||room!==roomAt){
+      begun.add(n+'/'+room);
+      roomAt=room;
     }
+    if(!previous||previous.n!==n)return mark(x,z,n);
+    const x0=count?recent[count-2]:previous.x,z0=count?recent[count-1]:previous.z;
+    if((x-x0)**2+(z-z0)**2<.018**2)return;
+    const dx=x-previous.x,dz=z-previous.z,d2=dx*dx+dz*dz;
+    let split=count===recent.length;
+    for(let i=0;i<count&&!split;i+=2){
+      const a=recent[i]-previous.x,b=recent[i+1]-previous.z;
+      const t=d2?Math.max(0,Math.min(1,(a*dx+b*dz)/d2)):0;
+      split=(a-dx*t)**2+(b-dz*t)**2>.055**2;
+    }
+    if(split)mark(x0,z0,n);
+    if((x-previous.x)**2+(z-previous.z)**2>.6**2)return mark(x,z,n);
+    recent[count++]=x;recent[count++]=z;
   }
   function leaf(n) {
     const s=state;
