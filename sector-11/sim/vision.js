@@ -138,6 +138,9 @@ export function createVision(space, geometry) {
         camera.yaw === eye.yaw && camera.pitch === eye.pitch && camera.fov === eye.fov &&
         camera.near === eye.near && camera.far === eye.far) return;
     epoch++;
+    // Retain likely blockers only while the exact set of opaque
+    // objects remains current. No hit result or distance survives.
+    if (blockers == null || blockers !== revision) first = second = third = null;
     revision = blockers;
     Object.assign(eye, camera, { aspect });
     frustum(cameraPlanes, eye);
@@ -244,7 +247,7 @@ export function createVision(space, geometry) {
     return traverse(mesh, b, side === 0, casters, 0);
   }
   function test(h) {
-    first = second = third = null;
+    if (revision == null) first = second = third = null;
     transform(h);
     // Conservatively include the two real LODs near a silhouette. Loading
     // a higher resolution stone must never make a visible statue move.

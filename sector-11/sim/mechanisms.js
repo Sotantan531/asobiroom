@@ -1,5 +1,5 @@
 import { DT, MECHANISM as M, clamp, smooth, horizontal } from './tuning.js';
-import { doorShape, gateShape, grilleShapes, alignGrille } from './shapes.js';
+import { doorShape, gateShape, grilleShapes, fitGrille } from './shapes.js';
 import { obstructs } from './bodies.js';
 
 const fraction = door => Math.abs(door.angle) >= 1.3;
@@ -29,8 +29,11 @@ export function mechanisms(map, state, space, nav, emit) {
     const o = gateShape(gate);
     register(gate, o);
     const rods = grilleShapes(gate);
-    bars.set(gate, rods);
-    dynamic.push(...alignGrille(rods,o));
+    if (rods.length) {
+      const screen = fitGrille({ solid: false, opaque: true, members: rods }, o);
+      bars.set(gate, screen);
+      dynamic.push(screen);
+    }
   }
   nav.refresh(state.doors, state.gates);
 
@@ -142,7 +145,8 @@ export function mechanisms(map, state, space, nav, emit) {
     gate.progress = next;
     opticalRevision++;
     gate.moving = next !== 1;
-    alignGrille(bars.get(gate),o);
+    const screen = bars.get(gate);
+    if (screen) fitGrille(screen, o);
   }
   function wind() {
     let chosen = null, best = Infinity;

@@ -102,16 +102,16 @@ function restoreIndex(objects, order) {
   return nodes;
 }
 
-function crosses(box, a, rx, ry, rz, w, h, d) {
+function crosses(box, ax, ay, az, rx, ry, rz, w, h, d) {
   // Parallel segments use a large finite reciprocal. Padded bounds in the
   // caller keep a ray on either face inside the broad phase for its full
   // length. The exact prism/cylinder test still decides contact.
-  const x = (box.x0 - w - a.x) * rx, X = (box.x1 + w - a.x) * rx;
-  const z = (box.z0 - d - a.z) * rz, Z = (box.z1 + d - a.z) * rz;
+  const x = (box.x0 - w - ax) * rx, X = (box.x1 + w - ax) * rx;
+  const z = (box.z0 - d - az) * rz, Z = (box.z1 + d - az) * rz;
   const lo = Math.max(0, Math.min(x, X), Math.min(z, Z));
   const hi = Math.min(1, Math.max(x, X), Math.max(z, Z));
   if (lo > hi) return false;
-  const y = (box.y0 - h - a.y) * ry, Y = (box.y1 + h - a.y) * ry;
+  const y = (box.y0 - h - ay) * ry, Y = (box.y1 + h - ay) * ry;
   return Math.max(lo, Math.min(y, Y)) <= Math.min(hi, Math.max(y, Y));
 }
 
@@ -121,10 +121,11 @@ export function trace(nodes, dynamic, a, b, solid = false, ignore = null, out = 
   w += 1e-9;
   h += 1e-9;
   d += 1e-9;
-  const rx = 1 / (b.x - a.x || 1e-30), ry = 1 / (b.y - a.y || 1e-30), rz = 1 / (b.z - a.z || 1e-30);
+  const ax = a.x, ay = a.y, az = a.z;
+  const rx = 1 / (b.x - ax || 1e-30), ry = 1 / (b.y - ay || 1e-30), rz = 1 / (b.z - az || 1e-30);
   for (let i = 0; i < nodes.length;) {
     const n = nodes[i];
-    if (!(solid ? n.solid : n.opaque) || !crosses(n, a, rx, ry, rz, w, h, d)) {
+    if (!(solid ? n.solid : n.opaque) || !crosses(n, ax, ay, az, rx, ry, rz, w, h, d)) {
       i = n.skip;
       continue;
     }
@@ -137,8 +138,16 @@ export function trace(nodes, dynamic, a, b, solid = false, ignore = null, out = 
   }
   if (dynamic) {
     for (const o of dynamic) {
-      if (o === ignore || !(solid ? o.solid : o.opaque) || !crosses(o, a, rx, ry, rz, w, h, d)) continue;
-      if (out) out.push(o);
+      if (o === ignore || !(solid ? o.solid : o.opaque) || !crosses(o, ax, ay, az, rx, ry, rz, w, h, d)) continue;
+      if (o.members) {
+        // Broad-phase only. Each spindle has its own shadow and keeps its
+        // original place in the candidate list even during a gate lift.
+        for (const bar of o.members) {
+          if (bar === ignore || !crosses(bar, ax, ay, az, rx, ry, rz, w, h, d)) continue;
+          if (out) out.push(bar);
+          else if (intersection(bar, a, b) <= 1) return bar;
+        }
+      } else if (out) out.push(o);
       else if (intersection(o, a, b) <= 1) return o;
     }
   }

@@ -210,12 +210,18 @@ def run(args):
             wait('menu')
             client=page.evaluate("""async()=>({
               stats:JSON.parse(localStorage.getItem('asobiroom.sector11.archive.v1')),
-              actions:JSON.parse(localStorage.getItem('fixture.log')),
+              actions:devArcade.list ? devArcade.summary().history
+                .filter(item=>item.game==='sector-11').map(item=>[item.game,item.action]).reverse()
+                : JSON.parse(localStorage.getItem('fixture.log')),
+              totals:devArcade.list ? devArcade.summary().games['sector-11'] : null,
               board:await (await fetch('./api/rank?level=normal&period=all')).json(),
               privacy:document.querySelector('#includeDevName').checked,
             })""")
             log(client)
-            assert len(client['actions'])==3
+            assert client['actions']==[['sector-11','start']]*3
+            if client['totals'] is not None:
+                assert client['totals']=={'start':3,'clear':0}
+                assert not page.locator('body > div[role=status]:not([id])').count()
             assert client['stats']['stats']['normal']['attempts']==3
             assert not client['privacy']
             click('leave')

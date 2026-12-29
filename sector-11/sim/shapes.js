@@ -193,3 +193,19 @@ export function alignGrille(pieces, body) {
       body.z - p.offset * body.s + p.depth * body.c, p.rot);
   return pieces;
 }
+
+// The optical envelope is never a collision stop. Refit it to the
+// individual bars and fasteners, including overhangs outside the slab.
+export function fitGrille(envelope, body) {
+  envelope.x0 = envelope.y0 = envelope.z0 = Infinity;
+  envelope.x1 = envelope.y1 = envelope.z1 = -Infinity;
+  for (const o of alignGrille(envelope.members, body)) {
+    envelope.x0 = Math.min(envelope.x0, o.x0);
+    envelope.y0 = Math.min(envelope.y0, o.y0);
+    envelope.z0 = Math.min(envelope.z0, o.z0);
+    envelope.x1 = Math.max(envelope.x1, o.x1);
+    envelope.y1 = Math.max(envelope.y1, o.y1);
+    envelope.z1 = Math.max(envelope.z1, o.z1);
+  }
+  return envelope;
+}
