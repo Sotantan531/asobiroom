@@ -1,6 +1,7 @@
 import { Vector3 } from '../billiards/vendor/three.module.min.js'
 import { station, forest, mine, ruins, shrine, pit } from './course.js'
 import { Batch } from './surface.js'
+import { legs } from './ride.mjs'
 const { sin, cos, PI } = Math
 const tau = 2 * PI
 // Polygonal loft with profile changes, twisted axes and per-ring ambient occlusion.
@@ -151,8 +152,10 @@ function blade(batch, p, a, len, rise, w, color, rand, palm = false) {
     prev = row
   }
 }
-export function garden(batch, s, rand) {
-  const { at } = station(s)
+export function garden(batch, s, rand, wing = false) {
+  const axis = station(s, 1, wing)
+  const offset = wing ? Math.min(12.6, Math.abs(station(s).origin.x - axis.origin.x)) : 0
+  const at = (x, y) => axis.at(x + Math.sign(x) * (offset + (wing ? 1.7 : 0)), y)
   for (const k of [-1, 1]) {
     const x = k * (2.95 + rand() * 2.65),
       y = -0.6 + rand() * 1.8
@@ -229,7 +232,7 @@ export function garden(batch, s, rand) {
 }
 export function landmark(batch, s, rand) {
   const { at } = station(s)
-  if (s < mine || (s > 445 && s < forest)) {
+  if (s < mine || (s > legs[1].takeoff + 31 && s < forest)) {
     for (const k of [-1, 1]) {
       const w = 2.36 + rand() * 0.16
       batch.beam(at(k * w, -3.1), at(k * (w - 0.22), 3.57), 0.31, 0.34, 1, 0.78)
@@ -241,7 +244,7 @@ export function landmark(batch, s, rand) {
   } else if (s < forest) mineWorks(batch, s, rand)
   else if (s > ruins - 15 && s < shrine - 6) {
     for (const k of [-1, 1]) {
-      if (k < 0 && s > pit + 12 && s < pit + 46) continue
+      if (s > pit && s < pit + 63) continue
       const x = k * (4.5 + rand() * 3)
       column(batch, at(x, -3), rand, rand() < 0.35 ? 3 : 13)
       column(batch, at(k * 15, -13), rand, 19)

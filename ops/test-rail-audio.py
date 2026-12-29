@@ -4,6 +4,7 @@ No renderer or device speakers needed. Run with --wav DIR for a local audition.
 """
 import argparse
 import base64
+import json
 from pathlib import Path
 import wave
 
@@ -12,7 +13,10 @@ from playwright.sync_api import sync_playwright
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--wav', type=Path)
 parser.add_argument('--port', type=int, default=3022)
+parser.add_argument('--route', default='LRLRL', help='Five correct sides, in order (L or R)')
 args = parser.parse_args()
+if len(args.route) != 5 or set(args.route) - set('LR'):
+    parser.error('--route requires five letters, each L or R')
 base = f'http://127.0.0.1:{args.port}/treasure-rail/'
 shell = '''<!doctype html><html><head><link rel="icon" href="data:,"></head>
 <body><script src="../asobi-runtime.js"></script></body></html>'''
@@ -21,8 +25,10 @@ shell = '''<!doctype html><html><head><link rel="icon" href="data:,"></head>
 # recordings must decode only once even when several input gestures unlock it.
 start = '''async () => {
   const {createAudio} = await import('./audio.js')
-  const {Journey} = await import('./ride.mjs')
-  window.game = {createAudio,Journey}
+  const {Journey,legs,tuning} = await import('./ride.mjs')
+  const {lens,routeFrame} = await import('./course.js')
+  const {PerspectiveCamera} = await import('../billiards/vendor/three.module.min.js')
+  window.game = {createAudio,Journey,legs,tuning,lens,routeFrame,PerspectiveCamera}
   const decode = OfflineAudioContext.prototype.decodeAudioData
   window.clips = []
   OfflineAudioContext.prototype.decodeAudioData = async function(bytes) {
@@ -67,6 +73,10 @@ lifecycle = '''async () => {
 # Suspend the offline renderer roughly 20 times per second. Each step drives
 # the game's actual audio callbacks and envelopes, including scheduled echoes.
 prepare = '''({mode,duration}) => {
+  // Reproduce identical wheel noise, so an early giveaway can be detected
+  // sample by sample even when the selected side is the same.
+  let seed=79
+  Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223)>>>0)/4294967296
   window.clips = []
   window.rate = 32000
   window.AudioContext = class extends OfflineAudioContext {
@@ -83,26 +93,43 @@ prepare = '''({mode,duration}) => {
   sound.unlock()
 }'''
 
-mix = '''async mode => {
+mix = '''async ({mode,route}) => {
   const timeline = []
-  const journey = new game.Journey(undefined,()=>({right:1,seconds:mode==='loss'?0.5:8}))
+  const {Journey,lens,routeFrame,PerspectiveCamera,tuning,legs}=game
+  const camera=lens(new PerspectiveCamera(59,16/9,.063,166))
+  const cliff=mode==='extend'||mode==='drop'
+  const choice=i=>route[i]==='L'?-1:1
+  const journey = new Journey(undefined,i=>({right:(mode==='drop'?-1:1)*choice(i)}))
   let lost=0, last='', side=0
+  let ticks=0, previousSecond=0
+  const switches=[]
   function advance() {
     const {currentTime:time}=engine
     if ((time>1 && journey.phase==='HOME') || (mode==='loss' && journey.phase==='RESULT' && lost<5)) {
-      if(mode==='loss') journey.start(time*1000,lost++,false,2)
-      else journey.start(time*1000,0,false,1)
+      journey.start(time*1000,mode==='loss'?lost++:cliff?3:0)
     }
     journey.tick(time*1000)
-    if (journey.phase==='ANSWERING' && mode!=='loss') {
-      const answer = time<9 && mode!=='clear' ? (++side%2 ? -1 : 1) : 1
+    if (journey.phase==='ANSWERING' && mode!=='timeout') {
+      const answer = mode==='rapid' ? (++side%2 ? -1 : 1) : (mode==='loss'?-1:1)*choice(journey.stage)
       if(journey.round.select(answer,time*1000)) sound.play('switch',answer)
     }
     const frame=journey.frame(time*1000)
-    frame.curve=.5*Math.abs(Math.sin(1.6*time))
+    routeFrame(frame.routes)
+    camera(frame,false)
+    const second=Math.ceil(frame.remaining)
+    if(second && second!==previousSecond) ticks++
+    previousSecond=second
+    if(frame.phase==='ANSWERING' && (frame.curve>1e-4 || frame.speed!==tuning.rolling))
+      throw Error('Unexpected bend or speed during countdown')
+    const {fork,straight}=legs[frame.stage]
+    const turning=frame.phase==='SUSPENSE' && frame.side && frame.d>fork && frame.d<straight
+    if(!turning && frame.bank) throw Error('Bank outside the switch')
+    if(frame.phase==='SUSPENSE' && frame.d>=fork && switches.at(-1)?.stage!==frame.stage) {
+      switches.push({time,side:frame.side,stage:frame.stage})
+    }
     sound.update(frame)
     if(frame.phase!==last) {
-      timeline.push({phase:frame.phase,stage:frame.stage,time})
+      timeline.push({phase:frame.phase,stage:frame.stage,time,onset:time-frame.age})
       last=frame.phase
     }
     const next=time+.05
@@ -130,7 +157,22 @@ mix = '''async mode => {
       peaks.push([peak(time-.12,time),peak(time,time+.7)])
     }
   }
-  return {peak:peak(0,output.duration),phases:timeline.map(x=>x.phase),peaks}
+  const turns=switches.map(({time,side})=>({time,side,peak:peak(time,time+.35)}))
+  if (cliff) {
+    const edge=timeline.find(p=>p.phase==='FAKE_OUT').onset+tuning.bridge
+    for (let ch=0;ch<2;ch++) {
+      const samples=output.getChannelData(ch)
+      if(mode==='extend') {
+        if(!ch)window.cliffControl=[]
+        cliffControl.push(samples.slice())
+      } else {
+        // Allow sub-audible variation from Web Audio's floating-point summing.
+        const first=samples.findIndex((v,i)=>Math.abs(v-cliffControl[ch][i])>.001)/rate
+        if(first<edge||first>edge+.16) throw Error('Rescue sound timing '+first+' vs '+edge)
+      }
+    }
+  }
+  return {peak:peak(0,output.duration),phases:timeline.map(x=>x.phase),peaks,turns,ticks,timeline}
 }'''
 
 
@@ -170,10 +212,11 @@ with sync_playwright() as pw:
     print(result)
     for actual, expected in zip(sorted(result['clips']), (5.5, 15, 24, 26, 60), strict=True):
         assert abs(actual - expected) < 0.1, result
-    for mode, seconds in [('clear', 97), ('loss', 46), ('rapid', 11), ('mute', 6), ('zero', 6)]:
+    for mode, seconds in [('clear', 92), ('loss', 76), ('timeout', 17), ('extend', 17),
+                          ('drop', 17), ('rapid', 11), ('mute', 6), ('zero', 6)]:
         page.evaluate(prepare, dict(mode=mode, duration=seconds))
         page.wait_for_function('clips.length===5')
-        result = page.evaluate(mix, mode)
+        result = page.evaluate(mix, dict(mode=mode, route=args.route))
         print(mode, result['peak'], result['peaks'], flush=True)
         if mode in ('mute', 'zero'):
             assert result['peak'] == 0
@@ -182,13 +225,20 @@ with sync_playwright() as pw:
         if mode == 'clear':
             assert result['phases'].count('FINISH') == 1
             assert len(result['peaks']) == 5
-            # Question four has an intentional mechanical rescue during the drop.
-            for i, (before, after) in enumerate(result['peaks']):
-                if i != 3:
-                    assert before < after * .35, result
+        if mode in ('clear', 'loss'):
+            assert result['ticks'] == 25, result
+            assert len(result['turns']) == 5, result
+            for turn, side in zip(result['turns'], args.route, strict=True):
+                expected = (1 if side == 'R' else -1) * (-1 if mode == 'loss' else 1)
+                assert turn['side'] == expected and turn['peak'] > 0.05, turn
+            for before, after in result['peaks']:
+                assert before < after * .35, result
+        if mode == 'timeout':
+            assert result['turns'][0]['side'] == 0 and 'WRONG' in result['phases'], result
         if mode == 'loss':
             assert result['phases'].count('WRONG') == 5
         if args.wav and mode in ('clear', 'loss'):
             save_mix(page, args.wav/(mode+'.wav'), seconds)
+            (args.wav/(mode+'.json')).write_text(json.dumps(result, indent=2))
     assert not errors, errors
     browser.close()

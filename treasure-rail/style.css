@@ -209,7 +209,7 @@ h1 img {
   display: flex;
   align-items: center;
   flex-direction: column;
-  width: min(94%, 102dvh);
+  width: min(94%, 76dvh);
   text-align: center;
   gap: 2.4dvh;
   font-size: clamp(14px, min(1.88vw, 2.48dvh), 31px);
@@ -235,10 +235,10 @@ nav {
   width: 100%;
   display: grid;
   gap: 0.67em;
-  grid-template-columns: 1fr 0.84fr 1.14fr 1.14fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 nav button {
-  font-size: 0.91em;
+  font-size: 0.94em;
   padding: 0.72em 0.42em;
 }
 nav svg,
@@ -264,7 +264,7 @@ nav svg,
     width: min(63%, 98dvh);
   }
   #menu {
-    width: min(92%, 122dvh);
+    width: min(92%, 99dvh);
     gap: 2.2dvh;
     font-size: clamp(11px, 3.45dvh, 17px);
   }
@@ -300,11 +300,18 @@ nav svg,
     font-size: clamp(14px, min(4.1vw, 2.55dvh), 27px);
   }
   nav {
-    grid-template-columns: 1fr 1fr;
-    gap: 1.7dvh 3vw;
+    gap: 2.2vw;
   }
   nav button {
-    min-height: 42px;
+    min-height: 55px;
+    flex-direction: column;
+    padding: 0.64em 0.23em;
+    gap: 0.36em;
+    font-size: 0.9em;
+  }
+  nav svg {
+    height: 1.47em;
+    width: 1.47em;
   }
   #start {
     width: 83%;
@@ -575,7 +582,7 @@ nav svg,
   translate: -50% -50%;
   display: grid;
   place-items: center;
-  width: min(14.8vw, 26.4dvh);
+  width: min(14.8cqw, 26.4dvh);
   height: min(16.6vw, 29.7dvh);
   pointer-events: none;
   font:

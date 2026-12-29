@@ -1,7 +1,7 @@
-import { Vector3, Quaternion } from '../billiards/vendor/three.module.min.js'
-import { station, pit, end, forest, shrine, mine } from './course.js'
-import { tuning, legs, smooth } from './ride.mjs'
+import { station, end, forest, shrine, mine, routeFrame, routeKey } from './course.js'
+import { tuning, legs } from './ride.mjs'
 import { Batch, seed } from './surface.js'
+import { loft } from './landmarks.js'
 // Width and elevation of the head, web and flanges in metres. Duplicate
 // edge vertices so the abrasion and rust stop at the chamfers.
 const profile = [
@@ -20,17 +20,16 @@ const profile = [
   [0.093, -0.13],
   [0.093, -0.155],
 ]
-const ends = legs.map((l) => l.takeoff + 3)
+const ends = legs.map((l, i) => l.takeoff + [5, 5, 5, 4, 2][i])
 const broken = legs[2].takeoff + 98
-function rails(a, b, mat, high) {
+function rails(a, b, mat, high, branch = 1, warm = +(a < forest), supports = a < shrine) {
   const batch = new Batch(),
-    rand = seed(Math.floor(a * 411)),
-    warm = +(a < forest)
+    rand = seed(Math.floor(a * 411))
   const n = Math.ceil((b - a) / 0.88)
   const width = tuning.gauge * 0.5
   for (let j = 0; j <= n; j++) {
     const d = a + ((b - a) * j) / n,
-      s = station(d)
+      s = station(d, branch)
     for (const x of [-width, width]) {
       const stride = 4 * profile.length
       profile.forEach(([w, h], i) => {
@@ -45,14 +44,14 @@ function rails(a, b, mat, high) {
     }
   }
   for (let i = Math.ceil(a / tuning.tie); i * tuning.tie < b; i++) {
-    const s = station(i * tuning.tie),
+    const s = station(i * tuning.tie, branch),
       y = -0.225 - rand() * 0.014
     const { at } = s
     const half = 1.14 + rand() * 0.065
     batch.beam(at(-half, y), at(half, y), 0.218 + rand() * 0.038, 0.116, 1, 0.68 + rand() * 0.46, warm, s.u)
     for (const x of [-width, width]) {
       batch.beam(at(x - 0.156, -0.158), at(x + 0.156, -0.158), 0.204, 0.024, 3, 0.86, warm, s.u)
-      if (high)
+      if (high && branch === 1)
         for (const k of [-0.117, 0.117]) {
           const loop = []
           for (let h = 0; h < 6; h++) {
@@ -77,7 +76,7 @@ function rails(a, b, mat, high) {
       if (i % 9 === 0)
         batch.beam(at(x + 0.026, -0.088, -0.32), at(x + 0.026, -0.088, 0.32), 0.052, 0.066, 3, 1.3, warm, s.u)
     }
-    if (i % 7 === 0 && a < shrine) {
+    if (i % 7 === 0 && supports) {
       batch.beam(at(-1.35, -0.46), at(1.35, -0.46), 0.29, 0.33, 1, 0.52, warm, s.u)
       for (const side of [-1, 1]) {
         batch.beam(at(side * 0.96, -0.48), at(side * 1.3, -36), 0.25, 0.29, 1, 0.55, warm)
@@ -87,72 +86,180 @@ function rails(a, b, mat, high) {
   }
   return batch.build(mat)
 }
-export function trackKit(material) {
-  const stops = [...ends, pit + 2, pit + 20, pit + 41, broken, broken + 9, end].sort((a, b) => a - b)
-  const segments = []
-  for (let a = -6; a < end; ) {
-    const b = Math.min(
-      a + 17,
-      stops.find((x) => x > a),
-    )
-    segments.push({ a, b })
-    a = b
-  }
-  const groupPivot = station(pit + 20)
-  const q = new Quaternion(),
-    offset = new Vector3()
-  return function update(group, frame) {
-    const { phase, d, age, pattern, stage } = frame
-    const fake = phase === 'FAKE_OUT',
-      wrong = phase === 'WRONG'
-    for (const part of segments) {
-      const { a, b } = part
-      let active = b > d - 6 && a < d + 99 && a !== broken
-      if (wrong && a >= ends[stage]) active = false
-      if ((fake || wrong || d > pit - 30) && a >= pit + 2 && a < pit + 20) active = false
-      if (
-        stage === 3 &&
-        d > pit - 25 &&
-        a >= pit + 20 &&
-        (phase === 'SUSPENSE' ||
-          phase === 'ANSWER_LOCKED' ||
-          (fake && (age < 0.98 || !frame.rescue)) ||
-          wrong)
-      )
-        active = false
-      if (!active) {
-        if (part.mesh) {
-          part.mesh.visible = false
-          if (Math.abs(a - d) > 165 && a > 50) {
-            group.remove(part.mesh)
-            part.mesh.geometry.dispose()
-            part.mesh = null
-          }
-        }
-        continue
-      }
-      const near = a < d + 19
-      if (!part.mesh || (near && !part.high)) {
-        if (part.mesh) {
-          group.remove(part.mesh)
-          part.mesh.geometry.dispose()
-        }
-        part.mesh = rails(a, b, material, near)
-        part.high = near
-        group.add(part.mesh)
-      }
-      const mesh = part.mesh
-      mesh.visible = true
-      mesh.position.setScalar(0)
-      mesh.quaternion.identity()
-      if (fake && a >= pit + 20 && a < pit + 41) {
-        const k = 1 - smooth((age - 0.98) / 0.92)
-        q.setFromAxisAngle(groupPivot.u, pattern === 1 ? 1.65 * k : 0)
-        mesh.quaternion.copy(q)
-        mesh.position.copy(groupPivot.origin).sub(offset.copy(groupPivot.origin).applyQuaternion(q))
-        mesh.position.y -= k * (pattern === 2 ? 5 : 1.9)
-      }
-      if (a > mine && b < forest && frame.speed > 22 && b < d) mesh.position.y -= 0.32 * (d - b) ** 2
+// Recycle the same eight straight rail sections. There is no fork mesh,
+// branch choice, or disconnected rail within this loop.
+function straightLoop(material) {
+  const pool = new Map()
+  const len = 21 * tuning.tie
+  return (group, frame, active) => {
+    const { d, stage } = frame
+    const id = !active ? -1 : stage < 2 ? 0 : stage < 4 ? 1 : 2
+    for (const [k, meshes] of pool) for (const m of meshes) m.visible = k === id
+    if (!active) return
+    if (!pool.has(id)) {
+      const near = rails(0, len, material, true, 1, +(id === 0), id !== 2)
+      const far = rails(0, len, material, false, 1, +(id === 0), id !== 2)
+      const chunks = Array.from({ length: 8 }, (_, i) => (i < 3 ? near.clone() : far.clone()))
+      group.add(...chunks)
+      pool.set(id, chunks)
     }
+    const first = Math.floor((d - 2) / len) * len
+    const base = station(d)
+    for (const [i, mesh] of pool.get(id).entries()) {
+      mesh.position.copy(base.at(0, 0, first + i * len - d))
+    }
+  }
+}
+
+// A fractured shelf below the last sleepers. In the fourth stage both
+// outcomes share this mesh, its distance, and the first sight of open air.
+function precipice(material, stage) {
+  const batch = new Batch(),
+    rand = seed(850 + stage),
+    depth = [5, 15, 4, 39][stage]
+  for (let x = -4; x <= 4; x++) {
+    const z = 1.33 + rand() * 0.6
+    const v = station(0).at(x * 1.23, -0.42 - rand() * 0.24, -z)
+    loft(
+      batch,
+      v,
+      [
+        [-depth, 1.84],
+        [-depth * 0.6, 1.22],
+        [-2, 1.51],
+        [-0.6, 1.13],
+        [-0.12, 1.31],
+        [0, 1.09],
+        [0.03, 0.01],
+      ],
+      9,
+      stage < 2 ? 0 : 7,
+      rand,
+      0.16,
+      0.88,
+    )
+  }
+  if (stage === 3) {
+    for (const side of [-1, 1]) {
+      for (let j = 0; j < 4; j++) {
+        const pos = station(0).at(side * (2.7 + j * 0.76), -0.57, -1 - j * 2.4)
+        loft(
+          batch,
+          pos,
+          [
+            [-31, 2.31],
+            [-1, 1.2],
+            [0.42, 1.1],
+            [0.5, 0.75],
+            [1.32, 0.75],
+            [1.4, 0.82],
+            [1.56, 0.86],
+            [1.57, 0.01],
+          ],
+          8,
+          8,
+          rand,
+          0.05,
+        )
+      }
+      for (let k = 0; k < 7; k++) {
+        const pos = station(0).at(side * (8 + rand() * 5), -7, 8 + k * 3)
+        loft(
+          batch,
+          pos,
+          [
+            [-30, 3.7],
+            [-5, 4.4],
+            [0, 3.2],
+            [3, 2.6],
+            [4 + rand() * 4, 0.02],
+          ],
+          10,
+          7,
+          rand,
+          0.18,
+        )
+      }
+    }
+  }
+  return batch.build(material)
+}
+
+export function trackKit(material) {
+  const loop = straightLoop(material)
+  const parts = new Map(),
+    shelves = []
+  // Each switch is materialised only after lock. A short second path must
+  // remain in sight as the player banks away from it.
+  return function update(group, frame) {
+    const { phase, d, stage, age, routes = [] } = frame
+    routeFrame(routes)
+    const straight = ['HOME', 'INTRO', 'RUNNING', 'QUESTION_INTRO', 'ANSWERING'].includes(phase)
+    loop(group, frame, straight)
+    const leg = legs[stage]
+    const cut =
+      phase === 'WRONG' ||
+      frame.cliff ||
+      (stage === 3 && phase === 'SUSPENSE' && age > 2.72) ||
+      (phase === 'FAKE_OUT' && (!frame.rescue || age < tuning.bridge))
+    for (const o of shelves) if (o) o.visible = false
+    if (
+      stage < 4 &&
+      (cut ||
+        (stage === 3 &&
+          (phase === 'FAKE_OUT' || phase === 'CORRECT' || (phase === 'SUSPENSE' && age > 2.72))))
+    ) {
+      if (!shelves[stage]) {
+        shelves[stage] = precipice(material, stage)
+        group.add(shelves[stage])
+      }
+      const shelf = shelves[stage]
+      shelf.visible = true
+      shelf.position.copy(station(ends[stage]).origin)
+    }
+    const stop = cut ? ends[stage] : Math.min(end, d + 100)
+    const active = new Set()
+    function show(a, b, branch = 1) {
+      const high = branch === 1 && a < d + 20
+      const key = [a, b, branch, routeKey(b)].join('/')
+      active.add(key)
+      let mesh = parts.get(key)
+      if (!mesh || (high && !mesh.userData.high)) {
+        if (mesh) {
+          group.remove(mesh)
+          mesh.geometry.dispose()
+        }
+        mesh = rails(a, b, material, high, branch)
+        mesh.userData.high = high
+        parts.set(key, mesh)
+        group.add(mesh)
+      }
+      mesh.visible = true
+      mesh.position.y = a > mine && b < forest && frame.speed > 24 && b < d ? -0.32 * (d - b) ** 2 : 0
+    }
+    if (!straight) {
+      const stops = [leg.fork, leg.straight, ends[stage], broken, broken + 9, end]
+        .filter((x) => x > leg.lock - 16)
+        .sort((a, b) => a - b)
+      for (let a = leg.lock - 16; a < stop; ) {
+        const b = Math.min(a + 16, stops.find((x) => x > a) ?? end)
+        if (b > d - 6 && a !== broken) show(a, b)
+        if (b <= a) break
+        a = b
+      }
+      if (routes[stage] && d < leg.straight + 3) {
+        show(leg.fork, leg.straight, -1)
+        show(leg.straight, leg.straight + (stage === 4 ? 23 : 14), -1)
+      }
+    }
+    for (const [key, mesh] of parts)
+      if (!active.has(key)) {
+        mesh.visible = false
+        if (straight || Math.abs(Number(key.split('/')[0]) - d) > 96) {
+          group.remove(mesh)
+          mesh.geometry.dispose()
+          parts.delete(key)
+        }
+      }
   }
 }

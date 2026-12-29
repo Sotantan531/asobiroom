@@ -4,12 +4,15 @@ export const tuning = {
   intro: 1.6,
   run: 0.8,
   board: 0.95,
-  answer: 8,
-  practice: 15,
+  answer: 5,
+  practice: 5,
   lock: 1.05,
-  suspense: 1.3,
-  finalSuspense: 2.4,
-  fake: 2,
+  suspense: 3.4,
+  fake: 1.5,
+  rolling: 22,
+  approach: 40,
+  turn: 36,
+  bridge: 0.72,
   correct: 1.4,
   transition: 3.8,
   wrong: 2.65,
@@ -86,23 +89,25 @@ export const legs = []
 for (let i = 0; i < 5; i++) {
   const prev = legs[i - 1],
     final = i === 4,
-    pace = final ? 6.8 : 10
+    pace = t.rolling
   const entry = [
     [0, i ? 16 : 14],
-    [t.run, 14],
+    [t.run, pace],
     [approach, pace],
   ]
   const opening = prev ? prev.end : 11.2,
     ask = opening + travel(entry, approach).distance
-  const hold = final ? t.finalSuspense : t.suspense
+  const hold = t.suspense
   const windup = [
     [0, pace],
-    [t.lock, final ? 11 : 17],
-    [t.lock + hold, final ? 8 : 12],
+    [3.25, pace],
+    [t.lock + hold, final ? 8 : i === 3 ? 16 : pace],
   ]
   const lock = ask + t.answer * pace,
+    fork = lock + t.approach,
+    straight = fork + t.turn,
     verdict = lock + travel(windup, t.lock + hold).distance
-  const takeoff = verdict + (i === 3 ? 20 : 0)
+  const takeoff = verdict + (i === 3 ? 16 * t.fake : 0)
   const sprint = final
     ? [
         [0, 8],
@@ -113,7 +118,7 @@ for (let i = 0; i < 5; i++) {
         [4.25, 0],
       ]
     : [
-        [0, 12],
+        [0, i === 3 ? 16 : pace],
         [0.48, 30],
         [1.6, i === 1 ? 38 : 32],
         [3.65, i === 2 ? 33 : 29],
@@ -126,6 +131,8 @@ for (let i = 0; i < 5; i++) {
     pace,
     hold,
     lock,
+    fork,
+    straight,
     windup,
     verdict,
     takeoff,
@@ -161,12 +168,19 @@ export function pose(stage, phase, age, duration = t.answer) {
     case 'SUSPENSE':
       return m(l.lock, l.windup, age + (phase === 'SUSPENSE' ? t.lock : 0))
     case 'FAKE_OUT':
-      return { d: l.verdict + age * 10, speed: 10 }
-    case 'WRONG':
-      return {
-        d: l.takeoff + Math.min(1.55, age) * (stage === 4 ? 5 : 9),
-        speed: 12 * (1 - smooth(age / 1.6)),
-      }
+      return { d: l.verdict + age * 16, speed: 16 }
+    case 'WRONG': {
+      const v = stage === 4 ? 8 : stage === 3 ? 16 : t.rolling
+      return m(
+        l.takeoff,
+        [
+          [0, v],
+          [0.25, 0.86 * v],
+          [1.56, 0],
+        ],
+        age,
+      )
+    }
     case 'CORRECT':
     case 'TRANSITION':
       return m(l.takeoff, l.sprint, age + (phase === 'CORRECT' ? 0 : t.correct))
@@ -181,6 +195,7 @@ export class Journey {
     this.phase = 'HOME'
     this.stage = 0
     this.since = 0
+    this.routes = []
     this.score = 0
   }
   enter(phase, time) {
@@ -188,9 +203,9 @@ export class Journey {
     this.phase = phase
     this.onChange(phase)
   }
-  start(time, i = 0, practice = false, pattern = Math.floor(Math.random() * 3)) {
+  start(time, i = 0, practice = false) {
     this.practice = practice
-    this.pattern = pattern
+    this.routes = []
     this.stage = i
     this.history = []
     this.score = 0
@@ -219,6 +234,10 @@ export class Journey {
     }
     if (p === 'ANSWERING') {
       r.lock(time)
+      // Only a committed answer can attach a turnout to the streaming straight.
+      // A timeout carries on straight, with no invented player selection.
+      this.routes = this.routes.slice()
+      this.routes[this.stage] = r.side
       return this.enter('ANSWER_LOCKED', time)
     }
     if (p === 'ANSWER_LOCKED') return this.enter('SUSPENSE', time)
@@ -270,16 +289,17 @@ export class Journey {
     }
   }
   frame(time) {
-    const { phase, stage, round, pattern } = this,
+    const { phase, stage, round } = this,
       age = Math.max(0, time - this.since) * 0.001
     const duration = round?.duration / 1000 || t.answer
     const remaining = phase === 'ANSWERING' ? Math.max(0, (round.end - time) * 0.001) : 0
     return {
       rescue: phase === 'FAKE_OUT' && round?.ok,
+      cliff: stage < 3 && phase === 'SUSPENSE' && age >= 3.03 && !round?.ok,
       phase,
       stage,
       age,
-      pattern,
+      routes: this.routes,
       time: time * 0.001,
       remaining,
       remain: remaining,

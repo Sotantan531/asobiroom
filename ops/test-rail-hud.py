@@ -15,7 +15,7 @@ import {bank,choose} from './quiz.mjs'
 import {zones} from './ride.mjs'
 window.hud = createHud(zones)
 window.all = bank.flat().map(q => choose([q]))
-window.s = {phase:'HOME', best:8531, q:all[0], stage:0, age:3.6, remain:4.4, side:0}
+window.s = {phase:'HOME', best:8531, q:all[0], stage:0, age:0, remain:5, side:0}
 window.display = input => { Object.assign(s,input); hud.draw(s) }
 display({})
 """
@@ -34,12 +34,27 @@ async () => {
     return r
   }
   display({phase:'HOME'})
+  check([...document.querySelectorAll('#menu button')].map(e=>e.id).join() ===
+    'start,help,practice,ranksBtn', 'menu')
   for(const el of document.querySelectorAll('header > *, #menu button, #menu p, h1')) {
     const r = el.getBoundingClientRect()
     check(r.width > 0 && r.left >= -1 && r.top >= -1 &&
           r.bottom <= innerHeight+1 && r.right <= innerWidth+1, el.id || el.tagName)
+    check(el.scrollWidth <= el.clientWidth+1, el.id + ' text overflow')
   }
-  display({phase:'ANSWERING', side:0})
+  const timer = document.querySelector('#timer')
+  for (const practice of [false,true]) {
+    display({phase:'QUESTION_INTRO',age:.86,side:0,practice})
+    check(timer.hidden, 'timer before panel arrival')
+    for (let i=0; i<5; i++) {
+      for (const fraction of [0,.999]) {
+        display({phase:'ANSWERING',age:i+fraction,remain:5-i-fraction})
+        check(!timer.hidden && timer.textContent===String(5-i), 'timer '+i)
+        check(timer.style.backgroundPositionY===(4-i)*25+'%', 'digit '+i)
+      }
+    }
+  }
+  display({phase:'ANSWERING', practice:false, age:.4, remain:4.6, side:0})
   const items = ['#prompt','#left','#right','#timer','#pause','#progress']
   const boxes = items.map(bounds)
   boxes.forEach((a,i)=>boxes.forEach((b,j)=>{
@@ -57,14 +72,17 @@ async () => {
     check(imgs.every(img=>img.hidden===!q.images), q.id + ' images')
   }
   for(const side of [-1,1]) {
-    display({phase:'ANSWERING', side})
+    display({phase:'ANSWERING', stage:3, side:-side})
+    display({phase:'ANSWERING', age:4.999, remain:.001, side})
+    const chosen = document.querySelector(side===1?'#right':'#left')
+    check(chosen.getAttribute('aria-pressed')==='true' && !chosen.disabled, 'last choice')
     display({phase:'ANSWER_LOCKED', age:.52})
+    check(timer.hidden && chosen.disabled, 'locked')
     const selected = bounds(side===1?'#right':'#left')
     check(Math.abs(selected.x+selected.width/2-innerWidth/2) < 1, 'selected centre')
     check(getComputedStyle(document.querySelector(side===1?'#left':'#right')).opacity==='0','other')
     display({phase:'SUSPENSE'})
     check(document.querySelector('#controls').hidden, 'controls remain')
-    display({phase:'FAKE_OUT'})
     check(document.querySelector('#reveal').hidden,'early reveal')
   }
   for (const kind of ['settings','break','training','guide','ranks','result']) {

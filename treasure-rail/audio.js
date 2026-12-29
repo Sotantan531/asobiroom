@@ -1,7 +1,7 @@
 import { jointSpeed, makeEffects, makeRails } from './sound-fx.js'
-import { clamp, smooth, tuning } from './ride.mjs'
+import { clamp, legs, smooth, tuning } from './ride.mjs'
 
-// Offsets inside the four recordings, in seconds. Use the same AudioBuffer across
+// Offsets inside the five recordings, in seconds. Use the same AudioBuffer across
 // transitions. Keep one-shot effects off the looping portions of each recording.
 const loops = {
   title: ['overture', 0, 10.8, 0.04],
@@ -17,7 +17,8 @@ const loops = {
 for (let i = 0; i < 5; i++) loops['leg' + i] = ['expedition', 12 * i + 0.2, 12 * (i + 1) - 0.1, 0.16]
 
 const samples = {
-  brake: ['cavern', 21.16, 23.67, 1.36],
+  release: ['cavern', 21.16, 23.67, 1.36],
+  brake: ['cavern', 21.16, 21.81, 1.52],
   debris: ['cavern', 12.23, 15.69, 0.61],
   stone: ['cavern', 13.4, 15.74, 0.62],
   gate: ['cavern', 15.81, 17.96, 0.85],
@@ -28,7 +29,9 @@ const samples = {
   loss: ['overture', 11.92, 17.72, 0.4],
   victory: ['overture', 17.92, 25.36, 0.58],
 }
-const contactTime = [1.17, 1.51, 1.05, 1.5, 1.51]
+const contactTime = [1.1, 1.44, 0.95, 1.6, 1.56]
+const edge = 0.25
+const beats = [0.04, 0.84, 1.53, 2.12, 2.63]
 
 // Crossfade each loop's tail into its leading edge at decode time, once.
 // Advance the actual loop start past the overlap to keep the seam continuous.
@@ -241,7 +244,7 @@ export function createAudio() {
   }
 
   function events(frame) {
-    const { phase, age, stage, remaining, pattern } = frame
+    const { phase, age, stage, remaining, d, side } = frame
     const enter = phase !== last?.phase || last?.stage !== stage || age < last.age
     const crossed = (t) => age >= t && (enter || last.age < t)
     if (enter) {
@@ -253,17 +256,13 @@ export function createAudio() {
       }
       if (phase === 'INTRO' || (phase === 'RUNNING' && !['TRANSITION', 'INTRO'].includes(last?.phase))) {
         play('start')
-        play('brake')
+        play('release')
       }
       if (phase === 'QUESTION_INTRO') {
         play('chain')
         if (stage === 4) play('open')
       }
-      if (phase === 'ANSWER_LOCKED') play('lock')
-      if (phase === 'FAKE_OUT') {
-        play(['rush', 'debris', 'stone'][pattern])
-        if (pattern === 2) play('stop')
-      }
+      if (phase === 'ANSWER_LOCKED') play(side ? 'lock' : 'timeout', side)
       if (phase === 'CORRECT') {
         play(stage === 3 ? 'impact' : 'gem')
         play('warp')
@@ -275,7 +274,6 @@ export function createAudio() {
       if (phase === 'WRONG') {
         play('brake')
         play('stop')
-        play('break')
       }
       if (phase === 'FINISH') play('open')
     }
@@ -288,11 +286,20 @@ export function createAudio() {
     )
       play('tick')
     if (phase === 'SUSPENSE') {
-      if (crossed(0.03) || crossed(0.63) || (stage === 4 && crossed(1.36))) play('heart')
+      // Trigger on the actual switch, not a guessed delay from the panel animation.
+      // Only the chosen side affects this sound. Both outcomes travel the same route.
+      const { fork, straight } = legs[stage]
+      if (side && d >= fork && d < straight && (enter || last.d < fork)) play('points', side)
+      if (side && d >= straight && d < straight + 4 && (enter || last.d < straight)) play('splice', side)
+      if (beats.some((t) => crossed(t) && age - t < 0.14)) play('heart')
       if (stage === 4 && crossed(0.43)) play('stone')
     }
-    if (phase === 'FAKE_OUT' && frame.rescue && crossed(1.1)) play(pattern === 0 ? 'rush' : 'gate')
+    if (phase === 'FAKE_OUT') {
+      if (crossed(0.18)) play('heart')
+      if (frame.rescue && crossed(tuning.bridge)) play('connect')
+    }
     if (phase === 'WRONG') {
+      if (crossed(edge)) play('break')
       if (crossed(contactTime[stage])) {
         play(['burst', 'stone', 'plunge', 'spray', 'gate'][stage])
         if (stage === 0 || stage === 4) play('impact')
@@ -320,14 +327,15 @@ export function createAudio() {
     const crossing = phase === 'TRANSITION' && age >= 2.85
     const hold = phase === 'SUSPENSE'
     const lock = phase === 'ANSWER_LOCKED'
-    const quiet = hold
-      ? 1 - smooth((age - (stage === 4 ? tuning.finalSuspense : tuning.suspense) + 0.54) / 0.3)
-      : 1
-    const airborne = fake || wrong
-    const volume = end ? 0 : quiet * (airborne ? 0.12 : hold ? 0.52 : 1)
+    // Q4 keeps rolling straight across the apparent gap. No free-fall sound
+    // unless the cart actually runs off the edge in WRONG.
+    const hush = fake ? tuning.fake : hold && stage !== 3 ? tuning.suspense : Infinity
+    const quiet = 1 - smooth((age - hush + 0.54) / 0.3)
+    const airborne = wrong && age >= edge
+    const volume = end ? 0 : quiet * (airborne ? 0.12 : hold || fake ? 0.64 : 1)
     const env = crossing && stage < 4 ? stage + 1 : stage
     const urgency = phase === 'ANSWERING' ? smooth(1 - remaining / 5) : 0
-    const cue = title ? 'title' : end || airborne || hold || (stage === 4 && sprint) ? '' : 'leg' + stage
+    const cue = title ? 'title' : end || wrong || fake || hold || (stage === 4 && sprint) ? '' : 'leg' + stage
     if (stageMusic && cue !== stageMusic) layer(stageMusic, 0, 1, 0, hold ? 0.06 : 0.13)
     stageMusic = cue
     if (cue) {
@@ -344,10 +352,11 @@ export function createAudio() {
     layer('clatter', (0.08 + v * 0.15) * roll, 0.61 + v, 880 + 3030 * v, 0.054)
     const bend = clamp(Math.abs(curve))
     layer('flange', bend > 0.035 ? bend * 0.16 * roll : 0, 1, 1200 + 930 * v + 340 * bend, 0.08)
+    const fall = airborne ? smooth((age - edge) / (contactTime[stage] - edge)) : 0
     const gust = airborne
-      ? (wrong ? 0.24 * smooth((contactTime[stage] - age) / 0.16) : 0.19) * smooth(age)
+      ? (0.08 + 0.24 * fall) * smooth((contactTime[stage] - age) / 0.16)
       : v * v * volume * 0.25
-    layer('wind', gust, 1, 240 + 1050 * (airborne ? smooth(age) : v), 0.052)
+    layer('wind', gust, 1, 240 + 1050 * (airborne ? fall : v), 0.052)
     if (!last || last.stage !== stage || last.phase !== phase) {
       echoSend.gain.setTargetAtTime((stage < 2 || stage === 4) && !hold ? 0.24 : 0.06, ctx.currentTime, 0.071)
     }

@@ -1,4 +1,4 @@
-import { slot, legacy } from './express/persistence.mjs'
+import { slot, legacy } from './persistence.mjs'
 const book = slot('asobiroom.dev.treasure-rail.v1', () => ({}), legacy)
 export const data = book.value
 export const save = () => book.save(data)

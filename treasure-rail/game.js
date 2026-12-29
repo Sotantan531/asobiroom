@@ -19,7 +19,6 @@ let simulated = 0,
   animation,
   view,
   controls,
-  pattern,
   at,
   deck,
   started = false,
@@ -65,6 +64,7 @@ function home() {
   journey.round = journey.q = null
   journey.practice = false
   journey.history = []
+  journey.routes = []
   journey.enter('HOME', now())
   warmAnswers(bank[0], data.recent)
   tick(true)
@@ -81,7 +81,7 @@ function start(stage = 0, practice = false) {
       img.src = src
     })
   }
-  journey.start(now(), stage, practice, pattern)
+  journey.start(now(), stage, practice)
   if (started && !stage) journey.next(now())
   started = true
   tick(true)
@@ -139,7 +139,6 @@ function state() {
   }
 }
 async function init() {
-  if (/^#(?:line|ch)=/.test(location.hash)) return location.replace('./express/' + location.hash)
   view = await createView($('world'), manual)
   if (data.quality) view.quality(data.qualityMax ? 2.5 : data.quality)
   controls = bindControls({
@@ -175,9 +174,6 @@ async function init() {
   if (manual)
     window.rail = {
       state,
-      pattern: (i) => {
-        pattern = i
-      },
       step(ms = 0) {
         if (!clock.paused) simulated += ms
         tick()
@@ -196,8 +192,5 @@ init().catch((error) => {
   const retry = document.createElement('button')
   retry.textContent = '再読み込み'
   retry.onclick = () => location.reload()
-  const legacy = document.createElement('a')
-  legacy.textContent = '星図の特急で遊ぶ'
-  legacy.href = './express/'
-  $('loading').append(retry, legacy)
+  $('loading').append(retry)
 })

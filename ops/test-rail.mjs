@@ -4,8 +4,20 @@ import { test } from 'node:test'
 import { bank } from '../treasure-rail/quiz.mjs'
 import { statSync } from 'node:fs'
 import { choose, gate, Journey, legs, pose, Round, tuning, zones } from '../treasure-rail/ride.mjs'
-import { bank as priorBank } from '../treasure-rail/express/quiz.mjs'
-import { center, end, forest, lens, mine, pit, ruins, shrine, station } from '../treasure-rail/course.js'
+import { readFileSync } from 'node:fs'
+import {
+  routeFrame,
+  forkX,
+  center,
+  end,
+  forest,
+  lens,
+  mine,
+  pit,
+  ruins,
+  shrine,
+  station,
+} from '../treasure-rail/course.js'
 import { trackKit } from '../treasure-rail/track.js'
 import { Group, MeshBasicMaterial, PerspectiveCamera } from '../billiards/vendor/three.module.min.js'
 
@@ -80,8 +92,8 @@ test('repeat journeys avoid recent questions and can restart an exhausted pool',
 
 const start = 12345.25
 for (const [mode, practice, duration] of [
-  ['normal', false, 8000],
-  ['practice', true, 15000],
+  ['normal', false, 5000],
+  ['practice', true, 5000],
 ]) {
   const end = start + duration
   const fresh = (side = 1) =>
@@ -180,8 +192,10 @@ for (const [mode, practice, duration] of [
 
 test('all 150 existing IDs and answer pairs remain playable', () => {
   const rows = new Map(bank.flat().map((q) => [q.id, q]))
-  assert.equal(priorBank.flat().length, 150)
-  for (const q of priorBank.flat()) {
+  const priorBank = JSON.parse(readFileSync(new URL('rail-legacy-answers.json', import.meta.url), 'utf8'))
+  assert.equal(priorBank.length, 150)
+  for (const [id, correct, wrong] of priorBank) {
+    const q = { id, correct, wrong }
     const current = rows.get(q.id)
     assert(current, q.id)
     assert.equal(current.correct, q.correct)
@@ -222,21 +236,21 @@ test('slow first render of a question leaves the full answer interval', () => {
   assert.equal(j.phase, 'QUESTION_INTRO')
   j.tick(start + 40000, true)
   assert.equal(j.phase, 'ANSWERING')
-  near(j.frame(start + 40000).remaining, 8)
-  assert(j.round.select(j.q.right, start + 47999))
+  near(j.frame(start + 40000).remaining, 5)
+  assert(j.round.select(j.q.right, start + 44999))
   j.tick(start + 60000, true)
   assert.equal(j.phase, 'ANSWER_LOCKED')
-  assert.equal(j.round.at, start + 48000)
+  assert.equal(j.round.at, start + 45000)
   assert.equal(j.score, 0)
 })
 
-function journey({ pattern = 0, miss = -1, empty = false, practice = -1 }) {
+function journey({ miss = -1, empty = false, practice = -1 }) {
   const log = []
   const j = new Journey(
     (phase) => log.push(phase),
     (stage) => choose(bank[stage], [], () => (stage % 2) * 0.75),
   )
-  j.start(start, Math.max(0, practice), practice >= 0, pattern)
+  j.start(start, Math.max(0, practice), practice >= 0)
   let score = 0,
     answers = 0,
     expected = true
@@ -259,7 +273,7 @@ function journey({ pattern = 0, miss = -1, empty = false, practice = -1 }) {
       assert(!j.frame(since).win)
       if (phase === 'FAKE_OUT') {
         assert.equal(stage, 3)
-        assert.equal(j.pattern, pattern)
+        assert.equal(j.routes[3], round.side)
         assert.equal(j.frame(t - 1).rescue, expected)
       }
     }
@@ -302,18 +316,13 @@ function journey({ pattern = 0, miss = -1, empty = false, practice = -1 }) {
   return log.slice(0, -1)
 }
 
-for (const pattern of [0, 1, 2]) {
-  test(`feint ${pattern}: success and loss take the same path until the rescue`, () => {
-    const clear = journey({ pattern })
-    const fail = journey({ pattern, miss: 3 })
-    assert.deepEqual(
-      clear.slice(0, clear.indexOf('FAKE_OUT') + 1),
-      fail.slice(0, fail.indexOf('FAKE_OUT') + 1),
-    )
-    assert.equal(fail.at(-2), 'WRONG')
-    assert.equal(clear.at(-2), 'FINISH')
-  })
-}
+test('Q4: success and loss take the same path until the cliff', () => {
+  const clear = journey({})
+  const fail = journey({ miss: 3 })
+  assert.deepEqual(clear.slice(0, clear.indexOf('FAKE_OUT') + 1), fail.slice(0, fail.indexOf('FAKE_OUT') + 1))
+  assert.equal(fail.at(-2), 'WRONG')
+  assert.equal(clear.at(-2), 'FINISH')
+})
 
 for (const stage of zones.keys()) {
   test(`stage ${stage + 1}: wrong choice, timeout, practice and retry`, () => {
@@ -324,11 +333,11 @@ for (const stage of zones.keys()) {
   })
 }
 
-test('arc length, unit tangents, constant gauge and the intentional drop at the recovery rail', () => {
+test('arc length, unit tangents, constant gauge and seamless turns on the committed route', () => {
   assert(
     0 < mine && mine < forest && forest < ruins && ruins < pit && pit < shrine && shrine < gate && gate < end,
   )
-  const drop = pit + 20
+  routeFrame([-1, 1, 1, -1, -1])
   let previous = center(0)
   for (let d = 0.25; d <= end; d += 0.25) {
     const row = station(d)
@@ -343,8 +352,7 @@ test('arc length, unit tangents, constant gauge and the intentional drop at the 
     near(row.f.dot(row.u), 0)
     near(row.r.dot(row.u), 0)
     const delta = row.origin.clone().sub(previous)
-    if (d >= drop && d - 0.25 < drop) delta.y += 9.8
-    near(delta.length(), 0.25, 1e-6)
+    near(delta.length(), 0.25, 0.00002)
     assert(delta.normalize().dot(row.f) > 0.999)
     previous = row.origin
   }
@@ -373,26 +381,113 @@ test('first-person lens stays at rider height, opens on acceleration and looks d
   }
 })
 
-test('the lower rail is visible only for a correct rescue, with a separate bridge transform per pattern', () => {
-  const mat = new MeshBasicMaterial()
-  const group = new Group()
-  const track = trackKit(mat)
-  const poses = []
-  for (const pattern of [0, 1, 2]) {
-    for (const rescue of [false, true]) {
-      const age = 1.2
-      track(group, { phase: 'FAKE_OUT', stage: 3, pattern, rescue, age, ...pose(3, 'FAKE_OUT', age) })
-      const visible = group.children.filter((m) => m.visible)
-      if (!rescue) assert.equal(visible.length, 0)
-      else {
-        assert(visible.length > 0)
-        const moving = visible.find((m) => m.position.lengthSq() > 1e-4)
-        assert(moving)
-        poses.push(moving.position.toArray())
-      }
-    }
+test('straight sections loop without any fork until the 5 second deadline', () => {
+  const group = new Group(),
+    mat = new MeshBasicMaterial(),
+    track = trackKit(mat)
+  const j = new Journey(undefined, (i) => choose(bank[i], []))
+  j.start(0)
+  j.tick(3350)
+  assert.equal(j.round.duration, 5000)
+  let template
+  for (let time = 3350; time < 8350; time += 50) {
+    j.round.select(time % 100 ? -1 : 1, time)
+    const frame = j.frame(time)
+    track(group, frame)
+    assert.deepEqual(frame.routes, [])
+    assert.equal(frame.speed, 22)
+    near(station(frame.d).f.x, 0)
+    const visible = group.children.filter((o) => o.visible)
+    assert.equal(visible.length, 8)
+    template ??= visible[0].geometry
+    assert.equal(template, visible[0].geometry)
   }
-  assert.equal(new Set(poses.map((p) => JSON.stringify(p))).size, 3)
+  j.round.select(-1, 8349)
+  j.tick(8350)
+  assert.deepEqual(j.routes, [-1])
+  assert.equal(j.round.select(1, 8351), false)
+  track(group, j.frame(8350))
+  assert(group.children.filter((o) => o.visible).every((o) => o.geometry !== template))
   for (const mesh of group.children) mesh.geometry.dispose()
   mat.dispose()
+})
+for (const side of [-1, 1]) {
+  for (const stage of zones.keys()) {
+    test(
+      'stage ' +
+        (stage + 1) +
+        ' side ' +
+        side +
+        ': level until fork, bank only through turn, level on straight and fall',
+      () => {
+        const cam = new PerspectiveCamera(60, 16 / 9, 0.05, 200),
+          direct = lens(cam),
+          l = legs[stage]
+        routeFrame(Array(stage).fill(0).concat(side))
+        const mid = station((l.fork + l.straight) / 2)
+        assert(mid.f.x * side > 0.62)
+        near(station(l.fork).f.x, 0)
+        near(station(l.straight).f.x, 0)
+        near((center(l.straight).x - center(l.fork).x) * side, forkX)
+        assert(l.verdict - l.straight > 12)
+        let t = 1,
+          bent = false
+        for (const [phase, span] of [
+          ['ANSWERING', 5],
+          ['ANSWER_LOCKED', 1.05],
+          ['SUSPENSE', 3.4],
+          ['FAKE_OUT', 1.5],
+          ['WRONG', 2.65],
+          ['CORRECT', 1.4],
+          ['TRANSITION', 2.8],
+        ]) {
+          if (phase === 'FAKE_OUT' && stage !== 3) continue
+          for (let age = 0; age < span; age += 0.025) {
+            const f = { phase, age, side, stage, time: (t += 0.025), ...pose(stage, phase, age) }
+            direct(f, false)
+            cam.updateMatrixWorld()
+            const horizontalY = cam.matrixWorld.elements[1]
+            if (phase === 'SUSPENSE' && f.d > l.fork && f.d < l.straight) {
+              if (Math.abs(horizontalY) > 0.15) bent = true
+              assert(horizontalY * side <= 0)
+            } else {
+              near(f.bank, 0)
+              near(horizontalY, 0)
+            }
+          }
+        }
+        assert(bent)
+        routeFrame()
+      },
+    )
+  }
+}
+test('Q4 both see the ledge, only a correct answer continues across the ravine', () => {
+  for (const rescue of [false, true]) {
+    const group = new Group(),
+      mat = new MeshBasicMaterial(),
+      track = trackKit(mat)
+    function reach(age) {
+      const f = {
+        phase: 'FAKE_OUT',
+        stage: 3,
+        routes: [-1, 1, 1, 1],
+        rescue,
+        age,
+        ...pose(3, 'FAKE_OUT', age),
+      }
+      track(group, f)
+      const base = center(legs[3].takeoff)
+      return group.children
+        .filter((o) => o.visible)
+        .some((m) => {
+          m.geometry.computeBoundingBox()
+          return m.geometry.boundingBox.min.z + m.position.z < base.z - 54
+        })
+    }
+    assert(!reach(0.7))
+    assert.equal(reach(1.2), rescue)
+    for (const mesh of group.children) mesh.geometry.dispose()
+    mat.dispose()
+  }
 })

@@ -55,6 +55,37 @@ with sync_playwright() as p:
     pg.goto(url+'?test=1')
     pg.wait_for_function('!!window.rail',timeout=60000)
 
+    if not args.dom:
+        # Observe the live scene and camera without substituting a renderer or track.
+        # Only the switch/exit rail sections have a near/far geometry flag.
+        pg.evaluate("""async () => {
+          const {Scene, Vector3} = await import('../billiards/vendor/three.module.min.js')
+          const {station} = await import('./course.js')
+          const {legs} = await import('./ride.mjs')
+          const original = Scene.prototype.onBeforeRender
+          Scene.prototype.onBeforeRender = function(renderer,scene,camera,...rest) {
+            if (camera.isPerspectiveCamera) {
+              const leg = legs[rail.state().stage]
+              const fork = station(leg.fork).origin
+              const beyond = station(leg.takeoff + 8).origin
+              const view = {segments:0, left:false, right:false, bridge:false,
+                            yaw:camera.getWorldDirection(new Vector3()).x}
+              scene.traverseVisible(obj => {
+                if (!obj.isMesh || !Object.hasOwn(obj.userData,'high')) return
+                view.segments++
+                const g = obj.geometry
+                if (!g.boundingBox) g.computeBoundingBox()
+                const {min,max} = g.boundingBox
+                view.left ||= min.x < fork.x - 6
+                view.right ||= max.x > fork.x + 6
+                view.bridge ||= min.z < beyond.z
+              })
+              window.railView = view
+            }
+            return original.call(this,renderer,scene,camera,...rest)
+          }
+        }""")
+
     def state():
         return pg.evaluate('rail.state()')
 
@@ -85,6 +116,12 @@ with sync_playwright() as p:
                 'type':event,'touchPoints':[] if x is None else [dict(x=x,y=310,id=21)]
             })
 
+    def check_straight(s):
+        assert len(s['routes']) <= s['stage'],s
+        if not args.dom:
+            view = pg.evaluate('railView')
+            assert view['segments']==0 and abs(view['yaw'])<.01,view
+
     def ask(stage,practice=False):
         if state()['phase']=='INTRO':
             finish_phase(1600,'RUNNING')
@@ -93,14 +130,20 @@ with sync_playwright() as p:
         assert pg.locator('#left').is_visible() and pg.locator('#timer').is_hidden()
         s = finish_phase(950,'ANSWERING')
         assert s['stage']==stage and s['practice']==practice, s
-        assert s['until']==(15000 if practice else 8000),s
-        assert pg.locator('#timer').is_visible()
+        assert s['until']==5000,s
+        assert pg.locator('#timer').is_visible() and pg.locator('#timer').inner_text()=='5'
+        check_straight(s)
         return s
 
-    def reveal(stage,success,pattern=None):
+    def reveal(stage,success):
         s = state()
         selected = s['side']
-        step(s['until'],'ANSWER_LOCKED')
+        direction = {-1:'left',0:'idle',1:'right'}[selected]
+        key = 'q'+str(stage+1)+'-'+direction+('-win' if success else '-loss')
+        check_straight(step(s['until']-1,'ANSWERING'))
+        assert pg.locator('#timer').inner_text()=='1'
+        locked = step(1,'ANSWER_LOCKED')
+        assert locked['routes'][stage]==selected and locked['score']==s['score'],locked
         # Attempts to switch during the lock cannot affect score or UI.
         press(-selected if selected else 1)
         assert step(570,'ANSWER_LOCKED')['side']==selected
@@ -109,17 +152,45 @@ with sync_playwright() as p:
             assert abs(panel['x']+panel['width']/2-pg.viewport_size['width']/2)<1
         else:
             assert '時間切れ' in pg.locator('#reveal').inner_text()
-        finish_phase(1050,'SUSPENSE')
+        finish_phase(1049,'ANSWER_LOCKED')
+        step(1,'SUSPENSE')
         assert pg.locator('#reveal').is_hidden() and pg.locator('#controls').is_hidden()
+        if not args.dom and selected:
+            view = pg.evaluate('railView')
+            assert view['left'] and view['right'] and abs(view['yaw'])<.01,view
         if stage==3:
-            finish_phase(1300,'FAKE_OUT')
-            fake = step(1400,'FAKE_OUT')
+            snap(key+'-fork')
+        turn = step(1570,'SUSPENSE')
+        assert turn['routes'][stage]==selected and not turn['cliff']
+        if not args.dom:
+            yaw = pg.evaluate('railView.yaw')
+            assert selected*yaw>.3 if selected else abs(yaw)<.01,(selected,yaw)
+        if stage==3:
+            snap(key+'-turn')
+        straight = step(1230,'SUSPENSE')
+        assert straight['score']==s['score'] and not straight['cliff']
+        assert pg.locator('#reveal').is_hidden()
+        if not args.dom:
+            assert abs(pg.evaluate('railView.yaw'))<.01
+        before = finish_phase(3399,'SUSPENSE')
+        assert before['cliff']==(stage<3 and not success),before
+        if stage==3:
+            step(1,'FAKE_OUT')
+            early = step(719,'FAKE_OUT')
+            assert early['score']==s['score'] and pg.locator('#reveal').is_hidden()
+            if not args.dom:
+                assert not pg.evaluate('railView.bridge')
+            snap(key+'-cliff')
+            late = step(1,'FAKE_OUT')
+            assert late['rescue']==success,late
+            if not args.dom:
+                assert pg.evaluate('railView.bridge')==success
+            step(570,'FAKE_OUT')
+            snap(key+'-exit')
+            finish_phase(1499,'FAKE_OUT')
             assert pg.locator('#reveal').is_hidden()
-            if pattern is not None:
-                assert fake['pattern']==pattern,fake
-                snap('fake-'+str(pattern))
-        finish_phase(2000 if stage==3 else 2400 if stage==4 else 1300,
-                     'CORRECT' if success else 'WRONG')
+            print(key,'cliff at 719 ms, bridge at 720 ms:',success,flush=True)
+        step(1,'CORRECT' if success else 'WRONG')
         if success:
             step(460,'CORRECT')
             assert pg.locator('#stamp').is_visible()
@@ -153,13 +224,12 @@ with sync_playwright() as p:
         tap(option)
     pg.locator('#quality').select_option('1')
     tap('#break [data-close]')
-    pg.evaluate('rail.pattern(0)')
     tap('#start')
     pg.wait_for_function('audioContexts.some(c => c.state==="running")')
     assert state()['phase']=='INTRO'
     for i in range(5):
         start = ask(i)
-        step(3440,'ANSWERING')
+        step(440,'ANSWERING')
         assert pg.locator('#timer').inner_text()=='5'
         snap('area'+str(i+1))
         if i==0:
@@ -199,12 +269,15 @@ with sync_playwright() as p:
             if state()['paused']:
                 tap('#break [data-close]')
             press(-start['right'])
-            step(state()['until']-1,'ANSWERING')
+            for digit in '4321':
+                check_straight(step(1000,'ANSWERING'))
+                assert pg.locator('#timer').inner_text()==digit
+            check_straight(step(state()['until']-1,'ANSWERING'))
             pg.keyboard.press('Enter')
             assert state()['phase']=='ANSWERING'
         press(start['right'])
         assert state()['side']==start['right']
-        reveal(i,True,0 if i==3 else None)
+        reveal(i,True)
         print('Stage',i+1,state()['stats'],flush=True)
 
     finished = state()
@@ -234,16 +307,17 @@ with sync_playwright() as p:
         assert '未選択' not in pg.locator('#log').inner_text()
         tap('#result [data-home]')
         assert pg.locator('#best').inner_text()==best
-    for pattern in [1,2]:
-        pg.evaluate('pattern=>rail.pattern(pattern)',pattern)
+    # Force both physical directions in addition to the win/loss paths above.
+    for side in [-1,1]:
         tap('#practice')
         tap('#stages [data-stage="3"]')
         s = ask(3,True)
-        press(s['right'])
-        press(s['right'])
+        press(-side)
+        press(side)
         assert state()['phase']=='ANSWERING'
-        reveal(3,True,pattern)
-        assert pg.locator('#result h2').inner_text()=='正解！'
+        reveal(3,side==s['right'])
+        if side==s['right']:
+            assert pg.locator('#result h2').inner_text()=='正解！'
         tap('#result [data-home]')
     tap('#start')
     ask(0)

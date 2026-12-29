@@ -42,10 +42,6 @@
         <symbol id="book" viewBox="0 0 24 24">
           <path d="M2 5Q7 2 12 6Q17 2 22 5V20Q17 17 12 21Q7 17 2 20ZM12 6V20" />
         </symbol>
-        <symbol id="star" viewBox="0 0 24 24">
-          <path d="M12 1L15 9L23 12L15 15L12 23L9 15L1 12L9 9Z" />
-          <path d="M17 5L19 3M19 19L17 17M5 5L7 7M5 19L7 17" />
-        </symbol>
         <symbol id="gear" viewBox="0 0 24 24">
           <path
             d="M14 2H10L9 5L7 6L4 5L2 9L4 11V13L2 15L4 19L7 18L9 19L10 22H14L15 19L17 18L20 19L22 15L20 13V11L22 9L20 5L17 6L15 5Z"
@@ -76,7 +72,7 @@
       <section id="home" hidden>
         <h1><img src="./ui/logo.webp" alt="トロッコアドベンチャー" /></h1>
         <div id="menu">
-          <p>５問連続正解で、黄金の宝物庫へ</p>
+          <p>１問５秒。５問連続正解で宝物庫へ</p>
           <button id="start" class="gold">
             スタート<svg><use href="#chevron" /></svg>
           </button>
@@ -86,9 +82,6 @@
             </button>
             <button id="practice">
               <svg><use href="#map" /></svg>練習
-            </button>
-            <button id="express">
-              <svg><use href="#star" /></svg>星図の特急
             </button>
             <button id="ranksBtn" data-ranks>
               <svg><use href="#cup" /></svg>ランキング
@@ -120,7 +113,7 @@
             <span class="face"><b></b><img alt="" /></span>
           </button>
         </div>
-        <div id="timer" role="timer" hidden></div>
+        <div id="timer" role="timer" aria-label="残り秒数" hidden></div>
         <div id="reveal" aria-live="polite" hidden>
           <img id="stamp" src="./ui/correct.webp" alt="正解" hidden />
           <strong></strong>
@@ -133,14 +126,15 @@
       <section id="guide" hidden>
         <h2>遊び方</h2>
         <p>
-          溶岩洞窟から黄金神殿へ。<b>５問連続正解</b>で宝物庫の扉が開きます。１問でも間違えるか、答えを選ばず時間切れになると冒険終了です。
+          <b>１問５秒</b
+          >。左右のパネルをクリックかタップで選びます。スワイプでも選べます。残り０秒まで何度でも変更できます。
         </p>
         <p>
-          左右の答えをタップ、または左右にスワイプして選択。<b>残り０秒で確定</b>するまで何度でも選び直せます。
+          ０秒で答えが確定すると、選んだパネルが中央に移動します。その先で選んだ側に進み、カーブの間だけ画面が傾きます。
         </p>
-        <p>
-          制限時間は１問８秒。正解で1,000点。最後に選んだときの残り時間に応じて、最大1,000点を加算します。
-        </p>
+        <p>第４問はどちらに曲がっても崖が出現。正解の先にはレールが続いています。</p>
+        <p><b>５問連続正解</b>で黄金の宝物庫に到着。誤答や未選択で冒険終了です。</p>
+        <p>正解で1,000点。最後に選んだ時点の残り時間に応じて、さらに最大1,000点を獲得します。</p>
         <p>
           <kbd>←</kbd> <kbd>→</kbd> または <kbd>A</kbd> <kbd>D</kbd> で選択<br /><kbd>Esc</kbd>
           で一時停止・再開
@@ -149,7 +143,7 @@
       </section>
       <section id="training" hidden>
         <h2>練習</h2>
-        <p>好きな場所で１問ずつ挑戦できます。<br />制限時間は15秒。記録には残りません。</p>
+        <p>好きな場所で１問ずつ挑戦できます。<br />制限時間は５秒。記録には残りません。</p>
         <div id="stages"></div>
         <button data-close>戻る</button>
       </section>

@@ -100,20 +100,24 @@ function drawChoice(phase, side, age, reduced) {
 }
 
 function drawTime(remain, reduced) {
-  const value = Math.max(1, Math.ceil(remain))
+  const value = Math.min(5, Math.max(1, Math.ceil(remain)))
   const clock = $('timer')
   if (clock.textContent !== String(value)) {
     clock.textContent = value
-    clock.className = value <= 5 ? 'gold-digit' : ''
     clock.style.backgroundPositionY = (value - 1) * 25 + '%'
   }
-  const hit = reduced || value > 5 ? 0 : 1 - smooth((value - remain) / 0.17)
-  const scale = 'scale(' + (1 + 0.104 * hit) + ')'
+  // Constrain the pulse to the centre gap, even at the opening tick.
+  const hit = reduced ? 0 : 1 - smooth((value - remain) / 0.17)
+  const scale = 'scale(' + (1 - 0.13 * hit) + ')'
   if (clock.style.transform !== scale) clock.style.transform = scale
 }
 
 export function createHud(zones) {
   const dialog = $('overlay')
+  // Keep real text until the embossed five-frame sprite has loaded.
+  const digits = new Image()
+  digits.onload = () => $('timer').classList.add('gold-digit')
+  digits.src = './ui/timer.webp'
   const plates = zones.map((zone, i) => {
     const stageButton = child('button', zone)
     stageButton.dataset.stage = i

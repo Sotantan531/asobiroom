@@ -1,6 +1,5 @@
-import { createRescue } from './rescue.js'
 import * as T from '../billiards/vendor/three.module.min.js'
-import { lens, forest, shrine, ruins, mine, center } from './course.js'
+import { lens, forest, shrine, ruins, mine, center, routeFrame, forkX, forkShortening } from './course.js'
 import { gate, smooth, clamp } from './ride.mjs'
 import { trackKit } from './track.js'
 import { createWorld } from './world.js'
@@ -31,9 +30,7 @@ export async function createView(canvas, manual) {
     smoke = particles(kit),
     post = streaks()
   const { uniforms } = surface
-  temple.group.position.copy(center(gate))
-  const rescue = createRescue(surface.material)
-  kit.add(rescue.group)
+
   scene.add(kit, temple.group)
   scene.background = new T.Color()
   const sky = new T.Color()
@@ -86,6 +83,7 @@ export async function createView(canvas, manual) {
       }
     }
     prev = time
+    routeFrame(f.routes)
     camera(f, manual || force)
     const daylight = smooth((d - forest + 12) / 15)
     const height = smooth((d - ruins + 15) / 45)
@@ -103,10 +101,15 @@ export async function createView(canvas, manual) {
     uniforms.clock.value = time
     scenery(d, uniforms.range.value)
     route(kit, f)
-    rescue.update(f)
     smoke(f, canvas.height)
     temple.group.visible = d > shrine - 80
-    if (temple.group.visible) temple.update({ ...f, s: d - gate })
+    if (temple.group.visible) {
+      const forkSide = f.routes[4] || 0
+      temple.group.position.copy(center(gate))
+      temple.group.position.x -= forkSide * forkX
+      if (forkSide) temple.group.position.z -= forkShortening
+      temple.update({ ...f, s: d - gate, forkSide, forkX, forkShortening })
+    }
     renderer.info.reset()
     if (d < shrine - 32 && quality !== 1) post.draw(renderer, scene, cam, f, canvas.width, canvas.height)
     else renderer.render(scene, cam)

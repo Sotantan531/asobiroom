@@ -99,10 +99,38 @@ export function makeEffects(ctx, noise, effects) {
         }
         break
       case 'lock':
-        latch(0, 0.2)
-        voice(0, 0.56, 1310, 271, 0.4, 0.6, -0.6, 1, 0.13)
+        latch(0, side * 0.5)
+        voice(0, 0.56, 1310, 271, 0.4, side * 0.61, 0, 1, 0.13)
         voice(0.17, 0.34, 125, 52, 0.18)
-        latch(0.18, -0.2)
+        latch(0.18, 0)
+        break
+      case 'timeout':
+        voice(0, 0.51, 795, 168, 0.135)
+        for (const p of [-1, 1]) voice(0, 0.55, 1290, 273, 0.25, 0, p, 1, 0.16)
+        break
+      case 'points': {
+        // A pair of wheels hits the frog, then the flanges drag into the bend.
+        const p = side * 0.8
+        latch(0, -p * 0.38)
+        latch(0.064, p * 0.25)
+        voice(0, 0.34, 243, 82, 0.19, 0, p)
+        voice(0.031, 0.68, 680, 2857, 0.36, -p, p, 1.1, 0.21)
+        voice(0.08, 1.12, 1090, 1475, 0.24, 0, p, 14, 0.31)
+        break
+      }
+      case 'splice':
+        latch(0, side * 0.4)
+        voice(0, 0.33, 182, 54, 0.17, side * 0.4, 0)
+        voice(0.012, 0.4, 2620, 410, 0.24, -side * 0.57, 0, 1, 0.08)
+        break
+      case 'connect':
+        // The two lengths of steel snap into place above the chasm.
+        for (const p of [-1, 1]) {
+          voice(0, 0.45, 235, 2070, 0.34, p, 0, 1.25, 0.125)
+          latch(0.14, p * 0.29)
+          voice(0.14, 0.45, 948, 918, 0.057, p * 0.29)
+        }
+        voice(0.14, 0.43, 184, 51, 0.22)
         break
       case 'heart':
         voice(0, 0.32, 118, 46, 0.18, -0.05, 0, 0, 0.026)
@@ -170,6 +198,8 @@ export function makeEffects(ctx, noise, effects) {
         break
       case 'stop':
         voice(0, 0.47, 2785, 233, 0.211, -0.28, 0.28, 2.5, 0.043)
+        voice(0, 0.31, 3070, 582, 0.34, 0.55, 0.21, 11, 0.13)
+        voice(0.02, 0.26, 1390, 662, 0.049, -0.31, -0.09, 0, 0.085)
         voice(0.012, 0.39, 798, 181, 0.061, 0.21)
         voice(0.207, 0.32, 166, 59, 0.14)
         latch(0.217, -0.11)

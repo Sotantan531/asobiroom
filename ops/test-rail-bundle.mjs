@@ -52,6 +52,7 @@ for (const req of [
 }
 const root = await worker.fetch(new Request(base))
 assert((await root.text()).includes('トロッコアドベンチャー'))
-assert((await (await worker.fetch(new Request(base + '/express/'))).text()).includes('星図の特急'))
+assert.equal((await worker.fetch(new Request(base + '/express/'))).status, 404)
+assert(!Object.keys(files).some((n) => n.startsWith('/express/')))
 assert.equal((await worker.fetch(new Request(base, { method: 'HEAD' }))).body, null)
 console.log(Object.keys(files).length, 'items ok, HEAD, root, denial, private/no-store/noindex')

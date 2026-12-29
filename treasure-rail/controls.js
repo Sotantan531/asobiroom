@@ -31,7 +31,6 @@ export function bindControls(api) {
   $('start').onclick = () => start()
   $('retry').onclick = retry
   $('skip').onclick = skip
-  $('express').onclick = () => location.assign('./express/' + location.hash)
   $('help').onclick = () => ui.open('guide')
   $('practice').onclick = $('review').onclick = () => ui.open('training')
   $('settingsBtn').onclick = () => {

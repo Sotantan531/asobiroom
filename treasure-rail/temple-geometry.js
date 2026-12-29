@@ -291,32 +291,121 @@ export function frame() {
   return g.geometry()
 }
 
+// The high nave widens before the points. The central sun seals a solid
+// pier between two matching portals. Columns and lamps stay outside both
+// swept track envelopes, even where a curve meets the straight nave.
+export function crossing(offset, shortening) {
+  const g = new Carving()
+  const wall = 8 + offset
+  const front = 24 + shortening
+  const back = 72
+  const z = (front + back) / 2
+  const length = back - front
+  const pier = offset - 7.9
+  g.block(0, -0.589, z, 2 * wall, 0.718, length, pavement, 0)
+  g.block(0, 11.4, z, 2 * wall, 1.2, length, stone, 0, 0.55)
+  g.block(0, 5.26, front - 0.64, pier * 2, 11.3, 1.28, bronze, 0.072)
+  g.block(0, 5.11, front + 0.013, pier * 1.94, 9.83, 0.19, dark)
+  g.block(0, 5.11, front + 0.123, pier * 1.752, 9.46, 0.25, bronze)
+  g.sun(0, 5.01, front + 0.234, min(4.12, pier * 0.867), 0, 32)
+  for (const y of [0.29, 0.64, 9.41, 9.89]) {
+    g.block(0, y, front + 0.28, pier * 1.96, 0.183, 0.19, gold)
+  }
+  for (const side of [-1, 1]) {
+    g.block((pier - 0.22) * side, 5.1, front + 0.29, 0.36, 10.2, 0.36, gold)
+    g.block((wall + 0.25) * side, 5.26, z, 0.62, 11.3, length, stone, 0, 0.49)
+    g.block((8 + offset * 0.5) * side, 5.26, back + 0.6, offset + 0.13, 11.3, 1.2, bronze, 0.082)
+    for (const x of [pier + 1.2, wall - 1.2]) {
+      g.block(side * x, 5.1, front + 0.06, 1.199, 10.21, 0.407, bronze, 0.08)
+      g.block(side * x, 5.1, front + 0.21, 0.374, 10.2, 0.324, gold)
+    }
+    for (let i = 0; i < 6; i++) {
+      const at = front + ((i + 0.5) * length) / 6
+      pillar(g, side * (wall - 1.95), at, i < 3)
+      g.block(side * (wall * 0.5), 10.395, at, wall, 0.852, 1.38, bronze, 0.051)
+      g.block(side * (wall * 0.5), 9.932, at, wall, 0.095, 1.4, gold, 0)
+      for (const x of [4, 12, 16]) {
+        g.block(side * x, 10.732, at + 2.31, 1.218, 0.281, 1.21, light, 0)
+      }
+    }
+    // Paired altar lamps frame the relief at the apex of the fork.
+    brazier(g, side * 2.85, front + 1.16, true)
+    for (const x of [1, 2, 3])
+      g.block(side * (pier - 0.34 - 0.43 * x), 5, front + 0.174, 0.124, 7.53 - x * 0.58, 0.169, gold)
+  }
+  return g.geometry()
+}
+
+// A narrow break at the foot of the doors opens into a widening fractured
+// chasm. Each ring joins its neighbour edge-to-edge. The deep throat narrows
+// into mist beyond the player's sight line, with no horizontal slab below.
 export function pit() {
   const g = new Carving()
-  for (const side of [-1, 1]) {
-    g.block(side * 3.461, -6, 6, 2.056, 11.47, 27, stone, 0.123, 0.48)
-    g.block(0, -6, side * 13.4 + 6, 5, 11.47, 1.2, stone, 0.215, 0.43)
-    for (let n = 0; n < 5; n++) {
-      g.block(side * 2.309, -1.24 - 2.266 * n, 6, 0.31, 0.331, 26, bronze)
-      g.block(side * 2.432, -6, 4.47 * n - 3, 0.412, 11, 0.75, bronze)
+  g.block(0, -1.179, -1.38, 8.77, 2.341, 2.986, stone, 0.068, 0.52)
+  g.block(0, -0.252, 0.067, 8.02, 0.246, 0.307, bronze, 0.037)
+  g.block(0, -0.414, 0.107, 8.02, 0.077, 0.398, gold, 0.021)
+  const profile = [
+    [-0.83, 2.42, 6.46],
+    [-1.21, 2.46, 6.69],
+    [-1.48, 2.92, 7.14],
+    [-2.91, 3.38, 7.91],
+    [-3.53, 3.51, 8.91],
+    [-4.66, 4.14, 9.12],
+    [-6.53, 4.87, 9.3],
+    [-7.11, 4.96, 9.47],
+    [-9.02, 4.71, 9.31],
+    [-10.34, 5.19, 10.67],
+    [-12.08, 5.46, 11.12],
+    [-14.29, 5.69, 10.41],
+    [-15.42, 6.32, 11.54],
+    [-19.31, 6.8, 11.87],
+    [-23.71, 7.81, 12.44],
+    [-27.34, 7.29, 13.54],
+    [-31.16, 6.19, 11.31],
+    [-47.26, 4.19, 5.33],
+    [-56.11, 0.44, 0.77],
+  ]
+  const count = 56
+  const ridge = (x) => Math.sign(x) * Math.pow(Math.abs(x), 0.46)
+  let last
+  for (let i = 0; i < profile.length; i++) {
+    const [y, width, length] = profile[i]
+    const row = Array.from({ length: count }, (_, j) => {
+      const a = (j * 2 * PI) / count
+      const r =
+        i < 2
+          ? 1
+          : 1 +
+            0.106 * sin(7 * a + i * 0.349) +
+            0.092 * cos(19 * a - i * 0.142) +
+            0.065 * sin(57.97 * j + 12.72 * i)
+      const h = i < 2 ? 0 : 0.199 * sin(2 * a + i) + 0.098 * cos(j * 7.44 + i)
+      return [width * r * ridge(cos(a)), y + h, 5.013 + length * r * ridge(sin(a))]
+    })
+    if (last) {
+      for (let j = 0; j < count; j++) {
+        const k = (j + 1) % count
+        const ao = 0.76 + 0.194 * sin(i * 11.029 + j * 98.936)
+        g.face([last[j], row[j], row[k]], stone, ao)
+        g.face([last[j], row[k], last[k]], stone, ao * 0.94)
+      }
     }
+    last = row
   }
-  g.block(0, -11.98, 6, 6, 0.96, 27, pavement)
-  for (let i = 0; i < 120; i++) {
-    const z = Math.sin(i * 2.399) * 11.04 + 6
-    const x = Math.cos(i * 6.789) * 2.2
-    const r = 0.072 + 0.261 * Math.sin(i * 71) ** 2
-    g.lathe(
-      x,
-      z,
-      [
-        [-11.53, r],
-        [-11.448 + r * 0.233, r * 0.93, stone],
-        [-11.452 + r * 0.57, r * 0.46, stone],
-        [-11.443 + r * 0.616, 0.009, stone],
-      ],
-      5 + (i % 3),
-    )
+  g.face(last, dark)
+  for (const side of [-1, 1]) {
+    // The broken wall ends at the cliff edge. Battered piers carry the
+    // remaining galleries and show how fast the viewer is descending.
+    for (const z of [0.62, 5.41, 10.29]) {
+      g.block(side * 3.29, -5.31, z, 1.32, 9.79, 1.617, stone, 0.117, 0.761)
+      for (let i = 0; i < 4; i++) {
+        const h = -1.65 - i * 2.684
+        g.block(side * 3.29, h, z, 1.62, 0.361, 1.917, bronze, 0.049)
+        g.block(side * 3.29, h + 0.213, z, 1.688, 0.091, 1.932, gold, 0.024)
+      }
+    }
+    g.block(side * 2.84, -0.891, 5.02, 0.886, 0.597, 11.101, bronze, 0.066)
+    g.block(side * 2.79, -1.197, 5.02, 0.964, 0.087, 11.192, gold, 0.016)
   }
   return g.geometry()
 }

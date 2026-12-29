@@ -3,6 +3,7 @@ import * as T from '../billiards/vendor/three.module.min.js'
 const attributes = `
   uniform mat4 inverseTemple, templeWorld;
   uniform float clock, door, strike, drop;
+  uniform vec3 fork;
   uniform sampler2D stone;
   varying vec2 surface;
   varying vec3 p, n, viewRay;
@@ -24,12 +25,14 @@ export function gilt(uniforms) {
         if(finish.x>=8.){
           float k=finish.x-8.;
           vec3 centre=vec3((mod(k,4.)-1.5)*1.21,-.539,(floor(k*.25)-2.5)*1.333333)+pose[3].xyz;
-          float dt=max(0.,drop-.11-.02*abs(centre.z-6.)-.06*sin(centre.x*31.));
-          float angle=dt*sin(k*13.4+1.)*2.7;
+          // The last intact row is the lip of the cliff. Slabs on the far
+          // side of that edge rotate and clear the camera's free-fall path.
+          float dt=step(centre.z,9.)*max(0.,drop-.042-.009*abs(centre.z-6.)-.033*sin(centre.x*31.));
+          float angle=dt*sin(k*13.4+1.)*3.48;
           mat2 rot=mat2(cos(angle),sin(angle),-sin(angle),cos(angle));
           p.xy=rot*(p.xy-centre.xy)+centre.xy;
           n.xy=rot*n.xy;
-          p+=vec3(sin(k*23.)*dt*1.5,-6.87*dt*dt,dt*cos(k*6.7));
+          p+=dt*vec3(sign(centre.x)*(1.64+sin(k*23.)*.87),-3.84-8.71*dt,cos(k*6.7));
           surface.x=6.;
         }
         viewRay=(inverseTemple*vec4(cameraPosition,1.)).xyz-p;
@@ -60,6 +63,7 @@ export function gilt(uniforms) {
         float m=surface.x;
         bool floorTile=m>5.5 && m<6.5;
         bool cellar=p.y<-.9;
+        bool gallery=p.z>=fork.y && p.z<72.;
         // Local dominant-axis UVs at two scales, preserving the relief on bevels.
         vec3 axis=abs(N);
         bool vertical=axis.y>max(axis.z,axis.x);
@@ -97,14 +101,18 @@ export function gilt(uniforms) {
           slope+=sign(off)*smoothstep(.458,.495,abs(off))*.258;
           ao*=mix(.096,1.,smoothstep(.001,.028,edge))*(.77+.31*variation);
           // Contact darkening under the sleepers, plinth and fire bowl.
-          float lamp=length(vec2(ax-2.85,repeatZ(p.z-6.32)));
+          float lamp=length(vec2(ax-2.85,gallery ? p.z-fork.y-1.16 : repeatZ(p.z-6.32)));
           float plinth=max(abs(ax-5.06),abs(repeatZ(p.z-6.58)));
-          ao*=mix(.038,1.,smoothstep(.46,.91,lamp)*smoothstep(1.19,1.93,plinth));
+          ao*=mix(.038,1.,smoothstep(.46,.91,lamp)*(gallery ? 1. : smoothstep(1.19,1.93,plinth)));
           ao*=mix(.326,1.,smoothstep(.52,2.73,lamp));
           ao*=mix(.093,1.,smoothstep(0.,1.43,abs(p.z)));
-          ao*=mix(.27,1.,smoothstep(.7,1.34,ax));
+          // Follow the fan of the turnout instead of projecting straight
+          // shadows from an aisle that no longer exists here.
+          float u=1.-smoothstep(fork.y+1.5,fork.z,p.z);
+          float across=gallery ? abs(ax-fork.x*u*u*(3.-2.*u)) : ax;
+          ao*=mix(.27,1.,smoothstep(.7,1.34,across));
           rough=.212+.233*a.a;
-          if (abs(ax-1.875)<.071){
+          if (abs(across-1.875)<.071){
             float trim=.29+.53*step(.071,abs(fract(p.z*3.)-.5));
             tint=mix(vec3(.06,.026,.01),vec3(.78,.456,.12),trim);
             metal=.719;
@@ -134,20 +142,20 @@ export function gilt(uniforms) {
         // Occlusion and direct sun pools repeat at each eight-metre bay.
         float slit=abs(repeatZ(p.z-6.7-(10.-p.y)*.247));
         float key=1.-smoothstep(.26,2.71,slit);
-        key*=1.-smoothstep(3.,7.7,ax);
+        key*=1.-smoothstep(3.,7.7,gallery ? abs(ax-8.55)*.58 : ax);
         vec3 L=normalize(vec3(-sign(p.x)*.541,.824,-.201));
-        float mask=(1.-smoothstep(6.,8.,ax))*.42;
+        float mask=(1.-smoothstep(6.,8.,gallery ? ax*.39 : ax))*.42;
         if (m<.5 && abs(p.y-.61)<.007 && ax>3.55 && p.z>0.) {
           vec2 local=vec2(ax-5.06,repeatZ(p.z-6.58));
           ao*=.031+.969*smoothstep(.591,1.412,length(local));
         }
-        float z=repeatZ(6.32-p.z);
+        float z=gallery ? fork.y+1.16-p.z : repeatZ(6.32-p.z);
         vec3 local=vec3(sign(p.x)*2.85-p.x,1.15-p.y,z);
         float flicker=.94+.052*sin(clock*20.+p.x*2.)+.063*sin(clock*13.4+p.x);
         vec3 fire=vec3(1.,.448,.113)*flicker*4.47/(.56+dot(local,local));
         float medal=1.-smoothstep(3.7,5.1,length(vec2(p.x,p.y-5.)));
         float gate=(1.-smoothstep(1.53,3.5,abs(p.z)))*medal;
-        vec3 sun=vec3(1.,.723,.442)*(key*2.92+mask*.18+.061);
+        vec3 sun=vec3(1.,.723,.442)*(key*2.92+mask*.18+(gallery ? .344 : .061));
         float radiance=step(p.z,-1.)*.43;
         vec3 colour=base*vec3(.147,.08,.072);
         colour+=lightBRDF(N,V,L,shininess,base,f0)*sun;
@@ -166,7 +174,18 @@ export function gilt(uniforms) {
         if(m>6.5) colour+=vec3(.0,.35,.21)*(.67+.27*sin(clock*3.));
         float reliefRing=1.-smoothstep(.051,.132,abs(length(vec2(p.x,p.y-5.))-1.79));
         colour+=vec3(1.,.587,.084)*(strike*gate*(.143+1.47*reliefRing)+door*gate*1.092);
-        if(cellar) colour=colour*vec3(.143,.203,.261)+vec3(.018,.007,.003);
+        if(cellar) {
+          float depth=-p.y;
+          float edge=1.-smoothstep(1.,10.,depth);
+          vec3 rock=vec3(.18,.131,.115)*relief*ao;
+          vec3 under=normalize(vec3(.32-p.x*.3,-1.,.56-p.z*.17));
+          vec3 ember=vec3(1.,.217,.037)*(.8+.08*sin(clock*7.+p.z));
+          vec3 rim=vec3(1.,.49,.186)*sat(N.y+.17)*edge*1.71;
+          vec3 bounced=vec3(.13,.19,.34)*sat(dot(N,vec3(.47,.81,-.33)));
+          colour=rock*(.037+rim+bounced+ember*sat(dot(N,under))*.91)+colour*(.17+edge*.24);
+          float mist=smoothstep(8.,42.,depth);
+          colour=mix(colour,vec3(.022,.01,.014)+ember*.109,mist);
+        }
         float haze=(1.-exp(-dist*dist*.000186))*.57;
         colour=mix(colour,cellar ? vec3(.041,.013,.011) : vec3(.477,.195,.061),haze);
         gl_FragColor=vec4(colour,1.);
@@ -285,12 +304,15 @@ export function dust(uniforms) {
     blending: T.AdditiveBlending,
     vertexShader: `
     varying float gain;
-    uniform float clock, ride;
+    uniform float clock, ride, drop;
     void main(){
       vec3 p=position;
       p.z=mod(position.z+ride,56.)-ride-56.;
       p.x+=.188*sin(.63*clock+position.y);
       p.y+=.272*cos(.72*clock+position.z);
+      if(drop>0. && position.x>0.){
+        p=vec3(position.x-3.5,-mod(position.z*.51-drop*.97,28.),position.y);
+      }
       vec4 v=modelViewMatrix*vec4(p,1.);
       float d=-v.z;
       gain=smoothstep(.4,4.,d)*(1.-smoothstep(31.,55.,d))*(.69+.29*sin(clock*2.3+p.z));
