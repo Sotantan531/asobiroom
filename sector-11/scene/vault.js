@@ -104,7 +104,9 @@ export function vaults(yard,map){
   }
   const low=(room,x,z,w,d,nx,nz)=>rows(room,x,z,w,d,nx,nz,-1.74,1.44,.094,.91,'crypt');
   low('ossuary',-3.48,.46,7.78,22.51,1,4);
-  low('ossuary',-3.48,-8,7.78,8.46,1,2);
+  // The northern burial aisle opens into the raised chapel landing.
+  // Carry the vault over that aperture, between the two actual arcades.
+  rows('ossuary',-3.48,-8,7.48,8.46,1,1,-1.47,1.17,.094,.91,'crypt');
   low('ossuary',4.3,6.08,4.95,16.89,1,3);
   low('ossuary',-7,-8,3.52,32,1,6);
   low('undercroft',-36,-1,29,6,5,1);
@@ -112,12 +114,19 @@ export function vaults(yard,map){
   low('undercroft',-7,-25,5,17,1,3);
   low('undercroft',-2,-16,6,8,1,2);
   low('undercroft',4,-15.78,9,5.6,2,1);
-  low('seal',-9,-34,18,9,3,2);
+  // One continuous pointed barrel at each gate. Splitting it halfway
+  // along Z would drop a joint through the head of the east grille.
+  for(const x of [-9,2.07])low('seal',x,-34,6.93,9,1,1);
+  low('seal',-2.07,-34,4.14,9,1,1);
   low('escape',9,-33,25,7,4,1);
-  low('escape',13,-26,7,12,1,2);
+  // Centre the postern on the last western bay, with its spring just
+  // north of the end of the rock, clear of the moving ironwork.
+  low('escape',13,-26,7,10,1,2);
+  low('escape',13,-16,7,7,1,1);
   low('escape',28,-26,6,12,1,2);
-  low('escape',13,-14,21,5,3,1);
+  low('escape',20,-14,14,5,2,1);
   low('escape',21,-9,6,14.6,1,3);
-  rows('chapel',4,-8,3,12,1,3,-1.64,1.24,.093,.94,'crypt');
+  rows('chapel',4,-8,3,8.46,1,1,-1.64,1.24,.093,.94,'crypt');
+  rows('chapel',4,.46,3,3.54,1,1,-1.64,1.24,.093,.94,'crypt');
   rows('chapel',7,-8,10,12,2,3,-3.51,1.48,.093,.96,'crypt');
 }

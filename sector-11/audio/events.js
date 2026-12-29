@@ -34,6 +34,11 @@ function doorKnob(door, fallback) {
 
 export function cues(play, organ, map) {
   const tower = map?.events?.find(location => location.kind === 'bell');
+  // From the dial the eastern gear train is on the listener's right.
+  // The chain noise follows the train to the actual gate. The low
+  // vibration stays at the dial and is kept below the nearby footsteps.
+  const winding = map?.props?.find(p=>p.id==='gears'&&p.moving==='seal'&&p.x>0);
+  const grate = map?.gates?.find(g=>g.id==='escapeGate');
   let nextToll = Infinity;
   function toll(s, gain, rate = 1, delay = 0) {
     const bell = tower || s?.sites.find(site => site.type === 'bell');
@@ -114,10 +119,10 @@ export function cues(play, organ, map) {
         toll(s,.198,.92,.27);
         break;
       case 'escape':
-        play('rumble',.181,{point,rate:.76});
-        play('dust',.107,{point,height:2.4,delay:.13});
-        play('chain',.11,{point,rate:.67,delay:.31});
-        play('ratchet',.152,{point,rate:.57,delay:.5});
+        play('rumble',.128,{point,rate:.76});
+        play('dust',.082,{point,height:2.4,delay:.13});
+        play('chain',.133,{point:winding??point,height:1.81,rate:.82,delay:.16,...resonant});
+        play('ratchet',.166,{point:grate??point,height:1.6,rate:.63,delay:.64,...resonant});
         nextToll = s.time + 2.18;
         break;
       case 'secret':

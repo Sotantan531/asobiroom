@@ -2,6 +2,7 @@ import {PI,TAU,sin,cos,abs,mix,span,rand,local} from '../engine/mason.js';
 import {orient} from '../engine/yard.js';
 import {clamp,smooth} from '../sim/tuning.js';
 import {impacts} from './seepage.js';
+import {shutters} from './shutters.js';
 import {shard} from './lapidary.js';
 
 const length=(a,b)=>(a.x-b.x)**2+(a.z-b.z)**2+(a.y-b.y)**2;
@@ -112,7 +113,7 @@ function embers(map){
   return list;
 }
 export function echoes(yard,map,props,maps,u){
-  const water=impacts(u);
+  const water=impacts(u),screens=shutters(yard,props,maps);
   const debris=disturbance(yard,map),wax=wickLevels(props,maps),sparks=embers(map);
   let lastRun=null,previous=null,t=0;
   function reset(s){
@@ -149,6 +150,7 @@ export function echoes(yard,map,props,maps,u){
     u.uSwell.value=wind;
     water.draw(s);
     wax.draw(s);
+    screens(s,fx.reduce);
     debris.draw(s);
     return sparks;
   }

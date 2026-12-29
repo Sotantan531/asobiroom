@@ -286,15 +286,15 @@ function finalPassage(b) {
   box(0,-4,-33.39,3.42,3.06,.9,0,{kind:'dial'});
   prop('wheel',0,-2.55,-33.03);
   for(const s of [-1,1]){
-    prop('lantern',s*1.559,-2.16,-32.879,S,.824);
+    prop('lantern',s*1.559,-2.16,-32.879,S,.824,s>0?{shutter:.02}:{});
     prop('candles',s*1.296,-4,-32.414,S,1.065);
   }
   for(const x of [-4.54,4.54]){
     prop('gears',x,-4,-32.86,0,.88,{moving:'seal'});
     box(x,-4,-32.86,5.32,3.2,1.42,0,{kind:'mill'});
-    prop('lantern',x+Math.sign(x)*2.443,-2.18,-32.45);
+    prop('lantern',x+Math.sign(x)*2.443,-2.18,-32.45,S,1,x>0?{shutter:.37}:{});
   }
-  prop('lantern',8.71,-2.36,-31.57,W);
+  prop('lantern',8.71,-2.36,-31.57,W,1,{shutter:.69});
   prop('lantern',-8.71,-2.36,-31.57,E);
   event('dust',0,-.35,-30.41);
   event('chain',5.4,-1.8,-30.81);
