@@ -1,8 +1,10 @@
 // Loaded by verify.py instead of game.js on a network-isolated test page.
 import { createExperience } from './interface/experience.js';
+import { buildMap } from './world/map.js';
 
 const events = [];
 const make = (level = 'normal') => ({
+  visited:new Set(['nave','entry']),fragments:new Set(),
   level, outcome:null, killer:null, found:0, area:'大聖堂', objective:'封印の欠片を集める',
   hint:'西の回廊にまだ調べていない扉がある。', time:0, exploration:0, records:new Set(),
   stamina:1, dashCount:0, dashWait:0, fast:false, focus:null,
@@ -15,6 +17,7 @@ const make = (level = 'normal') => ({
 });
 let s = make();
 const ux = createExperience({
+  map:buildMap(),
   sync:() => events.push('sync'),
   look:(dx,dy) => events.push(['look',dx,dy]),
   start() { s = make(ux.prefs.level); ux.show('intro',s); },

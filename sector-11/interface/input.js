@@ -45,10 +45,21 @@ export function controls({ signal, state, playing, sync, look, act, pause }) {
     pointers.clear();
     for (const id of ids) if (hud.hasPointerCapture?.(id)) hud.releasePointerCapture(id);
   }
-  function unlock() {
+  let relock = false;
+  function unlock(pausing = false) {
+    if (pausing === true) relock = hadLock || document.pointerLockElement === hud;
     reset();
     hadLock = false;
     if (document.pointerLockElement === hud) document.exitPointerLock?.();
+  }
+  function lock() {
+    try { hud.requestPointerLock?.()?.catch(() => {}); } catch {}
+  }
+  // A deliberate map or pause temporarily releases the mouse. Request
+  // capture again during the user's resume gesture only if it was in use.
+  function restore() {
+    if (relock && !document.body.classList.contains('touch') && playing()) lock();
+    relock = false;
   }
   function move(e) {
     const dx = (e.clientX - stick.x) / stick.r;
@@ -101,7 +112,7 @@ export function controls({ signal, state, playing, sync, look, act, pause }) {
       sy: touch ? 1750 / span : 1 };
   }
   function down(e) {
-    if (!playing() || e.button !== 0 || e.target.closest('#pause') || document.pointerLockElement) return;
+    if (!playing() || e.button !== 0 || e.target.closest('#pause,#objective,#miniature') || document.pointerLockElement) return;
     const id = e.pointerId;
     if (pointers.has(id)) return;
     const target = e.target.closest('#stick,#run,#use')?.id ?? 'look';
@@ -127,9 +138,7 @@ export function controls({ signal, state, playing, sync, look, act, pause }) {
       if (advance()) act('run');
     } else {
       beginLook(e);
-      if (e.pointerType === 'mouse') {
-        try { hud.requestPointerLock?.()?.catch(() => {}); } catch {}
-      }
+      if (e.pointerType === 'mouse') lock();
     }
   }
   function drag(e) {
@@ -180,7 +189,7 @@ export function controls({ signal, state, playing, sync, look, act, pause }) {
       if (!input.keys[e.code] && advance()) input.keys[e.code] = true;
     } else if (e.code === 'Escape' || e.code === 'KeyP') {
       e.preventDefault();
-      if (!e.repeat) pause();
+      if (!e.repeat && advance()) pause();
     } else if (e.code === useKey) {
       e.preventDefault();
       if (!e.repeat) holdStart(useKey);
@@ -202,11 +211,11 @@ export function controls({ signal, state, playing, sync, look, act, pause }) {
       if (e.detail === 0 && advance()) act(kind);
     }, {signal});
   }
-  hud.querySelector('#pause').addEventListener('click', () => { if (playing()) pause(); }, {signal});
+  hud.querySelector('#pause').addEventListener('click', () => { if (advance()) pause(); }, {signal});
   window.addEventListener('blur', reset, {signal});
   window.addEventListener('resize', reset, {signal});
   document.addEventListener('visibilitychange', () => { if (document.hidden) reset(); }, {signal});
   document.addEventListener('asobi:pause', unlock, {signal});
   signal.addEventListener('abort', unlock, {once:true});
-  return {input, reset, unlock};
+  return {input, reset, unlock, restore};
 }

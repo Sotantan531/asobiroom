@@ -19,6 +19,7 @@ function options(saved, canChooseNightmare) {
     invert: flag(saved, 'invert', false),
     bob: [0, .5, 1].includes(saved.bob) ? saved.bob : reduce ? 0 : .5,
     reduce,
+    chart: ['off', 'always'].includes(saved.chart) ? saved.chart : 'auto',
     quality: qualities.includes(saved.quality) ? saved.quality : 'auto',
     brightness: number(saved, 'brightness', .8, 1.35, 1),
     sound: flag(saved, 'sound', true),

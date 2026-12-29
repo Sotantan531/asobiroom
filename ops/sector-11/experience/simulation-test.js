@@ -1,13 +1,16 @@
 // Real map, original sculpture and simulation. Advance the fixed-step clock
 // explicitly so browser load cannot influence the input trace.
 import { createExperience } from '../../../sector-11/interface/experience.js';
-import { createSimulation } from '../../../sector-11/sim/index.js';
+import { createSimulation, prewarm } from '../../../sector-11/sim/index.js';
 import { buildMap } from '../../../sector-11/world/map.js';
 import { stone } from '../../../sector-01/stone.js';
 
 export function run() {
   window.test.ux.dispose();
   const map = buildMap(), events = [];
+  // Match game.js. Navigation compilation and statue BVHs are loading
+  // work, never part of the synchronous start or retry gesture.
+  for (const _ of prewarm(map,stone)) {}
   let sim;
   const ux = createExperience({
     map, organ:{x:0,y:9.2,z:22.2},

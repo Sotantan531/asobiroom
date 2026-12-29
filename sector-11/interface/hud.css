@@ -20,7 +20,8 @@
   height: calc(68 * var(--u) + var(--safe-y));
   background: linear-gradient(90deg,#030305ad, #05040794 58%,transparent);
   padding: calc(7 * var(--u) + var(--safe-y)) 0 0 calc(23 * var(--u) + var(--safe-x));
-  pointer-events: none;
+  cursor: pointer;
+  text-align: left;
 }
 #counter {
   display: flex;

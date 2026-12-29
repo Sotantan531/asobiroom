@@ -118,7 +118,7 @@ export function menus({ book, audio, signal, callbacks, phase }) {
     const name = field.name;
     if (!Object.hasOwn(prefs, name) || name === 'level') return;
     const value = field.type === 'checkbox' ? field.checked :
-      name === 'quality' ? field.value : Number(field.value) / (name === 'brightness' ? 100 : 1);
+      (name === 'quality' || name === 'chart') ? field.value : Number(field.value) / (name === 'brightness' ? 100 : 1);
     change(name, value);
   }, {signal});
   options.addEventListener('change', ({target}) => {

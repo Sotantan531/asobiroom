@@ -1,0 +1,202 @@
+/* The seal is the same target on every floor. The chart is drawn from
+   the surveyed masonry, with a small circular view for optional use. */
+#miniature {
+  position: absolute;
+  top: calc(var(--safe-y) + 92 * var(--u));
+  left: calc(var(--safe-x) + 34 * var(--u));
+  width: clamp(74px, calc(154 * var(--u)), 166px);
+  aspect-ratio: 1;
+  background: #070d12a6;
+  border-radius: 50%;
+  border: 1px solid #f4e6c997;
+  outline: 1px solid #806d4f85;
+  outline-offset: 3px;
+  box-shadow: 0 2px 7px #0203044f;
+}
+#miniature span {
+  position: absolute;
+  top: 2%;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #f6e8c9;
+  text-shadow: 0 1px 3px #060708, 0 0 3px #030202;
+  font: 400 clamp(10px, calc(15 * var(--u)), 16px)/1 var(--roman);
+}
+#miniature canvas {
+  border-radius: inherit;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+#miniature:focus-visible { outline: 2px solid var(--ivory) }
+#atlas {
+  --width: min(1280px, max(800px, 143dvh));
+  background-color: #090d11fa;
+  font-size: clamp(15px,2.02dvh,20px);
+  overflow: hidden;
+}
+#atlas::backdrop { background: #0103029c }
+#atlas .paper {
+  display: grid;
+  gap: .15em;
+  grid-template-columns: minmax(0,1fr) minmax(14em,30%);
+  height: min(850px, calc(93dvh - var(--top) - var(--bottom)));
+  padding: 1.1em;
+}
+#atlas .paper > svg { z-index: 2 }
+#atlas :is(button,canvas) { -webkit-user-select: none }
+#chart {
+  position: relative;
+  overflow: hidden;
+  min-height: 0;
+  background-color: #0b1116;
+  background-image:
+    repeating-linear-gradient(90deg, #8d988a09 0 1px, transparent 1px 36px),
+    repeating-linear-gradient(0deg, #8d988a09 0 1px, transparent 1px 36px);
+  border: 1px solid #ae935c49;
+  box-shadow: inset 0 2px 2em #01030a80;
+  display: grid;
+  grid-template-rows: minmax(0,1fr) auto;
+}
+#folio {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+  touch-action: none;
+}
+#folio:active { cursor: grabbing }
+#mapScale {
+  position: absolute;
+  top: .54em;
+  left: .5em;
+  display: flex;
+  align-items: center;
+  background: #090d11ba;
+  border: 1px solid var(--edge);
+}
+#mapScale button {
+  min-width: 2em;
+  min-height: 1.95em;
+  font: 400 1.2em/1 var(--serif);
+  padding: 0 .4em;
+  color: var(--brass);
+}
+#mapScale #whole {
+  font-size: .89em;
+  min-height: 2.55em;
+  color: var(--ivory);
+}
+#mapScale button:not(:disabled):hover { color: white }
+#mapScale button:disabled { opacity: .38 }
+#mapLegend {
+  display: flex;
+  justify-content: center;
+  gap: 1.7em;
+  color: #dfd5bb;
+  font-size: .85em;
+  padding: .4em;
+  background-color: #060d13b0;
+  border-top: 1px solid var(--edge);
+}
+#mapLegend span { display: flex;align-items: center;gap: .45em }
+#mapLegend svg { color: #e2c590; stroke-width: 1.8 }
+#mapLegend span:first-child svg { color: #c2ecf8 }
+#mapLegend span:last-child svg { color: #ffb68b }
+#mapIndex {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 1em 1.5em;
+  min-height: 0;
+  min-width: 0;
+  gap: 1.02em;
+}
+#mapIndex h2 { margin: 0; line-height: 1.3; font-size: 1.62em; letter-spacing: .18em; text-indent: .18em }
+#mapIndex .kicker { margin: 0 0 -.82em; padding: 0 }
+#floorTabs {
+  display: flex;
+  border-block: 1px solid var(--edge);
+}
+#floorTabs button {
+  padding: .3em;
+  color: #c3bbab;
+  min-height: 2.65em;
+  font-size: 1.04em;
+  width: 33.33%;
+  position: relative;
+}
+#floorTabs [aria-pressed=true] {
+  background: #89704a26;
+  color: var(--bright);
+  box-shadow: inset 0 -2px var(--brass);
+}
+#floorTabs button.present::after {
+  content: "";
+  position: absolute;
+  top: 13%;
+  left: calc(50% - 2px);
+  width: 4px;
+  aspect-ratio: 1;
+  background: #b9dfe7;
+  transform: rotate(45deg);
+}
+#itinerary {
+  text-align: left;
+  line-height: 1.68;
+  min-height: 2em;
+  max-height: 42%;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #947449 transparent;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+#mapRoom { color: #cae4ee; font-size: 1.04em; font-weight: 400; margin: 0 0 .56em }
+#mapGoal { color: var(--ivory); margin: .34em 0; font-size: .96em }
+#mapClue { white-space: pre-line; color: var(--muted); font-size: .88em; margin: 0 }
+#chartFoot {
+  border-top: 1px solid var(--edge);
+  padding-top: .86em;
+  font-size: .82em;
+  line-height: 1.56;
+  color: var(--brass);
+}
+#chartFoot p { margin: 0; font-size: inherit; color: inherit }
+#chartFoot #unpin { padding-block: 0; color: var(--ivory); text-decoration: underline; min-height: 2.1em }
+#chartBack.primary { margin: 0; padding-block: .34em; min-height: 2.75em }
+@media(max-height:590px), (max-width:870px) {
+  #atlas .paper { grid-template-columns: minmax(0,1fr) clamp(192px,32%,236px); padding: .8em }
+  #mapIndex { gap: .45em; padding: .22em .24em .22em .63em }
+  #mapIndex .kicker { display: none }
+  #mapIndex h2 { font-size: 1.28em }
+  #mapRoom { margin: 0 0 .13em; font-size: .98em }
+  #mapGoal { margin: .15em 0; font-size: .93em }
+  #itinerary { line-height: 1.46 }
+  #chartFoot { padding-top: .3em }
+  #mapLegend { font-size: .83em; padding: .28em }
+  #mapScale { top: .25em; left: .25em }
+  #floorTabs button { min-height: 2.38em }
+  #chartFoot:has(#unpin:not([hidden])) { display: flex; gap: .2em; align-items: center; justify-content: space-around }
+}
+@media(max-width:700px) and (orientation:portrait) {
+  #atlas .paper { grid-template-columns: auto; grid-template-rows:minmax(0,1fr) auto }
+  #mapIndex { display: grid; grid-template-columns: 1fr auto; padding: .33em; gap: .54em }
+  #mapIndex h2 { display: none }
+  #itinerary { grid-column: 1/-1; max-height: 7em }
+  #floorTabs { grid-column: 1/-1 }
+  #chartFoot { border: 0; align-self: center }
+  #chartBack.primary { min-width: 6.4em; font-size: 1.08em }
+  #chartBack.primary::before, #chartBack.primary::after { display: none }
+  #chartFoot { font-size: .76em }
+  #chartFoot:has(#unpin:not([hidden])) { flex-wrap: wrap; line-height: 1.2 }
+  #mapLegend { gap: .85em }
+}
+@media(max-height:340px) {
+  #mapIndex h2 { display:none }
+  #mapIndex { gap: .18em; padding-block: 0 }
+  #itinerary { line-height: 1.35 }
+  #chartFoot { padding-top: .2em }
+  #mapScale button { min-width: 1.84em; min-height:1.74em }
+  #floorTabs button { min-height: 2em }
+}

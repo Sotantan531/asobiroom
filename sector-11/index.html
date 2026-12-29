@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="interface/scene.css">
   <link rel="stylesheet" href="interface/menus.css">
   <link rel="stylesheet" href="interface/hud.css">
+  <link rel="stylesheet" href="interface/atlas.css">
   <style>html,body{margin:0;background:#070a0e;color:#ece3ce}[hidden]{display:none!important}</style>
 </head>
 <body data-phase="boot">
@@ -81,13 +82,16 @@
   </main>
 
   <section id="hud" aria-label="探索中" hidden>
-    <div id="objective">
-      <div id="counter" aria-live="polite">
+    <button id="objective" aria-label="封印の欠片と聖堂の地図" aria-haspopup="dialog" title="地図を開く（M）">
+      <span id="counter" aria-live="polite">
         <img src="interface/seal.svg" width="100" height="100" alt="">
         <span>封印の欠片</span><span class="count"><b id="count">0</b><i>/</i>5</span>
-      </div>
-      <div class="flourish" aria-hidden="true"><svg><use href="#i-rule"/></svg></div>
-    </div>
+      </span>
+      <span class="flourish" aria-hidden="true"><svg><use href="#i-rule"/></svg></span>
+    </button>
+    <button id="miniature" aria-label="地図を広げる" aria-haspopup="dialog" hidden>
+      <canvas width="232" height="232"></canvas><span aria-hidden="true">N</span>
+    </button>
     <button id="pause" class="round" aria-label="一時停止" title="一時停止（Esc）"><svg aria-hidden="true"><use href="#i-pause"/></svg></button>
     <div id="dot" aria-hidden="true"></div>
     <div id="prompt" hidden><kbd>E</kbd><span></span></div>
@@ -113,10 +117,45 @@
       <p id="clue"></p>
       <button id="resume" class="primary">探索を再開</button>
       <div class="pair">
+        <button id="openAtlas" aria-haspopup="dialog">地図</button>
         <button id="pauseGuide" aria-haspopup="dialog">遊び方</button>
         <button id="pauseSettings" aria-haspopup="dialog">設定</button>
         <button id="abandon" aria-haspopup="dialog">タイトルへ戻る</button>
       </div>
+    </div>
+  </dialog>
+  <dialog id="atlas" class="sheet" aria-labelledby="atlasTitle">
+    <div class="paper">
+      <section id="chart">
+        <canvas id="folio" aria-label="探索した場所の平面図。上が北。ドラッグで移動、タップで印をつけます。" tabindex="0"></canvas>
+        <div id="mapScale" aria-label="地図を拡大・縮小">
+          <button id="less" aria-label="縮小">−</button>
+          <button id="whole">全体</button>
+          <button id="more" aria-label="拡大">＋</button>
+        </div>
+        <div id="mapLegend" aria-hidden="true">
+          <span><svg viewBox="0 0 20 20"><path d="M9 1 3 18l6-4 6 4Z" fill="currentColor"/></svg>現在地</span>
+          <span><svg viewBox="0 0 20 20"><path d="M2 16h5v-5h5V6h5"/></svg>階段</span>
+          <span><svg viewBox="0 0 20 20"><path d="M2 10h16M10 2v16"/><circle cx="10" cy="10" r="5"/></svg>目印</span>
+        </div>
+      </section>
+      <section id="mapIndex">
+        <span class="kicker" lang="en">SECTOR XI</span>
+        <h2 id="atlasTitle">聖堂の地図</h2>
+        <nav id="floorTabs" aria-label="階層">
+          <button data-story="0">地下</button><button data-story="1">1階</button><button data-story="2">2階</button>
+        </nav>
+        <div id="itinerary">
+          <h3 id="mapRoom"></h3>
+          <p id="mapGoal"></p>
+          <p id="mapClue"></p>
+        </div>
+        <div id="chartFoot">
+          <p id="pinInfo" role="status"></p>
+          <button id="unpin" hidden>印を消す</button>
+        </div>
+        <button id="chartBack" class="primary">戻る</button>
+      </section>
     </div>
   </dialog>
   <dialog id="leaveCheck" aria-labelledby="checkTitle" class="sheet">
@@ -145,10 +184,12 @@
             <dt>視点</dt><dd><span class="pc">マウス・左右キー</span><span class="mobile">右側をスワイプ</span></dd>
             <dt>ダッシュ</dt><dd><span class="pc">Shift</span><span class="mobile">走るボタン</span></dd>
             <dt>調べる</dt><dd><span class="pc">E</span><span class="mobile">手のボタン</span></dd>
+            <dt>地図</dt><dd><span class="pc">M</span><span class="mobile">左上の紋章</span></dd>
             <dt>一時停止</dt><dd><span class="pc">Esc</span><span class="mobile">右上のボタン</span></dd>
           </dl>
           <p class="pc">画面をクリックしてマウス視点に切替。ドラッグでも見回せる。</p>
           <p class="mobile">横画面推奨。走るボタンから指を滑らせても見回せる。</p>
+          <p>地図を開くと時間が止まる。通った道と階段を確かめ、次の曲がり角に印をつけられる。</p>
           <p>扉を調べると開閉。後退中は引き開ける。長押しで少しだけ開く。</p>
         </section>
       </div>
@@ -181,6 +222,7 @@
       </section>
       <section id="picturePrefs" class="fields" hidden>
         <label>画質<select name="quality"><option value="auto">自動</option><option value="ultra">最高</option><option value="high">高</option><option value="medium">標準</option><option value="low">軽量</option></select></label>
+        <label>小地図<select name="chart"><option value="auto">EASY のみ</option><option value="always">表示</option><option value="off">非表示</option></select></label>
         <label>明るさ <output for="brightness"></output><input id="brightness" name="brightness" type="range" min="80" max="135" step="5"></label>
         <p>暗い場所でも石像の輪郭と床の境目が見えるように調整してください。</p>
       </section>

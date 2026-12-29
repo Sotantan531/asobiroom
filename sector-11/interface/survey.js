@@ -1,0 +1,111 @@
+// Numbered from the catacombs upward. Choir and nave are a single room
+// visually but separate walking levels. A stair belongs to both leaves.
+export const story = y => y < -1.75 ? 0 : y > 3 ? 2 : 1;
+export const pageNames = ['地下','1階','2階'];
+export const initialView = () => ({x:-1,z:-1.5,zoom:1});
+export const titles = [
+  [
+    ['cellar',28.4,21.6,'倉庫'], ['works',16.4,10.2,'歯車室'],
+    ['ossuary',1.25,19.5,'納骨堂'], ['chapel',11.85,-4,'礼拝堂'],
+    ['undercroft',-20,1.8,'地下回廊'], ['seal',0,-30.5,'封印室'],
+    ['escape',21.86,-30.1,'脱出通路'],
+  ],[
+    ['nave',0,4,'大聖堂'], ['altar',0,-20,'主祭壇'],
+    ['entry',0,25,'前室'], ['apse',-.45,-26.5,'周歩廊'],
+    ['procession',-14,4,'彫像回廊',1], ['court',-24,7.5,'中庭'],
+    ['cloister',-33.5,-7,'西回廊',1], ['vespers',-14,-20.4,'晩祷'],
+    ['tower',-26.85,-25,'鐘楼下'], ['confession',-26,26,'告解室'],
+    ['east',13.5,6,'東回廊',1], ['library',25.72,-4,'図書室'],
+    ['archive',20.32,-24,'禁書庫'], ['scriptorium',29.25,-24,'写字室'],
+    ['refectory',21.1,15.3,'食堂'], ['kitchen',30.17,10.27,'厨房'],
+  ],[
+    ['westLoft',-8.93,-1,'西高廊',1], ['eastLoft',8.9,5,'東高廊',1],
+    ['choir',0,21.3,'聖歌隊席'], ['belfry',-25.6,-25.7,'鐘楼'],
+    ['reading',27.1,4.95,'閲覧回廊'], ['abbot',25.21,-24.3,'院長室'],
+    ['cells',24.8,16,'居住区'],
+  ]
+];
+export function survey(map) {
+  const begun=new Set();
+  const floors=[[],[],[]], rooms=[new Set(),new Set(),new Set()];
+  for(const f of map.floors){
+    const n=story(f.y);
+    floors[n].push(f);
+    rooms[n].add(f.room);
+  }
+  const trail=[];
+  let state,previous;
+  function clear() {
+    begun.clear();
+    trail.length=0;
+    previous=null;
+    state=null;
+  }
+  function trace(s) {
+    if(s!==state){
+      clear();
+      state=s;
+    }
+    const {x,y,z,room}=s.player,n=story(y);
+    begun.add(n+'/'+room);
+    if(!previous||previous.n!==n||Math.hypot(x-previous.x,z-previous.z)>.6){
+      previous={x,z,n};
+      if(trail.length>=84)trail.shift();
+      trail.push(previous);
+    }
+  }
+  function leaf(n) {
+    const s=state;
+    const seen=new Set([...rooms[n]].filter(id=>begun.has(n+'/'+id)||
+      (id!=='entry'&&s.visited.has(id))));
+    const easy=s.level==='easy', difficult=s.level==='hard'||s.level==='nightmare';
+    const hidden=id=>(id==='escape'&&!s.escape)||(id==='seal'&&!s.altar);
+    // A faint foundation recalls the building plan on EASY and NORMAL.
+    // The hidden stair and the final corridor aren't in any initial map.
+    const known=id=>!hidden(id)&&(seen.has(id)||!difficult);
+    const marked=id=>known(id)&&(seen.has(id)||easy);
+    const floor=floors[n].filter(f=>known(f.room));
+    if(n===1&&known('altar')&&!s.altar){
+      const stair=map.ramps.find(f=>f.room==='seal');
+      const altar=map.rooms.find(q=>q.id==='altar');
+      const gap=stair.z2-altar.z1;
+      floor.push({room:'altar',x:stair.x2,z:altar.z1+gap/2,w:stair.w,d:gap});
+    }
+    const contains=(x,z,withEdge=0)=>floor.some(f=>Math.abs(f.x-x)<=f.w/2+withEdge&&Math.abs(f.z-z)<=f.d/2+withEdge);
+    function flight(f){
+      if(story(f.y1)!==n&&story(f.y2)!==n)return false;
+      if(f.room==='seal'&&!s.altar)return false;
+      // Stairs that cross a floor boundary become visible on both levels
+      // when a player finds either landing.
+      if(difficult&&!s.visited.has(f.room)){
+        return contains(f.x1??f.x,f.z1??f.z,.4)||contains(f.x2??f.x,f.z2??f.z,.4);
+      }
+      return true;
+    }
+    const steps=map.ramps.filter(flight);
+    const coils=map.spirals.filter(flight);
+    const walls=map.walls.filter(w=>{
+      const y=[-2.91,1.15,7.12][n];
+      return y>=w.y&&y<w.top;
+    });
+    const names=titles[n].filter(([id])=>marked(id));
+    return {n,seen,known,marked,contains,walls,floor,steps,coils,names,
+      archiveOpen:s.sites.some(q=>q.id==='bookSwitch'&&q.taken),
+      level:s.level,room:s.player.room,altar:s.altar,escape:s.escape,lever:s.lever};
+  }
+  return {trace,leaf,trail,clear};
+}
+
+// The route indication is at the scale of a wing, never a hidden object's
+// coordinate. Remaining wings are tied to the actual five pieces in a run.
+export function clue(s){
+  if(s.level==='nightmare'||s.level==='hard')return '';
+  if(s.escape)return '封印室の東へ。合流したら南へ。';
+  if(s.altar)return '祭壇の裏から地下へ。石盤は長押しでも回せる。';
+  if(s.found===5)return '大聖堂の北端に主祭壇がある。';
+  if(s.level==='easy'&&s.lever)return s.hint;
+  const names=['西棟','高廊・鐘楼','図書室','東棟','地下'];
+  const areas=names.filter((_,i)=>!s.fragments.has(i));
+  const quest=!s.key?'院長室の鍵を探す':!s.gear?'禁書庫で歯車を探す':!s.lever?'歯車室で格子を開く':'';
+  return [quest,'欠片　'+areas.join('、')].filter(Boolean).join('\n');
+}

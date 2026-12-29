@@ -247,7 +247,9 @@ def desktop(browser):
     q('#boardLevel').select_option('easy')
     p.wait_for_function("document.getElementById('refreshBoard').hidden===false")
     q('#boardLevel').select_option('hard')
-    assert '記録がありません' in q('#boardStatus').inner_text()
+    # The DEV response now distinguishes an empty period from offline storage.
+    p.wait_for_function("document.getElementById('boardStatus').textContent==='この期間の脱出記録はありません。'")
+    assert q('#refreshBoard').is_hidden() and q('#boardRows tr').count()==0
     q('#ranking [data-close]').click()
     q('#return').click()
     q('#records').click()
@@ -356,6 +358,12 @@ def simulation(browser):
     p.keyboard.press('Shift')
     start = p.evaluate('simulated.advance(90)')
     assert start['dash']==1 and start['fast'],start
+    p.keyboard.press('m')
+    assert p.locator('#atlas').is_visible()
+    assert p.evaluate('!simulated.ux.input.keys.KeyW')
+    p.keyboard.press('m')
+    assert p.locator('#hud').is_visible()
+    assert p.evaluate('simulated.advance(0).time')==start['time']
     p.keyboard.up('w')
     p.keyboard.press('Escape')
     assert p.locator('#pauseMenu').is_visible()

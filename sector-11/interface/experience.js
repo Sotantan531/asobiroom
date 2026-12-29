@@ -2,6 +2,7 @@ import { createArchive } from './archive.js';
 import { controls } from './input.js';
 import { menus } from './menus.js';
 import { display } from './hud.js';
+import { atlas } from './atlas.js';
 import { soundscape } from '../audio/soundscape.js';
 
 const clamp = n => Math.max(0, Math.min(1, n));
@@ -16,6 +17,7 @@ export function createExperience(callbacks) {
   const bindings = controls({ ...callbacks, signal, state:() => state, playing });
   const hud = display(prefs);
   const screens = menus({book, audio, signal, callbacks, phase:() => current});
+  const charts = atlas({ ...callbacks, prefs, signal, phase:() => current });
   function progress(fraction) {
     const gauge = el.loading.querySelector('.gauge');
     const amount = clamp(fraction);
@@ -32,7 +34,7 @@ export function createExperience(callbacks) {
     current = phase;
     state = s;
     document.body.dataset.phase = phase;
-    bindings.unlock();
+    bindings.unlock(phase === 'paused');
     screens.close();
     el.loading.hidden = phase !== 'boot';
     el.menu.hidden = phase !== 'menu';
@@ -42,11 +44,14 @@ export function createExperience(callbacks) {
     el.end.hidden = phase !== 'end';
     el.curtain.hidden = !['caught','intro','escape'].includes(phase);
     cinematic(phase === 'intro' ? 1 : 0);
+    if (phase === 'menu' || phase === 'end' || phase === 'failed') charts.release();
     if (phase === 'menu') screens.title();
     if (phase === 'play') {
       book.begin(s);
       if (previous !== 'paused') hud.reset();
       hud.update(s);
+      charts.update(s,true);
+      if (previous === 'paused') bindings.restore();
     }
     if (phase === 'paused') screens.pause(s);
     // Preserve a completed escape even if the tab is closed mid-epilogue.
@@ -65,7 +70,10 @@ export function createExperience(callbacks) {
   function update(s) {
     if (signal.aborted) return;
     state = s;
-    if (current === 'play') hud.update(s);
+    if (current === 'play') {
+      hud.update(s);
+      charts.update(s);
+    }
     audio.update(s);
   }
   return {
