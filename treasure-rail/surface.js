@@ -19,17 +19,21 @@ void main(){
 // rail share one falloff. Skylight still reaches the upper canopy, and a
 // steep downward view keeps the river visible below the ledge.
 export const passageLight = `
- vec3 inPassage(vec3 colour, vec3 toEye) {
+ const vec3 shadeColour = vec3(.015,.018,.028);
+ vec3 inPassage(vec3 colour, vec3 toEye, float reflected) {
    float path=length(toEye.xz);
+   // Beyond the reach of the light, use the ray where it leaves the lit
+   // corridor. A distant cliff or the sky behind the ties then sees the
+   // same shadow, even where there is no floor under a bridge.
+   vec3 point=toEye*min(1.,15./max(.01,path));
    vec2 right=normalize(vec2(viewMatrix[2].z,-viewMatrix[0].z));
-   // Side openings admit light above and around the rail bed. Work in
-   // world space so the shadow follows the track even while banking.
-   float side=smoothstep(1.35,10.5,abs(dot(toEye.xz,right)));
-   float up=smoothstep(-.5,7.,-toEye.y);
-   float down=smoothstep(3.,12.,toEye.y);
+   float side=smoothstep(1.9,9.,abs(dot(point.xz,right)));
+   float up=smoothstep(-.55,5.9,-point.y);
+   float down=smoothstep(2.7,7.,point.y);
    float cover=(1.-.82*side)*(1.-.91*up)*(1.-.88*down);
    float shade=smoothstep(4.,14.8,path)*cover;
-   return mix(colour,vec3(.015,.018,.028),.94*shade);
+   // Reflected light from wet rock and foliage survives at the edges.
+   return mix(colour,shadeColour,shade*(1.-reflected*(1.-cover*cover)));
  }
 `
 const fragmentShader = `
@@ -43,12 +47,8 @@ varying vec2 tex;
 void main(){
  float materialId=floor(f.x+.5);
  vec3 D=cameraPosition-(modelMatrix*vec4(pos,1.)).xyz;
- float depth=dot(D,vec3(viewMatrix[0].z,viewMatrix[1].z,viewMatrix[2].z));
  bool rail=materialId>=16.;
- if(rail){
-  if(depth>sight)discard;
-  materialId-=16.;
- }
+ if(rail)materialId-=16.;
  float dist=length(D);
  vec3 V=D/max(.001,dist),n=normalize(N);
  if(dot(n,V)<0.)n=-n;
@@ -132,16 +132,12 @@ void main(){
  float fog=smoothstep(range*.18,range,dist);
  vec3 horizon=haze*mix(.14,1.,smoothstep(-.14,.28,-V.y));
  col=mix(col,horizon,fog);
- vec3 exposed=inPassage(col,D);
- if(rail){
-   float fade=smoothstep(sight-5.,sight-.7,dist);
-   float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
-   if(grain<fade)discard;
- }else{
-   float bounce=(.08+.23*fleck)*smoothstep(8.,19.,dist);
-   if(materialId==11.)bounce+=.21;
-   exposed=mix(exposed,col,bounce);
- }
+ float bounce=(.08+.23*fleck)*smoothstep(8.,19.,dist);
+ if(materialId==11.)bounce+=.21;
+ vec3 exposed=inPassage(col,D,rail?0.:bounce);
+ // Both arms of a switch can leave the headlamp beam sideways.
+ // Darken the metal and timber without punching holes in either.
+ if(rail)exposed=mix(exposed,shadeColour,smoothstep(sight-6.,sight-1.,length(D.xz)));
  gl_FragColor=vec4(exposed,1.);
 }`
 export async function surfaces() {

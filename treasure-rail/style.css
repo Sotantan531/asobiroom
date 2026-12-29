@@ -603,36 +603,21 @@ nav svg,
   -webkit-text-stroke: 0;
   filter: drop-shadow(0.3dvh 0.61dvh 0.51dvh #090403ba);
 }
-#intro,
 #reveal {
   position: absolute;
-  top: 21%;
+  top: 23%;
   left: 50%;
   translate: -50%;
   width: 100%;
   text-align: center;
   text-shadow: var(--edge);
-  font-size: min(8.5dvh, 9vw);
-  pointer-events: none;
-}
-#intro small {
-  display: block;
-  color: #ffe28d;
-  letter-spacing: 0.17em;
-  font-size: 0.48em;
-}
-#intro strong,
-#reveal strong {
-  color: #fff8df;
-  paint-order: stroke fill;
-  -webkit-text-stroke: 0.13em #180c06;
-}
-#reveal {
   font-size: min(14dvh, 13.4vw);
-  top: 23%;
+  pointer-events: none;
 }
 #reveal strong {
   color: #ffe4a1;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 0.13em #180c06;
 }
 [data-scene='FINISH'] #reveal strong {
   color: #ffe98b;

@@ -108,16 +108,6 @@ export function makeEffects(ctx, noise, effects) {
         voice(0, 0.51, 795, 168, 0.135)
         for (const p of [-1, 1]) voice(0, 0.55, 1290, 273, 0.25, 0, p, 1, 0.16)
         break
-      case 'points': {
-        // A pair of wheels hits the frog, then the flanges drag into the bend.
-        const p = side * 0.8
-        latch(0, -p * 0.38)
-        latch(0.064, p * 0.25)
-        voice(0, 0.34, 243, 82, 0.19, 0, p)
-        voice(0.031, 0.68, 680, 2857, 0.36, -p, p, 1.1, 0.21)
-        voice(0.08, 1.12, 1090, 1475, 0.24, 0, p, 14, 0.31)
-        break
-      }
       case 'splice':
         latch(0, side * 0.4)
         voice(0, 0.33, 182, 54, 0.17, side * 0.4, 0)

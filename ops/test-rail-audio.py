@@ -33,7 +33,7 @@ start = '''async () => {
   window.clips = []
   OfflineAudioContext.prototype.decodeAudioData = async function(bytes) {
     const result = await decode.call(this,bytes)
-    if (Math.abs(result.duration - 8.5)<.1) window.wheelBuffer=result
+    if (Math.abs(result.duration - 4.4)<.1) window.wheelBuffer=result
     clips.push(result.duration)
     return result
   }
@@ -41,16 +41,24 @@ start = '''async () => {
   // the buffer, changing its connections or muting the rest of the mix.
   const connect=AudioBufferSourceNode.prototype.connect
   const start=AudioBufferSourceNode.prototype.start
+  const stop=AudioBufferSourceNode.prototype.stop
   const gains=new WeakMap()
+  const shots=new WeakMap()
   AudioBufferSourceNode.prototype.connect=function(target,...args) {
     if(target instanceof GainNode) gains.set(this,target.gain)
     return connect.call(this,target,...args)
   }
-  AudioBufferSourceNode.prototype.start=function(when=0,offset=0,duration) {
+  AudioBufferSourceNode.prototype.start=function(when=0,offset=0) {
     if(this.buffer && this.buffer===window.wheelBuffer) {
-      wheelShots.push({when,offset,duration,gain:gains.get(this),levels:[]})
+      const shot={when,offset,playback:this.playbackRate.value,gain:gains.get(this),levels:[]}
+      wheelShots.push(shot)
+      shots.set(this,shot)
     }
     return start.apply(this,arguments)
+  }
+  AudioBufferSourceNode.prototype.stop=function(when=0) {
+    if(shots.has(this)) shots.get(this).end=when
+    return stop.apply(this,arguments)
   }
   window.wheelShots=[]
   const Native = AudioContext
@@ -71,10 +79,19 @@ lifecycle = '''async () => {
     changes.push(state)
   }
   await wait('running')
+  // Pause on the approach, after the entry is scheduled but before it is
+  // audible. Returning to the title must cancel this pending start.
+  sound.update({phase:'SUSPENSE',stage:0,age:.05,remaining:0,speed:22,side:-1,d:game.legs[0].fork-21})
   AsobiRoom.pause()
   await wait('suspended')
+  const pausedAt=engine.currentTime
+  await new Promise(resolve=>setTimeout(resolve,40))
+  if (engine.currentTime!==pausedAt) throw Error('Wheel clock advanced while paused')
   AsobiRoom.resume()
   await wait('running')
+  sound.update({phase:'HOME',stage:0,age:0,remaining:0,speed:0})
+  if (wheelShots.length!==1 || !(wheelShots[0].end<wheelShots[0].when))
+    throw Error('Scheduled wheel sound survived the return to title')
   dispatchEvent(new Event('blur'))
   await wait('suspended')
   AsobiRoom.pause()
@@ -158,9 +175,13 @@ mix = '''async ({mode,route}) => {
     if(frame.phase==='SUSPENSE' && frame.d>=fork && switches.at(-1)?.stage!==frame.stage) {
       switches.push({time,side:frame.side,stage:frame.stage})
     }
-    sound.update(frame)
+    // Simulate a rendering stall straddling the start of the turn, once
+    // with a frame on the approach and once without any advance notice.
+    const stalled=frame.phase==='SUSPENSE' && frame.age<1.7 &&
+      (mode==='late' || (mode==='sparse' && frame.age>.3))
+    if(!stalled) sound.update(frame)
     const shot=wheelShots.at(-1)
-    if (shot && time-shot.when<8.5) shot.levels.push([time-shot.when,shot.gain.value])
+    if(shot && time>=shot.when && time<shot.end) shot.levels.push([time-shot.when,shot.gain.value])
     if(frame.phase!==last) {
       timeline.push({phase:frame.phase,stage:frame.stage,time,onset:time-frame.age})
       last=frame.phase
@@ -211,20 +232,29 @@ mix = '''async ({mode,route}) => {
     const seconds=p.onset-locks[i].onset
     if(Math.abs(seconds-(mode==='timeout'?1.05:4))>1e-6) throw Error('Lock duration '+seconds)
   }
-  const wheel=wheelShots.map(({when,offset,duration,levels},i)=>{
-    if(!locks[i] || Math.abs(when-locks[i].onset)>1/rate || offset!==0 || !Number.isFinite(duration) ||
-       Math.abs(duration-8.5)>1/rate) throw Error('Wheel timing '+JSON.stringify({when,offset,duration}))
+  const wheel=wheelShots.map(({when,end,offset,playback,levels},i)=>{
+    if(!approaches[i] || !switches[i]?.side) throw Error('Wheel sound without a turn')
+    const turn=approaches[i].onset+1
+    const late=when-turn
+    const duration=end-when
+    const pitch=12*Math.log2(playback)
+    if(Math.abs(pitch-3)>.001 || !Number.isFinite(duration) || duration<=0 ||
+       Math.abs(end-(turn+3.5))>1/rate ||
+       (mode==='late'?late<.7 || late>.76:Math.abs(late)>1/rate))
+      throw Error('Wheel timing or pitch '+JSON.stringify({turn,when,end,pitch}))
+    if(Math.abs(offset-(0.1+late*playback))>1/rate || offset+duration*playback>wheelBuffer.duration)
+      throw Error('Wheel buffer range '+JSON.stringify({offset,duration,playback}))
     const span=(a,b)=>levels.filter(([age])=>age>=a&&age<b).map(([,v])=>v)
-    const hold=span(.1,4.95), turn=span(5.5,8.18), fade=span(8.18,8.5)
-    if(approaches[i]) {
-      const exit=approaches[i].onset+tuning.rollIn+tuning.arcTime
-      if(Math.abs(when+duration-exit)>1/rate) throw Error('Wheel not aligned to turn exit')
-      if(!hold.length || !turn.length || Math.min(...hold)<=0 || Math.min(...turn)<=Math.max(...hold))
-        throw Error('Expected sustained wheel gain through approach and stronger gain in turn')
-      if(fade.length<5 || fade.some((v,j)=>j && v>fade[j-1]) || fade.at(-1)>=turn[0]*.25)
-        throw Error('Wheel fade '+JSON.stringify(fade))
-    }
-    return {when,duration,hold:hold[0],turn:turn[0],last:fade.at(-1)}
+    const sustain=span(.5,duration-.32), fade=span(duration-.32,duration)
+    // Offline suspension is rounded to a 128-sample render quantum. A late
+    // decode loses the first part of the sustain without extending the tail.
+    const samplePeriod=Math.ceil(.05*rate/128)*128/rate
+    if(sustain.length<Math.floor((duration-.82)/samplePeriod)-1 || Math.min(...sustain)<=0 ||
+       (mode!=='late' && !(levels[0][1]<sustain[0])))
+      throw Error('Expected a gradual attack and sustained wheel gain')
+    if(fade.length<5 || fade.some((v,j)=>j && v>fade[j-1]) || fade.at(-1)>=sustain[0]*.25)
+      throw Error('Wheel fade '+JSON.stringify(fade))
+    return {side:switches[i].side,when,end,offset,playback,peakGain:Math.max(...sustain),last:fade.at(-1)}
   })
   return {peak:peak(0,output.duration),phases:timeline.map(x=>x.phase),peaks,turns,ticks,timeline,repeats,wheel}
 }'''
@@ -264,10 +294,11 @@ with sync_playwright() as pw:
     page.wait_for_function('clips.length===6')
     result = page.evaluate(lifecycle)
     print(result)
-    for actual, expected in zip(sorted(result['clips']), (5.5, 8.5, 15, 24, 26, 60), strict=True):
+    for actual, expected in zip(sorted(result['clips']), (4.4, 5.5, 15, 24, 26, 60), strict=True):
         assert abs(actual - expected) < 0.1, result
     for mode, seconds in [('clear', 119), ('loss', 106), ('timeout', 20), ('extend', 20),
-                          ('drop', 20), ('rapid', 16), ('mute', 6), ('zero', 6)]:
+                          ('drop', 20), ('rapid', 16), ('sparse', 16), ('late', 16),
+                          ('mute', 16), ('zero', 16)]:
         page.evaluate(prepare, dict(mode=mode, duration=seconds))
         page.wait_for_function('clips.length===6')
         result = page.evaluate(mix, dict(mode=mode, route=args.route))
@@ -276,8 +307,8 @@ with sync_playwright() as pw:
             assert result['peak'] == 0
         else:
             assert 0.05 < result['peak'] < 1
-            expected = 0 if mode == 'timeout' else 5 if mode in ('clear', 'loss') else 1
-            assert len(result['wheel']) == expected, result
+        expected = 0 if mode == 'timeout' else 5 if mode in ('clear', 'loss') else 1
+        assert len(result['wheel']) == expected, result
         if mode == 'clear':
             assert result['phases'].count('FINISH') == 1
             assert len(result['peaks']) == 5

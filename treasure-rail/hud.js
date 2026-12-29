@@ -197,7 +197,7 @@ export function createHud(zones) {
     open('ranks')
   }
 
-  function result({ name, practice, stage, score, best, clears, record, history }) {
+  function result({ name, practice, score, best, clears, record, history }) {
     const count = history.filter((q) => q.ok).length
     const won = !!history.at(-1)?.ok
     $('player').textContent = practice ? '練習' : (name || '探検家') + ' の冒険記録'
@@ -210,8 +210,8 @@ export function createHud(zones) {
         : history.at(-1)?.side
           ? '冒険終了'
           : '時間切れ'
-    $('summary').replaceChildren(child('span', '第' + (stage + 1) + '問　' + zones[stage]))
-    if (!practice) $('summary').append(child('span', count + ' / 5 問正解　' + points(score)))
+    show('summary', !practice)
+    $('summary').textContent = practice ? '' : count + ' / 5 問正解　' + points(score)
     show('record', !practice)
     $('record').replaceChildren(
       child('span', (record ? '自己ベスト更新！ ' : '自己ベスト ') + points(best)),
@@ -250,7 +250,6 @@ export function createHud(zones) {
       show('home', home)
       document.querySelector('header').hidden = !home
       show('game', playing)
-      show('intro', phase === 'INTRO' || phase === 'RUNNING')
       show('prompt', panels)
       show('controls', panels)
       show('timer', phase === 'ANSWERING')
@@ -258,9 +257,6 @@ export function createHud(zones) {
       show('reveal', false)
       show('stamp', correct)
       if (playing) {
-        $('intro').firstElementChild.textContent =
-          (practice ? '練習　' : '') + (stage === 4 ? '最終問題' : '第' + (stage + 1) + '問')
-        $('intro').lastElementChild.textContent = zones[stage]
         const secured = correct || phase === 'TRANSITION' || phase === 'FINISH'
         for (const [i, plate] of plates.entries()) {
           const done = (i < stage && !practice) || (i === stage && secured)
@@ -281,10 +277,6 @@ export function createHud(zones) {
     }
     if (panels && (phase !== 'ANSWERING' || changed)) drawChoice(phase, side, age, reduced)
     if (phase === 'ANSWERING') drawTime(remain, reduced)
-    if (phase === 'INTRO' || phase === 'RUNNING') {
-      const opacity = phase === 'INTRO' ? smooth(age / 0.22) : 1 - smooth((age - 0.43) / 0.36)
-      $('intro').style.opacity = opacity
-    }
     if (
       correct ||
       phase === 'FINISH' ||

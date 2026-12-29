@@ -21,7 +21,15 @@ import {
   station,
 } from '../treasure-rail/course.js'
 import { sightline, trackKit } from '../treasure-rail/track.js'
-import { Group, MeshBasicMaterial, PerspectiveCamera, Vector3 } from '../billiards/vendor/three.module.min.js'
+import { surfaces } from '../treasure-rail/surface.js'
+import {
+  Texture,
+  TextureLoader,
+  Group,
+  MeshBasicMaterial,
+  PerspectiveCamera,
+  Vector3,
+} from '../billiards/vendor/three.module.min.js'
 
 afterEach(() => routeFrame())
 
@@ -95,7 +103,7 @@ test('repeat journeys avoid recent questions and can restart an exhausted pool',
 })
 
 const start = 12345.25
-// The shader cutoff is constant. Darkness can obscure nearer track.
+// The streaming distance is constant. Darkness can obscure nearer track.
 const railReach = 16
 for (const [mode, practice, duration] of [
   ['normal', false, 5000],
@@ -976,7 +984,19 @@ test('the rail cutoff stays at 16 m in every stage, phase and outcome', () => {
   }
 })
 
-test('the shader cutoff uniform stays fixed from the opening through failure or victory', () => {
+test('the rail material darkens the route without discarding rail fragments', async (t) => {
+  // Use the actual shader factory. Only substitute the browser image loader.
+  t.mock.method(TextureLoader.prototype, 'loadAsync', async () => new Texture())
+  const surface = await surfaces()
+  t.after(() => surface.dispose())
+  assert.doesNotMatch(surface.material.fragmentShader, /\bdiscard\s*;/)
+  assert.equal(surface.material.transparent, false)
+  assert.equal(surface.material.depthWrite, true)
+  assert.equal(surface.material.opacity, 1)
+  assert.equal(surface.uniforms.sight.value, railReach)
+})
+
+test('the shader lighting range stays fixed from the opening through failure or victory', () => {
   const group = new Group(),
     mat = new MeshBasicMaterial(),
     track = trackKit(mat)

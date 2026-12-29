@@ -1,7 +1,7 @@
 // Patch this game's existing authenticated row and accepted revision only.
 // All other resources come from the current asobiroom-dev deployment.
 export function updateRail(source, build, bytes, updated) {
-  const previous = '60f67b2c51db5769344a4dd10b1fb0ef788bf296'
+  const previous = 'ed61ccd34f126f90d889700917ac51770ff860d6'
   if (
     !/^[0-9a-f]{40}$/.test(build) ||
     !Number.isSafeInteger(bytes) ||
@@ -30,9 +30,9 @@ export function updateRail(source, build, bytes, updated) {
       JSON.stringify({ 'treasure-rail': { updated: date, changes, bytes: size, revision } }),
     ).slice(2, -2)
   const old = info(
-    '2026-12-29T17:35:53.624Z',
-    '最初の選択ですぐ確定。線路の奥はいつも薄暗く、カーブも直線と同じ時速約79kmで3.5秒かけて曲がります。',
-    3564338,
+    '2026-12-29T17:47:46.675Z',
+    '選んだ答えを4秒表示。選択した瞬間からカーブを抜けるまで、車輪とレールがこすれる金属音が響きます。',
+    3738214,
     previous,
   )
   for (const key of [row, cover, old]) once(source, key)
@@ -43,7 +43,7 @@ export function updateRail(source, build, bytes, updated) {
       old,
       info(
         updated,
-        '選んだ答えを4秒表示。選択した瞬間からカーブを抜けるまで、車輪とレールがこすれる金属音が響きます。',
+        '列車のブレーキのような金属音がカーブ中だけ響きます。奥のレールの透けを直し、問題番号とエリア名のテロップを外しました。',
         bytes,
         build,
       ),

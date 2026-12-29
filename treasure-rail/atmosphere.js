@@ -1,5 +1,5 @@
 import * as T from '../billiards/vendor/three.module.min.js'
-import { seed } from './surface.js'
+import { seed, passageLight } from './surface.js'
 import { station, forest, shrine, riverContact } from './course.js'
 import { veil } from './world.js'
 import { smooth, clamp } from './ride.mjs'
@@ -242,10 +242,11 @@ export function skyDome(scene, haze) {
       }`,
       fragmentShader: `
       uniform vec3 haze;
+      ${passageLight}
       varying vec3 ray;
       void main(){
         float sky=mix(.14,1.,smoothstep(-.14,.28,normalize(ray).y));
-        gl_FragColor=vec4(haze*sky,1.);
+        gl_FragColor=vec4(inPassage(haze*sky,-ray*120.,.45),1.);
       }
     `,
     }),

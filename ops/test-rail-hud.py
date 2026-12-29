@@ -13,6 +13,7 @@ HARNESS = """
 import {createHud} from './hud.js'
 import {bank,choose} from './quiz.mjs'
 import {zones} from './ride.mjs'
+window.zoneNames = zones
 window.hud = createHud(zones)
 window.all = bank.flat().map(q => choose([q]))
 window.s = {phase:'HOME', best:8531, q:all[0], stage:0, age:0, remain:5, side:0}
@@ -43,8 +44,22 @@ async () => {
     check(el.scrollWidth <= el.clientWidth+1, el.id + ' text overflow')
   }
   const timer = document.querySelector('#timer')
+  check(!document.querySelector('#intro'), 'unexpected stage banner')
+  const locations = [...document.querySelectorAll('#stages button')]
+  check(locations.length === 5 && zoneNames.every((name,i)=>locations[i].textContent.includes(name)),
+        'practice locations')
   for (const practice of [false,true]) {
-    display({phase:'QUESTION_INTRO',age:.86,side:0,practice})
+    for (const stage of zoneNames.keys()) {
+      for (const phase of stage ? ['RUNNING'] : ['INTRO','RUNNING']) {
+        display({phase,stage,practice,age:.3})
+        const text = document.querySelector('#game').innerText
+        check(!/第[0-9０-９]+問|最終問題/.test(text) && !zoneNames.some(name=>text.includes(name)),
+              'unexpected stage title '+stage)
+        check(document.querySelector('#progress [aria-current]')?.textContent===String(stage+1),
+              'progress '+stage)
+      }
+    }
+    display({phase:'QUESTION_INTRO',stage:0,age:.86,side:0,practice})
     check(timer.hidden, 'timer before panel arrival')
     for (let i=0; i<5; i++) {
       for (const fraction of [0,.999]) {
@@ -109,8 +124,17 @@ async () => {
   display({phase:'SUSPENSE',age:0})
   check(document.querySelector('#controls').hidden && document.querySelector('#reveal').hidden,'timeout end')
   for (const kind of ['settings','break','training','guide','ranks','result']) {
-    if (kind==='result') hud.result({name:'探検家',practice:false,stage:4,score:8544,best:8544,
-      clears:1,history:all.slice(0,5).map(x=>({...x,ok:true,side:1}))})
+    if (kind==='result') {
+      const history = all.slice(0,5).map(x=>({...x,ok:true,side:1}))
+      const summary = document.querySelector('#summary')
+      hud.result({practice:true,stage:4,history:[history[0]]})
+      check(summary.hidden && !summary.textContent, 'practice result banner')
+      check(document.querySelector('#log small')?.textContent===history[0].note, 'practice explanation')
+      hud.close()
+      hud.result({name:'探検家',practice:false,stage:4,score:8544,best:8544,clears:1,history})
+      check(!summary.hidden && summary.textContent==='5 / 5 問正解　8,544 pt', 'score summary')
+      check(document.querySelectorAll('#log small').length===5, 'answer explanations')
+    }
     else hud.open(kind)
     bounds('#overlay')
     const dialog = document.querySelector('#overlay')

@@ -3,6 +3,10 @@ import { clamp, legs, mix, smooth, tuning } from './ride.mjs'
 import { mine, forest, ruins, shrine } from './course.js'
 
 const thresholds = [mine, forest, ruins, shrine - 12]
+// Leave a short lead-in and raise the brake squeal by three semitones.
+// The offset is in source seconds, independent of the 3.5 s turn.
+const frictionOffset = 0.1
+const frictionRate = 2 ** (3 / 12)
 
 // Offsets inside the recordings, in seconds. Use the same AudioBuffer across
 // transitions. Keep one-shot effects off the looping portions of each recording.
@@ -15,7 +19,6 @@ const loops = {
   flames: ['forest', 10.39, 13.94, 0.2],
   axles: ['steel', 0, 2, 0],
   wind: ['noise', 0, 2, 0],
-  flange: ['noise', 0, 2, 0],
 }
 for (let i = 0; i < 5; i++) loops['leg' + i] = ['expedition', 12 * i + 0.2, 12 * (i + 1) - 0.1, 0.16]
 
@@ -64,7 +67,7 @@ export function createAudio() {
   const { signal } = controller
   let ctx, decoder, music, effects, synth, echo, echoSend, wheels
   let last = null,
-    rubbing = false,
+    rubbing = null,
     background = false
   let stageMusic = '',
     lastSwitch = -1
@@ -192,9 +195,9 @@ export function createAudio() {
       let filter
       if (filterHz) {
         filter = ctx.createBiquadFilter()
-        filter.type = key === 'flange' ? 'bandpass' : 'lowpass'
+        filter.type = 'lowpass'
         filter.frequency.value = filterHz
-        filter.Q.value = key === 'flange' ? 22 : 0.57
+        filter.Q.value = 0.57
         source.connect(filter).connect(gain)
       } else source.connect(gain)
       gain.connect(file === 'expedition' || key === 'title' ? music : effects)
@@ -253,44 +256,47 @@ export function createAudio() {
     startShot(source, gain, now, start, end - start)
   }
 
-  // A single continuous recording spans the card, straight and curve.
-  // Schedule on the shared (pausable) audio clock. If decoding finishes
-  // late, join at the current playhead so the sound still ends on the exit.
+  // Use the one-second approach to schedule the turn on the pausable audio
+  // clock. A late frame or decode joins the take in progress, never shifts it.
   function railContact({ phase, side, age }) {
-    const turn = tuning.lock + tuning.rollIn
-    const exit = turn + tuning.arcTime
-    const offset = phase === 'ANSWER_LOCKED' ? age : phase === 'SUSPENSE' ? tuning.lock + age : exit
-    if (!side || offset >= exit) {
-      rubbing = false
+    const elapsed = age - tuning.rollIn
+    const exit = tuning.arcTime
+    if (phase !== 'SUSPENSE' || !side || elapsed >= exit) {
+      // Also cancel a pending start if the player abandons this run.
+      if (rubbing && ctx.currentTime < rubbing.end) rubbing.source.stop(ctx.currentTime)
+      rubbing = null
       return
     }
     const buffer = tracks.get('friction')
     if (rubbing || !buffer) return
-    rubbing = true
-    const now = ctx.currentTime
+    const offset = Math.max(0, elapsed)
+    const start = ctx.currentTime + Math.max(0, -elapsed)
     const source = ctx.createBufferSource()
+    rubbing = { source, end: start + exit - offset }
     source.buffer = buffer
+    source.playbackRate.value = frictionRate
     const gain = ctx.createGain()
     source.connect(gain).connect(wheels)
     const levels = [
       [0, 0],
-      [0.035, 0.23],
-      [turn - 0.05, 0.23],
-      [turn + 0.45, 0.34],
-      [exit - 0.32, 0.34],
+      [0.11, 0.18],
+      [0.44, 0.26],
+      [exit - 0.32, 0.24],
       [exit, 0],
     ]
-    gain.gain.setValueAtTime(0, now)
+    gain.gain.setValueAtTime(0, start)
     for (let i = 1; i < levels.length; i++) {
       const [t, level] = levels[i]
       if (t <= offset) continue
       const [prev, from] = levels[i - 1]
       if (prev < offset && t - offset > 0.015) {
-        gain.gain.linearRampToValueAtTime(mix(from, level, (offset - prev) / (t - prev)), now + 0.012)
+        gain.gain.linearRampToValueAtTime(mix(from, level, (offset - prev) / (t - prev)), start + 0.012)
       }
-      gain.gain.linearRampToValueAtTime(level, now + t - offset)
+      gain.gain.linearRampToValueAtTime(level, start + t - offset)
     }
-    startShot(source, gain, now, offset, exit - offset)
+    // The playhead advances at frictionRate, but the exit is in game seconds.
+    startShot(source, gain, start, frictionOffset + offset * frictionRate)
+    source.stop(rubbing.end)
   }
 
   function events(frame) {
@@ -339,7 +345,7 @@ export function createAudio() {
       // Trigger on the actual switch, not a guessed delay from the panel animation.
       // Only the chosen side affects this sound. Both outcomes travel the same route.
       const { fork, straight } = legs[stage]
-      if (side && d >= fork && d < straight && (enter || last.d < fork)) play('points', side)
+      if (side && d >= fork && d < fork + 4 && (enter || last.d < fork)) play('splice', side)
       if (side && d >= straight && d < straight + 4 && (enter || last.d < straight)) play('splice', side)
       if (beats.some((t) => crossed(t) && age - t < 0.14)) play('heart')
       if (stage === 4 && crossed(0.43)) play('stone')
@@ -369,7 +375,7 @@ export function createAudio() {
     if (!ctx || signal.aborted || background || document.hidden || frame.paused || room.clock.paused) return
     events(frame)
     railContact(frame)
-    const { phase, stage, age, speed, remaining, curve = 0 } = frame
+    const { phase, stage, age, speed, remaining } = frame
     const title = phase === 'HOME',
       end = phase === 'RESULT' || phase === 'FINISH'
     const wrong = phase === 'WRONG',
@@ -402,8 +408,6 @@ export function createAudio() {
     const roll = speed > 0 && !airborne ? volume : 0
     layer('axles', (0.12 + 0.25 * v) * roll, Math.max(0.34, speed / jointSpeed), 0, 0.035)
     layer('clatter', (0.08 + v * 0.15) * roll, 0.61 + v, 880 + 3030 * v, 0.054)
-    const bend = clamp(Math.abs(curve))
-    layer('flange', bend > 0.035 ? bend * 0.16 * roll : 0, 1, 1200 + 930 * v + 340 * bend, 0.08)
     const fall = airborne ? smooth((age - edge) / (contactTime[stage] - edge)) : 0
     const gust = airborne
       ? (0.08 + 0.24 * fall) * smooth((contactTime[stage] - age) / 0.16)
@@ -421,7 +425,7 @@ export function createAudio() {
     layers.clear()
     tracks.clear()
     if (ctx && ctx.state !== 'closed') ctx.close().catch(() => {})
-    ctx = decoder = synth = music = effects = wheels = echo = echoSend = last = null
+    ctx = decoder = synth = music = effects = wheels = rubbing = echo = echoSend = last = null
   }
 
   return { unlock, play, update, dispose }

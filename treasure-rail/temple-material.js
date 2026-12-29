@@ -238,10 +238,10 @@ export function gilt(uniforms) {
           float mist=smoothstep(34.,105.,dist);
           gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(1.,.93,.775),mist*smoothstep(6.,54.,outsideEye));
         }
-        vec3 shaded=inPassage(gl_FragColor.rgb,mat3(templeWorld)*viewRay);
         float reflected= .055+.18*metal+.075*relief;
         float treasure=smoothstep(103.,108.,-p.z)*smoothstep(80.,97.,ride);
-        gl_FragColor.rgb=mix(shaded,gl_FragColor.rgb,max(.85*treasure,reflected));
+        vec3 shaded=inPassage(gl_FragColor.rgb,mat3(templeWorld)*viewRay,reflected);
+        gl_FragColor.rgb=mix(shaded,gl_FragColor.rgb,.85*treasure);
       }`,
   })
 }
