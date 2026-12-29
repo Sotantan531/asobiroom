@@ -105,22 +105,30 @@ export function webgl(canvas, scene) {
     if (!t.baked) gl.generateMipmap(target);
     gl.uniform1i(gl.getUniformLocation(p, name), index);
   }
-  let sky, u;
+  let sky, u, pavingProgram;
   try {
     const common = 'dir lens tilt clock exitLight';
     sky = program(skyVertex, skyFragment, ['xy'], common + ' studio');
     skyBuffer = buffer(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]));
     gl.uniform1i(gl.getUniformLocation(sky.p, 'mineral'), Object.keys(scene.maps).indexOf('mineral'));
-    u = program(
-      sceneVertex,
-      sceneFragment,
-      ['pos', 'norm', 'material', 'exposure'],
-      common +
-        ' cam origin rot clip extent shadowActor0 shadowActor1 shadowActor2 fogDistance portrait warning',
-    );
+    // One specialised program for the entire ground plane. Let the driver
+    // drop the statue, masonry, clock and foliage branches for this draw.
+    const world = prefix => {
+      const p = program(
+        sceneVertex,
+        prefix + sceneFragment,
+        ['pos', 'norm', 'material', 'exposure'],
+        common + ' cam origin rot clip extent shadowActor0 shadowActor1 shadowActor2 fogDistance portrait warning',
+      );
+      gl.uniform2f(p.extent, gardenSize, gardenDepth);
+      gl.uniform2f(p.clip, (FAR + NEAR) / (FAR - NEAR), (-2 * FAR * NEAR) / (FAR - NEAR));
+      return p;
+    };
+    pavingProgram = world('#define GARDEN_PAVING\n');
+    gl.uniform2f(pavingProgram.rot, 0, 1);
+    Object.keys(scene.maps).forEach((key, i) => gl.uniform1i(gl.getUniformLocation(pavingProgram.p, key), i));
+    u = world('');
     Object.entries(scene.maps).forEach(([key, t], i) => texture(key, t, u.p, i));
-    gl.uniform2f(u.extent, gardenSize, gardenDepth);
-    gl.uniform2f(u.clip, (FAR + NEAR) / (FAR - NEAR), (-2 * FAR * NEAR) / (FAR - NEAR));
     gl.vertexAttrib1f(3, 1);
     gl.enable(gl.DEPTH_TEST);
     gl.enableVertexAttribArray(0);
@@ -210,7 +218,12 @@ export function webgl(canvas, scene) {
       visible.length = 0;
     }
   }
+  let paving;
   function draw(mesh, x = 0, y = 0, z = 0, yaw = 0, warning = 0) {
+    if (mesh.ground) {
+      paving = mesh;
+      return;
+    }
     const segment = segments.get(mesh);
     if (segment) {
       segment.group.visible.push(segment.indices);
@@ -230,6 +243,15 @@ export function webgl(canvas, scene) {
     gl.uniform1f(p.clock, frame.time);
     gl.uniform1f(p.exitLight, frame.exitLight || 0);
   }
+  function place(p, frame, c) {
+    camera(p, frame, c);
+    gl.uniform3fv(p.cam, frame.pos);
+    gl.uniform1f(p.fogDistance, frame.fog);
+    for (let i = 0; i < 3; i++) {
+      const actor = frame.actors[i];
+      gl.uniform2f(p['shadowActor' + i], actor ? actor.x : -100, actor ? actor.z : -100);
+    }
+  }
   const resolution = adaptiveScale();
   function render(frame, c, width, height, now) {
     if (gl.isContextLost()) return;
@@ -248,21 +270,23 @@ export function webgl(canvas, scene) {
     }
     gl.viewport(0, 0, w, h);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    camera(u, frame, c);
+    place(u, frame, c);
     gl.enableVertexAttribArray(1);
     gl.enableVertexAttribArray(2);
     gl.depthFunc(gl.LESS);
     gl.cullFace(gl.FRONT);
-    gl.uniform3fv(u.cam, frame.pos);
     gl.uniform1f(u.portrait, +!!frame.portrait);
-    gl.uniform1f(u.fogDistance, frame.fog);
-    for (let i = 0; i < 3; i++) {
-      const actor = frame.actors[i];
-      gl.uniform2f(u['shadowActor' + i], actor ? actor.x : -100, actor ? actor.z : -100);
-    }
     if (!frame.studio && !groups.length) scene.groups.forEach((g, i) => pack(g, i === 0));
+    paving = null;
     scene.paint(frame, c, draw);
     if (!frame.studio) flush();
+    if (paving) {
+      place(pavingProgram, frame, c);
+      // Cover the maze floor after the opaque occluders. Early depth
+      // rejection skips the wet surface behind a hedge or a monument.
+      bind(upload(paving), false);
+      gl.drawElements(gl.TRIANGLES, paving.index.length, gl.UNSIGNED_SHORT, 0);
+    }
     // Only shade visible sky: foreground geometry already filled the depth buffer.
     gl.depthFunc(gl.LEQUAL);
     gl.disable(gl.CULL_FACE);

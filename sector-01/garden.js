@@ -653,7 +653,7 @@ export function garden() {
       return { mesh, ...boundsOf(mesh) };
     });
   return {
-    floor: paving.build(),
+    floor: Object.assign(paving.build(), { ground: true }),
     walls: [...chunks(base), ...hedges, ...arches.chunks],
     detail: [...detail, ...arches.fine],
     occluders: arches.chunks,

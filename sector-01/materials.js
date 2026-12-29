@@ -138,16 +138,16 @@ function leaves(size) {
         if (Math.abs(v) > shape) continue;
         const f = v / shape,
           k = at(i, j);
-        const rim = clamp((Math.abs(f) - 0.78) * 5),
-          vein = clamp(1 - Math.abs(v) * 12) * (1 - t);
+        const rim = clamp((Math.abs(f) - 0.80) * 5),
+          vein = clamp(1 - Math.abs(v) * 15) * (1 - t);
         const g =
           tilt *
-          (0.53 + 0.49 * t + v * 0.242 + vein * 0.55 + rim * 0.082 + 0.08 * sn + 0.052 * hash(i, j, 1));
-        bytes[k] = byte((0.13 + 0.21 * tone) * g);
-        bytes[k + 1] = byte((0.31 + 0.29 * tone) * g);
-        bytes[k + 2] = byte((0.184 + 0.034 * tone) * g);
+          (0.43 + 0.64 * t + v * 0.34 + vein * 0.55 + rim * 0.19 + 0.12 * sn + 0.076 * hash(i, j, 1));
+        bytes[k] = byte((0.146 + 0.285 * tone) * g);
+        bytes[k + 1] = byte((0.34 + 0.255 * tone) * g);
+        bytes[k + 2] = byte((0.251 - 0.073 * tone) * g);
         bytes[k + 3] = byte(
-          dew && Math.hypot(v - 0.16, (t - 0.7) * 4) < 0.17 ? 1 : Math.abs(f) * 0.2 + 0.11 * t,
+          dew && Math.hypot(v - 0.16, (t - 0.7) * 4) < 0.17 ? 1 : rim * 0.13 + t * 0.065 + g * 0.083,
         );
       }
   }
@@ -190,19 +190,24 @@ function paving(size) {
         tiny = fine(u, v),
         macro = stain(u, v),
         grain = hash(x, y, 3);
-      const q = v * 10 + (mark - 0.5) * 0.045,
+      const q = v * 10 + (mark - 0.5) * 0.027 + (tiny - 0.5) * 0.019,
         row = Math.floor(q),
-        r = u * 6 + 0.5 * (row & 1) + (tiny - 0.5) * 0.016,
+        r = u * 6 + 0.5 * (row & 1) + (tiny - 0.5) * 0.019,
         col = Math.floor(r);
       const a = Math.abs(r - col - 0.5) * 1.6667,
         b = Math.abs(q - row - 0.5),
-        gap = Math.min(0.833 - a, 0.5 - b, (1.24 - a - b) * 0.71) + 0.018 * (grain - 0.46);
-      const tone = hash(wrap(col, 6), wrap(row, 10), 33),
-        edge = clamp((gap - 0.015) * 14);
-      height[j] = edge * 0.83 + tiny * 0.041 + mark * 0.082 + tone * 0.06;
-      const slab = 0.209 + tone * 0.163 + mark * 0.084 + macro * 0.12 + tiny * 0.076 + grain * 0.057;
-      bytes[k] = byte(mix(0.116 + grain * 0.05, slab, edge));
-      bytes[k + 1] = byte((tone * 0.34 + 0.43 * macro + 0.23 * mark) * (0.34 + 0.66 * edge));
+        gap = Math.min(0.833 - a, 0.5 - b, (1.272 - a - b) * 0.71);
+      const tone = hash(wrap(col, 6), wrap(row, 10), 33);
+      // Chipping follows the grain along the joint. At glancing angles
+      // the bevel remains pale in albedo, even in the smaller mip levels.
+      const chip = clamp((0.41 - tiny * 0.44 - mark * 0.56) * 3);
+      const lip = gap + 0.022 * (grain - 0.43) - 0.061 * chip;
+      const edge = clamp((lip - 0.009) * 27);
+      const patina = clamp(1 - Math.abs(lip - 0.049) * 25);
+      height[j] = edge * 0.53 + 0.17 * tiny + mark * 0.29 + (grain - 0.5) * 0.087 + tone * 0.17;
+      const slab = 0.094 + tone * 0.202 + mark * 0.129 + macro * 0.144 + tiny * 0.087 + grain * 0.114;
+      bytes[k] = byte(mix(0.071 + grain * 0.093, slab + 0.115 * patina, edge));
+      bytes[k + 1] = byte((tone * 0.28 + 0.58 * macro + 0.14 * mark) * (0.26 + 0.74 * edge));
     }
   for (let y = 0; y < size; y++)
     for (let x = 0; x < size; x++) {
@@ -352,7 +357,7 @@ function fields(lamps, stonework) {
         const x = (i + 0.5) * sx - lamp.x,
           z = (j + 0.5) * sz - lamp.z,
           k = (j * n + i) * 4;
-        const f = byte((1 - clamp(Math.hypot(x, z) / 3.4)) ** 1.8);
+        const f = byte((1 - clamp(Math.hypot(x, z) / 3.4)) ** 1.56);
         if (!f) continue;
         // Where two sconces face one another, a sudden change of dominant
         // light would draw a bright line down the centre of metal surfaces.

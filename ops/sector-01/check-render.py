@@ -55,18 +55,15 @@ START = """async () => {
     const png=cvs.toDataURL().split(',')[1], error=gl.getError();
     return {png,error,calls,triangles,size:[cvs.width,cvs.height]};
  };
- window.run=count=>{
-    const durations={};
-    for(const [name,f] of Object.entries(frames)){
-      if(f.portrait)continue;
-      draw(f);fence();
-      const before=performance.now();
-      for(let i=0;i<count;i++)draw(f,i/60);
-      fence();
-      durations[name]=(performance.now()-before)/count;
-    }
+ window.run=([name,count])=>{
+    const f=frames[name];
+    draw(f);fence();
+    const before=performance.now();
+    for(let i=0;i<count;i++)draw(f,i/60);
+    fence();
+    const elapsed=(performance.now()-before)/count;
     if(gl.getError())throw Error('WebGL error');
-    return durations;
+    return elapsed;
  };
  window.done=()=>renderer.dispose();
  return {device,generate,maps:Object.fromEntries(Object.entries(scene.maps).map(([k,m])=>[k,m.data.byteLength])),
@@ -74,7 +71,7 @@ START = """async () => {
 }"""
 
 
-def check(browser, folder, out, args):
+def camera(browser, folder, out, args):
     out.mkdir(parents=True, exist_ok=True)
     page = browser.new_page(viewport={'width': args.width, 'height': args.height},
                             device_scale_factor=args.scale, has_touch=True, service_workers="block")
@@ -99,7 +96,10 @@ def check(browser, folder, out, args):
         assert shot['error'] == 0
         (out / (name+'.png')).write_bytes(base64.b64decode(shot.pop('png')))
         shots[name] = shot
-    times = [page.evaluate('n=>run(n)', args.frames) for _ in range(args.rounds)]
+    return page, summary, out, []
+
+
+def finish(page, summary, out, times, args):
     page.evaluate('done()')
     page.close()
     if times:
@@ -110,10 +110,35 @@ def check(browser, folder, out, args):
     print(out.name, summary['device'], summary['frames']['path'], summary.get('medianMs'), flush=True)
 
 
+def check(browser, args):
+    # Alternate order per view. Both tabs use the same browser and GPU
+    # process and have no animation loop or background requests.
+    groups = []
+    if args.against:
+        groups.append(camera(browser, args.against.resolve(), args.out/'before', args))
+    groups.append(camera(browser, args.game.resolve(), args.out, args))
+    if len(groups) > 1:
+        a, b = [g[1] for g in groups]
+        assert a['device'] == b['device'] and a['maps'] == b['maps']
+        assert a['frames'] == b['frames'], (a['frames'], b['frames'])
+    for i in range(args.rounds):
+        for group in groups:
+            group[3].append({})
+        for j, k in enumerate(groups[0][1]['frames']):
+            if k in ('profile', 'face'):
+                continue
+            for page, _, _, times in groups[::1 if (i+j)%2 == 0 else -1]:
+                times[-1][k] = page.evaluate('input=>run(input)', [k, args.frames])
+        print('round', i+1, [round(statistics.mean(g[-1][-1].values()), 2) for g in groups], flush=True)
+    for group in groups:
+        finish(*group, args)
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument('out', type=Path)
     p.add_argument('--game', type=Path, default=GAME)
+    p.add_argument('--against', type=Path, help='Compare with a second, local sector-01 source tree')
     p.add_argument('--browser', default='/usr/bin/chromium')
     p.add_argument('--width', type=int, default=844)
     p.add_argument('--height', type=int, default=348)
@@ -129,7 +154,7 @@ def main():
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=args.browser, args=flags)
         try:
-            check(browser, args.game.resolve(), args.out, args)
+            check(browser, args)
         finally:
             browser.close()
 
