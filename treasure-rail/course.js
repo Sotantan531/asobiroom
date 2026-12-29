@@ -6,7 +6,7 @@ export const pit = legs[3].verdict,
   forest = legs[2].opening - 38,
   ruins = legs[3].opening - 62
 export const shrine = legs[4].opening - 0.8,
-  end = gate + 108
+  end = gate + 16.5
 export const riverContact = tuning.riverContact
 // A turnout is a single turn, with eased curvature at the two joins. The
 // outgoing straight keeps its new bearing, including all downstream scenery.
@@ -156,7 +156,8 @@ export function lens(cam) {
     const look = station(falling ? leg.takeoff : d + (d < valley ? Math.min(lead, 2.25) : lead)),
       track = station(falling ? leg.takeoff : d)
     if (falling) track.origin.addScaledVector(track.f, d - leg.takeoff)
-    const playing = phase === 'ANSWERING'
+    const overPit = stage === 4 && (phase === 'CROSSING' || phase === 'ARRIVAL' || phase === 'WRONG')
+    const watch = overPit ? smooth((d - leg.verdict) / 14) * (1 - smooth((d - leg.takeoff) / 13.5)) : 0
     const boost = clamp((speed - 19) / 15)
     const bend = track.r.dot(look.f)
     frame.curve = clamp(Math.abs(bend) * 4)
@@ -174,7 +175,7 @@ export function lens(cam) {
     const fallY = river
       ? (33 + tuning.eye - 0.48) * clamp(dropTime / (riverContact - 0.25)) ** 2
       : falling
-        ? Math.min([4, 12, 0, 0, 12.5][stage], dropTime ** 2 * [5.5, 8.5, 0, 0, 7.3][stage])
+        ? Math.min([4, 12, 0, 0, 25][stage], dropTime ** 2 * [5.5, 8.5, 0, 0, 14.56][stage])
         : 0
     const shake = reduced || comfort ? 0 : Math.min(1, speed / 12) * tuning.bounce
     const jolts =
@@ -187,13 +188,17 @@ export function lens(cam) {
     cam.lookAt(aim.add(cam.position))
     const dip = phase === 'INTRO' ? smooth((d - crest + 5) / 7) * (1 - smooth((d - valley + 6) / 16)) : 0
     cam.rotateX(
-      0.042 - 0.112 * dip + 0.019 * idle * sin(time * 0.41) - fall * (comfort ? 0.48 : river ? 1.43 : 1.22),
+      0.042 -
+        0.134 * watch * factor -
+        0.112 * dip +
+        0.019 * idle * sin(time * 0.41) -
+        fall * (comfort ? 0.48 : river ? 1.43 : 1.22),
     )
     if (bank) cam.rotateZ(bank)
     frame.bank = bank
     const target =
-      (playing || phase === 'QUESTION_INTRO' ? tuning.fov : tuning.cruise) +
-      factor * (boost * (tuning.rush - tuning.cruise) + fall * 11 + dip * 6)
+      tuning.cruise +
+      factor * (boost * (tuning.rush - tuning.cruise) + (phase === 'WRONG' ? fall * 11 : 0) + dip * 6)
     fov = damp(fov, target, 6.7)
     cam.fov = fov + clamp(1 - cam.aspect) * 19
     cam.updateProjectionMatrix()

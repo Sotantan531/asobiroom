@@ -1,6 +1,7 @@
 import { station, end, forest, shrine, routeFrame, routeKey } from './course.js'
-import { tuning, legs, smooth, panelTime } from './ride.mjs'
+import { tuning, legs, smooth, panelTime, gate, bridgeStart } from './ride.mjs'
 import { Batch, seed } from './surface.js'
+import { bridgeKit, stringers } from './bridge.js'
 import { loft } from './landmarks.js'
 // Width and elevation of the head, web and flanges in metres. Duplicate
 // edge vertices so the abrasion and rust stop at the chamfers.
@@ -21,7 +22,7 @@ const profile = [
   [0.093, -0.155],
 ]
 const ends = legs.map((l, i) => (i === 3 ? l.verdict : l.takeoff) + [5, 5, 5, 4, 2][i])
-function rails(a, b, mat, high, branch = 1, warm = +(a < forest), supports = a < shrine) {
+function rails(a, b, mat, high, branch = 1, warm = +(a < forest), supports = a < shrine, crossing = false) {
   const batch = new Batch(),
     rand = seed(Math.floor(a * 411))
   const n = Math.ceil((b - a) / (a < 0 ? 0.36 : 0.88))
@@ -83,6 +84,7 @@ function rails(a, b, mat, high, branch = 1, warm = +(a < forest), supports = a <
       }
     }
   }
+  if (crossing) stringers(batch, a, b)
   // Mark the whole structure for the same opaque lighting falloff.
   for (let i = 0; i < batch.finishes.length; i += 3) batch.finishes[i] += 16
   return batch.build(mat)
@@ -208,11 +210,13 @@ export function sightline() {
 
 export function trackKit(material) {
   const loop = straightLoop(material)
+  const bridge = bridgeKit(material, rails)
   const parts = new Map(),
     shelves = []
   return function update(group, frame) {
     const { phase, d, stage, routes = [] } = frame
     routeFrame(routes)
+    const spanVisible = bridge(group, frame, stage === 4 ? routeKey(gate) : 0)
     const reach = sightline(frame)
     if (material.uniforms?.sight) material.uniforms.sight.value = reach
     const straight =
@@ -263,6 +267,11 @@ export function trackKit(material) {
         const a = anchor + k * span
         const b = Math.min(limit, anchor + (k + 1) * span)
         if (b - a < 1e-6) continue
+        if (spanVisible && b > bridgeStart && a < gate - 2) {
+          if (a < bridgeStart - 1e-6) show(a, bridgeStart)
+          if (b > gate - 2 + 1e-6) show(gate - 2, b)
+          continue
+        }
         show(a, b)
         // Keep the opposite branch until the divider blocks the view.
         if (routes[stage] && k >= 0 && d < leg.fork + tuning.forkMouth) show(a, b, -1)

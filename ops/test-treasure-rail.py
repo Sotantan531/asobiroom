@@ -20,6 +20,7 @@ assert origin.hostname in ('localhost','127.0.0.1')
 dest = args.folder
 dest.mkdir(parents=True,exist_ok=True)
 errors = []
+PACE = 28.5
 print('DOM-only' if args.dom else 'WebGL 2',url,flush=True)
 
 with sync_playwright() as p:
@@ -82,8 +83,10 @@ with sync_playwright() as p:
                   if (finish.getX(i)!==18)continue
                   point.fromBufferAttribute(position,i).applyMatrix4(obj.matrixWorld)
                   const x=point.clone().sub(fork.origin).dot(fork.r)
-                  view.left ||= x < -1.7
-                  view.right ||= x > 1.7
+                  // Straight rail heads stay within 0.81 m. At the start of the
+                  // 99.75 m bend their outer edges reach 1.38 m at the 16 m limit.
+                  view.left ||= x < -1.1
+                  view.right ||= x > 1.1
                   view.waterRail ||= Math.abs(point.sub(beyond.origin).dot(beyond.f))<.5
                 }
               })
@@ -101,6 +104,9 @@ with sync_playwright() as p:
         s = pg.evaluate('ms=>rail.step(ms)',ms)
         if phase:
             assert phase==s['phase'],(phase,s,errors)
+        if s['phase'] in ('RUNNING','QUESTION_INTRO','ANSWERING','ANSWER_LOCKED','SUSPENSE','PLUNGE') or (
+                s['stage']<4 and s['phase'] in ('CORRECT','TRANSITION')):
+            assert abs(s['speed']-PACE)<1e-6,s
         return s
 
     def finish_phase(duration,next_phase):
@@ -177,7 +183,7 @@ with sync_playwright() as p:
         assert locked['phase']=='ANSWER_LOCKED' and locked['age']==0,locked
         assert locked['side']==side and locked['routes'][before['stage']]==side,locked
         assert locked['score']==before['score'] and locked['until']==0,locked
-        assert abs(locked['skippedDistance']-before['until']*.022)<1e-6,locked
+        assert abs(locked['skippedDistance']-before['until']*.001*PACE)<1e-6,locked
         assert panel.get_attribute('aria-pressed')=='true' and pg.locator('#timer').is_hidden()
         assert pg.locator('#left').is_disabled() and pg.locator('#right').is_disabled()
         assert pg.locator('#reveal').is_hidden() and pg.locator('#stamp').is_hidden()
@@ -202,8 +208,8 @@ with sync_playwright() as p:
             assert locked['side']==0 and locked['age']==0 and pg.locator('#timer').is_hidden()
             # No input keeps the short timeout animation. Skip the remaining
             # 2.95 seconds of straight track to meet the same junction.
-            assert abs(locked['skippedDistance']-64.9)<1e-6,locked
-            assert abs(locked['d']-s['d']-110-64.9)<1e-6,locked
+            assert abs(locked['skippedDistance']-2.95*PACE)<1e-6,locked
+            assert abs(locked['d']-s['d']-(5+2.95)*PACE)<1e-6,locked
             print('No choice at 4999 ms, timeout at 5000 ms',flush=True)
         assert locked['phase']=='ANSWER_LOCKED' and locked['age']==0,locked
         assert locked['routes'][stage]==selected and locked['score']==s['score'],locked
@@ -219,7 +225,7 @@ with sync_playwright() as p:
             assert state()['side']==selected and round(state()['age']*1000)==570
             held = finish_phase(3800,'ANSWER_LOCKED')
             assert held['side']==selected and held['score']==s['score'],held
-            assert abs(held['d']-locked['d']-3.8*22)<1e-6,held
+            assert abs(held['d']-locked['d']-3.8*PACE)<1e-6,held
             chosen = pg.locator('#left' if selected==-1 else '#right')
             assert chosen.is_visible() and chosen.evaluate('el=>getComputedStyle(el).opacity')=='1'
             assert pg.locator('#prompt').is_visible() and pg.locator('#timer').is_hidden()
@@ -232,7 +238,7 @@ with sync_playwright() as p:
             finish_phase(1049,'ANSWER_LOCKED')
             assert pg.locator('#reveal').is_visible()
         approach = step(1,'SUSPENSE')
-        assert approach['age']==0 and abs(approach['d']-locked['d']-(4 if selected else 1.05)*22)<1e-6,approach
+        assert approach['age']==0 and abs(approach['d']-locked['d']-(4 if selected else 1.05)*PACE)<1e-6,approach
         press(-selected if selected else -1)
         assert state()['side']==selected
         assert pg.locator('#reveal').is_hidden() and pg.locator('#controls').is_hidden()
@@ -275,7 +281,7 @@ with sync_playwright() as p:
             for ms in [720,1250,1340,1599]:
                 falling = finish_phase(ms,'PLUNGE')
                 assert falling['cliff'] and not falling['win'] and falling['score']==s['score'],falling
-                assert abs(falling['d']-lip['d']-ms*.022)<1e-6,falling
+                assert abs(falling['d']-lip['d']-ms*.001*PACE)<1e-6,falling
                 assert pg.locator('#reveal').is_hidden() and pg.locator('#stamp').is_hidden()
                 if not args.dom:
                     view = pg.evaluate('railView')
@@ -284,10 +290,43 @@ with sync_playwright() as p:
                         assert view['forwardY']<-.56,view
                 if ms in (720,1340):
                     snap(key+('-plunge' if ms==720 else '-splash'))
+        if stage==4:
+            # All choices, including a timeout, follow the same braking profile.
+            # Reveal neither the score nor the verdict while over the gap.
+            def unrevealed(frame):
+                assert not frame['cliff'] and not frame['win'] and frame['score']==s['score'],frame
+                assert pg.locator('#stamp').is_hidden() and pg.locator('#reveal').is_hidden()
+                assert pg.locator('#log').is_hidden()
+            crossing = step(1,'CROSSING')
+            assert crossing['age']==0 and abs(crossing['d']-approach['d']-6*PACE)<1e-6,crossing
+            unrevealed(crossing)
+            for ms,pace in [(0,PACE),(400,16.5),(800,4.5),(2800,4.5),(4599,4.5)]:
+                span = finish_phase(ms,'CROSSING')
+                unrevealed(span)
+                assert abs(span['speed']-pace)<1e-6,span
+                if ms>=800:
+                    assert abs(span['d']-crossing['d']-13.2-(ms-800)*.0045)<1e-6,span
+                if ms==2800:
+                    snap(key+'-bridge')
+            if success:
+                arrival = step(1,'ARRIVAL')
+                assert abs(arrival['d']-crossing['d']-30.3)<1e-6,arrival
+                for ms in (0,1500,2999):
+                    arriving = finish_phase(ms,'ARRIVAL')
+                    unrevealed(arriving)
+                    assert abs(arriving['speed']-4.5)<1e-6,arriving
+                    assert abs(arriving['d']-arrival['d']-ms*.0045)<1e-6,arriving
+                    if ms==1500:
+                        snap(key+'-arrival')
         result = step(1,'CORRECT' if success else 'WRONG')
         assert result['win']==success and result['cliff']==(not success),result
+        assert (result['score']>s['score'] if success else result['score']==s['score']),result
+        if stage==4:
+            assert abs(result['speed']-4.5)<1e-6,result
+            assert abs(result['d']-crossing['d']-(43.8 if success else 30.3))<1e-6,result
+            print(key,'bridge crossed after 4600 ms, arrival:',success,flush=True)
         if stage==3:
-            assert abs(result['d']-lip['d']-35.2)<1e-6,result
+            assert abs(result['d']-lip['d']-1.6*PACE)<1e-6,result
             if not args.dom:
                 assert pg.evaluate('railView.waterRail')==success
             print(key,'impact at 1340 ms, underwater rail at 1600 ms:',success,flush=True)
@@ -440,13 +479,13 @@ with sync_playwright() as p:
         tap('#result [data-home]')
         assert pg.locator('#best').inner_text()==best
     # Force both turns and a timeout, in addition to the win/loss paths above.
-    for side in [-1,1,0]:
+    for stage,side in [(3,-1),(3,1),(3,0),(4,0)]:
         tap('#practice')
-        tap('#stages [data-stage="3"]')
-        s = ask(3,True)
+        tap(f'#stages [data-stage="{stage}"]')
+        s = ask(stage,True)
         if side:
             choose(side,'key')
-        reveal(3,side==s['right'])
+        reveal(stage,side==s['right'])
         if side==s['right']:
             assert pg.locator('#result h2').inner_text()=='正解！'
         if not side:

@@ -71,7 +71,7 @@ with sync_playwright() as p:
   if i in (0,2,4):shot('turn'+str(i+1))
   step(2300,'SUSPENSE')
   if i in (0,4):shot('straight'+str(i+1))
-  step(950,'PLUNGE' if i==3 else 'CORRECT')
+  step(950,{3:'PLUNGE',4:'CROSSING'}.get(i,'CORRECT'))
   if i==3:
    step(1100,'PLUNGE')
    shot('cliff')
@@ -82,6 +82,16 @@ with sync_playwright() as p:
    shot('submerged')
    step(100,'TRANSITION')
   elif i in [0,4]:
+   if i==4:
+    for ms,name in [(800,'bridge-start'),(2000,'bridge'),(1799,'bridge-end')]:
+     span=step(ms,'CROSSING')
+     assert span['speed']==4.5 and not span['win'] and span['score']==state['score'],span
+     shot(name)
+    near=step(1501,'ARRIVAL')
+    assert near['speed']==4.5 and not near['win'] and near['score']==state['score'],near
+    shot('arrival')
+    result=step(1500,'CORRECT')
+    assert result['win'] and result['score']>state['score'],result
    step(360,'CORRECT')
    shot('gate' if i else 'correct')
    step(1040,'TRANSITION')

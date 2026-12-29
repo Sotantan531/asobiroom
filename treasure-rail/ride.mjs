@@ -4,7 +4,7 @@ export const cues = { chain: 0, board: 0.42, slam: 0.64, text: 0.82, choices: 2.
 const rollIn = 1,
   arcTime = 3.5,
   holdStraight = 1.5,
-  rolling = 22
+  rolling = 28.5
 export const tuning = {
   intro: 7.4,
   run: 0.8,
@@ -18,6 +18,11 @@ export const tuning = {
   holdStraight,
   suspense: rollIn + arcTime + holdStraight,
   plunge: 1.6,
+  crossing: 4.6,
+  arrival: 3,
+  bridgePace: 4.5,
+  easeIn: 0.8,
+  lastRun: 4.25,
   rolling,
   turn: rolling * arcTime,
   forkMouth: 26,
@@ -27,10 +32,8 @@ export const tuning = {
   wrong: 2.65,
   finish: 2.5,
   eye: 1.43,
-  fov: 57,
   cruise: 62,
   rush: 74,
-  dive: 82,
   bounce: 0.013,
   gauge: 1.5,
   tie: 0.745,
@@ -92,23 +95,28 @@ const launch = [
   [3.25, 6.5],
   [4.4, 15.5],
   [5.55, 25.5],
-  [6.1, 28.5],
-  [t.intro, 28.5],
+  [6.1, rolling],
+  [t.intro, rolling],
 ]
-const cruiseIn = launch.at(-1)[1]
-const runAt = 25.6 - (t.run * (cruiseIn + rolling)) / 2
+const runAt = 5.4
 export const startLine = runAt - travel(launch, t.intro).distance
 export const mouth = startLine + 7.25
 export const crest = mouth + 3.5
 export const valley = startLine + travel(launch, 6.1).distance
+// An identical roll onto the unsupported span for every answer.
+// Only the final crossing has a change of pace before reaching safety.
+const crossing = [
+  [0, rolling],
+  [t.easeIn, t.bridgePace],
+  [t.crossing, t.bridgePace],
+]
 export const legs = []
 for (let i = 0; i < 5; i++) {
   const prev = legs[i - 1],
     final = i === 4,
     pace = t.rolling
   const entry = [
-    [0, i ? 16 : cruiseIn],
-    [t.run, pace],
+    [0, pace],
     [approach, pace],
   ]
   const opening = prev ? prev.end : runAt,
@@ -121,24 +129,17 @@ for (let i = 0; i < 5; i++) {
     fork = lock + pace * turnStart,
     straight = fork + t.turn,
     verdict = lock + pace * (t.lock + hold)
-  const takeoff = verdict + (i === 3 ? pace * t.plunge : 0)
-  // The gate is 12 m ahead. Keep rolling through the opening, then
-  // accelerate in the vault and stop at the same treasure alcove.
+  const takeoff = verdict + (i === 3 ? pace * t.plunge : final ? travel(crossing, t.crossing).distance : 0)
+  const success = takeoff + (final ? t.arrival * t.bridgePace : 0)
   const sprint = final
     ? [
-        [0, pace],
-        [0.4, pace],
-        [1, 37.5],
-        [2.5, 37.3],
-        [3.5, 9],
-        [4.25, 0],
+        [0, t.bridgePace],
+        [t.lastRun - 1.3, t.bridgePace],
+        [t.lastRun, 0],
       ]
     : [
         [0, pace],
-        [0.48, 30],
-        [1.6, i === 1 ? 38 : 32],
-        [3.65, i === 2 ? 33 : 29],
-        [exit, 16],
+        [exit, pace],
       ]
   legs.push({
     opening,
@@ -151,11 +152,13 @@ for (let i = 0; i < 5; i++) {
     straight,
     verdict,
     takeoff,
+    success,
     sprint,
-    end: takeoff + travel(sprint, exit).distance,
+    end: success + travel(sprint, exit).distance,
   })
 }
-export const gate = legs[4].verdict + 12
+export const gate = legs[4].success + 3.4
+export const bridgeStart = legs[4].verdict + travel(crossing, t.easeIn).distance
 export function pose(stage, phase, age, duration = t.answer) {
   const l = legs[stage],
     m = (from, keys, dt) => {
@@ -177,15 +180,19 @@ export function pose(stage, phase, age, duration = t.answer) {
       return { d: l.lock + l.pace * (age + (phase === 'SUSPENSE' ? t.lock : 0)), speed: l.pace }
     case 'PLUNGE':
       return { d: l.verdict + age * l.pace, speed: l.pace }
+    case 'CROSSING':
+      return m(l.verdict, crossing, age)
+    case 'ARRIVAL':
+      return { d: l.takeoff + t.bridgePace * age, speed: t.bridgePace }
     case 'WRONG': {
       const v = l.pace
-      // Stop short of the closed gate as the floor gives way.
+      // Carry a little forward momentum while the ironwork buckles.
       if (stage === 4)
         return m(
           l.takeoff,
           [
-            [0, v],
-            [0.91, 0],
+            [0, t.bridgePace],
+            [1.42, 0],
           ],
           age,
         )
@@ -201,7 +208,7 @@ export function pose(stage, phase, age, duration = t.answer) {
     }
     case 'CORRECT':
     case 'TRANSITION':
-      return m(l.takeoff, l.sprint, age + (phase === 'CORRECT' ? 0 : t.correct))
+      return m(l.success, l.sprint, age + (phase === 'CORRECT' ? 0 : t.correct))
     default:
       return { d: l.end, speed: 0 }
   }
@@ -266,7 +273,9 @@ export class Journey {
     if (p === 'ANSWERING') return this.#lock(0, time)
     if (p === 'ANSWER_LOCKED') return this.enter('SUSPENSE', time)
     if (p === 'SUSPENSE' && this.stage === 3) return this.enter('PLUNGE', time)
-    if (p === 'SUSPENSE' || p === 'PLUNGE') {
+    if (p === 'SUSPENSE' && this.stage === 4) return this.enter('CROSSING', time)
+    if (p === 'CROSSING' && r.ok) return this.enter('ARRIVAL', time)
+    if (['SUSPENSE', 'PLUNGE', 'CROSSING', 'ARRIVAL'].includes(p)) {
       this.history.push({ ...r.question, side: r.side, ok: r.ok })
       this.score += r.points
       return this.enter(r.ok ? 'CORRECT' : 'WRONG', time)
@@ -291,10 +300,14 @@ export class Journey {
         return legs[this.stage].hold
       case 'PLUNGE':
         return t.plunge
+      case 'CROSSING':
+        return t.crossing
+      case 'ARRIVAL':
+        return t.arrival
       case 'CORRECT':
         return t.correct
       case 'TRANSITION':
-        return this.stage === 4 ? 2.85 : t.transition
+        return this.stage === 4 ? t.lastRun - t.correct : t.transition
       case 'WRONG':
         return t.wrong
       case 'FINISH':

@@ -12,6 +12,7 @@ const frictionRate = 2 ** (3 / 12)
 // transitions. Keep one-shot effects off the looping portions of each recording.
 const loops = {
   title: ['overture', 0, 10.8, 0.04],
+  expedition: ['expedition', 0, 0, 0], // The full recording is a seamless loop.
   clatter: ['cavern', 0.13, 2.77, 0.13],
   magma: ['cavern', 3.24, 5.86, 0.15],
   bubbles: ['cavern', 6.46, 9.64, 0.22],
@@ -21,7 +22,6 @@ const loops = {
   axles: ['steel', 0, 2, 0],
   wind: ['noise', 0, 2, 0],
 }
-for (let i = 0; i < 5; i++) loops['leg' + i] = ['expedition', 12 * i + 0.2, 12 * (i + 1) - 0.1, 0.16]
 
 const samples = {
   vent: ['cavern', 21.16, 21.93, 0.61],
@@ -42,9 +42,10 @@ const samples = {
 const contactTime = [1.1, 1.44, tuning.riverContact, tuning.riverContact, 1.56]
 const edge = 0.25
 const beats = [0.04, 1, 2, 2.88, 3.64, 4.3, 4.9, 5.42]
+const bridgeBeats = [0.38, 1.29, 2.03, 2.67, 3.24, 3.74, 4.18]
 
-// Build short stereo Foley clips once. The links travel inward from the
-// edges, while the answer-card swooshes travel in the opposite direction.
+// The upper chain sweeps from right to left, the lower from left to right.
+// Use two different link sizes so their paths are still distinct in mono.
 function makeSigns(ctx) {
   const rate = 24000
   const clip = (duration) => ctx.createBuffer(2, Math.round(rate * duration), rate)
@@ -55,11 +56,15 @@ function makeSigns(ctx) {
     choices = clip(0.51)
   const tau = 2 * Math.PI
   for (let ch = 0; ch < 2; ch++) {
-    const links = chain.getChannelData(ch)
-    const reflections = chain.getChannelData(1 - ch)
+    const origin = chain.getChannelData(1 - ch)
+    const destination = chain.getChannelData(ch)
     for (let k = 0; k < 10; k++) {
-      const start = Math.round(rate * (0.043 * k + ch * 0.012 + 0.005 * Math.random()))
-      const hz = 1150 + 1440 * Math.random()
+      const at = 0.042 * k + ch * 0.014 + 0.005 * Math.random()
+      const start = Math.round(rate * at)
+      const pan = (smooth(at / (cues.board - cues.chain)) * Math.PI) / 2
+      const near = Math.cos(pan),
+        far = Math.sin(pan)
+      const hz = (ch ? 970 : 2030) + 780 * Math.random()
       const strength = 0.051 + (k % 3) * 0.013
       for (let j = 0; j < 0.095 * rate; j++) {
         const t = j / rate
@@ -69,8 +74,8 @@ function makeSigns(ctx) {
           0.36 * Math.sin(tau * 3510 * t)
         const click = (Math.random() * 2 - 1) * 3.5 * Math.exp(-116 * t)
         const hit = strength * (ring * Math.exp(-56 * t) + click)
-        links[start + j] += hit
-        reflections[start + j] += hit * (0.05 + 0.063 * k)
+        origin[start + j] += hit * near
+        destination[start + j] += hit * far
       }
     }
     const thud = slam.getChannelData(ch),
@@ -109,6 +114,56 @@ function makeSigns(ctx) {
   return { chain, board, slam, text, choices }
 }
 
+// The loaded planks slip in short pulses. A much higher, longer resonance
+// follows each pulse on the tensioned iron straps. Build once per context.
+function makeBridge(ctx) {
+  const rate = 24000,
+    tau = 2 * Math.PI
+  function strain(metal) {
+    const clip = ctx.createBuffer(2, Math.round(rate * (metal ? 0.854 : 0.732)), rate)
+    const left = clip.getChannelData(0),
+      right = clip.getChannelData(1)
+    let phase = 0,
+      slip = 0,
+      grain = 0
+    for (let i = 0; i < clip.length; i++) {
+      const t = i / rate,
+        u = i / clip.length
+      const noise = 2 * Math.random() - 1
+      grain += (noise - grain) * 0.025
+      slip += ((metal ? 33 - 15 * u : 60 - 46 * u) * (1 + 2.3 * grain)) / rate
+      const bend = Math.sin(Math.PI * u)
+      const hz = metal ? 712 + 150 * bend - 90 * u : 266 - 107 * u + 32 * bend
+      phase += (tau * (hz + 141 * grain + 13 * Math.sin(52 * t))) / rate
+      const scrape = Math.exp(-5.4 * (slip % 1))
+      const overtone = Math.sin(phase * (metal ? 2.63 : 1.53))
+      const tone = Math.sin(phase) + 0.54 * overtone + 0.26 * Math.sin(phase * 3.05)
+      const body = metal ? 0.024 : 0.059
+      const value = bend * body * (tone * (0.23 + scrape) + (noise + 7 * grain) * scrape * 1.55)
+      left[i] = value * (metal ? 0.54 : 1)
+      right[i] = value * (metal ? 1 : 0.59)
+    }
+    return clip
+  }
+  const crack = ctx.createBuffer(2, Math.round(rate * 0.39), rate)
+  for (let ch = 0; ch < 2; ch++) {
+    const wave = crack.getChannelData(ch)
+    for (let k = 0; k < 12; k++) {
+      const start = Math.round(rate * (0.0014 * k * k + ch * 0.004))
+      const strength = 0.29 * Math.exp(-k * 0.15)
+      const hz = 163 + Math.random() * 314
+      let grit = 0
+      for (let j = 0; j < rate * 0.19; j++) {
+        const t = j / rate
+        grit += (Math.random() * 2 - 1 - grit) * 0.66
+        const snap = Math.sin(tau * hz * t) * Math.exp(-59 * t)
+        wave[start + j] += strength * (0.78 * snap + 2 * grit * Math.exp(-81 * t))
+      }
+    }
+  }
+  return { timber: strain(false), iron: strain(true), crack }
+}
+
 // Crossfade each loop's tail into its leading edge at decode time, once.
 // Advance the actual loop start past the overlap to keep the seam continuous.
 function blendLoops(key, buffer) {
@@ -139,8 +194,7 @@ export function createAudio() {
   let last = null,
     rubbing = null,
     background = false
-  let stageMusic = '',
-    lastSwitch = -1
+  let lastSwitch = -1
 
   async function load(key) {
     tracks.set(key, null)
@@ -197,7 +251,7 @@ export function createAudio() {
     const data = noise.getChannelData(0)
     for (let i = 0; i < data.length; i++) data[i] = 2 * Math.random() - 1
     tracks.set('steel', makeRails(ctx))
-    for (const [key, clip] of Object.entries(makeSigns(ctx))) tracks.set(key, clip)
+    for (const [key, clip] of Object.entries({ ...makeSigns(ctx), ...makeBridge(ctx) })) tracks.set(key, clip)
     tracks.set('noise', noise)
     synth = makeEffects(ctx, noise, effects)
   }
@@ -259,7 +313,7 @@ export function createAudio() {
       source.buffer = buffer
       source.loop = true
       source.loopStart = start + overlap
-      source.loopEnd = end
+      source.loopEnd = end || buffer.duration
       source.playbackRate.value = speed
       const gain = ctx.createGain()
       gain.gain.value = 0
@@ -327,18 +381,17 @@ export function createAudio() {
     startShot(source, gain, now, start, end - start)
   }
 
-  function question(age) {
-    const now = ctx.currentTime
-    for (const [name, at] of Object.entries(cues)) {
-      const buffer = tracks.get(name)
-      const offset = Math.max(0, age - at)
-      if (offset >= buffer.duration) continue
-      const source = ctx.createBufferSource()
-      source.buffer = buffer
-      const gain = ctx.createGain()
-      source.connect(gain).connect(dryEffects)
-      startShot(source, gain, now + Math.max(0, at - age), offset)
-    }
+  function foley(name, elapsed = 0, rate = 1, volume = 1) {
+    const buffer = tracks.get(name)
+    const offset = Math.max(0, elapsed) * rate
+    if (offset >= buffer.duration) return
+    const source = ctx.createBufferSource()
+    source.buffer = buffer
+    source.playbackRate.value = rate
+    const gain = ctx.createGain()
+    gain.gain.value = volume
+    source.connect(gain).connect(dryEffects)
+    startShot(source, gain, ctx.currentTime + Math.max(0, -elapsed), offset)
   }
 
   // Use the one-second approach to schedule the turn on the pausable audio
@@ -400,7 +453,7 @@ export function createAudio() {
         play(phase === 'INTRO' ? 'vent' : 'release')
       }
       if (phase === 'QUESTION_INTRO') {
-        question(age)
+        for (const [name, at] of Object.entries(cues)) foley(name, age - at)
         if (stage === 4) play('open')
       }
       if (phase === 'ANSWER_LOCKED') play(side ? 'lock' : 'timeout', side)
@@ -414,7 +467,8 @@ export function createAudio() {
         } else play('answer')
       }
       if (phase === 'WRONG' && stage === 3) play('loss')
-      if (phase === 'WRONG' && stage !== 3) {
+      if (phase === 'WRONG' && stage === 4) foley('crack', age)
+      if (phase === 'WRONG' && stage < 3) {
         play('brake')
         play('stop')
       }
@@ -443,7 +497,24 @@ export function createAudio() {
       if (side && d >= fork && d < fork + 4 && (enter || last.d < fork)) play('splice', side)
       if (side && d >= straight && d < straight + 4 && (enter || last.d < straight)) play('splice', side)
       if (beats.some((t) => crossed(t) && age - t < 0.14)) play('heart')
-      if (stage === 4 && crossed(0.43)) play('stone')
+    }
+    if (phase === 'CROSSING') {
+      if (crossed(0.05)) play('vent')
+      if (crossed(tuning.easeIn)) play('splice', 1)
+      if (bridgeBeats.some((t) => crossed(t) && age - t < 0.14)) play('heart')
+      if (crossed(0.84)) foley('timber', age - 0.84, 0.88)
+      if (crossed(1.49)) foley('iron', age - 1.49, 0.87)
+      if (crossed(2.29)) foley('timber', age - 2.29, 1.22)
+      if (crossed(2.97)) foley('iron', age - 2.97, 1.13)
+      if (crossed(3.48)) foley('timber', age - 3.48)
+    }
+    if (phase === 'ARRIVAL') {
+      if (crossed(0.01)) foley('timber', age - 0.01, 0.84, 0.8)
+      if (crossed(0.39)) play('heart')
+      if (crossed(0.91)) foley('iron', age - 0.91, 0.75, 0.67)
+      if (crossed(1.34)) play('heart')
+      if (crossed(1.76)) foley('timber', age - 1.76, 1.09, 0.66)
+      if (crossed(2.32)) play('heart')
     }
     if (phase === 'PLUNGE') {
       // Both routes hit the same water. No rail or result cue until the
@@ -455,9 +526,9 @@ export function createAudio() {
       }
     }
     if (phase === 'WRONG' && stage !== 3) {
-      if (crossed(edge)) play('break')
+      if (stage !== 4 && crossed(edge)) play('break')
       if (crossed(contactTime[stage])) {
-        play(['burst', 'stone', 'plunge', null, 'gate'][stage])
+        play(['burst', 'stone', 'plunge', null, 'stone'][stage])
         if (stage === 0 || stage === 4) play('impact')
       }
       if (crossed(1.62)) play('loss')
@@ -500,33 +571,32 @@ export function createAudio() {
           : smooth((frame.d - thresholds[stage] + 25) / 35)
     const hold = phase === 'SUSPENSE'
     const lock = phase === 'ANSWER_LOCKED'
-    const quiet = hold ? 1 - smooth((age - tuning.suspense + 0.54) / 0.3) : 1
+    const bridge = phase === 'CROSSING',
+      arrival = phase === 'ARRIVAL'
+    const slow = bridge || arrival || (stage === 4 && (wrong || sprint))
+    const quiet = hold && stage !== 4 ? 1 - smooth((age - tuning.suspense + 0.54) / 0.3) : 1
     const submerged = stage === 3 && (wrong || sprint || (plunge && age >= tuning.riverContact))
     const water = submerged ? 1 - crossing : 0
     const airborne = plunge ? !submerged : wrong && stage !== 3 && age >= edge
     const reading = phase === 'QUESTION_INTRO'
-    const volume = end ? 0 : quiet * (airborne ? 0.12 : hold ? 0.64 : reading ? 0.7 : 1)
+    const volume = end ? 0 : quiet * (airborne ? 0.12 : hold ? 0.64 : reading ? 0.7 : slow ? 0.62 : 1)
     const env = (i) => (i === stage ? 1 - crossing : i === stage + 1 ? crossing : 0)
     const urgency = phase === 'ANSWERING' ? smooth(1 - remaining / 5) : 0
-    const cue = title
-      ? 'title'
-      : end || wrong || plunge || hold || (stage === 4 && sprint)
-        ? ''
-        : 'leg' + stage
-    if (stageMusic && cue !== stageMusic) layer(stageMusic, 0, 1, 0, hold ? 0.06 : 0.13)
-    stageMusic = cue
-    if (cue) {
-      const intensity = title
-        ? 0.26
-        : lock
-          ? 0.092
-          : sprint
-            ? 0.56
-            : reading
-              ? 0.24
-              : 0.39 + urgency * 0.07 - outside * 0.19
-      layer(cue, intensity, 1, 0, sprint && age < 0.42 ? 0.18 : 0.09)
-    }
+    // One uninterrupted music transport, including turns and the river.
+    // Let the cue breathe under the sign, verdict stings and loaded bridge.
+    let intensity = 0.86 + urgency * 0.1 - outside * 0.2
+    if (title || end || wrong) intensity = 0
+    else if (reading) intensity = 0.62
+    else if (lock) intensity = 0.64
+    else if (hold) intensity = 0.43 - 0.23 * (1 - quiet)
+    else if (plunge) intensity = 0.19 - 0.13 * smooth((age - 0.85) / 0.43)
+    else if (bridge) intensity = mix(0.43, 0.074, smooth(age / tuning.easeIn))
+    else if (arrival) intensity = 0.09
+    else if (stage === 4 && sprint) intensity = 0.05
+    else if (phase === 'CORRECT') intensity = 0.24
+    else if (sprint) intensity = 0.97
+    layer('title', title ? 0.26 : 0, 1, 0, 0.13)
+    layer('expedition', intensity, 1, 0, bridge || wrong ? 0.07 : 0.12)
     const cave = env(0) * (1 - outside)
     const jungle = submerged ? 0 : env(2) + env(3)
     layer('magma', (cave + env(1)) * 0.105 * volume, mix(0.74, 0.89, env(0)), 1380, 0.14)
@@ -534,11 +604,19 @@ export function createAudio() {
     layer('birds', (jungle * 2.18 + outside * 1.8) * volume, 1, 0, 0.15)
     layer('flames', (cave + env(4)) * 0.15 * volume, mix(0.92, 0.68, env(0)), 4300, 0.15)
     const v = clamp(speed / 40)
-    layer('bubbles', water * (sprint ? 0.48 : 0.28), 0.65 + 0.35 * v, 720 + 560 * v, 0.07)
+    layer('bubbles', water * (sprint ? 0.48 : plunge ? 0.19 : 0.28), 0.65 + 0.35 * v, 720 + 560 * v, 0.07)
     const rolling = speed > 0 && !airborne && (!submerged || sprint)
-    const roll = rolling ? volume * launch * (1 + 0.42 * dive - 0.38 * water) : 0
-    layer('axles', (0.12 + 0.25 * v) * roll, Math.max(intro ? 0.1 : 0.34, speed / jointSpeed), 0, 0.035)
-    const cadence = intro ? mix(0.32, 0.61 + v, smooth(speed / 19)) : 0.61 + v
+    const roll = rolling
+      ? volume * launch * (1 + 0.42 * dive - 0.38 * water) * (slow ? smooth(speed / 3) : 1)
+      : 0
+    layer(
+      'axles',
+      (0.12 + 0.25 * v) * roll,
+      Math.max(intro || slow ? 0.1 : 0.34, speed / jointSpeed),
+      0,
+      0.035,
+    )
+    const cadence = mix(0.32, 0.61 + v, smooth(speed / 19))
     layer('clatter', (0.08 + v * 0.15) * roll, cadence, mix(880 + 3030 * v, 490, water), 0.054)
     const lip = plunge ? 0 : edge
     const fall = airborne ? smooth((age - lip) / (contactTime[stage] - lip)) : 0

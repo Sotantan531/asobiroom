@@ -65,11 +65,21 @@ async () => {
     const controls = document.querySelector('#controls')
     const left = document.querySelector('#left')
     display({phase:'QUESTION_INTRO',stage:0,age:.21,side:0,practice,reduced:practice})
-    const rows = [...chains.querySelectorAll('i')].map(el=>el.getBoundingClientRect())
-    check(rows.length===2 && rows[0].bottom<rows[1].top, 'two horizontal chains')
-    check(rows.every(r=>r.width>=innerWidth-1 && r.height>1),'chain width')
+    const rows = [...chains.querySelectorAll('i')]
+    check(rows.length===2 && rows.every(el=>{
+      const style = getComputedStyle(el)
+      return style.backgroundImage.includes('links.webp') && style.backgroundRepeat==='repeat-x'
+    }), 'one continuous texture per chain')
     check(card.hidden && question.hidden && controls.hidden && timer.hidden, 'chains first')
-    if (!practice) check(Math.abs(parseFloat(chains.style.getPropertyValue('--feed'))+50)<.01,'chain feed')
+    for (const [age,offset] of [[0,1],[.105,.84375],[.21,.5],[.315,.15625],[.42,0]]) {
+      display({age})
+      const [top,bottom] = rows.map(el=>el.getBoundingClientRect())
+      const inset = practice ? 0 : innerWidth*offset
+      check(top.bottom<bottom.top && [top,bottom].every(r=>r.width>=innerWidth-1 && r.height>1),
+            'two horizontal chains')
+      check(Math.abs(top.left-inset)<1 && Math.abs(bottom.right-(innerWidth-inset))<1,
+            'upper feeds from right and lower from left at '+age)
+    }
     display({age:.52})
     check(!card.hidden && question.hidden && controls.hidden, 'timber swing')
     if (!practice) check(card.style.transform.includes('rotateX'), 'hinge motion')

@@ -29,7 +29,8 @@ const turnStart = gate - legs[4].fork
 const exitRun = gate - legs[4].straight
 const entry = Math.ceil((turnStart + 4) / 8) * 8
 const end = Math.floor((exitRun - 9) / 8) * 8
-const sanctuary = 16
+const sanctuary = 40
+const treasure = 18
 const gateFrame = forkPose(turnStart)
 
 // Map the exit local coordinates into the incoming track frame. The whole
@@ -57,8 +58,7 @@ export function createTemple() {
   const motes = dust(uniforms)
   group.add(motes)
   const near = bay(true),
-    far = bay(false),
-    trap = bay(true, true)
+    far = bay(false)
   const aisle = corridor(true),
     distantAisle = corridor(false),
     lamps = sheets(false, false, true)
@@ -81,17 +81,15 @@ export function createTemple() {
     }
     const bays = []
     const bayAt = (z) => {
-      const pitBay = z === 4 || z === 12
       const narrow = z > sanctuary
       const cell = {
         z,
         mesh,
         narrow,
-        hall: mesh(narrow ? aisle : pitBay ? trap : near, 0, 0, z),
-        pitBay,
+        hall: mesh(narrow ? aisle : near, 0, 0, z),
         fx: mesh(narrow ? lamps : fire, 0, 0, z, light),
         guards: [],
-        loot: z < -6 && z > -106 ? mesh(hoard, 0, 0, z - 0.407) : null,
+        loot: z === -12 ? mesh(hoard, 0, 0, z - 0.407) : null,
       }
       cells.push(cell)
       bays.push(cell)
@@ -129,18 +127,20 @@ export function createTemple() {
   // There is only one detailed exit beyond it, including on a timeout,
   // in which case the unbroken original straight reaches the doors.
   const arm = area()
-  for (let z = 4; z < end; z += 8) arm.bayAt(z)
+  for (let z = sanctuary + 4; z < end; z += 8) arm.bayAt(z)
+  const chasm = arm.mesh(pit())
+  const flames = arm.mesh(sheets('bridge'), 0, 0, 0, light)
+  const keepers = []
   arm.mesh(threshold(), 0, 0, sanctuary)
   const surround = arm.mesh(frame())
   const leaves = sides.map((side) => arm.mesh(portal(side), side * 5))
   const vault = area()
-  for (let z = -4; z >= -116; z -= 8) vault.bayAt(z)
+  for (let z = -4; z >= -20; z -= 8) vault.bayAt(z)
   const { mesh } = vault
   const glow = mesh(sheets(true), 0, 0, 0, light)
-  const cellar = mesh(pit())
-  const gem = mesh(jewel(), 0, 3.8, -110.36)
-  const altar = mesh(treasury(true), 0, 0, -110)
-  const cover = mesh(lid(), 0, 2.395, -112.77)
+  const gem = mesh(jewel(), 0, 3.8, -treasure - 0.36)
+  const altar = mesh(treasury(true), 0, 0, -treasure)
+  const cover = mesh(lid(), 0, 2.395, -treasure - 2.77)
   const areas = [nave, arm, vault]
   let disposed = false
   const detail = guardian().then(([g, lod]) => {
@@ -157,14 +157,16 @@ export function createTemple() {
       beast.userData.near = g
       beast.userData.far = lod
       sentinels.push(beast)
+      const keeper = arm.mesh(g, side * 7.45, 1.296, 2.03)
+      keeper.scale.setScalar(1.84)
+      keeper.rotation.y = -side * 0.366
+      keepers.push(keeper)
     }
     for (const section of cells) {
       if (section.z < 0) continue
       for (const side of sides) {
-        const beast = section.narrow
-          ? section.mesh(g, side * 2.986, 0.549, section.z - 1.81)
-          : section.mesh(g, side * 5.06, 0.61, section.z + 2.58)
-        if (section.narrow) beast.scale.setScalar(0.508)
+        const beast = section.mesh(g, side * 2.986, 0.549, section.z - 1.81)
+        beast.scale.setScalar(0.508)
         beast.rotation.y = -side * 0.97
         beast.userData.near = g
         beast.userData.far = lod
@@ -188,9 +190,9 @@ export function createTemple() {
     const won = phase === 'TRANSITION' || phase === 'FINISH' || s > 0
     const opening = won ? 1 : phase === 'CORRECT' ? ease((age - 0.04) / 0.563) : 0
     const stroke =
-      phase === 'SUSPENSE'
-        ? ease((age - tuning.suspense + 0.42) / 0.42)
-        : phase === 'CORRECT' || phase === 'WRONG'
+      phase === 'ARRIVAL'
+        ? ease((age - tuning.arrival + 0.55) / 0.55)
+        : phase === 'CORRECT'
           ? 1 - ease(age * 2.98)
           : 0
     const drop = phase === 'WRONG' ? age : 0
@@ -227,7 +229,11 @@ export function createTemple() {
     curtain.position.z = Math.min(hallEntrance - 29, -s - 31)
     const range = curtain.visible ? Math.max(36, outside + 33) : drawDistance
     arm.node.visible = s < 6 && (branched ? progress >= 0 : !curtain.visible)
-    vault.node.visible = opening > 0 || stroke > 0 || drop > 0
+    // Keep the abyss in view for the whole crossing, including the fall.
+    // Rail fragments and their movement are owned by the track renderer.
+    chasm.visible = flames.visible = s < 1
+    for (const beast of keepers) beast.visible = chasm.visible
+    vault.node.visible = opening > 0 || stroke > 0
     nave.node.visible = s < -end + 3
     chamber.visible = branched
     torchesInBend.visible = branched && advance > -22
@@ -259,19 +265,9 @@ export function createTemple() {
         cell.hall.visible =
           ahead > -6 &&
           ahead < range &&
-          (cell.z > 0 || opening > 0) &&
+          (cell.z > 0 || opening > 0 || stroke > 0) &&
           !(a === nave && branched && cell.z < entry)
-        // Falling tiles outlive the original, stationary floor's bounds.
-        if (cell.pitBay) cell.hall.frustumCulled = !drop
-        cell.hall.geometry = cell.narrow
-          ? ahead < 17
-            ? aisle
-            : distantAisle
-          : cell.pitBay && ahead < 21
-            ? trap
-            : ahead < 21
-              ? near
-              : far
+        cell.hall.geometry = cell.narrow ? (ahead < 17 ? aisle : distantAisle) : ahead < 21 ? near : far
         cell.fx.visible = cell.hall.visible && ahead < 50 && drop < 0.714
         if (cell.loot) cell.loot.visible = cell.hall.visible && ahead < 42
         for (const o of cell.guards) {
@@ -281,12 +277,13 @@ export function createTemple() {
       }
     }
     glow.visible = s < 1 && (stroke > 0 || opening > 0)
-    cellar.visible = drop > 0
-    altar.visible = cover.visible = opening > 0
-    const reveal = ease((s - 77) / 20)
+    // The altar carries the rear wall. Draw it through the narrow slit
+    // produced by the first movement of the heavy door leaves.
+    altar.visible = cover.visible = opening > 0 || stroke > 0
+    const reveal = ease((s - 6.5) / 5.84)
     cover.rotation.x = -reveal * 1.482
-    gem.visible = s > 76
-    gem.position.y = 2.849 + reveal * (1.393 + 0.137 * Math.sin(time * 2.93))
+    gem.visible = reveal > 0
+    gem.position.y = 2.849 + reveal * (0.953 + 0.099 * Math.sin(time * 2.93))
     gem.rotation.y = time * 1.06
     gem.scale.setScalar(Math.max(0.0001, reveal))
   }

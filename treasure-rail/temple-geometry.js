@@ -284,9 +284,8 @@ export function threshold() {
   return g.geometry()
 }
 
-// Each repeat is eight metres long. The four exposed tiles across the central
-// trap are distinct rigid fragments, identified by their finish in the shader.
-export function bay(near, trap = false) {
+// The short treasury beyond the bridge consists of three eight-metre bays.
+export function bay(near) {
   const g = new Carving()
   for (const s of [-1, 1]) {
     g.block(8.25 * s, 5.28, 0, 0.66, 11.52, 8, stone, 0, 0.32)
@@ -301,24 +300,8 @@ export function bay(near, trap = false) {
     g.block(5.06 * s, 0.46, 2.58, 2.67, 0.121, 2.6, gold)
     g.block(5.06 * s, 0.558, 2.58, 2.56, 0.105, 2.5, stone)
     g.block(5.21 * s, -0.589, 0, 5.58, 0.718, 8, pavement, 0)
-    if (!trap) g.block(1.212 * s, -0.589, 0, 2.422, 0.718, 8, pavement, 0)
+    g.block(1.212 * s, -0.589, 0, 2.422, 0.718, 8, pavement, 0)
     brazier(g, 2.85 * s, 2.32, near)
-  }
-  if (trap) {
-    for (let z = 0; z < 6; z++) {
-      for (let i = 0; i < 4; i++) {
-        g.block(
-          (i - 1.5) * 1.21,
-          -0.539,
-          ((z - 2.5) * 8) / 6,
-          1.209,
-          0.618,
-          8 / 6 - 0.001,
-          8 + 4 * z + i,
-          0.018,
-        )
-      }
-    }
   }
   return g.geometry()
 }
@@ -724,77 +707,127 @@ export function screen(moving) {
   return g.geometry()
 }
 
-// A narrow break at the foot of the doors opens into a widening fractured
-// chasm. Each ring joins its neighbour edge-to-edge. The deep throat narrows
-// into mist beyond the player's sight line, with no horizontal slab below.
+// In the outgoing track frame, +Z points back towards the entry. The
+// bridge itself belongs to the rail renderer. Leave the entire span from
+// z=34 to z=2 clear, even before an answer has been evaluated.
 export function pit() {
   const g = new Carving()
-  g.block(0, -1.179, -1.38, 8.77, 2.341, 2.986, stone, 0.068, 0.52)
-  g.block(0, -0.252, 0.067, 8.02, 0.246, 0.307, bronze, 0.037)
-  g.block(0, -0.414, 0.107, 8.02, 0.077, 0.398, gold, 0.021)
-  const profile = [
-    [-0.83, 2.42, 6.46],
-    [-1.21, 2.46, 6.69],
-    [-1.48, 2.92, 7.14],
-    [-2.91, 3.38, 7.91],
-    [-3.53, 3.51, 8.91],
-    [-4.66, 4.14, 9.12],
-    [-6.53, 4.87, 9.3],
-    [-7.11, 4.96, 9.47],
-    [-9.02, 4.71, 9.31],
-    [-10.34, 5.19, 10.67],
-    [-12.08, 5.46, 11.12],
-    [-14.29, 5.69, 10.41],
-    [-15.42, 6.32, 11.54],
-    [-19.31, 6.8, 11.87],
-    [-23.71, 7.81, 12.44],
-    [-27.34, 7.29, 13.54],
-    [-31.16, 6.19, 11.31],
-    [-47.26, 4.19, 5.33],
-    [-56.11, 0.44, 0.77],
-  ]
-  const count = 56
-  const ridge = (x) => Math.sign(x) * Math.pow(Math.abs(x), 0.46)
-  let last
-  for (let i = 0; i < profile.length; i++) {
-    const [y, width, length] = profile[i]
-    const row = Array.from({ length: count }, (_, j) => {
-      const a = (j * 2 * PI) / count
-      const r =
-        i < 2
-          ? 1
-          : 1 +
-            0.106 * sin(7 * a + i * 0.349) +
-            0.092 * cos(19 * a - i * 0.142) +
-            0.065 * sin(57.97 * j + 12.72 * i)
-      const h = i < 2 ? 0 : 0.199 * sin(2 * a + i) + 0.098 * cos(j * 7.44 + i)
-      return [width * r * ridge(cos(a)), y + h, 5.013 + length * r * ridge(sin(a))]
-    })
-    if (last) {
-      for (let j = 0; j < count; j++) {
-        const k = (j + 1) % count
-        const ao = 0.76 + 0.194 * sin(i * 11.029 + j * 98.936)
-        g.face([last[j], row[j], row[k]], stone, ao)
-        g.face([last[j], row[k], last[k]], stone, ao * 0.94)
+  const slab = (x, y, z, w, h, d, m = stone, ao = 1) => g.block(x, y, z, w, h, d, m, 0.043, ao)
+  // Six metres of paving separate the last throat from the precipice.
+  slab(0, -0.786, 37, 17, 1.112, 6, pavement)
+  slab(0, -0.786, 1, 24.8, 1.112, 2, pavement)
+  // Dress the ends of the bridge with vertical retaining walls, avoiding
+  // a floor under the central track or a support visible through the ties.
+  for (const z of [1, 35]) {
+    const face = z < 18 ? 1 : -1
+    slab(0, -8.63, z, 28.8, 15.6, 1.92, stone, 0.63)
+    for (const h of [-0.46, -1.62, -4.86, -8.09, -11.34, -14.62]) {
+      slab(0, h, z + face * 0.86, 25.7, 0.33, 0.24, bronze)
+      slab(0, h + 0.141, z + face * 0.935, 25.7, 0.083, 0.13, gold)
+    }
+    for (let k = -3; k <= 3; k++) {
+      const x = k * 3.74
+      slab(x, -8.69, z + face * 0.77, 0.94, 14.12, 0.46, stone)
+      slab(x, -8.32, z + face * 0.952, 0.36, 13.57, 0.099, bronze)
+    }
+  }
+  // The lintel and clerestory above the final solar doors.
+  slab(0, 13.47, -0.25, 31, 6.78, 1.18, stone, 0.76)
+  slab(0, 10.79, 0.293, 24.7, 0.55, 1.01, bronze)
+  slab(0, 11.12, 0.42, 25.14, 0.171, 1.07, gold)
+  slab(0, 16.04, 18, 31, 1.28, 36.82, stone, 0.38)
+  for (let k = -10; k <= 10; k++) {
+    slab(k * 1.19, 12.67, 0.385, 0.28, 2.8, 0.27, bronze)
+    if (k % 2 === 0) slab(k * 1.19, 12.33, 0.493, 0.088, 2.07, 0.115, light)
+  }
+  g.sun(0, 13.106, 0.611, 1.853, 0, 24)
+  for (const side of [-1, 1]) {
+    slab(11.93 * side, 5.12, -0.35, 6.04, 11.67, 1.21, stone)
+    slab(14.23 * side, 0.18, 18, 1.78, 33.1, 37.3, stone, 0.44)
+    // The wall ledges are far to either side of the unsupported track.
+    for (const h of [12.69, 9.32, 0, -6.03, -12.49]) {
+      slab(side * 12.45, h, 18, 2.31, 0.64, 36.62, stone, 0.69)
+      slab(side * 12.39, h + 0.335, 18, 2.71, 0.137, 36.72, gold)
+      slab(side * 12.76, h - 0.469, 18, 2.28, 0.317, 36.61, bronze)
+    }
+    for (const z of [3.41, 11.89, 20.37, 28.85, 35.4]) {
+      const x = side * 11.2
+      // Stone ribs, pilasters and pinpricks of fire on the lower galleries
+      // supply depth cues as the camera descends, independent of the track.
+      slab(x, -8.83, z, 2.19, 17.76, 2.71, stone, 0.72)
+      for (const h of [0, -3, -6, -9, -12, -15]) {
+        slab(x, h - 0.241, z, 2.62, 0.368, 3.07, bronze)
+        slab(x, h - 0.097, z, 2.78, 0.107, 3.17, gold)
+        slab(x - side * 1.111, h - 1.627, z, 0.18, 1.58, 0.253, h % 2 ? gold : light)
       }
+      pillar(g, x, z, false)
+      slab(x, 12.86, z, 2.26, 5.66, 2.47, stone)
+      slab(x, 14.459, z, 3.61, 0.415, 3.43, gold)
+      slab(5.59 * side, 14.97, z, 11.18, 0.96, 1.41, bronze)
+      slab(5.59 * side, 14.468, z, 11.18, 0.145, 0.669, gold)
+      for (const k of [-1, 0, 1]) slab((6.91 + k * 0.58) * side, 15.33, z + 2.34, 0.257, 0.27, 2.63, light)
+      if (z > 5 && z < 33) {
+        slab(side * 9.695, -0.877, z, 3.17, 1.281, 2.93, stone)
+        slab(side * 9.695, -0.489, z, 3.31, 0.147, 3.073, gold)
+        brazier(g, side * 8.96, z, false)
+      }
+    }
+    // The gate is flanked by two monumental guardians, hung over the
+    // chasm on individual corbelled plinths.
+    for (let i = 0; i < 5; i++) {
+      const k = i * 0.25
+      slab(
+        side * 7.45,
+        -3.02 + k * 3.48,
+        1.04 + k * 0.99,
+        4.05 + 1.48 * k,
+        1,
+        2.49 + 2.56 * k,
+        i % 2 === 1 ? bronze : stone,
+      )
+      slab(side * 7.45, -2.59 + k * 3.48, 1.04 + k * 0.99, 4.23 + 1.48 * k, 0.097, 2.64 + 2.56 * k, gold)
+    }
+    slab(side * 7.45, 1.022, 2.03, 5.68, 0.21, 5.17, gold)
+    slab(side * 7.45, 1.203, 2.03, 5.49, 0.185, 5.01, stone)
+    // A pair of small braziers marks the safe landing, another the lip.
+    brazier(g, side * 3.33, 1.13, true)
+    brazier(g, side * 2.94, 35.29, true)
+    pillar(g, side * 5.224, 36.494, true)
+  }
+  // The masonry gives way to split bedrock deep in the shaft. Keep the
+  // opening broad through y=-25, only converge in the fog below the fall.
+  const count = 52
+  const ridge = (x) => Math.sign(x) * Math.pow(Math.abs(x), 0.43)
+  // Seat the first ring completely inside the rectangular foundation.
+  // Its corners would otherwise leave daylight between the uneven facets.
+  let last = Array.from({ length: count }, (_, j) => {
+    const a = (2 * PI * j) / count
+    const t = 1 / Math.max(Math.abs(cos(a)), Math.abs(sin(a)))
+    return [13.8 * t * cos(a), -13.47, 18 + 16.53 * t * sin(a)]
+  })
+  for (let i = 0; i < 25; i++) {
+    const depth = 14.8 + i * 1.96
+    const throat = 1 - Math.min(0.99, Math.max(0, (depth - 25) / 36) ** 0.88)
+    const row = Array.from({ length: count }, (_, j) => {
+      const a = (2 * PI * j) / count
+      const radius =
+        throat *
+        (1 + 0.097 * sin(7 * a + i * 0.37) + 0.127 * cos(17 * a - i * 0.24) + 0.049 * sin(j * 17 + i * 53))
+      return [
+        14.59 * radius * ridge(cos(a)),
+        -depth + 0.483 * sin(j * 1.731 + i),
+        18 + 18.46 * radius * ridge(sin(a)),
+      ]
+    })
+    for (let j = 0; j < count; j++) {
+      const k = (j + 1) % count
+      const ao = 0.76 + 0.19 * sin(i * 11.029 + j * 98.936)
+      g.face([last[j], row[j], row[k]], stone, ao)
+      g.face([last[j], row[k], last[k]], stone, ao * 0.91)
     }
     last = row
   }
   g.face(last, dark)
-  for (const side of [-1, 1]) {
-    // The broken wall ends at the cliff edge. Battered piers carry the
-    // remaining galleries and show how fast the viewer is descending.
-    for (const z of [0.62, 5.41, 10.29]) {
-      g.block(side * 3.29, -5.31, z, 1.32, 9.79, 1.617, stone, 0.117, 0.761)
-      for (let i = 0; i < 4; i++) {
-        const h = -1.65 - i * 2.684
-        g.block(side * 3.29, h, z, 1.62, 0.361, 1.917, bronze, 0.049)
-        g.block(side * 3.29, h + 0.213, z, 1.688, 0.091, 1.932, gold, 0.024)
-      }
-    }
-    g.block(side * 2.84, -0.891, 5.02, 0.886, 0.597, 11.101, bronze, 0.066)
-    g.block(side * 2.79, -1.197, 5.02, 0.964, 0.087, 11.192, gold, 0.016)
-  }
   return g.geometry()
 }
 
@@ -854,7 +887,7 @@ export function treasury(end) {
       continue
     }
     // Raised stepped altar at the destination.
-    g.block(s * 4.75, 4.9, -6, 9.5, 11, 1.6, bronze)
+    g.block(s * 4.75, 5.28, -6, 9.5, 11.82, 1.6, bronze)
     hoard(g, s * 4.47, -0.224, 0, 4.33)
     g.block(s * 2.34, 1.37, -1, 0.397, 2.464, 3.717, gold)
     for (const x of [1.137, 1.896]) g.block(s * x, 1.457, 0.661, 0.176, 1.713, 0.143, gold)

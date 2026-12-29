@@ -25,19 +25,6 @@ export function gilt(uniforms) {
         n=mat3(pose)*normal;
         surface=finish;
         aisle=uv;
-        if(finish.x>=8.){
-          float k=finish.x-8.;
-          vec3 centre=vec3((mod(k,4.)-1.5)*1.21,-.539,(floor(k*.25)-2.5)*1.333333)+pose[3].xyz;
-          // The last intact row is the lip of the cliff. Slabs on the far
-          // side of that edge rotate and clear the camera's free-fall path.
-          float dt=step(centre.z,9.)*max(0.,drop-.042-.009*abs(centre.z-6.)-.033*sin(centre.x*31.));
-          float angle=dt*sin(k*13.4+1.)*3.48;
-          mat2 rot=mat2(cos(angle),sin(angle),-sin(angle),cos(angle));
-          p.xy=rot*(p.xy-centre.xy)+centre.xy;
-          n.xy=rot*n.xy;
-          p+=dt*vec3(sign(centre.x)*(1.64+sin(k*23.)*.87),-3.84-8.71*dt,cos(k*6.7));
-          surface.x=6.;
-        }
         viewRay=(inverseTemple*vec4(cameraPosition,1.)).xyz-p;
         gl_Position=projectionMatrix*viewMatrix*templeWorld*vec4(p,1.);
       }`,
@@ -71,12 +58,14 @@ export function gilt(uniforms) {
         vec3 V=normalize(viewRay);
         float dist=length(viewRay), ax=abs(p.x);
         float m=surface.x;
+        if(m>5.5 && m<6.5 && abs(N.y)<.6) m=0.;
         bool floorTile=m>5.5 && m<6.5;
         float outsideEye=-ride-hallEntrance;
         float porch=p.z-hallEntrance;
         bool cellar=p.y<-.9 && porch< -8.;
         bool gallery=aisle.y>.01;
-        bool narrow=!gallery && p.z>16. && porch<0.;
+        bool narrow=!gallery && p.z>40. && porch<0.;
+        bool crossing=!gallery && p.z> -1.5 && p.z<=40.;
         // Local dominant-axis UVs at two scales, preserving the relief on bevels.
         vec3 axis=abs(N);
         bool vertical=axis.y>max(axis.z,axis.x);
@@ -133,11 +122,6 @@ export function gilt(uniforms) {
             metal=.719;
             rough=.604;
           }
-          if(drop>0. && p.y>-.72 && p.z>0. && p.z<16. && ax<2.42){
-            float r=length(vec2(p.x,p.z-9.));
-            float fault=abs(sin(atan(p.x,p.z-9.)*5.+a.b*1.25+b.b*3.));
-            ao*=mix(.016,1.,max(smoothstep(.042,.213,fault),step(drop*29.,r)));
-          }
         } else if(m>6.5){
           tint=vec3(.03,.71,.39);
           metal=.42;
@@ -168,6 +152,14 @@ export function gilt(uniforms) {
         float z=gallery ? mod(aisle.y+3.28,6.56)-3.28 : repeatZ(6.32-p.z);
         vec3 local=gallery ? vec3(sign(p.x)*(sign(aisle.x)*2.106-aisle.x),1.77-p.y,z)
                            : vec3(sign(p.x)*2.85-p.x,1.15-p.y,z);
+        if(crossing) {
+          vec3 lamp=p.z<6. ? vec3(3.33,1.25,1.13)
+                    : p.z>33. ? vec3(2.94,1.25,35.29)
+                    : vec3(8.96,1.25,20.37+clamp(floor((p.z-20.37)/8.48+.5),-1.,1.)*8.48);
+          local=vec3(lamp.x*sign(p.x),lamp.yz)-p;
+          key=max(.21,1.-smoothstep(.18,5.7,abs(p.z-1.9)))*(.62+.23*N.y);
+          L=normalize(vec3(-sign(p.x)*.63,.741,.48));
+        }
         float flicker=.94+.052*sin(clock*20.+p.x*2.)+.063*sin(clock*13.4+p.x);
         vec3 fire=vec3(1.,.448,.113)*flicker*4.47/(.56+dot(local,local));
         float medal=1.-smoothstep(3.7,5.1,length(vec2(p.x,p.y-5.)));
@@ -186,25 +178,37 @@ export function gilt(uniforms) {
         colour*=ao*(.397+.471*metal+.182*key);
         colour+=vec3(.043,.034,.016)*sat(metal-.2);
         colour+=tint*glow;
-        float vault=sat(1.-.14*length(p-vec3(0.,3.8,-110.)));
-        colour+=vault*vault*vec3(1.,.48,.024)*(.37+.19*cos(clock*3.4));
-        if(m>6.5) colour+=vec3(.0,.35,.21)*(.67+.27*sin(clock*3.));
+        // Gold reflects the beacons above the dark cleft, while a colder
+        // skylight picks up the silhouette of each guardian and high pier.
+        if(crossing && !cellar){
+          float beacon=1.-smoothstep(1.,7.1,p.z);
+          float rim=sat(dot(N,normalize(vec3(-sign(p.x)*.38,.42,-.82))));
+          colour+=vec3(.25,.433,.68)*rim*(base+.07)*(.15+.31*beacon);
+          colour+=beacon*(.18*base+.144*f0)*vec3(1.,.657,.275);
+        }
+        float vault=sat(1.-.12*length(p-vec3(0.,3.8,-18.)));
+        colour+=vault*vault*vec3(1.,.48,.024)*(.149+.081*cos(clock*3.4));
+        if(m>6.5) {
+          colour*=vec3(.15,.77,.71);
+          colour+=vec3(.0,.35,.24)*(.67+.27*sin(clock*3.));
+        }
         float reliefRing=1.-smoothstep(.051,.132,abs(length(vec2(p.x,p.y-5.))-1.79));
         colour+=vec3(1.,.587,.084)*(strike*gate*(.143+1.47*reliefRing)+door*gate*1.092);
         if(cellar) {
           float depth=-p.y;
-          float edge=1.-smoothstep(1.,10.,depth);
-          vec3 rock=vec3(.18,.131,.115)*relief*ao;
-          vec3 under=normalize(vec3(.32-p.x*.3,-1.,.56-p.z*.17));
-          vec3 ember=vec3(1.,.217,.037)*(.8+.08*sin(clock*7.+p.z));
-          vec3 rim=vec3(1.,.49,.186)*sat(N.y+.17)*edge*1.71;
-          vec3 bounced=vec3(.13,.19,.34)*sat(dot(N,vec3(.47,.81,-.33)));
-          colour=rock*(.037+rim+bounced+ember*sat(dot(N,under))*.91)+colour*(.17+edge*.24);
-          float mist=smoothstep(8.,42.,depth);
-          colour=mix(colour,vec3(.022,.01,.014)+ember*.109,mist);
+          float edge=1.-smoothstep(1.,14.,depth);
+          vec3 under=normalize(vec3(-p.x,-8.,15.-p.z));
+          vec3 sky=vec3(.18,.329,.54)*(.071+.168*sat(N.y+.19));
+          vec3 rock=vec3(.22,.214,.231)*relief*ao;
+          vec3 rim=vec3(1.,.47,.157)*sat(N.y+.31)*edge*1.11;
+          vec3 ember=vec3(.411,.103,.022)*(.82+.12*sin(clock*3.3+p.z));
+          float fissure=smoothstep(.56,.91,b.b)*smoothstep(15.,26.,depth);
+          colour=rock*(sky+rim+ember*sat(dot(N,under))*.136)+colour*(.026+edge*.23);
+          colour+=vec3(.081,.12,.163)*fissure*relief;
+          colour=mix(colour,vec3(.003,.005,.013),smoothstep(20.,53.,depth));
         }
         float haze=(1.-exp(-dist*dist*.000186))*.57;
-        colour=mix(colour,cellar ? vec3(.041,.013,.011) : vec3(.477,.195,.061),haze);
+        colour=mix(colour,cellar ? vec3(.014,.025,.053) : vec3(.477,.195,.061),haze);
         // The cliff face catches raking daylight. Keep the underside of
         // the cornice in shade, with a warm reflected pool in the passage.
         if(outsideEye> -24.){
@@ -245,9 +249,12 @@ export function gilt(uniforms) {
           gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(1.,.93,.775),mist*smoothstep(6.,54.,outsideEye));
         }
         float reflected= .055+.18*metal+.075*relief;
-        float treasure=smoothstep(103.,108.,-p.z)*smoothstep(80.,97.,ride);
+        float treasure=smoothstep(2.,16.,-p.z)*smoothstep(-3.,9.,ride);
+        // Only the final hall has an illuminated far wall. Lift the cave
+        // cut-off as the last pillars fall behind the camera.
+        float crossingLight=crossing ? smoothstep(-52.,-33.,ride) : 0.;
         vec3 shaded=inPassage(gl_FragColor.rgb,mat3(templeWorld)*viewRay,reflected);
-        gl_FragColor.rgb=mix(shaded,gl_FragColor.rgb,.85*treasure);
+        gl_FragColor.rgb=mix(shaded,gl_FragColor.rgb,max(.85*treasure,crossingLight));
         // The portico extends into the submerged passage. The submerged
         // stone and the near arch share the same underwater vanishing point.
         if(outsideEye>4.){
@@ -286,8 +293,9 @@ export function lightSheets(uniforms) {
     uniform sampler2D stone;
     void main(){
       vec2 v=coord*2.-1.;
-      bool outer=fx>=4.;
-      float kind=outer?fx-4.:fx;
+      bool bridge=fx>7.5;
+      bool outer=fx>3.5;
+      float kind=bridge?fx-8.:outer?fx-4.:fx;
       float f=clock+seed;
       float weight=1.;
       vec3 c=vec3(1.,.248,.041);
@@ -316,7 +324,8 @@ export function lightSheets(uniforms) {
         weight*=1.-.91*smoothstep(-13.,16.,-ride-hallEntrance);
         weight*=1.-smoothstep(24.,49.,distanceToEye);
       }
-      gl_FragColor=vec4(c,weight*smoothstep(.08,.99,distanceToEye)*(1.-smoothstep(6.,16.,distanceToEye)));
+      float reach=bridge ? smoothstep(-52.,-33.,ride) : 0.;
+      gl_FragColor=vec4(c,weight*smoothstep(.08,.99,distanceToEye)*(1.-(1.-reach)*smoothstep(6.,16.,distanceToEye)));
     }`,
   })
 }
@@ -369,13 +378,29 @@ export function sheets(gate = false, outside = false, narrow = false, sconces = 
         patch(s * x, 1.101, z, 0.937, 2.664, 4)
         patch(s * x, -0.668, z + 0.179, 2.69, 5.74, 5)
       }
+  } else if (gate === 'bridge') {
+    for (const side of [-1, 1]) {
+      for (const [x, z] of [
+        [3.33, 1.13],
+        [2.94, 35.29],
+        [8.96, 11.89],
+        [8.96, 20.37],
+        [8.96, 28.85],
+      ]) {
+        patch(side * x, 0.48, z, 0.93, 2.48, 8)
+        patch(side * x, -1.55, z + 0.23, 2.84, 5.76, 9)
+      }
+      for (const z of [5.75, 14.23, 22.71, 31.19])
+        patch(side * 3.32, -6.73, z + 2.16, 3.05, 22.09, 10, side * 3.59, -2.16, 0.463)
+    }
   } else if (gate) patch(0, -4, 1.49, 8, 16, 3)
   else
     for (const s of [-1, 1]) {
       patch(2.85 * s, 0.48, 2.32, 0.846, 1.847, 0)
       patch(2.85 * s, -1.58, 2.53, 2.53, 5.16, 1)
       if (narrow) {
-        for (const z of [-1.81, 2.19]) patch(s * 0.34, -0.23, z + 1.11, 1.27, 4.98, 2, 1.55 * s, -1.11, 0.48)
+        for (const z of [-1.81, 2.19])
+          patch(s * 0.34, -0.23, z + 1.11, 1.27, 4.98, 2, 1.55 * s, -1.11, 0.48)
       } else patch(s * 0.78, -0.23, 5.17, 2.14, 10.712, 2, 3.15 * s, -2.47, 0.513)
     }
   const g = new T.BufferGeometry()

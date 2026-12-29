@@ -5,6 +5,7 @@ import { bank } from '../treasure-rail/quiz.mjs'
 import { statSync } from 'node:fs'
 import {
   choose,
+  bridgeStart,
   crest,
   cues,
   gate,
@@ -160,14 +161,14 @@ test('the first ride enters slowly, dives, then accelerates into the first quest
     near(run.speed, 28.5)
     near(run.d - last.d, 0.0285, 0.0001)
     const mid = at(7800, 'RUNNING')
-    assert(mid.speed > 22 && mid.speed < run.speed)
-    near(at(8200, 'QUESTION_INTRO').speed, 22)
+    near(mid.speed, run.speed)
+    near(at(8200, 'QUESTION_INTRO').speed, 28.5)
     at(11049, 'QUESTION_INTRO')
     const first = at(11050, 'ANSWERING')
     near(first.remaining, 5)
-    near(first.speed, 22)
+    near(first.speed, 28.5)
     near(first.d, legs[0].ask)
-    near(first.d, 25.6 + 2.85 * 22)
+    near(first.d, 5.4 + 3.65 * 28.5)
   }
 })
 
@@ -294,15 +295,15 @@ for (const [mode, practice, duration] of [
           const display = ride.frame(time + ms)
           assert.equal(display.phase, 'ANSWER_LOCKED')
           assert.equal(display.side, side)
-          near(display.d - display.skippedDistance, before.d + (22 * ms) / 1000)
+          near(display.d - display.skippedDistance, before.d + (28.5 * ms) / 1000)
           assert(!ride.select(-side, time + ms))
         }
         ride.tick(time + 4000)
         const suspense = ride.frame(time + 4000)
         assert.equal(suspense.phase, 'SUSPENSE')
         near(suspense.age, 0)
-        near(suspense.d, legs[0].lock + 88)
-        near(suspense.d - suspense.skippedDistance, before.d + 88)
+        near(suspense.d, legs[0].lock + 114)
+        near(suspense.d - suspense.skippedDistance, before.d + 114)
         assert.equal(suspense.side, side)
       }
     }
@@ -332,7 +333,7 @@ for (const [mode, practice, duration] of [
       assert.equal(frame.phase, 'ANSWER_LOCKED')
       assert.equal(frame.side, 0)
       assert.equal(ride.limit(), 1.05)
-      near(frame.skippedDistance, 64.9)
+      near(frame.skippedDistance, 84.075)
       near(frame.d - frame.skippedDistance, legs[0].lock)
       assert.deepEqual(frame.routes, [0])
       assert.equal(ride.round.at, end)
@@ -344,14 +345,14 @@ for (const [mode, practice, duration] of [
         ride.tick(since + ms)
         const timeout = ride.frame(since + ms)
         assert.equal(timeout.phase, 'ANSWER_LOCKED')
-        near(timeout.skippedDistance, 64.9)
-        near(timeout.d, legs[0].lock + 64.9 + (22 * ms) / 1000)
+        near(timeout.skippedDistance, 84.075)
+        near(timeout.d, legs[0].lock + 84.075 + (28.5 * ms) / 1000)
       }
       ride.tick(since + 1050)
       const suspense = ride.frame(since + 1050)
       assert.equal(suspense.phase, 'SUSPENSE')
       near(suspense.age, 0)
-      near(suspense.d, legs[0].lock + 88)
+      near(suspense.d, legs[0].lock + 114)
       ride.tick(since + 7049)
       assert.equal(ride.phase, 'SUSPENSE')
       ride.tick(since + 7050)
@@ -487,15 +488,20 @@ function journey({ miss = -1, empty = false, practice = -1 }) {
         continue
       }
     }
-    if (['ANSWER_LOCKED', 'SUSPENSE', 'PLUNGE'].includes(phase)) {
+    if (['ANSWER_LOCKED', 'SUSPENSE', 'PLUNGE', 'CROSSING', 'ARRIVAL'].includes(phase)) {
       assert(round.locked)
       assert.equal(round.ok, expected)
       assert(!j.select(round.side === 1 ? -1 : 1, since + 1))
-      near(j.frame(since).skippedDistance, round.side ? 55 : 64.9)
+      near(j.frame(since).skippedDistance, round.side ? 71.25 : 84.075)
       if (phase === 'ANSWER_LOCKED') assert.equal(duration, round.side ? 4000 : 1050)
       assert.equal(j.score, score)
       assert.equal(j.history.length, answers - 1)
       assert(!j.frame(since).win)
+      if (phase === 'CROSSING' || phase === 'ARRIVAL') {
+        assert.equal(stage, 4)
+        near(duration, phase === 'CROSSING' ? 4600 : 3000)
+        assert(!j.frame(since + duration - 1).win)
+      }
       if (phase === 'SUSPENSE') {
         near(duration, 6000)
         for (const ms of [0, 3030, 4500, duration - 1]) {
@@ -512,7 +518,7 @@ function journey({ miss = -1, empty = false, practice = -1 }) {
           assert(!frame.win)
           assert(!Object.hasOwn(frame, 'rescue'))
           assert.equal(frame.score, score)
-          near(frame.d, legs[3].verdict + (22 * ms) / 1000)
+          near(frame.d, legs[3].verdict + (28.5 * ms) / 1000)
         }
       }
     }
@@ -549,6 +555,9 @@ function journey({ miss = -1, empty = false, practice = -1 }) {
   )
   assert.equal(log.filter((p) => p === 'ANSWER_LOCKED').length, answers)
   assert.equal(log.filter((p) => p === 'SUSPENSE').length, answers)
+  const fifth = practice >= 0 ? practice === 4 : miss < 0 || miss === 4
+  assert.equal(log.filter((p) => p === 'CROSSING').length, Number(fifth))
+  assert.equal(log.filter((p) => p === 'ARRIVAL').length, Number(fifth && miss !== 4))
   j.tick(j.since + 120000)
   assert.equal(log.filter((p) => p === 'RESULT').length, 1)
   assert.equal(j.history.length, answers)
@@ -620,7 +629,7 @@ test('arc length, unit tangents, constant gauge and seamless turns on the commit
   }
 })
 
-test('first-person lens stays at rider height, opens on acceleration and looks down during a fall', () => {
+test('first-person lens stays at rider height, keeps a steady field of view at speed and looks down during a fall', () => {
   const cam = new PerspectiveCamera(60, 16 / 9, 0.05, 200)
   const direct = lens(cam)
   for (const stage of zones.keys()) {
@@ -634,9 +643,10 @@ test('first-person lens stays at rider height, opens on acceleration and looks d
     const f = frame('ANSWERING', 3)
     near(cam.position.distanceTo(center(f.d)), tuning.eye)
     const base = cam.fov
-    assert(base >= 50 && base <= 60)
+    assert(base >= 60 && base < 75)
     frame('CORRECT', 1.2)
-    assert(cam.fov > base + 5)
+    if (stage !== 4) near(cam.fov, base)
+    else assert(cam.fov < base)
     const loss = frame(stage === 3 ? 'PLUNGE' : 'WRONG', 1.3)
     assert(cam.position.y < center(loss.d).y)
     assert(cam.getWorldDirection(cam.position.clone()).y < -0.56)
@@ -659,7 +669,7 @@ test('straight sections loop without any fork until the first accepted input', (
     const frame = j.frame(time)
     track(group, frame)
     assert.deepEqual(frame.routes, [])
-    assert.equal(frame.speed, 22)
+    assert.equal(frame.speed, 28.5)
     near(station(frame.d).f.x, 0)
     // Only the immediate straight should exist. Its front advances in pairs of
     // sleepers while the sections behind the camera return to the pool.
@@ -668,7 +678,8 @@ test('straight sections loop without any fork until the first accepted input', (
     const span = 2 * tuning.tie
     const { min, max } = straightExtent(group, station(frame.d))
     near(max - min, visible.length * span, 0.02)
-    assert(min <= -2 + 0.02 && min >= -2 - span - 0.02, min)
+    // The leading bolt shares the polished steel finish and protrudes 26 mm behind the rail.
+    assert(min <= -2 + 0.02 && min >= -2 - span - 0.026 - 0.001, min)
     assert(max >= railReach - 0.02 && max <= railReach + span + 0.02, max)
     const next = frame.d + max
     if (front !== null && Math.abs(next - front) > 0.001) {
@@ -756,7 +767,7 @@ function checkStraight(first, last) {
   }
 }
 
-test('all five rides maintain 22 m/s from the countdown through the turn and the Q4 cliff', () => {
+test('all five rides maintain 28.5 m/s from the countdown through the turn and the Q4 cliff', () => {
   for (const [stage, leg] of legs.entries()) {
     const phases = [
       ['ANSWERING', 5],
@@ -772,33 +783,82 @@ test('all five rides maintain 22 m/s from the countdown through the turn and the
       for (let i = 0; i <= samples; i++) {
         const age = (duration * i) / samples
         const { speed, d } = pose(stage, phase, age)
-        near(speed, 22)
-        near(d, startD + 22 * age)
+        near(speed, 28.5)
+        near(d, startD + 28.5 * age)
       }
-      startD += 22 * duration
+      startD += 28.5 * duration
     }
-    near(leg.fork - leg.lock, 22 * (4 + 1))
-    near(leg.verdict - leg.straight, 33)
+    near(leg.fork - leg.lock, 28.5 * (4 + 1))
+    near(leg.verdict - leg.straight, 42.75)
+    if (stage === 4) {
+      near(leg.verdict, startD)
+      continue
+    }
     near(leg.takeoff, startD)
-    near(leg.takeoff - leg.verdict, stage === 3 ? 35.2 : 0)
+    near(leg.takeoff - leg.verdict, stage === 3 ? 45.6 : 0)
     for (const phase of ['CORRECT', 'WRONG']) {
       const first = pose(stage, phase, 0)
-      near(first.speed, 22)
+      near(first.speed, 28.5)
       near(first.d, leg.takeoff)
     }
   }
 })
 
-test('Q5 accelerates through the opening after the verdict and brakes before a closed gate', () => {
-  near(gate - shrine, 420.7)
-  for (let i = 0; i <= 60; i++) {
-    const age = i / 60
-    assert(pose(4, 'CORRECT', age).speed >= 22)
-    assert(pose(4, 'WRONG', age).d < gate)
+test('all four transfers hold the same speed and field of view through the next question', () => {
+  const cam = new PerspectiveCamera(60, 16 / 9, 0.05, 200),
+    direct = lens(cam)
+  let fov
+  for (const [stage, leg] of legs.entries()) {
+    let distance = leg.opening
+    const intervals = [
+      ['RUNNING', 0.8],
+      ['QUESTION_INTRO', 2.85],
+      ['ANSWERING', 5],
+      ['ANSWER_LOCKED', 4],
+      ['SUSPENSE', 6],
+    ]
+    if (stage === 3) intervals.push(['PLUNGE', 1.6])
+    if (stage < 4) intervals.push(['CORRECT', 1.4], ['TRANSITION', 3.8])
+    for (const [phase, span] of intervals) {
+      for (let i = 0; i <= 60; i++) {
+        const age = (span * i) / 60
+        const f = { phase, age, stage, time: distance / 28.5 + age, ...pose(stage, phase, age) }
+        direct(f, true)
+        fov ??= cam.fov
+        near(f.speed, 28.5)
+        near(f.d, distance + 28.5 * age)
+        near(cam.fov, fov)
+      }
+      distance += span * 28.5
+    }
+    near(distance, stage === 4 ? leg.verdict : legs[stage + 1].opening)
   }
-  const clear = pose(4, 'CORRECT', 1)
-  assert(clear.speed > 22 && clear.d > gate)
-  near(pose(4, 'WRONG', 1).speed, 0)
+})
+
+test('Q5 decelerates once at the bridge, rolls slowly to the vault and stops at the treasure', () => {
+  const leg = legs[4]
+  near(bridgeStart, gate - 34)
+  near(leg.takeoff, gate - 16.9)
+  near(leg.success, gate - 3.4)
+  near(leg.end, gate + 12.8)
+  let last = 28.5
+  for (let i = 0; i <= 460; i++) {
+    const age = i / 100,
+      frame = pose(4, 'CROSSING', age)
+    assert(frame.speed <= last + 1e-7)
+    if (age >= 0.8) {
+      near(frame.speed, 4.5)
+      near(frame.d, bridgeStart + 4.5 * (age - 0.8))
+    }
+    last = frame.speed
+  }
+  for (let i = 0; i <= 300; i++) {
+    const age = i / 100
+    near(pose(4, 'ARRIVAL', age).d, leg.takeoff + 4.5 * age)
+    assert(pose(4, 'WRONG', age).d < gate - 13)
+  }
+  near(pose(4, 'TRANSITION', 2.85).speed, 0)
+  near(pose(4, 'WRONG', 1.42).speed, 0)
 })
 
 test('after lock, every ride turns for 3.5 s then runs straight for 1.5 s before the drop or verdict', () => {
@@ -816,7 +876,7 @@ test('after lock, every ride turns for 3.5 s then runs straight for 1.5 s before
         ride.tick(begin + ms)
         const frame = ride.frame(begin + ms)
         assert.equal(frame.phase, phase, 'phase at ' + ms + ' ms, Q' + (stage + 1))
-        if (ms < (stage === 3 ? 7600 : 6000)) {
+        if (ms < (stage === 4 ? (success ? 13600 : 10600) : stage === 3 ? 7600 : 6000)) {
           assert(!frame.win)
           assert.equal(frame.cliff, phase === 'PLUNGE')
           assert.equal(ride.history.length, 0)
@@ -829,10 +889,10 @@ test('after lock, every ride turns for 3.5 s then runs straight for 1.5 s before
       assert(at(999, 'SUSPENSE').d < leg.fork)
       for (let ms = 1000; ms <= 4500; ms += 125) {
         const { d, speed } = at(ms, 'SUSPENSE')
-        near(d, leg.fork + (22 * (ms - 1000)) / 1000)
-        near(speed, 22)
+        near(d, leg.fork + (28.5 * (ms - 1000)) / 1000)
+        near(speed, 28.5)
       }
-      near(leg.straight, leg.fork + 77)
+      near(leg.straight, leg.fork + 99.75)
       assert(at(4501, 'SUSPENSE').d > leg.straight)
       const verdict = success ? 'CORRECT' : 'WRONG'
       at(5999, 'SUSPENSE')
@@ -841,8 +901,17 @@ test('after lock, every ride turns for 3.5 s then runs straight for 1.5 s before
         near(at(7340, 'PLUNGE').age, tuning.riverContact)
         at(7599, 'PLUNGE')
       }
-      const revealed = at(stage === 3 ? 7600 : 6000, verdict)
-      near(revealed.d, leg.takeoff)
+      if (stage === 4) {
+        near(at(6000, 'CROSSING').d, leg.verdict)
+        near(at(6800, 'CROSSING').d, bridgeStart)
+        at(10599, 'CROSSING')
+        if (success) {
+          near(at(10600, 'ARRIVAL').d, leg.takeoff)
+          at(13599, 'ARRIVAL')
+        }
+      }
+      const revealed = at(stage === 4 ? (success ? 13600 : 10600) : stage === 3 ? 7600 : 6000, verdict)
+      near(revealed.d, success ? leg.success : leg.takeoff)
       assert.equal(revealed.cliff, !success)
       assert.equal(revealed.win, success)
       assert.equal(ride.history.length, 1)
@@ -851,8 +920,8 @@ test('after lock, every ride turns for 3.5 s then runs straight for 1.5 s before
   }
 })
 
-test('77 m turn eases in and out, with constant angular speed through the middle 70%', () => {
-  near(tuning.turn, 77)
+test('99.75 m turn eases in and out, with constant angular speed through the middle 70%', () => {
+  near(tuning.turn, 99.75)
   near((forkAngle * 180) / Math.PI, 68)
   const { fork, straight } = legs[0]
   const rate = forkAngle / (tuning.turn * 0.85)
@@ -1085,8 +1154,8 @@ test('both rail heads are continuous after every correct answer, including the f
   for (const [stage, leg] of legs.entries()) {
     const routes = [1, 1, -1, 1, -1].slice(0, stage + 1)
     routeFrame(routes)
-    const axis = station(leg.takeoff)
-    const length = Math.floor((legs[stage + 1]?.ask ?? leg.end) - leg.takeoff)
+    const axis = station(leg.success)
+    const length = Math.floor((legs[stage + 1]?.ask ?? leg.end) - leg.success)
     const coverage = new Uint8Array(length)
     // Record both rails in each metre actually crossed by the cart. The
     // transition samples overlap, including the gap formerly at 98–107 m.
@@ -1216,9 +1285,9 @@ test('rendered fork has two local approaches, then only the chosen track and no 
     for (const age of [
       1,
       1.3,
-      1 + 16.1 / 22,
-      1 + 25.9 / 22,
-      1 + 26.1 / 22,
+      1 + 16.1 / 28.5,
+      1 + 25.9 / 28.5,
+      1 + 26.1 / 28.5,
       2.6,
       3.65,
       4.5,
@@ -1238,18 +1307,19 @@ test('rendered fork has two local approaches, then only the chosen track and no 
       }
       const ahead = frame.d + 7
       assert.equal(hasRails(group, station(ahead, -1)), frame.d < leg.fork + 26)
-      for (const branch of [-1, 1]) assert(!hasRails(group, station(frame.d + 20, branch)))
+      if (stage !== 4 || frame.d + 20 < bridgeStart)
+        for (const branch of [-1, 1]) assert(!hasRails(group, station(frame.d + 20, branch)))
     }
   }
   for (const mesh of group.children) mesh.geometry.dispose()
   mat.dispose()
 })
 
-test('Q1–3 and Q5 show no gap until the last millisecond and only a wrong answer drops the track', () => {
+test('Q1–3 show no gap until the last millisecond and only a wrong answer drops the track', () => {
   const group = new Group(),
     mat = new MeshBasicMaterial(),
     track = trackKit(mat)
-  for (const stage of [0, 1, 2, 4]) {
+  for (const stage of [0, 1, 2]) {
     const routes = [1, -1, -1, 1, 1].slice(0, stage + 1)
     for (const [phase, age] of [
       ['SUSPENSE', 5.999],
@@ -1289,7 +1359,7 @@ test('Q4 uses the same fall and water impact for either verdict on the same side
       direct(frame, true)
       const look = camera.getWorldDirection(new Vector3())
       near(frame.bank, 0)
-      near(frame.d, leg.verdict + ms * 0.022)
+      near(frame.d, leg.verdict + ms * 0.0285)
       if (ms === 1250) {
         assert(camera.position.y < station(leg.verdict).origin.y)
         assert(look.y < -0.56)
@@ -1343,5 +1413,35 @@ test('Q4 rails stop four metres into the plunge and return only after a successf
     }
   }
   for (const mesh of group.children) mesh.geometry.dispose()
+  mat.dispose()
+})
+
+test('Q5 the three centre spans physically break away only on failure, for both turns and timeout', () => {
+  const mat = new MeshBasicMaterial(),
+    track = trackKit(mat),
+    group = new Group()
+  for (const side of [-1, 1, 0]) {
+    const routes = [-1, 1, 1, -1, side]
+    const render = (phase, age) => track(group, { phase, stage: 4, age, routes, ...pose(4, phase, age) })
+    render('CROSSING', 4.5999)
+    for (let u = 0; u < 32; u += 0.3) assert(hasRails(group, station(bridgeStart + u)), u)
+    const intact = group.children
+      .filter((m) => m.userData.span !== undefined)
+      .map((m) => m.matrixWorld.clone())
+    assert.equal(intact.length, 5)
+    for (const phase of ['ARRIVAL', 'WRONG']) {
+      render(phase, 0)
+      group.updateMatrixWorld(true)
+      group.children
+        .filter((m) => m.userData.span !== undefined)
+        .forEach((m, i) => assert(m.matrixWorld.equals(intact[i])))
+    }
+    render('WRONG', 0.7)
+    assert(!hasRails(group, station(legs[4].takeoff + 3)))
+    assert(hasRails(group, station(gate - 3)))
+    render('ARRIVAL', 1.3)
+    assert(hasRails(group, station(legs[4].takeoff + 3)))
+  }
+  for (const m of group.children) m.geometry.dispose()
   mat.dispose()
 })

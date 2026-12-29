@@ -39,7 +39,7 @@ export const passageLight = `
 const fragmentShader = `
 uniform sampler2D rock,flow,wood;
 uniform mat4 modelMatrix;
-uniform float clock,air,range,sight,immersion;
+uniform float clock,air,range,sight,immersion,bridge;
 uniform vec2 slope;
 uniform vec3 haze;
 ${passageLight}
@@ -146,6 +146,11 @@ void main(){
  // Both arms of a switch can leave the headlamp beam sideways.
  // Darken the metal and timber without punching holes in either.
  if(rail)exposed=mix(exposed,shadeColour,smoothstep(sight-6.,sight-1.,length(local.xz)));
+ if(bridge>0.&&rail){
+   vec3 torch=vec3(1.16,.85,.57)*(.94+.19*cos(pos.z*1.62)+.12*sin(t*4.+pos.x));
+   vec3 iron=col*torch+vec3(.072,.038,.016);
+   exposed=mix(exposed,iron,bridge*(1.-smoothstep(8.,38.,dist)));
+ }
  if(immersion>0.){
    // Intersecting ripples refract the daylight onto the submerged walls.
    vec2 xy=pos.xz+vec2(.32,.18)*pos.y;
@@ -180,6 +185,7 @@ export async function surfaces() {
       air: 0,
       slope: new T.Vector2(1, 0),
       immersion: 0,
+      bridge: 0,
       range: 54,
       sight: 16,
       haze: new T.Vector3(),
