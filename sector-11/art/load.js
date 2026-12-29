@@ -32,6 +32,19 @@ function normals(src) {
   return result;
 }
 
+// Sector 01's marble projection. The source exporter evaluates in float32
+// and the scene applies its UV scale in float64 before storing float32.
+// Match both rounding steps so the uploaded bytes remain identical.
+function gardenUV(pos){
+  const uv=new Float32Array(2*pos.length/3),f=Math.fround;
+  const u=f(.417),v=f(.327),s=f(.968),k=1/1.23;
+  for(let i=0,j=0;i<pos.length;i+=3){
+    uv[j++]=f(f(pos[i]+f(u*pos[i+2]))*s)*k;
+    uv[j++]=f(f(pos[i+1]+f(v*pos[i+2]))*s)*k;
+  }
+  return uv;
+}
+
 export function unpack(bytes, kit=false) {
   const header = new DataView(bytes);
   const u32 = i => header.getUint32(i, true);
@@ -86,7 +99,9 @@ export function unpack(bytes, kit=false) {
         if(!quantized||a._FINISH==null)throw Error('Missing compact mesh data');
         const pos=array(a.POSITION,'VEC3',Float32Array,5126,3);
         const raw=array(a.NORMAL,'VEC3',Int8Array,5120,4);
-        const uv=array(a.TEXCOORD_0,'VEC2',Float32Array,5126,2);
+        const garden=node.extras?.garden===true;
+        if(garden&&!/^(small)?(pose|head)[0-3]$/.test(node.name))throw Error('Invalid carving');
+        const uv=garden?gardenUV(pos):array(a.TEXCOORD_0,'VEC2',Float32Array,5126,2);
         const surface=array(a._FINISH,'VEC4',Uint8Array,5121,4);
         const n=pos.length/3;
         if(raw.length!==4*n||surface.length!==4*n||uv.length!==2*n)throw Error('Invalid compact vertex count');
@@ -129,7 +144,7 @@ export function unpack(bytes, kit=false) {
 }
 
 export async function loadPack(name, signal) {
-  const kit=name==='handheld/cloister'||name==='handheld/furnishings';
+  const kit=/^handheld\/(cloister|furnishings|carvings[01])$/.test(name);
   if (!kit&&!/^[a-zA-Z0-9]+$/.test(name)) throw Error('Invalid workshop pack');
   const res = await fetch(new URL('./' + name + '.glb', import.meta.url), {signal});
   if (!res.ok) throw Error(name + '.glb (' + res.status + ')');

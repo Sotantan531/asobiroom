@@ -21,7 +21,7 @@ def test(directory,port):
     assert 1024 < port < 65536
     hashes={s.split()[1]:s.split()[0] for s in
             (Path(__file__).resolve().parents[1]/'art'/'packed.sha256').read_text().splitlines()}
-    for name in ['cloister.glb','furnishings.glb']:
+    for name in ['cloister.glb','furnishings.glb','carvings0.glb','carvings1.glb']:
         phone=Path(__file__).resolve().parents[3]/'sector-11'/'art'/'handheld'/name
         hashes[phone.name]=hashlib.sha256(phone.read_bytes()).hexdigest()
     requests=0
@@ -92,7 +92,7 @@ def test(directory,port):
             assert all(text in cookie for text in ('Path='+url,'HttpOnly','Secure','SameSite=Strict'))
         assets+=1
         total+=len(local)
-    assert assets==len(meta['files']) and packed==19
+    assert assets==len(meta['files']) and packed==21
     assert total==meta['stat']['bytes']
     print('PASS full release, uncompressed and gzip',dict(files=assets,models=packed,bytes=total),flush=True)
     request('dev-progress.js')

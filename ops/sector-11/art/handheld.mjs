@@ -1,6 +1,6 @@
 // Offline kit for phone GPUs. The draw stream is a subset of the actual
 // workshop and vaulted masonry vertices. No play, culling or hit-test data
-// is baked into it. The 01 heads and robes always take the original path.
+// is baked into it. The 01 heads and robes never go through simplification.
 import assert from 'node:assert/strict';
 import {mkdirSync,writeFileSync,readFileSync} from 'node:fs';
 import {gzipSync} from 'node:zlib';
@@ -119,27 +119,68 @@ function pack(id,g,wicks,carved){
   nodes.push(node);
   return list.length/3;
 }
+// Keep the garden's exact vertex order, winding, portrait geometry, finish
+// bytes and normal bytes. The unused UVs are a deterministic projection
+// of POSITION and are recreated by the mobile reader (mourners.py).
+function sculpture(id,g){
+  const {position,normal,finish}=g.attributes;
+  const n=position.count,ix=g.index.array;
+  assert(n<65535&&ix instanceof Uint16Array,id);
+  const nor=new Int8Array(n*4);
+  for(let j=0;j<n;j++){
+    for(let i=0;i<3;i++)nor[j*4+i]=normal.array[j*3+i];
+    assert.equal(finish.array[4*j+3],23,id);
+  }
+  // Preserve accessor bounds even for the original high-detail version.
+  const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
+  for(let j=0;j<n*3;j++){
+    min[j%3]=Math.min(min[j%3],position.array[j]);
+    max[j%3]=Math.max(max[j%3],position.array[j]);
+  }
+  const attributes={
+    POSITION:stream(position.array,'VEC3',5126,n,{min,max}),
+    NORMAL:stream(nor,'VEC3',5120,n,{normalized:true}),
+    _FINISH:stream(finish.array,'VEC4',5121,n,{normalized:true}),
+  };
+  const indices=stream(ix,'SCALAR',5123,ix.length);
+  const mesh=meshes.push({name:id,primitives:[{attributes,indices}]})-1;
+  nodes.push({name:id,mesh,extras:{garden:true}});
+}
+function reset(){
+  chunks.length=views.length=accessors.length=meshes.length=nodes.length=0;
+  input=dest=0;
+}
+function publish(name){
+  const bytes=glb(),file=new URL(name+'.glb',folder);
+  const gzip=gzipSync(bytes,{level:9}).length;
+  console.log({name,templates:nodes.length,dest,bytes:bytes.length,gzip});
+  assert(gzip<2300000);
+  if(process.argv.includes('--check'))assert(bytes.equals(readFileSync(file)),'Rebuild mobile kit '+name);
+  else {mkdirSync(folder,{recursive:true});writeFileSync(file,bytes);}
+}
 await Promise.all([encoder.ready,opt.ready]);
 const {yard,imported}=await makeScene();
 // Keep each transfer and decode small. No mesh is split at this boundary.
 const masonry=/^(#|floor|jamb|rail|pillar|bay|garden|gate|window|rose|door|helical|rib|collapse|ironrail|climbing)/;
 let source=0,output=0,total=0;
 for(const name of ['cloister','furnishings']){
-  chunks.length=views.length=accessors.length=meshes.length=nodes.length=0;
-  input=dest=0;
+  reset();
   for(const {a,b} of yard.batches){
     if(/^(pose|head)[0-3]$/.test(a.name)||masonry.test(a.name)!==(name==='cloister'))continue;
     const g=(b||a).geometry;
     source+=g.index.count/3;
     output+=pack(a.name,g,yard.templates.get(a.name).wicks,!imported.has(a.name));
   }
-  const bytes=glb(),file=new URL(name+'.glb',folder);
-  const gzip=gzipSync(bytes,{level:9}).length;
-  console.log({name,templates:nodes.length,dest,bytes:bytes.length,gzip});
   total+=dest;
-  assert(gzip<2300000);
-  if(process.argv.includes('--check'))assert(bytes.equals(readFileSync(file)),'Rebuild mobile kit');
-  else {mkdirSync(folder,{recursive:true});writeFileSync(file,bytes);}
+  publish(name);
+}
+for(let pair=0;pair<2;pair++){
+  reset();
+  for(let i=pair*2;i<pair*2+2;i++)for(const key of ['head','pose','smallhead','smallpose']){
+    const id=key+i;
+    sculpture(id,yard.templates.get(id).g);
+  }
+  publish('carvings'+pair);
 }
 yard.dispose();
 console.log({source,output,total});

@@ -142,11 +142,11 @@ def run(args):
             log({k:v for k,v in info.items() if k!='files'})
             phone=args.quality=='low' or (args.touch and args.quality in ('auto','medium'))
             models=[v['path'] for v in info['files'] if v['path'].endswith('.glb')]
-            assert len(models)==(7 if phone else 17),models
+            assert len(models)==(4 if phone else 17),models
             maps=[v['path'] for v in info['files'] if '/surfaces/' in v['path']]
             assert len(maps)==len(set(maps))==(12 if phone else 20),maps
             assert all(('/surfaces/handheld/' in k)==phone for k in maps),maps
-            for name in ['cloister','furnishings']:
+            for name in ['cloister','furnishings','carvings0','carvings1']:
                 assert any(path.endswith('/handheld/'+name+'.glb') for path in models)==phone
             assert all(v['path'].startswith('/dev/sector-11/') for v in info['files'])
             capture('menu')

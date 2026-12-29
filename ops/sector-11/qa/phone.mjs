@@ -62,8 +62,16 @@ if(process.argv.includes('--verify')){
   for(const key of ['head','pose','smallhead','smallpose'])for(let i=0;i<4;i++){
     const id=key+i;
     assert.deepEqual(geometry(id),full.geometry(id),id);
-    assert.deepEqual(yard.templates.get(id).g.attributes.finish.array,
-      full.yard.templates.get(id).g.attributes.finish.array,id);
+    const a=yard.templates.get(id).g,b=full.yard.templates.get(id).g;
+    assert.equal(a.attributes.position.array,geometry(id).vertices);
+    assert.equal(a.index.array,geometry(id).index);
+    for(const k of ['normal','position','uv','finish']){
+      const src=b.attributes[k].array,dst=a.attributes[k].array;
+      const mismatch=dst.findIndex((v,j)=>!Object.is(v,src[j]));
+      assert.equal(mismatch,-1,id+' '+k+' '+mismatch+' '+dst[mismatch]+' or '+src[mismatch]);
+      assert.equal(dst.length,src.length);
+    }
+    assert.deepEqual(a.index.array,b.index.array,id);
   }
   console.log('Identical transforms, controls, wicks and 16 statue streams');
   full.yard.dispose();
