@@ -1,4 +1,5 @@
 import {PI,TAU,add,unit,mix,cos,sin,span,rand,min,max} from '../engine/mason.js';
+import {rootstock} from '../world/orders.js';
 
 // Knotted roots and forked, dead trees. All branches are tapered sweeps.
 // The higher order twigs are omitted in the distant silhouettes.
@@ -46,7 +47,7 @@ function winter(m,seed) {
       limb(path[i],dir,l*scale,r*(.342+.138*dice()),order-1);
     }
   }
-  bark(.709).lathe(0,0,0,[[0,.066],[.059,.052],[.136,.046],[.21,.038],[.246,.032],[.32,.027]],12);
+  bark(.709).lathe(0,0,0,rootstock,12);
   for(let i=0;i<11;i++){
     const a=i*TAU/11,d=sin(a),c=cos(a),k=.098+.044*dice();
     if(m.far&&i%2)continue;

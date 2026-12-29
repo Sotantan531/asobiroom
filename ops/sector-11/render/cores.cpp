@@ -136,7 +136,29 @@ struct Grid {
     }
     box.b[axis]=lo;
   }
-  void carve(int limit){
+  // Grow an interior nucleus in all six directions, to avoid stretching
+  // the very first dimension to the tips of a crown or an elbow.
+  void grow(Prism& box,Coord order,Coord pace){
+    bool live[3][2]={{true,true},{true,true},{true,true}};
+    bool change=true;
+    while(change){
+      change=false;
+      for(int k:order)for(int side=0;side<2;side++){
+        if(!live[k][side])continue;
+        auto &edge=side?box.b[k]:box.a[k];
+        const int dir=side?1:-1;
+        int step=min(pace[k],side?d[k]-1-edge:edge);
+        while(step>0){
+          edge+=step*dir;
+          if(fits(box)){change=true;break;}
+          edge-=step*dir;
+          step/=2;
+        }
+        if(!step)live[k][side]=false;
+      }
+    }
+  }
+  void carve(int limit, bool rounded){
     vector<int> points,free;
     vector<uint8_t> remain=cells;
     accumulate(cells,sums);
@@ -148,13 +170,18 @@ struct Grid {
       accumulate(remain,free);
       int best=0;
       Prism win={};
-      for(int k=0;k<107;k++){
+      for(int k=0;k<(rounded?207:107);k++){
         const int i=points[(draw()>>2)%points.size()];
         Coord a={i%d[0],i/d[0]%d[1],i/d[0]/d[1]};
         Coord order{0,1,2};
         do{
           Prism box={a,{a[0]+1,a[1]+1,a[2]+1}};
-          for(int axis:order)expand(box,axis);
+          if(k<107)for(int axis:order)expand(box,axis);
+          else {
+            int f=k%3+1;
+            Coord ratio={4*f,4*((k/3)%4+1),4*((k/12)%3+1)};
+            grow(box,order,ratio);
+          }
           bool thick=true;
           for(int j=0;j<3;j++)if(box.b[j]-box.a[j]<=1)thick=false;
           if(!thick)continue;
@@ -180,7 +207,7 @@ struct Grid {
   }
 };
 int main(int argc,char** argv){
-  assert(argc==2);
+  assert(argc==2||argc==3);
   array<Model,2> m;
-  Grid(m).carve(atoi(argv[1]));
+  Grid(m).carve(atoi(argv[1]),argc==3);
 }

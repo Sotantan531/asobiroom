@@ -1,12 +1,13 @@
 import {cores} from './cores.js';
-import {order} from './orders.js';
+import {order,rootstock} from './orders.js';
+import {reveals} from './reveals.js';
 
 // Capsule clearance stays independent of sight. The shoulder of a figure,
 // trestle or plinth can stop a body but leave a clear line past its edge.
 // Every optical part is placed in the same local axes as the visible mesh.
 function parts(map,p){
   const size=p.scale??1,s=Math.sin(p.rot||0)*size,c=Math.cos(p.rot||0)*size;
-  const common={room:p.room,solid:false,kind:'optical',source:p.id??p.style};
+  const common={room:p.room,solid:false,kind:'optical',source:p.type??p.id??p.style};
   function box(x,y,z,w,h,d){
     map.boxes.push({...common,x:p.x+c*x+s*z,y:p.y+y*size,z:p.z+c*z-s*x,
       rot:p.rot??0,w:w*size,h:h*size,d:d*size});
@@ -20,12 +21,18 @@ function parts(map,p){
 function colonnade(map,p){
   const {post}=parts(map,p);
   const {r,h}=p;
-  const {foot,capital,members,radius}=order(r,h,p.style);
+  const {foot,capital,members,radius,shaftSides,drumSides,memberSides,collars}=order(r,h,p.style);
   const x=foot-.078,y=h-capital+.018;
-  // Inset from both the octagonal distant section and the recessed
-  // drum joints. The attached members cast independent silhouettes.
-  post(0,0,0,r*radius*.922,h);
-  for(const a of members)post(a.x,x,a.z,r*a.ratio*.92,y-x);
+  // Common inradius across the coarser distant shaft and the recessed
+  // joints of each near drum. Treat the attached shafts separately.
+  const drum=(radius-.018)*Math.cos(Math.PI/drumSides);
+  const distant=radius*Math.cos(Math.PI/shaftSides);
+  post(0,0,0,r*Math.min(drum,distant)-.0002,h);
+  for(const a of members)post(a.x,x,a.z,r*a.ratio*Math.cos(Math.PI/memberSides)-.0002,y-x);
+  for(const y of collars){
+    post(0,y+.002,0,r*.737,.209);
+    post(0,y+.065,0,r*.854,.132);
+  }
   post(0,0,0,r*.791,foot*.434);
   post(0,0,0,r*.702,foot*.68);
   post(0,0,0,r*.664,foot);
@@ -68,6 +75,7 @@ export function occlusion(map){
     'pier','foot','cap','collapse','altarSide','canopy','dial']);
   for(const o of [...map.boxes,...map.cylinders])if(mesh.has(o.kind))o.opaque=false;
   for(const p of map.piers)colonnade(map,p);
+  for(const wall of map.walls)for(const c of wall.cuts)reveals(c,parts(map,c));
   let bones=0;
   for(const p of map.props){
     const id=p.id==='bones'&&bones++%2?'bones2':p.id;
@@ -93,9 +101,12 @@ export function occlusion(map){
     else if(id==='tree'){
       // Raised bark, roots and a tapered bole shared by both tree LODs.
       const {post}=parts(map,p);
-      post(0,0,0,.046,.059);
-      post(0,.058,0,.033,.153);
-      post(0,.21,0,.025,.084);
+      for(let i=1;i<rootstock.length;i++){
+        const [y,r]=rootstock[i-1],[top,next]=rootstock[i];
+        const k=Math.cos(Math.PI/12)-.002;
+        post(0,y,0,(r+next)*.5*k,(top-y)*.5);
+        post(0,y,0,next*k,top-y);
+      }
     }else if(id==='collapse')parts(map,p).box(0,0,0,1.37,.465,3.18);
   }
   for(const g of map.gates){

@@ -10,7 +10,14 @@ def main(args):
     args.out.mkdir(parents=True, exist_ok=True)
     cases = []
     if args.replay:
-        cases = json.loads(args.replay.read_text())
+        # A change in available floor space can displace every sample
+        # drawn from nav.points, even with the same PRNG seed. Feed the
+        # original eyes, poses and mechanisms back into both systems.
+        if args.replay.suffix == '.jsonl':
+            with args.replay.open() as infile:
+                cases = [json.loads(line) for line in infile if line.strip()]
+        else:
+            cases = json.loads(args.replay.read_text())
     with website({'engine/stage.js': instrument, 'game.js': HERE/'retina.js'}) as url, chrome() as browser:
         page, errors = new_page(browser, args.width, args.height, show=True)
         page.goto(url)
@@ -48,8 +55,11 @@ def main(args):
             (args.out/'controls.json').write_text(json.dumps(controls, ensure_ascii=False))
             assert all(not v['pixels'] and not v['frozen'] for v in controls), 'landing floor leak'
             print('opaque landing', len(controls), 'views', flush=True)
-        for row in cases:
-            accumulate([{**row, **page.evaluate('a=>replay(a)', row)}])
+        for start in range(0, len(cases), 10):
+            chunk = cases[start:start+10]
+            results = page.evaluate('rows=>rows.map(item=>replay(item))', chunk)
+            assert len(results) == len(chunk)
+            accumulate([{**row, **result} for row, result in zip(chunk, results)])
         for start in range(0, args.trials, 10):
             accumulate(page.evaluate('a=>batch(...a)', [start, min(10, args.trials-start)]))
         assert not errors, errors
@@ -59,6 +69,7 @@ def main(args):
                   samples=len(stats), replay=len(cases), hiddenControls=len(controls),
                   rooms=sorted(set(r['eye']['room'] for r in stats)),
                   frozen=sum(r['frozen'] for r in stats),
+                  frozenWithoutPixels=sum(r['frozen'] and not r['pixels'] for r in stats),
                   witnesses=len(witnesses),
                   small=sum(r['pixels'] <= 12 for r in witnesses),
                   acrossFloors=sum(abs(r['eye']['y']-1.62-r['h']['y']) > 2.5 for r in witnesses),

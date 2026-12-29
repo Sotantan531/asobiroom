@@ -2,6 +2,7 @@
 // just the four corners of the square bay. The glazing has a separate pass
 // so the view through a pane is continuous, even between playable rooms.
 import {PI,TAU,span,cos,sin,hypot,abs,add,min,max,mix,unit,circle} from '../engine/mason.js';
+import {divisions,lights} from '../world/reveals.js';
 import {pointed,spring,foil} from './tracery.js';
 
 function rondel(m,x,y,z,r,n=5,small=false){
@@ -106,17 +107,15 @@ function fan(m,w,h,rise,mat,cols,base=0){
   }
 }
 function mullions(m,w,h,rise,d,cols,base=0){
-  const step=w/cols;
+  const {step,spring,rad}=divisions(w,h,cols);
   const head=min(rise*.92,step*.87);
-  const spring=h-(cols>1?step*.45:0);
-  const rad=min(.094,step*(cols>=3?.089:.06));
   const n=m.far?5:8;
   for(let i=0;i<cols;i++){
     const x=-w*.5+(i+.5)*step;
     m.paint('shade');
     if(i){
       m.lathe(x-step*.5,base,.021,[[0,rad*1.42],[.177,rad*1.37],[.228,rad],
-        [spring-base-.115,rad],[spring-base-.074,rad*1.3],[spring-base,rad*1.31]],n);
+        [spring-base-.115,rad],[spring-base-.074,rad*1.3],[spring-base,rad*1.31]],8);
       if(!m.far&&cols>=3)m.paint('mould',.69).lathe(x-step*.5,base,.101,
         [[0,.076],[.189,.076],[.252,.045],[spring-base-.131,.045],
         [spring-base-.103,.064],[spring-base,.073]],7);
@@ -187,7 +186,7 @@ export function window(yard,cut){
   if(!['door','glass','entry','iron'].includes(type))return;
   const large=type==='glass', base=large?0:h;
   const clear=room!=='nave'&&room!=='apse'&&large;
-  const cols=large?(w>3.87?4:w>3?3:w>2?2:1):max(1,Math.round(w/.65));
+  const cols=large?lights(w):max(1,Math.round(w/.65));
   const id=['window',type,w,h,rise,d,clear].join(':');
   const q={...p,y:y+base};
   if(large)yard.put(yard.design(id+' tracery',m=>mullions(m,w,h,rise,d,cols)),p,{near:16});

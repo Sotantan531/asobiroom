@@ -3,6 +3,7 @@ import {base} from '../engine/yard.js';
 import {pointed,archMesh,piers} from './tracery.js';
 import {newel,spindle} from '../world/rails.js';
 import {coping,crest} from './coping.js';
+import {jambRadius} from '../world/reveals.js';
 import {window} from './glass.js';
 import {vaults} from './vault.js';
 import {chancel} from './chancel.js';
@@ -106,8 +107,7 @@ function blocks(m,o){
 function jamb(m,c,damp){
   const {w,h,rise,d,type}=c;
   const mat=damp?'stone':'mould';
-  const large=type==='glass'&&w>2.4;
-  const r=large?.154:type==='glass'?.068:.092;
+  const r=jambRadius(type,w);
   const z=.5*d;
   if(type==='door')for(const s of [-1,1])m.paint('heart').box(s*(.5*w-.0075),0,0,.0151,h,.09);
   const n=m.far?6:14;
@@ -132,7 +132,7 @@ function jamb(m,c,damp){
     for(const sign of [-1,1]){
       const a=sign*(w*.5+r*.79);
       m.paint(mat,.93).lathe(a,0,depth,[[0,r*1.28],[.13,r*1.4],[.23,r],[h-.24,r],[h-.19,1.19*r],
-        [h-.11,1.28*r],[h,1.52*r]],m.far?5:9);
+        [h-.11,1.28*r],[h,1.52*r]],m.far?8:9);
       if(!m.far){
         m.paint('shade').lathe(a+sign*r*1.15,0,depth,[[0,r*.814],[h,r*.814]],8);
         m.paint(mat).lathe(a+sign*r*1.86,0,depth,[[0,r*.46],[h,r*.46]],7);

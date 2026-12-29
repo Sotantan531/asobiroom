@@ -97,8 +97,8 @@ export function archMesh(m,w,h,r,style){
 export function piers(m,r,h,style){
   const nave=style==='nave', timber=style==='timber', wood=timber||style==='library';
   const main=wood?'wood':'stone', light=wood?'oak':'mould', deep=wood?'heart':'shade';
-  const n=m.far?8:timber?8:nave?20:14;
-  const {capital:capH,foot:footH,members,radius}=order(r,h,style);
+  const {capital:capH,foot:footH,members,radius,shaftSides,drumSides,memberSides,collars}=order(r,h,style);
+  const n=m.far?shaftSides:drumSides;
   const shaft0=footH-.08, shaft1=h-capH+.02;
   const band=(base,profile,mat=main,sides=n,scale=1)=>{
     m.paint(mat).lathe(0,base,0,profile.map(([y,k,c])=>[y,k*r*scale,c]),sides,true,PI/sides);
@@ -114,7 +114,7 @@ export function piers(m,r,h,style){
   };
   base(0,footH,true);
   base(h-capH,capH,false);
-  if(nave)for(const y of [3.26,5.72,12.56]){
+  for(const y of collars){
     band(y,[[0,.77,.61],[.069,.92],[.129,.94],[.16,.88,.55],[.196,.9],[.214,.76]],light,n);
   }
   if(nave&&!m.far)for(const seam of [3.26,5.72]){
@@ -136,7 +136,7 @@ export function piers(m,r,h,style){
       m.paint(main,.84+dice()*.18).lathe(0,shaft0+k*sub,0,[[0,r*(radius-.018),.42],
         [.012,r*radius,.96],[sub-.012,r*radius,.86],[sub,r*(radius-.018),.47]],n,false,PI/n);
     }
-  }else band(shaft0,[[0,radius,.87],[shaft1-shaft0,radius,.91]],main,8);
+  }else band(shaft0,[[0,radius,.87],[shaft1-shaft0,radius,.91]],main,n);
   for(const [i,member] of members.entries()){
     const {a,x,z,ratio:rad}=member;
     const profile=m.far?[[shaft0,r*rad],[shaft1,r*rad]]:[
@@ -144,7 +144,7 @@ export function piers(m,r,h,style){
       [footH*.58,r*rad*1.21],[footH*.63,r*rad*1.3],[footH*.69,r*rad*1.15],
       [shaft0,r*rad,.78],[shaft1,r*rad,.82],[shaft1+capH*.15,r*rad*1.32],[shaft1+capH*.24,r*rad*1.12,.63],
       [shaft1+capH*.58,r*rad*1.59,.76],[h-.08,r*rad*1.36,.82]];
-    m.paint(light,i%2?.89:1).lathe(x,0,z,profile,m.far?8:nave?12:9,false);
+    m.paint(light,i%2?.89:1).lathe(x,0,z,profile,memberSides,false);
     if(!m.far){
       const initial=shaft1+capH*.16;
       m.at(0,0,0,a,()=>{
