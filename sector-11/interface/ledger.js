@@ -64,7 +64,8 @@ function outcome(book, s, xp) {
   $('#end').classList.toggle('loss', !win);
   $('#endTag').textContent = win ? 'ESCAPED' : 'GAME OVER';
   $('#result').textContent = win ? '聖堂を脱出' : '石像に捕まった';
-  $('#epilogue').textContent = win ? '闇の先に、もうひとつの門がある。' : '静寂が戻った。';
+  $('#epilogue').textContent = win ? '闇の先に、もうひとつの門がある。'
+    : s.touched ? '止まった石像にも、触れてはならない。' : '静寂が戻った。';
   $('#report').replaceChildren();
   detail(win ? 'クリアタイム' : '生存時間', time);
   if (win) detail(badge.improved ? '自己ベスト更新' : '自己ベスト', duration(badge.best), badge.improved);

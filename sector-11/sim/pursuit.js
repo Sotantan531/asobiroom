@@ -239,7 +239,12 @@ export function pursuit(map, s, space, nav, machine, geometry, emit, finish) {
     vision.setCamera(camera, aspect, machine.opticalRevision);
     let awakened = false;
     for (const h of hunters) {
-      if (distance(h, player) < REACH.contact && clearCatch(h, player)) return finish('caught', h);
+      if (distance(h, player) < REACH.contact && clearCatch(h, player)) {
+        // Contact is lethal before any hunter can step. Use this frame's
+        // sightline so the end screen never implies a watched body moved.
+        s.touched = vision.visible(h);
+        return finish('caught', h);
+      }
       const wasFrozen = h.frozen;
       inspect(h, minds[h.id]);
       if (wasFrozen && !h.frozen) awakened = true;

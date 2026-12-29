@@ -38,6 +38,10 @@ for(const level of ['easy','normal','hard','nightmare']){
   check('reading',/本棚/);
   review.visited.add('abbot');
   check('reading',/東高廊/);
+  check('procession',/中庭/);
+  review.touched=true;
+  check('procession',/一歩離れ/);
+  review.touched=false;
   check('belfry',/鐘を鳴らす/);
   review.bellWait=16;
   check('tower',/余韻/);

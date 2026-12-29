@@ -168,11 +168,13 @@ export function clue(s){
 export function reflection(s){
   if(s.level==='hard'||s.level==='nightmare')return '捕まるまでの足跡';
   const {room,material}=s.player;
+  if(s.touched)return '石像から一歩離れ、横をすり抜けよう。';
   if(s.escape){
     if(room==='seal')return '石盤を回したら、階段を見たまま東の格子へ。';
     return '逃げ道は一つではない。分岐を覚えておこう。';
   }
   if(room==='seal')return '石盤は長押しで三度回せる。先に退路を確かめよう。';
+  if(room==='procession')return '台座から離れ、柱の間を抜けて中庭へ。';
   if(s.time<60&&!s.found)return '石像を見たまま、横や後ろへ逃げよう。';
   if(room==='reading'&&s.visited.has('abbot'))return '院長室から東高廊へも抜けられる。';
   if(room==='tower'||room==='belfry')

@@ -105,6 +105,7 @@ for(const [z,expected] of [[-0.399,'caught'],[-0.401,null],[0.54,'caught']]) {
   const sim=createSimulation({...oneHall,hunters:[point(0,z),point(-5,-11),point(5,-11)]},options);
   sim.step({});
   assert.equal(sim.state.outcome,expected);
+  assert.equal(sim.state.touched,z===-0.399);
 }
 const order = [{id:0,score:2},{id:1,score:1.75},{id:2,score:10}];
 assert.equal(assignRoles(order,0).lead.id,0);

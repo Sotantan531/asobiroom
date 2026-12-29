@@ -29,7 +29,7 @@ export function createSimulation(map, options = {}) {
   const seed = (options.seed ?? (Math.random() * 4294967296)) >>> 0;
   const space = createSpace(map), nav = createNavigation(map, space);
   const s = {
-    level, seed, time: 0, tick: 0, outcome: null, killer: null,
+    level, seed, time: 0, tick: 0, outcome: null, killer: null, touched: false,
     stamina: 1, fast: false, dashCount: 0, dashWait: 0,
     player: null, hunters: placeHunters(map, space), sites: placeSites(map, seed, level),
     focus: null, objective: '', hint: '', area: '', visited: new Set(), exploration: 0,
