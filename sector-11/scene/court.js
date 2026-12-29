@@ -258,10 +258,12 @@ function skyline(yard) {
     yard.static({room:'court',x,y:h>15?14.91:2.03,z},m=>spire(m,l,h>15?h-9:h),{shadow:false});
   }
 }
-export function court(yard,objects){
+export function* court(yard,objects){
+  let placed=0;
   const ordinal=Object.create(null);
   const unique={tree:winter,bedflowers:flowers,vine:ivy,jet:reservoir};
   for(const p of objects){
+    placed++;
     const build=unique[p.id];
     if(!build)continue;
     if(p.id==='jet')yard.put(yard.design('overflow',stream),p,{transparent:true,near:11,shadow:false});
@@ -270,7 +272,9 @@ export function court(yard,objects){
     const seed=9134+(index%4)*26;
     const id='garden '+p.id+' '+seed;
     yard.put(yard.design(id,m=>build(m,seed)),p,{near:p.id==='tree'?15:8,shadow:false});
+    yield .69+.043*placed/objects.length;
   }
   bracken(yard);
+  yield .743;
   skyline(yard);
 }

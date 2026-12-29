@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { createSimulation, prewarm } from '../../../sector-11/sim/index.js';
 import { HZ, LEVELS, angle, clamp, distance, facing } from '../../../sector-11/sim/tuning.js';
 import { buildMap } from '../../../sector-11/world/map.js';
+import { footfall } from '../../../sector-11/interface/captions.js';
 import { geometry } from './packed.mjs';
 import { walker } from './walker.mjs';
 import { senses } from './senses.mjs';
@@ -47,11 +48,19 @@ function trial(seed,mode){
   const footsteps=[-Infinity,-Infinity,-Infinity],lastSeen=[...footsteps];
   const heardAt=[null,null,null],lastQuiet=[0,0,0];
   let lastInteraction=-Infinity, interaction, firstDanger, firstSighting, sighted=0;
+  const cues=[...footsteps];
+  const inLastHall=new Set();
+  let firstCaption, firstCrisis, lastGap=Infinity, lastSight=Infinity, firstSeenEscape;
+  let closedIn=0, flanked=0, support=0, crossing=0;
   let env;
   const inputs=[],trace=[];
   const emit=(kind,q,s)=>{
     env?.note(kind,q);
     const p=s.player;
+    if(kind==='stoneFoot'&&footfall(p,q,sim.blocked)){
+      firstCaption??=s.time;
+      cues[q.id]=s.time;
+    }
     if(kind==='stoneFoot'&&distance(p,q)<9){
       if(distance(p,q)<4||!sim.blocked(sim.camera(aspect),{x:q.x,y:q.y+.2,z:q.z})){
         if(s.time-footsteps[q.id]>1.25)heardAt[q.id]=s.time;
@@ -92,6 +101,22 @@ function trial(seed,mode){
     for(const h of s.hunters){
       const d=distance(h,p);
       if(h.visible){lastSeen[h.id]=s.time;seen=true;firstSighting??=s.time;}
+      if(s.escape){
+        // Straight-line distance can look threatening on opposite sides
+        // of the same wall. Count a confrontation only with a clear ray.
+        if(h.room==='escape')inLastHall.add(h.id);
+        if(h.visible && h.room==='escape'){
+          firstSeenEscape??=s.time-s.escapeAt;
+          lastSight=Math.min(lastSight,d);
+        }
+        if(h.room==='escape'&&p.room==='escape'&&
+          !sim.blocked({x:h.x,y:h.y+1.39,z:h.z},sim.camera(aspect)))lastGap=Math.min(lastGap,d);
+      }
+      if(h.mode==='intercept'){
+        support+=period;
+        assert.notEqual(h.role,'chase','support needs a separate lead');
+        if(h.room==='undercroft'&&h.x>4)crossing+=period;
+      }
       if(h.mode==='wait')wait+=period;
       if(h.mode==='hunt')alert++;
       if(d>6||Math.abs(h.y-p.y)>2.1){lastQuiet[h.id]=s.time;continue;}
@@ -105,6 +130,11 @@ function trial(seed,mode){
     if(alert)engaged+=period;
     if(near.length){
       firstDanger??=s.time;
+      if(s.escape){
+        firstCrisis??=s.time-s.escapeAt;
+        closedIn+=period;
+        if(back)flanked+=period;
+      }
       touch+=period;
       continuous+=period;
       longest=Math.max(continuous,longest);
@@ -129,6 +159,12 @@ function trial(seed,mode){
     firstSighting:fmt(firstSighting),firstDanger:fmt(firstDanger),sighted:fmt(sighted),
     near:fmt(touch),overlap:fmt(multi),crossfire:fmt(split),total:fmt(together),behind:fmt(rear),
     alert:fmt(engaged),noisy:fmt(noisy),wait:fmt(wait),longest:fmt(longest),threats:close.size,
+    firstCaption:fmt(firstCaption),captionAgo:age(cues[id]),
+    lastHall:s.escape?{time:age(s.escapeAt),near:fmt(closedIn),rear:fmt(flanked),
+      firstSight:fmt(firstSeenEscape),firstDanger:fmt(firstCrisis),hunters:inLastHall.size,
+      closest:Number.isFinite(lastGap)?fmt(lastGap):null,
+      visible:Number.isFinite(lastSight)?fmt(lastSight):null}:null,
+    supporting:fmt(support),inCrossing:fmt(crossing),
     killer:id,bearing:id==null?null:fmt(angle(facing(p,s.killer)-p.yaw)/deg),
     seenAgo:age(lastSeen[id]),heardAgo:age(footsteps[id]),heardSince:age(heardAt[id]),
     inReach:age(lastQuiet[id]),usedAgo:age(lastInteraction),interaction,inputs,trace};

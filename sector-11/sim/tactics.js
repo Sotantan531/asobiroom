@@ -1,4 +1,5 @@
 import { LEVELS, NAV, MECHANISM, distance, horizontal, randomStream } from './tuning.js';
+import { cutoff } from './cutoff.js';
 
 // As in sector 01, assign the lead to the shortest *walk*, with hysteresis.
 // A viewed pursuer can hand off the hunt without changing its frozen pose.
@@ -28,44 +29,7 @@ export function tactics(map, s, space, nav, minds) {
     });
   }
   const routes = [...anchors];
-  // The other side of the eastern gate is a real alternative to chasing up
-  // the north stair. Send one support through the ossuary when the completed
-  // seal sounds. No reservation can override a frozen body or nearby prey.
-  const relief = s.gates.find(g => g.id === 'postern');
-  const returning = s.gates.find(g => g.id === 'return');
-  const approach = returning && { x:returning.x, y:returning.y, z:returning.z + 2.75 };
-  const bend = relief && { x:relief.x - 1.84, y:relief.y, z:relief.z };
-  const fork = relief && { x:relief.x + 5.18, y:relief.y, z:relief.z - 2.75 };
-  let diversion, scout, passed = false;
-  function detach(rows, lead) {
-    if (!relief || !approach || !s.lever || s.found !== 5 || s.level === 'easy' || passed || scout) return;
-    // Compare journey lengths on the current walkable graph over several
-    // frames. Estimate from the accessible side, never through a grille.
-    diversion ??= nav.beginFlood(nav.cell(approach, true));
-    if (!nav.expandFlood(diversion, 7600)) return;
-    let best = Infinity;
-    for (const row of rows) {
-      if (row === lead || row.m.lureUntil > s.time) continue;
-      const steps = diversion.dist[nav.cell(row.h,true)];
-      if (!(steps >= 0)) continue;
-      const score = steps * NAV.step + (row.h.frozen ? 6 : 0);
-      if (score < best) { best = score; scout = row.h; }
-    }
-    diversion = null;
-  }
-  function detour(row) {
-    if (scout !== row.h || passed) return null;
-    const { h, gap, path } = row;
-    if (s.escape && (h.x > relief.x + 3 || s.time - s.escapeAt > 15.5 ||
-        (p.room === 'escape' && path < 8))) {
-      passed = true;
-      return null;
-    }
-    if (gap < 5.25 && path < 6) return null;
-    if (returning.progress < .8)
-      return distance(h, approach) > 1.25 ? approach : null;
-    return relief.progress < .8 ? bend : fork;
-  }
+  const detour = cutoff(s, nav, canWait);
   function remember(m, seconds) {
     m.last = { x: p.x, y: p.y, z: p.z, dirX: p.dirX, dirZ: p.dirZ };
     m.until = s.time + seconds;
@@ -213,9 +177,15 @@ export function tactics(map, s, space, nav, minds) {
       const score = path + (alert ? 0 : 24) + (h.frozen ? 4 : 0) + (m.lureUntil > s.time ? 40 : 0);
       return { h, m, path, gap, id: h.id, alert, score };
     });
-    const assignment = assignRoles(rows, leader);
+    let assignment = assignRoles(rows, leader);
+    const support = detour(rows,assignment.lead);
+    // While a support is making the long crossing, retain one active
+    // pursuer on the main route. A close encounter releases the support.
+    if (support && support.row === assignment.lead) {
+      support.row.score = Infinity;
+      assignment = assignRoles(rows, -1);
+    }
     const { lead } = assignment;
-    detach(rows,lead);
     // Keep the two support assignments as a pair during a handoff.
     // A close-range threat can still take a direct final step immediately.
     const hold = assignment.ambush.h.role === 'flank' && assignment.ambush.m.roleAt > s.time;
@@ -236,14 +206,13 @@ export function tactics(map, s, space, nav, minds) {
         m.intercept = null;
       }
       if (h.frozen) continue;
-      const reliefGoal = detour(row);
       if (m.lureUntil > s.time) {
         h.mode = 'lure';
         m.goal = m.lure;
-      } else if (reliefGoal) {
-        h.mode = 'intercept';
+      } else if (support?.row === row) {
+        h.mode = support.wait ? 'wait' : 'intercept';
         m.wait = m.watch = 0;
-        m.goal = reliefGoal;
+        m.goal = support.goal;
       } else if (alert) {
         m.watch = 0;
         h.mode = 'hunt';

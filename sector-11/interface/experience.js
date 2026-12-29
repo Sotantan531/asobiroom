@@ -79,7 +79,7 @@ export function createExperience(callbacks) {
   return {
     input: bindings.input, prefs, progress, cinematic, show, event, update,
     get seen() { return book.seen; },
-    reset: bindings.reset,
+    reset: bindings.reset, interrupt: audio.interrupt,
     fail(message) {
       show('failed');
       screens.fail(message);

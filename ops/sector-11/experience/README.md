@@ -38,7 +38,7 @@ python3 ops/sector-11/experience/verify.py acoustics simulation events
 
 ### 2026年12月29日実行時の記録
 
-Linux、ヘッドレス Chromium 156.0.8078.79。DPR 1。試験時の `audio` と `interface` ソースのダイジェストは `5fac8143defbc59a`。
+Linux、ヘッドレス Chromium 156.0.8078.79。DPR 1。試験時の `audio` と `interface` ソースのダイジェストは `d0742fa3e50d24ec`。
 
 | 対象 | 判定 | 試験内容 |
 | --- | --- | --- |

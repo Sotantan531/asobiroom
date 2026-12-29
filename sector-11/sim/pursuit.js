@@ -112,6 +112,9 @@ export function pursuit(map, s, space, nav, machine, geometry, emit, finish) {
   function stop(h, m) {
     const audible = !h.frozen && h.speed > 0 && distance(h, player) < 14;
     h.visible = h.frozen = true;
+    // A handoff can change the intended role during a sighting. Retire
+    // the previous moving order until a fresh one is issued on release.
+    h.mode = 'observed';
     h.speed = 0;
     m.change = true;
     m.hidden = 0;

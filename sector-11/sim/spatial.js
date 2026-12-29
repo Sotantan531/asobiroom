@@ -32,8 +32,16 @@ export function neighborhood(surfaces, solids) {
 
 // Stackless AABB hierarchy for sight, sound occlusion and grasp tests.
 // A node's 'skip' points just past its descendants, also for a single leaf.
-export function rayIndex(objects) {
+export function rayIndex(objects, order) {
+  if (order) return restoreIndex(objects,order);
   const nodes = [];
+  // Shapes carry very different furniture, wall and tread metadata. Read
+  // each once into a uniform record for the repeated median partitions.
+  const byX = (a,b) => a.x-b.x, byY = (a,b) => a.y-b.y, byZ = (a,b) => a.z-b.z;
+  const entries = objects.map(o=>({
+    x:o.x, y:o.y, z:o.z, x0:o.x0, y0:o.y0, z0:o.z0,
+    x1:o.x1, y1:o.y1, z1:o.z1, solid:o.solid, opaque:o.opaque, object:o,
+  }));
   function branch(group) {
     const n = {
       x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity, z0: Infinity, z1: -Infinity,
@@ -50,18 +58,47 @@ export function rayIndex(objects) {
       n.opaque ||= o.opaque;
     }
     nodes.push(n);
-    if (group.length === 1) n.shape = group[0];
+    if (group.length === 1) n.shape = group[0].object;
     else {
       const w = n.x1 - n.x0, h = n.y1 - n.y0, d = n.z1 - n.z0;
-      const axis = h > w && h > d ? 'y' : w > d ? 'x' : 'z';
-      group.sort((a, b) => a[axis] - b[axis]);
+      group.sort(h > w && h > d ? byY : w > d ? byX : byZ);
       const mid = group.length >>> 1;
       branch(group.slice(0, mid));
       branch(group.slice(mid));
     }
     n.skip = nodes.length;
   }
-  if (objects.length) branch(objects.slice());
+  if (entries.length) branch(entries);
+  return nodes;
+}
+
+// The median tree always halves its range. Its leaf permutation alone is
+// enough to reconstruct the exact traversal without partitioning on mobile.
+function restoreIndex(objects, order) {
+  if (!objects.length || order.length!==objects.length) throw Error('Invalid ray index');
+  const used=new Uint8Array(order.length), nodes=[];
+  function branch(start,end) {
+    const n={
+      x0:0,x1:0,y0:0,y1:0,z0:0,z1:0,
+      solid:false,opaque:false,shape:null,skip:0,
+    };
+    nodes.push(n);
+    if (start+1===end) {
+      const i=order[start], o=objects[i];
+      if (!o || used[i]) throw Error('Invalid ray leaf');
+      used[i]=1;
+      n.x0=o.x0; n.x1=o.x1; n.y0=o.y0; n.y1=o.y1; n.z0=o.z0; n.z1=o.z1;
+      n.solid=o.solid; n.opaque=o.opaque; n.shape=o;
+    } else {
+      const mid=(start+end)>>>1, l=branch(start,mid), r=branch(mid,end);
+      n.x0=Math.min(l.x0,r.x0); n.y0=Math.min(l.y0,r.y0); n.z0=Math.min(l.z0,r.z0);
+      n.x1=Math.max(l.x1,r.x1); n.y1=Math.max(l.y1,r.y1); n.z1=Math.max(l.z1,r.z1);
+      n.solid=l.solid||r.solid; n.opaque=l.opaque||r.opaque;
+    }
+    n.skip=nodes.length;
+    return n;
+  }
+  branch(0,order.length);
   return nodes;
 }
 

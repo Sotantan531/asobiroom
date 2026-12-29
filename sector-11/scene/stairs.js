@@ -100,10 +100,12 @@ function circular(m,o){
     }
   }
 }
-export function stairs(yard,map){
+export function* stairs(yard,map){
+  let finished=0;
   for(const p of map.ramps){
     const q={room:p.room,x:p.x1,y:p.y1,z:p.z1,rot:Math.atan2(p.x2-p.x1,p.z2-p.z1)};
     yard.static(q,m=>stair(m,p));
+    yield .43+.047*(++finished/map.ramps.length);
   }
   for(const p of map.spirals){
     const q={room:p.room,x:p.x,y:p.y1,z:p.z};

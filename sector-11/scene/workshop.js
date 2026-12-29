@@ -6,14 +6,15 @@ export const packs=['mourners','abbey','choir','vestry','reredos','crypt','mourn
   'works','processionA','processionB','processionC','ossuary','scriptorium','refectory'];
 const ranges={pew:6.2,chandelier:12,lantern:5.1,candlestand:6.3,hanging:7.1,organ:14,
   candles:5.6,candle:3.6,reliquary:6.2,reredos:18,altar:12,tomb:8.4,bones:8.3,bones2:8.3};
-export async function workshop(yard,progress){
+export async function workshop(yard,progress,signal){
   const shapes={};
   const queue=packs.slice();
   let count=0;
   async function load(){
     while(queue.length){
       const name=queue.shift();
-      const models=await loadPack(name);
+      const models=await loadPack(name,signal);
+      if(signal?.aborted)throw signal.reason;
       const enemy=name.startsWith('mourner');
       for(const [id,model] of Object.entries(models)){
         if(enemy){

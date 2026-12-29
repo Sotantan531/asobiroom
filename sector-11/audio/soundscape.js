@@ -13,9 +13,9 @@ export function soundscape({ signal, prefs, blocked, organ, map }) {
   let cache = prefs.sound && (globalThis.AudioContext || globalThis.webkitAudioContext) ? sampleCache(signal) : null;
   let ctx, field, steps, fx;
   let phase = 'boot', state = null, environment = '', hush = false;
-  let beds = [], chime = null, parked = false;
+  let beds = [], chime = null, parked = false, interrupted = false;
   const audible = () => prefs.sound && prefs.volume > 0;
-  const active = () => !signal.aborted && !parked && !document.hidden && !clock.paused && audibleModes.has(phase);
+  const active = () => !signal.aborted && !parked && !interrupted && !document.hidden && !clock.paused && audibleModes.has(phase);
   const level = () => audible() ? .91 * prefs.volume / 100 : 0;
 
   function run() {
@@ -169,6 +169,7 @@ export function soundscape({ signal, prefs, blocked, organ, map }) {
   }, {once:true});
   return {
     unlock, volume, update, event, scene,
+    interrupt(value) { interrupted = value; run(); },
     get available() { return Boolean(globalThis.AudioContext || globalThis.webkitAudioContext); },
   };
 }

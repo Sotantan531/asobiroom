@@ -1,4 +1,5 @@
 import * as T from './three.js';
+import {resources,yieldTask} from './resources.js';
 import {textures} from './textures.js';
 import {materials} from './shade.js';
 import {Film} from './develop.js';
@@ -11,7 +12,18 @@ import {fire} from '../scene/fire.js';
 import {roomSelection} from '../scene/rooms.js';
 
 export async function stage(canvas,map,options={}){
-  const renderer=new T.WebGLRenderer({canvas,antialias:false,alpha:false,powerPreference:'high-performance',stencil:false});
+  const pool=resources(options.signal);
+  try { return await prepare(canvas,map,options,pool); }
+  catch(error) {
+    pool.dispose();
+    throw error;
+  }
+}
+
+async function prepare(canvas,map,options,pool){
+  const {own,check,dispose,signal}=pool;
+  check();
+  const renderer=own(new T.WebGLRenderer({canvas,antialias:false,alpha:false,powerPreference:'high-performance',stencil:false}));
   // Three normally logs a failed link and keeps rendering the other
   // batches. In a visibility game an omitted mesh could change the rules.
   renderer.debug.onShaderError=(gl,program,vertex,fragment)=>{
@@ -22,37 +34,41 @@ export async function stage(canvas,map,options={}){
   renderer.info.autoReset=false;
   renderer.setClearColor(0x10192c,0);
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(68,1,.035,120);
-  const yard=new Yard(scene,null);
-  const film=new Film(renderer,map);
+  const yard=own(new Yard(scene,null));
+  const film=own(new Film(renderer,map));
   // Interleave masonry with fetch and image decode. The entire shell can be
   // assembled before the first GLB arrives, with no dependency on materials.
   async function build(builder){
     let last=performance.now();
     for(;;){
+      check();
       const chunk=builder.next();
       if(chunk.done)return chunk.value;
       if(performance.now()-last<=12)continue;
       progress(2,chunk.value);
-      if(globalThis.scheduler?.yield)await globalThis.scheduler.yield();
-      else await new Promise(resolve=>setTimeout(resolve,0));
+      await yieldTask();
       last=performance.now();
     }
   }
   const loading=[0,0,0],progress=(slot,n)=>{
+    check();
     loading[slot]=n;
     options.progress?.(loading[0]*.24+loading[1]*.37+loading[2]*.39);
   };
   const [maps,geometry,secret]=await Promise.all([
-    textures(map,options.compact,x=>progress(0,x)),workshop(yard,x=>progress(1,x)),
+    textures(map,options.compact,x=>progress(0,x),pool),workshop(yard,x=>progress(1,x),signal),
     build(architecture(yard,map)),
   ]);
+  check();
   const {solid,glazing,uniforms:u}=materials(maps);
+  own(solid);own(glazing);
   yard.material=solid;yard.translucent=glazing;
   const {events,updateMachines,updateHunters,updateDoors,updateSites}=await build(assemble(yard,map,maps,u,secret));
+  check();
   const visible=roomSelection(map);
-  const atmosphere=air(scene,camera,u);
-  const key=sun(renderer,scene,yard,u);
-  const candles=fire(scene,yard);
+  const atmosphere=own(air(scene,camera,u));
+  const key=own(sun(renderer,scene,yard,u));
+  const candles=own(fire(scene,yard));
   let level=2,width=0,height=0;
   progress(2,1);
   function resize(w,h,quality){
@@ -84,10 +100,6 @@ export async function stage(canvas,map,options={}){
     atmosphere.draw(level,height,fx);
     candles.draw(time,height,sparks);
     film.draw(scene,camera,fx.brightness??1,time,u.uMoon.value*(1+u.uThunder.value));
-  }
-  function dispose(){
-    yard.dispose();maps.dispose();solid.dispose();glazing.dispose();candles.dispose();film.dispose();
-    atmosphere.dispose();key.dispose();renderer.dispose();
   }
   return {resize,render,dispose,geometry,renderer,camera,event:events.event,restore:key.invalidate};
 }

@@ -1,4 +1,5 @@
 // Offline, deterministic staging for the private service only.
+import {verifiedGraph} from './graph.mjs';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {readFileSync,writeFileSync,readdirSync,mkdirSync,existsSync} from 'node:fs';
@@ -41,13 +42,14 @@ function add(path,data){
   contents[path]={type,size:bytes.length,hash,digest:sha(bytes)};
 }
 const copy=(path,from=game+path)=>add(path,readFileSync(from));
+const grid=await verifiedGraph();
 const source=text=>text.replace("new URL('./' + name + '.glb'", "new URL('./art/' + name + '.glb'")
   .replace("new URL('../surfaces/'","new URL('./surfaces/'");
 async function compile(entry,worker=false,instrument=false){
   const r=await bundle({
     bundle:true,write:false,platform:'browser',format:'esm',charset:'utf8',target:worker?'es2022':'es2020',
     minify:true,legalComments:'inline',entryPoints:[entry],external:worker?['cloudflare:workers']:[],
-    define:{__S11_BUILD__:JSON.stringify(build)},
+    define:{__S11_BUILD__:JSON.stringify(build),__S11_GRID__:JSON.stringify(grid)},
     plugins:[{name:'relative-urls',setup(b){
       if(instrument)b.onLoad({filter:/\/sector-11\/game\.js$/},args=>{
         const start=read(args.path)
@@ -69,7 +71,7 @@ async function compile(entry,worker=false,instrument=false){
 }
 const driver=await compile(game+'/game.js');
 for(const ref of ['./art/','./surfaces/','./prerender.js'])assert.ok(driver.includes(ref),ref);
-assert.ok(!driver.includes('window.studies'));
+assert.ok(driver.includes(grid)&&!driver.includes('window.studies'));
 add('/game.js',driver);
 if(local)writeFileSync(out+'/campaign.js',await compile(game+'/game.js',false,true));
 add('/prerender.js',await compile(game+'/audio/prerender.js'));

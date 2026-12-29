@@ -105,9 +105,11 @@ export function unpack(bytes) {
   return models;
 }
 
-export async function loadPack(name) {
+export async function loadPack(name, signal) {
   if (!/^[a-zA-Z0-9]+$/.test(name)) throw Error('Invalid workshop pack');
-  const res = await fetch(new URL('./' + name + '.glb', import.meta.url));
+  const res = await fetch(new URL('./' + name + '.glb', import.meta.url), {signal});
   if (!res.ok) throw Error(name + '.glb (' + res.status + ')');
-  return unpack(await res.arrayBuffer());
+  const bytes = await res.arrayBuffer();
+  if (signal?.aborted) throw signal.reason;
+  return unpack(bytes);
 }

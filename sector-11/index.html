@@ -288,6 +288,13 @@
       <p id="shared" role="status"></p>
     </div>
   </section>
+  <dialog id="restoring" aria-labelledby="renderStatus" class="sheet">
+    <div class="paper">
+      <h2 id="renderStatus">映像の復帰を待っています</h2>
+      <p role="status">復帰するまで時間は進みません。</p>
+      <button type="button" class="primary" id="resetWorld" hidden>探索を終了して再読み込み</button>
+    </div>
+  </dialog>
   <dialog id="lost" aria-labelledby="faultTitle" class="sheet">
     <div class="paper">
       <h2 id="faultTitle">探索を開始できません</h2>

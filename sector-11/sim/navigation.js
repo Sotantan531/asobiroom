@@ -7,6 +7,49 @@ const cache = new WeakMap();
 const size = NAV.step;
 const diag = Math.SQRT2 * size;
 
+function bounds(bins) {
+  const x0 = Math.floor(bins.x0 / size) * size, z0 = Math.floor(bins.z0 / size) * size;
+  const cols = 1 + Math.ceil((bins.x1 - x0) / size), rows = 1 + Math.ceil((bins.z1 - z0) / size);
+  return {x0,z0,cols,rows};
+}
+
+// Restore the *static* graph made from this map during packaging. Each
+// record stores the slot delta, supporting floor and four two-bit links.
+// Rebuild back-links in bake order to preserve tie breaks in A*. Doors,
+// grilles and statue reservations are still evaluated against live state.
+export function installNavigation(map, space, data) {
+  if (data.byteLength % 4 || !data.length) throw Error('Invalid route sheet');
+  const {bins,surfaces} = space;
+  const {x0,z0,cols,rows} = bounds(bins);
+  const first = new Int32Array(rows*cols).fill(-1), points = [];
+  const count = data.byteLength/4;
+  const links = new Int32Array(count*8).fill(-1), degree = new Uint8Array(count);
+  const offsets = [-1,-cols,-cols-1,-cols+1];
+  let slot=0;
+  for (let id=0; id<count; id++) {
+    slot += data[id*4] | (data[id*4+1]<<8);
+    const floor=data[id*4+2], edges=data[id*4+3];
+    const row=Math.floor(slot/cols), col=slot-row*cols;
+    if (!col || col>=cols-1 || !row || row>=rows-1 || !surfaces[floor]) throw Error('Invalid route site');
+    const x=x0+col*size, z=z0+row*size, y=heightAt(surfaces[floor],x,z,NAV.r);
+    if (!Number.isFinite(y)) throw Error('Invalid route level');
+    points.push({id,x,y,z,floor,next:first[slot],slot});
+    first[slot]=id;
+    for (let k=0; k<4; k++) {
+      let layer=(edges>>(k*2))&3;
+      if (!layer) continue;
+      let n=first[slot+offsets[k]];
+      while (--layer && n>=0) n=points[n].next;
+      if (n<0 || degree[id]>=8 || degree[n]>=8) throw Error('Invalid route link');
+      links[id*8+degree[id]++]=n;
+      links[n*8+degree[n]++]=id;
+    }
+  }
+  const graph={points,links,degree,count,cols,rows,first,x0,z0};
+  cache.set(map,graph);
+  return graph;
+}
+
 // Unlike the 01 hedge graph, one XZ coordinate can hold several disconnected
 // surfaces. Emit only legal cells. Every edge is checked against both height
 // support and physical clearance, including the midpoint of a diagonal.
@@ -24,8 +67,7 @@ export function* bakeNavigation(map) {
   if (cache.has(map)) return cache.get(map);
   const space = createSpace(map);
   const { bins, surfaces } = space;
-  const x0 = Math.floor(bins.x0 / size) * size, z0 = Math.floor(bins.z0 / size) * size;
-  const cols = 1 + Math.ceil((bins.x1 - x0) / size), rows = 1 + Math.ceil((bins.z1 - z0) / size);
+  const {x0,z0,cols,rows} = bounds(bins);
   const first = new Int32Array(rows * cols).fill(-1), points = [];
   for (let row = 1; row < rows - 1; row++) for (let col = 1; col < cols - 1; col++) {
     if (col === 1 && row % 8 === 1) yield 0.2 * row / rows;

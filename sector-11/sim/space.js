@@ -3,12 +3,12 @@ import { terrain, heightAt, connects, materialAt } from './terrain.js';
 import { neighborhood, rayIndex, trace } from './spatial.js';
 
 const worlds = new WeakMap();
-export function staticWorld(map) {
+export function staticWorld(map, order) {
   if (worlds.has(map)) return worlds.get(map);
   const { surfaces, slabs } = terrain(map);
   const bodies = [...(map.boxes || []), ...(map.cylinders || [])].map(shape).concat(slabs);
   const bins = neighborhood(surfaces, bodies);
-  const nodes = rayIndex(bodies);
+  const nodes = rayIndex(bodies,order);
   const world = { surfaces, bins, nodes };
   worlds.set(map, world);
   return world;

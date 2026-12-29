@@ -1,5 +1,6 @@
 import {buildMap} from './world/map.js';
 import {createSimulation,prewarm,ticker} from './sim/index.js';
+import {preloadGraph} from './sim/atlas.js';
 import {createExperience} from './interface/experience.js';
 import {portal} from './interface/portal.js';
 import {stage} from './engine/stage.js';
@@ -7,6 +8,7 @@ import {frontispiece,sequence} from './engine/sequence.js';
 import {adaptiveSize} from './engine/timing.js';
 
 const canvas=document.getElementById('world');
+const restorePanel=document.getElementById('restoring');
 const map=buildMap();
 const lifetime=new AbortController();
 const {signal}=lifetime;
@@ -119,6 +121,7 @@ function fail(error) {
   console.error(error);
   phase='failed';
   channel.cancel?.();
+  restorePanel.close();
   const webgl=/webgl|context/i.test(error.message||'');
   view?.dispose();
   view=guide=sim=cut=null;
@@ -142,7 +145,7 @@ function dispose() {
   cancelAnimationFrame(request);
   channel.cancel?.();
   ux.dispose();
-  view?.dispose();
+  view=guide=sim=cut=null;
 }
 document.addEventListener('visibilitychange',()=>document.hidden?away():back(),{signal});
 document.addEventListener('asobi:pause',away,{signal});
@@ -152,19 +155,48 @@ window.addEventListener('pagehide',e=>e.persisted?away():dispose(),{signal});
 window.addEventListener('pageshow',back,{signal});
 window.addEventListener('resize',invalidate,{signal});
 window.visualViewport?.addEventListener('resize',invalidate,{signal});
+// The browser may revoke a context under memory pressure. Preserve the
+// run, drawing buffers, and simulation clock boundary until restoration.
+let generation=0;
+const delayButton=document.getElementById('resetWorld');
+restorePanel.addEventListener('cancel',event=>event.preventDefault(),{signal});
+delayButton.addEventListener('click',()=>location.reload(),{signal});
 canvas.addEventListener('webglcontextlost',e=>{
-  e.preventDefault();lost=true;pause();
+  e.preventDefault();
+  if(phase==='failed')return;
+  const ticket=++generation;
+  lost=true;
+  pause();
+  ux.interrupt(true);
+  delayButton.hidden=true;
+  if(!restorePanel.open)restorePanel.showModal();
+  setTimeout(()=>{
+    if(ticket===generation&&lost&&!signal.aborted)delayButton.hidden=false;
+  },12000);
 },{signal});
 canvas.addEventListener('webglcontextrestored',()=>{
-  lost=false;
-  view?.restore?.();
-  invalidate();
+  const ticket=generation;
+  // Let WebGLRenderer rebuild its internal state first.
+  requestAnimationFrame(()=>{
+    if(signal.aborted||ticket!==generation||phase==='failed')return;
+    lost=false;
+    restorePanel.close();
+    ux.interrupt(false);
+    lastTime=now();
+    size.reset();
+    view?.restore?.();
+    invalidate();
+  });
 },{signal});
 
 async function boot() {
   await nextFrame();
-  view=await stage(canvas,map,{compact:size.compact,progress:f=>ux.progress(f*.81)});
-  if(signal.aborted){view.dispose();return;}
+  if(signal.aborted)return;
+  const grid=preloadGraph(map,signal,typeof __S11_GRID__==='string'?__S11_GRID__:null);
+  view=await stage(canvas,map,{signal,compact:size.compact,progress:f=>ux.progress(f*.81)});
+  if(signal.aborted)return;
+  await grid;
+  if(signal.aborted)return;
   let last=now();
   for(const p of prewarm(map,view.geometry)) {
     if(now()-last>13){
@@ -177,11 +209,12 @@ async function boot() {
   guide=sim=newRun();
   view.resize(...size.measure());
   ux.progress(.96);
-  await nextFrame();
+  do { await nextFrame(); } while(lost&&!signal.aborted);
+  if(signal.aborted)return;
   const eye=frontispiece(0,size.aspect,ux.prefs.reduce);
   view.render(sim.state,{...eye,aspect:size.aspect},0,{brightness:ux.prefs.brightness});
   ux.progress(1);
-  await nextFrame();
+  do { await nextFrame(); } while(lost&&!signal.aborted);
   if(!signal.aborted)switchTo('menu');
 }
 boot().catch(fail);

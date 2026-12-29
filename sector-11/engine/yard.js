@@ -76,8 +76,9 @@ export class Yard{
     t.sphere.copy(g.boundingSphere).applyMatrix4(t.matrix);
     t.box.copy(g.boundingBox).applyMatrix4(t.matrix);
   }
-  commit(){
+  *commit(){
     Mason.clear();
+    let i=0;
     for(const [id,items] of this.pending){
       const template=this.templates.get(id);
       if(!template)throw Error('Missing geometry '+id);
@@ -104,6 +105,7 @@ export class Yard{
         }
       }
       this.batches.push({items,a,b,geo:close});
+      if(++i%24===0)yield .94+.06*i/this.pending.size;
     }
     this.pending.clear();
   }
@@ -149,6 +151,9 @@ export class Yard{
     }
   }
   dispose(){
+    Mason.clear();
+    this.pending.clear();
+    this.special.length=0;
     for(const {a,b} of this.batches)for(const m of [a,b])if(m){
       this.scene.remove(m);m.dispose?.();
     }

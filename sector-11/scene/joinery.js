@@ -110,18 +110,23 @@ function finalGate(m,g){
   }
   for(const y of [.483,2.793])m.paint('iron').box(0,y,0,w,.17,d+.139,.023);
 }
-export function doors(yard,map,secret,mensa){
-  const panels=map.doors.map(p=>{
+export function* doors(yard,map,secret,mensa){
+  const panels=[],gates=[];
+  for(const p of map.doors){
     const id=['door',p.w,p.h,p.d].join('/');
-    return yard.put(yard.design(id,m=>leafDoor(m,p.w,p.h,p.d)),p,{dynamic:true,near:8});
-  });
-  const gates=map.gates.map(p=>{
-    if(p.style==='books')return secret;
-    if(p.style==='altar')return mensa;
-    const id='gate:'+p.id;
-    return yard.put(yard.design(id,m=>p.style==='iron'?ironGate(m,p):p.style==='exit'?finalGate(m,p):slabDoor(m,p)),
-      p,{dynamic:true,near:10});
-  });
+    panels.push(yard.put(yard.design(id,m=>leafDoor(m,p.w,p.h,p.d)),p,{dynamic:true,near:8}));
+    yield .85+.023*panels.length/map.doors.length;
+  }
+  for(const p of map.gates){
+    if(p.style==='books')gates.push(secret);
+    else if(p.style==='altar')gates.push(mensa);
+    else{
+      const id='gate:'+p.id;
+      gates.push(yard.put(yard.design(id,m=>p.style==='iron'?ironGate(m,p):p.style==='exit'?finalGate(m,p):slabDoor(m,p)),
+        p,{dynamic:true,near:10}));
+    }
+    yield .873+.022*gates.length/map.gates.length;
+  }
   const entry=map.walls.flatMap(w=>w.cuts).find(p=>p.type==='entry');
   const front=yard.design('great doors',m=>leafDoor(m,entry.w*.5,entry.h,.219,true));
   const leaves=[-1,1].map(s=>yard.put(front,{room:'entry',x:s*entry.w/2,y:0,z:entry.z},{dynamic:true,near:13}));
