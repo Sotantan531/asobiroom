@@ -60,7 +60,7 @@ def run(args):
         def log(*a):
             print(round(time.monotonic()-start,2),*a,flush=True)
         def capture(name):
-            if name in ('pause','end'):
+            if name in ('pause','end','atlas','trail'):
                 page.evaluate("""async()=> {
                     const moving=document.getAnimations().filter(a=>
                       a.playState==='running' && Number.isFinite(a.effect.getComputedTiming().endTime));
@@ -184,6 +184,19 @@ def run(args):
             if phase() in ('play','paused'):
                 pause()
                 capture('pause')
+                now=page.locator('#elapsed').text_content()
+                click('openAtlas')
+                page.locator('#atlas[open]').wait_for()
+                capture('atlas')
+                active=page.locator('#floorTabs [aria-pressed=true]').get_attribute('data-story')
+                for floor in ['0','2','1',active]:
+                    tab=page.locator('#floorTabs [data-story="'+floor+'"]')
+                    if args.touch:tab.tap()
+                    else:tab.click()
+                    assert tab.get_attribute('aria-pressed')=='true'
+                for key in ['more','whole','chartBack']:click(key)
+                page.locator('#atlas[open]').wait_for(state='hidden')
+                assert phase()=='paused' and page.locator('#elapsed').text_content()==now
                 log('walked to',page.locator('#roomName').text_content(),page.locator('#elapsed').text_content())
                 click('resume')
                 wait('play')
@@ -200,6 +213,11 @@ def run(args):
             assert phase()=='end',('turn did not lead to contact',phase())
             wait('end')
             capture('end')
+            click('trail')
+            page.locator('#atlas[open]').wait_for()
+            capture('trail')
+            click('chartBack')
+            assert phase()=='end'
             click('retry')
             wait('play')
             capture('retry')

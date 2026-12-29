@@ -164,7 +164,7 @@ export class Yard{
       }
       set(a,ac);set(b,bc);
     }
-    for(const page of this.pages)page.submit(f,rooms);
+    for(const page of this.pages)page.submit(f,rooms,pos);
   }
   dispose(){
     Mason.clear();

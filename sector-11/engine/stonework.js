@@ -1,6 +1,51 @@
 import * as T from './three.js';
 import {makeGeometry} from './mason.js';
 
+// The signed volume and connectivity are checked offline on each packed
+// component. The camera must be outside the whole placement. Keep the cuts
+// underneath a floor slab double sided: the two slabs can meet at a pixel.
+function faces(s,p,eye){
+  const {ranges,indices:ix,box}=s;
+  const filter=!!(eye&&ranges&&(!s.wall||eye.y<=box.max.y)&&box.distanceToPoint(eye)>.31);
+  if(!filter){
+    if(!s.filter)return false;
+    s.filter=false;
+    return true;
+  }
+  // Reuse throughout a turn and a short step. A half-space can reject an
+  // entire 90 cm cell only if its furthest corner is also facing away.
+  const {x,y,z}=eye,slack=.45;
+  if(s.filter&&Math.max(Math.abs(x-s.x),Math.abs(y-s.y),Math.abs(z-s.z))<=slack)return false;
+  let changed=!s.filter;
+  s.x=x;s.y=y;s.z=z;s.filter=true;
+  const back=s.back;
+  for(let k=0;k<ranges.length;k+=2){
+    for(let i=ranges[k];i<ranges[k+1];i++){
+      const a=ix[i*3]*3,b=ix[i*3+1]*3,c=ix[i*3+2]*3;
+      const x1=p[b]-p[a],y1=p[b+1]-p[a+1],z1=p[b+2]-p[a+2];
+      const x2=p[c]-p[a],y2=p[c+1]-p[a+1],z2=p[c+2]-p[a+2];
+      const A=y1*z2-z1*y2,B=z1*x2-x1*z2,C=x1*y2-y1*x2;
+      const d=A*(p[a]-x)+B*(p[a+1]-y)+C*(p[a+2]-z);
+      const cut=d>(slack+.04)*(Math.abs(A)+Math.abs(B)+Math.abs(C))?1:0;
+      if(back[i]!==cut){changed=true;back[i]=cut;}
+    }
+  }
+  return changed;
+}
+function copy(used,start,ix,s){
+  if(!s.filter){
+    used.set(ix,start);
+    return start+ix.length;
+  }
+  const base=(ix.byteOffset-s.indices.byteOffset)/6;
+  const back=s.back;
+  for(let i=0,j=base;i<ix.length;i+=3,j++){
+    if(back[j])continue;
+    used[start++]=ix[i];used[start++]=ix[i+1];used[start++]=ix[i+2];
+  }
+  return start;
+}
+
 // A long floor or a bookcase may be admitted through a tiny corner. A
 // group can only be omitted if every triangle in this exact index range
 // fits behind the same solid or sits outside the projection. No sorting of
@@ -46,7 +91,9 @@ function page(scene,material,items,n,f){
     // candelabra is usually admitted or hidden as a unit.
     const sectioned=/^(floor|case|#|rose|helical|gable|pentice|trestle|pillar)/.test(geo.name);
     const parts=sectioned?sections(indices,p,paint,geo.name.startsWith('pillar')?181:95):null;
-    t.slice={indices,parts,last:false,show:false,submitted:0};
+    const ranges=geo.userData.closed,back=ranges?new Uint8Array(indices.length/3):null;
+    t.slice={indices,parts,ranges,back,box:t.box,wall:geo.name.startsWith('#'),
+      filter:false,x:0,y:0,z:0,last:false,show:false,submitted:0};
     lo+=a.position.count;
     start+=ix.length;
   }
@@ -58,40 +105,53 @@ function page(scene,material,items,n,f){
   mesh.visible=mesh.frustumCulled=mesh.matrixAutoUpdate=false;
   scene.add(mesh);
   const list=items.map(o=>o.t.slice);
-  function submit(frustum,rooms){
-    let update=false;
+  function submit(frustum,rooms,eye){
+    let nearest=Infinity,old=0,count=0,start=Infinity,end=0;
     for(let i=0;i<list.length;i++){
-      const s=list[i];
-      if(s.last!==s.show){s.last=s.show;update=true;}
+      const s=list[i],prior=s.submitted;
+      let dirty=s.last!==s.show;
+      s.last=s.show;
+      let total=s.show?s.indices.length:0;
       if(s.show&&s.parts){
-        let n=0;
+        total=0;
         for(const part of s.parts){
           const keep=!rooms||frustum.intersectsBox(part.box)&&!rooms.occluded?.(part);
-          if(part.last!==keep){part.last=keep;update=true;}
-          if(keep)n+=part.indices.length;
+          if(part.last!==keep){part.last=keep;dirty=true;}
+          if(keep)total+=part.indices.length;
         }
-        s.submitted=n;
-      }else s.submitted=s.show?s.indices.length:0;
-      s.show=false;
-    }
-    if(!update)return;
-    let count=0;
-    for(let i=0;i<list.length;i++){
-      const s=list[i];
-      if(!s.submitted)continue;
-      if(s.submitted===s.indices.length){
-        used.set(s.indices,count);
-        count+=s.indices.length;
-      }else for(const part of s.parts)if(part.last){
-        used.set(part.indices,count);
-        count+=part.indices.length;
       }
+      s.show=false;
+      if(total){
+        nearest=Math.min(nearest,s.box.distanceToPoint(eye));
+        if(s.ranges&&faces(s,p,rooms&&eye))dirty=true;
+      }
+      // If an opening only affects the tail of a page, leave the rest in
+      // place. Equal-length replacements need not move the next slice.
+      if(!total)s.submitted=0;
+      else if(dirty||old!==count){
+        const offset=count;
+        if(total===s.indices.length)count=copy(used,count,s.indices,s);
+        else for(const part of s.parts)if(part.last)count=copy(used,count,part.indices,s);
+        s.submitted=count-offset;
+        if(s.submitted){start=Math.min(start,offset);end=count;}
+      }else count+=prior;
+      old+=prior;
     }
+    // Submit moving doors and the other instanced objects before distant
+    // masonry. Early depth rejection needs no extra draw.
+    mesh.renderOrder=nearest===Infinity?0:1+Math.round(nearest*8)/8;
     mesh.visible=count>0;
-    if(count){
-      g.setDrawRange(0,count);
-      g.index.clearUpdateRanges();
-      g.index.addUpdateRange(0,count);
+    g.setDrawRange(0,count);
+    if(end>start){
+      // Selection can be repeated before the driver consumes a dirty
+      // range. Never lose a pending write or accumulate tiny uploads.
+      const pending=g.index.updateRanges[0];
+      if(pending){
+        start=Math.min(start,pending.start);
+        end=Math.max(end,pending.start+pending.count);
+        g.index.clearUpdateRanges();
+      }
+      g.index.addUpdateRange(start,end-start);
       g.index.needsUpdate=true;
     }
   }

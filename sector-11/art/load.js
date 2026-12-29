@@ -109,6 +109,13 @@ export function unpack(bytes, kit=false) {
         for(let i=0,j=0;i<raw.length;i+=4){
           normal[j++]=raw[i];normal[j++]=raw[i+1];normal[j++]=raw[i+2];
         }
+        const ranges=node.extras?.closed;
+        if(ranges){
+          if(garden||!Array.isArray(ranges)||ranges.length%2!==0||
+              ranges.some((v,i)=>!Number.isInteger(v)||v<0||v>indices.length/3||(i&&v<=ranges[i-1])))
+            throw Error('Invalid enclosed surface ranges');
+          g.userData.closed=ranges;
+        }
         g.setAttribute('position',new THREE.BufferAttribute(pos,3));
         g.setAttribute('normal',new THREE.BufferAttribute(normal,3,true));
         g.setAttribute('uv',new THREE.BufferAttribute(uv,2));

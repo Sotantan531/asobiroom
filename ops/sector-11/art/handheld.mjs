@@ -6,6 +6,7 @@ import {mkdirSync,writeFileSync,readFileSync} from 'node:fs';
 import {gzipSync} from 'node:zlib';
 import {MeshoptEncoder as encoder} from './vendor/meshopt_encoder.js';
 import {MeshoptSimplifier as opt} from './vendor/meshopt_simplifier.js';
+import {enclosures} from './enclosures.mjs';
 import {makeScene} from '../qa/model.mjs';
 
 const folder=new URL('../../../sector-11/art/handheld/',import.meta.url);
@@ -116,6 +117,12 @@ function pack(id,g,wicks,carved){
   const node={name:id,mesh};
   if(carved)node.extras={carved:true};
   else if(wicks?.length)node.extras={wicks};
+  // Keep slivers of brass, railings, leaves, pottery and book fittings double-sided.
+  // Their silhouettes can occupy less than one raster subpixel.
+  if(carved&&/^(#|pillar\/(nave|respond)\/|floor\/|helical stair|jamb\/)/.test(id)){
+    const closed=enclosures(pos,list);
+    if(closed.length)node.extras.closed=closed;
+  }
   nodes.push(node);
   return list.length/3;
 }
