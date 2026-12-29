@@ -52,10 +52,12 @@ python3 -B ops/sector-11/render/bake.py
 
 ```sh
 python3 -B ops/sector-11/qa/retina.py "$tmp/sight" --trials 1800
-python3 -B ops/sector-11/qa/retina.py "$tmp/edges" --focus --seed 782142 --width 812 --height 375 --trials 4200
+python3 -B ops/sector-11/qa/retina.py "$tmp/edges" --landing --focus --seed 782142 --width 812 --height 375 --trials 4200
 # 差が見つかった視点だけを再検証する場合
 # python3 -B ops/sector-11/qa/retina.py "$tmp/recheck" --trials 0 --replay "$tmp/sight/missed.json"
 ```
+
+`--landing` は、前室から階上の石像を見上げたときの完全遮蔽も検査する。旧描画では遠景の `smallpose3` の三角形3534番が、手前の床（高さ5.76m）の下に1ピクセルだけ突き出した。三角形の頂点は高さ7.35m以上。描画上の幅がサブピクセルを下回り、面の被覆と深度補間の丸めが食い違っていた。石像の画面投影だけを、GPUが報告する `SUBPIXEL_BITS` の精度（最大8ビット）に揃えた。遮蔽検査は連続座標のまま。画面の向き5種、描画の細かさ4段階で、露出ピクセルがなく石像を静止させないことを確かめる。
 
 `sight.py` は、入力記録に沿ってカリングあり・なしの2通りの位置パスを同じ画角で比較する。試験用ページはループバックに限定し、どちらのツールも DEV の資産やランキングに入れない。
 

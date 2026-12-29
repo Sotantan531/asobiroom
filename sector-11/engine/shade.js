@@ -2,8 +2,9 @@ import {beam,crossing,vent,reading,cloisterMoon} from '../world/moon.js';
 import * as T from './three.js';
 import {optics} from './optics.js';
 import {encode} from './reflect.js';
+import {raster} from './raster.js';
 
-const vertexShader=`
+const vertexShader=raster+`
 attribute vec4 finish;
 uniform float uTime,uSwell;
 varying vec3 vPoint;
@@ -37,7 +38,7 @@ void main(){
   vUV=uv;
   vPigment=finish.rgb;
   vLayer=int(finish.a*255.+.5);
-  gl_Position=projectionMatrix*viewMatrix*p;
+  gl_Position=projectSurface(p,vLayer);
 }
 `;
 const fragmentShader=`
@@ -497,7 +498,7 @@ void main(){
 `;
 
 export function materials(maps) {
-  const obj={uLayer:maps.layers,uVolume:maps.bake,uGrid:maps.index,uLamps:maps.lights,
+  const obj={uRaster:new T.Vector2(),uLayer:maps.layers,uVolume:maps.bake,uGrid:maps.index,uLamps:maps.lights,
     uPools:maps.pools,uImpacts:Array.from({length:6},()=>new T.Vector4(0,0,0,100)),
     apertures:maps.apertures,uGlass:maps.glass,uLancet:maps.leadlight,uType:maps.type,uContact:maps.contact,uShadow:null,uMovingShadow:null,uSun:new T.Matrix4(),
     uCourtSun:new T.Matrix4(),uShelfSun:new T.Matrix4(),uFixedWing:null,uLiveWing:null,uWingOn:new T.Vector2(),uWingTexel:new T.Vector2(),

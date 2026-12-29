@@ -2,14 +2,18 @@
 // position pass to isolate holes from animated lights, SSR and noise.
 import * as T from './engine/three.js';
 import {stage} from './engine/stage.js';
+import {halfGrid,raster} from './engine/raster.js';
 import {buildMap} from './world/map.js';
 import {createSimulation,prewarm} from './sim/index.js';
 
 const view=await stage(document.querySelector('canvas'),window.map=buildMap(),{compact:true});
 for(const p of prewarm(map,view.geometry)){}
 const {yard,scene,visible,prepare,renderer,camera}=view.qa;
+const grid=halfGrid(renderer.getContext());
 const pass=new T.ShaderMaterial({
-  vertexShader:`
+  uniforms:{uRaster:{value:new T.Vector2(innerWidth*grid,innerHeight*grid)}},
+  vertexShader:raster+`
+    attribute vec4 finish;
     varying vec3 v;
     void main(){
       mat4 m=modelMatrix;
@@ -18,7 +22,7 @@ const pass=new T.ShaderMaterial({
       #endif
       vec4 p=m*vec4(position,1.);
       v=p.xyz;
-      gl_Position=projectionMatrix*viewMatrix*p;
+      gl_Position=projectSurface(p,int(finish.w*255.+.5));
     }`,
   fragmentShader:`
     varying vec3 v;

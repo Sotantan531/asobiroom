@@ -4,6 +4,7 @@ import {apertures} from './apertures.js';
 import {textures} from './textures.js';
 import {materials} from './shade.js';
 import {Film} from './develop.js';
+import {halfGrid} from './raster.js';
 import {Yard} from './yard.js';
 import {sun} from './sun.js';
 import {wingUniforms} from './wingShadows.js';
@@ -76,12 +77,14 @@ async function prepare(canvas,map,options,pool){
   const key=own(sun(renderer,scene,yard,u));
   const candles=own(fire(scene,yard));
   pool.watchLoss(canvas,scene,key,film);
+  const grid=halfGrid(renderer.getContext());
   let level=2,width=0,height=0;
   progress(2,1);
   function resize(w,h,quality){
     w=Math.max(2,Math.round(w));h=Math.max(2,Math.round(h));
     if(level===quality&&width===w&&height===h)return;
     width=w;height=h;level=quality;
+    u.uRaster.value.set(w*grid,h*grid);
     renderer.setSize(w,h,false);
     film.size(w,h,quality);
   }

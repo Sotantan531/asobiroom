@@ -34,6 +34,20 @@ def main(args):
                 print(len(stats), 'samples', len(failures), 'misses', flush=True)
 
         (args.out/'records.jsonl').write_text('')
+        controls = []
+        if args.landing:
+            # The full sculpture sits on a continuous upper floor. Rotate
+            # the camera without translating the eye. No sightline opens.
+            for sample in json.loads((HERE/'landing.json').read_text()):
+                for level in range(4):
+                    for delta in (0, -.004, .004, -.019, .019):
+                        eye = dict(sample['eye'], yaw=sample['eye']['yaw']+delta)
+                        row = dict(sample, eye=eye, level=level)
+                        result = page.evaluate('a=>replay(a)', row)
+                        controls.append({**row, **result})
+            (args.out/'controls.json').write_text(json.dumps(controls, ensure_ascii=False))
+            assert all(not v['pixels'] and not v['frozen'] for v in controls), 'landing floor leak'
+            print('opaque landing', len(controls), 'views', flush=True)
         for row in cases:
             accumulate([{**row, **page.evaluate('a=>replay(a)', row)}])
         for start in range(0, args.trials, 10):
@@ -42,7 +56,7 @@ def main(args):
         page.close()
     witnesses = [r for r in stats if r['pixels']]
     report = dict(seed=args.seed, focused=args.focus, balcony=args.balcony, size=[args.width, args.height],
-                  samples=len(stats), replay=len(cases),
+                  samples=len(stats), replay=len(cases), hiddenControls=len(controls),
                   rooms=sorted(set(r['eye']['room'] for r in stats)),
                   frozen=sum(r['frozen'] for r in stats),
                   witnesses=len(witnesses),
@@ -69,4 +83,5 @@ if __name__ == '__main__':
     parser.add_argument('--replay', type=Path)
     parser.add_argument('--focus', action='store_true')
     parser.add_argument('--balcony', action='store_true')
+    parser.add_argument('--landing', action='store_true')
     main(parser.parse_args())

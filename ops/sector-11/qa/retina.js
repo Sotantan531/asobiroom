@@ -3,6 +3,7 @@
 // optics) is NOT evidence that a statue should move. No readback in the game.
 import * as T from './engine/three.js';
 import {stage} from './engine/stage.js';
+import {halfGrid,raster} from './engine/raster.js';
 import {buildMap} from './world/map.js';
 import {createSimulation,prewarm} from './sim/index.js';
 import {createSpace} from './sim/space.js';
@@ -19,10 +20,12 @@ const sim=createSimulation(map,{geometry:view.geometry,seed:571});
 const s=sim.state,space=createSpace(map),nav=createNavigation(map,space);
 const sight=createVision(space,view.geometry);
 const candidates=nav.points.filter(p=>nav.home[p.id]>=0);
+const grid=halfGrid(renderer.getContext());
 const pass=new T.ShaderMaterial({
-  vertexShader:`
+  uniforms:{uRaster:{value:new T.Vector2(innerWidth*grid,innerHeight*grid)}},
+  vertexShader:raster+`
     attribute vec4 finish;
-    varying float id;
+    flat varying float id;
     varying float depth;
     void main(){
       id=finish.w*255.;
@@ -30,12 +33,12 @@ const pass=new T.ShaderMaterial({
       #ifdef USE_INSTANCING
         w*=instanceMatrix;
       #endif
-      vec4 p=viewMatrix*w*vec4(position,1.);
-      depth = -p.z;
-      gl_Position=projectionMatrix*p;
+      vec4 p=w*vec4(position,1.);
+      gl_Position=projectSurface(p,int(id+.5));
+      depth=gl_Position.w;
     }`,
   fragmentShader:`
-    varying float id;
+    flat varying float id;
     varying float depth;
     void main(){
       float z=floor(depth*512.+.5);
