@@ -34,7 +34,7 @@ export function* assemble(yard,map,maps,u,secret){
   yield .68;
   lining(yard,props.others);
   yield .69;
-  yield* court(yard,props.others);
+  yield* court(yard,props.others,map);
   yield .76;
   precinct(yard,map);
   yield .78;

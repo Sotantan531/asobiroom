@@ -6,7 +6,8 @@ export function cloister(b) {
   zone('procession','彫像展示回廊',[-17,-17,-11,19,0,6]);
   floor(-17,-17,-11,19,0,'stone',{tiles:'check'});
   // Nine vaulted bays open onto the fountain court. The lower tracery wall
-  // breaks twice, offering two shortcuts behind the procession of saints.
+  // breaks at three bays. The middle opening is just north of the aisle
+  // pier, between the reliquary and the king. Either chase can reach it.
   along(-17,-17,-11,0,5.89,[arch(-14,2.93,'vespers',3.2)]);
   for(let k=0;k<10;k++){
     const z=-17+4*k;
@@ -16,8 +17,9 @@ export function cloister(b) {
     if(k===9)continue;
     arcade(-16.9,z,-16.9,z+4,3.26,2.27,.136,'open');
     arcade(-11.31,z,-11.31,z+4,3.26,2.27,.14);
-    portal('court',-16.87,0,z+2,3.32,5,W);
-    if(k!==2&&k!==7)rail(-16.94,z+.2,-16.94,z+3.8,0,'stone',.88);
+    const passage=k===2||k===4||k===7;
+    portal('court',-16.87,0,z+2,3.32,5,W,{gardenStep:passage});
+    if(!passage)rail(-16.94,z+.2,-16.94,z+3.8,0,'stone',.88);
     if(k%2===0)prop('hanging',-14,3.63,z+1.29,0,1.21,{chain:1.77});
     // Gaunt, broken, crowned, kneeling and winged figures on separate plinths.
     for(const s of [-1,1]){
@@ -31,7 +33,7 @@ export function cloister(b) {
       if((i%3)!==1)prop('candles',x-.51*s,0,pz+.51,rot,1.04);
     }
     if(k%2)pool(-14,0,z+2,3.5,2.37);
-    if(k!==2&&k!==7)prop('vine',-16.76,4.96,z+.48,E,.94);
+    if(!passage)prop('vine',-16.76,4.96,z+.48,E,.94);
   }
   plaque(-11.28,1.72,-15.519,W,'彫像展示回廊','PROCESSIO');
   shard(0,1,-15.88,0,2.08,E);

@@ -168,15 +168,48 @@ function brambles(m,seed){
     }
   }
 }
-function bracken(yard){
-  // Copings are left open at both entrances from the court.
-  for(const [i,z] of [-15,-11,-3,1,5,9,17].entries()){
+function bracken(yard,rails){
+  // Grow only from actual copings so a change to an opening never
+  // leaves unsupported roses at eye height over an escape route.
+  const copings=rails.filter(p=>p.room==='procession');
+  for(const [i,p] of copings.entries()){
     const id=yard.design('climbing rose '+i%3,m=>brambles(m,i%3));
-    yard.put(id,{room:'procession',x:-16.94,y:.887,z:z+(i%2?.154:-.087),rot:PI/2},
+    yard.put(id,{room:p.room,x:p.x,y:p.y+p.h+.007,z:p.z+(i%2?.154:-.087),rot:PI/2},
       {near:8.3,limit:36,shadow:false});
   }
 }
 
+// The checkerboard ends at a worn threshold. A recessed iron gully
+// drains onto the outer flags. Leave the original floor datum for feet.
+function causeway(m){
+  const roll=rand(91713);
+  m.paint('shade',.512).box(0,-.024,0,.419,.026,3.32);
+  for(let i=-3;i<=3;i++){
+    const z=i*.468, high=.0083+.0043*Math.abs(i)/3;
+    m.paint('mould',.698+roll()*.343).box(.0593,-.028,z,.306,.028+high,.461,.0087,true);
+    m.paint('stone',.871+roll()*.248).box(-.185,-.02,z,.067,.029,.461,.0066,true);
+  }
+  m.paint('iron',.581);
+  for(const x of [-.099,-.147])m.box(x,-.002,0,.009,.011,3.252);
+  if(m.far)return;
+  for(let j=-32;j<=32;j++)m.box(-.123,.001,j*.05,.042,.006,.0124);
+  // Wet ivy leaves and single curled petals collect along the jambs.
+  for(let j=0;j<69;j++){
+    const x=(j%3?.283:-.286)+(j%3?1:-1)*roll()**2*.733;
+    const z=(j%2?1:-1)*1.61*(1.-roll()**2*.77);
+    const a=roll()*TAU;
+    if(j%3===2){
+      petiole(m,[x,.002,z],a,.068+.103*roll(),.043+.061*roll(),0,.002,[.691,.539,.211]);
+    }else{
+      const size=.017+.022*roll();
+      const point=(u,v,t)=>[x+size*(u*cos(a)-v*sin(a)),.0016+size*t,z+size*(v*cos(a)+u*sin(a))];
+      const stem=point(0,0,.025),l=point(.42,-.46,.09),r=point(.47,.43,.051);
+      const tip=point(1.,.11,.42*roll()+.071),mid=point(.59,0,.184);
+      m.paint('ceramic',[.868,.856,.713]);
+      m.face(stem,r,mid).face(stem,mid,l).face(mid,r,tip).face(mid,tip,l);
+    }
+  }
+}
 function reservoir(m) {
   const pool=(y,r)=>{
     const edge=span(0,TAU,48).slice(0,-1).map(a=>[r*sin(a),y,r*cos(a)]);
@@ -258,7 +291,7 @@ function skyline(yard) {
     yard.static({room:'court',x,y:h>15?14.91:2.03,z},m=>spire(m,l,h>15?h-9:h),{shadow:false});
   }
 }
-export function* court(yard,objects){
+export function* court(yard,objects,map){
   let placed=0;
   const ordinal=Object.create(null);
   const unique={tree:winter,bedflowers:flowers,vine:ivy,jet:reservoir};
@@ -274,7 +307,11 @@ export function* court(yard,objects){
     yard.put(yard.design(id,m=>build(m,seed)),p,{near:p.id==='tree'?15:8,shadow:false});
     yield .69+.043*placed/objects.length;
   }
-  bracken(yard);
+  bracken(yard,map.rails);
+  for(const q of map.portals)if(q.gardenStep){
+    const sill=yard.design('garden fall',causeway);
+    yard.put(sill,{room:q.a,x:-17,y:q.y,z:q.z},{near:8.2,shadow:false});
+  }
   yield .743;
   skyline(yard);
 }
