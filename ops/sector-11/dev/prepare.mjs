@@ -20,7 +20,11 @@ const revision=git('rev-parse','HEAD');
 const branch=git('branch','--show-current');
 if(!local){
   assert.equal(branch,'dev/sector-11-cathedral');
-  assert.equal(git('rev-parse','@{u}'),revision,'Push the verified branch before staging');
+  // A single-branch clone may only fetch main. Compare with the actual
+  // DEV ref, not a stale or unavailable local tracking ref.
+  const ref='refs/heads/'+branch;
+  assert.equal(git('ls-remote','--exit-code','--refs','origin',ref),revision+'\t'+ref,
+    'Push the verified branch before staging');
   assert.equal(git('status','--porcelain','--','sector-11/','ops/sector-11/'),'','Commit scoped changes before staging');
 }
 const build=local?'local':revision;
