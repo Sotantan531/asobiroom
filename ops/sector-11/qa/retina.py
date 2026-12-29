@@ -20,7 +20,7 @@ def main(args):
             cases = json.loads(args.replay.read_text())
     with website({'engine/stage.js': instrument, 'game.js': HERE/'retina.js'}) as url, chrome() as browser:
         page, errors = new_page(browser, args.width, args.height, show=True)
-        page.goto(url)
+        page.goto(url+('?phone=1' if args.handheld else ''))
         page.wait_for_function('window.ready')
         count = page.evaluate('data=>reset(data)', [args.seed, args.focus, args.balcony])
         print('reachable cells', count, flush=True)
@@ -95,4 +95,5 @@ if __name__ == '__main__':
     parser.add_argument('--focus', action='store_true')
     parser.add_argument('--balcony', action='store_true')
     parser.add_argument('--landing', action='store_true')
+    parser.add_argument('--handheld',action='store_true')
     main(parser.parse_args())

@@ -32,7 +32,7 @@ function normals(src) {
   return result;
 }
 
-export function unpack(bytes) {
+export function unpack(bytes, kit=false) {
   const header = new DataView(bytes);
   const u32 = i => header.getUint32(i, true);
   if (u32(0) !== 0x46546c67 || u32(4) !== 2 || u32(8) !== bytes.byteLength ||
@@ -80,6 +80,28 @@ export function unpack(bytes) {
         array(p.indices, 'SCALAR', Uint16Array, 5123, 1) :
         array(p.indices, 'SCALAR', Uint32Array, 5125, 1);
       g.setIndex(new THREE.BufferAttribute(indices, 1));
+      if(kit){
+        // The compact kit has already been transformed into the renderer's
+        // palette, normal bytes and UV scale. Hold only one copy of each.
+        if(!quantized||a._FINISH==null)throw Error('Missing compact mesh data');
+        const pos=array(a.POSITION,'VEC3',Float32Array,5126,3);
+        const raw=array(a.NORMAL,'VEC3',Int8Array,5120,4);
+        const uv=array(a.TEXCOORD_0,'VEC2',Float32Array,5126,2);
+        const surface=array(a._FINISH,'VEC4',Uint8Array,5121,4);
+        const n=pos.length/3;
+        if(raw.length!==4*n||surface.length!==4*n||uv.length!==2*n)throw Error('Invalid compact vertex count');
+        const normal=new Int8Array(n*3);
+        for(let i=0,j=0;i<raw.length;i+=4){
+          normal[j++]=raw[i];normal[j++]=raw[i+1];normal[j++]=raw[i+2];
+        }
+        g.setAttribute('position',new THREE.BufferAttribute(pos,3));
+        g.setAttribute('normal',new THREE.BufferAttribute(normal,3,true));
+        g.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+        g.setAttribute('finish',new THREE.BufferAttribute(surface,4,true));
+        g.computeBoundingBox();
+        g.computeBoundingSphere();
+        return {geometry:g};
+      }
       for (const [key, semantic, size] of [
         ['position', 'POSITION', 3], ['normal', 'NORMAL', 3], ['uv', 'TEXCOORD_0', 2],
       ]) {
@@ -101,15 +123,17 @@ export function unpack(bytes) {
       return {geometry: g, material: data.materials[p.material].name};
     });
     models[node.name] = {parts, wicks: node.extras?.wicks ?? []};
+    if(kit&&node.extras?.carved)models[node.name].carved=true;
   }
   return models;
 }
 
 export async function loadPack(name, signal) {
-  if (!/^[a-zA-Z0-9]+$/.test(name)) throw Error('Invalid workshop pack');
+  const kit=name==='handheld/cloister';
+  if (!kit&&!/^[a-zA-Z0-9]+$/.test(name)) throw Error('Invalid workshop pack');
   const res = await fetch(new URL('./' + name + '.glb', import.meta.url), {signal});
   if (!res.ok) throw Error(name + '.glb (' + res.status + ')');
   const bytes = await res.arrayBuffer();
   if (signal?.aborted) throw signal.reason;
-  return unpack(bytes);
+  return unpack(bytes,kit);
 }

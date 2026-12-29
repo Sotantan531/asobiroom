@@ -176,9 +176,11 @@ function fallingDust(uniforms){
   return new T.Points(g,m);
 }
 
-export function air(scene,camera,u){
+export function air(scene,camera,u,mobile=false){
   const uniforms={...u,uHeight:{value:0},uFall:{value:new T.Vector4()}};
   const sky=firmament(uniforms),dust=motes(uniforms),rain=shower(uniforms),fall=fallingDust(uniforms);
+  if(mobile)sky.material.fragmentShader=sky.material.fragmentShader
+    .replace('j<6','j<3').replace('vec4(sky,0.)','vec4(sqrt(sky),0.)');
   camera.layers.enable(1);
   const leaks=droplets(uniforms);
   const objects=[sky,dust,rain,fall,leaks];

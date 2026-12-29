@@ -541,7 +541,7 @@ void main(){
 }
 `;
 
-export function materials(maps) {
+export function materials(maps,shader=fragmentShader) {
   const obj={uRaster:new T.Vector2(),uLayer:maps.layers,uVolume:maps.bake,uGrid:maps.index,uLamps:maps.lights,
     uPools:maps.pools,uImpacts:Array.from({length:6},()=>new T.Vector4(0,0,0,100)),
     apertures:maps.apertures,uGlass:maps.glass,uLancet:maps.leadlight,uType:maps.type,uContact:maps.contact,uShadow:null,uMovingShadow:null,uSun:new T.Matrix4(),
@@ -549,7 +549,7 @@ export function materials(maps) {
     uHalf:false,uTime:0,uThunder:0,uMoon:1,uSeal:0,uSwell:0,uShadowEnable:0,uShadowTexel:new T.Vector2(),
     uActors:[new T.Vector4(),new T.Vector4(),new T.Vector4()],uRelic:new T.Vector4()};
   const uniforms=Object.fromEntries(Object.entries(obj).map(([k,value])=>[k,{value}]));
-  const props={vertexShader,fragmentShader,uniforms,side:T.DoubleSide};
+  const props={vertexShader,fragmentShader:shader,uniforms,side:T.DoubleSide};
   const solid=new T.ShaderMaterial(props);
   const glazing=new T.ShaderMaterial({...props,defines:{TRANSLUCENT:1},transparent:true,depthWrite:false});
   glazing.forceSinglePass=true;

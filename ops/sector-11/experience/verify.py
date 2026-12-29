@@ -414,6 +414,22 @@ def touch(browser):
     touches('End')
     p.wait_for_function("test.events.some(e=>e[0]==='look')")
     assert p.evaluate("test.events.some(e=>e[0]==='run')")
+    # Dash must work as either the second or the third simultaneous finger.
+    # A dedicated look finger takes priority over incidental motion on dash.
+    p.evaluate("test.events.length=0")
+    touches('Start',stick)
+    touches('Start',stick,run)
+    touches('Start',stick,run,[401,147])
+    touches('Move',[stick[0],stick[1]+29],[run[0]-18,run[1]-11],[746,166])
+    p.wait_for_function("test.events.some(e=>e[0]==='look')")
+    sweep=p.evaluate("test.events.filter(e=>e[0]==='look')")
+    assert 3.09 < sum(e[1] for e in sweep)*.004 < 3.22, sweep
+    assert abs(sum(e[2] for e in sweep))*.002 < .035, sweep
+    assert p.evaluate('test.ux.input.direct && test.ux.input.y<-.8')
+    touches('End')
+    p.wait_for_function('!test.ux.input.y')
+    finished=p.evaluate("test.events.filter(e=>e[0]==='look')")
+    assert abs(sum(e[1] for e in finished)-sum(e[1] for e in sweep)) < 1.5, finished
     p.evaluate("test.set({focus:{type:'door',id:'west',available:true,label:'扉を開ける'}})")
     p.locator('#use').tap()
     assert p.evaluate("test.events.some(e=>e[0]==='use')")

@@ -117,7 +117,7 @@ def run(args):
                 return
             cdp=page.context.new_cdp_session(page)
             try:
-                for kind,x in [('Start',.213),('Move',.512),('Move',.869),('End',None)]:
+                for kind,x in [('Start',.328),('Move',.512),('Move',.738),('End',None)]:
                     cdp.send('Input.dispatchTouchEvent',dict(type='touch'+kind,touchPoints=
                         [] if x is None else [dict(x=x*w,y=h*.443,id=1)]))
                 assert page.evaluate("document.body.classList.contains('touch')")
@@ -140,7 +140,10 @@ def run(args):
             info.update(chrome=browser.version,quality=args.quality)
             (args.out/'start.json').write_text(json.dumps(info,indent=2))
             log({k:v for k,v in info.items() if k!='files'})
-            assert len([v for v in info['files'] if v['path'].endswith('.glb')])==17
+            phone=args.quality=='low' or (args.touch and args.quality in ('auto','medium'))
+            models=[v['path'] for v in info['files'] if v['path'].endswith('.glb')]
+            assert len(models)==(6 if phone else 17),models
+            assert any(path.endswith('/handheld/cloister.glb') for path in models)==phone
             assert all(v['path'].startswith('/dev/sector-11/') for v in info['files'])
             capture('menu')
         if args.quality!='auto':

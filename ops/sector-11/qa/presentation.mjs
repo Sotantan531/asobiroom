@@ -60,7 +60,8 @@ globalThis.devicePixelRatio=3;
 const prefs={quality:'auto'};
 const size=adaptiveSize({clientWidth:844,clientHeight:390},prefs);
 const original=size.measure();
-assert.equal(original[2],1);
+assert.equal(size.handheld,true);
+assert.deepEqual(original,[844,390,1]);
 function sequence(n,ms,play=false) {
   let changed=0;
   for(let k=0;k<n;k++)changed+=Number(size.sampleFrame(ms,play));
@@ -83,6 +84,7 @@ for(const [tier,q] of ['low','medium','high','ultra'].entries()){
   prefs.quality=q;
   const before=size.measure();
   assert.equal(before[2],tier);
+  assert.equal(size.handheld,tier<=1);
   assert.equal(sequence(240,175,true),0);
   assert.deepEqual(size.measure(),before);
 }

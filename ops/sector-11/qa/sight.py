@@ -26,7 +26,7 @@ def main(args):
     args.out.mkdir(parents=True, exist_ok=True)
     with website({'engine/stage.js':instrument, 'game.js':HERE/'sight.js'}) as url, chrome() as browser:
         page, errors = new_page(browser, args.width, round(args.width/tape['aspect']), show=True)
-        page.goto(url)
+        page.goto(url+('?phone=1' if args.handheld else ''))
         page.wait_for_function('window.ready')
         page.evaluate('tape=>start(tape)', tape)
         stats = []
@@ -75,4 +75,5 @@ if __name__ == '__main__':
     a.add_argument('--turns',type=int,default=1)
     a.add_argument('--points',type=Path)
     a.add_argument('--threshold',type=int,default=1)
+    a.add_argument('--handheld',action='store_true')
     main(a.parse_args())

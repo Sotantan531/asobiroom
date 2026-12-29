@@ -39,10 +39,10 @@ window.studies={
     const s=sim.state;
     if(phase!=='play'||tick>replay.frames.length||tick<s.tick)throw Error('Invalid replay time '+phase+'/'+tick);
     for(let i=s.tick;i<tick;i++){
-      const [dx,dy,commands,x,y,use]=replay.frames[i];
+      const [dx,dy,commands,x,y,use,direct]=replay.frames[i];
       if(dx!==null)sim.look(dx,dy);
       for(const kind of commands)sim.act(kind);
-      sim.step({x,y,use},replay.aspect);
+      sim.step({x,y,use,direct},replay.aspect);
       ux.trace(s);
       if(s.tick!==i+1)throw Error('Early end at '+s.tick);
       const ck=replay.checkpoints[checked];

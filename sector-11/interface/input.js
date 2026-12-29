@@ -11,7 +11,7 @@ export function controls({ signal, state, playing, sync, look, act, pause }) {
   const clock = globalThis.AsobiRoom?.clock ?? globalThis;
   const input = {x:0, y:0, keys:{}, use:false};
   const pointers = new Map();
-  let stick = null, swipe = null, action = null, hadLock = false;
+  let stick = null, swipe = null, runningFinger = null, action = null, hadLock = false;
 
   const coarse = matchMedia('(pointer:coarse)');
   function touch(enabled) {
@@ -37,7 +37,7 @@ export function controls({ signal, state, playing, sync, look, act, pause }) {
   }
   function reset() {
     resetStick();
-    swipe = null;
+    swipe = runningFinger = null;
     holdEnd(null, true);
     for (const b of Object.values(buttons)) b.classList.remove('engaged');
     input.keys = {};
@@ -64,8 +64,7 @@ export function controls({ signal, state, playing, sync, look, act, pause }) {
   function move(e) {
     const dx = (e.clientX - stick.x) / stick.r;
     const dy = (stick.y - e.clientY) / stick.r;
-    const length = Math.hypot(dx, dy);
-    const gain = length > .045 ? Math.min(1, (length - .045) / .955) / length : 0;
+    const gain = 1 / Math.max(1, Math.hypot(dx, dy));
     input.x = dx * gain;
     input.y = dy * gain;
     nub.style.transform = 'translate(' + input.x * stick.r + 'px,' + -input.y * stick.r + 'px)';
@@ -102,14 +101,27 @@ export function controls({ signal, state, playing, sync, look, act, pause }) {
     }
   }
   function beginLook(e) {
-    if (swipe) return;
-    // Match a screen-width gesture across phone sizes. Raw mouse deltas
-    // retain the garden's sensitivity. Simulation applies inversion once.
-    const touch = e.pointerType !== 'mouse';
-    const span = Math.max(480, innerWidth);
-    swipe = { id:e.pointerId, x:e.clientX, y:e.clientY,
-      sx: touch ? 1175 / span : 1,
-      sy: touch ? 1750 / span : 1 };
+    return {id:e.pointerId, x:e.clientX, y:e.clientY, dx:0, dy:0,
+      span:e.pointerType==='mouse'?0:Math.max(480, innerWidth)};
+  }
+  function turn(finger,e,enabled) {
+    let dx=e.clientX-finger.x, dy=e.clientY-finger.y;
+    if(finger.span) {
+      // Integrate signed travel, not event speed. A precise glance stays
+      // slow. A deliberate sweep across 41% of the screen turns ~180°,
+      // even if a slow browser coalesces a dozen pointer events into one.
+      const x=dx/finger.span,y=dy/finger.span;
+      const angle=x*(1030+980*x*x/(x*x+.0144));
+      const tilt=y*1420*(1-.62*x*x/(.004+x*x+3*y*y));
+      dx=angle-finger.dx;
+      dy=tilt-finger.dy;
+      finger.dx=angle;
+      finger.dy=tilt;
+    } else {
+      finger.x=e.clientX;
+      finger.y=e.clientY;
+    }
+    if(enabled&&(dx||dy)&&advance()) look(dx,dy);
   }
   function down(e) {
     if (!playing() || e.button !== 0 || e.target.closest('#pause,#objective,#miniature') || document.pointerLockElement) return;
@@ -126,7 +138,8 @@ export function controls({ signal, state, playing, sync, look, act, pause }) {
     if (target === 'stick') {
       if (!advance()) return;
       const r = pad.getBoundingClientRect();
-      stick = {id, x:r.left + r.width / 2, y:r.top + r.height / 2, r:r.width * .285};
+      stick = {id, x:r.left + r.width / 2, y:r.top + r.height / 2, r:r.width * .29};
+      input.direct = e.pointerType !== 'mouse';
       pad.classList.add('engaged');
       move(e);
     } else if (target === 'use') {
@@ -134,10 +147,12 @@ export function controls({ signal, state, playing, sync, look, act, pause }) {
       holdStart(id);
     } else if (target === 'run') {
       buttons.run.classList.add('engaged');
-      beginLook(e);
+      // A thumb can drag the dash button to look. It never owns the
+      // main look pointer, regardless of which finger landed first.
+      runningFinger = beginLook(e);
       if (advance()) act('run');
     } else {
-      beginLook(e);
+      swipe = beginLook(e);
       if (e.pointerType === 'mouse') lock();
     }
   }
@@ -148,11 +163,9 @@ export function controls({ signal, state, playing, sync, look, act, pause }) {
     } else if (document.pointerLockElement === hud) {
       if ((e.movementX || e.movementY) && advance()) look(e.movementX, e.movementY);
     } else if (e.pointerId === swipe?.id) {
-      const dx = (e.clientX - swipe.x) * swipe.sx;
-      const dy = (e.clientY - swipe.y) * swipe.sy;
-      swipe.x = e.clientX;
-      swipe.y = e.clientY;
-      if ((dx || dy) && advance()) look(dx, dy);
+      turn(swipe,e,true);
+    } else if (e.pointerId === runningFinger?.id) {
+      turn(runningFinger,e,!swipe);
     }
   }
   function release(e) {
@@ -163,7 +176,14 @@ export function controls({ signal, state, playing, sync, look, act, pause }) {
       advance();
       resetStick();
     }
+    // A short flick can end before the next display refresh on iOS.
+    // Integrate its last position once. A cancellation has no final sample.
+    if (e.type === 'pointerup' && e.pointerType !== 'mouse' && playing()) {
+      if (id === swipe?.id) turn(swipe,e,true);
+      else if (id === runningFinger?.id) turn(runningFinger,e,!swipe);
+    }
     if (id === swipe?.id) swipe = null;
+    if (id === runningFinger?.id) runningFinger = null;
     if (buttons[role]) buttons[role].classList.remove('engaged');
     if (role === 'use') holdEnd(id, e.type !== 'pointerup');
   }
@@ -186,7 +206,10 @@ export function controls({ signal, state, playing, sync, look, act, pause }) {
     if (!playing() || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
     if (motion.has(e.code)) {
       e.preventDefault();
-      if (!input.keys[e.code] && advance()) input.keys[e.code] = true;
+      if (!input.keys[e.code] && advance()) {
+        if(!stick)input.direct=false;
+        input.keys[e.code] = true;
+      }
     } else if (e.code === 'Escape' || e.code === 'KeyP') {
       e.preventDefault();
       if (!e.repeat && advance()) pause();

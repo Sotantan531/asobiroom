@@ -4,6 +4,7 @@ import {apertures} from './apertures.js';
 import {textures} from './textures.js';
 import {materials} from './shade.js';
 import {Film} from './develop.js';
+import {HandheldFilm,handheldShader} from './handheld.js';
 import {halfGrid} from './raster.js';
 import {Yard} from './yard.js';
 import {sun} from './sun.js';
@@ -37,8 +38,9 @@ async function prepare(canvas,map,options,pool){
   renderer.info.autoReset=false;
   renderer.setClearColor(0x10192c,0);
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(68,1,.035,120);
-  const yard=own(new Yard(scene,null));
-  const film=own(new Film(renderer,map));
+  const mobile=!!options.handheld;
+  const yard=own(new Yard(scene,null,mobile));
+  const film=own(mobile?new HandheldFilm(renderer):new Film(renderer,map));
   // Interleave masonry with fetch and image decode. The entire shell can be
   // assembled before the first GLB arrives, with no dependency on materials.
   async function build(builder){
@@ -58,25 +60,27 @@ async function prepare(canvas,map,options,pool){
     loading[slot]=n;
     options.progress?.(loading[0]*.24+loading[1]*.37+loading[2]*.39);
   };
+  const workshopLoad=workshop(yard,x=>progress(1,x),signal);
+  const mason=()=>build(architecture(yard,map));
   const [maps,geometry,secret]=await Promise.all([
-    textures(map,options.compact,x=>progress(0,x),pool),workshop(yard,x=>progress(1,x),signal),
-    build(architecture(yard,map)),
+    textures(map,options.compact,x=>progress(0,x),pool,mobile),workshopLoad,
+    mobile?workshopLoad.then(mason):mason(),
   ]);
   check();
-  maps.apertures=film.u.apertures.value=own(apertures(map,maps.leadlight));
-  const {solid,glazing,uniforms:u}=materials(maps);
+  if(!mobile)maps.apertures=film.u.apertures.value=own(apertures(map,maps.leadlight));
+  const {solid,glazing,uniforms:u}=materials(maps,mobile?handheldShader:undefined);
   // Both shading and in-scattered light see the same cached shell and
   // moving silhouettes, including on the first frame after restoration.
-  for(const k of ['uShadow','uMovingShadow','uSun','uShadowEnable',...wingUniforms])film.u[k]=u[k];
+  if(!mobile)for(const k of ['uShadow','uMovingShadow','uSun','uShadowEnable',...wingUniforms])film.u[k]=u[k];
   own(solid);own(glazing);
   yard.material=solid;yard.translucent=glazing;
   const {events,updateMachines,updateHunters,updateDoors,updateSites}=await build(assemble(yard,map,maps,u,secret));
   check();
   const visible=roomSelection(map);
-  const atmosphere=own(air(scene,camera,u));
-  const key=own(sun(renderer,scene,yard,u));
+  const atmosphere=own(air(scene,camera,u,mobile));
+  const key=mobile?null:own(sun(renderer,scene,yard,u));
   const candles=own(fire(scene,yard));
-  pool.watchLoss(canvas,scene,key,film);
+  pool.watchLoss(canvas,scene,film,...(key?[key]:[]));
   const grid=halfGrid(renderer.getContext());
   let level=2,width=0,height=0;
   progress(2,1);
@@ -105,14 +109,14 @@ async function prepare(canvas,map,options,pool){
     updateSites(s);
     updateMachines(s,time,fx);
     const rooms=visible(eye.room??s.player.room,camera,s);
-    key.render(time,level,camera,rooms,s);
-    yard.select(camera,[.54,.77,1,1.36][level],false,rooms);
+    key?.render(time,level,camera,rooms,s);
+    yard.select(camera,mobile?(s.outcome==='caught'?1:0):[.54,.77,1,1.36][level],false,rooms);
     atmosphere.draw(level,height,fx);
     candles.draw(time,height,sparks);
     film.draw(scene,camera,fx.brightness??1,time,u.uMoon.value*(1+u.uThunder.value));
   }
   function restore(){
-    key.invalidate();
+    key?.invalidate();
     return maps.restore();
   }
   return {resize,render,dispose,geometry,renderer,camera,event:events.event,restore};

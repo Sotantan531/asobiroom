@@ -1,4 +1,5 @@
 import * as T from './three.js';
+import {stonework} from './stonework.js';
 import {Mason,packModel} from './mason.js';
 
 const identity=new T.Matrix4(), position=new T.Vector3(), scale=new T.Vector3();
@@ -21,11 +22,13 @@ function makeMesh(geo,mat,count) {
 // to a shared template. Culling works per placement, before instancing. No
 // simulation data is stored on scene nodes or mutated by drawing.
 export class Yard{
-  constructor(scene,material) {
+  constructor(scene,material,handheld=false) {
+    this.handheld=handheld;
     this.scene=scene;
     this.material=material;
     this.translucent=material;
     this.templates=new Map();
+    this.prefabricated=new Map();
     this.pending=new Map();
     this.batches=[];
     this.wicks=[];
@@ -36,6 +39,7 @@ export class Yard{
     this.matrix=new T.Matrix4();
     this.counter=0;
     this.special=[];
+    this.pages=[];
   }
   model(id,model,enemy=false){
     const g=packModel(model,enemy);
@@ -46,6 +50,13 @@ export class Yard{
   // Build once for all bays of the same design.
   design(id,make,lod=true){
     if(this.templates.has(id))return id;
+    // A procedural name becomes available at its original construction
+    // step. Furnishing relies on this to distinguish authored GLB props.
+    if(this.prefabricated.has(id)){
+      this.templates.set(id,this.prefabricated.get(id));
+      this.prefabricated.delete(id);
+      return id;
+    }
     for(const far of lod?[false,true]:[false]){
       const m=new Mason(far);
       make(m,far);
@@ -105,9 +116,10 @@ export class Yard{
         }
       }
       this.batches.push({items,a,b,geo:close});
-      if(++i%24===0)yield .94+.06*i/this.pending.size;
+      if(++i%24===0)yield .94+(this.handheld?.04:.06)*i/this.pending.size;
     }
     this.pending.clear();
+    if(this.handheld)yield* stonework(this);
   }
   select(cam,detail=1,shadow=false,rooms=null,dynamic=null) {
     this.frustum.setFromProjectionMatrix(this.vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
@@ -137,11 +149,14 @@ export class Yard{
         }
         const dist=t.box.distanceToPoint(pos);
         if(!shadow&&dist>t.limit)continue;
-        const far=b&&(shadow||dist>t.near*detail);
-        const o=far?b:a;
-        const k=far?bc++:ac++;
-        if(o.isInstancedMesh)o.setMatrixAt(k,t.matrix);
-        else o.matrix.copy(t.matrix);
+        if(t.slice)t.slice.show=true;
+        else{
+          const far=b&&(shadow||!detail||dist>t.near*detail);
+          const o=far?b:a;
+          const k=far?bc++:ac++;
+          if(o.isInstancedMesh)o.setMatrixAt(k,t.matrix);
+          else o.matrix.copy(t.matrix);
+        }
         if(!shadow&&dist<64)for(const wick of t.lamps){
           if(t.dynamic)wick.world.copy(wick.local).applyMatrix4(t.matrix);
           if(wick.enabled>0)this.visibleWicks.push(wick);
@@ -149,16 +164,21 @@ export class Yard{
       }
       set(a,ac);set(b,bc);
     }
+    for(const page of this.pages)page.submit();
   }
   dispose(){
     Mason.clear();
     this.pending.clear();
     this.special.length=0;
+    for(const page of this.pages)page.dispose();
+    this.pages.length=0;
     for(const {a,b} of this.batches)for(const m of [a,b])if(m){
       this.scene.remove(m);m.dispose?.();
     }
     for(const {g} of new Set(this.templates.values()))g.dispose();
     this.batches.length=0;
+    for(const {g} of this.prefabricated.values())g.dispose();
+    this.prefabricated.clear();
     this.templates.clear();this.wicks.length=0;this.visibleWicks.length=0;
   }
 }

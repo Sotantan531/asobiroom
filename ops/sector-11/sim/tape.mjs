@@ -9,10 +9,10 @@ import { geometry } from './packed.mjs';
 import { pilot } from './pilot.mjs';
 
 export function replayFrame(sim, frame, aspect) {
-  const [dx,dy,commands,x,y,use] = frame;
+  const [dx,dy,commands,x,y,use,direct] = frame;
   if (dx !== null) sim.look(dx,dy);
   for (const kind of commands) sim.act(kind);
-  sim.step({x,y,use},aspect);
+  sim.step({x,y,use,direct},aspect);
 }
 
 function snapshot(s) {
@@ -25,7 +25,7 @@ function snapshot(s) {
 }
 
 export function recordCampaign({
-  seed=1, level='normal', width=1280, height=720, walk=false, survey=false, full=false, verify=false, bob=1,
+  seed=1, level='normal', width=1280, height=720, walk=false, survey=false, full=false, verify=false, bob=1, direct=false,
 } = {}) {
   const map = buildMap();
   const aspect = width / height;
@@ -54,8 +54,9 @@ export function recordCampaign({
     step(input,ratio) {
       assert.equal(ratio,aspect);
       frame.push(input.x,input.y,input.use);
+      if(direct)frame.push(true);
       frames.push(frame);
-      game.step(input,ratio);
+      game.step(direct?{...input,direct}:input,ratio);
     },
   }, { aspect, noDash:walk, survey:survey||full, full, turn:full?.10:undefined });
   while (!s.outcome && s.tick < 60*900) {
@@ -90,6 +91,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const tape = recordCampaign({
     seed:Number(seed), level, width:Number(width), height:Number(height),
     verify:process.argv.includes('--verify'), walk:process.argv.includes('--walk'),
+    direct:process.argv.includes('--direct'),
     survey:process.argv.includes('--survey'), full:process.argv.includes('--full'),
   });
   process.stdout.write(JSON.stringify(tape));

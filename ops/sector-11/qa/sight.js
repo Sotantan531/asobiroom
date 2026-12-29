@@ -6,7 +6,7 @@ import {halfGrid,raster} from './engine/raster.js';
 import {buildMap} from './world/map.js';
 import {createSimulation,prewarm} from './sim/index.js';
 
-const view=await stage(document.querySelector('canvas'),window.map=buildMap(),{compact:true});
+const view=await stage(document.querySelector('canvas'),window.map=buildMap(),{compact:true,handheld:location.search==='?phone=1'});
 for(const p of prewarm(map,view.geometry)){}
 const {yard,scene,visible,prepare,renderer,camera}=view.qa;
 const grid=halfGrid(renderer.getContext());
@@ -39,7 +39,7 @@ scene.overrideMaterial=pass;
 renderer.setRenderTarget(buffer);
 camera.layers.set(0);
 function draw(filt,array){
-  yard.select(camera,1,false,filt);
+  yard.select(camera,yard.handheld?0:1,false,filt);
   renderer.info.reset();
   renderer.render(scene,camera);
   renderer.readRenderTargetPixels(buffer,0,0,W,H,array);
@@ -61,10 +61,10 @@ window.start=tape=>{
 };
 window.advance=end=>{
   for(let i=state.tick;i<end;i++){
-    const [dx,dy,commands,x,y,use]=frames[i];
+    const [dx,dy,commands,x,y,use,direct]=frames[i];
     if(dx!==null)sim.look(dx,dy);
     for(const command of commands)sim.act(command);
-    sim.step({x,y,use},aspect);
+    sim.step({x,y,use,direct},aspect);
   }
 };
 window.probe=(offset=0,custom=null)=>{

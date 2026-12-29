@@ -140,7 +140,13 @@ export function lapidary(yard,map,others){
     ['cells',25.23,6,27.69],['abbot',31.08,6,-22.91],
   ]){
     for(let j=0;j<4;j++){
-      const id=yard.design('scrap'+j,m=>script(m,.172+dice()*.099,.166+dice()*.142,false),false);
+      // Consume the two size samples once per template on both renderers,
+      // including when the mobile mesh was already prepared offline.
+      const id='scrap'+j;
+      if(!yard.templates.has(id)){
+        const w=.172+dice()*.099,h=.166+dice()*.142;
+        yard.design(id,m=>script(m,w,h,false),false);
+      }
       yard.put(id,{room,x:x+(dice()-.5)*.83,y:y+.007+.005*j,z:z+(dice()-.5)*1.31,rot:dice()*PI},{limit:9,shadow:false});
     }
   }

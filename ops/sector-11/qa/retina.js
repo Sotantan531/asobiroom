@@ -14,7 +14,7 @@ import {doorShape,gateShape,grilleShapes,alignGrille} from './sim/shapes.js';
 import {facing,horizontal,distance,randomStream,PLAYER,STATUE} from './sim/tuning.js';
 import {palette} from './engine/surface.js';
 
-const map=buildMap(),view=await stage(document.querySelector('canvas'),map,{compact:true});
+const map=buildMap(),view=await stage(document.querySelector('canvas'),map,{compact:true,handheld:location.search==='?phone=1'});
 for(const _ of prewarm(map,view.geometry)){}
 const {yard,scene,visible,prepare,renderer,camera}=view.qa;
 const sim=createSimulation(map,{geometry:view.geometry,seed:571});
@@ -84,7 +84,7 @@ function check({eye,h,angles,progress,level}){
   const region=visible(eye.room,camera,s);
   // Keep the same frustum, room and occlusion culling and near/far choices
   // as the shipped scene. Glass, rain and flame are not opaque occluders.
-  yard.select(camera,[.54,.77,1,1.36][level],false,region);
+  yard.select(camera,yard.handheld?0:[.54,.77,1,1.36][level],false,region);
   for(const o of scene.children)if(o.material?.transparent)o.visible=false;
   renderer.info.reset();
   renderer.render(scene,camera);

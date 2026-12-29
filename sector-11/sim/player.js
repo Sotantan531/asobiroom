@@ -44,7 +44,9 @@ export function controller(map, s, space, options, emit) {
     const x = (forward * sn + side * c) * scale, z = (side * sn - forward * c) * scale;
     // Full control in a few simulation ticks. Apply the dash multiplier
     // separately: its start, duration and cooldown stay exactly tick-bound.
-    const ease = x || z ? 0.52 : 0.62;
+    // The garden maps stick deflection directly to velocity. In particular
+    // a mobile player must be able to brake at a pier or reverse in one tick.
+    const ease = input.direct ? 1 : x || z ? 0.52 : 0.62;
     vx += (x - vx) * ease;
     vz += (z - vz) * ease;
     if (Math.abs(vx) < 0.0001) vx = 0;

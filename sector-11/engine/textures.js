@@ -20,11 +20,11 @@ function tile(t){
   t.needsUpdate=true;
   return t;
 }
-async function arrays(n,advance,pool,bitmap){
+async function arrays(n,advance,pool,bitmap,mobile){
   const ctx=surface(n);
   const size=n*n*4;
-  const data=new Uint8Array(size*stones.length*2);
-  const names=stones.concat(stones.map(s=>s+'-n'));
+  const names=mobile?stones:stones.concat(stones.map(s=>s+'-n'));
+  const data=new Uint8Array(size*names.length);
   // Allocate the upload only once. At most three decoded layers are live,
   // even if every response has already arrived in the browser cache.
   let next=0,last=performance.now();
@@ -49,8 +49,8 @@ async function arrays(n,advance,pool,bitmap){
   return data;
 }
 function layerStack(data,n){
-  const t=tile(new T.DataArrayTexture(data,n,n,stones.length*2));
-  t.anisotropy=4;
+  const t=tile(new T.DataArrayTexture(data,n,n,data.length/(n*n*4)));
+  t.anisotropy=data.length===n*n*4*stones.length?1:4;
   return t;
 }
 async function texture(name,bank){
@@ -84,7 +84,7 @@ function volume(bytes){
   t.needsUpdate=true;
   return t;
 }
-export async function textures(map,compact,progress,pool){
+export async function textures(map,compact,progress,pool,mobile=false){
   const lamps=emitters(map);
   const {ids,w,h,d}=clusters(lamps);
   const index=pool.own(new T.Data3DTexture(ids,w,h,d));
@@ -100,13 +100,13 @@ export async function textures(map,compact,progress,pool){
   }
   lights.needsUpdate=true;
   let loaded=0;
-  const advance=()=>progress?.(++loaded/(stones.length*2+5));
+  const advance=()=>progress?.(++loaded/(stones.length*(mobile?1:2)+5));
   const resolved=t=>{advance();return t;};
-  const bank=sourceBank(pool),n=compact?512:1024;
-  const recoverLayers=()=>arrays(n,()=>{},pool,bank.bitmap);
+  const bank=sourceBank(pool),n=mobile?384:compact?512:1024;
+  const recoverLayers=()=>arrays(n,()=>{},pool,bank.bitmap,mobile);
   const recoverLight=()=>irradiance(pool,bank.bitmap);
   const [layers,glass,bake,contact,type,leadlight]=await Promise.all([
-    arrays(n,advance,pool,bank.bitmap).then(bytes=>bank.track(layerStack(bytes,n),recoverLayers)),
+    arrays(n,advance,pool,bank.bitmap,mobile).then(bytes=>bank.track(layerStack(bytes,n),recoverLayers)),
     texture('glass',bank).then(resolved),
     recoverLight().then(bytes=>bank.track(volume(bytes),recoverLight)).then(resolved),
     texture('contact',bank).then(resolved),
@@ -114,7 +114,7 @@ export async function textures(map,compact,progress,pool){
     texture('leadlight',bank).then(resolved),
   ]);
   pool.check();
-  const pools=pool.own(puddles(map));
+  const pools=mobile?null:pool.own(puddles(map));
   return {layers,glass,bake,index,lights,contact,type,leadlight,lamps,pools,restore:bank.restore,
     setLevel(i,k){
       const l=lamps[i];

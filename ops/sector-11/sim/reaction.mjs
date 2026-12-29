@@ -66,18 +66,33 @@ function check(row){
   const result={level,seed,end,room:s.player.room,touched:s.touched,warning:cue?.source,
     audio:ears?end-ears.tick:null,visual:eyes?end-eyes.tick:null};
   if(!cue||cue.tick+.25*HZ>=end)return {...result,status:'late'};
-  const replay=createSimulation(map,options),r=replay.state;
-  for(let i=0;i<cue.tick+.25*HZ;i++)replayFrame(replay,frames[i],aspect);
-  assert(!r.outcome);
-  // Release movement. Turn once toward the remembered eighth of the
-  // compass. Do not track the statue afterwards or move its opponents.
-  while(!r.outcome&&r.tick<end+3*HZ){
-    const dx=clamp(angle(cue.target-r.player.yaw),-speed,speed);
-    const dy=clamp(-r.player.pitch,-speed*.73,speed*.73);
-    replay.look(dx/.004,-dy/.002);
-    replay.step({},aspect);
+  const pivot=cue.tick+.25*HZ;
+  function turn(offset=null,sprint=false){
+    const replay=createSimulation(map,options),r=replay.state;
+    for(let i=0;i<pivot;i++)replayFrame(replay,frames[i],aspect);
+    assert(!r.outcome);
+    // Turn once toward the remembered eighth of the compass. Do not
+    // track the statue afterwards or update the heading from world data.
+    const start={...r.player},charges=r.dashCount;
+    if(sprint)replay.act('run');
+    while(!r.outcome&&r.tick<end+3*HZ){
+      const dx=clamp(angle(cue.target-r.player.yaw),-speed,speed);
+      const dy=clamp(-r.player.pitch,-speed*.73,speed*.73);
+      replay.look(dx/.004,-dy/.002);
+      // Hold the same movement key for 1.25 s, beginning at the cue
+      // plus the same reaction delay. Release it even on contact.
+      const held=offset!==null&&r.tick<pivot+HZ*1.25;
+      replay.step(held?{x:offset,y:-1}:{},aspect);
+    }
+    return {status:r.outcome||'survived',extra:r.tick-end,
+      travelled:+Math.hypot(start.x-r.player.x,start.z-r.player.z).toFixed(2),
+      sprinted:r.dashCount>charges,other:r.outcome==='caught'&&r.killer.id!==killer};
   }
-  return {...result,status:r.outcome||'survived',extra:r.tick-end};
+  const still=turn();
+  if(!process.env.BRANCHES)return {...result,...still};
+  // Identical input history, no mid-turn steering. Report all branches,
+  // including those worse than releasing the keys and simply looking.
+  return {...result,still,back:turn(0),left:turn(-1),right:turn(1),dash:turn(0,true)};
 }
 for(const f of process.argv.slice(2)){
   for(const row of readFileSync(f,'utf8').trim().split('\n').filter(Boolean).map(x=>JSON.parse(x))){

@@ -42,7 +42,9 @@ def run(args):
             p.wait_for_function("n=>[n,'failed'].includes(document.body.dataset.phase)",arg=name)
             assert p.get_attribute('body','data-phase')==name,err
         def click(key):
-            p.locator(key).click(force=True)
+            target=p.locator(key)
+            if args.touch:target.tap(force=True)
+            else:target.click(force=True)
         def picture(name):
             # End and record sheets ease in over the preceding dark frame.
             # Wait for finite transitions, including the first composite.

@@ -11,7 +11,10 @@ const limits = [
 // Resolution can change independently from the projection. Even at a
 // fractional DPR, the camera frustum passed to the statues is the CSS one.
 export function adaptiveSize(canvas,prefs) {
-  const coarse = matchMedia('(pointer:coarse)').matches;
+  const coarse = matchMedia('(pointer:coarse)').matches ||
+    (navigator.maxTouchPoints>0 && matchMedia('(any-pointer:coarse)').matches);
+  const handheld = () => prefs.quality==='low' ||
+    (coarse && (prefs.quality==='auto' || prefs.quality==='medium'));
   const compact = coarse || (navigator.deviceMemory??8)<=4;
   const initial = compact || (navigator.hardwareConcurrency??8)<6 ? 1 : 2;
   let tier = initial, scale = 1;
@@ -26,7 +29,11 @@ export function adaptiveSize(canvas,prefs) {
     aspect = clamp(w/Math.max(h,1),.15,8);
     const fixed = presets.indexOf(prefs.quality);
     const level = fixed < 0 ? tier : fixed;
-    const {pixels,ratio} = limits[level];
+    // Keep an entire display pixel grid for touch input and the view
+    // frustum. The phone target starts near one colour pixel per CSS pixel.
+    const {pixels,ratio} = handheld() ?
+      (fixed===1?{pixels:787000,ratio:1.32}:fixed===0?{pixels:315000,ratio:.89}:{pixels:464000,ratio:1}) :
+      limits[level];
     const budget = fixed<0 && compact ? Math.min(pixels,1194000) : pixels;
     const ratioCap = Math.min(devicePixelRatio||1,ratio,Math.sqrt(budget/(Math.max(1,w*h))));
     const d = ratioCap*(fixed<0 ? scale : 1);
@@ -75,5 +82,5 @@ export function adaptiveSize(canvas,prefs) {
     reset(6);
     return true;
   }
-  return {compact,measure,sampleFrame,reset,get aspect(){return aspect;}};
+  return {compact,measure,sampleFrame,reset,get handheld(){return handheld();},get aspect(){return aspect;}};
 }

@@ -21,6 +21,8 @@ def test(directory,port):
     assert 1024 < port < 65536
     hashes={s.split()[1]:s.split()[0] for s in
             (Path(__file__).resolve().parents[1]/'art'/'packed.sha256').read_text().splitlines()}
+    phone=Path(__file__).resolve().parents[3]/'sector-11'/'art'/'handheld'/'cloister.glb'
+    hashes[phone.name]=hashlib.sha256(phone.read_bytes()).hexdigest()
     requests=0
     def request(path, status=200, method='GET', encoding='identity', secure=True, extra=None):
         nonlocal requests
@@ -89,7 +91,7 @@ def test(directory,port):
             assert all(text in cookie for text in ('Path='+url,'HttpOnly','Secure','SameSite=Strict'))
         assets+=1
         total+=len(local)
-    assert assets==len(meta['files']) and packed==17
+    assert assets==len(meta['files']) and packed==18
     assert total==meta['stat']['bytes']
     print('PASS full release, uncompressed and gzip',dict(files=assets,models=packed,bytes=total),flush=True)
     request('dev-progress.js')

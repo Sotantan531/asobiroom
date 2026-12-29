@@ -11,6 +11,7 @@ import {adaptiveSize} from './engine/timing.js';
 const canvas=document.getElementById('world');
 const restorePanel=document.getElementById('restoring');
 const map=buildMap();
+let rebuilding=false,handheld=false;
 const lifetime=new AbortController();
 const {signal}=lifetime;
 const channel=portal(signal);
@@ -31,7 +32,9 @@ const ux=createExperience({
   look(dx,dy){if(phase==='play')sim.look(dx,dy);},
   change(key){
     sim?.configure(ux.prefs);
-    if(key==='quality'||key==='brightness')invalidate();
+    if(key==='quality'&&handheld!==size.handheld&&!rebuilding&&view){
+      changeRenderer().catch(fail);
+    }else if(key==='quality'||key==='brightness')invalidate();
   },
 });
 const size=adaptiveSize(canvas,ux.prefs);
@@ -75,7 +78,7 @@ function start() {
 function skip(){if(phase==='intro'&&ux.seen)switchTo('play');}
 function pause(){if(phase==='play')switchTo('paused');}
 function resume(){
-  if(phase==='paused'&&!suspended&&!lost)switchTo('play');
+  if(phase==='paused'&&!suspended&&!lost&&!rebuilding)switchTo('play');
 }
 function home() {
   channel.cancel?.();
@@ -83,7 +86,7 @@ function home() {
   switchTo('menu');
 }
 function queue() {
-  if(!request&&!lost&&!suspended&&!signal.aborted&&phase!=='failed'&&phase!=='boot')request=requestAnimationFrame(frame);
+  if(!request&&!rebuilding&&!lost&&!suspended&&!signal.aborted&&phase!=='failed'&&phase!=='boot')request=requestAnimationFrame(frame);
 }
 function invalidate(){
   dirty=true;
@@ -211,11 +214,54 @@ async function restored(ticket) {
 }
 canvas.addEventListener('webglcontextrestored',()=>restored(generation).catch(fail),{signal});
 
+// Settings are only reachable from the title or a paused run. Replace
+// GPU resources in place, keeping the seed, positions, eyesight and clock.
+// Dispose first so two texture banks never have to coexist on a phone.
+async function changeRenderer() {
+  if(!['menu','paused','end'].includes(phase)||lost||signal.aborted)return;
+  rebuilding=true;
+  cancelAnimationFrame(request);request=0;
+  const title=document.getElementById('renderStatus'),label=title.textContent;
+  delayButton.hidden=true;
+  restorePanel.showModal();
+  title.textContent='画質を切り替えています';
+  await nextFrame();
+  try {
+    if(signal.aborted||lost)return;
+    pace.reset();
+    view.dispose();
+    pace=view=null;
+    handheld=size.handheld;
+    size.reset();
+    view=await stage(canvas,map,{signal,compact:size.compact,handheld,progress:f=>{
+      title.textContent='画質を切り替えています　'+Math.round(94*f)+'%';
+    }});
+    if(signal.aborted)return;
+    pace=presenter(view.renderer);
+    // Warm both statue representations before the first look after retry.
+    for(const _ of prewarm(map,view.geometry))if(signal.aborted)return;
+    view.resize(...size.measure());
+    const aspect=size.aspect;
+    const eye=phase==='menu'?frontispiece(elapsed,aspect,ux.prefs.reduce):sim.camera(aspect);
+    if(!lost){
+      view.render(sim.state,{...eye,aspect},elapsed,{brightness:ux.prefs.brightness,reduce:ux.prefs.reduce});
+      await presented(view.renderer,signal);
+    }
+  }finally{
+    title.textContent=label;
+    if(!lost)restorePanel.close();
+    rebuilding=false;
+  }
+  lastTime=now();
+  invalidate();
+}
+
 async function boot() {
   await nextFrame();
   if(signal.aborted)return;
   const grid=preloadGraph(map,signal,typeof __S11_GRID__==='string'?__S11_GRID__:null);
-  view=await stage(canvas,map,{signal,compact:size.compact,progress:f=>ux.progress(f*.81)});
+  handheld=size.handheld;
+  view=await stage(canvas,map,{signal,compact:size.compact,handheld,progress:f=>ux.progress(f*.81)});
   if(signal.aborted)return;
   await grid;
   if(signal.aborted)return;

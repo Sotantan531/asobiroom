@@ -15,10 +15,10 @@ import {emitters} from '../../../sector-11/scene/lamps.js';
 import {workshop} from '../../../sector-11/scene/workshop.js';
 import {buildMap} from '../../../sector-11/world/map.js';
 
-export async function makeScene(){
+export async function makeScene(handheld=false){
   const map=buildMap(),maps={lamps:emitters(map),setLevel(){}};
   const scene=new T.Scene(),{uniforms:u,solid,glazing}=materials(maps);
-  const yard=new Yard(scene,solid);
+  const yard=new Yard(scene,solid,handheld);
   yard.translucent=glazing;
   const original=globalThis.fetch;
   let geometry;
