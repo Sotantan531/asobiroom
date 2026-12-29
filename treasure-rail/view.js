@@ -95,11 +95,17 @@ export async function createView(canvas, manual) {
       .lerp(new T.Color(0xe2a461), golden)
     scene.background.copy(sky)
     sky.convertLinearToSRGB()
+    // The radial pass samples a linear target containing display-ready shader
+    // colors. Use the same encoding for its clear value and the far fog.
+    if (d < shrine - 32 && quality !== 1) scene.background.copy(sky)
     uniforms.haze.value.set(sky.r, sky.g, sky.b)
     uniforms.air.value = daylight
     uniforms.range.value = d < mine ? 43 : d < forest ? 65 : d < ruins ? 49 : 104
     uniforms.clock.value = time
-    scenery(d, uniforms.range.value)
+    // A wrong exit from the falls reveals the lower river beyond the lip.
+    const gorge = f.stage === 2 && (f.cliff || f.phase === 'WRONG')
+    if (gorge) uniforms.range.value = 88
+    scenery(d, uniforms.range.value, gorge)
     route(kit, f)
     smoke(f, canvas.height)
     temple.group.visible = d > shrine - 80

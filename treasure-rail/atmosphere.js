@@ -1,9 +1,94 @@
 import * as T from '../billiards/vendor/three.module.min.js'
 import { seed } from './surface.js'
-import { station, forest, shrine } from './course.js'
+import { station, forest, shrine, riverContact } from './course.js'
 import { veil } from './world.js'
-import { smooth, clamp, mix } from './ride.mjs'
+import { smooth, clamp } from './ride.mjs'
+
+const plunge = (f) => f.phase === 'WRONG' && (f.stage === 2 || f.stage === 3)
+
+// A travelling sheet of aerated water crosses the lens at impact. The
+// crest is opaque before the camera would pass through the river surface.
+// Independent scales of buoyant air pockets stay round in either orientation.
+function spray(scene) {
+  const uniforms = { elapsed: { value: 0 }, motion: { value: 1 } }
+  const mat = new T.ShaderMaterial({
+    uniforms,
+    depthTest: false,
+    depthWrite: false,
+    transparent: true,
+    vertexShader: `
+      uniform float elapsed;
+      varying vec2 v;
+      varying float aspect;
+      void main(){
+        v=uv;
+        aspect=projectionMatrix[1][1]/projectionMatrix[0][0];
+        gl_Position=elapsed<-.086 ? vec4(2.,2.,2.,1.) : vec4(position.xy,0.,1.);
+      }`,
+    fragmentShader: `
+      uniform float elapsed,motion;
+      varying vec2 v;
+      varying float aspect;
+
+      vec3 hash(vec2 p){
+        vec3 n=fract(p.xyx*vec3(.1031,.103,.0973));
+        n+=dot(n,n.yxz+33.33);
+        return fract((n.xxy+n.yxx)*n.zyx);
+      }
+      float noise(vec2 p){
+        vec2 a=floor(p), f=fract(p);
+        f=f*f*(3.-2.*f);
+        return mix(mix(hash(a).x,hash(a+vec2(1,0)).x,f.x),
+          mix(hash(a+vec2(0,1)).x,hash(a+vec2(1,1)).x,f.x),f.y);
+      }
+      float bubbles(vec2 p,float t,float drift) {
+        p.y-=t*drift;
+        p.x+=.17*sin(p.y*1.76+drift+t*2.);
+        vec3 seed=hash(floor(p));
+        vec2 q=fract(p)-.5+(seed.xy-.5)*.36;
+        q.y*=1.19+.17*sin(t*5.+seed.x*9.);
+        vec2 uv=q/(.045+.235*seed.z*seed.z);
+        float r=length(uv);
+        float rim=1.-smoothstep(.017,.19,abs(r-.84));
+        float gleam=exp(-13.*dot(uv-vec2(-.31,.39),uv-vec2(-.31,.39)));
+        return (.52*rim+.99*gleam+.12*(1.-smoothstep(.6,.93,r)))*(.51+.49*seed.x);
+      }
+      void main(){
+        float t=max(elapsed,0.)*motion;
+        vec2 p=(v-.5)*vec2(aspect,1.);
+        vec2 adv=p-vec2(0.,t*.91);
+        float n=noise(adv*5.);
+        float mist=n*.47+.27*noise(adv*13.+n*3.)+.17*noise(adv*35.-t*5.)+.09*noise(adv*97.+t*3.);
+        float surge=1.-smoothstep(.093,.431,elapsed);
+        float wake=elapsed*10.8-v.y+.34+pow(abs(v.x-.5)*2.,3.)*.36+.98*(mist-.5);
+        float alpha=smoothstep(-.13,.06,wake);
+        float froth=smoothstep(.29,.68,mist+.153*surge);
+        float light=smoothstep(.04,1.,v.y)*(.55+.45*noise(vec2(p.x*9.+p.y*.7,t*.4)));
+        vec3 deep=mix(vec3(.012,.118,.247),vec3(.036,.612,.769),light+.18*mist);
+        float white=surge*(.36+.59*froth)+.24*(1.-surge)*froth;
+        vec3 c=mix(deep,vec3(.91,.993,1.),white);
+        float air=bubbles(p*9.,t,5.)+.89*bubbles(p*21.+.83,t,9.)+.72*bubbles(p*57.,t,18.);
+        c+=vec3(.91,1.,1.)*(air*(.93-.33*surge)+.09*noise(adv*210.)*surge);
+        c*=1.-.29*smoothstep(.26,.69,elapsed);
+        gl_FragColor=vec4(c,alpha);
+      }`,
+  })
+  const sheet = new T.Mesh(new T.PlaneGeometry(2, 2), mat)
+  sheet.renderOrder = 1000
+  sheet.frustumCulled = false
+  scene.add(sheet)
+  return (f) => {
+    const elapsed = f.age - riverContact
+    // Compile at takeoff. Until the spray reaches the lens the two
+    // triangles are entirely clipped, with no full-screen shading cost.
+    sheet.visible = plunge(f)
+    uniforms.elapsed.value = elapsed
+    uniforms.motion.value = f.reduced || f.comfort ? 0.35 : 1
+  }
+}
+
 export function particles(scene) {
+  const impact = spray(scene)
   const rand = seed(19),
     n = 660,
     attr = new Float32Array(n * 3)
@@ -47,6 +132,7 @@ export function particles(scene) {
   pts.frustumCulled = false
   scene.add(pts)
   return (frame, h) => {
+    impact(frame)
     const { d, time } = frame,
       s = station(Math.floor(d / 8) * 8)
     pts.position.copy(s.origin)
@@ -127,7 +213,7 @@ export function effects(f) {
   const flare = phase === 'CORRECT' ? 1 - smooth(age / 0.44) : 0
   const splash = 1 - smooth(Math.abs(d - veil) / 8)
   const day = 1 - smooth(Math.abs(d - forest) / 9)
-  const crash = phase === 'WRONG' ? smooth((age - 1.21) / 0.31) : 0
+  const crash = phase === 'WRONG' && !plunge(f) ? smooth((age - 1.21) / 0.31) : 0
   wind.style.opacity = f.comfort || reduced ? 0 : boost * 0.32
   wipe.style.background = crash
     ? ['#ff5307', '#442417', '#a1eef5', '#493c34', '#291606'][stage]

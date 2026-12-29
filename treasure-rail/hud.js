@@ -73,15 +73,22 @@ function answers(q) {
 function drawChoice(phase, side, age, reduced) {
   const intro = phase === 'QUESTION_INTRO'
   const locked = phase === 'ANSWER_LOCKED'
-  const arrive = intro ? smooth((age - 0.37) / 0.48) : 1
+  // Expose the hanging links first. The wood settles before the lettering,
+  // then both choices advance from the vanishing point and rest for 80 ms.
+  const chain = intro ? smooth(age / 0.22) : 1
+  const timber = intro ? smooth((age - 0.105) / 0.19) : 1
+  const title = intro ? smooth((age - 0.24) / 0.17) : 1
+  const arrive = intro ? smooth((age - 0.38) / 0.49) : 1
   const depart = locked ? smooth(age / 0.34) : 0
   const fade = locked ? smooth((age - 0.88) / 0.17) : 0
-  const pull = reduced ? 0 : 1 - arrive
-  const swing = intro && !reduced ? (1 - smooth(age / 0.72)) * Math.sin(age * 15) : 0
+  const depth = reduced ? 0 : 1 - arrive
+  const swing = intro && !reduced ? (1 - smooth(age / 0.65)) * Math.sin(age * 15) : 0
   const board = $('prompt').style
-  const lift = intro ? 1 - smooth(age / 0.42) : depart
-  board.transform = reduced ? '' : 'translateY(' + -125 * lift + '%) rotate(' + swing * 1.8 + 'deg)'
-  board.opacity = 1 - lift
+  board.transform = reduced ? '' : 'translateY(' + -83 * (1 - chain) + '%) rotate(' + swing * 1.8 + 'deg)'
+  board.opacity = chain * (1 - fade)
+  $('card').style.opacity = timber
+  $('question').style.opacity = title
+  $('question').style.transform = reduced ? '' : 'scale(' + (0.89 + title * 0.11) + ')'
 
   for (const [i, id] of answerIds.entries()) {
     const picked = side === i * 2 - 1
@@ -91,11 +98,37 @@ function drawChoice(phase, side, age, reduced) {
     const disabled = phase !== 'ANSWERING'
     if (button.disabled !== disabled) button.disabled = disabled
     const amount = picked ? 1 - depart : 1 + (reduced ? 0 : depart * 2)
-    button.style.setProperty('--shift', (i * 2 - 1) * (amount + pull * 1.9))
+    const sign = i * 2 - 1
+    button.style.setProperty('--shift', sign * amount * (1 - depth * 0.825))
     button.style.opacity = arrive * (1 - (picked ? fade : depart))
+    // Drop the selected image a little as it grows to clear the hanging sign.
+    const zoom = 1 - 0.86 * depth + (picked ? 0.027 + depart * 0.11 : 0) - fade * 0.18
+    const drop = depth * 14 + (picked ? depart * 8 : 0)
     button.style.transform = reduced
       ? ''
-      : 'scale(' + (1 + (picked ? 0.027 + depart * 0.11 : 0) - fade * 0.18) + ')'
+      : `translateY(${drop}%) perspective(120cqh) scale(${zoom}) rotateY(${sign * depth * 36}deg)`
+  }
+}
+
+function failureLetters(time, reduced) {
+  const heading = $('reveal').querySelector('strong')
+  if (!heading.firstElementChild) {
+    heading.replaceChildren(
+      ...Array.from('GAME OVER', (letter) => {
+        if (letter === ' ') return letter
+        const face = child('i', letter)
+        face.dataset.letter = letter
+        return face
+      }),
+    )
+  }
+  // Keep opacity, position and the final still on the same clock as the fall.
+  for (const [i, face] of Array.from(heading.children).entries()) {
+    const t = reduced ? 1 : unit((time - i * 0.047) / 0.17)
+    const impact = smooth(t / 0.65)
+    const scale = 0.46 + 0.66 * impact - 0.12 * smooth((t - 0.65) / 0.35)
+    face.style.opacity = smooth(t / 0.4)
+    face.style.transform = reduced ? '' : `translateY(${-39 * (1 - impact)}%) scale(${scale})`
   }
 }
 
@@ -203,7 +236,8 @@ export function createHud(zones) {
     $('log').scrollTop = 0
   }
 
-  function draw({ phase, stage, practice, age, remain, side, q, best, skip, reduced }) {
+  function draw({ phase, stage, practice, age, remain, side, q, best, skip, reduced, comfort }) {
+    reduced ||= comfort
     const home = phase === 'HOME',
       playing = !home && phase !== 'RESULT'
     const panels = ['QUESTION_INTRO', 'ANSWERING', 'ANSWER_LOCKED'].includes(phase)
@@ -271,6 +305,7 @@ export function createHud(zones) {
               : '時間切れ'
         $('reveal').querySelector('span').textContent = fail && !side ? '時間切れ' : ''
       }
+      if (fail) failureLetters(time, reduced)
       if (correct) {
         // The ring dissipates before the highlight crosses the embossed type.
         const style = $('reveal').style
@@ -280,9 +315,8 @@ export function createHud(zones) {
       const fade = correct ? 1 - smooth((time - 0.91) / 0.47) : 1
       const punch = 1 + 0.16 * Math.exp(-8 * time) * Math.sin(24 * time)
       $('reveal').style.opacity = smooth(time / 0.065) * fade
-      $('reveal').style.transform = reduced
-        ? ''
-        : 'scale(' + punch * (0.64 + 0.36 * smooth(time / 0.11)) + ')'
+      $('reveal').style.transform =
+        reduced || fail ? '' : 'scale(' + punch * (0.64 + 0.36 * smooth(time / 0.11)) + ')'
     }
     lastPhase = phase
     lastStage = stage

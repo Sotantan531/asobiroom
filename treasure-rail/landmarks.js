@@ -29,7 +29,13 @@ export function boulder(batch, center, size, h, type, rand, heat = 1) {
       [-h * 0.24, size * 0.92, 0, 0, 0.71],
       [h * 0.31, size, x * 0.35],
       [h * 0.72, size * 0.71, x],
-      [h, 0.008, x * 0.67],
+      ...(type === 7
+        ? [
+            [h * 0.87, size * 0.51, x * 1.18],
+            [h * 0.909, size * 0.28, x * 0.8],
+          ]
+        : []),
+      [h * (type === 7 ? 0.926 : 1), 0.008, x * 0.67],
     ],
     8,
     type,
@@ -113,7 +119,7 @@ export function mineWorks(batch, s, rand) {
 }
 // A ribbed blade curves along its spine. Broad leaves have staggered
 // splits, palm fronds are built up from narrow, separate leaflets.
-function blade(batch, p, a, len, rise, w, color, rand, palm = false) {
+export function blade(batch, p, a, len, rise, w, color, rand, palm = false) {
   const f = new Vector3(sin(a), 0, cos(a)),
     r = new Vector3(cos(a), 0, -sin(a))
   const at = (k, side = 0) =>
@@ -237,6 +243,7 @@ export function landmark(batch, s, rand) {
       const w = 2.36 + rand() * 0.16
       batch.beam(at(k * w, -3.1), at(k * (w - 0.22), 3.57), 0.31, 0.34, 1, 0.78)
       batch.beam(at(k * w, 2.25), at(k * 1.2, 3.57), 0.24, 0.28, 1, 0.82)
+      if (k === (s % 2 ? -1 : 1)) lamp(batch, at, k * (w - 0.11), 1.72)
       for (const h of [0.5, 0.84, 2.5])
         batch.beam(at(k * (w - 0.11), h), at(k * (w - 0.11), h + 0.12), 0.44, 0.42, 3)
     }
@@ -254,5 +261,72 @@ export function landmark(batch, s, rand) {
       for (const side of [-1, 1]) column(batch, at(side * 8.5, -3), rand, 11)
       batch.beam(at(-9.4, 8.8), at(9.4, 8.8), 2.7, 1.18, 8)
     }
+  }
+}
+// The two bores begin where the centre lines have enough clearance.
+// Sweep the rock and mine frames along each rail so the occlusion is
+// symmetric before the cart turns. No signs or indication of the answer.
+export function bores(batch, leg, rand) {
+  const jungle = leg.fork > forest
+  for (const branch of [-1, 1]) {
+    if (jungle) {
+      // A lower crown of leaves divides the two water channels.
+      for (let n = 14; n <= 32; n += 3) {
+        const { at } = station(leg.fork + n, branch)
+        const side = Math.sign(at().x - station(leg.fork).origin.x)
+        const root = at(-side * 3.58, n % 2 ? 0 : 3.85)
+        boulder(batch, at(-side * 3.94, -1.6), 1.55, n % 2 ? 1.65 : 5.7, 7, rand)
+        for (let j = 0; j < 9; j++)
+          blade(
+            batch,
+            root,
+            (j * tau) / 9,
+            1.15 + rand() * 1.99,
+            j * 0.28 - 0.92,
+            0.26 + rand() * 0.35,
+            rand(),
+            rand,
+            j === 4,
+          )
+      }
+      continue
+    }
+    let prev
+    for (let i = 0; i <= 35; i++) {
+      const dist = leg.fork + 14 + i
+      const { at } = station(dist, branch)
+      const row = []
+      // Arch springline 1.4 m. The first ring forms a thick recessed mouth.
+      for (let j = 0; j <= 20; j++) {
+        const a = ((j - 10) * PI) / 14
+        const f = i === 0 ? 1.65 : i > 31 ? 1 + 0.22 * (i - 31) : 1
+        const radius = (3.1 + 0.26 * sin(i * 0.49 + j) + rand() * 0.29) * f
+        const x = radius * Math.sin(Math.max(-PI * 0.5, Math.min(PI * 0.5, a)))
+        const y = 1.38 + radius * cos(a) * (Math.abs(a) > PI * 0.5 ? 4.2 : 1)
+        const light = i < 2 ? 1.38 : 0.66 + 0.12 * sin(i * 0.45 + j * 0.16)
+        row.push(batch.vertex(at(x, y), j * 0.241, i * 0.222, 0, light, Math.max(0.14, 1.97 - 0.39 * y)))
+        if (prev && j) batch.quad(prev[j - 1], prev[j], row[j], row[j - 1])
+      }
+      prev = row
+      if (i === 1 || i === 12 || i === 26) {
+        for (const side of [-1, 1]) {
+          const x = side * 2.55
+          batch.beam(at(x, -3.9), at(x, 3.24), 0.33, 0.4, 1, 1.36)
+          batch.beam(at(x, 2.36), at(x * 0.57, 3.64), 0.23, 0.33, 1, 1.18)
+          for (const h of [0.54, 0.78, 2.12, 3.04])
+            batch.beam(at(x, h), at(x, h + 0.13), 0.43, 0.49, 3, 1.26)
+          if (i !== 12) lamp(batch, at, x, 1.76)
+        }
+        batch.beam(at(-1.61, 3.66), at(1.61, 3.66), 0.34, 0.35, 1, 1.18)
+      }
+    }
+  }
+}
+function lamp(batch, at, x, y) {
+  const p = (h, dx = 0) => at(x + dx, y + h, -0.32)
+  batch.beam(p(-0.16), p(0.16), 0.17, 0.17, 11)
+  for (const k of [-1, 1]) {
+    batch.beam(p(k * 0.16), p(k * 0.23), 0.26, 0.26, 3, 1.6)
+    batch.beam(p(-0.19, 0.093 * k), p(0.19, 0.093 * k), 0.035, 0.22, 3)
   }
 }

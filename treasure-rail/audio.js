@@ -29,7 +29,7 @@ const samples = {
   loss: ['overture', 11.92, 17.72, 0.4],
   victory: ['overture', 17.92, 25.36, 0.58],
 }
-const contactTime = [1.1, 1.44, 0.95, 1.6, 1.56]
+const contactTime = [1.1, 1.44, tuning.riverContact, tuning.riverContact, 1.56]
 const edge = 0.25
 const beats = [0.04, 0.84, 1.53, 2.12, 2.63]
 

@@ -7,6 +7,7 @@ export const pit = legs[3].verdict,
   ruins = legs[3].opening - 62
 export const shrine = gate - 258,
   end = gate + 108
+export const riverContact = tuning.riverContact
 const step = 0.25,
   rows = []
 const [a, b, c, d] = legs.map((x) => x.takeoff)
@@ -128,6 +129,7 @@ export function lens(cam) {
     const landing = stage === 3 && phase === 'CORRECT' ? 0.34 * Math.exp(-age * 6) * Math.sin(age * 24) : 0
     const idle = phase === 'HOME' && !reduced ? 1 : 0
     const dropTime = wrong ? Math.max(0, age - 0.25) : 0
+    const river = wrong && (stage === 2 || stage === 3)
     const fall = wrong
       ? 0.16 + 0.84 * smooth(dropTime * 1.27)
       : fake
@@ -135,9 +137,13 @@ export function lens(cam) {
         : frame.cliff
           ? 0.22 * smooth((age - 3.03) / 0.37)
           : 0
-    const fallY = wrong
-      ? Math.min([4, 12, 2.32, 23, 12.5][stage], dropTime ** 2 * [5.5, 8.5, 4.8, 12.5, 7.3][stage])
-      : 0
+    // The two river cliffs share a 33 m drop. Reach the first spray just
+    // above the moving surface, without ever clipping through its underside.
+    const fallY = river
+      ? (33 + tuning.eye - 0.48) * clamp(dropTime / (riverContact - 0.25)) ** 2
+      : wrong
+        ? Math.min([4, 12, 0, 0, 12.5][stage], dropTime ** 2 * [5.5, 8.5, 0, 0, 7.3][stage])
+        : 0
     const shake = reduced || comfort ? 0 : Math.min(1, speed / 12) * tuning.bounce
     const jolts =
       shake *
@@ -157,7 +163,7 @@ export function lens(cam) {
         ? 0.062 + 0.11 * smooth((d - gate + 21) / 11) * (1 - smooth((d - gate + 8) / 10))
         : 0.042) +
         0.019 * idle * sin(time * 0.41) -
-        fall * (comfort ? 0.48 : wrong ? 1.22 : 0.78) +
+        fall * (comfort ? 0.48 : river ? 1.43 : wrong ? 1.22 : 0.78) +
         landing * 0.04 * factor,
     )
     if (bank) cam.rotateZ(bank)

@@ -77,6 +77,8 @@ void main(){
   col=hue*(.70+vein+.31*key)*(.54+.74*sun)*f.y+vec3(.044,.093,.047);
   col+=pow(max(0.,dot(n,normalize(L+V))),12.)*.38*sun;
   if(f.z>1.5)col=vec3(1.,.125,.026)*(.64+key);
+ }else if(materialId==11.){
+  col=vec3(1.56, .94, .59)*(.9+.12*sin(clock*11.+pos.z));
  }else{
   bool fall=materialId>8.5;
   vec2 uv=tex;

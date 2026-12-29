@@ -1,7 +1,7 @@
 import * as T from '../billiards/vendor/three.module.min.js'
 import { station, forest, shrine, mine, ruins, pit, junctionAt, routeKey } from './course.js'
 import { Batch, seed } from './surface.js'
-import { boulder, garden, landmark } from './landmarks.js'
+import { boulder, garden, landmark, bores, blade } from './landmarks.js'
 import { legs, smooth, mix } from './ride.mjs'
 const { sin, cos, PI } = Math
 const [cave, quarry, falls] = legs.map((l) => l.takeoff)
@@ -17,13 +17,17 @@ function envelope(d) {
   const level = tropical ? (cliff ? -33 : -1.28) : d > mine && d < quarry + 32 ? -11 : -2.95
   return { tunnel, tropical, cliff, base: base + widen, height, level }
 }
-function terrain(batch, s0, s1, rand) {
+function terrain(batch, s0, s1, rand, gorge) {
   // Adjacent chunks share the same rings. A second scattering of fractured
   // buttresses hides repetition of the continuous tunnel lining.
+  const lip = gorge && station(falls)
   let prev, prevBed
   for (let s = s0; s <= s1; s++) {
-    const { at } = station(s, 1, true)
-    const { tunnel, tropical, cliff, base, height, level } = envelope(s)
+    const lower = gorge && s >= falls + 5
+    const { at } = lower ? { at: (x, y) => lip.at(x, y, s - falls) } : station(s, 1, true)
+    const { tunnel, tropical, cliff, base, height, level } = lower
+      ? { tunnel: false, tropical: true, cliff: true, base: 17, height: 15, level: -33 }
+      : envelope(s)
     const dark = (s > quarry + 36 && s < forest - 4) || (s > cave + 6 && s < cave + 29)
     const count = 30
     const row = []
@@ -66,6 +70,35 @@ function terrain(batch, s0, s1, rand) {
     }
     prevBed = bed
     if (s === s1) break
+    if (lower) {
+      if (s === Math.ceil(falls + 56)) {
+        for (let n = -3; n <= 3; n++) {
+          const p = at(n * 5, -17)
+          boulder(batch, p, 5 + rand() * 5, 23 + rand() * 14, 7, rand)
+          boulder(batch, at(n * 5, -30), 4 + rand() * 4, 20, 7, rand)
+        }
+      }
+      if (s % 3 === 0)
+        for (const k of [-1, 1]) {
+          const x = k * (11.3 + rand() * 4)
+          const h = 17 + rand() * 11
+          boulder(batch, at(x, -22), 3.6 + 2 * rand(), h, 7, rand)
+          const crown = at(x, -22 + h * 0.88)
+          for (let j = 0; j < 7; j++)
+            blade(
+              batch,
+              crown,
+              j * 0.899,
+              2 + rand() * 4,
+              rand() * 3 - 1.7,
+              0.43 + rand() * 0.87,
+              rand(),
+              rand,
+            )
+          boulder(batch, at(k * (6.8 + rand() * 6), -33.65), 1.2 + rand(), 2 + rand() * 2, 7, rand)
+        }
+      continue
+    }
     for (let k of [-1, 1]) {
       if (tunnel || s < forest) {
         const r = 0.48 + rand() * (tunnel ? 0.88 : 3.2)
@@ -128,14 +161,19 @@ function curtain(batch, s, pourAcross = false) {
     prev = row
   }
 }
-function chunk(a, b, material) {
+function chunk(a, b, material, gorge) {
   const group = new T.Group(),
     rand = seed(79 + a),
     batch = new Batch()
-  terrain(batch, a, b, rand)
+  terrain(batch, a, b, rand, gorge)
   for (let s = a; s < b; s++) {
+    if (gorge && s >= falls + 5) continue
     const turn = junctionAt(s, 9, 18)
     if (turn) {
+      if (s === Math.ceil(turn.fork + 14) && s < ruins) {
+        bores(batch, turn, seed(581 + s))
+        group.userData.lastRing = turn.straight + 13
+      }
       const at = station(s, 1, true).at
       if (s > forest && s < ruins) {
         if (s % 4 === 0) garden(batch, s, rand, true)
@@ -148,6 +186,22 @@ function chunk(a, b, material) {
       if (s > turn.fork + 21 && s < turn.straight + 1 && s % 3 === 0) {
         const jungle = s > forest
         boulder(batch, at(0, -1), 2.9 + rand() * 2, 7 + rand() * 6, jungle ? 7 : 0, rand)
+        if (jungle && s < ruins)
+          for (let n = 0; n < 3; n++) {
+            const root = at((n - 1) * 2.3, n === 1 ? 8 : 3.5)
+            for (let i = 0; i < 8; i++)
+              blade(
+                batch,
+                root,
+                i * 0.79,
+                2 + rand() * 3,
+                rand() * 4 - 2,
+                0.47 + rand(),
+                rand(),
+                rand,
+                i === 3,
+              )
+          }
       }
       continue
     }
@@ -159,18 +213,18 @@ function chunk(a, b, material) {
   }
   const feature = Math.floor(legs[2].ask + 17) | 1
   if (a <= feature && feature < b) curtain(batch, feature)
-  if (a <= veil && veil < b) curtain(batch, veil, true)
+  if (!gorge && a <= veil && veil < b) curtain(batch, veil, true)
   group.add(batch.build(material))
   return group
 }
 export function createWorld(group, material) {
   const chunks = new Map()
-  return (d, range) => {
+  return (d, range, gorge = false) => {
     const start = Math.floor((d - 12) / 18) * 18,
       stop = Math.min(shrine, d + range + 18)
-    for (const [s, g] of chunks) g.visible = s >= start && s < stop
+    for (const [s, g] of chunks) g.visible = (s >= start || g.userData.lastRing >= d) && s < stop
     for (let s = start; s < stop; s += 18) {
-      const key = routeKey(s + 30)
+      const key = routeKey(s + 30) * 2 + Number(gorge && s + 18 >= falls + 5)
       const old = chunks.get(s)
       if (old && old.userData.path !== key) {
         group.remove(old)
@@ -178,7 +232,7 @@ export function createWorld(group, material) {
         chunks.delete(s)
       }
       if (!chunks.has(s)) {
-        const g = chunk(s, Math.min(s + 18, Math.ceil(shrine)), material)
+        const g = chunk(s, Math.min(s + 18, Math.ceil(shrine)), material, gorge)
         g.userData.path = key
         group.add(g)
         chunks.set(s, g)

@@ -13,6 +13,7 @@ export const tuning = {
   approach: 40,
   turn: 36,
   bridge: 0.72,
+  riverContact: 1.34,
   correct: 1.4,
   transition: 3.8,
   wrong: 2.65,

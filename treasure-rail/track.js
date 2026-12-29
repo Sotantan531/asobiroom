@@ -116,7 +116,7 @@ function straightLoop(material) {
 function precipice(material, stage) {
   const batch = new Batch(),
     rand = seed(850 + stage),
-    depth = [5, 15, 4, 39][stage]
+    depth = [5, 15, 37, 39][stage]
   for (let x = -4; x <= 4; x++) {
     const z = 1.33 + rand() * 0.6
     const v = station(0).at(x * 1.23, -0.42 - rand() * 0.24, -z)

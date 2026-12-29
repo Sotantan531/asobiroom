@@ -30,7 +30,14 @@ with sync_playwright() as p:
 
  pg.locator('#start').press('Enter')
  for i in range(5):
-  state=step(3350+440 if not i else 2190,'ANSWERING')
+  if not i:
+   step(2550,'QUESTION_INTRO')
+   shot('chain')
+   step(265,'QUESTION_INTRO')
+   shot('question')
+   step(170,'QUESTION_INTRO')
+   shot('approach')
+  state=step(805 if not i else 2190,'ANSWERING')
   assert i==state['stage'],state
   shot('q'+str(i+1))
   pg.keyboard.press('ArrowLeft' if state['right']==-1 else 'ArrowRight')
@@ -38,8 +45,10 @@ with sync_playwright() as p:
   if i==0:shot('lock')
   step(500,'SUSPENSE')
   step(300,'SUSPENSE')
-  if i in (0,4):shot('fork'+str(i+1))
-  step(1190,'SUSPENSE')
+  if i in (0,1,2,4):shot('fork'+str(i+1))
+  step(370,'SUSPENSE')
+  if i in (0,2):shot('junction'+str(i+1))
+  step(820,'SUSPENSE')
   if i in (0,2,4):shot('turn'+str(i+1))
   step(1430,'SUSPENSE')
   if i in (0,4):shot('straight'+str(i+1))
@@ -69,7 +78,9 @@ with sync_playwright() as p:
  shot('edge')
  step(1140,'WRONG')
  shot('fall')
- step(1850,'RESULT')
+ step(1350,'WRONG')
+ shot('gameover')
+ step(500,'RESULT')
  shot('loss')
  print('errors',errors)
  assert not errors

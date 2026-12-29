@@ -641,12 +641,64 @@ nav svg,
     0 0.085em 0.015em #4c1d05,
     0 0.1em 0.1em black;
 }
+/* The visible lettering is also the accessible GAME OVER text. Fixed advances
+   keep each word on its own line without inserting a break for screen readers. */
+[data-scene='WRONG'] #reveal {
+  top: 48%;
+  translate: -50% -50%;
+  font-size: min(24cqw, 27cqh);
+  background: radial-gradient(ellipse closest-side, #140307bf, transparent);
+}
 [data-scene='WRONG'] #reveal strong {
-  color: #fff1d6;
+  display: block;
+  width: 3.55em;
+  margin-inline: auto;
+  font:
+    1000 1em/1.03 Impact,
+    'Arial Black',
+    'DejaVu Sans Condensed',
+    Arial,
+    sans-serif;
+  white-space: normal;
+  color: #ad0909;
+  -webkit-text-stroke: 0.112em #19020a;
   text-shadow:
-    0 0.05em #932805,
-    0 0.09em #360903,
-    0 0.1em 0.1em black;
+    0 0.032em #850807,
+    0 0.063em #680908,
+    0 0.085em #300205,
+    0 0.113em #120105,
+    0 0.143em 0.075em #070003,
+    0 0 0.2em #ff220086;
+}
+[data-scene='WRONG'] #reveal i {
+  display: inline-block;
+  width: 0.86em;
+  position: relative;
+  font-style: normal;
+  transform-origin: center 72%;
+}
+[data-scene='WRONG'] #reveal i::after {
+  content: attr(data-letter);
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    #fff8c6 8%,
+    #ffae8c 17%,
+    #ff3624 37%,
+    #ff160b 52%,
+    #b80005 54%,
+    #ff2510 81%,
+    #ff9976 90%
+  );
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  text-shadow: none;
+  -webkit-text-stroke: 0.015em #ffac7c;
+}
+[data-scene='WRONG'] #reveal span {
+  font-size: 0.28em;
+  margin-top: 0.72em;
 }
 #reveal span {
   display: block;

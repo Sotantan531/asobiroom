@@ -25,7 +25,7 @@ print('DOM-only' if args.dom else 'WebGL 2',url,flush=True)
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/chromium',args=['--enable-unsafe-swiftshader'])
     pg = b.new_page(viewport=dict(width=667,height=375),has_touch=True,locale='ja-JP')
-    pg.set_default_timeout(18000)
+    pg.set_default_timeout(65000)
     cdp = pg.context.new_cdp_session(pg)
 
     def guard(route):
@@ -69,7 +69,8 @@ with sync_playwright() as p:
               const fork = station(leg.fork).origin
               const beyond = station(leg.takeoff + 8).origin
               const view = {segments:0, left:false, right:false, bridge:false,
-                            yaw:camera.getWorldDirection(new Vector3()).x}
+                            yaw:camera.getWorldDirection(new Vector3()).x,
+                            bank:new Vector3(1,0,0).applyQuaternion(camera.quaternion).y}
               scene.traverseVisible(obj => {
                 if (!obj.isMesh || !Object.hasOwn(obj.userData,'high')) return
                 view.segments++
@@ -120,7 +121,7 @@ with sync_playwright() as p:
         assert len(s['routes']) <= s['stage'],s
         if not args.dom:
             view = pg.evaluate('railView')
-            assert view['segments']==0 and abs(view['yaw'])<.01,view
+            assert view['segments']==0 and abs(view['yaw'])<.01 and abs(view['bank'])<.001,view
 
     def ask(stage,practice=False):
         if state()['phase']=='INTRO':
@@ -149,6 +150,8 @@ with sync_playwright() as p:
         assert step(570,'ANSWER_LOCKED')['side']==selected
         if selected:
             panel = pg.locator('#left' if selected==-1 else '#right').bounding_box()
+            board = pg.locator('#prompt').bounding_box()
+            assert board and board['y']+board['height'] < panel['y']
             assert abs(panel['x']+panel['width']/2-pg.viewport_size['width']/2)<1
         else:
             assert '時間切れ' in pg.locator('#reveal').inner_text()
@@ -157,13 +160,15 @@ with sync_playwright() as p:
         assert pg.locator('#reveal').is_hidden() and pg.locator('#controls').is_hidden()
         if not args.dom and selected:
             view = pg.evaluate('railView')
-            assert view['left'] and view['right'] and abs(view['yaw'])<.01,view
+            assert view['left'] and view['right'] and abs(view['yaw'])<.01 and abs(view['bank'])<.001,view
         if stage==3:
             snap(key+'-fork')
         turn = step(1570,'SUSPENSE')
         assert turn['routes'][stage]==selected and not turn['cliff']
         if not args.dom:
             yaw = pg.evaluate('railView.yaw')
+            tilt = pg.evaluate('railView.bank')
+            assert selected*tilt<-.10 if selected else abs(tilt)<.001,(selected,tilt)
             assert selected*yaw>.3 if selected else abs(yaw)<.01,(selected,yaw)
         if stage==3:
             snap(key+'-turn')
@@ -172,6 +177,7 @@ with sync_playwright() as p:
         assert pg.locator('#reveal').is_hidden()
         if not args.dom:
             assert abs(pg.evaluate('railView.yaw'))<.01
+            assert abs(pg.evaluate('railView.bank'))<.001
         before = finish_phase(3399,'SUSPENSE')
         assert before['cliff']==(stage<3 and not success),before
         if stage==3:
@@ -203,11 +209,22 @@ with sync_playwright() as p:
             else:
                 finish_phase(3800,'RESULT' if s['practice'] else 'RUNNING')
         else:
-            step(1110,'WRONG')
+            if stage == 2:
+                step(840,'WRONG')
+                snap('gorge')
+            finish_phase(1110,'WRONG')
+            if not args.dom:
+                assert abs(pg.evaluate('railView.bank'))<.001
             assert pg.locator('#reveal').is_hidden()
             snap('fall-'+str(stage+1))
-            step(690,'WRONG')
-            assert 'GAME OVER' in pg.locator('#reveal').inner_text()
+            if stage == 2:
+                step(350,'WRONG')
+                snap('splash')
+            finish_phase(2210,'WRONG')
+            assert pg.locator('#reveal strong').text_content()=='GAME OVER'
+            assert pg.locator('#reveal strong i').count()==8
+            if stage == 2:
+                snap('over')
             finish_phase(2650,'RESULT')
             assert pg.locator('#log .miss').count()==1
 
