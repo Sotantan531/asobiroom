@@ -34,7 +34,7 @@ function mission(s, rooms) {
     return;
   }
   const area = type => rooms.get(s.sites.find(q => q.type === type)?.room);
-  if (s.escape) s.hint = '開いた鉄扉を抜け、地下通路の奥へ。';
+  if (s.escape) s.hint = '封印室の東の格子を抜け、地下通路の奥へ。';
   else if (s.altar) s.hint = '祭壇の跡から階段を下りる。石盤は三度回す。';
   else if (s.found === 5) s.hint = '五つの欠片を祭壇に戻す。';
   else if (!s.key) s.hint = (area('key') || '修道院') + 'に古い鍵が残されている。';

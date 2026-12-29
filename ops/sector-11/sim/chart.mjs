@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {buildMap} from '../../../sector-11/world/map.js';
 import {placeNames} from '../../../sector-11/interface/folio.js';
-import {clue, story, survey, titles} from '../../../sector-11/interface/survey.js';
+import {clue, reflection, story, survey, titles} from '../../../sector-11/interface/survey.js';
 
 const map=buildMap(),memo=survey(map);
 const roomIds=map.rooms.map(r=>r.id).sort();
@@ -22,6 +22,33 @@ for(const level of ['easy','normal','hard','nightmare']){
   const s=run(level);
   memo.trace(s);
   assert.equal(memo.trail.length,1);
+  // No clues from behind a wall, from an unseen item or from a previous
+  // run. In particular, remember the abbot's shortcut only after a visit.
+  const review=run(level);
+  review.time=100;
+  review.found=1;
+  const check=(room,pattern)=>{
+    review.player.room=room;
+    const advice=reflection(review);
+    if(['hard','nightmare'].includes(level))assert.equal(advice,'捕まるまでの足跡');
+    else assert.match(advice,pattern);
+    assert.equal(memo.trail.length,1);
+  };
+  check('reading',/本棚/);
+  review.visited.add('abbot');
+  check('reading',/東高廊/);
+  check('belfry',/鐘を鳴らす/);
+  review.bellWait=16;
+  check('tower',/余韻/);
+  review.player.material='stairs';
+  check('library',/踊り場/);
+  review.player.material='stone';
+  check('ossuary',/石棺/);
+  check('chapel',/階段が二つ/);
+  check('seal',/長押し/);
+  review.escape=true;
+  check('seal',/東の格子/);
+  check('escape',/分岐/);
   const hard=['hard','nightmare'].includes(level);
   const entry=memo.leaf(1),base=memo.leaf(0);
   assert.ok(entry.contains(s.player.x,s.player.z));

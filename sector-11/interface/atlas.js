@@ -1,4 +1,4 @@
-import {survey,story,pageNames,clue} from './survey.js';
+import {survey,story,pageNames,clue,reflection} from './survey.js';
 import {folio,inset} from './folio.js';
 
 const at=id=>document.getElementById(id);
@@ -63,13 +63,6 @@ export function atlas({map,prefs,signal,phase,pause,resume,sync}){
     at('mapClue').textContent=empty?'この階にはまだ足跡がない。':review()?reflection(s):clue(s);
     at('itinerary').scrollTop=0;
     inform();page.home();draw();
-  }
-  function reflection(s){
-    if(s.level==='hard'||s.level==='nightmare')return '捕まるまでの足跡';
-    if(s.escape)return '逃げ道は一つではない。分岐を覚えておこう。';
-    if(s.time<60&&!s.found)return '石像を見たまま、横や後ろへ逃げよう。';
-    if(s.level==='easy')return '走ると足音が遠くまで響く。';
-    return '石像も扉を開ける。次の曲がり角を探そう。';
   }
   function show(){
     if(dialog.open||!s||(!review()&&!['play','paused'].includes(phase())))return;

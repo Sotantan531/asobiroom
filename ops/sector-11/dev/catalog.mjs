@@ -62,6 +62,25 @@ export function cathedralCatalog(installed,route,candidate){
   // These objects live in quoted script literals. Re-encode just one
   // field, preserving library escaping and adjacent game data verbatim.
   const q=s=>JSON.stringify(s).slice(1,-1);
+  // Do not count a completion of the separate multiplayer laboratory
+  // as a clear of this single-player game. Leave its record intact.
+  const history="if(/^sector-(01|02|03|04|11)$/.test(id)){";
+  const exclude="if(/^sector-(01|02|03|04)$/.test(id)){";
+  const stat="(b.sector02.length ? Math.min(...b.sector02).toFixed(1) + '秒' : '未記録') +";
+  const clock=" '</p><p>隔離区画11 NORMAL：' + "+
+    "(Number.isFinite(b.sector11?.[1]) && b.sector11[1]>0 ? "+
+    "Math.floor(b.sector11[1]/60)+'分'+(Math.floor(b.sector11[1]*10+1e-7)%600/10).toFixed(1)+'秒' : '未記録') +";
+  // The portal also has a second, compact keyword/mode filter.
+  const ranked="const ranked = new Set(['bowling','darts','gunman','hanger-toss','homerun-impact','zero-dive']);";
+  const withRanked=ranked.replace("['bowling'", "['sector-11','bowling'");
+  if(first){
+    lib=once(lib,q(history),q(exclude),'separate TEST LAB history');
+    lib=once(lib,q(stat),q(stat+clock),'normal best time');
+    lib=once(lib,q(ranked),q(withRanked),'ranking filter');
+  }else{
+    assert(lib.includes(q(exclude))&&lib.includes(q(clock))&&lib.includes(q(withRanked)),
+      'catalog history, difficulty and ranked filter');
+  }
   function object(s,start,props,expected,name){
     const pos=s.indexOf(q(start));
     assert(pos>=0,name);

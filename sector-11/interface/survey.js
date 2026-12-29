@@ -147,3 +147,26 @@ export function clue(s){
   const quest=!s.key?'2階の院長室で鍵を探す':!s.gear?'1階の禁書庫で歯車を探す':!s.lever?'地下の歯車室で格子を開く':'';
   return [quest,'欠片　'+areas.join('、')].filter(Boolean).join('\n');
 }
+
+// A loss can teach a counter-move. The chart only needs the player's
+// landing, route, actions and progress. No hidden threat data is requested.
+export function reflection(s){
+  if(s.level==='hard'||s.level==='nightmare')return '捕まるまでの足跡';
+  const {room,material}=s.player;
+  if(s.escape){
+    if(room==='seal')return '石盤を回したら、階段を見たまま東の格子へ。';
+    return '逃げ道は一つではない。分岐を覚えておこう。';
+  }
+  if(room==='seal')return '石盤は長押しで三度回せる。先に退路を確かめよう。';
+  if(s.time<60&&!s.found)return '石像を見たまま、横や後ろへ逃げよう。';
+  if(room==='reading'&&s.visited.has('abbot'))return '院長室から東高廊へも抜けられる。';
+  if(room==='tower'||room==='belfry')
+    return s.bellWait>0?'鐘の余韻が残るうちに、塔から離れよう。':'鐘を鳴らすと、一体が音を追う。';
+  if(material==='stairs')return '階段では、踊り場の先と背後を交互に見よう。';
+  if(room==='library'||room==='reading')return '本棚の角を大きく回り、次の通路を見渡そう。';
+  if(room==='ossuary')return '石棺を回って距離を取り、別の階段へ。';
+  if(room==='chapel')return '地下礼拝堂には、納骨堂へ戻る階段が二つある。';
+  if(room==='nave'||room==='altar')return '柱で石像が隠れる前に、距離を取ろう。';
+  if(s.level==='easy')return '走ると足音が遠くまで響く。';
+  return '石像も扉を開ける。次の曲がり角を探そう。';
+}
