@@ -1,6 +1,7 @@
 import {PI,TAU,span,cos,sin,hypot,abs,add,min,max,mix,unit,circle,rand} from '../engine/mason.js';
 import {base} from '../engine/yard.js';
 import {pointed,archMesh,piers} from './tracery.js';
+import {newel,spindle} from '../world/rails.js';
 import {coping,crest} from './coping.js';
 import {window} from './glass.js';
 import {vaults} from './vault.js';
@@ -150,7 +151,7 @@ function jamb(m,c,damp){
     m.paint('mould').box(0,-.087,0,w+r*5.98,.094,d+.34,.018);
   }
 }
-function balustrade(m,w,h,n,style) {
+export function balustrade(m,w,h,n,style) {
   const timber=style==='wood', mat=timber?'oak':'stone', trim=timber?'brass':'mould';
   const step=w/n;
   m.paint(timber?'wood':'shade').box(0,.005,0,w,.117,.194,.014);
@@ -160,19 +161,28 @@ function balustrade(m,w,h,n,style) {
     m.paint('wood').box(0,h-.104,0,w,.115,.21,.021);
     m.paint(trim,.86).box(0,h-.067,0,w,.026,.229,.006);
   }else coping(m,w,h,n);
-  const v=h-.264,r=timber?.034:.056;
+  const v=h-.264,profile=spindle(h,timber,m.far);
   for(let i=0;i<=n;i++){
     const x=(i/n-.5)*w;
-    const profile=m.far?[[0,.065],[v,.057]]:[[0,r*1.45],[v*.114,r*1.29],[v*.174,r*.88],
-      [v*.251,r*1.02],[v*.353,r*.92],[v*.638,r*.77],[v*.69,r*1.07],[v*.756,r*1.31],[v*.84,r*1.15],[v,r*1.46]];
-    m.paint(mat).lathe(x,.143,0,profile,m.far?4:7);
+    m.paint(mat).lathe(x,.143,0,profile,m.far?timber?4:6:7);
     if(!timber&&i<n){
-      m.paint('mould').tube(pointed(x+step*.5,.14+v*.713,0,step,v*.254,m.far?3:6),.047,m.far?4:7);
+      const rib=pointed(x+step*.5,.14+v*.713,0,step,v*.254,m.far?3:6);
+      const top=h-.122,g=.048;
+      for(let j=1;j<rib.length;j++){
+        const [a,y]=rib[j-1],[b,t]=rib[j];
+        m.paint('stone',.73);
+        m.face([a,y,g],[b,t,g],[b,top,g],[a,top,g],
+          [[a,y],[b,t],[b,top],[a,top]],null,[.92,.92,.61,.61]);
+        m.face([b,t,-g],[a,y,-g],[a,top,-g],[b,top,-g],
+          [[b,t],[a,y],[a,top],[b,top]],null,[.92,.92,.61,.61]);
+        m.paint('shade').face([a,y,-g],[b,t,-g],[b,t,g],[a,y,g]);
+      }
+      m.paint('mould').tube(rib,.047,m.far?4:7);
       if(!m.far&&h>.95){
         for(const s of [-1,1])m.paint('shade').tube(pointed(x+step*.5,.14+v*.69,s*.048,step,.262*v,6),.018,5);
       }
     }
-    if((i===0||i===n||(w>5.1&&i%6===0))&&h>.9){
+    if(newel(i,n,w,h)){
       m.paint(mat).box(x,0,0,.172,h+.104,.224,.014);
       m.paint(trim).box(x,h+.072,0,.226,.053,.258,.009);
       if(timber)m.paint('oak').ball(x,h+.201,0,.084,.085,.084,8,5);

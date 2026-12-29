@@ -52,8 +52,16 @@ def box(a):
     kind=a.get('kind')
     if kind!='support':
         sx,sz,dist=mask([40,37],6,nx*2,nz*2,.09)
-        sy=slice_axis(y+h*.5,h*.5,8,ny*2)
-        occ[sy,sz,sx]|=(dist<=.042)[None,:,:]
+        rise=a.get('rise',0)
+        sy=slice_axis(y+h*.5,h*.5+abs(rise)*w*.5,8,ny*2)
+        inside=(dist<=.042)[None,:,:]
+        if rise:
+            dx=(np.arange(sx.start,sx.stop,dtype='f')+.5)/6-40-x
+            dz=(np.arange(sz.start,sz.stop,dtype='f')[:,None]+.5)/6-37-z
+            base=y+rise*np.clip(dx*c-dz*s,-w*.5,w*.5)
+            dy=np.arange(sy.start,sy.stop,dtype='f')[:,None,None]/6-8-base[None,:,:]
+            inside=inside & (dy<h) & (dy>-1/6)
+        occ[sy,sz,sx]|=inside
     if kind in ['roof','flight','slab','canopy','spandrel']:return
     for i,height in enumerate([-4,0,6]):
         if height>y+h+.03 or height+.72<y:continue
@@ -63,7 +71,9 @@ def box(a):
         a0=np.clip((y-height)/.72,0,1)
         amp=(1-.68*a0)*min(1,h*4)*(.93 if kind in ['wall','pier','shelf','foot'] else .81)
         k=1-amp*(.49*np.exp(-g*2.98)+.51*np.exp(-g*16.84))
-        if kind=='optical':np.minimum(cores[sz,sx,i],k,out=cores[sz,sx,i])
+        # A carved capital and its spindle form one foot. They can cast
+        # overlapping shadows, but shouldn't stack several contact stains.
+        if kind in ['optical','newel','abacus','baseRoll','capital','tracery','capstone']:np.minimum(cores[sz,sx,i],k,out=cores[sz,sx,i])
         else:contact[sz,sx,i]*=k
 for item in data['geometry']:box(item)
 contact=np.clip(contact*cores,.15,1)

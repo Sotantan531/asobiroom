@@ -113,7 +113,8 @@ for(const r of map.rails) {
   const point=(u,h,w)=>({x:r.x+c*u+s*w,y:r.y+h,z:r.z-s*u+c*w});
   const boxes=map.boxes.filter(o=>['coping','sill','rail'].includes(o.kind) && o.x===r.x && o.z===r.z &&
     o.y>=r.y-1e-6 && o.y<=r.y+r.h && o.rot===r.rot);
-  const cylinders=map.cylinders.filter(o=>o.kind==='baluster' && o.room===r.room && o.y===r.y &&
+  const cylinders=map.cylinders.filter(o=>o.kind==='baluster' && o.room===r.room &&
+    o.y>=r.y && o.y+o.h<=r.y+r.h && o.y<r.y+r.h/2 && o.y+o.h>r.y+r.h/2 &&
     Math.abs((o.x-r.x)*s+(o.z-r.z)*c)<1e-6 && Math.abs((o.x-r.x)*c-(o.z-r.z)*s)<=r.w/2+1e-6);
   const local=createSpace({floors:map.floors,boxes,cylinders});
   const through=(u,h,solid=false)=>local.hit(point(u,h,-.24),point(u,h,.24),solid);

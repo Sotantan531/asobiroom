@@ -1,4 +1,5 @@
 import {PI,hypot,rand} from '../engine/mason.js';
+import {capStones} from '../world/rails.js';
 import {foil,leaf} from './tracery.js';
 
 // One carved cap every two arches. The two narrow throats under the lip
@@ -31,9 +32,8 @@ export function coping(m,w,h,n){
   }
   m.paint('shade',.64).box(0,h-.114,0,w,.098,.169);
   const r=rand(1387+n);
-  for(let i=0;i<n;i+=2){
-    const a=w*(i/n-.5)+.002,b=w*(Math.min(i+2,n)/n-.5)-.002;
-    const sc=.781+.254*r(),u=r(),v=r(),e=Math.min(.009,(b-a)*.1);
+  capStones(w,n,(a,b,e)=>{
+    const sc=.781+.254*r(),u=r(),v=r();
     const rows=[section(a,h,1,.53,r),section(a+e,h,0,.95,r),
       section(b-e,h,0,.93,r),section(b,h,1,.55,r)];
     m.paint('coping',sc);
@@ -41,7 +41,7 @@ export function coping(m,w,h,n){
       const l=rows[j-1],q=rows[j],face=[l[k-1],q[k-1],q[k],l[k]];
       m.face(...face.map(a=>a.point),face.map(k=>[u+k.point[0],v+k.arc]),null,face.map(a=>a.ao));
     }
-  }
+  });
 }
 
 // Pier with a socketed, pierced quatrefoil crest. Repeat ornament on

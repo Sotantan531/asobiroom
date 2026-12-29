@@ -1,3 +1,5 @@
+import {newel,capStones,infill} from './rails.js';
+
 // Survey drawing. +X east, -Z north. Floors are rectangles by their edges,
 // features are positioned by their centre. Height is absolute above the nave.
 export const PI = Math.PI, E = PI / 2, W = -E, N = PI, S = 0;
@@ -110,13 +112,35 @@ export function plan() {
     const n=Math.max(1,Math.round(w/(style==='wood'?.24:.53)));
     m.rails.push({room,x,y,z,w,rot,h,style,n});
     box(x,y,z,w,h,.17,rot,{opaque:false,kind:'rail'});
-    box(x,y+.005,z,w,.13,.166,rot,{solid:false,kind:'sill'});
+    box(x,y+.005,z,w-.024,.13,.166,rot,{solid:false,kind:'sill'});
     // Only the continuous inner course is opaque. Neither a bevel nor
     // the recessed mortar between carved blocks fills the full handrail
     // envelope when seen at a shallow angle from the gallery.
-    box(x,y+h-.132,z,w-.016,.113,.158,rot,{solid:false,kind:'coping'});
+    box(x,y+h-.141,z,w-.016,.124,.166,rot,{solid:false,kind:'coping'});
+    const timber=style==='wood',v=h-.264;
+    if(!timber){
+      const c=Math.cos(rot),s=Math.sin(rot);
+      capStones(w,n,(a,b,e)=>{
+        const offset=(a+b)/2;
+        box(x+c*offset,y+h-.019,z-s*offset,b-a-e*2,.021,.136,rot,{solid:false,kind:'capstone'});
+      });
+      const step=w/n,head=infill(step,v);
+      for(let i=0;i<n;i++)for(const side of [-1,1]){
+        const t=step*(i+.5+.25*side)-w*.5;
+        box(x+c*t,y+head.y,z-s*t,step*.5,head.height,.09,rot,
+          {solid:false,kind:'tracery',rise:-side*head.rise});
+      }
+    }
     for(let i=0;i<=n;i++){
-      post(x1+(x2-x1)*i/n,y,z1+(z2-z1)*i/n,style==='wood'?.022:.038,h,{solid:false,kind:'baluster'});
+      const px=x1+(x2-x1)*i/n,pz=z1+(z2-z1)*i/n;
+      post(px,y+.143,pz,timber?.022:.038,v,{solid:false,kind:'baluster'});
+      if(newel(i,n,w,h)){
+        box(px,y,pz,.145,h+.104,.198,rot,{solid:false,kind:'newel'});
+        box(px,y+h+.073,pz,.212,.051,.242,rot,{solid:false,kind:'abacus'});
+      }else if(!timber){
+        post(px,y+.143,pz,.052,v*.124,{solid:false,kind:'baseRoll'});
+        post(px,y+.143+v*.719,pz,.057,v*.281,{solid:false,kind:'capital'});
+      }
     }
   }
   function ramp(x1,y1,z1,x2,y2,z2,w,style='stone',rails='both',steps=Math.round((y2-y1)/.175)) {
