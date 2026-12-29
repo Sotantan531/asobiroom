@@ -1,11 +1,4 @@
-const radius = 14; // garden hearing distance
-const surfaces = {
-  stone:  { pace:1,    contact:1,   scratch:1,   high:4550 },
-  wet:    { pace:1.06, contact:.96, scratch:.88, high:5270 },
-  stairs: { pace:.96,  contact:1.1, scratch:.91, high:5120 },
-  wood:   { pace:.89,  contact:1,   scratch:.77, high:3020 },
-  carpet: { pace:.92,  contact:.69, scratch:.48, high:2010 },
-};
+import {radius,surfaces} from './hearing.js';
 const vary = span => 1 + (Math.random() * 2 - 1) * span;
 const order = (last, count) => (last + 1 + Math.floor(Math.random()*(count-1))) % count;
 

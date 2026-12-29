@@ -94,6 +94,8 @@ with tempfile.TemporaryDirectory() as scratch:
         cast(b,-19.3,3.8,z,13,11,1)
         cast(b,-26.5,7.2,z,23,15,1)
     cast(b,6.91,-.46,10.9,4.15,7.2,1)
+    cast(b,17.77,-.61,-12.41,4.85,7.9,1)
+    cast(b,21.35,-1.48,-6.26,4.35,7.5,1)
 x0=a.copy()
 a=gaussian_filter(a,.68)*.84+gaussian_filter(a,2.02)*.16
 b=gaussian_filter(b,.99)*.86+gaussian_filter(b,3.12)*.14

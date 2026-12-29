@@ -15,7 +15,7 @@ export function createExperience(callbacks) {
   let current = 'boot', state = null;
   const playing = () => current === 'play' && !document.hidden && !globalThis.AsobiRoom?.clock?.paused;
   const bindings = controls({ ...callbacks, signal, state:() => state, playing });
-  const hud = display(prefs);
+  const hud = display(prefs,callbacks.blocked);
   const screens = menus({book, audio, signal, callbacks, phase:() => current});
   const charts = atlas({ ...callbacks, prefs, signal, phase:() => current });
   function progress(fraction) {

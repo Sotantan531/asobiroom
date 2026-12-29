@@ -65,7 +65,8 @@ function shift(a, b) {
   return Math.atan2(b.y - a.y, horizontal(a,b));
 }
 export function pilot(map, sim, opts = {}) {
-  const s = sim.state, p = s.player, hunters = s.hunters;
+  const s = sim.state, p = s.player;
+  let hunters = opts.recall ? [] : s.hunters;
   const aspect = opts.aspect || 16/9;
   const doorBodies = s.doors.map(d => doorShape(d));
   const gateBodies = s.gates.map(g => gateShape(g));
@@ -77,7 +78,7 @@ export function pilot(map, sim, opts = {}) {
   let index = 0, path = [], at = 0, next = 0, refresh = true;
   let route = null, waypoint, attention, stepHint, stuck = 0;
   let pass = 0;
-  const inView = h => h.visible || !sim.blocked(sim.camera(aspect), eye(h));
+  const inView = h => opts.recall || h.visible || !sim.blocked(sim.camera(aspect), eye(h));
 
   function update() {
     s.doors.forEach((d,i) => doorShape(d, d.angle, doorBodies[i]));
@@ -132,17 +133,26 @@ export function pilot(map, sim, opts = {}) {
     while (index < trip.length) {
       route = typeof trip[index] === 'string' ? s.sites.find(q => trip[index] === q.id) : trip[index];
       if (!route) throw Error('Unknown destination ' + trip[index]);
-      const done = route.type === 'visit' ? s.visited.has(route.room) :
+      // Familiar route trials check the actual plinth from within use
+      // range, at which point the interaction can be seen on screen.
+      const done = route.type === 'stand' ? s.fragments.has(route.group) ||
+        (horizontal(route,p) <= REACH.use - .04 && reachable(space,sim.camera(aspect),route) &&
+          !s.sites.some(q=>q.id===route.id&&!q.taken)) :
+        route.type === 'visit' ? s.visited.has(route.room) :
         route.taken || (route.type === 'bell' && s.bellWait > 0);
       if (!done) break;
       index++;
       refresh = true;
     }
     if (index === trip.length) return false;
+    const recalled = opts.recall?.observe();
+    if (recalled) hunters = recalled.targets;
     update();
     let face = null, use = null, wait = false;
     const camera = sim.camera(aspect);
-    const danger = hunters.slice().sort((a, b) => distance(p, a) - distance(p, b));
+    const danger = hunters.slice();
+    if (recalled?.bearing) danger.push(recalled.bearing);
+    danger.sort((a, b) => distance(p, a) - distance(p, b));
     const nearby = !opts.forward && danger.find(h => distance(h, p) < 12 && inView(h));
     if (nearby) face = eye(nearby);
     if (route.type !== 'visit' && route.type !== 'exit' &&

@@ -162,8 +162,26 @@ export function window(yard,cut){
     return;
   }
   if(type==='grille'){
-    const id='grille:'+w+':'+h+':'+rise;
-    yard.put(yard.design(id,m=>grille(m,w,h,rise)),p);
+    const id='grille:'+w+':'+h+':'+rise+(cut.lightwell?':sky':'');
+    yard.put(yard.design(id,m=>{
+      grille(m,w,h,rise);
+      if(!cut.lightwell)return;
+      // A deep return on every side. From the tunnel the far sky is
+      // visible only between the inner and outer courses of iron.
+      const depth=1.73;
+      m.paint('daylight').box(0,.216,depth,w,.936+rise,.044);
+      m.paint('shade').box(0,-.037,depth*.5,w,.065,depth);
+      m.paint('shade').box(0,h+rise+.012,depth*.5,w,.048,depth);
+      for(const s of [-1,1]){
+        m.paint('damp').box(s*(w/2+.037),0,depth*.5,.08,h+rise,depth);
+      }
+      for(let i=-4;i<=4;i++){
+        const x=w*i/9;
+        m.paint('iron',.631).box(x,0,depth-.135,.037,h+rise,.037);
+      }
+      for(const v of [.201,.635,1.023,1.34])m.paint('iron').box(0,v,depth-.162,w,.035,.049);
+      m.paint('mould').box(0,-.057,.816,w,.297,1.12,.031);
+    }),p);
     return;
   }
   if(!['door','glass','entry','iron'].includes(type))return;

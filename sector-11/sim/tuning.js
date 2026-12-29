@@ -7,10 +7,10 @@ export const STATUE = Object.freeze({ r: 0.428, height: 2.005 });
 export const NAV = Object.freeze({ r: 0.443, height: STATUE.height, step: 0.28 });
 export const REACH = Object.freeze({ contact: 0.4, attack: 0.52, use: 1.9, exit: 1.35 });
 export const LEVELS = Object.freeze({
-  easy:      { dash: 3, recovery: 4, near: 1.9, far: 2.9, start: 3, end: 10, memory: 3, flank: 0.55 },
-  normal:    { dash: 3, recovery: 6, near: 2.4, far: 3.5, start: 2, end: 8, memory: 5, flank: 1 },
-  hard:      { dash: 3, recovery: 6, near: 2.4, far: 3.5, start: 2, end: 8, memory: 8, flank: 1.35 },
-  nightmare: { dash: 2.5, recovery: 7, near: 2.4, far: 4.15, start: 1.25, end: 6.5, memory: 12, flank: 1.6 },
+  easy:      { dash: 3, recovery: 4, near: 1.9, far: 2.9, start: 3, end: 10, memory: 3, flank: 0.55, notice: 9, observe: 0.85, rounds: 3 },
+  normal:    { dash: 3, recovery: 6, near: 2.4, far: 3.5, start: 2, end: 8, memory: 5, flank: 1, notice: 13, observe: 0.52, rounds: 2 },
+  hard:      { dash: 3, recovery: 6, near: 2.4, far: 3.5, start: 2, end: 8, memory: 8, flank: 1.35, notice: 20, observe: 0.23, rounds: 1 },
+  nightmare: { dash: 2.5, recovery: 7, near: 2.4, far: 4.15, start: 1.25, end: 6.5, memory: 12, flank: 1.6, notice: 28, observe: 0, rounds: 0 },
 });
 export const MECHANISM = Object.freeze({
   swing: Math.PI / 2, crack: 0.24, speed: 2.35, acceleration: 13,

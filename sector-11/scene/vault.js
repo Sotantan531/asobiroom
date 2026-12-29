@@ -97,6 +97,7 @@ export function vaults(yard,map){
   for(const q of [['ossuary',-7,-8,4,24],['ossuary',4,4,11,24],
     ['undercroft',-36,-1,-7,5],['undercroft',-25,-8,-15,-1],
     ['undercroft',-7,-25,-1.38,-8],['undercroft',1.38,-25,4,-8],['undercroft',-1.38,-16.24,1.38,-8],
+    ['undercroft',4,-15.78,9,-10.18],
     ['works',11,6,22,24],['seal',-9,-34,9,-25],['escape',9,-33,34,-9],['escape',21,-9,27,5.63]]){
     slab(...q,-.233,'damp');
   }
@@ -109,6 +110,7 @@ export function vaults(yard,map){
   low('undercroft',-25,-8,10,7,2,1);
   low('undercroft',-7,-25,5,17,1,3);
   low('undercroft',-2,-16,6,8,1,2);
+  low('undercroft',4,-15.78,9,5.6,2,1);
   low('seal',-9,-34,18,9,3,2);
   low('escape',9,-33,25,7,4,1);
   low('escape',13,-26,7,12,1,2);

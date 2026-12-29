@@ -31,6 +31,9 @@ def survey(browser, out):
     q('#pauseSettings').tap()
     q('[data-pane=picturePrefs]').tap()
     q('select[name=chart]').select_option('always')
+    q('[data-pane=audioPrefs]').tap()
+    assert not q('input[name=captions]').is_checked()
+    q('input[name=captions]').tap()
     q('#options [data-close]').tap()
     q('#openAtlas').tap()
     assert q('#chartBack').text_content() == '一時停止へ戻る'
@@ -62,6 +65,16 @@ def survey(browser, out):
     }""")
     if out:
         p.screenshot(path=out/'mini.png')
+    p.evaluate("""()=>{
+        const p=test.expose().player;
+        test.event('stoneFoot',{x:p.x+3,y:p.y+3.45,z:p.z+3,id:0,material:'stone'});
+        test.event('escape',{});
+    }""")
+    assert q('#stoneSound').is_visible()
+    if out:
+        p.screenshot(path=out/'caption.png')
+    p.evaluate("test.set({time:8.12})")
+    assert q('#stoneSound').is_hidden()
     results=[]
     for w,h in SIZES:
         p.set_viewport_size(dict(width=w, height=h))
@@ -127,6 +140,7 @@ def survey(browser, out):
     p.reload()
     p.wait_for_function('!!window.test')
     assert p.evaluate('test.ux.prefs.chart')=='always'
+    assert p.evaluate('test.ux.prefs.captions') is True
     p.close()
     # A desktop user who was steering with the mouse should have the same
     # controls on return. A user of drag-only controls is never auto-locked.

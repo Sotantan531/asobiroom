@@ -223,6 +223,24 @@ body:not(.touch) #hud :is(#run,#stick,#use), .touch #prompt kbd { display: none 
   transition: opacity .32s ease-out;
 }
 #message.active { opacity: 1 }
+#stoneSound {
+  position: absolute;
+  pointer-events: none;
+  left: 50%;
+  bottom: max(calc(var(--bottom) + 2px), 4.25%);
+  transform: translateX(-50%);
+  color: #e9e3d7;
+  font: 400 clamp(12px, calc(19 * var(--u)), 25px)/1.6 Liturgy, "Yu Mincho", serif;
+  letter-spacing: .062em;
+  text-shadow: 0 1px 2px #000;
+  white-space: nowrap;
+  padding: .09em .82em;
+  background-color: #070a0dcc;
+  border-block: 1px solid #b3a1886b;
+}
+@media (orientation: portrait) {
+  #stoneSound { bottom: auto; top: max(calc(var(--top) + 138px), 27%); }
+}
 #message.major {
   letter-spacing: .17em;
   color: var(--bright);
@@ -240,6 +258,8 @@ body:not(.touch) #hud :is(#run,#stick,#use), .touch #prompt kbd { display: none 
     bottom: max(9%, calc(var(--safe-b) + 70 * var(--u)));
     max-width: min(62vw, calc(100% - 2 * max(var(--safe-x), var(--safe-r)) - 490 * var(--u)));
   }
+  #stoneSound { bottom: max(var(--bottom), 2.25%); }
+  #message:has(+ #stoneSound:not([hidden])) { bottom: max(12%, calc(var(--bottom) + 31px)); }
   #prompt { padding-inline: .9em }
 }
 @media (max-height: 350px) and (orientation: landscape) {

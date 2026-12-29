@@ -23,6 +23,7 @@ function options(saved, canChooseNightmare) {
     quality: qualities.includes(saved.quality) ? saved.quality : 'auto',
     brightness: number(saved, 'brightness', .8, 1.35, 1),
     sound: flag(saved, 'sound', true),
+    captions: flag(saved, 'captions', false),
     volume: number(saved, 'volume', 0, 100, 80),
   };
 }

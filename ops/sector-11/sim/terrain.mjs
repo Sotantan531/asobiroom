@@ -55,7 +55,18 @@ for (const profile of [PLAYER, STATUE]) for (const dir of [-1,1]) {
     assert(Math.abs(p.y - (dir > 0 ? ramp.y2 : ramp.y1)) < 0.05);
   }
   const spiral = map.spirals[0];
-  for (const radius of [1.44, 1.72, 1.91, 2.12, 2.36]) {
+  // At the lip, a statue's shoulders used to clip 4–6 cm of the real oak
+  // handrail on the two outermost paths. Check those contacts explicitly
+  // and run all five paths from the nearest body-clear positions.
+  const tight = profile === STATUE;
+  const radii = tight ? [1.5, 1.72, 1.91, 2.12, 2.27] : [1.44, 1.72, 1.91, 2.12, 2.36];
+  for (const edge of [1.44,2.36]) {
+    const theta=spiral.start+spiral.arc*.5;
+    const x=spiral.x+edge*Math.cos(theta),z=spiral.z+edge*Math.sin(theta);
+    assert.equal(Boolean(unlocked.collision(x,3,z,profile)),tight);
+  }
+  assert.ok(unlocked.collision(25.242,0,-15.095,profile),'foot inside the lower newel');
+  for (const radius of radii) {
     function position(t) {
       const a = spiral.start + t * spiral.arc;
       return {

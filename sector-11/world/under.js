@@ -1,3 +1,4 @@
+import {crossing,vent} from './moon.js';
 import {arch,door,grille,windowBay,E,W,S,N} from './plan.js';
 
 export function catacombs(b) {
@@ -188,7 +189,7 @@ export function catacombs(b) {
   note('epitaph','十字架の裏書き','あれは祈っているのではない。目を伏せた者を数えている。',7.32,-4.76,-6.04);
   event('tremor',12.14,-6,-3.11);
 
-  zone('undercroft','聖遺物庫と地下回廊',[-36,-25,4,6,-4,0],'crypt');
+  zone('undercroft','聖遺物庫と地下回廊',[-36,-25,13,6,-4,0],'crypt');
   floor(-36,-1,-7,5,-4,'wet');
   floor(-25,-8,-15,-1,-4);
   floor(-7,-25,4,-8,-4);
@@ -210,11 +211,28 @@ export function catacombs(b) {
     prop('candles',x+.38,-4,-5.6);
   }
   across(-7,-25,-8,-4,0,[],.48,'damp');
-  across(4,-25,-8,-4,0,[],.48,'damp');
+  // The old funeral procession used the east gallery below the apse.
+  // Its grille opens to the escape fork only after the sealing wheel turns.
+  across(4,-25,-8,-4,0,[arch(-12.93,2.9,null,2.46,1.14)],.48,'damp');
+  floor(4,-15.78,13,-10.18,-4,'wet');
+  for(const z of [-15.78,-10.18])along(z,4,13,-4,0,[],.46,'damp');
+  for(const [z,d] of [[-15.34,1],[-10.62,-1]]){
+    pier(8.5,-4,z,.36,2.37,'crypt');
+    prop('lantern',8.5,-2.27,z+d*.35,d===1?S:N);
+    prop('candles',8.5+d*.62,-4,z+d*.45,d===1?S:N);
+  }
+  arcade(8.5,-15.34,8.5,-10.62,-1.72,1.3,.128,'crypt');
+  furniture('tomb',5.796,-4,-14.77,E,1.02,2.45,1.04);
+  prop('candles',6.714,-4,-13.912,S,.83);
+  furniture('tomb',11.112,-4,-11.1,W,1.02,2.45,1.04);
+  prop('candles',11.97,-4,-11.988,N,.9);
+  prop('lantern',12.7,-2.29,-15.16,W);
+  pool(8.41,-4,-12.99,4.71,2.36);
+  event('chain',12.67,-2.67,-12.87);
   for(const z of [-21.11,-16.46,-11.54]){
     pier(-2,-4,z,.43,2.33,'crypt');
     prop('lantern',-2.43,-2.31,z,W);
-    prop('lantern',3.74,-2.25,z+.37,W);
+    prop('lantern',3.74,-2.25,z>-12?-9.68:z+.37,W);
   }
   prop('hanging',-19.9,-1.52,-4.11,S,1,{chain:1.15});
   event('pebble',-22.5,-1.04,-4.21);
@@ -274,7 +292,7 @@ function finalPassage(b) {
   floor(21,-9,27,5.63,-4,'wet');
   along(-33,9,34,-4,0,[],.52,'damp');
   across(34,-33,-9,-4,0,[],.54,'damp');
-  across(13,-26,-9,-4,0,[],.54,'damp');
+  across(13,-26,-9,-4,0,[grille(-12.93,2.93,'postern','undercroft','dial',2.7)],.54,'damp');
   along(-26,9,13,-4,0,[],.5,'damp');
   along(-26,20,28,-4,0,[],.5,'damp');
   along(-14,20,28,-4,0,[],.52,'damp');
@@ -283,7 +301,8 @@ function finalPassage(b) {
   for(const z of [-20,-16])along(z,20,28,-4,0,[],.46,'damp');
   for(const x of [20,28])across(x,-26,-14,-4,0,[arch(-18,3.73,null,2.32,1.37)],.46,'damp');
   along(-9,13,34,-4,0,[arch(24,4.24,null,2.34,1.34)],.46,'damp');
-  for(const x of [21,27])across(x,-9,5.63,-4,0,[],.52,'damp');
+  across(21,-9,5.63,-4,0,[{...windowBay(vent.z,vent.w,vent.y,vent.h,vent.rise,'grille'),lightwell:true}],.52,'damp');
+  across(27,-9,5.63,-4,0,[],.52,'damp');
   along(5.63,21,27,-4,0,[],.26,'damp');
   gate('lastDoor','dial',24,-4,-2.1,5.72,3.65,.34,0,'exit');
   prop('finale',24,-4,-2.1);
@@ -308,6 +327,10 @@ function finalPassage(b) {
   }
   prop('hanging',24,-1.37,-18,0,1.22,{chain:1.08});
   plaque(16.25,-2.32,-32.72,S,'南の鉄門　↓','PORTA');
+  prop('well',crossing.x,crossing.y,crossing.z,E);
+  event('drip',crossing.x,-4,crossing.z);
+  pool(crossing.x+.34,-4,crossing.z,3.9,2.63);
   pool(24,-4,-11.4,5.44,2.69);
+  pool(24.91,-4,vent.z+.51,3.38,2.71);
   event('chain',24,-2.4,-2.15);
 }

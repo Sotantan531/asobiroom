@@ -1,4 +1,4 @@
-import {beam} from '../world/moon.js';
+import {beam,crossing,vent} from '../world/moon.js';
 import * as T from './three.js';
 import {optics} from './optics.js';
 import {encode} from './reflect.js';
@@ -93,6 +93,7 @@ void main(){
   float moon=cloud*uMoon;
   bool floorStone=id==0||id==3||id==13;
   bool underWell=id==13&&P.y< -3.818&&P.x>5.21&&P.x<8.84&&P.z>9.3&&P.z<11.73;
+  bool forkPool=id==13&&P.y< -3.818&&abs(P.x-${crossing.x})<1.28&&abs(P.z-(${crossing.z}))<1.38;
   bool paper=id==11||id==25;
   if(floorStone){
     vec2 water=texture(uPools,P.xz/80.+.5).rg;
@@ -102,8 +103,9 @@ void main(){
     if(id==13)wet=.56+.44*wet;
     if(id==3)wet=.37+.63*wet;
     puddle=smoothstep(.32,.432,basin+noise*.41-.153+(base.r-.61)*.27)*sat(n0.y);
-    if(underWell){
-      vec2 drop=vec2(abs(P.x-7.),abs(abs(P.z-10.57)-.66));
+    if(underWell||forkPool){
+      vec2 drift=forkPool?P.zx-vec2(${crossing.z},${crossing.x}):P.xz-vec2(7.,10.57);
+      vec2 drop=vec2(abs(drift.x),abs(abs(drift.y)-.66));
       float stain=smoothstep(.34,.73,1.-drop.y*1.46+.259*(noise-.5))*sat(n0.y);
       puddle=max(puddle,stain*(1.-smoothstep(.912,1.278,drop.x)));
     }
@@ -226,7 +228,7 @@ void main(){
   }
   vec3 n=normalFromMap(n0,P,vUV,(nr.xy*2.-1.)*relief);
   if(puddle>.025&&dist<14.){
-    vec2 ripple=underWell?wetTread(P):rings(P);
+    vec2 ripple=underWell||forkPool?wetTread(P,forkPool):rings(P);
     n=normalize(n+vec3(ripple,0.).xzy*puddle);
   }
   vec3 F=mix(vec3(.039),albedo,metal);
@@ -290,19 +292,55 @@ void main(){
   }else {
     // A narrow pool of cool light behind the stone pier. Edge reflections
     // on the damp treads and jamb come from the same sloping iron grate.
-    vec3 well=vec3(7.,-1.063,10.57)-P;
+    bool fork=P.z< -8.89&&P.x>12.77;
+    vec3 well=(fork?vec3(${crossing.x},-1.063,${crossing.z}):vec3(7.,-1.063,10.57))-P;
     float focus=exp(-dot(well.xz,well.xz)*.079);
-    vec3 rays=normalize(vec3(.247,1.,.453));
-    vec2 landed=P.xz+well.y*rays.xz/rays.y-vec2(7.,10.57);
+    vec3 rays=normalize(fork?vec3(-.658,1.,-.283):vec3(.247,1.,.453));
+    vec2 landed=well.y*rays.xz/rays.y-well.xz;
+    if(fork)landed=landed.yx;
     float shape=windowShadow(landed.x,landed.y,2.1,1.44);
     vec2 bars=abs(fract(landed/vec2(.225,.215)+.5)-.5);
     float spread=.053+well.y*.021;
     float gap=smoothstep(.11-spread,.136+spread,min(bars.x,bars.y));
     float ray=shape*gap*(P.y<-1.22?1.:0.);
     vec3 lunar=vec3(.512,1.079,2.243)*moon;
+    if(fork)lunar*=1.5;
     color+=shading(lambert,F,rough,normalize(well),V,n,length(well),.218)*lunar*focus*1.35;
     color+=shading(lambert,F,rough,rays,V,n,17.,.096)*lunar*ray*1.831;
-    if(id==13)color+=(.04+.114*film)*lunar*focus*puddle;
+    if(id==13&&puddle>.015){
+      // Reflect only directions which see the actual aperture. The slope
+      // changes which iron ribs can be seen from a wet patch. A constant
+      // blue term here would turn the whole puddle into a luminous disc.
+      vec2 slope=fork?vec2(-.31374,0.):vec2(0.,.31374);
+      float rt=(well.y-dot(well.xz,slope))/max(.03,R.y-dot(R.xz,slope));
+      vec2 image=R.xz*rt-well.xz;
+      if(fork)image=image.yx;
+      float pane=windowShadow(image.x,image.y,2.03,1.45);
+      vec2 reflectedBars=abs(fract(image/vec2(.225,.215)+.5)-.5);
+      float clear=smoothstep(.025,.294,min(reflectedBars.x,reflectedBars.y));
+      color+=lunar*(.003+pane*(.031+.145*clear))*(.131+film*film)*puddle*focus;
+    }
+    if(P.x>20.65&&P.x<27.35&&P.z> -9.28&&P.z< -2.18){
+      // The sloping drain is open to the same shaft as the library.
+      // Cast individual iron shadows on the wet run towards the final door.
+      vec3 toLight=vec3(21.,-1.536,${vent.z})-P;
+      vec3 L=normalize(vec3(-1.,.456,-.169));
+      vec2 uv=(toLight.x*L.zy/L.x)-toLight.zy;
+      float a=windowShadow(uv.x,uv.y,${vent.w},1.18);
+      float z=abs(fract(uv.x/.165333)-.5);
+      float opening=smoothstep(.067,.297,z)*a;
+      float nearDrain=exp(-dot(toLight,toLight)*.063);
+      vec3 blue=vec3(.381,.877,2.251)*moon;
+      color+=shading(lambert,F,rough,L,V,n,14.,.138)*blue*opening*2.42;
+      color+=shading(lambert,F,rough,normalize(toLight),V,n,length(toLight),.31)*blue*nearDrain*2.28;
+      if(id==13&&puddle>.015){
+        float t=abs(toLight.x)/max(.03,-R.x);
+        vec2 image=R.zy*t-toLight.zy;
+        float pane=windowShadow(image.x,image.y,${vent.w},1.23);
+        float rib=smoothstep(.018,.252,abs(fract(image.x/.165333)-.5));
+        color+=blue*(.005+pane*(.045+.194*rib))*(.12+film*film)*nearDrain*puddle;
+      }
+    }
   }
   if(id==23){
     // Pale stone receives slightly more diffuse interreflection. No emissive

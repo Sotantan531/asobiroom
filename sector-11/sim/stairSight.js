@@ -92,6 +92,19 @@ export function spiralSight(f,out) {
       p.y += 0.36 * rise;
       return p;
     },steps,true);
+    // Join successive railing posts for body contact only. In particular,
+    // a capsule on the aisle below cannot wedge between the first tread
+    // and the central column. The optical gaps above remain independent.
+    let a=track(0);
+    for (let i=1;i<=steps;i++){
+      const b=track(i/steps), dx=b.x-a.x, dz=b.z-a.z;
+      out.push(shape({
+        x:(a.x+b.x)/2, y:a.y-.088, z:(a.z+b.z)/2,
+        w:Math.hypot(dx,dz),h:1.24+rise,d:.118,
+        rot:-Math.atan2(dz,dx),opaque:false,
+      }));
+      a=b;
+    }
     tube(out,track,steps*2,-0.14,0.118);
     tube(out,track,steps*2,-0.201,0.046);
   }

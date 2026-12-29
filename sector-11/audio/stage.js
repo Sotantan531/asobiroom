@@ -1,25 +1,7 @@
 import { rooms } from './acoustics.js';
 
-// Listener coordinates are fixed at the origin in the Web Audio graph.
-// Move each emitter into listener space once, including head pitch. Yaw 0
-// faces -Z, positive yaw turns right, positive pitch looks up.
-export function listenerPoint(p) {
-  return {
-    x:p.x, y:p.y + 1.62, z:p.z,
-    left:Math.cos(p.yaw), turn:Math.sin(p.yaw),
-    flat:Math.cos(p.pitch), lift:Math.sin(p.pitch),
-  };
-}
-export function relative(ear, pos, height = 0) {
-  const x = pos.x - ear.x, y = pos.y + height - ear.y, z = pos.z - ear.z;
-  const forward = x*ear.turn - z*ear.left;
-  return {
-    x:x*ear.left + z*ear.turn,
-    y:y*ear.flat - forward*ear.lift,
-    z:-forward*ear.flat - y*ear.lift,
-    gap:Math.hypot(x, y, z),
-  };
-}
+import {listenerPoint,relative,barrier,wallLoss,stoneLevel} from './hearing.js';
+export {listenerPoint,relative};
 
 export function stage(ctx, cache, blocked) {
   const master = ctx.createGain();
@@ -84,20 +66,12 @@ export function stage(ctx, cache, blocked) {
   function move(v, now, first) {
     const p = relative(ear, v.point, v.height);
     if (now >= v.check) {
-      // Sample just short of the emitter. This keeps a sound on the door
-      // itself audible but still filters sounds from the other side.
-      const inset = Math.min(.26, p.gap*.21) / Math.max(.001,p.gap);
-      const y = v.point.y + v.height;
-      v.occluded = p.gap > .65 && blocked?.(ear, {
-        x:v.point.x + (ear.x-v.point.x)*inset,
-        y:y + (ear.y-y)*inset,
-        z:v.point.z + (ear.z-v.point.z)*inset,
-      });
+      v.occluded = barrier(ear,v.point,v.height,p.gap,blocked);
       v.check = now + .098;
     }
     const factor = Math.max(0,1 - p.gap / v.radius);
     const damping = v.occluded ? v.wall : 1;
-    const loss = v.stone ? factor ** 1.5 : (factor ** .8) / (1 + p.gap*v.rolloff);
+    const loss = v.stone ? stoneLevel(factor) : (factor ** .8) / (1 + p.gap*v.rolloff);
     const cutoff = v.occluded ? 680 + 700*v.wall : v.cutoff;
     // Avoid rapid pan jumps as a listener turns or crosses a door.
     function place(param, value) {
@@ -155,7 +129,7 @@ export function stage(ctx, cache, blocked) {
   function play(name, level, {
     rate = 1, delay = 0, offset = 0, duration, pan = 0, roomSend = true,
     point, height = 0, loop = false, radius = 35, rolloff = .09,
-    stone = false, cutoff = 9200, wall = .41,
+    stone = false, cutoff = 9200, wall = wallLoss,
   } = {}) {
     if (voices.size >= 36) {
       const victim = [...voices].find(v => !v.source.loop);

@@ -1,12 +1,15 @@
+import {captions} from './captions.js';
+
 // Update the DOM on state changes. Durations use simulation time, so reading
 // a pause menu never consumes a hint or lets input leak into the next scene.
-export function display(prefs) {
+export function display(prefs,blocked) {
   const hud = document.querySelector('#hud');
   const count = hud.querySelector('#count'), seal = hud.querySelector('#counter img');
   const run = hud.querySelector('#run'), use = hud.querySelector('#use');
   const meter = hud.querySelector('#stamina'), bar = meter.firstElementChild;
   const prompt = hud.querySelector('#prompt'), label = prompt.querySelector('span');
   const message = hud.querySelector('#message');
+  const subtitles = captions(hud.querySelector('#stoneSound'),prefs,blocked);
   let aim = '', progress = -1, remaining = -1, shards = -1, active = false;
   let until = 0, priority = 0;
 
@@ -19,6 +22,7 @@ export function display(prefs) {
     message.classList.add('active');
   }
   function reset() {
+    subtitles.reset();
     progress = -1;
     shards = -1;
     aim = '';
@@ -35,6 +39,7 @@ export function display(prefs) {
   }
   function event(kind, data, s) {
     switch (kind) {
+      case 'stoneFoot': subtitles.step(s.player,data,s.time); break;
       case 'shard':
         pickup();
         if (s.found === 5) announce(s, '欠片を祭壇へ戻す', 3, 3);
@@ -55,6 +60,7 @@ export function display(prefs) {
     }
   }
   function update(s) {
+    subtitles.update(s);
     if (s.time >= until && priority) {
       message.classList.remove('active');
       priority = 0;

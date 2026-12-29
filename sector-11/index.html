@@ -96,6 +96,7 @@
     <div id="dot" aria-hidden="true"></div>
     <div id="prompt" hidden><kbd>E</kbd><span></span></div>
     <p id="message" role="status"></p>
+    <span id="stoneSound" hidden></span>
     <div id="stick" aria-label="移動スティック"><i></i></div>
     <div id="stamina" role="meter" aria-label="スタミナ" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i></i></div>
     <button id="run" class="round" aria-label="ダッシュ"><svg aria-hidden="true"><use href="#i-run"/></svg></button>
@@ -229,7 +230,8 @@
       <section id="audioPrefs" class="fields" hidden>
         <label>サウンド<input type="checkbox" name="sound"></label>
         <label>音量 <output for="volume"></output><input id="volume" name="volume" type="range" min="0" max="100" step="5"></label>
-        <p>石を引きずる音で距離と方角を探れます。ヘッドホンを推奨します。</p>
+        <label>石音の字幕<input type="checkbox" name="captions"></label>
+        <p>ヘッドホン推奨。字幕をオンにすると、消音中でも近くの石音の方角を短く表示します。</p>
         <button id="restoreMix" hidden>共通設定の消音を解除</button>
       </section>
       <p class="storageWarning" hidden>端末に保存できないため、このページを閉じるまで有効です。</p>

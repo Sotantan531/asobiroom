@@ -145,7 +145,7 @@ function shower(uniforms){
 }
 function droplets(uniforms){
   const g=new T.BufferGeometry(),data=[];
-  for(let row=0;row<2;row++)for(let i=-4;i<=4;i++)data.push(i,row,0,i,row,1);
+  for(let row=0;row<4;row++)for(let i=-4;i<=4;i++)data.push(i,row,0,i,row,1);
   g.setAttribute('position',new T.Float32BufferAttribute(data,3));
   return new T.LineSegments(g,new T.ShaderMaterial({...blend,uniforms,vertexShader:streaks,
     fragmentShader:'varying vec3 tint; void main(){gl_FragColor=vec4(tint,1.);}',
@@ -191,7 +191,10 @@ export function air(scene,camera,u){
       const {x,y,z}=camera.position;
       uniforms.uHeight.value=height;
       sky.visible=y>-.88;
-      leaks.visible=y<-.286&&x>-7&&x<19&&z>-9&&z<25;
+      const crypt=x>-7&&x<19&&z>-9&&z<25;
+      const crossing=x> -7&&z<1.5;
+      leaks.visible=y<-.286&&(crypt||crossing);
+      leaks.geometry.setDrawRange(crypt?0:36,crypt&&crossing?72:36);
       rain.visible=y>-.7&&x<5&&z>-33&&z<33;
       rain.geometry.setDrawRange(0,[928,1670,3160,4818][level]);
       dust.geometry.setDrawRange(0,[709,1100,1780,2350][level]);

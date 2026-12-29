@@ -222,6 +222,8 @@ export function survey() {
       ['entryUp','choir','eastLoft','reading','cells'])],
     '-1':[route(nav,nodeFor,[[15,-29,-4],[14.8,-21,-4],[22,-11.45,-4],[32,-20.3,-4],[24,-30,-4]],
       ['escape','westRun','eastRun','junction']),
+      route(nav,nodeFor,[[-4.39,-27.1,-4],[-4.21,-12.94,-4],[11.7,-12.9,-4],[14.27,-24.1,-4],[6.61,-29.6,-4]],
+      ['north','junction','westRun','escape','seal']),
       route(nav,nodeFor,[[3,12.9,-4],[9,1.8,-6],[5.74,-3.44,-4],[.2,-2,-4]],['ossuary','chapel','chapelHigh','J','K'])],
   };
   // The eastern example passes beneath D. Keep the annotation in sync if

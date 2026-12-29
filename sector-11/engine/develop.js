@@ -201,7 +201,7 @@ export class Film{
     u.exposure.value=exposure;
     u.moon.value=moon;u.clock.value=time;
     const {x,y,z}=camera.position;
-    u.location.value=y<-.29? (x>-7&&x<17&&z>-7&&z<24?3:0):
+    u.location.value=y<-.29? (x> -7&&z< -7.92||x>17.4&&z<6?5:x>-7&&x<17&&z>-7&&z<24?3:0):
       x< -11.14?4:x>17.6?2:1;
     u.clip.value.copy(camera.projectionMatrix);
     u.invClip.value.copy(camera.projectionMatrixInverse);

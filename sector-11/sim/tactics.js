@@ -17,6 +17,7 @@ export function tactics(map, s, space, nav, minds) {
   let fieldAt = 0.25, leader = -1, refresh = true;
   const exit = s.sites.find(q => q.type === 'exit');
   for (const point of [...(map.portals || []), ...s.doors, ...s.sites]) {
+    if (point.id === 'postern') continue;
     const y = point.taken == null || point.type === 'record' ? point.y : point.y - 1;
     const id = nav.cell({ x: point.x, y, z: point.z }, true);
     if (id < 0) continue;
@@ -27,6 +28,44 @@ export function tactics(map, s, space, nav, minds) {
     });
   }
   const routes = [...anchors];
+  // The other side of the eastern gate is a real alternative to chasing up
+  // the north stair. Send one support through the ossuary when the completed
+  // seal sounds. No reservation can override a frozen body or nearby prey.
+  const relief = s.gates.find(g => g.id === 'postern');
+  const returning = s.gates.find(g => g.id === 'return');
+  const approach = returning && { x:returning.x, y:returning.y, z:returning.z + 2.75 };
+  const bend = relief && { x:relief.x - 1.84, y:relief.y, z:relief.z };
+  const fork = relief && { x:relief.x + 5.18, y:relief.y, z:relief.z - 2.75 };
+  let diversion, scout, passed = false;
+  function detach(rows, lead) {
+    if (!relief || !approach || !s.lever || s.found !== 5 || s.level === 'easy' || passed || scout) return;
+    // Compare journey lengths on the current walkable graph over several
+    // frames. Estimate from the accessible side, never through a grille.
+    diversion ??= nav.beginFlood(nav.cell(approach, true));
+    if (!nav.expandFlood(diversion, 7600)) return;
+    let best = Infinity;
+    for (const row of rows) {
+      if (row === lead || row.m.lureUntil > s.time) continue;
+      const steps = diversion.dist[nav.cell(row.h,true)];
+      if (!(steps >= 0)) continue;
+      const score = steps * NAV.step + (row.h.frozen ? 6 : 0);
+      if (score < best) { best = score; scout = row.h; }
+    }
+    diversion = null;
+  }
+  function detour(row) {
+    if (scout !== row.h || passed) return null;
+    const { h, gap, path } = row;
+    if (s.escape && (h.x > relief.x + 3 || s.time - s.escapeAt > 15.5 ||
+        (p.room === 'escape' && path < 8))) {
+      passed = true;
+      return null;
+    }
+    if (gap < 5.25 && path < 6) return null;
+    if (returning.progress < .8)
+      return distance(h, approach) > 1.25 ? approach : null;
+    return relief.progress < .8 ? bend : fork;
+  }
   function remember(m, seconds) {
     m.last = { x: p.x, y: p.y, z: p.z, dirX: p.dirX, dirZ: p.dirZ };
     m.until = s.time + seconds;
@@ -43,7 +82,7 @@ export function tactics(map, s, space, nav, minds) {
       m.stopAt = -1;
     } else if (kind === 'door' && source.by === 'player') {
       for (const h of s.hunters)
-        if (distance(h, p) <= 11) remember(minds[h.id], spec.memory);
+        if (distance(h, p) <= Math.min(11, spec.notice * .68)) remember(minds[h.id], spec.memory);
     } else if (kind === 'shard' || kind === 'lever' || kind === 'altar' || kind === 'escape') {
       // The resonating seal gives a location, not a tracking beacon.
       const nearest = s.hunters.reduce((a, b) => distance(a, p) < distance(b, p) ? a : b);
@@ -60,13 +99,19 @@ export function tactics(map, s, space, nav, minds) {
       remember(m, spec.memory);
       return;
     }
-    const sight = h.visible || (gap < 28 && !space.hit(
+    // The player can freeze a hand through a distant slit. The statue
+    // needs its own clear view of the player to acquire a new pursuit.
+    const range = Math.min(28, spec.notice + s.found * 2);
+    const sight = gap <= range && !space.hit(
       { x: h.x, y: h.y + 1.71, z: h.z },
       { x: p.x, y: p.y + 1.29, z: p.z },
-    ));
+    );
+    if (sight) m.seesAt ??= s.time;
+    else m.seesAt = null;
+    const recognised = sight && (gap < 6 || m.until >= s.time || s.time - m.seesAt >= spec.observe);
     const foot = p.material === 'carpet' ? 4 : p.material === 'stone' ? 8 : 10;
     const audible = p.speed > 0.2 && gap < (s.fast ? 1.65 : 1) * foot * (sight ? 1 : 0.52);
-    if (sight || audible) remember(m, spec.memory);
+    if (recognised || audible) remember(m, spec.memory);
   }
   function patrol(h, m) {
     if (m.patrol && s.time < m.returnAt && !nav.blocked[m.patrol.id] && distance(h, m.patrol) > 0.75)
@@ -75,13 +120,15 @@ export function tactics(map, s, space, nav, minds) {
     // Keep unalerted hunters wandering through meaningful thresholds in
     // their wing. They share the route graph, never a teleport or spawn.
     const offset = Math.floor(random() * routes.length);
+    const rounds = s.found < spec.rounds && map.rounds?.[h.id];
     const recent = m.recent ??= [];
     for (let i = 0; i < routes.length; i++) {
       const q = routes[(i + offset) % routes.length];
       if (nav.blocked[q.id] || field.dist[q.id] < 0 || distance(q, exit) < 4) continue;
       const gap = distance(q, h);
       if (gap < 4.1) continue;
-      const score = Math.abs(gap - 12) + Math.abs(h.y - q.y) * 2 +
+      const detour = rounds && !rounds.includes(space.surfaces[q.floor].room) ? 32 : 0;
+      const score = detour + Math.abs(gap - 12) + Math.abs(h.y - q.y) * 2 +
         distance(q, map.hunters[h.id]) * 0.32 + random() * 6 + (recent.includes(q) ? 9 : 0);
       if (score < best) {
         best = score;
@@ -168,6 +215,7 @@ export function tactics(map, s, space, nav, minds) {
     });
     const assignment = assignRoles(rows, leader);
     const { lead } = assignment;
+    detach(rows,lead);
     // Keep the two support assignments as a pair during a handoff.
     // A close-range threat can still take a direct final step immediately.
     const hold = assignment.ambush.h.role === 'flank' && assignment.ambush.m.roleAt > s.time;
@@ -188,9 +236,14 @@ export function tactics(map, s, space, nav, minds) {
         m.intercept = null;
       }
       if (h.frozen) continue;
+      const reliefGoal = detour(row);
       if (m.lureUntil > s.time) {
         h.mode = 'lure';
         m.goal = m.lure;
+      } else if (reliefGoal) {
+        h.mode = 'intercept';
+        m.wait = m.watch = 0;
+        m.goal = reliefGoal;
       } else if (alert) {
         m.watch = 0;
         h.mode = 'hunt';

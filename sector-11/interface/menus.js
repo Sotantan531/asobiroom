@@ -64,7 +64,7 @@ export function menus({ book, audio, signal, callbacks, phase }) {
     const muted = global && (global.muted || global.master === 0 || global.effects === 0);
     restore.hidden = !muted || !audio.available;
     if (!audio.available) {
-      for (const field of all('#audioPrefs input')) field.disabled = true;
+      for (const field of all('#audioPrefs input:not([name=captions])')) field.disabled = true;
       $('#audioPrefs input[name=sound]').checked = false;
       $('#audioPrefs p').textContent = 'このブラウザでは音を再生できません。';
     }

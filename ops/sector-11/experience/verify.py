@@ -102,6 +102,14 @@ def layout(browser):
           overlaps('.notice','#leave');
           test.show('play',test.expose());
           test.set({found:2});
+          test.ux.prefs.captions=true;
+          test.ux.prefs.chart='always';
+          test.set({time:test.expose().time+.1});
+          const hero=test.expose().player;
+          test.event('stoneFoot',{x:hero.x+3,y:hero.y+3.45,z:hero.z+3,id:0,material:'stone'});
+          test.event('escape',{});
+          bounds(document.getElementById('stoneSound'),'#stoneSound');
+          for(const el of ['#stamina','#use','#stick','#run','#message','#miniature','#pause','#objective','#dot'])overlaps('#stoneSound',el);
           for(const name of ['#objective','#stick','#stamina','#dot','#pause','#run','#use']) {
             bounds(document.querySelector(name),name);
           }
@@ -150,6 +158,8 @@ def desktop(browser):
     q('select[name=quality]').select_option('low')
     q('#brightness').press('Home')
     q('[data-pane=audioPrefs]').click()
+    assert not q('[name=captions]').is_checked()
+    q('[name=captions]').check()
     q('#volume').press('Home')
     assert not p.evaluate('test.ux.prefs.sound')
     q('[name=sound]').check()
@@ -164,6 +174,7 @@ def desktop(browser):
     p.reload()
     p.wait_for_function('!!window.test')
     saved = p.evaluate('test.ux.prefs')
+    assert saved['captions']
     assert (saved['invert'], saved['bob'], saved['quality'], saved['brightness'])==(True,0,'low',.8),saved
     q('#start').click()
     phase('intro')

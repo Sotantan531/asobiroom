@@ -10,6 +10,13 @@ export function cathedral(b) {
     {x:-13.7,y:0,z:-10.6,yaw:Math.PI,pose:0,expression:1},
     {x:32.09,y:6,z:-2.2,yaw:0,pose:0,expression:2},
   ];
+  // First rounds before the seal starts to ring. These constrain only
+  // the choice of an idle destination, never movement or a live pursuit.
+  m.rounds=[
+    ['nave','altar','apse','vespers'],
+    ['procession','court','tower','cloister','vespers'],
+    ['reading','library','cells','abbot','scriptorium'],
+  ];
   zone('entry','正面玄関と前室',[-17,18,17,31,0,12],'nave');
   floor(-11,18,11,24);
   floor(-17,24,17,31);

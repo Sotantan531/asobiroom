@@ -10,6 +10,7 @@ import { geometry } from './packed.mjs';
 import { walker } from './walker.mjs';
 import { senses } from './senses.mjs';
 import { pilot } from './pilot.mjs';
+import { familiar, recollection } from './familiar.mjs';
 
 const level=process.argv[2]||'normal';
 assert(Object.hasOwn(LEVELS,level));
@@ -41,7 +42,8 @@ function local(sim,env,seed,mode){
   };
 }
 function trial(seed,mode){
-  const plan=mode==='map'||mode==='survey'||mode==='speed';
+  const memory=mode==='familiar'||mode==='silent'||mode==='recall';
+  const plan=memory||mode==='map'||mode==='survey'||mode==='speed';
   const footsteps=[-Infinity,-Infinity,-Infinity],lastSeen=[...footsteps];
   const heardAt=[null,null,null],lastQuiet=[0,0,0];
   let lastInteraction=-Infinity, interaction, firstDanger, firstSighting, sighted=0;
@@ -67,7 +69,10 @@ function trial(seed,mode){
   const sim=createSimulation(map,{seed,level,geometry,emit});
   const s=sim.state,p=s.player;
   if(!plan)env=senses(map,sim,aspect,mode!=='forward');
-  const agent=plan?pilot(map,sim,{aspect,survey:mode==='survey',turn:
+  if(memory)env=recollection(sim,aspect,Number(process.env.DELAY||.22),mode!=='silent');
+  const agent=plan?pilot(map,sim,{aspect,recall:memory?env:null,
+    stops:memory&&mode!=='recall'?familiar(map,level,seed):null,
+    survey:mode==='survey',turn:
     mode==='speed'?.22:Number(process.env.TURN_DEG||174)*deg/HZ}):local(sim,env,seed,mode);
   const max=Number(process.env.SECONDS_MAX)||(plan?600:180);
   let touch=0,multi=0,split=0,rear=0,engaged=0,continuous=0,longest=0,noisy=0,wait=0;

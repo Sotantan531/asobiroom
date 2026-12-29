@@ -42,18 +42,19 @@ const bends={
   'eastLoft/reading':[],
   'entry/procession':[[834,1026]],
   'apse/nave':[],
+  'junction/north':[[1802,1697],[1067,1697]],
 };
 const lock={
   'apse/archive':'key','archive/library':'key','archive/scriptorium':'key',
   'ossuary/works':'lever','ossuary/undercroft':'lever',
   'north/ossuary':'altar','north/seal':'altar',
-  'escape/seal':'dial','junction/out':'dial',
+  'escape/seal':'dial','junction/out':'dial','junction/north':'dial',
 };
 const latch={
   'apse/archive':[1334,685],'archive/library':[1788,785],'archive/scriptorium':[1988,685],
   'ossuary/works':[1035,1206],'ossuary/undercroft':[497,1327],
   'north/ossuary':[806,1327],'north/seal':[1118,1327],
-  'escape/seal':[1272,1442],'junction/out':[1987,1548],
+  'escape/seal':[1272,1442],'junction/out':[1987,1548],'junction/north':[1272,1697],
 };
 function label(q) {
   const [x,z]=position[q.id],name=names[q.id]||q.name;
@@ -143,7 +144,7 @@ export function links(data) {
     assert(portal&&lock[canonical(portal.a,portal.b)]===d.lock,d.id);
   }
   const gated={portcullis:'ossuary/works',ossuaryWest:'ossuary/undercroft',return:'north/ossuary',
-    refuge:'north/seal',escapeGate:'escape/seal',lastDoor:'junction/out'};
+    refuge:'north/seal',escapeGate:'escape/seal',postern:'junction/north',lastDoor:'junction/out'};
   for(const [id,edge] of Object.entries(gated))assert.equal(data.gates.find(g=>g.id===id)?.lock,lock[edge]);
   assert.deepEqual(data.surveyed.map(stage=>stage.rooms.length),[25,26,28,29,30,30]);
   for(const id of [...Object.keys(bends),...Object.keys(lock)])assert(data.edges.has(id),id);
