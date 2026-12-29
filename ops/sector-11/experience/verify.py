@@ -170,7 +170,36 @@ def coaching(browser):
     }""")
     assert checks==[None]*4+['石像を見たまま、横へ逃げる']*2+[None,None],checks
     p.close()
-    print('EASY one-time sidestep tip, sight, distance, prompt and pause checks passed',flush=True)
+    p = new_page(browser, touch=True)
+    script = """()=>{
+      const s=test.expose(), a=s.hunters[0], p=s.player;
+      const out=[];
+      test.show('play');
+      Object.assign(a,{room:'nave',z:-8.2,x:1.32,visible:true});
+      const check=(time,z,yaw=0,x=0)=>{
+        Object.assign(p,{z,yaw,x});
+        test.set({time});
+        const q=document.querySelector('#message');
+        out.push(q.classList.contains('active') ? q.textContent : null);
+      };
+      check(4,10);
+      check(5,8,Math.PI);
+      check(6,7,0,2.1);
+      check(7,2.65);
+      a.visible=false;
+      check(8,6);
+      test.show('paused'); test.show('play');
+      a.visible=true;
+      check(9,6);
+      check(12.2,7);
+      return out;
+    }"""
+    assert p.evaluate(script)==[None]*5+['石像を見たまま、横の通路へ',None]
+    p.reload()
+    p.wait_for_function('()=>window.test!==undefined')
+    assert p.evaluate(script)==[None]*7
+    p.close()
+    print('EASY and first NORMAL crossing tip, visibility, heading, prompt, pause and revisit passed',flush=True)
 
 
 def desktop(browser):

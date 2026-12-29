@@ -8,6 +8,7 @@ import {vaults} from './vault.js';
 import {chancel} from './chancel.js';
 import {memorials} from './memorial.js';
 import {oakWall} from './cells.js';
+import {crossing} from './cosmati.js';
 
 function paving(m,p){
   const {x,y,z,w,d,material,tiles,thickness}=p;
@@ -200,6 +201,7 @@ export function* masonry(yard,map){
     const deck=fl.some(p=>p.material==='wood');
     const id=yard.design('floor/'+room,m=>{
       for(const p of fl)paving(m,p);
+      if(room==='nave')crossing(m);
       for(const p of map.rugs)if(room===p.room)carpet(m,p);
     },deck);
     yard.put(id,base(room),{shadow:false,near:6.9});

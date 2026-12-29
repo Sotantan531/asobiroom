@@ -48,8 +48,8 @@ export function createExperience(callbacks) {
     if (phase === 'end' && s.outcome === 'caught') charts.conclude(s);
     if (phase === 'menu') screens.title();
     if (phase === 'play') {
+      if (previous !== 'paused') hud.reset(!book.seen);
       book.begin(s);
-      if (previous !== 'paused') hud.reset();
       hud.update(s);
       charts.update(s,true);
       if (previous === 'paused') bindings.restore();

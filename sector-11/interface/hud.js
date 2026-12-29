@@ -12,7 +12,7 @@ export function display(prefs,blocked) {
   const subtitles = captions(hud.querySelector('#stoneSound'),prefs,blocked);
   let aim = '', progress = -1, remaining = -1, shards = -1, active = false;
   let until = 0, priority = 0;
-  let coached = false; // Once per visit, including retries and returns from the chart.
+  let firstAttempt = false, coached = false; // Once per visit, including retries and returns from the chart.
 
   function announce(s, text, seconds, level = 1) {
     if (!text || (priority > level && s.time < until)) return;
@@ -22,7 +22,8 @@ export function display(prefs,blocked) {
     message.classList.toggle('major', level > 2);
     message.classList.add('active');
   }
-  function reset() {
+  function reset(first = false) {
+    firstAttempt = first;
     subtitles.reset();
     progress = -1;
     shards = -1;
@@ -68,15 +69,21 @@ export function display(prefs,blocked) {
     }
     // Teach the useful counter-move while there is still room to try
     // it. This never reveals an unseen pursuer or interrupts an action.
-    if (!coached && s.level === 'easy' && s.time > 2.4 && s.time < 45 &&
-        !priority && !s.focus && !s.found && s.player.room === 'nave' &&
-        s.hunters.some(h => {
-          if (!h.visible || h.room !== s.player.room) return false;
-          const d = Math.hypot(h.x-s.player.x,h.z-s.player.z);
-          return d > 6 && d < 18;
-        })) {
-      coached = true;
-      announce(s,'石像を見たまま、横へ逃げる',3.1);
+    if (!coached && s.time > 2.4 && s.time < 45 && !priority && !s.focus &&
+        !s.found && s.player.room === 'nave') {
+      const p = s.player;
+      // On the very first approach the bands in the paving show a way
+      // around the pews. Only suggest it while it is still in front.
+      const crossing = firstAttempt && s.level === 'normal' &&
+        Math.abs(p.x) < 1.7 && p.z > 3 && p.z <= 9 && Math.cos(p.yaw) > .55;
+      if ((s.level === 'easy' || crossing) && s.hunters.some(h => {
+        if (!h.visible || h.room !== p.room || (crossing && h.z > 1)) return false;
+        const d = Math.hypot(h.x-p.x,h.z-p.z);
+        return d > 6 && d < 18;
+      })) {
+        coached = true;
+        announce(s,crossing ? '石像を見たまま、横の通路へ' : '石像を見たまま、横へ逃げる',3.1);
+      }
     }
     if (s.found !== shards) {
       shards = s.found;

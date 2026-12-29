@@ -109,16 +109,18 @@ export function cathedral(b) {
         prop('lantern',s*(hinge?10.377:10.71),2,z+(hinge?0:.69),west?E:W);
       }
     }
-    for(const z of [-9.65,-7.61,-5.57,-3.53,-1.49,1.63,3.67,5.71,7.75,9.79,11.83,13.87]){
+    // Leave the transverse aisle between the responds rather than
+    // leading it into a compound pier. Keep all twelve ranks of pews.
+    for(const z of [-9.65,-7.61,-5.57,-3.53,-1.49,.92,4.89,6.81,8.73,10.65,12.57,14.49]){
       bench(s*3.95,0,z,N);
     }
-    // Burnt offerings at three pew ends. Wax pools live against the
+    // Burnt offerings at four pew ends. Wax pools live against the
     // carved cheek, clear of the central runner and the crossing.
-    for(const z of [-9.65,-1.49,7.75,13.87]){
+    for(const z of [-9.65,-1.49,8.73,14.49]){
       prop('candles',s*2.039,0,z+.14,west?.63:-.374,west?.871:1.024);
       prop('drippings',s*2.051,.002,z+.239,0,.81);
     }
-    for(const z of [-5.57,3.67,11.83])prop('candles',s*5.881,0,z-.044,0,1.08);
+    for(const z of [-5.57,4.89,12.57])prop('candles',s*5.881,0,z-.044,0,1.08);
     // The pair above the chancel step hangs below the gallery ones.
     // From the central aisle their crowns flank the lantern of the cross.
     for (const [x,y,z] of [[4.27,6.611,-12.647],[3.83,7.492,2.11],[3.83,7.492,13.25]]){
