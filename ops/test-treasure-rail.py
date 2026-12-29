@@ -66,20 +66,25 @@ with sync_playwright() as p:
           Scene.prototype.onBeforeRender = function(renderer,scene,camera,...rest) {
             if (camera.isPerspectiveCamera) {
               const leg = legs[rail.state().stage]
-              const fork = station(leg.fork).origin
-              const beyond = station(leg.takeoff + 8).origin
+              const fork = station(leg.fork)
+              const beyond = station(leg.takeoff+8)
+              const direction = camera.getWorldDirection(new Vector3())
               const view = {segments:0, left:false, right:false, bridge:false,
-                            yaw:camera.getWorldDirection(new Vector3()).x,
+                            yaw:Math.atan2(direction.dot(fork.r),direction.dot(fork.f)),
                             bank:new Vector3(1,0,0).applyQuaternion(camera.quaternion).y}
+              const point=new Vector3()
               scene.traverseVisible(obj => {
                 if (!obj.isMesh || !Object.hasOwn(obj.userData,'high')) return
                 view.segments++
-                const g = obj.geometry
-                if (!g.boundingBox) g.computeBoundingBox()
-                const {min,max} = g.boundingBox
-                view.left ||= min.x < fork.x - 6
-                view.right ||= max.x > fork.x + 6
-                view.bridge ||= min.z < beyond.z
+                const {position,finish} = obj.geometry.attributes
+                for(let i=0;i<position.count;i++){
+                  if (finish.getX(i)!==18)continue
+                  point.fromBufferAttribute(position,i).applyMatrix4(obj.matrixWorld)
+                  const x=point.clone().sub(fork.origin).dot(fork.r)
+                  view.left ||= x < -1.7
+                  view.right ||= x > 1.7
+                  view.bridge ||= point.sub(beyond.origin).dot(beyond.f)>0
+                }
               })
               window.railView = view
             }
@@ -158,28 +163,35 @@ with sync_playwright() as p:
         finish_phase(1049,'ANSWER_LOCKED')
         step(1,'SUSPENSE')
         assert pg.locator('#reveal').is_hidden() and pg.locator('#controls').is_hidden()
+        if not args.dom:
+            view = pg.evaluate('railView')
+            assert not view['left'] and not view['right'] and abs(view['yaw'])<.01 and abs(view['bank'])<.001,view
+        step(1000,'SUSPENSE')
         if not args.dom and selected:
             view = pg.evaluate('railView')
             assert view['left'] and view['right'] and abs(view['yaw'])<.01 and abs(view['bank'])<.001,view
         if stage==3:
             snap(key+'-fork')
-        turn = step(1570,'SUSPENSE')
+        turn = step(1750,'SUSPENSE')
         assert turn['routes'][stage]==selected and not turn['cliff']
         if not args.dom:
-            yaw = pg.evaluate('railView.yaw')
-            tilt = pg.evaluate('railView.bank')
-            assert selected*tilt<-.10 if selected else abs(tilt)<.001,(selected,tilt)
-            assert selected*yaw>.3 if selected else abs(yaw)<.01,(selected,yaw)
+            view = pg.evaluate('railView')
+            assert selected*view['bank']<-.10 if selected else abs(view['bank'])<.001,view
+            assert .5<selected*view['yaw']<.85 if selected else abs(view['yaw'])<.01,view
         if stage==3:
             snap(key+'-turn')
-        straight = step(1230,'SUSPENSE')
+        straight = step(1750,'SUSPENSE')
         assert straight['score']==s['score'] and not straight['cliff']
         assert pg.locator('#reveal').is_hidden()
         if not args.dom:
-            assert abs(pg.evaluate('railView.yaw'))<.01
+            assert abs(pg.evaluate('railView.yaw') - selected*1.186824)<.001
             assert abs(pg.evaluate('railView.bank'))<.001
-        before = finish_phase(3399,'SUSPENSE')
-        assert before['cliff']==(stage<3 and not success),before
+        before = finish_phase(5279 if stage==3 else 5999,'SUSPENSE')
+        assert not before['cliff'] and before['score']==s['score']
+        assert pg.locator('#stamp').is_hidden()
+        if not args.dom:
+            view=pg.evaluate('railView')
+            assert abs(view['yaw'] - selected*1.186824)<.001 and abs(view['bank'])<.001,view
         if stage==3:
             step(1,'FAKE_OUT')
             early = step(719,'FAKE_OUT')

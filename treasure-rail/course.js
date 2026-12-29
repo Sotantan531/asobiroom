@@ -8,46 +8,67 @@ export const pit = legs[3].verdict,
 export const shrine = gate - 258,
   end = gate + 108
 export const riverContact = tuning.riverContact
-const step = 0.25,
-  rows = []
-const [a, b, c, d] = legs.map((x) => x.takeoff)
-// Integrate the unit tangent at uniform arc lengths. The table is shared by
-// sleepers, rock faces, the camera, bridge breaks and the particle emitters.
-function tangent(s) {
-  let yaw = 0,
-    pitch = 0
-  function bend(start, length, angle, rise) {
-    const k = clamp((s - start) / length)
-    yaw += angle * Math.sin(2 * PI * k) * Math.sin(PI * k)
-    pitch += rise * Math.sin(PI * k) ** 2
-  }
-  bend(a + 6, 105, 1.16, -0.45)
-  bend(b + 6, 85, -0.92, -0.81)
-  bend(b + 88, 60, 0.72, 0.57)
-  bend(c + 10, 90, 1.26, -0.33)
-  bend(c + 103, 42, -0.54, 0.37)
-  bend(d + 12, 92, -0.88, 0.48)
-  return new Vector3(sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch))
-}
-const initial = new Vector3(0, 0, 30)
-for (let s = -30; s <= end + 32; s += step) {
-  rows.push(initial.clone())
-  initial.addScaledVector(tangent(s + step * 0.5), step)
-}
-// Integrate one neutral, unit-speed lateral sweep. Nothing is attached to
-// the live straight until Journey commits a side. Exits run parallel again.
+// A turnout is a single turn, with eased curvature at the two joins. The
+// outgoing straight keeps its new bearing, including all downstream scenery.
 const arcStep = 0.125
-const sweep = (t) => 0.74 * Math.sin(PI * clamp(t / tuning.turn)) ** 2
+export const forkAngle = (68 * PI) / 180
+function heading(u) {
+  const ramp = 0.15
+  // Antiderivative of smoothstep, for a continuous yaw rate at both ends.
+  const edge = (x) => ramp * (x / ramp) ** 3 * (1 - x / ramp / 2)
+  const progress = u < ramp ? edge(u) : u > 1 - ramp ? 1 - ramp - edge(1 - u) : u - ramp / 2
+  return (forkAngle * progress) / (1 - ramp)
+}
 const offsets = [{ x: 0, z: 0 }]
 for (let t = 0; t < tuning.turn; t += arcStep) {
-  const angle = sweep(t + arcStep / 2),
+  const angle = heading((t + arcStep / 2) / tuning.turn),
     prev = offsets.at(-1)
   offsets.push({ x: prev.x + sin(angle) * arcStep, z: prev.z + (1 - cos(angle)) * arcStep })
 }
 export const { x: forkX, z: forkShortening } = offsets.at(-1)
-let turns = []
+export function forkPose(distance) {
+  const u = clamp(distance / arcStep, offsets.length - 1)
+  const i = Math.floor(u),
+    a = offsets[i],
+    b = offsets[i + 1] || a,
+    tail = Math.max(0, distance - tuning.turn)
+  return {
+    x: mix(a.x, b.x, u - i) + tail * sin(forkAngle),
+    z: mix(a.z, b.z, u - i) + tail * (1 - cos(forkAngle)),
+    yaw: heading(clamp(distance / tuning.turn)),
+  }
+}
+// Each join maps the old straight's local coordinates to the new heading.
+// Construct only for committed sides. Unplayed sections are straight.
+const up = new Vector3(0, 1, 0)
+let turns = [],
+  joins = []
 export function routeFrame(routes = []) {
-  turns = routes
+  if (turns.length === routes.length && turns.every((side, i) => side === routes[i])) return
+  turns = Array.from(routes)
+  joins = []
+  let headingIn = 0
+  for (let i = 0; i < legs.length; i++) {
+    const dir = turns[i]
+    if (!dir) continue
+    const { fork, straight } = legs[i]
+    const origin = locate(fork).p
+    const exit = new Vector3(dir * forkX, 0, forkShortening - tuning.turn)
+      .applyAxisAngle(up, -headingIn)
+      .add(origin)
+    const out = headingIn + dir * forkAngle
+    joins.push({
+      fork,
+      straight,
+      dir,
+      headingIn,
+      out,
+      origin,
+      exit,
+      forward: new Vector3(sin(out), 0, -cos(out)),
+    })
+    headingIn = out
+  }
 }
 export function routeKey(s) {
   let key = 0
@@ -57,33 +78,27 @@ export function routeKey(s) {
 export function junctionAt(s, margin = 0, trail = 0) {
   return legs.find((leg, i) => turns[i] && s >= leg.fork - margin && s <= leg.straight + trail)
 }
-function locate(s, side = 1, axis = false) {
-  const idx = clamp((s + 30) / step, rows.length - 2)
-  const n = Math.floor(idx),
-    p = rows[n].clone().lerp(rows[n + 1], idx - n)
-  let yaw = 0
-  for (let i = 0; i < legs.length; i++) {
-    const { fork, straight } = legs[i]
-    if (s <= fork) break
-    if (!turns[i]) continue
-    const u = clamp((s - fork) / arcStep, offsets.length - 1)
-    const a = Math.floor(u),
-      one = offsets[a],
-      two = offsets[a + 1] || one
-    const across = axis ? smooth((s - straight) / 17) : s < straight + 50 ? side : 1
-    p.x += turns[i] * mix(one.x, two.x, u - a) * across
-    p.z += mix(one.z, two.z, u - a)
-    if (s < straight) yaw = turns[i] * sweep(s - fork)
+function locate(s, side = 1) {
+  for (let i = joins.length - 1; i >= 0; --i) {
+    const j = joins[i]
+    if (s < j.fork) continue
+    if (s < j.straight || (side === -1 && s < j.straight + 50)) {
+      const t = s - j.fork
+      const { x, z, yaw } = forkPose(t)
+      const p = new Vector3(j.dir * side * x, 0, z - t).applyAxisAngle(up, -j.headingIn).add(j.origin)
+      return { p, yaw: j.headingIn + j.dir * side * yaw }
+    }
+    const p = j.exit.clone().addScaledVector(j.forward, s - j.straight)
+    return { p, yaw: j.out }
   }
-  return { p, yaw: axis ? 0 : side * yaw }
+  return { p: new Vector3(0, 0, -s), yaw: 0 }
 }
 export function center(s) {
   return locate(s).p
 }
-const up = new Vector3(0, 1, 0)
-export function station(s, side = 1, axis = false) {
-  const { p: origin, yaw } = locate(s, side, axis)
-  const f = yaw ? new Vector3(sin(yaw), 0, -cos(yaw)) : tangent(s),
+export function station(s, side = 1) {
+  const { p: origin, yaw } = locate(s, side)
+  const f = new Vector3(sin(yaw), 0, -cos(yaw)),
     r = f.clone().cross(up).normalize(),
     u = r.clone().cross(f)
   const q = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(r, u, f.clone().negate()))
@@ -109,34 +124,39 @@ export function lens(cam) {
     const damp = (a, b, k) => mix(a, b, snap ? 1 : 1 - Math.exp(-dt * k))
     const leg = legs[stage]
     const wrong = phase === 'WRONG'
-    const onTurn = phase === 'SUSPENSE' && d > leg.fork && d < leg.straight
+    const onTurn = phase === 'SUSPENSE' && side && d > leg.fork && d < leg.straight
+    const turnDistance = d - leg.fork
     const lead =
-      phase === 'SUSPENSE' ? (onTurn ? Math.min(5, (d - leg.fork) * 0.75) : 0) : Math.min(speed * 0.26, 7)
+      phase === 'SUSPENSE'
+        ? onTurn
+          ? Math.min(4.2 * smooth(turnDistance / 8), leg.straight - d)
+          : 0
+        : Math.min(speed * 0.26, 7)
     const look = station(wrong ? leg.takeoff : d + lead),
       track = station(wrong ? leg.takeoff : d)
     if (wrong) track.origin.addScaledVector(track.f, d - leg.takeoff)
     const playing = phase === 'ANSWERING',
       fake = phase === 'FAKE_OUT',
       air = wrong
-    const pre = phase === 'SUSPENSE' ? smooth(age / 0.7) : 0
-    const boost = clamp((speed - 19) / 15),
-      dive = clamp(-look.f.y * 1.7)
+    const pre =
+      phase === 'SUSPENSE'
+        ? smooth(age / 0.7) * (1 - smooth((age - tuning.rollIn - tuning.arcTime) / tuning.holdStraight))
+        : 0
+    const boost = clamp((speed - 19) / 15)
     const bend = track.r.dot(look.f)
     frame.curve = clamp(Math.abs(bend) * 4)
     // The bank is a compact envelope in arc length, not a selection effect.
     // No damping tail, residual wheel roll or automatic bank during a fall.
-    const bank = onTurn ? -side * 0.178 * sin((PI * (d - leg.fork)) / tuning.turn) ** 2 * factor : 0
-    const landing = stage === 3 && phase === 'CORRECT' ? 0.34 * Math.exp(-age * 6) * Math.sin(age * 24) : 0
+    const lean = smooth(turnDistance / 8) * smooth((leg.straight - d) / 9)
+    const bank = onTurn ? -side * 0.192 * lean * factor : 0
     const idle = phase === 'HOME' && !reduced ? 1 : 0
     const dropTime = wrong ? Math.max(0, age - 0.25) : 0
     const river = wrong && (stage === 2 || stage === 3)
     const fall = wrong
-      ? 0.16 + 0.84 * smooth(dropTime * 1.27)
+      ? 0.16 * smooth(age * 5) + 0.84 * smooth(dropTime * 1.27)
       : fake
         ? 0.32 * smooth(age * 1.8) * (1 - (frame.rescue ? smooth((age - 0.74) / 0.76) : 0))
-        : frame.cliff
-          ? 0.22 * smooth((age - 3.03) / 0.37)
-          : 0
+        : 0
     // The two river cliffs share a 33 m drop. Reach the first spray just
     // above the moving surface, without ever clipping through its underside.
     const fallY = river
@@ -146,32 +166,21 @@ export function lens(cam) {
         : 0
     const shake = reduced || comfort ? 0 : Math.min(1, speed / 12) * tuning.bounce
     const jolts =
-      shake *
-      (sin((d * 2 * PI) / tuning.tie) +
-        0.38 * cos(time * 61) +
-        2.3 * landing +
-        Number(air) * 1.45 * sin(time * 81))
-    const hop = clamp((d - c - 96) / 15)
-    const lift = 1.05 * Math.sin(PI * hop) + idle * 0.035 * sin(time * 0.8)
-    const camY = tuning.eye + jolts + lift - (reduced ? 0 : 0.25 * landing)
+      shake * (sin((d * 2 * PI) / tuning.tie) + 0.38 * cos(time * 61) + Number(air) * 1.45 * sin(time * 81))
+    const camY = tuning.eye + jolts + idle * 0.035 * sin(time * 0.8)
     cam.position.copy(track.at(-bank * 0.78 + idle * 0.053 * sin(time * 0.42), camY))
     cam.position.y -= fallY
     const aim = look.f.clone().lerp(track.f, 0.33)
     cam.lookAt(aim.add(cam.position))
     cam.rotateX(
-      (stage === 4
-        ? 0.062 + 0.11 * smooth((d - gate + 21) / 11) * (1 - smooth((d - gate + 8) / 10))
-        : 0.042) +
-        0.019 * idle * sin(time * 0.41) -
-        fall * (comfort ? 0.48 : river ? 1.43 : wrong ? 1.22 : 0.78) +
-        landing * 0.04 * factor,
+      0.042 + 0.019 * idle * sin(time * 0.41) - fall * (comfort ? 0.48 : river ? 1.43 : wrong ? 1.22 : 0.78),
     )
     if (bank) cam.rotateZ(bank)
     frame.bank = bank
     const target =
       (playing || phase === 'QUESTION_INTRO' ? tuning.fov : tuning.cruise) -
       pre * 6 +
-      factor * (boost * (tuning.rush - tuning.cruise + (tuning.dive - tuning.rush) * dive) + fall * 11)
+      factor * (boost * (tuning.rush - tuning.cruise) + fall * 11)
     fov = damp(fov, target, 6.7)
     cam.fov = fov + clamp(1 - cam.aspect) * 19
     cam.updateProjectionMatrix()

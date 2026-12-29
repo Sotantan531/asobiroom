@@ -1,26 +1,50 @@
 import * as T from '../billiards/vendor/three.module.min.js'
-import { jewel, bay, crossing, guardian, portal, frame, treasury, lid, pit } from './temple-geometry.js'
+import {
+  jewel,
+  bay,
+  terminus,
+  portico,
+  crossing,
+  screen,
+  guardian,
+  portal,
+  frame,
+  treasury,
+  lid,
+  pit,
+} from './temple-geometry.js'
 import { gilt, lightSheets, sheets, dust } from './temple-material.js'
-import { forkX, forkShortening } from './course.js'
+import { forkPose, forkAngle } from './course.js'
 import { tuning, gate, legs } from './ride.mjs'
 
 const ease = (u) => T.MathUtils.smoothstep(u, 0, 1)
 const sides = [-1, 1]
 const turnStart = gate - legs[4].fork
 
-// Architecture is expressed in the approach frame or in one of the two
-// parallel exit frames. Setting a route moves no walls, lamps or shadows.
+const exitRun = gate - legs[4].straight
+const entry = Math.ceil((turnStart + 4) / 8) * 8
+const end = Math.floor((exitRun - 9) / 8) * 8
+const gateFrame = forkPose(turnStart)
+
+// Map the exit local coordinates into the incoming track frame. The whole
+// room including the doors, cellar and the far end of the vault uses the
+// new bearing, relative to the accumulated heading from earlier answers.
+function align(node, side) {
+  node.rotation.y = -side * forkAngle
+  node.position.set(side * gateFrame.x, 0, side ? gateFrame.z : 0)
+}
 export function createTemple() {
   const group = new T.Group()
   group.name = '太陽の扉'
   const uniforms = {
     clock: { value: 0 },
+    toneMappingExposure: { value: 1 },
     ride: { value: 0 },
     door: { value: 0 },
     strike: { value: 0 },
     drop: { value: 0 },
     stone: { value: null },
-    fork: { value: new T.Vector3(0, 24 + forkShortening, turnStart) },
+    shroud: { value: 0 },
   }
   const light = lightSheets(uniforms)
   const geometries = new Set()
@@ -32,9 +56,8 @@ export function createTemple() {
   const fire = sheets(),
     hoard = treasury(false)
   const cells = []
-  function area(side) {
+  function area() {
     const node = new T.Group()
-    if (side) node.position.set(forkX * side, 0, forkShortening)
     group.add(node)
     const inverseTemple = { value: new T.Matrix4() }
     const stone = gilt({ ...uniforms, inverseTemple, templeWorld: { value: node.matrixWorld } })
@@ -60,24 +83,36 @@ export function createTemple() {
       cells.push(cell)
       bays.push(cell)
     }
-    return { node, stone, mesh, side, bayAt, bays, inverseTemple }
+    return { node, stone, mesh, bayAt, bays, inverseTemple }
   }
-  const nave = area(0)
-  for (let z = 260; z >= 76; z -= 8) nave.bayAt(z)
-  const chamber = nave.mesh(crossing(forkX, forkShortening))
-  const altarLamps = nave.mesh(fire, 0, 0, 24 + forkShortening - 1.16, light)
-  const surround = frame(),
-    panels = sides.map(portal)
-  const exits = sides.map((side) => {
-    const arm = area(side)
-    for (const z of [4, 12, 20]) arm.bayAt(z)
-    arm.frame = arm.mesh(surround)
-    arm.leaves = panels.map((g, i) => arm.mesh(g, 5 * sides[i]))
-    return arm
+  const nave = area()
+  for (let z = 260; z > end; z -= 8) nave.bayAt(z)
+  const facade = nave.mesh(portico(), 0, 0, 264)
+  const torches = nave.mesh(sheets(false, true), 0, 0, 264, light)
+  const sentinels = []
+  const curtain = nave.mesh(terminus())
+  const chamber = nave.mesh(
+    crossing({ entry, start: turnStart, run: exitRun, end, turn: tuning.turn, pose: forkPose }),
+  )
+  const lintel = screen(false),
+    grille = screen(true)
+  const screens = sides.map((side) => {
+    const jamb = nave.mesh(lintel)
+    const panel = nave.mesh(grille)
+    for (const part of [jamb, panel]) {
+      align(part, side)
+      part.translateZ(end)
+    }
+    return { side, jamb, panel }
   })
-  // The vault is invisible until the chosen portal opens. Only one copy
-  // is needed, also when the user retries immediately on the opposite arm.
-  const vault = area(1)
+  // Neither the correct answer nor a hidden branch affects the screen.
+  // There is only one detailed exit beyond it, including on a timeout,
+  // in which case the unbroken original straight reaches the doors.
+  const arm = area()
+  for (let z = 4; z < end; z += 8) arm.bayAt(z)
+  const surround = arm.mesh(frame())
+  const leaves = sides.map((side) => arm.mesh(portal(side), side * 5))
+  const vault = area()
   for (let z = -4; z >= -116; z -= 8) vault.bayAt(z)
   const { mesh } = vault
   const glow = mesh(sheets(true), 0, 0, 0, light)
@@ -85,7 +120,7 @@ export function createTemple() {
   const gem = mesh(jewel(), 0, 3.8, -110.36)
   const altar = mesh(treasury(true), 0, 0, -110)
   const cover = mesh(lid(), 0, 2.395, -112.77)
-  const areas = [nave, ...exits, vault]
+  const areas = [nave, arm, vault]
   let disposed = false
   const detail = guardian().then(([g, lod]) => {
     if (disposed) {
@@ -94,6 +129,14 @@ export function createTemple() {
       return
     }
     geometries.add(lod)
+    for (const side of sides) {
+      const beast = nave.mesh(lod, side * 9.19, 1.455, 270.52)
+      beast.scale.setScalar(2.17)
+      beast.rotation.y = -side * 0.49
+      beast.userData.near = g
+      beast.userData.far = lod
+      sentinels.push(beast)
+    }
     for (const section of cells) {
       if (section.z < 0) continue
       for (const side of sides) {
@@ -132,25 +175,52 @@ export function createTemple() {
     uniforms.door.value = opening
     uniforms.strike.value = stroke
     uniforms.drop.value = drop
-    uniforms.fork.value.x = forkSide ? forkX : 0
-    const turn = ease((s + turnStart) / tuning.turn)
-    motes.position.set(forkX * forkSide * turn, 0, forkShortening * turn)
-    vault.node.position.x = forkSide * forkX
+    const branched = !!forkSide
+    const progress = s + exitRun
+    const advance = s + turnStart
+    align(arm.node, forkSide)
+    align(vault.node, forkSide)
+    const path = forkPose(advance)
+    const theta = forkSide * path.yaw
+    motes.rotation.y = -theta
+    motes.position.set(
+      forkSide * path.x - s * Math.sin(theta),
+      0,
+      branched ? path.z + s * (Math.cos(theta) - 1) : 0,
+    )
+    uniforms.shroud.value = 1 - ease((advance + 34) / 39)
+    // The incoming nave keeps its own dark vanishing point, even when
+    // distant bays have been culled and the world outside is bright sky.
+    facade.visible = s < -261
+    torches.visible = facade.visible && s > -334
+    for (const beast of sentinels) {
+      beast.visible = s < -266
+      beast.geometry = s < -308 ? beast.userData.far : beast.userData.near
+    }
+    curtain.visible = uniforms.shroud.value === 1
+    curtain.position.z = Math.min(235, -s - 31)
+    const range = curtain.visible ? Math.max(36, -s - 231) : 128
+    arm.node.visible = s < 6 && (branched ? progress >= 0 : s > -131)
     vault.node.visible = opening > 0 || stroke > 0 || drop > 0
-    nave.node.visible = s < -19
-    chamber.visible = s > -199
-    altarLamps.visible = s > -79
-    for (const arm of exits) {
-      arm.node.visible = s > -134 && s < 6 && (s < -35 || arm.side === forkSide)
-      if (!arm.node.visible) continue
-      arm.frame.visible = s < 2
-      for (const [i, o] of arm.leaves.entries()) {
-        const angle = opening * 1.48 + stroke * 0.013
-        // Recess the pin while the raised halves of the relief separate.
-        o.position.x = sides[i] * (5 + Math.min(0.317, 1.462 * Math.sin(angle)))
-        o.rotation.y = -sides[i] * angle
-        o.position.y = stroke * (reduced ? 0.018 : 0.039 + 0.011 * Math.sin(time * 44))
-      }
+    nave.node.visible = s < -end + 3
+    chamber.visible = branched
+    // After the divider is behind the camera, the other gallery cannot
+    // be seen. Restrict the shared buffer to this bank of the bend.
+    const { arms, clear } = chamber.geometry.userData
+    const branch = branched && advance > clear ? arms[forkSide] : null
+    chamber.geometry.setDrawRange(branch?.start ?? 0, branch?.count ?? Infinity)
+    const rise = ease(progress / (exitRun - end - 2))
+    for (const { side, jamb, panel } of screens) {
+      jamb.visible = branched && (!branch || side === forkSide)
+      panel.visible = jamb.visible && rise < 1
+      panel.position.y = side === forkSide ? 4.77 * rise : 0
+    }
+    surround.visible = s < 2
+    for (const [i, o] of leaves.entries()) {
+      const angle = opening * 1.48 + stroke * 0.013
+      o.position.x = sides[i] * (5 + Math.min(0.317, 1.462 * Math.sin(angle)))
+      o.rotation.y = -sides[i] * angle
+      o.position.y = stroke * (reduced ? 0.018 : 0.039 + 0.011 * Math.sin(time * 44))
     }
     group.updateWorldMatrix(true, false)
     for (const a of areas) {
@@ -159,7 +229,11 @@ export function createTemple() {
       a.inverseTemple.value.copy(a.node.matrixWorld).invert()
       for (const cell of a.bays) {
         const ahead = -cell.z - s
-        cell.hall.visible = ahead > -6 && ahead < 128 && (cell.z > 0 || opening > 0)
+        cell.hall.visible =
+          ahead > -6 &&
+          ahead < range &&
+          (cell.z > 0 || opening > 0) &&
+          !(a === nave && branched && cell.z < entry)
         // Falling tiles outlive the original, stationary floor's bounds.
         if (cell.pitBay) cell.hall.frustumCulled = !drop
         cell.hall.geometry = cell.pitBay && ahead < 21 ? trap : ahead < 21 ? near : far

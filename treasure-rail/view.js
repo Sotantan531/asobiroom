@@ -1,11 +1,11 @@
 import * as T from '../billiards/vendor/three.module.min.js'
-import { lens, forest, shrine, ruins, mine, center, routeFrame, forkX, forkShortening } from './course.js'
-import { gate, smooth, clamp } from './ride.mjs'
+import { lens, forest, shrine, ruins, mine, station, routeFrame, forkX, forkShortening } from './course.js'
+import { gate, legs, smooth, clamp } from './ride.mjs'
 import { trackKit } from './track.js'
 import { createWorld } from './world.js'
 import { surfaces } from './surface.js'
 import { createTemple } from './temple.js'
-import { particles, streaks, effects } from './atmosphere.js'
+import { particles, streaks, effects, groundMist } from './atmosphere.js'
 
 export async function createView(canvas, manual) {
   const renderer = new T.WebGLRenderer({
@@ -28,6 +28,7 @@ export async function createView(canvas, manual) {
   const route = trackKit(surface.material),
     scenery = createWorld(kit, surface.material),
     smoke = particles(kit),
+    mist = groundMist(kit, surface.uniforms),
     post = streaks()
   const { uniforms } = surface
 
@@ -85,11 +86,12 @@ export async function createView(canvas, manual) {
     prev = time
     routeFrame(f.routes)
     camera(f, manual || force)
-    const daylight = smooth((d - forest + 12) / 15)
-    const height = smooth((d - ruins + 15) / 45)
+    const daylight = smooth((d - forest + 48) / 43)
+    const height = smooth((d - ruins + 30) / 38)
     const golden = smooth((d - shrine + 37) / 54)
     sky
-      .set(d < mine ? 0x160b11 : 0x411714)
+      .set(0x160b11)
+      .lerp(new T.Color(0x753419), smooth((d - mine + 40) / 46))
       .lerp(new T.Color(0xc1efe8), daylight)
       .lerp(new T.Color(0xffedc6), height)
       .lerp(new T.Color(0xe2a461), golden)
@@ -100,20 +102,19 @@ export async function createView(canvas, manual) {
     if (d < shrine - 32 && quality !== 1) scene.background.copy(sky)
     uniforms.haze.value.set(sky.r, sky.g, sky.b)
     uniforms.air.value = daylight
-    uniforms.range.value = d < mine ? 43 : d < forest ? 65 : d < ruins ? 49 : 104
+    uniforms.range.value =
+      43 + 22 * smooth((d - mine + 33) / 35) - 16 * smooth((d - forest + 10) / 29) + 55 * height
     uniforms.clock.value = time
-    // A wrong exit from the falls reveals the lower river beyond the lip.
-    const gorge = f.stage === 2 && (f.cliff || f.phase === 'WRONG')
-    if (gorge) uniforms.range.value = 88
-    scenery(d, uniforms.range.value, gorge)
+    scenery(d, uniforms.range.value)
     route(kit, f)
+    mist(f)
     smoke(f, canvas.height)
-    temple.group.visible = d > shrine - 80
+    temple.group.visible = d > shrine - 120
     if (temple.group.visible) {
       const forkSide = f.routes[4] || 0
-      temple.group.position.copy(center(gate))
-      temple.group.position.x -= forkSide * forkX
-      if (forkSide) temple.group.position.z -= forkShortening
+      const entry = station(legs[4].fork)
+      temple.group.position.copy(entry.at(0, 0, gate - legs[4].fork))
+      temple.group.quaternion.copy(entry.q)
       temple.update({ ...f, s: d - gate, forkSide, forkX, forkShortening })
     }
     renderer.info.reset()

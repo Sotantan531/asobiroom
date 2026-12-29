@@ -3,9 +3,9 @@ import * as T from '../billiards/vendor/three.module.min.js'
 const attributes = `
   uniform mat4 inverseTemple, templeWorld;
   uniform float clock, door, strike, drop;
-  uniform vec3 fork;
+  uniform float shroud, ride;
   uniform sampler2D stone;
-  varying vec2 surface;
+  varying vec2 surface, aisle;
   varying vec3 p, n, viewRay;
 `
 
@@ -22,6 +22,7 @@ export function gilt(uniforms) {
         p=(pose*vec4(position,1.)).xyz;
         n=mat3(pose)*normal;
         surface=finish;
+        aisle=uv;
         if(finish.x>=8.){
           float k=finish.x-8.;
           vec3 centre=vec3((mod(k,4.)-1.5)*1.21,-.539,(floor(k*.25)-2.5)*1.333333)+pose[3].xyz;
@@ -41,6 +42,12 @@ export function gilt(uniforms) {
     fragmentShader:
       attributes +
       `
+      // The radial streak pass expects display colours even though the
+      // intermediate target itself is linear. Preserve the same exposure
+      // on both sides of the threshold to avoid a jump on entry.
+      #ifndef TONE_MAPPING
+      #include <tonemapping_pars_fragment>
+      #endif
       float sat(float x){return clamp(x,0.,1.);}
       float sq(float x){return x*x;}
       float repeatZ(float z){return mod(z+4.,8.)-4.;}
@@ -62,8 +69,8 @@ export function gilt(uniforms) {
         float dist=length(viewRay), ax=abs(p.x);
         float m=surface.x;
         bool floorTile=m>5.5 && m<6.5;
-        bool cellar=p.y<-.9;
-        bool gallery=p.z>=fork.y && p.z<72.;
+        bool cellar=p.y<-.9 && p.z<190.;
+        bool gallery=aisle.y>.01;
         // Local dominant-axis UVs at two scales, preserving the relief on bevels.
         vec3 axis=abs(N);
         bool vertical=axis.y>max(axis.z,axis.x);
@@ -101,15 +108,14 @@ export function gilt(uniforms) {
           slope+=sign(off)*smoothstep(.458,.495,abs(off))*.258;
           ao*=mix(.096,1.,smoothstep(.001,.028,edge))*(.77+.31*variation);
           // Contact darkening under the sleepers, plinth and fire bowl.
-          float lamp=length(vec2(ax-2.85,gallery ? p.z-fork.y-1.16 : repeatZ(p.z-6.32)));
+          float lamp=length(vec2(ax-2.85,gallery ? 16. : repeatZ(p.z-6.32)));
           float plinth=max(abs(ax-5.06),abs(repeatZ(p.z-6.58)));
           ao*=mix(.038,1.,smoothstep(.46,.91,lamp)*(gallery ? 1. : smoothstep(1.19,1.93,plinth)));
           ao*=mix(.326,1.,smoothstep(.52,2.73,lamp));
           ao*=mix(.093,1.,smoothstep(0.,1.43,abs(p.z)));
           // Follow the fan of the turnout instead of projecting straight
           // shadows from an aisle that no longer exists here.
-          float u=1.-smoothstep(fork.y+1.5,fork.z,p.z);
-          float across=gallery ? abs(ax-fork.x*u*u*(3.-2.*u)) : ax;
+          float across=gallery ? abs(aisle.x) : ax;
           ao*=mix(.27,1.,smoothstep(.7,1.34,across));
           rough=.212+.233*a.a;
           if (abs(across-1.875)<.071){
@@ -140,17 +146,17 @@ export function gilt(uniforms) {
         vec3 f0=mix(vec3(.042),tint*relief,metal);
         float shininess=max(.071,rough*rough);
         // Occlusion and direct sun pools repeat at each eight-metre bay.
-        float slit=abs(repeatZ(p.z-6.7-(10.-p.y)*.247));
+        float slit=abs(repeatZ(gallery?aisle.y*1.272-p.y*.14:p.z-6.7-(10.-p.y)*.247));
         float key=1.-smoothstep(.26,2.71,slit);
-        key*=1.-smoothstep(3.,7.7,gallery ? abs(ax-8.55)*.58 : ax);
+        key*=1.-smoothstep(3.,7.7,gallery ? abs(aisle.x) : ax);
         vec3 L=normalize(vec3(-sign(p.x)*.541,.824,-.201));
         float mask=(1.-smoothstep(6.,8.,gallery ? ax*.39 : ax))*.42;
         if (m<.5 && abs(p.y-.61)<.007 && ax>3.55 && p.z>0.) {
           vec2 local=vec2(ax-5.06,repeatZ(p.z-6.58));
           ao*=.031+.969*smoothstep(.591,1.412,length(local));
         }
-        float z=gallery ? fork.y+1.16-p.z : repeatZ(6.32-p.z);
-        vec3 local=vec3(sign(p.x)*2.85-p.x,1.15-p.y,z);
+        float z=gallery ? repeatZ(aisle.y*1.37) : repeatZ(6.32-p.z);
+        vec3 local=gallery?vec3(-sign(p.x)*.83,3.48-p.y,z):vec3(sign(p.x)*2.85-p.x,1.15-p.y,z);
         float flicker=.94+.052*sin(clock*20.+p.x*2.)+.063*sin(clock*13.4+p.x);
         vec3 fire=vec3(1.,.448,.113)*flicker*4.47/(.56+dot(local,local));
         float medal=1.-smoothstep(3.7,5.1,length(vec2(p.x,p.y-5.)));
@@ -188,9 +194,46 @@ export function gilt(uniforms) {
         }
         float haze=(1.-exp(-dist*dist*.000186))*.57;
         colour=mix(colour,cellar ? vec3(.041,.013,.011) : vec3(.477,.195,.061),haze);
-        gl_FragColor=vec4(colour,1.);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
+        colour=mix(colour,vec3(.097,.032,.01),shroud*smoothstep(16.,29.,dist));
+        // The cliff face catches raking daylight. Keep the underside of
+        // the cornice in shade, with a warm reflected pool in the passage.
+        if(ride< -240.){
+          float day=smoothstep(263.9,270.03,p.z);
+          vec3 dir=normalize(vec3(-.62,.68,.61));
+          float shadow=1.-.83*smoothstep(5.52,5.96,p.y)*(1.-smoothstep(6.,6.29,p.y));
+          float edge=smoothstep(1.1,3.,ax);
+          if (floorTile){
+            vec2 a=vec2(ax-3.32,p.z-272.61), b=vec2(ax-4.89,p.z-276.5);
+            vec2 c=vec2(ax-9.19,p.z-270.52);
+            shadow*=mix(.12,1.,smoothstep(.65,1.664,min(length(a),length(b))));
+            shadow*=mix(.11,1.,smoothstep(2.54,4.12,length(c)));
+            shadow*=mix(.23,1.,smoothstep(.746,1.28,ax));
+          }
+          vec3 skyLight=vec3(.47,.46,.5)*(.72+.23*N.y);
+          vec3 direct=vec3(1.,.786,.532)*(3.23*shadow);
+          vec3 outside=base*(skyLight+.19)*shadow+lightBRDF(N,V,dir,shininess,base,f0)*direct;
+          outside+=f0*(vec3(1.,.793,.528)*(.69+streak*(.66+1.136*max(0.,R.y)))+.64*max(R.y,.0));
+          // Let the gilding catch the sun while the bedrock and deeply
+          // recessed foundation keep their darker sandstone tones.
+          outside*=vec3(1.,.792,.708)*(.332+.31*metal);
+          outside*=.17+.83*smoothstep(-11.,.17,p.y);
+          outside=(outside+tint*glow)*ao;
+          float h=smoothstep(258.,279.,-ride);
+          colour*=1.-h*.742;
+          colour=mix(colour,outside,day);
+          colour+=vec3(.793,.46,.137)*.24*exp(-.097*sq(p.z-269.51))*edge;
+        }
+        #ifdef TONE_MAPPING
+          gl_FragColor=vec4(colour,1.);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        #else
+          gl_FragColor=sRGBTransferOETF(vec4(ACESFilmicToneMapping(colour),1.));
+        #endif
+        if(ride< -270.){
+          float mist=smoothstep(34.,105.,dist);
+          gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(1.,.93,.775),mist*smoothstep(270.,318.,-ride));
+        }
       }`,
   })
 }
@@ -218,14 +261,16 @@ export function lightSheets(uniforms) {
     fragmentShader: `
     varying float fx, distanceToEye, seed;
     varying vec2 coord;
-    uniform float clock, door, strike;
+    uniform float clock, door, strike, shroud, ride;
     uniform sampler2D stone;
     void main(){
       vec2 v=coord*2.-1.;
+      bool outer=fx>=4.;
+      float kind=outer?fx-4.:fx;
       float f=clock+seed;
       float weight=1.;
       vec3 c=vec3(1.,.248,.041);
-      if(fx<.5){
+      if(kind<.5){
         // Continuously advected noise breaks the flame into hot torn tongues.
         float h=coord.y;
         vec2 q=vec2(coord.x*.287,h*.349-f*.27);
@@ -233,9 +278,9 @@ export function lightSheets(uniforms) {
         float core=.577-.63*pow(h,.94)-abs(v.x+.109*sin(h*8.-f*5.)*h)+noise*.861;
         weight=smoothstep(-.082,.052,core)*(1.-smoothstep(.635,1.,h))*smoothstep(.0,.095,h);
         c=mix(vec3(1.,.154,.006),vec3(1.,.827,.351),smoothstep(.0,.293,core));
-      }else if(fx<1.5){
+      }else if(kind<1.5){
         weight=exp(-5.7*dot(v,v))*(.241+.032*cos(12.*f));
-      }else if(fx<2.5){
+      }else if(kind<2.5){
         float r=abs(v.x);
         float shaft=smoothstep(0.,.96,coord.y)*(1.-smoothstep(.326,.996,r));
         float stripes=texture2D(stone,vec2(v.x*.44,.721+f*.008)).b;
@@ -245,12 +290,18 @@ export function lightSheets(uniforms) {
         weight=(strike*.118+door*.464)*exp(-3.4*dot(v,v));
         c=vec3(1.,.849,.385);
       }
-      gl_FragColor=vec4(c,weight*smoothstep(.08,.99,distanceToEye)*(1.-smoothstep(24.,49.,distanceToEye)));
+      if(outer) weight*=1.-smoothstep(38.,55.,distanceToEye);
+      else {
+        weight*=1.-shroud*smoothstep(16.,29.,distanceToEye);
+        weight*=1.-.91*smoothstep(251.,280.,-ride);
+        weight*=1.-smoothstep(24.,49.,distanceToEye);
+      }
+      gl_FragColor=vec4(c,weight*smoothstep(.08,.99,distanceToEye));
     }`,
   })
 }
 
-export function sheets(gate = false) {
+export function sheets(gate = false, outside = false) {
   const pts = [],
     uv = [],
     effects = [],
@@ -275,7 +326,16 @@ export function sheets(gate = false) {
     effects.push(fx, fx, fx, fx)
     index.push(i, i + 1, i + 2, i, i + 2, i + 3)
   }
-  if (gate) patch(0, -4, 1.49, 8, 16, 3)
+  if (outside) {
+    for (const s of [-1, 1])
+      for (const [x, z] of [
+        [3.32, 8.61],
+        [4.89, 12.5],
+      ]) {
+        patch(s * x, 1.101, z, 0.937, 2.664, 4)
+        patch(s * x, -0.668, z + 0.179, 2.69, 5.74, 5)
+      }
+  } else if (gate) patch(0, -4, 1.49, 8, 16, 3)
   else
     for (const s of [-1, 1]) {
       patch(2.85 * s, 0.48, 2.32, 0.846, 1.847, 0)

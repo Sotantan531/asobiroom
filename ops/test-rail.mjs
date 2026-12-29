@@ -1,12 +1,14 @@
 // Run with node ops/test-rail.mjs. No rendering context or system clock needed.
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
+import { afterEach, test } from 'node:test'
 import { bank } from '../treasure-rail/quiz.mjs'
 import { statSync } from 'node:fs'
 import { choose, gate, Journey, legs, pose, Round, tuning, zones } from '../treasure-rail/ride.mjs'
 import { readFileSync } from 'node:fs'
 import {
   routeFrame,
+  forkAngle,
+  forkShortening,
   forkX,
   center,
   end,
@@ -18,8 +20,10 @@ import {
   shrine,
   station,
 } from '../treasure-rail/course.js'
-import { trackKit } from '../treasure-rail/track.js'
-import { Group, MeshBasicMaterial, PerspectiveCamera } from '../billiards/vendor/three.module.min.js'
+import { sightline, trackKit } from '../treasure-rail/track.js'
+import { Group, MeshBasicMaterial, PerspectiveCamera, Vector3 } from '../billiards/vendor/three.module.min.js'
+
+afterEach(() => routeFrame())
 
 function near(value, expected, tolerance = 1e-8) {
   assert(Math.abs(value - expected) <= tolerance, `${value} should be within ${tolerance} of ${expected}`)
@@ -271,6 +275,12 @@ function journey({ miss = -1, empty = false, practice = -1 }) {
       assert.equal(j.score, score)
       assert.equal(j.history.length, answers - 1)
       assert(!j.frame(since).win)
+      if (phase === 'SUSPENSE') {
+        near(duration, stage === 3 ? 5280 : 6000)
+        for (const ms of [0, 3030, 4500, duration - 1]) {
+          assert(!j.frame(since + ms).cliff, 'no cliff before the straight finishes')
+        }
+      }
       if (phase === 'FAKE_OUT') {
         assert.equal(stage, 3)
         assert.equal(j.routes[3], round.side)
@@ -362,8 +372,8 @@ test('first-person lens stays at rider height, opens on acceleration and looks d
   const cam = new PerspectiveCamera(60, 16 / 9, 0.05, 200)
   const direct = lens(cam)
   for (const stage of zones.keys()) {
-    function frame(phase, age, pattern = 0) {
-      const f = { phase, stage, age, pattern, time: age, side: 0, reduced: true, ...pose(stage, phase, age) }
+    function frame(phase, age) {
+      const f = { phase, stage, age, time: age, side: 0, reduced: true, ...pose(stage, phase, age) }
       direct(f, true)
       assert(cam.position.toArray().every(Number.isFinite))
       near(cam.quaternion.length(), 1)
@@ -389,7 +399,9 @@ test('straight sections loop without any fork until the 5 second deadline', () =
   j.start(0)
   j.tick(3350)
   assert.equal(j.round.duration, 5000)
-  let template
+  const templates = new Set()
+  let front = null
+  let advances = 0
   for (let time = 3350; time < 8350; time += 50) {
     j.round.select(time % 100 ? -1 : 1, time)
     const frame = j.frame(time)
@@ -397,17 +409,31 @@ test('straight sections loop without any fork until the 5 second deadline', () =
     assert.deepEqual(frame.routes, [])
     assert.equal(frame.speed, 22)
     near(station(frame.d).f.x, 0)
+    // Only the immediate straight should exist. Its front advances in pairs of
+    // sleepers while the sections behind the camera return to the pool.
     const visible = group.children.filter((o) => o.visible)
-    assert.equal(visible.length, 8)
-    template ??= visible[0].geometry
-    assert.equal(template, visible[0].geometry)
+    for (const mesh of visible) templates.add(mesh.geometry)
+    const span = 2 * tuning.tie
+    const { min, max } = straightExtent(group, station(frame.d))
+    near(max - min, visible.length * span, 0.02)
+    assert(min <= -2 + 0.02 && min >= -2 - span - 0.02, min)
+    assert(max >= 15 - 0.02 && max <= 15 + span + 0.02, max)
+    const next = frame.d + max
+    if (front !== null && Math.abs(next - front) > 0.001) {
+      near(next - front, span, 0.001)
+      advances++
+    }
+    front = next
   }
+  assert(advances > 70)
+  assert.equal(templates.size, 1, 'straight geometry must be reused')
   j.round.select(-1, 8349)
   j.tick(8350)
   assert.deepEqual(j.routes, [-1])
   assert.equal(j.round.select(1, 8351), false)
   track(group, j.frame(8350))
-  assert(group.children.filter((o) => o.visible).every((o) => o.geometry !== template))
+  assert(hasRails(group, station(legs[0].lock + 9)))
+  assert(!hasRails(group, station(legs[0].fork)))
   for (const mesh of group.children) mesh.geometry.dispose()
   mat.dispose()
 })
@@ -424,70 +450,454 @@ for (const side of [-1, 1]) {
           direct = lens(cam),
           l = legs[stage]
         routeFrame(Array(stage).fill(0).concat(side))
-        const mid = station((l.fork + l.straight) / 2)
-        assert(mid.f.x * side > 0.62)
         near(station(l.fork).f.x, 0)
-        near(station(l.straight).f.x, 0)
-        near((center(l.straight).x - center(l.fork).x) * side, forkX)
-        assert(l.verdict - l.straight > 12)
+        near(station(l.straight).f.x, side * Math.sin(forkAngle))
+        assert(l.verdict > l.straight)
         let t = 1,
-          bent = false
+          peak = 0
         for (const [phase, span] of [
           ['ANSWERING', 5],
           ['ANSWER_LOCKED', 1.05],
-          ['SUSPENSE', 3.4],
+          ['SUSPENSE', l.hold],
           ['FAKE_OUT', 1.5],
           ['WRONG', 2.65],
           ['CORRECT', 1.4],
           ['TRANSITION', 2.8],
         ]) {
           if (phase === 'FAKE_OUT' && stage !== 3) continue
-          for (let age = 0; age < span; age += 0.025) {
+          for (let i = 0; i / 40 < span; i++) {
+            const age = i / 40
             const f = { phase, age, side, stage, time: (t += 0.025), ...pose(stage, phase, age) }
             direct(f, false)
             cam.updateMatrixWorld()
             const horizontalY = cam.matrixWorld.elements[1]
             if (phase === 'SUSPENSE' && f.d > l.fork && f.d < l.straight) {
-              if (Math.abs(horizontalY) > 0.15) bent = true
-              assert(horizontalY * side <= 0)
+              peak = Math.max(peak, Math.abs(f.bank))
+              assert(horizontalY * side <= 1e-12)
+              near(horizontalY, Math.sin(f.bank), 0.003)
             } else {
               near(f.bank, 0)
               near(horizontalY, 0)
             }
           }
         }
-        assert(bent)
-        routeFrame()
+        near((peak * 180) / Math.PI, 11, 1.1)
       },
     )
   }
 }
-test('Q4 both see the ledge, only a correct answer continues across the ravine', () => {
-  for (const rescue of [false, true]) {
-    const group = new Group(),
-      mat = new MeshBasicMaterial(),
-      track = trackKit(mat)
-    function reach(age) {
-      const f = {
-        phase: 'FAKE_OUT',
-        stage: 3,
-        routes: [-1, 1, 1, 1],
-        rescue,
-        age,
-        ...pose(3, 'FAKE_OUT', age),
-      }
-      track(group, f)
-      const base = center(legs[3].takeoff)
-      return group.children
-        .filter((o) => o.visible)
-        .some((m) => {
-          m.geometry.computeBoundingBox()
-          return m.geometry.boundingBox.min.z + m.position.z < base.z - 54
-        })
-    }
-    assert(!reach(0.7))
-    assert.equal(reach(1.2), rescue)
-    for (const mesh of group.children) mesh.geometry.dispose()
-    mat.dispose()
+
+// Measure horizontal angles relative to this junction, including when the
+// accumulated heading has crossed +/- pi or the rider is looking down.
+function bearing(direction, incoming) {
+  return Math.atan2(direction.dot(incoming.r), direction.dot(incoming.f))
+}
+
+function checkStraight(first, last) {
+  const start = station(first)
+  for (let i = 1; i <= 16; i++) {
+    const d = ((last - first) * i) / 16
+    const row = station(first + d)
+    near(row.origin.distanceTo(start.at(0, 0, d)), 0)
+    near(row.f.distanceTo(start.f), 0)
   }
+}
+
+test('after lock, every ride turns for 3.5 s then runs straight for 1.5 s before the verdict', () => {
+  for (const [stage, leg] of legs.entries()) {
+    for (const success of [false, true]) {
+      const ride = new Journey(undefined, () => choose(bank[stage], [], () => 0))
+      ride.start(start, stage, true)
+      const prompt = start + (stage === 0 ? 1600 : 0) + 800 + 950
+      ride.tick(prompt)
+      assert.equal(ride.phase, 'ANSWERING')
+      assert(ride.round.select(success ? -1 : 1, prompt))
+      const begin = prompt + 5000 + 1050
+      function at(ms, phase) {
+        ride.tick(begin + ms)
+        const frame = ride.frame(begin + ms)
+        assert.equal(frame.phase, phase, 'phase at ' + ms + ' ms, Q' + (stage + 1))
+        if (ms < 6000) {
+          assert(!frame.win)
+          assert.equal(!!frame.cliff, phase === 'FAKE_OUT')
+          assert.equal(ride.history.length, 0)
+          assert.equal(frame.score, 0)
+        }
+        return frame
+      }
+      at(-1, 'ANSWER_LOCKED')
+      near(at(0, 'SUSPENSE').age, 0)
+      assert(at(999, 'SUSPENSE').d < leg.fork)
+      for (let ms = 1000; ms <= 4500; ms += 125) {
+        const { d, speed } = at(ms, 'SUSPENSE')
+        near(d, leg.fork + (12 * (ms - 1000)) / 1000)
+        near(speed, 12)
+      }
+      near(leg.straight, leg.fork + 42)
+      assert(at(4501, 'SUSPENSE').d > leg.straight)
+      const verdict = success ? 'CORRECT' : 'WRONG'
+      if (stage === 3) {
+        // The bridge, not the later stamp, is the first visible verdict.
+        at(5279, 'SUSPENSE')
+        near(at(5280, 'FAKE_OUT').age, 0)
+        assert(at(5999, 'FAKE_OUT').age < tuning.bridge)
+        const edge = at(6000, 'FAKE_OUT')
+        near(edge.age, tuning.bridge)
+        assert.equal(edge.rescue, success)
+        at(6779, 'FAKE_OUT')
+        at(6780, verdict)
+      } else {
+        at(5999, 'SUSPENSE')
+        at(6000, verdict)
+      }
+      assert.equal(ride.history.length, 1)
+      assert.equal(ride.history[0].ok, success)
+    }
+  }
+})
+
+test('42 m turn eases in and out, with constant angular speed through the middle 70%', () => {
+  near(tuning.turn, 42)
+  near((forkAngle * 180) / Math.PI, 68)
+  const { fork, straight } = legs[0]
+  const rate = forkAngle / (tuning.turn * 0.85)
+  for (const side of [-1, 1]) {
+    routeFrame([side])
+    const incoming = station(fork)
+    const yaw = (d) => side * bearing(station(d).f, incoming)
+    for (let i = 1; i < 40; i++) {
+      const d = fork + (tuning.turn * i) / 40
+      const edge = Math.min(d - fork, straight - d)
+      const u = Math.min(1, edge / (tuning.turn * 0.15))
+      const measured = (yaw(d + 0.125) - yaw(d - 0.125)) / 0.25
+      near(measured, rate * u ** 2 * (3 - 2 * u), 0.001)
+    }
+  }
+})
+
+const allRoutes = Array.from({ length: 2 ** legs.length }, (_, mask) =>
+  legs.map((_, i) => ((mask >> i) & 1 ? 1 : -1)),
+)
+
+test('all 32 routes retain the chosen heading and gauge across all five junctions', () => {
+  for (const routes of allRoutes) {
+    let heading = 0
+    for (const [stage, leg] of legs.entries()) {
+      const side = routes[stage]
+      const { ask, fork, straight } = leg
+      near(straight - fork, tuning.turn)
+      routeFrame(routes.slice(0, stage))
+      // The loop and a timeout both continue along the incoming heading.
+      checkStraight(ask, straight)
+      const incoming = station(fork)
+      near(incoming.f.x, Math.sin(heading))
+      near(incoming.f.z, -Math.cos(heading))
+      routeFrame(routes)
+      checkStraight(ask, fork)
+      near(station(fork).origin.distanceTo(incoming.origin), 0)
+      // Include the exact split: an unused exit must not start on the
+      // discarded alternate path of the preceding junction.
+      near(station(fork, -1).origin.distanceTo(incoming.origin), 0)
+      let previous = 0
+      let prevPoint = incoming.origin
+      const samples = tuning.turn / 0.25
+      for (let i = 0; i <= samples; i++) {
+        const d = fork + i * 0.25
+        const row = station(d)
+        const yaw = side * bearing(row.f, incoming)
+        assert(yaw >= previous - 1e-8, 'a committed curve cannot steer back')
+        previous = yaw
+        if (i) near(row.origin.distanceTo(prevPoint), 0.25, 0.00002)
+        prevPoint = row.origin
+        near(row.at(-tuning.gauge / 2).distanceTo(row.at(tuning.gauge / 2)), 1.5)
+        near(row.f.dot(row.r), 0)
+        near(row.f.length(), 1)
+        if (i === samples / 2) near(yaw, forkAngle / 2, 0.0001)
+      }
+      near(previous, forkAngle)
+      const advance = center(straight).sub(incoming.origin)
+      near(side * advance.dot(incoming.r), forkX)
+      near(advance.dot(incoming.f), tuning.turn - forkShortening)
+      heading += side * forkAngle
+      near(station(straight).f.x, Math.sin(heading))
+      near(station(straight).f.z, -Math.cos(heading))
+      checkStraight(straight, legs[stage + 1]?.fork ?? end)
+      // The unused branch must mirror this choice locally, without undoing
+      // the player's earlier turns.
+      const other = station(straight, -1)
+      near(bearing(other.f, incoming), -side * forkAngle)
+      near(other.origin.sub(incoming.origin).dot(incoming.r), -side * forkX)
+    }
+  }
+})
+
+test('first-person view turns once and holds its new bearing through the suspense on all 32 routes', () => {
+  const cam = new PerspectiveCamera(60, 16 / 9, 0.05, 200)
+  const look = new Vector3()
+  for (const routes of allRoutes) {
+    routeFrame(routes)
+    for (const [stage, leg] of legs.entries()) {
+      const direct = lens(cam)
+      const incoming = station(leg.fork)
+      const side = routes[stage]
+      let previous = 0
+      let peakLead = 0
+      for (let i = 0; i <= 120; i++) {
+        const time = i * 0.05
+        const onCliff = stage === 3 && time >= leg.hold
+        const phase = onCliff ? 'FAKE_OUT' : 'SUSPENSE'
+        const age = onCliff ? time - leg.hold : time
+        const frame = { phase, stage, time, age, side, routes, ...pose(stage, phase, age) }
+        direct(frame, false)
+        const yaw = side * bearing(cam.getWorldDirection(look), incoming)
+        if (frame.d <= leg.fork) near(yaw, 0)
+        if (frame.d >= leg.straight) near(yaw, forkAngle)
+        const lead = yaw - side * bearing(station(frame.d).f, incoming)
+        assert(lead >= -1e-7, 'camera points behind the current heading')
+        peakLead = Math.max(peakLead, lead)
+        assert(yaw >= previous - 1e-7 && yaw <= forkAngle + 1e-7, 'camera reversed or overshot the turn')
+        previous = yaw
+      }
+      assert(peakLead > 0.04 && peakLead < 0.26, 'look ahead between 2 and 15 degrees')
+    }
+  }
+})
+
+// Start after the verdict. Q4 can look down at the ledge in FAKE_OUT, but
+// must have settled by CORRECT. Include every seam through the next prompt.
+function* afterCorrect(stage, step) {
+  const final = stage === legs.length - 1
+  const onward = final
+    ? [[stage, 'FINISH', tuning.finish]]
+    : [
+        [stage + 1, 'RUNNING', tuning.run],
+        [stage + 1, 'QUESTION_INTRO', tuning.board],
+      ]
+  let elapsed = 0
+  for (const [zone, phase, duration] of [
+    [stage, 'CORRECT', tuning.correct],
+    [stage, 'TRANSITION', final ? 2.85 : tuning.transition],
+    ...onward,
+  ]) {
+    const count = Math.ceil(duration / step)
+    for (let i = 0; i <= count; i++) {
+      const age = (duration * i) / count
+      yield { stage: zone, phase, age, time: elapsed + age, ...pose(zone, phase, age) }
+    }
+    elapsed += duration
+  }
+}
+
+test('all 32 wins hold the chosen heading, rider height and camera pitch through the next area or vault', () => {
+  const camera = new PerspectiveCamera(60, 16 / 9, 0.05, 200)
+  const look = new Vector3()
+  for (const routes of allRoutes) {
+    routeFrame(routes)
+    for (const [stage, leg] of legs.entries()) {
+      const axis = station(leg.straight)
+      near(axis.f.y, 0)
+      for (const reduced of [false, true]) {
+        const direct = lens(camera)
+        let pitch,
+          last = leg.takeoff
+        for (const frame of afterCorrect(stage, 0.05)) {
+          assert(frame.d >= last - 1e-8)
+          last = frame.d
+          const expected = axis.at(0, 0, frame.d - leg.straight)
+          near(center(frame.d).distanceTo(expected), 0)
+          const shot = { ...frame, routes, reduced, side: frame.stage === stage ? routes[stage] : 0 }
+          direct(shot, false)
+          camera.getWorldDirection(look)
+          pitch ??= look.y
+          near(look.y, pitch)
+          near(look.dot(axis.r), 0)
+          assert(look.dot(axis.f) > 0.98)
+          near(camera.matrixWorld.elements[1], 0)
+          near(shot.bank, 0)
+          near(camera.position.x, expected.x)
+          near(camera.position.z, expected.z)
+          near(camera.position.y - expected.y, 1.43, reduced ? 1e-8 : 0.025)
+        }
+        near(last, legs[stage + 1]?.ask ?? leg.end)
+      }
+    }
+  }
+})
+
+// Probe the actual rail heads in world space. Projecting onto the current
+// track axis works even after repeated turns wrap the heading past +/- pi.
+function inspectRails(group, probe) {
+  const point = new Vector3()
+  group.updateMatrixWorld(true)
+  for (const mesh of group.children) {
+    if (!mesh.visible) continue
+    const vertices = mesh.geometry.getAttribute('position')
+    const finish = mesh.geometry.getAttribute('finish')
+    for (let i = 0; i < vertices.count; i++) {
+      if (finish.getX(i) !== 16 + 2) continue // Depth-limited, polished steel only.
+      point.fromBufferAttribute(vertices, i).applyMatrix4(mesh.matrixWorld)
+      if (probe(point)) return true
+    }
+  }
+  return false
+}
+
+function straightExtent(group, row) {
+  let min = Infinity,
+    max = -Infinity
+  inspectRails(group, (point) => {
+    const distance = point.sub(row.origin).dot(row.f)
+    min = Math.min(min, distance)
+    max = Math.max(max, distance)
+  })
+  return { min, max }
+}
+
+function hasRails(group, row) {
+  const left = row.at(-tuning.gauge / 2),
+    right = row.at(tuning.gauge / 2)
+  let a = false,
+    b = false
+  return inspectRails(group, (point) => {
+    if (Math.abs(point.y - row.origin.y) > 0.075) return false
+    // Adjacent rail vertices may be up to 0.88 m apart.
+    a ||= point.distanceToSquared(left) < 0.25
+    b ||= point.distanceToSquared(right) < 0.25
+    return a && b
+  })
+}
+
+test('both rail heads are continuous after every correct answer, including the former jungle jump', () => {
+  const group = new Group(),
+    mat = new MeshBasicMaterial(),
+    track = trackKit(mat)
+  for (const [stage, leg] of legs.entries()) {
+    const routes = [1, 1, -1, 1, -1].slice(0, stage + 1)
+    routeFrame(routes)
+    const axis = station(leg.takeoff)
+    const length = Math.floor((legs[stage + 1]?.ask ?? leg.end) - leg.takeoff)
+    const coverage = new Uint8Array(length)
+    // Record both rails in each metre actually crossed by the cart. The
+    // transition samples overlap, including the gap formerly at 98–107 m.
+    for (const frame of afterCorrect(stage, 0.25)) {
+      assert(sightline(frame) <= 34)
+      track(group, { ...frame, routes })
+      assert(hasRails(group, station(frame.d + 1)), 'missing rail immediately in front of the rider')
+      inspectRails(group, (point) => {
+        point.sub(axis.origin)
+        const metre = Math.floor(point.dot(axis.f))
+        if (metre < 0 || metre >= length || Math.abs(point.y) > 0.06) return
+        const across = point.dot(axis.r)
+        if (Math.abs(Math.abs(across) - tuning.gauge / 2) < 0.065) coverage[metre] |= across < 0 ? 1 : 2
+      })
+    }
+    for (const [metre, rails] of coverage.entries()) {
+      assert.equal(rails, 3, 'missing rail after Q' + (stage + 1) + ' at ' + metre + ' m')
+    }
+  }
+  for (const mesh of group.children) mesh.geometry.dispose()
+  mat.dispose()
+})
+
+test('recycled straight meshes line up with the rider after every prior turn', () => {
+  const group = new Group(),
+    mat = new MeshBasicMaterial(),
+    track = trackKit(mat)
+  for (const stage of zones.keys()) {
+    for (let mask = 0; mask < 1 << stage; mask++) {
+      const routes = Array.from({ length: stage }, (_, i) => ((mask >> i) & 1 ? 1 : -1))
+      const frame = { phase: 'ANSWERING', stage, routes, age: 4.999, ...pose(stage, 'ANSWERING', 4.999) }
+      track(group, frame)
+      for (const ahead of [4, 13]) {
+        assert(hasRails(group, station(frame.d + ahead)), 'loop missed rider on route ' + routes)
+      }
+    }
+  }
+  for (const mesh of group.children) mesh.geometry.dispose()
+  mat.dispose()
+})
+
+test('short sightline hides distant rails without hinting at the answer', () => {
+  for (const stage of zones.keys()) {
+    for (const phase of ['ANSWERING', 'ANSWER_LOCKED', 'SUSPENSE']) {
+      const duration = phase === 'ANSWERING' ? 5 : phase === 'ANSWER_LOCKED' ? 1.05 : legs[stage].hold
+      for (let age = 0; age < duration; age += 0.025) {
+        const frame = { phase, stage, age }
+        const reach = sightline(frame)
+        const miss = sightline({ ...frame, side: -1, rescue: false })
+        near(reach, miss)
+        assert(reach > 0)
+        assert(reach <= 15)
+        if (phase === 'SUSPENSE' && age >= 2.82) near(reach, 11)
+      }
+    }
+    const open = sightline({ stage, phase: 'CORRECT', age: 0.9 })
+    assert(open > 30 && open <= 34)
+  }
+})
+
+test('rendered fork has two local approaches, then only the chosen track and no early exit', () => {
+  const group = new Group(),
+    mat = new MeshBasicMaterial(),
+    track = trackKit(mat)
+  mat.uniforms = { sight: { value: 0 } }
+  for (const [stage, leg] of legs.entries()) {
+    const routes = [1, 1, -1, 1, -1].slice(0, stage + 1)
+    for (const age of [1, 1.3, 1 + 15.9 / 12, 1 + 16.1 / 12, 2.6, 3.65, 4.5, 5.2, leg.hold - 0.001]) {
+      const frame = { phase: 'SUSPENSE', stage, age, routes, ...pose(stage, 'SUSPENSE', age) }
+      track(group, frame)
+      near(mat.uniforms.sight.value, sightline(frame))
+      for (const offset of [2, 7, 10]) {
+        assert(
+          hasRails(group, station(frame.d + offset)),
+          'Q' + (stage + 1) + ' missing rail at ' + age + ' s, ' + offset + ' m ahead',
+        )
+      }
+      const ahead = frame.d + 7
+      assert.equal(hasRails(group, station(ahead, -1)), frame.d < leg.fork + 16)
+      for (const branch of [-1, 1]) assert(!hasRails(group, station(frame.d + 20, branch)))
+    }
+  }
+  for (const mesh of group.children) mesh.geometry.dispose()
+  mat.dispose()
+})
+
+test('no visible gap until the last millisecond and only a wrong answer drops the track', () => {
+  const group = new Group(),
+    mat = new MeshBasicMaterial(),
+    track = trackKit(mat)
+  for (const stage of [0, 1, 2, 4]) {
+    const routes = [1, -1, -1, 1, 1].slice(0, stage + 1)
+    for (const [phase, age] of [
+      ['SUSPENSE', 5.999],
+      ['WRONG', 0.01],
+      ['CORRECT', 0.01],
+    ]) {
+      track(group, { phase, stage, age, routes, cliff: phase === 'WRONG', ...pose(stage, phase, age) })
+      assert.equal(hasRails(group, station(legs[stage].takeoff + 8)), phase !== 'WRONG')
+    }
+  }
+  for (const mesh of group.children) mesh.geometry.dispose()
+  mat.dispose()
+})
+
+test('Q4 both see the ledge, only the correct track continues at 720 ms', () => {
+  const group = new Group(),
+    mat = new MeshBasicMaterial(),
+    track = trackKit(mat)
+  for (const routes of [
+    [-1, 1, 1, 1],
+    [1, -1, -1, -1],
+  ]) {
+    for (const rescue of [false, true]) {
+      for (const age of [0.719, 0.72, 1.2]) {
+        track(group, { phase: 'FAKE_OUT', stage: 3, routes, rescue, age, ...pose(3, 'FAKE_OUT', age) })
+        const edge = legs[3].takeoff
+        assert(hasRails(group, station(edge)))
+        assert.equal(hasRails(group, station(edge + 8)), rescue && age >= 0.72)
+      }
+    }
+  }
+  for (const mesh of group.children) mesh.geometry.dispose()
+  mat.dispose()
 })

@@ -1,5 +1,8 @@
 import { jointSpeed, makeEffects, makeRails } from './sound-fx.js'
-import { clamp, legs, smooth, tuning } from './ride.mjs'
+import { clamp, legs, mix, smooth, tuning } from './ride.mjs'
+import { mine, forest, ruins, shrine } from './course.js'
+
+const thresholds = [mine, forest, ruins, shrine - 12]
 
 // Offsets inside the five recordings, in seconds. Use the same AudioBuffer across
 // transitions. Keep one-shot effects off the looping portions of each recording.
@@ -31,7 +34,7 @@ const samples = {
 }
 const contactTime = [1.1, 1.44, tuning.riverContact, tuning.riverContact, 1.56]
 const edge = 0.25
-const beats = [0.04, 0.84, 1.53, 2.12, 2.63]
+const beats = [0.04, 1, 2, 2.88, 3.64, 4.3, 4.9, 5.42]
 
 // Crossfade each loop's tail into its leading edge at decode time, once.
 // Advance the actual loop start past the overlap to keep the seam continuous.
@@ -324,7 +327,8 @@ export function createAudio() {
     const wrong = phase === 'WRONG',
       fake = phase === 'FAKE_OUT'
     const sprint = phase === 'CORRECT' || phase === 'TRANSITION'
-    const crossing = phase === 'TRANSITION' && age >= 2.85
+    // Crossfade at the actual mouth of the passage, including in practice.
+    const crossing = phase === 'TRANSITION' && stage < 4 ? smooth((frame.d - thresholds[stage] + 25) / 35) : 0
     const hold = phase === 'SUSPENSE'
     const lock = phase === 'ANSWER_LOCKED'
     // Q4 keeps rolling straight across the apparent gap. No free-fall sound
@@ -333,7 +337,7 @@ export function createAudio() {
     const quiet = 1 - smooth((age - hush + 0.54) / 0.3)
     const airborne = wrong && age >= edge
     const volume = end ? 0 : quiet * (airborne ? 0.12 : hold || fake ? 0.64 : 1)
-    const env = crossing && stage < 4 ? stage + 1 : stage
+    const env = (i) => (i === stage ? 1 - crossing : i === stage + 1 ? crossing : 0)
     const urgency = phase === 'ANSWERING' ? smooth(1 - remaining / 5) : 0
     const cue = title ? 'title' : end || wrong || fake || hold || (stage === 4 && sprint) ? '' : 'leg' + stage
     if (stageMusic && cue !== stageMusic) layer(stageMusic, 0, 1, 0, hold ? 0.06 : 0.13)
@@ -342,10 +346,10 @@ export function createAudio() {
       const intensity = title ? 0.26 : lock ? 0.092 : sprint ? 0.56 : 0.39 + urgency * 0.07
       layer(cue, intensity, 1, 0, sprint && age < 0.42 ? 0.18 : 0.09)
     }
-    layer('magma', env <= 1 ? 0.105 * volume : 0, env ? 0.74 : 0.89, 1380, 0.14)
-    layer('river', env === 2 ? 0.16 * volume : env === 3 ? 0.048 * volume : 0, 1, 2490, 0.15)
-    layer('birds', env === 2 ? 2.18 * volume : 0, 1, 0, 0.15)
-    layer('flames', env === 0 || env === 4 ? 0.15 * volume : 0, env ? 0.92 : 0.68, 4300, 0.15)
+    layer('magma', (env(0) + env(1)) * 0.105 * volume, mix(0.74, 0.89, env(0)), 1380, 0.14)
+    layer('river', (env(2) * 0.16 + env(3) * 0.048) * volume, 1, 2490, 0.15)
+    layer('birds', env(2) * 2.18 * volume, 1, 0, 0.15)
+    layer('flames', (env(0) + env(4)) * 0.15 * volume, mix(0.92, 0.68, env(0)), 4300, 0.15)
     const v = clamp(speed / 40)
     const roll = speed > 0 && !airborne ? volume : 0
     layer('axles', (0.12 + 0.25 * v) * roll, Math.max(0.34, speed / jointSpeed), 0, 0.035)

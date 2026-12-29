@@ -291,47 +291,326 @@ export function frame() {
   return g.geometry()
 }
 
-// The high nave widens before the points. The central sun seals a solid
-// pier between two matching portals. Columns and lamps stay outside both
-// swept track envelopes, even where a curve meets the straight nave.
-export function crossing(offset, shortening) {
+// A flared sandstone portico straddles the end of the gorge. All heights
+// are relative to the track. The last six metres run under a real lintel,
+// with a clear opening into the first full-height, eight-metre bay.
+export function portico() {
   const g = new Carving()
-  const wall = 8 + offset
-  const front = 24 + shortening
-  const back = 72
-  const z = (front + back) / 2
-  const length = back - front
-  const pier = offset - 7.9
-  g.block(0, -0.589, z, 2 * wall, 0.718, length, pavement, 0)
-  g.block(0, 11.4, z, 2 * wall, 1.2, length, stone, 0, 0.55)
-  g.block(0, 5.26, front - 0.64, pier * 2, 11.3, 1.28, bronze, 0.072)
-  g.block(0, 5.11, front + 0.013, pier * 1.94, 9.83, 0.19, dark)
-  g.block(0, 5.11, front + 0.123, pier * 1.752, 9.46, 0.25, bronze)
-  g.sun(0, 5.01, front + 0.234, min(4.12, pier * 0.867), 0, 32)
-  for (const y of [0.29, 0.64, 9.41, 9.89]) {
-    g.block(0, y, front + 0.28, pier * 1.96, 0.183, 0.19, gold)
+  const slab = (x, y, z, w, h, d, m = stone, r = 0.066, ao = 1) => g.block(x, y, z, w, h, d, m, r, ao)
+  slab(0, -20.4, 2.6, 57, 38.4, 13, stone, 0.1, 0.59)
+  slab(0, -0.92, 4.5, 56, 1.38, 9, pavement)
+  slab(0, -0.764, 11.75, 12.3, 1.068, 5.5, pavement)
+  slab(0, -7.05, 10.8, 12, 12.1, 6.12, stone)
+  for (const h of [-1.23, -2.84, -4.41, -6.06, -7.7, -9.45, -11.25]) {
+    slab(0, h, 10.87, 12.04, 0.42, 6.22, bronze)
+    slab(0, h + 0.204, 10.88, 12.17, 0.118, 6.34, gold)
   }
-  for (const side of [-1, 1]) {
-    g.block((pier - 0.22) * side, 5.1, front + 0.29, 0.36, 10.2, 0.36, gold)
-    g.block((wall + 0.25) * side, 5.26, z, 0.62, 11.3, length, stone, 0, 0.49)
-    g.block((8 + offset * 0.5) * side, 5.26, back + 0.6, offset + 0.13, 11.3, 1.2, bronze, 0.082)
-    for (const x of [pier + 1.2, wall - 1.2]) {
-      g.block(side * x, 5.1, front + 0.06, 1.199, 10.21, 0.407, bronze, 0.08)
-      g.block(side * x, 5.1, front + 0.21, 0.374, 10.2, 0.324, gold)
+  for (const x of [-5.44, -2.724, 0, 2.724, 5.44]) slab(x, -17.4, 13.31, 0.831, 32, 1.627, bronze)
+  slab(0, -0.715, 14.49, 12.4, 0.313, 0.154, gold)
+  // The silhouette steps back in successive, gold-capped courses.
+  for (let i = 0; i < 6; i++) {
+    const w = 54 - i * 7.12,
+      y = 6.8 + i * 1.97,
+      z = 1.73 - i * 0.71
+    slab(0, y, z, w, 2.1, 8.52, stone, 0.1, 0.82)
+    slab(0, y + 0.71, z, w + 0.71, 0.51, 9.12, bronze)
+    slab(0, y + 0.931, z, w + 0.88, 0.164, 9.34, gold, 0.028)
+    for (let x = -Math.floor(w / 5); x <= Math.floor(w / 5); x++) {
+      slab(x * 2.42, y - 0.195, z + 4.278, 0.281, 1.31, 0.19, gold, 0)
     }
-    for (let i = 0; i < 6; i++) {
-      const at = front + ((i + 0.5) * length) / 6
-      pillar(g, side * (wall - 1.95), at, i < 3)
-      g.block(side * (wall * 0.5), 10.395, at, wall, 0.852, 1.38, bronze, 0.051)
-      g.block(side * (wall * 0.5), 9.932, at, wall, 0.095, 1.4, gold, 0)
-      for (const x of [4, 12, 16]) {
-        g.block(side * x, 10.732, at + 2.31, 1.218, 0.281, 1.21, light, 0)
+  }
+  for (const s of [-1, 1]) {
+    for (let x = 3; x <= 22; x += 4.6) slab(x * s, -18, 8.97, 1.23, 35, 1.79, bronze, 0.057, 0.52)
+    // Side courts under their projecting cornices.
+    slab(s * 15.55, 2.72, 2.31, 23.65, 6.083, 4.62)
+    slab(s * 4.26, 2.79, 3.12, 1.161, 6.08, 6.32, bronze)
+    for (const z of [0.35, 3, 5.8]) {
+      slab(s * 3.72, 2.519, z, 0.486, 5.72, 0.57, bronze)
+      slab(s * 3.468, 2.496, z, 0.097, 5.64, 0.373, gold)
+      slab(s * 1.862, 5.451, z, 3.724, 0.481, 0.57, bronze)
+      slab(s * 1.862, 5.204, z, 3.724, 0.113, 0.373, gold)
+    }
+    for (const x of [5.11, 13.66, 18.1, 22.74]) pillar(g, s * x, 6.2, x < 15)
+    for (const y of [1.125, 4.814, 7.26, 9.837]) {
+      slab(14.57 * s, y, 4.886, 19.23, 0.52, 0.6, bronze)
+      slab(14.57 * s, y + 0.211, 5.221, 19.26, 0.107, 0.11, gold)
+    }
+    for (let x = 7; x < 23; x += 2.57) slab(s * x, 3.67, 5.29, 0.61, 7.8, 0.47, gold)
+    // Tapered obelisks crown both pylons, with solid, faceted gold tips.
+    const profile = (w, y) =>
+      [
+        [-1, -1],
+        [1, -1],
+        [1, 1],
+        [-1, 1],
+      ].map(([x, z]) => [s * 16 + x * w, y, 4.05 + z * w])
+    g.strip(profile(1.741, 8), profile(1.06, 16.36), bronze)
+    g.strip(profile(1.065, 16.36), profile(0.001, 19.61), gold)
+    for (const h of [10.93, 11.447, 15.79, 16.34]) {
+      const w = 5.046 - 0.153 * h
+      slab(s * 16, h, 4.05, w, 0.25, w, gold)
+    }
+    // Two large lions stand clear of the track on their own stone dais.
+    for (let i = 0; i < 3; i++)
+      slab(
+        9.19 * s,
+        0.1 + i * 0.54,
+        6.52,
+        6.56 - i * 0.28,
+        0.55,
+        5.33 - i * 0.29,
+        i === 1 ? gold : stone,
+        0.076,
+      )
+    for (const z of [8.61, 12.5]) {
+      const x = s * (z > 10 ? 4.89 : 3.32)
+      slab(x, 0.031, z, 1.527, 0.55, 1.527, stone)
+      slab(x, 0.309, z, 1.584, 0.16, 1.584, gold)
+      // Seat the foot of the turned bowl on the raised plinth.
+      const from = g.position.length
+      brazier(g, x, z, true)
+      for (let i = from + 1; i < g.position.length; i += 3) g.position[i] += 0.621
+      // Inlaid thresholds extend the flanking trim out to the gorge.
+      slab(s * 2.026, -0.221, z, 0.196, 0.042, 3.949, gold, 0)
+    }
+    slab(s * 2.026, -0.221, 3.28, 0.196, 0.042, 6.65, gold, 0)
+    for (let n = 0; n < 4; n++) {
+      const x = 3.794 + n * 0.296,
+        z = 6.184 + n * 0.14
+      slab(s * x, 2.593, z, 0.27, 5.869, 0.314, n % 2 ? bronze : gold)
+    }
+  }
+  slab(0, 10.97, 5.69, 8.9, 10.6, 2.014, bronze, 0.123)
+  slab(0, 10.968, 6.769, 8.11, 9.659, 0.263, dark, 0.068)
+  for (const x of [-4.256, 4.256]) slab(x, 11.2, 6.823, 0.228, 10.26, 0.34, gold)
+  for (const [y, w, h] of [
+    [5.81, 8.53, 0.29],
+    [6.22, 8.82, 0.35],
+    [15.496, 9.53, 0.35],
+    [16.096, 10, 0.713],
+    [16.63, 10.27, 0.274],
+  ]) {
+    slab(0, y, 6.38, w, h, 1.41, gold)
+  }
+  g.sun(0, 10.84, 6.977, 4.193, 0, 32)
+  return g.geometry()
+}
+
+export function terminus() {
+  const g = new Carving()
+  g.face(
+    [
+      [-8.1, -0.32, 0],
+      [8.1, -0.32, 0],
+      [8.1, 11.02, 0],
+      [-8.1, 11.02, 0],
+    ],
+    dark,
+  )
+  return g.geometry()
+}
+
+// The nave narrows to the width of a carriage before the fork. Both passages
+// are lofted on the exact rail integration table. The inner banks begin where
+// the two clearances stop overlapping, leaving a solid wedge between routes.
+export function crossing({ entry, start, run, end, turn, pose }) {
+  const g = new Carving()
+  const width = 2.12,
+    ceiling = 4.46
+  function frame(t) {
+    const { x, z, yaw } = pose(t)
+    const c = cos(yaw),
+      s = sin(yaw)
+    const a = x,
+      b = start - t + z
+    const w = width + 1.68 * Math.max(0, t / (start - entry)) ** 2
+    const left = Math.max(-w, -a / c)
+    return {
+      x: a,
+      z: b,
+      c,
+      s,
+      w,
+      left,
+      t,
+      at: (side, lateral, y, along = 0) => [
+        side * (a + c * lateral - s * along),
+        y,
+        b + s * lateral + c * along,
+      ],
+    }
+  }
+  const first = start - entry,
+    last = turn + run - end
+  // Locate the first common point of the two inner edges. A rib or
+  // endcap here must be shared, otherwise brass mouldings intersect.
+  let lo = 0,
+    hi = turn
+  for (let i = 0; i < 18; i++) {
+    const t = (lo + hi) / 2
+    const f = frame(t)
+    if (f.left === -f.w) hi = t
+    else lo = t
+  }
+  const nose = frame(hi)
+  const rows = [first, 0, hi, last]
+  for (let t = first + 0.58; t < last - 0.1; t += 0.58) rows.push(t)
+  const path = rows.sort((a, b) => a - b).map(frame)
+  const front = path[0].w
+  const arms = {}
+  function relief(f, side, wall) {
+    const p = (z, y, d) => f.at(side, wall * (width - d), 2.703 + y, z)
+    // Paired stepped wings in low relief between the crossbeams.
+    for (const a of [-1, 1])
+      for (const b of [-1, 1]) {
+        const line = [
+          [0.13, 0.34],
+          [0.46, 0.34],
+          [0.46, 0.55],
+          [0.76, 0.55],
+          [0.76, 0.76],
+          [1.127, 0.76],
+        ]
+        for (let i = 0; i < line.length - 1; i++) {
+          const j = i + 1
+          const step = i % 2 ? 0.117 : 0
+          const at = (i, d, h) => p(a * (line[i][0] + step * h), b * (line[i][1] + (step ? 0 : 0.117) * h), d)
+          g.face([at(i, 0.106, 0), at(j, 0.106, 0), at(j, 0.106, 1), at(i, 0.106, 1)], gold)
+          g.face([at(i, 0.106, 0), at(j, 0.106, 0), at(j, 0.027, 0), at(i, 0.027, 0)], bronze, 0.62)
+        }
+        g.face([p(0.343 * a, 0, 0.104), p(0, 0.315 * b, 0.104), p(0, 0, 0.159)], gold, b < 0 ? 0.62 : 1)
+        g.face([p(0.46 * a, 0, 0.075), p(0.83 * a, 0.208 * b, 0.075), p(1.121 * a, 0, 0.061)], bronze)
+      }
+  }
+  g.block(0, 7.73, entry - 0.53, 16.17, 6.55, 1.06, stone, 0.103, 0.83)
+  g.block(0, 4.73, entry + 0.022, 8.93, 0.567, 0.74, bronze)
+  g.block(0, 4.5, entry + 0.23, 8.68, 0.121, 0.41, gold)
+  for (const side of [-1, 1]) {
+    const section = g.index.length
+    g.block(side * (front + 8) * 0.5, 2, entry - 0.55, 8 - front, 5.5, 1.1, stone, 0.073)
+    for (const x of [front + 0.12, front + 0.61, 7.24]) {
+      g.block(side * x, 5, entry + 0.18, 0.37, 10.5, 0.45, bronze)
+      g.block(side * x, 5, entry + 0.44, 0.19, 10.48, 0.084, gold)
+    }
+    for (const y of [5.38, 9.68]) g.block(side * 2.53, y, entry + 0.15, 5.06, 0.22, 0.34, gold)
+    for (let i = 1; i < path.length; i++) {
+      const A = path[i - 1],
+        B = path[i]
+      const edge = (q, h, wall) => q.at(side, wall > 0 ? q.w : q.left, h)
+      const deck = (h, m, ao) => g.face([edge(A, h, -1), edge(B, h, -1), edge(B, h, 1), edge(A, h, 1)], m, ao)
+      deck(-0.23, pavement, 0.84)
+      deck(ceiling, stone, 0.52)
+      for (const wall of [-1, 1]) {
+        if (wall < 0 && B.left > -B.w) continue
+        const trim = (lo, hi, m, inset, ao) => {
+          const pt = (q, y) => q.at(side, (wall > 0 ? q.w : q.left) - wall * inset, y)
+          g.face([pt(A, lo), pt(B, lo), pt(B, hi), pt(A, hi)], m, ao)
+        }
+        trim(-0.26, ceiling + 0.012, stone, 0, 0.81)
+        trim(-0.25, 0.354, bronze, 0.021, 0.67)
+        trim(0.277, 0.351, gold, 0.04, 0.9)
+        trim(3.86, 4.47, bronze, 0.021, 0.72)
+        trim(3.91, 4.01, gold, 0.04, 0.93)
+        trim(1.54, 1.61, gold, 0.024, 0.78)
       }
     }
-    // Paired altar lamps frame the relief at the apex of the fork.
-    brazier(g, side * 2.85, front + 1.16, true)
-    for (const x of [1, 2, 3])
-      g.block(side * (pier - 0.34 - 0.43 * x), 5, front + 0.174, 0.124, 7.53 - x * 0.58, 0.169, gold)
+    for (let t = 1 - Math.floor(-first / 3.28) * 3.28; t < last - 0.8; t += 3.28) {
+      const f = frame(t)
+      // A series of mitred brass ribs crosses each vault. Inlaid bosses
+      // and lamp slots are attached in the local frame of each rib.
+      const base = g.position.length
+      const left = f.left > -f.w ? f.left : -f.w
+      const w = f.w - left
+      for (const wall of [-1, 1]) {
+        if (wall < 0 && t < hi + 0.8) continue
+        const x = wall * f.w
+        g.block(x, 2.19, 0, 0.469, 4.983, 0.489, bronze, 0.049)
+        g.block(x - 0.226 * wall, 2.08, 0, 0.109, 4.46, 0.274, gold, 0.018)
+        for (const y of [0.31, 3.77, 4.11]) g.block(x, y, 0, 0.682, 0.21, 0.64, gold)
+        for (const y of [1.08, 2.06, 3.04]) {
+          g.block(x - 0.239 * wall, y, 0, 0.136, 0.417, 0.41, bronze)
+          g.block(x - 0.312 * wall, y, 0, 0.062, 0.234, 0.24, pale, 0.019)
+        }
+      }
+      g.block(left + w * 0.5, 4.334, 0, w, 0.324, 0.516, bronze)
+      g.block(left + w * 0.5, 4.172, 0, w, 0.069, 0.19, gold, 0.016)
+      for (const delta of [-0.182, 0, 0.182])
+        g.block(f.w - 0.817 + delta, 4.429, 1.33, 0.128, 0.14, 1.1, light, 0)
+      for (let i = base; i < g.position.length; i += 3) {
+        const p = f.at(side, g.position[i], g.position[i + 1], g.position[i + 2])
+        g.position[i] = p[0]
+        g.position[i + 1] = p[1]
+        g.position[i + 2] = p[2]
+      }
+      if (t > 2.9) {
+        const mid = frame(t - 1.64)
+        relief(mid, side, 1)
+        if (mid.t > hi + 1.3) relief(mid, side, -1)
+      }
+    }
+    arms[side] = { start: section, count: g.index.length - section }
+  }
+  {
+    const z = nose.z - nose.s * width
+    g.block(0, 2.095, z, 0.436, 4.778, 0.541, bronze, 0.087)
+    g.block(0, 2.095, z + 0.264, 0.243, 4.758, 0.139, gold)
+    for (const y of [0.18, 0.561, 3.71, 4.08]) g.block(0, y, z, 0.64, 0.209, 0.723, gold)
+    g.sun(0, 2.16, z + 0.361, 0.583, 0, 12)
+  }
+  g.sun(0, 7.46, entry + 0.18, 1.983, 0, 24)
+  // Carry rail-relative coordinates into the material so the contact shade
+  // and pools of light follow the curve instead of projecting straight ahead.
+  const uv = []
+  for (let i = 0; i < g.position.length; i += 3) {
+    const x = Math.abs(g.position[i]),
+      z = g.position[i + 2]
+    let closest = Infinity,
+      near
+    for (const f of path) {
+      const d = (x - f.x) ** 2 + (z - f.z) ** 2
+      if (d < closest) {
+        closest = d
+        near = f
+      }
+    }
+    const dx = x - near.x,
+      dz = z - near.z
+    uv.push(dx * near.c + dz * near.s, 1 - first + near.t + dx * near.s - dz * near.c)
+  }
+  const geometry = g.geometry()
+  geometry.userData.arms = arms
+  geometry.userData.clear = hi + 3.9
+  geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  return geometry
+}
+
+// Each bend terminates under a counterweighted bronze screen. It only
+// rises after the wheels are straight, identically on successful and failed
+// approaches. The answer is revealed later at the full-height solar doors.
+export function screen(moving) {
+  const g = new Carving()
+  if (moving) {
+    g.block(0, 2.248, 0, 4.4, 4.474, 0.276, dark, 0.021)
+    for (let i = 0; i < 7; i++) {
+      const y = 0.329 + i * 0.651
+      g.block(0, y, 0.14, 4.379, 0.611, 0.143, bronze)
+      g.block(0, y + 0.261, 0.229, 4.399, 0.048, 0.057, gold, 0.008)
+      for (const x of [-1.395, -0.67, 0.67, 1.395]) g.block(x, y, 0.236, 0.112, 0.131, 0.097, pale, 0.018)
+    }
+    for (const x of [-1.876, 1.876]) {
+      g.block(x, 2.212, 0.242, 0.226, 4.398, 0.134, bronze)
+      g.block(x, 2.212, 0.314, 0.084, 4.403, 0.035, gold, 0.009)
+    }
+    g.sun(0, 2.159, 0.241, 1.257, 0, 20)
+  } else {
+    g.block(0, 7.592, 0, 16.32, 6.686, 0.862, stone, 0.057)
+    for (const side of [-1, 1]) {
+      g.block(5.054 * side, 2.05, 0, 6.08, 4.768, 0.83, stone, 0.037)
+      g.block(2.123 * side, 2.05, 0.487, 0.27, 4.752, 0.314, bronze)
+      g.block(2.115 * side, 2.05, 0.663, 0.117, 4.738, 0.094, gold)
+    }
+    g.block(0, 4.22, 0.491, 4.568, 0.351, 0.47, bronze)
+    g.block(0, 4.09, 0.656, 4.511, 0.091, 0.229, gold)
   }
   return g.geometry()
 }

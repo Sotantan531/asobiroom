@@ -1,5 +1,9 @@
 export { choose } from './quiz.mjs'
 export const zones = ['灼熱の溶岩洞窟', '崩れゆく鉱山', '大瀑布の密林', '天空の遺跡', '太陽の黄金神殿']
+const rollIn = 1,
+  arcTime = 3.5,
+  holdStraight = 1.5,
+  turnSpeed = 12
 export const tuning = {
   intro: 1.6,
   run: 0.8,
@@ -7,11 +11,14 @@ export const tuning = {
   answer: 5,
   practice: 5,
   lock: 1.05,
-  suspense: 3.4,
+  rollIn,
+  arcTime,
+  holdStraight,
+  turnSpeed,
+  suspense: rollIn + arcTime + holdStraight,
   fake: 1.5,
   rolling: 22,
-  approach: 40,
-  turn: 36,
+  turn: turnSpeed * arcTime,
   bridge: 0.72,
   riverContact: 1.34,
   correct: 1.4,
@@ -98,14 +105,19 @@ for (let i = 0; i < 5; i++) {
   ]
   const opening = prev ? prev.end : 11.2,
     ask = opening + travel(entry, approach).distance
-  const hold = t.suspense
+  // On the fourth pass the apparent drop is part of the straight wait.
+  // The rail locks into place at the same instant as every other verdict.
+  const hold = t.suspense - (i === 3 ? t.bridge : 0)
+  const turnStart = t.lock + t.rollIn
   const windup = [
     [0, pace],
-    [3.25, pace],
+    [t.lock, pace],
+    [turnStart, t.turnSpeed],
+    [turnStart + t.arcTime, t.turnSpeed],
     [t.lock + hold, final ? 8 : i === 3 ? 16 : pace],
   ]
   const lock = ask + t.answer * pace,
-    fork = lock + t.approach,
+    fork = lock + travel(windup, turnStart).distance,
     straight = fork + t.turn,
     verdict = lock + travel(windup, t.lock + hold).distance
   const takeoff = verdict + (i === 3 ? 16 * t.fake : 0)
@@ -296,7 +308,7 @@ export class Journey {
     const remaining = phase === 'ANSWERING' ? Math.max(0, (round.end - time) * 0.001) : 0
     return {
       rescue: phase === 'FAKE_OUT' && round?.ok,
-      cliff: stage < 3 && phase === 'SUSPENSE' && age >= 3.03 && !round?.ok,
+      cliff: phase === 'WRONG' || (phase === 'FAKE_OUT' && age < t.bridge),
       phase,
       stage,
       age,

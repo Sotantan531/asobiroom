@@ -15,15 +15,36 @@ void main(){
  N=mat3(modelMatrix)*normal;
  gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);
 }`
+export const eddies = `
+ vec4 vapor(vec3 P, float layer){
+   float h=P.y-cameraPosition.y;
+   vec2 uv=P.xz*.054+P.y*vec2(.014,.091);
+   vec3 wide=texture2D(flow,uv+vec2(.017,-.065)*clock).rgb;
+   vec3 small=texture2D(flow,2.34*uv+.18*wide.rb+vec2(-.036,.023)*clock).rgb;
+   float v=wide.g*.43+wide.r*.27+small.g*.21+small.b*.09;
+   float edge=1.-smoothstep(-.91, .4+v*1.78,h+layer*1.06);
+   float cloud=layer<.15?1.:clamp((v-.23)*1.15,0.,.51)*(1.-layer*.57);
+   vec3 color=tint*(.46+1.15*v+.13*small.r)*(1.-.2*layer);
+   return vec4(color,edge*cloud*strength);
+ }
+`
 const fragmentShader = `
 uniform sampler2D rock,flow,wood;
-uniform float clock,air,range;
-uniform vec3 haze;
+uniform float clock,air,range,sight;
+uniform vec3 haze,tint;
+uniform float strength;
+${eddies}
 varying vec3 pos,N,f;
 varying vec2 tex;
 void main(){
  float materialId=floor(f.x+.5);
  vec3 D=cameraPosition-pos;
+ float depth=dot(D,vec3(viewMatrix[0].z,viewMatrix[1].z,viewMatrix[2].z));
+ bool rail=materialId>=16.;
+ if(rail){
+  if(depth>sight)discard;
+  materialId-=16.;
+ }
  float dist=length(D);
  vec3 V=D/max(.001,dist),n=normalize(N);
  if(dot(n,V)<0.)n=-n;
@@ -103,7 +124,12 @@ void main(){
   }
  }
  float fog=smoothstep(range*.125,range,dist);
- gl_FragColor=vec4(mix(col,haze,fog),1.);
+ col=mix(col,haze,fog);
+ if(strength>0. && depth>sight*.38 && depth<sight){
+  vec4 mist=vapor(cameraPosition-D*(sight*.984/depth),0.);
+  col=mix(col,mist.rgb,smoothstep(.38,.984,depth/sight)*mist.a);
+ }
+ gl_FragColor=vec4(col,1.);
 }`
 export async function surfaces() {
   const textures = await Promise.all(
@@ -116,9 +142,18 @@ export async function surfaces() {
   )
   const [rock, flow, wood] = textures
   const uniforms = Object.fromEntries(
-    Object.entries({ rock, flow, wood, clock: 0, air: 0, range: 54, haze: new T.Vector3() }).map(
-      ([k, value]) => [k, { value }],
-    ),
+    Object.entries({
+      rock,
+      flow,
+      wood,
+      clock: 0,
+      air: 0,
+      range: 54,
+      sight: 112,
+      strength: 0,
+      tint: new T.Vector3(),
+      haze: new T.Vector3(),
+    }).map(([k, value]) => [k, { value }]),
   )
   const material = new T.ShaderMaterial({ vertexShader, fragmentShader, uniforms, side: T.DoubleSide })
   return {

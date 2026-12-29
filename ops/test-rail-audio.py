@@ -95,6 +95,8 @@ prepare = '''({mode,duration}) => {
 
 mix = '''async ({mode,route}) => {
   const timeline = []
+  let rejectTest
+  const failure=new Promise((_, reject)=>{rejectTest=reject})
   const {Journey,lens,routeFrame,PerspectiveCamera,tuning,legs}=game
   const camera=lens(new PerspectiveCamera(59,16/9,.063,166))
   const cliff=mode==='extend'||mode==='drop'
@@ -119,7 +121,7 @@ mix = '''async ({mode,route}) => {
     const second=Math.ceil(frame.remaining)
     if(second && second!==previousSecond) ticks++
     previousSecond=second
-    if(frame.phase==='ANSWERING' && (frame.curve>1e-4 || frame.speed!==tuning.rolling))
+    if(frame.phase==='ANSWERING' && (frame.curve>1e-4 || Math.abs(frame.speed-tuning.rolling)>1e-8))
       throw Error('Unexpected bend or speed during countdown')
     const {fork,straight}=legs[frame.stage]
     const turning=frame.phase==='SUSPENSE' && frame.side && frame.d>fork && frame.d<straight
@@ -136,12 +138,12 @@ mix = '''async ({mode,route}) => {
     if(next<engine.length/engine.sampleRate-.01) {
       engine.suspend(next).then(()=>{
         advance()
-        OfflineAudioContext.prototype.resume.call(engine)
-      })
+        return OfflineAudioContext.prototype.resume.call(engine)
+      }).catch(rejectTest)
     }
   }
   advance()
-  window.output=await engine.startRendering()
+  window.output=await Promise.race([engine.startRendering(),failure])
   sound.dispose()
   const peaks=[]
   const peak=(start,end)=>{
@@ -212,8 +214,8 @@ with sync_playwright() as pw:
     print(result)
     for actual, expected in zip(sorted(result['clips']), (5.5, 15, 24, 26, 60), strict=True):
         assert abs(actual - expected) < 0.1, result
-    for mode, seconds in [('clear', 92), ('loss', 76), ('timeout', 17), ('extend', 17),
-                          ('drop', 17), ('rapid', 11), ('mute', 6), ('zero', 6)]:
+    for mode, seconds in [('clear', 104), ('loss', 91), ('timeout', 20), ('extend', 20),
+                          ('drop', 20), ('rapid', 11), ('mute', 6), ('zero', 6)]:
         page.evaluate(prepare, dict(mode=mode, duration=seconds))
         page.wait_for_function('clips.length===5')
         result = page.evaluate(mix, dict(mode=mode, route=args.route))

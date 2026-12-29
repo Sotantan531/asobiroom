@@ -1,5 +1,5 @@
 import { station, end, forest, shrine, mine, routeFrame, routeKey } from './course.js'
-import { tuning, legs } from './ride.mjs'
+import { tuning, legs, smooth, mix } from './ride.mjs'
 import { Batch, seed } from './surface.js'
 import { loft } from './landmarks.js'
 // Width and elevation of the head, web and flanges in metres. Duplicate
@@ -21,7 +21,6 @@ const profile = [
   [0.093, -0.155],
 ]
 const ends = legs.map((l, i) => l.takeoff + [5, 5, 5, 4, 2][i])
-const broken = legs[2].takeoff + 98
 function rails(a, b, mat, high, branch = 1, warm = +(a < forest), supports = a < shrine) {
   const batch = new Batch(),
     rand = seed(Math.floor(a * 411))
@@ -84,29 +83,44 @@ function rails(a, b, mat, high, branch = 1, warm = +(a < forest), supports = a <
       }
     }
   }
+  // Mark all rail pieces, including ties and bridge supports. Clip the
+  // complete structure at the same depth, never individual parts of it.
+  for (let i = 0; i < batch.finishes.length; i += 3) batch.finishes[i] += 16
   return batch.build(mat)
 }
-// Recycle the same eight straight rail sections. There is no fork mesh,
-// branch choice, or disconnected rail within this loop.
+// Each segment covers two sleepers. Keep the parts just behind the wheels
+// until they leave the frustum, and add the next pair at the leading edge.
+// No turnout or track on the far side of the cliff exists at answer time.
+const span = tuning.tie * 2
 function straightLoop(material) {
-  const pool = new Map()
-  const len = 21 * tuning.tie
-  return (group, frame, active) => {
+  const pools = new Map()
+  return (group, frame, active, reach) => {
     const { d, stage } = frame
     const id = !active ? -1 : stage < 2 ? 0 : stage < 4 ? 1 : 2
-    for (const [k, meshes] of pool) for (const m of meshes) m.visible = k === id
+    for (const [k, pool] of pools) if (k !== id) for (const m of pool) m.visible = false
     if (!active) return
-    if (!pool.has(id)) {
-      const near = rails(0, len, material, true, 1, +(id === 0), id !== 2)
-      const far = rails(0, len, material, false, 1, +(id === 0), id !== 2)
-      const chunks = Array.from({ length: 8 }, (_, i) => (i < 3 ? near.clone() : far.clone()))
-      group.add(...chunks)
-      pool.set(id, chunks)
-    }
-    const first = Math.floor((d - 2) / len) * len
+    if (!pools.has(id)) pools.set(id, [])
+    const pool = pools.get(id)
+    const first = Math.floor((d - 2) / span)
+    const last = Math.ceil((d + reach) / span)
     const base = station(d)
-    for (const [i, mesh] of pool.get(id).entries()) {
-      mesh.position.copy(base.at(0, 0, first + i * len - d))
+    const count = last - first
+    if (!pool.length) {
+      const template = rails(0, span, material, true, 1, +(id === 0), id !== 2)
+      pool.push(template)
+      group.add(template)
+    }
+    while (pool.length < count) {
+      const mesh = pool[0].clone()
+      pool.push(mesh)
+      group.add(mesh)
+    }
+    for (const mesh of pool) mesh.visible = false
+    for (let n = first; n < last; n++) {
+      const mesh = pool[((n % pool.length) + pool.length) % pool.length]
+      mesh.visible = true
+      mesh.position.copy(base.at(0, 0, n * span - d))
+      mesh.quaternion.copy(base.q)
     }
   }
 }
@@ -185,39 +199,47 @@ function precipice(material, stage) {
   return batch.build(material)
 }
 
+// At a decision, keep the view short enough that the exit cannot give away
+// the answer. Both outcomes get the very same sightline, including Q4.
+export function sightline(frame) {
+  const { phase, stage, age } = frame
+  if (phase === 'HOME' || phase === 'INTRO') return 26
+  if (phase === 'ANSWER_LOCKED' || phase === 'ANSWERING' || phase === 'QUESTION_INTRO') return 15
+  if (phase === 'RUNNING') return mix(26, 15, smooth(age / tuning.run))
+  if (phase === 'SUSPENSE') return mix(15, 11, smooth((age - 1.62) / 1.2))
+  if (phase === 'FAKE_OUT') return 11 + 29 * smooth(age / 0.5) - 6 * smooth((age - tuning.bridge) / 0.48)
+  if ((phase === 'CORRECT' || phase === 'WRONG') && stage !== 3)
+    return 11 + 23 * smooth(age / (phase === 'WRONG' ? 0.18 : 0.59))
+  if (phase === 'TRANSITION' && stage < 4) return 34 - 8 * smooth((age - tuning.transition + 0.8) / 0.8)
+  return 34
+}
+
 export function trackKit(material) {
   const loop = straightLoop(material)
   const parts = new Map(),
     shelves = []
-  // Each switch is materialised only after lock. A short second path must
-  // remain in sight as the player banks away from it.
   return function update(group, frame) {
     const { phase, d, stage, age, routes = [] } = frame
     routeFrame(routes)
+    const reach = sightline(frame)
+    if (material.uniforms?.sight) material.uniforms.sight.value = reach
     const straight = ['HOME', 'INTRO', 'RUNNING', 'QUESTION_INTRO', 'ANSWERING'].includes(phase)
-    loop(group, frame, straight)
+    loop(group, frame, straight, reach)
     const leg = legs[stage]
-    const cut =
-      phase === 'WRONG' ||
-      frame.cliff ||
-      (stage === 3 && phase === 'SUSPENSE' && age > 2.72) ||
-      (phase === 'FAKE_OUT' && (!frame.rescue || age < tuning.bridge))
+    const gap = phase === 'WRONG' || (phase === 'FAKE_OUT' && (!frame.rescue || age < tuning.bridge))
     for (const o of shelves) if (o) o.visible = false
-    if (
-      stage < 4 &&
-      (cut ||
-        (stage === 3 &&
-          (phase === 'FAKE_OUT' || phase === 'CORRECT' || (phase === 'SUSPENSE' && age > 2.72))))
-    ) {
+    if (stage < 4 && (gap || (stage === 3 && (phase === 'FAKE_OUT' || phase === 'CORRECT')))) {
       if (!shelves[stage]) {
         shelves[stage] = precipice(material, stage)
         group.add(shelves[stage])
       }
       const shelf = shelves[stage]
       shelf.visible = true
-      shelf.position.copy(station(ends[stage]).origin)
+      const lip = station(ends[stage])
+      shelf.position.copy(lip.origin)
+      shelf.quaternion.copy(lip.q)
     }
-    const stop = cut ? ends[stage] : Math.min(end, d + 100)
+    const limit = gap ? ends[stage] : end
     const active = new Set()
     function show(a, b, branch = 1) {
       const high = branch === 1 && a < d + 20
@@ -234,32 +256,28 @@ export function trackKit(material) {
         parts.set(key, mesh)
         group.add(mesh)
       }
-      mesh.visible = true
       mesh.position.y = a > mine && b < forest && frame.speed > 24 && b < d ? -0.32 * (d - b) ** 2 : 0
     }
     if (!straight) {
-      const stops = [leg.fork, leg.straight, ends[stage], broken, broken + 9, end]
-        .filter((x) => x > leg.lock - 16)
-        .sort((a, b) => a - b)
-      for (let a = leg.lock - 16; a < stop; ) {
-        const b = Math.min(a + 16, stops.find((x) => x > a) ?? end)
-        if (b > d - 6 && a !== broken) show(a, b)
-        if (b <= a) break
-        a = b
-      }
-      if (routes[stage] && d < leg.straight + 3) {
-        show(leg.fork, leg.straight, -1)
-        show(leg.straight, leg.straight + (stage === 4 ? 23 : 14), -1)
+      const start = d - 2
+      const stop = Math.min(limit, d + reach)
+      // Anchor the grid at the switch. No partial segment changes length
+      // from frame to frame, even at the moving edge of the visible range.
+      const first = Math.floor((start - leg.fork) / span)
+      const last = Math.ceil((stop - leg.fork) / span)
+      for (let k = first; k < last; k++) {
+        const a = leg.fork + k * span
+        const b = Math.min(limit, leg.fork + (k + 1) * span)
+        if (b - a < 1e-6) continue
+        show(a, b)
+        if (routes[stage] && k >= 0 && d < leg.fork + 16) show(a, b, -1)
       }
     }
     for (const [key, mesh] of parts)
       if (!active.has(key)) {
-        mesh.visible = false
-        if (straight || Math.abs(Number(key.split('/')[0]) - d) > 96) {
-          group.remove(mesh)
-          mesh.geometry.dispose()
-          parts.delete(key)
-        }
+        group.remove(mesh)
+        mesh.geometry.dispose()
+        parts.delete(key)
       }
   }
 }
