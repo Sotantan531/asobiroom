@@ -1,6 +1,7 @@
 import {beam} from '../world/moon.js';
 import * as T from './three.js';
 import {optics} from './optics.js';
+import {encode} from './reflect.js';
 
 const vertexShader=`
 attribute vec4 finish;
@@ -45,7 +46,7 @@ varying vec3 vNormal;
 varying vec2 vUV;
 varying vec3 vPigment;
 flat varying int vLayer;
-`+optics+`
+`+optics+encode+`
 int textureIndex(int i){
   if(i<8)return i;
   if(i==13||i==19)return 0;
@@ -91,6 +92,7 @@ void main(){
   float cloud=1.+uThunder;
   float moon=cloud*uMoon;
   bool floorStone=id==0||id==3||id==13;
+  bool underWell=id==13&&P.y< -3.818&&P.x>5.21&&P.x<8.84&&P.z>9.3&&P.z<11.73;
   bool paper=id==11||id==25;
   if(floorStone){
     vec2 water=texture(uPools,P.xz/80.+.5).rg;
@@ -100,12 +102,28 @@ void main(){
     if(id==13)wet=.56+.44*wet;
     if(id==3)wet=.37+.63*wet;
     puddle=smoothstep(.32,.432,basin+noise*.41-.153+(base.r-.61)*.27)*sat(n0.y);
+    if(underWell){
+      vec2 drop=vec2(abs(P.x-7.),abs(abs(P.z-10.57)-.66));
+      float stain=smoothstep(.34,.73,1.-drop.y*1.46+.259*(noise-.5))*sat(n0.y);
+      puddle=max(puddle,stain*(1.-smoothstep(.912,1.278,drop.x)));
+    }
     wet=max(wet,puddle);
     relief=mix(1.03+.34*(1.-wet),.146,puddle);
     albedo*=mix(1.06,.583,wet);
     rough=mix(rough,max(.127,rough*.495),wet);
     rough=mix(rough,.091+.044*noise,puddle);
     mirror=mix(.45+.55*wet,1.56,puddle);
+    if(id==3||id==13){
+      // Pale limestone darkens irregularly as it takes up water. The
+      // surrounding lamplight still reflects at grazing angles.
+      vec3 etch=texture(uLayer,vec3(tiled*3.1+.166,2.)).rgb;
+      float deposit=smoothstep(.428,.774,slow*.392+noise*.421+.186*etch.r);
+      albedo*=mix(vec3(.878,.906,.951),vec3(.412,.439,.402),deposit);
+      albedo*=mix(vec3(.58),vec3(1.16),etch);
+      rough=mix(rough,max(.082,rough*.546),deposit);
+      relief=mix(relief*1.57,.433+.48*noise,puddle);
+      mirror*=1.39;
+    }
   }
   if(id==4){
     rough*=.84;
@@ -123,6 +141,21 @@ void main(){
       albedo*=mix(vec3(1.),vec3(.365,.392,.264),moss*f);
       albedo*=mix(1.058,.739,smoothstep(.22,.72,streak));
       relief=id==1?1.97:1.53;
+      // Iron streaks, calcite and moss follow gravity and accumulate at
+      // the feet. These fields are continuous over masonry UV seams.
+      vec3 mineral=texture(uLayer,vec3(P.xz*1.12+vec2(P.y*.412,P.y*.257),2.)).rgb;
+      float drip=weather(vec2((P.x+P.z)*23.7+runoff*1.4,P.y*.961));
+      float stain=.41*aging+.219*drip+.241*streak+.129*(1.-mineral.r);
+      float foot=1.-smoothstep(.086,.791,min(abs(P.y+4.),min(abs(P.y-6.),abs(P.y))));
+      float court=(P.x< -11.&&P.x> -36.&&P.z<19.&&P.z> -17.)?1.:0.;
+      float humid=max(1.-above,court);
+      float algae=smoothstep(.497,.67,stain+.06*humid+.119*foot);
+      float soaked=smoothstep(.337,.583,stain+.026*humid);
+      float living=algae*(.18+.66*humid+.146*foot);
+      albedo*=mix(vec3(1.),vec3(.267,.327,.176),living);
+      albedo*=mix(vec3(1.),vec3(.675,.747,.853),humid*(.334+.633*soaked));
+      rough=mix(rough,max(.131,rough*.307),humid*soaked);
+      relief*=1.+.31*humid;
     }
     albedo*=mix(vec3(1.),vec3(.379,.373,.261),grime);
     rough*=mix(1.,.481,grime);
@@ -192,7 +225,10 @@ void main(){
     albedo=vec3(.031,.071,.079);
   }
   vec3 n=normalFromMap(n0,P,vUV,(nr.xy*2.-1.)*relief);
-  if(puddle>.025&&dist<14.)n=normalize(n+vec3(rings(P),0.).xzy*puddle);
+  if(puddle>.025&&dist<14.){
+    vec2 ripple=underWell?wetTread(P):rings(P);
+    n=normalize(n+vec3(ripple,0.).xzy*puddle);
+  }
   vec3 F=mix(vec3(.039),albedo,metal);
   vec3 lambert=albedo*(1.-metal);
   float film=sat(1.-dot(n,V));
@@ -208,6 +244,8 @@ void main(){
   float flicker;
   vec3 illumination=lightCluster(P,n,V,lambert,F,rough,ao,warm,mirror,flicker);
   vec3 bounce=vec3(.161,.076,.032)*sqrt(warm)*mix(.699,1.,flicker);
+  if(P.x< -11.&&P.z<19.&&P.z> -17.)bounce*=.674;
+  bounce*=mix(.684,1.,above);
   vec3 color=illumination+lambert*(ambient+bounce)*ao;
   if(id==1||id==2||id==5||id==4||floorStone||id==14||id==23){
     vec2 fuv=vec2(tiled.x+tiled.y*.302,tiled.y-.188*tiled.x)*4.54;
@@ -250,9 +288,21 @@ void main(){
     float wax=exp(-dot(screen,screen))*clamp(.46+n.z*.72,.226,1.);
     color+=wax*albedo*vec3(.721,.438,.216);
   }else {
-    vec3 well=vec3(6.9,-.33,11.38)-P;
-    float focus=exp(-dot(well.xz,well.xz)*.112);
-    color+=shading(lambert,F,rough,normalize(well),V,n,length(well),.88)*vec3(.56,1.09,2.03)*focus*moon;
+    // A narrow pool of cool light behind the stone pier. Edge reflections
+    // on the damp treads and jamb come from the same sloping iron grate.
+    vec3 well=vec3(7.,-1.063,10.57)-P;
+    float focus=exp(-dot(well.xz,well.xz)*.079);
+    vec3 rays=normalize(vec3(.247,1.,.453));
+    vec2 landed=P.xz+well.y*rays.xz/rays.y-vec2(7.,10.57);
+    float shape=windowShadow(landed.x,landed.y,2.1,1.44);
+    vec2 bars=abs(fract(landed/vec2(.225,.215)+.5)-.5);
+    float spread=.053+well.y*.021;
+    float gap=smoothstep(.11-spread,.136+spread,min(bars.x,bars.y));
+    float ray=shape*gap*(P.y<-1.22?1.:0.);
+    vec3 lunar=vec3(.512,1.079,2.243)*moon;
+    color+=shading(lambert,F,rough,normalize(well),V,n,length(well),.218)*lunar*focus*1.35;
+    color+=shading(lambert,F,rough,rays,V,n,17.,.096)*lunar*ray*1.831;
+    if(id==13)color+=(.04+.114*film)*lunar*focus*puddle;
   }
   if(id==23){
     // Pale stone receives slightly more diffuse interreflection. No emissive
@@ -298,7 +348,26 @@ void main(){
     }else transparency=id==22?.875:.975;
     color=lit*(.32+.68*moon)*fogged+.023*illumination;
   }
-  if(id==9)color=vec3(1.,.432,.124)*(2.87+.29*sin(uTime*6.31+P.x+P.z));
+  if(id==9){
+    // Hexagonal blown glass. UV lengths are inherited in metres from
+    // the turned surface, one vertical came at each 138 mm section.
+    vec2 q=vUV*vec2(.45/.138,.45/.248);
+    vec2 aa=fwidth(q);
+    float x=fract(q.x)-.5;
+    float pulse=6.31*uTime+P.x*1.83+P.z*6.9;
+    float wick=x-.037*sin(pulse*2.1)*q.y;
+    float core=exp(-50.*sq(wick)-14.*sq(q.y-.537));
+    float edge=1.-smoothstep(.346,.49,abs(x));
+    float fume=weather(q*vec2(9.56,7.3));
+    float glass=.414+.57*edge+.271*fume;
+    glass*=mix(1.,.229,smoothstep(.542,.985,q.y+.098*fume));
+    glass*=smoothstep(-.03,.178,q.y);
+    float bar=1.-smoothstep(.016,.032+.46*aa.y,min(abs(q.y-.148),abs(q.y-.839)));
+    glass*=1.-bar*.762;
+    color=vec3(1.,.375,.087)*(1.76+.171*sin(pulse))*glass;
+    color+=vec3(3.34,1.92,.73)*core;
+    color+=illumination*.031;
+  }
   if(id==30)color=vec3(.47,.824,1.67)*(.217+.783*moon)*(.72+.26*slow);
   if(id==19){
     // The dark stone beneath the water shows through between grazing
@@ -329,7 +398,7 @@ void main(){
   #ifdef TRANSLUCENT
     gl_FragColor=vec4(color,transparency);
   #else
-    gl_FragColor=vec4(color,mirror*sat(n0.y)*(1.-rough));
+    gl_FragColor=vec4(color,reflectance(mirror*sat(n0.y)*(1.-rough),n));
   #endif
 }
 `;
@@ -338,13 +407,14 @@ export function materials(maps) {
   const obj={uLayer:maps.layers,uVolume:maps.bake,uGrid:maps.index,uLamps:maps.lights,
     uPools:maps.pools,uImpacts:Array.from({length:6},()=>new T.Vector4(0,0,0,100)),
     uGlass:maps.glass,uLancet:maps.leadlight,uType:maps.type,uContact:maps.contact,uShadow:null,uMovingShadow:null,uSun:new T.Matrix4(),
-    uTime:0,uThunder:0,uMoon:1,uSeal:0,uSwell:0,uShadowEnable:0,uShadowTexel:new T.Vector2(),
+    uHalf:false,uTime:0,uThunder:0,uMoon:1,uSeal:0,uSwell:0,uShadowEnable:0,uShadowTexel:new T.Vector2(),
     uActors:[new T.Vector4(),new T.Vector4(),new T.Vector4()],uRelic:new T.Vector4()};
   const uniforms=Object.fromEntries(Object.entries(obj).map(([k,value])=>[k,{value}]));
   const props={vertexShader,fragmentShader,uniforms,side:T.DoubleSide};
   const solid=new T.ShaderMaterial(props);
   const glazing=new T.ShaderMaterial({...props,defines:{TRANSLUCENT:1},transparent:true,depthWrite:false});
   glazing.forceSinglePass=true;
+  glazing.blending=T.CustomBlending;
   glazing.blendSrcAlpha=T.ZeroFactor;
   glazing.blendDstAlpha=T.OneFactor;
   return {solid,glazing,uniforms};

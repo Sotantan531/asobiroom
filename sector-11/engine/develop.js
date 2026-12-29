@@ -1,5 +1,6 @@
 import {scattering,shaftsSample} from './scattering.js';
 import * as T from './three.js';
+import {decode} from './reflect.js';
 
 // All effects use the real depth buffer. Scene-colour alpha records the
 // reflectivity of the wet paving. Post processing has no impact on line
@@ -46,14 +47,17 @@ void main(){
   gl_FragColor=vec4(c,1.);
 }
 `;
-const reflection=common+`
+const reflection=common+decode+`
 void main(){
-  float w=texture(field,tc).a;
-  if(w<.072){gl_FragColor=vec4(0.);return;}
+  vec3 facet=reflectedSurface(tc);
+  if(facet.z<.072){gl_FragColor=vec4(0.);return;}
   vec3 p=positionAt(tc),up=vec3(attitude[0].y,attitude[1].y,attitude[2].y);
   if(dot(normalize(p),up)>-.012){gl_FragColor=vec4(0.);return;}
   float hash=random(gl_FragCoord.xy)-.5;
-  vec3 dir=normalize(reflect(p,up)+vec3(hash*.023,0.,.003));
+  vec3 local=transpose(attitude)*vec3(facet.x,.0,facet.y);
+  vec3 normal=normalize(up+local*.682);
+  vec3 dir=normalize(reflect(normalize(p),normal)+vec3(hash*.007,0.,.001));
+  if(dot(dir,up)<=.003){gl_FragColor=vec4(0.);return;}
   vec3 q=p+up*.058;
   vec4 hit=vec4(0.);
   float ds=clamp(abs(p.z)*.007,.073,.345)*(1.+hash*.58);
@@ -88,7 +92,7 @@ void main(){
 `;
 // Small-scale ambient obscurance supplements the measured ground contacts.
 // Estimate normal from the nearest depth difference to avoid black halos.
-const film=common+shaftsSample+`
+const film=common+shaftsSample+decode+`
 uniform int quality;
 vec3 curve(vec3 c){
   c=max(vec3(0.),c*exposure);
@@ -136,12 +140,13 @@ void main(){
   if(quality>0){
     vec3 p=positionAt(tc);
     if(p.z>-36.)c*=obscurance(p);
-    if(quality>=2&&raw.a>.032){
+    float weight=quality>=2?reflectedSurface(tc).z:0.;
+    if(weight>.032){
       vec4 k=texture(reflected,tc);
       vec2 q=vec2(.83,2.03)*px;
       k=(k*2.+texture(reflected,tc-q)+texture(reflected,tc+q))*.25;
       float incidence=abs(dot(normalize(p),vec3(attitude[0].y,attitude[1].y,attitude[2].y)));
-      float w=raw.a*(.118+.63*pow5(1.-incidence));
+      float w=weight*(.139+.781*pow5(1.-incidence));
       c+=k.rgb*w;
     }
   }
@@ -153,14 +158,14 @@ void main(){
 `;
 export class Film{
   constructor(renderer,map){
-    const hdr=renderer.extensions.has('EXT_color_buffer_float');
+    const hdr=this.hdr=renderer.extensions.has('EXT_color_buffer_float');
     const type=hdr?T.HalfFloatType:T.UnsignedByteType;
     this.sceneTarget=new T.WebGLRenderTarget(1,1,{type,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)});
     const buffer=()=>new T.WebGLRenderTarget(1,1,{type,depthBuffer:false});
     this.shafts=buffer();this.bloom=buffer();this.spread=buffer();this.reflection=buffer();
     this.pass=new T.Scene();
     this.camera=new T.OrthographicCamera(-1,1,1,-1,0,2);
-    const parameters={location:0,clock:0,moon:1,shafts:this.shafts.texture,
+    const parameters={uHalf:hdr,location:0,clock:0,moon:1,shafts:this.shafts.texture,
       volumeA:map.shafts.map(v=>new T.Vector4(v.x,v.y,v.z,v.w)),
       volumeB:map.shafts.map(v=>new T.Vector4(v.h,v.depth,v.fall,v.drift)),field:null,glow:this.bloom.texture,reflected:this.reflection.texture,px:new T.Vector2(),
       exposure:1,zBuffer:this.sceneTarget.depthTexture,quality:2,clip:new T.Matrix4(),

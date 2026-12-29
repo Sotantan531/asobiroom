@@ -113,11 +113,15 @@ function frame(){
   } catch(e){fail(e);}
 }
 function fail(error) {
-  if(signal.aborted)return;
+  if(signal.aborted||phase==='failed')return;
+  cancelAnimationFrame(request);
+  request=0;
   console.error(error);
   phase='failed';
   channel.cancel?.();
   const webgl=/webgl|context/i.test(error.message||'');
+  view?.dispose();
+  view=guide=sim=cut=null;
   ux.fail(webgl?'3D 表示を開始できません。WebGL 2 に対応したブラウザで開き直してください。':undefined);
 }
 function away(){

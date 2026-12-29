@@ -1,5 +1,6 @@
 // Direct lighting parts of the surface shader. Linear radiance throughout.
 // Measured distances in metres and a normalized Trowbridge-Reitz lobe.
+import {leaks,impact} from './drips.js';
 import {beam} from '../world/moon.js';
 export const optics = `
 uniform highp sampler2DArray uLayer;
@@ -48,6 +49,8 @@ vec2 ripple(vec2 delta,float age) {
   float lobe=exp(-107.*phase*phase)*(1.-smoothstep(.13,1.05,age));
   return delta/max(d,.005)*(.033*sin(phase*128.)*lobe);
 }
+${leaks}
+${impact}
 vec2 rings(vec3 p){
   vec2 r=vec2(0.);
   for(int j=0;j<6;j++){

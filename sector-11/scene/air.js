@@ -1,3 +1,4 @@
+import {streaks} from '../engine/drips.js';
 import {beam} from '../world/moon.js';
 import * as T from '../engine/three.js';
 import {rand} from '../engine/mason.js';
@@ -54,10 +55,17 @@ function firmament(uniforms){
         vec3 sky=mix(vec3(.021,.049,.087),vec3(.0039,.011,.028),smoothstep(.2,.88,v.y));
         sky=mix(sky,cloud,density);
         sky+=vec3(.31,.486,.901)*silver*(.334+.777*density)*(1.-.88*smoothstep(.54,1.,s));
-        vec2 q=vec2(dot(relative,normalize(cross(moon,vec3(0,1,0)))),relative.y)/.028;
-        float stone=.19+.82*curl(q*1.92+vec2(3.,.8))+.162*curl(q*4.7);
         float disc=1.-smoothstep(.026,.028,d);
-        sky+=vec3(1.53,1.89,2.35)*disc*(1.32-.436*smoothstep(.319,.778,lower))*stone;
+        if(d<.029) {
+          vec3 horizontal=normalize(cross(moon,vec3(0.,1.,0.)));
+          vec2 q=vec2(dot(relative,horizontal),dot(relative,cross(horizontal,moon)))/.027;
+          q*=.77+.23*dot(q,q);
+          float sea=smoothstep(.324,.677,curl(q*2.13+vec2(3.,.8)));
+          float stone=.062+.982*sea*sea+.37*curl(q*6.12);
+          float limb=1.-.326*smoothstep(.563,.962,dot(q,q));
+          float cloudVeil=1.-.41*smoothstep(.314,.718,lower);
+          sky+=vec3(1.17,1.52,2.03)*disc*cloudVeil*limb*stone;
+        }
         sky+=vec3(.071,.21,.417)*uThunder;
         sky*=.34+.66*uMoon;
         sky=mix(vec3(.009,.014,.023),sky,smoothstep(.012,.226,v.y));
@@ -135,6 +143,14 @@ function shower(uniforms){
   });
   return new T.LineSegments(g,m);
 }
+function droplets(uniforms){
+  const g=new T.BufferGeometry(),data=[];
+  for(let row=0;row<2;row++)for(let i=-4;i<=4;i++)data.push(i,row,0,i,row,1);
+  g.setAttribute('position',new T.Float32BufferAttribute(data,3));
+  return new T.LineSegments(g,new T.ShaderMaterial({...blend,uniforms,vertexShader:streaks,
+    fragmentShader:'varying vec3 tint; void main(){gl_FragColor=vec4(tint,1.);}',
+  }));
+}
 function fallingDust(uniforms){
   const random=rand(23118),g=new T.BufferGeometry(),pos=new Float32Array(430*3);
   for(let j=0;j<pos.length;j++)pos[j]=random();
@@ -164,7 +180,8 @@ export function air(scene,camera,u){
   const uniforms={...u,uHeight:{value:0},uFall:{value:new T.Vector4()}};
   const sky=firmament(uniforms),dust=motes(uniforms),rain=shower(uniforms),fall=fallingDust(uniforms);
   camera.layers.enable(1);
-  const objects=[sky,dust,rain,fall];
+  const leaks=droplets(uniforms);
+  const objects=[sky,dust,rain,fall,leaks];
   for(const a of objects){
     a.layers.set(1);a.frustumCulled=false;a.renderOrder=3;
     scene.add(a);
@@ -174,6 +191,7 @@ export function air(scene,camera,u){
       const {x,y,z}=camera.position;
       uniforms.uHeight.value=height;
       sky.visible=y>-.88;
+      leaks.visible=y<-.286&&x>-7&&x<19&&z>-9&&z<25;
       rain.visible=y>-.7&&x<5&&z>-33&&z<33;
       rain.geometry.setDrawRange(0,[928,1670,3160,4818][level]);
       dust.geometry.setDrawRange(0,[709,1100,1780,2350][level]);
