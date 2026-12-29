@@ -112,17 +112,18 @@ export function plan() {
     const n=Math.max(1,Math.round(w/(style==='wood'?.24:.53)));
     m.rails.push({room,x,y,z,w,rot,h,style,n});
     box(x,y,z,w,h,.17,rot,{opaque:false,kind:'rail'});
-    box(x,y+.005,z,w-.024,.13,.166,rot,{solid:false,kind:'sill'});
+    box(x,y+.005,z,w-.024,.151,.166,rot,{solid:false,kind:'sill'});
     // Only the continuous inner course is opaque. Neither a bevel nor
     // the recessed mortar between carved blocks fills the full handrail
     // envelope when seen at a shallow angle from the gallery.
     box(x,y+h-.141,z,w-.016,.124,.166,rot,{solid:false,kind:'coping'});
+    box(x,y+h-.139,z,w-.023,.033,.178,rot,{solid:false,kind:'bolster'});
     const timber=style==='wood',v=h-.264;
     if(!timber){
       const c=Math.cos(rot),s=Math.sin(rot);
       capStones(w,n,(a,b,e)=>{
         const offset=(a+b)/2;
-        box(x+c*offset,y+h-.019,z-s*offset,b-a-e*2,.021,.136,rot,{solid:false,kind:'capstone'});
+        box(x+c*offset,y+h-.018,z-s*offset,b-a-e*2,.021,.139,rot,{solid:false,kind:'capstone'});
       });
       const step=w/n,head=infill(step,v);
       for(let i=0;i<n;i++)for(const side of [-1,1]){
