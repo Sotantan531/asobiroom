@@ -141,7 +141,8 @@ export function pilot(map, sim, opts = {}) {
       // Familiar route trials check the actual plinth from within use
       // range, at which point the interaction can be seen on screen.
       const done = route.type === 'stand' ? s.fragments.has(route.group) ||
-        (horizontal(route,p) <= REACH.use - .04 && reachable(space,sim.camera(aspect),route) &&
+        ((!opts.controls||opts.controls.checked.has(route.id)) &&
+          horizontal(route,p) <= REACH.use - .04 && reachable(space,sim.camera(aspect),route) &&
           !s.sites.some(q=>q.id===route.id&&!q.taken)) :
         route.type === 'visit' ? s.visited.has(route.room) :
         route.taken || (route.type === 'bell' && s.bellWait > 0);
@@ -199,12 +200,15 @@ export function pilot(map, sim, opts = {}) {
       const yaw = angle(facing(p,face) - p.yaw);
       const pitch = shift(camera,face) - p.pitch;
       const speed = opts.turn || 0.22;
-      sim.look(clamp(yaw,-speed,speed) / 0.004,-clamp(pitch,-DIAL,DIAL) / 0.002);
+      const lift = opts.controls ? speed * .73 : DIAL;
+      sim.look(clamp(yaw,-speed,speed) / 0.004,-clamp(pitch,-lift,lift) / 0.002);
     }
     attention = use?.id || (nearby ? 'hunter'+nearby.id : '-');
     stepHint = path.length - at;
-    if (use && s.focus?.id === use.id && s.focus.available) sim.act('use');
-    if (move && !s.dashWait && !opts.noDash && stepHint > 9) sim.act('run');
+    const press=opts.controls?opts.controls.consider(use):use && s.focus?.id === use.id && s.focus.available;
+    if (press) sim.act('use');
+    if (move && !s.dashWait && !opts.noDash && stepHint > 9 &&
+        (!opts.controls||opts.controls.dash(nearby))) sim.act('run');
     const inputs = { x: 0, y: 0, use: use?.type === 'dial' };
     if (move && horizontal(p, move) > 0.01) {
       const dyaw = facing(p,move) - p.yaw;

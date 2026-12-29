@@ -14,6 +14,7 @@ import { chartReader } from './inset.mjs';
 import { walker } from './walker.mjs';
 import { senses } from './senses.mjs';
 import { pilot } from './pilot.mjs';
+import { deliberate } from './deliberate.mjs';
 import { familiar, recollection } from './familiar.mjs';
 
 const level=process.argv[2]||'normal';
@@ -53,7 +54,7 @@ function local(sim,env,seed,mode){
   };
 }
 function trial(seed,mode){
-  const memory=['familiar','silent','recall','captions'].includes(mode);
+  const memory=['deliberate','familiar','silent','recall','captions'].includes(mode);
   const plan=memory||mode==='map'||mode==='survey'||mode==='speed';
   const footsteps=[-Infinity,-Infinity,-Infinity],lastSeen=[...footsteps];
   const heardAt=[null,null,null],lastQuiet=[0,0,0];
@@ -90,11 +91,12 @@ function trial(seed,mode){
   if(!plan)env=senses(map,sim,aspect,mode!=='forward');
   if(memory)env=recollection(sim,aspect,Number(process.env.DELAY||.22),
     mode==='captions'?mode:mode!=='silent');
-  const agent=plan?pilot(map,sim,{aspect,recall:memory?env:null,
+  const controls=mode==='deliberate'?deliberate(sim,aspect):null;
+  const agent=plan?pilot(map,sim,{aspect,controls,recall:memory?env:null,
     stops:memory&&mode!=='recall'?familiar(map,level,seed):null,
     withdraw:process.env.WITHDRAW==='1',watch:process.env.WATCH==='1',
     survey:mode==='survey',turn:
-    mode==='speed'?.22:Number(process.env.TURN_DEG||174)*deg/HZ}):local(sim,env,seed,mode);
+    mode==='speed'?.22:Number(process.env.TURN_DEG||(controls?148:174))*deg/HZ}):local(sim,env,seed,mode);
   const max=Number(process.env.SECONDS_MAX)||(plan?600:180);
   let touch=0,multi=0,split=0,rear=0,engaged=0,continuous=0,longest=0,noisy=0,wait=0;
   let at=0,metres=0,together=0;
@@ -167,6 +169,7 @@ function trial(seed,mode){
   const age=t=>Number.isFinite(t)?fmt(s.time-t):null;
   return {seed,level,mode,outcome:s.outcome??(s.time>=max?'timeout':'stalled'),time:fmt(s.time),
     paving:agent.tested?.(),chart:agent.chart,progress:[s.found,s.key,s.gear,s.lever,s.altar,s.escape],rooms:s.visited.size,room:p.room,
+    dashes:s.dashCount,checked:controls?.checked.size,
     objective:agent.status?.().target,metres:fmt(metres),records:s.records.size,
     firstSighting:fmt(firstSighting),firstDanger:fmt(firstDanger),sighted:fmt(sighted),
     near:fmt(touch),overlap:fmt(multi),crossfire:fmt(split),total:fmt(together),behind:fmt(rear),
