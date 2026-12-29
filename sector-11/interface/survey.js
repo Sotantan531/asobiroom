@@ -35,6 +35,18 @@ export function survey(map) {
     floors[n].push(f);
     rooms[n].add(f.room);
   }
+  // A sight portal can be thirty metres wide across a void, or lead
+  // through iron bars. Only mark fixed archways and genuinely missing
+  // sections of the court parapet. Stairs carry their own symbols.
+  const portals=[[],[],[]];
+  for(const q of map.portals){
+    if(q.type!=='arc'&&!q.gardenStep&&!q.walkThrough)continue;
+    const {x,z,w,rot}=q,n=story(q.y);
+    const side=d=>floors[n].find(f=>Math.abs(f.x-x-d*Math.sin(rot))<f.w/2&&
+      Math.abs(f.z-z-d*Math.cos(rot))<f.d/2)?.room;
+    const a=side(-.48),b=side(.48);
+    if(a&&b)portals[n].push({x,z,w,rot,a,b});
+  }
   const trail=[],unfinished=new Map();
   // Remember only a latch the player tried in person. The map does not
   // read other doors, what opened them, or coordinates of missing keys.
@@ -126,8 +138,11 @@ export function survey(map) {
     });
     const locks=[...unfinished.values()].filter(q=>q.n===n&&contains(q.x,q.z,.5))
       .map(q=>({...q,ready:!!s[q.needs]}));
+    // Reveal the stone jambs of a room on the same terms as its furniture.
+    // In the harder modes the opposite surface must also have been seen.
+    const passages=portals[n].filter(({a,b})=>known(a)&&known(b)&&(marked(a)||marked(b)));
     const names=titles[n].filter(([id])=>marked(id));
-    return {n,seen,known,marked,contains,walls,floor,steps,coils,names,locks,
+    return {n,seen,known,marked,contains,walls,floor,steps,coils,names,locks,passages,
       archiveOpen:s.sites.some(q=>q.id==='bookSwitch'&&q.taken),
       level:s.level,room:s.player.room,altar:s.altar,escape:s.escape,lever:s.lever};
   }

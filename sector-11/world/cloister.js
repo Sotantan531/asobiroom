@@ -105,9 +105,10 @@ export function cloister(b) {
     pier(-35.64,0,z,.39,3.18,'respond');
     arcade(-31.16,z,-35.64,z,3.06,2.46);
     if(k===9)continue;
-    portal('court',-31,0,z+2,3.22,5,W);
+    const passage=k===1||k===4||k===8;
+    portal('court',-31,0,z+2,3.22,5,W,{walkThrough:passage});
     arcade(-31.16,z,-31.16,z+4,3.1,2.34,.14,'open');
-    if(k!==1&&k!==4&&k!==8)rail(-31.22,z+.23,-31.22,z+3.77,0);
+    if(!passage)rail(-31.22,z+.23,-31.22,z+3.77,0);
     if(k%2===0)prop('lantern',-35.67,1.72,z+1.88,E);
   }
   box(-34.74,0,-6.44,1.81,1.47,3.48,.09,{kind:'collapse'});

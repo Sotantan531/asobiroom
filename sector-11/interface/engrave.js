@@ -70,11 +70,11 @@ function partition(g,o,leaf){
   }
   edge(t,hi);g.restore();
 }
-function furnishing(g,map,leaf) {
+function furnishing(g,map,leaf,small) {
   const active=p=>story(p.y)===leaf.n&&leaf.marked(p.room);
   g.fillStyle='#172024';
-  g.strokeStyle='#d0bd906b';
-  g.lineWidth=.116;
+  g.strokeStyle=small?'#c4b38e9e':'#d0bd906b';
+  g.lineWidth=small?.178:.116;
   for(const p of map.piers)if(active(p)){
     circle(g,p.x,p.z,Math.max(.28,p.r),true);circle(g,p.x,p.z,Math.max(.28,p.r));
   }
@@ -93,9 +93,27 @@ function furnishing(g,map,leaf) {
   }
 }
 
+// Draw paired stops, leaving the walkable width visibly open. A continuous
+// line would turn the three breaks in each court balustrade into a wall.
+function jambs(g,passages,small){
+  const weight=small?.39:.241;
+  for(const {x,z,w,rot} of passages){
+    g.save();g.translate(x,z);g.rotate(-rot);
+    for(const side of [-1,1]){
+      const t=side*(w/2-.046);
+      g.beginPath();
+      g.moveTo(t+.38*side,-.382);g.lineTo(t,-.382);
+      g.lineTo(t,.382);g.lineTo(t+.38*side,.382);
+      g.strokeStyle='#111518d9';g.lineWidth=weight+.236;g.stroke();
+      g.strokeStyle=small?'#ffdfa1':'#e5c086';g.lineWidth=weight;g.stroke();
+    }
+    g.restore();
+  }
+}
+
 // Canvas coordinates match the metre grid. Both charts use this path.
 // Everything here derives from the floor plan or the player's own route.
-export function engraving(g,map,leaf){
+export function engraving(g,map,leaf,small=false){
   const {floor,n}=leaf;
   const clip=new Path2D();
   for(const f of floor){
@@ -107,10 +125,10 @@ export function engraving(g,map,leaf){
   g.save();g.clip(clip);
   g.strokeStyle='#d6c59711';g.lineWidth=.094;
   for(let x=-80;x<80;x+=1.01)line(g,x,-40,x+65,37);
-  furnishing(g,map,leaf);
+  furnishing(g,map,leaf,small);
   for(const rail of map.rails)if(story(rail.y)===n){
     const dx=rail.w*.5*Math.cos(rail.rot),dz=rail.w*.5*Math.sin(rail.rot);
-    g.strokeStyle='#948665ab';g.lineWidth=.24;
+    g.strokeStyle=small?'#b7a584d9':'#948665ab';g.lineWidth=small?.38:.24;
     line(g,rail.x-dx,rail.z+dz,rail.x+dx,rail.z-dz);
   }
   g.restore();
@@ -138,6 +156,7 @@ export function engraving(g,map,leaf){
   g.save();
   g.clip(boundary);
   for(const w of leaf.walls)partition(g,w,leaf);
+  jambs(g,leaf.passages,small);
   g.restore();
 }
 export function path(g,trail,n,unit,p=null){

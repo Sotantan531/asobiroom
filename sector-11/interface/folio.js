@@ -159,7 +159,7 @@ export function inset(button,map,memory){
       key=id;prior=s;
       plate.width=scale*76;plate.height=scale*70;
       ink.setTransform(scale,0,0,scale,scale*39,scale*36);
-      engraving(ink,map,memory.leaf(n));
+      engraving(ink,map,memory.leaf(n),true);
     }
     const w=canvas.width,half=w*.5,unit=w/25;
     g.clearRect(0,0,w,w);

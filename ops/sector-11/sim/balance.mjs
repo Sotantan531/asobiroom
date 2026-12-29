@@ -10,6 +10,7 @@ import { buildMap } from '../../../sector-11/world/map.js';
 import { footfall } from '../../../sector-11/interface/captions.js';
 import { geometry } from './packed.mjs';
 import { followAisle } from './aisle.mjs';
+import { chartReader } from './inset.mjs';
 import { walker } from './walker.mjs';
 import { senses } from './senses.mjs';
 import { pilot } from './pilot.mjs';
@@ -28,17 +29,19 @@ assert.equal([...prewarm(map,geometry)].at(-1),1);
 function local(sim,env,seed,mode){
   const side=mode==='west'?-1:mode==='east'?1:0;
   const aisle=side ? followAisle(sim,aspect,seed,side) : null;
-  const brain=walker(seed,aisle?'sidestep':mode);
+  const chart=mode==='inset'?chartReader(sim.state,seed,map):null;
+  const brain=walker(seed,aisle||chart?'sidestep':mode);
   const s=sim.state,p=s.player;
   const turn=156*deg/HZ,pitch=87*deg/HZ;
   let task;
   return {
-    tested:aisle?.mark,
+    tested:aisle?.mark,chart:chart?.state,
     decide(){
       if(s.tick%12===0){
         const v=env.observe();
         task=brain.choose(v);
         if(aisle)task=aisle.steer(v,task);
+        if(chart)task=chart.steer(v,task);
         if(task.run)sim.act('run');
         if(task.use)sim.act('use');
       }
@@ -163,7 +166,7 @@ function trial(seed,mode){
   const id=s.killer?.id;
   const age=t=>Number.isFinite(t)?fmt(s.time-t):null;
   return {seed,level,mode,outcome:s.outcome??(s.time>=max?'timeout':'stalled'),time:fmt(s.time),
-    paving:agent.tested?.(),progress:[s.found,s.key,s.gear,s.lever,s.altar,s.escape],rooms:s.visited.size,room:p.room,
+    paving:agent.tested?.(),chart:agent.chart,progress:[s.found,s.key,s.gear,s.lever,s.altar,s.escape],rooms:s.visited.size,room:p.room,
     objective:agent.status?.().target,metres:fmt(metres),records:s.records.size,
     firstSighting:fmt(firstSighting),firstDanger:fmt(firstDanger),sighted:fmt(sighted),
     near:fmt(touch),overlap:fmt(multi),crossfire:fmt(split),total:fmt(together),behind:fmt(rear),

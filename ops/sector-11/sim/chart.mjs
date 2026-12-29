@@ -2,6 +2,7 @@
 // Reading the map must not have access to hidden actors or object locations.
 import assert from 'node:assert/strict';
 import {buildMap} from '../../../sector-11/world/map.js';
+import {readInset} from './inset.mjs';
 import {placeNames} from '../../../sector-11/interface/folio.js';
 import {clue, reflection, story, survey, titles} from '../../../sector-11/interface/survey.js';
 
@@ -159,6 +160,31 @@ for(const rate of [2,5,10,15,20,30])assert.deepEqual(track(rate),track(60));
       }
     }
   }
+}
+// Only the uncapped garden bays and open transverse aisle have paired
+// stops. A line of sight, a closed or open door and a rail are not exits.
+for(const level of ['easy','normal','hard','nightmare']){
+  const local=readInset(map);
+  const s=run(level);
+  s.player={room:'nave',x:0,y:0,z:3,yaw:0};s.visited.add('nave');
+  const hard=['hard','nightmare'].includes(level);
+  const first=local(s);
+  assert.equal(first.length,hard?0:2);
+  assert(first.every(q=>q.dark&&q.vertical&&Math.abs(Math.abs(q.x)-11)<.2&&q.z===0));
+  s.visited.add('procession');s.visited.add('east');
+  assert.equal(local(s).length,2);
+  assert(local(s).every(q=>!q.dark));
+  s.player.z=9;assert.equal(local(s).length,0);
+  s.player={room:'procession',x:-14,y:0,z:1};
+  s.visited.add('court');s.visited.add('cloister');
+  s.visited.add('altar');
+  memo.trace(s);
+  const l=memo.leaf(1);
+  const bays=x=>l.passages.filter(p=>p.x===x).map(p=>p.z).sort((a,b)=>a-b);
+  assert.deepEqual(bays(-16.87),[-7,1,13]);
+  assert.deepEqual(bays(-31),[-11,1,17]);
+  assert.deepEqual(bays(-11).filter(z=>z> -17&&z<18),[3]);
+  assert(!memo.leaf(0).passages.some(q=>[q.a,q.b].includes('seal')));
 }
 memo.clear();
 assert.equal(memo.trail.length,0);

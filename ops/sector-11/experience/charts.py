@@ -57,6 +57,30 @@ def survey(browser, out):
     q('#chartBack').tap()
     assert q('#pauseMenu').is_visible()
     q('#resume').tap()
+    # Both openings are 11 m off axis. Even on the 74 px inset the
+    # symbols should have an open middle, with a coloured stop each side.
+    result = p.evaluate("""()=>{
+        const s=test.expose();
+        const z=s.player.z, t=s.time;
+        test.set({player:{...s.player,z:3}, time:t+.2});
+        const canvas=document.querySelector('#miniature canvas');
+        const w=canvas.width;
+        const ctx=canvas.getContext('2d');
+        const image=ctx.getImageData(0,0,w,w).data;
+        const ink=(x,y)=>{
+          const u=Math.round(w*(.5+x/25)),v=Math.round(w*(.5+y/25));
+          let count=0;
+          for(let j=v-2;j<=v+2;j++)for(let i=u-2;i<=u+2;i++){
+            const k=(j*w+i)*4;
+            if(image[k]>187&&image[k+1]>158&&image[k+2]<192)count++;
+          }
+          return count>3;
+        };
+        const marks=[-11,11].map(x=>[-1.46,0,1.46].map(y=>ink(x,y)));
+        test.set({player:{...s.player,z}, time:t});
+        return marks;
+    }""")
+    assert result == [[True, False, True]]*2, result
     q('#miniature').tap()
     assert q('#atlas').is_visible()
     q('#more').tap()
