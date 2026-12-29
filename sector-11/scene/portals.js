@@ -74,15 +74,15 @@ export function portals(map){
   }
   // The yard can outlive a selector when changing renderers. Its last
   // occluder is usable only if this selector updates that panel's pose.
-  const active=[],field=directions(),owner={};
+  const active=[],field=directions(map.piers),owner={};
   for(const w of walls)w.owner=owner;
-  let X,Y,Z,epoch;
+  let X,Y,Z,epoch,layout={};
   function prepare(camera,state) {
     const pos=camera.position;
     // Only the origin, the door openings and the stone gates change a
     // solid's projected shadow. A stationary turn may change the frustum
     // but cannot change which wall stands between a mesh and this eye.
-    let changed=X!==pos.x||Y!==pos.y||Z!==pos.z;
+    let changed=false;
     for(const {index,hole,bottom,top} of doors){
       const q=state.doors[index];
       const start=q&&abs(q.angle)<1e-4?top:bottom;
@@ -93,8 +93,10 @@ export function portals(map){
       if(m.w.u1!==m.x1+dx)changed=true;
       m.w.u1=m.x1+dx;m.w.u2=m.x2+dx;
     }
-    if(!changed)return;
-    epoch={};X=pos.x;Y=pos.y;Z=pos.z;
+    if(changed)layout={};
+    else if(X===pos.x&&Y===pos.y&&Z===pos.z)return;
+    X=pos.x;Y=pos.y;Z=pos.z;
+    epoch={layout,x:X,y:Y,z:Z};
     active.length=0;
     for(const w of walls){
       w.eye=w.axis===0?pos.x:w.axis===1?pos.y:pos.z;
@@ -134,6 +136,12 @@ export function portals(map){
   function hidden(item){
     if(item.dynamic)return covered(item);
     if(item.clipEpoch!==epoch){
+      // A false negative just submits a little extra geometry. Reuse
+      // only the decision to DRAW a static part during a short step.
+      // Hidden parts must be tested again on every change of viewpoint.
+      const seen=item.clipEpoch;
+      if(seen&&!item.clipped&&seen.layout===layout&&
+          abs(X-seen.x)<.168&&abs(Y-seen.y)<.09&&abs(Z-seen.z)<.168)return false;
       item.clipped=covered(item);
       item.clipEpoch=epoch;
     }

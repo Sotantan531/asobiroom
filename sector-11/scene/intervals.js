@@ -5,7 +5,42 @@
 // Different openings can only grow the bounding rectangle of the remainder.
 // No depth history, framebuffer readback, centre ray or brightness threshold.
 const {min,max,abs}=Math;
-export function directions(){
+export function directions(piers=[]){
+  // Every drum, foot and capital in tracery.js surrounds this smaller
+  // core at both levels of detail. Ignore the flutes and the end caps.
+  const poles=piers.filter(p=>p.r>.19&&p.h>.1&&(!p.scale||p.scale===1)).map(p=>({
+    p,r:p.r*.606-.012,ports:[],depth:0,low:0,high:0,left:0,right:0,
+  }));
+  const sides=Array.from({length:6},()=>[]);
+  function pillars(){
+    for(const arr of sides)arr.length=0;
+    for(const w of poles){
+      const {p,r}=w;
+      const x=p.x-X,z=p.z-Z;
+      const alongZ=abs(z)>abs(x);
+      const d=abs(alongZ?z:x),u=alongZ?x:z;
+      if(d<r+.08||d>r*55||p.y-Y>1.1+d*.85||Y-p.y-p.h>1.1+d*.85)continue;
+      // The two horizontal tangent slopes solve (d*s-u)^2=r^2*(1+s^2).
+      // In height retain only the common interval for every possible
+      // crossing depth. A box in front of the far rim is never rejected.
+      const a=d*d-r*r;
+      const cut=r*Math.sqrt(a+u*u);
+      w.left=(u*d-cut)/a;
+      w.right=(u*d+cut)/a;
+      const lo=p.y-Y+.036,hi=p.y+p.h-Y-.036;
+      w.low=lo/(lo>0?d-r:d+r);
+      w.high=hi/(hi>0?d+r:d-r);
+      w.depth=d+r+.012;
+      sides[alongZ?(z<0?5:4):(x<0?1:0)].push(w);
+    }
+    // Only the closest piers are useful in a long arcade. Omitting a
+    // candidate here keeps more geometry in the draw.
+    for(let i=0;i<sides.length;i++){
+      const arr=sides[i];
+      arr.sort((a,b)=>a.depth-b.depth);
+      for(let k=0;k<min(9,arr.length);k++)faces[i].push(arr[k]);
+    }
+  }
   const faces=Array.from({length:6},()=>[]);
   let X,Y,Z;
   function prepare(pos,active){
@@ -26,6 +61,7 @@ export function directions(){
       }
       list.push(w);
     }
+    pillars();
   }
 
   // Coordinates relative to the eye. Ignore a plane that intersects the
@@ -58,7 +94,7 @@ export function directions(){
         if(p.x>r||p.z<l||p.y>top||p.t<bottom)continue;
         x=min(x,p.x);z=max(z,p.z);y=min(y,p.y);t=max(t,p.t);
       }
-      if(x>z){item.obstruction=w;return true;}
+      if(x>z){if(!w.p)item.obstruction=w;return true;}
       l=max(l,x);r=min(r,z);bottom=max(bottom,y);top=min(top,t);
     }
     return false;

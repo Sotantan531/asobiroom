@@ -142,29 +142,36 @@ function page(scene,material,items,n,f){
     mesh.renderOrder=nearest===Infinity?0:1+Math.round(nearest*8)/8;
     mesh.visible=count>0;
     g.setDrawRange(0,count);
-    if(end>start){
-      // Selection can be repeated before the driver consumes a dirty
-      // range. Never lose a pending write or accumulate tiny uploads.
-      const pending=g.index.updateRanges[0];
-      if(pending){
-        start=Math.min(start,pending.start);
-        end=Math.max(end,pending.start+pending.count);
-        g.index.clearUpdateRanges();
-      }
-      g.index.addUpdateRange(start,end-start);
-      g.index.needsUpdate=true;
-    }
+    if(end>start)markRange(g.index,start,end);
   }
   return {submit,mesh,dispose(){scene.remove(mesh);g.dispose();}};
 }
 
+// A shadow pass, a pause or a resize can repeat selection before
+// the driver consumes a dirty range. Keep a single union of pending
+// writes. The units are attribute elements, not bytes.
+export function markRange(attribute,start,end){
+  const pending=attribute.updateRanges[0];
+  if(pending){
+    start=Math.min(start,pending.start);
+    end=Math.max(end,pending.start+pending.count);
+    attribute.clearUpdateRanges();
+  }
+  attribute.addUpdateRange(start,end-start);
+  attribute.needsUpdate=true;
+}
+
+// Moving objects and glass still use instancing, as do the chain links
+// whose transforms can change even though their bounds are cached.
+export function onPage(name,geo,distant,items){
+  return !distant&&name!=='link'&&!(items.length>12&&geo.index.count>580)&&
+    !items.some(t=>t.dynamic||t.transparent||t.always);
+}
+
 export function* stonework(yard){
-  // Moving objects and glass still use instancing, as do the chain links
-  // whose transforms can change even though their bounds are cached.
   const available=[];
-  for(const {a,b,items,geo} of yard.batches){
-    if(b||a.name==='link'||items.some(t=>t.dynamic||t.transparent||t.always))continue;
-    if(items.length>12&&geo.index.count>580)continue;
+  for(const {items,geo,merged} of yard.batches){
+    if(!merged)continue;
     for(const t of items)available.push({t,geo});
   }
   available.sort((a,b)=>a.t.room<b.t.room?-1:a.t.room>b.t.room?1:0);

@@ -2,7 +2,7 @@
 // independent UV seams and stale cuts after a step through a boundary.
 import assert from 'node:assert/strict';
 import {Mason} from '../../../sector-11/engine/mason.js';
-import {orient} from '../../../sector-11/engine/yard.js';
+import {orient,Yard} from '../../../sector-11/engine/yard.js';
 import * as T from '../../../sector-11/engine/three.js';
 import {stonework} from '../../../sector-11/engine/stonework.js';
 import {enclosures} from '../art/enclosures.mjs';
@@ -23,13 +23,12 @@ assert.deepEqual(enclosures(cracked,ix),[]);
 g.userData.closed=enclosures(p,ix);
 
 const scene=new T.Scene(),material=new T.MeshBasicMaterial({side:T.DoubleSide});
-const a=new T.Mesh(g,material);
 const yard={batches:[],pages:[],scene,material};
 let tests=0,removed=0;
 for(const yaw of [0,.276,-.62]){
   const matrix=orient(new T.Matrix4(),1,.4,-2,yaw,1,.111,.04);
   const t={room:'bay',matrix,box:g.boundingBox.clone().applyMatrix4(matrix)};
-  yard.batches=[{a,b:null,items:[t],geo:g}];
+  yard.batches=[{merged:true,items:[t],geo:g}];
   for(const stage of stonework(yard))void stage;
   const page=yard.pages.pop(),geo=page.mesh.geometry,v=geo.attributes.position;
   const eye=new T.Vector3(),P=new T.Vector3(),Q=P.clone(),R=P.clone(),V=P.clone();
@@ -85,7 +84,7 @@ const items=Array.from({length:7},(_,i)=>{
   const matrix=orient(new T.Matrix4(),0,0,i*2);
   return {room:'bay',matrix,box:wall.boundingBox.clone().applyMatrix4(matrix)};
 });
-yard.batches=[{a,b:null,items,geo:wall}];
+yard.batches=[{merged:true,items,geo:wall}];
 for(const stage of stonework(yard))void stage;
 const page=yard.pages.pop(),geo=page.mesh.geometry;
 const stored=new Uint16Array(geo.index.count);
@@ -131,5 +130,47 @@ for(cycle=0;cycle<361;cycle++){
 assert.ok(partial&&omitted,JSON.stringify({partial,omitted}));
 page.dispose();wall.dispose();
 console.log({cycle,committed,partial,omitted});
+// An old slot can refer to a different chain link after culling, or to
+// the same link after the windlass moves it. A repeated shadow selection
+// before the simulated GPU upload must preserve both changed ranges.
+const drive=new Yard(scene,material,true);
+const model=new T.BoxGeometry(.1,.1,.1);
+model.name='link';model.computeBoundingBox();model.computeBoundingSphere();
+drive.templates.set('link',{g:model});
+const links=Array.from({length:32},(_,i)=>drive.put('link',{room:'mill',x:.1*i-1.5,y:.6,z:-6}));
+for(const _ of drive.commit())void _;
+const cam=new T.PerspectiveCamera(70,1.8,.035,120);
+cam.updateMatrixWorld();
+const mesh=drive.batches[0].a;
+const buf=mesh.instanceMatrix,device=buf.array.slice();
+let stable=0,partialWrites=0;
+for(let i=0;i<500;i++){
+  const link=links[(i*7)%links.length];
+  if(i%4===1)link.active=!link.active;
+  if(i%3!==0){
+    const pos=link.p;
+    orient(link.matrix,pos.x,.18+.6*Math.sin(i*.317),pos.z,i*.135);
+    drive.updateBounds(link,model);
+  }
+  drive.select(cam);
+  const old=buf.version;
+  drive.select(cam);
+  assert.equal(buf.version,old);
+  stable++;
+  if(i%5===1)continue;
+  assert.ok(buf.updateRanges.length<=1);
+  for(const {start,count} of buf.updateRanges){
+    assert.equal(start%16,0);assert.equal(count%16,0);
+    device.set(buf.array.subarray(start,start+count),start);
+    if(count<buf.array.length)partialWrites++;
+  }
+  buf.clearUpdateRanges();
+  const expected=new Float32Array(links.filter(t=>t.active).flatMap(t=>t.matrix.toArray()));
+  assert.equal(expected.length,mesh.count*16);
+  assert.deepEqual(device.subarray(0,expected.length),expected);
+}
+assert.ok(partialWrites>100);
+console.log({stable,partialWrites});
+drive.dispose();
 g.dispose();material.dispose();Mason.clear();
 console.log({tests,removed});

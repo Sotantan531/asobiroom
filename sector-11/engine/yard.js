@@ -1,5 +1,5 @@
 import * as T from './three.js';
-import {stonework} from './stonework.js';
+import {stonework,onPage,markRange} from './stonework.js';
 import {Mason,packModel} from './mason.js';
 
 const identity=new T.Matrix4(), position=new T.Vector3(), scale=new T.Vector3();
@@ -11,11 +11,36 @@ export function orient(matrix,x,y,z,yaw=0,size=1,tilt=0,roll=0) {
 }
 function makeMesh(geo,mat,count) {
   const a=count===1 ? new T.Mesh(geo,mat) : new T.InstancedMesh(geo,mat,count);
-  if(count>1)a.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  if(count>1){
+    a.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    a.firstChanged=Infinity;
+    a.afterChanged=0;
+  }
   a.frustumCulled=false;
   a.matrixAutoUpdate=false;
   a.visible=false;
   return a;
+}
+
+// Check the actual float32 attributes. A door or a chain link may move
+// inside the same slot, and culling may replace a slot without moving it.
+function instance(mesh,index,matrix){
+  const src=matrix.elements, dst=mesh.instanceMatrix.array, first=index*16;
+  for(let i=0;i<16;i++){
+    if(dst[first+i]===Math.fround(src[i]))continue;
+    mesh.setMatrixAt(index,matrix);
+    mesh.firstChanged=Math.min(mesh.firstChanged,first);
+    mesh.afterChanged=Math.max(mesh.afterChanged,first+16);
+    return;
+  }
+}
+
+function submitInstances(mesh,n){
+  mesh.count=n;
+  if(!mesh.afterChanged)return;
+  markRange(mesh.instanceMatrix,mesh.firstChanged,mesh.afterChanged);
+  mesh.firstChanged=Infinity;
+  mesh.afterChanged=0;
 }
 
 // A placement only has a local transform, a bounding volume and a reference
@@ -84,6 +109,12 @@ export class Yard{
     return this.templates.has(key)?this.put(key,p,settings):null;
   }
   updateBounds(t,g) {
+    // The hoist repositions chain links only on a winding stroke. An
+    // unchanged camera can no longer reuse their old side of a wall.
+    if(!t.dynamic){
+      t.volumes=0;
+      t.clipEpoch=null;
+    }
     t.sphere.copy(g.boundingSphere).applyMatrix4(t.matrix);
     t.box.copy(g.boundingBox).applyMatrix4(t.matrix);
   }
@@ -105,7 +136,8 @@ export class Yard{
         this.scene.add(mesh);
         return mesh;
       };
-      const a=create(close),b=create(distant);
+      const merged=this.handheld&&onPage(id,close,distant,items);
+      const a=merged?null:create(close),b=create(distant);
       for(const t of items){
         this.updateBounds(t,close);
         for(const p of template.wicks||[]){
@@ -115,11 +147,21 @@ export class Yard{
           this.wicks.push(wick);
         }
       }
-      this.batches.push({items,a,b,geo:close});
+      this.batches.push({name:id,items,a,b,merged,geo:close});
       if(++i%24===0)yield .94+(this.handheld?.04:.06)*i/this.pending.size;
     }
     this.pending.clear();
-    if(this.handheld)yield* stonework(this);
+    if(this.handheld){
+      yield* stonework(this);
+      // The page owns transformed vertices and both index streams.
+      // Neither rendering nor context restoration needs the source GLB
+      // for these static placements. Keep both levels for the actors.
+      for(const batch of this.batches)if(batch.merged){
+        this.templates.delete(batch.name);
+        batch.geo.dispose();
+        batch.geo=null;
+      }
+    }
   }
   select(cam,detail=1,shadow=false,rooms=null,dynamic=null) {
     this.frustum.setFromProjectionMatrix(this.vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
@@ -129,10 +171,8 @@ export class Yard{
       if(!m)return;
       m.visible=n>0;
       if(!n)return;
-      if(m.isInstancedMesh){
-        m.count=n;
-        m.instanceMatrix.needsUpdate=true;
-      }else m.matrixWorldNeedsUpdate=true;
+      if(m.isInstancedMesh)submitInstances(m,n);
+      else m.matrixWorldNeedsUpdate=true;
     };
     for(const {items,a,b,geo} of this.batches){
       let ac=0,bc=0;
@@ -154,7 +194,7 @@ export class Yard{
           const far=b&&(shadow||!detail||dist>t.near*detail);
           const o=far?b:a;
           const k=far?bc++:ac++;
-          if(o.isInstancedMesh)o.setMatrixAt(k,t.matrix);
+          if(o.isInstancedMesh)instance(o,k,t.matrix);
           else o.matrix.copy(t.matrix);
         }
         if(!shadow&&dist<64)for(const wick of t.lamps){

@@ -8,6 +8,27 @@ import {createSimulation} from '../../../sector-11/sim/index.js';
 
 const lite=await makeScene(true);
 const {yard,geometry,map,updateHunters,updateDoors,updateSites,updateMachines}=lite;
+// Only live meshes and their restoration data belong in the scene. CPU
+// templates for the merged parts used to stay alive alongside the pages.
+let released=0,placements=0;
+const live=new Set();
+for(const {name,a,b,items,geo,merged} of yard.batches){
+  if(merged){
+    assert.ok(!a&&!b&&!geo&&!yard.templates.has(name),name);
+    for(const t of items){
+      assert.ok(t.slice?.indices?.length&&t.box&&t.sphere,name);
+      assert.ok(!t.dynamic&&!t.transparent&&!t.always&&name!=='link',name);
+    }
+    released++;placements+=items.length;
+  }else{
+    assert.ok(a&&a.geometry===geo&&yard.templates.has(name),name);
+    live.add(a);
+    if(b)live.add(b);
+  }
+}
+assert.ok(released>0&&placements>released);
+assert.deepEqual(new Set(yard.scene.children),new Set([...live,...yard.pages.map(p=>p.mesh)]));
+console.log({released,placements,live:live.size,pages:yard.pages.length});
 const state=createSimulation(map,{seed:1,geometry}).state;
 const scene=new T.PerspectiveCamera(68,844/390,.035,120);
 const visible=roomSelection(map);
@@ -27,8 +48,8 @@ function view([room,x,y,z,yaw,pitch]){
     const key=id.startsWith('#')?'static':id.split(/[ /0-9:-]/)[0];
     buckets.set(key,(buckets.get(key)||0)+tri);
   }
-  for(const {a,b,items} of yard.batches){
-    for(const t of items)if(t.slice?.last)add(a.name,t.slice.submitted/3);
+  for(const {name,a,b,items} of yard.batches){
+    for(const t of items)if(t.slice?.last)add(name,t.slice.submitted/3);
     for(const mesh of [a,b])if(mesh?.visible){
       stats.calls++;const n=mesh.count||1;
       stats.tri+=mesh.geometry.index.count/3*n;
@@ -53,7 +74,7 @@ for(const p of views){
 }
 if(process.argv.includes('--verify')){
   const full=await makeScene();
-  const describe=y=>y.batches.map(({a,items})=>[a.name,items.map(t=>[
+  const describe=y=>y.batches.map(({name,items})=>[name,items.map(t=>[
     t.room,t.dynamic,t.always,t.transparent,t.lamps.length,t.matrix.toArray()])]);
   full.updateHunters(state);full.updateDoors(state,{});full.updateSites(state);full.updateMachines(state,2,{});
   const desktop=describe(full.yard),mobile=describe(yard);
