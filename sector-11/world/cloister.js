@@ -20,7 +20,7 @@ export function cloister(b) {
     const passage=k===2||k===4||k===7;
     portal('court',-16.87,0,z+2,3.32,5,W,{gardenStep:passage});
     if(!passage)rail(-16.94,z+.2,-16.94,z+3.8,0,'stone',.88);
-    if(k%2===0)prop('hanging',-14,3.63,z+1.29,0,1.21,{chain:1.77});
+    if(k%2===0)prop('hanging',-14,3.63,z+1.29,0,1.51,{chain:1.77});
     // Gaunt, broken, crowned, kneeling and winged figures on separate plinths.
     for(const s of [-1,1]){
       const i=k+(s===-1?0:9);

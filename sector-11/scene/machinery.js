@@ -1,5 +1,5 @@
 import {PI,TAU,cos,sin,min,max,abs,span,circle,local} from '../engine/mason.js';
-import {fitting} from '../world/anchors.js';
+import {suspension} from './suspension.js';
 import {orient} from '../engine/yard.js';
 import {Matrix4} from '../engine/three.js';
 import {pitch,guide,crankX,guideZ,upper,lower,gearPlane,links as count,linkPitch,roll,hoist,follower} from './train.js';
@@ -12,20 +12,6 @@ const q=(p,x,y,z,s=1,rot=0)=>{
 };
 const at=(t,p,tilt=0,roll=0)=>orient(t.matrix,p.x,p.y,p.z,p.rot,p.scale,tilt,roll);
 
-function links(m,height,thick=1){
-  const count=Math.ceil(height/(.103*thick)),gap=height/count;
-  m.paint('iron',.82);
-  if(m.far){
-    m.tube([[0,0,0],[0,height,0]],.021*thick,5,true);
-    return;
-  }
-  const path=span(0,TAU,10).map(t=>[cos(t)*gap*.303,sin(t)*gap*.641,0]);
-  for(let j=0;j<count;j++){
-    const t=(j+.5)*gap;
-    const pts=path.map(([x,y])=>j%2?[0,t+y,x]:[x,t+y,0]);
-    m.tube(pts,.102*gap,4);
-  }
-}
 function beam(m,p){
   const timber=p.moving==='mill'?'wood':'heart';
   m.paint('basalt').box(0,0,0,5.92,.196,1.46,.036);
@@ -269,26 +255,15 @@ export function machinery(yard,map,props){
       });
     }
   }
-  for(const h of props.hanging){
-    const p=h.p;
-    if(p.id==='bell')continue;
-    const height=(fitting(p)??((p.chain??2.64)+.342)*1000)*.001;
-    if(height>.069)yard.put(yard.design('chain/'+p.id+'/'+height.toFixed(3),m=>links(m,height,p.id==='chandelier'?1.08:.68)),
-      {...p,scale:1},{near:p.id==='chandelier'?8:5});
-  }
+  const swing=suspension(yard,props);
+  const bells=props.hanging.filter(h=>h.p.id==='bell');
   return (s,time,fx)=>{
     const strike=max(s.bellAt,s.escapeAt+1.3);
     const age=s.time-strike;
     const bell=age>0&&age<25?.65*sin(age*2.65)*Math.exp(-age*(s.escape?.082:.271)):0;
     const pulse=fx.machine||0;
     for(const action of actions)action(s,pulse,bell,fx);
-    for(const h of props.hanging){
-      const p=h.p;
-      if(p.id==='bell'){
-        at(h,p,bell);continue;
-      }
-      const sway=(.011+.049*(fx.swing||0))*sin(time*1.441+p.z);
-      at(h,p,sway*.476,sway);
-    }
+    for(const h of bells)at(h,h.p,bell);
+    swing(time,fx);
   };
 }

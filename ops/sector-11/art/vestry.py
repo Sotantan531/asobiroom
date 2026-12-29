@@ -197,20 +197,47 @@ def lamp_body(m):
            (.079,.446),(.064,.467),(.056,.504),(.067,.517),(.065,.527),
            (.031,.534),(0,.54)],IRON,.93,6,fixed=True)
     m.hoop((0,.535,0),.026,.006,IRON,.87,12,5)
+    # A pierced cage that also reads against a bright wick at a distance.
+    # Each light is a pair of ogees joined by a quatrefoil at its base.
+    # Stay inside the two hinged shutters of the escape passage.
     for i in range(6):
         with m.at(ry=i*tau/6):
-            m.spindle((0,.112,.141),(0,.37,.141),.012,IRON,.78,6)
+            m.spindle((0,.112,.141),(0,.37,.141),.0125,IRON,.70,6)
+            with m.at(ry=pi/6):
+                if m.far:
+                    m.sweep([(-.064,.128,.126),(0,.193,.126),(.064,.128,.126)],
+                            .008,IRON,.74,4)
+                    m.sweep([(-.064,.29,.127),(0,.353,.127),(.064,.29,.127)],
+                            .01,IRON,.74,4)
+                else:
+                    foil(m,(0,.156,.128),.032,.0054,IRON,.68,4,16)
+                    for s in (-1,1):
+                        m.sweep([(.064*s,.233,.129),(.051*s,.284,.129),
+                                 (.034*s,.307,.13),(.011*s,.32,.13),
+                                 (0,.35,.13)],.0066,IRON,.71,5)
+                        m.sweep([(.064*s,.206,.128),(.058*s,.179,.128),
+                                 (.032*s,.169,.128),(.021*s,.157,.128)],
+                                .006,BRASS,.57,5)
+                    m.turn((0,.306,.13),[(0,0),(.011,.013),(.007,.029),
+                           (.018,.046),(.018,.062),(0,.062)],IRON,.84,6)
+                    m.cut((0,.465,.056),lancet(.026,.038,n=3),.005,IRON,.06)
+                    m.egg((0,.10,.136),(.011,.011,.005),BRASS,.86,7,4)
+            # Cast joints and a ribbed rain cap. The little shoulder
+            # horns remain legible in profile, even on the simpler LOD.
             if not m.far:
-                m.sweep([(0,.379,.159),(0,.389,.147),(0,.445,.08),
-                         (0,.471,.064)],.007,BRASS,.73,5)
-                with m.at(ry=pi/6):
-                    arch(m,(0,.223,.124),.13,.136,.005,IRON,.78,
-                         rise=.103,foot=False,seg=4,profile=5)
-                    m.cut((0,.487,.052),lancet(.026,.033,n=3),.003,IRON,.063)
-                    m.egg((0,.10,.136),(.011,.011,.005),BRASS,.79,7,4)
+                for y in (.117,.33):
+                    m.turn((0,y,.141),[(.011,0),(.018,.003),(.018,.014),
+                           (.014,.022),(.011,.031)],BRASS,.71,6)
+                m.sweep([(0,.376,.157),(0,.403,.161),(0,.433,.127),
+                         (0,.443,.092),(0,.471,.064)],.009,IRON,.71,6)
+                m.sweep([(0,.093,.142),(0,.061,.145),(0,.029,.118),
+                         (0,.024,.078),(0,.039,.057)],.0078,IRON,.79,6)
+            finial(m,(0,.371,.151),.019,.079,BRASS,.66,7)
     if not m.far:
-        m.turn(O,[(.097,.067),(.151,.085),(.151,.096),(.149,.097)],
+        m.turn(O,[(.097,.067),(.151,.085),(.154,.096),(.149,.097)],
                BRASS,.8,6,fixed=True)
+        m.turn(O,[(.159,.366),(.172,.370),(.166,.378),(.157,.379)],
+               BRASS,.69,6,fixed=True)
         taper(m,(0,.131,0),.036,.095,.67,False)
     else:
         with m.at((0,.131,0),ry=.67):
@@ -239,6 +266,15 @@ def lantern(m):
 def hanging(m):
     with m.at((0,-.567,0)):
         lamp_body(m)
+        with m.at((0,.022,0),rx=pi):
+            finial(m,O,.041,.161,IRON,.83,12)
+            if not m.far:
+                m.turn(O,[(.024,.027),(.035,.034),(.033,.041),(.021,.044)],
+                       BRASS,.79,12)
+                for i in range(6):
+                    with m.at(ry=i*tau/6):
+                        m.sweep([(0,-.01,.108),(0,.023,.097),(0,.032,.066),
+                                 (0,.062,.041),(0,.075,.038)],.007,BRASS,.71,5)
 
 
 def pieces(_):

@@ -26,8 +26,8 @@ export function catacombs(b) {
   prop('lantern',33.69,-2.42,10.68,W);
   prop('lantern',22.27,-2.32,14.86,E);
   prop('lantern',25.16,-2.31,23.68,N);
-  prop('hanging',25.29,-1.43,9.46,0,1,{chain:1.04});
-  prop('hanging',28.92,-1.43,17.11,0,1,{chain:1.04});
+  prop('hanging',25.29,-1.11,9.46,0,1,{chain:.72});
+  prop('hanging',28.92,-1.11,17.11,0,1,{chain:.72});
   plaque(28.36,-2.5,6.23,S,'歯車室　←','MACHINA');
   event('creak',24.68,-4,12.61);
   event('drip',30.95,-4,10.47);
@@ -54,7 +54,7 @@ export function catacombs(b) {
   prop('gears',16.51,-4,21.99,N,.88,{moving:'mill'});
   box(16.51,-4,21.99,5.52,3.48,1.38,0,{kind:'mill'});
   prop('lantern',11.24,-2.33,18.4,E);
-  prop('hanging',16.64,-1.26,15.84,0,1,{chain:.91});
+  prop('hanging',16.64,-1.11,15.84,0,1,{chain:.76});
   prop('candles',15.46,-4,13.62);
   prop('candles',17.85,-4,13.64);
   // Reserve the handle's sweep above the low step. Sight can pass
@@ -145,7 +145,7 @@ export function catacombs(b) {
     [10.69,12.54,W],[4.3,17.84,S],[4.31,22.39,N]]){
     prop('lantern',x,-2.35,z,rot);
   }
-  prop('hanging',-.18,-1.57,-4.61,S,.95,{chain:1.1});
+  prop('hanging',-.18,-1.175,-4.61,S,.95,{chain:.705});
   pool(2.11,-4,13.8,4.84,3.07);
   pool(-2.84,-4,-.63,4.25,4.8);
   pool(7.01,-4,14.57,4.08,3.74);
@@ -183,7 +183,7 @@ export function catacombs(b) {
   furniture('altar',7.19,-6,-6.49,0,3.8,1.34,1.18);
   prop('cross',7.19,-4.92,-6.47);
   for(const x of [5.69,6.24,8.09,8.68])prop('candles',x,-4.82,-6.48);
-  prop('hanging',10.8,-3.3,-4.7,S,.95,{chain:1.35});
+  prop('hanging',10.8,-3.149,-4.7,S,.95,{chain:1.199});
   prop('lantern',4.26,-4.36,.02,E);
   prop('lantern',5.16,-4.27,3.68,N);
   prop('lantern',16.68,-4.28,-3.56,W);
@@ -249,7 +249,7 @@ export function catacombs(b) {
     prop('lantern',-2.43,-2.31,z,W);
     prop('lantern',3.74,-2.25,z>-12?-9.68:z+.37,W);
   }
-  prop('hanging',-19.9,-1.52,-4.11,S,1,{chain:1.15});
+  prop('hanging',-19.9,-1.12,-4.11,S,1,{chain:.75});
   event('pebble',-22.5,-1.04,-4.21);
   event('drip',-3.12,-4,-12.21);
   pool(-30.06,-4,2.13,3.6,2.61);
@@ -335,13 +335,13 @@ function finalPassage(b) {
     }
   }
   for(const x of [15.12,19.25,28.66,32.46]){
-    prop('hanging',x,-1.27,-11.53,0,1.12,{chain:.89});
+    prop('hanging',x,-1.012,-11.53,0,1.12,{chain:.632});
   }
   for(const x of [21.35,26.65]){
     prop('lantern',x,-2.19,-3.78,x<24?E:W);
     prop('lantern',x,-2.19,2.47,x<24?E:W);
   }
-  prop('hanging',24,-1.37,-18,0,1.22,{chain:1.08});
+  prop('hanging',24,-.978,-18,0,1.22,{chain:.688});
   plaque(16.25,-2.32,-32.72,S,'南の鉄門　↓','PORTA');
   prop('well',crossing.x,crossing.y,crossing.z,E);
   event('drip',crossing.x,-4,crossing.z);
