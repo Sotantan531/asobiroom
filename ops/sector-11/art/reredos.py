@@ -5,7 +5,7 @@ stay inside the two .48m wall sections. The concealed stair remains passable
 after the separate predella slides away. No geometry crosses below the lintel.
 """
 from math import pi, tau
-from atelier import O, X
+from atelier import O, X, Z
 from ornament import arch, band, finial, foil, lancet, panel, rosette
 from saints import saint
 
@@ -209,6 +209,42 @@ def gable(m,x,spring,peak,width,z,portrait=None):
                 rosette(m,(s*.514,.478,back+.081),.097,GOLD,.752,6)
 
 
+def canopy(m, x, y, z, width, rise, tip_z, large=False):
+    """S-curves over a niche, meeting its pinnacle on the central spine.
+
+    At either end the two sloping members sweep back from the face of
+    the archivolt to the turned stem. Leave the spandrel physically open
+    so the rim of the rose window reads between the ribs.
+    """
+    steps=m.steps(16,8)
+    r=.061 if large else .041
+    for side in (-1,1):
+        def ogee(t, dy=0, dz=0):
+            u=1-t
+            # Cubic in the plane of the front, with vertical tangents
+            # at the foot and at the crest.
+            v=t*t*(1+2*u)
+            a=.5*width*(1-v)
+            b=rise*(t*t*t+3*t*u*(.54*u+.47*t))
+            return (x+side*a,y+b+dy,z+(tip_z-z)*v+dz)
+        ridge=[ogee(j/steps) for j in range(steps+1)]
+        m.sweep(ridge,r,ROCK,(.659,.621,.558),8,ref=Z)
+        m.sweep([ogee(j/steps,.013,r*.912) for j in range(steps+1)],
+                r*.366,GOLD,.95,6,ref=Z)
+        if not m.far:
+            m.sweep([ogee(j/steps,-r*.74,-r*.376) for j in range(steps+1)],
+                    r*.632,ROCK,.329,6,ref=Z)
+            # Hooked leaves cupping the slope. A narrowed stem meets
+            # the stone at the base and divides into a pair of lobes.
+            for i in range(4 if large else 3):
+                t=.225+i*(.164 if large else .215)
+                with m.at(ogee(t),rz=-side*(.62+.26*(i%2)),scale=r):
+                    m.sweep([(0,0,0),(.31*side,.984,0),(.16*side,1.493,.22),
+                             (-.35*side,1.96,.315)],[.588,.535,.652,.217],
+                            ROCK,LIGHT,6,ref=Z)
+                    m.egg((.003,1.636,.52),(.378,.548,.272),GOLD,.814,6,4)
+
+
 def screen(m):
     frame(m)
     gable(m,0,4.917,6.482,2.252,1.106)
@@ -230,11 +266,14 @@ def screen(m):
                         m.turn((0,f,.0),[(.323*w,0),(.46*w,.014),(.466*w,.059),
                                (.337*w,.087)],GOLD,.871,11)
                     arch(m,(0,.273,.267*w),.356*w,y-.533,.02,GOLD,.828)
-        pinnacle(m,s*1.093,5.254,1.063,.375,1.868,False)
-        pinnacle(m,s*1.662,5.433,.722,.449,1.305,True)
-        pinnacle(m,s*2.221,4.756,.892,.363,1.602,False)
-        pinnacle(m,s*2.766,4.96,.538,.43,1.022,True)
-        pinnacle(m,s*3.294,4.293,.743,.309,1.313,False)
+        pinnacle(m,s*1.093,5.254,1.063,.394,2.407,False)
+        pinnacle(m,s*1.662,5.433,.722,.449,1.517,True)
+        pinnacle(m,s*2.221,4.756,.892,.392,2.183,False)
+        pinnacle(m,s*2.766,4.96,.538,.43,1.253,True)
+        pinnacle(m,s*3.294,4.293,.743,.309,1.91,False)
+        canopy(m,s*1.662,4.854,.903,1.084,1.408,.722)
+        canopy(m,s*2.766,4.37,.738,1.06,1.286,.538)
+    canopy(m,0,5.249,1.125,2.171,1.986,.808,True)
     pinnacle(m,0,6.143,.808,.732,1.957,True)
     monstrance(m)
 
