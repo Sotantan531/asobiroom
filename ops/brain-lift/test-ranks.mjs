@@ -62,8 +62,8 @@ function fixture(t) {
 // Fixture scores come from the browser's actual state machine.
 function record(history, options = {}) {
   const data = { id: uuid(), playerId: uuid(), board, name: 'あそび', ...options };
-  const [mode, , seconds] = data.board.split('-');
-  const run = new Run({ mode, seconds: +seconds, players: ['a', 'b'] }, { next: () => ({ q: {} }) });
+  const [mode, , seconds, speed] = data.board.split('-');
+  const run = new Run({ mode, seconds: +seconds, fast: !speed, players: ['a', 'b'] }, { next: () => ({ q: {} }) });
   let now = 0;
   for (const bit of history) {
     run.deal(now);
@@ -141,6 +141,34 @@ test('sort by last floor then clear time, top 20, board isolation, disjoint endl
   assert.equal(endless.stats.clears, 0);
 });
 
+test('legacy and standard speeds have separate boards, clock bounds and attempts', async t => {
+  const { get, post, start, request } = fixture(t);
+  const playerId = uuid();
+  for (const [key, riseMs] of [[board, 790], [board + '-2200', 2200]]) {
+    const roof = record(streak(10), { board: key, playerId });
+    // The tenth input commits the score, so only nine ascents count.
+    const min = 9 * riseMs;
+    assert.equal(roof.clearMs, min + 4000);
+    await start(roof);
+    await post({ ...roof, durationMs: min - 1, clearMs: min - 1 }, 400);
+    assert.equal((await get(key)).stats.finishes, 0);
+    const result = await post({ ...roof, durationMs: min, clearMs: min });
+    assert.equal(result.plays, 1);
+    assert.equal(result.rows[0].clearMs, min);
+    const endless = record([1, 0, 1], { board: key.replace('solo-', 'endless-'), playerId });
+    // The 2F fall still costs 700 ms, independent of ascent speed.
+    await post({ ...endless, durationMs: riseMs + 699 }, 400);
+    await post({ ...endless, durationMs: riseMs + 700 });
+  }
+  assert.equal((await get()).rows[0].clearMs, 7110);
+  assert.equal((await get(board + '-2200')).rows[0].clearMs, 19800);
+  const pending = record([1], { board, playerId });
+  await start(pending);
+  await post({ ...pending, board: board + '-2200' }, 409);
+  assert.equal((await get(board + '-2200')).plays, 1);
+  await request('?board=' + board + '-790', null, 400);
+});
+
 test('invalid results, malformed input and event conflicts cannot mutate a best or increase plays', async t => {
   const { get, post, start, request } = fixture(t);
   const one = record(streak(4));
@@ -149,6 +177,7 @@ test('invalid results, malformed input and event conflicts cannot mutate a best 
     { correct: 5 }, { wrong: -1 }, { clearMs: 34000 }, { final: 6 }, { best: 10 },
     { durationMs: 59999 }, { board: 'solo-choice-9' }, { board: ['solo-choice-5'] },
     { board: 'practice-voice-20' }, { board: 'battle-hack-20' },
+    { board: 'solo-choice-5-2201' }, { board: 'solo-choice-5-2200-2200' },
     { name: '<script>' }, { name: '  ' }, { name: 'x'.repeat(17) }, { name: 'http://xxx' },
     { playerId: '-' }, { id: '123' }, { name: '\u202efake' },
   ]) await post({ ...one, ...patch }, 400);
@@ -215,17 +244,26 @@ test('records.js sends only the two DEV events, keeps stable profile and degrade
     Object.defineProperty(globalThis, key, { configurable: true, value });
     t.after(() => old ? Object.defineProperty(globalThis, key, old) : delete globalThis[key]);
   }
-  const { start, end, fetchBoard, local, player: devProfile } = await import('../../brain-lift/records.js');
+  const { board: key, start, end, fetchBoard, local, player: devProfile } = await import('../../brain-lift/records.js');
   assert.notEqual(devProfile.id, player.id);
   assert.equal(devProfile.name, player.name);
   const opts = { mode: 'solo', input: 'choice', seconds: 5 };
-  const run = { opts, ...record([...streak(8), 0, 1]) };
+  const legacy = { ...opts, fast: true };
+  assert.equal(key(legacy), board);
+  for (const fast of [undefined, false, 'true', 1]) assert.equal(key({ ...opts, fast }), board + '-2200');
+  const oldKey = 'brain-lift.dev.v1.' + devProfile.id + '.' + board;
+  const oldRecord = { plays: 3, best: { name: player.name, final: 11, clearMs: 8500 } };
+  storage.set(oldKey, JSON.stringify(oldRecord));
+  assert.deepEqual(local(legacy), oldRecord);
+  assert.equal(local(opts).plays, 0);
+  const run = { opts, ...record([...streak(8), 0, 1], { board: key(opts) }) };
   start(run);
   end(run);
   end(run);
   const saved = await run.post;
   assert.equal(saved.rank, 1);
   assert.deepEqual(calls.map(c => c.path), ['./ranks/start', './ranks']);
+  assert(calls.every(call => JSON.parse(call.body).board === board + '-2200'));
   assert(!JSON.stringify(calls).includes(player.sessionToken));
   assert(!JSON.stringify(calls).includes(player.id));
   assert.equal(local(opts).peak, 9);
@@ -234,8 +272,9 @@ test('records.js sends only the two DEV events, keeps stable profile and degrade
   const replay = await import('../../brain-lift/records.js?reload');
   assert.equal(replay.player.id, devProfile.id);
   assert.equal(replay.local(opts).best.final, 2);
+  assert.deepEqual(replay.local(legacy), oldRecord);
   offline = true;
-  const two = { opts, ...record(streak(10)) };
+  const two = { opts, ...record(streak(10), { board: key(opts) }) };
   start(two);
   end(two);
   assert.equal(await two.post, null);

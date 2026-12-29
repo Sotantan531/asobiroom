@@ -10,7 +10,8 @@ const identity = String(profile.id || 'guest');
 const id = (identities[identity] ||= crypto.randomUUID());
 save(key + 'players', identities);
 export const player = { id, name: String(profile.name || 'ゲスト').slice(0, 16) };
-export const board = (o) => [o.mode, o.input, o.seconds].join('-');
+// Unsuffixed boards contain the original 790 ms runs on both the device and D1.
+export const board = (o) => [o.mode, o.input, o.seconds].join('-') + (o.fast === true ? '' : '-2200');
 const getKey = (o) => key + player.id + '.' + board(o);
 const blank = () => ({ plays: 0, finishes: 0, correct: 0, wrong: 0, clears: 0, best: null, peak: 1 });
 const memory = new Map();

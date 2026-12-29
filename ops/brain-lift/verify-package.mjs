@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { patchPortal } from './portal.mjs';
+import { patchPortal, retargetPortal } from './portal.mjs';
 const load = (p) => import(pathToFileURL(resolve(process.argv[2], p)));
 const { default: preview } = await load('preview.mjs');
 const { revision, files } = await load('files.mjs');
@@ -49,6 +49,18 @@ return async function handler(req,env,ok){
  return new Response('fallback');
 }`;
 const source = patchPortal(base, revision);
+const old = 'a'.repeat(40);
+const bridge = retargetPortal(patchPortal(base, old), old, revision);
+assert.equal(retargetPortal(bridge, old, revision, true), source);
+assert.throws(() => retargetPortal(bridge, old, revision));
+assert.throws(() => retargetPortal(source, old, revision));
+for (const pin of [old, revision, 'b'.repeat(40)]) {
+  const route = new Function(bridge)();
+  const result = await route(new Request('https://portal.invalid/dev/brain-lift/'), {
+    BRAIN_LIFT: { fetch: () => new Response(null, { headers: { 'X-Preview-Build': pin } }) },
+  }, true);
+  assert.equal(result.status, pin === old || pin === revision ? 200 : 502);
+}
 assert.throws(() => patchPortal(source, revision));
 const handler = new Function(source)();
 const request = (path, ok, extra = {}) =>

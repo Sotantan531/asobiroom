@@ -18,8 +18,10 @@ const opts = {
   reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
   low: false,
   day: true,
+  fast: false,
   ...read(k, {}),
 };
+opts.fast = opts.fast === true;
 const mixer = window.AsobiRoom;
 export function options() {
   return { ...opts, seconds: opts.times[opts.input] || 5 };
@@ -172,10 +174,11 @@ export function settings(onBack = close, paused = false) {
       check('reduced', '揺れを抑える', opts.reduced) +
       (paused
         ? ''
-        : secondsPicker() +
+        : check('fast', '高速上昇（2.2秒 → 0.79秒）', opts.fast) +
+          secondsPicker() +
           '<p>' +
           inputs[opts.input] +
-          'の設定です。記録は回答方法・秒数・モード別に保存されます。</p>') +
+          'の設定です。記録は上昇速度・回答方法・秒数・モード別に保存されます。</p>') +
       button('done', '戻る', true),
     onBack,
   );
@@ -187,7 +190,7 @@ export function settings(onBack = close, paused = false) {
     };
   $('muted').onchange = (e) => mixer.setVolume('muted', e.target.checked);
   if (!paused) setSeconds();
-  for (const id of ['low', 'day', 'reduced'])
+  for (const id of paused ? ['low', 'day', 'reduced'] : ['low', 'day', 'reduced', 'fast'])
     $(id).onchange = (e) => {
       opts[id] = e.target.checked;
       refresh();
@@ -200,7 +203,7 @@ async function ranking() {
   const endless = ['endless', 'practice'].includes(o.mode);
   open(
     'ランキング・記録',
-    `<h3>${modes[o.mode]}　/　${inputs[o.input]}　/　${o.seconds}秒</h3>
+    `<h3>${modes[o.mode]}　/　${inputs[o.input]}　/　${o.seconds}秒　/　${o.fast ? '高速上昇' : '標準上昇'}</h3>
   <p>${escape(player.name)}　プレイ ${r.plays} 回　クリア ${r.clears} 回</p>
   <p>自己ベスト　${scoreText(r.best, endless)}　正答率 ${Math.round((100 * r.correct) / Math.max(1, r.correct + r.wrong))}%</p>
   <div id="remote">${o.mode === 'practice' ? '練習は端末内の記録のみです。' : 'DEVの記録を取得中…'}</div>${button('back', '戻る')}`,
@@ -240,7 +243,7 @@ export function initMenu(start) {
   <p>1階から出発。正解で1階上昇、ミスや回答時間切れで1階まで落下します。何度でも登り直せます。</p>
   <p>全体の時間は移動中も進みます。10階の問題に正解すれば完全クリア。時間切れなら最後の回答で決まった階が記録になります。</p>
   <h3>${modes[opts.mode]}　/　${inputs[opts.input]}</h3><p>${copy[opts.mode]} ${copy[opts.input]}</p>
-  <p>全${questions.length}問。1問の時間は設定から変更できます。</p><a href="./guide.html">モードと操作の詳細を見る →</a>${button('ok', '閉じる', true)}`,
+  <p>全${questions.length}問。1問の時間と上昇速度はタイトルの設定から変更できます。</p><a href="./guide.html">モードと操作の詳細を見る →</a>${button('ok', '閉じる', true)}`,
       close,
     );
   $('guide').addEventListener('click', () => ($('ok').onclick = close));

@@ -63,15 +63,71 @@ test('countdown and rendering do not consume the first 5 or 60 seconds', () => {
   const next = settle(run);
   assert.equal(run.state, 'QUESTION');
   near(run.opened, next);
-  near(run.left(next), LIMIT - 5000 - 790.01);
+  near(run.left(next), LIMIT - 5000 - 2200.01);
 });
 
-test('regular ascent has launch dwell, acceleration, braking, recoil and a sub-second handoff', () => {
-  const run = start();
+test('default ascent departs at 180 ms, arrives at 1200 and hands off at 2200', () => {
+  for (const options of [{}, { fast: false }]) {
+    const run = start(options);
+    const first = run.card;
+    const t = answer(run, true);
+    const m = run.move;
+    const frame = offset => run.frame(t + offset);
+    assert.equal(m.motion, 'rise');
+    near(m.depart, .18);
+    near(m.enter, 1);
+    near(m.stop, 1.2);
+    near(m.open, 2.02);
+    near(m.duration, 2.2);
+    assert.equal(run.final, 2);
+    assert.equal(path(m, .18), 1);
+    run.tick(t + 179);
+    assert.equal(run.state, 'CORRECT');
+    run.tick(t + 180);
+    assert.equal(run.state, 'ASCENDING');
+    assert(frame(220).floor > 1);
+    assert(frame(690).speed > frame(320).speed);
+    assert(frame(690).speed > frame(1060).speed);
+    near(frame(1200).floor, 2);
+    const bounce = frame(1250).floor;
+    assert(bounce > 2 && bounce < 2.04);
+    near(frame(1800).floor, 2);
+    near(frame(1800).speed, 0);
+    for (const offset of [1200, 1800, 2020, 2199]) {
+      run.tick(t + offset);
+      assert.equal(run.state, 'ASCENDING');
+      assert.equal(run.card, first);
+      assert.equal(run.submit(false, t + offset), false);
+      assert.equal(run.left(t + offset), LIMIT - t - offset);
+    }
+    run.tick(t + 2200);
+    assert.equal(run.state, 'QUESTION');
+    assert.notEqual(run.card, first);
+    assert.equal(run.opened, null);
+    assert.equal(frame(2200).speed, 0);
+    near(frame(2200).floor, 2);
+    run.arm(t + 2200);
+    assert.equal(run.opened, t + 2200);
+    assert.equal(run.totalMs, t);
+    assert.equal(run.wrong, 0);
+  }
+});
+
+test('explicit fast ascent retains the 76 ms launch, 620 ms stop, recoil and 790 ms handoff', () => {
+  const run = start({ fast: true });
   const t = answer(run, true);
   const m = run.move;
   assert.equal(m.motion, 'rise');
-  assert(m.duration < 1 && m.duration >= .65);
+  near(m.depart, .076);
+  near(m.enter, .355);
+  near(m.stop, .62);
+  near(m.open, .623);
+  near(m.duration, .79);
+  near(path(m, .076), 1);
+  run.tick(t + 75);
+  assert.equal(run.state, 'CORRECT');
+  run.tick(t + 76);
+  assert.equal(run.state, 'ASCENDING');
   assert.equal(path(m, 0), 1);
   assert.equal(path(m, .03), 1);
   assert.equal(run.final, 2); // accepted immediately, before the camera moves
@@ -84,9 +140,51 @@ test('regular ascent has launch dwell, acceleration, braking, recoil and a sub-s
   const bounce = path(m, m.stop + (m.duration - m.stop) / 4);
   assert(bounce > 2 && bounce < 2.04);
   near(path(m, m.duration), 2);
+  run.tick(t + 789);
+  assert.equal(run.state, 'ASCENDING');
+  assert.equal(run.submit(false, t + 789), false);
   const now = settle(run);
+  assert.equal(run.state, 'QUESTION');
+  near(now, t + 790.01);
   assert.equal(run.frame(now).speed, 0);
   near(run.frame(now).remaining, (LIMIT - now) / 1000);
+});
+
+test('door preview deals one future clue without unlocking, arming or spending answer time', () => {
+  for (const fast of [false, true]) {
+    const run = start({ fast });
+    const previous = run.card;
+    assert.equal(run.preview(), null);
+    const t = answer(run, true);
+    const open = t + run.move.open * 1000;
+    run.tick(open);
+    const next = run.preview();
+    assert.equal(next.q.id, 2);
+    assert.equal(run.preview(), next);
+    assert.equal(run.card, previous);
+    assert.equal(run.submit(true, open + 50), false);
+    const time = settle(run);
+    assert.equal(run.card, next);
+    assert.equal(run.opened, time);
+    assert.equal(run.totalMs, 300);
+    answer(run, false);
+    assert.equal(run.preview(), null);
+    settle(run);
+    assert.equal(run.card.q.id, 3);
+
+    const practice = start({ mode: 'practice', fast });
+    answer(practice, true);
+    assert.equal(practice.preview(), null);
+    settle(practice);
+    assert.equal(practice.state, 'REVIEW');
+
+    const late = nearEnd(9, fast);
+    answer(late, true, LIMIT - 100 - late.opened);
+    assert.equal(late.preview(), null);
+    settle(late);
+    assert.equal(late.state, 'TIME_UP');
+    assert.equal(late.final, 10);
+  }
 });
 
 test('all upper floors travel through every intermediate floor and brake at the bottom', () => {
@@ -183,7 +281,8 @@ test('10 consecutive correct answers clear at the input time, never counting roo
     assert.equal(run.clearMs, Math.round(t));
     assert.equal(run.longest, 10);
     assert.equal(run.move.motion, 'roof');
-    assert(run.move.duration > travel(9, true, false).duration);
+    near(run.move.duration, 1.42);
+    near(run.move.stop, 1.23);
     const finish = settle(run);
     assert.equal(run.state, 'ROOFTOP');
     assert.equal(run.durationMs, Math.round(t));
@@ -195,10 +294,38 @@ test('10 consecutive correct answers clear at the input time, never counting roo
   }
 });
 
+test('fast only shortens ordinary ascents, without changing falls, rooftop or deadlines', () => {
+  for (const fast of [false, true]) {
+    const run = start({ fast });
+    const ascent = fast ? 790 : 2200;
+    assert.equal(run.limit, LIMIT);
+    assert.equal(run.questionMs, 5000);
+    climb(run, 9);
+    const stamp = answer(run, true);
+    near(stamp, 3000 + 9 * (ascent + .01));
+    near(run.move.stop, 1.23);
+    near(run.move.duration, 1.42);
+    assert.equal(run.clearMs, Math.round(stamp));
+    settle(run);
+    assert.equal(run.state, 'ROOFTOP');
+    for (let floor = 1; floor <= 10; floor++) {
+      const retry = start({ fast });
+      climb(retry, floor - 1);
+      answer(retry, false);
+      const reference = travel(floor, false, false);
+      near(retry.move.duration, reference.duration);
+      near(retry.move.stop, reference.stop);
+      settle(retry);
+      assert.equal(retry.final, 1);
+      assert.equal(retry.best, floor);
+    }
+  }
+});
+
 // A late frame before the prompt is armed simulates a busy browser. The
 // current 5 s question straddles the 60 s buzzer.
-function nearEnd(floor) {
-  const run = start();
+function nearEnd(floor, fast = false) {
+  const run = start({ fast });
   climb(run, floor - 1);
   run.deal(57000);
   run.arm(57000);

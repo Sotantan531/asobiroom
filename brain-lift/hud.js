@@ -1,5 +1,5 @@
 import { $, write, icon, escape, seconds } from './ui.js';
-import { drawDay } from './day.js';
+import { drawLanding } from './day.js';
 import { clamp } from './run.js';
 export const images = new Map();
 export async function preload(bank) {
@@ -35,8 +35,10 @@ export function setup(run) {
 }
 function updateStep(run, f) {
   const high = run.practice || run.endless;
-  const n = Math.max(1, Math.round(f.floor)),
-    finish = f.motion === 'roof' || (!high && n === 11);
+  const n = f.motion === 'rise' && f.elapsed < run.move.stop
+    ? run.move.from
+    : Math.max(1, Math.round(f.floor));
+  const finish = f.motion === 'roof' || (!high && n === 11);
   const key = n + ':' + finish + ':' + f.day;
   if (lastStep === key) return;
   lastStep = key;
@@ -56,15 +58,18 @@ function updateStep(run, f) {
   }).join('');
   play.dataset.zone = n >= 10 ? 'gold' : n >= 8 ? 'high' : n >= 5 ? 'mid' : 'base';
 }
-export function present(run, entry) {
-  const { q } = run.card;
-  const { mode, players, team, input } = run.opts;
+function showClue(run, { q }) {
   write('genre', !run.endless && !run.practice && run.final === 10 ? '最終問題' : q.genre);
   write('prompt', q.prompt);
   if (q.image) face.replaceChildren(images.get(q.id));
   else face.textContent = q.text;
   $('display').hidden = false;
   $('answerMark').hidden = true;
+  fit();
+}
+export function present(run, entry) {
+  const { mode, players, team, input } = run.opts;
+  showClue(run, run.card);
   $('player').innerHTML =
     mode === 'coop'
       ? escape(players[run.turn]) +
@@ -75,7 +80,6 @@ export function present(run, entry) {
         ? escape(team)
         : '';
   entry.show(run.card, input);
-  fit();
 }
 export function fit() {
   if (!face.textContent || $('display').hidden) return;
@@ -116,7 +120,7 @@ export function hud(run, f, now, audio) {
   if (play.dataset.lite !== String(lite)) play.dataset.lite = String(lite);
   const blur = fall && !f.reduced ? clamp(-f.speed / 30) : 0;
   play.style.setProperty('--speed', blur.toFixed(2));
-  if (f.day) drawDay(run, f, now);
+  drawLanding(run, f, now);
   $('solution').hidden = !(f.day && fall && t < 1.28);
   updateStep(run, f);
   write('time', remaining === Infinity ? '∞' : (Math.ceil(remaining * 10) / 10).toFixed(1));
@@ -144,23 +148,27 @@ export function hud(run, f, now, audio) {
     }
   } else if (banner.textContent) banner.replaceChildren();
   if (state === 'QUESTION' || run.move) {
-    const left =
-      state !== 'QUESTION'
-        ? 0
-        : run.opened === null
-          ? run.questionMs
-          : Math.max(0, run.opened + run.questionMs - now);
+    const rise = motion === 'rise' && run.move;
+    const reveal = rise && t >= rise.open && run.left(now) > 0 && run.preview();
+    if (reveal && !rise.shown) {
+      showClue(run, reveal);
+      rise.shown = true;
+    }
+    let left = 0;
+    if (reveal || state === 'QUESTION') {
+      left = reveal || run.opened === null
+        ? run.questionMs
+        : Math.max(0, run.opened + run.questionMs - now);
+    }
     $('bar').style.transform = 'scaleX(' + left / run.questionMs + ')';
     $('bar').style.background = left < 1300 ? '#ff654e' : '';
     write('seconds', (Math.ceil(left / 100) / 10).toFixed(1));
-    // Lift the question out of the sightline before peak velocity.
-    const retract = !run.move
-      ? 0
-      : fall
-        ? f.day
-          ? clamp(t / 0.112)
-          : clamp((t - 0.14) / 0.25)
-        : clamp((t - 0.07) / 0.17);
+    // On a normal ascent the leaves cover the outgoing clue before it is removed.
+    let retract = 0;
+    if (fall) retract = f.day ? clamp(t / 0.112) : clamp((t - 0.14) / 0.25);
+    else if (run.move && !reveal) {
+      retract = rise && !rise.quick && !f.reduced ? Number(t >= rise.depart) : clamp((t - 0.07) / 0.17);
+    }
     const retreat = retract * retract * (3 - 2 * retract);
     screen.style.transform = f.reduced
       ? ''
@@ -169,7 +177,7 @@ export function hud(run, f, now, audio) {
     const mark = $('answerMark');
     const slide = f.reduced ? 1 : retreat;
     mark.style.transform = 'translate(-50%,-50%) translateY(' + slide * 10 + 'dvh)';
-    mark.style.opacity = f.day ? 1 - clamp((t - 0.083) / 0.12) : 1 - clamp((t - (fall ? 1.05 : 0.58)) / 0.16);
+    mark.style.opacity = f.day || rise ? 1 - clamp((t - 0.083) / 0.12) : 1 - clamp((t - (fall ? 1.05 : 0.58)) / 0.16);
     controls.style.visibility = run.move && t > 0.1 ? 'hidden' : '';
     $('display').style.filter = run.move && !lite ? 'drop-shadow(0 0 16px var(--accent))' : '';
   } else {

@@ -48,3 +48,23 @@ export function patchPortal(source, sha) {
   );
   return source;
 }
+
+// Update only the two pins on a freshly retrieved authenticated portal.
+// Allow the previous release while the two independent Workers roll over.
+export function retargetPortal(source, previous, next, finalize = false) {
+  if (previous === next || ![previous, next].every(s => /^[a-f0-9]{40}$/.test(s)))
+    throw Error('Expected two different full revisions');
+  const pin = (sha) => "res.headers.get('X-Preview-Build')!=='" + sha + "'";
+  const check = (expr) => 'if(' + expr + ')return new Response(null,{status:502,headers});';
+  const bridge = check(pin(previous) + '&&' + pin(next));
+  const tile = (sha) => '/dev/brain-lift/covers/tile.webp?v=' + sha.slice(0, 12) + '"';
+  const gate = source.indexOf("if(!ok)return page('<h1>asobiroom DEV");
+  const service = source.indexOf("await env.BRAIN_LIFT.fetch('https://brain-lift.invalid'");
+  const before = finalize ? bridge : check(pin(previous));
+  if (gate < 0 || service < gate || source.indexOf(before) < service ||
+      source.split(before).length !== 2 || source.split(tile(finalize ? next : previous)).length !== 2)
+    throw Error('Review current DEV route or build pin');
+  return finalize
+    ? source.replace(before, check(pin(next)))
+    : source.replace(before, bridge).replace(tile(previous), tile(next));
+}

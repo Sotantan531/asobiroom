@@ -47,9 +47,18 @@ with sync_playwright() as chrome:
             at(.42, () => play('count'));
             at(.84, () => play('count'));
             at(1.26, () => {play('start', 'question'); frame(1)});
+            if (!mixer.samples.slide) throw Error('missing door sound');
             for(const [i, f] of [1,4,7].entries()){
-                const t=1.98+i*1.25;
+                const t=[1.42,3.74,4.72][i];
                 at(t, () => play('answer','correct'));
+                if (i===0) {
+                    at(t+.156, () => play('launch'));
+                    at(t+.69, () => {play('pass'); frame(f+.5,8.27,'rise')});
+                    at(t+1.2, () => {play('chime'); frame(f+1)});
+                    at(t+2.02, () => play('slide'));
+                    at(t+2.2, () => play('question'));
+                    continue;
+                }
                 at(t+.08, () => {play('launch'); frame(f+.3,11,'rise')});
                 at(t+.34, () => {play('pass'); frame(f+.6,15,'rise')});
                 at(t+.62, () => {play('chime'); frame(f+1)});

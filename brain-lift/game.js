@@ -190,8 +190,9 @@ function movementSounds(m, age) {
     if (m.from > 1 && crossed(m.stop - 0.13)) audio.play('brake');
     if (crossed(m.stop)) audio.play('impact');
   } else {
-    if (crossed(0.052)) audio.play('launch');
+    if (crossed(m.depart - 0.024)) audio.play('launch');
     if (crossed(m.stop)) audio.play('chime');
+    if (m.motion === 'rise' && !m.quick && crossed(m.open)) audio.play('slide');
   }
   previousTime = age;
 }

@@ -53,9 +53,10 @@ export function software(canvas){
     const night=!f.day,fall=f.motion==='fall',t=f.elapsed;
     const v=clamp(Math.abs(f.speed)/(fall?29:12)),a=w/h,m=f.reduced?.12:1;
     const zoom=h/(2*Math.tan((56+(fall?16:5)*v*m)*Math.PI/360));
-    const landing=Math.max(0,t-f.duration+(fall?.145:.17));
+    const landing=Math.max(0,t-(f.stop||0));
     const kick=Math.sin(landing*28)*Math.exp(-14*landing);
-    const lift=smooth((t-.025)/.085)*(1-smooth((t-.16)/.23));
+    const drive=t-(f.depart||.076);
+    const lift=smooth((drive+.051)/.085)*(1-smooth((drive-.084)/.23));
     const rise=smooth((t-.13)/.21)*(1-smooth((t-.48)/.37));
     const y=(f.floor-1)*4.5,exit=smooth((f.roofTime-.62)/1.93);
     const eye=y+1.61+m*(fall?.157*rise-.32*kick:.13*kick-.095*lift)+exit*.91;

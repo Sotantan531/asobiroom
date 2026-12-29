@@ -1250,9 +1250,10 @@ export async function createScene(canvas) {
       const amount=f.reduced?.12:1;
       const alarm=fall?1-step(.8,1,f.progress):0;
       const y=(f.floor-1)*4.5;
-      const landed=motion==='idle'?0:Math.max(0,t-(f.duration-(fall?.145:roof?.19:.17)));
+      const landed=motion==='idle'?0:Math.max(0,t-f.stop);
       const punch=Math.sin(landed*28)*Math.exp(-14*landed);
-      const lift=step(.025,.11,t)*(1-step(.16,.39,t));
+      const drive=t-(f.depart||.076);
+      const lift=step(-.051,.034,drive)*(1-step(.084,.314,drive));
       const floating=step(.13,.34,t)*(1-step(.48,.85,t));
       const move=step(.62,2.55,f.roofTime);
       const dip=fall&&f.duration<.5;
@@ -1273,7 +1274,7 @@ export async function createScene(canvas) {
       tint.copy(palette[Math.floor(level)-1]).lerp(palette[Math.ceil(level)-1],level%1);
       if(f.endless&&f.floor>10)tint.setHSL((.095+f.floor*.017)%1,.9,.68);
       tint.lerp(red,alarm);
-      shared.rise.value=motion==='rise'||motion==='roof' ? -2.1+f.progress*6.2 : -5;
+      shared.rise.value=motion==='rise'||roof ? -2.1+clamp(drive/(f.stop-f.depart),0,1)*6.2 : -5;
       shared.alarm.value=alarm;
       shared.theme.value.copy(tint);
       light.color.copy(tint).convertSRGBToLinear();

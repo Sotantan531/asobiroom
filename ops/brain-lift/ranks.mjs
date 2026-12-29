@@ -1,7 +1,7 @@
 // Called behind the authenticated DEV gateway, with an isolated DEV D1 binding.
 // An opaque device UUID groups results. Never pass production profile tokens
 // into the preview. As with sports-ranks, verify the submitted turn history.
-const BOARD = /^(solo|coop|battle|endless)-(choice|voice|keyboard|kana)-(5|8|12|20)$/;
+const BOARD = /^(solo|coop|battle|endless)-(choice|voice|keyboard|kana)-(5|8|12|20)(?:-2200)?$/;
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 const matches = (re, x) => typeof x === 'string' && re.test(x);
 const DAY = 86400000;
@@ -25,6 +25,7 @@ function json(value, status = 200) {
 function validResult(d) {
   const { history, durationMs, clearMs } = d;
   const endless = d.board.startsWith('endless-');
+  const riseMs = d.board.endsWith('-2200') ? 2200 : 790;
   if (!Array.isArray(history) || history.length < 1 || history.length > 4096 ||
       !Number.isSafeInteger(durationMs) || durationMs < 0 || durationMs > DAY) return false;
   let final = 1, peak = 1, correct = 0, travelMs = 0;
@@ -34,7 +35,7 @@ function validResult(d) {
     // Lower bound from run.js, excluding the last movement. The 60 s buzzer
     // can occur during the last ascent or fall, after the answer was accepted.
     if (i + 1 < history.length) {
-      travelMs += bit ? 790 : final === 1 ? 440 : 700 + 200 * Math.min(8, final - 2)
+      travelMs += bit ? riseMs : final === 1 ? 440 : 700 + 200 * Math.min(8, final - 2)
         + 290 * Math.sqrt(Math.max(0, final - 10));
     }
     final = bit ? final + 1 : 1;

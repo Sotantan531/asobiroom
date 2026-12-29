@@ -5,9 +5,15 @@ export const STEP = 4.5;
 export const ROOF = 11;
 export const clamp = (x) => Math.max(0, Math.min(1, x));
 const smooth = (x) => x * x * x * (10 + x * (6 * x - 15));
-export function travel(from, correct, roof) {
-  if (correct)
-    return { motion: roof ? 'roof' : 'rise', duration: roof ? 1.42 : 0.79, stop: roof ? 1.23 : 0.62 };
+// All times relative to answer confirmation. The cab stops before the doors
+// open, so camera recoil and the arrival chime must use stop, not duration.
+const normal = { motion: 'rise', depart: 0.18, enter: 1, stop: 1.2, open: 2.02, duration: 2.2 };
+const fast = { motion: 'rise', depart: 0.076, enter: 0.355, stop: 0.62, open: 0.623, duration: 0.79 };
+export function travel(from, correct, roof, quick = false) {
+  if (correct) {
+    if (roof) return { motion: 'roof', depart: 0.076, duration: 1.42, stop: 1.23 };
+    return { ...(quick ? fast : normal), quick };
+  }
   const duration =
     from === 1 ? 0.44 : 0.7 + 0.2 * Math.min(8, from - 2) + 0.29 * Math.sqrt(Math.max(0, from - 10));
   return { motion: 'fall', duration, stop: duration - 0.145 };
@@ -25,10 +31,10 @@ export function path(m, t) {
   const down = motion === 'fall';
   if (from === to) return from - 0.042 * Math.sin((Math.PI * t) / duration) ** 2;
   if (t > stop) {
-    const u = (t - stop) / (duration - stop);
+    const u = clamp((t - stop) / Math.min(0.17, duration - stop));
     return to + (down ? -0.037 : 0.016) * Math.sin(2 * Math.PI * u) * (1 - u) ** 2;
   }
-  const delay = down ? 0.2 : 0.076;
+  const delay = down ? 0.2 : m.depart;
   const x = clamp((t - delay) / (stop - delay));
   return from + (to - from) * (down ? drop(x) : smooth(x));
 }
@@ -130,12 +136,21 @@ export class Run {
   }
   deal(now) {
     if (this.left(now) <= 0) return this.finish(now);
-    this.card = this.deck.next(this.final);
+    this.card = this.upcoming ?? this.deck.next(this.final);
+    this.upcoming = null;
     this.move = null;
     if (!this.card) return this.finish(now);
     // Unarmed until the browser has laid out the decoded image and answers.
     this.set('QUESTION', now);
     this.opened = null;
+  }
+  // Reveal the decoded clue through the opening doors. Keep the active card
+  // and inputs locked until deal() and arm(), including after a pause.
+  preview() {
+    const m = this.move;
+    if (this.practice || m?.motion !== 'rise' || this.left(m.start) <= m.duration * 1000) return null;
+    if (this.upcoming === undefined) this.upcoming = this.deck.next(this.final);
+    return this.upcoming;
   }
   arm(now) {
     if (this.state !== 'QUESTION' || this.opened !== null) return;
@@ -172,7 +187,8 @@ export class Run {
       if (from > 1) this.drops++;
       this.biggest = Math.max(this.biggest, from - 1);
     }
-    this.move = { ...travel(from, correct, roof), from, to: this.final, start: stamp };
+    this.upcoming = undefined;
+    this.move = { ...travel(from, correct, roof, this.opts.fast), from, to: this.final, start: stamp };
     this.set(correct ? 'CORRECT' : 'WRONG', stamp);
     return true;
   }
@@ -210,7 +226,7 @@ export class Run {
       else this.deal(now);
     } else if (fall && t >= m.stop && this.state !== 'LANDING') this.set('LANDING', now);
     else if (fall && t >= 0.2 && this.state === 'WRONG') this.set('FALLING', now);
-    else if (!fall && t >= 0.076 && this.state === 'CORRECT') this.set('ASCENDING', now);
+    else if (!fall && t >= m.depart && this.state === 'CORRECT') this.set('ASCENDING', now);
   }
   frame(now) {
     const m = this.move,
@@ -222,6 +238,8 @@ export class Run {
       endless: this.endless || this.practice,
       motion: m?.motion || 'idle',
       elapsed: t,
+      depart: m?.depart ?? 0,
+      stop: m?.stop ?? 0,
       floor: m ? path(m, t) : this.final,
       speed: m ? ((path(m, t + 0.001) - path(m, t - 0.001)) * STEP) / 0.002 : 0,
       duration: m?.duration || 0,

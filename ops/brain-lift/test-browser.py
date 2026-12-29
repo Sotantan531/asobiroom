@@ -11,6 +11,8 @@ from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
 
 ROOT = "http://127.0.0.1:4381/brain-lift/"
+NORMAL_MS = 2200
+FAST_MS = 790
 SCENE = """export async function createScene() {
   return {draw(frame) {window.qa.frame = frame}, resize(){}, dispose(){}};
 }"""
@@ -141,9 +143,98 @@ def result(p, final, best):
     assert floors == [final, best], floors
 
 
+def pace(p):
+    # Start with no preferences. The regular ascent keeps the new floor's
+    # doors shut after arrival and opens them just before the next clue.
+    begin(p)
+    first = p.evaluate("qa.question()")
+    clue = """() => {
+        const el = document.querySelector('#clue');
+        return el.querySelector('img')?.src || el.textContent;
+    }"""
+    initial = p.evaluate(clue)
+    choose(p)
+    step(p, 179, "CORRECT")
+    assert p.evaluate("qa.frame.floor === 1 && qa.frame.duration === 2.2")
+    step(p, 1, "ASCENDING")
+    step(p, 510, "ASCENDING")
+    assert p.evaluate("qa.frame.speed > 0 && qa.frame.floor > 1 && qa.frame.floor < 2")
+    assert p.evaluate("document.querySelector('#monitor').style.opacity") == '0'
+    step(p, 509, "ASCENDING")
+    assert p.text_content("#floor") == "01"
+    step(p, 1, "ASCENDING")
+    assert p.text_content("#floor") == "02"
+    assert p.evaluate("Math.abs(qa.frame.floor - 2) < .00001")
+
+    def gap():
+        return p.evaluate("""() => {
+            const panel = document.querySelector('#landing');
+            if (panel.hidden) throw Error('Expected closed or partially open doors');
+            return parseFloat(panel.style.getPropertyValue('--gap'));
+        }""")
+
+    assert gap() == 0
+    step(p, 819, "ASCENDING")
+    assert p.evaluate(clue) == initial
+    step(p, 1, "ASCENDING")
+    assert gap() == 0
+    step(p, 90, "ASCENDING")
+    assert 0 < gap() < 52
+    upcoming = p.evaluate(clue)
+    assert upcoming and upcoming != initial
+    assert p.evaluate("document.querySelector('#monitor').style.opacity") == '1'
+    assert p.is_hidden("#controls")
+    assert p.text_content("#seconds") == "5.0"
+    p.keyboard.press("1")
+    step(p, 89, "ASCENDING")
+    assert p.evaluate("qa.question()") == first
+    step(p, 1, "QUESTION")
+    assert p.is_hidden("#landing")
+    assert p.evaluate("qa.question()") != first
+    assert p.evaluate(clue) == upcoming
+    assert p.is_visible("#controls")
+    assert p.text_content("#time") == "57.8" and p.text_content("#seconds") == "5.0"
+
+    # Test both the settings UI and the persisted value across fresh page loads.
+    for fast, duration in [(True, FAST_MS), (False, NORMAL_MS)]:
+        p.click("#pause")
+        p.click("#quit")
+        p.click("#settings")
+        assert p.is_checked("#fast") != fast
+        p.set_checked("#fast", fast)
+        p.click("#done")
+        p.reload()
+        p.wait_for_selector("#start:enabled")
+        p.click("#settings")
+        assert p.is_checked("#fast") == fast
+        p.click("#done")
+        begin(p)
+        choose(p)
+        launch = 76 if fast else 180
+        step(p, launch - 1, "CORRECT")
+        step(p, 1, "ASCENDING")
+        assert p.evaluate("qa.frame.duration * 1000") == duration
+        opening = 623 if fast else 2020
+        step(p, opening - launch, "ASCENDING")
+        assert gap() == 0
+        step(p, 80, "ASCENDING")
+        assert 0 < gap() < 52
+        step(p, duration - opening - 81, "ASCENDING")
+        step(p, 1, "QUESTION")
+        assert p.text_content("#floor") == "02"
+        assert p.text_content("#seconds") == "5.0"
+        choose(p, False)
+        step(p, 350, "FALLING")
+        step(p, 349, "LANDING")
+        step(p, 1, "QUESTION")
+        assert p.text_content("#floor") == "01"
+
+
 def solo(p):
     p.click("#favorite")
     p.click("#settings")
+    assert not p.is_checked("#fast")
+    p.check("#fast")
     p.locator("#music").press("Home")
     p.locator("#effects").press("ArrowLeft")
     p.click("#done")
@@ -235,6 +326,10 @@ def solo(p):
 
 
 def all_drops(p):
+    # A sweep through all 45 ascents and 10 drops fits into one fast run.
+    p.click("#settings")
+    p.check("#fast")
+    p.click("#done")
     begin(p)
     for floor in range(1, 11):
         for i in range(floor - 1):
@@ -275,7 +370,7 @@ def coop(p):
     step(p, 0, "QUESTION")
     assert p.text_content("#time") == "59.2"
     choose(p)
-    step(p, 800, "QUESTION")
+    step(p, NORMAL_MS, "QUESTION")
     assert p.text_content("#player").startswith("ゆう")
     p.evaluate("qa.visible(false)")
     step(p, 61200, "PAUSED")
@@ -288,7 +383,7 @@ def coop(p):
     step(p, 705, "QUESTION")
     assert p.text_content("#player").startswith("ゆう") and p.text_content("#floor") == "01"
     choose(p)
-    step(p, 805, "QUESTION")
+    step(p, NORMAL_MS, "QUESTION")
     assert p.text_content("#player").startswith("しん")
 
 
@@ -307,7 +402,7 @@ def battle(p):
         if i == 2:
             step(p, 18880)
             choose(p)
-            step(p, 810, "TIME_UP")
+            step(p, NORMAL_MS, "TIME_UP")
         else:
             step(p, 19040, "TIME_UP")
         step(p, 1000, "RESULT")
@@ -346,7 +441,7 @@ def keyboard_practice(p):
     p.dispatch_event("#answer", "compositionend")
     p.keyboard.press("Enter")
     assert state(p) == "CORRECT"
-    step(p, 800, "REVIEW")
+    step(p, NORMAL_MS, "REVIEW")
     assert q["explanation"] in p.text_content(".review")
     step(p, 70000, "REVIEW")
     p.click("#next")
@@ -354,7 +449,7 @@ def keyboard_practice(p):
     q = p.evaluate("qa.question()")
     p.fill("#answer", q["reading"])
     p.keyboard.press("Enter")
-    step(p, 810, "REVIEW")
+    step(p, NORMAL_MS, "REVIEW")
     assert "正解" in p.text_content("#heading")
     p.click("#next")
     step(p, 10)
@@ -408,7 +503,7 @@ def mobile_kana(p):
     assert p.input_value("#answer") == q["reading"]
     p.tap("#confirm")
     assert state(p) == "CORRECT"
-    step(p, 800, "QUESTION")
+    step(p, NORMAL_MS, "QUESTION")
 
 
 def endless(p):
@@ -417,7 +512,7 @@ def endless(p):
     for i in range(20):
         step(p, 3100)
         choose(p)
-        step(p, 801, "QUESTION")
+        step(p, NORMAL_MS, "QUESTION")
     assert p.text_content("#floor") == "21" and p.text_content("#time") == "∞"
     p.click("#pause")
     p.click("#end")
@@ -441,7 +536,7 @@ def speech(p):
     assert p.input_value("#answer") == ""
     p.evaluate("async () => qa.rec.emit((await qa.question()).reading,true)")
     p.click("#confirm")
-    step(p, 850, "QUESTION")
+    step(p, NORMAL_MS, "QUESTION")
     assert p.text_content("#floor") == "02"
     p.evaluate("qa.rec.onerror({error:'network'})")
     assert "音声認識を使えません" in p.text_content("#heading")
@@ -463,7 +558,7 @@ def unsupported(p):
 
 with sync_playwright() as runtime:
     browser = runtime.chromium.launch(executable_path="/usr/bin/chromium")
-    cases = [solo, all_drops, coop, battle, keyboard_practice, mobile_kana, endless, speech, unsupported]
+    cases = [pace, solo, all_drops, coop, battle, keyboard_practice, mobile_kana, endless, speech, unsupported]
     tests = {case.__name__: case for case in cases}
     for name in sys.argv[1:] or tests:
         scenario = tests[name]

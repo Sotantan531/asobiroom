@@ -68,7 +68,7 @@ window.begin = (retry=false) => {
   get(retry?'#retry':'#start').click();
   step(2000,'QUESTION');
 };
-window.solve = async ({delay,count=10}) => {
+window.solve = async ({delay,count=10,fast=true}) => {
   const {questions} = await import('./questions.js');
   for(let i=1; i<=count; i++) {
     step(delay,'QUESTION');
@@ -80,8 +80,9 @@ window.solve = async ({delay,count=10}) => {
     } else {
       [...document.querySelectorAll('#choices button')].find(b=>b.querySelector('span').textContent===q.answer).click();
     }
-    step(150,'ASCENDING');
-    step(i===10?1300:650,i===10?'ROOFTOP':'QUESTION');
+    const finish = i === 10 ? 1450 : fast ? 800 : 2200;
+    step(200,'ASCENDING');
+    step(finish - 200,i===10?'ROOFTOP':'QUESTION');
   }
   if(count===10) step(4900,'RESULT');
   else {
@@ -156,10 +157,10 @@ def set_profile(name):
     return profile
 
 
-def play(delay, retry=False, count=10, opt_out=False):
+def play(delay, retry=False, count=10, opt_out=False, fast=True):
     n = len(posts())
     page.evaluate("retry=>begin(retry)", retry)
-    page.evaluate("opts=>solve(opts)", {"delay": delay, "count": count})
+    page.evaluate("opts=>solve(opts)", {"delay": delay, "count": count, "fast": fast})
     if opt_out:
         page.wait_for_selector("#online p")
         assert "端末内" in page.text_content("#online")
@@ -171,24 +172,44 @@ def play(delay, retry=False, count=10, opt_out=False):
     start, end = (entry[1] for entry in writes)
     assert all(start[key] == end[key] for key in ("id", "playerId", "board", "name"))
     assert end["history"] == [1] * count and end["final"] == count + 1
-    assert end["clearMs"] == (10 * delay + 9 * 800 if count == 10 else None)
+    assert end["clearMs"] == (10 * delay + 9 * (800 if fast else 2200) if count == 10 else None)
     return end
+
+
+def toggle_speed(fast):
+    click("#settings")
+    assert page.is_checked("#fast") != fast
+    click("#fast")
+    assert page.is_checked("#fast") == fast
+    click("#done")
 
 
 def check():
     page.goto(ORIGIN + PATH)
     page.wait_for_selector("#start:enabled")
     first = set_profile("あお")
+    standard = play(400, fast=False)
+    assert standard["board"] == "solo-choice-5-2200"
+    assert "自己ベスト屋上 ・ 23.80秒" in page.text_content(".summary")
+    click("#homeBtn")
+    standard_board = show_board()
+    assert standard_board["rows"] == [{"name": "あお", "final": 11, "clearMs": 23800}]
+    click("#back")
+    toggle_speed(True)
+    assert show_board()["plays"] == 0
+    assert "あお　プレイ 0 回" in page.text_content("#panel")
+    click("#back")
     page.evaluate("begin()")
     active = page.evaluate("""async () => {
       const {fetchBoard} = await import('./records.js');
-      return fetchBoard({mode:'solo',input:'choice',seconds:5});
+      return fetchBoard({mode:'solo',input:'choice',seconds:5,fast:true});
     }""")
     assert active["plays"] == 1 and active["stats"]["active"] == 1
     assert active["stats"]["finishes"] == 0 and active["rows"] == []
     page.evaluate("solve({delay:400})")
     page.wait_for_selector("#online .scores li")
-    assert len(posts()) == 2
+    assert len(posts()) == 4
+    assert all(data["board"] == "solo-choice-5" for _, data in posts()[-2:])
     assert "あお屋上 ・ 11.20秒" in page.text_content("#online")
     assert "自己ベスト屋上 ・ 11.20秒" in page.text_content(".summary")
     slow = play(720, retry=True)
@@ -207,6 +228,16 @@ def check():
     assert len(board["recent"]) == 3 and "プレイ速報" in page.text_content("#remote")
     click("#back")
     print("PASS start, finish, PB improvement, shared display name, stats and feed", flush=True)
+
+    toggle_speed(False)
+    assert show_board() == standard_board
+    assert "自己ベスト　屋上 ・ 23.80秒" in page.text_content("#panel")
+    click("#back")
+    toggle_speed(True)
+    assert show_board() == board
+    assert "自己ベスト　屋上 ・ 8.95秒" in page.text_content("#panel")
+    click("#back")
+    print("PASS standard and legacy ascent-speed separation for local and DEV scores", flush=True)
 
     click("#input")
     click('[data-value="keyboard"]')

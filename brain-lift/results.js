@@ -12,6 +12,7 @@ export function summary(run, teams, start, home) {
   const data = local(o);
   const n = run.history.length;
   const stats = {
+    上昇速度: o.fast ? '高速' : '標準',
     クリアタイム: seconds(run.clearMs),
     正解数: run.correct,
     不正解数: run.wrong,

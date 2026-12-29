@@ -6,7 +6,7 @@
 #truss {
   display: none;
 }
-[data-day='false'] :is(#landing, #solution) {
+[data-day='false'] #solution {
   display: none;
 }
 [data-day='true'] {
@@ -17,8 +17,26 @@
   background: radial-gradient(ellipse, transparent 65%, #3024173d);
 }
 [data-day='true'] #home,
-[data-day='true'] #landing > div {
+#landing > div {
   background: #9c9d9c url('./art/doors.svg') center / 100% 100% no-repeat;
+}
+[data-day='false'] #landing > div {
+  background-color: #293956;
+  background-blend-mode: multiply;
+}
+[data-day='false'] #landing > div > svg {
+  top: 51%;
+  max-height: 62%;
+}
+/* Keep the clue behind the leaves, and the cabin instruments in front. */
+[data-motion='rise'] #landing {
+  z-index: 1;
+}
+[data-motion='rise'] #truss {
+  z-index: 2;
+}
+[data-motion='rise'] :is(.hud, #shaft) {
+  z-index: 3;
 }
 [data-day='true'] :is(.nightTitle, h1 span, h1:after) {
   display: none;
@@ -32,8 +50,7 @@
   display: block;
   filter: drop-shadow(3px 7px 4px #0006);
 }
-[data-day='true'] #home:before,
-[data-day='true'] #truss {
+[data-day='true'] #home:before {
   position: absolute;
   display: block;
   content: '';
@@ -78,7 +95,7 @@
   color: #461901;
   text-shadow: 0 1px 1px #fff8b7;
 }
-[data-day='true'] #landing,
+#landing,
 #landing > div {
   position: absolute;
   inset: 0;
@@ -342,7 +359,45 @@
   grid-template-columns: minmax(0, 1fr);
 }
 [data-day='true'] #truss {
-  inset: 76% 13% 0;
+  position: absolute;
+  pointer-events: none;
+  display: block;
+  inset: 0;
+  mask-image: linear-gradient(to right, black calc(50% - var(--opening)), transparent 0,
+      transparent calc(50% + var(--opening)), black 0);
+}
+/* Match the six bays and waist height of the perspective rail. */
+[data-day='true'] #truss::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 81.8%;
+  width: min(70.4%, 195dvh);
+  height: clamp(13.5%, 14.8vw, 26%);
+  transform: translateX(-50%);
+  border: solid #ffae0b;
+  border-width: clamp(1.2dvh, 1.72vw, 3dvh) 0.85vw;
+  box-shadow: 0 -0.35dvh #ffd771, inset 0 .3dvh #c48306;
+  background:
+    linear-gradient(90deg, #ffb526 4%, transparent 4% 96%, #ffae0b 96%),
+    radial-gradient(ellipse 10% 10%, #ffcf49 40%, #ffb21c 48% 84%, transparent 90%),
+    linear-gradient(to top left, transparent 47%, #ffb21c 47% 53%, transparent 53%),
+    linear-gradient(to top right, transparent 47%, #ffb21c 47% 53%, transparent 53%);
+  background-size: calc(100% / 6) 100%;
+}
+@media (max-aspect-ratio: 9/10) {
+  [data-day='true'] #truss::before,
+  [data-day='true'] #truss::after {
+    top: 69%;
+  }
+  [data-day='true'] #truss::after {
+    content: '';
+    position: absolute;
+    inset-inline: 14.4%;
+    bottom: 0;
+    border-inline: 1.7vw solid #ffae0b;
+    box-shadow: inset 1px 0 #ffd866, inset -1px 0 #ffd866;
+  }
 }
 #app[data-state='QUESTION'] #controls {
   transition: none;
@@ -350,9 +405,6 @@
 @media (max-aspect-ratio: 6/5) {
   [data-day='true'] #shaft b:first-child {
     font-size: 2.75vw;
-  }
-  [data-day='true'] #truss {
-    inset: 58% 13% 0;
   }
 }
 [data-day='true'][data-state='COUNTDOWN'] #announcement {
@@ -428,7 +480,7 @@
     top: 34%;
   }
   [data-day='true'] #home,
-  [data-day='true'] #landing > div {
+  #landing > div {
     background-size: max(100%, 95dvh) 100%;
   }
   [data-day='true'] #home:before {
@@ -437,7 +489,7 @@
   [data-day='true'] .launch {
     top: 64%;
   }
-  [data-day='true'] #landing > div > svg {
+  #landing > div > svg {
     width: 96vw;
   }
   [data-day='true'] #play {
