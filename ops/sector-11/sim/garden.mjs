@@ -40,7 +40,9 @@ for(const profile of [PLAYER,STATUE]){
       assert(!space.clear(a,{x:-18.6,y:0,z},profile),'carved rail must obstruct bodies');
       continue;
     }
-    for(const delta of [-.25,0,.25]){
+    // An oblique dash should not clip a plinth on either side of the
+    // painted gap. The larger body has to be able to follow it.
+    for(const delta of [-1.1,-.58,-.25,0,.25,.58,1.1]){
       const cross=z+delta;
       const by=z<0?-4:z>10?10:3.25;
       const path=[[-11.8,3],[-14,3],[-14,cross],[-18.6,cross],

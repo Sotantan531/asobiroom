@@ -5,6 +5,7 @@ import * as T from './engine/three.js';
 import {stage} from './engine/stage.js';
 import {halfGrid,raster} from './engine/raster.js';
 import {buildMap} from './world/map.js';
+import {setbacks} from './world/moon.js';
 import {createSimulation,prewarm} from './sim/index.js';
 import {createSpace} from './sim/space.js';
 import {createNavigation} from './sim/navigation.js';
@@ -150,7 +151,8 @@ function crossGallery(k){
   for(let i=0;i<128;i++){
     const side=choose([-1,0,0,1]),d=.49+random()*1.67;
     const along=(random()-.5)*(side?25:10.3);
-    const r=side===-1&&along>6.58&&along<11.42?5.27:6.94;
+    const inset=side===-1&&setbacks.starts.some(t=>along>t+setbacks.end&&along<t+setbacks.length-setbacks.end);
+    const r=inset?.044-setbacks.lip:side===-1&&along>6.58&&along<11.42?5.27:6.94;
     const a=stand(side?side*(r+d):along,6,side?along:18+d,below?STATUE:PLAYER);
     if(!a||!['eastLoft','westLoft','choir'].includes(a.room))continue;
     const x=side?(random()-.5)*3.14:along*.43;

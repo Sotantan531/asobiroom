@@ -1,4 +1,17 @@
-import {burial,crossing,reading} from '../world/moon.js';
+import {burial,crossing,reading,setbacks} from '../world/moon.js';
+
+// Signed distance to the projected edge at gallery height. Positive in
+// the nave and in the four openings. The projecting cantor's landing cuts
+// back into that light. The same function clips PBR, reflections and shafts.
+const nearest=setbacks.starts.map(k=>'abs(p.y-('+ (k+setbacks.length/2).toFixed(2)+'))')
+  .reduce((a,b)=>'min('+a+','+b+')');
+export const westGallery=`
+float westClearance(vec2 p) {
+  float gap=${setbacks.length*.5-setbacks.end}-${nearest};
+  float lip=max(p.x+6.9,min(p.x-(${setbacks.lip}),gap));
+  return min(lip,max(p.x+5.21,abs(p.y-9.)-2.48));
+}
+`;
 
 // Surface and volume programs trace to the exact same physical aperture.
 const panes=reading.panes.map(p=>`vec3(${p.z},${p.w},${p.h+p.rise})`);

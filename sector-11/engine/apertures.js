@@ -26,6 +26,17 @@ function fields(seed,extent){
     return strength;
   };
 }
+// Groups of clearer quarries along the diagonals of the lead work.
+// Keep their scale in metres. Only light travelling through the actual
+// lancet can form a shaft, even when the camera sees the glass edge on.
+function lozenge(k,x,y){
+  const a=y-x*(k%2?.86:.625);
+  const b=y+x*.694;
+  const line=(t,w)=>1-edge(w*.24,w,abs(t));
+  const group=t=>1.68*line(t,.247)+.95*line(t-.46,.113)+.63*line(t+.69,.152);
+  const bar=group(a-1.16-.18*(k%3))+.84*group(a-4.437+.14*(k%2));
+  return bar+.29*line(b-2.87,.382)+.77*line(b-6.62,.39);
+}
 function trace(pane,k,glass,data){
   const high=k<6,span=pane.w,rise=high?beam.rise:pane.rise,extent=pane.h+rise;
   const cols=high?4:3,straight=pane.h-span/cols*.45,bars=Math.max(1,Math.round(pane.h/.91));
@@ -63,9 +74,9 @@ function trace(pane,k,glass,data){
       const r=glass[t]/255,g=glass[t+1]/255,c=glass[t+2]/255;
       const silver=.198+.802*(r*r+.76*g*g+.38*c*c);
       const patina=.853+.184*cos(y*8.43+.64*sin(x*4.3)+k*.9)+.124*sin(x*5.25-y*3.54);
-      const light=scale*rows(x,y)*head*width*strip*lead*silver*patina;
+      const light=scale*(rows(x,y)*.57+lozenge(k,x,y))*head*width*strip*lead*silver*patina;
       const n=4*(k*W*H+j*W+i);
-      const strength=light*82;
+      const strength=light*139;
       data[n]=min(255,strength*(.628+.671*r));
       data[n+1]=min(255,strength*(.703+.553*g));
       data[n+2]=min(255,strength*(.731+.364*c));

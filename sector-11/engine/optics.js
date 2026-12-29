@@ -2,7 +2,7 @@
 // Measured distances in metres and a normalized Trowbridge-Reitz lobe.
 import {leaks,impact} from './drips.js';
 import {wingShadows} from './wingShadows.js';
-import {transmittance} from './transfer.js';
+import {transmittance,westGallery} from './transfer.js';
 import {beam} from '../world/moon.js';
 export const optics = `
 uniform highp sampler2DArray uLayer;
@@ -118,6 +118,7 @@ vec3 transmit(vec3 g){
   vec3 jewel=g*g*(.683+.462*g.b);
   return jewel*vec3(1.01,1.111,1.272);
 }
+${westGallery}
 // Analytic projection from the fixed west window wall. The glass pattern's
 // phase, mullions and light direction are common to the floor and furniture.
 vec3 lancet(vec3 P){
@@ -133,10 +134,10 @@ vec3 lancet(vec3 P){
   float mask=smoothstep(0.,.53,t)*smoothstep(-.19,-.015,P.y);
   mask*=1.-smoothstep(17.69,18.05,abs(z));
   // Floor slabs do not cast into the shadow map. Test their upper lip here.
-  if(P.x>-6.9)mask*=smoothstep(5.81,6.19,P.y+(P.x+6.9)*${beam.fall});
-  float intercept=P.x-(P.y-6.)/-${beam.fall};
-  float across=P.z-(6.-P.y)*(${beam.drift}/${beam.fall});
-  if(P.y<6.)mask*=1.-windowShadow(intercept+6.055,across-9.,1.69,4.96);
+  if(P.y<6.){
+    vec2 hit=P.xz-(6.-P.y)/${beam.fall}*vec2(1.,${beam.drift});
+    mask*=smoothstep(-.128,.171,westClearance(hit));
+  }
   vec2 q=vec2(2.+a*(4./span),v/1.28*(4./span));
   float l=windowLOD(q);
   if(edge*mask<.001)return vec3(0.);

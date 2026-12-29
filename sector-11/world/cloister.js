@@ -26,7 +26,11 @@ export function cloister(b) {
       const i=k+(s===-1?0:9);
       // Keep both swing arcs of the doors clear, including a full pull.
       const x=i===10?-12.47:-14+2.006*s, rot=s===-1?E:W;
-      const pz=i===10?-9.33:i===16?13.31:i===13?1.23:z+(s===-1?.75:3.16);
+      // Pair plinths in front of the solid balustrades. A player
+      // side-stepping into the open arch must clear the corner and the
+      // statue must be able to turn into the garden on the same line.
+      const pz=s===-1?z+(passage?-1.04:.75):
+        i===10?-9.33:i===16?13.31:i===13?1.23:z+3.16;
       furniture('pedestal',x,0,pz,rot,.97,.97,.63);
       post(x,.63,pz,.252,1.73,{kind:'figure'});
       prop('saint'+i,x,.63,pz,rot);
@@ -36,7 +40,7 @@ export function cloister(b) {
     if(!passage)prop('vine',-16.76,4.96,z+.48,E,.94);
   }
   plaque(-11.28,1.72,-15.519,W,'彫像展示回廊','PROCESSIO');
-  shard(0,1,-15.88,0,2.08,E);
+  shard(0,1,-15.98,0,2.914,E);
   event('candle',-12.51,.28,-9.16);
   event('wind',-16.5,1.89,9.35);
   event('rain',-16.87,2.75,-4.9);

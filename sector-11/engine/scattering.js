@@ -1,4 +1,4 @@
-import {transmittance} from './transfer.js';
+import {transmittance,westGallery} from './transfer.js';
 import {wingShadows} from './wingShadows.js';
 import {beam,vent,reading,cloisterMoon} from '../world/moon.js';
 import {REACH} from './volumes.js';
@@ -22,6 +22,7 @@ float opening(vec2 q){
   return (1.-smoothstep(.361,.505,abs(q.x)))*(1.-smoothstep(.27,.517,abs(q.y)));
 }
 ${transmittance}
+${westGallery}
 ${wingShadows}
 uniform sampler2D uShadow,uMovingShadow;
 uniform mat4 uSun;
@@ -41,11 +42,7 @@ vec3 scatter(vec3 p,int site){
     float z=p.z-dx*${beam.drift};
     int i=int(clamp(floor((z+18.)/6.),0.,5.));
     vec4 a=volumeA[i],b=volumeB[i];
-    if(p.x> -6.9&&p.y+(p.x+6.9)*b.z<6.02)return vec3(0.);
-    if(p.y<6.){
-      float delta=(6.-p.y)/b.z;
-      if(abs(p.x-delta+6.055)<.845&&abs(p.z-delta*b.w-9.)<2.48)return vec3(0.);
-    }
+    if(p.y<6.&&westClearance(p.xz-(6.-p.y)/b.z*vec2(1.,b.w))<0.)return vec3(0.);
     vec2 uv=vec2(.5+(z-a.z)/a.w,(p.y+dx*b.z-a.y+b.x*.5)/(b.x+${beam.rise}));
     float fade=(1.-smoothstep(4.98,13.74,dx))*(.234+.766*smoothstep(1.1,4.3,p.y));
     if(max(abs(uv.x-.5),abs(uv.y-.5))>.5)return vec3(0.);

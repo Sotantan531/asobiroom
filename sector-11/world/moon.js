@@ -20,3 +20,8 @@ export const reading={wall:19.25,sill:.84,fall:.76,drift:.22,run:13,
 export const burial={x:7,y:-.84,z:10.57};
 
 export const cloisterMoon={wall:-16.87,fall:.687,drift:.63};
+
+// Four bays of the west triforium draw back towards the windows. Keep
+// the cantilever at each end bonded into the cross arch over the aisle.
+export const setbacks={starts:[-12,-6,0,12],lip:-8.94,end:.74,length:6};
+export const insetBay=z=>setbacks.starts.includes(z);

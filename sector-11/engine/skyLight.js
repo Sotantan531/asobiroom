@@ -21,17 +21,17 @@ vec3 glassReturn(vec3 p,vec3 r,float rough){
   vec2 edge=vec2(min(${beam.span}*.5-abs(a),18.-abs(z)),min(window.y,h-window.y));
   float mask=smoothstep(-spread,spread,min(edge.x,edge.y));
   if(side>0.)mask*=smoothstep(-spread,spread,abs(z+3.)-3.);
+  if(side<0.&&p.y<6.){
+    vec2 hit=p.xz+(6.-p.y)/r.y*r.xz;
+    mask*=smoothstep(-.46*spread,.05+.72*spread,westClearance(hit));
+  }
   if(side*p.x<6.9){
     // Outside the aisle, the reflected ray passes a beam, rail or pier.
     vec2 gate=p.yz+(6.9-side*p.x)*r.yz/abs(r.x);
-    mask*=smoothstep(5.96-.46*spread,6.28+.72*spread,gate.x);
+    if(side>0.)mask*=smoothstep(5.96-.46*spread,6.28+.72*spread,gate.x);
     mask*=.525+.475*smoothstep(6.81,7.12,gate.x);
     float shaft=abs(mod(gate.y+3.,6.)-3.);
     mask*=smoothstep(.636-.54*spread,.729+.64*spread,shaft);
-    if(side<0.&&abs(gate.y-9.)<2.7){
-      vec2 outboard=p.yz+(5.21+p.x)*r.yz/abs(r.x);
-      mask*=smoothstep(5.92-.41*spread,6.53+.54*spread,outboard.x);
-    }
   }
   if(mask<.001)return vec3(0.);
   vec2 q=vec2(2.+a*4./${beam.span},window.y*4./(${beam.span}*1.28));

@@ -1,5 +1,7 @@
 import {PI,span,cos,sin,hypot,abs,add,min,max,mix,unit,circle} from '../engine/mason.js';
 import {foil} from './tracery.js';
+import {triforium} from './triforium.js';
+import {insetBay} from '../world/moon.js';
 
 // A bay is two intersecting pointed barrels. Their ridges rise towards the
 // keystone. The diagonal groins meet the adjacent bays at the same impost.
@@ -71,8 +73,10 @@ export function vaults(yard,map){
     const west=s<0;
     slab('entry',west?-17:11,19,west?-11:17,24,10.95);
     rows(west?'westLoft':'eastLoft',west?-11:6.9,-24,4.1,48,1,8,14.56,5.85,.136,.63);
-    rows('nave',west?-11:6.9,-24,4.1,42,1,7,3.61,2.08,.102,.94);
+    for(let k=-24;k<18;k+=6)if(!west||!insetBay(k))
+      bay('nave',west?-8.95:8.95,k+3,4.1,6,3.61,2.08,.102,.94);
   }
+  triforium(yard);
   rows('nave',-6.9,-24,13.8,48,1,8,13.26,7.67,.183,.776);
   rows('entry',-17,24,34,7,4,1,8.32,2.58,.131,.91);
   rows('apse',-17,-29,33,5,6,1,3.61,1.89,.102,.89);

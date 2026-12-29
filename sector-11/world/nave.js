@@ -1,6 +1,6 @@
 import {arch,door,windowBay,E,W,N,S} from './plan.js';
 import {naveMemorials} from './memorial.js';
-import {beam} from './moon.js';
+import {beam,insetBay,setbacks} from './moon.js';
 
 export function cathedral(b) {
   const {m,zone,floor,ceiling,along,across,rail,ramp,box,gate,portal,prop,bench,pier,arcade,rug,site,
@@ -96,7 +96,7 @@ export function cathedral(b) {
       pier(s*10.87,6,z,.54,8.65,'respond');
       arcade(x,z,s*10.87,z,3.65,1.98,.136);
       if(j){
-        arcade(x,z-6,x,z,3.39,2.27,.166);
+        if(!west||!insetBay(z-6))arcade(x,z-6,x,z,3.39,2.27,.166);
         arcade(x,z-6,x,z,13.21,4.76,.214);
       }
       if(j===0||j===2||j===4||j===6){
@@ -189,9 +189,26 @@ export function cathedral(b) {
   for(const s of [-1,1]){
     const west=s<0;
     zone(west?'westLoft':'eastLoft',west?'西の高廊':'東の高廊',west?[-11,-24,-6.9,18,6,21]:[6.9,-24,11,18,6,21],'nave');
-    floor(west?-11:6.9,-24,west?-6.9:11,18,6);
+    const {lip,end}=setbacks;
+    if(!west)floor(6.9,-24,11,18,6);
+    else{
+      // Continuous 2.06 m gallery. Short landings wrap the great piers,
+      // with uninterrupted crossings in the choir and the cantor's bay.
+      floor(-11,-24,lip,18,6);
+      let last=-24;
+      for(const k of setbacks.starts){
+        floor(lip,last,-6.9,k+end,6);
+        last=k+6-end;
+      }
+      floor(lip,last,-6.9,18,6);
+    }
     for(let k=-18;k<=12;k+=6){
-      if(west&&k===6){
+      if(west&&insetBay(k)){
+        const a=k+end-.056,b=k+6-end+.056;
+        rail(-6.94,a,lip-.044,a,6);
+        rail(lip-.044,a,lip-.044,b,6);
+        rail(lip-.044,b,-6.94,b,6);
+      }else if(west&&k===6){
         // Cantor's projecting gallery. A walkable landing at the height of
         // the chandelier, with a continuous stone curb on three edges.
         floor(-6.9,6.52,-5.21,11.48,6);
@@ -201,7 +218,7 @@ export function cathedral(b) {
         prop('candles',-5.61,6,6.88,S,.926);
       }else rail(s*6.94,k+.36,s*6.94,k+5.64,6);
       if(k%12===0) {
-        prop('candlestand',s*7.78,6,k-1.07);
+        prop('candlestand',s*7.78,6,west&&insetBay(k-6)?k-.26:k-1.07);
         event('wind',s*8,6.92,k);
       }
     }
@@ -212,7 +229,7 @@ export function cathedral(b) {
       shard(1,2,8.42,6,-21.79);
       plaque(10.684,7.66,-19.463,W,'院長室','ABBAS',.717);
     }
-    else note('vigil','夜番の楽譜','休符の上だけ、墨が乾かない。',-8.34,6.035,4.17,.21);
+    else note('vigil','夜番の楽譜','休符の上だけ、墨が乾かない。',-9.83,6.035,4.17,.21);
   }
   zone('choir','聖歌隊席',[-11,18,11,25.56,6,21],'nave');
   floor(-11,18,11,24,6,'wood');

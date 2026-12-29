@@ -2,6 +2,7 @@
 // Keep the archive accessible only from the intended side of the key.
 import assert from 'node:assert/strict';
 import {buildMap} from '../../../sector-11/world/map.js';
+import {setbacks} from '../../../sector-11/world/moon.js';
 import {STATUE,PLAYER,distance,facing} from '../../../sector-11/sim/tuning.js';
 import {createSpace} from '../../../sector-11/sim/space.js';
 import {createVision} from '../../../sector-11/sim/vision.js';
@@ -64,3 +65,26 @@ for(let x=11.8;x<15.25;x+=.125){
   assert(space.hit(upper,lower)&&space.hit(lower,upper));
 }
 console.log('PASS upper passage, capsule clearance, low-gallery separation, second exit');
+
+// The shortened west gallery retains a continuous walking line, even
+// beside the stone responds. The recessed rail stops both bodies. A
+// clear vertical sight line at that lip closes again over the landing.
+let checks=0;
+for(const body of [PLAYER,STATUE]){
+  const north=space.ground({x:-9.73,y:6,z:-17.34},body);
+  const south=space.ground({...north,z:17.34},body);
+  assert(space.clear(north,south,body),'west arcade link');
+  for(const start of setbacks.starts){
+    const z=start+setbacks.length/2;
+    const player=space.ground({...north,z},body);
+    space.move(player,3,0,body);
+    assert(player.x<setbacks.lip-body.r&&player.x>setbacks.lip-body.r-.32);
+    assert.equal(player.y,6);
+    const ray=(x,z)=>space.hit({x,y:7.6,z},{x,y:1.6,z});
+    assert(!ray(-8.26,z));
+    assert(ray(-8.26,start+.32));
+    assert(ray(-9.73,z));
+    checks++;
+  }
+}
+console.log('PASS west gallery through-route, open light wells, curb and solid landings',checks);
