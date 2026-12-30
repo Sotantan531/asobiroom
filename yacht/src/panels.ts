@@ -60,7 +60,7 @@ export function settings(quality: () => void) {
     `<label>画質<select id="quality">${['自動', '最高', '高', '標準', '軽量'].map((v, i) => `<option value="${['auto', 'ultra', 'high', 'standard', 'low'][i]}">${v}</option>`).join('')}</select></label>
  ${range('music', 'BGM')}${range('effects', '効果音')}${check('haptic', '振動（対応端末）', prefs.haptic)}
  ${check('reduced', '演出を短くする', prefs.reduced)}
- ${__YACHT_PUBLIC__ ? '<p>公開設定がオンのときは、ソロの自己ベストをプロフィール名で自動登録します。ホームのマイページで変更できます。</p>' : check('share', 'DEVランキングに参加', prefs.share) + '<p>参加すると、ひとりで遊んだ結果の名前・端末別ID・記入した出目が認証付きDEVに送信されます。</p><p>YACHT　DEV ' + __REV__ + '</p>'}` +
+ ${__YACHT_PUBLIC__ ? '<p>公開設定がオンのときは、ソロ開始時に試合情報を取得し、終了時に投球履歴を検証して自己ベストをプロフィール名で登録します。ホームのマイページで変更できます。</p>' : check('share', 'DEVランキングに参加', prefs.share) + '<p>参加すると、次のソロ開始時に端末別ID、終了時に名前・投球履歴・得点を認証付きDEVに送信します。</p><p>YACHT　DEV ' + __REV__ + '</p>'}` +
       option('done', '閉じる', 'gold'),
     { done: close },
   )

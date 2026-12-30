@@ -1,5 +1,6 @@
 import { key, player, prefs, profile, read, save, update } from './common.ts'
 import type { Standing } from './protocol.ts'
+import type { Ticket } from './roll-input.ts'
 import type { Session } from './storage.ts'
 
 const board = 'yacht-solo-v1'
@@ -9,8 +10,10 @@ type Entry = {
   mode: 'solo'
   score: number
   hands: Session['hands']
+  proof?: Session['proof']
 }
 type Sports = {
+  startYacht(id: string): Promise<Ticket>
   submitSports(entry: Entry): Promise<{ queued: boolean; private?: boolean }>
   getSportsRankings(board: string): Promise<Standing[]>
   isSportsPending(id: string): boolean
@@ -34,7 +37,7 @@ const changed = () => window.dispatchEvent(new Event(boardEvent))
 async function sports(): Promise<Sports> {
   if (!__YACHT_PUBLIC__) throw Error('Private preview')
   if (!shared) {
-    const path = '/sports-ranking.js?v=yacht20261228'
+    const path = '/sports-ranking.js?v=yacht-rolls1'
     shared = (await import(path)) as Sports
   }
   return shared
@@ -59,12 +62,51 @@ export function initRankings() {
 
 function unavailable(receipt?: Receipt) {
   if (!__YACHT_PUBLIC__)
-    return prefs.share ? '' : '参加すると名前・端末別ID・確定した出目をDEVに送信します。'
+    return prefs.share ? '' : '参加すると次の試合から名前・端末別ID・投球履歴をDEVに送信します。'
   const account = player()?.get()
   if (!account?.id || account.loggedOut) return 'プロフィールを確認できないため端末にのみ記録します。'
   if (receipt && receipt.owner !== account.id) return 'プロフィールが変わったため端末にのみ記録しました。'
   if (!player()?.publishCommunity?.()) return '公開設定がオフのため端末にのみ記録します。'
   return ''
+}
+
+let device: string | undefined
+function deviceId() {
+  if (!device) {
+    device = read(key + 'id', crypto.randomUUID())
+    save(key + 'id', device)
+  }
+  return device
+}
+
+export async function startRolls(s: Session): Promise<Ticket | undefined> {
+  if (s.mode !== 'solo' || unavailable()) return
+  try {
+    let ticket: Ticket
+    if (__YACHT_PUBLIC__) {
+      const api = await sports()
+      if (unavailable() || s.owner !== player()?.get().id) return
+      ticket = await api.startYacht(s.id)
+    } else {
+      const response = await fetch('./standings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(2500),
+        body: JSON.stringify({ action: 'start', board, mode: 'solo', id: s.id, playerId: deviceId() }),
+      })
+      if (!response.ok) return
+      ticket = await response.json()
+    }
+    if (
+      ticket.v === 1 &&
+      Number.isSafeInteger(ticket.time) &&
+      atob(ticket.draws).length === 64 &&
+      atob(ticket.axes).length === 72
+    )
+      return ticket
+  } catch {
+    /* Long outages must never block a local game. */
+  }
 }
 
 function ownerKey() {
@@ -104,7 +146,7 @@ async function bounded<T>(promise: Promise<T>) {
 }
 
 async function saveScore(receipt: Receipt) {
-  if (unavailable(receipt)) return
+  if (!receipt.entry.proof || unavailable(receipt)) return
   const entry = receipt.entry
   const retry = receipt.state === 'queued'
   receipt.state = 'sending'
@@ -123,12 +165,10 @@ async function saveScore(receipt: Receipt) {
         receipt.state = result.private ? 'local' : result.queued ? 'queued' : 'saved'
       }
     } else {
-      const id = read(key + 'id', crypto.randomUUID())
-      save(key + 'id', id)
       const res = await fetch('./standings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id, name: profile(), hands: entry.hands }),
+        body: JSON.stringify({ ...entry, playerId: deviceId(), name: profile() }),
         signal: AbortSignal.timeout(8000),
       })
       if (!res.ok) throw Error('DEV ranking')
@@ -144,7 +184,7 @@ export function submitSolo(s: Session, score: number) {
   if (s.mode !== 'solo' || !s.game.over || s.hands.length !== 12 || recent?.entry.id === s.id) return
   const receipt: Receipt = {
     owner: s.owner ?? player()?.get().id ?? '',
-    entry: { board, mode: 'solo', id: s.id, hands: s.hands, score },
+    entry: { board, mode: 'solo', id: s.id, hands: s.hands, score, proof: s.proof },
     state: 'local',
   }
   recent = receipt
@@ -161,7 +201,7 @@ export function joinPreview() {
   if (__YACHT_PUBLIC__) return
   prefs.share = true
   update()
-  if (recent?.state === 'local') recent.flight = saveScore(recent)
+  changed()
 }
 
 export function rankStatus() {

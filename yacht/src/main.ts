@@ -29,7 +29,9 @@ import { physics, cpu } from './tasks.ts'
 import { Effects, focus } from './effects.ts'
 import { draw, drawBonus, initSheet, roles, summary } from './sheet.ts'
 import { close, guide, panel, option, settings, setup, results, records, ranks } from './panels.ts'
-import { initRankings } from './rankings.ts'
+import { orient } from './orient.ts'
+import { plan, pack, type Ticket } from './roll-input.ts'
+import { initRankings, startRolls } from './rankings.ts'
 
 const effects = new Effects()
 let stopThinking: (() => void) | undefined
@@ -173,6 +175,9 @@ function saveState() {
     persist(session)
   }
 }
+// Fetch once while the opening sheet is displayed. Do not attach a late
+// ticket to a local game, a retry or a different restored save.
+const starts = new WeakMap<Session, Promise<Ticket | undefined>>()
 async function throwDice(power: number, seed = randomSeed(), authority?: Game) {
   const s = session
   if (!s) return
@@ -180,12 +185,49 @@ async function throwDice(power: number, seed = randomSeed(), authority?: Game) {
   chosen = -1
   sound.endAward()
   studio.highlight([])
+  const firstRoll = starts.get(s)
+  if (firstRoll) {
+    starts.delete(s)
+    refresh()
+    let timer = 0
+    const ticket = await Promise.race([
+      firstRoll,
+      new Promise<undefined>((resolve) => {
+        timer = window.setTimeout(() => resolve(undefined), 1200)
+      }),
+    ])
+    clearTimeout(timer)
+    if (session !== s) return
+    if (ticket) s.proof = { ...ticket, turns: [] }
+    else if (__YACHT_PUBLIC__ ? player()?.publishCommunity?.() : prefs.share)
+      toast('ランキングに接続できないため、今回は端末に記録します')
+  }
+  const t = s.hands.length
+  let input: ReturnType<typeof plan> | undefined
+  if (s.mode === 'solo' && s.proof) {
+    try {
+      input = plan(s.proof, t, game.rolls, game.held, power)
+      if (
+        !Array.isArray(s.proof.turns) ||
+        (s.proof.turns[t]?.length ?? 0) !== game.rolls ||
+        (s.proof.turns[t] !== undefined && !Array.isArray(s.proof.turns[t])) ||
+        (s.pending && (input.seed !== seed || input.strength !== power))
+      )
+        throw Error('saved proof')
+      seed = input.seed
+      power = input.strength
+    } catch {
+      delete s.proof
+      input = undefined
+    }
+  }
   s.pending = { seed, strength: power }
   saveState()
   refresh()
   const shot = await physics.run({ seed, strength: power, count: game.held.filter((h) => !h).length })
   if (session !== s) return
 
+  if (input) orient(shot, input.axes)
   const rolled = roll(game, shot.faces)
   if (authority && rolled.dice.some((d, i) => d !== authority.dice[i])) {
     studio.reset(authority.dice, authority.held)
@@ -243,6 +285,10 @@ async function throwDice(power: number, seed = randomSeed(), authority?: Game) {
     })
   }
   if (session !== s) return
+  if (input && s.proof) {
+    const turn = (s.proof.turns[t] ??= [])
+    turn.push([input.hold, input.level, seed, pack(rolled.dice)])
+  }
   game = authority ?? rolled
   delete s.pending
   saveState()
@@ -447,6 +493,8 @@ function start(config: Setup, resume?: Session) {
     id: crypto.randomUUID(),
     owner: player()?.get().id,
   }
+  if (s.mode === 'solo' && !s.pending && !s.hands.length && !s.game.rolls && !('proof' in s && s.proof))
+    starts.set(s, startRolls(s))
   seatPlayers(s)
   saveState()
   if (!resume) track('start')

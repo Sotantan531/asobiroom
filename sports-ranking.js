@@ -78,6 +78,19 @@ function uploads(key, linked) {
 
 const sports = uploads('asobiroom-sports-pending-v1', false);
 const solo = uploads('asobiroom-yacht-pending-v1', true);
+// A start is never queued. Only completed, already-ticketed matches can be retried.
+export async function startYacht(id) {
+  const player = window.asobiPlayer;
+  if (!canShare() || !player?.get()?.id || player.get().loggedOut || navigator.onLine === false)
+    throw Error('local');
+  const response = await fetch(api('/api/sports-ranks'), {
+    method:'POST', headers:{'Content-Type':'application/json'}, signal:AbortSignal.timeout(2500),
+    body:JSON.stringify({id, board:yacht, mode:'solo', action:'start', name:player.get().name,
+      ...player.credentials(), publish:true}),
+  });
+  if (!response.ok) throw Error('start');
+  return response.json();
+}
 export function publishEnabled(){return true;}
 export function setPublish(){window.dispatchEvent(new CustomEvent('sports-rank-status'));}
 export function isSportsPending(id){return sports.contains(id) || solo.contains(id);}

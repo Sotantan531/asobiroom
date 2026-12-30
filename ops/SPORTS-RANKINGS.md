@@ -18,3 +18,13 @@ Production uses the existing `asobiroom-stats` Worker and its existing `DB` D1 b
 - This is a casual leaderboard, not server-authoritative gameplay or proof of identity. Validation rejects inconsistent scores and conditions but does not establish that a client played honestly.
 
 Run `node --test ops/test-community.mjs ops/test-yacht-ranks.mjs` with Node 24 to check SQL, session handling, profile changes, offline retries, publication settings and parity between the deployed scoring implementations. These tests use in-memory SQLite and send no scores to production.
+
+## Yacht roll validation candidate (DEV only, 2026-12-30)
+
+The preceding section describes the previously deployed API. The candidate requires
+a signed start and a complete roll log for new scores. See [DEV checklist](../yacht/ROLL-CHECK.md).
+Keep the existing board, records, profile authentication, limit and schema.
+The optional future stats rollout needs `yacht-replay.mjs`, `yacht-faces.mjs`
+and a private `YACHT_ROLL_KEY` (at least 32 random bytes encoded as text).
+No key is committed. A missing key returns 503 for Yacht POSTs. Do not deploy
+one side alone. The old release bundle cannot produce this proof.

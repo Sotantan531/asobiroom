@@ -1,4 +1,5 @@
 // node build.mjs --server && node --test test/server.mjs
+import { play, start } from './roll-fixture.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { once, on } from 'node:events'
@@ -105,18 +106,37 @@ try {
       await post({ ...a, id: 'no-id' }, 400)
       await post({ ...a, name: ' '.repeat(2000) }, 413)
       assert.deepEqual(await read(), [])
-      const first = [{ name: 'P0', score: 70 }]
-      assert.deepEqual(await post(a), first)
-      assert.deepEqual(await post(a), first)
-      assert.deepEqual(await post(b), [{ name: 'P1', score: 170 }, ...first])
-      const perfect = [1, 2, 3, 4, 5, 6, 6, 6, 6, 1, 1, 6].map(same)
-      perfect[9] = perfect[10] = [1, 2, 3, 4, 5]
-      const result = [
-        { name: 'New', score: 325 },
-        { name: 'P1', score: 170 },
-      ]
-      assert.deepEqual(await post({ ...a, name: 'New', hands: record(perfect) }), result)
-      assert.deepEqual(await post(a), result)
+      await post(a, 400)
+      async function finish(playerId, name, n) {
+        const req = start(playerId)
+        return { ...(await play(await post(req), req, n)), name }
+      }
+      const x = await finish(tokens[0], 'P0', 3)
+      const y = await finish(tokens[0], 'P0', 1)
+      const z = await finish(tokens[1], 'P1', 0)
+      assert(Buffer.byteLength(JSON.stringify({ ...x, name: '海'.repeat(16) })) < 1800)
+      for (const invalid of [
+        { score: x.score + 1 },
+        { id: tokens[4] },
+        { playerId: tokens[1] },
+        { proof: null },
+        { hands: x.hands.with(0, x.hands[1]) },
+        { mode: 'cpu' },
+        { board: 'other' },
+      ])
+        await post({ ...x, ...invalid }, 400)
+      const altered = structuredClone(x)
+      altered.proof.turns[0][0][3] ^= 1
+      await post(altered, 400)
+      assert.deepEqual(await read(), [])
+      const [lo, hi] = [x, y].sort((a, b) => a.score - b.score)
+      const row = ({ name, score }) => ({ name, score })
+      assert.deepEqual(await post(lo), [row(lo)])
+      assert.deepEqual(await post(lo), [row(lo)])
+      assert.deepEqual(await post(hi), [row(hi)])
+      assert.deepEqual(await post(lo), [row(hi)])
+      const result = [row(hi), row(z)].sort((a, b) => b.score - a.score)
+      assert.deepEqual(await post(z), result)
       assert.deepEqual(await read(), result)
     })
 

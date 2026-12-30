@@ -1,6 +1,7 @@
 import { type Game, validate, totals, winners } from './rules.ts'
 import { read, save, key, track, player } from './common.ts'
 import { submitSolo } from './rankings.ts'
+import type { Proof } from './roll-input.ts'
 export type Mode = 'solo' | 'cpu' | 'local' | 'online'
 export type Setup = { mode: Mode; names: string[]; level: number }
 export type Session = Setup & {
@@ -8,6 +9,7 @@ export type Session = Setup & {
   id: string
   owner?: string
   hands: [number, number[]][]
+  proof?: Proof
   pending?: { seed: number; strength: number }
 }
 export function restore() {

@@ -57,27 +57,59 @@ export class YachtRoom extends DurableObject<Env> {
     return new Response(null, { status: 101, webSocket: client })
   }
   async ranks(req: Request) {
+    const replay = __YACHT_PUBLIC__ ? undefined : await import('../../ops/yacht-replay.mjs')
+    if (!replay) return fail(404)
+    const { issueRolls, verifyRolls } = replay
     // Same personal-best contract as sports-ranks, isolated from production.
-    // Casual board: validate each chosen hand in order, never accept a total.
+    // Only this isolated preview object can issue a DEV ticket.
     const sql = this.ctx.storage.sql
     sql.exec('CREATE TABLE IF NOT EXISTS solo (id TEXT PRIMARY KEY, name TEXT, score INTEGER, stamp INTEGER)')
     if (req.method === 'POST') {
       try {
         const text = await req.text()
         if (text.length > 1800) return fail(413)
-        const { id, name, hands } = JSON.parse(text)
-        if (!validToken(id) || !clean(name) || !Array.isArray(hands) || hands.length !== 12) return fail()
+        const entry = JSON.parse(text)
+        const { id, playerId, name, hands, action, board, mode } = entry
+        if (!validToken(id) || !validToken(playerId) || board !== 'yacht-solo-v1' || mode !== 'solo')
+          return fail()
+        const kv = this.ctx.storage.kv
+        let secret = kv.get<string>('roll-key-v1')
+        if (!secret) {
+          secret = crypto.randomUUID() + crypto.randomUUID()
+          kv.put('roll-key-v1', secret)
+        }
+        if (action === 'start') {
+          if ('hands' in entry || 'score' in entry || 'proof' in entry) return fail()
+          return Response.json(await issueRolls(secret, playerId, id))
+        }
+        if (!clean(name)) return fail()
+        await verifyRolls(secret, playerId, entry)
         let g = create([clean(name)])
         for (const [i, dice] of hands) g = commit(roll(g, dice), i)
-        if (!g.over) return fail()
         const score = totals(g.players[0].card).total
-        sql.exec(
-          'INSERT INTO solo VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET score=excluded.score,name=excluded.name,stamp=excluded.stamp WHERE excluded.score>solo.score',
-          id,
-          clean(name),
-          score,
-          Date.now(),
-        )
+        if (!g.over || score !== entry.score) return fail()
+        // Synchronous transaction also protects concurrent retries. No raw rolls retained.
+        const now = Date.now()
+        this.ctx.storage.transactionSync(() => {
+          sql.exec(
+            'CREATE TABLE IF NOT EXISTS solo_receipts (event TEXT PRIMARY KEY, owner TEXT, score INTEGER, stamp INTEGER)',
+          )
+          sql.exec('CREATE INDEX IF NOT EXISTS solo_expiry ON solo_receipts(stamp)')
+          sql.exec('DELETE FROM solo_receipts WHERE stamp < ?', now - 86400000)
+          const old = sql.exec('SELECT owner, score FROM solo_receipts WHERE event=?', id).toArray()[0]
+          if (old) {
+            if (old.owner !== playerId || old.score !== score) throw Error('event_conflict')
+            return
+          }
+          sql.exec('INSERT INTO solo_receipts VALUES(?,?,?,?)', id, playerId, score, now)
+          sql.exec(
+            'INSERT INTO solo VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET score=excluded.score,name=excluded.name,stamp=excluded.stamp WHERE excluded.score>solo.score',
+            playerId,
+            clean(name),
+            score,
+            now,
+          )
+        })
       } catch {
         return fail()
       }

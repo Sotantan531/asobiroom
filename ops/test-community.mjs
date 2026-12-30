@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
+import {play, start as beginSolo} from '../yacht/test/roll-fixture.mjs';
 import worker from './stats-worker.mjs';
 
 const origin = 'https://asobiroom.net';
@@ -16,6 +17,7 @@ const start = { name: 'そうた', avatar: '🐳|ocean', game: 'darts', action: 
 
 function fixture(t) {
   t.mock.method(Date, 'now', () => now);
+  const YACHT_ROLL_KEY = randomUUID();
   const sql = new DatabaseSync(':memory:');
   t.after(() => sql.close());
   // The activity table predates the repository's additive D1 schemas.
@@ -52,7 +54,7 @@ function fixture(t) {
   function send(url, options = {}, source = origin) {
     const headers = new Headers(options.headers);
     if (source) headers.set('Origin', source);
-    return worker.fetch(new Request(url, { ...options, headers }), { DB });
+    return worker.fetch(new Request(url, { ...options, headers }), { DB, YACHT_ROLL_KEY });
   }
   async function request(route, data, status = 200, source = origin) {
     const options = data === undefined ? {} : {
@@ -455,22 +457,62 @@ test('Yacht solo ranks use one authenticated best, reject malformed cards and re
     ...[0,7,2.5,'2',null].map(v=>({hands:hands.with(1,[1,[v,2,3,4,5]])})),
   ]) await request('sports-ranks', {...entry,...invalid}, 400);
   assert.deepEqual(await ranks(), []);
-  assert.deepEqual(await request('sports-ranks', entry), {saved:true});
-  assert.deepEqual(await request('sports-ranks', entry), {saved:true,duplicate:true});
-  await request('sports-ranks', {...entry,...other}, 409);
+  await request('sports-ranks', entry, 400); // hands alone never qualify
+  async function game(person) {
+    const req = {...beginSolo(person.playerId), ...person, publish:true, name:entry.name};
+    return play(await request('sports-ranks', req),req,1);
+  }
+  const [low, mid, best] = (await Promise.all([game(owner),game(owner),game(owner)])).sort((a,b)=>a.score-b.score);
+  const second = await game(other);
+  for (const invalid of [{...low,...other}, {...low,id:randomUUID()}, {...low,score:low.score+1}])
+    await request('sports-ranks', invalid, 400);
+  await request('sports-ranks', {...low,sessionToken:other.sessionToken}, 401);
+  assert.equal(sql.prepare('SELECT COUNT(*) n FROM sports_attempts').get().n, 0);
+  assert.deepEqual(await request('sports-ranks', low), {saved:true});
+  assert.deepEqual(await request('sports-ranks', low), {saved:true,duplicate:true});
+  const clash = {...beginSolo(other.playerId,low.id), ...other, publish:true, name:entry.name};
+  await request('sports-ranks', await play(await request('sports-ranks',clash),clash,1), 409);
   assert.equal(sql.prepare('SELECT COUNT(*) n FROM sports_attempts').get().n, 1);
   assert.equal((await ranks())[0].name, 'マリン');
-  const best = {...entry, id:randomUUID(), hands:hands.with(11,[11,[6,6,6,6,6]]), score:125};
-  await request('sports-ranks', {...entry,...other,id:randomUUID()});
-  await request('sports-ranks', best);
-  await request('sports-ranks', {...entry,id:randomUUID()});
+  for (const row of [second,best,mid]) await request('sports-ranks', row);
   await request('player', {...owner, action:'rename', name:'新しい名前'});
-  const result = name => ({name,score:75,hrs:0,maxDistance:0,created:now,role:'player'});
-  assert.deepEqual(await ranks(), [{...result('新しい名前'),score:125},result('ヨット')]);
+  const result = (name,score) => ({name,score,hrs:0,maxDistance:0,created:now,role:'player'});
+  const expected = [result('新しい名前',best.score),result('ヨット',second.score)];
+  assert.deepEqual(await ranks(), expected.sort((a,b)=>b.score-a.score || (owner.playerId < other.playerId ? 1 : -1)));
   const stored = sql.prepare('SELECT data_json FROM sports_attempts').all();
   assert.equal(stored.length, 4);
-  assert.ok(stored.every(row=>!row.data_json.includes('hands') && !row.data_json.includes('sessionToken')));
+  assert.ok(stored.every(row=>!/hands|sessionToken|proof|draws|turns/.test(row.data_json)));
   assert.deepEqual(await request('sports-ranks?board=bowling-standard-v1'), []);
+});
+
+test('Yacht historical best survives a valid lower match, forged replay, expired ticket and daily limit',async t=>{
+  const {sql,request} = fixture(t);
+  const owner = guest();
+  const name = '先輩';
+  await request('player',{...owner,name});
+  const init = {...beginSolo(owner.playerId), ...owner, name, publish:true};
+  sql.prepare('INSERT INTO sports_bests VALUES(?,?,?,?,?,?,?)').run(init.board,owner.playerId,name,325,0,0,now-1000);
+  const ranks = ()=>request('sports-ranks?board='+init.board);
+  const before = await ranks();
+  assert.equal(before[0].score,325);
+  const ticket = await request('sports-ranks',init);
+  const row = await play(ticket,init);
+  const copy = structuredClone(row);
+  copy.proof.turns[0][0][3] ^= 1;
+  await request('sports-ranks',copy,400);
+  assert.equal(sql.prepare('SELECT count(*) n FROM sports_attempts').get().n,0);
+  await request('sports-ranks',row);
+  const later = {...init,id:randomUUID()};
+  const more = await play(await request('sports-ranks',later),later,1);
+  const insert = sql.prepare('INSERT INTO sports_attempts VALUES(?,?,?,?,?)');
+  for(let i=0;i<99;i++)insert.run(randomUUID(),owner.playerId,init.board,'{}',now-1);
+  await request('sports-ranks',more,429);
+  assert.deepEqual(await request('sports-ranks',row),{saved:true,duplicate:true});
+  const clock=t.mock.method(Date,'now',()=>now+86400001);
+  await request('sports-ranks',more,400);
+  clock.mock.restore();
+  assert.deepEqual(await ranks(),before);
+  assert.equal(sql.prepare('SELECT count(*) n FROM sports_attempts').get().n,100);
 });
 
 test('Yacht uploads survive offline play and stop on opt-out, leaving bowling enabled', async t => {
@@ -482,8 +524,9 @@ test('Yacht uploads survive offline play and stop on opt-out, leaving bowling en
     adapter.replace(/^export /gm,'')+'\n;({submitSports,flushSports,getSportsRankings,pendingCount})',
     sandbox, {filename:'sports-ranking.js'});
   const board = 'yacht-solo-v1';
-  const hands = Array.from({length:12}, (_,i) => [i,[1,2,3,4,5]]);
-  const record = {board,mode:'solo',id:randomUUID(),hands,score:75};
+  const init = beginSolo(player.get().id);
+  const ticket = await db.request('sports-ranks',{...init,...player.credentials(),name:player.get().name,publish:true});
+  const record = await play(ticket,init,1);
   connection.onLine = false;
   assert.equal((await submitSports(record)).queued, true);
   assert.equal((await submitSports(record)).queued, true);

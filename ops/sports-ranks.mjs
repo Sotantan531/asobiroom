@@ -1,7 +1,9 @@
+import { issueRolls, verifyRolls } from './yacht-replay.mjs';
+
 const YACHT = 'yacht-solo-v1';
 const BOARDS=new Set([YACHT,'impact-normal-v1','impact-hard-v1','bowling-standard-v1']);
 
-// This independent Worker receives only the twelve committed hands. See
+// Keep scoring independent from the required POST replay check. See
 // test-yacht-ranks.mjs for parity with every hand in the game's TS rules.
 function yachtRecord({ mode, hands, score }) {
   if (mode !== 'solo' || !Array.isArray(hands) || hands.length !== 12) throw Error('rules');
@@ -50,9 +52,20 @@ export async function sportsRanks(request,env,url,helpers){const {json,payload,i
  const yacht = d.board === YACHT;
  if (yacht && (typeof d.sessionToken !== 'string' || !/^[a-f0-9]{64}$/.test(d.sessionToken)))
    return json({error:'input'},400);
+ const start = yacht && d.action === 'start';
+ if (yacht && (!env.YACHT_ROLL_KEY || env.YACHT_ROLL_KEY.length < 32))
+   return json({error:'ranking_unavailable'},503);
  let record;
- try { record = validateSports(d); } catch { return json({error:'invalid_result'},400); }
+ try {
+   if (start) {
+     if (d.mode !== 'solo' || 'score' in d || 'hands' in d || 'proof' in d) throw Error('start');
+   } else {
+     record = validateSports(d);
+     if (yacht) await verifyRolls(env.YACHT_ROLL_KEY,d.playerId,d);
+   }
+ } catch { return json({error:'invalid_result'},400); }
  const identity = await ensureIdentity(env,d.playerId,d.sessionToken,d.name,nameOK,!yacht);
+ if (start) return json(await issueRolls(env.YACHT_ROLL_KEY,d.playerId,d.id));
  d.playerId = identity.player_id;
  d.name = identity.name;
  const old = await env.DB.prepare('SELECT player_id,board FROM sports_attempts WHERE id=?').bind(d.id).first();

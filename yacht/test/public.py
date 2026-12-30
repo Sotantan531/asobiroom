@@ -37,7 +37,7 @@ def handle(route):
     if result['status']!=200:errors.append((path,result['status']))
     return route.fulfill(status=result['status'],body=result['body'],headers=headers,content_type='application/json')
 def page(width,height):
-    p=b.new_page(viewport={'width':width,'height':height},has_touch=True,service_workers='block')
+    p=b.new_page(viewport={'width':width,'height':height},device_scale_factor=float(os.getenv('TEST_DPR','1')),has_touch=True,service_workers='block')
     p.context.route('**/*',handle)
     p.on('pageerror',lambda e: errors.append(str(e)))
     p.on('response',lambda r:errors.append((urlsplit(r.url).path,r.status)) if r.url.startswith(base) and r.status>=400 else None)
@@ -49,7 +49,7 @@ def page(width,height):
 def image(p,name):p.screenshot(path=out/(name+'.png'))
 try:
  with sync_playwright() as pw:
-    b=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--enable-unsafe-swiftshader'],ignore_default_args=['--mute-audio'])
+    b=pw.chromium.launch(executable_path=os.getenv('CHROMIUM','/usr/bin/chromium'),args=['--enable-unsafe-swiftshader'],ignore_default_args=['--mute-audio'])
     p=page(390,844)
     assert p.evaluate('AsobiRoom.game==="yacht" && AsobiRoom.home==="/" && !AsobiRoom.experimental')
     image(p,'title')
@@ -71,6 +71,7 @@ try:
         p.tap('#confirm')
         print('completed turn',n+1,flush=True)
     p.wait_for_selector('#resultRanks')
+    print('status',p.inner_text('#rankStatus'),'errors',errors,flush=True)
     p.wait_for_selector('#rankStatus:text-matches("登録完了")')
     p.wait_for_timeout(600)
     image(p,'result')
@@ -84,7 +85,8 @@ try:
     p.tap('#rankBack')
     p.tap('#again')
     p.wait_for_selector('#roll:enabled')
-    ranks=[x for path,x in posts if path=='/api/sports-ranks']
+    ranks=[x for path,x in posts if path=='/api/sports-ranks' and x.get('action')!='start']
+    assert list(map(len,ranks[0]['proof']['turns']))==[2]+[1]*11
     assert len(ranks)==1 and ranks[0]['score']==score and len(ranks[0]['hands'])==12
     print('single submission and retry PASS',flush=True)
     p.close()

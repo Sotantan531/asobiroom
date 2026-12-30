@@ -16,7 +16,7 @@ export function renderRanks() {
     const state = rankStatus()
     let text = state.join && full ? '参加は「設定」から選べます。' : esc(state.text)
     if (state.retry) text += action('retryScore', '再送する')
-    if (state.join && !full) text += action('joinRanking', '今回から参加')
+    if (state.join && !full) text += action('joinRanking', '次回から参加')
     return text
   }
   const render = (place: string, best: string, body: string) => {
