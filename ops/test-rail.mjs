@@ -35,8 +35,10 @@ import {
   station,
 } from '../treasure-rail/course.js'
 import { sightline, trackKit } from '../treasure-rail/track.js'
-import { surfaces } from '../treasure-rail/surface.js'
+import { bores } from '../treasure-rail/landmarks.js'
+import { Batch, seed, surfaces } from '../treasure-rail/surface.js'
 import {
+  Ray,
   Texture,
   TextureLoader,
   Group,
@@ -1315,6 +1317,59 @@ test('rendered fork has two local approaches, then only the chosen track and no 
   }
   for (const mesh of group.children) mesh.geometry.dispose()
   mat.dispose()
+})
+
+test('both rails and the camera stay clear of the fork divider on normal and practice routes', () => {
+  const camera = new PerspectiveCamera(60, 16 / 9, 0.05, 200)
+  const aim = lens(camera)
+  const ray = new Ray(),
+    hit = new Vector3()
+  // Reproduce both bores in one mesh, including the foliage on the unchosen
+  // branch. A previous turn can rotate a rock into view even on the same fork.
+  for (const [stage, leg] of legs.slice(0, 4).entries()) {
+    const paths = allRoutes.slice(0, 2 ** (stage + 1)).map((route) => route.slice(0, stage + 1))
+    if (stage) for (const side of [-1, 1]) paths.push([...Array(stage).fill(0), side])
+    for (const routes of paths) {
+      routeFrame(routes)
+      const batch = new Batch()
+      bores(batch, leg, seed(581 + Math.ceil(leg.fork + 10)))
+      // Limit the ray tests to triangles in the height range of the sightlines.
+      const vertices = []
+      for (let i = 0; i < batch.positions.length; i += 3)
+        vertices.push(new Vector3().fromArray(batch.positions, i))
+      const faces = []
+      for (let i = 0; i < batch.index.length; i += 3) {
+        const a = vertices[batch.index[i]],
+          b = vertices[batch.index[i + 1]],
+          c = vertices[batch.index[i + 2]]
+        if (Math.min(a.y, b.y, c.y) <= 2.5 && Math.max(a.y, b.y, c.y) >= 0) faces.push({ a, b, c })
+      }
+      for (let distance = 12; distance <= 48; distance += 2) {
+        const age = tuning.rollIn + distance / tuning.rolling
+        const f = {
+          stage,
+          phase: 'SUSPENSE',
+          age,
+          time: age,
+          side: routes[stage],
+          ...pose(stage, 'SUSPENSE', age),
+        }
+        aim(f, true)
+        const ahead = station(f.d + 9)
+        const view = camera.getWorldDirection(new Vector3()).multiplyScalar(3).add(camera.position)
+        for (const target of [view, ahead.at(-tuning.gauge / 2), ahead.at(tuning.gauge / 2)]) {
+          const maxDistSq = target.distanceToSquared(camera.position)
+          ray.set(camera.position, target.sub(camera.position).normalize())
+          const blocked = faces.some(
+            ({ a, b, c }) =>
+              ray.intersectTriangle(a, b, c, false, hit) &&
+              hit.distanceToSquared(camera.position) < maxDistSq,
+          )
+          assert(!blocked, `path ${routes} blocked at ${distance} m`)
+        }
+      }
+    }
+  }
 })
 
 test('Q1–3 show no gap until the last millisecond and only a wrong answer drops the track', () => {

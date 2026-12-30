@@ -1,5 +1,5 @@
 import { Vector3 } from '../billiards/vendor/three.module.min.js'
-import { station, forest } from './course.js'
+import { station, forest, forkPose } from './course.js'
 import { tuning } from './ride.mjs'
 const { sin, cos, PI } = Math
 const tau = 2 * PI
@@ -178,31 +178,30 @@ export function landmark(batch, s, rand) {
 export function bores(batch, leg, rand) {
   const jungle = leg.fork > forest
   const fork = station(leg.fork)
-  // The divider stays on the incoming bearing. It should never swing into
-  // the chosen track when that track begins carrying the world with it.
-  // The long-radius switch needs room for both tracks until they have
-  // separated far enough to accommodate the inner wall and its lights.
-  const mouth = tuning.forkMouth
-  const ridge = fork.at(0, -1.8, mouth + 6)
-  boulder(batch, ridge, 3.3, 9, jungle ? 7 : 0, rand)
-  boulder(batch, fork.at(0, -1.1, mouth + 12), 6, 11, jungle ? 7 : 0, rand)
+  // The two arch linings form the divider. Free-standing rocks on the
+  // incoming axis can cut across a bend when their fractured faces jut out.
+  // Allow 6.5 m between track centres before adding the flared arch.
+  let mouth = tuning.forkMouth
+  while (mouth < tuning.turn && forkPose(mouth).x < 3.25) mouth++
   for (const branch of [-1, 1]) {
     const side = Math.sign(station(leg.straight, branch).f.dot(fork.r))
     if (jungle) {
       for (let n = 6; n <= tuning.turn + 10; n += 3) {
         const { at } = station(leg.fork + n, branch)
         for (const k of [side, -side]) {
-          if (k === -side && n < mouth + 1) continue
-          const x = k * (3.55 + rand() * 0.58)
+          // Keep the inside open until each bank fits on its own side of
+          // the fork. A frond on the opposite path can otherwise cross ours.
+          if (k === -side && forkPose(n).x < 5.6) continue
+          const x = k * (3.85 + rand() * 0.58)
           const h = 4.6 + rand() * 5
-          boulder(batch, at(x * 1.14, -1.6), 1.91, h, 7, rand)
+          boulder(batch, at(x * 1.22, -1.6), 1.75, h, 7, rand)
           const root = at(x, n % 2 ? -0.16 : 3.85)
           for (let j = 0; j < 10; j++)
             blade(
               batch,
               root,
               (j * tau) / 10,
-              1.1 + rand() * 1.8,
+              1.1 + rand() * 1.25,
               j * 0.29 - 0.86,
               0.26 + rand() * 0.37,
               rand(),

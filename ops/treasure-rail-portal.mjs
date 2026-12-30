@@ -1,7 +1,7 @@
 // Patch this game's existing authenticated row and accepted revision only.
 // All other resources come from the current asobiroom-dev deployment.
 export function updateRail(source, build, bytes, updated) {
-  const previous = '1516b39297b376c372c7f38da64186985144b8d3'
+  const previous = 'd078c7c2b9843bb804cecc137ba6cb11ef4efe81'
   if (
     !/^[0-9a-f]{40}$/.test(build) ||
     !Number.isSafeInteger(bytes) ||
@@ -30,9 +30,9 @@ export function updateRail(source, build, bytes, updated) {
       JSON.stringify({ 'treasure-rail': { updated: date, changes, bytes: size, revision } }),
     ).slice(2, -2)
   const old = info(
-    '2026-12-29T19:16:49.935Z',
-    '最終問題は財宝の扉まで一本橋をゆっくり渡ります。通常走行を高速で一定にし、冒険のBGMと上下逆方向に伸びる鎖を加えました。',
-    3684004,
+    '2026-12-30T01:33:10.409Z',
+    'レールの継ぎ目とカーブで視点が揺れます。失敗すると溶岩や川に浮かび、神殿では地下牢に落下。立体文字と衝撃音でゲームオーバーを演出します。',
+    3701615,
     previous,
   )
   for (const key of [row, cover, old]) once(source, key)
@@ -43,7 +43,7 @@ export function updateRail(source, build, bytes, updated) {
       old,
       info(
         updated,
-        'レールの継ぎ目とカーブで視点が揺れます。失敗すると溶岩や川に浮かび、神殿では地下牢に落下。立体文字と衝撃音でゲームオーバーを演出します。',
+        '洞窟と密林のカーブで岩や葉が手前のレールを隠さないよう、分岐の形と植生を調整しました。',
         bytes,
         build,
       ),
