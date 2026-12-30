@@ -1,12 +1,12 @@
 import { Vector3, Quaternion, Matrix4 } from '../billiards/vendor/three.module.min.js'
-import { tuning, legs, gate, crest, valley, clamp, mix, smooth } from './ride.mjs'
+import { tuning, legs, gate, crest, valley, clamp, mix, smooth, riverRail } from './ride.mjs'
 import { landing, suspension } from './motion.js'
 const { sin, cos, PI } = Math
 export const pit = legs[3].verdict,
   mine = legs[1].opening - 54,
   forest = legs[2].opening - 38,
   ruins = legs[3].opening - 62
-export const shrine = legs[4].opening - 0.8,
+export const shrine = riverRail.threshold,
   end = gate + 16.5
 export const riverContact = tuning.riverContact
 // A turnout is a single turn, with eased curvature at the two joins. The
@@ -122,6 +122,9 @@ export function station(s, side = 1) {
   const f = new Vector3(sin(yaw) * cos(pitch), -sin(pitch), -cos(yaw) * cos(pitch)),
     r = f.clone().cross(up).normalize(),
     u = r.clone().cross(f)
+  return axes(origin, f, r, u)
+}
+function axes(origin, f, r, u) {
   const q = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(r, u, f.clone().negate()))
   return {
     origin,
@@ -132,6 +135,33 @@ export function station(s, side = 1) {
     at: (x = 0, y = 0, z = 0) =>
       origin.clone().addScaledVector(r, x).addScaledVector(u, y).addScaledVector(f, z),
   }
+}
+
+// Build the submerged passage in the level exit's coordinate system.
+// Both the masonry and the two rail heads follow this same quarter circle.
+// At the vertical entry the right axis must come from the branch bearing
+// (the usual tangent cross world-up is zero there).
+export function riverProfile(d) {
+  const { radius, arcStart, arcEnd } = riverRail
+  const angle = clamp((arcEnd - d) / radius, PI / 2)
+  const c = cos(angle),
+    s = sin(angle)
+  return {
+    c,
+    s,
+    angle,
+    y: radius * (1 - c) + Math.max(0, arcStart - d),
+    z: radius * s - Math.max(0, d - arcEnd),
+  }
+}
+export function riverStation(d) {
+  const { arcEnd } = riverRail
+  if (d >= arcEnd) return station(d)
+  const base = station(arcEnd)
+  const { c, s, y, z } = riverProfile(d)
+  const f = base.f.clone().multiplyScalar(c).addScaledVector(base.u, -s)
+  const u = base.u.clone().multiplyScalar(c).addScaledVector(base.f, s)
+  return axes(base.at(0, y, -z), f, base.r, u)
 }
 export function lens(cam) {
   let last = -1,
@@ -145,6 +175,7 @@ export function lens(cam) {
     const damp = (a, b, k) => mix(a, b, snap ? 1 : 1 - Math.exp(-dt * k))
     const leg = legs[stage]
     const falling = phase === 'WRONG' || phase === 'PLUNGE'
+    const rescue = phase === 'RESCUE'
     const onTurn = phase === 'SUSPENSE' && side && d > leg.fork && d < leg.straight
     const turnDistance = d - leg.fork
     const lead =
@@ -154,8 +185,9 @@ export function lens(cam) {
           : 0
         : Math.min(speed * 0.26, 7)
     // Anticipate the crest, then follow the rail tangent into the runout.
-    const look = station(falling ? leg.takeoff : d + (d < valley ? Math.min(lead, 2.25) : lead)),
-      track = station(falling ? leg.takeoff : d)
+    const at = rescue ? riverStation : station
+    const look = at(falling ? leg.takeoff : d + (d < valley ? Math.min(lead, 2.25) : lead)),
+      track = at(falling ? leg.takeoff : d)
     if (falling) track.origin.addScaledVector(track.f, d - leg.takeoff)
     const overPit = stage === 4 && (phase === 'CROSSING' || phase === 'ARRIVAL' || phase === 'WRONG')
     const watch = overPit ? smooth((d - leg.verdict) / 14) * (1 - smooth((d - leg.takeoff) / 13.5)) : 0
@@ -169,13 +201,25 @@ export function lens(cam) {
     const bank = onTurn ? -side * 0.192 * lean * factor : 0
     const idle = phase === 'HOME' && !reduced ? 1 : 0
     const impact = falling ? landing(frame) : null
-    const wheels = impact?.wheels ?? 1
+    const wheels = impact?.wheels ?? (rescue ? smooth(age / 0.24) : 1)
+    const dtHit = rescue ? age - tuning.rockHit : -1
+    const recoil = dtHit > 0 && !reduced && !comfort ? sin(dtHit * 42) * Math.exp(-10 * dtHit) : 0
     const vibration = suspension(frame, onTurn ? lean : 0)
-    const camY = tuning.eye + vibration.heave * wheels + idle * 0.035 * sin(time * 0.8)
+    const camY = tuning.eye + vibration.heave * wheels + idle * 0.035 * sin(time * 0.8) - 0.125 * recoil
     cam.position.copy(track.at(-bank * 0.78 + vibration.sway + idle * 0.053 * sin(time * 0.42), camY))
     if (impact) cam.position.y -= impact.drop
-    const aim = look.f.clone().lerp(track.f, 0.33)
-    cam.lookAt(aim.add(cam.position))
+    if (rescue) {
+      // Ease the gaze out of the dive just ahead of the wheels. Rotate
+      // about the local axle so there is no yaw flip at vertical.
+      const slope = riverProfile(d).angle
+      const upcoming = riverProfile(d + lead).angle
+      cam.quaternion.copy(track.q)
+      const follow = smooth((d - riverRail.start) / 8) * smooth((riverRail.arcEnd - d) / 7)
+      cam.rotateX((slope - upcoming) * (comfort ? 0.74 : 0.36 - 0.36 * follow) - recoil * 0.088)
+    } else {
+      const aim = look.f.clone().lerp(track.f, 0.33)
+      cam.lookAt(aim.add(cam.position))
+    }
     const dip = phase === 'INTRO' ? smooth((d - crest + 5) / 7) * (1 - smooth((d - valley + 6) / 16)) : 0
     cam.rotateX(
       0.042 -

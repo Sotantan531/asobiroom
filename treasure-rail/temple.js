@@ -25,7 +25,7 @@ const ease = (u) => T.MathUtils.smoothstep(u, 0, 1)
 const sides = [-1, 1]
 // The submerged passage overlaps the entrance to the nave. Align that join
 // with complete eight-metre bays, measured back from the treasure gate.
-const hallEntrance = 8 * Math.round((gate - shrine + 6) / 8)
+const hallEntrance = 8 * Math.round((gate - shrine) / 8)
 const turnStart = gate - legs[4].fork
 
 const exitRun = gate - legs[4].straight

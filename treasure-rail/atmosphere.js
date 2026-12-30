@@ -1,7 +1,7 @@
 import * as T from '../billiards/vendor/three.module.min.js'
 import { seed, passageLight } from './surface.js'
-import { station, forest, shrine, riverContact } from './course.js'
-import { smooth, clamp, tuning, crest, contactTime } from './ride.mjs'
+import { station, riverStation, forest, shrine, riverContact } from './course.js'
+import { smooth, clamp, tuning, crest, contactTime, riverRail } from './ride.mjs'
 import { landing } from './motion.js'
 
 const plunge = (f) => f.phase === 'PLUNGE' || (f.phase === 'WRONG' && (f.stage === 2 || f.stage === 3))
@@ -78,16 +78,21 @@ function spray(scene) {
   sheet.frustumCulled = false
   scene.add(sheet)
   return (f) => {
-    const wet = f.stage === 3 && (f.phase === 'CORRECT' || f.phase === 'WRONG')
+    const rescue = f.phase === 'RESCUE'
+    const wet = f.stage === 3 && (rescue || f.phase === 'WRONG')
     const elapsed = f.age - riverContact + (wet ? tuning.plunge : 0)
-    uniforms.opacity.value =
-      f.phase === 'CORRECT' ? 1 - smooth((elapsed - 0.26) / 0.45) : 1 - smooth((elapsed - 0.26) / 0.38)
+    uniforms.opacity.value = rescue
+      ? 1 - smooth((elapsed - 0.26) / 0.29)
+      : 1 - smooth((elapsed - 0.26) / 0.38)
     // Compile at takeoff. Until the spray reaches the lens the two
     // triangles are entirely clipped, with no full-screen shading cost.
-    const escape = f.stage === 3 && f.phase === 'TRANSITION' && Math.abs(f.d - shrine + 12) < 8
-    if (escape) uniforms.opacity.value = 0.57 * (1 - smooth(Math.abs(f.d - shrine + 12) / 7))
+    // Only the rim of the spray follows the rock shards. Keep the hole
+    // and the first view of the torches readable throughout the break.
+    const hit = f.age - tuning.rockHit
+    const escape = rescue && hit > 0 && hit < 0.36
+    if (escape) uniforms.opacity.value = 0.32 * smooth(hit / 0.08) * (1 - smooth((hit - 0.08) / 0.28))
     sheet.visible = ((plunge(f) || wet) && uniforms.opacity.value > 0) || escape
-    uniforms.elapsed.value = escape ? 0.28 + (f.d - shrine + 12) / 32 : elapsed
+    uniforms.elapsed.value = escape ? 0.13 + hit : elapsed
     uniforms.motion.value = f.reduced || f.comfort ? 0.35 : 1
   }
 }
@@ -177,7 +182,7 @@ export function particles(scene) {
   vec3 p=vec3((position.x-.5)*12.+.41*sin(k*6.),-2.1+k*rise,-position.y*33.+2.);
   if(dive>.0){
     p.x*=.51;
-    p.z=-position.y*17.;
+    p.z=1.-mod(position.y*17.-along,17.);
     p.y=5.6*k-1.2;
   }else if(water>.5)p.y-=2.;
   else {
@@ -217,7 +222,7 @@ export function particles(scene) {
     impact(frame)
     friction(frame)
     const { d, time } = frame,
-      s = station(d < forest ? d : Math.floor(d / 8) * 8)
+      s = frame.phase === 'RESCUE' ? riverStation(d) : station(d < forest ? d : Math.floor(d / 8) * 8)
     pts.position.copy(s.origin)
     uniforms.along.value = d - (frame.cut || 0)
     uniforms.depth.value = frame.phase === 'WRONG' && frame.stage < 2 ? landing(frame).drop : 0
@@ -309,8 +314,11 @@ export function effects(f) {
   const { phase, d, stage, age, reduced, boost } = f
   const wind = document.getElementById('wind'),
     wipe = document.getElementById('wipe')
-  const flare = phase === 'CORRECT' && stage !== 3 ? 1 - smooth(age / 0.44) : 0
-  const splash = 1.36 * (1 - smooth(Math.abs(d - shrine + 12) / 6))
+  const flare = phase === 'CORRECT' ? 1 - smooth(age / 0.44) : 0
+  const splash =
+    phase === 'RESCUE' && d > riverRail.hit
+      ? smooth((d - riverRail.hit) / 1.3) * (1 - smooth((d - riverRail.hit - 1.3) / 5))
+      : 0
   const day = 1 - smooth(Math.abs(d - forest) / 9)
   const crash =
     phase === 'WRONG' && !plunge(f)

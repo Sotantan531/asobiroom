@@ -2,7 +2,7 @@ import { createView } from './view.js'
 import { createAudio } from './audio.js'
 import { createHud } from './hud.js'
 import { bank, choose, warmAnswers } from './quiz.mjs'
-import { Journey, zones, lavaPits } from './ride.mjs'
+import { Journey, zones, lavaPits, tuning } from './ride.mjs'
 import { data, save, record, ranks, warning } from './records.js'
 import { bindControls } from './controls.js'
 
@@ -125,6 +125,11 @@ function tick(force = false) {
     const crossed = (t) => from < t && f.age >= t && f.age < t + 0.14
     if (crossed(launch)) vibrate(28)
     if (crossed(contact)) vibrate([62, 28, 34])
+  }
+  if (f.phase === 'RESCUE' && !f.reduced && !f.comfort) {
+    const from = lastFrame?.phase === 'RESCUE' ? lastFrame.age : 0
+    if (from < tuning.rockHit && f.age >= tuning.rockHit && f.age < tuning.rockHit + 0.14)
+      vibrate([55, 24, 27])
   }
   ui.draw(f)
   if (f.phase !== 'RESULT') {

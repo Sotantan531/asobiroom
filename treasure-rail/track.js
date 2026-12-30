@@ -1,5 +1,5 @@
-import { station, end, forest, shrine, routeFrame, routeKey } from './course.js'
-import { tuning, legs, smooth, panelTime, gate, bridgeStart, cliffLip, lavaPits } from './ride.mjs'
+import { station, riverStation, end, forest, shrine, routeFrame, routeKey } from './course.js'
+import { tuning, legs, smooth, panelTime, gate, bridgeStart, cliffLip, lavaPits, riverRail } from './ride.mjs'
 import { Batch, seed } from './surface.js'
 import { bridgeKit, stringers } from './bridge.js'
 import { loft } from './landmarks.js'
@@ -25,11 +25,13 @@ const ends = legs.map((l, i) => l.verdict + cliffLip(i))
 function rails(a, b, mat, high, branch = 1, warm = +(a < forest), supports = a < shrine, crossing = false) {
   const batch = new Batch(),
     rand = seed(Math.floor(a * 411))
-  const n = Math.ceil((b - a) / (a < 0 ? 0.36 : 0.88))
+  const bent = a < riverRail.arcEnd && b > riverRail.start - 5
+  const section = bent ? riverStation : station
+  const n = Math.ceil((b - a) / (a < 0 || bent ? 0.36 : 0.88))
   const width = tuning.gauge * 0.5
   for (let j = 0; j <= n; j++) {
     const d = a + ((b - a) * j) / n,
-      s = station(d, branch)
+      s = section(d, branch)
     for (const x of [-width, width]) {
       const stride = 4 * profile.length
       profile.forEach(([w, h], i) => {
@@ -44,7 +46,7 @@ function rails(a, b, mat, high, branch = 1, warm = +(a < forest), supports = a <
     }
   }
   for (let i = Math.ceil(a / tuning.tie); i * tuning.tie < b; i++) {
-    const s = station(i * tuning.tie, branch),
+    const s = section(i * tuning.tie, branch),
       y = -0.225 - rand() * 0.014
     const { at } = s
     const half = 1.14 + rand() * 0.065
@@ -76,7 +78,7 @@ function rails(a, b, mat, high, branch = 1, warm = +(a < forest), supports = a <
       if (i % 9 === 0)
         batch.beam(at(x + 0.026, -0.088, -0.32), at(x + 0.026, -0.088, 0.32), 0.052, 0.066, 3, 1.3, warm, s.u)
     }
-    if (i % 7 === 0 && supports) {
+    if (i % 7 === 0 && supports && !bent) {
       batch.beam(at(-1.35, -0.46), at(1.35, -0.46), 0.29, 0.33, 1, 0.52, warm, s.u)
       for (const side of [-1, 1]) {
         batch.beam(at(side * 0.96, -0.48), at(side * 1.3, a < 0 ? -4 : -36), 0.25, 0.29, 1, 0.55, warm)

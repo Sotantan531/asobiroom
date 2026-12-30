@@ -12,10 +12,11 @@ import {
   launchTime,
   contactTime,
   gameOverAt,
+  waterDepth,
 } from './ride.mjs'
-import { mine, forest, ruins, shrine } from './course.js'
+import { mine, forest, ruins } from './course.js'
 
-const thresholds = [mine, forest, ruins, shrine - 12]
+const thresholds = [mine, forest, ruins]
 // Leave a short lead-in and raise the brake squeal by three semitones.
 // The offset is in source seconds, independent of the 3.5 s turn.
 const frictionOffset = 0.1
@@ -43,6 +44,7 @@ const samples = {
   debris: ['cavern', 12.23, 15.69, 0.61],
   stone: ['cavern', 13.4, 15.74, 0.62],
   gate: ['cavern', 15.81, 17.96, 0.85],
+  breach: ['cavern', 15.81, 16.46, 0.71],
   splash: ['cavern', 17.99, 18.25, 0.69],
   foam: ['forest', 4.96, 5.2, 0.38],
   spray: ['forest', 4.96, 5.6, 0.31],
@@ -500,8 +502,17 @@ export function createAudio() {
       }
       if (phase === 'ANSWER_LOCKED') play(side ? 'lock' : 'timeout', side)
       if (phase === 'PLUNGE') play('rush')
+      if (phase === 'RESCUE') {
+        // Steel contact is distinct from a correct answer. Schedule the
+        // impact and the rush of escaping water on the same clock as the wall.
+        if (age < 0.15) play('connect')
+        const hit = age - tuning.rockHit
+        foley('fracture', hit)
+        play('spray', 0, hit - 0.035)
+        play('breach', 0, hit - 0.102)
+      }
       if (phase === 'CORRECT') {
-        play(stage === 3 ? 'connect' : 'gem')
+        play('gem')
         play('warp')
         if (stage === 4) {
           play('gate')
@@ -532,10 +543,6 @@ export function createAudio() {
           play('stone', 0, impact)
           foley('portcullis', impact + 0.02)
         }
-      }
-      if (phase === 'TRANSITION' && stage === 3) {
-        // Trigger at the engraved seam, 22 m before the temple threshold.
-        foley('fracture', (d - (shrine - 22)) / legs[stage].pace)
       }
       if (phase === 'TRANSITION' && stage === 4) foley('scatter', age - (2.96 - tuning.correct))
       if (phase === 'FINISH') {
@@ -595,14 +602,7 @@ export function createAudio() {
       }
     }
     if (phase === 'WRONG' && stage === 2 && crossed(edge) && age < edge + 0.17) play('break')
-    if (phase === 'TRANSITION') {
-      if (stage === 1 && crossed(2.6)) play('rush')
-      if (stage === 3 && !enter) {
-        const exit = thresholds[stage]
-        if (last.d < exit - 18 && d >= exit - 18) play('gate')
-        if (last.d < exit && d >= exit) play('spray')
-      }
-    }
+    if (phase === 'TRANSITION' && stage === 1 && crossed(2.6)) play('rush')
   }
 
   function update(frame) {
@@ -623,20 +623,27 @@ export function createAudio() {
     const dive = intro ? smooth((frame.d - crest) / 18) * smooth((valley + 26 - frame.d) / 30) : 0
     const launch = intro ? smooth(speed / 5) : 1
     // Crossfade at the actual mouth of the passage, including in practice.
+    const rescue = phase === 'RESCUE'
     const crossing =
-      phase !== 'TRANSITION' || stage === 4
-        ? 0
-        : stage === 3
-          ? smooth((frame.d - thresholds[stage] + 8) / 16)
-          : smooth((frame.d - thresholds[stage] + 25) / 35)
+      stage === 3
+        ? rescue
+          ? 1 - waterDepth(frame.d)
+          : Number(sprint)
+        : phase === 'TRANSITION' && stage < 3
+          ? smooth((frame.d - thresholds[stage] + 25) / 35)
+          : 0
     const hold = phase === 'SUSPENSE'
     const lock = phase === 'ANSWER_LOCKED'
     const bridge = phase === 'CROSSING',
       arrival = phase === 'ARRIVAL'
     const slow = bridge || arrival || (stage === 4 && (wrong || sprint))
-    const quiet = hold && stage !== 4 ? 1 - smooth((age - tuning.suspense + 0.54) / 0.3) : 1
+    const quiet = rescue
+      ? 1 - 0.77 * smooth((age - tuning.rescue + 0.51) / 0.29)
+      : hold && stage !== 4
+        ? 1 - smooth((age - tuning.suspense + 0.54) / 0.3)
+        : 1
     const atSurface = wrong && (stage === 3 || age >= contactTime(stage))
-    const submerged = stage === 3 && (sprint || (plunge && age >= tuning.riverContact))
+    const submerged = rescue || (plunge && age >= tuning.riverContact)
     const water = submerged ? 1 - crossing : 0
     const edge = launchTime(stage)
     const airborne = plunge ? !submerged : wrong && !atSurface && age >= edge
@@ -652,6 +659,7 @@ export function createAudio() {
     else if (lock) intensity = 0.64
     else if (hold) intensity = 0.43 - 0.23 * (1 - quiet)
     else if (plunge) intensity = 0.19 - 0.13 * smooth((age - 0.85) / 0.43)
+    else if (rescue) intensity = (0.14 + 0.26 * smooth(age / 1.25) - 0.22 * crossing) * quiet
     else if (bridge) intensity = mix(0.43, 0.074, smooth(age / tuning.easeIn))
     else if (arrival) intensity = 0.09
     else if (stage === 4 && sprint) intensity = 0.05
@@ -668,12 +676,12 @@ export function createAudio() {
     const v = clamp(speed / 40)
     layer(
       'bubbles',
-      atSurface && stage < 4 ? (stage < 2 ? 0.26 : 0.19) : water * (sprint ? 0.48 : 0.19),
+      atSurface && stage < 4 ? (stage < 2 ? 0.26 : 0.19) : water * (rescue ? 0.48 : 0.19),
       0.65 + 0.35 * v,
       720 + 560 * v,
       0.07,
     )
-    const rolling = speed > 0 && !airborne && !atSurface && (!submerged || sprint)
+    const rolling = speed > 0 && !airborne && !atSurface && !plunge
     const roll = rolling
       ? volume * launch * (1 + 0.42 * dive - 0.38 * water) * (slow ? smooth(speed / 3) : 1)
       : 0
@@ -695,7 +703,7 @@ export function createAudio() {
         : v * v * volume * 0.25 * (1 - water) + 0.058 * outside + 0.066 * dive
     layer('wind', gust, 1, 240 + 1050 * (airborne ? fall : v) + 820 * dive, 0.052)
     if (intro || !last || last.stage !== stage || last.phase !== phase) {
-      const echoLevel = (stage < 2 || stage === 4) && !hold ? 0.24 : 0.06
+      const echoLevel = (stage < 2 || stage === 4 || (stage === 3 && sprint)) && !hold ? 0.24 : 0.06
       echoSend.gain.setTargetAtTime(mix(echoLevel + 0.13 * dive, 0.025, outside), ctx.currentTime, 0.071)
     }
     last = frame

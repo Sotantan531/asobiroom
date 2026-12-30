@@ -172,6 +172,16 @@ async () => {
   check(document.querySelector('#controls').hidden && document.querySelector('#reveal').hidden,'timeout end')
   const banner = document.querySelector('#reveal')
   const progress = document.querySelector('#hud')
+  for (const phase of ['PLUNGE','RESCUE']) {
+    for (const age of (phase==='PLUNGE'?[0,1.34,1.599]:[0,.45,1.46,2.359])) {
+      display({phase,stage:3,age,practice:true,side:1})
+      check(banner.hidden && progress.hidden && document.querySelector('#controls').hidden,
+            'no early verdict at '+phase+' '+age)
+    }
+  }
+  display({phase:'CORRECT',stage:3,age:.15})
+  check(!banner.hidden && !document.querySelector('#stamp').hidden, 'verdict inside the temple')
+  bounds('#stamp img')
   for (const [stage,practice,side,reduced,comfort] of [
     [0,true,1,false,false], [1,false,0,false,false], [3,false,0,true,false], [4,true,-1,false,true], [2,false,-1,false,false]
   ]) {

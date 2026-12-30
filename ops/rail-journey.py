@@ -77,10 +77,17 @@ with sync_playwright() as p:
    shot('cliff')
    step(300,'PLUNGE')
    shot('splash')
-   step(200,'CORRECT')
-   step(1300,'CORRECT')
+   step(200,'RESCUE')
+   step(570,'RESCUE')
    shot('submerged')
-   step(100,'TRANSITION')
+   for ms,name in [(700,'rock'),(260,'breakthrough'),(670,'inside-temple')]:
+    before=step(ms,'RESCUE')
+    assert not before['win'] and before['score']==state['score'] and pg.locator('#stamp').is_hidden()
+    shot(name)
+   step(160,'CORRECT')
+   step(410,'CORRECT')
+   shot('shrine-correct')
+   step(990,'TRANSITION')
   elif i in [0,4]:
    if i==4:
     for ms,name in [(800,'bridge-start'),(2000,'bridge'),(1799,'bridge-end')]:
@@ -103,7 +110,7 @@ with sync_playwright() as p:
    assert state['score']>=5000
    shot('result')
   elif i in (1,3):
-   step(3100,'TRANSITION')
+   step(3100 if i==1 else 740,'TRANSITION')
    shot('daylight' if i==1 else 'shrine')
    step(700,'RUNNING')
   else:step(3800,'RUNNING')
@@ -114,11 +121,11 @@ with sync_playwright() as p:
  shot('edge')
  step(800,'WRONG')
  shot('fall')
- step(990,'WRONG')
+ step(1500,'WRONG')
  shot('lava')
- step(1460,'WRONG')
+ step(1610,'WRONG')
  shot('gameover')
- step(1200,'RESULT')
+ step(1670,'RESULT')
  shot('loss')
  print('errors',errors)
  assert not errors

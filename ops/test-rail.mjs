@@ -20,6 +20,9 @@ import {
   legs,
   mouth,
   pose,
+  riverRail,
+  transitionTime,
+  waterDepth,
   tuning,
   valley,
   zones,
@@ -27,6 +30,7 @@ import {
 import { readFileSync } from 'node:fs'
 import {
   routeFrame,
+  riverStation,
   forkAngle,
   forkShortening,
   forkX,
@@ -47,6 +51,7 @@ import { createWorld } from '../treasure-rail/world.js'
 import { chasms } from '../treasure-rail/chasm.js'
 import { basins } from '../treasure-rail/basin.js'
 import { seal } from '../treasure-rail/seal.js'
+import { submerged } from '../treasure-rail/underwater.js'
 import { windfall } from '../treasure-rail/treasure.js'
 import { Batch, seed, surfaces } from '../treasure-rail/surface.js'
 import {
@@ -174,17 +179,16 @@ test('wheel sparks track the outside rail only during the metal sound, with no m
   }
 })
 
-test('submerged seal and coin waves reset on retries and respond to reduced motion', () => {
-  const exit = shrine - 12
-  const gate = seal({ uniforms: {} }, exit, exit - legs[3].takeoff)
+test('submerged rock and coin waves reset on retries and respond to reduced motion', () => {
+  const gate = seal({ uniforms: {} })
   const [stone, bubbles] = gate.children
-  const update = (age, reduced) => gate.update({ ...pose(3, 'TRANSITION', age), reduced })
-  update(3, false)
+  const update = (age, reduced) => gate.update({ ...pose(3, 'RESCUE', age), reduced })
+  update(1.46, false)
   assert(gate.visible && bubbles.visible)
   near(stone.material.uniforms.t.value, 0)
-  update(3.05, true)
+  update(1.51, true)
   assert(gate.visible && !bubbles.visible)
-  update(3.8, false)
+  update(2.36, false)
   assert(!gate.visible)
   update(0, false)
   assert(!gate.visible)
@@ -621,7 +625,7 @@ function journey({ miss = -1, empty = false, practice = -1 }) {
         continue
       }
     }
-    if (['ANSWER_LOCKED', 'SUSPENSE', 'PLUNGE', 'CROSSING', 'ARRIVAL'].includes(phase)) {
+    if (['ANSWER_LOCKED', 'SUSPENSE', 'PLUNGE', 'RESCUE', 'CROSSING', 'ARRIVAL'].includes(phase)) {
       assert(round.locked)
       assert.equal(round.ok, expected)
       assert(!j.select(round.side === 1 ? -1 : 1, since + 1))
@@ -653,6 +657,14 @@ function journey({ miss = -1, empty = false, practice = -1 }) {
           assert.equal(frame.score, score)
           near(frame.d, legs[3].verdict + (28.5 * ms) / 1000)
         }
+      }
+      if (phase === 'RESCUE') {
+        assert.equal(stage, 3)
+        assert(expected)
+        assert.equal(duration, 2360)
+        assert(!j.frame(t - 1).win)
+        near(j.frame(since + 1460).d, riverRail.hit)
+        assert(j.frame(t - 1).d > shrine)
       }
     }
     if (phase === 'CORRECT' || phase === 'WRONG') {
@@ -711,7 +723,8 @@ test('Q4: success, wrong choices and timeouts all fall into the water before the
     assert.deepEqual(loss.slice(0, untilImpact.length), untilImpact)
     assert.equal(loss[untilImpact.length], 'WRONG')
   }
-  assert.equal(clear[untilImpact.length], 'CORRECT')
+  assert.deepEqual(clear.slice(untilImpact.length, untilImpact.length + 2), ['RESCUE', 'CORRECT'])
+  for (const loss of [fail, timeout]) assert(!loss.includes('RESCUE'))
   assert.equal(clear.at(-2), 'FINISH')
 })
 
@@ -857,11 +870,12 @@ for (const side of [-1, 1]) {
           ['ANSWER_LOCKED', 4],
           ['SUSPENSE', l.hold],
           ['PLUNGE', 1.6],
+          ['RESCUE', 2.36],
           ['WRONG', lossDuration(stage)],
           ['CORRECT', 1.4],
-          ['TRANSITION', 2.8],
+          ['TRANSITION', transitionTime(stage)],
         ]) {
-          if (phase === 'PLUNGE' && stage !== 3) continue
+          if ((phase === 'PLUNGE' || phase === 'RESCUE') && stage !== 3) continue
           for (let i = 0; i / 40 < span; i++) {
             const age = i / 40
             const f = { phase, age, side, stage, time: (t += 0.025), ...pose(stage, phase, age) }
@@ -929,7 +943,7 @@ test('all five rides maintain 28.5 m/s from the countdown through the turn and t
     }
     near(leg.takeoff, startD)
     near(leg.takeoff - leg.verdict, stage === 3 ? 45.6 : 0)
-    for (const phase of ['CORRECT', 'WRONG']) {
+    for (const phase of [stage === 3 ? 'RESCUE' : 'CORRECT', 'WRONG']) {
       const first = pose(stage, phase, 0)
       near(first.speed, 28.5)
       near(first.d, leg.takeoff)
@@ -950,8 +964,8 @@ test('all four transfers hold the same speed and field of view through the next 
       ['ANSWER_LOCKED', 4],
       ['SUSPENSE', 6],
     ]
-    if (stage === 3) intervals.push(['PLUNGE', 1.6])
-    if (stage < 4) intervals.push(['CORRECT', 1.4], ['TRANSITION', 3.8])
+    if (stage === 3) intervals.push(['PLUNGE', 1.6], ['RESCUE', 2.36])
+    if (stage < 4) intervals.push(['CORRECT', 1.4], ['TRANSITION', stage === 3 ? 1.44 : 3.8])
     for (const [phase, span] of intervals) {
       for (let i = 0; i <= 60; i++) {
         const age = (span * i) / 60
@@ -1005,11 +1019,13 @@ test('after lock, every ride turns for 3.5 s then runs straight for 1.5 s before
       const choice = prompt + (success ? 0 : 4999)
       assert(ride.select(success ? -1 : 1, choice))
       const begin = choice + 4000
+      const revealedAt =
+        stage === 4 ? (success ? 13600 : 10600) : stage === 3 ? (success ? 9960 : 7600) : 6000
       function at(ms, phase) {
         ride.tick(begin + ms)
         const frame = ride.frame(begin + ms)
         assert.equal(frame.phase, phase, 'phase at ' + ms + ' ms, Q' + (stage + 1))
-        if (ms < (stage === 4 ? (success ? 13600 : 10600) : stage === 3 ? 7600 : 6000)) {
+        if (ms < revealedAt) {
           assert(!frame.win)
           assert.equal(frame.cliff, phase === 'PLUNGE')
           assert.equal(ride.history.length, 0)
@@ -1033,6 +1049,12 @@ test('after lock, every ride turns for 3.5 s then runs straight for 1.5 s before
         near(at(6000, 'PLUNGE').age, 0)
         near(at(7340, 'PLUNGE').age, tuning.riverContact)
         at(7599, 'PLUNGE')
+        if (success) {
+          near(at(7600, 'RESCUE').d, riverRail.start)
+          near(at(9060, 'RESCUE').d, riverRail.hit)
+          assert(at(9550, 'RESCUE').d > shrine)
+          at(9959, 'RESCUE')
+        }
       }
       if (stage === 4) {
         near(at(6000, 'CROSSING').d, leg.verdict)
@@ -1043,7 +1065,7 @@ test('after lock, every ride turns for 3.5 s then runs straight for 1.5 s before
           at(13599, 'ARRIVAL')
         }
       }
-      const revealed = at(stage === 4 ? (success ? 13600 : 10600) : stage === 3 ? 7600 : 6000, verdict)
+      const revealed = at(revealedAt, verdict)
       near(revealed.d, success ? leg.success : leg.takeoff)
       assert.equal(revealed.cliff, !success)
       assert.equal(revealed.win, success)
@@ -1172,7 +1194,7 @@ function* afterCorrect(stage, step) {
   let elapsed = 0
   for (const [zone, phase, duration] of [
     [stage, 'CORRECT', tuning.correct],
-    [stage, 'TRANSITION', final ? 2.85 : tuning.transition],
+    [stage, 'TRANSITION', transitionTime(stage)],
     ...onward,
   ]) {
     const count = Math.ceil(duration / step)
@@ -1347,9 +1369,10 @@ test('the rail cutoff stays at 16 m in every stage, phase and outcome', () => {
       ['ANSWER_LOCKED', tuning.lock],
       ['SUSPENSE', legs[stage].hold],
       ['PLUNGE', tuning.plunge],
+      ['RESCUE', tuning.rescue],
       ['CORRECT', tuning.correct],
       ['WRONG', lossDuration(stage)],
-      ['TRANSITION', stage === 4 ? 2.85 : tuning.transition],
+      ['TRANSITION', transitionTime(stage)],
       ['FINISH', tuning.finish],
       ['RESULT', 4],
     ]) {
@@ -1391,8 +1414,9 @@ test('the shader lighting range stays fixed from the opening through failure or 
     [0, 'SUSPENSE', 2.75],
     [0, 'WRONG', 0.4],
     [3, 'PLUNGE', 1.34],
+    [3, 'RESCUE', 0.75],
     [3, 'CORRECT', 1.2],
-    [3, 'TRANSITION', 2],
+    [3, 'TRANSITION', 1.25],
     [4, 'RUNNING', 0.4],
     [4, 'QUESTION_INTRO', 0.4],
     [4, 'FINISH', 1],
@@ -1561,6 +1585,93 @@ test('Q4 uses the same fall and water impact for either verdict on the same side
   for (const side of [-1, 1]) assert.deepEqual(snapshot(side, side), snapshot(side, -side))
 })
 
+test('Q4 catches a vertical fall on one constant-radius quarter turn on every bearing', () => {
+  const { start, arcStart, arcEnd, radius, hit, wall, threshold } = riverRail
+  near(arcEnd - arcStart, (Math.PI * radius) / 2)
+  assert(arcEnd < hit && hit < wall && wall < threshold && threshold < legs[3].success)
+  near(waterDepth(hit), 1)
+  near(waterDepth(threshold), 0)
+  const cam = new PerspectiveCamera(61, 16 / 9, 0.05, 200)
+  for (let mask = 0; mask < 16; mask++) {
+    const routes = legs.slice(0, 4).map((_, i) => (mask & (1 << i) ? 1 : -1))
+    routeFrame(routes)
+    const direct = lens(cam)
+    const exit = station(arcEnd)
+    const centre = exit.at(0, radius)
+    near(riverStation(start).f.y, -1)
+    near(riverStation(start).u.dot(exit.f), 1)
+    near(riverStation((arcStart + arcEnd) / 2).f.y, -Math.SQRT1_2)
+    near(riverStation(arcEnd).f.dot(exit.f), 1)
+    for (let i = 0; i <= 32; i++) {
+      const d = arcStart + ((arcEnd - arcStart) * i) / 32
+      const row = riverStation(d)
+      near(row.origin.distanceTo(centre), radius)
+      near(row.r.dot(exit.r), 1)
+      near(row.f.dot(row.u), 0)
+      const delta = riverStation(d + 0.001).origin.sub(riverStation(d - 0.001).origin)
+      near(delta.length(), 0.002)
+      near(delta.normalize().dot(row.f), 1)
+    }
+    let prev
+    for (let tick = 0; tick <= 236; tick++) {
+      const age = tick / 100
+      const f = { stage: 3, phase: 'RESCUE', age, time: age, ...pose(3, 'RESCUE', age) }
+      near(f.d, start + 28.5 * age)
+      near(f.speed, 28.5)
+      direct(f, true)
+      const look = cam.getWorldDirection(new Vector3())
+      near(look.dot(exit.r), 0)
+      if (prev) assert(prev.dot(look) > 0.997, 'camera jumped on the quarter turn')
+      if (tick === 24) assert(look.y < -0.98)
+      if (tick === 146) {
+        near(f.d, hit)
+        assert(look.dot(exit.f) > 0.99)
+        near(station(wall).origin.sub(cam.position).dot(exit.f), 2.85)
+      }
+      prev = look
+    }
+  }
+})
+
+test('the underwater arch leaves the track clear and the rock blocks the exit before impact', () => {
+  const mat = new MeshBasicMaterial({ side: DoubleSide })
+  mat.uniforms = {}
+  const scene = submerged(mat)
+  const [walls, rock] = scene.children
+  const [slabs] = rock.children
+  const { start, arcEnd, hit } = riverRail
+  const origin = station(arcEnd).origin
+  const ray = new Raycaster()
+  scene.update({ d: hit - 0.01 })
+  scene.updateMatrixWorld(true)
+  assert(rock.visible && slabs.material.uniforms.t.value < 0)
+  for (let d = start; d <= hit; d += 0.5) {
+    const row = riverStation(d)
+    for (const x of [-0.8, 0, 0.8]) {
+      ray.set(row.at(x, tuning.eye).sub(origin), row.f)
+      ray.far = 3
+      assert.equal(ray.intersectObject(walls, false).length, 0, 'blocked water route at ' + (d - start))
+    }
+  }
+  for (const x of [-1.4, -0.5, 0, 0.5, 1.4]) {
+    for (const h of [0.3, tuning.eye, 2.7]) {
+      ray.set(station(hit).at(x, h).sub(origin), station(hit).f)
+      ray.far = 5
+      const surfaces = ray.intersectObject(slabs, false)
+      assert(surfaces.length && surfaces[0].distance > 1.8, 'gap or premature impact on the rock')
+    }
+  }
+  for (const key of ['pivot', 'impulse']) {
+    const a = slabs.geometry.getAttribute(key)
+    assert.equal(a.count, slabs.geometry.getAttribute('position').count)
+    assert(a.array.every(Number.isFinite))
+  }
+  scene.traverse((o) => {
+    o.geometry?.dispose()
+    o.material?.dispose()
+  })
+})
+
 test('Q4 rails stop at the lip of the plunge and return only after a successful water landing', () => {
   const group = new Group(),
     mat = new MeshBasicMaterial(),
@@ -1597,10 +1708,10 @@ test('Q4 rails stop at the lip of the plunge and return only after a successful 
         assert(!hasRails(group, station(takeoff + 8)))
       }
       for (const age of [0, 0.1, 0.25, 0.75, 1.2]) {
-        const frame = render(win ? 'CORRECT' : 'WRONG', age)
-        if (!age) assert.equal(hasRails(group, station(takeoff)), win)
-        if (age <= 0.25) assert.equal(hasRails(group, station(takeoff + 8)), win)
-        for (const offset of [1, 8, 15]) assert.equal(hasRails(group, station(frame.d + offset)), win)
+        const frame = render(win ? 'RESCUE' : 'WRONG', age)
+        if (!age) assert.equal(hasRails(group, riverStation(takeoff)), win)
+        if (age <= 0.25) assert.equal(hasRails(group, riverStation(takeoff + 8)), win)
+        for (const offset of [1, 8, 15]) assert.equal(hasRails(group, riverStation(frame.d + offset)), win)
       }
     }
   }
@@ -1693,6 +1804,32 @@ test('locking the answer preserves wheel phase at any time, including timeouts',
     j.tick(end)
     const after = j.frame(end)
     near(after.d - after.cut, prev.d + (28.5 * (end - time)) / 1000)
+  }
+})
+
+test('both lava pits and river plunges look steeply down without tipping past vertical', () => {
+  const cam = new PerspectiveCamera(60, 16 / 9, 0.05, 200)
+  for (const stage of [0, 1, 2, 3]) {
+    const phase = stage === 3 ? 'PLUNGE' : 'WRONG'
+    const edge = launchTime(stage)
+    const direct = lens(cam)
+    const angle = (u, comfort = false) => {
+      const age = edge + (contactTime(stage) - edge) * u
+      const frame = { stage, phase, age, time: age, comfort, ...pose(stage, phase, age) }
+      direct(frame, true)
+      const look = cam.getWorldDirection(new Vector3())
+      assert(look.z < 0 && Math.abs(look.x) < 1e-6)
+      return (Math.asin(-look.y) * 180) / Math.PI
+    }
+    let prev = angle(0)
+    for (let i = 1; i <= 90; i++) {
+      const tilt = angle(i / 100)
+      assert(tilt >= prev - 0.001 && tilt < prev + 2)
+      prev = tilt
+    }
+    assert(angle(0.5) > 65)
+    near(angle(0.9), stage < 2 ? 82.4 : 87, 0.25)
+    assert(angle(0.9, true) < 47)
   }
 })
 

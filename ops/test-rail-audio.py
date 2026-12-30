@@ -287,7 +287,7 @@ mix = '''async ({mode,route}) => {
   // New arrivals must be silent on the wrong path. Compare sample launch
   // times (including any offset for a late frame) to the simulation clock.
   for (const [duration,stage,phase,delay] of [
-    [.91,3,'TRANSITION',3], [1.27,4,'TRANSITION',2.96-tuning.correct], [1.89,4,'FINISH',0],
+    [.91,3,'RESCUE',tuning.rockHit], [1.27,4,'TRANSITION',2.96-tuning.correct], [1.89,4,'FINISH',0],
   ]) {
     const markers=timeline.filter(p=>p.phase===phase && p.stage===stage)
     const clips=eventsPlayed.filter(e=>!e.loop && Math.abs(e.duration-duration)<.0001)
@@ -317,7 +317,9 @@ mix = '''async ({mode,route}) => {
   if (cliff) {
     const start=timeline.find(p=>p.phase==='PLUNGE').onset
     const verdict=timeline.find(p=>p.phase==='CORRECT'||p.phase==='WRONG').onset
-    if(Math.abs(verdict-start-1.6)>1e-6 || Math.abs(start-timeline.find(p=>p.phase==='SUSPENSE').onset-6)>1e-6)
+    const catchAt=start+1.6
+    const recovered=timeline.find(p=>p.phase==='RESCUE')
+    if(Math.abs(verdict-catchAt-(mode==='underwater'?2.36:0))>1e-6 || Math.abs(start-timeline.find(p=>p.phase==='SUSPENSE').onset-6)>1e-6)
       throw Error('Fourth question must fall after the full straight and turn')
     const cues=(offset)=>eventsPlayed.filter(e=>e.when>=start && e.offset===offset).map(e=>e.when)
     const splashes=cues(17.99), bubbles=cues(6.46), rails=cues(.13)
@@ -326,9 +328,14 @@ mix = '''async ({mode,route}) => {
       throw Error('Expected a single water impact and no second brake')
     water={start,splashes,bubbles,verdict,rails}
     if(mode==='underwater') {
-      if(rails.length!==1 || rails[0]<verdict || rails[0]>verdict+.053 || !cues(10.39).length)
-        throw Error('Submerged wheels must resume at the verdict, then enter the shrine')
-    } else if(rails.length || cues(11.92).length || !eventsPlayed.some(e=>!e.loop && e.offset>=5.08 && e.offset<5.15 && e.when>=verdict))
+      const success=eventsPlayed.filter(e=>!e.loop && e.when>=start && e.offset===0 && Math.abs(e.duration-5.5)<.05)
+      const hit=catchAt+1.46
+      const flames=cues(10.39)
+      if(!recovered||Math.abs(recovered.onset-catchAt)>1e-6||rails.length!==1 || rails[0]<catchAt-1/rate || rails[0]>catchAt+.053 ||
+         flames.length!==1 || flames[0]<hit-1/rate || flames[0]>=verdict || success.length!==1 || success[0].when<verdict-1/rate || success[0].when>verdict+.053)
+        throw Error('Expected water rail, collision, flame and verdict in order '+JSON.stringify({success,hit,flames,rails,verdict}))
+      water.temple=[catchAt,hit,flames[0],success[0].when]
+    } else if(recovered || rails.length || cues(10.39).length || cues(11.92).length || !eventsPlayed.some(e=>!e.loop && e.offset>=5.08 && e.offset<5.15 && e.when>=verdict))
       throw Error('River loss should surface with a wash, no loss music or wheels')
     for (let ch=0;ch<2;ch++) {
       const samples=output.getChannelData(ch)

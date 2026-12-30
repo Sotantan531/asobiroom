@@ -1,24 +1,23 @@
 import { Group, Vector3 } from '../billiards/vendor/three.module.min.js'
 import { Batch, seed } from './surface.js'
 import { boulder, loft } from './landmarks.js'
-import { shrine } from './course.js'
-import { legs } from './ride.mjs'
+import { riverProfile } from './course.js'
+import { riverRail, smooth } from './ride.mjs'
 import { seal } from './seal.js'
 
 const { sin, cos, PI, abs } = Math
 const at = (x, y, distance) => new Vector3(x, y, -distance)
 const sides = [-1, 1]
 const bank = (s, side) => 3.65 + 0.41 * sin(s * 0.32 + side) + 0.22 * cos(s * 0.78 - side)
-const waterline = (s, x) => 4.35 + 0.098 * cos(s * 1.7 + x) + 0.07 * sin(s * 0.86 - 2 * x)
-
-// A continuous fluted channel under a rippling ceiling. The narrow ledges
-// intersect the sand at each edge, even where the banks bow out.
+const back = -riverRail.radius - 5.6
+// The river bed and columns stay level while the rail curves past them.
+// Daylight filters through the upper surface, far above the sunken arch.
 function trench(b, end, rand) {
-  const count = Math.ceil((end + 6) / 0.88)
+  const count = Math.ceil((end - back) / 0.88)
   let floor, top
   const walls = { '-1': null, 1: null }
   for (let j = 0; j <= count; j++) {
-    const s = -6 + ((end + 6) * j) / count
+    const s = back + ((end - back) * j) / count
     const bed = [],
       water = []
     const add = (row, prev, p, u, v, mat, ao) => {
@@ -35,18 +34,25 @@ function trench(b, end, rand) {
         abs(x) ** 2 * (0.031 + rand() * 0.02)
       const shade = 0.46 + 0.27 * Math.min(1, abs(x)) + rand() * 0.13
       add(bed, floor, at(x, y, s), x * 0.31, s * 0.27, 8, shade)
-      add(water, top, at(x, waterline(s, x), s), x * 0.16, s * 0.16, 12, 1)
+      add(water, top, at(x, 28.2 + 0.16 * cos(s + x), s), x * 0.17, s * 0.18, 12, 1)
     }
     floor = bed
     top = water
     for (const side of sides) {
       const row = []
-      for (let i = 0; i <= 10; i++) {
-        const ledge =
-          0.23 * cos(i * 2.53 + s * 0.4) + 0.13 * sin(i * 0.21 + s * 1.34) + 0.21 * (rand() - 0.5)
-        const x = side * (bank(s, side) + ledge - 0.39 * cos(i * 0.61))
-        const y = i * 0.705 - 1.65 + 0.27 * rand()
-        add(row, walls[side], at(x, y, s), s * 0.253, i * 0.21, 7, 0.67 + ledge * 0.23 + i * 0.057)
+      for (let i = 0; i <= 36; i++) {
+        const ledge = 0.23 * cos(i * 2.53 + s * 0.4) + 0.13 * sin(i * 0.21 + s * 1.34) + 0.21 * (rand() - 0.5)
+        const x = side * (bank(s, side) + ledge - 0.39 * cos(i * 0.61) + 0.76 * smooth(i / 18))
+        const y = i * 0.87 - 1.65 + 0.27 * rand()
+        add(
+          row,
+          walls[side],
+          at(x, y, s),
+          s * 0.253,
+          i * 0.21,
+          7,
+          0.71 + ledge * 0.23 + Math.min(i, 10) * 0.059,
+        )
       }
       walls[side] = row
     }
@@ -179,30 +185,72 @@ function kelp(b, root, rand) {
 
 export function submerged(material) {
   const group = new Group()
-  group.name = '水没した参道'
+  group.name = '水中の四分円'
   const b = new Batch(),
     rand = seed(63196)
-  const exit = shrine - 12
-  const end = exit - legs[3].takeoff
+  const end = riverRail.wall - riverRail.arcEnd + 1.6
   trench(b, end, rand)
-  // Staggered remnants between intact arches. The last arch frames the
-  // emergence exactly where the underwater ceiling gives way to daylight.
-  const arches = [8.4, 21, 47.8, 56.7, 86.2, 106.9, end - 1.5]
-  for (const s of arches) arch(b, s, rand)
+  arch(b, 1.5, rand)
+  // The fracture sits inside the cliff, with an irregular stone lintel
+  // above it. The water and the later temple hall overlap behind that rim.
+  for (let i = -3; i <= 3; i++) {
+    const s = end - 1.55 + 0.38 * sin(i * 1.27)
+    const x = i * 1.49
+    const y = 5.38 + 0.48 * cos(i * 1.9)
+    loft(
+      b,
+      at(x, y, s),
+      [
+        [-1.1, 0.24],
+        [0, 1.28],
+        [4, 1.84],
+        [12, 1.76],
+        [24, 2.5],
+      ],
+      10,
+      7,
+      rand,
+      0.18,
+      1.2,
+      0,
+    )
+    boulder(b, at(x, y - 0.08, s - 1.1), 1.18, 1.96, 7, rand, 0)
+    kelp(b, at(x, y + 0.1, s - 1.73), rand)
+  }
   for (const side of sides) {
-    for (let s = 2 + rand() * 4; s < end - 3; s += 5.1 + rand() * 4.1)
-      if (!arches.some((d) => abs(d - s) < 2.4))
-        column(b, side * (2.5 + rand() * 0.41), s, 0.44 + rand() * 2.95, false, rand)
-    for (let s = 0; s < end - 2; s += 2.3 + rand() * 1.3) {
+    // Uneven tops and trailing weeds give the descending rider a scale cue.
+    for (let s = back + 1; s < -1; s += 3.3 + rand() * 1.1) {
+      const h = 1.81 + rand() * 3.4 + 18 * smooth((-s - 4) / 16)
+      column(b, side * (2.61 + rand() * 0.4), s, h, false, rand)
+    }
+    for (let s = back; s < end; s += 1.65 + rand() * 1.06) {
       const size = 0.47 + rand() * 0.68
       const x = side * (2.04 + size * 1.05 + rand() * 0.33)
       boulder(b, at(x, -0.48, s), size, 0.91 + rand() * 2.87, 7, rand, 0)
       const pebble = 0.18 + rand() * 0.42
       boulder(b, at(side * (1.73 + pebble * 0.87), -0.94, s + 0.34), pebble, pebble * 1.21, 8, rand, 0)
       kelp(b, at(side * (1.989 + rand() * 0.33), -0.96, s - 0.52), rand)
+      for (let y = 1; y < 26; y += 2.6 + rand() * 2.7) {
+        const x = side * (3.5 + rand() * 0.55)
+        const size = 0.54 + rand() * 0.64
+        boulder(b, at(x, y, s), size, 1.5 + rand() * 1.76, 7, rand, 0)
+        if (rand() < 0.64) kelp(b, at(x - side * 0.48, y + 0.57, s), rand)
+      }
     }
   }
-  const gate = seal(material, exit, end)
+  // Anchor the hanging track on transverse girders. Every tie, including
+  // those in the upright section, uses the same local normal as the rails.
+  for (let d = riverRail.start; d < riverRail.arcEnd; d += 4.63) {
+    const { y, z, s, c } = riverProfile(d)
+    const normal = new Vector3(0, c, -s)
+    const p = (x, h) => new Vector3(x, y + c * h, z - s * h)
+    b.beam(p(-5, -0.44), p(5, -0.44), 0.38, 0.32, 1, 0.62, 0, normal)
+    for (const dir of sides) {
+      b.beam(p(dir * 1.4, -0.54), p(dir * 3.9, -1.9), 0.175, 0.24, 3, 0.83, 0, normal)
+      b.beam(p(dir * 1.19, -0.44), p(dir * 1.33, -0.44), 0.42, 0.39, 3, 1, 0, normal)
+    }
+  }
+  const gate = seal(material)
   group.add(b.build(material), gate)
   group.update = (frame) => gate.update(frame)
   return group

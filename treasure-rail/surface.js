@@ -207,7 +207,7 @@ void main(){
  }
  // Both arms of a switch can leave the headlamp beam sideways.
  // Darken the metal and timber without punching holes in either.
- if(rail)exposed=mix(exposed,shadeColour,smoothstep(sight-6.,sight-1.,length(local.xz)));
+ if(rail)exposed=mix(exposed,shadeColour,smoothstep(sight-6.,sight-1.,mix(length(local.xz),dist,immersion)));
  if(bridge>0.&&rail){
    vec3 torch=vec3(1.16,.85,.57)*(.94+.19*cos(pos.z*1.62)+.12*sin(t*4.+pos.x));
    vec3 iron=col*torch+vec3(.072,.038,.016);
@@ -240,10 +240,11 @@ void main(){
    float a=texture2D(flow,xy*.117+vec2(.065,-.033)*t).r;
    float b=texture2D(flow,xy*.184+vec2(-.057,.013)*t+a*.07).g;
    float caustic=pow(max(0.,1.-abs(a+b-1.)*2.7),4.);
-   vec3 seaLight=vec3(.22,.94,1.21)*(.93+caustic*.84);
+   vec3 seaLight=vec3(.30,1.06,1.37)*(.99+caustic*.89);
    float luma=dot(exposed,vec3(.3,.56,.14));
    vec3 tint=mix(vec3(.012,.083,.14),vec3(.027,.39,.46),smoothstep(-.74,.75,-V.y));
    vec3 blue=mix(mix(exposed,vec3(luma),.76)*seaLight,tint,.14+.86*smoothstep(1.,14.5,dist));
+   if(rail&&materialId==2.)blue+=vec3(.41,.73,.86)*(.52+.44*caustic)*f.y*(1.-smoothstep(7.,15.35,dist));
    if(materialId==12.)blue=mix(blue,col,.56*(1.-smoothstep(10.,22.,dist)));
    exposed=mix(exposed,blue,immersion);
  }

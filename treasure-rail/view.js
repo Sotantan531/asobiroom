@@ -1,6 +1,6 @@
 import * as T from '../billiards/vendor/three.module.min.js'
 import { lens, forest, shrine, mine, station, routeFrame, forkX, forkShortening } from './course.js'
-import { gate, legs, mouth, panelTime, smooth } from './ride.mjs'
+import { gate, legs, mouth, panelTime, pose, smooth, riverRail, tuning, waterDepth } from './ride.mjs'
 import { trackKit } from './track.js'
 import { basins } from './basin.js'
 import { chasms } from './chasm.js'
@@ -67,9 +67,6 @@ export async function createView(canvas, manual) {
       renderer.setSize(w, h, false)
     cam.aspect = w / h
   }
-  resize()
-  const watcher = new ResizeObserver(resize)
-  watcher.observe(canvas)
   function draw(f, force = false) {
     if (!force && fence && gl.clientWaitSync(fence, 0, 0) === gl.TIMEOUT_EXPIRED) return
     clear()
@@ -91,13 +88,26 @@ export async function createView(canvas, manual) {
       }
     }
     prev = time
+    position(f, manual || force)
+    renderer.info.reset()
+    if (d < riverRail.wall + 0.9 && quality !== 1)
+      post.draw(renderer, scene, cam, f, canvas.width, canvas.height)
+    else renderer.render(scene, cam)
+    if (!manual) fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+    effects(f)
+    draws++
+  }
+  function position(f, snap) {
+    const { d, time } = f
     routeFrame(f.routes)
-    camera(f, manual || force)
+    camera(f, snap)
     const outside = 1 - smooth((d - mouth + 2) / 8)
     const daylight = Math.max(outside, smooth((d - forest + 23) / 26))
-    const below = f.stage === 3 && ['CORRECT', 'TRANSITION'].includes(f.phase)
-    f.immersion = below ? 1 - smooth((d - shrine + 17) / 9) : 0
-    const golden = smooth((d - shrine + 19) / 18)
+    const rescue = f.phase === 'RESCUE'
+    const templeRun =
+      f.stage === 4 || rescue || (f.stage === 3 && (f.phase === 'CORRECT' || f.phase === 'TRANSITION'))
+    f.immersion = rescue ? waterDepth(d) : 0
+    const golden = templeRun ? smooth((d - riverRail.hit) / 12) : 0
     sky
       .set(0x160b11)
       .lerp(new T.Color(0x56241b), smooth((d - mine + 40) / 46))
@@ -120,20 +130,20 @@ export async function createView(canvas, manual) {
     uniforms.slope.value.set(lamp ? -lamp.z : 1, lamp ? -lamp.y : 0)
     uniforms.immersion.value = f.immersion
     uniforms.clock.value = time
-    riverbed.visible = below
-    if (below) {
-      const start = station(legs[3].takeoff)
+    riverbed.visible = rescue && d < shrine + 5
+    if (riverbed.visible) {
+      const start = station(riverRail.arcEnd)
       riverbed.position.copy(start.origin)
       riverbed.quaternion.copy(start.q)
       riverbed.update(f)
     }
-    land.visible = f.stage < 4 && !below
+    land.visible = !templeRun
     if (land.visible) scenery(f, uniforms.range.value)
     shore(f)
     ravine(f)
     route(kit, f)
     smoke(f, canvas.height)
-    temple.group.visible = d > shrine - 39 && (below || f.stage === 4)
+    temple.group.visible = templeRun && d >= riverRail.hit
     if (temple.group.visible) {
       const forkSide = f.routes[4] || 0
       const entry = station(legs[4].fork)
@@ -147,14 +157,23 @@ export async function createView(canvas, manual) {
       temple.group.quaternion.copy(entry.q)
       temple.update({ ...f, s: d - gate - offset, forkSide, forkX, forkShortening })
     }
-    renderer.info.reset()
-    if (d < shrine - 32 && quality !== 1) post.draw(renderer, scene, cam, f, canvas.width, canvas.height)
-    else renderer.render(scene, cam)
-    if (!manual) fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
-    effects(f)
-    draws++
   }
   await temple.ready
+  // The break crosses from the water effect to the antialiased canvas.
+  // Drivers can defer shader work until the first draw on each target.
+  // Warm both at tiny resolution under the loading screen, before the
+  // clock starts. This never runs a game step, UI, audio or haptics.
+  const age = tuning.rockHit + 0.18
+  const splash = { phase: 'RESCUE', stage: 3, age, time: 0, routes: [], ...pose(3, 'RESCUE', age) }
+  renderer.setSize(4, 4, false)
+  cam.aspect = Math.max(1, canvas.clientWidth) / Math.max(1, canvas.clientHeight)
+  position(splash, true)
+  post.draw(renderer, scene, cam, splash, canvas.width, canvas.height)
+  renderer.render(scene, cam)
+  renderer.clear()
+  resize()
+  const watcher = new ResizeObserver(resize)
+  watcher.observe(canvas)
   return {
     draw,
     quality(v) {

@@ -50,6 +50,8 @@ export const tuning = {
   holdStraight,
   suspense: rollIn + arcTime + holdStraight,
   plunge: 1.6,
+  rescue: 2.36,
+  rockHit: 1.46,
   crossing: 4.6,
   arrival: 3,
   bridgePace: 4.5,
@@ -134,8 +136,11 @@ function travel(keys, time) {
   return { distance, speed }
 }
 const t = tuning,
-  approach = t.run + t.board,
-  exit = t.correct + t.transition
+  approach = t.run + t.board
+// Spend part of Q4's existing transfer on the submerged track. Even a
+// fast answer reaches Q5 on the same beat as before.
+export const transitionTime = (stage) =>
+  stage === 4 ? t.lastRun - t.correct : stage === 3 ? t.transition - t.rescue : t.transition
 // Count the approach backwards from the original first question, so
 // adding the mountainside does not move the seeded world or any forks.
 const launch = [
@@ -180,7 +185,7 @@ for (let i = 0; i < 5; i++) {
     straight = fork + t.turn,
     verdict = lock + pace * (t.lock + hold)
   const takeoff = verdict + (i === 3 ? pace * t.plunge : final ? travel(crossing, t.crossing).distance : 0)
-  const success = takeoff + (final ? t.arrival * t.bridgePace : 0)
+  const success = takeoff + (final ? t.arrival * t.bridgePace : i === 3 ? t.rescue * pace : 0)
   const sprint = final
     ? [
         [0, t.bridgePace],
@@ -189,7 +194,7 @@ for (let i = 0; i < 5; i++) {
       ]
     : [
         [0, pace],
-        [exit, pace],
+        [t.correct + transitionTime(i), pace],
       ]
   legs.push({
     opening,
@@ -204,11 +209,27 @@ for (let i = 0; i < 5; i++) {
     takeoff,
     success,
     sprint,
-    end: success + travel(sprint, exit).distance,
+    end: success + travel(sprint, t.correct + transitionTime(i)).distance,
   })
 }
 export const gate = legs[4].success + 3.4
 export const bridgeStart = legs[4].verdict + travel(crossing, t.easeIn).distance
+// Distance along the rail is the clock for the submerged arc, stone
+// collision, waterline and portal. The leading axle hits before the eye.
+const wetStart = legs[3].takeoff
+const arcStart = wetStart + 7.4
+const radius = 17.5
+const hit = wetStart + t.rockHit * rolling
+export const riverRail = {
+  start: wetStart,
+  arcStart,
+  radius,
+  arcEnd: arcStart + (radius * Math.PI) / 2,
+  hit,
+  wall: hit + 2.85,
+  threshold: hit + 13.3,
+}
+export const waterDepth = (d) => 1 - smooth((d - riverRail.hit) / 9)
 export function pose(stage, phase, age, duration = t.answer) {
   const l = legs[stage],
     m = (from, keys, dt) => {
@@ -230,6 +251,8 @@ export function pose(stage, phase, age, duration = t.answer) {
       return { d: l.lock + l.pace * (age + (phase === 'SUSPENSE' ? t.lock : 0)), speed: l.pace }
     case 'PLUNGE':
       return { d: l.verdict + age * l.pace, speed: l.pace }
+    case 'RESCUE':
+      return { d: l.takeoff + age * l.pace, speed: l.pace }
     case 'CROSSING':
       return m(l.verdict, crossing, age)
     case 'ARRIVAL':
@@ -338,9 +361,10 @@ export class Journey {
     if (p === 'ANSWERING') return this.#lock(0, time)
     if (p === 'ANSWER_LOCKED') return this.enter('SUSPENSE', time)
     if (p === 'SUSPENSE' && this.stage === 3) return this.enter('PLUNGE', time)
+    if (p === 'PLUNGE' && r.ok) return this.enter('RESCUE', time)
     if (p === 'SUSPENSE' && this.stage === 4) return this.enter('CROSSING', time)
     if (p === 'CROSSING' && r.ok) return this.enter('ARRIVAL', time)
-    if (['SUSPENSE', 'PLUNGE', 'CROSSING', 'ARRIVAL'].includes(p)) {
+    if (['SUSPENSE', 'PLUNGE', 'RESCUE', 'CROSSING', 'ARRIVAL'].includes(p)) {
       this.history.push({ ...r.question, side: r.side, ok: r.ok })
       this.score += r.points
       return this.enter(r.ok ? 'CORRECT' : 'WRONG', time)
@@ -365,6 +389,8 @@ export class Journey {
         return legs[this.stage].hold
       case 'PLUNGE':
         return t.plunge
+      case 'RESCUE':
+        return t.rescue
       case 'CROSSING':
         return t.crossing
       case 'ARRIVAL':
@@ -372,7 +398,7 @@ export class Journey {
       case 'CORRECT':
         return t.correct
       case 'TRANSITION':
-        return this.stage === 4 ? t.lastRun - t.correct : t.transition
+        return transitionTime(this.stage)
       case 'WRONG':
         return lossDuration(this.stage)
       case 'FINISH':
