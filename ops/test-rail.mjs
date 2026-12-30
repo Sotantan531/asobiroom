@@ -41,7 +41,7 @@ import {
   station,
 } from '../treasure-rail/course.js'
 import { sightline, trackKit } from '../treasure-rail/track.js'
-import { bores, canopy } from '../treasure-rail/landmarks.js'
+import { bores, canopy, garden, overhang } from '../treasure-rail/landmarks.js'
 import { particles } from '../treasure-rail/atmosphere.js'
 import { createWorld } from '../treasure-rail/world.js'
 import { chasms } from '../treasure-rail/chasm.js'
@@ -122,6 +122,32 @@ test('the jungle canopy stays above the view in both directions', () => {
       canopy(b, s, seed(983 + s))
       assert(b.index.length > 0)
       for (let i = 1; i < b.positions.length; i += 3) assert(b.positions[i] > 2.8)
+    }
+  }
+})
+
+test('the last palm leaflets clear both rails and the eye on the straight after a jungle curve', () => {
+  const pos = new Vector3()
+  for (const routes of [
+    [1, 1, 1],
+    [1, 1, -1],
+    [-1, -1, -1],
+    [-1, -1, 1],
+    [0, 0, 1],
+    [0, 0, -1],
+  ]) {
+    routeFrame(routes)
+    const s = legs[2].verdict + 8
+    const { origin, r } = station(s)
+    const b = new Batch()
+    overhang(b, s, seed(127 + Math.floor(s)))
+    for (let i = 0; i < 25; i++) garden(b, s, seed(79 + i * 18))
+    for (let i = 0; i < b.positions.length; i += 3) {
+      if (b.finishes[i] !== 4) continue
+      pos.fromArray(b.positions, i).sub(origin)
+      if (pos.y < 2.49) {
+        assert(Math.abs(pos.dot(r)) > 1, 'leaf inside the track at ' + pos.toArray().join(','))
+      }
     }
   }
 })

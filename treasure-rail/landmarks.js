@@ -157,15 +157,36 @@ export function overhang(batch, s, rand) {
     }
   }
 }
+// A palm's last leaflet can extend past the centre rib. Measure the finished
+// frond, then scale it about its stem only if it reaches the running space.
+// The plant's roots and the random stream for the next shrubs stay fixed.
+function limitFrond(batch, start, root, axis, room) {
+  const p = batch.positions
+  let reach = room
+  for (let i = start; i < p.length; i += 3) {
+    const inward = (root.x - p[i]) * axis.x + (root.y - p[i + 1]) * axis.y + (root.z - p[i + 2]) * axis.z
+    reach = Math.max(reach, inward)
+  }
+  if (reach <= room) return
+  const scale = room / reach
+  for (let i = start; i < p.length; i += 3) {
+    p[i] = root.x + (p[i] - root.x) * scale
+    p[i + 1] = root.y + (p[i + 1] - root.y) * scale
+    p[i + 2] = root.z + (p[i + 2] - root.z) * scale
+  }
+}
 export function garden(batch, s, rand, setback = 0) {
-  const { at } = station(s)
+  const { at, r, u, origin } = station(s)
   for (const k of [-1, 1]) {
     const x = k * (2.74 + setback + rand() * 1.34),
       y = -0.6 + rand() * 1.8
     const root = at(x, y)
+    const outward = r.clone().multiplyScalar(k)
+    const room = Math.abs(x) - (tuning.gauge / 2 + 0.3)
     boulder(batch, at(x, -1.16), 0.94 + rand(), y + 1.25, 7, rand)
     for (let i = 0; i < 11; i++) {
       const a = (tau * i) / 11 + rand() * 0.38
+      const start = batch.positions.length
       blade(
         batch,
         root,
@@ -177,6 +198,7 @@ export function garden(batch, s, rand, setback = 0) {
         rand,
         i % 5 === 1,
       )
+      limitFrond(batch, start, root, outward, room)
     }
     if (rand() < 0.42)
       for (let j = 0; j < 4; j++)
@@ -211,7 +233,8 @@ export function garden(batch, s, rand, setback = 0) {
     )
     const high = at(k * (2.87 + rand() * 1.55), 4.34 + rand() * 1.58)
     batch.beam(trunk.clone().add(new Vector3(0, h * 0.86, 0)), high, 0.44, 0.44, 1, 0.55, 0)
-    for (let j = 0; j < 11; j++)
+    for (let j = 0; j < 11; j++) {
+      const first = batch.positions.length
       blade(
         batch,
         high,
@@ -223,6 +246,8 @@ export function garden(batch, s, rand, setback = 0) {
         rand,
         j % 3 === 0,
       )
+      limitFrond(batch, first, high, u, high.y - origin.y - 2.5)
+    }
     const start = at(k * (1.95 + rand() * 1.38), 6.6)
     let prev = start
     for (let i = 1; i < 11; i++) {
