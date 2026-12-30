@@ -38,6 +38,20 @@ function uploads(key, linked) {
           write(pending.slice(1));
           continue;
         }
+        // Older games saved the personal best before enqueueing. Preserve that
+        // local score but never post an unsigned hand or block a newer retry.
+        if (linked && !entry.proof) {
+          if (Number.isInteger(entry.score) && entry.score >= 5 && entry.score <= 325) {
+            const bestKey = 'asobiroom.yacht.v1.soloBest.' + profile.id;
+            try {
+              const best = Number(localStorage.getItem(bestKey));
+              if (!Number.isInteger(best) || best < entry.score || best > 325)
+                localStorage.setItem(bestKey, JSON.stringify(entry.score));
+            } catch { break; }
+          }
+          write(read().filter(e => e.id !== entry.id));
+          continue;
+        }
         const body = {...entry, ...(mine ? {name: profile.name} : {}), publish:true};
         if (linked) Object.assign(body, window.asobiPlayer.credentials());
         let response;
@@ -62,7 +76,7 @@ function uploads(key, linked) {
     const profile = window.asobiPlayer?.get?.();
     if (profile?.loggedOut) throw Error('ほかの端末へ引き継がれたためログアウトしています。');
     if (!profile?.id) throw Error('プロフィールを準備できませんでした。再読み込みしてください。');
-    if (!enabled()) return {queued:false, private:true};
+    if (!enabled() || (linked && !record.proof)) return {queued:false, private:true};
     if (!contains(record.id)) {
       if (pending.length >= 50) throw Error('未送信の記録が多いため、接続後に再試行してください。');
       // Attach the current session only on delivery for new Yacht records.

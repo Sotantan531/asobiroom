@@ -160,7 +160,7 @@ function browser({ send }, localStorage = storage(), privacy = { globalPrivacyCo
   const sandbox = {
     crypto: webcrypto, location: new URL(path, origin), navigator: connection,
     localStorage, sessionStorage: storage(), document: new EventTarget(),
-    Date, URL, performance: clock, AbortController, CustomEvent, setTimeout, clearTimeout,
+    Date, URL, performance: clock, AbortController, AbortSignal, CustomEvent, setTimeout, clearTimeout,
     setInterval() {}, // No background polling between test cases.
     addEventListener: events.addEventListener.bind(events),
     dispatchEvent: events.dispatchEvent.bind(events),
@@ -552,4 +552,36 @@ test('Yacht uploads survive offline play and stop on opt-out, leaving bowling en
   assert.equal(pendingCount(), 0);
   assert.equal((await getSportsRankings(bowling.board))[0].score, 50);
   assert.equal(traffic.filter(call => call.data?.board===board && call.status===200).length,1);
+});
+
+test('Yacht cutover retains the unsigned local best and sends the next signed score once',async t=>{
+  const db=fixture(t);
+  const {sandbox,player,connection,traffic,localStorage}=browser(db);
+  await player.ready();
+  const id=player.get().id;
+  const bestKey='asobiroom.yacht.v1.soloBest.'+id;
+  const queue='asobiroom-yacht-pending-v1';
+  const legacy={id:randomUUID(),board:'yacht-solo-v1',mode:'solo',playerId:id,score:205};
+  localStorage.setItem(bestKey,'183');
+  localStorage.setItem(queue,JSON.stringify([legacy]));
+  connection.onLine=false;
+  const src=readFileSync(new URL('../sports-ranking.js',import.meta.url),'utf8');
+  const api=runInNewContext(src.replace(/^export /gm,'')+'\n;({startYacht,submitSports,flushSports,pendingCount})',sandbox);
+  const req=beginSolo(id);
+  await assert.rejects(api.startYacht(req.id),/local/);
+  connection.onLine=true;
+  const ticket=await api.startYacht(req.id);
+  const signed=await play(ticket,req,1);
+  const saved=await api.submitSports(signed);
+  assert.equal(saved.queued,false);
+  assert.equal(localStorage.getItem(bestKey),'205');
+  assert.equal(api.pendingCount(),0);
+  assert.deepEqual(traffic.filter(x=>x.route==='/api/sports-ranks').map(x=>x.data.id),[req.id,req.id]);
+  assert.equal(db.sql.prepare('SELECT score FROM sports_bests').get().score,signed.score);
+  localStorage.setItem(queue,JSON.stringify([{...legacy,score:10}]));
+  await api.flushSports();
+  assert.equal(localStorage.getItem(bestKey),'205');
+  assert.equal(api.pendingCount(),0);
+  player.setCommunityPublish(false);
+  await assert.rejects(api.startYacht(randomUUID()),/local/);
 });
