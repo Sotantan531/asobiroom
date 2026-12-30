@@ -103,7 +103,7 @@ export class Studio {
       this.mode === 'title' ||
       !!this.cameraFrom ||
       !!this.toss ||
-      this.charging !== null ||
+      typeof this.charging === 'number' ||
       this.moves.some(Boolean) ||
       this.dirty
     )
@@ -129,7 +129,7 @@ export class Studio {
   private liftAt = Infinity
   private slideAt = Infinity
   private grab: Pose[] = []
-  private charging: number | null = null
+  private charging: number | 'released' | null = null
   private pressedAt = 0
   private drag = new T.Vector2()
   private cupStart?: Pose
@@ -402,7 +402,10 @@ export class Studio {
       this.pressedAt = this.now?.() ?? this.clock
     }
     if (strength === null && this.charging !== null && !this.toss) {
-      this.cup.visible = false
+      this.cup.visible = !this.insertCup
+      this.cup.rotation.set(0, 0, 0)
+      this.cup.position.set(-0.025, 0, 0)
+      this.previousMotion = undefined
       this.dice.forEach((m, i) => {
         if (!this.held[i]) {
           this.moves[i] = { from: pose(m), to: this.home[i], start: this.now?.() ?? this.clock }
@@ -412,6 +415,12 @@ export class Studio {
     this.shadowDirty = true
     this.charging = strength
     this.dirty = true
+  }
+
+  // Stop shaking immediately on release, including while the opening
+  // ticket, the physics worker or a room response is still in flight.
+  releaseCup() {
+    if (this.charging !== null) this.charging = 'released'
   }
 
   private gather(i: number, t: number, end: Pose) {
@@ -476,8 +485,7 @@ export class Studio {
     this.shadowDirty = true
     this.toss = result
     this.insertCup = !this.cup.visible
-    this.loadedFromHold =
-      this.charging !== null && (this.now?.() ?? this.clock) - this.pressedAt > GRAB * 1000
+    this.loadedFromHold = this.charging !== null && this.clock - this.pressedAt > GRAB * 1000
     this.cupStart = this.cup.visible ? pose(this.cup) : undefined
     this.grab = this.dice.map(pose)
     this.charging = null
@@ -910,7 +918,7 @@ export class Studio {
     this.lastDraw = now
     if (this.moves.some(Boolean) || this.charging !== null) this.shadowDirty = true
     this.animateKeeps(now)
-    if (this.charging !== null) this.preview(now - this.pressedAt, this.charging)
+    if (typeof this.charging === 'number') this.preview(now - this.pressedAt, this.charging)
     const motion =
       this.cached &&
       this.mode === 'play' &&

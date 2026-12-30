@@ -53,7 +53,7 @@ export class Effects {
     const sequence = !short && (yacht || i === 9 || i === 10)
     const { ids, pair } = groups(dice, i)
     const canvas = el<HTMLCanvasElement>('spark'),
-      c = canvas.getContext('2d')!
+      c = canvas.getContext('2d')
     const award = el('award')
     award.className = yacht ? 'hero' : special || bonus ? 'role' : 'number'
     award.innerHTML = yacht
@@ -83,7 +83,7 @@ export class Effects {
         this.advance = undefined
         skip.hidden = true
         award.innerHTML = ''
-        if (particles) {
+        if (particles && c) {
           c.resetTransform()
           c.clearRect(0, 0, canvas.width, canvas.height)
         }
@@ -136,7 +136,7 @@ export class Effects {
         if (pts) studio.highlight(ids.slice(0, lit), 0xffbf49, t > 0.21 || short ? pair : [])
         if (!short && (yacht || (pts && i === 10)))
           studio.focus(Math.min(1, t * 4, fade) * (yacht ? 1 : 0.32))
-        if (particles) {
+        if (particles && c) {
           const w = canvas.clientWidth,
             h = canvas.clientHeight
           if (canvas.width !== w || canvas.height !== h) {

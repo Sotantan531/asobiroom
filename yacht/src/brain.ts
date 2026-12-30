@@ -1,7 +1,12 @@
 import { decide } from './cpu.ts'
 import type { Game } from './rules.ts'
 
-self.onmessage = ({ data }: MessageEvent<{ id: number; game: Game; level: number }>) => {
-  const { id, game, level } = data
-  self.postMessage({ id, ...decide(game, level) })
+export function compute({ game, level }: { game: Game; level: number }) {
+  return decide(game, level)
+}
+
+if (typeof document === 'undefined') {
+  self.onmessage = ({ data }) => {
+    self.postMessage({ id: data.id, ...compute(data) })
+  }
 }

@@ -1,5 +1,19 @@
 import { room, prefs } from './common.ts'
 import type { Impact } from './physics.ts'
+// Web Audio is optional. Audio routes can disappear mid-frame on a phone
+// (e.g. switching Bluetooth outputs or returning from a call). A failed
+// cue must never unwind the game loop or keep an input locked.
+let reported = false
+function cue<A extends unknown[]>(play: (...args: A) => void) {
+  return (...args: A) => {
+    try {
+      play(...args)
+    } catch (error) {
+      if (!reported) console.warn('YACHT audio unavailable', error)
+      reported = true
+    }
+  }
+}
 const clips = new Map<string, AudioBuffer>()
 let ctx: AudioContext,
   bus: GainNode,
@@ -11,9 +25,10 @@ function fetchClip(name: string) {
   return fetch('./audio/' + name + '.mp3').then((r) => r.arrayBuffer())
 }
 const foley = fetchClip('dice').catch(() => undefined)
-export function unlock() {
+export const unlock = cue(() => {
   if (ctx) {
-    if (!room.clock.paused && ctx.state === 'suspended') void ctx.resume()
+    if (!room.clock.paused && ctx.state !== 'closed' && ctx.state !== 'running')
+      void ctx.resume().catch(() => {})
     return
   }
   if (!window.AudioContext) return
@@ -42,18 +57,22 @@ export function unlock() {
       })
       .catch(() => {})
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) void ctx.suspend()
-    else if (!room.clock.paused) void ctx.resume()
+    if (document.hidden) void ctx.suspend().catch(() => {})
+    else if (!room.clock.paused) void ctx.resume().catch(() => {})
   })
-}
-export function dispose() {
+})
+export const dispose = cue(() => {
   endThrow()
   endAward()
-  void ctx?.close()
+  void ctx?.close().catch(() => {})
   clips.clear()
-}
+})
 export function haptic(ms = 12) {
-  if (prefs.haptic) navigator.vibrate?.(ms)
+  try {
+    if (prefs.haptic) navigator.vibrate?.(ms)
+  } catch {
+    // Disabled by the device or embedding policy.
+  }
 }
 // First measured transient in the decoded 48 kHz Foley, with 2 ms of lead.
 const start = [0.151, 1.072, 2.002, 3.051, 4.309, 5.632, 7.016]
@@ -73,29 +92,37 @@ function fade(group: Voices, t: number) {
   }
   group.clear()
 }
-export function endThrow() {
+export const endThrow = cue(() => {
   last.clear()
   if (ctx && ctx.state !== 'closed') fade(rolling, ctx.currentTime)
-}
-export function endAward() {
+})
+export const endAward = cue(() => {
   if (!ctx || ctx.state === 'closed') return
   const t = ctx.currentTime
   fade(awards, t)
   duck.gain.cancelScheduledValues(t)
   duck.gain.setTargetAtTime(0.35, t, 0.085)
-}
+})
 // Estimate the delay from Web Audio render quanta to the output. Timestamps
 // on older browsers and immediately after suspend can be absent or stale.
+let timestamps = true
 export function advance() {
   if (!ctx) return 0
-  const out = ctx.getOutputTimestamp?.()
+  let out: AudioTimestamp | undefined
+  if (timestamps) {
+    try {
+      out = ctx.getOutputTimestamp?.()
+    } catch {
+      timestamps = false
+    }
+  }
   const lag =
     out?.contextTime && out.performanceTime
       ? ctx.currentTime - out.contextTime - (performance.now() - out.performanceTime) * 0.001
       : 0
   const latency = lag > 0 && lag < 0.25 ? lag : (ctx.baseLatency || 0) + (ctx.outputLatency || 0)
   // Include the compressor lookahead and short lead-in to the attack.
-  return Math.min(0.105, latency + 0.009)
+  return Math.min(0.105, Math.max(0, latency || 0) + 0.009)
 }
 function sample(
   offset: number,
@@ -110,14 +137,13 @@ function sample(
 ) {
   const b = clips.get(file)
   if (!b || (active >= 12 && group !== awards) || document.hidden || room.clock.paused) return
-  active++
   const src = ctx.createBufferSource(),
     g = ctx.createGain(),
-    p = ctx.createStereoPanner(),
+    p = ctx.createStereoPanner?.(),
     f = ctx.createBiquadFilter()
   src.buffer = b
   src.playbackRate.value = rate
-  p.pan.value = Math.max(-1, Math.min(1, pan))
+  if (p) p.pan.value = Math.max(-1, Math.min(1, pan))
   f.frequency.value = cut
   const t = ctx.currentTime + delay
   g.gain.setValueAtTime(gain, t)
@@ -125,20 +151,23 @@ function sample(
   const sustained = file === 'win'
   const hold = sustained ? length - 0.48 : Math.min(0.04, 0.54 * length)
   g.gain.setTargetAtTime(0, t + hold / rate, (sustained ? 0.095 : 0.012) / rate)
-  src.connect(f).connect(g).connect(p).connect(bus)
+  src.connect(f).connect(g)
+  if (p) g.connect(p).connect(bus)
+  else g.connect(bus)
   src.onended = () => {
     active--
     src.disconnect()
     g.disconnect()
     f.disconnect()
-    p.disconnect()
+    p?.disconnect()
   }
-  if (group) track(group, src, g.gain)
   src.start(t, offset, length)
+  active++
+  if (group) track(group, src, g.gain)
 }
 let prev = -1
 const last = new Map<string, number>()
-export function impact(e: Impact, delay = 0) {
+export const impact = cue((e: Impact, delay: number = 0) => {
   if (!ctx || (!e.soft && e.speed < 0.23)) return
   const t = ctx.currentTime + delay
   if (t - (last.get(e.kind) ?? -1) < (e.kind === 'cup' ? 0.035 : 0.018)) return
@@ -166,7 +195,7 @@ export function impact(e: Impact, delay = 0) {
   )
   if (!e.soft && (e.kind === 'wood' || e.kind === 'felt'))
     tap((e.kind === 'wood' ? 195 : 128) + Math.random() * 23, 0.045 * v, 0.045, delay, rolling)
-}
+})
 // A short damped resonance below the recorded transients, plus a filtered
 // friction layer for the leather grip. Never resynthesizes the music.
 function tap(hz: number, level: number, seconds: number, delay = 0, group?: Voices) {
@@ -184,7 +213,7 @@ function tap(hz: number, level: number, seconds: number, delay = 0, group?: Voic
   osc.start(t)
   osc.stop(t + seconds + 0.01)
 }
-export function leather() {
+export const leather = cue(() => {
   if (!ctx) return
   const b = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.22), ctx.sampleRate)
   const line = b.getChannelData(0)
@@ -201,22 +230,22 @@ export function leather() {
   s.connect(filter).connect(g).connect(bus)
   track(rolling, s, g.gain)
   s.start()
-}
-export function click() {
+})
+export const click = cue(() => {
   if (room.clock.paused) return
   sample(start[4], 0.068, 0.22, 1.3)
-}
-export function keep(on: boolean) {
+})
+export const keep = cue((on: boolean) => {
   sample(start[2], 0.096, 0.37, on ? 1.1 : 0.91, 0, 4750)
   tap(on ? 870 : 550, 0.017, 0.072)
   haptic(7)
-}
+})
 export function settle() {
   // Last audible contact was already generated by Rapier. Do not add an
   // extra bounce after the quiet-period test has finished.
   haptic(8)
 }
-export function success(i: number, span = 3.45) {
+export const success = cue((i: number, span: number = 3.45) => {
   if (!ctx || document.hidden || room.clock.paused) return
   const fanfare = i >= 11 && span > 0.42
   if (fanfare) {
@@ -235,8 +264,8 @@ export function success(i: number, span = 3.45) {
     sample(start[1], 0.094, 0.44, 1.14, 0, 10500, 0, 'dice', awards)
   }
   haptic(fanfare ? 25 : 10)
-}
-export function accent(step: number) {
+})
+export const accent = cue((step: number) => {
   sample(start[step % start.length], 0.079, 0.25, 1 + step * 0.085, 0, 9200, 0, 'dice', awards)
   tap(535 + step * 115, 0.029, 0.122, 0, awards)
-}
+})

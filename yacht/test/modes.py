@@ -34,7 +34,7 @@ def start(browser, name, url=BASE, speed=1000):
         }))
         // Observe incoming messages. Only the simultaneous rematch test
         // delays one outgoing vote, preserving its original contents.
-        window.rolls = []; window.states = []; window.decisions = []
+        window.rolls = []; window.states = []; window.decisions = []; window.sent = []
         window.Worker = class extends Worker {
           constructor(url, config) {
             super(url, config)
@@ -48,9 +48,22 @@ def start(browser, name, url=BASE, speed=1000):
           constructor(...args) {
             super(...args)
             window.roomSocket = this
-            this.addEventListener('message', e => states.push(JSON.parse(e.data)))
+            this.addEventListener('message', e => {
+              const state = JSON.parse(e.data)
+              if (window.dropResult && state.event?.kind === 'throw') {
+                window.dropResult = false
+                return e.stopImmediatePropagation()
+              }
+              states.push(state)
+            })
           }
           send(payload) {
+            const {op} = JSON.parse(payload)
+            sent.push(op)
+            if (window.dropThrow && op === 'throw') {
+              window.dropThrow = false
+              return
+            }
             if (window.delayVote && JSON.parse(payload).op === 'rematch') {
               window.ballot = JSON.parse(payload)
               window.releaseVote = () => super.send(payload)
@@ -351,13 +364,57 @@ def online(browser):
         room_game(browser, count)
 
 
+def silent(browser):
+    host = start(browser, 'East')
+    host.click('#online')
+    host.click('#make')
+    host.wait_for_selector('#copy')
+    guest = join(browser, 'West', host.url)
+    host.click('#start')
+    wait_turn(host, 'East', 1)
+    # A sent throw whose reply never arrives must be recovered by sync
+    # without a second throw, including when the old socket stays open.
+    host.evaluate('window.dropResult=true')
+    host.click('#roll')
+    until(guest, 'states.at(-1).game.rolls===1')
+    host.wait_for_selector('#scores .values:enabled')
+    first = snapshot(guest)
+    assert snapshot(host)['game'] == first['game'] and first['game']['rolls'] == 1
+    assert host.evaluate("sent.slice(-2)") == ['throw', 'sync']
+    assert int(host.inner_text('#cat6 .now')) == sum(first['game']['dice'])
+    # A lost request instead of a lost reply leaves the cup usable again.
+    host.evaluate('window.dropThrow=true')
+    host.click('#roll')
+    until(host, "sent.filter(op=>op==='sync').length===2 && !roll.disabled")
+    assert snapshot(host)['game'] == snapshot(guest)['game'] == first['game']
+    assert host.evaluate("sent.filter(op=>op==='throw').length") == 2
+    throw(host)
+    until(guest, 'states.at(-1).game.rolls===2')
+    assert snapshot(host)['game'] == snapshot(guest)['game']
+    print('Missing throw and missing reply both recover, no automatic retransmit', flush=True)
+    # Losing both local compute paths cannot invalidate the room's third roll.
+    host.route('**/rapier.wasm', lambda r: r.abort())
+    host.evaluate("""() => {
+        Worker.prototype.postMessage = () => { throw new Error('Worker unavailable') }
+    }""")
+    host.click('#roll')
+    until(guest, 'states.at(-1).game.rolls===3')
+    host.wait_for_selector('#scores .values:enabled')
+    assert snapshot(host)['game'] == snapshot(guest)['game']
+    assert int(host.inner_text('#cat6 .now')) == sum(snapshot(guest)['game']['dice'])
+    assert host.inner_text('#roll') == '投球終了'
+    print('Unavailable local simulation uses the authoritative room roll', flush=True)
+    for p in (host, guest):
+        p.context.close()
+
+
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path='/usr/bin/chromium', headless=True,
         args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling',
               '--disable-backgrounding-occluded-windows','--disable-renderer-backgrounding'])
     try:
         print('Chromium', browser.version, flush=True)
-        modes = {'cpu':cpu_match, 'online':online, 'four':four_seats}
+        modes = {'cpu':cpu_match, 'online':online, 'four':four_seats, 'silent':silent}
         for name in ([os.environ['MODE']] if 'MODE' in os.environ else modes):
             modes[name](browser)
     finally:

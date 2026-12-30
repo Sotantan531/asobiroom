@@ -29,6 +29,7 @@ Node 24 でこのディレクトリから `npm ci`、`npm run check`、`npm run 
 - ソロの12ターン完走時だけ、プロフィールの公開設定に従い `sports-ranking.js` に記録を渡す。12役の出目、試合ID、合計点を送信し、既存の統計サービスが検算して同一人物の自己ベストだけを上位20人に表示する。同点は同順位。詳しくは [共有ランキング](../ops/SPORTS-RANKINGS.md) を参照。DEVの任意参加データは移行しない。
 - 本番の対戦は `dist/rooms.js` と `dist/rapier.wasm` を専用 Worker `asobiroom-yacht` に配信する。初回に SQLite Durable Object `YachtRoom` を `ROOMS` としてバインドし、後続では同じ名前空間を保持する。公開の機能は自サイトからの `/room/<8文字>` WebSocket だけ。共有の統計やDEVのDBへのバインディングを持たせない。
 - `python test/public.py` は実際の公開用ファイルとメモリ上のSQLiteでソロ完走・順位・再戦・エラー復帰を試す。全ブラウザHTTP通信をローカルに限定する。`YACHT_TEST_PUBLIC=1 node --test test/server.mjs` で公開用の対戦バンドルもローカル検査する。本番の記録やプロフィールへ試験データを送らない。
+- `python test/mobile-roll.py` は公開ビルドをローカルで開き、タッチ終了通知の欠落、キャンセル、音声障害、Worker停止、画面回転、再試行を検証する。Pagesの配信物を使うときは展開先を `YACHT_PUBLIC_ROOT` に指定する。上記ゲートウェイ起動後に `MODE=silent python test/modes.py` で対戦中の投球要求・応答の欠落を検証する。
 
 ## DEV の経路
 
