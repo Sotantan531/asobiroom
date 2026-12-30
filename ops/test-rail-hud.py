@@ -97,10 +97,15 @@ async () => {
     if (!practice) check(early.width<late.width*.5 && early.left>late.left, 'perspective expansion')
     check(left.disabled && left.style.opacity==='1' && timer.hidden, 'settled before countdown')
     for (let i=0; i<5; i++) {
-      for (const fraction of [0,.999]) {
+      for (const fraction of [0,.135,.999]) {
         display({phase:'ANSWERING',age:i+fraction,remain:5-i-fraction})
         check(!timer.hidden && timer.textContent===String(5-i), 'timer '+i)
         check(timer.style.backgroundPositionY===(4-i)*25+'%', 'digit '+i)
+        const digit = bounds('#timer')
+        check(bounds('#left').right <= digit.left && digit.right <= bounds('#right').left,
+              'countdown clear of both photos')
+        const stretch = digit.height / timer.offsetHeight
+        if (!fraction) check(s.reduced ? Math.abs(stretch-1)<.02 : stretch>1.1, 'tick pulse')
       }
     }
   }
@@ -108,10 +113,10 @@ async () => {
   const items = ['#prompt','#left','#right','#timer','#pause','#progress']
   const boxes = items.map(bounds)
   const [upper,lower] = [...document.querySelectorAll('#chains i')].map(el=>el.getBoundingClientRect())
-  const [,panel,otherPanel,digit,pause] = boxes
+  const [,panel,,digit,pause] = boxes
   const centerY=(digit.top+digit.bottom)/2
-  check(panel.right <= digit.left && digit.right <= otherPanel.left &&
-        centerY > panel.top && centerY < panel.bottom, 'digit between panels')
+  check(getComputedStyle(timer).backgroundImage.includes('count.svg'), 'countdown loaded')
+  check(Math.abs(centerY-(panel.top+panel.bottom)/2)<1, 'digit centered on panels')
   check(upper.top>=0 && lower.bottom<=Math.min(panel.top,digit.top),'chain bounds')
   check((pause.bottom<=upper.top || pause.top>=upper.bottom) && pause.bottom<=lower.top,'pause over chain')
   boxes.forEach((a,i)=>boxes.forEach((b,j)=>{
@@ -216,10 +221,22 @@ async () => {
     check(banner.hidden && !progress.hidden && document.querySelector('#practiceTag').hidden===!practice,
           'restore progress on replay')
   }
-  display({phase:'CORRECT',age:.29,reduced:false,comfort:false})
+  display({phase:'CORRECT',age:.15,reduced:false,comfort:false})
   check(banner.querySelector('#stamp').hidden===false && !banner.querySelector('i'), 'no leftover lettering')
+  bounds('#stamp img')
+  const burst = banner.querySelector('.burst')
+  check(Number(getComputedStyle(burst).opacity)>.7, 'correct impact sparks')
+  display({age:.44})
+  check(getComputedStyle(burst).opacity==='0', 'sparks end before the highlight')
+  check(Number(banner.style.getPropertyValue('--left-glint'))>.8, 'moving reflection')
+  display({age:.15,comfort:true})
+  check(getComputedStyle(burst).opacity==='0', 'comfort mode hides impact')
+  display({age:.44,comfort:true})
+  check(banner.style.getPropertyValue('--left-glint')==='0', 'comfort mode hides reflection')
+  display({phase:'RUNNING',age:0,comfort:false})
   display({phase:'FINISH',age:.4})
   check(banner.querySelector('strong').textContent==='完全クリア！','clear text after a failure')
+  check(bounds('#reveal strong').bottom<innerHeight*.35, 'treasure remains visible')
   for (const kind of ['settings','break','training','guide','ranks','result']) {
     if (kind==='result') {
       const history = all.slice(0,5).map(x=>({...x,ok:true,side:1}))

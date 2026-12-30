@@ -3,6 +3,7 @@ import { Batch, seed } from './surface.js'
 import { boulder, loft } from './landmarks.js'
 import { shrine } from './course.js'
 import { legs } from './ride.mjs'
+import { seal } from './seal.js'
 
 const { sin, cos, PI, abs } = Math
 const at = (x, y, distance) => new Vector3(x, y, -distance)
@@ -181,7 +182,8 @@ export function submerged(material) {
   group.name = '水没した参道'
   const b = new Batch(),
     rand = seed(63196)
-  const end = shrine - legs[3].takeoff - 12
+  const exit = shrine - 12
+  const end = exit - legs[3].takeoff
   trench(b, end, rand)
   // Staggered remnants between intact arches. The last arch frames the
   // emergence exactly where the underwater ceiling gives way to daylight.
@@ -200,6 +202,8 @@ export function submerged(material) {
       kelp(b, at(side * (1.989 + rand() * 0.33), -0.96, s - 0.52), rand)
     }
   }
-  group.add(b.build(material))
+  const gate = seal(material, exit, end)
+  group.add(b.build(material), gate)
+  group.update = (frame) => gate.update(frame)
   return group
 }

@@ -243,9 +243,11 @@ function drawTime(remain, reduced) {
     clock.textContent = value
     clock.style.backgroundPositionY = (value - 1) * 25 + '%'
   }
-  // Constrain the pulse to the centre gap, even at the opening tick.
-  const hit = reduced ? 0 : 1 - smooth((value - remain) / 0.17)
-  const scale = 'scale(' + (1 - 0.13 * hit) + ')'
+  // Stretch on the beat, keeping the width inside the gap even at the peak.
+  const tick = reduced ? 1 : unit((value - remain) / 0.27)
+  const hit = 1 - smooth(tick * 2)
+  const pop = Math.sin(tick * Math.PI)
+  const scale = tick === 1 ? '' : `scale(${1 - 0.2 * hit + 0.03 * pop}, ${1 + 0.17 * hit - 0.06 * pop})`
   if (clock.style.transform !== scale) clock.style.transform = scale
 }
 
@@ -254,8 +256,8 @@ export function createHud(zones) {
   const dialog = $('overlay')
   // Keep real text until the embossed five-frame sprite has loaded.
   const digits = new Image()
-  digits.onload = () => $('timer').classList.add('gold-digit')
-  digits.src = './ui/timer.webp'
+  digits.onload = () => $('timer').classList.add('enamel-digit')
+  digits.src = './ui/count.svg'
   const plates = zones.map((zone, i) => {
     const stageButton = child('button', zone)
     stageButton.dataset.stage = i
@@ -403,7 +405,11 @@ export function createHud(zones) {
         // The ring dissipates before the highlight crosses the embossed type.
         const style = $('reveal').style
         style.setProperty('--shock', reduced ? 1 : smooth(time / 0.43))
-        style.setProperty('--reflection', reduced ? 0 : smooth((time - 0.19) / 0.58))
+        const reflection = reduced ? 0 : smooth((time - 0.19) / 0.58)
+        style.setProperty('--reflection', reflection)
+        style.setProperty('--burst', reduced ? 1 : smooth((time - 0.06) / 0.36))
+        style.setProperty('--left-glint', smooth(1 - Math.abs(reflection - 0.37) / 0.23))
+        style.setProperty('--right-glint', smooth(1 - Math.abs(reflection - 0.64) / 0.23))
       }
       const fade = correct ? 1 - smooth((time - 0.91) / 0.47) : 1
       const punch = 1 + 0.16 * Math.exp(-8 * time) * Math.sin(24 * time)

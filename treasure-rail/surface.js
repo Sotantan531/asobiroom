@@ -100,6 +100,10 @@ void main(){
   float v=tex.y-.19*pow(r,1.35);
   float vein=.1*cos(v*178.)+.045*cos(v*397.)+.46*exp(-r*47.);
   vec3 hue=mix(vec3(.065,.25,.081),vec3(.55,.73,.085),f.z);
+  if(f.z<0.){
+    hue=mix(vec3(.028,.35,.19),vec3(.41,.86,.095),-f.z);
+    vein=.47*exp(-r*27.)+.22*pow(max(0.,cos(34.*v)),9.)*(1.-r);
+  }
   col=hue*(.70+vein+.31*key)*(.54+.74*sun)*f.y+vec3(.044,.093,.047);
   col+=pow(max(0.,dot(n,normalize(L+V))),12.)*.38*sun;
   if(f.z>1.5)col=vec3(1.,.125,.026)*(.64+key);

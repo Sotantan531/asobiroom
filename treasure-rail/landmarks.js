@@ -83,10 +83,54 @@ export function blade(batch, p, a, len, rise, w, color, rand, palm = false) {
     prev = row
   }
 }
-export function garden(batch, s, rand) {
+// Hanging vines run across the track between tree crowns. Use a separate
+// random stream so that adding leaves never shifts the banks at a junction.
+export function canopy(batch, s, rand) {
+  const { at } = station(s)
+  const skew = 0.9 * rand() - 0.45
+  for (let strand = 0; strand < 2; strand++) {
+    const low = 3.98 + 0.65 * rand() + strand * 0.6
+    const tilt = 0.26 * (rand() - 0.5)
+    const width = strand ? 0.046 : 0.085
+    let prev
+    for (let i = -10; i <= 10; i++) {
+      const x = 0.54 * i,
+        y = low + 0.098 * x * x + tilt * x,
+        z = x * skew + strand * (1.1 - x * 0.34) + 0.13 * sin(x * 2)
+      const p = at(x, y, z)
+      if (prev) batch.beam(prev, p, width, width, 1, 1.24, 0)
+      prev = p
+      if (Math.abs(i) > 8 || rand() < (strand ? 0.64 : 0.26)) continue
+      // Cupped, heart-shaped leaves with a raised central rib. The shortest
+      // strand still clears the eye and the rails by more than a metre.
+      const sign = i % 2 === 0 ? 1 : -1
+      const len = 0.45 + 0.42 * rand(),
+        lean = sign * (0.28 + 0.47 * rand()),
+        tone = -0.08 - rand() * 0.88
+      let last
+      for (let j = 0; j <= 6; j++) {
+        const t = j / 6
+        const w = 0.36 * len * (0.01 + sin(PI * t ** 0.67) ** 0.75)
+        const row = []
+        for (let k = -1; k <= 1; k++) {
+          const h = len * t - Math.abs(k) * w * 0.94 * (1 - t)
+          const leaf = at(
+            x + lean * h + k * w,
+            y - h + lean * k * w,
+            z - len * t * t * 0.47 + Math.abs(k) * w * 0.39,
+          )
+          row.push(batch.vertex(leaf, (k + 1) / 2, t, 4, 0.8 + 0.56 * t, tone))
+        }
+        if (last) for (let k = 0; k < 2; k++) batch.quad(last[k], last[k + 1], row[k + 1], row[k])
+        last = row
+      }
+    }
+  }
+}
+export function garden(batch, s, rand, setback = 0) {
   const { at } = station(s)
   for (const k of [-1, 1]) {
-    const x = k * (2.74 + rand() * 1.34),
+    const x = k * (2.74 + setback + rand() * 1.34),
       y = -0.6 + rand() * 1.8
     const root = at(x, y)
     boulder(batch, at(x, -1.16), 0.94 + rand(), y + 1.25, 7, rand)

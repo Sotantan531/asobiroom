@@ -35,7 +35,10 @@ import {
   station,
 } from '../treasure-rail/course.js'
 import { sightline, trackKit } from '../treasure-rail/track.js'
-import { bores } from '../treasure-rail/landmarks.js'
+import { bores, canopy } from '../treasure-rail/landmarks.js'
+import { particles } from '../treasure-rail/atmosphere.js'
+import { seal } from '../treasure-rail/seal.js'
+import { windfall } from '../treasure-rail/treasure.js'
 import { Batch, seed, surfaces } from '../treasure-rail/surface.js'
 import {
   Ray,
@@ -80,6 +83,95 @@ test('five quiz positions share three areas and have distinct questions, concise
       for (const sign of [row.correct, row.wrong]) assert([...sign].length <= 8, row.id)
     }
   }
+})
+
+test('jungle replay compares Lake Biwa with the land area, with matching illustrations on either side', () => {
+  const pool = bank[2]
+  const first = choose(pool, [], () => 0)
+  assert.equal(first.id, 'whale')
+  for (const side of [-1, 1]) {
+    const lake = choose(pool, [first.id], () => (side < 0 ? 0.1 : 0.9))
+    assert.equal(lake.id, 'biwa')
+    assert.equal(lake.right, side)
+    assert.equal(lake.options[side < 0 ? 0 : 1], '陸地')
+    assert.deepEqual(
+      lake.images,
+      lake.options.map((label) => (label === '陸地' ? './answers/fields.svg' : './answers/biwa.svg')),
+    )
+    assert(![first.id, lake.id].includes(choose(pool, [first.id, lake.id], () => 0).id))
+  }
+})
+
+test('the jungle canopy stays above the view in both directions', () => {
+  for (const side of [-1, 1]) {
+    routeFrame([side, side, -side])
+    for (let s = Math.ceil((forest + 6) / 13) * 13; s < pit - 8; s += 13) {
+      const b = new Batch()
+      canopy(b, s, seed(983 + s))
+      assert(b.index.length > 0)
+      for (let i = 1; i < b.positions.length; i += 3) assert(b.positions[i] > 2.8)
+    }
+  }
+})
+
+test('wheel sparks track the outside rail only during the metal sound, with no motion in comfort mode', () => {
+  const g = new Group()
+  const draw = particles(g)
+  const sparks = g.getObjectByName('wheel-sparks')
+  for (const side of [-1, 0, 1]) {
+    routeFrame([side])
+    for (const age of [0, 1, 1.02, 2.76, 4.48, 4.5, 5.9]) {
+      const f = { ...pose(0, 'SUSPENSE', age), age, time: age, phase: 'SUSPENSE', stage: 0, side }
+      draw(f, 640)
+      assert.equal(sparks.visible, !!side && age > tuning.rollIn && age < tuning.rollIn + tuning.arcTime)
+      if (sparks.visible) {
+        const rail = station(f.d + 3.06)
+        near(sparks.position.distanceTo(rail.at((-side * tuning.gauge) / 2)), 0)
+      }
+      for (const quiet of [{ reduced: true }, { comfort: true }, { phase: 'ANSWER_LOCKED' }]) {
+        draw({ ...f, ...quiet }, 640)
+        assert.equal(sparks.visible, false)
+      }
+    }
+  }
+})
+
+test('submerged seal and coin waves reset on retries and respond to reduced motion', () => {
+  const exit = shrine - 12
+  const gate = seal({ uniforms: {} }, exit, exit - legs[3].takeoff)
+  const [stone, bubbles] = gate.children
+  const update = (age, reduced) => gate.update({ ...pose(3, 'TRANSITION', age), reduced })
+  update(3, false)
+  assert(gate.visible && bubbles.visible)
+  near(stone.material.uniforms.t.value, 0)
+  update(3.05, true)
+  assert(gate.visible && !bubbles.visible)
+  update(3.8, false)
+  assert(!gate.visible)
+  update(0, false)
+  assert(!gate.visible)
+
+  const room = new Group(),
+    gem = new Group()
+  const reward = windfall(room, gem, 18)
+  const coins = room.children.find((obj) => obj.isInstancedMesh)
+  for (const [time, count] of [
+    [2.95, 0],
+    [3.6, 64],
+    [5, 112],
+    [0, 0],
+  ]) {
+    reward.update(time, false)
+    assert.equal(coins.count, count)
+    assert.equal(coins.visible, count > 0)
+    assert(coins.instanceMatrix.array.every(Number.isFinite))
+  }
+  reward.update(5, true)
+  assert(!coins.visible)
+  gem.visible = false
+  reward.update(5, false)
+  assert(!coins.visible)
+  reward.dispose()
 })
 
 test('choice order and random boundaries place the correct answer on either sign', () => {

@@ -1,4 +1,4 @@
-import { jointSpeed, makeEffects, makeLoss, makeRails } from './sound-fx.js'
+import { jointSpeed, makeEffects, makeLoss, makeRails, makeTreasury } from './sound-fx.js'
 import { clamp, crest, cues, legs, mix, mouth, smooth, tuning, valley } from './ride.mjs'
 import { mine, forest, ruins, shrine } from './course.js'
 
@@ -264,6 +264,7 @@ export function createAudio() {
     for (const [key, clip] of Object.entries({
       ...makeSigns(ctx),
       ...makeBridge(ctx),
+      ...makeTreasury(ctx),
       ...(tracks.has('gameOver') ? {} : makeLoss(ctx)),
     }))
       tracks.set(key, clip)
@@ -508,7 +509,15 @@ export function createAudio() {
           foley('portcullis', impact + 0.02)
         }
       }
-      if (phase === 'FINISH') play('open')
+      if (phase === 'TRANSITION' && stage === 3) {
+        // Trigger at the engraved seam, 22 m before the temple threshold.
+        foley('fracture', (d - (shrine - 22)) / legs[stage].pace)
+      }
+      if (phase === 'TRANSITION' && stage === 4) foley('scatter', age - (2.96 - tuning.correct))
+      if (phase === 'FINISH') {
+        play('open')
+        foley('shower', age)
+      }
     }
     if (phase === 'INTRO' && !enter) {
       // Strike the joints at the lip and the runout. Never queue missed

@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 300" width="500" height="300">
+ <defs>
+  <linearGradient id="sky" x2="0%" y2="100%"><stop stop-color="#2b9ae6"/><stop offset="1" stop-color="#edffff"/></linearGradient>
+  <linearGradient id="rice" x1="0" y1="0" x2=".12" y2="1"><stop stop-color="#b9da67"/><stop offset="1" stop-color="#438634"/></linearGradient>
+  <g id="house">
+   <path fill="#fbf1d7" d="M-42-30H27V0H-42z"/>
+   <path fill="#ab896e" d="M27-30L49-19V-3L27 0"/>
+   <path fill="#604432" d="M-31-20H14V0H-31Z"/>
+   <path stroke="#dec796" d="M-28-12H13M-18-19V0M-4-19V0" stroke-width="3"/>
+   <path fill="#30435e" d="M-32-50L28-54L58-26L20-21H-54Z"/>
+   <path fill="#617b88" d="M-32-50L28-54L20-21H-54Z"/>
+   <path d="M-32-50L28-54M-50-23L21-23" fill="none" stroke="#263a53" stroke-width="5"/>
+  </g>
+  <g id="trees">
+   <path fill="#175c35" d="M-33 0Q-39-24-22-22Q-17-36-8-28Q0-59 13-39Q26-33 22-21Q43-23 36 0Z"/>
+   <path fill="#549c34" d="M-34-7Q-37-24-22-22Q-17-36-8-28Q0-59 13-39L2-33L6-21L-9-24L-24-10Z"/>
+  </g>
+ </defs>
+ <path fill="url(#sky)" d="M0 0H500V142H0Z"/>
+ <path fill="#fff" d="M0 43H71Q79 23 114 31Q121 17 136 29Q164 25 171 42L220 51H0M228 36L294 25Q303 1 335 18Q360-5 390 15Q429 12 437 33Z"/>
+ <path fill="#71b6bf" d="M0 60L72 50L128 84L231 39L275 66L307 55L384 82L500 42V130H0Z"/>
+ <path fill="#388687" d="M0 37L41 45L101 79L141 84L244 110L314 79L370 72L500 43V144H0Z"/>
+ <path fill="#226754" d="M0 81L48 83L105 101L184 94L257 121L400 77L444 78L500 54V140H0Z"/>
+ <path fill="url(#rice)" d="M0 123H500V300H0Z"/>
+ <path fill="#f3de69" d="M0 152L500 130L500 171L0 178ZM0 216L212 198L65 284L0 293ZM274 208L500 179V234L340 259Z"/>
+ <path fill="#80bb27" d="M11 179L462 164L496 178L12 206M104 295L248 212L500 285V300H115"/>
+ <g fill="#eff3a4"><path d="M0 175L500 159V162L0 181M0 252L500 192V198L0 264M0 287L145 245L175 245L0 300M307 129L500 268V298L295 129Z"/></g>
+ <path fill="#faf3cb" d="M334 123Q136 152 233 172T255 228Q180 253 178 300H72Q103 256 222 223T209 179T334 123"/>
+ <use href="#trees" transform="translate(37 150) scale(1.35)"/>
+ <use href="#trees" transform="translate(104 143)"/>
+ <use href="#house" transform="translate(122 151) scale(.91)"/>
+ <use href="#house" transform="translate(192 132) scale(.57)"/>
+ <use href="#trees" transform="translate(457 138)"/>
+ <use href="#trees" transform="translate(355 137) scale(1.4)"/>
+ <use href="#house" transform="translate(378 158) scale(1.08)"/>
+ <use href="#house" transform="translate(315 162) scale(.64)"/>
+ <use href="#trees" transform="translate(461 167) scale(.87)"/>
+ <path fill="#2e7024" d="M262 300L500 252V300Z"/>
+ <use href="#trees" transform="translate(464 292) scale(1.64)"/>
+ <use href="#trees" transform="translate(378 301) scale(1.1)"/>
+ <use href="#trees" transform="translate(0 293) scale(1.77)"/>
+</svg>

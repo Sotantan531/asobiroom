@@ -16,6 +16,7 @@ import {
   pit,
 } from './temple-geometry.js'
 import { cell, manacle, portcullis } from './dungeon.js'
+import { windfall } from './treasure.js'
 import { gilt, lightSheets, sheets, dust } from './temple-material.js'
 import { forkPose, forkAngle, shrine } from './course.js'
 import { tuning, gate, legs } from './ride.mjs'
@@ -149,6 +150,7 @@ export function createTemple() {
   const { mesh } = vault
   const glow = mesh(sheets(true), 0, 0, 0, light)
   const gem = mesh(jewel(), 0, 3.8, -treasure - 0.36)
+  const reward = windfall(vault.node, gem, treasure)
   const altar = mesh(treasury(true), 0, 0, -treasure)
   const cover = mesh(lid(), 0, 2.395, -treasure - 2.77)
   const areas = [nave, arm, vault]
@@ -313,14 +315,17 @@ export function createTemple() {
     const reveal = ease((s - 6.5) / 5.84)
     cover.rotation.x = -reveal * 1.482
     gem.visible = reveal > 0
-    gem.position.y = 2.849 + reveal * (0.953 + 0.099 * Math.sin(time * 2.93))
-    gem.rotation.y = time * 1.06
+    const steady = reduced || comfort
+    gem.position.y = 2.849 + reveal * (0.953 + (steady ? 0 : 0.099 * Math.sin(time * 2.93)))
+    gem.rotation.y = steady ? 0.25 : time * 1.06
     gem.scale.setScalar(Math.max(0.0001, reveal))
+    reward.update(age + (phase === 'FINISH' ? tuning.lastRun : tuning.correct), steady)
   }
   function dispose() {
     disposed = true
     group.removeFromParent()
     group.clear()
+    reward.dispose()
     for (const g of geometries) g.dispose()
     motes.geometry.dispose()
     motes.material.dispose()

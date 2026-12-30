@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 300" width="500" height="300">
+ <defs>
+  <linearGradient id="sky" x2="0%" y2="100%"><stop stop-color="#2286dc"/><stop offset="1" stop-color="#ccf9fc"/></linearGradient>
+  <linearGradient id="lake" x2="0%" y2="100%"><stop stop-color="#73ecfa"/><stop offset=".38" stop-color="#009bdb"/><stop offset=".78" stop-color="#0656ac"/><stop offset="1" stop-color="#073475"/></linearGradient>
+  <linearGradient id="leaf" x2=".12" y2="1"><stop stop-color="#78c550"/><stop offset="1" stop-color="#053844"/></linearGradient>
+  <g id="sail">
+   <path fill="#fff6cc" d="M0-59L-4-6H-27Q-17-35 0-59M2-50L4-6H23Q18-31 2-50"/>
+   <path fill="#83cada" d="M-27-6L-5-12L0-59L-4-6M4-6L2-50L9-11L23-6"/>
+   <path fill="#fbeedf" d="M-30-4H30L22 3H-23Z"/><path fill="#183562" d="M-25 1H25L20 6H-17Z"/>
+   <path fill="#d2fdff" opacity=".53" d="M-27 8L33 9L-9 12L12 14L-19 15L18 19L-12 22L2 23L4 31L-5 24L-23 22L-1 18L-35 14L-3 11Z"/>
+  </g>
+  <path id="bush" d="M-37 6Q-37-14-25-14Q-17-34-2-21Q13-37 21-19Q42-15 35 7Z"/>
+ </defs>
+ <path fill="url(#sky)" d="M0 0h500v125H0z"/>
+ <path fill="white" opacity=".91" d="M0 52Q10 26 53 34Q65-5 121 19Q146 23 145 43Q180 28 194 51L250 64H0M290 47L350 32Q364 8 399 27Q433-14 469 14L500 12V50Z"/>
+ <path fill="#76b2d8" d="M0 63L87 90L149 56L168 63L204 49L283 88L345 59L362 57L397 44L500 80V124H0"/>
+ <path fill="#3286af" d="M0 75L126 105L168 88L222 97L258 89L281 97L315 84L384 65L458 95L500 97V130H0"/>
+ <path fill="#13688d" d="M0 43L44 66L56 65L128 98L155 100L213 116H0"/>
+ <path fill="url(#lake)" d="M0 114h500v186H0z"/>
+ <path fill="#215b77" d="M500 56L469 65L401 104L366 112L331 114L291 130H500Z"/>
+ <path fill="#0b5358" d="M500 95L481 99L457 96L409 119L399 117L347 136L287 137L280 151H500"/>
+ <path fill="#65b458" d="M500 92L450 120L426 127L434 119L385 137L358 134L335 140L312 136L284 145L320 131L345 132L392 111L412 114L461 93Z"/>
+ <path fill="#aef8f6" d="M494 155L285 152L260 154L341 158L291 159L500 160M0 126L189 128L73 130L159 134L0 132M60 175L206 178L145 181L34 180M293 252L455 247L382 253M51 229L163 225L115 230M231 139L256 140L219 143"/>
+ <path fill="none" stroke="#4ad3fd" stroke-width="3" d="M183 146h28m-143 47h59m216 34h77m-278 24h78m5-80h60m-67 60h22m98-40h82m-67 23h23m-121-53h26m-148 56h59m71 44h92"/>
+ <use href="#sail" transform="translate(286 221) scale(1.22)"/>
+ <use href="#sail" transform="translate(158 158) scale(.43)"/>
+ <g fill="none" stroke="#24435e" stroke-width="3" stroke-linecap="round"><path d="M239 36q8-3 15 5q4-11 16-11m3 24q7-4 13 3q3-7 12-8"/></g>
+ <path fill="#042f3a" d="M0 208L149 264L218 300H0M500 198L422 235L340 300H500"/>
+ <g fill="url(#leaf)">
+  <use href="#bush" transform="translate(25 229) scale(1.6)"/><use href="#bush" transform="translate(80 261) scale(1.4)"/><use href="#bush" transform="translate(146 286)"/>
+  <use href="#bush" transform="translate(398 280) scale(1.4)"/><use href="#bush" transform="translate(468 238) scale(1.55)"/>
+ </g>
+</svg>

@@ -123,6 +123,7 @@ export async function createView(canvas, manual) {
       const start = station(legs[3].takeoff)
       riverbed.position.copy(start.origin)
       riverbed.quaternion.copy(start.q)
+      riverbed.update(f)
     }
     land.visible = f.stage < 4 && !below
     if (land.visible) scenery(f, uniforms.range.value)

@@ -433,7 +433,7 @@ nav svg,
   translate: -50%;
   width: 100vw;
   height: 114%;
-  filter: drop-shadow(0 0.15dvh 0.15dvh #1b0a00);
+  filter: brightness(1.23) drop-shadow(0 0.15dvh 0.15dvh #1b0a00);
 }
 #chains i {
   position: absolute;
@@ -469,13 +469,27 @@ nav svg,
 #card {
   position: absolute;
   inset: 0;
-  background: url(./ui/question.webp) center / 100% 100%;
   container-type: size;
   transform-origin: 50% 0;
+}
+#card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url(./ui/question.webp) center / 100% 100%;
+  filter: brightness(1.55) saturate(1.65);
+}
+#card::after {
+  content: '';
+  position: absolute;
+  inset: 8% 1.2%;
+  background: linear-gradient(#ff8a2a99, #ff4f0ea8 42%, #ec370891 75%, #aa270967);
+  mix-blend-mode: screen;
 }
 #question {
   position: absolute;
   inset: 0;
+  z-index: 1;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -484,10 +498,10 @@ nav svg,
   white-space: nowrap;
   line-height: 1.1;
   letter-spacing: 0.002em;
-  -webkit-text-stroke: 0.153em #080505;
+  -webkit-text-stroke: 0.16em #270e07;
   paint-order: stroke fill;
   text-shadow:
-    0 0.055em 0.025em #090201,
+    0 0.058em 0 #190a08,
     0 0.09em 0.091em #000;
 }
 #controls {
@@ -596,7 +610,7 @@ nav svg,
 }
 #timer {
   position: absolute;
-  top: 37%;
+  top: calc(19.35% + min(24.4%, 13.775vw));
   left: 50%;
   translate: -50% -50%;
   display: grid;
@@ -615,10 +629,10 @@ nav svg,
   -webkit-text-stroke: 0.056em #29150d;
   paint-order: stroke fill;
 }
-#timer.gold-digit {
+#timer.enamel-digit {
   color: transparent;
   text-shadow: none;
-  background: url(./ui/timer.webp) center / 100% 500%;
+  background: url(./ui/count.svg) center / 100% 500%;
   -webkit-text-stroke: 0;
   filter: drop-shadow(0.3dvh 0.61dvh 0.51dvh #090403ba);
 }
@@ -637,6 +651,10 @@ nav svg,
   color: #ffe4a1;
   paint-order: stroke fill;
   -webkit-text-stroke: 0.13em #180c06;
+}
+[data-scene='FINISH'] #reveal {
+  top: 9%;
+  font-size: min(11.5dvh, 11.8cqw);
 }
 [data-scene='FINISH'] #reveal strong {
   color: #ffe98b;
@@ -692,7 +710,8 @@ nav svg,
   font-size: 0.45em;
 }
 [data-scene='CORRECT'] #reveal {
-  --width: min(72vw, 52dvh);
+  --width: min(82cqw, 72dvh);
+  top: 25%;
   --shock: 1;
   --reflection: 0;
   isolation: isolate;
@@ -719,17 +738,55 @@ nav svg,
 }
 [data-scene='CORRECT'] #reveal::after {
   width: var(--width);
-  background: linear-gradient(117deg, transparent 45%, #ffffffe3 50%, transparent 55%);
+  background: linear-gradient(117deg, transparent 44%, #fff4b69c 48%, white 50%, transparent 55%);
   background-size: 300% 100%;
   background-position: calc(100% - var(--reflection) * 100%) center;
+}
+[data-scene='CORRECT'] #reveal::after,
+#stamp::after {
   -webkit-mask: url(./ui/correct.webp) 50% / contain no-repeat;
   mask: url(./ui/correct.webp) 50% / contain no-repeat;
 }
 #stamp {
   width: var(--width);
-  display: block;
+  position: relative;
   margin-inline: auto;
-  filter: drop-shadow(0 0 0.9dvh #ff6508);
+}
+#stamp img {
+  width: 100%;
+  display: block;
+  filter: saturate(1.35) drop-shadow(0 0.75dvh #09298a) drop-shadow(0 0 0.26dvh #2baaff)
+    drop-shadow(0 0.58dvh 0.51dvh #070112);
+}
+#stamp::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#ff4301f5, #ff500190 24%, #ffeb4a42 50%, transparent 64%, #ff2101cf);
+  mix-blend-mode: multiply;
+}
+#stamp svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  stroke: none;
+  z-index: 1;
+}
+#stamp .burst {
+  transform-origin: center;
+  scale: calc(0.88 + 0.46 * var(--burst));
+  opacity: calc(1 - var(--burst));
+}
+#stamp .flash {
+  transform-origin: center;
+  transform-box: fill-box;
+  scale: var(--left-glint);
+  filter: drop-shadow(0 0 3px #fff59b);
+}
+#stamp .flash:last-child {
+  scale: var(--right-glint);
 }
 @media (max-aspect-ratio: 4/3) {
   #game {
@@ -743,7 +800,7 @@ nav svg,
     font-size: min(33cqh, calc(86cqw / var(--longer)));
   }
   #timer {
-    top: 35%;
+    top: calc(21% + min(24.4%, 13.775vw));
   }
 }
 @media (max-aspect-ratio: 11/10) {
@@ -769,12 +826,16 @@ nav svg,
   }
   #card {
     container-type: normal;
+  }
+  #card::before {
     background: none;
     border: solid min(8vw, 4dvh) transparent;
     border-image: url(./ui/question.webp) 43 fill;
   }
+  #card::after {
+    inset: 8% 2%;
+  }
   #question {
-    margin: calc(-1 * min(8vw, 4dvh));
     font-size: min(55cqh, calc(86cqw / var(--length)));
   }
   #controls {
@@ -787,7 +848,7 @@ nav svg,
     width: 16cqw;
     font-size: min(13vw, 7.6dvh);
   }
-  #timer.gold-digit {
+  #timer.enamel-digit {
     filter: drop-shadow(1px 3px 3px #080401);
   }
   #controls button[aria-pressed='true'] {

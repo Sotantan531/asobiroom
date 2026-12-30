@@ -16,7 +16,7 @@
     <link rel="preload" as="image" href="./ui/links.webp" />
     <link rel="preload" as="image" href="./ui/question.webp" />
     <link rel="preload" as="image" href="./ui/answer.webp" />
-    <link rel="preload" as="image" href="./ui/timer.webp" />
+    <link rel="preload" as="image" href="./ui/count.svg" />
     <link rel="preload" as="image" href="./ui/correct.webp" />
   </head>
   <body>
@@ -193,7 +193,19 @@
         </div>
         <div id="timer" role="timer" aria-label="残り秒数" hidden></div>
         <div id="reveal" aria-live="polite" hidden>
-          <img id="stamp" src="./ui/correct.webp" alt="正解" hidden />
+          <div id="stamp" hidden>
+            <img src="./ui/correct.webp" alt="正解" />
+            <svg viewBox="0 0 300 156" aria-hidden="true">
+              <g class="burst">
+                <use href="#sparks" transform="translate(21 48) rotate(217)" />
+                <use href="#sparks" transform="translate(22 110) rotate(150)" />
+                <use href="#sparks" transform="translate(258 42) rotate(-22)" />
+                <use href="#sparks" transform="translate(274 98) rotate(50)" />
+              </g>
+              <use class="flash" href="#glint" x="48" y="22" />
+              <use class="flash" href="#glint" x="256" y="109" />
+            </svg>
+          </div>
           <strong></strong>
           <span></span>
         </div>

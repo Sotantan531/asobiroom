@@ -272,6 +272,17 @@ mix = '''async ({mode,route}) => {
     }
   }
   const turns=switches.map(({time,side})=>({time,side,peak:peak(time,time+.35)}))
+  // New arrivals must be silent on the wrong path. Compare sample launch
+  // times (including any offset for a late frame) to the simulation clock.
+  for (const [duration,stage,phase,delay] of [
+    [.91,3,'TRANSITION',3], [1.27,4,'TRANSITION',2.96-tuning.correct], [1.89,4,'FINISH',0],
+  ]) {
+    const markers=timeline.filter(p=>p.phase===phase && p.stage===stage)
+    const clips=eventsPlayed.filter(e=>!e.loop && Math.abs(e.duration-duration)<.0001)
+    if (clips.length!==markers.length || clips.some((e,i)=>
+      Math.abs(e.when-e.offset-markers[i].onset-delay)>.001))
+      throw Error('Unexpected treasure cue '+duration+' in '+mode+' '+JSON.stringify(clips))
+  }
   const signs=[]
   for (const {onset} of timeline.filter(p=>p.phase==='QUESTION_INTRO')) {
     const clips=eventsPlayed.filter(e=>!e.loop && e.when>=onset && e.when<onset+2.85 && e.duration<1)

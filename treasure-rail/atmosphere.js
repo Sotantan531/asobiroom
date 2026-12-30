@@ -92,8 +92,62 @@ function spray(scene) {
   }
 }
 
+// A brief fan of incandescent filings where the leading wheel flange
+// presses against the outside rail. One draw call, in track coordinates.
+function wheelSparks(scene) {
+  const rand = seed(725),
+    seeds = Float32Array.from({ length: 48 * 4 }, rand)
+  const geo = new T.InstancedBufferGeometry()
+  geo.setAttribute('jitter', new T.InstancedBufferAttribute(seeds, 4))
+  geo.setAttribute('position', new T.Float32BufferAttribute([0, -1, 0, 0, 1, 0, 1, 0, 0], 3))
+  geo.instanceCount = seeds.length / 4
+  const uniforms = { elapsed: { value: 0 }, outer: { value: 0 }, heat: { value: 0 } }
+  const mat = new T.ShaderMaterial({
+    uniforms,
+    side: T.DoubleSide,
+    transparent: true,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+    vertexShader: `
+      attribute vec4 jitter;
+      uniform float elapsed,outer,heat;
+      varying vec4 glow;
+      void main(){
+        float tick=elapsed*(4.1+2.7*jitter.z)+jitter.x;
+        float life=fract(tick);
+        float burst=.63+.37*sin(23.*elapsed+jitter.y*1.9);
+        float t=max(0.,life-position.x*.139);
+        vec3 p=vec3(outer*t*(.51+1.53*jitter.y),
+                    .009+t*(1.18+1.34*jitter.z)-.81*t*t,
+                    t*(.79+.61*jitter.w));
+        p.y+=position.y*(.011+.014*jitter.x);
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+        vec3 c=mix(vec3(1.,.34,.04),vec3(1.,.94,.68),1.-smoothstep(.01,.6,life));
+        glow=vec4(c*vec3(1.75,1.32,.75),heat*burst*(1.-life*life)*(1.-position.x));
+      }`,
+    fragmentShader: `varying vec4 glow; void main(){gl_FragColor=glow;}`,
+  })
+  const sparks = new T.Mesh(geo, mat)
+  sparks.name = 'wheel-sparks'
+  sparks.frustumCulled = false
+  scene.add(sparks)
+  return (frame) => {
+    const { phase, side, age, d, reduced, comfort } = frame
+    const t = age - tuning.rollIn
+    sparks.visible = phase === 'SUSPENSE' && !!side && !reduced && !comfort && t > 0 && t < tuning.arcTime
+    if (!sparks.visible) return
+    const track = station(d + 3.06)
+    sparks.position.copy(track.at((-side * tuning.gauge) / 2))
+    sparks.quaternion.copy(track.q)
+    uniforms.outer.value = -side
+    uniforms.elapsed.value = t
+    uniforms.heat.value = smooth(t / 0.5) * smooth((tuning.arcTime - t) / 0.47)
+  }
+}
+
 export function particles(scene) {
   const impact = spray(scene)
+  const friction = wheelSparks(scene)
   const rand = seed(19),
     n = 660,
     attr = new Float32Array(n * 3)
@@ -150,6 +204,7 @@ export function particles(scene) {
   scene.add(pts)
   return (frame, h) => {
     impact(frame)
+    friction(frame)
     const { d, time } = frame,
       s = station(Math.floor(d / 8) * 8)
     pts.position.copy(s.origin)

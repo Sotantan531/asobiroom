@@ -6,6 +6,7 @@ const illustrations = {
   river: { 信濃川: 'shinano', 利根川: 'tone' },
   oak: { どんぐり: 'acorn', 松ぼっくり: 'pine-cone' },
   whale: { シロナガスクジラ: 'blue-whale', アフリカゾウ: 'elephant' },
+  biwa: { 琵琶湖: 'biwa.svg', 陸地: 'fields.svg' },
   ruby: { サファイア: 'sapphire', エメラルド: 'emerald' },
   dust: { 水星: 'mercury', 金星: 'venus' },
   planet: { 水星: 'mercury', 金星: 'venus' },
@@ -33,6 +34,11 @@ function imageFor(row, label) {
 }
 
 function firstQuestion(pool, recent) {
+  // Follow the first jungle question with the lake comparison on a replay.
+  if (recent.includes('whale') && !recent.includes('biwa')) {
+    const lake = pool.find((row) => row.id === 'biwa')
+    if (lake) return lake
+  }
   return !pool.some((row) => recent.includes(row.id)) && pool.find((row) => debutIds.includes(row.id))
 }
 
@@ -576,6 +582,14 @@ export const bank = [
       'シロナガスクジラ',
       'アフリカゾウ',
       'シロナガスクジラは全長が３０ｍを超えることもあります。陸上最大はアフリカゾウです。',
+    ),
+    item(
+      'biwa',
+      '地理',
+      '滋賀県で広いのは？',
+      '陸地',
+      '琵琶湖',
+      '日本最大の湖・琵琶湖も、滋賀県の面積の約６分の１。陸地のほうが広いです。',
     ),
     item(
       'strokes',

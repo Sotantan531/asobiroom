@@ -174,6 +174,65 @@ export function makeLoss(ctx) {
   return { gameOver, portcullis, steam, surf }
 }
 
+// Pre-render impacts into three short stereo buffers. Large pieces of stone
+// break first. The little fragments tumble outwards, muffled by the water.
+export function makeTreasury(ctx) {
+  const fracture = ctx.createBuffer(2, 0.91 * rate, rate)
+  const scatter = ctx.createBuffer(2, 1.27 * rate, rate)
+  const shower = ctx.createBuffer(2, 1.89 * rate, rate)
+  const tau = 2 * Math.PI
+  function strike(buffer, time, duration, pan, level, hz, stone = false) {
+    const start = Math.round(time * rate)
+    const l = buffer.getChannelData(0)
+    const r = buffer.getChannelData(1)
+    const left = level * Math.sqrt((1 - pan) / 2)
+    const right = level * Math.sqrt((1 + pan) / 2)
+    let rumble = 0
+    for (let i = 0; i < Math.min(duration * rate, l.length - start); i++) {
+      const t = i / rate
+      const u = t / duration
+      const phase = t * tau * hz
+      const noise = rand()
+      rumble += (noise - rumble) * (0.032 + 0.11 * (1 - u) ** 4)
+      const wave = stone
+        ? 2.3 * rumble + 0.54 * Math.sin(phase * (1 - 0.28 * u)) + noise * Math.exp(-t * 140) * 0.51
+        : Math.sin(phase) +
+          0.42 * Math.sin(phase * 1.87) +
+          (0.29 * Math.sin(phase * 2.48) + 0.67 * noise) * Math.exp(-t * 112)
+      const v = wave * Math.min(1, t * 3200) * Math.exp(-u * 6.1) * (1 - u)
+      l[i + start] += left * v
+      r[i + start] += right * v
+    }
+  }
+  strike(fracture, 0, 0.84, 0, 0.47, 84, true)
+  for (let j = 0; j < 17; j++) {
+    const t = j / 17
+    strike(
+      fracture,
+      0.008 + 0.46 * t ** 1.4,
+      0.33,
+      (j % 2 ? -1 : 1) * (0.3 + t * 0.65),
+      0.23 * (1 - t),
+      142 + 460 * t + rand() * 26,
+      true,
+    )
+  }
+  for (const clip of [scatter, shower]) {
+    const heavy = clip === shower
+    const count = heavy ? 62 : 28
+    for (let i = 0; i < count; i++) {
+      const x = i / count
+      const pan = rand() * 0.92
+      const t = (heavy ? 1.46 : 0.88) * x ** 1.17
+      const hz = 2780 + rand() * 1420
+      const level = (0.074 + 0.036 * rand()) * (1 - 0.61 * x)
+      strike(clip, t, 0.26, pan, level, hz)
+      strike(clip, t + 0.092 + rand() * 0.055, 0.16, pan * 0.81, level * 0.52, hz * 1.05)
+    }
+  }
+  return { fracture, scatter, shower }
+}
+
 export function makeEffects(ctx, noise, effects) {
   return function play(key, side = 0) {
     const room = globalThis.AsobiRoom

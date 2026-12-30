@@ -1,7 +1,7 @@
 import * as T from '../billiards/vendor/three.module.min.js'
 import { station, forest, shrine, mine, pit, junctionAt, routeKey } from './course.js'
 import { Batch, seed } from './surface.js'
-import { boulder, garden, landmark, bores, blade, passage } from './landmarks.js'
+import { boulder, garden, landmark, bores, blade, passage, canopy } from './landmarks.js'
 import { entrance } from './entrance.js'
 import { legs, tuning, smooth, mix, mouth, crest, valley } from './ride.mjs'
 const { sin, cos, PI } = Math
@@ -202,10 +202,13 @@ function chunk(a, b, material) {
         bores(batch, turn, seed(581 + s))
         group.userData.lastRing = turn.straight + 13
       }
-      if (s > forest && s % 3 === 0 && (s < turn.fork + 3 || s > turn.straight + 6)) garden(batch, s, rand)
+      if (s > forest && s % 3 === 0 && (s < turn.fork + 3 || s > turn.straight + 6))
+        garden(batch, s, rand, 0.3)
       continue
     }
     const jungle = s > forest - 2
+    if (s > forest + 6 && s < pit - 8 && s % 13 === 0 && Math.abs(s - veil) > 9)
+      canopy(batch, s, seed(983 + s))
     if (s % 12 === 0 && !jungle && s < forest - 5 && Math.abs(s - cave - 25) > 6) landmark(batch, s, rand)
     if (jungle && s % 3 === 0 && Math.abs(s - veil) > 5) garden(batch, s, rand)
     if (s % 19 === 0 && Math.abs(s - veil) > 10 && s < pit) curtain(batch, s)
