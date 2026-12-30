@@ -4,6 +4,7 @@ Runs after PORT=3391 node test/gateway.mjs --serve. No camera, microphone,
 remote origin or mocked game/renderer clock. Use PORT to select another fixture.
 """
 import os
+import re
 from playwright.sync_api import sync_playwright
 from polling import until
 
@@ -31,7 +32,7 @@ window.Worker = class extends Worker {
 """
 with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--enable-unsafe-swiftshader','--no-sandbox'])
-    page=b.new_page(viewport={'width':390,'height':844},has_touch=True)
+    page=b.new_page(viewport={'width':390,'height':844},has_touch=True,device_scale_factor=float(os.getenv('TEST_DPR','1')))
     page.set_default_timeout(90000)
     page.add_init_script(init)
     errors=[]
@@ -69,7 +70,10 @@ with sync_playwright() as pw:
     page.wait_for_timeout(400)
     assert page.evaluate('strikes.length')==1
     page.tap('#menuBtn')
-    print('menu', page.inner_text('#fps'),flush=True)
+    reading=page.inner_text('#fps')
+    print('menu', reading,flush=True)
+    value=re.search(r'(\d+\.\d) FPS',reading)
+    assert value and float(value[1])>0,reading
     page.tap('#continue')
     page.locator('.row .values:has(.zero)').first.tap()
     assert page.inner_text('#confirm').find('0点で確定')>=0

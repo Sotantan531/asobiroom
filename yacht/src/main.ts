@@ -259,6 +259,7 @@ async function throwDice(power: number, seed = randomSeed(), authority?: Game) {
       last = 0,
       start = 0,
       frames = 0,
+      stalled = false,
       measured = speed() === 1 && !document.hidden
     await new Promise<void>((resolve) => {
       cancelReplay = () => {
@@ -276,7 +277,8 @@ async function throwDice(power: number, seed = randomSeed(), authority?: Game) {
           start = last = now
           if (speed() <= 4) sound.leather()
         }
-        if (speed() !== 1 || document.hidden || now - last > 1000) measured = false
+        if (speed() !== 1 || document.hidden) measured = false
+        if (now - last > 1000) stalled = true
         const rate = speed()
         const step = frameStep((now - last) / 1000, played)
         played += step * rate
@@ -290,15 +292,16 @@ async function throwDice(power: number, seed = randomSeed(), authority?: Game) {
           toast('不安定なダイスを再投球（回数はそのまま）', 1150)
           recovered = true
         }
-        if (overdue) {
-          measured = false
-          sound.endThrow()
-        } else mixer.update(played, step, rate)
+        if (overdue) sound.endThrow()
+        else mixer.update(played, step, rate)
         if (elapsed >= reveal) {
           cancelReplay = advanceThrow = undefined
-          if (measured && frames > 2 && now > start) {
+          if (!__YACHT_PUBLIC__ && measured && frames > 2 && now > start) {
+            // Keep slow samples visible in DEV, with their actual elapsed
+            // time and a label so they are not mistaken for steady playback.
             const fps = ((frames - 1) * 1000) / (now - start)
-            lastPerformance = '直前の等速投球　' + fps.toFixed(1) + ' FPS'
+            const note = overdue ? '（演出短縮）' : stalled ? '（描画の中断を含む）' : ''
+            lastPerformance = '直前の等速投球　' + fps.toFixed(1) + ' FPS' + note
           }
           resolve()
         }

@@ -392,6 +392,18 @@ def silent(browser):
     until(guest, 'states.at(-1).game.rolls===2')
     assert snapshot(host)['game'] == snapshot(guest)['game']
     print('Missing throw and missing reply both recover, no automatic retransmit', flush=True)
+    # Losing both local compute paths cannot invalidate the room's third roll.
+    host.route('**/rapier.wasm', lambda r: r.abort())
+    host.evaluate("""() => {
+        Worker.prototype.postMessage = () => { throw new Error('Worker unavailable') }
+    }""")
+    host.click('#roll')
+    until(guest, 'states.at(-1).game.rolls===3')
+    host.wait_for_selector('#scores .values:enabled')
+    assert snapshot(host)['game'] == snapshot(guest)['game']
+    assert int(host.inner_text('#cat6 .now')) == sum(snapshot(guest)['game']['dice'])
+    assert host.inner_text('#roll') == '投球終了'
+    print('Unavailable local simulation uses the authoritative room roll', flush=True)
     for p in (host, guest):
         p.context.close()
 
