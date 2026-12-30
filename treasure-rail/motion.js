@@ -26,6 +26,20 @@ export function suspension({ d, speed, cut = 0, reduced, comfort }, lean) {
   }
 }
 
+// Integrate a short acceleration, a steady pitch rate and a longer
+// deceleration. u is the fraction of airborne time after the nose dips.
+function tipOver(u) {
+  const rise = 0.13,
+    coast = 0.38,
+    end = 0.69
+  const area = (coast + end - rise) / 2
+  if (u <= 0) return 0
+  if (u < rise) return (u * u) / (2 * rise * area)
+  if (u < coast) return (u - rise / 2) / area
+  if (u < end) return 1 - (end - u) ** 2 / (2 * (end - coast) * area)
+  return 1
+}
+
 // View displacement is relative to the track, including after the fourth
 // plunge. The verdict must never put the eye back at track height on a miss.
 export function landing(frame) {
@@ -44,15 +58,11 @@ export function landing(frame) {
   const elapsed = clamp((flight - edge) / (contact - edge))
   const drop = (depth + tuning.eye - height) * elapsed ** 2
   const recovery = dungeon ? smooth((t + 0.14) / 0.35) : smooth((t + 0.02) / 0.52)
-  // Follow the last sleepers over the lip, then keep the approaching
-  // surface near the centre of the lens. Overlap the two pitch ramps to
-  // avoid hanging on the horizon. Never cross vertical or roll the camera.
-  const lip = pit ? (stage === 1 ? 0.41 : 0.36) : 0.27
-  const tip = smooth((flight - 0.055) / (edge + 0.035))
-  const dive = smooth((flight - edge + 0.12) / ((contact - edge) * 0.82 + 0.12))
+  // The wheels leave the last tie first. Keep the horizon level for
+  // the first 70 ms of free flight, then follow the dive to the pool.
   const tilt = dungeon
     ? 0.16 * smooth(flight / edge) + 0.84 * smooth((flight - edge) * 1.27)
-    : lip * tip + (1 - lip) * dive
+    : tipOver((flight - edge - 0.07) / (contact - edge))
   const maxPitch = comfort ? (pit ? 0.84 : 0.48) : pit ? 1.48 : river ? 1.56 : 1.22
   const blow =
     phase === 'WRONG' ? age - (gameOverAt(stage) + 7 * tuning.letterStep + tuning.letterImpact) : -1
@@ -72,6 +82,6 @@ export function landing(frame) {
     pitch: mix(-tilt * maxPitch, (dungeon ? 0.045 : -0.135) + motion * pitch, recovery) - hit * 0.033,
     fall: tilt * (1 - recovery),
     recover: recovery,
-    wheels: 1 - smooth((flight - edge + 0.13) / (pit ? 0.13 : 0.17)),
+    wheels: 1 - smooth((flight - edge + 0.13) / 0.13),
   }
 }

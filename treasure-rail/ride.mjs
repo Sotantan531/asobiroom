@@ -1,24 +1,31 @@
 export { choose } from './quiz.mjs'
 export const zones = ['洞窟 1', '洞窟 2', '密林 1', '密林 2', '神殿']
 export const cues = { chain: 0, board: 0.42, slam: 0.64, text: 0.82, choices: 2.32 }
+const seconds = (s) => Math.round(s * 1000) / 1000
 const rollIn = 1,
   arcTime = 3.5,
   holdStraight = 1.5,
-  rolling = 28.5,
+  rolling = 22.5,
+  // Let the last tie enter the light from its far edge, without switching
+  // to a cliff or shortening the visible rails before the verdict.
+  runout = 0.44,
+  riverLaunch = seconds(runout + 0.36),
+  riverContact = seconds(riverLaunch + 0.98),
   eye = 1.43,
   gravity = 9.81
 
 // Only a failed route opens onto the cliff. Brake on the last
 // sleepers, then carry the launch velocity all the way to the magma.
 // Use the same flight for the ledge, physical floor, camera and audio.
-export const lavaPits = [2.4, 2.68].map((contact) => {
-  const approach = 0.2,
-    launch = approach + 0.28,
+export const lavaPits = [1.92, 2.2].map((flight) => {
+  const approach = seconds(runout + 0.2),
+    launch = seconds(approach + 0.28),
+    contact = seconds(launch + flight),
     speed = 14.5,
     stop = 0.26
   const lip = rolling * approach + (rolling + speed) * (launch - approach) * 0.5
-  const landing = lip + speed * (contact - launch)
-  const floor = eye - 0.48 - (gravity * (contact - launch) ** 2) / 2
+  const landing = lip + speed * flight
+  const floor = eye - 0.48 - (gravity * flight ** 2) / 2
   return {
     approach,
     launch,
@@ -49,7 +56,7 @@ export const tuning = {
   arcTime,
   holdStraight,
   suspense: rollIn + arcTime + holdStraight,
-  plunge: 1.6,
+  plunge: seconds(riverContact + 0.26),
   rescue: 2.36,
   rockHit: 1.46,
   crossing: 4.6,
@@ -58,10 +65,11 @@ export const tuning = {
   easeIn: 0.8,
   lastRun: 4.25,
   rolling,
+  sight: 19,
   turn: rolling * arcTime,
   forkMouth: 26,
-  riverLaunch: 0.36,
-  riverContact: 1.34,
+  riverLaunch,
+  riverContact,
   gravity,
   floors: [...lavaPits.map((pit) => pit.floor), -33, -33, -25],
   correct: 1.4,
@@ -79,17 +87,22 @@ export const tuning = {
   gauge: 1.5,
   tie: 0.745,
 }
-// Distance from verdict to the last tie. The third route loses 14% of
-// its speed at the lip. The fourth crosses the edge at full speed.
+// The third route loses 14% of its speed at the lip. The fourth
+// crosses the edge at full speed. Place the last tie on the same curve.
+const riverMiss = [
+  [0, rolling],
+  [runout, rolling],
+  [riverLaunch, rolling * 0.86],
+  [riverContact + 0.22, 0],
+]
 export const cliffLip = (stage) =>
-  lavaPits[stage]?.lip ?? tuning.riverLaunch * rolling * (stage === 2 ? 0.93 : 1)
+  lavaPits[stage]?.lip ?? (stage === 2 ? travel(riverMiss, riverLaunch).distance : rolling * riverLaunch)
 export const launchTime = (stage) => lavaPits[stage]?.launch ?? (stage < 4 ? tuning.riverLaunch : 0.25)
 export const contactTime = (stage) =>
   lavaPits[stage]?.contact ?? (stage === 4 ? tuning.dungeonContact : tuning.riverContact)
 export const gameOverAt = (stage) =>
-  stage < 2 ? Math.round((contactTime(stage) + 0.68) * 1000) / 1000 : tuning.gameOver
-export const lossDuration = (stage) =>
-  Math.round((gameOverAt(stage) + tuning.wrong - tuning.gameOver) * 1000) / 1000
+  stage < 3 ? seconds(contactTime(stage) + (stage === 2 ? 0.61 : 0.68)) : tuning.gameOver
+export const lossDuration = (stage) => seconds(gameOverAt(stage) + tuning.wrong - tuning.gameOver)
 export const panelTime = (side) => (side ? tuning.lock : tuning.timeout)
 export const clamp = (n, k = 1) => Math.min(k, Math.max(0, n))
 export function smooth(x) {
@@ -149,7 +162,7 @@ const launch = [
   [2.6, 4.75],
   [3.25, 6.5],
   [4.4, 15.5],
-  [5.55, 25.5],
+  [5.55, 20.5],
   [6.1, rolling],
   [t.intro, rolling],
 ]
@@ -217,8 +230,8 @@ export const bridgeStart = legs[4].verdict + travel(crossing, t.easeIn).distance
 // Distance along the rail is the clock for the submerged arc, stone
 // collision, waterline and portal. The leading axle hits before the eye.
 const wetStart = legs[3].takeoff
-const arcStart = wetStart + 7.4
-const radius = 17.5
+const arcStart = wetStart + 10.8
+const radius = 8.25
 const hit = wetStart + t.rockHit * rolling
 export const riverRail = {
   start: wetStart,
@@ -245,7 +258,7 @@ export function pose(stage, phase, age, duration = t.answer) {
     case 'QUESTION_INTRO':
       return m(l.opening, l.entry, age + (phase === 'RUNNING' ? 0 : t.run))
     case 'ANSWERING':
-      return { d: mix(l.ask, l.lock, clamp(age / duration)), speed: (l.lock - l.ask) / duration }
+      return { d: mix(l.ask, l.lock, clamp(age / duration)), speed: (l.pace * t.answer) / duration }
     case 'ANSWER_LOCKED':
     case 'SUSPENSE':
       return { d: l.lock + l.pace * (age + (phase === 'SUSPENSE' ? t.lock : 0)), speed: l.pace }
@@ -280,15 +293,7 @@ export function pose(stage, phase, age, duration = t.answer) {
           ],
           age,
         )
-      return m(
-        l.takeoff,
-        [
-          [0, v],
-          [t.riverLaunch, 0.86 * v],
-          [1.56, 0],
-        ],
-        age,
-      )
+      return m(l.takeoff, riverMiss, age)
     }
     case 'CORRECT':
     case 'TRANSITION':

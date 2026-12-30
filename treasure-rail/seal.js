@@ -147,14 +147,15 @@ function stone(uniforms) {
         c+=vec3(.26,.53,.58)*sheen*ao*relief;
         float mineral=smoothstep(.57,.74,a.g*.65+grain.r*.35-.17*n.y);
         c=mix(c,vec3(.14,.35,.24)*light,ao*mineral*.73);
-        float burst=smoothstep(-.049,.017,t)*(1.-smoothstep(.055,.22,t))*mix(1.,.32,calm);
+        float pulse=t-.016*length(pos.xy);
+        float burst=smoothstep(-.015,.011,pulse)*(1.-smoothstep(.088,.25,pulse))*mix(1.,.32,calm);
         float edge=1.-smoothstep(.05,.35,data.z);
-        float seam=1.-smoothstep(.0,.029,t);
+        float seam=1.-smoothstep(.036,.097,pulse);
         if(data.x>.5){
           c=vec3(.21,.142,.082)*light*relief+vec3(.56,.26,.065)*veins*burst;
           edge*=seam;
         }
-        c+=vec3(1.24,.65,.12)*edge*burst*(.51+veins);
+        c+=vec3(1.47,.81,.23)*edge*burst*(.62+veins);
         c+=vec3(1.,.66,.29)*burst*smoothstep(0.,.04,t)*(.052+max(0.,1.-n.z)*.23);
         if(data.x>1.5)c+=vec3(.45,.35,.14)*burst*grain.g;
         vec3 fog=vec3(.016,.163,.219);
@@ -261,9 +262,9 @@ export function seal(material) {
       .normalize()
       .multiplyScalar(19.5 + rand() * 8.5)
     velocity.z = -(12 + rand() * 7)
-    launch(p, velocity, 8 * (rand() - 0.5), Math.max(0, r - 1.02) * 0.012)
+    launch(p, velocity, 10 * (rand() - 0.5), 0.038 + Math.max(0, r - 0.5) * 0.017)
   }
-  for (let i = 0; i < 87; i++) {
+  for (let i = 0; i < 143; i++) {
     const a = rand() * Math.PI * 2
     const p = polar(a, 0.27 + rand() * 1.29, 0.28 + rand() * 0.16)
     const size = 0.021 + rand() ** 2 * 0.114
@@ -273,7 +274,7 @@ export function seal(material) {
       const face = chips.filter((_, j) => k !== j)
       b.index.push(...face.map((q) => b.vertex(q, 0, 0, 2, 1, 1)))
     }
-    launch(p, polar(a, 4 + rand() * 14, -6 - rand() * 20), 23 * (rand() - 0.5), rand() * 0.046)
+    launch(p, polar(a, 4 + rand() * 14, -6 - rand() * 22), 23 * (rand() - 0.5), rand() * 0.09)
   }
   const door = b.build(stone(uniforms))
   door.name = '衝突で砕ける岩'

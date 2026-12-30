@@ -1,3 +1,4 @@
+import { prepareScore, scorePlayer } from './score.js'
 import { jointSpeed, makeEffects, makeLoss, makeRails, makeTreasury } from './sound-fx.js'
 import {
   clamp,
@@ -26,7 +27,6 @@ const frictionRate = 2 ** (3 / 12)
 // transitions. Keep one-shot effects off the looping portions of each recording.
 const loops = {
   title: ['overture', 0, 10.8, 0.04],
-  expedition: ['expedition', 0, 0, 0], // The full recording is a seamless loop.
   clatter: ['cavern', 0.13, 2.77, 0.13],
   magma: ['cavern', 3.24, 5.86, 0.15],
   bubbles: ['cavern', 6.46, 9.64, 0.22],
@@ -202,7 +202,7 @@ export function createAudio() {
   const shots = new Set()
   const controller = new AbortController()
   const { signal } = controller
-  let ctx, decoder, music, effects, synth, echo, echoSend, dryEffects
+  let ctx, decoder, music, score, effects, synth, echo, echoSend, dryEffects
   let last = null,
     rubbing = null,
     playedJingle = false,
@@ -227,7 +227,8 @@ export function createAudio() {
       if (!res.ok) throw new Error('Recording unavailable')
       const buffer = await decoder.decodeAudioData(await res.arrayBuffer())
       if (signal.aborted) return
-      blendLoops(key, buffer)
+      if (key === 'expedition') prepareScore(buffer)
+      else blendLoops(key, buffer)
       tracks.set(key, buffer)
     } catch {
       // Optional recording failures cannot take down the mechanical or UI bus.
@@ -254,6 +255,7 @@ export function createAudio() {
     compressor.release.value = 0.17
     compressor.connect(master)
     music = room.output(ctx, 'music', compressor)
+    score = scorePlayer(ctx, music)
     effects = room.output(ctx, 'effects', compressor)
     // Keep rail contact and question cues on the SFX bus, clear of the long cave echo.
     dryEffects = effects
@@ -355,7 +357,7 @@ export function createAudio() {
         filter.Q.value = 0.57
         source.connect(filter).connect(gain)
       } else source.connect(gain)
-      gain.connect(file === 'expedition' || key === 'title' ? music : effects)
+      gain.connect(key === 'title' ? music : effects)
       source.onended = () => {
         source.disconnect()
         filter?.disconnect()
@@ -501,7 +503,6 @@ export function createAudio() {
         if (stage === 4) play('open')
       }
       if (phase === 'ANSWER_LOCKED') play(side ? 'lock' : 'timeout', side)
-      if (phase === 'PLUNGE') play('rush')
       if (phase === 'RESCUE') {
         // Steel contact is distinct from a correct answer. Schedule the
         // impact and the rush of escaping water on the same clock as the wall.
@@ -595,7 +596,10 @@ export function createAudio() {
     if (phase === 'PLUNGE') {
       // Both routes hit the same water. No rail or result cue until the
       // next state, when the cart has already gone below the surface.
-      if (crossed(0.37)) play('heart')
+      if (crossed(edge)) {
+        play('rush')
+        play('heart')
+      }
       if (crossed(tuning.riverContact)) {
         play('splash')
         play('foam')
@@ -646,27 +650,22 @@ export function createAudio() {
     const submerged = rescue || (plunge && age >= tuning.riverContact)
     const water = submerged ? 1 - crossing : 0
     const edge = launchTime(stage)
-    const airborne = plunge ? !submerged : wrong && !atSurface && age >= edge
+    const airborne = (plunge ? !submerged : wrong && !atSurface) && age >= edge
     const reading = phase === 'QUESTION_INTRO'
     const volume = end ? 0 : quiet * (airborne ? 0.12 : hold ? 0.64 : reading ? 0.7 : slow ? 0.62 : 1)
     const env = (i) => (i === stage ? 1 - crossing : i === stage + 1 ? crossing : 0)
     const urgency = phase === 'ANSWERING' ? smooth(1 - remaining / 5) : 0
-    // One uninterrupted music transport, including turns and the river.
-    // Let the cue breathe under the sign, verdict stings and loaded bridge.
+    // The stage cue handles its own ending, separately from the
+    // mechanical and ambient mix. Leave space under the brass sting.
     let intensity = 0.86 + urgency * 0.1 - outside * 0.2
-    if (title || end || wrong) intensity = 0
-    else if (reading) intensity = 0.62
-    else if (lock) intensity = 0.64
-    else if (hold) intensity = 0.43 - 0.23 * (1 - quiet)
-    else if (plunge) intensity = 0.19 - 0.13 * smooth((age - 0.85) / 0.43)
-    else if (rescue) intensity = (0.14 + 0.26 * smooth(age / 1.25) - 0.22 * crossing) * quiet
-    else if (bridge) intensity = mix(0.43, 0.074, smooth(age / tuning.easeIn))
-    else if (arrival) intensity = 0.09
-    else if (stage === 4 && sprint) intensity = 0.05
-    else if (phase === 'CORRECT') intensity = 0.24
-    else if (sprint) intensity = 0.97
+    if (reading) intensity = 0.64
+    else if (lock) intensity = 0.72
+    else if (hold) intensity = 0.58
+    else if (bridge) intensity = mix(0.58, 0.135, smooth(age / tuning.easeIn))
+    else if (phase === 'CORRECT') intensity = 0.45 + 0.41 * smooth(age / tuning.correct)
+    else if (sprint) intensity = 0.92
     layer('title', title ? 0.26 : 0, 1, 0, 0.13)
-    layer('expedition', intensity, 1, 0, bridge || wrong ? 0.07 : 0.12)
+    score(frame, tracks.get('expedition'), intensity)
     const cave = env(0) * (1 - outside)
     const jungle = submerged ? 0 : env(2) + env(3)
     layer('magma', (cave + env(1)) * (atSurface ? 0.28 : 0.105) * volume, mix(0.74, 0.89, env(0)), 1380, 0.14)
@@ -681,7 +680,7 @@ export function createAudio() {
       720 + 560 * v,
       0.07,
     )
-    const rolling = speed > 0 && !airborne && !atSurface && !plunge
+    const rolling = speed > 0 && !airborne && !atSurface && !(plunge && submerged)
     const roll = rolling
       ? volume * launch * (1 + 0.42 * dive - 0.38 * water) * (slow ? smooth(speed / 3) : 1)
       : 0
@@ -694,8 +693,7 @@ export function createAudio() {
     )
     const cadence = mix(0.32, 0.61 + v, smooth(speed / 19))
     layer('clatter', (0.08 + v * 0.15) * roll, cadence, mix(880 + 3030 * v, 490, water), 0.054)
-    const lip = plunge ? 0 : edge
-    const fall = airborne ? smooth((age - lip) / (contactTime(stage) - lip)) : 0
+    const fall = airborne ? smooth((age - edge) / (contactTime(stage) - edge)) : 0
     const gust = atSurface
       ? 0
       : airborne
@@ -715,7 +713,7 @@ export function createAudio() {
     layers.clear()
     tracks.clear()
     if (ctx && ctx.state !== 'closed') ctx.close().catch(() => {})
-    ctx = decoder = synth = music = effects = dryEffects = rubbing = echo = echoSend = last = null
+    ctx = decoder = synth = music = score = effects = dryEffects = rubbing = echo = echoSend = last = null
   }
 
   return { unlock, play, update, dispose }

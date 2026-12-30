@@ -102,7 +102,8 @@ export async function createView(canvas, manual) {
     routeFrame(f.routes)
     camera(f, snap)
     const outside = 1 - smooth((d - mouth + 2) / 8)
-    const daylight = Math.max(outside, smooth((d - forest + 23) / 26))
+    const grove = smooth((d - forest + 23) / 26)
+    const daylight = Math.max(outside, grove)
     const rescue = f.phase === 'RESCUE'
     const templeRun =
       f.stage === 4 || rescue || (f.stage === 3 && (f.phase === 'CORRECT' || f.phase === 'TRANSITION'))
@@ -117,7 +118,9 @@ export async function createView(canvas, manual) {
     sky.convertLinearToSRGB()
     uniforms.haze.value.set(sky.r, sky.g, sky.b)
     uniforms.air.value = daylight
-    uniforms.range.value = 43 + 9 * daylight
+    uniforms.woodland.value = templeRun ? 0 : grove
+    const cavern = f.cliff && f.stage < 2 ? smooth(f.age / 0.68) : 0
+    uniforms.range.value = 43 + 9 * daylight + 26 * cavern
     // Aim the shadow down the length of track still visible from the
     // current sleeper. At the bottom of the ramp the tangent alone
     // points beneath the oncoming rails.
@@ -138,8 +141,9 @@ export async function createView(canvas, manual) {
       riverbed.update(f)
     }
     land.visible = !templeRun
-    if (land.visible) scenery(f, uniforms.range.value)
+    if (land.visible) scenery(f, 43 + 9 * daylight)
     shore(f)
+    if (cavern) uniforms.gorge.value = cavern * 0.69
     ravine(f)
     route(kit, f)
     smoke(f, canvas.height)
@@ -163,7 +167,7 @@ export async function createView(canvas, manual) {
   // Drivers can defer shader work until the first draw on each target.
   // Warm both at tiny resolution under the loading screen, before the
   // clock starts. This never runs a game step, UI, audio or haptics.
-  const age = tuning.rockHit + 0.18
+  const age = tuning.rockHit + 0.27
   const splash = { phase: 'RESCUE', stage: 3, age, time: 0, routes: [], ...pose(3, 'RESCUE', age) }
   renderer.setSize(4, 4, false)
   cam.aspect = Math.max(1, canvas.clientWidth) / Math.max(1, canvas.clientHeight)

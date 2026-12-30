@@ -228,12 +228,18 @@ export function makeTreasury(ctx) {
       r[i + start] += right * v
     }
   }
-  strike(fracture, 0, 0.84, 0, 0.47, 84, true)
+  // A dry, short crack at contact, then a lower, heavier transmission
+  // through the axle as the two halves push apart. The second harmonic
+  // gives the body of the blow some presence on a phone speaker.
+  strike(fracture, 0, 0.09, 0, 0.37, 1230, true)
+  strike(fracture, 0.004, 0.86, 0, 0.56, 76, true)
+  strike(fracture, 0.042, 0.54, 0, 0.34, 152, true)
+  strike(fracture, 0.119, 0.74, -0.16, 0.31, 62, true)
   for (let j = 0; j < 17; j++) {
     const t = j / 17
     strike(
       fracture,
-      0.008 + 0.46 * t ** 1.4,
+      0.036 + 0.54 * t ** 1.22,
       0.33,
       (j % 2 ? -1 : 1) * (0.3 + t * 0.65),
       0.23 * (1 - t),

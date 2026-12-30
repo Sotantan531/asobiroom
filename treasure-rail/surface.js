@@ -1,4 +1,5 @@
 import * as T from '../billiards/vendor/three.module.min.js'
+import { tuning } from './ride.mjs'
 // One shader for the static strata, structural items and animated surfaces.
 // Packed channels are linear data, never treated as sRGB color maps.
 const vertexShader = `
@@ -27,21 +28,24 @@ void main(){
 // rail share one falloff. Skylight still reaches the upper canopy, and a
 // steep downward view keeps the river visible below the ledge.
 export const passageLight = `
- const vec3 shadeColour = vec3(.015,.018,.028);
+ uniform float woodland;
+ vec3 shadeColour(){
+   return mix(vec3(.015,.018,.028),vec3(.027,.088,.076),woodland);
+ }
  vec3 inPassage(vec3 colour, vec3 toEye, float reflected) {
    float path=length(toEye.xz);
    // Beyond the reach of the light, use the ray where it leaves the lit
    // corridor. A distant cliff or the sky behind the ties then sees the
    // same shadow, even where there is no floor under a bridge.
-   vec3 point=toEye*min(1.,15./max(.01,path));
+   vec3 point=toEye*min(1.,${(tuning.sight - 1).toFixed(1)}/max(.01,path));
    vec2 right=normalize(vec2(viewMatrix[2].z,-viewMatrix[0].z));
    float side=smoothstep(1.9,9.,abs(dot(point.xz,right)));
-   float up=smoothstep(-.55,5.9,-point.y);
+   float up=smoothstep(-.55,5.9-2.3*woodland,-point.y);
    float down=smoothstep(2.7,7.,point.y);
    float cover=(1.-.82*side)*(1.-.91*up)*(1.-.88*down);
-   float shade=smoothstep(4.,14.8,path)*cover;
+   float shade=smoothstep(4.7,${tuning.sight - 1.2},path)*cover;
    // Reflected light from wet rock and foliage survives at the edges.
-   return mix(colour,shadeColour,shade*(1.-reflected*(1.-cover*cover)));
+   return mix(colour,shadeColour(),shade*(1.-reflected*(1.-cover*cover)));
  }
 `
 const fragmentShader = `
@@ -182,7 +186,7 @@ void main(){
  }
  // Atmospheric scatter is dim near the valley floor. The tops of the
  // cliffs and the canopy are in daylight even when the track is shaded.
- float farBank=range+gorge*30.;
+ float farBank=range+gorge*38.;
  float fog=smoothstep(farBank*.18,farBank,dist);
  vec3 horizon=haze*mix(.14+.22*gorge,1.,smoothstep(-.14,.28,-V.y));
  col=mix(col,horizon,fog);
@@ -192,13 +196,20 @@ void main(){
  // the horizon on either of the free falls.
  vec3 local=vec3(D.x,D.y*slope.x-D.z*slope.y,D.z*slope.x+D.y*slope.y);
  vec3 exposed=inPassage(col,local,rail?0.:bounce);
- // The canopy blocks daylight until the wheels reach the end of the track.
+ // Backlit fronds and moss break up the shadow, even where a bend
+ // silhouettes them against the sky. The rail bed stays in deep shade.
+ if(materialId==4.||materialId==7.){
+   float rimLight=smoothstep(-.9,2.4,-D.y);
+   exposed=mix(exposed,col,woodland*rimLight*(.09+.28*fleck));
+ }
+ // Once the tunnel opens, reflected light reveals the walls beyond
+ // the rail. Keep the shadow on the last sleepers.
  if(gorge>0.&&!rail)exposed=mix(exposed,col,gorge);
  if(materialId>=13.){
     // The lake and cascades are light sources. Keep the far rail and the
     // upper tunnel dark even when the camera peers down over the rim.
     float hot=materialId>13.5?1.:.43;
-    float veil=1.-smoothstep(14.,37.,dist);
+    float veil=1.-smoothstep(18.,49.,dist);
     exposed=mix(exposed,col,hot*veil);
     exposed+=vec3(.15,.031,.008)*smoothstep(3.,16.,dist)*veil;
     // The radiant layer above the lake catches drifting ash below eye level.
@@ -207,7 +218,7 @@ void main(){
  }
  // Both arms of a switch can leave the headlamp beam sideways.
  // Darken the metal and timber without punching holes in either.
- if(rail)exposed=mix(exposed,shadeColour,smoothstep(sight-6.,sight-1.,mix(length(local.xz),dist,immersion)));
+ if(rail)exposed=mix(exposed,shadeColour(),smoothstep(sight-6.,sight-1.,mix(length(local.xz),dist,immersion)));
  if(bridge>0.&&rail){
    vec3 torch=vec3(1.16,.85,.57)*(.94+.19*cos(pos.z*1.62)+.12*sin(t*4.+pos.x));
    vec3 iron=col*torch+vec3(.072,.038,.016);
@@ -241,10 +252,12 @@ void main(){
    float b=texture2D(flow,xy*.184+vec2(-.057,.013)*t+a*.07).g;
    float caustic=pow(max(0.,1.-abs(a+b-1.)*2.7),4.);
    vec3 seaLight=vec3(.30,1.06,1.37)*(.99+caustic*.89);
-   float luma=dot(exposed,vec3(.3,.56,.14));
+   vec3 litBed=mix(exposed,col,.81);
+   float luma=dot(litBed,vec3(.3,.56,.14));
    vec3 tint=mix(vec3(.012,.083,.14),vec3(.027,.39,.46),smoothstep(-.74,.75,-V.y));
-   vec3 blue=mix(mix(exposed,vec3(luma),.76)*seaLight,tint,.14+.86*smoothstep(1.,14.5,dist));
-   if(rail&&materialId==2.)blue+=vec3(.41,.73,.86)*(.52+.44*caustic)*f.y*(1.-smoothstep(7.,15.35,dist));
+   float depth=smoothstep(1.,rail?22.:25.,dist);
+   vec3 blue=mix(mix(litBed,vec3(luma),.76)*seaLight,tint,.11+.89*depth);
+   if(rail&&materialId==2.)blue+=vec3(.43,.76,.88)*(.54+.42*caustic)*f.y*(1.-smoothstep(10.,22.,dist));
    if(materialId==12.)blue=mix(blue,col,.56*(1.-smoothstep(10.,22.,dist)));
    exposed=mix(exposed,blue,immersion);
  }
@@ -267,6 +280,7 @@ export async function surfaces() {
       wood,
       clock: 0,
       air: 0,
+      woodland: 0,
       slope: new T.Vector2(1, 0),
       immersion: 0,
       bridge: 0,
@@ -275,7 +289,7 @@ export async function surfaces() {
       ripple: 0,
       impact: new T.Vector2(-1, 0),
       range: 54,
-      sight: 16,
+      sight: tuning.sight,
       haze: new T.Vector3(),
     }).map(([k, value]) => [k, { value }]),
   )

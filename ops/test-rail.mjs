@@ -260,11 +260,12 @@ const start = 12345.25
 const promptMs = Math.round((tuning.run + tuning.board) * 1000)
 const firstPromptMs = Math.round(tuning.intro * 1000) + promptMs
 // The streaming distance is constant. Darkness can obscure nearer track.
-const railReach = 16
+const railReach = 19
+const pace = 22.5
 
 test('the first ride enters slowly, dives, then accelerates into the first question', () => {
   const home = pose(0, 'HOME', 0)
-  near(home.d, -95.23125)
+  near(home.d, -81.53125)
   near(mouth - home.d, 7.25)
   near(crest - mouth, 3.5)
   near(home.speed, 0)
@@ -291,21 +292,21 @@ test('the first ride enters slowly, dives, then accelerates into the first quest
     near(at(4400, 'INTRO').speed, 15.5, 0.1)
     const tunnel = at(6100, 'INTRO')
     near(tunnel.d, valley)
-    near(tunnel.speed, 28.5)
+    near(tunnel.speed, pace)
     const last = at(7399, 'INTRO')
     const run = at(7400, 'RUNNING')
     near(run.d, 5.4)
-    near(run.speed, 28.5)
-    near(run.d - last.d, 0.0285, 0.0001)
+    near(run.speed, pace)
+    near(run.d - last.d, pace / 1000, 0.0001)
     const mid = at(7800, 'RUNNING')
     near(mid.speed, run.speed)
-    near(at(8200, 'QUESTION_INTRO').speed, 28.5)
+    near(at(8200, 'QUESTION_INTRO').speed, pace)
     at(11049, 'QUESTION_INTRO')
     const first = at(11050, 'ANSWERING')
     near(first.remaining, 5)
-    near(first.speed, 28.5)
+    near(first.speed, pace)
     near(first.d, legs[0].ask)
-    near(first.d, 5.4 + 3.65 * 28.5)
+    near(first.d, 5.4 + 3.65 * pace)
   }
 })
 
@@ -432,15 +433,15 @@ for (const [mode, practice, duration] of [
           const display = ride.frame(time + ms)
           assert.equal(display.phase, 'ANSWER_LOCKED')
           assert.equal(display.side, side)
-          near(display.d - display.skippedDistance, before.d + (28.5 * ms) / 1000)
+          near(display.d - display.skippedDistance, before.d + (pace * ms) / 1000)
           assert(!ride.select(-side, time + ms))
         }
         ride.tick(time + 4000)
         const suspense = ride.frame(time + 4000)
         assert.equal(suspense.phase, 'SUSPENSE')
         near(suspense.age, 0)
-        near(suspense.d, legs[0].lock + 114)
-        near(suspense.d - suspense.skippedDistance, before.d + 114)
+        near(suspense.d, legs[0].lock + 4 * pace)
+        near(suspense.d - suspense.skippedDistance, before.d + 4 * pace)
         assert.equal(suspense.side, side)
       }
     }
@@ -470,7 +471,7 @@ for (const [mode, practice, duration] of [
       assert.equal(frame.phase, 'ANSWER_LOCKED')
       assert.equal(frame.side, 0)
       assert.equal(ride.limit(), 1.05)
-      near(frame.skippedDistance, 84.075)
+      near(frame.skippedDistance, 2.95 * pace)
       near(frame.d - frame.skippedDistance, legs[0].lock)
       assert.deepEqual(frame.routes, [0])
       assert.equal(ride.round.at, end)
@@ -482,14 +483,14 @@ for (const [mode, practice, duration] of [
         ride.tick(since + ms)
         const timeout = ride.frame(since + ms)
         assert.equal(timeout.phase, 'ANSWER_LOCKED')
-        near(timeout.skippedDistance, 84.075)
-        near(timeout.d, legs[0].lock + 84.075 + (28.5 * ms) / 1000)
+        near(timeout.skippedDistance, 2.95 * pace)
+        near(timeout.d, legs[0].lock + 2.95 * pace + (pace * ms) / 1000)
       }
       ride.tick(since + 1050)
       const suspense = ride.frame(since + 1050)
       assert.equal(suspense.phase, 'SUSPENSE')
       near(suspense.age, 0)
-      near(suspense.d, legs[0].lock + 114)
+      near(suspense.d, legs[0].lock + 4 * pace)
       ride.tick(since + 7049)
       assert.equal(ride.phase, 'SUSPENSE')
       ride.tick(since + 7050)
@@ -629,7 +630,7 @@ function journey({ miss = -1, empty = false, practice = -1 }) {
       assert(round.locked)
       assert.equal(round.ok, expected)
       assert(!j.select(round.side === 1 ? -1 : 1, since + 1))
-      near(j.frame(since).skippedDistance, round.side ? 71.25 : 84.075)
+      near(j.frame(since).skippedDistance, round.side ? 2.5 * pace : 2.95 * pace)
       if (phase === 'ANSWER_LOCKED') assert.equal(duration, round.side ? 4000 : 1050)
       assert.equal(j.score, score)
       assert.equal(j.history.length, answers - 1)
@@ -647,15 +648,15 @@ function journey({ miss = -1, empty = false, practice = -1 }) {
       }
       if (phase === 'PLUNGE') {
         assert.equal(stage, 3)
-        assert.equal(duration, 1600)
+        assert.equal(duration, 2040)
         assert.equal(j.routes[3], round.side)
-        for (const ms of [0, 720, 1339, 1340, 1599]) {
+        for (const ms of [0, 720, 800, 1250, 1779, 1780, 2039]) {
           const frame = j.frame(since + ms)
           assert(frame.cliff)
           assert(!frame.win)
           assert(!Object.hasOwn(frame, 'rescue'))
           assert.equal(frame.score, score)
-          near(frame.d, legs[3].verdict + (28.5 * ms) / 1000)
+          near(frame.d, legs[3].verdict + (pace * ms) / 1000)
         }
       }
       if (phase === 'RESCUE') {
@@ -793,7 +794,7 @@ test('first-person lens stays at rider height, keeps a steady field of view at s
     frame('CORRECT', 1.2)
     if (stage !== 4) near(cam.fov, base)
     else assert(cam.fov < base)
-    const loss = frame(stage === 3 ? 'PLUNGE' : 'WRONG', 1.3)
+    const loss = frame(stage === 3 ? 'PLUNGE' : 'WRONG', stage < 4 ? 1.74 : 1.3)
     assert(cam.position.y < center(loss.d).y)
     assert(cam.getWorldDirection(cam.position.clone()).y < -0.56)
   }
@@ -815,7 +816,7 @@ test('straight sections loop without any fork until the first accepted input', (
     const frame = j.frame(time)
     track(group, frame)
     assert.deepEqual(frame.routes, [])
-    assert.equal(frame.speed, 28.5)
+    assert.equal(frame.speed, pace)
     near(station(frame.d).f.x, 0)
     // Only the immediate straight should exist. Its front advances in pairs of
     // sleepers while the sections behind the camera return to the pool.
@@ -869,7 +870,7 @@ for (const side of [-1, 1]) {
           ['ANSWERING', 5],
           ['ANSWER_LOCKED', 4],
           ['SUSPENSE', l.hold],
-          ['PLUNGE', 1.6],
+          ['PLUNGE', 2.04],
           ['RESCUE', 2.36],
           ['WRONG', lossDuration(stage)],
           ['CORRECT', 1.4],
@@ -888,7 +889,11 @@ for (const side of [-1, 1]) {
               near(horizontalY, Math.sin(f.bank), 0.003)
             } else {
               near(f.bank, 0)
-              near(horizontalY, 0)
+              if (phase === 'RESCUE') {
+                // Lateral sight of the catch and the short roll at the impact.
+                assert(Math.abs(horizontalY) < 0.49)
+                if (age > 1.06 && (age < 1.46 || age > 2.15)) near(horizontalY, 0, 0.001)
+              } else near(horizontalY, 0)
             }
           }
         }
@@ -914,14 +919,14 @@ function checkStraight(first, last) {
   }
 }
 
-test('all five rides maintain 28.5 m/s from the countdown through the turn and the Q4 cliff', () => {
+test('all five rides maintain 22.5 m/s from the countdown through the turn and the Q4 cliff', () => {
   for (const [stage, leg] of legs.entries()) {
     const phases = [
       ['ANSWERING', 5],
       ['ANSWER_LOCKED', 4],
       ['SUSPENSE', 6],
     ]
-    if (stage === 3) phases.push(['PLUNGE', 1.6])
+    if (stage === 3) phases.push(['PLUNGE', 2.04])
     let startD = leg.ask
     for (const [phase, duration] of phases) {
       // Check actual distance as well as reported speed, including both
@@ -930,22 +935,22 @@ test('all five rides maintain 28.5 m/s from the countdown through the turn and t
       for (let i = 0; i <= samples; i++) {
         const age = (duration * i) / samples
         const { speed, d } = pose(stage, phase, age)
-        near(speed, 28.5)
-        near(d, startD + 28.5 * age)
+        near(speed, pace)
+        near(d, startD + pace * age)
       }
-      startD += 28.5 * duration
+      startD += pace * duration
     }
-    near(leg.fork - leg.lock, 28.5 * (4 + 1))
-    near(leg.verdict - leg.straight, 42.75)
+    near(leg.fork - leg.lock, pace * (4 + 1))
+    near(leg.verdict - leg.straight, 1.5 * pace)
     if (stage === 4) {
       near(leg.verdict, startD)
       continue
     }
     near(leg.takeoff, startD)
-    near(leg.takeoff - leg.verdict, stage === 3 ? 45.6 : 0)
+    near(leg.takeoff - leg.verdict, stage === 3 ? 45.9 : 0)
     for (const phase of [stage === 3 ? 'RESCUE' : 'CORRECT', 'WRONG']) {
       const first = pose(stage, phase, 0)
-      near(first.speed, 28.5)
+      near(first.speed, pace)
       near(first.d, leg.takeoff)
     }
   }
@@ -964,19 +969,19 @@ test('all four transfers hold the same speed and field of view through the next 
       ['ANSWER_LOCKED', 4],
       ['SUSPENSE', 6],
     ]
-    if (stage === 3) intervals.push(['PLUNGE', 1.6], ['RESCUE', 2.36])
+    if (stage === 3) intervals.push(['PLUNGE', 2.04], ['RESCUE', 2.36])
     if (stage < 4) intervals.push(['CORRECT', 1.4], ['TRANSITION', stage === 3 ? 1.44 : 3.8])
     for (const [phase, span] of intervals) {
       for (let i = 0; i <= 60; i++) {
         const age = (span * i) / 60
-        const f = { phase, age, stage, time: distance / 28.5 + age, ...pose(stage, phase, age) }
+        const f = { phase, age, stage, time: distance / pace + age, ...pose(stage, phase, age) }
         direct(f, true)
         fov ??= cam.fov
-        near(f.speed, 28.5)
-        near(f.d, distance + 28.5 * age)
+        near(f.speed, pace)
+        near(f.d, distance + pace * age)
         near(cam.fov, fov)
       }
-      distance += span * 28.5
+      distance += span * pace
     }
     near(distance, stage === 4 ? leg.verdict : legs[stage + 1].opening)
   }
@@ -988,7 +993,7 @@ test('Q5 decelerates once at the bridge, rolls slowly to the vault and stops at 
   near(leg.takeoff, gate - 16.9)
   near(leg.success, gate - 3.4)
   near(leg.end, gate + 12.8)
-  let last = 28.5
+  let last = pace
   for (let i = 0; i <= 460; i++) {
     const age = i / 100,
       frame = pose(4, 'CROSSING', age)
@@ -1020,7 +1025,7 @@ test('after lock, every ride turns for 3.5 s then runs straight for 1.5 s before
       assert(ride.select(success ? -1 : 1, choice))
       const begin = choice + 4000
       const revealedAt =
-        stage === 4 ? (success ? 13600 : 10600) : stage === 3 ? (success ? 9960 : 7600) : 6000
+        stage === 4 ? (success ? 13600 : 10600) : stage === 3 ? (success ? 10400 : 8040) : 6000
       function at(ms, phase) {
         ride.tick(begin + ms)
         const frame = ride.frame(begin + ms)
@@ -1038,22 +1043,22 @@ test('after lock, every ride turns for 3.5 s then runs straight for 1.5 s before
       assert(at(999, 'SUSPENSE').d < leg.fork)
       for (let ms = 1000; ms <= 4500; ms += 125) {
         const { d, speed } = at(ms, 'SUSPENSE')
-        near(d, leg.fork + (28.5 * (ms - 1000)) / 1000)
-        near(speed, 28.5)
+        near(d, leg.fork + (pace * (ms - 1000)) / 1000)
+        near(speed, pace)
       }
-      near(leg.straight, leg.fork + 99.75)
+      near(leg.straight, leg.fork + 78.75)
       assert(at(4501, 'SUSPENSE').d > leg.straight)
       const verdict = success ? 'CORRECT' : 'WRONG'
       at(5999, 'SUSPENSE')
       if (stage === 3) {
         near(at(6000, 'PLUNGE').age, 0)
-        near(at(7340, 'PLUNGE').age, tuning.riverContact)
-        at(7599, 'PLUNGE')
+        near(at(7780, 'PLUNGE').age, tuning.riverContact)
+        at(8039, 'PLUNGE')
         if (success) {
-          near(at(7600, 'RESCUE').d, riverRail.start)
-          near(at(9060, 'RESCUE').d, riverRail.hit)
-          assert(at(9550, 'RESCUE').d > shrine)
-          at(9959, 'RESCUE')
+          near(at(8040, 'RESCUE').d, riverRail.start)
+          near(at(9500, 'RESCUE').d, riverRail.hit)
+          assert(at(10100, 'RESCUE').d > shrine)
+          at(10399, 'RESCUE')
         }
       }
       if (stage === 4) {
@@ -1075,8 +1080,8 @@ test('after lock, every ride turns for 3.5 s then runs straight for 1.5 s before
   }
 })
 
-test('99.75 m turn eases in and out, with constant angular speed through the middle 70%', () => {
-  near(tuning.turn, 99.75)
+test('78.75 m turn eases in and out, with constant angular speed through the middle 70%', () => {
+  near(tuning.turn, 78.75)
   near((forkAngle * 180) / Math.PI, 68)
   const { fork, straight } = legs[0]
   const rate = forkAngle / (tuning.turn * 0.85)
@@ -1358,7 +1363,7 @@ test('recycled straight meshes line up with the rider after every prior turn', (
   mat.dispose()
 })
 
-test('the rail cutoff stays at 16 m in every stage, phase and outcome', () => {
+test('the 19 m headlight never gives away a verdict, and the submerged curve gets its own daylight', () => {
   for (const stage of zones.keys()) {
     for (const [phase, duration] of [
       ['HOME', 4],
@@ -1381,7 +1386,11 @@ test('the rail cutoff stays at 16 m in every stage, phase and outcome', () => {
           for (const right of [-1, 1]) {
             const ok = side === right
             const frame = { phase, stage, age, side, win: ok, cliff: phase === 'PLUNGE' || phase === 'WRONG' }
-            assert.equal(sightline(frame), railReach, 'Q' + (stage + 1) + ' ' + phase + ' ' + age)
+            assert.equal(
+              sightline(frame),
+              phase === 'RESCUE' ? 28 : railReach,
+              'Q' + (stage + 1) + ' ' + phase + ' ' + age,
+            )
           }
         }
       }
@@ -1401,7 +1410,7 @@ test('the rail material darkens the route without discarding rail fragments', as
   assert.equal(surface.uniforms.sight.value, railReach)
 })
 
-test('the shader lighting range stays fixed from the opening through failure or victory', () => {
+test('shader and streaming range stay coupled in the tunnels, on the surface and in open water', () => {
   const group = new Group(),
     mat = new MeshBasicMaterial(),
     track = trackKit(mat)
@@ -1413,7 +1422,7 @@ test('the shader lighting range stays fixed from the opening through failure or 
     [0, 'ANSWER_LOCKED', 0.99],
     [0, 'SUSPENSE', 2.75],
     [0, 'WRONG', 0.4],
-    [3, 'PLUNGE', 1.34],
+    [3, 'PLUNGE', 1.78],
     [3, 'RESCUE', 0.75],
     [3, 'CORRECT', 1.2],
     [3, 'TRANSITION', 1.25],
@@ -1426,8 +1435,8 @@ test('the shader lighting range stays fixed from the opening through failure or 
     const frame = { stage, phase, age, routes, ...pose(stage, phase, age) }
     mat.uniforms.sight.value = NaN
     track(group, frame)
-    assert.equal(mat.uniforms.sight.value, railReach, phase)
-    assert(!hasRails(group, station(frame.d + 20)), phase + ' left distant rail geometry')
+    assert.equal(mat.uniforms.sight.value, phase === 'RESCUE' ? 28 : railReach, phase)
+    assert(!hasRails(group, station(frame.d + sightline(frame) + 2.3)), phase + ' left distant rail geometry')
   }
   for (const mesh of group.children) mesh.geometry.dispose()
   mat.dispose()
@@ -1443,9 +1452,9 @@ test('rendered fork has two local approaches, then only the chosen track and no 
     for (const age of [
       1,
       1.3,
-      1 + 16.1 / 28.5,
-      1 + 25.9 / 28.5,
-      1 + 26.1 / 28.5,
+      1 + 16.1 / pace,
+      1 + 25.9 / pace,
+      1 + 26.1 / pace,
       2.6,
       3.65,
       4.5,
@@ -1464,8 +1473,9 @@ test('rendered fork has two local approaches, then only the chosen track and no 
       }
       const ahead = frame.d + 7
       assert.equal(hasRails(group, station(ahead, -1)), frame.d < leg.fork + 26)
-      if (stage !== 4 || frame.d + 20 < bridgeStart)
-        for (const branch of [-1, 1]) assert(!hasRails(group, station(frame.d + 20, branch)))
+      if (stage !== 4 || frame.d + sightline(frame) + 2.3 < bridgeStart)
+        for (const branch of [-1, 1])
+          assert(!hasRails(group, station(frame.d + sightline(frame) + 2.3, branch)))
     }
   }
   for (const mesh of group.children) mesh.geometry.dispose()
@@ -1541,7 +1551,17 @@ test('Q1–3 show no gap until the last millisecond and only a wrong answer drop
       const rim = pose(stage, 'WRONG', launchTime(stage)).d
       near(rim, legs[stage].takeoff + edge)
       assert(hasRails(group, station(rim - 0.36)))
-      assert.equal(hasRails(group, station(rim + 3)), phase !== 'WRONG')
+      if (phase !== 'SUSPENSE') {
+        track(group, {
+          phase,
+          stage,
+          age: 0.41,
+          routes,
+          cliff: phase === 'WRONG',
+          ...pose(stage, phase, 0.41),
+        })
+        assert.equal(hasRails(group, station(rim + 3)), phase !== 'WRONG')
+      }
     }
   }
   for (const mesh of group.children) mesh.geometry.dispose()
@@ -1549,8 +1569,8 @@ test('Q1–3 show no gap until the last millisecond and only a wrong answer drop
 })
 
 test('Q4 uses the same fall and water impact for either verdict on the same side', () => {
-  near(tuning.plunge, 1.6)
-  near(tuning.riverContact, 1.34)
+  near(tuning.plunge, 2.04)
+  near(tuning.riverContact, 1.78)
   const camera = new PerspectiveCamera(60, 16 / 9, 0.05, 200)
   const leg = legs[3]
   function snapshot(side, right) {
@@ -1560,7 +1580,7 @@ test('Q4 uses the same fall and water impact for either verdict on the same side
     assert(ride.select(side, promptMs))
     const direct = lens(camera)
     const frames = []
-    for (const ms of [0, 180, 500, 720, 1000, 1250, 1339, 1340, 1450, 1599]) {
+    for (const ms of [0, 180, 500, 720, 1000, 1250, 1690, 1779, 1780, 1890, 2039]) {
       const time = promptMs + 4000 + 6000 + ms
       ride.tick(time)
       const frame = ride.frame(time)
@@ -1573,7 +1593,7 @@ test('Q4 uses the same fall and water impact for either verdict on the same side
       direct(frame, true)
       const look = camera.getWorldDirection(new Vector3())
       near(frame.bank, 0)
-      near(frame.d, leg.verdict + ms * 0.0285)
+      near(frame.d, leg.verdict + ms * (pace / 1000))
       if (ms === 1250) {
         assert(camera.position.y < station(leg.verdict).origin.y)
         assert(look.y < -0.56)
@@ -1616,19 +1636,52 @@ test('Q4 catches a vertical fall on one constant-radius quarter turn on every be
     for (let tick = 0; tick <= 236; tick++) {
       const age = tick / 100
       const f = { stage: 3, phase: 'RESCUE', age, time: age, ...pose(3, 'RESCUE', age) }
-      near(f.d, start + 28.5 * age)
-      near(f.speed, 28.5)
+      near(f.d, start + pace * age)
+      near(f.speed, pace)
       direct(f, true)
       const look = cam.getWorldDirection(new Vector3())
-      near(look.dot(exit.r), 0)
+      if (age >= 1.06) near(look.dot(exit.r), 0)
+      else assert(Math.abs(look.dot(exit.r)) < 0.49)
       if (prev) assert(prev.dot(look) > 0.997, 'camera jumped on the quarter turn')
-      if (tick === 24) assert(look.y < -0.98)
+      if (tick <= 13) assert(look.y < -0.98)
       if (tick === 146) {
         near(f.d, hit)
         assert(look.dot(exit.f) > 0.99)
         near(station(wall).origin.sub(cam.position).dot(exit.f), 2.85)
       }
       prev = look
+    }
+  }
+})
+
+test('Q4 projects a visible elbow on both routes, then centres and recoils at the wall', () => {
+  for (const aspect of [16 / 9, 1, 390 / 844]) {
+    for (const side of [-1, 1]) {
+      routeFrame([1, -1, 1, side])
+      const camera = new PerspectiveCamera(59, aspect, 0.063, 166)
+      const aim = lens(camera)
+      const frame = (age, options) => {
+        const f = { stage: 3, phase: 'RESCUE', side, age, time: age, ...pose(3, 'RESCUE', age), ...options }
+        aim(f, true)
+        camera.updateMatrixWorld()
+        return f
+      }
+      // A geometrically correct arc seen perfectly head-on looks straight.
+      // Measure the bow against its chord in actual viewport coordinates.
+      const f = frame(0.45)
+      const [a, b, c] = [7, 11, 17].map((gap) => riverStation(f.d + gap).origin.project(camera))
+      for (const p of [a, b, c]) assert(Math.max(Math.abs(p.x), Math.abs(p.y), Math.abs(p.z)) < 1)
+      const chord = a.x + ((c.x - a.x) * (b.y - a.y)) / (c.y - a.y)
+      assert(c.y - a.y > 1 && side * (b.x - chord) > 0.04, 'insufficient curvature on screen')
+      const retreat = (elapsed, options) => {
+        const at = riverStation(frame(tuning.rockHit + elapsed, options).d)
+        return at.origin.sub(camera.position).dot(at.f)
+      }
+      near(retreat(0), 0)
+      near(retreat(0.09), 1.62)
+      near(retreat(0.41), 0)
+      near(retreat(0.09, { comfort: true }), 0)
+      near(retreat(0.09, { reduced: true }), 0)
     }
   }
 })
@@ -1645,6 +1698,25 @@ test('the underwater arch leaves the track clear and the rock blocks the exit be
   scene.update({ d: hit - 0.01 })
   scene.updateMatrixWorld(true)
   assert(rock.visible && slabs.material.uniforms.t.value < 0)
+  for (const aspect of [16 / 9, 1, 390 / 844]) {
+    const camera = new PerspectiveCamera(59, aspect, 0.063, 166)
+    const aim = lens(camera)
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 66; i++) {
+        const age = i / 60
+        const f = { stage: 3, phase: 'RESCUE', side, age, time: age, ...pose(3, 'RESCUE', age) }
+        aim(f, true)
+        for (const x of [-tuning.gauge / 2, tuning.gauge / 2]) {
+          const toRail = riverStation(f.d + 7)
+            .at(x, 0.1)
+            .sub(camera.position)
+          ray.far = toRail.length() - 0.12
+          ray.set(camera.position.clone().sub(origin), toRail.normalize())
+          assert.equal(ray.intersectObject(walls, false).length, 0, 'underwater sightline at ' + age)
+        }
+      }
+    }
+  }
   for (let d = start; d <= hit; d += 0.5) {
     const row = riverStation(d)
     for (const x of [-0.8, 0, 0.8]) {
@@ -1693,7 +1765,7 @@ test('Q4 rails stop at the lip of the plunge and return only after a successful 
           ...pose(3, phase, age),
         }
         track(group, frame)
-        assert.equal(mat.uniforms.sight.value, railReach)
+        assert.equal(mat.uniforms.sight.value, phase === 'RESCUE' ? 28 : railReach)
         return frame
       }
       render('SUSPENSE', 5.999)
@@ -1701,10 +1773,10 @@ test('Q4 rails stop at the lip of the plunge and return only after a successful 
       assert(straightExtent(group, lip).max >= 15)
       assert(hasRails(group, station(verdict + 8)))
       assert(hasRails(group, station(verdict + 3.9)))
-      for (const age of [0, 0.18, 0.5, 0.72, 1, 1.339, 1.34, 1.5, 1.599]) {
+      for (const age of [0, 0.18, 0.5, 0.72, 0.8, 1, 1.777, 1.78, 1.94, 2.039]) {
         render('PLUNGE', age)
-        assert(straightExtent(group, lip).max <= 10.28)
-        if (!age) near(straightExtent(group, lip).max, 10.26, 0.02)
+        assert(straightExtent(group, lip).max <= 18.02)
+        if (!age) near(straightExtent(group, lip).max, 18, 0.02)
         assert(!hasRails(group, station(takeoff + 8)))
       }
       for (const age of [0, 0.1, 0.25, 0.75, 1.2]) {
@@ -1760,7 +1832,7 @@ test('wheel pairs deflect the camera on joints without changing speed, pitch lim
       const time = i / 120
       const f = { stage: 1, phase: 'ANSWERING', age: time, time, ...pose(1, 'ANSWERING', time), ...mode }
       direct(f, true)
-      near(f.speed, 28.5)
+      near(f.speed, pace)
       near(camera.getWorldDirection(new Vector3()).dot(station(f.d).r), 0)
       y.push(camera.position.y)
       tilt.push(camera.getWorldDirection(new Vector3()).y)
@@ -1774,7 +1846,7 @@ test('wheel pairs deflect the camera on joints without changing speed, pitch lim
       assert(range(tilt) > 0.02 && range(tilt) < 0.036, range(tilt))
     }
   }
-  for (const speed of [0, 4.5, 28.5]) {
+  for (const speed of [0, 4.5, pace]) {
     let peak = 0
     for (let i = 0; i < 1200; i++) {
       const f = { speed, d: i / 16 }
@@ -1803,7 +1875,7 @@ test('locking the answer preserves wheel phase at any time, including timeouts',
     const end = time + 1000 * (wait === 5000 ? tuning.timeout : tuning.lock)
     j.tick(end)
     const after = j.frame(end)
-    near(after.d - after.cut, prev.d + (28.5 * (end - time)) / 1000)
+    near(after.d - after.cut, prev.d + (pace * (end - time)) / 1000)
   }
 })
 
@@ -1812,6 +1884,13 @@ test('both lava pits and river plunges look steeply down without tipping past ve
   for (const stage of [0, 1, 2, 3]) {
     const phase = stage === 3 ? 'PLUNGE' : 'WRONG'
     const edge = launchTime(stage)
+    const before = landing({ stage, phase, age: edge - 0.01 })
+    const after = landing({ stage, phase, age: edge + 0.065 })
+    near(before.drop, 0)
+    near(before.pitch, 0)
+    assert(after.drop > 0 && after.wheels === 0, 'the wheels must leave the cliff before the view tilts')
+    near(after.pitch, 0)
+    assert(landing({ stage, phase, age: edge + 0.12 }).pitch < 0)
     const direct = lens(cam)
     const angle = (u, comfort = false) => {
       const age = edge + (contactTime(stage) - edge) * u
@@ -1876,13 +1955,13 @@ test('a cave miss runs out of supported track before free flight, then floats be
   for (const stage of [0, 1]) {
     const pit = lavaPits[stage]
     const start = legs[stage].takeoff
-    const impact = [2.4, 2.68][stage]
+    const impact = [2.84, 3.12][stage]
     near(contactTime(stage), impact)
     near(gameOverAt(stage), impact + 0.68)
     near(lossDuration(stage), impact + 3.28)
     near(pit.floor, [-17.131792, -22.7902][stage])
-    near(pose(stage, 'WRONG', 0).speed, 28.5)
-    near(pose(stage, 'WRONG', pit.launch).d - start, 11.72)
+    near(pose(stage, 'WRONG', 0).speed, pace)
+    near(pose(stage, 'WRONG', pit.launch).d - start, 19.58)
     near(pose(stage, 'WRONG', impact).d - start, pit.landing)
     near(pose(stage, 'WRONG', impact + 0.26).d - start, pit.rest)
     const drop = (age) => landing({ stage, age, phase: 'WRONG' }).drop
@@ -1909,7 +1988,7 @@ test('a cave miss runs out of supported track before free flight, then floats be
       assert.equal(ride.phase, 'SUSPENSE')
       ride.tick(verdict)
       assert.equal(ride.phase, 'WRONG')
-      const result = verdict + [5680, 5960][stage]
+      const result = verdict + [6120, 6400][stage]
       ride.tick(result - 1)
       assert.equal(ride.phase, 'WRONG')
       ride.tick(result)
@@ -2025,13 +2104,13 @@ test('the second broken rail pivots below the wheel path only on a failed second
     near(span.position.distanceTo(rim.origin), 0)
     let prev = 0
     for (let i = 0; i < 36; i++) {
-      draw('WRONG', 0.2 + i / 60)
+      draw('WRONG', lavaPits[1].approach + i / 60)
       const depth = new Vector3(0, 0, -5).applyQuaternion(span.quaternion).y
       assert(span.visible && depth < prev)
       prev = depth
     }
     assert(prev < -4.4)
-    assert(!draw('WRONG', 1)?.visible)
+    assert(!draw('WRONG', 1.44)?.visible)
     assert(!draw('WRONG', 0.17, 0)?.visible)
   }
   group.traverse((m) => m.geometry?.dispose())
@@ -2067,23 +2146,23 @@ test('normal passes keep the narrow cave or jungle, including after a fall on th
       const before = draw('SUSPENSE', 5.999)
       assert(before.parts.length > 0)
       assert(before.parts.every((g) => !g.userData.falling))
-      const bed = before.depth(18)
+      const bed = before.depth(cliffLip(stage) + 4)
       assert(bed < 12 && bed > 0)
       if (stage < 3) {
         for (let i = 0; i <= 6; i++) {
           const t = i * 0.33
           const pass = draw(t < 1.4 ? 'CORRECT' : 'TRANSITION', t < 1.4 ? t : t - 1.4)
           assert(pass.parts.every((g) => !g.userData.falling))
-          assert(pass.depth(28.5 * t + 6) < 12)
-          assert(pass.depth(28.5 * t + 14) < 12)
+          assert(pass.depth(pace * t + 6) < 12)
+          assert(pass.depth(pace * t + 14) < 12)
         }
       }
       const fall = draw(stage === 3 ? 'PLUNGE' : 'WRONG', 0)
       assert(fall.parts.some((g) => g.userData.falling))
-      if (stage >= 2) assert(fall.depth(18) > 30)
+      if (stage >= 2) assert(fall.depth(cliffLip(stage) + 4) > 30)
       const reset = draw('SUSPENSE', 5.999)
       assert(reset.parts.every((g) => !g.userData.falling))
-      near(reset.depth(18), bed, 0.0001)
+      near(reset.depth(cliffLip(stage) + 4), bed, 0.0001)
     }
   }
   land.traverse((m) => m.geometry?.dispose())

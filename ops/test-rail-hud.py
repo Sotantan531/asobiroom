@@ -173,7 +173,7 @@ async () => {
   const banner = document.querySelector('#reveal')
   const progress = document.querySelector('#hud')
   for (const phase of ['PLUNGE','RESCUE']) {
-    for (const age of (phase==='PLUNGE'?[0,1.34,1.599]:[0,.45,1.46,2.359])) {
+    for (const age of (phase==='PLUNGE'?[0,0.8,1.78,2.039]:[0,.45,1.46,2.359])) {
       display({phase,stage:3,age,practice:true,side:1})
       check(banner.hidden && progress.hidden && document.querySelector('#controls').hidden,
             'no early verdict at '+phase+' '+age)
@@ -185,7 +185,7 @@ async () => {
   for (const [stage,practice,side,reduced,comfort] of [
     [0,true,1,false,false], [1,false,0,false,false], [3,false,0,true,false], [4,true,-1,false,true], [2,false,-1,false,false]
   ]) {
-    const delay=[1130,1410,0,0,0][stage]
+    const delay=[1570,1850,440,0,0][stage]
     const at=ms=>display({age:(ms+delay)/1000})
     display({phase:'WRONG',age:(1949+delay)/1000,stage,practice,side,reduced,comfort})
     check(banner.hidden && progress.hidden, 'before the game over cue')

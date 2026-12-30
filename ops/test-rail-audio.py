@@ -72,9 +72,11 @@ start = '''async () => {
       shots.set(this,shot)
     }
     if(window.musicSources && this.buffer?.duration>50) {
-      if(!this.loop || this.loopStart || this.loopEnd!==this.buffer.duration || offset)
-        throw Error('Expedition must loop the whole track')
-      musicSources.push({source:this,gain:gains.get(this),when})
+      if(!this.loop || this.loopEnd-this.loopStart!==12 || offset!==this.loopStart)
+        throw Error('Each stage must loop its eight bars')
+      const cue={source:this,gain:gains.get(this),when,offset}
+      musicSources.push(cue)
+      shots.set(this,cue)
     }
     if(this.buffer && this.buffer===window.wheelBuffer) {
       const shot={when,offset,playback:this.playbackRate.value,gain:gains.get(this),levels:[]}
@@ -90,6 +92,7 @@ start = '''async () => {
   window.endingShots=[]
   window.jingles=[]
   window.wheelShots=[]
+  window.musicSources=[]
   const Native = AudioContext
   window.AudioContext = class extends Native {
     constructor(opts) { super(opts); window.engine = this }
@@ -111,7 +114,9 @@ lifecycle = '''async () => {
   await wait('running')
   // Pause on the approach, after the entry is scheduled but before it is
   // audible. Returning to the title must cancel this pending start.
-  sound.update({phase:'SUSPENSE',stage:0,age:.05,remaining:0,speed:22,side:-1,d:game.legs[0].fork-21})
+  sound.update({phase:'SUSPENSE',stage:0,age:.05,remaining:0,speed:22.5,side:-1,d:game.legs[0].fork-21})
+  if(musicSources.length!==1 || !(musicSources[0].end>engine.currentTime+5))
+    throw Error('Missing scheduled musical ending')
   AsobiRoom.pause()
   await wait('suspended')
   const pausedAt=engine.currentTime
@@ -120,6 +125,7 @@ lifecycle = '''async () => {
   AsobiRoom.resume()
   await wait('running')
   sound.update({phase:'HOME',stage:0,age:0,remaining:0,speed:0})
+  if (!(musicSources[0].end<engine.currentTime+.05)) throw Error('Scheduled music survived the return to title')
   if (wheelShots.length!==1 || !(wheelShots[0].end<wheelShots[0].when))
     throw Error('Scheduled wheel sound survived the return to title')
   sound.update({phase:'WRONG',age:.06,stage:4,speed:4.5})
@@ -174,7 +180,7 @@ prepare = '''async ({mode,duration}) => {
   }
   AsobiRoom.setVolume('muted',mode==='mute'||mode==='mute-loss')
   AsobiRoom.setVolume('music',mode==='zero'||mode==='effects-only'?0:100)
-  AsobiRoom.setVolume('effects',mode==='zero'||mode==='music-only'?0:100)
+  AsobiRoom.setVolume('effects',['zero','music-only','score'].includes(mode)?0:100)
   window.sound = game.createAudio()
   if(mode!=='late-loss') await Promise.resolve()
   sound.unlock()
@@ -207,7 +213,8 @@ mix = '''async ({mode,route}) => {
     // Exercise all five countdown tones in both full routes, but answer on
     // the very first frame in rapid mode. Like game.js, drive the sound from
     // the new phase, without an extra "switch" event on the input itself.
-    const wait=mode==='clear'||mode==='loss'?4.2:mode==='rapid'?0:.3
+    const wait=mode==='score'?[.35,4.94,2.7,1,3.6][journey.stage]:
+      mode==='clear'||mode==='loss'?4.2:mode==='rapid'?0:.3
     if (journey.phase==='ANSWERING' && !['timeout','bridge-timeout','opening','skip'].includes(mode) && time*1000-journey.since>=wait*1000) {
       const answer=(mode==='loss'?-1:1)*choice(journey.stage)
       if(!journey.select(answer,time*1000) || journey.phase!=='ANSWER_LOCKED')
@@ -236,11 +243,11 @@ mix = '''async ({mode,route}) => {
     // with a frame on the approach and once without any advance notice.
     const stalled=frame.phase==='SUSPENSE' && frame.age<1.7 &&
       (mode==='late' || (mode==='sparse' && frame.age>.3))
-    const lateTitle=mode==='late-loss' && frame.phase==='WRONG' && frame.age<3.45
+    const lateTitle=mode==='late-loss' && frame.phase==='WRONG' && frame.age<3.89
     if(!stalled && !lateTitle) sound.update(frame)
     const current=musicSources.at(-1)
     if(current && current.source.playbackRate.value!==1) throw Error('BGM speed changed')
-    if(current && !['WRONG','RESULT','FINISH'].includes(frame.phase) && time-current.when>.2) {
+    if(current && !['WRONG','RESULT','FINISH'].includes(frame.phase) && time-current.when>.2 && (current.end===undefined||time<current.end)) {
       if(!(current.gain.value>0)) throw Error('BGM dropped out at '+time)
       if(bridge && ['ANSWERING','SUSPENSE','CROSSING','ARRIVAL'].includes(frame.phase))
         music.push({phase:frame.phase,age:frame.age,gain:current.gain.value,speed:frame.speed})
@@ -267,8 +274,33 @@ mix = '''async ({mode,route}) => {
   advance()
   window.output=await Promise.race([engine.startRendering(),failure])
   sound.dispose()
-  if(musicSources.length!==(mode==='loss'?5:1))
-    throw Error('Unexpected number of BGM starts '+musicSources.length)
+  // Inspect the actual scheduled source nodes including silent holds,
+  // last-second answers, timeouts and immediate restarts on the stamp.
+  const entrances=[48,0,12,24,36]
+  const requests=timeline.filter((p,i)=>p.phase==='INTRO' ||
+    (p.phase==='RUNNING' && !['TRANSITION','INTRO'].includes(timeline[i-1]?.phase)) ||
+    (p.phase==='CORRECT' && p.stage<4))
+  if(musicSources.length!==requests.length)
+    throw Error('Unexpected BGM count '+musicSources.length+' vs '+JSON.stringify(requests))
+  const score=musicSources.map(({when,offset,end,source},i)=>{
+    const req=requests[i]
+    const part=req.stage+Number(req.phase==='CORRECT')
+    if(offset!==entrances[part] || Math.abs(when-req.time)>1/rate ||
+        source.playbackRate.value!==1 || source.buffer!==musicSources[0].source.buffer)
+      throw Error('Wrong movement, clock or recording '+JSON.stringify({req,when,offset,mode}))
+    const hold=timeline.find(p=>p.phase==='SUSPENSE' && p.stage===part && p.time>when)
+    const verdict=hold && hold.onset+tuning.suspense+(part===4?tuning.crossing:0)
+    const gap=hold && verdict-end
+    if(hold && (!(gap>=.099 && gap<=.477) ||
+       Math.abs((end-when-.022-.3)/.375-Math.round((end-when-.022-.3)/.375))>.00001))
+      throw Error('Missed last beat or no breathing room '+JSON.stringify({part,when,end,gap,mode}))
+    return {part,when,offset,end,gap}
+  })
+  const victories=eventsPlayed.filter(e=>!e.loop&&e.offset===17.92)
+  const finalStamp=timeline.find(p=>p.phase==='CORRECT'&&p.stage===4)
+  if(victories.length!==Number(!!finalStamp) ||
+     (finalStamp && Math.abs(victories[0].when-finalStamp.time)>1/rate))
+    throw Error('Victory must start with final stamp')
   const peaks=[]
   const peak=(start,end)=>{
     let p=0
@@ -277,6 +309,22 @@ mix = '''async ({mode,route}) => {
       for(let i=Math.round(start*rate);i<Math.round(end*rate);i++) p=Math.max(p,Math.abs(samples[i]))
     }
     return p
+  }
+  if(mode==='music-only'){
+    const {when,end}=score[0]
+    const wrong=timeline.find(p=>p.phase==='WRONG').onset
+    if(peak(when+.05,end-.4)<.07 || peak(end-.31,end-.21)<.035 || peak(end+.012,wrong+.14)>.00001)
+      throw Error('Missing accent or BGM bleed at the verdict')
+  }
+  if(mode==='score'){
+    // Meter the actual stereo output with only the music bus enabled.
+    // Include the whole dive and the last metres across the bridge.
+    for(const {part,when,end} of score){
+      const stamp=timeline.find(p=>p.phase==='CORRECT' && p.stage===part)
+      if(!stamp || peak(when+.05,when+.9)<.04 || peak(end-.33,end-.16)<.018 ||
+          peak(end+.012,stamp.time-.002)>.00001 || peak(stamp.time,stamp.time+.6)<.04)
+        throw Error('Missing phrase, accent, silence or restart '+JSON.stringify({part,when,end,stamp}))
+    }
   }
   for(const {phase,time} of timeline) {
     if(phase==='CORRECT'||phase==='WRONG') {
@@ -317,16 +365,20 @@ mix = '''async ({mode,route}) => {
   if (cliff) {
     const start=timeline.find(p=>p.phase==='PLUNGE').onset
     const verdict=timeline.find(p=>p.phase==='CORRECT'||p.phase==='WRONG').onset
-    const catchAt=start+1.6
+    const catchAt=start+2.04
     const recovered=timeline.find(p=>p.phase==='RESCUE')
     if(Math.abs(verdict-catchAt-(mode==='underwater'?2.36:0))>1e-6 || Math.abs(start-timeline.find(p=>p.phase==='SUSPENSE').onset-6)>1e-6)
       throw Error('Fourth question must fall after the full straight and turn')
     const cues=(offset)=>eventsPlayed.filter(e=>e.when>=start && e.offset===offset).map(e=>e.when)
-    const splashes=cues(17.99), bubbles=cues(6.46), rails=cues(.13)
-    if(splashes.length!==1 || Math.abs(splashes[0]-(start+1.34))>.052 ||
+    const splashes=cues(17.99), bubbles=cues(6.46)
+    const approach=cues(.13).filter(t=>t<start+tuning.riverLaunch)
+    const rails=cues(.13).filter(t=>t>=start+tuning.riverLaunch)
+    if(approach.length!==1 || Math.abs(approach[0]-start)>.052)
+      throw Error('Missing wheel contact on the last sleepers')
+    if(splashes.length!==1 || Math.abs(splashes[0]-(start+1.78))>.052 ||
        bubbles.length!==1 || bubbles[0]!==splashes[0] || cues(21.16).length)
       throw Error('Expected a single water impact and no second brake')
-    water={start,splashes,bubbles,verdict,rails}
+    water={start,approach,splashes,bubbles,verdict,rails}
     if(mode==='underwater') {
       const success=eventsPlayed.filter(e=>!e.loop && e.when>=start && e.offset===0 && Math.abs(e.duration-5.5)<.05)
       const hit=catchAt+1.46
@@ -359,11 +411,11 @@ mix = '''async ({mode,route}) => {
   const rubble=endingShots.filter(e=>Math.abs(e.buffer.duration-1.43)<1/rate)
   const mines=failures.filter(e=>e.stage<2 && mode!=='late-loss')
   if(rubble.length!==mines.length || rubble.some((e,i)=>
-      Math.abs(e.when-e.offset-mines[i].onset-.28)>1/rate))
+      Math.abs(e.when-e.offset-mines[i].onset-.72)>1/rate))
     throw Error('Loose rock cue escaped the cliff in '+mode)
   const endings=failures.map(({stage,onset},index)=>{
     const {when,offset,buffer}=titles[index]
-    const start=onset+[3.08,3.36,1.95,1.95,1.95][stage]
+    const start=onset+[3.52,3.80,2.39,1.95,1.95][stage]
     const jingle=jingles[index]
     if(Math.abs(jingle.when-jingle.offset-start)>1/rate || Math.abs(jingle.offset-offset)>1/rate)
       throw Error('Jingle did not follow the title at '+stage+' in '+mode)
@@ -393,7 +445,7 @@ mix = '''async ({mode,route}) => {
     } else if(Math.min(...hits.slice(mode==='late-loss'?2:0))<.04 || tail<.05)
       throw Error('Missing mixed title '+JSON.stringify({hits,tail}))
     if(mode!=='late-loss') {
-      const time=[2.4,2.68,1.6,0,1.54][stage]
+      const time=[2.84,3.12,2.04,0,1.54][stage]
       const duration=stage<2?1.52:stage<4?1.68:1.48
       const cues=endingShots.filter(e=>Math.abs(e.when-e.offset-onset-time)<1/rate &&
         Math.abs(e.buffer.duration-duration)<1/rate)
@@ -413,7 +465,7 @@ mix = '''async ({mode,route}) => {
     const verdict=mode==='win'?at('ARRIVAL'):at('WRONG')
     const previous=music.findLast(m=>m.phase==='SUSPENSE')
     const slow=music.filter(m=>m.phase==='CROSSING' && m.age>=1)
-    if(!previous || Math.abs(previous.speed-28.5)>.001 || !slow.length ||
+    if(!previous || Math.abs(previous.speed-22.5)>.001 || !slow.length ||
        slow.some(m=>Math.abs(m.speed-4.5)>.001 || m.gain>previous.gain*.32))
       throw Error('Final bridge deceleration or BGM dip missing')
     if(!Number.isFinite(verdict-start)||Math.abs(start-at('SUSPENSE')-6)>1e-6||Math.abs(verdict-start-4.6)>1e-6)
@@ -468,7 +520,7 @@ mix = '''async ({mode,route}) => {
       throw Error('Wheel fade '+JSON.stringify(fade))
     return {side:switches[i].side,when,end,offset,playback,peakGain:Math.max(...sustain),last:fade.at(-1)}
   })
-  return {peak:peak(0,output.duration),phases:timeline.map(x=>x.phase),peaks,turns,ticks,timeline,repeats,wheel,opening,water,signs,final,endings}
+  return {score,peak:peak(0,output.duration),phases:timeline.map(x=>x.phase),peaks,turns,ticks,timeline,repeats,wheel,opening,water,signs,final,endings}
 }'''
 
 
@@ -514,12 +566,14 @@ with sync_playwright() as pw:
     for mode, seconds in [('win', 30), ('lose', 26), ('bridge-timeout', 27),
                           ('opening', 14), ('skip', 7), ('underwater', 23), ('drop', 23), ('lava', 21),
                           ('effects-only', 21), ('music-only', 21), ('late-loss', 21), ('mute-loss', 21),
-                          ('clear', 144), ('loss', 140), ('timeout', 30), ('rapid', 24),
+                          ('score', 132), ('clear', 144), ('loss', 140), ('timeout', 30), ('rapid', 24),
                           ('sparse', 24), ('late', 24), ('mute', 24), ('zero', 24)]:
         page.evaluate(prepare, dict(mode=mode, duration=seconds))
         page.wait_for_function('clips.length===7')
         result = page.evaluate(mix, dict(mode=mode, route=args.route))
         print(mode, result['peak'], result['peaks'], 'wheel', result['wheel'], flush=True)
+        if mode in ('score','clear','loss','timeout','rapid','bridge-timeout'):
+            print('Score by part', result['score'], flush=True)
         if result.get('endings'):
             print('Landings and lettering', result['endings'], flush=True)
         if result.get('water'):
@@ -542,7 +596,7 @@ with sync_playwright() as pw:
             assert result['peak'] == 0
         else:
             assert 0.05 < result['peak'] < 1
-        expected = 0 if mode in ('opening', 'skip', 'timeout', 'bridge-timeout') else 5 if mode in ('clear', 'loss') else 1
+        expected = 0 if mode in ('opening', 'skip', 'timeout', 'bridge-timeout') else 5 if mode in ('score', 'clear', 'loss') else 1
         assert len(result['wheel']) == expected, result
         if mode == 'opening':
             print('Intro monitoring', result['opening'], flush=True)
@@ -560,7 +614,7 @@ with sync_playwright() as pw:
         if mode == 'skip':
             assert result['phases'] == ['HOME', 'INTRO', 'RUNNING', 'QUESTION_INTRO', 'ANSWERING']
             assert result['timeline'][-1]['onset'] < 6
-        if mode == 'clear':
+        if mode in ('score', 'clear'):
             assert result['phases'].count('FINISH') == 1
             assert len(result['peaks']) == 5
         if mode in ('clear', 'loss'):

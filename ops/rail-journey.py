@@ -73,7 +73,7 @@ with sync_playwright() as p:
   if i in (0,4):shot('straight'+str(i+1))
   step(950,{3:'PLUNGE',4:'CROSSING'}.get(i,'CORRECT'))
   if i==3:
-   step(1100,'PLUNGE')
+   step(1540,'PLUNGE')
    shot('cliff')
    step(300,'PLUNGE')
    shot('splash')
@@ -119,7 +119,7 @@ with sync_playwright() as p:
  choose(s,-s['right'])
  step(10100,'WRONG')
  shot('edge')
- step(800,'WRONG')
+ step(1240,'WRONG')
  shot('fall')
  step(1500,'WRONG')
  shot('lava')

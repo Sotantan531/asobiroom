@@ -196,7 +196,7 @@ export function basins(group, material) {
     const active = (stage === 3 && phase === 'PLUNGE') || (phase === 'WRONG' && (stage === 2 || stage === 3))
     const flight = age + (stage === 3 && phase === 'WRONG' ? tuning.plunge : 0)
     const time = flight - tuning.riverContact
-    material.uniforms.gorge.value = active ? smooth((flight - 0.045) / tuning.riverLaunch) : 0
+    material.uniforms.gorge.value = active ? smooth(flight / (tuning.riverLaunch - 0.19)) : 0
     material.uniforms.pool.value = active ? smooth((time + 0.28) / 0.49) : 0
     material.uniforms.ripple.value = active ? Math.max(time, 0) : 0
     for (const mesh of pools) if (mesh) mesh.visible = false

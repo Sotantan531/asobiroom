@@ -204,10 +204,10 @@ function precipice(material, stage) {
   return batch.build(material)
 }
 
-// The same reach at the title, on straightaways and bends, and after a
-// verdict. The lighting has already faded out by this streaming boundary.
-export function sightline() {
-  return 16
+// The open water is lit from above. Stream the length of the entire
+// bend while underwater, including the level runout beyond the arch.
+export function sightline(frame) {
+  return frame.phase === 'RESCUE' ? 28 : tuning.sight
 }
 
 export function trackKit(material) {
@@ -230,7 +230,7 @@ export function trackKit(material) {
     const gap = phase === 'WRONG' || plunge
     // In the second cavern the unsupported outer span gives at the
     // splice. Its upper end stays bolted to the rim as the rails fold.
-    const buckling = stage === 1 && phase === 'WRONG' && frame.age < 1
+    const buckling = stage === 1 && phase === 'WRONG' && frame.age < lavaPits[1].launch + 0.52
     if (brokenSpan) brokenSpan.visible = buckling
     if (buckling) {
       if (!brokenSpan) {

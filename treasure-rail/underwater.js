@@ -8,7 +8,8 @@ import { seal } from './seal.js'
 const { sin, cos, PI, abs } = Math
 const at = (x, y, distance) => new Vector3(x, y, -distance)
 const sides = [-1, 1]
-const bank = (s, side) => 3.65 + 0.41 * sin(s * 0.32 + side) + 0.22 * cos(s * 0.78 - side)
+const apron = (s) => 2.88 * smooth(-s / 4)
+const bank = (s, side) => 3.65 + apron(s) + 0.41 * sin(s * 0.32 + side) + 0.22 * cos(s * 0.78 - side)
 const back = -riverRail.radius - 5.6
 // The river bed and columns stay level while the rail curves past them.
 // Daylight filters through the upper surface, far above the sunken arch.
@@ -25,7 +26,7 @@ function trench(b, end, rand) {
       row.push(b.vertex(p, u, v, mat, ao, 0))
       if (i && prev) b.quad(prev[i - 1], prev[i], row[i], row[i - 1])
     }
-    for (let i = -7; i <= 7; i++) {
+    for (let i = -11; i <= 11; i++) {
       const x = i * 0.76
       const y =
         -1.24 +
@@ -183,6 +184,58 @@ function kelp(b, root, rand) {
   }
 }
 
+// Sweep the I-section through exactly the same tangent frames as the
+// running rails. Share rings along the curve, split only the hard edges
+// of the flanges. No internal end caps or open joints at the elbow.
+function girder(b, dir) {
+  const { start, arcStart, arcEnd } = riverRail
+  const from = start - 1.35,
+    to = arcEnd + 1.6
+  const count = Math.ceil((arcEnd - arcStart) / 0.34)
+  const distances = [from]
+  for (let i = 0; i <= count; i++) distances.push(arcStart + ((arcEnd - arcStart) * i) / count)
+  distances.push(to)
+  const section = (d) => {
+    const { y, z, s, c } = riverProfile(d)
+    return (x, h) => new Vector3(dir * x, y + c * h, z - s * h)
+  }
+  for (const [top, bottom, half, m, lit, web] of [
+    [-0.108, -0.172, 0.12, 2, 1.28],
+    [-0.172, -0.707, 0.068, 3, 0.71, true],
+    [-0.707, -0.753, 0.11, 3, 0.85],
+  ]) {
+    let prev
+    for (const d of distances) {
+      const at = section(d)
+      const corners = [
+        at(1.25 - half, top),
+        at(1.25 + half, top),
+        at(1.25 + half, bottom),
+        at(1.25 - half, bottom),
+      ]
+      if (d === from || d === to) b.face(...corners, m, lit * 0.76, 0)
+      const row = []
+      for (let j = 0; j < 4; j++) {
+        // The top and bottom of the web are internal to the flanges.
+        if (web && !(j % 2)) continue
+        const a = b.vertex(corners[j], d - from, 0, m, lit, 0)
+        const c = b.vertex(corners[(j + 1) % 4], d - from, 0.6, m, lit, 0)
+        const i = row.length
+        row.push(a, c)
+        if (prev) b.quad(prev[i], a, c, prev[i + 1])
+      }
+      prev = row
+    }
+  }
+  for (let d = from; d < to; d += 2.04) {
+    const point = section(d)
+    const { s, c } = riverProfile(d)
+    const normal = new Vector3(0, c, -s)
+    b.beam(point(1.06, -0.04), point(1.49, -0.04), 0.18, 0.18, 3, 1.09, 0, normal)
+    b.beam(point(1.12, 0.057), point(1.42, 0.057), 0.135, 0.054, 11, 1, 0, normal)
+  }
+}
+
 export function submerged(material) {
   const group = new Group()
   group.name = '水中の四分円'
@@ -221,7 +274,7 @@ export function submerged(material) {
     // Uneven tops and trailing weeds give the descending rider a scale cue.
     for (let s = back + 1; s < -1; s += 3.3 + rand() * 1.1) {
       const h = 1.81 + rand() * 3.4 + 18 * smooth((-s - 4) / 16)
-      column(b, side * (2.61 + rand() * 0.4), s, h, false, rand)
+      column(b, side * (2.61 + apron(s - 1) + rand() * 0.4), s, h, false, rand)
     }
     for (let s = back; s < end; s += 1.65 + rand() * 1.06) {
       const size = 0.47 + rand() * 0.68
@@ -231,22 +284,23 @@ export function submerged(material) {
       boulder(b, at(side * (1.73 + pebble * 0.87), -0.94, s + 0.34), pebble, pebble * 1.21, 8, rand, 0)
       kelp(b, at(side * (1.989 + rand() * 0.33), -0.96, s - 0.52), rand)
       for (let y = 1; y < 26; y += 2.6 + rand() * 2.7) {
-        const x = side * (3.5 + rand() * 0.55)
+        const x = side * (3.5 + apron(s) + rand() * 0.55)
         const size = 0.54 + rand() * 0.64
         boulder(b, at(x, y, s), size, 1.5 + rand() * 1.76, 7, rand, 0)
         if (rand() < 0.64) kelp(b, at(x - side * 0.48, y + 0.57, s), rand)
       }
     }
   }
+  for (const dir of sides) girder(b, dir)
   // Anchor the hanging track on transverse girders. Every tie, including
   // those in the upright section, uses the same local normal as the rails.
   for (let d = riverRail.start; d < riverRail.arcEnd; d += 4.63) {
     const { y, z, s, c } = riverProfile(d)
     const normal = new Vector3(0, c, -s)
     const p = (x, h) => new Vector3(x, y + c * h, z - s * h)
-    b.beam(p(-5, -0.44), p(5, -0.44), 0.38, 0.32, 1, 0.62, 0, normal)
+    b.beam(p(-7.4, -0.44), p(7.4, -0.44), 0.38, 0.32, 1, 0.62, 0, normal)
     for (const dir of sides) {
-      b.beam(p(dir * 1.4, -0.54), p(dir * 3.9, -1.9), 0.175, 0.24, 3, 0.83, 0, normal)
+      b.beam(p(dir * 1.4, -0.54), p(dir * (3.9 + apron(-z)), -1.9), 0.175, 0.24, 3, 0.83, 0, normal)
       b.beam(p(dir * 1.19, -0.44), p(dir * 1.33, -0.44), 0.42, 0.39, 3, 1, 0, normal)
     }
   }

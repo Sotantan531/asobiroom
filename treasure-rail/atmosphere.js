@@ -295,7 +295,8 @@ export function streaks() {
       uniforms.water.value = f.immersion
       uniforms.lava.value = f.d > crest && f.d < forest && !f.comfort ? 1 : 0
       uniforms.light.value = f.d < forest ? 1 : 0
-      uniforms.amount.value = f.blur || f.comfort ? 0 : clamp(f.speed / 10) * 0.027 + f.boost * 0.052
+      uniforms.amount.value =
+        f.blur || f.comfort ? 0 : (clamp(f.speed / 10) * 0.021 + f.boost * 0.032) * (1 - 0.62 * f.immersion)
       uniforms.texel.value.set(0.72 / w, 0.72 / h)
       target.setSize(w, h)
       renderer.setRenderTarget(target)
@@ -333,11 +334,11 @@ export function effects(f) {
 
 // The sky fills only the gaps in the geometry. It matches the distant
 // cliffs at the horizon and preserves daylight directly above a tunnel.
-export function skyDome(scene, { haze, immersion, gorge }) {
+export function skyDome(scene, { haze, immersion, gorge, woodland }) {
   const sky = new T.Mesh(
     new T.PlaneGeometry(2, 2),
     new T.ShaderMaterial({
-      uniforms: { haze, immersion, gorge },
+      uniforms: { haze, immersion, gorge, woodland },
       depthWrite: false,
       vertexShader: `
       varying vec3 ray;
@@ -356,7 +357,7 @@ export function skyDome(scene, { haze, immersion, gorge }) {
         vec3 sea=mix(vec3(.012,.083,.14),vec3(.027,.39,.46),smoothstep(-.74,.75,normalize(ray).y));
         vec3 skyLight=haze*sky;
         vec3 openSky=mix(vec3(.75,.94,.99),vec3(.18,.72,.93),smoothstep(-.01,.51,normalize(ray).y));
-        vec3 skyView=mix(inPassage(skyLight,-ray*120.,.45),openSky,gorge);
+        vec3 skyView=mix(inPassage(skyLight,-ray*120.,.45),openSky,gorge*woodland);
         gl_FragColor=vec4(mix(skyView,sea,immersion),1.);
       }
     `,

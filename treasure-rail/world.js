@@ -70,6 +70,9 @@ function terrain(batch, s0, s1, rand, falling) {
             : sin(a)),
         y = Math.max(0, cos(a)) * (height + noise * 0.41) + Math.min(0, cos(a)) * (-level * 2.3 + 6)
       const p = at(x, y)
+      // Break up the skyline above each bank without moving the walls
+      // inward or changing the position of the path beneath the canopy.
+      if (tropical && Math.abs(i - 15) === 6) p.y += 0.92 * noise + 1.18 * sin(s * 0.42 + i)
       // The drop crosses a shaft. Its floor is level and its lower
       // walls are plumb, while the upper arch bends with the tracks.
       if (s < valley && cos(a) < 0) {
@@ -286,7 +289,7 @@ export function createWorld(group, material) {
     const { lock, fork } = legs[stage]
     let start = Math.max(grid(mouth), grid(d - 12))
     if (stage < 4 && skippedDistance > 0 && d < fork + 5) {
-      const cut = grid(lock - skippedDistance + 32)
+      const cut = grid(lock - skippedDistance + tuning.sight + 19)
       const offset = station(lock).f.multiplyScalar(skippedDistance)
       for (let s = grid(d - skippedDistance - 12); s < cut; s += 18) place(s, s + 18, offset)
       const seam = Math.floor(cut + skippedDistance)

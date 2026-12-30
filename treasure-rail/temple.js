@@ -48,6 +48,7 @@ export function createTemple() {
   group.name = '太陽の扉'
   const uniforms = {
     clock: { value: 0 },
+    woodland: { value: 0 },
     toneMappingExposure: { value: 1 },
     ride: { value: 0 },
     hallEntrance: { value: hallEntrance },

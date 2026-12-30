@@ -85,19 +85,23 @@ export function blade(batch, p, a, len, rise, w, color, rand, palm = false) {
 }
 // Hanging vines run across the track between tree crowns. Use a separate
 // random stream so that adding leaves never shifts the banks at a junction.
-export function canopy(batch, s, rand) {
-  const { at } = station(s)
+export function canopy(batch, s, rand, branch) {
+  const { at } = station(s, branch)
   const skew = 0.9 * rand() - 0.45
   for (let strand = 0; strand < 2; strand++) {
     const low = 3.98 + 0.65 * rand() + strand * 0.6
     const tilt = 0.26 * (rand() - 0.5)
     const width = strand ? 0.046 : 0.085
     let prev
+    // A vine above a switch can project against open sky. Hang its ends
+    // from branches emerging from the same rock bank, on either route.
+    const shoots = []
     for (let i = -10; i <= 10; i++) {
       const x = 0.54 * i,
         y = low + 0.098 * x * x + tilt * x,
         z = x * skew + strand * (1.1 - x * 0.34) + 0.13 * sin(x * 2)
       const p = at(x, y, z)
+      if (branch && Math.abs(i) === 10) shoots.push([Math.sign(i), p])
       if (prev) batch.beam(prev, p, width, width, 1, 1.24, 0)
       prev = p
       if (Math.abs(i) > 8 || rand() < (strand ? 0.64 : 0.26)) continue
@@ -124,6 +128,13 @@ export function canopy(batch, s, rand) {
         if (last) for (let k = 0; k < 2; k++) batch.quad(last[k], last[k + 1], row[k + 1], row[k])
         last = row
       }
+    }
+    for (const [side, p] of shoots) {
+      const crown = at(side * 3.94, 5.27, strand ? -0.32 : 0.68)
+      batch.beam(at(side * 4.18, 0.2), crown, 0.33, 0.39, 1, 0.77, 0)
+      batch.beam(crown, p, 0.19, 0.22, 1, 0.83, 0)
+      for (let j = 0; j < 5; j++)
+        blade(batch, p, j * 1.26 + 0.9 * rand(), 3 + rand() * 2.7, -1 + rand(), 0.82, rand(), rand)
     }
   }
 }
@@ -285,8 +296,12 @@ export function bores(batch, leg, rand) {
   for (const branch of [-1, 1]) {
     const side = Math.sign(station(leg.straight, branch).f.dot(fork.r))
     if (jungle) {
+      // Keep the leafy ceiling over both arcs. The first shared vine
+      // spans the fork before either bank has diverged.
+      if (branch === 1) canopy(batch, leg.fork + 5, rand, branch)
       for (let n = 6; n <= tuning.turn + 10; n += 3) {
         const { at } = station(leg.fork + n, branch)
+        if (n >= 30 && n % 12 === 6) canopy(batch, leg.fork + n, rand, branch)
         for (const k of [side, -side]) {
           // Keep the inside open until each bank fits on its own side of
           // the fork. A frond on the opposite path can otherwise cross ours.
@@ -307,9 +322,10 @@ export function bores(batch, leg, rand) {
               rand,
               j === 4,
             )
-          const high = at(x, 5.4)
+          const high = at(x, 4.85 + rand() * 0.8)
+          batch.beam(at(x * 1.22, 1.6), high, 0.27, 0.29, 1, 0.63, 0)
           for (let j = 0; j < 6; j++)
-            blade(batch, high, j * 1.045, 2 + rand() * 2.8, rand() - 1.4, 0.64, rand(), rand)
+            blade(batch, high, j * 1.045, 2.1 + rand() * 3.25, rand() - 1.4, 0.77, rand(), rand)
         }
       }
       continue

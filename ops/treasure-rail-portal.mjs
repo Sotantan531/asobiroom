@@ -1,7 +1,7 @@
 // Patch this game's existing authenticated row and accepted revision only.
 // All other resources come from the current asobiroom-dev deployment.
 export function updateRail(source, build, bytes, updated) {
-  const previous = 'ea13c896597be48f56c75222dd52804cd831f6c0'
+  const previous = '80e6906c007e8d04cc9c81b7f6ba10533f90eab7'
   if (
     !/^[0-9a-f]{40}$/.test(build) ||
     !Number.isSafeInteger(bytes) ||
@@ -30,9 +30,9 @@ export function updateRail(source, build, bytes, updated) {
       JSON.stringify({ 'treasure-rail': { updated: date, changes, bytes: size, revision } }),
     ).slice(2, -2)
   const old = info(
-    '2026-12-30T06:28:19.428Z',
-    '洞窟と密林では落ちるときだけ崖が現れます。溶岩への落下と川の滝を描き直し、ゲームオーバーに新しいジングルを加えました。',
-    3812297,
+    '2026-12-30T07:47:27.603Z',
+    '洞窟と密林で落下中に溶岩や川を見下ろせるようになりました。第4問で正解すると、水中の四分円レールを駆け抜け、岩を突き破って神殿に入ります。',
+    3816141,
     previous,
   )
   for (const key of [row, cover, old]) once(source, key)
@@ -43,7 +43,7 @@ export function updateRail(source, build, bytes, updated) {
       old,
       info(
         updated,
-        '洞窟と密林で落下中に溶岩や川を見下ろせるようになりました。第4問で正解すると、水中の四分円レールを駆け抜け、岩を突き破って神殿に入ります。',
+        '走行を少しゆるめ、崖を飛び出してから下を向くようにしました。第4問は水中で一気に曲がり、岩を粉砕して神殿へ。BGMは判定前に止まり、正解と同時に次の曲調へ変わります。',
         bytes,
         build,
       ),

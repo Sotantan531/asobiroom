@@ -20,7 +20,7 @@ assert origin.hostname in ('localhost','127.0.0.1')
 dest = args.folder
 dest.mkdir(parents=True,exist_ok=True)
 errors = []
-PACE = 28.5
+PACE = 22.5
 print('DOM-only' if args.dom else 'WebGL 2',url,flush=True)
 
 with sync_playwright() as p:
@@ -93,7 +93,7 @@ with sync_playwright() as p:
                   point.fromBufferAttribute(position,i).applyMatrix4(obj.matrixWorld)
                   const x=point.clone().sub(fork.origin).dot(fork.r)
                   // Straight rail heads stay within 0.81 m. At the start of the
-                  // 99.75 m bend their outer edges reach 1.38 m at the 16 m limit.
+                  // 78.75 m bend both outer edges clear 1.1 m at the 19 m limit.
                   view.left ||= x < -1.1
                   view.right ||= x > 1.1
                   view.waterRail ||= point.distanceToSquared(beyond.origin)<1.05
@@ -288,7 +288,7 @@ with sync_playwright() as p:
             lip = step(1,'PLUNGE')
             assert lip['age']==0 and lip['cliff'] and 'rescue' not in lip,lip
             snap(key+'-cliff')
-            for ms in [720,1250,1340,1599]:
+            for ms in [720,800,870,1150,1690,1780,2039]:
                 falling = finish_phase(ms,'PLUNGE')
                 assert falling['cliff'] and not falling['win'] and falling['score']==s['score'],falling
                 assert abs(falling['d']-lip['d']-ms*.001*PACE)<1e-6,falling
@@ -297,14 +297,15 @@ with sync_playwright() as p:
                     view = pg.evaluate('railView')
                     assert not view['waterRail'] and not view['submerged'] and not view['temple'] and abs(view['bank'])<.001,view
                     assert view['river'] and view['cut'] and not view['lava'], view
-                    if ms==1250:
+                    if ms<=870: assert abs(view['forwardY'])<.065,view
+                    if ms==1690:
                         assert view['forwardY']<-.99,view
-                if ms in (720,1340):
+                if ms in (720,1780):
                     snap(key+('-plunge' if ms==720 else '-splash'))
             if success:
                 caught=step(1,'RESCUE')
-                assert abs(caught['d']-lip['d']-1.6*PACE)<1e-6,caught
-                for ms in (0,240,655,1170,1459,1460,1520,1950,2359):
+                assert abs(caught['d']-lip['d']-2.04*PACE)<1e-6,caught
+                for ms in (0,240,480,655,910,1170,1459,1460,1520,1950,2359):
                     arriving = finish_phase(ms,'RESCUE')
                     assert not arriving['win'] and arriving['score']==s['score'] and not arriving['cliff']
                     assert abs(arriving['d']-caught['d']-ms*.001*PACE)<1e-6
@@ -312,15 +313,21 @@ with sync_playwright() as p:
                     if not args.dom:
                         view = pg.evaluate('railView')
                         assert not view['river'] and not view['lava'] and not view['cut'],view
-                        assert view['temple']==(ms>=1460) and abs(view['bank'])<.001,view
+                        assert view['temple']==(ms>=1460),view
+                        if ms==480:
+                            assert .37 < -selected*view['bank'] < .49,view
+                        if ms==1520:
+                            assert .03 < view['bank'] < .06,view
+                        if ms in (0,1170,1459,1460,1950,2359): assert abs(view['bank'])<.001,view
                         if ms<=240:
                             assert view['submerged'] and view['waterRail'] and view['forwardY']<-.95,view
-                        if ms==655: assert -.89 < view['forwardY'] < -.38,view
+                        if ms==655: assert -.78 < view['forwardY'] < -.65,view
+                        if ms==910: assert -.5 < view['forwardY'] < -.28,view
                         if ms>=1170: assert abs(view['forwardY'])<.16,view
                         if 1170<=ms<=1520:
                             assert abs(view['rockAge']-(ms-1460)/1000)<.00001,view
                         if ms==2359: assert not view['submerged'] and view['rockAge'] is None,view
-                    if ms in (240,655,1170,1520,1950): snap(key+'-rescue-'+str(ms))
+                    if ms in (240,480,655,910,1170,1520,1950): snap(key+'-rescue-'+str(ms))
         if stage==4:
             # All choices, including a timeout, follow the same braking profile.
             # Reveal neither the score nor the verdict while over the gap.
@@ -331,17 +338,17 @@ with sync_playwright() as p:
             crossing = step(1,'CROSSING')
             assert crossing['age']==0 and abs(crossing['d']-approach['d']-6*PACE)<1e-6,crossing
             unrevealed(crossing)
-            for ms,pace in [(0,PACE),(400,16.5),(800,4.5),(2800,4.5),(4599,4.5)]:
+            for ms,pace in [(0,PACE),(400,13.5),(800,4.5),(2800,4.5),(4599,4.5)]:
                 span = finish_phase(ms,'CROSSING')
                 unrevealed(span)
                 assert abs(span['speed']-pace)<1e-6,span
                 if ms>=800:
-                    assert abs(span['d']-crossing['d']-13.2-(ms-800)*.0045)<1e-6,span
+                    assert abs(span['d']-crossing['d']-10.8-(ms-800)*.0045)<1e-6,span
                 if ms==2800:
                     snap(key+'-bridge')
             if success:
                 arrival = step(1,'ARRIVAL')
-                assert abs(arrival['d']-crossing['d']-30.3)<1e-6,arrival
+                assert abs(arrival['d']-crossing['d']-27.9)<1e-6,arrival
                 for ms in (0,1500,2999):
                     arriving = finish_phase(ms,'ARRIVAL')
                     unrevealed(arriving)
@@ -360,13 +367,13 @@ with sync_playwright() as p:
             assert view['cut']==(stage<4 and not success), view
         if stage==4:
             assert abs(result['speed']-4.5)<1e-6,result
-            assert abs(result['d']-crossing['d']-(43.8 if success else 30.3))<1e-6,result
+            assert abs(result['d']-crossing['d']-(41.4 if success else 27.9))<1e-6,result
             print(key,'bridge crossed after 4600 ms, arrival:',success,flush=True)
         if stage==3:
-            assert abs(result['d']-lip['d']-(3.96 if success else 1.6)*PACE)<1e-6,result
+            assert abs(result['d']-lip['d']-(4.4 if success else 2.04)*PACE)<1e-6,result
             if not args.dom:
                 assert not view['waterRail'] and not view['submerged'] and view['temple']==success
-            print(key,'splash at 1340 ms,', 'catch 1600 ms, rock hit 3060 ms, correct 3960 ms' if success else 'river loss at 1600 ms',flush=True)
+            print(key,'splash at 1780 ms,', 'catch 2040 ms, rock hit 3500 ms, correct 4400 ms' if success else 'river loss at 2040 ms',flush=True)
         if success:
             step(460,'CORRECT')
             assert pg.locator('#stamp').is_visible()
@@ -390,15 +397,15 @@ with sync_playwright() as p:
             else:
                 finish_phase(1440 if stage==3 else 3800,'RESULT' if s['practice'] else 'RUNNING')
         else:
-            delay = [1130,1410,0,0,0][stage]
+            delay = [1570,1850,440,0,0][stage]
             if stage < 2:
                 assert pg.locator('#hud').is_hidden()
-                finish_phase(395,'WRONG')
+                finish_phase(805,'WRONG')
                 snap(key+'-rim')
             if stage == 2:
                 step(840,'WRONG')
                 snap('gorge')
-            finish_phase(1110,'WRONG')
+            finish_phase(1550 if stage < 3 else 1110,'WRONG')
             if not args.dom:
                 assert abs(pg.evaluate('railView.bank'))<.001
             assert pg.locator('#reveal').is_hidden()
@@ -407,7 +414,7 @@ with sync_playwright() as p:
                 step(350,'WRONG')
                 snap('splash')
             if stage < 2:
-                hit = [2400,2680][stage]
+                hit = [2840,3120][stage]
                 finish_phase(hit-480,'WRONG')
                 snap(key+'-descent')
                 finish_phase(hit,'WRONG')
@@ -466,13 +473,13 @@ with sync_playwright() as p:
         assert pg.evaluate('railView.forwardY')<-.7
     snap('intro-plunge')
     tunnel = finish_phase(6100,'INTRO')
-    assert abs(tunnel['speed']-28.5)<.5,tunnel
+    assert abs(tunnel['speed']-PACE)<.5,tunnel
     if not args.dom:
         assert abs(pg.evaluate('railView.forwardY'))<.1
     snap('intro-tunnel')
     finish_phase(7399,'INTRO')
     first_run = step(1,'RUNNING')
-    assert abs(first_run['d']-5.4)<1e-6 and abs(first_run['speed']-28.5)<1e-6,first_run
+    assert abs(first_run['d']-5.4)<1e-6 and abs(first_run['speed']-PACE)<1e-6,first_run
     assert pg.locator('#skip').is_hidden() and pg.locator('#prompt').is_hidden()
     if not args.dom:
         assert abs(pg.evaluate('railView.forwardY'))<.1

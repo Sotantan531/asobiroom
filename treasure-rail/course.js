@@ -191,7 +191,7 @@ export function lens(cam) {
     if (falling) track.origin.addScaledVector(track.f, d - leg.takeoff)
     const overPit = stage === 4 && (phase === 'CROSSING' || phase === 'ARRIVAL' || phase === 'WRONG')
     const watch = overPit ? smooth((d - leg.verdict) / 14) * (1 - smooth((d - leg.takeoff) / 13.5)) : 0
-    const boost = clamp((speed - 19) / 15)
+    const boost = 0.63 * clamp((speed - 11) / (tuning.rolling - 11))
     const bend = track.r.dot(look.f)
     frame.curve = clamp(Math.abs(bend) * 4)
     // The bank is a compact envelope in arc length, not a selection effect.
@@ -202,20 +202,31 @@ export function lens(cam) {
     const idle = phase === 'HOME' && !reduced ? 1 : 0
     const impact = falling ? landing(frame) : null
     const wheels = impact?.wheels ?? (rescue ? smooth(age / 0.24) : 1)
-    const dtHit = rescue ? age - tuning.rockHit : -1
-    const recoil = dtHit > 0 && !reduced && !comfort ? sin(dtHit * 42) * Math.exp(-10 * dtHit) : 0
+    const dtHit = rescue && !reduced && !comfort ? Math.max(0, age - tuning.rockHit) : 0
+    const recoil = sin(dtHit * 42) * Math.exp(-8.2 * dtHit)
+    const slam = smooth(dtHit / 0.09) * (1 - smooth((dtHit - 0.09) / 0.31))
     const vibration = suspension(frame, onTurn ? lean : 0)
-    const camY = tuning.eye + vibration.heave * wheels + idle * 0.035 * sin(time * 0.8) - 0.125 * recoil
+    const camY = tuning.eye + vibration.heave * wheels + idle * 0.035 * sin(time * 0.8) - 0.245 * recoil
     cam.position.copy(track.at(-bank * 0.78 + vibration.sway + idle * 0.053 * sin(time * 0.42), camY))
     if (impact) cam.position.y -= impact.drop
     if (rescue) {
-      // Ease the gaze out of the dive just ahead of the wheels. Rotate
-      // about the local axle so there is no yaw flip at vertical.
-      const slope = riverProfile(d).angle
-      const upcoming = riverProfile(d + lead).angle
+      // In the spray the rider is still catching up with the rails. A
+      // slightly off-axis view makes the quarter circle readable in
+      // projection. Settle over the axle as it levels out under the arch.
+      const arc = (d - riverRail.arcStart) / (riverRail.arcEnd - riverRail.arcStart)
+      const u = clamp(arc)
+      const leadIn = 1 - smooth((arc + 0.04) / 1.01)
+      const offset = (side || 1) * leadIn * (comfort || reduced ? 0 : 3.85 * clamp(cam.aspect / 1.15))
+      const pull = (comfort || reduced ? 0 : sin(PI * u)) * 0.13
+      cam.position.addScaledVector(track.r, offset - 0.14 * recoil)
+      cam.position.addScaledVector(track.u, 1.69 * leadIn - 0.22 * pull)
+      // Absorb the impact in the view. The axle and the collision clock
+      // keep advancing, so the breach never stalls the ride or the audio.
+      cam.position.addScaledVector(track.f, -1.62 * slam)
       cam.quaternion.copy(track.q)
-      const follow = smooth((d - riverRail.start) / 8) * smooth((riverRail.arcEnd - d) / 7)
-      cam.rotateX((slope - upcoming) * (comfort ? 0.74 : 0.36 - 0.36 * follow) - recoil * 0.088)
+      const lift = smooth((d - riverRail.start) / 11)
+      cam.rotateX(leadIn * (comfort ? 0.48 : 0.385 * lift) - pull - recoil * 0.14)
+      cam.rotateY(Math.atan2(offset, 7.2) * smooth((age - 0.09) / 0.36))
     } else {
       const aim = look.f.clone().lerp(track.f, 0.33)
       cam.lookAt(aim.add(cam.position))
@@ -230,6 +241,7 @@ export function lens(cam) {
         (impact?.pitch ?? 0),
     )
     if (bank) cam.rotateZ(bank)
+    if (dtHit) cam.rotateZ(0.071 * sin(dtHit * 33) * Math.exp(-7.2 * dtHit))
     frame.bank = bank
     const target =
       tuning.cruise +
