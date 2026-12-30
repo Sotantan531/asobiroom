@@ -29,6 +29,7 @@ export class Connection {
   joined = false
   private retry = 0
   private delay = 0
+  private response = 0
   private token: string
   private code: string
   private op: Join
@@ -60,11 +61,14 @@ export class Connection {
     }, 7500)
     ws.onopen = () => {
       clearTimeout(timer)
+      if (this.stopped || this.socket !== ws) return
       ws.send(JSON.stringify({ op: this.op, name: profile(), token: this.token }))
+      this.expectReply(ws)
     }
     ws.onmessage = (e) => {
-      if (this.stopped) return
+      if (this.stopped || this.socket !== ws) return
       const state: Snapshot = JSON.parse(e.data)
+      clearTimeout(this.response)
       if (!state.joined) {
         this.stop(false)
         this.onFail(state.error || '接続できませんでした')
@@ -78,7 +82,8 @@ export class Connection {
     }
     ws.onclose = (e) => {
       clearTimeout(timer)
-      if (this.stopped) return
+      if (this.stopped || this.socket !== ws) return
+      clearTimeout(this.response)
       if (e.code === 4001 || this.retry >= 5) {
         this.stop(false)
         this.onFail(
@@ -89,16 +94,35 @@ export class Connection {
       this.delay = window.setTimeout(() => this.open(), Math.min(8000, 650 * 2 ** this.retry++))
     }
   }
+  // An open socket can go silent after switching mobile networks. Ask
+  // for the authoritative card once. Never resend a throw, toggle or score.
+  private expectReply(ws: WebSocket, sync = false) {
+    clearTimeout(this.response)
+    this.response = window.setTimeout(
+      () => {
+        if (this.stopped || this.socket !== ws) return
+        if (sync && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ op: 'sync' }))
+          this.expectReply(ws)
+          return
+        }
+        ws.close()
+      },
+      sync ? 4000 : 7500,
+    )
+  }
   send(op: string, details = {}) {
     if (this.socket?.readyState !== 1) return false
     const match = op === 'rematch' ? this.state?.match : undefined
     this.socket.send(JSON.stringify({ op, seq: this.state?.seq, ...details, match }))
+    if (op === 'throw' || op === 'toggle' || op === 'commit') this.expectReply(this.socket, true)
     return true
   }
   stop(leave = true) {
     if (leave) this.send('leave')
     this.stopped = true
     clearTimeout(this.delay)
+    clearTimeout(this.response)
     this.socket?.close()
   }
   waiting(exit: () => void) {

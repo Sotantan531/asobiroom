@@ -33,6 +33,22 @@ try:
         def open_page(w,h):
             p = browser.new_page(viewport={"width":w,"height":h},device_scale_factor=float(os.getenv("TEST_DPR","1")),has_touch=True,service_workers="block")
             p.context.route("**/*",intercept)
+            # Lose exactly one signed reply after restoring the save. The
+            # local fallback must still produce a verifiable 12-turn proof.
+            p.add_init_script("""
+              window.Worker=class extends Worker {
+                constructor(...args) {
+                  super(...args)
+                  this.addEventListener('message', e => {
+                    const s=JSON.parse(localStorage.getItem('asobiroom.dev.yacht.v1.saved'))
+                    if (!window.lostReply && e.data.result?.faces && s?.hands.length===2 && s.proof) {
+                      window.lostReply=true
+                      e.stopImmediatePropagation()
+                    }
+                  })
+                }
+              }
+            """)
             p.on("pageerror",lambda e:errors.append(str(e)))
             p.set_default_timeout(60000)
             p.goto(base)
@@ -60,6 +76,7 @@ try:
         p.wait_for_selector("#resultRanks")
         print("DEV status",p.inner_text("#rankStatus"),"POSTs",len(posts),"errors",errors,flush=True)
         p.wait_for_selector('#rankStatus:text-matches("登録完了")')
+        assert p.evaluate('window.lostReply') is True
         assert len(posts)==2 and posts[0]["action"]=="start"
         assert posts[0]["id"]==posts[1]["id"] and posts[0]["playerId"]==posts[1]["playerId"]
         turns=posts[1]["proof"]["turns"]

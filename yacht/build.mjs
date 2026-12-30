@@ -18,7 +18,9 @@ const rapier = (server) => ({
       const src = await readFile(a.path, 'utf8')
       const code = src.replace(/Lg\.toByteArray\("([A-Za-z0-9+/=]+)"\)\.buffer/, (_, data) => {
         if (!Buffer.from(data, 'base64').equals(wasm)) throw Error('WASM mismatch')
-        return server ? '{module_or_path:wasmModule}' : "{module_or_path:fetch('./rapier.wasm')}"
+        return server
+          ? '{module_or_path:wasmModule}'
+          : "{module_or_path:fetch(new URL('./rapier.wasm',import.meta.url))}"
       })
       if (code === src) throw Error('Unexpected Rapier build')
       return { contents: (server ? "import wasmModule from './rapier.wasm';" : '') + code, loader: 'js' }

@@ -36,7 +36,9 @@ import { initRankings, startRolls } from './rankings.ts'
 const effects = new Effects()
 let stopThinking: (() => void) | undefined
 let cancelReplay: (() => void) | undefined
+let cancelPress: (() => void) | undefined
 function interrupt() {
+  cancelPress?.()
   stopThinking?.()
   cancelReplay?.()
   effects.clear()
@@ -101,15 +103,17 @@ function refresh() {
       ? seat < 0
         ? '観戦中'
         : game.players[game.turn].name + ' の手番'
-      : busy
-        ? ''
-        : game.rolls === 0
-          ? '長押しでカップを振る'
-          : game.rolls === 3 || !free
-            ? '得点表から役を選択'
-            : free < 5
-              ? 'キープ ' + (5 - free) + '個 ／ 残り ' + free + '個'
-              : 'タップでキープ'
+      : locked
+        ? 'ルームに確認中…'
+        : busy
+          ? ''
+          : game.rolls === 0
+            ? 'タップで投球\n長押しで強さを調整'
+            : game.rolls === 3 || !free
+              ? '得点表から役を選択'
+              : free < 5
+                ? 'キープ ' + (5 - free) + '個 ／ 残り ' + free + '個'
+                : 'タップでキープ'
   const possible = game.rolls && !blocked ? scores(game.dice) : []
   const made = [11, 10, 8, 7, 9].find((i) => possible[i] && pUnused(i))
   function pUnused(i: number) {
@@ -138,6 +142,7 @@ function finishGuide() {
 }
 function choose(i: number) {
   if (!allowed() || !game.rolls || game.players[game.turn].card[i] !== null) return
+  cancelPress?.()
   chosen = chosen === i ? -1 : i
   if (chosen < 0 || !scores(game.dice)[chosen]) studio.highlight([])
   else focus(studio, game.dice, chosen)
@@ -224,15 +229,25 @@ async function throwDice(power: number, seed = randomSeed(), authority?: Game) {
   s.pending = { seed, strength: power }
   saveState()
   refresh()
-  const shot = await physics.run({ seed, strength: power, count: game.held.filter((h) => !h).length })
+  const waiting = clock.setTimeout(() => {
+    if (session === s && !isCPU()) el('hint').textContent = '投球を準備中…'
+  }, 650)
+  const shot = await physics
+    .run({ seed, strength: power, count: game.held.filter((h) => !h).length })
+    .catch(() => undefined)
+  clock.clearTimeout(waiting)
   if (session !== s) return
-
-  if (input) orient(shot, input.axes)
-  const rolled = roll(game, shot.faces)
-  if (authority && rolled.dice.some((d, i) => d !== authority.dice[i])) {
+  if (el('hint').textContent === '投球を準備中…') el('hint').textContent = ''
+  if (input && shot) orient(shot, input.axes)
+  const rolled = shot ? roll(game, shot.faces) : authority
+  if (!rolled) {
+    studio.shake(null)
+    return retryTurn(() => void throwDice(power, seed))
+  }
+  if (authority && (!shot || rolled.dice.some((d, i) => d !== authority.dice[i]))) {
     studio.reset(authority.dice, authority.held)
     toast('ルームの確定結果に同期しました')
-  } else {
+  } else if (shot) {
     studio.throwStart(shot)
     const reduced = prefs.reduced
     const hits = contacts(shot.impacts, reduced)
@@ -266,13 +281,19 @@ async function throwDice(power: number, seed = randomSeed(), authority?: Game) {
         const step = frameStep((now - last) / 1000, played)
         played += step * rate
         last = now
-        const elapsed = rate > 4 ? shot.duration : reduced ? played : throwTime(played)
+        // Do not turn a few seconds of missed display frames into a long
+        // series of repeated shakes. The solver has already settled the dice.
+        const overdue = now - start > 1000 * (shot.duration + 2.5)
+        const elapsed = rate > 4 || overdue ? shot.duration : reduced ? played : throwTime(played)
         studio.throwAt(elapsed >= reveal ? shot.duration : elapsed)
         if (shot.retries && !recovered && elapsed >= shot.corrections[0].time && speed() <= 4) {
           toast('不安定なダイスを再投球（回数はそのまま）', 1150)
           recovered = true
         }
-        mixer.update(played, step, rate)
+        if (overdue) {
+          measured = false
+          sound.endThrow()
+        } else mixer.update(played, step, rate)
         if (elapsed >= reveal) {
           cancelReplay = advanceThrow = undefined
           if (measured && frames > 2 && now > start) {
@@ -312,6 +333,22 @@ function tryRoll(power: number) {
   if (!canRoll()) return
   if (net) return send('throw', { strength: power })
   void throwDice(power)
+}
+function retryTurn(action: () => void) {
+  panel(
+    '試合を一時停止しました',
+    '<p>必要なデータを読み込めませんでした。通信を確認してから、同じ手番を再開できます。</p>' +
+      option('retryTurn', 'もう一度試す', 'gold') +
+      option('saveTurn', '保存してタイトルへ'),
+    {
+      retryTurn: () => {
+        close()
+        action()
+      },
+      saveTurn: home,
+    },
+    home,
+  )
 }
 async function bank(i: number, authority?: Game) {
   const s = session
@@ -380,6 +417,7 @@ async function bank(i: number, authority?: Game) {
 }
 function confirm() {
   if (!allowed() || chosen === -1 || !game.rolls) return
+  cancelPress?.()
   // Zero scores use the same explicit confirm button as all other entries.
   if (net) send('commit', { index: chosen })
   else void bank(chosen)
@@ -405,7 +443,14 @@ async function think() {
   await thought(game.rolls ? 270 : 300)
   if (session !== s) return
   if (game.rolls) {
-    const { category, held } = await cpu.run({ game, level: s.level })
+    const decision = await cpu.run({ game, level: s.level }).catch(() => undefined)
+    if (session !== s) return
+    if (!decision)
+      return retryTurn(() => {
+        busy = false
+        void think()
+      })
+    const { category, held } = decision
     if (clock.paused)
       await new Promise<void>((resolve) =>
         document.addEventListener('asobi:resume', () => resolve(), { once: true }),
@@ -494,7 +539,10 @@ function start(config: Setup, resume?: Session) {
     owner: player()?.get().id,
   }
   if (s.mode === 'solo' && !s.pending && !s.hands.length && !s.game.rolls && !('proof' in s && s.proof))
-    starts.set(s, startRolls(s))
+    starts.set(
+      s,
+      startRolls(s).catch(() => undefined),
+    )
   seatPlayers(s)
   saveState()
   if (!resume) track('start')
@@ -504,6 +552,7 @@ function start(config: Setup, resume?: Session) {
 async function receive(next: Snapshot) {
   const conn = net
   if (!conn) return
+  if (locked && next.seq <= lastSeq && !next.error) studio.shake(null)
   locked = false
   seat = next.seat
   if (next.error) {
@@ -580,6 +629,7 @@ function online(problem = '') {
   }, problem)
 }
 function menu() {
+  cancelPress?.()
   if (!session) return
   if (game.over) return finish(false)
   panel(
@@ -622,7 +672,6 @@ function failure() {
   el('retry').onclick = () => location.reload()
 }
 async function boot() {
-  document.addEventListener('yacht:failed', failure)
   room.connect({ active: () => !!session && !game.over, online: () => !!net })
   studio = new Studio(el<HTMLCanvasElement>('board'))
   physics.init()
@@ -630,17 +679,44 @@ async function boot() {
   await studio.ready
   // Leave no recurring game frames on an idle sheet. Movement, resize and
   // restored WebGL state wake the same loop, including after a long pause.
-  let queued = false
-  const wake = () => {
-    if (queued || document.hidden) return
-    queued = true
-    clock.requestAnimationFrame((t) => {
+  let queued = 0,
+    check = 0,
+    requested = 0,
+    previous = -Infinity
+  function frame(stamp: number) {
+    const t = stamp > previous ? stamp : clock.performance.now()
+    previous = t
+    try {
       advanceThrow?.(t)
       effects.advance?.()
       studio.render(t)
-      queued = false
-      if (studio.moving || advanceThrow || effects.advance) wake()
-    })
+    } catch (error) {
+      console.error(error)
+      failure()
+      return
+    } finally {
+      queued = 0
+    }
+    if (studio.moving || advanceThrow || effects.advance) wake()
+  }
+  // Some mobile browsers drop an outstanding rAF during an app or screen
+  // transition. A single paused-clock check covers the whole active loop.
+  function checkFrame() {
+    check = 0
+    if (!queued || !session || document.hidden) return
+    const now = clock.performance.now()
+    if (now - requested >= 500) {
+      clock.cancelAnimationFrame(queued)
+      frame(now)
+    } else check = clock.setTimeout(checkFrame, 600)
+  }
+  function wake() {
+    if (document.hidden) return
+    if (!queued) {
+      requested = clock.performance.now()
+      queued = clock.requestAnimationFrame(frame)
+    }
+    if (session && !check) check = clock.setTimeout(checkFrame, 600)
   }
   studio.invalidate = wake
   studio.now = () => clock.performance.now()
@@ -649,7 +725,7 @@ async function boot() {
   document.addEventListener('visibilitychange', wake)
   wake()
   initSheet(choose, guide)
-  controls(studio, canRoll, tryRoll, changeHold)
+  cancelPress = controls(studio, canRoll, () => !!session && game.rolls === 0, tryRoll, changeHold)
   const icons = [
     '<circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 7 0 0 1 16 0v2"/>',
     '<rect x="4" y="6" width="16" height="14" rx="4"/><path d="M12 2v4M8 12v1m8-1v1M9 17h6M1 11v4m22-4v4"/>',
@@ -713,6 +789,8 @@ async function boot() {
   })
   addEventListener('pagehide', (e) => {
     if (!e.persisted) {
+      clock.cancelAnimationFrame(queued)
+      clock.clearTimeout(check)
       net?.stop(false)
       bounds.disconnect()
       document.removeEventListener('visibilitychange', wake)

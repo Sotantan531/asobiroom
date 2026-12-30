@@ -189,10 +189,16 @@ canvas {
   position: relative;
 }
 #hint {
+  width: 44%;
+  max-width: 380px;
   font-size: clamp(12px, 1.06vw, 20px);
   letter-spacing: 0.04em;
   text-align: center;
   white-space: pre-line;
+}
+#board,
+#roll {
+  -webkit-touch-callout: none;
 }
 #roll {
   font-size: clamp(19px, 2.6vh, 32px);

@@ -67,6 +67,7 @@ def main():
     ))
     run = """async inputs=>{
         const worker=new Worker('./thrower.js',{type:'module'})
+        const {compute} = await import('./thrower.js')
         const summary=SUMMARY
         const results=[]
         try {
@@ -81,7 +82,7 @@ def main():
                     }
                     worker.postMessage({id,...input})
                 })
-                results.push(row)
+                results.push([row, summary(await compute(input))])
             }
         } finally { worker.terminate() }
         return results
@@ -94,8 +95,9 @@ def main():
             page.goto("http://127.0.0.1:%d/" % httpd.server_port)
             actual = page.evaluate(run, CORPUS)
             for i, row in enumerate(expected):
-                assert actual[i] == row, f"worker replay drift at {CORPUS[i]}"
-            print(f"{len(expected)} exact replays in Chromium {browser.version} and Node")
+                assert actual[i][0] == row, f"worker replay drift at {CORPUS[i]}"
+                assert actual[i][1] == row, f"fallback replay drift at {CORPUS[i]}"
+            print(f"{len(expected)} exact replays in Chromium {browser.version} worker, fallback and Node")
         finally:
             browser.close()
             httpd.shutdown()
