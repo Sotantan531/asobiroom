@@ -115,7 +115,7 @@ test('initial HTML needs no second fetch, unchanged overview skips refresh and m
   const node={dataset:{version},addEventListener:(e,f)=>{handlers[e]=f;},querySelectorAll:()=>[],replaceChildren(){}};
   const document={body:{dataset:{page:'overview'}},getElementById:()=>node,addEventListener(){}};
   const ctx={Date,Intl,document,localStorage:{getItem:()=>null},location:{href:'/overview'},
-    setInterval:(fn,ms)=>{assert.equal(ms,5000);timer=fn;},
+    setInterval:(fn,ms)=>{assert.equal(ms,15000);timer=fn;},
     fetch:async url=>{urls.push(url);return url==='/overview'?new Response('ok'):Response.json({version:'[null,null,null]'})},
     DOMParser:class{parseFromString(){return {getElementById:()=>({childNodes:[]})}}}
   };
@@ -175,4 +175,22 @@ test('Yacht counts, online players, live feed and history resolve the same game'
   assert.match(list,/<option value="yacht" selected>ヨット<\/option>/);
   assert.equal(list.match(/<span class="record-game">ヨット<\/span>/g).length,2);
   assert.equal(list.match(/class="record-game"/g).length,2);
+});
+
+test('overview change is retained until 30s and hidden tab does not poll',async t=>{
+  const {report}=fixture(t);
+  const html=await report(''),version=html.match(/data-version="([^"]+)"/)[1];
+  let time=now,remote='["append",null,null]',timer;const urls=[],handlers={};
+  class Clock extends Date { static now(){return time;} }
+  const node={dataset:{version},addEventListener:(e,f)=>{handlers[e]=f;},querySelectorAll:()=>[],replaceChildren(){}};
+  const document={body:{dataset:{page:'overview'}},getElementById:()=>node,addEventListener(){}};
+  const ctx={Date:Clock,Intl,document,localStorage:{getItem:()=>null},location:{href:'/overview'},
+    setInterval:(fn,ms)=>{assert.equal(ms,15000);timer=fn;},
+    fetch:async (url,options)=>{urls.push([url,options.headers]);return url==='/overview'?new Response('ok'):Response.json({version:remote})},
+    DOMParser:class{parseFromString(){return {getElementById:()=>({childNodes:[]})}}}};
+  runInNewContext(await liveScript().text(),ctx);
+  time+=15000;await timer();assert.equal(urls.length,1);assert.equal(urls[0][1]['X-Asobi-Auto'],'1');
+  time+=15000;await timer();assert.equal(urls.at(-1)[0],'/overview');
+  document.hidden=true;const length=urls.length;time+=15000;await timer();assert.equal(urls.length,length);
+  await handlers.click();assert.equal(urls.at(-1)[0],'/overview');assert.equal(urls.at(-1)[1]['X-Asobi-Auto'],undefined);
 });
