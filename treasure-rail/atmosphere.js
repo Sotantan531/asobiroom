@@ -80,12 +80,13 @@ function spray(scene) {
   return (f) => {
     const wet = f.stage === 3 && (f.phase === 'CORRECT' || f.phase === 'WRONG')
     const elapsed = f.age - riverContact + (wet ? tuning.plunge : 0)
-    uniforms.opacity.value = f.phase === 'CORRECT' ? 1 - smooth((elapsed - 0.26) / 0.45) : 1
+    uniforms.opacity.value =
+      f.phase === 'CORRECT' ? 1 - smooth((elapsed - 0.26) / 0.45) : 1 - smooth((elapsed - 0.26) / 0.38)
     // Compile at takeoff. Until the spray reaches the lens the two
     // triangles are entirely clipped, with no full-screen shading cost.
     const escape = f.stage === 3 && f.phase === 'TRANSITION' && Math.abs(f.d - shrine + 12) < 8
     if (escape) uniforms.opacity.value = 0.57 * (1 - smooth(Math.abs(f.d - shrine + 12) / 7))
-    sheet.visible = plunge(f) || (wet && uniforms.opacity.value > 0) || escape
+    sheet.visible = ((plunge(f) || wet) && uniforms.opacity.value > 0) || escape
     uniforms.elapsed.value = escape ? 0.28 + (f.d - shrine + 12) / 32 : elapsed
     uniforms.motion.value = f.reduced || f.comfort ? 0.35 : 1
   }
@@ -152,6 +153,8 @@ export function particles(scene) {
     const { d, time } = frame,
       s = station(Math.floor(d / 8) * 8)
     pts.position.copy(s.origin)
+    if (frame.phase === 'WRONG' && frame.stage < 2)
+      pts.position.y += tuning.floors[frame.stage] * smooth((frame.age - 0.7) / 0.67)
     pts.quaternion.copy(s.q)
     pts.visible = d < shrine && d > crest
     uniforms.dive.value = frame.immersion
@@ -239,16 +242,18 @@ export function effects(f) {
   const flare = phase === 'CORRECT' && stage !== 3 ? 1 - smooth(age / 0.44) : 0
   const splash = 1 - smooth(Math.abs(d - veil) / 8) + 1.36 * (1 - smooth(Math.abs(d - shrine + 12) / 6))
   const day = 1 - smooth(Math.abs(d - forest) / 9)
-  const crash = phase === 'WRONG' && !plunge(f) ? smooth((age - 1.21) / 0.31) : 0
+  const crash =
+    phase === 'WRONG' && !plunge(f)
+      ? 1 -
+        smooth(
+          Math.abs(age - (stage === 4 ? tuning.dungeonContact : riverContact)) / (stage === 4 ? 0.14 : 0.22),
+        )
+      : 0
   wind.style.opacity = f.comfort || reduced ? 0 : boost * 0.32
-  wipe.style.background = crash
-    ? ['#ff5307', '#442417', '#a1eef5', '#493c34', '#291606'][stage]
-    : flare
-      ? '#ffdb72'
-      : '#eaffff'
-  wipe.style.opacity = crash
-    ? crash * (1 - 0.55 * smooth((age - 1.6) / 0.39))
-    : (splash * 0.18 + day * 0.2 + flare * 0.42) * (reduced ? 0.36 : 1)
+  wipe.style.background = crash ? (stage === 4 ? '#d7af86' : '#ff8c0c') : flare ? '#ffdb72' : '#eaffff'
+  wipe.style.opacity =
+    (reduced || f.comfort ? 0.28 : 1) *
+    (phase === 'WRONG' ? crash * (stage === 4 ? 0.33 : 0.72) : splash * 0.18 + day * 0.2 + flare * 0.42)
 }
 
 // The sky fills only the gaps in the geometry. It matches the distant

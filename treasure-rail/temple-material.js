@@ -6,6 +6,8 @@ const attributes = `
   uniform mat4 inverseTemple, templeWorld;
   uniform float clock, door, strike, drop;
   uniform float ride, hallEntrance;
+  uniform vec3 sill;
+  uniform float grilleLift;
   uniform sampler2D stone;
   varying vec2 surface, aisle;
   varying vec3 p, n, viewRay;
@@ -53,6 +55,15 @@ export function gilt(uniforms) {
         vec3 fresnel=mix(f0,vec3(1.),pow(1.-sat(dot(H,V)),5.));
         return nl*(base+fresnel*d*visibility);
       }
+      void displayColour(vec3 colour){
+        #ifdef TONE_MAPPING
+          gl_FragColor=vec4(colour,1.);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        #else
+          gl_FragColor=sRGBTransferOETF(vec4(ACESFilmicToneMapping(colour),1.));
+        #endif
+      }
       void main(){
         vec3 N=normalize(n)*(gl_FrontFacing ? 1. : -1.);
         vec3 V=normalize(viewRay);
@@ -75,6 +86,66 @@ export function gilt(uniforms) {
         vec2 slope=(a.rg-.5)*.69+(b.rg-.5)*.49;
         float relief=max(.06,.34+a.b*.93+b.b*.67-.201);
         float ao=surface.y;
+        if(m>7.5){
+          // The dungeon is lit by two open fires and daylight coming
+          // through a second grate at the end of the corridor.
+          vec3 q=p-sill;
+          vec3 bump=vertical ? vec3(slope.x,0.,slope.y)
+                            : axis.x>axis.z ? vec3(0.,slope.y,slope.x) : vec3(slope,0.);
+          N=normalize(N+bump*.73);
+          bool steel=abs(m-9.)<.1, brass=abs(m-10.)<.1;
+          bool paving=m>13.5;
+          vec3 rock=vec3(.111,.123,.141);
+          if (paving && vertical) {
+            vec2 st=q.xz*vec2(1.2,1.45);
+            st.x+=floor(st.y)*.5;
+            vec2 off=fract(st)-.5;
+            float edge=.5-max(abs(off.x),abs(off.y));
+            N=normalize(N+vec3(sign(off.x),0.,sign(off.y))*.354*(1.-smoothstep(.02,.06,edge)));
+            ao*=mix(.075,1.,smoothstep(.007,.037,edge));
+            ao*=.77+.32*fract(dot(floor(st),vec2(2.74,.412)));
+            ao*=mix(.18,1.,smoothstep(.0,.54,q.z-.37)+1.-smoothstep(1.21,1.75,ax));
+          }
+          vec3 albedo=steel?vec3(.082,.081,.093):brass?vec3(.71,.312,.09):rock;
+          float met=(steel||brass)?.71:.0;
+          float wet=paving?smoothstep(.26,.57,a.b):0.;
+          vec3 paint=albedo*relief*(1.-met)*(.97-.39*wet);
+          vec3 reflectivity=mix(vec3(.042+.075*wet),albedo*relief,met);
+          float r=steel?.136:brass?.163:mix(.443,.119,wet);
+          vec3 torch=vec3(sign(p.x)*2.02,1.842,.781)-q;
+          vec3 blue=vec3(0.,2.1,-4.2)-q;
+          vec3 ray=vec3(0.,3.6,2.81)-q;
+          float heat=1.+.096*sin(clock*12.51+sign(p.x))+.057*cos(clock*17.36+2.*sign(p.x));
+          vec3 flame=vec3(1.,.324,.057)*heat*3.82/(.21+dot(torch,torch));
+          vec3 skylight=vec3(.29,.71,1.)*22./(1.+dot(blue,blue));
+          if(paving && q.z>-.2){
+            // Cast the bars onto the damp landing as the gate falls.
+            float depth=4.01/(4.2+q.z);
+            float hit=2.1*(1.-depth)-grilleLift;
+            float line=q.x*depth/.302;
+            float bars=smoothstep(.037,.16,abs(fract(line+.5)-.5));
+            float shadow=(1.-bars)*smoothstep(.01,.18,hit);
+            skylight*=(1.-.93*shadow)*(1.-smoothstep(1.45,2.,ax));
+          }
+          vec3 R=reflect(-V,N);
+          vec3 colour=paint*vec3(.052,.087,.166);
+          colour+=lightBRDF(N,V,normalize(torch),r,paint,reflectivity)*flame;
+          colour+=lightBRDF(N,V,normalize(blue),r,paint,reflectivity)*skylight;
+          colour+=lightBRDF(N,V,normalize(ray),r,paint,reflectivity)*vec3(.151,.309,.548);
+          colour+=reflectivity*(.026+.21*max(R.y,0.))*vec3(.65,.83,1.);
+          float wetWall=smoothstep(1.44,2.92,ax)*(1.-smoothstep(0.,1.11,q.y));
+          colour*=ao*(1.-.63*wetWall);
+          colour+=reflectivity*met*vec3(.615,.332,.103)*.22;
+          if(m>10.5 && m<11.5) colour*=.024;
+          if(m>11.5 && m<12.5) colour=vec3(2.51,.43,.045);
+          if(m>12.5 && m<13.5) colour=vec3(.326,.92,1.49)*(1.7-.7*ax)*relief;
+          float mist=smoothstep(.23,4.23,-q.z)*(1.-smoothstep(3.12,3.72,q.y));
+          colour+=vec3(.049,.133,.336)*mist;
+          colour=mix(colour,vec3(.003,.006,.014),smoothstep(6.,23.,dist)*(1.-.34*mist));
+          float haze=(1.-exp(-dist*dist*.000186))*.57;
+          displayColour(mix(colour,vec3(.014,.025,.053),haze));
+          return;
+        }
         float rough=.49+.32*b.a;
         vec3 tint=vec3(.474,.264,.127);
         float metal=.0, glow=.0;
@@ -237,13 +308,7 @@ export function gilt(uniforms) {
           colour=mix(colour,outside,day);
           colour+=vec3(.793,.46,.137)*.24*exp(-.097*sq(porch-5.51))*edge;
         }
-        #ifdef TONE_MAPPING
-          gl_FragColor=vec4(colour,1.);
-          #include <tonemapping_fragment>
-          #include <colorspace_fragment>
-        #else
-          gl_FragColor=sRGBTransferOETF(vec4(ACESFilmicToneMapping(colour),1.));
-        #endif
+        displayColour(colour);
         if(outsideEye>6.){
           float mist=smoothstep(34.,105.,dist);
           gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(1.,.93,.775),mist*smoothstep(6.,54.,outsideEye));
@@ -295,7 +360,7 @@ export function lightSheets(uniforms) {
       vec2 v=coord*2.-1.;
       bool bridge=fx>7.5;
       bool outer=fx>3.5;
-      float kind=bridge?fx-8.:outer?fx-4.:fx;
+      float kind=fx>11.5?fx-12.:bridge?fx-8.:outer?fx-4.:fx;
       float f=clock+seed;
       float weight=1.;
       vec3 c=vec3(1.,.248,.041);
@@ -319,6 +384,7 @@ export function lightSheets(uniforms) {
         weight=(strike*.118+door*.464)*exp(-3.4*dot(v,v));
         c=vec3(1.,.849,.385);
       }
+      if(fx>=12.)weight*=1.-smoothstep(11.,23.,distanceToEye);
       if(outer) weight*=1.-smoothstep(38.,55.,distanceToEye);
       else {
         weight*=1.-.91*smoothstep(-13.,16.,-ride-hallEntrance);
@@ -378,6 +444,11 @@ export function sheets(gate = false, outside = false, narrow = false, sconces = 
         patch(s * x, 1.101, z, 0.937, 2.664, 4)
         patch(s * x, -0.668, z + 0.179, 2.69, 5.74, 5)
       }
+  } else if (gate === 'cell') {
+    for (const side of [-1, 1]) {
+      patch(side * 2.02, 1.52, 0.781, 0.349, 0.89, 12)
+      patch(side * 2.02, 0.963, 0.825, 0.989, 1.885, 13)
+    }
   } else if (gate === 'bridge') {
     for (const side of [-1, 1]) {
       for (const [x, z] of [

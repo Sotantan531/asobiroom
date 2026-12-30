@@ -5,6 +5,7 @@ No renderer or device speakers needed. Run with --wav DIR for a local audition.
 import argparse
 import base64
 import json
+import math
 from pathlib import Path
 import wave
 
@@ -15,6 +16,7 @@ parser.add_argument('--wav', type=Path)
 parser.add_argument('--opening', type=Path, help='Export the first 14 seconds from departure as stereo WAV')
 parser.add_argument('--dive', type=Path, help='Export the fourth practice dive as 9 seconds of stereo WAV')
 parser.add_argument('--bridge', type=Path, help='Export the fifth right-turn win and loss to a folder')
+parser.add_argument('--gameover', type=Path, help='Export right-turn lava, river and dungeon losses ending 4.5 s into WRONG')
 parser.add_argument('--port', type=int, default=3022)
 parser.add_argument('--route', default='LRLRL', help='Five correct sides, in order (L or R)')
 args = parser.parse_args()
@@ -57,6 +59,11 @@ start = '''async () => {
       this.addEventListener('ended',()=>openingLoops.delete(offset))
     }
     if(window.eventsPlayed) eventsPlayed.push({when,offset,loop:this.loop,duration:this.buffer?.duration})
+    if(this.buffer?.sampleRate===18000) {
+      const shot={when,offset,buffer:this.buffer}
+      endingShots.push(shot)
+      shots.set(this,shot)
+    }
     if(window.musicSources && this.buffer?.duration>50) {
       if(!this.loop || this.loopStart || this.loopEnd!==this.buffer.duration || offset)
         throw Error('Expedition must loop the whole track')
@@ -73,12 +80,14 @@ start = '''async () => {
     if(shots.has(this)) shots.get(this).end=when
     return stop.apply(this,arguments)
   }
+  window.endingShots=[]
   window.wheelShots=[]
   const Native = AudioContext
   window.AudioContext = class extends Native {
     constructor(opts) { super(opts); window.engine = this }
   }
   window.sound = createAudio()
+  await Promise.resolve()
   sound.unlock()
   sound.unlock()
 }'''
@@ -105,6 +114,18 @@ lifecycle = '''async () => {
   sound.update({phase:'HOME',stage:0,age:0,remaining:0,speed:0})
   if (wheelShots.length!==1 || !(wheelShots[0].end<wheelShots[0].when))
     throw Error('Scheduled wheel sound survived the return to title')
+  sound.update({phase:'WRONG',age:.06,stage:4,speed:4.5})
+  const scheduled=endingShots.find(e=>Math.abs(e.buffer.duration-2.6)<.0001)
+  if(!scheduled || scheduled.when<engine.currentTime+1) throw Error('Missing scheduled title')
+  AsobiRoom.pause()
+  await wait('suspended')
+  const stopped=engine.currentTime
+  await new Promise(resolve=>setTimeout(resolve,40))
+  if(stopped!==engine.currentTime) throw Error('Ending advanced during pause')
+  AsobiRoom.resume()
+  await wait('running')
+  sound.update({phase:'HOME',stage:0,age:0,remaining:0,speed:0})
+  if(!(scheduled.end<scheduled.when)) throw Error('Abandoned ending was not cancelled')
   dispatchEvent(new Event('blur'))
   await wait('suspended')
   AsobiRoom.pause()
@@ -119,13 +140,14 @@ lifecycle = '''async () => {
 
 # Suspend the offline renderer roughly 20 times per second. Each step drives
 # the game's actual audio callbacks and envelopes, including scheduled echoes.
-prepare = '''({mode,duration}) => {
+prepare = '''async ({mode,duration}) => {
   // Reproduce identical wheel noise, so an early giveaway can be detected
   // sample by sample even when the selected side is the same.
   let seed=79
   Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223)>>>0)/4294967296
   window.clips = []
   window.wheelBuffer=null
+  window.endingShots=[]
   window.wheelShots=[]
   window.openingLoops=mode==='opening'?new Map():null
   window.eventsPlayed=[]
@@ -138,10 +160,11 @@ prepare = '''({mode,duration}) => {
     }
     resume() { return Promise.resolve() }
   }
-  AsobiRoom.setVolume('muted',mode==='mute')
-  AsobiRoom.setVolume('music',mode==='zero'?0:100)
-  AsobiRoom.setVolume('effects',mode==='zero'?0:100)
+  AsobiRoom.setVolume('muted',mode==='mute'||mode==='mute-loss')
+  AsobiRoom.setVolume('music',mode==='zero'||mode==='effects-only'?0:100)
+  AsobiRoom.setVolume('effects',mode==='zero'||mode==='music-only'?0:100)
   window.sound = game.createAudio()
+  if(mode!=='late-loss') await Promise.resolve()
   sound.unlock()
 }'''
 
@@ -153,8 +176,9 @@ mix = '''async ({mode,route}) => {
   const camera=lens(new PerspectiveCamera(59,16/9,.063,166))
   const cliff=mode==='underwater'||mode==='drop'
   const bridge=['win','lose','bridge-timeout'].includes(mode)
-  const choice=i=>cliff||bridge?1:route[i]==='L'?-1:1
-  const journey = new Journey(undefined,i=>({right:(mode==='drop'||mode==='lose'?-1:1)*choice(i)}))
+  const lava=['lava','mute-loss','late-loss','music-only','effects-only'].includes(mode)
+  const choice=i=>cliff||bridge||lava?1:route[i]==='L'?-1:1
+  const journey = new Journey(undefined,i=>({right:(mode==='drop'||mode==='lose'||lava?-1:1)*choice(i)}))
   let lost=0, last='', repeats=0
   let ticks=0, previousSecond=0
   const switches=[]
@@ -163,7 +187,8 @@ mix = '''async ({mode,route}) => {
   function advance() {
     const {currentTime:time}=engine
     if (((mode==='opening'||time>1) && journey.phase==='HOME') || (mode==='loss' && journey.phase==='RESULT' && lost<5)) {
-      journey.start(time*1000,mode==='loss'?lost++:cliff?3:bridge?4:0,cliff||bridge)
+      journey.start(time*1000,mode==='loss'?lost++:cliff?3:bridge?4:0,cliff||bridge||lava)
+      if(lava) journey.next(time*1000)
     }
     if(mode==='skip' && journey.phase==='INTRO' && time>2) journey.next(time*1000)
     journey.tick(time*1000)
@@ -199,7 +224,8 @@ mix = '''async ({mode,route}) => {
     // with a frame on the approach and once without any advance notice.
     const stalled=frame.phase==='SUSPENSE' && frame.age<1.7 &&
       (mode==='late' || (mode==='sparse' && frame.age>.3))
-    if(!stalled) sound.update(frame)
+    const lateTitle=mode==='late-loss' && frame.phase==='WRONG' && frame.age<2.32
+    if(!stalled && !lateTitle) sound.update(frame)
     const current=musicSources.at(-1)
     if(current && current.source.playbackRate.value!==1) throw Error('BGM speed changed')
     if(current && !['WRONG','RESULT','FINISH'].includes(frame.phase) && time-current.when>.2) {
@@ -218,7 +244,7 @@ mix = '''async ({mode,route}) => {
       timeline.push({phase:frame.phase,stage:frame.stage,time,onset:time-frame.age})
       last=frame.phase
     }
-    const next=time+(mode==='opening'||cliff||bridge ? .015 : .05)
+    const next=time+(mode==='opening'||cliff||bridge||lava ? .015 : .05)
     if(next<engine.length/engine.sampleRate-.01) {
       engine.suspend(next).then(()=>{
         advance()
@@ -279,8 +305,8 @@ mix = '''async ({mode,route}) => {
     if(mode==='underwater') {
       if(rails.length!==1 || rails[0]<verdict || rails[0]>verdict+.053 || !cues(10.39).length)
         throw Error('Submerged wheels must resume at the verdict, then enter the shrine')
-    } else if(rails.length || cues(11.92).length!==1)
-      throw Error('Underwater loss should not restart the wheels')
+    } else if(rails.length || cues(11.92).length || !eventsPlayed.some(e=>!e.loop && e.offset>=5.08 && e.offset<5.15 && e.when>=verdict))
+      throw Error('River loss should surface with a wash, no loss music or wheels')
     for (let ch=0;ch<2;ch++) {
       const samples=output.getChannelData(ch)
       if(mode==='underwater') {
@@ -294,6 +320,45 @@ mix = '''async ({mode,route}) => {
       }
     }
   }
+  // Match each loss to its actual scheduled buffers. Check both the
+  // per-letter impacts in the title and the mixed, post-compressor signal.
+  const failures=timeline.filter(p=>p.phase==='WRONG')
+  const titles=endingShots.filter(e=>Math.abs(e.buffer.duration-2.6)<.0001)
+  if(titles.length!==failures.length) throw Error('Wrong number of title cues')
+  const endings=failures.map(({stage,onset},index)=>{
+    const {when,offset,buffer}=titles[index]
+    const start=onset+1.95
+    if(Math.abs(when-offset-start)>1/rate || (mode==='late-loss' ? offset<.365 : offset!==0))
+      throw Error('Title timing '+JSON.stringify({stage,onset,when,offset}))
+    if(mode==='late-loss' && eventsPlayed.some(e=>e.when>=start && e.offset===21.16))
+      throw Error('Late frame retriggered the brake over the title')
+    const hits=[]
+    for(let i=0;i<8;i++) {
+      const t=.23+i*.095
+      const sample=Math.round(t*buffer.sampleRate)
+      const level=(a,b)=>Math.max(...[0,1].map(ch=>Math.max(...buffer.getChannelData(ch)
+        .slice(sample+a,sample+b).map(Math.abs))))
+      if(level(0,420)<.13 || level(0,420)<level(-192,0)*1.22)
+        throw Error('Missing thud at letter '+i+' in '+stage+': '+level(0,420)+' vs '+level(-192,0))
+      hits.push(peak(start+t,start+t+.045))
+    }
+    const tail=peak(start+1.03,start+1.44)
+    if(['music-only','mute-loss'].includes(mode)) {
+      if(Math.max(...hits,tail)>.001) throw Error('Title heard with effects muted')
+    } else if(Math.min(...hits.slice(mode==='late-loss'?2:0))<.04 || tail<.05)
+      throw Error('Missing mixed title '+JSON.stringify({hits,tail}))
+    if(mode!=='late-loss') {
+      const time=stage<2?1.34:stage===2?1.6:stage===3?0:1.54
+      const duration=stage<2?1.52:stage<4?1.68:1.48
+      const cues=endingShots.filter(e=>Math.abs(e.when-e.offset-onset-time)<1/rate &&
+        Math.abs(e.buffer.duration-duration)<1/rate)
+      if(cues.length!==1) throw Error('Wrong landing or count at '+stage)
+      const landed=stage===4?1.92:time
+      if(!['music-only','mute-loss'].includes(mode) && peak(onset+landed,onset+landed+.09)<.09)
+        throw Error('Landing impact missing at '+stage)
+    }
+    return {stage,start,offset,hits,tail}
+  })
   const locks=timeline.filter(p=>p.phase==='ANSWER_LOCKED')
   const approaches=timeline.filter(p=>p.phase==='SUSPENSE')
   let final
@@ -358,7 +423,7 @@ mix = '''async ({mode,route}) => {
       throw Error('Wheel fade '+JSON.stringify(fade))
     return {side:switches[i].side,when,end,offset,playback,peakGain:Math.max(...sustain),last:fade.at(-1)}
   })
-  return {peak:peak(0,output.duration),phases:timeline.map(x=>x.phase),peaks,turns,ticks,timeline,repeats,wheel,opening,water,signs,final}
+  return {peak:peak(0,output.duration),phases:timeline.map(x=>x.phase),peaks,turns,ticks,timeline,repeats,wheel,opening,water,signs,final,endings}
 }'''
 
 
@@ -366,10 +431,10 @@ def save_mix(page, path, duration, start_time=0, fade=False):
     path.parent.mkdir(exist_ok=True, parents=True)
     with wave.open(str(path), 'wb') as stream:
         stream.setparams((2, 2, 32000, 0, 'NONE', 'NONE'))
-        for sec in range(0, duration, 4):
+        for sec in range(0, math.ceil(duration), 4):
             raw = page.evaluate('''([t,length,fade])=>{
               const l=output.getChannelData(0),r=output.getChannelData(1)
-              const samples=new Int16Array(2*rate*length)
+              const samples=new Int16Array(2*Math.round(rate*length))
               const begin=Math.round(t*rate)
               if(begin<0 || begin+length*rate>l.length) throw Error('Invalid export duration')
               for(let i=0;i<samples.length/2;i++) {
@@ -401,14 +466,17 @@ with sync_playwright() as pw:
     print(result)
     for actual, expected in zip(sorted(result['clips']), (4.4, 5.5, 15, 24, 26, 60), strict=True):
         assert abs(actual - expected) < 0.1, result
-    for mode, seconds in [('win', 30), ('lose', 23), ('bridge-timeout', 25),
-                          ('opening', 14), ('skip', 7), ('underwater', 23), ('drop', 23),
-                          ('clear', 144), ('loss', 131), ('timeout', 28), ('rapid', 24),
+    for mode, seconds in [('win', 30), ('lose', 26), ('bridge-timeout', 27),
+                          ('opening', 14), ('skip', 7), ('underwater', 23), ('drop', 23), ('lava', 21),
+                          ('effects-only', 21), ('music-only', 21), ('late-loss', 21), ('mute-loss', 21),
+                          ('clear', 144), ('loss', 140), ('timeout', 30), ('rapid', 24),
                           ('sparse', 24), ('late', 24), ('mute', 24), ('zero', 24)]:
         page.evaluate(prepare, dict(mode=mode, duration=seconds))
         page.wait_for_function('clips.length===6')
         result = page.evaluate(mix, dict(mode=mode, route=args.route))
         print(mode, result['peak'], result['peaks'], 'wheel', result['wheel'], flush=True)
+        if result.get('endings'):
+            print('Landings and lettering', result['endings'], flush=True)
         if result.get('water'):
             print('Fourth question', result['water'], flush=True)
         if result.get('final'):
@@ -416,10 +484,16 @@ with sync_playwright() as pw:
             if args.bridge and mode in ('win','lose'):
                 suspense = next(t['onset'] for t in result['timeline'] if t['phase'] == 'SUSPENSE')
                 save_mix(page, args.bridge/(mode+'.wav'), 16 if mode=='win' else 9, suspense+4, fade=True)
+        if args.gameover and mode in ('lava','drop','lose'):
+            name = dict(lava='lava',drop='river',lose='dungeon')[mode]
+            wrong = next(t['onset'] for t in result['timeline'] if t['phase'] == 'WRONG')
+            assert result['wheel'][0]['side'] == 1
+            lead = dict(lava=5, river=2, dungeon=.6)[name]
+            save_mix(page, args.gameover/(name+'.wav'), lead+4.5, wrong-lead, fade=True)
         if mode == 'underwater' and args.dive:
             suspense = next(t['onset'] for t in result['timeline'] if t['phase'] == 'SUSPENSE')
             save_mix(page, args.dive, 9, suspense+3.75)
-        if mode in ('mute', 'zero'):
+        if mode in ('mute', 'zero', 'mute-loss'):
             assert result['peak'] == 0
         else:
             assert 0.05 < result['peak'] < 1

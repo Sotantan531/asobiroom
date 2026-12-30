@@ -1,4 +1,4 @@
-import { jointSpeed, makeEffects, makeRails } from './sound-fx.js'
+import { jointSpeed, makeEffects, makeLoss, makeRails } from './sound-fx.js'
 import { clamp, crest, cues, legs, mix, mouth, smooth, tuning, valley } from './ride.mjs'
 import { mine, forest, ruins, shrine } from './course.js'
 
@@ -30,16 +30,15 @@ const samples = {
   debris: ['cavern', 12.23, 15.69, 0.61],
   stone: ['cavern', 13.4, 15.74, 0.62],
   gate: ['cavern', 15.81, 17.96, 0.85],
-  plunge: ['cavern', 17.99, 20.97, 0.61],
   splash: ['cavern', 17.99, 18.25, 0.69],
   foam: ['forest', 4.96, 5.2, 0.38],
   spray: ['forest', 4.96, 5.6, 0.31],
   burst: ['cavern', 3.27, 4.31, 0.64],
   answer: ['win', 0, 3.7, 0.64],
-  loss: ['overture', 11.92, 17.72, 0.4],
+  wash: ['forest', 5.08, 6.24, 0.34],
   victory: ['overture', 17.92, 25.36, 0.58],
 }
-const contactTime = [1.1, 1.44, tuning.riverContact, tuning.riverContact, 1.56]
+const contactTime = (stage) => (stage === 4 ? tuning.dungeonContact : tuning.riverContact)
 const edge = 0.25
 const beats = [0.04, 1, 2, 2.88, 3.64, 4.3, 4.9, 5.42]
 const bridgeBeats = [0.38, 1.29, 2.03, 2.67, 3.24, 3.74, 4.18]
@@ -196,6 +195,17 @@ export function createAudio() {
     background = false
   let lastSwitch = -1
 
+  // Synthesize the landing effects while the renderer awaits its textures.
+  // Preparing raw AudioBuffers needs no user gesture or live AudioContext.
+  queueMicrotask(() => {
+    if (ctx || signal.aborted || !globalThis.AudioBuffer || !room?.output) return
+    try {
+      for (const [key, clip] of Object.entries(makeLoss())) tracks.set(key, clip)
+    } catch {
+      // Older engines can still create these buffers through the context.
+    }
+  })
+
   async function load(key) {
     tracks.set(key, null)
     try {
@@ -251,7 +261,12 @@ export function createAudio() {
     const data = noise.getChannelData(0)
     for (let i = 0; i < data.length; i++) data[i] = 2 * Math.random() - 1
     tracks.set('steel', makeRails(ctx))
-    for (const [key, clip] of Object.entries({ ...makeSigns(ctx), ...makeBridge(ctx) })) tracks.set(key, clip)
+    for (const [key, clip] of Object.entries({
+      ...makeSigns(ctx),
+      ...makeBridge(ctx),
+      ...(tracks.has('gameOver') ? {} : makeLoss(ctx)),
+    }))
+      tracks.set(key, clip)
     tracks.set('noise', noise)
     synth = makeEffects(ctx, noise, effects)
   }
@@ -360,7 +375,7 @@ export function createAudio() {
     source.start(now, offset, duration)
   }
 
-  function play(key, side = 0) {
+  function play(key, side = 0, elapsed = 0) {
     if (!ctx || signal.aborted || background || document.hidden || room.clock.paused) return
     const now = ctx.currentTime
     if (key === 'switch') {
@@ -371,14 +386,17 @@ export function createAudio() {
     const [file, start, end, volume] = samples[key]
     const buffer = tracks.get(file)
     if (!buffer) return
+    const at = now + Math.max(0, -elapsed)
+    const offset = start + Math.max(0, elapsed)
+    if (end - offset < 0.17) return
     const source = ctx.createBufferSource()
     source.buffer = buffer
     const gain = ctx.createGain()
-    gain.gain.setValueAtTime(0, now)
-    gain.gain.linearRampToValueAtTime(volume, now + 0.004)
-    gain.gain.setTargetAtTime(0, now + end - start - 0.16, 0.025)
+    gain.gain.setValueAtTime(0, at)
+    gain.gain.linearRampToValueAtTime(volume, at + 0.004)
+    gain.gain.setTargetAtTime(0, at + end - offset - 0.16, 0.025)
     source.connect(gain).connect(file === 'overture' ? music : effects)
-    startShot(source, gain, now, start, end - start)
+    startShot(source, gain, at, offset, end - offset)
   }
 
   function foley(name, elapsed = 0, rate = 1, volume = 1) {
@@ -466,11 +484,29 @@ export function createAudio() {
           play('victory')
         } else play('answer')
       }
-      if (phase === 'WRONG' && stage === 3) play('loss')
-      if (phase === 'WRONG' && stage === 4) foley('crack', age)
-      if (phase === 'WRONG' && stage < 3) {
-        play('brake')
-        play('stop')
+      if (phase === 'WRONG') {
+        const impact = age - contactTime(stage)
+        foley('gameOver', age - tuning.gameOver)
+        // Don't replay the initial skid over the title after a long stall.
+        if (stage < 3 && age < edge) {
+          play('brake')
+          play('stop')
+        }
+        if (stage < 2) {
+          play('burst', 0, impact)
+          foley('steam', impact)
+        } else if (stage < 4) {
+          // Stage four has already splashed. On either river, water
+          // rushes past the rider as the camera bobs back up.
+          if (stage === 2) play('splash', 0, impact)
+          const surfacing = stage === 3 ? age : impact - (tuning.plunge - tuning.riverContact)
+          play('wash', 0, surfacing)
+          foley('surf', surfacing)
+        } else {
+          foley('crack', age)
+          play('stone', 0, impact)
+          foley('portcullis', impact + 0.02)
+        }
       }
       if (phase === 'FINISH') play('open')
     }
@@ -525,14 +561,7 @@ export function createAudio() {
         play('foam')
       }
     }
-    if (phase === 'WRONG' && stage !== 3) {
-      if (stage !== 4 && crossed(edge)) play('break')
-      if (crossed(contactTime[stage])) {
-        play(['burst', 'stone', 'plunge', null, 'stone'][stage])
-        if (stage === 0 || stage === 4) play('impact')
-      }
-      if (crossed(1.62)) play('loss')
-    }
+    if (phase === 'WRONG' && stage < 3 && crossed(edge) && age < edge + 0.17) play('break')
     if (phase === 'CORRECT' && crossed(0.68) && stage < 3) play(['burst', 'debris', 'spray'][stage])
     if (phase === 'TRANSITION') {
       if (stage === 1 && crossed(2.6)) play('rush')
@@ -575,9 +604,10 @@ export function createAudio() {
       arrival = phase === 'ARRIVAL'
     const slow = bridge || arrival || (stage === 4 && (wrong || sprint))
     const quiet = hold && stage !== 4 ? 1 - smooth((age - tuning.suspense + 0.54) / 0.3) : 1
-    const submerged = stage === 3 && (wrong || sprint || (plunge && age >= tuning.riverContact))
+    const atSurface = wrong && (stage === 3 || age >= contactTime(stage))
+    const submerged = stage === 3 && (sprint || (plunge && age >= tuning.riverContact))
     const water = submerged ? 1 - crossing : 0
-    const airborne = plunge ? !submerged : wrong && stage !== 3 && age >= edge
+    const airborne = plunge ? !submerged : wrong && !atSurface && age >= edge
     const reading = phase === 'QUESTION_INTRO'
     const volume = end ? 0 : quiet * (airborne ? 0.12 : hold ? 0.64 : reading ? 0.7 : slow ? 0.62 : 1)
     const env = (i) => (i === stage ? 1 - crossing : i === stage + 1 ? crossing : 0)
@@ -599,13 +629,19 @@ export function createAudio() {
     layer('expedition', intensity, 1, 0, bridge || wrong ? 0.07 : 0.12)
     const cave = env(0) * (1 - outside)
     const jungle = submerged ? 0 : env(2) + env(3)
-    layer('magma', (cave + env(1)) * 0.105 * volume, mix(0.74, 0.89, env(0)), 1380, 0.14)
-    layer('river', jungle * 0.16 * volume, 1, 2490, 0.15)
-    layer('birds', (jungle * 2.18 + outside * 1.8) * volume, 1, 0, 0.15)
+    layer('magma', (cave + env(1)) * (atSurface ? 0.28 : 0.105) * volume, mix(0.74, 0.89, env(0)), 1380, 0.14)
+    layer('river', jungle * (atSurface ? 0.28 : 0.16) * volume, 1, 2490, 0.15)
+    layer('birds', (jungle * 2.18 + outside * 1.8) * (wrong ? 0 : volume), 1, 0, 0.15)
     layer('flames', (cave + env(4)) * 0.15 * volume, mix(0.92, 0.68, env(0)), 4300, 0.15)
     const v = clamp(speed / 40)
-    layer('bubbles', water * (sprint ? 0.48 : plunge ? 0.19 : 0.28), 0.65 + 0.35 * v, 720 + 560 * v, 0.07)
-    const rolling = speed > 0 && !airborne && (!submerged || sprint)
+    layer(
+      'bubbles',
+      atSurface && stage < 4 ? (stage < 2 ? 0.26 : 0.19) : water * (sprint ? 0.48 : 0.19),
+      0.65 + 0.35 * v,
+      720 + 560 * v,
+      0.07,
+    )
+    const rolling = speed > 0 && !airborne && !atSurface && (!submerged || sprint)
     const roll = rolling
       ? volume * launch * (1 + 0.42 * dive - 0.38 * water) * (slow ? smooth(speed / 3) : 1)
       : 0
@@ -619,10 +655,12 @@ export function createAudio() {
     const cadence = mix(0.32, 0.61 + v, smooth(speed / 19))
     layer('clatter', (0.08 + v * 0.15) * roll, cadence, mix(880 + 3030 * v, 490, water), 0.054)
     const lip = plunge ? 0 : edge
-    const fall = airborne ? smooth((age - lip) / (contactTime[stage] - lip)) : 0
-    const gust = airborne
-      ? (0.08 + 0.24 * fall) * smooth((contactTime[stage] - age) / 0.16)
-      : v * v * volume * 0.25 * (1 - water) + 0.058 * outside + 0.066 * dive
+    const fall = airborne ? smooth((age - lip) / (contactTime(stage) - lip)) : 0
+    const gust = atSurface
+      ? 0
+      : airborne
+        ? (0.08 + 0.24 * fall) * smooth((contactTime(stage) - age) / 0.16)
+        : v * v * volume * 0.25 * (1 - water) + 0.058 * outside + 0.066 * dive
     layer('wind', gust, 1, 240 + 1050 * (airborne ? fall : v) + 820 * dive, 0.052)
     if (intro || !last || last.stage !== stage || last.phase !== phase) {
       const echoLevel = (stage < 2 || stage === 4) && !hold ? 0.24 : 0.06

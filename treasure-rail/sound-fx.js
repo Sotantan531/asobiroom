@@ -35,6 +35,145 @@ export function makeRails(ctx) {
   return loop
 }
 
+// Render the falling title once. Spacing stays sample-accurate even when a
+// slow frame straddles several letters. Only one pausable source is needed.
+export function makeLoss(ctx) {
+  const rate = 18000
+  const { sin, exp, PI } = Math
+  const tau = 2 * PI
+  const clip = (seconds) => {
+    const length = Math.round(seconds * rate)
+    return ctx
+      ? ctx.createBuffer(2, length, rate)
+      : new AudioBuffer({ numberOfChannels: 2, length, sampleRate: rate })
+  }
+  const gameOver = clip(tuning.wrong - tuning.gameOver)
+  const portcullis = clip(1.48),
+    surf = clip(1.68),
+    steam = clip(1.52)
+  const last = tuning.letterImpact + 7 * tuning.letterStep
+  for (let ch = 0; ch < 2; ch++) {
+    const dir = ch ? 1 : -1
+    const title = gameOver.getChannelData(ch)
+    const grille = portcullis.getChannelData(ch)
+    const hiss = steam.getChannelData(ch)
+    const spray = surf.getChannelData(ch)
+    // The same mass has a lower, much longer ring on the last blow.
+    function blow(wave, at, hz, level, heavy) {
+      const start = Math.round(at * rate)
+      const end = Math.min(wave.length - start, rate * (heavy ? 0.97 : 0.214))
+      const span = heavy ? 0.62 : 0.158
+      let grit = 0
+      for (let j = 0; j < end; j++) {
+        const t = j / rate
+        const n = rand()
+        grit += 0.41 * (n - grit)
+        const phase = tau * hz * t
+        const ring = sin(phase) + 0.73 * sin(phase * 1.621) + 0.46 * sin(phase * 2.845)
+        const drum = sin(tau * ((heavy ? 53 : 97) * t + 2.37 * (1 - exp(-82 * t))))
+        const steel = (heavy ? 0.27 : 0.44) * ring * exp((-2.85 * t) / span)
+        const body = drum * exp((-3.7 * t) / span) + 0.9 * grit * exp((-8 * t) / span)
+        const snap = n * 0.62 * exp(-115 * t)
+        wave[start + j] += level * (steel + body + snap) * Math.min(1, j / 22)
+      }
+    }
+    for (let k = 0; k < 8; k++) {
+      const at = k * tuning.letterStep
+      const pan = ((k % 4) - 1.5) * 0.28 * dir
+      const end = k === 7
+      let gust = 0
+      for (let i = 0; i < rate * tuning.letterImpact; i++) {
+        const p = i / (rate * tuning.letterImpact)
+        gust += (rand() - gust) * (0.032 + 0.33 * p * p)
+        const rush = gust + 0.106 * sin(p * (1340 - (483 + 21 * k) * p))
+        title[Math.round(at * rate) + i] +=
+          (k === 0 || k === 4 ? 0.24 : 0.13) * (1 + pan) * rush * sin(PI * p) ** 2
+      }
+      const hz = (end ? 253 : 673 + 171 * sin(3.94 * k)) + 2 * dir
+      blow(title, at + tuning.letterImpact, hz, end ? 0.395 : 0.223 * (1 + pan), end)
+    }
+    // An overdriven low motor winds down behind the final stamp.
+    let turn = 0,
+      roar = 0
+    const start = Math.round(last * rate)
+    for (let i = start; i < title.length; i++) {
+      const t = (i - start) / rate
+      const hz = 96 - 30 * t * t + sin(28 * t) + 5 * exp(-21 * t)
+      turn += (tau * hz) / rate
+      roar += 0.027 * (rand() - roar)
+      const buzz = sin(turn) + 0.61 * sin(turn * 2.03) + 0.42 * sin(turn * (3.94 + dir * 0.009))
+      const envelope = Math.min(1, t * 38) * exp(-2.3 * t * t)
+      title[i] += envelope * (0.22 * Math.tanh(3.25 * buzz) + 0.83 * roar)
+      // A glancing scrape follows the highlight across the letters.
+      const u = (t - 0.26) / 0.67
+      if (u > 0 && u < 1)
+        title[i] +=
+          0.048 * sin(PI * u) ** 2 * (1 + dir * (2 * u - 1)) * (roar * 4 + sin((13730 - 4200 * u) * u) * 0.09)
+    }
+    // The lattice races down the guides before ringing against the sill.
+    const gate = 0.38
+    for (let j = 0; j < 7; j++) blow(grille, 0.04 * j, 1234 + 497 * rand(), 0.045, false)
+    blow(grille, gate, 492 + dir * 4, 0.272, true)
+    for (let i = 0; i < grille.length; i++) {
+      const t = i / rate - gate
+      if (t < 0) {
+        const p = t / gate + 1
+        grille[i] += 0.053 * sin(5190 * p - (1432 + dir * 2) * p * p) * p * (1 + 0.7 * sin(77 * p))
+      } else {
+        const chime =
+          sin(tau * t * (1238 + dir * 9)) + 0.62 * sin(tau * t * 1963) + 0.35 * sin(tau * t * 3678)
+        grille[i] += 0.149 * exp(-7.42 * t) * chime
+      }
+    }
+    // Unequal wall reflections scatter the transients into a stereo tail.
+    for (const wave of [title, grille]) {
+      const delay = Math.round(rate * (0.079 + dir * 0.009))
+      let wall = 0
+      for (let i = delay; i < wave.length; i++) {
+        wall += 0.29 * (wave[i - delay] - wall)
+        wave[i] = Math.tanh(wave[i] + 0.4 * wall) * Math.min(1, (wave.length - i) / (rate * 0.14))
+      }
+    }
+    let vapour = 0
+    for (let i = 0; i < hiss.length; i++) {
+      const t = i / rate
+      const n = rand()
+      vapour += (n - vapour) * 0.38
+      const steamJet = 0.24 * (n - vapour) + 0.23 * vapour
+      hiss[i] = steamJet * exp(-3.35 * t) * Math.min(1, t * 31)
+    }
+    // Three receding slaps break through a drain of smaller bubbles.
+    let low = 0,
+      mid = 0
+    for (let i = 0; i < spray.length; i++) {
+      const t = i / rate
+      const n = rand()
+      low += 0.049 * (n - low)
+      mid += 0.34 * (n - mid)
+      const wave = Math.max(0, sin(11.9 * t + 1.38 + dir * 0.63))
+      spray[i] = (low * 1.08 + mid * 0.22) * exp(-2.48 * t) * (0.22 + 0.91 * wave) * Math.min(1, t * 124)
+    }
+    // Cache sizes of popping bubbles, scattering each across both landings.
+    const pop = new Float32Array(Math.ceil(rate * 0.068))
+    for (let j = 0; j < 12; j++) {
+      const hz = 125 + 500 * ((j + 0.5) / 12) ** 2
+      for (let i = 0; i < pop.length; i++) {
+        const t = i / rate
+        pop[i] = exp(-69 * t) * sin(tau * hz * t * (1 + 9 * t))
+      }
+      for (let n = 0; n < 10; n++) {
+        const offset = Math.floor((hiss.length - pop.length) * Math.random() ** 2)
+        const amplitude = 0.187 * (1 - offset / hiss.length)
+        for (let i = 0; i < pop.length; i++) {
+          hiss[offset + i] += amplitude * pop[i]
+          if (2 * i < pop.length) spray[offset + i] += 0.54 * amplitude * pop[2 * i]
+        }
+      }
+    }
+  }
+  return { gameOver, portcullis, steam, surf }
+}
+
 export function makeEffects(ctx, noise, effects) {
   return function play(key, side = 0) {
     const room = globalThis.AsobiRoom
@@ -125,12 +264,6 @@ export function makeEffects(ctx, noise, effects) {
       case 'heart':
         voice(0, 0.32, 118, 46, 0.18, -0.05, 0, 0, 0.026)
         voice(0.14, 0.25, 109, 42, 0.13, 0.05, 0, 0, 0.031)
-        break
-      case 'impact':
-        voice(0, 0.98, 138, 39, 0.28)
-        voice(0, 0.66, 843, 88, 0.64, 0.3, -0.3, 0.85)
-        latch(0.07, 0.27)
-        latch(0.11, -0.32)
         break
       case 'tick':
         voice(0, 0.105, 1516, 1371, 0.12)

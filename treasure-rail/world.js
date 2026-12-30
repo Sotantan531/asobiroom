@@ -92,7 +92,7 @@ function terrain(batch, s0, s1, rand) {
     if (lower) {
       if (s === Math.floor(falls + 32))
         for (let n = -3; n <= 3; n++)
-          boulder(batch, at(n * 5, -24), 3.2 + rand() * 2, 12 + rand() * 7, 7, rand)
+          boulder(batch, at(n * 5, -30, 4), 2.7 + rand(), 15 + rand() * 7, 7, rand)
       if (s % 3 === 0)
         for (const k of [-1, 1]) {
           const x = k * (11.3 + rand() * 4)
@@ -206,7 +206,7 @@ function chunk(a, b, material) {
       continue
     }
     const jungle = s > forest - 2
-    if (s % 12 === 0 && !jungle && s < forest - 5) landmark(batch, s, rand)
+    if (s % 12 === 0 && !jungle && s < forest - 5 && Math.abs(s - cave - 25) > 6) landmark(batch, s, rand)
     if (jungle && s % 3 === 0 && Math.abs(s - veil) > 5) garden(batch, s, rand)
     if (s % 19 === 0 && Math.abs(s - veil) > 10 && s < pit) curtain(batch, s)
   }

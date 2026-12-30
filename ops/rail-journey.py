@@ -114,9 +114,11 @@ with sync_playwright() as p:
  shot('edge')
  step(800,'WRONG')
  shot('fall')
- step(1350,'WRONG')
+ step(990,'WRONG')
+ shot('lava')
+ step(1460,'WRONG')
  shot('gameover')
- step(500,'RESULT')
+ step(1200,'RESULT')
  shot('loss')
  print('errors',errors)
  assert not errors

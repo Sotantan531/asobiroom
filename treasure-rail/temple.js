@@ -15,6 +15,7 @@ import {
   lid,
   pit,
 } from './temple-geometry.js'
+import { cell, manacle, portcullis } from './dungeon.js'
 import { gilt, lightSheets, sheets, dust } from './temple-material.js'
 import { forkPose, forkAngle, shrine } from './course.js'
 import { tuning, gate, legs } from './ride.mjs'
@@ -31,6 +32,7 @@ const entry = Math.ceil((turnStart + 4) / 8) * 8
 const end = Math.floor((exitRun - 9) / 8) * 8
 const sanctuary = 40
 const treasure = 18
+const sill = new T.Vector3(0, tuning.floors[4], 10)
 const gateFrame = forkPose(turnStart)
 
 // Map the exit local coordinates into the incoming track frame. The whole
@@ -51,6 +53,8 @@ export function createTemple() {
     door: { value: 0 },
     strike: { value: 0 },
     drop: { value: 0 },
+    sill: { value: sill },
+    grilleLift: { value: 0 },
     stone: { value: null },
   }
   const light = lightSheets(uniforms)
@@ -130,6 +134,12 @@ export function createTemple() {
   for (let z = sanctuary + 4; z < end; z += 8) arm.bayAt(z)
   const chasm = arm.mesh(pit())
   const flames = arm.mesh(sheets('bridge'), 0, 0, 0, light)
+  const jail = arm.mesh(cell(), 0, sill.y, sill.z)
+  const cellLight = arm.mesh(sheets('cell'), 0, sill.y, sill.z, light)
+  const grate = arm.mesh(portcullis(), 0, sill.y, sill.z - 0.19)
+  const cuffs = sides.map((side, i) =>
+    arm.mesh(manacle(13 + i * 2), side * 1.78, sill.y + 3.59, sill.z + 1.644),
+  )
   const keepers = []
   arm.mesh(threshold(), 0, 0, sanctuary)
   const surround = arm.mesh(frame())
@@ -185,7 +195,7 @@ export function createTemple() {
     })
   const ready = Promise.all([detail, tex])
 
-  function update({ s, time, phase, age, reduced, forkSide = 0 }) {
+  function update({ s, time, phase, age, reduced, comfort, forkSide = 0 }) {
     if (s < -40) phase = 'APPROACH'
     const won = phase === 'TRANSITION' || phase === 'FINISH' || s > 0
     const opening = won ? 1 : phase === 'CORRECT' ? ease((age - 0.04) / 0.563) : 0
@@ -232,6 +242,26 @@ export function createTemple() {
     // Keep the abyss in view for the whole crossing, including the fall.
     // Rail fragments and their movement are owned by the track renderer.
     chasm.visible = flames.visible = s < 1
+    // The cell is hidden by the shaft fog until the rider drops below
+    // the first ledge. The grille falls 1.18 m before the verdict.
+    jail.visible = cellLight.visible = grate.visible = drop > 0
+    for (const cuff of cuffs) cuff.visible = jail.visible
+    if (jail.visible) {
+      const landing = drop - tuning.dungeonContact
+      const slide = T.MathUtils.clamp((landing + 0.02) / 0.38, 0, 1)
+      const since = Math.max(0, landing - 0.36)
+      const contact = Math.max(0, landing)
+      const steady = reduced || comfort
+      uniforms.grilleLift.value =
+        1.18 * (1 - slide * slide) +
+        (steady ? 0 : 0.064 * Math.exp(-14 * since) * Math.abs(Math.sin(33 * since)))
+      grate.position.y = sill.y + uniforms.grilleLift.value
+      for (const [i, cuff] of cuffs.entries()) {
+        cuff.rotation.z = steady
+          ? 0
+          : sides[i] * 0.068 * Math.sin(contact * (4.7 - i * 0.38)) * Math.exp(-contact * 1.21)
+      }
+    }
     for (const beast of keepers) beast.visible = chasm.visible
     vault.node.visible = opening > 0 || stroke > 0
     nave.node.visible = s < -end + 3

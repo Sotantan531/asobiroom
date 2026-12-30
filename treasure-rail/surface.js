@@ -39,7 +39,7 @@ export const passageLight = `
 const fragmentShader = `
 uniform sampler2D rock,flow,wood;
 uniform mat4 modelMatrix;
-uniform float clock,air,range,sight,immersion,bridge;
+uniform float clock,air,range,sight,immersion,bridge,pool,ripple;
 uniform vec2 slope;
 uniform vec3 haze;
 ${passageLight}
@@ -151,6 +151,35 @@ void main(){
    vec3 iron=col*torch+vec3(.072,.038,.016);
    exposed=mix(exposed,iron,bridge*(1.-smoothstep(8.,38.,dist)));
  }
+ // At the foot of the drop the daylight / molten light reaches across
+ // the pool. Keep the opaque track falloff unchanged up in the passage.
+ if(pool>0.&&!rail){
+    vec3 basin=col;
+    if(materialId==6.||materialId==5.){
+       vec2 st=tex*vec2(.87,2.06);
+       float wave=texture2D(flow,st+vec2(.042*t,-.19*t)).g;
+       vec3 detail=texture2D(flow,st*3.49+.21*wave+vec2(-.16*t,.31*t)).rgb;
+       float radius=length(D.xz);
+       float ring=radius-ripple*3.3+.18*(wave-.5);
+       float crest=exp(-1.3*abs(ring))*max(0.,cos(14.*ring))*(1.-smoothstep(.68,2.,ripple));
+       if(materialId==6.){
+          vec3 current=mix(vec3(.006,.13,.27),vec3(.035,.69,.77),wave);
+          float sky=pow(1.-abs(V.y),3.);
+          vec3 reflection=mix(vec3(.04,.28,.22),vec3(.72,.95,1.),smoothstep(.34,.67,detail.r));
+          basin=mix(current,reflection,sky*.72);
+          float foam=smoothstep(.63,.8,wave*.53+detail.g*.47+.24*crest);
+          basin=mix(basin,vec3(.91,1.,1.),foam+.13*crest);
+          basin+=vec3(.62,.88,1.)*smoothstep(.72,.86,detail.b+.18*wave)*sky;
+       }else{
+          // Dark islands of cooling basalt, incandescent fissures and ripples.
+          float scab=smoothstep(.49,.6,.51*wave+.25*detail.b+.24*detail.g-.17*crest);
+          basin=mix(col*vec3(1.28,.81,.49)+vec3(.28,.027,.0),
+                   vec3(.12,.027,.032)*(.44+detail.g),scab);
+          basin+=vec3(1.,.36,.038)*(.26*crest+.42*(1.-abs(scab*2.-1.)));
+       }
+    }
+    exposed=mix(exposed,basin,pool*(1.-smoothstep(8.,17.,dist)));
+ }
  if(immersion>0.){
    // Intersecting ripples refract the daylight onto the submerged walls.
    vec2 xy=pos.xz+vec2(.32,.18)*pos.y;
@@ -186,6 +215,8 @@ export async function surfaces() {
       slope: new T.Vector2(1, 0),
       immersion: 0,
       bridge: 0,
+      pool: 0,
+      ripple: 0,
       range: 54,
       sight: 16,
       haze: new T.Vector3(),

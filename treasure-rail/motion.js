@@ -1,0 +1,71 @@
+import { tuning, clamp, smooth, mix } from './ride.mjs'
+const { sin, cos, exp, PI } = Math
+const tau = 2 * PI
+
+// One rail joint every nine sleepers. Front and rear wheel pairs are
+// 1.44 m apart. The springs ring after each impulse, even at low frame rates.
+function axle(turns) {
+  const u = turns - Math.floor(turns)
+  return sin(tau * 2.15 * u) * exp(-6.4 * u) * (1 - smooth((u - 0.65) / 0.35))
+}
+
+export function suspension({ d, speed, cut = 0, reduced, comfort }, lean) {
+  if (reduced || comfort || !speed) return { heave: 0, pitch: 0, sway: 0 }
+  const wheels = (d - cut) / tuning.tie
+  const cycle = wheels / 9
+  const front = axle(cycle),
+    rear = axle(cycle - 1.44 / (9 * tuning.tie))
+  const strength = clamp(speed / 20)
+  // Short-period chatter over a longer, slightly irregular body oscillation.
+  const roll = sin(tau * cycle * 0.51) + 0.48 * sin(tau * cycle * 0.84 + 1.3)
+  const bump = front + 0.87 * rear + 0.42 * roll + 0.12 * sin(tau * wheels)
+  return {
+    heave: tuning.bounce * strength * bump,
+    pitch: strength * (0.016 * (front - rear) + 0.004 * roll),
+    sway: lean * strength * (0.042 * roll + 0.016 * sin(cycle * tau * 1.32)),
+  }
+}
+
+// View displacement is relative to the track, including after the fourth
+// plunge. The verdict must never put the eye back at track height on a miss.
+export function landing(frame) {
+  const { stage, age, phase, reduced, comfort } = frame
+  const dungeon = stage === 4,
+    river = stage === 2 || stage === 3
+  const flight = age + (stage === 3 && phase === 'WRONG' ? tuning.plunge : 0)
+  const contact = dungeon ? tuning.dungeonContact : tuning.riverContact
+  const t = flight - contact
+  const u = Math.max(0, t)
+  const motion = comfort || reduced ? 0 : 1
+  const depth = -tuning.floors[stage]
+  const height = dungeon ? 1.08 : 0.48
+  const elapsed = clamp((flight - 0.25) / (contact - 0.25))
+  const drop = (depth + tuning.eye - height) * elapsed ** 2
+  const recovery = dungeon ? smooth((t + 0.14) / 0.35) : smooth((t + 0.02) / 0.52)
+  const tilt = 0.16 * smooth(flight * 5) + 0.84 * smooth((flight - 0.25) * 1.27)
+  const blow = phase === 'WRONG' ? age - (tuning.gameOver + 7 * tuning.letterStep + tuning.letterImpact) : -1
+  const hit = blow > 0 ? motion * sin(blow * 54) * exp(-10 * blow) : 0
+  let bounce, pitch
+  if (dungeon) {
+    bounce = -0.34 * sin(23 * u) * exp(-10 * u)
+    pitch = 0.06 * sin(25 * u) * exp(-9 * u)
+  } else {
+    // Push into the swell, rebound and keep floating as the wave fades.
+    const wave = river ? 1 : 0.72
+    bounce = wave * (-0.26 * sin(14 * u) * exp(-4.8 * u) + 0.095 * sin(5.3 * u) + 0.038 * sin(8.7 * u))
+    pitch = wave * (0.053 * sin(u * 9.7) * exp(-1.8 * u) + 0.021 * sin(5.3 * u + 0.45))
+  }
+  return {
+    drop: drop - (dungeon ? 0 : 0.19 * smooth(u / 0.52)) - motion * bounce + 0.075 * hit,
+    pitch:
+      mix(
+        -tilt * (comfort ? 0.48 : river ? 1.43 : 1.22),
+        (dungeon ? 0.045 : -0.135) + motion * pitch,
+        recovery,
+      ) -
+      hit * 0.033,
+    fall: tilt * (1 - recovery),
+    recover: recovery,
+    wheels: 1 - smooth((flight - 0.12) / 0.17),
+  }
+}

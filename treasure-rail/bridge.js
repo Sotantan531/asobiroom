@@ -1,7 +1,7 @@
 import { Vector3 } from '../billiards/vendor/three.module.min.js'
 import { Batch, seed } from './surface.js'
 import { station } from './course.js'
-import { bridgeStart, gate, legs, smooth } from './ride.mjs'
+import { bridgeStart, gate, legs, smooth, tuning } from './ride.mjs'
 
 const fracture = legs[4].takeoff
 const lip = gate - 2
@@ -88,6 +88,7 @@ export function bridgeKit(material, buildRail) {
     }
     const falling = phase === 'WRONG'
     sections.forEach(({ mesh, pivot }, i) => {
+      mesh.visible = true
       mesh.position.copy(pivot.origin)
       mesh.quaternion.copy(pivot.q)
       if (!falling || i === 0 || i === 4) return
@@ -96,8 +97,11 @@ export function bridgeKit(material, buildRail) {
       mesh.rotateX((i === 3 ? 1 : -1) * hinge * (i === 2 ? 0.71 : 1.32))
       mesh.rotateZ((i === 2 ? -1 : 1) * t * (i === 2 ? 3.2 : 0.75))
       const free = Math.max(0, t - (i === 2 ? 0 : 0.21))
-      mesh.position.y -= free * free * (i === 2 ? 18 : 12)
-      mesh.position.addScaledVector(pivot.r, (i === 2 ? 2.35 : -1.12) * free)
+      // The girders separate outward into side shafts before the rider
+      // reaches the prison floor. Never draw them through the gate.
+      mesh.position.y -= free * free * (i === 2 ? 18 : 16)
+      mesh.position.addScaledVector(pivot.r, (i === 2 ? 2.35 : -2.52) * free)
+      mesh.visible = mesh.position.y > tuning.floors[4] + 1.4
     })
     if (falling && !chips.length) {
       chips = fragments(material)
@@ -106,7 +110,7 @@ export function bridgeKit(material, buildRail) {
     if (chips.length) {
       const origin = station(fracture)
       for (const { mesh, side, forward, up, spin } of chips) {
-        mesh.visible = falling && age < 1.74
+        mesh.visible = falling && age < tuning.dungeonContact
         if (!mesh.visible) continue
         mesh.position.copy(
           origin.at(side * age * spin * 0.5, age * (up - 13 * age) - 0.18, forward + age * 2.1),

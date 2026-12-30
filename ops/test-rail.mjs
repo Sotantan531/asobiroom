@@ -1,6 +1,7 @@
 // Run with node ops/test-rail.mjs. No rendering context or system clock needed.
 import assert from 'node:assert/strict'
 import { afterEach, test } from 'node:test'
+import { suspension, landing } from '../treasure-rail/motion.js'
 import { bank } from '../treasure-rail/quiz.mjs'
 import { statSync } from 'node:fs'
 import {
@@ -724,7 +725,7 @@ for (const side of [-1, 1]) {
           ['ANSWER_LOCKED', 4],
           ['SUSPENSE', l.hold],
           ['PLUNGE', 1.6],
-          ['WRONG', 2.65],
+          ['WRONG', tuning.wrong],
           ['CORRECT', 1.4],
           ['TRANSITION', 2.8],
         ]) {
@@ -1051,7 +1052,7 @@ function* afterCorrect(stage, step) {
   }
 }
 
-test('all 32 wins hold the chosen heading, rider height and camera pitch through the next area or vault', () => {
+test('all 32 wins hold the selected heading with the suspension applied about the original eye point', () => {
   const camera = new PerspectiveCamera(60, 16 / 9, 0.05, 200)
   const look = new Vector3()
   for (const routes of allRoutes) {
@@ -1061,8 +1062,7 @@ test('all 32 wins hold the chosen heading, rider height and camera pitch through
       near(axis.f.y, 0)
       for (const reduced of [false, true]) {
         const direct = lens(camera)
-        let pitch,
-          last = leg.takeoff
+        let last = leg.takeoff
         for (const frame of afterCorrect(stage, 0.05)) {
           assert(frame.d >= last - 1e-8)
           last = frame.d
@@ -1071,15 +1071,17 @@ test('all 32 wins hold the chosen heading, rider height and camera pitch through
           const shot = { ...frame, routes, reduced, side: frame.stage === stage ? routes[stage] : 0 }
           direct(shot, false)
           camera.getWorldDirection(look)
-          pitch ??= look.y
-          near(look.y, pitch)
+          const shock = suspension(shot, 0)
+          near(look.y, Math.sin(0.042 + shock.pitch))
+          assert(Math.abs(look.y - Math.sin(0.042)) < 0.018)
           near(look.dot(axis.r), 0)
           assert(look.dot(axis.f) > 0.98)
           near(camera.matrixWorld.elements[1], 0)
           near(shot.bank, 0)
           near(camera.position.x, expected.x)
           near(camera.position.z, expected.z)
-          near(camera.position.y - expected.y, 1.43, reduced ? 1e-8 : 0.025)
+          near(camera.position.y - expected.y, 1.43 + shock.heave)
+          assert(Math.abs(camera.position.y - expected.y - 1.43) < 0.055)
         }
         near(last, legs[stage + 1]?.ask ?? leg.end)
       }
@@ -1444,4 +1446,101 @@ test('Q5 the three centre spans physically break away only on failure, for both 
   }
   for (const m of group.children) m.geometry.dispose()
   mat.dispose()
+})
+
+test('wheel pairs deflect the camera on joints without changing speed, pitch limits or controls', () => {
+  const camera = new PerspectiveCamera(60, 16 / 9, 0.05, 200),
+    direct = lens(camera)
+  const peaks = []
+  for (const mode of [{}, { reduced: true }, { comfort: true }]) {
+    const y = [],
+      tilt = []
+    for (let i = 0; i <= 480; i++) {
+      const time = i / 120
+      const f = { stage: 1, phase: 'ANSWERING', age: time, time, ...pose(1, 'ANSWERING', time), ...mode }
+      direct(f, true)
+      near(f.speed, 28.5)
+      near(camera.getWorldDirection(new Vector3()).dot(station(f.d).r), 0)
+      y.push(camera.position.y)
+      tilt.push(camera.getWorldDirection(new Vector3()).y)
+    }
+    const range = (a) => Math.max(...a) - Math.min(...a)
+    if (mode.reduced || mode.comfort) {
+      near(range(y), 0)
+      near(range(tilt), 0)
+    } else {
+      assert(range(y) > 0.07 && range(y) < 0.11, range(y))
+      assert(range(tilt) > 0.02 && range(tilt) < 0.036, range(tilt))
+    }
+  }
+  for (const speed of [0, 4.5, 28.5]) {
+    let peak = 0
+    for (let i = 0; i < 1200; i++) {
+      const f = { speed, d: i / 16 }
+      near(suspension(f, 0).sway, 0)
+      peak = Math.max(peak, Math.abs(suspension(f, 1).sway))
+    }
+    peaks.push(peak)
+  }
+  near(peaks[0], 0)
+  assert(peaks[1] < 0.021 && peaks[2] > 0.06 && peaks[2] < 0.08)
+})
+
+test('locking the answer preserves wheel phase at any time, including timeouts', () => {
+  for (const wait of [0, 1023, 2800, 4999, 5000]) {
+    const j = new Journey(undefined, () => ({ right: 1 }))
+    j.start(0, 1, true)
+    j.tick(promptMs)
+    const time = promptMs + wait
+    const prev = j.frame(time)
+    if (wait === 5000) j.tick(time)
+    else assert(j.select(1, time))
+    const locked = j.frame(time)
+    assert.equal(locked.phase, 'ANSWER_LOCKED')
+    near(prev.d - prev.cut, locked.d - locked.cut)
+    near(suspension(prev, 0).pitch, suspension(locked, 0).pitch)
+    const end = time + 1000 * (wait === 5000 ? tuning.timeout : tuning.lock)
+    j.tick(end)
+    const after = j.frame(end)
+    near(after.d - after.cut, prev.d + (28.5 * (end - time)) / 1000)
+  }
+})
+
+test('each miss lands at the actual floor, rises from the splash or stays in the cell, and holds for the title', () => {
+  const cam = new PerspectiveCamera(60, 16 / 9, 0.05, 200),
+    direct = lens(cam)
+  const hit = tuning.gameOver + tuning.letterImpact + 7 * tuning.letterStep
+  assert(tuning.wrong - hit > 1.55)
+  for (const stage of zones.keys()) {
+    const floor = [-2.95, -11, -33, -33, -25][stage]
+    function draw(age, mode = {}) {
+      const f = { stage, phase: 'WRONG', age, time: age, ...pose(stage, 'WRONG', age), ...mode }
+      direct(f, true)
+      const pos = cam.position.clone()
+      return { pos, view: cam.getWorldDirection(new Vector3()), height: pos.y - floor }
+    }
+    let prev = draw(0)
+    const floating = []
+    for (let i = 1; i <= tuning.wrong * 120; i++) {
+      const age = i / 120,
+        now = draw(age)
+      assert(now.height > 0.27, JSON.stringify([stage, age, now.height]))
+      assert(now.pos.distanceTo(prev.pos) < 0.64)
+      if (age > 1.94) {
+        assert(now.height < 1.24)
+        assert(Math.abs(now.view.y) < 0.2)
+        floating.push(now.height)
+      }
+      prev = now
+    }
+    const still = draw(4.2, { reduced: true })
+    near(still.height, stage === 4 ? 1.08 : 0.67)
+    near(still.pos.distanceTo(draw(3, { comfort: true }).pos), 0)
+    if (stage !== 4) assert(Math.max(...floating) - Math.min(...floating) > 0.12)
+    else near(draw(4.4).height, 1.08, 1e-5)
+  }
+  const end = landing({ stage: 3, phase: 'PLUNGE', age: tuning.plunge })
+  const start = landing({ stage: 3, phase: 'WRONG', age: 0 })
+  near(end.drop, start.drop)
+  near(end.pitch, start.pitch)
 })

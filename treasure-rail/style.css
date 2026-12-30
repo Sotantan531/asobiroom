@@ -645,64 +645,47 @@ nav svg,
     0 0.085em 0.015em #4c1d05,
     0 0.1em 0.1em black;
 }
-/* The visible lettering is also the accessible GAME OVER text. Fixed advances
-   keep each word on its own line without inserting a break for screen readers. */
+/* A single text heading keeps its natural reading order. The custom faces
+   use a fixed four-column grid so their alignment is independent of fonts. */
 [data-scene='WRONG'] #reveal {
-  top: 48%;
+  top: 46%;
   translate: -50% -50%;
-  font-size: min(24cqw, 27cqh);
-  background: radial-gradient(ellipse closest-side, #140307bf, transparent);
+  font-size: min(22cqw, 24cqh);
 }
 [data-scene='WRONG'] #reveal strong {
-  display: block;
-  width: 3.55em;
+  display: grid;
+  grid-template-columns: repeat(4, 1em);
+  row-gap: 0.155em;
+  width: 4em;
   margin-inline: auto;
-  font:
-    1000 1em/1.03 Impact,
-    'Arial Black',
-    'DejaVu Sans Condensed',
-    Arial,
-    sans-serif;
-  white-space: normal;
-  color: #ad0909;
-  -webkit-text-stroke: 0.112em #19020a;
-  text-shadow:
-    0 0.032em #850807,
-    0 0.063em #680908,
-    0 0.085em #300205,
-    0 0.113em #120105,
-    0 0.143em 0.075em #070003,
-    0 0 0.2em #ff220086;
-}
-[data-scene='WRONG'] #reveal i {
-  display: inline-block;
-  width: 0.86em;
-  position: relative;
-  font-style: normal;
-  transform-origin: center 72%;
-}
-[data-scene='WRONG'] #reveal i::after {
-  content: attr(data-letter);
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    #fff8c6 8%,
-    #ffae8c 17%,
-    #ff3624 37%,
-    #ff160b 52%,
-    #b80005 54%,
-    #ff2510 81%,
-    #ff9976 90%
-  );
-  background-clip: text;
-  -webkit-background-clip: text;
+  font-size: 1em;
   color: transparent;
   text-shadow: none;
-  -webkit-text-stroke: 0.015em #ffac7c;
+  -webkit-text-stroke: 0;
+  filter: drop-shadow(0 0.03em 0.015em #1b0916) drop-shadow(0 0.055em 0.07em #0d0816ad);
+}
+[data-scene='WRONG'] #reveal i {
+  height: 1em;
+  position: relative;
+  line-height: 0;
+  transform-origin: center 92%;
+}
+[data-scene='WRONG'] #reveal svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  overflow: visible;
+  stroke: none;
+  stroke-linejoin: round;
 }
 [data-scene='WRONG'] #reveal span {
-  font-size: 0.28em;
-  margin-top: 0.72em;
+  position: absolute;
+  inset-inline: 0;
+  top: calc(100% + 0.52em);
+  font-size: 0.25em;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 0.19em #2a1110;
 }
 #reveal span {
   display: block;

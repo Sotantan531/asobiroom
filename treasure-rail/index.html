@@ -22,6 +22,84 @@
   <body>
     <svg id="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
       <defs>
+        <!-- The eight enamel letterforms share seven custom steel dies. -->
+        <path
+          id="die-G"
+          d="M49 4Q88 4 88 28V36H58V28Q58 22 50 22Q42 22 42 28V72Q42 79 50 79Q58 79 58 72V60H49V43H88V95H74L70 88Q63 97 44 97Q12 97 12 74V28Q12 4 49 4Z"
+        />
+        <path id="die-A" d="M26 5H74L93 95H61L59 81H41L39 95H7ZM50 24L43 63H57Z" fill-rule="evenodd" />
+        <path id="die-M" d="M7 5H40L50 47L60 5H93V95H68V49L57 95H43L32 49V95H7Z" />
+        <path id="die-E" d="M14 5H86V26H45V39H81V59H45V74H87V95H14Z" />
+        <path
+          id="die-O"
+          d="M50 4Q88 4 88 28V73Q88 97 50 97Q12 97 12 73V28Q12 4 50 4ZM50 22Q43 22 43 28V72Q43 79 50 79Q57 79 57 72V28Q57 22 50 22Z"
+          fill-rule="evenodd"
+        />
+        <path id="die-V" d="M7 5H40L50 69L60 5H93L73 95H27Z" />
+        <path
+          id="die-R"
+          d="M12 5H57Q88 5 88 25V35Q88 46 73 50Q88 52 88 66V95H58V66Q58 58 48 58H43V95H12ZM43 23V41H48Q57 41 57 34V30Q57 23 48 23Z"
+          fill-rule="evenodd"
+        />
+        <linearGradient id="steel-depth" x2="0.16" y2="1">
+          <stop stop-color="#18131c" />
+          <stop offset=".14" stop-color="#cad2e3" />
+          <stop offset=".3" stop-color="#817b8a" />
+          <stop offset=".56" stop-color="#443746" />
+          <stop offset=".77" stop-color="#857582" />
+          <stop offset=".94" stop-color="#fff1c3" />
+          <stop offset="1" stop-color="#c1ac9f" />
+        </linearGradient>
+        <linearGradient id="steel-rim" x2=".23" y2="1">
+          <stop stop-color="#fff" />
+          <stop offset=".16" stop-color="#c9d5e7" />
+          <stop offset=".34" stop-color="#fff" />
+          <stop offset=".5" stop-color="#9292a6" />
+          <stop offset=".66" stop-color="#fff" />
+          <stop offset=".87" stop-color="#c5bdd1" />
+          <stop offset="1" stop-color="#ffffde" />
+        </linearGradient>
+        <linearGradient id="enamel" x2=".12" y2="1">
+          <stop stop-color="#ff8164" />
+          <stop offset=".09" stop-color="#ff241c" />
+          <stop offset=".36" stop-color="#f8091b" />
+          <stop offset=".58" stop-color="#d30013" />
+          <stop offset=".91" stop-color="#aa0019" />
+          <stop offset="1" stop-color="#f00e16" />
+        </linearGradient>
+        <linearGradient id="polish" gradientUnits="userSpaceOnUse" x1="18" x2="26" y2="95">
+          <stop stop-color="#fff" stop-opacity=".39" />
+          <stop offset=".45" stop-color="#ffada4" stop-opacity=".07" />
+          <stop offset=".456" stop-color="#56001b" stop-opacity=".2" />
+          <stop offset=".72" stop-color="#f00" stop-opacity="0" />
+        </linearGradient>
+        <linearGradient id="sheen" gradientUnits="userSpaceOnUse" x2="44" y2="14">
+          <stop stop-color="#fff9d8" stop-opacity="0" />
+          <stop offset=".48" stop-color="#fff9d8" stop-opacity=".48" />
+          <stop offset=".58" stop-color="#fff" stop-opacity=".76" />
+          <stop offset=".61" stop-color="#fff" stop-opacity=".12" />
+          <stop offset="1" stop-color="#fff" stop-opacity="0" />
+        </linearGradient>
+        <path id="glint" d="M0-19L2-2L26 0L2 2L0 19L-2 2L-26 0L-2-2Z" fill="#fff" />
+        <radialGradient id="ember-glow">
+          <stop stop-color="#fffbd0" />
+          <stop offset=".2" stop-color="#ffce51" stop-opacity=".96" />
+          <stop offset=".54" stop-color="#ff7300" stop-opacity=".48" />
+          <stop offset="1" stop-color="#ff5300" stop-opacity="0" />
+        </radialGradient>
+        <g id="sparks">
+          <ellipse cy="1" rx="33" ry="19" fill="url(#ember-glow)" />
+          <path
+            d="M3 1L39-12L31-7ZM13-10L23-23L21-17ZM12 5L23 12L21 9ZM0 1L7-19L8-13ZM43-6L55-9L48-6Z"
+            fill="#fffbd2"
+            stroke="#ffba36"
+            stroke-width=".8"
+          />
+        </g>
+        <g id="chips">
+          <path d="M0 0L8 2L4 2L6 5L2 4ZM8 6L10 6L10 8ZM12 3L17 4L11 4Z" fill="#85030e" />
+          <path d="M0 0L4 2L5 4L2 4ZM9 6L10 6L10 7ZM12 3L17 4H13Z" fill="url(#steel-rim)" />
+        </g>
         <symbol id="sound" viewBox="0 0 24 24">
           <path d="M3 9H7L13 4V20L7 15H3Z" fill="currentColor" />
           <path d="M16 9Q19 12 16 15M19 6Q25 12 19 18" />

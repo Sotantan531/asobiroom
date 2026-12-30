@@ -1,5 +1,6 @@
 import { Vector3, Quaternion, Matrix4 } from '../billiards/vendor/three.module.min.js'
 import { tuning, legs, gate, crest, valley, clamp, mix, smooth } from './ride.mjs'
+import { landing, suspension } from './motion.js'
 const { sin, cos, PI } = Math
 export const pit = legs[3].verdict,
   mine = legs[1].opening - 54,
@@ -143,7 +144,7 @@ export function lens(cam) {
     const factor = comfort ? 0.22 : 1
     const damp = (a, b, k) => mix(a, b, snap ? 1 : 1 - Math.exp(-dt * k))
     const leg = legs[stage]
-    const falling = (phase === 'WRONG' && stage !== 3) || phase === 'PLUNGE'
+    const falling = phase === 'WRONG' || phase === 'PLUNGE'
     const onTurn = phase === 'SUSPENSE' && side && d > leg.fork && d < leg.straight
     const turnDistance = d - leg.fork
     const lead =
@@ -167,38 +168,31 @@ export function lens(cam) {
       smooth(turnDistance / (0.19 * tuning.turn)) * smooth((leg.straight - d) / (0.21 * tuning.turn))
     const bank = onTurn ? -side * 0.192 * lean * factor : 0
     const idle = phase === 'HOME' && !reduced ? 1 : 0
-    const dropTime = falling ? Math.max(0, age - 0.25) : 0
-    const river = falling && (stage === 2 || stage === 3)
-    const fall = falling ? 0.16 * smooth(age * 5) + 0.84 * smooth(dropTime * 1.27) : 0
-    // The two river cliffs share a 33 m drop. Reach the first spray just
-    // above the moving surface, without ever clipping through its underside.
-    const fallY = river
-      ? (33 + tuning.eye - 0.48) * clamp(dropTime / (riverContact - 0.25)) ** 2
-      : falling
-        ? Math.min([4, 12, 0, 0, 25][stage], dropTime ** 2 * [5.5, 8.5, 0, 0, 14.56][stage])
-        : 0
-    const shake = reduced || comfort ? 0 : Math.min(1, speed / 12) * tuning.bounce
-    const jolts =
-      shake *
-      (sin((d * 2 * PI) / tuning.tie) + 0.38 * cos(time * 61) + Number(falling) * 1.45 * sin(time * 81))
-    const camY = tuning.eye + jolts + idle * 0.035 * sin(time * 0.8)
-    cam.position.copy(track.at(-bank * 0.78 + idle * 0.053 * sin(time * 0.42), camY))
-    cam.position.y -= fallY
+    const impact = falling ? landing(frame) : null
+    const wheels = impact?.wheels ?? 1
+    const vibration = suspension(frame, onTurn ? lean : 0)
+    const camY = tuning.eye + vibration.heave * wheels + idle * 0.035 * sin(time * 0.8)
+    cam.position.copy(track.at(-bank * 0.78 + vibration.sway + idle * 0.053 * sin(time * 0.42), camY))
+    if (impact) cam.position.y -= impact.drop
     const aim = look.f.clone().lerp(track.f, 0.33)
     cam.lookAt(aim.add(cam.position))
     const dip = phase === 'INTRO' ? smooth((d - crest + 5) / 7) * (1 - smooth((d - valley + 6) / 16)) : 0
     cam.rotateX(
       0.042 -
-        0.134 * watch * factor -
+        0.134 * watch * factor * (1 - (impact?.recover ?? 0)) -
         0.112 * dip +
-        0.019 * idle * sin(time * 0.41) -
-        fall * (comfort ? 0.48 : river ? 1.43 : 1.22),
+        0.019 * idle * sin(time * 0.41) +
+        vibration.pitch * wheels +
+        (impact?.pitch ?? 0),
     )
     if (bank) cam.rotateZ(bank)
     frame.bank = bank
     const target =
       tuning.cruise +
-      factor * (boost * (tuning.rush - tuning.cruise) + (phase === 'WRONG' ? fall * 11 : 0) + dip * 6)
+      factor *
+        (boost * (tuning.rush - tuning.cruise) +
+          (phase === 'WRONG' && stage !== 3 ? impact.fall * 11 : 0) +
+          dip * 6)
     fov = damp(fov, target, 6.7)
     cam.fov = fov + clamp(1 - cam.aspect) * 19
     cam.updateProjectionMatrix()

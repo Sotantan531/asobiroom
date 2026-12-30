@@ -126,25 +126,113 @@ function drawChoice(phase, side, age, reduced) {
   }
 }
 
-function failureLetters(time, reduced) {
-  const heading = $('reveal').querySelector('strong')
-  if (!heading.firstElementChild) {
-    heading.replaceChildren(
-      ...Array.from('GAME OVER', (letter) => {
-        if (letter === ' ') return letter
-        const face = child('i', letter)
-        face.dataset.letter = letter
-        return face
-      }),
-    )
+function vector(parent, name, attributes) {
+  const element = document.createElementNS('http://www.w3.org/2000/svg', name)
+  for (const [attribute, value] of Object.entries(attributes)) element.setAttribute(attribute, value)
+  parent.append(element)
+  return element
+}
+
+// Project each steel body toward the centre of the two lines. The front
+// enamel and its silver bevel stay crisp at any screen resolution.
+function castLetter(letter, i) {
+  const face = child('i', letter)
+  const svg = vector(face, 'svg', { 'aria-hidden': true, viewBox: '0 0 100 100' })
+  const die = '#die-' + letter
+  const x = 1.5 - (i % 4)
+  const y = i < 4 ? 1.47 : -0.86
+  face.style.zIndex = Math.abs(x) > 1 ? 2 : 1
+  for (let n = 10; n >= 1; n--) {
+    const scale = 1 - 0.012 * n
+    const transform = `translate(${(x * 1.2 + 0.6) * n} ${(y + 0.6) * n}) scale(${scale})`
+    vector(svg, 'use', {
+      href: die,
+      transform,
+      fill: 'url(#steel-depth)',
+      stroke: n === 10 ? '#291a24' : 'url(#steel-depth)',
+      'stroke-width': 9,
+    })
   }
-  // Keep opacity, position and the final still on the same clock as the fall.
-  for (const [i, face] of Array.from(heading.children).entries()) {
-    const t = reduced ? 1 : unit((time - i * 0.047) / 0.17)
-    const impact = smooth(t / 0.65)
-    const scale = 0.46 + 0.66 * impact - 0.12 * smooth((t - 0.65) / 0.35)
-    face.style.opacity = smooth(t / 0.4)
-    face.style.transform = reduced ? '' : `translateY(${-39 * (1 - impact)}%) scale(${scale})`
+  for (const [fill, stroke, width] of [
+    ['#24030f', '#351529', 11],
+    ['#8a0316', 'url(#steel-rim)', 8.8],
+    ['url(#enamel)', '#780213', 2.6],
+    ['url(#polish)', '#ffb9a1', 0.86],
+  ])
+    vector(svg, 'use', { href: die, fill, stroke, 'stroke-width': width, 'paint-order': 'stroke fill' })
+  // Tiny chips on the enamel corners expose the steel below.
+  const [cx, cy, size] = [
+    [16, 69, 0.44],
+    [32, 9, 0.84],
+    [86, 88, -0.6],
+    [23, 75, 0.44],
+    [28, 90, 0.56],
+    [69, 88, -0.36],
+    [25, 83, 0.72],
+    [83, 87, -0.81],
+  ][i]
+  vector(svg, 'use', { href: '#chips', transform: `translate(${cx} ${cy}) scale(${size} ${Math.abs(size)})` })
+  const shine = vector(svg, 'linearGradient', { id: 'sweep-' + i, href: '#sheen' })
+  vector(svg, 'use', { href: die, fill: 'url(#sweep-' + i + ')' })
+  const star = vector(svg, 'use', { href: '#glint', x: x > 0 ? 19 : 79, y: i === 0 || i === 4 ? 11 : 4 })
+  const spray = vector(svg, 'g', {})
+  vector(spray, 'use', {
+    href: '#sparks',
+    transform: `translate(20 96) scale(-1 1) rotate(${i % 2 ? 13 : -9})`,
+  })
+  vector(spray, 'use', { href: '#sparks', transform: `translate(80 96) rotate(${i % 2 ? -12 : 20})` })
+  return { face, shine, star, spray }
+}
+
+function createFailure() {
+  let letters,
+    held = false
+  const { letterImpact, letterStep } = tuning
+  const slam = letterImpact + letterStep * 7
+  return (time, reduced) => {
+    const heading = $('reveal').querySelector('strong')
+    if (!letters) letters = Array.from('GAMEOVER', castLetter)
+    if (!heading.firstElementChild) {
+      const faces = letters.map((item) => item.face)
+      faces.splice(4, 0, ' ')
+      heading.replaceChildren(...faces)
+    }
+    // The last still has no changing SVG attributes.
+    const sweep = unit((time - slam - 0.265) / 0.67)
+    const settled = reduced || sweep === 1
+    if (settled && held) return
+    held = settled
+    for (const [i, { face, shine, star, spray }] of letters.entries()) {
+      const t = time - i * letterStep
+      const contact = t - letterImpact
+      face.style.opacity = reduced ? 1 : smooth(t / 0.055)
+      if (!reduced && t < 0) continue
+      const descent = unit(t / letterImpact)
+      const air = 1 - descent * (0.48 + 0.52 * descent)
+      const recoil = unit(contact / 0.19)
+      const bounce = Math.sin(Math.PI * recoil)
+      const squash = 0.082 * Math.sin(Math.PI * unit(contact / 0.087))
+      const tilt = (i % 2 === 0 ? -1 : 1) * (air * 12 - bounce * 2)
+      const scale = 1 + air * 0.22
+      face.style.transform = settled
+        ? ''
+        : `translateY(${-air * 140 - bounce * 10}%) perspective(4em) rotateX(${air * 49}deg) rotateZ(${tilt}deg) scale(${scale + squash},${scale - squash})`
+      // Hot filings spray from the lower corners on each individual strike.
+      const burst = unit(contact / (i === 7 ? 0.36 : 0.27))
+      spray.setAttribute('opacity', reduced ? 0 : smooth(burst / 0.08) * (1 - smooth(burst)))
+      if (!reduced && burst > 0 && burst < 1) {
+        const size = 0.96 + burst * (i === 7 ? 1.18 : 0.69)
+        spray.setAttribute(
+          'transform',
+          `translate(50 ${96 + 8 * burst * burst}) scale(${size}) translate(-50 -96)`,
+        )
+      }
+      // A single reflection crosses both rows after the last letter lands.
+      const pos = settled ? -120 : 590 * sweep - (i % 4) * 100 - (i < 4 ? 95 : 138)
+      shine.setAttribute('gradientTransform', `translate(${pos} 0)`)
+      const flare = smooth(1 - Math.abs(pos + (i % 4 < 2 ? 3 : -60)) / 60)
+      star.setAttribute('opacity', flare)
+    }
   }
 }
 
@@ -162,6 +250,7 @@ function drawTime(remain, reduced) {
 }
 
 export function createHud(zones) {
+  const failureLetters = createFailure()
   const dialog = $('overlay')
   // Keep real text until the embossed five-frame sprite has loaded.
   const digits = new Image()
@@ -268,6 +357,7 @@ export function createHud(zones) {
       show('prompt', panels)
       if (!panels) show('controls', false)
       show('timer', phase === 'ANSWERING')
+      show('hud', playing)
       show('practiceTag', practice)
       show('reveal', false)
       show('stamp', correct)
@@ -295,21 +385,17 @@ export function createHud(zones) {
     if (
       correct ||
       phase === 'FINISH' ||
-      (phase === 'WRONG' && age >= 1.6) ||
+      (phase === 'WRONG' && age >= tuning.gameOver) ||
       (phase === 'ANSWER_LOCKED' && !side)
     ) {
       const clear = phase === 'FINISH'
       const fail = phase === 'WRONG'
-      const time = fail ? age - 1.6 : age
+      const time = fail ? age - tuning.gameOver : age
       if ($('reveal').hidden) {
         show('reveal', true)
-        $('reveal').querySelector('strong').textContent = correct
-          ? ''
-          : clear
-            ? '完全クリア！'
-            : fail
-              ? 'GAME OVER'
-              : '時間切れ'
+        if (fail) show('hud', false)
+        if (!fail)
+          $('reveal').querySelector('strong').textContent = correct ? '' : clear ? '完全クリア！' : '時間切れ'
         $('reveal').querySelector('span').textContent = fail && !side ? '時間切れ' : ''
       }
       if (fail) failureLetters(time, reduced)

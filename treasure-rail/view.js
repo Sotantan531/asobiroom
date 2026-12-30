@@ -2,6 +2,7 @@ import * as T from '../billiards/vendor/three.module.min.js'
 import { lens, forest, shrine, mine, station, routeFrame, forkX, forkShortening } from './course.js'
 import { gate, legs, mouth, panelTime, smooth } from './ride.mjs'
 import { trackKit } from './track.js'
+import { basins } from './basin.js'
 import { submerged } from './underwater.js'
 import { createWorld } from './world.js'
 import { surfaces } from './surface.js'
@@ -30,6 +31,7 @@ export async function createView(canvas, manual) {
   const riverbed = submerged(surface.material)
   kit.add(land, riverbed)
   const route = trackKit(surface.material),
+    shore = basins(kit, surface.material),
     scenery = createWorld(land, surface.material),
     smoke = particles(kit),
     post = streaks()
@@ -124,6 +126,7 @@ export async function createView(canvas, manual) {
     }
     land.visible = f.stage < 4 && !below
     if (land.visible) scenery(f, uniforms.range.value)
+    shore(f)
     route(kit, f)
     smoke(f, canvas.height)
     temple.group.visible = d > shrine - 39 && (below || f.stage === 4)

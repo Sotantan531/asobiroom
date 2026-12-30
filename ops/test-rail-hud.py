@@ -165,6 +165,61 @@ async () => {
   check(Math.abs(Number(getComputedStyle(document.querySelector('#prompt')).opacity)-.5)<.01,'timeout fade')
   display({phase:'SUSPENSE',age:0})
   check(document.querySelector('#controls').hidden && document.querySelector('#reveal').hidden,'timeout end')
+  const banner = document.querySelector('#reveal')
+  const progress = document.querySelector('#hud')
+  for (const [stage,practice,side,reduced,comfort] of [
+    [0,true,1,false,false], [3,false,0,true,false], [4,true,-1,false,true], [2,false,-1,false,false]
+  ]) {
+    display({phase:'WRONG',age:1.949,stage,practice,side,reduced,comfort})
+    check(banner.hidden && !progress.hidden, 'before the game over cue')
+    display({age:1.95})
+    check(!banner.hidden && progress.hidden && !document.querySelector('#pause').hidden,
+          'hide only the progress and practice labels')
+    const title = banner.querySelector('strong')
+    const letters = [...title.querySelectorAll('i')]
+    check(title.textContent==='GAME OVER' && letters.length===8, 'accessible two-word heading')
+    check(banner.querySelector('span').textContent===(side?'':'時間切れ'), 'timeout label')
+    check(letters.every(el => el.querySelector('svg use').getBBox().width>60), 'all seven letter dies available')
+    const moving = !reduced && !comfort
+    display({age:2.14})
+    if (moving) {
+      check(letters[0].style.opacity==='1' && letters[1].style.opacity==='1' &&
+        Number(letters[2].style.opacity)<1e-6, '95 ms cascade')
+      const top = letters[0].getBoundingClientRect().top
+      display({age:2.18})
+      check(letters[0].getBoundingClientRect().top>top, 'first strike at 2.18 s')
+      display({age:2.215})
+      check(Number(letters[0].querySelector('g').getAttribute('opacity'))>.75,'first impact sparks')
+      display({age:2.88})
+      check(Number(letters[7].querySelector('g').getAttribute('opacity'))>.75,'last impact sparks')
+      const paused = title.innerHTML
+      display({age:2.88})
+      check(title.innerHTML===paused,'same clock preserves animation during pause')
+    } else {
+      check(letters.every(el => el.style.opacity==='1' && !el.style.transform &&
+        el.querySelector('g').getAttribute('opacity')==='0'), 'static reduced effect')
+      const still = title.innerHTML
+      display({age:3.4})
+      check(title.innerHTML===still, 'no moving reflection with reduced effects')
+    }
+    display({age:4.549})
+    bounds('#reveal strong')
+    if(!side) bounds('#reveal span')
+    const boxes = letters.map(el => el.getBoundingClientRect())
+    for(const [i,box] of boxes.entries()){
+      check(box.width>60 && box.left>=-1 && box.right<=innerWidth+1 &&
+        box.top>=0 && box.bottom<=innerHeight, 'game over bounds '+i)
+      if(i>=4) check(box.top>boxes[i-4].bottom && Math.abs(box.left-boxes[i-4].left)<1, 'two rows '+i)
+    }
+    display({phase:'RESULT',age:0})
+    display({phase:'RUNNING',age:0})
+    check(banner.hidden && !progress.hidden && document.querySelector('#practiceTag').hidden===!practice,
+          'restore progress on replay')
+  }
+  display({phase:'CORRECT',age:.29,reduced:false,comfort:false})
+  check(banner.querySelector('#stamp').hidden===false && !banner.querySelector('i'), 'no leftover lettering')
+  display({phase:'FINISH',age:.4})
+  check(banner.querySelector('strong').textContent==='完全クリア！','clear text after a failure')
   for (const kind of ['settings','break','training','guide','ranks','result']) {
     if (kind==='result') {
       const history = all.slice(0,5).map(x=>({...x,ok:true,side:1}))

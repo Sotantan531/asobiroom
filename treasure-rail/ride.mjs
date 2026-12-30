@@ -27,14 +27,19 @@ export const tuning = {
   turn: rolling * arcTime,
   forkMouth: 26,
   riverContact: 1.34,
+  floors: [-2.95, -11, -33, -33, -25],
   correct: 1.4,
   transition: 3.8,
-  wrong: 2.65,
+  gameOver: 1.95,
+  letterStep: 0.095,
+  letterImpact: 0.23,
+  dungeonContact: 1.56,
+  wrong: 4.55,
   finish: 2.5,
   eye: 1.43,
   cruise: 62,
   rush: 74,
-  bounce: 0.013,
+  bounce: 0.046,
   gauge: 1.5,
   tie: 0.745,
 }
@@ -186,6 +191,16 @@ export function pose(stage, phase, age, duration = t.answer) {
       return { d: l.takeoff + t.bridgePace * age, speed: t.bridgePace }
     case 'WRONG': {
       const v = l.pace
+      // Carry the fourth dive through the spray, then drift to a stop.
+      if (stage === 3)
+        return m(
+          l.takeoff,
+          [
+            [0, v],
+            [0.34, 0],
+          ],
+          age,
+        )
       // Carry a little forward momentum while the ironwork buckles.
       if (stage === 4)
         return m(
@@ -229,6 +244,7 @@ export class Journey {
     this.onChange(phase)
   }
   start(time, i = 0, practice = false) {
+    this.cut = 0
     this.practice = practice
     this.routes = []
     this.stage = i
@@ -248,6 +264,9 @@ export class Journey {
     // previous frame's route array while the renderer is still using it.
     this.routes = this.routes.slice()
     this.routes[this.stage] = side
+    // Early choices shorten the untravelled approach. Leave the suspension
+    // oscillator where the wheels actually are when the scenery is spliced.
+    this.cut += ((this.round.end - this.round.at) * 0.001 + t.lock - panelTime(side)) * legs[this.stage].pace
     this.enter('ANSWER_LOCKED', time)
     return true
   }
@@ -344,6 +363,7 @@ export class Journey {
       skippedDistance: round?.locked
         ? (Math.max(0, round.end - round.at) * 0.001 + advance) * legs[stage].pace
         : 0,
+      cut: this.cut || 0,
       time: time * 0.001,
       remaining,
       remain: remaining,

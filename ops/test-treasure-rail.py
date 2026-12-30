@@ -358,12 +358,25 @@ with sync_playwright() as p:
             if stage == 2:
                 step(350,'WRONG')
                 snap('splash')
+            finish_phase(1910,'WRONG')
+            assert pg.locator('#reveal').is_hidden()
+            snap(key+'-landed')
+            finish_phase(1949,'WRONG')
+            assert pg.locator('#reveal').is_hidden()
             finish_phase(2210,'WRONG')
             assert pg.locator('#reveal strong').text_content()=='GAME OVER'
             assert pg.locator('#reveal strong i').count()==8
-            if stage == 2:
-                snap('over')
-            finish_phase(2650,'RESULT')
+            finish_phase(2930,'WRONG')
+            assert pg.locator('#hud').is_hidden() and pg.locator('#pause').is_visible()
+            snap(key+'-over')
+            if stage == 4:
+                tap('#pause')
+                freeze = state()
+                assert freeze['paused'] and step(1020,'WRONG')['age']==freeze['age']
+                tap('#break [data-close]')
+            finish_phase(4549,'WRONG')
+            assert pg.locator('#reveal').is_visible()
+            step(1,'RESULT')
             assert pg.locator('#log .miss').count()==1
 
     home = step(400,'HOME')

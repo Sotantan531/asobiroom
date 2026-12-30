@@ -12,7 +12,7 @@ const stone = 0,
 
 // One draw per architectural bay. The second channel is baked accessibility.
 // Flat faces meet at real chamfers, including the curved mouldings of the basin.
-class Carving {
+export class Carving {
   position = []
   finish = []
   index = []
