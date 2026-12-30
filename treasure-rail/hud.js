@@ -1,4 +1,4 @@
-import { cues, panelTime, tuning } from './ride.mjs'
+import { cues, panelTime, tuning, gameOverAt } from './ride.mjs'
 // All ride choreography uses the game's own clock, including a pause or a dropped frame.
 const $ = (id) => document.getElementById(id)
 const show = (id, on) => {
@@ -359,7 +359,7 @@ export function createHud(zones) {
       show('prompt', panels)
       if (!panels) show('controls', false)
       show('timer', phase === 'ANSWERING')
-      show('hud', playing)
+      show('hud', playing && (panels || phase === 'RUNNING'))
       show('practiceTag', practice)
       show('reveal', false)
       show('stamp', correct)
@@ -387,15 +387,14 @@ export function createHud(zones) {
     if (
       correct ||
       phase === 'FINISH' ||
-      (phase === 'WRONG' && age >= tuning.gameOver) ||
+      (phase === 'WRONG' && age >= gameOverAt(stage)) ||
       (phase === 'ANSWER_LOCKED' && !side)
     ) {
       const clear = phase === 'FINISH'
       const fail = phase === 'WRONG'
-      const time = fail ? age - tuning.gameOver : age
+      const time = fail ? age - gameOverAt(stage) : age
       if ($('reveal').hidden) {
         show('reveal', true)
-        if (fail) show('hud', false)
         if (!fail)
           $('reveal').querySelector('strong').textContent = correct ? '' : clear ? '完全クリア！' : '時間切れ'
         $('reveal').querySelector('span').textContent = fail && !side ? '時間切れ' : ''

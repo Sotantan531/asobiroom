@@ -6,11 +6,19 @@ attribute vec3 finish;
 varying vec3 pos,N,f;
 varying vec2 tex;
 uniform float clock;
+uniform vec2 impact;
 void main(){
  tex=uv; f=finish;
  vec3 p=position;
  if(f.x==4.) p.x+=.046*tex.y*sin(clock*2.1+p.z*3.+p.x*.6);
  if(f.x==5.||f.x==6.||f.x==12.)p.y+=.064*sin(p.z*2.7+clock*3.+p.x)*cos(p.x*3.-clock);
+ if(f.x==15.){
+   float r=length(uv);
+   float wave=r-impact.x*5.82;
+   float rim=exp(-2.3*wave*wave)*min(1.,r*.73)*max(0.,1.-impact.x*.72);
+   p.y+=.057*sin(2.61*uv.x+.96*clock)*cos(2.25*uv.y-.86*clock)
+        +.035*cos(3.71*uv.y+clock)+impact.y*rim*.46;
+ }
  pos=p;
  N=mat3(modelMatrix)*normal;
  gl_Position=projectionMatrix*modelViewMatrix*vec4(pos,1.);
@@ -39,8 +47,8 @@ export const passageLight = `
 const fragmentShader = `
 uniform sampler2D rock,flow,wood;
 uniform mat4 modelMatrix;
-uniform float clock,air,range,sight,immersion,bridge,pool,ripple;
-uniform vec2 slope;
+uniform float clock,air,range,sight,immersion,bridge,pool,ripple,gorge;
+uniform vec2 slope,impact;
 uniform vec3 haze;
 ${passageLight}
 varying vec3 pos,N,f;
@@ -60,7 +68,7 @@ void main(){
  float fleck=texture2D(flow,pos.xz*.053+pos.y*.034).g;
  float sun=(.47+1.14*smoothstep(.3,.72,fleck))*air;
  vec3 col=vec3(.0);
- if(materialId<.5||materialId==7.||materialId==8.){
+ if(materialId<.5||materialId==7.||materialId==8.||materialId==13.){
   vec3 a=texture2D(rock,tex).rgb;
   vec3 b=texture2D(rock,tex*3.7).rgb;
   vec3 X=normalize(cross(n,abs(n.z)>.89?vec3(0.,1.,0.):vec3(0.,0.,1.)));
@@ -77,6 +85,14 @@ void main(){
     vec3(1.35,.25,.025)*pow(down,5.)*wave)*base;
   if(materialId==7.)col=mix(col,base*mix(vec3(.30,.33,.24),vec3(.45,.64,.08),smoothstep(.1,.7,n.y+.45*lit))*(.6+sun*max(0.,dot(n,L))*1.6)+vec3(.018,.08,.05),air);
   if(materialId==8.)col=base*vec3(1.,.8,.55)*(.48+.94*key*sun);
+  if(materialId==13.){
+    // Cool fracture planes over the warm reflected light of the pool.
+    float cracks=smoothstep(.18,.42,b.b+.17*a.b);
+    float rim=pow(1.-clamp(dot(n,V),0.,1.),3.);
+    float glow=(.44+.35*fleck+.11*lit)*f.z;
+    col=vec3(.255,.206,.25)*base*(.26+.76*key)
+         +vec3(1.14,.289,.061)*glow*(.074+base*(.2+down*down*1.36+.5*spec)+.18*rim)*cracks;
+  }
  }else if(materialId<3.5){
   float g=texture2D(wood,tex).r;
   float scratch=texture2D(rock,tex*.67).b;
@@ -107,6 +123,34 @@ void main(){
   col=hue*(.70+vein+.31*key)*(.54+.74*sun)*f.y+vec3(.044,.093,.047);
   col+=pow(max(0.,dot(n,normalize(L+V))),12.)*.38*sun;
   if(f.z>1.5)col=vec3(1.,.125,.026)*(.64+key);
+ }else if(materialId==14.){
+   // Striations in a curtain of descending melt. Cooler edges turn red.
+   vec2 uv=vec2(tex.x*1.45,tex.y+t*.97);
+   vec3 a=texture2D(flow,uv+vec2(f.z,0.)).rgb;
+   vec3 b=texture2D(flow,uv*vec2(3.6,1.46)+.12*a.rg+vec2(0.,t*.28)).rgb;
+   float edge=smoothstep(.26,.52,abs(tex.x-.5));
+   float h=.31*a.r+.35*b.g+.12*b.r+.27-.29*edge+.054*sin(tex.x*49.+f.z+a.g*5.);
+   col=mix(vec3(.31,.018,.008),vec3(1.44,.16,.004),smoothstep(.17,.53,h));
+   col=mix(col,vec3(1.68,.81,.073),smoothstep(.52,.78,h));
+   col=mix(col,vec3(1.54,1.32,.71),smoothstep(.72,.94,h));
+ }else if(materialId==15.){
+   // Slowly drifting rafts of cooled crust separate over the hot mantle.
+   vec2 q=tex*.18;
+   vec3 drift=texture2D(flow,q*.39+vec2(.016,-.027)*t).rgb;
+   vec2 uv=q+.28*drift.gb+vec2(-.004,.031)*t;
+   vec3 a=texture2D(flow,uv).rgb;
+   vec3 b=texture2D(flow,uv*2.58+.19*a.rg-.028*t).rgb;
+   vec3 c=texture2D(rock,uv*3.3+.3*b.gb).rgb;
+   float ring=length(tex)-impact.x*5.82;
+   float crest=impact.y*exp(-1.55*ring*ring)*max(0.,1.-impact.x*.81);
+   float molten=.52*a.r+.33*b.g+.15*drift.r+.19*(.5-b.b)+.13*(c.b-.5)+.28*crest+.14*(f.y-1.);
+   float crust=1.-smoothstep(.30,.431,molten);
+   vec3 basalt=mix(vec3(.027,.012,.023),vec3(.38,.047,.004),c.b*c.b);
+   float crack=pow(max(0.,1.-abs(molten-.40)*13.),2.);
+   col=mix(vec3(.86,.049,.001),vec3(1.46,.395,.013),smoothstep(.36,.56,molten));
+   col=mix(col,vec3(1.53,.86,.12),smoothstep(.55,.71,molten));
+   col=mix(col,vec3(1.48,1.15,.63),smoothstep(.66,.86,molten));
+   col=mix(col,basalt,crust)+vec3(.44,.07,.004)*crack;
  }else if(materialId==12.){
    vec2 wave=texture2D(flow,pos.xz*.087+vec2(.04,-.027)*t).rg;
    float glint=texture2D(flow,pos.xz*.25+.36*wave+.041*t).g;
@@ -138,8 +182,9 @@ void main(){
  }
  // Atmospheric scatter is dim near the valley floor. The tops of the
  // cliffs and the canopy are in daylight even when the track is shaded.
- float fog=smoothstep(range*.18,range,dist);
- vec3 horizon=haze*mix(.14,1.,smoothstep(-.14,.28,-V.y));
+ float farBank=range+gorge*30.;
+ float fog=smoothstep(farBank*.18,farBank,dist);
+ vec3 horizon=haze*mix(.14+.22*gorge,1.,smoothstep(-.14,.28,-V.y));
  col=mix(col,horizon,fog);
  float bounce=(.08+.23*fleck)*smoothstep(8.,19.,dist);
  if(materialId==11.)bounce+=.21;
@@ -147,6 +192,19 @@ void main(){
  // the horizon on either of the free falls.
  vec3 local=vec3(D.x,D.y*slope.x-D.z*slope.y,D.z*slope.x+D.y*slope.y);
  vec3 exposed=inPassage(col,local,rail?0.:bounce);
+ // The canopy blocks daylight until the wheels reach the end of the track.
+ if(gorge>0.&&!rail)exposed=mix(exposed,col,gorge);
+ if(materialId>=13.){
+    // The lake and cascades are light sources. Keep the far rail and the
+    // upper tunnel dark even when the camera peers down over the rim.
+    float hot=materialId>13.5?1.:.43;
+    float veil=1.-smoothstep(14.,37.,dist);
+    exposed=mix(exposed,col,hot*veil);
+    exposed+=vec3(.15,.031,.008)*smoothstep(3.,16.,dist)*veil;
+    // The radiant layer above the lake catches drifting ash below eye level.
+    exposed+=vec3(.265,.045,.008)*smoothstep(3.,18.,D.y)*
+            smoothstep(8.,22.,dist)*(1.-smoothstep(28.,47.,dist));
+ }
  // Both arms of a switch can leave the headlamp beam sideways.
  // Darken the metal and timber without punching holes in either.
  if(rail)exposed=mix(exposed,shadeColour,smoothstep(sight-6.,sight-1.,length(local.xz)));
@@ -155,32 +213,24 @@ void main(){
    vec3 iron=col*torch+vec3(.072,.038,.016);
    exposed=mix(exposed,iron,bridge*(1.-smoothstep(8.,38.,dist)));
  }
- // At the foot of the drop the daylight / molten light reaches across
+ // At the foot of the river drop, daylight reaches across
  // the pool. Keep the opaque track falloff unchanged up in the passage.
  if(pool>0.&&!rail){
     vec3 basin=col;
-    if(materialId==6.||materialId==5.){
+    if(materialId==6.){
        vec2 st=tex*vec2(.87,2.06);
        float wave=texture2D(flow,st+vec2(.042*t,-.19*t)).g;
        vec3 detail=texture2D(flow,st*3.49+.21*wave+vec2(-.16*t,.31*t)).rgb;
        float radius=length(D.xz);
        float ring=radius-ripple*3.3+.18*(wave-.5);
        float crest=exp(-1.3*abs(ring))*max(0.,cos(14.*ring))*(1.-smoothstep(.68,2.,ripple));
-       if(materialId==6.){
-          vec3 current=mix(vec3(.006,.13,.27),vec3(.035,.69,.77),wave);
-          float sky=pow(1.-abs(V.y),3.);
-          vec3 reflection=mix(vec3(.04,.28,.22),vec3(.72,.95,1.),smoothstep(.34,.67,detail.r));
-          basin=mix(current,reflection,sky*.72);
-          float foam=smoothstep(.63,.8,wave*.53+detail.g*.47+.24*crest);
-          basin=mix(basin,vec3(.91,1.,1.),foam+.13*crest);
-          basin+=vec3(.62,.88,1.)*smoothstep(.72,.86,detail.b+.18*wave)*sky;
-       }else{
-          // Dark islands of cooling basalt, incandescent fissures and ripples.
-          float scab=smoothstep(.49,.6,.51*wave+.25*detail.b+.24*detail.g-.17*crest);
-          basin=mix(col*vec3(1.28,.81,.49)+vec3(.28,.027,.0),
-                   vec3(.12,.027,.032)*(.44+detail.g),scab);
-          basin+=vec3(1.,.36,.038)*(.26*crest+.42*(1.-abs(scab*2.-1.)));
-       }
+       vec3 current=mix(vec3(.006,.13,.27),vec3(.035,.69,.77),wave);
+       float sky=pow(1.-abs(V.y),3.);
+       vec3 reflection=mix(vec3(.04,.28,.22),vec3(.72,.95,1.),smoothstep(.34,.67,detail.r));
+       basin=mix(current,reflection,sky*.72);
+       float foam=smoothstep(.63,.8,wave*.53+detail.g*.47+.24*crest);
+       basin=mix(basin,vec3(.91,1.,1.),foam+.13*crest);
+       basin+=vec3(.62,.88,1.)*smoothstep(.72,.86,detail.b+.18*wave)*sky;
     }
     exposed=mix(exposed,basin,pool*(1.-smoothstep(8.,17.,dist)));
  }
@@ -220,7 +270,9 @@ export async function surfaces() {
       immersion: 0,
       bridge: 0,
       pool: 0,
+      gorge: 0,
       ripple: 0,
+      impact: new T.Vector2(-1, 0),
       range: 54,
       sight: 16,
       haze: new T.Vector3(),

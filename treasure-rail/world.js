@@ -1,12 +1,21 @@
 import * as T from '../billiards/vendor/three.module.min.js'
 import { station, forest, shrine, mine, pit, junctionAt, routeKey } from './course.js'
 import { Batch, seed } from './surface.js'
-import { boulder, garden, landmark, bores, blade, passage, canopy } from './landmarks.js'
+import { boulder, garden, landmark, bores, blade, passage, canopy, overhang } from './landmarks.js'
 import { entrance } from './entrance.js'
-import { legs, tuning, smooth, mix, mouth, crest, valley } from './ride.mjs'
+import { legs, tuning, smooth, mix, mouth, crest, valley, lavaPits, cliffLip } from './ride.mjs'
 const { sin, cos, PI } = Math
-const [cave, quarry, falls] = legs.map((l) => l.takeoff)
-export const veil = falls + 38
+const [, quarry, falls] = legs.map((l) => l.takeoff)
+// Cut into the cave beyond the last supporting sleepers only on a fall.
+// The near walls keep their ordinary shape right through the verdict.
+function ravine(s) {
+  const i = s < mine ? 0 : 1
+  const z = s - legs[i].takeoff
+  const { lip, far, floor } = lavaPits[i]
+  if (z < lip - 1.2 || z > far + 6) return
+  const cut = smooth((z - lip + 1.2) / 10) * smooth((far - z + 6) / 13)
+  return { cut, floor, deep: z >= lip - 0.8 && z <= far + 2.6 }
+}
 function envelope(d) {
   const tunnel = d < forest,
     tropical = !tunnel
@@ -23,20 +32,28 @@ function envelope(d) {
     : -2.95 - 8.05 * smooth((d - mine) / 32) * (1 - smooth((d - quarry - 32) / 24))
   return { tunnel, tropical, cliff: false, base: base + widen, height, level }
 }
-// The two jungle precipices open onto the same river. The second gap
-// extends beneath the entire dive, even if the rider timed out.
-const overRiver = (s) => (s >= falls + 5 && s <= falls + 32) || (s >= pit + 4 && s <= pit + 80)
-function terrain(batch, s0, s1, rand) {
+// Keep the ordinary jungle behind the far bank, out of sight from the
+// river. The fourth dive travels further before it goes underwater.
+const overRiver = (s) =>
+  (s >= falls + cliffLip(2) && s <= falls + 79) || (s >= pit + cliffLip(3) && s <= pit + 102)
+function terrain(batch, s0, s1, rand, falling) {
   // Adjacent chunks share the same rings. A second scattering of fractured
   // buttresses hides repetition of the continuous tunnel lining.
-  let prev, prevBed
+  let prev, prevBed, prevLower
   for (let s = s0; s <= s1; s++) {
-    const lower = overRiver(s)
+    const lower = falling && overRiver(s)
     const { at, origin } = station(s)
-    const { tunnel, tropical, cliff, base, height, level } = lower
+    const pit = falling && ravine(s)
+    const section = lower
       ? { tunnel: false, tropical: true, cliff: true, base: 17, height: 15, level: -33 }
       : envelope(s)
-    const dark = s < crest + 7 || (s > quarry + 36 && s < forest - 4) || (s > cave + 6 && s < cave + 29)
+    if (pit) {
+      section.base += 8.6 * pit.cut
+      section.height += 7.8 * pit.cut
+      if (pit.deep) section.level = pit.floor
+    }
+    const { tunnel, tropical, cliff, base, height, level } = section
+    const dark = s < crest + 7 || (s > quarry + 36 && s < forest - 4)
     const count = 30
     const row = []
     for (let i = 0; i <= count; i++) {
@@ -59,7 +76,11 @@ function terrain(batch, s0, s1, rand) {
         p.z = origin.z
         p.y = origin.y + cos(a) * (origin.y + 13)
       }
-      const warm = dark ? 0.075 : Math.max(0.06, 1.16 - 0.24 * y)
+      const warm = pit?.deep
+        ? 0.32 + 0.86 * smooth((2 - y) / 16)
+        : dark
+          ? 0.075
+          : Math.max(0.06, 1.16 - 0.24 * y)
       row.push(
         batch.vertex(
           p,
@@ -74,8 +95,12 @@ function terrain(batch, s0, s1, rand) {
         batch.quad(prev[i - 1], prev[i], row[i], row[i - 1])
     }
     prev = row
-    const bed = []
-    for (let j = 0; j <= 14; j++) {
+    // The cliff faces replace the vertical joins between the two levels.
+    // A strip of water or lava must never stretch over the precipice.
+    if (prevLower !== lower) prevBed = null
+    prevLower = lower
+    const bed = pit?.deep ? null : []
+    for (let j = 0; bed && j <= 14; j++) {
       const x = (j - 7) * (cliff ? 4 : Math.max(base / 5.2, tunnel ? 1.52 : 2.14))
       const y = level + 0.11 * sin(1.83 * s + x * 0.8) + 0.046 * cos(4 * x - s * 0.38)
       const i = batch.vertex(
@@ -89,10 +114,8 @@ function terrain(batch, s0, s1, rand) {
     }
     prevBed = bed
     if (s === s1) break
+    if (pit?.deep) continue
     if (lower) {
-      if (s === Math.floor(falls + 32))
-        for (let n = -3; n <= 3; n++)
-          boulder(batch, at(n * 5, -30, 4), 2.7 + rand(), 15 + rand() * 7, 7, rand)
       if (s % 3 === 0)
         for (const k of [-1, 1]) {
           const x = k * (11.3 + rand() * 4)
@@ -146,11 +169,11 @@ function terrain(batch, s0, s1, rand) {
     }
   }
 }
-function curtain(batch, s, pourAcross = false, flank = 0) {
+function curtain(batch, s) {
   const { at } = station(s)
   const { height, base, level, tropical, tunnel } = envelope(s)
   const sign = s % 2 === 0 ? 1 : -1,
-    w = pourAcross ? 2.35 : tunnel ? 0.44 : tropical ? 4 : 2.8
+    w = tunnel ? 0.44 : tropical ? 4 : 2.8
   let prev
   for (let j = 0; j <= 15; j++) {
     const k = j / 15
@@ -159,23 +182,23 @@ function curtain(batch, s, pourAcross = false, flank = 0) {
       const x = (i * 0.2 - 1) * w
       const y = mix(level - 0.62, tunnel ? height - 0.44 : height, k)
       const wind = sin(5 * x + k * 8) * 0.29 + 0.18 * sin(x * 7.27 + k * 6)
-      const p = pourAcross
-        ? at(x + flank * (4.38 + wind * 0.6), y, wind)
-        : at(sign * ((tropical ? 4.65 : base * 0.71) + wind + 1.42 * k * k), y, x)
+      const p = at(sign * ((tropical ? 4.65 : base * 0.71) + wind + 1.42 * k * k), y, x)
       row.push(batch.vertex(p, x * 0.38, y * 0.094, tropical ? 10 : 9))
       if (prev && i) batch.quad(prev[i - 1], prev[i], row[i], row[i - 1])
     }
     prev = row
   }
 }
-function chunk(a, b, material) {
+function chunk(a, b, material, falling) {
   const group = new T.Group(),
     rand = seed(79 + a),
     batch = new Batch()
   a = Math.max(a, Math.floor(mouth))
-  terrain(batch, a, b, rand)
+  // Keep the first props at the mouth identical when the bank beyond
+  // them changes. Filling the river consumes a different number of seeds.
+  terrain(batch, a, b, seed(79 + a), falling)
   for (let s = a; s < b; s++) {
-    if (s < crest + 3 || overRiver(s)) continue
+    if (s < crest + 3 || (falling && (overRiver(s) || ravine(s)))) continue
     if (s < valley) {
       // Spaced vertical trestles give the incline a gravity reference.
       const { at, origin } = station(s)
@@ -207,18 +230,16 @@ function chunk(a, b, material) {
       continue
     }
     const jungle = s > forest - 2
-    if (s > forest + 6 && s < pit - 8 && s % 13 === 0 && Math.abs(s - veil) > 9)
-      canopy(batch, s, seed(983 + s))
-    if (s % 12 === 0 && !jungle && s < forest - 5 && Math.abs(s - cave - 25) > 6) landmark(batch, s, rand)
-    if (jungle && s % 3 === 0 && Math.abs(s - veil) > 5) garden(batch, s, rand)
-    if (s % 19 === 0 && Math.abs(s - veil) > 10 && s < pit) curtain(batch, s)
+    // Hanging vines over the last ties stay put as the ravine opens up.
+    const bank = s === Math.floor(falls + 8) || s === Math.floor(pit + 8)
+    if (bank) overhang(batch, s, seed(127 + s))
+    if (bank || (s > forest + 6 && s < pit - 8 && s % 13 === 0)) canopy(batch, s, seed(983 + s))
+    if (s % 12 === 0 && !jungle && s < forest - 5) landmark(batch, s, rand)
+    if (jungle && s % 3 === 0) garden(batch, s, rand)
+    if (s % 19 === 0 && s < pit) curtain(batch, s)
   }
   const feature = Math.floor(legs[2].ask + 17) | 1
   if (a <= feature && feature < b) curtain(batch, feature)
-  if (a <= veil && veil < b) {
-    curtain(batch, veil, true, -1)
-    curtain(batch, veil, true, 1)
-  }
   if (a <= forest && forest < b) passage(batch, forest, seed(Math.round(forest * 711)))
   group.add(batch.build(material))
   return group
@@ -235,7 +256,11 @@ export function createWorld(group, material) {
     const stop = Math.min(shrine, d + range + 18)
     for (const [s, g] of chunks) g.visible = g.userData.lastRing >= d && s < stop
     function place(s, b, offset) {
-      const key = routeKey(s + 30)
+      // During the entire approach and all normal passes, keep the
+      // ordinary corridor in the cache. A fall replaces only the pieces
+      // past the lip. Replay must evict those pieces even on the same route.
+      const falling = frame.cliff && stage < 4 && b >= legs[stage].verdict + cliffLip(stage) - 1.2
+      const key = routeKey(s + 30) * 2 + Number(!!falling)
       const old = chunks.get(s)
       if (old && old.userData.path !== key) {
         group.remove(old)
@@ -243,7 +268,8 @@ export function createWorld(group, material) {
         chunks.delete(s)
       }
       if (!chunks.has(s)) {
-        const g = chunk(s, b, material)
+        const g = chunk(s, b, material, falling)
+        g.userData.falling = !!falling
         g.userData.path = key
         group.add(g)
         chunks.set(s, g)

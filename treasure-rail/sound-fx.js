@@ -50,12 +50,14 @@ export function makeLoss(ctx) {
   const gameOver = clip(tuning.wrong - tuning.gameOver)
   const portcullis = clip(1.48),
     surf = clip(1.68),
+    rockslide = clip(1.43),
     steam = clip(1.52)
   const last = tuning.letterImpact + 7 * tuning.letterStep
   for (let ch = 0; ch < 2; ch++) {
     const dir = ch ? 1 : -1
     const title = gameOver.getChannelData(ch)
     const grille = portcullis.getChannelData(ch)
+    const rubble = rockslide.getChannelData(ch)
     const hiss = steam.getChannelData(ch)
     const spray = surf.getChannelData(ch)
     // The same mass has a lower, much longer ring on the last blow.
@@ -92,18 +94,15 @@ export function makeLoss(ctx) {
       const hz = (end ? 253 : 673 + 171 * sin(3.94 * k)) + 2 * dir
       blow(title, at + tuning.letterImpact, hz, end ? 0.395 : 0.223 * (1 + pan), end)
     }
-    // An overdriven low motor winds down behind the final stamp.
-    let turn = 0,
-      roar = 0
+    // The last impact rolls away under the orchestral tail. Leave room
+    // for the low brass, especially on phone speakers.
+    let roar = 0
     const start = Math.round(last * rate)
     for (let i = start; i < title.length; i++) {
       const t = (i - start) / rate
-      const hz = 96 - 30 * t * t + sin(28 * t) + 5 * exp(-21 * t)
-      turn += (tau * hz) / rate
       roar += 0.027 * (rand() - roar)
-      const buzz = sin(turn) + 0.61 * sin(turn * 2.03) + 0.42 * sin(turn * (3.94 + dir * 0.009))
-      const envelope = Math.min(1, t * 38) * exp(-2.3 * t * t)
-      title[i] += envelope * (0.22 * Math.tanh(3.25 * buzz) + 0.83 * roar)
+      const envelope = Math.min(1, t * 38) * exp(-3.7 * t * t)
+      title[i] += envelope * 0.57 * roar
       // A glancing scrape follows the highlight across the letters.
       const u = (t - 0.26) / 0.67
       if (u > 0 && u < 1)
@@ -125,8 +124,24 @@ export function makeLoss(ctx) {
         grille[i] += 0.149 * exp(-7.42 * t) * chime
       }
     }
+    // A crack under the last sleeper, followed by boulders and chips
+    // striking alternating walls as the bed of the railway gives way.
+    blow(rubble, 0, 187, 0.183, false)
+    blow(rubble, 0.2, 98, 0.239, true)
+    let rumble = 0
+    for (let i = 0; i < rubble.length; i++) {
+      const t = i / rate
+      rumble += (rand() - rumble) * 0.036
+      rubble[i] += rumble * 1.17 * Math.min(t * 5, 1) * exp(-2.48 * Math.max(t - 0.23, 0))
+    }
+    for (let i = 0; i < 36; i++) {
+      const t = 0.074 + (i / 36) ** 1.48 * 1.14 + rand() * 0.021
+      const pan = 1 + dir * 0.57 * sin(3.68 * i)
+      const level = (0.092 + 0.033 * rand()) * pan * exp(-1.62 * t)
+      blow(rubble, t, 365 + 254 * rand(), level, false)
+    }
     // Unequal wall reflections scatter the transients into a stereo tail.
-    for (const wave of [title, grille]) {
+    for (const wave of [title, grille, rubble]) {
       const delay = Math.round(rate * (0.079 + dir * 0.009))
       let wall = 0
       for (let i = delay; i < wave.length; i++) {
@@ -134,13 +149,22 @@ export function makeLoss(ctx) {
         wave[i] = Math.tanh(wave[i] + 0.4 * wall) * Math.min(1, (wave.length - i) / (rate * 0.14))
       }
     }
-    let vapour = 0
+    let vapour = 0,
+      pressure = 0
     for (let i = 0; i < hiss.length; i++) {
       const t = i / rate
       const n = rand()
       vapour += (n - vapour) * 0.38
       const steamJet = 0.24 * (n - vapour) + 0.23 * vapour
-      hiss[i] = steamJet * exp(-3.35 * t) * Math.min(1, t * 31)
+      // The impact compresses the melt, then the near rim folds back in.
+      pressure += (n - pressure) * 0.047
+      const body = sin(tau * (46 * t + 1.8 * (1 - exp(-48 * t))))
+      const slap = exp(-9.5 * Math.abs(t - 0.32 - dir * 0.026))
+      hiss[i] =
+        Math.min(1, t * 135) *
+        (steamJet * exp(-3.35 * t) +
+          0.265 * body * exp(-9.2 * t) +
+          pressure * (1.53 * exp(-5.1 * t) + 0.78 * slap))
     }
     // Three receding slaps break through a drain of smaller bubbles.
     let low = 0,
@@ -171,7 +195,7 @@ export function makeLoss(ctx) {
       }
     }
   }
-  return { gameOver, portcullis, steam, surf }
+  return { gameOver, portcullis, steam, surf, rockslide }
 }
 
 // Pre-render impacts into three short stereo buffers. Large pieces of stone

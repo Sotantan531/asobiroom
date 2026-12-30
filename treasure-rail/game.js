@@ -2,7 +2,7 @@ import { createView } from './view.js'
 import { createAudio } from './audio.js'
 import { createHud } from './hud.js'
 import { bank, choose, warmAnswers } from './quiz.mjs'
-import { Journey, zones } from './ride.mjs'
+import { Journey, zones, lavaPits } from './ride.mjs'
 import { data, save, record, ranks, warning } from './records.js'
 import { bindControls } from './controls.js'
 
@@ -34,7 +34,7 @@ function vibrate(n) {
 const journey = new Journey(
   (phase) => {
     if (phase === 'CORRECT') vibrate(35)
-    if (phase === 'WRONG') vibrate([40, 35, 66])
+    if (phase === 'WRONG' && !lavaPits[journey.stage]) vibrate([40, 35, 66])
     if (phase === 'RESULT') {
       ui.result(record(journey, at))
       if (warning()) $('record').append('　' + warning())
@@ -118,6 +118,14 @@ function tick(force = false) {
   if (clock.paused) return
   journey.tick(now(), !manual)
   const f = current()
+  // Do not queue a long vibration across a pause or an abandoned run.
+  if (f.phase === 'WRONG' && lavaPits[f.stage] && !f.reduced && !f.comfort) {
+    const { launch, contact } = lavaPits[f.stage]
+    const from = lastFrame?.phase === 'WRONG' && lastFrame.stage === f.stage ? lastFrame.age : 0
+    const crossed = (t) => from < t && f.age >= t && f.age < t + 0.14
+    if (crossed(launch)) vibrate(28)
+    if (crossed(contact)) vibrate([62, 28, 34])
+  }
   ui.draw(f)
   if (f.phase !== 'RESULT') {
     view.draw(f, force)

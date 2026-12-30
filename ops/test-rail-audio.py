@@ -16,7 +16,7 @@ parser.add_argument('--wav', type=Path)
 parser.add_argument('--opening', type=Path, help='Export the first 14 seconds from departure as stereo WAV')
 parser.add_argument('--dive', type=Path, help='Export the fourth practice dive as 9 seconds of stereo WAV')
 parser.add_argument('--bridge', type=Path, help='Export the fifth right-turn win and loss to a folder')
-parser.add_argument('--gameover', type=Path, help='Export right-turn lava, river and dungeon losses ending 4.5 s into WRONG')
+parser.add_argument('--gameover', type=Path, help='Export right-turn lava, river and dungeon losses up to the results screen')
 parser.add_argument('--port', type=int, default=3022)
 parser.add_argument('--route', default='LRLRL', help='Five correct sides, in order (L or R)')
 args = parser.parse_args()
@@ -26,7 +26,7 @@ base = f'http://127.0.0.1:{args.port}/treasure-rail/'
 shell = '''<!doctype html><html><head><link rel="icon" href="data:,"></head>
 <body><script src="../asobi-runtime.js"></script></body></html>'''
 
-# Exercise the real shared mixer in an isolated page. The six original
+# Exercise the real shared mixer in an isolated page. The seven original
 # recordings must decode only once even when several input gestures unlock it.
 start = '''async () => {
   const {createAudio} = await import('./audio.js')
@@ -39,6 +39,7 @@ start = '''async () => {
   OfflineAudioContext.prototype.decodeAudioData = async function(bytes) {
     const result = await decode.call(this,bytes)
     if (Math.abs(result.duration - 4.4)<.1) window.wheelBuffer=result
+    if (Math.abs(result.duration - 2.6)<.05) window.jingleBuffer=result
     clips.push(result.duration)
     return result
   }
@@ -59,6 +60,12 @@ start = '''async () => {
       this.addEventListener('ended',()=>openingLoops.delete(offset))
     }
     if(window.eventsPlayed) eventsPlayed.push({when,offset,loop:this.loop,duration:this.buffer?.duration})
+    if(this.buffer && this.buffer===window.jingleBuffer) {
+      if(this.loop) throw Error('Game over should play once')
+      const cue={when,offset,buffer:this.buffer}
+      jingles.push(cue)
+      shots.set(this,cue)
+    }
     if(this.buffer?.sampleRate===18000) {
       const shot={when,offset,buffer:this.buffer}
       endingShots.push(shot)
@@ -81,6 +88,7 @@ start = '''async () => {
     return stop.apply(this,arguments)
   }
   window.endingShots=[]
+  window.jingles=[]
   window.wheelShots=[]
   const Native = AudioContext
   window.AudioContext = class extends Native {
@@ -116,6 +124,8 @@ lifecycle = '''async () => {
     throw Error('Scheduled wheel sound survived the return to title')
   sound.update({phase:'WRONG',age:.06,stage:4,speed:4.5})
   const scheduled=endingShots.find(e=>Math.abs(e.buffer.duration-2.6)<.0001)
+  if(jingles.length!==1 || Math.abs(jingles[0].when-scheduled?.when)>.001)
+    throw Error('Missing scheduled jingle')
   if(!scheduled || scheduled.when<engine.currentTime+1) throw Error('Missing scheduled title')
   AsobiRoom.pause()
   await wait('suspended')
@@ -125,6 +135,7 @@ lifecycle = '''async () => {
   AsobiRoom.resume()
   await wait('running')
   sound.update({phase:'HOME',stage:0,age:0,remaining:0,speed:0})
+  if(!(jingles[0].end<jingles[0].when)) throw Error('Jingle survived the return to title')
   if(!(scheduled.end<scheduled.when)) throw Error('Abandoned ending was not cancelled')
   dispatchEvent(new Event('blur'))
   await wait('suspended')
@@ -148,6 +159,7 @@ prepare = '''async ({mode,duration}) => {
   window.clips = []
   window.wheelBuffer=null
   window.endingShots=[]
+  window.jingles=[]
   window.wheelShots=[]
   window.openingLoops=mode==='opening'?new Map():null
   window.eventsPlayed=[]
@@ -224,7 +236,7 @@ mix = '''async ({mode,route}) => {
     // with a frame on the approach and once without any advance notice.
     const stalled=frame.phase==='SUSPENSE' && frame.age<1.7 &&
       (mode==='late' || (mode==='sparse' && frame.age>.3))
-    const lateTitle=mode==='late-loss' && frame.phase==='WRONG' && frame.age<2.32
+    const lateTitle=mode==='late-loss' && frame.phase==='WRONG' && frame.age<3.45
     if(!stalled && !lateTitle) sound.update(frame)
     const current=musicSources.at(-1)
     if(current && current.source.playbackRate.value!==1) throw Error('BGM speed changed')
@@ -336,13 +348,24 @@ mix = '''async ({mode,route}) => {
   const failures=timeline.filter(p=>p.phase==='WRONG')
   const titles=endingShots.filter(e=>Math.abs(e.buffer.duration-2.6)<.0001)
   if(titles.length!==failures.length) throw Error('Wrong number of title cues')
+  if(jingles.length!==failures.length) throw Error('Jingle count in '+mode+': '+jingles.length)
+  const rubble=endingShots.filter(e=>Math.abs(e.buffer.duration-1.43)<1/rate)
+  const mines=failures.filter(e=>e.stage<2 && mode!=='late-loss')
+  if(rubble.length!==mines.length || rubble.some((e,i)=>
+      Math.abs(e.when-e.offset-mines[i].onset-.28)>1/rate))
+    throw Error('Loose rock cue escaped the cliff in '+mode)
   const endings=failures.map(({stage,onset},index)=>{
     const {when,offset,buffer}=titles[index]
-    const start=onset+1.95
+    const start=onset+[3.08,3.36,1.95,1.95,1.95][stage]
+    const jingle=jingles[index]
+    if(Math.abs(jingle.when-jingle.offset-start)>1/rate || Math.abs(jingle.offset-offset)>1/rate)
+      throw Error('Jingle did not follow the title at '+stage+' in '+mode)
     if(Math.abs(when-offset-start)>1/rate || (mode==='late-loss' ? offset<.365 : offset!==0))
       throw Error('Title timing '+JSON.stringify({stage,onset,when,offset}))
     if(mode==='late-loss' && eventsPlayed.some(e=>e.when>=start && e.offset===21.16))
       throw Error('Late frame retriggered the brake over the title')
+    if(stage<2 && eventsPlayed.some(e=>e.when>=onset && e.when<=start && e.offset===21.16))
+      throw Error('Unexpected skid in mine')
     const hits=[]
     for(let i=0;i<8;i++) {
       const t=.23+i*.095
@@ -354,12 +377,16 @@ mix = '''async ({mode,route}) => {
       hits.push(peak(start+t,start+t+.045))
     }
     const tail=peak(start+1.03,start+1.44)
-    if(['music-only','mute-loss'].includes(mode)) {
-      if(Math.max(...hits,tail)>.001) throw Error('Title heard with effects muted')
+    if(mode==='music-only'){
+      if(peak(start-.35,start-.1)>.001 || peak(start+.074,start+.34)<.08 ||
+         peak(start+.91,start+1.31)<.13 || peak(start+2.45,start+2.56)>.03)
+        throw Error('Missing or unsynchronized BGM jingle')
+    } else if(mode==='mute-loss') {
+      if(Math.max(...hits,tail)>.001) throw Error('Title heard while muted')
     } else if(Math.min(...hits.slice(mode==='late-loss'?2:0))<.04 || tail<.05)
       throw Error('Missing mixed title '+JSON.stringify({hits,tail}))
     if(mode!=='late-loss') {
-      const time=stage<2?1.34:stage===2?1.6:stage===3?0:1.54
+      const time=[2.4,2.68,1.6,0,1.54][stage]
       const duration=stage<2?1.52:stage<4?1.68:1.48
       const cues=endingShots.filter(e=>Math.abs(e.when-e.offset-onset-time)<1/rate &&
         Math.abs(e.buffer.duration-duration)<1/rate)
@@ -472,10 +499,10 @@ with sync_playwright() as pw:
     page.route(base+'check', lambda route: route.fulfill(status=200, content_type='text/html', body=shell))
     page.goto(base+'check')
     page.evaluate(start)
-    page.wait_for_function('clips.length===6')
+    page.wait_for_function('clips.length===7')
     result = page.evaluate(lifecycle)
     print(result)
-    for actual, expected in zip(sorted(result['clips']), (4.4, 5.5, 15, 24, 26, 60), strict=True):
+    for actual, expected in zip(sorted(result['clips']), (2.6, 4.4, 5.5, 15, 24, 26, 60), strict=True):
         assert abs(actual - expected) < 0.1, result
     for mode, seconds in [('win', 30), ('lose', 26), ('bridge-timeout', 27),
                           ('opening', 14), ('skip', 7), ('underwater', 23), ('drop', 23), ('lava', 21),
@@ -483,7 +510,7 @@ with sync_playwright() as pw:
                           ('clear', 144), ('loss', 140), ('timeout', 30), ('rapid', 24),
                           ('sparse', 24), ('late', 24), ('mute', 24), ('zero', 24)]:
         page.evaluate(prepare, dict(mode=mode, duration=seconds))
-        page.wait_for_function('clips.length===6')
+        page.wait_for_function('clips.length===7')
         result = page.evaluate(mix, dict(mode=mode, route=args.route))
         print(mode, result['peak'], result['peaks'], 'wheel', result['wheel'], flush=True)
         if result.get('endings'):
@@ -500,7 +527,7 @@ with sync_playwright() as pw:
             wrong = next(t['onset'] for t in result['timeline'] if t['phase'] == 'WRONG')
             assert result['wheel'][0]['side'] == 1
             lead = dict(lava=5, river=2, dungeon=.6)[name]
-            save_mix(page, args.gameover/(name+'.wav'), lead+4.5, wrong-lead, fade=True)
+            save_mix(page, args.gameover/(name+'.wav'), lead+(5.62 if name=='lava' else 4.5), wrong-lead, fade=True)
         if mode == 'underwater' and args.dive:
             suspense = next(t['onset'] for t in result['timeline'] if t['phase'] == 'SUSPENSE')
             save_mix(page, args.dive, 9, suspense+3.75)

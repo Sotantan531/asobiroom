@@ -1,4 +1,4 @@
-import { tuning, clamp, smooth, mix } from './ride.mjs'
+import { tuning, clamp, smooth, mix, gameOverAt, contactTime, lavaPits, launchTime } from './ride.mjs'
 const { sin, cos, exp, PI } = Math
 const tau = 2 * PI
 
@@ -33,17 +33,25 @@ export function landing(frame) {
   const dungeon = stage === 4,
     river = stage === 2 || stage === 3
   const flight = age + (stage === 3 && phase === 'WRONG' ? tuning.plunge : 0)
-  const contact = dungeon ? tuning.dungeonContact : tuning.riverContact
+  const contact = contactTime(stage)
+  const pit = lavaPits[stage]
   const t = flight - contact
   const u = Math.max(0, t)
   const motion = comfort || reduced ? 0 : 1
   const depth = -tuning.floors[stage]
   const height = dungeon ? 1.08 : 0.48
-  const elapsed = clamp((flight - 0.25) / (contact - 0.25))
+  const edge = launchTime(stage)
+  const elapsed = clamp((flight - edge) / (contact - edge))
   const drop = (depth + tuning.eye - height) * elapsed ** 2
   const recovery = dungeon ? smooth((t + 0.14) / 0.35) : smooth((t + 0.02) / 0.52)
-  const tilt = 0.16 * smooth(flight * 5) + 0.84 * smooth((flight - 0.25) * 1.27)
-  const blow = phase === 'WRONG' ? age - (tuning.gameOver + 7 * tuning.letterStep + tuning.letterImpact) : -1
+  // The last sleeper tips into view first. Look down the rock face as
+  // the flight steepens, then lift the gaze once the splash has peaked.
+  const lipAngle = stage === 1 ? 0.335 : 0.24
+  const tilt = pit
+    ? lipAngle * smooth((flight - pit.approach) / 0.34) + (1 - lipAngle) * smooth(elapsed * 1.1)
+    : 0.16 * smooth(flight / edge) + 0.84 * smooth((flight - edge) * 1.27)
+  const blow =
+    phase === 'WRONG' ? age - (gameOverAt(stage) + 7 * tuning.letterStep + tuning.letterImpact) : -1
   const hit = blow > 0 ? motion * sin(blow * 54) * exp(-10 * blow) : 0
   let bounce, pitch
   if (dungeon) {
@@ -59,13 +67,13 @@ export function landing(frame) {
     drop: drop - (dungeon ? 0 : 0.19 * smooth(u / 0.52)) - motion * bounce + 0.075 * hit,
     pitch:
       mix(
-        -tilt * (comfort ? 0.48 : river ? 1.43 : 1.22),
+        -tilt * (comfort ? (pit ? 0.84 : 0.48) : river ? 1.43 : 1.22),
         (dungeon ? 0.045 : -0.135) + motion * pitch,
         recovery,
       ) -
       hit * 0.033,
     fall: tilt * (1 - recovery),
     recover: recovery,
-    wheels: 1 - smooth((flight - 0.12) / 0.17),
+    wheels: 1 - smooth((flight - edge + 0.13) / (pit ? 0.13 : 0.17)),
   }
 }

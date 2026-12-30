@@ -173,11 +173,13 @@ async () => {
   const banner = document.querySelector('#reveal')
   const progress = document.querySelector('#hud')
   for (const [stage,practice,side,reduced,comfort] of [
-    [0,true,1,false,false], [3,false,0,true,false], [4,true,-1,false,true], [2,false,-1,false,false]
+    [0,true,1,false,false], [1,false,0,false,false], [3,false,0,true,false], [4,true,-1,false,true], [2,false,-1,false,false]
   ]) {
-    display({phase:'WRONG',age:1.949,stage,practice,side,reduced,comfort})
-    check(banner.hidden && !progress.hidden, 'before the game over cue')
-    display({age:1.95})
+    const delay=[1130,1410,0,0,0][stage]
+    const at=ms=>display({age:(ms+delay)/1000})
+    display({phase:'WRONG',age:(1949+delay)/1000,stage,practice,side,reduced,comfort})
+    check(banner.hidden && progress.hidden, 'before the game over cue')
+    at(1950)
     check(!banner.hidden && progress.hidden && !document.querySelector('#pause').hidden,
           'hide only the progress and practice labels')
     const title = banner.querySelector('strong')
@@ -186,28 +188,28 @@ async () => {
     check(banner.querySelector('span').textContent===(side?'':'時間切れ'), 'timeout label')
     check(letters.every(el => el.querySelector('svg use').getBBox().width>60), 'all seven letter dies available')
     const moving = !reduced && !comfort
-    display({age:2.14})
+    at(2140)
     if (moving) {
       check(letters[0].style.opacity==='1' && letters[1].style.opacity==='1' &&
         Number(letters[2].style.opacity)<1e-6, '95 ms cascade')
       const top = letters[0].getBoundingClientRect().top
-      display({age:2.18})
-      check(letters[0].getBoundingClientRect().top>top, 'first strike at 2.18 s')
-      display({age:2.215})
+      at(2180)
+      check(letters[0].getBoundingClientRect().top>top, 'first strike 230 ms after the title starts')
+      at(2215)
       check(Number(letters[0].querySelector('g').getAttribute('opacity'))>.75,'first impact sparks')
-      display({age:2.88})
+      at(2880)
       check(Number(letters[7].querySelector('g').getAttribute('opacity'))>.75,'last impact sparks')
       const paused = title.innerHTML
-      display({age:2.88})
+      at(2880)
       check(title.innerHTML===paused,'same clock preserves animation during pause')
     } else {
       check(letters.every(el => el.style.opacity==='1' && !el.style.transform &&
         el.querySelector('g').getAttribute('opacity')==='0'), 'static reduced effect')
       const still = title.innerHTML
-      display({age:3.4})
+      at(3400)
       check(title.innerHTML===still, 'no moving reflection with reduced effects')
     }
-    display({age:4.549})
+    at(4549)
     bounds('#reveal strong')
     if(!side) bounds('#reveal span')
     const boxes = letters.map(el => el.getBoundingClientRect())

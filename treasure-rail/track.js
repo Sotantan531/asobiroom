@@ -1,5 +1,5 @@
 import { station, end, forest, shrine, routeFrame, routeKey } from './course.js'
-import { tuning, legs, smooth, panelTime, gate, bridgeStart } from './ride.mjs'
+import { tuning, legs, smooth, panelTime, gate, bridgeStart, cliffLip, lavaPits } from './ride.mjs'
 import { Batch, seed } from './surface.js'
 import { bridgeKit, stringers } from './bridge.js'
 import { loft } from './landmarks.js'
@@ -21,7 +21,7 @@ const profile = [
   [0.093, -0.13],
   [0.093, -0.155],
 ]
-const ends = legs.map((l, i) => (i === 3 ? l.verdict : l.takeoff) + [5, 5, 5, 4, 2][i])
+const ends = legs.map((l, i) => l.verdict + cliffLip(i))
 function rails(a, b, mat, high, branch = 1, warm = +(a < forest), supports = a < shrine, crossing = false) {
   const batch = new Batch(),
     rand = seed(Math.floor(a * 411))
@@ -128,12 +128,12 @@ function straightLoop(material) {
   }
 }
 
-// A fractured shelf below the last sleepers. In the fourth stage both
+// A fractured river bank below the last sleepers. In the fourth stage both
 // outcomes share this mesh, its distance, and the first sight of open air.
 function precipice(material, stage) {
   const batch = new Batch(),
     rand = seed(850 + stage),
-    depth = [5, 15, 37, 39][stage]
+    depth = stage === 2 ? 37 : 39
   for (let x = -4; x <= 4; x++) {
     const z = 1.33 + rand() * 0.6
     const v = station(0).at(x * 1.23, -0.42 - rand() * 0.24, -z)
@@ -150,7 +150,7 @@ function precipice(material, stage) {
         [0.03, 0.01],
       ],
       9,
-      stage < 2 ? 0 : 7,
+      7,
       rand,
       0.16,
       0.88,
@@ -213,6 +213,7 @@ export function trackKit(material) {
   const bridge = bridgeKit(material, rails)
   const parts = new Map(),
     shelves = []
+  let brokenSpan
   return function update(group, frame) {
     const { phase, d, stage, routes = [] } = frame
     routeFrame(routes)
@@ -223,10 +224,29 @@ export function trackKit(material) {
       d >= 0 && ['HOME', 'INTRO', 'RUNNING', 'QUESTION_INTRO', 'ANSWERING', 'ANSWER_LOCKED'].includes(phase)
     loop(group, frame, straight, reach)
     const leg = legs[stage]
-    const plunge = stage === 3 && (phase === 'PLUNGE' || phase === 'SUSPENSE')
+    const plunge = stage === 3 && phase === 'PLUNGE'
     const gap = phase === 'WRONG' || plunge
+    // In the second cavern the unsupported outer span gives at the
+    // splice. Its upper end stays bolted to the rim as the rails fold.
+    const buckling = stage === 1 && phase === 'WRONG' && frame.age < 1
+    if (brokenSpan) brokenSpan.visible = buckling
+    if (buckling) {
+      if (!brokenSpan) {
+        brokenSpan = rails(0, 5.12, material, true, 1, 1, false)
+        brokenSpan.name = 'snapped-rails'
+        group.add(brokenSpan)
+      }
+      const hinge = station(ends[stage])
+      const angle =
+        frame.comfort || frame.reduced
+          ? 0.92
+          : 0.078 + 1.4 * smooth((frame.age - lavaPits[stage].approach) / 0.79)
+      brokenSpan.position.copy(hinge.origin)
+      brokenSpan.quaternion.copy(hinge.q)
+      brokenSpan.rotateX(-angle)
+    }
     for (const o of shelves) if (o) o.visible = false
-    if ((stage < 3 && gap) || (plunge && d + reach + 2 > ends[stage])) {
+    if ((stage === 2 && gap) || (plunge && d + reach + 2 > ends[stage])) {
       if (!shelves[stage]) {
         shelves[stage] = precipice(material, stage)
         group.add(shelves[stage])

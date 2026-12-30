@@ -4,7 +4,39 @@ export const cues = { chain: 0, board: 0.42, slam: 0.64, text: 0.82, choices: 2.
 const rollIn = 1,
   arcTime = 3.5,
   holdStraight = 1.5,
-  rolling = 28.5
+  rolling = 28.5,
+  eye = 1.43,
+  gravity = 9.81
+
+// Only a failed route opens onto the cliff. Brake on the last
+// sleepers, then carry the launch velocity all the way to the magma.
+// Use the same flight for the ledge, physical floor, camera and audio.
+export const lavaPits = [2.4, 2.68].map((contact) => {
+  const approach = 0.2,
+    launch = approach + 0.28,
+    speed = 14.5,
+    stop = 0.26
+  const lip = rolling * approach + (rolling + speed) * (launch - approach) * 0.5
+  const landing = lip + speed * (contact - launch)
+  const floor = eye - 0.48 - (gravity * (contact - launch) ** 2) / 2
+  return {
+    approach,
+    launch,
+    lip,
+    landing,
+    floor,
+    contact,
+    rest: landing + speed * stop * 0.5,
+    far: landing + 16,
+    motion: [
+      [0, rolling],
+      [approach, rolling],
+      [launch, speed],
+      [contact, speed],
+      [contact + stop, 0],
+    ],
+  }
+})
 export const tuning = {
   intro: 7.4,
   run: 0.8,
@@ -26,8 +58,10 @@ export const tuning = {
   rolling,
   turn: rolling * arcTime,
   forkMouth: 26,
+  riverLaunch: 0.36,
   riverContact: 1.34,
-  floors: [-2.95, -11, -33, -33, -25],
+  gravity,
+  floors: [...lavaPits.map((pit) => pit.floor), -33, -33, -25],
   correct: 1.4,
   transition: 3.8,
   gameOver: 1.95,
@@ -36,13 +70,24 @@ export const tuning = {
   dungeonContact: 1.56,
   wrong: 4.55,
   finish: 2.5,
-  eye: 1.43,
+  eye,
   cruise: 62,
   rush: 74,
   bounce: 0.046,
   gauge: 1.5,
   tie: 0.745,
 }
+// Distance from verdict to the last tie. The third route loses 14% of
+// its speed at the lip. The fourth crosses the edge at full speed.
+export const cliffLip = (stage) =>
+  lavaPits[stage]?.lip ?? tuning.riverLaunch * rolling * (stage === 2 ? 0.93 : 1)
+export const launchTime = (stage) => lavaPits[stage]?.launch ?? (stage < 4 ? tuning.riverLaunch : 0.25)
+export const contactTime = (stage) =>
+  lavaPits[stage]?.contact ?? (stage === 4 ? tuning.dungeonContact : tuning.riverContact)
+export const gameOverAt = (stage) =>
+  stage < 2 ? Math.round((contactTime(stage) + 0.68) * 1000) / 1000 : tuning.gameOver
+export const lossDuration = (stage) =>
+  Math.round((gameOverAt(stage) + tuning.wrong - tuning.gameOver) * 1000) / 1000
 export const panelTime = (side) => (side ? tuning.lock : tuning.timeout)
 export const clamp = (n, k = 1) => Math.min(k, Math.max(0, n))
 export function smooth(x) {
@@ -191,6 +236,7 @@ export function pose(stage, phase, age, duration = t.answer) {
       return { d: l.takeoff + t.bridgePace * age, speed: t.bridgePace }
     case 'WRONG': {
       const v = l.pace
+      if (stage < 2) return m(l.takeoff, lavaPits[stage].motion, age)
       // Carry the fourth dive through the spray, then drift to a stop.
       if (stage === 3)
         return m(
@@ -215,7 +261,7 @@ export function pose(stage, phase, age, duration = t.answer) {
         l.takeoff,
         [
           [0, v],
-          [0.25, 0.86 * v],
+          [t.riverLaunch, 0.86 * v],
           [1.56, 0],
         ],
         age,
@@ -328,7 +374,7 @@ export class Journey {
       case 'TRANSITION':
         return this.stage === 4 ? t.lastRun - t.correct : t.transition
       case 'WRONG':
-        return t.wrong
+        return lossDuration(this.stage)
       case 'FINISH':
         return t.finish
       default:

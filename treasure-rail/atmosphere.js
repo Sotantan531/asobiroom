@@ -1,8 +1,8 @@
 import * as T from '../billiards/vendor/three.module.min.js'
 import { seed, passageLight } from './surface.js'
 import { station, forest, shrine, riverContact } from './course.js'
-import { veil } from './world.js'
-import { smooth, clamp, tuning, crest } from './ride.mjs'
+import { smooth, clamp, tuning, crest, contactTime } from './ride.mjs'
+import { landing } from './motion.js'
 
 const plunge = (f) => f.phase === 'PLUNGE' || (f.phase === 'WRONG' && (f.stage === 2 || f.stage === 3))
 
@@ -159,8 +159,9 @@ export function particles(scene) {
     water: { value: 0 },
     power: { value: 0 },
     scale: { value: 1 },
-    mist: { value: 0 },
     dive: { value: 0 },
+    along: { value: 0 },
+    depth: { value: 0 },
   }
   const mat = new T.ShaderMaterial({
     uniforms,
@@ -168,23 +169,33 @@ export function particles(scene) {
     blending: T.AdditiveBlending,
     depthWrite: false,
     vertexShader: `
- uniform float clock,water,power,scale,mist,dive;
+ uniform float clock,water,power,scale,dive,along,depth;
  varying vec4 tint;
  void main(){
-  float k=fract(position.z+clock*(.13+.37*position.x));
-  vec3 p=vec3((position.x-.5)*12.+.41*sin(k*6.),-2.1+k*(6.+2.*position.x),-position.y*33.+2.);
+  float rise=6.+2.*position.x;
+  float k=fract(position.z+clock*(.13+.37*position.x)+depth/rise);
+  vec3 p=vec3((position.x-.5)*12.+.41*sin(k*6.),-2.1+k*rise,-position.y*33.+2.);
   if(dive>.0){
     p.x*=.51;
     p.z=-position.y*17.;
     p.y=5.6*k-1.2;
   }else if(water>.5)p.y-=2.;
+  else {
+    // Recycle each ember behind the lens. No simultaneous jumps when
+    // the streaming origin moves on, even as the rider leaves the track.
+    p.z=2.-mod(33.*position.y-along,33.);
+    p.x*=.72;
+  }
   vec4 eye=modelViewMatrix*vec4(p,1.);
   gl_Position=projectionMatrix*eye;
   float puff=step(.9,position.z);
+  float coal=(1.-water)*(1.-puff);
   gl_PointSize=clamp((.005+.03*position.y+.88*puff)*scale/max(.1,-eye.z),1.,136.);
+  if(coal>.5)gl_PointSize=clamp((.018+.083*pow(position.z,3.))*scale/max(.7,-eye.z),1.6,24.);
   if(dive>0.)gl_PointSize=clamp((.012+.038*pow(position.z,5.))*scale/max(.2,-eye.z),1.,52.);
-  vec3 light=mix(vec3(1.,.29,.016),vec3(.79,.94,1.),water);
-  tint=vec4(light, (.67-.55*puff)*sin(k*3.14159)*power*(1.+mist*2.)*(1.-smoothstep(6.,15.,-eye.z)));
+  vec3 light=mix(vec3(1.,.29,.016)+coal*vec3(.44,.23,.065),vec3(.79,.94,1.),water);
+  float sparkle=coal*(.45+.39*sin(position.y*163.+7.2*clock));
+  tint=vec4(light, (.67-.55*puff+sparkle)*sin(k*3.14159)*power*(1.-smoothstep(6.,15.+coal*7.,-eye.z))*smoothstep(.23,1.,-eye.z));
  }`,
     fragmentShader: `
  varying vec4 tint;
@@ -206,19 +217,23 @@ export function particles(scene) {
     impact(frame)
     friction(frame)
     const { d, time } = frame,
-      s = station(Math.floor(d / 8) * 8)
+      s = station(d < forest ? d : Math.floor(d / 8) * 8)
     pts.position.copy(s.origin)
-    if (frame.phase === 'WRONG' && frame.stage < 2)
-      pts.position.y += tuning.floors[frame.stage] * smooth((frame.age - 0.7) / 0.67)
+    uniforms.along.value = d - (frame.cut || 0)
+    uniforms.depth.value = frame.phase === 'WRONG' && frame.stage < 2 ? landing(frame).drop : 0
+    pts.position.y -= uniforms.depth.value
     pts.quaternion.copy(s.q)
     pts.visible = d < shrine && d > crest
     uniforms.dive.value = frame.immersion
     uniforms.clock.value = time
     uniforms.power.value =
-      d < forest ? smooth((d - crest) / 23) : frame.immersion ? 1.22 * frame.immersion : 0.53
+      d < forest
+        ? smooth((d - crest) / 23) * (frame.reduced || frame.comfort ? 0.31 : 1)
+        : frame.immersion
+          ? 1.22 * frame.immersion
+          : 0.53
     uniforms.water.value = Number(d > forest)
     uniforms.scale.value = h
-    uniforms.mist.value = 1 - smooth(Math.abs(d - veil) / 10)
   }
 }
 // In the tunnels, refract the lower edge of the frame in the heat.
@@ -295,29 +310,26 @@ export function effects(f) {
   const wind = document.getElementById('wind'),
     wipe = document.getElementById('wipe')
   const flare = phase === 'CORRECT' && stage !== 3 ? 1 - smooth(age / 0.44) : 0
-  const splash = 1 - smooth(Math.abs(d - veil) / 8) + 1.36 * (1 - smooth(Math.abs(d - shrine + 12) / 6))
+  const splash = 1.36 * (1 - smooth(Math.abs(d - shrine + 12) / 6))
   const day = 1 - smooth(Math.abs(d - forest) / 9)
   const crash =
     phase === 'WRONG' && !plunge(f)
-      ? 1 -
-        smooth(
-          Math.abs(age - (stage === 4 ? tuning.dungeonContact : riverContact)) / (stage === 4 ? 0.14 : 0.22),
-        )
+      ? 1 - smooth(Math.abs(age - contactTime(stage)) / (stage === 4 ? 0.14 : 0.16))
       : 0
   wind.style.opacity = f.comfort || reduced ? 0 : boost * 0.32
   wipe.style.background = crash ? (stage === 4 ? '#d7af86' : '#ff8c0c') : flare ? '#ffdb72' : '#eaffff'
   wipe.style.opacity =
     (reduced || f.comfort ? 0.28 : 1) *
-    (phase === 'WRONG' ? crash * (stage === 4 ? 0.33 : 0.72) : splash * 0.18 + day * 0.2 + flare * 0.42)
+    (phase === 'WRONG' ? crash * (stage === 4 ? 0.33 : 0.28) : splash * 0.18 + day * 0.2 + flare * 0.42)
 }
 
 // The sky fills only the gaps in the geometry. It matches the distant
 // cliffs at the horizon and preserves daylight directly above a tunnel.
-export function skyDome(scene, { haze, immersion }) {
+export function skyDome(scene, { haze, immersion, gorge }) {
   const sky = new T.Mesh(
     new T.PlaneGeometry(2, 2),
     new T.ShaderMaterial({
-      uniforms: { haze, immersion },
+      uniforms: { haze, immersion, gorge },
       depthWrite: false,
       vertexShader: `
       varying vec3 ray;
@@ -328,13 +340,16 @@ export function skyDome(scene, { haze, immersion }) {
       }`,
       fragmentShader: `
       uniform vec3 haze;
-      uniform float immersion;
+      uniform float immersion,gorge;
       ${passageLight}
       varying vec3 ray;
       void main(){
         float sky=mix(.14,1.,smoothstep(-.14,.28,normalize(ray).y));
         vec3 sea=mix(vec3(.012,.083,.14),vec3(.027,.39,.46),smoothstep(-.74,.75,normalize(ray).y));
-        gl_FragColor=vec4(mix(inPassage(haze*sky,-ray*120.,.45),sea,immersion),1.);
+        vec3 skyLight=haze*sky;
+        vec3 openSky=mix(vec3(.75,.94,.99),vec3(.18,.72,.93),smoothstep(-.01,.51,normalize(ray).y));
+        vec3 skyView=mix(inPassage(skyLight,-ray*120.,.45),openSky,gorge);
+        gl_FragColor=vec4(mix(skyView,sea,immersion),1.);
       }
     `,
     }),

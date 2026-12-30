@@ -11,6 +11,12 @@ import {
   cues,
   gate,
   Journey,
+  contactTime,
+  cliffLip,
+  launchTime,
+  gameOverAt,
+  lossDuration,
+  lavaPits,
   legs,
   mouth,
   pose,
@@ -37,11 +43,17 @@ import {
 import { sightline, trackKit } from '../treasure-rail/track.js'
 import { bores, canopy } from '../treasure-rail/landmarks.js'
 import { particles } from '../treasure-rail/atmosphere.js'
+import { createWorld } from '../treasure-rail/world.js'
+import { chasms } from '../treasure-rail/chasm.js'
+import { basins } from '../treasure-rail/basin.js'
 import { seal } from '../treasure-rail/seal.js'
 import { windfall } from '../treasure-rail/treasure.js'
 import { Batch, seed, surfaces } from '../treasure-rail/surface.js'
 import {
   Ray,
+  DoubleSide,
+  Raycaster,
+  Vector2,
   Texture,
   TextureLoader,
   Group,
@@ -819,7 +831,7 @@ for (const side of [-1, 1]) {
           ['ANSWER_LOCKED', 4],
           ['SUSPENSE', l.hold],
           ['PLUNGE', 1.6],
-          ['WRONG', tuning.wrong],
+          ['WRONG', lossDuration(stage)],
           ['CORRECT', 1.4],
           ['TRANSITION', 2.8],
         ]) {
@@ -1310,7 +1322,7 @@ test('the rail cutoff stays at 16 m in every stage, phase and outcome', () => {
       ['SUSPENSE', legs[stage].hold],
       ['PLUNGE', tuning.plunge],
       ['CORRECT', tuning.correct],
-      ['WRONG', tuning.wrong],
+      ['WRONG', lossDuration(stage)],
       ['TRANSITION', stage === 4 ? 2.85 : tuning.transition],
       ['FINISH', tuning.finish],
       ['RESULT', 4],
@@ -1394,10 +1406,9 @@ test('rendered fork has two local approaches, then only the chosen track and no 
       track(group, frame)
       near(mat.uniforms.sight.value, sightline(frame))
       for (const offset of [2, 7, 10, 15]) {
-        const beforeEdge = stage !== 3 || frame.d + offset < leg.verdict + 4
         assert.equal(
           hasRails(group, station(frame.d + offset)),
-          beforeEdge,
+          true,
           'Q' + (stage + 1) + ' rail at ' + age + ' s, ' + offset + ' m ahead',
         )
       }
@@ -1476,7 +1487,11 @@ test('Q1–3 show no gap until the last millisecond and only a wrong answer drop
       ['CORRECT', 0.01],
     ]) {
       track(group, { phase, stage, age, routes, cliff: phase === 'WRONG', ...pose(stage, phase, age) })
-      assert.equal(hasRails(group, station(legs[stage].takeoff + 8)), phase !== 'WRONG')
+      const edge = cliffLip(stage)
+      const rim = pose(stage, 'WRONG', launchTime(stage)).d
+      near(rim, legs[stage].takeoff + edge)
+      assert(hasRails(group, station(rim - 0.36)))
+      assert.equal(hasRails(group, station(rim + 3)), phase !== 'WRONG')
     }
   }
   for (const mesh of group.children) mesh.geometry.dispose()
@@ -1520,7 +1535,7 @@ test('Q4 uses the same fall and water impact for either verdict on the same side
   for (const side of [-1, 1]) assert.deepEqual(snapshot(side, side), snapshot(side, -side))
 })
 
-test('Q4 rails stop four metres into the plunge and return only after a successful water landing', () => {
+test('Q4 rails stop at the lip of the plunge and return only after a successful water landing', () => {
   const group = new Group(),
     mat = new MeshBasicMaterial(),
     track = trackKit(mat)
@@ -1546,11 +1561,13 @@ test('Q4 rails stop four metres into the plunge and return only after a successf
       }
       render('SUSPENSE', 5.999)
       const lip = station(verdict)
-      near(straightExtent(group, lip).max, 4, 0.02)
+      assert(straightExtent(group, lip).max >= 15)
+      assert(hasRails(group, station(verdict + 8)))
       assert(hasRails(group, station(verdict + 3.9)))
       for (const age of [0, 0.18, 0.5, 0.72, 1, 1.339, 1.34, 1.5, 1.599]) {
         render('PLUNGE', age)
-        assert(straightExtent(group, lip).max <= 4.02)
+        assert(straightExtent(group, lip).max <= 10.28)
+        if (!age) near(straightExtent(group, lip).max, 10.26, 0.02)
         assert(!hasRails(group, station(takeoff + 8)))
       }
       for (const age of [0, 0.1, 0.25, 0.75, 1.2]) {
@@ -1656,10 +1673,10 @@ test('locking the answer preserves wheel phase at any time, including timeouts',
 test('each miss lands at the actual floor, rises from the splash or stays in the cell, and holds for the title', () => {
   const cam = new PerspectiveCamera(60, 16 / 9, 0.05, 200),
     direct = lens(cam)
-  const hit = tuning.gameOver + tuning.letterImpact + 7 * tuning.letterStep
-  assert(tuning.wrong - hit > 1.55)
   for (const stage of zones.keys()) {
-    const floor = [-2.95, -11, -33, -33, -25][stage]
+    const hit = gameOverAt(stage) + tuning.letterImpact + 7 * tuning.letterStep
+    assert(lossDuration(stage) - hit > 1.55)
+    const floor = [0.95 - 4.905 * 1.92 ** 2, 0.95 - 4.905 * 2.2 ** 2, -33, -33, -25][stage]
     function draw(age, mode = {}) {
       const f = { stage, phase: 'WRONG', age, time: age, ...pose(stage, 'WRONG', age), ...mode }
       direct(f, true)
@@ -1668,12 +1685,12 @@ test('each miss lands at the actual floor, rises from the splash or stays in the
     }
     let prev = draw(0)
     const floating = []
-    for (let i = 1; i <= tuning.wrong * 120; i++) {
+    for (let i = 1; i <= lossDuration(stage) * 120; i++) {
       const age = i / 120,
         now = draw(age)
       assert(now.height > 0.27, JSON.stringify([stage, age, now.height]))
       assert(now.pos.distanceTo(prev.pos) < 0.64)
-      if (age > 1.94) {
+      if (age > gameOverAt(stage) - 0.01) {
         assert(now.height < 1.24)
         assert(Math.abs(now.view.y) < 0.2)
         floating.push(now.height)
@@ -1682,7 +1699,7 @@ test('each miss lands at the actual floor, rises from the splash or stays in the
     }
     const still = draw(4.2, { reduced: true })
     near(still.height, stage === 4 ? 1.08 : 0.67)
-    near(still.pos.distanceTo(draw(3, { comfort: true }).pos), 0)
+    near(still.pos.distanceTo(draw(gameOverAt(stage), { comfort: true }).pos), 0)
     if (stage !== 4) assert(Math.max(...floating) - Math.min(...floating) > 0.12)
     else near(draw(4.4).height, 1.08, 1e-5)
   }
@@ -1690,4 +1707,282 @@ test('each miss lands at the actual floor, rises from the splash or stays in the
   const start = landing({ stage: 3, phase: 'WRONG', age: 0 })
   near(end.drop, start.drop)
   near(end.pitch, start.pitch)
+})
+
+test('a cave miss runs out of supported track before free flight, then floats before the title', () => {
+  for (const stage of [0, 1]) {
+    const pit = lavaPits[stage]
+    const start = legs[stage].takeoff
+    const impact = [2.4, 2.68][stage]
+    near(contactTime(stage), impact)
+    near(gameOverAt(stage), impact + 0.68)
+    near(lossDuration(stage), impact + 3.28)
+    near(pit.floor, [-17.131792, -22.7902][stage])
+    near(pose(stage, 'WRONG', 0).speed, 28.5)
+    near(pose(stage, 'WRONG', pit.launch).d - start, 11.72)
+    near(pose(stage, 'WRONG', impact).d - start, pit.landing)
+    near(pose(stage, 'WRONG', impact + 0.26).d - start, pit.rest)
+    const drop = (age) => landing({ stage, age, phase: 'WRONG' }).drop
+    for (let i = 0; i <= 240; i++) {
+      const dt = ((impact - pit.launch) * i) / 240
+      const t = pit.launch + dt
+      near(drop(t), 0.5 * 9.81 * dt * dt)
+      near(pose(stage, 'WRONG', t).d - start, pit.lip + 14.5 * dt)
+      near(pose(stage, 'WRONG', t).speed, 14.5)
+    }
+    near(tuning.eye - drop(impact) - pit.floor, 0.48)
+    for (const side of [-1, 0, 1]) {
+      const ride = new Journey(undefined, () => ({ right: side ? -side : 1 }))
+      ride.start(0, stage, true)
+      if (stage === 0) ride.next(0)
+      ride.tick(4000)
+      assert.equal(ride.phase, 'ANSWERING')
+      if (side) assert(ride.select(side, 4000))
+      else ride.tick(8650)
+      ride.tick(ride.since + ride.limit() * 1000)
+      assert.equal(ride.phase, 'SUSPENSE')
+      const verdict = ride.since + 6000
+      ride.tick(verdict - 1)
+      assert.equal(ride.phase, 'SUSPENSE')
+      ride.tick(verdict)
+      assert.equal(ride.phase, 'WRONG')
+      const result = verdict + [5680, 5960][stage]
+      ride.tick(result - 1)
+      assert.equal(ride.phase, 'WRONG')
+      ride.tick(result)
+      assert.equal(ride.phase, 'RESULT')
+      assert.equal(ride.history.length, 1)
+      assert.equal(ride.score, 0)
+    }
+  }
+})
+
+test('both cliffs meet the opaque rails, clear the camera, and reset spray on replay', () => {
+  const scene = new Group()
+  const mat = new MeshBasicMaterial({ side: DoubleSide })
+  const hit = new Vector2()
+  mat.uniforms = { impact: { value: hit } }
+  const show = chasms(scene, mat)
+  const ray = new Raycaster()
+  const cam = new PerspectiveCamera(60, 16 / 9, 0.06, 166),
+    aim = lens(cam)
+  for (const stage of [0, 1]) {
+    const pit = lavaPits[stage]
+    const render = (phase, age, mode = {}) => {
+      const frame = { stage, phase, age, time: age, ...pose(stage, phase, age), ...mode }
+      show(frame)
+      scene.updateMatrixWorld(true)
+      aim(frame, true)
+      return frame
+    }
+    for (const dir of [-1, 0, 1]) {
+      routeFrame(stage ? [1, dir] : [dir])
+      render('SUSPENSE', 5.999)
+      assert(!scene.children.some((g) => g.visible))
+      render('WRONG', 0)
+      const group = scene.children.find((g) => g.visible)
+      const stone = group.getObjectByName('basalt-cliffs')
+      const pool = group.getObjectByName('magma-lake')
+      const plume = group.getObjectByName('eruption')
+      const crown = group.getObjectByName('magma-crown')
+      const chips = group.getObjectByName('basalt-and-spatter')
+      const base = station(legs[stage].takeoff)
+      near(group.position.distanceTo(base.origin), 0)
+      assert(!chips.visible && !crown.visible)
+      near(hit.y, 0)
+      const fire = pool.geometry.getAttribute('position')
+      for (let i = 0; i < fire.count; i++) near(fire.getY(i), pit.floor, 1e-6)
+      const targets = [pool, stone]
+      const down = new Vector3(0, -1, 0)
+      for (const x of [-0.75, 0, 0.75]) {
+        ray.set(base.at(x, 2, pit.lip - 1.21), down)
+        assert(ray.intersectObject(stone)[0]?.distance < 3.4)
+        ray.set(base.at(x, 2, pit.landing), down)
+        near(ray.intersectObjects(targets)[0].distance, 2 - pit.floor, 1e-5)
+      }
+      for (let i = 0; i <= 60; i++) {
+        const s = ((pit.far + 3) * i) / 60
+        const age = s / tuning.rolling
+        render(age < 1.4 ? 'CORRECT' : 'TRANSITION', age < 1.4 ? age : age - 1.4)
+        assert(!group.visible && !scene.children.some((g) => g.visible))
+      }
+      for (let i = 0; i <= 60; i++) {
+        const age = (pit.contact * i) / 60
+        render('WRONG', age)
+        assert(group.visible)
+        ray.set(cam.position, cam.getWorldDirection(new Vector3()))
+        ray.far = 0.35
+        assert(!ray.intersectObjects(targets).length, 'blocked descent at ' + age)
+      }
+      render('WRONG', 0.84)
+      assert(plume.visible && chips.count > 0 && !crown.visible)
+      const matrices = chips.instanceMatrix.array.slice()
+      render('WRONG', pit.contact + 0.38)
+      near(hit.x, 0.38)
+      assert(crown.visible && chips.count > 50)
+      assert(crown.geometry.attributes.position.array.every(Number.isFinite))
+      for (const mode of [{ reduced: true }, { comfort: true }]) {
+        render('WRONG', pit.contact + 0.38, mode)
+        assert(!plume.visible && hit.y < 0.3)
+      }
+      render('WRONG', 0.84)
+      assert.deepEqual(
+        chips.instanceMatrix.array.slice(0, chips.count * 16),
+        matrices.slice(0, chips.count * 16),
+      )
+      render('WRONG', gameOverAt(stage) + 1.03)
+      assert(!plume.visible)
+      render('SUSPENSE', 5.999)
+      assert(!group.visible && group.getObjectByName('basalt-cliffs') === stone)
+      near(hit.y, 0)
+      render('RUNNING', 0)
+      assert(!group.visible)
+      ray.far = Infinity
+    }
+  }
+  scene.traverse((m) => m.geometry?.dispose())
+  mat.dispose()
+})
+
+test('the second broken rail pivots below the wheel path only on a failed second cave', () => {
+  const group = new Group(),
+    mat = new MeshBasicMaterial(),
+    track = trackKit(mat)
+  const get = () => group.getObjectByName('snapped-rails')
+  for (const side of [-1, 0, 1]) {
+    const routes = [1, side]
+    const draw = (phase, age, stage = 1) => {
+      track(group, { stage, phase, age, routes, ...pose(stage, phase, age) })
+      return get()
+    }
+    assert(!draw('SUSPENSE', 5.999)?.visible)
+    assert(!draw('CORRECT', 0.175)?.visible)
+    const span = draw('WRONG', 0)
+    const rim = station(legs[1].takeoff + lavaPits[1].lip)
+    near(span.position.distanceTo(rim.origin), 0)
+    let prev = 0
+    for (let i = 0; i < 36; i++) {
+      draw('WRONG', 0.2 + i / 60)
+      const depth = new Vector3(0, 0, -5).applyQuaternion(span.quaternion).y
+      assert(span.visible && depth < prev)
+      prev = depth
+    }
+    assert(prev < -4.4)
+    assert(!draw('WRONG', 1)?.visible)
+    assert(!draw('WRONG', 0.17, 0)?.visible)
+  }
+  group.traverse((m) => m.geometry?.dispose())
+  mat.dispose()
+})
+
+test('normal passes keep the narrow cave or jungle, including after a fall on the identical route', () => {
+  const land = new Group()
+  const material = new MeshBasicMaterial({ side: DoubleSide })
+  const world = createWorld(land, material)
+  const cast = new Raycaster()
+  const down = new Vector3(0, -1, 0)
+  for (const stage of [0, 1, 2, 3]) {
+    const origin = legs[stage].verdict
+    const draw = (phase, age) => {
+      const cliff = phase === 'PLUNGE' || phase === 'WRONG'
+      const frame = { stage, age, phase, cliff, ...pose(stage, phase, age) }
+      world(frame, 43)
+      land.updateMatrixWorld(true)
+      const parts = land.children.filter((p) => p.visible && p.isGroup)
+      // Raycast the actual bed, ignoring hidden cached chunks and foliage.
+      const depth = (s) => {
+        const row = station(origin + s)
+        cast.set(row.at(0, 1.45), down)
+        const hit = cast.intersectObjects(parts)[0]
+        assert(hit, 'open seam at ' + s + ' in ' + stage + '/' + phase)
+        return hit.distance - 1.45
+      }
+      return { parts, depth }
+    }
+    for (const dir of [-1, 0, 1]) {
+      routeFrame(Array(stage).fill(-1).concat(dir))
+      const before = draw('SUSPENSE', 5.999)
+      assert(before.parts.length > 0)
+      assert(before.parts.every((g) => !g.userData.falling))
+      const bed = before.depth(18)
+      assert(bed < 12 && bed > 0)
+      if (stage < 3) {
+        for (let i = 0; i <= 6; i++) {
+          const t = i * 0.33
+          const pass = draw(t < 1.4 ? 'CORRECT' : 'TRANSITION', t < 1.4 ? t : t - 1.4)
+          assert(pass.parts.every((g) => !g.userData.falling))
+          assert(pass.depth(28.5 * t + 6) < 12)
+          assert(pass.depth(28.5 * t + 14) < 12)
+        }
+      }
+      const fall = draw(stage === 3 ? 'PLUNGE' : 'WRONG', 0)
+      assert(fall.parts.some((g) => g.userData.falling))
+      if (stage >= 2) assert(fall.depth(18) > 30)
+      const reset = draw('SUSPENSE', 5.999)
+      assert(reset.parts.every((g) => !g.userData.falling))
+      near(reset.depth(18), bed, 0.0001)
+    }
+  }
+  land.traverse((m) => m.geometry?.dispose())
+  material.dispose()
+})
+
+test('the river bank and daylight appear only for a real drop, including the shared fourth dive', () => {
+  const group = new Group()
+  const material = new MeshBasicMaterial({ side: DoubleSide })
+  const uniforms = (material.uniforms = { gorge: { value: 0 }, pool: { value: 0 }, ripple: { value: 0 } })
+  const update = basins(group, material)
+  const draw = (stage, phase, age) => {
+    update({ stage, phase, age })
+    group.updateMatrixWorld(true)
+    return group.children.filter((part) => part.visible)
+  }
+  const clear = (stage, phase, age) => {
+    assert.equal(draw(stage, phase, age).length, 0)
+    for (const param of Object.values(uniforms)) near(param.value, 0)
+  }
+  const cast = new Raycaster()
+  for (const stage of [2, 3]) {
+    const drop = stage === 2 ? 'WRONG' : 'PLUNGE'
+    for (const dir of [1, 0, -1]) {
+      routeFrame(Array(stage).fill(1).concat(dir))
+      clear(stage, 'SUSPENSE', tuning.suspense - 0.001)
+      const border = draw(stage, drop, 0)
+      assert.equal(border.length, 1)
+      near(uniforms.gorge.value, 0)
+      assert.equal(draw(stage, drop, 0.62)[0], border[0])
+      near(uniforms.gorge.value, 1)
+      near(uniforms.pool.value, 0)
+      // Above the river every sight line toward the far shore meets
+      // a real wall, cascade or ledge, even high up by the canopy.
+      const base = station(pose(stage, 'WRONG', tuning.wrong).d)
+      for (const h of [2, 9, 16, 25, 31]) {
+        for (const x of [-6, -3, 0, 3, 6]) {
+          cast.set(base.at(x, tuning.floors[stage] + h), base.f)
+          const hit = cast.intersectObjects(border)[0]
+          assert(
+            hit?.distance > 1 && hit.distance < 17,
+            JSON.stringify({ stage, dir, h, x, d: hit?.distance }),
+          )
+        }
+      }
+      draw(stage, drop, tuning.plunge)
+      near(uniforms.pool.value, 1)
+      const ripple = uniforms.ripple.value
+      if (stage === 3) {
+        assert.equal(draw(stage, 'WRONG', 0)[0], border[0])
+        near(uniforms.ripple.value, ripple)
+        near(uniforms.pool.value, 1)
+        near(uniforms.gorge.value, 1)
+      }
+      clear(stage, 'CORRECT', 0)
+      clear(stage, 'TRANSITION', 0.25)
+      clear(stage, 'RUNNING', 0)
+      assert.equal(draw(stage, drop, 0.45)[0], border[0])
+      clear(0, 'WRONG', 2)
+    }
+  }
+  assert.equal(group.children.length, 2)
+  group.traverse((m) => m.geometry?.dispose())
+  material.dispose()
 })

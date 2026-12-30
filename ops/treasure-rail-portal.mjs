@@ -1,7 +1,7 @@
 // Patch this game's existing authenticated row and accepted revision only.
 // All other resources come from the current asobiroom-dev deployment.
 export function updateRail(source, build, bytes, updated) {
-  const previous = 'd67660ed6a02b8acff9497f5dd1127321b9ab71f'
+  const previous = '1b3fb1ab1e1074019ad21e1afcb97ef3c5459a84'
   if (
     !/^[0-9a-f]{40}$/.test(build) ||
     !Number.isSafeInteger(bytes) ||
@@ -30,9 +30,9 @@ export function updateRail(source, build, bytes, updated) {
       JSON.stringify({ 'treasure-rail': { updated: date, changes, bytes: size, revision } }),
     ).slice(2, -2)
   const old = info(
-    '2026-12-30T01:50:12.096Z',
-    '洞窟と密林のカーブで岩や葉が手前のレールを隠さないよう、分岐の形と植生を調整しました。',
-    3701635,
+    '2026-12-30T05:12:21.962Z',
+    '鎖の出題板とカウント、正解の光を一新。カーブに火花が散り、川底で石の封印が割れ、宝箱から金貨が飛び出します。',
+    3719193,
     previous,
   )
   for (const key of [row, cover, old]) once(source, key)
@@ -43,7 +43,7 @@ export function updateRail(source, build, bytes, updated) {
       old,
       info(
         updated,
-        '鎖の出題板とカウント、正解の光を一新。カーブに火花が散り、川底で石の封印が割れ、宝箱から金貨が飛び出します。',
+        '洞窟と密林では落ちるときだけ崖が現れます。溶岩への落下と川の滝を描き直し、ゲームオーバーに新しいジングルを加えました。',
         bytes,
         build,
       ),

@@ -71,11 +71,16 @@ with sync_playwright() as p:
               const beyond = station(leg.takeoff+8)
               const direction = camera.getWorldDirection(new Vector3())
               const view = {segments:0, left:false, right:false, waterRail:false,
+                            lava:false, river:false, broken:false, cut:false,
                             forwardY:direction.y,
                             yaw:Math.atan2(direction.dot(fork.r),direction.dot(fork.f)),
                             bank:new Vector3(1,0,0).applyQuaternion(camera.quaternion).y}
               const point=new Vector3()
               scene.traverseVisible(obj => {
+                view.lava ||= obj.name==='lava-chasm'
+                view.river ||= obj.name==='river-bank'
+                view.broken ||= obj.name==='snapped-rails'
+                view.cut ||= obj.userData.falling===true
                 if (!obj.isMesh || !Object.hasOwn(obj.userData,'high')) return
                 view.segments++
                 const {position,finish} = obj.geometry.attributes
@@ -272,6 +277,7 @@ with sync_playwright() as p:
         if not args.dom:
             view=pg.evaluate('railView')
             assert abs(view['yaw'] - selected*1.186824)<.001 and abs(view['bank'])<.001,view
+            assert not any(view[k] for k in ['lava','river','broken','cut']), view
         if stage==3:
             # Every answer, including a timeout, must leave the track and
             # hit the water before the state or camera can reveal the result.
@@ -286,6 +292,7 @@ with sync_playwright() as p:
                 if not args.dom:
                     view = pg.evaluate('railView')
                     assert not view['waterRail'] and abs(view['bank'])<.001,view
+                    assert view['river'] and view['cut'] and not view['lava'], view
                     if ms==1250:
                         assert view['forwardY']<-.56,view
                 if ms in (720,1340):
@@ -321,6 +328,12 @@ with sync_playwright() as p:
         result = step(1,'CORRECT' if success else 'WRONG')
         assert result['win']==success and result['cliff']==(not success),result
         assert (result['score']>s['score'] if success else result['score']==s['score']),result
+        if not args.dom:
+            view = pg.evaluate('railView')
+            assert view['lava']==(stage<2 and not success), view
+            assert view['broken']==(stage==1 and not success), view
+            assert view['river']==(stage in [2,3] and not success), view
+            assert view['cut']==(stage<4 and not success), view
         if stage==4:
             assert abs(result['speed']-4.5)<1e-6,result
             assert abs(result['d']-crossing['d']-(43.8 if success else 30.3))<1e-6,result
@@ -333,6 +346,12 @@ with sync_playwright() as p:
         if success:
             step(460,'CORRECT')
             assert pg.locator('#stamp').is_visible()
+            if not args.dom:
+                view = pg.evaluate('railView')
+                assert not any(view[k] for k in ['lava','river','broken','cut']), view
+                if stage < 3:
+                    assert view['segments'] and abs(view['forwardY'])<.06, view
+                    snap(key+'-straight')
             if stage==3:
                 snap(key+'-exit')
             finish_phase(1400,'TRANSITION')
@@ -347,6 +366,11 @@ with sync_playwright() as p:
             else:
                 finish_phase(3800,'RESULT' if s['practice'] else 'RUNNING')
         else:
+            delay = [1130,1410,0,0,0][stage]
+            if stage < 2:
+                assert pg.locator('#hud').is_hidden()
+                finish_phase(395,'WRONG')
+                snap(key+'-rim')
             if stage == 2:
                 step(840,'WRONG')
                 snap('gorge')
@@ -358,15 +382,23 @@ with sync_playwright() as p:
             if stage == 2:
                 step(350,'WRONG')
                 snap('splash')
-            finish_phase(1910,'WRONG')
+            if stage < 2:
+                hit = [2400,2680][stage]
+                finish_phase(hit-480,'WRONG')
+                snap(key+'-descent')
+                finish_phase(hit,'WRONG')
+                assert pg.locator('#reveal').is_hidden()
+                finish_phase(hit+340,'WRONG')
+                snap(key+'-magma')
+            finish_phase(1910+delay,'WRONG')
             assert pg.locator('#reveal').is_hidden()
             snap(key+'-landed')
-            finish_phase(1949,'WRONG')
+            finish_phase(1949+delay,'WRONG')
             assert pg.locator('#reveal').is_hidden()
-            finish_phase(2210,'WRONG')
+            finish_phase(2210+delay,'WRONG')
             assert pg.locator('#reveal strong').text_content()=='GAME OVER'
             assert pg.locator('#reveal strong i').count()==8
-            finish_phase(2930,'WRONG')
+            finish_phase(2930+delay,'WRONG')
             assert pg.locator('#hud').is_hidden() and pg.locator('#pause').is_visible()
             snap(key+'-over')
             if stage == 4:
@@ -374,7 +406,7 @@ with sync_playwright() as p:
                 freeze = state()
                 assert freeze['paused'] and step(1020,'WRONG')['age']==freeze['age']
                 tap('#break [data-close]')
-            finish_phase(4549,'WRONG')
+            finish_phase(4549+delay,'WRONG')
             assert pg.locator('#reveal').is_visible()
             step(1,'RESULT')
             assert pg.locator('#log .miss').count()==1

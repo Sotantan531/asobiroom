@@ -10,7 +10,8 @@ const p = (x, y, forward) => new Vector3(x, y, -forward)
 
 function flow(batch, x, z, width, h, m, rand) {
   // A lip, a broken vertical curtain and a flared foot at the pool.
-  const n = 18
+  const upper = h > 10
+  const n = Math.max(18, Math.ceil(h * 1.55))
   let prev
   for (let j = 0; j <= n; j++) {
     const t = j / n,
@@ -20,12 +21,13 @@ function flow(batch, x, z, width, h, m, rand) {
       const u = i / 7 - 1
       const d =
         z +
-        1.6 * t ** 8 -
+        (upper ? 3.16 * t ** 18 : 1.6 * t ** 8) -
         0.44 * (1 - t) ** 9 +
         0.085 * Math.sin(u * 17 + t) +
         0.051 * Math.sin(u * 31 + 5 * t)
-      const w = width * (0.86 + 0.27 * (1 - t) ** 3 + 0.06 * Math.cos(t * 16))
-      const at = p(x + u * w, level - 0.19 + 0.052 * rand(), d)
+      const w = width * (0.75 + 0.4 * (1 - t) ** 3 + 0.18 * t ** 12 + 0.072 * Math.cos(t * 16 + x))
+      const drift = upper ? -0.31 * Math.sign(x) * (1 - t) ** 2 + 0.05 * Math.sin(19 * t) : 0
+      const at = p(x + u * w + drift, level - 0.19 + 0.052 * rand(), d)
       row.push(batch.vertex(at, w * u * 0.54, level * 0.34, m))
       if (prev && i) batch.quad(prev[i - 1], prev[i], row[i], row[i - 1])
     }
@@ -51,16 +53,72 @@ function grove(batch, root, size, rand) {
   }
 }
 
+// The far bank rises all the way to the canopy. Its upper cascades feed
+// the shorter falls in front, on either side of the splashdown.
+function headwall(batch, stage) {
+  const rand = seed(497 + stage)
+  const stream = stage === 2 ? 3.2 : -3.2
+  for (let i = -9; i <= 9; i++) {
+    const x = i * 1.94,
+      z = 14 + rand() * 1.32,
+      rim = Math.abs(x - stream) < 2.6 || Math.abs(x + stream * 1.35) < 1.62,
+      h = rim ? 32.4 : 33 + rand() * 6
+    loft(
+      batch,
+      p(x, 0, z),
+      [
+        [-2, 2.37],
+        [6, 2.16],
+        [10, 2.25],
+        [18, 2],
+        [19, 2.3],
+        [25, 1.79],
+        [h - 2, 2.17],
+        [h, 1.89],
+        [h + 0.48, 0.02],
+      ],
+      9,
+      7,
+      rand,
+      0.12,
+      1.1,
+      0.71,
+    )
+    if (!rim) {
+      for (const y of [11, 20, h]) {
+        const height = y + rand() * 1.64
+        boulder(batch, p(x, height - 1.4, z - 1.43), 1.24 + rand(), 2.16, 7, rand, 0.83)
+        grove(batch, p(x, height, z - 2.54), 1.9 + rand(), rand)
+      }
+    }
+    grove(batch, p(x, h + 0.3, z + 0.94), 3.4, rand)
+  }
+  for (const [x, width] of [
+    [stream, 2.16],
+    [-stream * 1.35, 1.18],
+  ]) {
+    flow(batch, x, 11.1, width, 33, 10, rand)
+    for (const side of [-1, 1]) {
+      const offset = x + side * width * 1.18
+      for (const y of [19, 31.7]) {
+        const toe = p(offset, y, 12.42)
+        boulder(batch, toe, 1.24, 2.88, 7, rand, 0.88)
+        grove(batch, p(offset, y + 1.94, 11.66), 1.44, rand)
+      }
+    }
+  }
+  flow(batch, stream * 1.68, 11.16, 0.32, 33, 10, rand)
+}
+
 function shore(stage, material) {
   const batch = new Batch(),
     rand = seed(1512 + stage)
-  const jungle = stage >= 2
-  const z = jungle ? 8.4 : 7.8
-  const stone = jungle ? 7 : 0
+  const z = 8.4
+  const stone = 7
   // Broken columns and interlocking ledges behind the falls.
   for (let i = -6; i <= 6; i++) {
     const x = i * 1.32,
-      y = jungle ? 6 + rand() * 6 : 5 + rand() * 5
+      y = 6 + rand() * 6
     const location = p(x, -0.5, z + 2.36 + rand() * 0.65)
     loft(
       batch,
@@ -79,39 +137,22 @@ function shore(stage, material) {
       0.92,
       0.56,
     )
-    if (jungle) grove(batch, p(x, 3.4 + rand() * 2, z + 0.86), 1.85, rand)
+    grove(batch, p(x, 3.4 + rand() * 2, z + 0.86), 1.85, rand)
   }
   for (const side of [-1, 1]) {
     const big = (stage % 2 ? -1 : 1) === side
     const fallX = side * (big ? 2.7 : 3.74)
-    const width = (big ? 1.15 : 0.62) * (jungle ? 1.37 : 0.83)
-    const height = jungle ? 6.6 : 5.3
-    flow(batch, fallX, z - 0.74, width, height, jungle ? 10 : 9, rand)
-    flow(batch, fallX + side * width * 1.34, z - 0.51, width * 0.16, height, jungle ? 10 : 9, rand)
+    const width = (big ? 1.15 : 0.62) * 1.37
+    const height = 6.6
+    flow(batch, fallX, z - 0.74, width, height, 10, rand)
+    flow(batch, fallX + side * width * 1.34, z - 0.51, width * 0.16, height, 10, rand)
     for (let i = 0; i < 10; i++) {
       const f = rand() * 6 + 0.32
       const x = side * (2.36 + rand() * 1.25 + f * 0.37)
       const size = 0.44 + rand() * 0.8
-      const h = size * (jungle ? 1.2 : 1.65)
+      const h = size * 1.2
       boulder(batch, p(x, -0.37, f), size, h, stone, rand, 0.69)
-      if (jungle && i % 2 === 0) grove(batch, p(x, h * 0.72 - 0.38, f), size * 1.45, rand)
-      if (!jungle && i % 3 === 0)
-        loft(
-          batch,
-          p(x, 0, f),
-          [
-            [-0.38, 0.62],
-            [0.67, 0.46],
-            [1.66, 0.24],
-            [2.68 + rand(), 0.018],
-          ],
-          8,
-          0,
-          rand,
-          0.21,
-          0.83,
-          0.64,
-        )
+      if (i % 2 === 0) grove(batch, p(x, h * 0.72 - 0.38, f), size * 1.45, rand)
     }
     for (let i = 0; i < 7; i++) {
       const x = side * (0.4 + rand() * 1.8)
@@ -125,27 +166,26 @@ function shore(stage, material) {
         0.72,
       )
     }
-    if (jungle) {
-      const trunk = p(side * 4.26, 0.07, 5.09)
-      loft(
-        batch,
-        trunk,
-        [
-          [-1, 0.36],
-          [0.8, 0.27],
-          [2.3, 0.19, -side * 0.49],
-          [3.74, 0.12, -side * 1.1],
-        ],
-        10,
-        1,
-        rand,
-        0.12,
-        0.64,
-        0,
-      )
-      grove(batch, p(side * 3.16, 3.76, 5.09), 2.32, rand)
-    }
+    const trunk = p(side * 4.26, 0.07, 5.09)
+    loft(
+      batch,
+      trunk,
+      [
+        [-1, 0.36],
+        [0.8, 0.27],
+        [2.3, 0.19, -side * 0.49],
+        [3.74, 0.12, -side * 1.1],
+      ],
+      10,
+      1,
+      rand,
+      0.12,
+      0.64,
+      0,
+    )
+    grove(batch, p(side * 3.16, 3.76, 5.09), 2.32, rand)
   }
+  headwall(batch, stage)
   return batch.build(material)
 }
 
@@ -153,14 +193,17 @@ export function basins(group, material) {
   const pools = []
   return (frame) => {
     const { phase, stage, age } = frame
-    const active = phase === 'WRONG' && stage < 4
-    const time = age + (stage === 3 ? tuning.plunge : 0) - tuning.riverContact
+    const active = (stage === 3 && phase === 'PLUNGE') || (phase === 'WRONG' && (stage === 2 || stage === 3))
+    const flight = age + (stage === 3 && phase === 'WRONG' ? tuning.plunge : 0)
+    const time = flight - tuning.riverContact
+    material.uniforms.gorge.value = active ? smooth((flight - 0.045) / tuning.riverLaunch) : 0
     material.uniforms.pool.value = active ? smooth((time + 0.28) / 0.49) : 0
     material.uniforms.ripple.value = active ? Math.max(time, 0) : 0
     for (const mesh of pools) if (mesh) mesh.visible = false
     if (!active) return
     if (!pools[stage]) {
       pools[stage] = shore(stage, material)
+      pools[stage].name = 'river-bank'
       group.add(pools[stage])
     }
     const mesh = pools[stage]

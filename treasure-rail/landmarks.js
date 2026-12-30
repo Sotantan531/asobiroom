@@ -127,6 +127,36 @@ export function canopy(batch, s, rand) {
     }
   }
 }
+// The roots stay on the approach bank, even when the trail beyond it
+// breaks away. The branches lean out over the last few sleepers.
+export function overhang(batch, s, rand) {
+  const { at, f } = station(s)
+  const yaw = Math.atan2(f.x, f.z)
+  for (const side of [-1, 1]) {
+    let joint = at(4.6 * side, -1.8)
+    for (let i = 0; i < 3; i++) {
+      const x = side * (4.35 - i * 1.61)
+      const crown = at(x, 5.4 - 0.71 * i + rand() * 0.24, 0.45 + i * 3.24 + side * 0.63)
+      const w = 0.54 - i * 0.204
+      batch.beam(joint, crown, w, w, 1, 0.71, 0)
+      joint = crown
+      for (let j = 0; j < 10; j++) {
+        const a = yaw + (tau * (j + rand() * 0.38)) / 10
+        blade(
+          batch,
+          crown,
+          a,
+          2.35 + rand() * 1.39,
+          -0.52 + rand() * 1.14,
+          0.58 + 0.4 * rand(),
+          rand(),
+          rand,
+          j % 4 === 0,
+        )
+      }
+    }
+  }
+}
 export function garden(batch, s, rand, setback = 0) {
   const { at } = station(s)
   for (const k of [-1, 1]) {
