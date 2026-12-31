@@ -3,7 +3,7 @@
 Production uses the existing `asobiroom-stats` Worker and its existing `DB` D1 binding.
 
 - Entrypoint: `stats-worker.mjs` (uploaded as `worker.js`).
-- ES modules alongside the entrypoint: `sports-ranks.mjs`, `yacht-replay.mjs`, `yacht-faces.mjs`, `player-identity.mjs`, `stats-rollup-queries.mjs`.
+- ES modules alongside the entrypoint: `sports-ranks.mjs`, `yacht-replay.mjs`, `yacht-faces.mjs`, `yacht-faces-v3.mjs`, `player-identity.mjs`, `stats-rollup-queries.mjs`.
 - Apply `sports-schema.sql` once before deploying; it only creates new tables/indexes.
 - Retain all existing bindings, routes and compatibility settings. The deployed compatibility date is `2026-11-13`.
 - `GET /api/sports-ranks?board=...` returns the top 20 personal bests.
@@ -27,3 +27,12 @@ Keep the existing board, records, profile authentication, limit and schema.
 Preserve the private Worker binding `YACHT_ROLL_KEY` (32 random bytes encoded
 as text) across updates. A missing key returns 503 for Yacht POSTs.
 Coordinate changes with the game bundle and sports-ranking.js.
+
+### Public solver 3
+
+Deploy the compatible stats Worker first. A start with `physics: 3` uses the
+v3 table. Old public pages omit the field and keep v1, including when they
+fetch a new copy of the shared JS. Version 2 was private to DEV. Validate
+against the version in the signed ticket through the last turn. Both public
+versions share one leaderboard. Keep both tables and the signing key during
+a Pages rollback so queued scores remain valid for the full 24-hour lifetime.

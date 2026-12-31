@@ -8,7 +8,7 @@ from pathlib import Path
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 
-root=Path(__file__).resolve().parents[2]
+root=Path(os.environ.get('YACHT_PUBLIC_ROOT',Path(__file__).resolve().parents[2]))
 out=Path(os.getenv('CAPTURES',root/'yacht/dist/screens'))
 out.mkdir(exist_ok=True,parents=True)
 class Handler(SimpleHTTPRequestHandler):
@@ -86,6 +86,8 @@ try:
     p.tap('#again')
     p.wait_for_selector('#roll:enabled')
     ranks=[x for path,x in posts if path=='/api/sports-ranks' and x.get('action')!='start']
+    starts=[x for path,x in posts if path=='/api/sports-ranks' and x.get('action')=='start' and x['id']==ranks[0]['id']]
+    assert len(starts)==1 and starts[0]['physics']==ranks[0]['proof']['v']==3
     assert list(map(len,ranks[0]['proof']['turns']))==[2]+[1]*11
     assert len(ranks)==1 and ranks[0]['score']==score and len(ranks[0]['hands'])==12
     print('single submission and retry PASS',flush=True)

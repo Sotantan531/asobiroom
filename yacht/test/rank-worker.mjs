@@ -14,6 +14,7 @@ const modules = [
   'sports-ranks.mjs',
   'yacht-replay.mjs',
   'yacht-faces.mjs',
+  'yacht-faces-v3.mjs',
 ]
 const board = 'yacht-solo-v1'
 const origin = 'https://asobiroom.net'
@@ -63,18 +64,29 @@ for (const signed of [false, true])
       assert.deepEqual(await call(req, 503), { error: 'ranking_unavailable' })
       return
     }
-    const ticket = await call(req)
-    const row = await play(ticket, req, 3)
-    const altered = structuredClone(row)
-    altered.proof.turns[9][1][3] ^= 1
-    await call(altered, 400)
-    await call({ ...row, proof: undefined }, 400)
+    for (const physics of [2, '3', 4, null]) await call({ ...req, physics }, 400)
+    const legacy = await call(req)
+    const next = { ...req, id: crypto.randomUUID(), physics: 3 }
+    const current = await call(next)
+    assert.equal(legacy.v, 1)
+    assert.equal(current.v, 3)
+    // An offline tab can finish a v1 match after another tab submits v3.
+    const rows = [await play(current, next, 3), await play(legacy, req, 3)]
+    for (const row of rows) {
+      const altered = structuredClone(row)
+      altered.proof.turns[9][1][3] ^= 1
+      await call(altered, 400)
+      await call({ ...row, proof: undefined }, 400)
+      await call({ ...row, proof: { ...row.proof, v: row.proof.v === 3 ? 1 : 3 } }, 400)
+    }
     assert.deepEqual(await call(), [])
-    assert.deepEqual(await call(row), { saved: true })
-    assert.deepEqual(await call(row), { saved: true, duplicate: true })
+    for (const row of rows) {
+      assert.deepEqual(await call(row), { saved: true })
+      assert.deepEqual(await call(row), { saved: true, duplicate: true })
+    }
     const top = await call()
     assert.equal(top.length, 1)
-    assert.equal(top[0].score, row.score)
+    assert.equal(top[0].score, Math.max(...rows.map((r) => r.score)))
     assert.equal(top[0].name, auth.name)
     assert.doesNotMatch(JSON.stringify(top), /proof|sessionToken|playerId|turns|draws/)
   })

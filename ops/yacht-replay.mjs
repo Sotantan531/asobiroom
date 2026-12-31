@@ -54,14 +54,14 @@ export async function issueRolls(secret, owner, id, v = 1) {
   return { v, time, axes, draws: btoa(String.fromCharCode(...new Uint8Array(bytes))) };
 }
 
-export async function verifyRolls(secret, owner, entry, previewTables) {
+export async function verifyRolls(secret, owner, entry, tables) {
   const { id, proof, hands, mode, board } = entry;
   requireValid(board === 'yacht-solo-v1' && mode === 'solo' && Array.isArray(hands) && hands.length === 12);
   const { v, time, axes, draws, turns } = proof ?? {};
   const age = Date.now() - time;
-  // The shared standings service has only the original table. The DEV
-  // Worker supplies a fixed set of loaders, never a client-provided table.
-  requireValid(supported(v) && (v === 1 || typeof previewTables?.[v] === 'function'));
+  // Each service explicitly enables its own versions beyond the original.
+  // Only load the signed version, after verifying the player and ticket.
+  requireValid(supported(v) && (v === 1 || typeof tables?.[v] === 'function'));
   requireValid(Number.isSafeInteger(time) && age >= 0 && age <= lifetime);
   requireValid(
     typeof draws === 'string' && draws.length === 88 && Array.isArray(turns) && turns.length === 12,
@@ -75,7 +75,7 @@ export async function verifyRolls(secret, owner, entry, previewTables) {
   requireValid(
     await crypto.subtle.verify('HMAC', await signingKey(secret), bytes, message(owner, id, time, axes, v)),
   );
-  const table = v === 1 ? faces : (await previewTables[v]()).faces;
+  const table = v === 1 ? faces : (await tables[v]()).faces;
   requireValid(typeof table === 'string' && table.length === faces.length);
   for (let t = 0; t < 12; t++) {
     const rows = turns[t];

@@ -10,7 +10,7 @@ const previewTables = __YACHT_PUBLIC__
   ? undefined
   : {
       2: () => import('./faces-v2.ts'),
-      3: () => import('./faces-v3.ts'),
+      3: () => import('../../ops/yacht-faces-v3.mjs'),
     }
 const validToken = (t: unknown): t is string => typeof t === 'string' && /^[a-f\d-]{36}$/.test(t)
 const clean = (v: unknown) =>

@@ -1,5 +1,5 @@
 type ReplayVersion = 1 | 2 | 3;
-type PreviewTables = Record<Exclude<ReplayVersion, 1>, () => Promise<{ faces: string }>>;
+type Tables = Partial<Record<Exclude<ReplayVersion, 1>, () => Promise<{ faces: string }>>>;
 
 export function issueRolls(
   secret: string,
@@ -11,5 +11,5 @@ export function verifyRolls(
   secret: string,
   owner: string,
   entry: unknown,
-  previewTables?: PreviewTables,
+  tables?: Tables,
 ): Promise<void>;

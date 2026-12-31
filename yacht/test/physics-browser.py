@@ -4,6 +4,7 @@ Uses the same installed Python Playwright and Chromium as ops/capture-covers.py.
 The local origin serves only the solver assets, without a game or backend.
 """
 import json
+import os
 import subprocess
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -12,7 +13,9 @@ from threading import Thread
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
-PUBLIC = ROOT / "dist/public"
+release = os.getenv("YACHT_TEST_PUBLIC") == "1"
+PUBLIC = (Path(os.getenv("YACHT_PUBLIC_ROOT", ROOT.parent)) / "yacht/compiled" if release
+          else ROOT / "dist/public")
 CORPUS = [
     dict(seed=(0xA592F8ED * i) % (2**32), count=1 + i % 5, strength=(i // 5) / 7)
     for i in range(40)
@@ -69,8 +72,15 @@ def main():
             summary(simulate(seed,count,strength,true,version))
         )))
     """.replace("SUMMARY", SUMMARY)
+    # A pre-update public tab calls the new Worker without a version.
+    # New public tabs always supply one. Exercise both paths.
+    inputs = CORPUS
+    if release:
+        inputs = [{'version': 3, **c} for c in CORPUS]
+        inputs += [dict(seed=691525041, count=5, strength=.5), dict(seed=1234, count=1, strength=.875)]
+    reference = [{'version': 1, **c} for c in inputs] if release else inputs
     expected = json.loads(subprocess.check_output(
-        ["node", "--input-type=module", "-e", js, json.dumps(CORPUS)], cwd=ROOT
+        ["node", "--input-type=module", "-e", js, json.dumps(reference)], cwd=ROOT
     ))
     run = """async inputs=>{
         const worker=new Worker('./thrower.js',{type:'module'})
@@ -100,10 +110,10 @@ def main():
         try:
             page = browser.new_page()
             page.goto("http://127.0.0.1:%d/" % httpd.server_port)
-            actual = page.evaluate(run, CORPUS)
+            actual = page.evaluate(run, inputs)
             for i, row in enumerate(expected):
-                assert actual[i][0] == row, f"worker replay drift at {CORPUS[i]}"
-                assert actual[i][1] == row, f"fallback replay drift at {CORPUS[i]}"
+                assert actual[i][0] == row, f"worker replay drift at {inputs[i]}"
+                assert actual[i][1] == row, f"fallback replay drift at {inputs[i]}"
             print(f"{len(expected)} exact replays in Chromium {browser.version} worker, fallback and Node")
         finally:
             browser.close()

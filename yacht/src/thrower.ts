@@ -2,7 +2,9 @@ import { initPhysics, simulate, type ThrowInput } from './physics.ts'
 
 export async function compute({ seed, count, strength, version }: ThrowInput) {
   await initPhysics()
-  return simulate(seed, count, strength, true, version)
+  // A cached public page may fetch this module after the Pages update.
+  // Before versioned throws, every public ticket used solver 1.
+  return simulate(seed, count, strength, true, __YACHT_PUBLIC__ && version === undefined ? 1 : version)
 }
 
 if (typeof document === 'undefined') {

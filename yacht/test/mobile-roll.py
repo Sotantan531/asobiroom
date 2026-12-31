@@ -40,6 +40,11 @@ window.Worker=class extends worker {
     this.addEventListener('message', e => {
       if (!e.data.result?.faces) return
       qa.hands.push(e.data.result.faces)
+      if (qa.stale) {
+        // Simulate an old cached throwing module that ignored the version.
+        delete e.data.result.version
+        e.data.result.faces = e.data.result.faces.map(x => 7 - x)
+      }
       if (qa.dropReply) {
         qa.dropReply=false
         e.stopImmediatePropagation()
@@ -152,8 +157,7 @@ def gestures(p):
     state = p.evaluate('[qa.afterEnd,qa.calls.length,qa.timestamps]')
     assert state == [False, 1, 1], state
     assert hand['dice'] == p.evaluate('qa.hands[0]')
-    if dev:
-        assert p.evaluate('qa.calls[0].version===3')
+    assert p.evaluate('qa.calls[0].version===3')
     print('Touchend alone releases the cup, missing audio timestamp is harmless', flush=True)
 
     p.keyboard.press('2')
@@ -194,6 +198,16 @@ def gestures(p):
     assert p.evaluate('qa.missed') and next_hand['round'] == 2
     assert next_hand['players'][0]['card'][6] == sum(faces)
     print('Lost animation frame, scoring and next turn PASS', flush=True)
+
+
+def stale_module(p):
+    p.evaluate('qa.stale=true')
+    p.tap('#roll')
+    hand = finished(p, 1)
+    assert p.evaluate("qa.calls.length===1 && qa.hands.length===1 && qa.calls[0].version===3")
+    assert p.evaluate("performance.getEntriesByType('resource').some(r=>r.name.includes('thrower.js') && r.name.includes('retry='))")
+    assert hand['dice'] == p.evaluate('qa.hands[0]')
+    print('Stale worker ignored, exact input recovered by a fresh module PASS', flush=True)
 
 
 def retry(p):
@@ -241,7 +255,7 @@ with (
     )
     print('Chromium', browser.version, flush=True)
     try:
-        for scenario in [gestures, retry]:
+        for scenario in [gestures, stale_module, retry]:
             p = start(browser, no_worker=scenario is retry)
             try:
                 scenario(p)

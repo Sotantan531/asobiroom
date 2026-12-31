@@ -9,12 +9,14 @@ class Task<I, T> {
   private id = 0
   private waiting = new Map<number, Waiter<T>>()
   private url: string
+  private accepts?: (input: I, output: T) => boolean
   private local = false
   private disposed = false
-  constructor(name: string) {
+  constructor(name: string, accepts?: (input: I, output: T) => boolean) {
     // Both the worker and the on-demand fallback are the same ES module,
     // adjacent to main.js in either the DEV or the Pages build.
     this.url = new URL(name + (__YACHT_PUBLIC__ ? '?v=' + __REV__ : ''), import.meta.url).href
+    this.accepts = accepts
   }
 
   init() {
@@ -48,6 +50,13 @@ class Task<I, T> {
     this.waiting.clear()
   }
 
+  private freshUrl() {
+    const url = new URL(this.url)
+    url.searchParams.set('retry', String(++this.id))
+    this.url = url.href
+    this.local = false
+  }
+
   async run(input: I): Promise<T> {
     this.init()
     const worker = this.worker
@@ -57,10 +66,15 @@ class Task<I, T> {
         if (this.waiting.has(id)) this.unavailable()
       }, 3000)
       try {
-        return await new Promise<T>((resolve, reject) => {
+        const result = await new Promise<T>((resolve, reject) => {
           this.waiting.set(id, { resolve, reject })
           worker.postMessage({ ...input, id })
         })
+        if (!this.accepts || this.accepts(input, result)) return result
+        // During a Pages update a stale worker may still use the previous
+        // physics. Never commit its result to a different ticket.
+        this.unavailable()
+        this.freshUrl()
       } catch {
         if (this.worker === worker) this.unavailable()
       } finally {
@@ -74,19 +88,18 @@ class Task<I, T> {
     if (this.disposed) throw Error('Disposed')
     let timer = 0
     try {
-      return await Promise.race([
+      const result = await Promise.race([
         import(this.url).then((module) => module.compute(input) as Promise<T> | T),
         new Promise<never>((_, reject) => {
           timer = clock.setTimeout(() => reject(new Error('Module unavailable')), 8000)
         }),
       ])
+      if (this.accepts && !this.accepts(input, result)) throw Error('Module version mismatch')
+      return result
     } catch (error) {
       // Failed imports/initializations are cached by the module loader.
       // Explicit retry should be able to recover once connectivity returns.
-      const url = new URL(this.url)
-      url.searchParams.set('retry', String(++this.id))
-      this.url = url.href
-      this.local = false
+      this.freshUrl()
       throw error
     } finally {
       clock.clearTimeout(timer)
@@ -99,5 +112,8 @@ class Task<I, T> {
   }
 }
 
-export const physics = new Task<ThrowInput, Throw>('./thrower.js')
+export const physics = new Task<ThrowInput, Throw>(
+  './thrower.js',
+  (input, shot) => shot.version === input.version,
+)
 export const cpu = new Task<{ game: Game; level: number }, Decision>('./brain.js')

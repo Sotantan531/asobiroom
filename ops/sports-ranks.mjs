@@ -1,6 +1,8 @@
 import { issueRolls, verifyRolls } from './yacht-replay.mjs';
 
 const YACHT = 'yacht-solo-v1';
+// Unversioned starts are from pre-update tabs. Version 2 was DEV-only.
+const yachtTables = { 3: () => import('./yacht-faces-v3.mjs') };
 const BOARDS=new Set([YACHT,'impact-normal-v1','impact-hard-v1','bowling-standard-v1']);
 
 // Keep scoring independent from the required POST replay check. See
@@ -59,13 +61,14 @@ export async function sportsRanks(request,env,url,helpers){const {json,payload,i
  try {
    if (start) {
      if (d.mode !== 'solo' || 'score' in d || 'hands' in d || 'proof' in d) throw Error('start');
+     if (d.physics !== undefined && d.physics !== 3) throw Error('physics');
    } else {
      record = validateSports(d);
-     if (yacht) await verifyRolls(env.YACHT_ROLL_KEY,d.playerId,d);
+     if (yacht) await verifyRolls(env.YACHT_ROLL_KEY,d.playerId,d,yachtTables);
    }
  } catch { return json({error:'invalid_result'},400); }
  const identity = await ensureIdentity(env,d.playerId,d.sessionToken,d.name,nameOK,!yacht);
- if (start) return json(await issueRolls(env.YACHT_ROLL_KEY,d.playerId,d.id));
+ if (start) return json(await issueRolls(env.YACHT_ROLL_KEY,d.playerId,d.id,d.physics));
  d.playerId = identity.player_id;
  d.name = identity.name;
  const old = await env.DB.prepare('SELECT player_id,board FROM sports_attempts WHERE id=?').bind(d.id).first();

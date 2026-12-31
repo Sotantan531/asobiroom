@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { faces as v1 } from '../../ops/yacht-faces.mjs'
 import { faces as v2 } from '../server/faces-v2.ts'
-import { faces as v3 } from '../server/faces-v3.ts'
+import { faces as v3 } from '../../ops/yacht-faces-v3.mjs'
 import { issueRolls, verifyRolls } from '../../ops/yacht-replay.mjs'
 import { play, start } from './roll-fixture.mjs'
 import { initPhysics, simulate } from '../src/physics.ts'
@@ -32,7 +32,7 @@ test('all server tables cover all dice counts and powers and agree with captured
   }
 })
 
-test('only authenticated DEV replays load their own solver table', async () => {
+test('only authenticated replays load their matching enabled solver table', async () => {
   const secret = crypto.randomUUID()
   const owner = crypto.randomUUID()
   for (const v of [2, 3] as const) {
