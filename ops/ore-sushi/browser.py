@@ -1,0 +1,233 @@
+"""Run with node ops/ore-sushi/local.mjs <build> 4319. The clock and inspection
+hooks only exist in this test tab. Gameplay and worker run the actual bundle."""
+
+import sys
+import time
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+from playwright.sync_api import sync_playwright
+
+out = Path(sys.argv[1]).resolve()
+out.mkdir(parents=True, exist_ok=True)
+url = "http://127.0.0.1:4319/dev/ore-sushi/"
+args = ["--use-gl=angle", "--use-angle=gl-egl", "--ignore-gpu-blocklist", "--enable-webgl", "--enable-gpu"]
+hook = """
+window.qa={
+  game:()=>({state,fish,ready:!!view,stats:view.stats(),ticks:run.ticks,x:run.x,y:run.y,d:run.distance,hits:run.hits,avoids:run.avoids,score:run.score,laps:run.laps}),
+  advance:t=>frame(last+t*1000),
+  ticks(n){while(run.ticks<n&&!run.caught)tick();hud();if(run.caught&&state==='game')caught()},
+  render(){view.draw(run,time,.12,state==='title'||state==='selection',end,state==='selection')},
+  fly(laps){
+    let lastLap=run.laps
+    while(!run.caught&&run.laps<laps){
+      const next=run.events.find(e=>!e.plate&&!e.done)
+      const eta=(next.contact-run.distance)/run.v
+      const k=(eta<.22&&eta>.17&&!run.y?4:0)|(next.pair?0:next.side>0?1:2)
+      run.step(k)
+    }
+    hud()
+  }
+}
+"""
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path="/usr/bin/chromium", args=args)
+    page = b.new_page(viewport={"width": 390, "height": 844}, has_touch=True, accept_downloads=True)
+    page.set_default_timeout(90000)
+    errors = []
+    requests = []
+
+    def route(r):
+        if not r.request.url.startswith(url):
+            errors.append("outbound " + r.request.url)
+            r.abort()
+            return
+        requests.append(r.request.url[len(url) :])
+        if r.request.url.endswith("main.js"):
+            res = r.fetch()
+            r.fulfill(
+                response=res, body=res.text().replace("requestAnimationFrame(frame)", "void 0") + hook
+            )
+        else:
+            r.continue_()
+
+    page.route("**/*", route)
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("console", lambda m: print("console", m.text[:300], flush=True) if m.type == "error" else None)
+    page.add_init_script("""window.open=url=>{window.intent=url}
+      localStorage.setItem('asobiroom.dev.profile.v2',JSON.stringify({name:'試食係'}))
+      localStorage.setItem('ore-sushi-v1-prefs',JSON.stringify({quality:'medium'}))""")
+    t = time.time()
+    page.goto(url)
+    page.wait_for_function("window.qa && document.querySelector('#loading').hidden")
+    print("startup", time.time() - t, flush=True)
+
+    def game():
+        return page.evaluate("qa.game()")
+
+    def shot(name):
+        page.screenshot(path=str(out / (name + ".png")))
+        print(name, game(), flush=True)
+
+    def render(name):
+        page.evaluate("qa.render()")
+        shot(name)
+
+    def click(selector):
+        page.locator(selector).first.click()
+
+    def advance(dt):
+        page.evaluate("t=>qa.advance(t)", dt)
+
+    def size(w, h):
+        page.set_viewport_size({"width": w, "height": h})
+
+    render("title")
+    click("#favorite")
+    assert page.get_attribute("#favorite", "aria-pressed") == "true"
+    click("#choose")
+    for i in range(1, 6):
+        click("#next")
+        assert game()["fish"] == i
+    render("choose")
+    click("#next")
+    click("#decide")
+    assert game()["fish"] == 0
+    click("[data-open=guide]")
+    shot("guide")
+    click("#guide [data-close]")
+    click("[data-open=settings]")
+    click("#mute")
+    click("#measure")
+    page.select_option("#quality", "low")
+    click("#settings [data-close]")
+    assert page.evaluate("JSON.parse(localStorage.getItem('ore-sushi-v1-prefs')).mute")
+    page.tap("#start")
+    assert game()["state"] == "game"
+    cdp = page.context.new_cdp_session(page)
+
+    def center(name, i):
+        r = page.locator(name).bounding_box()
+        return {"id": i, "x": r["x"] + r["width"] / 2, "y": r["y"] + r["height"] / 2}
+
+    def touch(t, points):
+        cdp.send("Input.dispatchTouchEvent", {"type": t, "touchPoints": points})
+
+    left, jump = center("#left", 1), center("#jump", 2)
+    touch("touchStart", [left])
+    touch("touchStart", [left, jump])
+    advance(0.18)
+    assert game()["x"] < -0.04 and game()["y"] > 0.08
+    touch("touchEnd", [])
+    shot("touch")
+    assert page.evaluate("scrollY===0 && visualViewport.scale===1")
+    page.keyboard.press("Escape")
+    assert game()["state"] == "paused"
+    n = game()["ticks"]
+    advance(0.5)
+    assert game()["ticks"] == n
+    size(844, 390)
+    shot("pause")
+    page.keyboard.press("Escape")
+    assert game()["state"] == "game"
+    page.keyboard.down("d")
+    advance(0.46)
+    page.keyboard.down("Space")
+    advance(0.2)
+    assert game()["x"] > 0.08 and game()["y"] > 0.07
+    page.keyboard.up("Space")
+    page.keyboard.up("d")
+    shot("landscape")
+    page.keyboard.down("ArrowLeft")
+    advance(0.5)
+    page.keyboard.up("ArrowLeft")
+    assert game()["x"] < 0 and game()["hits"] == 1
+    assert page.inner_text("#meter").endswith(" fps")
+    page.keyboard.press("Escape")
+    click("#paused [data-home]")
+    size(390, 844)
+    click("#start")
+    start_ticket = time.monotonic()
+    page.evaluate("qa.ticks(374)")
+    render("danger")
+    page.wait_for_timeout(max(1, 3300 - (time.monotonic() - start_ticket) * 1000))
+    advance(0.3)
+    assert game()["state"] == "cinema"
+    shot("capture")
+    advance(1.17)
+    advance(1.42)
+    shot("eat")
+    click("#skip")
+    page.wait_for_function("!document.querySelector('#stats dd:nth-child(4)').textContent.includes('集計')")
+    page.wait_for_timeout(600)
+    shot("result")
+    assert "1位" in page.inner_text("#stats"), page.inner_text("#stats")
+    for w, h in [(844, 390), (568, 320), (320, 568)]:
+        size(w, h)
+        page.wait_for_timeout(180)
+        bounds = page.evaluate("""()=>{
+          const r=document.querySelector('#result')
+          r.scrollTop=0
+          return [r.scrollHeight,r.clientHeight,r.querySelector('#slip').getBoundingClientRect().top-r.getBoundingClientRect().top]
+        }""")
+        print("result bounds", w, h, bounds, flush=True)
+        page.screenshot(path=str(out / f"result-{w}.png"))
+        assert bounds[2] >= -1 and page.locator("#retry").is_enabled()
+    size(390, 844)
+    click("#share")
+    message = parse_qs(urlsplit(page.evaluate("window.intent")).query)["text"][0]
+    assert all(x in message for x in ["28", "サーモン", "0周", "即完売", "#俺は回転寿司"])
+    with page.expect_download() as download:
+        click("#save")
+    download.value.save_as(out / "social.png")
+    click("#result [data-open=ranking]")
+    page.wait_for_selector("li")
+    assert "試食係" in page.inner_text("ol")
+    page.select_option("#period", "week")
+    page.select_option("#board", "0")
+    page.wait_for_selector("li")
+    shot("ranking")
+    click("#ranking [data-close]")
+    click("#retry")
+    assert game()["state"] == "game" and game()["ticks"] == 0 and game()["score"] == 0
+    size(1280, 720)
+    page.evaluate("qa.ticks(357)")
+    render("desktop")
+    size(390, 844)
+    page.keyboard.down("a")
+    advance(0.26)
+    page.keyboard.up("a")
+    advance(0.25)
+    assert game()["avoids"] == 1
+    page.evaluate("qa.fly(11)")
+    render("lap12")
+    assert game()["laps"] == 11
+    page.keyboard.press("Escape")
+    click("#paused [data-home]")
+    size(320, 568)
+    render("small")
+    page.evaluate("document.documentElement.setAttribute('data-asobi-theme','light')")
+    click("[data-open=settings]")
+    page.wait_for_timeout(300)
+    shot("settings-light")
+    click("#publish")
+    click("#settings [data-close]")
+    n_before = len([r for r in requests if r.startswith("ranks")])
+    click("#start")
+    page.evaluate("qa.ticks(395)")
+    render("small-grip")
+    page.evaluate("qa.advance(4)")
+    assert game()["state"] == "result"
+    assert "非公開" in page.inner_text("#stats")
+    click("#retry")
+    advance(0.07)
+    page.evaluate("qa.advance(2)")
+    assert game()["state"] == "paused"
+    click("#resume")
+    advance(0.14)
+    assert game()["state"] == "game" and game()["ticks"] < 30
+    assert len([r for r in requests if r.startswith("ranks")]) == n_before
+    assert not errors, errors
+    print("ranks requests", [r for r in requests if r.startswith("ranks")])
+    print("PASS", flush=True)
+    b.close()

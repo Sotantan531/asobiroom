@@ -1,0 +1,120 @@
+// Original Sound loops. Short effects are synthesized on demand, using
+// inharmonic modes for porcelain and filtered noise for passing hands.
+export function sound(settings) {
+  let ctx, music, fx, noise
+  const beds = []
+  function apply() {
+    if (!ctx) return
+    const gain = settings.mute ? 0 : 1
+    music.gain.setTargetAtTime(gain * settings.music * 0.58, ctx.currentTime, 0.02)
+    fx.gain.setTargetAtTime(gain * settings.fx, ctx.currentTime, 0.02)
+  }
+  async function bed(file, volume, destination) {
+    try {
+      const res = await fetch(file)
+      const buffer = await ctx.decodeAudioData(await res.arrayBuffer())
+      const node = ctx.createBufferSource(),
+        level = ctx.createGain()
+      node.buffer = buffer
+      node.loop = true
+      level.gain.value = volume
+      node.connect(level).connect(destination)
+      node.start()
+      beds.push(node)
+    } catch {
+      /* Missing ambience must never block a run. */
+    }
+  }
+  function start() {
+    if (!window.AudioContext) return
+    if (!ctx) {
+      ctx = new AudioContext()
+      music = ctx.createGain()
+      fx = ctx.createGain()
+      music.connect(ctx.destination)
+      fx.connect(ctx.destination)
+      apply()
+      noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
+      const data = noise.getChannelData(0)
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+      bed('march.mp3', 1, music)
+      bed('dining.mp3', 0.36, fx)
+      const motor = ctx.createOscillator(),
+        level = ctx.createGain()
+      motor.frequency.value = 82
+      motor.type = 'triangle'
+      level.gain.value = 0.014
+      motor.connect(level).connect(fx)
+      motor.start()
+    }
+    ctx.resume().catch(() => {})
+  }
+  function tone(f, to, duration, level, delay = 0, type = 'sine') {
+    const t = ctx.currentTime + delay,
+      g = ctx.createGain(),
+      o = ctx.createOscillator()
+    o.type = type
+    o.frequency.setValueAtTime(f, t)
+    o.frequency.exponentialRampToValueAtTime(to, t + duration)
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.linearRampToValueAtTime(level, t + 0.006)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + duration)
+    o.connect(g).connect(fx)
+    o.start(t)
+    o.stop(t + duration)
+  }
+  function swish() {
+    const t = ctx.currentTime,
+      o = ctx.createBufferSource(),
+      g = ctx.createGain(),
+      filter = ctx.createBiquadFilter()
+    filter.type = 'bandpass'
+    filter.frequency.setValueAtTime(350, t)
+    filter.frequency.exponentialRampToValueAtTime(2100, t + 0.22)
+    g.gain.setValueAtTime(0, t)
+    g.gain.linearRampToValueAtTime(0.16, t + 0.13)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.32)
+    o.buffer = noise
+    o.connect(filter).connect(g).connect(fx)
+    o.start(t)
+    o.stop(t + 0.32)
+  }
+  function play(name, n = 1) {
+    if (!ctx || settings.mute) return
+    if (name === 'jump') {
+      tone(310, 1200, 0.28, 0.18, 0, 'triangle')
+      tone(160, 440, 0.14, 0.12)
+    } else if (name === 'warning') {
+      swish()
+      tone(480, 360, 0.14, 0.12)
+      tone(440, 320, 0.14, 0.09, 0.13)
+    } else if (['land', 'bump', 'tap', 'table'].includes(name)) {
+      const s = (name === 'bump' ? 1.25 : name === 'tap' ? 0.45 : 0.84) * (0.95 + Math.random() * 0.1)
+      tone(285, 90, 0.12, 0.22 * s)
+      for (const [f, v] of [
+        [1120, 0.09],
+        [2612, 0.05],
+        [3840, 0.03],
+      ])
+        tone(f * s, f * s, 0.235, v * s, 0.013)
+    } else if (name === 'caught') {
+      tone(490, 83, 0.85, 0.22, 0, 'triangle')
+      tone(368, 62, 0.85, 0.13, 0.08)
+      swish()
+    } else {
+      const notes =
+        {
+          lap: [523, 659, 784, 1047],
+          best: [784, 1047, 1319, 1568, 2093],
+          close: [1250, 1800, 2200],
+          end: [440, 349, 294, 220],
+          avoid: [660 * 2 ** (Math.min(10, n) / 12)],
+        }[name] || []
+      notes.forEach((f, i) => {
+        tone(f, f, 0.32, 0.115, i * 0.075)
+        tone(f * 2, f * 2, 0.14, 0.028, i * 0.075)
+      })
+    }
+  }
+  return { start, apply, play, suspend: () => ctx?.suspend().catch(() => {}) }
+}

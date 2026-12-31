@@ -1,0 +1,352 @@
+import * as T from '../billiards/vendor/three.module.min.js'
+import { makeBelt, lightRoom, shadow } from './belt.js'
+import { trail } from './motion.js'
+import { lens } from './lens.js'
+import { createPerson, secondServing } from './people.js'
+import { createRoom } from './room.js'
+import { createDish } from './food.js'
+import { LENGTH, STEP, R, seats, track, mod, types, smooth, clamp } from './rules.js'
+
+const lerp = T.MathUtils.lerp
+function place(o, d, x, y = 0) {
+  const p = track(d, x)
+  o.position.set(p.x, y, p.z)
+  o.rotation.set(0, p.yaw, 0, 'YXZ')
+}
+function ripple() {
+  const group = new T.Group()
+  for (let j = 0; j < 2; j++) {
+    const r = 0.094 + j * 0.014
+    const g = new T.RingGeometry(r - 0.01, r + 0.013, 32, 1, -0.78, 1.56)
+    const m = new T.ShaderMaterial({
+      uniforms: { radius: { value: r }, pulse: { value: 1 } },
+      transparent: true,
+      side: T.DoubleSide,
+      toneMapped: false,
+      depthWrite: false,
+      vertexShader:
+        'varying vec2 v;void main(){v=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader: `varying vec2 v;uniform float radius,pulse;
+        void main(){
+          float d=abs(length(v)-radius);
+          float taper=1.-smoothstep(.032,.70*radius,abs(v.y));
+          float line=1.-smoothstep(.001,.0031,d);
+          float glow=1.-smoothstep(.001,.011,d);
+          gl_FragColor=vec4(1.,.055+line*.083,.009,(.48*glow+.52*line)*taper*pulse);
+          #include <colorspace_fragment>
+        }`,
+    })
+    const mesh = new T.Mesh(g, m)
+    mesh.rotation.x = -Math.PI / 2
+    group.add(mesh)
+  }
+  return group
+}
+export function makeScene(canvas, settings) {
+  const renderer = new T.WebGLRenderer({
+    canvas,
+    alpha: false,
+    antialias: true,
+    powerPreference: 'high-performance',
+  })
+  renderer.toneMapping = T.ACESFilmicToneMapping
+  renderer.toneMappingExposure = 1.15
+  const scene = new T.Scene(),
+    camera = new T.PerspectiveCamera(58, 1, 0.01, 18)
+  lightRoom(scene, renderer)
+  const belt = makeBelt(scene),
+    render = lens(renderer)
+  const speedLines = trail(scene),
+    quiet = matchMedia('(prefers-reduced-motion:reduce)')
+  const chef = createPerson(18)
+  chef.root.position.set(-0.1, 0.09, -9.05)
+  chef.root.rotation.y = Math.PI / 2
+  chef.pose({ kind: '店員', far: true })
+  scene.add(chef.root)
+  const room = createRoom(track, LENGTH, seats)
+  scene.add(room.root)
+  const rig = new T.Group()
+  scene.add(rig)
+  rig.add(camera)
+  const contact = shadow(0.27, 0.26),
+    armShadow = shadow(0.28, 0.18, 0.61)
+  scene.add(contact)
+  const cast = Array.from({ length: 20 }, (_, i) => {
+    const p = createPerson((i * 7 + 3) % 20)
+    p.dark = armShadow.clone()
+    p.dark.material = armShadow.material.clone()
+    p.base = shadow(0.295, 0.49, 0.23)
+    p.base.position.set(0.495, -0.0286, 0)
+    p.root.add(p.dark, p.base)
+    scene.add(p.root)
+    return p
+  })
+  const heroes = [],
+    obstacles = [],
+    waves = [ripple(), ripple()]
+  scene.add(...waves)
+  renderer.info.autoReset = false
+  let hero,
+    auto = 1.55,
+    w,
+    h,
+    camX = 0,
+    camY = 0,
+    frames = 0,
+    total = 0,
+    previousRun = null
+  const gaze = new T.Vector3(),
+    target = new T.Vector3(),
+    bite = new T.Vector3()
+  function resize() {
+    w = canvas.clientWidth
+    h = canvas.clientHeight
+    const quality = { low: 0.85, medium: 1.25, high: 2.2, auto }[settings.quality] || 1
+    const ratio = Math.min(devicePixelRatio, quality, Math.sqrt(2400000 / (w * h)))
+    renderer.setPixelRatio(ratio)
+    renderer.setSize(w, h, false)
+    camera.aspect = w / h
+    camera.updateProjectionMatrix()
+  }
+  resize()
+  function adapt(dt) {
+    if (settings.quality !== 'auto' || dt <= 0) return
+    total += dt
+    frames++
+    if (frames === 90 || (total > 3.2 && frames >= 12)) {
+      const next = clamp(
+        auto +
+          (total / frames > 0.065 ? -0.32 : total / frames > 0.035 ? -0.18 : total / frames < 0.018 ? 0.1 : 0),
+        0.82,
+        1.9,
+      )
+      if (auto !== next) {
+        auto = next
+        resize()
+      }
+      frames = total = 0
+    }
+  }
+  function select(index) {
+    if (hero) hero.root.visible = false
+    if (!heroes[index]) {
+      const model = createDish(index)
+      model.base = model.sushi.position.clone()
+      model.size = model.sushi.scale.clone()
+      heroes[index] = model
+      scene.add(model.root)
+    }
+    hero = heroes[index]
+    hero.root.visible = true
+  }
+  function otherPlates(run, title) {
+    for (const pool of obstacles) if (pool) for (const model of pool) model.root.visible = false
+    const list = title
+      ? [
+          { plate: true, d: 0.36, x: -0.116, fish: 4 },
+          { plate: true, d: 0.71, x: 0.094, fish: 2 },
+          { plate: true, d: 1.1, x: -0.09, fish: 1 },
+          { plate: true, d: 1.52, x: 0.103, fish: 3 },
+        ]
+      : run.events
+    for (const e of list) {
+      if (!e.plate) continue
+      const dz = e.d - run.distance
+      if (dz < -0.4 || dz > 4.4) continue
+      const pool = (obstacles[e.fish + (e.big ? 6 : 0)] ??= [])
+      let item = pool.find((a) => !a.root.visible)
+      if (!item) {
+        item = createDish(e.fish, true)
+        if (e.big) {
+          for (const i of [-1, 0, 1]) {
+            const piece = i === 0 ? item.sushi : createDish(i < 0 ? 0 : 3, true).sushi
+            piece.scale.setScalar(0.69)
+            piece.position.x = i * 0.039
+            piece.rotation.y = i * 0.13
+            if (i) item.root.add(piece)
+          }
+        }
+        const shade = shadow(0.245, 0.245)
+        shade.position.y = 0.0006
+        item.root.add(shade)
+        scene.add(item.root)
+        pool.push(item)
+      }
+      item.root.visible = true
+      const r = e.r || R
+      item.root.scale.setScalar(r / R)
+      const shove = e.hit ? smooth((run.distance - e.hitAt) / 0.15) : 0
+      const drift = title || e.stalled ? 0 : clamp(dz, -0.5, 3) * 0.09
+      const ox = e.x + Math.sign(e.x) * shove * Math.min(0.019, 0.236 - r - Math.abs(e.x))
+      let od = e.d - drift + shove * 0.095
+      if (e.hit) {
+        // Deflect the lighter serving away from the player's plate as it
+        // passes. Resolve the edge contact in the plane of the conveyor.
+        const t = smooth((((run.ticks - e.hitTick) * STEP) / 0.34 - 0.31) / 0.38)
+        const dx = ox - run.x
+        const gap = Math.sqrt(Math.max(0, (r + R + 0.003) ** 2 - dx * dx))
+        od = lerp(Math.max(od, run.distance + gap), Math.min(od, run.distance - gap), t)
+      }
+      place(item.root, od, ox)
+      item.root.rotation.y += e.d * 0.94 + shove * 0.8
+      item.root.rotation.z = shove * 0.04
+    }
+  }
+  function guests(run, time, title, carry, eat, end) {
+    for (const p of cast) p.root.visible = false
+    for (const wave of waves) wave.visible = false
+    let eater = null
+    const dist = run.distance
+    for (const seat of seats) {
+      const ahead = mod(seat.d - dist + 1, LENGTH) - 1
+      if (ahead < -0.85 || ahead > 5.5) continue
+      const e = run.events.find((a) => a.seat === seat && Math.abs(a.d - dist - ahead) < 0.01)
+      if (!e && (seat.index * 7 + (seat.side > 0 ? 2 : 0)) % 11 >= 5 + Math.min(6, run.laps)) continue
+      const side = seat.side,
+        p = cast[((seat.index % 30) % 10) + (side > 0 ? 10 : 0)]
+      const person = e?.person ?? (seat.index % 9 === 7 ? 2 : seat.index % 7 === 2 ? 3 : 0)
+      p.root.visible = true
+      place(p.root, seat.d, 0)
+      p.root.scale.x = side
+      const far =
+        ahead > (settings.quality === 'low' || (settings.quality === 'auto' && auto < 1.1) ? 1.42 : 2.4)
+      p.base.visible = ahead < 2.3
+      if (far && p.last === seat && p.far && p.kind === person && !e?.warned) continue
+      p.kind = person
+      p.last = seat
+      p.far = far
+      let reach = 0,
+        grip = 0,
+        look = 0,
+        second = null
+      if (p.extra) p.extra.visible = false
+      target.set(0.19, 0.017, 0)
+      const caught = e && run.caught === e
+      if (e && !title) {
+        const sec = run.eta(e)
+        look = smooth((e.warning + 0.25 - sec) / 0.48)
+        const duration = e.warning * [0.81, 0.66, 0.55, 0.86, 0.88, 0.78, 0.74][person]
+        reach = smooth(1 - sec / duration)
+        if (person === 1 || person === 2 || (person === 3 && run.laps >= 5)) {
+          const prep = smooth((e.warning - sec) * 4) * smooth((sec - 0.36) * 5)
+          reach = Math.max(reach, prep * (person === 2 ? 0.51 : 0.73))
+        }
+        const aim = Math.max(e.threshold, side * run.x)
+        let z = 0.108 * smooth(sec / 0.245)
+        if (e.retry) {
+          z = e.missed ? lerp(0.098, -0.098, smooth((dist - e.d + 0.098) / 0.196)) : 0.098
+          if (e.missed) reach = 1 - 0.18 * Math.sin(Math.PI * clamp((dist - e.d + 0.098) / 0.196))
+        }
+        const rising = run.y * (1 - smooth((run.y - 0.048) / 0.03)) * smooth((0.19 - sec) / 0.16)
+        target.set(aim + R, 0.017 + 0.055 * smooth(sec / 0.42) + rising, z)
+        grip = smooth((0.105 - sec) / 0.12)
+        if (person === 4) {
+          if (!p.extra) {
+            p.extra = createDish(1, true).root
+            p.root.add(p.extra)
+          }
+          second = secondServing(sec)
+          p.extra.visible = true
+          p.extra.position.set(second.x, second.y, second.z)
+          p.extra.rotation.y = -0.53
+        }
+        if (caught) {
+          eater = p
+          target.set(
+            lerp(run.x * side, 0.4, carry) + R,
+            hero.root.position.y + 0.017,
+            (e.d - dist) * (1 - carry),
+          )
+          grip = 1 - smooth((end - 1.23) / 0.22)
+          reach = 1 - smooth((end - 1.34) / 0.43)
+          look = 1
+        } else if (sec < 0 || run.caught) {
+          reach *= 1 - smooth((Math.max(-sec, 0) + end) / 0.42)
+          grip *= reach
+        }
+        if (!run.caught && sec > 0 && sec < e.warning) {
+          const wave = waves[side > 0 ? 1 : 0]
+          wave.visible = true
+          place(wave, dist + clamp(ahead * 0.55, 0.046, 0.17), run.x, 0.037 + run.y)
+          wave.rotation.x = 0.41
+          wave.scale.set(side * (1 + 0.055 * Math.sin(17 * time)), 1, 1)
+          for (const a of wave.children) a.material.uniforms.pulse.value = 0.91 + 0.09 * Math.sin(17 * time)
+        }
+      }
+      p.pose({ target, reach, look, grip, time, eat: caught ? eat : 0, kind: types[person], second, far })
+      p.dark.visible = reach > 0.22
+      p.dark.position.set((target.x + 0.056) * reach + 0.4 * (1 - reach), 0.0004, target.z)
+      p.dark.material.opacity = reach * 0.49 * (1 - smooth(target.y / 0.18))
+    }
+    return eater
+  }
+  function draw(run, time, dt, title = false, end = 0, selection = false) {
+    if (w !== canvas.clientWidth || h !== canvas.clientHeight) resize()
+    if (previousRun !== run) {
+      camX = camY = 0
+      previousRun = run
+    }
+    const dist = run.distance
+    const side = run.caught?.side || 1
+    const carry = smooth((end - 0.28) / 0.94),
+      eat = smooth((end - 1.7) / 1.91)
+    const lift = 0.094 * Math.sin(Math.PI * clamp(((run.ticks - run.impact) * STEP) / 0.34))
+    const y = lerp(Math.max(run.y, lift), -0.03, carry) + 0.137 * Math.sin(Math.PI * carry)
+    const x = lerp(run.x, 0.4 * side, carry)
+    const plateD = dist + ((run.caught?.d ?? dist) - dist) * carry
+    place(hero.root, plateD, x, y)
+    hero.root.rotation.y += run.fish === 4 ? 0.33 : 0.54
+    hero.root.rotation.z = run.caught ? 0 : -run.vx * 0.092
+    hero.root.rotation.x = run.caught ? 0 : run.vy * 0.065 + Math.sin(run.bounce * 39) * run.bounce * 0.38
+    if (title && !quiet.matches) hero.root.rotation.y += selection ? time * 0.67 : Math.sin(time * 0.53) * 0.14
+    hero.sushi.position.copy(hero.base)
+    hero.sushi.position.x -= run.vx * 0.003 * (1 - carry)
+    hero.sushi.scale.copy(hero.size)
+    hero.sushi.visible = eat < 0.84
+    place(contact, plateD, x, carry > 0.67 ? -0.029 : 0.0005)
+    contact.rotation.x = -Math.PI / 2
+    contact.material.opacity = 0.93 - 0.52 * clamp(y / 0.15)
+    speedLines(run, hero.root, !title && !run.caught && !quiet.matches)
+    belt(dist)
+    otherPlates(run, title)
+    const eater = guests(run, time, title, carry, eat, end)
+    if (eater && eat > 0.2) {
+      eater.tips.getWorldPosition(bite)
+      hero.root.worldToLocal(bite)
+      hero.sushi.position.lerp(bite, smooth((eat - 0.2) / 0.075))
+      hero.sushi.position.y -= 0.015 * smooth((eat - 0.2) / 0.075)
+      hero.sushi.scale.multiplyScalar(1 - smooth((eat - 0.66) / 0.18))
+    }
+    const follow = 1 - Math.exp(-dt * 13)
+    camX = title || !run.ticks ? 0 : lerp(camX, x, follow)
+    camY = title || !run.ticks ? 0 : lerp(camY, y, follow)
+    const wide = clamp((camera.aspect - 0.6) / 0.8)
+    const fov = Math.max(48, (2 * Math.atan(0.313 / camera.aspect) * 180) / Math.PI)
+    const push = title ? 0.317 : 0.526 - 0.128 * wide
+    const rise = title ? 0.185 : 0.253 - 0.052 * wide
+    const tilt = title ? 0.448 : 0.185 + 0.057 * wide
+    const orbit = title && !quiet.matches ? 0.025 * Math.sin(time * 0.33) : 0
+    place(rig, dist, 0)
+    camera.fov = fov + (title ? 0 : Math.max(0, run.v - 0.85) * 5)
+    camera.position.set(camX * 0.78 + orbit, rise + camY * 0.34, push)
+    const bend = Math.sin(track(dist + 0.68).yaw - track(dist).yaw)
+    camera.rotation.set(-tilt, orbit / push + bend * 0.092, 0, 'YXZ')
+    if (eater) {
+      const pan = smooth((end - 0.11) / 1.38)
+      eater.mouth.getWorldPosition(gaze)
+      rig.worldToLocal(gaze)
+      const focus = new T.Vector3(x, y + 0.03, 0).lerp(gaze, 0.77 * smooth((end - 0.68) / 1.1))
+      camera.position.lerp(new T.Vector3(-0.075 * side, 0.295, 0.47), pan)
+      const desired = new T.Matrix4().lookAt(camera.position, focus, camera.up)
+      camera.quaternion.slerp(new T.Quaternion().setFromRotationMatrix(desired), pan)
+    }
+    camera.updateProjectionMatrix()
+    room.update(dist, time, camera)
+    chef.root.visible = rig.position.z < -1
+    renderer.info.reset()
+    // Keep the same scene programs during adaptive scaling. Switching
+    // between direct and linear HDR rendering triggers shader compilation.
+    render(scene, camera, settings.quality === 'high' || settings.quality === 'auto', end > 0 ? 0.22 : 0)
+  }
+  return { resize, adapt, select, draw, stats: () => ({ ...renderer.info.memory, ...renderer.info.render }) }
+}

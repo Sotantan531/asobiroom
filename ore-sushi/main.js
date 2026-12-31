@@ -1,0 +1,533 @@
+import { Run, LENGTH, STEP, dishes, types, epithet, mod, clamp } from './rules.js'
+import { makeScene } from './scene.js'
+import { sound } from './audio.js'
+import { read, write, begin, finish, board, profile, enabled, sharedRecords } from './records.js'
+
+const $ = (s) => document.querySelector(s),
+  all = (s) => document.querySelectorAll(s)
+const number = (n) => n.toLocaleString('ja-JP')
+const key = 'ore-sushi-v1',
+  prefs = key + '-prefs',
+  bestKey = key + '-best'
+const settings = {
+  music: 0.55,
+  fx: 0.82,
+  quality: 'auto',
+  mute: false,
+  measure: false,
+  publish: true,
+  fish: 0,
+  ...read(prefs, {}),
+}
+if (!Number.isInteger(settings.fish) || !dishes[settings.fish]) settings.fish = 0
+if (!['auto', 'high', 'medium', 'low'].includes(settings.quality)) settings.quality = 'auto'
+for (const k of ['music', 'fx']) settings[k] = Number.isFinite(settings[k]) ? clamp(settings[k]) : 0.55
+const stored = read(bestKey, [])
+const best = dishes.map((_, i) => (Number.isSafeInteger(stored[i]) && stored[i] > 0 ? stored[i] : 0))
+const favKey = 'asobiroom.catalog.favorites.v1'
+const canvas = $('#stage'),
+  audio = sound(settings),
+  view = makeScene(canvas, settings)
+const keys = new Set(),
+  touches = new Map()
+let state = 'title',
+  run = new Run(settings.fish),
+  session = null,
+  history = [],
+  prev = 0,
+  jump = false
+let time = 0,
+  last = 0,
+  elapsed = 0,
+  end = 0,
+  record = false,
+  initial = 0,
+  fish = run.fish
+let snapshot = null,
+  rankRequest = 0
+let measuredTime = 0,
+  measuredFrames = 0,
+  pressed = 0
+const reduced = matchMedia('(prefers-reduced-motion:reduce)').matches
+function favorite() {
+  const isFavorite = read(favKey, []).includes('ore-sushi')
+  $('#favorite').setAttribute('aria-pressed', isFavorite)
+  $('#favorite').textContent = isFavorite ? '♥' : '♡'
+}
+favorite()
+$('#favorite').onclick = () => {
+  const fav = new Set(read(favKey, []))
+  if (fav.has('ore-sushi')) fav.delete('ore-sushi')
+  else fav.add('ore-sushi')
+  write(favKey, [...fav])
+  favorite()
+}
+function clear() {
+  keys.clear()
+  touches.clear()
+  jump = false
+  pressed = 0
+  all('.down').forEach((el) => el.classList.remove('down'))
+}
+function show(mode) {
+  clear()
+  state = mode
+  measuredTime = measuredFrames = 0
+  $('#meter').hidden = true
+  for (const s of all('section')) s.hidden = s.id !== mode
+  last = performance.now()
+  elapsed = 0
+}
+function home() {
+  for (const el of all('dialog[open]')) el.close()
+  fish = settings.fish
+  run = new Run(fish)
+  end = 0
+  view.select(fish)
+  show('title')
+}
+function pick(index) {
+  fish = mod(index, dishes.length)
+  view.select(fish)
+  $('#picker strong').textContent = dishes[fish][0]
+  $('#picker small').textContent = dishes[fish][1]
+  all('#names button').forEach((btn, i) => btn.setAttribute('aria-pressed', i === fish))
+}
+for (const [i, [name]] of dishes.entries()) {
+  const b = document.createElement('button')
+  b.textContent = name
+  b.onclick = () => pick(i)
+  $('#names').append(b)
+  $('#board').add(new Option(name, i))
+}
+$('#choose').onclick = () => {
+  show('selection')
+  pick(fish)
+}
+$('#prev').onclick = () => pick(fish - 1)
+$('#next').onclick = () => pick(fish + 1)
+$('#decide').onclick = () => {
+  settings.fish = fish
+  write(prefs, settings)
+  home()
+}
+function pop(text, selector = '#message') {
+  const el = $(selector)
+  for (const a of el.getAnimations()) a.cancel()
+  el.textContent = text
+  el.animate(
+    [
+      { opacity: 0, translate: '0 8px' },
+      { opacity: 1, translate: '0 0', offset: 0.12 },
+      { opacity: 1, offset: 0.7 },
+      { opacity: 0, translate: '0 -14px' },
+    ],
+    { duration: 1050, fill: 'forwards' },
+  )
+}
+function onEvent(name, value) {
+  if (name === 'warning' && value.pair && value.side === -1) return
+  audio.play(name, run.combo)
+  if (name === 'lap') pop(value + ' 周突破！ +500')
+  if (name === 'bump') pop('皿に接触！ 減速')
+  if (name === 'close' || name === 'avoid')
+    pop(
+      (name === 'close' ? 'ギリギリ！ ' : '') + (run.combo > 1 ? run.combo + ' コンボ ' : '') + '+' + value,
+      '#bonus',
+    )
+}
+function updateText(selector, value) {
+  const el = $(selector)
+  if (el.textContent !== String(value)) el.textContent = value
+}
+function hud() {
+  const progress = run.distance / LENGTH - run.laps
+  updateText('#score strong', number(run.score))
+  updateText('#best b', number(Math.max(initial, run.score)))
+  updateText('#lap b', run.laps + 1)
+  updateText('#gauge b', Math.ceil((1 - progress) * LENGTH))
+  $('#gauge i').style.transform = 'scaleX(' + progress + ')'
+  $('#gauge div').style.setProperty('--progress', progress * 100 + '%')
+  $('#chain').hidden = run.combo < 2
+  if (run.combo >= 2) updateText('#chain', run.combo + ' コンボ')
+  $('#top').classList.toggle('large', Math.max(initial, run.score) > 99999)
+  const e = run.events.find((x) => !x.plate && !x.done && x.warned)
+  $('#alert').hidden = !e
+  if (e) {
+    const seconds = run.eta(e)
+    const ready = seconds < 0.49
+    $('#alert').style.setProperty('--until', clamp(seconds / e.warning))
+    $('#alert').classList.toggle('urgent', ready)
+    updateText(
+      '#alert',
+      e.pair
+        ? ready
+          ? '今だ！ ジャンプ'
+          : '両側から！ ジャンプ'
+        : e.missed
+          ? 'もう一度くる！'
+          : e.side > 0
+            ? '右から手！ ◀ 左へ'
+            : '左から手！ 右へ ▶',
+    )
+  }
+  if (run.score > initial && !record) {
+    record = true
+    if (initial > 0) {
+      pop('自己ベスト更新！')
+      audio.play('best')
+      $('#score').animate(
+        [{ filter: 'brightness(1)' }, { filter: 'brightness(2.1)' }, { filter: 'brightness(1)' }],
+        620,
+      )
+    }
+  }
+}
+function play() {
+  for (const el of all('dialog[open]')) el.close()
+  show('game')
+  run = new Run(fish, onEvent)
+  end = prev = 0
+  history = []
+  snapshot = null
+  initial = Math.max(...best)
+  record = false
+  session = begin(fish)
+  for (const el of all('#message,#bonus')) {
+    el.textContent = ''
+    for (const a of el.getAnimations()) a.cancel()
+  }
+  hud()
+  audio.start()
+  if (!initial) pop('手をかわせ！')
+  window.devArcade?.record('ore-sushi', 'start')
+  const recent = read('asobiroom.catalog.recent.v1', {})
+  recent['ore-sushi'] = Date.now()
+  write('asobiroom.catalog.recent.v1', recent)
+}
+function pause() {
+  if (state !== 'game') return
+  clear()
+  state = 'paused'
+  $('#paused').showModal()
+  audio.suspend()
+}
+function resume() {
+  if (state !== 'paused') return
+  $('#paused').close()
+  show('game')
+  audio.start()
+}
+$('#start').onclick = $('#retry').onclick = play
+$('#pause').onclick = pause
+$('#resume').onclick = resume
+$('#paused').oncancel = (e) => {
+  e.preventDefault()
+  resume()
+}
+$('#result').oncancel = (e) => {
+  e.preventDefault()
+  home()
+}
+all('[data-home]').forEach((b) => (b.onclick = home))
+all('[data-close]').forEach((b) => (b.onclick = () => b.closest('dialog').close()))
+all('[data-open]').forEach(
+  (b) =>
+    (b.onclick = () => {
+      const id = b.dataset.open
+      $('#' + id).showModal()
+      if (id === 'ranking') {
+        const unlocked = read(key + '-titles', [])
+        $('#titles').textContent = unlocked.length ? unlocked.join('　／　') : 'まだ称号がありません'
+        loadRanks()
+      }
+      if (id === 'settings') {
+        $('#publish').checked = enabled()
+        const shared = sharedRecords()
+        $('#publish').disabled = !shared
+        $('#participant').textContent = shared
+          ? '表示名　' + profile().name
+          : '共通プロフィールの記録公開はオフです'
+      }
+    }),
+)
+document.addEventListener('click', (e) => {
+  if (e.target.closest('button') && state !== 'paused') {
+    audio.start()
+    audio.play('tap')
+  }
+})
+for (const k of ['quality', 'music', 'fx', 'mute', 'publish', 'measure']) {
+  const el = $('#' + k),
+    field = el.type === 'checkbox' ? 'checked' : 'value'
+  el[field] = settings[k]
+  el.oninput = () => {
+    settings[k] = el.type === 'range' ? Number(el.value) : el[field]
+    write(prefs, settings)
+    audio.apply()
+    if (k === 'quality') view.resize()
+  }
+}
+async function loadRanks() {
+  const req = ++rankRequest,
+    ol = $('#ranking ol'),
+    index = Number($('#board').value)
+  $('#pb').textContent = '自己ベスト　' + number(index === -1 ? Math.max(...best) : best[index]) + ' 点'
+  ol.textContent = '集計中…'
+  try {
+    const { rows } = await board($('#period').value, index)
+    if (req !== rankRequest) return
+    ol.textContent = rows.length ? '' : 'まだ記録がありません'
+    let rank = 1
+    rows.forEach(({ score, name, fish }, i) => {
+      if (i && score !== rows[i - 1].score) rank = i + 1
+      const li = document.createElement('li')
+      for (const [tag, value] of [
+        ['b', rank],
+        ['span', name],
+        ['small', dishes[fish][0]],
+        ['b', number(score)],
+      ]) {
+        const child = document.createElement(tag)
+        child.textContent = value
+        li.append(child)
+      }
+      ol.append(li)
+    })
+  } catch {
+    if (req === rankRequest) ol.textContent = '通信できません。端末の記録は保持されています。'
+  }
+}
+$('#period').onchange = $('#board').onchange = loadRanks
+
+function caught() {
+  const finished = run
+  best[fish] = Math.max(best[fish], run.score)
+  write(bestKey, best)
+  window.devArcade?.record('ore-sushi', 'clear')
+  const titles = new Set(read(key + '-titles', []))
+  titles.add(epithet(run))
+  write(key + '-titles', [...titles])
+  $('#dish').textContent = dishes[fish][0] + (record ? '　自己ベスト更新！' : '　／　獲得称号')
+  $('#epithet').textContent = epithet(run)
+  $('#last').textContent = '最後は' + types[run.caught.person] + 'においしくいただかれました。'
+  const stats = $('#stats')
+  stats.replaceChildren()
+  for (const [field, value] of [
+    ['自己ベスト', number(Math.max(...best)) + ' 点'],
+    ['全国順位（DEV）', '集計中…'],
+    ['享年', run.laps + ' 周'],
+    ['走行距離', run.distance.toFixed(1) + ' m'],
+    ['回避した手', run.avoids + ' 回'],
+    ['最大コンボ', run.maxCombo],
+  ]) {
+    const dt = document.createElement('dt'),
+      dd = document.createElement('dd')
+    dt.textContent = field
+    dd.textContent = value
+    stats.append(dt, dd)
+  }
+  finish(session, run, history).then((rank) => {
+    if (run !== finished) return
+    $('#stats dd:nth-child(4)').textContent = rank
+    if ($('#ranking').open && rank.endsWith('位')) loadRanks()
+  })
+  show('cinema')
+  $('#cinema b').textContent = '一皿、いただきます！'
+}
+function results() {
+  if (state !== 'cinema') return
+  show('result')
+  $('#result').showModal()
+  audio.play('end')
+  const finished = run,
+    now = performance.now()
+  function count(t) {
+    if (run !== finished || state !== 'result') return
+    const k = reduced ? 1 : clamp((t - now) / 440)
+    $('#total').textContent = number(Math.round(run.score * (1 - (1 - k) ** 3))) + ' 点'
+    if (k < 1) requestAnimationFrame(count)
+  }
+  requestAnimationFrame(count)
+}
+$('#skip').onclick = results
+$('#share').onclick = () => {
+  const text = [
+    '回転寿司になって人間から逃げた結果……',
+    dishes[fish][0] + 'で' + run.laps + '周生き残った！',
+    'スコア ' + number(run.score) + '点',
+    '称号「' + epithet(run) + '」',
+    '',
+    'あなたは何周逃げ切れる？',
+    '#俺は回転寿司 #Asobiroom',
+  ].join('\n')
+  window.open(
+    'https://twitter.com/intent/tweet?text=' + encodeURIComponent(text),
+    '_blank',
+    'noopener,noreferrer',
+  )
+}
+$('#save').onclick = () => {
+  if (!snapshot) return
+  const c = document.createElement('canvas')
+  c.width = 1080
+  c.height = 1350
+  const g = c.getContext('2d'),
+    s = Math.max(1080 / snapshot.width, 1030 / snapshot.height)
+  g.fillStyle = '#28110c'
+  g.fillRect(0, 0, 1080, 1350)
+  g.drawImage(
+    snapshot,
+    (1080 - s * snapshot.width) / 2,
+    Math.min(0, 621 - s * snapshot.height * 0.69),
+    s * snapshot.width,
+    s * snapshot.height,
+  )
+  const fade = g.createLinearGradient(0, 741, 0, 916)
+  fade.addColorStop(0, '#28110c00')
+  fade.addColorStop(1, '#28110c')
+  g.fillStyle = fade
+  g.fillRect(0, 741, 1080, 609)
+  g.drawImage($('h1 img'), 65, 24, 950, 302)
+  g.textAlign = 'center'
+  g.shadowColor = '#180500'
+  g.shadowBlur = 12
+  for (const [text, y, size, color] of [
+    [epithet(run), 944, 68, '#ffda93'],
+    [number(run.score) + ' 点', 1080, 120, '#fff2d7'],
+    [dishes[fish][0] + '　' + run.laps + '周　' + run.avoids + '回 回避', 1195, 50, '#fff2d7'],
+    ['asobiroom   /   #俺は回転寿司', 1300, 38, '#ff9065'],
+  ]) {
+    g.font = '900 ' + size + 'px sans-serif'
+    g.fillStyle = color
+    g.fillText(text, 540, y, 1000)
+  }
+  const a = document.createElement('a')
+  a.download = 'ore-sushi-' + run.score + '.png'
+  a.href = c.toDataURL()
+  a.click()
+}
+
+const map = { ArrowLeft: 1, KeyA: 1, ArrowRight: 2, KeyD: 2, Space: 4 }
+addEventListener('keydown', (e) => {
+  if (e.repeat || ($('dialog[open]') && state !== 'paused')) return
+  if (e.code === 'Escape' && !$('#settings').open) {
+    e.preventDefault()
+    if (state === 'paused') resume()
+    else if (state === 'selection') home()
+    else if (state === 'cinema') results()
+    else pause()
+  }
+  if (state === 'game' && map[e.code]) {
+    e.preventDefault()
+    keys.add(e.code)
+    if (e.code === 'Space') jump = true
+    else pressed |= map[e.code]
+  }
+})
+addEventListener('keyup', (e) => keys.delete(e.code))
+for (const [i, b] of [...all('#controls button')].entries()) {
+  b.onpointerdown = (e) => {
+    e.preventDefault()
+    b.setPointerCapture(e.pointerId)
+    touches.set(e.pointerId, 1 << i)
+    if (i === 2) jump = true
+    else pressed |= 1 << i
+    b.classList.add('down')
+  }
+  b.onlostpointercapture =
+    b.onpointerup =
+    b.onpointercancel =
+      (e) => {
+        touches.delete(e.pointerId)
+        if (![...touches.values()].includes(1 << i)) b.classList.remove('down')
+      }
+  b.oncontextmenu = (e) => e.preventDefault()
+}
+addEventListener('blur', () => {
+  clear()
+  pause()
+})
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    pause()
+    audio.suspend()
+  } else {
+    last = performance.now()
+    if (state !== 'paused' && navigator.userActivation?.hasBeenActive) audio.start()
+  }
+})
+function tick() {
+  // Even a short tap that starts and finishes between two rendered frames
+  // registers on the next physical step.
+  let input = pressed
+  pressed = 0
+  for (const key of keys) input |= map[key]
+  for (const bit of touches.values()) input |= bit
+  input = (input & 3) | (jump ? 4 : 0)
+  jump = false
+  if (session && input !== prev && history.length <= 65000) history.push(run.ticks * 8 + input)
+  prev = input & 3
+  run.step(input)
+}
+function frame(now) {
+  requestAnimationFrame(frame)
+  if (document.hidden) return
+  const dt = Math.max(0, (now - last) / 1000)
+  last = now
+  if (state === 'paused' || state === 'result') return
+  if ($('dialog[open]')) return
+  time += Math.min(dt, 0.1)
+  if (state === 'game') {
+    // A suspended render thread must not silently skip a warning or
+    // accelerate through an entire encounter on the first frame back.
+    if (dt > 1.5 && run.ticks) {
+      pause()
+      return
+    }
+    if (settings.measure && dt > 0) {
+      measuredFrames++
+      measuredTime += dt
+      if (measuredTime >= 1) {
+        updateText('#meter', (measuredFrames / measuredTime).toFixed(1) + ' fps')
+        $('#meter').hidden = false
+        measuredTime = measuredFrames = 0
+      }
+    }
+    elapsed += run.ticks ? dt : Math.min(dt, 0.25)
+    while (elapsed >= STEP && !run.caught) {
+      tick()
+      elapsed -= STEP
+    }
+    hud()
+    view.adapt(dt)
+    if (run.caught) caught()
+  } else if (state === 'cinema') {
+    const before = end
+    end += dt
+    if (before < 1.22 && end >= 1.22) audio.play('table')
+    if (end > 2.92) $('#cinema b').textContent = 'ごちそうさまでした。'
+    if (end > 3.87) {
+      results()
+      return
+    }
+  }
+  if (state === 'title') view.adapt(dt)
+  view.draw(run, time, dt, state === 'title' || state === 'selection', end, state === 'selection')
+  if (state === 'cinema' && !snapshot) {
+    snapshot = document.createElement('canvas')
+    snapshot.width = canvas.width
+    snapshot.height = canvas.height
+    snapshot.getContext('2d').drawImage(canvas, 0, 0)
+  }
+}
+canvas.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault()
+  pause()
+})
+canvas.addEventListener('webglcontextrestored', () => view.resize())
+export function ready() {
+  home()
+  view.draw(run, 0, 0, true)
+  requestAnimationFrame(frame)
+}

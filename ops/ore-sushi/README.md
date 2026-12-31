@@ -1,0 +1,64 @@
+# 俺は回転寿司。 開発版
+
+Asobiroom の認証付き DEV 統合一覧から開く一人用ゲーム。作品 ID は `ore-sushi`、入口は `/dev/ore-sushi/`、一覧へ戻るリンクは `/dev/#builds`。本番用のゲーム台帳、広告、サイトマップ、スコア、統計には接続しない。
+
+## 構成
+
+- `ore-sushi/rules.js` はブラウザーとスコア検証で共有するシミュレーション。単位は m と秒。6 m の直線2本と半径2 m の半円2つをつないだ一周約24.57 m の閉路で、物理更新は120 Hz。皿の質量による加速、慣性、ジャンプの先行入力、着地の反動、他の皿との衝突を扱う。
+- `scene.js`、`belt.js`、`lens.js`、`motion.js` が Three.js の追従カメラ、周回レーン、反射、被写界深度、警告とスピードの演出を担当する。自動画質は描画解像度と遠距離の人物 LOD を調整する。握る指・判定・得点は画質に依存しない。
+- `food.js` は陶器・シャリ・ネタを曲面から作る。米粒やいくらはインスタンス描画。ゲーム中の高精細モデルと簡略モデルは形状を共有して必要なときに構築する。別途、詳細モデルを取り出す GLB 書き出し機能を用意した。
+- `people.js`、`guest-skin.js`、`guest-faces.js` は38ボーンの上半身と両腕、手指のスキニング、二関節 IK、まばたきと口のモーフを使う。皿の直径は170 mm。攻撃の時刻と皿の位置をもとにリム上に目標を置く。捕獲は到達時の横位置と高さで判定する。箸はテーブルに置いた後に現れる。
+- `room.js`、`room-geometry.js` は区画ごとに店内のメッシュを結合し、視錐台で表示範囲を絞る。店内の木部などに Blender Cycles のベイク結果を使う。反射は Three.js の環境光を事前に計算した CubeUV テクスチャ。
+- `main.js` と `style.css` は操作、結果、設定、画像保存、シェアを担当する。X の投稿画面はボタンを押した場合だけ開く。設定で表示できる FPS は端末上の描画間隔だけを使い、送信しない。
+- `audio.js` は専用に生成した `march.mp3` と `dining.mp3`、Web Audio の合成効果音を使用する。音量、消音と一時停止状態を反映する。
+
+## 記録
+
+共通テーマ、お気に入り、最近遊んだゲーム、DEV のプロフィールと端末進捗を利用する。共通公開設定、ログアウト、ゲーム内の登録設定を尊重する。端末ベストと称号はローカルに保存する。DEV の開始と終了は `devArcade.record` を使い、通常版のテレメトリ送信スクリプトは読み込まない。
+
+ゲーム開始時に使い切りのチケットを受け取り、捕獲時に入力の変化、寿司、経過ステップ数とスコアを送る。サーバーが実時間とのずれを検査し、同じシミュレーションで捕獲と点数を再現した場合だけ確定する。プレイ中の定期通信はない。読み取りはランキングを開いたときに行い、同じ条件のリクエストを15秒間まとめる。期間は通算か日本時間の月曜日0時始まり。全種と寿司別に各人の最高記録だけを保持する。上位20件を取得し、同点は同順位。名前は NFKC で正規化し制御文字を除去する。
+
+D1 は既存の `asobiroom-stats-rollups-dev` だけを使用する。専用サービスの `DB` はこの検証 DB を指す。親ポータルの `DB` を参照しない。`schema.sql` は専用の2表と3索引を追加する。記録確定は未使用チケットだけを更新し、各ベストの条件付き UPSERT 4件と順位取得を一括実行する。14日を過ぎたチケットは開始時に約1/16の確率で最大64件ずつ整理する。開始の上限は端末 ID 当たり1時間120件。実行中の時間制限はない。サーバー再生は1回につき2時間、入力変化65,000件、600 KBまでで、超過時は端末にベストを残す。チケットは24時間で失効する。端末 ID は本人認証ではなく、改造クライアントの完全な防止は保証しない。
+
+## 検証
+
+リポジトリ直下で Node.js 24 と Python 3、Playwright と Chromium を使う。ビルド先には未使用のディレクトリを指定する。ローカルサーバーではメモリー内の SQLite だけを使う。
+
+```sh
+node ops/ore-sushi/test.mjs
+node ops/ore-sushi/test-records.mjs
+node ops/ore-sushi/test-food.mjs
+node ops/ore-sushi/test-people.mjs
+node ops/ore-sushi/test-room.mjs
+node ops/ore-sushi/build.mjs /tmp/ore-sushi-build
+node ops/ore-sushi/test-build.mjs /tmp/ore-sushi-build
+node ops/ore-sushi/local.mjs /tmp/ore-sushi-build 4319
+```
+
+別のシェルで以下を実行する。
+
+```sh
+python ops/ore-sushi/browser.py /tmp/ore-sushi-browser
+python ops/ore-sushi/smoke.py /tmp/ore-sushi-clock
+python ops/ore-sushi/perf.py /tmp/ore-sushi-perf.json 390 844 auto 270
+```
+
+`browser.py` はテストタブの時計を制御してマルチタッチ、キーボード、UI、保存画像、スコア、順位、長い走行を調べる。`smoke.py` は実時間で起動、捕獲、再試行、通信失敗、再接続、再読み込みを確認する。`perf.py` は自動操作の計測用で、外部送信とランキングを無効にする。クラウドでの CPU レンダリングの結果は実機 FPS と区別する。
+
+## アセット
+
+- `make-food-textures.py` が食品の色と法線のアトラスを生成する。`print-room.py` が看板、木目やメニューなどのアトラスを作る。`bake-room.py` は Blender 用。`bake-reflections.py` はオフラインで環境マップの粗さ別の反射を計算する。
+- `guests.webp` はこのゲーム用の架空の人物の顔のテクスチャ。顔と髪の曲面は `guest-faces.js` にある。実在チェーンの客、ロゴや店舗写真は使っていない。
+- `logo.py` が Reggae One の題字を生成する。`covers.py` はゲーム内の実際の手と寿司を撮影し、`ore-sushi/covers/` に DEV 限定の横長、縦長、一覧サムネイル、プレイ画像を保存する。
+- `export-food.mjs` はブラウザー版と同じ高精細形状を使い、1ファイル内に6種類の皿と寿司を名前付きで書き出す。インスタンスの色と配置を展開し、2枚の PNG を埋め込む。ImageMagick の convert が必要。
+
+```sh
+node ops/ore-sushi/export-food.mjs /tmp/ore-sushi.glb
+blender -b --factory-startup --python-exit-code 1 -P ops/ore-sushi/check-glb.py -- /tmp/ore-sushi.glb
+```
+
+## DEV 反映の範囲
+
+専用の `asobiroom-ore-sushi-dev` はサービスバインディング専用。公開サブドメイン、プレビュー URL、外部ルートは付けない。受理する内部ホストは `ore-sushi.invalid` のみ。DEV 配信は noindex。専用ビルドにはリポジトリの Three.js、ブランドアイコン、テーマを同梱する。
+
+`portal.mjs` は初回登録用。共有 `asobiroom-dev` の稼働版の `worker.js` に、一覧項目、サムネイル、認証後のゲートウェイだけを加える。親の既存モジュールと全バインディングを維持し、`ORE_SUSHI` を追加する。親と子のリビジョン不一致は配信しない。登録済みの状態で二重登録を試みると失敗する。新版を切り替える際は配信中のバージョンと最新アップロードが一致すること、および待機版が全設定を継承したことを確認する。直前の稼働版 ID を記録し、競合があれば新しい稼働版を基準に再確認する。
