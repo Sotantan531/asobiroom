@@ -9,7 +9,8 @@ const requireValid = (ok) => {
   if (!ok) throw Error('roll_history');
 };
 // A replay belongs to its solver version for the lifetime of the ticket.
-// The version-1 message remains byte-for-byte identical for saved games.
+// Earlier messages remain byte-for-byte identical for saved games.
+const supported = (v) => v === 1 || v === 2 || v === 3;
 const message = (owner, id, time, axes, v) => enc.encode(JSON.stringify([domain + v, owner, id, time, axes]));
 
 // The collision shape is cube-symmetric. Six proper rotations send each
@@ -46,22 +47,21 @@ function signingKey(secret) {
 // The authenticator doubles as the 36 fixed server draws. Slots are addressed
 // by turn and roll so skipping a reroll never advances another turn's stream.
 export async function issueRolls(secret, owner, id, v = 1) {
-  requireValid(v === 1 || v === 2);
+  requireValid(supported(v));
   const time = Date.now();
   const axes = drawAxes();
   const bytes = await crypto.subtle.sign('HMAC', await signingKey(secret), message(owner, id, time, axes, v));
   return { v, time, axes, draws: btoa(String.fromCharCode(...new Uint8Array(bytes))) };
 }
 
-export async function verifyRolls(secret, owner, entry, v2Faces) {
+export async function verifyRolls(secret, owner, entry, previewTables) {
   const { id, proof, hands, mode, board } = entry;
   requireValid(board === 'yacht-solo-v1' && mode === 'solo' && Array.isArray(hands) && hands.length === 12);
   const { v, time, axes, draws, turns } = proof ?? {};
   const age = Date.now() - time;
-  // Only the preview Worker supplies its bundled second table. Never
-  // accept one from the submission or switch tables after verifying.
-  requireValid(v === 1 || (v === 2 && typeof v2Faces === 'string' && v2Faces.length === faces.length));
-  const table = v === 1 ? faces : v2Faces;
+  // The shared standings service has only the original table. The DEV
+  // Worker supplies a fixed set of loaders, never a client-provided table.
+  requireValid(supported(v) && (v === 1 || typeof previewTables?.[v] === 'function'));
   requireValid(Number.isSafeInteger(time) && age >= 0 && age <= lifetime);
   requireValid(
     typeof draws === 'string' && draws.length === 88 && Array.isArray(turns) && turns.length === 12,
@@ -75,6 +75,8 @@ export async function verifyRolls(secret, owner, entry, v2Faces) {
   requireValid(
     await crypto.subtle.verify('HMAC', await signingKey(secret), bytes, message(owner, id, time, axes, v)),
   );
+  const table = v === 1 ? faces : (await previewTables[v]()).faces;
+  requireValid(typeof table === 'string' && table.length === faces.length);
   for (let t = 0; t < 12; t++) {
     const rows = turns[t];
     requireValid(Array.isArray(rows) && rows.length >= 1 && rows.length <= 3);

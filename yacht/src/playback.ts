@@ -7,13 +7,14 @@ function ramp(value: number, length: number) {
   return length * t * t * t * (1 - 0.5 * t)
 }
 
-// Full-speed gather, 48% descent, then 36% for the last turns on the
-// felt. Accelerate through the rest check and play recoveries at 1x.
+// Full-speed gather, 40% descent, then 30% through the bounce and last
+// turns. Return to normal speed as the remaining wobble dies away.
 const tip = 0.42,
-  finish = 1.96
+  settle = 1.9,
+  finish = 2.24
 export function throwTime(seconds: number) {
-  const back = ramp(seconds - 1.64, finish - 1.64)
-  return seconds - 0.52 * (ramp(seconds - tip, 0.22) - back) - 0.12 * (ramp(seconds - 0.96, 0.24) - back)
+  const back = ramp(seconds - settle, finish - settle)
+  return seconds - 0.6 * (ramp(seconds - tip, 0.2) - back) - 0.1 * (ramp(seconds - 0.96, 0.24) - back)
 }
 const lag = finish - throwTime(finish)
 
@@ -37,7 +38,7 @@ export function presentationTime(contact: number) {
 export const frameStep = (seconds: number, played = 0.6) => {
   // Keep the full cadence through the cup shake. Only limit long stalls
   // tightly near the release, where a single jump could hide the landing.
-  const limit = played < tip || played > 1.64 ? 0.21 : 0.12
+  const limit = played < tip || played > settle ? 0.21 : 0.12
   return Math.max(0, Math.min(limit, seconds))
 }
 

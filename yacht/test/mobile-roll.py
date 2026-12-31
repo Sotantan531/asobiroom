@@ -100,6 +100,25 @@ def finished(p, n):
 def gestures(p):
     client = p.context.new_cdp_session(p)
 
+    if dev:
+        # Deliver a queued cancellation immediately after the fallback timer
+        # fires, before the browser has had a chance to present a new frame.
+        assert p.evaluate("""() => {
+          const clock=AsobiRoom.clock, schedule=clock.setTimeout
+          const finger={pointerId:12,pointerType:'touch',isPrimary:true,button:0,bubbles:true}
+          let fallback
+          clock.setTimeout=(fn,ms,...args)=>{
+            if(ms===2000){fallback=fn;return 0}
+            return schedule(fn,ms,...args)
+          }
+          try {
+            roll.dispatchEvent(new PointerEvent('pointerdown',finger))
+            fallback()
+            window.dispatchEvent(new PointerEvent('pointercancel',finger))
+            return !roll.disabled && !qa.calls.length
+          } finally {clock.setTimeout=schedule}
+        }""")
+
     def touch(op, *pts):
         client.send(
             'Input.dispatchTouchEvent',
@@ -119,7 +138,7 @@ def gestures(p):
             touch('End')
             if cancel == 'Pause':
                 p.evaluate('AsobiRoom.resume()')
-        assert p.evaluate("!roll.disabled && !roll.classList.contains('charge') && !qa.calls.length")
+        assert p.evaluate("!roll.disabled && !roll.classList.contains('charge') && !qa.calls.length"), cancel
     print('Touch cancellation, pause and blur consume no throw', flush=True)
 
     # The captured pointer goes away, and the touch ends far off the button.
@@ -134,7 +153,7 @@ def gestures(p):
     assert state == [False, 1, 1], state
     assert hand['dice'] == p.evaluate('qa.hands[0]')
     if dev:
-        assert p.evaluate('qa.calls[0].version===2')
+        assert p.evaluate('qa.calls[0].version===3')
     print('Touchend alone releases the cup, missing audio timestamp is harmless', flush=True)
 
     p.keyboard.press('2')

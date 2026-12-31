@@ -24,6 +24,9 @@ CORPUS = [
     dict(seed=177415135, count=5, strength=.25, version=2),
     dict(seed=220579457, count=5, strength=1, version=2),
     dict(seed=3112418997, count=5, strength=1, version=2),
+    dict(seed=2670585667, count=5, strength=.75, version=3),
+    dict(seed=251607112, count=5, strength=.75, version=3),
+    dict(seed=1595083440, count=5, strength=1, version=3),
     dict(seed=50332710, count=5, strength=1),
 ]
 
@@ -31,6 +34,7 @@ CORPUS = [
 # orientations and faces. The samples use raw numbers, without rounding.
 SUMMARY = """({frames,impacts,corrections,faces,duration})=>({
     samples:[frames[20],frames[66],frames[95],frames.at(-1)],
+    landings:frames.filter(f=>f.landings).map(f=>f.landings),
     sounds:impacts.length,corrections,faces,duration
 })"""
 

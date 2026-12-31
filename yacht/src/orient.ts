@@ -30,6 +30,8 @@ export function orient(shot: Throw, axes: number) {
     for (const frame of shot.frames) {
       const die = frame.dice[i]
       die.rotation = inBasis(die.rotation, index)
+      const hit = frame.landings?.[i]
+      if (hit) hit.rotation = inBasis(hit.rotation, index)
     }
     shot.faces[i] = upward(shot.frames.at(-1)!.dice[i].rotation).face
   }

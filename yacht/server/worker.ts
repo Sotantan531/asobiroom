@@ -1,10 +1,17 @@
 import { DurableObject } from 'cloudflare:workers'
 import { initPhysics, simulate } from '../src/physics.ts'
-import { currentPhysics } from '../src/dimensions.ts'
+import { currentPhysics, isPhysicsVersion } from '../src/dimensions.ts'
 import { create, commit, toggle, roll, totals, type Game } from '../src/rules.ts'
 import type { EventData, Snapshot } from '../src/protocol.ts'
 
 type Env = { ROOMS: DurableObjectNamespace<YachtRoom>; ASSETS: Fetcher }
+// The public room bundle must not include any solo replay tables.
+const previewTables = __YACHT_PUBLIC__
+  ? undefined
+  : {
+      2: () => import('./faces-v2.ts'),
+      3: () => import('./faces-v3.ts'),
+    }
 const validToken = (t: unknown): t is string => typeof t === 'string' && /^[a-f\d-]{36}$/.test(t)
 const clean = (v: unknown) =>
   typeof v === 'string'
@@ -81,14 +88,13 @@ export class YachtRoom extends DurableObject<Env> {
         }
         if (action === 'start') {
           if ('hands' in entry || 'score' in entry || 'proof' in entry) return fail()
-          // Older pages omit the version. Keep their v1 ticket and use
-          // the same leaderboard for both generations of saved games.
-          if (entry.physics !== undefined && entry.physics !== currentPhysics) return fail()
+          // Old pages either omit the version (v1) or request their own
+          // solver. Keep all signed games on the original leaderboard.
+          if (entry.physics !== undefined && !isPhysicsVersion(entry.physics)) return fail()
           return Response.json(await issueRolls(secret, playerId, id, entry.physics))
         }
         if (!clean(name)) return fail()
-        const table = __YACHT_PUBLIC__ ? undefined : (await import('./faces-v2.ts')).faces
-        await verifyRolls(secret, playerId, entry, table)
+        await verifyRolls(secret, playerId, entry, previewTables)
         let g = create([clean(name)])
         for (const [i, dice] of hands) g = commit(roll(g, dice), i)
         const score = totals(g.players[0].card).total

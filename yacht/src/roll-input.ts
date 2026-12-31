@@ -1,4 +1,4 @@
-import { currentPhysics, type PhysicsVersion } from './dimensions.ts'
+import { isPhysicsVersion, type PhysicsVersion } from './dimensions.ts'
 
 // Ranked solo only. Tap is exactly 0.5. Drag/hold power changes by at most 0.02.
 export const levels = 17
@@ -12,7 +12,7 @@ export type Ticket = { v: PhysicsVersion; time: number; axes: string; draws: str
 export type Proof = Ticket & { turns: [number, number, number, number][][] }
 export function plan(ticket: Ticket, turn: number, roll: number, held: boolean[], power: number) {
   const bytes = atob(ticket.draws)
-  if (bytes.length !== 64 || (ticket.v !== 1 && ticket.v !== currentPhysics)) throw Error('roll ticket')
+  if (bytes.length !== 64 || !isPhysicsVersion(ticket.v)) throw Error('roll ticket')
   const pos = turn * 3 + roll
   const rotations = atob(ticket.axes)
   const axes = rotations.charCodeAt(pos * 2) | (rotations.charCodeAt(pos * 2 + 1) << 8)

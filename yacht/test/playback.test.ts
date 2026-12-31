@@ -6,16 +6,16 @@ test('fall slows gently without freezing, replay stays in sync across refresh ra
   assert.equal(throwTime(0.4), 0.4)
   // Descent, final turns and the prompt return to normal speed at rest.
   for (const [t, speed] of [
-    [0.74, 0.48],
-    [1.32, 0.36],
-    [2, 1],
+    [0.74, 0.4],
+    [1.32, 0.3],
+    [2.25, 1],
   ]) {
     assert.ok(Math.abs((throwTime(t + 0.2) - throwTime(t)) / 0.2 - speed) < 1e-8)
   }
   for (const hz of [24, 30, 60, 90, 120]) {
     for (let frame = 1; frame <= 3 * hz; frame++) {
       const delta = hz * (throwTime(frame / hz) - throwTime((frame - 1) / hz))
-      assert.ok(delta >= 0.359 && delta <= 1.001)
+      assert.ok(delta >= 0.299 && delta <= 1.001)
     }
     assert.equal(throwTime((3 * hz) / hz), throwTime(3))
   }

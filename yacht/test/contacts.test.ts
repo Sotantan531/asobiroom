@@ -42,6 +42,7 @@ test('Rapier timestamps are substep-accurate and only dice inside the cup are mu
   await initPhysics()
   let muffled = 0
   let substeps = 0
+  let fineImpacts = 0
   for (let count = 1; count <= 5; count++) {
     const shot = simulate(42 + count, count)
     const server = simulate(42 + count, count, 0.5, false)
@@ -62,7 +63,11 @@ test('Rapier timestamps are substep-accurate and only dice inside the cup are mu
     assert.equal(shot.release, Math.max(exit.time, ...strikes))
     for (const h of shot.impacts) {
       const ticks = h.time * SPEC.hz
-      assert(Math.abs(ticks * 4 - Math.round(ticks * 4)) < 1e-8)
+      // Only the first descent uses the finer 960 Hz collision clock.
+      const landing = ticks > 72 && ticks <= 99
+      const steps = ticks * (landing ? 8 : 4)
+      assert(Math.abs(steps - Math.round(steps)) < 1e-8)
+      if (landing && h.kind === 'felt' && Math.round(steps) % 2) fineImpacts++
       if (Math.abs(ticks - Math.round(ticks)) > 1e-8) substeps++
       if (h.kind === 'die' && h.time < 0.3) assert(h.muffled)
       if (h.muffled) {
@@ -85,5 +90,5 @@ test('Rapier timestamps are substep-accurate and only dice inside the cup are mu
       )
     }
   }
-  assert(muffled > 0 && substeps > 0)
+  assert(muffled > 0 && substeps > 0 && fineImpacts > 0)
 })

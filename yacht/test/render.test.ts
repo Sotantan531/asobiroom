@@ -6,6 +6,42 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { dieViews, movingDie } from '../src/motion.ts'
 import { Studio } from '../src/studio.ts'
 import { initPhysics, simulate, SPEC, upward } from '../src/physics.ts'
+import { inBasis, orient } from '../src/orient.ts'
+
+test('an intermediate felt strike is drawn at its exact pose, also with held dice and ranked axes', async () => {
+  await initPhysics()
+  const held = [false, true, false, true, false]
+  const dice = held.map(() => new T.Object3D())
+  const stage = Object.assign(Object.create(Studio.prototype), {
+    dice,
+    held,
+    cup: new T.Group(),
+    moves: [],
+    home: [],
+    faces: [],
+  })
+  const shot = simulate(51, 3)
+  const anchors = shot.frames.flatMap(({ time, landings }) =>
+    Object.entries(landings ?? {}).map(([key, hit]) => ({
+      time,
+      hit,
+      free: Number(key),
+      rotation: inBasis(hit.rotation, 2),
+    })),
+  )
+  assert(anchors.length > 0)
+  orient(shot, 2 + 2 * 6 + 2 * 36)
+  stage.throwStart(shot)
+  for (const { time, hit, free, rotation } of anchors) {
+    assert(hit.time > time && hit.time < time + 1 / SPEC.hz)
+    assert(shot.impacts.some((e) => e.kind === 'felt' && e.time === hit.time && e.x === hit.position.x))
+    stage.throwAt(hit.time)
+    const m = dice[free * 2]
+    assert(m.position.distanceTo(hit.position) < 1e-9)
+    assert.deepEqual(m.quaternion.toArray(), new T.Quaternion().copy(rotation).toArray())
+    for (const i of [1, 3]) assert.equal(dice[i].position.length(), 0)
+  }
+})
 
 test('holding the cup lifts and tumbles only free dice, with clearance for the rounded shells', () => {
   const radius = Math.sqrt(3) * (SPEC.half - SPEC.bevel) + SPEC.bevel

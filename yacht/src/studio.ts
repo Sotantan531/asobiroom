@@ -522,7 +522,10 @@ export class Studio {
     this.dice.forEach((m, i) => {
       if (this.held[i]) return
       this.moves[i] = null
-      if (t < GRAB && !this.loadedFromHold) this.gather(i, t / GRAB, b.dice[k])
+      const hit = a.landings?.[k]
+      if (hit && t < hit.time) blend(m, a.dice[k], hit, (t - a.time) / (hit.time - a.time))
+      else if (hit) blend(m, hit, b.dice[k], (t - hit.time) / (b.time - hit.time))
+      else if (t < GRAB && !this.loadedFromHold) this.gather(i, t / GRAB, b.dice[k])
       else if (t < 0.11 && this.loadedFromHold) blend(m, this.grab[i], b.dice[k], smooth(t / 0.11))
       else blend(m, a.dice[k], b.dice[k], alpha)
       if (t === duration) {

@@ -1,11 +1,25 @@
 import R from '@dimforge/rapier3d-compat'
-import { currentPhysics, SPEC, tuning, upward, type PhysicsVersion, type Tuning } from './dimensions.ts'
+import {
+  currentPhysics,
+  isPhysicsVersion,
+  SPEC,
+  tuning,
+  upward,
+  type PhysicsVersion,
+  type Tuning,
+} from './dimensions.ts'
 export { SPEC, upward }
 
 export type Vector = { x: number; y: number; z: number }
 export type Rotation = Vector & { w: number }
 export type Pose = { position: Vector; rotation: Rotation }
-export type Frame = { time: number; dice: Pose[]; cup: Pose }
+export type Frame = {
+  time: number
+  dice: Pose[]
+  cup: Pose
+  /** Intermediate felt contacts before the next 120 Hz sample, by free die. */
+  landings?: Record<number, Pose & { time: number }>
+}
 export type Impact = {
   time: number
   kind: 'die' | 'felt' | 'wood' | 'cup'
@@ -306,7 +320,8 @@ export function rest(pose: Pose, quiet: number, elapsed: number): number | Fault
   return top.face
 }
 
-function relaunch(b: R.RigidBody, r: () => number, reason: Fault, gravity: number) {
+const pickupTicks = 10
+function relaunch(b: R.RigidBody, r: () => number, reason: Fault, settings: Tuning) {
   // Give a cocked die a small upward toss with a lateral component away from
   // the nearest rail. Only a die already outside the box is collected and
   // reintroduced above the adjacent edge. Never select or correct its face.
@@ -315,12 +330,27 @@ function relaunch(b: R.RigidBody, r: () => number, reason: Fault, gravity: numbe
     p = { x: Math.max(-0.06, Math.min(0.06, p.x)), y: 0.051, z: Math.max(-0.06, Math.min(0.06, p.z)) }
     b.setTranslation(internal(p), true)
   }
-  const vy = reason === 'escape' ? 0.94 : 0.64 + 0.12 * r()
+  const { gravity } = settings
+  // A die on the table can be almost flush with the outside of the rail.
+  // Lift it first and build up the sideways velocity during the pickup.
+  // An immediate diagonal toss can hit the outside wall several times.
+  const pickup = settings.rebound && reason === 'escape' && p.y < SPEC.rail
+  const vy = pickup ? 1.3 : reason === 'escape' ? 0.94 : 0.64 + 0.12 * r()
   const flight = (vy + Math.sqrt(vy * vy + 2 * gravity * Math.max(0, p.y - half))) / gravity
+  const lift = pickup ? pickupTicks / hz : 0
   const toward = (start: number, span: number) =>
-    Math.max(-0.75, Math.min(0.75, ((r() - 0.5) * span - start) / flight))
-  b.setLinvel(internal({ x: toward(p.x, 0.097), y: vy, z: toward(p.z, 0.06) }), true)
-  b.setAngvel(randomSpin(r, 30), true)
+    Math.max(-0.75, Math.min(0.75, ((r() - 0.5) * span - start) / (flight - lift / 2)))
+  const x = toward(p.x, 0.097),
+    z = toward(p.z, 0.06),
+    spin = randomSpin(r, 30)
+  if (pickup) {
+    b.setLinvel(internal({ x: 0, y: vy, z: 0 }), true)
+    b.setAngvel(zero, true)
+    b.addForce(internal({ x: (mass * x) / lift, y: 0, z: (mass * z) / lift }), true)
+    return spin
+  }
+  b.setLinvel(internal({ x, y: vy, z }), true)
+  b.setAngvel(spin, true)
 }
 
 export function simulate(
@@ -336,7 +366,7 @@ export function simulate(
     count < 1 ||
     count > 5 ||
     !Number.isFinite(strength) ||
-    (version !== 1 && version !== currentPhysics)
+    !isPhysicsVersion(version)
   )
     throw new RangeError('Invalid throw')
   strength = clamp(strength)
@@ -365,17 +395,30 @@ export function simulate(
       stable = bodies.map(() => 0),
       since = bodies.map(() => 0),
       faces = bodies.map(() => 0)
+    const { rimTick, rebound } = settings
+    const pickups = new Map<number, Vector>()
     let recovery = -100
     if (capture) frames.push({ time: 0, cup: pose(vessel), dice: bodies.map(pose) })
     for (let tick = 1; tick <= hz * 10; tick++) {
       const time = tick / hz
-      // Both solvers sample at 120 Hz. Finer steps while shaking (240 Hz)
-      // and during the first impacts (480 Hz) cover an approximately 1.5 m/s
-      // vertical arrival. The schedule never depends on the render cadence.
-      if (tick === settings.rimTick) for (const b of bodies) b.setSoftCcdPrediction(0.0033 * scale)
+      // Sample at 120 Hz. On the first descent, resolve the ~1.5 m/s
+      // arrival at 960 Hz instead of braking early on speculative contacts.
+      // Restore the wider margin before going back to coarser steps.
+      const landing = rebound && tick >= rimTick && tick < rebound.endTick
+      if (tick === rimTick || tick === rebound?.endTick) {
+        const prediction = landing ? rebound.prediction : 0.0033
+        for (const b of bodies) b.setSoftCcdPrediction(prediction * scale)
+      }
       const firstImpact = time > settings.impactStart && time < settings.impactEnd
-      const recoveryImpact = tick - recovery >= 12 && tick - recovery <= 26
-      const parts = firstImpact ? 4 : time < settings.fineUntil || recoveryImpact ? 2 : 1
+      const age = tick - recovery
+      if (age === pickupTicks + 1) {
+        for (const [i, spin] of pickups) {
+          bodies[i].resetForces(true)
+          bodies[i].setAngvel(spin, true)
+        }
+      }
+      const recoveryImpact = age >= 12 && age <= (pickups.size ? 45 : 26)
+      const parts = landing ? 8 : firstImpact ? 4 : time < settings.fineUntil || recoveryImpact ? 2 : 1
       world.timestep = 1 / (hz * parts)
       for (let j = 1; j <= parts; j++) {
         if (time <= 1.16) {
@@ -401,6 +444,13 @@ export function simulate(
           const speed = e.totalForceMagnitude() / (mass * hz * parts * scale)
           // Use the actual substep endpoint, not the next 120 Hz pose.
           const hit: Impact = { time: ((tick - 1) * parts + j) / (hz * parts), kind, x, speed }
+          // Linear interpolation across a rapid change of direction can
+          // leave an air gap at the sound cue. Keep just the struck die's
+          // actual pose at that instant. The server never captures poses.
+          if (landing && j < parts && kind === 'felt' && speed >= 0.23) {
+            const anchors = (frames[tick - 1].landings ??= {})
+            anchors[bodies.indexOf(die)] ??= { time: hit.time, ...pose(die) }
+          }
           if (q && insideCup(p, q, vessel)) hit.muffled = true
           impacts.push(hit)
         })
@@ -411,7 +461,7 @@ export function simulate(
         if (faces[i]) return faces[i]
         // Let an auto-toss clear the rim before checking bounds again. A die
         // outside the box must not receive a fresh impulse on every tick.
-        if (since[i] > 0 && tick - since[i] < hz / 5) return null
+        if (since[i] > 0 && tick - since[i] < (pickups.has(i) ? 36 : hz / 5)) return null
         const speed2 = magnitude2(b.linvel()),
           spin2 = magnitude2(b.angvel())
         // The felt absorbs gentle taps. Low-energy contacts should die
@@ -429,6 +479,7 @@ export function simulate(
       if (results.includes(null)) continue
       // Wait for the whole set before recovery so early contacts remain real.
       // Accepted dice stay as passive obstacles and cannot be scored twice.
+      pickups.clear()
       for (const [i, result] of results.entries()) {
         if (faces[i] || result === null) continue
         if (typeof result === 'number') {
@@ -442,7 +493,8 @@ export function simulate(
             soft[i] = false
             bodies[i].collider(0).setRestitution(resinBounce)
           }
-          relaunch(bodies[i], r, result, settings.gravity)
+          const spin = relaunch(bodies[i], r, result, settings)
+          if (spin) pickups.set(i, spin)
         }
       }
       if (faces.every(Boolean)) {

@@ -3,11 +3,12 @@
 import { pathToFileURL } from 'node:url'
 import { resolve } from 'node:path'
 import assert from 'node:assert/strict'
+import { rebound } from './rebound.ts'
 
 const n = 300
 for (const source of ['src', ...process.argv.slice(2)]) {
   const load = (file: string) => import(pathToFileURL(resolve(source, file)).href)
-  const { initPhysics, simulate, upward }: typeof import('../src/physics.ts') = await load('physics.ts')
+  const { initPhysics, simulate, upward, SPEC }: typeof import('../src/physics.ts') = await load('physics.ts')
   const { presentationTime, revealTime, throwTime } = await load('playback.ts')
   const { contacts } = await load('contacts.ts')
   await initPhysics()
@@ -15,10 +16,16 @@ for (const source of ['src', ...process.argv.slice(2)]) {
     let firstContact = 0,
       lastTurn = 0,
       readout = 0,
-      changes = 0
+      changes = 0,
+      totalPeak = 0,
+      over6mm = 0
     for (let i = 1; i <= n; i++) {
       const seed = (1856497 + Math.imul(i, 0x9e3779b9)) >>> 0
-      const { frames, impacts, duration } = simulate(seed, count, 0.5)
+      const shot = simulate(seed, count, 0.5)
+      const { frames, impacts, duration } = shot
+      const peak = rebound(shot, SPEC)
+      totalPeak += peak
+      if (peak > 0.006) over6mm++
       const first = impacts.find((e) => e.kind === 'felt' && e.speed >= 0.23)
       assert(first)
       const landing = presentationTime(first.time)
@@ -51,6 +58,8 @@ for (const source of ['src', ...process.argv.slice(2)]) {
       firstFeltMs: ms(firstContact),
       landingToTurnMs: ms(lastTurn),
       readoutMs: ms(readout),
+      meanPeakMm: Number(((1000 * totalPeak) / n).toFixed(2)),
+      over6mm,
     })
   }
 }

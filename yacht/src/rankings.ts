@@ -1,7 +1,7 @@
 import { key, player, prefs, profile, read, save, update } from './common.ts'
 import type { Standing } from './protocol.ts'
 import type { Ticket } from './roll-input.ts'
-import { currentPhysics } from './dimensions.ts'
+import { currentPhysics, isPhysicsVersion } from './dimensions.ts'
 import type { Session } from './storage.ts'
 
 const board = 'yacht-solo-v1'
@@ -106,7 +106,7 @@ export async function startRolls(s: Session): Promise<Ticket | undefined> {
       ticket = await response.json()
     }
     if (
-      (ticket.v === 1 || ticket.v === currentPhysics) &&
+      isPhysicsVersion(ticket.v) &&
       Number.isSafeInteger(ticket.time) &&
       atob(ticket.draws).length === 64 &&
       atob(ticket.axes).length === 72
