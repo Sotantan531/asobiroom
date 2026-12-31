@@ -54,7 +54,7 @@ import {
   station,
 } from '../treasure-rail/course.js'
 import { sightline, trackKit } from '../treasure-rail/track.js'
-import { additions } from '../treasure-rail/questions.mjs'
+import { questions as catalog } from '../treasure-rail/questions.mjs'
 import { bores, canopy, garden, overhang } from '../treasure-rail/landmarks.js'
 import { particles } from '../treasure-rail/atmosphere.js'
 import { createWorld } from '../treasure-rail/world.js'
@@ -84,6 +84,10 @@ function near(value, expected, tolerance = 1e-8) {
   assert(Math.abs(value - expected) <= tolerance, `${value} should be within ${tolerance} of ${expected}`)
 }
 
+const perLeg = 250
+const photoPerLeg = 175
+const firstTrip = ['close-001', 'song-001', 'shop-001', 'bio-016', 'then-001']
+const classicTrip = ['deck', 'noodles', 'teeth', 'expedition', 'lake-size']
 const isPhoto = (q) => q.images?.length === 2 && q.images.every((src) => src.endsWith('.webp'))
 
 test('five quiz positions share three areas and have distinct questions, concise signs and a reveal', () => {
@@ -97,8 +101,8 @@ test('five quiz positions share three areas and have distinct questions, concise
   const ids = new Set()
   const prompts = new Set()
   for (const [zone, pool] of bank.entries()) {
-    assert.equal(pool.length, 240, zones[zone])
-    assert.equal(pool.filter((row) => isPhoto(choose([row]))).length, 170, zones[zone])
+    assert.equal(pool.length, perLeg, zones[zone])
+    assert.equal(pool.filter((row) => isPhoto(choose([row]))).length, photoPerLeg, zones[zone])
     for (const row of pool) {
       for (const field of ['id', 'category', 'q', 'correct', 'wrong', 'note']) {
         assert.equal(typeof row[field], 'string', field)
@@ -115,27 +119,22 @@ test('five quiz positions share three areas and have distinct questions, concise
         const lines = answerLines(sign)
         assert.equal(lines.join(''), sign)
         assert(lines.length <= 2 && lines.every((line) => line.length > 0 && [...line].length <= 8), row.id)
-        if (row.id !== 'greeting') assert([...sign].length <= 8, row.id)
+        if (!['greeting', 'then-001'].includes(row.id)) assert([...sign].length <= 8, row.id)
       }
     }
   }
 })
 
-test('jungle replay compares Lake Biwa with the land area, with matching illustrations on either side', () => {
-  const pool = bank[2]
-  const first = choose(pool, ['teeth'], () => 0)
-  assert.equal(first.id, 'whale')
+test('the Lake Biwa question keeps the matching illustrations on either side', () => {
+  const row = bank[2].find((q) => q.id === 'biwa')
   for (const side of [-1, 1]) {
-    const lake = choose(pool, ['teeth', first.id], () => (side < 0 ? 0.1 : 0.9))
-    assert.equal(lake.id, 'biwa')
+    const lake = choose([row], [], () => (side < 0 ? 0.1 : 0.9))
     assert.equal(lake.right, side)
     assert.equal(lake.options[side < 0 ? 0 : 1], '陸地')
     assert.deepEqual(
       lake.images,
       lake.options.map((label) => (label === '陸地' ? './answers/fields.svg' : './answers/biwa.svg')),
     )
-    const seen = ['teeth', first.id, lake.id]
-    assert(!seen.includes(choose(pool, seen, () => 0).id))
   }
 })
 
@@ -684,48 +683,71 @@ for (const [mode, practice, duration] of [
   })
 }
 
-test('retire the 150 original prompts and preserve progress for the 200 later ones', () => {
+test('discard retired prompts and migrate only issued IDs without resetting progress', () => {
   const ids = new Set(bank.flat().map((q) => q.id))
   const old = JSON.parse(readFileSync(new URL('rail-legacy-answers.json', import.meta.url), 'utf8'))
   assert.equal(old.length, 150)
-  assert.equal(additions.length, 1000)
-  assert.equal(ids.size - additions.length, 200)
+  assert.equal(catalog.length, 5 * perLeg)
+  assert.equal(ids.size, catalog.length)
   for (const [id] of old) assert(!ids.has(id), id)
-  assert.deepEqual(remember(['river', ...old.map((row) => row[0]), 'river', 'teeth'], 'deck'), [
-    'river',
-    'teeth',
-    'deck',
-  ])
-  for (const [level, id, , image, , answer, wrong, note] of additions) {
+  const retired = ['river', 'orbit-009', 'puzzle-001', 'cu-red-white', 'ball-003']
+  for (const id of retired) assert(!ids.has(id))
+  const save = ['deck', ...retired, ...old.map((row) => row[0]), 'noodles', 'deck']
+  assert.deepEqual(remember(save, 'teeth'), ['noodles', 'deck', 'teeth'])
+  assert.deepEqual(deal(save).map((q) => q.id), firstTrip)
+  assert.deepEqual(remember(save, 'puzzle-001'), ['noodles', 'deck'])
+})
+
+test('every prompt is short trivia with an explanation and the exact matching art', () => {
+  for (const [level, id, category, image, prompt, answer, wrong, note] of catalog) {
     const row = bank[level - 1].find((q) => q.id === id)
-    assert(row && row.correct === answer && row.wrong === wrong && note === row.note, id)
-    assert(note.length >= 14 && note.endsWith('。'), id)
-    if (!image) continue
-    const [a, b = a] = image.split('/')
+    assert.deepEqual(row, { id, category, q: prompt, correct: answer, wrong, note })
+    assert(!/^(?:orbit|puzzle)-/.test(id), id)
+    assert(!/算数|ひらめき|計算|天体|宇宙/.test(category), id)
+    assert(!/木星|衛星|[＋＝÷×][０-９]|[０-９][＋＝÷×]/.test(prompt + answer + wrong), id)
+    assert(note.length >= 14 && note.length <= 56 && note.endsWith('。'), id)
+    if (!image) {
+      assert(!choose([row]).images, id)
+      continue
+    }
+    const [a, b = a, extra] = image.split('/')
+    assert(!extra && a && b && a.endsWith('.svg') === b.endsWith('.svg'), id)
     assert.deepEqual(
       choose([row], [], () => 0).images,
-      [a, b].map((key) => './answers/' + key + '.webp'),
+      [a, b].map((key) => './answers/' + key + (key.endsWith('.svg') ? '' : '.webp')),
       id,
     )
   }
 })
 
-test('each leg introduces the new comparisons then another photo set, with independent sides', () => {
-  const opening = ['deck', 'noodles', 'teeth', 'expedition', 'lake-size']
-  const firstArt = ['playing-cards.svg', 'ramen.webp', 'pig.webp', 'south-pole.webp', 'lake-biwa.webp']
-  const ids = ['river', 'wild-001', 'whale', 'local-019', 'orbit-009']
-  const art = ['shinano', 'elephant', 'blue-whale', 'ishigaki', 'earth']
+test('distance and song counts are playable without arithmetic or specialist vocabulary', () => {
+  const [sport, song] = deal([], () => 0)
+  assert.deepEqual(sport.options, ['投手板〜ホーム', 'ライン〜１番ピン'])
+  assert.deepEqual(sport.images, ['./answers/mound.webp', './answers/lane.webp'])
+  assert.match(sport.note, /１５ｃｍ/)
+  assert.match(sport.note, /１８．４４ｍ/)
+  assert.match(sport.note, /１８．２８８ｍ/)
+  assert.match(song.q, /犬のおまわりさん.*１番.*何回/)
+  assert.equal(song.correct, '８回')
+  assert(catalog.filter(([, , c, , , a]) => c === '歌の記憶' && a.includes('回')).length >= 7)
+  assert(catalog.filter(([, , c]) => c === '歌の記憶').length >= 25)
+})
+
+test('each leg introduces the new comparisons then a classic, with independent sides', () => {
+  const openingArt = ['mound.webp', 'cat.webp', null, 'blue-whale.webp', null]
+  const classicArt = ['playing-cards.svg', 'ramen.webp', 'pig.webp', 'south-pole.webp', 'lake-biwa.webp']
   for (const [stage, pool] of bank.entries()) {
     for (const coin of [0, 0.85]) {
       const first = choose(pool, [], () => coin)
-      assert.equal(first.id, opening[stage])
-      assert(first.images[(first.right + 1) / 2].endsWith('/' + firstArt[stage]))
+      assert.equal(first.id, firstTrip[stage])
+      if (openingArt[stage]) assert(first.images[(first.right + 1) / 2].endsWith('/' + openingArt[stage]))
+      else assert(!first.images)
       assert.equal(first.right, coin < 0.5 ? -1 : 1)
       const q = choose(pool, [first.id], () => coin)
-      assert.equal(q.id, ids[stage])
-      assert(q.images[(q.right + 1) / 2].endsWith('/' + art[stage] + '.webp'))
+      assert.equal(q.id, classicTrip[stage])
+      assert(q.images[(q.right + 1) / 2].endsWith('/' + classicArt[stage]))
       assert.notEqual(choose(pool, [first.id, q.id], () => coin).id, q.id)
-      assert.equal(choose(pool, ids, () => coin).id, first.id, 'returning player')
+      assert.equal(choose(pool, classicTrip, () => coin).id, first.id, 'returning player')
     }
     for (const row of pool) {
       const a = choose([row], [], () => 0)
@@ -737,11 +759,11 @@ test('each leg introduces the new comparisons then another photo set, with indep
       assert.deepEqual(b.options, [row.wrong, row.correct])
       if (!a.images) continue
       assert.equal(a.images.length, 2)
-      if (['noodles', 'greeting', 'sc-camel', 'sc-pouch'].includes(row.id))
+      if (['noodles', 'greeting', 'sc-camel', 'song-001'].includes(row.id))
         assert.equal(a.images[0], a.images[1], row.id)
       if (
         !isPhoto(a) ||
-        ['whisk', 'cu-pavilion', 'tomato', 'sc-jelly', 'tooth', 'cu-corner', 'bird', 'miso'].includes(row.id)
+        ['cu-pavilion', 'sc-jelly', 'cu-corner', 'close-001', 'bio-016', 'play-001', 'tour-072'].includes(row.id)
       )
         assert.notEqual(a.images[0], a.images[1], row.id)
       assert.deepEqual(a.images, [...b.images].reverse())
@@ -753,7 +775,7 @@ test('each leg introduces the new comparisons then another photo set, with indep
   }
 })
 
-test('all 1200 questions are reachable before a repeat, with bounded per-leg recency on later runs', () => {
+test('all questions are reachable before a repeat, with bounded per-leg recency on later runs', () => {
   let seed = 96163
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32
   const seen = new Set(),
@@ -761,26 +783,30 @@ test('all 1200 questions are reachable before a repeat, with bounded per-leg rec
   let recent = []
   let diverse = 0
   const photoCounts = new Set()
-  for (let run = 0; run < 480; run++) {
+  for (let run = 0; run < perLeg * 2; run++) {
     const questions = deal(recent, random)
     assert.equal(questions.length, 5)
     const pictures = questions.filter(isPhoto).length
     assert([3, 4].includes(pictures))
-    if (run < 240) photoCounts.add(pictures)
+    if (run < perLeg) photoCounts.add(pictures)
+    const labels = questions.flatMap((q) => q.options)
+    const art = questions.flatMap((q) => [...new Set(q.images || [])])
+    assert.equal(new Set(labels).size, labels.length, 'a group of five has ten distinct labels')
+    assert.equal(new Set(art).size, art.length, 'do not reuse the same photo for two different questions')
     if (new Set(questions.map((q) => q.category)).size === 5) diverse++
     for (const [stage, q] of questions.entries()) {
       assert(bank[stage].some((row) => row.id === q.id))
-      if (run < 240) assert(!seen.has(q.id), q.id)
-      assert(!queues[stage].slice(-180).includes(q.id))
+      if (run < perLeg) assert(!seen.has(q.id), q.id)
+      assert(!queues[stage].slice(-Math.floor(perLeg * 0.75)).includes(q.id))
       queues[stage].push(q.id)
       seen.add(q.id)
       recent = remember(recent, q.id)
     }
-    assert.equal(recent.length, Math.min((run + 1) * 5, 1200))
+    assert.equal(recent.length, Math.min((run + 1) * 5, catalog.length))
   }
-  assert.equal(seen.size, 1200)
+  assert.equal(seen.size, catalog.length)
   assert.deepEqual(photoCounts, new Set([3, 4]), 'vary the number of photos between rounds')
-  assert(diverse > 430, 'prefer distinct themes when the remaining pool allows')
+  assert(diverse > perLeg * 2 * 0.895, 'prefer distinct themes when the remaining pool allows')
 })
 
 test('retries and uneven practice histories still give each adventure three or four photo questions', () => {
@@ -811,31 +837,44 @@ test('retries and uneven practice histories still give each adventure three or f
 })
 
 test('a long single-leg practice does not erase other legs or consume their unopened pictures', () => {
-  let ids = remember(['river', 'deck', 'river'], 'deck')
-  assert.deepEqual(ids, ['river', 'deck'])
+  let ids = remember(['panda', 'deck', 'panda'], 'deck')
+  assert.deepEqual(ids, ['panda', 'deck'])
   const attempts = new Set()
-  for (let i = 0; i < 240; i++) {
+  for (let i = 0; i < perLeg; i++) {
     const q = choose(bank[1], ids, () => 0.71)
     ids = remember(ids, q.id)
     attempts.add(q.id)
   }
-  assert.equal(attempts.size, 240)
-  assert.deepEqual(ids.slice(0, 2), ['river', 'deck'])
+  assert.equal(attempts.size, perLeg)
+  assert.deepEqual(ids.slice(0, 2), ['panda', 'deck'])
   assert.deepEqual(
     deal(ids)
       .slice(2)
       .map((q) => q.id),
-    ['teeth', 'expedition', 'lake-size'],
+    firstTrip.slice(2),
   )
 })
 
-test('reaching the temple late defers the other lake question until a different trip', () => {
-  const played = ['deck', 'noodles', 'teeth', 'expedition', 'river', 'wild-001', 'whale', 'local-019']
-  const first = deal(played)
-  assert.equal(first[4].id, 'lake-size')
-  assert.notEqual(first[2].id, 'biwa')
-  const next = deal([...played, ...first.map((q) => q.id)])
-  assert.equal(next[2].id, 'biwa')
+test('reaching the temple late does not cause two lake comparisons in the same round', () => {
+  const played = [...firstTrip, ...classicTrip.slice(0, 4)]
+  for (const coin of [0.001, 0.17, 0.52, 0.85, 0.999]) {
+    const cards = deal(played, () => coin)
+    assert.equal(cards[4].id, 'lake-size')
+    assert.notEqual(cards[2].id, 'biwa')
+    assert.equal(new Set(cards.flatMap((q) => q.options)).size, 10)
+  }
+})
+
+test('only reached cards count, even across many failed first attempts', () => {
+  const random = seed(101)
+  let recent = []
+  for (let i = 0; i < 22; i++) {
+    const deck = deal(recent, random)
+    assert.deepEqual(deck.slice(1).map((q) => q.id), firstTrip.slice(1))
+    assert(!recent.includes(deck[0].id))
+    assert([3, 4].includes(deck.filter(isPhoto).length))
+    recent = remember(recent, deck[0].id)
+  }
 })
 
 test('slow first render of a question leaves the full answer interval', () => {

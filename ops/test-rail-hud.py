@@ -194,7 +194,7 @@ async () => {
     // question must be able to show its own photos again.
     imgs[q.right===1?1:0].dispatchEvent(new Event('error'))
     check(imgs.every(img=>img.hidden && !img.hasAttribute('src')), q.id+' both pictures removed')
-    check(buttons.every((el,i)=>el.innerText.replace(/\s/g,'')===q.options[i]),
+    check(buttons.every((el,i)=>el.innerText.replace(/[\r\n]/g,'')===q.options[i]),
           q.id+' answer labels intact after error')
     check(elements.every(el=>el.scrollWidth<=el.clientWidth+1 && el.scrollHeight<=el.clientHeight+1),
           q.id+' text fits after error')

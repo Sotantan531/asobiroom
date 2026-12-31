@@ -9,16 +9,16 @@ const [bundle, rev, target] = process.argv.slice(2)
 const worker = (await import(pathToFileURL(bundle))).default
 const files = JSON.parse(fs.readFileSync(bundle, 'utf8').split('\n')[1].slice('const files='.length, -1))
 const base = 'https://rail-assets.invalid'
-// All deals must work without the retired art, including the text-only
-// fallback for photo questions that still have a separate diagram.
+// No orphan art or missing comparison cards, including the SVG diagrams.
+const expectedArt = new Set()
 for (const row of bank.flat()) {
   for (const src of choose([row]).images || []) {
-    assert(files[new URL(src, base).pathname], row.id + ' ' + src)
+    const key = new URL(src, base).pathname
+    expectedArt.add(key)
+    assert(files[key], row.id + ' ' + src)
   }
 }
-for (const [, name] of fs.readFileSync('treasure-rail/quiz.mjs', 'utf8').matchAll(/'([\w-]+\.svg)'/g)) {
-  assert(files['/answers/' + name], name)
-}
+assert.deepEqual(new Set(Object.keys(files).filter((name) => name.startsWith('/answers/'))), expectedArt)
 for (const name of Object.keys(files)) {
   assert(/^\/[a-z0-9._/-]+$/i.test(name) && !name.includes('..'))
   const res = await worker.fetch(new Request(base + name))

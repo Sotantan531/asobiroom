@@ -25,7 +25,10 @@ def add(name,p):
 unused={'landscape.svg','portrait.svg','ui/chain.webp','ui/sling.webp','ui/timer.webp'}
 # Archive art stays in the repository. SVG references include the extension,
 # while WebP references use the photo key (or a slash-separated pair).
-answer_keys=(base/'quiz.mjs').read_text()+'\n'+(base/'questions.mjs').read_text()
+# Parse the data, not substrings of the source: keys like "tea" and "ant"
+# also appear inside unrelated filenames, English comments and question IDs.
+catalog=json.loads((base/'questions.mjs').read_text(encoding='utf8').split('export const questions = ',1)[1])
+answer_keys={key for row in catalog for key in row[3].split('/') if key}
 for file in sorted(base.rglob('*')):
     if file.relative_to(base).as_posix() in unused:continue
     if file.parent==base/'answers':
