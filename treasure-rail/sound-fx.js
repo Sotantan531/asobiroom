@@ -1,7 +1,160 @@
-import { tuning } from './ride.mjs'
+import { titleCue, tuning } from './ride.mjs'
 
 const rate = 24000
 const rand = () => Math.random() * 2 - 1
+
+// Four different materials. A low thump couples to the chassis, followed
+// by short, high, direction-dependent reflections from the fractured ice,
+// the lid latch, or a muffled scatter of packed snow.
+export function makeImpacts(ctx) {
+  const clips = {}
+  const { exp, sin, PI } = Math
+  for (const [name, length, count, pitch] of [
+    ['frozenFloor', 0.54, 6, 138],
+    ['shatter', 0.96, 54, 202],
+    ['snowBurst', 0.72, 31, 111],
+    ['lid', 0.66, 7, 163],
+  ]) {
+    const snow = name === 'snowBurst',
+      ice = name === 'shatter',
+      box = name === 'lid'
+    const clip = ctx.createBuffer(2, Math.round(rate * length), rate)
+    for (let side = 0; side < 2; side++) {
+      const out = clip.getChannelData(side)
+      let sand = 0,
+        air = 0
+      for (let i = 0; i < out.length; i++) {
+        const t = i / rate
+        const n = rand()
+        air += 0.042 * (n - air)
+        sand += (snow ? 0.133 : 0.43) * (n - sand)
+        const attack = sin(2 * PI * (pitch * t * 0.54 + 1.54 * (1 - exp(-52 * t))))
+        const body = 0.34 * attack * exp(-18 * t) + 0.12 * sin(2 * PI * pitch * 1.17 * t) * exp(-12 * t)
+        const grit = (sand - air) * (snow ? 1.24 : 0.52) * exp(-(snow ? 6 : 15) * t)
+        const metal = sin(2 * PI * (box ? 1040 : 1672) * t) * exp(-14 * t)
+        out[i] = (body + grit + (snow ? 0 : 0.13 * metal) + 0.59 * n * exp(-135 * t)) * Math.min(1, t * 2500)
+      }
+      for (let j = 0; j < count; j++) {
+        const start = Math.floor(
+          rate *
+            (box
+              ? j < 3
+                ? 0.013 * j
+                : 0.214 + 0.019 * (j - 3)
+              : 0.015 + Math.random() ** 2 * length * 0.68),
+        )
+        const hz =
+          (ice ? 1040 : box ? 315 : snow ? 160 : 303) + Math.random() ** 2 * (ice ? 3800 : snow ? 530 : 1180)
+        const gain = (ice ? 0.093 : snow ? 0.158 : 0.12) * (0.42 + Math.random() * 0.58)
+        for (let n = start; n < out.length && n < start + rate * 0.26; n++) {
+          const t = (n - start) / rate
+          const p = 2 * PI * t * hz
+          const tone = sin(p) + 0.48 * sin(p * 1.67) + 0.27 * sin(p * 2.1)
+          out[n] +=
+            gain *
+            (tone * exp(-(snow ? 91 : ice ? 24 : 37) * t) + 1.6 * rand() * exp(-68 * t)) *
+            Math.min(1, t * 1900)
+        }
+      }
+      for (let n = 0; n < out.length; n++)
+        out[n] = Math.tanh(out[n]) * Math.min(1, (out.length - 1 - n) / 444)
+    }
+    clips[name] = clip
+  }
+  return clips
+}
+
+// One stereo take for the flying sign. Keep the heavy body centred for
+// phone speakers; the air, rattling links and tunnel reflections are wider.
+export function makeTitle(ctx) {
+  const { sin, exp, PI } = Math
+  const tau = 2 * PI
+  const flight = titleCue.hit - titleCue.appear
+  const strike = Math.round(rate * flight)
+  const length = strike + Math.round(rate * 1.28)
+  const clip = ctx
+    ? ctx.createBuffer(2, length, rate)
+    : new AudioBuffer({ numberOfChannels: 2, length, sampleRate: rate })
+  for (let ch = 0; ch < 2; ch++) {
+    const wave = clip.getChannelData(ch)
+    let low = 0,
+      air = 0,
+      grit = 0
+    for (let i = 0; i < wave.length; i++) {
+      const t = (i - strike) / rate
+      const p = Math.min(1, i / strike)
+      const n = rand()
+      low += 0.032 * (n - low)
+      air += (0.055 + 0.39 * p ** 3) * (n - air)
+      grit += 0.17 * (n - grit)
+      const rush = (air - low) * 0.39 + low * 0.52
+      wave[i] = rush * p ** 2.7 * exp(-31 * Math.max(0, t))
+      if (t < 0) continue
+      // A sharp edge, two short wooden resonances, and a descending bass
+      // impact with an audible midrange component even without a subwoofer.
+      const phase = tau * (53 * t + 2.5 * (1 - exp(-49 * t)))
+      const boom = (sin(phase) + 0.46 * sin(phase * 2.02) + 0.23 * sin(phase * 3.11)) * exp(-4.65 * t)
+      const wood = (sin(tau * 219 * t) + 0.68 * sin(tau * (361 + 3 * ch) * t)) * exp(-17 * t)
+      const snap = n * exp(-93 * t) + 1.8 * grit * exp(-12 * t)
+      wave[i] += Math.min(1, t * 620) * (0.5 * boom + 0.17 * wood + 0.35 * snap + 0.36 * low * exp(-4 * t))
+    }
+    for (const [at, hz, volume] of [
+      [0, 808, 0.085],
+      [0.038, 1384, 0.055],
+      [0.091, 1830, 0.048],
+      [0.168, 1113, 0.03],
+    ]) {
+      const start = strike + Math.round(rate * at)
+      for (let i = 0; i < rate * 0.47; i++) {
+        const t = i / rate,
+          a = tau * (hz + ch * 7) * t
+        wave[start + i] +=
+          volume *
+          (sin(a) + 0.57 * sin(1.64 * a) + 0.25 * sin(2.71 * a)) *
+          Math.min(1, t * 900) *
+          exp(-15 * t)
+      }
+    }
+    const delay = Math.round(rate * (0.117 + ch * 0.022))
+    let room = 0
+    for (let i = delay; i < wave.length; i++) {
+      room += 0.29 * (wave[i - delay] - room)
+      wave[i] = (wave[i] + room * 0.24) * Math.min(1, (wave.length - 1 - i) / 1800)
+    }
+  }
+  return clip
+}
+
+// A taut link parts in the middle, then each loose end whips against its post.
+// The secondary impacts travel outwards in stereo and decay into the cavern.
+export function makeSnap(ctx) {
+  const clip = ctx.createBuffer(2, rate * 0.84, rate)
+  const { sin, exp, PI } = Math
+  for (let side = 0; side < 2; side++) {
+    for (const [at, hz, force] of [
+      [0, 735, 0.42],
+      [0.043, 1892, 0.16],
+      [0.195, 1212, 0.14],
+      [0.28, 910, 0.19],
+      [0.357, 1745, 0.09],
+      [0.468, 1380, 0.06],
+    ]) {
+      const onset = Math.round((at + (at ? side * 0.023 : 0)) * rate)
+      const near = clip.getChannelData(side)
+      const far = clip.getChannelData(1 - side)
+      for (let i = onset; i < near.length && i < onset + rate * 0.35; i++) {
+        const t = (i - onset) / rate
+        const a = 2 * PI * (hz + side * 18) * t
+        const ring = sin(a) + 0.61 * sin(1.83 * a) + 0.48 * sin(3.17 * a)
+        const crack = rand() * exp(-82 * t) + 0.79 * sin(2 * PI * (270 - 940 * t) * t) * exp(-44 * t)
+        const sample = force * (crack + 0.42 * ring * exp(-19 * t)) * Math.min(1, t * 2500)
+        near[i] += sample
+        far[i] += 0.28 * sample
+      }
+    }
+  }
+  return clip
+}
 
 // At nominal speed both axles pass four joints every two seconds.
 // Match the 9-sleeper splice spacing in the swept steel mesh.

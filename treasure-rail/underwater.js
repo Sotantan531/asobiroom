@@ -239,8 +239,8 @@ function girder(b, dir) {
 export function submerged(material) {
   const group = new Group()
   group.name = '水中の四分円'
-  const b = new Batch(),
-    rand = seed(63196)
+  let b = new Batch()
+  const rand = seed(63196)
   const end = riverRail.wall - riverRail.arcEnd + 1.6
   trench(b, end, rand)
   arch(b, 1.5, rand)
@@ -291,6 +291,8 @@ export function submerged(material) {
       }
     }
   }
+  const river = b.build(material)
+  b = new Batch()
   for (const dir of sides) girder(b, dir)
   // Anchor the hanging track on transverse girders. Every tie, including
   // those in the upright section, uses the same local normal as the rails.
@@ -305,7 +307,11 @@ export function submerged(material) {
     }
   }
   const gate = seal(material)
-  group.add(b.build(material), gate)
-  group.update = (frame) => gate.update(frame)
+  group.add(river, gate, b.build(material))
+  group.update = (frame) => {
+    river.visible = !frame.ice
+    if (frame.ice) gate.visible = false
+    else gate.update(frame)
+  }
   return group
 }

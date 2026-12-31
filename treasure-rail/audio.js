@@ -1,13 +1,26 @@
 import { prepareScore, scorePlayer } from './score.js'
-import { jointSpeed, makeEffects, makeLoss, makeRails, makeTreasury } from './sound-fx.js'
+import {
+  jointSpeed,
+  makeEffects,
+  makeImpacts,
+  makeLoss,
+  makeRails,
+  makeSnap,
+  makeTitle,
+  makeTreasury,
+} from './sound-fx.js'
 import {
   clamp,
   crest,
   cues,
+  countAt,
+  finalCue,
   legs,
   mix,
   mouth,
   smooth,
+  startCue,
+  titleCue,
   tuning,
   valley,
   launchTime,
@@ -226,6 +239,7 @@ export function createAudio() {
   queueMicrotask(() => {
     if (ctx || signal.aborted || !globalThis.AudioBuffer || !room?.output) return
     try {
+      tracks.set('titleStrike', makeTitle())
       for (const [key, clip] of Object.entries(makeLoss())) tracks.set(key, clip)
     } catch {
       // Older engines can still create these buffers through the context.
@@ -289,8 +303,11 @@ export function createAudio() {
     const data = noise.getChannelData(0)
     for (let i = 0; i < data.length; i++) data[i] = 2 * Math.random() - 1
     tracks.set('steel', makeRails(ctx))
+    tracks.set('snap', makeSnap(ctx))
+    if (!tracks.has('titleStrike')) tracks.set('titleStrike', makeTitle(ctx))
     for (const [key, clip] of Object.entries({
       ...makeSigns(ctx),
+      ...makeImpacts(ctx),
       ...makeBridge(ctx),
       ...makeTreasury(ctx),
       ...(tracks.has('gameOver') ? {} : makeLoss(ctx)),
@@ -437,7 +454,7 @@ export function createAudio() {
     startShot(source, gain, at, offset, end - offset)
   }
 
-  function foley(name, elapsed = 0, rate = 1, volume = 1, bus = dryEffects) {
+  function foley(name, elapsed = 0, rate = 1, volume = 1, bus = dryEffects, now = ctx.currentTime) {
     const cue = dropSounds[name]
     const buffer = tracks.get(cue ? 'descent' : name)
     if (!buffer) return
@@ -449,11 +466,11 @@ export function createAudio() {
     source.playbackRate.value = rate
     const gain = ctx.createGain()
     if (offset > 0) {
-      gain.gain.setValueAtTime(0, ctx.currentTime)
-      gain.gain.linearRampToValueAtTime(volume, ctx.currentTime + 0.006)
+      gain.gain.setValueAtTime(0, now)
+      gain.gain.linearRampToValueAtTime(volume, now + 0.006)
     } else gain.gain.value = volume
     source.connect(gain).connect(bus)
-    startShot(source, gain, ctx.currentTime + Math.max(0, -elapsed), start + offset, length - offset)
+    startShot(source, gain, now + Math.max(0, -elapsed), start + offset, length - offset)
   }
 
   // Use the one-second approach to schedule the turn on the pausable audio
@@ -505,14 +522,21 @@ export function createAudio() {
     const enter = phase !== last?.phase || last?.stage !== stage || age < last.age
     const crossed = (t) => age >= t && (enter || last.age < t)
     if (enter) playedJingle = false
+    // Read the audio clock once for both layers. A render quantum can
+    // elapse between scheduling the music and the eight letter impacts.
+    const verdictTime = phase === 'WRONG' ? ctx.currentTime : 0
     // The brass accent at 0.90 s lands with the last letter at 0.895 s.
     // A late download may join in progress, but only for this verdict.
     if (phase === 'WRONG' && !playedJingle && tracks.get('game-over')) {
       playedJingle = true
-      foley('game-over', age - gameOverAt(stage), 1, 1.22, music)
+      foley('game-over', age - gameOverAt(stage), 1, 1.22, music, verdictTime)
     }
     if (enter) {
-      if (phase === 'HOME' || phase === 'INTRO' || (phase === 'RUNNING' && last?.phase === 'RESULT')) {
+      if (
+        phase === 'HOME' ||
+        phase === 'INTRO' ||
+        (phase === 'RUNNING' && ['HOME', 'RESULT', 'INTRO'].includes(last?.phase))
+      ) {
         for (const shot of shots) {
           shot.gain.gain.cancelScheduledValues(ctx.currentTime)
           // A queued source could start inside the fade-out window.
@@ -520,13 +544,26 @@ export function createAudio() {
           else endLayer(shot, 0.03)
         }
       }
+      if (phase === 'HOME' && age < titleCue.hit) foley('titleStrike', age - titleCue.appear, 1, 0.66)
       if (phase === 'INTRO' || (phase === 'RUNNING' && !['TRANSITION', 'INTRO'].includes(last?.phase))) {
         play('start')
-        play(phase === 'INTRO' ? 'vent' : 'release')
+        if (phase === 'INTRO') {
+          foley('chain', age - startCue.lift, 1.04, 0.93, effects)
+          foley('snap', age - startCue.snap, 1, 0.91, effects)
+          play('vent', 0, age - startCue.roll)
+        } else play('release')
       }
       if (phase === 'QUESTION_INTRO') {
-        for (const [name, at] of Object.entries(cues)) foley(name, age - at)
-        if (stage === 4) play('open')
+        for (const [name, at] of Object.entries(cues)) {
+          if (stage === 4 && name === 'choices') continue
+          foley(name, age - at)
+        }
+        if (stage === 4) {
+          foley('choices', age - cues.choices, 0.61, 0.67)
+          foley(frame.ice ? 'snowBurst' : 'timber', age - finalCue.land, 0.87, 0.64)
+          foley(frame.ice ? 'snowBurst' : 'lid', age - finalCue.open, 1.02, 1.12)
+          foley('choices', age - finalCue.reveal, 1, 0.9)
+        }
       }
       if (phase === 'ANSWER_LOCKED') play(side ? 'lock' : 'timeout', side)
       // Schedule takeoff and touchdown together. Both outcomes of question
@@ -539,6 +576,7 @@ export function createAudio() {
         const impact = age - contact
         foley(fall, age - edge, dropSounds[fall][1] / flight, 1.52)
         if (stage < 2) foley('lavaHit', impact, 1, 1.16)
+        else if (frame.ice) foley('frozenFloor', impact, 1, 1.09)
         else if (stage < 4) {
           foley('waterHit', impact, 1, 1.13)
           play('splash', 0, impact)
@@ -549,11 +587,16 @@ export function createAudio() {
         // Steel contact is distinct from a correct answer. Schedule the
         // impact and the rush of escaping water on the same clock as the wall.
         if (age < 0.15) play('connect')
-        const hit = age - tuning.rockHit
-        foley('fracture', hit, 1, tracks.get('descent') ? 0.66 : 1)
-        foley('wallHit', hit, 1, 1.4)
-        play('spray', 0, hit - 0.035)
-        play('breach', 0, hit - 0.102)
+        if (frame.ice) {
+          foley('shatter', age, 1, 1.18)
+          foley('fracture', age - 0.037, 1.27, 0.52)
+        } else {
+          const hit = age - tuning.rockHit
+          foley('fracture', hit, 1, tracks.get('descent') ? 0.66 : 1)
+          foley('wallHit', hit, 1, 1.4)
+          play('spray', 0, hit - 0.035)
+          play('breach', 0, hit - 0.102)
+        }
       }
       if (phase === 'CORRECT') {
         play('gem')
@@ -565,7 +608,7 @@ export function createAudio() {
       }
       if (phase === 'WRONG') {
         const impact = age - contactTime(stage)
-        foley('gameOver', age - gameOverAt(stage), 1, 0.64)
+        foley('gameOver', age - gameOverAt(stage), 1, 0.64, dryEffects, verdictTime)
         // Don't replay the initial skid over the title after a long stall.
         if (stage === 2 && age < edge) {
           play('brake')
@@ -579,12 +622,16 @@ export function createAudio() {
           // Stage four has already splashed. On either river, water
           // rushes past the rider as the camera bobs back up.
           const surfacing = stage === 3 ? age : impact - (tuning.plunge - tuning.riverContact)
-          play('wash', 0, surfacing)
-          foley('surf', surfacing)
+          if (!frame.ice) {
+            play('wash', 0, surfacing)
+            foley('surf', surfacing)
+          }
         } else {
           foley('crack', age)
-          play('stone', 0, impact)
-          foley('portcullis', impact + 0.02)
+          if (!frame.ice) {
+            play('stone', 0, impact)
+            foley('portcullis', impact + 0.02)
+          }
         }
       }
       if (phase === 'TRANSITION' && stage === 4) foley('scatter', age - (2.96 - tuning.correct))
@@ -602,12 +649,7 @@ export function createAudio() {
       if (passing(valley)) play('splice', 1)
       if (passing(valley + 18)) play('rush')
     }
-    if (
-      phase === 'ANSWERING' &&
-      remaining > 0 &&
-      remaining <= 5 &&
-      (enter || Math.ceil(remaining) !== Math.ceil(last.remaining))
-    )
+    if (phase === 'ANSWERING' && remaining > 0 && (enter || countAt(remaining) !== countAt(last.remaining)))
       play('tick')
     if (phase === 'SUSPENSE') {
       // Trigger on the actual switch, not a guessed delay from the panel animation.
@@ -654,10 +696,10 @@ export function createAudio() {
       plunge = phase === 'PLUNGE'
     const sprint = phase === 'CORRECT' || phase === 'TRANSITION'
     // Track the portal and gradient in metres, even at uneven frame rates.
-    // Reduce the outdoor calls as the roof closes in, then open up the wind
-    // and rail noise on the descent. Ease back to the quiz mix on the flat.
+    // Let the platform sound still before accelerating through the shaft.
+    // Wheel cadence continues to follow actual speed beyond cruising pace.
     const intro = phase === 'INTRO'
-    const outside = title ? 1 : intro ? 1 - smooth((frame.d - mouth + 2) / 3.5) : 0
+    const platform = title ? 1 : intro ? 1 - smooth((frame.d - mouth + 2) / 3.5) : 0
     const dive = intro ? smooth((frame.d - crest) / 18) * smooth((valley + 26 - frame.d) / 30) : 0
     const launch = intro ? smooth(speed / 5) : 1
     // Crossfade at the actual mouth of the passage, including in practice.
@@ -682,34 +724,35 @@ export function createAudio() {
         : 1
     const atSurface = wrong && (stage === 3 || age >= contactTime(stage))
     const submerged = rescue || (plunge && age >= tuning.riverContact)
-    const water = submerged ? 1 - crossing : 0
+    const water = submerged && !frame.ice ? 1 - crossing : 0
     const edge = launchTime(stage)
     const airborne = (plunge ? !submerged : wrong && !atSurface) && age >= edge
     const reading = phase === 'QUESTION_INTRO'
     const volume = end ? 0 : quiet * (airborne ? 0.12 : hold ? 0.64 : reading ? 0.7 : slow ? 0.62 : 1)
     const env = (i) => (i === stage ? 1 - crossing : i === stage + 1 ? crossing : 0)
-    const urgency = phase === 'ANSWERING' ? smooth(1 - remaining / 5) : 0
+    const urgency = phase === 'ANSWERING' ? smooth(1 - remaining / tuning.answer) : 0
     // The stage cue handles its own ending, separately from the
     // mechanical and ambient mix. Leave space under the brass sting.
-    let intensity = 0.86 + urgency * 0.1 - outside * 0.2
+    let intensity = 0.86 + urgency * 0.1 - platform * 0.2
     if (reading) intensity = 0.64
     else if (lock) intensity = 0.72
     else if (hold) intensity = 0.58
     else if (bridge) intensity = mix(0.58, 0.135, smooth(age / tuning.easeIn))
     else if (phase === 'CORRECT') intensity = 0.45 + 0.41 * smooth(age / tuning.correct)
     else if (sprint) intensity = 0.92
-    layer('title', title ? 0.26 : 0, 1, 0, 0.13)
+    const swell = title ? smooth((age - titleCue.hit) / 0.53) : 1
+    layer('title', title ? 0.26 * swell : 0, 1, 0, 0.13)
     score(frame, tracks.get('expedition'), intensity)
-    const cave = env(0) * (1 - outside)
+    const cave = env(0) * (1 - platform)
     const jungle = submerged ? 0 : env(2) + env(3)
     layer('magma', (cave + env(1)) * (atSurface ? 0.28 : 0.105) * volume, mix(0.74, 0.89, env(0)), 1380, 0.14)
-    layer('river', jungle * (atSurface ? 0.28 : 0.16) * volume, 1, 2490, 0.15)
-    layer('birds', (jungle * 2.18 + outside * 1.8) * (wrong ? 0 : volume), 1, 0, 0.15)
-    layer('flames', (cave + env(4)) * 0.15 * volume, mix(0.92, 0.68, env(0)), 4300, 0.15)
+    layer('river', frame.ice ? 0 : jungle * (atSurface ? 0.28 : 0.16) * volume, 1, 2490, 0.15)
+    layer('birds', frame.ice || wrong ? 0 : jungle * 2.18 * volume, 1, 0, 0.15)
+    layer('flames', (cave + (frame.ice ? 0 : env(4))) * 0.15 * volume, mix(0.92, 0.68, env(0)), 4300, 0.15)
     const v = clamp(speed / 40)
     layer(
       'bubbles',
-      atSurface && stage < 4 ? (stage < 2 ? 0.26 : 0.19) : water * (rescue ? 0.48 : 0.19),
+      atSurface && stage < 4 ? (stage < 2 ? 0.26 : frame.ice ? 0 : 0.19) : water * (rescue ? 0.48 : 0.19),
       0.65 + 0.35 * v,
       720 + 560 * v,
       0.07,
@@ -732,14 +775,15 @@ export function createAudio() {
       ? 0
       : airborne
         ? (stage < 2 ? 0.15 + 0.35 * fall : 0.08 + 0.24 * fall) * smooth((contactTime(stage) - age) / 0.16)
-        : v * v * volume * 0.25 * (1 - water) + 0.058 * outside + 0.066 * dive
+        : v * v * volume * 0.25 * (1 - water) + 0.022 * platform * swell + 0.043 * dive
     // Leave the pitch sweep audible on small speakers. Keep the original
     // wind bed if the optional recordings are unavailable.
     const wind = airborne && tracks.get('descent') ? gust * 0.28 : gust
-    layer('wind', wind, 1, 240 + 1050 * (airborne ? fall : v) + 820 * dive, 0.052)
+    const gusts = frame.ice && !airborne ? jungle * volume * (0.068 + 0.036 * Math.sin(frame.time * 1.6)) : 0
+    layer('wind', wind + gusts, 1, 240 + 1050 * (airborne ? fall : v) + 820 * dive + 4100 * gusts, 0.052)
     if (intro || !last || last.stage !== stage || last.phase !== phase) {
       const echoLevel = (stage < 2 || stage === 4 || (stage === 3 && sprint)) && !hold ? 0.24 : 0.06
-      echoSend.gain.setTargetAtTime(mix(echoLevel + 0.13 * dive, 0.025, outside), ctx.currentTime, 0.071)
+      echoSend.gain.setTargetAtTime(mix(echoLevel + 0.13 * dive, 0.29, platform), ctx.currentTime, 0.071)
     }
     last = frame
   }
@@ -753,5 +797,11 @@ export function createAudio() {
     ctx = decoder = synth = music = score = effects = dryEffects = rubbing = echo = echoSend = last = null
   }
 
-  return { unlock, play, update, dispose }
+  // A browser that permits autoplay may begin the reveal without a tap.
+  // Never block the title if there is no audio device or effects are disabled.
+  function needsTap() {
+    const { muted, master, effects } = room.levels
+    return !!(ctx && ctx.state === 'suspended' && !muted && master && effects)
+  }
+  return { unlock, play, update, dispose, needsTap }
 }

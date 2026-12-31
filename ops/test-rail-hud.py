@@ -16,7 +16,7 @@ import {zones} from './ride.mjs'
 window.zoneNames = zones
 window.hud = createHud(zones)
 window.all = bank.flat().map(q => choose([q]))
-window.s = {phase:'HOME', best:8531, q:all[0], stage:0, age:0, remain:5, side:0}
+window.s = {phase:'HOME', best:8531, q:all[0], stage:0, age:0, remain:7.5, side:0}
 window.display = input => { Object.assign(s,input); hud.draw(s) }
 display({})
 """
@@ -34,9 +34,20 @@ async () => {
           r.bottom <= innerHeight+1 && r.right <= innerWidth+1, selector)
     return r
   }
-  display({phase:'HOME'})
+  display({phase:'HOME',age:0,waiting:true,comfort:false,reduced:false})
   const logo = document.querySelector('h1 img')
   await logo.decode()
+  check(getComputedStyle(document.querySelector('h1')).opacity==='0', 'no logo before reveal')
+  check(getComputedStyle(document.querySelector('#menu')).visibility==='hidden', 'no early input')
+  bounds('#wake')
+  display({age:.51,waiting:false})
+  const far = bounds('h1').width
+  display({age:.90})
+  const hit = document.querySelector('h1').getBoundingClientRect().width
+  check(hit>far*3, 'title zooms from tunnel')
+  display({age:1.76})
+  check(bounds('h1').width<hit, 'title settles after the impact')
+  check(getComputedStyle(document.querySelector('#menu')).visibility==='visible', 'menu available')
   check(logo.naturalWidth/3===logo.naturalHeight && logo.alt==='トロッコアドベンチャー',
         'wide title and readable alternative text')
   if(innerHeight<=550 && innerWidth>innerHeight)
@@ -56,8 +67,16 @@ async () => {
   const tallyDone = () => [...tally.querySelectorAll('.done')].map(el=>+el.textContent)
   check(!document.querySelector('#intro'), 'unexpected stage banner')
   const locations = [...document.querySelectorAll('#stages button')]
-  check(locations.length === 5 && zoneNames.every((name,i)=>locations[i].textContent.includes(name)),
+  check(locations.length === 8 && zoneNames.every((name,i)=>locations.some(el=>el.textContent.includes(name) && +el.dataset.stage===i)) &&
+        locations.filter(e=>e.hasAttribute('data-ice')).map(e=>e.dataset.stage).join()==='2,3,4',
         'practice locations')
+  display({phase:'INTRO',age:.51})
+  const start = bounds('#startSign')
+  check(document.querySelector('#startSign strong').textContent==='START','departure sign')
+  display({age:.91})
+  check(document.querySelector('#startSign').getBoundingClientRect().top<start.top, 'sign rises')
+  display({age:1.19})
+  check(document.querySelector('#startSign').hidden, 'sign is gone before the chain breaks')
   for (const practice of [false,true]) {
     for (const stage of zoneNames.keys()) {
       for (const phase of stage ? ['RUNNING'] : ['INTRO','RUNNING']) {
@@ -120,7 +139,7 @@ async () => {
     check(left.disabled && left.style.opacity==='1' && timer.hidden, 'settled before countdown')
     for (let i=0; i<5; i++) {
       for (const fraction of [0,.135,.999]) {
-        display({phase:'ANSWERING',age:i+fraction,remain:5-i-fraction})
+        display({phase:'ANSWERING',age:(i+fraction)*1.5,remain:(5-i-fraction)*1.5})
         check(!timer.hidden && timer.textContent===String(5-i), 'timer '+i)
         check(timer.style.backgroundPositionY===(4-i)*25+'%', 'digit '+i)
         const digit = bounds('#timer')
@@ -131,7 +150,7 @@ async () => {
       }
     }
   }
-  display({phase:'ANSWERING', practice:false, reduced:false, age:.4, remain:4.6, side:0})
+  display({phase:'ANSWERING', practice:false, reduced:false, age:.4, remain:7.1, side:0})
   const items = ['#prompt','#left','#right','#timer','#pause','#hud']
   const boxes = items.map(bounds)
   const goal = bounds('#goal'), row = bounds('#progress')
@@ -183,8 +202,8 @@ async () => {
   display({q:all.find(q=>q.id==='deck')})
   await Promise.all(imgs.map(img=>img.decode()))
   check(imgs.every(img=>!img.hidden && img.naturalWidth>0), 'pictures restored on next question')
-  for(const [side,age] of [[-1,0],[1,4.999]]) {
-    display({phase:'ANSWERING', stage:3, age, remain:5-age, side:0})
+  for(const [side,age] of [[-1,0],[1,7.499]]) {
+    display({phase:'ANSWERING', stage:3, age, remain:7.5-age, side:0})
     const chosen = document.querySelector(side===1?'#right':'#left')
     const other = document.querySelector(side===1?'#left':'#right')
     check([chosen,other].every(b=>b.getAttribute('aria-pressed')==='false' && !b.disabled), 'available')
@@ -209,7 +228,7 @@ async () => {
     check(controls.hidden && prompt.hidden, 'controls remain')
     check(document.querySelector('#reveal').hidden,'early reveal')
   }
-  display({phase:'ANSWERING',age:4.999,remain:.001,side:0})
+  display({phase:'ANSWERING',age:7.499,remain:.001,side:0})
   display({phase:'ANSWER_LOCKED',age:.52,remain:0})
   check(timer.hidden && document.querySelector('#reveal').innerText.includes('時間切れ'), 'timeout')
   check(['#left','#right'].every(id=>{
@@ -320,7 +339,12 @@ async () => {
   check(banner.style.getPropertyValue('--left-glint')==='0', 'comfort mode hides reflection')
   display({phase:'RUNNING',age:0,comfort:false})
   display({phase:'FINISH',age:.4})
-  check(banner.querySelector('strong').textContent==='完全クリア！','clear text after a failure')
+  check(banner.querySelector('strong').textContent==='CLEARED','clear text after a failure')
+  check(banner.querySelectorAll('strong i').length===7, 'one gold letter per die')
+  display({age:2.1})
+  const clearRow=[...banner.querySelectorAll('strong i')].map(node=>node.getBoundingClientRect())
+  check(clearRow.every(r=>Math.abs(clearRow[0].y-r.y)<.1 && r.right<=innerWidth),'all clear letters in one row')
+  check(clearRow[0].left>=0,'first clear letter visible')
   check(bounds('#reveal strong').bottom<innerHeight*.35, 'treasure remains visible')
   for (const kind of ['settings','break','training','guide','ranks','result']) {
     if (kind==='result') {

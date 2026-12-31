@@ -59,7 +59,7 @@ start = '''async () => {
       openingLoops.set(offset,this)
       this.addEventListener('ended',()=>openingLoops.delete(offset))
     }
-    if(window.eventsPlayed) eventsPlayed.push({when,offset,loop:this.loop,duration:this.buffer?.duration})
+    if(window.eventsPlayed) eventsPlayed.push({when,offset,speed:this.playbackRate.value,loop:this.loop,duration:this.buffer?.duration})
     if(Math.abs(this.buffer?.duration-6.8)<.05) {
       const shot={when,offset,duration,speed:this.playbackRate.value}
       drops.push(shot)
@@ -200,6 +200,8 @@ mix = '''async ({mode,route}) => {
   const failure=new Promise((_, reject)=>{rejectTest=reject})
   const {Journey,lens,routeFrame,PerspectiveCamera,tuning,legs}=game
   const camera=lens(new PerspectiveCamera(59,16/9,.063,166))
+  const winter=mode==='clear'||mode==='ice-loss'
+  const losing=mode==='loss'||mode==='ice-loss'
   const cliff=mode==='underwater'||mode==='drop'
   const bridge=['win','lose','bridge-timeout'].includes(mode)
   const lava=['lava','mute-loss','late-loss','music-only','effects-only'].includes(mode)
@@ -212,8 +214,8 @@ mix = '''async ({mode,route}) => {
   const music=[]
   function advance() {
     const {currentTime:time}=engine
-    if (((mode==='opening'||time>1) && journey.phase==='HOME') || (mode==='loss' && journey.phase==='RESULT' && lost<5)) {
-      journey.start(time*1000,mode==='loss'?lost++:cliff?3:bridge?4:0,cliff||bridge||lava)
+    if (((mode==='opening'||time>1) && journey.phase==='HOME') || (losing && journey.phase==='RESULT' && lost<5)) {
+      journey.start(time*1000,losing?lost++:cliff?3:bridge?4:0,cliff||bridge||lava,winter)
       if(lava) journey.next(time*1000)
     }
     if(mode==='skip' && journey.phase==='INTRO' && time>2) journey.next(time*1000)
@@ -221,10 +223,10 @@ mix = '''async ({mode,route}) => {
     // Exercise all five countdown tones in both full routes, but answer on
     // the very first frame in rapid mode. Like game.js, drive the sound from
     // the new phase, without an extra "switch" event on the input itself.
-    const wait=mode==='score'?[.35,4.94,2.7,1,3.6][journey.stage]:
-      mode==='clear'||mode==='loss'?4.2:mode==='rapid'?0:.3
+    const wait=mode==='score'?[.35,7.44,2.7,1,3.6][journey.stage]:
+      mode==='clear'||losing?6.2:mode==='rapid'?0:.3
     if (journey.phase==='ANSWERING' && !['timeout','bridge-timeout','opening','skip'].includes(mode) && time*1000-journey.since>=wait*1000) {
-      const answer=(mode==='loss'?-1:1)*choice(journey.stage)
+      const answer=(losing?-1:1)*choice(journey.stage)
       if(!journey.select(answer,time*1000) || journey.phase!=='ANSWER_LOCKED')
         throw Error('First input did not commit')
     }
@@ -236,7 +238,7 @@ mix = '''async ({mode,route}) => {
     const frame=journey.frame(time*1000)
     routeFrame(frame.routes)
     camera(frame,false)
-    const second=Math.ceil(frame.remaining)
+    const second=Math.ceil(frame.remaining/tuning.beat)
     if(second && second!==previousSecond) ticks++
     previousSecond=second
     if(frame.phase==='ANSWERING' && (frame.curve>1e-4 || Math.abs(frame.speed-tuning.rolling)>1e-8))
@@ -260,7 +262,7 @@ mix = '''async ({mode,route}) => {
       if(bridge && ['ANSWERING','SUSPENSE','CROSSING','ARRIVAL'].includes(frame.phase))
         music.push({phase:frame.phase,age:frame.age,gain:current.gain.value,speed:frame.speed})
     }
-    if(mode==='opening' && time>=[1.6,2.8,4.4,6.5,11.3][opening.length]) {
+    if(mode==='opening' && time>=[1.78,2.8,4.4,7.3,11.3][opening.length]) {
       // Inspect the actual wheel-clatter source at its offset in cavern.mp3.
       opening.push({time,speed:frame.speed,clatter:openingLoops.get(.13)?.playbackRate.value,
                     birds:openingLoops.has(1.1),lava:openingLoops.has(3.24)})
@@ -334,34 +336,52 @@ mix = '''async ({mode,route}) => {
         throw Error('Missing phrase, accent, silence or restart '+JSON.stringify({part,when,end,stamp}))
     }
   }
-  for(const {phase,time} of timeline) {
+  for(const {phase,time,stage,onset} of timeline) {
     if(phase==='CORRECT'||phase==='WRONG') {
-      peaks.push([peak(time-.12,time),peak(time,time+.7)])
+      // A failed fourth ice dive has already hit the surface once. The
+      // camera comes up quietly. Its next accent belongs to the letters.
+      const mark=winter && stage===3 && phase==='WRONG' ? onset+tuning.gameOver : time
+      peaks.push([peak(mark-.12,mark),peak(mark,mark+.7)])
     }
   }
   const turns=switches.map(({time,side})=>({time,side,peak:peak(time,time+.35)}))
   // New arrivals must be silent on the wrong path. Compare sample launch
   // times (including any offset for a late frame) to the simulation clock.
   for (const [duration,stage,phase,delay] of [
-    [.91,3,'RESCUE',tuning.rockHit], [1.27,4,'TRANSITION',2.96-tuning.correct], [1.89,4,'FINISH',0],
+    [.91,3,'RESCUE',winter?.037:tuning.rockHit], [1.27,4,'TRANSITION',2.96-tuning.correct], [1.89,4,'FINISH',0],
   ]) {
     const markers=timeline.filter(p=>p.phase===phase && p.stage===stage)
     const clips=eventsPlayed.filter(e=>!e.loop && Math.abs(e.duration-duration)<.0001)
     if (clips.length!==markers.length || clips.some((e,i)=>
-      Math.abs(e.when-e.offset-markers[i].onset-delay)>.001))
+      Math.abs(e.when-e.offset/e.speed-markers[i].onset-delay)>.001))
       throw Error('Unexpected treasure cue '+duration+' in '+mode+' '+JSON.stringify(clips))
   }
   const signs=[]
-  for (const {onset} of timeline.filter(p=>p.phase==='QUESTION_INTRO')) {
-    const clips=eventsPlayed.filter(e=>!e.loop && e.when>=onset && e.when<onset+2.85 && e.duration<1)
-    if(clips.length!==5) throw Error('Missing or duplicate question cue '+JSON.stringify(clips))
-    const offsets=clips.map(e=>e.when-e.offset-onset)
-    for(const [i,t] of [0,.42,.64,.82,2.32].entries()) {
+  if (mode==='clear' || mode==='score') {
+    const birds=eventsPlayed.some(e=>e.offset===1.1 && e.loop)
+    if (birds!==(mode==='score')) throw Error('Unexpected birds on '+mode)
+    if (!eventsPlayed.some(e=>Math.abs(e.duration-2.02)<.0001 && Math.abs(e.when-.16)<.001))
+      throw Error('Title air and impact must start on the camera clock')
+  }
+  for (const {onset,stage} of timeline.filter(p=>p.phase==='QUESTION_INTRO')) {
+    const times=[0,.42,.64,.82,2.32]
+    if(stage===4) times.push(4.16,4.47,4.79)
+    const clips=eventsPlayed.filter(e=>!e.loop && e.when>=onset && e.when<onset+(stage===4?5.6:2.85) && e.duration<1)
+    if(clips.length!==times.length) throw Error('Missing or duplicate question cue '+JSON.stringify(clips))
+    if(stage===4 && Math.abs(clips[6].duration-(winter?.72:.66))>1/rate)
+      throw Error('Lid or breaking snow expected')
+    const offsets=clips.map(e=>e.when-e.offset/e.speed-onset)
+    for(const [i,t] of times.entries()) {
       if(Math.abs(offsets[i]-t)>1/rate) throw Error('Question cue timing '+offsets)
     }
     signs.push(offsets)
   }
   if(mode==='opening') {
+    for (const [length, onset] of [[.5,.68],[.84,1.2]]) {
+      if (!eventsPlayed.some(e=>Math.abs(e.duration-length)<.0001 && Math.abs(e.when-onset)<.001))
+        throw Error('Departure effect mistimed at '+onset)
+    }
+    if(eventsPlayed.some(e=>e.loop && e.offset===.13 && e.when<=1.4)) throw Error('Moving before release')
     for (const point of opening) {
       let energy=0
       const start=Math.round((point.time-.2)*rate)
@@ -373,13 +393,23 @@ mix = '''async ({mode,route}) => {
   // exactly one material impact. The rescue adds a separate wall strike.
   const expectedDrops=[]
   for (const {stage,phase,onset} of timeline) {
-    if (phase==='RESCUE') expectedDrops.push([5.4,onset+tuning.rockHit,.86])
+    if (phase==='RESCUE'&&!winter) expectedDrops.push([5.4,onset+tuning.rockHit,.86])
     if (mode==='late-loss'||!(phase==='PLUNGE'||(phase==='WRONG'&&stage!==3))) continue
     const edge=game.launchTime(stage), surface=game.contactTime(stage)
     expectedDrops.push([stage === 4 ? 2.16 : .04,onset+edge,surface-edge])
+    if(winter && stage>=2) {
+      const iceHit=eventsPlayed.filter(e=>Math.abs(e.duration-.54)<1/rate &&
+        Math.abs(e.when-e.offset/e.speed-onset-surface)<1/rate)
+      if(iceHit.length!==1) throw Error('Missing ice impact at '+stage)
+      continue
+    }
     const [offset,span]=stage < 2 ? [4.22,1.12] : stage < 4 ? [3.34,.82] : [6.32,.36]
     expectedDrops.push([offset,onset+surface,span])
   }
+  const shatters=eventsPlayed.filter(e=>Math.abs(e.duration-.96)<1/rate)
+  if(shatters.length!==(mode==='clear'?1:0) || (shatters.length &&
+     Math.abs(shatters[0].when-shatters[0].offset-timeline.find(p=>p.phase==='RESCUE').onset)>1/rate))
+     throw Error('The lake should only break once, on a successful fourth answer in ice')
   if (drops.length!==expectedDrops.length) throw Error('Fall count '+mode+' '+JSON.stringify(drops))
   // Check the sound that survives the final mix, including a mono fold-down.
   // Measure the strongest frequency in a 100 ms Hann window at each end.
@@ -499,7 +529,10 @@ mix = '''async ({mode,route}) => {
       if(Math.max(...hits,tail)>.001) throw Error('Title heard while muted')
     } else if(Math.min(...hits.slice(mode==='late-loss'?2:0))<.04 || tail<.05)
       throw Error('Missing mixed title '+JSON.stringify({hits,tail}))
-    if(mode!=='late-loss') {
+    if(winter && stage>=2) {
+      if(eventsPlayed.some(e=>e.when>=onset && e.when<start && Math.abs(e.duration-1.48)<1/rate))
+        throw Error('No dungeon gate in the palace')
+    } else if(mode!=='late-loss') {
       const time=[2.84,3.12,3.12,0,1.54][stage]
       const duration=stage<2?1.52:stage<4?1.68:1.48
       const cues=endingShots.filter(e=>Math.abs(e.when-e.offset-onset-time)<1/rate &&
@@ -618,11 +651,11 @@ with sync_playwright() as pw:
     print(result)
     for actual, expected in zip(sorted(result['clips']), (2.6, 4.4, 5.5, 6.8, 15, 24, 26, 60), strict=True):
         assert abs(actual - expected) < 0.1, result
-    for mode, seconds in [('win', 30), ('lose', 26), ('bridge-timeout', 27),
+    for mode, seconds in [('win', 37), ('lose', 30), ('bridge-timeout', 35),
                           ('opening', 14), ('skip', 7), ('underwater', 23), ('drop', 23), ('lava', 21),
                           ('effects-only', 21), ('music-only', 21), ('late-loss', 21), ('mute-loss', 21),
-                          ('score', 132), ('clear', 144), ('loss', 140), ('timeout', 30), ('rapid', 24),
-                          ('sparse', 24), ('late', 24), ('mute', 24), ('zero', 24)]:
+                          ('score', 140), ('clear', 161), ('loss', 165), ('ice-loss', 165), ('timeout', 37), ('rapid', 27),
+                          ('sparse', 27), ('late', 27), ('mute', 27), ('zero', 27)]:
         page.evaluate(prepare, dict(mode=mode, duration=seconds))
         page.wait_for_function('clips.length===8')
         result = page.evaluate(mix, dict(mode=mode, route=args.route))
@@ -651,19 +684,20 @@ with sync_playwright() as pw:
             assert result['peak'] == 0
         else:
             assert 0.05 < result['peak'] < 1
-        expected = 0 if mode in ('opening', 'skip', 'timeout', 'bridge-timeout') else 5 if mode in ('score', 'clear', 'loss') else 1
+        expected = 0 if mode in ('opening', 'skip', 'timeout', 'bridge-timeout') else 5 if mode in ('score', 'clear', 'loss', 'ice-loss') else 1
         assert len(result['wheel']) == expected, result
         if mode == 'opening':
             print('Intro monitoring', result['opening'], flush=True)
             assert result['phases'] == ['INTRO', 'RUNNING', 'QUESTION_INTRO', 'ANSWERING']
             print('Question cues', result['signs'], flush=True)
-            for event, onset in zip(result['timeline'], (0, 7.4, 8.2, 11.05), strict=True):
+            for event, onset in zip(result['timeline'], (0, 9.25, 10.05, 12.9), strict=True):
                 assert abs(event['onset'] - onset) < 1e-6, event
-            outside, mouth, descent, tunnel, quiz = result['opening']
-            assert outside['birds'] and not outside['lava'] and mouth['lava'] and not descent['birds']
-            assert outside['clatter'] < descent['clatter'] < tunnel['clatter']
-            assert abs(tunnel['clatter'] - quiz['clatter']) < .005
-            assert 0 < outside['rms'] < tunnel['rms']
+            platform, mouth, descent, peak, quiz = result['opening']
+            assert not any(p['birds'] for p in result['opening'])
+            assert not platform['lava'] and mouth['lava']
+            assert platform['clatter'] < descent['clatter'] < quiz['clatter'] < peak['clatter']
+            assert peak['speed'] > 39 and quiz['speed']==22.5
+            assert 0 < platform['rms'] < peak['rms']
             if args.opening:
                 save_mix(page, args.opening, seconds)
         if mode == 'skip':
@@ -672,26 +706,26 @@ with sync_playwright() as pw:
         if mode in ('score', 'clear'):
             assert result['phases'].count('FINISH') == 1
             assert len(result['peaks']) == 5
-        if mode in ('clear', 'loss'):
+        if mode in ('clear', 'loss', 'ice-loss'):
             assert result['ticks'] == 25, result
             assert len(result['turns']) == 5, result
             for turn, side in zip(result['turns'], args.route, strict=True):
-                expected = (1 if side == 'R' else -1) * (-1 if mode == 'loss' else 1)
+                expected = (1 if side == 'R' else -1) * (-1 if mode in ('loss','ice-loss') else 1)
                 assert turn['side'] == expected and turn['peak'] > 0.05, turn
             for before, after in result['peaks']:
                 assert before < after * .35, result
         if mode == 'timeout':
             timeline = {t['phase']: t['onset'] for t in result['timeline']}
-            assert abs(timeline['ANSWER_LOCKED'] - timeline['ANSWERING'] - 5) < 1e-6
+            assert abs(timeline['ANSWER_LOCKED'] - timeline['ANSWERING'] - 7.5) < 1e-6
             assert result['ticks'] == 5 and result['turns'][0]['side'] == 0 and 'WRONG' in result['phases'], result
         if mode == 'rapid':
             assert result['ticks'] == 0 and result['repeats'] > 100, result
             assert result['phases'].count('ANSWER_LOCKED') == result['phases'].count('CORRECT') == 1, result
             assert 'WRONG' not in result['phases'] and len(result['turns']) == 1
             print('First frame lock, ignored repeat inputs:', result['repeats'], flush=True)
-        if mode == 'loss':
+        if mode in ('loss','ice-loss'):
             assert result['phases'].count('WRONG') == 5
-        if args.wav and mode in ('clear', 'loss'):
+        if args.wav and mode in ('clear', 'loss', 'ice-loss'):
             save_mix(page, args.wav/(mode+'.wav'), seconds)
             (args.wav/(mode+'.json')).write_text(json.dumps(result, indent=2))
     assert not errors, errors

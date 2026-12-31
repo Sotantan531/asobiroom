@@ -73,9 +73,25 @@ main {
 }
 #loading::before {
   content: '';
-  width: min(88vw, 110dvh);
-  aspect-ratio: 3 / 1;
-  background: url(./ui/logo.webp) center / contain no-repeat;
+  width: 2.35em;
+  aspect-ratio: 1;
+  border: 0.16em solid #754826;
+  border-top-color: #ffce6c;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #ffcb69 10%, #301a0c 12% 21%, transparent 23%),
+    repeating-conic-gradient(#c88842 0deg 8deg, transparent 9deg 45deg);
+  animation: wheel 1.35s linear infinite;
+}
+@keyframes wheel {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #loading::before {
+    animation: none;
+  }
 }
 #loading button,
 #loading a {
@@ -184,6 +200,7 @@ header > * {
   padding: 0;
 }
 #home {
+  --title-top: max(38px, 7dvh);
   position: absolute;
   inset: var(--top) var(--end) var(--bottom);
   display: flex;
@@ -191,14 +208,73 @@ header > * {
   align-items: center;
   justify-content: space-between;
   padding-block-end: 3.5dvh;
-  padding-block-start: max(38px, 7dvh);
+  padding-block-start: var(--title-top);
+}
+#wake {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  align-items: flex-end;
+  padding-bottom: 17dvh;
+  border: none;
+  background: none;
+  box-shadow: none;
+  font-size: clamp(17px, 3.5dvh, 32px);
+}
+#wake span {
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+  padding: 0.7em 1.35em;
+  border-radius: 0.33em;
+  background: linear-gradient(#4a2c17, #190f0a);
+  border: 2px solid #ffcc65;
+  box-shadow:
+    0 0 0 0.12em #2c1305,
+    0 0.17em 0.28em #120500;
+}
+#wake svg {
+  color: #ffce67;
+}
+#wake:focus-visible span {
+  outline: 3px solid white;
+  outline-offset: 4px;
 }
 h1 {
+  position: relative;
   min-height: 0;
   flex: 1;
-  width: min(83%, 129dvh);
+  width: min(78%, 116dvh);
   max-height: 48%;
+  pointer-events: none;
+  text-align: center;
+  align-content: center;
+  font-size: min(10vw, 12dvh);
+  color: #ffdd61;
+  text-shadow: var(--edge);
   filter: drop-shadow(0 0.9dvh 6px #000c);
+}
+h1::before,
+h1::after {
+  position: absolute;
+  display: var(--rays, none);
+  content: '';
+  opacity: var(--strike, 0);
+  z-index: -1;
+  inset: -17% -13%;
+  transform: scale(var(--flare, 1));
+  background: radial-gradient(ellipse, #fffbd1 20%, #ffd144bf 46%, #ff810030 60%, transparent 72%);
+}
+h1::after {
+  inset: -40% -30%;
+  background: repeating-conic-gradient(
+    from 20deg,
+    #ffe499 0deg 1deg,
+    transparent 1.3deg 6deg,
+    #fff 6.2deg 6.4deg,
+    transparent 6.6deg 14deg
+  );
+  mask-image: radial-gradient(ellipse, #0006 36%, transparent 67%);
 }
 h1 img {
   display: block;
@@ -220,6 +296,79 @@ h1 img {
   letter-spacing: 0.075em;
   -webkit-text-stroke: 0.14em #231207;
   paint-order: stroke fill;
+}
+/* A timber board hoisted clear of the track, in front of the 3D barrier. */
+#startSign {
+  position: absolute;
+  top: 35%;
+  left: 50%;
+  translate: -50% -50%;
+  font:
+    1000 min(15cqw, 18cqh) / 1 'Arial Black',
+    'DejaVu Sans',
+    sans-serif;
+  width: 4.84em;
+  text-align: center;
+  pointer-events: none;
+  filter: drop-shadow(0 0.065em 0.04em #070200db);
+}
+#startSign i {
+  position: absolute;
+  width: 51cqh;
+  height: 0.16em;
+  background: url(./ui/links.webp) right center / auto 100% repeat-x;
+  transform-origin: 0 50%;
+  transform: rotate(-90deg);
+  left: 10%;
+}
+#startSign i + i {
+  left: 90%;
+}
+#startSign::before,
+#startSign::after {
+  position: absolute;
+  content: '';
+  inset: 0;
+  z-index: -1;
+  clip-path: polygon(
+    2% 0,
+    99% 1%,
+    98% 14%,
+    100% 38%,
+    98% 49%,
+    100% 53%,
+    98.8% 89%,
+    99.3% 98%,
+    1% 100%,
+    2% 81%,
+    0 62%,
+    2% 53%,
+    0 50%,
+    1% 28%,
+    0 22%
+  );
+  background:
+    linear-gradient(#fee3ad66, #0000 10%, #40250fab 49%, #1c0c05 50%, #ffffbf44 52%, #38190166 88%, #120702),
+    url(./timber.webp) center / cover;
+  background-color: #7c4628;
+  border-block: 0.035em solid #8f572f;
+}
+#startSign::after {
+  background: radial-gradient(circle, #ffe1a6 4%, #a38056 9%, #251912 13%, transparent 14%) space space / 11%
+    50%;
+  mask-image: linear-gradient(90deg, #000 9%, transparent 10% 90%, #000 91%);
+  border: none;
+}
+#startSign strong {
+  display: block;
+  padding: 0.115em 0 0.18em;
+  background: linear-gradient(#fffbea 16%, #ffbf0f 48%, #ff7800 49%, #ffdd36 82%);
+  background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: 0.018em #fff5b8;
+  filter: drop-shadow(0 0.04em #be3406) drop-shadow(0 0.045em #3b1005) drop-shadow(0 0 0.035em #090403);
+  letter-spacing: 0.01em;
+  transform: scaleX(1.03);
 }
 #start {
   width: min(83%, 44dvh);
@@ -259,11 +408,11 @@ nav svg,
 }
 @media (max-height: 550px) and (orientation: landscape) {
   #home {
-    padding-top: calc(2.2dvh + 38px);
+    --title-top: calc(2.2dvh + 38px);
     gap: 2dvh;
   }
   h1 {
-    width: min(69%, 122dvh);
+    width: min(69%, 109dvh);
   }
   #menu {
     width: min(92%, 99dvh);
@@ -290,10 +439,10 @@ nav svg,
 }
 @media (max-aspect-ratio: 11/10) {
   #home {
-    padding-top: max(58px, 10dvh);
+    --title-top: max(58px, 10dvh);
   }
   h1 {
-    width: 94%;
+    width: 92%;
     max-height: 35%;
   }
   #menu {
@@ -378,7 +527,10 @@ nav svg,
   color: #fff;
   -webkit-text-stroke: 0.17em #9e061e;
   paint-order: stroke fill;
-  text-shadow: 0 0.1em 0 #750011, 0 0 0.25em #ff1841, 0 0 0.48em #ec0734;
+  text-shadow:
+    0 0.1em 0 #750011,
+    0 0 0.25em #ff1841,
+    0 0 0.48em #ec0734;
 }
 #goal strong {
   color: #fff185;
@@ -394,7 +546,9 @@ nav svg,
     radial-gradient(circle, #fff6cf 3%, #9d580e 8%, #40210c 10%, transparent 12%) left / 0.2em 50% repeat-y,
     radial-gradient(circle, #fff6cf 3%, #9d580e 8%, #40210c 10%, transparent 12%) right / 0.2em 50% repeat-y,
     linear-gradient(#fff6c3, #e8a240 9%, #6b3519 32%, #f5cd6c 63%, #9a541e 84%, #ffdd7b 96%, #632a0c);
-  box-shadow: 0 0 0 0.04em #2e120a, 0 0.06em 0 #150a04;
+  box-shadow:
+    0 0 0 0.04em #2e120a,
+    0 0.06em 0 #150a04;
 }
 #progress b {
   position: relative;
@@ -404,19 +558,27 @@ nav svg,
   height: var(--tiles);
   border-radius: 0.08em;
   background: linear-gradient(155deg, #56527577, transparent 55%, #69618977), #100e21;
-  box-shadow: inset 0 0 0 0.04em #150b14, inset 0 0.09em 0 #9895aa, inset 0 -0.09em 0 #655b6f;
+  box-shadow:
+    inset 0 0 0 0.04em #150b14,
+    inset 0 0.09em 0 #9895aa,
+    inset 0 -0.09em 0 #655b6f;
   font:
     900 0.85em / 1 Arial,
     sans-serif;
   font-variant-numeric: tabular-nums;
   color: #ffdf75;
-  text-shadow: 0 0.045em 0 #98430b, 0 0.07em 0.08em #000;
+  text-shadow:
+    0 0.045em 0 #98430b,
+    0 0.07em 0.08em #000;
   -webkit-text-stroke: 0.025em;
 }
 #progress .current {
   color: #fff;
   background: radial-gradient(ellipse at bottom, #ce5c00, #4e230b 65%, #291207);
-  box-shadow: inset 0 0 0 0.085em #fff7a5, inset 0 0 0.26em 0.08em #ff9d0b, 0 0 0.17em #ffd426;
+  box-shadow:
+    inset 0 0 0 0.085em #fff7a5,
+    inset 0 0 0.26em 0.08em #ff9d0b,
+    0 0 0.17em #ffd426;
 }
 #progress .current::after {
   content: '';
@@ -430,8 +592,13 @@ nav svg,
 #progress .done {
   color: #fff;
   background: linear-gradient(#ff9d9777, #ff466633 47%, #85001f77 51%, transparent 95%), #dd1433;
-  box-shadow: inset 0 0 0 0.04em #62091a, inset 0 0.085em 0 #ffc6aa, inset 0 -0.08em 0 #97051b;
-  text-shadow: 0 0.05em 0 #88001c, 0 0 0.2em #ffbfc8;
+  box-shadow:
+    inset 0 0 0 0.04em #62091a,
+    inset 0 0.085em 0 #ffc6aa,
+    inset 0 -0.08em 0 #97051b;
+  text-shadow:
+    0 0.05em 0 #88001c,
+    0 0 0.2em #ffbfc8;
 }
 #skip {
   position: absolute;
@@ -562,12 +729,17 @@ nav svg,
   right: 2.45%;
   scale: -1 1;
 }
-#controls {
+#parcels, #controls {
   position: absolute;
   top: var(--row-top);
   width: 100%;
   height: var(--panel);
   pointer-events: none;
+}
+/* The 3D lid hinges track the two answer centres, including safe areas. */
+#parcels {
+  left: calc(50% - var(--separation));
+  width: calc(2 * var(--separation));
 }
 #controls button {
   position: absolute;
@@ -760,28 +932,22 @@ nav svg,
   -webkit-text-stroke: 0.13em #180c06;
 }
 [data-scene='FINISH'] #reveal {
-  top: 9%;
-  font-size: min(11.5dvh, 11.8cqw);
+  top: 6%;
+  font-size: min(18cqh, 12.45cqw);
+  --columns: 7;
 }
-[data-scene='FINISH'] #reveal strong {
-  color: #ffe98b;
-  text-shadow:
-    0 0.048em 0.005em #d16a09,
-    0 0.085em 0.015em #4c1d05,
-    0 0.1em 0.1em black;
-}
-/* A single text heading keeps its natural reading order. The custom faces
-   use a fixed four-column grid so their alignment is independent of fonts. */
+/* Keep the heading's reading order and align the SVG faces independently of fonts. */
 [data-scene='WRONG'] #reveal {
   top: 46%;
   translate: -50% -50%;
   font-size: min(22cqw, 24cqh);
+  --columns: 4;
 }
-[data-scene='WRONG'] #reveal strong {
+:is([data-scene='WRONG'], [data-scene='FINISH']) #reveal strong {
   display: grid;
-  grid-template-columns: repeat(4, 1em);
+  grid-template-columns: repeat(var(--columns), 1em);
   row-gap: 0.155em;
-  width: 4em;
+  width: calc(var(--columns) * 1em);
   margin-inline: auto;
   font-size: 1em;
   color: transparent;
@@ -789,13 +955,13 @@ nav svg,
   -webkit-text-stroke: 0;
   filter: drop-shadow(0 0.03em 0.015em #1b0916) drop-shadow(0 0.055em 0.07em #0d0816ad);
 }
-[data-scene='WRONG'] #reveal i {
+:is([data-scene='WRONG'], [data-scene='FINISH']) #reveal i {
   height: 1em;
   position: relative;
   line-height: 0;
   transform-origin: center 92%;
 }
-[data-scene='WRONG'] #reveal svg {
+:is([data-scene='WRONG'], [data-scene='FINISH']) #reveal svg {
   position: absolute;
   width: 100%;
   height: 100%;
@@ -1043,6 +1209,14 @@ select {
 }
 #stages b {
   margin-right: 0.54em;
+}
+#stages {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 0.8em;
+}
+#stages [data-ice] {
+  color: #a5eeff;
 }
 kbd {
   font-family: inherit;

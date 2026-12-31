@@ -2,13 +2,22 @@
 import assert from 'node:assert/strict'
 import { afterEach, test } from 'node:test'
 import { suspension, landing } from '../treasure-rail/motion.js'
+import { linksAt } from '../treasure-rail/barrier.js'
+import { glacier } from '../treasure-rail/ice.js'
 import { answerLines, bank, deal, remember } from '../treasure-rail/quiz.mjs'
 import { statSync } from 'node:fs'
 import {
   choose,
   bridgeStart,
   crest,
+  chute,
+  startCue,
+  titleCue,
+  smooth,
   cues,
+  finalCue,
+  boardTime,
+  countAt,
   gate,
   Journey,
   contactTime,
@@ -45,6 +54,7 @@ import {
   station,
 } from '../treasure-rail/course.js'
 import { sightline, trackKit } from '../treasure-rail/track.js'
+import { additions } from '../treasure-rail/questions.mjs'
 import { bores, canopy, garden, overhang } from '../treasure-rail/landmarks.js'
 import { particles } from '../treasure-rail/atmosphere.js'
 import { createWorld } from '../treasure-rail/world.js'
@@ -87,8 +97,8 @@ test('five quiz positions share three areas and have distinct questions, concise
   const ids = new Set()
   const prompts = new Set()
   for (const [zone, pool] of bank.entries()) {
-    assert.equal(pool.length, 70, zones[zone])
-    assert.equal(pool.filter((row) => isPhoto(choose([row]))).length, 48, zones[zone])
+    assert.equal(pool.length, 240, zones[zone])
+    assert.equal(pool.filter((row) => isPhoto(choose([row]))).length, 170, zones[zone])
     for (const row of pool) {
       for (const field of ['id', 'category', 'q', 'correct', 'wrong', 'note']) {
         assert.equal(typeof row[field], 'string', field)
@@ -273,13 +283,76 @@ const firstPromptMs = Math.round(tuning.intro * 1000) + promptMs
 const railReach = 19
 const pace = 22.5
 
-test('the first ride enters slowly, dives, then accelerates into the first question', () => {
+test('one fair draw covers both middle questions, including their forks and the whole dive', (t) => {
+  const samples = [0, 0.5, 0.499999, 0.99999]
+  const dice = t.mock.method(Math, 'random', () => samples.shift())
+  const journey = new Journey(undefined, () => ({ right: 1 }))
+  let now = 0
+  for (const [index, ice] of [true, false, true, false].entries()) {
+    journey.start(now)
+    const phases = []
+    while (journey.phase !== 'RESULT') {
+      const frame = journey.frame(now)
+      assert.equal(frame.ice, ice)
+      phases.push([frame.stage, frame.phase])
+      if (frame.phase === 'ANSWERING') journey.select(1, now)
+      else journey.tick((now = journey.since + journey.limit() * 1000))
+    }
+    assert.equal(dice.mock.callCount(), index + 1)
+    for (const i of [2, 3]) assert(phases.some(([stage, p]) => stage === i && p === 'SUSPENSE'))
+    assert(phases.some(([stage, p]) => stage === 3 && p === 'RESCUE'))
+    assert.equal(phases.at(-1)[1], 'FINISH')
+  }
+  for (const stage of [2, 3])
+    for (const ice of [false, true]) {
+      journey.start(now, stage, true, ice)
+      assert.equal(journey.frame(now).ice, ice)
+      assert.equal(journey.stage, stage)
+    }
+  assert.equal(dice.mock.callCount(), 4)
+})
+
+test('the title hits, the sign clears the gate and the two chains part before the wheels move', () => {
+  assert(0 < titleCue.appear && titleCue.appear < titleCue.hit && titleCue.hit < titleCue.settle)
+  const { lift, clear, snap, roll } = startCue
+  assert(0 < lift && lift < clear && clear < snap && snap < roll)
+  const chain = (age) => {
+    const links = []
+    linksAt(age - snap, (...pose) => links.push(pose))
+    return links
+  }
+  const fixed = chain(0)
+  assert.equal(fixed.length, 21)
+  assert.deepEqual(chain(snap - 0.001), fixed)
+  assert.deepEqual(chain(snap), fixed.slice(0, -1))
+  for (const t of [0, 0.05, 0.16, 0.3, 0.48, 1, 1.4]) {
+    const links = chain(snap + t)
+    for (let i = 0; i < 10; i++) {
+      near(links[i][0], -links[i + 10][0])
+      near(links[i][1], links[i + 10][1])
+      if (i) near(Math.hypot(links[i][0] - links[i - 1][0], links[i][1] - links[i - 1][1]), 0.195, 0.004)
+    }
+  }
+  assert(chain(roll + 0.2).every(([x]) => Math.abs(x) > 1.4))
+  for (const t of [lift, clear, snap, roll]) {
+    near(pose(0, 'INTRO', t).d, pose(0, 'HOME', 0).d)
+    near(pose(0, 'INTRO', t).speed, 0)
+  }
+})
+
+test('the shortened 112.8 m drop reaches the same peak before returning to quiz speed', () => {
   const home = pose(0, 'HOME', 0)
-  near(home.d, -81.53125)
-  near(mouth - home.d, 7.25)
+  near(valley - crest, 112.774, 0.001)
+  near(chute.peak - chute.start, 3.95)
+  near(mouth - home.d, 3.4)
   near(crest - mouth, 3.5)
   near(home.speed, 0)
-  assert.equal(tuning.intro, 7.4)
+  assert.equal(tuning.intro, 9.25)
+  for (let ms = 1; ms < tuning.intro * 1000; ms += 9) {
+    const at = (t) => pose(0, 'INTRO', t / 1000)
+    near((at(ms + 1).d - at(ms - 1).d) * 500, at(ms).speed, 0.00002)
+    if (ms > startCue.roll * 1000 && ms <= chute.peak * 1000) assert(at(ms).speed >= at(ms - 1).speed)
+  }
   for (const practice of [false, true]) {
     const ride = new Journey(undefined, (stage) => choose(bank[stage], []))
     ride.start(start, 0, practice)
@@ -294,26 +367,27 @@ test('the first ride enters slowly, dives, then accelerates into the first quest
     const initial = at(0, 'INTRO')
     near(initial.d, home.d)
     near(initial.speed, 0)
-    const portal = at(2250, 'INTRO')
+    const portal = at(2380, 'INTRO')
     near(portal.d, mouth, 0.15)
     assert(portal.speed > 0 && portal.speed < 7)
     near(at(3000, 'INTRO').d, crest, 0.25)
     assert(!ride.select(1, start + 3000))
-    near(at(4400, 'INTRO').speed, 15.5, 0.1)
-    const tunnel = at(6100, 'INTRO')
+    near(at(4400, 'INTRO').speed, 15.71, 0.01)
+    near(at(7200, 'INTRO').speed, 39.70376888, 1e-6)
+    const tunnel = at(7700, 'INTRO')
     near(tunnel.d, valley)
-    near(tunnel.speed, pace)
-    const last = at(7399, 'INTRO')
-    const run = at(7400, 'RUNNING')
+    assert(tunnel.speed > 38)
+    const last = at(9249, 'INTRO')
+    const run = at(9250, 'RUNNING')
     near(run.d, 5.4)
     near(run.speed, pace)
     near(run.d - last.d, pace / 1000, 0.0001)
-    const mid = at(7800, 'RUNNING')
+    const mid = at(9650, 'RUNNING')
     near(mid.speed, run.speed)
-    near(at(8200, 'QUESTION_INTRO').speed, pace)
-    at(11049, 'QUESTION_INTRO')
-    const first = at(11050, 'ANSWERING')
-    near(first.remaining, 5)
+    near(at(10050, 'QUESTION_INTRO').speed, pace)
+    at(firstPromptMs - 1, 'QUESTION_INTRO')
+    const first = at(firstPromptMs, 'ANSWERING')
+    near(first.remaining, 7.5)
     near(first.speed, pace)
     near(first.d, legs[0].ask)
     near(first.d, 5.4 + 3.65 * pace)
@@ -327,15 +401,70 @@ test('the board holds for a full 1.5 seconds of reading before the choices and t
   for (const stage of zones.keys()) {
     const j = new Journey(undefined, () => ({ right: 1 }))
     j.start(0, stage, true)
-    const intro = stage === 0 ? 8200 : 800
+    const intro = stage === 0 ? 10050 : 800
     for (const ms of [0, 420, 640, 820, 2319, 2320, 2849]) {
       j.tick(intro + ms)
       assert.equal(j.phase, 'QUESTION_INTRO')
       assert(!j.select(1, intro + ms))
     }
-    j.tick(intro + 2850)
+    const show = intro + boardTime(stage) * 1000
+    j.tick(show - 1)
+    assert.equal(j.phase, 'QUESTION_INTRO')
+    assert(!j.select(1, show - 1))
+    j.tick(show)
     assert.equal(j.phase, 'ANSWERING')
-    near(j.frame(intro + 2850).remaining, 5)
+    near(j.frame(show).remaining, 7.5)
+  }
+})
+
+test('both final containers open before five complete 1.5 second beats and a strict deadline', () => {
+  assert.deepEqual(finalCue, { land: 4.16, open: 4.47, reveal: 4.79, ready: 5.6 })
+  for (const ice of [false, true]) {
+    const game = new Journey(undefined, () => ({ right: 1 }))
+    game.start(0, 4, true, ice)
+    for (const time of [3120, 4960, 5270, 5590, 6399]) {
+      game.tick(time)
+      assert(!game.select(-1, time))
+      assert.equal(countAt(game.frame(time).remaining), 0)
+    }
+    for (let i = 0; i < 5; i++) {
+      for (const fraction of [0, 1, 1499]) {
+        const ms = 6400 + i * 1500 + fraction
+        game.tick(ms)
+        const f = game.frame(ms)
+        assert.equal(f.phase, 'ANSWERING')
+        assert.equal(countAt(f.remaining), 5 - i)
+      }
+    }
+    game.tick(13900)
+    assert.equal(game.phase, 'ANSWER_LOCKED')
+    assert(!game.round.ok)
+    assert.equal(game.round.side, 0)
+  }
+})
+
+test('only a correct fourth ice dive cracks the surface, both icy misses settle level', () => {
+  for (const ice of [false, true]) {
+    for (const side of [-1, 1]) {
+      const game = new Journey(undefined, () => ({ right: 1 }))
+      game.start(0, 3, true, ice)
+      game.tick(3650)
+      assert(game.select(side, 3650))
+      for (const age of [2859, 2860, 2930, 3119, 3120, 4580, 5480]) {
+        const ms = 13650 + age
+        game.tick(ms)
+        const f = game.frame(ms)
+        assert.equal(f.breakIce, ice && side === 1 && age >= 2860 && age < 3120)
+        if (age === 3120) assert.equal(f.phase, side === 1 ? 'RESCUE' : 'WRONG')
+        if (age === 5480) assert.equal(f.phase, side === 1 ? 'CORRECT' : 'WRONG')
+      }
+    }
+  }
+  for (const stage of [2, 3, 4]) {
+    const impact = landing({ stage, ice: true, phase: 'WRONG', age: gameOverAt(stage), comfort: true })
+    near(impact.pitch, -tuning.ridePitch)
+    near(impact.drop, tuning.eye - tuning.floors[stage] - 1.64)
+    near(impact.recover, 1)
   }
 })
 
@@ -365,8 +494,8 @@ test('the opening descent is an arc-length rail with a level approach and exit',
     steepest = Math.max(steepest, Math.asin(-row.f.y))
     previous = row
   }
-  near((steepest * 180) / Math.PI, 58, 3)
-  assert(first.origin.y > 20)
+  near((steepest * 180) / Math.PI, 66, 0.01)
+  near(first.origin.y, 77.13, 0.01)
   near(previous.origin.length(), 0)
   near(previous.f.z, -1)
 })
@@ -376,11 +505,13 @@ test('the first-person camera rides the slope at eye height and levels out befor
   const direct = lens(cam)
   let down = 0
   let last = null
-  for (let ms = 0; ms <= 7400; ms += 20) {
+  let widest = 0
+  for (let ms = 0; ms <= tuning.intro * 1000; ms += 20) {
     const age = ms / 1000
     const phase = 'INTRO'
     const frame = { phase, age, stage: 0, time: age, side: 0, reduced: true, ...pose(0, phase, age) }
     direct(frame, false)
+    widest = Math.max(widest, cam.fov)
     const row = station(frame.d)
     near(cam.position.distanceTo(row.at(0, tuning.eye)), 0)
     near(frame.bank, 0)
@@ -390,13 +521,13 @@ test('the first-person camera rides the slope at eye height and levels out befor
     down = Math.min(down, look.y)
     last = look
   }
-  assert(down < -0.7)
+  assert(down < -0.9 && widest > 82)
   assert(Math.abs(last.y) < 0.1)
 })
 
 for (const [mode, practice, duration] of [
-  ['normal', false, 5000],
-  ['practice', true, 5000],
+  ['normal', false, 7500],
+  ['practice', true, 7500],
 ]) {
   const end = start + duration
   function fresh(right = 1) {
@@ -470,7 +601,7 @@ for (const [mode, practice, duration] of [
     assert.equal(ride.round.points, 2000)
   })
 
-  test(`${mode}: timeout at five seconds holds the straight for just 1.05 s with no invented turn`, () => {
+  test(`${mode}: timeout after five beats holds the straight for just 1.05 s with no invented turn`, () => {
     for (const lag of [0, 0.001, 60000]) {
       const ride = fresh()
       ride.tick(end - 0.001)
@@ -553,24 +684,37 @@ for (const [mode, practice, duration] of [
   })
 }
 
-test('all 150 existing IDs and answer pairs remain playable', () => {
-  const rows = new Map(bank.flat().map((q) => [q.id, q]))
-  const priorBank = JSON.parse(readFileSync(new URL('rail-legacy-answers.json', import.meta.url), 'utf8'))
-  assert.equal(priorBank.length, 150)
-  for (const [id, correct, wrong] of priorBank) {
-    const q = { id, correct, wrong }
-    const current = rows.get(q.id)
-    assert(current, q.id)
-    assert.equal(current.correct, q.correct)
-    assert.equal(current.wrong, q.wrong)
+test('retire the 150 original prompts and preserve progress for the 200 later ones', () => {
+  const ids = new Set(bank.flat().map((q) => q.id))
+  const old = JSON.parse(readFileSync(new URL('rail-legacy-answers.json', import.meta.url), 'utf8'))
+  assert.equal(old.length, 150)
+  assert.equal(additions.length, 1000)
+  assert.equal(ids.size - additions.length, 200)
+  for (const [id] of old) assert(!ids.has(id), id)
+  assert.deepEqual(remember(['river', ...old.map((row) => row[0]), 'river', 'teeth'], 'deck'), [
+    'river',
+    'teeth',
+    'deck',
+  ])
+  for (const [level, id, , image, , answer, wrong, note] of additions) {
+    const row = bank[level - 1].find((q) => q.id === id)
+    assert(row && row.correct === answer && row.wrong === wrong && note === row.note, id)
+    assert(note.length >= 14 && note.endsWith('。'), id)
+    if (!image) continue
+    const [a, b = a] = image.split('/')
+    assert.deepEqual(
+      choose([row], [], () => 0).images,
+      [a, b].map((key) => './answers/' + key + '.webp'),
+      id,
+    )
   }
 })
 
-test('each leg introduces the new comparisons then the classic photo set, with independent sides', () => {
+test('each leg introduces the new comparisons then another photo set, with independent sides', () => {
   const opening = ['deck', 'noodles', 'teeth', 'expedition', 'lake-size']
   const firstArt = ['playing-cards.svg', 'ramen.webp', 'pig.webp', 'south-pole.webp', 'lake-biwa.webp']
-  const ids = ['river', 'oak', 'whale', 'ruby', 'dust']
-  const art = ['shinano', 'acorn', 'blue-whale', 'sapphire', 'mercury']
+  const ids = ['river', 'wild-001', 'whale', 'local-019', 'orbit-009']
+  const art = ['shinano', 'elephant', 'blue-whale', 'ishigaki', 'earth']
   for (const [stage, pool] of bank.entries()) {
     for (const coin of [0, 0.85]) {
       const first = choose(pool, [], () => coin)
@@ -609,7 +753,7 @@ test('each leg introduces the new comparisons then the classic photo set, with i
   }
 })
 
-test('all 350 questions are reachable before a repeat, with bounded per-leg recency on later runs', () => {
+test('all 1200 questions are reachable before a repeat, with bounded per-leg recency on later runs', () => {
   let seed = 96163
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32
   const seen = new Set(),
@@ -617,26 +761,26 @@ test('all 350 questions are reachable before a repeat, with bounded per-leg rece
   let recent = []
   let diverse = 0
   const photoCounts = new Set()
-  for (let run = 0; run < 140; run++) {
+  for (let run = 0; run < 480; run++) {
     const questions = deal(recent, random)
     assert.equal(questions.length, 5)
     const pictures = questions.filter(isPhoto).length
     assert([3, 4].includes(pictures))
-    if (run < 70) photoCounts.add(pictures)
+    if (run < 240) photoCounts.add(pictures)
     if (new Set(questions.map((q) => q.category)).size === 5) diverse++
     for (const [stage, q] of questions.entries()) {
       assert(bank[stage].some((row) => row.id === q.id))
-      if (run < 70) assert(!seen.has(q.id), q.id)
-      assert(!queues[stage].slice(-53).includes(q.id))
+      if (run < 240) assert(!seen.has(q.id), q.id)
+      assert(!queues[stage].slice(-180).includes(q.id))
       queues[stage].push(q.id)
       seen.add(q.id)
       recent = remember(recent, q.id)
     }
-    assert.equal(recent.length, Math.min((run + 1) * 5, 350))
+    assert.equal(recent.length, Math.min((run + 1) * 5, 1200))
   }
-  assert.equal(seen.size, 350)
+  assert.equal(seen.size, 1200)
   assert.deepEqual(photoCounts, new Set([3, 4]), 'vary the number of photos between rounds')
-  assert(diverse > 125, 'prefer distinct themes when the remaining pool allows')
+  assert(diverse > 430, 'prefer distinct themes when the remaining pool allows')
 })
 
 test('retries and uneven practice histories still give each adventure three or four photo questions', () => {
@@ -670,12 +814,12 @@ test('a long single-leg practice does not erase other legs or consume their unop
   let ids = remember(['river', 'deck', 'river'], 'deck')
   assert.deepEqual(ids, ['river', 'deck'])
   const attempts = new Set()
-  for (let i = 0; i < 70; i++) {
+  for (let i = 0; i < 240; i++) {
     const q = choose(bank[1], ids, () => 0.71)
     ids = remember(ids, q.id)
     attempts.add(q.id)
   }
-  assert.equal(attempts.size, 70)
+  assert.equal(attempts.size, 240)
   assert.deepEqual(ids.slice(0, 2), ['river', 'deck'])
   assert.deepEqual(
     deal(ids)
@@ -686,7 +830,7 @@ test('a long single-leg practice does not erase other legs or consume their unop
 })
 
 test('reaching the temple late defers the other lake question until a different trip', () => {
-  const played = ['deck', 'noodles', 'teeth', 'expedition', 'river', 'oak', 'whale', 'ruby']
+  const played = ['deck', 'noodles', 'teeth', 'expedition', 'river', 'wild-001', 'whale', 'local-019']
   const first = deal(played)
   assert.equal(first[4].id, 'lake-size')
   assert.notEqual(first[2].id, 'biwa')
@@ -701,11 +845,11 @@ test('slow first render of a question leaves the full answer interval', () => {
   assert.equal(j.phase, 'QUESTION_INTRO')
   j.tick(start + 40000, true)
   assert.equal(j.phase, 'ANSWERING')
-  near(j.frame(start + 40000).remaining, 5)
-  assert(j.select(j.q.right, start + 44999))
+  near(j.frame(start + 40000).remaining, 7.5)
+  assert(j.select(j.q.right, start + 47499))
   assert.equal(j.phase, 'ANSWER_LOCKED')
-  assert.equal(j.round.at, start + 44999)
-  j.tick(start + 48999, true)
+  assert.equal(j.round.at, start + 47499)
+  j.tick(start + 51499, true)
   assert.equal(j.phase, 'SUSPENSE')
   assert.equal(j.score, 0)
 })
@@ -742,7 +886,7 @@ function journey({ miss = -1, empty = false, practice = -1 }) {
       assert(round.locked)
       assert.equal(round.ok, expected)
       assert(!j.select(round.side === 1 ? -1 : 1, since + 1))
-      near(j.frame(since).skippedDistance, round.side ? 2.5 * pace : 2.95 * pace)
+      near(j.frame(since).skippedDistance, round.side ? 3.75 * pace : 2.95 * pace)
       if (phase === 'ANSWER_LOCKED') assert.equal(duration, round.side ? 4000 : 1050)
       assert.equal(j.score, score)
       assert.equal(j.history.length, answers - 1)
@@ -919,7 +1063,7 @@ test('straight sections loop without any fork until the first accepted input', (
   const j = new Journey(undefined, (i) => choose(bank[i], []))
   j.start(0)
   j.tick(firstPromptMs)
-  assert.equal(j.round.duration, 5000)
+  assert.equal(j.round.duration, 7500)
   const deadline = j.round.end
   const templates = new Set()
   let front = null
@@ -979,7 +1123,7 @@ for (const side of [-1, 1]) {
         let t = 1,
           peak = 0
         for (const [phase, span] of [
-          ['ANSWERING', 5],
+          ['ANSWERING', 7.5],
           ['ANSWER_LOCKED', 4],
           ['SUSPENSE', l.hold],
           ['PLUNGE', tuning.plunge],
@@ -1034,7 +1178,7 @@ function checkStraight(first, last) {
 test('all five rides maintain 22.5 m/s from the countdown through the turn and the Q4 cliff', () => {
   for (const [stage, leg] of legs.entries()) {
     const phases = [
-      ['ANSWERING', 5],
+      ['ANSWERING', 7.5],
       ['ANSWER_LOCKED', 4],
       ['SUSPENSE', 6],
     ]
@@ -1076,8 +1220,8 @@ test('all four transfers hold the same speed and field of view through the next 
     let distance = leg.opening
     const intervals = [
       ['RUNNING', 0.8],
-      ['QUESTION_INTRO', 2.85],
-      ['ANSWERING', 5],
+      ['QUESTION_INTRO', boardTime(stage)],
+      ['ANSWERING', 7.5],
       ['ANSWER_LOCKED', 4],
       ['SUSPENSE', 6],
     ]
@@ -1130,10 +1274,10 @@ test('after lock, every ride turns for 3.5 s then runs straight for 1.5 s before
     for (const success of [false, true]) {
       const ride = new Journey(undefined, () => choose(bank[stage], [], () => 0))
       ride.start(start, stage, true)
-      const prompt = start + (stage === 0 ? firstPromptMs : promptMs)
+      const prompt = start + (stage === 0 ? firstPromptMs : 1000 * (tuning.run + boardTime(stage)))
       ride.tick(prompt)
       assert.equal(ride.phase, 'ANSWERING')
-      const choice = prompt + (success ? 0 : 4999)
+      const choice = prompt + (success ? 0 : 7499)
       assert(ride.select(success ? -1 : 1, choice))
       const begin = choice + 4000
       const revealedAt =
@@ -1306,7 +1450,7 @@ function* afterCorrect(stage, step) {
     ? [[stage, 'FINISH', tuning.finish]]
     : [
         [stage + 1, 'RUNNING', tuning.run],
-        [stage + 1, 'QUESTION_INTRO', tuning.board],
+        [stage + 1, 'QUESTION_INTRO', boardTime(stage + 1)],
       ]
   let elapsed = 0
   for (const [zone, phase, duration] of [
@@ -1343,10 +1487,19 @@ test('all 32 wins hold the selected heading with the suspension applied about th
           direct(shot, false)
           camera.getWorldDirection(look)
           const shock = suspension(shot, 0)
-          near(look.y, Math.sin(0.042 + shock.pitch))
-          assert(Math.abs(look.y - Math.sin(0.042)) < 0.018)
+          const vault =
+            stage === 4
+              ? shot.phase === 'FINISH'
+                ? 1
+                : shot.phase === 'TRANSITION'
+                  ? smooth((shot.age - 1.82) / 1.03)
+                  : 0
+              : 0
+          const tilt = 0.042 + 0.205 * vault
+          near(look.y, Math.sin(tilt + shock.pitch))
+          assert(Math.abs(look.y - Math.sin(tilt)) < 0.018)
           near(look.dot(axis.r), 0)
-          assert(look.dot(axis.f) > 0.98)
+          assert(look.dot(axis.f) > (vault ? 0.96 : 0.98))
           near(camera.matrixWorld.elements[1], 0)
           near(shot.bank, 0)
           near(camera.position.x, expected.x)
@@ -1408,7 +1561,9 @@ test('both rendered rail heads follow the crest, steep descent and return to the
   const group = new Group(),
     mat = new MeshBasicMaterial(),
     track = trackKit(mat)
-  for (const age of [0, 2.25, 3, 3.5, 4, 4.4, 4.9, 5.4, 5.9, 6.1, 6.5, 6.9, 7.2, 7.4]) {
+  for (const age of [
+    0, 1.4, 2.38, 3, 3.5, 4, 4.4, 4.9, 5.4, 5.9, 6.1, 6.5, 6.9, 7.2, 7.4, 7.7, 8.25, 9.1, 9.25,
+  ]) {
     const frame = { stage: 0, phase: 'INTRO', routes: [], age, ...pose(0, 'INTRO', age) }
     track(group, frame)
     for (const offset of [0, 2, 5, 8, 11, 15]) {
@@ -1464,7 +1619,7 @@ test('recycled straight meshes line up with the rider after every prior turn', (
   for (const stage of zones.keys()) {
     for (let mask = 0; mask < 1 << stage; mask++) {
       const routes = Array.from({ length: stage }, (_, i) => ((mask >> i) & 1 ? 1 : -1))
-      const frame = { phase: 'ANSWERING', stage, routes, age: 4.999, ...pose(stage, 'ANSWERING', 4.999) }
+      const frame = { phase: 'ANSWERING', stage, routes, age: 7.499, ...pose(stage, 'ANSWERING', 7.499) }
       track(group, frame)
       for (const ahead of [4, 13]) {
         assert(hasRails(group, station(frame.d + ahead)), 'loop missed rider on route ' + routes)
@@ -1481,7 +1636,7 @@ test('the 19 m headlight never gives away a verdict, and the submerged curve get
       ['HOME', 4],
       ['INTRO', tuning.intro],
       ['RUNNING', tuning.run],
-      ['QUESTION_INTRO', tuning.board],
+      ['QUESTION_INTRO', boardTime(stage)],
       ['ANSWERING', tuning.answer],
       ['ANSWER_LOCKED', tuning.lock],
       ['SUSPENSE', legs[stage].hold],
@@ -1645,6 +1800,69 @@ test('both rails and the camera stay clear of the fork divider on normal and pra
       }
     }
   }
+})
+
+test('glacier shelves, floes and icicles leave the full turn and both running rails in view', () => {
+  const mat = new MeshBasicMaterial({ side: DoubleSide })
+  const eye = new Vector3()
+  const cast = new Raycaster()
+  for (const stage of [2, 3])
+    for (const dir of [-1, 1]) {
+      routeFrame(Array(stage).fill(-dir).concat(dir))
+      const batch = new Batch()
+      const { fork, straight } = legs[stage]
+      for (let s = Math.floor(fork) - 12; s <= straight + 16; s++) glacier(batch, s)
+      const mesh = batch.build(mat)
+      const { finish } = mesh.geometry.attributes
+      assert(finish.count > 8000)
+      for (let i = 0; i < finish.count; i++) assert.equal(finish.getX(i), 7)
+      for (let s = fork - 8; s <= straight + 5; s += 1.75) {
+        eye.copy(station(s).at(0, tuning.eye))
+        for (const x of [-0.75, 0.75]) {
+          const end = station(s + 10).at(x)
+          cast.set(eye, end.sub(eye).normalize())
+          cast.far = 10
+          assert.equal(cast.intersectObject(mesh).length, 0, 'obstruction in Q' + (stage + 1) + ' at ' + s)
+        }
+      }
+      mesh.geometry.dispose()
+    }
+  mat.dispose()
+})
+
+test('reusing a route switches the whole middle environment and its splash pool together', () => {
+  const land = new Group(),
+    kit = new Group(),
+    material = new MeshBasicMaterial()
+  material.uniforms = { gorge: {}, pool: {}, ripple: {} }
+  const draw = createWorld(land, material),
+    pool = basins(kit, material)
+  for (const stage of [2, 3]) {
+    routeFrame(Array(stage + 1).fill(1))
+    for (const ice of [true, false, true]) {
+      const frame = { stage, ice, phase: 'SUSPENSE', age: 2, ...pose(stage, 'SUSPENSE', 2) }
+      draw(frame, 43)
+      const active = land.children.filter((x) => x.isGroup && x.visible)
+      assert(active.length && active.every((x) => x.userData.ice === ice))
+      const kinds = new Set()
+      for (const part of active)
+        part.traverse((m) => {
+          const finish = m.geometry?.attributes.finish
+          if (finish) for (let i = 0; i < finish.count; i++) kinds.add(finish.getX(i))
+        })
+      assert(kinds.has(7) && kinds.has(6))
+      assert.equal(kinds.has(4), !ice)
+      pool(frame)
+      assert(!kit.children.some((m) => m.visible))
+      pool({ ...frame, phase: stage === 2 ? 'WRONG' : 'PLUNGE' })
+      assert.deepEqual(
+        kit.children.filter((m) => m.visible).map((m) => m.name),
+        [ice ? 'ice-bank' : 'river-bank'],
+      )
+    }
+  }
+  for (const set of [land, kit]) set.traverse((x) => x.geometry?.dispose())
+  material.dispose()
 })
 
 test('Q1–3 show no gap until the last millisecond and only a wrong answer drops the track', () => {
@@ -2026,19 +2244,19 @@ test('wheel pairs deflect the camera on joints without changing speed, pitch lim
 })
 
 test('locking the answer preserves wheel phase at any time, including timeouts', () => {
-  for (const wait of [0, 1023, 2800, 4999, 5000]) {
+  for (const wait of [0, 1023, 2800, 4999, 7499, 7500]) {
     const j = new Journey(undefined, () => ({ right: 1 }))
     j.start(0, 1, true)
     j.tick(promptMs)
     const time = promptMs + wait
     const prev = j.frame(time)
-    if (wait === 5000) j.tick(time)
+    if (wait === 7500) j.tick(time)
     else assert(j.select(1, time))
     const locked = j.frame(time)
     assert.equal(locked.phase, 'ANSWER_LOCKED')
     near(prev.d - prev.cut, locked.d - locked.cut)
     near(suspension(prev, 0).pitch, suspension(locked, 0).pitch)
-    const end = time + 1000 * (wait === 5000 ? tuning.timeout : tuning.lock)
+    const end = time + 1000 * (wait === 7500 ? tuning.timeout : tuning.lock)
     j.tick(end)
     const after = j.frame(end)
     near(after.d - after.cut, prev.d + (pace * (end - time)) / 1000)
@@ -2164,7 +2382,7 @@ test('a cave miss runs out of supported track before free flight, then floats be
       ride.tick(4000)
       assert.equal(ride.phase, 'ANSWERING')
       if (side) assert(ride.select(side, 4000))
-      else ride.tick(8650)
+      else ride.tick(11150)
       ride.tick(ride.since + ride.limit() * 1000)
       assert.equal(ride.phase, 'SUSPENSE')
       const verdict = ride.since + 6000

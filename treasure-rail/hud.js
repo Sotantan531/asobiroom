@@ -1,4 +1,14 @@
-import { cues, panelTime, tuning, gameOverAt } from './ride.mjs'
+import {
+  cues,
+  countAt,
+  boardTime,
+  finalCue,
+  panelTime,
+  tuning,
+  gameOverAt,
+  titleCue,
+  startCue,
+} from './ride.mjs'
 import { answerLines } from './quiz.mjs'
 // All ride choreography uses the game's own clock, including a pause or a dropped frame.
 const $ = (id) => document.getElementById(id)
@@ -16,6 +26,36 @@ const smooth = (x) => unit(x) ** 2 * (3 - 2 * unit(x))
 const glyphs = (s) => Array.from(s).reduce((n, c) => n + (c.match(/[\x20-\x7e]/) ? 0.67 : 1), 0)
 const segmenter = typeof Intl.Segmenter === 'function' && new Intl.Segmenter('ja', { granularity: 'word' })
 const answerIds = ['left', 'right']
+
+// The vanishing point is in the tunnel, below the centre of the final sign.
+// Project the board from there and catch it on a short, damped recoil.
+function drawTitle(age, reduced, waiting) {
+  const sign = $('title').style
+  const menu = $('menu').style
+  show('wake', waiting)
+  const t = waiting ? 0 : age
+  const { appear, hit, settle } = titleCue
+  const p = unit((t - appear) / (hit - appear))
+  const impact = Math.max(0, t - hit)
+  const flight = (0.33 * p) / (1 - 0.67 * p)
+  const ring = Math.cos(impact * 35) * Math.exp(-11 * impact)
+  const scale = 0.037 + flight * (0.963 + 0.065 * ring)
+  const depth = 1 - flight
+  const lift = 'calc((55dvh - var(--top) - var(--title-top) - 50%) * ' + depth + ')'
+  const pulse = reduced || t < hit ? 0 : 1 - smooth(impact / 0.325)
+  sign.opacity = reduced ? smooth((t - hit + 0.22) / 0.22) : smooth(p / 0.16)
+  sign.transform =
+    reduced || t >= settle
+      ? ''
+      : 'translateY(' + lift + ') perspective(110dvh) rotateX(' + depth * 13 + 'deg) scale(' + scale + ')'
+  sign.setProperty('--strike', pulse)
+  sign.setProperty('--rays', pulse ? 'block' : 'none')
+  sign.setProperty('--flare', 1 + (1 - pulse) * 0.21)
+  const reveal = smooth((t - hit) / 0.24)
+  menu.visibility = reveal ? '' : 'hidden'
+  menu.opacity = reveal
+  menu.transform = reduced || reveal === 1 ? '' : 'translateY(' + (1 - reveal) * 2.4 + 'dvh)'
+}
 
 // Provide a soft wrap on narrower displays. Avoid splitting number sequences,
 // closing punctuation onto a new line, and leaving an opening quote behind.
@@ -110,13 +150,15 @@ function drawBoard(intro, age, reduced) {
   $('question').style.transform = reduced || !pop ? '' : 'scale(' + (1 + 0.045 * pop) + ')'
 }
 
-function drawChoice(phase, side, age, reduced) {
+function drawChoice(phase, stage, ice, side, age, reduced) {
   const intro = phase === 'QUESTION_INTRO'
   const locked = phase === 'ANSWER_LOCKED'
   drawBoard(intro, age, reduced)
-  show('controls', !intro || age >= cues.choices)
+  const last = stage === 4
+  const start = last ? finalCue.reveal : cues.choices
+  show('controls', !intro || age >= start)
   // Let both panels settle before the countdown and input become active.
-  const arrive = intro ? smooth((age - cues.choices) / (tuning.board - cues.choices - 0.06)) : 1
+  const arrive = intro ? smooth((age - start) / (boardTime(stage) - start - 0.06)) : 1
   const depart = locked ? smooth(age / 0.34) : 0
   const fade = locked ? smooth((age - panelTime(side) + 0.17) / 0.17) : 0
   const depth = reduced ? 0 : 1 - arrive
@@ -131,14 +173,14 @@ function drawChoice(phase, side, age, reduced) {
     if (button.disabled !== disabled) button.disabled = disabled
     const amount = picked ? 1 - depart : 1 + (reduced ? 0 : depart * 2)
     const sign = i * 2 - 1
-    button.style.setProperty('--shift', sign * amount * (1 - depth * 0.825))
+    button.style.setProperty('--shift', sign * amount * (last ? 1 : 1 - depth * 0.825))
     button.style.opacity = arrive * (1 - (picked ? fade : depart))
     // Drop the selected image a little as it grows to clear the lower chain.
     const zoom = 1 - 0.86 * depth + (picked ? 0.027 + depart * 0.11 : 0) - fade * 0.18
-    const drop = depth * 14 + (picked ? depart * 8 : 0)
+    const drop = depth * (last ? (ice ? 5 : 18) : 14) + (picked ? depart * 8 : 0)
     button.style.transform = reduced
       ? ''
-      : `translateY(${drop}%) perspective(120cqh) scale(${zoom}) rotateY(${sign * depth * 36}deg)`
+      : `translateY(${drop}%) perspective(120cqh) scale(${zoom}) rotateY(${sign * depth * (last ? 9 : 36)}deg) rotateX(${last && !ice ? -depth * 42 : 0}deg)`
   }
 }
 
@@ -149,14 +191,14 @@ function vector(parent, name, attributes) {
   return element
 }
 
-// Project each steel body toward the centre of the two lines. The front
-// enamel and its silver bevel stay crisp at any screen resolution.
-function castLetter(letter, i) {
+// Project the sides of the casting towards the middle of the screen.
+function castLetter(letter, i, gold = false) {
   const face = child('i', letter)
   const svg = vector(face, 'svg', { 'aria-hidden': true, viewBox: '0 0 100 100' })
   const die = '#die-' + letter
-  const x = 1.5 - (i % 4)
-  const y = i < 4 ? 1.47 : -0.86
+  const x = gold ? (3 - i) * 0.61 : 1.5 - (i % 4)
+  const y = gold ? 1.55 : i < 4 ? 1.47 : -0.86
+  const metal = gold ? 'url(#gold-depth)' : 'url(#steel-depth)'
   face.style.zIndex = Math.abs(x) > 1 ? 2 : 1
   for (let n = 10; n >= 1; n--) {
     const scale = 1 - 0.012 * n
@@ -164,17 +206,24 @@ function castLetter(letter, i) {
     vector(svg, 'use', {
       href: die,
       transform,
-      fill: 'url(#steel-depth)',
-      stroke: n === 10 ? '#291a24' : 'url(#steel-depth)',
+      fill: metal,
+      stroke: n === 10 ? '#291a24' : metal,
       'stroke-width': 9,
     })
   }
-  for (const [fill, stroke, width] of [
-    ['#24030f', '#351529', 11],
-    ['#8a0316', 'url(#steel-rim)', 8.8],
-    ['url(#enamel)', '#780213', 2.6],
-    ['url(#polish)', '#ffb9a1', 0.86],
-  ])
+  for (const [fill, stroke, width] of gold
+    ? [
+        ['#481408', '#381006', 12],
+        ['#bf4f03', '#fffdd5', 9],
+        ['url(#bullion)', '#9f3600', 4.7],
+        ['url(#polish)', '#ffffae', 1.3],
+      ]
+    : [
+        ['#24030f', '#351529', 11],
+        ['#8a0316', 'url(#steel-rim)', 8.8],
+        ['url(#enamel)', '#780213', 2.6],
+        ['url(#polish)', '#ffb9a1', 0.86],
+      ])
     vector(svg, 'use', { href: die, fill, stroke, 'stroke-width': width, 'paint-order': 'stroke fill' })
   // Tiny chips on the enamel corners expose the steel below.
   const [cx, cy, size] = [
@@ -187,7 +236,11 @@ function castLetter(letter, i) {
     [25, 83, 0.72],
     [83, 87, -0.81],
   ][i]
-  vector(svg, 'use', { href: '#chips', transform: `translate(${cx} ${cy}) scale(${size} ${Math.abs(size)})` })
+  if (!gold)
+    vector(svg, 'use', {
+      href: '#chips',
+      transform: `translate(${cx} ${cy}) scale(${size} ${Math.abs(size)})`,
+    })
   const shine = vector(svg, 'linearGradient', { id: 'sweep-' + i, href: '#sheen' })
   vector(svg, 'use', { href: die, fill: 'url(#sweep-' + i + ')' })
   const star = vector(svg, 'use', { href: '#glint', x: x > 0 ? 19 : 79, y: i === 0 || i === 4 ? 11 : 4 })
@@ -208,7 +261,7 @@ function createFailure() {
   return (time, reduced) => {
     const heading = $('reveal').querySelector('strong')
     if (!letters) letters = Array.from('GAMEOVER', castLetter)
-    if (!heading.firstElementChild) {
+    if (heading.firstElementChild !== letters[0].face) {
       const faces = letters.map((item) => item.face)
       faces.splice(4, 0, ' ')
       heading.replaceChildren(...faces)
@@ -252,15 +305,52 @@ function createFailure() {
   }
 }
 
+// Gold letters fly out from the chest and settle in a single row. Run the
+// highlight only once, leaving the treasure visible below it until results.
+function createClear() {
+  let letters,
+    held = false
+  return (time, reduced) => {
+    const heading = $('reveal').querySelector('strong')
+    letters ??= Array.from('CLEARED', (letter, i) => castLetter(letter, i, true))
+    if (heading.firstElementChild !== letters[0].face) heading.replaceChildren(...letters.map((l) => l.face))
+    const sweep = smooth((time - 0.74) / 0.98)
+    const settled = reduced || sweep === 1
+    if (held && settled) return
+    held = settled
+    for (const [i, { face, shine, star, spray }] of letters.entries()) {
+      const t = time - i * 0.062
+      const flight = 1 - smooth(t / 0.275)
+      const contact = Math.max(0, t - 0.275)
+      const bounce = Math.sin(contact * 27) * Math.exp(-10 * contact)
+      const scale = 1 - 0.84 * flight + 0.21 * bounce
+      face.style.opacity = reduced ? 1 : smooth(t / 0.1)
+      face.style.transform = settled
+        ? ''
+        : `translate(${(3 - i) * flight * 91}%,${flight * 157 - bounce * 13}%) perspective(4em) rotateX(${-63 * flight}deg) scale(${scale})`
+      const burst = unit(contact / 0.39)
+      spray.setAttribute('opacity', reduced ? 0 : smooth(burst / 0.09) * (1 - smooth(burst)))
+      if (!settled && burst > 0 && burst < 1)
+        spray.setAttribute(
+          'transform',
+          `translate(50 ${96 + burst * burst * 23}) scale(${0.76 + 1.07 * burst}) translate(-50 -96)`,
+        )
+      const pos = settled ? -120 : sweep * 906 - i * 100 - 131
+      shine.setAttribute('gradientTransform', `translate(${pos} 0)`)
+      star.setAttribute('opacity', smooth(1 - Math.abs(pos - (i < 3 ? 1 : 59)) / 50))
+    }
+  }
+}
+
 function drawTime(remain, reduced) {
-  const value = Math.min(5, Math.max(1, Math.ceil(remain)))
+  const value = Math.max(1, countAt(remain))
   const clock = $('timer')
   if (clock.textContent !== String(value)) {
     clock.textContent = value
     clock.style.backgroundPositionY = (value - 1) * 25 + '%'
   }
   // Stretch on the beat, keeping the width inside the gap even at the peak.
-  const tick = reduced ? 1 : unit((value - remain) / 0.27)
+  const tick = reduced ? 1 : unit((value * tuning.beat - remain) / 0.27)
   const hit = 1 - smooth(tick * 2)
   const pop = Math.sin(tick * Math.PI)
   const scale = tick === 1 ? '' : `scale(${1 - 0.2 * hit + 0.03 * pop}, ${1 + 0.17 * hit - 0.06 * pop})`
@@ -269,21 +359,33 @@ function drawTime(remain, reduced) {
 
 export function createHud(zones) {
   const failureLetters = createFailure()
+  const clearLetters = createClear()
   const dialog = $('overlay')
   // Keep real text until the embossed five-frame sprite has loaded.
   const digits = new Image()
   digits.onload = () => $('timer').classList.add('enamel-digit')
   digits.src = './ui/count.svg'
-  const plates = zones.map((zone, i) => {
+  // Practice explicitly selects the scenery. Both middle courses share
+  // the same two question pools, scoring rules and progress lamps.
+  function stageEntry(zone, i, ice = false) {
     const stageButton = child('button', zone)
     stageButton.dataset.stage = i
+    if (ice) stageButton.dataset.ice = ''
     stageButton.prepend(child('b', i + 1))
     $('stages').append(stageButton)
+  }
+  const plates = zones.map((zone, i) => {
+    stageEntry(zone, i)
+    if (i === 3) {
+      stageEntry('氷山 1', 2, true)
+      stageEntry('氷山 2', 3, true)
+    }
+    if (i === 4) stageEntry('氷の城', i, true)
     const plate = child('b', i + 1)
     $('progress').append(plate)
     return plate
   })
-  let lastPhase, lastStage, lastPractice, lastBest, lastQuestion
+  let lastPhase, lastStage, lastPractice, lastBest, lastQuestion, titleDone
 
   function open(id) {
     const settings = id === 'settings'
@@ -360,7 +462,21 @@ export function createHud(zones) {
     $('log').scrollTop = won ? 0 : $('log').scrollHeight
   }
 
-  function draw({ phase, stage, practice, age, remain, side, q, best, skip, reduced, comfort }) {
+  function draw({
+    phase,
+    stage,
+    ice,
+    practice,
+    age,
+    remain,
+    side,
+    q,
+    best,
+    skip,
+    reduced,
+    comfort,
+    waiting = false,
+  }) {
     reduced ||= comfort
     const home = phase === 'HOME',
       playing = !home && phase !== 'RESULT'
@@ -401,12 +517,29 @@ export function createHud(zones) {
       $('best').textContent = points(best)
       lastBest = best
     }
+    if (home && (changed || !titleDone || age < titleCue.settle)) {
+      drawTitle(age, reduced, waiting)
+      titleDone = !waiting && age >= titleCue.settle
+    }
+    const ready = phase === 'INTRO' && age < startCue.clear
+    show('startSign', ready)
+    if (ready) {
+      const s = $('startSign').style
+      const lift = unit((age - startCue.lift) / (startCue.clear - startCue.lift))
+      const kick = Math.sin(age * 33) * Math.exp(-11 * age)
+      s.transform = reduced
+        ? ''
+        : 'translateY(' + (1.6 * kick - 65 * lift ** 2) + 'dvh) rotate(' + -1.9 * lift + 'deg)'
+      s.opacity = reduced ? 1 - smooth(lift) : 1
+    }
     show('skip', skip && playing)
     if (panels && q && q !== lastQuestion) {
       answers(q)
       lastQuestion = q
     }
-    if (panels && (phase !== 'ANSWERING' || changed)) drawChoice(phase, side, age, reduced)
+    const parcels = phase === 'QUESTION_INTRO' && stage === 4 && age >= cues.choices
+    show('parcels', parcels)
+    if (panels && (phase !== 'ANSWERING' || changed)) drawChoice(phase, stage, ice, side, age, reduced)
     if (phase === 'ANSWERING') drawTime(remain, reduced)
     if (
       correct ||
@@ -419,11 +552,11 @@ export function createHud(zones) {
       const time = fail ? age - gameOverAt(stage) : age
       if ($('reveal').hidden) {
         show('reveal', true)
-        if (!fail)
-          $('reveal').querySelector('strong').textContent = correct ? '' : clear ? '完全クリア！' : '時間切れ'
+        if (!fail && !clear) $('reveal').querySelector('strong').textContent = correct ? '' : '時間切れ'
         $('reveal').querySelector('span').textContent = fail && !side ? '時間切れ' : ''
       }
       if (fail) failureLetters(time, reduced)
+      if (clear) clearLetters(time, reduced)
       if (correct) {
         // The new lamp flashes once on the same clock as the verdict.
         const light = reduced ? 0 : 1 - smooth(time / 0.44)
@@ -441,7 +574,7 @@ export function createHud(zones) {
       const punch = 1 + 0.16 * Math.exp(-8 * time) * Math.sin(24 * time)
       $('reveal').style.opacity = smooth(time / 0.065) * fade
       $('reveal').style.transform =
-        reduced || fail ? '' : 'scale(' + punch * (0.64 + 0.36 * smooth(time / 0.11)) + ')'
+        reduced || fail || clear ? '' : 'scale(' + punch * (0.64 + 0.36 * smooth(time / 0.11)) + ')'
     }
     lastPhase = phase
     lastStage = stage

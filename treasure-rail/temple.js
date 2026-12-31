@@ -16,6 +16,7 @@ import {
   pit,
 } from './temple-geometry.js'
 import { cell, manacle, portcullis } from './dungeon.js'
+import { palaceDescent, palaceEaves, palaceHall } from './castle.js'
 import { windfall } from './treasure.js'
 import { gilt, lightSheets, sheets, dust } from './temple-material.js'
 import { forkPose, forkAngle, shrine } from './course.js'
@@ -47,6 +48,7 @@ export function createTemple() {
   const group = new T.Group()
   group.name = '太陽の扉'
   const uniforms = {
+    winter: { value: 0 },
     clock: { value: 0 },
     woodland: { value: 0 },
     toneMappingExposure: { value: 1 },
@@ -58,6 +60,7 @@ export function createTemple() {
     sill: { value: sill },
     grilleLift: { value: 0 },
     stone: { value: null },
+    crystal: { value: null },
   }
   const light = lightSheets(uniforms)
   const geometries = new Set()
@@ -67,7 +70,11 @@ export function createTemple() {
     far = bay(false)
   const aisle = corridor(true),
     distantAisle = corridor(false),
+    crystal = palaceHall(true),
+    distantCrystal = palaceHall(false),
     lamps = sheets(false, false, true)
+  geometries.add(crystal)
+  geometries.add(distantCrystal)
   geometries.add(far)
   geometries.add(distantAisle)
   const fire = sheets(),
@@ -105,12 +112,15 @@ export function createTemple() {
   const nave = area()
   for (let z = hallEntrance - 4; z > end; z -= 8) nave.bayAt(z)
   const facade = nave.mesh(portico(), 0, 0, hallEntrance)
+  const castle = nave.mesh(palaceDescent(gate - hallEntrance), 0, 0, hallEntrance)
+  castle.name = '氷の城の縦回廊'
   const torches = nave.mesh(sheets(false, true), 0, 0, hallEntrance, light)
   const sentinels = []
   const curtain = nave.mesh(terminus())
   const chamber = nave.mesh(
     crossing({ entry, start: turnStart, run: exitRun, end, turn: tuning.turn, pose: forkPose }),
   )
+  const icicles = nave.mesh(palaceEaves(chamber.geometry.userData.eaves))
   const torchesInBend = nave.mesh(
     sheets(false, false, false, chamber.geometry.userData.sconces),
     0,
@@ -139,6 +149,7 @@ export function createTemple() {
   const jail = arm.mesh(cell(), 0, sill.y, sill.z)
   const cellLight = arm.mesh(sheets('cell'), 0, sill.y, sill.z, light)
   const grate = arm.mesh(portcullis(), 0, sill.y, sill.z - 0.19)
+  grate.name = '地下牢の鉄格子'
   const cuffs = sides.map((side, i) =>
     arm.mesh(manacle(13 + i * 2), side * 1.78, sill.y + 3.59, sill.z + 1.644),
   )
@@ -188,17 +199,21 @@ export function createTemple() {
       }
     }
   })
-  const tex = new T.TextureLoader()
-    .loadAsync(new URL('./temple-stone.webp', import.meta.url).href)
-    .then((map) => {
-      if (disposed) return map.dispose()
-      map.wrapS = map.wrapT = T.RepeatWrapping
-      map.anisotropy = 2
-      uniforms.stone.value = map
-    })
-  const ready = Promise.all([detail, tex])
+  const texture = async (url, target) => {
+    const map = await new T.TextureLoader().loadAsync(url)
+    if (disposed) return map.dispose()
+    map.wrapS = map.wrapT = T.RepeatWrapping
+    map.anisotropy = 2
+    target.value = map
+  }
+  const ready = Promise.all([
+    detail,
+    texture(new URL('./temple-stone.webp', import.meta.url).href, uniforms.stone),
+    texture(new URL('./crystal.webp', import.meta.url).href, uniforms.crystal),
+  ])
 
-  function update({ s, time, phase, age, reduced, comfort, forkSide = 0 }) {
+  function update({ s, time, phase, age, reduced, comfort, ice, forkSide = 0 }) {
+    uniforms.winter.value = ice ? 1 : 0
     if (s < -40) phase = 'APPROACH'
     const won = phase === 'TRANSITION' || phase === 'FINISH' || s > 0
     const opening = won ? 1 : phase === 'CORRECT' ? ease((age - 0.04) / 0.563) : 0
@@ -229,10 +244,11 @@ export function createTemple() {
       branched ? path.z + s * (Math.cos(theta) - 1) : 0,
     )
     const outside = -s - hallEntrance
-    facade.visible = outside > -3
+    castle.visible = !!ice && outside > -3
+    facade.visible = !ice && outside > -3
     torches.visible = facade.visible && outside < 70
     for (const beast of sentinels) {
-      beast.visible = outside > 2
+      beast.visible = !ice && outside > 2
       beast.geometry = outside > 44 ? beast.userData.far : beast.userData.near
     }
     // On a timeout keep the dark vanishing point until the entire
@@ -247,7 +263,7 @@ export function createTemple() {
     chasm.visible = flames.visible = s < 1
     // The cell is hidden by the shaft fog until the rider drops below
     // the first ledge. The grille falls 1.18 m before the verdict.
-    jail.visible = cellLight.visible = grate.visible = drop > 0
+    jail.visible = cellLight.visible = grate.visible = drop > 0 && !ice
     for (const cuff of cuffs) cuff.visible = jail.visible
     if (jail.visible) {
       const landing = drop - tuning.dungeonContact
@@ -269,6 +285,7 @@ export function createTemple() {
     vault.node.visible = opening > 0 || stroke > 0
     nave.node.visible = s < -end + 3
     chamber.visible = branched
+    icicles.visible = !!ice && branched && advance > -26 && progress < exitRun - end + 3
     torchesInBend.visible = branched && advance > -22
     // After the divider is behind the camera, the other gallery cannot
     // be seen. Restrict the shared buffer to this bank of the bend.
@@ -300,11 +317,21 @@ export function createTemple() {
           ahead < range &&
           (cell.z > 0 || opening > 0 || stroke > 0) &&
           !(a === nave && branched && cell.z < entry)
-        cell.hall.geometry = cell.narrow ? (ahead < 17 ? aisle : distantAisle) : ahead < 21 ? near : far
-        cell.fx.visible = cell.hall.visible && ahead < 50 && drop < 0.714
+        cell.hall.geometry = cell.narrow
+          ? ice
+            ? ahead < 17
+              ? crystal
+              : distantCrystal
+            : ahead < 17
+              ? aisle
+              : distantAisle
+          : ahead < 21
+            ? near
+            : far
+        cell.fx.visible = !(ice && cell.narrow) && cell.hall.visible && ahead < 50 && drop < 0.714
         if (cell.loot) cell.loot.visible = cell.hall.visible && ahead < 42
         for (const o of cell.guards) {
-          o.visible = cell.hall.visible && ahead < 49
+          o.visible = !(ice && cell.narrow) && cell.hall.visible && ahead < 49
           o.geometry = ahead < 12 ? o.userData.near : o.userData.far
         }
       }
@@ -331,6 +358,7 @@ export function createTemple() {
     motes.geometry.dispose()
     motes.material.dispose()
     uniforms.stone.value?.dispose()
+    uniforms.crystal.value?.dispose()
     for (const a of areas) a.stone.dispose()
     light.dispose()
   }

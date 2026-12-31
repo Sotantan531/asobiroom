@@ -1,8 +1,9 @@
 import { Vector3 } from '../billiards/vendor/three.module.min.js'
 import { Batch, seed } from './surface.js'
 import { boulder, blade, loft } from './landmarks.js'
+import { iceShore } from './ice.js'
 import { station } from './course.js'
-import { pose, smooth, tuning } from './ride.mjs'
+import { pose, smooth, tuning, lakeCenter } from './ride.mjs'
 
 // Dress the actual shelf below each cliff. Distances are measured from
 // the resting point, in the local frame of the selected branch.
@@ -186,6 +187,14 @@ function shore(stage, material) {
     grove(batch, p(side * 3.16, 3.76, 5.09), 2.32, rand)
   }
   headwall(batch, stage)
+  // Bend the whole hanging valley, including the waterfalls. Keeping
+  // the same horizontal offset at every height leaves the falls plumb.
+  for (let j = 0; j < batch.positions.length; j += 3) {
+    const x = batch.positions[j],
+      z = -batch.positions[j + 2]
+    const fold = 1.32 * Math.sin(0.38 * x + stage) + 0.51 * Math.cos(x * 0.87) - Math.min(6.8, 0.043 * x * x)
+    batch.positions[j + 2] -= fold * smooth(z / 7.4)
+  }
   return batch.build(material)
 }
 
@@ -193,21 +202,25 @@ export function basins(group, material) {
   const pools = []
   return (frame) => {
     const { phase, stage, age } = frame
+    // Both routes across the last span see the same precipice. The ice
+    // palace has its own crevasse, including on the successful crossing.
+    const palace = frame.ice && stage === 4 && ['CROSSING', 'ARRIVAL', 'WRONG'].includes(phase)
     const active = (stage === 3 && phase === 'PLUNGE') || (phase === 'WRONG' && (stage === 2 || stage === 3))
     const flight = age + (stage === 3 && phase === 'WRONG' ? tuning.plunge : 0)
     const time = flight - tuning.riverContact
     material.uniforms.gorge.value = active ? smooth(flight / (tuning.riverLaunch - 0.19)) : 0
-    material.uniforms.pool.value = active ? smooth((time + 0.28) / 0.49) : 0
-    material.uniforms.ripple.value = active ? Math.max(time, 0) : 0
+    material.uniforms.pool.value = active && !frame.ice ? smooth((time + 0.28) / 0.49) : 0
+    material.uniforms.ripple.value = active && !frame.ice ? Math.max(time, 0) : 0
     for (const mesh of pools) if (mesh) mesh.visible = false
-    if (!active) return
-    if (!pools[stage]) {
-      pools[stage] = shore(stage, material)
-      pools[stage].name = 'river-bank'
-      group.add(pools[stage])
+    if (!active && !palace) return
+    const site = stage + (frame.ice ? 2 : 0)
+    if (!pools[site]) {
+      pools[site] = frame.ice ? iceShore(stage, material) : shore(stage, material)
+      pools[site].name = palace ? 'ice-crevasse' : frame.ice ? 'ice-bank' : 'river-bank'
+      group.add(pools[site])
     }
-    const mesh = pools[stage]
-    const base = station(pose(stage, 'WRONG', tuning.wrong).d)
+    const mesh = pools[site]
+    const base = station(frame.ice && stage === 3 ? lakeCenter : pose(stage, 'WRONG', tuning.wrong).d)
     mesh.visible = true
     mesh.quaternion.copy(base.q)
     mesh.position.copy(base.at(0, tuning.floors[stage]))

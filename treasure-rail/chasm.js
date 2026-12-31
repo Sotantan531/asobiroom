@@ -64,7 +64,7 @@ function pillar(b, rand, x, z, floor, top, radius, depth, glow) {
 
 // A sheet of lava rolls over a split ledge, narrows in free fall, then
 // fans out over the lake. Each rivulet follows a different channel.
-function cascade(b, rand, x, z, floor, top, width, side = 0) {
+export function cascade(b, rand, x, z, floor, top, width, side = 0) {
   let last
   const phase = rand() * 6
   const h = top - floor
@@ -91,6 +91,16 @@ function stonework(stage, material) {
   const b = new Batch()
   const rand = seed(7811 + stage * 471)
   const { lip, far, floor, rest } = lavaPits[stage]
+  // Follow the seam in the basalt. The two banks do not share a radius
+  // and the throat widens into a caldera just before the landing.
+  function rim(z, side) {
+    const t = z - rest
+    const neck = smooth((z - lip - 1.6) / 6)
+    const flow = smooth(Math.abs(t) / 6)
+    const meander = (stage ? -1 : 1) * (2.12 * sin(0.27 * t) + 0.85 * sin(0.48 * t + 0.37))
+    const reach = 1.09 + 0.91 * cos(0.31 * t + side * 2 + stage) + 0.56 * sin(0.72 * t - 0.41 * side)
+    return neck * (meander * flow + side * (0.24 + reach * 1.32 - 0.93 * flow))
+  }
   for (const end of [-1, 1]) {
     const edge = end === -1 ? lip : far
     for (let j = -9; j <= 9; j++) {
@@ -101,9 +111,12 @@ function stonework(stage, material) {
           : Math.abs(x) < 2.34
             ? -0.45 - rand() * 0.18
             : -0.15 + rand() * 1.65
-      const z = edge + end * (1.49 + rand() * 0.63)
+      const z =
+        edge +
+        end * (1.49 + rand() * 0.63) +
+        smooth((abs(x) - 1.22) / 6) * (end < 0 ? 3.13 : -4.23) * (1 + 0.48 * sin(0.48 * x + stage))
       pillar(b, rand, x, z, floor - 2, top - 0.56, 1.55, 2.41, 0.93)
-      boulder(b, point(x, top - 0.9, edge + end * 1.95), 1.56, 0.89, 13, rand, 0.81)
+      boulder(b, point(x, top - 0.9, z), 1.56, 0.89, 13, rand, 0.81)
     }
     // Ground under the last sleepers runs up to the sharp break in the rock.
     for (let j = 0; j < 3; j++) {
@@ -120,14 +133,15 @@ function stonework(stage, material) {
     for (let j = 0; j < 23; j++) {
       const z = lip + ((far - lip) * j) / 22
       const height = (0.5 + rand() * 0.5) * 9 + 0.9 * sin(z * 0.83)
-      const x = side * (8.21 + 1.61 * rand())
+      const offset = rim(z, side)
+      const x = offset + side * (8.21 + 1.61 * rand())
       pillar(b, rand, x, z, floor - 2, height, 2.69, 2.51, 1.06)
-      const rim = 5.33 + rand() * 1.53
+      const toe = 5.33 + rand() * 1.53
       const y = floor + (2.35 - floor) * (0.37 + rand() * 0.62)
-      pillar(b, rand, side * rim, z, floor - 1.8, y, 1.43, 1.69, 0.93)
+      pillar(b, rand, offset + side * toe, z, floor - 1.8, y, 1.43, 1.69, 0.93)
       const spur = -1.41 + rand() * (2.88 - floor)
-      boulder(b, point(side * (5.8 + rand()), floor + spur, z), 1.94, 2.34, 13, rand, 1.03)
-      const base = side * (3.47 + rand() * 2.54)
+      boulder(b, point(offset + side * (5.8 + rand()), floor + spur, z), 1.94, 2.34, 13, rand, 1.03)
+      const base = offset + side * (3.47 + rand() * 2.54)
       pillar(
         b,
         rand,
@@ -170,7 +184,7 @@ function stonework(stage, material) {
     for (let n = 0; n < 3; n++) {
       const f = lip + ((n + 0.66) * (rest - lip)) / 3 + rand() * 1.34 + side * 1.99
       const top = n === 1 ? 2.83 : -1.95 - rand() * 3.0
-      const overhang = 5.52 + rand() * 0.42
+      const overhang = 5.52 + rand() * 0.42 + side * rim(f, side)
       pillar(b, rand, side * (overhang + 1.84), f, floor - 1.53, top, 1.7, 1.27, 1.96)
       cascade(b, rand, side * overhang, f, floor, top, 0.47 + rand() * 0.47, side)
     }

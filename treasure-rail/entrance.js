@@ -1,67 +1,43 @@
 import { seed } from './surface.js'
-import { blade, boulder, loft } from './landmarks.js'
+import { boulder, loft } from './landmarks.js'
 
 const { abs, sin, cos, PI } = Math
 
-// Follow the cut from inside the bore, across its broken lip and up the
-// cliff. The first ring runs into the tunnel lining, hiding the join.
-function escarpment(batch, at, rand) {
-  const sections = [
-    // depth, horizontal / vertical radius, skylight
-    [2.71, 4.9, 5.8, 0.13],
-    [1.66, 3.61, 4.52, 0.27],
-    [0.55, 3.15, 4.05, 0.39],
-    [-0.25, 2.83, 3.79, 0.51],
-    [-0.64, 3.08, 4.03, 0.89],
-    [-1.02, 3.62, 4.38, 1.16],
-    [-0.53, 4.17, 4.77, 1.67],
-    [-0.36, 5.21, 5.48, 1.04],
-    [0.27, 6.71, 6.82, 1.53],
-    [1.25, 9.65, 7.28, 1.26],
-  ]
+// Enclose the boarding platform all the way behind the rider. Fold the
+// last rings out into the first section of the steep tunnel.
+function cavern(batch, at, rand) {
   let prev
-  for (const [z, rx, ry, light] of sections) {
+  for (let j = 0; j <= 18; j++) {
+    const z = -6.2 + j * 0.48
     const row = []
-    for (let i = -23; i <= 23; i++) {
-      const a = PI * Math.max(-0.5, Math.min(0.5, i / 32))
-      const flake = 0.45 * sin(i * 1.34) + 0.35 * cos(i * 3.71 + rx) + rand() - 0.5
-      const x = sin(a) * (rx + flake * 0.24)
-      const y = cos(a) * (ry + flake * 0.23) - Math.max(0, abs(i) - 16) * 0.59
-      const outcrop = Math.min(1, (rx - 2.56) * 0.5) * (0.8 * sin(i + rx) + flake)
-      // A notch in the left skyline lets the sun through onto the approach.
-      const notch = Math.max(0, Math.min(1, (-x - 2.9) * 0.59))
-      const p = at(x, y * (1 - notch * 0.44), z + outcrop * (z > 1 ? 0.14 : 0.57))
-      const j = row.length
-      row.push(batch.vertex(p, i * 0.16, (rx - z) * 0.34, 7, light * (0.97 + flake * 0.24), 0))
-      if (j && prev) batch.quad(prev[j - 1], prev[j], row[j], row[j - 1])
+    for (let i = -22; i <= 22; i++) {
+      const a = Math.max(-1.55, Math.min(1.55, (i * PI) / 34))
+      const seam = 0.22 * sin(i * 1.7 + cos(j)) + 0.12 * cos(j * 3.33 + i * 0.48) + 0.18 * rand()
+      const r = 3.18 + 0.43 * cos(z) + seam
+      const x = sin(a) * r
+      const y = 1.1 + cos(a) * (3.21 + seam) - Math.max(0, abs(i) - 16) * 0.82
+      const light = 0.65 + 0.54 * rand()
+      row.push(batch.vertex(at(x, y, z), i * 0.19, z * 0.32, 0, light, 0.17))
+      const n = row.length - 1
+      if (n && prev) batch.quad(prev[n - 1], prev[n], row[n], row[n - 1])
     }
     prev = row
   }
-
-  // Flank the entrance with asymmetric buttresses and a distant broken ridge.
-  for (const sign of [-1, 1]) {
-    for (let i = 0; i < 9; i++)
+  for (const side of [-1, 1]) {
+    for (let k = 0; k < 26; k++) {
+      const z = -4.8 + k * 0.29
+      const r = 0.49 + rand() * 0.62
       boulder(
         batch,
-        at(sign * (5.6 + i * 1.34), -0.46, 1.1),
-        1.25,
-        4 + rand() * (sign < 0 ? 1.64 : 4),
-        7,
-        rand,
+        at(side * (2.62 + r * 0.83), -0.53 + rand() * 3.45, z),
+        r,
+        1.2 + rand() * 1.9,
         0,
-      )
-    for (let i = 0; i < 13; i++) {
-      const size = 0.49 + rand() * 0.93
-      const x = sign * (2.96 + size + rand() * 2.42)
-      boulder(
-        batch,
-        at(x, 0.83 * rand(), -0.93 - rand() * 1.84),
-        size,
-        1.51 + rand() * (sign < 0 ? 1.28 : 3.66),
-        7,
         rand,
-        0,
+        0.21,
       )
+      if (k % 2 === 0)
+        boulder(batch, at(side * (1.7 + rand()), 4.14 + 0.25 * rand(), z), 0.58, 0.95 + rand(), 0, rand, 0.12)
     }
   }
 }
@@ -103,7 +79,7 @@ function floor(batch, at, rand) {
     for (let i = 0; i < 44; i++) {
       const size = rand() ** 2 * 0.59 + 0.08
       const x = sign * (2.19 + size * 0.94 + rand() * 1.21)
-      boulder(batch, at(x, -0.11, -rand() * 7.1), size, size * (0.63 + rand()), i % 4 ? 7 : 8, rand, 0)
+      boulder(batch, at(x, -0.11, -rand() * 7.1), size, size * (0.63 + rand()), i % 4 ? 0 : 8, rand, 0.23)
     }
   }
 }
@@ -184,90 +160,18 @@ function gantry(batch, at, z, rand, front) {
   }
 }
 
-// Ferns on the banks, broad leaves on the wet rim and hanging runners.
-function vegetation(batch, at, rand) {
-  function cluster(p, size, fern) {
-    for (let j = 0; j < 7; j++) {
-      const scale = size * (0.64 + rand() * 0.47)
-      blade(
-        batch,
-        p,
-        j * 2.4 + rand() * 0.34,
-        scale,
-        scale * (j * 0.17 - 0.36),
-        scale * (fern ? 0.21 : 0.139),
-        0.1 + rand() * 0.69,
-        rand,
-        fern,
-      )
-    }
-  }
-  for (const side of [-1, 1]) {
-    for (let i = 0; i < 7; i++) {
-      const p = at(side * (2.49 + rand() * 0.65), 0.035, -0.81 - i * 0.83)
-      cluster(p, 0.62 + rand() * 0.58, i % 3 === 0)
-      if (i === 2 || i === 4)
-        for (let j = 0; j < 5; j++)
-          blade(batch, p, j * 1.62, 0.16 + rand() * 0.24, 0.54 + rand() * 0.23, 0.059, 2, rand)
-    }
-    for (let i = 0; i < 6; i++) {
-      const x = side * (i * 0.55 + rand() * 0.33)
-      const y = 4.48 * Math.sqrt(1 - (x / 3.7) ** 2)
-      const p = at(x, y, -0.73)
-      boulder(batch, p, 0.37 + rand() * 0.37, 0.4 + rand() * 0.53, 7, rand, 0)
-      cluster(at(x, y + 0.22, -1.08), 0.48 + rand() * 0.37, i === 3)
-      const n = 3 + Math.floor(rand() * 7)
-      let last = p
-      for (let j = 1; j <= n; j++) {
-        const q = at(x + 0.13 * sin(i + j * 0.73), y - j * 0.173, -1.33 + 0.09 * sin(i + j * 0.5))
-        batch.beam(last, q, 0.027, 0.025, 1, 0.58, 0)
-        blade(batch, q, (j % 2 ? 1 : -1) * 1.07, 0.12 + 0.18 * rand(), -0.19, 0.082, rand() * 0.69, rand)
-        last = q
-      }
-    }
-  }
-}
-
 export function entrance(batch, at) {
   const rand = seed(41803)
-  escarpment(batch, at, rand)
+  cavern(batch, at, rand)
   floor(batch, at, rand)
   gantry(batch, at, -0.75, rand, true)
   gantry(batch, at, 2, rand, false)
-  vegetation(batch, at, rand)
-  // Bent palm silhouettes behind the lower ridge.
-  for (const [x, h] of [
-    [-5.1, 4.45],
-    [-6.9, 5.25],
-    [-8.55, 4.9],
-  ]) {
-    loft(
-      batch,
-      at(x, 0, 0),
-      [
-        [0, 0.25],
-        [2, 0.17, -0.13],
-        [3.3, 0.12, 0.04],
-        [h, 0.086, 0.37],
-      ],
-      7,
-      1,
-      rand,
-      0.09,
-      0.84,
-      0,
-    )
-    for (let i = 0; i < 10; i++)
-      blade(
-        batch,
-        at(x + 0.37, h, 0),
-        i * 2.4,
-        1.27 + rand() * 0.55,
-        rand() - 0.75,
-        0.29,
-        0.21 + rand() * 0.5,
-        rand,
-        true,
-      )
+  for (const side of [-1, 1]) {
+    // Forged eye plates are centred on the fixed ends of the chain.
+    const pin = (x, y, z) => at(side * x, y, z)
+    batch.beam(pin(2.09, 1.16, -1.02), pin(2.09, 1.65, -1.02), 0.4, 0.1, 3, 0.88, 0.36)
+    for (const h of [1.26, 1.54])
+      batch.beam(pin(2.09, h, -1.06), pin(2.09, h, -1.14), 0.076, 0.076, 2, 0.94, 0.17)
+    batch.beam(pin(2.09, 1.41, -1.11), pin(1.91, 1.41, -1.17), 0.12, 0.12, 2, 0.88, 0.23)
   }
 }

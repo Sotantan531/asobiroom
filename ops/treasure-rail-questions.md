@@ -1,19 +1,48 @@
 # トロッコアドベンチャー　追加問題の確認資料
 
-2026年12月31日確認。ゲーム内の問題と解説は [quiz.mjs](../treasure-rail/quiz.mjs) にある。ここには追加した195問の確認先を、区間とIDで引けるようにまとめた。検索結果で得た本文抜粋や表を参照した。ゲームから外部のページや画像を読み込む処理はない。
+2026年12月31日。初期の150問を抽選から外し、[既存の200問](../treasure-rail/quiz.mjs)に[新作1,000問](../treasure-rail/questions.mjs)を加えた。ゲームから外部の資料や画像を読み込む処理はない。
 
 ## 出題の方針
 
-提供された10題の画面と[放送内容の記録](https://tv-watch.net/neputorokko)、[視聴者による出題の紹介](https://goodiesyep.livedoor.blog/archives/26656275.html)から、短く問う比較、紛らわしいことば、並べた絵からの直感、意外な順序を取り入れた。二次資料は出題形式を知るために使い、数値や定義は下表の資料で確認した。
+提供された10題の画面と[放送内容の記録](https://tv-watch.net/neputorokko)、[視聴者による出題の紹介](https://goodiesyep.livedoor.blog/archives/26656275.html)から、短く問う比較、紛らわしいことば、並べた絵からの直感、意外な順序を取り入れた。[制作陣への取材記事](https://news.mynavi.jp/article/20200817-nepleague/)も出題の参考にした。新作では同じ数字でも比べ方で答えが変わる問いや、二つともありそうに聞こえる言い間違いを重視した。
 
-- 各区間に38〜40問を加え、各70問にそろえた。うち48問ずつに写真風の画像がある。設問は最長20文字。解説では両方の数値や違いが分かる理由をなるべく示す。
+- 各区間に240問、うち170問ずつに写真風の画像がある。冒険ごとに同じ題材や画像が重ならないよう優先順位を付け、未出題の問題を先に選ぶ。旧版で記録した出題履歴は、遊んだことのある有効なIDのみを引き継ぐ。設問は最長20文字。解説では両方の数値や違いが分かる理由をなるべく示す。
 - 通常の5問中3〜4問を写真付きにする。物や動物を比較する問題は左右に対応する絵を置き、数や名前を問う問題などでは共通の被写体を使って答えを伏せる。画像は生成したイメージで、判断の根拠は設問と確認資料に置く。
 - 初めて出る比較は、札の枚数、麺の硬さ、永久歯の本数、探検の達成順、面積。ほかの参考題材も通常の抽選に含めた。見た目で迷える組み合わせを使い、正解の位置は毎回抽選する。
 - 人口の比較は2020年国勢調査の島単位。宮古島市には周辺の島も含まれる。大阪府警は2026年4月1日時点でミニパトを含める。鉄塔は2024年のアンテナ込み。面積は資料の時点と丸め方に注意する。
 - ソーセージは人工ケーシング使用時のJASの太さ区分。飲食店の用語やあいさつは、地域や場面で異なるので設問と解説に条件を入れる。サイコロと硬貨の確率は公平で独立な試行を前提とする。
 - 計算問題は定義や考え方の参考資料を挙げた。具体的な数値や二択はゲーム用に構成した。掲載日や統計の更新で値が変わる場合は、設問と解説を同時に確認する。
 
-## 第1問　洞窟
+## 新作の分野と参考資料
+
+各分野の代表的な確認先。検索結果の本文抜粋や表も参照した。1,000問それぞれの出典表ではない。改訂時は対象のIDで検索し、時点、定義、地域差を含めて設問と解説を一緒に見直す。IDの末尾は分野内で001からの連番。各行の先頭の数字が出題区間、続くIDは出題履歴のキーとなる。
+
+| IDの先頭 | 分野 | 問数 | 参考資料・確認方法 |
+|---|---|---:|---|
+| wild | 動物 | 60 | [ゾウ](<https://animals.sandiegozoo.org/animals/elephant>)、[パンダ](<https://www.tokyo-zoo.net/ueno/panda/history/know/index.html>)、[クロサイ](<https://rhinos.org/about-rhinos/rhino-species/black-rhino>)、[シロサイ](<https://rhinos.org/species/white-rhino>) |
+| ocean | 生き物 | 60 | [タコ](<https://www.env.go.jp/water/heisa/heisa_net/setouchiNet/seto/g1/g1chapter1/ikimono/tako.html>)、[頭足類](<https://ocean.si.edu/ocean-life/invertebrates/octopuses-squids-and-relatives>)、[シロナガスクジラ](<https://www.montereybayaquarium.org/animals-the-ocean/animals-a-to-z/blue-whale>) |
+| green | 植物 | 60 | [いちご](<https://www.maff.go.jp/j/pr/aff/1912/spe1_02.html>)、[稲](<https://www.maff.go.jp/j/kids/agri/ine/i02.html>)、[トウモロコシ](<https://www.maff.go.jp/j/syokuiku/s_edufarm/kyouzai/pdf/sai_k_06.pdf>) |
+| dish | 食べ物 | 70 | [節類](<https://www.maff.go.jp/j/keikaku/syokubunka/traditional-foods/bunrui/fushirui.html>)、[きつねうどん](<https://www.maff.go.jp/j/keikaku/syokubunka/k_ryouri/search_menu/menu/39_17_osaka.html>)、[食品表示](<https://www.caa.go.jp/policies/policy/food_labeling/information/pamphlets/assets/food_labeling_cms201_261120_01.pdf>)、[牛乳の膜](<https://nyukyou.jp/dairyqa/2107_005_475>) |
+| ball | スポーツ | 70 | [バスケットボール](<https://www.japanbasketball.jp/files/referee/rule/2026_3x3rule.pdf>)、[サッカー](<http://www.jfa.jp/laws/soccer/2026_27>)、[卓球](<https://jtta.or.jp/rule>)、[バレーボール](<https://www.jva.or.jp/wp-content/uploads/2026/04/Vb_6nin_WEB-V2.pdf>) |
+| custom | 文化 | 60 | [行事食](<https://www.maff.go.jp/j/syokuiku/kodomo_navi/learn/event.html>)、[正月](<https://www.ndl.go.jp/imagebank/column/mutsuki>) |
+| art | 芸術 | 50 | [楽器解体全書](<https://www.yamaha.com/ja/musical_instrument_guide>)、[オーボエ](<https://www.yamaha.com/ja/musical_instrument_guide/oboe/trivia>) |
+| orbit | 宇宙 | 60 | [惑星の大きさ](<https://science.nasa.gov/solar-system/planets/planet-sizes-and-locations-in-our-solar-system>)、[惑星の数値](<https://nssdc.gsfc.nasa.gov/planetary/factsheet>)、[水星の氷](<https://nssdc.gsfc.nasa.gov/planetary/ice/ice_mercury.html>) |
+| local | 地理 | 60 | [面積調](<https://www.gsi.go.jp/KOKUJYOHO/MENCHO-title>)、[信濃川](<https://www.mlit.go.jp/river/toukei_chousa/kasen/jiten/nihon_kawa/0405_shinano/0405_shinano_00.html>)、[金鯱](<https://www.nagoyajo.city.nagoya.jp/guide/kinshachi>)、[琵琶湖](<https://www.pref.shiga.lg.jp/de51/2878.html>) |
+| world | 世界の旅 | 60 | [エッフェル塔](<https://www.toureiffel.paris/en/news/history-and-culture/why-does-eiffel-tower-change-size>)、[山の高さ](<https://oceanservice.noaa.gov/facts/highestpoint.html>)、[自由の女神像](<https://www.nps.gov/stli/learn/historyculture/statue-statistics.htm>) |
+| tech | 身近なしくみ | 55 | [硬貨のデザイン](<https://www.mint.go.jp/kids/know/know_01>)、[線路の幅](<https://www.mintetsu.or.jp/knowledge/faq/19.html>)、[銀行券と貨幣](<https://www.boj.or.jp/note_tfjgs/note/valid/issue.htm>)、[新千円札](<https://www.npb.go.jp/ja/n_banknote/design01>) |
+| sky | 自然のふしぎ | 55 | [雲](<https://www.jma.go.jp/jma/kishou/know/faq/faq13.html>)、[雪](<https://www.jma.go.jp/jma/kishou/know/faq/faq1.html>)、[水の密度](<https://www.usgs.gov/special-topics/water-science-school/science/water-density>)、[虹](<https://www.usgs.gov/water-science-school/science/rainbows-water-and-light>) |
+| body | からだ | 45 | [歯の発生](<https://www.jda.or.jp/park/function/teeth-grow.html>)、[耳小骨](<https://my.clevelandclinic.org/health/body/ossicles>)、[血液](<https://www.jrc.or.jp/donation/first/knowledge>) |
+| time | 時代くらべ | 50 | [日本銀行](<https://www.boj.or.jp/about/outline/history/his_1850.htm>)、[鉄道](<https://www.mlit.go.jp/common/000227427.pdf>)、[郵便制度](<https://www.archives.go.jp/ayumi/kobetsu/m04_1871_01.html>)、[カップ麺](<https://www.nissin.com/jp/about/history/topics/575>)、[沖縄の本土復帰](<https://www.archives.go.jp/ayumi/kobetsu/s47_1972_02.html>) |
+| phrase | ことばの勘違い | 45 | [ことば食堂](<https://www.bunka.go.jp/seisaku/kokugo_nihongo/kokugo_shisaku/kotoba_shokudo/index.html>)、[国語に関する世論調査](<https://www.bunka.go.jp/koho_hodo_oshirase/hodohappyo/pdf/94441001_01.pdf>) |
+| kanji | 漢字と読み | 45 | [蛸](<https://www.kanjipedia.jp/kanji/0003431700>)、[心太](<https://www.kanjipedia.jp/kotoba/0003582800>)、[率先](<https://www.kanjipedia.jp/kotoba/0004370400>) |
+| names | 名前の由来 | 45 | [日本語の初出・語源](<https://ndlsearch.ndl.go.jp/rnavi/humanities/etymology-origin>)、[カステラ](<https://crd.ndl.go.jp/reference/entry/index.php?id=1000077165&page=ref_view>)、[単位](<https://unit.aist.go.jp/nmij/library/si-units>) |
+| puzzle | ひらめき | 50 | 設問に示した条件から計算。解説に途中の考え方を記載。 |
+
+## 既存の問題の確認資料
+
+前回追加した195問の確認先を、区間とIDで引けるようにまとめた。第3〜5問は、どちらのルートでも同じ問題群を使う。
+
+### 第1問　洞窟
 
 | ID | 問題文 | 正解 | 確認先 |
 |---|---|---|---|
@@ -57,7 +86,7 @@
 | `cu-easel` | 絵の具を並べて色を混ぜる道具は？ | パレット | [武蔵野美術大学のパレット解説](https://zokeifile.musabi.ac.jp/%E3%83%91%E3%83%AC%E3%83%83%E3%83%88%EF%BC%88%E6%B2%B9%E5%BD%A9%E7%94%BB%E7%94%A8%EF%BC%89) ／ [武蔵野美術大学のイーゼル解説](https://zokeifile.musabi.ac.jp/%E3%82%A4%E3%83%BC%E3%82%BC%E3%83%AB) |
 | `cu-first-flight` | ライト兄弟が空に飛ばした乗り物は？ | 飛行機 | [スミソニアン国立航空宇宙博物館の初飛行記録](https://airandspace.si.edu/stories/editorial/wright-brothers-kitty-hawk) |
 
-## 第2問　洞窟
+### 第2問　洞窟
 
 | ID | 問題文 | 正解 | 確認先 |
 |---|---|---|---|
@@ -101,7 +130,7 @@
 | `cu-gate-pine` | 年神さまを迎える門松の役目は？ | 家の目印 | [政府広報の冬の伝統行事](https://www.gov-online.go.jp/eng/publicity/book/hlj/html/202302/202302_01_jp.html) ／ [神社本庁の正月飾りの解説](https://www.jinjahoncho.or.jp/syogatsu) |
 | `cu-tap` | タップダンスの靴底で音を出すのは？ | 金属の板 | [ブリタニカのタップダンス解説](https://www.britannica.com/art/tap-dance) |
 
-## 第3問　密林
+### 第3問　密林・氷山
 
 | ID | 問題文 | 正解 | 確認先 |
 |---|---|---|---|
@@ -144,7 +173,7 @@
 | `cu-banknote` | 日本で最初の一万円札の顔は？ | 聖徳太子 | [日本銀行の一万円券の肖像と発行開始日](https://www.boj.or.jp/note_tfjgs/note/valid/past_issue/pbn_10000.htm) |
 | `cu-tug` | かつて五輪の正式種目だったのは？ | 綱引き | [国際オリンピック委員会の綱引き実施大会](https://www.olympics.com/en/news/antwerp-1920-tug-of-war-and-a-72-year-old-medallist) ／ [オリンピック公式の綱引きの歴史](https://www.olympics.com/ja/news/20%E4%B8%96%E7%B4%80%E5%88%9D%E9%A0%AD-%E6%97%A5%E6%9C%AC%E3%81%A6%E3%81%AF%E9%81%8B%E5%8B%95%E4%BC%9A%E3%81%A6%E3%81%8A%E3%81%AA%E3%81%97%E3%81%BF%E3%81%AE%E7%B6%B1%E5%BC%95%E3%81%8D%E3%81%8B%E3%82%AA%E3%83%AA%E3%83%B3%E3%83%92%E3%83%83%E3%82%AF%E3%82%92%E7%9B%9B%E3%82%8A%E7%AB%8B%E3%81%A6%E3%81%9F-%E6%B6%88%E3%81%88%E3%81%9F%E4%BA%94%E8%BC%AA%E7%AB%B6%E6%8A%80?uxreference=seealso) |
 
-## 第4問　密林
+### 第4問　密林・氷山
 
 | ID | 問題文 | 正解 | 確認先 |
 |---|---|---|---|
@@ -189,7 +218,7 @@
 | `cu-finale` | ベートーヴェン「第九」の合唱は？ | 第４楽章 | [読売日本交響楽団の第九解説](http://yomikyo.or.jp/pdf/book/orchestra202612_01.pdf) ／ [ＬＦコンサートの楽章別解説](https://music.lflc.jp/blog/q0_fivx6f57) |
 | `cu-monuments` | 完成を祝う式典が先に開かれたのは？ | 自由の女神 | [米国立公園局の自由の女神の記録](https://www.nps.gov/stli/learn/statue-of-liberty-facts.htm) ／ [米国立公園局の像の骨組みの解説](https://www.nps.gov/stli/learn/historyculture/places_creating_statue.htm) ／ [エッフェル塔公式の完成式の記録](https://www.toureiffel.paris/en/news/history-and-culture/133-years-and-1083-feet) |
 
-## 第5問　神殿
+### 第5問　神殿・氷の城
 
 | ID | 問題文 | 正解 | 確認先 |
 |---|---|---|---|

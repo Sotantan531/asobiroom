@@ -6,6 +6,9 @@ import { basins } from './basin.js'
 import { chasms } from './chasm.js'
 import { submerged } from './underwater.js'
 import { createWorld } from './world.js'
+import { barrier } from './barrier.js'
+import { lakeBreak } from './lake.js'
+import { parcels } from './parcels.js'
 import { surfaces } from './surface.js'
 import { createTemple } from './temple.js'
 import { particles, streaks, effects, skyDome } from './atmosphere.js'
@@ -35,9 +38,13 @@ export async function createView(canvas, manual) {
     shore = basins(kit, surface.material),
     ravine = chasms(kit, surface.material),
     scenery = createWorld(land, surface.material),
+    chain = barrier(kit),
+    fracture = lakeBreak(kit, surface.uniforms),
+    gifts = parcels(surface.uniforms),
     smoke = particles(kit),
     post = streaks()
   const { uniforms } = surface
+  uniforms.platform.value.copy(station(mouth).origin)
 
   scene.add(kit, temple.group)
   skyDome(kit, uniforms)
@@ -54,6 +61,7 @@ export async function createView(canvas, manual) {
     fence = null
   }
   function resize() {
+    gifts.resize()
     const w = Math.max(1, canvas.clientWidth),
       h = Math.max(1, canvas.clientHeight)
     const maxPixels = quality
@@ -88,22 +96,34 @@ export async function createView(canvas, manual) {
       }
     }
     prev = time
-    position(f, manual || force)
+    const visual = position(f, manual || force)
     renderer.info.reset()
     if (d < riverRail.wall + 0.9 && quality !== 1)
-      post.draw(renderer, scene, cam, f, canvas.width, canvas.height)
+      post.draw(renderer, scene, cam, visual, canvas.width, canvas.height)
     else renderer.render(scene, cam)
+    gifts.draw(renderer, f)
     if (!manual) fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
-    effects(f)
+    effects(visual === f ? f : { ...f, boost: visual.boost })
     draws++
   }
   function position(f, snap) {
+    // Let the first slivers reveal the gallery beneath the lake before
+    // the camera falls through it. Keep game time and the sound cue intact.
+    if (f.breakIce && f.age > tuning.plunge - 0.084) {
+      f = {
+        ...f,
+        phase: 'RESCUE',
+        cliff: false,
+        age: 0,
+        fractureTime: f.age - tuning.plunge,
+        d: riverRail.start,
+      }
+    }
     const { d, time } = f
     routeFrame(f.routes)
     camera(f, snap)
-    const outside = 1 - smooth((d - mouth + 2) / 8)
     const grove = smooth((d - forest + 23) / 26)
-    const daylight = Math.max(outside, grove)
+    const daylight = grove
     const rescue = f.phase === 'RESCUE'
     const templeRun =
       f.stage === 4 || rescue || (f.stage === 3 && (f.phase === 'CORRECT' || f.phase === 'TRANSITION'))
@@ -112,13 +132,15 @@ export async function createView(canvas, manual) {
     sky
       .set(0x160b11)
       .lerp(new T.Color(0x56241b), smooth((d - mine + 40) / 46))
-      .lerp(new T.Color(0xc1efe8), daylight)
-      .lerp(new T.Color(0x08618a), f.immersion)
-      .lerp(new T.Color(0xe2a461), golden)
+      .lerp(new T.Color(f.ice && !templeRun ? 0xb5eaff : 0xc1efe8), daylight)
+      .lerp(new T.Color(f.ice ? 0xaccfea : 0x08618a), f.immersion)
+      .lerp(new T.Color(f.ice ? 0xb3e2ff : 0xe2a461), golden)
     sky.convertLinearToSRGB()
     uniforms.haze.value.set(sky.r, sky.g, sky.b)
     uniforms.air.value = daylight
     uniforms.woodland.value = templeRun ? 0 : grove
+    uniforms.ice.value = f.ice && !templeRun ? grove : 0
+    uniforms.castle.value = f.ice && templeRun ? 1 : 0
     const cavern = f.cliff && f.stage < 2 ? smooth(f.age / 0.68) : 0
     uniforms.range.value = 43 + 9 * daylight + 26 * cavern
     // Aim the shadow down the length of track still visible from the
@@ -143,11 +165,13 @@ export async function createView(canvas, manual) {
     land.visible = !templeRun
     if (land.visible) scenery(f, 43 + 9 * daylight)
     shore(f)
+    fracture(f)
     if (cavern) uniforms.gorge.value = cavern * 0.69
     ravine(f)
     route(kit, f)
+    chain.update(f, canvas.height)
     smoke(f, canvas.height)
-    temple.group.visible = templeRun && d >= riverRail.hit
+    temple.group.visible = templeRun && d >= (f.ice ? riverRail.start : riverRail.hit)
     if (temple.group.visible) {
       const forkSide = f.routes[4] || 0
       const entry = station(legs[4].fork)
@@ -161,6 +185,7 @@ export async function createView(canvas, manual) {
       temple.group.quaternion.copy(entry.q)
       temple.update({ ...f, s: d - gate - offset, forkSide, forkX, forkShortening })
     }
+    return f
   }
   await temple.ready
   // The break crosses from the water effect to the antialiased canvas.
@@ -203,6 +228,8 @@ export async function createView(canvas, manual) {
       clear()
       watcher.disconnect()
       temple.dispose()
+      gifts.dispose()
+      chain.dispose()
       surface.dispose()
       post.dispose()
       kit.traverse((m) => {

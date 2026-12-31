@@ -59,6 +59,8 @@ with sync_playwright() as p:
         begin()
       })
     }""")
+    if pg.locator('#wake').is_visible(): pg.locator('#wake').click()
+    pg.wait_for_selector('#start:visible',timeout=60000)
     pg.locator('#start').press('Enter',timeout=60000)
     pg.wait_for_selector('#left:enabled',timeout=30000)
     # Keep the whole 4.6 s window in the questionnaire. The first input now

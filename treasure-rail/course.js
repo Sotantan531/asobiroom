@@ -1,5 +1,18 @@
 import { Vector3, Quaternion, Matrix4 } from '../billiards/vendor/three.module.min.js'
-import { tuning, legs, gate, crest, valley, clamp, mix, smooth, riverRail } from './ride.mjs'
+import {
+  tuning,
+  legs,
+  gate,
+  crest,
+  valley,
+  clamp,
+  mix,
+  smooth,
+  riverRail,
+  titleCue,
+  chute,
+  lakeCenter,
+} from './ride.mjs'
 import { landing, suspension } from './motion.js'
 const { sin, cos, PI } = Math
 export const pit = legs[3].verdict,
@@ -83,7 +96,10 @@ export function junctionAt(s, margin = 0, trail = 0) {
 // and use a longer radius at the faster bottom of the drop. Integrating
 // the unit tangent preserves sleeper spacing and speed on the incline.
 function descent(s) {
-  return ((58 * PI) / 180) * smooth((s - crest) / 12) * smooth((valley - s) / 28)
+  // The lip rolls over first, then the incline keeps steepening as the
+  // wheels accelerate. A long straight ramp would look flat from the cab.
+  const roll = 0.81 * smooth((s - crest) / 13) + 0.19 * smooth((s - crest - 8) / 38)
+  return ((chute.angle * PI) / 180) * roll * smooth((valley - s) / 44)
 }
 const steps = Math.ceil((valley - crest) / 0.0625)
 const interval = (valley - crest) / steps
@@ -187,10 +203,16 @@ export function lens(cam) {
     // Anticipate the crest, then follow the rail tangent into the runout.
     const track = rescue ? riverStation(d) : station(falling ? leg.takeoff : d)
     const look = rescue || falling ? track : station(d + (d < valley ? Math.min(lead, 2.25) : lead))
-    if (falling) track.origin.addScaledVector(track.f, d - leg.takeoff)
+    if (falling) {
+      const hit =
+        stage === 3 && frame.ice ? age + (phase === 'WRONG' ? tuning.plunge : 0) - tuning.riverContact : -1
+      const landing = hit < 0 ? d : lakeCenter - 0.035 * tuning.rolling * (1 - clamp(hit / 0.07)) ** 2
+      track.origin.addScaledVector(track.f, landing - leg.takeoff)
+    }
     const overPit = stage === 4 && (phase === 'CROSSING' || phase === 'ARRIVAL' || phase === 'WRONG')
     const watch = overPit ? smooth((d - leg.verdict) / 14) * (1 - smooth((d - leg.takeoff) / 13.5)) : 0
-    const boost = 0.63 * clamp((speed - 11) / (tuning.rolling - 11))
+    const overdrive = phase === 'INTRO' ? smooth((speed - tuning.rolling) / 17) : 0
+    const boost = 0.63 * clamp((speed - 11) / (tuning.rolling - 11)) + 0.37 * overdrive
     const bend = track.r.dot(look.f)
     frame.curve = clamp(Math.abs(bend) * 4)
     // The bank is a compact envelope in arc length, not a selection effect.
@@ -204,7 +226,7 @@ export function lens(cam) {
     // Ease the springs back in as the track turns up from the dive.
     const level = rescue ? smooth((d - riverRail.arcStart) / (riverRail.arcEnd - riverRail.arcStart)) : 1
     const wheels = impact?.wheels ?? level
-    const dtHit = rescue && !reduced && !comfort ? Math.max(0, age - tuning.rockHit) : 0
+    const dtHit = rescue && !reduced && !comfort ? Math.max(0, age - (frame.ice ? 0 : tuning.rockHit)) : 0
     const recoil = sin(dtHit * 42) * Math.exp(-8.2 * dtHit)
     const slam = smooth(dtHit / 0.09) * (1 - smooth((dtHit - 0.09) / 0.31))
     const vibration = suspension(frame, onTurn ? lean : 0)
@@ -217,30 +239,53 @@ export function lens(cam) {
       cam.quaternion.copy(track.q)
       // Absorb the impact in the view. The axle and the collision clock
       // keep advancing, so the breach never stalls the ride or the audio.
-      cam.position.addScaledVector(track.f, -1.62 * slam)
-      cam.rotateX(-recoil * 0.14)
+      cam.position.addScaledVector(track.f, (frame.ice ? -0.42 : -1.62) * slam)
+      if (!frame.ice) cam.rotateX(-recoil * 0.14)
     } else {
       const aim = look.f.clone().lerp(track.f, 0.33)
       cam.lookAt(aim.add(cam.position))
     }
-    const dip = phase === 'INTRO' ? smooth((d - crest + 5) / 7) * (1 - smooth((d - valley + 6) / 16)) : 0
+    const dip = phase === 'INTRO' ? smooth((d - crest + 5) / 7) * (1 - smooth((d - valley + 11) / 24)) : 0
+    const lip =
+      phase === 'INTRO' && !comfort && !reduced
+        ? smooth((d - crest + 3) / 7) * smooth((crest + 12 - d) / 8)
+        : 0
     cam.rotateX(
       tuning.ridePitch * level -
         0.134 * watch * factor * (1 - (impact?.recover ?? 0)) -
-        0.112 * dip +
+        0.112 * dip -
+        0.197 * lip +
         0.019 * idle * sin(time * 0.41) +
         vibration.pitch * wheels +
         (impact?.pitch ?? 0),
     )
     if (bank) cam.rotateZ(bank)
+    const titleHit = age - titleCue.hit
+    if (idle && !comfort && !frame.waiting && titleHit >= 0 && titleHit < 0.38) {
+      const impulse = Math.exp(-12 * titleHit)
+      cam.rotateX(0.041 * sin(titleHit * 57) * impulse)
+      cam.rotateZ(-0.021 * sin(titleHit * 43) * impulse)
+    }
     if (dtHit) cam.rotateZ(0.071 * sin(dtHit * 33) * Math.exp(-7.2 * dtHit))
     frame.bank = bank
+    // Leave room for the gold lettering without covering the rising jewel.
+    const vault =
+      stage === 4 && !frame.practice
+        ? phase === 'FINISH'
+          ? 1
+          : phase === 'TRANSITION'
+            ? smooth((age - 1.82) / 1.03)
+            : 0
+        : 0
+    cam.rotateX(0.205 * vault)
     const target =
       tuning.cruise +
+      7 * vault +
       factor *
         (boost * (tuning.rush - tuning.cruise) +
           (phase === 'WRONG' && stage !== 3 ? impact.fall * 11 : 0) +
-          dip * 6)
+          dip * 4 +
+          overdrive * 6)
     fov = damp(fov, target, 6.7)
     cam.fov = fov + clamp(1 - cam.aspect) * 19
     cam.updateProjectionMatrix()

@@ -6,13 +6,13 @@ const vertexShader = `
 attribute vec3 finish;
 varying vec3 pos,N,f;
 varying vec2 tex;
-uniform float clock;
+uniform float clock,ice,castle;
 uniform vec2 impact;
 void main(){
  tex=uv; f=finish;
  vec3 p=position;
  if(f.x==4.) p.x+=.046*tex.y*sin(clock*2.1+p.z*3.+p.x*.6);
- if(f.x==5.||f.x==6.||f.x==12.)p.y+=.064*sin(p.z*2.7+clock*3.+p.x)*cos(p.x*3.-clock);
+ if(f.x==5.||(f.x==6.&&ice<=0.&&castle<=0.)||f.x==12.)p.y+=.064*sin(p.z*2.7+clock*3.+p.x)*cos(p.x*3.-clock);
  if(f.x==15.){
    float r=length(uv);
    float wave=r-impact.x*5.82;
@@ -31,6 +31,18 @@ export const passageLight = `
  uniform float woodland;
  vec3 shadeColour(){
    return mix(vec3(.015,.018,.028),vec3(.027,.088,.076),woodland);
+ }
+ // The last bay, the sleepers and the wall beyond the switch must
+ // converge on the same backlit ice crystals, even during a bank.
+ // Use only the ray for the colour. The steel keeps its depth and alpha.
+ vec3 inIceHall(vec3 colour, vec3 toEye) {
+   float path=length(toEye.xz);
+   float lift=clamp(-toEye.y/max(.01,path),-.7,.7);
+   float lantern=smoothstep(-.30,.33,lift);
+   vec3 vapour=mix(vec3(.013,.049,.124),vec3(.35,.63,.83),lantern);
+   vapour+=vec3(.037,.041,.048)*exp(-66.*(lift-.109)*(lift-.109));
+   float veil=smoothstep(4.9,${(tuning.sight - 1.2).toFixed(1)},path);
+   return mix(colour,vapour,veil);
  }
  vec3 inPassage(vec3 colour, vec3 toEye, float reflected) {
    float path=length(toEye.xz);
@@ -51,6 +63,7 @@ export const passageLight = `
 export const jungleLight = `
  ${passageLight}
  uniform sampler2D flow;
+ uniform float ice;
  // The same sight line must converge to the same colour through a gap in
  // the canopy, along a branch and on the far bank. Apply this *after*
  // specular light and leaf rims so neither can outline the track ahead.
@@ -66,16 +79,53 @@ export const jungleLight = `
    float light=smoothstep(-.015,.49,-eyeDir.y+gap*.24);
    vec3 distant=vec3(.024,.080,.055)*(1.+.8*gap)+vec3(.075,.19,.075)*light;
    distant=mix(distant,vec3(.72,.94,.87),light*light);
+   if(ice>0.){
+     // White spindrift between the blue walls. Vary the near edge of
+     // the mist, never its opaque limit: the far rail, gaps and sky must
+     // coincide even when the rider looks into the other fork.
+     vec2 drift=uv*vec2(1.32,1.58)+vec2(.016,-.008)*clock;
+     float veil=texture2D(flow,drift+.083*crown.gb).g;
+     float frost=smoothstep(.12,.76,veil+.67*gap);
+     float edge=6.8+2.1*overhead-2.45*frost;
+     float mist=smoothstep(edge,${tuning.jungleShade.toFixed(1)},dist);
+     depth=mix(depth,(1.-clearing)*mist,ice);
+     vec3 white=mix(vec3(.835,.909,.964),vec3(1.,1.,1.),frost);
+     float sky=smoothstep(.1,.69,-eyeDir.y+gap*.087);
+     distant=mix(distant,mix(white,vec3(.295,.65,.956),sky),ice);
+   }
    return mix(colour,distant,depth);
  }
+`
+export const lakeShader = `
+vec3 frozenSheet(vec2 x, float view) {
+  // A stationary, wind-polished sheet. The long veins run through the
+  // sheet below the powder. Only the specular reflection moves with the eye.
+
+  vec3 a=texture2D(flow,x*.067).rgb;
+  vec3 grain=texture2D(rock,x*.27+a.rb*.051).rgb;
+  vec3 b=texture2D(flow,x*.232+a.gr*.048).rgb;
+  vec3 scratch=texture2D(flow,x*vec2(1.8,.15)).rgb;
+  float cloud=smoothstep(.18,.81,a.g*.7+b.g*.19+grain.b*.27);
+  float vein=abs(.26*b.b+.72*a.r+.028*grain.b-.495);
+  float w=max(.001,min(fwidth(vein),.029));
+  float line=1.-smoothstep(.002,.003+w,vein);
+  float fine=1.-smoothstep(.001,.006+w,abs(.27*a.b+.72*b.g+.019*grain.r-.443));
+  float frost=smoothstep(.61,.82,.56*b.r+.32*grain.b+.18*scratch.g+.15*a.b);
+  float edge=pow(1.-clamp(view,0.,1.),3.);
+  vec3 sheen=mix(vec3(.16,.46,.75),vec3(.51,.81,.95),cloud);
+  sheen=mix(sheen,vec3(.67,.92,.99),edge*(.72+.21*grain.b));
+  sheen+=.17*exp(-31.*vein)+.067*scratch.g;
+  return mix(sheen,vec3(.96,.995,1.),clamp(line+.21*fine+frost*.59,0.,1.));
+}
 `
 const fragmentShader = `
 uniform sampler2D rock,wood;
 uniform mat4 modelMatrix;
-uniform float clock,air,range,sight,immersion,bridge,pool,ripple,gorge;
+uniform float clock,air,range,sight,immersion,bridge,pool,ripple,gorge,castle;
 uniform vec2 slope,impact;
-uniform vec3 haze;
+uniform vec3 haze, platform;
 ${jungleLight}
+${lakeShader}
 varying vec3 pos,N,f;
 varying vec2 tex;
 void main(){
@@ -93,7 +143,32 @@ void main(){
  float fleck=texture2D(flow,pos.xz*.053+pos.y*.034).g;
  float sun=(.47+1.14*smoothstep(.3,.72,fleck))*air;
  vec3 col=vec3(.0);
- if(materialId<.5||materialId==7.||materialId==8.||materialId==13.){
+ if((ice>0.||castle>0.)&&materialId==6.){
+  col=frozenSheet(tex/vec2(.14,.122),V.y);
+ }else if((ice>0.||castle>0.)&&(materialId==7.||materialId==8.)){
+  // Banded blue glacier ice. Use object position so cracks flow around
+  // polygon edges and keep their scale on a 40 m wall or a small floe.
+  vec2 q=vec2(pos.x*.83+pos.z*.65,pos.y*.91+pos.z*.11-pos.x*.15);
+  vec3 a=texture2D(flow,q*.135).rgb;
+  vec3 b=texture2D(rock,q*.49+a.rg*.09).rgb;
+  vec3 grain=texture2D(flow,q*vec2(.74,.12)+a.gb*.082).rgb;
+  float rise=pos.y*.64+pos.x*.11+pos.z*.08+.31*a.g+.086*b.g;
+  float strata=pow(max(0.,sin(rise*5.2)),9.)*.079+.037*sin(42.*rise);
+  float fissure=1.-smoothstep(.004,.031,abs(grain.r+.28*a.b+.036*b.g-.635));
+  float depth=clamp((.26+.52*a.r+.18*grain.g+.24*n.y+.16*key+strata)*f.y,0.,1.);
+  vec3 body=mix(vec3(.015,.123,.37),vec3(.11,.68,.89),smoothstep(.26,.71,depth));
+  body=mix(body,vec3(.74,1.,1.),smoothstep(.62,1.,depth));
+  // A rough crust reflects diffuse skylight. Clear ice catches an
+  // independent glancing highlight along the fracture planes.
+  vec3 H=normalize(V+L);
+  vec3 nf=normalize(n+vec3(b.r-.5,grain.g-.5,b.g-.5)*.21);
+  float rim=pow(1.-clamp(dot(nf,V),0.,1.),3.);
+  float flash=pow(max(dot(H,nf),0.),39.);
+  body+=vec3(.48,.84,1.)*(rim*.52+flash*.59+.24*fissure*(.38+a.b)+.073*grain.b);
+  float frost=max(-f.z,smoothstep(.53,.97,n.y+.56*(b.b-.42)+.31*(a.g-.44)));
+  vec3 snow=mix(vec3(.58,.81,.98),vec3(1.,1.,1.),clamp(.19+.38*b.b+.67*key,0.,1.));
+  col=mix(body,snow,frost);
+ }else if(materialId<.5||materialId==7.||materialId==8.||materialId==13.){
   vec3 a=texture2D(rock,tex).rgb;
   vec3 b=texture2D(rock,tex*3.7).rgb;
   vec3 X=normalize(cross(n,abs(n.z)>.89?vec3(0.,1.,0.):vec3(0.,0.,1.)));
@@ -130,11 +205,16 @@ void main(){
     float c=(g*1.45+scratch*.36)*f.y;
     col=c*vec3(.54,.345,.21)*intensity*(.88+.55*sun)+orange*(.088+max(0.,-n.y)*.54)*c;
     col+=.115*sheen*scratch;
+    if(ice>0.&&rail){
+      float frost=smoothstep(.47,.71,.61*fleck+.21*g+.18*scratch);
+      col=mix(col*vec3(.78,.93,1.22),vec3(.82,.94,.98),ice*smoothstep(.55,.92,n.y)*frost);
+    }
   }else{
     vec3 steel=materialId==2.?vec3(.59,.56,.55):vec3(.26,.188,.149);
     float glossy=materialId==2.?.248:.08;
     col=steel*(.56+.66*intensity)*f.y*(.47+.44*scratch)+vec3(.9,.98,1.)*(glossy*sheen+.16*fresnel)*f.y;
     col+=orange*max(0.,1.-n.y)*(.105+.15*scratch);
+    if(ice>0.&&rail)col=col*vec3(.78,.97,1.17)+vec3(.02,.073,.112)*sheen;
   }
  }else if(materialId<4.5){
   float r=abs(tex.x-.5)*2.;
@@ -205,11 +285,24 @@ void main(){
     if(fall)col=mix(vec3(.29,.57,.6),vec3(1.1),clamp(field+.19+.13*sin(tex.x*130.+b.r*6.),0.,1.));
   }
  }
+ // The low ceiling and floor under the lamps receive warm, local bounce
+ // light. The interior of the shaft beyond the last beams stays dark.
+ if(cameraPosition.y>platform.y-3. && pos.y>platform.y-4.){
+   vec3 local=pos-platform;
+   vec3 lamp=vec3(abs(local.x)-1.57,local.y-1.82,local.z-1.08);
+   float fire=(1.+.055*sin(t*7.+local.x)+.042*cos(t*11.))/(.61+dot(lamp,lamp)*.56);
+   float light=1.-smoothstep(2.6,6.9,-local.z);
+   float shade=dot(col,vec3(.38,.5,.12));
+   vec3 amber=vec3(1.,.63,.28)*fire;
+   if(materialId==0.)col=mix(col,(vec3(.72,.553,.42)+2.4*amber)*(.19+shade)*(.58+.94*key),light);
+   else col+=light*(.11+shade)*amber;
+ }
  // Atmospheric scatter is dim near the valley floor. The tops of the
  // cliffs and the canopy are in daylight even when the track is shaded.
  float farBank=range+gorge*38.;
  float fog=smoothstep(farBank*.18,farBank,dist);
  vec3 horizon=haze*mix(.14+.22*gorge,1.,smoothstep(-.14,.28,-V.y));
+ if(ice>0.)horizon=mix(horizon,vec3(.879,.94,.992),ice);
  col=mix(col,horizon,fog);
  float bounce=(.08+.23*fleck)*smoothstep(8.,19.,dist);
  if(materialId==11.)bounce+=.21;
@@ -226,6 +319,9 @@ void main(){
  // Once the tunnel opens, reflected light reveals the walls beyond
  // the rail. Keep the shadow on the last sleepers.
  if(gorge>0.&&!rail)exposed=mix(exposed,col,gorge);
+ // In the glacier the valley's whiteout replaces all tunnel shadow.
+ // Keep the snow and opaque steel in the same daylight up to the mist.
+ if(ice>0.)exposed=mix(exposed,col,ice);
  if(materialId>=13.){
     // The lake and cascades are light sources. Keep the far rail and the
     // upper tunnel dark even when the camera peers down over the rim.
@@ -239,9 +335,9 @@ void main(){
  }
  // Both arms of a switch can leave the headlamp beam sideways.
  // Darken the metal and timber without punching holes in either.
- if(rail)exposed=mix(exposed,shadeColour(),smoothstep(sight-6.,sight-1.,mix(length(local.xz),dist,immersion)));
+ if(rail)exposed=mix(exposed,shadeColour(),(1.-ice)*smoothstep(sight-6.,sight-1.,mix(length(local.xz),dist,immersion)));
  if(bridge>0.&&rail){
-   vec3 torch=vec3(1.16,.85,.57)*(.94+.19*cos(pos.z*1.62)+.12*sin(t*4.+pos.x));
+   vec3 torch=mix(vec3(1.16,.85,.57),vec3(.61,1.11,1.45),castle)*(.94+.19*cos(pos.z*1.62)+.12*sin(t*4.+pos.x));
    vec3 iron=col*torch+vec3(.072,.038,.016);
    exposed=mix(exposed,iron,bridge*(1.-smoothstep(8.,38.,dist)));
  }
@@ -266,7 +362,21 @@ void main(){
     }
     exposed=mix(exposed,basin,pool*(1.-smoothstep(8.,17.,dist)));
  }
- if(immersion>0.){
+ if(castle>0.){
+   if(!rail&&materialId>=6.&&materialId<=8.&&immersion<=0.){
+     float fog=smoothstep(6.,34.,dist);
+     exposed=mix(col,vec3(.032,.18,.33),fog*.86);
+   }
+   if(rail){
+     vec3 frost=col*vec3(.74,1.1,1.41)+vec3(.06,.12,.16)*(1.-smoothstep(5.,17.,dist));
+     exposed=mix(inIceHall(frost,D),exposed*vec3(.74,1.1,1.41),bridge);
+   }
+   if(immersion>0.){
+     vec3 glint=rail?col*vec3(.62,1.,1.33)+vec3(.03,.09,.13):col;
+     vec3 mist=mix(vec3(.046,.21,.45),vec3(.61,.869,1.),smoothstep(-.94,.59,-V.y));
+     exposed=mix(exposed,mix(glint,mist,smoothstep(6.,36.,dist)),immersion*smoothstep(.08,.88,V.y));
+   }
+ }else if(immersion>0.){
    // Intersecting ripples refract the daylight onto the submerged walls.
    vec2 xy=pos.xz+vec2(.32,.18)*pos.y;
    float a=texture2D(flow,xy*.117+vec2(.065,-.033)*t).r;
@@ -302,6 +412,8 @@ export async function surfaces() {
       clock: 0,
       air: 0,
       woodland: 0,
+      ice: 0,
+      castle: 0,
       slope: new T.Vector2(1, 0),
       immersion: 0,
       bridge: 0,
@@ -312,6 +424,7 @@ export async function surfaces() {
       range: 54,
       sight: tuning.sight,
       haze: new T.Vector3(),
+      platform: new T.Vector3(),
     }).map(([k, value]) => [k, { value }]),
   )
   const material = new T.ShaderMaterial({ vertexShader, fragmentShader, uniforms, side: T.DoubleSide })

@@ -91,7 +91,7 @@ function spray(scene) {
     const hit = f.age - tuning.rockHit
     const escape = rescue && hit > 0 && hit < 0.36
     if (escape) uniforms.opacity.value = 0.32 * smooth(hit / 0.08) * (1 - smooth((hit - 0.08) / 0.28))
-    sheet.visible = ((plunge(f) || wet) && uniforms.opacity.value > 0) || escape
+    sheet.visible = !f.ice && (((plunge(f) || wet) && uniforms.opacity.value > 0) || escape)
     uniforms.elapsed.value = escape ? 0.13 + hit : elapsed
     uniforms.motion.value = f.reduced || f.comfort ? 0.35 : 1
   }
@@ -167,6 +167,7 @@ export function particles(scene) {
     dive: { value: 0 },
     along: { value: 0 },
     depth: { value: 0 },
+    snow: { value: 0 },
   }
   const mat = new T.ShaderMaterial({
     uniforms,
@@ -174,7 +175,7 @@ export function particles(scene) {
     blending: T.AdditiveBlending,
     depthWrite: false,
     vertexShader: `
- uniform float clock,water,power,scale,dive,along,depth;
+ uniform float clock,water,power,scale,dive,along,depth,snow;
  varying vec4 tint;
  void main(){
   float rise=6.+2.*position.x;
@@ -184,6 +185,11 @@ export function particles(scene) {
     p.x*=.51;
     p.z=1.-mod(position.y*17.-along,17.);
     p.y=5.6*k-1.2;
+  }else if(snow>0.){
+    k=fract(position.z-clock*(.13+.2*position.x)+depth/9.);
+    p.x=(position.x-.5)*8.4+.51*sin(position.y*27.+clock*1.34);
+    p.y=9.*k-2.;
+    p.z=2.-mod(24.*position.y-along,24.);
   }else if(water>.5)p.y-=2.;
   else {
     // Recycle each ember behind the lens. No simultaneous jumps when
@@ -198,6 +204,7 @@ export function particles(scene) {
   gl_PointSize=clamp((.005+.03*position.y+.88*puff)*scale/max(.1,-eye.z),1.,136.);
   if(coal>.5)gl_PointSize=clamp((.018+.083*pow(position.z,3.))*scale/max(.7,-eye.z),1.6,24.);
   if(dive>0.)gl_PointSize=clamp((.012+.038*pow(position.z,5.))*scale/max(.2,-eye.z),1.,52.);
+  else if(snow>0.)gl_PointSize=clamp((.019+.043*position.y)*scale/max(.75,-eye.z),1.4,14.);
   vec3 light=mix(vec3(1.,.29,.016)+coal*vec3(.44,.23,.065),vec3(.79,.94,1.),water);
   float sparkle=coal*(.45+.39*sin(position.y*163.+7.2*clock));
   tint=vec4(light, (.67-.55*puff+sparkle)*sin(k*3.14159)*power*(1.-smoothstep(6.,15.+coal*7.,-eye.z))*smoothstep(.23,1.,-eye.z));
@@ -221,22 +228,27 @@ export function particles(scene) {
   return (frame, h) => {
     impact(frame)
     friction(frame)
-    const { d, time } = frame,
-      s = frame.phase === 'RESCUE' ? riverStation(d) : station(d < forest ? d : Math.floor(d / 8) * 8)
+    const { d, time } = frame
+    const snow = frame.ice && d >= forest
+    const s =
+      frame.phase === 'RESCUE' ? riverStation(d) : station(d < forest || snow ? d : Math.floor(d / 8) * 8)
     pts.position.copy(s.origin)
     uniforms.along.value = d - (frame.cut || 0)
-    uniforms.depth.value = frame.phase === 'WRONG' && frame.stage < 2 ? landing(frame).drop : 0
+    uniforms.snow.value = Number(snow)
+    uniforms.depth.value = frame.cliff && (frame.stage < 2 || snow) ? landing(frame).drop : 0
     pts.position.y -= uniforms.depth.value
     pts.quaternion.copy(s.q)
-    pts.visible = d < shrine && d > crest
-    uniforms.dive.value = frame.immersion
+    pts.visible = d > crest && (d < shrine || (snow && frame.phase !== 'FINISH'))
+    uniforms.dive.value = snow ? 0 : frame.immersion
     uniforms.clock.value = time
     uniforms.power.value =
       d < forest
         ? smooth((d - crest) / 23) * (frame.reduced || frame.comfort ? 0.31 : 1)
-        : frame.immersion
+        : frame.immersion && !snow
           ? 1.22 * frame.immersion
-          : 0.53
+          : snow
+            ? smooth((d - forest) / 6) * (frame.reduced || frame.comfort ? 0.23 : d >= shrine ? 0.48 : 1.17)
+            : 0.53
     uniforms.water.value = Number(d > forest)
     uniforms.scale.value = h
   }
@@ -292,11 +304,14 @@ export function streaks() {
   return {
     draw(renderer, scene, cam, f, w, h) {
       uniforms.clock.value = f.time
-      uniforms.water.value = f.immersion
+      uniforms.water.value = f.ice ? 0 : f.immersion
       uniforms.lava.value = f.d > crest && f.d < forest && !f.comfort ? 1 : 0
       uniforms.light.value = f.d < forest ? 1 : 0
       uniforms.amount.value =
-        f.blur || f.comfort ? 0 : (clamp(f.speed / 10) * 0.021 + f.boost * 0.032) * (1 - 0.62 * f.immersion)
+        f.blur || f.comfort
+          ? 0
+          : (clamp(f.speed / 10) * 0.021 + f.boost * 0.032 + clamp((f.speed - tuning.rolling) / 17) * 0.013) *
+            (1 - 0.62 * f.immersion)
       uniforms.texel.value.set(0.72 / w, 0.72 / h)
       target.setSize(w, h)
       renderer.setRenderTarget(target)
@@ -316,8 +331,16 @@ export function effects(f) {
   const wind = document.getElementById('wind'),
     wipe = document.getElementById('wipe')
   const flare = phase === 'CORRECT' ? 1 - smooth(age / 0.44) : 0
+  const iceStrike =
+    f.ice && (plunge(f) || phase === 'RESCUE')
+      ? 1 -
+        smooth(
+          Math.abs(age + (stage === 3 && phase !== 'PLUNGE' ? tuning.plunge : 0) - tuning.riverContact) /
+            0.21,
+        )
+      : 0
   const splash =
-    phase === 'RESCUE' && d > riverRail.hit
+    !f.ice && phase === 'RESCUE' && d > riverRail.hit
       ? smooth((d - riverRail.hit) / 1.3) * (1 - smooth((d - riverRail.hit - 1.3) / 5))
       : 0
   const day = 1 - smooth(Math.abs(d - forest) / 9)
@@ -326,19 +349,29 @@ export function effects(f) {
       ? 1 - smooth(Math.abs(age - contactTime(stage)) / (stage === 4 ? 0.14 : 0.16))
       : 0
   wind.style.opacity = f.comfort || reduced ? 0 : boost * 0.32
-  wipe.style.background = crash ? (stage === 4 ? '#d7af86' : '#ff8c0c') : flare ? '#ffdb72' : '#eaffff'
+  wipe.style.background =
+    f.ice && stage >= 2
+      ? '#e9fcff'
+      : crash
+        ? stage === 4
+          ? '#d7af86'
+          : '#ff8c0c'
+        : flare
+          ? '#ffdb72'
+          : '#eaffff'
   wipe.style.opacity =
     (reduced || f.comfort ? 0.28 : 1) *
-    (phase === 'WRONG' ? crash * (stage === 4 ? 0.33 : 0.28) : splash * 0.18 + day * 0.2 + flare * 0.42)
+    (iceStrike * 0.36 +
+      (phase === 'WRONG' ? crash * (stage === 4 ? 0.33 : 0.28) : splash * 0.18 + day * 0.2 + flare * 0.42))
 }
 
 // The sky fills only the gaps in the geometry. It matches the distant
 // cliffs at the horizon and preserves daylight directly above a tunnel.
-export function skyDome(scene, { haze, immersion, gorge, woodland, flow }) {
+export function skyDome(scene, { haze, immersion, gorge, woodland, flow, ice, castle, clock }) {
   const sky = new T.Mesh(
     new T.PlaneGeometry(2, 2),
     new T.ShaderMaterial({
-      uniforms: { haze, immersion, gorge, woodland, flow },
+      uniforms: { haze, immersion, gorge, woodland, flow, ice, castle, clock },
       depthWrite: false,
       vertexShader: `
       varying vec3 ray;
@@ -349,7 +382,7 @@ export function skyDome(scene, { haze, immersion, gorge, woodland, flow }) {
       }`,
       fragmentShader: `
       uniform vec3 haze;
-      uniform float immersion,gorge;
+      uniform float immersion,gorge,clock,castle;
       ${jungleLight}
       varying vec3 ray;
       void main(){
@@ -359,7 +392,8 @@ export function skyDome(scene, { haze, immersion, gorge, woodland, flow }) {
         vec3 openSky=mix(vec3(.75,.94,.99),vec3(.18,.72,.93),smoothstep(-.01,.51,normalize(ray).y));
         vec3 skyView=mix(inPassage(skyLight,-ray*120.,.45),openSky,gorge*woodland);
         skyView=underCanopy(skyView,-normalize(ray),120.,gorge);
-        gl_FragColor=vec4(mix(skyView,sea,immersion),1.);
+        vec3 polar=mix(vec3(.952,.99,1.),vec3(.036,.226,.69),smoothstep(.0,.7,normalize(ray).y));
+        gl_FragColor=vec4(mix(mix(skyView,sea,immersion),polar,castle),1.);
       }
     `,
     }),

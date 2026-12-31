@@ -1,6 +1,16 @@
 export { choose } from './quiz.mjs'
 export const zones = ['洞窟 1', '洞窟 2', '密林 1', '密林 2', '神殿']
+// The title is timed from the first visible view down the track. The plate,
+// camera recoil and the strike in the sound buffer meet on the same frame.
+export const titleCue = { appear: 0.16, hit: 0.9, settle: 1.7 }
+export const startCue = { lift: 0.68, clear: 1.1, snap: 1.2, roll: 1.4 }
+export const chute = { angle: 66, start: 3.25, peak: 7.2, bottom: 7.7, level: 9.1 }
 export const cues = { chain: 0, board: 0.42, slam: 0.64, text: 0.82, choices: 2.32 }
+// Q5 carries the answers in from the vanishing point. The lids (or snow)
+// must clear the lettering before any of the five beats is spent.
+export const finalCue = { land: 4.16, open: 4.47, reveal: 4.79, ready: 5.6 }
+const beat = 1.5
+export const countAt = (remaining) => Math.min(5, Math.max(0, Math.ceil(remaining / beat)))
 const seconds = (s) => Math.round(s * 1000) / 1000
 const rollIn = 1,
   arcTime = 3.5,
@@ -48,11 +58,12 @@ export const lavaPits = caveFlights.map((flight) => {
   }
 })
 export const tuning = {
-  intro: 7.4,
+  intro: 9.25,
   run: 0.8,
   board: 2.85,
-  answer: 5,
-  practice: 5,
+  beat,
+  answer: 5 * beat,
+  practice: 5 * beat,
   lock: 4,
   timeout: 1.05,
   rollIn,
@@ -110,6 +121,7 @@ export const gameOverAt = (stage) =>
   stage < 3 ? seconds(contactTime(stage) + (stage === 2 ? 0.61 : 0.68)) : tuning.gameOver
 export const lossDuration = (stage) => seconds(gameOverAt(stage) + tuning.wrong - tuning.gameOver)
 export const panelTime = (side) => (side ? tuning.lock : tuning.timeout)
+export const boardTime = (stage) => (stage === 4 ? finalCue.ready : tuning.board)
 export const clamp = (n, k = 1) => Math.min(k, Math.max(0, n))
 export function smooth(x) {
   const u = clamp(x)
@@ -154,29 +166,55 @@ function travel(keys, time) {
   }
   return { distance, speed }
 }
-const t = tuning,
-  approach = t.run + t.board
+const t = tuning
 // Spend part of Q4's existing transfer on the submerged track. Even a
 // fast answer reaches Q5 on the same beat as before.
 export const transitionTime = (stage) =>
   stage === 4 ? t.lastRun - t.correct : stage === 3 ? t.transition - t.rescue : t.transition
-// Count the approach backwards from the original first question, so
-// adding the mountainside does not move the seeded world or any forks.
+// Let gravity take over after the first trestle. Ramp the acceleration
+// at the crest and on the pull-out, with one continuous gain in between.
+// Integrate it exactly so the wheel joints, wind and camera cannot drift.
 const launch = [
   [0, 0],
-  [1.2, 4.25],
-  [2.6, 4.75],
-  [3.25, 6.5],
-  [4.4, 15.5],
-  [5.55, 20.5],
-  [6.1, rolling],
+  [startCue.roll, 0],
+  [2.12, 5.5],
+  [2.6, 5.75],
+  [chute.start, 6.5],
+]
+const lip = travel(launch, chute.start)
+// The shorter ~113 m grade uses the full downhill component of gravity.
+// Two eased ends leave 3.705 s of effective pull, keeping the exit speed.
+const ramp = 0.245
+const pull = gravity * Math.sin((chute.angle * Math.PI) / 180)
+const duration = chute.peak - chute.start
+const peakSpeed = lip.speed + pull * (duration - ramp)
+const dropLength = (duration * (lip.speed + peakSpeed)) / 2
+const runoff = [
+  [chute.peak, peakSpeed],
+  [chute.peak + 0.25, peakSpeed],
+  [chute.level, rolling],
   [t.intro, rolling],
 ]
+export function departure(age) {
+  if (age <= chute.start) return travel(launch, age)
+  if (age >= chute.peak) {
+    const flat = travel(runoff, age)
+    return { speed: flat.speed, distance: lip.distance + dropLength + flat.distance }
+  }
+  const dt = age - chute.start
+  const gain = (x) => (x <= 0 ? 0 : x < ramp ? (x * x) / (2 * ramp) : x - ramp / 2)
+  const area = (x) => (x <= 0 ? 0 : x < ramp ? x ** 3 / (6 * ramp) : (x * (x - ramp)) / 2 + ramp ** 2 / 6)
+  const end = age - chute.peak + ramp
+  return {
+    speed: lip.speed + pull * (gain(dt) - gain(end)),
+    distance: lip.distance + lip.speed * dt + pull * (area(dt) - area(end)),
+  }
+}
 const runAt = 5.4
-export const startLine = runAt - travel(launch, t.intro).distance
-export const mouth = startLine + 7.25
+export const startLine = runAt - departure(t.intro).distance
+export const mouth = startLine + 3.4
 export const crest = mouth + 3.5
-export const valley = startLine + travel(launch, 6.1).distance
+export const valley = startLine + departure(chute.bottom).distance
 // An identical roll onto the unsupported span for every answer.
 // Only the final crossing has a change of pace before reaching safety.
 const crossing = [
@@ -188,6 +226,7 @@ export const legs = []
 for (let i = 0; i < 5; i++) {
   const prev = legs[i - 1],
     final = i === 4,
+    approach = t.run + boardTime(i),
     pace = t.rolling
   const entry = [
     [0, pace],
@@ -249,6 +288,9 @@ export const riverRail = {
   threshold: hit + 13.3,
 }
 export const waterDepth = (d) => 1 - smooth((d - riverRail.hit) / 9)
+// On the ice there is no run-on through the water. Brake horizontally
+// in the first 70 ms of contact while the ice takes the load.
+export const lakeCenter = legs[3].verdict + (t.riverContact + 0.035) * t.rolling
 export function pose(stage, phase, age, duration = t.answer) {
   const l = legs[stage],
     m = (from, keys, dt) => {
@@ -258,8 +300,10 @@ export function pose(stage, phase, age, duration = t.answer) {
   switch (phase) {
     case 'HOME':
       return { d: startLine, speed: 0 }
-    case 'INTRO':
-      return m(startLine, launch, age)
+    case 'INTRO': {
+      const { speed, distance } = departure(age)
+      return { d: startLine + distance, speed }
+    }
     case 'RUNNING':
     case 'QUESTION_INTRO':
       return m(l.opening, l.entry, age + (phase === 'RUNNING' ? 0 : t.run))
@@ -313,6 +357,7 @@ export class Journey {
     this.onChange = onChange
     this.chooseQuestion = chooseQuestion
     this.phase = 'HOME'
+    this.ice = false
     this.stage = 0
     this.since = 0
     this.routes = []
@@ -323,7 +368,9 @@ export class Journey {
     this.phase = phase
     this.onChange(phase)
   }
-  start(time, i = 0, practice = false) {
+  start(time, i = 0, practice = false, ice = !practice && Math.random() < 0.5) {
+    // Decide once per adventure, before either fork can reveal the next bank.
+    this.ice = ice
     this.cut = 0
     this.practice = practice
     this.routes = []
@@ -391,7 +438,7 @@ export class Journey {
       case 'RUNNING':
         return t.run
       case 'QUESTION_INTRO':
-        return t.board
+        return boardTime(this.stage)
       case 'ANSWERING':
         return this.round.duration / 1000
       case 'ANSWER_LOCKED':
@@ -438,8 +485,10 @@ export class Journey {
     const remaining = phase === 'ANSWERING' ? Math.max(0, (round.end - time) * 0.001) : 0
     return {
       cliff: phase === 'WRONG' || phase === 'PLUNGE',
+      breakIce: !!(this.ice && phase === 'PLUNGE' && age >= t.riverContact && round?.ok),
       phase,
       stage,
+      ice: this.ice,
       age,
       routes: this.routes,
       // pose() enters the fixed approach at leg.lock even for an early choice.

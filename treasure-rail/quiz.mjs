@@ -1,37 +1,26 @@
+import { additions } from './questions.mjs'
+
 // One pool per leg of the journey. IDs stay stable when a row is moved.
 const item = (id, category, q, correct, wrong, note) => ({ id, category, q, correct, wrong, note })
 
 // Each pair is keyed by the answer text. Order is assigned only after the draw.
 const illustrations = {
-  piano: { 右: 'pic-piano-right.svg', 左: 'pic-piano-left.svg' },
   'cu-first-flight': { 飛行機: 'pic-airplane.svg', 飛行船: 'pic-airship.svg' },
   'sc-soda': { 冷えたもの: 'pic-cold-soda.svg', ぬるいもの: 'pic-mild-soda.svg' },
-  sun: { 光: 'pic-flash.svg', 音: 'pic-sound.svg' },
   'wd-flip': { 裏向き: 'pic-map-back.svg', 表向き: 'pic-map-front.svg' },
   'wd-spread': { '２ページ': 'pic-book-open.svg', '１ページ': 'pic-book-one.svg' },
   'cu-bowling': { ストライク: 'pic-strike.svg', スペア: 'pic-spare.svg' },
-  southern: { 冬: 'pic-winter.svg', 夏: 'pic-summer.svg' },
-  miso: { 大豆: 'pic-soybeans.svg', 小豆: 'pic-azuki.svg' },
   'sc-salt-ice': { 温度が下がる: 'pic-down.svg', 温度が上がる: 'pic-up.svg' },
-  gear: { 逆向き: 'pic-opposite.svg', 同じ向き: 'pic-together.svg' },
-  surface: { '４倍': 'pic-squares-four.svg', '２倍': 'pic-squares-two.svg' },
-  strings: { '６本': 'pic-guitar-six.svg', '４本': 'pic-guitar-four.svg' },
-  net: { '２点差': 'pic-lead-two.svg', '１点差': 'pic-lead-one.svg' },
   hawaii: { 日曜の午後１時: 'pic-sunday.svg', 月曜の午後１時: 'pic-monday.svg' },
   'sc-cone': { かさが閉じる: 'pic-cone-shut.svg', かさが開く: 'pic-cone-open.svg' },
   milk: { 牛乳: 'pic-milk.svg', '果汁１００％': 'pic-juice.svg' },
   'sc-summit': { '１００℃より低い': 'pic-down.svg', '１００℃より高い': 'pic-up.svg' },
-  race: { '２位': 'pic-silver.svg', '１位': 'pic-gold.svg' },
-  chess: { ナイト: 'pic-knight.svg', ルーク: 'pic-rook.svg' },
   'sc-drop': { 下側: 'pic-drop-base.svg', 上側: 'pic-drop-top.svg' },
   'sc-lunar-drift': { 長くなる: 'pic-drift-out.svg', 短くなる: 'pic-drift-in.svg' },
   'wd-book': { とじ目の側: 'pic-spine.svg', めくる側: 'pic-edge.svg' },
-  date: { 平年: 'pic-feb-28.svg', うるう年: 'pic-feb-29.svg' },
-  kimono: { 左側: 'pic-stage-left.svg', 右側: 'pic-stage-right.svg' },
   'sc-water': { '４℃の水': 'pic-four-degrees.svg', '０℃の水': 'pic-zero-degrees.svg' },
   'cu-court-games': { バスケットボール: 'pic-basketball.svg', バレーボール: 'pic-volleyball.svg' },
   'cu-red-white': { '１月３日': 'pic-jan-3.svg', '１２月３１日': 'pic-dec-31.svg' },
-  elevator: { 重くなる: 'pic-heavier.svg', 軽くなる: 'pic-lighter.svg' },
   'wd-bag': { ランドセル: 'pic-satchel.svg', リュックサック: 'pic-rucksack.svg' },
   deck: { トランプ: 'playing-cards.svg', 花札: 'hanafuda.svg' },
   lights: { 赤: 'red.svg', 青: 'blue.svg' },
@@ -47,7 +36,6 @@ const illustrations = {
   'cu-home-plate': { 五角形: 'plate-5.svg', 四角形: 'plate-4.svg' },
   'cu-go-stones': { 黒石: 'stone-black.svg', 白石: 'stone-white.svg' },
   'cu-silver': { 銀メダル: 'medal-silver.svg', 金メダル: 'medal-gold.svg' },
-  coin: { '５０円玉': 'yen-50.svg', '１００円玉': 'yen-100.svg' },
   'coin-weight': { '５０円玉': 'yen-50.svg', '５円玉': 'yen-5.svg' },
   'wd-corner': { 三角形と四角形: 'cut-top.svg', 三角形が２つ: 'cut-two.svg' },
   'wd-folds': { '７本': 'fold-7.svg', '８本': 'fold-8.svg' },
@@ -57,56 +45,16 @@ const illustrations = {
   'sc-oil': { サラダ油: 'top-oil.svg', 水: 'top-water.svg' },
   'sc-jupiter': { 木星: 'jupiter.svg', 地球: 'earth.svg' },
   'sc-sun-size': { 太陽: 'sun.svg', 地球: 'earth.svg' },
-  iron: { 銅: 'copper.svg', 鉄: 'iron.svg' },
   die: { '１': 'die-1.svg', '２': 'die-2.svg' },
   'two-dice': { '６': 'dice-6.svg', '９': 'dice-9.svg' },
   'stars-flag': { オーストラリア: 'australia.svg', ニュージーランド: 'new-zealand.svg' },
   biwa: { 琵琶湖: 'biwa.svg', 陸地: 'fields.svg' },
-  circles: { 三角形: 'triangle.svg', 円: 'circle.svg' },
-  crystal: { 六角形: 'hexagon.svg', 八角形: 'octagon.svg' },
-  signal: { 逆三角形: 'yield.svg', ひし形: 'diamond.svg' },
-  ice: { 浮く: 'float.svg', 沈む: 'sink.svg' },
-  time: { '８時５０分': 'clock-8.svg', '９時１０分': 'clock-9.svg' },
-  compass: { 北: 'north.svg', 南: 'south.svg' },
-  treasure: { '１２個': 'gem-12.svg', '７個': 'gem-7.svg' },
-  map: { 南東: 'south-east.svg', 南西: 'south-west.svg' },
-  palette: { 緑色: 'green.svg', 紫色: 'purple.svg' },
-  rainbow: { 赤: 'red.svg', 紫: 'purple.svg' },
-  degree: { '９０度': 'angle-90.svg', '６０度': 'angle-60.svg' },
-  clock: { '７５度': 'angle-75.svg', '９０度': 'angle-90.svg' },
-  weather: { 反時計回り: 'counterclockwise.svg', 時計回り: 'clockwise.svg' },
-  'coin-flip': { '２分の１': 'fraction-2.svg', '３分の１': 'fraction-3.svg' },
-  blue: { 赤い光: 'red.svg', 青い光: 'blue.svg' },
 }
 
 // Keys name a question's subject or the two objects being compared.
 // A shared subject keeps the photos neutral for answers such as numbers.
 const photos = {
   river: { 信濃川: 'shinano', 利根川: 'tone' },
-  'panda-tail': 'red-panda',
-  station: { ホーム: 'platform', ゲレンデ: 'ski-run' },
-  peach: { きびだんご: 'kibi', みたらしだんご: 'mitarashi' },
-  pier: { ゴリラ: 'gorilla', コアラ: 'koala' },
-  autumn: { 秋: 'maple', 春: 'sakura' },
-  fruit: { レーズン: 'raisins', プルーン: 'prunes' },
-  snowman: 'snowman',
-  cap: 'baseball',
-  koi: { こいのぼり: 'koinobori', ひな人形: 'hina' },
-  eiffel: { パリ: 'eiffel', ロンドン: 'london' },
-  whisk: { 茶せん: 'chasen', しゃもじ: 'paddle' },
-  lamp: { ヘッドライト: 'headlamp', ランタン: 'lantern' },
-  tailor: { 糸: 'thread', 布: 'cloth' },
-  moon: { 月: 'moon', 太陽: 'sun' },
-  piano: 'piano',
-  basket: 'basketball',
-  zebra: { ペンギン: 'penguin', アザラシ: 'seal' },
-  island: { 北海道: 'hokkaido', 沖縄県: 'okinawa' },
-  lion: { ライオン: 'lion', トラ: 'tiger' },
-  rain: 'rainbow',
-  flowers: 'morning-glory',
-  sea: { 塩: 'salt', 砂糖: 'sugar' },
-  shrine: { 鳥居: 'torii', 灯台: 'lighthouse' },
-  crane: { かめは万年: 'turtle', ねこは百年: 'cat' },
   patrol: { パトカー: 'patrol', 白バイ: 'police-bike' },
   agari: { お茶: 'green-tea', しょうゆ: 'soy' },
   arms: { スルメイカ: 'squid', マダコ: 'octopus' },
@@ -131,27 +79,6 @@ const photos = {
   'cu-melodica': { 鍵盤ハーモニカ: 'melodica', 電子ピアノ: 'keyboard' },
   'cu-easel': { パレット: 'palette', イーゼル: 'easel' },
 
-  track: { まくらぎ: 'track', ふみきり: 'crossing' },
-  honey: 'bee',
-  yarn: { ヒツジ: 'sheep', ウサギ: 'rabbit' },
-  pyramid: { エジプト: 'giza', ギリシャ: 'athens' },
-  fingers: 'gloves',
-  melon: 'bonito',
-  mile: 'bullet-train',
-  land: 'lava',
-  bell: { 弓: 'violin-bow', ばち: 'sticks' },
-  miso: { 大豆: 'soybeans', 小豆: 'azuki' },
-  weave: { ササ: 'bamboo', ススキ: 'susuki' },
-  oak: { どんぐり: 'acorn', 松ぼっくり: 'pine-cone' },
-  ocean: 'ocean',
-  rocket: 'moon-landing',
-  castle: { しゃちほこ: 'shachi', こま犬: 'komainu' },
-  southern: { 冬: 'snow-scenery', 夏: 'beach' },
-  sun: 'lightning',
-  nuts: 'otter',
-  kick: 'soccer',
-  palette: 'palette',
-  sunflower: 'sunflower',
   noodles: 'ramen',
   greeting: 'greeting',
   buns: 'burger',
@@ -181,29 +108,6 @@ const photos = {
   'cu-tap': 'tap',
 
   whale: { シロナガスクジラ: 'blue-whale', アフリカゾウ: 'elephant' },
-  tube: 'cave',
-  gear: 'gears',
-  harvest: 'potato',
-  mixture: 'sky',
-  tooth: { ホホジロザメ: 'shark', バンドウイルカ: 'dolphin' },
-  bridge: 'akashi',
-  race: { '２位': 'silver', '１位': 'gold' },
-  capital: { キャンベラ: 'canberra', シドニー: 'sydney' },
-  strings: 'guitar',
-  haiku: 'haiku',
-  volley: 'volleyball',
-  maki: 'fuji',
-  silk: { カイコのまゆ: 'silk', ワタの実: 'cotton' },
-  'train-length': 'train',
-  steam: 'steam',
-  sakura: 'sakura',
-  kite: 'kite',
-  'japan-time': 'earth',
-  net: 'pingpong',
-  chop: { ライブラリー: 'library', ブックストア: 'bookshop' },
-  tomato: { ピーマン: 'green-peppers', キュウリ: 'cucumber' },
-  climate: 'earth',
-  'ice-sport': 'curling',
   teeth: { 豚: 'pig', 牛: 'cow' },
   sausage: 'frankfurter',
   milk: { 牛乳: 'milk', '果汁１００％': 'juice' },
@@ -229,28 +133,6 @@ const photos = {
   'cu-piano-hammer': 'piano',
   'cu-tug': { 綱引き: 'tug', 玉入れ: 'beanbags' },
 
-  eruption: 'sakurajima',
-  ruby: { サファイア: 'sapphire', エメラルド: 'emerald' },
-  season: 'earth',
-  plant: 'bamboo',
-  bird: { ハチドリ: 'hummingbird', ツバメ: 'swallow' },
-  darwin: 'galapagos',
-  food: 'kamaboko',
-  counter: 'dresser',
-  vocal: 'orchestra',
-  deep: 'reef',
-  french: { ピレネー山脈: 'pyrenees', アルプス山脈: 'alps' },
-  shoes: 'hurdles',
-  ton: 'scales',
-  pen: 'pencils',
-  lantern: 'fireflies',
-  aztec: { クスコ: 'cusco', リマ: 'lima' },
-  train: 'steam-train',
-  sugar: { てんさい: 'beet', サトウキビ: 'cane' },
-  sketch: 'mist',
-  lift: 'door',
-  chess: 'chess',
-  hand: 'rugby',
   expedition: { 南極点到達: 'south-pole', エベレスト登頂: 'everest' },
   'north-city': { ニューヨーク: 'new-york', 東京: 'tokyo-wards' },
   tower: { 東京タワー: 'tokyo-wards', エッフェル塔: 'eiffel' },
@@ -278,27 +160,6 @@ const photos = {
   'cu-finale': 'orchestra',
   'cu-monuments': { 自由の女神: 'liberty', エッフェル塔: 'eiffel' },
 
-  dust: { 水星: 'mercury', 金星: 'venus' },
-  sky: 'stars',
-  planet: { 金星: 'venus', 水星: 'mercury' },
-  aurum: 'gold-bars',
-  pearl: 'lake',
-  wave: 'tree-ring',
-  victory: 'victoria',
-  mount: { チンボラソ: 'chimborazo', エベレスト: 'everest' },
-  soup: 'kombu',
-  forest: 'giraffe',
-  coral: { クラゲ: 'jellyfish', ヒトデ: 'starfish' },
-  flower: 'strawberries',
-  rings: 'stadium',
-  stone: 'coal',
-  flute: { フルート: 'flute', ホルン: 'horn' },
-  swim: { 背泳ぎ: 'backstroke', バタフライ: 'butterfly' },
-  peace: 'pearl',
-  rock: { トパーズ: 'topaz', 蛍石: 'fluorite' },
-  seasonal: 'milky-way',
-  needle: 'ocean',
-  ring: 'handshake',
   'lake-size': { 琵琶湖: 'lake-biwa', 東京２３区: 'tokyo-wards' },
   'island-count': { 宮古島: 'miyako', 石垣島: 'ishigaki' },
   austria: { オーストリア: 'vienna', 北海道: 'hokkaido' },
@@ -328,11 +189,20 @@ const photos = {
   'cu-court-games': { バスケットボール: 'basketball', バレーボール: 'volleyball' },
 }
 const featured = ['deck', 'noodles', 'teeth', 'expedition', 'lake-size']
-const classic = ['river', 'oak', 'whale', 'ruby', 'dust']
-const wide = new Set(['oak', 'whale', 'ruby', 'flute'])
-const rose = new Set(['昔話', 'ことば', 'ことば遊び', '慣用句', '行事', '季節'])
-const red = new Set(['食べ物', 'スポーツ', '音楽', '漢字', '四字熟語', '遊び'])
-const blue = new Set(['ひらめき', '算数', '乗り物', '世界', '英語', '地理'])
+const classic = ['river', 'wild-001', 'whale', 'local-019', 'orbit-009']
+const wide = new Set(['whale', 'local-019', 'wild-001'])
+const rose = new Set([
+  '昔話',
+  'ことば',
+  'ことば遊び',
+  '慣用句',
+  '行事',
+  '季節',
+  'ことばの勘違い',
+  '名前の由来',
+])
+const red = new Set(['食べ物', 'スポーツ', '音楽', '漢字', '四字熟語', '遊び', '漢字と読み'])
+const blue = new Set(['ひらめき', '算数', '乗り物', '世界', '英語', '地理', '時代くらべ', 'からだ'])
 
 // Only break at natural Japanese phrase boundaries. The unbroken text is
 // still used in results, for matching pictures and by assistive technology.
@@ -375,15 +245,19 @@ function imageFor(picture, label) {
   return './answers/' + file + (file.endsWith('.svg') ? '' : '.webp')
 }
 
+function historyIndex(recent) {
+  return new Map(recent.map((id, index) => [id, index]))
+}
+
 function firstQuestion(pool, recent) {
   // Let returning players see the new picture set without clearing their history.
   const opener = pool.find((q) => featured.includes(q.id))
-  if (opener && !recent.includes(opener.id)) return opener
-  if (!pool.some((q) => q !== opener && recent.includes(q.id))) {
+  if (opener && !recent.has(opener.id)) return opener
+  if (!pool.some((q) => q !== opener && recent.has(q.id))) {
     return pool.find((q) => classic.includes(q.id))
   }
   // Follow the first jungle question with the lake comparison on a replay.
-  if (recent.includes('whale') && !recent.includes('biwa')) {
+  if (recent.has('whale') && !recent.has('biwa')) {
     return pool.find((row) => row.id === 'biwa')
   }
 }
@@ -391,8 +265,8 @@ function firstQuestion(pool, recent) {
 // Only preload pairs about to be shown. Keep decoded images across retries.
 const pictures = new Map()
 export function warmAnswers(pool, recent = []) {
-  const row = firstQuestion(pool, recent)
-  if (!row || typeof Image === 'undefined') return
+  const row = firstQuestion(pool, historyIndex(recent))
+  if (!row || !(photos[row.id] || illustrations[row.id]) || typeof Image === 'undefined') return
   for (const label of [row.correct, row.wrong]) {
     const src = imageFor(photos[row.id] || illustrations[row.id], label)
     if (pictures.has(src)) continue
@@ -406,18 +280,18 @@ export function warmAnswers(pool, recent = []) {
 function available(pool, recent, debut) {
   const first = debut && firstQuestion(pool, recent)
   if (first) return [first]
-  const fresh = pool.filter((q) => !recent.includes(q.id))
+  const fresh = pool.filter((q) => !recent.has(q.id))
   if (fresh.length) return fresh
   // Once every question has appeared, draw from the least recent quarter.
   return [...pool]
-    .sort((a, b) => recent.lastIndexOf(a.id) - recent.lastIndexOf(b.id))
+    .sort((a, b) => recent.get(a.id) - recent.get(b.id))
     .slice(0, Math.max(1, Math.floor(pool.length / 4)))
 }
 
 function artFor(id, images) {
   if (!images) return 'text'
   if (id === 'greeting') return 'caption'
-  if (id === 'dust' || id === 'planet') return 'space'
+  if (/^orbit-00[1-9]$/.test(id)) return 'space'
   if (wide.has(id)) return 'wide'
   if (id === 'biwa' || id === 'deck' || images[0].includes('/pic-')) return 'photo'
   return images[0].endsWith('.svg') ? 'diagram' : 'photo'
@@ -441,14 +315,30 @@ function draw(candidates, random, withPhoto = true) {
 }
 
 export function choose(pool, recent = [], random = Math.random, debut = true) {
-  return draw(available(pool, recent, debut), random)
+  return draw(available(pool, historyIndex(recent), debut), random)
 }
 
 function theme(q) {
-  if (['正しい表記', '四字熟語', '漢字', '国語', 'ことば遊び', '外来語', '英語'].includes(q.category))
+  if (
+    [
+      '正しい表記',
+      '四字熟語',
+      '漢字',
+      '国語',
+      'ことば遊び',
+      '外来語',
+      '英語',
+      'ことばの勘違い',
+      '漢字と読み',
+      '名前の由来',
+    ].includes(q.category)
+  )
     return 'ことば'
-  if (['地理', '世界', '日本', '旅'].includes(q.category)) return '地理'
+  if (['地理', '世界', '日本', '旅', '世界の旅'].includes(q.category)) return '地理'
   if (['動物', '生き物'].includes(q.category)) return '生き物'
+  if (['自然のふしぎ', '天気', '自然'].includes(q.category)) return '自然'
+  if (['歴史', '時代くらべ'].includes(q.category)) return '歴史'
+  if (['美術', '音楽', '芸術'].includes(q.category)) return '芸術'
   if (q.category === '算数') return 'ひらめき'
   return q.category
 }
@@ -490,6 +380,14 @@ function planCards(recent, random) {
 
 export function deal(recent = [], random = Math.random) {
   const deck = []
+  const issued = historyIndex(recent)
+  // Avoid reusing a subject on the next trip, even for a different question.
+  const lastPhotos = new Set(
+    recent.slice(-10).flatMap((id) => {
+      const pic = photos[id]
+      return typeof pic === 'string' ? [pic] : Object.values(pic || {})
+    }),
+  )
   const themes = new Set(),
     labels = new Set(),
     artwork = new Set()
@@ -498,7 +396,7 @@ export function deal(recent = [], random = Math.random) {
   let pairOffset = random()
   // Reserve first visits before constrained replays (e.g. two lake cards).
   const rank = ({ rows }) => (rows.length === 1 && featured.includes(rows[0].id) ? 0 : rows.length)
-  for (const { stage, rows, withPhoto } of planCards(recent, random).sort((a, b) => rank(a) - rank(b))) {
+  for (const { stage, rows, withPhoto } of planCards(issued, random).sort((a, b) => rank(a) - rank(b))) {
     function distinct(q) {
       if (labels.has(q.correct) || labels.has(q.wrong)) return false
       const picture = (withPhoto && photos[q.id]) || illustrations[q.id]
@@ -506,12 +404,19 @@ export function deal(recent = [], random = Math.random) {
     }
     let unused = rows.filter(distinct)
     if (!unused.length && rows.length === 1)
-      unused = available(bank[stage], recent, false).filter(
+      unused = available(bank[stage], issued, false).filter(
         (q) => !!photos[q.id] === withPhoto && distinct(q),
       )
     const different = unused.filter((q) => !themes.has(theme(q)))
     let candidates = different.length ? different : unused.length ? unused : rows
     if (withPhoto) {
+      const unseen = candidates.filter((q) => {
+        const pic = photos[q.id]
+        return typeof pic === 'string'
+          ? !lastPhotos.has(pic)
+          : !Object.values(pic).some((k) => lastPhotos.has(k))
+      })
+      if (unseen.length) candidates = unseen
       const comparisons = candidates.filter((q) => typeof photos[q.id] === 'object')
       pairOffset += comparisons.length / candidates.length
       candidates = pairOffset >= 1 ? comparisons : candidates.filter((q) => typeof photos[q.id] === 'string')
@@ -529,9 +434,12 @@ export function deal(recent = [], random = Math.random) {
 // Track only issued questions, including single-leg practice. IDs are moved
 // to the end on replay, so the history stays bounded even on long-lived saves.
 export function remember(recent = [], id) {
-  const unique = new Set(recent.slice().reverse())
-  unique.delete(id)
-  return [...unique].reverse().concat(id).slice(-bankSize)
+  // Keep the order of the latest play, dropping retired IDs from older saves.
+  const unique = new Set([id])
+  for (let i = recent.length - 1; i >= 0; i--) {
+    if (ids.has(recent[i])) unique.add(recent[i])
+  }
+  return [...unique].reverse()
 }
 
 export const bank = [
@@ -543,246 +451,6 @@ export const bank = [
       '信濃川',
       '利根川',
       '長野県では千曲川と呼ばれ、全長は３６７ｋｍ。流域面積は利根川が日本一です。',
-    ),
-    item(
-      'panda-tail',
-      '生き物',
-      'レッサーパンダのしっぽの模様は？',
-      'しましま',
-      '水玉',
-      '太くて長いしっぽに、輪のようなしま模様が並びます。',
-    ),
-    item(
-      'compass',
-      '探検',
-      '方位磁石の「Ｎ」が指すのは？',
-      '北',
-      '南',
-      '北は英語でノース。反対の南はサウスのＳです。',
-    ),
-    item(
-      'station',
-      '乗り物',
-      '駅で電車を待つ場所は？',
-      'ホーム',
-      'ゲレンデ',
-      '駅のホームは「プラットホーム」を短くした言葉です。',
-    ),
-    item(
-      'peach',
-      '昔話',
-      '桃太郎が仲間に配っただんごは？',
-      'きびだんご',
-      'みたらしだんご',
-      'きびだんごをもらった犬、猿、キジがお供をします。',
-    ),
-    item(
-      'ice',
-      '科学',
-      '水の中で氷を手放すとどうなる？',
-      '浮く',
-      '沈む',
-      '同じ体積で比べると、氷は水より軽いのです。',
-    ),
-    item(
-      'treasure',
-      '算数',
-      '宝石が３箱に４個ずつ。全部で？',
-      '１２個',
-      '７個',
-      '４個を３回足すので、４＋４＋４で１２個です。',
-    ),
-    item(
-      'pier',
-      '生き物',
-      '胸をたたく「ドラミング」で有名なのは？',
-      'ゴリラ',
-      'コアラ',
-      'ゴリラは手をおわんのように丸めて音を響かせます。',
-    ),
-    item(
-      'autumn',
-      '季節',
-      'モミジの紅葉を見に行く季節は？',
-      '秋',
-      '春',
-      '秋に気温が下がると、葉の中に赤い色素ができます。',
-    ),
-    item(
-      'fruit',
-      '食べ物',
-      'ぶどうを干すと何になる？',
-      'レーズン',
-      'プルーン',
-      'レーズンは干しぶどう。プルーンは西洋スモモの仲間です。',
-    ),
-    item(
-      'snowman',
-      'ことば',
-      '雪で作る人形は「雪だる〇」。〇は？',
-      'ま',
-      'め',
-      '雪の玉を重ねた姿が、だるまに似ています。',
-    ),
-    item(
-      'circles',
-      '算数',
-      '直線だけで囲める形は？',
-      '三角形',
-      '円',
-      '三角形の辺は３本。円のふちはどこまでも曲線です。',
-    ),
-    item(
-      'cap',
-      'スポーツ',
-      '野球でピッチャーを漢字で書くと？',
-      '投手',
-      '捕手',
-      '投げる選手が投手。投手の球を受けるキャッチャーは捕手です。',
-    ),
-    item(
-      'koi',
-      '行事',
-      '５月５日、空を泳ぐのは？',
-      'こいのぼり',
-      'ひな人形',
-      '子どもが元気に育つようにと、こいのぼりを揚げます。',
-    ),
-    item(
-      'eiffel',
-      '世界',
-      'エッフェル塔を見に行くなら？',
-      'パリ',
-      'ロンドン',
-      'フランスのパリにある、鉄でできた塔です。',
-    ),
-    item(
-      'whisk',
-      '食べ物',
-      '抹茶をたてる道具は？',
-      '茶せん',
-      'しゃもじ',
-      '細く割った竹でできた茶せんを動かし、抹茶と湯を混ぜます。',
-    ),
-    item(
-      'lamp',
-      '探検',
-      '探検中、頭につけて照らすのは？',
-      'ヘッドライト',
-      'ランタン',
-      '頭の向きを変えると光も一緒に動くので、足元を照らせます。',
-    ),
-    item(
-      'tailor',
-      '暮らし',
-      '縫い針の小さな穴に通すのは？',
-      '糸',
-      '布',
-      '針に糸を通し、針先を布に刺して縫います。',
-    ),
-    item(
-      'moon',
-      '宇宙',
-      '地球のまわりを回る天然の衛星は？',
-      '月',
-      '太陽',
-      '月が地球をひと回りするのは約２７日。地球は太陽のまわりを約１年で回ります。',
-    ),
-    item(
-      'piano',
-      '音楽',
-      'ピアノ、弾く人から見て音が高いのは？',
-      '右',
-      '左',
-      '左から右へ順に鍵盤を弾くと、音が高くなります。',
-    ),
-    item(
-      'basket',
-      'スポーツ',
-      'バスケでボールをつきながら進むのは？',
-      'ドリブル',
-      'スマッシュ',
-      '片手でボールを繰り返し床に弾ませて進みます。',
-    ),
-    item(
-      'zebra',
-      '生き物',
-      '卵から生まれる動物は？',
-      'ペンギン',
-      'アザラシ',
-      '泳ぎの得意なペンギンは、鳥の仲間です。',
-    ),
-    item(
-      'island',
-      '日本',
-      '雪まつりで有名な札幌市があるのは？',
-      '北海道',
-      '沖縄県',
-      '札幌は北海道の道庁がある街です。',
-    ),
-    item(
-      'time',
-      '算数',
-      '朝８時の５０分後は何時何分？',
-      '８時５０分',
-      '９時１０分',
-      '１時間は６０分。９時まであと１０分の時刻です。',
-    ),
-    item(
-      'lion',
-      '英語',
-      '英語で「ＬＩＯＮ」と書く動物は？',
-      'ライオン',
-      'トラ',
-      'トラは英語でタイガーといいます。',
-    ),
-    item(
-      'rain',
-      '天気',
-      '空にかかる「にじ」を漢字で書くと？',
-      '虹',
-      '雲',
-      '雨粒の中で光が曲がったり反射したりして虹が見えます。',
-    ),
-    item(
-      'flowers',
-      '自然',
-      '朝顔の花が開くのはふつういつ？',
-      '朝',
-      '夕方',
-      '朝顔は夜の暗さを感じてから、朝に向けて花を開きます。',
-    ),
-    item(
-      'sea',
-      '旅',
-      '海水がしょっぱいのは何が溶けているから？',
-      '塩',
-      '砂糖',
-      '海水を煮詰めて水分を飛ばすと、塩を取り出せます。',
-    ),
-    item(
-      'shrine',
-      '文化',
-      '神社の入り口に立つ門といえば？',
-      '鳥居',
-      '灯台',
-      '鳥居は神社の神聖な場所との境を表します。',
-    ),
-    item(
-      'shadow',
-      '科学',
-      '正面から体に光が当たると影はどこに？',
-      '体の後ろ',
-      '体の前',
-      '体が光をさえぎるので、光源と反対の側に影ができます。',
-    ),
-    item(
-      'crane',
-      'ことば',
-      '「鶴は千年」に続くのは？',
-      'かめは万年',
-      'ねこは百年',
-      'つるとかめは、昔から長生きの象徴とされてきました。',
     ),
     item(
       'deck',
@@ -1105,246 +773,6 @@ export const bank = [
       'つづく',
       'つずく',
       '「つ」が続いて後ろが濁るため、同じ行の「づ」で書きます。',
-    ),
-    item(
-      'map',
-      '探検',
-      '北を上にした地図。右下の方角は？',
-      '南東',
-      '南西',
-      '右は東で下は南。その間にあるのが南東です。',
-    ),
-    item(
-      'track',
-      '乗り物',
-      'レールの下で線路を支える横木は？',
-      'まくらぎ',
-      'ふみきり',
-      'まくらぎはレールの間隔を保ち、重さを分散させます。',
-    ),
-    item(
-      'honey',
-      '生き物',
-      'はちみつのもとになるのは花の何？',
-      'みつ',
-      '花粉',
-      'ハチは集めたみつから水分を飛ばして、はちみつにします。',
-    ),
-    item(
-      'yarn',
-      '暮らし',
-      'セーターのウールは主に何の毛？',
-      'ヒツジ',
-      'ウサギ',
-      'ヒツジの毛は縮れていて、繊維の間に空気をため込みます。',
-    ),
-    item(
-      'pyramid',
-      '歴史',
-      'ギザの大ピラミッドがある国は？',
-      'エジプト',
-      'ギリシャ',
-      'ギザはナイル川の西側にあり、３つの大きなピラミッドが並びます。',
-    ),
-    item(
-      'fingers',
-      '算数',
-      '手袋６組、片手ずつ数えると？',
-      '１２枚',
-      '６枚',
-      '１組は左右の２枚。６組なら２×６で１２枚です。',
-    ),
-    item(
-      'melon',
-      '食べ物',
-      'かつお節の原料はどっち？',
-      '魚',
-      '海藻',
-      '魚のカツオを煮て、煙でいぶしながら乾かします。',
-    ),
-    item(
-      'kirin',
-      'ことば',
-      '「手を貸して！」頼まれたことは？',
-      '手伝う',
-      '拍手する',
-      '仕事や作業をする人に力を貸すという意味です。',
-    ),
-    item(
-      'mile',
-      '旅',
-      '東海道新幹線、東京からの終点は？',
-      '新大阪駅',
-      '大阪駅',
-      '東海道新幹線は東京駅と新大阪駅を結びます。',
-    ),
-    item(
-      'land',
-      '自然',
-      '地表に流れ出たマグマの呼び名は？',
-      '溶岩',
-      '岩盤',
-      '溶岩が冷えて固まったものも溶岩と呼びます。',
-    ),
-    item(
-      'bell',
-      '音楽',
-      'バイオリンをふつう何でこすって弾く？',
-      '弓',
-      'ばち',
-      '弓には、馬のしっぽの毛がよく使われます。',
-    ),
-    item(
-      'miso',
-      '食べ物',
-      'とうふと納豆に共通する原料は？',
-      '大豆',
-      '小豆',
-      '大豆から作った豆乳を固めるととうふに。納豆は大豆を発酵させます。',
-    ),
-    item(
-      'weave',
-      '文化',
-      '七夕に短冊をつるす植物は？',
-      'ササ',
-      'ススキ',
-      '七夕は７月７日。ススキはお月見によく飾ります。',
-    ),
-    item(
-      'oak',
-      '自然',
-      'クヌギの木に実るのは？',
-      'どんぐり',
-      '松ぼっくり',
-      'クヌギはブナ科の木。丸いどんぐりをつけます。',
-    ),
-    item(
-      'ocean',
-      '世界',
-      '日本とアメリカ本土の間に広がる海は？',
-      '太平洋',
-      '大西洋',
-      'アメリカ本土の西側が太平洋、東側が大西洋です。',
-    ),
-    item(
-      'rocket',
-      '宇宙',
-      '人類が初めて月に降り立った宇宙船は？',
-      'アポロ１１号',
-      'アポロ１３号',
-      '１９６９年、アポロ１１号の乗組員２人が月面を歩きました。',
-    ),
-    item(
-      'castle',
-      '日本',
-      '名古屋城の屋根で金色に輝くのは？',
-      'しゃちほこ',
-      'こま犬',
-      'しゃちほこは頭が虎で、体が魚の想像上の生き物です。',
-    ),
-    item(
-      'lunch',
-      '算数',
-      '１２０円の品３個、５００円でお釣りは？',
-      '１４０円',
-      '１６０円',
-      '３個で３６０円。５００円から引くと１４０円です。',
-    ),
-    item(
-      'southern',
-      '世界',
-      '日本が真夏のとき、シドニーの季節は？',
-      '冬',
-      '夏',
-      '北半球と南半球では夏と冬が入れ替わります。',
-    ),
-    item(
-      'signal',
-      '乗り物',
-      '日本の「止まれ」の標識はどんな形？',
-      '逆三角形',
-      'ひし形',
-      '赤い逆三角形が目印。一時停止して安全を確かめます。',
-    ),
-    item(
-      'short',
-      '英語',
-      '英語の「ＳＵＮ」と同じ発音の単語は？',
-      'ＳＯＮ',
-      'ＳＯＮＧ',
-      '太陽のサンと、息子のサンは同じ発音です。',
-    ),
-    item(
-      'diamond',
-      'スポーツ',
-      '野球で三振を１つ取るのに必要なのは？',
-      '３ストライク',
-      '４ストライク',
-      '１人の打者がストライクを３つ取られると三振です。',
-    ),
-    item(
-      'coin',
-      '暮らし',
-      '日本の硬貨で中央に穴があるのは？',
-      '５０円玉',
-      '１００円玉',
-      '今の硬貨で穴が開いているのは５円玉と５０円玉です。',
-    ),
-    item(
-      'sun',
-      '天気',
-      '遠くで雷。先に届くのは？',
-      '光',
-      '音',
-      '光は空気中を伝わる音よりずっと速く進みます。',
-    ),
-    item(
-      'meters',
-      '算数',
-      '１周４００ｍの道を２周半。合計は？',
-      '１ｋｍ',
-      '２ｋｍ',
-      '２周で８００ｍ。半周の２００ｍを足して１０００ｍです。',
-    ),
-    item(
-      'nuts',
-      '生き物',
-      'ラッコが貝を割るのに使う道具は？',
-      '石',
-      '海草',
-      'おなかに石を載せ、そこに貝を打ちつけるラッコがいます。',
-    ),
-    item(
-      'manga',
-      'ことば',
-      '「目と鼻の先」、どれくらいの距離？',
-      'すぐ近く',
-      'はるか遠く',
-      '顔にある目と鼻のように、ごく近いことを表します。',
-    ),
-    item(
-      'kick',
-      'スポーツ',
-      '大人のサッカーのＰＫ。ゴールまで何ｍ？',
-      '１１ｍ',
-      '５ｍ',
-      'ゴールの中央から１１ｍの印にボールを置いて蹴ります。',
-    ),
-    item(
-      'palette',
-      '図工',
-      '青と黄色の絵の具、混ぜると何色系？',
-      '緑色',
-      '紫色',
-      '青に黄色を混ぜると緑系、赤を混ぜると紫系になります。',
-    ),
-    item(
-      'sunflower',
-      '科学',
-      '植物が光を使って養分を作る働きは？',
-      '光合成',
-      '蒸発',
-      '光の力で水と二酸化炭素から養分を作ります。',
     ),
     item(
       'noodles',
@@ -1685,238 +1113,6 @@ export const bank = [
       '「議」は言偏７画と義１３画で２０画。「曜」は１８画です。',
     ),
     item(
-      'crystal',
-      '鉱物',
-      '水晶の柱、真上から見た基本の形は？',
-      '六角形',
-      '八角形',
-      '自然に育った水晶には、六角柱の先がとがったものがあります。',
-    ),
-    item(
-      'tube',
-      '探検',
-      '鍾乳洞で天井から下に育つものは？',
-      'つらら石',
-      '石筍',
-      'つらら石は上から、石筍は床から上に向かって育ちます。',
-    ),
-    item(
-      'gear',
-      '乗り物',
-      'かみ合う２つの外歯車、回転は？',
-      '逆向き',
-      '同じ向き',
-      '歯が押し合うので、片方が右回りならもう片方は左回りです。',
-    ),
-    item(
-      'harvest',
-      '食べ物',
-      'じゃがいもの食べる部分は植物のどこ？',
-      'くき',
-      '根',
-      'じゃがいもは地下のくきが太ったもの。さつまいもは根です。',
-    ),
-    item(
-      'surface',
-      '算数',
-      '正方形の辺をすべて２倍にすると面積は？',
-      '４倍',
-      '２倍',
-      '縦も横も２倍になるので、面積は２×２で４倍です。',
-    ),
-    item(
-      'mixture',
-      '科学',
-      '乾いた空気に最も多く含まれる気体は？',
-      '窒素',
-      '酸素',
-      '体積で見ると窒素は約７８％、酸素は約２１％です。',
-    ),
-    item(
-      'tooth',
-      '生き物',
-      '何度も歯が生え替わるのは？',
-      'ホホジロザメ',
-      'バンドウイルカ',
-      'サメの口には次に使う歯が何列も控えています。',
-    ),
-    item(
-      'bridge',
-      '日本',
-      '明石海峡大橋が本州と結ぶ島は？',
-      '淡路島',
-      '小豆島',
-      '神戸市から橋を渡った先は、兵庫県の淡路市です。',
-    ),
-    item(
-      'race',
-      'ひらめき',
-      'かけっこで２位の人を抜いた直後の順位は？',
-      '２位',
-      '１位',
-      '抜いた相手がいた順位に入るので、先頭にはまだ１人います。',
-    ),
-    item(
-      'capital',
-      '世界',
-      'オーストラリアの首都は？',
-      'キャンベラ',
-      'シドニー',
-      '首都はシドニーとメルボルンの間に建設されました。',
-    ),
-    item(
-      'strings',
-      '音楽',
-      'ふつうのギター、弦は何本？',
-      '６本',
-      '４本',
-      '標準的なギターは６本、ウクレレは４本です。',
-    ),
-    item(
-      'haiku',
-      '文化',
-      '俳句の「五・七・五」は全部で何音？',
-      '１７音',
-      '１９音',
-      '５＋７＋５で１７音。短歌なら、さらに七・七が続いて３１音です。',
-    ),
-    item(
-      'volley',
-      'スポーツ',
-      '６人制バレー、守備専門の選手は？',
-      'リベロ',
-      'セッター',
-      'リベロはほかの選手と違う色のユニホームを着ます。',
-    ),
-    item(
-      'maki',
-      '歴史',
-      '浮世絵「富嶽三十六景」の作者は？',
-      '葛飾北斎',
-      '歌川広重',
-      '北斎は富士山をいろいろな場所や天候で描きました。',
-    ),
-    item(
-      'silk',
-      '暮らし',
-      '絹糸のもとになるのは？',
-      'カイコのまゆ',
-      'ワタの実',
-      'カイコは細長い糸を吐き、自分の体を包むまゆを作ります。',
-    ),
-    item(
-      'tag',
-      'ことば',
-      '「おもむろに」立ち上がる。どんな動き？',
-      'ゆっくり',
-      'いきなり',
-      '漢字で書くと「徐に」。落ち着いてゆっくり動く様子です。',
-    ),
-    item(
-      'train-length',
-      '算数',
-      '車両１２両を１列に。つなぎ目は？',
-      '１１か所',
-      '１２か所',
-      '先頭の１両にあと１１両をつなぐので、つなぎ目は１１か所。',
-    ),
-    item(
-      'steam',
-      '科学',
-      '湯気が白く見えるのは何の集まり？',
-      '小さな水滴',
-      '気体の水蒸気',
-      '水蒸気は透明。冷えて小さな水滴になると白く見えます。',
-    ),
-    item(
-      'sakura',
-      '自然',
-      '桜のソメイヨシノは何の仲間？',
-      'バラ科',
-      'ツバキ科',
-      '桜のほかにウメやモモ、リンゴもバラ科の植物です。',
-    ),
-    item(
-      'kite',
-      '生き物',
-      'タカの仲間、トビが滑空中の尾の形は？',
-      '中央がへこむ',
-      '中央が出る',
-      'ふつうに滑空しているトビは、尾の先が浅いＶ字に見えます。',
-    ),
-    item(
-      'japan-time',
-      '日本',
-      '日本標準時の基準は？',
-      '東経１３５度',
-      '東経１４５度',
-      '兵庫県明石市などを通り、協定世界時との時差は９時間です。',
-    ),
-    item(
-      'net',
-      'スポーツ',
-      '卓球で１０対１０。何点差で決着？',
-      '２点差',
-      '１点差',
-      '１０対１０からは、どちらかが２点リードするまで続きます。',
-    ),
-    item(
-      'chop',
-      '英語',
-      '英語で「図書館」を表すのは？',
-      'ライブラリー',
-      'ブックストア',
-      'ブックストアは本を買うお店。図書館では本を借りられます。',
-    ),
-    item(
-      'tomato',
-      '食べ物',
-      'トマトと同じナス科の野菜は？',
-      'ピーマン',
-      'キュウリ',
-      'ピーマンはナス科で、キュウリはウリ科です。',
-    ),
-    item(
-      'kanji',
-      'ことば',
-      '「心臓」の「臓」の部首は？',
-      'にくづき',
-      'つきへん',
-      '体に関係する「臓」の左側は「肉」が変化した形です。',
-    ),
-    item(
-      'climate',
-      '世界',
-      '赤道が通るのは？',
-      '南アメリカ',
-      '北アメリカ',
-      '赤道は南アメリカのエクアドルやブラジルなどを通ります。',
-    ),
-    item(
-      'degree',
-      '算数',
-      '時計の長針、１５分で何度回る？',
-      '９０度',
-      '６０度',
-      '６０分で１周するので、１５分なら３６０度の４分の１です。',
-    ),
-    item(
-      'ice-sport',
-      'スポーツ',
-      'カーリングで氷を掃く道具は？',
-      'ブラシ',
-      'ラケット',
-      '氷をこすることで、石が進む距離や曲がり方を調節します。',
-    ),
-    item(
-      'rainbow',
-      '天気',
-      '空に虹が１本。一番外側の色は？',
-      '赤',
-      '紫',
-      '主虹の外側は赤で内側は紫。外に出る副虹は逆の順です。',
-    ),
-    item(
       'teeth',
       '生き物',
       '永久歯の本数が多いのは？',
@@ -2222,246 +1418,6 @@ export const bank = [
     ),
   ],
   [
-    item(
-      'eruption',
-      '自然',
-      '桜島がある鹿児島湾、別名は？',
-      '錦江湾',
-      '有明海',
-      '桜島を囲む鹿児島湾は、錦江湾とも呼ばれます。',
-    ),
-    item(
-      'ruby',
-      '鉱物',
-      'ルビーと同じ鉱物の宝石は？',
-      'サファイア',
-      'エメラルド',
-      'コランダムのうち赤いものがルビーで、ほかの色はサファイアです。',
-    ),
-    item(
-      'iron',
-      '科学',
-      '鉄と銅。同じ体積の塊で重いのは？',
-      '銅',
-      '鉄',
-      '１立方センチあたり、銅は約９グラム、鉄は約８グラムです。',
-    ),
-    item(
-      'season',
-      '宇宙',
-      '地球が太陽に一番近づくのは何月ごろ？',
-      '１月',
-      '７月',
-      '１月初めごろに最も近づき、７月初めごろに最も離れます。',
-    ),
-    item(
-      'plant',
-      '自然',
-      'タケは何の仲間？',
-      'イネ科',
-      'マメ科',
-      'タケのくきには、イネやススキと同じように節があります。',
-    ),
-    item(
-      'coin-flip',
-      '算数',
-      '公平な硬貨２投。表が１度だけの確率は？',
-      '２分の１',
-      '３分の１',
-      '表表、表裏、裏表、裏裏の４通り。このうち表裏と裏表が当たりです。',
-    ),
-    item(
-      'word',
-      'ことば',
-      '「情けは人のためならず」の本来の意味は？',
-      '自分にも返る',
-      '相手を甘やかす',
-      '人への親切は巡り巡って自分のためにもなる、という意味です。',
-    ),
-    item(
-      'bird',
-      '生き物',
-      '後ろ向きに飛ぶのが得意な鳥は？',
-      'ハチドリ',
-      'ツバメ',
-      'ハチドリは翼の向きを巧みに変え、空中で静止もできます。',
-    ),
-    item(
-      'darwin',
-      '歴史',
-      'ガラパゴス諸島があるのは？',
-      '太平洋',
-      '大西洋',
-      '南米のエクアドルから西へ約１０００ｋｍの海に浮かぶ島々です。',
-    ),
-    item(
-      'food',
-      '食べ物',
-      'かまぼこの弾力、職人の呼び名は？',
-      '足',
-      '腰',
-      '歯ごたえのよいかまぼこを「足が強い」といいます。',
-    ),
-    item(
-      'counter',
-      'ことば',
-      'たんすを数えるときに使う単位は？',
-      'さお',
-      'すじ',
-      'たんすを棒に通して運んだことに由来するという説があります。',
-    ),
-    item(
-      'vocal',
-      '音楽',
-      '楽譜の「クレッシェンド」は？',
-      'だんだん強く',
-      'だんだん速く',
-      '音をだんだん強くする指示です。速さを上げる指示はアッチェレランドです。',
-    ),
-    item(
-      'deep',
-      '探検',
-      '水深１０ｍの海で受ける圧力は約何気圧？',
-      '２気圧',
-      '１０気圧',
-      '海面の１気圧に、水深１０ｍぶんの約１気圧が加わります。',
-    ),
-    item(
-      'french',
-      '世界',
-      'フランスとスペインの国境に連なる山脈は？',
-      'ピレネー山脈',
-      'アルプス山脈',
-      'ピレネー山脈の中には小さな国アンドラがあります。',
-    ),
-    item(
-      'tokyo',
-      '日本',
-      '東京都の小笠原諸島にある島は？',
-      '父島',
-      '八丈島',
-      '父島と母島は小笠原諸島、八丈島は伊豆諸島です。',
-    ),
-    item(
-      'shoes',
-      'スポーツ',
-      '４００ｍハードル、１人が越える台は？',
-      '１０台',
-      '８台',
-      '最初の台はスタートから４５ｍ。その後は３５ｍ間隔です。',
-    ),
-    item(
-      'ton',
-      '算数',
-      '２０％減量して２０％増量。元より？',
-      '軽い',
-      '重い',
-      '１００ｇなら８０ｇに減ってから９６ｇに増えます。',
-    ),
-    item(
-      'pen',
-      '科学',
-      '鉛筆の芯に入っているのは？',
-      '黒鉛',
-      '方鉛鉱',
-      '多くの鉛筆の芯は、黒鉛と粘土を混ぜて焼いたものです。',
-    ),
-    item(
-      'lantern',
-      '生き物',
-      'ホタルが光を出す器官があるのは？',
-      '腹部',
-      '胸部',
-      'おなかの先にある発光器の中で、化学反応が起きて光ります。',
-    ),
-    item(
-      'roman',
-      '文化',
-      'ローマ数字の「ＸＬ」が表す数は？',
-      '４０',
-      '６０',
-      'Ｌは５０。左のＸを引いて４０です。６０ならＬＸです。',
-    ),
-    item(
-      'aztec',
-      '歴史',
-      'インカ帝国の都だったのはどっち？',
-      'クスコ',
-      'リマ',
-      'インカ帝国は現在のペルーの高地にあるクスコを中心に栄えました。',
-    ),
-    item(
-      'kana',
-      'ことば',
-      'ひらがなの「ぬ」のもとになった漢字は？',
-      '奴',
-      '女',
-      '「奴」をくずすと「ぬ」に、「女」をくずすと「め」になります。',
-    ),
-    item(
-      'train',
-      '乗り物',
-      '新橋と横浜に鉄道が開通したのは？',
-      '明治時代',
-      '大正時代',
-      '１８７２年、明治５年に新橋と横浜の間で正式に開業しました。',
-    ),
-    item(
-      'sugar',
-      '食べ物',
-      '北海道で砂糖の原料になる作物は？',
-      'てんさい',
-      'サトウキビ',
-      'てんさいは寒い地域に向いた作物で、根に糖分をためます。',
-    ),
-    item(
-      'sketch',
-      '美術',
-      '遠くをかすませて奥行きを描く技法は？',
-      '空気遠近法',
-      '点描法',
-      '空気の層による色や明暗の変化を利用して奥行きを描きます。',
-    ),
-    item(
-      'lift',
-      '科学',
-      '扉を軽く開けるには、ちょうつがいから？',
-      '遠くを押す',
-      '近くを押す',
-      '回転の中心から離れた所を押すほど、扉を回す力が大きくなります。',
-    ),
-    item(
-      'chess',
-      '遊び',
-      'チェスで相手の駒を飛び越せるのは？',
-      'ナイト',
-      'ルーク',
-      'ナイトは縦と横を２マスと１マス組み合わせて跳びます。',
-    ),
-    item(
-      'hand',
-      'スポーツ',
-      '１５人制ラグビー、トライは何点？',
-      '５点',
-      '３点',
-      'トライは５点。その後のキックが決まると２点が加わります。',
-    ),
-    item(
-      'kilo',
-      '地理',
-      '本州で最も北にある岬は？',
-      '大間崎',
-      '竜飛崎',
-      'どちらも青森県。大間崎は下北半島、竜飛崎は津軽半島にあります。',
-    ),
-    item(
-      'weather',
-      '天気',
-      '北半球の台風を真上から見ると風の渦は？',
-      '反時計回り',
-      '時計回り',
-      '北半球では、地表付近の風が低気圧の中心へ左巻きに吹き込みます。',
-    ),
     item(
       'expedition',
       '探検',
@@ -2785,254 +1741,6 @@ export const bank = [
   ],
   [
     item(
-      'dust',
-      '宇宙',
-      '１年が短い惑星は？',
-      '水星',
-      '金星',
-      '１年は太陽を１周する時間。水星は地球の約８８日分、金星は約２２５日分です。',
-    ),
-    item(
-      'sky',
-      '宇宙',
-      '北極星がある星座はどっち？',
-      'こぐま座',
-      'おおぐま座',
-      '北極星はこぐまのしっぽの先。北斗七星はおおぐま座です。',
-    ),
-    item(
-      'planet',
-      '宇宙',
-      '自転１回が公転１周より長いのは？',
-      '金星',
-      '水星',
-      '金星は自転に約２４３日、公転に約２２５日かかります。',
-    ),
-    item(
-      'blue',
-      '科学',
-      '真空中で波長が長いのは？',
-      '赤い光',
-      '青い光',
-      '赤の先にはさらに波長の長い赤外線があります。',
-    ),
-    item(
-      'aurum',
-      '鉱物',
-      '金の元素記号「Ａｕ」のもとになったのは？',
-      'ラテン語',
-      '英語',
-      'ラテン語で金を表すアウルムの最初の２文字です。',
-    ),
-    item(
-      'pearl',
-      '日本',
-      '日本で一番深い湖は？',
-      '田沢湖',
-      '支笏湖',
-      '秋田県の田沢湖は最も深いところで約４２３ｍあります。',
-    ),
-    item(
-      'wave',
-      '探検',
-      '木の年輪を作るのは？',
-      '形成層',
-      '表皮',
-      '形成層が作る木部の細胞は、季節で大きさや壁の厚さが変わります。',
-    ),
-    item(
-      'surface2',
-      '算数',
-      '正八面体の辺は全部で何本？',
-      '１２本',
-      '１６本',
-      '３辺の三角形が８枚。１辺ずつ隣と共有するので２４本の半分です。',
-    ),
-    item(
-      'count',
-      'ひらめき',
-      '１から３０まで書くと「２」は何回出る？',
-      '１３回',
-      '１２回',
-      '一の位に２が出るのは２、１２、２２の３回。十の位は２０から２９までの１０回。合わせて１３回です。',
-    ),
-    item(
-      'elevator',
-      '科学',
-      '体重計ごと真上に加速する瞬間、表示は？',
-      '重くなる',
-      '軽くなる',
-      '上向きに加速するには、体を支える力が重力より大きくなります。',
-    ),
-    item(
-      'victory',
-      '世界',
-      'ビクトリアの滝がある川は？',
-      'ザンベジ川',
-      'コンゴ川',
-      'ザンビアとジンバブエの国境を流れるザンベジ川にあります。',
-    ),
-    item(
-      'mount',
-      '地理',
-      '山頂が地球の中心からより遠いのは？',
-      'チンボラソ',
-      'エベレスト',
-      '地球は赤道付近がふくらんでおり、赤道に近いチンボラソが有利です。',
-    ),
-    item(
-      'crane2',
-      'ことば',
-      '「おもんぱかる」と読むのは？',
-      '慮る',
-      '謀る',
-      '「慮る」は物事を深く考えること。「謀る」は「はかる」です。',
-    ),
-    item(
-      'writing',
-      'ことば',
-      '「なしくずし」、もとは何のこと？',
-      '借金の分割返済',
-      '計画の取り消し',
-      '「済し崩し」と書き、少しずつ物事を進める意味にもなりました。',
-    ),
-    item(
-      'kimono',
-      '文化',
-      '歌舞伎の本花道は客席から見てどっち？',
-      '左側',
-      '右側',
-      '客席から舞台を見て左を下手といい、本花道は下手側にあります。',
-    ),
-    item(
-      'soup',
-      '食べ物',
-      '昆布のうま味を代表する成分は？',
-      'グルタミン酸',
-      'イノシン酸',
-      '昆布はグルタミン酸、かつお節はイノシン酸が豊富です。',
-    ),
-    item(
-      'forest',
-      '生き物',
-      'キリンと人間、首の骨（頸椎）の数は？',
-      '同じ',
-      'キリンが多い',
-      '頸椎はどちらも７個。キリンは１個ずつが長く、その下の胸椎の一つも首の動きを助けます。',
-    ),
-    item(
-      'coral',
-      '生き物',
-      'サンゴに分類上より近いのはどっち？',
-      'クラゲ',
-      'ヒトデ',
-      'サンゴとクラゲは刺胞動物。ヒトデはウニと同じ棘皮動物です。',
-    ),
-    item(
-      'flower',
-      '自然',
-      'イチゴのつぶつぶ、植物学では何？',
-      '果実',
-      '種子',
-      'つぶつぶ一つずつが果実で、その中に種子があります。',
-    ),
-    item(
-      'rings',
-      'スポーツ',
-      '陸上の男子十種競技で最後に行う種目は？',
-      '１５００ｍ走',
-      '４００ｍ走',
-      '１日目の最後は４００ｍ走、２日目の最後は１５００ｍ走です。',
-    ),
-    item(
-      'stone',
-      '科学',
-      '炭素の原子番号は？',
-      '６',
-      '８',
-      'ダイヤモンドも炭素。原子番号は陽子の数で、炭素なら６個、酸素なら８個です。',
-    ),
-    item(
-      'clock',
-      '算数',
-      '３時半。長針と短針の小さい方の角は？',
-      '７５度',
-      '９０度',
-      '長針は６、短針は３と４の真ん中。目盛り２つ半で７５度です。',
-    ),
-    item(
-      'flute',
-      '音楽',
-      '木管楽器に分類されるのは？',
-      'フルート',
-      'ホルン',
-      '金属製でもフルートは木管楽器。ホルンは金管楽器です。',
-    ),
-    item(
-      'port',
-      '歴史',
-      '遣隋使として中国に渡ったのは？',
-      '小野妹子',
-      '阿倍仲麻呂',
-      '小野妹子は隋へ、阿倍仲麻呂は遣唐使に加わって唐へ渡りました。',
-    ),
-    item(
-      'swim',
-      'スポーツ',
-      '競泳、メドレーリレーの第１泳者は？',
-      '背泳ぎ',
-      'バタフライ',
-      'リレーは背泳ぎから。個人メドレーはバタフライからです。',
-    ),
-    item(
-      'date',
-      '暮らし',
-      '西暦２１００年はどっち？',
-      '平年',
-      'うるう年',
-      '１００で割り切れ、４００で割り切れない年は平年です。',
-    ),
-    item(
-      'peace',
-      '美術',
-      '「真珠の耳飾りの少女」を描いたのは？',
-      'フェルメール',
-      'レンブラント',
-      'フェルメールが描いた、青いターバンを巻いた少女。どちらも１７世紀オランダの画家です。',
-    ),
-    item(
-      'rock',
-      '鉱物',
-      'モース硬度で、水晶より硬いのは？',
-      'トパーズ',
-      '蛍石',
-      'モース硬度はトパーズが８、水晶が７、蛍石が４です。',
-    ),
-    item(
-      'seasonal',
-      '文化',
-      '俳句の「天の川」はいつの季語？',
-      '秋',
-      '夏',
-      '七夕を祝う旧暦の７月は、秋の始まりにあたります。',
-    ),
-    item(
-      'needle',
-      '地理',
-      '赤道と本初子午線が交わる海は？',
-      '大西洋',
-      'インド洋',
-      '緯度も経度も０度の地点は、西アフリカ沖のギニア湾にあります。',
-    ),
-    item(
-      'ring',
-      'ひらめき',
-      '５人が他の全員と１回ずつ握手。計何回？',
-      '１０回',
-      '２０回',
-      '１人が４人と握手。５×４だと同じ握手を２回ずつ数えています。',
-    ),
-    item(
       'lake-size',
       '地理',
       '面積が広いのは？',
@@ -3347,4 +2055,11 @@ export const bank = [
   ],
 ]
 
-const bankSize = bank.reduce((sum, pool) => sum + pool.length, 0)
+for (const [stage, id, category, image, question, correct, wrong, note] of additions) {
+  bank[stage - 1].push(item(id, category, question, correct, wrong, note))
+  if (image) {
+    const [a, b] = image.split('/')
+    photos[id] = b ? { [correct]: a, [wrong]: b } : a
+  }
+}
+const ids = new Set(bank.flat().map((q) => q.id))

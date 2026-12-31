@@ -22,7 +22,17 @@
   <body>
     <svg id="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
       <defs>
-        <!-- The eight enamel letterforms share seven custom steel dies. -->
+        <!-- The final two headings share the same cast letterforms. -->
+        <path
+          id="die-C"
+          d="M50 4Q89 4 89 29V42H58V29Q58 22 50 22Q42 22 42 29V72Q42 79 50 79Q58 79 58 72V56H89V72Q89 97 50 97Q11 97 11 72V29Q11 4 50 4Z"
+        />
+        <path id="die-L" d="M14 5H46V73H88V95H14Z" />
+        <path
+          id="die-D"
+          d="M11 5H50Q89 5 89 33V68Q89 95 50 95H11ZM42 24V76H48Q57 76 57 67V32Q57 24 48 24Z"
+          fill-rule="evenodd"
+        />
         <path
           id="die-G"
           d="M49 4Q88 4 88 28V36H58V28Q58 22 50 22Q42 22 42 28V72Q42 79 50 79Q58 79 58 72V60H49V43H88V95H74L70 88Q63 97 44 97Q12 97 12 74V28Q12 4 49 4Z"
@@ -41,6 +51,24 @@
           d="M12 5H57Q88 5 88 25V35Q88 46 73 50Q88 52 88 66V95H58V66Q58 58 48 58H43V95H12ZM43 23V41H48Q57 41 57 34V30Q57 23 48 23Z"
           fill-rule="evenodd"
         />
+        <linearGradient id="gold-depth" x2=".16" y2="1">
+          <stop stop-color="#66220b" />
+          <stop offset=".17" stop-color="#ffd461" />
+          <stop offset=".3" stop-color="#a44c06" />
+          <stop offset=".52" stop-color="#721d01" />
+          <stop offset=".76" stop-color="#ed8e03" />
+          <stop offset=".87" stop-color="#fff6bc" />
+          <stop offset="1" stop-color="#a43b02" />
+        </linearGradient>
+        <linearGradient id="bullion" x2=".09" y2="1">
+          <stop stop-color="#fffdea" />
+          <stop offset=".13" stop-color="#ffed6b" />
+          <stop offset=".43" stop-color="#ffcc0b" />
+          <stop offset=".48" stop-color="#ffae00" />
+          <stop offset=".68" stop-color="#ffe00a" />
+          <stop offset=".9" stop-color="#fff894" />
+          <stop offset="1" stop-color="#ffc028" />
+        </linearGradient>
         <linearGradient id="steel-depth" x2="0.16" y2="1">
           <stop stop-color="#18131c" />
           <stop offset=".14" stop-color="#cad2e3" />
@@ -148,9 +176,16 @@
         </button>
       </header>
       <section id="home" hidden>
-        <h1><img src="./ui/logo.webp" width="2172" height="724" alt="トロッコアドベンチャー" /></h1>
+        <button id="wake" hidden>
+          <span
+            ><svg><use href="#sound" /></svg>タップしてはじめる</span
+          >
+        </button>
+        <h1 id="title">
+          <img src="./ui/logo.webp" width="2172" height="724" alt="トロッコアドベンチャー" />
+        </h1>
         <div id="menu">
-          <p>１問５秒。選んだらすぐに確定！</p>
+          <p>５カウントで選べ！　１問7.5秒</p>
           <button id="start" class="gold">
             スタート<svg><use href="#chevron" /></svg>
           </button>
@@ -169,6 +204,10 @@
         </div>
       </section>
       <section id="game" aria-label="二択クイズ" hidden>
+        <div id="startSign" hidden>
+          <i></i><i></i>
+          <strong>START</strong>
+        </div>
         <div id="hud">
           <span id="goal"><strong>5問</strong>正解で<strong>お宝獲得！</strong></span>
           <span id="practiceTag" hidden>練習モード</span>
@@ -184,6 +223,7 @@
           <div id="chains" aria-hidden="true"><i></i><i></i></div>
           <div id="card"><div id="question" aria-live="polite"></div></div>
         </div>
+        <div id="parcels" hidden aria-hidden="true"></div>
         <div id="controls" hidden>
           <button id="left" aria-pressed="false">
             <span class="face"><b></b><img alt="" /></span>
@@ -192,7 +232,7 @@
             <span class="face"><b></b><img alt="" /></span>
           </button>
         </div>
-        <div id="timer" role="timer" aria-label="残り秒数" hidden></div>
+        <div id="timer" role="timer" aria-label="残りカウント" hidden></div>
         <div id="reveal" aria-live="polite" hidden>
           <div id="stamp" hidden>
             <img src="./ui/correct.webp" alt="正解" />
@@ -216,12 +256,14 @@
     <dialog id="overlay">
       <section id="guide" hidden>
         <h2>遊び方</h2>
-        <p><b>１問５秒</b>。左右のパネルをクリック、タップ、または左右にスワイプして答えを選びます。</p>
+        <p><b>１カウント1.5秒、全５カウントで7.5秒</b>。左右のパネルをクリック、タップ、または左右にスワイプして答えを選びます。</p>
         <p>
           <b>最初に選んだ答えで確定</b
           >します。選び直しはできません。選んだパネルが中央に移動し、トロッコはその方向へ曲がります。
         </p>
-        <p>第４問では必ず水に落ちます。正解すると、水中のレールを走って神殿に突入！</p>
+        <p>
+          第３・４問は密林か氷山のどちらか。第４問では崖から落下！　正解すれば密林では水中のレールで神殿へ、氷山では氷を割って氷の城へ進みます。
+        </p>
         <p><b>５問連続正解</b>で黄金の宝物庫に到着。誤答や未選択で冒険終了です。</p>
         <p>正解で1,000点。答えた時点の残り時間に応じて、さらに最大1,000点を獲得します。</p>
         <p>
@@ -232,7 +274,7 @@
       </section>
       <section id="training" hidden>
         <h2>練習</h2>
-        <p>好きな場所で１問ずつ挑戦できます。<br />５秒以内に選ぶと即確定。記録には残りません。</p>
+        <p>好きな場所で１問ずつ挑戦できます。<br />５カウント（7.5秒）で即決。記録には残りません。</p>
         <div id="stages"></div>
         <button data-close>戻る</button>
       </section>

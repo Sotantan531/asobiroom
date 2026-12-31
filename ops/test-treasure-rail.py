@@ -2,8 +2,10 @@
 Start a static server at the repo root. Only use the loopback address.
   python ops/test-treasure-rail.py http://127.0.0.1:3022/treasure-rail/ /tmp/rail
 Add --dom for the same tests with only the WebGL renderer stubbed out.
+The extracted DEV module can also be served locally under /dev/treasure-rail/.
 """
 import argparse
+import math
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -13,6 +15,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument('url')
 parser.add_argument('folder',type=Path)
 parser.add_argument('--dom',action='store_true')
+parser.add_argument('--area',choices=['ice','jungle'])
 args = parser.parse_args()
 url = args.url.rstrip('/')+'/'
 origin = urlsplit(url)
@@ -54,18 +57,21 @@ with sync_playwright() as p:
       }
     """)
     pg.goto(url+'?test=1')
-    pg.wait_for_function('!!window.rail',timeout=60000)
+    # This wait includes headless GL shader compilation. All gameplay
+    # assertions below use the game's independent millisecond clock.
+    pg.wait_for_function('!!window.rail',timeout=180000)
 
     if not args.dom:
         # Observe the live scene and camera without substituting a renderer or track.
         # Only the switch/exit rail sections have a near/far geometry flag.
         pg.evaluate("""async () => {
-          const {Scene, Vector3} = await import('../billiards/vendor/three.module.min.js')
+          const vendor = location.pathname.startsWith('/dev/') ? './vendor' : '../billiards/vendor'
+          const {Scene, Vector3} = await import(vendor+'/three.module.min.js')
           const {station,riverStation} = await import('./course.js')
           const {legs} = await import('./ride.mjs')
           const original = Scene.prototype.onBeforeRender
           Scene.prototype.onBeforeRender = function(renderer,scene,camera,...rest) {
-            if (camera.isPerspectiveCamera) {
+            if (camera.isPerspectiveCamera && scene.children.some(o=>o.name==='太陽の扉')) {
               const state = rail.state()
               const leg = legs[state.stage]
               const fork = station(leg.fork)
@@ -73,7 +79,7 @@ with sync_playwright() as p:
               const direction = camera.getWorldDirection(new Vector3())
               const view = {segments:0, left:false, right:false, waterRail:false,
                             temple:false, rockAge:null, submerged:false,
-                            lava:false, river:false, broken:false, cut:false,
+                            lava:false, river:false, ice:false, broken:false, cut:false,
                             forwardY:direction.y,
                             yaw:Math.atan2(direction.dot(fork.r),direction.dot(fork.f)),
                             bank:new Vector3(1,0,0).applyQuaternion(camera.quaternion).y}
@@ -88,7 +94,12 @@ with sync_playwright() as p:
               const point=new Vector3()
               scene.traverseVisible(obj => {
                 view.lava ||= obj.name==='lava-chasm'
-                view.river ||= obj.name==='river-bank'
+                view.ice ||= obj.name==='ice-bank'
+                view.crevasse ||= obj.name==='ice-crevasse'
+                view.sheet ||= obj.name==='湖面の薄氷'
+                view.palace ||= obj.name==='氷の城の縦回廊'
+                view.jail ||= obj.name==='地下牢の鉄格子'
+                view.river ||= obj.name==='river-bank'||obj.name==='ice-bank'
                 view.broken ||= obj.name==='snapped-rails'
                 view.temple ||= obj.name==='太陽の扉'
                 view.submerged ||= obj.name==='水中の四分円'
@@ -156,7 +167,7 @@ with sync_playwright() as p:
 
     def ask(stage,practice=False):
         if state()['phase']=='INTRO':
-            finish_phase(7400,'RUNNING')
+            finish_phase(9250,'RUNNING')
         finish_phase(800,'QUESTION_INTRO')
         if stage==0 and not practice:
             step(210,'QUESTION_INTRO')
@@ -167,13 +178,21 @@ with sync_playwright() as p:
             assert pg.locator('#question').is_visible()
             finish_phase(2319,'QUESTION_INTRO')
             assert pg.locator('#controls').is_hidden() and pg.locator('#timer').is_hidden()
-        finish_phase(2849,'QUESTION_INTRO')
+        if stage==4:
+            for ms in [2650,4200,4600]:
+                finish_phase(ms,'QUESTION_INTRO')
+                assert pg.locator('#controls').is_hidden() and pg.locator('#timer').is_hidden()
+                assert pg.evaluate('!document.querySelector("#parcels").hidden')
+                press(-1)
+                assert state()['side']==0
+                snap(('ice' if state()['ice'] else 'chest')+'-parcel-'+str(ms))
+        finish_phase(5599 if stage==4 else 2849,'QUESTION_INTRO')
         assert pg.locator('#left').is_visible() and pg.locator('#timer').is_hidden()
         press(1)
         assert state()['phase']=='QUESTION_INTRO' and state()['side']==0
         s = step(1,'ANSWERING')
         assert s['stage']==stage and s['practice']==practice, s
-        assert s['until']==5000 and s['skippedDistance']==0,s
+        assert s['until']==7500 and s['skippedDistance']==0,s
         assert pg.locator('#timer').is_visible() and pg.locator('#timer').inner_text()=='5'
         check_straight(s)
         return s
@@ -215,20 +234,21 @@ with sync_playwright() as p:
         s = state()
         selected = s['side']
         direction = {-1:'left',0:'idle',1:'right'}[selected]
-        key = 'q'+str(stage+1)+'-'+direction+('-win' if success else '-loss')
+        area = ('ice-' if s['ice'] else 'jungle-') if stage>=2 else ''
+        key = area+'q'+str(stage+1)+'-'+direction+('-win' if success else '-loss')
         if selected:
             locked = s
         else:
-            assert s['phase']=='ANSWERING' and s['until']==5000,s
-            check_straight(step(4999,'ANSWERING'))
+            assert s['phase']=='ANSWERING' and s['until']==7500,s
+            check_straight(step(7499,'ANSWERING'))
             assert pg.locator('#timer').inner_text()=='1'
             locked = step(1,'ANSWER_LOCKED')
             assert locked['side']==0 and locked['age']==0 and pg.locator('#timer').is_hidden()
             # No input keeps the short timeout animation. Skip the remaining
             # 2.95 seconds of straight track to meet the same junction.
             assert abs(locked['skippedDistance']-2.95*PACE)<1e-6,locked
-            assert abs(locked['d']-s['d']-(5+2.95)*PACE)<1e-6,locked
-            print('No choice at 4999 ms, timeout at 5000 ms',flush=True)
+            assert abs(locked['d']-s['d']-(7.5+2.95)*PACE)<1e-6,locked
+            print('No choice at 7499 ms, timeout at 7500 ms',flush=True)
         assert locked['phase']=='ANSWER_LOCKED' and locked['age']==0,locked
         assert locked['routes'][stage]==selected and locked['score']==s['score'],locked
         # Attempts to switch during the lock cannot affect score or UI.
@@ -304,8 +324,12 @@ with sync_playwright() as p:
                 assert pg.locator('#reveal').is_hidden() and pg.locator('#stamp').is_hidden()
                 if not args.dom:
                     view = pg.evaluate('railView')
-                    assert not view['waterRail'] and not view['submerged'] and not view['temple'] and abs(view['bank'])<.001,view
-                    assert view['river'] and view['cut'] and not view['lava'], view
+                    opening = falling['ice'] and success and ms>3036
+                    assert view['sheet']==(falling['ice'] and success and ms>=2860),view
+                    assert view['waterRail']==view['submerged']==view['temple']==view['palace']==opening,view
+                    assert abs(view['bank'])<.001 and not view['lava'],view
+                    assert view['river']==view['cut']==(not opening),view
+                    assert view['ice']==(falling['ice'] and not opening),view
                     if ms<=870: assert abs(view['forwardY'])<.065,view
                     if ms>=2680: assert view['forwardY']<-.998,view
                 if ms in (720,2860):
@@ -321,12 +345,14 @@ with sync_playwright() as p:
                     if not args.dom:
                         view = pg.evaluate('railView')
                         assert not view['river'] and not view['lava'] and not view['cut'],view
-                        assert view['temple']==(ms>=1460),view
+                        assert view['temple']==(ms>=(0 if s['ice'] else 1460)),view
+                        assert view['sheet']==(s['ice'] and ms<440),view
+                        if ms<=1520: assert view['palace']==s['ice'],view
                         assert abs(view['lateral'])<.00001 and abs(view['offAxis'])<.00001,view
                         if ms<=1460:
-                            assert abs(view['bank'])<.00001 and view['tangent']>.998,view
+                            assert abs(view['bank'])<(.071*math.exp(-7.2*ms/1000)+.00001 if s['ice'] else .00001) and view['tangent']>.998,view
                             assert abs(view['eye']-1.43)<.055,view
-                        if ms==1520:
+                        if ms==1520 and not s['ice']:
                             assert .03 < view['bank'] < .06,view
                         if ms>=1950: assert abs(view['bank'])<.001,view
                         if ms<=240: assert view['submerged'] and view['waterRail'],view
@@ -336,7 +362,10 @@ with sync_playwright() as p:
                         if ms==910: assert -.4 < view['forwardY'] < -.32,view
                         if ms==1056: assert abs(view['forwardY'])<.06,view
                         if ms>=1170: assert abs(view['forwardY'])<.16,view
-                        if 1170<=ms<=1520:
+                        if s['ice']:
+                            assert view['rockAge'] is None,view
+                            if ms>=910: assert abs(view['bank'])<.001,view
+                        elif 1170<=ms<=1520:
                             assert abs(view['rockAge']-(ms-1460)/1000)<.00001,view
                         if ms==2359: assert not view['submerged'] and view['rockAge'] is None,view
                     if ms in (240,480,655,910,1170,1520,1950): snap(key+'-rescue-'+str(ms))
@@ -376,6 +405,7 @@ with sync_playwright() as p:
             assert view['lava']==(stage<2 and not success), view
             assert view['broken']==(stage==1 and not success), view
             assert view['river']==(stage in [2,3] and not success), view
+            assert view['ice']==(view['river'] and result['ice']),view
             assert view['cut']==(stage<4 and not success), view
         if stage==4:
             assert abs(result['speed']-4.5)<1e-6,result
@@ -385,7 +415,10 @@ with sync_playwright() as p:
             assert abs(result['d']-lip['d']-(5.48 if success else 3.12)*PACE)<1e-6,result
             if not args.dom:
                 assert not view['waterRail'] and not view['submerged'] and view['temple']==success
-            print(key,'splash at 2860 ms,', 'catch 3120 ms, rock hit 4580 ms, correct 5480 ms' if success else 'river loss at 3120 ms',flush=True)
+            if s['ice']:
+                print(key,'ice impact at 2860 ms,','ice palace 3120 ms, correct 5480 ms' if success else 'ice landing at 3120 ms',flush=True)
+            else:
+                print(key,'splash at 2860 ms,','catch 3120 ms, rock hit 4580 ms, correct 5480 ms' if success else 'river loss at 3120 ms',flush=True)
         if success:
             step(460,'CORRECT')
             assert pg.locator('#stamp').is_visible()
@@ -404,6 +437,7 @@ with sync_playwright() as p:
             if stage==4:
                 finish_phase(2850,'FINISH')
                 step(900,'FINISH')
+                assert pg.locator('#reveal strong').text_content()=='CLEARED'
                 snap('finish')
                 finish_phase(2500,'RESULT')
             else:
@@ -438,6 +472,10 @@ with sync_playwright() as p:
                 snap(key+'-magma')
             finish_phase(1910+delay,'WRONG')
             assert pg.locator('#reveal').is_hidden()
+            if not args.dom and stage==4:
+                landed = pg.evaluate('railView')
+                assert landed['crevasse']==s['ice'] and landed['jail']!=s['ice'],landed
+                if s['ice']: assert abs(landed['forwardY'])<.02,landed
             snap(key+'-landed')
             finish_phase(1949+delay,'WRONG')
             assert pg.locator('#reveal').is_hidden()
@@ -457,7 +495,20 @@ with sync_playwright() as p:
             step(1,'RESULT')
             assert pg.locator('#log .miss').count()==1
 
-    home = step(400,'HOME')
+    if args.area:
+        pg.evaluate("""async ice=>{
+          const {Journey} = await import('./ride.mjs')
+          const start = Journey.prototype.start
+          Journey.prototype.start = function(t,stage,practice,chosen){
+            return start.call(this,t,stage,practice,practice?chosen:ice)
+          }
+        }""",args.area=='ice')
+    if pg.locator('#wake').is_visible(): tap('#wake')
+    step(510,'HOME')
+    snap('title-far')
+    step(390,'HOME')
+    snap('title-hit')
+    home = step(860,'HOME')
     snap('title')
     tap('#mute')
     assert pg.evaluate('AsobiRoom.levels.muted')
@@ -475,24 +526,39 @@ with sync_playwright() as p:
     initial = state()
     assert initial['phase']=='INTRO' and initial['d']==home['d'] and initial['speed']==0,initial
     assert pg.locator('#skip').is_visible() and pg.locator('#prompt').is_hidden()
-    portal = step(2250,'INTRO')
-    assert abs(portal['d']-home['d']-7.25)<.75 and 0<portal['speed']<7,portal
+    assert pg.locator('#startSign').is_visible()
+    snap('intro-start')
+    step(913,'INTRO')
+    snap('intro-lift')
+    stopped = finish_phase(1199,'INTRO')
+    assert stopped['speed']==0 and pg.locator('#startSign').is_hidden()
+    snap('intro-chain')
+    assert finish_phase(1350,'INTRO')['d']==home['d']
+    snap('intro-snap')
+    portal = finish_phase(2380,'INTRO')
+    assert abs(portal['d']-home['d']-3.4)<.2 and 0<portal['speed']<7,portal
     snap('intro-portal')
     crest = finish_phase(3000,'INTRO')
-    assert abs(crest['d']-home['d']-10.75)<1.25,crest
+    assert abs(crest['d']-home['d']-6.9)<.25,crest
     press(-1)
     assert state()['side']==0 and pg.locator('#timer').is_hidden()
     plunge = finish_phase(4400,'INTRO')
-    assert abs(plunge['speed']-15.5)<.1,plunge
+    assert abs(plunge['speed']-15.71)<.02,plunge
     if not args.dom:
         assert pg.evaluate('railView.forwardY')<-.7
     snap('intro-plunge')
-    tunnel = finish_phase(6100,'INTRO')
+    rush = finish_phase(7200,'INTRO')
+    assert rush['speed']>39 and rush['speed']>6*crest['speed']
+    snap('intro-rush')
+    bottom = finish_phase(7700,'INTRO')
+    assert 112.5 < bottom['d']-crest['d'] < 113.1,bottom
+    tunnel = finish_phase(9100,'INTRO')
+    assert tunnel['d']-crest['d']>124
     assert abs(tunnel['speed']-PACE)<.5,tunnel
     if not args.dom:
         assert abs(pg.evaluate('railView.forwardY'))<.1
     snap('intro-tunnel')
-    finish_phase(7399,'INTRO')
+    finish_phase(9249,'INTRO')
     first_run = step(1,'RUNNING')
     assert abs(first_run['d']-5.4)<1e-6 and abs(first_run['speed']-PACE)<1e-6,first_run
     assert pg.locator('#skip').is_hidden() and pg.locator('#prompt').is_hidden()
@@ -500,6 +566,8 @@ with sync_playwright() as p:
         assert abs(pg.evaluate('railView.forwardY'))<.1
     for i in range(5):
         start = ask(i)
+        assert start['ice']==initial['ice']
+        if args.area: assert start['ice']==(args.area=='ice')
         step(440,'ANSWERING')
         assert pg.locator('#timer').inner_text()=='5'
         snap('area'+str(i+1))
@@ -530,7 +598,7 @@ with sync_playwright() as p:
             if state()['paused']:
                 tap('#break [data-close]')
             for digit in '4321':
-                check_straight(step(1000,'ANSWERING'))
+                check_straight(step(1500,'ANSWERING'))
                 assert pg.locator('#timer').inner_text()==digit
             check_straight(step(state()['until']-1,'ANSWERING'))
             pg.keyboard.press('Enter')
@@ -540,9 +608,9 @@ with sync_playwright() as p:
         print('Stage',i+1,state()['stats'],flush=True)
 
     finished = state()
-    # One answer with 1 ms left, then four with 4560 ms left. Neither the
+    # One answer with 1 ms left, then four with 7060 ms left. Neither the
     # attempted changes nor the time spent paused may alter the bonus.
-    assert finished['score']==1000+4*1912,finished
+    assert finished['score']==1000+4*1941,finished
     assert pg.locator('#log article').count()==5
     assert '完全クリア' in pg.locator('#result h2').inner_text()
     snap('score')
@@ -555,24 +623,26 @@ with sync_playwright() as p:
     reveal(0,False)
     assert '未選択' in pg.locator('#log').inner_text()
     tap('#result [data-home]')
+    step(1650,'HOME')
     assert state()['phase']=='HOME'
     best = pg.locator('#best').inner_text()
     assert int(best.replace(',','').split()[0])==finished['score']
     # Each location has its own wrong-answer transition, including the final door.
-    for i in range(5):
+    for i,ice in [(0,False),(1,False),(2,False),(3,False),(4,False),(2,True),(3,True),(4,True)]:
         tap('#practice')
-        tap(f'#stages [data-stage="{i}"]')
-        assert state()['phase']=='RUNNING'
+        tap(f'#stages [data-stage="{i}"]' + ('[data-ice]' if ice else ':not([data-ice])'))
+        assert state()['phase']=='RUNNING' and state()['ice']==ice
         s = ask(i,True)
         choose(-s['right'],['tap','click','screen','swipe','arrow'][i])
         reveal(i,False)
         assert '未選択' not in pg.locator('#log').inner_text()
         tap('#result [data-home]')
+        step(1650,'HOME')
         assert pg.locator('#best').inner_text()==best
     # Force both turns and a timeout, in addition to the win/loss paths above.
-    for stage,side in [(3,-1),(3,1),(3,0),(4,0)]:
+    for stage,side,ice in [(3,-1,False),(3,1,False),(3,0,False),(4,0,False),(3,0,True),(4,0,True)]:
         tap('#practice')
-        tap(f'#stages [data-stage="{stage}"]')
+        tap(f'#stages [data-stage="{stage}"]'+('[data-ice]' if ice else ':not([data-ice])'))
         s = ask(stage,True)
         if side:
             choose(side,'key')
@@ -582,6 +652,7 @@ with sync_playwright() as p:
         if not side:
             assert '未選択' in pg.locator('#log').inner_text()
         tap('#result [data-home]')
+        step(1650,'HOME')
     tap('#start')
     # A normal start from the title always replays the opening unless skipped.
     step(1100,'INTRO')
@@ -590,7 +661,7 @@ with sync_playwright() as p:
     ask(0)
     tap('#pause')
     tap('#break [data-home]')
-    step(500,'HOME')
+    step(1500,'HOME')
     assert not state()['paused'] and pg.locator('#best').inner_text()==best
     assert not errors,errors
     b.close()

@@ -44,8 +44,10 @@ function tipOver(u) {
 // plunge. The verdict must never put the eye back at track height on a miss.
 export function landing(frame) {
   const { stage, age, phase, reduced, comfort } = frame
-  const dungeon = stage === 4,
-    river = stage === 2 || stage === 3
+  const bridge = stage === 4
+  const dungeon = bridge && !frame.ice
+  const river = stage === 2 || stage === 3
+  const solid = bridge || (river && frame.ice)
   const flight = age + (stage === 3 && phase === 'WRONG' ? tuning.plunge : 0)
   const contact = contactTime(stage)
   const pit = lavaPits[stage]
@@ -53,30 +55,33 @@ export function landing(frame) {
   const u = Math.max(0, t)
   const motion = comfort || reduced ? 0 : 1
   const depth = -tuning.floors[stage]
-  const height = dungeon ? 1.08 : 0.48
+  const height = dungeon ? 1.08 : solid ? 1.64 : 0.48
   const edge = launchTime(stage)
   const elapsed = clamp((flight - edge) / (contact - edge))
   const drop = (depth + tuning.eye - height) * elapsed ** 2
   // Keep diving through the spray on both Q4 outcomes. Only a miss
   // resurfaces; a catch continues with the exact vertical rail tangent.
-  const recovery = dungeon
-    ? smooth((t + 0.14) / 0.35)
-    : stage === 3
-      ? smooth((flight - tuning.plunge) / 0.52)
-      : smooth((t + 0.02) / 0.52)
+  const recovery =
+    bridge && frame.ice
+      ? smooth(t / 0.36)
+      : dungeon
+        ? smooth((t + 0.14) / 0.35)
+        : stage === 3
+          ? smooth((flight - tuning.plunge) / 0.52)
+          : smooth((t + 0.02) / 0.52)
   // The wheels leave the last tie first. Keep the horizon level for
   // the first 70 ms of free flight, then follow the dive to the pool.
-  const tilt = dungeon
+  const tilt = bridge
     ? 0.16 * smooth(flight / edge) + 0.84 * smooth((flight - edge) * 1.27)
     : tipOver((flight - edge - 0.07) / (contact - edge))
-  const maxPitch = comfort ? (pit ? 0.84 : 0.48) : pit ? 1.48 : river ? 1.56 : 1.22
+  const maxPitch = comfort ? (pit ? 0.84 : 0.48) : pit ? 1.48 : river ? 1.56 : dungeon ? 1.22 : 1.43
   const divePitch =
     stage === 3 ? mix(maxPitch, PI / 2 + tuning.ridePitch, smooth(t / (tuning.plunge - contact))) : maxPitch
   const blow =
     phase === 'WRONG' ? age - (gameOverAt(stage) + 7 * tuning.letterStep + tuning.letterImpact) : -1
   const hit = blow > 0 ? motion * sin(blow * 54) * exp(-10 * blow) : 0
   let bounce, pitch
-  if (dungeon) {
+  if (solid) {
     bounce = -0.34 * sin(23 * u) * exp(-10 * u)
     pitch = 0.06 * sin(25 * u) * exp(-9 * u)
   } else {
@@ -86,8 +91,14 @@ export function landing(frame) {
     pitch = wave * (0.053 * sin(u * 9.7) * exp(-1.8 * u) + 0.021 * sin(5.3 * u + 0.45))
   }
   return {
-    drop: drop - (dungeon ? 0 : 0.19 * smooth(u / 0.52)) - motion * bounce + 0.075 * hit,
-    pitch: mix(-tilt * divePitch, (dungeon ? 0.045 : -0.135) + motion * pitch, recovery) - hit * 0.033,
+    drop: drop - (solid ? 0 : 0.19 * smooth(u / 0.52)) - motion * bounce + 0.075 * hit,
+    pitch:
+      mix(
+        -tilt * divePitch,
+        (dungeon ? 0.045 : solid ? -tuning.ridePitch : -0.135) + motion * pitch,
+        recovery,
+      ) -
+      hit * 0.033,
     fall: tilt * (1 - recovery),
     recover: recovery,
     wheels: 1 - smooth((flight - edge + 0.13) / 0.13),

@@ -137,8 +137,9 @@ function precipice(material, stage) {
     rand = seed(850 + stage),
     depth = stage === 2 ? 37 : 39
   for (let x = -4; x <= 4; x++) {
-    const z = 1.33 + rand() * 0.6
-    const v = station(0).at(x * 1.23, -0.42 - rand() * 0.24, -z)
+    const outcrop = Math.max(0, Math.abs(x) - 0.91)
+    const z = 1.33 + rand() * 0.6 - outcrop * (0.52 + 0.5 * Math.sin(x * 1.63 + stage))
+    const v = station(0).at(x * 1.23, -0.42 - rand() * 0.24 + outcrop * (rand() - 0.45) * 0.75, -z)
     loft(
       batch,
       v,
@@ -163,7 +164,11 @@ function precipice(material, stage) {
       for (let j = 0; j < 4; j++) {
         // Line the rim itself. Extending these columns up the approach
         // made the last pair pop into the lit foreground at the verdict.
-        const pos = station(0).at(side * (2.7 + j * 0.76), -0.57, 2.6 - j * 1.8)
+        const pos = station(0).at(
+          side * (2.91 + j * 1.03),
+          -1.18 + rand() * 1.13,
+          1.7 + side * 1.64 + rand() * 1.51 - j * 0.93,
+        )
         loft(
           batch,
           pos,
@@ -172,10 +177,10 @@ function precipice(material, stage) {
             [-1, 1.2],
             [0.42, 1.1],
             [0.5, 0.75],
-            [1.32, 0.75],
-            [1.4, 0.82],
-            [1.56, 0.86],
-            [1.57, 0.01],
+            [0.85 + rand() * 0.18, 0.92],
+            [1.07 + rand() * 0.43, 0.64],
+            [1.51 + rand() * 0.48, 0.47],
+            [2.01 + rand() * 0.33, 0.02],
           ],
           8,
           8,
@@ -289,7 +294,8 @@ export function trackKit(material) {
       const first = Math.floor((start - anchor) / span)
       const last = Math.ceil((stop - anchor) / span)
       for (let k = first; k < last; k++) {
-        const a = anchor + k * span
+        const boundary = anchor + k * span
+        const a = frame.ice && phase === 'RESCUE' ? Math.max(boundary, riverRail.start + 1.83) : boundary
         const b = Math.min(limit, anchor + (k + 1) * span)
         if (b - a < 1e-6) continue
         if (spanVisible && b > bridgeStart && a < gate - 2) {

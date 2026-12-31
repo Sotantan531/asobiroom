@@ -23,8 +23,14 @@ def add(name,p):
 # Skip the old chain and timer sprites. The current UI uses links.webp and
 # count.svg. Do not spend the shared Worker's script budget on retired assets.
 unused={'landscape.svg','portrait.svg','ui/chain.webp','ui/sling.webp','ui/timer.webp'}
+# Archive art stays in the repository. SVG references include the extension,
+# while WebP references use the photo key (or a slash-separated pair).
+answer_keys=(base/'quiz.mjs').read_text()+'\n'+(base/'questions.mjs').read_text()
 for file in sorted(base.rglob('*')):
     if file.relative_to(base).as_posix() in unused:continue
+    if file.parent==base/'answers':
+        key=file.stem if file.suffix=='.webp' else file.name
+        if key not in answer_keys:continue
     if file.is_file() and file.suffix in ('.js','.mjs','.html','.css','.json','.glb','.mp3','.webp','.svg','.txt'):
         add(file.relative_to(base).as_posix(),file)
 add('asobi-runtime.js',root/'asobi-runtime.js')

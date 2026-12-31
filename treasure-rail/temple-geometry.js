@@ -244,8 +244,7 @@ export function corridor(near) {
     for (const z of [-3.81, 0.19]) {
       pillar(g, 3.19 * s, z, near, true)
       // Three recessed clerestory slots, with an inset slab between ribs.
-      for (const k of [-1, 0, 1])
-        g.block((1.886 + k * 0.313) * s, 4.756, z + 2, 0.171, 0.105, 1.56, light, 0)
+      for (const k of [-1, 0, 1]) g.block((1.886 + k * 0.313) * s, 4.756, z + 2, 0.171, 0.105, 1.56, light, 0)
       g.block(0.521 * s, 4.71, z + 2, 0.979, 0.15, 3.037, bronze, bevel)
       g.block(0.963 * s, 4.618, z + 2, 0.068, 0.074, 3.041, gold, 0)
       for (const side of [-1, 1]) {
@@ -477,7 +476,8 @@ export function crossing({ entry, start, run, end, turn, pose }) {
   const g = new Carving()
   const width = 2.67,
     ceiling = 4.46
-  const sconces = []
+  const sconces = [],
+    eaves = []
   function frame(t) {
     const { x, z, yaw } = pose(t)
     const c = cos(yaw),
@@ -535,8 +535,7 @@ export function crossing({ entry, start, run, end, turn, pose }) {
         for (let i = 0; i < line.length - 1; i++) {
           const j = i + 1
           const step = i % 2 ? 0.117 : 0
-          const at = (i, d, h) =>
-            p(a * (line[i][0] + step * h), b * (line[i][1] + (step ? 0 : 0.117) * h), d)
+          const at = (i, d, h) => p(a * (line[i][0] + step * h), b * (line[i][1] + (step ? 0 : 0.117) * h), d)
           g.face([at(i, 0.106, 0), at(j, 0.106, 0), at(j, 0.106, 1), at(i, 0.106, 1)], gold)
           g.face([at(i, 0.106, 0), at(j, 0.106, 0), at(j, 0.027, 0), at(i, 0.027, 0)], bronze, 0.62)
         }
@@ -559,8 +558,7 @@ export function crossing({ entry, start, run, end, turn, pose }) {
       const A = path[i - 1],
         B = path[i]
       const edge = (q, h, wall) => q.at(side, wall > 0 ? q.w : q.left, h)
-      const deck = (h, m, ao) =>
-        g.face([edge(A, h, -1), edge(B, h, -1), edge(B, h, 1), edge(A, h, 1)], m, ao)
+      const deck = (h, m, ao) => g.face([edge(A, h, -1), edge(B, h, -1), edge(B, h, 1), edge(A, h, 1)], m, ao)
       deck(-0.23, pavement, 0.84)
       deck(ceiling, stone, 0.52)
       for (const wall of [-1, 1]) {
@@ -585,6 +583,7 @@ export function crossing({ entry, start, run, end, turn, pose }) {
       const base = g.position.length
       const left = f.left > -f.w ? f.left : -f.w
       const w = f.w - left
+      eaves.push({ from: f.at(side, left, 4.18), to: f.at(side, f.w, 4.18) })
       for (const wall of [-1, 1]) {
         if (wall < 0 && t < hi + 0.8) continue
         const x = wall * f.w
@@ -668,6 +667,7 @@ export function crossing({ entry, start, run, end, turn, pose }) {
   const geometry = g.geometry()
   geometry.userData.arms = arms
   geometry.userData.sconces = sconces
+  geometry.userData.eaves = eaves
   geometry.userData.clear = hi + 3.9
   geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
   return geometry
@@ -794,29 +794,29 @@ export function pit() {
     brazier(g, side * 2.94, 35.29, true)
     pillar(g, side * 5.224, 36.494, true)
   }
-  // The masonry gives way to split bedrock deep in the shaft. Keep the
-  // opening broad through y=-25, only converge in the fog below the fall.
+  // Behind the buttresses the structure rests on a slanted sinkhole.
+  // Scallop the near walls early, preserving the drop over the cell.
   const count = 52
-  const ridge = (x) => Math.sign(x) * Math.pow(Math.abs(x), 0.43)
   // Seat the first ring completely inside the rectangular foundation.
   // Its corners would otherwise leave daylight between the uneven facets.
   let last = Array.from({ length: count }, (_, j) => {
     const a = (2 * PI * j) / count
     const t = 1 / Math.max(Math.abs(cos(a)), Math.abs(sin(a)))
-    return [13.8 * t * cos(a), -13.47, 18 + 16.53 * t * sin(a)]
+    return [13.8 * t * cos(a), -1.47, 18 + 16.53 * t * sin(a)]
   })
-  for (let i = 0; i < 25; i++) {
-    const depth = 14.8 + i * 1.96
+  for (let i = 0; i < 31; i++) {
+    const depth = 3.8 + i * 1.96
     const throat = 1 - Math.min(0.99, Math.max(0, (depth - 25) / 36) ** 0.88)
+    const shelf = Math.min(1, Math.max(0, (depth - 4) / 8))
     const row = Array.from({ length: count }, (_, j) => {
       const a = (2 * PI * j) / count
       const radius =
         throat *
-        (1 + 0.097 * sin(7 * a + i * 0.37) + 0.127 * cos(17 * a - i * 0.24) + 0.049 * sin(j * 17 + i * 53))
+        (1 + 0.127 * sin(5 * a + i * 0.37) + 0.124 * cos(13 * a - i * 0.26) + 0.055 * sin(j * 17 + i * 53))
       return [
-        14.59 * radius * ridge(cos(a)),
-        -depth + 0.483 * sin(j * 1.731 + i),
-        18 + 18.46 * radius * ridge(sin(a)),
+        (16.14 - 7.59 * shelf) * radius * cos(a) + shelf * 1.02 * sin(i * 0.48),
+        -depth + 0.67 * sin(j * 1.731 + i),
+        18 + (21.86 - 4.2 * shelf) * radius * sin(a),
       ]
     })
     for (let j = 0; j < count; j++) {

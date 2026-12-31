@@ -2,7 +2,7 @@ import { createView } from './view.js'
 import { createAudio } from './audio.js'
 import { createHud } from './hud.js'
 import { bank, choose, deal, remember, warmAnswers } from './quiz.mjs'
-import { Journey, zones, launchTime, contactTime, tuning } from './ride.mjs'
+import { Journey, zones, launchTime, contactTime, tuning, startCue, chute } from './ride.mjs'
 import { data, save, record, ranks, warning } from './records.js'
 import { bindControls } from './controls.js'
 
@@ -19,6 +19,7 @@ let simulated = 0,
   animation,
   view,
   controls,
+  waiting = false,
   at,
   deck,
   lastFrame
@@ -59,15 +60,28 @@ function close() {
 function home() {
   dismiss()
   journey.stage = 0
+  journey.ice = false
   journey.round = journey.q = null
   journey.practice = false
   journey.history = []
   journey.routes = []
+  if (!room.levels.muted && room.levels.master && room.levels.effects) audio.unlock()
+  // After a pause the context may still be resuming on the next frame.
+  // Only the initial title needs an autoplay gesture.
+  waiting = !lastFrame && audio.needsTap()
   journey.enter('HOME', now())
   warmAnswers(bank[0], data.recent)
   tick(true)
 }
-function start(stage = 0, practice = false, retry = false) {
+function wake() {
+  if (!waiting) return
+  audio.unlock()
+  // Even a device that fails to unlock must let the player continue.
+  waiting = false
+  journey.enter('HOME', now())
+  tick()
+}
+function start(stage = 0, practice = false, retry = false, ice = false) {
   dismiss()
   audio.unlock()
   at = Date.now()
@@ -78,7 +92,7 @@ function start(stage = 0, practice = false, retry = false) {
       img.src = src
     })
   }
-  journey.start(now(), stage, practice)
+  journey.start(now(), stage, practice, practice ? ice : undefined)
   if (!stage && (retry || practice)) journey.next(now())
   tick(true)
 }
@@ -105,6 +119,7 @@ function current() {
   const f = journey.frame(now())
   return {
     ...f,
+    waiting,
     best: data.best || 0,
     skip: ['INTRO', 'FINISH'].includes(f.phase),
     reduced: data.reduced,
@@ -114,24 +129,31 @@ function current() {
 }
 function tick(force = false) {
   if (clock.paused) return
+  if (waiting && !audio.needsTap() && !dialog.open) {
+    waiting = false
+    journey.enter('HOME', now())
+  }
   journey.tick(now(), !manual)
   const f = current()
   // Do not queue a long vibration across a pause or an abandoned run.
   if (!f.reduced && !f.comfort) {
     const from = lastFrame?.phase === f.phase && lastFrame.stage === f.stage ? lastFrame.age : 0
     const crossed = (t) => from < t && f.age >= t && f.age < t + 0.14
+    if (f.phase === 'INTRO' && (crossed(startCue.snap) || crossed(chute.bottom))) vibrate(25)
+    if (f.phase === 'WRONG' && f.stage === 4 && f.ice && crossed(contactTime(4))) vibrate([62, 28, 34])
     if (f.phase === 'PLUNGE' || (f.phase === 'WRONG' && f.stage < 3)) {
       if (crossed(launchTime(f.stage))) vibrate(28)
       if (crossed(contactTime(f.stage))) vibrate([62, 28, 34])
     }
-    if (f.phase === 'RESCUE' && crossed(tuning.rockHit)) vibrate([82, 26, 39])
+    if (f.phase === 'RESCUE' && (f.ice ? lastFrame?.phase !== 'RESCUE' : crossed(tuning.rockHit)))
+      vibrate([82, 26, 39])
   }
   ui.draw(f)
   if (f.phase !== 'RESULT') {
     view.draw(f, force)
     lastFrame = f
   }
-  audio.update(f)
+  if (!waiting) audio.update(f)
 }
 function state() {
   const f = current()
@@ -145,8 +167,17 @@ function state() {
   }
 }
 async function init() {
+  const logo = document.querySelector('#title img')
+  const decoded = (logo.decode?.() ?? Promise.resolve()).catch(() => {
+    $('title').textContent = logo.alt
+  })
   view = await createView($('world'), manual)
   if (data.quality) view.quality(data.qualityMax ? 2.5 : data.quality)
+  // Warm the actual entrance while the loading screen is still opaque.
+  // Shader compilation and image decoding must not eat the zoom.
+  view.draw(current(), true)
+  await decoded
+  await new Promise(requestAnimationFrame)
   controls = bindControls({
     start,
     ui,
@@ -158,9 +189,11 @@ async function init() {
     skip,
     pause,
     home,
+    wake,
+    isHome: () => journey.phase === 'HOME',
     close,
     answering,
-    retry: () => start(journey.practice ? journey.stage : 0, journey.practice, true),
+    retry: () => start(journey.practice ? journey.stage : 0, journey.practice, true, journey.ice),
     rank: () => ui.ranking(ranks),
     unlock: () => {
       if (journey.phase === 'HOME') audio.unlock()

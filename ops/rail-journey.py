@@ -34,16 +34,24 @@ with sync_playwright() as p:
   pg.screenshot(path=out/(name+'.png'),timeout=90000)
   state=pg.evaluate('rail.state()')
   print(name,state['phase'],state['age'],state['stats'],errors,flush=True)
+ if pg.locator('#wake').is_visible(): pg.locator('#wake').click()
+ step(1750,'HOME')
  shot('title')
 
  pg.locator('#start').press('Enter')
  for i in range(5):
   if not i:
-   step(1100,'INTRO')
+   step(500,'INTRO')
+   shot('start')
+   step(820,'INTRO')
+   shot('snap')
+   step(1060,'INTRO')
    shot('entrance')
-   step(3450,'INTRO')
+   step(2170,'INTRO')
    shot('descent')
-   step(2350,'INTRO')
+   step(2650,'INTRO')
+   shot('rush')
+   step(1550,'INTRO')
    shot('runout')
    step(1450,'QUESTION_INTRO')
    shot('chain')
@@ -53,7 +61,12 @@ with sync_playwright() as p:
    shot('question')
    step(1500,'QUESTION_INTRO')
    shot('approach')
-  state=step(750 if not i else 4090,'ANSWERING')
+  if i==4:
+   step(4910,'QUESTION_INTRO')
+   shot('last-sealed')
+   step(570,'QUESTION_INTRO')
+   shot('last-open')
+  state=step(750 if not i else 1360 if i==4 else 4090,'ANSWERING')
   assert i==state['stage'],state
   shot('q'+str(i+1))
   choose(state,state['right'])
@@ -105,6 +118,7 @@ with sync_playwright() as p:
   else:step(1400,'TRANSITION')
   if i==4:
    step(3700,'FINISH')
+   assert pg.locator('#reveal strong').text_content()=='CLEARED'
    shot('clear')
    state=step(1650,'RESULT')
    assert state['score']>=5000

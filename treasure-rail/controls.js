@@ -31,6 +31,7 @@ export function bindControls(api) {
     }
   }
   $('start').onclick = () => start()
+  $('wake').onclick = api.wake
   $('retry').onclick = retry
   $('skip').onclick = skip
   $('help').onclick = () => ui.open('guide')
@@ -63,7 +64,7 @@ export function bindControls(api) {
     save()
   }
   for (const el of document.querySelectorAll('[data-stage]'))
-    el.onclick = () => start(+el.dataset.stage, true)
+    el.onclick = () => start(+el.dataset.stage, true, false, el.hasAttribute('data-ice'))
   for (const [key, fn] of Object.entries({ ranks: rank, home, close }))
     for (const el of document.querySelectorAll('[data-' + key + ']')) el.onclick = fn
   dialog.oncancel = (e) => {
@@ -71,7 +72,9 @@ export function bindControls(api) {
     close()
   }
   on(window, 'storage', sync)
-  on(document, 'pointerdown', api.unlock)
+  on(document, 'pointerdown', (e) => {
+    if (!e.target.closest('#wake')) api.unlock()
+  })
   function answer(side, event) {
     // A key or click can commit while a finger is still down. Do not let the
     // corresponding release submit another answer, even across questions.
@@ -80,6 +83,16 @@ export function bindControls(api) {
   }
   on(window, 'keydown', (e) => {
     if (e.repeat || e.metaKey || e.altKey || e.ctrlKey || e.isComposing) return
+    if (
+      !$('wake').hidden &&
+      !dialog.open &&
+      (e.target === document.body || e.target === $('wake')) &&
+      ['Enter', 'Space'].includes(e.code)
+    ) {
+      e.preventDefault()
+      api.wake()
+      return
+    }
     api.unlock()
     if (dialog.open) return
     if (e.code === 'Escape') {
@@ -119,10 +132,23 @@ export function bindControls(api) {
     el.onclick = (e) => {
       if (!e.detail || !e.pointerType || e.pointerType === 'mouse') answer(side, e)
     }
-  on(document, 'visibilitychange', () => {
-    if (document.hidden) pause()
-  })
-  on(window, 'blur', pause)
+  // On the title, resume automatically on focus. In a run the pause menu
+  // continues to own the resume gesture and the five-second clock.
+  let heldTitle = false
+  function away() {
+    if (api.isHome()) {
+      if (!room.clock.paused) heldTitle = room.pause()
+    } else pause()
+  }
+  function back() {
+    if (heldTitle && !document.hidden) {
+      heldTitle = false
+      room.resume()
+    }
+  }
+  on(document, 'visibilitychange', () => (document.hidden ? away() : back()))
+  on(window, 'blur', away)
+  on(window, 'focus', back)
   on($('world'), 'webglcontextlost', (e) => {
     e.preventDefault()
     pause()

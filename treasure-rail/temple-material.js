@@ -4,11 +4,11 @@ import { passageLight } from './surface.js'
 
 const attributes = `
   uniform mat4 inverseTemple, templeWorld;
-  uniform float clock, door, strike, drop;
+  uniform float clock, door, strike, drop, winter;
   uniform float ride, hallEntrance;
   uniform vec3 sill;
   uniform float grilleLift;
-  uniform sampler2D stone;
+  uniform sampler2D stone, crystal;
   varying vec2 surface, aisle;
   varying vec3 p, n, viewRay;
 `
@@ -55,6 +55,91 @@ export function gilt(uniforms) {
         vec3 fresnel=mix(f0,vec3(1.),pow(1.-sat(dot(H,V)),5.));
         return nl*(base+fresnel*d*visibility);
       }
+      // Packed glacier field: dispersed air (R), bright fractures (G),
+      // tilted internal planes (B). Offset each layer by the viewing ray
+      // through the interface, using n=1.31 for blue ice.
+      vec3 palaceIce(vec3 N, vec3 V, vec2 uv, vec2 slope, float m, float ax, float dist) {
+        vec3 axis=abs(N);
+        bool horizontal=axis.y>max(axis.z,axis.x);
+        if(dot(N,V)<0.)N=-N;
+        vec3 ray=refract(-V,N,.7634);
+        vec2 along=horizontal ? ray.xz : (axis.x>axis.z ? ray.zy : ray.xy);
+        vec2 q=uv*.309 + vec2(.72,.47)*dot(p,axis)*.073;
+        vec3 skin=texture2D(crystal,q).rgb;
+        vec3 body=texture2D(crystal,q*1.37+along*.036+vec2(.318,.1)).rgb;
+        vec3 heart=texture2D(crystal,q.yx*.715+along.yx*.098+vec2(.12,.583)).rgb;
+        vec3 air=texture2D(crystal,q*vec2(2.4,3.61)+along*.021).rgb;
+        float melt=skin.r*.32+body.r*.46+heart.r*.22;
+        float scatter=clamp(.192+.26*body.b+.23*heart.b+.55*melt,0.,1.);
+        float chips=smoothstep(.25,.67,skin.g+.36*air.g);
+        float fault=sat(.63*body.g+.28*heart.g+.55*skin.g+.18*air.g);
+        float rime=smoothstep(.60,.91,.62*skin.r+.27*air.r+.14*body.g+.29*max(0.,N.y));
+        float grain=air.b-.5;
+        vec2 ds=(vec2(skin.b,body.b)-.47)*.053 +slope*(.016+rime*.18)+grain*.026;
+        if(horizontal)ds*=.37;
+        N=normalize(N+(horizontal?vec3(ds.x,0.,ds.y):axis.x>axis.z?vec3(0.,ds.y,ds.x):vec3(ds,0.)));
+        vec3 R=reflect(-V,N);
+        float fresnel=.043+.957*pow(1.-sat(dot(V,N)),4.2);
+
+        // Project the reflected ray onto the opposite row of lancets.
+        // The spacing matches the four-metre bays, including the three
+        // panes. Occlude the strip of light where it hits pillars.
+        float w=axis.y>.67 ? 3.36 : 3.49;
+        float t=(w-sign(R.x)*p.x)/max(.041,abs(R.x));
+        vec2 win=p.zy+R.zy*max(.01,t);
+        float panel=abs(mod(win.x,4.)-2.);
+        float bar=min(panel,abs(panel-.58));
+        float blur=.036+min(.35,.012*abs(t))+.23*rime;
+        float stripe=(1.-smoothstep(.085,.14+blur,bar))*(1.-smoothstep(.69,.87+blur,panel));
+        float aperture=stripe*(1.-smoothstep(.9,1.55,abs(win.y-2.46)+panel*.59));
+        float window=aperture*(1.-smoothstep(5.,14.,abs(t)))*smoothstep(.13,.29,abs(R.x));
+        float rail=1.-smoothstep(.61,1.74,ax);
+        float bay=abs(mod(p.z,4.)-2.);
+        float pool=exp(-1.74*sq(bay-.62*p.y-.38*skin.b));
+        float ridge=smoothstep(.2,.46,skin.b)-smoothstep(.46,.78,skin.b);
+        float shine=pow(max(dot(R,normalize(vec3(-.53,.52,-.76))),0.),30.);
+        shine+=.66*pow(max(dot(R,normalize(vec3(.67,.64,-.34))),0.),39.);
+        float key=.46+.32*dot(N,normalize(vec3(.55,.8,.39)))+.23*pool;
+        float ambience=.4+.52*smoothstep(.14,.84,p.y)+.22*smoothstep(.4,3.18,ax);
+        float plane=clamp(.24+.51*body.b+.31*heart.b+.14*skin.b,0.,1.);
+        vec3 inside=mix(vec3(.0015,.011,.071),vec3(.009,.19,.44),smoothstep(.17,.77,scatter));
+        inside=mix(inside,vec3(.099,.82,.94),.79*smoothstep(.47,.942,scatter));
+        inside*=.16+.81*key+.28*pool;
+        inside*=.52*plane+.82*plane*plane+.29*melt;
+        inside+=vec3(.012,.11,.21)*ridge*(.19+.59*pool);
+        inside+=vec3(.062,.029,.16)*max(0.,heart.r-.4)*1.23;
+        vec3 icy=inside+vec3(.28,.84,1.)*fault*(.41+.69*scatter);
+        vec3 reflected=vec3(.016,.092,.24)+window*vec3(.64,1.68,2.27);
+        reflected+=vec3(.13,.45,.72)*pow(max(0.,.5+.5*R.y),4.);
+        reflected+=vec3(.94,1.,1.2)*(shine*.81+chips*.51);
+        vec3 ice=mix(icy,reflected,.072+.53*fresnel);
+        ice+=vec3(.19,.72,1.26)*(.15*shine+.56*window+.23*chips);
+        ice+=vec3(.22,.43,.58)*fault*pool;
+        vec3 powder=vec3(.47,.79,1.)*(.17+.58*key+.68*skin.r+.28*grain);
+        ice=mix(ice,powder,rime*.48);
+        // Shadow on the side away from the nearest light. Long facets
+        // on a polished column carry a much narrower strip reflection.
+        float spec=pow(sat(dot(R,normalize(vec3(-.71*sign(p.x),.04,.68)))),13.);
+        float arc=pow(1.-sat(abs(N.y)),8.);
+        ice*=.49+.54*abs(N.z)+.22*abs(N.y)+.14*pool;
+        ice+=vec3(.32,.73,.92)*arc*(.57*spec+.36*pow(abs(R.x),15.));
+        ice+=vec3(.13,.39,.58)*pool*fault;
+        if(m>14.5)ice=ice*vec3(.48,.28,.53)+vec3(.006,.018,.063)*key;
+        if(m>15.5)ice=mix(powder,ice,.26+.24*skin.b)+vec3(.078,.17,.29)*window;
+        if(m>16.5)ice=vec3(.14,.7,1.31)*(.27+1.26*body.r+.97*skin.b)+vec3(.49,1.,1.)*(.29+2.03*fault);
+        if(m>17.5)ice=mix(vec3(.017,.044,.18),vec3(.69,.98,1.16),
+          smoothstep(.1,.93,.16+R.y*.56+window+skin.b*.57+R.z*.21+fresnel*.74))+shine+vec3(.71,.92,1.3)*fault;
+        // Ties and columns shade the polished floor. Leave a narrow band
+        // beside each rail for reflected light from the far windows.
+        if(p.y<0.&&horizontal){
+          ice=mix(ice,vec3(.008,.093,.174)+reflected*.28,.41);
+          float ties=1.-smoothstep(.102,.3,abs(mod(p.z+.36,.745)-.3725));
+          ice*=.91-.41*rail-.22*rail*ties;
+          ice+=vec3(.17,.36,.54)*pool*exp(-sq(2.*(ax-1.58)))*(.31+.81*air.r);
+        }
+        float fade=mix(1.,.76,smoothstep(10.,27.,dist));
+        return ice*fade*ambience;
+      }
       void displayColour(vec3 colour){
         #ifdef TONE_MAPPING
           gl_FragColor=vec4(colour,1.);
@@ -86,6 +171,15 @@ export function gilt(uniforms) {
         vec2 slope=(a.rg-.5)*.69+(b.rg-.5)*.49;
         float relief=max(.06,.34+a.b*.93+b.b*.67-.201);
         float ao=surface.y;
+        if(m>13.5&&winter>0.&&p.y> -1.42){
+          vec3 c=palaceIce(N,V,uv,slope,m,ax,dist);
+          displayColour(c*ao);
+          float above=smoothstep(-.17,7.,outsideEye)*smoothstep(.08,.88,V.y);
+          vec3 indoor=inIceHall(gl_FragColor.rgb,mat3(templeWorld)*viewRay);
+          vec3 frost=mix(gl_FragColor.rgb,vec3(.026,.092,.19),smoothstep(6.5,25.,dist));
+          gl_FragColor.rgb=mix(indoor,frost,above);
+          return;
+        }
         if(m>7.5){
           // The dungeon is lit by two open fires and daylight coming
           // through a second grate at the end of the corridor.
@@ -143,6 +237,7 @@ export function gilt(uniforms) {
           colour+=vec3(.049,.133,.336)*mist;
           colour=mix(colour,vec3(.003,.006,.014),smoothstep(6.,23.,dist)*(1.-.34*mist));
           float haze=(1.-exp(-dist*dist*.000186))*.57;
+          if(winter>0.)colour=vec3(.26,.79,1.56)*dot(colour,vec3(.54,.53,.27));
           displayColour(mix(colour,vec3(.014,.025,.053),haze));
           return;
         }
@@ -205,6 +300,7 @@ export function gilt(uniforms) {
         rough-=metal*.384;
         slope*=1.-.64*metal;
         vec3 bump=vertical ? vec3(slope.x,0.,slope.y) : axis.x>axis.z ? vec3(0.,slope.y,slope.x) : vec3(slope,0.);
+        vec3 cutNormal=N;
         N=normalize(N+bump);
         vec3 base=tint*relief*(1.-metal);
         vec3 f0=mix(vec3(.042),tint*relief,metal);
@@ -308,6 +404,23 @@ export function gilt(uniforms) {
           colour=mix(colour,outside,day);
           colour+=vec3(.793,.46,.137)*.24*exp(-.097*sq(porch-5.51))*edge;
         }
+        if(winter>0.&&p.z> -1.5){
+          float radiance=dot(colour,vec3(.48,.58,.23));
+          vec3 glaze=vec3(.058,.54,1.28)*radiance+vec3(.01,.058,.11)*ao;
+          vec3 sterling=vec3(.324,.84,1.32)*radiance;
+          colour=mix(glaze,sterling,metal)+vec3(.41,.78,1.)*pow(1.-sat(dot(N,V)),4.)*.32;
+          if(p.y> -1.38 && (m<.5||floorTile||abs(m-4.)<.1)){
+            // Use the cut face for refraction. The stone normal above only
+            // applies to the metal fixtures and their local light.
+            vec2 frozenUV=gallery&&!vertical ? vec2(aisle.y,p.y) : uv;
+            vec3 frost=palaceIce(cutNormal,V,frozenUV,slope,14.,gallery?abs(aisle.x):ax,dist);
+            // Keep the same inclusions and polished planes through
+            // the bend. The gold inlay still catches the sconce light.
+            float face=gallery ? .935 : .68;
+            vec3 backlight=vec3(.058,.27,.52)*pow(max(.0,1.-abs(dot(cutNormal,V))),3.);
+            colour=mix(colour,frost*(.22+.57*ao+min(1.,radiance))+backlight,face);
+          }
+        }
         displayColour(colour);
         if(outsideEye>6.){
           float mist=smoothstep(34.,105.,dist);
@@ -318,11 +431,14 @@ export function gilt(uniforms) {
         // Only the final hall has an illuminated far wall. Lift the cave
         // cut-off as the last pillars fall behind the camera.
         float crossingLight=crossing ? smoothstep(-52.,-33.,ride) : 0.;
-        vec3 shaded=inPassage(gl_FragColor.rgb,mat3(templeWorld)*viewRay,reflected);
+        vec3 eye=mat3(templeWorld)*viewRay;
+        vec3 shaded=inPassage(gl_FragColor.rgb,eye,reflected);
+        if(winter>0. && ride< -33.)
+          shaded=mix(inIceHall(gl_FragColor.rgb,eye),shaded,smoothstep(-52.,-33.,ride));
         gl_FragColor.rgb=mix(shaded,gl_FragColor.rgb,max(.85*treasure,crossingLight));
         // The portico extends into the submerged passage. The submerged
         // stone and the near arch share the same underwater vanishing point.
-        if(outsideEye>4.){
+        if(outsideEye>4. && winter<.5){
           vec3 tint=mix(vec3(.012,.083,.14),vec3(.027,.39,.46),smoothstep(-.74,.75,-V.y));
           vec3 submerged=mix(gl_FragColor.rgb*vec3(.44,.87,1.03),tint,.13+.87*smoothstep(1.,16.,dist));
           gl_FragColor.rgb=mix(gl_FragColor.rgb,submerged,smoothstep(4.,18.,outsideEye));
@@ -354,8 +470,8 @@ export function lightSheets(uniforms) {
     fragmentShader: `
     varying float fx, distanceToEye, seed;
     varying vec2 coord;
-    uniform float clock, door, strike, ride, hallEntrance;
-    uniform sampler2D stone;
+    uniform float clock, door, strike, ride, hallEntrance, winter;
+    uniform sampler2D stone, crystal;
     void main(){
       vec2 v=coord*2.-1.;
       bool bridge=fx>7.5;
@@ -391,6 +507,7 @@ export function lightSheets(uniforms) {
         weight*=1.-smoothstep(24.,49.,distanceToEye);
       }
       float reach=bridge ? smoothstep(-52.,-33.,ride) : 0.;
+      if(winter>0.&&ride<0.&&kind<2.5)c=c.bgr*vec3(1.3,2.3,1.);
       gl_FragColor=vec4(c,weight*smoothstep(.08,.99,distanceToEye)*(1.-(1.-reach)*smoothstep(6.,16.,distanceToEye)));
     }`,
   })
@@ -470,8 +587,7 @@ export function sheets(gate = false, outside = false, narrow = false, sconces = 
       patch(2.85 * s, 0.48, 2.32, 0.846, 1.847, 0)
       patch(2.85 * s, -1.58, 2.53, 2.53, 5.16, 1)
       if (narrow) {
-        for (const z of [-1.81, 2.19])
-          patch(s * 0.34, -0.23, z + 1.11, 1.27, 4.98, 2, 1.55 * s, -1.11, 0.48)
+        for (const z of [-1.81, 2.19]) patch(s * 0.34, -0.23, z + 1.11, 1.27, 4.98, 2, 1.55 * s, -1.11, 0.48)
       } else patch(s * 0.78, -0.23, 5.17, 2.14, 10.712, 2, 3.15 * s, -2.47, 0.513)
     }
   const g = new T.BufferGeometry()
@@ -513,9 +629,10 @@ export function dust(uniforms) {
     }`,
     fragmentShader: `
     varying float gain;
+    uniform float winter;
     void main(){
       vec2 uv=2.*gl_PointCoord-1.;
-      gl_FragColor=vec4(1.,.683,.296,gain*exp(-2.85*dot(uv,uv)));
+      gl_FragColor=vec4(mix(vec3(1.,.683,.296),vec3(.54,.91,1.),winter),gain*exp(-2.85*dot(uv,uv)));
     }`,
   })
   const mesh = new T.Points(g, m)
