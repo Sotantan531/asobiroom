@@ -1,7 +1,7 @@
 // Patch this game's existing authenticated row and accepted revision only.
 // All other resources come from the current asobiroom-dev deployment.
 export function updateRail(source, build, bytes, updated) {
-  const previous = 'd3fd1fcec384f31153541d14f6ad607d55b046d6'
+  const previous = '9c11c8002fafee0bf0ff43968cf28789728fedc9'
   if (
     !/^[0-9a-f]{40}$/.test(build) ||
     !Number.isSafeInteger(bytes) ||
@@ -30,9 +30,9 @@ export function updateRail(source, build, bytes, updated) {
       JSON.stringify({ 'treasure-rail': { updated: date, changes, bytes: size, revision } }),
     ).slice(2, -2)
   const old = info(
-    '2026-12-31T01:25:56.093Z',
-    '第4問で復活するときは、水中レールの中央を真下へ進み、カーブに沿って正面を向いて岩を突き破ります。',
-    3821457,
+    '2026-12-31T03:25:20.940Z',
+    '二択を全350問に増やし、うち100問に絵や図を付けました。問題は木の一枚板に、選択肢は銀色の鋲が並ぶ正方形に表示。左下の数字は正解すると赤くなります。',
+    3897431,
     previous,
   )
   for (const key of [row, cover, old]) once(source, key)
@@ -43,7 +43,7 @@ export function updateRail(source, build, bytes, updated) {
       old,
       info(
         updated,
-        '二択を全350問に増やし、うち100問に絵や図を付けました。問題は木の一枚板に、選択肢は銀色の鋲が並ぶ正方形に表示。左下の数字は正解すると赤くなります。',
+        '全350問のうち240問を写真風の二択に。通常の冒険は5問中3〜4問が写真付きです。密林では、奥の空や木々、川面も木陰になじみ、分岐の先が見えにくくなりました。',
         bytes,
         build,
       ),

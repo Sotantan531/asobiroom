@@ -66,6 +66,8 @@ export const tuning = {
   lastRun: 4.25,
   rolling,
   sight: 19,
+  // Even the closest broken edge must be in full tree shade before a fall.
+  jungleShade: 14,
   turn: rolling * arcTime,
   forkMouth: 26,
   riverLaunch,

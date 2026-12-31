@@ -58,6 +58,7 @@ import {
   Ray,
   DoubleSide,
   Raycaster,
+  Triangle,
   Vector2,
   Texture,
   TextureLoader,
@@ -73,6 +74,8 @@ function near(value, expected, tolerance = 1e-8) {
   assert(Math.abs(value - expected) <= tolerance, `${value} should be within ${tolerance} of ${expected}`)
 }
 
+const isPhoto = (q) => q.images?.length === 2 && q.images.every((src) => src.endsWith('.webp'))
+
 test('five quiz positions share three areas and have distinct questions, concise signs and a reveal', () => {
   assert.equal(zones.length, 5)
   assert.equal(new Set(zones).size, 5)
@@ -85,7 +88,7 @@ test('five quiz positions share three areas and have distinct questions, concise
   const prompts = new Set()
   for (const [zone, pool] of bank.entries()) {
     assert.equal(pool.length, 70, zones[zone])
-    assert.equal(pool.filter((row) => choose([row]).images).length, 20, zones[zone])
+    assert.equal(pool.filter((row) => isPhoto(choose([row]))).length, 48, zones[zone])
     for (const row of pool) {
       for (const field of ['id', 'category', 'q', 'correct', 'wrong', 'note']) {
         assert.equal(typeof row[field], 'string', field)
@@ -590,8 +593,13 @@ test('each leg introduces the new comparisons then the classic photo set, with i
       assert.deepEqual(b.options, [row.wrong, row.correct])
       if (!a.images) continue
       assert.equal(a.images.length, 2)
-      if (['noodles', 'greeting'].includes(row.id)) assert.equal(a.images[0], a.images[1])
-      else assert.notEqual(a.images[0], a.images[1])
+      if (['noodles', 'greeting', 'sc-camel', 'sc-pouch'].includes(row.id))
+        assert.equal(a.images[0], a.images[1], row.id)
+      if (
+        !isPhoto(a) ||
+        ['whisk', 'cu-pavilion', 'tomato', 'sc-jelly', 'tooth', 'cu-corner', 'bird', 'miso'].includes(row.id)
+      )
+        assert.notEqual(a.images[0], a.images[1], row.id)
       assert.deepEqual(a.images, [...b.images].reverse())
       for (const src of a.images) {
         assert.match(src, /^\.\/answers\/[a-z0-9-]+\.(webp|svg)$/)
@@ -608,9 +616,13 @@ test('all 350 questions are reachable before a repeat, with bounded per-leg rece
     queues = bank.map(() => [])
   let recent = []
   let diverse = 0
+  const photoCounts = new Set()
   for (let run = 0; run < 140; run++) {
     const questions = deal(recent, random)
     assert.equal(questions.length, 5)
+    const pictures = questions.filter(isPhoto).length
+    assert([3, 4].includes(pictures))
+    if (run < 70) photoCounts.add(pictures)
     if (new Set(questions.map((q) => q.category)).size === 5) diverse++
     for (const [stage, q] of questions.entries()) {
       assert(bank[stage].some((row) => row.id === q.id))
@@ -623,7 +635,35 @@ test('all 350 questions are reachable before a repeat, with bounded per-leg rece
     assert.equal(recent.length, Math.min((run + 1) * 5, 350))
   }
   assert.equal(seen.size, 350)
+  assert.deepEqual(photoCounts, new Set([3, 4]), 'vary the number of photos between rounds')
   assert(diverse > 125, 'prefer distinct themes when the remaining pool allows')
+})
+
+test('retries and uneven practice histories still give each adventure three or four photo questions', () => {
+  let seed = 834
+  const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32
+  for (const history of [
+    [],
+    bank
+      .flat()
+      .filter((q) => isPhoto(choose([q])))
+      .map((q) => q.id),
+    bank
+      .flat()
+      .filter((q) => !isPhoto(choose([q])))
+      .map((q) => q.id),
+    bank.flat().map((q) => q.id),
+  ]) {
+    let recent = history
+    for (let run = 0; run < 95; run++) {
+      const cards = deal(recent, random)
+      assert([3, 4].includes(cards.filter(isPhoto).length))
+      // Only cards actually reached on a partial trip are consumed.
+      for (const q of cards.slice(0, 1 + Math.floor(random() * 5))) recent = remember(recent, q.id)
+      const practice = choose(bank[Math.floor(random() * 5)], recent, random)
+      recent = remember(recent, practice.id)
+    }
+  }
 })
 
 test('a long single-leg practice does not erase other legs or consume their unopened pictures', () => {
@@ -2240,6 +2280,64 @@ test('the second broken rail pivots below the wheel path only on a failed second
     assert(!draw('WRONG', 0.17, 0)?.visible)
   }
   group.traverse((m) => m.geometry?.dispose())
+  mat.dispose()
+})
+
+test('the jungle riverbed stays open below both arms of each switch', () => {
+  const land = new Group()
+  const mat = new MeshBasicMaterial({ side: DoubleSide })
+  const world = createWorld(land, mat)
+  const down = new Vector3(0, -1, 0)
+  const ray = new Raycaster()
+  for (const stage of [2, 3])
+    for (const side of [-1, 1]) {
+      routeFrame(Array(stage).fill(-1).concat(side))
+      const d = legs[stage].fork
+      world({ stage, d }, 43)
+      land.updateMatrixWorld(true)
+      const parts = land.children.filter((g) => g.visible && g.isGroup)
+      for (const arm of [1, -1])
+        for (let t = 12; t <= tuning.forkMouth; t += 2) {
+          const row = station(d + t, arm)
+          ray.set(row.at(0, 1.43), down)
+          const hit = ray.intersectObjects(parts)[0]
+          assert(
+            hit && hit.point.y < -0.86,
+            'bank cuts across Q' + (stage + 1) + ' arm ' + arm + ' at ' + t + ' m',
+          )
+        }
+    }
+  land.traverse((o) => o.geometry?.dispose())
+  mat.dispose()
+})
+
+test('no river cliff or stone column appears inside the shaded distance at the reveal', () => {
+  const mat = new MeshBasicMaterial()
+  const group = new Group()
+  const update = trackKit(mat)
+  const face = new Triangle()
+  const nearestPoint = new Vector3()
+  for (const stage of [2, 3])
+    for (const side of [-1, 0, 1]) {
+      const routes = Array(stage).fill(-1).concat(side)
+      const phase = stage === 2 ? 'WRONG' : 'PLUNGE'
+      update(group, { stage, phase, age: 0, routes, ...pose(stage, phase, 0) })
+      group.updateMatrixWorld(true)
+      const rim = group.children.find((o) => o.name === 'river-rim' && o.visible)
+      const eye = station(legs[stage].verdict).at(0, tuning.eye)
+      const vertices = rim.geometry.attributes.position
+      const indices = rim.geometry.index.array
+      let nearest = Infinity
+      for (let i = 0; i < indices.length; i += 3) {
+        face.a.fromBufferAttribute(vertices, indices[i]).applyMatrix4(rim.matrixWorld)
+        face.b.fromBufferAttribute(vertices, indices[i + 1]).applyMatrix4(rim.matrixWorld)
+        face.c.fromBufferAttribute(vertices, indices[i + 2]).applyMatrix4(rim.matrixWorld)
+        face.closestPointToPoint(eye, nearestPoint)
+        nearest = Math.min(nearest, nearestPoint.distanceTo(eye))
+      }
+      assert(nearest > tuning.jungleShade, 'Q' + (stage + 1) + ' rim exposed at ' + nearest + ' m')
+    }
+  group.traverse((o) => o.geometry?.dispose())
   mat.dispose()
 })
 

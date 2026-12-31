@@ -161,7 +161,9 @@ function precipice(material, stage) {
   if (stage === 3) {
     for (const side of [-1, 1]) {
       for (let j = 0; j < 4; j++) {
-        const pos = station(0).at(side * (2.7 + j * 0.76), -0.57, -1 - j * 2.4)
+        // Line the rim itself. Extending these columns up the approach
+        // made the last pair pop into the lit foreground at the verdict.
+        const pos = station(0).at(side * (2.7 + j * 0.76), -0.57, 2.6 - j * 1.8)
         loft(
           batch,
           pos,
@@ -251,6 +253,7 @@ export function trackKit(material) {
     if ((stage === 2 && gap) || (plunge && d + reach + 2 > ends[stage])) {
       if (!shelves[stage]) {
         shelves[stage] = precipice(material, stage)
+        shelves[stage].name = 'river-rim'
         group.add(shelves[stage])
       }
       const shelf = shelves[stage]

@@ -151,13 +151,16 @@ async () => {
     check(imgs.every(img=>img.hidden===!q.images), q.id + ' images')
     check(buttons.every((el,i)=>el.getAttribute('aria-label')===q.options[i] &&
           el.querySelector('b').textContent===q.options[i]), q.id+' option text')
+    if (!q.images) continue
+    // Lose just one file. Both panels should stay readable, and the next
+    // question must be able to show its own photos again.
+    imgs[q.right===1?1:0].dispatchEvent(new Event('error'))
+    check(imgs.every(img=>img.hidden && !img.hasAttribute('src')), q.id+' both pictures removed')
+    check(buttons.every((el,i)=>el.innerText.replace(/\s/g,'')===q.options[i]),
+          q.id+' answer labels intact after error')
+    check(elements.every(el=>el.scrollWidth<=el.clientWidth+1 && el.scrollHeight<=el.clientHeight+1),
+          q.id+' text fits after error')
   }
-  display({q:all.find(q=>q.id==='greeting')})
-  await Promise.all(imgs.map(img=>img.decode()))
-  imgs[1].dispatchEvent(new Event('error'))
-  check(imgs.every(img=>img.hidden && !img.hasAttribute('src')), 'both photos removed on error')
-  check(buttons.every((el,i)=>el.innerText.replace(/\s/g,'')===s.q.options[i]),
-        'answer labels intact after error')
   display({q:all.find(q=>q.id==='deck')})
   await Promise.all(imgs.map(img=>img.decode()))
   check(imgs.every(img=>!img.hidden && img.naturalWidth>0), 'pictures restored on next question')

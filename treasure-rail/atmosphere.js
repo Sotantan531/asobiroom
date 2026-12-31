@@ -1,5 +1,5 @@
 import * as T from '../billiards/vendor/three.module.min.js'
-import { seed, passageLight } from './surface.js'
+import { seed, jungleLight } from './surface.js'
 import { station, riverStation, forest, shrine, riverContact } from './course.js'
 import { smooth, clamp, tuning, crest, contactTime, riverRail } from './ride.mjs'
 import { landing } from './motion.js'
@@ -334,11 +334,11 @@ export function effects(f) {
 
 // The sky fills only the gaps in the geometry. It matches the distant
 // cliffs at the horizon and preserves daylight directly above a tunnel.
-export function skyDome(scene, { haze, immersion, gorge, woodland }) {
+export function skyDome(scene, { haze, immersion, gorge, woodland, flow }) {
   const sky = new T.Mesh(
     new T.PlaneGeometry(2, 2),
     new T.ShaderMaterial({
-      uniforms: { haze, immersion, gorge, woodland },
+      uniforms: { haze, immersion, gorge, woodland, flow },
       depthWrite: false,
       vertexShader: `
       varying vec3 ray;
@@ -350,7 +350,7 @@ export function skyDome(scene, { haze, immersion, gorge, woodland }) {
       fragmentShader: `
       uniform vec3 haze;
       uniform float immersion,gorge;
-      ${passageLight}
+      ${jungleLight}
       varying vec3 ray;
       void main(){
         float sky=mix(.14,1.,smoothstep(-.14,.28,normalize(ray).y));
@@ -358,6 +358,7 @@ export function skyDome(scene, { haze, immersion, gorge, woodland }) {
         vec3 skyLight=haze*sky;
         vec3 openSky=mix(vec3(.75,.94,.99),vec3(.18,.72,.93),smoothstep(-.01,.51,normalize(ray).y));
         vec3 skyView=mix(inPassage(skyLight,-ray*120.,.45),openSky,gorge*woodland);
+        skyView=underCanopy(skyView,-normalize(ray),120.,gorge);
         gl_FragColor=vec4(mix(skyView,sea,immersion),1.);
       }
     `,

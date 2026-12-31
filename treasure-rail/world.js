@@ -42,7 +42,7 @@ function terrain(batch, s0, s1, rand, falling) {
   let prev, prevBed, prevLower
   for (let s = s0; s <= s1; s++) {
     const lower = falling && overRiver(s)
-    const { at, origin } = station(s)
+    const { at, origin, r } = station(s)
     const pit = falling && ravine(s)
     const section = lower
       ? { tunnel: false, tropical: true, cliff: true, base: 17, height: 15, level: -33 }
@@ -53,6 +53,12 @@ function terrain(batch, s0, s1, rand, falling) {
       if (pit.deep) section.level = pit.floor
     }
     const { tunnel, tropical, cliff, base, height, level } = section
+    // Follow both outer banks across a jungle switch. A wall following
+    // just the ridden rail would run across the other track in plain sight.
+    const fork = tropical && junctionAt(s)
+    const split = fork && s - fork.fork
+    const other = fork && split < tuning.forkMouth + 20 && station(s, -1)
+    const towardOther = other && other.origin.clone().sub(origin).dot(r)
     const dark = s < crest + 7 || (s > quarry + 36 && s < forest - 4)
     const count = 30
     const row = []
@@ -70,6 +76,7 @@ function terrain(batch, s0, s1, rand, falling) {
             : sin(a)),
         y = Math.max(0, cos(a)) * (height + noise * 0.41) + Math.min(0, cos(a)) * (-level * 2.3 + 6)
       const p = at(x, y)
+      if (other && towardOther * x > 0) p.lerp(other.at(x, y), smooth((tuning.forkMouth + 20 - split) / 12))
       // Break up the skyline above each bank without moving the walls
       // inward or changing the position of the path beneath the canopy.
       if (tropical && Math.abs(i - 15) === 6) p.y += 0.92 * noise + 1.18 * sin(s * 0.42 + i)

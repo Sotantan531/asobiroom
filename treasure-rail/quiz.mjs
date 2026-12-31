@@ -34,25 +34,6 @@ const illustrations = {
   elevator: { 重くなる: 'pic-heavier.svg', 軽くなる: 'pic-lighter.svg' },
   'wd-bag': { ランドセル: 'pic-satchel.svg', リュックサック: 'pic-rucksack.svg' },
   deck: { トランプ: 'playing-cards.svg', 花札: 'hanafuda.svg' },
-  patrol: { パトカー: 'patrol', 白バイ: 'police-bike' },
-  noodles: { はりがね: 'ramen', ばりかた: 'ramen' },
-  teeth: { 豚: 'pig', 牛: 'cow' },
-  expedition: { 南極点到達: 'south-pole', エベレスト登頂: 'everest' },
-  'lake-size': { 琵琶湖: 'lake-biwa', 東京２３区: 'tokyo-wards' },
-  'island-count': { 宮古島: 'miyako', 石垣島: 'ishigaki' },
-  pier: { ゴリラ: 'gorilla', コアラ: 'koala' },
-  lion: { ライオン: 'lion', トラ: 'tiger' },
-  greeting: { お世話になっております: 'greeting', お世話様です: 'greeting' },
-  agari: { お茶: 'green-tea', しょうゆ: 'soy' },
-  tower: { 東京タワー: 'tokyo-wards', エッフェル塔: 'eiffel' },
-  cleopatra: { 初の月面着陸: 'moon-landing', 大ピラミッド完成: 'giza' },
-  'cu-monuments': { 自由の女神: 'liberty', エッフェル塔: 'eiffel' },
-  'sc-koala': { コアラ: 'koala', パンダ: 'panda' },
-  'sc-meringue': { 卵白: 'egg-white', 卵黄: 'yolk' },
-  'sc-yolk': { 黄身: 'yolk', 白身: 'egg-white' },
-  'sc-rhino': { サイの角: 'rhino', ゾウの牙: 'tusk' },
-  'sc-sweet': { イヌ: 'dog', ネコ: 'cat' },
-  'sc-vitamin': { 赤ピーマン: 'red-pepper', 皮つきレモン: 'lemon' },
   lights: { 赤: 'red.svg', 青: 'blue.svg' },
   'sc-mars-dusk': { 青: 'blue.svg', 赤: 'red.svg' },
   'sc-stars': { 青い星: 'blue.svg', 赤い星: 'red.svg' },
@@ -80,14 +61,7 @@ const illustrations = {
   die: { '１': 'die-1.svg', '２': 'die-2.svg' },
   'two-dice': { '６': 'dice-6.svg', '９': 'dice-9.svg' },
   'stars-flag': { オーストラリア: 'australia.svg', ニュージーランド: 'new-zealand.svg' },
-  river: { 信濃川: 'shinano', 利根川: 'tone' },
-  oak: { どんぐり: 'acorn', 松ぼっくり: 'pine-cone' },
-  whale: { シロナガスクジラ: 'blue-whale', アフリカゾウ: 'elephant' },
   biwa: { 琵琶湖: 'biwa.svg', 陸地: 'fields.svg' },
-  ruby: { サファイア: 'sapphire', エメラルド: 'emerald' },
-  dust: { 水星: 'mercury', 金星: 'venus' },
-  planet: { 水星: 'mercury', 金星: 'venus' },
-  flute: { フルート: 'flute', ホルン: 'horn' },
   circles: { 三角形: 'triangle.svg', 円: 'circle.svg' },
   crystal: { 六角形: 'hexagon.svg', 八角形: 'octagon.svg' },
   signal: { 逆三角形: 'yield.svg', ひし形: 'diamond.svg' },
@@ -103,6 +77,255 @@ const illustrations = {
   weather: { 反時計回り: 'counterclockwise.svg', 時計回り: 'clockwise.svg' },
   'coin-flip': { '２分の１': 'fraction-2.svg', '３分の１': 'fraction-3.svg' },
   blue: { 赤い光: 'red.svg', 青い光: 'blue.svg' },
+}
+
+// Keys name a question's subject or the two objects being compared.
+// A shared subject keeps the photos neutral for answers such as numbers.
+const photos = {
+  river: { 信濃川: 'shinano', 利根川: 'tone' },
+  'panda-tail': 'red-panda',
+  station: { ホーム: 'platform', ゲレンデ: 'ski-run' },
+  peach: { きびだんご: 'kibi', みたらしだんご: 'mitarashi' },
+  pier: { ゴリラ: 'gorilla', コアラ: 'koala' },
+  autumn: { 秋: 'maple', 春: 'sakura' },
+  fruit: { レーズン: 'raisins', プルーン: 'prunes' },
+  snowman: 'snowman',
+  cap: 'baseball',
+  koi: { こいのぼり: 'koinobori', ひな人形: 'hina' },
+  eiffel: { パリ: 'eiffel', ロンドン: 'london' },
+  whisk: { 茶せん: 'chasen', しゃもじ: 'paddle' },
+  lamp: { ヘッドライト: 'headlamp', ランタン: 'lantern' },
+  tailor: { 糸: 'thread', 布: 'cloth' },
+  moon: { 月: 'moon', 太陽: 'sun' },
+  piano: 'piano',
+  basket: 'basketball',
+  zebra: { ペンギン: 'penguin', アザラシ: 'seal' },
+  island: { 北海道: 'hokkaido', 沖縄県: 'okinawa' },
+  lion: { ライオン: 'lion', トラ: 'tiger' },
+  rain: 'rainbow',
+  flowers: 'morning-glory',
+  sea: { 塩: 'salt', 砂糖: 'sugar' },
+  shrine: { 鳥居: 'torii', 灯台: 'lighthouse' },
+  crane: { かめは万年: 'turtle', ねこは百年: 'cat' },
+  patrol: { パトカー: 'patrol', 白バイ: 'police-bike' },
+  agari: { お茶: 'green-tea', しょうゆ: 'soy' },
+  arms: { スルメイカ: 'squid', マダコ: 'octopus' },
+  post: 'post',
+  fuji: 'fuji',
+  panda: 'panda',
+  'sc-koala': { コアラ: 'koala', パンダ: 'panda' },
+  'sc-popcorn': { トウモロコシ: 'corn', 大豆: 'soybeans' },
+  'sc-pouch': 'kangaroo',
+  'sc-sun-size': { 太陽: 'sun', 地球: 'earth' },
+  'sc-trunk': 'elephant',
+  'sc-chrysalis': { さなぎ: 'cocoon', 青虫: 'caterpillar' },
+  'sc-rice': 'rice',
+  'sc-moonlight': 'moon',
+  'wd-curtain': { カーテン: 'curtain', カーペット: 'carpet' },
+  'wd-sparks': 'fireworks',
+  'cu-baton': { バトン: 'baton', たすき: 'sash' },
+  'cu-snowboard': { スノーボード: 'snowboard', スキー: 'skis' },
+  'cu-stocking': { くつ下: 'stocking', 手ぶくろ: 'gloves' },
+  'cu-spooky': { ハロウィン: 'halloween', イースター: 'easter' },
+  'cu-maracas': { マラカス: 'maracas', カスタネット: 'castanets' },
+  'cu-melodica': { 鍵盤ハーモニカ: 'melodica', 電子ピアノ: 'keyboard' },
+  'cu-easel': { パレット: 'palette', イーゼル: 'easel' },
+
+  track: { まくらぎ: 'track', ふみきり: 'crossing' },
+  honey: 'bee',
+  yarn: { ヒツジ: 'sheep', ウサギ: 'rabbit' },
+  pyramid: { エジプト: 'giza', ギリシャ: 'athens' },
+  fingers: 'gloves',
+  melon: 'bonito',
+  mile: 'bullet-train',
+  land: 'lava',
+  bell: { 弓: 'violin-bow', ばち: 'sticks' },
+  miso: { 大豆: 'soybeans', 小豆: 'azuki' },
+  weave: { ササ: 'bamboo', ススキ: 'susuki' },
+  oak: { どんぐり: 'acorn', 松ぼっくり: 'pine-cone' },
+  ocean: 'ocean',
+  rocket: 'moon-landing',
+  castle: { しゃちほこ: 'shachi', こま犬: 'komainu' },
+  southern: { 冬: 'snow-scenery', 夏: 'beach' },
+  sun: 'lightning',
+  nuts: 'otter',
+  kick: 'soccer',
+  palette: 'palette',
+  sunflower: 'sunflower',
+  noodles: 'ramen',
+  greeting: 'greeting',
+  buns: 'burger',
+  sunrise: { 東京: 'tokyo-wards', 大阪: 'osaka' },
+  honshu: { 四国: 'shikoku', 北海道: 'hokkaido' },
+  dollar: { カナダ: 'toronto', メキシコ: 'mexico' },
+  nozomi: 'bullet-train',
+  'mud-boat': { タヌキ: 'tanuki', ウサギ: 'rabbit' },
+  'sc-spider': { クモ: 'spider', アリ: 'ant' },
+  'sc-meringue': { 卵白: 'egg-white', 卵黄: 'yolk' },
+  'sc-dolphin': 'dolphin',
+  'sc-peanuts': 'peanuts',
+  'sc-tadpole': 'tadpole',
+  'sc-camel': 'camel',
+  'sc-yeast': 'bread',
+  'wd-ticket': 'ticket',
+  'wd-pencils': 'pencils',
+  'wd-hat': { 笠: 'kasa', 傘: 'umbrella' },
+  'wd-piano': 'piano',
+  'wd-lights': 'stage',
+  'wd-gift': 'gift',
+  'cu-bowling': 'bowling',
+  'cu-voices': 'choir',
+  'cu-august': { 山の日: 'alps', 海の日: 'ocean' },
+  'cu-votive': { 絵馬: 'ema', おみくじ: 'fortune' },
+  'cu-gate-pine': 'kadomatsu',
+  'cu-tap': 'tap',
+
+  whale: { シロナガスクジラ: 'blue-whale', アフリカゾウ: 'elephant' },
+  tube: 'cave',
+  gear: 'gears',
+  harvest: 'potato',
+  mixture: 'sky',
+  tooth: { ホホジロザメ: 'shark', バンドウイルカ: 'dolphin' },
+  bridge: 'akashi',
+  race: { '２位': 'silver', '１位': 'gold' },
+  capital: { キャンベラ: 'canberra', シドニー: 'sydney' },
+  strings: 'guitar',
+  haiku: 'haiku',
+  volley: 'volleyball',
+  maki: 'fuji',
+  silk: { カイコのまゆ: 'silk', ワタの実: 'cotton' },
+  'train-length': 'train',
+  steam: 'steam',
+  sakura: 'sakura',
+  kite: 'kite',
+  'japan-time': 'earth',
+  net: 'pingpong',
+  chop: { ライブラリー: 'library', ブックストア: 'bookshop' },
+  tomato: { ピーマン: 'green-peppers', キュウリ: 'cucumber' },
+  climate: 'earth',
+  'ice-sport': 'curling',
+  teeth: { 豚: 'pig', 牛: 'cow' },
+  sausage: 'frankfurter',
+  milk: { 牛乳: 'milk', '果汁１００％': 'juice' },
+  hawaii: 'beach',
+  metro: { 地下鉄: 'subway', 新幹線: 'bullet-train' },
+  'sc-broccoli': 'broccoli',
+  'sc-polar-bear': 'polar-bear',
+  'sc-jelly': { 生のパイン入り: 'pineapple', 缶詰のパイン入り: 'canned' },
+  'sc-summit': 'everest',
+  'sc-sound': { 海水の中: 'reef', 空気の中: 'sky' },
+  'sc-tea': 'tea-field',
+  'sc-workers': 'bee',
+  'sc-banana': 'bananas',
+  'wd-kara': 'microphone',
+  'wd-shower': 'autumn-rain',
+  'wd-drum': { 太鼓: 'taiko', 笛: 'flute-jp' },
+  'wd-autumns': 'maple',
+  'cu-bells': 'bell',
+  'cu-photo-finish': 'stadium',
+  'cu-yosakoi': { 鳴子: 'naruko', 扇子: 'fan' },
+  'cu-songkran': 'songkran',
+  'cu-lilies': 'lilies',
+  'cu-piano-hammer': 'piano',
+  'cu-tug': { 綱引き: 'tug', 玉入れ: 'beanbags' },
+
+  eruption: 'sakurajima',
+  ruby: { サファイア: 'sapphire', エメラルド: 'emerald' },
+  season: 'earth',
+  plant: 'bamboo',
+  bird: { ハチドリ: 'hummingbird', ツバメ: 'swallow' },
+  darwin: 'galapagos',
+  food: 'kamaboko',
+  counter: 'dresser',
+  vocal: 'orchestra',
+  deep: 'reef',
+  french: { ピレネー山脈: 'pyrenees', アルプス山脈: 'alps' },
+  shoes: 'hurdles',
+  ton: 'scales',
+  pen: 'pencils',
+  lantern: 'fireflies',
+  aztec: { クスコ: 'cusco', リマ: 'lima' },
+  train: 'steam-train',
+  sugar: { てんさい: 'beet', サトウキビ: 'cane' },
+  sketch: 'mist',
+  lift: 'door',
+  chess: 'chess',
+  hand: 'rugby',
+  expedition: { 南極点到達: 'south-pole', エベレスト登頂: 'everest' },
+  'north-city': { ニューヨーク: 'new-york', 東京: 'tokyo-wards' },
+  tower: { 東京タワー: 'tokyo-wards', エッフェル塔: 'eiffel' },
+  udon: { 揚げ玉: 'tenkasu', 油揚げ: 'tofu' },
+  emergency: { '１１９番': 'firetruck', '１１０番': 'patrol' },
+  equator: { シンガポール: 'singapore', ジャカルタ: 'jakarta' },
+  'seven-days': 'calendar',
+  'sc-sugar': { 砂糖: 'sugar', 食塩: 'salt' },
+  'sc-rhino': { サイの角: 'rhino', ゾウの牙: 'tusk' },
+  'sc-jupiter': { 木星: 'jupiter', 地球: 'earth' },
+  'sc-pepper': { 白こしょう: 'white-pepper', 黒こしょう: 'black-pepper' },
+  'sc-egg-spin': { 生卵: 'egg', 固ゆで卵: 'boiled' },
+  'sc-sweet': { イヌ: 'dog', ネコ: 'cat' },
+  'sc-white-chocolate': 'chocolate',
+  'wd-shirt': 'shirt',
+  'wd-role': 'stage',
+  'wd-spring': { 晩秋から初冬: 'maple', 晩冬から初春: 'sakura' },
+  'wd-scope': 'kaleidoscope',
+  'cu-corner': { コーナーキック: 'corner', スローイン: 'throw-in' },
+  'cu-sumo-roof': 'sumo',
+  'cu-puppets': 'bunraku',
+  'cu-poplar': { 木の板: 'oak-panel', 布のキャンバス: 'canvas' },
+  'cu-tuning': { オーボエ: 'oboe', バイオリン: 'violin' },
+  'cu-basket': 'basketball',
+  'cu-finale': 'orchestra',
+  'cu-monuments': { 自由の女神: 'liberty', エッフェル塔: 'eiffel' },
+
+  dust: { 水星: 'mercury', 金星: 'venus' },
+  sky: 'stars',
+  planet: { 金星: 'venus', 水星: 'mercury' },
+  aurum: 'gold-bars',
+  pearl: 'lake',
+  wave: 'tree-ring',
+  victory: 'victoria',
+  mount: { チンボラソ: 'chimborazo', エベレスト: 'everest' },
+  soup: 'kombu',
+  forest: 'giraffe',
+  coral: { クラゲ: 'jellyfish', ヒトデ: 'starfish' },
+  flower: 'strawberries',
+  rings: 'stadium',
+  stone: 'coal',
+  flute: { フルート: 'flute', ホルン: 'horn' },
+  swim: { 背泳ぎ: 'backstroke', バタフライ: 'butterfly' },
+  peace: 'pearl',
+  rock: { トパーズ: 'topaz', 蛍石: 'fluorite' },
+  seasonal: 'milky-way',
+  needle: 'ocean',
+  ring: 'handshake',
+  'lake-size': { 琵琶湖: 'lake-biwa', 東京２３区: 'tokyo-wards' },
+  'island-count': { 宮古島: 'miyako', 石垣島: 'ishigaki' },
+  austria: { オーストリア: 'vienna', 北海道: 'hokkaido' },
+  roe: 'roe',
+  cleopatra: { 初の月面着陸: 'moon-landing', 大ピラミッド完成: 'giza' },
+  billion: 'clock',
+  friday: 'calendar',
+  'sc-fungi': 'shiitake',
+  'sc-humidity': { 乾いた空気: 'desert', 湿った空気: 'mist' },
+  'sc-vitamin': { 赤ピーマン: 'red-pepper', 皮つきレモン: 'lemon' },
+  'sc-flamingo': 'flamingo',
+  'sc-cricket': 'cricket',
+  'sc-lightning': { 雷の通り道: 'lightning', 火山の溶岩: 'lava' },
+  'sc-yolk': { 黄身: 'yolk', 白身: 'egg-white' },
+  'wd-bag': { ランドセル: 'satchel', リュックサック: 'backpack' },
+  'wd-reading': 'jubako',
+  'wd-plug': { 同意: 'handshake', 差し込み口: 'socket' },
+  'wd-pass': { 峠: 'pass', 峰: 'alps' },
+  'wd-sewing': 'sewing',
+  'wd-pole': 'boat',
+  'wd-chips': { 木の削りくず: 'shavings', 舞台の幕: 'curtain' },
+  'cu-silver': { 銀メダル: 'silver', 金メダル: 'gold' },
+  'cu-hotline': 'tape',
+  'cu-red-white': 'radio',
+  'cu-lowest': 'piano',
+  'cu-pavilion': { 銀閣: 'ginkaku', 金閣: 'kinkaku' },
+  'cu-court-games': { バスケットボール: 'basketball', バレーボール: 'volleyball' },
 }
 const featured = ['deck', 'noodles', 'teeth', 'expedition', 'lake-size']
 const classic = ['river', 'oak', 'whale', 'ruby', 'dust']
@@ -147,8 +370,8 @@ const lines = new Map(
 export function answerLines(text) {
   return lines.get(text) || [text]
 }
-function imageFor(row, label) {
-  const file = illustrations[row.id][label]
+function imageFor(picture, label) {
+  const file = typeof picture === 'string' ? picture : picture[label]
   return './answers/' + file + (file.endsWith('.svg') ? '' : '.webp')
 }
 
@@ -171,7 +394,7 @@ export function warmAnswers(pool, recent = []) {
   const row = firstQuestion(pool, recent)
   if (!row || typeof Image === 'undefined') return
   for (const label of [row.correct, row.wrong]) {
-    const src = imageFor(row, label)
+    const src = imageFor(photos[row.id] || illustrations[row.id], label)
     if (pictures.has(src)) continue
     const img = new Image()
     pictures.set(src, img)
@@ -208,11 +431,12 @@ function inkFor(q, images) {
   return ''
 }
 
-function draw(candidates, random) {
+function draw(candidates, random, withPhoto = true) {
   const q = candidates[Math.floor(random() * candidates.length)]
   const right = random() < 0.5 ? -1 : 1
   const options = right === 1 ? [q.wrong, q.correct] : [q.correct, q.wrong]
-  const images = illustrations[q.id] && options.map((label) => imageFor(q, label))
+  const picture = (withPhoto && photos[q.id]) || illustrations[q.id]
+  const images = picture && options.map((label) => imageFor(picture, label))
   return { ...q, right, options, images, art: artFor(q.id, images), tone: inkFor(q, images) }
 }
 
@@ -229,38 +453,74 @@ function theme(q) {
   return q.category
 }
 
-// Reserve constrained slots first. Share one random offset across legs to
-// spread the remaining pictures over runs without exhausting them early.
+// Plan the five slots before shuffling the choices. Counting actual WebP
+// subjects here keeps diagram cards from displacing a photo. Drawing more
+// often from the fullest pools spreads the photos across a complete cycle.
+function planCards(recent, random) {
+  const legs = bank.map((pool, stage) => {
+    const rows = available(pool, recent, true)
+    const photo = rows.filter((q) => photos[q.id])
+    const plain = rows.filter((q) => !photos[q.id])
+    const share = photo.length / rows.length
+    // Keep fixed introductions at the ends. A little variation between
+    // mixed pools keeps the same three legs from always getting a photo.
+    let priority
+    if (!plain.length) priority = featured.includes(rows[0].id) ? 3 : 2
+    else if (!photo.length) priority = random() - (rows.length === 1 ? 3 : 2)
+    else priority = share + (random() - 0.5) * 0.3
+    return { stage, rows, photo, plain, share, priority }
+  })
+  const expected = legs.reduce((n, leg) => n + leg.share, 0)
+  const count = Math.min(4, Math.max(3, Math.floor(expected + random())))
+  return legs
+    .sort((a, b) => b.priority - a.priority)
+    .map(({ stage, rows, photo, plain }, index) => {
+      const withPhoto = index < count
+      // A migrated or heavily practised history may leave only one type.
+      // Photo cards all work as text or diagrams too. In the opposite case,
+      // take the oldest eligible subject only when three can't be dealt.
+      let choices = withPhoto ? photo : plain
+      if (!choices.length) {
+        const pool = bank[stage].filter((q) => photos[q.id])
+        choices = withPhoto ? available(pool, recent, false) : rows
+      }
+      return { stage, rows: choices, withPhoto }
+    })
+}
+
 export function deal(recent = [], random = Math.random) {
   const deck = []
   const themes = new Set(),
     labels = new Set(),
     artwork = new Set()
-  const legs = bank.map((pool, stage) => ({ stage, rows: available(pool, recent, true) }))
-  function distinct(q) {
-    if (labels.has(q.correct) || labels.has(q.wrong)) return false
-    return !illustrations[q.id] || Object.values(illustrations[q.id]).every((file) => !artwork.has(file))
-  }
-  let offset = random()
-  // Give a first visit priority over replay prompts. A player can reach the
-  // final lake question on precisely the run the jungle would also show it.
+  // Carry the fractional chance forward so comparisons and shared
+  // subjects both get slots, without exhausting the rarer type first.
+  let pairOffset = random()
+  // Reserve first visits before constrained replays (e.g. two lake cards).
   const rank = ({ rows }) => (rows.length === 1 && featured.includes(rows[0].id) ? 0 : rows.length)
-  for (const { stage, rows } of legs.sort((a, b) => rank(a) - rank(b))) {
-    let unused = rows.filter(distinct)
-    if (!unused.length && rows.length === 1) unused = available(bank[stage], recent, false).filter(distinct)
-    const different = unused.filter((q) => !themes.has(theme(q)))
-    const choices = different.length ? different : unused.length ? unused : rows
-    const photos = choices.filter((q) => illustrations[q.id])
-    let pool = choices
-    if (photos.length && photos.length < choices.length) {
-      offset += photos.length / choices.length
-      pool = offset >= 1 ? photos : choices.filter((q) => !illustrations[q.id])
-      offset %= 1
+  for (const { stage, rows, withPhoto } of planCards(recent, random).sort((a, b) => rank(a) - rank(b))) {
+    function distinct(q) {
+      if (labels.has(q.correct) || labels.has(q.wrong)) return false
+      const picture = (withPhoto && photos[q.id]) || illustrations[q.id]
+      return !picture || [q.correct, q.wrong].every((label) => !artwork.has(imageFor(picture, label)))
     }
-    const q = draw(pool, random)
+    let unused = rows.filter(distinct)
+    if (!unused.length && rows.length === 1)
+      unused = available(bank[stage], recent, false).filter(
+        (q) => !!photos[q.id] === withPhoto && distinct(q),
+      )
+    const different = unused.filter((q) => !themes.has(theme(q)))
+    let candidates = different.length ? different : unused.length ? unused : rows
+    if (withPhoto) {
+      const comparisons = candidates.filter((q) => typeof photos[q.id] === 'object')
+      pairOffset += comparisons.length / candidates.length
+      candidates = pairOffset >= 1 ? comparisons : candidates.filter((q) => typeof photos[q.id] === 'string')
+      pairOffset %= 1
+    }
+    const q = draw(candidates, random, withPhoto)
     themes.add(theme(q))
     for (const label of q.options) labels.add(label)
-    if (q.images) for (const file of Object.values(illustrations[q.id])) artwork.add(file)
+    if (q.images) for (const file of q.images) artwork.add(file)
     deck[stage] = q
   }
   return deck

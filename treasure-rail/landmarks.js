@@ -130,8 +130,14 @@ export function canopy(batch, s, rand, branch) {
       }
     }
     for (const [side, p] of shoots) {
-      const crown = at(side * 3.94, 5.27, strand ? -0.32 : 0.68)
-      batch.beam(at(side * 4.18, 0.2), crown, 0.33, 0.39, 1, 0.77, 0)
+      const crown = at(side * 3.94, 5.27, 0.34)
+      if (!strand) {
+        // Both vines wrap the same trunk. The root reaches the riverbed
+        // even where the far bank has peeled away from the fork.
+        const bend = at(side * 4.31, 2.8, 0.68)
+        batch.beam(at(side * 4.65, -1.8, 0.49), bend, 0.45, 0.48, 1, 0.63, 0)
+        batch.beam(bend, crown, 0.33, 0.39, 1, 0.77, 0)
+      }
       batch.beam(crown, p, 0.19, 0.22, 1, 0.83, 0)
       for (let j = 0; j < 5; j++)
         blade(batch, p, j * 1.26 + 0.9 * rand(), 3 + rand() * 2.7, -1 + rand(), 0.82, rand(), rand)
@@ -324,6 +330,14 @@ export function bores(batch, leg, rand) {
             )
           const high = at(x, 4.85 + rand() * 0.8)
           batch.beam(at(x * 1.22, 1.6), high, 0.27, 0.29, 1, 0.63, 0)
+          // At the mouth the two banks spread apart. Let their crowns
+          // reach over the open water, keeping the rail level clear.
+          if (n >= 12 && n <= 30 && n % 6 === 0) {
+            const tip = at(k * 0.83, 3.68 + rand() * 0.82, 1.1)
+            batch.beam(high, tip, 0.2, 0.23, 1, 0.86, 0)
+            for (let j = 0; j < 9; j++)
+              blade(batch, tip, j * 0.7, 2.4 + rand() * 1.65, rand() - 0.45, 0.69, rand(), rand, j % 4 === 0)
+          }
           for (let j = 0; j < 6; j++)
             blade(batch, high, j * 1.045, 2.1 + rand() * 3.25, rand() - 1.4, 0.77, rand(), rand)
         }

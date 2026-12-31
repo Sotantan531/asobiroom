@@ -48,13 +48,34 @@ export const passageLight = `
    return mix(colour,shadeColour(),shade*(1.-reflected*(1.-cover*cover)));
  }
 `
+export const jungleLight = `
+ ${passageLight}
+ uniform sampler2D flow;
+ // The same sight line must converge to the same colour through a gap in
+ // the canopy, along a branch and on the far bank. Apply this *after*
+ // specular light and leaf rims so neither can outline the track ahead.
+ vec3 underCanopy(vec3 colour, vec3 eyeDir, float dist, float clearing){
+   if(woodland==0.||clearing==1.)return colour;
+   float overhead=smoothstep(.03,.4,-eyeDir.y);
+   float depth=woodland*(1.-clearing)*smoothstep(7.4+2.6*overhead,${tuning.jungleShade.toFixed(1)},dist);
+   // Broken light in the treetops, anchored to the world. Use only the
+   // viewing ray here, never the position of a wall, tree or rail.
+   vec2 uv=eyeDir.xz/(1.35-eyeDir.y)+cameraPosition.xz*.0009;
+   vec3 crown=texture2D(flow,uv*.91).rgb;
+   float gap=dot(crown,vec3(.54,.32,.14))-.5;
+   float light=smoothstep(-.015,.49,-eyeDir.y+gap*.24);
+   vec3 distant=vec3(.024,.080,.055)*(1.+.8*gap)+vec3(.075,.19,.075)*light;
+   distant=mix(distant,vec3(.72,.94,.87),light*light);
+   return mix(colour,distant,depth);
+ }
+`
 const fragmentShader = `
-uniform sampler2D rock,flow,wood;
+uniform sampler2D rock,wood;
 uniform mat4 modelMatrix;
 uniform float clock,air,range,sight,immersion,bridge,pool,ripple,gorge;
 uniform vec2 slope,impact;
 uniform vec3 haze;
-${passageLight}
+${jungleLight}
 varying vec3 pos,N,f;
 varying vec2 tex;
 void main(){
@@ -261,7 +282,7 @@ void main(){
    if(materialId==12.)blue=mix(blue,col,.56*(1.-smoothstep(10.,22.,dist)));
    exposed=mix(exposed,blue,immersion);
  }
- gl_FragColor=vec4(exposed,1.);
+ gl_FragColor=vec4(underCanopy(exposed,V,dist,gorge),1.);
 }`
 export async function surfaces() {
   const textures = await Promise.all(
