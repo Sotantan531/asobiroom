@@ -1,6 +1,6 @@
-# トロッコアドベンチャー　問題と確認資料
+# 2択ラッシュ　問題と確認資料
 
-[問題データ](../treasure-rail/questions.mjs)は全1,250問。前版の1,200問から869問を外し、331問を残して919問を新たに作った。残したうち225問は問題文または選択肢も書き直した。問題のIDは履歴の照合に使う。同じ題材なら、出す区間を変えてもIDを引き継ぐ。
+[問題データ](../treasure-rail/questions.mjs)は全1,325問。前版の1,250問を保ったまま、曲の中で言葉を繰り返す回数などを当てる二択を75問加えた。問題のIDは履歴の照合に使う。同じ題材なら、出す区間を変えてもIDを引き継ぐ。
 
 ## 選び方
 
@@ -8,9 +8,9 @@
 
 提供された画面と[出題の紹介](https://goodiesyep.livedoor.blog/archives/26656275.html)、[放送内容の記録](https://tv-watch.net/neputorokko)、[制作陣のインタビュー](https://news.mynavi.jp/article/20200817-nepleague/)から、短い比較、うろ覚えのことば、絵を見て迷える二択の出し方を参考にした。
 
-- 1区間250問。写真風の画像を使う問題を各175問、全体で875問用意した。うち134問は左右に違う写真を使う。ほかに図版10問、文字のみ365問。画像は生成したイメージで、大きさや縮尺、正確な外観を示す資料には使わない。
+- 1区間265問。写真風の画像を使う問題を各185問、全体で925問用意した。うち134問は左右に違う写真を使う。ほかに図版10問、文字のみ390問。画像は生成したイメージで、大きさや縮尺、正確な外観を示す資料には使わない。
 - [抽選処理](../treasure-rail/quiz.mjs)は5問のうち3〜4問に写真を割り当てる。図版は写真の数に含めない。答えが左右入れ替わると画像も入れ替わる。片方でも読み込めない場合は両方とも文字表示に戻す。
-- 未出題の問題を優先し、同じ冒険で選択肢、写真、話題の重複を避ける。履歴に残すのは実際に出した分だけ。途中で失敗しても、まだ出ていない先の区間の問題が消費されることはない。旧版や練習で履歴が偏った場合は、足りない写真を古い履歴から補うことがある。
+- 未出題の問題を優先し、同じ冒険で選択肢、写真、話題の重複を避ける。履歴に残すのは実際に出した分だけ。途中で失敗しても、まだ出ていない先の区間の問題が消費されることはない。前版や練習で履歴が偏り、未出題の問題が曲の回数だけになった区間や写真が足りない区間には、古い履歴からほかの題材を補う。
 - 1回の回答時間は7.5秒。設問は20文字以内。解説に差や由来を示し、統計は調査時点、スポーツは種目や計測区間を確かめる。世界記録や店舗数などは更新時に再確認する。曲中の回数は記載した資料の集計に従う。別の歌い方、ライブ版、替え歌などでは異なる場合がある。
 - 参考資料は編集用。ゲーム内で外部サイトから画像、音源、回答を取得する処理はない。歌詞の続きや音を再生して回数を数えさせる仕組みもない。
 
@@ -19,12 +19,98 @@
 | 区間 | 問題文 | 候補（表示順はランダム） | ID |
 |---|---|---|---|
 | 1 | 野球とボウリング、距離が長いのは？ | 投手板〜ホーム ／ ライン〜１番ピン | `close-001` |
-| 2 | 『犬のおまわりさん』１番で猫は何回鳴く？ | ８回 ／ ４回 | `song-001` |
+| 2 | 『ＩＲＩＳ　ＯＵＴ』で曲名は何回？（一例） | ３回 ／ １回 | `encore-iris` など４問から１問 |
 | 3 | 日本のセブン１号店で最初に売れた物は？ | サングラス ／ おにぎり | `shop-001` |
 | 4 | シロナガスクジラが誕生。長いのは？ | 赤ちゃんの全長 ／ 大人のキリンの背 | `bio-016` |
 | 5 | １９８３年、３か月早く登場したのは？ | 東京ディズニーランド ／ 初代ファミコン | `then-001` |
 
+2問目は米津玄師『IRIS OUT』、Creepy Nuts『オトノケ』、M!LK『爆裂愛してる』、優里『ドライフラワー』から1問。4曲のいずれも未出題なら既存のセーブでも対象になる。実際に1曲を出題すると、ほかの3曲は通常の抽選対象になる。童謡の問題も引き続き出題される。
+
 続いて札の枚数、麺の硬さ、永久歯、探検の達成順、面積の5題が各区間に登場する。新しい履歴がある場合は、見たことのある問題を飛ばして抽選に進む。
+
+## ヒット曲・定番曲の回数を当てる75問
+
+曲名と同じ言葉を何回歌うか、サビで何回続けるか、どちらの言葉を多く歌うかを扱う。各区間15問のうち10問に写真風の絵を使用。曲の一部を数えるときは「冒頭」「サビ」「2番」など範囲を絞り、連続数と曲全体の回数を区別した。回数に資料による揺れがあるものは近い概数で選べる場合に限る。
+
+同じ冒険では、今回加えた75問と既存の曲の回数に関する8問から合わせて最大1問。実際に表示した問題の履歴に応じて間隔をあける。前の1,250問をすべて遊んでいても、ほかの区間に未出題の曲があれば優先する。出題資料は数値や数え方を確かめるためのもので、音源や歌詞をゲームに収録しない。
+
+| ID | 曲・アーティスト | 数えたもの | 確認資料 |
+|---|---|---|---|
+| `encore-shika` | シカ色デイズ ／ シカ部 | アニメ名（イントロの回数） | [mikiki.tokyo.jp](<https://mikiki.tokyo.jp/articles/-/38637>)、[realsound.jp](<https://realsound.jp/movie/2024/07/post-1728187.html>) |
+| `encore-kaiju` | 怪獣の花唄 ／ Vaundy | 花唄（曲全体） | [newsdig.tbs.co.jp](<https://newsdig.tbs.co.jp/articles/-/2359005?display=1>)、[sponichi.co.jp](<https://www.sponichi.co.jp/entertainment/news/2025/12/15/articles/20251215s00041000057000c.html>)、[note.com](<https://note.com/music_turu/n/n7ac15b66edb6>) |
+| `encore-kawaii` | かわいいだけじゃだめですか？ ／ CUTIE STREET | タイトルと同じセリフの回数 | [strmweb.jp](<https://strmweb.jp/archives/14857/2>)、[note.com](<https://note.com/music_anatomy/n/n56edf0c015ac>) |
+| `encore-ice` | 愛♡スクリ～ム！ ／ AiScReam | 何が好き（間奏の掛け合いにある同じ質問） | [note.com](<https://note.com/keitarocomp/n/n9de1db9333e3>)、[infinity-discoveries.site](<https://www.infinity-discoveries.site/%E4%BD%95%E3%81%8C%E5%A5%BD%E3%81%8D%E3%83%81%E3%83%A7%E3%82%B3%E3%83%9F%E3%83%B3%E3%83%88%E3%82%88%E3%82%8A%E3%82%82%E3%81%82%E3%81%AA%E3%81%9F%E3%81%AE%E5%85%83%E3%83%8D%E3%82%BF%E3%81%AF%EF%BC%9F>)、[note.com](<https://note.com/jolly_sage628/n/n7b0654896337>) |
+| `encore-hakujitsu` | 白日 ／ King Gnu | 曲名（曲全体） | [rockinon.com](<https://rockinon.com/news/detail/184656>) |
+| `encore-march` | 3月9日 ／ レミオロメン | 卒業（全曲での「卒業」の登場回数） | [nayutas.net](<https://nayutas.net/school/tokorozawa/blog/75353>)、[worklife-carrer.hatenablog.com](<https://worklife-carrer.hatenablog.com/entry/2024/09/29/171944>)、[encount.press](<https://encount.press/archives/427315>) |
+| `encore-sunflower` | ひまわりの約束 ／ 秦基博 | ２つの名詞の回数を比較 | [seeek.world](<https://seeek.world/artists/hatamotohiro/meanings/himawarinoyakusoku>)、[cinra.net](<https://www.cinra.net/article/interview-201509-hatamotohiro>) |
+| `encore-ufo` | UFO ／ ピンク・レディー | 宇宙人（曲中の「宇宙人」という単語の登場回数） | [bunshun.jp](<https://bunshun.jp/articles/-/5214>)、[reminder.top](<https://reminder.top/293790777>) |
+| `encore-frozen` | Let It Go ／ Idina Menzel | 劇中の英語版で、サビ１回あたりの曲名 | [businessinsider.jp](<https://www.businessinsider.jp/article/280087>)、[businessinsider.com](<https://www.businessinsider.com/let-it-go-frozen-10-years-catchy-experts-2023-12>) |
+| `encore-ppap` | PPAP ／ ピコ太郎 | pen（通常版・１語） | [ja.wikipedia.org](<https://ja.wikipedia.org/wiki/ペンパイナッポーアッポーペン>) |
+| `encore-usse` | うっせぇわ ／ Ado | うっせぇ（サビ冒頭の連続回数） | [kozuehinatsu.com](<https://kozuehinatsu.com/ado-usseewa-review>) |
+| `encore-bansan` | 晩餐歌 ／ tuki. | 何万回（曲全体） | [onrange-insights.com](<https://onrange-insights.com/bansanka32>)、[zigzag-music.jp](<https://zigzag-music.jp/column/13189>)、[media.kyoto-seika.ac.jp](<https://media.kyoto-seika.ac.jp/yoikurage/2024/09/21/%E3%80%8C%E6%99%A9%E9%A4%90%E6%AD%8C%E3%80%8Dby-tuki-2>) |
+| `encore-dragon` | Dragon Night ／ SEKAI NO OWARI | Dragon Night（サビの冒頭で続けて曲名を歌う回数） | [wedge.ismedia.jp](<https://wedge.ismedia.jp/articles/-/4683?layout=b>)、[ej.alc.co.jp](<https://ej.alc.co.jp/tag/CULTURE/20200514-nelson-babin-coy-5>) |
+| `encore-sukima` | 全力少年 ／ スキマスイッチ | 全力少年（曲名どおり４文字を連続して歌う回数） | [koharu.ifdef.jp](<https://koharu.ifdef.jp/dataside/8111064.html>)、[oricon.co.jp](<https://www.oricon.co.jp/news/2393208/full>) |
+| `encore-last` | Last Christmas ／ ワム！ | サビ（冒頭の連続回数） | [soundstudiesblog.com](<https://soundstudiesblog.com/2020/01/06/the-queerness-of-whams-last-christmas>) |
+| `encore-iris` | IRIS OUT ／ 米津玄師 | アイリスアウト（曲全体） | [musubikik.com](<https://musubikik.com/entry/2025/12/27/200918>)、[note.com](<https://note.com/basilisk_konami/n/n7611bfefe4af>) |
+| `encore-otonoke` | オトノケ ／ Creepy Nuts | ハイレタ（一度に続ける回数） | [p-sblog.site](<https://p-sblog.site/otonoke-syramanhaireta>)、[note.com](<https://note.com/hiphop_lover/n/n2cb4eba0978c>) |
+| `encore-love` | 爆裂愛してる ／ M!LK | サビで「愛」を続ける回数 | [biteki.com](<https://www.biteki.com/life-style/others/2109639>)、[realsound.jp](<https://realsound.jp/2026/02/post-2318692.html>)、[note.com](<https://note.com/rinne1524/n/n11e2dfcb657a>) |
+| `encore-dry` | ドライフラワー ／ 優里 | きっと（サビの連続回数） | [hmsosaka.com](<https://hmsosaka.com/blog/song1>)、[note.com](<https://note.com/music_anatomy/n/n71b30da72607>) |
+| `encore-disco` | チョコレイト・ディスコ ／ Perfume | チョコレイト・ディスコ（全曲で曲名を歌う回数） | [plastic21g.hatenablog.com](<https://plastic21g.hatenablog.com/entry/2016/11/19/173144>) |
+| `encore-sakura` | 桜坂 ／ 福山雅治 | 桜坂（全曲での「桜坂」の登場回数） | [dkkaraoke.co.jp](<https://www.dkkaraoke.co.jp/singing/songpower/topics12.html>) |
+| `encore-radiofish` | PERFECT HUMAN ／ RADIO FISH | NA KA TA（最初の決めぜりふ直前の「中田」の連呼回数） | [basement-times.com](<https://basement-times.com/post-15069>)、[prtimes.jp](<https://prtimes.jp/main/html/rd/p/000000651.000002747.html>) |
+| `encore-kabuto` | カブトムシ ／ aiko | かぶとむし（曲名の言葉を歌う回数。表記違いを含む） | [seeek.world](<https://seeek.world/artists/aiko/meanings/kabutomushi>)、[idol.jonnymusic.net](<https://idol.jonnymusic.net/2019/01/02/132521>)、[note.com](<https://note.com/3syuume/n/naf9cc14e9d77>) |
+| `encore-pop` | POP! ／ NAYEON | POP（全曲・単語） | [kpopstarz.com](<https://www.kpopstarz.com/articles/310128/20221112/5-k-pop-tracks-that-put-title-on-loop-that-that-pop-more.htm>) |
+| `encore-shark` | Baby Shark ／ Pinkfong | Baby Shark（英語版・冒頭の赤ちゃんのパート） | [thedailybeast.com](<https://www.thedailybeast.com/the-science-of-why-baby-shark-is-so-freaking-catchy>) |
+| `encore-suki` | すきっ！〜超ver.〜 ／ 超ときめき♡宣伝部 | すき（曲全体） | [vanitymix.jp](<https://www.vanitymix.jp/music/toki-sen-2>)、[natalie.mu](<https://natalie.mu/music/pp/choutokisen04>)、[natalie.mu](<https://natalie.mu/music/news/276081>) |
+| `encore-subtitle` | Subtitle ／ Official髭男dism | 重ねて（２番の連続回数） | [takahiroarai.me](<https://takahiroarai.me/higedan-subtitle>)、[column-usukuti.hatenadiary.jp](<https://column-usukuti.hatenadiary.jp/entry/2022/10/17/013650>)、[note.com](<https://note.com/moto_z/n/n54677c7dcf35>) |
+| `encore-poppo` | 六本木〜GIROPPON〜 ／ 鼠先輩 | 「ぽ」の概数。２０９回、２１５回の両方を含める | [ameblo.jp](<https://ameblo.jp/inoueno2000/entry-12892704053.html>)、[ja.wikipedia.org](<https://ja.wikipedia.org/wiki/%E9%BC%A0%E5%85%88%E8%BC%A9>)、[float-space.hatenablog.com](<https://float-space.hatenablog.com/entry/2017/03/02/222225>) |
+| `encore-kiss` | もう一度キスしたかった ／ B’z | もう一度キスしたかった（全曲で曲名を歌う回数） | [bztakkoshi.com](<https://bztakkoshi.com/tsubasa-honda-introduces-one-more-kiss>)、[nihonngokyoushi-naniwanikki.blog.jp](<https://nihonngokyoushi-naniwanikki.blog.jp/archives/83403060.html>) |
+| `encore-cruel` | Cruel Summer ／ Taylor Swift | Cruel Summer（全曲・曲名全体） | [reports.hitsongsdeconstructed.com](<https://reports.hitsongsdeconstructed.com/2025/01/07/cruel-summer-deconstructed-sample-report>)、[songfacts.com](<https://www.songfacts.com/facts/taylor-swift/end-game>)、[universal-music.co.jp](<https://www.universal-music.co.jp/taylor-swift/news/2020-12-11>) |
+| `encore-bai` | 倍倍FIGHT! ／ CANDY TUNE | 文字「倍」の出現数 | [note.com](<https://note.com/quiet_jacana3880/n/ncd563ee3b144>)、[note.com](<https://note.com/medleymaker/n/nb82b11be6744>)、[xtrend.nikkei.com](<https://xtrend.nikkei.com/atcl/contents/18/01029/00112>) |
+| `encore-metsu` | 好きすぎて滅！ ／ M!LK | ぎゅん（サビタイトル前の連続回数） | [mezamashi.media](<https://mezamashi.media/articles/-/300024>)、[note.com](<https://note.com/ssnsk__/n/n26c47cc6b161>)、[note.com](<https://note.com/music_anatomy/n/n4c07af91fa29>) |
+| `encore-takarajima` | 新宝島 ／ サカナクション | 歌唱時の反復。印刷された回数とは異なる | [note.com](<https://note.com/kozounosenkichi/n/n9c1af8bfe682>)、[action-life.blog](<https://action-life.blog/new-treasure-island>) |
+| `encore-idol` | アイドル ／ YOASOBI | 嘘（２番（他メンバーの視点のみ）） | [cinema.ne.jp](<https://cinema.ne.jp/article/detail/51389>)、[worklife-carrer.hatenablog.com](<https://worklife-carrer.hatenablog.com/entry/2024/09/28/065329>) |
+| `encore-serasera` | ケセラセラ ／ Mrs. GREEN APPLE | サビ（冒頭のサビとラストの２回を含むサビの総数） | [vocal-range.com](<https://vocal-range.com/archives/post-9903.html>)、[nicetossy.com](<https://nicetossy.com/2023/06/29/que-sera-sera-mrsgreenapple>)、[stepupkaraoke.com](<https://stepupkaraoke.com/song-introduction/mrs-green-apple/que-sera-sera>) |
+| `encore-sora` | 空も飛べるはず ／ スピッツ | 奇跡（曲中の「奇跡」の登場回数） | [goupthenight.hatenablog.com](<https://goupthenight.hatenablog.com/entry/2016/09/10/153728>) |
+| `encore-poison` | POISON 〜言いたい事も言えないこんな世の中は〜 ／ 反町隆史 | POISON（全曲で「POISON」と歌う回数） | [note.com](<https://note.com/nabetobisco/n/na29c3fdca09a>)、[oricon.co.jp](<https://www.oricon.co.jp/news/2199062/full>) |
+| `encore-sas` | 勝手にシンドバッド ／ サザンオールスターズ | 時刻を尋ねる掛け合い（１回の掛け合いで時刻を尋ねる連続回数） | [ameblo.jp](<https://ameblo.jp/rljp/entry-12682409012.html>) |
+| `encore-call` | Call Me Maybe ／ Carly Rae Jepsen | Call Me Maybe（全曲・曲名全体） | [vox.com](<https://www.vox.com/2015/3/2/8135103/carly-rae-jepsen-i-really-like-you>) |
+| `encore-sugar` | Sugar ／ Maroon 5 | Sugar（全曲・単語） | [songfacts.com](<https://www.songfacts.com/facts/maroon-5/sugar>) |
+| `encore-specialz` | SPECIALZ ／ King Gnu | NO（一度に続ける回数） | [nashikoe.com](<https://nashikoe.com/14940>)、[saluteproject.com](<https://saluteproject.com/2023/09/03/specialz>)、[seeek.world](<https://seeek.world/artists/king-gnu/meanings/specialz>) |
+| `encore-gunjo` | 群青 ／ YOASOBI | 好きな（曲全体） | [note.com](<https://note.com/shiba710/n/n7bd26898ae9e>) |
+| `encore-uninstall` | アンインストール ／ 石川智晶 | アンインストール（全曲で曲名を歌う回数） | [tokyo-sports.co.jp](<https://www.tokyo-sports.co.jp/articles/-/351991>)、[ja.wikipedia.org](<https://ja.wikipedia.org/wiki/%E3%82%A2%E3%83%B3%E3%82%A4%E3%83%B3%E3%82%B9%E3%83%88%E3%83%BC%E3%83%AB_(%E7%9F%B3%E5%B7%9D%E6%99%BA%E6%99%B6%E3%81%AE%E6%9B%B2)>) |
+| `encore-bouquet` | 花束 ／ back number | サビの出だし（全曲でサビ冒頭の同じ一節が出る回数） | [popurabuyori.me](<https://www.popurabuyori.me/entry/backnumber-bouquet>) |
+| `encore-work` | Work ／ Rihanna ft. Drake | work（全曲・単語） | [songfacts.com](<https://www.songfacts.com/facts/rihanna/work>)、[songfacts.com](<https://www.songfacts.com/facts/fifth-harmony/work-from-home>) |
+| `encore-aonatsu` | 青と夏 ／ Mrs. GREEN APPLE | 映画（映画であることを否定する回数） | [rockinon.com](<https://rockinon.com/news/detail/194151>) |
+| `encore-fujii` | 死ぬのがいいわ ／ 藤井風 | 曲名（曲全体） | [forbesjapan.com](<https://forbesjapan.com/articles/detail/50744>) |
+| `encore-show` | 唱 ／ Ado | ヤー（掛け声の連続回数） | [moavl.net](<https://moavl.net/voice_training/11120.html>)、[ameblo.jp](<https://ameblo.jp/cleanup-time/entry-12831687816.html>)、[spitz-diving.com](<https://spitz-diving.com/ado-show-meaning-translation>) |
+| `encore-star` | スターマイン ／ Da-iCE | 花火（曲全体） | [note.com](<https://note.com/monologue46/n/nf4a16becdf11>)、[note.com](<https://note.com/nukumizu_yutaka/n/n0496b06f4275>)、[billboard-japan.com](<https://www.billboard-japan.com/d_news/detail/117247/2>) |
+| `encore-yah` | YAH YAH YAH ／ CHAGE and ASKA | YAH（最初のサビ１回分の連呼） | [japanesepops.hatenablog.com](<https://japanesepops.hatenablog.com/entry/008_CandA>)、[worklife-carrer.hatenablog.com](<https://worklife-carrer.hatenablog.com/entry/2024/12/31/102651>) |
+| `encore-benji` | 丸ノ内サディスティック ／ 椎名林檎 | ベンジー（全曲での「ベンジー」の登場回数） | [prtimes.jp](<https://prtimes.jp/main/html/rd/p/000000221.000033607.html>)、[gakumado.mynavi.jp](<https://gakumado.mynavi.jp/gmd/articles/80295>) |
+| `encore-xmas` | クリスマスソング ／ back number | クリスマス（曲中で「クリスマス」を歌う回数） | [ongakunojouhou.com](<https://www.ongakunojouhou.com/entry/2022/02/21/223842>)、[natalie.mu](<https://natalie.mu/music/pp/backnumber06>) |
+| `encore-shake` | Shake It Off ／ Taylor Swift | Shake It Off（全曲・曲名全体） | [songfacts.com](<https://www.songfacts.com/facts/taylor-swift/shake-it-off>) |
+| `encore-havana` | Havana ／ Camila Cabello ft. Young Thug | na（全曲・独立した掛け声） | [hitsongsdeconstructed.com](<https://www.hitsongsdeconstructed.com/hsd_wire/ooh-na-na-havanas-hook-maximization-techniques-deconstructed>) |
+| `encore-tuna` | Super Tuna ／ JIN | 참치（フル版・全曲・単語） | [tenasia.co.kr](<https://www.tenasia.co.kr/article/2024102338534>)、[kstyle.com](<https://kstyle.com/article.ksn?articleNo=2249003>) |
+| `encore-burn` | Burning Flower ／ HANA | ち（サビの掛け声１回に続く文字数） | [sonymusic.co.jp](<https://www.sonymusic.co.jp/artist/HANA/info/574521>)、[thefirsttimes.jp](<https://www.thefirsttimes.jp/column/0000766214>)、[rollingstonejapan.com](<https://rollingstonejapan.com/articles/detail/42988>) |
+| `encore-amuro` | Baby Don't Cry ／ 安室奈美恵 | Baby（テレビ番組の全曲集計） | [televi.tokyo](<https://televi.tokyo/suiyoubibabyranking181128>)、[himajinlife.com](<https://www.himajinlife.com/entry/suiyobinodowntown_20181128>) |
+| `encore-nausicaa` | 王蟲との交流 ／ 久石譲・麻衣 | 「ラ」の概数。「ラー」と区別したカラオケ表記 | [web.quizknock.com](<https://web.quizknock.com/kitano-kunikara>) |
+| `encore-really` | I Really Like You ／ Carly Rae Jepsen | really（全曲・単語） | [vox.com](<https://www.vox.com/2015/3/2/8135103/carly-rae-jepsen-i-really-like-you>) |
+| `encore-baby` | Baby / Baby I ／ Ariana Grande / Justin Bieber | ２曲の「ベイビー」の回数を同じ集計で比較 | [televi.tokyo](<https://televi.tokyo/suiyoubibabyranking181128>)、[nanigoto.net](<https://www.nanigoto.net/entry/2018/11/29/093040>)、[theatlantic.com](<https://www.theatlantic.com/entertainment/archive/2011/02/in-praise-of-baby-by-justin-bieber/70595>) |
+| `encore-isee` | I see… ／ 乃木坂46 | WOW（歌詞全文） | [tfm.co.jp](<https://www.tfm.co.jp/lock/nogizaka46/38739>)、[note.com](<https://note.com/askaryo3/n/n6687d2d85296>) |
+| `encore-straw` | ストロー ／ aiko | 相手の幸運を願う言葉（曲全体） | [realsound.jp](<https://realsound.jp/2018/06/post-200897.html>) |
+| `encore-rose` | ROSE ／ HANA | bloom（同じ英単語の連続回数） | [thefirsttimes.jp](<https://www.thefirsttimes.jp/column/0000766211>)、[qjweb.jp](<https://qjweb.jp/feature/139408>)、[media.framu.world](<https://media.framu.world/artists/hana/meanings/rose>) |
+| `encore-bemy` | BE MY BABY ／ COMPLEX | BABY（テレビ番組の全曲集計） | [setsu.jp](<https://setsu.jp/s0704>)、[televi.tokyo](<https://televi.tokyo/suiyoubibabyranking181128>)、[himajinlife.com](<https://www.himajinlife.com/entry/suiyobinodowntown_20181128>) |
+| `encore-daiji` | それが大事 ／ 大事MANブラザーズバンド | サビ冒頭（サビ冒頭の同一フレーズを歌う回数） | [oricon.co.jp](<https://www.oricon.co.jp/special/57448>) |
+| `encore-mrchildren` | 常套句 ／ Mr.Children | 「君」の登場回数を『君が好き』と比較 | [misuchiru-words.com](<https://misuchiru-words.com/entry/2026/04/11/001734>) |
+| `encore-carol` | クリスマスキャロルの頃には ／ 稲垣潤一 | クリスマスキャロル（曲中で「クリスマスキャロル」を歌う回数） | [jprime.jp](<https://www.jprime.jp/articles/-/3856>)、[nikkansports.com](<https://www.nikkansports.com/entertainment/column/songstory/news/202012190000686.html>)、[tfm.co.jp](<https://www.tfm.co.jp/song/smartphone/archive/65855>) |
+| `encore-offcourse` | さよなら ／ オフコース | さよなら（サビで曲名を続けて歌う回数） | [kazumasaoda.site](<https://kazumasaoda.site/ja/song/37190>) |
+| `encore-galaxy` | 銀河鉄道999 ／ ゴダイゴ | 曲の最後のサビ（終盤のサビからフェードアウトまでの繰り返し回数） | [mazisuka.com](<https://mazisuka.com/?p=26078>) |
+| `encore-around` | Around the World ／ Daft Punk | アルバム版での曲名の回数 | [songfacts.com](<https://www.songfacts.com/facts/daft-punk/around-the-world>)、[rova.nz](<https://www.rova.nz/articles/these-are-daft-punk-s-best-10-tracks-of-all-time>)、[pb.nl](<https://pb.nl/en/music/daft-punk-around-the-world>) |
+| `encore-route` | Route 246 ／ 乃木坂46 | WOW（歌詞全文） | [note.com](<https://note.com/askaryo3/n/n6687d2d85296>)、[note.com](<https://note.com/rsitejapan/n/n02c699a9f581>) |
+| `encore-bieber` | What Do You Mean? ／ Justin Bieber | What Do You Mean?（全曲・曲名全体） | [songfacts.com](<https://www.songfacts.com/facts/justin-bieber/what-do-you-mean>) |
+| `encore-you` | I Want You ／ ENHYPEN | you（サビ１回・単語） | [songfacts.com](<https://www.songfacts.com/facts/enhypen/i-want-you>)、[billboard-japan.com](<https://www.billboard-japan.com/d_news/detail/167980/2>) |
+| `encore-problem` | Problem ／ Ariana Grande ft. Iggy Azalea | Problem（全曲・曲名） | [songfacts.com](<https://www.songfacts.com/facts/ariana-grande/problem>) |
+| `encore-sorry` | Sorry, Sorry ／ SUPER JUNIOR | Sorry（韓国語版・全曲・単語） | [hani.co.kr](<https://www.hani.co.kr/arti/culture/music/706446.html>)、[kexplained.com](<https://kexplained.com/super-junior-sorry-sorry>) |
 
 ## 身近な比較、音楽、遊び、学校、暮らしの確認先
 

@@ -48,7 +48,7 @@ async () => {
   display({age:1.76})
   check(bounds('h1').width<hit, 'title settles after the impact')
   check(getComputedStyle(document.querySelector('#menu')).visibility==='visible', 'menu available')
-  check(logo.naturalWidth/3===logo.naturalHeight && logo.alt==='トロッコアドベンチャー',
+  check(logo.naturalWidth/3===logo.naturalHeight && logo.alt==='2択ラッシュ',
         'wide title and readable alternative text')
   if(innerHeight<=550 && innerWidth>innerHeight)
     check(bounds('header').bottom<=bounds('h1').top, 'title clears the menu buttons')

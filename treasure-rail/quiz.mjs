@@ -17,7 +17,21 @@ for (const [stage, id, category, image, q, correct, wrong, note] of questions) {
   }
 }
 
-const featured = ['close-001', 'song-001', 'shop-001', 'bio-016', 'then-001']
+// The second leg introduces one of four recent hits, including on older saves.
+// Once one has been reached, the others join the regular shuffle.
+const featured = new Set([
+  'close-001',
+  'encore-iris', 'encore-otonoke', 'encore-love', 'encore-dry',
+  'shop-001',
+  'bio-016',
+  'then-001',
+])
+const counts = new Set([
+  ...[...byId.keys()].filter((key) => key.startsWith('encore-')),
+  'song-001', 'song-002', 'song-003', 'song-004', 'song-005', 'song-015', 'refrain-001', 'refrain-002',
+])
+const isCount = (row) => counts.has(row.id)
+const ordinary = bank.map((pool) => pool.filter((row) => !isCount(row)))
 const classic = ['deck', 'noodles', 'teeth', 'expedition', 'lake-size']
 const wide = new Set(['bio-016', 'wild-001'])
 const rose = new Set(['昔話', '童話', '本の記憶', 'ことば', 'ことばの勘違い', '名前の由来', 'お菓子'])
@@ -66,19 +80,17 @@ function historyIndex(recent) {
   return new Map(recent.map((id, index) => [id, index]))
 }
 
-function firstQuestion(pool, recent) {
-  // Make the new comparisons available even to established players. Only
-  // reached questions are remembered, so a failed run never burns the rest.
-  const opener = pool.find((q) => featured.includes(q.id))
-  if (opener && !recent.has(opener.id)) return opener
+function introductions(pool, recent) {
+  const openers = pool.filter((q) => featured.has(q.id))
+  if (openers.length && openers.every((q) => !recent.has(q.id))) return openers
   const next = pool.find((q) => classic.includes(q.id))
-  if (next && !recent.has(next.id)) return next
+  if (next && !recent.has(next.id)) return [next]
 }
 
 // Only preload pairs about to be shown. Keep decoded images across retries.
 const pictures = new Map()
 export function warmAnswers(pool, recent = []) {
-  const row = firstQuestion(pool, historyIndex(recent))
+  const row = introductions(pool, historyIndex(recent))?.[0]
   if (!row || !(photos[row.id] || illustrations[row.id]) || typeof Image === 'undefined') return
   for (const label of [row.correct, row.wrong]) {
     const src = imageFor(photos[row.id] || illustrations[row.id], label)
@@ -91,8 +103,8 @@ export function warmAnswers(pool, recent = []) {
 }
 
 function available(pool, recent, debut) {
-  const first = debut && firstQuestion(pool, recent)
-  if (first) return [first]
+  const first = debut && introductions(pool, recent)
+  if (first) return first
   const fresh = pool.filter((q) => !recent.has(q.id))
   if (fresh.length) return fresh
   // Once every question has appeared, draw from the least recent quarter.
@@ -137,6 +149,7 @@ const recurring = new RegExp(
     'パンダ|キリン|クジラ|コアラのマーチ|コアラ|バナナ|ダチョウ|アジアゾウ|カメレオン',
     '赤ずきん|ブレーメン|シンデレラ|かぐや姫|サザエさん|ジブリ|ディズニー|ゴジラ|紅白歌合戦',
     'Ａｄｏ|ＹＯＡＳＯＢＩ|米津玄師|スピッツ|さくらんぼ|だんご３兄弟|いきものがかり',
+    'オトノケ|怪獣の花唄|うっせぇわ|新宝島|ケセラセラ|アナ雪|乃木坂|ＨＡＮＡ|ａｉｋｏ|ベイビー',
     'フリクション|ＭＯＮＯ|消しゴム|ケロリン|一万円札|二千円札|５円玉|５０円玉|色鉛筆',
     'チキンラーメン|カップヌードル|缶ビール|ポッキー|じゃがりこ|カルピス|きのこの山|たけのこの里',
     'チロルチョコ|ガリガリ君|カレーパン|ビスコ|カルビー|たいやき|キユーピー|ペットボトル|ヤクルト',
@@ -189,23 +202,60 @@ function theme(q) {
   return themeGroups.get(q.category) || q.category
 }
 
+// Reserve at most one slot for a song count. Spread them across the
+// first cycle, then pace repeats by the number of questions actually seen.
+// A returner may have exhausted every old card, leaving only songs unseen.
+function planTopics(recent, random) {
+  const choices = bank.map((pool, stage) => {
+    const intro = introductions(pool, recent)
+    const rows = intro || available(pool, recent, false)
+    return { stage, intro, rows, songs: rows.filter(isCount) }
+  })
+  let pick = choices.find((leg) => leg.intro && leg.songs.length)
+  if (!pick) {
+    let since = 0, heard = 0
+    for (const id of recent.keys()) {
+      if (counts.has(id)) {
+        heard++
+        since = 0
+      } else since++
+    }
+    const due = recent.size * counts.size >= heard * byId.size
+    if (since >= 2 * bank.length && (due || since >= 4 * bank.length)) {
+      // A completely played leg can offer more repeats than another
+      // leg has unheard songs. Finish the latter before replaying any.
+      const fresh = choices.filter((leg) => leg.songs.some((q) => !recent.has(q.id)))
+      const slots = fresh.length ? fresh : choices
+      const most = Math.max(...slots.map((leg) => leg.songs.length))
+      const ready = slots.filter((leg) => leg.songs.length === most)
+      if (most) pick = ready[Math.floor(random() * ready.length)]
+    }
+  }
+  return choices.map((leg) => {
+    const cards = leg === pick ? leg.songs : leg.rows.filter((q) => !isCount(q))
+    // The remaining photo budget must include the songs saved for later.
+    return {
+      rows: cards.length ? cards : available(ordinary[leg.stage], recent, false),
+      share: leg.rows.filter((q) => photos[q.id]).length / leg.rows.length,
+    }
+  })
+}
+
 // Plan the five slots before shuffling the choices. Counting actual WebP
 // subjects here keeps diagram cards from displacing a photo. Drawing more
 // often from the fullest pools spreads the photos across a complete cycle.
 function planCards(recent, random) {
-  const legs = bank.map((pool, stage) => {
-    const rows = available(pool, recent, true)
+  const legs = planTopics(recent, random).map(({ rows, share }, stage) => {
     const photo = rows.filter((q) => photos[q.id])
     const plain = rows.filter((q) => !photos[q.id])
-    const share = photo.length / rows.length
     // Keep fixed introductions at the ends. A little variation between
     // mixed pools keeps the same three legs from always getting a photo.
     let priority
-    if (!plain.length) priority = featured.includes(rows[0].id) ? 3 : 2
+    if (!plain.length) priority = featured.has(rows[0].id) ? 3 : 2
     else if (!photo.length) {
-      const reserved = rows.length === 1 && featured.includes(rows[0].id)
+      const reserved = rows.length === 1 && featured.has(rows[0].id)
       priority = random() - (reserved ? 4 : rows.length === 1 ? 3 : 2)
-    } else priority = share + (random() - 0.5) * 0.3
+    } else priority = photo.length / rows.length + (random() - 0.5) * 0.3
     return { stage, rows, photo, plain, share, priority }
   })
   // Deal one of any competing subjects or labels while alternatives exist.
@@ -233,7 +283,7 @@ function planCards(recent, random) {
       // take the oldest eligible subject only when three can't be dealt.
       let choices = withPhoto ? photo : plain
       if (!choices.length) {
-        const pool = bank[stage].filter((q) => photos[q.id])
+        const pool = ordinary[stage].filter((q) => photos[q.id])
         choices = withPhoto ? available(pool, recent, false) : rows
       }
       return { stage, rows: choices, withPhoto, shared }
@@ -252,7 +302,7 @@ export function deal(recent = [], random = Math.random) {
   // subjects both get slots, without exhausting the rarer type first.
   let pairOffset = random()
   // Reserve first visits before constrained replays (e.g. two lake cards).
-  const rank = ({ rows }) => (rows.length === 1 && featured.includes(rows[0].id) ? 0 : rows.length)
+  const rank = ({ rows }) => (rows.every((q) => featured.has(q.id)) ? 0 : rows.length)
   for (const { stage, rows, withPhoto, shared } of planCards(issued, random).sort((a, b) => rank(a) - rank(b))) {
     function distinct(q) {
       if (labels.has(q.correct) || labels.has(q.wrong)) return false
@@ -261,7 +311,7 @@ export function deal(recent = [], random = Math.random) {
     }
     let unused = rows.filter(distinct)
     if (!unused.length && rows.length === 1)
-      unused = available(bank[stage], issued, false).filter(
+      unused = available(ordinary[stage], issued, false).filter(
         (q) => !!photos[q.id] === withPhoto && distinct(q),
       )
     const independent = withoutOverlap(unused, current)

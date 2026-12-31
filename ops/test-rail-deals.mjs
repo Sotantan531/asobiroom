@@ -6,6 +6,8 @@ import { seed } from '../treasure-rail/surface.js'
 
 const ids = new Set(bank.flat().map((q) => q.id))
 const counts = new Map()
+const newHit = (q) => q.id.startsWith('encore-')
+const songCount = (q) => newHit(q) || /^(?:refrain-00[12]|song-0(?:0[1-5]|15))$/.test(q.id)
 function draw(recent, random) {
   const cards = deal(recent, random)
   const labels = cards.flatMap((q) => q.options)
@@ -13,6 +15,7 @@ function draw(recent, random) {
   const photos = cards.filter((q) => q.images?.[0]?.endsWith('.webp')).length
   const detail = cards.map((q) => q.id).join(', ')
   assert.equal(cards.length, bank.length, detail)
+  assert(cards.filter(songCount).length <= 1, detail)
   assert.equal(labels.length, new Set(labels).size, detail)
   assert.equal(pictures.length, new Set(pictures).size, detail)
   assert(photos === 3 || photos === 4, detail)
@@ -46,6 +49,25 @@ for (let i = 1; i <= 16; i++) {
       recent = remember(recent, choose(leg, recent, random).id)
     }
   }
+}
+// Some players have already seen the whole previous bank. Mix in familiar
+// trivia even then, while offering all 75 new songs before repeating one.
+const oldIds = bank.flat().filter((q) => !newHit(q)).map((q) => q.id)
+for (let i = 1; i <= 8; i++) {
+  const random = seed(100 + i)
+  let recent = oldIds
+  const seen = new Set()
+  for (let run = 0; run < bank[0].length && seen.size < 75; run++) {
+    for (const q of draw(recent, random)) {
+      if (newHit(q)) {
+        assert(!seen.has(q.id), q.id)
+        seen.add(q.id)
+      }
+      recent = remember(recent, q.id)
+    }
+  }
+  assert.equal(seen.size, 75)
+  assert.equal(recent.length, ids.size)
 }
 assert.equal(counts.size, 2)
 console.log('PASS · adventures by photo count', Object.fromEntries(counts))

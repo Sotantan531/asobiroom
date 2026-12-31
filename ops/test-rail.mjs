@@ -84,9 +84,12 @@ function near(value, expected, tolerance = 1e-8) {
   assert(Math.abs(value - expected) <= tolerance, `${value} should be within ${tolerance} of ${expected}`)
 }
 
-const perLeg = 250
-const photoPerLeg = 175
-const firstTrip = ['close-001', 'song-001', 'shop-001', 'bio-016', 'then-001']
+const perLeg = 265
+const photoPerLeg = 185
+const firstTrip = ['close-001', 'encore-iris', 'shop-001', 'bio-016', 'then-001']
+const hitOpeners = ['encore-iris', 'encore-otonoke', 'encore-love', 'encore-dry']
+const firstPhotos = ['music-iris', 'music-hall', 'music-burst', 'music-dried']
+const isEncore = (q) => q.id.startsWith('encore-')
 const classicTrip = ['deck', 'noodles', 'teeth', 'expedition', 'lake-size']
 const isPhoto = (q) => q.images?.length === 2 && q.images.every((src) => src.endsWith('.webp'))
 
@@ -694,7 +697,7 @@ test('discard retired prompts and migrate only issued IDs without resetting prog
   for (const id of retired) assert(!ids.has(id))
   const save = ['deck', ...retired, ...old.map((row) => row[0]), 'noodles', 'deck']
   assert.deepEqual(remember(save, 'teeth'), ['noodles', 'deck', 'teeth'])
-  assert.deepEqual(deal(save).map((q) => q.id), firstTrip)
+  assert.deepEqual(deal(save, () => 0).map((q) => q.id), firstTrip)
   assert.deepEqual(remember(save, 'puzzle-001'), ['noodles', 'deck'])
 })
 
@@ -727,20 +730,53 @@ test('distance and song counts are playable without arithmetic or specialist voc
   assert.match(sport.note, /１５ｃｍ/)
   assert.match(sport.note, /１８．４４ｍ/)
   assert.match(sport.note, /１８．２８８ｍ/)
-  assert.match(song.q, /犬のおまわりさん.*１番.*何回/)
-  assert.equal(song.correct, '８回')
+  assert.match(song.q, /ＩＲＩＳ　ＯＵＴ.*何回/)
+  assert.equal(song.correct, '３回')
+  const cat = bank[1].find((q) => q.id === 'song-001')
+  assert.match(cat.q, /犬のおまわりさん.*１番.*何回/)
+  assert.equal(cat.correct, '８回')
   assert(catalog.filter(([, , c, , , a]) => c === '歌の記憶' && a.includes('回')).length >= 7)
   assert(catalog.filter(([, , c]) => c === '歌の記憶').length >= 25)
 })
 
+test('the first visit to the second leg offers a recent hit even with a pre-update history', () => {
+  const additions = bank.flat().filter(isEncore)
+  assert.equal(additions.length, 75)
+  const sources = readFileSync(new URL('treasure-rail-questions.md', import.meta.url), 'utf8')
+  const references = sources.split('\n').filter((line) => line.startsWith('| `encore-'))
+  assert.equal(references.length, additions.length)
+  for (const q of additions) {
+    const line = references.find((s) => s.includes('`' + q.id + '`'))
+    assert.ok(line?.includes('https://'), q.id)
+    assert.equal(q.category, 'ヒット曲')
+  }
+  const old = bank.flat().filter((q) => !isEncore(q)).map((q) => q.id)
+  assert.equal(old.length, 1250)
+  for (const history of [[], ['close-001', 'song-001', ...classicTrip], old]) {
+    const seen = new Set()
+    for (const coin of [0, 0.26, 0.51, 0.8]) {
+      const cards = deal(history, () => coin)
+      const q = cards[1]
+      assert.equal(cards.filter(isEncore).length, 1)
+      assert.equal(q.id, hitOpeners[Math.floor(coin * 4)])
+      assert(isPhoto(q))
+      assert.equal(q.images[0], q.images[1])
+      seen.add(q.id)
+    }
+    assert.equal(seen.size, 4)
+  }
+})
+
 test('each leg introduces the new comparisons then a classic, with independent sides', () => {
-  const openingArt = ['mound.webp', 'cat.webp', null, 'blue-whale.webp', null]
+  const openingArt = ['mound.webp', null, null, 'blue-whale.webp', null]
   const classicArt = ['playing-cards.svg', 'ramen.webp', 'pig.webp', 'south-pole.webp', 'lake-biwa.webp']
   for (const [stage, pool] of bank.entries()) {
     for (const coin of [0, 0.85]) {
       const first = choose(pool, [], () => coin)
-      assert.equal(first.id, firstTrip[stage])
-      if (openingArt[stage]) assert(first.images[(first.right + 1) / 2].endsWith('/' + openingArt[stage]))
+      const pick = Math.floor(coin * hitOpeners.length)
+      assert.equal(first.id, stage === 1 ? hitOpeners[pick] : firstTrip[stage])
+      const art = stage === 1 ? firstPhotos[pick] + '.webp' : openingArt[stage]
+      if (art) assert(first.images[(first.right + 1) / 2].endsWith('/' + art))
       else assert(!first.images)
       assert.equal(first.right, coin < 0.5 ? -1 : 1)
       const q = choose(pool, [first.id], () => coin)
@@ -870,7 +906,8 @@ test('only reached cards count, even across many failed first attempts', () => {
   let recent = []
   for (let i = 0; i < 22; i++) {
     const deck = deal(recent, random)
-    assert.deepEqual(deck.slice(1).map((q) => q.id), firstTrip.slice(1))
+    assert(hitOpeners.includes(deck[1].id))
+    assert.deepEqual(deck.slice(2).map((q) => q.id), firstTrip.slice(2))
     assert(!recent.includes(deck[0].id))
     assert([3, 4].includes(deck.filter(isPhoto).length))
     recent = remember(recent, deck[0].id)

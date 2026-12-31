@@ -62,7 +62,10 @@ for (const req of [
   assert.equal((await worker.fetch(req)).status, 404)
 }
 const root = await worker.fetch(new Request(base))
-assert((await root.text()).includes('トロッコアドベンチャー'))
+const html = await root.text()
+assert(html.includes('<title>2択ラッシュ | asobiroom DEV</title>'))
+assert(html.includes('alt="2択ラッシュ"'))
+assert(!html.includes('トロッコアドベンチャー'))
 assert.equal((await worker.fetch(new Request(base + '/express/'))).status, 404)
 assert(!Object.keys(files).some((n) => n.startsWith('/express/')))
 assert.equal((await worker.fetch(new Request(base, { method: 'HEAD' }))).body, null)

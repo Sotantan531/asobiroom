@@ -1,7 +1,8 @@
-// Patch this game's existing authenticated row and accepted revision only.
+// Refresh the authenticated rail preview. Distinguish the retired 10-question
+// game in the DEV listing and remove only its stale link to production.
 // All other resources come from the current asobiroom-dev deployment.
 export function updateRail(source, build, bytes, updated) {
-  const previous = 'cfe9860808d1d547eb56eba11129bec0287c445d'
+  const previous = '297824d68c8eab9a7d0ff4586f7fcbf55e4d09ef'
   if (
     !/^[0-9a-f]{40}$/.test(build) ||
     !Number.isSafeInteger(bytes) ||
@@ -23,29 +24,39 @@ export function updateRail(source, build, bytes, updated) {
   if (i >= j || !source.slice(i, j).includes("if(!['GET','HEAD'].includes(req.method))"))
     throw Error('check order')
   const row =
-    "{id:'treasure-rail',title:'トロッコアドベンチャー',genre:'二択クイズ・1人｜1問7.5秒、密林か氷山を抜けて宝物庫へ',href:'/dev/treasure-rail/',devStatus:'fix'}"
-  const nextRow = row.replace('1問7.5秒、密林か氷山を抜けて宝物庫へ', '1問7.5秒、雑学クイズ5問で宝物庫へ')
+    "{id:'treasure-rail',title:'トロッコアドベンチャー',genre:'二択クイズ・1人｜1問7.5秒、雑学クイズ5問で宝物庫へ',href:'/dev/treasure-rail/',devStatus:'fix'}"
+  const nextRow = row
+    .replace('トロッコアドベンチャー', '2択ラッシュ')
+    .replace('雑学クイズ5問で宝物庫へ', 'トロッコで駆け抜ける雑学5問')
+  // Preserve the private ten-question build, but drop its production link.
+  const register = "byId.set('treasure-rail',portalOnly.find(g=>g.id==='treasure-rail'));"
+  const archived = `
+  const ten = byId.get('choice-ten');
+  if (ten) byId.set('choice-ten',{...ten,title:'旧2択ラッシュ（10問版）',genre:'クイズ｜本番公開停止中',devStatus:'dev'});`
+  const oldLink = JSON.stringify(JSON.stringify({ 'choice-ten': '/choice-ten/play.html' })).slice(2, -2) + ','
   const cover = 'src="/dev/treasure-rail/tile.webp?v=' + previous.slice(0, 12) + '"'
   const info = (date, changes, size, revision) =>
     JSON.stringify(
       JSON.stringify({ 'treasure-rail': { updated: date, changes, bytes: size, revision } }),
     ).slice(2, -2)
   const old = info(
-    '2026-12-31T15:16:24.431Z',
-    '氷の城の壁に気泡やひびを入れ、床に窓の光が映るようにしました。出発時の急降下は少し短くし、最高速度はそのままです。密林と氷山は冒険ごとに抽選。最終問題は宝箱か雪玉から登場。新作1,000問を加えて全1,200問、5カウントで7.5秒です。',
-    8277876,
+    '2026-12-31T18:31:38.749Z',
+    '野球とボウリングの距離、曲の中で猫が鳴く回数など、ひと目で選べる雑学を919問追加。計算や専門知識が必要な問題など869問を外し、全1,250問に入れ替えました。1回の冒険で写真付きの問題が3〜4問登場します。',
+    8730364,
     previous,
   )
-  for (const key of [row, cover, old]) once(source, key)
+  for (const key of [row, cover, old, register, oldLink]) once(source, key)
   return source
     .replace(before, before.replace(previous, build))
     .replace(row, nextRow)
+    .replace(register, register + archived)
+    .replace(oldLink, '')
     .replace(cover, 'src="/dev/treasure-rail/tile.webp?v=' + build.slice(0, 12) + '"')
     .replace(
       old,
       info(
         updated,
-        '野球とボウリングの距離、曲の中で猫が鳴く回数など、ひと目で選べる雑学を919問追加。計算や専門知識が必要な問題など869問を外し、全1,250問に入れ替えました。1回の冒険で写真付きの問題が3〜4問登場します。',
+        '「2択ラッシュ」に改名。最近のヒット曲やカラオケの定番で、曲名やフレーズを何回歌うか当てる問題など75問を追加。全1,325問。',
         bytes,
         build,
       ),
