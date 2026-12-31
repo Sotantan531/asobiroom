@@ -889,10 +889,10 @@ for (const side of [-1, 1]) {
               near(horizontalY, Math.sin(f.bank), 0.003)
             } else {
               near(f.bank, 0)
-              if (phase === 'RESCUE') {
-                // Lateral sight of the catch and the short roll at the impact.
-                assert(Math.abs(horizontalY) < 0.49)
-                if (age > 1.06 && (age < 1.46 || age > 2.15)) near(horizontalY, 0, 0.001)
+              // Only the impact at the wall can roll the submerged view.
+              if (phase === 'RESCUE' && age > tuning.rockHit) {
+                assert(Math.abs(horizontalY) < 0.071)
+                if (age > 2.15) near(horizontalY, 0, 0.001)
               } else near(horizontalY, 0)
             }
           }
@@ -1598,11 +1598,40 @@ test('Q4 uses the same fall and water impact for either verdict on the same side
         assert(camera.position.y < station(leg.verdict).origin.y)
         assert(look.y < -0.56)
       }
+      if (ms >= 1780) {
+        assert(look.y < -0.998, 'the view rose during the splash')
+        near(look.dot(station(leg.verdict).r), 0)
+      }
       frames.push([frame.d, frame.speed, camera.fov, ...camera.position, ...look])
     }
     return frames
   }
   for (const side of [-1, 1]) assert.deepEqual(snapshot(side, side), snapshot(side, -side))
+})
+
+test('Q4 stays nose down through the spray, matching the vertical track before the verdict splits', () => {
+  const camera = new PerspectiveCamera(60, 1, 0.05, 200)
+  const direct = lens(camera)
+  for (const side of [-1, 1]) {
+    routeFrame([0, 0, 0, side])
+    for (const options of [{}, { reduced: true }, { comfort: true }]) {
+      const direction = (phase, age) => {
+        direct({ stage: 3, phase, side, age, time: age, ...pose(3, phase, age), ...options }, true)
+        return camera.getWorldDirection(new Vector3())
+      }
+      let previous = direction('PLUNGE', tuning.riverContact)
+      for (let i = 1; i <= 26; i++) {
+        const look = direction('PLUNGE', tuning.riverContact + i / 100)
+        assert(look.y <= previous.y + 1e-8)
+        previous = look
+      }
+      near(previous.y, -1)
+      near(direction('RESCUE', 0).distanceTo(previous), 0)
+      near(direction('WRONG', 0).distanceTo(previous), 0)
+      near(direction('RESCUE', 0.24).y, -1)
+      assert(direction('WRONG', 0.24).y > -0.9)
+    }
+  }
 })
 
 test('Q4 catches a vertical fall on one constant-radius quarter turn on every bearing', () => {
@@ -1635,15 +1664,28 @@ test('Q4 catches a vertical fall on one constant-radius quarter turn on every be
     let prev
     for (let tick = 0; tick <= 236; tick++) {
       const age = tick / 100
-      const f = { stage: 3, phase: 'RESCUE', age, time: age, ...pose(3, 'RESCUE', age) }
+      const f = { stage: 3, phase: 'RESCUE', side: routes[3], age, time: age, ...pose(3, 'RESCUE', age) }
       near(f.d, start + pace * age)
       near(f.speed, pace)
       direct(f, true)
       const look = cam.getWorldDirection(new Vector3())
-      if (age >= 1.06) near(look.dot(exit.r), 0)
-      else assert(Math.abs(look.dot(exit.r)) < 0.49)
+      const track = riverStation(f.d)
+      const offset = cam.position.clone().sub(track.origin)
+      near(offset.dot(track.r), 0)
+      near(look.dot(track.r), 0)
+      if (f.d <= hit) {
+        near(offset.dot(track.f), 0)
+        near(offset.dot(track.u), tuning.eye, 0.055)
+        assert(look.dot(track.f) > 0.998, 'view left the rail tangent')
+      }
+      if (f.d <= arcStart) {
+        near(look.y, -1)
+        const entry = riverStation(start).at(0, tuning.eye)
+        near(cam.position.x, entry.x)
+        near(cam.position.z, entry.z)
+        near(entry.y - cam.position.y, pace * age)
+      }
       if (prev) assert(prev.dot(look) > 0.997, 'camera jumped on the quarter turn')
-      if (tick <= 13) assert(look.y < -0.98)
       if (tick === 146) {
         near(f.d, hit)
         assert(look.dot(exit.f) > 0.99)
@@ -1654,7 +1696,7 @@ test('Q4 catches a vertical fall on one constant-radius quarter turn on every be
   }
 })
 
-test('Q4 projects a visible elbow on both routes, then centres and recoils at the wall', () => {
+test('Q4 keeps both rail heads symmetric from the vertical catch through the elbow and recoils at the wall', () => {
   for (const aspect of [16 / 9, 1, 390 / 844]) {
     for (const side of [-1, 1]) {
       routeFrame([1, -1, 1, side])
@@ -1666,13 +1708,25 @@ test('Q4 projects a visible elbow on both routes, then centres and recoils at th
         camera.updateMatrixWorld()
         return f
       }
-      // A geometrically correct arc seen perfectly head-on looks straight.
-      // Measure the bow against its chord in actual viewport coordinates.
-      const f = frame(0.45)
-      const [a, b, c] = [7, 11, 17].map((gap) => riverStation(f.d + gap).origin.project(camera))
-      for (const p of [a, b, c]) assert(Math.max(Math.abs(p.x), Math.abs(p.y), Math.abs(p.z)) < 1)
-      const chord = a.x + ((c.x - a.x) * (b.y - a.y)) / (c.y - a.y)
-      assert(c.y - a.y > 1 && side * (b.x - chord) > 0.04, 'insufficient curvature on screen')
+      for (const options of [{}, { reduced: true }, { comfort: true }]) {
+        for (const age of [0, 0.2, 0.45, 0.48, 0.655, 0.768, 0.91, 1.056, 1.17]) {
+          const f = frame(age, options)
+          for (const gap of [3, 5, 9]) {
+            const row = riverStation(f.d + gap)
+            const left = row.at(-tuning.gauge / 2).project(camera)
+            const right = row.at(tuning.gauge / 2).project(camera)
+            near(left.x, -right.x)
+            near(left.y, right.y)
+            assert(right.x > 0 && right.x < 1 && Math.abs(right.y) < 1 && Math.abs(right.z) < 1)
+          }
+          if (age === 0.48) {
+            // The track sweeps from the lower to the upper half of the screen
+            // as it bends away from vertical. No sideways camera pan is needed.
+            const projectedY = (gap) => riverStation(f.d + gap).origin.project(camera).y
+            assert(projectedY(3) < -0.3 && projectedY(9) > 0.4)
+          }
+        }
+      }
       const retreat = (elapsed, options) => {
         const at = riverStation(frame(tuning.rockHit + elapsed, options).d)
         return at.origin.sub(camera.position).dot(at.f)

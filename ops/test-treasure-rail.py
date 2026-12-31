@@ -66,7 +66,8 @@ with sync_playwright() as p:
           const original = Scene.prototype.onBeforeRender
           Scene.prototype.onBeforeRender = function(renderer,scene,camera,...rest) {
             if (camera.isPerspectiveCamera) {
-              const leg = legs[rail.state().stage]
+              const state = rail.state()
+              const leg = legs[state.stage]
               const fork = station(leg.fork)
               const beyond = riverStation(legs[3].takeoff+8)
               const direction = camera.getWorldDirection(new Vector3())
@@ -76,6 +77,14 @@ with sync_playwright() as p:
                             forwardY:direction.y,
                             yaw:Math.atan2(direction.dot(fork.r),direction.dot(fork.f)),
                             bank:new Vector3(1,0,0).applyQuaternion(camera.quaternion).y}
+              if (state.phase === 'RESCUE') {
+                const track = riverStation(state.d)
+                const offset = camera.position.clone().sub(track.origin)
+                view.lateral = offset.dot(track.r)
+                view.offAxis = direction.dot(track.r)
+                view.tangent = direction.dot(track.f)
+                view.eye = offset.dot(track.u)
+              }
               const point=new Vector3()
               scene.traverseVisible(obj => {
                 view.lava ||= obj.name==='lava-chasm'
@@ -298,14 +307,13 @@ with sync_playwright() as p:
                     assert not view['waterRail'] and not view['submerged'] and not view['temple'] and abs(view['bank'])<.001,view
                     assert view['river'] and view['cut'] and not view['lava'], view
                     if ms<=870: assert abs(view['forwardY'])<.065,view
-                    if ms==1690:
-                        assert view['forwardY']<-.99,view
+                    if ms>=1690: assert view['forwardY']<-.998,view
                 if ms in (720,1780):
                     snap(key+('-plunge' if ms==720 else '-splash'))
             if success:
                 caught=step(1,'RESCUE')
                 assert abs(caught['d']-lip['d']-2.04*PACE)<1e-6,caught
-                for ms in (0,240,480,655,910,1170,1459,1460,1520,1950,2359):
+                for ms in (0,240,480,655,768,910,1056,1170,1459,1460,1520,1950,2359):
                     arriving = finish_phase(ms,'RESCUE')
                     assert not arriving['win'] and arriving['score']==s['score'] and not arriving['cliff']
                     assert abs(arriving['d']-caught['d']-ms*.001*PACE)<1e-6
@@ -314,15 +322,19 @@ with sync_playwright() as p:
                         view = pg.evaluate('railView')
                         assert not view['river'] and not view['lava'] and not view['cut'],view
                         assert view['temple']==(ms>=1460),view
-                        if ms==480:
-                            assert .37 < -selected*view['bank'] < .49,view
+                        assert abs(view['lateral'])<.00001 and abs(view['offAxis'])<.00001,view
+                        if ms<=1460:
+                            assert abs(view['bank'])<.00001 and view['tangent']>.998,view
+                            assert abs(view['eye']-1.43)<.055,view
                         if ms==1520:
                             assert .03 < view['bank'] < .06,view
-                        if ms in (0,1170,1459,1460,1950,2359): assert abs(view['bank'])<.001,view
-                        if ms<=240:
-                            assert view['submerged'] and view['waterRail'] and view['forwardY']<-.95,view
-                        if ms==655: assert -.78 < view['forwardY'] < -.65,view
-                        if ms==910: assert -.5 < view['forwardY'] < -.28,view
+                        if ms>=1950: assert abs(view['bank'])<.001,view
+                        if ms<=240: assert view['submerged'] and view['waterRail'],view
+                        if ms<=480: assert view['forwardY']<-.99999,view
+                        if ms==655: assert -.91 < view['forwardY'] < -.85,view
+                        if ms==768: assert -.73 < view['forwardY'] < -.66,view
+                        if ms==910: assert -.4 < view['forwardY'] < -.32,view
+                        if ms==1056: assert abs(view['forwardY'])<.06,view
                         if ms>=1170: assert abs(view['forwardY'])<.16,view
                         if 1170<=ms<=1520:
                             assert abs(view['rockAge']-(ms-1460)/1000)<.00001,view

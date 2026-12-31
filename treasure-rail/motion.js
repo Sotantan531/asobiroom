@@ -57,13 +57,21 @@ export function landing(frame) {
   const edge = launchTime(stage)
   const elapsed = clamp((flight - edge) / (contact - edge))
   const drop = (depth + tuning.eye - height) * elapsed ** 2
-  const recovery = dungeon ? smooth((t + 0.14) / 0.35) : smooth((t + 0.02) / 0.52)
+  // Keep diving through the spray on both Q4 outcomes. Only a miss
+  // resurfaces; a catch continues with the exact vertical rail tangent.
+  const recovery = dungeon
+    ? smooth((t + 0.14) / 0.35)
+    : stage === 3
+      ? smooth((flight - tuning.plunge) / 0.52)
+      : smooth((t + 0.02) / 0.52)
   // The wheels leave the last tie first. Keep the horizon level for
   // the first 70 ms of free flight, then follow the dive to the pool.
   const tilt = dungeon
     ? 0.16 * smooth(flight / edge) + 0.84 * smooth((flight - edge) * 1.27)
     : tipOver((flight - edge - 0.07) / (contact - edge))
   const maxPitch = comfort ? (pit ? 0.84 : 0.48) : pit ? 1.48 : river ? 1.56 : 1.22
+  const divePitch =
+    stage === 3 ? mix(maxPitch, PI / 2 + tuning.ridePitch, smooth(t / (tuning.plunge - contact))) : maxPitch
   const blow =
     phase === 'WRONG' ? age - (gameOverAt(stage) + 7 * tuning.letterStep + tuning.letterImpact) : -1
   const hit = blow > 0 ? motion * sin(blow * 54) * exp(-10 * blow) : 0
@@ -79,7 +87,7 @@ export function landing(frame) {
   }
   return {
     drop: drop - (dungeon ? 0 : 0.19 * smooth(u / 0.52)) - motion * bounce + 0.075 * hit,
-    pitch: mix(-tilt * maxPitch, (dungeon ? 0.045 : -0.135) + motion * pitch, recovery) - hit * 0.033,
+    pitch: mix(-tilt * divePitch, (dungeon ? 0.045 : -0.135) + motion * pitch, recovery) - hit * 0.033,
     fall: tilt * (1 - recovery),
     recover: recovery,
     wheels: 1 - smooth((flight - edge + 0.13) / 0.13),

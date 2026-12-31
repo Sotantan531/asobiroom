@@ -81,6 +81,7 @@ export const tuning = {
   wrong: 4.55,
   finish: 2.5,
   eye,
+  ridePitch: 0.042,
   cruise: 62,
   rush: 74,
   bounce: 0.046,

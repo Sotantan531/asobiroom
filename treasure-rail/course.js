@@ -185,9 +185,8 @@ export function lens(cam) {
           : 0
         : Math.min(speed * 0.26, 7)
     // Anticipate the crest, then follow the rail tangent into the runout.
-    const at = rescue ? riverStation : station
-    const look = at(falling ? leg.takeoff : d + (d < valley ? Math.min(lead, 2.25) : lead)),
-      track = at(falling ? leg.takeoff : d)
+    const track = rescue ? riverStation(d) : station(falling ? leg.takeoff : d)
+    const look = rescue || falling ? track : station(d + (d < valley ? Math.min(lead, 2.25) : lead))
     if (falling) track.origin.addScaledVector(track.f, d - leg.takeoff)
     const overPit = stage === 4 && (phase === 'CROSSING' || phase === 'ARRIVAL' || phase === 'WRONG')
     const watch = overPit ? smooth((d - leg.verdict) / 14) * (1 - smooth((d - leg.takeoff) / 13.5)) : 0
@@ -201,7 +200,10 @@ export function lens(cam) {
     const bank = onTurn ? -side * 0.192 * lean * factor : 0
     const idle = phase === 'HOME' && !reduced ? 1 : 0
     const impact = falling ? landing(frame) : null
-    const wheels = impact?.wheels ?? (rescue ? smooth(age / 0.24) : 1)
+    // On the vertical railway the suspension normal points horizontally.
+    // Ease the springs back in as the track turns up from the dive.
+    const level = rescue ? smooth((d - riverRail.arcStart) / (riverRail.arcEnd - riverRail.arcStart)) : 1
+    const wheels = impact?.wheels ?? level
     const dtHit = rescue && !reduced && !comfort ? Math.max(0, age - tuning.rockHit) : 0
     const recoil = sin(dtHit * 42) * Math.exp(-8.2 * dtHit)
     const slam = smooth(dtHit / 0.09) * (1 - smooth((dtHit - 0.09) / 0.31))
@@ -210,30 +212,20 @@ export function lens(cam) {
     cam.position.copy(track.at(-bank * 0.78 + vibration.sway + idle * 0.053 * sin(time * 0.42), camY))
     if (impact) cam.position.y -= impact.drop
     if (rescue) {
-      // In the spray the rider is still catching up with the rails. A
-      // slightly off-axis view makes the quarter circle readable in
-      // projection. Settle over the axle as it levels out under the arch.
-      const arc = (d - riverRail.arcStart) / (riverRail.arcEnd - riverRail.arcStart)
-      const u = clamp(arc)
-      const leadIn = 1 - smooth((arc + 0.04) / 1.01)
-      const offset = (side || 1) * leadIn * (comfort || reduced ? 0 : 3.85 * clamp(cam.aspect / 1.15))
-      const pull = (comfort || reduced ? 0 : sin(PI * u)) * 0.13
-      cam.position.addScaledVector(track.r, offset - 0.14 * recoil)
-      cam.position.addScaledVector(track.u, 1.69 * leadIn - 0.22 * pull)
+      // Ride the same frame as the sleepers, even when looking straight down.
+      // The branch bearing fixes the right axis through the entire pull-out.
+      cam.quaternion.copy(track.q)
       // Absorb the impact in the view. The axle and the collision clock
       // keep advancing, so the breach never stalls the ride or the audio.
       cam.position.addScaledVector(track.f, -1.62 * slam)
-      cam.quaternion.copy(track.q)
-      const lift = smooth((d - riverRail.start) / 11)
-      cam.rotateX(leadIn * (comfort ? 0.48 : 0.385 * lift) - pull - recoil * 0.14)
-      cam.rotateY(Math.atan2(offset, 7.2) * smooth((age - 0.09) / 0.36))
+      cam.rotateX(-recoil * 0.14)
     } else {
       const aim = look.f.clone().lerp(track.f, 0.33)
       cam.lookAt(aim.add(cam.position))
     }
     const dip = phase === 'INTRO' ? smooth((d - crest + 5) / 7) * (1 - smooth((d - valley + 6) / 16)) : 0
     cam.rotateX(
-      0.042 -
+      tuning.ridePitch * level -
         0.134 * watch * factor * (1 - (impact?.recover ?? 0)) -
         0.112 * dip +
         0.019 * idle * sin(time * 0.41) +
