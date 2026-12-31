@@ -91,7 +91,6 @@
     'hanger-toss',
     'shogi',
     'bowling',
-    'choice-ten',
     'sector-02',
     'sector-03',
     'reversi',

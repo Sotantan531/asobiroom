@@ -41,16 +41,6 @@ class Scene:
 SCENES = {
     'billiards': Scene('#worldWrap', '#mast', '#startButton', settle=1200),
     'bowling': Scene('#viewport', '#cover', '#newGame', settle=1400),
-    'choice-ten': Scene(
-        '#dialog', '#dialog .setup, .splash h1, #bankCount',
-        css="""#dialog { display:grid; grid-template-columns:1fr; place-items:center;
-                    width:1280px;max-width:none;height:850px;border:0;border-radius:0 }
-               #dialog .setup { display:none }
-               .splash { display:grid;place-items:center }
-               .splash .deck { font-size:155px; margin:0 }
-               .splash :is(h1,#bankCount) { display:none }""",
-        portrait_css='.splash .deck {font-size:102px;transform:translateY(-114px)}',
-    ),
     'crystal-pop': Scene(
         '#board', ready='[data-mode=normal]', size=(1744, 1280), settle=1700, play=True,
     ),

@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
-// Load both production scripts, including the actual answer serializer. Only
+// Load both archived scripts, including the actual answer serializer. Only
 // the menu is mounted, with no real clock, storage, audio or network.
 const noop=()=>{};
 const element=()=>({
@@ -31,7 +31,7 @@ const context=vm.createContext({
 });
 context.window=context;
 for (const file of ['questions.js','game.js']) {
-  const source=readFileSync(new URL('../choice-ten/'+file,import.meta.url),'utf8');
+  const source=readFileSync(new URL('./retired/choice-ten/'+file,import.meta.url),'utf8');
   vm.runInContext(source,context,{filename:file});
 }
 const sets=context.choiceTenSets;

@@ -161,7 +161,7 @@ def check(root, built):
         issues.append("Game registry empty or has duplicate IDs")
     practices = set()
     for game, play in cards:
-        guide = "/choice-ten/" if game == "choice-ten" else f"/guides/{game}/"
+        guide = f"/guides/{game}/"
         for source in (home, catalog):
             if not {play, guide} <= set(source.refs):
                 issues.append(f"{source.title}: missing play or guide link for {game}")

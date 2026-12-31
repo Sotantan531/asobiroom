@@ -10,7 +10,6 @@
     'shogi': ['3e0cc269a8c4','748b74b73532'],
     'reversi': ['e1e99ee0b1fa','7fe6b488d87f'],
     'hanger-toss': ['06fabe5d2b5a','22089bc9c685'],
-    'choice-ten': ['52c27e7ab290','567c34de724c'],
     'kyudo': ['b298ca8c45b5','9e71105ec1df'],
     'sector-03': ['21e57cd9463e','ebb564ec5b82'],
     'sector-02': ['b2267daa50e4','ce862c35d7e4'],

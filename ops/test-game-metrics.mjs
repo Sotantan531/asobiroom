@@ -151,7 +151,9 @@ Date.now = () => now;
 try {
   await request('activity', { kind: 'visit', id: randomUUID() });
   // Use a different number for each title to detect colliding or swapped keys.
-  const counts = {};
+  // Retired games retain their own historical counters but cannot appear in the playable catalog.
+  assert.ok(!games.includes('choice-ten'));
+  const counts = { 'choice-ten': 0 };
   for (const [index, id] of games.entries()) {
     const game = toWorker(id);
     counts[game] = index + 1;
@@ -188,6 +190,7 @@ try {
       reversi_play: 2,
       shogi_play: 1,
       gravity_crash_play: 3,
+      choice_ten_play: 47,
       site_visit: 2,
       unused: 250,
     }),
@@ -200,6 +203,7 @@ try {
     reversi: 2,
     shogi: 1,
     'gravity-crash': 3,
+    'choice-ten': 47,
   };
   const popular = await request('popularity');
   for (const [activity, period, include] of [
@@ -211,8 +215,8 @@ try {
     const result = await request('activity?period=' + activity);
     assert.equal(result.visits, include ? 3 : 1);
     assert.deepEqual(Object.keys(result.games).sort(), Object.keys(counts).sort());
-    assert.deepEqual(Object.keys(popular.periods[period].games).sort(), [...games].sort());
-    for (const id of games) {
+    assert.deepEqual(Object.keys(popular.periods[period].games).sort(), [...games, 'choice-ten'].sort());
+    for (const id of [...games, 'choice-ten']) {
       const key = toWorker(id);
       const expected = counts[key] + (include ? previous[key] || 0 : 0);
       assert.equal(result.games[key], expected, activity + ' ' + key);

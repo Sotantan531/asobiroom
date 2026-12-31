@@ -86,29 +86,6 @@
       ),
       feature: crop(0.5, 0.59),
     },
-    'choice-ten': {
-      style: { ink: '#07194a', slant: 0.14, stroke: 0.098, weight: 0.026 },
-      landscape: layout(
-        crop(0.5, 0.595),
-        shade('bottom', '#0e2140', 0.9, 0.42),
-        line(
-          [
-            ['2択', amber],
-            ['ラッシュ', paper],
-          ],
-          0.493,
-          0.806,
-          0.748,
-          0.23,
-        ),
-      ),
-      portrait: layout(
-        crop(0.495, 0.5),
-        shade('bottom', '#081433', 0.95, 0.5),
-        line([['2択', amber]], 0.5, 0.657, 0.45, 0.175),
-        line('ラッシュ', 0.494, 0.843, 0.85, 0.144),
-      ),
-    },
     'crystal-pop': {
       style: { ink: '#210b4c', slant: 0.045, stroke: 0.109, weight: 0.041 },
       landscape: layout(

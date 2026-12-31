@@ -232,7 +232,7 @@
       html = `<ol>${steps.map((s, i) => `<li><b>${i + 1}</b><span>${safe(s)}</span></li>`).join('')}</ol>`;
       if (detail && visible(detail)) html += nativeButton(detail, 'ゲーム内の詳しい説明');
       if (!room.experimental) {
-        const dest = new URL(room.game === 'choice-ten' ? 'choice-ten/' : `guides/${room.game}/`, room.root);
+        const dest = new URL(`guides/${room.game}/`, room.root);
         html += extraLink(dest, '詳しい遊び方を別のタブで開く');
         // Each published entry points to one specific example in its own guide.
         const example = document.querySelector('link[rel="help"][title]');
