@@ -23,7 +23,10 @@ with sync_playwright() as pw:
         ],
     )
     page = browser.new_page(
-        viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True
+        viewport={"width": 390, "height": 844},
+        device_scale_factor=2,
+        is_mobile=True,
+        has_touch=True,
     )
     page.set_default_timeout(60000)
     failures = []
@@ -45,7 +48,7 @@ with sync_playwright() as pw:
     page.route("**/*", handle)
 
     def console(m):
-        if m.type == "error" and not offline:
+        if (m.type == "error" and not offline) or "request credentials mode" in m.text:
             failures.append(m.text[:500])
 
     page.on("console", console)
@@ -57,7 +60,9 @@ with sync_playwright() as pw:
         print(sel, round(time.perf_counter() - t, 2), flush=True)
 
     def wait_capture():
-        event = page.wait_for_selector("#paused[open],#cinema:not([hidden]),#result[open]")
+        event = page.wait_for_selector(
+            "#paused[open],#cinema:not([hidden]),#result[open]"
+        )
         if event.get_attribute("id") == "paused":
             print("Unexpected pause", page.inner_text("#score"), failures, flush=True)
             page.screenshot(path=str(dest / "unexpected-pause.png"))
@@ -78,6 +83,18 @@ with sync_playwright() as pw:
     page.goto(url)
     wait("#start")
     print("Title ready", time.perf_counter() - t, flush=True)
+    images = [
+        "fabric.webp",
+        "food-color.webp",
+        "food-normal.webp",
+        "dining.webp",
+        "guests.webp",
+        "indirect.webp",
+        "reflection.png",
+    ]
+    texture_loads = sorted(name for name, _ in calls if name in images)
+    print("Texture requests", texture_loads, flush=True)
+    assert texture_loads == sorted(images)
     assert page.locator("#title header a").get_attribute("href") == "/dev/#builds"
     assert page.locator("#title span").inner_text() == "開発中"
     page.tap("#start")
@@ -88,7 +105,10 @@ with sync_playwright() as pw:
     check_result("位")
     page.screenshot(path=str(dest / "natural-end.png"))
     assert all(status == 200 for _, status in calls), calls
-    assert sorted(name for name, status in calls if name.endswith(".mp3")) == ["dining.mp3", "march.mp3"]
+    assert sorted(name for name, status in calls if name.endswith(".mp3")) == [
+        "dining.mp3",
+        "march.mp3",
+    ]
     assert len(ranks) == 2
     page.tap("#retry")
     wait("#game")
@@ -112,7 +132,9 @@ with sync_playwright() as pw:
     page.tap("#skip")
     check_result("未登録")
     page.tap("#result [data-open=ranking]")
-    page.wait_for_function("document.querySelector('#ranking ol').textContent.includes('通信できません')")
+    page.wait_for_function(
+        "document.querySelector('#ranking ol').textContent.includes('通信できません')"
+    )
     page.tap("#ranking [data-close]")
     offline = False
     page.tap("#result [data-open=ranking]")
@@ -120,8 +142,12 @@ with sync_playwright() as pw:
     page.tap("#ranking [data-close]")
     page.tap("#result [data-home]")
     wait("#start")
-    assert page.evaluate("JSON.parse(localStorage.getItem('ore-sushi-v1-best'))[0]") == 28
-    assert page.evaluate("JSON.parse(localStorage.getItem('ore-sushi-v1-titles')).includes('即完売')")
+    assert (
+        page.evaluate("JSON.parse(localStorage.getItem('ore-sushi-v1-best'))[0]") == 28
+    )
+    assert page.evaluate(
+        "JSON.parse(localStorage.getItem('ore-sushi-v1-titles')).includes('即完売')"
+    )
     page.reload()
     wait("#start")
     page.tap("#title [data-open=ranking]")

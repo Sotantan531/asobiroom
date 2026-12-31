@@ -1,0 +1,266 @@
+// Loaded on demand, after the result. Only the game and its Web Audio mix
+// enter the file. No screen recording, profile fields or remote requests.
+import { encode, formats } from './encode.js'
+import { bonusCue } from './highlights.js'
+import { dishes, epithet, STEP, clamp } from './rules.js'
+
+const $ = (s) => document.querySelector(s)
+const amount = (number) => number.toLocaleString('ja-JP')
+const W = 720,
+  H = 1280
+function format(stream) {
+  const audio = stream.getAudioTracks().length
+  const types = [
+    'video/mp4;codecs=avc1.42E01F' + (audio ? ',mp4a.40.2' : ''),
+    'video/mp4',
+    'video/webm;codecs=vp8' + (audio ? ',opus' : ''),
+    'video/webm',
+  ]
+  for (const mimeType of types) {
+    if (!MediaRecorder.isTypeSupported(mimeType)) continue
+    try {
+      return new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 4600000, audioBitsPerSecond: 128000 })
+    } catch {
+      // Some devices support the container only for playback.
+    }
+  }
+  throw new Error('Video encoder unavailable')
+}
+
+function caption(g, x, y, size, value, tint = '#fff5df', maxWidth = 664) {
+  g.font = '900 ' + size + 'px system-ui, sans-serif'
+  g.textAlign = 'center'
+  g.fillStyle = tint
+  g.shadowColor = '#180800b8'
+  g.shadowBlur = 6
+  g.shadowOffsetY = 3
+  g.fillText(value, x, y, maxWidth)
+  g.shadowColor = 'transparent'
+}
+function box(g, x, y, w, h, r, tint = '#210f0adc') {
+  g.beginPath()
+  g.roundRect(x, y, w, h, r)
+  g.fillStyle = tint
+  g.fill()
+}
+function decorate(g, run, logo, cinema, bonus) {
+  const score = amount(run.score)
+  if (cinema >= 3.55) {
+    g.fillStyle = '#1f0b05ba'
+    g.fillRect(0, 0, W, H)
+    g.drawImage(logo, 24, 83, 672, 214)
+    box(g, 55, 430, 610, 498, 40)
+    caption(g, 360, 513, 34, dishes[run.fish][0] + '　／　享年 ' + run.laps + '周', '#ffcf8a')
+    caption(g, 360, 632, 100, score + ' 点', '#fff5df', 560)
+    caption(g, 360, 715, 33, '回避 ' + run.avoids + '回　最大 ' + run.maxCombo + 'コンボ', '#fff5df', 556)
+    box(g, 120, 772, 480, 90, 16, '#ad2411')
+    caption(g, 360, 834, 42, epithet(run), '#fff5df', 455)
+    caption(g, 360, 1128, 38, 'あなたは何周逃げ切れる？')
+  } else {
+    box(g, 24, 30, 310, 92, 26)
+    box(g, 24, 44, 8, 64, 4, '#ef441c')
+    caption(g, 179, 94, 54, score + ' 点', '#fff5df', 266)
+    box(g, 442, 30, 254, 92, 26)
+    caption(g, 569, 92, 44, run.laps + 1 + ' 周目', '#ffcf8a', 222)
+    const hand = run.events.find((e) => !e.plate && e.warned && !e.done)
+    const warning = hand?.pair ? '両側から手！' : hand?.side > 0 ? '右から手！' : '左から手！'
+    const msg = run.caught ? (cinema > 2.92 ? 'ごちそうさまでした。' : '一皿、いただきます！') : hand && warning
+    if (msg) {
+      box(g, 121, 171, 478, 75, 24, '#b6210bec')
+      caption(g, 360, 222, 37, msg)
+    }
+    if (!run.caught && bonus) {
+      box(g, 76, 1025, 568, 80, 28)
+      caption(g, 360, 1080, 39, bonus, '#ffdd93', 524)
+    }
+  }
+  caption(g, 360, 1212, 35, '#俺は回転寿司　#Asobiroom')
+}
+
+export async function createClip({ last, highlights, audio, view, canvas, logo, restore }) {
+  const dialog = $('#movie'),
+    film = $('#film'),
+    video = $('#preview')
+  const save = $('#download'),
+    send = $('#send-clip'),
+    close = $('#cancel-clip')
+  const note = $('#movie-note'),
+    progress = $('#movie-progress')
+  save.hidden = send.hidden = video.hidden = true
+  progress.hidden = film.hidden = false
+  progress.value = 0
+  close.textContent = '中止'
+  note.textContent = '端末内で作成中… このままお待ちください'
+  dialog.showModal()
+  const chunks = []
+  let writer,
+    stream,
+    mix,
+    url,
+    raf,
+    lastFrame,
+    firstFrame,
+    bonus = '',
+    expires = 0,
+    previous = 0
+  let done = false,
+    stopped = false,
+    active = false
+  function release() {
+    if (stopped) return
+    stopped = true
+    cancelAnimationFrame(raf)
+    mix?.close()
+    stream?.getTracks().forEach((t) => t.stop())
+    if (active) {
+      view.exportFrame()
+      restore()
+    }
+  }
+  function abort(reason) {
+    done = false
+    if (writer?.state === 'recording') writer.stop()
+    release()
+    progress.hidden = true
+    close.textContent = '結果に戻る'
+    note.textContent = reason
+  }
+  function hide() {
+    if (document.hidden && !stopped && !done) abort('画面を離れたため、動画の作成を中止しました。')
+  }
+  function exit() {
+    document.removeEventListener('visibilitychange', hide)
+    window.removeEventListener('pagehide', exit)
+    dialog.onclose = null
+    abort('')
+    video.pause()
+    video.removeAttribute('src')
+    video.load()
+    save.removeAttribute('href')
+    send.onclick = null
+    video.onplay = video.onpause = null
+    if (url) URL.revokeObjectURL(url)
+    if (!document.hidden) audio.start()
+  }
+  dialog.onclose = exit
+  document.addEventListener('visibilitychange', hide)
+  window.addEventListener('pagehide', exit)
+  const error = () => abort('この端末では動画を作成できませんでした。結果画像を保存できます。')
+  function ready(file) {
+    release()
+    if (!done || !dialog.open) return
+    const blob = file || new Blob(chunks, { type: writer.mimeType.split(';')[0] })
+    if (!blob.size) return error()
+    const name = 'ore-sushi-' + last.score + (blob.type.includes('mp4') ? '.mp4' : '.webm')
+    url = URL.createObjectURL(blob)
+    film.hidden = progress.hidden = true
+    video.src = save.href = url
+    video.onplay = () => audio.suspend()
+    video.onpause = () => {
+      if (!document.hidden) audio.start()
+    }
+    save.download = name
+    video.hidden = save.hidden = false
+    note.textContent = '動画ができました。投稿はご自身で行えます。'
+    close.textContent = '結果に戻る'
+    if (navigator.canShare) {
+      const data = { files: [new File([blob], name, { type: blob.type })] }
+      if (navigator.canShare(data)) {
+        send.hidden = false
+        send.onclick = () =>
+          navigator.share(data).catch((e) => {
+            if (e.name !== 'AbortError') note.textContent = '動画を保存してから共有してください。'
+          })
+      }
+    }
+  }
+  try {
+    const options = await formats(audio.audible())
+    if (stopped) return
+    const cues = []
+    function soundAt(t, name, value) {
+      if (options) cues.push([t, name, value])
+      else audio.play(name, value)
+    }
+    const g = film.getContext('2d', { alpha: false })
+    const cue = bonusCue()
+    const replay = highlights.replay(last, (name, value) => {
+      if (name === 'warning' && value.pair && value.side === -1) return
+      soundAt((replay.run.ticks - startTick) * STEP, name, replay.run.combo)
+      if (name === 'close' || name === 'avoid' || name === 'lap') {
+        bonus = name === 'lap' ? value + '周突破！ +500' : cue(replay.run, name, value)
+        expires = replay.run.ticks + 102
+      }
+    })
+    const { run, duration } = replay
+    const startTick = run.ticks
+    const length = duration + 5.35
+    function paint(t, step) {
+      replay.advance(t)
+      const end = Math.max(0, t - duration)
+      if (end >= 1.22 && previous < 1.22) soundAt(duration + 1.22, 'table')
+      if (end >= 3.55 && previous < 3.55) soundAt(duration + 3.55, 'end')
+      if (previous < 3.55) {
+        view.draw(run, run.ticks * STEP + end, step, false, Math.min(end, 3.48))
+        g.drawImage(canvas, 0, 0, W, H)
+        decorate(g, run, logo, end, expires > run.ticks ? bonus : '')
+      }
+      previous = end
+      progress.value = clamp(t / length)
+      const percent = Math.floor(progress.value * 100)
+      if (percent !== Number(note.dataset.percent) || t === 0) {
+        note.dataset.percent = percent
+        note.textContent = '端末内で作成中… ' + percent + '%'
+      }
+    }
+    active = true
+    view.exportFrame('movie')
+    if (options) {
+      const file = await encode(
+        options,
+        film,
+        length,
+        paint,
+        (seconds) => audio.render(seconds, cues),
+        () => stopped,
+      )
+      if (stopped) return
+      if (!run.caught || run.ticks !== last.ticks || run.score !== last.score || !file?.size) return error()
+      done = true
+      return ready(file)
+    }
+    paint(0, 0.5)
+    stream = film.captureStream(30)
+    mix = audio.record()
+    if (mix?.track) stream.addTrack(mix.track)
+    writer = format(stream)
+    writer.ondataavailable = ({ data }) => {
+      if (data?.size) chunks.push(data)
+    }
+    writer.onstop = () => ready()
+    writer.onerror = error
+    function frame(now) {
+      if (stopped) return
+      try {
+        firstFrame ??= now
+        lastFrame ??= now
+        const elapsed = (now - firstFrame) / 1000
+        if (now - lastFrame >= 31 || elapsed === 0) {
+          paint(elapsed, (now - lastFrame) / 1000)
+          lastFrame = now
+        }
+        if (elapsed >= length) {
+          if (!run.caught || run.ticks !== last.ticks || run.score !== last.score) return error()
+          done = true
+          writer.stop()
+        } else raf = requestAnimationFrame(frame)
+      } catch {
+        error()
+      }
+    }
+    writer.start()
+    raf = requestAnimationFrame(frame)
+  } catch {
+    error()
+  }
+}

@@ -13,11 +13,19 @@ out = Path(sys.argv[1])
 w, h = map(int, sys.argv[2:4])
 q = sys.argv[4]
 url = "http://127.0.0.1:4319/dev/ore-sushi/"
-args = ["--use-gl=angle", "--use-angle=gl-egl", "--ignore-gpu-blocklist", "--enable-webgl", "--enable-gpu"]
+args = [
+    "--use-gl=angle",
+    "--use-angle=gl-egl",
+    "--ignore-gpu-blocklist",
+    "--enable-webgl",
+    "--enable-gpu",
+]
 with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path="/usr/bin/chromium", args=args)
     page = b.new_page(
-        viewport={"width": w, "height": h}, has_touch=w < 1000, device_scale_factor=2 if w < 1000 else 1
+        viewport={"width": w, "height": h},
+        has_touch=w < 1000,
+        device_scale_factor=2 if w < 1000 else 1,
     )
     page.set_default_timeout(150000)
 
@@ -28,12 +36,15 @@ with sync_playwright() as pw:
         if r.request.url.endswith("main.js"):
             res = r.fetch()
             code = res.text()
-            needle = "  run.step(input)"
+            needle = "  if (canCapture) highlights.add(run, input)"
             assert needle in code
-            auto = """  const next=run.events.find(e=>!e.plate&&!e.done)
+            auto = (
+                """  const next=run.events.find(e=>!e.plate&&!e.done)
   const eta=(next.contact-run.distance)/run.v
   input=(eta<.22&&eta>.17&&!run.y?4:0)|(next.pair?0:next.side>0?1:2)
-  run.step(input)"""
+"""
+                + needle
+            )
             code = (
                 code.replace(needle, auto)
                 + """
@@ -63,7 +74,7 @@ window.sample=()=>({state:state,stats:view.stats(),ticks:run.ticks,lap:run.laps,
     print("ready", loading, gpu, flush=True)
     page.click("#start")
     n = int(sys.argv[5]) if len(sys.argv) > 5 else 135
-    page.wait_for_function("samples.length>=" + str(n), timeout=420000)
+    page.wait_for_function("samples.length>=" + str(n), timeout=max(420000, n * 350))
     data = page.evaluate("samples")
     stalls = page.evaluate("breaks")
     print("Long interruptions", stalls, flush=True)

@@ -15,9 +15,18 @@ function canvasTexture(w, h, paint) {
 export function lightRoom(scene, renderer) {
   scene.background = new T.Color(0xc79368)
   scene.fog = new T.FogExp2(0xa17f69, 0.074)
-  const sun = new T.DirectionalLight(0xfff6ee, 2)
+  const sun = new T.DirectionalLight(0xfff2e5, 1.9)
   sun.position.set(-2, 4, -1)
-  scene.add(sun, new T.HemisphereLight(0xfff5ed, 0xbd8973, 1.2))
+  scene.add(sun, new T.HemisphereLight(0xfff5ed, 0xb37e68, 1.03))
+  scene.add(sun.target)
+  sun.shadow.mapSize.set(512, 512)
+  Object.assign(sun.shadow.camera, { left: -0.45, right: 0.45, bottom: -0.45, top: 0.45, near: 3.4, far: 5.4 })
+  sun.shadow.camera.updateProjectionMatrix()
+  sun.shadow.bias = -0.00022
+  sun.shadow.normalBias = 0.0013
+  sun.shadow.intensity = 0.82
+  sun.shadow.radius = 2.5
+  renderer.shadowMap.type = T.PCFSoftShadowMap
   // Square-root radiance encoded in a PNG. Restore the half floats with
   // a LUT and upload directly; no floating-point framebuffer is needed.
   new T.ImageLoader().load(new URL('./reflection.png', import.meta.url).href, (image) => {
@@ -40,6 +49,14 @@ export function lightRoom(scene, renderer) {
     scene.environment = cube
     scene.environmentIntensity = 0.52
   })
+  // Keep the light's direction fixed in the room. Only the small patch
+  // of belt and counter beneath the approaching hand needs a depth map.
+  return (plate, detail) => {
+    renderer.shadowMap.enabled = sun.castShadow = detail
+    if (!detail) return
+    sun.target.position.copy(plate)
+    sun.position.set(plate.x - 2, plate.y + 4, plate.z - 1)
+  }
 }
 
 const ao = canvasTexture(128, 128, (ctx) => {
@@ -173,16 +190,37 @@ export function makeBelt(scene) {
   steel.anisotropy = 4
   const metal = new T.MeshStandardMaterial({
     map: steel,
+    bumpMap: steel,
+    bumpScale: 0.025,
     metalness: 0.79,
-    roughness: 0.155,
-    envMapIntensity: 2.9,
+    roughness: 0.122,
+    envMapIntensity: 3.15,
   })
   const band = new T.MeshStandardMaterial({
     map: rubber,
-    metalness: 0.24,
-    roughness: 0.35,
-    envMapIntensity: 0.78,
+    metalness: 0.31,
+    roughness: 0.245,
+    envMapIntensity: 1.07,
+    bumpMap: rubber,
+    bumpScale: 0.093,
   })
+  // Broadened glints from the lights directly over the curved steel
+  // surrounds. A longitudinal falloff keeps the rail from reading as
+  // a single bright wire running around the restaurant.
+  metal.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `
+      vec2 rail=vMapUv;
+      float light=abs(fract(rail.y*2.+.12*sin(rail.y*3.14159))-.5);
+      float shine=pow(max(0.,1.-2.*light),5.);
+      float crown=1.-smoothstep(.04,.26,abs(rail.x-.24));
+      float spec=pow(1.-abs(normal.y),2.);
+      outgoingLight+=vec3(.81,.692,.604)*shine*(.18+.88*crown)*(.22+1.2*spec);
+      #include <opaque_fragment>
+    `,
+    )
+  }
   const pieces = [
     sweep(
       [
@@ -216,6 +254,7 @@ export function makeBelt(scene) {
     if (side < 0) profile.reverse()
     pieces.push(sweep(profile, metal, 24))
   }
+  for (const piece of pieces) piece.receiveShadow = true
   scene.add(...pieces)
   return (d) => {
     for (const piece of pieces) piece.geometry.userData.window(d)

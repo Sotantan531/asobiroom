@@ -841,6 +841,7 @@ export function createRoom(track, length, seats, loader = new T.TextureLoader())
       shadows = new Section()
     fn(b, lit, shadows)
     group.add(b.mesh(shadows.index.length ? lacquer : wood))
+    group.children[0].receiveShadow = shadows.index.length !== 0
     if (lit.index.length) group.add(lit.mesh(light))
     if (shadows.index.length) group.add(shadows.mesh(shade))
     group.position.set(x, 0, z)

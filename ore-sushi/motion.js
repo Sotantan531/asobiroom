@@ -1,5 +1,40 @@
 import * as T from '../billiards/vendor/three.module.min.js'
-import { mod, clamp } from './rules.js'
+import { mod, clamp, smooth, R } from './rules.js'
+
+// World-space reach target in the current guest's local seating frame.
+// Keep the student's two grasps on a continuous arc when contact switches
+// from the first pinch to the second one.
+const timing = [0.81, 0.66, 0.55, 0.86, 0.88, 0.78, 0.74]
+export function approach(run, e, sec, target) {
+  const { person, side } = e
+  const look = smooth((e.warning + 0.25 - sec) / 0.48)
+  let reach = smooth(1 - sec / (e.warning * timing[person]))
+  if (person === 1 || person === 2 || (person === 3 && run.laps >= 5)) {
+    const prep = smooth((e.warning - sec) * 4) * smooth((sec - 0.36) * 5)
+    reach = Math.max(reach, prep * (person === 2 ? 0.51 : 0.73))
+  }
+  const aim = Math.max(e.threshold, side * run.x)
+  let z = 0.108 * smooth(sec / 0.245)
+  let grip = smooth((0.105 - sec) / 0.105)
+  let lift = 0.055 * smooth(sec / 0.42)
+  if (e.retry) {
+    const t = smooth((run.distance - e.d + 0.098) / 0.196)
+    z = 0.098 - 0.196 * t
+    if (e.missed) {
+      const open = 4 * t * (1 - t)
+      reach = 1 - 0.065 * open
+      grip = 1 - 0.8 * open
+      lift = 0.016 * open
+    }
+  }
+  const rising = run.y * (1 - smooth((run.y - 0.048) / 0.03)) * (e.missed ? 1 : smooth((0.19 - sec) / 0.16))
+  // Find the leading edge, then close on the lip. Opposing hands leave
+  // a gap down the centre. Never move the sim's capture threshold.
+  const arc = e.retry ? 0 : smooth((0.44 - sec) / 0.23) * (e.pair ? 0.32 : 1)
+  const sweep = arc * smooth((sec - 0.059) / 0.089)
+  target.set(aim + R - 0.059 * sweep, 0.017 + lift + rising, z - 0.05 * arc * smooth((sec - 0.016) / 0.083))
+  return { reach, grip, look }
+}
 
 // A few loose grains trail behind the plate on contact with the belt.
 // The plate and topping remain a single rigid load.

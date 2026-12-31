@@ -4,6 +4,19 @@ import { DatabaseSync } from 'node:sqlite'
 import { readFileSync } from 'node:fs'
 import { Run, LENGTH, STEP, LIMIT, track, seats, plan, types, speed, epithet } from '../../ore-sushi/rules.js'
 import { ranks, verify, week } from './ranks.mjs'
+import { bonusCue } from '../../ore-sushi/highlights.js'
+
+test('simultaneous dodge feedback includes both rewards only for that step of that run', () => {
+  const cue = bonusCue()
+  const run = { combo: 1, ticks: 36 }
+  assert.equal(cue(run, 'close', 100), 'ギリギリ！ +100')
+  run.combo++
+  assert.equal(cue(run, 'avoid', 55), 'ダブル！ 2 コンボ +155')
+  run.ticks++
+  run.combo++
+  assert.equal(cue(run, 'avoid', 60), '3 コンボ +60')
+  assert.equal(cue({ combo: 1, ticks: 37 }, 'avoid', 50), '+50')
+})
 
 function trace(fish = 0, laps = 0) {
   const inputs = [],
@@ -259,4 +272,45 @@ test('indexed top-20 and rank selection, with no sort buffer on the hot query', 
   assert.doesNotMatch(top, /TEMP B-TREE/)
   assert.match(better, /COVERING INDEX sushi_dev_order/)
   assert.match(recent, /COVERING INDEX sushi_dev_recent/)
+})
+
+test('eight-second replays keep seat identity and reproduce long and short finishes without a second event', async () => {
+  const { Highlights } = await import('../../ore-sushi/highlights.js')
+  for (const fish of [0, 1, 2, 3, 4, 5]) {
+    const recording = new Highlights()
+    const log = []
+    const live = new Run(fish, (name) => log.push([live.ticks, name]))
+    // Checkpoint rollover and rewinding a prefix that spans a lap boundary.
+    const traceData = trace(fish, fish === 0 ? 0 : 8)
+    let j = 0,
+      input = 0
+    while (!live.caught && live.ticks < traceData.ticks) {
+      if (traceData.inputs[j] >> 3 === live.ticks && j < traceData.inputs.length)
+        input = traceData.inputs[j++] & 7
+      recording.add(live, input)
+      live.step(input)
+      input &= 3
+    }
+    assert(live.caught && live.score === traceData.score)
+    assert.equal(recording.frames.length, 1920)
+    assert(recording.checkpoints.length <= 2)
+    const original = JSON.stringify(live)
+    for (const stride of [1 / 24, 0.141]) {
+      const actual = []
+      const copy = recording.replay(live, (name) => actual.push([copy.run.ticks, name]))
+      const first = copy.run.ticks
+      assert.equal(first, Math.max(0, live.ticks - 960))
+      for (let elapsed = 0; elapsed < copy.duration; elapsed += stride) copy.advance(elapsed)
+      copy.advance(copy.duration)
+      copy.advance(copy.duration + 2)
+      assert.equal(JSON.stringify(copy.run), original)
+      assert.equal(copy.run.caught.seat, live.caught.seat)
+      assert.notEqual(copy.run.caught, live.caught)
+      assert.deepEqual(
+        actual,
+        log.filter(([t]) => t > first),
+      )
+      assert.equal(JSON.stringify(live), original)
+    }
+  }
 })

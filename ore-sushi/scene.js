@@ -1,6 +1,6 @@
 import * as T from '../billiards/vendor/three.module.min.js'
 import { makeBelt, lightRoom, shadow } from './belt.js'
-import { trail } from './motion.js'
+import { approach, trail } from './motion.js'
 import { lens } from './lens.js'
 import { createPerson, secondServing } from './people.js'
 import { createRoom } from './room.js'
@@ -53,7 +53,7 @@ export function makeScene(canvas, settings) {
   renderer.toneMappingExposure = 1.15
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(58, 1, 0.01, 18)
-  lightRoom(scene, renderer)
+  const lighting = lightRoom(scene, renderer)
   const belt = makeBelt(scene),
     render = lens(renderer)
   const speedLines = trail(scene),
@@ -88,6 +88,7 @@ export function makeScene(canvas, settings) {
   renderer.info.autoReset = false
   let hero,
     auto = 1.55,
+    exportMode = null,
     w,
     h,
     camX = 0,
@@ -99,10 +100,17 @@ export function makeScene(canvas, settings) {
     target = new T.Vector3(),
     bite = new T.Vector3()
   function resize() {
-    w = canvas.clientWidth
-    h = canvas.clientHeight
+    w = exportMode ? 360 : canvas.clientWidth
+    h = exportMode ? 640 : canvas.clientHeight
     const quality = { low: 0.85, medium: 1.25, high: 2.2, auto }[settings.quality] || 1
-    const ratio = Math.min(devicePixelRatio, quality, Math.sqrt(2400000 / (w * h)))
+    const ratio =
+      exportMode === 'poster'
+        ? settings.quality === 'low'
+          ? 2
+          : 3
+        : exportMode === 'movie'
+          ? clamp(quality, 1.25, 2)
+          : Math.min(devicePixelRatio, quality, Math.sqrt(2400000 / (w * h)))
     renderer.setPixelRatio(ratio)
     renderer.setSize(w, h, false)
     camera.aspect = w / h
@@ -131,6 +139,11 @@ export function makeScene(canvas, settings) {
     if (hero) hero.root.visible = false
     if (!heroes[index]) {
       const model = createDish(index)
+      model.root.traverse((mesh) => {
+        if (!mesh.isMesh) return
+        mesh.receiveShadow = true
+        mesh.castShadow = !mesh.isInstancedMesh
+      })
       model.base = model.sushi.position.clone()
       model.size = model.sushi.scale.clone()
       heroes[index] = model
@@ -224,22 +237,10 @@ export function makeScene(canvas, settings) {
       const caught = e && run.caught === e
       if (e && !title) {
         const sec = run.eta(e)
-        look = smooth((e.warning + 0.25 - sec) / 0.48)
-        const duration = e.warning * [0.81, 0.66, 0.55, 0.86, 0.88, 0.78, 0.74][person]
-        reach = smooth(1 - sec / duration)
-        if (person === 1 || person === 2 || (person === 3 && run.laps >= 5)) {
-          const prep = smooth((e.warning - sec) * 4) * smooth((sec - 0.36) * 5)
-          reach = Math.max(reach, prep * (person === 2 ? 0.51 : 0.73))
-        }
-        const aim = Math.max(e.threshold, side * run.x)
-        let z = 0.108 * smooth(sec / 0.245)
-        if (e.retry) {
-          z = e.missed ? lerp(0.098, -0.098, smooth((dist - e.d + 0.098) / 0.196)) : 0.098
-          if (e.missed) reach = 1 - 0.18 * Math.sin(Math.PI * clamp((dist - e.d + 0.098) / 0.196))
-        }
-        const rising = run.y * (1 - smooth((run.y - 0.048) / 0.03)) * smooth((0.19 - sec) / 0.16)
-        target.set(aim + R, 0.017 + 0.055 * smooth(sec / 0.42) + rising, z)
-        grip = smooth((0.105 - sec) / 0.12)
+        const windup = approach(run, e, sec, target)
+        look = windup.look
+        reach = windup.reach
+        grip = windup.grip
         if (person === 4) {
           if (!p.extra) {
             p.extra = createDish(1, true).root
@@ -281,7 +282,7 @@ export function makeScene(canvas, settings) {
     return eater
   }
   function draw(run, time, dt, title = false, end = 0, selection = false) {
-    if (w !== canvas.clientWidth || h !== canvas.clientHeight) resize()
+    if (!exportMode && (w !== canvas.clientWidth || h !== canvas.clientHeight)) resize()
     if (previousRun !== run) {
       camX = camY = 0
       previousRun = run
@@ -295,6 +296,7 @@ export function makeScene(canvas, settings) {
     const x = lerp(run.x, 0.4 * side, carry)
     const plateD = dist + ((run.caught?.d ?? dist) - dist) * carry
     place(hero.root, plateD, x, y)
+    lighting(hero.root.position, settings.quality === 'high')
     hero.root.rotation.y += run.fish === 4 ? 0.33 : 0.54
     hero.root.rotation.z = run.caught ? 0 : -run.vx * 0.092
     hero.root.rotation.x = run.caught ? 0 : run.vy * 0.065 + Math.sin(run.bounce * 39) * run.bounce * 0.38
@@ -346,7 +348,24 @@ export function makeScene(canvas, settings) {
     renderer.info.reset()
     // Keep the same scene programs during adaptive scaling. Switching
     // between direct and linear HDR rendering triggers shader compilation.
-    render(scene, camera, settings.quality === 'high' || settings.quality === 'auto', end > 0 ? 0.22 : 0)
+    render(
+      scene,
+      camera,
+      settings.quality === 'high' || settings.quality === 'auto',
+      end > 0 ? 0.22 : 0,
+      settings.quality === 'high',
+    )
   }
-  return { resize, adapt, select, draw, stats: () => ({ ...renderer.info.memory, ...renderer.info.render }) }
+  function exportFrame(mode = null) {
+    exportMode = mode
+    resize()
+  }
+  return {
+    resize,
+    adapt,
+    select,
+    draw,
+    exportFrame,
+    stats: () => ({ ...renderer.info.memory, ...renderer.info.render }),
+  }
 }

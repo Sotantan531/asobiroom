@@ -57,6 +57,7 @@ function appearance(mat) {
       metallicFactor: mat.metalness,
     }
     const m = { pbrMetallicRoughness }
+    if (mat.emissive?.getHex()) m.emissiveFactor = mat.emissive.toArray()
     if (mat.map) pbrMetallicRoughness.baseColorTexture = texture(mat.map)
     if (mat.normalMap) m.normalTexture = { ...texture(mat.normalMap), scale: mat.normalScale.x }
     if (mat.transparent) m.alphaMode = 'BLEND'

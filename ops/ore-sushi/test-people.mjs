@@ -117,3 +117,110 @@ test('sample idle, lean, reach, lift, second plate and eating poses against soli
   console.log({ count, collisions: bad.length, samples: bad.slice(0, 10) })
   assert.equal(bad.length, 0)
 })
+
+test('both pinches share the same pose at the handoff and end on the moving rim', async () => {
+  const { approach } = await import('../../ore-sushi/motion.js')
+  const { plan, R, speed } = await import('../../ore-sushi/rules.js')
+  let handoffs = 0
+  for (const laps of [1, 3, 6, 12]) {
+    for (let fish = 0; fish < 6; fish++) {
+      for (const e of plan(laps, fish)) {
+        if (!e.retry) continue
+        const velocity = speed(laps, fish)
+        const run = { x: 0.038 * e.side, y: 0.046, distance: e.contact, laps }
+        const p = new T.Vector3(),
+          q = p.clone()
+        const pre = approach(run, e, 0, p)
+        e.missed = true
+        const post = approach(run, e, 0.196 / velocity, q)
+        assert(p.distanceTo(q) < 1e-8)
+        assert(Math.abs(pre.grip - post.grip) < 1e-8 && Math.abs(pre.reach - post.reach) < 1e-8)
+        let first = false
+        for (let step = 1; step <= 24; step++) {
+          const k = step / 24
+          run.distance = e.contact + 0.196 * k
+          const { grip, reach } = approach(run, e, ((1 - k) * 0.196) / velocity, q)
+          assert(p.distanceTo(q) < 0.013)
+          p.copy(q)
+          if (grip < 0.3) first = true
+          if (step === 24) {
+            assert(first && grip > 0.999 && reach > 0.999)
+            assert(q.distanceTo(new T.Vector3(0.038 + R, 0.063, -0.098)) < 1e-8)
+          }
+        }
+        handoffs++
+      }
+    }
+  }
+  assert(handoffs > 15)
+  console.log({ handoffs })
+})
+
+test('sample the in-game approach curve and withdrawal on both lane edges', async () => {
+  const { approach } = await import('../../ore-sushi/motion.js')
+  const { speed, types } = await import('../../ore-sushi/rules.js')
+  const target = new T.Vector3()
+  let count = 0
+  const bad = []
+  const sweeps = [
+    [
+      [-0.15, 0, 0.15],
+      [
+        0.95, 0.79, 0.62, 0.514, 0.34, 0.25, 0.21, 0.17, 0.148, 0.12, 0.1, 0.08, 0.06, 0.04, 0.02, 0, -0.04,
+        -0.1, -0.2, -0.36,
+      ],
+    ],
+    // Inspect the final reach at 5 ms and 1 cm intervals along the rail.
+    [
+      Array.from({ length: 10 }, (_, i) => 0.06 + 0.01 * i),
+      Array.from({ length: 29 }, (_, i) => 0.1 - 0.005 * i),
+    ],
+  ]
+  for (const { k, kind, mesh, animate } of diners()) {
+    const person = types.indexOf(kind)
+    assert(person >= 0)
+    for (const [positions, seconds] of sweeps)
+      for (const x of positions) {
+        const run = { distance: 0, y: 0, x, laps: 11 }
+        const event = {
+          d: 1,
+          retry: person === 1,
+          person,
+          side: 1,
+          pair: person === 5,
+          threshold: person === 5 ? -0.006 : -0.086,
+          warning: 1.02,
+        }
+        const contact = event.d - (event.retry ? 0.098 : 0)
+        const v0 = speed(run.laps, 0)
+        for (const sec of seconds) {
+          run.distance = contact - v0 * sec
+          const pose = approach(run, event, sec, target)
+          if (sec < 0) {
+            const f = T.MathUtils.smoothstep(-sec, 0, 0.42)
+            pose.reach *= 1 - f
+            pose.grip *= pose.reach
+          }
+          animate({ ...pose, target, second: person === 4 ? secondServing(sec) : null })
+          const { position, skinIndex } = mesh.geometry.attributes
+          for (let i = 0; i < position.count; i++) {
+            const bone = skinIndex.getX(i)
+            if (bone < 2 || bone >= 20) continue
+            mesh.localToWorld(mesh.getVertexPosition(i, v))
+            if (
+              !Number.isFinite(v.x + v.y + v.z) ||
+              (v.x > 0.269 && v.x < 0.59 && v.y < -0.03 && v.y > -0.08) ||
+              (v.x >= 0.236 && v.x <= 0.269 && v.y < 0.022 && v.y > -0.06) ||
+              (v.x < 0.236 && v.y < 0)
+            ) {
+              bad.push({ k, x, sec, bone, xyz: v.toArray() })
+              break
+            }
+          }
+          count++
+        }
+      }
+  }
+  console.log({ count, collisions: bad.length, samples: bad.slice(0, 5) })
+  assert.equal(bad.length, 0)
+})

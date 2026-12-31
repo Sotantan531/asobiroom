@@ -18,12 +18,13 @@
     <link rel="modulepreload" href="../billiards/vendor/three.module.min.js" />
     <link rel="modulepreload" href="../billiards/vendor/three.core.min.js" />
     <link rel="modulepreload" href="./main.js" />
-    <link rel="preload" as="image" href="reflection.png" />
-    <link rel="preload" as="image" href="food-color.webp" />
-    <link rel="preload" as="image" href="food-normal.webp" />
-    <link rel="preload" as="image" href="guests.webp" />
-    <link rel="preload" as="image" href="dining.webp" />
-    <link rel="preload" as="image" href="indirect.webp" />
+    <link rel="preload" as="image" crossorigin="anonymous" href="reflection.png" />
+    <link rel="preload" as="image" crossorigin="anonymous" href="food-color.webp" />
+    <link rel="preload" as="image" crossorigin="anonymous" href="food-normal.webp" />
+    <link rel="preload" as="image" crossorigin="anonymous" href="guests.webp" />
+    <link rel="preload" as="image" crossorigin="anonymous" href="dining.webp" />
+    <link rel="preload" as="image" crossorigin="anonymous" href="indirect.webp" />
+    <link rel="preload" as="image" crossorigin="anonymous" href="fabric.webp" />
     <script src="../asobi-theme.js" defer></script>
   </head>
   <body>
@@ -129,6 +130,7 @@
         </dl>
         <p>朱色の合図が出たら手に注目。皿にぶつかると減速し、コンボが切れます。</p>
         <p>1mで10点、手をかわせば50点、ギリギリなら100点。連続回避でさらに最大50点。1周ごとに500点！</p>
+        <p>結果画面で画像を保存できます。対応端末では最後の最大8秒と捕まる瞬間を縦型動画にできます。</p>
         <small>PC　A / D・← → で移動、Space でジャンプ、Esc で一時停止</small>
         <button data-close>戻る</button>
       </dialog>
@@ -184,11 +186,28 @@
           <dl id="stats"></dl>
         </div>
         <button id="retry" class="primary">リトライ</button>
-        <div class="row"><button id="share">𝕏 で共有</button><button id="save">画像を保存</button></div>
+        <div class="row" id="share-actions">
+          <button id="share">𝕏 で共有</button><button id="save">画像を保存</button>
+          <button id="clip" hidden>動画を作成</button>
+        </div>
         <div class="row">
           <button data-open="ranking">ランキング</button><button data-home>タイトルへ</button>
         </div>
         <a href="/dev/#builds">Asobiroom ホームへ戻る</a>
+      </dialog>
+      <dialog id="movie" aria-labelledby="movie-title">
+        <div id="movie-frame">
+          <canvas id="film" width="720" height="1280" aria-label="最後の逃走"></canvas>
+          <video id="preview" controls playsinline preload="metadata" hidden></video>
+        </div>
+        <div id="movie-info">
+          <h2 id="movie-title">逃走リプレイ</h2>
+          <small id="movie-note" role="status"></small>
+          <progress id="movie-progress" max="1" value="0" aria-label="動画の作成状況"></progress>
+          <a id="download" hidden>動画を保存</a>
+          <button id="send-clip" hidden>動画を共有</button>
+          <button id="cancel-clip" data-close>中止</button>
+        </div>
       </dialog>
     </main>
     <script type="module" src="boot.js"></script>

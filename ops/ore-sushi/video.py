@@ -1,0 +1,213 @@
+"""Create and decode an actual local highlight, with real clocks and Web Audio.
+Usage: python ops/ore-sushi/video.py /tmp/ore-video [mute|expert]
+The expert exercise advances inputs through 12 laps at the fixed timestep.
+It does not submit the controlled run or change its score.
+"""
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+out = Path(sys.argv[1])
+out.mkdir(exist_ok=True, parents=True)
+mode = sys.argv[2] if len(sys.argv) > 2 else "normal"
+assert mode in ("mute", "normal", "expert")
+mute = mode == "mute"
+expert = mode == "expert"
+score_text = "21,085 点" if expert else "28 点"
+frames = 321 if expert else 207
+url = "http://127.0.0.1:4319/dev/ore-sushi/"
+args = [
+    "--use-gl=angle",
+    "--use-angle=gl-egl",
+    "--ignore-gpu-blocklist",
+    "--enable-webgl",
+    "--enable-gpu",
+]
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path="/usr/bin/chromium", args=args)
+    page = b.new_page(
+        viewport={"width": 390, "height": 844},
+        has_touch=True,
+        accept_downloads=True,
+        device_scale_factor=1,
+        is_mobile=True,
+    )
+    page.set_default_timeout(480000 if expert else 240000)
+    settings = {
+        "quality": "high" if expert else "low",
+        "fish": 4 if expert else 0,
+        "mute": mute,
+    }
+    page.add_init_script(
+        "localStorage.setItem('asobiroom-community-publish-v1','off');localStorage.setItem('ore-sushi-v1-prefs',JSON.stringify("
+        + json.dumps(settings)
+        + "));window.open=url=>window.intent=url"
+    )
+    errors = []
+
+    def handle(r):
+        if not r.request.url.startswith(url) or "/ranks" in r.request.url:
+            errors.append(r.request.url)
+            r.abort()
+        elif expert and r.request.url.endswith("/main.js"):
+            res = r.fetch()
+            # Only set controls and step the same tick function. The game itself
+            # decides the outcome and the replay uses its normal circular buffer.
+            r.fulfill(
+                response=res,
+                body=res.text()
+                + """
+window.expert = ()=>{
+  document.querySelector('#start').click()
+  settings.mute=true
+  while(!run.caught&&run.ticks<40000) {
+    const next=run.events.find(e=>!e.plate&&!e.done)
+    const eta=(next.contact-run.distance)/run.v
+    if(run.laps<12) {
+      pressed=next.pair?0:next.side>0?1:2
+      jump=eta<.22&&eta>.17&&!run.y
+    }
+    tick()
+  }
+  settings.mute=false
+  if(!run.caught)throw Error('Lost attack sequence')
+  frame(last+9)
+  document.querySelector('#skip').click()
+  return [run.laps,run.avoids,run.score,run.ticks]
+}
+""",
+            )
+        else:
+            r.continue_()
+
+    page.route("**/*", handle)
+    page.on(
+        "console",
+        lambda m: print(m.type, m.text[:230], flush=True) if m.type != "info" else None,
+    )
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto(url)
+    page.wait_for_selector("#start")
+    print(
+        "clip formats",
+        page.evaluate(
+            """['video/mp4','video/webm','video/mp4;codecs=avc1.42E01F,mp4a.40.2'].map(t=>[t,MediaRecorder.isTypeSupported(t)])"""
+        ),
+    )
+    if expert:
+        page.tap("[data-open=guide]")
+        page.tap("#guide [data-close]")
+        page.wait_for_function(
+            "performance.getEntriesByType('resource').filter(r=>r.name.endsWith('.mp3')).length===2"
+        )
+        summary = page.evaluate("expert()")
+        print("controlled", summary)
+        assert summary == [12, 216, 21085, 32942]
+    else:
+        page.tap("#start")
+        page.tap("#skip")
+    page.wait_for_function(
+        "t=>document.querySelector('#total').textContent===t", arg=score_text
+    )
+    if expert:
+        page.tap("#share")
+        intent = page.evaluate("decodeURIComponent(window.intent)")
+        assert all(
+            s in intent for s in ("いくら", "12周", "21,085", "回転寿司界の生きる伝説")
+        )
+        # Rotate into landscape while the results are open. The poster
+        # should retain the full oval plate and be a 4:5 PNG in either case.
+        for w, h, name in [(844, 390, "poster-wide"), (390, 844, "poster")]:
+            page.set_viewport_size({"width": w, "height": h})
+            with page.expect_download() as poster:
+                page.tap("#save")
+            path = out / (name + ".png")
+            poster.value.save_as(path)
+            png = path.read_bytes()
+            assert (
+                int.from_bytes(png[16:20]) == 1080
+                and int.from_bytes(png[20:24]) == 1350
+            )
+            assert page.locator("#stage").evaluate("el=>[el.width,el.height]") == [w, h]
+    assert page.locator("#clip").is_visible()
+    page.screenshot(path=out / "result.png")
+    # Close one recording mid-way, then try again. Verify cancellation does not
+    # reset the score or write a run to a leaderboard.
+    page.tap("#clip")
+    page.wait_for_selector("#movie[open]")
+    page.wait_for_function("document.querySelector('#movie-progress').value>0.05")
+    page.tap("#cancel-clip")
+    page.wait_for_selector("#movie", state="hidden")
+    assert page.locator("#total").inner_text() == score_text
+    page.tap("#clip")
+    page.wait_for_selector("#movie[open]")
+    print("recording", page.locator("#movie-note").inner_text())
+    page.wait_for_function(
+        "document.querySelector('#movie-progress').value>0.12 || document.querySelector('#movie-progress').hidden"
+    )
+    page.screenshot(path=out / "recording.png")
+    page.wait_for_function("document.querySelector('#movie-progress').hidden")
+    print(page.locator("#movie-note").inner_text())
+    assert page.locator("#download").is_visible()
+    page.wait_for_function("document.querySelector('#preview').readyState>=1")
+    info = page.evaluate(
+        "v=>[v.videoWidth,v.videoHeight,v.duration]", page.query_selector("#preview")
+    )
+    assert info[:2] == [720, 1280], info
+    print("media", info)
+    with page.expect_download() as file:
+        page.click("#download")
+    clip = out / file.value.suggested_filename
+    file.value.save_as(clip)
+    print(clip.name, clip.stat().st_size)
+    page.evaluate("document.querySelector('#preview').play()")
+    page.wait_for_function("document.querySelector('#preview').currentTime>.25")
+    page.screenshot(path=out / "portrait.png")
+    for w, h in [(844, 390), (320, 568), (568, 320), (1280, 720)]:
+        page.set_viewport_size({"width": w, "height": h})
+        page.wait_for_timeout(150)
+        bounds = page.locator("#movie").evaluate(
+            "e=>[e.clientHeight,e.scrollHeight,e.clientWidth,e.scrollWidth]"
+        )
+        print("bounds", w, h, bounds)
+        assert bounds[1] <= bounds[0] + 1 and bounds[3] <= bounds[2] + 1
+        page.screenshot(path=out / ("viewport-" + str(w) + ".png"))
+    page.click("#cancel-clip")
+    page.wait_for_function("!document.querySelector('#preview').getAttribute('src')")
+    page.click("#retry")
+    page.wait_for_selector("#game")
+    page.keyboard.press("Escape")
+    page.wait_for_selector("#paused[open]")
+    page.click("#paused [data-home]")
+    page.wait_for_selector("#start")
+    assert not errors, errors
+    b.close()
+    streams = json.loads(
+        subprocess.check_output(
+            [
+                "ffprobe",
+                "-v",
+                "error",
+                "-show_streams",
+                "-count_frames",
+                "-of",
+                "json",
+                str(clip),
+            ]
+        )
+    )["streams"]
+    video = next(s for s in streams if s["codec_type"] == "video")
+    print([(s["codec_name"], s.get("nb_read_frames")) for s in streams])
+    assert video["codec_name"] == "h264" and video["avg_frame_rate"] == "24/1"
+    assert (
+        int(video["nb_read_frames"]) == frames
+        and abs(float(video["duration"]) - frames / 24) < 0.001
+    )
+    assert (not mute) == any(s["codec_type"] == "audio" for s in streams)
+    if not mute:
+        audio = next(s for s in streams if s["codec_type"] == "audio")
+        assert abs(float(video["duration"]) - float(audio["duration"])) < 0.05
+    print("PASS")

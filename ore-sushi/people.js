@@ -37,7 +37,7 @@ function appearance(index, kind) {
     case '店員':
       return 6
     default:
-      return [0, 1, 2, 7, 4, 1, 0, 2, 1][index % 9]
+      return [0, 1, 2, 7, 4, 1, 0, 2, 1, 4, 1, 2, 7, 4, 1, 7, 2, 2, 0, 0][index % 20]
   }
 }
 
@@ -110,7 +110,7 @@ const attitudes = [
 ]
 
 function guardAngle(x, y) {
-  return 0.52 * smooth(0.17, 0.235, x) * (1 - smooth(0.24, 0.41, x)) * (1 - smooth(0.02, 0.12, y))
+  return 0.64 * smooth(0.17, 0.235, x) * (1 - smooth(0.24, 0.41, x)) * (1 - smooth(0.02, 0.12, y))
 }
 
 function armController(bones, side) {
@@ -361,6 +361,9 @@ export function createPerson(index) {
   } = {}) {
     style = appearance(index, kind)
     const close = !far || reach > 0 || eat > 0
+    body.castShadow = reach > 0 || eat > 0
+    body.receiveShadow = body.castShadow
+    tips.castShadow = eat > 0
     body.geometry = bodyModel(style, close && (look > 0.35 || reach > 0 || eat > 0), !close)
     const face = faceModel(style, close)
     if (head.geometry !== face) {

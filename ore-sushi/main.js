@@ -1,6 +1,7 @@
 import { Run, LENGTH, STEP, dishes, types, epithet, mod, clamp } from './rules.js'
 import { makeScene } from './scene.js'
 import { sound } from './audio.js'
+import { Highlights, bonusCue } from './highlights.js'
 import { read, write, begin, finish, board, profile, enabled, sharedRecords } from './records.js'
 
 const $ = (s) => document.querySelector(s),
@@ -43,6 +44,7 @@ let time = 0,
   record = false,
   initial = 0,
   fish = run.fish
+const highlights = new Highlights()
 let snapshot = null,
   rankRequest = 0
 let measuredTime = 0,
@@ -125,16 +127,13 @@ function pop(text, selector = '#message') {
     { duration: 1050, fill: 'forwards' },
   )
 }
+const bonus = bonusCue()
 function onEvent(name, value) {
   if (name === 'warning' && value.pair && value.side === -1) return
   audio.play(name, run.combo)
   if (name === 'lap') pop(value + ' 周突破！ +500')
   if (name === 'bump') pop('皿に接触！ 減速')
-  if (name === 'close' || name === 'avoid')
-    pop(
-      (name === 'close' ? 'ギリギリ！ ' : '') + (run.combo > 1 ? run.combo + ' コンボ ' : '') + '+' + value,
-      '#bonus',
-    )
+  if (name === 'close' || name === 'avoid') pop(bonus(run, name, value), '#bonus')
 }
 function updateText(selector, value) {
   const el = $(selector)
@@ -372,17 +371,36 @@ $('#save').onclick = () => {
   const c = document.createElement('canvas')
   c.width = 1080
   c.height = 1350
-  const g = c.getContext('2d'),
-    s = Math.max(1080 / snapshot.width, 1030 / snapshot.height)
+  const g = c.getContext('2d')
   g.fillStyle = '#28110c'
   g.fillRect(0, 0, 1080, 1350)
-  g.drawImage(
-    snapshot,
-    (1080 - s * snapshot.width) / 2,
-    Math.min(0, 621 - s * snapshot.height * 0.69),
-    s * snapshot.width,
-    s * snapshot.height,
-  )
+  function photograph(image) {
+    const scale = Math.max(1080 / image.width, 1030 / image.height)
+    g.drawImage(
+      image,
+      (1080 - scale * image.width) / 2,
+      Math.min(0, 621 - scale * image.height * 0.69),
+      scale * image.width,
+      scale * image.height,
+    )
+  }
+  // A landscape capture or fast sideways dodge may place the plate at
+  // the edge. Reframe the actual contact pose only on the player's request.
+  // Keep the capture from live play available if the context was lost.
+  const gl = canvas.getContext('webgl2')
+  if (!gl || gl.isContextLost()) photograph(snapshot)
+  else {
+    try {
+      view.exportFrame('poster')
+      view.draw(run, run.ticks * STEP, 0.75)
+      photograph(gl.isContextLost() ? snapshot : canvas)
+    } catch {
+      photograph(snapshot)
+    } finally {
+      view.exportFrame()
+      if (!gl.isContextLost()) view.draw(run, time, 0.75, false, end)
+    }
+  }
   const fade = g.createLinearGradient(0, 741, 0, 916)
   fade.addColorStop(0, '#28110c00')
   fade.addColorStop(1, '#28110c')
@@ -395,7 +413,7 @@ $('#save').onclick = () => {
   for (const [text, y, size, color] of [
     [epithet(run), 944, 68, '#ffda93'],
     [number(run.score) + ' 点', 1080, 120, '#fff2d7'],
-    [dishes[fish][0] + '　' + run.laps + '周　' + run.avoids + '回 回避', 1195, 50, '#fff2d7'],
+    [dishes[fish][0] + '　' + run.laps + '周　回避 ' + run.avoids + '回', 1195, 50, '#fff2d7'],
     ['asobiroom   /   #俺は回転寿司', 1300, 38, '#ff9065'],
   ]) {
     g.font = '900 ' + size + 'px sans-serif'
@@ -406,6 +424,32 @@ $('#save').onclick = () => {
   a.download = 'ore-sushi-' + run.score + '.png'
   a.href = c.toDataURL()
   a.click()
+}
+
+const canCapture =
+  (!!window.VideoEncoder && !!window.VideoFrame) ||
+  (typeof window.MediaRecorder?.isTypeSupported === 'function' && !!canvas.captureStream)
+$('#clip').hidden = !canCapture
+$('#clip').onclick = async () => {
+  const current = run
+  $('#clip').disabled = true
+  try {
+    const { createClip } = await import('./movie.js')
+    if (state !== 'result' || current !== run || $('#ranking').open) return
+    await createClip({
+      last: current,
+      highlights,
+      audio,
+      view,
+      canvas,
+      logo: $('h1 img'),
+      restore: () => view.draw(run, time, 0.1, false, end),
+    })
+  } catch {
+    if (current === run) $('#clip').textContent = '再試行'
+  } finally {
+    $('#clip').disabled = false
+  }
 }
 
 const map = { ArrowLeft: 1, KeyA: 1, ArrowRight: 2, KeyD: 2, Space: 4 }
@@ -468,6 +512,7 @@ function tick() {
   jump = false
   if (session && input !== prev && history.length <= 65000) history.push(run.ticks * 8 + input)
   prev = input & 3
+  if (canCapture) highlights.add(run, input)
   run.step(input)
 }
 function frame(now) {

@@ -33,10 +33,10 @@ const material = (roughness, strength, options = {}) =>
     ...(strength ? { map: color, normalMap: normal, normalScale: new T.Vector2(strength, strength) } : {}),
     ...options,
   })
-const crockery = material(0.173, 1.52, { color: 0xc8bba9, envMapIntensity: 1.5 })
-const grainMaterial = material(0.19, 0, { envMapIntensity: 1.22 })
+const crockery = material(0.132, 1.41, { color: 0xbca99d, envMapIntensity: 1.96 })
+const grainMaterial = material(0.172, 0, { envMapIntensity: 1.65, emissive: 0x675548 })
 const shari = material(0.48, 0.78)
-const fish = material(0.166, 0.71, { envMapIntensity: 1.46 })
+const fish = material(0.138, 0.58, { envMapIntensity: 1.52, color: 0xe8fdff })
 const omelette = material(0.42, 0.76)
 const seaweed = material(0.37, 0.8)
 const roe = material(0.115, 0, { transparent: true, opacity: 0.7, envMapIntensity: 1.8 })
@@ -267,12 +267,24 @@ function kernel() {
       cos(u * TAU) * r,
       u,
       v,
-      0.52 + 0.21 * sin(f) + 0.27 * cos(u * TAU) * sin(f),
+      0.66 + 0.21 * sin(f) + 0.13 * cos(u * TAU) * sin(f),
     ]
   })
   g.cap(a, 8, [0.16, 1, 0, 0.5, 0, 0.71], table.rice, false)
   g.cap(b, 8, [0.16, -1, 0, 0.5, 1, 0.7], table.rice, true)
-  return g.geometry()
+  const geo = g.geometry()
+  // Smooth the normals analytically around the bent axis. A grain occupies
+  // only a few pixels in play, so it can keep its compact triangle count.
+  const { position, normal } = geo.attributes
+  const v = new T.Vector3()
+  for (let j = 0; j < position.count; j++) {
+    v.fromBufferAttribute(position, j).multiplyScalar(1000)
+    v.x -= 0.16 * (2 * v.y * v.y - 1)
+    v.y *= 0.92
+    v.normalize()
+    normal.setXYZ(j, v.x, v.y, v.z)
+  }
+  return geo
 }
 
 function riceGrains() {
@@ -319,12 +331,12 @@ function riceGrains() {
         (z + lift * cos(angle)) / 1000,
       )
       xform.rotation.set((rand() - 0.5) * 0.6, angle, tilt, 'YZX')
-      xform.scale.set(2.05 + rand() * 0.41, 3.47 + rand() * 0.96, 1.85 + rand() * 0.53)
+      xform.scale.set(1.93 + rand() * 0.38, 3.16 + rand() * 0.98, 1.85 + rand() * 0.55)
       xform.updateMatrix()
       const id = row * count + i
       mesh.setMatrixAt(id, xform.matrix)
-      const k = (0.105 + shade * 0.77) * (0.85 + rand() * 0.15)
-      mesh.setColorAt(id, tint.setRGB(k, k * (0.88 + 0.067 * rand()), k * (0.76 + 0.13 * rand())))
+      const k = (0.14 + shade * 0.52) * (0.86 + rand() * 0.14)
+      mesh.setColorAt(id, tint.setRGB(k, k * (0.84 + 0.075 * rand()), k * (0.69 + 0.12 * rand())))
     }
   }
   return mesh

@@ -188,6 +188,8 @@ function digit(m, side, joint, i, skin, detail, base, angle) {
       n = base.length
     const j = t < l * 0.55 ? 0 : t < l + b * 0.53 ? 1 : 2
     const weight = smooth(-9, 10, t - [0, l, d][j])
+    const crease =
+      t < l ? 0.54 + (0.159 * t) / l : t < d ? 0.699 + (0.141 * (t - l)) / b : 0.84 + (0.135 * (t - d)) / c
     for (let k = 0; k < n; k++) {
       const a = angle + (2 * PI * k) / n,
         top = cos(a),
@@ -203,14 +205,17 @@ function digit(m, side, joint, i, skin, detail, base, angle) {
         baseY + r1 * (top * pulp - flat) + 6 * pad,
         baseZ + t + 1.8 * pad,
         skin,
-        hue * (0.84 + 0.16 * top),
+        hue * (0.647 + 0.19 * top) * (1 - 0.13 * knuckle),
         0.015 + (0.42 * k) / n,
-        (t + 14) / 126,
+        crease,
         j ? joint + j - 1 : joint - 1 - i * 3,
         joint + j,
         weight,
       )
-      m.colors[m.colors.length - 3] *= 1 + 0.1 * knuckle + 0.09 * smooth(d, end, t)
+      const flush = 0.14 * knuckle + 0.17 * smooth(l, end, t)
+      m.colors[m.colors.length - 3] *= 1 + flush
+      m.colors[m.colors.length - 2] *= 1 - 0.42 * flush
+      m.colors[m.colors.length - 1] *= 1 - 0.25 * flush
     }
     join(m, prev, ring)
     prev = ring
@@ -234,8 +239,9 @@ function digit(m, side, joint, i, skin, detail, base, angle) {
     11,
     false,
     (k, a, u) => {
-      const [t, w, h] = nail[k],
-        s = (2 * u - 1) * w
+      const [position, w, h] = nail[k],
+        s = (2 * u - 1) * w,
+        t = position + 0.038 * s * s * (1 - 3 * position)
       const dx = (thumb ? 0.58 : 0.56) * s
       const target = d + t * c
       const step = rows.findIndex((row) => row[0] >= target)
@@ -246,7 +252,7 @@ function digit(m, side, joint, i, skin, detail, base, angle) {
         Math.sqrt(radius * radius - dx * dx) *
           (1 - 0.12 * smooth(0.0, 0.36, t) * (1 - (dx * dx) / (radius * radius))) +
         0.053
-      const color = k >= 6 ? 0xffdfc8 : k < 2 ? 0xf1baa6 : [0xe4a18f, 0xdf9c8c, 0xe2a398, 0xe39e8d, 0xe0a18b][i]
+      const color = k >= 6 ? 0xe8c8b4 : k < 2 ? 0xd4927e : [0xce8b79, 0xc98476, 0xcb897b, 0xce8778, 0xcf8d7a][i]
       m.vertex(
         baseX + r * dx,
         baseY + r * dy,
@@ -334,7 +340,7 @@ function hand(m, side, palm, skin, detail, base) {
         skin,
         shade * (0.86 + 0.14 * dy) * (1 - 0.2 * Number(web) * transition),
         0.015 + (0.42 * j) / n,
-        z / 157,
+        (z + 29) / 224,
         palm - 1,
         palm,
         smooth(-28, 18, z),
@@ -481,7 +487,7 @@ function sleeve(m, side, joint, style, detail) {
           dye,
           (0.83 + 0.13 * dy) * h * (1 - 0.23 * bell((z - 7) / 80)),
           (exposed ? 0.01 : 0.52) + 0.46 * u,
-          z / 129,
+          exposed ? (z - 98) / 818 : z / 129,
           cap ? 1 : joint,
           cap ? joint : joint + 1,
           cap ? 0.62 + 0.38 * smooth(-50, 78, z) : smooth(upper - 54, upper + 54, z),
@@ -817,7 +823,7 @@ export function bodyModel(style, detail, distant = false) {
     m.distant = distant
     clothes(m, style, detail)
     sleeve(m, -1, 2, style, detail)
-    sleeve(m, 1, 20, style, detail && style === 5)
+    sleeve(m, 1, 20, style, detail)
     wardrobe.set(key, m.geometry())
   }
   return wardrobe.get(key)
@@ -826,34 +832,26 @@ export function bodyModel(style, detail, distant = false) {
 let fabric
 export function bodyMaterial() {
   if (fabric) return fabric
-  // Two halves of one repeated greyscale tile. The left is skin pores and
-  // mottling, the right is a jersey knit. Both supply albedo and micro normals.
-  const n = 512,
-    pixels = new Uint8Array(n * n * 4)
-  let random = 217
-  for (let y = 0; y < n; y++)
-    for (let x = 0; x < n; x++) {
-      random = (Math.imul(random, 1664525) + 1013904223) >>> 0
-      const noise = random / 4294967296 - 0.5
-      const pore = 234 + noise * 30 + 9 * sin(x * 0.218 + sin(y * 0.27)) * cos(y * 0.158)
-      const thread =
-        205 + noise * 34 + 33 * cos(PI * x * 0.5 + 1.3 * sin(PI * y * 0.25)) + 20 * sin(PI * y * 0.5)
-      const p = 4 * (x + y * n)
-      pixels[p] = pixels[p + 1] = pixels[p + 2] = Math.min(255, x < n / 2 ? pore : thread)
-      pixels[p + 3] = 255
-    }
-  const map = new T.DataTexture(pixels, n, n)
-  map.minFilter = T.LinearMipmapLinearFilter
-  map.magFilter = T.LinearFilter
+  // Pre-baked in make-skin.py. The UV bands distinguish the skin,
+  // nails and fabric while keeping a single draw call per body.
+  const map = new T.TextureLoader().load(new URL('./fabric.webp', import.meta.url).href)
+  map.flipY = false
   map.wrapS = map.wrapT = T.RepeatWrapping
-  map.generateMipmaps = map.needsUpdate = true
+  // Keep isotropic mip filtering on the folded UVs near the joint seams.
   fabric = new T.MeshStandardMaterial({
     vertexColors: true,
     map,
     bumpMap: map,
-    bumpScale: 0.65,
-    roughness: 0.6,
-    envMapIntensity: 0.65,
+    bumpScale: 0.73,
+    roughness: 0.54,
+    envMapIntensity: 0.76,
   })
+  fabric.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <roughnessmap_fragment>',
+      `#include <roughnessmap_fragment>
+       roughnessFactor = vMapUv.x < 0.451 ? 0.396 : (vMapUv.x < 0.5 ? 0.24 : 0.76);`,
+    )
+  }
   return fabric
 }

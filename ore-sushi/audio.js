@@ -1,18 +1,25 @@
 // Original Sound loops. Short effects are synthesized on demand, using
 // inharmonic modes for porcelain and filtered noise for passing hands.
-export function sound(settings) {
+export function sound(settings, offline) {
   let ctx, music, fx, noise
-  const beds = []
+  const buffers = offline?.buffers ?? new Map()
+  let cursor = 0
+  const clock = () => (offline ? cursor : ctx.currentTime)
   function apply() {
     if (!ctx) return
     const gain = settings.mute ? 0 : 1
-    music.gain.setTargetAtTime(gain * settings.music * 0.58, ctx.currentTime, 0.02)
-    fx.gain.setTargetAtTime(gain * settings.fx, ctx.currentTime, 0.02)
+    music.gain.setTargetAtTime(gain * settings.music * 0.58, clock(), 0.02)
+    fx.gain.setTargetAtTime(gain * settings.fx, clock(), 0.02)
   }
   async function bed(file, volume, destination) {
     try {
-      const res = await fetch(file)
-      const buffer = await ctx.decodeAudioData(await res.arrayBuffer())
+      if (!offline) {
+        const res = await fetch(file)
+        const clip = await ctx.decodeAudioData(await res.arrayBuffer())
+        buffers.set(file, clip)
+      }
+      const buffer = buffers.get(file)
+      if (!buffer) return
       const node = ctx.createBufferSource(),
         level = ctx.createGain()
       node.buffer = buffer
@@ -20,7 +27,6 @@ export function sound(settings) {
       level.gain.value = volume
       node.connect(level).connect(destination)
       node.start()
-      beds.push(node)
     } catch {
       /* Missing ambience must never block a run. */
     }
@@ -28,7 +34,7 @@ export function sound(settings) {
   function start() {
     if (!window.AudioContext) return
     if (!ctx) {
-      ctx = new AudioContext()
+      ctx = offline?.context || new AudioContext()
       music = ctx.createGain()
       fx = ctx.createGain()
       music.connect(ctx.destination)
@@ -47,10 +53,10 @@ export function sound(settings) {
       motor.connect(level).connect(fx)
       motor.start()
     }
-    ctx.resume().catch(() => {})
+    if (!offline) ctx.resume().catch(() => {})
   }
   function tone(f, to, duration, level, delay = 0, type = 'sine') {
-    const t = ctx.currentTime + delay,
+    const t = clock() + delay,
       g = ctx.createGain(),
       o = ctx.createOscillator()
     o.type = type
@@ -64,7 +70,7 @@ export function sound(settings) {
     o.stop(t + duration)
   }
   function swish() {
-    const t = ctx.currentTime,
+    const t = clock(),
       o = ctx.createBufferSource(),
       g = ctx.createGain(),
       filter = ctx.createBiquadFilter()
@@ -79,7 +85,8 @@ export function sound(settings) {
     o.start(t)
     o.stop(t + 0.32)
   }
-  function play(name, n = 1) {
+  function play(name, n = 1, at = 0) {
+    cursor = at
     if (!ctx || settings.mute) return
     if (name === 'jump') {
       tone(310, 1200, 0.28, 0.18, 0, 'triangle')
@@ -116,5 +123,38 @@ export function sound(settings) {
       })
     }
   }
-  return { start, apply, play, suspend: () => ctx?.suspend().catch(() => {}) }
+  // Reuse decoded buffers and the same synthesis graph in a separate
+  // timeline. Drawing a frame may take longer than playing one on a phone.
+  async function render(length, cues) {
+    const context = new OfflineAudioContext(2, Math.ceil(length * 48000), 48000)
+    const track = sound(settings, { context, buffers })
+    track.start()
+    for (const [t, name, value] of cues) track.play(name, value, t)
+    return context.startRendering()
+  }
+  // A second output of the same in-game mix. Never request microphone
+  // access or capture any audio from other browser tabs.
+  function record() {
+    if (!ctx?.createMediaStreamDestination || settings.mute) return null
+    const target = ctx.createMediaStreamDestination()
+    music.connect(target)
+    fx.connect(target)
+    return {
+      track: target.stream.getAudioTracks()[0],
+      close() {
+        fx.disconnect(target)
+        music.disconnect(target)
+        target.stream.getTracks().forEach((track) => track.stop())
+      },
+    }
+  }
+  return {
+    start,
+    apply,
+    play,
+    record,
+    render,
+    audible: () => !!ctx && !settings.mute,
+    suspend: () => ctx?.suspend().catch(() => {}),
+  }
 }

@@ -56,7 +56,7 @@ def fish(kind):
     grain = n(5) * 0.6 + n(2) * 0.4
     wet = n(1)
     if kind == 0:  # salmon. Broad, nested, curved fat bands and secondary fibres
-        cut = 9.15 * t - 0.17 * x + 0.31 * x * x + 0.16 * np.sin(t * 8 + x) + 0.023 * cloud + 0.009 * grain
+        cut = 10.92 * t - 0.48 * x + 0.38 * x * x + 0.16 * np.sin(t * 8 + x) + 0.023 * cloud + 0.009 * grain
         split = 0.5 + 0.36 * np.cos(cut * 3) + 0.11 * cloud
         fat = (
             0.48 * band(cut, 0.117 + 0.022 * split)
@@ -65,8 +65,8 @@ def fish(kind):
         )
         fibres = band(10 * cut + 0.43 * cloud - 0.5 * x, 0.24)
         warm = 0.44 + 0.13 * cloud + 0.087 * grain + 0.145 * fibres + 0.17 * band(cut + 0.16, 0.2)
-        c = mix([202, 31, 5], [255, 89, 27], warm)
-        c = mix(c, [255, 184, 121], fat * (0.79 + 0.16 * grain))
+        c = mix([198, 39, 9], [248, 103, 36], warm)
+        c = mix(c, [255, 191, 152], fat * (0.89 + 0.13 * grain))
         ridge = 0.33 * fat + 0.04 * fibres
     elif kind == 1:  # lean tuna
         cut = 9 * t + 0.78 * x - 0.28 * x * x + 0.14 * np.sin(6 * t) + 0.045 * cloud + 0.015 * grain

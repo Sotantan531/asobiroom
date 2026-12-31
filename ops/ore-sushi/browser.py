@@ -11,28 +11,60 @@ from playwright.sync_api import sync_playwright
 out = Path(sys.argv[1]).resolve()
 out.mkdir(parents=True, exist_ok=True)
 url = "http://127.0.0.1:4319/dev/ore-sushi/"
-args = ["--use-gl=angle", "--use-angle=gl-egl", "--ignore-gpu-blocklist", "--enable-webgl", "--enable-gpu"]
+args = [
+    "--use-gl=angle",
+    "--use-angle=gl-egl",
+    "--ignore-gpu-blocklist",
+    "--enable-webgl",
+    "--enable-gpu",
+]
 hook = """
 window.qa={
   game:()=>({state,fish,ready:!!view,stats:view.stats(),ticks:run.ticks,x:run.x,y:run.y,d:run.distance,hits:run.hits,avoids:run.avoids,score:run.score,laps:run.laps}),
   advance:t=>frame(last+t*1000),
   ticks(n){while(run.ticks<n&&!run.caught)tick();hud();if(run.caught&&state==='game')caught()},
   render(){view.draw(run,time,.12,state==='title'||state==='selection',end,state==='selection')},
+  drive(){
+    const next=run.events.find(e=>!e.plate&&!e.done)
+    const eta=(next.contact-run.distance)/run.v
+    const k=(eta<.22&&eta>.17&&!run.y?4:0)|(next.pair?0:next.side>0?1:2)
+    run.step(k)
+  },
   fly(laps){
-    let lastLap=run.laps
-    while(!run.caught&&run.laps<laps){
-      const next=run.events.find(e=>!e.plate&&!e.done)
-      const eta=(next.contact-run.distance)/run.v
-      const k=(eta<.22&&eta>.17&&!run.y?4:0)|(next.pair?0:next.side>0?1:2)
-      run.step(k)
-    }
+    while(!run.caught&&run.laps<laps)this.drive()
     hud()
+  },
+  approach(person){
+    // Use a complete run and steering from the warning, without moving
+    // a seat or hand to stage any of the poses.
+    const limit=run.laps+10
+    let e
+    while(!run.caught&&run.laps<limit){
+      e=run.events.find(v=>!v.plate&&!v.done)
+      if(e.person===person&&e.pair===(person===5)&&!e.missed&&run.eta(e)<.233)break
+      this.drive()
+    }
+    if(run.caught||run.laps>=limit||!e.warned)throw Error('No telegraphed approach for '+person)
+    time=run.ticks/120
+    hud()
+    view.draw(run,time,.48)
+    return [types[e.person],run.laps,run.ticks,e.side,run.eta(e),e.pair,run.avoids,run.points]
+  },
+  dodge(){
+    const e=run.events.find(v=>!v.plate&&!v.done)
+    while(!run.caught&&!e.done)this.drive()
+    if(run.caught)throw Error('Unavoidable reach on lap '+run.laps)
+    hud()
+    view.draw(run,run.ticks/120,.18)
+    return [run.avoids,run.points,document.querySelector('#bonus').textContent]
   }
 }
 """
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path="/usr/bin/chromium", args=args)
-    page = b.new_page(viewport={"width": 390, "height": 844}, has_touch=True, accept_downloads=True)
+    page = b.new_page(
+        viewport={"width": 390, "height": 844}, has_touch=True, accept_downloads=True
+    )
     page.set_default_timeout(90000)
     errors = []
     requests = []
@@ -46,14 +78,21 @@ with sync_playwright() as p:
         if r.request.url.endswith("main.js"):
             res = r.fetch()
             r.fulfill(
-                response=res, body=res.text().replace("requestAnimationFrame(frame)", "void 0") + hook
+                response=res,
+                body=res.text().replace("requestAnimationFrame(frame)", "void 0")
+                + hook,
             )
         else:
             r.continue_()
 
     page.route("**/*", route)
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.on("console", lambda m: print("console", m.text[:300], flush=True) if m.type == "error" else None)
+    page.on(
+        "console",
+        lambda m: print("console", m.text[:300], flush=True)
+        if m.type == "error"
+        else None,
+    )
     page.add_init_script("""window.open=url=>{window.intent=url}
       localStorage.setItem('asobiroom.dev.profile.v2',JSON.stringify({name:'試食係'}))
       localStorage.setItem('ore-sushi-v1-prefs',JSON.stringify({quality:'medium'}))""")
@@ -160,7 +199,9 @@ with sync_playwright() as p:
     advance(1.42)
     shot("eat")
     click("#skip")
-    page.wait_for_function("!document.querySelector('#stats dd:nth-child(4)').textContent.includes('集計')")
+    page.wait_for_function(
+        "!document.querySelector('#stats dd:nth-child(4)').textContent.includes('集計')"
+    )
     page.wait_for_timeout(600)
     shot("result")
     assert "1位" in page.inner_text("#stats"), page.inner_text("#stats")
@@ -178,7 +219,9 @@ with sync_playwright() as p:
     size(390, 844)
     click("#share")
     message = parse_qs(urlsplit(page.evaluate("window.intent")).query)["text"][0]
-    assert all(x in message for x in ["28", "サーモン", "0周", "即完売", "#俺は回転寿司"])
+    assert all(
+        x in message for x in ["28", "サーモン", "0周", "即完売", "#俺は回転寿司"]
+    )
     with page.expect_download() as download:
         click("#save")
     download.value.save_as(out / "social.png")
@@ -233,6 +276,22 @@ with sync_playwright() as p:
     click("#resume")
     advance(0.14)
     assert game()["state"] == "game" and 255 <= game()["ticks"] <= 258
+    size(390, 844)
+    for kind in [0, 1, 3, 2, 5, 6, 4]:
+        who, lap, tick, side, eta, pair, avoids, points = page.evaluate(
+            "p=>qa.approach(p)", kind
+        )
+        warning = page.inner_text("#alert")
+        print(who, lap + 1, tick, round(eta, 4), warning, flush=True)
+        assert 0.21 < eta < 0.234
+        assert ("ジャンプ" if pair else "右から" if side > 0 else "左から") in warning
+        page.screenshot(path=out / f"reach-{kind}.png")
+        after, pts, bonus = page.evaluate("qa.dodge()")
+        assert after - avoids == (2 if pair else 1)
+        assert bonus.endswith("+" + str(pts - points))
+        if pair:
+            assert "ダブル" in bonus
+            page.screenshot(path=out / "double.png")
     assert len([r for r in requests if r.startswith("ranks")]) == n_before
     assert not errors, errors
     print("ranks requests", [r for r in requests if r.startswith("ranks")])

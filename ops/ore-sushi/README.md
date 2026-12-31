@@ -5,12 +5,18 @@ Asobiroom の認証付き DEV 統合一覧から開く一人用ゲーム。作�
 ## 構成
 
 - `ore-sushi/rules.js` はブラウザーとスコア検証で共有するシミュレーション。単位は m と秒。6 m の直線2本と半径2 m の半円2つをつないだ一周約24.57 m の閉路で、物理更新は120 Hz。皿の質量による加速、慣性、ジャンプの先行入力、着地の反動、他の皿との衝突を扱う。
-- `scene.js`、`belt.js`、`lens.js`、`motion.js` が Three.js の追従カメラ、周回レーン、反射、被写界深度、警告とスピードの演出を担当する。自動画質は描画解像度と遠距離の人物 LOD を調整する。握る指・判定・得点は画質に依存しない。
+- `scene.js`、`belt.js`、`lens.js`、`motion.js` が Three.js の追従カメラ、周回レーン、反射、被写界深度、警告とスピードの演出を担当する。自動画質は描画解像度と遠距離の人物 LOD を調整する。高画質は皿を中心とする 512 角のシャドウマップを使い、浮動小数点描画が可能な端末では解像度を縦横半分にして近距離の環境遮蔽を計算する。握る指・判定・得点は画質に依存しない。
 - `food.js` は陶器・シャリ・ネタを曲面から作る。米粒やいくらはインスタンス描画。ゲーム中の高精細モデルと簡略モデルは形状を共有して必要なときに構築する。別途、詳細モデルを取り出す GLB 書き出し機能を用意した。
 - `people.js`、`guest-skin.js`、`guest-faces.js` は38ボーンの上半身と両腕、手指のスキニング、二関節 IK、まばたきと口のモーフを使う。皿の直径は170 mm。攻撃の時刻と皿の位置をもとにリム上に目標を置く。捕獲は到達時の横位置と高さで判定する。箸はテーブルに置いた後に現れる。
 - `room.js`、`room-geometry.js` は区画ごとに店内のメッシュを結合し、視錐台で表示範囲を絞る。店内の木部などに Blender Cycles のベイク結果を使う。反射は Three.js の環境光を事前に計算した CubeUV テクスチャ。
 - `main.js` と `style.css` は操作、結果、設定、画像保存、シェアを担当する。X の投稿画面はボタンを押した場合だけ開く。設定で表示できる FPS は端末上の描画間隔だけを使い、送信しない。
 - `audio.js` は専用に生成した `march.mp3` と `dining.mp3`、Web Audio の合成効果音を使用する。音量、消音と一時停止状態を反映する。
+
+## 結果の共有
+
+結果から 1080 × 1350 の PNG を保存できる。横画面でも皿が切れないよう、保存時に捕獲の瞬間を縦構図で再描画する。対応ブラウザーでは「動画を作成」で捕獲前の最大8秒間と食事、最終成績を含む縦長の動画を作る。動画化には走行時間にかかわらず `highlights.js` の小さな入力履歴（1,920バイト）と交互に更新する2つの状態だけを使う。スコア用の履歴とは独立している。動画にはプレイヤー名、通知などの画面情報やマイク音声を含めない。
+
+作成するときだけ `movie.js`、`encode.js`、`mp4.js` を読み込む。WebCodecs 対応環境では 720 × 1280、24 fps の H.264 と、利用可能なら AAC、次に Opus を使い MP4 を生成する。消音時は映像のみ。音声は読み込み済みの素材と効果音を OfflineAudioContext で同期する。必要なエンコーダーがなければ MediaRecorder で端末対応の MP4 または WebM を実時間で作成する。この場合は描画速度によってコマ落ちがあり得る。動画作成は中止可能。端末から外部への共有はシステムの共有画面でプレイヤーが選ぶ。X の投稿画面には成績を含む本文だけを渡し、画像や動画の添付・投稿を自動実行しない。
 
 ## 記録
 
@@ -41,14 +47,19 @@ node ops/ore-sushi/local.mjs /tmp/ore-sushi-build 4319
 python ops/ore-sushi/browser.py /tmp/ore-sushi-browser
 python ops/ore-sushi/smoke.py /tmp/ore-sushi-clock
 python ops/ore-sushi/perf.py /tmp/ore-sushi-perf.json 390 844 auto 270
+python ops/ore-sushi/video.py /tmp/ore-sushi-video
+python ops/ore-sushi/video.py /tmp/ore-sushi-muted mute
+python ops/ore-sushi/video.py /tmp/ore-sushi-expert expert
 ```
 
-`browser.py` はテストタブの時計を制御してマルチタッチ、キーボード、UI、保存画像、スコア、順位、長い走行を調べる。`smoke.py` は実時間で起動、捕獲、再試行、通信失敗、再接続、再読み込みを確認する。`perf.py` は自動操作の計測用で、外部送信とランキングを無効にする。クラウドでの CPU レンダリングの結果は実機 FPS と区別する。
+`browser.py` はテストタブの時計を制御してマルチタッチ、キーボード、UI、保存画像、スコア、順位、長い走行、7種類の攻撃と両手回避の加点を調べる。`smoke.py` は実時間で起動、捕獲、再試行、通信失敗、再接続、再読み込みを確認する。`perf.py` は自動操作の計測用で、外部送信とランキングを無効にする。クラウドでの CPU レンダリングの結果は実機 FPS と区別する。`video.py` は H.264 の WebCodecs が使える Chromium と ffprobe 用。実時間で動画作成の中止、再作成、保存、再生とフレーム数、音声の有無・同期を検証する。expert 指定時だけ入力を制御して12周の走行を早送りし、直近8秒の復元と共有文、保存画像も確認する。
+
+別の描画エンジンを確認する場合は WebKitGTK 4.1 と PyGObject のある Linux 環境で `python3 ops/ore-sushi/webkit.py /tmp/ore-webkit` を実行する。仮想画面は Xvfb でも可。iOS の実機計測とは別に扱う。
 
 ## アセット
 
 - `make-food-textures.py` が食品の色と法線のアトラスを生成する。`print-room.py` が看板、木目やメニューなどのアトラスを作る。`bake-room.py` は Blender 用。`bake-reflections.py` はオフラインで環境マップの粗さ別の反射を計算する。
-- `guests.webp` はこのゲーム用の架空の人物の顔のテクスチャ。顔と髪の曲面は `guest-faces.js` にある。実在チェーンの客、ロゴや店舗写真は使っていない。
+- `guests.webp` はこのゲーム用の架空の人物の顔のテクスチャ。顔と髪の曲面は `guest-faces.js` にある。`make-skin.py` は指の関節の皺、肌、爪や衣服の織り目を `fabric.webp` に生成する。実在チェーンの客、ロゴや店舗写真は使っていない。
 - `logo.py` が Reggae One の題字を生成する。`covers.py` はゲーム内の実際の手と寿司を撮影し、`ore-sushi/covers/` に DEV 限定の横長、縦長、一覧サムネイル、プレイ画像を保存する。
 - `export-food.mjs` はブラウザー版と同じ高精細形状を使い、1ファイル内に6種類の皿と寿司を名前付きで書き出す。インスタンスの色と配置を展開し、2枚の PNG を埋め込む。ImageMagick の convert が必要。
 
