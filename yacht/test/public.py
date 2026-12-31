@@ -62,6 +62,7 @@ try:
         p.tap('#roll')
         p.wait_for_selector('#scores .values:enabled')
         if n==0:
+            assert p.evaluate("JSON.parse(localStorage.getItem('asobiroom.yacht.v1.saved'))?.proof?.v===3"), 'first roll needs a v3 solo ticket'
             p.keyboard.press('2')
             p.wait_for_timeout(420)
             image(p,'play')
@@ -86,10 +87,10 @@ try:
     p.tap('#again')
     p.wait_for_selector('#roll:enabled')
     ranks=[x for path,x in posts if path=='/api/sports-ranks' and x.get('action')!='start']
+    assert len(ranks)==1 and ranks[0]['score']==score and len(ranks[0]['hands'])==12
     starts=[x for path,x in posts if path=='/api/sports-ranks' and x.get('action')=='start' and x['id']==ranks[0]['id']]
     assert len(starts)==1 and starts[0]['physics']==ranks[0]['proof']['v']==3
     assert list(map(len,ranks[0]['proof']['turns']))==[2]+[1]*11
-    assert len(ranks)==1 and ranks[0]['score']==score and len(ranks[0]['hands'])==12
     print('single submission and retry PASS',flush=True)
     p.close()
     q=page(1366,768)
