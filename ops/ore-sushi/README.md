@@ -35,6 +35,7 @@ D1 は既存の `asobiroom-stats-rollups-dev` だけを使用する。専用サ�
 
 ```sh
 node ops/ore-sushi/test.mjs
+node ops/ore-sushi/test-cues.mjs
 node ops/ore-sushi/test-records.mjs
 node ops/ore-sushi/test-volume.mjs
 node ops/ore-sushi/test-food.mjs
@@ -45,6 +46,8 @@ node ops/ore-sushi/test-build.mjs /tmp/ore-sushi-build
 node ops/ore-sushi/local.mjs /tmp/ore-sushi-build 4319
 ```
 
+`test-cues.mjs` は画面の案内だけを使い、6種類の寿司で連続攻撃を避ける。「次」は次の客が実際に手を伸ばす予備動作に入ってから表示し、同時に両側から来る場合は一つのジャンプ指示にまとめる。操作側が案内を読む頻度を毎秒30・60・120回、反応時間を200・400ミリ秒に設定し、各50周の結果とその入力の再生を照合する。描画速度や人間の反応を測る試験ではない。`--report` で条件ごとの詳細を出力する。
+
 `test-volume.mjs` はメモリー内に2万件のベストを用意し、上位20件の順序、同点順位、週間の分離、同点時にベストと集計を更新しないことを確認する。区間の境界、過去の記録の移行、失敗時のロールバックと再試行も検査する。これは順位ロジックと書き込み件数の確認用で、実際のD1の応答時間や請求対象の行数は測らない。
 
 追加の実行環境テストでは、リポジトリの外に Miniflare 5.20261217.1 を用意して `node ops/ore-sushi/test-workerd.mjs /tmp/ore-sushi-build /tmp/ore-workerd` を実行する。第2引数は Miniflare をインストールしたディレクトリ。外部へのリクエストを無効にした使い捨ての workerd とローカル D1 を使用する。テスト用認証を通すポータルと実際のビルドをサービス接続し、記録の検証、競合、週間順位、サムネイルと2万件での読み取り行数を確認する。配信用の追加依存はない。
@@ -54,6 +57,7 @@ node ops/ore-sushi/local.mjs /tmp/ore-sushi-build 4319
 ```sh
 python ops/ore-sushi/browser.py /tmp/ore-sushi-browser
 python ops/ore-sushi/device.py /tmp/ore-sushi-device
+python ops/ore-sushi/recovery.py /tmp/ore-sushi-recovery
 python ops/ore-sushi/smoke.py /tmp/ore-sushi-clock
 python ops/ore-sushi/perf.py /tmp/ore-sushi-perf.json 390 844 auto 270
 python ops/ore-sushi/video.py /tmp/ore-sushi-video
@@ -65,6 +69,8 @@ python ops/ore-sushi/video.py /tmp/ore-sushi-fallback fallback
 `browser.py` はテストタブの時計を制御してマルチタッチ、キーボード、UI、保存画像、スコア、順位、長い走行、7種類の攻撃と両手回避の加点を調べる。`smoke.py` は実時間で起動、捕獲、再試行、通信失敗、再接続、再読み込みを確認する。`perf.py` は自動操作の計測用で、外部送信とランキングを無効にする。クラウドでの CPU レンダリングの結果は実機 FPS と区別する。`video.py` は H.264 の WebCodecs が使える Chromium と ffprobe 用。実時間で動画作成の中止、再作成、保存、再生とフレーム数、音声の有無・同期を検証する。expert 指定時だけ入力を制御して12周の走行を早送りし、直近8秒の復元と共有文、保存画像も確認する。fallback 指定時は VideoEncoder を無効にし、MediaRecorder と模擬のファイル共有をテストする。実際に外部への投稿は行わない。
 
 `device.py` は Chromium のセーフエリア指定で縦横の操作領域を検査する。描画の合間の短い入力、WebGL コンテキストの喪失と復帰、リトライ時の形状とテクスチャ数、浮動小数点描画に対応しない場合の処理も検証する。メモリーの測定部分では明示的なガベージコレクションを使う。
+
+`recovery.py` は必須の画像が欠けたときの再読み込み、室内テクスチャの読み込み失敗後の走行と結果、BGMと効果音の音量、ミュート、中断・再開、設定の保持を検証する。
 
 別の描画エンジンを確認する場合は WebKitGTK 4.1 と PyGObject のある Linux 環境で `python3 ops/ore-sushi/webkit.py /tmp/ore-webkit` を実行する。仮想画面は Xvfb でも可。iOS の実機計測とは別に扱う。
 

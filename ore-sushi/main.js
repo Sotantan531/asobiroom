@@ -1,7 +1,7 @@
 import { Run, LENGTH, STEP, dishes, types, epithet, mod, clamp } from './rules.js'
 import { makeScene } from './scene.js'
 import { sound } from './audio.js'
-import { Highlights, bonusCue } from './highlights.js'
+import { Highlights, bonusCue, handCues, dodgeDirection } from './highlights.js'
 import { read, write, begin, finish, board, profile, enabled, sharedRecords } from './records.js'
 
 const $ = (s) => document.querySelector(s),
@@ -150,25 +150,25 @@ function hud() {
   $('#chain').hidden = run.combo < 2
   if (run.combo >= 2) updateText('#chain', run.combo + ' コンボ')
   $('#top').classList.toggle('large', Math.max(initial, run.score) > 99999)
-  const e = run.events.find((x) => !x.plate && !x.done && x.warned)
+  const { current: e, next } = handCues(run)
   $('#alert').hidden = !e
+  $('#hand-next').hidden = !next
+  if (next) updateText('#hand-next b', dodgeDirection(next))
   if (e) {
     const seconds = run.eta(e)
     const ready = seconds < 0.49
     $('#alert').style.setProperty('--until', clamp(seconds / e.warning))
     $('#alert').classList.toggle('urgent', ready)
-    updateText(
-      '#alert',
-      e.pair
-        ? ready
-          ? '今だ！ ジャンプ'
-          : '両側から！ ジャンプ'
-        : e.missed
-          ? 'もう一度くる！'
-          : e.side > 0
-            ? '右から手！ ◀ 左へ'
-            : '左から手！ 右へ ▶',
-    )
+    const notice = e.pair
+      ? ready
+        ? '今だ！'
+        : '両側から！'
+      : e.missed
+        ? 'もう一度！'
+        : e.side > 0
+          ? '右から手！'
+          : '左から手！'
+    updateText('#hand-now', notice + ' ' + dodgeDirection(e))
   }
   if (run.score > initial && !record) {
     record = true

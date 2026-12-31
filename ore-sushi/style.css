@@ -511,6 +511,23 @@ nav,
 #alert.urgent {
   background: linear-gradient(90deg, #ba140800, #de3609 15% 85%, #ba140800);
 }
+#hand-next {
+  position: absolute;
+  left: calc(100% - 0.6em);
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 0.22em 0.55em;
+  border-radius: 1em;
+  border: 1px solid #ffa760;
+  background: #251107ef;
+  color: #ffbd76;
+  font-size: 0.85em;
+  text-shadow: none;
+}
+#hand-next b {
+  color: var(--cream);
+  font-weight: 900;
+}
 #message,
 #bonus {
   top: 35%;
@@ -909,6 +926,9 @@ li:nth-child(-n + 3) {
   }
 }
 @media (max-width: 359px) {
+  #hand-next {
+    left: calc(100% - 1.55em);
+  }
   #top {
     font-size: 10px;
   }

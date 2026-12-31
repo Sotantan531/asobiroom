@@ -58,6 +58,19 @@ window.qa={
     view.draw(run,run.ticks/120,.18)
     return [run.avoids,run.points,document.querySelector('#bonus').textContent]
   },
+  preview(){
+    const limit=run.laps+5
+    while(!run.caught&&run.laps<limit){
+      const {current,next}=handCues(run)
+      if(next&&current.side!==next.side&&!current.pair&&!next.pair&&run.eta(current)<.29){
+        time=run.ticks/120
+        hud()
+        return [dodgeDirection(current),dodgeDirection(next),run.laps+1,run.eta(current),run.eta(next)]
+      }
+      this.drive()
+    }
+    throw Error('No consecutive warnings')
+  },
   taste(lap,seat){
     // Reach this diner through normal movement. The clock and camera are
     // then sampled at the same point in each eating animation.
@@ -310,6 +323,22 @@ with sync_playwright() as p:
         if pair:
             assert "ダブル" in bonus
             page.screenshot(path=out / "double.png")
+    now, following, lap, eta, future = page.evaluate("qa.preview()")
+    print("cue order", lap, now, following, round(eta, 3), round(future, 3))
+    assert now in page.inner_text("#hand-now") and now != following
+    assert following == page.inner_text("#hand-next b")
+    assert future > eta > 0
+    for width, height in [(320, 568), (390, 844), (568, 320), (844, 390), (1280, 720)]:
+        size(width, height)
+        render("preview-" + str(width))
+        current = page.locator("#hand-now").bounding_box()
+        nxt = page.locator("#hand-next").bounding_box()
+        assert current["x"] >= 0 and current["x"] + current["width"] < nxt["x"]
+        assert nxt["x"] + nxt["width"] <= width and nxt["y"] + nxt["height"] <= height
+    size(390, 844)
+    page.evaluate("qa.dodge()")
+    assert following in page.inner_text("#hand-now")
+    page.screenshot(path=out / "preview-after.png")
     for style, (lap, seat) in enumerate(
         [(0, 15), (0, 33), (0, 39), (2, 35), (0, 48), (9, 3), (5, 3), (2, 7)]
     ):

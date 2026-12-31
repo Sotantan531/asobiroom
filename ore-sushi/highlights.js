@@ -1,5 +1,24 @@
 import { STEP } from './rules.js'
 
+// The next guest can start reaching before the current guest has missed.
+// Show that direction as soon as its own wind-up starts. Simultaneous
+// hands share one jump prompt, and a student's retry stays in slot one.
+export function handCues(run) {
+  let current
+  for (let i = run.cursor; i < run.events.length; i++) {
+    const e = run.events[i]
+    if (e.plate || e.done) continue
+    if (!e.warned) break
+    if (!current) current = e
+    else if (e.d !== current.d) return { current, next: e }
+  }
+  return { current }
+}
+
+export function dodgeDirection(hand) {
+  return hand.pair ? 'ジャンプ' : hand.side > 0 ? '◀ 左へ' : '右へ ▶'
+}
+
 // A simultaneous pincer awards one dodge per guest. The HUD and the saved
 // movie have one caption each, so display the sum for that physics step.
 export function bonusCue() {

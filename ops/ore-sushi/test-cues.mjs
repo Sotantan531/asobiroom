@@ -1,0 +1,108 @@
+import { strict as assert } from 'node:assert'
+import { test } from 'node:test'
+import { Run, STEP, dishes } from '../../ore-sushi/rules.js'
+import { handCues, dodgeDirection } from '../../ore-sushi/highlights.js'
+import { verify } from './ranks.mjs'
+
+test('show only announced directions, group simultaneous hands and retain student retries', () => {
+  const first = { d: 3, side: 1, warned: true, missed: true }
+  const other = { d: 4, side: -1, pair: true }
+  const pair = { d: 4, side: 1, pair: true }
+  const run = { cursor: 1, events: [{ d: 2, warned: true, done: true }, first, { plate: true }, other, pair] }
+  assert.deepEqual(handCues(run), { current: first })
+  other.warned = pair.warned = true
+  assert.deepEqual(handCues(run), { current: first, next: other })
+  assert.equal(dodgeDirection(first), '◀ 左へ')
+  assert.equal(dodgeDirection(other), 'ジャンプ')
+  assert.equal(dodgeDirection({ side: -1 }), '右へ ▶')
+  first.done = true
+  assert.deepEqual(handCues(run), { current: other })
+  other.done = pair.done = true
+  assert.deepEqual(handCues(run), { current: undefined })
+})
+
+// Read the two visible cues once per simulated display refresh. Prepare the
+// next direction during a warning, but do not switch until it becomes the
+// active cue. Jump only after the "now" prompt. No inspection of future
+// events, no access to velocity or obstacles and no changes to run state.
+function drive(fish, rate, delay, laps) {
+  const run = new Run(fish)
+  const interval = Math.round(1 / (rate * STEP))
+  const reaction = Math.ceil(delay / 1000 / STEP)
+  const seen = new WeakMap(),
+    inputs = []
+  let previous = 0,
+    input = 0,
+    last,
+    ready,
+    jumped
+  let shortest = Infinity,
+    previews = 0
+  while (!run.caught) {
+    if (run.ticks % interval === 0) {
+      const { current, next } = handCues(run)
+      if (next && !seen.has(next)) {
+        previews++
+        seen.set(next, run.ticks)
+      }
+      if (current !== last) {
+        if (last) shortest = Math.min(shortest, run.ticks - seen.get(last))
+        if (current && !seen.has(current)) seen.set(current, run.ticks)
+        ready = undefined
+        jumped = false
+        last = current
+      }
+      input = 0
+      if (current && run.laps < laps) {
+        const direction = dodgeDirection(current)
+        if (direction === 'ジャンプ') {
+          if (ready === undefined && run.eta(current) < 0.49) ready = run.ticks
+          if (ready !== undefined && !jumped && run.ticks - ready >= reaction) {
+            input = 4
+            jumped = true
+          }
+        } else if (run.ticks - seen.get(current) >= reaction) {
+          input = direction === '◀ 左へ' ? 1 : 2
+        }
+      }
+    }
+    if (input !== previous) inputs.push(run.ticks * 8 + input)
+    previous = input & 3
+    run.step(input)
+    input &= 3
+  }
+  assert.equal(run.laps, laps, JSON.stringify({ fish, rate, delay, lap: run.laps }))
+  assert.ok(previews > 10)
+  assert.ok(shortest * STEP >= 0.98)
+  const saved = verify(fish, run.ticks, inputs, run.score)
+  assert.equal(saved?.avoids, run.avoids)
+  assert.equal(saved?.laps, run.laps)
+  return {
+    fish: dishes[fish][0],
+    rate,
+    delay,
+    laps: run.laps,
+    score: run.score,
+    avoids: run.avoids,
+    ticks: run.ticks,
+    changes: inputs.length,
+    contacts: run.hits,
+    previews,
+    minCueMs: Math.round(shortest * STEP * 1000),
+    replayed: true,
+  }
+}
+test('follow only the HUD with 200 and 400 ms delays at three display cadences, then reproduce each result', () => {
+  const results = []
+  for (const delay of [200, 400])
+    for (const rate of [30, 60, 120])
+      for (let fish = 0; fish < dishes.length; fish++) results.push(drive(fish, rate, delay, 50))
+  const description =
+    'Simulated cue refresh in Hz and input delay in ms. Fixed 120 Hz physics without real-time rendering.'
+  if (process.argv.includes('--report')) console.log(JSON.stringify({ description, results }))
+  console.log({
+    checks: results.length,
+    laps: results.reduce((s, r) => s + r.laps, 0),
+    minCueMs: Math.min(...results.map((r) => r.minCueMs)),
+  })
+})
