@@ -1,6 +1,7 @@
 import { key, player, prefs, profile, read, save, update } from './common.ts'
 import type { Standing } from './protocol.ts'
 import type { Ticket } from './roll-input.ts'
+import { currentPhysics } from './dimensions.ts'
 import type { Session } from './storage.ts'
 
 const board = 'yacht-solo-v1'
@@ -92,13 +93,20 @@ export async function startRolls(s: Session): Promise<Ticket | undefined> {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal: AbortSignal.timeout(2500),
-        body: JSON.stringify({ action: 'start', board, mode: 'solo', id: s.id, playerId: deviceId() }),
+        body: JSON.stringify({
+          action: 'start',
+          board,
+          mode: 'solo',
+          id: s.id,
+          playerId: deviceId(),
+          physics: currentPhysics,
+        }),
       })
       if (!response.ok) return
       ticket = await response.json()
     }
     if (
-      ticket.v === 1 &&
+      (ticket.v === 1 || ticket.v === currentPhysics) &&
       Number.isSafeInteger(ticket.time) &&
       atob(ticket.draws).length === 64 &&
       atob(ticket.axes).length === 72

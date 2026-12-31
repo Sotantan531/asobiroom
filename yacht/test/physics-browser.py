@@ -17,10 +17,13 @@ CORPUS = [
     dict(seed=(0xA592F8ED * i) % (2**32), count=1 + i % 5, strength=(i // 5) / 7)
     for i in range(40)
 ] + [
-    dict(seed=50331940, count=5, strength=1),
+    dict(seed=50331940, count=5, strength=1, version=1),
     dict(seed=2**32-1, count=5, strength=.5),
-    dict(seed=50332964, count=5, strength=1),
-    dict(seed=50331698, count=5, strength=1),
+    dict(seed=50332964, count=5, strength=1, version=1),
+    dict(seed=50331698, count=5, strength=1, version=1),
+    dict(seed=177415135, count=5, strength=.25, version=2),
+    dict(seed=220579457, count=5, strength=1, version=2),
+    dict(seed=3112418997, count=5, strength=1, version=2),
     dict(seed=50332710, count=5, strength=1),
 ]
 
@@ -58,8 +61,8 @@ def main():
         await initPhysics()
         const inputs=JSON.parse(process.argv[1])
         const summary=SUMMARY
-        console.log(JSON.stringify(inputs.map(({seed,count,strength})=>
-            summary(simulate(seed,count,strength))
+        console.log(JSON.stringify(inputs.map(({seed,count,strength,version})=>
+            summary(simulate(seed,count,strength,true,version))
         )))
     """.replace("SUMMARY", SUMMARY)
     expected = json.loads(subprocess.check_output(

@@ -107,13 +107,19 @@ try {
       await post({ ...a, name: ' '.repeat(2000) }, 413)
       assert.deepEqual(await read(), [])
       await post(a, 400)
-      async function finish(playerId, name, n) {
+      async function finish(playerId, name, n, physics = 2) {
         const req = start(playerId)
-        return { ...(await play(await post(req), req, n)), name }
+        if (physics !== 1) req.physics = physics
+        const ticket = await post(req)
+        assert.equal(ticket.v, physics)
+        return { ...(await play(ticket, req, n)), name }
       }
+      await post({ ...start(tokens[0]), physics: 3 }, 400)
       const x = await finish(tokens[0], 'P0', 3)
-      const y = await finish(tokens[0], 'P0', 1)
+      const y = await finish(tokens[0], 'P0', 1, 1)
       const z = await finish(tokens[1], 'P1', 0)
+      await post({ ...x, proof: { ...x.proof, v: 1 } }, 400)
+      await post({ ...y, proof: { ...y.proof, v: 2 } }, 400)
       assert(Buffer.byteLength(JSON.stringify({ ...x, name: '海'.repeat(16) })) < 1800)
       for (const invalid of [
         { score: x.score + 1 },
@@ -188,6 +194,7 @@ try {
           if (message.op === 'throw') {
             latency.push(performance.now() - start)
             const { kind, seed, strength } = latest.event
+            assert.equal(latest.event.version, 2)
             assert.equal(kind, 'throw')
             assert.equal(strength, message.strength)
             assert.ok(Number.isInteger(seed))

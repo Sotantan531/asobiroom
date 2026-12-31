@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers'
 import { initPhysics, simulate } from '../src/physics.ts'
+import { currentPhysics } from '../src/dimensions.ts'
 import { create, commit, toggle, roll, totals, type Game } from '../src/rules.ts'
 import type { EventData, Snapshot } from '../src/protocol.ts'
 
@@ -80,10 +81,14 @@ export class YachtRoom extends DurableObject<Env> {
         }
         if (action === 'start') {
           if ('hands' in entry || 'score' in entry || 'proof' in entry) return fail()
-          return Response.json(await issueRolls(secret, playerId, id))
+          // Older pages omit the version. Keep their v1 ticket and use
+          // the same leaderboard for both generations of saved games.
+          if (entry.physics !== undefined && entry.physics !== currentPhysics) return fail()
+          return Response.json(await issueRolls(secret, playerId, id, entry.physics))
         }
         if (!clean(name)) return fail()
-        await verifyRolls(secret, playerId, entry)
+        const table = __YACHT_PUBLIC__ ? undefined : (await import('./faces-v2.ts')).faces
+        await verifyRolls(secret, playerId, entry, table)
         let g = create([clean(name)])
         for (const [i, dice] of hands) g = commit(roll(g, dice), i)
         const score = totals(g.players[0].card).total
@@ -231,7 +236,7 @@ export class YachtRoom extends DurableObject<Env> {
           if (!n || g.rolls >= 3 || !Number.isFinite(strength) || strength < 0 || strength > 1) throw Error()
           const seed = crypto.getRandomValues(new Uint32Array(1))[0]
           room.game = roll(g, simulate(seed, n, strength, false).faces)
-          return this.save({ kind: 'throw', seed, strength })
+          return this.save({ kind: 'throw', seed, strength, version: currentPhysics })
         }
         if (op === 'toggle') room.game = toggle(g, index)
         else if (op === 'commit') room.game = commit(g, index)

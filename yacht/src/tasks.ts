@@ -1,5 +1,5 @@
 import { clock } from './common.ts'
-import type { Throw } from './physics.ts'
+import type { Throw, ThrowInput } from './physics.ts'
 import type { Game } from './rules.ts'
 import type { Decision } from './cpu.ts'
 
@@ -99,5 +99,5 @@ class Task<I, T> {
   }
 }
 
-export const physics = new Task<{ seed: number; strength: number; count: number }, Throw>('./thrower.js')
+export const physics = new Task<ThrowInput, Throw>('./thrower.js')
 export const cpu = new Task<{ game: Game; level: number }, Decision>('./brain.js')

@@ -5,7 +5,47 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { dieViews, movingDie } from '../src/motion.ts'
 import { Studio } from '../src/studio.ts'
-import { initPhysics, simulate, SPEC } from '../src/physics.ts'
+import { initPhysics, simulate, SPEC, upward } from '../src/physics.ts'
+
+test('holding the cup lifts and tumbles only free dice, with clearance for the rounded shells', () => {
+  const radius = Math.sqrt(3) * (SPEC.half - SPEC.bevel) + SPEC.bevel
+  for (const held of [
+    Array(5).fill(false),
+    [true, false, true, false, false],
+    [true, true, false, true, true],
+  ]) {
+    const dice = held.map(() => new T.Object3D())
+    const stage = Object.assign(Object.create(Studio.prototype), {
+      held,
+      dice,
+      cup: new T.Group(),
+      drag: new T.Vector2(0.01, -0.006),
+      grab: dice.map(() => ({ position: new T.Vector3(), rotation: new T.Quaternion() })),
+    })
+    const tops = dice.map(() => new Set<number>())
+    const heights: number[] = []
+    for (let ms = 350; ms <= 1750; ms += 10) {
+      stage.preview(ms, 0.7)
+      heights.push(stage.cup.position.y)
+      const inverse = stage.cup.quaternion.clone().invert()
+      dice.forEach((die, i) => {
+        if (held[i]) {
+          assert(die.position.length() === 0 && die.quaternion.w === 1)
+          return
+        }
+        const p = die.position.clone().sub(stage.cup.position).applyQuaternion(inverse)
+        assert(p.y > SPEC.cupBase + radius && p.y < SPEC.cupHeight - radius)
+        assert(Math.hypot(p.x, p.z) + radius < SPEC.cupRadius)
+        for (let j = 0; j < i; j++)
+          if (!held[j]) assert(die.position.distanceTo(dice[j].position) > 2 * radius)
+        const top = upward(die.quaternion)
+        if (top.dot > 0.88) tops[i].add(top.face)
+      })
+    }
+    assert(Math.max(...heights) - Math.min(...heights) > 0.01)
+    assert(tops.every((faces, i) => held[i] || faces.size >= 2))
+  }
+})
 
 test('all camera octants share the GLB vertices and retain every visible surface', async () => {
   const bytes = await readFile(new URL('../models/ivory.glb', import.meta.url))

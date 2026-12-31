@@ -1,3 +1,5 @@
+import { currentPhysics, type PhysicsVersion } from './dimensions.ts'
+
 // Ranked solo only. Tap is exactly 0.5. Drag/hold power changes by at most 0.02.
 export const levels = 17
 export const slots = 1024
@@ -6,11 +8,11 @@ export const levelOf = (power: number) =>
   power >= 0.99 ? 16 : Math.max(0, Math.round((power * 100 - 38) / 4))
 export const seedAt = (index: number) => Math.imul(index + 1, 0x9e3779b1) >>> 0
 
-export type Ticket = { v: 1; time: number; axes: string; draws: string }
+export type Ticket = { v: PhysicsVersion; time: number; axes: string; draws: string }
 export type Proof = Ticket & { turns: [number, number, number, number][][] }
 export function plan(ticket: Ticket, turn: number, roll: number, held: boolean[], power: number) {
   const bytes = atob(ticket.draws)
-  if (bytes.length !== 64 || ticket.v !== 1) throw Error('roll ticket')
+  if (bytes.length !== 64 || (ticket.v !== 1 && ticket.v !== currentPhysics)) throw Error('roll ticket')
   const pos = turn * 3 + roll
   const rotations = atob(ticket.axes)
   const axes = rotations.charCodeAt(pos * 2) | (rotations.charCodeAt(pos * 2 + 1) << 8)

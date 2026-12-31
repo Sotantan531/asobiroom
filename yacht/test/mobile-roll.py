@@ -1,5 +1,5 @@
-"""Run after node build.mjs --release. Real Chromium touch, WebGL and Rapier.
-Only the local Pages files are reachable. All fault injection lives here.
+"""Run after node build.mjs --release or with YACHT_TEST_DEV=1 after npm run build.
+Only local files are reachable. All fault injection lives here.
 YACHT_PUBLIC_ROOT can point to the extracted Pages artifact.
 """
 
@@ -12,7 +12,9 @@ from threading import Thread
 from playwright.sync_api import sync_playwright
 from polling import until
 
-root = Path(os.getenv('YACHT_PUBLIC_ROOT', Path(__file__).resolve().parents[2]))
+dev = os.getenv('YACHT_TEST_DEV') == '1'
+root = (Path(__file__).resolve().parents[1] / 'dist/public' if dev else
+        Path(os.getenv('YACHT_PUBLIC_ROOT', Path(__file__).resolve().parents[2])))
 hooks = """
 const key = 'asobiroom.yacht.v1.'
 localStorage.setItem(key+'learned','true')
@@ -57,6 +59,8 @@ AudioContext.prototype.getOutputTimestamp=function() {
 AudioContext.prototype.createStereoPanner=undefined
 Object.defineProperty(navigator,'vibrate',{value:()=>{throw new Error('No vibration')}})
 """
+if dev:
+    hooks = hooks.replace('asobiroom.yacht.v1.', 'asobiroom.dev.yacht.v1.')
 
 
 class Quiet(SimpleHTTPRequestHandler):
@@ -76,7 +80,7 @@ def start(browser, no_worker=False):
     p.context.route('**/*', lambda r: r.continue_() if r.request.url.startswith(base) else r.abort())
     p.on('pageerror', lambda e: errors.append(str(e)))
     p.add_init_script(hooks + ('qa.noWorker=true' if no_worker else ''))
-    p.goto(base + 'yacht/')
+    p.goto(base if dev else base + 'yacht/')
     p.wait_for_selector('#loading', state='hidden')
     p.tap('#solo')
     p.wait_for_selector('#roll:enabled')
@@ -129,6 +133,8 @@ def gestures(p):
     state = p.evaluate('[qa.afterEnd,qa.calls.length,qa.timestamps]')
     assert state == [False, 1, 1], state
     assert hand['dice'] == p.evaluate('qa.hands[0]')
+    if dev:
+        assert p.evaluate('qa.calls[0].version===2')
     print('Touchend alone releases the cup, missing audio timestamp is harmless', flush=True)
 
     p.keyboard.press('2')
@@ -187,7 +193,7 @@ def retry(p):
         """async input=>{
         const module=await import('./compiled/thrower.js?check')
         return (await module.compute({...input,count:5})).faces
-    }""",
+        }""".replace('./compiled/', './' if dev else './compiled/'),
         pending,
     )
     assert hand['dice'] == expected and not p.evaluate('AsobiRoom.clock.paused')

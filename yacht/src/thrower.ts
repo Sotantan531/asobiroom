@@ -1,8 +1,8 @@
-import { initPhysics, simulate } from './physics.ts'
+import { initPhysics, simulate, type ThrowInput } from './physics.ts'
 
-export async function compute({ seed, count, strength }: { seed: number; count: number; strength: number }) {
+export async function compute({ seed, count, strength, version }: ThrowInput) {
   await initPhysics()
-  return simulate(seed, count, strength)
+  return simulate(seed, count, strength, true, version)
 }
 
 if (typeof document === 'undefined') {

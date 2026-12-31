@@ -24,7 +24,7 @@ export async function play(ticket, request, n = 3) {
       for (let i = 0; i < 5; i++) if (g.held[i] !== !!(mask & (1 << i))) g = toggle(g, i)
       const power = [0.37, 0.5, 1, 0.79, 0.967][(t + r) % 5]
       const input = plan(ticket, t, r, g.held, power)
-      const shot = simulate(input.seed, g.held.filter((h) => !h).length, input.strength, true)
+      const shot = simulate(input.seed, g.held.filter((h) => !h).length, input.strength, true, ticket.v)
       orient(shot, input.axes)
       g = roll(g, shot.faces)
       rows.push([input.hold, input.level, input.seed, pack(g.dice)])

@@ -65,6 +65,7 @@ test('invalid parameters fail closed and strength remains bounded', () => {
   for (const n of [0, 1.2, 6, Number.NaN]) assert.throws(() => simulate(10, n), RangeError)
   assert.throws(() => simulate(10, 1, Number.NaN), RangeError)
   assert.throws(() => simulate(Infinity, 1), RangeError)
+  assert.throws(() => simulate(10, 5, 0.5, true, 3 as never), RangeError)
   assert.deepEqual(simulate(9, 2, -10, false), simulate(9, 2, 0, false))
   assert.deepEqual(simulate(9, 3, 10, false), simulate(9, 3, 1, false))
 })
@@ -134,10 +135,7 @@ test('WASM replay with and without capture, four contact materials and legal fin
         const q = new T.Quaternion().copy(d.rotation).normalize()
         if (tick > 0) {
           const prev = shot.frames[tick - 1].dice[j]
-          maxSpin = Math.max(
-            maxSpin,
-            q.angleTo(new T.Quaternion().copy(prev.rotation).normalize()) * SPEC.hz,
-          )
+          maxSpin = Math.max(maxSpin, q.angleTo(new T.Quaternion().copy(prev.rotation).normalize()) * SPEC.hz)
         }
         if (Math.abs(p.x) < SPEC.width / 2 && Math.abs(p.z) < SPEC.depth / 2)
           minHeight = Math.min(minHeight, p.y)
@@ -167,13 +165,16 @@ test('WASM replay with and without capture, four contact materials and legal fin
 
 // Replays found by the deterministic large-sample run. In each one exactly
 // one die needs a second launch, with no consecutive impulses mid-flight.
-for (const [seed, strength, fault] of [
-  [50331940, 1, 'tilt'],
-  [50331698, 1, 'stack'],
-  [50332964, 1, 'escape'],
+for (const [seed, strength, fault, version] of [
+  [50331940, 1, 'tilt', 1],
+  [50331698, 1, 'stack', 1],
+  [50332964, 1, 'escape', 1],
+  [177415135, 0.25, 'tilt', 2],
+  [220579457, 1, 'stack', 2],
+  [3112418997, 1, 'escape', 2],
 ] as const) {
-  test('relaunch only the affected die after ' + fault, () => {
-    const result = simulate(seed, 5, strength)
+  test('v' + version + ' relaunch only the affected die after ' + fault, () => {
+    const result = simulate(seed, 5, strength, true, version)
     assert.equal(result.retries, 1)
     const [{ time, index, reason }] = result.corrections
     assert.equal(reason, fault)
@@ -187,7 +188,7 @@ for (const [seed, strength, fault] of [
         if (i !== index) assert.deepEqual(p, before[i])
       })
     assert.deepEqual(result.frames.at(-1)!.dice.map(visibleFace), result.faces)
-    assert.deepEqual(result.faces, simulate(seed, 5, strength, false).faces)
+    assert.deepEqual(result.faces, simulate(seed, 5, strength, false, version).faces)
   })
 }
 

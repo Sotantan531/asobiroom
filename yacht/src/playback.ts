@@ -1,23 +1,30 @@
-// Map elapsed presentation time to Rapier seconds. Keep the cup shake quick,
-// then ease into the fall. Use absolute time so a dropped frame adds no drift.
-// Audio and poses read the same clock. Long recovery rolls return to full speed.
-export function throwTime(seconds: number) {
-  const ramp = (value: number, length: number) => {
-    if (value <= 0) return 0
-    if (value >= length) return value - length / 2
-    const t = value / length
-    return length * t * t * t * (1 - 0.5 * t)
-  }
-  return seconds - 0.36 * (ramp(seconds - 0.44, 0.21) - ramp(seconds - 1.32, 0.38))
+// Integral of smoothstep. The slope is the playback speed, shared by
+// visible positions and sound. No decision here depends on a face or role.
+function ramp(value: number, length: number) {
+  if (value <= 0) return 0
+  if (value >= length) return value - length / 2
+  const t = value / length
+  return length * t * t * t * (1 - 0.5 * t)
 }
 
+// Full-speed gather, 48% descent, then 36% for the last turns on the
+// felt. Accelerate through the rest check and play recoveries at 1x.
+const tip = 0.42,
+  finish = 1.96
+export function throwTime(seconds: number) {
+  const back = ramp(seconds - 1.64, finish - 1.64)
+  return seconds - 0.52 * (ramp(seconds - tip, 0.22) - back) - 0.12 * (ramp(seconds - 0.96, 0.24) - back)
+}
+const lag = finish - throwTime(finish)
+
 // Invert the presentation curve for the sound mixer once per distinct impact.
-// The curve shifts a contact by at most 0.35 s. Error <0.1 ms after 12 steps.
+// Bracket from the actual curve, including the late contacts of a single die.
 export function presentationTime(contact: number) {
-  if (contact <= 0.44) return contact
+  if (contact <= tip) return contact
+  if (contact >= finish - lag) return contact + lag
   let low = contact,
-    high = contact + 0.35
-  for (let j = 0; j < 12; j++) {
+    high = contact + lag
+  for (let j = 0; j < 14; j++) {
     const mid = (low + high) / 2
     if (throwTime(mid) < contact) low = mid
     else high = mid
@@ -30,7 +37,7 @@ export function presentationTime(contact: number) {
 export const frameStep = (seconds: number, played = 0.6) => {
   // Keep the full cadence through the cup shake. Only limit long stalls
   // tightly near the release, where a single jump could hide the landing.
-  const limit = played < 0.43 || played > 0.95 ? 0.21 : 0.12
+  const limit = played < tip || played > 1.64 ? 0.21 : 0.12
   return Math.max(0, Math.min(limit, seconds))
 }
 

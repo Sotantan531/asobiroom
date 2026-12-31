@@ -1,4 +1,5 @@
 import { frameStep, revealTime, throwTime } from './playback.ts'
+import { currentPhysics, type PhysicsVersion } from './dimensions.ts'
 import { contacts } from './contacts.ts'
 import { ThrowMixer } from './mixer.ts'
 import { Studio } from './studio.ts'
@@ -183,7 +184,12 @@ function saveState() {
 // Fetch once while the opening sheet is displayed. Do not attach a late
 // ticket to a local game, a retry or a different restored save.
 const starts = new WeakMap<Session, Promise<Ticket | undefined>>()
-async function throwDice(power: number, seed = randomSeed(), authority?: Game) {
+async function throwDice(
+  power: number,
+  seed = randomSeed(),
+  authority?: Game,
+  serverVersion?: PhysicsVersion,
+) {
   const s = session
   if (!s) return
   busy = true
@@ -226,14 +232,19 @@ async function throwDice(power: number, seed = randomSeed(), authority?: Game) {
       input = undefined
     }
   }
-  s.pending = { seed, strength: power }
+  // A saved roll with no version predates the lighter gravity. An in-flight
+  // room roll always follows its server, even across a rolling deployment.
+  const version = authority
+    ? (serverVersion ?? 1)
+    : (s.proof?.v ?? (s.pending ? (s.pending.version ?? 1) : currentPhysics))
+  s.pending = { seed, strength: power, version }
   saveState()
   refresh()
   const waiting = clock.setTimeout(() => {
     if (session === s && !isCPU()) el('hint').textContent = '投球を準備中…'
   }, 650)
   const shot = await physics
-    .run({ seed, strength: power, count: game.held.filter((h) => !h).length })
+    .run({ seed, strength: power, count: game.held.filter((h) => !h).length, version })
     .catch(() => undefined)
   clock.clearTimeout(waiting)
   if (session !== s) return
@@ -595,7 +606,7 @@ async function receive(next: Snapshot) {
   }
   lastSeq = next.seq
   const evt = next.event
-  if (evt?.kind === 'throw') await throwDice(evt.strength, evt.seed, g)
+  if (evt?.kind === 'throw') await throwDice(evt.strength, evt.seed, g, evt.version)
   else if (evt?.kind === 'toggle') applyHold(g, evt.index)
   else if (evt?.kind === 'commit') await bank(evt.index, g)
   else if (g.over && el('again'))
