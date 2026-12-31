@@ -34,6 +34,19 @@ window.qa={
     while(!run.caught&&run.laps<laps)this.drive()
     hud()
   },
+  seek(move,laps,seconds){
+    run=new Run(0,onEvent)
+    while(!run.caught && run.laps<=laps){
+      const e=run.events.find(e=>!e.done&&!e.plate)
+      if(run.laps===laps && e.move===move && run.eta(e)<seconds){
+        hud()
+        view.draw(run,run.clock,.6)
+        return [guestName(e),run.eta(e),document.querySelector('#reaction').innerText]
+      }
+      this.drive()
+    }
+    throw Error('Missing action: '+move)
+  },
   approach(person){
     // Use a complete run and steering from the warning, without moving
     // a seat or hand to stage any of the poses.
@@ -48,7 +61,7 @@ window.qa={
     time=run.ticks/120
     hud()
     view.draw(run,time,.48)
-    return [types[e.person],run.laps,run.ticks,e.side,run.eta(e),e.pair,run.avoids,run.points]
+    return [guestName(e),run.laps,run.ticks,e.side,run.eta(e),e.pair,run.avoids,run.points]
   },
   dodge(){
     const e=run.events.find(v=>!v.plate&&!v.done)
@@ -87,7 +100,7 @@ window.qa={
     end=3.67
     document.querySelector('#cinema b').textContent='ごちそうさまでした。'
     view.draw(run,run.ticks/120+end,.2,false,end)
-    return [types[run.caught.person],run.score]
+    return [guestName(run.caught),run.score]
   }
 }
 """
@@ -213,17 +226,53 @@ with sync_playwright() as p:
     advance(0.25)
     advance(0.25)
     page.keyboard.up("ArrowLeft")
-    assert game()["x"] < 0 and game()["hits"] == 1
+    assert game()["x"] < 0 and game()["hits"] == 0
+    page.keyboard.down("ArrowRight")
+    for _ in range(5):
+        advance(0.09)
+    page.keyboard.up("ArrowRight")
+    assert game()["hits"] == 1
     assert page.inner_text("#meter").endswith(" fps")
     page.keyboard.press("Escape")
     click("#paused [data-home]")
     size(390, 844)
     click("#start")
+    left, right, jump = center("#left", 1), center("#right", 2), center("#jump", 3)
+    touch("touchStart", [left])
+    advance(0.10)
+    assert game()["x"] < 0
+    touch("touchStart", [left, jump])
+    touch("touchMove", [dict(right, id=1), jump])
+    page.wait_for_selector("#right.down")
+    assert not page.locator("#left.down").count()
+    assert page.locator("#jump.down").count()
+    advance(0.22)
+    assert game()["x"] > 0 and game()["y"] > 0.1
+    touch("touchEnd", [])
+    assert not page.locator("#controls .down").count()
+    touch("touchStart", [right])
+    touch("touchStart", [right, left])
+    advance(0.24)
+    assert game()["x"] < 0
+    touch("touchEnd", [])
+    page.keyboard.down("a")
+    page.keyboard.down("d")
+    advance(0.20)
+    assert game()["x"] > 0
+    page.keyboard.up("d")
+    advance(0.21)
+    assert game()["x"] < 0
+    page.keyboard.up("a")
+    print("slide, jump and overlapping directions passed", flush=True)
+    page.keyboard.press("Escape")
+    click("#paused [data-home]")
+    click("#start")
     start_ticket = time.monotonic()
-    page.evaluate("qa.ticks(374)")
+    page.evaluate("qa.ticks(314)")
     render("danger")
     page.wait_for_timeout(max(1, 3300 - (time.monotonic() - start_ticket) * 1000))
-    advance(0.3)
+    advance(0.1)
+    advance(0.1)
     assert game()["state"] == "cinema"
     shot("capture")
     advance(1.17)
@@ -267,13 +316,14 @@ with sync_playwright() as p:
     click("#retry")
     assert game()["state"] == "game" and game()["ticks"] == 0 and game()["score"] == 0
     size(1280, 720)
-    page.evaluate("qa.ticks(357)")
+    page.evaluate("qa.ticks(304)")
     render("desktop")
     size(390, 844)
     page.keyboard.down("a")
-    advance(0.26)
+    advance(0.09)
+    advance(0.09)
     page.keyboard.up("a")
-    advance(0.25)
+    advance(0.09)
     assert game()["avoids"] == 1
     page.evaluate("qa.fly(11)")
     render("lap12")
@@ -305,7 +355,8 @@ with sync_playwright() as p:
     assert game()["state"] == "paused"
     assert game()["ticks"] == 240
     click("#resume")
-    advance(0.14)
+    advance(0.07)
+    advance(0.07)
     assert game()["state"] == "game" and 255 <= game()["ticks"] <= 258
     size(390, 844)
     for kind in [0, 1, 3, 2, 5, 6, 4]:
@@ -339,8 +390,30 @@ with sync_playwright() as p:
     page.evaluate("qa.dodge()")
     assert following in page.inner_text("#hand-now")
     page.screenshot(path=out / "preview-after.png")
+    for move, lap, seconds, label in [
+        ("feint", 1, 0.91, "フェイント客"),
+        ("chase", 1, 0.64, "欲張り客"),
+        ("choice", 1, 0.88, "優柔不断な客"),
+        ("family", 2, 1.19, "親子連れ"),
+        ("steal", 2, 0.32, "横取り客"),
+        ("staff", 3, 0.94, "店員"),
+        ("feint", 4, 0.89, "フェイント客"),
+        ("pair", 9, 0.51, "グループ客"),
+    ]:
+        who, eta, dialogue = page.evaluate(
+            "args=>qa.seek(...args)", [move, lap, seconds]
+        )
+        assert label == who and seconds - 0.01 < eta <= seconds
+        assert page.locator("#reaction").is_visible() and dialogue
+        print("gesture", move, lap + 1, round(eta, 3), dialogue, flush=True)
+        if move == "pair":
+            assert "全員" in dialogue and "今だ" in page.inner_text("#hand-now")
+            assert page.locator("#game.leap").count()
+        if move == "family":
+            assert "取って" in dialogue
+        page.screenshot(path=out / f"gesture-{move}-{lap + 1}.png")
     for style, (lap, seat) in enumerate(
-        [(0, 15), (0, 33), (0, 39), (2, 35), (0, 48), (9, 3), (5, 3), (2, 7)]
+        [(0, 9), (0, 33), (0, 22), (0, 46), (0, 38), (3, 33), (3, 1), (2, 7)]
     ):
         who, score = page.evaluate("([lap,seat])=>qa.taste(lap,seat)", [lap, seat])
         print("meal", style, who, score, flush=True)

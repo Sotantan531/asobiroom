@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { Run, STEP, dishes } from '../../ore-sushi/rules.js'
-import { handCues, dodgeDirection } from '../../ore-sushi/highlights.js'
+import { handCues, dodgeDirection, prompt } from '../../ore-sushi/highlights.js'
 import { verify } from './ranks.mjs'
 
 test('show only announced directions, group simultaneous hands and retain student retries', () => {
@@ -56,7 +56,7 @@ function drive(fish, rate, delay, laps) {
       if (current && run.laps < laps) {
         const direction = dodgeDirection(current)
         if (direction === 'ジャンプ') {
-          if (ready === undefined && run.eta(current) < 0.49) ready = run.ticks
+          if (ready === undefined && prompt(run, current).startsWith('今だ！')) ready = run.ticks
           if (ready !== undefined && !jumped && run.ticks - ready >= reaction) {
             input = 4
             jumped = true
@@ -72,6 +72,7 @@ function drive(fish, rate, delay, laps) {
     input &= 3
   }
   assert.equal(run.laps, laps, JSON.stringify({ fish, rate, delay, lap: run.laps }))
+  assert.equal(run.hits, 0, JSON.stringify({ fish, rate, delay, bumps: run.hits }))
   assert.ok(previews > 10)
   assert.ok(shortest * STEP >= 0.98)
   const saved = verify(fish, run.ticks, inputs, run.score)

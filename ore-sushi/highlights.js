@@ -1,4 +1,4 @@
-import { STEP } from './rules.js'
+import { STEP, JUMP_NOW, LENGTH, clamp } from './rules.js'
 
 // The next guest can start reaching before the current guest has missed.
 // Show that direction as soon as its own wind-up starts. Simultaneous
@@ -19,6 +19,73 @@ export function dodgeDirection(hand) {
   return hand.pair ? 'ジャンプ' : hand.side > 0 ? '◀ 左へ' : '右へ ▶'
 }
 
+export function prompt(run, hand) {
+  if (hand.pair) return run.eta(hand) < JUMP_NOW ? '今だ！ ジャンプ' : '両側！ ジャンプ準備'
+  const from = hand.side > 0 ? '右から' : '左から'
+  const action = hand.missed ? 'もう一度！' : from + (hand.retry ? '2回！' : '手！')
+  return action + ' ' + dodgeDirection(hand)
+}
+
+// The game, local highlights and input tests all read the same cues. Guests
+// comment on the action off to one side. Only the red banner instructs input.
+const chatter = [
+  '',
+  'えっ、今の寿司、逃げた？',
+  'あの寿司、また来たぞ！',
+  '今度こそ取ってやる！',
+  '店員さん！ あの皿です！',
+  'ちょっと、速すぎるよ！',
+  '寿司に追い越された…',
+  'まさか、また一周？',
+  'みんな、次こそ頼むぞ！',
+  '全員であの皿を取れー！',
+]
+const uproar = [
+  '全員であの皿を取れー！',
+  '厨房からも応援、頼む！',
+  'あの寿司、止まらないぞ！',
+  '今日こそ食べるぞ！',
+]
+export function crowdCue(run, current) {
+  if (run.caught) return
+  const since = (run.ticks - run.lapStart) * STEP
+  const age = (run.ticks - run.perfectAt) * STEP
+  const say = (text, side, t, life, strong = false) => ({
+    text,
+    side,
+    strong,
+    alpha: clamp(Math.min((t + 0.04) * 13, (life - t) * 6)),
+  })
+  if (age < 0.73) return say('あっ！', run.perfectSide, age, 0.73, true)
+  const lap = run.laps
+  if (lap > 0 && since < 1.55)
+    return say(lap < 9 ? chatter[lap] : uproar[(lap - 9) % uproar.length], lap % 2 ? 1 : -1, since, 1.55)
+  const helper = run.events.find((e) => e.signal && !e.done && e.d > run.distance && e.d - run.distance < 3.4)
+  if (helper) {
+    const before = run.eta(helper)
+    if (before < 2.14 && before > 0.95) return say('ねえ、あれ取って！', helper.side, 2.14 - before, 1.19)
+  }
+  if (!current) return
+  const seconds = run.eta(current)
+  const line = {
+    student: 'もう一回狙うぞ！',
+    feint: '取るぞ…と見せて！',
+    chase: '逃がさないぞ！',
+    choice: 'やっぱりこっち！',
+    steal: '横からいただき！',
+    staff: 'お下げします！',
+    eater: '二皿いっぺんに！',
+  }[current.move]
+  if (line && seconds > 0.07) {
+    const lead = current.move === 'choice' ? 0.94 : current.warning
+    if (
+      seconds < lead &&
+      (lap < 5 || current.move === 'steal' || Math.floor((current.d / LENGTH) * 30) % 3 === 0)
+    )
+      return say(line, current.side, lead - seconds, lead - 0.07)
+  }
+}
+
 // A simultaneous pincer awards one dodge per guest. The HUD and the saved
 // movie have one caption each, so display the sum for that physics step.
 export function bonusCue() {
@@ -28,7 +95,14 @@ export function bonusCue() {
     previous = run
     tick = run.ticks
     points = pair ? points + value : value
-    const tag = pair ? 'ダブル！ ' : name === 'close' ? 'ギリギリ！ ' : ''
+    const tag =
+      pair || name === 'pair'
+        ? 'ダブル！ '
+        : name === 'perfect'
+          ? '超ギリギリ！ '
+          : name === 'close'
+            ? 'ギリギリ！ '
+            : ''
     const chain = run.combo > 1 ? run.combo + ' コンボ ' : ''
     return tag + chain + '+' + points
   }

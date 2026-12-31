@@ -8,9 +8,9 @@ import { bonusCue } from '../../ore-sushi/highlights.js'
 test('simultaneous dodge feedback includes both rewards only for that step of that run', () => {
   const cue = bonusCue()
   const run = { combo: 1, ticks: 36 }
-  assert.equal(cue(run, 'close', 100), 'ギリギリ！ +100')
+  assert.equal(cue(run, 'close', 150), 'ギリギリ！ +150')
   run.combo++
-  assert.equal(cue(run, 'avoid', 55), 'ダブル！ 2 コンボ +155')
+  assert.equal(cue(run, 'avoid', 55), 'ダブル！ 2 コンボ +205')
   run.ticks++
   run.combo++
   assert.equal(cue(run, 'avoid', 60), '3 コンボ +60')
@@ -60,8 +60,9 @@ test('tutorial, gradual challenge and predictable attacks', () => {
         patterns.add(types[e.person])
         assert(e.warning >= 1)
         assert(Math.abs(e.threshold) < LIMIT)
-        if (!lap) assert.equal(e.person, 0)
-        if (lap < 3) assert(!e.pair)
+        assert(Math.abs(e.follow) < LIMIT)
+        if (!lap && e.d < 8) assert.equal(e.person, 0)
+        if (lap < 3) assert(!['staff', 'eater'].includes(e.move))
         if (e.pair) assert(hands.some((other) => other.d === e.d && other.side !== e.side))
       }
       if (lap) assert(speed(lap, f) >= speed(lap - 1, f))
@@ -93,15 +94,15 @@ test('hands, jumps, buffered input, inertia and reset', () => {
   assert.equal(r.score, 82)
   assert.equal(r.combo, 1)
 })
-test('plate breaks combo once and near miss earns 100', () => {
+test('plate breaks combo once and near miss earns 150', () => {
   const r = new Run()
   while (r.distance < 2.25) r.step(0)
   r.x = -0.05
   while (!r.caught && r.distance < 3) r.step(0)
-  assert.equal(r.points, 100)
+  assert.equal(r.points, 150)
   assert.equal(r.avoids, 1)
   const before = r.hits
-  while (!r.caught && r.distance < 3.55) r.step(1)
+  while (!r.caught && r.distance < 3.55) r.step(2)
   assert.equal(r.hits, before + 1)
   assert.equal(r.combo, 0)
 })
@@ -208,8 +209,8 @@ test('sustained play, 11 laps with only the warning cues and a 400 ms reaction d
   }
 })
 test('large simulation stays bounded and agrees with replay after nearly two hours', () => {
-  const { run, inputs, ticks, score } = trace(0, 378)
-  assert.equal(run.laps, 378)
+  const { run, inputs, ticks, score } = trace(0, 405)
+  assert.equal(run.laps, 405)
   assert(ticks > 810000 && ticks < 864000)
   assert(run.events.length < 110)
   assert.equal(verify(0, ticks, inputs, score)?.score, score)

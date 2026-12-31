@@ -7,6 +7,10 @@ import { patchPortal, rollPortal } from './portal.mjs'
 const build = resolve(process.argv[2])
 const worker = (await import(pathToFileURL(build + '/worker.mjs'))).default
 const data = (await import(pathToFileURL(build + '/assets.mjs'))).default
+for (const clip of ['march', 'dining', 'reactions']) {
+  assert.equal(data['/' + clip + '.mp3']?.[0], 'audio/mpeg')
+  assert(data['/' + clip + '.mp3'][1].length > 1024)
+}
 const request = (path, host = 'ore-sushi.invalid', headers) =>
   worker.fetch(new Request('https://' + host + path, { headers }), {})
 assert.equal((await request('/', 'external.invalid')).status, 404)

@@ -5,6 +5,7 @@ import { lens } from './lens.js'
 import { createPerson, secondServing } from './people.js'
 import { createRoom } from './room.js'
 import { createDish } from './food.js'
+import { handCues } from './highlights.js'
 import { LENGTH, STEP, R, seats, track, mod, types, smooth, clamp } from './rules.js'
 
 const lerp = T.MathUtils.lerp
@@ -126,8 +127,16 @@ export function makeScene(canvas, settings) {
     if (frames === 90 || (total > 1.2 && frames >= 4)) {
       const next = clamp(
         auto +
-          (total / frames > 0.065 ? -0.32 : total / frames > 0.035 ? -0.18 : total / frames < 0.018 ? 0.1 : 0),
-        0.82,
+          (total / frames > 0.065
+            ? -0.32
+            : total / frames > 0.035
+              ? -0.18
+              : total / frames < 0.018
+                ? 0.1
+                : 0),
+        // Step down further only after very slow frames on a large
+        // display. Keep the on-screen controls at native resolution.
+        Math.min(0.82, Math.max(0.56, Math.sqrt(270000 / (w * h)))),
         1.9,
       )
       if (auto !== next) {
@@ -212,21 +221,41 @@ export function makeScene(canvas, settings) {
     for (const wave of waves) wave.visible = false
     let eater = null
     const dist = run.distance
+    const { current } = handCues(run)
+    const heat = title || run.caught ? 0 : Math.min(1, 0.16 * run.laps + 0.03 * Math.min(4, run.laps))
+    const since = (run.ticks - run.lapStart) * STEP
+    const gasp = (run.ticks - run.perfectAt) * STEP
     for (const seat of seats) {
       const ahead = mod(seat.d - dist + 1, LENGTH) - 1
       if (ahead < -0.85 || ahead > 5.5) continue
       const e = run.events.find((a) => a.seat === seat && Math.abs(a.d - dist - ahead) < 0.01)
-      if (!e && (seat.index * 7 + (seat.side > 0 ? 2 : 0)) % 11 >= 5 + Math.min(6, run.laps)) continue
+      const family =
+        !e && run.events.find((a) => a.signal === seat && Math.abs(a.d - LENGTH / 30 - dist - ahead) < 0.01)
+      if (!e && !family && (seat.index * 7 + (seat.side > 0 ? 2 : 0)) % 11 >= 5 + Math.min(6, run.laps))
+        continue
       const side = seat.side,
         p = cast[((seat.index % 30) % 10) + (side > 0 ? 10 : 0)]
-      const person = e?.person ?? (seat.index % 9 === 7 ? 2 : seat.index % 7 === 2 ? 3 : 0)
+      const person = family ? 2 : (e?.person ?? (seat.index % 9 === 7 ? 2 : seat.index % 7 === 2 ? 3 : 0))
       p.root.visible = true
       place(p.root, seat.d, 0)
       p.root.scale.x = side
       const far =
         ahead > (settings.quality === 'low' || (settings.quality === 'auto' && auto < 1.1) ? 1.42 : 2.4)
       p.base.visible = ahead < 2.3
-      if (far && p.last === seat && p.far && p.kind === person && !e?.warned) continue
+      // Freeze remote poses between sparse spectator updates, but never
+      // skip a gesture that warns the player, even on the lowest quality.
+      const beat = Math.floor(time * 5 + seat.index * 0.43)
+      if (
+        far &&
+        p.last === seat &&
+        p.far &&
+        p.kind === person &&
+        !e?.warned &&
+        !family &&
+        (!heat || ahead > 3.8 || p.beat === beat)
+      )
+        continue
+      p.beat = beat
       p.kind = person
       p.last = seat
       p.far = far
@@ -267,7 +296,9 @@ export function makeScene(canvas, settings) {
           reach *= 1 - smooth((Math.max(-sec, 0) + end) / 0.42)
           grip *= reach
         }
-        if (!run.caught && sec > 0 && sec < e.warning) {
+        // Only the current hazard pulses red. Showing both rims for two
+        // staggered guests looks like a simultaneous jump to a new player.
+        if (!run.caught && sec > 0 && current?.d === e.d) {
           const wave = waves[side > 0 ? 1 : 0]
           wave.visible = true
           place(wave, dist + clamp(ahead * 0.55, 0.046, 0.17), run.x, 0.037 + run.y)
@@ -276,7 +307,40 @@ export function makeScene(canvas, settings) {
           for (const a of wave.children) a.material.uniforms.pulse.value = 0.91 + 0.09 * Math.sin(17 * time)
         }
       }
-      p.pose({ target, reach, look, grip, time, eat: caught ? eat : 0, kind: types[person], second, far })
+      const signal = family && !title && !run.caught ? run.eta(family) : 0
+      const pointing = smooth((2.24 - signal) / 0.35) * smooth((signal - 0.57) / 0.45)
+      const spectator = title || run.caught ? 0 : 1 - Math.max(look, reach, pointing, second?.reach || 0)
+      const wave = since - 0.095 * (seat.index % 7)
+      const hooray = smooth(wave / 0.36) * smooth((2.17 - wave) / 0.86)
+      const excited = run.laps >= 9 ? 0.52 + 0.48 * Math.sin(time * 5.5 + seat.index) : 0
+      const rally =
+        run.laps >= 2 && seat.index % 3 !== 0 && person !== 6
+          ? spectator * heat * Math.max(hooray, excited)
+          : 0
+      const surprise = run.caught
+        ? 0
+        : Math.max(
+            smooth(gasp / 0.095) * smooth((0.72 - gasp) / 0.45),
+            e?.done ? smooth((run.ticks - e.cleared) / 10) * smooth(1 - (run.ticks - e.cleared) / 53) : 0,
+          )
+      const watch = Math.max(pointing, spectator * Math.max(heat, surprise))
+      const bearing = Math.atan2(clamp(ahead, -0.84, 1.32), 0.72 - run.x * side)
+      p.pose({
+        target,
+        reach,
+        look,
+        grip,
+        time,
+        eat: caught ? eat : 0,
+        kind: types[person],
+        second,
+        far,
+        pointing,
+        rally,
+        surprise,
+        watch,
+        bearing,
+      })
       p.dark.visible = reach > 0.22
       p.dark.position.set((target.x + 0.056) * reach + 0.4 * (1 - reach), 0.0004, target.z)
       p.dark.material.opacity = reach * 0.49 * (1 - smooth(target.y / 0.18))
@@ -284,6 +348,7 @@ export function makeScene(canvas, settings) {
     return eater
   }
   function draw(run, time, dt, title = false, end = 0, selection = false) {
+    if (!title) time = run.clock + end
     if (!exportMode && (w !== canvas.clientWidth || h !== canvas.clientHeight)) resize()
     if (previousRun !== run) {
       camX = camY = 0
@@ -302,7 +367,8 @@ export function makeScene(canvas, settings) {
     hero.root.rotation.y += run.fish === 4 ? 0.33 : 0.54
     hero.root.rotation.z = run.caught ? 0 : -run.vx * 0.092
     hero.root.rotation.x = run.caught ? 0 : run.vy * 0.065 + Math.sin(run.bounce * 39) * run.bounce * 0.38
-    if (title && !quiet.matches) hero.root.rotation.y += selection ? time * 0.67 : Math.sin(time * 0.53) * 0.14
+    if (title && !quiet.matches)
+      hero.root.rotation.y += selection ? time * 0.67 : Math.sin(time * 0.53) * 0.14
     hero.sushi.position.copy(hero.base)
     hero.sushi.position.x -= run.vx * 0.003 * (1 - carry)
     hero.sushi.scale.copy(hero.size)
@@ -331,7 +397,8 @@ export function makeScene(canvas, settings) {
     const tilt = title ? 0.448 : 0.185 + 0.057 * wide
     const orbit = title && !quiet.matches ? 0.025 * Math.sin(time * 0.33) : 0
     place(rig, dist, 0)
-    camera.fov = fov + (title ? 0 : Math.max(0, run.v - 0.85) * 5)
+    const focus = !title && !quiet.matches && !end ? Math.sin((Math.PI * run.focus) / 0.26) : 0
+    camera.fov = fov + (title ? 0 : Math.max(0, run.v - 0.85) * 5 - 2.8 * focus)
     camera.position.set(camX * 0.78 + orbit, rise + camY * 0.34, push)
     const bend = Math.sin(track(dist + 0.68).yaw - track(dist).yaw)
     camera.rotation.set(-tilt, orbit / push + bend * 0.092, 0, 'YXZ')
@@ -353,7 +420,7 @@ export function makeScene(canvas, settings) {
     render(
       scene,
       camera,
-      settings.quality === 'high' || settings.quality === 'auto',
+      settings.quality === 'high' || (settings.quality === 'auto' && auto >= 1.1),
       end > 0 ? 0.22 : 0,
       settings.quality === 'high',
     )

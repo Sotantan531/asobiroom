@@ -1,7 +1,7 @@
-import { Run, LENGTH, STEP, dishes, types, epithet, mod, clamp } from './rules.js'
+import { Run, LENGTH, STEP, JUMP_NOW, dishes, guestName, epithet, mod, clamp } from './rules.js'
 import { makeScene } from './scene.js'
 import { sound } from './audio.js'
-import { Highlights, bonusCue, handCues, dodgeDirection } from './highlights.js'
+import { Highlights, bonusCue, handCues, dodgeDirection, prompt, crowdCue } from './highlights.js'
 import { read, write, begin, finish, board, profile, enabled, sharedRecords } from './records.js'
 
 const $ = (s) => document.querySelector(s),
@@ -49,7 +49,8 @@ let snapshot = null,
   rankRequest = 0
 let measuredTime = 0,
   measuredFrames = 0,
-  pressed = 0
+  pressed = 0,
+  newest = 0
 const reduced = matchMedia('(prefers-reduced-motion:reduce)').matches
 function favorite() {
   const isFavorite = read(favKey, []).includes('ore-sushi')
@@ -68,7 +69,7 @@ function clear() {
   keys.clear()
   touches.clear()
   jump = false
-  pressed = 0
+  pressed = newest = 0
   all('.down').forEach((el) => el.classList.remove('down'))
 }
 function show(mode) {
@@ -87,6 +88,7 @@ function home() {
   end = 0
   view.select(fish)
   show('title')
+  audio.quietCrowd()
 }
 function pick(index) {
   fish = mod(index, dishes.length)
@@ -130,10 +132,13 @@ function pop(text, selector = '#message') {
 const bonus = bonusCue()
 function onEvent(name, value) {
   if (name === 'warning' && value.pair && value.side === -1) return
-  audio.play(name, run.combo)
+  audio.play(name, name === 'lap' ? value : run.combo)
   if (name === 'lap') pop(value + ' 周突破！ +500')
   if (name === 'bump') pop('皿に接触！ 減速')
-  if (name === 'close' || name === 'avoid') pop(bonus(run, name, value), '#bonus')
+  if (['close', 'avoid', 'pair', 'perfect'].includes(name)) {
+    $('#bonus').classList.toggle('perfect', name === 'perfect')
+    pop(bonus(run, name, value), '#bonus')
+  }
 }
 function updateText(selector, value) {
   const el = $(selector)
@@ -151,24 +156,29 @@ function hud() {
   if (run.combo >= 2) updateText('#chain', run.combo + ' コンボ')
   $('#top').classList.toggle('large', Math.max(initial, run.score) > 99999)
   const { current: e, next } = handCues(run)
+  const voice = crowdCue(run, e),
+    reaction = $('#reaction')
+  reaction.hidden = !voice
+  if (voice) {
+    updateText('#reaction', voice.text)
+    reaction.classList.toggle('from-right', voice.side > 0)
+    reaction.classList.toggle('surprise', !!voice.strong)
+    reaction.style.opacity = voice.alpha
+  }
+  const flash = $('#flash')
+  flash.hidden = !run.focus || reduced
+  if (!flash.hidden) flash.style.opacity = Math.min(1, run.focus / 0.14)
   $('#alert').hidden = !e
   $('#hand-next').hidden = !next
   if (next) updateText('#hand-next b', dodgeDirection(next))
+  $('#game').classList.toggle('leap', !!e?.pair && run.eta(e) < JUMP_NOW)
   if (e) {
     const seconds = run.eta(e)
-    const ready = seconds < 0.49
+    const ready = seconds < JUMP_NOW
     $('#alert').style.setProperty('--until', clamp(seconds / e.warning))
     $('#alert').classList.toggle('urgent', ready)
-    const notice = e.pair
-      ? ready
-        ? '今だ！'
-        : '両側から！'
-      : e.missed
-        ? 'もう一度！'
-        : e.side > 0
-          ? '右から手！'
-          : '左から手！'
-    updateText('#hand-now', notice + ' ' + dodgeDirection(e))
+    $('#alert').classList.toggle('prepare', e.pair && !ready)
+    updateText('#hand-now', prompt(run, e))
   }
   if (run.score > initial && !record) {
     record = true
@@ -183,6 +193,7 @@ function hud() {
   }
 }
 function play() {
+  audio.quietCrowd()
   for (const el of all('dialog[open]')) el.close()
   show('game')
   run = new Run(fish, onEvent)
@@ -309,7 +320,7 @@ function caught() {
   write(key + '-titles', [...titles])
   $('#dish').textContent = dishes[fish][0] + (record ? '　自己ベスト更新！' : '　／　獲得称号')
   $('#epithet').textContent = epithet(run)
-  $('#last').textContent = '最後は' + types[run.caught.person] + 'においしくいただかれました。'
+  $('#last').textContent = '最後は' + guestName(run.caught) + 'においしくいただかれました。'
   const stats = $('#stats')
   stats.replaceChildren()
   for (const [field, value] of [
@@ -319,6 +330,7 @@ function caught() {
     ['走行距離', run.distance.toFixed(1) + ' m'],
     ['回避した手', run.avoids + ' 回'],
     ['最大コンボ', run.maxCombo],
+    ...(run.perfects ? [['超ギリギリ', run.perfects + ' 回']] : []),
   ]) {
     const dt = document.createElement('dt'),
       dd = document.createElement('dd')
@@ -355,6 +367,7 @@ $('#share').onclick = () => {
     '回転寿司になって人間から逃げた結果……',
     dishes[fish][0] + 'で' + run.laps + '周生き残った！',
     'スコア ' + number(run.score) + '点',
+    ...(run.perfects ? ['超ギリギリ回避 ' + run.perfects + '回！'] : []),
     '称号「' + epithet(run) + '」',
     '',
     'あなたは何周逃げ切れる？',
@@ -466,25 +479,42 @@ addEventListener('keydown', (e) => {
     e.preventDefault()
     keys.add(e.code)
     if (e.code === 'Space') jump = true
-    else pressed |= map[e.code]
+    else newest = pressed = map[e.code]
   }
 })
 addEventListener('keyup', (e) => keys.delete(e.code))
-for (const [i, b] of [...all('#controls button')].entries()) {
+const buttons = [...all('#controls button')]
+function updateTouches() {
+  let bits = 0
+  for (const direction of touches.values()) bits |= direction
+  buttons.forEach((b, i) => b.classList.toggle('down', !!(bits & (1 << i))))
+}
+for (const [i, b] of buttons.entries()) {
   b.onpointerdown = (e) => {
+    if (state !== 'game') return
     e.preventDefault()
     b.setPointerCapture(e.pointerId)
     touches.set(e.pointerId, 1 << i)
     if (i === 2) jump = true
-    else pressed |= 1 << i
-    b.classList.add('down')
+    else newest = pressed = 1 << i
+    updateTouches()
+  }
+  // A thumb can stay on the glass for a rapid left–right switch. The
+  // jump finger retains its own capture and never steers the plate.
+  b.onpointermove = (e) => {
+    if (i === 2 || !touches.has(e.pointerId)) return
+    const over = document.elementFromPoint(e.clientX, e.clientY)?.closest('button')
+    const direction = over === buttons[0] ? 1 : over === buttons[1] ? 2 : 0
+    if (!direction || direction === touches.get(e.pointerId)) return
+    touches.set(e.pointerId, direction)
+    newest = pressed = direction
+    updateTouches()
   }
   b.onlostpointercapture =
     b.onpointerup =
     b.onpointercancel =
       (e) => {
-        touches.delete(e.pointerId)
-        if (![...touches.values()].includes(1 << i)) b.classList.remove('down')
+        if (touches.delete(e.pointerId)) updateTouches()
       }
   b.oncontextmenu = (e) => e.preventDefault()
 }
@@ -508,6 +538,9 @@ function tick() {
   pressed = 0
   for (const key of keys) input |= map[key]
   for (const bit of touches.values()) input |= bit
+  // Resolve overlapping thumbs or keys immediately, including the frame
+  // before the old press is released. Releasing both still stops steering.
+  if ((input & 3) === 3) input = newest
   input = (input & 3) | (jump ? 4 : 0)
   jump = false
   if (session && input !== prev && history.length <= 65000) history.push(run.ticks * 8 + input)
@@ -528,7 +561,7 @@ function frame(now) {
     // Ignore excess wall time only on the lead-in, before any hand warning.
     // Thereafter, pause on a long interruption instead of skipping an attack.
     const starting = run.ticks < 144
-    if (dt > 1.5 && !starting) {
+    if (dt > 0.65 && !starting) {
       pause()
       return
     }
@@ -541,7 +574,8 @@ function frame(now) {
         measuredTime = measuredFrames = 0
       }
     }
-    elapsed += starting ? Math.min(dt, 0.25) : dt
+    // A stalled frame must not swallow the jump cue or a quick switch.
+    elapsed += Math.min(dt, starting ? 0.25 : 0.1)
     while (elapsed >= STEP && !run.caught) {
       tick()
       elapsed -= STEP

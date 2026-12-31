@@ -17,7 +17,7 @@ const { profile, enabled, read, write, board, begin, finish } = await import('..
 const pref = 'ore-sushi-v1-prefs',
   community = 'asobiroom-community-publish-v1',
   common = 'asobiroom-player-v1'
-const run = { fish: 0, ticks: 390, score: 28 }
+const run = { fish: 0, ticks: 330, score: 28 }
 test('malformed storage, stable identity and name precedence', () => {
   const id = crypto.randomUUID()
   assert.equal(profile().player, profile().player)

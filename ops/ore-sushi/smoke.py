@@ -108,6 +108,7 @@ with sync_playwright() as pw:
     assert sorted(name for name, status in calls if name.endswith(".mp3")) == [
         "dining.mp3",
         "march.mp3",
+        "reactions.mp3",
     ]
     assert len(ranks) == 2
     page.tap("#retry")

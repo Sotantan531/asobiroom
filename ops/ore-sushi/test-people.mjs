@@ -50,7 +50,8 @@ test('all eight faces close their mouths after the bite and return to neutral wh
     const lifts = [0, 0]
     for (let i = 0; i < position.count; i++) {
       const x = position.getX(i)
-      if (Math.abs(position.getY(i) + 0.064) > 0.008 || position.getZ(i) < 0.06 || Math.abs(x) > 0.04) continue
+      if (Math.abs(position.getY(i) + 0.064) > 0.008 || position.getZ(i) < 0.06 || Math.abs(x) > 0.04)
+        continue
       const side = Number(x > 0)
       lifts[side] = Math.max(lifts[side], grin.getY(i))
     }
@@ -74,9 +75,10 @@ test('the thumb and index pads meet the rim and clear the belt', () => {
     thumb = 0,
     clearance = 1
   for (const { k, mesh, animate } of diners()) {
-    for (const x of [0.085, 0.19, 0.04, 0, -0.001, 0.235, 0.485, 0.295]) {
+    for (const x of [0.085, 0.19, 0.04, 0, -0.001, -0.023, 0.235, 0.485, 0.295]) {
       for (const z of [0, 0.098, -0.098]) {
-        if (z !== 0 && (k !== 0 || x > 0.235)) continue
+        // A second pinch is possible for both the student and greedy diners.
+        if (z !== 0 && (![0, 1, 2, 4, 7].includes(k) || x > 0.235)) continue
         const y = x === 0.485 ? -0.013 : x === 0.295 ? 0.136 : 0.017
         animate({ target: new T.Vector3(x, y, z), reach: 1, grip: 1, look: 1 })
         const { skinIndex, position } = mesh.geometry.attributes
@@ -121,6 +123,9 @@ test('sample idle, lean, reach, lift, second plate and eating poses against soli
     const samples = profiles.slice()
     for (let tick = 0; tick <= 80; tick++) {
       const t = tick / 80
+      const watching = { time: 1.4 + t, watch: t, bearing: 2 * t - 1 }
+      samples.push({ ...watching, rally: t }, { ...watching, surprise: t, rally: t / 2 })
+      if (k === 3) samples.push({ ...watching, pointing: t, rally: t * (1 - t) })
       const target = new T.Vector3(0.085 + 0.4 * t, 0.017 + 0.137 * Math.sin(t * Math.PI) - 0.03 * t, 0)
       samples.push({ reach: 1, look: 1, grip: 1, target })
       if (k === 5) {
@@ -256,5 +261,52 @@ test('sample the in-game approach curve and withdrawal on both lane edges', asyn
       }
   }
   console.log({ count, collisions: bad.length, samples: bad.slice(0, 5) })
+  assert.equal(bad.length, 0)
+})
+
+test('sample the decoy reach, feint and extended pursuit against the table and both rails', async () => {
+  const { approach } = await import('../../ore-sushi/motion.js')
+  const { plan, speed } = await import('../../ore-sushi/rules.js')
+  const target = new T.Vector3()
+  let inspections = 0
+  const bad = []
+  const events = plan(1, 5).concat(plan(2, 5))
+  for (const { k, kind, mesh, animate } of diners()) {
+    if (![0, 1, 2, 4, 7].includes(k)) continue
+    for (const move of ['choice', 'feint', 'chase', 'steal']) {
+      const event = events.find((e) => e.move === move)
+      const run = { x: 0, y: 0, distance: 0, laps: 1 }
+      for (const offset of [-0.15, 0, 0.15])
+        for (let f = 90; f >= -36; f--) {
+          run.x = offset * event.side
+          run.distance = event.contact - (f / 60) * speed(1, 5)
+          const missed = event.retry && f < 0
+          const sec = f / 60 + (missed ? 0.196 / speed(1, 5) : 0)
+          const params = approach(run, { ...event, missed }, sec, target)
+          if (sec < 0) {
+            params.reach *= 1 - T.MathUtils.smoothstep(-sec, 0, 0.42)
+            params.grip *= params.reach
+          }
+          animate({ ...params, kind, target, time: 3 - sec })
+          const { position, skinIndex } = mesh.geometry.attributes
+          for (let i = 0; i < position.count; i++) {
+            const joint = skinIndex.getX(i)
+            if (joint < 2 || joint >= 20) continue
+            const { x, y, z } = mesh.localToWorld(mesh.getVertexPosition(i, v))
+            if (
+              !Number.isFinite(x + y + z) ||
+              (x > 0.269 && x < 0.59 && y < -0.03 && y > -0.08) ||
+              (x >= 0.236 && x <= 0.269 && y < 0.022 && y > -0.06) ||
+              (x < 0.236 && y < 0)
+            ) {
+              bad.push({ k, move, offset, sec, joint, x, y, z })
+              break
+            }
+          }
+          inspections++
+        }
+    }
+  }
+  console.log({ inspections, collisions: bad.length, examples: bad.slice(0, 3) })
   assert.equal(bad.length, 0)
 })

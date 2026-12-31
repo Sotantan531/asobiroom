@@ -511,6 +511,86 @@ nav,
 #alert.urgent {
   background: linear-gradient(90deg, #ba140800, #de3609 15% 85%, #ba140800);
 }
+#alert.prepare {
+  color: #fff4cb;
+  background: linear-gradient(90deg, transparent, #67320bf0 12% 88%, transparent);
+  border-color: #ffbd5f;
+}
+#game.leap #jump {
+  border-color: #fffde2;
+  box-shadow:
+    0 0 0 4px #ffb729,
+    0 0 26px 6px #ff8704d6,
+    inset 0 0 24px #ffd96a;
+}
+#game.leap #alert {
+  text-shadow: 0 2px 2px #7d1602;
+  border-color: #fffccc;
+}
+#reaction {
+  position: absolute;
+  top: 15%;
+  left: 6%;
+  max-width: 78%;
+  border-radius: 1em;
+  padding: 0.31em 0.83em;
+  background: #fff7e4;
+  color: #411c0c;
+  text-align: left;
+  font-size: clamp(12px, 3.5vw, 19px);
+  line-height: 1.28;
+  box-shadow: 0 2px 9px #2a0b074d;
+  pointer-events: none;
+}
+#reaction:after {
+  content: '';
+  position: absolute;
+  top: calc(100% - 1px);
+  left: 1.1em;
+  width: 0.76em;
+  height: 0.66em;
+  background: inherit;
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+}
+#reaction.from-right {
+  left: auto;
+  right: 6%;
+}
+#reaction.from-right:after {
+  left: auto;
+  right: 1.1em;
+  transform: scaleX(-1);
+}
+#reaction.surprise {
+  background: #ffe38c;
+  font-weight: 1000;
+}
+#flash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 min(9vw, 7vh) #ffb12994;
+}
+#bonus:empty {
+  display: none;
+}
+#game #bonus.perfect {
+  color: #fff6a4;
+  background: linear-gradient(90deg, transparent, #943907eb 15% 85%, transparent);
+  text-shadow: 0 1px 3px #481403;
+}
+@media (orientation: landscape) {
+  #reaction {
+    top: 30%;
+    left: 2%;
+    max-width: 22%;
+    font-size: clamp(11px, 3.5vh, 18px);
+    text-wrap: balance;
+  }
+  #reaction.from-right {
+    right: 2%;
+  }
+}
 #hand-next {
   position: absolute;
   left: calc(100% - 0.6em);
@@ -541,7 +621,7 @@ nav,
 }
 #bonus {
   top: 29%;
-  font-size: clamp(16px, 4vw, 28px);
+  font-size: clamp(14px, 4.2vw, 28px);
   color: #ffdf88;
   padding: 0.14em 1.3em;
   background: linear-gradient(90deg, transparent, #250d04bf 17% 83%, transparent);
@@ -953,8 +1033,10 @@ li:nth-child(-n + 3) {
 }
 #chain {
   position: absolute;
-  top: calc(var(--pad) + clamp(46px, 13vw, 80px));
-  left: var(--pad);
+  top: calc(100% + 2px);
+  left: 0;
+  white-space: nowrap;
+  line-height: 1.35;
   background: #321308ce;
   border-radius: 12px;
   font-size: clamp(12px, 3.6vw, 17px);
@@ -981,7 +1063,10 @@ li:nth-child(-n + 3) {
 }
 @media (orientation: landscape) {
   #chain {
-    top: calc(2.6vh + min(11.8vh, 90px));
+    font-size: clamp(12px, 3.6vh, 17px);
+  }
+  #top.large #score strong {
+    font-size: clamp(16px, 4.9vh, 34px);
   }
 }
 @media (max-width: 365px) {

@@ -3,6 +3,7 @@
 export function sound(settings, offline) {
   let ctx, music, fx, noise
   const buffers = offline?.buffers ?? new Map()
+  const voices = new Set()
   let cursor = 0
   const clock = () => (offline ? cursor : ctx.currentTime)
   function apply() {
@@ -19,7 +20,7 @@ export function sound(settings, offline) {
         buffers.set(file, clip)
       }
       const buffer = buffers.get(file)
-      if (!buffer) return
+      if (!buffer || !destination) return
       const node = ctx.createBufferSource(),
         level = ctx.createGain()
       node.buffer = buffer
@@ -45,6 +46,9 @@ export function sound(settings, offline) {
       for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
       bed('march.mp3', 1, music)
       bed('dining.mp3', 0.36, fx)
+      // One short bank: two individual gasps, a laugh and a crowd cheering.
+      // Reuse it in the saved replay without a second network request.
+      bed('reactions.mp3')
       const motor = ctx.createOscillator(),
         level = ctx.createGain()
       motor.frequency.value = 82
@@ -85,12 +89,31 @@ export function sound(settings, offline) {
     o.start(t)
     o.stop(t + 0.32)
   }
+  function crowd(offset, length, volume, rate = 1, delay = 0) {
+    const buffer = buffers.get('reactions.mp3')
+    if (!buffer) return
+    const source = ctx.createBufferSource()
+    const level = ctx.createGain()
+    source.buffer = buffer
+    source.playbackRate.value = rate
+    level.gain.value = volume
+    source.connect(level).connect(fx)
+    if (!offline) {
+      voices.add(source)
+      source.onended = () => voices.delete(source)
+    }
+    source.start(clock() + delay, offset, length)
+  }
   function play(name, n = 1, at = 0) {
     cursor = at
     if (!ctx || settings.mute) return
     if (name === 'jump') {
       tone(310, 1200, 0.28, 0.18, 0, 'triangle')
       tone(160, 440, 0.14, 0.12)
+    } else if (name === 'leap') {
+      // A short porcelain ping on the same step as the jump instruction.
+      tone(1380, 1420, 0.15, 0.18)
+      tone(2660, 2820, 0.11, 0.092)
     } else if (name === 'warning') {
       swish()
       tone(480, 360, 0.14, 0.12)
@@ -108,12 +131,25 @@ export function sound(settings, offline) {
       tone(490, 83, 0.85, 0.22, 0, 'triangle')
       tone(368, 62, 0.85, 0.13, 0.08)
       swish()
+    } else if (name === 'perfect') {
+      crowd(n % 2 ? 0 : 0.6, 0.57, 0.94, 1, 0.035)
+      tone(212, 65, 0.33, 0.23)
+      tone(720, 1780, 0.26, 0.12, 0.19)
+      tone(2180, 2200, 0.26, 0.13, 0.31)
+      tone(2880, 2750, 0.4, 0.09, 0.36)
     } else {
+      if (name === 'lap') {
+        if (n >= 4) crowd(2.2, 3.47, n >= 9 ? 0.53 : 0.34, n >= 9 ? 1.065 : 0.98, 0.025)
+        else if (n >= 2) crowd(1.2, 0.98, 0.65, 1.05, 0.08)
+        else crowd(0, 0.57, 0.7)
+      }
+      if (name === 'pair' && n >= 7) crowd(1.2, 0.98, 0.47, 0.93 + (n % 4) * 0.045)
       const notes =
         {
           lap: [523, 659, 784, 1047],
           best: [784, 1047, 1319, 1568, 2093],
           close: [1250, 1800, 2200],
+          pair: [920, 1380, 1840, 2160],
           end: [440, 349, 294, 220],
           avoid: [660 * 2 ** (Math.min(10, n) / 12)],
         }[name] || []
@@ -150,6 +186,10 @@ export function sound(settings, offline) {
   }
   return {
     start,
+    quietCrowd() {
+      for (const voice of voices) voice.stop()
+      voices.clear()
+    },
     apply,
     play,
     record,

@@ -181,13 +181,17 @@ function armController(bones, side) {
     edge,
     radius,
     rollSticks,
+    pointing = 0,
+    rally = 0,
   ) {
     const arch = 4 * reach * (1 - reach)
     const raise = 0.095 * arch
     const open = reach * (1 - grip)
     const cheek = (mode === 1 && side < 0) || (mode === 5 && side > 0) ? idle : 0
     const lap =
-      mode === 3 || (mode === 0 && side > 0) || (mode === 4 && side < 0) || (mode === 6 && side > 0) ? idle : 0
+      mode === 3 || (mode === 0 && side > 0) || (mode === 4 && side < 0) || (mode === 6 && side > 0)
+        ? idle
+        : 0
     const folded = mode === 2 || mode === 7 ? idle : 0
     shoulder.position.set(
       side * shoulderX * 0.001,
@@ -217,6 +221,15 @@ function armController(bones, side) {
     }
     if (folded) p.lerp(goal.set(side * 0.117, 0.062, 0.212 + side * 0.035), folded)
     if (child) p.y += 0.04
+    // A child points from above the counter, outside the rail. Spectators
+    // raise their free hand in the air; only a real reach can enter the lane.
+    if (pointing) {
+      p.lerp(goal.set(-0.071, 0.186 + 0.011 * cos(8 * time), 0.435), pointing)
+      // Lift off the lap before extending the index over the tabletop.
+      p.y += 0.25 * pointing * (1 - pointing)
+    }
+    if (rally)
+      p.lerp(goal.set(side * (0.226 + 0.027 * sin(10 * time)), 0.44 + 0.022 * cos(12 * time), 0.206), rally)
     goal.copy(rim)
     goal.x += side * (0.045 + 0.018 * open) * wristScale
     goal.y += (0.0825 + 0.012 * open) * wristScale
@@ -239,10 +252,13 @@ function armController(bones, side) {
       lap,
     )
 
-    const tilt = lerp(0.08, 0.28, reach) + arch * 0.046 - 1.04 * cheek + 1.04 * lower
+    const tilt =
+      lerp(0.08, 0.28, reach) + arch * 0.046 - 1.04 * cheek + 1.04 * lower + 0.24 * pointing - 1.46 * rally
     const yaw =
       angle -
-      side * (0.25 * (1 - reach) + 0.16 * hold + 0.57 * open + 0.27 * folded - 0.14 * cheek + 1.06 * withdraw)
+      side *
+        (0.25 * (1 - reach) + 0.16 * hold + 0.57 * open + 0.27 * folded - 0.14 * cheek + 1.06 * withdraw) +
+      0.29 * pointing
     const roll = side * (0.085 * (1 - reach) + 0.22 * open + 0.36 * cheek)
     wristRotation.setFromEuler(rot.set(lerp(tilt, 0.35, hold), yaw, roll))
     if (hold) wristRotation.premultiply(rollSticks)
@@ -255,11 +271,13 @@ function armController(bones, side) {
         const neutral =
           (thumb ? 0.32 + 0.12 * j : 0.22 + 0.36 * j + 0.046 * i) - cheek * (1.12 - 0.2 * j) + 0.86 * lower
         const pinch = folds[i][j] - (thumb ? 0.06 : 0.24) * opening
-        const x = lerp(lerp(neutral, pinch, reach), gripSticks[i][j], hold)
+        let x = lerp(lerp(neutral, pinch, reach), gripSticks[i][j], hold)
+        if (pointing) x = lerp(x, thumb ? 0.62 : i === 0 ? 0.34 + 0.025 * j : 1.04 + 0.62 * j, pointing)
+        if (rally) x = lerp(x, -1.34 + (thumb ? 0.32 : 0.074 * j), rally)
         const spread = thumb
           ? lerp(thumbYaw[j] + opening * 0.46, [0.66, 0.42, 0.16][j], hold)
           : (1.35 - i) * (0.045 + 0.2 * opening) - 0.34 * opening
-        const y = yaw - side * spread
+        const y = yaw - side * (spread + (thumb ? 0 : 0.11 * (1.35 - i) * rally))
         const z = thumb ? side * (0.69 + j * 0.23) : roll + 0.05 * side * (i - 1)
         q3.setFromEuler(rot.set(x, y, z))
         if (hold) q3.premultiply(rollSticks)
@@ -358,13 +376,18 @@ export function createPerson(index) {
     kind,
     second = null,
     far = false,
+    pointing = 0,
+    rally = 0,
+    surprise = 0,
+    watch = 0,
+    bearing = 0,
   } = {}) {
     style = appearance(index, kind)
     const close = !far || reach > 0 || eat > 0
     body.castShadow = reach > 0 || eat > 0
     body.receiveShadow = body.castShadow
     tips.castShadow = eat > 0
-    body.geometry = bodyModel(style, close && (look > 0.35 || reach > 0 || eat > 0), !close)
+    body.geometry = bodyModel(style, close && (look > 0.35 || reach > 0 || eat > 0 || pointing > 0), !close)
     const face = faceModel(style, close)
     if (head.geometry !== face) {
       head.geometry = face
@@ -381,7 +404,7 @@ export function createPerson(index) {
       release = smooth(0.84, 1, eat),
       hold = smooth(0, 0.17, eat)
     const anticipation = look * (1 - hold)
-    const idle = 1 - Math.max(look, reach, hold)
+    const idle = 1 - Math.max(look, reach, hold, pointing, rally)
     const mode = index % 8,
       attitude = attitudes[mode]
     const lean =
@@ -389,7 +412,10 @@ export function createPerson(index) {
       0.014 * sin(clock * 2) +
       0.095 * anticipation +
       (child ? 0.52 : style === 5 ? 0.38 : 0.33) * reach * stretch +
-      0.095 * hold
+      0.095 * hold +
+      0.12 * pointing +
+      0.049 * watch -
+      0.086 * surprise
     const turn =
       0.032 * sin(clock) + 0.064 * anticipation + 0.092 * reach + 0.05 * hold + 0.34 * idle * attitude[1]
     spine.rotation.set(lean, turn, -0.016 * sin(clock * 1.3) - 0.046 * reach, 'YXZ')
@@ -398,7 +424,7 @@ export function createPerson(index) {
       .applyQuaternion(spine.quaternion)
       .add(spine.position)
     head.scale.setScalar(child ? 1.06 : 0.987)
-    const gaze = attitude[2] + 0.082 * sin(clock * 0.79)
+    const gaze = lerp(attitude[2] + 0.082 * sin(clock * 0.79), 0.28, watch) - 0.145 * surprise
     const follow = Math.atan2(head.position.y - rim.y, Math.max(0.18, rim.z - head.position.z))
     const tilt = lerp(gaze, clamp(follow - 0.11, 0.26, 0.78), anticipation)
     const attention = 0.33 * (1 - reach) + 0.05
@@ -408,13 +434,20 @@ export function createPerson(index) {
     const savor = 0.5 * (1 + cos(PI * (biteIn - release)))
     head.rotation.set(
       lerp(tilt, 0.45 * savor + 0.1 + 0.045 * chewing - 0.19 * pleasure, hold),
-      lerp(attitude[1] + 0.21 * sin(clock * 0.81), attention, anticipation) * (1 - hold) + 0.16 * hold,
+      lerp(lerp(attitude[1] + 0.21 * sin(clock * 0.81), bearing, watch), attention, anticipation) *
+        (1 - hold) +
+        0.16 * hold,
       0.049 * sin(clock * 1.1) - 0.057 * reach + 0.074 * release,
       'YXZ',
     )
     const open = smooth(0.46, 0.68, eat) * (1 - smooth(0.78, 0.89, eat))
     const jaw = clamp(
-      open + 0.29 * chewing + 0.28 * reach * (1 - grip) + 0.07 * (1 + sin(6 * clock)) * (1 - look),
+      open +
+        0.29 * chewing +
+        0.28 * reach * (1 - grip) +
+        0.07 * (1 + sin(6 * clock)) * (1 - look) +
+        0.73 * surprise +
+        (0.24 + 0.14 * sin(20 * clock)) * Math.max(pointing, rally),
       0,
       1,
     )
@@ -422,7 +455,12 @@ export function createPerson(index) {
       head.morphTargetInfluences[0] = jaw
       const blink = 1 - smooth(0.026, 0.106, Math.abs(((clock + 0.9) % 3.77) - 0.96))
       head.morphTargetInfluences[1] = Math.max(blink, 0.97 * pleasure)
-      head.morphTargetInfluences[2] = Math.max(pleasure, 0.29 * reach * (1 - grip) * (1 - hold))
+      head.morphTargetInfluences[2] = Math.max(
+        pleasure,
+        0.29 * reach * (1 - grip) * (1 - hold),
+        0.7 * rally,
+        0.54 * pointing,
+      )
     }
     mouth.position.set(0, -0.064 - 0.005 * jaw, 0.092)
     // Only bring utensils to the food after the plate is safely on the table.
@@ -459,7 +497,22 @@ export function createPerson(index) {
       if (hold < 1) rollSticks.slerp(identity, 1 - hold)
     }
     const edge = guardAngle(target.x, target.y)
-    right(rim, reach, grip, stretch, stick, hold, clock, idle, mode, child, edge, 0.085 / size, rollSticks)
+    right(
+      rim,
+      reach,
+      grip,
+      stretch,
+      stick,
+      hold,
+      clock,
+      idle,
+      mode,
+      child,
+      edge,
+      0.085 / size,
+      rollSticks,
+      pointing,
+    )
     if (second) {
       other
         .set(second.z, second.y + 0.017 - seat.position.y, seat.position.x - second.x - 0.085)
@@ -478,6 +531,9 @@ export function createPerson(index) {
       child,
       second ? guardAngle(second.x + 0.085, second.y + 0.017) : 0,
       0.085 / size,
+      identity,
+      0,
+      rally,
     )
   }
   pose({ far: true })

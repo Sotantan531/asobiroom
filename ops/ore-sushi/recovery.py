@@ -73,7 +73,7 @@ with sync_playwright() as pw:
     page.click("#title [data-open=settings]")
     page.wait_for_function("window.ac?.state==='running' && mixer.length>=2")
     page.wait_for_function(
-        "performance.getEntriesByType('resource').filter(r=>r.name.endsWith('.mp3')).length===2"
+        "performance.getEntriesByType('resource').filter(r=>r.name.endsWith('.mp3')).length===3"
     )
     page.locator("#music").fill("0.25")
     page.locator("#fx").fill("0.4")
@@ -108,7 +108,7 @@ with sync_playwright() as pw:
     )
     page.wait_for_selector("#result[open]")
     assert "非公開" in page.inner_text("#stats")
-    assert req["march.mp3"] == 1 and req["dining.mp3"] == 1
+    assert req["march.mp3"] == req["dining.mp3"] == req["reactions.mp3"] == 1
     assert not any(k.startswith("ranks") for k in req)
     print(
         "pause, resume, result with missing decorative textures, audio downloads",

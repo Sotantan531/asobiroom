@@ -97,7 +97,7 @@
       </section>
       <section id="game" hidden>
         <div id="top">
-          <div id="score"><small>スコア</small><strong>0</strong></div>
+          <div id="score"><small>スコア</small><strong>0</strong><span id="chain" hidden></span></div>
           <div id="lap"><b>1</b> 周目</div>
           <div class="right">
             <button id="pause" aria-label="一時停止"><i></i><i></i></button>
@@ -108,12 +108,13 @@
             <span>次の周まで あと <b></b> m</span>
           </div>
         </div>
-        <div id="chain" hidden></div>
         <div id="alert" hidden>
           <span id="hand-now"></span><span id="hand-next" hidden>次 <b></b></span>
         </div>
         <div id="message"></div>
         <div id="bonus"></div>
+        <div id="reaction" hidden></div>
+        <div id="flash" hidden></div>
         <span id="meter" hidden></span>
         <div id="controls">
           <button id="left" aria-label="左移動"></button><button id="right" aria-label="右移動"></button
@@ -131,9 +132,23 @@
           <dd>両側の手を飛び越える</dd>
         </dl>
         <p>
-          両側から来たら「今だ！」でジャンプ。「次」は連続攻撃の予告です。赤い合図に変わったら操作しよう。皿にぶつかると減速し、コンボが切れます。
+          「次」は連続攻撃の予告。中央の合図が変わったら、左右のボタンの間で指を滑らせて切り返そう。両側の手は「今だ！」でジャンプ！
         </p>
-        <p>1mで10点、手をかわせば50点、ギリギリなら100点。連続回避でさらに最大50点。1周ごとに500点！</p>
+        <p>
+          一度引く手や、追いかけてくる手も。回避が決まるまで矢印の方向に長押し！
+          ほかの皿に当たると減速し、コンボが切れます。
+        </p>
+        <dl class="values">
+          <dt>回避</dt>
+          <dd>50点</dd>
+          <dt>ギリギリ</dt>
+          <dd>150点</dd>
+          <dt>両手同時</dt>
+          <dd>200点</dd>
+          <dt>超ギリギリ</dt>
+          <dd>300点</dd>
+        </dl>
+        <p>1mで10点、1周で500点。連続回避でさらに最大50点。直前にかわすと一瞬スローに！</p>
         <p>結果画面で画像を保存できます。対応端末では最後の最大8秒と捕まる瞬間を縦型動画にできます。</p>
         <small>PC　A / D・← → で移動、Space でジャンプ、Esc で一時停止</small>
         <button data-close>戻る</button>

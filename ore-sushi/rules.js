@@ -58,103 +58,218 @@ export function epithet({ distance, avoids, laps }) {
               : '即完売'
 }
 export const types = ['普通の客', '腹ペコ大学生', '子ども', '寿司マニア', '大食い選手', 'グループ客', '店員']
-export const speed = (lap, fish) =>
-  Math.min(1.38, (0.81 + 0.065 * Math.min(8, lap) + 0.012 * Math.max(0, lap - 8)) * dishes[fish][2])
-// Every forced jump has a full takeoff + landing interval before the next threat.
-// Adjacent attacks are single-sided, so lateral evasion always stays available.
+export const JUMP_NOW = 0.54
+export const HAND_HEIGHT = 0.048
+export const awards = { avoid: 50, close: 150, perfect: 300, pair: 200 }
+// The opening lap shares a narrow range of belt speeds across all six dishes.
+// Later laps ramp up to a speed bounded by the time needed to cross the lane.
+export function speed(lap, fish) {
+  const pace = dishes[fish][2]
+  if (!lap) return 0.997 + (pace - 1) * 0.51
+  return Math.min(1.45, (1.06 + 0.047 * Math.min(7, lap - 1) + 0.01 * Math.max(0, lap - 8)) * pace)
+}
+const personFor = {
+  hand: 0,
+  quick: 0,
+  student: 1,
+  kid: 2,
+  fan: 3,
+  eater: 4,
+  pair: 5,
+  gang: 5,
+  staff: 6,
+  feint: 0,
+  chase: 0,
+  steal: 5,
+  choice: 0,
+  family: 0,
+}
+const guests = {
+  feint: 'フェイント客',
+  chase: '欲張り客',
+  steal: '横取り客',
+  choice: '優柔不断な客',
+  family: '親子連れ',
+}
+export const guestName = (e) => guests[e.move] ?? types[e.person]
+// Seat number, side of the aisle, action. Leave two seats between a jump
+// prompt and a different gesture. A chain of two singles teaches the preview.
+const opening = [
+  [3, 1, 'hand'],
+  [6, -1, 'quick'],
+  [8, 1, 'hand'],
+  [9, -1, 'quick'],
+  [11, 1, 'pair'],
+  [14, -1, 'student'],
+  [16, 1, 'kid'],
+  [18, -1, 'hand'],
+  [20, 1, 'quick'],
+  [22, -1, 'hand'],
+  [24, 1, 'quick'],
+  [25, -1, 'hand'],
+  [27, -1, 'pair'],
+  [29, 1, 'hand'],
+]
+// Five columns per ten seats. A '+' adds a second diner in the intervening
+// seat. No jump, moving double reach or family signal shares that seat.
+const courses = [
+  [
+    ['feint', 'chase', 'pair', 'kid', 'fan'],
+    ['student', 'hand+', 'quick', 'pair', 'choice'],
+    ['student', 'pair', 'hand+', 'kid', 'chase'],
+  ],
+  [
+    ['hand+', 'fan', 'pair', 'family', 'choice'],
+    ['feint', 'gang+', 'gang', 'pair', 'student'],
+    ['family', 'pair', 'chase', 'hand+', 'quick'],
+  ],
+  [
+    ['staff', 'eater', 'pair', 'choice', 'kid'],
+    ['feint', 'pair', 'hand+', 'gang', 'student'],
+    ['pair', 'family', 'chase', 'pair', 'fan'],
+  ],
+  [
+    ['feint', 'pair', 'gang+', 'hand', 'eater'],
+    ['pair', 'family', 'chase', 'pair', 'student'],
+    ['choice', 'gang+', 'quick', 'pair', 'staff'],
+  ],
+  [
+    ['hand+', 'gang', 'pair', 'family', 'eater'],
+    ['pair', 'feint', 'staff', 'pair', 'fan'],
+    ['choice', 'pair', 'gang+', 'quick', 'chase'],
+  ],
+  [
+    ['pair', 'staff', 'gang+', 'hand', 'pair'],
+    ['choice', 'gang+', 'quick', 'pair', 'family'],
+    ['student', 'pair', 'eater', 'feint', 'pair'],
+  ],
+  [
+    ['pair', 'feint', 'gang+', 'quick', 'pair'],
+    ['family', 'pair', 'eater', 'hand+', 'fan'],
+    ['staff', 'pair', 'student', 'chase', 'pair'],
+  ],
+  [
+    ['gang+', 'quick', 'pair', 'student', 'pair'],
+    ['family', 'pair', 'feint', 'hand+', 'staff'],
+    ['pair', 'choice', 'pair', 'eater', 'pair'],
+  ],
+]
+const champions = [
+  ['pair', 'eater', 'pair', 'hand+', 'quick'],
+  ['gang+', 'quick', 'pair', 'family', 'pair'],
+  ['choice', 'pair', 'chase', 'pair', 'student'],
+  ['pair', 'feint', 'pair', 'gang+', 'staff'],
+  ['pair', 'student', 'pair', 'eater', 'fan'],
+  ['hand+', 'quick', 'pair', 'eater', 'pair'],
+]
 export function plan(lap, fish) {
   const events = []
-  const advanced = lap >= 5,
-    rush = lap >= 9
-  const stride = lap === 0 ? 3 : 2
-  let side = lap % 2 ? -1 : 1
-  function attack(i, side, person, pair = false) {
-    const seat = seats[i + (side === 1 ? 30 : 0)]
+  const seatAt = (i, side) => seats[i + (side > 0 ? 30 : 0)]
+  const at = (i) => lap * LENGTH + seats[i].d
+  function plate(d, x, r, fish, big = false, stalled = false) {
+    events.push({ plate: true, d, x, r, fish, big, stalled })
+  }
+  function attack(i, side, move) {
+    const seat = seatAt(i, side)
+    const person = personFor[move]
+    const pair = move === 'pair'
+    const retry = move === 'student' || move === 'chase'
+    const d = at(i)
+    const level = Math.min(lap, 9)
     const threshold = pair
       ? -0.006
-      : -(0.038 + 0.003 * Math.min(lap, 8) + (fish === 5 ? 0.024 : 0) + (person === 3 ? 0.018 : 0))
-    const d = lap * LENGTH + seat.d
-    // A student can make a second pinch along the same reach. The whole
-    // sequence has one score event and fits inside one ordinary jump.
-    const retry = person === 1 && !pair
+      : -(0.038 + 0.0025 * level + (fish === 5 ? 0.021 : 0) + (person === 3 ? 0.017 : 0))
+    const warning =
+      (!lap ? (i <= 6 ? 1.47 : 1.38) : Math.max(1.04, 1.29 - level * 0.028)) +
+      (pair ? 0.08 : ['feint', 'choice', 'family'].includes(move) ? 0.15 : 0)
     events.push({
       d,
-      contact: d - (retry ? 0.098 : 0),
-      retry,
       seat,
       side,
       person,
+      move,
       pair,
+      retry,
       threshold,
-      warning: Math.max(1.02, 1.47 - lap * 0.06),
+      warning,
+      contact: d - (retry ? 0.098 : 0),
+      signal: move === 'family' ? seatAt(i - 1, side) : null,
+      // A greedy customer follows the moving lip farther towards the other
+      // rail. The entire sweep is announced, and reversing is never required.
+      follow: move === 'chase' ? Math.max(-0.108, threshold - 0.038) : threshold,
     })
+    if (move === 'choice') plate(d + 0.235, side * 0.165, 0.064, (fish + 3) % 6, false, true)
   }
-  for (let i = lap === 0 ? 3 : 1, j = 0; i < 30; i += stride, j++) {
-    side = (j + lap) % 5 === 3 ? side : -side
-    if (!lap && !j) side = 1
-    const pair = lap >= 3 && (j + lap) % (rush ? 3 : 5) === 0
-    const fan = (i + lap) % 6 === fish
-    const person =
-      rush && j % 4 === 1
-        ? 4
-        : pair
-          ? 5
-          : advanced && j % 5 === 1
-            ? 6
-            : lap && fan
-              ? 3
-              : lap >= 2 && j % 4 === 2
-                ? 2
-                : lap && j % 3 === 1
-                  ? 1
-                  : 0
-    attack(i, side, person, pair)
-    if (pair) attack(i, -side, 5, true)
-    if (i + 1 >= 30) continue
-    if (advanced && !pair && j % 5 === 2 && (j + 1 + lap) % (rush ? 3 : 5) !== 0) {
-      attack(i + 1, -side, 5)
-    }
-  }
-  for (let i = 1; i < 30; i++) {
-    const d = lap * LENGTH + seats[i].d
-    if (events.some((e) => Math.abs(e.d - d) < 0.5)) continue
-    const bend = (i >= 7 && i <= 14) || i >= 22
-    if (lap === 0 && ![1, 5, 10, 16, 20, 25, 28].includes(i)) continue
-    if (lap > 0 && !bend && i % 4 && lap < 4) continue
-    const big = lap >= 1 && i % (lap < 3 ? 16 : 8) === 0
-    const snack = !lap && i === 1
-    events.push({
-      plate: true,
-      d,
-      fish: (i * 5 + lap + 3) % 6,
-      x: snack ? -0.169 : (i + lap) % 3 === 1 ? -0.121 : 0.121,
-      r: snack ? 0.064 : big ? 0.112 : R,
-      big,
-      stalled: bend && i % 4 === 0,
-    })
-  }
-  // Narrow side dishes pass a centred plate with enough clearance. Leave
-  // a clear landing after paired hands and a gap before the next attack.
-  for (let i = 0; i < 30; i++) {
-    const d = lap * LENGTH + seats[i].d
-    if (!lap && i >= 5) continue
-    if (events.some((e) => Math.abs(e.d - d) < 0.3)) continue
-    const side = (lap + i) % 2 === 0 ? 1 : -1
-    events.push({ plate: true, d, x: side * 0.168, r: 0.064, fish: (lap * 3 + i + 2) % 6 })
+  function set(i, side, move) {
+    attack(i, side, move)
+    if (move === 'pair') attack(i, -side, move)
   }
   if (!lap) {
-    for (const [d, x, fish] of [
+    for (const slot of opening) set(...slot)
+    // Side dishes keep a centred route clear through the tutorial. The first
+    // large platter is on the same side as the hand which follows it.
+    for (const [d, x, kind] of [
       [0.73, -0.166, 4],
       [1.71, 0.166, 2],
-      [3.37, -0.166, 1],
-      [3.85, 0.166, 2],
-      [4.1, -0.166, 4],
-    ]) {
-      events.push({ plate: true, d, x, r: 0.062, fish })
+      [2.035, 0.166, 1],
+      [3.37, 0.166, 1],
+      [3.94, 0.166, 4],
+      [at(13), -0.166, 1],
+    ])
+      plate(d, x, 0.062, kind)
+    plate(at(18) - 0.395, -0.12, R, 4)
+    plate(at(20) - 0.395, 0.119, 0.112, 0, true, true)
+    plate(at(22) - 0.395, -0.122, R, 3)
+    plate(at(24) - 0.415, 0.165, 0.064, 5)
+  } else {
+    for (let block = 0; block < 3; block++) {
+      const group =
+        lap < 9
+          ? courses[lap - 1][block]
+          : champions[(block * 2 + lap + Math.floor(lap / 6)) % champions.length]
+      for (let j = 0; j < 5; j++) {
+        const n = block * 5 + j
+        const i = 1 + n * 2
+        const extra = group[j].endsWith('+')
+        let move = group[j].replace('+', '')
+        if (move === 'hand' && (i + lap) % 6 === fish) move = 'fan'
+        const side = (lap + n + Math.floor((lap * 3 + n) / 4)) % 2 ? -1 : 1
+        set(i, side, move)
+        if (extra) set(i + 1, -side, lap < 2 ? 'quick' : 'steal')
+      }
+    }
+    // One free column between hands. Leave an exit from every jump. Only
+    // singles get a full-size obstruction and it never blocks the safe rail.
+    for (let i = 2; i < 30; i += 2) {
+      const d = at(i)
+      if (events.some((e) => !e.plate && Math.abs(e.d - d) < 0.5)) continue
+      const next = events.find((e) => !e.plate && e.d > d)
+      const prior = events.find((e) => !e.plate && Math.abs(e.d - at(i - 1)) < 0.01)
+      const bend = (i >= 7 && i <= 14) || i >= 22
+      if (!bend && (i / 2 + lap) % 3 === 0 && lap < 4) continue
+      if (prior?.pair && (next.pair || lap < 3)) continue
+      const big = !next.pair && (lap >= 2 ? (i / 2 + lap) % 4 === 0 : i === 16)
+      const mini = !big && (next.pair || prior?.pair || (!bend && lap < 3))
+      const side = next.pair ? prior.side : next.side
+      // Keep a plate on the threatening side, close enough to that guest
+      // that a switch on the warning clears both. Allow extra room at a
+      // student's first pinch and keep the landing zone after a jump free.
+      const lead = big ? 0.32 : mini ? 0.36 : 0.34
+      const position = next.pair ? d : next.contact - lead
+      if (!mini) next.warning += big ? 0.105 : 0.07
+      plate(
+        position,
+        side * (mini ? 0.166 : 0.12),
+        mini ? 0.064 : big ? 0.112 : R,
+        (5 * i + lap + 3) % 6,
+        big,
+        bend && i % 4 === 0,
+      )
     }
   }
   return events.sort((a, b) => a.d - b.d)
 }
+
 export class Run {
   constructor(fish = 0, emit = () => {}) {
     this.fish = fish
@@ -169,6 +284,11 @@ export class Run {
       this.combo =
       this.maxCombo =
       this.avoids =
+      this.perfects =
+      this.closes =
+      this.doubles =
+      this.clock =
+      this.focus =
       this.points =
       this.score =
       this.hits =
@@ -178,7 +298,10 @@ export class Run {
         0
     this.cursor = 0
     this.impact = -Infinity
-    this.accel = 1 - Math.exp((-(fish === 2 ? 32 : 18) * STEP * 0.21) / dishes[fish][5])
+    this.lapStart = 0
+    this.perfectAt = -Infinity
+    this.perfectSide = 1
+    this.accel = 1 - Math.exp((-(fish === 2 ? 32 : 21) * STEP * 0.21) / dishes[fish][5])
     this.v = speed(0, fish)
     this.events = plan(0, fish).concat(plan(1, fish))
     this.caught = null
@@ -186,24 +309,37 @@ export class Run {
   // Use the normal belt speed throughout a wind-up. A plate bump can
   // extend the warning, but never pushes the hand back or shortens it.
   eta(e) {
+    const seam = (this.laps + 1) * LENGTH
+    if (e.contact > seam)
+      return (
+        (seam - this.distance) / speed(this.laps, this.fish) +
+        (e.contact - seam) / speed(this.laps + 1, this.fish)
+      )
     return (e.contact - this.distance) / speed(this.laps, this.fish)
   }
   step(input) {
     // bit 0 left, 1 right, 2 jump edge
     if (this.caught) return
-    const dt = STEP,
+    // A narrow escape slows the belt and the animated world by about 100 ms.
+    // Steering, input sampling and score verification still use every tick.
+    const dt = STEP * (1 - 0.62 * smooth(this.focus / 0.17)),
       fish = this.fish,
       stats = dishes[fish]
     this.ticks++
+    this.clock += dt
+    this.focus = Math.max(0, this.focus - STEP)
     const dir = ((input >> 1) & 1) - (input & 1)
-    this.vx += (dir * 0.59 * stats[3] - this.vx) * this.accel
-    this.x = clamp(this.x + this.vx * dt, -LIMIT, LIMIT)
+    // A turn back from the rail gets a little extra thrust. Ease out
+    // towards the centre so a fine adjustment still has the usual speed.
+    const steering = 0.67 + 0.28 * smooth((-dir * this.x) / 0.09)
+    this.vx += (dir * steering * stats[3] - this.vx) * this.accel
+    this.x = clamp(this.x + this.vx * STEP, -LIMIT, LIMIT)
     if (Math.abs(this.x) >= LIMIT) this.vx = 0
-    this.buffer = input & 4 ? 0.105 : Math.max(0, this.buffer - dt)
+    this.buffer = input & 4 ? 0.115 : Math.max(0, this.buffer - dt)
     this.bounce = Math.max(0, this.bounce - dt)
     if (this.buffer && this.y === 0) {
       this.buffer = 0
-      this.vy = 1.2 * stats[4]
+      this.vy = 1.235 * stats[4]
       this.emit('jump')
     }
     if (this.vy || this.y) {
@@ -220,6 +356,7 @@ export class Run {
     this.distance += this.v * dt
     if (this.distance >= (this.laps + 1) * LENGTH) {
       this.laps++
+      this.lapStart = this.ticks
       this.points += 500
       this.cursor = 0
       this.events = this.events.filter((e) => e.d > this.distance - 1).concat(plan(this.laps + 1, fish))
@@ -230,7 +367,7 @@ export class Run {
       const e = this.events[i]
       if (e.done) continue
       const delta = e.d - this.distance
-      if (delta > 2.25) break
+      if (delta > 2.5) break
       if (e.plate) {
         const dx = this.x - e.x
         if (delta < 0) {
@@ -253,10 +390,14 @@ export class Run {
         e.warned = true
         this.emit('warning', e)
       }
+      if (e.pair && e.side > 0 && !e.sounded && this.eta(e) < JUMP_NOW) {
+        e.sounded = true
+        this.emit('leap')
+      }
       if (this.distance < e.contact) continue
-      const gap = e.side * this.x - e.threshold
-      if (e.pair && this.y <= 0.048 && gap < 0) continue // other hand catches in this same step
-      if (gap >= 0 && this.y <= 0.048) {
+      const gap = e.side * this.x - (e.missed ? e.follow : e.threshold)
+      if (e.pair && this.y <= HAND_HEIGHT && gap < 0) continue // other hand catches in this same step
+      if (gap >= 0 && this.y <= HAND_HEIGHT) {
         this.caught = e
         this.distance = e.contact
         this.emit('caught', e)
@@ -268,13 +409,34 @@ export class Run {
         continue
       }
       e.done = true
-      const close = gap > -0.032 && this.y < 0.095
+      e.cleared = this.ticks
+      // A jump over empty space is not a close shave. Both horizontal and
+      // vertical clearance have to be small at the actual closing instant.
+      const margin = Math.max(-gap, this.y - HAND_HEIGHT)
+      const lastMoment = (gap < 0 && this.vx * e.side < -0.12) || this.y > HAND_HEIGHT
+      const kind = e.pair
+        ? 'pair'
+        : margin <= 0.013 && lastMoment
+          ? 'perfect'
+          : margin <= 0.036
+            ? 'close'
+            : 'avoid'
+      if (kind === 'perfect') {
+        this.perfects++
+        this.focus = 0.26
+        this.perfectAt = this.ticks
+        this.perfectSide = e.side
+        e.perfect = true
+      } else if (kind === 'close') this.closes++
       this.avoids++
       this.combo++
       this.maxCombo = Math.max(this.maxCombo, this.combo)
-      const reward = (close ? 100 : 50) + Math.min(10, this.combo - 1) * 5
+      // Two hands, one bonus and one sound. A failed jump earns neither.
+      if (e.pair && this.events[i + 1]?.d === e.d) continue
+      if (e.pair) this.doubles++
+      const reward = awards[kind] + Math.min(10, this.combo - (e.pair ? 2 : 1)) * 5
       this.points += reward
-      this.emit(close ? 'close' : 'avoid', reward)
+      this.emit(kind, reward)
     }
     this.score = Math.floor(this.distance * 10) + this.points
   }

@@ -18,8 +18,8 @@ assert mode in ("mute", "normal", "expert", "fallback")
 mute = mode == "mute"
 expert = mode == "expert"
 fallback = mode == "fallback"
-score_text = "21,085 点" if expert else "28 点"
-frames = 321 if expert else 207
+score_text = "36,881 点" if expert else "28 点"
+frames = 321 if expert else 195
 url = "http://127.0.0.1:4319/dev/ore-sushi/"
 args = [
     "--use-gl=angle",
@@ -113,11 +113,11 @@ window.expert = ()=>{
         page.tap("[data-open=guide]")
         page.tap("#guide [data-close]")
         page.wait_for_function(
-            "performance.getEntriesByType('resource').filter(r=>r.name.endsWith('.mp3')).length===2"
+            "performance.getEntriesByType('resource').filter(r=>r.name.endsWith('.mp3')).length===3"
         )
         summary = page.evaluate("expert()")
         print("controlled", summary)
-        assert summary == [12, 216, 21085, 32942]
+        assert summary == [12, 255, 36881, 28916]
     else:
         page.tap("#start")
         page.tap("#skip")
@@ -128,7 +128,7 @@ window.expert = ()=>{
         page.tap("#share")
         intent = page.evaluate("decodeURIComponent(window.intent)")
         assert all(
-            s in intent for s in ("いくら", "12周", "21,085", "回転寿司界の生きる伝説")
+            s in intent for s in ("いくら", "12周", "36,881", "回転寿司界の生きる伝説")
         )
         # Rotate into landscape while the results are open. The poster
         # should retain the full oval plate and be a 4:5 PNG in either case.

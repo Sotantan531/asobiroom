@@ -1,7 +1,7 @@
 // Loaded on demand, after the result. Only the game and its Web Audio mix
 // enter the file. No screen recording, profile fields or remote requests.
 import { encode, formats } from './encode.js'
-import { bonusCue } from './highlights.js'
+import { bonusCue, handCues, dodgeDirection, prompt, crowdCue } from './highlights.js'
 import { dishes, epithet, STEP, clamp } from './rules.js'
 
 const $ = (s) => document.querySelector(s)
@@ -62,12 +62,29 @@ function decorate(g, run, logo, cinema, bonus) {
     caption(g, 179, 94, 54, score + ' 点', '#fff5df', 266)
     box(g, 442, 30, 254, 92, 26)
     caption(g, 569, 92, 44, run.laps + 1 + ' 周目', '#ffcf8a', 222)
-    const hand = run.events.find((e) => !e.plate && e.warned && !e.done)
-    const warning = hand?.pair ? '両側から手！' : hand?.side > 0 ? '右から手！' : '左から手！'
-    const msg = run.caught ? (cinema > 2.92 ? 'ごちそうさまでした。' : '一皿、いただきます！') : hand && warning
+    const { current: hand, next } = handCues(run)
+    const msg = run.caught
+      ? cinema > 2.92
+        ? 'ごちそうさまでした。'
+        : '一皿、いただきます！'
+      : hand && prompt(run, hand)
     if (msg) {
-      box(g, 121, 171, 478, 75, 24, '#b6210bec')
-      caption(g, 360, 222, 37, msg)
+      const middle = next && !run.caught ? 252 : 360
+      box(g, middle - 225, 171, 450, 75, 24, '#b6210bec')
+      caption(g, middle, 222, 37, msg, '#fff5df', 420)
+      if (middle === 252) {
+        box(g, 490, 175, 205, 67, 32)
+        caption(g, 592, 218, 29, '次 ' + dodgeDirection(next), '#ffdf9b', 179)
+      }
+    }
+    const line = crowdCue(run, hand)
+    if (line) {
+      const width = Math.min(580, line.text.length * 30 + 48)
+      const x = line.side > 0 ? W - width - 34 : 34
+      g.globalAlpha = line.alpha
+      box(g, x, 272, width, 60, 26, '#ffebc5')
+      caption(g, x + width / 2, 313, 29, line.text, '#4e2005', width - 24)
+      g.globalAlpha = 1
     }
     if (!run.caught && bonus) {
       box(g, 76, 1025, 568, 80, 28)
@@ -195,8 +212,8 @@ export async function createClip({ last, highlights, audio, view, canvas, logo, 
     const cue = bonusCue()
     const replay = highlights.replay(last, (name, value) => {
       if (name === 'warning' && value.pair && value.side === -1) return
-      soundAt((replay.run.ticks - startTick) * STEP, name, replay.run.combo)
-      if (name === 'close' || name === 'avoid' || name === 'lap') {
+      soundAt((replay.run.ticks - startTick) * STEP, name, name === 'lap' ? value : replay.run.combo)
+      if (['pair', 'perfect', 'close', 'avoid', 'lap'].includes(name)) {
         bonus = name === 'lap' ? value + '周突破！ +500' : cue(replay.run, name, value)
         expires = replay.run.ticks + 102
       }
