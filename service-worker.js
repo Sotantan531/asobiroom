@@ -1,5 +1,5 @@
 /* Network-first PWA cache; never touches localStorage, IndexedDB or remote records. */
-const CACHE = 'asobiroom-shell-v39';
+const CACHE = 'asobiroom-shell-v40';
 // Use the same URLs as the HTML. A versioned request must never fall
 // back to an unrelated script from an earlier release.
 const SHELL = [
@@ -20,19 +20,19 @@ const SHELL = [
   '/home-theater.css?v=32ca299bf837',
   '/home-library.css?v=play20261220',
   '/home-play.css?v=sector0320261228',
-  '/home-preview.css?v=sector0320261228',
+  '/home-preview.css?v=catalog19a',
   '/assets/home/play/kyudo.webp?v=scene1',
   '/asobi-config.js?v=a87cac02b74a',
-  '/asobi-player.js?v=yacht20261228',
+  '/asobi-player.js?v=catalog19a',
   '/asobi-activity.js?v=yacht20261228',
   '/home-dashboard.js?v=case1',
   '/home-community.js?v=d1prep20261226',
   '/home-theme.js?v=20261222',
-  '/home-catalog.js?v=stadium1228a',
+  '/home-catalog.js?v=catalog19a',
   '/home-theater.js?v=yacht20261228',
-  '/asobi-guides.js?v=yacht20261228',
-  '/home-preview.js?v=yacht20261228',
-  '/home-play.js?v=yacht20261228',
+  '/asobi-guides.js?v=catalog19a',
+  '/home-preview.js?v=catalog19a',
+  '/home-play.js?v=catalog19a',
   '/home-library.js?v=yacht20261228',
   '/manifest.webmanifest',
   '/icon-192.png',

@@ -14,7 +14,6 @@
     shogi: { name: '3D将棋', icon: '♟️', href: '/shogi/' },
     reversi: { name: '3Dリバーシ', icon: '⚫', href: '/reversi/' },
     'hanger-toss': { name: 'HANGER TOSS', icon: '👕', href: '/hanger-toss/' },
-    'choice-ten': { name: '2択ラッシュ', icon: '🔤', href: '/choice-ten/play.html' },
     kyudo: { name: '弓道 — 一射の間', icon: '🏹', href: '/kyudo.html' },
     'sector-02': { name: '隔離区画02｜呪われた屋敷', icon: '🕯️', href: '/sector-02/' },
     'sector-03': { name: '隔離区画03｜無音倉庫', icon: '🔑', href: '/sector-03/' },

@@ -24,7 +24,7 @@
   touch-action: manipulation;
   cursor: pointer;
 }
-.ap-card:is([data-game-id='choice-ten'], [data-game-id='dobon-quiz'], [data-game-id='crystal-pop'],
+.ap-card:is([data-game-id='dobon-quiz'], [data-game-id='crystal-pop'],
   [data-game-id='gravity-crash'], [data-game-id='reversi'], [data-game-id='shogi'],
   [data-game-id='zero-dive'], [data-game-id='homerun-impact'],
   [data-game-id='darts']) .ap-image .ap-preview {

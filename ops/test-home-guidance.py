@@ -112,7 +112,7 @@ def visit(browser, root, width, height, touch=False, scripts=True):
             image.evaluate("img => img.decode()")
             links = locate(".daily-links a")
             expect(links.last).to_have_attribute("href", games[game])
-            guide = "/choice-ten/" if game == "choice-ten" else f"/guides/{game}/"
+            guide = f"/guides/{game}/"
             expect(links.first).to_have_attribute("href", re.compile("^" + guide + "#"))
             for choose in (1 - int(key), int(key)):
                 button = locate(".daily-answers button").nth(choose)
@@ -152,7 +152,18 @@ def visit(browser, root, width, height, touch=False, scripts=True):
         page.go_back()
         expect(locate(".quick-public")).to_contain_text("オン")
         check()
-        print(f"PASS {width}×{height}, {len(answers) * 2} responses, JST rollover, menu and participation setting")
+        # A legacy favorite or bookmark must not start the retired quiz.
+        assert "choice-ten" not in games
+        assert page.evaluate("!Object.hasOwn(asobiPlayer.GAMES, 'choice-ten')")
+        expect(locate('a[href*="/choice-ten/"]')).to_have_count(0)
+        for path in ("/choice-ten/", "/choice-ten/play.html"):
+            page.goto(ORIGIN + path)
+            expect(locate('meta[name="robots"]')).to_have_attribute("content", "noindex,follow")
+            expect(locate("h1")).to_contain_text("公開を停止")
+            expect(locate('script[src*="game.js"], script[src*="questions.js"]')).to_have_count(0)
+            expect(locate("main a.button")).to_have_attribute("href", "/genres/quiz/")
+            check()
+        print(f"PASS {width}×{height}, {len(answers) * 2} responses, JST rollover, menu, participation setting and retired links")
     finally:
         if errors:
             print(errors[:5])

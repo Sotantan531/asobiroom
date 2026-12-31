@@ -1,8 +1,8 @@
 /* User-initiated result sharing: never uploads profiles or results. */
 (() => {
   'use strict';
-  const names={'yacht':'ヨット','choice-ten':'2択ラッシュ','zero-dive':'深海ゼロダイブ','dobon-quiz':'ドボンクイズ','darts':'FLIGHTLINE DARTS','billiards':'BILLIARDS CLUB','bowling':'ポケット・ボウリング','crystal-pop':'クリスタル・ポップ','homerun-impact':'ホームラン・インパクト','gunman':'早撃ちガンマン','kyudo':'弓道 — 一射の間','sector-01':'隔離区画01','sector-03':'隔離区画03｜無音倉庫','sector-02':'隔離区画02'};
-  const urls={'choice-ten':'/choice-ten/','homerun-impact':'/homerun-impact.html','gunman':'/gunman.html','kyudo':'/kyudo.html'};
+  const names={'yacht':'ヨット','zero-dive':'深海ゼロダイブ','dobon-quiz':'ドボンクイズ','darts':'FLIGHTLINE DARTS','billiards':'BILLIARDS CLUB','bowling':'ポケット・ボウリング','crystal-pop':'クリスタル・ポップ','homerun-impact':'ホームラン・インパクト','gunman':'早撃ちガンマン','kyudo':'弓道 — 一射の間','sector-01':'隔離区画01','sector-03':'隔離区画03｜無音倉庫','sector-02':'隔離区画02'};
+  const urls={'homerun-impact':'/homerun-impact.html','gunman':'/gunman.html','kyudo':'/kyudo.html'};
   const clean=v=>String(v??'').replace(/[\u0000-\u001f]/g,' ').trim().slice(0,200);
   function remove(anchor){anchor?.parentElement?.querySelector(':scope > .asobi-share-result')?.remove()}
   function imageFor(title,lines){
