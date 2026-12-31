@@ -26,14 +26,14 @@ base = f'http://127.0.0.1:{args.port}/treasure-rail/'
 shell = '''<!doctype html><html><head><link rel="icon" href="data:,"></head>
 <body><script src="../asobi-runtime.js"></script></body></html>'''
 
-# Exercise the real shared mixer in an isolated page. The seven original
+# Exercise the real shared mixer in an isolated page. The eight original
 # recordings must decode only once even when several input gestures unlock it.
 start = '''async () => {
   const {createAudio} = await import('./audio.js')
-  const {Journey,legs,tuning} = await import('./ride.mjs')
+  const {Journey,legs,tuning,launchTime,contactTime} = await import('./ride.mjs')
   const {lens,routeFrame} = await import('./course.js')
   const {PerspectiveCamera} = await import('../billiards/vendor/three.module.min.js')
-  window.game = {createAudio,Journey,legs,tuning,lens,routeFrame,PerspectiveCamera}
+  window.game = {createAudio,Journey,legs,tuning,launchTime,contactTime,lens,routeFrame,PerspectiveCamera}
   const decode = OfflineAudioContext.prototype.decodeAudioData
   window.clips = []
   OfflineAudioContext.prototype.decodeAudioData = async function(bytes) {
@@ -54,12 +54,17 @@ start = '''async () => {
     if(target instanceof GainNode) gains.set(this,target.gain)
     return connect.call(this,target,...args)
   }
-  AudioBufferSourceNode.prototype.start=function(when=0,offset=0) {
+  AudioBufferSourceNode.prototype.start=function(when=0,offset=0,duration) {
     if(window.openingLoops && this.loop) {
       openingLoops.set(offset,this)
       this.addEventListener('ended',()=>openingLoops.delete(offset))
     }
     if(window.eventsPlayed) eventsPlayed.push({when,offset,loop:this.loop,duration:this.buffer?.duration})
+    if(Math.abs(this.buffer?.duration-6.8)<.05) {
+      const shot={when,offset,duration,speed:this.playbackRate.value}
+      drops.push(shot)
+      shots.set(this,shot)
+    }
     if(this.buffer && this.buffer===window.jingleBuffer) {
       if(this.loop) throw Error('Game over should play once')
       const cue={when,offset,buffer:this.buffer}
@@ -90,6 +95,7 @@ start = '''async () => {
     return stop.apply(this,arguments)
   }
   window.endingShots=[]
+  window.drops=[]
   window.jingles=[]
   window.wheelShots=[]
   window.musicSources=[]
@@ -143,6 +149,7 @@ lifecycle = '''async () => {
   sound.update({phase:'HOME',stage:0,age:0,remaining:0,speed:0})
   if(!(jingles[0].end<jingles[0].when)) throw Error('Jingle survived the return to title')
   if(!(scheduled.end<scheduled.when)) throw Error('Abandoned ending was not cancelled')
+  if(drops.length!==2 || drops.some(d=>!(d.end<d.when))) throw Error('Scheduled fall survived return to title')
   dispatchEvent(new Event('blur'))
   await wait('suspended')
   AsobiRoom.pause()
@@ -163,6 +170,7 @@ prepare = '''async ({mode,duration}) => {
   let seed=79
   Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223)>>>0)/4294967296
   window.clips = []
+  window.drops=[]
   window.wheelBuffer=null
   window.endingShots=[]
   window.jingles=[]
@@ -361,6 +369,50 @@ mix = '''async ({mode,route}) => {
       point.rms=Math.sqrt(energy/(.4*rate))
     }
   }
+  // A fall gets one descending whistle, ending at the actual surface, and
+  // exactly one material impact. The rescue adds a separate wall strike.
+  const expectedDrops=[]
+  for (const {stage,phase,onset} of timeline) {
+    if (phase==='RESCUE') expectedDrops.push([5.4,onset+tuning.rockHit,.86])
+    if (mode==='late-loss'||!(phase==='PLUNGE'||(phase==='WRONG'&&stage!==3))) continue
+    const edge=game.launchTime(stage), surface=game.contactTime(stage)
+    expectedDrops.push([stage < 2 ? .04 : 2.16,onset+edge,surface-edge])
+    const [offset,span]=stage < 2 ? [4.22,1.12] : stage < 4 ? [3.34,.82] : [6.32,.36]
+    expectedDrops.push([offset,onset+surface,span])
+  }
+  if (drops.length!==expectedDrops.length) throw Error('Fall count '+mode+' '+JSON.stringify(drops))
+  // Check the sound that survives the final mix, including a mono fold-down.
+  // Measure the strongest frequency in a 100 ms Hann window at each end.
+  function pitch(time) {
+    const left=output.getChannelData(0),right=output.getChannelData(1)
+    const start=Math.round((time-.05)*rate)
+    const samples=Float32Array.from({length:rate/10},(_,i)=>
+      (left[start+i]+right[start+i])*.5*Math.sin(Math.PI*i/(rate/10))**2)
+    let frequency=0,level=0
+    for(let hz=200;hz<=1200;hz+=10) {
+      const c=2*Math.cos(2*Math.PI*hz/rate)
+      let a=0,b=0
+      for(const s of samples) {
+        const next=s+c*a-b
+        b=a
+        a=next
+      }
+      const amplitude=4*Math.sqrt(a*a+b*b-c*a*b)/samples.length
+      if(amplitude>level) {frequency=hz;level=amplitude}
+    }
+    return level>.02 ? frequency : 0
+  }
+  for (const [i,[offset,at,span]] of expectedDrops.entries()) {
+    const d=drops[i]
+    if(Math.abs(d.when-at)>1/rate || Math.abs(d.offset-offset)>1/rate ||
+      !Number.isFinite(d.duration) || Math.abs(d.duration/d.speed-span)>1/rate)
+      throw Error('Fall start or duration '+mode+' '+JSON.stringify({d,offset,at,span}))
+    if ((mode==='loss'||mode==='underwater') && (offset===.04||offset===2.16)) {
+      const first=pitch(at+.22*span),last=pitch(at+.74*span)
+      if (first<550 || last<240 || last>first*.72)
+        throw Error('Missing descending whistle '+JSON.stringify({mode,at,first,last}))
+    }
+  }
   let water
   if (cliff) {
     const start=timeline.find(p=>p.phase==='PLUNGE').onset
@@ -375,8 +427,8 @@ mix = '''async ({mode,route}) => {
     const rails=cues(.13).filter(t=>t>=start+tuning.riverLaunch)
     if(approach.length!==1 || Math.abs(approach[0]-start)>.052)
       throw Error('Missing wheel contact on the last sleepers')
-    if(splashes.length!==1 || Math.abs(splashes[0]-(start+1.78))>.052 ||
-       bubbles.length!==1 || bubbles[0]!==splashes[0] || cues(21.16).length)
+    if(splashes.length!==1 || Math.abs(splashes[0]-(start+1.78))>1/rate ||
+       bubbles.length!==1 || bubbles[0]<splashes[0]-1/rate || bubbles[0]>splashes[0]+.016 || cues(21.16).length)
       throw Error('Expected a single water impact and no second brake')
     water={start,approach,splashes,bubbles,verdict,rails}
     if(mode==='underwater') {
@@ -558,10 +610,10 @@ with sync_playwright() as pw:
     page.route(base+'check', lambda route: route.fulfill(status=200, content_type='text/html', body=shell))
     page.goto(base+'check')
     page.evaluate(start)
-    page.wait_for_function('clips.length===7')
+    page.wait_for_function('clips.length===8')
     result = page.evaluate(lifecycle)
     print(result)
-    for actual, expected in zip(sorted(result['clips']), (2.6, 4.4, 5.5, 15, 24, 26, 60), strict=True):
+    for actual, expected in zip(sorted(result['clips']), (2.6, 4.4, 5.5, 6.8, 15, 24, 26, 60), strict=True):
         assert abs(actual - expected) < 0.1, result
     for mode, seconds in [('win', 30), ('lose', 26), ('bridge-timeout', 27),
                           ('opening', 14), ('skip', 7), ('underwater', 23), ('drop', 23), ('lava', 21),
@@ -569,7 +621,7 @@ with sync_playwright() as pw:
                           ('score', 132), ('clear', 144), ('loss', 140), ('timeout', 30), ('rapid', 24),
                           ('sparse', 24), ('late', 24), ('mute', 24), ('zero', 24)]:
         page.evaluate(prepare, dict(mode=mode, duration=seconds))
-        page.wait_for_function('clips.length===7')
+        page.wait_for_function('clips.length===8')
         result = page.evaluate(mix, dict(mode=mode, route=args.route))
         print(mode, result['peak'], result['peaks'], 'wheel', result['wheel'], flush=True)
         if mode in ('score','clear','loss','timeout','rapid','bridge-timeout'):
