@@ -1,7 +1,7 @@
 // Patch this game's existing authenticated row and accepted revision only.
 // All other resources come from the current asobiroom-dev deployment.
 export function updateRail(source, build, bytes, updated) {
-  const previous = '9c11c8002fafee0bf0ff43968cf28789728fedc9'
+  const previous = '148e2eef85174f92820633ada5d3dc1333663df6'
   if (
     !/^[0-9a-f]{40}$/.test(build) ||
     !Number.isSafeInteger(bytes) ||
@@ -30,9 +30,9 @@ export function updateRail(source, build, bytes, updated) {
       JSON.stringify({ 'treasure-rail': { updated: date, changes, bytes: size, revision } }),
     ).slice(2, -2)
   const old = info(
-    '2026-12-31T03:25:20.940Z',
-    '二択を全350問に増やし、うち100問に絵や図を付けました。問題は木の一枚板に、選択肢は銀色の鋲が並ぶ正方形に表示。左下の数字は正解すると赤くなります。',
-    3897431,
+    '2026-12-31T08:05:17.213Z',
+    '全350問のうち240問を写真風の二択に。5問中3〜4問が写真付きです。密林の奥を木陰に隠し、落下中に音程が下がる風切り音と、水・溶岩・地下牢への着地音、岩が砕ける音を加えました。',
+    7683461,
     previous,
   )
   for (const key of [row, cover, old]) once(source, key)
@@ -43,7 +43,7 @@ export function updateRail(source, build, bytes, updated) {
       old,
       info(
         updated,
-        '全350問のうち240問を写真風の二択に。5問中3〜4問が写真付きです。密林の奥を木陰に隠し、落下中に音程が下がる風切り音と、水・溶岩・地下牢への着地音、岩が砕ける音を加えました。',
+        '落下中の「ヒューッ」という風切り音を高くしました。洞窟・密林・神殿それぞれの落下時間に合わせて、着地するまで音程が下がります。',
         bytes,
         build,
       ),

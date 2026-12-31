@@ -389,7 +389,7 @@ mix = '''async ({mode,route}) => {
     const samples=Float32Array.from({length:rate/10},(_,i)=>
       (left[start+i]+right[start+i])*.5*Math.sin(Math.PI*i/(rate/10))**2)
     let frequency=0,level=0
-    for(let hz=200;hz<=1200;hz+=10) {
+    for(let hz=200;hz<=2200;hz+=10) {
       const c=2*Math.cos(2*Math.PI*hz/rate)
       let a=0,b=0
       for(const s of samples) {
@@ -409,8 +409,11 @@ mix = '''async ({mode,route}) => {
       throw Error('Fall start or duration '+mode+' '+JSON.stringify({d,offset,at,span}))
     if ((mode==='loss'||mode==='underwater') && (offset===.04||offset===2.16)) {
       const first=pitch(at+.22*span),last=pitch(at+.74*span)
-      if (first<550 || last<240 || last>first*.72)
-        throw Error('Missing descending whistle '+JSON.stringify({mode,at,first,last}))
+      // Both whistle takes were raised seven semitones. Factor out the
+      // playback rate for the different distances to the landing surface.
+      const high=first/d.speed, low=last/d.speed
+      if (!(high>=950 && high<=1450 && low>=490 && low<=730 && last<=first*.72))
+        throw Error('Fall pitch or descent '+JSON.stringify({mode,at,first,last,speed:d.speed}))
     }
   }
   let water
