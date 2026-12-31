@@ -1,7 +1,7 @@
 // Patch this game's existing authenticated row and accepted revision only.
 // All other resources come from the current asobiroom-dev deployment.
 export function updateRail(source, build, bytes, updated) {
-  const previous = 'b809180dc96fd214a0625cdd1ee4990d3623be06'
+  const previous = 'd3fd1fcec384f31153541d14f6ad607d55b046d6'
   if (
     !/^[0-9a-f]{40}$/.test(build) ||
     !Number.isSafeInteger(bytes) ||
@@ -30,9 +30,9 @@ export function updateRail(source, build, bytes, updated) {
       JSON.stringify({ 'treasure-rail': { updated: date, changes, bytes: size, revision } }),
     ).slice(2, -2)
   const old = info(
-    '2026-12-30T18:49:20.527Z',
-    '走行を少しゆるめ、崖を飛び出してから下を向くようにしました。第4問は水中で一気に曲がり、岩を粉砕して神殿へ。BGMは判定前に止まり、正解と同時に次の曲調へ変わります。',
-    3821461,
+    '2026-12-31T01:25:56.093Z',
+    '第4問で復活するときは、水中レールの中央を真下へ進み、カーブに沿って正面を向いて岩を突き破ります。',
+    3821457,
     previous,
   )
   for (const key of [row, cover, old]) once(source, key)
@@ -43,7 +43,7 @@ export function updateRail(source, build, bytes, updated) {
       old,
       info(
         updated,
-        '第4問で復活するときは、水中レールの中央を真下へ進み、カーブに沿って正面を向いて岩を突き破ります。',
+        '二択を全350問に増やし、うち100問に絵や図を付けました。問題は木の一枚板に、選択肢は銀色の鋲が並ぶ正方形に表示。左下の数字は正解すると赤くなります。',
         bytes,
         build,
       ),

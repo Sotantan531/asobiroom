@@ -288,8 +288,7 @@ def numerals():
 
 
 if __name__=='__main__':
-    bezel('answer',626,550,32)
-    bezel('question',1392,144,11,True)
+    # The question uses timber.webp in CSS. The square frame is ui/answer.svg.
     bezel('chapter',216,216,26,True,True)
     chain()
     crest()

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 500 300">
+  <defs>
+    <linearGradient id="gold" x2=".25" y2="1">
+      <stop stop-color="#fff6b2"/><stop offset=".5" stop-color="#ffc849"/><stop offset="1" stop-color="#b76a1a"/>
+    </linearGradient>
+    <pattern id="grid" width="25" height="25" patternUnits="userSpaceOnUse">
+      <rect width="25" height="25" fill="#142d3e" stroke="#274659"/>
+    </pattern>
+    <radialGradient id="paint" cx=".36" cy=".28" r=".75"><stop stop-color="#545b6c"/><stop offset=".4" stop-color="#0a0c12"/><stop offset=".74" stop-color="#0a0c12"/><stop offset="1" stop-color="#0f1b3a"/></radialGradient>
+  </defs>
+  <rect height="300" width="500" fill="url(#grid)"/>
+  <g transform="translate(250 150)" stroke-linejoin="round" stroke-linecap="round"><circle r="129" fill="url(#gold)" stroke="#ffe59d" stroke-width="3"/><circle r="118" fill="url(#paint)" stroke="#373251" stroke-width="3"/><path d="M-93 -30Q-72 -89 -22 -91" fill="none" stroke="#ffffff" stroke-width="9"/></g>
+</svg>

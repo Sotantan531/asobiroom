@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 500 300">
+  <defs>
+    <linearGradient id="gold" x2=".25" y2="1">
+      <stop stop-color="#fff6b2"/><stop offset=".5" stop-color="#ffc849"/><stop offset="1" stop-color="#b76a1a"/>
+    </linearGradient>
+    <pattern id="grid" width="25" height="25" patternUnits="userSpaceOnUse">
+      <rect width="25" height="25" fill="#142d3e" stroke="#274659"/>
+    </pattern>
+    <clipPath id="corner"><path d="M0 0H240V120H0Z"/></clipPath>
+  </defs>
+  <rect height="300" width="500" fill="url(#grid)"/>
+  <g transform="translate(250 150)" stroke-linejoin="round" stroke-linecap="round"><g transform="translate(-240 -120)"><path d="M0 0H480V240H0Z" fill="#06236e" stroke="#5f73bb"/><g clip-path="url(#corner)" stroke-linecap="butt"><path d="M0 0L240 120M0 120L240 0" fill="none" stroke="#fff" stroke-width="24"/><path d="M0 4L120 64 240 4 M0 116L120 56 240 116" fill="none" stroke="#cf1232" stroke-width="8"/><path d="M120 0V120M0 60H240" fill="none" stroke="#fff" stroke-width="40"/><path d="M120 0V120M0 60H240" fill="none" stroke="#cf1232" stroke-width="24"/></g><g transform="translate(120 180)"><path d="M0,-36 6.87,-14.27 28.15,-22.45 15.44,-3.52 35.1,8.01 12.38,9.88 15.62,32.43 0,15.84 -15.62,32.43 -12.38,9.88 -35.1,8.01 -15.44,-3.52 -28.15,-22.45 -6.87,-14.27 Z" fill="#fff" stroke="none" stroke-width="2.8"/></g><g transform="translate(360 40)"><path d="M0,-17 3.25,-6.74 13.29,-10.6 7.29,-1.66 16.57,3.78 5.85,4.66 7.38,15.32 0,7.48 -7.38,15.32 -5.85,4.66 -16.57,3.78 -7.29,-1.66 -13.29,-10.6 -3.25,-6.74 Z" fill="#fff" stroke="none" stroke-width="2.8"/></g><g transform="translate(300 105)"><path d="M0,-17 3.25,-6.74 13.29,-10.6 7.29,-1.66 16.57,3.78 5.85,4.66 7.38,15.32 0,7.48 -7.38,15.32 -5.85,4.66 -16.57,3.78 -7.29,-1.66 -13.29,-10.6 -3.25,-6.74 Z" fill="#fff" stroke="none" stroke-width="2.8"/></g><g transform="translate(413 83)"><path d="M0,-17 3.25,-6.74 13.29,-10.6 7.29,-1.66 16.57,3.78 5.85,4.66 7.38,15.32 0,7.48 -7.38,15.32 -5.85,4.66 -16.57,3.78 -7.29,-1.66 -13.29,-10.6 -3.25,-6.74 Z" fill="#fff" stroke="none" stroke-width="2.8"/></g><g transform="translate(360 200)"><path d="M0,-17 3.25,-6.74 13.29,-10.6 7.29,-1.66 16.57,3.78 5.85,4.66 7.38,15.32 0,7.48 -7.38,15.32 -5.85,4.66 -16.57,3.78 -7.29,-1.66 -13.29,-10.6 -3.25,-6.74 Z" fill="#fff" stroke="none" stroke-width="2.8"/></g><g transform="translate(384 129)"><path d="M0,-10 2.35,-3.24 9.51,-3.09 3.8,1.24 5.88,8.09 0,4 -5.88,8.09 -3.8,1.24 -9.51,-3.09 -2.35,-3.24 Z" fill="#fff" stroke="none" stroke-width="4"/></g></g></g>
+</svg>

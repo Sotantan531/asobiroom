@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 500 300">
+  <defs>
+    <linearGradient id="gold" x2=".25" y2="1">
+      <stop stop-color="#fff6b2"/><stop offset=".5" stop-color="#ffc849"/><stop offset="1" stop-color="#b76a1a"/>
+    </linearGradient>
+    <pattern id="grid" width="25" height="25" patternUnits="userSpaceOnUse">
+      <rect width="25" height="25" fill="#142d3e" stroke="#274659"/>
+    </pattern>
+    <clipPath id="disc"><circle r="126"/></clipPath><radialGradient id="shade" cx=".3" cy=".28" r=".76"><stop stop-color="#fff" stop-opacity=".38"/><stop offset=".69" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#00081b" stop-opacity=".73"/></radialGradient>
+  </defs>
+  <rect height="300" width="500" fill="url(#grid)"/>
+  <g transform="translate(250 150)" stroke-linejoin="round" stroke-linecap="round"><circle r="127" fill="#087ec2" stroke="#bee4ff" stroke-width="2"/><g clip-path="url(#disc)"><path d="M-120-61-98-107-68-126-32-95-60-65-32-43-47-23-73-20-60-6-81-13-88-41-124-40Z M-72-8-29 3-15 28-36 65-53 103-68 61-83 33Z M-10-25 25-41 46-14 70-9 55 20 40 28 17 76 2 61-6 23-31 15-32-9Z M-7-48-3-73 13-69 36-98 93-101 137-42 94-21 69-2 36-39 19-50Z" fill="#7abc5a" stroke="#b8dd82" stroke-width="2"/><path d="M-116-67Q-45-46 39-70T132-49M-118 42Q-80 11-49 37M-38 103Q24 86 96 106M-123 9Q-104 17-53 4" fill="none" stroke="#fff9" stroke-width="9"/></g><circle r="126" fill="url(#shade)" stroke="none" stroke-width="3"/></g>
+</svg>

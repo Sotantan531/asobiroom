@@ -14,8 +14,8 @@
     <link rel="stylesheet" href="./effects.css" />
     <link rel="preload" as="image" href="./ui/logo.webp" />
     <link rel="preload" as="image" href="./ui/links.webp" />
-    <link rel="preload" as="image" href="./ui/question.webp" />
-    <link rel="preload" as="image" href="./ui/answer.webp" />
+    <link rel="preload" as="image" href="./timber.webp" />
+    <link rel="preload" as="image" href="./ui/answer.svg" />
     <link rel="preload" as="image" href="./ui/count.svg" />
     <link rel="preload" as="image" href="./ui/correct.webp" />
   </head>
@@ -170,7 +170,7 @@
       </section>
       <section id="game" aria-label="二択クイズ" hidden>
         <div id="hud">
-          <div id="progress" aria-label="問題進捗"></div>
+          <div id="progress" role="group" aria-label="正解数"></div>
           <span id="practiceTag" hidden>練習</span>
         </div>
         <button id="pause" aria-label="一時停止">

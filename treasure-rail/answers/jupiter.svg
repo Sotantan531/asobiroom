@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 500 300">
+  <defs>
+    <linearGradient id="gold" x2=".25" y2="1">
+      <stop stop-color="#fff6b2"/><stop offset=".5" stop-color="#ffc849"/><stop offset="1" stop-color="#b76a1a"/>
+    </linearGradient>
+    <pattern id="grid" width="25" height="25" patternUnits="userSpaceOnUse">
+      <rect width="25" height="25" fill="#142d3e" stroke="#274659"/>
+    </pattern>
+    <clipPath id="disc"><circle r="126"/></clipPath><radialGradient id="shade" cx=".3" cy=".28" r=".76"><stop stop-color="#fff" stop-opacity=".38"/><stop offset=".69" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#00081b" stop-opacity=".73"/></radialGradient>
+  </defs>
+  <rect height="300" width="500" fill="url(#grid)"/>
+  <g transform="translate(250 150)" stroke-linejoin="round" stroke-linecap="round"><circle r="127" fill="#dcaa7d" stroke="#bee4ff" stroke-width="2"/><g clip-path="url(#disc)"><g transform="rotate(7)"><path d="M-148 -102q54 12 131 5t165 7" fill="none" stroke="#ffeac5" stroke-width="19"/><path d="M-148 -89q54 12 131 5t165 7" fill="none" stroke="#a36e4b" stroke-width="9"/><path d="M-148 -78q54 12 131 5t165 7" fill="none" stroke="#df8b63" stroke-width="9"/><path d="M-148 -55q54 12 131 5t165 7" fill="none" stroke="#fff3dc" stroke-width="19"/><path d="M-148 -43q54 12 131 5t165 7" fill="none" stroke="#ffeac5" stroke-width="9"/><path d="M-148 -33q54 12 131 5t165 7" fill="none" stroke="#a36e4b" stroke-width="9"/><path d="M-148 -11q54 12 131 5t165 7" fill="none" stroke="#df8b63" stroke-width="19"/><path d="M-148 8q54 12 131 5t165 7" fill="none" stroke="#fff3dc" stroke-width="9"/><path d="M-148 25q54 12 131 5t165 7" fill="none" stroke="#ffeac5" stroke-width="9"/><path d="M-148 47q54 12 131 5t165 7" fill="none" stroke="#a36e4b" stroke-width="19"/><path d="M-148 69q54 12 131 5t165 7" fill="none" stroke="#df8b63" stroke-width="9"/><path d="M-148 80q54 12 131 5t165 7" fill="none" stroke="#fff3dc" stroke-width="9"/><path d="M-148 102q54 12 131 5t165 7" fill="none" stroke="#ffeac5" stroke-width="19"/><path d="M-148 114q54 12 131 5t165 7" fill="none" stroke="#a36e4b" stroke-width="9"/><ellipse cx="47" cy="40" rx="34" ry="17" fill="#ba4927" stroke="#ffdfab" stroke-width="6"/></g></g><circle r="126" fill="url(#shade)" stroke="none" stroke-width="3"/></g>
+</svg>

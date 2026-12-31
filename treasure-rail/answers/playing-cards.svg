@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 480 480">
+  <defs>
+    <radialGradient id="sky" cx=".54" cy=".72" r=".83">
+      <stop stop-color="#ebfdff"/>
+      <stop offset=".62" stop-color="#99e7ff"/>
+      <stop offset="1" stop-color="#40baeb"/>
+    </radialGradient>
+    <linearGradient id="paper" x1=".4" x2=".83" y2="1">
+      <stop stop-color="#fff"/>
+      <stop offset=".62" stop-color="#fafcff"/>
+      <stop offset="1" stop-color="#d6ecff"/>
+    </linearGradient>
+    <path id="spade" d="M0-24C-5-14-21-9-21 3C-21 16-7 20-2 8Q-2 17-10 22H10Q2 17 2 8C7 20 21 16 21 3C21-9 5-14 0-24"/>
+    <path id="heart" d="M0 22C-5 12-22 3-22-9C-22-23-5-25 0-13C5-25 22-23 22-9C22 3 5 12 0 22"/>
+    <path id="club" d="M0-24A11 11 0 0 0-5-3A11 11 0 1 0-2 10Q-2 17-10 22H10Q2 17 2 10A11 11 0 1 0 5-3A11 11 0 0 0 0-24"/>
+    <path id="diamond" d="M0-25 19 0 0 25-19 0Z"/>
+    <g id="paperCard">
+      <rect x="-76" y="-105" width="158" height="222" rx="10" fill="#074668" opacity=".22"/>
+      <rect x="-79" y="-111" width="158" height="222" rx="10" fill="url(#paper)" stroke="#7d9eb6" stroke-width="2"/>
+    </g>
+    <g id="four" fill="#e21e32">
+      <path d="M-60-100H-53V-85H-50V-81H-53V-76H-58V-81H-70V-85ZM-58-95-65-85H-58Z" fill-rule="evenodd"/>
+      <use xlink:href="#diamond" transform="translate(-60 -63) scale(.43)"/>
+      <use xlink:href="#diamond" transform="translate(-31 -58)"/>
+      <use xlink:href="#diamond" transform="translate(31 -58)"/>
+    </g>
+  </defs>
+  <rect width="480" height="480" fill="url(#sky)"/>
+  <g fill="#101b2a">
+    <g transform="translate(155 293) rotate(-32)">
+      <use xlink:href="#paperCard"/>
+      <path d="M-71-77-63-100H-57L-48-77H-54L-56-82H-65L-66-77ZM-60-95-64-86H-57Z" fill-rule="evenodd"/>
+      <use xlink:href="#spade" transform="translate(-60 -62) scale(.44)"/>
+      <use xlink:href="#spade" transform="scale(1.5)"/>
+    </g>
+    <g transform="translate(211 271) rotate(-15)" fill="#e21e32">
+      <use xlink:href="#paperCard"/>
+      <path d="M-69-93Q-68-101-59-101C-50-101-47-93-55-86L-61-81H-51V-76H-69V-80L-58-91Q-54-97-60-97Q-63-97-64-92Z"/>
+      <use xlink:href="#heart" transform="translate(-60 -62) scale(.43)"/>
+      <use xlink:href="#heart" transform="translate(0 -56) scale(1.2)"/>
+      <use xlink:href="#heart" transform="translate(0 56) scale(-1.2)"/>
+    </g>
+    <g transform="translate(267 267) rotate(2)">
+      <use xlink:href="#paperCard"/>
+      <path d="M-69-95Q-66-102-58-101C-49-100-49-91-55-89C-47-87-49-75-60-75Q-67-75-70-81L-65-83C-59-75-49-87-62-87V-91C-50-91-60-101-65-93Z"/>
+      <use xlink:href="#club" transform="translate(-60 -63) scale(.45)"/>
+      <use xlink:href="#club" transform="translate(0 -55)"/>
+      <use xlink:href="#club"/>
+      <use xlink:href="#club" transform="translate(0 55) scale(-1)"/>
+    </g>
+    <g transform="translate(325 316) rotate(19)">
+      <use xlink:href="#paperCard"/>
+      <use xlink:href="#four"/>
+      <use xlink:href="#four" transform="rotate(180)"/>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+<defs><radialGradient id="water" cx=".34" cy=".28" r=".72"><stop stop-color="#c5ffff"/><stop offset=".61" stop-color="#37bdf3"/><stop offset="1" stop-color="#055692"/></radialGradient></defs>
+<g transform="translate(250 316)" stroke-linecap="round" stroke-linejoin="round"><path d="M-167-77v-52" fill="none" stroke="#439dc7" stroke-width="6"/><path d="M0-77v-52" fill="none" stroke="#439dc7" stroke-width="6"/><path d="M167-77v-52" fill="none" stroke="#439dc7" stroke-width="6"/><g transform="translate(0 19)"><g transform="scale(1 -1)"><path d="M-142 44C-140-148 140-148 142 44Q141 94 0 94T-142 44Z" fill="url(#water)" stroke="#185792" stroke-width="6"/><path d="M-96-4Q-81-43-42-50" fill="none" stroke="#f7fcff" stroke-width="17"/><path d="M-92 62Q-14 80 71 63" fill="none" stroke="#87dfff" stroke-width="10"/></g></g></g>
+</svg>

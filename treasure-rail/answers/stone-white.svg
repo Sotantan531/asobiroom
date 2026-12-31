@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 500 300">
+  <defs>
+    <linearGradient id="gold" x2=".25" y2="1">
+      <stop stop-color="#fff6b2"/><stop offset=".5" stop-color="#ffc849"/><stop offset="1" stop-color="#b76a1a"/>
+    </linearGradient>
+    <pattern id="grid" width="25" height="25" patternUnits="userSpaceOnUse">
+      <rect width="25" height="25" fill="#142d3e" stroke="#274659"/>
+    </pattern>
+    <radialGradient id="stone" cx=".34" cy=".25" r=".75"><stop stop-color="#fff"/><stop offset=".63" stop-color="#e3e7eb"/><stop offset="1" stop-color="#35363c"/></radialGradient><linearGradient id="wood" x2=".85" y2=".7"><stop stop-color="#c97f41" offset="0"/><stop stop-color="#ffda88" offset="0.5"/><stop stop-color="#d69f45" offset="1"/></linearGradient>
+  </defs>
+  <rect height="300" width="500" fill="url(#grid)"/>
+  <g transform="translate(250 150)" stroke-linejoin="round" stroke-linecap="round"><rect x="-198" y="-126" width="396" height="252" fill="url(#wood)" rx="8"/><path d="M-198 0H198M-198 98H198M-198-98H198M0-126V126M-98-126V126M98-126V126" fill="none" stroke="#3d260a" stroke-width="3"/><g transform="translate(5 8)"><circle r="92" fill="#6d4619aa" stroke="none" stroke-width="3"/></g><circle r="91" fill="url(#stone)" stroke="#201911" stroke-width="2"/></g>
+</svg>

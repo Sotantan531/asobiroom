@@ -20,8 +20,11 @@ def add(name,p):
     else:compressed=False
     mime=guess_type(str(p))[0] or 'application/octet-stream'
     assets['/'+name]=[mime,compressed,b64encode(data).decode()]
+# Skip the old chain and timer sprites. The current UI uses links.webp and
+# count.svg. Do not spend the shared Worker's script budget on retired assets.
+unused={'landscape.svg','portrait.svg','ui/chain.webp','ui/sling.webp','ui/timer.webp'}
 for file in sorted(base.rglob('*')):
-    if file.name in ('landscape.svg','portrait.svg'):continue
+    if file.relative_to(base).as_posix() in unused:continue
     if file.is_file() and file.suffix in ('.js','.mjs','.html','.css','.json','.glb','.mp3','.webp','.svg','.txt'):
         add(file.relative_to(base).as_posix(),file)
 add('asobi-runtime.js',root/'asobi-runtime.js')

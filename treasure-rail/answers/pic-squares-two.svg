@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+<defs><linearGradient id="sky" x2=".85" y2=".7"><stop stop-color="#62cef0" offset="0"/><stop stop-color="#1c93dd" offset="0.5"/><stop stop-color="#153e7b" offset="1"/></linearGradient><linearGradient id="ruby" x2=".85" y2=".7"><stop stop-color="#ff8749" offset="0"/><stop stop-color="#d71b25" offset="0.5"/><stop stop-color="#8d0e25" offset="1"/></linearGradient></defs>
+<g transform="translate(250 316)" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(-60 0)"><rect x="-56" y="-56" width="112" height="112" rx="5" fill="url(#sky)" stroke="#273145" stroke-width="6"/><path d="M-45-38V-44H45" fill="none" stroke="#aaffff" stroke-width="5"/></g><g transform="translate(60 0)"><rect x="-56" y="-56" width="112" height="112" rx="5" fill="url(#sky)" stroke="#273145" stroke-width="6"/><path d="M-45-38V-44H45" fill="none" stroke="#aaffff" stroke-width="5"/></g></g>
+</svg>

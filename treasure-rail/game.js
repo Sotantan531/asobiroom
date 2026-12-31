@@ -1,7 +1,7 @@
 import { createView } from './view.js'
 import { createAudio } from './audio.js'
 import { createHud } from './hud.js'
-import { bank, choose, warmAnswers } from './quiz.mjs'
+import { bank, choose, deal, remember, warmAnswers } from './quiz.mjs'
 import { Journey, zones, launchTime, contactTime, tuning } from './ride.mjs'
 import { data, save, record, ranks, warning } from './records.js'
 import { bindControls } from './controls.js'
@@ -42,8 +42,7 @@ const journey = new Journey(
   },
   (stage) => {
     const q = deck[stage]
-    data.debutMask = (data.debutMask || 0) | (1 << stage)
-    data.recent = [...(data.recent || []), q.id].slice(-70)
+    data.recent = remember(data.recent, q.id)
     save()
     return q
   },
@@ -72,10 +71,9 @@ function start(stage = 0, practice = false, retry = false) {
   dismiss()
   audio.unlock()
   at = Date.now()
-  deck = bank.map((pool, i) => choose(pool, data.debutMask & (1 << i) ? data.recent || [] : []))
-  for (const [i, q] of deck.entries()) {
-    if (practice && i !== stage) continue
-    q.images?.forEach((src) => {
+  deck = practice ? { [stage]: choose(bank[stage], data.recent) } : deal(data.recent)
+  for (const q of Object.values(deck)) {
+    new Set(q.images).forEach((src) => {
       const img = new Image()
       img.src = src
     })

@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 480 480">
+  <defs>
+    <radialGradient id="sky" cx=".54" cy=".72" r=".83">
+      <stop stop-color="#ebfdff"/>
+      <stop offset=".62" stop-color="#99e7ff"/>
+      <stop offset="1" stop-color="#40baeb"/>
+    </radialGradient>
+    <g id="card">
+      <rect x="-59" y="-97" width="128" height="210" rx="3" fill="#144466" opacity=".32"/>
+      <rect x="-64" y="-105" width="128" height="210" rx="3" fill="#151720"/>
+      <rect x="-56" y="-97" width="112" height="188" fill="#fff5d6"/>
+    </g>
+    <g id="plum" fill="#eb3322" stroke="#581414" stroke-width="1.5">
+      <path d="M-6-8C-9-24 11-22 8-8C22-15 26 4 11 5C23 18 3 23 0 11C-8 24-22 15-12 4C-27-2-17-16-6-8Z"/>
+      <circle r="6" fill="#ffd056"/><path d="M0-7V7M-7 0H7M5-5-5 5M-5-5 5 5" stroke="#fff"/>
+    </g>
+    <path id="maple" d="M0-24 5-7 17-17 12-3 24-5 9 6 18 11 3 11 1 20-2 20-2 10-17 12-10 5-24-6-10-3-15-16-4-7Z" stroke="#7d1612" stroke-width="1.5"/>
+  </defs>
+  <rect width="480" height="480" fill="url(#sky)"/>
+  <g transform="translate(105 306) rotate(-10)">
+    <use xlink:href="#card"/>
+    <path fill="#f03723" d="M-56-97H56V91H-56Z"/>
+    <circle fill="#fffde2" cy="-38" r="45"/>
+    <path fill="#0f1424" d="M-56 3Q-17-21 56 45V91H-56Z"/>
+    <path fill="#23496e" d="M-56 47Q-2 41 56 71V91H-56Z"/>
+    <path fill="none" stroke="#dab763" stroke-width="2" d="M-53 10Q-19-9 52 47M-53 16Q-15 1 52 52M-52 57Q-4 53 52 81"/>
+  </g>
+  <g transform="translate(240 257) rotate(2)">
+    <use xlink:href="#card"/>
+    <path d="M-56 76-56 51Q-15 41 5 7L-33-42-24-38-41-81-15-39 11-13 33-73 32-41 56-64 56-50 30-21 20 17Q-7 60-56 76" fill="#201822"/>
+    <path d="M-50 76Q-4 54 20 22M-46-9-21-23M11-42 23-60M-4-61-13-41" fill="none" stroke="#362137" stroke-width="4"/>
+    <use xlink:href="#plum" x="9" y="-70"/><use xlink:href="#plum" x="-27" y="-59"/>
+    <use xlink:href="#plum" x="34" y="-31"/><use xlink:href="#plum" x="-35" y="-20"/>
+    <use xlink:href="#plum" x="33" y="54"/><use xlink:href="#plum" x="-28" y="63"/>
+    <path d="M-47 50-20 16Q-18 1 6-3 10-25 31-16L46-19 34-10Q35 19 1 24Z" fill="#7f973e" stroke="#231725" stroke-width="3"/>
+    <path d="M14 3Q31 0 35-9Q30 13 0 23L-13 27Z" fill="#fff6da"/>
+    <circle cx="24" cy="-10" r="5" fill="#fff"/><circle cx="25" cy="-10" r="2.7"/>
+    <path d="M-23 20Q-7-6 10 4Q7 16-23 20" fill="#395842"/>
+  </g>
+  <g transform="translate(380 312) rotate(11)">
+    <use xlink:href="#card"/>
+    <path d="M-56-97H56V-42L39-33 20-50-22-39-56-27Z" fill="#0f2232"/>
+    <path d="M-56-24Q-5-39 56-25V36L0 55-56 24Z" fill="#124a76"/>
+    <path d="M-56-13Q-23-20 11-11T56-11M-56-6Q-23-13 11-4T56-4M-56 17Q-32 10 2 20T56 18" stroke="#fbefcf" stroke-width="2.8" fill="none"/>
+    <g fill="#ec271c">
+      <use xlink:href="#maple" x="-29" y="-66"/>
+      <use xlink:href="#maple" transform="translate(28 -60) rotate(30)"/>
+      <use xlink:href="#maple" transform="translate(-23 18) rotate(18) scale(.8)"/>
+      <use xlink:href="#maple" transform="translate(24 -9) rotate(38) scale(.8)" fill="#ff9621"/>
+      <use xlink:href="#maple" transform="translate(-3 -36) scale(.8)" fill="#ff9123"/>
+    </g>
+    <path d="M-56 30Q-25 64 56 28V91H-56Z" fill="#dd2b23"/>
+    <path d="M-56 44Q-18 79 56 42V76Q-11 97-56 67Z" fill="#151720"/>
+    <path d="M-56 47Q-18 83 56 45" fill="none" stroke="#fed85b" stroke-width="3"/>
+  </g>
+</svg>

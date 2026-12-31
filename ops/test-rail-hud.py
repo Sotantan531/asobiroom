@@ -4,8 +4,8 @@ Serve the checkout at 127.0.0.1:3022. Use test-treasure-rail.py to test the full
 from playwright.sync_api import sync_playwright
 
 URL = 'http://127.0.0.1:3022/treasure-rail/'
-SIZES = [(1920,1080), (1366,768), (844,390), (390,844), (667,375), (375,667),
-         (768,1024), (1024,768), (320,568)]
+SIZES = [(1920,1080), (1366,768), (1280,800), (844,390), (390,844), (667,375), (375,667),
+         (768,1024), (1024,768), (820,820), (480,270), (320,568)]
 
 # The real DOM, stylesheet, HUD, bank and image paths. Avoid GPU load
 # so that every possible prompt can be checked in every viewport.
@@ -21,7 +21,7 @@ window.display = input => { Object.assign(s,input); hud.draw(s) }
 display({})
 """
 
-CHECK = """
+CHECK = r"""
 async () => {
   const bad = []
   function check(test, tag) {
@@ -44,6 +44,8 @@ async () => {
     check(el.scrollWidth <= el.clientWidth+1, el.id + ' text overflow')
   }
   const timer = document.querySelector('#timer')
+  const tally = document.querySelector('#progress')
+  const tallyDone = () => [...tally.querySelectorAll('.done')].map(el=>+el.textContent)
   check(!document.querySelector('#intro'), 'unexpected stage banner')
   const locations = [...document.querySelectorAll('#stages button')]
   check(locations.length === 5 && zoneNames.every((name,i)=>locations[i].textContent.includes(name)),
@@ -57,6 +59,9 @@ async () => {
               'unexpected stage title '+stage)
         check(document.querySelector('#progress [aria-current]')?.textContent===String(stage+1),
               'progress '+stage)
+        check(tallyDone().length===(practice?0:stage), 'only completed questions count '+stage)
+        check([...tally.children].every(el=>getComputedStyle(el).backgroundImage==='none'),
+              'no frames behind the tally')
       }
     }
     const chains = document.querySelector('#chains')
@@ -85,6 +90,9 @@ async () => {
     if (!practice) check(card.style.transform.includes('rotateX'), 'hinge motion')
     display({age:.64})
     check(!card.hidden && question.hidden && timer.hidden, 'slam first')
+    const wood = getComputedStyle(card,'::before')
+    check(wood.backgroundImage.includes('/timber.webp') && wood.borderImageSource==='none' &&
+          wood.borderWidth==='0px', 'plain wood in both orientations')
     display({age:.82})
     check(!question.hidden && question.textContent===s.q.q, 'question text')
     display({age:2.319})
@@ -114,6 +122,15 @@ async () => {
   const boxes = items.map(bounds)
   const [upper,lower] = [...document.querySelectorAll('#chains i')].map(el=>el.getBoundingClientRect())
   const [,panel,,digit,pause] = boxes
+  const buttons = [...document.querySelectorAll('#controls button')]
+  check(buttons.every(b=>getComputedStyle(b,'::after').backgroundImage.includes('answer.svg')),
+        'studded metal frames on both choices')
+  check(Math.abs(panel.width-panel.height)<1 && Math.abs(boxes[2].width-boxes[2].height)<1,
+        'square choices')
+  for (const pseudo of ['::before','::after']) {
+    check(parseFloat(getComputedStyle(document.querySelector('#question'),pseudo).width)>0,
+          'board arrows '+pseudo)
+  }
   const centerY=(digit.top+digit.bottom)/2
   check(getComputedStyle(timer).backgroundImage.includes('count.svg'), 'countdown loaded')
   check(Math.abs(centerY-(panel.top+panel.bottom)/2)<1, 'digit centered on panels')
@@ -132,7 +149,18 @@ async () => {
       check(el.scrollWidth <= el.clientWidth+1 && el.scrollHeight <= el.clientHeight+1, [q.id,el.className])
     }
     check(imgs.every(img=>img.hidden===!q.images), q.id + ' images')
+    check(buttons.every((el,i)=>el.getAttribute('aria-label')===q.options[i] &&
+          el.querySelector('b').textContent===q.options[i]), q.id+' option text')
   }
+  display({q:all.find(q=>q.id==='greeting')})
+  await Promise.all(imgs.map(img=>img.decode()))
+  imgs[1].dispatchEvent(new Event('error'))
+  check(imgs.every(img=>img.hidden && !img.hasAttribute('src')), 'both photos removed on error')
+  check(buttons.every((el,i)=>el.innerText.replace(/\s/g,'')===s.q.options[i]),
+        'answer labels intact after error')
+  display({q:all.find(q=>q.id==='deck')})
+  await Promise.all(imgs.map(img=>img.decode()))
+  check(imgs.every(img=>!img.hidden && img.naturalWidth>0), 'pictures restored on next question')
   for(const [side,age] of [[-1,0],[1,4.999]]) {
     display({phase:'ANSWERING', stage:3, age, remain:5-age, side:0})
     const chosen = document.querySelector(side===1?'#right':'#left')
@@ -172,6 +200,22 @@ async () => {
   check(document.querySelector('#controls').hidden && document.querySelector('#reveal').hidden,'timeout end')
   const banner = document.querySelector('#reveal')
   const progress = document.querySelector('#hud')
+  for(const practice of [false,true]){
+    for(const stage of zoneNames.keys()){
+      display({phase:'ANSWER_LOCKED',age:.8,side:-1,practice,stage})
+      check(!progress.hidden && !tallyDone().includes(stage+1), 'no reveal at lock '+stage)
+      display({phase:'CORRECT',age:.45})
+      const done = practice ? [stage+1] : Array.from({length:stage+1},(_,i)=>i+1)
+      check(!progress.hidden && String(tallyDone())===String(done), 'show completed marks '+stage)
+      check(tally.getAttribute('aria-label').includes(done.length+'問正解'), 'correct total '+stage)
+      check(getComputedStyle(tally.children[stage]).backgroundColor==='rgb(221, 20, 51)',
+            'correct answer turns red')
+    }
+  }
+  display({phase:'FINISH',stage:4,practice:false})
+  check(!progress.hidden && tallyDone().length===5, 'all five visible at the treasure')
+  display({phase:'RUNNING',stage:0})
+  check(tallyDone().length===0, 'fresh tally on replay')
   for (const phase of ['PLUNGE','RESCUE']) {
     for (const age of (phase==='PLUNGE'?[0,0.8,1.78,2.039]:[0,.45,1.46,2.359])) {
       display({phase,stage:3,age,practice:true,side:1})
@@ -260,6 +304,13 @@ async () => {
       hud.result({name:'探検家',practice:false,stage:4,score:8544,best:8544,clears:1,history})
       check(!summary.hidden && summary.textContent==='5 / 5 問正解　8,544 pt', 'score summary')
       check(document.querySelectorAll('#log small').length===5, 'answer explanations')
+      const log = document.querySelector('#log')
+      check(log.scrollTop===0, 'all correct starts at the first explanation')
+      hud.close()
+      history[4] = {...all.find(q=>q.id==='island-count'),ok:false,side:1}
+      hud.result({practice:false,stage:4,score:7150,best:8544,clears:1,history})
+      check(log.lastElementChild.querySelector('small')?.textContent===history[4].note &&
+            log.scrollHeight-log.scrollTop<=log.clientHeight+1, 'show the missed comparison on entry')
     }
     else hud.open(kind)
     bounds('#overlay')

@@ -1,4 +1,5 @@
 import { cues, panelTime, tuning, gameOverAt } from './ride.mjs'
+import { answerLines } from './quiz.mjs'
 // All ride choreography uses the game's own clock, including a pause or a dropped frame.
 const $ = (id) => document.getElementById(id)
 const show = (id, on) => {
@@ -52,22 +53,37 @@ function question(text) {
 
 function answers(q) {
   question(q.q)
+  const signs = $('controls')
+  signs.dataset.tone = q.tone || ''
+  signs.dataset.art = q.art || ''
+  const clearPhoto = (photo) => {
+    photo.hidden = true
+    photo.removeAttribute('src')
+    photo.parentElement.style.removeProperty('--photo')
+  }
+  // If either download fails, keep both choices readable and equally prominent.
+  const fallback = () => signs.querySelectorAll('img').forEach(clearPhoto)
   for (const [i, id] of answerIds.entries()) {
     const option = q.options[i]
     const button = $(id)
     const label = button.querySelector('b')
-    label.textContent = option
-    const width = glyphs(option)
+    const lines = q.images && q.art !== 'caption' ? [option] : answerLines(option)
+    label.replaceChildren(...lines.map((line) => child('span', line)))
+    button.setAttribute('aria-label', option)
+    const width = Math.max(...lines.map(glyphs))
     label.className = width <= 3 ? 'short' : width >= 6 ? 'long' : ''
     label.style.setProperty('--length', Math.max(1.5, width))
     const photo = button.querySelector('img')
-    photo.hidden = !q.images?.[i]
-    // When a download fails leave a full-size readable text choice.
-    photo.onerror = () => {
-      photo.hidden = true
+    const src = q.images?.[i]
+    if (!src) {
+      clearPhoto(photo)
+      continue
     }
-    if (!photo.hidden) photo.src = q.images[i]
-    else photo.removeAttribute('src')
+    photo.onerror = fallback
+    photo.hidden = false
+    photo.src = src
+    if (q.art === 'wide') photo.parentElement.style.setProperty('--photo', 'url(' + src + ')')
+    else photo.parentElement.style.removeProperty('--photo')
   }
 }
 
@@ -267,7 +283,7 @@ export function createHud(zones) {
     $('progress').append(plate)
     return plate
   })
-  let lastPhase, lastStage, lastBest, lastQuestion
+  let lastPhase, lastStage, lastPractice, lastBest, lastQuestion
 
   function open(id) {
     const settings = id === 'settings'
@@ -340,7 +356,8 @@ export function createHud(zones) {
     show('review', practice)
     $('result').querySelector('[data-ranks]').hidden = practice
     open('result')
-    $('log').scrollTop = 0
+    // On a loss the last explanation is the one the player needs right away.
+    $('log').scrollTop = won ? 0 : $('log').scrollHeight
   }
 
   function draw({ phase, stage, practice, age, remain, side, q, best, skip, reduced, comfort }) {
@@ -349,7 +366,7 @@ export function createHud(zones) {
       playing = !home && phase !== 'RESULT'
     const panels = ['QUESTION_INTRO', 'ANSWERING', 'ANSWER_LOCKED'].includes(phase)
     const correct = phase === 'CORRECT'
-    const changed = phase !== lastPhase || stage !== lastStage
+    const changed = phase !== lastPhase || stage !== lastStage || practice !== lastPractice
     if (changed) {
       $('app').dataset.scene = phase
       show('loading', false)
@@ -359,12 +376,17 @@ export function createHud(zones) {
       show('prompt', panels)
       if (!panels) show('controls', false)
       show('timer', phase === 'ANSWERING')
-      show('hud', playing && (panels || phase === 'RUNNING'))
+      const secured = correct || phase === 'TRANSITION' || phase === 'FINISH'
+      show('hud', playing && (panels || phase === 'RUNNING' || secured))
       show('practiceTag', practice)
       show('reveal', false)
       show('stamp', correct)
       if (playing) {
-        const secured = correct || phase === 'TRANSITION' || phase === 'FINISH'
+        const count = (practice ? 0 : stage) + Number(secured)
+        $('progress').setAttribute(
+          'aria-label',
+          practice ? '練習で' + count + '問正解' : '５問中' + count + '問正解',
+        )
         for (const [i, plate] of plates.entries()) {
           const done = (i < stage && !practice) || (i === stage && secured)
           plate.className = done ? 'done' : i === stage ? 'current' : ''
@@ -418,6 +440,7 @@ export function createHud(zones) {
     }
     lastPhase = phase
     lastStage = stage
+    lastPractice = practice
   }
   return { open, close: () => dialog.close(), draw, result, ranking }
 }

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 500 300">
+  <defs>
+    <linearGradient id="gold" x2=".25" y2="1">
+      <stop stop-color="#fff6b2"/><stop offset=".5" stop-color="#ffc849"/><stop offset="1" stop-color="#b76a1a"/>
+    </linearGradient>
+    <pattern id="grid" width="25" height="25" patternUnits="userSpaceOnUse">
+      <rect width="25" height="25" fill="#142d3e" stroke="#274659"/>
+    </pattern>
+    <linearGradient id="alloy" x2=".85" y2=".7"><stop stop-color="#70818c" offset="0"/><stop stop-color="#f3fcff" offset="0.25"/><stop stop-color="#a9b8c7" offset="0.5"/><stop stop-color="#ffffff" offset="0.75"/><stop stop-color="#6c818e" offset="1"/></linearGradient>
+  </defs>
+  <rect height="300" width="500" fill="url(#grid)"/>
+  <g transform="translate(250 150)" stroke-linejoin="round" stroke-linecap="round"><g transform="translate(-56 1)"><g transform="rotate(19)"><path d="M-12 -106V95L0 133 12 95V-106Z" fill="url(#alloy)" stroke="#f3fcff" stroke-width="2"/><ellipse cy="-105" rx="34" ry="15" fill="url(#alloy)" stroke="#f3fcff" stroke-width="3"/><path d="M-28-110Q-2-124 27-110" fill="none" stroke="#f3fcff" stroke-width="4"/></g></g><g transform="translate(51 1)"><g transform="rotate(39)"><path d="M-12 -106V95L0 133 12 95V-106Z" fill="url(#alloy)" stroke="#f3fcff" stroke-width="2"/><ellipse cy="-105" rx="34" ry="15" fill="url(#alloy)" stroke="#f3fcff" stroke-width="3"/><path d="M-28-110Q-2-124 27-110" fill="none" stroke="#f3fcff" stroke-width="4"/></g></g></g>
+</svg>
