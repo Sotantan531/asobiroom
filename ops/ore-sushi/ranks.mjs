@@ -6,6 +6,14 @@ export const week = (now) => Math.floor((now + 9 * 3600000 - 4 * day) / (7 * day
 const isFish = (n) => Number.isInteger(n) && n >= 0 && n < dishes.length
 const validId = (value) =>
   typeof value === 'string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(value)
+// Count complete higher bands, then just the strictly higher point values
+// within our own band. Preserve competition ranking even for large ties.
+export const rankSQL = `SELECT 1+
+  coalesce((SELECT sum(players) FROM sushi_dev_bands WHERE band>mine.score/256),0)+
+  coalesce((SELECT sum(c.value) FROM json_each(
+    (SELECT points FROM sushi_dev_bands WHERE band=mine.score/256)
+  ) c WHERE CAST(c.key AS INTEGER)>mine.score),0) AS rank
+  FROM sushi_dev_best mine WHERE period=0 AND board=-1 AND player=?`
 async function readEntry(req, limit) {
   if (!req.body || Number(req.headers.get('Content-Length')) > limit) return null
   const reader = req.body.getReader(),
@@ -125,39 +133,41 @@ export async function ranks(req, db, now = Date.now()) {
   if (!entry || now - entry.started > day || now - entry.started + 1800 < ticks * STEP * 1000) return bad()
   const run = verify(fish, ticks, inputs, score)
   if (!run) return bad()
-  // Only one racing delivery can claim this ticket.
-  const claimed = await query(
-    'UPDATE sushi_dev_runs SET finished=?,score=?,laps=?,avoids=?,ticks=? WHERE ticket=? AND finished IS NULL',
-    now,
-    score,
-    run.laps,
-    run.avoids,
-    ticks,
-    ticket,
-  ).run()
-  if (!claimed.meta.changes) return bad()
+  // D1 executes the batch as a single transaction. Read the still-open
+  // ticket in each upsert, then consume it in that same batch. A concurrent
+  // delivery cannot write a second result, and a failed batch is retryable.
   const writes = []
   for (const period of [0, week(now)])
     for (const board of [-1, fish]) {
       writes.push(
         query(
-          'INSERT INTO sushi_dev_best(period,board,player,name,fish,score,created) VALUES(?,?,?,?,?,?,?) ON CONFLICT(period,board,player) DO UPDATE SET name=excluded.name,fish=excluded.fish,score=excluded.score,created=excluded.created WHERE excluded.score>sushi_dev_best.score',
+          `INSERT INTO sushi_dev_best(period,board,player,name,fish,score,created)
+           SELECT ?,?,player,?,fish,?,? FROM sushi_dev_runs WHERE ticket=? AND finished IS NULL
+           ON CONFLICT(period,board,player) DO UPDATE SET name=excluded.name,
+           fish=excluded.fish,score=excluded.score,created=excluded.created
+           WHERE excluded.score>sushi_dev_best.score`,
           period,
           board,
-          player,
           name,
-          fish,
           score,
           now,
+          ticket,
         ),
       )
     }
   writes.push(
     query(
-      'SELECT 1+COUNT(*) AS rank FROM sushi_dev_best WHERE period=0 AND board=-1 AND score>(SELECT score FROM sushi_dev_best WHERE period=0 AND board=-1 AND player=?)',
-      player,
+      'UPDATE sushi_dev_runs SET finished=?,score=?,laps=?,avoids=?,ticks=? WHERE ticket=? AND finished IS NULL RETURNING 1 AS accepted',
+      now,
+      score,
+      run.laps,
+      run.avoids,
+      ticks,
+      ticket,
     ),
+    query(rankSQL, player),
   )
   const result = await db.batch(writes)
+  if (!result.at(-2).results[0]?.accepted) return bad()
   return respond({ rank: result.at(-1).results[0].rank })
 }

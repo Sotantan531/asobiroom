@@ -163,14 +163,23 @@ export async function createClip({ last, highlights, audio, view, canvas, logo, 
     video.hidden = save.hidden = false
     note.textContent = '動画ができました。投稿はご自身で行えます。'
     close.textContent = '結果に戻る'
-    if (navigator.canShare) {
-      const data = { files: [new File([blob], name, { type: blob.type })] }
-      if (navigator.canShare(data)) {
+    // File sharing may be blocked by a browser policy even when the methods
+    // exist. The saved file and preview must stay available in that case.
+    if (navigator.canShare && navigator.share) {
+      try {
+        const data = { files: [new File([blob], name, { type: blob.type })] }
+        if (!navigator.canShare(data)) return
         send.hidden = false
-        send.onclick = () =>
-          navigator.share(data).catch((e) => {
-            if (e.name !== 'AbortError') note.textContent = '動画を保存してから共有してください。'
-          })
+        send.onclick = async () => {
+          try {
+            await navigator.share(data)
+          } catch (e) {
+            if (e.name !== 'AbortError' && dialog.open)
+              note.textContent = '動画を保存してから共有してください。'
+          }
+        }
+      } catch {
+        send.hidden = true
       }
     }
   }

@@ -1,7 +1,8 @@
 """Create and decode an actual local highlight, with real clocks and Web Audio.
-Usage: python ops/ore-sushi/video.py /tmp/ore-video [mute|expert]
+Usage: python ops/ore-sushi/video.py /tmp/ore-video [mute|expert|fallback]
 The expert exercise advances inputs through 12 laps at the fixed timestep.
 It does not submit the controlled run or change its score.
+The fallback case disables VideoEncoder and stubs Web Share. It never posts.
 """
 
 import json
@@ -13,9 +14,10 @@ from playwright.sync_api import sync_playwright
 out = Path(sys.argv[1])
 out.mkdir(exist_ok=True, parents=True)
 mode = sys.argv[2] if len(sys.argv) > 2 else "normal"
-assert mode in ("mute", "normal", "expert")
+assert mode in ("mute", "normal", "expert", "fallback")
 mute = mode == "mute"
 expert = mode == "expert"
+fallback = mode == "fallback"
 score_text = "21,085 点" if expert else "28 点"
 frames = 321 if expert else 207
 url = "http://127.0.0.1:4319/dev/ore-sushi/"
@@ -46,6 +48,16 @@ with sync_playwright() as p:
         + json.dumps(settings)
         + "));window.open=url=>window.intent=url"
     )
+    if fallback:
+        page.add_init_script("""Object.defineProperty(window, 'VideoEncoder', {value:undefined})
+          window.shareCalls=[]
+          navigator.canShare=()=>true
+          navigator.share=async data=>{shareCalls.push(data.files[0].name)}
+        """)
+    elif mute:
+        # A blocked file-share API should not break the download.
+        page.add_init_script("""navigator.canShare=()=>{throw Error('blocked')}
+            navigator.share=()=>{throw Error('unexpected call')}""")
     errors = []
 
     def handle(r):
@@ -163,17 +175,46 @@ window.expert = ()=>{
     clip = out / file.value.suggested_filename
     file.value.save_as(clip)
     print(clip.name, clip.stat().st_size)
+    if fallback:
+        assert page.evaluate("shareCalls") == []
+        page.tap("#send-clip")
+        assert page.evaluate("shareCalls") == [clip.name]
+    if mute:
+        assert not page.locator("#send-clip").is_visible()
     page.evaluate("document.querySelector('#preview').play()")
     page.wait_for_function("document.querySelector('#preview').currentTime>.25")
     page.screenshot(path=out / "portrait.png")
-    for w, h in [(844, 390), (320, 568), (568, 320), (1280, 720)]:
+    cdp = page.context.new_cdp_session(page)
+    for w, h, safe in [
+        (844, 390, (0, 47, 21, 47)),
+        (320, 568, (0, 0, 0, 0)),
+        (568, 320, (0, 0, 0, 0)),
+        (393, 852, (59, 0, 34, 0)),
+        (1280, 720, (0, 0, 0, 0)),
+    ]:
         page.set_viewport_size({"width": w, "height": h})
+        cut = dict(zip(("top", "right", "bottom", "left"), safe))
+        cdp.send(
+            "Emulation.setSafeAreaInsetsOverride",
+            {"insets": cut | {k + "Max": v for k, v in cut.items()}},
+        )
         page.wait_for_timeout(150)
         bounds = page.locator("#movie").evaluate(
             "e=>[e.clientHeight,e.scrollHeight,e.clientWidth,e.scrollWidth]"
         )
         print("bounds", w, h, bounds)
         assert bounds[1] <= bounds[0] + 1 and bounds[3] <= bounds[2] + 1
+        for item in ("#preview", "#download", "#send-clip", "#cancel-clip"):
+            loc = page.locator(item)
+            if not loc.is_visible():
+                continue
+            x, y, right, bottom, clip_text = loc.evaluate(
+                """e=>{const r=e.getBoundingClientRect()
+                 return [r.x,r.y,r.right,r.bottom,e.scrollWidth>e.clientWidth+1]}"""
+            )
+            assert not clip_text, item
+            assert cut["left"] <= x < right <= w - cut["right"]
+            assert cut["top"] <= y < bottom <= h - cut["bottom"]
         page.screenshot(path=out / ("viewport-" + str(w) + ".png"))
     page.click("#cancel-clip")
     page.wait_for_function("!document.querySelector('#preview').getAttribute('src')")
@@ -201,6 +242,11 @@ window.expert = ()=>{
     )["streams"]
     video = next(s for s in streams if s["codec_type"] == "video")
     print([(s["codec_name"], s.get("nb_read_frames")) for s in streams])
+    if fallback:
+        assert int(video["nb_read_frames"]) >= 4
+        assert any(s["codec_type"] == "audio" for s in streams)
+        print("MediaRecorder, simulated file share and retry PASS")
+        sys.exit(0)
     assert video["codec_name"] == "h264" and video["avg_frame_rate"] == "24/1"
     assert (
         int(video["nb_read_frames"]) == frames

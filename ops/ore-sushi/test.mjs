@@ -1,9 +1,8 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { DatabaseSync } from 'node:sqlite'
-import { readFileSync } from 'node:fs'
+import { memoryDb } from './memory-db.mjs'
 import { Run, LENGTH, STEP, LIMIT, track, seats, plan, types, speed, epithet } from '../../ore-sushi/rules.js'
-import { ranks, verify, week } from './ranks.mjs'
+import { ranks, verify, week, rankSQL } from './ranks.mjs'
 import { bonusCue } from '../../ore-sushi/highlights.js'
 
 test('simultaneous dodge feedback includes both rewards only for that step of that run', () => {
@@ -127,21 +126,7 @@ test('JST week boundary', () => {
   const midnight = Date.parse('2027-01-04T00:00:00+09:00')
   assert.equal(week(midnight), week(midnight - 1) + 1)
 })
-const db = new DatabaseSync(':memory:')
-db.exec(readFileSync(new URL('schema.sql', import.meta.url), 'utf8'))
-const d1 = {
-  prepare(sql) {
-    const stmt = db.prepare(sql)
-    return {
-      bind: (...args) => ({
-        first: () => stmt.get(...args),
-        all: () => ({ results: stmt.all(...args) }),
-        run: () => ({ meta: stmt.run(...args) }),
-      }),
-    }
-  },
-  batch: async (queries) => queries.map((q) => q.all()),
-}
+const { sql: db, DB: d1 } = memoryDb()
 let now = Date.parse('2027-01-01T01:45:00Z')
 const post = (path, data) =>
   ranks(
@@ -266,11 +251,13 @@ test('indexed top-20 and rank selection, with no sort buffer on the hot query', 
   const top = plan(
     'SELECT name, score, fish FROM sushi_dev_best WHERE period=0 AND board=-1 ORDER BY score DESC,created LIMIT 20',
   )
-  const better = plan('SELECT COUNT(*) FROM sushi_dev_best WHERE period=0 AND board=-1 AND score>100')
+  const better = plan(rankSQL.replace('?', "'abc'"))
   const recent = plan("SELECT COUNT(*) FROM sushi_dev_runs WHERE player='abc' AND started>0")
   assert.match(top, /sushi_dev_order/)
   assert.doesNotMatch(top, /TEMP B-TREE/)
-  assert.match(better, /COVERING INDEX sushi_dev_order/)
+  assert.match(better, /SEARCH mine USING INDEX/)
+  assert.match(better, /SEARCH sushi_dev_bands USING INTEGER PRIMARY KEY/)
+  assert.doesNotMatch(better, /SCAN (mine|sushi_dev_best|sushi_dev_bands)/)
   assert.match(recent, /COVERING INDEX sushi_dev_recent/)
 })
 
