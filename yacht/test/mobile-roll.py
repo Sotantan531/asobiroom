@@ -1,5 +1,5 @@
-"""Run after node build.mjs --release. Real Chromium touch, WebGL and Rapier.
-Only the local Pages files are reachable. All fault injection lives here.
+"""Run after node build.mjs --release or with YACHT_TEST_DEV=1 after npm run build.
+Only local files are reachable. All fault injection lives here.
 YACHT_PUBLIC_ROOT can point to the extracted Pages artifact.
 """
 
@@ -12,7 +12,9 @@ from threading import Thread
 from playwright.sync_api import sync_playwright
 from polling import until
 
-root = Path(os.getenv('YACHT_PUBLIC_ROOT', Path(__file__).resolve().parents[2]))
+dev = os.getenv('YACHT_TEST_DEV') == '1'
+root = (Path(__file__).resolve().parents[1] / 'dist/public' if dev else
+        Path(os.getenv('YACHT_PUBLIC_ROOT', Path(__file__).resolve().parents[2])))
 hooks = """
 const key = 'asobiroom.yacht.v1.'
 localStorage.setItem(key+'learned','true')
@@ -38,6 +40,11 @@ window.Worker=class extends worker {
     this.addEventListener('message', e => {
       if (!e.data.result?.faces) return
       qa.hands.push(e.data.result.faces)
+      if (qa.stale) {
+        // Simulate an old cached throwing module that ignored the version.
+        delete e.data.result.version
+        e.data.result.faces = e.data.result.faces.map(x => 7 - x)
+      }
       if (qa.dropReply) {
         qa.dropReply=false
         e.stopImmediatePropagation()
@@ -57,6 +64,8 @@ AudioContext.prototype.getOutputTimestamp=function() {
 AudioContext.prototype.createStereoPanner=undefined
 Object.defineProperty(navigator,'vibrate',{value:()=>{throw new Error('No vibration')}})
 """
+if dev:
+    hooks = hooks.replace('asobiroom.yacht.v1.', 'asobiroom.dev.yacht.v1.')
 
 
 class Quiet(SimpleHTTPRequestHandler):
@@ -76,7 +85,7 @@ def start(browser, no_worker=False):
     p.context.route('**/*', lambda r: r.continue_() if r.request.url.startswith(base) else r.abort())
     p.on('pageerror', lambda e: errors.append(str(e)))
     p.add_init_script(hooks + ('qa.noWorker=true' if no_worker else ''))
-    p.goto(base + 'yacht/')
+    p.goto(base if dev else base + 'yacht/')
     p.wait_for_selector('#loading', state='hidden')
     p.tap('#solo')
     p.wait_for_selector('#roll:enabled')
@@ -95,6 +104,25 @@ def finished(p, n):
 
 def gestures(p):
     client = p.context.new_cdp_session(p)
+
+    if dev:
+        # Deliver a queued cancellation immediately after the fallback timer
+        # fires, before the browser has had a chance to present a new frame.
+        assert p.evaluate("""() => {
+          const clock=AsobiRoom.clock, schedule=clock.setTimeout
+          const finger={pointerId:12,pointerType:'touch',isPrimary:true,button:0,bubbles:true}
+          let fallback
+          clock.setTimeout=(fn,ms,...args)=>{
+            if(ms===2000){fallback=fn;return 0}
+            return schedule(fn,ms,...args)
+          }
+          try {
+            roll.dispatchEvent(new PointerEvent('pointerdown',finger))
+            fallback()
+            window.dispatchEvent(new PointerEvent('pointercancel',finger))
+            return !roll.disabled && !qa.calls.length
+          } finally {clock.setTimeout=schedule}
+        }""")
 
     def touch(op, *pts):
         client.send(
@@ -115,7 +143,7 @@ def gestures(p):
             touch('End')
             if cancel == 'Pause':
                 p.evaluate('AsobiRoom.resume()')
-        assert p.evaluate("!roll.disabled && !roll.classList.contains('charge') && !qa.calls.length")
+        assert p.evaluate("!roll.disabled && !roll.classList.contains('charge') && !qa.calls.length"), cancel
     print('Touch cancellation, pause and blur consume no throw', flush=True)
 
     # The captured pointer goes away, and the touch ends far off the button.
@@ -129,6 +157,7 @@ def gestures(p):
     state = p.evaluate('[qa.afterEnd,qa.calls.length,qa.timestamps]')
     assert state == [False, 1, 1], state
     assert hand['dice'] == p.evaluate('qa.hands[0]')
+    assert p.evaluate('qa.calls[0].version===3')
     print('Touchend alone releases the cup, missing audio timestamp is harmless', flush=True)
 
     p.keyboard.press('2')
@@ -171,6 +200,16 @@ def gestures(p):
     print('Lost animation frame, scoring and next turn PASS', flush=True)
 
 
+def stale_module(p):
+    p.evaluate('qa.stale=true')
+    p.tap('#roll')
+    hand = finished(p, 1)
+    assert p.evaluate("qa.calls.length===1 && qa.hands.length===1 && qa.calls[0].version===3")
+    assert p.evaluate("performance.getEntriesByType('resource').some(r=>r.name.includes('thrower.js') && r.name.includes('retry='))")
+    assert hand['dice'] == p.evaluate('qa.hands[0]')
+    print('Stale worker ignored, exact input recovered by a fresh module PASS', flush=True)
+
+
 def retry(p):
     p.route('**/rapier.wasm', lambda r: r.abort())
     # The third die in the deterministic opening arrangement can also throw.
@@ -187,7 +226,7 @@ def retry(p):
         """async input=>{
         const module=await import('./compiled/thrower.js?check')
         return (await module.compute({...input,count:5})).faces
-    }""",
+        }""".replace('./compiled/', './' if dev else './compiled/'),
         pending,
     )
     assert hand['dice'] == expected and not p.evaluate('AsobiRoom.clock.paused')
@@ -216,7 +255,7 @@ with (
     )
     print('Chromium', browser.version, flush=True)
     try:
-        for scenario in [gestures, retry]:
+        for scenario in [gestures, stale_module, retry]:
             p = start(browser, no_worker=scenario is retry)
             try:
                 scenario(p)

@@ -1,6 +1,6 @@
 /**
  * Repeatable distribution audit. Run separately from short CI checks:
- * node test/physics-sample.ts [fullThrows=10000] [partialThrowsEach=1000]
+ * node test/physics-sample.ts [fullThrows=10000] [partialThrowsEach=1000] [offset=0]
  * node test/physics-sample.ts --single (independent follow-up, 10,000 more seeds)
  * node test/physics-sample.ts --control (second follow-up, next 10,000 seeds)
  *
@@ -11,10 +11,10 @@ import assert from 'node:assert/strict'
 import { initPhysics, simulate } from '../src/physics.ts'
 
 const seed0 = 0x71ceadf9
-let seed = seed0
-const offset = process.argv[2] === '--single' ? 14000 : process.argv[2] === '--control' ? 24000 : 0
-const single = offset > 0
-if (single) seed = (seed0 + offset * 0x9e3779b9) >>> 0
+const single = process.argv[2] === '--single' || process.argv[2] === '--control'
+const offset = single ? (process.argv[2] === '--single' ? 14000 : 24000) : Number(process.argv[4] ?? 0)
+assert(Number.isSafeInteger(offset) && offset >= 0 && offset < 2 ** 32)
+let seed = (seed0 + Math.imul(offset, 0x9e3779b9)) >>> 0
 const full = single ? 10000 : Number(process.argv[2] ?? 10000)
 const partial = Number(process.argv[3] ?? Math.floor(full / 10))
 assert(Number.isSafeInteger(full) && full > 0 && Number.isSafeInteger(partial) && partial > 0)

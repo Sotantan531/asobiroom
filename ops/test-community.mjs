@@ -515,6 +515,30 @@ test('Yacht historical best survives a valid lower match, forged replay, expired
   assert.equal(sql.prepare('SELECT count(*) n FROM sports_attempts').get().n,100);
 });
 
+test('a slow Yacht opening can still obtain its v3 ticket without a second start', async t => {
+  const db = fixture(t);
+  const {sandbox,player,traffic} = browser(db);
+  await player.ready();
+  const {setTimeout: delay} = await import('node:timers/promises');
+  const send = sandbox.fetch;
+  sandbox.fetch = async (url, options) => {
+    if (new URL(url).pathname === '/api/sports-ranks') {
+      // The first board render can delay delivery beyond the old 2.5s cutoff.
+      await delay(3000, undefined, {signal: options.signal});
+    }
+    return send(url, options);
+  };
+  const src = readFileSync(new URL('../sports-ranking.js', import.meta.url), 'utf8');
+  const startYacht = runInNewContext(src.replace(/^export /gm,'')+'\n;startYacht',sandbox);
+  const id = randomUUID();
+  const ticket = await startYacht(id, 3);
+  assert.equal(ticket.v, 3);
+  const starts = traffic.filter(x => x.route === '/api/sports-ranks');
+  assert.equal(starts.length, 1);
+  assert.equal(starts[0].data.id, id);
+  assert.equal(starts[0].data.physics, 3);
+});
+
 test('Yacht uploads survive offline play and stop on opt-out, leaving bowling enabled', async t => {
   const db = fixture(t);
   const {sandbox,player,connection,traffic,localStorage} = browser(db);

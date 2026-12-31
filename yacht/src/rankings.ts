@@ -1,6 +1,7 @@
 import { key, player, prefs, profile, read, save, update } from './common.ts'
 import type { Standing } from './protocol.ts'
 import type { Ticket } from './roll-input.ts'
+import { currentPhysics, isPhysicsVersion } from './dimensions.ts'
 import type { Session } from './storage.ts'
 
 const board = 'yacht-solo-v1'
@@ -13,7 +14,7 @@ type Entry = {
   proof?: Session['proof']
 }
 type Sports = {
-  startYacht(id: string): Promise<Ticket>
+  startYacht(id: string, physics: typeof currentPhysics): Promise<Ticket>
   submitSports(entry: Entry): Promise<{ queued: boolean; private?: boolean }>
   getSportsRankings(board: string): Promise<Standing[]>
   isSportsPending(id: string): boolean
@@ -37,7 +38,7 @@ const changed = () => window.dispatchEvent(new Event(boardEvent))
 async function sports(): Promise<Sports> {
   if (!__YACHT_PUBLIC__) throw Error('Private preview')
   if (!shared) {
-    const path = '/sports-ranking.js?v=yacht-rolls1'
+    const path = '/sports-ranking.js?v=yacht-rolls3'
     shared = (await import(path)) as Sports
   }
   return shared
@@ -86,19 +87,26 @@ export async function startRolls(s: Session): Promise<Ticket | undefined> {
     if (__YACHT_PUBLIC__) {
       const api = await sports()
       if (unavailable() || s.owner !== player()?.get().id) return
-      ticket = await api.startYacht(s.id)
+      ticket = await api.startYacht(s.id, currentPhysics)
     } else {
       const response = await fetch('./standings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal: AbortSignal.timeout(2500),
-        body: JSON.stringify({ action: 'start', board, mode: 'solo', id: s.id, playerId: deviceId() }),
+        body: JSON.stringify({
+          action: 'start',
+          board,
+          mode: 'solo',
+          id: s.id,
+          playerId: deviceId(),
+          physics: currentPhysics,
+        }),
       })
       if (!response.ok) return
       ticket = await response.json()
     }
     if (
-      ticket.v === 1 &&
+      isPhysicsVersion(ticket.v) &&
       Number.isSafeInteger(ticket.time) &&
       atob(ticket.draws).length === 64 &&
       atob(ticket.axes).length === 72

@@ -1,11 +1,25 @@
 import R from '@dimforge/rapier3d-compat'
-import { SPEC, upward } from './dimensions.ts'
+import {
+  currentPhysics,
+  isPhysicsVersion,
+  SPEC,
+  tuning,
+  upward,
+  type PhysicsVersion,
+  type Tuning,
+} from './dimensions.ts'
 export { SPEC, upward }
 
 export type Vector = { x: number; y: number; z: number }
 export type Rotation = Vector & { w: number }
 export type Pose = { position: Vector; rotation: Rotation }
-export type Frame = { time: number; dice: Pose[]; cup: Pose }
+export type Frame = {
+  time: number
+  dice: Pose[]
+  cup: Pose
+  /** Intermediate felt contacts before the next 120 Hz sample, by free die. */
+  landings?: Record<number, Pose & { time: number }>
+}
 export type Impact = {
   time: number
   kind: 'die' | 'felt' | 'wood' | 'cup'
@@ -16,7 +30,9 @@ export type Impact = {
 }
 export type Fault = 'escape' | 'tilt' | 'stack' | 'wall' | 'timeout'
 export type Recovery = { time: number; index: number; reason: Fault }
+export type ThrowInput = { seed: number; count: number; strength: number; version?: PhysicsVersion }
 export type Throw = {
+  version: PhysicsVersion
   faces: number[]
   frames: Frame[]
   impacts: Impact[]
@@ -96,12 +112,12 @@ function randomSpin(r: () => number, rms: number): Vector {
   return { x: radial * cos(angle), y: speed * y, z: radial * sin(angle) }
 }
 
-function tray(world: R.World) {
+function tray(world: R.World, settings: Tuning) {
   const { rail, flare, radius } = SPEC
   const felt = world.createCollider(
     panel(width / 2 + 0.008, 0.006, depth / 2 + 0.008, 0, -0.006, 0)
       .setFriction(0.31)
-      .setRestitution(0.465),
+      .setRestitution(settings.feltBounce),
   )
   function wall(x: number, z: number, ang: number, span: number) {
     const s = sin(ang / 2),
@@ -142,8 +158,7 @@ function cup(world: R.World) {
     R.RigidBodyDesc.kinematicPositionBased().setTranslation(0, 0.002 * scale, 0),
   )
   // Tangential staves and a floor form a hollow, open kinematic vessel.
-  const add = (shape: R.ColliderDesc) =>
-    world.createCollider(shape.setFriction(0.52).setRestitution(0.24), b)
+  const add = (shape: R.ColliderDesc) => world.createCollider(shape.setFriction(0.52).setRestitution(0.24), b)
   add(
     R.ColliderDesc.cylinder((cupBase * scale) / 2, (radius + leather) * scale).setTranslation(
       0,
@@ -174,15 +189,19 @@ function cup(world: R.World) {
 // Turn about a point inside the cup instead of sweeping its mouth across the
 // table. Lift the inverted cup clear first, then move it aside. The open
 // mouth releases the dice under gravity without any release impulse.
-function motion(r: () => number, strength: number) {
+function motion(r: () => number, strength: number, settings: Tuning) {
   const phase = 2 * PI * r(),
     amp = 0.82 + strength * 0.36,
     sideways = (r() - 0.5) * 0.036
-  return (time: number): Pose => {
+  return (seconds: number): Pose => {
+    const time = seconds * settings.cupRate
     const lift = smooth(time / 0.54),
       turn = smooth((time - 0.29) / 0.31)
     const back = smooth((time - 0.655) / 0.18),
-      shake = smooth(time / 0.1) * (1 - smooth((time - 0.29) / 0.18)) * amp
+      shake = smooth(time / 0.1) * (1 - smooth((time - settings.shakeFade) / 0.18)) * amp
+    // Clear the felt before using the full upstroke. The vertical shake
+    // fades into the tip so the lip doesn't bat a trailing die sideways.
+    const clearance = settings === tuning[1] ? 1 : smooth((time - 0.045) / 0.095)
     const wobble = time * 10 * PI + phase
     const x = -0.027 * sin(PI * turn) - 0.018 * lift - 0.22 * back + 0.004 * shake * sin(wobble)
     const y =
@@ -190,10 +209,10 @@ function motion(r: () => number, strength: number) {
       0.136 * lift +
       0.023 * (1 - cos(PI * turn)) +
       0.052 * smooth((time - 0.604) / 0.115) +
-      0.004 * shake * sin(wobble + 0.55)
+      settings.stroke * shake * clearance * sin(wobble + 0.55)
     const z = 0.009 * shake * cos(wobble) + sideways * 0.45 * turn
-    const a = (-PI * turn + 0.08 * shake * sin(wobble - 0.8) + 0.12 * back) * 0.5
-    const b = (0.09 * shake * cos(wobble) - sideways * turn * 4) * 0.5
+    const a = (-PI * turn + settings.roll * shake * sin(wobble - 0.8) + 0.12 * back) * 0.5
+    const b = (settings.pitch * shake * cos(wobble) - sideways * turn * 4) * 0.5
     return {
       position: { x, y, z },
       rotation: { x: sin(b) * cos(a), y: -sin(b) * sin(a), z: sin(a) * cos(b), w: cos(a) * cos(b) },
@@ -201,7 +220,8 @@ function motion(r: () => number, strength: number) {
   }
 }
 
-function load(world: R.World, r: () => number, count: number, strength: number) {
+const resinBounce = 0.4
+function load(world: R.World, r: () => number, count: number, strength: number, settings: Tuning) {
   // Rapier derives round-cuboid inertia from its small *core*. Give every
   // die the same centred, isotropic approximation of the full resin body.
   const inertia = (mass * ((2 * half - 0.0005) * scale) ** 2) / 6
@@ -211,7 +231,7 @@ function load(world: R.World, r: () => number, count: number, strength: number) 
     // A thin contact margin and additional impact substeps reduce overlap
     // while low friction on polished side faces discourages wedged dice.
     .setContactSkin(0.00018 * scale)
-    .setRestitution(0.4)
+    .setRestitution(resinBounce)
     .setFriction(0.085)
     .setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS)
     .setContactForceEventThreshold(0.26 * scale)
@@ -229,7 +249,7 @@ function load(world: R.World, r: () => number, count: number, strength: number) 
         .setRotation(randomRotation(r))
         .setLinvel((r() - 0.5) * 0.25 * scale, r() * 0.15 * scale, (r() - 0.5) * 0.25 * scale)
         .setAngvel(randomSpin(r, 17 + strength * 15))
-        .setAngularDamping(1.1)
+        .setAngularDamping(settings.angularDrag)
         .setLinearDamping(0.12)
         .setCcdEnabled(true)
         .setSoftCcdPrediction(0.005 * scale),
@@ -246,9 +266,7 @@ function pose(body: R.RigidBody): Pose {
 // Project onto rotated local +Y to measure distance from the base.
 function cupAxis(q: Rotation, x: number, y: number, z: number) {
   return (
-    2 * (q.x * q.y - q.w * q.z) * x +
-    (1 - 2 * (q.x * q.x + q.z * q.z)) * y +
-    2 * (q.y * q.z + q.w * q.x) * z
+    2 * (q.x * q.y - q.w * q.z) * x + (1 - 2 * (q.x * q.x + q.z * q.z)) * y + 2 * (q.y * q.z + q.w * q.x) * z
   )
 }
 
@@ -293,8 +311,7 @@ function insideCup(a: Vector, b: Vector, vessel: R.RigidBody) {
 // dice. Being flat alone is insufficient: a die may rest on a rail or another die.
 export function rest(pose: Pose, quiet: number, elapsed: number): number | Fault | null {
   const { position: p, rotation } = pose
-  if (p.y < -0.005 || Math.abs(p.x) > width / 2 + 0.013 || Math.abs(p.z) > depth / 2 + 0.013)
-    return 'escape'
+  if (p.y < -0.005 || Math.abs(p.x) > width / 2 + 0.013 || Math.abs(p.z) > depth / 2 + 0.013) return 'escape'
   if (quiet < SPEC.settleTicks) return elapsed >= 2.4 ? 'timeout' : null
   if (Math.abs(p.x) > width / 2 - half + 0.002 || Math.abs(p.z) > depth / 2 - half + 0.002) return 'wall'
   if (p.y > 2 * half) return 'stack'
@@ -303,7 +320,8 @@ export function rest(pose: Pose, quiet: number, elapsed: number): number | Fault
   return top.face
 }
 
-function relaunch(b: R.RigidBody, r: () => number, reason: Fault) {
+const pickupTicks = 10
+function relaunch(b: R.RigidBody, r: () => number, reason: Fault, settings: Tuning) {
   // Give a cocked die a small upward toss with a lateral component away from
   // the nearest rail. Only a die already outside the box is collected and
   // reintroduced above the adjacent edge. Never select or correct its face.
@@ -312,26 +330,49 @@ function relaunch(b: R.RigidBody, r: () => number, reason: Fault) {
     p = { x: Math.max(-0.06, Math.min(0.06, p.x)), y: 0.051, z: Math.max(-0.06, Math.min(0.06, p.z)) }
     b.setTranslation(internal(p), true)
   }
-  const vy = reason === 'escape' ? 0.94 : 0.64 + 0.12 * r()
-  const flight = (vy + Math.sqrt(vy * vy + 2 * SPEC.gravity * Math.max(0, p.y - half))) / SPEC.gravity
+  const { gravity } = settings
+  // A die on the table can be almost flush with the outside of the rail.
+  // Lift it first and build up the sideways velocity during the pickup.
+  // An immediate diagonal toss can hit the outside wall several times.
+  const pickup = settings.rebound && reason === 'escape' && p.y < SPEC.rail
+  const vy = pickup ? 1.3 : reason === 'escape' ? 0.94 : 0.64 + 0.12 * r()
+  const flight = (vy + Math.sqrt(vy * vy + 2 * gravity * Math.max(0, p.y - half))) / gravity
+  const lift = pickup ? pickupTicks / hz : 0
   const toward = (start: number, span: number) =>
-    Math.max(-0.75, Math.min(0.75, ((r() - 0.5) * span - start) / flight))
-  b.setLinvel(internal({ x: toward(p.x, 0.097), y: vy, z: toward(p.z, 0.06) }), true)
-  b.setAngvel(randomSpin(r, 30), true)
+    Math.max(-0.75, Math.min(0.75, ((r() - 0.5) * span - start) / (flight - lift / 2)))
+  const x = toward(p.x, 0.097),
+    z = toward(p.z, 0.06),
+    spin = randomSpin(r, 30)
+  if (pickup) {
+    b.setLinvel(internal({ x: 0, y: vy, z: 0 }), true)
+    b.setAngvel(zero, true)
+    b.addForce(internal({ x: (mass * x) / lift, y: 0, z: (mass * z) / lift }), true)
+    return spin
+  }
+  b.setLinvel(internal({ x, y: vy, z }), true)
+  b.setAngvel(spin, true)
 }
 
-export function simulate(seed: number, count: number, strength = 0.5, capture = true): Throw {
+export function simulate(
+  seed: number,
+  count: number,
+  strength = 0.5,
+  capture = true,
+  version: PhysicsVersion = currentPhysics,
+): Throw {
   if (
     !Number.isSafeInteger(seed) ||
     !Number.isInteger(count) ||
     count < 1 ||
     count > 5 ||
-    !Number.isFinite(strength)
+    !Number.isFinite(strength) ||
+    !isPhysicsVersion(version)
   )
     throw new RangeError('Invalid throw')
   strength = clamp(strength)
   const r = generator(seed)
-  const world = new R.World({ x: 0, y: -SPEC.gravity * scale, z: 0 })
+  const settings = tuning[version]
+  const world = new R.World({ x: 0, y: -settings.gravity * scale, z: 0 })
   const events = capture ? new R.EventQueue(true) : undefined
   world.timestep = 1 / hz
   world.lengthUnit = 2 * half * scale
@@ -342,28 +383,42 @@ export function simulate(seed: number, count: number, strength = 0.5, capture = 
     impacts: Impact[] = [],
     corrections: Recovery[] = []
   try {
-    const felt = tray(world),
+    const felt = tray(world, settings),
       vessel = cup(world),
-      path = motion(r, strength)
-    const bodies = load(world, r, count, strength)
+      path = motion(r, strength, settings)
+    const bodies = load(world, r, count, strength, settings)
     const map = new Map(bodies.map((b) => [b.collider(0).handle, b]))
     const cupParts = new Set(
       Array.from({ length: vessel.numColliders() }, (_, i) => vessel.collider(i).handle),
     )
-    const stable = bodies.map(() => 0),
+    const soft = bodies.map(() => false),
+      stable = bodies.map(() => 0),
       since = bodies.map(() => 0),
       faces = bodies.map(() => 0)
+    const { rimTick, rebound } = settings
+    const pickups = new Map<number, Vector>()
     let recovery = -100
     if (capture) frames.push({ time: 0, cup: pose(vessel), dice: bodies.map(pose) })
     for (let tick = 1; tick <= hz * 10; tick++) {
       const time = tick / hz
-      // Both solvers sample at 120 Hz. Finer steps while shaking (240 Hz)
-      // and during the first impacts (480 Hz) cover an approximately 1.5 m/s
-      // vertical arrival. The schedule never depends on the render cadence.
-      if (tick === 68) for (const b of bodies) b.setSoftCcdPrediction(0.0033 * scale)
-      const firstImpact = time > 0.555 && time < 0.79
-      const recoveryImpact = tick - recovery >= 12 && tick - recovery <= 26
-      const parts = firstImpact ? 4 : time < 0.97 || recoveryImpact ? 2 : 1
+      // Sample at 120 Hz. On the first descent, resolve the ~1.5 m/s
+      // arrival at 960 Hz instead of braking early on speculative contacts.
+      // Restore the wider margin before going back to coarser steps.
+      const landing = rebound && tick >= rimTick && tick < rebound.endTick
+      if (tick === rimTick || tick === rebound?.endTick) {
+        const prediction = landing ? rebound.prediction : 0.0033
+        for (const b of bodies) b.setSoftCcdPrediction(prediction * scale)
+      }
+      const firstImpact = time > settings.impactStart && time < settings.impactEnd
+      const age = tick - recovery
+      if (age === pickupTicks + 1) {
+        for (const [i, spin] of pickups) {
+          bodies[i].resetForces(true)
+          bodies[i].setAngvel(spin, true)
+        }
+      }
+      const recoveryImpact = age >= 12 && age <= (pickups.size ? 45 : 26)
+      const parts = landing ? 8 : firstImpact ? 4 : time < settings.fineUntil || recoveryImpact ? 2 : 1
       world.timestep = 1 / (hz * parts)
       for (let j = 1; j <= parts; j++) {
         if (time <= 1.16) {
@@ -389,26 +444,42 @@ export function simulate(seed: number, count: number, strength = 0.5, capture = 
           const speed = e.totalForceMagnitude() / (mass * hz * parts * scale)
           // Use the actual substep endpoint, not the next 120 Hz pose.
           const hit: Impact = { time: ((tick - 1) * parts + j) / (hz * parts), kind, x, speed }
+          // Linear interpolation across a rapid change of direction can
+          // leave an air gap at the sound cue. Keep just the struck die's
+          // actual pose at that instant. The server never captures poses.
+          if (landing && j < parts && kind === 'felt' && speed >= 0.23) {
+            const anchors = (frames[tick - 1].landings ??= {})
+            anchors[bodies.indexOf(die)] ??= { time: hit.time, ...pose(die) }
+          }
           if (q && insideCup(p, q, vessel)) hit.muffled = true
           impacts.push(hit)
         })
       }
       if (capture) frames.push({ time, cup: pose(vessel), dice: bodies.map(pose) })
-      if (time < 0.9) continue
+      if (time < settings.checkFrom) continue
       const results = bodies.map((b, i) => {
         if (faces[i]) return faces[i]
         // Let an auto-toss clear the rim before checking bounds again. A die
         // outside the box must not receive a fresh impulse on every tick.
-        if (since[i] > 0 && tick - since[i] < hz / 5) return null
-        const slow =
-          magnitude2(b.linvel()) < (SPEC.maxSlide * scale) ** 2 &&
-          magnitude2(b.angvel()) < SPEC.maxSpin ** 2
+        if (since[i] > 0 && tick - since[i] < (pickups.has(i) ? 36 : hz / 5)) return null
+        const speed2 = magnitude2(b.linvel()),
+          spin2 = magnitude2(b.angvel())
+        // The felt absorbs gentle taps. Low-energy contacts should die
+        // away instead of bouncing a flat die until the timeout. A new
+        // collision can wake it up again. Keep the full rest test below.
+        const gentle = version !== 1 && speed2 < (0.155 * scale) ** 2 && spin2 < 9 ** 2
+        if (gentle !== soft[i]) {
+          b.collider(0).setRestitution(gentle ? 0.045 : resinBounce)
+          soft[i] = gentle
+        }
+        const slow = speed2 < (SPEC.maxSlide * scale) ** 2 && spin2 < SPEC.maxSpin ** 2
         stable[i] = slow ? stable[i] + 1 : 0
         return rest(pose(b), stable[i], (tick - since[i]) / hz)
       })
       if (results.includes(null)) continue
       // Wait for the whole set before recovery so early contacts remain real.
       // Accepted dice stay as passive obstacles and cannot be scored twice.
+      pickups.clear()
       for (const [i, result] of results.entries()) {
         if (faces[i] || result === null) continue
         if (typeof result === 'number') {
@@ -418,11 +489,17 @@ export function simulate(seed: number, count: number, strength = 0.5, capture = 
           corrections.push({ time, index: i, reason: result })
           stable[i] = 0
           since[i] = tick
-          relaunch(bodies[i], r, result)
+          if (soft[i]) {
+            soft[i] = false
+            bodies[i].collider(0).setRestitution(resinBounce)
+          }
+          const spin = relaunch(bodies[i], r, result, settings)
+          if (spin) pickups.set(i, spin)
         }
       }
       if (faces.every(Boolean)) {
         const result: Throw = {
+          version,
           faces,
           frames,
           impacts,

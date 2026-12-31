@@ -78,6 +78,7 @@ try:
         p.wait_for_selector('#rankStatus:text-matches("登録完了")')
         assert p.evaluate('window.lostReply') is True
         assert len(posts)==2 and posts[0]["action"]=="start"
+        assert posts[0]["physics"] == posts[1]["proof"]["v"] == 3
         assert posts[0]["id"]==posts[1]["id"] and posts[0]["playerId"]==posts[1]["playerId"]
         turns=posts[1]["proof"]["turns"]
         assert [len(row) for row in turns]==[2]+[1]*11 and turns[0][1][0]==2

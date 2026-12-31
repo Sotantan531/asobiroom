@@ -93,13 +93,15 @@ function uploads(key, linked) {
 const sports = uploads('asobiroom-sports-pending-v1', false);
 const solo = uploads('asobiroom-yacht-pending-v1', true);
 // A start is never queued. Only completed, already-ticketed matches can be retried.
-export async function startYacht(id) {
+export async function startYacht(id, physics) {
   const player = window.asobiPlayer;
   if (!canShare() || !player?.get()?.id || player.get().loggedOut || navigator.onLine === false)
     throw Error('local');
+  // This runs while the board and guide are opening. Let a slow first paint
+  // finish. The game independently caps the wait on the first tap at 1.2 s.
   const response = await fetch(api('/api/sports-ranks'), {
-    method:'POST', headers:{'Content-Type':'application/json'}, signal:AbortSignal.timeout(2500),
-    body:JSON.stringify({id, board:yacht, mode:'solo', action:'start', name:player.get().name,
+    method:'POST', headers:{'Content-Type':'application/json'}, signal:AbortSignal.timeout(10000),
+    body:JSON.stringify({id, board:yacht, mode:'solo', action:'start', physics, name:player.get().name,
       ...player.credentials(), publish:true}),
   });
   if (!response.ok) throw Error('start');

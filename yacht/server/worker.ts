@@ -1,9 +1,17 @@
 import { DurableObject } from 'cloudflare:workers'
 import { initPhysics, simulate } from '../src/physics.ts'
+import { currentPhysics, isPhysicsVersion } from '../src/dimensions.ts'
 import { create, commit, toggle, roll, totals, type Game } from '../src/rules.ts'
 import type { EventData, Snapshot } from '../src/protocol.ts'
 
 type Env = { ROOMS: DurableObjectNamespace<YachtRoom>; ASSETS: Fetcher }
+// The public room bundle must not include any solo replay tables.
+const previewTables = __YACHT_PUBLIC__
+  ? undefined
+  : {
+      2: () => import('./faces-v2.ts'),
+      3: () => import('../../ops/yacht-faces-v3.mjs'),
+    }
 const validToken = (t: unknown): t is string => typeof t === 'string' && /^[a-f\d-]{36}$/.test(t)
 const clean = (v: unknown) =>
   typeof v === 'string'
@@ -80,10 +88,13 @@ export class YachtRoom extends DurableObject<Env> {
         }
         if (action === 'start') {
           if ('hands' in entry || 'score' in entry || 'proof' in entry) return fail()
-          return Response.json(await issueRolls(secret, playerId, id))
+          // Old pages either omit the version (v1) or request their own
+          // solver. Keep all signed games on the original leaderboard.
+          if (entry.physics !== undefined && !isPhysicsVersion(entry.physics)) return fail()
+          return Response.json(await issueRolls(secret, playerId, id, entry.physics))
         }
         if (!clean(name)) return fail()
-        await verifyRolls(secret, playerId, entry)
+        await verifyRolls(secret, playerId, entry, previewTables)
         let g = create([clean(name)])
         for (const [i, dice] of hands) g = commit(roll(g, dice), i)
         const score = totals(g.players[0].card).total
@@ -231,7 +242,7 @@ export class YachtRoom extends DurableObject<Env> {
           if (!n || g.rolls >= 3 || !Number.isFinite(strength) || strength < 0 || strength > 1) throw Error()
           const seed = crypto.getRandomValues(new Uint32Array(1))[0]
           room.game = roll(g, simulate(seed, n, strength, false).faces)
-          return this.save({ kind: 'throw', seed, strength })
+          return this.save({ kind: 'throw', seed, strength, version: currentPhysics })
         }
         if (op === 'toggle') room.game = toggle(g, index)
         else if (op === 'commit') room.game = commit(g, index)

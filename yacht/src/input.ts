@@ -26,6 +26,7 @@ export function controls(
     distance = 0,
     timer = 0,
     limit = 0,
+    releaseFrame = 0,
     shake = false,
     label = '',
     tip = ''
@@ -38,6 +39,7 @@ export function controls(
     source = null
     clock.clearInterval(timer)
     clock.clearTimeout(limit)
+    clock.cancelAnimationFrame(releaseFrame)
     const submit = release && canRoll() && !document.hidden
     const power = shake ? strength() : 0.5
     if (shake) {
@@ -71,7 +73,17 @@ export function controls(
     } catch {
       // Window capture-phase listeners below also handle a release off-target.
     }
-    limit = clock.setTimeout(() => finish(true), autoThrow)
+    limit = clock.setTimeout(() => {
+      if (!source) return finish(true)
+      // A busy renderer can deliver an already queued touchcancel after
+      // the timer. Give input one paint cycle before committing a missing
+      // release. Bound the wait even if the display stops producing frames.
+      limit = clock.setTimeout(() => finish(true), 350)
+      releaseFrame = clock.requestAnimationFrame(() => {
+        clock.clearTimeout(limit)
+        limit = clock.setTimeout(() => finish(true), 0)
+      })
+    }, autoThrow)
     timer = clock.setInterval(() => {
       if (!canRoll()) return cancel()
       if (clock.performance.now() - start > 150 || distance > 9) {

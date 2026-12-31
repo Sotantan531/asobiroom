@@ -3,12 +3,15 @@
 import { faces } from './yacht-faces.mjs';
 
 const enc = /* @__PURE__ */ new TextEncoder();
-const domain = 'yacht-solo-v1/rapier-0193/r1';
+const domain = 'yacht-solo-v1/rapier-0193/r';
 const lifetime = 24 * 60 * 60 * 1000;
 const requireValid = (ok) => {
   if (!ok) throw Error('roll_history');
 };
-const message = (owner, id, time, axes) => enc.encode(JSON.stringify([domain, owner, id, time, axes]));
+// A replay belongs to its solver version for the lifetime of the ticket.
+// Earlier messages remain byte-for-byte identical for saved games.
+const supported = (v) => v === 1 || v === 2 || v === 3;
+const message = (owner, id, time, axes, v) => enc.encode(JSON.stringify([domain + v, owner, id, time, axes]));
 
 // The collision shape is cube-symmetric. Six proper rotations send each
 // possible upward axis to all six face labels exactly once, independently
@@ -43,19 +46,23 @@ function signingKey(secret) {
 
 // The authenticator doubles as the 36 fixed server draws. Slots are addressed
 // by turn and roll so skipping a reroll never advances another turn's stream.
-export async function issueRolls(secret, owner, id) {
+export async function issueRolls(secret, owner, id, v = 1) {
+  requireValid(supported(v));
   const time = Date.now();
   const axes = drawAxes();
-  const bytes = await crypto.subtle.sign('HMAC', await signingKey(secret), message(owner, id, time, axes));
-  return { v: 1, time, axes, draws: btoa(String.fromCharCode(...new Uint8Array(bytes))) };
+  const bytes = await crypto.subtle.sign('HMAC', await signingKey(secret), message(owner, id, time, axes, v));
+  return { v, time, axes, draws: btoa(String.fromCharCode(...new Uint8Array(bytes))) };
 }
 
-export async function verifyRolls(secret, owner, entry) {
+export async function verifyRolls(secret, owner, entry, tables) {
   const { id, proof, hands, mode, board } = entry;
   requireValid(board === 'yacht-solo-v1' && mode === 'solo' && Array.isArray(hands) && hands.length === 12);
   const { v, time, axes, draws, turns } = proof ?? {};
   const age = Date.now() - time;
-  requireValid(v === 1 && Number.isSafeInteger(time) && age >= 0 && age <= lifetime);
+  // Each service explicitly enables its own versions beyond the original.
+  // Only load the signed version, after verifying the player and ticket.
+  requireValid(supported(v) && (v === 1 || typeof tables?.[v] === 'function'));
+  requireValid(Number.isSafeInteger(time) && age >= 0 && age <= lifetime);
   requireValid(
     typeof draws === 'string' && draws.length === 88 && Array.isArray(turns) && turns.length === 12,
   );
@@ -66,8 +73,10 @@ export async function verifyRolls(secret, owner, entry) {
   requireValid(raw.length === 64 && btoa(raw) === draws);
   const bytes = Uint8Array.from(raw, (c) => c.charCodeAt(0));
   requireValid(
-    await crypto.subtle.verify('HMAC', await signingKey(secret), bytes, message(owner, id, time, axes)),
+    await crypto.subtle.verify('HMAC', await signingKey(secret), bytes, message(owner, id, time, axes, v)),
   );
+  const table = v === 1 ? faces : (await tables[v]()).faces;
+  requireValid(typeof table === 'string' && table.length === faces.length);
   for (let t = 0; t < 12; t++) {
     const rows = turns[t];
     requireValid(Array.isArray(rows) && rows.length >= 1 && rows.length <= 3);
@@ -86,7 +95,7 @@ export async function verifyRolls(secret, owner, entry) {
       const slot = bytes[pos] | (((bytes[36 + (pos >> 2)] >> (2 * (pos & 3))) & 3) << 8);
       const index = ((free - 1) * 17 + level) * 1024 + slot;
       requireValid(seed === Math.imul(index + 1, 0x9e3779b1) >>> 0);
-      let rolled = faces.charCodeAt(index * 2) | (faces.charCodeAt(index * 2 + 1) << 8);
+      let rolled = table.charCodeAt(index * 2) | (table.charCodeAt(index * 2 + 1) << 8);
       for (let j = 0; j < 5; j++) {
         if (hold & (1 << j)) continue;
         const shift = j * 3;

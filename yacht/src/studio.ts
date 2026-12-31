@@ -1,7 +1,7 @@
 import * as T from 'three'
 import type { Pose, Throw } from './physics.ts'
 import { CastBatch, dieViews, movingDie } from './motion.ts'
-import { SPEC } from './dimensions.ts'
+import { SPEC, tuning } from './dimensions.ts'
 import { cup, materials, shade, shadeMap, table, RACK, SLOT } from './workshop.ts'
 import { floorBounce, lightStage } from './light.ts'
 
@@ -41,6 +41,10 @@ function slot(i: number, face: number, side: boolean) {
 }
 const tempRotation = new T.Quaternion()
 const liftAxis = new T.Vector3()
+const tumbleAxis = new T.Vector3()
+const tumble = new T.Quaternion()
+const previewRotation = new T.Quaternion()
+const previewOffset = new T.Vector3()
 function blend(obj: T.Object3D, a: Pose, b: Pose, t: number) {
   obj.position.copy(a.position).lerp(b.position, t)
   obj.quaternion.copy(a.rotation).slerp(tempRotation.copy(b.rotation), t)
@@ -451,7 +455,7 @@ export class Studio {
   private withdraw(result: Throw) {
     this.liftAt = this.slideAt = Infinity
     if (result.release === undefined) return
-    this.liftAt = 0.6
+    this.liftAt = 0.6 / tuning[result.version].cupRate
     for (const event of result.impacts)
       if (event.kind === 'cup') this.liftAt = Math.max(this.liftAt, event.time)
     const margin = SPEC.cupHeight + Math.sqrt(3) * HALF + 0.001
@@ -512,13 +516,16 @@ export class Studio {
     this.enter(t)
     if (this.cupStart && t < 0.11) blend(this.cup, this.cupStart, b.cup, smooth(t / 0.11))
     this.cup.visible = t < duration
-    this.pullBack = smooth(t / 0.15) * (1 - smooth((t - 0.78) / 0.4))
+    this.pullBack = smooth(t / 0.15) * (1 - smooth((t - 0.76) / 0.24))
     if (t === duration) this.pullBack = 0
     let k = 0
     this.dice.forEach((m, i) => {
       if (this.held[i]) return
       this.moves[i] = null
-      if (t < GRAB && !this.loadedFromHold) this.gather(i, t / GRAB, b.dice[k])
+      const hit = a.landings?.[k]
+      if (hit && t < hit.time) blend(m, a.dice[k], hit, (t - a.time) / (hit.time - a.time))
+      else if (hit) blend(m, hit, b.dice[k], (t - hit.time) / (b.time - hit.time))
+      else if (t < GRAB && !this.loadedFromHold) this.gather(i, t / GRAB, b.dice[k])
       else if (t < 0.11 && this.loadedFromHold) blend(m, this.grab[i], b.dice[k], smooth(t / 0.11))
       else blend(m, a.dice[k], b.dice[k], alpha)
       if (t === duration) {
@@ -538,21 +545,32 @@ export class Studio {
     this.cup.visible = true
     this.cup.position.set(
       -0.025 * (1 - lift) + 0.011 * sway * Math.sin(u) + this.drag.x * lift,
-      0.016 * lift,
+      0.019 * lift + 0.007 * sway * Math.sin(u + 0.55),
       0.009 * sway * Math.sin(u + 0.67) + this.drag.y * lift,
     )
     this.enter(dt / 1000)
-    this.cup.rotation.set(0.07 * sway * Math.sin(u), 0, 0.14 * sway * Math.cos(u))
+    this.cup.rotation.set(0.115 * sway * Math.sin(u), 0, 0.14 * sway * Math.cos(u))
+    // Unscored hold preview. Stack three below two so each rounded cube
+    // can tumble end over end without clipping a neighbour or the rim.
+    let slot = 0
     this.dice.forEach((m, i) => {
       if (this.held[i]) return
-      const a = (tau * i) / 5
-      const offset = new T.Vector3(
-        0.022 * Math.sin(a),
-        0.021 + 0.035 * (i % 2) + 0.003 * Math.sin(u + i),
-        0.022 * Math.cos(a),
+      const k = slot++
+      const a = k < 3 ? (tau * k) / 3 : tau / 12 + (k - 3) * Math.PI
+      previewOffset.set(
+        0.019 * Math.sin(a),
+        0.023 + (k < 3 ? 0 : 0.033) + 0.0016 * Math.sin(u + k),
+        0.019 * Math.cos(a),
       )
-      offset.applyQuaternion(this.cup.quaternion).add(this.cup.position)
-      this.gather(i, dt / (GRAB * 1000), { position: offset, rotation: this.grab[i].rotation })
+      previewOffset.applyQuaternion(this.cup.quaternion).add(this.cup.position)
+      const angle = dt * (0.008 + 0.0007 * k) + 0.18 * sway * Math.sin(u + k)
+      tumbleAxis.set(Math.cos(a), 0, Math.sin(a))
+      tumble.setFromAxisAngle(tumbleAxis, k % 2 ? -angle : angle)
+      previewRotation
+        .copy(this.cup.quaternion)
+        .multiply(tumble)
+        .multiply(tempRotation.copy(this.grab[i].rotation))
+      this.gather(i, dt / (GRAB * 1000), { position: previewOffset, rotation: previewRotation })
     })
   }
 

@@ -5,6 +5,7 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { initPhysics, simulate, rest, upward, SPEC, type Pose } from '../src/physics.ts'
 import { Studio } from '../src/studio.ts'
+import { rebound } from './rebound.ts'
 
 await initPhysics()
 
@@ -65,6 +66,7 @@ test('invalid parameters fail closed and strength remains bounded', () => {
   for (const n of [0, 1.2, 6, Number.NaN]) assert.throws(() => simulate(10, n), RangeError)
   assert.throws(() => simulate(10, 1, Number.NaN), RangeError)
   assert.throws(() => simulate(Infinity, 1), RangeError)
+  assert.throws(() => simulate(10, 5, 0.5, true, 4 as never), RangeError)
   assert.deepEqual(simulate(9, 2, -10, false), simulate(9, 2, 0, false))
   assert.deepEqual(simulate(9, 3, 10, false), simulate(9, 3, 1, false))
 })
@@ -103,6 +105,16 @@ test('open cup releases above a square tray with a predominantly vertical trajec
   assert(height / n > 0.1 && travel / fall < 0.2)
 })
 
+test('visible rebound after landing, including single-die rerolls', () => {
+  for (const count of [1, 5]) {
+    const heights = Array.from({ length: 32 }, (_, i) =>
+      rebound(simulate((1856497 + Math.imul(i + 1, 0x9e3779b9)) >>> 0, count, 0.5), SPEC),
+    )
+    const mean = heights.reduce((sum, height) => sum + height, 0) / heights.length
+    assert(mean > (count === 1 ? 0.003 : 0.007) && mean < 0.016)
+  }
+})
+
 test('WASM replay with and without capture, four contact materials and legal final poses', (t) => {
   const kinds = new Set()
   let maxSpin = 0,
@@ -134,10 +146,7 @@ test('WASM replay with and without capture, four contact materials and legal fin
         const q = new T.Quaternion().copy(d.rotation).normalize()
         if (tick > 0) {
           const prev = shot.frames[tick - 1].dice[j]
-          maxSpin = Math.max(
-            maxSpin,
-            q.angleTo(new T.Quaternion().copy(prev.rotation).normalize()) * SPEC.hz,
-          )
+          maxSpin = Math.max(maxSpin, q.angleTo(new T.Quaternion().copy(prev.rotation).normalize()) * SPEC.hz)
         }
         if (Math.abs(p.x) < SPEC.width / 2 && Math.abs(p.z) < SPEC.depth / 2)
           minHeight = Math.min(minHeight, p.y)
@@ -167,18 +176,31 @@ test('WASM replay with and without capture, four contact materials and legal fin
 
 // Replays found by the deterministic large-sample run. In each one exactly
 // one die needs a second launch, with no consecutive impulses mid-flight.
-for (const [seed, strength, fault] of [
-  [50331940, 1, 'tilt'],
-  [50331698, 1, 'stack'],
-  [50332964, 1, 'escape'],
+for (const [seed, strength, fault, version] of [
+  [50331940, 1, 'tilt', 1],
+  [50331698, 1, 'stack', 1],
+  [50332964, 1, 'escape', 1],
+  [177415135, 0.25, 'tilt', 2],
+  [220579457, 1, 'stack', 2],
+  [3112418997, 1, 'escape', 2],
+  [2670585667, 0.75, 'tilt', 3],
+  [251607112, 0.75, 'stack', 3],
+  [1595083440, 1, 'escape', 3],
 ] as const) {
-  test('relaunch only the affected die after ' + fault, () => {
-    const result = simulate(seed, 5, strength)
+  test('v' + version + ' relaunch only the affected die after ' + fault, () => {
+    const result = simulate(seed, 5, strength, true, version)
     assert.equal(result.retries, 1)
     const [{ time, index, reason }] = result.corrections
     assert.equal(reason, fault)
     const first = Math.round(time * SPEC.hz)
     const before = result.frames[first].dice
+    if (version === 3 && fault === 'escape') {
+      // This die used to strike the outside of the rim twice in a row.
+      // Its bottom must clear the rail on the way back into the tray.
+      const crossing = result.frames.slice(first).find((f) => f.dice[index].position.x < SPEC.width / 2)
+      assert(crossing && crossing.dice[index].position.y > SPEC.rail + Math.sqrt(3) * SPEC.half)
+      assert(!result.impacts.some((h) => h.kind === 'wood' && h.time > time && h.time < crossing.time))
+    }
     assert(
       result.frames.slice(first).some((f) => f.dice[index].position.y > before[index].position.y + 0.012),
     )
@@ -187,9 +209,27 @@ for (const [seed, strength, fault] of [
         if (i !== index) assert.deepEqual(p, before[i])
       })
     assert.deepEqual(result.frames.at(-1)!.dice.map(visibleFace), result.faces)
-    assert.deepEqual(result.faces, simulate(seed, 5, strength, false).faces)
+    assert.deepEqual(result.faces, simulate(seed, 5, strength, false, version).faces)
   })
 }
+
+test('a simultaneous pickup and tilt recovery leave all three accepted dice untouched', () => {
+  const shot = simulate(2038576036, 5, 0.75)
+  assert.deepEqual(
+    shot.corrections.map((c) => [c.index, c.reason]),
+    [
+      [0, 'escape'],
+      [3, 'tilt'],
+    ],
+  )
+  const [outside, tilted] = shot.corrections
+  assert.equal(outside.time, tilted.time)
+  const frames = shot.frames.slice(Math.round(outside.time * SPEC.hz))
+  for (const frame of frames)
+    for (const index of [1, 2, 4]) assert.deepEqual(frame.dice[index], frames[0].dice[index])
+  assert.deepEqual(shot.faces, simulate(2038576036, 5, 0.75, false).faces)
+  assert.deepEqual(shot.frames.at(-1)!.dice.map(visibleFace), shot.faces)
+})
 
 test('Three.js throw playback at 24, 30, 60, 90, 120 Hz and skipping yields the same displayed faces', () => {
   const result = simulate(117, 3, 0.75)

@@ -4,12 +4,18 @@ import { throwTime } from '../src/playback.ts'
 
 test('fall slows gently without freezing, replay stays in sync across refresh rates', () => {
   assert.equal(throwTime(0.4), 0.4)
-  assert.ok(throwTime(0.85) > 0.7 && throwTime(0.85) < 0.76)
-  assert.ok(throwTime(1.55) > 1.19 && throwTime(1.55) < 1.24)
+  // Descent, final turns and the prompt return to normal speed at rest.
+  for (const [t, speed] of [
+    [0.74, 0.4],
+    [1.32, 0.3],
+    [2.25, 1],
+  ]) {
+    assert.ok(Math.abs((throwTime(t + 0.2) - throwTime(t)) / 0.2 - speed) < 1e-8)
+  }
   for (const hz of [24, 30, 60, 90, 120]) {
     for (let frame = 1; frame <= 3 * hz; frame++) {
       const delta = hz * (throwTime(frame / hz) - throwTime((frame - 1) / hz))
-      assert.ok(delta >= 0.639 && delta <= 1.001)
+      assert.ok(delta >= 0.299 && delta <= 1.001)
     }
     assert.equal(throwTime((3 * hz) / hz), throwTime(3))
   }
