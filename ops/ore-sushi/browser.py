@@ -131,7 +131,8 @@ with sync_playwright() as p:
     page.keyboard.press("Escape")
     assert game()["state"] == "game"
     page.keyboard.down("d")
-    advance(0.46)
+    advance(0.23)
+    advance(0.23)
     page.keyboard.down("Space")
     advance(0.2)
     assert game()["x"] > 0.08 and game()["y"] > 0.07
@@ -139,7 +140,8 @@ with sync_playwright() as p:
     page.keyboard.up("d")
     shot("landscape")
     page.keyboard.down("ArrowLeft")
-    advance(0.5)
+    advance(0.25)
+    advance(0.25)
     page.keyboard.up("ArrowLeft")
     assert game()["x"] < 0 and game()["hits"] == 1
     assert page.inner_text("#meter").endswith(" fps")
@@ -222,10 +224,15 @@ with sync_playwright() as p:
     click("#retry")
     advance(0.07)
     page.evaluate("qa.advance(2)")
+    assert game()["state"] == "game" and 36 <= game()["ticks"] <= 39
+    page.evaluate("qa.ticks(240)")
+    assert page.locator("#alert").is_visible()
+    page.evaluate("qa.advance(2)")
     assert game()["state"] == "paused"
+    assert game()["ticks"] == 240
     click("#resume")
     advance(0.14)
-    assert game()["state"] == "game" and game()["ticks"] < 30
+    assert game()["state"] == "game" and 255 <= game()["ticks"] <= 258
     assert len([r for r in requests if r.startswith("ranks")]) == n_before
     assert not errors, errors
     print("ranks requests", [r for r in requests if r.startswith("ranks")])

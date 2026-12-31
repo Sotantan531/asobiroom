@@ -113,7 +113,7 @@ export function makeScene(canvas, settings) {
     if (settings.quality !== 'auto' || dt <= 0) return
     total += dt
     frames++
-    if (frames === 90 || (total > 3.2 && frames >= 12)) {
+    if (frames === 90 || (total > 1.2 && frames >= 4)) {
       const next = clamp(
         auto +
           (total / frames > 0.065 ? -0.32 : total / frames > 0.035 ? -0.18 : total / frames < 0.018 ? 0.1 : 0),

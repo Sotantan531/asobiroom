@@ -40,3 +40,35 @@ export function patchPortal(source, sha) {
     .replace(catalog, () => catalog + '\n    ' + game)
     .replace(image, () => tile + '\n    ' + image)
 }
+
+// Update the two revision references without touching any other game. The
+// catalog switches first, the service next. Keep the previous verified build
+// as the single rollback target so no intermediate request receives a 502.
+export function rollPortal(source, from, to) {
+  const gateway = "if(u.hostname===RENEWAL_HOST&&(p==='/dev/ore-sushi'"
+  const login = source.indexOf('if(!ok)return page(')
+  const stamp = "res.headers.get('X-Preview-Build')"
+  const cover = '/dev/ore-sushi/covers/tile.webp?v='
+  const previous = cover + from.slice(0, 12)
+  const single = 'if(' + stamp + "!=='" + from + "')"
+  const prior =
+    source.match(
+      /if\(!\['[a-f0-9]{40}','[a-f0-9]{40}'\]\.includes\(res\.headers\.get\('X-Preview-Build'\)\)\)/g,
+    ) || []
+  const gate = source.includes(single) ? single : prior.find((s) => s.startsWith("if(!['" + from + "',"))
+  if (
+    !gate ||
+    from === to ||
+    ![from, to].every((s) => /^[a-f0-9]{40}$/.test(s)) ||
+    [previous, gate, gateway].some((anchor) => source.split(anchor).length !== 2) ||
+    login < 0 ||
+    login > source.indexOf(gateway) ||
+    source.indexOf(gate) < source.indexOf(gateway) ||
+    source.indexOf(gate) > source.indexOf('const tracker=devTracker.replace', source.indexOf(gateway))
+  ) {
+    throw Error('Verify DEV revision and router before updating')
+  }
+  return source
+    .replace(previous, cover + to.slice(0, 12))
+    .replace(gate, "if(!['" + to + "','" + from + "'].includes(" + stamp + '))')
+}

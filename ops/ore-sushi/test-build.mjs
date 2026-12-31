@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { gzipSync } from 'node:zlib'
 import { readFileSync } from 'node:fs'
-import { patchPortal } from './portal.mjs'
+import { patchPortal, rollPortal } from './portal.mjs'
 const build = resolve(process.argv[2])
 const worker = (await import(pathToFileURL(build + '/worker.mjs'))).default
 const data = (await import(pathToFileURL(build + '/assets.mjs'))).default
@@ -120,3 +120,24 @@ const mismatch = await router.fetch(
 )
 assert.equal(mismatch.status, 502)
 console.log('Authenticated portal fixture passed')
+
+const earlier = 'b'.repeat(40),
+  older = 'e'.repeat(40)
+const upgraded = rollPortal(rollPortal(patchPortal(template, older), older, earlier), earlier, revision)
+assert(upgraded.includes('tile.webp?v=' + revision.slice(0, 12)))
+assert(!upgraded.includes(older))
+const next = Function(upgraded)()
+for (const version of [revision, earlier, older, '']) {
+  const result = await next.fetch(
+    new Request('https://test.invalid/dev/ore-sushi/'),
+    {
+      ORE_SUSHI: { fetch: () => new Response('test', { headers: { 'X-Preview-Build': version } }) },
+    },
+    true,
+  )
+  assert.equal(result.status, [revision, earlier].includes(version) ? 200 : 502)
+}
+assert.throws(() => rollPortal(upgraded, earlier, revision))
+assert.throws(() => rollPortal(upgraded, revision, revision))
+assert.throws(() => rollPortal(upgraded.replace('if(!ok)', 'if(true)'), revision, earlier))
+console.log('DEV version switch and single rollback target passed')

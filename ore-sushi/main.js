@@ -479,9 +479,11 @@ function frame(now) {
   if ($('dialog[open]')) return
   time += Math.min(dt, 0.1)
   if (state === 'game') {
-    // A suspended render thread must not silently skip a warning or
-    // accelerate through an entire encounter on the first frame back.
-    if (dt > 1.5 && run.ticks) {
+    // WebGL can finish compiling the first gameplay shaders after a start.
+    // Ignore excess wall time only on the lead-in, before any hand warning.
+    // Thereafter, pause on a long interruption instead of skipping an attack.
+    const starting = run.ticks < 144
+    if (dt > 1.5 && !starting) {
       pause()
       return
     }
@@ -494,7 +496,7 @@ function frame(now) {
         measuredTime = measuredFrames = 0
       }
     }
-    elapsed += run.ticks ? dt : Math.min(dt, 0.25)
+    elapsed += starting ? Math.min(dt, 0.25) : dt
     while (elapsed >= STEP && !run.caught) {
       tick()
       elapsed -= STEP
