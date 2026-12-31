@@ -196,7 +196,7 @@ function digit(m, side, joint, i, skin, detail, base, angle) {
         r1 = r * w
       const pulp = 1 + 0.18 * bell((t - d - 0.48 * c) / (c * 0.46)) * Math.max(-top, 0)
       const flat = top > 0 ? smooth(d, d + c * 0.36, t) * top ** 3 * 0.12 : 0
-      const hue = h + (1 - h) * Math.max(0, 0.65 - abs(top))
+      const hue = 1 - 0.61 * (1 - h) * Math.min(1, 0.35 + abs(top))
       const knuckle = bell((t - l) / 5) + bell((t - d) / 4)
       ring.push(m.p.length / 3)
       const pad = thumb ? 1 - smooth(22, 36, t) : 0
@@ -205,14 +205,14 @@ function digit(m, side, joint, i, skin, detail, base, angle) {
         baseY + r1 * (top * pulp - flat) + 6 * pad,
         baseZ + t + 1.8 * pad,
         skin,
-        hue * (0.647 + 0.19 * top) * (1 - 0.13 * knuckle),
+        hue * (0.648 + 0.166 * top) * (1 - 0.054 * knuckle),
         0.015 + (0.42 * k) / n,
         crease,
         j ? joint + j - 1 : joint - 1 - i * 3,
         joint + j,
         weight,
       )
-      const flush = 0.14 * knuckle + 0.17 * smooth(l, end, t)
+      const flush = 0.092 * knuckle + 0.15 * smooth(l, end, t)
       m.colors[m.colors.length - 3] *= 1 + flush
       m.colors[m.colors.length - 2] *= 1 - 0.42 * flush
       m.colors[m.colors.length - 1] *= 1 - 0.25 * flush

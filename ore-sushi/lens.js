@@ -14,6 +14,8 @@ export function lens(renderer) {
     frame: { value: null },
     depth: { value: null },
     focus: { value: 0 },
+    pixel: { value: new T.Vector2() },
+    dof: { value: false },
     px: { value: 1 },
   }
   const vertexShader = 'varying vec2 p;void main(){p=uv;gl_Position=vec4(position.xy,0.,1.);}'
@@ -66,6 +68,26 @@ export function lens(renderer) {
     varying vec2 p;
     uniform sampler2D frame,depth;
     uniform float focus,px,relief;
+    uniform vec2 pixel;
+    uniform bool dof;
+    // Edge direction from diagonal luma taps. Work directly in the same
+    // linear buffer as the lens and keep the centre contrast on flat areas.
+    float luminance(vec2 stepUV) {
+      vec3 c=textureLod(frame,p+stepUV*pixel,0.).rgb;
+      float y=dot(c,vec3(.2126,.7152,.0722));
+      return y/(y+0.38);
+    }
+    vec3 smoothEdge(vec3 centre){
+      float a=luminance(vec2(-1.,1.)), b=luminance(vec2(1.,1.));
+      float c=luminance(vec2(-1.,-1.)), d=luminance(vec2(1.,-1.));
+      float contrast=max(max(a,b),max(c,d))-min(min(a,b),min(c,d));
+      if(contrast<.045)return centre;
+      vec2 dir=vec2((a+b)-(c+d),(a+c)-(b+d));
+      float mag=max(abs(dir.x),abs(dir.y));
+      vec2 h=pixel*dir*(.95/max(.073,mag));
+      vec3 filtered=.5*(textureLod(frame,p-h,0.).rgb+textureLod(frame,p+h,0.).rgb);
+      return mix(centre,filtered,.68*smoothstep(.04,.23,contrast));
+    }
     uniform sampler2D shading;
     uniform vec2 invSize;
     float occlusion(float z){
@@ -80,12 +102,13 @@ export function lens(renderer) {
     }
     void main(){
       float z=.18/(18.-texture2D(depth,p).r*17.99);
-      float blur=smoothstep(.75+focus,3.4+focus,z);
+      float blur=dof?smoothstep(.75+focus,3.4+focus,z):0.;
       vec3 color=textureLod(frame,p,log2(1.+blur*px)).rgb;
+      if(blur<.18)color=mix(smoothEdge(color),color,smoothstep(.02,.18,blur));
       if(relief>.5&&z<1.62)color*=occlusion(z);
       float vig=smoothstep(.19,.75,length(p-.5));
       color*=1.025-.34*vig;
-      color+=vec3(1.,.55,.23)*.12*max(textureLod(frame,p,4.4).r-.68,0.);
+      if(dof)color+=vec3(1.,.55,.23)*.12*max(textureLod(frame,p,4.4).r-.68,0.);
       gl_FragColor=vec4(color,1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -93,33 +116,38 @@ export function lens(renderer) {
   })
   scene.add(new T.Mesh(viewport, material))
   const size = new T.Vector2()
-  const capable = renderer.extensions.has('EXT_color_buffer_float')
+  const capable =
+    renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float')
   return (world, eye, on, focus, detailed = false) => {
     if (!detailed && edges) {
       edges.dispose()
       edges = uniforms.shading.value = null
     }
-    if (!on || !capable) {
-      if (buffer) {
-        buffer.dispose()
-        buffer = null
-      }
+    if (!capable) {
       renderer.render(world, eye)
       return
     }
     renderer.getDrawingBufferSize(size)
     const { x: w, y: h } = size
+    // Low and medium skip the mip chain. All levels share the same world
+    // shaders, so switching quality does not force an ACES recompile.
+    if (buffer && buffer.texture.generateMipmaps !== on) {
+      buffer.dispose()
+      buffer = null
+    }
     if (!buffer) {
       buffer = new T.WebGLRenderTarget(w, h, {
         type: T.HalfFloatType,
-        generateMipmaps: true,
-        minFilter: T.LinearMipmapLinearFilter,
+        generateMipmaps: on,
+        minFilter: on ? T.LinearMipmapLinearFilter : T.LinearFilter,
         depthTexture: new T.DepthTexture(w, h),
       })
       uniforms.frame.value = buffer.texture
       uniforms.depth.value = buffer.depthTexture
     }
     buffer.setSize(w, h)
+    uniforms.pixel.value.set(1 / w, 1 / h)
+    uniforms.dof.value = on
     uniforms.px.value = clampLens(h * 0.0031)
     uniforms.focus.value = focus
     renderer.setRenderTarget(buffer)

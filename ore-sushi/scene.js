@@ -46,7 +46,9 @@ export function makeScene(canvas, settings) {
   const renderer = new T.WebGLRenderer({
     canvas,
     alpha: false,
-    antialias: true,
+    // The final full-screen pass resolves edges once in linear light.
+    // Avoid allocating an additional multisample colour and depth buffer.
+    antialias: false,
     powerPreference: 'high-performance',
   })
   renderer.toneMapping = T.ACESFilmicToneMapping

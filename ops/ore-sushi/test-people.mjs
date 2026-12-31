@@ -2,6 +2,7 @@
 // The substitution only avoids loading an image outside the browser.
 import * as T from '../../billiards/vendor/three.module.min.js'
 import { createPerson, secondServing } from '../../ore-sushi/people.js'
+import { faceModel } from '../../ore-sushi/guest-faces.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 const kinds = [
@@ -34,6 +35,39 @@ function diners() {
     T.TextureLoader.prototype.load = load
   }
 }
+test('all eight faces close their mouths after the bite and return to neutral when reused', () => {
+  for (let style = 0; style < 8; style++) {
+    const g = faceModel(style, true)
+    const { position } = g.attributes
+    const morphs = g.morphAttributes.position
+    assert.equal(morphs.length, 3)
+    for (const attr of [...Object.values(g.attributes), ...morphs]) {
+      assert.equal(attr.count, position.count)
+      assert(attr.array.every(Number.isFinite))
+    }
+    // The smile raises both lip corners by millimetres, not centimetres.
+    const grin = morphs[2]
+    const lifts = [0, 0]
+    for (let i = 0; i < position.count; i++) {
+      const x = position.getX(i)
+      if (Math.abs(position.getY(i) + 0.064) > 0.008 || position.getZ(i) < 0.06 || Math.abs(x) > 0.04) continue
+      const side = Number(x > 0)
+      lifts[side] = Math.max(lifts[side], grin.getY(i))
+    }
+    assert(lifts.every((mm) => mm > 0.003 && mm < 0.009))
+  }
+  for (const { animate, person } of diners()) {
+    const head = person.mouth.parent
+    animate({ eat: 0.7, look: 1 })
+    assert(head.morphTargetInfluences[0] > 0.95)
+    animate({ eat: 1, look: 1 })
+    assert.equal(head.morphTargetInfluences[0], 0)
+    assert(head.morphTargetInfluences[1] >= 0.95 && head.morphTargetInfluences[2] > 0.99)
+    animate({ far: true })
+    animate({ look: 1 })
+    assert.equal(head.morphTargetInfluences[2], 0)
+  }
+})
 test('the thumb and index pads meet the rim and clear the belt', () => {
   let cases = 0,
     index = 0,

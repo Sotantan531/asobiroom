@@ -6,8 +6,9 @@ Asobiroom の認証付き DEV 統合一覧から開く一人用ゲーム。作�
 
 - `ore-sushi/rules.js` はブラウザーとスコア検証で共有するシミュレーション。単位は m と秒。6 m の直線2本と半径2 m の半円2つをつないだ一周約24.57 m の閉路で、物理更新は120 Hz。皿の質量による加速、慣性、ジャンプの先行入力、着地の反動、他の皿との衝突を扱う。
 - `scene.js`、`belt.js`、`lens.js`、`motion.js` が Three.js の追従カメラ、周回レーン、反射、被写界深度、警告とスピードの演出を担当する。自動画質は描画解像度と遠距離の人物 LOD を調整する。高画質は皿を中心とする 512 角のシャドウマップを使い、浮動小数点描画が可能な端末では解像度を縦横半分にして近距離の環境遮蔽を計算する。握る指・判定・得点は画質に依存しない。
+- 低・中画質では被写界深度用のミップマップを作らない。浮動小数点の描画バッファーに対応していれば、全画質で最終描画の際に輝度差から輪郭の向きを求め、輪郭に沿って補間する。マルチサンプリング用の追加バッファーは確保しない。非対応なら直接描画する。
 - `food.js` は陶器・シャリ・ネタを曲面から作る。米粒やいくらはインスタンス描画。ゲーム中の高精細モデルと簡略モデルは形状を共有して必要なときに構築する。別途、詳細モデルを取り出す GLB 書き出し機能を用意した。
-- `people.js`、`guest-skin.js`、`guest-faces.js` は38ボーンの上半身と両腕、手指のスキニング、二関節 IK、まばたきと口のモーフを使う。皿の直径は170 mm。攻撃の時刻と皿の位置をもとにリム上に目標を置く。捕獲は到達時の横位置と高さで判定する。箸はテーブルに置いた後に現れる。
+- `people.js`、`guest-skin.js`、`guest-faces.js` は38ボーンの上半身と両腕、手指のスキニング、二関節 IK、まばたき・口・笑顔のモーフを使う。皿の直径は170 mm。攻撃の時刻と皿の位置をもとにリム上に目標を置く。捕獲は到達時の横位置と高さで判定する。箸はテーブルに置いた後に現れる。
 - `room.js`、`room-geometry.js` は区画ごとに店内のメッシュを結合し、視錐台で表示範囲を絞る。店内の木部などに Blender Cycles のベイク結果を使う。反射は Three.js の環境光を事前に計算した CubeUV テクスチャ。
 - `main.js` と `style.css` は操作、結果、設定、画像保存、シェアを担当する。X の投稿画面はボタンを押した場合だけ開く。設定で表示できる FPS は端末上の描画間隔だけを使い、送信しない。
 - `audio.js` は専用に生成した `march.mp3` と `dining.mp3`、Web Audio の合成効果音を使用する。音量、消音と一時停止状態を反映する。
@@ -33,6 +34,7 @@ D1 は既存の `asobiroom-stats-rollups-dev` だけを使用する。専用サ�
 ```sh
 node ops/ore-sushi/test.mjs
 node ops/ore-sushi/test-records.mjs
+node ops/ore-sushi/test-volume.mjs
 node ops/ore-sushi/test-food.mjs
 node ops/ore-sushi/test-people.mjs
 node ops/ore-sushi/test-room.mjs
@@ -41,10 +43,13 @@ node ops/ore-sushi/test-build.mjs /tmp/ore-sushi-build
 node ops/ore-sushi/local.mjs /tmp/ore-sushi-build 4319
 ```
 
-別のシェルで以下を実行する。
+`test-volume.mjs` はメモリー内に2万件のベストを用意し、上位20件の順序、同点順位、週間の分離、同スコア再送時のベスト更新件数を確認する。これは順位ロジックと書き込み件数の確認用で、実際のD1の応答時間や請求対象の行数は測らない。
+
+ローカルサーバーの起動後、別のシェルで以下を実行する。
 
 ```sh
 python ops/ore-sushi/browser.py /tmp/ore-sushi-browser
+python ops/ore-sushi/device.py /tmp/ore-sushi-device
 python ops/ore-sushi/smoke.py /tmp/ore-sushi-clock
 python ops/ore-sushi/perf.py /tmp/ore-sushi-perf.json 390 844 auto 270
 python ops/ore-sushi/video.py /tmp/ore-sushi-video
@@ -53,6 +58,8 @@ python ops/ore-sushi/video.py /tmp/ore-sushi-expert expert
 ```
 
 `browser.py` はテストタブの時計を制御してマルチタッチ、キーボード、UI、保存画像、スコア、順位、長い走行、7種類の攻撃と両手回避の加点を調べる。`smoke.py` は実時間で起動、捕獲、再試行、通信失敗、再接続、再読み込みを確認する。`perf.py` は自動操作の計測用で、外部送信とランキングを無効にする。クラウドでの CPU レンダリングの結果は実機 FPS と区別する。`video.py` は H.264 の WebCodecs が使える Chromium と ffprobe 用。実時間で動画作成の中止、再作成、保存、再生とフレーム数、音声の有無・同期を検証する。expert 指定時だけ入力を制御して12周の走行を早送りし、直近8秒の復元と共有文、保存画像も確認する。
+
+`device.py` は Chromium のセーフエリア指定で縦横の操作領域を検査する。描画の合間の短い入力、WebGL コンテキストの喪失と復帰、リトライ時の形状とテクスチャ数、浮動小数点描画に対応しない場合の処理も検証する。メモリーの測定部分では明示的なガベージコレクションを使う。
 
 別の描画エンジンを確認する場合は WebKitGTK 4.1 と PyGObject のある Linux 環境で `python3 ops/ore-sushi/webkit.py /tmp/ore-webkit` を実行する。仮想画面は Xvfb でも可。iOS の実機計測とは別に扱う。
 

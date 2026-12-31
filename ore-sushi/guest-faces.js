@@ -66,7 +66,7 @@ const skull = [
 const reduced = [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 27, 30, 32, 35, 37, 39, 41].map((i) => skull[i])
 const lerp = T.MathUtils.lerp
 
-function sculpt(m, style, detail, jaw, blink, weights) {
+function sculpt(m, style, detail, jaw, blink, grin, weights) {
   const skin = new T.Color(cast[style][2]),
     hair = new T.Color(faces[style][8])
   const [cx, eye, nose, lips, chin, sep, width] = faces[style]
@@ -130,14 +130,58 @@ function sculpt(m, style, detail, jaw, blink, weights) {
     jaw.push(0.000028 * x * pull, delta * 0.001, -0.01 * opening - 0.002 * pull)
     const eyelid = f * (1 - smooth(10, 18, abs(u - 31))) * (1 - smooth(6, 14, abs(level)))
     blink.push(0, -0.00094 * (level + 1) * eyelid, 0.001 * eyelid)
+    // A closed-mouth smile lifts the corners, cheeks and inner brows. Move
+    // the whole commissure, including the dark row between the two lips.
+    const cornerLift = smooth(3, 30, u) * bell((u - 28) / 21) * bell((level + 63) / 21)
+    const cheekLift = bell((u - 36) / 20) * bell((level + 27) / 21)
+    const browLift = bell((u - 15) / 17) * bell((level - 18) / 13)
+    const squint = (1 - smooth(8, 16, abs(level))) * (1 - smooth(8, 19, abs(u - 31)))
+    const smileY =
+      (style === 2 ? 7.7 : 4.3) * cornerLift +
+      2.2 * cheekLift +
+      (style === 2 ? 4.4 : 1.7) * browLift +
+      1.1 * squint * bell((u - 31) / 9)
+    grin.push(
+      Math.sign(x) * (0.0019 * cornerLift + 0.0008 * cheekLift) * f,
+      0.001 * smileY * f,
+      (0.0018 * cheekLift - 0.0013 * cornerLift) * f,
+    )
   })
   if (detail) {
+    // The iris texture contracts into a sub-pixel line when blinking.
+    // A curved lash follows the same socket vertices and comes forward
+    // with the lid. It is tucked under the skin at rest.
+    const eyeRow = skull.findIndex(([y]) => y === 0) * 62
+    for (const side of [-1, 1]) {
+      const socket = []
+      for (let j = eyeRow; j < eyeRow + 62; j++) {
+        const x = 1000 * side * m.p[j * 3]
+        if (x > 11 && x < 51 && m.p[j * 3 + 2] > 0.057) socket.push(j)
+      }
+      socket.sort((a, b) => m.p[3 * a] - m.p[3 * b])
+      m.grid(3, socket.length, false, (row, angle, u, j) => {
+        const k = socket[j] * 3,
+          w = (0.53 + (style === 1 || style === 7 ? 0.4 : 0.16)) * sin(PI * u) ** 0.56
+        const lift = (row - 1) * w * 0.001
+        m.vertex(
+          1000 * m.p[k],
+          1000 * m.p[k + 1] + 0.04 * (row - 1),
+          1000 * m.p[k + 2] - 2,
+          0x40231c,
+          row === 1 ? 0.57 : 0.92,
+        )
+        jaw.push(0, 0, 0)
+        blink.push(0, blink[k + 1] + lift, blink[k + 2] + 0.00278)
+        grin.push(grin[k], grin[k + 1], grin[k + 2])
+      })
+    }
     // A recessed, gently arched row of upper teeth appears on a broad smile.
     m.grid(3, 15, false, (i, a, u) => {
       const x = (u - 0.5) * 37
       m.vertex(x, -66 + i * 1.2, 85.5 - 0.005 * x * x, 0xffedda, 0.71 + i * 0.07)
       jaw.push(0, (i * 1.6 + 2) * 0.001, 0.003)
       blink.push(0, 0, 0)
+      grin.push(0, 0.0026 * (x / 18.5) ** 2, -0.002)
     })
   }
 }
@@ -281,12 +325,16 @@ function haircut(m, style, detail) {
       m.tube(path, detail ? 5 : 4, hair, [cos(a), 0, -sin(a)], 1, 4 + j * 0.058)
     }
     for (const side of [-1, 1]) {
+      // Start inside the crown and taper around the temple and ear.
       m.tube(
         [
-          [side * width * 73, 65, 30, 10, 15],
-          [side * width * 79, 26, 24, 10, 15],
-          [side * width * 76, 4, 21, 7, 11],
-          [side * width * 73, -22, 24, 1, 3],
+          [side * width * 60, 86, 13, 1, 2],
+          [side * width * 70, 63, 23, 7, 12],
+          [side * width * 75, 44, 19, 8.5, 14],
+          [side * width * 78, 25, 19, 9, 15],
+          [side * width * 76, 9, 17, 7, 11],
+          [side * width * 74, -3, 19, 5, 7],
+          [side * width * 73, -18, 22, 1, 3],
         ],
         7,
         dye,
@@ -413,8 +461,9 @@ export function faceModel(style, detail) {
     const m = new Surface(),
       jaw = [],
       blink = [],
+      grin = [],
       weights = []
-    sculpt(m, style, detail, jaw, blink, weights)
+    sculpt(m, style, detail, jaw, blink, grin, weights)
     ears(m, style, detail)
     haircut(m, style, detail)
     const g = m.geometry()
@@ -460,7 +509,7 @@ export function faceModel(style, detail) {
     g.setAttribute('painted', new T.BufferAttribute(painted, 2))
     if (detail) {
       g.morphTargetsRelative = true
-      g.morphAttributes.position = [jaw, blink].map((delta) => {
+      g.morphAttributes.position = [jaw, blink, grin].map((delta) => {
         const buf = new Float32Array(m.p.length)
         buf.set(delta)
         return new T.BufferAttribute(buf, 3)

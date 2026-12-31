@@ -57,6 +57,24 @@ window.qa={
     hud()
     view.draw(run,run.ticks/120,.18)
     return [run.avoids,run.points,document.querySelector('#bonus').textContent]
+  },
+  taste(lap,seat){
+    // Reach this diner through normal movement. The clock and camera are
+    // then sampled at the same point in each eating animation.
+    run = new Run(0)
+    while(!run.caught&&run.laps<=lap){
+      const next=run.events.find(e=>!e.plate&&!e.done)
+      if(Math.floor(next.d/LENGTH)===lap && next.seat.index===seat)
+        run.step(next.side>0?2:1)
+      else this.drive()
+    }
+    if(!run.caught || run.caught.seat.index!==seat || run.laps!==lap)
+      throw Error('Wrong diner for seat '+seat)
+    show('cinema')
+    end=3.67
+    document.querySelector('#cinema b').textContent='ごちそうさまでした。'
+    view.draw(run,run.ticks/120+end,.2,false,end)
+    return [types[run.caught.person],run.score]
   }
 }
 """
@@ -292,6 +310,12 @@ with sync_playwright() as p:
         if pair:
             assert "ダブル" in bonus
             page.screenshot(path=out / "double.png")
+    for style, (lap, seat) in enumerate(
+        [(0, 15), (0, 33), (0, 39), (2, 35), (0, 48), (9, 3), (5, 3), (2, 7)]
+    ):
+        who, score = page.evaluate("([lap,seat])=>qa.taste(lap,seat)", [lap, seat])
+        print("meal", style, who, score, flush=True)
+        page.screenshot(path=out / f"meal-{style}.png")
     assert len([r for r in requests if r.startswith("ranks")]) == n_before
     assert not errors, errors
     print("ranks requests", [r for r in requests if r.startswith("ranks")])

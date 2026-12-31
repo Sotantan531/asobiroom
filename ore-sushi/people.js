@@ -402,10 +402,12 @@ export function createPerson(index) {
     const follow = Math.atan2(head.position.y - rim.y, Math.max(0.18, rim.z - head.position.z))
     const tilt = lerp(gaze, clamp(follow - 0.11, 0.26, 0.78), anticipation)
     const attention = 0.33 * (1 - reach) + 0.05
-    const chewing = release * (0.5 + 0.5 * sin(54 * eat))
+    // Let the last chew settle into a smile, with a small satisfied nod.
+    const pleasure = smooth(0.8, 0.972, eat)
+    const chewing = release * (1 - smooth(0.96, 1, eat)) * (0.5 + 0.5 * sin(54 * eat))
     const savor = 0.5 * (1 + cos(PI * (biteIn - release)))
     head.rotation.set(
-      lerp(tilt, 0.45 * savor + 0.1 + 0.045 * chewing, hold),
+      lerp(tilt, 0.45 * savor + 0.1 + 0.045 * chewing - 0.19 * pleasure, hold),
       lerp(attitude[1] + 0.21 * sin(clock * 0.81), attention, anticipation) * (1 - hold) + 0.16 * hold,
       0.049 * sin(clock * 1.1) - 0.057 * reach + 0.074 * release,
       'YXZ',
@@ -419,7 +421,8 @@ export function createPerson(index) {
     if (close) {
       head.morphTargetInfluences[0] = jaw
       const blink = 1 - smooth(0.026, 0.106, Math.abs(((clock + 0.9) % 3.77) - 0.96))
-      head.morphTargetInfluences[1] = Math.max(blink, 0.94 * release)
+      head.morphTargetInfluences[1] = Math.max(blink, 0.97 * pleasure)
+      head.morphTargetInfluences[2] = Math.max(pleasure, 0.29 * reach * (1 - grip) * (1 - hold))
     }
     mouth.position.set(0, -0.064 - 0.005 * jaw, 0.092)
     // Only bring utensils to the food after the plate is safely on the table.
