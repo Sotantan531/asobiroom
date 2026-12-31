@@ -376,7 +376,7 @@ mix = '''async ({mode,route}) => {
     if (phase==='RESCUE') expectedDrops.push([5.4,onset+tuning.rockHit,.86])
     if (mode==='late-loss'||!(phase==='PLUNGE'||(phase==='WRONG'&&stage!==3))) continue
     const edge=game.launchTime(stage), surface=game.contactTime(stage)
-    expectedDrops.push([stage < 2 ? .04 : 2.16,onset+edge,surface-edge])
+    expectedDrops.push([stage === 4 ? 2.16 : .04,onset+edge,surface-edge])
     const [offset,span]=stage < 2 ? [4.22,1.12] : stage < 4 ? [3.34,.82] : [6.32,.36]
     expectedDrops.push([offset,onset+surface,span])
   }
@@ -420,7 +420,7 @@ mix = '''async ({mode,route}) => {
   if (cliff) {
     const start=timeline.find(p=>p.phase==='PLUNGE').onset
     const verdict=timeline.find(p=>p.phase==='CORRECT'||p.phase==='WRONG').onset
-    const catchAt=start+2.04
+    const catchAt=start+tuning.plunge
     const recovered=timeline.find(p=>p.phase==='RESCUE')
     if(Math.abs(verdict-catchAt-(mode==='underwater'?2.36:0))>1e-6 || Math.abs(start-timeline.find(p=>p.phase==='SUSPENSE').onset-6)>1e-6)
       throw Error('Fourth question must fall after the full straight and turn')
@@ -430,7 +430,7 @@ mix = '''async ({mode,route}) => {
     const rails=cues(.13).filter(t=>t>=start+tuning.riverLaunch)
     if(approach.length!==1 || Math.abs(approach[0]-start)>.052)
       throw Error('Missing wheel contact on the last sleepers')
-    if(splashes.length!==1 || Math.abs(splashes[0]-(start+1.78))>1/rate ||
+    if(splashes.length!==1 || Math.abs(splashes[0]-(start+tuning.riverContact))>1/rate ||
        bubbles.length!==1 || bubbles[0]<splashes[0]-1/rate || bubbles[0]>splashes[0]+.016 || cues(21.16).length)
       throw Error('Expected a single water impact and no second brake')
     water={start,approach,splashes,bubbles,verdict,rails}
@@ -470,7 +470,7 @@ mix = '''async ({mode,route}) => {
     throw Error('Loose rock cue escaped the cliff in '+mode)
   const endings=failures.map(({stage,onset},index)=>{
     const {when,offset,buffer}=titles[index]
-    const start=onset+[3.52,3.80,2.39,1.95,1.95][stage]
+    const start=onset+[3.52,3.80,3.47,1.95,1.95][stage]
     const jingle=jingles[index]
     if(Math.abs(jingle.when-jingle.offset-start)>1/rate || Math.abs(jingle.offset-offset)>1/rate)
       throw Error('Jingle did not follow the title at '+stage+' in '+mode)
@@ -500,7 +500,7 @@ mix = '''async ({mode,route}) => {
     } else if(Math.min(...hits.slice(mode==='late-loss'?2:0))<.04 || tail<.05)
       throw Error('Missing mixed title '+JSON.stringify({hits,tail}))
     if(mode!=='late-loss') {
-      const time=[2.84,3.12,2.04,0,1.54][stage]
+      const time=[2.84,3.12,3.12,0,1.54][stage]
       const duration=stage<2?1.52:stage<4?1.68:1.48
       const cues=endingShots.filter(e=>Math.abs(e.when-e.offset-onset-time)<1/rate &&
         Math.abs(e.buffer.duration-duration)<1/rate)
@@ -642,7 +642,7 @@ with sync_playwright() as pw:
             name = dict(lava='lava',drop='river',lose='dungeon')[mode]
             wrong = next(t['onset'] for t in result['timeline'] if t['phase'] == 'WRONG')
             assert result['wheel'][0]['side'] == 1
-            lead = dict(lava=5, river=2, dungeon=.6)[name]
+            lead = dict(lava=5, river=3.12, dungeon=.6)[name]
             save_mix(page, args.gameover/(name+'.wav'), lead+(5.62 if name=='lava' else 4.5), wrong-lead, fade=True)
         if mode == 'underwater' and args.dive:
             suspense = next(t['onset'] for t in result['timeline'] if t['phase'] == 'SUSPENSE')

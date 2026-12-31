@@ -148,7 +148,7 @@
         </button>
       </header>
       <section id="home" hidden>
-        <h1><img src="./ui/logo.webp" alt="トロッコアドベンチャー" /></h1>
+        <h1><img src="./ui/logo.webp" width="2172" height="724" alt="トロッコアドベンチャー" /></h1>
         <div id="menu">
           <p>１問５秒。選んだらすぐに確定！</p>
           <button id="start" class="gold">
@@ -170,8 +170,9 @@
       </section>
       <section id="game" aria-label="二択クイズ" hidden>
         <div id="hud">
+          <span id="goal"><strong>5問</strong>正解で<strong>お宝獲得！</strong></span>
+          <span id="practiceTag" hidden>練習モード</span>
           <div id="progress" role="group" aria-label="正解数"></div>
-          <span id="practiceTag" hidden>練習</span>
         </div>
         <button id="pause" aria-label="一時停止">
           <svg><use href="#pauseMark" /></svg>

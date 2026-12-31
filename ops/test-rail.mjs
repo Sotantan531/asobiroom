@@ -760,9 +760,9 @@ function journey({ miss = -1, empty = false, practice = -1 }) {
       }
       if (phase === 'PLUNGE') {
         assert.equal(stage, 3)
-        assert.equal(duration, 2040)
+        assert.equal(duration, 3120)
         assert.equal(j.routes[3], round.side)
-        for (const ms of [0, 720, 800, 1250, 1779, 1780, 2039]) {
+        for (const ms of [0, 720, 800, 1250, 1780, 2039, 2859, 2860, 3119]) {
           const frame = j.frame(since + ms)
           assert(frame.cliff)
           assert(!frame.win)
@@ -982,7 +982,7 @@ for (const side of [-1, 1]) {
           ['ANSWERING', 5],
           ['ANSWER_LOCKED', 4],
           ['SUSPENSE', l.hold],
-          ['PLUNGE', 2.04],
+          ['PLUNGE', tuning.plunge],
           ['RESCUE', 2.36],
           ['WRONG', lossDuration(stage)],
           ['CORRECT', 1.4],
@@ -1038,7 +1038,7 @@ test('all five rides maintain 22.5 m/s from the countdown through the turn and t
       ['ANSWER_LOCKED', 4],
       ['SUSPENSE', 6],
     ]
-    if (stage === 3) phases.push(['PLUNGE', 2.04])
+    if (stage === 3) phases.push(['PLUNGE', tuning.plunge])
     let startD = leg.ask
     for (const [phase, duration] of phases) {
       // Check actual distance as well as reported speed, including both
@@ -1059,7 +1059,7 @@ test('all five rides maintain 22.5 m/s from the countdown through the turn and t
       continue
     }
     near(leg.takeoff, startD)
-    near(leg.takeoff - leg.verdict, stage === 3 ? 45.9 : 0)
+    near(leg.takeoff - leg.verdict, stage === 3 ? 70.2 : 0)
     for (const phase of [stage === 3 ? 'RESCUE' : 'CORRECT', 'WRONG']) {
       const first = pose(stage, phase, 0)
       near(first.speed, pace)
@@ -1081,7 +1081,7 @@ test('all four transfers hold the same speed and field of view through the next 
       ['ANSWER_LOCKED', 4],
       ['SUSPENSE', 6],
     ]
-    if (stage === 3) intervals.push(['PLUNGE', 2.04], ['RESCUE', 2.36])
+    if (stage === 3) intervals.push(['PLUNGE', tuning.plunge], ['RESCUE', 2.36])
     if (stage < 4) intervals.push(['CORRECT', 1.4], ['TRANSITION', stage === 3 ? 1.44 : 3.8])
     for (const [phase, span] of intervals) {
       for (let i = 0; i <= 60; i++) {
@@ -1137,7 +1137,7 @@ test('after lock, every ride turns for 3.5 s then runs straight for 1.5 s before
       assert(ride.select(success ? -1 : 1, choice))
       const begin = choice + 4000
       const revealedAt =
-        stage === 4 ? (success ? 13600 : 10600) : stage === 3 ? (success ? 10400 : 8040) : 6000
+        stage === 4 ? (success ? 13600 : 10600) : stage === 3 ? (success ? 11480 : 9120) : 6000
       function at(ms, phase) {
         ride.tick(begin + ms)
         const frame = ride.frame(begin + ms)
@@ -1164,13 +1164,13 @@ test('after lock, every ride turns for 3.5 s then runs straight for 1.5 s before
       at(5999, 'SUSPENSE')
       if (stage === 3) {
         near(at(6000, 'PLUNGE').age, 0)
-        near(at(7780, 'PLUNGE').age, tuning.riverContact)
-        at(8039, 'PLUNGE')
+        near(at(8860, 'PLUNGE').age, tuning.riverContact)
+        at(9119, 'PLUNGE')
         if (success) {
-          near(at(8040, 'RESCUE').d, riverRail.start)
-          near(at(9500, 'RESCUE').d, riverRail.hit)
-          assert(at(10100, 'RESCUE').d > shrine)
-          at(10399, 'RESCUE')
+          near(at(9120, 'RESCUE').d, riverRail.start)
+          near(at(10580, 'RESCUE').d, riverRail.hit)
+          assert(at(11180, 'RESCUE').d > shrine)
+          at(11479, 'RESCUE')
         }
       }
       if (stage === 4) {
@@ -1534,7 +1534,7 @@ test('shader and streaming range stay coupled in the tunnels, on the surface and
     [0, 'ANSWER_LOCKED', 0.99],
     [0, 'SUSPENSE', 2.75],
     [0, 'WRONG', 0.4],
-    [3, 'PLUNGE', 1.78],
+    [3, 'PLUNGE', tuning.riverContact],
     [3, 'RESCUE', 0.75],
     [3, 'CORRECT', 1.2],
     [3, 'TRANSITION', 1.25],
@@ -1681,8 +1681,8 @@ test('Q1–3 show no gap until the last millisecond and only a wrong answer drop
 })
 
 test('Q4 uses the same fall and water impact for either verdict on the same side', () => {
-  near(tuning.plunge, 2.04)
-  near(tuning.riverContact, 1.78)
+  near(tuning.plunge, 3.12)
+  near(tuning.riverContact, 2.86)
   const camera = new PerspectiveCamera(60, 16 / 9, 0.05, 200)
   const leg = legs[3]
   function snapshot(side, right) {
@@ -1692,7 +1692,7 @@ test('Q4 uses the same fall and water impact for either verdict on the same side
     assert(ride.select(side, promptMs))
     const direct = lens(camera)
     const frames = []
-    for (const ms of [0, 180, 500, 720, 1000, 1250, 1690, 1779, 1780, 1890, 2039]) {
+    for (const ms of [0, 180, 500, 720, 1000, 1250, 1600, 1780, 2040, 2540, 2859, 2860, 2970, 3119]) {
       const time = promptMs + 4000 + 6000 + ms
       ride.tick(time)
       const frame = ride.frame(time)
@@ -1706,11 +1706,11 @@ test('Q4 uses the same fall and water impact for either verdict on the same side
       const look = camera.getWorldDirection(new Vector3())
       near(frame.bank, 0)
       near(frame.d, leg.verdict + ms * (pace / 1000))
-      if (ms === 1250) {
+      if (ms === 1600) {
         assert(camera.position.y < station(leg.verdict).origin.y)
         assert(look.y < -0.56)
       }
-      if (ms >= 1780) {
+      if (ms >= 2860) {
         assert(look.y < -0.998, 'the view rose during the splash')
         near(look.dot(station(leg.verdict).r), 0)
       }
@@ -1939,7 +1939,7 @@ test('Q4 rails stop at the lip of the plunge and return only after a successful 
       assert(straightExtent(group, lip).max >= 15)
       assert(hasRails(group, station(verdict + 8)))
       assert(hasRails(group, station(verdict + 3.9)))
-      for (const age of [0, 0.18, 0.5, 0.72, 0.8, 1, 1.777, 1.78, 1.94, 2.039]) {
+      for (const age of [0, 0.18, 0.5, 0.72, 0.8, 1, 1.78, 2.04, 2.859, 2.86, 3.02, 3.119]) {
         render('PLUNGE', age)
         assert(straightExtent(group, lip).max <= 18.02)
         if (!age) near(straightExtent(group, lip).max, 18, 0.02)
@@ -2043,6 +2043,24 @@ test('locking the answer preserves wheel phase at any time, including timeouts',
     const after = j.frame(end)
     near(after.d - after.cut, prev.d + (pace * (end - time)) / 1000)
   }
+})
+
+test('both jungle flights last as long as the average of the two cave falls', () => {
+  const flight = (stage) => contactTime(stage) - launchTime(stage)
+  for (const stage of [2, 3]) {
+    const phase = stage === 2 ? 'WRONG' : 'PLUNGE'
+    near(flight(stage), (flight(0) + flight(1)) / 2)
+    near(flight(stage), 2.06)
+    const dive = (age) => landing({ stage, phase, age, reduced: true })
+    const depth = tuning.eye - tuning.floors[stage] - 0.48
+    for (const u of [0, 0.25, 0.5, 0.75, 1]) {
+      near(dive(launchTime(stage) + flight(stage) * u).drop, depth * u ** 2)
+    }
+    assert(dive(1.78).drop < depth / 4, 'still falling at the former splash cue')
+  }
+  near(gameOverAt(2), 3.47)
+  near(lossDuration(2), 6.07)
+  near(tuning.plunge - contactTime(3), 0.26)
 })
 
 test('both lava pits and river plunges look steeply down without tipping past vertical', () => {

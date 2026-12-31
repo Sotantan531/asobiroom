@@ -378,6 +378,7 @@ export function createHud(zones) {
       show('timer', phase === 'ANSWERING')
       const secured = correct || phase === 'TRANSITION' || phase === 'FINISH'
       show('hud', playing && (panels || phase === 'RUNNING' || secured))
+      show('goal', !practice)
       show('practiceTag', practice)
       show('reveal', false)
       show('stamp', correct)
@@ -390,6 +391,7 @@ export function createHud(zones) {
         for (const [i, plate] of plates.entries()) {
           const done = (i < stage && !practice) || (i === stage && secured)
           plate.className = done ? 'done' : i === stage ? 'current' : ''
+          plate.style.filter = ''
           if (i === stage) plate.setAttribute('aria-current', 'step')
           else plate.removeAttribute('aria-current')
         }
@@ -423,6 +425,9 @@ export function createHud(zones) {
       }
       if (fail) failureLetters(time, reduced)
       if (correct) {
+        // The new lamp flashes once on the same clock as the verdict.
+        const light = reduced ? 0 : 1 - smooth(time / 0.44)
+        plates[stage].style.filter = light ? 'brightness(' + (1 + 1.4 * light) + ')' : ''
         // The ring dissipates before the highlight crosses the embossed type.
         const style = $('reveal').style
         style.setProperty('--shock', reduced ? 1 : smooth(time / 0.43))

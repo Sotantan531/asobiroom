@@ -79,7 +79,11 @@ function terrain(batch, s0, s1, rand, falling) {
       if (other && towardOther * x > 0) p.lerp(other.at(x, y), smooth((tuning.forkMouth + 20 - split) / 12))
       // Break up the skyline above each bank without moving the walls
       // inward or changing the position of the path beneath the canopy.
-      if (tropical && Math.abs(i - 15) === 6) p.y += 0.92 * noise + 1.18 * sin(s * 0.42 + i)
+      if (cliff && cos(a) > 0) {
+        // Seen from the lip, tuck the continuous wall below the rounded
+        // outcrops and their leaves. Keep the skyline level across seams.
+        p.y = origin.y + cos(a) * (5.4 + 2.3 * sin(s * 0.28 + i) + noise)
+      } else if (tropical && Math.abs(i - 15) === 6) p.y += 0.92 * noise + 1.18 * sin(s * 0.42 + i)
       // The drop crosses a shaft. Its floor is level and its lower
       // walls are plumb, while the upper arch bends with the tracks.
       if (s < valley && cos(a) < 0) {
@@ -129,7 +133,7 @@ function terrain(batch, s0, s1, rand, falling) {
       if (s % 3 === 0)
         for (const k of [-1, 1]) {
           const x = k * (11.3 + rand() * 4)
-          const h = 17 + rand() * 11
+          const h = 24.4 + rand() * 6
           boulder(batch, at(x, -22), 3.6 + 2 * rand(), h, 7, rand)
           const crown = at(x, -22 + h * 0.88)
           for (let j = 0; j < 7; j++)

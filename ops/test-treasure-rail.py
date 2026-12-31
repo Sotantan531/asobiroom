@@ -297,7 +297,7 @@ with sync_playwright() as p:
             lip = step(1,'PLUNGE')
             assert lip['age']==0 and lip['cliff'] and 'rescue' not in lip,lip
             snap(key+'-cliff')
-            for ms in [720,800,870,1150,1690,1780,2039]:
+            for ms in [720,800,870,1150,1690,1780,2040,2680,2859,2860,3119]:
                 falling = finish_phase(ms,'PLUNGE')
                 assert falling['cliff'] and not falling['win'] and falling['score']==s['score'],falling
                 assert abs(falling['d']-lip['d']-ms*.001*PACE)<1e-6,falling
@@ -307,12 +307,12 @@ with sync_playwright() as p:
                     assert not view['waterRail'] and not view['submerged'] and not view['temple'] and abs(view['bank'])<.001,view
                     assert view['river'] and view['cut'] and not view['lava'], view
                     if ms<=870: assert abs(view['forwardY'])<.065,view
-                    if ms>=1690: assert view['forwardY']<-.998,view
-                if ms in (720,1780):
+                    if ms>=2680: assert view['forwardY']<-.998,view
+                if ms in (720,2860):
                     snap(key+('-plunge' if ms==720 else '-splash'))
             if success:
                 caught=step(1,'RESCUE')
-                assert abs(caught['d']-lip['d']-2.04*PACE)<1e-6,caught
+                assert abs(caught['d']-lip['d']-3.12*PACE)<1e-6,caught
                 for ms in (0,240,480,655,768,910,1056,1170,1459,1460,1520,1950,2359):
                     arriving = finish_phase(ms,'RESCUE')
                     assert not arriving['win'] and arriving['score']==s['score'] and not arriving['cliff']
@@ -382,10 +382,10 @@ with sync_playwright() as p:
             assert abs(result['d']-crossing['d']-(41.4 if success else 27.9))<1e-6,result
             print(key,'bridge crossed after 4600 ms, arrival:',success,flush=True)
         if stage==3:
-            assert abs(result['d']-lip['d']-(4.4 if success else 2.04)*PACE)<1e-6,result
+            assert abs(result['d']-lip['d']-(5.48 if success else 3.12)*PACE)<1e-6,result
             if not args.dom:
                 assert not view['waterRail'] and not view['submerged'] and view['temple']==success
-            print(key,'splash at 1780 ms,', 'catch 2040 ms, rock hit 3500 ms, correct 4400 ms' if success else 'river loss at 2040 ms',flush=True)
+            print(key,'splash at 2860 ms,', 'catch 3120 ms, rock hit 4580 ms, correct 5480 ms' if success else 'river loss at 3120 ms',flush=True)
         if success:
             step(460,'CORRECT')
             assert pg.locator('#stamp').is_visible()
@@ -409,7 +409,7 @@ with sync_playwright() as p:
             else:
                 finish_phase(1440 if stage==3 else 3800,'RESULT' if s['practice'] else 'RUNNING')
         else:
-            delay = [1570,1850,440,0,0][stage]
+            delay = [1570,1850,1520,0,0][stage]
             if stage < 2:
                 assert pg.locator('#hud').is_hidden()
                 finish_phase(805,'WRONG')
@@ -423,7 +423,10 @@ with sync_playwright() as p:
             assert pg.locator('#reveal').is_hidden()
             snap('fall-'+str(stage+1))
             if stage == 2:
-                step(350,'WRONG')
+                finish_phase(2450,'WRONG')
+                snap('gorge-descent')
+                finish_phase(2860,'WRONG')
+                assert pg.locator('#reveal').is_hidden()
                 snap('splash')
             if stage < 2:
                 hit = [2840,3120][stage]

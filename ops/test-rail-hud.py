@@ -35,6 +35,14 @@ async () => {
     return r
   }
   display({phase:'HOME'})
+  const logo = document.querySelector('h1 img')
+  await logo.decode()
+  check(logo.naturalWidth/3===logo.naturalHeight && logo.alt==='トロッコアドベンチャー',
+        'wide title and readable alternative text')
+  if(innerHeight<=550 && innerWidth>innerHeight)
+    check(bounds('header').bottom<=bounds('h1').top, 'title clears the menu buttons')
+  if(innerWidth<innerHeight)
+    check(bounds('h1').width<=innerWidth*.95, 'margin at each end of the title')
   check([...document.querySelectorAll('#menu button')].map(e=>e.id).join() ===
     'start,help,practice,ranksBtn', 'menu')
   for(const el of document.querySelectorAll('header > *, #menu button, #menu p, h1')) {
@@ -60,8 +68,14 @@ async () => {
         check(document.querySelector('#progress [aria-current]')?.textContent===String(stage+1),
               'progress '+stage)
         check(tallyDone().length===(practice?0:stage), 'only completed questions count '+stage)
-        check([...tally.children].every(el=>getComputedStyle(el).backgroundImage==='none'),
-              'no frames behind the tally')
+        check(document.querySelector('#goal').hidden===practice &&
+              document.querySelector('#practiceTag').hidden!==practice, 'goal or practice tag')
+        check(tally.children.length===5 && [...tally.children].every((el,i)=>
+              el.textContent===String(i+1) && getComputedStyle(el).backgroundImage.includes('gradient')),
+              'five numbered lamps')
+        check(tally.querySelectorAll('.current').length===1 &&
+              getComputedStyle(tally.children[stage],'::after').borderBottomStyle==='solid',
+              'marker identifies the current question without relying on color')
       }
     }
     const chains = document.querySelector('#chains')
@@ -118,8 +132,13 @@ async () => {
     }
   }
   display({phase:'ANSWERING', practice:false, reduced:false, age:.4, remain:4.6, side:0})
-  const items = ['#prompt','#left','#right','#timer','#pause','#progress']
+  const items = ['#prompt','#left','#right','#timer','#pause','#hud']
   const boxes = items.map(bounds)
+  const goal = bounds('#goal'), row = bounds('#progress')
+  check(goal.bottom<=row.top && row.left<innerWidth*.06 && row.bottom>innerHeight*.92,
+        'goal and progress grouped at lower left')
+  check([...tally.children].every(el=>el.clientWidth>=19 && el.scrollWidth<=el.clientWidth+1),
+        'digits readable at phone widths')
   const [upper,lower] = [...document.querySelectorAll('#chains i')].map(el=>el.getBoundingClientRect())
   const [,panel,,digit,pause] = boxes
   const buttons = [...document.querySelectorAll('#controls button')]
@@ -207,7 +226,14 @@ async () => {
     for(const stage of zoneNames.keys()){
       display({phase:'ANSWER_LOCKED',age:.8,side:-1,practice,stage})
       check(!progress.hidden && !tallyDone().includes(stage+1), 'no reveal at lock '+stage)
-      display({phase:'CORRECT',age:.45})
+      display({phase:'CORRECT',age:.12,reduced:practice,comfort:false})
+      const filter = () => tally.children[stage].style.filter
+      const light = filter()
+      check(practice ? !light : light.includes('brightness'), 'new lamp respects reduced motion')
+      display({age:.12})
+      check(filter()===light,'pause holds the lamp brightness')
+      display({age:.45})
+      check(!filter(), 'red lamp settles')
       const done = practice ? [stage+1] : Array.from({length:stage+1},(_,i)=>i+1)
       check(!progress.hidden && String(tallyDone())===String(done), 'show completed marks '+stage)
       check(tally.getAttribute('aria-label').includes(done.length+'問正解'), 'correct total '+stage)
@@ -220,7 +246,7 @@ async () => {
   display({phase:'RUNNING',stage:0})
   check(tallyDone().length===0, 'fresh tally on replay')
   for (const phase of ['PLUNGE','RESCUE']) {
-    for (const age of (phase==='PLUNGE'?[0,0.8,1.78,2.039]:[0,.45,1.46,2.359])) {
+    for (const age of (phase==='PLUNGE'?[0,0.8,1.78,2.04,2.86,3.119]:[0,.45,1.46,2.359])) {
       display({phase,stage:3,age,practice:true,side:1})
       check(banner.hidden && progress.hidden && document.querySelector('#controls').hidden,
             'no early verdict at '+phase+' '+age)
@@ -232,7 +258,7 @@ async () => {
   for (const [stage,practice,side,reduced,comfort] of [
     [0,true,1,false,false], [1,false,0,false,false], [3,false,0,true,false], [4,true,-1,false,true], [2,false,-1,false,false]
   ]) {
-    const delay=[1570,1850,440,0,0][stage]
+    const delay=[1570,1850,1520,0,0][stage]
     const at=ms=>display({age:(ms+delay)/1000})
     display({phase:'WRONG',age:(1949+delay)/1000,stage,practice,side,reduced,comfort})
     check(banner.hidden && progress.hidden, 'before the game over cue')

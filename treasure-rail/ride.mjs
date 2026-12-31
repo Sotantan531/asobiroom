@@ -10,14 +10,17 @@ const rollIn = 1,
   // to a cliff or shortening the visible rails before the verdict.
   runout = 0.44,
   riverLaunch = seconds(runout + 0.36),
-  riverContact = seconds(riverLaunch + 0.98),
+  caveFlights = [1.92, 2.2],
+  // Use the mean cave flight for both jungle ledges. The submerged
+  // quarter turn starts on a separate clock after the splash.
+  riverContact = seconds(riverLaunch + (caveFlights[0] + caveFlights[1]) / 2),
   eye = 1.43,
   gravity = 9.81
 
 // Only a failed route opens onto the cliff. Brake on the last
 // sleepers, then carry the launch velocity all the way to the magma.
 // Use the same flight for the ledge, physical floor, camera and audio.
-export const lavaPits = [1.92, 2.2].map((flight) => {
+export const lavaPits = caveFlights.map((flight) => {
   const approach = seconds(runout + 0.2),
     launch = seconds(approach + 0.28),
     contact = seconds(launch + flight),

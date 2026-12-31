@@ -73,8 +73,8 @@ main {
 }
 #loading::before {
   content: '';
-  width: min(78vw, 81dvh);
-  aspect-ratio: 1450/603;
+  width: min(88vw, 110dvh);
+  aspect-ratio: 3 / 1;
   background: url(./ui/logo.webp) center / contain no-repeat;
 }
 #loading button,
@@ -196,11 +196,12 @@ header > * {
 h1 {
   min-height: 0;
   flex: 1;
-  width: min(78%, 109dvh);
+  width: min(83%, 129dvh);
   max-height: 48%;
   filter: drop-shadow(0 0.9dvh 6px #000c);
 }
 h1 img {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: contain;
@@ -258,10 +259,11 @@ nav svg,
 }
 @media (max-height: 550px) and (orientation: landscape) {
   #home {
-    padding-top: 2dvh;
+    padding-top: calc(2.2dvh + 38px);
+    gap: 2dvh;
   }
   h1 {
-    width: min(63%, 98dvh);
+    width: min(69%, 122dvh);
   }
   #menu {
     width: min(92%, 99dvh);
@@ -291,7 +293,7 @@ nav svg,
     padding-top: max(58px, 10dvh);
   }
   h1 {
-    width: 100%;
+    width: 94%;
     max-height: 35%;
   }
   #menu {
@@ -353,8 +355,11 @@ nav svg,
   bottom: 3%;
   left: 1.8%;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 0.7em;
+  gap: 0.12em;
+  font-size: var(--tiles);
+  filter: drop-shadow(0 0.055em 0.05em #09030bcc);
   pointer-events: none;
 }
 #pause {
@@ -364,34 +369,69 @@ nav svg,
     0 0.14em 0.2em #000c;
   border-radius: 10%;
 }
-/* A step only changes to red when the verdict is on screen. */
+#goal,
+#practiceTag {
+  font-size: 0.55em;
+  line-height: 1.25;
+  white-space: nowrap;
+  letter-spacing: 0.01em;
+  color: #fff;
+  -webkit-text-stroke: 0.17em #9e061e;
+  paint-order: stroke fill;
+  text-shadow: 0 0.1em 0 #750011, 0 0 0.25em #ff1841, 0 0 0.48em #ec0734;
+}
+#goal strong {
+  color: #fff185;
+  font-weight: inherit;
+}
+/* A brass strip links the five lamps. Only light a red face after the verdict. */
 #progress {
   display: flex;
-  gap: calc(var(--tiles) * 0.065);
-  filter: drop-shadow(0 1px 2px #09030b99);
+  gap: 0.055em;
+  padding: 0.065em 0.2em;
+  border-radius: 0.11em;
+  background:
+    radial-gradient(circle, #fff6cf 3%, #9d580e 8%, #40210c 10%, transparent 12%) left / 0.2em 50% repeat-y,
+    radial-gradient(circle, #fff6cf 3%, #9d580e 8%, #40210c 10%, transparent 12%) right / 0.2em 50% repeat-y,
+    linear-gradient(#fff6c3, #e8a240 9%, #6b3519 32%, #f5cd6c 63%, #9a541e 84%, #ffdd7b 96%, #632a0c);
+  box-shadow: 0 0 0 0.04em #2e120a, 0 0.06em 0 #150a04;
 }
 #progress b {
+  position: relative;
   display: grid;
   place-items: center;
   width: var(--tiles);
   height: var(--tiles);
-  background: #111225e8;
+  border-radius: 0.08em;
+  background: linear-gradient(155deg, #56527577, transparent 55%, #69618977), #100e21;
+  box-shadow: inset 0 0 0 0.04em #150b14, inset 0 0.09em 0 #9895aa, inset 0 -0.09em 0 #655b6f;
   font:
-    900 calc(var(--tiles) * 0.87) / 1 Arial,
+    900 0.85em / 1 Arial,
     sans-serif;
   font-variant-numeric: tabular-nums;
-  color: #ffe684;
+  color: #ffdf75;
+  text-shadow: 0 0.045em 0 #98430b, 0 0.07em 0.08em #000;
+  -webkit-text-stroke: 0.025em;
 }
 #progress .current {
   color: #fff;
+  background: radial-gradient(ellipse at bottom, #ce5c00, #4e230b 65%, #291207);
+  box-shadow: inset 0 0 0 0.085em #fff7a5, inset 0 0 0.26em 0.08em #ff9d0b, 0 0 0.17em #ffd426;
+}
+#progress .current::after {
+  content: '';
+  position: absolute;
+  top: 102%;
+  border: 0.22em solid transparent;
+  border-top: 0;
+  border-bottom: 0.24em solid #ffe35f;
+  filter: drop-shadow(0 0.04em 0.025em #6c3103);
 }
 #progress .done {
   color: #fff;
-  background: #dd1433;
-}
-#practiceTag {
-  font-size: clamp(15px, 3dvh, 33px);
-  text-shadow: var(--edge);
+  background: linear-gradient(#ff9d9777, #ff466633 47%, #85001f77 51%, transparent 95%), #dd1433;
+  box-shadow: inset 0 0 0 0.04em #62091a, inset 0 0.085em 0 #ffc6aa, inset 0 -0.08em 0 #97051b;
+  text-shadow: 0 0.05em 0 #88001c, 0 0 0.2em #ffbfc8;
 }
 #skip {
   position: absolute;

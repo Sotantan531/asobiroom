@@ -17,7 +17,7 @@ with sync_playwright() as p:
             #home{padding:3vh 0 0;justify-content:flex-start}
             h1{width:83%;flex:0 0 auto;max-height:unset}
             h1 img{display:block;height:auto}
-            @media(orientation:portrait){h1{width:100%}}
+            @media(orientation:portrait){h1{width:94%}}
         """)
         pg.evaluate("document.querySelector('h1 img').decode()")
         pg.evaluate("rail.step(660)")

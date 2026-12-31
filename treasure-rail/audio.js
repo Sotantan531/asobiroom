@@ -533,10 +533,11 @@ export function createAudio() {
       // four already fell in PLUNGE, so its WRONG phase is only resurfacing.
       const dropping = phase === 'PLUNGE' || (phase === 'WRONG' && stage !== 3)
       if (dropping && age < contactTime(stage) + 0.1) {
-        const fall = stage < 2 ? 'longFall' : 'shortFall'
         const contact = contactTime(stage)
+        const flight = contact - edge
+        const fall = stage === 4 ? 'shortFall' : 'longFall'
         const impact = age - contact
-        foley(fall, age - edge, dropSounds[fall][1] / (contact - edge), 1.52)
+        foley(fall, age - edge, dropSounds[fall][1] / flight, 1.52)
         if (stage < 2) foley('lavaHit', impact, 1, 1.16)
         else if (stage < 4) {
           foley('waterHit', impact, 1, 1.13)

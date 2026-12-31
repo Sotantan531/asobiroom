@@ -204,20 +204,14 @@ def relief(layer,style,depth):
     v=(y-top)/(bottom-top)
     reflection=np.cos((x+y*.52)*.046)+.5*np.cos((x-y*.35)*.091)
     overcast=0 if style=='timer' else noise(v.shape)*8+noise(v.shape,2)*7
-    bevel=6 if style in ('silver','brass','stamp') else 3
-    edge=14 if style in ('silver','brass') else 9
-    if style=='silver':
-        face=ramp(v,[0,.32,.46,.5,.82,1],
-                  (247,254,255),(198,191,166),(254,247,214),(143,133,117),(240,222,192),(255,254,225))
-    elif style=='timer':
+    bevel=3 if style=='timer' else 6
+    edge=9
+    if style=='timer':
         face=ramp(v+.08*np.sin(x*.023+y*.018),[0,.23,.47,.73,.94],
                   (255,172,1),(255,246,64),(255,205,4),(255,162,0),(255,252,99))
-    elif style=='stamp':
+    else:
         face=ramp(v,[0,.34,.49,.59,.9],
                   (255,255,190),(255,236,56),(255,180,8),(255,229,29),(255,92,4))
-    else:
-        face=ramp(v,[0,.37,.46,.51,.86,1],
-                  (255,255,196),(255,193,42),(255,235,93),(204,83,7),(252,150,17),(254,208,64))
     if style=='timer':
         wall=[12,14,34] + ((reflection+light*.28)*9)[...,None]*[.65,1,1.8]
         trim=(41,44,89)
@@ -241,38 +235,6 @@ def relief(layer,style,depth):
     return rgb.clip(0,255), alpha
 
 
-def crest():
-    """Stepped wings, brass sun disc and inlaid rail motifs behind the name."""
-    img=mask(1450,603)
-    ink=ImageDraw.Draw(img)
-    for side in [1,-1]:
-        for j in range(3):
-            points=[(108+j*64,102+j*60),(416,137+j*53),
-                    (419,177+j*54),(161+j*64,151+j*60)]
-            ink.polygon([(725+(u-725)*side,v) for u,v in points],255)
-    ink.ellipse((481,11,969,499),fill=255)
-    ink.ellipse((502,32,948,478),fill=0)
-    ink.ellipse((510,40,940,470),fill=255)
-    disc,edges=relief(img,'brass',11)
-    x,y=grid(img.width,img.height)
-    # Radial inlay. Keep the edge of the solar clock visible above the letters.
-    phi=np.arctan2(y-255,x-725)
-    r=np.hypot(x-725,y-255)
-    disc*=np.where(r<211,.67+.22*np.sin(40*phi),.89)[...,None]
-    for name,letters_,positions,base,size,pad in [
-        ('silver','トロッコ',[370,602,817,1017],307,247,9),
-        ('brass','アドベンチャー',[176,366,536,704,898,1070,1249],481,199,6)]:
-        m=mask(img.width,img.height)
-        letters(m,letters_,positions,base,size,pad)
-        offsets=y - ((x-725)/720)**2*(26 if name=='silver' else 51)
-        # A forward rake and arched baseline maintain the reading direction.
-        skewed=ndi.map_coordinates(np.asarray(m),[offsets,x+.105*(y-266)],order=1)
-        face,alpha=relief(Image.fromarray(skewed),name,29)
-        disc=mix(disc,face,alpha)
-        edges=np.maximum(edges,alpha)
-    save('logo',disc,edges,.95,79)
-
-
 def numerals():
     digits=[]
     for n in range(1,6):
@@ -291,7 +253,7 @@ if __name__=='__main__':
     # The question uses timber.webp in CSS. The square frame is ui/answer.svg.
     bezel('chapter',216,216,26,True,True)
     chain()
-    crest()
+    # ui/logo.webp is separate, original title art.
     numerals()
     chain(vertical=True)
     chain(horizontal=True)
