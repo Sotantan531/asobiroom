@@ -107,3 +107,53 @@ test('follow only the HUD with 200 and 400 ms delays at three display cadences, 
     minCueMs: Math.min(...results.map((r) => r.minCueMs)),
   })
 })
+
+// Sweep all alignments of a simulated display with the physics clock. The
+// delay includes the time until the game processes the jump, not just the
+// instant the player starts touching the screen.
+function firstJump(fish, interval, phase, delay) {
+  const run = new Run(fish)
+  let ready,
+    prepared,
+    held = 0
+  while (!run.caught && !run.doubles && run.ticks * STEP < 11) {
+    if (run.ticks % interval === phase) {
+      const { current } = handCues(run)
+      const direction = current && dodgeDirection(current)
+      held = direction === '◀ 左へ' ? 1 : direction === '右へ ▶' ? 2 : 0
+      if (direction === 'ジャンプ') {
+        prepared ??= run.ticks
+        if (prompt(run, current).startsWith('今だ！')) ready ??= run.ticks
+      }
+    }
+    run.step(ready !== undefined && run.ticks === ready + delay ? 4 : held)
+  }
+  assert(prepared < ready)
+  assert.equal(run.hits, 0)
+  assert(run.doubles === 1 || run.caught?.pair)
+  return run.doubles === 1
+}
+
+test('the first jump accepts immediate input and at least 450 ms of delay on every dish', () => {
+  let checks = 0,
+    shortest = Infinity
+  for (const rate of [20, 30, 60, 120]) {
+    const interval = Math.round(1 / (rate * STEP))
+    for (const fish of dishes.keys()) {
+      for (let phase = 0; phase < interval; phase++) {
+        let last = -1
+        for (let delay = 0; delay <= Math.round(0.55 / STEP); delay++) {
+          if (firstJump(fish, interval, phase, delay)) {
+            assert.equal(delay, last + 1, JSON.stringify({ rate, fish, phase, last, delay }))
+            last = delay
+          }
+          checks++
+        }
+        assert(last * STEP >= 0.45, JSON.stringify({ rate, fish, phase, last }))
+        shortest = Math.min(shortest, last)
+      }
+    }
+  }
+  if (process.argv.includes('--report'))
+    console.log({ jumpChecks: checks, acceptedThroughMs: Math.round(shortest * STEP * 1000) })
+})

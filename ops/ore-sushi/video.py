@@ -120,6 +120,20 @@ window.expert = ()=>{
         assert summary == [12, 255, 36881, 28916]
     else:
         page.tap("#start")
+        # Long frames during software rendering can pause play. Only resume
+        # through the visible controls. A missing cinematic must still fail.
+        for attempt in range(3):
+            state = page.wait_for_selector(
+                "#paused[open], #cinema:not([hidden]), #result[open]", timeout=45000
+            ).get_attribute("id")
+            if state != "paused":
+                assert state == "cinema", state
+                break
+            print("paused before capture", page.inner_text("#score"), flush=True)
+            page.screenshot(path=out / f"pause-{attempt}.png")
+            assert attempt < 2, "repeated interruptions before the first capture"
+            page.tap("#resume")
+            page.wait_for_selector("#paused", state="hidden")
         page.tap("#skip")
     page.wait_for_function(
         "t=>document.querySelector('#total').textContent===t", arg=score_text
