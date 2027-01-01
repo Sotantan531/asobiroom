@@ -330,6 +330,7 @@ export function createAudio() {
       for (const key of [
         'friction',
         'expedition',
+        'roll',
         'overture',
         'cavern',
         'win',
@@ -526,8 +527,10 @@ export function createAudio() {
     const levels = [
       [0, 0],
       [0.11, 0.18],
-      [0.44, 0.26],
-      [exit - 0.32, 0.24],
+      [0.44, 0.225],
+      // Let the drums take over as the wheels straighten out.
+      [1.66, 0.21],
+      [exit - 0.32, 0.135],
       [exit, 0],
     ]
     gain.gain.setValueAtTime(0, start)
@@ -780,7 +783,7 @@ export function createAudio() {
     else if (sprint) intensity = 0.92
     const swell = title ? smooth((age - titleCue.hit) / 0.53) : 1
     layer('title', title ? 0.26 * swell : 0, 1, 0, 0.13)
-    score(frame, tracks.get('expedition'), intensity)
+    score(frame, tracks.get('expedition'), intensity, tracks.get('roll'))
     const cave = env(0) * (1 - platform)
     const jungle = submerged ? 0 : env(2) + env(3)
     const heat = intro

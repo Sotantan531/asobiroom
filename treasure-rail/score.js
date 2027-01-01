@@ -7,6 +7,10 @@ const beat = 60 / 160
 const partLength = 32 * beat
 const entrances = [48, 0, 12, 24, 36]
 const pickup = 0.04
+// The toms enter after 25 ms of preroll. Eight beats later the choked
+// cymbal lands with the last orchestral attack, regardless of answer time.
+const rollLead = 8 * beat + 0.025
+const release = 0.335
 
 // Move the cut into the quiet interval just before each downbeat. At each
 // seam blend the last 20 ms with the pickup into *that* part, independent
@@ -67,24 +71,44 @@ function partFor({ phase, stage }) {
 }
 
 function closePhrase(cue, now, remaining) {
-  // Accent the last playable beat. Let the attack through, close its tail
-  // before the next note, then leave a short gap for the reveal. Schedule
-  // in audio time so dropped frames cannot play another beat.
+  // Leave at least a quarter of a second clear *after* the release.
+  // Schedule both parts from the audio clock, even through a slow frame.
   const first = cue.start + pickup - 0.018
-  const latest = now + remaining - 0.4
+  const latest = now + remaining - release - 0.25
   const accent = first + Math.floor((latest - first) / beat) * beat
   const gain = cue.envelope.gain
-  if (accent > now + 0.04) {
-    gain.setValueAtTime(1, Math.max(now, accent - 0.13))
-    gain.linearRampToValueAtTime(1.32, accent)
-    gain.setValueAtTime(1.32, accent + 0.045)
-    cue.stop = accent + 0.3
-  } else {
-    gain.setValueAtTime(1, now)
-    cue.stop = now + 0.025
-  }
+  // The bridge starts hushed, with room for the creaking boards. Raise
+  // the quieter orchestra only in the last two bars of the crossing.
+  const bridge = cue.part === 4
+  const peak = bridge ? 2.5 : 1.7
+  cue.accent = accent
+  cue.stop = accent + release
+  gain.setValueAtTime(1, Math.max(now, accent - (bridge ? 8 : 10) * beat))
+  if (accent - 4 * beat > now) gain.linearRampToValueAtTime(1.22, accent - 4 * beat)
+  gain.linearRampToValueAtTime(peak, accent)
+  gain.setValueAtTime(peak, accent + 0.09)
   gain.linearRampToValueAtTime(0, cue.stop)
   cue.source.stop(cue.stop)
+}
+
+function addRoll(ctx, cue, buffer, now) {
+  const start = cue.accent - rollLead
+  const when = Math.max(start, now)
+  const source = ctx.createBufferSource()
+  source.buffer = buffer
+  const level = ctx.createGain()
+  // Share the release and music slider. A delayed download can join a
+  // roll in progress without moving the final hit or replaying the intro.
+  level.gain.setValueAtTime(0, when)
+  level.gain.linearRampToValueAtTime(cue.part === 4 ? 0.32 : 0.57, when + 0.02)
+  source.connect(level).connect(cue.envelope)
+  source.onended = () => {
+    source.disconnect()
+    level.disconnect()
+  }
+  source.start(when, when - start)
+  source.stop(cue.stop)
+  cue.roll = source
 }
 
 export function scorePlayer(ctx, bus) {
@@ -94,13 +118,17 @@ export function scorePlayer(ctx, bus) {
     const now = ctx.currentTime
     if (cue.stop > now) {
       const gain = cue.envelope.gain
+      const level = gain.value
       gain.cancelScheduledValues(now)
+      gain.setValueAtTime(level, now)
       gain.setTargetAtTime(0, now, 0.006)
-      cue.source.stop(Math.min(cue.stop, now + 0.04))
+      const end = Math.min(cue.stop, now + 0.04)
+      cue.source.stop(end)
+      cue.roll?.stop(end)
     }
     cue = null
   }
-  return (frame, buffer, volume) => {
+  return (frame, buffer, volume, roll) => {
     const part = partFor(frame)
     const now = ctx.currentTime
     if (part !== cue?.part) retire()
@@ -108,7 +136,7 @@ export function scorePlayer(ctx, bus) {
     const left = countdown(frame)
     if (!cue) {
       // A late download during the closing beat waits for a fresh cue.
-      if (left !== null && left < 0.8) return
+      if (left !== null && left < 1) return
       const source = ctx.createBufferSource()
       const mix = ctx.createGain()
       const envelope = ctx.createGain()
@@ -128,6 +156,7 @@ export function scorePlayer(ctx, bus) {
     }
     if (cue.stop <= now) return
     if (left !== null && cue.stop === Infinity) closePhrase(cue, now, left)
+    if (cue.accent != null && roll && !cue.roll && now < cue.accent - beat) addRoll(ctx, cue, roll, now)
     if (cue.volume !== volume) {
       cue.mix.gain.setTargetAtTime(volume, now, cue.volume === undefined ? 0.009 : 0.072)
       cue.volume = volume

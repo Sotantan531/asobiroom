@@ -26,7 +26,7 @@ base = f'http://127.0.0.1:{args.port}/treasure-rail/'
 shell = '''<!doctype html><html><head><link rel="icon" href="data:,"></head>
 <body><script src="../asobi-runtime.js"></script></body></html>'''
 
-# Exercise the real shared mixer in an isolated page. The eight original
+# Exercise the real shared mixer in an isolated page. The nine original
 # recordings must decode only once even when several input gestures unlock it.
 start = '''async () => {
   const {createAudio} = await import('./audio.js')
@@ -39,6 +39,7 @@ start = '''async () => {
   OfflineAudioContext.prototype.decodeAudioData = async function(bytes) {
     const result = await decode.call(this,bytes)
     if (Math.abs(result.duration - 4.4)<.1) window.wheelBuffer=result
+    if (Math.abs(result.duration - 3.5)<.05) window.rollBuffer=result
     if (Math.abs(result.duration - 2.6)<.05) window.jingleBuffer=result
     clips.push(result.duration)
     return result
@@ -94,6 +95,12 @@ start = '''async () => {
       wheelShots.push(shot)
       shots.set(this,shot)
     }
+    if(this.buffer && this.buffer===window.rollBuffer) {
+      if(this.loop || this.playbackRate.value!==1) throw Error('Drum roll must play once at 160 BPM')
+      const shot={when,offset}
+      rollShots.push(shot)
+      shots.set(this,shot)
+    }
     return start.apply(this,arguments)
   }
   AudioBufferSourceNode.prototype.stop=function(when=0) {
@@ -105,6 +112,7 @@ start = '''async () => {
   window.drops=[]
   window.jingles=[]
   window.wheelShots=[]
+  window.rollShots=[]
   window.musicSources=[]
   const Native = AudioContext
   window.AudioContext = class extends Native {
@@ -130,6 +138,8 @@ lifecycle = '''async () => {
   sound.update({phase:'SUSPENSE',stage:0,age:.05,remaining:0,speed:22.5,side:-1,d:game.legs[0].fork-21})
   if(musicSources.length!==1 || !(musicSources[0].end>engine.currentTime+5))
     throw Error('Missing scheduled musical ending')
+  if(rollShots.length!==1 || !(rollShots[0].when>engine.currentTime+1))
+    throw Error('Missing scheduled drum roll')
   AsobiRoom.pause()
   await wait('suspended')
   const pausedAt=engine.currentTime
@@ -139,6 +149,7 @@ lifecycle = '''async () => {
   await wait('running')
   sound.update({phase:'HOME',stage:0,age:0,remaining:0,speed:0})
   if (!(musicSources[0].end<engine.currentTime+.05)) throw Error('Scheduled music survived the return to title')
+  if (!(rollShots[0].end<rollShots[0].when)) throw Error('Abandoned drum roll was not cancelled')
   if (wheelShots.length!==1 || !(wheelShots[0].end<wheelShots[0].when))
     throw Error('Scheduled wheel sound survived the return to title')
   sound.update({phase:'WRONG',age:.06,stage:4,speed:4.5})
@@ -202,6 +213,45 @@ lifecycle = '''async () => {
   return {changes,clips}
 }'''
 
+# A cold cache must not move the last beat. Use the decoded in-game tracks
+# in a separate clock so that the late start and exit are sample-testable.
+late_score = '''async () => {
+  const {scorePlayer}=await import('./score.js')
+  const tune=musicSources[0].source.buffer
+  const frame=age=>({phase:'SUSPENSE',stage:1,age,side:1})
+  const results=[]
+  for(const mode of ['join','too-late','missing','leave']) {
+    const ctx=new OfflineAudioContext(2,32000*7,32000)
+    const play=scorePlayer(ctx,ctx.destination)
+    const before=rollShots.length
+    play(frame(0),tune,.58,mode==='leave'?rollBuffer:null)
+    const cue=musicSources.at(-1)
+    const stop=cue.end
+    const paused=ctx.suspend(mode==='too-late'?5.15:3.5)
+    const done=ctx.startRendering()
+    await paused
+    const now=ctx.currentTime
+    const next=mode==='leave'?{phase:'HOME'}:frame(now)
+    for(let i=0;i<2;i++) play(next,tune,.58,mode==='missing'?null:rollBuffer)
+    await ctx.resume()
+    const data=(await done).getChannelData(0)
+    const drums=rollShots.slice(before)
+    if(drums.length!==Number(mode==='leave'||mode==='join'))
+      throw Error('Unexpected late drum count '+mode)
+    if(mode==='join' && (drums[0].offset<1 || drums[0].when!==now ||
+        Math.abs(now-drums[0].offset+3.36-stop)>1/32000))
+      throw Error('Late roll played from the beginning')
+    if(mode==='leave' ? !(cue.end<=now+.041) : cue.end!==stop)
+      throw Error('Score stopped at the wrong time '+mode)
+    if(drums.some(d=>d.end!==cue.end) ||
+       data.subarray(Math.ceil((cue.end+.002)*32000)).some(x=>x!==0) ||
+       !data.subarray(Math.floor((cue.end-.32)*32000)).some(x=>Math.abs(x)>.015))
+      throw Error('Missing accent or trailing audio '+mode)
+    results.push([mode,cue.end])
+  }
+  return results
+}'''
+
 # Suspend the offline renderer roughly 20 times per second. Each step drives
 # the game's actual audio callbacks and envelopes, including scheduled echoes.
 prepare = '''async ({mode,duration}) => {
@@ -216,6 +266,7 @@ prepare = '''async ({mode,duration}) => {
   window.countShots=[]
   window.jingles=[]
   window.wheelShots=[]
+  window.rollShots=[]
   window.openingLoops=mode==='opening'?new Map():null
   window.eventsPlayed=[]
   window.musicSources=[]
@@ -361,11 +412,18 @@ mix = '''async ({mode,route}) => {
     const hold=timeline.find(p=>p.phase==='SUSPENSE' && p.stage===part && p.time>when)
     const verdict=hold && hold.onset+tuning.suspense+(part===4?tuning.crossing:0)
     const gap=hold && verdict-end
-    if(hold && (!(gap>=.099 && gap<=.477) ||
-       Math.abs((end-when-.022-.3)/.375-Math.round((end-when-.022-.3)/.375))>.00001))
-      throw Error('Missed last beat or no breathing room '+JSON.stringify({part,when,end,gap,mode}))
+    if(hold) {
+      const roll=rollShots[i]
+      const beat=(end-when-.022-.335)/.375
+      if(!(gap>=.249 && gap<=.626) || Math.abs(beat-Math.round(beat))>.00001)
+        throw Error('Missed last beat or no breathing room '+JSON.stringify({part,when,end,gap,mode}))
+      if(!roll || roll.offset!==0 || roll.end!==end || Math.abs(end-roll.when-3.36)>1/rate)
+        throw Error('Drums out of sync '+JSON.stringify({part,when,end,roll,mode}))
+    }
     return {part,when,offset,end,gap}
   })
+  if(rollShots.length!==score.filter(s=>s.gap!=null).length)
+    throw Error('Duplicate or unexpected drum roll')
   const victories=eventsPlayed.filter(e=>!e.loop&&e.offset===17.92)
   const finalStamp=timeline.find(p=>p.phase==='CORRECT'&&p.stage===4)
   if(victories.length!==Number(!!finalStamp) ||
@@ -389,11 +447,22 @@ mix = '''async ({mode,route}) => {
   if(mode==='score'){
     // Meter the actual stereo output with only the music bus enabled.
     // Include the whole dive and the last metres across the bridge.
+    function energy(a,b) {
+      const l=output.getChannelData(0),r=output.getChannelData(1)
+      let sum=0
+      for(let i=Math.round(a*rate);i<Math.round(b*rate);i++) sum+=l[i]*l[i]+r[i]*r[i]
+      return sum/(b-a)
+    }
     for(const {part,when,end} of score){
       const stamp=timeline.find(p=>p.phase==='CORRECT' && p.stage===part)
       if(!stamp || peak(when+.05,when+.9)<.04 || peak(end-.33,end-.16)<.018 ||
           peak(end+.012,stamp.time-.002)>.00001 || peak(stamp.time,stamp.time+.6)<.04)
         throw Error('Missing phrase, accent, silence or restart '+JSON.stringify({part,when,end,stamp}))
+      const hit=end-.335
+      const opening=energy(hit-3,hit-1.5)
+      const finish=energy(hit-.75,hit+.125)
+      if(!(finish>opening*1.6 && energy(hit,hit+.125)>opening*1.6))
+        throw Error('Weak crescendo or accent '+JSON.stringify({part,opening,finish}))
     }
   }
   for(const {phase,time,stage,onset} of timeline) {
@@ -706,18 +775,19 @@ with sync_playwright() as pw:
     page.route(base+'check', lambda route: route.fulfill(status=200, content_type='text/html', body=shell))
     page.goto(base+'check')
     page.evaluate(start)
-    page.wait_for_function('clips.length===8')
+    page.wait_for_function('clips.length===9')
     result = page.evaluate(lifecycle)
     print(result)
-    for actual, expected in zip(sorted(result['clips']), (2.6, 4.4, 5.5, 6.8, 15, 24, 26, 60), strict=True):
+    for actual, expected in zip(sorted(result['clips']), (2.6, 3.5, 4.4, 5.5, 6.8, 15, 24, 26, 60), strict=True):
         assert abs(actual - expected) < 0.1, result
+    print('Late score and cancellation', page.evaluate(late_score))
     for mode, seconds in [('win', 37), ('lose', 30), ('bridge-timeout', 35),
                           ('opening', 14), ('skip', 7), ('underwater', 23), ('drop', 23), ('lava', 21),
                           ('effects-only', 21), ('music-only', 21), ('late-loss', 21), ('mute-loss', 21),
                           ('score', 161), ('clear', 161), ('loss', 165), ('ice-loss', 165), ('timeout', 37), ('rapid', 27),
                           ('sparse', 27), ('late', 27), ('mute', 27), ('zero', 27)]:
         page.evaluate(prepare, dict(mode=mode, duration=seconds))
-        page.wait_for_function('clips.length===8')
+        page.wait_for_function('clips.length===9')
         result = page.evaluate(mix, dict(mode=mode, route=args.route))
         print(mode, result['peak'], result['peaks'], 'wheel', result['wheel'], flush=True)
         if mode in ('score','clear','loss','timeout','rapid','bridge-timeout'):

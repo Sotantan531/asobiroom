@@ -55,7 +55,7 @@ export const passageLight = `
    float up=smoothstep(-.55,5.9-2.3*woodland,-point.y);
    float down=smoothstep(2.7,7.,point.y);
    float cover=(1.-.82*side)*(1.-.91*up)*(1.-.88*down);
-   float shade=smoothstep(4.7,${tuning.sight - 1.2},path)*cover;
+   float shade=smoothstep(4.7+3.8*woodland,${tuning.sight - 1.2},path)*cover;
    // Reflected light from wet rock and foliage survives at the edges.
    return mix(colour,shadeColour(),shade*(1.-reflected*(1.-cover*cover)));
  }
@@ -70,7 +70,9 @@ export const jungleLight = `
  vec3 underCanopy(vec3 colour, vec3 eyeDir, float dist, float clearing){
    if(woodland==0.||clearing==1.)return colour;
    float overhead=smoothstep(.03,.4,-eyeDir.y);
-   float depth=woodland*(1.-clearing)*smoothstep(7.4+2.6*overhead,${tuning.jungleShade.toFixed(1)},dist);
+   // Light the next sleepers but keep full cover at the original limit:
+   // the first broken edge is only 44 cm beyond it on the third question.
+   float depth=woodland*(1.-clearing)*smoothstep(10.8+1.4*overhead,${tuning.jungleShade.toFixed(1)},dist);
    // Broken light in the treetops, anchored to the world. Use only the
    // viewing ray here, never the position of a wall, tree or rail.
    vec2 uv=eyeDir.xz/(1.35-eyeDir.y)+cameraPosition.xz*.0009;
@@ -86,7 +88,7 @@ export const jungleLight = `
      vec2 drift=uv*vec2(1.32,1.58)+vec2(.016,-.008)*clock;
      float veil=texture2D(flow,drift+.083*crown.gb).g;
      float frost=smoothstep(.12,.76,veil+.67*gap);
-     float edge=6.8+2.1*overhead-2.45*frost;
+     float edge=10.6+1.35*overhead-2.1*frost;
      float mist=smoothstep(edge,${tuning.jungleShade.toFixed(1)},dist);
      depth=mix(depth,(1.-clearing)*mist,ice);
      vec3 white=mix(vec3(.835,.909,.964),vec3(1.,1.,1.),frost);
