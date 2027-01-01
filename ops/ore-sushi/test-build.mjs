@@ -129,6 +129,15 @@ const earlier = 'b'.repeat(40),
   older = 'e'.repeat(40)
 const upgraded = rollPortal(rollPortal(patchPortal(template, older), older, earlier), earlier, revision)
 assert(upgraded.includes('tile.webp?v=' + revision.slice(0, 12)))
+const oldHint = '皿ごとジャンプ！客の手から逃げ続けろ。'
+const newHint = '片側は横へ、両側はジャンプ！宇宙人も皿を狙う。'
+assert(upgraded.includes(newHint))
+const migrated = rollPortal(
+  patchPortal(template, earlier).replace(newHint, oldHint) + '\n// ' + oldHint,
+  earlier,
+  revision,
+)
+assert.equal(migrated, upgraded + '\n// ' + oldHint)
 assert(!upgraded.includes(older))
 const next = Function(upgraded)()
 for (const version of [revision, earlier, older, '']) {

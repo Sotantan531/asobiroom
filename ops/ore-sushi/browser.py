@@ -28,7 +28,7 @@ window.qa={
   drive(){
     const next=run.events.find(e=>!e.plate&&!e.done)
     const eta=(next.contact-run.distance)/run.v
-    const k=(eta<.22&&eta>.17&&!run.y?4:0)|(next.pair?0:next.side>0?1:2)
+    const k=next.pair ? (eta<.22&&eta>.17&&!run.y?4:0) : next.side>0?1:2
     run.step(k)
   },
   fly(laps){
@@ -181,8 +181,17 @@ with sync_playwright() as p:
     click("#decide")
     assert game()["fish"] == 0
     click("[data-open=guide]")
+    page.evaluate("Promise.all(document.querySelector('#guide').getAnimations().map(a=>a.finished))")
+    assert page.locator("#guide").evaluate("d=>d.scrollTop===0")
+    assert "片側の手は空中" in page.inner_text("#guide")
+    assert "両側" in page.inner_text("#guide .escapes")
     shot("guide")
     click("#guide [data-close]")
+    size(568, 320)
+    click("[data-open=guide]")
+    assert page.locator("#guide").evaluate("d=>d.scrollTop===0")
+    click("#guide [data-close]")
+    size(390, 844)
     click("[data-open=settings]")
     click("#mute")
     click("#measure")
@@ -223,8 +232,10 @@ with sync_playwright() as p:
     page.keyboard.down("Space")
     advance(0.2)
     assert game()["x"] > 0.08 and game()["y"] > 0.07
+    assert page.locator("#jump.down, #right.down").count() == 2
     page.keyboard.up("Space")
     page.keyboard.up("d")
+    assert not page.locator("#controls .down").count()
     shot("landscape")
     page.keyboard.down("ArrowLeft")
     # The earlier possible cat warning ends the startup grace before
@@ -265,7 +276,9 @@ with sync_playwright() as p:
     page.keyboard.down("d")
     advance(0.20)
     assert game()["x"] > 0
+    assert page.locator("#right.down").count() and not page.locator("#left.down").count()
     page.keyboard.up("d")
+    assert page.locator("#left.down").count()
     for _ in range(3):
         advance(0.07)
     assert game()["x"] < 0
@@ -366,7 +379,9 @@ with sync_playwright() as p:
     advance(0.07)
     assert game()["state"] == "game" and 255 <= game()["ticks"] <= 258
     size(390, 844)
-    for kind in [7, 8, 0, 1, 3, 2, 5, 6, 4]:
+    # In draw 14 the visitor precedes the cat. Catch the child on lap 2
+    # while that family is still in the restaurant.
+    for kind in [9, 7, 1, 8, 0, 5, 3, 2, 6, 4]:
         who, lap, tick, side, eta, pair, avoids, points = page.evaluate(
             "p=>qa.approach(p)", kind
         )
@@ -376,6 +391,8 @@ with sync_playwright() as p:
         assert ("ジャンプ" if pair else "左へ" if side > 0 else "右へ") in warning
         if kind in (7, 8):
             assert ("猫" if kind == 7 else "犬が2回") in warning
+        if kind == 9:
+            assert "宇宙人" in warning
         page.screenshot(path=out / f"reach-{kind}.png")
         after, pts, bonus = page.evaluate("qa.dodge()")
         assert after - avoids == (2 if pair else 1)
@@ -400,6 +417,7 @@ with sync_playwright() as p:
     assert following in page.inner_text("#hand-now")
     page.screenshot(path=out / "preview-after.png")
     for move, lap, seconds, label in [
+        ("alien", 0, 1.02, "宇宙人"),
         ("feint", 1, 0.91, "フェイント客"),
         ("chase", 1, 0.64, "欲張り客"),
         ("choice", 1, 0.88, "優柔不断な客"),

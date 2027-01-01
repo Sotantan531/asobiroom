@@ -159,7 +159,7 @@ try {
   }
   const seeded = await dispatch('ranks/start', { player, fish, seed: 13 })
   const { ticket } = await seeded.json()
-  assert.match(ticket, /\.0000000d$/)
+  assert.match(ticket, /:0000000d$/)
   const cat = new Run(fish, undefined, 13)
   while (!cat.caught) cat.step(0)
   assert.equal(cat.caught.move, 'cat')
@@ -181,6 +181,47 @@ try {
     .first()
   assert.equal(updated.score, cat.score)
   console.log('local D1: route fixed by issued ticket, altered seed and stale replay rejected, PB updated')
+  // Restore the exact same jump from a still-open old ticket and a newly
+  // issued one. Only the old run is allowed to pass the opening reach.
+  function jumped(seed, old) {
+    const game = new Run(fish, undefined, seed, old)
+    const first = game.events.find((e) => !e.plate)
+    while (game.eta(first) > 0.29) game.step(0)
+    const inputs = [game.ticks * 8 + 4]
+    game.step(4)
+    while (!game.caught) game.step(0)
+    assert.equal(game.avoids, Number(old))
+    return { player, fish, name: '空中判定', inputs, score: game.score, ticks: game.ticks }
+  }
+  for (const seed of [0, 6, 13]) {
+    const args = { player, fish, ...(seed ? { seed } : {}) }
+    assert.equal((await dispatch('ranks/start', { ...args, legacyJump: true })).status, 400)
+    const current = (await (await dispatch('ranks/start', args)).json()).ticket
+    assert.equal(current.slice(36), ':' + seed.toString(16).padStart(8, '0'))
+    await db.prepare('UPDATE sushi_dev_runs SET started=started-10000 WHERE ticket=?').bind(current).run()
+    const old = crypto.randomUUID() + (seed ? '.' + current.slice(37) : '')
+    await db
+      .prepare('INSERT INTO sushi_dev_runs(ticket, player, fish, started) VALUES(?,?,?,?)')
+      .bind(old, player, fish, Date.now() - 10000)
+      .run()
+    const airborne = jumped(seed, false),
+      bypass = jumped(seed, true)
+    for (const wrong of [
+      { ...bypass, ticket: current },
+      { ...bypass, ticket: current, legacyJump: true },
+      { ...bypass, ticket: current.replace(':', '.') },
+      { ...airborne, ticket: old },
+    ])
+      assert.equal((await dispatch('ranks', wrong)).status, 400)
+    for (const valid of [
+      { ...airborne, ticket: current },
+      { ...bypass, ticket: old },
+    ]) {
+      assert.equal((await dispatch('ranks', valid)).status, 200)
+      assert.equal((await dispatch('ranks', valid)).status, 400)
+    }
+  }
+  console.log('local D1: single-hand air catches, old tickets, version and duplicate rejection OK')
   console.log('workerd / D1 PASS')
 } finally {
   await mf.dispose()

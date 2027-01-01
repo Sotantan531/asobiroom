@@ -1,7 +1,8 @@
 """Create and decode an actual local highlight, with real clocks and Web Audio.
-Usage: python ops/ore-sushi/video.py /tmp/ore-video [mute|expert|fallback|dog]
+Usage: python ops/ore-sushi/video.py /tmp/ore-video [mute|expert|fallback|dog|alien]
 The regular route starts with a cat. In dog mode the test deliberately
-reverses after the first paw and gets caught on the second tap.
+reverses after the first paw and gets caught on the second tap. Alien mode
+clears both hands with a jump and gets grabbed in midair on a single reach.
 The expert exercise advances inputs through 12 laps at the fixed timestep.
 It does not submit the controlled run or change its score.
 The fallback case disables VideoEncoder and stubs Web Share. It never posts.
@@ -17,13 +18,15 @@ from fixtures import route_draws
 out = Path(sys.argv[1])
 out.mkdir(exist_ok=True, parents=True)
 mode = sys.argv[2] if len(sys.argv) > 2 else "normal"
-assert mode in ("mute", "normal", "expert", "fallback", "dog")
+assert mode in ("mute", "normal", "expert", "fallback", "dog", "alien")
 mute = mode == "mute"
 expert = mode == "expert"
 fallback = mode == "fallback"
 dog = mode == "dog"
-score_text = "36,926 点" if expert else "105 点" if dog else "29 点"
-frames = 321 if expert else 256 if dog else 198
+alien = mode == "alien"
+controlled = expert or dog or alien
+score_text = "36,926 点" if expert else "105 点" if dog else "765 点" if alien else "29 点"
+frames = 321 if expert or alien else 256 if dog else 198
 url = "http://127.0.0.1:4319/dev/ore-sushi/"
 args = [
     "--use-gl=angle",
@@ -41,10 +44,10 @@ with sync_playwright() as p:
         device_scale_factor=1,
         is_mobile=True,
     )
-    page.set_default_timeout(480000 if expert or dog else 240000)
-    page.add_init_script(route_draws([1 if dog else 13]))
+    page.set_default_timeout(480000 if controlled else 240000)
+    page.add_init_script(route_draws([1 if dog else 4 if alien else 13]))
     settings = {
-        "quality": "high" if (expert or dog) else "low",
+        "quality": "high" if controlled else "low",
         "fish": 4 if expert else 0,
         "mute": mute,
     }
@@ -69,7 +72,7 @@ with sync_playwright() as p:
         if not r.request.url.startswith(url) or "/ranks" in r.request.url:
             errors.append(r.request.url)
             r.abort()
-        elif (expert or dog) and r.request.url.endswith("/main.js"):
+        elif controlled and r.request.url.endswith("/main.js"):
             res = r.fetch()
             # Only set controls and step the same tick function. The game itself
             # decides the outcome and the replay uses its normal circular buffer.
@@ -77,13 +80,25 @@ with sync_playwright() as p:
                 response=res,
                 body=res.text()
                 + """
-window.expert = dog=>{
+window.expert = mode=>{
+  const dog=mode==='dog',alien=mode==='alien'
   document.querySelector('#start').click()
   settings.mute=true
   while(!run.caught&&run.ticks<40000) {
     const next=run.events.find(e=>!e.plate&&!e.done)
     const eta=(next.contact-run.distance)/run.v
-    if(dog){
+    if(alien) {
+      const {current:e}=handCues(run)
+      if(e){
+        const eta=run.eta(e)
+        if(e.pair)jump=eta<.3&&!run.y
+        else {
+          const away=e.side>0?1:2
+          pressed=e.move==='alien'&&eta<=.42?3-away:away
+          jump=e.move==='alien'&&eta<.32&&!run.y
+        }
+      }
+    }else if(dog){
       const {current:e}=handCues(run)
       pressed=0
       if(e){
@@ -94,13 +109,14 @@ window.expert = dog=>{
       }
     } else if(run.laps<12) {
       pressed=next.pair?0:next.side>0?1:2
-      jump=eta<.22&&eta>.17&&!run.y
+      jump=next.pair&&eta<.22&&eta>.17&&!run.y
     }
     tick()
   }
   settings.mute=false
   if(!run.caught)throw Error('Lost attack sequence')
   if(dog && (run.caught.move!=='dog'||!run.caught.missed))throw Error('Missed second tap')
+  if(alien && (run.caught.move!=='alien'||run.y<.17||run.doubles!==1||run.hits))throw Error('Missed air grab')
   frame(last+9)
   document.querySelector('#skip').click()
   return [run.laps,run.avoids,run.score,run.ticks]
@@ -124,15 +140,15 @@ window.expert = dog=>{
             """['video/mp4','video/webm','video/mp4;codecs=avc1.42E01F,mp4a.40.2'].map(t=>[t,MediaRecorder.isTypeSupported(t)])"""
         ),
     )
-    if expert or dog:
+    if controlled:
         page.tap("[data-open=guide]")
         page.tap("#guide [data-close]")
         page.wait_for_function(
             "performance.getEntriesByType('resource').filter(r=>r.name.endsWith('.mp3')).length===3"
         )
-        summary = page.evaluate("dog=>expert(dog)", dog)
+        summary = page.evaluate("mode=>expert(mode)", mode)
         print("controlled", summary)
-        assert summary == ([0, 1, 105, 636] if dog else [12, 255, 36926, 28898])
+        assert summary == ([0, 1, 105, 636] if dog else [0, 8, 765, 1737] if alien else [12, 255, 36926, 28898])
     else:
         page.tap("#start")
         # Long frames during software rendering can pause play. Only resume
@@ -154,13 +170,13 @@ window.expert = dog=>{
         "t=>document.querySelector('#total').textContent===t", arg=score_text
     )
     if not expert:
-        who = "柴犬" if dog else "茶トラ猫"
+        who = "柴犬" if dog else "宇宙人" if alien else "茶トラ猫"
         assert who in page.inner_text("#last")
         page.tap("#share")
         assert who in page.evaluate("decodeURIComponent(window.intent)")
         with page.expect_download() as image:
             page.tap("#save")
-        image.value.save_as(out / "animal.png")
+        image.value.save_as(out / ("alien.png" if alien else "animal.png"))
     if expert:
         page.tap("#share")
         intent = page.evaluate("decodeURIComponent(window.intent)")

@@ -118,6 +118,13 @@ export function sound(settings, offline) {
       // Keep the first warning tone audible before the bank is decoded.
       tone(480, 360, 0.14, 0.12)
       crowd((name === 'cat' ? 5.8 : 7.2) + (n % 2) * 0.7, 0.69, 0.76, 1, 0.025)
+    } else if (name === 'alien' || name === 'alienCatch') {
+      // A chirping scanner locks onto the moving dish, then winds down.
+      const caught = name === 'alienCatch'
+      swish()
+      tone(caught ? 1020 : 550, caught ? 145 : 1260, caught ? 0.54 : 0.185, 0.145, 0, 'triangle')
+      tone(1480, caught ? 133 : 630, caught ? 0.75 : 0.21, 0.109, 0.125)
+      tone(430, caught ? 1100 : 940, 0.135, 0.1, caught ? 1.44 : 0.32)
     } else if (name === 'warning') {
       swish()
       tone(480, 360, 0.14, 0.12)

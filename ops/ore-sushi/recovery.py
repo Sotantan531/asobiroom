@@ -27,7 +27,7 @@ with sync_playwright() as pw:
         viewport={"width": 360, "height": 640}, has_touch=True, is_mobile=True
     )
     page.set_default_timeout(90000)
-    blocked = {"guests.webp"}
+    blocked = {"fabric.webp"}
     errors = []
     req = Counter()
 
@@ -60,7 +60,7 @@ with sync_playwright() as pw:
     retry = page.locator("#loading button")
     retry.wait_for(state="visible")
     print("critical", page.inner_text("#loading"), flush=True)
-    assert "再読み込み" in retry.inner_text() and req["guests.webp"] == 1
+    assert "再読み込み" in retry.inner_text() and req["fabric.webp"] == 1
     page.screenshot(path=str(out / "retry.png"))
     blocked.clear()
     blocked.update({"dining.webp", "indirect.webp"})

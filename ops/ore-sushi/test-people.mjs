@@ -14,6 +14,7 @@ const kinds = [
   '大食い選手',
   '店員',
   'グループ客',
+  '宇宙人',
 ]
 const v = new T.Vector3()
 function diners() {
@@ -35,13 +36,21 @@ function diners() {
     T.TextureLoader.prototype.load = load
   }
 }
-test('all eight faces close their mouths after the bite and return to neutral when reused', () => {
-  for (let style = 0; style < 8; style++) {
+test('eight diners and the visitor close their mouths after the bite and return to neutral when reused', () => {
+  for (let style = 0; style < kinds.length; style++) {
     const g = faceModel(style, true)
+    for (const mesh of [g, faceModel(style, false)]) {
+      const n = mesh.attributes.position.count
+      assert(mesh.index && mesh.index.count % 3 === 0 && mesh.index.array.every((i) => i < n))
+      for (const attr of Object.values(mesh.attributes)) {
+        assert.equal(attr.count, n)
+        assert(attr.array.every(Number.isFinite))
+      }
+    }
     const { position } = g.attributes
     const morphs = g.morphAttributes.position
     assert.equal(morphs.length, 3)
-    for (const attr of [...Object.values(g.attributes), ...morphs]) {
+    for (const attr of morphs) {
       assert.equal(attr.count, position.count)
       assert(attr.array.every(Number.isFinite))
     }
@@ -95,8 +104,11 @@ test('the thumb and index pads meet the rim and clear the belt', () => {
     for (const [x, z] of extremes) {
       for (const time of [0, 1.5, 2, 3, 4, 5, 7, 8, 10]) targets.push([x, z, time], [x, -z, time])
     }
-    for (const [x, z, time] of targets) {
-      const y = x === 0.485 ? -0.013 : x === 0.295 ? 0.136 : 0.017
+    // A single grasp follows the dish to the top of a shrimp jump.
+    for (const y of [0.066, 0.207, 0.312])
+      for (const x of [0.01, 0.085, 0.235]) for (const z of [-0.136, 0, 0.136]) targets.push([x, z, 2, y])
+    for (const [x, z, time, air] of targets) {
+      const y = air ?? (x === 0.485 ? -0.013 : x === 0.295 ? 0.136 : 0.017)
       animate({ time, target: new T.Vector3(x, y, z), reach: 1, grip: 1, look: 1 })
       const { skinIndex, position } = mesh.geometry.attributes
       let a = 1,
@@ -114,6 +126,7 @@ test('the thumb and index pads meet the rim and clear the belt', () => {
       }
       index = Math.max(a, index)
       thumb = Math.max(b, thumb)
+      assert(a < 0.002 && b < 0.002, JSON.stringify({ k, x, y, z, time, a, b }))
       cases++
     }
   }
@@ -232,7 +245,7 @@ test('sample the in-game approach curve and withdrawal on both lane edges', asyn
     ],
   ]
   for (const { k, kind, mesh, animate } of diners()) {
-    const person = types.indexOf(kind)
+    const person = kind === '宇宙人' ? 9 : types.indexOf(kind)
     assert(person >= 0)
     for (const [positions, seconds] of sweeps)
       for (const x of positions) {
@@ -240,6 +253,7 @@ test('sample the in-game approach curve and withdrawal on both lane edges', asyn
         const event = {
           d: 1,
           retry: person === 1,
+          move: kind === '宇宙人' ? 'alien' : 'hand',
           person,
           side: 1,
           pair: person === 5,

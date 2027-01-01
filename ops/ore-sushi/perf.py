@@ -41,7 +41,7 @@ with sync_playwright() as pw:
             auto = (
                 """  const next=run.events.find(e=>!e.plate&&!e.done)
   const eta=(next.contact-run.distance)/run.v
-  input=(eta<.22&&eta>.17&&!run.y?4:0)|(next.pair?0:next.side>0?1:2)
+  input=next.pair ? (eta<.22&&eta>.17&&!run.y?4:0) : next.side>0?1:2
 """
                 + needle
             )

@@ -22,6 +22,7 @@ export function dodgeDirection(hand) {
 export function prompt(run, hand) {
   if (hand.pair) return run.eta(hand) < JUMP_NOW ? '今だ！ ジャンプ' : '両側！ ジャンプ準備'
   const side = hand.side > 0 ? '右' : '左'
+  if (hand.move === 'alien') return side + 'に宇宙人！ ' + dodgeDirection(hand)
   const action = hand.missed
     ? 'もう一度！'
     : hand.move === 'cat'
@@ -33,7 +34,7 @@ export function prompt(run, hand) {
 }
 
 export function soundCue(name, e) {
-  if (isPet(e)) {
+  if (isPet(e) || e?.move === 'alien') {
     if (name === 'warning') return e.move
     if (name === 'caught') return e.move + 'Catch'
   }
@@ -42,13 +43,14 @@ export function soundCue(name, e) {
 
 export function captureLine(e, end) {
   const finish = end > 2.92
+  if (e.move === 'alien') return finish ? '地球、ウマイ。' : 'サンプル確保！'
   if (e.move === 'cat') return finish ? 'これは渡さニャい。' : '肉球で確保！'
   if (e.move === 'dog') return finish ? 'おかわりだワン！' : 'お手で確保！'
   return finish ? 'ごちそうさまでした。' : '一皿、いただきます！'
 }
 
 // The game, local highlights and input tests all read the same cues. Guests
-// comment on the action off to one side. Only the red banner instructs input.
+// comment on the action off to one side. Only the banner instructs input.
 const chatter = [
   '',
   'えっ、今の寿司、逃げた？',
@@ -78,6 +80,10 @@ export function crowdCue(run, current) {
     alpha: clamp(Math.min((t + 0.04) * 13, (life - t) * 6)),
   })
   if (age < 0.73) return say('あっ！', run.perfectSide, age, 0.73, true)
+  if (current?.move === 'alien') {
+    const t = current.warning - run.eta(current)
+    if (t < 1.32) return say('地球ノ寿司、発見。', current.side, t, 1.32)
+  }
   if (isPet(current) && !current.missed) {
     const t = current.warning - run.eta(current)
     if (t < 1.02) return say(current.move === 'cat' ? 'ニャッ！' : 'ワン、ワン！', current.side, t, 1.02)

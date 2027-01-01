@@ -93,7 +93,7 @@ export class Surface {
   }
 }
 
-// An 8-person cast. The variants use the same skeletal reference so we can
+// Eight diners and a visitor share the skeletal reference so we can
 // swap the level of detail without restarting or resampling an animation.
 // Shirt / collar / skin / cut / fullness / seat scale.
 export const cast = [
@@ -105,7 +105,9 @@ export const cast = [
   [0x192636, 0x374053, 0xc68e70, 'tee', 1.25, 1.05],
   [0xe0dbd2, 0x1b3445, 0xd99973, 'chef', 0.95, 0.99],
   [0x963f35, 0xc37054, 0xd49175, 'rib', 0.89, 0.95],
+  [0x443478, 0x97fbe6, 0x59e5bb, 'space', 0.95, 0.97],
 ]
+export const visitorStyle = cast.length - 1
 export const shoulderX = 169,
   shoulderY = 248,
   upper = 286,
@@ -252,7 +254,16 @@ function digit(m, side, joint, i, skin, detail, base, angle) {
         Math.sqrt(radius * radius - dx * dx) *
           (1 - 0.12 * smooth(0.0, 0.36, t) * (1 - (dx * dx) / (radius * radius))) +
         0.053
-      const color = k >= 6 ? 0xe8c8b4 : k < 2 ? 0xd4927e : [0xce8b79, 0xc98476, 0xcb897b, 0xce8778, 0xcf8d7a][i]
+      const color =
+        skin === cast[visitorStyle][2]
+          ? k >= 6
+            ? 0xd9fff3
+            : 0x88f6de
+          : k >= 6
+            ? 0xe8c8b4
+            : k < 2
+              ? 0xd4927e
+              : [0xce8b79, 0xc98476, 0xcb897b, 0xce8778, 0xcf8d7a][i]
       m.vertex(
         baseX + r * dx,
         baseY + r * dy,
@@ -427,7 +438,14 @@ function sleeve(m, side, joint, style, detail) {
       [315, 52, 0.86],
     )
     if (rolled)
-      rows.push([319, 51, 0.61], [321, 58, 0.8], [329, 60, 1], [348, 58, 0.95], [354, 52, 0.8], [356, 39, 0.52])
+      rows.push(
+        [319, 51, 0.61],
+        [321, 58, 0.8],
+        [329, 60, 1],
+        [348, 58, 0.95],
+        [354, 52, 0.8],
+        [356, 39, 0.52],
+      )
     else if (suit)
       rows.push(
         [339, 53, 0.97],
@@ -471,12 +489,17 @@ function sleeve(m, side, joint, style, detail) {
         const nearElbow = bell((z - upper) / 68)
         const fold = exposed
           ? 0
-          : sin(a * 7 + z * 0.026) * 2 + sin(a * 3 - z * 0.014) * 3.2 + nearElbow * 4.1 * sin(5 * a + 0.16 * z)
+          : sin(a * 7 + z * 0.026) * 2 +
+            sin(a * 3 - z * 0.014) * 3.2 +
+            nearElbow * 4.1 * sin(5 * a + 0.16 * z)
         const bulge = exposed ? 0.5 * Math.cos(a * 3 + 0.013 * z) : 0
         const size = r * (1 + (girth - 1) * 0.7) * (exposed ? 1.08 : 1) + fold + bulge
         const dye = exposed
           ? skin
-          : (suit && z > 471) || (rolled && z > 320) || (short && z > 120)
+          : (suit && z > 471) ||
+              (rolled && z > 320) ||
+              (short && z > 120) ||
+              (cut === 'space' && (z > 450 || (z > 363 && z < 408)))
             ? trim
             : cloth
         const cap = z < 78
@@ -589,10 +612,11 @@ function clothes(m, style, detail) {
       0.38 * smooth(0.65, 0.91, abs(cx)) * smooth(50, 160, y) -
       0.19 * bell((y - 273) / 46) * Math.max(0, cz)
     const deltoid = 0.28 * smooth(115, 196, abs(cx * w)) * smooth(150, 254, y)
+    const waist = (cut === 'space' ? 43 : 18) * bell((y + 12) / 68)
     m.vertex(
       cx * (w * (1 + (girth - 1) * 0.78) + fold),
       y + 3 * cos(5 * a + y * 0.003) - 24 * curve,
-      z + cz * (h * girth + fold) + 17 * curve - 18 * bell((y + 12) / 68) * Math.max(cz, 0),
+      z + cz * (h * girth + fold) + 17 * curve - waist * Math.max(cz, 0),
       dye,
       shade * shadow,
       0.51 + 0.48 * u,
@@ -646,6 +670,38 @@ function clothes(m, style, detail) {
         1,
       )
     })
+  if (cut === 'space') {
+    // The embroidered planet, its sloping orbit and little satellites
+    // are stitched to the same chest bone and share the clothing draw.
+    const planet = (x, y, z, r, dye) => {
+      m.grid(7, detail ? 22 : 12, true, (i, a) => {
+        const b = PI * (i / 6 - 0.5) * 0.997
+        const dx = r * cos(b) * sin(a),
+          dy = r * sin(b)
+        m.vertex(
+          x + dx,
+          y + dy,
+          z + 0.27 * dx - 0.18 * dy + 0.33 * r * cos(b) * cos(a),
+          dye,
+          1 + 0.2 * sin(b),
+          0.002,
+          0.997,
+          1,
+        )
+      })
+    }
+    planet(-50, 184, 111, 29, 0xffab38)
+    planet(-77, 222, 99, 5, 0xedf9ff)
+    planet(-17, 153, 121, 6, 0x8de8fa)
+    const orbit = []
+    for (let i = 0; i <= 30; i++) {
+      const t = (2 * PI * i) / 30,
+        x = 45 * cos(t),
+        y = 11 * sin(t) + 0.38 * x
+      orbit.push([-50 + x, 184 + y, 111 + 0.27 * x - 0.18 * y + 14 * sin(t), 3.35])
+    }
+    m.tube(orbit, 6, 0xc2fff7)
+  }
   if (chef || suit || roll) {
     const lapel = chef ? 0x24354a : suit ? 0x33445b : 0x775c48
     for (const s of [-1, 1]) {
@@ -760,7 +816,16 @@ function clothes(m, style, detail) {
       ]
       m.grid(placket.length, 5, false, (i, a, u) => {
         const [y, z] = placket[i]
-        m.vertex(19 * u - 9.5, y, z + sin(PI * u), trim, 0.77 + 0.12 * sin(PI * u), 0.55 + 0.09 * u, y / 115, 1)
+        m.vertex(
+          19 * u - 9.5,
+          y,
+          z + sin(PI * u),
+          trim,
+          0.77 + 0.12 * sin(PI * u),
+          0.55 + 0.09 * u,
+          y / 115,
+          1,
+        )
       })
       for (const [y, z] of [
         [127, 138],

@@ -33,7 +33,7 @@ export function patchPortal(source, sha) {
     return res;
   }`
   const game =
-    "{id:'ore-sushi',title:'俺は回転寿司。',genre:'3Dアクション・1人｜皿ごとジャンプ！客の手から逃げ続けろ。',href:'/dev/ore-sushi/',devStatus:'dev'},"
+    "{id:'ore-sushi',title:'俺は回転寿司。',genre:'3Dアクション・1人｜片側は横へ、両側はジャンプ！宇宙人も皿を狙う。',href:'/dev/ore-sushi/',devStatus:'dev'},"
   const tile = `if(id==='ore-sushi')return '<a class="tile" data-id="ore-sushi" href="/dev/ore-sushi/"><img width="96" height="54" alt="" src="/dev/ore-sushi/covers/tile.webp?v=${sha.slice(0, 12)}" style="border-radius:6px;max-width:32%;object-fit:cover"><span><b>'+escape(title)+'</b><small>'+escape(label)+'</small></span><span class="tail">試遊 ↗</span></a>';`
   return source
     .replace(entry, () => gateway + entry)
@@ -41,7 +41,7 @@ export function patchPortal(source, sha) {
     .replace(image, () => tile + '\n    ' + image)
 }
 
-// Update the two revision references without touching any other game. The
+// Update the two revision references and this title's old one-line hint. The
 // catalog switches first, the service next. Keep the previous verified build
 // as the single rollback target so no intermediate request receives a 502.
 export function rollPortal(source, from, to) {
@@ -69,6 +69,10 @@ export function rollPortal(source, from, to) {
     throw Error('Verify DEV revision and router before updating')
   }
   return source
+    .replace(
+      "{id:'ore-sushi',title:'俺は回転寿司。',genre:'3Dアクション・1人｜皿ごとジャンプ！客の手から逃げ続けろ。'",
+      "{id:'ore-sushi',title:'俺は回転寿司。',genre:'3Dアクション・1人｜片側は横へ、両側はジャンプ！宇宙人も皿を狙う。'",
+    )
     .replace(previous, cover + to.slice(0, 12))
     .replace(gate, "if(!['" + to + "','" + from + "'].includes(" + stamp + '))')
 }

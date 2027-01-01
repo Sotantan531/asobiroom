@@ -1,7 +1,7 @@
 import * as T from '../billiards/vendor/three.module.min.js'
 import { makeBelt, lightRoom, shadow } from './belt.js'
 import { createPets } from './pets.js'
-import { approach, trail, rimInSeat } from './motion.js'
+import { approach, trail, rimInSeat, plateHeight, carriedHeight } from './motion.js'
 import { lens } from './lens.js'
 import { createPerson, secondServing } from './people.js'
 import { createRoom } from './room.js'
@@ -252,7 +252,7 @@ export function makeScene(canvas, settings) {
         if (!run.caught && sec > 0 && current?.d === e.d) {
           const wave = waves[side > 0 ? 1 : 0]
           wave.visible = true
-          place(wave, dist + clamp(ahead * 0.55, 0.046, 0.17), run.x, 0.037 + run.y)
+          place(wave, dist + clamp(ahead * 0.55, 0.046, 0.17), run.x, 0.037 + plateHeight(run))
           wave.rotation.x = 0.41
           wave.scale.set(side * (1 + 0.055 * Math.sin(17 * time)), 1, 1)
           for (const a of wave.children) a.material.uniforms.pulse.value = 0.91 + 0.09 * Math.sin(17 * time)
@@ -278,8 +278,10 @@ export function makeScene(canvas, settings) {
       p.root.visible = true
       place(p.root, seat.d, 0)
       p.root.scale.x = side
-      const far =
-        ahead > (settings.quality === 'low' || (settings.quality === 'auto' && auto < 1.1) ? 1.42 : 2.4)
+      // A reaching arm always gets detailed geometry in pose(). Spend
+      // fewer triangles on people watching from adjacent seats on low.
+      const economical = settings.quality === 'low' || (settings.quality === 'auto' && auto < 1.1)
+      const far = ahead > (economical ? (e?.warned || family ? 1.42 : 0.91) : 2.4)
       p.base.visible = ahead < 2.3
       // Freeze remote poses between sparse spectator updates, but never
       // skip a gesture that warns the player, even on the lowest quality.
@@ -361,7 +363,7 @@ export function makeScene(canvas, settings) {
         grip,
         time,
         eat: caught ? eat : 0,
-        kind: types[person],
+        kind: e?.move === 'alien' ? '宇宙人' : types[person],
         second,
         far,
         pointing,
@@ -388,9 +390,7 @@ export function makeScene(canvas, settings) {
     const petCatch = isPet(run.caught)
     const carry = smooth((end - 0.28) / 0.94),
       eat = petCatch ? 0 : smooth((end - 1.7) / 1.91)
-    const lift = 0.094 * Math.sin(Math.PI * clamp(((run.ticks - run.impact) * STEP) / 0.34))
-    const y =
-      lerp(Math.max(run.y, lift), -0.03, carry) + (petCatch ? 0.083 : 0.137) * Math.sin(Math.PI * carry)
+    const y = carriedHeight(plateHeight(run), carry, petCatch)
     const x = lerp(run.x, 0.4 * side, carry)
     const plateD = dist + ((run.caught?.d ?? dist) - dist) * carry
     place(hero.root, plateD, x, y)
@@ -425,23 +425,45 @@ export function makeScene(canvas, settings) {
     const fov = Math.max(48, (2 * Math.atan(0.313 / camera.aspect) * 180) / Math.PI)
     // Frame the raised paw and keep the safe rail in view. Ease over
     // both taps in belt space, independent of the changing retry ETA.
-    const visitor = title ? null : run.events.find((e) => isPet(e) && e.warned && e.d > dist - 0.98)
-    const until = visitor ? (visitor.d + visitor.offset - dist) / run.v : 0
-    const reveal = visitor ? smooth((1.34 - until) / 0.78) * smooth((until + 0.67) / 0.54) * (1 - wide) : 0
-    const push = title ? 0.317 : 0.526 - 0.128 * wide + 0.318 * reveal
-    const rise = title ? 0.185 : 0.253 - 0.052 * wide + 0.052 * reveal
-    const tilt = title ? 0.448 : 0.185 + 0.057 * wide - 0.048 * reveal
+    // Frame the visitor's eyes and antennae, even if the player is
+    // escaping on the opposite rail. Blend both reveals on crowded laps.
+    let pet = 0,
+      pawSide = 0,
+      visitor = 0,
+      visitorSide = 0
+    if (!title)
+      for (const e of run.events) {
+        if (!e.warned || e.d < dist - 1.2 || (!isPet(e) && e.move !== 'alien')) continue
+        if (isPet(e)) {
+          const tap = (e.d + e.offset - dist) / run.v
+          pet = smooth((1.34 - tap) / 0.78) * smooth((tap + 0.67) / 0.54) * (1 - wide)
+          pawSide = e.side
+        } else {
+          const until = run.eta(e)
+          visitor = smooth((e.warning - until) / 0.75) * smooth((until + 0.52) / 0.64)
+          visitorSide = e.side
+        }
+      }
+    const reveal = visitor * (1 - wide)
+    const push = title ? 0.317 : 0.526 - 0.128 * wide + 0.318 * pet + 0.45 * reveal + 0.18 * wide * visitor
+    const rise = title ? 0.185 : 0.253 - 0.052 * wide + 0.052 * pet + (0.12 - 0.05 * wide) * visitor
+    const tilt = title ? 0.448 : 0.185 + 0.057 * wide - 0.048 * pet - (0.102 - 0.04 * wide) * visitor
     const orbit = title && !quiet.matches ? 0.025 * Math.sin(time * 0.33) : 0
     place(rig, dist, 0)
     const focus = !title && !quiet.matches && !end ? Math.sin((Math.PI * run.focus) / 0.26) : 0
     camera.fov = fov + (title ? 0 : Math.max(0, run.v - 0.85) * 5 - 2.8 * focus)
     camera.position.set(
-      lerp(camX * 0.78, camX * 0.28 + (visitor?.side ?? 0) * 0.027, reveal) + orbit,
+      lerp(camX * 0.78, camX * 0.28 + pawSide * 0.027, pet) - visitorSide * 0.054 * reveal + orbit,
       rise + camY * 0.34,
       push,
     )
     const bend = Math.sin(track(dist + 0.68).yaw - track(dist).yaw)
-    camera.rotation.set(-tilt, orbit / push + bend * 0.092, 0, 'YXZ')
+    camera.rotation.set(
+      -tilt,
+      orbit / push + bend * 0.092 - visitorSide * (0.19 * reveal - 0.071 * wide * visitor),
+      0,
+      'YXZ',
+    )
     if (eater) {
       const pan = smooth((end - 0.11) / 1.38)
       eater.mouth.getWorldPosition(gaze)
@@ -460,7 +482,17 @@ export function makeScene(canvas, settings) {
           exportMode === 'poster' ? point(-0.248, 0.303, 0.779) : point(-0.028, 0.238, 0.52),
           pan,
         )
-      } else camera.position.lerp(new T.Vector3(-0.075 * side, 0.295, 0.47), pan)
+      } else {
+        const wideShot = run.caught.move === 'alien' && exportMode === 'poster'
+        if (wideShot) {
+          focus.copy(gaze)
+          focus.y += 0.017
+          camera.position.lerp(new T.Vector3(-0.3 * side, 0.42, 0.64), pan)
+        } else {
+          focus.y += 0.04 * wide * pan
+          camera.position.lerp(new T.Vector3(-(0.075 + 0.08 * wide) * side, 0.295, 0.47), pan)
+        }
+      }
       const desired = new T.Matrix4().lookAt(camera.position, focus, camera.up)
       camera.quaternion.slerp(new T.Quaternion().setFromRotationMatrix(desired), pan)
     }
@@ -474,7 +506,7 @@ export function makeScene(canvas, settings) {
       scene,
       camera,
       settings.quality === 'high' || (settings.quality === 'auto' && auto >= 1.1),
-      end > 0 ? 0.22 : 0,
+      end > 0 ? 0.22 : 1.15 * visitor,
       settings.quality === 'high',
     )
   }

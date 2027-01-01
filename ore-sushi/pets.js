@@ -2,8 +2,8 @@
 // Neutral faces look along +Z. The seat frame is mirrored as a unit.
 import * as T from '../billiards/vendor/three.module.min.js'
 import { Surface } from './guest-skin.js'
-import { rimInSeat } from './motion.js'
-import { R, HAND_HEIGHT, clamp, smooth, track } from './rules.js'
+import { rimInSeat, plateHeight } from './motion.js'
+import { R, clamp, smooth, track } from './rules.js'
 
 const { PI, sin, cos, abs, max, min, sqrt, exp } = Math
 const mix = T.MathUtils.lerp
@@ -640,9 +640,8 @@ export function pawPose(run, e, time, carry, end, y, out) {
   const strike = e.missed ? 1 : smooth(1 - sec / (cat ? 0.41 : 0.6))
   const travel = e.missed ? smooth((run.distance - e.d - e.offset + 0.098) / 0.196) : 0
   const lift = 4 * travel * (1 - travel)
-  const near = smooth((0.24 - sec) / 0.18)
-  // Pinch only as high as a human would. Don't track a successful jump.
-  const rising = run.y * (1 - smooth((run.y - HAND_HEIGHT) / 0.03)) * (e.missed ? 1 : near)
+  // Both taps follow the rim at every height, just like a single diner.
+  const rising = plateHeight(run)
   const d = e.retry ? e.d + e.offset + 0.196 * travel - 0.098 : e.contact
   if (caught) rimInSeat(out, e, mix(run.distance, e.d, carry), mix(e.side * run.x, 0.4, carry) + R, y + 0.017)
   else rimInSeat(out, e, d, max(e.threshold, e.side * run.x) + R, 0.017 + rising + lift * 0.052)

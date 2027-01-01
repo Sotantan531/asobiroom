@@ -87,6 +87,7 @@ const personFor = {
   family: 0,
   cat: 7,
   dog: 8,
+  alien: 9,
 }
 const guests = {
   feint: 'フェイント客',
@@ -96,6 +97,7 @@ const guests = {
   family: '親子連れ',
   cat: '茶トラ猫',
   dog: '柴犬',
+  alien: '宇宙人',
 }
 export const guestName = (e) => guests[e.move] ?? types[e.person]
 export const isPet = (e) => e?.move === 'cat' || e?.move === 'dog'
@@ -190,6 +192,26 @@ function firstLap(seed, random) {
   line[13][1] = random() < 0.5 ? 1 : -1
   return line
 }
+// Swap an existing single reach, never insert an extra grab. Use a separate
+// draw so the pet seats, hand offsets and adjacent plates stay reproducible.
+function visitor(events, lap, seed) {
+  const draw = stream(seed ^ 0x48af62bd, lap)
+  if (lap && draw() > 0.54) return
+  const pets = events.filter(isPet)
+  const open = events.filter(
+    (e) =>
+      (e.move === 'hand' || e.move === 'quick' || e.move === 'gang') &&
+      e.seat.index % 30 >= 5 &&
+      e.seat.index % 30 <= 22 &&
+      pets.every((pet) => Math.abs(e.d - pet.d) > 1.5),
+  )
+  if (!open.length) return
+  const early = open.filter((e) => e.seat.index % 30 < 11)
+  const e = pick(draw, !lap && early.length && draw() < 0.64 ? early : open)
+  e.move = 'alien'
+  e.person = personFor.alien
+  e.warning += 0.12
+}
 // Five columns per ten seats. A '+' adds a second diner in the intervening
 // seat. No jump, moving double reach or family signal shares that seat.
 const courses = [
@@ -242,7 +264,7 @@ const champions = [
   ['pair', 'student', 'pair', 'eater', 'fan'],
   ['hand+', 'quick', 'pair', 'eater', 'pair'],
 ]
-export function plan(lap, fish, seed = 0) {
+export function plan(lap, fish, seed = 0, legacyJump = false) {
   const events = []
   const random = stream(seed, lap)
   const seatAt = (i, side) => seats[i + (side > 0 ? 30 : 0)]
@@ -396,13 +418,17 @@ export function plan(lap, fish, seed = 0) {
       )
     }
   }
+  if (seed && !legacyJump) visitor(events, lap, seed)
   return events.sort((a, b) => a.d - b.d)
 }
 
 export class Run {
-  constructor(fish = 0, emit = () => {}, seed = 0) {
+  constructor(fish = 0, emit = () => {}, seed = 0, legacyJump = false) {
     this.fish = fish
     this.seed = seed
+    // Only the scorer restoring an already issued, pre-update ticket
+    // uses the previous rule. No input or start option selects this.
+    this.legacyJump = legacyJump
     this.emit = emit
     this.distance =
       this.ticks =
@@ -433,7 +459,7 @@ export class Run {
     this.perfectSide = 1
     this.accel = 1 - Math.exp((-(fish === 2 ? 32 : 21) * STEP * 0.21) / dishes[fish][5])
     this.v = speed(0, fish)
-    this.events = plan(0, fish, seed).concat(plan(1, fish, seed))
+    this.events = plan(0, fish, seed, legacyJump).concat(plan(1, fish, seed, legacyJump))
     this.caught = null
   }
   // Use the normal belt speed throughout a wind-up. A plate bump can
@@ -491,7 +517,7 @@ export class Run {
       this.cursor = 0
       this.events = this.events
         .filter((e) => e.d > this.distance - 1)
-        .concat(plan(this.laps + 1, fish, this.seed))
+        .concat(plan(this.laps + 1, fish, this.seed, this.legacyJump))
       this.emit('lap', this.laps)
     }
     while (this.events[this.cursor]?.done) this.cursor++
@@ -529,7 +555,10 @@ export class Run {
       if (this.distance < e.contact) continue
       const gap = e.side * this.x - (e.missed ? e.follow : e.threshold)
       if (e.pair && this.y <= HAND_HEIGHT && gap < 0) continue // other hand catches in this same step
-      if (gap >= 0 && this.y <= HAND_HEIGHT) {
+      // A single hand follows the rim even in midair. Two diners reach low
+      // together, leaving a single escape over their fingers.
+      const lateral = !e.pair && !this.legacyJump
+      if (gap >= 0 && (lateral || this.y <= HAND_HEIGHT)) {
         this.caught = e
         this.distance = e.contact
         this.emit('caught', e)
@@ -542,10 +571,9 @@ export class Run {
       }
       e.done = true
       e.cleared = this.ticks
-      // A jump over empty space is not a close shave. Both horizontal and
-      // vertical clearance have to be small at the actual closing instant.
-      const margin = Math.max(-gap, this.y - HAND_HEIGHT)
-      const lastMoment = (gap < 0 && this.vx * e.side < -0.12) || this.y > HAND_HEIGHT
+      // A jump neither earns nor cancels a lateral near-miss bonus.
+      const margin = lateral ? -gap : Math.max(-gap, this.y - HAND_HEIGHT)
+      const lastMoment = (gap < 0 && this.vx * e.side < -0.12) || (!lateral && this.y > HAND_HEIGHT)
       const kind = e.pair
         ? 'pair'
         : margin <= 0.013 && lastMoment

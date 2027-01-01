@@ -66,8 +66,10 @@ function decorate(g, run, logo, cinema, bonus) {
     const msg = run.caught ? captureLine(run.caught, cinema) : hand && prompt(run, hand)
     if (msg) {
       const middle = next && !run.caught ? 252 : 360
-      box(g, middle - 225, 171, 450, 75, 24, '#b6210bec')
-      caption(g, middle, 222, 37, msg, '#fff5df', 420)
+      // Leave the antennae, eyes and chopsticks visible during the meal.
+      const top = run.caught ? 1028 : 171
+      box(g, middle - 225, top, 450, 75, 24, hand?.move === 'alien' ? '#005666f5' : '#b6210bec')
+      caption(g, middle, top + 51, 37, msg, '#fff5df', 420)
       if (middle === 252) {
         box(g, 490, 175, 205, 67, 32)
         caption(g, 592, 218, 29, '次 ' + dodgeDirection(next), '#ffdf9b', 179)

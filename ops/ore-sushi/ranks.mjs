@@ -9,8 +9,9 @@ const validId = (value) =>
 function routeSeed(ticket) {
   if (validId(ticket)) return 0
   if (typeof ticket !== 'string' || ticket.length !== 45 || !validId(ticket.slice(0, 36))) return null
-  if (!/^\.[0-9a-f]{8}$/.test(ticket.slice(36))) return null
-  return parseInt(ticket.slice(37), 16) || null
+  if (!/^[.:][0-9a-f]{8}$/.test(ticket.slice(36))) return null
+  const seed = parseInt(ticket.slice(37), 16)
+  return seed === 0 && ticket[36] === '.' ? null : seed
 }
 // Count complete higher bands, then just the strictly higher point values
 // within our own band. Preserve competition ranking even for large ties.
@@ -41,7 +42,7 @@ async function readEntry(req, limit) {
     return null
   }
 }
-export function verify(fish, ticks, inputs, score, seed = 0) {
+export function verify(fish, ticks, inputs, score, seed = 0, legacyJump = false) {
   if (
     !isFish(fish) ||
     (seed !== 0 && !validSeed(seed)) ||
@@ -58,7 +59,7 @@ export function verify(fish, ticks, inputs, score, seed = 0) {
     if (!Number.isSafeInteger(packed) || packed < 0 || packed >= ticks * 8 || packed >> 3 <= last) return null
     last = packed >> 3
   }
-  const run = new Run(fish, undefined, seed)
+  const run = new Run(fish, undefined, seed, legacyJump)
   let j = 0,
     input = 0
   while (run.ticks < ticks && !run.caught) {
@@ -93,10 +94,10 @@ export async function ranks(req, db, now = Date.now()) {
   const { player, fish, ticket, ticks, inputs, score } = data
   if (!isFish(fish)) return bad()
   if (path === '/ranks/start') {
-    // Bind the route to the existing one-use row. Keep the full UUID and
-    // its entropy, and keep accepting the old, unseeded ticket format.
-    if (data.seed !== undefined && !validSeed(data.seed)) return bad()
-    const id = crypto.randomUUID() + (data.seed ? '.' + data.seed.toString(16).padStart(8, '0') : '')
+    // A colon identifies the current rules on the existing one-use row.
+    // Even old clients cannot issue a new jump-only ticket.
+    if (data.legacyJump !== undefined || (data.seed !== undefined && !validSeed(data.seed))) return bad()
+    const id = crypto.randomUUID() + ':' + (data.seed ?? 0).toString(16).padStart(8, '0')
     const res = await query(
       'INSERT INTO sushi_dev_runs(ticket,player,fish,started) SELECT ?,?,?,? WHERE (SELECT COUNT(*) FROM sushi_dev_runs WHERE player=? AND started>?)<120',
       id,
@@ -119,6 +120,7 @@ export async function ranks(req, db, now = Date.now()) {
     path !== '/ranks' ||
     seed === null ||
     data.seed !== undefined ||
+    data.legacyJump !== undefined ||
     typeof data.name !== 'string' ||
     data.name.length > 128 ||
     !Number.isSafeInteger(ticks) ||
@@ -144,7 +146,7 @@ export async function ranks(req, db, now = Date.now()) {
     fish,
   ).first()
   if (!entry || now - entry.started > day || now - entry.started + 1800 < ticks * STEP * 1000) return bad()
-  const run = verify(fish, ticks, inputs, score, seed)
+  const run = verify(fish, ticks, inputs, score, seed, ticket[36] !== ':')
   if (!run) return bad()
   // D1 executes the batch as a single transaction. Read the still-open
   // ticket in each upsert, then consume it in that same batch. A concurrent

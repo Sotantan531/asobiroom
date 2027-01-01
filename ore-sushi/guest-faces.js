@@ -1,579 +1,488 @@
-// Original fictional albedo atlas, projected onto the front of the sculpt.
-// Hair, ears, accessories, socket depths and the moving lips are geometry.
+// Hand-shaped heads and expressions in the diner's local frame (mm).
+// Forehead, eyes, mouth and hair are all geometry, including at a distance.
 import * as T from '../billiards/vendor/three.module.min.js'
-import { Surface, cast, smooth } from './guest-skin.js'
+import { Surface, cast, visitorStyle, smooth } from './guest-skin.js'
 
-const { abs, cos, sin, PI, min, max } = Math
+const { abs, cos, sin, PI, sqrt, max, min } = Math
+const tau = 2 * PI
+const { lerp } = T.MathUtils
 const bell = (t) => Math.exp(-t * t)
-const faces = [
-  // Centre x, eyes y, nose y, lip line y, chin y, eye spacing / 2 in pixels.
-  // Head width, hairline in mm, hair colour.
-  [226, 197, 280, 319, 405, 56, 1, 67, 0x251e1a],
-  [668, 203, 289, 325, 405, 55, 0.96, 67, 0x38251c],
-  [1112, 196, 280, 329, 413, 59, 1.04, 67, 0x2b2626],
-  [1557, 204, 279, 314, 401, 55, 1.06, 62, 0x211815],
-  [225, 626, 707, 750, 844, 56, 1.04, 75, 0x9e9a91],
-  [667, 622, 696, 735, 845, 60, 1.14, 71, 0x211b1b],
-  [1111, 641, 728, 773, 849, 57, 0.96, 68, 0x2d211d],
-  [1558, 646, 732, 764, 844, 54, 0.96, 64, 0x2c211f],
+// Face width / 2, chin level, eye spacing / 2, eye radii, hair, brow, fringe style.
+const models = [
+  [101, -110, 40, 14, 19, 0x3b2424, 0x361f1b, 'wave'],
+  [99, -108, 40, 15, 21, 0x5f3024, 0x552b1a, 'bun'],
+  [101, -115, 41, 12, 16, 0x29232c, 0x312028, 'part'],
+  [107, -108, 43, 17, 22, 0x492722, 0x532122, 'bowl'],
+  [104, -111, 42, 11, 13, 0xaaa8ab, 0x625256, 'silver'],
+  [114, -113, 42, 14, 16, 0x272031, 0x261c25, 'crop'],
+  [98, -111, 40, 13, 18, 0x242339, 0x35222a, 'chef'],
+  [100, -107, 39, 15, 20, 0x4f202b, 0x4b2430, 'bob'],
+  [120, -105, 52, 29, 34, 0x33caae, 0x24797d, 'visitor'],
 ]
-// Eye-line is zero. Rows trace chin, lower lip, mouth, nose, eyes and vault.
-// Each row is y, half-width, front depth, rear depth, underside rise.
-const skull = [
-  [-110, 13, 76, 49, 4],
-  [-108, 26, 83, 31, 5],
-  [-103, 36, 87, 11, 8],
-  [-96, 47, 88, -15, 10],
-  [-87, 55, 89, -32, 12],
-  [-80, 60, 89, -41, 14],
-  [-74, 63, 89, -47, 16],
-  [-69, 64, 90, -51, 17],
-  [-65, 65, 90, -55, 18],
-  [-64.35, 65.1, 90, -55.4, 18],
-  [-64, 65.2, 90, -55.8, 18],
-  [-63.65, 65.3, 90, -56.2, 18],
-  [-63, 65.5, 90, -57, 18],
-  [-60, 66, 91, -60, 18],
-  [-56, 66, 91, -64, 18],
-  [-50, 68, 91, -71, 18],
-  [-45, 70, 91, -77, 17],
-  [-42, 71, 90, -80, 15],
-  [-39, 72, 90, -83, 13],
-  [-35, 73, 90, -86, 11],
-  [-30, 74, 89, -90, 9],
-  [-24, 75, 89, -94, 7],
-  [-18, 76, 88, -97, 5],
-  [-13, 76, 87, -100, 3],
-  [-9, 76, 86, -102, 2],
-  [-6, 76, 86, -103, 1],
-  [-3, 76, 86, -104, 0],
-  [0, 76, 86, -105, 0],
-  [3, 76, 86, -106, 0],
-  [6, 76, 87, -107, 0],
-  [9, 76, 88, -108, 0],
-  [13, 76, 89, -109, 0],
-  [19, 77, 90, -110, 0],
-  [26, 78, 91, -111, 0],
-  [34, 79, 91, -112, 0],
-  [47, 79, 89, -111, 0],
-  [61, 77, 85, -107, 0],
-  [76, 72, 77, -101, 0],
-  [90, 61, 64, -88, 0],
-  [103, 43, 47, -68, 0],
-  [111, 25, 26, -48, 0],
-  [116, 4, -4, -18, 0],
-]
-const reduced = [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 27, 30, 32, 35, 37, 39, 41].map((i) => skull[i])
-const lerp = T.MathUtils.lerp
 
-function sculpt(m, style, detail, jaw, blink, grin, weights) {
-  const skin = new T.Color(cast[style][2]),
-    hair = new T.Color(faces[style][8])
-  const [cx, eye, nose, lips, chin, sep, width] = faces[style]
-  const profile = detail ? skull : reduced
-  m.grid(profile.length, detail ? 62 : 24, true, (i, a) => {
-    const [level, rx, front, rear, rise] = profile[i]
-    const theta = a - 0.62 * sin(a),
-      c = cos(theta),
-      s = sin(theta)
-    const bottom = level < -56 ? min(1, (-level - 56) / 36) : 0
-    const x = rx * s * width * (1 + bottom * (style === 5 ? 0.14 : style === 3 ? 0.11 : 0)),
-      u = abs(x)
-    const f = smooth(0.06, 0.59, c),
-      smile = style === 2 ? 0.8 : 3
-    const corner = smile * min(1, (u / 28) ** 2) * bell((level + 64) / 13)
-    const y = level + rise * (1 - c) * 0.51 + corner * f
-    const brow = 4 * bell((u - 29) / 20) * bell((level - 16) / 8)
-    const socket = bell((u - 31) / 15)
-    const eyes = socket * (-5 * bell(level / 12) + 3 * bell(level / 5))
-    const cheek = 6 * bell((u - 39) / 20) * bell((level + 24) / 19)
-    const widthNose = style === 5 ? 14 : 11
-    const ridge =
-      bell(x / widthNose) * ((style === 3 ? 7 : 10.5) * bell((level + 19) / 28) + 10.5 * bell((level + 35) / 9))
-    const alar = 8 * bell((u - 12) / 6) * bell((level + 37) / 6)
-    const tip = 2.5 * bell(x / 6) * bell((level + 41) / 5)
-    const mouth =
-      bell(x / 22) *
-      (3.5 * bell((level + 60) / 4) + 4 * bell((level + 69) / 4) - 1.2 * bell((level + 64) / 1.5))
-    const z =
-      lerp(rear, front, (1 + c) * 0.5) +
-      s * s * max(c, 0) * 20 +
-      f * (brow + eyes + cheek + ridge + alar + tip + mouth)
-    const faceY =
-      y < -64
-        ? lerp(lips, chin, min(1, (-y - 64) / 49))
-        : y < -41
-          ? lerp(lips, nose, (y + 64) / 23)
-          : y < 0
-            ? lerp(nose, eye, (y + 41) / 41)
-            : eye - 1.89 * y
-    const faceX = Math.sign(s) * min(rx * width, c < 0 ? 66 * width : u <= 50 ? u : 50 + (u - 50) * 0.72)
-    const uvY = Math.max(style < 4 ? 8 : 452, faceY)
-    const cap = 42 + 0.56 * min(68, uvY - (style < 4 ? 8 : 452))
-    const uvX = cx + (T.MathUtils.clamp(faceX, -cap, cap) * (sep / 31)) / width
-    // Keep one closed row between the lips. It expands into the dark interior
-    // as the jaw opens. The surrounding cheek and chin follow the mandible.
-    const split = 1 - smooth(18, 28, u)
-    const opening = split * f * smooth(-65, -64.3, level) * (1 - smooth(-63.7, -63, level))
-    const shade = (1 - 0.94 * opening) * (0.82 + 0.18 * f) * (0.63 + 0.37 * smooth(-113, -99, y))
-    const scalp = smooth(48, 73, y)
-    const paint = smooth(0.25 - 0.14 * scalp, 0.68 - 0.2 * scalp, c) * smooth(-110, -99, y)
-    m.vertex(x, y, z, 0xfff9ef, shade, uvX / 1774, 1 - uvY / 887)
-    weights.push(paint, shade)
-    const j = m.colors.length - 3
-    m.colors[j] = lerp(skin.r, hair.r, scalp) * shade
-    m.colors[j + 1] = lerp(skin.g, hair.g, scalp) * shade
-    m.colors[j + 2] = lerp(skin.b, hair.b, scalp) * shade
-    const mandible = lerp(smooth(-80, -46, level), smooth(-65, -63, level), split)
-    const pull = f * (1 - smooth(12, 58, u)) * (1 - smooth(-68, -41, level))
-    const delta = lerp(-14, 5, mandible) * pull
-    jaw.push(0.000028 * x * pull, delta * 0.001, -0.01 * opening - 0.002 * pull)
-    const eyelid = f * (1 - smooth(10, 18, abs(u - 31))) * (1 - smooth(6, 14, abs(level)))
-    blink.push(0, -0.00094 * (level + 1) * eyelid, 0.001 * eyelid)
-    // A closed-mouth smile lifts the corners, cheeks and inner brows. Move
-    // the whole commissure, including the dark row between the two lips.
-    const cornerLift = smooth(3, 30, u) * bell((u - 28) / 21) * bell((level + 63) / 21)
-    const cheekLift = bell((u - 36) / 20) * bell((level + 27) / 21)
-    const browLift = bell((u - 15) / 17) * bell((level - 18) / 13)
-    const squint = (1 - smooth(8, 16, abs(level))) * (1 - smooth(8, 19, abs(u - 31)))
-    const smileY =
-      (style === 2 ? 7.7 : 4.3) * cornerLift +
-      2.2 * cheekLift +
-      (style === 2 ? 4.4 : 1.7) * browLift +
-      1.1 * squint * bell((u - 31) / 9)
-    grin.push(
-      Math.sign(x) * (0.0019 * cornerLift + 0.0008 * cheekLift) * f,
-      0.001 * smileY * f,
-      (0.0018 * cheekLift - 0.0013 * cornerLift) * f,
+function form(style) {
+  const [w, chin, spacing, rx, ry, hair, brow, cut] = models[style]
+  const alien = style === visitorStyle
+  const top = alien ? 131 : 127
+  const front = alien ? 116 : 109
+  const skin = cast[style][2]
+  const height = top - chin
+  function width(y) {
+    const v = (y - chin) / height
+    return (4 * v * (1 - v)) ** (alien ? 0.51 : 0.422)
+  }
+  function span(y) {
+    const shape = alien ? 1 + (0.28 * (y - 10)) / 123 : 1 + 0.033 * bell((y + 42) / 28)
+    return w * shape * width(y)
+  }
+  // The same surface parametrisation seats the cheeks, lashes and mouth.
+  function depth(x, y, c = sqrt(max(0, 1 - (x / span(y)) ** 2))) {
+    const curve = front * width(y) * (c + 0.206 * (1 - c * c) * max(0, c))
+    const nose = alien ? 0 : 10 * bell((y + 35) / 9) * bell(x / 10)
+    return -5 + curve + smooth(0.2, 0.82, c) * (nose + 2 * bell((abs(x) - 51) / 31) * bell((y + 37) / 25))
+  }
+  return { style, w, chin, spacing, rx, ry, hair, brow, cut, skin, alien, top, span, depth }
+}
+
+function head(m, f, close) {
+  const rows = close ? 32 : 12
+  m.grid(rows, close ? 46 : 18, true, (i, a) => {
+    const t = i / (rows - 1)
+    const y = lerp(f.chin + 0.012, f.top - 0.012, 0.5 - 0.5 * cos(PI * t))
+    const theta = a - 0.31 * sin(a)
+    const x = sin(theta) * f.span(y)
+    const z = f.depth(x, y, cos(theta))
+    const shade = f.alien
+      ? 0.87 + 0.19 * smooth(-103, -46, y)
+      : (1.49 - 0.33 * smooth(-69, 32, y)) * (1 - 0.12 * smooth(43, 72, y))
+    const side = abs(x)
+    const tint = bell((side - 61) / 29) * bell((y + 38) / 18) * smooth(0.2, 0.58, cos(theta))
+    m.vertex(x, y, z, f.skin, shade)
+    const k = m.colors.length
+    if (!f.alien) {
+      m.colors[k - 3] *= 1.09 + 0.23 * tint
+      m.colors[k - 2] *= 1.18 - 0.28 * tint
+      m.colors[k - 1] *= 1.15 - 0.04 * tint
+    }
+  })
+}
+
+// Elliptical sections are joined into a rounded volume, with a selectable
+// lean for the ears, the chef's knot and the two luminous antenna bulbs.
+function lozenge(m, x, y, z, rx, ry, rz, dye, n, tilt = 0) {
+  const rows = Math.ceil(n * 0.52) + 1
+  m.grid(rows, n, true, (i, a) => {
+    const b = PI * ((i + 0.01) / (rows - 0.98) - 0.5)
+    const u = rx * cos(b) * sin(a),
+      v = ry * sin(b)
+    m.vertex(
+      x + u * cos(tilt) - v * sin(tilt),
+      y + v * cos(tilt) + u * sin(tilt),
+      z + rz * cos(b) * cos(a),
+      dye,
+      0.9 + 0.11 * sin(b),
     )
   })
-  if (detail) {
-    // The iris texture contracts into a sub-pixel line when blinking.
-    // A curved lash follows the same socket vertices and comes forward
-    // with the lid. It is tucked under the skin at rest.
-    const eyeRow = skull.findIndex(([y]) => y === 0) * 62
-    for (const side of [-1, 1]) {
-      const socket = []
-      for (let j = eyeRow; j < eyeRow + 62; j++) {
-        const x = 1000 * side * m.p[j * 3]
-        if (x > 11 && x < 51 && m.p[j * 3 + 2] > 0.057) socket.push(j)
-      }
-      socket.sort((a, b) => m.p[3 * a] - m.p[3 * b])
-      m.grid(3, socket.length, false, (row, angle, u, j) => {
-        const k = socket[j] * 3,
-          w = (0.53 + (style === 1 || style === 7 ? 0.4 : 0.16)) * sin(PI * u) ** 0.56
-        const lift = (row - 1) * w * 0.001
-        m.vertex(
-          1000 * m.p[k],
-          1000 * m.p[k + 1] + 0.04 * (row - 1),
-          1000 * m.p[k + 2] - 2,
-          0x40231c,
-          row === 1 ? 0.57 : 0.92,
-        )
-        jaw.push(0, 0, 0)
-        blink.push(0, blink[k + 1] + lift, blink[k + 2] + 0.00278)
-        grin.push(grin[k], grin[k + 1], grin[k + 2])
+}
+
+function ears(m, f, close) {
+  for (const s of [-1, 1]) {
+    const x = f.w - 1
+    lozenge(m, s * x, -23, -6, 21, 29, 22, f.skin, close ? 16 : 6, -s * 0.21)
+    if (close) lozenge(m, s * (x + 7), -23, 6, 11, 17, 10, 0xc86b53, 12, -s * 0.21)
+  }
+}
+
+// Draw convex patches directly against the face. Animate in face coordinates
+// and resample depth so a closed eye hugs the cheek even in profile.
+function expression(m, f, close) {
+  const { alien, spacing, rx, ry, depth, style } = f
+  const morphs = [[], [], []]
+  const [jaw, blink, grin] = morphs
+  function vertex(x, y, z, dye, light = 1) {
+    m.vertex(x, y, z, dye, light)
+    for (const data of morphs) data.push(0, 0, 0)
+  }
+  function move(buffer, x, y, z, x1, y1, z1) {
+    const k = buffer.length
+    buffer[k - 3] = 0.001 * (x1 - x)
+    buffer[k - 2] = 0.001 * (y1 - y)
+    buffer[k - 1] = 0.001 * (z1 - z)
+  }
+  for (const s of [-1, 1]) {
+    const cx = s * spacing,
+      cy = alien ? -6 : -8
+    const curve = alien ? 0.27 : style === 1 || style === 7 ? 0.13 : style === 2 ? -0.18 : 0
+    // The closed eye forms a single ink arc. Glints sink beneath the lid.
+    function eye(x0, y0, r, dye, light, kind) {
+      const x = cx + x0
+      const y = cy + y0 + curve * x0 * s
+      const z = depth(x, y) + r
+      vertex(x, y, z, dye, light)
+      const lidY = cy + 0.108 * y0 + (alien ? 9 : 6) * (1 - (x0 / rx) ** 2)
+      move(blink, x, y, z, x, lidY, depth(x, lidY) + (kind ? -10 : 2.4))
+    }
+    const ink = alien ? 0x101c41 : 0x2c171b
+    const rows = close ? 10 : 4
+    const dome = (dx, dy) => (alien ? 10 : 6) * max(0, 1 - (dx / rx) ** 2 - (dy / ry) ** 2)
+    m.grid(rows, close ? 12 : 5, false, (i, a, u) => {
+      const height = (i / (rows - 1)) * 1.992 - 0.996
+      const dx = rx * (2 * u - 1) * sqrt(1 - height * height)
+      const dy = ry * height
+      const edge = (dx / rx) ** 2 + height ** 2
+      const hue = edge < 0.77 && height < -0.34 ? (alien ? 0x2263a0 : 0x6b3622) : ink
+      eye(dx, dy, 2.1 + dome(dx, dy), hue, 0.93 + 0.12 * height, 0)
+    })
+    function glint(h, k, r, dye) {
+      const n = close ? 6 : 3
+      m.grid(n, n, false, (i, a, u) => {
+        const v = 1.99 * (i / (n - 1) - 0.5)
+        const dx = rx * (h + (2 * u - 1) * r * sqrt(1 - v * v))
+        const dy = ry * k + v * r * rx
+        eye(dx, dy, 3.5 + dome(dx, dy), dye, 1.85, 1)
       })
     }
-    // A recessed, gently arched row of upper teeth appears on a broad smile.
-    m.grid(3, 15, false, (i, a, u) => {
-      const x = (u - 0.5) * 37
-      m.vertex(x, -66 + i * 1.2, 85.5 - 0.005 * x * x, 0xffedda, 0.71 + i * 0.07)
-      jaw.push(0, (i * 1.6 + 2) * 0.001, 0.003)
-      blink.push(0, 0, 0)
-      grin.push(0, 0.0026 * (x / 18.5) ** 2, -0.002)
-    })
-  }
-}
+    glint(-0.265, 0.4, alien ? 0.26 : 0.304, 0xfff9db)
+    if (close) glint(0.368, -0.29, 0.114, alien ? 0x86fff0 : 0xffdb91)
 
-function ears(m, style, detail) {
-  const skin = cast[style][2],
-    w = faces[style][6]
-  for (const side of [-1, 1]) {
-    const rows = [
-      [0.04, 1, 0.52],
-      [0.44, 2, 0.57],
-      [0.65, 5, 0.73],
-      [0.82, 7, 0.89],
-      [1, 3, 0.95],
-      [0.95, -3, 0.76],
-      [0.08, -8, 0.56],
-    ]
-    m.grid(
-      rows.length,
-      detail ? 16 : 8,
-      true,
-      (i, a) => {
-        const [r, h, t] = rows[i],
-          u = sin(a) * r,
-          v = cos(a) * r
-        m.vertex(
-          side * (77 * w + u * 12 + h * 0.72 + v * 4),
-          -18 + v * 31,
-          1 - u * 15 + h * 0.7 - v * 4,
-          skin,
-          t,
-        )
-      },
-      side < 0,
-    )
-    if (detail)
-      m.tube(
-        [
-          [side * (75 * w + 4), -37, 1, 1],
-          [side * (75 * w + 8), -23, -1, 2.8],
-          [side * (75 * w + 12), -11, -6, 2.4],
-          [side * (75 * w + 8), -3, -1, 1],
-        ],
-        6,
-        skin,
-        [0, 0, 1],
-      )
-  }
-}
-
-function haircut(m, style, detail) {
-  const [, , , , , , width, line, dye] = faces[style]
-  const thick = style === 0 || style === 3,
-    long = style === 1 || style === 7 || style === 6
-  const buzz = style === 5
-  const rows = detail ? 18 : 7,
-    columns = detail ? 72 : 25
-  const comb = long ? -0.44 : style === 2 ? 0.38 : style === 3 ? -0.43 : 0.14
-  function crown(a, v, lift = 0) {
-    const c = cos(a),
-      s = sin(a)
-    // Crop in toward the nape and turn sharply up behind the ears.
-    const part = bell((s - comb) / 0.16) * smooth(0.01, 0.5, c)
-    const edge =
-      -62 +
-      72 * smooth(-0.55, -0.04, c) +
-      (line + 2) * smooth(0.18, 0.89, c) -
-      12 * bell((c - 0.24) / 0.14) +
-      1.6 * sin(9 * a) +
-      2 * cos(4 * a) +
-      part * (thick ? 9 : 4)
-    const phi = lerp(Math.asin((edge - 8) / 118), PI * 0.5 - 0.002, v)
-    const h = 8 + (118 + Number(thick) * 7) * sin(phi)
-    const wave = 21 * a - v * 4 + sin(4 * a + v * 6)
-    const taper = 1 - smooth(-45, 4, h)
-    const radius =
-      1 +
-      0.006 * sin(wave) +
-      0.003 * sin(wave * 2.32) -
-      0.012 * part +
-      0.028 * Number(thick) +
-      0.012 * Number(buzz) -
-      0.09 * taper
-    const top = cos(phi) * radius
-    const sweep = comb * sin(PI * v * 0.79) * 0.35
-    const x = (89 * width * top + lift) * sin(a + sweep)
-    const y = h + lift * sin(phi) + 1.3 * sin(23 * a) * (1 - v) - 4 * part
-    const z = -8 + (123 * top + lift) * cos(a + sweep) + 16 * taper
-    return [x, y, z]
-  }
-  m.grid(rows, columns, false, (i, a, u) => {
-    const v = i / (rows - 1),
-      p = crown(a, v)
-    const inward = (1 - smooth(0, 0.4, v)) * smooth(0.08, 0.59, cos(a))
-    const inset = (1 - smooth(0, 0.11, v)) * 5 + inward * 12
-    p[0] -= sin(a) * inset
-    p[2] -= cos(a) * inset
-    const shade = (0.83 + 0.22 * cos(32 * a + v * 11) + 0.09 * sin(45 * a - 3 * v)) * (i === 0 ? 0.63 : 1)
-    m.vertex(...p, dye, shade, u * 3.5 + 0.01 * sin(v * 4), 3.2 + v)
-  })
-  if (!buzz) {
-    // Tapered locks, swept with the part instead of radiating from the crown.
-    const locks = detail ? (thick ? 45 : 35) : 0
-    for (let j = 0; j < locks; j++) {
-      const a = (2 * PI * j) / locks,
-        side = sin(a) > 0 ? 1 : -1
-      if (cos(a) > (style === 0 ? 0.89 : style === 3 ? 0.68 : 0.35)) continue
-      const k = sin(73.154 * j + 3.2 * style),
-        l = sin(45.278 * j + 0.7 * style)
-      const path = []
-      const w = detail ? 9 + 4 * k : 12
-      const bang = smooth(0.45, 0.91, cos(a)),
-        wave = style === 0 ? 1 : style === 3 ? 0.73 : 0.22
-      const t0 = 0.76 + 0.14 * k,
-        fall = 1 + 2 * l + bang * (thick ? 9 + 7 * k : -1)
-      const curl = (v, i) => {
-        const part = sin(a) > comb ? 1 : -1
-        const angle =
-          a +
-          side * wave * 0.06 * sin(v * 7 + l) +
-          0.017 * l +
-          bang * (1 - v) * (0.28 * part * Number(long) + 0.12 * Number(!thick)) +
-          (thick ? 0.21 : 0.12) * part * bang * sin(6 * v + 0.2 * k)
-        const p = crown(
-          angle,
-          v,
-          0.5 +
-            wave * (3 + 3 * k) * sin(PI * v) -
-            9 * (1 - smooth(0, 0.28, v)) * smooth(0.25, 0.72, cos(angle)),
-        )
-        const ends = 1 - smooth(0, 0.32, v)
-        p[1] -= fall * ends
-        if (long && bang > 0.2) p[0] += side * ends * 7
-        p[0] += side * ends * (4 * k - (long ? 3 : 0)) + side * wave * 2 * sin(v * 13 + k)
-        p[2] += ends * (cos(a) < 0 ? 3 : wave * (5 + 3 * l) - Number(!thick) * 4)
-        const r = [0.12, 0.64, 0.97, 0.94, 0.88, 0.48, 0.24, 0.08][i]
-        path.push([...p, r * w, r * (1.3 + 1.5 * wave), 0.81 + 0.18 * sin(j * 37.17 + i * 0.81)])
+    // Rounded brows with a different weight and angle for each guest.
+    if (!alien) {
+      const heavy = [0, 2, 4, 5, 6].includes(style)
+      m.grid(4, close ? 14 : 4, false, (i, a, u) => {
+        const t = (2 * u - 1) * s
+        const x = cx + s * t * (heavy ? 20 : 17)
+        const high = [28, 30, 22, 29, 34, 24, 25, 28][style]
+        const y =
+          high -
+          6 * t * t +
+          [4, -2, 6, 2, -3, 5, 4, -3][style] * t +
+          (heavy ? 5.25 : 3.4) * (i / 1.5 - 1) * (0.23 + 0.77 * sin(PI * u) ** 0.32)
+        const z = depth(x, y) + 2.9
+        vertex(x, y, z, f.brow)
+        const highY = y + 6.4 - 2 * t,
+          happyY = y + 4 - 4 * t
+        move(jaw, x, y, z, x, highY, depth(x, highY) + 3.1)
+        move(grin, x, y, z, x, happyY, depth(x, happyY) + 3.1)
+      })
+    }
+    if (close) {
+      // Two short blushing dash marks / luminous cheek freckles.
+      for (let j = 0; j < (alien ? 3 : 2); j++) {
+        const a = alien ? 3.45 : 1.8,
+          b = alien ? 3.6 : 5
+        m.grid(5, 5, false, (i, angle, u) => {
+          const t = (i / 4 - 0.5) * 1.988
+          const x = s * ((alien ? 52 : 57) + j * 9) + (2 * u - 1) * a * sqrt(1 - t * t) + s * 1.9 * t
+          const y = (alien ? -47 : -39) + j * 1.5 + b * t
+          vertex(x, y, depth(x, y) + 1.6, alien ? 0xb2ffe0 : 0xbf5c54, alien ? 1.35 : 0.91)
+        })
       }
-      ;[t0, t0 * 0.75, t0 * 0.52, t0 * 0.29, t0 * 0.16, 0.055, 0.004, -0.024].forEach(curl)
-      const hair = style === 2 && cos(a) < 0.4 && k > 0.1 ? 0x464340 : dye
-      m.tube(path, detail ? 5 : 4, hair, [cos(a), 0, -sin(a)], 1, 4 + j * 0.058)
     }
-    for (const side of [-1, 1]) {
-      // Start inside the crown and taper around the temple and ear.
-      m.tube(
-        [
-          [side * width * 60, 86, 13, 1, 2],
-          [side * width * 70, 63, 23, 7, 12],
-          [side * width * 75, 44, 19, 8.5, 14],
-          [side * width * 78, 25, 19, 9, 15],
-          [side * width * 76, 9, 17, 7, 11],
-          [side * width * 74, -3, 19, 5, 7],
-          [side * width * 73, -18, 22, 1, 3],
-        ],
-        7,
-        dye,
-        [1, 0, 0],
+  }
+  // A curved ink smile opens into a dark velvet oval with a warm tongue.
+  // The smile morph moves its corners independently of the jaw.
+  const half = [32, 28, 26, 31, 30, 34, 27, 30, 27][style]
+  const middle = f.alien ? -64 : -65
+  m.grid(7, close ? 24 : 7, false, (i, a, u) => {
+    const t = 1.997 * (u - 0.5),
+      v = i / 3 - 1
+    const r = sqrt(1 - t * t)
+    // Keep a solid line when closed. The tongue rows only fan out when
+    // the jaw opens, so their tint doesn't break up a narrow smile.
+    const lip = [-1, -0.94, -0.88, -0.82, -0.1, 0.45, 1][i]
+    const x = t * half,
+      y = middle + 6 * t * t + lip * (2 + 1.46 * r) * r ** 0.31
+    const z = depth(x, y) + 2.5
+    const dye = (i === 1 || i === 2) && abs(t) < 0.72 ? 0xf17273 : 0x49182a
+    vertex(x, y, z, dye)
+    const xx = x * (f.alien ? 0.91 : 1.03)
+    const yy = middle + 2 * t * t - 2.5 * r + v * (3.1 + 15 * r) * r ** 0.39
+    move(jaw, x, y, z, xx, yy, depth(xx, yy) + 2.6)
+    const happyY = y + (6.5 * t * t - 0.5) * r ** 0.05
+    move(grin, x, y, z, x * 1.11, happyY, depth(x * 1.11, happyY) + 2.5)
+  })
+  return morphs
+}
+
+// Hair sections follow the skull and roll under at the free edge. Swept
+// front locks use a wide, rounded cross-section like moulded vinyl.
+function hair(m, f, close) {
+  const { style, cut, w, hair: dye } = f
+  const cap = cut === 'chef',
+    short = cut === 'crop',
+    bob = cut === 'bob',
+    long = bob || cut === 'bun'
+  const wave = cut === 'wave',
+    silver = cut === 'silver',
+    bowl = cut === 'bowl'
+  const lift = wave ? 14 : short ? 1 : bowl ? 11 : 6
+  const comb = cut === 'part' || silver ? 0.41 : long ? -0.51 : -0.18
+  const rows = close ? 18 : 8
+  const offset = short ? 5 : bob ? 14 : 10
+  function crown(a, t, puff) {
+    const c = cos(a)
+    const split = bell((sin(a) - comb) / 0.22) * smooth(0.45, 0.99, c)
+    const line =
+      -70 +
+      88 * smooth(-0.58, 0.14, c) +
+      (silver ? 53 : short ? 49 : bowl ? 26 : 39) * smooth(0.19, 0.59, c) +
+      11 * split -
+      37 * bell((c - 0.29) / 0.12) -
+      (long ? 26 : 0) * bell((c - 0.5) / 0.168) +
+      3 * sin(6 * a)
+    const h = lerp(line, 134 + lift - 0.008, t)
+    const v = (h + 110) / (244 + lift)
+    const rad = (4 * v * (1 - v)) ** 0.437
+    const broad = 1 + 0.009 * cos(16 * a + 4 * t) + 0.012 * cos(9 * a - 3 * t) - 0.018 * split
+    const dx = sin(a + comb * 0.09 * sin(PI * t))
+    const dz = cos(a + comb * 0.09 * sin(PI * t))
+    const curl = (1 - smooth(0, 0.15, t)) * smooth(0.18, 0.45, c)
+    const width = (w + offset + 4) * rad * broad + puff - 7 * curl
+    return [width * dx, h, (123 + offset) * rad * dz - 8 + dz * puff - curl * 6]
+  }
+  m.grid(rows, close ? 52 : 22, true, (i, a) => {
+    const t = i < 2 ? 0 : (i - 1) / (rows - 2)
+    const p = crown(a, t, i === 0 ? -24 : i === 1 ? -4 : 0)
+    if (i === 0) p[1] += 4
+    m.vertex(...p, dye, (0.87 + 0.11 * cos(a * 14 + 5 * t) + 0.05 * cos(a * 7)) * (i <= 1 ? 0.73 : 1))
+  })
+  const fringe = (s, data, radius, depth, hue = dye) => {
+    const samples = close ? data : data.filter((_, i) => i % 2 === 0 || i === data.length - 1)
+    const path = samples.map(([x, y, z, r, h = 1]) => [(s * x * w) / 100, y, z, r * radius, r * depth, h])
+    m.tube(path, close ? 10 : 5, hue, [1, 0, 0])
+  }
+  // Each tuft is tucked into its neighbours at the root, narrowing to
+  // a lifted or flattened tip as it falls towards the brow.
+  if (wave || bowl) {
+    for (let j = -3; j <= 3; j++) {
+      const base = j * (bowl ? 23 : 22)
+      const waveY = wave ? 9 * sin(3.11 * j + 1.4) : 5 * cos(j * 3)
+      const sweep = wave ? 18 : 6
+      const z = base * base * 0.005
+      fringe(
         1,
-        2,
+        [
+          [base * 0.57 - 18, 106, 44 - z, 0.62, 0.72],
+          [base * 0.78 - 11, 106, 72 - z, 1.02],
+          [base - 3, 91, 88 - z, 1.2, 1.16],
+          [base + sweep * 0.18, 66, 103 - z, 0.98, 1.09],
+          [base + sweep * 0.48, 49 + waveY, 108 - z, 0.65],
+          [base + sweep, 34 + waveY, 102 - z, 0.048, 0.64],
+        ],
+        bowl ? 17 : 20,
+        bowl ? 11 : 15,
       )
-      if (style === 0 || style === 7)
-        for (let i = 0; i < (detail ? 6 : 2); i++) {
-          const t = i * 0.14,
-            p = side * width,
-            wave = sin(i * 7.67 + style + side)
-          m.tube(
-            [
-              [p * (19 + t * 18), 106, 58, 4, 3],
-              [p * (39 + 15 * t), 86, 82, 7, 4],
-              [p * (58 + t * 10), 58, 76, 6, 4],
-              [p * (61 + t * 9), 29, 65 - t * 10, 4, 3],
-              [p * (65 + 10 * t + wave * 4), (long ? -17 : 7) + 13 * wave, 58 - t * 12, 2.8, 1.5],
-              [p * (57 + 14 * t + wave * 7), (long ? -42 : 3) + 13 * wave, 65 - t * 12, 0.62, 0.4],
-            ],
-            5,
-            dye,
-            [1, 0, 0],
-            1,
-            1.2 + t,
-          )
-        }
     }
-  }
-  if (long) {
-    const bun = style === 7 ? -40 : 20
-    m.tube(
-      [
-        [0, bun + 20, -82, 37, 29],
-        [0, bun + 17, -115, 48, 46],
-        [0, bun + 12, -141, 39, 40],
-        [0, bun + 7, -158, 4, 6],
-      ],
-      detail ? 22 : 10,
-      dye,
-      [1, 0, 0],
-      1,
-      2,
-    )
-    if (style === 7) {
-      for (let j = -2; j <= 2; j++)
-        m.tube(
+    if (wave)
+      for (const s of [-1, 1])
+        fringe(
+          s,
           [
-            [j * 10, -21, -124, 14, 12],
-            [j * 10, -66, -122, 18, 14],
-            [j * 14, -104, -124, 16, 13],
-            [j * 15, -153, -112, 12, 9],
-            [j * 18, -172 + j * 4, -116, 1],
+            [15, 100, 8, 0.89],
+            [32, 130, 25, 0.96],
+            [58, 144, 19, 0.52],
+            [73, 150, 22, 0.05],
           ],
-          6,
-          dye,
-          [1, 0, 0],
-          1,
-          1 + j * 0.15,
+          18,
+          13,
         )
+  } else if (!short && !cap) {
+    const dir = comb > 0 ? 1 : -1
+    const high = silver ? 22 : 0
+    for (const side of [-1, 1]) {
+      const wide = side === -1
+      for (let j = 0; j < (wide ? 3 : 2); j++) {
+        const k = (j - 1) * 14
+        const start = 42 * dir
+        const end = dir * side
+        fringe(
+          1,
+          [
+            [start * 0.7 + k, 110, 30, 0.55, 0.86],
+            [start * 0.8 + k, 105, 61, 0.99, 1.14],
+            [(wide ? -8 : 59) * dir + k * 0.38, 88 + high * 0.3, wide ? 88 : 64, 1.09, 1.19],
+            [(wide ? -42 : 77) * dir + k * 0.56, 65 + high * 0.64 + j * 4, wide ? 97 : 52, 1],
+            [(wide ? -72 : 91) * dir + k * 0.4, 39 + high + j * 5, wide ? 83 : 39, 0.69, 0.85],
+            [end * 89 + k * 0.45, (long ? 6 : 21) + high, wide ? 54 : 29, 0.32, 0.88],
+            [end * 94 + k * 0.32, (long ? -14 : 7) + high, wide ? 52 : 24, 0.08, 0.68],
+          ],
+          wide ? 22 : 18,
+          wide ? 14 : 12,
+        )
+      }
     }
   }
-  if (style === 6) {
+  for (const s of [-1, 1]) {
+    if (!short)
+      fringe(
+        s,
+        [
+          [83, 78, 2, 0.87],
+          [96, 50, 16, 1],
+          [99, 12, 18, 0.86],
+          [96, -16, 21, 0.32],
+          [95, -23, 23, 0.01],
+        ],
+        11,
+        18,
+      )
+    if (bob)
+      for (let j = 0; j < 4; j++) {
+        const a = 0.26 + j * 0.44,
+          x = cos(a),
+          z = -sin(a)
+        fringe(
+          s,
+          [
+            [81 * x, 63, 91 * z, 0.89],
+            [99 * x, 19, 112 * z, 1],
+            [105 * x, -49, 110 * z, 0.99],
+            [102 * x, -94, 102 * z, 0.89],
+            [89 * x, -127, 90 * z, 0.51],
+            [76 * x, -135, 85 * z, 0.07],
+          ],
+          33,
+          34,
+        )
+      }
+  }
+  if (cut === 'bun') {
+    lozenge(m, 0, 82, -117, 62, 58, 56, dye, close ? 20 : 8)
+    if (close) {
+      lozenge(m, 0, 71, -92, 58, 41, 52, 0xb43133, 16)
+      for (const s of [-1, 1]) lozenge(m, s * 49, 68, -85, 15, 13, 17, 0xffb65c, 12)
+    }
+  }
+  if (cap) {
     const band = [
-      [28, 94, 116, 0.55],
-      [31, 95, 117, 0.89],
-      [65, 93, 106, 0.95],
-      [67, 89, 102, 0.7],
+      [28, 1.01, 0.45],
+      [31, 1.1, 0.98],
+      [43, 1.1, 0.96],
+      [65, 1, 1],
+      [71, 0.95, 0.92],
+      [72, 0.91, 0.54],
     ]
-    m.grid(band.length, detail ? 44 : 22, true, (i, a) => {
-      const [h, w, r, shade] = band[i]
-      m.vertex(sin(a) * w, h + 3 * sin(a * 3), -7 + cos(a) * r, 0x263953, shade)
+    m.grid(band.length, close ? 49 : 24, true, (i, a) => {
+      const [y, r, h] = band[i]
+      m.vertex(
+        (w + 13) * r * sin(a),
+        y + sin(a * 3) * 2,
+        136 * r * cos(a) - 10,
+        [1, 4].includes(i) ? 0xede6d9 : 0x203c64,
+        h,
+      )
     })
     for (const s of [-1, 1])
       m.tube(
         [
-          [s * 5, 48, -111, 18, 12],
-          [s * 16, 29, -139, 15, 8],
-          [s * 25, -35, -142, 12, 4],
-          [s * 47, -57, -130, 8, 3],
+          [s * 9, 54, -128, 18, 11],
+          [s * 19, 21, -148, 14, 10],
+          [s * 36, -37, -138, 18, 5],
+          [s * 61, -79, -117, 14, 4],
         ],
-        6,
-        0x263953,
+        8,
+        0x273754,
       )
   }
-  if (style === 4) {
-    const metal = 0x584431
+  if (silver) {
+    const frame = 0x443133
     for (const s of [-1, 1]) {
-      const rim = []
-      for (let j = 0; j <= 22; j++) {
-        const a = (PI * 2 * j) / 22
-        rim.push([s * (34 + 25 * sin(a)), 17 * cos(a) - 2, 96 - 9 * sin(a), 1.3])
+      const path = []
+      const n = close ? 32 : 12
+      for (let j = 0; j <= n; j++) {
+        const a = (tau * j) / n
+        const x = s * (f.spacing + 30 * sin(a)),
+          y = -7 + 27 * cos(a)
+        path.push([x, y, 116 - 12 * sin(a), 3.1])
       }
-      m.tube(rim, detail ? 5 : 3, metal, [0, 0, 1])
+      m.tube(path, close ? 7 : 4, frame, [0, 0, 1])
       m.tube(
         [
-          [s * 58, 0, 87, 1.7],
-          [s * 68, 1, 84, 2],
-          [s * 81, 3, 6, 1.7],
-          [s * 82, -6, -9, 1.2],
+          [72 * s, -6, 104, 3],
+          [88 * s, 0, 86, 3],
+          [108 * s, 3, 1, 2.6],
+          [109 * s, -9, -9, 2.7],
         ],
         6,
-        metal,
+        frame,
       )
     }
     m.tube(
       [
-        [-10, 1, 105, 1.6],
-        [0, 5, 110, 1.5],
-        [10, 1, 105, 1.6],
+        [-13, 0, 128, 2.9],
+        [0, 5, 130, 3],
+        [13, 0, 128, 2.9],
       ],
       6,
-      metal,
+      frame,
       [0, 1, 0],
     )
   }
 }
 
-const cache = new Map()
-export function faceModel(style, detail) {
-  const key = style * 2 + Number(detail)
-  if (!cache.has(key)) {
-    const m = new Surface(),
-      jaw = [],
-      blink = [],
-      grin = [],
-      weights = []
-    sculpt(m, style, detail, jaw, blink, grin, weights)
-    ears(m, style, detail)
-    haircut(m, style, detail)
-    const g = m.geometry()
-    const normals = g.attributes.normal
-    const v = new T.Vector3(),
-      w = new T.Vector3()
-    if (detail) {
-      // Preserve a smooth cheek where the dense lip loops join the jaw.
-      for (let j = 0; j < 62; j++) {
-        for (let i = 7; i < 14; i++) {
-          const k = 62 * i + j,
-            blend = smooth(23, 36, abs(m.p[k * 3]) * 1000)
-          if (!blend) continue
-          v.fromBufferAttribute(normals, 62 * 6 + j)
-          w.fromBufferAttribute(normals, 62 * 14 + j)
-          v.lerp(w, (i - 6) / 8)
-            .lerp(w.fromBufferAttribute(normals, k), 1 - blend)
-            .normalize()
-          normals.setXYZ(k, v.x, v.y, v.z)
-        }
-      }
-    }
-    // Project the original hairline onto the crest and the front sweep.
-    // Behind the temples the strands are shaded with their own root UVs.
-    const [cx, eye, , , , , width] = faces[style]
-    const hairUV = new Float32Array(m.p.length)
-    for (let k = 0; k < m.p.length; k += 3) {
-      if (m.uv[(2 * k) / 3 + 1] < 1.5) continue
-      const x = (1000 * m.p[k]) / width,
-        y = 1000 * m.p[k + 1],
-        z = 1000 * m.p[k + 2]
-      const fringe = style === 3 ? 1.92 : 1.89
-      const row = style < 4 ? 8 : 453,
-        srcY = max(row, eye - fringe * y)
-      const bound = 42 + 0.56 * min(68, srcY - row)
-      hairUV[k] = (cx + 1.77 * T.MathUtils.clamp(x, -bound, bound)) / 1774
-      hairUV[k + 1] = 1 - srcY / 887
-      hairUV[k + 2] = smooth(9, 53, z) * smooth(27, 54, y) * (1 - smooth(78, 95, abs(x)))
-    }
-    g.setAttribute('hairUV', new T.BufferAttribute(hairUV, 3))
-    const painted = new Float32Array((m.p.length * 2) / 3)
-    painted.set(weights)
-    g.setAttribute('painted', new T.BufferAttribute(painted, 2))
-    if (detail) {
-      g.morphTargetsRelative = true
-      g.morphAttributes.position = [jaw, blink, grin].map((delta) => {
-        const buf = new Float32Array(m.p.length)
-        buf.set(delta)
-        return new T.BufferAttribute(buf, 3)
-      })
-    }
-    cache.set(key, g)
+// A paired radio antenna is part of the head draw. Its flexible tips sway
+// with the lean, blink and the delighted closed-eye reaction.
+function antenna(m, f, close, morphs) {
+  const first = m.p.length
+  for (const s of [-1, 1]) {
+    m.tube(
+      [
+        [s * 56, 98, -5, 12],
+        [s * 62, 114, -7, 9],
+        [s * 71, 135, -4, 7],
+        [s * 81, 150, 6, 6],
+        [s * 87, 163, 24, 6.5],
+        [s * 88, 170, 31, 7],
+      ],
+      close ? 12 : 7,
+      0x38bda1,
+    )
+    lozenge(m, s * 88, 170, 31, 16, 17, 16, 0xffb747, close ? 16 : 9)
+    lozenge(m, s * 85, 175, 41, 8, 8, 8, 0xfffbb0, close ? 10 : 6)
   }
-  return cache.get(key)
+  if (close)
+    for (let i = first; i < m.p.length; i += 3) {
+      const k = smooth(0.106, 0.169, m.p[i + 1])
+      const side = Math.sign(m.p[i])
+      morphs[0][i] = 0.014 * k * side
+      morphs[0][i + 1] = -0.01 * k
+      morphs[0][i + 2] = 0.011 * k
+      morphs[2][i] = -0.016 * k * side
+      morphs[2][i + 2] = -0.018 * k
+    }
+}
+
+const cache = new Map()
+export function faceModel(style, close) {
+  const key = style * 2 + Number(close)
+  if (cache.has(key)) return cache.get(key)
+  const m = new Surface()
+  const f = form(style)
+  const morphs = expression(m, f, close)
+  head(m, f, close)
+  if (f.alien) antenna(m, f, close, morphs)
+  else {
+    ears(m, f, close)
+    hair(m, f, close)
+  }
+  const g = m.geometry()
+  if (close) {
+    g.morphTargetsRelative = true
+    g.morphAttributes.position = morphs.map((delta) => {
+      const a = new Float32Array(m.p.length)
+      delta.forEach((v, i) => (a[i] = v))
+      return new T.BufferAttribute(a, 3)
+    })
+  }
+  cache.set(key, g)
+  return g
 }
 
 let portrait
 export function faceMaterial() {
-  if (!portrait) {
-    const map = new T.TextureLoader().load(new URL('./guests.webp', import.meta.url).href)
-    map.colorSpace = T.SRGBColorSpace
-    portrait = new T.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.72, envMapIntensity: 0.72 })
-    hairGrain(portrait)
-  }
-  return portrait
-}
-
-// One mipmapped strand tile follows each lock from root to tip. It stays
-// in the same head draw as the face, beard stubble and spectacle frames.
-function hairGrain(material) {
-  const n = 256,
-    pixels = new Uint8Array(n * n * 4)
-  for (let y = 0; y < n; y++)
-    for (let x = 0; x < n; x++) {
-      const r = (PI * 2 * y) / n
-      const q = x + 2.7 * sin(3 * r + x * 0.074) + 0.8 * sin(r + x * 0.122)
-      const light =
-        165 + 37 * cos(2.73 * q) + 29 * cos(1.46 * q) + 23 * sin(0.74 * q + r) + 11 * sin(13 * r + q * 0.14)
-      const i = 4 * (x + n * y)
-      pixels[i] = pixels[i + 1] = pixels[i + 2] = Math.min(255, light)
-      pixels[i + 3] = Math.max(0, Math.min(255, 122 + 74 * sin(2.49 * q + 1.3) + 51 * sin(3.47 * q)))
-    }
-  const fibre = new T.DataTexture(pixels, n, n)
-  fibre.wrapS = fibre.wrapT = T.RepeatWrapping
-  fibre.minFilter = T.LinearMipmapLinearFilter
-  fibre.magFilter = T.LinearFilter
-  fibre.generateMipmaps = fibre.needsUpdate = true
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.hairGrain = { value: fibre }
-    shader.vertexShader =
-      'attribute vec3 hairUV; varying vec3 strandUV; attribute vec2 painted; varying vec2 faceMix;\n' +
-      shader.vertexShader.replace(
-        '#include <begin_vertex>',
-        '#include <begin_vertex>\n faceMix=painted; strandUV=hairUV;',
-      )
-    shader.fragmentShader =
-      'uniform sampler2D hairGrain; varying vec3 strandUV; varying vec2 faceMix;\n' +
-      shader.fragmentShader.replace('#include <map_fragment>', '').replace(
-        '#include <color_fragment>',
-        `
-      #include <color_fragment>
-      float isHair=step(1.5,vMapUv.y);
-      vec3 skin=texture2D(map,vMapUv).rgb*vec3(1.,.95,.86)*faceMix.y;
-      vec4 strand=texture2D(hairGrain,vMapUv);
-      float taper=smoothstep(2.62,3.0,vMapUv.y)*(1.0-step(3.1,vMapUv.y));
-      if(strand.a<taper*.82)discard;
-      diffuseColor.rgb=mix(diffuseColor.rgb,skin,faceMix.x);
-      diffuseColor.rgb*=mix(vec3(1.),strand.rgb,isHair);
-      diffuseColor.rgb=mix(diffuseColor.rgb,texture2D(map,strandUV.xy).rgb,strandUV.z);
-    `,
-      )
-  }
+  return (portrait ??= new T.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.68,
+    envMapIntensity: 0.62,
+  }))
 }

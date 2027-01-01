@@ -105,7 +105,6 @@ with sync_playwright() as pw:
         "food-color.webp",
         "food-normal.webp",
         "dining.webp",
-        "guests.webp",
         "coats.webp",
         "indirect.webp",
         "reflection.png",
@@ -113,6 +112,7 @@ with sync_playwright() as pw:
     texture_loads = sorted(name for name, _ in calls if name in images)
     print("Texture requests", texture_loads, flush=True)
     assert texture_loads == sorted(images)
+    assert not any(name == "guests.webp" for name, _ in calls)
     assert page.locator("#title header a").get_attribute("href") == "/dev/#builds"
     assert page.locator("#title span").inner_text() == "開発中"
     page.tap("#start")

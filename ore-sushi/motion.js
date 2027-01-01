@@ -1,5 +1,19 @@
 import * as T from '../billiards/vendor/three.module.min.js'
-import { mod, clamp, smooth, LENGTH, R, HAND_HEIGHT, track } from './rules.js'
+import { mod, clamp, smooth, LENGTH, R, HAND_HEIGHT, STEP, track } from './rules.js'
+
+// A brief deflection off another dish is cosmetic. Track its exact height
+// with the fingers, without giving a free jump past a two-sided attack.
+export function plateHeight(run) {
+  const impact = (run.ticks - run.impact) * STEP
+  return impact >= 0 && impact < 0.34 ? Math.max(run.y, 0.094 * Math.sin((Math.PI * impact) / 0.34)) : run.y
+}
+
+// A plate grasped mid-jump travels straight to the table without a second
+// full lift that could send it through the diner's face.
+export function carriedHeight(height, carry, pet) {
+  const arc = (pet ? 0.083 : 0.137) * (1 - 0.83 * smooth(height / 0.24))
+  return T.MathUtils.lerp(height, -0.03, carry) + arc * Math.sin(Math.PI * carry)
+}
 
 // Transform the point on the plate's lip into the diner's mirrored frame.
 // The seat and the plate face different tangents on a bend.
@@ -21,7 +35,8 @@ export function approach(run, e, sec, target) {
   const { person, side } = e
   const offset = e.offset || 0
   const look = smooth((e.warning + 0.25 - sec) / 0.48)
-  let reach = smooth(1 - sec / (e.warning * (e.move === 'quick' ? 0.64 : timing[person])))
+  const span = e.move === 'alien' ? 0.8 : e.move === 'quick' ? 0.64 : timing[person]
+  let reach = smooth(1 - sec / (e.warning * span))
   if (person === 1 || person === 2 || (person === 3 && run.laps >= 5)) {
     const prep = smooth((e.warning - sec) * 4) * smooth((sec - 0.36) * 5)
     reach = Math.max(reach, prep * (person === 2 ? 0.51 : 0.73))
@@ -67,8 +82,9 @@ export function approach(run, e, sec, target) {
       lift = (e.move === 'chase' ? 0.008 : 0.016) * open
     }
   }
-  const rising =
-    run.y * (1 - smooth((run.y - HAND_HEIGHT) / 0.03)) * (e.missed ? 1 : smooth((0.19 - sec) / 0.16))
+  const rising = e.pair
+    ? run.y * (1 - smooth((run.y - HAND_HEIGHT) / 0.03)) * smooth((0.19 - sec) / 0.16)
+    : plateHeight(run) * (e.missed ? 1 : smooth((0.56 - sec) / 0.4))
   // Find the leading edge, then close on the lip. Opposing hands leave
   // a gap down the centre. Never move the sim's capture threshold.
   const arc = e.retry ? 0 : smooth((0.44 - sec) / 0.23) * (e.pair ? 0.32 : 1)

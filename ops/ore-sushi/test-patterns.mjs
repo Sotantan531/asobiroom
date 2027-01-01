@@ -182,7 +182,7 @@ function capture(seed, fish, move, second = false) {
       if (e === target) {
         if (!seen) {
           seen = run.ticks
-          assert(prompt(run, e).includes(e.move === 'dog' ? '犬が2回' : '猫'))
+          assert(prompt(run, e).includes({ dog: '犬が2回', cat: '猫', alien: '宇宙人' }[move]))
           assert(prompt(run, e).includes(dodgeDirection(e)))
         }
         if (second && !e.missed) {
@@ -212,7 +212,7 @@ function capture(seed, fish, move, second = false) {
   assert.equal(!!target.missed, second)
   assert.equal(alerts, 1)
   assert.equal(run.distance, target.contact)
-  assert((run.ticks - seen) * STEP > 1.32)
+  assert((run.ticks - seen) * STEP > (move === 'alien' ? 0.74 : 1.32))
   if (second) {
     delay = run.ticks - first
     assert(delay > 20 && delay < 28)
@@ -234,9 +234,10 @@ function capture(seed, fish, move, second = false) {
   }
   assert(!verify(fish, run.ticks, keys, run.score + 1, seed))
 }
-test('both animals, both sides, both dog taps, recorded inputs and reproducible highlights', () => {
+test('the visitor, both animals, both sides, both dog taps, recorded inputs and reproducible highlights', () => {
   for (const fish of dishes.keys())
     for (const seed of [1, 2, 13, 14]) {
+      capture(seed, fish, 'alien')
       capture(seed, fish, 'cat')
       capture(seed, fish, 'dog')
       capture(seed, fish, 'dog', true)

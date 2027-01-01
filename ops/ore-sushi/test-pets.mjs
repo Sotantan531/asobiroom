@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import * as T from '../../billiards/vendor/three.module.min.js'
 import { smooth, HAND_HEIGHT, R, plan } from '../../ore-sushi/rules.js'
 import { createPets, pawPose } from '../../ore-sushi/pets.js'
-import { approach, rimInSeat } from '../../ore-sushi/motion.js'
+import { approach, rimInSeat, carriedHeight } from '../../ore-sushi/motion.js'
 const pets = createPets({ load: () => new T.Texture() })
 const v = new T.Vector3(),
   q = v.clone()
@@ -36,7 +36,7 @@ test('the two tap paths meet without a snap, also when jumping, with no sign cha
   const e = plan(0, 0, 1).find((e) => e.move === 'dog')
   for (const side of [-1, 1])
     for (const offset of [-0.135, 0.135])
-      for (const y of [0, HAND_HEIGHT, 0.15]) {
+      for (const y of [0, HAND_HEIGHT, 0.15, 0.295]) {
         const first = { ...e, d: 8.6, side, offset, contact: 8.6 + offset - 0.098 }
         const second = { ...first, contact: first.contact + 0.196, missed: true }
         const run = {
@@ -72,11 +72,14 @@ test('offset diner and paw contacts use the plate tangent across both curves', (
               e.contact += 0.196
               run.distance = e.contact
             }
-            if (e.move === 'dog' || e.move === 'cat') pawPose(run, e, 2, 0, 0, 0, v)
-            else approach(run, e, 0, v)
-            rimInSeat(q, e, run.distance, 0.04 + R, 0.017 + HAND_HEIGHT)
-            assert(v.distanceTo(q) < 1e-7, JSON.stringify({ e, v, q }))
-            samples++
+            for (const height of e.pair ? [0, HAND_HEIGHT] : [0, HAND_HEIGHT, 0.19, 0.295]) {
+              run.y = height
+              if (e.move === 'dog' || e.move === 'cat') pawPose(run, e, 2, 0, 0, 0, v)
+              else approach(run, e, 0, v)
+              rimInSeat(q, e, run.distance, 0.04 + R, 0.017 + height)
+              assert(v.distanceTo(q) < 1e-7, JSON.stringify({ e, v, q }))
+              samples++
+            }
           }
         }
       }
@@ -88,7 +91,7 @@ test('sweep the actual paw and foreleg meshes over the steel rail, near both pla
     times = []
   for (let i = 0; i <= 40; i++) times.push([1.75 - i * 0.053, 0, false])
   for (let i = 0; i <= 13; i++) times.push([(0.196 / 1.08) * (1 - i / 13), 0, true])
-  for (let i = 0; i <= 35; i++) times.push([0, i * 0.05, false])
+  for (const air of [0, 0.191, 0.295]) for (let i = 0; i <= 35; i++) times.push([0, i * 0.05, false, air])
   let clearance = 1,
     maxGap = 0,
     samples = 0
@@ -97,7 +100,7 @@ test('sweep the actual paw and foreleg meshes over the steel rail, near both pla
     for (const side of [1, -1])
       for (const x of positions)
         for (const offset of [-0.135, 0, 0.135])
-          for (const [seconds, t, missed] of times) {
+          for (const [seconds, t, missed, air = 0] of times) {
             if ((move === 'cat' && missed) || (t && x <= -0.038) || (seconds < 0 && x >= -0.038)) continue
             const e = {
               move,
@@ -112,13 +115,13 @@ test('sweep the actual paw and foreleg meshes over the steel rail, near both pla
             e.contact = e.d + offset + (e.retry ? (missed ? 0.098 : -0.098) : 0)
             const run = {
               x: x * side,
-              y: 0,
+              y: air,
               distance: e.contact - 1.08 * seconds,
               caught: t > 0 ? e : null,
               eta: () => seconds,
             }
             const carry = smooth((t - 0.28) / 0.94)
-            const y = -0.03 * carry + 0.083 * Math.sin(Math.PI * carry)
+            const y = carriedHeight(air, carry, true)
             animal.pose(run, e, 3.6 - seconds + t, carry, t, y, false)
             animal.root.updateMatrixWorld(true)
             const plateD = run.distance + (e.d - run.distance) * carry

@@ -11,7 +11,7 @@
     <title>俺は回転寿司。｜Asobiroom 開発中</title>
     <meta
       name="description"
-      content="逃げろ、食われるな。寿司になって皿ごとジャンプ！迫る客の手をかわし、回転寿司店を何周できる？"
+      content="逃げろ、食われるな。片側は横へ、両側はジャンプ！猫も犬も宇宙人も皿を狙う回転寿司店で、何周逃げ切れる？"
     />
     <link rel="icon" href="../icon-192.png" />
     <link rel="stylesheet" href="style.css" />
@@ -21,7 +21,6 @@
     <link rel="preload" as="image" crossorigin="anonymous" href="reflection.png" />
     <link rel="preload" as="image" crossorigin="anonymous" href="food-color.webp" />
     <link rel="preload" as="image" crossorigin="anonymous" href="food-normal.webp" />
-    <link rel="preload" as="image" crossorigin="anonymous" href="guests.webp" />
     <link rel="preload" as="image" crossorigin="anonymous" href="coats.webp" />
     <link rel="preload" as="image" crossorigin="anonymous" href="dining.webp" />
     <link rel="preload" as="image" crossorigin="anonymous" href="indirect.webp" />
@@ -123,21 +122,20 @@
         </div>
       </section>
       <section id="cinema" hidden><b></b><button id="skip">スキップ ▸▸</button></section>
-      <dialog id="guide">
-        <h2>遊び方</h2>
-        <p>あなたは皿の上の寿司。レーンを自動で進みます。客に皿を取られたら、いただきます！</p>
-        <dl>
-          <dt>左右ボタンを長押し</dt>
-          <dd>手と反対側へ移動</dd>
-          <dt>ジャンプ</dt>
-          <dd>両側の手を飛び越える</dd>
+      <dialog id="guide" aria-labelledby="instructions" autofocus>
+        <h2 id="instructions">遊び方</h2>
+        <p>あなたはレーンを流れる寿司。皿を取られたら、いただきます！</p>
+        <dl class="escapes">
+          <dt>片側から来たら</dt>
+          <dd>光った矢印を長押し</dd>
+          <dt>両側から来たら</dt>
+          <dd>「今だ！」でジャンプ</dd>
         </dl>
         <p>
-          「次」は連続攻撃の予告。中央の合図が変わったら、左右のボタンの間で指を滑らせて切り返そう。両側の手は「今だ！」でジャンプ！
+          片側の手は空中まで届くよ。跳んでしまったら、着地を待たずに横へ！「次」の合図が中央に来たら、指を滑らせて切り返そう。
         </p>
         <p>
-          毎回、手が出る順番や間隔が変わるよ。猫パンチは1回、柴犬のお手は同じ側から2回。回避が決まるまで矢印の方向に長押し！
-          ほかの皿に当たると減速し、コンボが切れます。
+          順番や間隔は毎回変わるよ。猫と宇宙人は1回、柴犬は同じ側から2回。ほかの皿に当たると減速してコンボが切れます。
         </p>
         <dl class="values">
           <dt>回避</dt>
@@ -150,7 +148,7 @@
           <dd>300点</dd>
         </dl>
         <p>1mで10点、1周で500点。連続回避でさらに最大50点。直前にかわすと一瞬スローに！</p>
-        <p>結果画面で画像を保存できます。対応端末では最後の最大8秒と捕まる瞬間を縦型動画にできます。</p>
+        <p>結果画面で画像を保存。対応端末では最後の逃走と捕まる瞬間を縦型動画にできます。</p>
         <small>PC　A / D・← → で移動、Space でジャンプ、Esc で一時停止</small>
         <button data-close>戻る</button>
       </dialog>
@@ -175,6 +173,7 @@
       </dialog>
       <dialog id="paused">
         <h2>一時停止</h2>
+        <small>片側は横へ、両側は「今だ！」でジャンプ</small>
         <button class="primary" id="resume">つづける</button>
         <button data-open="settings">設定</button><button data-home>タイトルへ</button>
       </dialog>
@@ -203,6 +202,7 @@
           <h2 id="epithet"></h2>
           <div id="total"></div>
           <p id="last"></p>
+          <p id="tip" hidden></p>
           <dl id="stats"></dl>
         </div>
         <button id="retry" class="primary">リトライ</button>

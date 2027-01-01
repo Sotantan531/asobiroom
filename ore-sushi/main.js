@@ -67,6 +67,7 @@ let time = 0,
   fish = run.fish
 const highlights = new Highlights()
 let previousSeed = read(key + '-last-route', 0)
+let introduce = true
 let snapshot = null,
   rankRequest = 0
 let measuredTime = 0,
@@ -194,6 +195,9 @@ function hud() {
   $('#hand-next').hidden = !next
   if (next) updateText('#hand-next b', dodgeDirection(next))
   $('#game').classList.toggle('leap', !!e?.pair && run.eta(e) < JUMP_NOW)
+  $('#left').classList.toggle('escape', !!e && !e.pair && e.side > 0)
+  $('#right').classList.toggle('escape', !!e && !e.pair && e.side < 0)
+  $('#alert').classList.toggle('alien', e?.move === 'alien')
   if (e) {
     const seconds = run.eta(e)
     const ready = seconds < JUMP_NOW
@@ -233,7 +237,9 @@ function play() {
   }
   hud()
   audio.start()
-  if (!initial) pop('手をかわせ！')
+  // Returning players may have learned to jump every hand on an older build.
+  if (introduce) pop('片側は横へ、両側は跳べ！')
+  introduce = false
   window.devArcade?.record('ore-sushi', 'start')
   const recent = read('asobiroom.catalog.recent.v1', {})
   recent['ore-sushi'] = Date.now()
@@ -270,6 +276,7 @@ all('[data-open]').forEach(
     (b.onclick = () => {
       const id = b.dataset.open
       $('#' + id).showModal()
+      if (id === 'guide') $('#guide').scrollTop = 0
       if (id === 'ranking') {
         const unlocked = read(key + '-titles', [])
         $('#titles').textContent = unlocked.length ? unlocked.join('　／　') : 'まだ称号がありません'
@@ -351,7 +358,18 @@ function caught() {
       ? 'の肉球に捕まりました。'
       : run.caught.move === 'dog'
         ? 'の「お手」に捕まりました。'
-        : 'においしくいただかれました。')
+        : run.caught.move === 'alien'
+          ? 'の研究サンプルに。'
+          : 'においしくいただかれました。')
+  const tip = run.caught.pair
+    ? '両側の手は「今だ！」でジャンプ！'
+    : run.y > 0
+      ? '片側の手は空中まで届くよ。' + (run.caught.side > 0 ? '左' : '右') + 'に逃げよう！'
+      : run.caught.missed
+        ? '2回目が終わるまで矢印の方向に長押し！'
+        : ''
+  $('#tip').textContent = tip
+  $('#tip').hidden = !tip
   const stats = $('#stats')
   stats.replaceChildren()
   for (const [field, value] of [
@@ -397,7 +415,7 @@ $('#skip').onclick = results
 $('#share').onclick = () => {
   const text = [
     '回転寿司になって人間から逃げた結果……',
-    ...(isPet(run.caught) ? [$('#last').textContent] : []),
+    ...(isPet(run.caught) || run.caught.move === 'alien' ? [$('#last').textContent] : []),
     dishes[fish][0] + 'で' + run.laps + '周生き残った！',
     'スコア ' + number(run.score) + '点',
     ...(run.perfects ? ['超ギリギリ回避 ' + run.perfects + '回！'] : []),
@@ -418,7 +436,7 @@ $('#save').onclick = () => {
   c.width = 1080
   c.height = 1350
   const g = c.getContext('2d')
-  const animal = isPet(run.caught)
+  const cameo = isPet(run.caught) || run.caught.move === 'alien'
   g.fillStyle = '#28110c'
   g.fillRect(0, 0, 1080, 1350)
   function photograph(image) {
@@ -426,7 +444,7 @@ $('#save').onclick = () => {
     g.drawImage(
       image,
       (1080 - scale * image.width) / 2,
-      Math.min(0, animal ? 548 - scale * image.height * 0.5 : 621 - scale * image.height * 0.69),
+      Math.min(0, cameo ? 548 - scale * image.height * 0.5 : 621 - scale * image.height * 0.69),
       scale * image.width,
       scale * image.height,
     )
@@ -439,7 +457,8 @@ $('#save').onclick = () => {
   else {
     try {
       view.exportFrame('poster')
-      view.draw(run, run.ticks * STEP, 0.75, false, animal ? 1.78 : 0)
+      const photoAt = run.caught.move === 'alien' ? 2.7 : cameo ? 1.78 : 0
+      view.draw(run, run.ticks * STEP, 0.75, false, photoAt)
       photograph(gl.isContextLost() ? snapshot : canvas)
     } catch {
       photograph(snapshot)
@@ -448,13 +467,13 @@ $('#save').onclick = () => {
       if (!gl.isContextLost()) view.draw(run, time, 0.75, false, end)
     }
   }
-  const fade = g.createLinearGradient(0, animal ? 801 : 741, 0, 916)
+  const fade = g.createLinearGradient(0, cameo ? 801 : 741, 0, 916)
   fade.addColorStop(0, '#28110c00')
   fade.addColorStop(1, '#28110c')
   g.fillStyle = fade
   g.fillRect(0, 741, 1080, 609)
   g.textAlign = 'center'
-  if (animal) {
+  if (cameo) {
     const top = g.createLinearGradient(0, 0, 0, 204)
     top.addColorStop(0, '#271207df')
     top.addColorStop(1, '#27120700')
@@ -470,7 +489,10 @@ $('#save').onclick = () => {
     g.stroke()
     g.fillStyle = '#fff4db'
     g.font = '900 40px sans-serif'
-    g.fillText(guestName(run.caught) + 'の' + captureLine(run.caught, 0), 816, 103, 400)
+    const line = captureLine(run.caught, 0)
+    const caption =
+      run.caught.move === 'alien' ? '宇宙人「' + line + '」' : guestName(run.caught) + 'の' + line
+    g.fillText(caption, 816, 103, 400)
   } else g.drawImage($('h1 img'), 65, 24, 950, 302)
   g.shadowColor = '#180500'
   g.shadowBlur = 12
@@ -531,13 +553,18 @@ addEventListener('keydown', (e) => {
     keys.add(e.code)
     if (e.code === 'Space') jump = true
     else newest = pressed = map[e.code]
+    showInputs()
   }
 })
-addEventListener('keyup', (e) => keys.delete(e.code))
+addEventListener('keyup', (e) => {
+  if (keys.delete(e.code)) showInputs()
+})
 const buttons = [...all('#controls button')]
-function updateTouches() {
+function showInputs() {
   let bits = 0
   for (const direction of touches.values()) bits |= direction
+  for (const code of keys) bits |= map[code]
+  if ((bits & 3) === 3) bits = (bits & 4) | newest
   buttons.forEach((b, i) => b.classList.toggle('down', !!(bits & (1 << i))))
 }
 for (const [i, b] of buttons.entries()) {
@@ -548,7 +575,7 @@ for (const [i, b] of buttons.entries()) {
     touches.set(e.pointerId, 1 << i)
     if (i === 2) jump = true
     else newest = pressed = 1 << i
-    updateTouches()
+    showInputs()
   }
   // A thumb can stay on the glass for a rapid left–right switch. The
   // jump finger retains its own capture and never steers the plate.
@@ -559,13 +586,13 @@ for (const [i, b] of buttons.entries()) {
     if (!direction || direction === touches.get(e.pointerId)) return
     touches.set(e.pointerId, direction)
     newest = pressed = direction
-    updateTouches()
+    showInputs()
   }
   b.onlostpointercapture =
     b.onpointerup =
     b.onpointercancel =
       (e) => {
-        if (touches.delete(e.pointerId)) updateTouches()
+        if (touches.delete(e.pointerId)) showInputs()
       }
   b.oncontextmenu = (e) => e.preventDefault()
 }

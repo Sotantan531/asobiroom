@@ -1,6 +1,7 @@
 import * as T from '../billiards/vendor/three.module.min.js'
 import {
   cast,
+  visitorStyle,
   bodyMaterial,
   bodyModel,
   thumbRest,
@@ -24,6 +25,8 @@ const vec = (x, y, z) => new T.Vector3(x, y, z)
 
 function appearance(index, kind) {
   switch (kind) {
+    case '宇宙人':
+      return visitorStyle
     case '腹ペコ大学生':
       return 0
     case '子ども':
@@ -394,8 +397,12 @@ export function createPerson(index) {
       head.updateMorphTargets()
     }
     const size = cast[style][5],
-      child = style === 3
-    seat.position.set(child ? 0.714 : style === 5 ? 0.765 : 0.735, child ? -0.005 : 0, 0)
+      child = style === 3,
+      visitor = style === visitorStyle
+    // A short diner rises off the bench to follow a high dish. Keep the
+    // forearm length fixed and ease back to the seat during the handoff.
+    const stand = child ? 0.152 * smooth(0.09, 0.31, target.y) * reach : 0
+    seat.position.set(child ? 0.714 : style === 5 ? 0.765 : 0.735, child ? stand - 0.005 : 0, 0)
     seat.scale.setScalar(size)
     rim.set(target.z, target.y - seat.position.y, seat.position.x - target.x).divideScalar(size)
     const clock = time + phase
@@ -410,7 +417,7 @@ export function createPerson(index) {
     const lean =
       lerp(0.055, attitude[0], idle) +
       0.014 * sin(clock * 2) +
-      0.095 * anticipation +
+      (visitor ? 0.355 : 0.095) * anticipation +
       (child ? 0.52 : style === 5 ? 0.38 : 0.33) * reach * stretch +
       0.095 * hold +
       0.12 * pointing +
@@ -435,17 +442,18 @@ export function createPerson(index) {
     const gaze = lerp(attitude[2] + 0.082 * sin(clock * 0.79), 0.28, watch) - 0.145 * surprise
     const follow = Math.atan2(head.position.y - rim.y, Math.max(0.18, rim.z - head.position.z))
     const tilt = lerp(gaze, clamp(follow - 0.11, 0.26, 0.78), anticipation)
-    const attention = 0.33 * (1 - reach) + 0.05
+    const attention = visitor ? 0.86 * (1 - reach) + 0.12 : 0.33 * (1 - reach) + 0.05
+    const observing = visitor ? 0.36 * tilt + 0.11 : tilt
     // Let the last chew settle into a smile, with a small satisfied nod.
     const pleasure = smooth(0.8, 0.972, eat)
     const chewing = release * (1 - smooth(0.96, 1, eat)) * (0.5 + 0.5 * sin(54 * eat))
     const savor = 0.5 * (1 + cos(PI * (biteIn - release)))
     head.rotation.set(
-      lerp(tilt, 0.45 * savor + 0.1 + 0.045 * chewing - 0.19 * pleasure, hold),
+      lerp(observing, (visitor ? 0.23 : 0.45) * savor + 0.1 + 0.045 * chewing - 0.19 * pleasure, hold),
       lerp(lerp(attitude[1] + 0.21 * sin(clock * 0.81), bearing, watch), attention, anticipation) *
         (1 - hold) +
         0.16 * hold,
-      0.049 * sin(clock * 1.1) - 0.057 * reach + 0.074 * release,
+      0.049 * sin(clock * 1.1) - 0.057 * reach + 0.074 * release + (visitor ? 0.125 * anticipation : 0),
       'YXZ',
     )
     const open = smooth(0.46, 0.68, eat) * (1 - smooth(0.78, 0.89, eat))
@@ -470,7 +478,7 @@ export function createPerson(index) {
         0.54 * pointing,
       )
     }
-    mouth.position.set(0, -0.064 - 0.005 * jaw, 0.092)
+    mouth.position.set(0, -0.064 - 0.005 * jaw, 0.096)
     // Only bring utensils to the food after the plate is safely on the table.
     tips.visible = eat > 0
     if (hold) {
