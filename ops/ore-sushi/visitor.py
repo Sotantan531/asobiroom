@@ -108,6 +108,8 @@ with sync_playwright() as pw:
     page.tap("#start")
     shot("visitor", "to('alien',1.22,2)")
     assert "宇宙人" in page.inner_text("#hand-now")
+    assert not page.locator("#game.economical").count()
+    assert "gradient" in page.locator("#alert").evaluate("el => getComputedStyle(el).backgroundImage")
     assert page.locator("#left.escape").count() == 1
     assert page.locator("#right.escape").count() == 0
     shot("lean", "to('alien',0.74,3)")

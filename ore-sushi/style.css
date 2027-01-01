@@ -489,7 +489,8 @@ nav,
   white-space: nowrap;
 }
 #alert {
-  background: linear-gradient(90deg, #6d100600, #b4220ee8 15% 85%, #6d100600);
+  --cue: #b4220ee8;
+  background: linear-gradient(90deg, #6d100600, var(--cue) 15% 85%, #6d100600);
   border-block: 1px solid #ffb16f;
   color: white;
   padding: 5px 2em;
@@ -509,16 +510,19 @@ nav,
   box-shadow: 0 0 8px #ff5513;
 }
 #alert.urgent {
-  background: linear-gradient(90deg, #ba140800, #de3609 15% 85%, #ba140800);
+  --cue: #de3609;
+  background: linear-gradient(90deg, #ba140800, var(--cue) 15% 85%, #ba140800);
 }
 #alert.prepare {
+  --cue: #67320bf0;
   color: #fff4cb;
-  background: linear-gradient(90deg, transparent, #67320bf0 12% 88%, transparent);
+  background: linear-gradient(90deg, transparent, var(--cue) 12% 88%, transparent);
   border-color: #ffbd5f;
 }
 #alert.alien {
+  --cue: #005666f7;
   color: #ebfffc;
-  background: linear-gradient(90deg, transparent, #005666f7 14% 86%, transparent);
+  background: linear-gradient(90deg, transparent, var(--cue) 14% 86%, transparent);
   border-color: #64ffdc;
   text-shadow: 0 1px 3px #00383e;
 }
@@ -548,6 +552,29 @@ nav,
 #game.leap #alert {
   text-shadow: 0 2px 2px #7d1602;
   border-color: #fffccc;
+}
+/* Keep the cue colours and outline without a new gradient and large
+   blur kernels on the first frame that asks for an input. */
+#game.economical #alert {
+  background: var(--cue);
+  border-radius: 8px;
+  text-shadow: 0 1px 0 #0008;
+}
+#game.economical #alert:after {
+  box-shadow: none;
+}
+#game.economical #controls button.escape {
+  background: #85300aeb;
+}
+#game.economical #controls button.escape.down {
+  background: #c74c10;
+}
+#game.economical #controls button.escape,
+#game.economical.leap #jump {
+  box-shadow:
+    0 0 0 3px #ffb729,
+    0 0 10px 4px #ff8704ce,
+    inset 0 0 4px #ffcd759d;
 }
 #reaction {
   position: absolute;

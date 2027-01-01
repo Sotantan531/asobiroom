@@ -223,7 +223,10 @@ export function makeScene(canvas, settings) {
       item.root.rotation.z = shove * 0.04
     }
   }
-  function guests(run, time, title, carry, eat, end) {
+  function economical() {
+    return settings.quality === 'low' || (settings.quality === 'auto' && auto < 1.1)
+  }
+  function guests(run, time, title, carry, eat, end, priming) {
     for (const p of cast) p.root.visible = false
     pets.cat.root.visible = pets.dog.root.visible = false
     for (const wave of waves) wave.visible = false
@@ -278,8 +281,10 @@ export function makeScene(canvas, settings) {
       p.root.scale.x = side
       // A reaching arm always gets detailed geometry in pose(). Spend
       // fewer triangles on people watching from adjacent seats on low.
-      const economical = settings.quality === 'low' || (settings.quality === 'auto' && auto < 1.1)
-      const far = ahead > (economical ? (e?.warned || family ? 1.42 : 0.91) : 2.4)
+      // At the initial wide shot the nearest faces can be outside the
+      // frustum. Include the next row so their morph shader is ready.
+      const detail = economical() ? (e?.warned || family ? 1.42 : 0.91) : 2.4
+      const far = ahead > (priming ? 3.3 : detail)
       p.base.visible = ahead < 2.3
       // Freeze remote poses between sparse spectator updates, but never
       // skip a gesture that warns the player, even on the lowest quality.
@@ -379,6 +384,7 @@ export function makeScene(canvas, settings) {
   function draw(run, time, dt, title = false, end = 0, selection = false) {
     if (!title) time = run.clock + end
     if (!exportMode && (w !== canvas.clientWidth || h !== canvas.clientHeight)) resize()
+    const priming = previousRun === null
     if (previousRun !== run) {
       camX = camY = 0
       previousRun = run
@@ -408,7 +414,7 @@ export function makeScene(canvas, settings) {
     speedLines(run, hero.root, !title && !run.caught && !quiet.matches)
     belt(dist)
     otherPlates(run, title)
-    const eater = guests(run, time, title, carry, eat, end)
+    const eater = guests(run, time, title, carry, eat, end, priming)
     if (eater && eat > 0.2) {
       eater.tips.getWorldPosition(bite)
       hero.root.worldToLocal(bite)
@@ -503,7 +509,7 @@ export function makeScene(canvas, settings) {
     render(
       scene,
       camera,
-      settings.quality === 'high' || (settings.quality === 'auto' && auto >= 1.1),
+      settings.quality === 'high' || (settings.quality === 'auto' && !economical()),
       end > 0 ? 0.22 : 1.15 * visitor,
       settings.quality === 'high',
     )
@@ -514,6 +520,7 @@ export function makeScene(canvas, settings) {
   }
   return {
     resize,
+    economical,
     adapt,
     select,
     draw,

@@ -205,6 +205,8 @@ with sync_playwright() as p:
     assert page.evaluate("JSON.parse(localStorage.getItem('ore-sushi-v1-prefs')).mute")
     page.tap("#start")
     assert game()["state"] == "game"
+    assert page.locator("#game.economical").count() == 1
+    assert page.locator("#alert").evaluate("el => getComputedStyle(el).backgroundImage") == "none"
     cdp = page.context.new_cdp_session(page)
 
     def center(name, i):

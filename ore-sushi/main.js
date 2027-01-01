@@ -169,6 +169,7 @@ function updateText(selector, value) {
 }
 function hud() {
   const progress = run.distance / LENGTH - run.laps
+  $('#game').classList.toggle('economical', view.economical())
   updateText('#score strong', number(run.score))
   updateText('#best b', number(Math.max(initial, run.score)))
   updateText('#lap b', run.laps + 1)
@@ -686,11 +687,9 @@ canvas.addEventListener('webglcontextlost', (e) => {
 canvas.addEventListener('webglcontextrestored', () => view.resize())
 export function ready() {
   home()
-  // The opening camera sees the near diners' facial morphs. The wider cat
-  // shot adds the coat, skinned paws and warning wave. Prime both before
-  // displaying the title, without a ticket, route draw or event handler.
+  // Prime the facial morphs, fur, skinned paws and warning wave in one
+  // shot, without requesting a ticket or consuming an actual route draw.
   const preview = new Run(fish, undefined, 13)
-  view.draw(preview, 0, 0)
   for (let i = 0; i < 2 / STEP; i++) preview.step(0)
   view.draw(preview, 0, 0)
   view.draw(run, 0, 0, true)
